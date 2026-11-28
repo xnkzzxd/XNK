@@ -314,3 +314,17 @@ test('pushRelayPull installs one runPushTick trigger once a GitHub token exists;
   env.call('_pushEnsureTrigger_');
   assert.equal(env.triggers.filter(t => t.getHandlerFunction() === 'runPushTick').length, 1);
 });
+
+test('PUSH_GH_TOKEN can come from the Drive config file; a malformed one is skipped', () => {
+  const { createEnv } = require('./harness');
+  const env = createEnv();
+  env.driveFiles.push({ name: 'xnk-pt-config.json', owner: 'owner@example.com', trashed: false, content: JSON.stringify({ PUSH_GH_TOKEN: 'not-a-token' }) });
+  env.call('doGet', { parameter: {} });
+  assert.equal(env.props.PUSH_GH_TOKEN, undefined);
+  const good = 'github_pat_' + 'A1'.repeat(20);
+  const env2 = createEnv();
+  env2.driveFiles.push({ name: 'xnk-pt-config.json', owner: 'owner@example.com', trashed: false, content: JSON.stringify({ PUSH_GH_TOKEN: good }) });
+  env2.call('doGet', { parameter: {} });
+  assert.equal(env2.props.PUSH_GH_TOKEN, good);
+  assert.ok(!env2.logs.some(l => l.includes(good)), 'never logged');
+});
