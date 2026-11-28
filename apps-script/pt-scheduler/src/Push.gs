@@ -15,7 +15,8 @@
 //   PUSH_RELAY_SECRET   rahasia bersama dengan GitHub (>= 24 karakter). Kosong = fitur mati.
 //   PUSH_ENABLED        'false' mematikan walau dua properti di atas ada.
 //   PUSH_HOUR_SESI_BESOK / PUSH_HOUR_SESI_HARI_INI   jam WIB (bawaan 19 dan 6).
-//   PUSH_GH_TOKEN, PUSH_GH_REPO   opsional: token GitHub (Actions: write) agar permintaan perpanjang terkirim seketika.
+//   PUSH_GH_TOKEN, PUSH_GH_REPO   token GitHub (Actions: write). Dengan token: permintaan perpanjang terkirim seketika dan
+//                       runPushTick membangunkan workflow tiap 10 menit bila ada yang siap kirim (jadwal GitHub sering telat berjam-jam).
 // Jenis (kind) dikelompokkan jadi "grup" yang bisa dimatikan per perangkat: sesi, pr, makan, perpanjangan.
 // =============================================================================
 
@@ -361,6 +362,80 @@ function _pushKick_() {
   } catch (e) { Logger.log('Push kick gagal: ' + e); return false; }
 }
 
+// ---- pembangun berkala: jadwal GitHub '*/5' sering telat 4-9 jam ------------------
+// runPushTick (pemicu waktu, tiap PUSH_TICK_MIN menit, PUSH_TICK_FROM..PUSH_TICK_TO WIB) merencanakan yang jatuh tempo,
+// lalu membangunkan workflow Push lewat repository_dispatch HANYA bila ada baris siap kirim. Butuh PUSH_GH_TOKEN;
+// tanpa token atau dengan push mati ia tidak melakukan apa-apa. Pemicu dipasang sendiri oleh pushRelayPull begitu
+// token ada (atau oleh pemilik lewat setupPushTrigger di editor).
+var PUSH_TICK_MIN = 10;
+var PUSH_TICK_FROM = 5;
+var PUSH_TICK_TO = 23;   // jam terakhir (inklusif)
+
+/** Jumlah baris outbox yang siap dipinjam pengirim (sama dengan aturan pushRelayPull). */
+function _pushReadyCount_(now) {
+  var data = _pushOutSheet_().getDataRange().getValues(), n = 0;
+  for (var i = 1; i < data.length; i++) {
+    var r = data[i], st = String(r[8]);
+    var ready = st === 'baru' || (st === 'diambil' && now - (Number(r[10]) || 0) > PUSH_LEASE_MS);
+    if (ready && now - (Number(r[2]) || 0) <= PUSH_EXPIRE_MS && (Number(r[9]) || 0) < PUSH_MAX_TRIES) n++;
+  }
+  return n;
+}
+
+function runPushTick() {
+  var t0 = Date.now();
+  _quotaHoldStart_();
+  try { return _pushTickRun_(new Date()); } finally { _quotaHoldEnd_(t0); }
+}
+
+function _pushTickRun_(now) {
+  now = now instanceof Date ? now : new Date(now);
+  var res = { skipped: '', ready: 0, kicked: false };
+  if (!_pushOn_()) { res.skipped = 'nonaktif'; return res; }
+  if (!_pushProp_('PUSH_GH_TOKEN')) { res.skipped = 'tanpa-token'; return res; }
+  var h = _wibParts_(now).hour;
+  if (h < PUSH_TICK_FROM || h > PUSH_TICK_TO) { res.skipped = 'malam'; return res; }
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) { res.skipped = 'sibuk'; return res; }
+  try {
+    if (_throttle_('push-plan', 60)) { try { _pushPlan_(now); } catch (e) { Logger.log('Rencana push gagal: ' + e); } }
+    res.ready = _pushReadyCount_(now.getTime());
+  } finally { lock.releaseLock(); }
+  if (res.ready > 0) res.kicked = _pushKick_();
+  return res;
+}
+
+function _pushTriggerCount_() {
+  return ScriptApp.getProjectTriggers().filter(function(t) { return t.getHandlerFunction() === 'runPushTick'; }).length;
+}
+
+/** Pasang satu pemicu runPushTick (hapus duplikat). Kembalikan jumlah yang dihapus. */
+function _installPushTrigger_() {
+  var removed = 0;
+  ScriptApp.getProjectTriggers().forEach(function(t) {
+    if (t.getHandlerFunction() === 'runPushTick') { ScriptApp.deleteTrigger(t); removed++; }
+  });
+  ScriptApp.newTrigger('runPushTick').timeBased().everyMinutes(PUSH_TICK_MIN).create();
+  return removed;
+}
+
+/** Dari pushRelayPull: pasang pemicu sekali begitu push hidup dan PUSH_GH_TOKEN ada. Paling sering 6 jam sekali dicek. */
+function _pushEnsureTrigger_() {
+  try {
+    if (!_pushProp_('PUSH_GH_TOKEN') || !_throttle_('push-trigger-check', 6 * 3600)) return false;
+    if (_pushTriggerCount_() > 0) return false;
+    _installPushTrigger_();
+    return true;
+  } catch (e) { Logger.log('Pemicu push gagal dipasang: ' + e); return false; }
+}
+
+/** Pemilik, dari editor: pasang pemicu runPushTick. */
+function setupPushTrigger() {
+  requireOwner_();
+  var removed = _installPushTrigger_();
+  Logger.log('Pemicu runPushTick dipasang (' + removed + ' duplikat dihapus). Perlu PUSH_GH_TOKEN agar membangunkan workflow.');
+}
+
 // ---- relay: dipanggil GitHub Actions lewat doPost ---------------------------------
 
 function _pushRelayAuth_(secret) {
@@ -402,6 +477,7 @@ function pushRelayPull(secret) {
         payload: { title: String(r[5]), body: String(r[6]), url: String(r[7] || '/'), tag: String(r[4]), kind: String(r[4]) } });
     }
     try { if (_wibParts_(new Date(now)).hour === 3) _pushPrune_(now); } catch (e) { Logger.log('Prune push gagal: ' + e); }
+    _pushEnsureTrigger_();
     // Kunci privat VAPID hanya keluar lewat jawaban yang dijaga rahasia relay; pengirim memakainya di memori dan tidak menyimpannya.
     // Coach di hub (HUB_SECRET ada, T-2240): kunci privat hanya di secret repo hub, tidak pernah dari sini.
     return { messages: out, key: _pushPublicKey_(), privateKey: _pushProp_('HUB_SECRET') ? '' : _pushProp_('PUSH_VAPID_PRIVATE') };
