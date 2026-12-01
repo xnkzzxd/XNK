@@ -316,7 +316,7 @@
   function rawCall(runner, name, args, meta) {
     return new Promise(function (resolve, reject) {
       if (!hasServer()) { reject(new Error('Mode pratinjau: server tidak tersedia.')); return; }
-      const r = (meta && runner.withMeta ? runner.withMeta(meta) : runner).withSuccessHandler(resolve).withFailureHandler(reject);
+      const r = (meta && runner.withMeta ? runner.withMeta(meta) : runner).withSuccessHandler(resolve).withFailureHandler(function (e) { if (window.lockNote) window.lockNote(e, name); reject(e); });   // Fase AH: 'locked' membuka lembar kunci
       r[name].apply(r, args);
     });
   }
@@ -1240,7 +1240,7 @@
   const PUB_SIDE_MAIN = [['public-dashboard', 'house', 'Hari ini'], ['public-program', 'dumbbell', 'Latihan'], ['public-food', 'utensils', 'Makan'], ['public-progress', 'trending-up', 'Progres'], ['calendar', 'calendar-days', 'Jadwal']];
   const PUB_SIDE_AKUN = [['public-more', 'user-round', 'Saya'], ['public-pack', 'package', 'Paket saya'], ['public-coaches', 'dumbbell', 'Coach'], ['public-info', 'megaphone', 'Info & Tips'], ['public-share', 'layout-grid', 'Kartu saya']];
   window.PUB_SIDE = function () { return PUB_SIDE_MAIN.concat(PUB_SIDE_AKUN).map(n => n[0]); };
-  const nutTabOn = () => !(window.myNutrition && window.myNutrition.enabled === false);
+  const nutTabOn = () => !!(window.lockedOn && window.lockedOn('makan')) || !(window.myNutrition && window.myNutrition.enabled === false);   // Fase AH: Makan terkunci tetap di bar (abu + gembok)
   function pubTabs() {
     return [
       ['public-dashboard', 'house', 'Hari ini'],
@@ -1425,6 +1425,7 @@
     tampilan: function () {
       return '<div class="card-flat stack"><span class="label">Tema tampilan</span><div class="seg" id="theme-seg-2" role="radiogroup" aria-label="Tema"></div>' +
         '<p class="hint">Tersimpan di perangkat ini saja.</p></div>' +
+        (window.lockSettingsCard ? window.lockSettingsCard(setState.data) : '') +   // Fase AH: saklar utama kunci fitur klien, dekat bagian atas
         '<div class="card-flat stack"><div class="row-between"><div><p class="li-title">Panduan klien baru</p><p class="li-sub">Layar gelap yang menunjukkan tombol yang perlu diklik di portal, untuk klien yang baru daftar.</p></div>' +
         '<label class="toggle"><input type="checkbox" id="set-client-guide" onchange="window.setClientGuide(this)" aria-label="Panduan klien baru"' + (setState.data.clientGuideEnabled !== false ? ' checked' : '') + '><span></span></label></div>' +
         '<p class="hint">Langsung tersimpan. Klien lama dan yang perpanjang tidak melihat panduan.</p></div>' +
@@ -1809,6 +1810,7 @@
     $('pkg-private').checked = !!src && !!src.privat;
     window.pkgClassChange();
     pkgState.benefits = src ? src.benefit.slice() : [];
+    if (window.lockPkgFill) window.lockPkgFill(src);   // Fase AH
     $('pkg-benefit-input').value = '';
     document.querySelectorAll('#form-package .err-msg').forEach(function (e) { e.textContent = ''; });
     document.querySelectorAll('#form-package .field').forEach(function (f) { f.classList.remove('has-error'); });
@@ -1853,7 +1855,8 @@
       tipe: isClass ? 'kelas' : 'paket',
       kapasitas: isClass ? Number(cap) : '',
       jadwal: isClass ? $('pkg-schedule').value : '',
-      privat: isClass && $('pkg-private').checked
+      privat: isClass && $('pkg-private').checked,
+      kunci: window.lockPkgCollect ? window.lockPkgCollect() : undefined   // Fase AH: undefined = tidak diubah
     };
     // Antrean simpan (paket baru dijaga nomor pesanan + catatan Idem): daftar dimuat ulang setelah server selesai.
     // Ditolak = lencana; "Ubah" membuka editor ini lagi dengan isian yang sama.
@@ -2193,7 +2196,7 @@
     const isPub = viewId.indexOf('public-') === 0 || (viewId === 'calendar' && window.isPublicView);
     if (viewId !== 'calendar') window.isPublicView = isPub;
     if (['public-dashboard', 'public-progress', 'public-program', 'public-info', 'public-more', 'public-share', 'public-food', 'public-plan', 'public-pack'].indexOf(viewId) !== -1 && !window.publicLoggedMember) viewId = 'public-login';
-    if (viewId === 'public-food' && window.myNutrition && window.myNutrition.enabled === false) viewId = 'public-progress';
+    if (viewId === 'public-food' && window.myNutrition && window.myNutrition.enabled === false && !(window.lockedOn && window.lockedOn('makan'))) viewId = 'public-progress';
 
     const changed = window.currentView !== viewId;
     if (viewId === 'settings' && changed) { setState.built = false; setState.pushed = false; if (isPhone()) setState.open = null; }   // muat ulang pengaturan tiap masuk halaman; HP mulai dari daftar
@@ -2649,7 +2652,7 @@
     try {
       _lsSet(ADMIN_CACHE_KEY, JSON.stringify({
         members: window.members, schedules: window.schedules.filter(s => !window.isTmpId(s.id)), coaches: window.coaches,
-        priceList: window.priceListData, taskSummary: window.taskSummary, renewals: window.renewals || [], holds: (window.holds || []).filter(x => !window.isTmpId(x.id)), at: Date.now()
+        priceList: window.priceListData, taskSummary: window.taskSummary, renewals: window.renewals || [], holds: (window.holds || []).filter(x => !window.isTmpId(x.id)), lockOn: window.lockOn === true, at: Date.now()
       }));
     } catch (e) {}
     window.offlineSnapSoon();
@@ -2665,6 +2668,7 @@
       window.taskSummary = c.taskSummary || {};
       window.renewals = c.renewals || [];
       window.holds = Array.isArray(c.holds) ? c.holds : [];   // Fase AD1 (tanpa catatan)
+      window.lockOn = c.lockOn === true;   // Fase AH
       adminCopyAt = Number(c.at) || 0;
       return true;
     } catch (e) { return false; }
@@ -2749,6 +2753,7 @@
       if (b && b.me) window.setAdminMe(b.me);           // Fase AE
       if (b && 'plan' in b && window.setAdminPlan) window.setAdminPlan(b.plan);   // Fase AF
       if (b && Array.isArray(b.holds) && !window.wqStale(snap)) window.holds = b.holds;   // Fase AD1
+      if (b) window.lockOn = b.lockOn === true;   // Fase AH: saklar utama (tanpa field = Library lama = mati)
       ui.dataReady = true;
       window.hideGlobalLoader();
       if (r[0] && r[1]) saveAdminCache();   // dilewati bila basi (r dikosongkan di atas)
@@ -2902,7 +2907,7 @@
         v: 1, th: tokenSig(token), at: Date.now(), profile: window.publicLoggedMember, schedules: window.schedules.filter(s => !window.isTmpId(s.id)), coaches: window.coaches,
         priceList: window.priceListData, hours: DAY_HOURS, horizon: window.bookingHorizonDays, cutoff: window.rescheduleCutoffHours,
         infoLatest: window.infoLatest || '', feedback: window.myFeedback ? { enabled: window.myFeedback.enabled, pending: window.myFeedback.pending, pkgEval: window.myFeedback.pkgEval } : null,
-        more: portalMoreRaw, moreAt: portalMoreAt, hold: window.myHold || null
+        more: portalMoreRaw, moreAt: portalMoreAt, hold: window.myHold || null, lockOn: window.lockOn === true, locks: window.myLocks || null
       }));
     } catch (e) {}
     offlineSnapSoon();
@@ -2923,6 +2928,7 @@
       if (!c || c.v !== 1 || c.th !== tokenSig(token) || !c.profile || !Array.isArray(c.schedules)) { if (c) _lsSet(PORTAL_CACHE_KEY, null); return false; }
       window.publicLoggedMember = c.profile;
       window.myHold = c.hold || null;
+      window.lockOn = c.lockOn === true; window.myLocks = c.lockOn === true ? (c.locks || null) : null;   // Fase AH
       window.schedules = normalizeSchedules(c.schedules);
       window.coaches = c.coaches || [];
       window.priceListData = c.priceList || [];
@@ -3019,6 +3025,7 @@
     window.infoLatest = (b.info && b.info.latestAt) || '';
     renderInfoDots();
     window.shareOn = b.shareEnabled !== false;
+    if (window.lockSet) window.lockSet(b);   // Fase AH
     if (window.pushOnBootstrap) window.pushOnBootstrap(b.pushKey);   // Fase X
     window.myFeedback = { enabled: b.feedbackEnabled !== false, pending: b.pendingRating || null, pkgEval: !!(b.packageEval && b.packageEval.eligible), stars: 0, scheduleId: '' };
     if (b.profile) window.myHold = b.hold || null;   // Fase AD1
@@ -4841,7 +4848,7 @@
     // Gizi (Fase AC, Wave 4): saran → hari ini → 7 hari → buku harian | Data & dasar (kolom kanan di PC)
     body += '<div class="cp-pane cp-stack' + hid('gizi') + '" data-cppane="gizi"><div id="profile-nut-wrap" class="cp-stack" data-member="' + h(m.id) + '">' + nutInner(m.id) + '</div></div>';
     // Data: hub ala "Saya" di portal
-    body += '<div class="cp-pane' + hid('data') + '" data-cppane="data"><div id="profile-care-wrap" data-member="' + h(m.id) + '">' + careInner(m.id) + '</div>' +
+    body += '<div class="cp-pane' + hid('data') + '" data-cppane="data"><div id="profile-care-wrap" data-member="' + h(m.id) + '">' + careInner(m.id) + '</div>' + (window.lockCardHtml ? window.lockCardHtml(m) : '') +   // Fase AH
       '<div class="px-sec cp-sec"><h3>Cuti &amp; status</h3><span>' + h(window.holdHistCount(m.id)) + '</span></div><div class="card cp-card-pad"><div id="profile-hold-wrap" class="stack" style="gap:10px">' + window.holdHistHtml(m.id) + '</div></div></div>';   // Fase AD1
     body += '</div>';
     // Kepala: Bagikan (kartu sesuai tab yang terbuka) + menu ⋯. Satu tempat untuk berbagi di semua tab.
@@ -9061,7 +9068,7 @@
     $('renew-list').innerHTML = list.length ? list.map(function (p) {
       const full = classFull(p) && String(p.id) !== cur;
       return '<button type="button" class="list-item interactive" style="min-height:64px" data-renew="' + h(String(p.id)) + '"' + (full ? ' disabled' : '') + ' onclick="window.renewPick(this.getAttribute(\'data-renew\'))"><span class="grow" style="min-width:0;text-align:left"><span class="li-title truncate" style="display:block">' + h(p.namaPaket) + '</span>' +
-        '<span class="li-sub">' + h((String(p.id) === cur ? 'Paket sekarang · ' : '') + (p.tipe === 'kelas' ? 'Kelas · ' + classSeatsText(p) + ' · ' : '') + (p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Fleksibel') + (p.durasi ? ' · ' + p.durasi : '')) + '</span></span>' +
+        '<span class="li-sub">' + h((String(p.id) === cur ? 'Paket sekarang · ' : '') + (p.tipe === 'kelas' ? 'Kelas · ' + classSeatsText(p) + ' · ' : '') + (p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Fleksibel') + (p.durasi ? ' · ' + p.durasi : '')) + '</span>' + (window.lockOmitHtml ? window.lockOmitHtml(p, false, true) : '') + '</span>' +
         '<span class="li-trail num" style="font-weight:800">' + h(formatRp(p.harga)) + '</span></button>';
     }).join('') : '<p class="li-sub">Belum ada paket yang bisa dipilih.</p>';
     renewPaint();
@@ -11012,6 +11019,7 @@
         '<p class="pkg-price num">' + h(formatRp(p.harga)) + '</p>' +
         (p.deskripsi ? '<p class="' + (featured ? 'muted' : 'li-sub') + '">' + h(p.deskripsi) + '</p>' : '') +
         (Array.isArray(p.benefit) && p.benefit.length ? '<ul class="benefits"' + (featured ? ' style="color:var(--on-ink)"' : '') + '>' + p.benefit.map(b => '<li>' + icon('check') + '<span' + (featured ? ' style="color:var(--on-ink)"' : '') + '>' + h(b) + '</span></li>').join('') + '</ul>' : '') +
+        (window.lockOmitHtml ? window.lockOmitHtml(p, featured) : '') +
         '<button type="button" class="btn ' + (featured ? 'btn-on-ink' : 'btn-primary') + ' btn-block" style="margin-top:auto" data-pkg="' + h(String(p.id)) + '"' + (classFull(p) ? ' disabled' : '') + ' onclick="window.pickCatalogPkg(this.getAttribute(\'data-pkg\'))">' + (classFull(p) ? 'Kelas penuh' : (p.tipe === 'kelas' ? 'Ikut kelas' : 'Pilih paket')) + '</button></div>';
     }).join('') : emptyState('package', 'Belum ada paket', 'Belum ada paket di kategori ini.'));
     staggerIndex(el);
@@ -14283,7 +14291,7 @@
     setHTML('cpm-body', group('Tambah', row('pr', 'list-plus', 'PR baru', '') + row('tes', 'timer', 'Tes kebugaran', '') + row('lewat', 'calendar-check', 'Latihan yang lewat', 'Catat latihan hari sebelumnya') + row('catatan', 'notebook-pen', 'Catatan privat', '')) +
       group('Kirim lewat WhatsApp', send) +
       group('Klien', row('ubah', 'pencil', 'Ubah data', 'Nama, nomor, paket, sisa sesi') + row('laporan', 'file-text', 'Laporan PDF', 'Rangkuman progres untuk klien') + (window.posterOn !== false ? row('poster', 'image', 'Poster kisah klien', 'Butuh izin klien di portal') : '') +
-        row('tahan', 'pause', 'Tahan klien', 'Cuti, sakit, atau berhenti') + row('hapus', 'trash-2', 'Hapus klien', '', true)));   // Fase AD: laporan, tahan
+        (window.lockMoreRow && (window.members || []).some(x => String(x.id) === cpmMember && Array.isArray(x.locks)) ? window.lockMoreRow() : '') + row('tahan', 'pause', 'Tahan klien', 'Cuti, sakit, atau berhenti') + row('hapus', 'trash-2', 'Hapus klien', '', true)));   // Fase AD: laporan, tahan
     openSheet('sheet-cp-more');
   };
   window.cpMoreGo = function (k) {
@@ -14292,7 +14300,7 @@
       pr: () => window.addTaskFor(id), tes: () => window.openCareTests(id), lewat: () => window.workoutOpenAdmin(id, '', '', true), catatan: () => window.openCareNotes(id),
       'wa-latihan': () => window.workoutSummaryWA(id), 'wa-tes': () => window.sendTestResult(id), 'wa-form': () => window.cpHealthRemind(id),
       ubah: () => window.openEditProfileModal(), hapus: () => window.openDeleteConfirmModal(),
-      laporan: () => window.reportOpen('admin', id), poster: () => window.posterOpen('kisah', id), tahan: () => window.openHoldSheet(id)   // Fase AD
+      laporan: () => window.reportOpen('admin', id), poster: () => window.posterOpen('kisah', id), tahan: () => window.openHoldSheet(id), kunci: () => window.lockJump()   // Fase AD
     }[k];
     window.closeModal();
     if (go) setTimeout(go, 120);
@@ -16539,5 +16547,262 @@
     brand: function () { return poBrand(); }
   };
   })();
+  // ═══ Fase AH: kunci fitur untuk klien (docs/lock/Design.md) ═══════════════════
+  // Server: KunciKlien.gs (penegak sebenarnya: gerbang di doPost / XNK.run, bagian getPortalMore dikosongkan).
+  // Portal: tab / ubin / baris yang terkunci tetap di tempatnya (abu + gembok); ketuk membuka #sheet-lock, tidak pindah halaman.
+  //   State: window.lockOn (saklar utama) dan window.myLocks = {keys, expired} dari getPortalBootstrap (null = tidak ada kunci).
+  // Panel: kartu "Fitur klien" di tab Data (members[].locks = kunci tersimpan), kelompok "Fitur untuk klien baru" di lembar paket,
+  //   "Terapkan kunci paket" (pemilik), saklar utama di Pengaturan → Tampilan. Semua tersembunyi saat window.lockOn bukan true
+  //   (saklar mati, atau Library lama tanpa fitur ini). Hidup = klien MEMAKAI fitur, di mana pun.
+  const LK = {
+    makan: { name: 'Makan', ic: 'utensils', sub: 'Target kalori, menu, dan catatan makan' },
+    latihan: { name: 'Latihan', ic: 'dumbbell', sub: 'Catat latihan, rutinitas, dan program' },
+    progres: { name: 'Progres', ic: 'trending-up', sub: 'Foto, kartu bagikan, level, dan laporan' },
+    booking: { name: 'Booking', ic: 'calendar-plus', sub: 'Booking dan atur ulang sesi sendiri' },
+    info: { name: 'Info & Tips', ic: 'megaphone', sub: 'Pengumuman, tips, penilaian, dan kelas' }
+  };
+  const LK_KEYS = ['makan', 'latihan', 'progres', 'booking', 'info'];
+  const LK_VIEW = { 'public-program': 'latihan', 'public-food': 'makan', 'public-plan': 'makan', 'public-progress': 'progres', 'public-share': 'progres', 'public-info': 'info' };
+  const LK_FN = { logMyWorkout: 'latihan', getMyWorkout: 'latihan', getMyProgram: 'latihan', logMyFood: 'makan', getMyNutrition: 'makan', clientBookSchedule: 'booking', clientBookRecurring: 'booking', clientRescheduleSchedule: 'booking', getMyContent: 'info' };
+  const lkLocks = () => { const l = window.lockOn ? window.myLocks : null; return l && Array.isArray(l.keys) && l.keys.length ? l : null; };
+  window.lockedOn = key => ui.mode === 'public' && !!window.publicLoggedMember && !!lkLocks() && lkLocks().keys.indexOf(key) !== -1;
+  window.lockSet = function (b) {
+    window.lockOn = !!(b && b.lockOn);
+    window.myLocks = window.lockOn && b.locks ? b.locks : null;
+    lkPaintSoon();
+  };
+
+  // ── Portal: lembar "dikunci" ──
+  window.lockOpen = function (key) {
+    const f = LK[key]; if (!f) return;
+    const me = window.publicLoggedMember || {}, exp = !!(lkLocks() && lkLocks().expired);
+    $('lk-title').textContent = exp ? 'Paket habis' : f.name + ' dikunci';
+    const wa = '<button type="button" class="btn ' + (exp ? 'btn-outline' : 'btn-primary') + ' btn-lg btn-block" onclick="window.lockWa(\'' + key + '\')">' + icon('message-circle') + ' Hubungi coach</button>';
+    setHTML('lk-body', '<div class="row" style="gap:14px;align-items:center"><span class="avatar ink" style="border-radius:14px;flex:none">' + icon(f.ic) + '</span>' +
+      '<div class="grow" style="min-width:0"><p class="li-title">' + h(f.name) + '</p><p class="li-sub">' + h(f.sub) + '</p></div><span class="lk-badge" style="position:static">' + icon('lock') + '</span></div>' +
+      '<p>' + (exp ? 'Paket habis. Perpanjang untuk membuka lagi.' : 'Coach mengunci fitur ini untuk paketmu. Hubungi coach kalau ingin membukanya.') + '</p>' +
+      (exp ? '<button type="button" class="btn btn-primary btn-lg btn-block" onclick="window.closeModal();setTimeout(window.openRenewSheet,150)">' + icon('repeat') + ' Perpanjang paket</button>' + wa : wa) +
+      '<button type="button" class="btn btn-ghost btn-block" onclick="window.closeModal()">Tutup</button>');
+    paintIcons();
+    openSheet('sheet-lock');
+  };
+  // WhatsApp ke coach klien (nomor dari profil coach yang sudah ada di portal); tidak ada yang disimpan.
+  window.lockWa = function (key) {
+    const me = window.publicLoggedMember || {}, f = LK[key] || { name: 'fitur ini' };
+    const coach = (window.coaches || []).find(c => String(c.id) === String(me.preferredCoachId)) || (window.coaches || [])[0];
+    if (!coach || !window.coachWa(coach.phone)) { window.showToast('Nomor coach belum tersedia.'); return; }
+    window.sendToParentWA(window.coachWa(coach.phone), 'Halo ' + window.coachLabel(coach.name) + ', saya ' + (me.name || '') + '. Saya ingin fitur ' + f.name + ' dibuka di aplikasi.');
+  };
+  // Jawaban server code 'locked' (gerbang KunciKlien.gs): buka lembar yang sama, bukan pesan galat. Dipanggil dari rawCall.
+  let lkNoteAt = 0;
+  window.lockRefused = function (err) { return !!err && (err.code === 'locked' || /dikunci oleh coach|Paket habis\. Perpanjang/.test(String(err.message || ''))); };
+  window.lockNote = function (err, fn) {
+    if (!window.lockRefused(err) || ui.mode !== 'public' || !window.publicLoggedMember) return;
+    const key = err.lockKey || LK_FN[fn] || '';
+    if (window.myLocks && Array.isArray(window.myLocks.keys) && key && window.myLocks.keys.indexOf(key) === -1) { window.myLocks.keys.push(key); window.lockOn = true; lkPaintSoon(); }
+    if (Date.now() - lkNoteAt < 2000) return;
+    lkNoteAt = Date.now();
+    const open = document.querySelector('.sheet:not(.hide)');
+    if (open && open.id === 'sheet-lock') return;
+    setTimeout(function () { window.lockOpen(key || 'latihan'); }, 60);
+  };
+  // Ketukan ke fitur terkunci (tab, ubin, baris, tautan dalam) berhenti di sini.
+  const navBase = window.navigate;
+  window.navigate = function (v) { const k = LK_VIEW[v]; if (k && window.lockedOn(k)) { window.lockOpen(k); return; } return navBase.apply(this, arguments); };
+  [['handleFabClick', 'booking'], ['workoutOpenClient', 'latihan'], ['openNutAdd', 'makan'], ['openNutOnb', 'makan']].forEach(function (p) {
+    const base = window[p[0]]; if (typeof base !== 'function') return;
+    window[p[0]] = function () { if (window.lockedOn(p[1])) { window.lockOpen(p[1]); return; } return base.apply(this, arguments); };
+  });
+
+  // ── Portal: cat abu + gembok pada tab, ubin, dan baris (idempoten; server tetap penegak sebenarnya) ──
+  const LK_SEL = '#tabbar .tab[data-view], #side-nav .nav-item[data-view], [onclick*="navigate(\'public-"], #quick-client-body .px-tile, .todo-row[data-id], [onclick*="workoutOpenClient"], [onclick*="openNutAdd"]';
+  function lkKey(el) {
+    const v = el.getAttribute('data-view'); if (v) return LK_VIEW[v] || '';
+    const id = el.getAttribute('data-id');
+    if (id) { const k = id.split(':')[0]; return k === 'latihan' ? 'latihan' : (k === 'makan' || k === 'gizi-data') ? 'makan' : ''; }
+    const oc = el.getAttribute('onclick') || '';
+    if (/workoutOpenClient/.test(oc)) return 'latihan';
+    if (/openNutAdd/.test(oc)) return 'makan';
+    let m = oc.match(/navigate\('(public-[a-z-]+)'\)/); if (m) return LK_VIEW[m[1]] || '';
+    m = oc.match(/clientQuick\('(\w+)'\)/); if (m) return { booking: 'booking', workout: 'latihan', past: 'latihan', food: 'makan' }[m[1]] || '';
+    return '';
+  }
+  function lockExpiredCard() {
+    const el = $('view-public-dashboard'); if (!el) return;
+    const exp = !!(lkLocks() && lkLocks().expired && window.publicLoggedMember && ui.mode === 'public');
+    let card = $('lk-expired');
+    if (!exp) { if (card) card.remove(); return; }
+    if (card) return;
+    const names = LK_KEYS.filter(k => lkLocks().keys.indexOf(k) !== -1 && k !== 'booking').map(k => LK[k].name);
+    const sec = [].find.call(el.querySelectorAll('.px-sec'), s => /Tugas hari ini/.test(s.textContent));
+    card = document.createElement('div'); card.id = 'lk-expired'; card.className = 'card lk-expired stack';
+    card.innerHTML = '<div class="row" style="gap:10px;align-items:center"><span class="lk-badge" style="position:static">' + icon('lock') + '</span><p class="li-title lk-omit" style="font-size:var(--fs-md)">Paket habis</p></div>' +
+      '<p class="li-sub">' + h(names.join(', ')) + ' terkunci sampai paket diperpanjang. Jadwal, catat ukuran, dan kontak coach tetap bisa dipakai.</p>' +
+      '<button type="button" class="btn btn-primary btn-block" onclick="window.openRenewSheet()">' + icon('repeat') + ' Perpanjang</button>';
+    if (sec) sec.parentNode.insertBefore(card, sec); else el.appendChild(card);
+    paintIcons();
+  }
+  let lkHad = false;
+  function lockPaint() {
+    if (ui.mode !== 'public' || !window.publicLoggedMember) return;
+    if (lkLocks()) {
+      lkHad = true;
+      document.querySelectorAll(LK_SEL).forEach(function (el) {
+        const key = lkKey(el), on = !!key && window.lockedOn(key);
+        if (el.classList.contains('is-locked') !== on) el.classList.toggle('is-locked', on);
+        const b = el.querySelector(':scope > .lk-badge');
+        if (on && !b) { const s = document.createElement('span'); s.className = 'lk-badge'; s.setAttribute('aria-hidden', 'true'); s.innerHTML = icon('lock'); el.appendChild(s); paintIcons(); }
+        else if (!on && b) b.remove();
+      });
+    } else if (lkHad) {   // kunci dilepas (diperpanjang / coach membuka): bersihkan cat sekali
+      lkHad = false;
+      document.querySelectorAll('.is-locked').forEach(function (el) { el.classList.remove('is-locked'); const b = el.querySelector(':scope > .lk-badge'); if (b) b.remove(); });
+    }
+    lockExpiredCard();
+  }
+  let lkRaf = 0;
+  function lkPaintSoon() { if (lkRaf) return; lkRaf = requestAnimationFrame(function () { lkRaf = 0; lockPaint(); }); }
+  // Pengamat hanya bekerja untuk klien yang punya kunci (atau baru saja kehilangannya): tanpa kunci, tidak ada pekerjaan.
+  new MutationObserver(function () { if (lkHad || lkLocks()) lkPaintSoon(); }).observe(document.body, { childList: true, subtree: true });
+
+  // ── Harga / paket: "Tidak termasuk" (p.locked = label, hanya dikirim server saat saklar menyala) ──
+  window.lockOmitHtml = function (p, featured, inline) {
+    if (!p || !p.locked || !p.locked.length) return '';
+    return (inline ? '<span class="li-sub lk-omit" style="display:block">' : '<p class="lk-omit">') + 'Tidak termasuk: ' + h(p.locked.join(', ')) + (inline ? '</span>' : '</p>');
+  };
+
+  // ── Panel: kartu "Fitur klien" di tab Data (hidup = klien memakai fitur) ──
+  const lkStored = m => Array.isArray(m.locks) ? m.locks : [];
+  function lkRowsHtml(m) {
+    const st = lkStored(m);
+    const pkg = (window.priceListData || []).find(p => String(p.id) === String(m.packageId));
+    const preset = pkg && pkg.locked && pkg.locked.length ? pkg.locked.join(', ') : 'Tidak ada';
+    return '<div class="kv"><div><p class="k">Paket</p><p class="v">' + h(m.packageName || '-') + '</p></div><div><p class="k">Kunci bawaan paket</p><p class="v">' + h(preset) + '</p></div></div>' +
+      '<div class="list" id="profile-lock-list">' + LK_KEYS.map(function (k) {
+        const open = st.indexOf(k) === -1;
+        return '<div class="list-item" style="min-height:60px"><div class="grow" style="min-width:0"><p class="li-title">' + h(LK[k].name) + '</p><p class="li-sub">' + h(open ? LK[k].sub : 'Terkunci · ' + LK[k].sub) + '</p></div>' +
+          '<label class="toggle"><input type="checkbox" data-lock="' + k + '" aria-label="' + h(LK[k].name + ' terbuka') + '"' + (open ? ' checked' : '') + ' onchange="window.lockToggle(\'' + h(m.id) + '\', this)"><span></span></label></div>';
+      }).join('') + '</div>' +
+      '<p class="hint">Hidup = klien memakai fitur itu. Kamu tetap melihat semuanya di halaman ini; klien melihat fitur yang terkunci abu-abu dengan gembok.</p>';
+  }
+  window.lockCardHtml = function (m) {
+    if (window.lockOn !== true || !m || !Array.isArray(m.locks)) return '';
+    const n = m.locks.length;
+    return '<div class="px-sec cp-sec" id="profile-lock-sec"><h3>Fitur klien</h3><span id="profile-lock-n">' + (n ? n + ' terkunci' : 'Semua terbuka') + '</span></div><div class="card cp-card-pad stack" id="profile-lock-wrap" style="gap:12px">' + lkRowsHtml(m) + '</div>';
+  };
+  window.lockToggle = function (memberId, input) {
+    const m = window.members.find(x => String(x.id) === String(memberId)); if (!m) return;
+    const was = m.locks;
+    const next = LK_KEYS.filter(k => { const el = document.querySelector('#profile-lock-list input[data-lock="' + k + '"]'); return el && !el.checked; });
+    m.locks = next;
+    const redraw = function () { const w = $('profile-lock-wrap'); if (w) w.innerHTML = lkRowsHtml(m); const n = $('profile-lock-n'); if (n) n.textContent = lkStored(m).length ? lkStored(m).length + ' terkunci' : 'Semua terbuka'; };
+    redraw();
+    optimistic({ q: { mode: 'admin', fn: 'setMemberLocks', args: [memberId, next] }, ok: 'Kunci klien disimpan.', label: 'Kunci fitur klien',
+      then: function (res) { if (res && Array.isArray(res.locks)) { m.locks = res.locks; redraw(); } },
+      undo: function () { m.locks = was; redraw(); } });
+  };
+  // Menu ⋯ klien: lompat ke kartu.
+  window.lockJump = function () {
+    if (window.cpTab) window.cpTab('data');
+    setTimeout(function () { const el = $('profile-lock-sec'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80);
+  };
+  window.lockMoreRow = function () {
+    return window.lockOn === true ? '<button type="button" class="cpm-row" onclick="window.cpMoreGo(\'kunci\')">' + icon('lock') + '<span class="grow"><b>Fitur klien</b><span>Kunci Makan, Latihan, dan lainnya</span></span>' + icon('chevron-right') + '</button>' : '';
+  };
+
+  // ── Panel: lembar paket ("Fitur untuk klien baru": hidup = dipakai) ──
+  let lkPkgId = '';
+  window.lockPkgFill = function (src) {
+    const g = $('pkg-lock-group'); if (!g) return;
+    g.classList.toggle('hide', window.lockOn !== true);
+    lkPkgId = src && src.id ? String(src.id) : '';
+    const ap = $('pkg-lock-apply'); if (ap) ap.classList.toggle('hide', !(lkPkgId && !window.isCoachRole()));
+    const st = (src && src.kunci) || [];
+    $('pkg-lock-list').innerHTML = LK_KEYS.map(function (k) {
+      return '<div class="list-item" style="min-height:56px"><div class="grow" style="min-width:0"><p class="li-title">' + h(LK[k].name) + '</p><p class="li-sub">' + h(LK[k].sub) + '</p></div>' +
+        '<label class="toggle"><input type="checkbox" data-pkglock="' + k + '" aria-label="' + h(LK[k].name + ' untuk klien baru') + '"' + (st.indexOf(k) === -1 ? ' checked' : '') + '><span></span></label></div>';
+    }).join('');
+  };
+  // Daftar kunci (yang MATI) untuk dikirim; undefined = jangan ubah (saklar mati / kelompok tersembunyi).
+  window.lockPkgCollect = function () {
+    if (window.lockOn !== true) return undefined;
+    return LK_KEYS.filter(k => { const el = document.querySelector('#pkg-lock-list input[data-pkglock="' + k + '"]'); return el && !el.checked; });
+  };
+  // Catatan di lembar klien baru: kunci apa yang akan didapat dari paket yang dipilih.
+  function lkAddNote() {
+    const n = $('member-lock-note'); if (!n) return;
+    const renew = $('form-add-member') && $('form-add-member').dataset.mode === 'renew';
+    const pkg = (window.priceListData || []).find(p => String($('member-package') && $('member-package').value) === String(p.id));
+    const txt = window.lockOn === true && !renew && pkg && pkg.locked && pkg.locked.length ? 'Klien baru paket ini tidak mendapat: ' + pkg.locked.join(', ') + '. Bisa diubah di halaman klien.' : '';
+    n.textContent = txt; n.classList.toggle('hide', !txt);
+  }
+  ['selectPackageOption', 'openAddMemberModal', 'openRenewMember'].forEach(function (name) {
+    const base = window[name]; if (typeof base !== 'function') return;
+    window[name] = function () { const r = base.apply(this, arguments); lkAddNote(); return r; };
+  });
+
+  // ── Panel: terapkan kunci bawaan paket ke klien lama (pemilik; konfirmasi menyebut jumlah dan nama) ──
+  const la = { id: '', sel: {}, dry: null };
+  window.lockApplyOpen = function () {
+    if (!lkPkgId) return;
+    la.id = lkPkgId; la.sel = {}; la.dry = null;
+    laDraw();
+    openSheet('sheet-lockapply');
+  };
+  function laDraw() {
+    const list = (window.members || []).filter(m => Array.isArray(m.locks));
+    const names = la.dry ? la.dry.names : null;
+    if (names) {
+      setHTML('la-body', '<p>' + h(la.dry.count) + ' klien akan memakai kunci paket ' + h(la.dry.packageName) + ': ' + (la.dry.keys.length ? h(la.dry.keys.map(k => LK[k].name).join(', ')) + ' terkunci' : 'semua fitur terbuka') + '. Kunci mereka yang sekarang diganti.</p>' +
+        '<div class="card-flat"><p class="li-sub">' + h(names.slice(0, 12).join(', ')) + (names.length > 12 ? ' dan ' + (names.length - 12) + ' lainnya' : '') + '</p></div>' +
+        '<button type="button" class="btn btn-primary btn-lg btn-block" id="la-go" onclick="window.lockApplyGo()">Terapkan ke ' + h(la.dry.count) + ' klien</button>' +
+        '<button type="button" class="btn btn-ghost btn-block" onclick="window.lockApplyBack()">Kembali</button>');
+      return;
+    }
+    const pick = list.filter(m => String(m.packageId) === la.id);
+    const other = list.filter(m => String(m.packageId) !== la.id);
+    const row = m => '<label class="list-item" style="min-height:52px"><span class="grow" style="min-width:0"><span class="li-title truncate" style="display:block">' + h(m.name) + '</span><span class="li-sub">' + h(m.packageName || 'Tanpa paket') + (lkStored(m).length ? ' · ' + lkStored(m).length + ' terkunci' : '') + '</span></span>' +
+      '<span class="toggle"><input type="checkbox" data-la="' + h(m.id) + '" aria-label="' + h(m.name) + '"' + (la.sel[m.id] ? ' checked' : '') + ' onchange="window.lockApplySel(this)"><span></span></span></label>';
+    setHTML('la-body', '<p class="li-sub">Pilih klien lama yang akan memakai kunci bawaan paket ini. Tidak pernah otomatis.</p>' +
+      '<div class="btn-row"><button type="button" class="btn btn-outline btn-sm" onclick="window.lockApplyAll(true)">Pilih klien paket ini</button><button type="button" class="btn btn-ghost btn-sm" onclick="window.lockApplyAll(false)">Kosongkan</button></div>' +
+      '<div class="list">' + pick.map(row).join('') + other.map(row).join('') + '</div>' +
+      '<button type="button" class="btn btn-primary btn-lg btn-block" id="la-check" onclick="window.lockApplyCheck()">Periksa</button>');
+  }
+  window.lockApplySel = function (el) { if (el.checked) la.sel[el.getAttribute('data-la')] = true; else delete la.sel[el.getAttribute('data-la')]; };
+  window.lockApplyAll = function (on) {
+    la.sel = {};
+    if (on) (window.members || []).forEach(function (m) { if (Array.isArray(m.locks) && String(m.packageId) === la.id) la.sel[m.id] = true; });
+    laDraw();
+  };
+  window.lockApplyBack = function () { la.dry = null; laDraw(); };
+  window.lockApplyCheck = function () {
+    const ids = Object.keys(la.sel);
+    if (!ids.length) { window.showToast('Pilih klien dulu.'); return; }
+    const done = busy($('la-check'), 'Memeriksa…');
+    adminCall('applyPackageLocks', la.id, ids, true).then(function (r) { done(); la.dry = r; laDraw(); }, function (err) { done(); window.showToast(window.waitErr ? window.waitErr(err, 'Gagal: ') : window.authMessage(err)); });
+  };
+  window.lockApplyGo = function () {
+    const ids = Object.keys(la.sel);
+    const done = busy($('la-go'), 'Menerapkan…');
+    adminCall('applyPackageLocks', la.id, ids, false).then(function (r) {
+      done();
+      (window.members || []).forEach(function (m) { if (la.sel[m.id]) m.locks = (r.keys || []).slice(); });
+      window.closeModal();
+      window.showToast(r.count + ' klien memakai kunci paket.');
+      if (window.updateUI) window.updateUI();
+    }, function (err) { done(); window.showToast(window.waitErr ? window.waitErr(err, 'Gagal: ') : window.authMessage(err)); });
+  };
+
+  // ── Pengaturan → Tampilan: saklar utama ──
+  window.setClientLock = function (el) {
+    setToggle(el, 'clientLockEnabled', 'Kunci fitur klien aktif.', 'Kunci fitur klien dimatikan.', 'Kunci fitur klien', function (v) { window.lockOn = v; });
+    if (el.checked && window.wqOnIdle) window.wqOnIdle('lock-reload', function () { if (window.refreshAll) window.refreshAll(true); });   // klien dimuat ulang dengan kunci tersimpannya
+  };
+  window.lockSettingsCard = function (d) {
+    if (!d || typeof d.clientLockEnabled !== 'boolean') return '';   // Library lama: tanpa kartu
+    return '<div class="card-flat stack"><div class="row-between"><div><p class="li-title">Kunci fitur klien</p><p class="li-sub">Coach bisa mengunci Makan, Latihan, Progres, Booking, atau Info &amp; Tips per klien, dan menyiapkan kunci bawaan per paket.</p></div>' +
+      '<label class="toggle"><input type="checkbox" id="set-lock" onchange="window.setClientLock(this)" aria-label="Kunci fitur klien"' + (d.clientLockEnabled ? ' checked' : '') + '><span></span></label></div>' +
+      '<p class="hint">Langsung tersimpan. Dimatikan = semua klien membuka semua fitur, seperti biasa. Klien lama tidak pernah dikunci otomatis; kunci tersimpan di klien.</p></div>';
+  };
 })();
 </script>

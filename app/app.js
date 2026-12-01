@@ -173,6 +173,9 @@ const ST = () => W().stats || {};
 const PG = () => (more && more.program && !more.program.error ? more.program : {});
 const PR = () => (more && more.progress && !more.progress.error ? more.progress : null);
 const NUT = () => (more && more.nutrition && more.nutrition.enabled ? more.nutrition : null);
+// Fase AH: kunci fitur dari coach (getPortalMore.lock; tidak ada = terbuka). Server tetap menolak panggilan fiturnya.
+const LOCKED = k => !!(more && more.lock && Array.isArray(more.lock.keys) && more.lock.keys.indexOf(k) !== -1);
+const lockedView = (title, name) => hd(title) + `<div class="sc"><div class="empty">${ic('lock')}<div class="ttl">${esc(name)} dikunci</div><p class="mu">${more && more.lock && more.lock.expired ? 'Paket habis. Perpanjang untuk membuka lagi.' : 'Coach mengunci fitur ini untukmu. Hubungi coach kalau ingin membukanya.'}</p></div></div>`;
 // T-1639: duplikat tersembunyi di pustaka (item ber-`h`) memakai kunci riwayat gerakan utamanya, sama dengan server (_exResolve_).
 // Pustaka dimuat diam-diam sekali (service worker menyimpannya); sebelum itu kunci memakai ID apa adanya.
 let exCanonLoading = false;
@@ -276,6 +279,7 @@ VIEWS.home = () => {
 
 // ── Latihan: mulai + rutinitas ala Hevy ─────────────────────────────────────────────
 VIEWS.lat = () => {
+  if (LOCKED('latihan')) return lockedView('Latihan', 'Latihan');
   const r = routines();
   const card = d => `<div class="card"><div class="row"><span class="ttl clip">${esc(d.hari)}</span>${d.coach ? `<span class="mu" title="Dari coach">${ic('lock')}</span>` : `<button class="ib" data-a="rtMenu" data-h="${esc(d.hari)}" aria-label="Pilihan rutinitas">${ic('dots')}</button>`}</div>
     <p class="mu" style="margin:.2rem 0 .7rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(d.items.map(x => x.gerakan).join(', '))}</p>
@@ -432,6 +436,7 @@ function foodItems() {
 }
 function foodTotals() { return foodItems().reduce((a, x) => ({ kal: a.kal + num(x.kal), p: a.p + num(x.p), l: a.l + num(x.l), k: a.k + num(x.k) }), { kal: 0, p: 0, l: 0, k: 0 }); }
 VIEWS.mak = () => {
+  if (LOCKED('makan')) return lockedView('Makan', 'Makan');
   const n = NUT();
   if (!n) return hd('Makan') + `<div class="sc"><div class="empty">${ic('food')}<div class="ttl">Catatan makan belum aktif</div><p class="mu">Minta coach mengaktifkan gizi untukmu. Setelah sinkron, target dan menu muncul di sini.</p></div></div>`;
   const tg = n.target && n.target.ok ? n.target : null, tot = foodTotals(), items = foodItems();

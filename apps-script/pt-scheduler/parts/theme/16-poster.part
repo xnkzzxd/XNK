@@ -12,4 +12,3 @@
 .poster-sheet .label { color: var(--fg-muted); }
 .po-consent { gap: 12px; margin-bottom: 12px; }
 @media (hover: hover) { .po-li:hover:not(.active) { background: var(--surface-3); } }
-</style>

@@ -487,6 +487,16 @@ Pengaturan → **Keuangan** (mati sampai Anda menyalakannya):
 - Judul, teks kecil, ajakan, nomor WA, Instagram, dan QR bisa diubah; pilihan tersimpan di perangkat. Di situs coach (hub) ada tanda kecil "Didukung XNK" di pojok; di xnk.my.id tidak.
 - Matikan untuk semua: Pengaturan → Tampilan → **Poster coach**.
 
+## Kunci fitur klien (Fase AH, 2026-12)
+
+- Coach bisa mengunci **Makan, Latihan, Progres, Booking, Info & Tips** per klien. Klien melihat fitur yang terkunci abu-abu dengan gembok; ketuk membuka lembar dengan tombol **Hubungi coach** (WhatsApp). Server juga menolak panggilannya, jadi tidak bisa dilewati.
+- **Saklar utama**: Pengaturan → Tampilan → **Kunci fitur klien**. Di xnk.my.id bawaannya **mati** (tidak ada yang berubah); di coach xnk.web.id bawaannya nyala. Mati = semua klien membuka semua fitur, tanpa tampilan baru.
+- **Per klien**: halaman klien → tab **Data** → kartu **Fitur klien** (hidup = klien memakai fitur itu), atau menu ⋯ → Fitur klien.
+- **Per paket**: Pengaturan → Paket & Harga → ubah paket → **Fitur untuk klien baru**. Kunci paket disalin ke klien **baru** saja; klien lama dan perpanjangan tidak berubah. Untuk klien lama: tombol **Terapkan ke klien lama…** (pemilik; konfirmasi menyebut jumlah dan nama, tidak pernah otomatis).
+- **Paket habis** (klien baru saja): saat sesi habis, tidak ada booking mendatang dan tidak cuti, Makan, Latihan, Progres dan Info terkunci sampai diperpanjang. Jadwal, catat ukuran, Paket saya dan kontak coach tetap bisa dipakai. Perpanjang membuka lagi kunci klien itu sendiri.
+- Katalog paket menampilkan **Tidak termasuk: …** bila paket mengunci sesuatu. Pengingat Makan dan PR tidak dikirim untuk fitur yang terkunci. Coach tetap melihat dan mengisi semua data klien.
+- Demo: `xnk.my.id/demo/?kunci` (panel) atau `?klien&kunci` / `?klien&habis` (portal).
+
 ## Laporan PDF (Fase AD, 2026-11)
 
 - Tombol **Laporan PDF** ada di portal klien (halaman Progres dan Saya) dan di halaman klien panel (Ringkasan). Laporan **hanya dibuat saat tombol ditekan**, langsung di HP/laptop; tidak ada yang disimpan di server atau diunggah.

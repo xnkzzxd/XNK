@@ -71,6 +71,7 @@
     tampilan: function () {
       return '<div class="card-flat stack"><span class="label">Tema tampilan</span><div class="seg" id="theme-seg-2" role="radiogroup" aria-label="Tema"></div>' +
         '<p class="hint">Tersimpan di perangkat ini saja.</p></div>' +
+        (window.lockSettingsCard ? window.lockSettingsCard(setState.data) : '') +   // Fase AH: saklar utama kunci fitur klien, dekat bagian atas
         '<div class="card-flat stack"><div class="row-between"><div><p class="li-title">Panduan klien baru</p><p class="li-sub">Layar gelap yang menunjukkan tombol yang perlu diklik di portal, untuk klien yang baru daftar.</p></div>' +
         '<label class="toggle"><input type="checkbox" id="set-client-guide" onchange="window.setClientGuide(this)" aria-label="Panduan klien baru"' + (setState.data.clientGuideEnabled !== false ? ' checked' : '') + '><span></span></label></div>' +
         '<p class="hint">Langsung tersimpan. Klien lama dan yang perpanjang tidak melihat panduan.</p></div>' +
@@ -455,6 +456,7 @@
     $('pkg-private').checked = !!src && !!src.privat;
     window.pkgClassChange();
     pkgState.benefits = src ? src.benefit.slice() : [];
+    if (window.lockPkgFill) window.lockPkgFill(src);   // Fase AH
     $('pkg-benefit-input').value = '';
     document.querySelectorAll('#form-package .err-msg').forEach(function (e) { e.textContent = ''; });
     document.querySelectorAll('#form-package .field').forEach(function (f) { f.classList.remove('has-error'); });
@@ -499,7 +501,8 @@
       tipe: isClass ? 'kelas' : 'paket',
       kapasitas: isClass ? Number(cap) : '',
       jadwal: isClass ? $('pkg-schedule').value : '',
-      privat: isClass && $('pkg-private').checked
+      privat: isClass && $('pkg-private').checked,
+      kunci: window.lockPkgCollect ? window.lockPkgCollect() : undefined   // Fase AH: undefined = tidak diubah
     };
     // Antrean simpan (paket baru dijaga nomor pesanan + catatan Idem): daftar dimuat ulang setelah server selesai.
     // Ditolak = lencana; "Ubah" membuka editor ini lagi dengan isian yang sama.

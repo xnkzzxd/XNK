@@ -131,6 +131,8 @@ const TEXT_SWAPS = [
   // Fase AG: poster coach. Merek poster = nama usaha coach; poster "XNK Coach" (menjual XNK ke coach lain) hanya di xnk.my.id.
   ['App.html', "const poBrand = function () { return window.brandName ? window.brandName() : 'XNK'; };", "const poBrand = function () { return window.brandName(); };", 1],
   ['PosterData.gs', POSTER_XNK_LINE, 'const POSTER_XNK = null;', 1],
+  // Fase AH: saklar utama kunci fitur klien. Mati di xnk.my.id (milik pemilik); nyala bawaan untuk coach di xnk.web.id.
+  ['KunciKlien.gs', 'var LOCK_DEFAULT_ON = false;', 'var LOCK_DEFAULT_ON = true;', 1],
   ['Bagikan.html', "    mark: function () { return ''; }", "    mark: function () { return L.id.poweredBy; }", 1],
   ['Bagikan.html', "coachedBy: 'Coached by',", "coachedBy: 'Coached by', poweredBy: 'Powered by XNK',", 1],
   ['Bagikan.html', "coachedBy: 'Dilatih oleh',", "coachedBy: 'Dilatih oleh', poweredBy: 'Didukung XNK',", 1],

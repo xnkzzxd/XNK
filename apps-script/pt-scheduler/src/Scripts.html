@@ -88,7 +88,7 @@
         }
         // Halaman lebih baru dari server coach ini (hub xnk.web.id): pesan jelas, bukan "Permintaan tidak valid".
         if (!j.ok && j.code === 'unknown_fn') throw _rpcErr('Server sedang diperbarui ke versi halaman ini. Coba lagi beberapa saat lagi.', { server: true, code: 'unknown_fn' });
-        if (!j.ok) throw _rpcErr((j.auth ? 'AUTH_REQUIRED: ' : '') + (j.error || 'Terjadi kesalahan.'), { server: true, code: j.code || '' });
+        if (!j.ok) throw _rpcErr((j.auth ? 'AUTH_REQUIRED: ' : '') + (j.error || 'Terjadi kesalahan.'), { server: true, code: j.code || '', lockKey: j.lock || '', lockReason: j.reason || '' });
         return j.data;
       }, function (e) { if (timer) clearTimeout(timer); throw e; });
     }

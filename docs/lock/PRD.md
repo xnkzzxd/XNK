@@ -1,14 +1,14 @@
 # Phase AH — Feature lock for clients (PRD)
 
-Status: **planned** (plan written, not built). Tasks T-2800+ in [TODO.md](TODO.md); how in [Design.md](Design.md).
+Status: **built** (2026-12-01). Tasks T-2800+ in [TODO.md](TODO.md); how in [Design.md](Design.md).
 
 ## Why
 Coaches sell different kinds of coaching. Some clients should get only booking and a coach-made program, not Gizi, the logger, photos or share cards. Today every client gets every feature. This phase lets the coach restrict features per client, with a preset per package, without changing prices and without touching any client who is already using the app.
 
 ## Owner decisions (2026-12-01)
 - **Model:** package preset **and** per-client override. The preset is copied to a new client when the client is created; after that only the client's own setting counts.
-- **Lockable groups (5):** `makan` (Gizi, menu, food log), `latihan` (the whole Latihan tab: logger, coach program view, routines, auto program), `progres` (photos, share cards, report PDF, level and moments), `booking` (self-booking), `info` (content, rating and package evaluation, class group).
-- **Never lockable:** login, Hari ini, notifications, Jadwal (view own sessions, cancel / reschedule), Paket saya and Perpanjang / beli paket, cuti request, coach profile and WhatsApp contact, and **body-measurement logging**.
+- **Lockable groups (5):** `makan` (Gizi, menu, food log), `latihan` (the whole Latihan tab: logger, coach program view, routines, auto program), `progres` (photos, share cards, report PDF, level and moments), `booking` (booking and rescheduling own sessions), `info` (content, rating and package evaluation, class group).
+- **Never lockable:** login, Hari ini, notifications, Jadwal (view own sessions), Paket saya and Perpanjang / beli paket, cuti request, coach profile and WhatsApp contact, and **body-measurement logging**.
 - **Locked look:** greyed with a lock icon, not hidden. Tapping opens a sheet with a WhatsApp button to the coach. Nothing is stored.
 - **Existing clients stay as they are.** An empty lock cell means open. No migration. The coach may lock one by one, or use a bulk "Terapkan kunci paket" with a confirmation. Never automatic.
 - **Renewal keeps the client's locks.** Package changes never overwrite them.

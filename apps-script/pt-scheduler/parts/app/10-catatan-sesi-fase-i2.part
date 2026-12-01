@@ -775,7 +775,7 @@
     $('renew-list').innerHTML = list.length ? list.map(function (p) {
       const full = classFull(p) && String(p.id) !== cur;
       return '<button type="button" class="list-item interactive" style="min-height:64px" data-renew="' + h(String(p.id)) + '"' + (full ? ' disabled' : '') + ' onclick="window.renewPick(this.getAttribute(\'data-renew\'))"><span class="grow" style="min-width:0;text-align:left"><span class="li-title truncate" style="display:block">' + h(p.namaPaket) + '</span>' +
-        '<span class="li-sub">' + h((String(p.id) === cur ? 'Paket sekarang · ' : '') + (p.tipe === 'kelas' ? 'Kelas · ' + classSeatsText(p) + ' · ' : '') + (p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Fleksibel') + (p.durasi ? ' · ' + p.durasi : '')) + '</span></span>' +
+        '<span class="li-sub">' + h((String(p.id) === cur ? 'Paket sekarang · ' : '') + (p.tipe === 'kelas' ? 'Kelas · ' + classSeatsText(p) + ' · ' : '') + (p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Fleksibel') + (p.durasi ? ' · ' + p.durasi : '')) + '</span>' + (window.lockOmitHtml ? window.lockOmitHtml(p, false, true) : '') + '</span>' +
         '<span class="li-trail num" style="font-weight:800">' + h(formatRp(p.harga)) + '</span></button>';
     }).join('') : '<p class="li-sub">Belum ada paket yang bisa dipilih.</p>';
     renewPaint();

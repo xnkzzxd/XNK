@@ -146,6 +146,7 @@ function doPost(e) {
     _coachGate_(fn, args0_(req));   // Fase AE: token coach hanya untuk COACH_FNS, ID di argumen harus miliknya
     _readonlyGate_(fn);
     _planGate_(fn);   // Fase AF: fitur di luar paket coach (hub)
+    _lockGate_(fn, args0_(req));   // Fase AH: fitur yang dikunci coach untuk klien ini (token klien saja)
     // T-2251: mode baca saja (langganan coach di hub) menolak fungsi tulis di sini saja
     // Pengaturan dari file Drive dulu diterapkan saat halaman dibuka (doGet); halaman statis tidak membukanya.
     try { _applyPendingConfig_(false); } catch (err) { Logger.log('Pengaturan dari Drive gagal: ' + err); }
@@ -163,7 +164,8 @@ function doPost(e) {
     if (idem && !idem.hit) _idemFail_(idem);
     const msg = String(err && err.message ? err.message : err);
     const bad = { ok: false, error: msg.replace(AUTH_ERROR_PREFIX + ': ', ''), auth: msg.indexOf(AUTH_ERROR_PREFIX) === 0 };
-    if (err && (err.code === 'readonly' || err.code === 'inflight' || err.code === 'owner_only' || /^plan/.test(String(err.code || '')))) bad.code = err.code;
+    if (err && (err.code === 'readonly' || err.code === 'inflight' || err.code === 'owner_only' || err.code === 'locked' || /^plan/.test(String(err.code || '')))) bad.code = err.code;
+    if (err && err.code === 'locked') { bad.lock = err.lockKey || ''; bad.reason = err.lockReason || ''; }   // Fase AH
     return _appApiReply_(bad);
   } finally {
     _coachScope_ = null;   // Fase AE: lingkup coach hanya untuk satu panggilan
@@ -541,6 +543,7 @@ function getAppSettings(token) {
     shareQrUrl: PropertiesService.getScriptProperties().getProperty('SHARE_QR_URL') || '',
     shareQrDefault: SHARE_QR_DEFAULT,
     nutritionEnabled: _nutEnabled_(),
+    clientLockEnabled: _lockEnabled_(),   // Fase AH
     businessHours: _businessHours_()
   };
   settings.defaults = { businessHours: DEFAULT_BUSINESS_HOURS };
@@ -604,6 +607,7 @@ function updateAppSettingsImpl_(token, payload) {
   }
   if (Object.prototype.hasOwnProperty.call(payload, 'feedbackEnabled')) setOrDelete('FEEDBACK_ENABLED', payload.feedbackEnabled ? '' : 'false');
   if (Object.prototype.hasOwnProperty.call(payload, 'nutritionEnabled')) setOrDelete('NUTRITION_ENABLED', payload.nutritionEnabled ? '' : 'false');
+  if (Object.prototype.hasOwnProperty.call(payload, 'clientLockEnabled')) setOrDelete('CLIENT_LOCK_ENABLED', payload.clientLockEnabled ? 'true' : 'false');   // Fase AH: pilihan eksplisit menang atas LOCK_DEFAULT_ON
   if (Object.prototype.hasOwnProperty.call(payload, 'businessHours')) {
     setOrDelete('BUSINESS_HOURS_JSON', payload.businessHours == null ? '' : JSON.stringify(payload.businessHours));
   }
@@ -725,9 +729,9 @@ function requireMember_(token) {
 }
 
 // Data profil yang boleh dilihat klien itu sendiri (tanpa kunci link).
-function _memberPublicProfile_(row) {
+function _memberPublicProfile_(row, lockOn) {
   const joinDate = sanitizeValue(row[4]);
-  return {
+  const out = {
     id: sanitizeValue(row[0]),
     name: sanitizeValue(row[1]),
     phone: String(sanitizeValue(row[2])).trim(),
@@ -745,6 +749,8 @@ function _memberPublicProfile_(row) {
     reminderOff: _rmdOffFrom_(row[15]),    // T-123: kolom P; jenis pengingat yang dimatikan
     guide: _guideFrom_(row[MEMBER_GUIDE_COL - 1])   // kolom W; null = tanpa panduan
   };
+  if (lockOn === undefined ? _lockEnabled_() : lockOn) out.locks = _lockList_(row[MEMBER_LOCK_COL - 1]);   // Fase AH: kunci tersimpan (tanpa 'paket habis'); saklar mati = tanpa field
+  return out;
 }
 
 /**
@@ -1746,7 +1752,8 @@ function _getMembersAll_() {
   const data = _memberValues_().data;
   if (data.length <= 1) return [];
   // Kunci sesi (kolom N) TIDAK ikut dikirim.
-  const list = data.slice(1).filter(function(row) { return row[0]; }).map(_memberPublicProfile_);
+  const lockOn = _lockEnabled_();
+  const list = data.slice(1).filter(function(row) { return row[0]; }).map(function(row) { return _memberPublicProfile_(row, lockOn); });
 
   // Urutkan berdasarkan tanggal aktivitas terakhir (lama -> baru) supaya pengelompokan
   // bulan di tab Klien rapi: klien yang baru perpanjang otomatis pindah ke bawah/bulan terbaru.
@@ -1879,6 +1886,12 @@ function _addMemberInternal_(memberData, options) {
       if (keyColumnReady) {
         memberKey = _newMemberKey_();
         newRow.push(memberKey);
+      }
+      // Fase AH: hanya klien BARU, hanya saat saklar kunci menyala: salin kunci bawaan paket (+ penanda k1). Perpanjang tidak pernah menulis ini.
+      if (_lockEnabled_()) {
+        _ensureLockColumn_(sheet);
+        while (newRow.length < MEMBER_LOCK_COL - 1) newRow.push('');
+        newRow.push(_lockCell_(_lockPresetOf_(paketId), true));
       }
       _appendRow_(sheet, newRow);
 
@@ -2304,18 +2317,22 @@ function getPortalBootstrapImpl_(memberToken) {
   const now = new Date();
   const horizon = _portalHorizonDays_();
   const feedbackOn = _feedbackEnabled_();
+  // Fase AH: kunci yang berlaku (null = saklar mati / belum masuk). Bagian yang terkunci tidak dikirim.
+  const lockOn = _lockEnabled_();
+  const lk = found && lockOn ? _lockState_(found.row, all) : null;
+  const lkOff = function(k) { return !!lk && lk.keys.indexOf(k) !== -1; };
   return {
-    profile: found ? _memberPublicProfile_(found.row) : null,
+    profile: found ? _memberPublicProfile_(found.row, lockOn) : null,
     authLost: authLost.indexOf(AUTH_ERROR_PREFIX) !== -1 ? authLost : '',
     schedules: mine,
-    feedbackEnabled: feedbackOn && !_planPartOff_('care'),   // Fase AF: fitur di luar paket coach
-    shareEnabled: _shareEnabled_() && !_planPartOff_('share'),
+    feedbackEnabled: feedbackOn && !_planPartOff_('care') && !lkOff('info'),   // Fase AF: fitur di luar paket coach
+    shareEnabled: _shareEnabled_() && !_planPartOff_('share') && !lkOff('progres'),
     pushKey: _pushPublicKey_(),   // Fase X: kosong = notifikasi mati (kartu tersembunyi)
     pendingRating: found && feedbackOn ? _tp_(tr, 'pendingRating', function() { return _pendingRating_(memberId, all); }) : null,
     packageEval: { eligible: !!(found && feedbackOn && _tp_(tr, 'packageEval', function() { return _packageEvalEligible_(found.row, all); })) },
-    info: { latestAt: found && !_planPartOff_('content') ? _tp_(tr, 'content', _contentLatestAt_) : '' },
-    openSlots: _tp_(tr, 'openSlots', function() { return _openSlotsCached_({ days: horizon }, now, all, false, ver); }),
-    openSlotsByCoach: _tp_(tr, 'slotsByCoach', function() { return _openSlotsByCoach_(all, ver, horizon, now, false); }),
+    info: { latestAt: found && !_planPartOff_('content') && !lkOff('info') ? _tp_(tr, 'content', _contentLatestAt_) : '' },
+    openSlots: lkOff('booking') ? [] : _tp_(tr, 'openSlots', function() { return _openSlotsCached_({ days: horizon }, now, all, false, ver); }),
+    openSlotsByCoach: lkOff('booking') ? {} : _tp_(tr, 'slotsByCoach', function() { return _openSlotsByCoach_(all, ver, horizon, now, false); }),
     horizonDays: horizon,
     rescheduleCutoffHours: _rescheduleCutoff_(),
     coaches: _tp_(tr, 'coaches', getCoaches),
@@ -2325,6 +2342,8 @@ function getPortalBootstrapImpl_(memberToken) {
     // Status coach bergantung jam, jadi selalu segar di sini (getPortalMore bisa dilewati dan tidak membawanya lagi saat cache kena).
     hold: found ? _tp_(tr, 'hold', function() { return _holdForMember_(memberId); }) : null,   // Fase AD1
     plan: (function() { var i = _planInfo_(false); return i ? { tier: i.tier, on: i.on } : null; })(),   // Fase AF: fitur yang menyala
+    lockOn: lockOn,   // Fase AH
+    locks: lk ? { keys: lk.keys, expired: lk.expired } : null,
     readonly: _readonlyOn_(),   // T-2251: pita "hanya bisa dilihat" (tanpa catatan pemilik untuk klien)
     coachStatus: found ? _tp_(tr, 'coachStatus', function() { try { const c = String(found.row[10] || '').trim(); return { coachId: c, status: getCoachStatus(c) }; } catch (e) { return null; } }) : null,
     ms: _traceEnd_(tr, 'getPortalBootstrap')
@@ -2379,8 +2398,10 @@ function getPortalMoreImpl_(row, tr) {
       return hit;
     }
   }
-  const part = function(name, fn) { if (_planPartOff_(name)) return name === 'nutrition' ? { enabled: false } : null; try { return _tp_(tr, name, fn); } catch (e) { return { error: String((e && e.message) || e) }; } };
+  let lkKeys = null, lkSt = null;   // Fase AH: kunci yang berlaku, dihitung sekali di dalam memo jadwal
+  const part = function(name, fn) { if (_planPartOff_(name) || (!LOCK_PARTS_HIDE[name] && _lockPartOff_(name, lkKeys))) return name === 'nutrition' ? { enabled: false } : null; try { return _tp_(tr, name, fn); } catch (e) { return { error: String((e && e.message) || e) }; } };
   const result = _plainJson_(_withSchedulesMemo_(function() {
+    lkSt = _lockState_(row); lkKeys = lkSt.keys;
     const coachId = String(row[10] || '').trim();
     const spy = {};
     const progress = part('progress', function() { return _myPayload_(row); });
@@ -2411,14 +2432,15 @@ function getPortalMoreImpl_(row, tr) {
       bills: bills,
       classGroup: part('classGroup', function() { return _classGroupFor_(row); }),
       meal: part('meal', function() { return _mealForMember_(row); }),
-      program: program,
-      workout: workout,
+      program: _lockPartOff_('program', lkKeys) ? null : program,   // Fase AH: dihitung untuk bagian lain, jawabannya dikosongkan
+      workout: _lockPartOff_('workout', lkKeys) ? null : workout,
       nutrition: nutrition,
       programGen: part('programGen', function() { return _programGenFor_(row, false); }),
       content: content,
       profile: pxp('profile'), level: pxp('level'), moments: pxp('moments'), journey: pxp('journey'), notif: pxp('notif'), todo: pxp('todo'),
       coachStatus: part('coachStatus', function() { return { coachId: coachId, status: getCoachStatus(coachId) }; }),
       share: part('share', function() { return _shareFor_(row, workout, progress); }),
+      lock: lkKeys && lkKeys.length ? { keys: lkKeys, expired: lkSt.expired } : undefined,   // Fase AH: hanya bila ada kunci (app mandiri)
       ms: _traceEnd_(tr, 'getPortalMore')
     };
   }));
@@ -2484,6 +2506,7 @@ function getAdminBootstrap(token) {
     businessHours: _businessHours_(),
     readonly: _readonlyInfo_(),   // T-2251: null = biasa; {on, note} = mode baca saja
     plan: _planInfo_(true),       // Fase AF: null = tanpa batas; {tier, on, clients, coaches, …}
+    lockOn: _lockEnabled_(),      // Fase AH: saklar utama "Kunci fitur klien"
     holds: _holdsForAdmin_()      // Fase AD1: cuti/sakit/nonaktif yang aktif, direncanakan, atau diminta (tanpa catatan)
   };
 }
@@ -3950,11 +3973,11 @@ const PACKAGE_CATEGORIES = [
   { id: 'premium', label: 'Premium', onLanding: true },
   { id: 'core', label: 'Core', onLanding: true }
 ];
-const PRICELIST_HEADERS = ["ID", "Nama Paket", "Kategori", "Harga", "Jumlah Sesi", "Durasi", "Deskripsi", "Benefit", "Status Aktif", "Urutan", "Tipe", "Kapasitas", "Jadwal Kelas", "Kelas Privat"];
-const PRICELIST_KEYS = ['id', 'nama', 'kategori', 'harga', 'sesi', 'durasi', 'deskripsi', 'benefit', 'aktif', 'urutan', 'tipe', 'kapasitas', 'jadwal', 'privat'];
+const PRICELIST_HEADERS = ["ID", "Nama Paket", "Kategori", "Harga", "Jumlah Sesi", "Durasi", "Deskripsi", "Benefit", "Status Aktif", "Urutan", "Tipe", "Kapasitas", "Jadwal Kelas", "Kelas Privat", "Fitur Terkunci"];
+const PRICELIST_KEYS = ['id', 'nama', 'kategori', 'harga', 'sesi', 'durasi', 'deskripsi', 'benefit', 'aktif', 'urutan', 'tipe', 'kapasitas', 'jadwal', 'privat', 'kunci'];
 const PACKAGE_MAX = { nama: 60, durasi: 40, deskripsi: 300, benefitItem: 60, benefitCount: 10, harga: 100000000, sesi: 200, kapasitas: 50, jadwal: 80 };
 // Kolom opsional kelas (diurutkan setelah "Urutan"); ditambahkan idempoten di _ensurePriceListSchema_.
-const PRICELIST_CLASS_COLS = [['tipe', 'Tipe'], ['kapasitas', 'Kapasitas'], ['jadwal', 'Jadwal Kelas'], ['privat', 'Kelas Privat']];
+const PRICELIST_CLASS_COLS = [['tipe', 'Tipe'], ['kapasitas', 'Kapasitas'], ['jadwal', 'Jadwal Kelas'], ['privat', 'Kelas Privat'], ['kunci', 'Fitur Terkunci']];
 
 /**
  * Peta kolom PriceList berdasarkan NAMA header (bukan posisi), supaya menambah kolom tidak menggeser bacaan.
@@ -4065,7 +4088,8 @@ function _readPackages_(sheet, idx) {
       tipe: String(sanitizeValue(_plCell_(row, idx, 'tipe'))).toLowerCase().trim() === 'kelas' ? 'kelas' : 'paket',
       kapasitas: _kapasitasFrom_(_plCell_(row, idx, 'kapasitas')),
       jadwal: String(sanitizeValue(_plCell_(row, idx, 'jadwal'))).trim(),
-      privat: _truthyCell_(_plCell_(row, idx, 'privat'))
+      privat: _truthyCell_(_plCell_(row, idx, 'privat')),
+      kunci: _lockList_(_plCell_(row, idx, 'kunci'))   // Fase AH: kunci bawaan untuk klien baru
     });
   }
   const catRank = {};
@@ -4103,11 +4127,13 @@ function getPriceList() {
   const ctx = _priceListSheetAndColumns_();
   const list = _readPackages_(ctx.sheet, ctx.idx).filter(function(p) { return p.aktif; });
   const seats = list.some(function(p) { return p.tipe === 'kelas'; }) ? _packageSeats_() : {};
+  const lockOn = _lockEnabled_();
   return list.map(function(p) {
     const out = {
       id: p.id, namaPaket: p.namaPaket, kategori: p.kategori, harga: p.harga, jumlahSesi: p.jumlahSesi,
       durasi: p.durasi, deskripsi: p.deskripsi, benefit: p.benefit.length ? p.benefit : [''], aktif: true
     };
+    if (lockOn && p.kunci && p.kunci.length) out.locked = p.kunci.map(function(k) { return LOCK_LABEL[k]; });   // Fase AH: hanya label, tanpa data klien
     if (p.tipe === 'kelas') {
       out.tipe = 'kelas';
       out.kapasitas = p.kapasitas;
@@ -4149,7 +4175,7 @@ function _adminPackage_(p, usage) {
   return {
     id: p.id, namaPaket: p.namaPaket, kategori: p.kategori, harga: p.harga, jumlahSesi: p.jumlahSesi,
     durasi: p.durasi, deskripsi: p.deskripsi, benefit: p.benefit, aktif: p.aktif, urutan: p.urutan,
-    tipe: p.tipe, kapasitas: p.kapasitas, jadwal: p.jadwal, privat: p.privat,
+    tipe: p.tipe, kapasitas: p.kapasitas, jadwal: p.jadwal, privat: p.privat, kunci: p.kunci || [],
     usage: { activeMembers: usage.members[p.id] || 0, logEntries: usage.log[p.id] || 0 }
   };
 }
@@ -4205,7 +4231,9 @@ function _validatePackage_(data, existing) {
     if (jadwal.length > PACKAGE_MAX.jadwal) throw new Error('Jadwal kelas maksimal ' + PACKAGE_MAX.jadwal + ' karakter.');
     privat = data.privat === true;
   }
-  return { namaPaket: nama, kategori: kategori, harga: harga, jumlahSesi: sesi, durasi: durasi, deskripsi: deskripsi, benefit: benefit, tipe: tipe, kapasitas: kapasitas, jadwal: jadwal, privat: privat };
+  if (data.kunci != null && !Array.isArray(data.kunci)) throw new Error('Daftar kunci tidak valid.');
+  const kunci = Object.prototype.hasOwnProperty.call(data, 'kunci') && data.kunci != null ? _lockList_(data.kunci) : (existing ? existing.kunci || [] : []);   // Fase AH: tanpa field = tidak berubah
+  return { namaPaket: nama, kategori: kategori, harga: harga, jumlahSesi: sesi, durasi: durasi, deskripsi: deskripsi, benefit: benefit, tipe: tipe, kapasitas: kapasitas, jadwal: jadwal, privat: privat, kunci: kunci };
 }
 
 function _newPackageId_(taken) {
@@ -4227,7 +4255,7 @@ function _writePackageRow_(sheet, idx, rowNum, v) {
   const set = function(key, val) { if (idx[key] !== undefined) sheet.getRange(rowNum, idx[key] + 1).setValue(val); };
   set('nama', v.namaPaket); set('kategori', v.kategori); set('harga', v.harga); set('sesi', v.jumlahSesi);
   set('durasi', v.durasi); set('deskripsi', v.deskripsi); set('benefit', v.benefit.join(', '));
-  set('tipe', v.tipe === 'kelas' ? 'kelas' : ''); set('kapasitas', v.kapasitas); set('jadwal', v.jadwal); set('privat', v.privat ? true : '');
+  set('tipe', v.tipe === 'kelas' ? 'kelas' : ''); set('kapasitas', v.kapasitas); set('jadwal', v.jadwal); set('privat', v.privat ? true : ''); set('kunci', (v.kunci || []).join(','));
   if (v.aktif !== undefined) set('aktif', v.aktif);
   if (v.urutan !== undefined) set('urutan', v.urutan);
 }

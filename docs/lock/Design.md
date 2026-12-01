@@ -36,3 +36,13 @@ Reuse existing pieces; no new visual language.
 3. `profile.locks` = stored keys; the portal bootstrap's top-level `locks` = effective keys + `expired` (needs upcoming bookings and hold, which `_memberPublicProfile_` does not have).
 4. Portal hooks: the prototype covered the screens with one scan by `data-view` / `onclick` plus wrappers on `navigate` and `handleFabClick`; the real build should prefer that over editing every builder, and keep server gating as the real protection.
 5. The Pengaturan master switch sits near the top of Tampilan.
+
+## Built (2026-12-01): deviations from the plan
+- **Reschedule is part of `booking`.** The PRD said "cancel / reschedule" are never lockable, the Design listed `clientRescheduleSchedule` in `LOCK_FN`. The build follows the Design (the free hours are not sent while booking is locked, so rescheduling could not work anyway); the PRD line was corrected. The client still sees their own sessions in Jadwal and can contact the coach.
+- **`uploadMemberPhoto` (profile photo) is not in `LOCK_FN`**: profile functions are never lockable.
+- **`getPortalMore.lock`** (effective keys + `expired`) is added only when something is locked, so the standalone `app/app.js` can show a lock card; nothing changes for clients without locks.
+- `getPortalBootstrap` always carries `lockOn` (false when off) so the browser can clear a stale `window.lockOn`; `locks`, `profile.locks` and `getMembers[].locks` exist only while the switch is on.
+- The Klien-list bulk apply lives in the package sheet ("Terapkan ke klien lama…" → `#sheet-lockapply`: pick, dry run with count and names, confirm). The Klien list itself has no multi-select.
+- The Kartu saya row disappears (not greyed) when `progres` is locked, because `shareEnabled` follows the lock.
+- The `google.script.run` rollback path has no gate (like `_planGate_`); only `doPost` / `XNK.run` enforce. The static pages use `doPost`.
+- Demo: `?kunci` and `?habis` turn the switch on with example locks; the default demo keeps every feature.
