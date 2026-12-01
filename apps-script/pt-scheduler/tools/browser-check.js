@@ -651,7 +651,7 @@ async function contrastReport(page) {
       await page.waitForTimeout(500);
       check(await visible(page, '#profile-lock-wrap') && await page.locator('#profile-lock-list input[data-lock]').count() === 5, 'panel: client Data tab has the "Fitur klien" card with five switches');
       check(await page.locator('#profile-lock-list input[data-lock="makan"]:not(:checked)').count() === 1 && await page.locator('#profile-lock-list input[data-lock="latihan"]:checked').count() === 1, 'panel: on = the client has the feature (Makan is locked, Latihan open)');
-      await page.locator('#profile-lock-list input[data-lock="latihan"] + span').click();
+      await page.evaluate(() => document.querySelector('#profile-lock-list input[data-lock="latihan"]').click());   // the card sits under the tab bar: click the input itself
       await page.waitForTimeout(1500);
       check(String((env.memberRow('PT-A') || [])[48]) === 'makan,latihan', 'panel: turning a feature off saves the lock on the server');
       await page.evaluate(() => window.cpMore('PT-A'));
