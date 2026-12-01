@@ -295,3 +295,117 @@ test('api: fungsi baru terdaftar sebagai admin + tulis; pencatat kunci tidak ada
     assert.ok(L.ADMIN.includes(fn), fn); assert.ok(L.WRITE.includes(fn), fn); assert.ok(!L.READ_OK.includes(fn), fn);
   }
 });
+
+// ── T-2808 / T-2809: cache dan biaya gerbang ────────────────────────────────────────────────────────────────────────
+// updateAppSettings always bumps the shared-cache version (3rd part); the member parts (client, '*') only move on a real change.
+const moreVer = (env, mt) => String(j(env.call('getPortalBootstrap', mt)).moreVer).split('|').slice(0, 2).join('|');
+
+test('saklar utama berganti: versi data semua klien naik; tidak berubah = tidak naik', () => {
+  const env = lockEnv(false);   // mati lewat properti (bawaan kode berbeda di Library)
+  const tok = env.adminToken(), mt = env.memberToken(KEY_A);
+  const v0 = moreVer(env, mt);
+  env.call('updateAppSettings', tok, { clientLockEnabled: false });   // sama dengan keadaan sekarang
+  assert.equal(moreVer(env, mt), v0, 'tidak berubah: tidak ada kenaikan');
+  env.call('updateAppSettings', tok, { clientLockEnabled: true });
+  const v1 = moreVer(env, mt);
+  assert.notEqual(v1, v0, 'menyala: naik');
+  assert.notEqual(moreVer(env, env.memberToken(KEY_B)), '', 'klien lain juga');
+  env.call('updateAppSettings', tok, { clientLockEnabled: true });
+  assert.equal(moreVer(env, mt), v1, 'sudah nyala: tidak naik');
+  env.call('updateAppSettings', tok, { clientLockEnabled: false });
+  assert.notEqual(moreVer(env, mt), v1, 'mati: naik');
+  const v2 = moreVer(env, mt);
+  env.call('updateAppSettings', tok, { telegramEnabled: false });   // pengaturan lain tidak menyentuhnya
+  assert.equal(moreVer(env, mt), v2);
+});
+
+test('saklar berganti: bagian getPortalMore yang di-cache langsung mengikuti', () => {
+  const env = lockEnv(false);
+  const tok = env.adminToken(), mt = env.memberToken(KEY_A);
+  env.call('setMemberLocks', tok, 'PT-A', ['makan']);
+  assert.notEqual(j(env.call('getPortalMore', mt)).nutrition.enabled, false, 'saklar mati: terbuka (dan masuk cache)');
+  env.call('updateAppSettings', tok, { clientLockEnabled: true });
+  assert.deepEqual(j(env.call('getPortalMore', mt)).nutrition, { enabled: false });
+  env.call('updateAppSettings', tok, { clientLockEnabled: false });
+  assert.notEqual(j(env.call('getPortalMore', mt)).nutrition.enabled, false);
+});
+
+test('paket habis berubah karena waktu saja: kunci cache memuat kunci yang berlaku, bagian dikosongkan tanpa penulisan', () => {
+  const env = lockEnv(true);
+  const tok = env.adminToken();
+  const r = newClient(env, tok, { packageId: '', totalSessions: 2, usedSessions: 2 });
+  const mt = env.call('memberLoginByPhone', '6281299990001').token;
+  env.call('addSchedule', tok, { memberId: r.id, title: 'Klien Baru', phone: '6281299990001', start: wibSlot(3).start, end: wibSlot(3).end, status: 'unread' });
+  const m1 = j(env.call('getPortalMore', mt));   // masih ada booking mendatang: terbuka, masuk cache
+  assert.notEqual(m1.nutrition.enabled, false);
+  assert.equal(m1.lock, undefined);
+  const keysBefore = Object.keys(env.cache).filter(k => k.startsWith('pm:' + r.id + ':'));
+  // waktu berjalan: booking itu lewat tanpa pernah ditandai selesai (diketik langsung ke sheet, tanpa kenaikan versi)
+  const row = env.sheet('Schedules').rows.find(x => String(x[1]).trim() === r.id);
+  const past = new Date(Date.now() - 3 * 3600000);
+  row[4] = past.toISOString(); row[5] = new Date(past.getTime() + 3600000).toISOString();
+  const m2 = j(env.call('getPortalMore', mt));
+  assert.deepEqual(m2.nutrition, { enabled: false }, 'bagian dikosongkan walau versi data sama');
+  assert.deepEqual(m2.lock, { keys: ['makan', 'latihan', 'progres', 'info'], expired: true });
+  const keysAfter = Object.keys(env.cache).filter(k => k.startsWith('pm:' + r.id + ':'));
+  assert.ok(keysAfter.length > keysBefore.length, 'kunci cache berbeda');
+  assert.ok(keysAfter.some(k => /:makan,latihan,progres,info!(:|$)/.test(k)), keysAfter.join(' '));
+  // klien tanpa penanda: kunci cache tanpa tambahan
+  env.call('getPortalMore', env.memberToken(KEY_A));
+  assert.ok(Object.keys(env.cache).filter(k => k.startsWith('pm:PT-A:')).every(k => !/[!,]/.test(k.replace(/:\d+$/, ''))));
+});
+
+test('bagian terkunci tidak dibangun (hanya bagian yang dipakai bagian lain dihitung dan dikosongkan di jawaban)', () => {
+  const env = lockEnv(true);
+  const tok = env.adminToken();
+  const spy = {};
+  ['_nutritionFor_', '_mealForMember_', '_contentForClient_', '_classGroupFor_', '_programGenFor_', '_shareFor_', '_workoutFor_', '_programFor_'].forEach(n => {
+    const orig = env.context[n];
+    spy[n] = 0;
+    env.context[n] = function() { spy[n]++; return orig.apply(this, arguments); };
+  });
+  const run = () => { Object.keys(spy).forEach(k => { spy[k] = 0; }); return j(env.call('getPortalMore', env.memberToken(KEY_A))); };
+  env.call('setMemberLocks', tok, 'PT-A', []);
+  run();
+  for (const n of ['_nutritionFor_', '_mealForMember_', '_contentForClient_', '_classGroupFor_', '_programGenFor_', '_shareFor_', '_workoutFor_', '_programFor_']) assert.ok(spy[n] >= 1, 'terbuka: ' + n);
+  env.call('setMemberLocks', tok, 'PT-A', ['makan', 'latihan', 'progres', 'info']);
+  const more = run();
+  for (const n of ['_nutritionFor_', '_mealForMember_', '_contentForClient_', '_classGroupFor_', '_programGenFor_', '_shareFor_']) assert.equal(spy[n], 0, 'terkunci, tidak dibangun: ' + n);
+  // workout dan program dipakai wawasan dan kartu atlet: tetap dihitung, tapi jawabannya null
+  assert.ok(spy._workoutFor_ >= 1 && spy._programFor_ >= 1);
+  assert.equal(more.workout, null); assert.equal(more.program, null);
+});
+
+test('getClientBundle (coach) tidak memuat apa pun yang bergantung pada kunci: kunci cache-nya tidak berubah', () => {
+  const env = lockEnv(true);
+  const tok = env.adminToken();
+  const before = j(env.call('getClientBundle', tok, 'PT-A'));
+  env.call('updateAppSettings', tok, { clientLockEnabled: false });
+  const after = j(env.call('getClientBundle', tok, 'PT-A'));
+  for (const o of [before, after]) { delete o.ms; delete o.ver; }
+  assert.deepEqual(after, before, 'isi sama dengan saklar nyala maupun mati');
+  assert.equal(JSON.stringify(before).includes('"lock'), false, 'tanpa field kunci');
+});
+
+test('biaya gerbang: saklar mati tidak membaca apa pun, tanpa penanda tidak membaca Schedules', () => {
+  const reads = (env, fn) => { env.resetReads(); fn(); return env.reads(); };
+  const gate = (env, mt) => reads(env, () => { try { env.call('_lockGate_', 'logMyWorkout', [mt]); } catch (e) { assert.equal(e.code, 'locked'); } });
+  const off = lockEnv(false), none = lockEnv(true), mark = lockEnv(true), exp = lockEnv(true);
+  assert.equal(gate(off, off.memberToken(KEY_A)).total, 0, 'saklar mati: nol pembacaan');
+  const g1 = gate(none, none.memberToken(KEY_A));
+  assert.equal(g1.bySheet.Schedules || 0, 0, 'tanpa penanda: tanpa Schedules');
+  const r = newClient(mark, mark.adminToken(), { packageId: '', totalSessions: 8, usedSessions: 1 });
+  const mt = mark.call('memberLoginByPhone', '6281299990001').token;
+  assert.equal(cell(mark, r.id), 'k1');
+  assert.equal(gate(mark, mt).bySheet.Schedules || 0, 0, 'penanda tapi belum mungkin habis: tanpa Schedules');
+  const r2 = newClient(exp, exp.adminToken(), { packageId: '', totalSessions: 2, usedSessions: 2 });
+  const mt2 = exp.call('memberLoginByPhone', '6281299990001').token;
+  assert.ok((gate(exp, mt2).bySheet.Schedules || 0) >= 1, 'mungkin habis: baca jadwal, hanya di sini');
+  // satu panggilan logMyWorkout utuh lewat doPost: gerbang tidak menambah pembacaan Schedules
+  const wl = (env, tok, cid) => reads(env, () => post(env, 'logMyWorkout', [tok, '', [{ gerakan: 'Squat', sets: [{ berat: 40, rep: 8 }] }], { cid }]));
+  const wOff = wl(off, off.memberToken(KEY_A), 'wl-off'), wNone = wl(none, none.memberToken(KEY_A), 'wl-none');
+  assert.equal(wNone.bySheet.Schedules || 0, wOff.bySheet.Schedules || 0, 'tanpa penanda: Schedules sama dengan saklar mati');
+  // Saklar nyala tanpa penanda menambah paling banyak pembacaan MemberData milik gerbang sendiri (doPost membaca sebelum fungsi berjalan, di luar memo fungsi), tidak ada sheet lain.
+  for (const sh of Object.keys(wNone.bySheet)) if (sh !== 'MemberData') assert.equal(wNone.bySheet[sh], wOff.bySheet[sh] || 0, sh);
+  assert.ok(wNone.total - wOff.total <= g1.total, 'tambahan = pembacaan gerbang: ' + wNone.total + ' vs ' + wOff.total + ' (+' + g1.total + ' maks)');
+});

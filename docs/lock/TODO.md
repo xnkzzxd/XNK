@@ -11,5 +11,7 @@ Status: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` deferred o
 - [x] T-2805 Library and demo: `check-compat.js`, `build-demo.js`, Hub checks.
 - [x] T-2806 Master switch `CLIENT_LOCK_ENABLED` (Pengaturan → Tampilan), `LOCK_DEFAULT_ON`, `build-lib.js` swap, tests (switch off = old behaviour; Library default on).
 - [x] T-2807 Tests `tests/client-lock.test.js`, `coach-scope`, `cache-version`, browser-check section "Kunci klien".
+- [x] T-2808 Cache fixes: `updateAppSettings` bumps every client version (`_bumpMember_('*')`) only when the master switch really changes; the effective-lock signature is part of the `pm:` key; locked parts are not built (tests in `client-lock.test.js`).
+- [x] T-2809 Speed checks: gate read-count test, locked and expired idle / animation pass in browser-check, full browser-check and a 4x throttled phone run; note in Design.md.
 
 Built 2026-12-01 on branch `ccr-4fd9b19f-qg05v4`. Browser-check section "Kunci klien" is in `tools/browser-check.js`. Deviations from the plan are listed at the end of [Design.md](Design.md).

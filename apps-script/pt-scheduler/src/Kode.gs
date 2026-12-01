@@ -2385,7 +2385,12 @@ function getPortalMoreImpl_(row, tr) {
   const id = String(row[0]).trim();
   const ver = _memberVer_(id);   // sebelum sheet data dibaca
   const day0 = _todayWib_();
-  const ckey = ver && _payloadCacheOn_() ? 'pm:' + id + ':' + day0 + ':' + ver : '';
+  // Fase AH (T-2808): kunci yang berlaku ikut kunci cache. "Paket habis" berubah karena waktu (booking lewat tanpa ditandai selesai)
+  // tanpa penulisan apa pun, jadi versi data saja tidak cukup. Biaya nol bagi klien tanpa penanda k1 (_lockMaybeExpired_ menolak
+  // sebelum membaca jadwal); selebihnya Schedules dibaca lewat memo yang sama dengan _withSchedulesMemo_ di bawah.
+  const lkSt = _lockState_(row), lkKeys = lkSt.keys;
+  const lkSig = lkKeys.length || lkSt.expired ? ':' + lkKeys.join(',') + (lkSt.expired ? '!' : '') : '';
+  const ckey = ver && _payloadCacheOn_() ? 'pm:' + id + ':' + day0 + ':' + ver + lkSig : '';
   if (ckey) {
     const hit = _payloadGet_(ckey);
     if (hit) {
@@ -2398,10 +2403,8 @@ function getPortalMoreImpl_(row, tr) {
       return hit;
     }
   }
-  let lkKeys = null, lkSt = null;   // Fase AH: kunci yang berlaku, dihitung sekali di dalam memo jadwal
   const part = function(name, fn) { if (_planPartOff_(name) || (!LOCK_PARTS_HIDE[name] && _lockPartOff_(name, lkKeys))) return name === 'nutrition' ? { enabled: false } : null; try { return _tp_(tr, name, fn); } catch (e) { return { error: String((e && e.message) || e) }; } };
   const result = _plainJson_(_withSchedulesMemo_(function() {
-    lkSt = _lockState_(row); lkKeys = lkSt.keys;
     const coachId = String(row[10] || '').trim();
     const spy = {};
     const progress = part('progress', function() { return _myPayload_(row); });
@@ -8928,7 +8931,13 @@ function deleteContent(token, id) {
 
 function updateAppSettings(token, payload) {
   requireAdmin_(token);
-  try { return updateAppSettingsImpl_(token, payload); } finally { _bustShared_(); }
+  const lockBefore = _lockEnabled_();   // Fase AH (T-2808)
+  try { return updateAppSettingsImpl_(token, payload); } finally {
+    _bustShared_();
+    // Saklar "Kunci fitur klien" berganti: bagian getPortalMore yang di-cache (dikosongkan atau terisi) harus dihitung ulang
+    // untuk semua klien. Sesudah penulisan (flush lalu naik versi), seperti hubPlan. Tidak berubah = tidak ada kenaikan.
+    if (_lockEnabled_() !== lockBefore) { try { _bumpMember_('*'); } catch (e) { /* cache mati: jawaban lama habis sendiri */ } }
+  }
 }
 
 function getPriceListPublic() {

@@ -16663,7 +16663,11 @@
   let lkRaf = 0;
   function lkPaintSoon() { if (lkRaf) return; lkRaf = requestAnimationFrame(function () { lkRaf = 0; lockPaint(); }); }
   // Pengamat hanya bekerja untuk klien yang punya kunci (atau baru saja kehilangannya): tanpa kunci, tidak ada pekerjaan.
-  new MutationObserver(function () { if (lkHad || lkLocks()) lkPaintSoon(); }).observe(document.body, { childList: true, subtree: true });
+  // T-2809: react only to new ELEMENTS (tab, tile, row); a clock tick that only swaps text (every second) must not trigger a paint pass.
+  new MutationObserver(function (list) {
+    if (!lkHad && !lkLocks()) return;
+    for (let i = 0; i < list.length; i++) { const add = list[i].addedNodes; for (let j = 0; j < add.length; j++) if (add[j].nodeType === 1) { lkPaintSoon(); return; } }
+  }).observe(document.body, { childList: true, subtree: true });
 
   // ── Harga / paket: "Tidak termasuk" (p.locked = label, hanya dikirim server saat saklar menyala) ──
   window.lockOmitHtml = function (p, featured, inline) {

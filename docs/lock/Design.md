@@ -46,3 +46,10 @@ Reuse existing pieces; no new visual language.
 - The Kartu saya row disappears (not greyed) when `progres` is locked, because `shareEnabled` follows the lock.
 - The `google.script.run` rollback path has no gate (like `_planGate_`); only `doPost` / `XNK.run` enforce. The static pages use `doPost`.
 - Demo: `?kunci` and `?habis` turn the switch on with example locks; the default demo keeps every feature.
+
+## Cache (T-2808, T-2809)
+- `getPortalMore` is cached as `pm:<id>:<day>:<ver>` plus a lock signature (`makan,latihan!` = effective keys, `!` = expired) that is empty for a client without locks, so their key is unchanged. `_lockState_` is computed before the key; it reads Schedules and holds only when `_lockMaybeExpired_` (marker `k1`, total > 0, used >= total), so "Paket habis", which changes with the clock and not with a write, never serves a stale part. `getClientBundle` (`cb:`) carries nothing that depends on locks (coach keeps every part), so its key is unchanged.
+- `updateAppSettings` calls `_bumpMember_('*')` after the write only when `_lockEnabled_()` really changed (flush, then bump, like `hubPlan`); every client's cached parts are then recomputed.
+- Parts of a locked feature are not built (`part()` returns null / `{enabled:false}`). Only `workout` and `program` are still computed when locked (`LOCK_PARTS_HIDE`), because the insight and the athlete card read them; the answer carries null for them.
+- Cost of the gate: switch off = no read; switch on and no `k1` marker = one MemberData read through `_findMemberRow_`, no Schedules read; Schedules and holds are read only for a client who may be expired. Checked by `tests/client-lock.test.js`.
+- The part-28 `MutationObserver` does nothing for a client without locks; with locks it reacts only to added *elements* (a text-only tick, such as the 1 s clock, no longer wakes it: 4x CPU throttle, 5 idle seconds = 0 paint passes, was 5) and repaints once per animation frame, idempotently. Idle and animation checks for a locked and an expired client are in browser-check section "Kunci klien".

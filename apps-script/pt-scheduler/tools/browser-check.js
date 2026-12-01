@@ -638,6 +638,26 @@ async function contrastReport(page) {
       noErrors(off.errors);
       await off.context.close();
     }
+    // T-2809: a client with locks must not keep the screen busy when nobody touches it (the observer of part 28 only works for locked clients).
+    for (const [kind, vp, label] of [['kunci', MOBILE, 'phone'], ['habis', MOBILE, 'phone'], ['kunci', DESKTOP, 'desktop']]) {
+      const env = richEnv();
+      env.props.CLIENT_LOCK_ENABLED = 'true';
+      const adminTok = env.adminToken();
+      let tok;
+      if (kind === 'kunci') { env.call('setMemberLocks', adminTok, 'PT-A', ['makan', 'latihan']); tok = env.memberToken(KEY_A); }
+      else {
+        env.call('addMember', adminTok, { name: 'Klien Habis', phone: '6281299990002', goal: 'x', packageId: '', totalSessions: 2, usedSessions: 2 });
+        tok = env.call('memberLoginByPhone', '6281299990002').token;
+      }
+      const pub = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: tok }, { viewport: vp, wait: 2200 });
+      const pg = pub.page;
+      if (kind === 'habis') check(await pg.locator('#lk-expired').count() === 1, 'portal ' + label + ': expired client sees the "Paket habis" card');
+      else check(await pg.locator('.is-locked .lk-badge, .lk-badge').count() >= 1, 'portal ' + label + ': locked client has lock badges');
+      await idleCheck(pg, 'portal ' + (kind === 'habis' ? 'expired' : 'locked') + ' ' + label);
+      await animCheck(pg, 'portal ' + (kind === 'habis' ? 'expired' : 'locked') + ' ' + label + ' Hari ini');
+      noErrors(pub.errors);
+      await pub.context.close();
+    }
     {
       const env = richEnv();
       env.props.CLIENT_LOCK_ENABLED = 'true';
