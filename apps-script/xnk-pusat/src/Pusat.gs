@@ -50,7 +50,7 @@ function hubUrl_() { return prop_('HUB_URL', 'https://xnk.web.id').replace(/\/+$
 
 // ── Pintu JSON untuk /adminxnk dan wizard coach ──────────────────────────────────────────────────────────────
 
-var PUSAT_API = { pusatPlanSave: pusatPlanSave, pusatLogin: pusatLogin, pusatOverview: pusatOverview, pusatCheck: pusatCheck, pusatAction: pusatAction, pusatRegister: pusatRegister, pusatPushTargets: pusatPushTargets, pusatRename: pusatRename, pusatSubSave: pusatSubSave, pusatSubPay: pusatSubPay, pusatSetPlace: pusatSetPlace, pusatLeave: pusatLeave };
+var PUSAT_API = { pusatPlanSave: pusatPlanSave, pusatLogin: pusatLogin, pusatOverview: pusatOverview, pusatCheck: pusatCheck, pusatAction: pusatAction, pusatRegister: pusatRegister, pusatPushTargets: pusatPushTargets, pusatRename: pusatRename, pusatSubSave: pusatSubSave, pusatSubPay: pusatSubPay, pusatPayEdit: pusatPayEdit, pusatPayDelete: pusatPayDelete, pusatSetPlace: pusatSetPlace, pusatLeave: pusatLeave };
 
 function doPost(e) {
   var out;
@@ -1191,6 +1191,58 @@ function pusatSubPay(token, slug, data) {
   var ov = pusatOverview(token);
   if (notice) ov.notice = notice;
   return ov;
+}
+
+/**
+ * Ubah pembayaran yang sudah dicatat (salah input). Hanya pemilik. Pembayaran dikenali dari slug + `at` (waktu catat).
+ * data: {amount, date, note}; jenis tidak berubah. Jatuh tempo yang sudah maju tidak ikut berubah.
+ * @return {Object} pusatOverview
+ */
+function pusatPayEdit(token, slug, at, data) {
+  requireOwnerToken_(token);
+  data = data && typeof data === 'object' ? data : {};
+  slug = String(slug || '');
+  var f = payFind_(slug, String(at || ''));
+  var p = f.s.pay[f.i];
+  var raw = String(data.amount == null ? '' : data.amount).trim();
+  var amount = Number(raw.replace(/[.\s]/g, ''));
+  if (!raw || !isFinite(amount) || amount <= 0 || Math.floor(amount) !== amount || amount > 1000000000) throw new Error('Jumlah harus bilangan bulat Rp lebih dari 0.');
+  var date = String(data.date || '').trim() || p.date;
+  if (!validDate_(date) || dayDiff_(todayWib_(), date) > 1) throw new Error('Tanggal bayar tidak valid.');
+  var oldDate = p.date;
+  p.amount = amount; p.date = date; p.note = String(data.note || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (p.kind === 'setup' && f.s.setup.paidAt === oldDate) f.s.setup.paidAt = date;
+  subSave_(slug, f.s);
+  return pusatOverview(token);
+}
+
+/**
+ * Hapus pembayaran yang salah dicatat. Langganan: hanya yang terakhir (jatuh tempo mundur ke tanggal sebelum bayar).
+ * Setup: tanggal lunas dikosongkan bila tidak ada catatan setup lain.
+ */
+function pusatPayDelete(token, slug, at) {
+  requireOwnerToken_(token);
+  slug = String(slug || '');
+  var f = payFind_(slug, String(at || '')), st = f.s, p = st.pay[f.i];
+  if (p.kind === 'langganan') {
+    var last = -1; st.pay.forEach(function (x, i) { if (x.kind === 'langganan') last = i; });
+    if (last !== f.i) throw new Error('Hanya pembayaran langganan terakhir yang bisa dihapus.');
+    if (validDate_(p.due)) st.due = p.due;
+  }
+  st.pay.splice(f.i, 1);
+  if (p.kind === 'setup' && !st.pay.some(function (x) { return x.kind === 'setup'; })) st.setup.paidAt = '';
+  subSave_(slug, st);
+  return pusatOverview(token);
+}
+
+function payFind_(slug, at) {
+  var all = json_('COACHES', {});
+  if (!PUSAT_SLUG_RE.test(slug) || !all[slug]) throw new Error('Coach tidak terdaftar.');
+  if (outState_(slug)) throw new Error('Coach ini sudah keluar; langganan tidak bisa diubah. Tekan "Aktifkan lagi" dulu.');
+  var s = subState_(slug), i = -1;
+  s.pay.forEach(function (x, k) { if (i < 0 && at && String(x.at || '') === at) i = k; });
+  if (i < 0) throw new Error('Pembayaran tidak ditemukan.');
+  return { s: s, i: i };
 }
 
 /** Inti pencatatan pembayaran; mengembalikan pesan bila coach belum menerima keadaan baca saja. */

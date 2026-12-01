@@ -260,7 +260,7 @@
   .paylist { margin: 6px 0 0; }
   .payrow { display: flex; gap: 10px; font-size: .86rem; padding: 6px 0; border-top: 1px solid var(--line); }
   .payrow:first-child { border-top: 0; }
-  .payrow span:last-child { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .payrow span:last-child, .payrow .amt { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
 
   /* Halaman Uang / Sistem */
   .grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
@@ -488,6 +488,7 @@
   </form>
 </dialog>
 <dialog id="dlgPlan" aria-label="Paket & fitur"></dialog>
+<dialog id="dlgPay" aria-label="Ubah pembayaran"></dialog>
 <div class="tip hide" id="tip" role="tooltip"></div>
 <div class="toast" id="dm" role="status" aria-live="polite"></div>
 <div class="busybar" id="bb" aria-hidden="true"><i></i></div>
@@ -1081,7 +1082,7 @@
       return '<div class="payrow"><span class="mut' + (/^(tenggang|lewat)$/.test(u.state) ? ' bad' : '') + '">' + esc(dShort(u.due)) + '</span><span><b>' + esc(HUB[u.slug] || u.slug) + '</b></span><span>' + esc(rp(u.amount)) + '</span></div>';
     }).join('') + '</div>' : '';
     h += card('Pembayaran terakhir', (pays.length ? '<div id="payLog">' + pays.slice(0, showAll ? 20 : 6).map(function (p) {
-      return '<div class="payrow"><span class="mut">' + esc(dShort(p.date)) + '</span><span><b>' + esc(HUB[p.slug] || p.slug) + '</b> · ' + esc(payKindName(p.kind)) + (p.note ? ' · ' + esc(p.note) : '') + '</span><span>' + esc(rp(p.amount)) + '</span></div>';
+      return '<div class="payrow"><span class="mut">' + esc(dShort(p.date)) + '</span><span><b>' + esc(HUB[p.slug] || p.slug) + '</b> · ' + esc(payKindName(p.kind)) + (p.note ? ' · ' + esc(p.note) : '') + '</span><span class="amt">' + esc(rp(p.amount)) + '</span><button class="btn link" type="button" data-act="pay-edit" data-slug="' + esc(p.slug) + '" data-at="' + esc(p.at || '') + '" aria-label="Ubah pembayaran">Ubah</button></div>';
     }).join('') + '</div>' + (pays.length > 6 ? '<div class="foot"><button class="btn link" type="button" data-act="pay-all">' + (showAll ? 'Tampilkan lebih sedikit' : 'Lihat semua (' + pays.length + ')') + '</button></div>' : '') : '<p class="line1" id="payLog">Belum ada pembayaran tercatat. Catat dari detail coach → Tandai lunas.</p>') + upNext);
     var trs = rows.filter(function (r) { return !r.c.missing; }).map(function (r) {
       var v = r.sub, su = v.setup || { kind: 'none' };
@@ -1183,6 +1184,29 @@
     if (!r.c.missing) it.push('-', { act: 'ganti-slug', slug: s, label: 'Ganti slug…', danger: true }, { act: 'leave', slug: s, label: 'Coach keluar…', danger: true });
     return it;
   }
+
+  // ── Ubah pembayaran yang salah dicatat ──
+  var payEditing = null;
+  function payDialog(p) {
+    payEditing = p;
+    var d = $('dlgPay');
+    d.innerHTML = '<form class="payedit-form form" novalidate><h3>Ubah pembayaran</h3><p class="mut">' + esc((HUB[p.slug] || p.slug) + ' · ' + payKindName(p.kind)) + '</p>' +
+      '<div class="two"><div><label for="pe-a">Jumlah (Rp)</label><input id="pe-a" data-f="amount" inputmode="numeric" autocomplete="off" value="' + esc(p.amount) + '"></div>' +
+      '<div><label for="pe-d">Tanggal bayar</label><input id="pe-d" data-f="date" type="date" value="' + esc(p.date) + '"></div></div>' +
+      '<label for="pe-n">Catatan (opsional)</label><input id="pe-n" data-f="note" maxlength="120" autocomplete="off" value="' + esc(p.note || '') + '">' +
+      '<div class="acts"><button class="btn danger" type="button" data-act="payedit-hapus">Hapus</button><button class="btn" type="button" data-act="payedit-batal">Batal</button><button class="btn primary" type="submit">Simpan</button></div></form>';
+    d.showModal();
+    $('pe-a').focus();
+  }
+  document.addEventListener('submit', function (ev) {
+    var f = ev.target.closest && ev.target.closest('.payedit-form');
+    if (!f || !payEditing) return;
+    ev.preventDefault();
+    var val = function (k) { return f.querySelector('[data-f="' + k + '"]').value; }, p = payEditing;
+    toast('Menyimpan pembayaran…');
+    rpc('pusatPayEdit', [tok(), p.slug, p.at, { amount: val('amount'), date: val('date'), note: val('note') }])
+      .then(function (d) { data = d; $('dlgPay').close(); render(); toast('Pembayaran diubah.', 'ok'); }, function (e) { toast(e.message, 'bad'); });
+  });
 
   // ── Dialog konfirmasi (pengganti window.confirm) ──
   function ask(title, body, ok, danger) {
@@ -1367,6 +1391,16 @@
   function act(a, slug) {
     if (a === 'tutup') return showSummary();
     if (a === 'pay-all') { ui.payAll = !ui.payAll; return render(); }
+    if (a === 'pay-edit') { var pe = ((data.money || {}).payments || []).filter(function (x) { return x.slug === slug && x.at === actBtn.getAttribute('data-at'); })[0]; if (pe) payDialog(pe); return; }
+    if (a === 'payedit-batal') { $('dlgPay').close(); return; }
+    if (a === 'payedit-hapus') {
+      var pd2 = payEditing; if (!pd2) return;
+      return ask('Hapus pembayaran?', 'Pembayaran ' + payKindName(pd2.kind) + ' ' + rp(pd2.amount) + ' (' + day(pd2.date) + ') dihapus.' + (pd2.kind === 'langganan' ? ' Jatuh tempo kembali ke tanggal sebelum bayar.' : ''), 'Hapus', true).then(function (y) {
+        if (!y) return;
+        toast('Menghapus pembayaran…');
+        rpc('pusatPayDelete', [tok(), pd2.slug, pd2.at]).then(function (d) { data = d; $('dlgPay').close(); render(); toast('Pembayaran dihapus.', 'ok'); }, function (e) { toast(e.message, 'bad'); });
+      });
+    }
     if (a === 'keluar') return logout();
     if (a === 'cek') return load('pusatCheck', [tok(), slug], 'Memeriksa ' + (slug || 'semua coach') + '…');
     if (a === 'tempat' || a === 'tempat-batal') {

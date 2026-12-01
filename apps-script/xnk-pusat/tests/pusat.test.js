@@ -1188,6 +1188,37 @@ test('catat pembayaran (T-2264): hanya pemilik; jumlah, tanggal dan jenis diperi
   assert.equal(subOf(r, 'claudia').pay.at(-1).amount, 149000, 'sub-paid = catat pembayaran langganan sebesar harga');
 });
 
+test('ubah dan hapus pembayaran yang salah dicatat', () => {
+  const { e } = subEnv();
+  e.call('pusatSubSave', e.tok, 'claudia', { tier: 'starter', cycle: 'bulanan', due: wib(-1), setupKind: 'standar' });
+  let r = e.call('pusatSubPay', e.tok, 'claudia', { kind: 'langganan', amount: '1490000' });
+  for (const t = Date.now(); Date.now() === t;);   // `at` pembayaran harus beda milidetik
+  r = e.call('pusatSubPay', e.tok, 'claudia', { kind: 'setup', date: wib() });
+  const pays = subOf(r, 'claudia').pay, lang = pays.find(p => p.kind === 'langganan'), setup = pays.find(p => p.kind === 'setup');
+  const dueAfter = subOf(r, 'claudia').due;
+  // ubah jumlah, tanggal, catatan
+  r = e.call('pusatPayEdit', e.tok, 'claudia', lang.at, { amount: '149.000', date: wib(-1), note: ' benar  ' });
+  assert.equal(r.ok, true, r.error);
+  let c = subOf(r, 'claudia'), l2 = c.pay.find(p => p.at === lang.at);
+  assert.deepEqual([l2.amount, l2.date, l2.note, c.due], [149000, wib(-1), 'benar', dueAfter], 'jatuh tempo tidak ikut berubah');
+  assert.equal(r.data.money.payments.find(p => p.at === lang.at).amount, 149000);
+  // tanggal setup ikut
+  r = e.call('pusatPayEdit', e.tok, 'claudia', setup.at, { amount: '400000', date: wib(-1) });
+  assert.equal(subOf(r, 'claudia').setup.paidAt, wib(-1));
+  // pemeriksaan
+  assert.equal(e.call('pusatPayEdit', 'palsu', 'claudia', lang.at, { amount: '1' }).ok, false);
+  assert.match(e.call('pusatPayEdit', e.tok, 'claudia', 'x', { amount: '1000' }).error, /tidak ditemukan/);
+  assert.match(e.call('pusatPayEdit', e.tok, 'claudia', lang.at, { amount: '0' }).error, /Jumlah/);
+  assert.match(e.call('pusatPayEdit', e.tok, 'claudia', lang.at, { amount: '1000', date: wib(5) }).error, /Tanggal/);
+  // hapus setup → belum lunas lagi; hapus langganan terakhir → jatuh tempo mundur
+  r = e.call('pusatPayDelete', e.tok, 'claudia', setup.at);
+  assert.equal(subOf(r, 'claudia').setup.paidAt, '');
+  r = e.call('pusatPayDelete', e.tok, 'claudia', lang.at);
+  c = subOf(r, 'claudia');
+  assert.deepEqual([c.due, c.pay.length], [wib(-1), 0]);
+  assert.equal(e.call('pusatPayDelete', e.tok, 'claudia', lang.at).ok, false);
+});
+
 // ── Pembangun Push XNK (2026-11-25): jam Google menjalankan workflow Push XNK tiap 10 menit, 05:00–22:59 WIB ──
 function atWib(e, hour, fn) {
   const D = vm.runInContext('Date', e.ctx), real = D.now;
