@@ -197,6 +197,7 @@ bila berbeda). Harga hanya bawaan saat paket dipilih; harga lain per coach boleh
 - **Tandai lunas = catat pembayaran** (`pusatSubPay(token, slug, {kind, amount, date, note})`, hanya pemilik): langganan
   memajukan jatuh tempo 1 bulan (bulanan) atau 12 bulan (tahunan) dan mengembalikan baca saja ke otomatis; setup mengisi
   tanggal lunas setup. `pusatAction('sub-paid')` tetap ada (= langganan sebesar harga).
+- **Ubah / hapus pembayaran yang salah dicatat** (`pusatPayEdit(token, slug, at, {amount, date, note})`, `pusatPayDelete(token, slug, at)`, hanya pemilik; `at` = waktu catat): tombol **Ubah** di tiap baris Uang → Pembayaran terakhir. Jenis tidak berubah; jatuh tempo tidak ikut bergeser saat diubah; hapus langganan hanya yang terakhir (jatuh tempo mundur), hapus setup mengosongkan tanggal lunas bila tidak ada catatan setup lain.
 - `pusatOverview.money`: pendapatan rutin per bulan (bulanan + tahunan ÷ 12, coach keluar tidak dihitung), uang masuk
   bulan ini dan 6 bulan, tagihan terdekat, setup belum lunas, 20 pembayaran terakhir. Angka dan slug saja.
 
