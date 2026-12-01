@@ -316,7 +316,7 @@
   function rawCall(runner, name, args, meta) {
     return new Promise(function (resolve, reject) {
       if (!hasServer()) { reject(new Error('Mode pratinjau: server tidak tersedia.')); return; }
-      const r = (meta && runner.withMeta ? runner.withMeta(meta) : runner).withSuccessHandler(resolve).withFailureHandler(reject);
+      const r = (meta && runner.withMeta ? runner.withMeta(meta) : runner).withSuccessHandler(resolve).withFailureHandler(function (e) { if (window.lockNote) window.lockNote(e, name); reject(e); });   // Fase AH: 'locked' membuka lembar kunci
       r[name].apply(r, args);
     });
   }
@@ -1240,7 +1240,7 @@
   const PUB_SIDE_MAIN = [['public-dashboard', 'house', 'Hari ini'], ['public-program', 'dumbbell', 'Latihan'], ['public-food', 'utensils', 'Makan'], ['public-progress', 'trending-up', 'Progres'], ['calendar', 'calendar-days', 'Jadwal']];
   const PUB_SIDE_AKUN = [['public-more', 'user-round', 'Saya'], ['public-pack', 'package', 'Paket saya'], ['public-coaches', 'dumbbell', 'Coach'], ['public-info', 'megaphone', 'Info & Tips'], ['public-share', 'layout-grid', 'Kartu saya']];
   window.PUB_SIDE = function () { return PUB_SIDE_MAIN.concat(PUB_SIDE_AKUN).map(n => n[0]); };
-  const nutTabOn = () => !(window.myNutrition && window.myNutrition.enabled === false);
+  const nutTabOn = () => !!(window.lockedOn && window.lockedOn('makan')) || !(window.myNutrition && window.myNutrition.enabled === false);   // Fase AH: Makan terkunci tetap di bar (abu + gembok)
   function pubTabs() {
     return [
       ['public-dashboard', 'house', 'Hari ini'],

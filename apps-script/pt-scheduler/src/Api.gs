@@ -29,7 +29,7 @@ function _apiTable_() {
     hubSiteUrl: hubSiteUrl,
     hubReadonly: hubReadonly,
     hubPlan: hubPlan,
-    // admin: admin token (151)
+    // admin: admin token (153)
     checkAdminSession: checkAdminSession,
     changeAdminPin: changeAdminPin,
     getAdminBootstrap: getAdminBootstrap,
@@ -123,6 +123,8 @@ function _apiTable_() {
     saveTaskTemplate: saveTaskTemplate,
     deleteTaskTemplate: deleteTaskTemplate,
     setMemberMealReminder: setMemberMealReminder,
+    setMemberLocks: setMemberLocks,
+    applyPackageLocks: applyPackageLocks,
     sendReminderTest: sendReminderTest,
     getReminderStatus: getReminderStatus,
     installReminderTrigger: installReminderTrigger,
@@ -313,6 +315,8 @@ function _apiWrites_() {
     saveTaskTemplate: 1,
     deleteTaskTemplate: 1,
     setMemberMealReminder: 1,
+    setMemberLocks: 1,
+    applyPackageLocks: 1,
     setMemberReminderPrefs: 1,
     decideRenewal: 1,
     saveMemberMeasurement: 1,

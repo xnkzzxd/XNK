@@ -50,6 +50,7 @@ const COACH_FNS = {
   updateMemberProfile: ['mo'],
   setMemberMealReminder: ['m', 'x'],
   setMemberReminderPrefs: ['m', 'x'],
+  setMemberLocks: ['m', 'x'],   // Fase AH: kunci fitur klien sendiri (pemilik saja untuk applyPackageLocks)
   // PR / tugas. Templat hanya dibaca.
   addTask: ['mo'],
   updateTask: [['rowo', 'Tasks', 0, 1, 'id']],

@@ -603,6 +603,105 @@ async function contrastReport(page) {
     await adm.context.close();
   })().catch(sectionCrash);
 
+  // ── Fase AH (T-2807): kunci fitur klien — portal (abu + gembok, lembar, tanpa scroll samping) dan panel (kartu, paket, saklar) ───────
+  console.log('Kunci klien (portal + panel)');
+  await (async () => {
+    for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
+      const env = richEnv();
+      env.props.CLIENT_LOCK_ENABLED = 'true';
+      const adminTok = env.adminToken(), memberTok = env.memberToken(KEY_A);
+      env.call('setMemberLocks', adminTok, 'PT-A', ['makan', 'latihan']);
+      const pub = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: memberTok }, { viewport: vp, wait: 2000 });
+      const pg = pub.page;
+      const nav = vp === MOBILE ? '#tabbar .tab' : '#side-nav .nav-item';
+      check(await pg.locator(nav + '[data-view="public-program"].is-locked .lk-badge').count() === 1, 'portal ' + label + ': Latihan is greyed with a lock');
+      check(await pg.locator(nav + '[data-view="public-food"].is-locked .lk-badge').count() === 1, 'portal ' + label + ': Makan is greyed with a lock');
+      check(await pg.locator(nav + '[data-view="public-progress"].is-locked').count() === 0 && await pg.locator(nav + '[data-view="public-dashboard"].is-locked').count() === 0, 'portal ' + label + ': Hari ini and Progres stay open');
+      const before = await pg.evaluate(() => window.currentView);
+      await pg.click(nav + '[data-view="public-food"]');
+      await pg.waitForTimeout(500);
+      check(await visible(pg, '#sheet-lock') && (await pg.textContent('#lk-title')).includes('Makan dikunci'), 'portal ' + label + ': tapping a locked tab opens the lock sheet');
+      check((await pg.evaluate(() => window.currentView)) === before, 'portal ' + label + ': the page does not change');
+      check(await pg.locator('#lk-body button:has-text("Hubungi coach")').count() === 1, 'portal ' + label + ': sheet has the WhatsApp button to the coach');
+      check(await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'portal ' + label + ': no sideways scroll');
+      await pg.evaluate(() => window.closeModal());
+      await pg.waitForTimeout(500);
+      await pg.evaluate(() => window.lockNote({ code: 'locked', lockKey: 'latihan' }, 'logMyWorkout'));   // jawaban server "locked" membuka lembar yang sama
+      await pg.waitForTimeout(500);
+      check(await visible(pg, '#sheet-lock') && (await pg.textContent('#lk-title')).includes('Latihan dikunci'), 'portal ' + label + ': a server "locked" answer opens the same sheet');
+      noErrors(pub.errors);
+      await pub.context.close();
+      // saklar mati: tidak ada yang berubah
+      env.props.CLIENT_LOCK_ENABLED = 'false';
+      const off = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: memberTok }, { viewport: vp, wait: 2000 });
+      check(await off.page.locator('.is-locked, .lk-badge').count() === 0, 'portal ' + label + ': switch off = nothing greyed');
+      noErrors(off.errors);
+      await off.context.close();
+    }
+    // T-2809: a client with locks must not keep the screen busy when nobody touches it (the observer of part 28 only works for locked clients).
+    for (const [kind, vp, label] of [['kunci', MOBILE, 'phone'], ['habis', MOBILE, 'phone'], ['kunci', DESKTOP, 'desktop']]) {
+      const env = richEnv();
+      env.props.CLIENT_LOCK_ENABLED = 'true';
+      const adminTok = env.adminToken();
+      let tok;
+      if (kind === 'kunci') { env.call('setMemberLocks', adminTok, 'PT-A', ['makan', 'latihan']); tok = env.memberToken(KEY_A); }
+      else {
+        env.call('addMember', adminTok, { name: 'Klien Habis', phone: '6281299990002', goal: 'x', packageId: '', totalSessions: 2, usedSessions: 2 });
+        tok = env.call('memberLoginByPhone', '6281299990002').token;
+      }
+      const pub = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: tok }, { viewport: vp, wait: 2200 });
+      const pg = pub.page;
+      if (kind === 'habis') check(await pg.locator('#lk-expired').count() === 1, 'portal ' + label + ': expired client sees the "Paket habis" card');
+      else check(await pg.locator('.is-locked .lk-badge, .lk-badge').count() >= 1, 'portal ' + label + ': locked client has lock badges');
+      await idleCheck(pg, 'portal ' + (kind === 'habis' ? 'expired' : 'locked') + ' ' + label);
+      await animCheck(pg, 'portal ' + (kind === 'habis' ? 'expired' : 'locked') + ' ' + label + ' Hari ini');
+      noErrors(pub.errors);
+      await pub.context.close();
+    }
+    {
+      const env = richEnv();
+      env.props.CLIENT_LOCK_ENABLED = 'true';
+      const adminTok = env.adminToken();
+      env.call('setMemberLocks', adminTok, 'PT-A', ['makan']);
+      const adm = await openPage(browser, env, '/Index', [], { xnk_admin_token: adminTok }, { viewport: MOBILE, wait: 1800 });
+      const page = adm.page;
+      await page.evaluate(() => window.openProfile('PT-A'));
+      await page.waitForTimeout(800);
+      await page.evaluate(() => window.cpTab('data'));
+      await page.waitForTimeout(500);
+      check(await visible(page, '#profile-lock-wrap') && await page.locator('#profile-lock-list input[data-lock]').count() === 5, 'panel: client Data tab has the "Fitur klien" card with five switches');
+      check(await page.locator('#profile-lock-list input[data-lock="makan"]:not(:checked)').count() === 1 && await page.locator('#profile-lock-list input[data-lock="latihan"]:checked').count() === 1, 'panel: on = the client has the feature (Makan is locked, Latihan open)');
+      await page.evaluate(() => document.querySelector('#profile-lock-list input[data-lock="latihan"]').click());   // the card sits under the tab bar: click the input itself
+      await page.waitForTimeout(1500);
+      check(String((env.memberRow('PT-A') || [])[48]) === 'makan,latihan', 'panel: turning a feature off saves the lock on the server');
+      await page.evaluate(() => window.cpMore('PT-A'));
+      await page.waitForTimeout(400);
+      check(await visible(page, '#cpm-body .cpm-row:has-text("Fitur klien")'), 'panel: the client menu has a "Fitur klien" row');
+      await page.evaluate(() => window.closeModal());
+      await page.waitForTimeout(400);
+      await page.evaluate(() => { window.closeDetail && window.closeDetail(); window.navigate('settings'); });
+      await page.waitForTimeout(800);
+      await page.evaluate(() => window.settingsOpen('paket'));
+      await page.waitForTimeout(800);
+      await page.evaluate(() => window.pkgEdit('P1'));
+      await page.waitForTimeout(600);
+      check(await visible(page, '#pkg-lock-group') && await page.locator('#pkg-lock-list input[data-pkglock]').count() === 5 && (await page.textContent('#pkg-lock-group')).includes('Fitur untuk klien baru'), 'panel: package sheet has "Fitur untuk klien baru" with five switches');
+      check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'panel: no sideways scroll');
+      noErrors(adm.errors);
+      await adm.context.close();
+      // saklar mati: kartu dan kelompok tersembunyi
+      env.props.CLIENT_LOCK_ENABLED = 'false';
+      const adm2 = await openPage(browser, env, '/Index', [], { xnk_admin_token: adminTok }, { viewport: MOBILE, wait: 1800 });
+      await adm2.page.evaluate(() => window.openProfile('PT-A'));
+      await adm2.page.waitForTimeout(800);
+      await adm2.page.evaluate(() => window.cpTab('data'));
+      await adm2.page.waitForTimeout(500);
+      check(await adm2.page.locator('#profile-lock-wrap').count() === 0, 'panel: switch off = no "Fitur klien" card');
+      noErrors(adm2.errors);
+      await adm2.context.close();
+    }
+  })().catch(sectionCrash);
+
   // ── Fase AD1 (T-2408, T-2411): klien ditahan — panel (lembar, pil, filter, pita, akhiri) dan portal (ajukan, kartu) ───────
   console.log('Tahan klien (panel + portal)');
   await (async () => {

@@ -722,5 +722,3 @@
     brand: function () { return poBrand(); }
   };
   })();
-})();
-</script>
