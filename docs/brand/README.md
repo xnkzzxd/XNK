@@ -1,6 +1,6 @@
 # XNK — cerita brand
 
-> **CHOOSE YOUR PATH.** · *Pilih jalanmu.*
+> **MADE TO MOVE.** · *Dibuat untuk bergerak.*
 
 XNK lahir dari sebuah username game yang diketik asal, tumbuh lewat kamera dan editing video, lalu menemukan rumahnya di dunia latihan. Namanya tidak punya kepanjangan, dan itu sengaja: XNK adalah nama yang **diisi oleh orang yang memakainya**. Setiap klien yang memilih berubah, setiap coach yang membantu orang lain, ikut menulis arti XNK.
 
@@ -49,7 +49,15 @@ XNK didirikan oleh **Yandura Jizdan**, dari **Purwokerto**. Hidupnya hampir selu
 4. **Atlet aerobik**.
 5. **Asisten Lab Fitness**, mengenal latihan dari sisi ilmu dan data.
 6. **Instruktur**.
-7. **Personal trainer.**
+7. **Personal trainer**, sejak Januari 2025.
+
+**Rekam jejak** (dikonfirmasi pemilik; yang bersumber diberi tautan di situs XNK Production):
+
+- Juara nasional pencak silat dan senam aerobik.
+- Ketua tim, Juara 2 dan Juara Harapan 1 Lomba Senam Virtual UNY 2023 (ANTARA Jateng, 27 Maret 2023); Juara 2 Senam Virtual UMPP 2023 (berita Unsoed).
+- Pelatih pencak silat bersertifikat (tingkat kabupaten) dan juri atletik nasional bersertifikat.
+- Melatih pencak silat sejak 2022 dan kalistenik sejak 2023.
+- Mahasiswa Pendidikan Jasmani Unsoed (angkatan 2022).
 
 Kenapa semua jalan itu berujung ke membantu orang? Karena suka membantu orang, karena hobi, karena passion. Dan ada satu alasan yang lebih dalam: **pengalaman berat di masa kecil.** Pernah merasakan sendiri bagaimana rasanya tidak berdaya. Dari situ tumbuh satu tekad yang sampai sekarang jadi inti XNK: **tidak mau melihat orang lain merasa helpless.** Tidak ada yang seharusnya merasa sendirian dan tidak tahu harus mulai dari mana.
 
@@ -65,15 +73,15 @@ Di era ini ada cerita logo yang lucu. Inspirasinya datang dari logo **Kin Aesthe
 
 Hasilnya? Jujur saja: **ternyata jelek** 😄. Hurufnya tidak menyatu, dan rasanya seperti meminjam baju orang lain. Pelajaran pertamanya: brand tidak bisa dipinjam, harus tumbuh sendiri.
 
-### 2022–sekarang: XNK Productions
+### 2022–sekarang: XNK Production
 
-XNK berpindah dari layar game ke kamera. **XNK Productions** membuat video gym dan latihan, event, dan pendidikan. Di sinilah **logo X** yang sekarang lahir: lebih sederhana, lebih tegas, dan milik sendiri.
+XNK berpindah dari layar game ke kamera. **XNK Production** membuat video gym dan latihan, event, dan pendidikan. Di sinilah **logo X** yang sekarang lahir: lebih sederhana, lebih tegas, dan milik sendiri.
 
 ### 2025–sekarang: XNK coaching, aplikasi, dan website
 
 Tahun 2025 XNK masuk ke dunia coaching. Coaching dimulai di **Lab Fitness**, lalu pindah ke **Wellness Gym**, Purwokerto.
 
-Dari kebutuhan sehari-hari sebagai coach, lahir **aplikasi dan website XNK**: panel coach dan booking di [xnk.my.id](https://xnk.my.id), portal klien di [book.xnkbooking.my.id](https://book.xnkbooking.my.id), lengkap dengan jadwal, progres, latihan, dan gizi. Lalu pintunya dibuka untuk coach lain lewat **XNK Coach** di [xnk.web.id](https://xnk.web.id).
+Dari kebutuhan sehari-hari sebagai coach, lahir **aplikasi dan website XNK**: panel coach dan booking di [xnk.my.id](https://xnk.my.id), portal klien di [book.xnkbooking.my.id](https://book.xnkbooking.my.id), lengkap dengan jadwal, progres, latihan, dan gizi. Lalu pintunya dibuka untuk coach lain lewat **XNK Coach** di [xnk.web.id](https://xnk.web.id), dan untuk pemilik gym lewat **XNK Gym OS**. XNK Production juga membangun situs dan sistem untuk bisnis lokal.
 
 ### Benang merahnya
 
@@ -85,9 +93,9 @@ Silat, dance, aerobik, lab fitness, YouTube, video, aplikasi. Kelihatannya banya
 | --- | --- | --- |
 | SD – kuliah | Atlet pencak silat, lalu coach silat, dancer, atlet aerobik | – |
 | 2018–2022 | YouTube gaming **XNKZZXD** | XNK gaya gotik (terinspirasi Kin Aesthetik) |
-| 2022–sekarang | **XNK Productions**: video gym, event, pendidikan | Logo **X** |
+| 2022–sekarang | **XNK Production**: video gym, event, pendidikan; lalu situs dan sistem untuk bisnis | Logo **X** |
 | sebelum 2025 | Asisten Lab Fitness, instruktur, personal trainer | – |
-| 2025–sekarang | **XNK coaching** (Lab Fitness → Wellness Gym), aplikasi dan website, **XNK Coach** | Logo **X** |
+| 2025–sekarang | **XNK coaching** (Lab Fitness → Wellness Gym), aplikasi dan website, **XNK Coach**, **XNK Gym OS** | Logo **X** |
 
 ---
 
@@ -152,11 +160,12 @@ Dipakai untuk tiga hal: **brief desainer**, **konten media sosial**, dan **menju
 
 ### Arsitektur brand
 
-Satu brand, satu aturan nama: **XNK + satu kata Inggris**.
+Satu brand, satu aturan nama: **XNK + nama produk dalam bahasa Inggris**.
 
 - **XNK Personal Training**: inti, coaching di Wellness Gym.
 - **XNK Coach**: aplikasi untuk coach lain.
-- **XNK Productions**: video, termasuk konten XNK sendiri.
+- **XNK Gym OS**: sistem untuk pemilik gym.
+- **XNK Production**: video, situs, dan sistem untuk bisnis; juga membuat konten XNK sendiri.
 
 Aplikasi klien adalah bagian dari layanan, bukan brand terpisah. Coach yang memakai XNK Coach tetap memakai mereknya sendiri, ditambah baris "Didukung XNK".
 
@@ -184,7 +193,7 @@ Di desain, bagian yang tidak tebal ditulis tipis dan abu-abu.
 ### Bahasa dan sapaan
 
 - **Kata kunci dan tagline dalam bahasa Inggris** (Anton). **Kalimat penjelas dalam bahasa Indonesia** (Inter).
-- Ke klien: coach menyebut diri "saya", klien "Kak". Ke coach lain: "Anda". Di aplikasi: netral. Judul boleh memakai "-mu" ("Pilih jalanmu.").
+- Ke klien: coach menyebut diri "saya", klien "Kak". Ke coach lain: "Anda". Di aplikasi: netral. Judul boleh memakai "-mu".
 
 | Ya | Bukan |
 | --- | --- |
@@ -194,15 +203,24 @@ Di desain, bagian yang tidak tebal ditulis tipis dan abu-abu.
 
 ### Bukti, bukan janji
 
-Hanya fakta yang benar:
+Angka per 2 Desember 2026, dari sistem booking XNK (live, sama dengan statistik di xnkbooking.my.id) dan data XNK Production. **Perbarui sebelum dipakai.**
 
-- Atlet pencak silat sejak kelas 1 SD sampai kuliah.
-- Coach silat, dancer, atlet aerobik, asisten Lab Fitness, instruktur, lalu personal trainer.
+| Angka | Arti | Sumber |
+| --- | --- | --- |
+| **64** | klien terdaftar | sistem booking XNK |
+| **355** | sesi selesai | sistem booking XNK |
+| **4,8 / 5** | rating rata-rata dari 20 evaluasi | sistem booking XNK |
+| **30+** | video dipublikasikan | XNK Production |
+| **10** | situs dan sistem dibangun | XNK Production |
+| **3** | coach memakai XNK Coach | XNK Production |
+
+- **Klien bisnis**: Alfa Fitness Medan (XNK Gym OS), KINEX (website), Abduh Garage (website + WhatsApp).
+- **Founder**: atlet pencak silat sejak kelas 1 SD; juara nasional pencak silat dan senam aerobik; pelatih pencak silat bersertifikat; juri atletik nasional; mahasiswa Pendidikan Jasmani Unsoed.
 - Melatih sejak 2025: Lab Fitness, lalu Wellness Gym, Purwokerto.
-- Aplikasi sendiri: xnk.my.id, book.xnkbooking.my.id, xnk.web.id.
+- Aplikasi sendiri: XNK Coach dan XNK Gym OS.
 - Foto progres hanya terlihat oleh klien dan coach-nya.
-- XNK Productions sejak 2022.
-- `[JUMLAH KLIEN]` dan `[TESTIMONI]` diisi saat datanya ada; jangan dikarang.
+- XNK Production sejak 2022.
+- Testimoni: belum ada yang dipasang; pakai hanya testimoni asli dengan izin. Jangan mengarang angka atau testimoni.
 
 ### Pilar konten media sosial
 
@@ -214,16 +232,16 @@ Hanya fakta yang benar:
 | **THE ROOTS** | 15% | Cerita founder. | "Dari kelas 1 SD sampai kuliah: yang silat ajarkan soal disiplin." |
 | **BUILT BY A COACH** | 15% | Di balik aplikasi. | "Kenapa saya membuat aplikasi sendiri untuk klien." |
 
-Satu slide, satu pesan: satu kata kunci Inggris dan satu kalimat Indonesia. Klaim kesehatan selalu dengan sumber. Angka hanya dari aplikasi, dengan izin klien. Penutup caption: "Pilih jalanmu."
+Satu slide, satu pesan: satu kata kunci Inggris dan satu kalimat Indonesia. Klaim kesehatan selalu dengan sumber. Angka hanya dari aplikasi, dengan izin klien. Penutup caption: "Dibuat untuk bergerak."
 
 ---
 
 ## 10. Tagline
 
-- **Utama: CHOOSE YOUR PATH.** Satu-satunya kalimat yang langsung menjelaskan logo: dua jalan bertemu, centang tanda pilihan sudah diambil. Pilihannya diserahkan ke orangnya, jadi tidak menghakimi, dan cocok untuk semua audiens.
-- **Penutup bahasa Indonesia: Pilih jalanmu.** Untuk bio, caption, dan WhatsApp.
+- **Utama: MADE TO MOVE.** Satu tagline untuk semua: coaching, aplikasi, dan studio. XNK lahir dari hidup yang penuh gerak (silat, dance, aerobik), dan semua yang dibuat XNK ada untuk membuat orang dan bisnis bergerak.
+- **Bahasa Indonesia: Dibuat untuk bergerak.** Untuk bio, caption, dan WhatsApp.
 - **Per audiens**: lihat tabel *Pesan per audiens* di atas.
-- Cadangan untuk caption: Pilih berubah. · Satu titik, banyak jalan. · Tidak ada yang berjalan sendirian. · Mulai dari persimpangan.
+- Cadangan untuk caption: Choose your path. · Pilih jalanmu. · Satu titik, banyak jalan. · Tidak ada yang berjalan sendirian.
 
 ---
 
@@ -259,12 +277,12 @@ Satu slide, satu pesan: satu kata kunci Inggris dan satu kalimat Indonesia. Klai
 - **THE SHIFT**: satu elemen per layout bergeser satu batang ke bawah-kanan, seperti potongan yang bergeser di logo.
 - **BIG NUMBER**: angka asli dari aplikasi, dengan izin klien, jadi gambar utama.
 
-**Foto**: nyata, tenang, setinggi mata. Hitam-putih dengan kontras sedang; makanan boleh warna asli yang pucat. Teks di atas foto selalu di pita hitam. Contoh: coach dan klien sejajar melihat layar HP; tangan mencentang set di HP; arsip latihan silat; klien beragam usia dan bentuk badan (dengan izin); makanan rumahan dari atas; XNK Productions merekam sesi. **Bukan**: pamer otot, before-after tanpa baju, wajah kesakitan, timbangan close-up, model stok, neon.
+**Foto**: nyata, tenang, setinggi mata. Hitam-putih dengan kontras sedang; makanan boleh warna asli yang pucat. Teks di atas foto selalu di pita hitam. Contoh: coach dan klien sejajar melihat layar HP; tangan mencentang set di HP; arsip latihan silat; klien beragam usia dan bentuk badan (dengan izin); makanan rumahan dari atas; XNK Production merekam sesi. **Bukan**: pamer otot, before-after tanpa baju, wajah kesakitan, timbangan close-up, model stok, neon.
 
 ## 12. Cara memakai nama dan logo
 
 - Tulis **XNK** dengan huruf besar semua. Jangan dijabarkan sebagai singkatan.
-- Nama turunan: **XNK + satu kata Inggris** (XNK Personal Training, XNK Coach, XNK Productions).
+- Nama turunan: **XNK + nama produk dalam bahasa Inggris** (XNK Personal Training, XNK Coach, XNK Gym OS, XNK Production).
 - Logo hanya putih di atas hitam, atau hitam di atas kertas. Tidak pernah warna aksen, gradasi, bayangan, outline, atau efek glitch.
 - Ruang kosong di sekeliling logo minimal selebar satu batang X (± 15% lebar tanda).
 - Ukuran minimum: tanda saja 20 px / 6 mm; dengan wordmark 96 px; dengan deskriptor 160 px.
@@ -277,7 +295,7 @@ Satu slide, satu pesan: satu kata kunci Inggris dan satu kalimat Indonesia. Klai
 
 ```
 XNK · Personal Training
-Pilih jalanmu. 🏋️
+Dibuat untuk bergerak.
 Purwokerto · Wellness Gym
 Booking & progres: book.xnkbooking.my.id
 ```
