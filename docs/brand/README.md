@@ -4,6 +4,10 @@
 
 XNK lahir dari sebuah username game yang diketik asal, tumbuh lewat kamera dan editing video, lalu menemukan rumahnya di dunia latihan. Namanya tidak punya kepanjangan, dan itu sengaja: XNK adalah nama yang **diisi oleh orang yang memakainya**. Setiap klien yang memilih berubah, setiap coach yang membantu orang lain, ikut menulis arti XNK.
 
+**Mood board**: [brand board dan social templates](moodboard/README.md) (PNG dan HTML), dibuat dari strategi di bagian 9 sampai 13.
+
+[![Brand board XNK](moodboard/brand-board.png)](moodboard/README.md)
+
 ---
 
 ## 1. Arti nama XNK
