@@ -1,6 +1,6 @@
 # XNK — cerita brand
 
-> **Pilih jalanmu.**
+> **CHOOSE YOUR PATH.** · *Pilih jalanmu.*
 
 XNK lahir dari sebuah username game yang diketik asal, tumbuh lewat kamera dan editing video, lalu menemukan rumahnya di dunia latihan. Namanya tidak punya kepanjangan, dan itu sengaja: XNK adalah nama yang **diisi oleh orang yang memakainya**. Setiap klien yang memilih berubah, setiap coach yang membantu orang lain, ikut menulis arti XNK.
 
@@ -129,43 +129,149 @@ Dalam lima tahun ke depan, mimpinya dua: **gym XNK sendiri** dan **XNK Coach** y
 - **Tanpa menghakimi**: kamu datang apa adanya, dan itu cukup untuk mulai.
 - **Data jelas**: progresmu bisa kamu lihat sendiri kapan saja.
 
-## 9. Tagline
+## 9. Strategi brand
 
-Pilihan tagline (yang utama dicetak tebal):
+Dipakai untuk tiga hal: **brief desainer**, **konten media sosial**, dan **menjual XNK Coach** ke coach lain.
 
-1. **Pilih jalanmu.**
-2. Pilih berubah.
-3. Satu titik, banyak jalan.
-4. Tidak ada yang berjalan sendirian.
-5. Mulai dari persimpangan.
+### Posisi
+
+> Untuk siapa pun di Purwokerto yang mau mulai berubah, dari pemula sampai atlet, **XNK adalah personal training premium yang terjangkau**, dengan progres yang bisa dilihat sendiri di aplikasi. Bukan kira-kira: setiap sesi tercatat, dijelaskan, tanpa menghakimi.
+
+- **Esensi: *Clear next step*.** Langkah berikutnya selalu jelas: mulai dari mana, sudah sampai mana, lalu ke mana. Ini lawan dari rasa tidak berdaya yang tidak ingin dirasakan siapa pun.
+- **Arketipe: The Sage.** Kebenaran lewat data, disampaikan dengan tenang. Hangatnya datang dari cara bicara, bukan dari heboh.
+- **Pembeda**: data dan aplikasi sendiri; latar atlet sejak kecil; tanpa menghakimi; XNK Coach dibuat oleh coach yang masih melatih, bukan perusahaan IT.
+
+### Kepribadian: cerdas dan tenang
+
+| | Ya | Bukan |
+| --- | --- | --- |
+| **SMART** | Berbasis data dan penelitian; alasannya dijelaskan. | Istilah rumit, sok tahu. |
+| **CALM** | Tenang, terukur, yakin. | Heboh, teriak, "no pain no gain". |
+| **HONEST** | Bicara sesuai angka, juga saat turun. | Janji instan, before-after pancingan. |
+| **WARM** | Sopan; semua badan dan level diterima; tegas soal konsistensi. | Menghakimi, memerintah, slang. |
+
+### Arsitektur brand
+
+Satu brand, satu aturan nama: **XNK + satu kata Inggris**.
+
+- **XNK Personal Training**: inti, coaching di Wellness Gym.
+- **XNK Coach**: aplikasi untuk coach lain.
+- **XNK Productions**: video, termasuk konten XNK sendiri.
+
+Aplikasi klien adalah bagian dari layanan, bukan brand terpisah. Coach yang memakai XNK Coach tetap memakai mereknya sendiri, ditambah baris "Didukung XNK".
+
+### Pesan per audiens
+
+| Audiens | Tagline | Pesan |
+| --- | --- | --- |
+| Pemula | **START WHERE YOU ARE.** | Tidak perlu kuat dulu untuk mulai. Kita mulai dari kondisi hari ini, dan tiap gerakan dijelaskan. |
+| Turun berat | **PROGRESS YOU CAN SEE.** | Berat, ukuran, dan makan harian tercatat. Pakai makanan sehari-hari, tanpa janji instan. |
+| Atlet | **MEASURED, NOT GUESSED.** | Beban, repetisi, dan rekor tercatat tiap sesi. Dilatih oleh atlet pencak silat sejak kelas 1 SD. |
+| Coach | **BUILT BY A COACH, FOR COACHES.** | Bukan buatan perusahaan IT: XNK Coach lahir dari kebutuhan harian melatih klien. |
+
+### Kamus XNK
+
+Makna tiap huruf disampaikan **lewat kata, bukan gambar** (tanpa ikon atau ilustrasi untuk N dan K). Tebal-tipis huruf yang membawa maknanya.
+
+| Huruf | Kata kunci | Kalimat |
+| --- | --- | --- |
+| **X** [eks] | CROSSROADS | Tetap seperti sekarang, **atau mulai berubah.** |
+| **N** [en] | PROCESS | **Naik.** Turun. **Naik lagi.** |
+| **K** [ka] | RESOLVE | **Satu tekad.** Banyak jalan: mulai dari nol · turun berat · naik performa · melatih orang lain. |
+
+Di desain, bagian yang tidak tebal ditulis tipis dan abu-abu.
+
+### Bahasa dan sapaan
+
+- **Kata kunci dan tagline dalam bahasa Inggris** (Anton). **Kalimat penjelas dalam bahasa Indonesia** (Inter).
+- Ke klien: coach menyebut diri "saya", klien "Kak". Ke coach lain: "Anda". Di aplikasi: netral. Judul boleh memakai "-mu" ("Pilih jalanmu.").
+
+| Ya | Bukan |
+| --- | --- |
+| "Kak Sari, besok jam 07.00 kita latihan kaki. Saya tunggu di Wellness Gym." | "Besok jam 7 jangan telat ya, langsung leg day!" |
+| "Minggu ini naik sedikit, Kak. Satu minggu belum menentukan; kita lihat garisnya bulan ini." | "Kok naik lagi? Kurangi makan ya." |
+| "Anda fokus melatih; jadwal dan tagihan tercatat di satu aplikasi." | "Aplikasi paling canggih se-Indonesia!" |
+
+### Bukti, bukan janji
+
+Hanya fakta yang benar:
+
+- Atlet pencak silat sejak kelas 1 SD sampai kuliah.
+- Coach silat, dancer, atlet aerobik, asisten Lab Fitness, instruktur, lalu personal trainer.
+- Melatih sejak 2025: Lab Fitness, lalu Wellness Gym, Purwokerto.
+- Aplikasi sendiri: xnk.my.id, book.xnkbooking.my.id, xnk.web.id.
+- Foto progres hanya terlihat oleh klien dan coach-nya.
+- XNK Productions sejak 2022.
+- `[JUMLAH KLIEN]` dan `[TESTIMONI]` diisi saat datanya ada; jangan dikarang.
+
+### Pilar konten media sosial
+
+| Pilar | Porsi | Isi | Contoh pembuka |
+| --- | --- | --- | --- |
+| **THE DATA** | 30% | Ilmu latihan dan gizi dengan angka. | "Satu porsi nasi itu berapa kalori?" |
+| **THE PROCESS** | 20% | Perjalanan klien, dengan izin. | "Turun dulu, lalu naik lagi: ini grafiknya." |
+| **START HERE** | 20% | Untuk pemula. | "Pertama kali ke gym? Tiga hal yang saya siapkan." |
+| **THE ROOTS** | 15% | Cerita founder. | "Dari kelas 1 SD sampai kuliah: yang silat ajarkan soal disiplin." |
+| **BUILT BY A COACH** | 15% | Di balik aplikasi. | "Kenapa saya membuat aplikasi sendiri untuk klien." |
+
+Satu slide, satu pesan: satu kata kunci Inggris dan satu kalimat Indonesia. Klaim kesehatan selalu dengan sumber. Angka hanya dari aplikasi, dengan izin klien. Penutup caption: "Pilih jalanmu."
 
 ---
 
-## 10. Warna dan huruf
+## 10. Tagline
 
-**Warna**: hitam dan putih, sama seperti aplikasi XNK (tema monokrom, terang dan gelap).
+- **Utama: CHOOSE YOUR PATH.** Satu-satunya kalimat yang langsung menjelaskan logo: dua jalan bertemu, centang tanda pilihan sudah diambil. Pilihannya diserahkan ke orangnya, jadi tidak menghakimi, dan cocok untuk semua audiens.
+- **Penutup bahasa Indonesia: Pilih jalanmu.** Untuk bio, caption, dan WhatsApp.
+- **Per audiens**: lihat tabel *Pesan per audiens* di atas.
+- Cadangan untuk caption: Pilih berubah. · Satu titik, banyak jalan. · Tidak ada yang berjalan sendirian. · Mulai dari persimpangan.
 
-| Peran | Warna |
-| --- | --- |
-| Hitam (latar logo, pita) | `#000000` / `#161616` |
-| Putih (logo, teks di atas hitam) | `#FFFFFF` |
-| Latar halaman terang | `#FAFAF9` |
+---
 
-Warna lain hanya untuk tanda penting (misalnya merah untuk peringatan), bukan untuk logo.
+## 11. Warna, huruf, dan gaya visual
 
-**Huruf**:
+**Warna**: hitam dan putih, sama seperti aplikasi XNK (tema monokrom, terang dan gelap). Porsinya 60 / 30 / 8 / 2.
 
-- **Inter**: teks sehari-hari dan wordmark "XNK" (tebal, huruf besar, berjarak).
-- **Anton**: angka besar dan judul pada kartu dan poster.
+| Peran | Warna | Porsi |
+| --- | --- | --- |
+| Kertas · Putih (halaman, kartu) | `#FAFAF9` / `#FFFFFF` | 60% |
+| Hitam · Pita (logo, pita, kartu gelap) | `#000000` / `#161616` | 30% |
+| Abu · Garis (teks kedua, garis) | `#555551` / `#DADAD5` | 8% |
+| Sinyal (hanya peringatan) | `#C4261B` | ≤ 2% |
+| Aksen klien | pilihan klien, hanya di dalam aplikasi | bukan warna brand |
 
-## 11. Cara memakai nama dan logo
+**Merah menandai masalah, bukan janji.** Logo tidak pernah memakai warna.
+
+**Huruf**: Anton hanya untuk kata kunci bahasa Inggris dan angka; kalimat bahasa Indonesia selalu Inter.
+
+| Gaya | Huruf | Ukuran / jarak baris |
+| --- | --- | --- |
+| Display | Anton | 120 / 0,9 |
+| H1 | Anton | 64 / 1 |
+| H2 | Inter 800 | 28 / 1,2 |
+| Body | Inter 400 | 17 / 1,5 |
+| Label | Inter 600, huruf besar | 12 |
+| Wordmark "XNK" | Inter 900 | jarak huruf +0,3 em |
+
+**Elemen grafis dari logo X** (bukan ikon):
+
+- **CUT 50°**: ujung pita dan bingkai foto boleh dipotong miring 50°, sudut batang X. Satu per layout.
+- **FLAT ENDS**: pita dan teks rata pada garis lurus, seperti ujung batang X. Sudut tumpul maksimal 4 px.
+- **THE SHIFT**: satu elemen per layout bergeser satu batang ke bawah-kanan, seperti potongan yang bergeser di logo.
+- **BIG NUMBER**: angka asli dari aplikasi, dengan izin klien, jadi gambar utama.
+
+**Foto**: nyata, tenang, setinggi mata. Hitam-putih dengan kontras sedang; makanan boleh warna asli yang pucat. Teks di atas foto selalu di pita hitam. Contoh: coach dan klien sejajar melihat layar HP; tangan mencentang set di HP; arsip latihan silat; klien beragam usia dan bentuk badan (dengan izin); makanan rumahan dari atas; XNK Productions merekam sesi. **Bukan**: pamer otot, before-after tanpa baju, wajah kesakitan, timbangan close-up, model stok, neon.
+
+## 12. Cara memakai nama dan logo
 
 - Tulis **XNK** dengan huruf besar semua. Jangan dijabarkan sebagai singkatan.
-- Logo hanya hitam di atas putih, atau putih di atas hitam. Jangan diberi gradasi, bayangan, atau efek glitch.
-- Beri ruang kosong di sekeliling logo, minimal selebar satu batang X.
-- Jangan memutar, meregangkan, atau mengubah bentuk potongan yang bergeser: potongan itu bagian dari ceritanya.
+- Nama turunan: **XNK + satu kata Inggris** (XNK Personal Training, XNK Coach, XNK Productions).
+- Logo hanya putih di atas hitam, atau hitam di atas kertas. Tidak pernah warna aksen, gradasi, bayangan, outline, atau efek glitch.
+- Ruang kosong di sekeliling logo minimal selebar satu batang X (± 15% lebar tanda).
+- Ukuran minimum: tanda saja 20 px / 6 mm; dengan wordmark 96 px; dengan deskriptor 160 px.
+- Jangan memutar, meregangkan, atau meluruskan potongan yang bergeser: potongan itu bagian dari ceritanya.
+- Logo gotik lama hanya bagian dari sejarah; jangan dipakai lagi.
 
-## 12. Bio media sosial (siap salin)
+## 13. Bio media sosial (siap salin)
 
 **Instagram (singkat)**
 

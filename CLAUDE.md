@@ -30,6 +30,6 @@ Phase AF (coach plans Starter / Pro / Studio from XNK HQ; server gate in src/Pla
 Phase AG (coach posters 9:16 / 4:5, client consent, XNK Coach poster for the owner; built, approved by the owner): docs/poster/ (tasks T-2700+).
 Phase AH (feature lock for clients: package preset + per-client switches, master switch `CLIENT_LOCK_ENABLED`, off on xnk.my.id and on for xnk.web.id coaches; built 2026-12-01): docs/lock/ (PRD, Design, TODO; tasks T-2800+).
 
-Brand story (meaning of XNK, logo philosophy, history, vision, mission, colours, social bios): docs/brand/README.md.
+Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, audiences, Kamus XNK, voice, content pillars, colours, type, logo rules, social bios): docs/brand/README.md.
 
 @docs/Agent.md
