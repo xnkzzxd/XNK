@@ -1,0 +1,17 @@
+{
+  "_doc": "Fase AI (T-2912): kata cari Indonesia per pola (tools/exercise-patterns.json), ditambahkan ke field `a` tiap item pustaka. Nama tetap Inggris (keputusan owner); kata ini hanya untuk pencarian dan tampil kecil di lembar gerakan.",
+  "byPattern": {
+    "squat": "jongkok", "leg-press": "tekan kaki", "lunge": "langkah, satu kaki", "knee-ext": "luruskan lutut, paha depan",
+    "hinge": "engsel pinggul, paha belakang", "deadlift": "angkat beban lantai", "swing": "ayun", "hip-thrust": "angkat panggul, bokong",
+    "back-ext": "punggung bawah", "leg-curl": "tekuk lutut, paha belakang", "hip-abd": "paha luar, bokong samping", "hip-add": "paha dalam",
+    "calf": "betis, jinjit", "push-up": "push up, dada", "h-press": "dorong dada, dada", "incline-press": "dada atas", "close-press": "trisep, dada",
+    "dip": "dip, trisep", "fly": "dada", "v-press": "dorong ke atas, bahu", "lateral-raise": "angkat samping, bahu samping",
+    "front-raise": "angkat depan, bahu depan", "upright-row": "bahu, trapezius", "rear-delt": "bahu belakang",
+    "bent-row": "tarik membungkuk, punggung", "h-pull": "tarik, dayung, punggung", "v-pull": "tarik ke bawah, punggung lebar, sayap",
+    "pullover": "dada, punggung", "shrug": "angkat bahu, trapezius", "curl": "bisep, lengan depan", "hammer-curl": "bisep, lengan bawah",
+    "triceps-ext": "trisep, lengan belakang", "wrist": "pergelangan, lengan bawah", "crunch": "perut", "leg-raise": "angkat kaki, perut bawah",
+    "anti-ext": "perut, papan", "rotation": "perut samping, putar", "carry": "bawa beban, genggam", "olympic": "angkatan olimpiade",
+    "jump": "lompat", "serratus": "dada samping", "neck": "leher", "cardio": "kardio", "stretch": "peregangan", "skill": "keseimbangan",
+    "power": "lempar, eksplosif"
+  }
+}

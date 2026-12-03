@@ -72,9 +72,9 @@ test('applyNames: keeps raw name in r, idempotent, numbers duplicates', () => {
   assert.deepEqual(applyNames(once).map(x => x.n), once.map(x => x.n));
 });
 
-test('shipped library: v2, every item named, unique names, raw kept, ≤ 80 chars, no mojibake', () => {
+test('shipped library: v4, every item named, unique names, raw kept, ≤ 80 chars, no mojibake', () => {
   const d = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-  assert.equal(d.v, 2);
+  assert.equal(d.v, 4);
   const shown = d.items.filter(x => !x.h), byId = new Map(d.items.map(x => [x.id, x]));
   assert.equal(new Set(shown.map(x => x.n.toLowerCase())).size, shown.length);
   // T-1635: no numbered leftovers (the three names where the number belongs to the exercise are allowed)
@@ -87,5 +87,8 @@ test('shipped library: v2, every item named, unique names, raw kept, ≤ 80 char
     assert.ok(!/в/.test(x.n), x.id);
     assert.equal(x.n.charAt(0), x.n.charAt(0).toUpperCase(), x.id);
   });
-  assert.deepEqual(applyNames(d.items).map(x => x.n), d.items.map(x => x.n), 'file is up to date: run node tools/exercise-names.js');
+  // XNK items (x…, tools/exercise-extra.json) keep their written names; the dataset items follow applyNames.
+  const ds = d.items.filter(x => !/^x\d/.test(x.id));
+  assert.deepEqual(applyNames(ds).map(x => x.n), ds.map(x => x.n), 'file is up to date: run node tools/exercise-names.js');
+  assert.ok(d.items.filter(x => /^x\d/.test(x.id)).length >= 20);
 });

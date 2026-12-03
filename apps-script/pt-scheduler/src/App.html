@@ -6220,7 +6220,7 @@
   // Data statis dari GitHub Pages (exercises/exercises.min.json), dimuat malas saat dicari, bukan lewat Apps Script.
   // Satu lembar cari untuk editor program / rutinitas (kembali ke lembar program) dan mode latihan. GIF di-hotlink (bukan disimpan)
   // untuk coach dan klien (keputusan pemilik, Fase O); kredit pustaka selalu tampil.
-  const EX_URL = 'https://xnk.my.id/exercises/exercises.min.json', EX_KEY = 'xnk_ex_lib_v3', EX_SHOW = 20, EX_RECENT = 'xnk_ex_recent';
+  const EX_URL = 'https://xnk.my.id/exercises/exercises.min.json', EX_KEY = 'xnk_ex_lib_v4', EX_SHOW = 20, EX_RECENT = 'xnk_ex_recent';
   let exLib = null;
   const exs = { onPick: null, ret: '', limit: EX_SHOW, extra: [], sel: [], hist: '', data: null, creating: false };
   const WK_EQUIP = { 'body weight': 'Berat badan', 'dumbbell': 'Dumbbell', 'cable': 'Kabel', 'barbell': 'Barbell', 'leverage machine': 'Mesin', 'band': 'Band', 'smith machine': 'Smith machine', 'kettlebell': 'Kettlebell',
@@ -6229,10 +6229,31 @@
   // Fase U: nama tampilan ala Hevy dari pustaka (v2: `n` = nama, `r` = nama mentah). Baris lama di sheet tidak diubah;
   // gerakan yang punya Exercise ID tampil dengan nama pustaka saat pustaka sudah ada di perangkat.
   let exById = null;
+  // Fase AI (v4): otot `pm` dan kata cari Indonesia `pa` disimpan sekali per pola; tiap item diisi di memori (`m`, `a`).
+  function exUnpack(d) {
+    if (!d || !d.items || d.unpacked) return d;
+    const pm = d.pm || {}, pa = d.pa || {};
+    d.items.forEach(function (x) {
+      if (!x.m && pm[x.p]) x.m = pm[x.p];
+      const w = [x.a, pa[x.p]].filter(Boolean).join(', ');
+      if (w) x.a = w;
+    });
+    d.unpacked = true;
+    return d;
+  }
   function exLibSync() {
-    if (!exLib) { try { localStorage.removeItem('xnk_ex_lib_v1'); localStorage.removeItem('xnk_ex_lib_v2'); const c = localStorage.getItem(EX_KEY); if (c) exLib = JSON.parse(c); } catch (e) {} }
+    if (!exLib) { try { ['xnk_ex_lib_v1', 'xnk_ex_lib_v2', 'xnk_ex_lib_v3'].forEach(function (k) { localStorage.removeItem(k); }); const c = localStorage.getItem(EX_KEY); if (c) exLib = exUnpack(JSON.parse(c)); } catch (e) {} }
     return exLib;
   }
+  /** Item pustaka (gerakan utama untuk duplikat) atau null bila pustaka belum ada di perangkat. */
+  function exItem(id) {
+    const lib = id ? exLibSync() : null;
+    if (!lib) return null;
+    if (!exById) { exById = {}; lib.items.forEach(x => { exById[x.id] = x; }); }
+    const x = exById[id];
+    return x && x.h && exById[x.h] ? exById[x.h] : (x || null);
+  }
+  window.exItem = exItem;
   function exNm(o) {
     if (!o) return '';
     const id = o.exId || (/^ex:/.test(String(o.key || '')) ? String(o.key).slice(3) : '');
@@ -6245,9 +6266,10 @@
   function exEnsure() {
     const rg = rigEnsure();   // animasi sendiri dimuat bersama pustaka (tidak ditunggu bila pustaka sudah di perangkat)
     if (exLib) return Promise.resolve(exLib);
-    try { const c = localStorage.getItem(EX_KEY); if (c) { exLib = JSON.parse(c); return Promise.resolve(exLib); } } catch (e) {}
+    if (exLibSync()) return Promise.resolve(exLib);
     return Promise.all([fetch(EX_URL).then(function (r) { if (!r.ok) throw new Error('x'); return r.json(); }).then(function (d) {
-      exLib = d; exById = null; try { localStorage.setItem(EX_KEY, JSON.stringify(d)); } catch (e) {} return d;
+      try { localStorage.setItem(EX_KEY, JSON.stringify(d)); } catch (e) {}
+      exLib = exUnpack(d); exById = null; exs.sorted = null; return exLib;
     }), rg]).then(function (a) { return a[0]; });
   }
   // Gerakan yang baru dipilih di perangkat ini (kemudahan saja, boleh hilang).
@@ -6314,7 +6336,7 @@
     if (!exLib) { setHTML(box, html + '<p class="li-sub" style="padding:12px 0">Memuat pustaka gerakan…</p>'); return; }
     if (!exs.sorted) exs.sorted = exLib.items.filter(x => !x.h).sort((a, b) => a.n.localeCompare(b.n));
     const qw = q ? q.replace(/-/g, ' ').split(/\s+/).filter(Boolean) : [];   // tiap kata harus ada, urutan bebas ("pulldown cable")
-    let hits = exs.sorted.filter(x => (!part || x.b === part) && (!eq || x.q === eq) && (!qw.length || (function (hay) { return qw.every(function (w) { return hay.indexOf(w) !== -1; }); })((x.n + ' ' + (x.r || '') + ' ' + x.t + ' ' + x.q).toLowerCase().replace(/-/g, ' '))));
+    let hits = exs.sorted.filter(x => (!part || x.b === part) && (!eq || x.q === eq) && (!qw.length || (function (hay) { return qw.every(function (w) { return hay.indexOf(w) !== -1; }); })((x.n + ' ' + (x.r || '') + ' ' + x.t + ' ' + x.q + ' ' + (x.a || '')).toLowerCase().replace(/-/g, ' '))));
     // Cari: nama yang diawali kata itu dulu, lalu yang memuatnya di nama, lalu sisanya (otot/alat); nama pendek dulu.
     if (q) { const rank = x => { const nl = x.n.toLowerCase(); return nl.indexOf(q) === 0 ? 0 : (nl.indexOf(q) !== -1 || String(x.r || '').indexOf(q) !== -1 ? 1 : 2); }; hits = hits.map(x => [rank(x), x]).sort((a, b) => a[0] - b[0] || a[1].n.length - b[1].n.length).map(p => p[1]); }
     html += '<p class="label exs-lbl">' + (q || part || eq ? hits.length + ' gerakan' : 'Semua gerakan (A–Z)') + '</p>' + (hits.slice(0, exs.limit).map(exsRowLib).join('') || '<p class="li-sub" style="padding:8px 0">Tidak ada gerakan yang cocok. Ketuk Buat untuk gerakan sendiri.</p>');
@@ -6353,21 +6375,48 @@
     items.forEach(function (it) { exRecentAdd(it); if (fn) fn(it); });
   };
   // Buat gerakan sendiri: nama, jenis, otot (tanpa pustaka, tanpa gambar).
+  // Fase AI (T-2963): otot gerakan baru diisi dari gerakan pustaka termirip (kata nama + kata cari Indonesia), bisa diubah.
+  const EXS_TGT = { pectorals: 'Chest', delts: 'Shoulders', 'upper back': 'Upper Back', lats: 'Lats', traps: 'Traps', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms',
+    abs: 'Abs', spine: 'Lower Back', glutes: 'Glutes', quads: 'Quads', hamstrings: 'Hamstrings', adductors: 'Adductors', abductors: 'Abductors', calves: 'Calves', 'cardiovascular system': 'Cardio' };
+  function exsGuess(name) {
+    const ws = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').split(' ').filter(w => w.length > 2);
+    if (!ws.length || !exLib) return null;
+    let best = null, top = 0;
+    exLib.items.forEach(function (x) {
+      if (x.h) return;
+      const hay = (x.n + ' ' + (x.r || '') + ' ' + (x.a || '')).toLowerCase();
+      const hit = ws.filter(w => hay.indexOf(w) !== -1).length;
+      const sc = hit / (ws.length + x.n.split(' ').length * 0.25);
+      if (hit && sc > top) { top = sc; best = x; }
+    });
+    return best;
+  }
+  function exsGuessFill() {
+    const sel = $('exs-new-t'), nm = $('exs-new-n'), note = $('exs-new-g');
+    if (!sel || !nm || sel.dataset.touched) return;
+    const x = exsGuess(nm.value), m = x && x.m && x.m[0] && x.m[0][0] ? x.m[0][0] : (x ? x.t : '');
+    sel.value = m && EXS_TGT[m] ? m : '';
+    if (note) note.textContent = x ? 'Mirip ' + x.n + (x.m && x.m[1] && x.m[1].length ? ' · pendukung: ' + x.m[1].map(t => EXS_TGT[t] || t).join(', ') : '') : '';
+  }
+  window.exsGuessFill = exsGuessFill;
   window.exsCreate = function () {
     exs.creating = true;
-    const parts = Object.keys(WK_PART).filter(k => k !== 'lain');
     setHTML('exs-list', '<form class="stack exs-new" style="gap:12px;padding-top:12px" onsubmit="window.exsCreateGo(event)"><p class="li-title">Gerakan baru</p>' +
-      '<div class="field"><label class="label" for="exs-new-n">Nama gerakan</label><input class="input" id="exs-new-n" maxlength="80" required value="' + h(($('exs-q').value || '').trim()) + '" placeholder="mis. Hip thrust di bangku"></div>' +
+      '<div class="field"><label class="label" for="exs-new-n">Nama gerakan</label><input class="input" id="exs-new-n" maxlength="80" required oninput="window.exsGuessFill()" value="' + h(($('exs-q').value || '').trim()) + '" placeholder="mis. Hip thrust di bangku"></div>' +
       '<div class="field"><label class="label" for="exs-new-k">Jenis</label><select class="select" id="exs-new-k"><option value="beban">Beban (kg × rep)</option><option value="badan">Berat badan (rep)</option><option value="waktu">Waktu (detik)</option><option value="jarak">Jarak (meter)</option></select></div>' +
-      '<div class="field"><label class="label" for="exs-new-p">Otot utama</label><select class="select" id="exs-new-p"><option value="">Pilih…</option>' + parts.map(p => '<option value="' + h(p) + '">' + h(WK_PART[p]) + '</option>').join('') + '</select></div>' +
+      '<div class="field"><label class="label" for="exs-new-t">Otot utama</label><select class="select" id="exs-new-t" onchange="this.dataset.touched=1"><option value="">Pilih…</option>' + Object.keys(EXS_TGT).map(t => '<option value="' + h(t) + '">' + h(EXS_TGT[t]) + '</option>').join('') + '</select><p class="li-sub" id="exs-new-g" aria-live="polite"></p></div>' +
       '<div class="btn-row"><button type="button" class="btn btn-ghost btn-lg" onclick="window.exsCreateBack()">Kembali</button><button type="submit" class="btn btn-primary btn-lg">Tambah</button></div></form>');
+    exsGuessFill();
     setTimeout(function () { const el = $('exs-new-n'); if (el && !isPhone()) el.focus(); }, 50);
   };
   window.exsCreateBack = function () { exs.creating = false; window.exsFilter(); };
   window.exsCreateGo = function (ev) {
     if (ev) ev.preventDefault();
     const it = exsItem('', $('exs-new-n').value); if (!it) return;
-    it.kind = $('exs-new-k').value; it.part = $('exs-new-p').value;
+    it.kind = $('exs-new-k').value; it.target = $('exs-new-t').value;
+    // bagian tubuh dari gerakan pustaka dengan otot target yang sama
+    const ref = it.target && exLib ? exLib.items.find(x => x.t === it.target) : null;
+    it.part = ref ? ref.b : '';
     exs.creating = false;
     exs.sel.push(it);
     window.exsAdd();
@@ -6788,14 +6837,15 @@
   const MM_SECONDARY = { pectorals: ['delts', 'triceps'], lats: ['biceps', 'upper back'], 'upper back': ['biceps', 'delts', 'lats'], delts: ['triceps', 'traps'],
     quads: ['glutes', 'adductors'], glutes: ['hamstrings', 'quads'], hamstrings: ['glutes'], spine: ['glutes', 'hamstrings'], biceps: ['forearms'], traps: ['upper back'],
     abductors: ['glutes'] };
-  // Otot per gerakan gym dari studi EMG (docs/program/Otot.md): menang atas peta umum di atas.
-  const MM_BY_EX = { '0493': [['pectorals'], ['delts', 'triceps', 'abs']], '2330': [['lats'], ['upper back', 'biceps', 'delts']],
-    '0739': [['quads'], ['glutes', 'adductors']], '0585': [['quads'], []], '0861': [['upper back'], ['lats', 'biceps', 'delts']], '0596': [['pectorals'], ['delts']] };
-  /** [{ exId?, target?, bodyPart? }] → { otot: 2 (utama) | 1 (pendukung) }. */
+  // Fase AI (T-2913): otot per gerakan dari pustaka (`m` = [utama, pendukung], pola bersumber di docs/gerakan/Otot.md);
+  // peta umum di atas hanya cadangan untuk gerakan tanpa Exercise ID atau saat pustaka belum ada di perangkat.
+  // Gerakan sendiri yang sudah dicocokkan server membawa `utama` / `pendukung`.
+  /** [{ exId?, target?, bodyPart?, utama?, pendukung? }] → { otot: 2 (utama) | 1 (pendukung) }. */
   function mmLevels(list) {
     const lv = {};
     (list || []).forEach(function (x) {
-      const by = x.exId ? MM_BY_EX[x.exId] : null;
+      const it = x.exId && window.exItem ? window.exItem(x.exId) : null;
+      const by = it && it.m && it.m[0] && it.m[0].length ? it.m : (x.utama && x.utama.length ? [x.utama, x.pendukung || []] : null);
       const prim = by ? by[0] : (x.target && x.target !== 'cardiovascular system' ? [x.target] : (MM_PART_TARGETS[x.bodyPart] || []));
       const sec = by ? by[1] : [].concat.apply([], prim.map(function (t) { return MM_SECONDARY[t] || []; }));
       prim.forEach(function (t) { lv[t] = 2; });
@@ -6941,7 +6991,11 @@
       (sec.length ? '<div><span class="label">Otot pendukung</span><b>' + h(sec.map(nm).join(', ')) + '</b></div>' : '') +
       (x.q ? '<div><span class="label">Alat</span><b>' + h(String(x.q).replace(/^./, function (c) { return c.toUpperCase(); })) + '</b></div>' : '') + '</div>' +
       (fig ? '<div class="ex-mm-wrap">' + fig + '</div>' : '') +
-      (exLib && exLib.credit ? '<p class="li-sub ex-credit">' + h(exLib.credit) + '</p>' : ''));
+      // Fase AI (T-2911/T-2942): tiga petunjuk gerakan untuk gerakan tanpa GIF; kata cari Indonesia kecil; otot dari pola bersumber.
+      (x.c && x.c.length ? '<p class="label ex-cue-h">Cara melakukan</p><ol class="ex-cues">' + x.c.map(function (c) { return '<li>' + h(c) + '</li>'; }).join('') + '</ol>' : '') +
+      (x.a ? '<p class="li-sub ex-words">Kata cari: ' + h(x.a) + '</p>' : '') +
+      (x.m ? '<p class="li-sub ex-src">Otot menurut studi EMG / MRI per pola gerakan.</p>' : '') +
+      (/^x\d/.test(String(x.id)) ? '<p class="li-sub ex-credit">Gerakan tambahan tanpa GIF.</p>' : (exLib && exLib.credit ? '<p class="li-sub ex-credit">' + h(exLib.credit) + '</p>' : '')));
     if (!figSync()) figEnsure();
     openSheet('sheet-gerak');
   };
@@ -7343,10 +7397,10 @@
   window.wlAddOpen = function () {
     const extra = [];
     wlProgramDays().forEach(d => d.items.forEach(it => extra.push({ id: it.exId || '', n: it.gerakan })));
-    exSearchOpen(function (item) { wlAddEntry(item.n, item.id, item.x, item.kind, item.part); }, { title: 'Tambah gerakan', extra: extra, data: wlRt.data });
+    exSearchOpen(function (item) { wlAddEntry(item.n, item.id, item.x, item.kind, item.part, item.target); }, { title: 'Tambah gerakan', extra: extra, data: wlRt.data });
   };
-  function wlAddEntry(name, exId, info, kind, part) {
-    const e = { key: '', n: '', hari: '', exId: exId || '', gerakan: name, bodyPart: info ? info.b : (part || ''), target: info ? info.t : '', kind: kind || wlKindGuess(info, null), rest: '', ss: '', plan: null, last: null, sug: null, skipped: false, own: true, rpeOn: wlPrefs().rpe, catatan: '', had: false, sets: [] };
+  function wlAddEntry(name, exId, info, kind, part, target) {
+    const e = { key: '', n: '', hari: '', exId: exId || '', gerakan: name, bodyPart: info ? info.b : (part || ''), target: info ? info.t : (target || ''), kind: kind || wlKindGuess(info, null), rest: '', ss: '', plan: null, last: null, sug: null, skipped: false, own: true, rpeOn: wlPrefs().rpe, catatan: '', had: false, sets: [] };
     e.key = wkKeyOf(e);
     const have = wl.entries.findIndex(x => x.key === e.key);
     if (have !== -1) { window.wlOpen(have); window.showToast('Gerakan itu sudah ada.'); return; }
@@ -12214,15 +12268,21 @@
     if (!d.items.length) { el.innerHTML = '<span class="li-sub">Belum ada gerakan manual di log.</span>'; return; }
     const todoN = d.items.filter(function (x) { return x.src !== 'pustaka' && x.src !== 'alias'; }).length;
     const seg = '<div class="seg" style="display:grid;grid-template-columns:1fr 1fr"><button type="button" class="' + (exAl.all ? '' : 'active') + '" onclick="window.exAliasAll(false)">Perlu dipastikan (' + todoN + ')</button><button type="button" class="' + (exAl.all ? 'active' : '') + '" onclick="window.exAliasAll(true)">Semua (' + d.items.length + ')</button></div>';
-    const SRC = { pustaka: 'sama dengan pustaka', alias: 'sudah dipastikan', tebakan: 'tebakan', '': 'belum dikenali' };
-    el.innerHTML = seg + (!exAl.all && !todoN ? '<p class="li-sub">Semua nama sudah dikenali. Tidak ada yang perlu dipastikan.</p>' : '') + d.items.map(function (it, i) {
+    const SRC = { pustaka: 'sama dengan pustaka', alias: 'sudah dipastikan', cocok: 'cocok otomatis', mirip: 'mirip', tebakan: 'tebakan', '': 'belum dikenali' };
+    // Fase AI (T-2962): yang cocok otomatis (yakin) bisa diterima sekaligus; yang mirip diterima satu per satu.
+    const sure = d.items.filter(function (x) { return x.src === 'cocok' && x.saran; });
+    const bulk = !exAl.all && sure.length ? '<button type="button" class="btn btn-primary btn-block" id="exal-bulk" onclick="window.exAliasBulk()">' + icon('check-check') + ' Terima semua yang yakin (' + sure.length + ')</button>' : '';
+    el.innerHTML = seg + bulk + (!exAl.all && !todoN ? '<p class="li-sub">Semua nama sudah dikenali. Tidak ada yang perlu dipastikan.</p>' : '') + d.items.map(function (it, i) {
       if (!exAl.all && (it.src === 'pustaka' || it.src === 'alias')) return '';
       const lib = it.exId ? exNm({ exId: it.exId, gerakan: it.exId }) : '';
-      const now = lib ? '= ' + lib : (it.target ? EX_TGT_LBL[it.target] || it.target : '—');
+      const sug = !it.exId && it.saran ? exNm({ exId: it.saran, gerakan: it.saranNama || it.saran }) : '';
+      const now = lib ? '= ' + lib : (sug ? '≈ ' + sug : (it.target ? EX_TGT_LBL[it.target] || it.target : '—'));
+      const mus = (it.utama || []).map(function (t) { return EX_TGT_LBL[t] || t; }).join(', ') + ((it.pendukung || []).length ? ' · ' + it.pendukung.map(function (t) { return EX_TGT_LBL[t] || t; }).join(', ') : '');
+      const acc = (it.src === 'cocok' || it.src === 'mirip') && it.saran ? '<button type="button" class="btn btn-primary" onclick="window.exAliasSave(' + i + ',{exId:\'' + h(it.saran) + '\'})">' + icon('check') + ' Terima</button>' : '';
       const opts = '<option value="">Otot…</option>' + d.targets.map(function (t) { return '<option value="' + h(t) + '"' + (t === it.target ? ' selected' : '') + '>' + h(EX_TGT_LBL[t] || t) + '</option>'; }).join('');
       const fixed = it.src === 'pustaka';
-      return '<div class="stack" style="gap:6px;padding:10px 0;border-top:1px solid var(--line)"><div class="row-between" style="gap:8px"><span style="min-width:0"><b class="truncate" style="display:block">' + h(it.nama) + '</b><span class="li-sub">' + it.sets + ' set · ' + it.klien + ' klien · ' + h(now) + ' <span class="pill soft">' + h(SRC[it.src] || '') + '</span></span></span></div>' +
-        (fixed ? '' : '<div class="row" style="gap:6px;flex-wrap:wrap"><select class="select" style="flex:1;min-width:140px" aria-label="Otot ' + h(it.nama) + '" onchange="window.exAliasSave(' + i + ',{target:this.value})">' + opts + '</select>' +
+      return '<div class="stack" style="gap:6px;padding:10px 0;border-top:1px solid var(--line)"><div class="row-between" style="gap:8px"><span style="min-width:0"><b class="truncate" style="display:block">' + h(it.nama) + '</b><span class="li-sub">' + it.sets + ' set · ' + it.klien + ' klien · ' + h(now) + ' <span class="pill soft">' + h(SRC[it.src] || '') + '</span></span>' + (mus ? '<span class="li-sub" style="display:block">Otot: ' + h(mus) + '</span>' : '') + '</span></div>' +
+        (fixed ? '' : '<div class="row" style="gap:6px;flex-wrap:wrap">' + acc + '<select class="select" style="flex:1;min-width:140px" aria-label="Otot ' + h(it.nama) + '" onchange="window.exAliasSave(' + i + ',{target:this.value})">' + opts + '</select>' +
         (it.src === 'tebakan' && it.target ? '<button type="button" class="btn btn-primary" onclick="window.exAliasSave(' + i + ',{target:\'' + h(it.target) + '\'})">' + icon('check') + ' Terima tebakan</button>' : '') +
         '<button type="button" class="btn btn-outline" onclick="window.exAliasPick(' + i + ')">' + icon('search') + ' Pustaka</button>' +
         (it.src === 'alias' ? '<button type="button" class="icon-btn" aria-label="Hapus pilihan ' + h(it.nama) + '" onclick="window.exAliasSave(' + i + ',{hapus:true})">' + icon('rotate-ccw') + '</button>' : '') + '</div>') + '</div>';
@@ -12239,6 +12299,18 @@
       .then(function (d) { exAl.data = d; exAliasRender(); gymSumRender(); showToast('Tersimpan'); })
       .catch(function (e) { showToast(waitErr(e)); exAliasRender(); })
       .then(function () { delete exAl.busy[it.kunci]; });
+  };
+  window.exAliasBulk = function () {
+    const d = exAl.data;
+    if (!d || exAl.bulkBusy) return;
+    const list = d.items.filter(function (x) { return x.src === 'cocok' && x.saran; }).slice(0, 50).map(function (x) { return { nama: x.nama, exId: x.saran }; });
+    if (!list.length) return;
+    exAl.bulkBusy = true;
+    const b = $('exal-bulk'); if (b) b.disabled = true;
+    adminCall('saveExerciseAlias', list)
+      .then(function (r) { exAl.data = r; exAliasRender(); gymSumRender(); showToast(list.length + ' gerakan dipastikan'); })
+      .catch(function (e) { showToast(waitErr(e)); exAliasRender(); })
+      .then(function () { exAl.bulkBusy = false; });
   };
   window.exAliasPick = function (i) {
     const it = exAl.data && exAl.data.items[i];

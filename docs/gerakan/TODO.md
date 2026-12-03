@@ -10,14 +10,14 @@ Plan: [PRD.md](PRD.md) (what), [Design.md](Design.md) (how). Build order (owner)
 - [x] T-2904 [Template.md](Template.md): 30 templates (3 Starter, 9 Beginner, 8 Intermediate, 4 Advanced, 6 special) built from 39 slots with choices for full gym, dumbbell and bodyweight plus catalog matching; block-1 sets checked against the level ranges (fractional, Pelland), ≤ 6 exercises and ≤ 75 min a session, pull ≥ 0.85 × push; auto-program selection rule for T-2931; 20 XNK items for T-2911; catalog additions and owner checks in §7–8.
 
 ## Release 2 + 7 — muscles everywhere, own names get muscles
-- [ ] T-2910 Names: remaining long names, bracket rule.
-- [ ] T-2911 Missing common lifts as XNK items (`x…`, muscle map + 3 form cues).
-- [ ] T-2912 Indonesian search words (field `a`).
-- [ ] T-2913 Muscles field `m` for the whole library; `mmLevels` reads it; `MM_BY_EX` moves to data; server `EX_LIB_` gets it; device key `xnk_ex_lib_v4`.
-- [ ] T-2960 Smart matcher `_exMatch_` (typos, Indonesian, word order, equipment).
-- [ ] T-2961 Read path: sure match merges, unsure gets muscles at once.
-- [ ] T-2962 Pengaturan → Latihan & Alat "Perlu dipastikan": Terima, Terima semua yang yakin.
-- [ ] T-2963 New custom exercises: muscles prefilled, editable, stored once.
+- [-] T-2910 Names: the bracket rule already holds; the 155 names over 40 characters are rare variants whose details are what tell them apart. Moved to Release 2a, which replaces the base names.
+- [x] T-2911 20 XNK items `x001`–`x020` (`tools/exercise-extra.json`: name, pattern, Indonesian words, 3 form cues; no GIF), merged by `enrich` in `tools/exercise-names.js`.
+- [x] T-2912 Indonesian search words: per pattern in `tools/exercise-alias-id.json` (JSON top-level `pa`) plus own words (`a`); exercise search and the server matcher use them.
+- [x] T-2913 Library v4: `p` + `m` on every item (JSON stores muscles per pattern once in `pm`; `m` only when it differs; the app fills it in `exUnpack`); `mmLevels` reads it through `window.exItem` and `MM_BY_EX` is gone; server `EX_LIB_` carries pattern, main, helper, words; `_exMuscles_`, `_pgMuscleLookup_` uses the library; catalog seed helpers aligned (`_gymSeedV2_`, once, owner edits kept), Seated Leg Curl → `pemula-banget`, 8 new seed rows switched off; device key `xnk_ex_lib_v4`.
+- [x] T-2960 `_exMatch_` (`src/LatihanAlias.gs`): each library name scored on its own (word overlap, one-letter typos, Indonesian words and phrases, abbreviations RDL / OHP, equipment agreement, rare equipment last); sure = score ≥ 0.8, gap ≥ 0.12, same equipment (`EX_MATCH`).
+- [x] T-2961 `_exResolve_`: exact → alias → sure match merges (`cocok`) → near match fills muscles only (`mirip`) → keyword guess; sheets never rewritten.
+- [x] T-2962 Pengaturan → Latihan & Alat "Perlu dipastikan": suggested exercise and muscles per name, **Terima**, **Terima semua yang yakin** (one `saveExerciseAlias` call).
+- [x] T-2963 Buat (exercise search): main muscle prefilled from the closest library exercise as the name is typed, editable; stored as the row's target (server keeps a chosen muscle).
 
 ## Release 3 — levels and entry test
 - [ ] T-2920 Level `lanjutan` everywhere levels are listed.

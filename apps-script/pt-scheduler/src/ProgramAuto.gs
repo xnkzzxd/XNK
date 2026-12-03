@@ -25,13 +25,16 @@ function _pgSafetyFor_(row) {
   return _pgenSafety_(_pgHealthFor_(id), age, np.kondisi);
 }
 
-/** Pencari otot untuk gerakan tercatat: katalog (exId / nama) dulu, lalu otot target pustaka. */
+/** Pencari otot untuk gerakan tercatat: katalog (exId / nama) dulu, lalu otot pustaka (T-2913, pola bersumber), lalu target. */
 function _pgMuscleLookup_(catalog) {
   const byEx = {}, byName = {};
   catalog.forEach(function(x) { if (x.exId) byEx[x.exId] = x; byName[_exNorm_(x.nama)] = x; });
   return function(e) {
     const c = (e.exId && byEx[e.exId]) || byName[_exNorm_(e.gerakan)];
     if (c) return { utama: c.utama, pendukung: c.pendukung };
+    const res = e.exId ? { like: e.exId } : _exResolve_('', e.gerakan, '', '');
+    const lib = _exMuscles_(res.like);
+    if (lib) return { utama: lib.utama, pendukung: lib.pendukung };
     return e.target && e.target !== 'cardiovascular system' ? { utama: [e.target], pendukung: [] } : null;
   };
 }

@@ -95,6 +95,9 @@ html.wl-on, html.wl-on body { overflow: hidden; }
 .ex-mm-wrap { display: grid; place-items: center; margin: 0 0 8px; }
 .ex-mm-wrap .ex-mm { width: min(100%, 220px); height: auto; }
 .ex-credit { text-align: center; }
+.ex-cue-h { margin: 4px 0 6px; }
+.ex-cues { margin: 0 0 10px; padding-left: 1.3em; display: grid; gap: 6px; font-size: var(--fs-md); line-height: 1.45; }
+.ex-words, .ex-src { margin: 0 0 6px; font-size: var(--fs-sm); }
 @media (prefers-reduced-motion: reduce) { .ex-gif.ex-load, .ex-big img.ex-load { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .rig.anim g { animation: none !important; } }
 .wl-ex-sub { margin: 0 0 0 10px; font-size: var(--fs-sm); color: var(--fg-muted); }

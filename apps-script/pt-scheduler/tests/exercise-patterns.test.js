@@ -80,7 +80,7 @@ test('gym catalog rows with a library ID match the pattern muscles, except the c
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'LatihanKatalog.gs'), 'utf8');
   const rows = src.match(/\['gym:[^\]]+\]/g).map(function(s) { return Function('return ' + s)(); });
   // Disetujui di Otot.md ("What changes against the gym catalog"); T-2913 menyamakan katalog, lalu daftar ini kosong.
-  const PENDING = { 'gym:db-row': 1, 'gym:bb-row': 1, 'gym:db-lateral-raise': 1, 'gym:pull-up': 1 };
+  const PENDING = {};
   const set = function(a) { return a.slice().sort().join(','); };
   rows.forEach(function(r) {
     if (!r[2] || !byId[r[2]]) return;

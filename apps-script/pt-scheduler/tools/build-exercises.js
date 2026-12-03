@@ -5,7 +5,7 @@
 // `base + gif` for admin previews only.
 const fs = require('fs');
 const path = require('path');
-const { applyNames } = require('./exercise-names');
+const { applyNames, enrich, pack } = require('./exercise-names');
 
 const MEDIA_BASE = 'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/';
 
@@ -24,7 +24,7 @@ function slim(list) {
 
 function build(list) {
   // Fase U: `n` = nama tampilan ala Hevy, `r` = nama mentah dataset (untuk pencarian).
-  return { v: 2, base: MEDIA_BASE + 'videos/', credit: 'Exercises Dataset (MIT) · media © Gym visual', items: applyNames(slim(list)) };
+  return { v: 4, base: MEDIA_BASE + 'videos/', credit: 'Exercises Dataset (MIT) · media © Gym visual', items: enrich(applyNames(slim(list))) };
 }
 
 if (require.main === module) {
@@ -33,7 +33,7 @@ if (require.main === module) {
   const out = process.argv[3] || path.join(__dirname, '..', '..', '..', 'exercises', 'exercises.min.json');
   const data = build(JSON.parse(fs.readFileSync(src, 'utf8')));
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, JSON.stringify(data));
+  fs.writeFileSync(out, JSON.stringify(pack(data)));
   console.log(data.items.length + ' exercises → ' + out + ' (' + fs.statSync(out).size + ' bytes)');
 }
 module.exports = { build, slim, MEDIA_BASE };
