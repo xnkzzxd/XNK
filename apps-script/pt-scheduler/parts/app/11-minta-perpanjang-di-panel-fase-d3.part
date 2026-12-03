@@ -685,13 +685,16 @@
       '<div class="chips" role="radiogroup" aria-label="Ukuran grafik">' + Object.keys(RT_METRIC).map(k => '<button type="button" role="radio" class="chip chip-lg' + (k === m ? ' active' : '') + '" aria-checked="' + (k === m) + '" data-hari="' + h(hari) + '" onclick="window.rtMetric(\'' + k + '\',this.dataset.hari)">' + RT_METRIC[k][0] + '</button>').join('') + '</div></div>';
   }
   window.rtMetric = function (k, hari) { rt.metric = k; const el = $('rt-chart-slot'); if (el) setHTML(el, rtChartHtml(hari)); };
-  function rtItemHtml(it) {
+  function rtItemHtml(it, src, hari, k) {
     const x = it.exId && exLib ? exLib.items.find(i => i.id === it.exId) : null;
     const unit = it.jenis === 'waktu' ? 'DETIK' : (it.jenis === 'jarak' ? 'METER' : 'REP'), kg = it.jenis === 'beban';
     const rows = it.skema && it.skema.length ? it.skema.map(s => ({ w: s.w, rep: s.rep, kg: s.kg })) : Array.from({ length: it.set || 1 }, () => ({ w: 0, rep: it.repMax !== '' && it.repMax != null ? it.repMin + '–' + it.repMax : it.repMin, kg: it.kg }));
     let n = 0;
+    // Program coach ditukar hanya dari logger (Design.md Rilis 6); rutinitas sendiri dan program otomatis juga dari sini.
+    const tkOk = src === 'own' || !!(window.myProgramGen && window.myProgramGen.isAuto);
+    const tk = src && tkOk && window.tkCan && window.tkCan(it) ? '<button type="button" class="icon-btn plain tk-btn" aria-label="Ganti ' + h(exNm(it)) + '" data-src="' + src + '" data-hari="' + h(hari) + '" onclick="window.tkOpenRt(this.dataset.src,this.dataset.hari,' + k + ')">' + icon('repeat') + '</button>' : '';   // Fase AI (T-2954)
     return '<div class="rt-ex"><div class="rt-ex-head">' + exThumbBtn(it, 'wl-thumb', x) +
-      '<b>' + h(exNm(it)) + '</b></div>' + (it.catatan ? '<p class="li-sub">' + h(it.catatan) + '</p>' : '') +
+      '<b>' + h(exNm(it)) + '</b>' + tk + '</div>' + (it.catatan ? '<p class="li-sub">' + h(it.catatan) + '</p>' : '') +
       (it.rest !== '' && it.rest != null ? '<p class="rt-rest">' + icon('timer') + 'Istirahat ' + h(wlRestText(it.rest)) + '</p>' : '') +
       '<div class="rt-tbl' + (kg ? ' kg' : '') + '"><div class="rt-tr rt-th"><span>SET</span>' + (kg ? '<span>KG</span>' : '') + '<span>' + unit + '</span></div>' +
       rows.map(r => '<div class="rt-tr"><span>' + (r.w ? 'W' : ++n) + '</span>' + (kg ? '<span class="num">' + (r.kg === '' || r.kg == null ? '–' : h(wlNum(r.kg))) + '</span>' : '') + '<span class="num">' + h(r.rep === '' || r.rep == null ? '–' : r.rep) + '</span></div>').join('') + '</div>' +
@@ -704,7 +707,7 @@
       '<button type="button" class="btn btn-primary btn-lg btn-block" data-hari="' + h(hari) + '" onclick="window.closeModal();window.workoutOpenClient(this.dataset.hari)">' + icon('play') + 'Mulai rutinitas</button>' +
       '<div id="rt-chart-slot">' + rtChartHtml(hari) + '</div>' +
       '<div class="rt-sec"><h3 class="section-title">Gerakan</h3>' + (src === 'own' ? '<button type="button" class="btn btn-ghost btn-sm" data-hari="' + h(hari) + '" onclick="window.rtEdit(this.dataset.hari)">' + icon('pencil') + 'Edit rutinitas</button>' : '') + '</div>' +
-      '<div class="stack" style="gap:12px">' + d.items.map(rtItemHtml).join('') + '</div>';
+      '<div class="stack" style="gap:12px">' + d.items.map((it, k) => rtItemHtml(it, src, hari, k)).join('') + '</div>';
     const dk = 'rt:' + src + ':' + hari;   // Fase Y: di desktop detail terbuka di panel kanan
     if (window.deskIs && window.deskIs()) window.deskDetail(dk, hari, body, '<button type="button" class="icon-btn plain" aria-label="Menu rutinitas" data-src="' + src + '" data-hari="' + h(hari) + '" onclick="window.rtMenu(this.dataset.src,this.dataset.hari)">' + icon('more-horizontal') + '</button>');
     else wlSheet(hari, body);

@@ -749,6 +749,7 @@
       (i > 0 ? btn('arrow-up', 'Pindah ke atas', 'window.wlMove(' + i + ',-1)') : '') +
       (i < wl.entries.length - 1 ? btn('arrow-down', 'Pindah ke bawah', 'window.wlMove(' + i + ',1)') : '') +
       btn('history', 'Riwayat gerakan', 'window.wlHistory(' + i + ')') +
+      (wl.mode === 'client' && !e.had && !e.skipped && window.tkCan && window.tkCan(e) ? btn('repeat', 'Ganti gerakan', 'window.tkOpenWl(' + i + ')') : '') +   // Fase AI (T-2954)
       (e.last && !e.had ? btn('rotate-ccw', 'Isi seperti terakhir', 'window.wlFillLast(' + i + ')') : '') +   // Fase AD3
       (wl.mode === 'admin' ? btn('sliders-horizontal', 'Setelan alat & cue', 'window.wlSetupOpen(' + i + ')') : '') +
       btn('skip-forward', e.skipped ? 'Batal lewati' : 'Lewati gerakan ini', 'window.wlSkip(' + i + ')');

@@ -158,5 +158,3 @@
         .catch(function (e) { err.textContent = waitErr(e); done(); });
     }
   };
-})();
-</script>

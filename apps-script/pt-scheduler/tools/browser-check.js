@@ -3111,6 +3111,47 @@ async function contrastReport(page) {
       await page.waitForTimeout(1200);
       check(String(env.sheet('MemberData').rows.find(r => String(r[0]).trim() === mid)[32]) === 'pemula' && !(await page.textContent('#pub-autoprog')).includes('Saran level'), 'level suggestion: Terima sets the level and the card goes away');
     }
+    // Fase AI Rilis 6 (T-2954): tukar gerakan. Detail rutinitas sendiri: ⇄ → 5 pilihan → ditulis ulang di server.
+    // Logger: ⋯ → Ganti gerakan → Hari ini saja = hanya kartu di perangkat, server tidak berubah.
+    {
+      const mid = await page.evaluate(() => window.publicLoggedMember && window.publicLoggedMember.id);
+      const ownFirst = () => { const r = env.sheet('ProgramItems').rows.filter(x => String(x[1]).trim() === mid && x[19] === 'klien' && x[3] === 'Hari A'); return r.length ? r.sort((a, b) => Number(a[4]) - Number(b[4]))[0][5] : ''; };
+      const before = ownFirst();
+      await page.evaluate(() => window.rtOpen('own', 'Hari A'));
+      await page.waitForTimeout(700);
+      const tkBtns = await page.locator('#modal-wl .rt-ex .tk-btn:visible, #detail .rt-ex .tk-btn:visible').count();
+      check(tkBtns >= 1, 'tukar gerakan: routine detail shows ⇄ on each lifting exercise');
+      await page.locator('#modal-wl .rt-ex .tk-btn:visible, #detail .rt-ex .tk-btn:visible').first().click();
+      await page.waitForTimeout(1200);
+      const nOpt = await page.locator('#tk-body .tk-opt').count();
+      const tkBad = await page.locator('#tk-body button:visible').evaluateAll(els => els.map(e => e.getBoundingClientRect()).filter(r => r.width && r.height < 43.5).length);
+      check(nOpt >= 1 && nOpt <= 5 && (await page.locator('#tk-body .chip').count()) === 4 && tkBad === 0 && (await overflowX(page)) <= 0, 'tukar gerakan: the sheet offers up to 5 choices and 4 reason chips (44 px, no sideways scroll)');
+      await shot(page, 'portal-mobile-tukar');
+      const pickName = (await page.locator('#tk-body .tk-opt b').first().textContent()).trim();
+      await page.locator('#tk-body .tk-opt').first().click();
+      await page.waitForTimeout(1500);
+      check(ownFirst() === pickName && ownFirst() !== before, 'tukar gerakan: picking one rewrites the own routine on the server');
+      await page.evaluate(() => window.closeModal && window.closeModal());
+      await page.waitForTimeout(400);
+      const colBefore = String(env.sheet('MemberData').rows.find(r => String(r[0]).trim() === mid)[51] || '');
+      const day = await page.evaluate(() => window.myProgram.data.days[0].hari);
+      await page.evaluate(d => window.workoutOpenClient(d), day);
+      await page.waitForTimeout(1200);
+      await page.evaluate(() => window.wlMenu(0));
+      await page.waitForTimeout(500);
+      check(await page.locator('#modal-wl button:has-text("Ganti gerakan")').count() === 1, 'tukar gerakan: the logger card menu offers "Ganti gerakan"');
+      await page.click('#modal-wl button:has-text("Ganti gerakan")');
+      await page.waitForTimeout(1000);
+      check(await page.locator('#tk-body button:has-text("Hari ini saja")').count() === 1 && await page.locator('#tk-body button:has-text("Seterusnya")').count() === 1, 'tukar gerakan: the logger asks "Hari ini saja" or "Seterusnya"');
+      await page.click('#tk-body button:has-text("Hari ini saja")');
+      await page.waitForTimeout(200);
+      const wlPick = (await page.locator('#tk-body .tk-opt b').first().textContent()).trim();
+      await page.locator('#tk-body .tk-opt').first().click();
+      await page.waitForTimeout(800);
+      check((await page.textContent('#wl-screen')).includes(wlPick) && String(env.sheet('MemberData').rows.find(r => String(r[0]).trim() === mid)[51] || '') === colBefore, 'tukar gerakan: "Hari ini saja" swaps the logger card only, nothing is saved to the program');
+      await page.evaluate(() => window.wlDiscard(true));
+      await page.waitForTimeout(500);
+    }
     // Animasi gerakan sendiri (T-1611): gerakan gym → pola, figur tergambar di dalam kotak, bergerak hanya dengan transform.
     {
       await page.evaluate(() => window.rigEnsure());

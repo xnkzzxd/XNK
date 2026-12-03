@@ -71,6 +71,7 @@ const COACH_FNS = {
   getProgramTemplates: [],
   getXnkTemplates: [],   // Fase AI: template bawaan dibaca dan dipakai; salin + pengaturan khusus pemilik
   applyXnkTemplate: ['m', 'x', 'x', 'x'],
+  undoClientSwap: ['m', 'x'], setExerciseSwapLock: ['m', 'x', 'x'],
   getManualExercises: [],
   getGymCatalog: [],
   // Gizi.

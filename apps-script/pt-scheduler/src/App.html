@@ -5130,6 +5130,7 @@
       window.careSet(key, bad(b.care) ? { error: msg(b.care) } : b.care);
       // programGen dulu: programSetAdmin langsung menggambar tab Latihan, termasuk kartu Program otomatis.
       pgAdminGen[key] = bad(b.programGen) ? null : b.programGen;
+      (window.tkAdmin || (window.tkAdmin = {}))[key] = bad(b.swaps) ? null : b.swaps;   // Fase AI (T-2953)
       window.programSetAdmin(key, bad(b.program) ? { error: msg(b.program) } : b.program);
       window.nutSet(key, bad(b.nutrition) ? Object.assign({ error: msg(b.nutrition) }) : Object.assign({}, b.nutrition, { foodLog: bad(b.foodLog) ? null : b.foodLog }));
       if (!bad(b.workout)) window.wkSetAdmin(key, b.workout);
@@ -5776,7 +5777,7 @@
     return html;
   }
   // Fase U (T-1607b): program otomatis di hub coach — mode ringan dan peristiwa 14 hari (nama depan saja).
-  const PG_HUB_LBL = { baru: 'Program baru', blok: 'Blok baru', naik: 'Naik level', ulang: 'Mulai lagi dari blok 1', 'saran-naik': 'Saran naik level', 'saran-turun': 'Saran turun level' };
+  const PG_HUB_LBL = { baru: 'Program baru', blok: 'Blok baru', naik: 'Naik level', ulang: 'Mulai lagi dari blok 1', 'saran-naik': 'Saran naik level', 'saran-turun': 'Saran turun level', tukar: 'Menukar gerakan' };
   function pgHubHtml(p) {
     if (!p || (!(p.light || []).length && !(p.events || []).length)) return '';
     const row = function (id, name, sub, pill) {
@@ -5793,6 +5794,7 @@
       const sub = [pgLabel(e.tanggal)];
       if (e.jenis === 'blok' && e.blok) sub.push('Blok ' + e.blok);
       if (e.level) sub.push(lvl[e.level] || e.level);
+      if (e.gerakan) sub.push(e.gerakan);
       html += row(e.memberId, e.name, sub.join(' · '), PG_HUB_LBL[e.jenis] || e.jenis);
     });
     return html + '</div>';
@@ -5924,6 +5926,7 @@
     if (p) html += '<p class="cp-prof">' + [PG_LVL_LBL[p.level], PG_GOAL_LBL[p.tujuan], p.hari ? p.hari + '× / minggu' : '', p.durasi ? p.durasi + ' menit' : ''].filter(Boolean).map(h).join(' · ') + '</p>';
     if (notes.length) html += notes.map(t => '<p class="li-sub" role="note">' + t + '</p>').join('');
     if (g && window.pgSaranHtml) html += window.pgSaranHtml(g, "window.pgAdminSaran('" + id + "',true)", "window.pgAdminSaran('" + id + "',false)");
+    if (window.tkAdminHtml) html += window.tkAdminHtml(memberId);   // Fase AI (T-2953): tukar gerakan dari klien
     if (n) {
       // Hari berikutnya terbuka dengan semua gerakan; hari lain satu baris nama gerakan, ketuk untuk membuka.
       const exList = day => day.items.map(it => '<div class="prg-ex">' + exThumbBtn(it, 'prg-th', wkInfo(it.exId)) + '<span class="prg-ex-n"><b>' + h(exNm(it)) + '</b><span class="li-sub">' + it.set + '×' + h(it.rep) + (it.video ? ' ' + icon('circle-play', 'class="ic-inline"') : '') + '</span></span></div>').join('');
@@ -7324,6 +7327,7 @@
       (i > 0 ? btn('arrow-up', 'Pindah ke atas', 'window.wlMove(' + i + ',-1)') : '') +
       (i < wl.entries.length - 1 ? btn('arrow-down', 'Pindah ke bawah', 'window.wlMove(' + i + ',1)') : '') +
       btn('history', 'Riwayat gerakan', 'window.wlHistory(' + i + ')') +
+      (wl.mode === 'client' && !e.had && !e.skipped && window.tkCan && window.tkCan(e) ? btn('repeat', 'Ganti gerakan', 'window.tkOpenWl(' + i + ')') : '') +   // Fase AI (T-2954)
       (e.last && !e.had ? btn('rotate-ccw', 'Isi seperti terakhir', 'window.wlFillLast(' + i + ')') : '') +   // Fase AD3
       (wl.mode === 'admin' ? btn('sliders-horizontal', 'Setelan alat & cue', 'window.wlSetupOpen(' + i + ')') : '') +
       btn('skip-forward', e.skipped ? 'Batal lewati' : 'Lewati gerakan ini', 'window.wlSkip(' + i + ')');
@@ -9854,13 +9858,16 @@
       '<div class="chips" role="radiogroup" aria-label="Ukuran grafik">' + Object.keys(RT_METRIC).map(k => '<button type="button" role="radio" class="chip chip-lg' + (k === m ? ' active' : '') + '" aria-checked="' + (k === m) + '" data-hari="' + h(hari) + '" onclick="window.rtMetric(\'' + k + '\',this.dataset.hari)">' + RT_METRIC[k][0] + '</button>').join('') + '</div></div>';
   }
   window.rtMetric = function (k, hari) { rt.metric = k; const el = $('rt-chart-slot'); if (el) setHTML(el, rtChartHtml(hari)); };
-  function rtItemHtml(it) {
+  function rtItemHtml(it, src, hari, k) {
     const x = it.exId && exLib ? exLib.items.find(i => i.id === it.exId) : null;
     const unit = it.jenis === 'waktu' ? 'DETIK' : (it.jenis === 'jarak' ? 'METER' : 'REP'), kg = it.jenis === 'beban';
     const rows = it.skema && it.skema.length ? it.skema.map(s => ({ w: s.w, rep: s.rep, kg: s.kg })) : Array.from({ length: it.set || 1 }, () => ({ w: 0, rep: it.repMax !== '' && it.repMax != null ? it.repMin + '–' + it.repMax : it.repMin, kg: it.kg }));
     let n = 0;
+    // Program coach ditukar hanya dari logger (Design.md Rilis 6); rutinitas sendiri dan program otomatis juga dari sini.
+    const tkOk = src === 'own' || !!(window.myProgramGen && window.myProgramGen.isAuto);
+    const tk = src && tkOk && window.tkCan && window.tkCan(it) ? '<button type="button" class="icon-btn plain tk-btn" aria-label="Ganti ' + h(exNm(it)) + '" data-src="' + src + '" data-hari="' + h(hari) + '" onclick="window.tkOpenRt(this.dataset.src,this.dataset.hari,' + k + ')">' + icon('repeat') + '</button>' : '';   // Fase AI (T-2954)
     return '<div class="rt-ex"><div class="rt-ex-head">' + exThumbBtn(it, 'wl-thumb', x) +
-      '<b>' + h(exNm(it)) + '</b></div>' + (it.catatan ? '<p class="li-sub">' + h(it.catatan) + '</p>' : '') +
+      '<b>' + h(exNm(it)) + '</b>' + tk + '</div>' + (it.catatan ? '<p class="li-sub">' + h(it.catatan) + '</p>' : '') +
       (it.rest !== '' && it.rest != null ? '<p class="rt-rest">' + icon('timer') + 'Istirahat ' + h(wlRestText(it.rest)) + '</p>' : '') +
       '<div class="rt-tbl' + (kg ? ' kg' : '') + '"><div class="rt-tr rt-th"><span>SET</span>' + (kg ? '<span>KG</span>' : '') + '<span>' + unit + '</span></div>' +
       rows.map(r => '<div class="rt-tr"><span>' + (r.w ? 'W' : ++n) + '</span>' + (kg ? '<span class="num">' + (r.kg === '' || r.kg == null ? '–' : h(wlNum(r.kg))) + '</span>' : '') + '<span class="num">' + h(r.rep === '' || r.rep == null ? '–' : r.rep) + '</span></div>').join('') + '</div>' +
@@ -9873,7 +9880,7 @@
       '<button type="button" class="btn btn-primary btn-lg btn-block" data-hari="' + h(hari) + '" onclick="window.closeModal();window.workoutOpenClient(this.dataset.hari)">' + icon('play') + 'Mulai rutinitas</button>' +
       '<div id="rt-chart-slot">' + rtChartHtml(hari) + '</div>' +
       '<div class="rt-sec"><h3 class="section-title">Gerakan</h3>' + (src === 'own' ? '<button type="button" class="btn btn-ghost btn-sm" data-hari="' + h(hari) + '" onclick="window.rtEdit(this.dataset.hari)">' + icon('pencil') + 'Edit rutinitas</button>' : '') + '</div>' +
-      '<div class="stack" style="gap:12px">' + d.items.map(rtItemHtml).join('') + '</div>';
+      '<div class="stack" style="gap:12px">' + d.items.map((it, k) => rtItemHtml(it, src, hari, k)).join('') + '</div>';
     const dk = 'rt:' + src + ':' + hari;   // Fase Y: di desktop detail terbuka di panel kanan
     if (window.deskIs && window.deskIs()) window.deskDetail(dk, hari, body, '<button type="button" class="icon-btn plain" aria-label="Menu rutinitas" data-src="' + src + '" data-hari="' + h(hari) + '" onclick="window.rtMenu(this.dataset.src,this.dataset.hari)">' + icon('more-horizontal') + '</button>');
     else wlSheet(hari, body);
@@ -17082,6 +17089,191 @@
       memberCall('saveMyLevelTest', data).then(function (r) { window.closeModal(); lvtResult(r); pgApply(r); })
         .catch(function (e) { err.textContent = waitErr(e); done(); });
     }
+  };
+  // ── Fase AI Rilis 6 (T-2950…T-2954): tukar gerakan, seperti tukar menu di Gizi ──────────────────────────────
+  // Klien: ⇄ di detail rutinitas (seterusnya, ke server) dan "Ganti gerakan" di menu ⋯ kartu logger (hari ini saja di
+  // perangkat, atau seterusnya). Pilihan tanpa alasan sudah ikut program (program.swaps, jalan tanpa sinyal); alasan
+  // meminta 5 pilihan baru dari server. Coach: tukar klien di bagian Program (Kembalikan, Kunci gerakan ini).
+  const TK_REASONS = [['suka', 'Tidak suka'], ['sakit', 'Sakit / nyeri'], ['alat', 'Alat dipakai / tidak ada'], ['sulit', 'Terlalu sulit']];
+  const TK_REASON_LBL = { suka: 'tidak suka', sakit: 'sakit / nyeri', alat: 'alat dipakai / tidak ada', sulit: 'terlalu sulit' };
+  let tk = null;
+  function tkKey(it) { return it.exId ? 'ex:' + String(it.exId) : 'nm:' + String(it.gerakan || '').trim().toLowerCase(); }
+  function tkPre(it) {
+    const p = window.myProgram && window.myProgram.state === 'ok' ? window.myProgram.data : null;
+    return p && p.swaps && p.swaps.options ? p.swaps.options[tkKey(it)] || null : null;
+  }
+  // Gerakan berbasis waktu / jarak (kardio) tidak ditukar di sini.
+  window.tkCan = function (it) { return !!it && it.jenis !== 'waktu' && it.jenis !== 'jarak' && it.kind !== 'waktu' && it.kind !== 'jarak'; };
+  function tkItemOf() {
+    if (tk.kind === 'rt') { const d = rtFind(tk.src, tk.hari); return d ? d.items[tk.k] : null; }
+    return wl && wl.entries[tk.i] ? wl.entries[tk.i] : null;
+  }
+  function tkOwnDay(hari) { const p = rtData(); return !!(p && (p.own || []).some(d => d.hari === hari)); }
+  function tkOpen(o) {
+    tk = Object.assign({ reason: '', scope: 'tetap', opts: null, busy: false, err: '' }, o);
+    const it = tkItemOf(); if (!it) return;
+    tk.from = { exId: it.exId || '', gerakan: it.gerakan };
+    const pre = tkPre(it);
+    tk.pin = !!(pre && pre.pin) && !tk.ownDay;
+    tk.opts = pre ? pre.o : null;
+    wlSheet('Ganti gerakan', '<div class="stack" style="gap:14px" id="tk-body"></div>');
+    tkDraw();
+    if (!tk.opts && !tk.pin) tkFetch();
+  }
+  window.tkOpenRt = function (src, hari, k) { tkOpen({ kind: 'rt', src: src, hari: hari, k: k, ownDay: src === 'own' }); };
+  window.tkOpenWl = function (i) {
+    const e = wl && wl.entries[i]; if (!e) return;
+    if (e.sets.some(s => s.done)) { showToast('Sudah ada set selesai. Tambah gerakan lain lewat Tambah gerakan.'); return; }
+    // Seterusnya hanya untuk gerakan dari program / rutinitas hari ini; gerakan tambahan cukup diganti hari ini.
+    const keep = !!(wl.hari && e.plan);
+    tkOpen({ kind: 'wl', i: i, hari: wl.hari, keep: keep, ownDay: tkOwnDay(wl.hari), scope: keep ? 'tetap' : 'hari' });
+  };
+  function tkFetch() {
+    tk.busy = true; tk.err = ''; tkDraw();
+    const want = tk.reason;
+    memberCall('getMySwapOptions', tk.from, want).then(function (r) {
+      if (!tk || tk.reason !== want) return;
+      tk.busy = false; tk.opts = (r && r.options) || []; tkDraw();
+    }).catch(function (e) {
+      if (!tk || tk.reason !== want) return;
+      tk.busy = false;
+      const pre = tkPre(tk.from);
+      tk.opts = pre ? pre.o : (tk.opts || []);
+      tk.err = pre ? 'Belum tersambung: pilihan di bawah belum memakai alasan.' : waitErr(e);
+      tkDraw();
+    });
+  }
+  window.tkReason = function (k) {
+    if (!tk) return;
+    tk.reason = tk.reason === k ? '' : k;
+    if (tk.kind === 'wl' && tk.keep && tk.reason === 'alat') tk.scope = 'hari';   // alat yang dipakai orang lain biasanya hanya hari ini
+    if (!tk.reason) { const pre = tkPre(tk.from); if (pre) { tk.opts = pre.o; tk.err = ''; tkDraw(); return; } }
+    tkFetch();
+  };
+  window.tkScope = function (s) { if (!tk) return; tk.scope = s; tkDraw(); };
+  function tkOptHtml(o, n) {
+    const x = o.exId ? wkInfo(o.exId) : null;
+    const mus = (o.utama || []).slice(0, 2).join(' + ');
+    return '<button type="button" class="tk-opt" onclick="window.tkPick(' + n + ')">' + exThumb(o, 'wl-thumb', x) +
+      '<span class="tk-txt"><b>' + h(o.gerakan) + '</b><span class="tk-why">' + h(o.why || mus) + '</span></span>' +
+      (o.gym ? '<span class="pill">Ada di gym</span>' : '') + '</button>';
+  }
+  function tkDraw() {
+    const el = $('tk-body'); if (!el || !tk) return;
+    const it = tk.from;
+    let html = '<p class="li-sub">Ganti <b>' + h(exNm(it)) + '</b> dengan gerakan lain yang melatih otot yang sama.</p>';
+    if (tk.pin) {
+      setHTML(el, html + '<p role="note">' + icon('lock', 'class="ic-inline"') + ' Gerakan ini dikunci coach. Tanyakan ke coach untuk menggantinya.</p>');
+      return;
+    }
+    html += '<div class="tk-sec"><span class="label">Alasan (boleh dilewati)</span><div class="chips" role="radiogroup" aria-label="Alasan">' +
+      TK_REASONS.map(r => '<button type="button" role="radio" class="chip chip-lg' + (tk.reason === r[0] ? ' active' : '') + '" aria-checked="' + (tk.reason === r[0]) + '" onclick="window.tkReason(\'' + r[0] + '\')">' + r[1] + '</button>').join('') + '</div></div>';
+    if (tk.kind === 'wl' && tk.keep) {
+      html += '<div class="tk-sec"><span class="label">Berlaku</span><div class="chips" role="radiogroup" aria-label="Berlaku">' +
+        [['hari', 'Hari ini saja'], ['tetap', 'Seterusnya']].map(s => '<button type="button" role="radio" class="chip chip-lg' + (tk.scope === s[0] ? ' active' : '') + '" aria-checked="' + (tk.scope === s[0]) + '" onclick="window.tkScope(\'' + s[0] + '\')">' + s[1] + '</button>').join('') + '</div>' +
+        (tk.scope === 'tetap' && !tk.ownDay ? '<p class="li-sub">Program ikut berubah dan coach diberi tahu.</p>' : '') + '</div>';
+    }
+    if (tk.reason === 'sakit') html += '<p class="li-sub" role="note">' + icon('info', 'class="ic-inline"') + ' Pilihan di bawah tidak membebani sendi yang sama. Ceritakan juga ke coach.</p>';
+    if (tk.err) html += '<p class="li-sub" role="alert">' + h(tk.err) + '</p>';
+    if (tk.busy) html += '<div class="tk-list">' + [0, 1, 2].map(() => '<div class="skel" style="height:64px;border-radius:14px"></div>').join('') + '</div>';
+    else if (tk.opts && tk.opts.length) html += '<div class="tk-list">' + tk.opts.map(tkOptHtml).join('') + '</div>';
+    else if (tk.opts) html += '<p class="li-sub">Belum ada pengganti yang cocok. Tanyakan ke coach.</p>';
+    setHTML(el, html);
+  }
+  // Logger: ganti kartu gerakan di perangkat (set yang belum selesai tetap; beban dari catatan terakhir gerakan baru).
+  function tkReplaceEntry(i, o) {
+    const e = wl.entries[i]; if (!e) return false;
+    const x = o.exId ? wkInfo(o.exId) : null;
+    const key = wkKeyOf({ exId: o.exId || '', gerakan: o.gerakan });
+    if (wl.entries.some((y, j) => j !== i && y.key === key)) { showToast('Gerakan itu sudah ada di latihan ini.'); return false; }
+    e.tukar = { dari: e.gerakan, exId: e.exId || '' };
+    e.exId = o.exId || ''; e.gerakan = o.gerakan; e.key = key;
+    if (x) { e.bodyPart = x.b; e.target = x.t; } else { e.bodyPart = ''; e.target = (o.utama || [])[0] || ''; }
+    const last = wlRt.data && wlRt.data.last ? wlRt.data.last[key] : null;
+    e.last = last && last.tanggal !== wl.date ? last : null; e.sug = null;
+    e.sets = e.sets.map(function (s, j) {
+      const p = e.last && e.last.sets[j];
+      return Object.assign(s, { berat: p ? p.berat : '', done: false, rpe: '' }, p && p.rep !== '' && p.rep != null ? { rep: p.rep } : {});
+    });
+    wlChanged();
+    return true;
+  }
+  const TK_DONE = { coach: 'Gerakan ditukar. Coach diberi tahu.', auto: 'Gerakan ditukar. Program otomatis memakainya seterusnya.', own: 'Gerakan ditukar.' };
+  function tkSend(o, from, hari, own) {
+    return memberCall('swapMyExercise', { hari: hari, own: own }, from, { exId: o.exId, gerakan: o.gerakan }, tk ? tk.reason : '').then(function (r) {
+      rtSaved(r.program);
+      if (r.joint) showToast('Gerakan ditukar. Gerakan yang membebani ' + ({ lutut: 'lutut', 'punggung-bawah': 'punggung bawah', bahu: 'bahu' }[r.joint] || r.joint) + ' dilewati sampai coach membukanya.');
+      else showToast(TK_DONE[r.kind] || 'Gerakan ditukar.');
+      return r;
+    });
+  }
+  window.tkPick = function (n) {
+    if (!tk || !tk.opts || !tk.opts[n]) return;
+    const o = tk.opts[n], t = tk;
+    if (t.kind === 'wl') {
+      if (!tkReplaceEntry(t.i, o)) return;
+      window.closeModal();
+      if (t.keep && t.scope === 'tetap') {
+        tkSend(o, t.from, t.hari, t.ownDay).catch(function (e) { showToast('Hari ini sudah diganti. Seterusnya belum tersimpan: ' + waitErr(e)); });
+      } else showToast('Diganti untuk latihan hari ini.');
+      tk = null;
+      return;
+    }
+    // Detail rutinitas: menunggu jawaban server (pilihan diperiksa di sana), lalu detail dibuka lagi dengan gerakan baru.
+    t.busy = true; tkDraw();
+    tkSend(o, t.from, t.hari, t.src === 'own').then(function () { tk = null; window.rtOpen(t.src, t.hari); })
+      .catch(function (e) { t.busy = false; t.err = waitErr(e); tkDraw(); });
+  };
+
+  // ── Coach: bagian Program di halaman klien ───────────────────────────────────
+  window.tkAdmin = window.tkAdmin || {};
+  window.tkAdminHtml = function (memberId) {
+    const sw = window.tkAdmin[String(memberId)];
+    if (!sw || sw.error) return '';
+    const act = (sw.list || []).filter(x => x.status === 'aktif');
+    if (!act.length && !(sw.pinned || []).length) return '';
+    const id = h(memberId);
+    let html = '<div class="card tk-admin"><p class="li-title">' + icon('repeat', 'class="ic-inline"') + ' Tukar dari klien</p>';
+    html += act.slice(0, 6).map(x => '<button type="button" class="tk-row" onclick="window.tkAdminRow(\'' + id + '\',\'' + h(x.id) + '\')">' +
+      '<span class="tk-txt"><b>' + h(x.from.gerakan) + ' → ' + h(x.to.gerakan) + '</b><span class="li-sub">' +
+      [pgLabel(x.at), x.hari, x.kind === 'auto' ? 'program otomatis' : '', TK_REASON_LBL[x.reason] || ''].filter(Boolean).map(h).join(' · ') + '</span></span>' + icon('chevron-right') + '</button>').join('');
+    if ((sw.pinned || []).length) html += '<button type="button" class="tk-row" onclick="window.tkAdminPins(\'' + id + '\')"><span class="tk-txt"><b>' + sw.pinned.length + ' gerakan dikunci</b><span class="li-sub">Klien tidak bisa menukarnya</span></span>' + icon('chevron-right') + '</button>';
+    return html + '</div>';
+  };
+  function tkAdminSet(id, sw, program) {
+    window.tkAdmin[id] = sw; window.ccPatch(id, { swaps: sw });
+    if (program && !program.error) window.programSetAdmin(id, program); else renderProgramAdmin(id);
+  }
+  window.tkAdminRow = function (memberId, swapId) {
+    const id = String(memberId), sw = window.tkAdmin[id], x = sw && (sw.list || []).find(r => r.id === swapId);
+    if (!x) return;
+    const pinned = (sw.pinned || []).indexOf(x.fromKey) !== -1;
+    const btn = (ic, label, sub, fn) => '<button type="button" class="wl-menu-btn" onclick="' + fn + '">' + icon(ic) + '<span><b>' + label + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span></button>';
+    wlSheet('Tukar dari klien', '<div class="stack" style="gap:12px"><p><b>' + h(x.from.gerakan) + '</b> → <b>' + h(x.to.gerakan) + '</b></p>' +
+      '<p class="li-sub">' + [pgLabel(x.at), x.hari, TK_REASON_LBL[x.reason] ? 'alasan: ' + TK_REASON_LBL[x.reason] : 'tanpa alasan'].filter(Boolean).map(h).join(' · ') + '</p>' +
+      (x.reason === 'sakit' ? '<p class="li-sub" role="note">' + icon('alert-triangle', 'class="ic-inline"') + ' Sendinya masuk Pantangan gerakan. Lepas di Atur program bila sudah aman.</p>' : '') +
+      '<div class="stack" style="gap:4px">' +
+      btn('undo-2', 'Kembalikan', 'Gerakan asal kembali ke program', "window.tkUndo('" + h(id) + "','" + h(x.id) + "')") +
+      btn(pinned ? 'lock-open' : 'lock', pinned ? 'Buka kunci gerakan ini' : 'Kunci gerakan ini', 'Klien ' + (pinned ? 'bisa' : 'tidak bisa') + ' menukar ' + h(x.from.gerakan), "window.tkPin('" + h(id) + "','" + h(x.fromKey) + "'," + !pinned + ")") +
+      '</div></div>');
+  };
+  window.tkAdminPins = function (memberId) {
+    const id = String(memberId), sw = window.tkAdmin[id]; if (!sw) return;
+    const name = k => { const r = (sw.list || []).find(x => x.fromKey === k); return r ? r.from.gerakan : k.replace(/^(ex|nm):/, ''); };
+    wlSheet('Gerakan dikunci', '<div class="stack" style="gap:4px">' + (sw.pinned || []).map(k => '<button type="button" class="wl-menu-btn" onclick="window.tkPin(\'' + h(id) + '\',\'' + h(k) + '\',false)">' + icon('lock-open') + '<span><b>' + h(name(k)) + '</b><small>Ketuk untuk membuka kunci</small></span></button>').join('') + '</div>');
+  };
+  window.tkUndo = function (memberId, swapId) {
+    window.closeModal();
+    adminCall('undoClientSwap', memberId, swapId).then(function (r) { tkAdminSet(String(memberId), r.swaps, r.program); showToast('Gerakan dikembalikan.'); })
+      .catch(function (e) { showToast(waitErr(e, 'Gagal: ')); });
+  };
+  window.tkPin = function (memberId, key, on) {
+    const id = String(memberId), prev = window.tkAdmin[id];
+    if (!prev) return;
+    const next = Object.assign({}, prev, { pinned: (prev.pinned || []).filter(k => k !== key).concat(on ? [key] : []) });
+    tkAdminSet(id, next);
+    optimistic({ q: { mode: 'admin', fn: 'setExerciseSwapLock', args: [id, key, !!on] }, sheet: true, label: 'Kunci gerakan', ok: on ? 'Gerakan dikunci.' : 'Kunci dibuka.',
+      then: function (r) { if (r && r.swaps) tkAdminSet(id, r.swaps); }, undo: function () { tkAdminSet(id, prev); } });
   };
 })();
 </script>

@@ -1,10 +1,11 @@
 // Fase U (T-1604): profil latihan klien di MemberData kolom AG–AQ (nomor kolom tetap, pola sama dengan kolom Gizi X–AF).
 // Dipakai generator program otomatis (ProgramGen.gs, Rilis 2). Semua isian divalidasi di sini; kolom ditambah idempoten.
 
+// Fase AI (T-2952): kolom 52 "Tukar Klien" (JSON tukar klien + kunci coach, src/GerakanTukar.gs).
 // Fase AI (T-2921, T-2922): kolom 50 "Flag Latihan" (rumahan, lansia dari coach) dan 51 "Saran Level" (JSON), ditambah idempoten.
-const PG_COLS = { level: 33, hari: 34, auto: 35, blokMulai: 36, blokKe: 37, pantangan: 38, durasi: 39, tujuan: 40, tukar: 41, formOk: 42, fokus: 43, flags: 50, saran: 51 };
+const PG_COLS = { level: 33, hari: 34, auto: 35, blokMulai: 36, blokKe: 37, pantangan: 38, durasi: 39, tujuan: 40, tukar: 41, formOk: 42, fokus: 43, flags: 50, saran: 51, tukarKlien: 52 };
 const PG_HEADERS = { 33: 'Level Latihan', 34: 'Hari Latihan', 35: 'Program Otomatis', 36: 'Blok Mulai', 37: 'Blok Ke', 38: 'Pantangan Gerakan',
-  39: 'Durasi Sesi', 40: 'Tujuan Latihan', 41: 'Tukar Gerakan', 42: 'Form OK', 43: 'Otot Fokus', 50: 'Flag Latihan', 51: 'Saran Level' };
+  39: 'Durasi Sesi', 40: 'Tujuan Latihan', 41: 'Tukar Gerakan', 42: 'Form OK', 43: 'Otot Fokus', 50: 'Flag Latihan', 51: 'Saran Level', 52: 'Tukar Klien' };
 const PG_GOALS = ['kekuatan', 'otot', 'fatloss', 'bugar'];
 const PG_DAYS = [2, 3, 4, 5, 6];
 // Template.md §8 (owner): 5 dan 6 hari hanya untuk Menengah ke atas.

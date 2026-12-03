@@ -38,7 +38,7 @@ function _exLibIdx_() {
   if (_exLibIndex_) return _exLibIndex_;
   const byKey = {}, meta = {};
   (typeof EX_LIB_ === 'undefined' ? [] : EX_LIB_).forEach(function(x) {
-    meta[x[0]] = { n: x[1], b: x[3], t: x[4], h: x[5] || '', p: x[6] || '', mu: x[7] ? String(x[7]).split(',') : [], he: x[8] ? String(x[8]).split(',') : [], a: x[9] || '' };
+    meta[x[0]] = { n: x[1], b: x[3], t: x[4], h: x[5] || '', p: x[6] || '', mu: x[7] ? String(x[7]).split(',') : [], he: x[8] ? String(x[8]).split(',') : [], a: x[9] || '', q: x[10] || '' };
     if (x[5]) return;   // T-1635: duplikat tersembunyi memakai nama gerakan utamanya; nama itu tetap milik gerakan utama
     [x[1], x[2]].forEach(function(nm) {
       const k = _exNorm_(nm);
