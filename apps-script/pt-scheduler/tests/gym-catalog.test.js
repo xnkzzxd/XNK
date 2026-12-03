@@ -12,14 +12,17 @@ test('seed: the owner\'s 8 beginner exercises, cardio and the owner\'s equipment
   const env = seededEnv();
   const c = j(env.call('getGymCatalog', env.adminToken()));
   const on = c.items.filter(x => x.aktif);
-  assert.deepEqual(on.filter(x => x.level === 'pemula-banget' && x.pola !== 'kardio').map(x => x.nama).sort(), ['Chest Fly (Machine)', 'Hip Thrust (Machine)', 'Incline Push Up', 'Lat Pulldown (Cable)', 'Leg Extension (Machine)', 'Leg Press (45°)', 'Seated Cable Row', 'Squat (Machine)']);
+  assert.deepEqual(on.filter(x => x.level === 'pemula-banget' && x.pola !== 'kardio').map(x => x.nama).sort(), ['Chest Fly (Machine)', 'Hip Thrust (Machine)', 'Incline Push Up', 'Lat Pulldown (Cable)', 'Leg Extension (Machine)', 'Leg Press (45°)', 'Seated Cable Row', 'Seated Leg Curl (Machine)', 'Squat (Machine)']);
   assert.deepEqual(on.filter(x => x.pola === 'kardio').map(x => x.nama).sort(), ['Stationary Bike', 'Treadmill']);
   // T-1615: owner's equipment (dumbbells + bench, cables, abductor, row / leg curl / calf machines) and bodyweight lifts
   assert.deepEqual(on.filter(x => x.level === 'pemula').map(x => x.id).sort(), ['gym:cable-curl', 'gym:calf-raise-machine', 'gym:db-bench-press', 'gym:db-lateral-raise',
-    'gym:db-rdl', 'gym:db-row', 'gym:db-shoulder-press', 'gym:dead-bug', 'gym:goblet-squat', 'gym:hip-abduction', 'gym:push-up', 'gym:seated-leg-curl', 'gym:seated-row-machine', 'gym:triceps-pushdown']);
+    'gym:db-rdl', 'gym:db-row', 'gym:db-shoulder-press', 'gym:dead-bug', 'gym:goblet-squat', 'gym:hip-abduction', 'gym:push-up', 'gym:seated-row-machine', 'gym:triceps-pushdown']);
   const by = Object.fromEntries(c.items.map(x => [x.id, x]));
   assert.equal(by['gym:chest-press-machine'].aktif, false, 'no chest press machine in the gym');
   assert.equal(by['gym:shoulder-press-machine'].aktif, false, 'no shoulder press machine in the gym');
+  // Fase AI (T-2913, Template.md §7): template slots the gym may lack join the seed switched off
+  ['gym:face-pull', 'gym:rear-delt-fly-machine', 'gym:db-reverse-lunge', 'gym:db-bulgarian-split-squat', 'gym:pallof-press', 'gym:plank', 'gym:rower', 'gym:elliptical']
+    .forEach(id => assert.equal(by[id].aktif, false, id));
   assert.ok(c.items.filter(x => x.level === 'menengah').every(x => !x.aktif), 'intermediate lifts wait for the owner');
   j(env.call('getGymCatalog', env.adminToken()));
   assert.equal(env.sheet('GymExercises').rows.length, c.items.length + 1, 'seeding happens once');
@@ -87,4 +90,30 @@ test('active switch: owner marks equipment the gym has', () => {
   c = j(env.call('setGymExerciseActive', t, 'gym:leg-extension', false));
   assert.equal(c.items.find(x => x.id === 'gym:leg-extension').aktif, false);
   assert.throws(() => env.call('setGymExerciseActive', t, 'gym:nope', true), /tidak ditemukan/);
+});
+
+test('T-2913: an older sheet follows the sourced muscles and the new seed once; owner edits and later choices stay', () => {
+  const env = seededEnv();
+  const t = env.adminToken();
+  j(env.call('getGymCatalog', t));
+  const sh = env.sheet('GymExercises');
+  // simulate a sheet seeded before Fase AI: old helper muscles, Seated Leg Curl at pemula, no new rows, no marker
+  const row = id => sh.rows.find(r => r[0] === id);
+  row('gym:db-row')[6] = 'lats,biceps';
+  row('gym:pull-up')[6] = 'lats';   // edited by the owner: kept
+  row('gym:seated-leg-curl')[3] = 'pemula';
+  sh.rows = sh.rows.filter(r => r[0] !== 'gym:face-pull' && r[0] !== 'gym:plank');
+  delete env.props.GYM_SEED_V2;
+  let c = j(env.call('getGymCatalog', t));
+  let by = Object.fromEntries(c.items.map(x => [x.id, x]));
+  assert.deepEqual(by['gym:db-row'].pendukung, ['lats', 'biceps', 'delts', 'spine']);
+  assert.deepEqual(by['gym:pull-up'].pendukung, ['lats'], 'owner edit kept');
+  assert.equal(by['gym:seated-leg-curl'].level, 'pemula-banget');
+  assert.equal(by['gym:face-pull'].aktif, false, 'new row added switched off');
+  assert.ok(by['gym:plank']);
+  // runs once: a later owner change is never undone
+  row('gym:seated-leg-curl')[3] = 'pemula';
+  c = j(env.call('getGymCatalog', t));
+  by = Object.fromEntries(c.items.map(x => [x.id, x]));
+  assert.equal(by['gym:seated-leg-curl'].level, 'pemula');
 });

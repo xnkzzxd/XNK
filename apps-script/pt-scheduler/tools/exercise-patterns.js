@@ -13,6 +13,8 @@ const RULES = TABLE.rules.map(function(r) {
 
 /** Item pustaka {id, n, r, t} → { p: kunci pola, via: 'ganti'|'aturan'|'target'|'kosong' }. */
 function patternOf(item) {
+  // T-2911: gerakan XNK (id x…) membawa polanya sendiri dari tools/exercise-extra.json.
+  if (/^x\d/.test(String(item.id || '')) && item.p && TABLE.patterns[item.p]) return { p: item.p, via: 'xnk' };
   if (TABLE.ganti[item.id]) return { p: TABLE.ganti[item.id], via: 'ganti' };
   const name = (String(item.n || '') + ' | ' + String(item.r || '')).toLowerCase();
   const t = item.t || '';

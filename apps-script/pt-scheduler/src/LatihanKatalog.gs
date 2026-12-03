@@ -29,11 +29,11 @@ const GYM_SEED_ = [
   ['gym:db-bench-press', 'Bench Press (Dumbbell)', '0289', 'pemula', 'dorong-h', 'pectorals', 'delts,triceps', 'beban', 8, 12, 'bahu', '', false, true],
   ['gym:shoulder-press-machine', 'Shoulder Press (Machine)', '0603', 'pemula', 'dorong-v', 'delts', 'triceps', 'beban', 8, 12, 'bahu', '', false, false],
   ['gym:seated-row-machine', 'Seated Row (Machine)', '1350', 'pemula', 'tarik-h', 'upper back', 'lats,biceps,delts', 'beban', 8, 12, '', '', false, true],
-  ['gym:db-row', 'Bent Over Row (Dumbbell)', '0293', 'pemula', 'tarik-h', 'upper back', 'lats,biceps', 'beban', 8, 12, 'punggung-bawah', '', false, true],
+  ['gym:db-row', 'Bent Over Row (Dumbbell)', '0293', 'pemula', 'tarik-h', 'upper back', 'lats,biceps,delts,spine', 'beban', 8, 12, 'punggung-bawah', '', false, true],
   ['gym:db-rdl', 'Romanian Deadlift (Dumbbell)', '1459', 'pemula', 'pinggul', 'hamstrings', 'glutes,spine', 'beban', 8, 12, 'punggung-bawah,hamil', '', false, true],
   ['gym:goblet-squat', 'Goblet Squat (Dumbbell)', '1760', 'pemula', 'lutut', 'quads', 'glutes,adductors', 'beban', 8, 12, 'lutut', '', false, true],
-  ['gym:seated-leg-curl', 'Seated Leg Curl (Machine)', '0599', 'pemula', 'isolasi', 'hamstrings', '', 'beban', 10, 15, '', '', false, true],
-  ['gym:db-lateral-raise', 'Lateral Raise (Dumbbell)', '0334', 'pemula', 'isolasi', 'delts', '', 'beban', 10, 20, 'bahu', '', false, true],
+  ['gym:seated-leg-curl', 'Seated Leg Curl (Machine)', '0599', 'pemula-banget', 'isolasi', 'hamstrings', '', 'beban', 10, 15, '', '', false, true],
+  ['gym:db-lateral-raise', 'Lateral Raise (Dumbbell)', '0334', 'pemula', 'isolasi', 'delts', 'traps', 'beban', 10, 20, 'bahu', '', false, true],
   ['gym:cable-curl', 'Bicep Curl (Cable)', '0868', 'pemula', 'isolasi', 'biceps', 'forearms', 'beban', 10, 15, '', '', false, true],
   ['gym:triceps-pushdown', 'Triceps Pushdown (Cable)', '0201', 'pemula', 'isolasi', 'triceps', '', 'beban', 10, 15, '', '', false, true],
   ['gym:hip-abduction', 'Hip Abduction (Machine)', '0597', 'pemula', 'isolasi', 'abductors', 'glutes', 'beban', 10, 20, '', '', false, true],
@@ -43,10 +43,20 @@ const GYM_SEED_ = [
   ['gym:bb-bench-press', 'Bench Press (Barbell)', '0025', 'menengah', 'dorong-h', 'pectorals', 'delts,triceps', 'beban', 6, 12, 'bahu', '', false, false],
   ['gym:bb-squat', 'Squat (Barbell)', '0043', 'menengah', 'lutut', 'quads', 'glutes,adductors', 'beban', 6, 12, 'lutut,punggung-bawah', '', false, false],
   ['gym:bb-rdl', 'Romanian Deadlift (Barbell)', '0085', 'menengah', 'pinggul', 'hamstrings', 'glutes,spine', 'beban', 6, 12, 'punggung-bawah,hamil', '', false, false],
-  ['gym:bb-row', 'Bent Over Row (Barbell)', '0027', 'menengah', 'tarik-h', 'upper back', 'lats,biceps,spine', 'beban', 6, 12, 'punggung-bawah', '', false, false],
+  ['gym:bb-row', 'Bent Over Row (Barbell)', '0027', 'menengah', 'tarik-h', 'upper back', 'lats,biceps,delts,spine', 'beban', 6, 12, 'punggung-bawah', '', false, false],
   ['gym:bb-ohp', 'Overhead Press (Barbell)', '1457', 'menengah', 'dorong-v', 'delts', 'triceps', 'beban', 6, 12, 'bahu,punggung-bawah', '', false, false],
-  ['gym:pull-up', 'Pull Up', '0652', 'menengah', 'tarik-v', 'lats', 'biceps,upper back', 'badan', 5, 12, 'bahu', '', false, false],
-  ['gym:sit-to-stand', 'Sit to Stand', '', 'pemula-banget', 'keseimbangan', 'quads', 'glutes', 'badan', 8, 15, '', '', false, false],
+  ['gym:pull-up', 'Pull Up', '0652', 'menengah', 'tarik-v', 'lats', 'upper back,biceps,delts', 'badan', 5, 12, 'bahu', '', false, false],
+  ['gym:sit-to-stand', 'Sit to Stand', 'x019', 'pemula-banget', 'keseimbangan', 'quads', 'glutes,adductors', 'badan', 8, 15, '', '', false, false],
+  // Fase AI (T-2913, docs/gerakan/Template.md §7): slot template yang belum bisa diisi gym owner. NONAKTIF (aturan 5);
+  // coach menyalakan yang alatnya ada. Otot = pola di docs/gerakan/Otot.md.
+  ['gym:face-pull', 'Face Pull (Cable)', 'x016', 'pemula-banget', 'isolasi', 'delts', 'upper back,traps', 'beban', 12, 20, '', '', false, false],
+  ['gym:rear-delt-fly-machine', 'Rear Delt Fly (Machine)', '0602', 'pemula', 'isolasi', 'delts', 'upper back,traps', 'beban', 10, 20, '', '', false, false],
+  ['gym:db-reverse-lunge', 'Reverse Lunge (Dumbbell)', '0381', 'pemula', 'lutut', 'quads,glutes', '', 'beban', 8, 12, 'lutut', '', true, false],
+  ['gym:db-bulgarian-split-squat', 'Bulgarian Split Squat (Dumbbell)', 'x014', 'menengah', 'lutut', 'quads,glutes', '', 'beban', 8, 12, 'lutut', '', true, false],
+  ['gym:pallof-press', 'Pallof Press (Cable)', 'x008', 'pemula-banget', 'isolasi', 'abs', '', 'beban', 8, 12, '', '', true, false],
+  ['gym:plank', 'Plank', 'x007', 'pemula-banget', 'isolasi', 'abs', '', 'waktu', '', '', 'hamil', '', false, false],
+  ['gym:rower', 'Rowing Machine', 'x010', 'pemula-banget', 'kardio', 'cardiovascular system', '', 'waktu', '', '', '', '', false, false],
+  ['gym:elliptical', 'Elliptical', '2141', 'pemula-banget', 'kardio', 'cardiovascular system', '', 'waktu', '', '', '', '', false, false],
 ];
 
 function _gymRowFromSeed_(x, i, now) {
@@ -65,7 +75,50 @@ function _gymSheet_() {
     });
   }
   _gymOwnerEquip_(sh);
+  _gymSeedV2_(sh);
   return sh;
+}
+
+// Fase AI (T-2913): sheet yang sudah ada mengikuti seed baru sekali (Script Property). Hanya sel yang masih sama dengan seed
+// lama diubah, jadi isian owner tetap; baris seed baru ditambahkan NONAKTIF.
+const GYM_SEED_V2_PROP = 'GYM_SEED_V2';
+const GYM_SEED_V2_FIX = [
+  // [id, kolom (1-based), nilai lama, nilai baru]
+  ['gym:db-row', 7, 'lats,biceps', 'lats,biceps,delts,spine'],
+  ['gym:bb-row', 7, 'lats,biceps,spine', 'lats,biceps,delts,spine'],
+  ['gym:db-lateral-raise', 7, '', 'traps'],
+  ['gym:pull-up', 7, 'biceps,upper back', 'upper back,biceps,delts'],
+  ['gym:seated-leg-curl', 4, 'pemula', 'pemula-banget'],
+  ['gym:sit-to-stand', 3, '', 'x019'],
+  ['gym:sit-to-stand', 7, 'glutes', 'glutes,adductors'],
+];
+function _gymSeedV2_(sh) {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty(GYM_SEED_V2_PROP) || !sh || sh.getLastRow() < 2) return false;
+  let changed = false;
+  _locked_(function() {
+    if (props.getProperty(GYM_SEED_V2_PROP)) return;
+    const data = sh.getDataRange().getValues();
+    const now = new Date().toISOString();
+    const at = {};
+    let maxOrder = 0;
+    for (let i = 1; i < data.length; i++) { at[String(data[i][0])] = i; maxOrder = Math.max(maxOrder, Number(data[i][14]) || 0); }
+    GYM_SEED_V2_FIX.forEach(function(f) {
+      const i = at[f[0]];
+      if (i == null || String(data[i][f[1] - 1]) !== f[2]) return;
+      sh.getRange(i + 1, f[1]).setValue(f[3]);
+      sh.getRange(i + 1, 16).setValue(now);
+      changed = true;
+    });
+    GYM_SEED_.forEach(function(x) {
+      if (at[x[0]] != null || x[13]) return;   // hanya baris baru yang nonaktif
+      _appendRow_(sh, _gymRowFromSeed_(x, maxOrder++, now));
+      changed = true;
+    });
+    props.setProperty(GYM_SEED_V2_PROP, '1');
+  });
+  if (changed) _bumpMember_('*');
+  return changed;
 }
 
 // T-1615: alat yang ada di gym owner (jawaban owner 2026-11-06). Sheet yang sudah di-seed sebelumnya dinyalakan sekali;
@@ -120,7 +173,7 @@ function _gymCatalog_() {
   if (_readMemo_ && _readMemo_.gymCatalog) return _readMemo_.gymCatalog;
   // Baca tanpa membuat sheet: sebelum owner membuka Latihan & Alat, katalog = isi seed (tanpa menulis apa pun).
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('GymExercises');
-  if (sh) _gymOwnerEquip_(sh);   // sekali saja (T-1615)
+  if (sh) { _gymOwnerEquip_(sh); _gymSeedV2_(sh); }   // sekali saja (T-1615, T-2913)
   const now = '';
   const rows = sh && sh.getLastRow() >= 2 ? sh.getDataRange().getValues().slice(1) : GYM_SEED_.map(function(x, i) { return _gymRowFromSeed_(x, i, now); });
   const out = rows.filter(function(r) { return r[0]; }).map(_gymFromRow_)
