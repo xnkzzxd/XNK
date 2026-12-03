@@ -67,7 +67,8 @@ function _pgCompute_(row, extraProfile) {
   const g = _workoutGroup_(_workoutRowsOf_(id));
   const safety = _pgSafetyFor_(row);
   const today = _todayWib_();
-  const res = _pgenProgram_({ profile: profile, catalog: catalog, safety: safety, absenceDays: _pgAbsenceDays_(g.days, today) });
+  const res = _pgenProgram_({ profile: profile, catalog: catalog, safety: safety, absenceDays: _pgAbsenceDays_(g.days, today),
+    templates: String(PropertiesService.getScriptProperties().getProperty('PROGRAM_TPL_ENABLED') || '') !== 'false', flags: _lvFlags_(row) });
   return { profile: profile, catalog: catalog, safety: safety, res: res, group: g, today: today };
 }
 
@@ -77,7 +78,7 @@ function _pgGenerate_(memberId, opts) {
   const m = _memberRowOrThrow_(memberId);
   const id = String(m.row[0]).trim();
   const cur = _programDays_(id);
-  if (!opts.force && cur.days.length && !cur.sumber) return { skipped: 'coach' };
+  if (!opts.force && cur.days.length && !/^auto:/.test(cur.sumber || '')) return { skipped: 'coach' };   // program coach / template bawaan (tpl:) tidak ditimpa
   const c = _pgCompute_(m.row);
   if (!c.res.days.length) return { skipped: 'katalog' };
   _locked_(function() {
@@ -153,7 +154,7 @@ function _programGenFor_(row, admin) {
     needsProfile: !p.hari || !p.durasi || !p.tujuanDiisi || !p.level,
     profile: { level: p.level, hari: p.hari, durasi: p.durasi, tujuan: p.tujuan, fokus: p.fokus, flags: p.flags },
     light: c.safety.light, block: p.blokKe || c.res.block, blokMulai: p.blokMulai,
-    why: c.res.why, targets: c.res.targets, volume: c.res.volume, minutes: c.res.minutes, tukar: p.tukar, options: options,
+    why: c.res.why, template: c.res.template, targets: c.res.targets, volume: c.res.volume, minutes: c.res.minutes, tukar: p.tukar, options: options,
     levels: GYM_LEVELS.slice(), goals: PG_GOALS.slice(), daysOptions: PG_DAYS.slice(), durations: PG_DURATIONS.slice(), daysHighMin: PG_DAYS_HIGH_MIN,
     lv: _lvPartFor_(row),
     muscles: EX_TARGETS.filter(function(t) { return ['cardiovascular system', 'serratus anterior', 'levator scapulae'].indexOf(t) === -1; })

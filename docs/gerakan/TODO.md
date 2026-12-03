@@ -22,17 +22,17 @@ Plan: [PRD.md](PRD.md) (what), [Design.md](Design.md) (how). Build order (owner)
 ## Release 3 — levels and entry test
 - [x] T-2920 Level `lanjutan` everywhere levels are listed (PGEN volume 14–20, reps, RIR, splits 5 = Upper/Lower/Full and 6 = PPL ×2; wizard, catalog, hub, sign-up "Lanjutan"). 5–6 days only from Menengah (`PG_DAYS_HIGH_MIN`).
 - [x] T-2921 Level suggestion `_levelCheck_` (`src/LevelLatihan.gs`, pure; checked at the 04:00 review, stored in MemberData column 51 `Saran Level`, hub events `saran-naik` / `saran-turun`); never changes by itself: client `answerLevelSuggestion`, coach `decideLevelSuggestion`; card with Terima / Nanti in the portal and on the panel Program section.
-- [x] T-2921b Entry test server (push-up max, 30-s chair stand, plank, lift check): `_levelFromTest_` (median, ≥ 2 items, lift check never alone, caps for training age, 60+ and light mode), `saveMyLevelTest` / `saveLevelTest` write `FitnessTests` and set the level; a coach result within 183 days wins. UI is T-2941b.
+- [x] T-2921b Entry test server (push-up max, 30-s chair stand, plank, lift check): `_levelFromTest_` (median, ≥ 2 items, lift check never alone, caps for training age, 60+ and light mode), `saveMyLevelTest` / `saveLevelTest` write `FitnessTests` and set the level; a coach result within 30 days (`LV.coachWinsDays`) wins. UI is T-2941b.
 - [x] T-2922 Special groups as flags: `rumahan` (client or coach) and `lansia` (coach, 60–65) stored in MemberData column 50 `Flag Latihan`; `remaja`, `hamil`, `lansia` 65+ come from age / nutrition tags (`_lvFlags_`). Their effect on the program comes with the templates (Release 4).
 
 ## Release 4 / 5 — templates
-- [ ] T-2930 `src/TemplateXnk.gs` + generated `src/TemplateData.gs`; admin list / apply / copy; Jelajahi part (off by default).
-- [ ] T-2931 The auto program picks a template (`auto:2`).
-- [ ] T-2940 Panel: "Template XNK" group, preview with sources, apply / copy; Pengaturan equipment default + Jelajahi switch.
-- [ ] T-2941 Portal Jelajahi: XNK templates.
-- [ ] T-2941b Entry test UI (portal + panel).
-- [ ] T-2942 `#sheet-gerak`: muscles from `m`, source line, Indonesian word.
-- [ ] T-2943 READMEs, Agent.md §7, check-compat / TEXT_SWAPS.
+- [x] T-2930 `src/TemplateXnk.gs` + generated `src/TemplateData.gs` (`tools/program-templates.json` → `tools/build-templates.js`, IDs checked); admin `getXnkTemplates` (list + preview per equipment profile), `applyXnkTemplate` (Sumber `tpl:<id>`, replaces a program only with `replace`), `copyXnkTemplate`, `saveXnkTemplateSettings` (`TPL_XNK_EQUIP`, `TPL_XNK_EXPLORE` off by default); Jelajahi through `_programFor_().explore` (`xnk` id, client level and groups); `tests/xnk-templates.test.js` runs every check in Template.md §6.
+- [x] T-2931 The auto program picks a template (`auto:2`, `_tplPick_`: groups → level → goal → days ≤ wanted → focus → fewest exercises; Minimal Dose only for sessions ≤ 30 min; at home = `badan` profile); Rule 5 tops up, Rule 14 trims isolation; `PROGRAM_TPL_ENABLED=false` brings back the old split. `PG_DAYS` 5–6 from Menengah (Release 3).
+- [x] T-2940 Panel: Atur program → **Pakai Template XNK** (level chips, equipment, preview with days, weekly sets, sources, Pakai untuk klien / Salin ke template saya), **Tes level**, **Kelompok khusus** (di rumah, lansia); Pengaturan → Latihan & Alat card (equipment default, Jelajahi switch, list). Part `29-template-xnk.part`.
+- [x] T-2941 Portal Jelajahi (Galeri): XNK templates with level, goal, note and sources; copy → Rutinitas saya (`copyRoutineToMine({xnk})`). Wizard: "Latihan di rumah".
+- [x] T-2941b Entry test UI: one form sheet (push-up + knee option, chair stand, plank, lift check hidden in light mode) from the portal program card and the coach's Atur program.
+- [x] T-2942 `#sheet-gerak`: muscles from `m`, source line, Indonesian words, cues for XNK items (built with Release 2).
+- [x] T-2943 READMEs, Agent.md §7, check-compat; `window.xtLabel()` = "Template <brand>" through one TEXT_SWAP.
 
 ## Release 6 — swaps
 - [ ] T-2950 Ranker `_exSubstitutes_`.

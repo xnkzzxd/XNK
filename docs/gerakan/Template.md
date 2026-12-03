@@ -47,7 +47,7 @@ A slot with no choice left is **dropped and listed** on the preview ("Tidak ada 
   5. Focus muscles: a focus template wins when one of its focus muscles is the client's focus.
   6. Ties → the template with fewer exercises per session.
   Then the existing generator runs on it: Rule 5 tops up any muscle still under target (this covers the gaps of a coach's catalog listed under each template), Rule 9a progresses, Rule 14 trims isolation slots first when the client's session length is shorter. The `why` list gets one line: "Template: <title> — <one reason> [source]".
-- **Needed before T-2931:** `PG_DAYS` is `[2, 3, 4]`, so 5- and 6-day templates can only be chosen by a coach until the wizard offers 5 and 6 days (Intermediate and Advanced only, owner).
+- **Built (T-2931):** the wizard offers 5 and 6 days to Intermediate and Advanced only (`PG_DAYS_HIGH_MIN`). Two details decided while building: the Minimal Dose template is picked only when the client's session is ≤ 30 min, and an at-home client (`rumahan`) gets the `badan` profile. Coach apply writes Sumber `tpl:<id>`, which the auto program never overwrites.
 
 ## 4. Slots
 Library IDs are from `exercises/exercises.min.json`; `gym:` IDs are catalog rows (`src/LatihanKatalog.gs`); `x:` IDs are XNK items that T-2911 adds (§7).
@@ -191,6 +191,7 @@ Each muscle once a week, so sets per session are high (max 10 per muscle). For 1
 
 Weekly sets (full, fractional / direct): quads 8/8, glutes 9/3, hamstrings 8.5/7, pectorals 8/8, lats 8/6, upper back 8/4, delts 16/7; about 33–47 min a session.
 Owner's gym (katalog): no match for RD; short upper back 7<8 → topped up by Rule 5.
+Gym only (`full`, `katalog`; T-2930): with dumbbells or bodyweight one push or pull exercise would fill two slots and the week falls under 8 sets.
 
 #### 8. Minimal Dose 2-Day `min2`
 Beginner (pemula) · muscle · 2 days · flags: minimal · sources [AB][A][L]

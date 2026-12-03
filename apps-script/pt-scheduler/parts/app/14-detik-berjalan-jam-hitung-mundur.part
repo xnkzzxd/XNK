@@ -872,7 +872,8 @@
     'upper back': 'Upper Back', spine: 'Lower Back', 'serratus anterior': 'Serratus', 'levator scapulae': 'Neck', 'cardiovascular system': 'Cardio' };
   function exAliasHtml() {
     return '<div id="gym-sum" class="mtiles"></div><div class="card-flat stack"><h4 class="li-title">Alat gym</h4><p class="li-sub">Nyalakan gerakan yang alatnya ada di gym. Program otomatis hanya memakai yang menyala.</p><div id="gym-cat" class="stack" style="gap:0"><span class="li-sub">Memuat…</span></div></div>' +
-      '<div class="card-flat stack"><h4 class="li-title">Gerakan manual di log</h4><p class="li-sub">Nama yang diketik sendiri (tanpa pustaka). Nama yang persis sama dengan gerakan pustaka langsung digabung; sisanya ditebak ototnya. Pastikan di sini: pilih gerakan pustaka yang sama, atau ototnya saja. Catatan lama tidak diubah.</p><div id="exal-list" class="stack" style="gap:0"><span class="li-sub">Memuat…</span></div></div>';
+      '<div class="card-flat stack"><h4 class="li-title">Gerakan manual di log</h4><p class="li-sub">Nama yang diketik sendiri (tanpa pustaka). Nama yang persis sama dengan gerakan pustaka langsung digabung; sisanya ditebak ototnya. Pastikan di sini: pilih gerakan pustaka yang sama, atau ototnya saja. Catatan lama tidak diubah.</p><div id="exal-list" class="stack" style="gap:0"><span class="li-sub">Memuat…</span></div></div>' +
+      '<div class="card-flat stack" id="xt-set"><span class="li-sub">Memuat…</span></div>';
   }
   // Katalog alat gym (Fase U, T-1602). Nama gerakan dan otot dalam bahasa Inggris (keputusan owner).
   const GYM_LVL_LBL = { 'pemula-banget': 'Pemula banget', pemula: 'Pemula', menengah: 'Menengah', lanjutan: 'Lanjutan' };
@@ -966,6 +967,7 @@
   };
   // Dibuka lagi dalam 5 menit: tampil dari memori tanpa panggilan (simpan / nyalakan alat sudah mengembalikan data terbaru).
   function exAliasLoad() {
+    if (window.xtSettingsLoad) window.xtSettingsLoad();   // Fase AI: kartu template bawaan
     if (gymSt.data && exAl.data) { gymRender(); exAliasRender(); gymSumRender(); if (Date.now() - (exAl.at || 0) < 300000) return; }
     exEnsure().catch(function () {}).then(function () { gymLoad(); return adminCall('getManualExercises'); })
       .then(function (d) { exAl.data = d; exAl.at = Date.now(); exAliasRender(); gymSumRender(); })

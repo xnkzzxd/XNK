@@ -21,7 +21,7 @@ test('client saves the profile → a program is written at once, marked auto, wi
   r = j(env.call('saveMyProgramProfile', mt, PROFILE));
   assert.equal(r.programGen.light, false);
   assert.equal(r.program.days[0].items[0].repMin, 8);
-  assert.ok(env.sheet('ProgramItems').rows.slice(1).every(x => x[21] === 'auto:1'));
+  assert.ok(env.sheet('ProgramItems').rows.slice(1).every(x => x[21] === 'auto:2'));
 });
 
 test('client never sees health answers or sets coach-only restrictions; level/goal validated', () => {

@@ -5948,11 +5948,17 @@
     const row = (ic, label, sub, js) => '<button type="button" class="cpm-row" onclick="' + js + '">' + icon(ic) + '<span class="grow"><b>' + h(label) + '</b>' + (sub ? '<span>' + h(sub) + '</span>' : '') + '</span>' + icon('chevron-right') + '</button>';
     const sw = (label, sub, on, js, key) => '<div class="cpm-row cpm-sw"><span class="grow"><b>' + h(label) + '</b>' + (sub ? '<span>' + h(sub) + '</span>' : '') + '</span><label class="toggle"><input type="checkbox" data-cpp="' + h(key) + '" aria-label="' + h(label) + '"' + (on ? ' checked' : '') + ' onchange="' + js + '"><span></span></label></div>';
     const group = (title, rows, note) => '<div class="cpm-group"><p class="cpm-h">' + h(title) + '</p><div class="cpm-list">' + rows + '</div>' + (note ? '<p class="li-sub cpm-note">' + note + '</p>' : '') + '</div>';
-    let html = group('Program', row('pencil', n ? 'Ubah program' : 'Buat program', 'Hari, gerakan, set dan rep', "window.cpProgEdit('" + id + "')"));
+    let html = group('Program', row('pencil', n ? 'Ubah program' : 'Buat program', 'Hari, gerakan, set dan rep', "window.cpProgEdit('" + id + "')") +
+      row('layout-grid', 'Pakai ' + window.xtLabel(), 'Program siap pakai per level, tujuan dan alat', "window.xtOpen('" + id + "')") +
+      (g ? row('gauge', 'Tes level', 'Push-up, duduk-berdiri, plank, cek angkat', "window.lvtOpen('" + id + "')") : ''));
     if (g) {
       html += group('Otomatis', sw('Program otomatis', g.auto ? 'Disusun dan dinaikkan tiap minggu' : 'Mati: hanya berubah lewat coach', g.auto, "window.pgAdminAuto('" + id + "',this.checked)", 'auto') +
         row('refresh-cw', 'Buat ulang otomatis', 'Susun ulang dari profil dan alat gym', "window.pgAdminRegen('" + id + "')"), (g.why || []).slice(-1).map(h).join(''));
       const TAG = { lutut: 'Lutut', 'punggung-bawah': 'Punggung bawah', bahu: 'Bahu', hamil: 'Hamil' };
+      // Fase AI (T-2922): kelompok khusus. Di rumah = template badan & band; lansia 60–65 hanya lewat coach (65+ otomatis dari umur).
+      const fl = (g.profile && g.profile.flags) || [];
+      html += group('Kelompok khusus', sw('Latihan di rumah', 'Tanpa alat gym: badan dan band', fl.indexOf('rumahan') !== -1, "window.pgAdminFlag('" + id + "','rumahan',this.checked)", 'fl-rumahan') +
+        sw('Lansia', 'Program lansia dengan latihan keseimbangan', fl.indexOf('lansia') !== -1 || (g.reasons || []).indexOf('lansia') !== -1, "window.pgAdminFlag('" + id + "','lansia',this.checked)", 'fl-lansia'));
       html += group('Pantangan gerakan', (g.tags || []).map(function (t) { return sw(TAG[t] || t, '', (g.pantangan || []).indexOf(t) !== -1, "window.pgAdminTag('" + id + "','" + h(t) + "')", 'tag-' + t); }).join(''), 'Gerakan yang membebani bagian ini dilewati saat program disusun.');
     }
     if (d.own && d.own.length) html += group('Rutinitas buatan klien (' + d.own.length + ')', d.own.map(day => '<div class="cpm-row cpm-text"><span class="grow"><b>' + h(day.hari) + '</b><span>' + h(day.items.map(it => exNm(it) + ' ' + it.set + '×' + it.rep).join(', ')) + '</span></span></div>').join(''));
@@ -9920,19 +9926,24 @@
       then: function (r) { if (r && !r.error) rtSaved(r); }, undo: function () { rtSaved(data); } });
   };
   // Salin hari program coach (template kosong) atau template Jelajahi ke rutinitas sendiri.
-  window.rtCopy = function (template, hari) {
+  window.rtCopy = function (template, hari, xnk) {
     window.closeModal();
-    memberCall('copyRoutineToMine', template ? { template: template } : { hari: hari }).then(function (r) {
+    memberCall('copyRoutineToMine', template ? (xnk ? { template: template, xnk: xnk } : { template: template }) : { hari: hari }).then(function (r) {
       rtSaved(r, (r.added || []).length ? 'Ditambahkan ke Rutinitas saya: ' + r.added.join(', ') : 'Disalin.');
     }).catch(function (err) { window.showToast(waitErr(err, 'Gagal: ')); });
   };
   window.rtExplore = function () {
     const list = (rtData() || {}).explore || [];
+    // Fase AI (T-2941): Template XNK (t.xnk) ikut tampil bila pemilik menyalakannya; level, tujuan dan sumber kecil di bawah judul.
+    const XLV = { 'pemula-banget': 'Pemula banget', pemula: 'Pemula', menengah: 'Menengah', lanjutan: 'Lanjutan' };
+    const XGL = { kekuatan: 'Kekuatan', otot: 'Bentuk otot', fatloss: 'Turun lemak', bugar: 'Kebugaran' };
     const body = list.length ? '<p class="li-sub">Program yang dibagikan coach. Simpan ke Rutinitas saya, lalu ubah sesuai kebutuhan.</p><div class="stack" style="gap:10px">' + list.map(function (t) {
       const n = t.days.reduce((s, d) => s + d.items.length, 0);
-      return '<div class="rt-card card-ink gfx-geo"><div class="rt-name"><b class="truncate" style="max-width:calc(100% - 72px)">' + h(t.name) + '</b></div><p class="li-sub">' + t.days.length + ' rutinitas · ' + n + ' gerakan</p>' +
-        '<ul class="rt-xlist">' + t.days.map(d => '<li><b>' + h(d.hari) + '</b> · ' + h(d.items.map(it => it.gerakan).join(', ')) + '</li>').join('') + '</ul>' +
-        '<button type="button" class="btn btn-on-ink btn-block" data-t="' + h(t.name) + '" onclick="window.rtCopy(this.dataset.t)">' + icon('plus') + 'Simpan ke rutinitas saya</button></div>';
+      const x = t.xnk ? '<p class="xt-meta"><span class="pill soft">' + h(window.xtLabel()) + '</span> ' + h([XLV[t.level], XGL[t.goal]].filter(Boolean).join(' · ')) + '</p>' +
+        (t.note ? '<p class="li-sub">' + h(t.note) + '</p>' : '') + ((t.src || []).length ? '<p class="xt-src">Sumber: ' + h(t.src.map(c => '[' + c + ']').join(' ')) + '</p>' : '') : '';
+      return '<div class="rt-card card-ink gfx-geo"><div class="rt-name"><b class="truncate" style="max-width:calc(100% - 72px)">' + h(t.name) + '</b></div>' + x + '<p class="li-sub">' + t.days.length + ' rutinitas · ' + n + ' gerakan</p>' +
+        '<ul class="rt-xlist">' + t.days.map(d => '<li><b>' + h(d.hari) + '</b> · ' + h(d.items.map(it => exNm(it)).join(', ')) + '</li>').join('') + '</ul>' +
+        '<button type="button" class="btn btn-on-ink btn-block" data-t="' + h(t.name) + '" data-x="' + h(t.xnk || '') + '" onclick="window.rtCopy(this.dataset.t, \'\', this.dataset.x)">' + icon('plus') + 'Simpan ke rutinitas saya</button></div>';
     }).join('') + '</div>'
       : emptyState('layout-grid', 'Galeri masih kosong', 'Coach bisa membagikan template program di sini. Sementara itu, buat rutinitas sendiri.', '<button type="button" class="btn btn-primary btn-sm" onclick="window.closeModal();window.rtNew()">' + icon('plus') + 'Buat rutinitas</button>');
     wlSheet('Galeri', body);
@@ -9989,7 +10000,7 @@
     if (days.length) html += foldHtml('Semua hari', days.length + ' hari', '<div class="stack" style="gap:10px">' + pgDaysHtml(days) + '</div>', false);
     const why = (g.why || []).filter(function (x) { return !/^Light mode/.test(x); }).slice(0, 3);
     if (why.length) html += foldHtml('Kenapa program ini?', '', '<div class="stack" style="gap:6px">' + why.map(function (x) { return '<p class="li-sub">' + h(x) + '</p>'; }).join('') + '</div>', false);
-    html += '<div class="pg-tools"><button type="button" class="btn btn-ghost btn-sm" onclick="window.pgSwapOpen()">' + icon('repeat') + ' Tukar gerakan</button><button type="button" class="btn btn-ghost btn-sm" onclick="window.pgProfileOpen()">' + icon('sliders-horizontal') + ' Ubah data</button><button type="button" class="btn btn-ghost btn-sm" onclick="window.pgSetAuto(false)">Matikan</button></div></div>';
+    html += '<div class="pg-tools"><button type="button" class="btn btn-ghost btn-sm" onclick="window.pgSwapOpen()">' + icon('repeat') + ' Tukar gerakan</button><button type="button" class="btn btn-ghost btn-sm" onclick="window.pgProfileOpen()">' + icon('sliders-horizontal') + ' Ubah data</button><button type="button" class="btn btn-ghost btn-sm" onclick="window.lvtOpen(\'\')">' + icon('gauge') + ' Tes level</button><button type="button" class="btn btn-ghost btn-sm" onclick="window.pgSetAuto(false)">Matikan</button></div></div>';
     return html;
   }
   function renderAutoProg() { const el = $('pub-autoprog'); if (el) { setHTML(el, autoProgCardHtml()); paintIcons(); } }
@@ -10001,7 +10012,7 @@
   const pgOnb = { step: 1, v: {} };
   window.pgProfileOpen = function () {
     const g = window.myProgramGen || {}, p = g.profile || {};
-    pgOnb.step = 1; pgOnb.v = { level: p.level || '', tujuan: g.profile && g.profile.tujuan || '', hari: p.hari || '', durasi: p.durasi || '', fokus: (p.fokus || []).slice() };
+    pgOnb.step = 1; pgOnb.v = { level: p.level || '', tujuan: g.profile && g.profile.tujuan || '', hari: p.hari || '', durasi: p.durasi || '', fokus: (p.fokus || []).slice(), rumah: (p.flags || []).indexOf('rumahan') !== -1 };
     pgOnbRender();
     openSheet('sheet-pg-profile');
   };
@@ -10018,7 +10029,7 @@
         '<p class="label" style="margin-top:12px">Otot fokus (opsional, maks 2)</p><div class="chips" style="flex-wrap:wrap">' + (g.muscles || []).map(function (m) { const on = v.fokus.indexOf(m) !== -1; return '<button type="button" class="chip' + (on ? ' active' : '') + '" aria-pressed="' + on + '" onclick="window.pgOnbFocus(\'' + h(m) + '\')">' + h(EX_TGT_LBL[m] || m) + '</button>'; }).join('') + '</div>';
     } else if (pgOnb.step === 4) {
       const kv = function (k, val) { return '<div><p class="k">' + h(k) + '</p><p class="v">' + h(val) + '</p></div>'; };
-      html += '<p class="li-title">Cek dulu, lalu buat programnya</p><div class="kv">' + kv('Level', PG_LVL_LBL[v.level] || '–') + kv('Tujuan', PG_GOAL_LBL[v.tujuan] || '–') + kv('Hari', v.hari + ' / minggu') + kv('Durasi', v.durasi + ' menit') + '</div>' +
+      html += '<p class="li-title">Cek dulu, lalu buat programnya</p><div class="kv">' + kv('Level', PG_LVL_LBL[v.level] || '–') + kv('Tujuan', PG_GOAL_LBL[v.tujuan] || '–') + kv('Hari', v.hari + ' / minggu') + kv('Durasi', v.durasi + ' menit') + (v.rumah ? kv('Tempat', 'Di rumah') : '') + '</div>' +
         (v.fokus.length ? '<p class="li-sub">Otot fokus: ' + h(v.fokus.map(function (m) { return EX_TGT_LBL[m] || m; }).join(', ')) + '</p>' : '') +
         '<p class="li-sub">Program disusun dari alat di gym dan bisa diubah kapan saja lewat Ubah data.</p>';
     } else {
@@ -10028,6 +10039,7 @@
       if (Number(v.hari) > 4 && !hiOk) v.hari = '';
       html += '<p class="li-title">Berapa hari latihan sendiri per minggu?</p><div class="seg" style="display:grid;grid-template-columns:repeat(' + dOpts.length + ',1fr)">' + dOpts.map(function (d) { return '<button type="button" class="' + (Number(v.hari) === d ? 'active' : '') + '" onclick="window.pgOnbSet(\'hari\',' + d + ')">' + d + ' hari</button>'; }).join('') + '</div>' +
         '<p class="li-title" style="margin-top:12px">Berapa lama per sesi?</p><div class="seg" style="display:grid;grid-template-columns:repeat(3,1fr)">' + (g.durations || [30, 45, 60]).map(function (d) { return '<button type="button" class="' + (Number(v.durasi) === d ? 'active' : '') + '" onclick="window.pgOnbSet(\'durasi\',' + d + ')">' + d + ' mnt</button>'; }).join('') + '</div>' +
+        '<label class="row" style="gap:10px;min-height:44px;margin-top:8px"><input type="checkbox" id="pg-onb-rumah"' + (v.rumah ? ' checked' : '') + ' onchange="window.pgOnbSet(\'rumah\',this.checked)"> Latihan di rumah (tanpa alat gym)</label>' +
         '<p class="li-sub">Sesi PT dengan coach tidak dihitung di sini.</p>';
     }
     html += '<p class="li-sub" id="pg-onb-err" role="alert"></p><div class="btn-row pg-foot">' + (pgOnb.step > 1 ? '<button type="button" class="btn btn-ghost btn-lg" onclick="window.pgOnbStep(-1)">Kembali</button>' : '') +
@@ -10043,7 +10055,7 @@
     if (d > 0 && pgOnb.step === 3 && (!v.hari || !v.durasi)) { err.textContent = 'Pilih hari dan durasi.'; return; }
     if (d > 0 && pgOnb.step === 4) {
       const btn = $('pg-onb-next'); if (btn) { btn.disabled = true; btn.textContent = 'Menyusun…'; }
-      memberCall('saveMyProgramProfile', { level: v.level, tujuan: v.tujuan, hari: Number(v.hari), durasi: Number(v.durasi), fokus: v.fokus })
+      memberCall('saveMyProgramProfile', { level: v.level, tujuan: v.tujuan, hari: Number(v.hari), durasi: Number(v.durasi), fokus: v.fokus, flags: v.rumah ? ['rumahan'] : [] })
         .then(function (r) { pgApply(r); window.closeModal(); showToast(r.skipped === 'coach' ? 'Data disimpan.' : 'Program siap.'); })
         .catch(function (e) { err.textContent = waitErr(e); if (btn) { btn.disabled = false; btn.textContent = 'Buat program'; } });   // menunggu: program disusun server
       return;
@@ -10104,6 +10116,12 @@
   };
   window.pgSaranHtml = pgSaranHtml;
   window.pgAdminAuto = function (id, on) { adminCall('setClientProgramAuto', id, { auto: !!on }).then(function (r) { return pgAdminFromWrite(id, r); }).then(function (p) { window.programSetAdmin(id, p); }).catch(function (e) { showToast(waitErr(e)); renderProgramAdmin(id); }); };
+  window.pgAdminFlag = function (id, f, on) {
+    const g = pgAdminGen[id]; if (!g) return;
+    const cur = ((g.profile && g.profile.flags) || []).filter(function (x) { return x !== f; });
+    if (on) cur.push(f);
+    adminCall('setClientProgramAuto', id, { flags: cur }).then(function (r) { return pgAdminFromWrite(id, r); }).then(function (p) { window.programSetAdmin(id, p); }).catch(function (e) { showToast(waitErr(e)); renderProgramAdmin(id); });
+  };
   window.pgAdminTag = function (id, t) {
     const g = pgAdminGen[id]; if (!g) return;
     const list = (g.pantangan || []).slice(), i = list.indexOf(t);
@@ -12185,7 +12203,8 @@
     'upper back': 'Upper Back', spine: 'Lower Back', 'serratus anterior': 'Serratus', 'levator scapulae': 'Neck', 'cardiovascular system': 'Cardio' };
   function exAliasHtml() {
     return '<div id="gym-sum" class="mtiles"></div><div class="card-flat stack"><h4 class="li-title">Alat gym</h4><p class="li-sub">Nyalakan gerakan yang alatnya ada di gym. Program otomatis hanya memakai yang menyala.</p><div id="gym-cat" class="stack" style="gap:0"><span class="li-sub">Memuat…</span></div></div>' +
-      '<div class="card-flat stack"><h4 class="li-title">Gerakan manual di log</h4><p class="li-sub">Nama yang diketik sendiri (tanpa pustaka). Nama yang persis sama dengan gerakan pustaka langsung digabung; sisanya ditebak ototnya. Pastikan di sini: pilih gerakan pustaka yang sama, atau ototnya saja. Catatan lama tidak diubah.</p><div id="exal-list" class="stack" style="gap:0"><span class="li-sub">Memuat…</span></div></div>';
+      '<div class="card-flat stack"><h4 class="li-title">Gerakan manual di log</h4><p class="li-sub">Nama yang diketik sendiri (tanpa pustaka). Nama yang persis sama dengan gerakan pustaka langsung digabung; sisanya ditebak ototnya. Pastikan di sini: pilih gerakan pustaka yang sama, atau ototnya saja. Catatan lama tidak diubah.</p><div id="exal-list" class="stack" style="gap:0"><span class="li-sub">Memuat…</span></div></div>' +
+      '<div class="card-flat stack" id="xt-set"><span class="li-sub">Memuat…</span></div>';
   }
   // Katalog alat gym (Fase U, T-1602). Nama gerakan dan otot dalam bahasa Inggris (keputusan owner).
   const GYM_LVL_LBL = { 'pemula-banget': 'Pemula banget', pemula: 'Pemula', menengah: 'Menengah', lanjutan: 'Lanjutan' };
@@ -12279,6 +12298,7 @@
   };
   // Dibuka lagi dalam 5 menit: tampil dari memori tanpa panggilan (simpan / nyalakan alat sudah mengembalikan data terbaru).
   function exAliasLoad() {
+    if (window.xtSettingsLoad) window.xtSettingsLoad();   // Fase AI: kartu template bawaan
     if (gymSt.data && exAl.data) { gymRender(); exAliasRender(); gymSumRender(); if (Date.now() - (exAl.at || 0) < 300000) return; }
     exEnsure().catch(function () {}).then(function () { gymLoad(); return adminCall('getManualExercises'); })
       .then(function (d) { exAl.data = d; exAl.at = Date.now(); exAliasRender(); gymSumRender(); })
@@ -16902,6 +16922,166 @@
     return '<div class="card-flat stack"><div class="row-between"><div><p class="li-title">Kunci fitur klien</p><p class="li-sub">Coach bisa mengunci Makan, Latihan, Progres, Booking, atau Info &amp; Tips per klien, dan menyiapkan kunci bawaan per paket.</p></div>' +
       '<label class="toggle"><input type="checkbox" id="set-lock" onchange="window.setClientLock(this)" aria-label="Kunci fitur klien"' + (d.clientLockEnabled ? ' checked' : '') + '><span></span></label></div>' +
       '<p class="hint">Langsung tersimpan. Dimatikan = semua klien membuka semua fitur, seperti biasa. Klien lama tidak pernah dikunci otomatis; kunci tersimpan di klien.</p></div>';
+  };
+  // ═══ Fase AI (T-2940, T-2941b): Template XNK dan tes level ══════════════════════════════════════════
+  // Server: TemplateXnk.gs (getXnkTemplates, applyXnkTemplate, copyXnkTemplate, saveXnkTemplateSettings) dan LevelLatihan.gs
+  // (saveMyLevelTest, saveLevelTest). Browser hanya menampilkan; dosis, set per otot dan pilihan alat dihitung server.
+  // Panel: lembar "Template" dari Atur program (#sheet-xtpl via wlSheet), kartu di Pengaturan → Latihan & Alat.
+  // Tes level: lembar formulir yang sama untuk klien (portal, kartu program) dan coach (Atur program).
+  window.xtLabel = function () { return 'Template ' + (window.brandName ? window.brandName() : 'XNK'); };
+  const XT_LV = { 'pemula-banget': 'Pemula banget', pemula: 'Pemula', menengah: 'Menengah', lanjutan: 'Lanjutan' };
+  const XT_GL = { kekuatan: 'Kekuatan', otot: 'Bentuk otot', fatloss: 'Turun lemak', bugar: 'Kebugaran' };
+  const XT_EQ = { full: 'Gym lengkap', katalog: 'Alat gym saya', dumbbell: 'Dumbbell di rumah', badan: 'Badan & band' };
+  const XT_FLAG = { lansia: 'Lansia', remaja: 'Remaja', hamil: 'Hamil', rumahan: 'Di rumah', minimal: 'Waktu sempit' };
+  const xt = { data: null, at: 0, member: '', level: '', equip: '', id: '', pv: null };
+  function xtLoad() {
+    if (xt.data && Date.now() - xt.at < 300000) return Promise.resolve(xt.data);
+    return adminCall('getXnkTemplates', {}).then(function (d) { xt.data = d; xt.at = Date.now(); return d; });
+  }
+  function xtMeta(t) { return [XT_LV[t.level], XT_GL[t.goal], t.days + ' hari'].concat((t.flags || []).map(function (f) { return XT_FLAG[f] || f; })).filter(Boolean).join(' · '); }
+  function xtListHtml() {
+    const d = xt.data;
+    if (!d) return '<p class="li-sub">Memuat…</p>';
+    const chip = function (val, lbl) { const on = xt.level === val; return '<button type="button" class="chip' + (on ? ' active' : '') + '" aria-pressed="' + on + '" onclick="window.xtFilter(\'' + val + '\')">' + h(lbl) + '</button>'; };
+    const list = d.templates.filter(function (t) { return (!xt.level || t.level === xt.level) && t.equip.indexOf(xt.equip) !== -1; });
+    return '<p class="li-sub">Program siap pakai dari aturan berbasis penelitian. Set, rep dan istirahat mengikuti level dan tujuan.</p>' +
+      '<div class="xt-chips">' + chip('', 'Semua') + Object.keys(XT_LV).map(function (k) { return chip(k, XT_LV[k]); }).join('') + '</div>' +
+      '<div class="field"><label class="label" for="xt-eq">Alat</label><select class="input" id="xt-eq" onchange="window.xtEquip(this.value)">' +
+      d.profiles.map(function (p) { return '<option value="' + p + '"' + (p === xt.equip ? ' selected' : '') + '>' + h(XT_EQ[p] || p) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="stack" style="gap:0" id="xt-list">' + (list.length ? list.map(function (t) {
+        return '<button type="button" class="list-item interactive xt-row" onclick="window.xtPreview(\'' + h(t.id) + '\')"><span class="grow"><b>' + h(t.title) + '</b><span class="li-sub">' + h(xtMeta(t)) + ' · maks ' + t.exercises + ' gerakan</span></span>' + icon('chevron-right') + '</button>';
+      }).join('') : '<p class="li-sub">Tidak ada template untuk pilihan ini.</p>') + '</div>';
+  }
+  function xtRender() { setHTML('wls-body', xt.id && xt.pv ? xtPreviewHtml() : xtListHtml()); paintIcons(); }
+  // Coach: buka dari Atur program (memberId) atau tanpa klien (hanya lihat / salin).
+  window.xtOpen = function (memberId) {
+    xt.member = memberId ? String(memberId) : ''; xt.id = ''; xt.pv = null;
+    const g = memberId && pgAdminGen[memberId];
+    xt.level = g && g.profile && g.profile.level ? (g.light ? 'pemula-banget' : g.profile.level) : '';
+    window.closeModal();
+    setTimeout(function () {
+      wlSheet(window.xtLabel(), '<p class="li-sub">Memuat…</p>');
+      xtLoad().then(function (d) { if (!xt.equip) xt.equip = d.equip; xtRender(); }).catch(function (e) { setHTML('wls-body', '<p class="li-sub">' + h(waitErr(e)) + '</p>'); });
+    }, 120);
+  };
+  window.xtFilter = function (lv) { xt.level = lv; xtRender(); };
+  window.xtEquip = function (eq) { xt.equip = eq; xtRender(); };
+  window.xtBack = function () { xt.id = ''; xt.pv = null; xtRender(); };
+  window.xtPreview = function (id) {
+    xt.id = id; xt.pv = null;
+    setHTML('wls-body', '<p class="li-sub">Menyusun pratinjau…</p>');
+    adminCall('getXnkTemplates', { id: id, equip: xt.equip }).then(function (d) { if (xt.id !== id) return; xt.pv = d.preview; xtRender(); })
+      .catch(function (e) { setHTML('wls-body', '<p class="li-sub">' + h(waitErr(e)) + '</p><button type="button" class="btn btn-ghost" onclick="window.xtBack()">Kembali</button>'); });
+  };
+  function xtPreviewHtml() {
+    const t = (xt.data.templates || []).find(function (x) { return x.id === xt.id; }) || {}, pv = xt.pv;
+    let html = '<button type="button" class="btn btn-ghost btn-sm" onclick="window.xtBack()">' + icon('chevron-left') + 'Semua template</button>' +
+      '<h3 class="li-title">' + h(t.title) + '</h3><p class="xt-meta">' + h(xtMeta(t)) + ' · ' + h(XT_EQ[pv.equip] || pv.equip) + '</p>';
+    if (t.check || (t.flags || []).indexOf('hamil') !== -1) html += '<div class="xt-warn" role="note">' + icon('alert-triangle') + '<span>Konsultasikan dengan dokter atau bidan sebelum mulai. Program ringan, tanpa berbaring telentang lama dan tanpa risiko jatuh.</span></div>';
+    if (t.note) html += '<p class="li-sub">' + h(t.note) + '</p>';
+    if (pv.light) html += '<p class="li-sub">' + icon('feather', 'class="ic-inline"') + ' Dosis ringan: sisakan 4+ repetisi.</p>';
+    html += '<div>' + pv.days.map(function (d, i) {
+      return '<div class="xt-day"><b>' + h(d.hari) + '</b> <span class="li-sub">· ±' + (pv.minutes[i] || 0) + ' mnt</span><ul>' + d.items.map(function (it) {
+        return '<li>' + h(exNm(it)) + ' <span class="li-sub">' + (it.jenis === 'waktu' ? Math.round((it.repMin || 0) / 60) + ' mnt' : it.set + '×' + it.repMin + '–' + it.repMax) + '</span></li>';
+      }).join('') + '</ul></div>';
+    }).join('') + '</div>';
+    const vol = pv.volume || {};
+    html += '<p class="group-label"><span>Set per otot per minggu</span></p><div class="xt-vol">' + Object.keys(vol).filter(function (m) { return vol[m] >= 1; }).sort(function (a, b) { return vol[b] - vol[a]; })
+      .map(function (m) { return '<span>' + h(EX_TGT_LBL[m] || m) + ' <b class="num">' + vol[m] + '</b></span>'; }).join('') + '</div>';
+    if ((pv.dropped || []).length) html += '<p class="li-sub">Tidak ada alat untuk: ' + h(pv.dropped.map(function (x) { return x.hari + ' ' + x.slot; }).join(', ')) + '. Program otomatis menambah set gerakan lain bila perlu.</p>';
+    if ((t.src || []).length) html += '<p class="xt-src">Sumber: ' + h(t.src.map(function (c) { return '[' + c + ']'; }).join(' ')) + ' · docs/gerakan/Sumber.md</p>';
+    html += '<div class="btn-row" style="margin-top:8px">';
+    if (!window.isCoachRole()) html += '<button type="button" class="btn btn-ghost" onclick="window.xtCopy()">' + icon('copy') + 'Salin ke template saya</button>';
+    if (xt.member) html += '<button type="button" class="btn btn-primary" onclick="window.xtApply()">' + icon('check') + 'Pakai untuk klien</button>';
+    return html + '</div>';
+  }
+  window.xtApply = function () {
+    const id = xt.member, tid = xt.id, eq = xt.equip, t = (xt.data.templates || []).find(function (x) { return x.id === tid; }) || {};
+    if (!id) return;
+    const has = progAdmin[id] && progAdmin[id].days && progAdmin[id].days.length;
+    const go = function () {
+      // Menunggu: server menyusun program dari alat dan level klien, lalu layar memakai jawabannya.
+      adminCall('applyXnkTemplate', id, tid, eq, { replace: true }).then(function (r) {
+        window.closeModal(); window.programSetAdmin(id, r);
+        showToast('Program diganti: ' + t.title + '.');
+      }).catch(function (e) { showToast(waitErr(e)); });
+    };
+    if (has) window.showConfirmModal('Program klien sekarang diganti ' + t.title + '. Program otomatis tidak menimpanya.', go, { title: 'Ganti program?', confirmText: 'Ganti', variant: 'danger' });
+    else go();
+  };
+  window.xtCopy = function () {
+    const tid = xt.id, eq = xt.equip;
+    adminCall('copyXnkTemplate', tid, eq, '').then(function (r) { progTplAt = 0; showToast('Disalin ke template: ' + (r && r.name || '') + '.'); }).catch(function (e) { showToast(waitErr(e)); });
+  };
+  // Pengaturan → Latihan & Alat: profil alat bawaan dan "tampil di Jelajahi" (pemilik). Langsung tersimpan.
+  window.xtSettingsLoad = function () {
+    const el = $('xt-set'); if (!el) return;
+    xtLoad().then(function (d) {
+      setHTML(el, '<h4 class="li-title">' + h(window.xtLabel()) + '</h4><p class="li-sub">' + d.templates.length + ' program siap pakai. Coach memakainya lewat Atur program di halaman klien.</p>' +
+        '<div class="field"><label class="label" for="xt-set-eq">Alat bawaan untuk pratinjau dan Jelajahi</label><select class="input" id="xt-set-eq" onchange="window.xtSettingsSave({equip:this.value})">' +
+        d.profiles.map(function (p) { return '<option value="' + p + '"' + (p === d.equip ? ' selected' : '') + '>' + h(XT_EQ[p] || p) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="row" style="gap:12px;align-items:center"><span class="grow"><b>Tampilkan di Jelajahi klien</b><span class="li-sub" style="display:block">Klien melihat template untuk levelnya dan bisa menyalinnya ke Rutinitas saya.</span></span>' +
+        '<label class="toggle"><input type="checkbox" id="xt-set-ex" aria-label="Tampilkan Template di Jelajahi klien"' + (d.explore ? ' checked' : '') + ' onchange="window.xtSettingsSave({explore:this.checked})"><span></span></label></div>' +
+        '<button type="button" class="btn btn-ghost btn-sm" onclick="window.xtOpen(\'\')">' + icon('layout-grid') + 'Lihat semua template</button>');
+      paintIcons();
+    }).catch(function (e) { setHTML(el, '<p class="li-sub">' + h(waitErr(e)) + '</p>'); });
+  };
+  window.xtSettingsSave = function (s) {
+    const d = xt.data, was = d ? { equip: d.equip, explore: d.explore } : null;
+    if (d) Object.assign(d, s);
+    optimistic({ q: { mode: 'admin', fn: 'saveXnkTemplateSettings', args: [s] }, ok: 'Tersimpan', label: window.xtLabel(),
+      then: function (r) { if (r && xt.data) { xt.data.equip = r.equip; xt.data.explore = r.explore; } },
+      undo: function () { if (xt.data && was) Object.assign(xt.data, was); window.xtSettingsLoad(); } });
+  };
+
+  // ── Tes level (T-2941b): push-up maks, duduk-berdiri 30 detik, plank, cek angkat (tidak di mode ringan) ──
+  const LVT_LIFTS = [['gym:lat-pulldown', 'Lat Pulldown (Cable)'], ['gym:db-bench-press', 'Bench Press (Dumbbell)'], ['gym:goblet-squat', 'Goblet Squat']];
+  const lvt = { member: '' };
+  function lvtHtml(light) {
+    const num = function (id, lbl, unit, max) { return '<div class="field"><label class="label" for="' + id + '">' + h(lbl) + '</label><input class="input" id="' + id + '" type="text" inputmode="decimal" maxlength="5" placeholder="' + h(unit) + '" autocomplete="off"' + (max ? ' data-max="' + max + '"' : '') + '></div>'; };
+    let html = '<p class="li-sub">Isi minimal dua tes. Hasilnya menentukan level latihan; coach bisa mengubahnya. Berhenti bila nyeri atau pusing.</p>' +
+      '<div class="lvt-item"><b>Push-up maksimal</b><p class="li-sub">Tanpa berhenti, badan lurus, dada hampir ke lantai.</p>' + num('lvt-pu', 'Jumlah', 'mis. 12') +
+      '<label class="row" style="gap:8px;min-height:44px"><input type="checkbox" id="lvt-pu-k"> Dengan lutut di lantai</label></div>' +
+      '<div class="lvt-item"><b>Duduk-berdiri 30 detik</b><p class="li-sub">Kursi tanpa sandaran tangan, tangan menyilang di dada, berdiri tegak tiap kali.</p>' + num('lvt-ks', 'Jumlah dalam 30 detik', 'mis. 15') + '</div>' +
+      '<div class="lvt-item"><b>Plank</b><p class="li-sub">Siku di bawah bahu, badan lurus. Berhenti saat pinggul turun.</p>' + num('lvt-pl', 'Detik', 'mis. 45') + '</div>';
+    if (!light) html += '<div class="lvt-item"><b>Cek angkat (opsional)</b><p class="li-sub">Beban yang bisa diangkat 3–8 kali dengan form rapi. Tidak dipakai sendirian.</p>' +
+      LVT_LIFTS.map(function (l, i) { return '<p class="li-sub" style="margin:8px 0 0"><b>' + h(l[1]) + '</b></p><div class="row-2">' + num('lvt-kg' + i, 'Beban (kg)', 'kg') + num('lvt-rp' + i, 'Repetisi', '3–8') + '</div>'; }).join('') + '</div>';
+    return html + '<p class="li-sub" id="lvt-err" role="alert"></p>';
+  }
+  function lvtCollect() {
+    const v = function (id) { const el = $(id); return el ? el.value.trim().replace(',', '.') : ''; };
+    return { pushupMax: v('lvt-pu'), pushupLutut: !!($('lvt-pu-k') && $('lvt-pu-k').checked), kursi30: v('lvt-ks'), plank: v('lvt-pl'),
+      angkat: LVT_LIFTS.map(function (l, i) { return { id: l[0], kg: v('lvt-kg' + i), rep: v('lvt-rp' + i) }; }).filter(function (a) { return a.kg && a.rep; }) };
+  }
+  function lvtResult(r) {
+    const msg = r.set ? 'Level: ' + (XT_LV[r.level] || r.level) + '.' : (r.note || 'Tersimpan.');
+    showToast(msg);
+  }
+  window.lvtOpen = function (memberId) {
+    lvt.member = memberId ? String(memberId) : '';
+    const g = lvt.member ? pgAdminGen[lvt.member] : window.myProgramGen;
+    window.closeModal();
+    setTimeout(function () {
+      wlSheet('Tes level', lvtHtml(!!(g && g.light)), '<button type="button" class="btn btn-primary btn-lg btn-block" id="lvt-go" onclick="window.lvtSave()">Simpan hasil</button>');
+    }, 120);
+  };
+  window.lvtSave = function () {
+    const data = lvtCollect(), err = $('lvt-err'), btn = $('lvt-go');
+    const n = ['pushupMax', 'kursi30', 'plank'].filter(function (k) { return data[k] !== ''; }).length;
+    if (n < 1 || n + (data.angkat.length ? 1 : 0) < 2) { err.textContent = 'Isi minimal dua tes (cek angkat tidak boleh sendirian).'; return; }
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan…'; }
+    const done = function () { if (btn) { btn.disabled = false; btn.textContent = 'Simpan hasil'; } };
+    // Menunggu: server menilai tes dan menyusun ulang program; layar memakai jawabannya.
+    if (lvt.member) {
+      const id = lvt.member;
+      adminCall('saveLevelTest', id, data).then(function (r) {
+        window.closeModal(); lvtResult(r);
+        return pgAdminFromWrite(id, r.preview).then(function (p) { window.programSetAdmin(id, p); });
+      }).catch(function (e) { err.textContent = waitErr(e); done(); });
+    } else {
+      memberCall('saveMyLevelTest', data).then(function (r) { window.closeModal(); lvtResult(r); pgApply(r); })
+        .catch(function (e) { err.textContent = waitErr(e); done(); });
+    }
   };
 })();
 </script>

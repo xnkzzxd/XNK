@@ -9,4 +9,3 @@
 .px-tile .lk-badge { position: absolute; top: 12px; right: 12px; }
 .lk-omit { margin: 0; font-size: var(--fs-sm); font-weight: 700; color: var(--danger); }
 .lk-expired { border-color: var(--danger); margin-bottom: 12px; }
-</style>
