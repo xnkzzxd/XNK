@@ -29,7 +29,7 @@ function _apiTable_() {
     hubSiteUrl: hubSiteUrl,
     hubReadonly: hubReadonly,
     hubPlan: hubPlan,
-    // admin: admin token (159)
+    // admin: admin token (161)
     checkAdminSession: checkAdminSession,
     changeAdminPin: changeAdminPin,
     getAdminBootstrap: getAdminBootstrap,
@@ -87,6 +87,8 @@ function _apiTable_() {
     applyXnkTemplate: applyXnkTemplate,
     copyXnkTemplate: copyXnkTemplate,
     saveXnkTemplateSettings: saveXnkTemplateSettings,
+    undoClientSwap: undoClientSwap,
+    setExerciseSwapLock: setExerciseSwapLock,
     saveSessionNote: saveSessionNote,
     getSessionNote: getSessionNote,
     getCoachHub: getCoachHub,
@@ -189,7 +191,7 @@ function _apiTable_() {
     uploadFinanceProof: uploadFinanceProof,
     getFinanceProof: getFinanceProof,
     exportFinanceCsv: exportFinanceCsv,
-    // member: member token (69)
+    // member: member token (71)
     getMemberProfile: getMemberProfile,
     getMemberSessions: getMemberSessions,
     getMyPushStatus: getMyPushStatus,
@@ -224,6 +226,8 @@ function _apiTable_() {
     acceptAutoProgram: acceptAutoProgram,
     setMyProgramAuto: setMyProgramAuto,
     swapMyProgramExercise: swapMyProgramExercise,
+    getMySwapOptions: getMySwapOptions,
+    swapMyExercise: swapMyExercise,
     answerLevelSuggestion: answerLevelSuggestion,
     saveMyLevelTest: saveMyLevelTest,
     saveMyRoutine: saveMyRoutine,
@@ -301,6 +305,8 @@ function _apiWrites_() {
     applyXnkTemplate: 1,
     copyXnkTemplate: 1,
     saveXnkTemplateSettings: 1,
+    undoClientSwap: 1,
+    setExerciseSwapLock: 1,
     saveSessionNote: 1,
     saveCoachTargets: 1,
     saveCoachAvailability: 1,
@@ -375,6 +381,7 @@ function _apiWrites_() {
     acceptAutoProgram: 1,
     setMyProgramAuto: 1,
     swapMyProgramExercise: 1,
+    swapMyExercise: 1,
     answerLevelSuggestion: 1,
     saveMyLevelTest: 1,
     saveMyRoutine: 1,

@@ -64,6 +64,12 @@ Owner: a client who doesn't like a movement can swap it, as with `swapMyMenuMeal
 - **T-2953** Coach program rule (owner: swap + tell coach): the swap applies at once; the coach sees "Klien menukar X → Y (alasan)" on the client page Latihan tab and in the coach hub, with **Kembalikan** and **Kunci gerakan ini** (lock = that exercise can't be swapped; stored on the ProgramItems row, new column appended). Admin `undoClientSwap`, `setExerciseSwapLock` (COACH_FNS `m`).
 - **T-2954** UI: ⇄ on routine detail / template / auto-program rows and in the logger card ⋯ "Ganti gerakan": sheet with reason chips, 5 options (GIF/figure thumb, muscles, reason line), scope toggle. Browser-check section "Tukar gerakan" (390 + 1440, offline logger swap).
 
+**As built (2026-12-03), differences from the plan above:**
+- Permanent swaps live in a new MemberData column 52 `Tukar Klien` (`{list, pinned}`), not in column 41 `Tukar Gerakan` (that one keeps rule 16's pattern → catalog row map for the auto program) and not on ProgramItems rows: ProgramItems rows are rewritten whenever a program is saved, so a lock or a swap stored there would be lost.
+- A coach program is swapped from the logger only ("Seterusnya" changes that day in the program); routine detail shows ⇄ for own routines and auto programs. An auto-program swap applies to every day with that exercise and is re-applied when the program is rebuilt.
+- `swapMyExercise(memberToken, {hari, own}, from, to, reason)` accepts only a choice the server itself offers. Today-only swaps never reach the server; the logged sets carry the new exercise's ID.
+- The library has no level per item, so *Terlalu sulit* ranks machines / cables / assisted up instead of walking a variant chain.
+
 ## Release 7 — own exercise names get muscles (owner: "many own names show no muscle")
 Today `_exResolve_` (`src/LatihanAlias.gs`) merges only exact library names, then coach aliases (`ExerciseAlias`), then `_exGuessMuscles_` fills only body part / target. Fix:
 - **T-2960** Smart matcher `_exMatch_(name)` (pure): normalise (`_exNorm_` + typo table + Indonesian aliases from T-2912 + equipment synonyms), score against every library name / `r` / alias (token overlap + edit distance + equipment agreement). Result `{id, score, sure}`; `sure` when score ≥ threshold and the runner-up is clearly lower (threshold tuned on the real log names, tests).

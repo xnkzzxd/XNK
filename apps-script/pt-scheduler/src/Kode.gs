@@ -6756,6 +6756,8 @@ function getClientBundleImpl_(token, memberId, tr) {
       workout: workout,
       nutrition: nutrition,
       programGen: programGen,
+      // Fase AI (T-2953): tukar gerakan klien (Kembalikan, Kunci gerakan ini).
+      swaps: part('swaps', function () { return _tukarAdminFor_(memberRow()); }),
       // Fase AC: catatan sesi terakhir (briefing, "Fokus terakhir", isi awal lembar catatan) dan tugas coach untuk klien ini.
       notes: part('notes', function () { return _notesForMember_(String(memberRow()[0]).trim()).slice(0, CLIENT_NOTES_MAX); }),
       todo: part('todo', function () { return _coachTodoFor_(memberRow(), { tasks: tasks, care: care, nutrition: nutrition, program: program, programGen: programGen }); }),
@@ -7556,7 +7558,11 @@ function _programFor_(row) {
   const today = _todayWib_();
   const done = {};
   _programLogsFor_(id).forEach(function(l) { if (l.tanggal === today) done[l.hari] = l.selesai; });
-  return { days: p.days, today: today, done: done, updatedAt: p.updatedAt, own: _programDays_(id, null, true).days, explore: _exploreTemplates_().concat(_tplExploreFor_(row)) };
+  const own = _programDays_(id, null, true).days;
+  // Fase AI (T-2952): pilihan tukar dihitung di sini supaya logger bisa menukar tanpa sinyal.
+  let swaps = null;
+  try { swaps = _tukarOptionsFor_(row, p.days, own); } catch (e) { swaps = null; }
+  return { days: p.days, today: today, done: done, updatedAt: p.updatedAt, own: own, explore: _exploreTemplates_().concat(_tplExploreFor_(row)), swaps: swaps };
 }
 
 /** Template yang dibuka coach untuk Jelajahi: isi program saja (tanpa data klien). */

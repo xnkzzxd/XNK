@@ -14,4 +14,3 @@
 .lvt-item:first-of-type { border-top: 0; }
 .lvt-item .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pg-saran .btn-row .btn { min-height: 44px; }
-</style>

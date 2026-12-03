@@ -29,6 +29,6 @@ Phase AE (login per coach: own PIN, own clients and finance; deny-by-default gat
 Phase AF (coach plans Starter / Pro / Studio from XNK HQ; server gate in src/Plan.gs; built): docs/plan/ (tasks T-2600+).
 Phase AG (coach posters 9:16 / 4:5, client consent, XNK Coach poster for the owner; built, approved by the owner): docs/poster/ (tasks T-2700+).
 Phase AH (feature lock for clients: package preset + per-client switches, master switch `CLIENT_LOCK_ENABLED`, off on xnk.my.id and on for xnk.web.id coaches; built 2026-12-01): docs/lock/ (PRD, Design, TODO; tasks T-2800+).
-Phase AI (evidence-based exercise library: sourced muscles, own names get muscles, levels + entry test, built-in templates, swaps; planned 2026-12-03): docs/gerakan/ (PRD, Design, TODO; tasks T-2900+).
+Phase AI (evidence-based exercise library: sourced muscles, own names get muscles, levels + entry test, built-in templates, swaps; built 2026-12-03, Release 2a (new library base) waits for Hevy): docs/gerakan/ (PRD, Design, TODO; tasks T-2900+).
 
 @docs/Agent.md

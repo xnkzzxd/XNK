@@ -43,7 +43,7 @@
     return html;
   }
   // Fase U (T-1607b): program otomatis di hub coach — mode ringan dan peristiwa 14 hari (nama depan saja).
-  const PG_HUB_LBL = { baru: 'Program baru', blok: 'Blok baru', naik: 'Naik level', ulang: 'Mulai lagi dari blok 1', 'saran-naik': 'Saran naik level', 'saran-turun': 'Saran turun level' };
+  const PG_HUB_LBL = { baru: 'Program baru', blok: 'Blok baru', naik: 'Naik level', ulang: 'Mulai lagi dari blok 1', 'saran-naik': 'Saran naik level', 'saran-turun': 'Saran turun level', tukar: 'Menukar gerakan' };
   function pgHubHtml(p) {
     if (!p || (!(p.light || []).length && !(p.events || []).length)) return '';
     const row = function (id, name, sub, pill) {
@@ -60,6 +60,7 @@
       const sub = [pgLabel(e.tanggal)];
       if (e.jenis === 'blok' && e.blok) sub.push('Blok ' + e.blok);
       if (e.level) sub.push(lvl[e.level] || e.level);
+      if (e.gerakan) sub.push(e.gerakan);
       html += row(e.memberId, e.name, sub.join(' · '), PG_HUB_LBL[e.jenis] || e.jenis);
     });
     return html + '</div>';
@@ -191,6 +192,7 @@
     if (p) html += '<p class="cp-prof">' + [PG_LVL_LBL[p.level], PG_GOAL_LBL[p.tujuan], p.hari ? p.hari + '× / minggu' : '', p.durasi ? p.durasi + ' menit' : ''].filter(Boolean).map(h).join(' · ') + '</p>';
     if (notes.length) html += notes.map(t => '<p class="li-sub" role="note">' + t + '</p>').join('');
     if (g && window.pgSaranHtml) html += window.pgSaranHtml(g, "window.pgAdminSaran('" + id + "',true)", "window.pgAdminSaran('" + id + "',false)");
+    if (window.tkAdminHtml) html += window.tkAdminHtml(memberId);   // Fase AI (T-2953): tukar gerakan dari klien
     if (n) {
       // Hari berikutnya terbuka dengan semua gerakan; hari lain satu baris nama gerakan, ketuk untuk membuka.
       const exList = day => day.items.map(it => '<div class="prg-ex">' + exThumbBtn(it, 'prg-th', wkInfo(it.exId)) + '<span class="prg-ex-n"><b>' + h(exNm(it)) + '</b><span class="li-sub">' + it.set + '×' + h(it.rep) + (it.video ? ' ' + icon('circle-play', 'class="ic-inline"') : '') + '</span></span></div>').join('');

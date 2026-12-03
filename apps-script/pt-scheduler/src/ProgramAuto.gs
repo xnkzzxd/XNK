@@ -69,6 +69,7 @@ function _pgCompute_(row, extraProfile) {
   const today = _todayWib_();
   const res = _pgenProgram_({ profile: profile, catalog: catalog, safety: safety, absenceDays: _pgAbsenceDays_(g.days, today),
     templates: String(PropertiesService.getScriptProperties().getProperty('PROGRAM_TPL_ENABLED') || '') !== 'false', flags: _lvFlags_(row) });
+  res.days = _tukarApplyAuto_(res.days, _tukarAutoMap_(row));   // T-2952: tukar "seterusnya" klien bertahan saat disusun ulang
   return { profile: profile, catalog: catalog, safety: safety, res: res, group: g, today: today };
 }
 
@@ -133,7 +134,7 @@ function _pgHubList_() {
     try { ev = JSON.parse(PropertiesService.getScriptProperties().getProperty('PG_HUB_EVENTS') || '[]'); } catch (e) { ev = []; }
     const since = _addDaysIso_(_todayWib_(), -PG_HUB_DAYS);
     const events = (Array.isArray(ev) ? ev : []).filter(function(x) { return x && names[x.id] !== undefined && x.tanggal >= since; }).slice(0, 10)
-      .map(function(x) { return { memberId: x.id, name: names[x.id], jenis: x.jenis, blok: x.blok || 0, level: x.level || '', tanggal: x.tanggal }; });
+      .map(function(x) { return { memberId: x.id, name: names[x.id], jenis: x.jenis, blok: x.blok || 0, level: x.level || '', gerakan: x.gerakan || '', tanggal: x.tanggal }; });
     return { light: light, events: events };
   } finally { _readMemo_ = prevRead; }
 }

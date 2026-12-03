@@ -35,11 +35,11 @@ Plan: [PRD.md](PRD.md) (what), [Design.md](Design.md) (how). Build order (owner)
 - [x] T-2943 READMEs, Agent.md §7, check-compat; `window.xtLabel()` = "Template <brand>" through one TEXT_SWAP.
 
 ## Release 6 — swaps
-- [ ] T-2950 Ranker `_exSubstitutes_`.
-- [ ] T-2951 Reason chips and their effects.
-- [ ] T-2952 Storage and member functions; swap options inside `getPortalMore` (offline logger).
-- [ ] T-2953 Coach: told, Kembalikan, Kunci gerakan ini.
-- [ ] T-2954 UI ⇄ on rows and in the logger; browser-check "Tukar gerakan".
+- [x] T-2950 Ranker `_exSubstitutes_` (`src/GerakanTukar.gs`): active catalog lifts first (the gym has them), then library items with the same pattern, then the same main muscles; equipment per profile (`TUKAR_PROFILE_EQUIP`), avoid tags, rare / skill names ranked down, top 5 with an English reason line.
+- [x] T-2951 Reason chips: *Tidak suka*, *Sakit / nyeri* (no pattern on the same joint, the joint joins Pantangan Gerakan until the coach removes it), *Alat dipakai / tidak ada* (logger defaults to "Hari ini saja"), *Terlalu sulit* (machines and cables first).
+- [x] T-2952 MemberData column 52 `Tukar Klien` (JSON list + coach locks; see Design.md note); member `getMySwapOptions` / `swapMyExercise`; options travel in `program.swaps` (part of `getPortalMore`), so the logger swaps without signal; auto-program swaps are re-applied at every rebuild (`_tukarApplyAuto_`).
+- [x] T-2953 Coach: hub event "Menukar gerakan", client page Program section "Tukar dari klien" (bundle part `swaps`), **Kembalikan** (`undoClientSwap`), **Kunci gerakan ini** (`setExerciseSwapLock`).
+- [x] T-2954 UI: ⇄ in routine detail (own routines and auto programs), logger ⋯ **Ganti gerakan** (Hari ini saja / Seterusnya); part `30-tukar-gerakan.part`; browser-check "Tukar gerakan".
 
 ## Release 2a — new library base (waits for Hevy's answer)
 - [ ] T-2905 `tools/build-library-v4.js`: free-exercise-db + wger (+ Hevy if allowed), every old ID stays valid, bracket names, GIF else photos.

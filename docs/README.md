@@ -32,7 +32,7 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | AF | Coach plans Starter / Pro / Studio: features and limits set in XNK HQ, enforced per coach | [plan/](plan/) | T-2600+ | built (2026-11-28) |
 | AG | Coach posters 9:16 / 4:5: promo, free slots, profile, testimonial, coaching results, client story; XNK Coach poster for the owner | [poster/](poster/) | T-2700+ | built (2026-11-28, approved by the owner) |
 | AH | Feature lock for clients: package preset + per-client switches, expired lock at 0 sessions, master switch (off on xnk.my.id, on for hub coaches) | [lock/](lock/) | T-2800+ | built (2026-12-01, owner-approved screenshots; off on xnk.my.id until the owner turns it on, on by default in the Library) |
-| AI | Evidence-based exercise library: sourced muscles for every exercise, own names get muscles, 4 levels + entry test, ~30 built-in templates (4 equipment setups), exercise swaps; new library base after Hevy answers | [gerakan/](gerakan/) | T-2900+ | planned (2026-12-03) |
+| AI | Evidence-based exercise library: sourced muscles for every exercise, own names get muscles, 4 levels + entry test, ~30 built-in templates (4 equipment setups), exercise swaps; new library base after Hevy answers | [gerakan/](gerakan/) | T-2900+ | built 2026-12-03 (Release 2a waits for Hevy) |
 | — | Reminder texts: tone rules and sources of the science tips | [reminder/Sumber.md](reminder/Sumber.md) | — | built (2026-11) |
 
 Notes
