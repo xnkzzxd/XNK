@@ -1,0 +1,938 @@
+{
+  "_": "Fase AI (T-2902): pola gerakan → otot utama / pendukung, bersumber. Sumber per kode ada di docs/gerakan/Otot.md. Aturan dibaca berurutan, yang pertama cocok menang (regex pada nama tampilan + nama mentah, huruf kecil). 'ganti' = pola per Exercise ID (menang atas aturan). Ubah bersama docs/gerakan/Otot.md.",
+  "version": 1,
+  "patterns": {
+    "squat": {
+      "name": "Squat",
+      "main": [
+        "quads"
+      ],
+      "help": [
+        "glutes",
+        "adductors"
+      ],
+      "src": [
+        "M1"
+      ],
+      "basis": "mri"
+    },
+    "leg-press": {
+      "name": "Leg press",
+      "main": [
+        "quads"
+      ],
+      "help": [
+        "glutes",
+        "adductors"
+      ],
+      "src": [
+        "M2"
+      ],
+      "basis": "mri"
+    },
+    "lunge": {
+      "name": "Lunge / split squat / step up",
+      "main": [
+        "quads",
+        "glutes"
+      ],
+      "help": [],
+      "src": [
+        "M3",
+        "M4"
+      ],
+      "basis": "emg"
+    },
+    "knee-ext": {
+      "name": "Knee extension",
+      "main": [
+        "quads"
+      ],
+      "help": [],
+      "src": [
+        "M2"
+      ],
+      "basis": "mri"
+    },
+    "hinge": {
+      "name": "Hip hinge (RDL, stiff leg, good morning)",
+      "main": [
+        "hamstrings"
+      ],
+      "help": [
+        "glutes",
+        "spine"
+      ],
+      "src": [
+        "M5",
+        "M6"
+      ],
+      "basis": "emg"
+    },
+    "deadlift": {
+      "name": "Deadlift",
+      "main": [
+        "glutes",
+        "hamstrings",
+        "spine"
+      ],
+      "help": [
+        "quads",
+        "adductors",
+        "traps",
+        "forearms"
+      ],
+      "src": [
+        "M5"
+      ],
+      "basis": "emg"
+    },
+    "swing": {
+      "name": "Kettlebell swing",
+      "main": [
+        "glutes"
+      ],
+      "help": [
+        "hamstrings",
+        "spine"
+      ],
+      "src": [
+        "M7"
+      ],
+      "basis": "emg"
+    },
+    "hip-thrust": {
+      "name": "Hip thrust / glute bridge",
+      "main": [
+        "glutes"
+      ],
+      "help": [
+        "hamstrings"
+      ],
+      "src": [
+        "M4",
+        "M8"
+      ],
+      "basis": "emg"
+    },
+    "back-ext": {
+      "name": "Back extension",
+      "main": [
+        "spine"
+      ],
+      "help": [
+        "glutes",
+        "hamstrings"
+      ],
+      "src": [
+        "M9"
+      ],
+      "basis": "emg"
+    },
+    "leg-curl": {
+      "name": "Leg curl",
+      "main": [
+        "hamstrings"
+      ],
+      "help": [],
+      "src": [
+        "M10"
+      ],
+      "basis": "mri"
+    },
+    "hip-abd": {
+      "name": "Hip abduction",
+      "main": [
+        "abductors"
+      ],
+      "help": [
+        "glutes"
+      ],
+      "src": [
+        "M11"
+      ],
+      "basis": "emg"
+    },
+    "hip-add": {
+      "name": "Hip adduction",
+      "main": [
+        "adductors"
+      ],
+      "help": [],
+      "src": [
+        "M12"
+      ],
+      "basis": "emg"
+    },
+    "calf": {
+      "name": "Calf raise",
+      "main": [
+        "calves"
+      ],
+      "help": [],
+      "src": [
+        "M13"
+      ],
+      "basis": "mri"
+    },
+    "push-up": {
+      "name": "Push up",
+      "main": [
+        "pectorals"
+      ],
+      "help": [
+        "triceps",
+        "delts",
+        "abs"
+      ],
+      "src": [
+        "M15",
+        "M37"
+      ],
+      "basis": "emg"
+    },
+    "h-press": {
+      "name": "Horizontal press (bench, push up, chest press)",
+      "main": [
+        "pectorals"
+      ],
+      "help": [
+        "triceps",
+        "delts"
+      ],
+      "src": [
+        "M14",
+        "M15"
+      ],
+      "basis": "emg"
+    },
+    "incline-press": {
+      "name": "Incline press",
+      "main": [
+        "pectorals"
+      ],
+      "help": [
+        "delts",
+        "triceps"
+      ],
+      "src": [
+        "M14",
+        "M16"
+      ],
+      "basis": "emg"
+    },
+    "close-press": {
+      "name": "Close grip press / diamond push up",
+      "main": [
+        "triceps",
+        "pectorals"
+      ],
+      "help": [
+        "delts"
+      ],
+      "src": [
+        "M14",
+        "M15"
+      ],
+      "basis": "emg"
+    },
+    "dip": {
+      "name": "Dip",
+      "main": [
+        "pectorals",
+        "triceps"
+      ],
+      "help": [
+        "delts"
+      ],
+      "src": [
+        "M17"
+      ],
+      "basis": "emg"
+    },
+    "fly": {
+      "name": "Chest fly",
+      "main": [
+        "pectorals"
+      ],
+      "help": [
+        "delts"
+      ],
+      "src": [
+        "M18"
+      ],
+      "basis": "emg"
+    },
+    "v-press": {
+      "name": "Overhead press",
+      "main": [
+        "delts"
+      ],
+      "help": [
+        "triceps"
+      ],
+      "src": [
+        "M19"
+      ],
+      "basis": "emg"
+    },
+    "lateral-raise": {
+      "name": "Lateral raise",
+      "main": [
+        "delts"
+      ],
+      "help": [
+        "traps"
+      ],
+      "src": [
+        "M20"
+      ],
+      "basis": "emg"
+    },
+    "front-raise": {
+      "name": "Front raise",
+      "main": [
+        "delts"
+      ],
+      "help": [
+        "pectorals"
+      ],
+      "src": [
+        "M20"
+      ],
+      "basis": "emg"
+    },
+    "upright-row": {
+      "name": "Upright row",
+      "main": [
+        "delts",
+        "traps"
+      ],
+      "help": [
+        "biceps"
+      ],
+      "src": [
+        "M20"
+      ],
+      "basis": "pola"
+    },
+    "rear-delt": {
+      "name": "Rear delt fly / face pull",
+      "main": [
+        "delts"
+      ],
+      "help": [
+        "upper back",
+        "traps"
+      ],
+      "src": [
+        "M21"
+      ],
+      "basis": "emg"
+    },
+    "bent-row": {
+      "name": "Bent-over row (free weight)",
+      "main": [
+        "upper back"
+      ],
+      "help": [
+        "lats",
+        "biceps",
+        "delts",
+        "spine"
+      ],
+      "src": [
+        "M23"
+      ],
+      "basis": "emg"
+    },
+    "h-pull": {
+      "name": "Row",
+      "main": [
+        "upper back"
+      ],
+      "help": [
+        "lats",
+        "biceps",
+        "delts"
+      ],
+      "src": [
+        "M22",
+        "M23"
+      ],
+      "basis": "emg"
+    },
+    "v-pull": {
+      "name": "Pulldown / pull up / chin up",
+      "main": [
+        "lats"
+      ],
+      "help": [
+        "upper back",
+        "biceps",
+        "delts"
+      ],
+      "src": [
+        "M24",
+        "M25"
+      ],
+      "basis": "emg"
+    },
+    "pullover": {
+      "name": "Pullover",
+      "main": [
+        "pectorals"
+      ],
+      "help": [
+        "lats"
+      ],
+      "src": [
+        "M26"
+      ],
+      "basis": "ulasan"
+    },
+    "shrug": {
+      "name": "Shrug",
+      "main": [
+        "traps"
+      ],
+      "help": [],
+      "src": [
+        "M27"
+      ],
+      "basis": "emg"
+    },
+    "curl": {
+      "name": "Biceps curl",
+      "main": [
+        "biceps"
+      ],
+      "help": [
+        "forearms"
+      ],
+      "src": [
+        "M28"
+      ],
+      "basis": "emg"
+    },
+    "hammer-curl": {
+      "name": "Hammer / reverse curl",
+      "main": [
+        "biceps",
+        "forearms"
+      ],
+      "help": [],
+      "src": [
+        "M28"
+      ],
+      "basis": "emg"
+    },
+    "triceps-ext": {
+      "name": "Triceps extension / pushdown / kickback",
+      "main": [
+        "triceps"
+      ],
+      "help": [],
+      "src": [
+        "M29",
+        "M30"
+      ],
+      "basis": "mri"
+    },
+    "wrist": {
+      "name": "Wrist curl / grip",
+      "main": [
+        "forearms"
+      ],
+      "help": [],
+      "src": [
+        "D"
+      ],
+      "basis": "dataset"
+    },
+    "crunch": {
+      "name": "Crunch / sit up",
+      "main": [
+        "abs"
+      ],
+      "help": [],
+      "src": [
+        "M31",
+        "M32"
+      ],
+      "basis": "emg"
+    },
+    "leg-raise": {
+      "name": "Leg raise / knee raise",
+      "main": [
+        "abs"
+      ],
+      "help": [],
+      "src": [
+        "M33"
+      ],
+      "basis": "emg"
+    },
+    "anti-ext": {
+      "name": "Plank / rollout / dead bug",
+      "main": [
+        "abs"
+      ],
+      "help": [],
+      "src": [
+        "M31",
+        "M32"
+      ],
+      "basis": "emg"
+    },
+    "rotation": {
+      "name": "Rotation / side bend / anti-rotation",
+      "main": [
+        "abs"
+      ],
+      "help": [],
+      "src": [
+        "M31"
+      ],
+      "basis": "emg"
+    },
+    "carry": {
+      "name": "Carry",
+      "main": [
+        "forearms",
+        "traps"
+      ],
+      "help": [
+        "abs"
+      ],
+      "src": [
+        "M34"
+      ],
+      "basis": "emg"
+    },
+    "olympic": {
+      "name": "Clean / snatch / high pull",
+      "main": [
+        "glutes",
+        "quads"
+      ],
+      "help": [
+        "hamstrings",
+        "traps",
+        "delts"
+      ],
+      "src": [
+        "M35",
+        "M5"
+      ],
+      "basis": "pola"
+    },
+    "jump": {
+      "name": "Jump / plyometric",
+      "main": [
+        "quads",
+        "glutes"
+      ],
+      "help": [
+        "calves"
+      ],
+      "src": [
+        "M36"
+      ],
+      "basis": "ulasan"
+    },
+    "serratus": {
+      "name": "Scapular protraction",
+      "main": [
+        "serratus anterior"
+      ],
+      "help": [],
+      "src": [
+        "M27"
+      ],
+      "basis": "emg"
+    },
+    "neck": {
+      "name": "Neck",
+      "main": [
+        "levator scapulae"
+      ],
+      "help": [],
+      "src": [
+        "D"
+      ],
+      "basis": "dataset"
+    },
+    "cardio": {
+      "name": "Cardio",
+      "main": [
+        "cardiovascular system"
+      ],
+      "help": [],
+      "src": [
+        "E"
+      ],
+      "basis": "pedoman",
+      "noVolume": true
+    },
+    "stretch": {
+      "name": "Stretch / mobility",
+      "main": [],
+      "help": [],
+      "src": [
+        "AK"
+      ],
+      "basis": "peregangan",
+      "noVolume": true
+    },
+    "skill": {
+      "name": "Calisthenics hold / skill",
+      "main": [],
+      "help": [],
+      "src": [
+        "D"
+      ],
+      "basis": "dataset",
+      "useTarget": true
+    },
+    "power": {
+      "name": "Throw / slam / ropes",
+      "main": [],
+      "help": [],
+      "src": [
+        "D"
+      ],
+      "basis": "dataset",
+      "useTarget": true
+    },
+    "lain": {
+      "name": "Other (target muscle only)",
+      "main": [],
+      "help": [],
+      "src": [
+        "D"
+      ],
+      "basis": "dataset",
+      "useTarget": true
+    }
+  },
+  "rules": [
+    {
+      "p": "stretch",
+      "re": "stretch|mobility|\\bpose\\b|yoga|sphinx|upward facing dog|cobra|\\bfoam\\b|\\barm circles?\\b|leg swing|arm swing",
+      "not": "kettlebell|rollout|rollerout|roll ?out"
+    },
+    {
+      "p": "cardio",
+      "t": [
+        "cardiovascular system"
+      ]
+    },
+    {
+      "p": "cardio",
+      "re": "ergometer|ski erg|skierg|wind sprint|\\brun\\b|running|jog|\\bsprint"
+    },
+    {
+      "p": "neck",
+      "t": [
+        "levator scapulae"
+      ]
+    },
+    {
+      "p": "serratus",
+      "t": [
+        "serratus anterior"
+      ]
+    },
+    {
+      "p": "skill",
+      "re": "planche|front lever|back lever|human flag|\\bflag\\b|maltese|handstand(?! push)|iron cross|\\bl[- ]sit|skin the cat"
+    },
+    {
+      "p": "power",
+      "re": "throw|slam|chest pass|chest push|battling rope|\\bropes\\b|medicine ball.*(pass|toss)|boxing|\\bhook\\b|\\bjab\\b|uppercut",
+      "not": "throw down"
+    },
+    {
+      "p": "olympic",
+      "re": "\\bclean\\b|snatch|high pull\\b|\\bjerk\\b|power clean"
+    },
+    {
+      "p": "swing",
+      "re": "kettlebell swing|\\bswing\\b",
+      "not": "leg swing|arm swing"
+    },
+    {
+      "p": "carry",
+      "re": "carry|farmer|suitcase walk|yoke"
+    },
+    {
+      "p": "jump",
+      "re": "jump|hop\\b|bound|burpee|skater|plyo|box jump|tuck"
+    },
+    {
+      "p": "deadlift",
+      "re": "rack pull"
+    },
+    {
+      "p": "deadlift",
+      "re": "\\bdeadlift",
+      "not": "romanian|stiff|straight leg|single leg|one leg|rdl"
+    },
+    {
+      "p": "hinge",
+      "re": "romanian|stiff[- ]leg|straight[- ]leg deadlift|\\brdl\\b|good morning|single leg deadlift|one leg deadlift|pull[- ]through"
+    },
+    {
+      "p": "leg-raise",
+      "re": "hip raise|leg[- ]hip raise|butt[- ]ups",
+      "t": [
+        "abs"
+      ]
+    },
+    {
+      "p": "hip-thrust",
+      "re": "hip (raise|lift)|hip thrust|glute",
+      "t": [
+        "glutes",
+        "hamstrings"
+      ]
+    },
+    {
+      "p": "hip-thrust",
+      "re": "hip thrust|glute bridge|\\bbridge\\b|hip extension|glute kickback|donkey kick|frog pump",
+      "not": "back extension|hyperextension"
+    },
+    {
+      "p": "back-ext",
+      "re": "back extension|hyperextension|reverse hyper|superman|\\bswimmer"
+    },
+    {
+      "p": "leg-curl",
+      "re": "leg curl|hamstring curl|nordic|glute[- ]ham raise|\\bghr\\b"
+    },
+    {
+      "p": "leg-curl",
+      "re": "femoral|prone hamstring|leg pull|platform slide|kick out",
+      "t": [
+        "hamstrings"
+      ]
+    },
+    {
+      "p": "hip-abd",
+      "re": "abduction|side[- ]lying leg raise|clamshell|monster walk|lateral walk|fire hydrant"
+    },
+    {
+      "p": "hip-add",
+      "re": "adduction|adductor|copenhagen"
+    },
+    {
+      "p": "calf",
+      "re": "calf|calves|heel raise|toe raise|donkey calf"
+    },
+    {
+      "p": "leg-press",
+      "re": "leg press|\\bsled\\b.*press|hack squat machine"
+    },
+    {
+      "p": "knee-ext",
+      "re": "leg extension|knee extension|sissy"
+    },
+    {
+      "p": "lunge",
+      "re": "lunge|split squat|step[- ]?up|bulgarian|pistol|single leg squat|one leg squat|monopodal|walking lunge|curtsy"
+    },
+    {
+      "p": "squat",
+      "re": "squat|wall sit|sit[- ]to[- ]stand|thruster",
+      "not": "\\brow\\b"
+    },
+    {
+      "p": "rear-delt",
+      "re": "rear delt|reverse fly|reverse flye|face pull|rear lateral|posterior delt|bent[- ]over lateral"
+    },
+    {
+      "p": "pullover",
+      "re": "straight[- ]arm (pushdown|pulldown|push[- ]down|pull[- ]down)"
+    },
+    {
+      "p": "pullover",
+      "re": "pullover|pull[- ]over"
+    },
+    {
+      "p": "fly",
+      "re": "\\bfly\\b|\\bflye\\b|crossover|pec deck|cross over"
+    },
+    {
+      "p": "shrug",
+      "re": "shrug"
+    },
+    {
+      "p": "upright-row",
+      "re": "upright row"
+    },
+    {
+      "p": "front-raise",
+      "re": "front raise|front plate raise|front shoulder raise|front lateral raise|forward raise"
+    },
+    {
+      "p": "lateral-raise",
+      "re": "lateral raise|side raise|\\by raise|lu raise"
+    },
+    {
+      "p": "v-pull",
+      "re": "pulldown|pull[- ]down|pull[- ]?up|chin[- ]?up|muscle[- ]up|\\bchin\\b|rope climb"
+    },
+    {
+      "p": "bent-row",
+      "re": "bent[- ]?over row|pendlay|yates",
+      "not": "chest support|supported|incline bench|machine|cable"
+    },
+    {
+      "p": "h-pull",
+      "re": "\\brow\\b|\\brows\\b|inverted row|seal row|t-bar|\\bt bar\\b"
+    },
+    {
+      "p": "dip",
+      "re": "\\bdips?\\b",
+      "not": "hip dip"
+    },
+    {
+      "p": "close-press",
+      "re": "close[- ]grip (bench|press|push)|diamond push|triangle push|close[- ]grip push",
+      "t": [
+        "triceps"
+      ]
+    },
+    {
+      "p": "close-press",
+      "re": "press|bench|push[- ]?up",
+      "t": [
+        "triceps"
+      ]
+    },
+    {
+      "p": "triceps-ext",
+      "re": "extension",
+      "t": [
+        "triceps"
+      ]
+    },
+    {
+      "p": "triceps-ext",
+      "re": "triceps|tricep|pushdown|push[- ]down|skull ?crusher|kickback|french press|jm press|tate press",
+      "t": [
+        "triceps"
+      ]
+    },
+    {
+      "p": "hammer-curl",
+      "re": "hammer curl|reverse curl|zottman|reverse grip curl|cross[- ]body curl|pinwheel"
+    },
+    {
+      "p": "curl",
+      "re": "curl",
+      "t": [
+        "biceps"
+      ]
+    },
+    {
+      "p": "wrist",
+      "t": [
+        "forearms"
+      ]
+    },
+    {
+      "p": "push-up",
+      "re": "push[- ]?up|press[- ]up",
+      "t": [
+        "pectorals"
+      ]
+    },
+    {
+      "p": "incline-press",
+      "re": "incline.*(press|push)|landmine press",
+      "t": [
+        "pectorals",
+        "delts"
+      ]
+    },
+    {
+      "p": "v-press",
+      "re": "overhead press|shoulder press|military|arnold|push press|\\bohp\\b|press behind|seated press|z press|pike push|handstand push",
+      "t": [
+        "delts"
+      ]
+    },
+    {
+      "p": "v-press",
+      "re": "\\bpress\\b",
+      "t": [
+        "delts"
+      ]
+    },
+    {
+      "p": "lateral-raise",
+      "re": "raise",
+      "t": [
+        "delts"
+      ]
+    },
+    {
+      "p": "h-press",
+      "re": "bench press|chest press|floor press|push[- ]?up|press[- ]up|\\bpress\\b|svend",
+      "t": [
+        "pectorals"
+      ]
+    },
+    {
+      "p": "crunch",
+      "re": "crunch|sit[- ]?up|v[- ]up|jackknife|toe touch|tuck crunch|curl[- ]up"
+    },
+    {
+      "p": "crunch",
+      "re": "elbow[- ]to[- ]knee|air bike|bicycle|heel touch|v[- ]sit|otis|cocoon",
+      "t": [
+        "abs"
+      ]
+    },
+    {
+      "p": "leg-raise",
+      "re": "leg raise|knee raise|knee[- ]?up|knee tuck|leg lift|flutter|scissor|hanging|reverse crunch"
+    },
+    {
+      "p": "rotation",
+      "re": "twist|rotation|woodchop|wood chop|side bend|oblique|pallof|windmill|russian|side plank|landmine 180|rainbow"
+    },
+    {
+      "p": "anti-ext",
+      "re": "plank|rollout|roll ?out|rollerout|dead bug|bird dog|hollow|mountain climber|bear crawl|stir the pot|ab wheel|body saw|l[- ]sit"
+    },
+    {
+      "p": "anti-ext",
+      "re": "fallout|shoulder tap|pull[- ]in|pelvic tilt",
+      "t": [
+        "abs",
+        "spine"
+      ]
+    },
+    {
+      "p": "anti-ext",
+      "re": "inchworm|walkout|pike",
+      "t": [
+        "abs"
+      ]
+    }
+  ],
+  "byTarget": {
+    "calves": "calf",
+    "forearms": "wrist",
+    "adductors": "hip-add",
+    "abductors": "hip-abd",
+    "serratus anterior": "serratus",
+    "levator scapulae": "neck",
+    "cardiovascular system": "cardio"
+  },
+  "ganti": {},
+  "fallback": "lain"
+}

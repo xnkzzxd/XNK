@@ -5,7 +5,7 @@ Plan: [PRD.md](PRD.md) (what), [Design.md](Design.md) (how). Build order (owner)
 ## Release 1 — sources and docs (no code)
 - [x] T-2900 Docs: PRD, Design, this list; docs/README.md row AI; CLAUDE.md line.
 - [x] T-2901 [Sumber.md](Sumber.md): verified sources [X]–[AZ] (meta-analysis first, PMID/DOI checked on PubMed); Rules.md updated where a newer meta-analysis changes a number.
-- [ ] T-2902 Otot.md (this folder): main / helper muscles per movement pattern + equipment, sourced; pattern table `tools/exercise-patterns.json` covers the whole library.
+- [x] T-2902 [Otot.md](Otot.md): 47 movement patterns with main / helper muscles and sources M1–M37 (EMG / MRI / reviews, checked on PubMed); `tools/exercise-patterns.json` + `tools/exercise-patterns.js` give every library item a pattern (1,277 by rule, 2 by target, 45 target-only); `tests/exercise-patterns.test.js`. Catalog differences (push up + abs, bent-over row + delts / spine, lateral raise + traps, pull up + delts) are applied in T-2913.
 - [ ] T-2903 Level.md: four levels, suggestion rules, entry test scoring with norms.
 - [ ] T-2904 Template.md: the ~30 templates with slots, equipment choices, cardio / core blocks and sources.
 
