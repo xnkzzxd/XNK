@@ -2412,14 +2412,14 @@ async function contrastReport(page) {
     await adm.page.evaluate(() => window.settingsOpen('latihan'));
     await adm.page.waitForTimeout(900);
     const alTxt = await adm.page.textContent('#exal-list');
-    check(alTxt.includes('Lat pulldown') && alTxt.includes('Lats') && alTxt.includes('tebakan'), 'latihan & alat: a manual name shows its guessed muscle');
+    check(alTxt.includes('Lat pulldown') && alTxt.includes('Lats') && alTxt.includes('mirip') && alTxt.includes('Lat Pulldown (Cable)'), 'latihan & alat: a manual name shows its closest library exercise and muscle');
     await adm.page.selectOption('#exal-list select >> nth=0', 'upper back');
     await adm.page.waitForTimeout(900);
     check((await adm.page.textContent('#exal-list')).includes('Semua nama sudah dikenali'), 'latihan & alat: a confirmed name leaves the "Perlu dipastikan" view');
     await adm.page.click('#exal-list button:has-text("Semua (")');
     check(env.sheet('ExerciseAlias').rows.length === 2 && env.sheet('ExerciseAlias').rows[1][4] === 'upper back' && (await adm.page.textContent('#exal-list')).includes('sudah dipastikan'), 'latihan & alat: choosing a muscle saves the alias');
     const gymTxt = await adm.page.textContent('#gym-cat');
-    check(gymTxt.includes('Leg Press (45°)') && /Pemula banget\s*14 aktif/.test(gymTxt) === false && /Pemula banget\s*10 aktif/.test(gymTxt) && /Menengah\s*0 aktif/.test(gymTxt) && (await adm.page.textContent('#gym-sum')).includes('Gerakan aktif'), 'latihan & alat: the gym list shows the owner\'s beginner set active and later levels off');
+    check(gymTxt.includes('Leg Press (45°)') && /Pemula banget\s*14 aktif/.test(gymTxt) === false && /Pemula banget\s*11 aktif/.test(gymTxt) && /Menengah\s*0 aktif/.test(gymTxt) && (await adm.page.textContent('#gym-sum')).includes('Gerakan aktif'), 'latihan & alat: the gym list shows the owner\'s beginner set active and later levels off');
     await adm.page.fill('#gym-q', 'Chest Press');
     await adm.page.check('#gym-cat input[aria-label="Alat Chest Press (Machine) ada di gym"]');
     await adm.page.waitForTimeout(800);
