@@ -7,7 +7,7 @@ Plan: [PRD.md](PRD.md) (what), [Design.md](Design.md) (how). Build order (owner)
 - [x] T-2901 [Sumber.md](Sumber.md): verified sources [X]–[AZ] (meta-analysis first, PMID/DOI checked on PubMed); Rules.md updated where a newer meta-analysis changes a number.
 - [x] T-2902 [Otot.md](Otot.md): 47 movement patterns with main / helper muscles and sources M1–M37 (EMG / MRI / reviews, checked on PubMed); `tools/exercise-patterns.json` + `tools/exercise-patterns.js` give every library item a pattern (1,277 by rule, 2 by target, 45 target-only); `tests/exercise-patterns.test.js`. Catalog differences (push up + abs, bent-over row + delts / spine, lateral raise + traps, pull up + delts) are applied in T-2913.
 - [x] T-2903 [Level.md](Level.md): four levels (new `lanjutan`: 14–20 sets, 4–6 days, RIR 0–2), suggestion rules (up / down, never automatic), entry test (push-up max, 30-s chair stand, plank, lift check; median, capped), special-group flags. Owner approval of the owner-marked borders is listed in Level.md §5 and blocks T-2921b code.
-- [ ] T-2904 Template.md: the ~30 templates with slots, equipment choices, cardio / core blocks and sources.
+- [x] T-2904 [Template.md](Template.md): 30 templates (3 Starter, 9 Beginner, 8 Intermediate, 4 Advanced, 6 special) built from 39 slots with choices for full gym, dumbbell and bodyweight plus catalog matching; block-1 sets checked against the level ranges (fractional, Pelland), ≤ 6 exercises and ≤ 75 min a session, pull ≥ 0.85 × push; auto-program selection rule for T-2931; 20 XNK items for T-2911; catalog additions and owner checks in §7–8.
 
 ## Release 2 + 7 — muscles everywhere, own names get muscles
 - [ ] T-2910 Names: remaining long names, bracket rule.
