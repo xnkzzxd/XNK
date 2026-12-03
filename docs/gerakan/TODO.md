@@ -1,0 +1,45 @@
+# Phase AI — TODO (T-2900+)
+
+Plan: [PRD.md](PRD.md) (what), [Design.md](Design.md) (how). Build order (owner): 1 → 2 + 7 → 3 → 4 / 5 → 6 → 2a. One PR per release; UI waves send screenshots to the owner before merge.
+
+## Release 1 — sources and docs (no code)
+- [x] T-2900 Docs: PRD, Design, this list; docs/README.md row AI; CLAUDE.md line.
+- [x] T-2901 [Sumber.md](Sumber.md): verified sources [X]–[AZ] (meta-analysis first, PMID/DOI checked on PubMed); Rules.md updated where a newer meta-analysis changes a number.
+- [x] T-2902 [Otot.md](Otot.md): 47 movement patterns with main / helper muscles and sources M1–M37 (EMG / MRI / reviews, checked on PubMed); `tools/exercise-patterns.json` + `tools/exercise-patterns.js` give every library item a pattern (1,277 by rule, 2 by target, 45 target-only); `tests/exercise-patterns.test.js`. Catalog differences (push up + abs, bent-over row + delts / spine, lateral raise + traps, pull up + delts) are applied in T-2913.
+- [x] T-2903 [Level.md](Level.md): four levels (new `lanjutan`: 14–20 sets, 4–6 days, RIR 0–2), suggestion rules (up / down, never automatic), entry test (push-up max, 30-s chair stand, plank, lift check; median, capped), special-group flags. Owner approval of the owner-marked borders is listed in Level.md §5 and blocks T-2921b code; approved 2026-12-03 (Level.md §5).
+- [x] T-2904 [Template.md](Template.md): 30 templates (3 Starter, 9 Beginner, 8 Intermediate, 4 Advanced, 6 special) built from 39 slots with choices for full gym, dumbbell and bodyweight plus catalog matching; block-1 sets checked against the level ranges (fractional, Pelland), ≤ 6 exercises and ≤ 75 min a session, pull ≥ 0.85 × push; auto-program selection rule for T-2931; 20 XNK items for T-2911; catalog additions and owner checks in §7–8.
+
+## Release 2 + 7 — muscles everywhere, own names get muscles
+- [ ] T-2910 Names: remaining long names, bracket rule.
+- [ ] T-2911 Missing common lifts as XNK items (`x…`, muscle map + 3 form cues).
+- [ ] T-2912 Indonesian search words (field `a`).
+- [ ] T-2913 Muscles field `m` for the whole library; `mmLevels` reads it; `MM_BY_EX` moves to data; server `EX_LIB_` gets it; device key `xnk_ex_lib_v4`.
+- [ ] T-2960 Smart matcher `_exMatch_` (typos, Indonesian, word order, equipment).
+- [ ] T-2961 Read path: sure match merges, unsure gets muscles at once.
+- [ ] T-2962 Pengaturan → Latihan & Alat "Perlu dipastikan": Terima, Terima semua yang yakin.
+- [ ] T-2963 New custom exercises: muscles prefilled, editable, stored once.
+
+## Release 3 — levels and entry test
+- [ ] T-2920 Level `lanjutan` everywhere levels are listed.
+- [ ] T-2921 Level suggestion `_levelCheck_` (never changes by itself).
+- [ ] T-2921b Entry test (push-up max, 30-s chair stand, plank, lift check): `_levelFromTest_`, sets the level; coach result wins.
+- [ ] T-2922 Special groups as flags: lansia, remaja, hamil, rumahan.
+
+## Release 4 / 5 — templates
+- [ ] T-2930 `src/TemplateXnk.gs` + generated `src/TemplateData.gs`; admin list / apply / copy; Jelajahi part (off by default).
+- [ ] T-2931 The auto program picks a template (`auto:2`).
+- [ ] T-2940 Panel: "Template XNK" group, preview with sources, apply / copy; Pengaturan equipment default + Jelajahi switch.
+- [ ] T-2941 Portal Jelajahi: XNK templates.
+- [ ] T-2941b Entry test UI (portal + panel).
+- [ ] T-2942 `#sheet-gerak`: muscles from `m`, source line, Indonesian word.
+- [ ] T-2943 READMEs, Agent.md §7, check-compat / TEXT_SWAPS.
+
+## Release 6 — swaps
+- [ ] T-2950 Ranker `_exSubstitutes_`.
+- [ ] T-2951 Reason chips and their effects.
+- [ ] T-2952 Storage and member functions; swap options inside `getPortalMore` (offline logger).
+- [ ] T-2953 Coach: told, Kembalikan, Kunci gerakan ini.
+- [ ] T-2954 UI ⇄ on rows and in the logger; browser-check "Tukar gerakan".
+
+## Release 2a — new library base (waits for Hevy's answer)
+- [ ] T-2905 `tools/build-library-v4.js`: free-exercise-db + wger (+ Hevy if allowed), every old ID stays valid, bracket names, GIF else photos.
