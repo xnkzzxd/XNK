@@ -757,19 +757,24 @@
       then: function (r) { if (r && !r.error) rtSaved(r); }, undo: function () { rtSaved(data); } });
   };
   // Salin hari program coach (template kosong) atau template Jelajahi ke rutinitas sendiri.
-  window.rtCopy = function (template, hari) {
+  window.rtCopy = function (template, hari, xnk) {
     window.closeModal();
-    memberCall('copyRoutineToMine', template ? { template: template } : { hari: hari }).then(function (r) {
+    memberCall('copyRoutineToMine', template ? (xnk ? { template: template, xnk: xnk } : { template: template }) : { hari: hari }).then(function (r) {
       rtSaved(r, (r.added || []).length ? 'Ditambahkan ke Rutinitas saya: ' + r.added.join(', ') : 'Disalin.');
     }).catch(function (err) { window.showToast(waitErr(err, 'Gagal: ')); });
   };
   window.rtExplore = function () {
     const list = (rtData() || {}).explore || [];
+    // Fase AI (T-2941): Template XNK (t.xnk) ikut tampil bila pemilik menyalakannya; level, tujuan dan sumber kecil di bawah judul.
+    const XLV = { 'pemula-banget': 'Pemula banget', pemula: 'Pemula', menengah: 'Menengah', lanjutan: 'Lanjutan' };
+    const XGL = { kekuatan: 'Kekuatan', otot: 'Bentuk otot', fatloss: 'Turun lemak', bugar: 'Kebugaran' };
     const body = list.length ? '<p class="li-sub">Program yang dibagikan coach. Simpan ke Rutinitas saya, lalu ubah sesuai kebutuhan.</p><div class="stack" style="gap:10px">' + list.map(function (t) {
       const n = t.days.reduce((s, d) => s + d.items.length, 0);
-      return '<div class="rt-card card-ink gfx-geo"><div class="rt-name"><b class="truncate" style="max-width:calc(100% - 72px)">' + h(t.name) + '</b></div><p class="li-sub">' + t.days.length + ' rutinitas · ' + n + ' gerakan</p>' +
-        '<ul class="rt-xlist">' + t.days.map(d => '<li><b>' + h(d.hari) + '</b> · ' + h(d.items.map(it => it.gerakan).join(', ')) + '</li>').join('') + '</ul>' +
-        '<button type="button" class="btn btn-on-ink btn-block" data-t="' + h(t.name) + '" onclick="window.rtCopy(this.dataset.t)">' + icon('plus') + 'Simpan ke rutinitas saya</button></div>';
+      const x = t.xnk ? '<p class="xt-meta"><span class="pill soft">' + h(window.xtLabel()) + '</span> ' + h([XLV[t.level], XGL[t.goal]].filter(Boolean).join(' · ')) + '</p>' +
+        (t.note ? '<p class="li-sub">' + h(t.note) + '</p>' : '') + ((t.src || []).length ? '<p class="xt-src">Sumber: ' + h(t.src.map(c => '[' + c + ']').join(' ')) + '</p>' : '') : '';
+      return '<div class="rt-card card-ink gfx-geo"><div class="rt-name"><b class="truncate" style="max-width:calc(100% - 72px)">' + h(t.name) + '</b></div>' + x + '<p class="li-sub">' + t.days.length + ' rutinitas · ' + n + ' gerakan</p>' +
+        '<ul class="rt-xlist">' + t.days.map(d => '<li><b>' + h(d.hari) + '</b> · ' + h(d.items.map(it => exNm(it)).join(', ')) + '</li>').join('') + '</ul>' +
+        '<button type="button" class="btn btn-on-ink btn-block" data-t="' + h(t.name) + '" data-x="' + h(t.xnk || '') + '" onclick="window.rtCopy(this.dataset.t, \'\', this.dataset.x)">' + icon('plus') + 'Simpan ke rutinitas saya</button></div>';
     }).join('') + '</div>'
       : emptyState('layout-grid', 'Galeri masih kosong', 'Coach bisa membagikan template program di sini. Sementara itu, buat rutinitas sendiri.', '<button type="button" class="btn btn-primary btn-sm" onclick="window.closeModal();window.rtNew()">' + icon('plus') + 'Buat rutinitas</button>');
     wlSheet('Galeri', body);

@@ -7556,7 +7556,7 @@ function _programFor_(row) {
   const today = _todayWib_();
   const done = {};
   _programLogsFor_(id).forEach(function(l) { if (l.tanggal === today) done[l.hari] = l.selesai; });
-  return { days: p.days, today: today, done: done, updatedAt: p.updatedAt, own: _programDays_(id, null, true).days, explore: _exploreTemplates_() };
+  return { days: p.days, today: today, done: done, updatedAt: p.updatedAt, own: _programDays_(id, null, true).days, explore: _exploreTemplates_().concat(_tplExploreFor_(row)) };
 }
 
 /** Template yang dibuka coach untuk Jelajahi: isi program saja (tanpa data klien). */
@@ -7649,7 +7649,8 @@ function copyRoutineToMine(memberToken, source) {
   const hari = String(source.hari == null ? '' : source.hari).trim();
   let picked;
   if (tpl) {
-    const t = _exploreTemplates_().find(function(x) { return x.name === tpl; });
+    const xnk = String(source.xnk == null ? '' : source.xnk).trim();   // Fase AI: template bawaan di Jelajahi
+    const t = xnk ? _tplExploreFor_(row).find(function(x) { return x.xnk === xnk; }) : _exploreTemplates_().find(function(x) { return x.name === tpl; });
     if (!t) throw new Error('Program tidak ditemukan.');
     picked = hari ? t.days.filter(function(d) { return d.hari === hari; }) : t.days;
   } else {

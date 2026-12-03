@@ -1574,6 +1574,23 @@ async function contrastReport(page) {
     await page.waitForTimeout(400);
     check(await visible(page, '#sheet-cp-prog') && (await page.textContent('#cpp-body')).includes('Buat program'), 'Atur program: one sheet holds the program settings');
     check((await page.locator('#cpp-body .chip').count()) === 0 && (await page.locator('#cpp-body .cpm-row').count()) >= 1, 'Atur program: settings rows with switches, no pill buttons');
+    // Fase AI (T-2940): Template XNK from Atur program — list, preview with weekly sets and sources, apply to a client.
+    {
+      check((await page.textContent('#cpp-body')).includes('Pakai Template XNK'), 'Template XNK: Atur program offers the built-in templates');
+      await page.evaluate(() => window.xtOpen('PT-B'));
+      await page.waitForTimeout(1200);
+      check((await page.textContent('#wls-body')).includes('Full Body 3-Day — Beginner') && (await overflowX(page)) <= 0, 'Template XNK: the sheet lists templates with level chips and no sideways scroll');
+      await page.click('#wls-body .xt-row:has-text("Full Body 3-Day — Beginner")');
+      await page.waitForTimeout(1000);
+      const xtTxt = await page.textContent('#wls-body');
+      check(xtTxt.includes('Set per otot per minggu') && xtTxt.includes('Sumber:') && xtTxt.includes('Pakai untuk klien') && xtTxt.includes('Salin ke template saya'), 'Template XNK: the preview shows days, weekly sets per muscle, sources and both actions');
+      await shot(page, 'admin-xnk-template');
+      await page.click('#wls-body button:has-text("Pakai untuk klien")');
+      await page.waitForTimeout(1200);
+      check(env.sheet('ProgramItems').rows.some(r => String(r[1]) === 'PT-B' && String(r[21]) === 'tpl:fb3-beginner'), 'Template XNK: "Pakai untuk klien" writes the client program marked tpl:<id>');
+      await page.click('#profile-program-wrap .cp-link:has-text("Atur program")');
+      await page.waitForTimeout(400);
+    }
     await page.click('#cpp-body button:has-text("Buat program")');
     await page.waitForTimeout(700);
     check(await visible(page, '#prg-form') && !(await page.locator('#prg-text').count()), 'program editor: opens as a form (the text box is gone)');
