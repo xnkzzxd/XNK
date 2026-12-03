@@ -5,7 +5,7 @@
 
 const GYM_HEADERS = ['ID', 'Nama', 'Exercise ID', 'Level Min', 'Pola', 'Otot Utama', 'Otot Pendukung', 'Jenis', 'Rep Min', 'Rep Max',
   'Hindari Bila', 'Varian Berikut', 'Unilateral', 'Aktif', 'Urutan', 'Diubah Pada'];
-const GYM_LEVELS = ['pemula-banget', 'pemula', 'menengah'];
+const GYM_LEVELS = ['pemula-banget', 'pemula', 'menengah', 'lanjutan'];   // Fase AI T-2920: + lanjutan
 const GYM_PATTERNS = ['lutut', 'pinggul', 'dorong-h', 'dorong-v', 'tarik-h', 'tarik-v', 'isolasi', 'kardio', 'keseimbangan'];
 const GYM_AVOID_TAGS = ['lutut', 'punggung-bawah', 'bahu', 'hamil'];
 const GYM_MAX = 120;

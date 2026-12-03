@@ -151,10 +151,11 @@ function _programGenFor_(row, admin) {
   const out = {
     enabled: enabled, auto: p.auto, isAuto: isAuto, hasCoachProgram: cur.days.length > 0 && !isAuto,
     needsProfile: !p.hari || !p.durasi || !p.tujuanDiisi || !p.level,
-    profile: { level: p.level, hari: p.hari, durasi: p.durasi, tujuan: p.tujuan, fokus: p.fokus },
+    profile: { level: p.level, hari: p.hari, durasi: p.durasi, tujuan: p.tujuan, fokus: p.fokus, flags: p.flags },
     light: c.safety.light, block: p.blokKe || c.res.block, blokMulai: p.blokMulai,
     why: c.res.why, targets: c.res.targets, volume: c.res.volume, minutes: c.res.minutes, tukar: p.tukar, options: options,
-    levels: GYM_LEVELS.slice(), goals: PG_GOALS.slice(), daysOptions: PG_DAYS.slice(), durations: PG_DURATIONS.slice(),
+    levels: GYM_LEVELS.slice(), goals: PG_GOALS.slice(), daysOptions: PG_DAYS.slice(), durations: PG_DURATIONS.slice(), daysHighMin: PG_DAYS_HIGH_MIN,
+    lv: _lvPartFor_(row),
     muscles: EX_TARGETS.filter(function(t) { return ['cardiovascular system', 'serratus anterior', 'levator scapulae'].indexOf(t) === -1; })
   };
   if (admin) {
@@ -177,7 +178,13 @@ function saveMyProgramProfile(memberToken, profile) {
   const id = String(row[0]).trim();
   const p = Object.assign({}, profile || {});
   delete p.pantangan; delete p.auto;   // hanya coach / tombol tersendiri
+  if (p.flags !== undefined) {   // klien hanya memilih "di rumah"; flag lansia 60–65 dari coach tetap
+    const keep = _pgProfileFrom_(row).flags.filter(function(f) { return f === 'lansia'; });
+    p.flags = keep.concat((Array.isArray(p.flags) ? p.flags : []).filter(function(f) { return f === 'rumahan'; }));
+  }
   const v = _pgValidateProfile_(p);
+  const cur0 = _pgProfileFrom_(row);
+  if (!_pgDaysOk_(v.level || cur0.level, v.hari || cur0.hari)) throw new Error('Lima atau enam hari latihan untuk level Menengah ke atas.');
   if (!_throttle_('pg_' + id, 2)) throw new Error('Tunggu sebentar sebelum menyimpan lagi.');
   const m = _memberRowOrThrow_(id);
   _locked_(function() { _pgWrite_(m, v); });
@@ -268,9 +275,11 @@ function _pgWithProgram_(token, id, preview) {
 function setClientProgramAuto(token, memberId, v) {
   requireAdmin_(token);
   const id = String(_memberRowOrThrow_(memberId).row[0]).trim();
-  const clean = _pgValidateProfile_({ auto: v && v.auto, pantangan: v && v.pantangan, level: v && v.level !== undefined ? v.level : undefined });
+  const clean = _pgValidateProfile_({ auto: v && v.auto, pantangan: v && v.pantangan, level: v && v.level !== undefined ? v.level : undefined,
+    flags: v && v.flags !== undefined ? v.flags : undefined });
   if (v && v.auto === undefined) delete clean.auto;
   if (v && v.pantangan === undefined) delete clean.pantangan;
+  if (clean.level) { const cur = _pgProfileFrom_(_memberRowOrThrow_(id).row); if (cur.hari && !_pgDaysOk_(clean.level, cur.hari)) clean.hari = 4; }
   _locked_(function() { _pgWrite_(_memberRowOrThrow_(id), clean); });
   const p = _pgProfileFrom_(_memberRowOrThrow_(id).row);
   if (_pgEnabled_() && p.auto && /^auto:|^$/.test(_programDays_(id).sumber || '') && (!_programDays_(id).days.length || /^auto:/.test(_programDays_(id).sumber || ''))) _pgGenerate_(id, {});
@@ -354,16 +363,18 @@ function runProgramAutoJob_(ctx) {
       const formOkProgress = Object.keys(p.formOk || {}).length > 0;
       const r = _pgenReview_(sinceDays, _pgAbsenceDays_(g.days, today), _pgWeeklyRecorded_(g.days, since, lookup), c.res.targets,
         (PGEN.volume[c.res.level] || [0, 0])[1], formOkProgress, c.safety.light, c.res.level);
+      // Fase AI (T-2921): saran level (naik di akhir blok, turun setelah lama absen / form ragu); tidak pernah mengubah level sendiri.
+      const sug = _levelCheck_(_lvCtxFor_(m.row, g, r === 'level-up'));
+      if (sug && _lvSuggest_(id, sug)) changed++;
       if (r === 'keep') return;
       const v = {};
-      if (r === 'next-block') v.blokKe = (p.blokKe || 1) + 1;
-      if (r === 'level-up') { v.level = GYM_LEVELS[Math.min(GYM_LEVELS.length - 1, GYM_LEVELS.indexOf(c.res.level) + 1)]; v.blokKe = 1; }
+      if (r === 'next-block' || r === 'level-up') v.blokKe = (p.blokKe || 1) + 1;
       if (r === 'restart') v.blokKe = 1;
       v.blokMulai = today;
       _locked_(function() { _pgWrite_(_memberRowOrThrow_(id), v); });
       if (_pgGenerate_(id, {}).ok) {
         changed++; _bumpMember_(id);
-        _pgHubEvent_(id, r === 'level-up' ? 'naik' : (r === 'restart' ? 'ulang' : 'blok'), { blok: v.blokKe, level: v.level || c.res.level });
+        _pgHubEvent_(id, r === 'restart' ? 'ulang' : 'blok', { blok: v.blokKe, level: c.res.level });
       }
     } catch (e) { Logger.log('program-otomatis ' + id + ': ' + e); }
   });

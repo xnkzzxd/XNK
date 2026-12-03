@@ -5,14 +5,16 @@
 const PGEN_VERSION = 'auto:1';
 const PGEN = {
   // Aturan 5: set fractional per otot per minggu (set langsung = 1, otot pendukung = 0,5).
-  volume: { 'pemula-banget': [6, 8], pemula: [8, 12], menengah: [12, 20] },
+  volume: { 'pemula-banget': [6, 8], pemula: [8, 12], menengah: [12, 20], lanjutan: [14, 20] },   // lanjutan: docs/gerakan/Level.md §1 [R][L]
   helperWeight: 0.5,
   maxSetsPerExercise: 5,
   maxDirectSetsPerMusclePerSession: 10,
   maxExercisesPerSession: 6,
   // Aturan 6 + keputusan owner (pemula banget compound 8–12, isolasi 10–15). Kekuatan 4–6 mulai level pemula [H].
-  reps: { compound: { 'pemula-banget': [8, 12], pemula: [6, 12], menengah: [6, 12] }, isolasi: [10, 15], kekuatan: [4, 6], ringan: [12, 15] },
-  rir: { 'pemula-banget': '2–3', pemula: '1–3', menengah: '0–2', ringan: '4+' },
+  // Lanjutan (Level.md §1): compound 4–12; kekuatan 3–5 pada program buatan app (1–2 repetisi hanya ditulis coach) [X][AD].
+  reps: { compound: { 'pemula-banget': [8, 12], pemula: [6, 12], menengah: [6, 12], lanjutan: [4, 12] }, isolasi: [10, 15], kekuatan: [4, 6], kekuatanLanjutan: [3, 5], ringan: [12, 15] },
+  rir: { 'pemula-banget': '2–3', pemula: '1–3', menengah: '0–2', lanjutan: '1–2', ringan: '4+' },
+  rirIso: { lanjutan: '0–1' },   // Level.md §1: isolasi boleh mendekati gagal [Y][Z]
   // Aturan 7: minimal 90 dtk; compound 2–3 menit; kekuatan 3 menit [J][K].
   rest: { compound: 120, kekuatan: 180, isolasi: 90 },
   // Aturan 14: estimasi durasi (tempo bebas [V], 3 dtk/rep); batas aman 75 menit.
@@ -31,7 +33,7 @@ const PGEN = {
 };
 const PGEN_COMPOUND = ['lutut', 'pinggul', 'dorong-h', 'dorong-v', 'tarik-h', 'tarik-v'];
 const PGEN_LOWER = ['quads', 'glutes', 'hamstrings', 'adductors', 'abductors', 'calves'];
-const PGEN_LEVEL_RANK = { 'pemula-banget': 0, pemula: 1, menengah: 2 };
+const PGEN_LEVEL_RANK = { 'pemula-banget': 0, pemula: 1, menengah: 2, lanjutan: 3 };
 
 /**
  * Aturan 1 / 19: pengaman. health = { answers:[7 × 'ya'|'tidak'], injuries, medication, other } atau null (belum isi).
@@ -66,8 +68,25 @@ function _pgenEligible_(catalog, level, avoid) {
 
 /** Aturan 3, 4, 8: kerangka hari → daftar pola per hari (compound dulu). */
 function _pgenSplit_(level, days) {
-  const n = [2, 3, 4].indexOf(Number(days)) === -1 ? 2 : Number(days);
-  if (n === 4 && level === 'menengah') {
+  const high = (PGEN_LEVEL_RANK[level] || 0) >= 2;
+  const n = [2, 3, 4, 5, 6].indexOf(Number(days)) === -1 ? 2 : (Number(days) > 4 && !high ? 4 : Number(days));
+  // Fase AI (T-2920, Template.md §8): 5 hari = Upper / Lower / Full, 6 hari = Push Pull Legs dua kali; Menengah ke atas saja.
+  if (n === 5) {
+    return [
+      { hari: 'Upper A', pola: ['dorong-h', 'tarik-v', 'dorong-v', 'tarik-h'] },
+      { hari: 'Lower A', pola: ['lutut', 'pinggul'] },
+      { hari: 'Full Body', pola: ['lutut', 'pinggul', 'dorong-h', 'tarik-h'] },
+      { hari: 'Upper B', pola: ['tarik-h', 'dorong-h', 'tarik-v', 'dorong-v'] },
+      { hari: 'Lower B', pola: ['pinggul', 'lutut'] },
+    ];
+  }
+  if (n === 6) {
+    return [
+      { hari: 'Push A', pola: ['dorong-h', 'dorong-v'] }, { hari: 'Pull A', pola: ['tarik-v', 'tarik-h'] }, { hari: 'Legs A', pola: ['lutut', 'pinggul'] },
+      { hari: 'Push B', pola: ['dorong-v', 'dorong-h'] }, { hari: 'Pull B', pola: ['tarik-h', 'tarik-v'] }, { hari: 'Legs B', pola: ['pinggul', 'lutut'] },
+    ];
+  }
+  if (n === 4 && high) {
     return [
       { hari: 'Upper A', pola: ['dorong-h', 'tarik-v', 'dorong-v', 'tarik-h'] },
       { hari: 'Lower A', pola: ['lutut', 'pinggul'] },
@@ -150,11 +169,11 @@ function _pgenDose_(ex, level, goal, light, iso) {
   let reps;
   if (light) reps = PGEN.reps.ringan;
   else if (iso || ex.pola === 'isolasi') reps = [ex.repMin || PGEN.reps.isolasi[0], ex.repMax || PGEN.reps.isolasi[1]];
-  else if (goal === 'kekuatan' && level !== 'pemula-banget') reps = PGEN.reps.kekuatan;
+  else if (goal === 'kekuatan' && level !== 'pemula-banget') reps = level === 'lanjutan' ? PGEN.reps.kekuatanLanjutan : PGEN.reps.kekuatan;
   else reps = PGEN.reps.compound[level] || PGEN.reps.compound['pemula-banget'];
-  const strong = reps === PGEN.reps.kekuatan;
+  const strong = reps === PGEN.reps.kekuatan || reps === PGEN.reps.kekuatanLanjutan;
   const rest = iso || ex.pola === 'isolasi' ? PGEN.rest.isolasi : (strong ? PGEN.rest.kekuatan : PGEN.rest.compound);
-  const rir = light ? PGEN.rir.ringan : PGEN.rir[level] || PGEN.rir['pemula-banget'];
+  const rir = light ? PGEN.rir.ringan : ((iso || ex.pola === 'isolasi') && PGEN.rirIso[level]) || PGEN.rir[level] || PGEN.rir['pemula-banget'];
   return { repMin: reps[0], repMax: reps[1], rest: rest, rir: rir };
 }
 
@@ -300,6 +319,7 @@ function _pgenReview_(daysSinceBlockStart, daysSinceLastLog, weeks, targets, upp
   const reached = ms.length > 0 && ms.every(function(m) { return avg(m) >= (targets[m] || 0) - 0.01; });
   if (!reached) return 'repeat';
   const atTop = ms.every(function(m) { return avg(m) >= upper - 0.01; });
-  if (atTop && loadUpWithFormOk && !light && level !== 'menengah') return 'level-up';
+  // Fase AI (T-2921): 'level-up' hanya tanda untuk _levelCheck_ (saran); level tidak pernah berubah sendiri.
+  if (atTop && loadUpWithFormOk && !light && level !== 'lanjutan') return 'level-up';
   return 'next-block';
 }

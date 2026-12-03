@@ -24,7 +24,7 @@ var LOCK_FN = {
   getMyNutrition: 'makan', saveMyNutritionProfile: 'makan', setMyMenuStyle: 'makan', getMyShopping: 'makan', swapMyMenuItem: 'makan',
   swapMyMenuMeal: 'makan', logMyFood: 'makan', deleteMyFood: 'makan', getMyFoodLog: 'makan', copyMyFoodYesterday: 'makan', getMyMealToday: 'makan',
   logMyWorkout: 'latihan', getMyWorkout: 'latihan', getMyProgram: 'latihan', logMyProgramDay: 'latihan', saveMyRoutine: 'latihan',
-  deleteMyRoutine: 'latihan', copyRoutineToMine: 'latihan', getMyProgramProfile: 'latihan', saveMyProgramProfile: 'latihan',
+  deleteMyRoutine: 'latihan', copyRoutineToMine: 'latihan', getMyProgramProfile: 'latihan', saveMyProgramProfile: 'latihan', answerLevelSuggestion: 'latihan', saveMyLevelTest: 'latihan',
   acceptAutoProgram: 'latihan', setMyProgramAuto: 'latihan', swapMyProgramExercise: 'latihan',
   uploadMyProgressPhoto: 'progres', getMyProgressPhoto: 'progres', deleteMyProgressPhoto: 'progres', getMyShareData: 'progres', getMyReport: 'progres',
   clientBookSchedule: 'booking', clientRescheduleSchedule: 'booking', clientBookRecurring: 'booking',

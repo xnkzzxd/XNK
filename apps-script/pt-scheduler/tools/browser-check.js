@@ -3066,6 +3066,7 @@ async function contrastReport(page) {
     await page.click('#pg-onb-next');
     await page.click('#pg-profile-body button:has-text("Bentuk otot")');
     await page.click('#pg-onb-next');
+    check(!(await page.textContent('#pg-profile-body')).includes('5 hari'), 'program otomatis: 5–6 days are offered only from Menengah up');
     await page.click('#pg-profile-body button:has-text("2 hari")');
     await page.click('#pg-profile-body button:has-text("45 mnt")');
     await page.click('#pg-onb-next');
@@ -3080,6 +3081,19 @@ async function contrastReport(page) {
     await page.waitForTimeout(1200);
     check((await page.textContent('#pub-autoprog')).includes('blok 1') && (await page.textContent('#pub-program-wrap')).includes('Full Body A') && (await page.textContent('#pub-program-wrap')).includes('Hari A'), 'program otomatis: accepting builds Full Body days and keeps the coach days as own routines');
     await shot(page, 'portal-mobile-autoprog');
+    // Fase AI (T-2921): a level suggestion waits for the client (never automatic); Terima sets the level and rebuilds.
+    {
+      const mid = await page.evaluate(() => window.publicLoggedMember && window.publicLoggedMember.id);
+      const mr = env.sheet('MemberData').rows.find(r => String(r[0]).trim() === mid);
+      while (mr.length < 51) mr.push('');
+      mr[50] = JSON.stringify({ dir: 'naik', from: 'pemula-banget', to: 'pemula', why: 'Weekly sets at the top of your range.', status: 'baru', at: '2026-10-01' });
+      await page.evaluate(() => { const g = window.myProgramGen; g.lv = Object.assign({}, g.lv, { saran: { dir: 'naik', from: 'pemula-banget', to: 'pemula', why: 'Weekly sets at the top of your range.' } }); window.navigate('public-program'); });
+      await page.waitForTimeout(500);
+      check((await page.textContent('#pub-autoprog')).includes('Saran level') && (await page.textContent('#pub-autoprog')).includes('Pemula banget → Pemula'), 'level suggestion: the portal card shows the suggestion with Terima / Nanti');
+      await page.click('#pub-autoprog .pg-saran button:has-text("Terima")');
+      await page.waitForTimeout(1200);
+      check(String(env.sheet('MemberData').rows.find(r => String(r[0]).trim() === mid)[32]) === 'pemula' && !(await page.textContent('#pub-autoprog')).includes('Saran level'), 'level suggestion: Terima sets the level and the card goes away');
+    }
     // Animasi gerakan sendiri (T-1611): gerakan gym → pola, figur tergambar di dalam kotak, bergerak hanya dengan transform.
     {
       await page.evaluate(() => window.rigEnsure());
