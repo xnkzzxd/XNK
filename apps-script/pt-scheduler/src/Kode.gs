@@ -6640,7 +6640,10 @@ const FITNESS_TESTS = [
   { id: 'plank', label: 'Plank', unit: 'detik', better: 'higher', min: 0, max: 3600 },
   { id: 'squat', label: 'Squat', unit: 'kali / 1 menit', better: 'higher', min: 0, max: 300 },
   { id: 'sit-reach', label: 'Sit and reach', unit: 'cm', better: 'higher', min: -40, max: 80 },
-  { id: 'nadi-istirahat', label: 'Detak jantung istirahat', unit: 'bpm', better: 'lower', min: 30, max: 220 }
+  { id: 'nadi-istirahat', label: 'Detak jantung istirahat', unit: 'bpm', better: 'lower', min: 30, max: 220 },
+  // Fase AI (T-2921b, docs/gerakan/Level.md §3): tes level. Hasil level sendiri (id 'level') dan cek angkat tidak tampil di sini.
+  { id: 'pushup-max', label: 'Push-up maksimal', unit: 'kali', better: 'higher', min: 0, max: 300 },
+  { id: 'kursi-30', label: 'Duduk-berdiri 30 detik', unit: 'kali', better: 'higher', min: 0, max: 80 }
 ];
 const HEALTH_QUESTIONS = [
   'Pernah dikatakan dokter bahwa jantungmu bermasalah, dan sebaiknya berolahraga hanya dengan pengawasan?',
@@ -6684,11 +6687,10 @@ function _latestRowFor_(sheetName, memberId) {
 }
 
 function _fitnessByMember_(memberId) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('FitnessTests');
   const out = {};
   FITNESS_TESTS.forEach(function(t) { out[t.id] = []; });
-  if (!sheet) return out;
-  sheet.getDataRange().getValues().slice(1).forEach(function(r) {
+  // Satu bacaan per bundle (_sheetRowsMemo_), dipakai bersama bagian level latihan (Fase AI).
+  _sheetRowsMemo_('FitnessTests').forEach(function(r) {
     if (String(r[1]).trim() !== memberId || !out[String(r[3])]) return;
     out[String(r[3])].push({ id: String(r[0]), tanggal: _isoDateCell_(r[2]), nilai: Number(r[4]) });
   });

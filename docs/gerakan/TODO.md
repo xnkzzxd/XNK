@@ -20,10 +20,10 @@ Plan: [PRD.md](PRD.md) (what), [Design.md](Design.md) (how). Build order (owner)
 - [x] T-2963 Buat (exercise search): main muscle prefilled from the closest library exercise as the name is typed, editable; stored as the row's target (server keeps a chosen muscle).
 
 ## Release 3 — levels and entry test
-- [ ] T-2920 Level `lanjutan` everywhere levels are listed.
-- [ ] T-2921 Level suggestion `_levelCheck_` (never changes by itself).
-- [ ] T-2921b Entry test (push-up max, 30-s chair stand, plank, lift check): `_levelFromTest_`, sets the level; coach result wins.
-- [ ] T-2922 Special groups as flags: lansia, remaja, hamil, rumahan.
+- [x] T-2920 Level `lanjutan` everywhere levels are listed (PGEN volume 14–20, reps, RIR, splits 5 = Upper/Lower/Full and 6 = PPL ×2; wizard, catalog, hub, sign-up "Lanjutan"). 5–6 days only from Menengah (`PG_DAYS_HIGH_MIN`).
+- [x] T-2921 Level suggestion `_levelCheck_` (`src/LevelLatihan.gs`, pure; checked at the 04:00 review, stored in MemberData column 51 `Saran Level`, hub events `saran-naik` / `saran-turun`); never changes by itself: client `answerLevelSuggestion`, coach `decideLevelSuggestion`; card with Terima / Nanti in the portal and on the panel Program section.
+- [x] T-2921b Entry test server (push-up max, 30-s chair stand, plank, lift check): `_levelFromTest_` (median, ≥ 2 items, lift check never alone, caps for training age, 60+ and light mode), `saveMyLevelTest` / `saveLevelTest` write `FitnessTests` and set the level; a coach result within 183 days wins. UI is T-2941b.
+- [x] T-2922 Special groups as flags: `rumahan` (client or coach) and `lansia` (coach, 60–65) stored in MemberData column 50 `Flag Latihan`; `remaja`, `hamil`, `lansia` 65+ come from age / nutrition tags (`_lvFlags_`). Their effect on the program comes with the templates (Release 4).
 
 ## Release 4 / 5 — templates
 - [ ] T-2930 `src/TemplateXnk.gs` + generated `src/TemplateData.gs`; admin list / apply / copy; Jelajahi part (off by default).

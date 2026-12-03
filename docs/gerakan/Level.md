@@ -10,7 +10,9 @@ Owner decision (2026-12-03): the client picks the level, the app suggests a chan
 | `pemula-banget` | < 3 months of resistance training, or back after ≥ 6 months off | 6–8 | 2–3 | 8–12 | 10–15 | 2–3 | [A], [B], [D], [H] (as today) |
 | `pemula` | 3–12 months | 8–12 | 2–4 | 6–12 | 10–20 | 1–3 | [A], [L], [D] (as today) |
 | `menengah` | 1–3 years of consistent training | 12–20 | 3–5 | 6–12 (strength goal 3–6) | 10–20 | 0–2 on isolation, 1–2 on compounds | [R], [L], [Y], [Z] (as today) |
-| **`lanjutan`** (new) | > 3 years consistent, and passes the level rules below | 14–20 | 4–6 | 4–12 (strength goal 1–5 on main lifts) | 10–20 | 0–1 on isolation, 1–2 on compounds | [R], [L], [AD], [Y], [Z], [X], [AE] |
+| **`lanjutan`** (new) | > 3 years consistent, and passes the level rules below | 14–20 | 4–6 | 4–12 (strength goal 1–5 on main lifts; the generator uses 3–5, see note) | 10–20 | 0–1 on isolation, 1–2 on compounds | [R], [L], [AD], [Y], [Z], [X], [AE] |
+
+Note (Release 3, T-2920): `PGEN.reps.kekuatanLanjutan` is 3–5, not 1–5. Sets of 1–2 reps need a spotter and a coach watching; the auto program is used alone, so its floor stays at 3. A coach can still write 1–2 rep sets by hand.
 
 Notes:
 - **Training-age borders** (3 months, 1 year, 3 years) are owner choices. ACSM [A] defines novice / intermediate / advanced only in words: untrained, about 6 months consistent, years of experience.

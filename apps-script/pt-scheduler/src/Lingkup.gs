@@ -64,6 +64,8 @@ const COACH_FNS = {
   applyProgramTemplate: ['m', 'x'],
   regenerateProgram: ['m'],
   setClientProgramAuto: ['m', 'x'],
+  decideLevelSuggestion: ['m', 'x'],
+  saveLevelTest: ['m', 'x'],
   getProgramGenPreview: ['m'],
   setFormOk: ['m', 'x', 'x'],
   getProgramTemplates: [],

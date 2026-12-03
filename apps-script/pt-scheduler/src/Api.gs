@@ -29,7 +29,7 @@ function _apiTable_() {
     hubSiteUrl: hubSiteUrl,
     hubReadonly: hubReadonly,
     hubPlan: hubPlan,
-    // admin: admin token (153)
+    // admin: admin token (155)
     checkAdminSession: checkAdminSession,
     changeAdminPin: changeAdminPin,
     getAdminBootstrap: getAdminBootstrap,
@@ -76,6 +76,8 @@ function _apiTable_() {
     regenerateProgram: regenerateProgram,
     setClientProgramAuto: setClientProgramAuto,
     setFormOk: setFormOk,
+    decideLevelSuggestion: decideLevelSuggestion,
+    saveLevelTest: saveLevelTest,
     getProgramTemplates: getProgramTemplates,
     saveProgramTemplate: saveProgramTemplate,
     deleteProgramTemplate: deleteProgramTemplate,
@@ -183,7 +185,7 @@ function _apiTable_() {
     uploadFinanceProof: uploadFinanceProof,
     getFinanceProof: getFinanceProof,
     exportFinanceCsv: exportFinanceCsv,
-    // member: member token (67)
+    // member: member token (69)
     getMemberProfile: getMemberProfile,
     getMemberSessions: getMemberSessions,
     getMyPushStatus: getMyPushStatus,
@@ -218,6 +220,8 @@ function _apiTable_() {
     acceptAutoProgram: acceptAutoProgram,
     setMyProgramAuto: setMyProgramAuto,
     swapMyProgramExercise: swapMyProgramExercise,
+    answerLevelSuggestion: answerLevelSuggestion,
+    saveMyLevelTest: saveMyLevelTest,
     saveMyRoutine: saveMyRoutine,
     deleteMyRoutine: deleteMyRoutine,
     copyRoutineToMine: copyRoutineToMine,
@@ -284,6 +288,8 @@ function _apiWrites_() {
     regenerateProgram: 1,
     setClientProgramAuto: 1,
     setFormOk: 1,
+    decideLevelSuggestion: 1,
+    saveLevelTest: 1,
     saveProgramTemplate: 1,
     deleteProgramTemplate: 1,
     applyProgramTemplate: 1,
@@ -362,6 +368,8 @@ function _apiWrites_() {
     acceptAutoProgram: 1,
     setMyProgramAuto: 1,
     swapMyProgramExercise: 1,
+    answerLevelSuggestion: 1,
+    saveMyLevelTest: 1,
     saveMyRoutine: 1,
     deleteMyRoutine: 1,
     copyRoutineToMine: 1,

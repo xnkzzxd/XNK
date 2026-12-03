@@ -362,6 +362,9 @@ Tab **Latihan** klien punya dua bagian: **Latihan** dan **Makan**. Di Makan klie
 - **Nama gerakan sendiri dapat otot**: nama yang diketik coach atau klien dicocokkan dengan pustaka (salah ketik, kata Indonesia, urutan kata, alat). Yang **yakin** langsung digabung dengan riwayat gerakan pustaka; yang **mirip** langsung dapat ototnya tanpa digabung. Pengaturan → Latihan & Alat → **Perlu dipastikan**: tombol **Terima** per nama, atau **Terima semua yang yakin**.
 - **Gerakan baru** (Buat di pencarian gerakan): otot utama terisi dari gerakan yang paling mirip, bisa diubah.
 - **Katalog alat**: otot pendukung beberapa gerakan disamakan dengan sumbernya (Bent Over Row, Lateral Raise, Pull Up), Seated Leg Curl pindah ke level pemula banget, dan usulan baru (Face Pull, Rear Delt Fly, Reverse Lunge, Bulgarian Split Squat, Pallof Press, Plank, Rowing Machine, Elliptical) ditambahkan **dalam keadaan mati**. Isian yang sudah Anda ubah tidak ditimpa.
+- **Level Lanjutan** (lebih dari 3 tahun rutin): 14–20 set per otot per minggu, 4–6 hari. **5–6 hari latihan hanya untuk Menengah ke atas**.
+- **Saran level**: tiap pagi (bersama tinjauan program otomatis) aplikasi bisa menyarankan naik level (set di batas atas selama satu blok, beban naik dengan form rapi, latihan 6 dari 8 minggu) atau turun (26 minggu tanpa latihan, atau form sering "ragu"). Level **tidak pernah berubah sendiri**: klien atau coach menekan **Terima** atau **Nanti** di kartu program. Coach melihatnya juga di Beranda Coach.
+- **Tes level** (server sudah siap, tampilan menyusul): push-up maksimal, berdiri dari kursi 30 detik, plank, dan cek angkat beban. Hasil coach menang atas hasil klien selama 6 bulan.
 - Mengubah gerakan XNK atau kata cari: edit `tools/exercise-extra.json` / `tools/exercise-alias-id.json`, lalu jalankan `node apps-script/pt-scheduler/tools/exercise-names.js`.
 
 ## Notifikasi di HP dan komputer (Web Push, Fase Z)
