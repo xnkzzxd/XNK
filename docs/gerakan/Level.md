@@ -82,7 +82,11 @@ Women's lift bands = 0.7 × the above (owner).
 | `hamil` | Gizi tag `hamil` | Light mode + pregnancy rules (talk test, no long supine work after trimester 1, no fall or impact risk). Banner "konsultasikan dengan dokter / bidan". | [U] ⚠, [AU] ⚠ |
 | `rumahan` | The client picks "di rumah" | Bodyweight / band template variants; bands count as load [AJ] | [AJ] |
 
-## 5. To check before code
-- [ ] Owner: approve the training-age borders (§1), the push-up / plank / chair-stand borders (§3a) and the lift-check table (§3c), or give other numbers.
-- [ ] Owner or coach: copy the Rikli & Jones 60+ chair-stand table [AX] into §3b.
-- [ ] Owner or midwife: check the pregnancy details in [U] / [AU] before the `hamil` template.
+## 5. Owner decisions (2026-12-03)
+- [x] Training-age borders 3 months / 1 year / 3 years (§1).
+- [x] Push-up, chair-stand and plank bands as written (§3a).
+- [x] Lift-check table as written, women 0.7 × (§3c).
+- [x] Level-down suggestion after 26 weeks without logged training (§2).
+- [x] Ages 60+: chair-stand score capped at 1 (Beginner) until the Rikli & Jones table is copied into §3b.
+- [x] Pregnancy: the `hamil` template is shown now with the doctor / midwife banner (see Template.md §8).
+- [ ] Owner or coach: copy the Rikli & Jones 60+ chair-stand table [AX] into §3b (lifts the cap).

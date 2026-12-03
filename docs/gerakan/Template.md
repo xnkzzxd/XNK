@@ -487,7 +487,7 @@ Weekly sets (dumbbell, fractional / direct): quads 9/9, glutes 12.5/6, hamstring
 #### 30. Pregnancy 2-Day — Light `preg2`
 Starter (pemula-banget) · fitness · 2 days · flags: hamil · sources [U][AU]
 
-⚠ Owner / midwife check first. Talk test, no long lying on the back after the first trimester (seated or incline presses only), no fall or impact risk [U][AU]. Hip thrust, RDL and dead bug are already blocked for "hamil" in the catalog.
+Shown with the "konsultasikan dengan dokter / bidan" banner (owner, 2026-12-03). Talk test, no long lying on the back after the first trimester (seated or incline presses only), no fall or impact risk [U][AU]. Hip thrust, RDL and dead bug are already blocked for "hamil" in the catalog.
 
 | Day | Slots (sets; cardio = minutes) | Full gym example |
 |---|---|---|
@@ -535,7 +535,12 @@ These have no library entry today. T-2911 adds them as `x…` items (muscle map 
 
 **Catalog additions** (seed rows, **off by default**, rule 5): the owner's gym cannot fill rear-delt, lunge, deadlift, Pallof and leg-curl slots at Starter level, and Starter has no vertical press (the shoulder press machine is off). Proposed rows: Face Pull (Cable), Rear Delt Fly (Machine) `0602`, Reverse Lunge (Dumbbell) `0381`, Bulgarian Split Squat (Dumbbell), Pallof Press (Cable), Plank, Rowing Machine, Elliptical `2141`; and Seated Leg Curl at `pemula-banget` (owner decides).
 
-## 8. To check before code
-- [ ] Owner: the template list and titles, the pull ≥ 0.85 × push rule, the interval block (3 min easy + 6 × 1 min / 1 min), 5- and 6-day options in the wizard, and the catalog additions.
-- [ ] Owner or midwife: the Pregnancy template, together with Level.md §5 ([U], [AU]).
+## 8. Owner decisions (2026-12-03)
+- [x] All 30 templates and their English titles approved.
+- [x] Pull sets ≥ 0.85 × push sets.
+- [x] Interval block: 15 min = 3 min easy + 6 × (1 min hard, 1 min easy).
+- [x] The wizard offers 5 and 6 days to Intermediate and Advanced clients only (`PG_DAYS` per level, T-2931); Starter and Beginner keep 2–4.
+- [x] Catalog additions from §7 join the seed **switched off**; the coach turns on what the gym has.
+- [x] Seated Leg Curl (Machine) moves to `pemula-banget`, so Starter templates train hamstrings directly.
+- [x] Pregnancy template is **built and shown now**, with the "konsultasikan dengan dokter / bidan" banner, light mode and the rules in its note. A midwife check of [U] / [AU] stays welcome but does not block it.
 - [ ] Owner or coach: the NSCA older-adult numbers [AQ] before any change to the older-adult templates.
