@@ -496,11 +496,14 @@
   // Data statis dari GitHub Pages (exercises/exercises.min.json), dimuat malas saat dicari, bukan lewat Apps Script.
   // Satu lembar cari untuk editor program / rutinitas (kembali ke lembar program) dan mode latihan. GIF di-hotlink (bukan disimpan)
   // untuk coach dan klien (keputusan pemilik, Fase O); kredit pustaka selalu tampil.
-  const EX_URL = 'https://xnk.my.id/exercises/exercises.min.json', EX_KEY = 'xnk_ex_lib_v4', EX_SHOW = 20, EX_RECENT = 'xnk_ex_recent';
+  const EX_URL = 'https://xnk.my.id/exercises/exercises.min.json', EX_KEY = 'xnk_ex_lib_v5', EX_SHOW = 20, EX_RECENT = 'xnk_ex_recent';
+  // Fase AI Rilis 2a: video + poster milik kita (exercises/media/<v>.mp4|jpg) dan langkah cara gerak (howto.min.json),
+  // dihitung dari alamat pustaka supaya hub (/_lib/exercises/) dan demo memakai salinannya sendiri.
+  const EX_MEDIA = EX_URL.replace(/[^/]+$/, 'media/'), EX_HOWTO = EX_URL.replace(/[^/]+$/, 'howto.min.json');
   let exLib = null;
   const exs = { onPick: null, ret: '', limit: EX_SHOW, extra: [], sel: [], hist: '', data: null, creating: false };
   const WK_EQUIP = { 'body weight': 'Berat badan', 'dumbbell': 'Dumbbell', 'cable': 'Kabel', 'barbell': 'Barbell', 'leverage machine': 'Mesin', 'band': 'Band', 'smith machine': 'Smith machine', 'kettlebell': 'Kettlebell',
-    'weighted': 'Beban tambahan', 'stability ball': 'Bola stabilitas', 'ez barbell': 'EZ bar', 'assisted': 'Dibantu', 'sled machine': 'Sled', 'medicine ball': 'Medicine ball', 'rope': 'Tali', 'roller': 'Roller', 'resistance band': 'Resistance band', 'olympic barbell': 'Barbell olimpiade', 'trap bar': 'Trap bar' };
+    'weighted': 'Beban tambahan', 'stability ball': 'Bola stabilitas', 'ez barbell': 'EZ bar', 'assisted': 'Dibantu', 'sled machine': 'Sled', 'medicine ball': 'Medicine ball', 'rope': 'Tali', 'roller': 'Roller', 'resistance band': 'Resistance band', 'olympic barbell': 'Barbell olimpiade', 'trap bar': 'Trap bar', 'suspension': 'Suspension (TRX)' };
   const exCap = s => { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); };
   // Fase U: nama tampilan ala Hevy dari pustaka (v2: `n` = nama, `r` = nama mentah). Baris lama di sheet tidak diubah;
   // gerakan yang punya Exercise ID tampil dengan nama pustaka saat pustaka sudah ada di perangkat.
@@ -518,7 +521,7 @@
     return d;
   }
   function exLibSync() {
-    if (!exLib) { try { ['xnk_ex_lib_v1', 'xnk_ex_lib_v2', 'xnk_ex_lib_v3'].forEach(function (k) { localStorage.removeItem(k); }); const c = localStorage.getItem(EX_KEY); if (c) exLib = exUnpack(JSON.parse(c)); } catch (e) {} }
+    if (!exLib) { try { ['xnk_ex_lib_v1', 'xnk_ex_lib_v2', 'xnk_ex_lib_v3', 'xnk_ex_lib_v4'].forEach(function (k) { localStorage.removeItem(k); }); const c = localStorage.getItem(EX_KEY); if (c) exLib = exUnpack(JSON.parse(c)); } catch (e) {} }
     return exLib;
   }
   /** Item pustaka (gerakan utama untuk duplikat) atau null bila pustaka belum ada di perangkat. */
@@ -612,7 +615,7 @@
     if (!exLib) { setHTML(box, html + '<p class="li-sub" style="padding:12px 0">Memuat pustaka gerakan…</p>'); return; }
     if (!exs.sorted) exs.sorted = exLib.items.filter(x => !x.h).sort((a, b) => a.n.localeCompare(b.n));
     const qw = q ? q.replace(/-/g, ' ').split(/\s+/).filter(Boolean) : [];   // tiap kata harus ada, urutan bebas ("pulldown cable")
-    let hits = exs.sorted.filter(x => (!part || x.b === part) && (!eq || x.q === eq) && (!qw.length || (function (hay) { return qw.every(function (w) { return hay.indexOf(w) !== -1; }); })((x.n + ' ' + (x.r || '') + ' ' + x.t + ' ' + x.q + ' ' + (x.a || '')).toLowerCase().replace(/-/g, ' '))));
+    let hits = exs.sorted.filter(x => (!part || x.b === part) && (!eq || x.q === eq) && (!qw.length || (function (hay) { return qw.every(function (w) { return hay.indexOf(w) !== -1; }); })((x.n + ' ' + (x.r || '') + ' ' + (x.o || '') + ' ' + (x.k || '') + ' ' + x.t + ' ' + x.q + ' ' + (x.a || '')).toLowerCase().replace(/-/g, ' '))));
     // Cari: nama yang diawali kata itu dulu, lalu yang memuatnya di nama, lalu sisanya (otot/alat); nama pendek dulu.
     if (q) { const rank = x => { const nl = x.n.toLowerCase(); return nl.indexOf(q) === 0 ? 0 : (nl.indexOf(q) !== -1 || String(x.r || '').indexOf(q) !== -1 ? 1 : 2); }; hits = hits.map(x => [rank(x), x]).sort((a, b) => a[0] - b[0] || a[1].n.length - b[1].n.length).map(p => p[1]); }
     html += '<p class="label exs-lbl">' + (q || part || eq ? hits.length + ' gerakan' : 'Semua gerakan (A–Z)') + '</p>' + (hits.slice(0, exs.limit).map(exsRowLib).join('') || '<p class="li-sub" style="padding:8px 0">Tidak ada gerakan yang cocok. Ketuk Buat untuk gerakan sendiri.</p>');
@@ -660,7 +663,7 @@
     let best = null, top = 0;
     exLib.items.forEach(function (x) {
       if (x.h) return;
-      const hay = (x.n + ' ' + (x.r || '') + ' ' + (x.a || '')).toLowerCase();
+      const hay = (x.n + ' ' + (x.r || '') + ' ' + (x.o || '') + ' ' + (x.k || '') + ' ' + (x.a || '')).toLowerCase();
       const hit = ws.filter(w => hay.indexOf(w) !== -1).length;
       const sc = hit / (ws.length + x.n.split(' ').length * 0.25);
       if (hit && sc > top) { top = sc; best = x; }

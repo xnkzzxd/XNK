@@ -1,0 +1,4 @@
+0074	Rack Pull	Hevy: upper_back	kita: deadlift [glutes,hamstrings,spine | quads,adductors,traps,forearms]
+0128	Battle Ropes	Hevy: cardio	kita: power [delts | ]
+1241	Bird Dog	Hevy: glutes	kita: anti-ext [abs | ]
+3541	Chest Supported Y Raise (Dumbbell)	Hevy: shoulders	kita: lain [upper back | ]

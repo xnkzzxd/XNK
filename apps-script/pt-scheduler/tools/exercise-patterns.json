@@ -933,6 +933,6 @@
     "levator scapulae": "neck",
     "cardiovascular system": "cardio"
   },
-  "ganti": {},
+  "ganti": {"1199":"olympic","1517":"olympic","1520":"olympic","1523":"olympic","1530":"olympic","1533":"olympic","1538":"olympic","1605":"triceps-ext","1762":"squat","2910":"carry","2976":"olympic","3469":"stretch","3869":"fly","4058":"leg-raise","4428":"lunge","4456":"leg-curl","4568":"rear-delt","4879":"stretch","4964":"olympic","4966":"olympic","5055":"skill","5194":"v-pull","5287":"olympic","6607":"hip-abd","7179":"v-pull","7251":"v-pull","8419":"hip-abd","9939":"bent-row","hvd3095577":"olympic","hv30f03bf0":"v-pull","hv10114":"front-raise","hv10344":"crunch","hv10777":"hip-thrust"},
   "fallback": "lain"
 }

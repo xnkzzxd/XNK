@@ -47,7 +47,7 @@ function backend() {
 
 // Seperti GitHub Pages: /nama diarahkan ke /nama/, alamat yang tidak ada menjawab 404.html.
 function serve(state) {
-  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json' };
+  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.png': 'image/png', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json' };
   const server = http.createServer((req, res) => {
     const files = state.files;   // T-2243: situs bisa diganti di tengah tes (ganti slug), seperti build hub baru yang tayang
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\//, '');

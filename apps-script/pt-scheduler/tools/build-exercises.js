@@ -5,7 +5,8 @@
 // `base + gif` for admin previews only.
 const fs = require('fs');
 const path = require('path');
-const { applyNames, enrich, pack } = require('./exercise-names');
+const names = require('./exercise-names');
+const pack = names.pack;
 
 const MEDIA_BASE = 'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/';
 
@@ -24,7 +25,8 @@ function slim(list) {
 
 function build(list) {
   // Fase U: `n` = nama tampilan ala Hevy, `r` = nama mentah dataset (untuk pencarian).
-  return { v: 4, base: MEDIA_BASE + 'videos/', credit: 'Exercises Dataset (MIT) · media © Gym visual', items: enrich(applyNames(slim(list))) };
+  // Rilis 2a: build() menambah gerakan XNK dan daftar Hevy (v5).
+  return names.build({ base: MEDIA_BASE + 'videos/', items: slim(list) });
 }
 
 if (require.main === module) {

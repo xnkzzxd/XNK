@@ -41,5 +41,9 @@ Plan: [PRD.md](PRD.md) (what), [Design.md](Design.md) (how). Build order (owner)
 - [x] T-2953 Coach: hub event "Menukar gerakan", client page Program section "Tukar dari klien" (bundle part `swaps`), **Kembalikan** (`undoClientSwap`), **Kunci gerakan ini** (`setExerciseSwapLock`).
 - [x] T-2954 UI: ⇄ in routine detail (own routines and auto programs), logger ⋯ **Ganti gerakan** (Hari ini saja / Seterusnya); part `30-tukar-gerakan.part`; browser-check "Tukar gerakan".
 
-## Release 2a — new library base (waits for Hevy's answer)
-- [ ] T-2905 `tools/build-library-v4.js`: free-exercise-db + wger (+ Hevy if allowed), every old ID stays valid, bracket names, GIF else photos.
+## Release 2a — Hevy-based library (built 2026-12-04; Hevy's permission, owner paid)
+- [x] T-2905 `tools/hevy-extract.js` → `tools/vendor/hevy/templates.json` (455 exercises, our columns only; no raw bundle in the repo).
+- [x] T-2906 `tools/hevy-media.js`: our own `exercises/media/<key>.mp4` (480 px) + `.jpg` poster; `--check` in tests.
+- [x] T-2907 `tools/exercise-hevy.js` merged by `exercise-names.js`: Hevy titles on matching IDs, new items (4-digit Gym visual IDs and `hv…`), old same-name items and 5 XNK items become hidden duplicates, muscles stay from our pattern table, steps in `exercises/howto.min.json`; library v5.
+- [x] T-2908 App: poster thumbnails, video in the exercise sheet (on screen only, reduced-motion play button), steps loaded on open; worker caches posters (not video); hub copies media to `/_lib/exercises/media/`.
+- [x] T-2909 Tests (`exercise-library-v5.test.js`) and docs.

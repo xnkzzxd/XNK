@@ -208,14 +208,35 @@ function pack(d) {
 if (require.main === module) {
   const file = process.argv[2] || path.join(__dirname, '..', '..', '..', 'exercises', 'exercises.min.json');
   const d = JSON.parse(fs.readFileSync(file, 'utf8'));
-  d.v = 4;
-  d.items = enrich(applyNames(d.items.filter(function (x) { return !/^x\d/.test(String(x.id)); })));
+  build(d);
   fs.writeFileSync(file, JSON.stringify(pack(d)));
+  const how = path.join(path.dirname(file), 'howto.min.json');
+  fs.writeFileSync(how, JSON.stringify(require('./exercise-hevy').howto(d.items)));
+  console.log('steps → ' + how + ' (' + fs.statSync(how).size + ' bytes)');
   console.log(d.items.length + ' names → ' + file + ' (' + fs.statSync(file).size + ' bytes)');
   const gs = path.join(__dirname, '..', 'src', 'LatihanData.gs');
   fs.writeFileSync(gs, serverData(d.items));
   console.log('server index → ' + gs + ' (' + fs.statSync(gs).size + ' bytes)');
 }
+/** Fase AI Rilis 2a: dari pustaka (baru dibaca atau dataset) ke v5. Hanya item dataset (punya GIF `g`) yang dibawa;
+ *  gerakan XNK dan item Hevy dibuat ulang tiap kali, jadi perintah ini bisa diulang. */
+function build(d) {
+  const HEVY = require('./exercise-hevy');
+  const base = d.items.filter(function (x) { return x.g; }).map(function (x) {
+    const y = Object.assign({}, x); delete y.o; delete y.v; delete y.k; delete y.m; delete y.a; delete y.p; return y;
+  });
+  const res = HEVY.merge(enrich(applyNames(base)));
+  d.v = 5;
+  delete d.vbase; // aplikasi menghitung alamat media dari alamat pustaka (hub: /_lib/exercises/media/)
+  d.credit = 'Exercises Dataset (MIT) · media © Gym visual';
+  d.items = res.items;
+  if (require.main === module) {
+    fs.writeFileSync(path.join(__dirname, 'vendor', 'hevy', 'muscle-diff.txt'), res.report.diff.join('\n') + '\n');
+    console.log('Hevy: ' + res.report.matched + ' cocok, ' + res.report.added + ' baru, ' + res.report.superseded.length + ' item lama jadi duplikat');
+  }
+  return d;
+}
+
 /** Isi src/LatihanData.gs: daftar ringkas pustaka untuk server (cocokkan nama gerakan manual, otot). */
 function serverData(items) {
   const rows = items.map(function (x) { const m = x.m || [[], []]; return [x.id, x.n, x.r, x.b, x.t, x.h || '', x.p || '', m[0].join(','), m[1].join(','), x.a || '', x.q || '']; });
@@ -225,4 +246,4 @@ function serverData(items) {
     'const EX_LIB_ = ' + JSON.stringify(rows) + ';\n';
 }
 
-module.exports = { displayName, applyNames, enrich, pack, shorten, serverData, EQUIP_LABEL, DUPES, MEDIA };
+module.exports = { displayName, applyNames, enrich, pack, build, shorten, serverData, EQUIP_LABEL, DUPES, MEDIA };
