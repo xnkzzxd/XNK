@@ -268,3 +268,63 @@ test('sesi besok: a coach already named "Coach Vinna" is not doubled', () => {
   const msgs = env.callRaw('_pushPlanMessages_', new Date('2026-09-30T12:00:00Z')).filter(m => m.kind === 'sesi-besok' && m.target === 'm:PT-A');
   assert.equal(msgs[0].body, 'Kak Ani, besok jam 06:00 bersama Coach Vinna.');
 });
+
+// GitHub starts the '*/5' schedule only every few hours, so Apps Script wakes the workflow itself (runPushTick).
+const wib = h => new Date(Date.UTC(2026, 10, 28, h, 30) - 7 * 3600000);   // h:30 WIB
+const kicks = env => env.fetches.filter(f => /api\.github\.com\/repos\/xnkzzxd\/xnk\/dispatches/.test(f.url)).length;
+const queueOne = env => {
+  const s = env.sheet('PushOutbox') || (env.call('_pushOutSheet_'), env.sheet('PushOutbox'));
+  s.rows.push(['PO-t', 'pr|x|S-1', Date.now(), 'S-1', 'pr', 'PR', 'Isi', '/', 'baru', 0, 0]);
+};
+
+test('runPushTick: nothing without push or a GitHub token, and nothing at night', () => {
+  const plain = seededEnv();
+  assert.equal(plain.call('_pushTickRun_', wib(12)).skipped, 'nonaktif');
+  const { env } = setup();
+  assert.equal(env.call('_pushTickRun_', wib(12)).skipped, 'tanpa-token');
+  env.props.PUSH_GH_TOKEN = 'ghp_test';
+  queueOne(env);
+  assert.equal(env.call('_pushTickRun_', wib(2)).skipped, 'malam');
+  assert.equal(kicks(env), 0);
+});
+
+test('runPushTick: wakes the workflow only when a row is ready to send', () => {
+  const { env } = setup();
+  env.props.PUSH_GH_TOKEN = 'ghp_test';
+  const empty = env.call('_pushTickRun_', wib(12));
+  assert.equal(empty.ready, 0); assert.equal(empty.kicked, false); assert.equal(kicks(env), 0);
+  queueOne(env);
+  const r = env.call('_pushTickRun_', wib(12));
+  assert.equal(r.ready, 1); assert.equal(r.kicked, true); assert.equal(kicks(env), 1);
+  // a sent, failed or stale row does not count
+  const row = env.sheet('PushOutbox').rows.find(x => x[0] === 'PO-t');
+  row[8] = 'terkirim';
+  assert.equal(env.call('_pushReadyCount_', Date.now()), 0);
+  row[8] = 'baru'; row[2] = Date.now() - 7 * 3600000;
+  assert.equal(env.call('_pushReadyCount_', Date.now()), 0);
+});
+
+test('pushRelayPull installs one runPushTick trigger once a GitHub token exists; setupPushTrigger is owner-only', () => {
+  const { env } = setup();
+  env.call('pushRelayPull', SECRET);
+  assert.equal(env.triggers.filter(t => t.getHandlerFunction() === 'runPushTick').length, 0, 'no token, no trigger');
+  env.props.PUSH_GH_TOKEN = 'ghp_test';
+  env.cache && env.cache.clear && env.cache.clear();
+  env.call('_pushEnsureTrigger_');
+  env.call('_pushEnsureTrigger_');
+  assert.equal(env.triggers.filter(t => t.getHandlerFunction() === 'runPushTick').length, 1);
+});
+
+test('PUSH_GH_TOKEN can come from the Drive config file; a malformed one is skipped', () => {
+  const { createEnv } = require('./harness');
+  const env = createEnv();
+  env.driveFiles.push({ name: 'xnk-pt-config.json', owner: 'owner@example.com', trashed: false, content: JSON.stringify({ PUSH_GH_TOKEN: 'not-a-token' }) });
+  env.call('doGet', { parameter: {} });
+  assert.equal(env.props.PUSH_GH_TOKEN, undefined);
+  const good = 'github_pat_' + 'A1'.repeat(20);
+  const env2 = createEnv();
+  env2.driveFiles.push({ name: 'xnk-pt-config.json', owner: 'owner@example.com', trashed: false, content: JSON.stringify({ PUSH_GH_TOKEN: good }) });
+  env2.call('doGet', { parameter: {} });
+  assert.equal(env2.props.PUSH_GH_TOKEN, good);
+  assert.ok(!env2.logs.some(l => l.includes(good)), 'never logged');
+});

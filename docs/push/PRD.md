@@ -34,5 +34,5 @@
 - iPhone di Safari biasa (tanpa Layar Utama): Apple tidak mengizinkan.
 
 ## Batas yang diketahui
-- Jadwal GitHub (`cron`) paling cepat 5 menit dan sering telat 5–20 menit; pesan sesi dan makan tidak terlalu peka. Perpanjangan seketika bila `PUSH_GH_TOKEN` dipasang (lihat [Setup.md](Setup.md)).
+- Jadwal GitHub (`cron`) di atas kertas 5 menit, kenyataannya tiap 4–9 jam. Karena itu `runPushTick` (Apps Script, tiap 10 menit) membangunkan workflow lewat `repository_dispatch` bila ada pesan siap kirim; perlu `PUSH_GH_TOKEN` (lihat [Setup.md](Setup.md)). Cron tetap ada sebagai cadangan.
 - GitHub menonaktifkan workflow terjadwal setelah 60 hari tanpa aktivitas repo; commit apa pun mengaktifkannya lagi.
