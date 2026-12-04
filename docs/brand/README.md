@@ -164,12 +164,15 @@ Dipakai untuk tiga hal: **brief desainer**, **konten media sosial**, dan **menju
 
 ### Arsitektur brand
 
-Satu brand, satu aturan nama: **XNK + nama produk dalam bahasa Inggris**.
+Satu aturan nama: **XNK + nama produk dalam bahasa Inggris**. Tampilannya ada **dua brand yang dibedakan** (keputusan pemilik, 4 Desember 2026):
 
-- **XNK Personal Training**: inti, coaching di Wellness Gym.
-- **XNK Coach**: aplikasi untuk coach lain.
-- **XNK Gym OS**: sistem untuk pemilik gym.
-- **XNK Production**: video, situs, dan sistem untuk bisnis; juga membuat konten XNK sendiri.
+| Brand | Mencakup | Tampilan | Tagline |
+| --- | --- | --- | --- |
+| **XNK** (dipimpin **XNK Production**) | XNK Production (video, situs, dan sistem untuk bisnis; juga konten XNK sendiri), XNK Personal Training (coaching di Wellness Gym) | hitam-putih, **Anton + Inter**, merah hanya untuk peringatan (§11) | **MADE TO MOVE.** / Dibuat untuk bergerak. |
+| **XNK Coach** | aplikasi untuk coach lain, situs xnk.web.id | hitam + **merah #D91F26 sebagai aksen**, **Inter Tight + JetBrains Mono** (§11b) | **Anda melatih. Sisanya beres.** |
+
+- **XNK Gym OS** (sistem untuk pemilik gym) belum punya tampilan sendiri; di situs XNK Production kartunya tetap memakai warnanya sendiri sampai pemilik memutuskan.
+- Logo X yang sama dipakai keduanya (putih di atas hitam atau hitam di atas kertas).
 
 Aplikasi klien adalah bagian dari layanan, bukan brand terpisah. Coach yang memakai XNK Coach tetap memakai mereknya sendiri, ditambah baris "Didukung XNK".
 
@@ -251,6 +254,8 @@ Satu slide, satu pesan: satu kata kunci Inggris dan satu kalimat Indonesia. Klai
 
 ## 11. Warna, huruf, dan gaya visual
 
+Bagian ini untuk brand **XNK** (XNK Production dan personal training). XNK Coach punya tampilan sendiri di §11b.
+
 **Warna**: hitam dan putih, sama seperti aplikasi XNK (tema monokrom, terang dan gelap). Porsinya 60 / 30 / 8 / 2.
 
 | Peran | Warna | Porsi |
@@ -261,7 +266,7 @@ Satu slide, satu pesan: satu kata kunci Inggris dan satu kalimat Indonesia. Klai
 | Sinyal (hanya peringatan) | `#C4261B` | ≤ 2% |
 | Aksen klien | pilihan klien, hanya di dalam aplikasi | bukan warna brand |
 
-**Merah menandai masalah, bukan janji.** Logo tidak pernah memakai warna.
+**Merah menandai masalah, bukan janji** (di brand XNK). Logo tidak pernah memakai warna.
 
 **Huruf**: Anton hanya untuk kata kunci bahasa Inggris dan angka; kalimat bahasa Indonesia selalu Inter.
 
@@ -282,6 +287,23 @@ Satu slide, satu pesan: satu kata kunci Inggris dan satu kalimat Indonesia. Klai
 - **BIG NUMBER**: angka asli dari aplikasi, dengan izin klien, jadi gambar utama.
 
 **Foto**: nyata, tenang, setinggi mata. Hitam-putih dengan kontras sedang; makanan boleh warna asli yang pucat. Teks di atas foto selalu di pita hitam. Contoh: coach dan klien sejajar melihat layar HP; tangan mencentang set di HP; arsip latihan silat; klien beragam usia dan bentuk badan (dengan izin); makanan rumahan dari atas; XNK Production merekam sesi. **Bukan**: pamer otot, before-after tanpa baju, wajah kesakitan, timbangan close-up, model stok, neon.
+
+## 11b. XNK Coach: tampilan sendiri
+
+XNK Coach adalah brand produk dengan tampilan sendiri, seperti yang dipakai di [xnk.web.id](https://xnk.web.id) sekarang. Pemilik memilih tetap memakainya (4 Desember 2026) setelah melihat versi hitam-putih.
+
+| Peran | Nilai |
+| --- | --- |
+| Dasar | hitam `#0B0B0B` (pita, bagian gelap), kertas `#FAFAF9` |
+| **Aksen** | **merah `#D91F26`** untuk sorotan janji ("Sisanya beres.", "Capek.", penutup), lencana "Disarankan", garis coret, bilah kemajuan; di bagian gelap `#FF4B52` |
+| Galat | `#C5221F` (di tema gelap `#FF8A80`) |
+| Huruf judul | **Inter Tight** 600–900 |
+| Huruf label | **JetBrains Mono** 500–700, huruf besar, berjarak |
+| Teks | huruf sistem |
+
+- Tagline: **Anda melatih. Sisanya beres.** Kalimat penutup: "Fokus melatih. Biar XNK Coach yang urus."
+- Sapaan ke coach: **"Anda"**, pendek dan yakin, tanpa kata heboh. Baris bahasa Inggris yang boleh dipakai: **BUILT BY A COACH, FOR COACHES.**
+- Huruf dari situs sendiri (OFL), tanpa Google Fonts; halaman depan tidak pernah menyebut Google atau spreadsheet.
 
 ## 12. Cara memakai nama dan logo
 
