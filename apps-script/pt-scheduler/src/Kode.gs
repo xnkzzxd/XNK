@@ -6640,7 +6640,10 @@ const FITNESS_TESTS = [
   { id: 'plank', label: 'Plank', unit: 'detik', better: 'higher', min: 0, max: 3600 },
   { id: 'squat', label: 'Squat', unit: 'kali / 1 menit', better: 'higher', min: 0, max: 300 },
   { id: 'sit-reach', label: 'Sit and reach', unit: 'cm', better: 'higher', min: -40, max: 80 },
-  { id: 'nadi-istirahat', label: 'Detak jantung istirahat', unit: 'bpm', better: 'lower', min: 30, max: 220 }
+  { id: 'nadi-istirahat', label: 'Detak jantung istirahat', unit: 'bpm', better: 'lower', min: 30, max: 220 },
+  // Fase AI (T-2921b, docs/gerakan/Level.md §3): tes level. Hasil level sendiri (id 'level') dan cek angkat tidak tampil di sini.
+  { id: 'pushup-max', label: 'Push-up maksimal', unit: 'kali', better: 'higher', min: 0, max: 300 },
+  { id: 'kursi-30', label: 'Duduk-berdiri 30 detik', unit: 'kali', better: 'higher', min: 0, max: 80 }
 ];
 const HEALTH_QUESTIONS = [
   'Pernah dikatakan dokter bahwa jantungmu bermasalah, dan sebaiknya berolahraga hanya dengan pengawasan?',
@@ -6684,11 +6687,10 @@ function _latestRowFor_(sheetName, memberId) {
 }
 
 function _fitnessByMember_(memberId) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('FitnessTests');
   const out = {};
   FITNESS_TESTS.forEach(function(t) { out[t.id] = []; });
-  if (!sheet) return out;
-  sheet.getDataRange().getValues().slice(1).forEach(function(r) {
+  // Satu bacaan per bundle (_sheetRowsMemo_), dipakai bersama bagian level latihan (Fase AI).
+  _sheetRowsMemo_('FitnessTests').forEach(function(r) {
     if (String(r[1]).trim() !== memberId || !out[String(r[3])]) return;
     out[String(r[3])].push({ id: String(r[0]), tanggal: _isoDateCell_(r[2]), nilai: Number(r[4]) });
   });
@@ -6754,6 +6756,8 @@ function getClientBundleImpl_(token, memberId, tr) {
       workout: workout,
       nutrition: nutrition,
       programGen: programGen,
+      // Fase AI (T-2953): tukar gerakan klien (Kembalikan, Kunci gerakan ini).
+      swaps: part('swaps', function () { return _tukarAdminFor_(memberRow()); }),
       // Fase AC: catatan sesi terakhir (briefing, "Fokus terakhir", isi awal lembar catatan) dan tugas coach untuk klien ini.
       notes: part('notes', function () { return _notesForMember_(String(memberRow()[0]).trim()).slice(0, CLIENT_NOTES_MAX); }),
       todo: part('todo', function () { return _coachTodoFor_(memberRow(), { tasks: tasks, care: care, nutrition: nutrition, program: program, programGen: programGen }); }),
@@ -7554,7 +7558,11 @@ function _programFor_(row) {
   const today = _todayWib_();
   const done = {};
   _programLogsFor_(id).forEach(function(l) { if (l.tanggal === today) done[l.hari] = l.selesai; });
-  return { days: p.days, today: today, done: done, updatedAt: p.updatedAt, own: _programDays_(id, null, true).days, explore: _exploreTemplates_() };
+  const own = _programDays_(id, null, true).days;
+  // Fase AI (T-2952): pilihan tukar dihitung di sini supaya logger bisa menukar tanpa sinyal.
+  let swaps = null;
+  try { swaps = _tukarOptionsFor_(row, p.days, own); } catch (e) { swaps = null; }
+  return { days: p.days, today: today, done: done, updatedAt: p.updatedAt, own: own, explore: _exploreTemplates_().concat(_tplExploreFor_(row)), swaps: swaps };
 }
 
 /** Template yang dibuka coach untuk Jelajahi: isi program saja (tanpa data klien). */
@@ -7647,7 +7655,8 @@ function copyRoutineToMine(memberToken, source) {
   const hari = String(source.hari == null ? '' : source.hari).trim();
   let picked;
   if (tpl) {
-    const t = _exploreTemplates_().find(function(x) { return x.name === tpl; });
+    const xnk = String(source.xnk == null ? '' : source.xnk).trim();   // Fase AI: template bawaan di Jelajahi
+    const t = xnk ? _tplExploreFor_(row).find(function(x) { return x.xnk === xnk; }) : _exploreTemplates_().find(function(x) { return x.name === tpl; });
     if (!t) throw new Error('Program tidak ditemukan.');
     picked = hari ? t.days.filter(function(d) { return d.hari === hari; }) : t.days;
   } else {

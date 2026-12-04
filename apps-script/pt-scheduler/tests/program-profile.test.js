@@ -11,7 +11,11 @@ test('profile: validation messages and defaults', () => {
   const v = p => j(env.call('_pgValidateProfile_', p));
   assert.deepEqual(v({ level: 'pemula', hari: '3', durasi: 45, tujuan: 'otot', fokus: ['glutes'] }), { level: 'pemula', hari: 3, durasi: 45, tujuan: 'otot', fokus: ['glutes'] });
   assert.throws(() => env.call('_pgValidateProfile_', { level: 'pro' }), /Pilih level/);
-  assert.throws(() => env.call('_pgValidateProfile_', { hari: 5 }), /2, 3, atau 4/);
+  assert.throws(() => env.call('_pgValidateProfile_', { hari: 7 }), /2 sampai 6/);
+  assert.throws(() => env.call('_pgValidateProfile_', { level: 'pemula', hari: 5 }), /Menengah ke atas/);
+  assert.deepEqual(v({ level: 'lanjutan', hari: 6 }), { level: 'lanjutan', hari: 6 });
+  assert.deepEqual(v({ flags: ['rumahan', 'rumahan'] }), { flags: ['rumahan'] });
+  assert.throws(() => env.call('_pgValidateProfile_', { flags: ['atlet'] }), /tidak dikenal/);
   assert.throws(() => env.call('_pgValidateProfile_', { durasi: 90 }), /30, 45, atau 60/);
   assert.throws(() => env.call('_pgValidateProfile_', { tujuan: 'kurus' }), /Pilih tujuan/);
   assert.throws(() => env.call('_pgValidateProfile_', { fokus: ['glutes', 'quads', 'lats'] }), /maksimal 2/);
@@ -36,7 +40,7 @@ test('profile: goal falls back to the old goal text; written values read back', 
   assert.deepEqual(p.tukar, { lutut: 'gym:leg-press-45' });
 });
 
-test('registration: experience becomes the starting level, rounded down', () => {
+test('registration: experience becomes the starting level (Lanjutan = lanjutan, Fase AI)', () => {
   const env = seededEnv();
   const r = j(env.call('registerNewClient', { name: 'Dewi', phone: '081955500011', packageId: 'P1', experience: 'Menengah' }));
   assert.equal(r.status, 'success');
@@ -44,7 +48,7 @@ test('registration: experience becomes the starting level, rounded down', () => 
   assert.equal(row[32], 'pemula');
   assert.equal(env.sheet('MemberData').rows[0][32], 'Level Latihan', 'header added');
   assert.equal(env.call('_pgLevelFromExperience_', 'Pemula'), 'pemula-banget');
-  assert.equal(env.call('_pgLevelFromExperience_', 'Lanjutan'), 'menengah');
+  assert.equal(env.call('_pgLevelFromExperience_', 'Lanjutan'), 'lanjutan');
   assert.equal(env.call('_pgLevelFromExperience_', ''), '');
 });
 

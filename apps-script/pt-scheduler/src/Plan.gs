@@ -37,7 +37,7 @@ var PLAN_FN = {
   share: ['getMemberShareData', 'getMyShareData'],
   content: ['getContentAdmin', 'saveContent', 'deleteContent'],
   programAuto: ['getProgramGenPreview', 'regenerateProgram', 'setClientProgramAuto', 'setFormOk', 'getMyProgramProfile',
-    'saveMyProgramProfile', 'acceptAutoProgram', 'swapMyProgramExercise'],
+    'saveMyProgramProfile', 'acceptAutoProgram', 'swapMyProgramExercise', 'answerLevelSuggestion', 'decideLevelSuggestion'],
   classes: ['createClassGroup', 'joinClassGroup'],
   coachShare: ['saveCoachShare'],
   multiCoach: ['setCoachPin'],

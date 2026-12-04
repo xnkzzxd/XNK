@@ -259,5 +259,3 @@
       '<label class="toggle"><input type="checkbox" id="set-lock" onchange="window.setClientLock(this)" aria-label="Kunci fitur klien"' + (d.clientLockEnabled ? ' checked' : '') + '><span></span></label></div>' +
       '<p class="hint">Langsung tersimpan. Dimatikan = semua klien membuka semua fitur, seperti biasa. Klien lama tidak pernah dikunci otomatis; kunci tersimpan di klien.</p></div>';
   };
-})();
-</script>
