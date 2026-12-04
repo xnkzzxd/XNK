@@ -64,45 +64,48 @@
 <meta name="apple-mobile-web-app-title" content="XNK Coach">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="192x192" href="/img/icon-192.png">
-<link rel="preload" href="/fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  /* T-2265: huruf dari situs sendiri (OFL, fonts/OFL-*.txt). Judul Inter Tight, label JetBrains Mono, teks huruf sistem. */
-  @font-face { font-family: "Inter Tight"; src: url("/fonts/inter-tight.woff2") format("woff2"); font-weight: 600 900; font-style: normal; font-display: swap; }
-  @font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 500 700; font-style: normal; font-display: swap; }
+  /* Huruf dari situs sendiri (OFL, fonts/OFL-*.txt), mengikuti brand XNK (docs/brand/README.md §11): Inter untuk kalimat, judul dan label;
+     Anton hanya untuk angka besar. Merah hanya untuk galat (--bad), tidak pernah untuk janji atau sorotan. */
+  @font-face { font-family: "Inter"; src: url("/fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Anton"; src: url("/fonts/anton.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
   :root {
     color-scheme: light dark;
     --bg:#fafaf9; --fg:#0b0b0b; --mut:#5f5f5b; --line:#e2e2de; --card:#fff; --soft:#f0f0ed;
     --ink:#0b0b0b; --on-ink:#fff; --band:#0b0b0b; --band-card:#181817; --on-band:#f5f5f3; --band-mut:#a3a39e; --band-line:#2e2e2c;
-    --red:#d91f26; --red-band:#ff4b52; --bad:#c5221f; --r:1.1rem;
-    --display:"Inter Tight", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    --mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --bad:#c4261b; --r:1.1rem;
+    --display:"Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --num:"Anton", "Inter", system-ui, sans-serif;
     --ease:cubic-bezier(.2,.75,.2,1);
   }
   @media (prefers-color-scheme: dark) {
     :root { --bg:#0b0b0b; --fg:#f5f5f3; --mut:#a3a39e; --line:#2a2a28; --card:#151514; --soft:#1d1d1c;
-      --ink:#f5f5f3; --on-ink:#0b0b0b; --band:#000; --band-card:#141413; --band-line:#262624; --red:#ff4b52; --bad:#ff8a80; }
+      --ink:#f5f5f3; --on-ink:#0b0b0b; --band:#000; --band-card:#141413; --band-line:#262624; --bad:#ff8a80; }
   }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
   html.sheet-open { overflow: hidden; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: hidden; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.55 var(--display); overflow-x: hidden; }
   img { max-width: 100%; height: auto; display: block; }
   @media (min-width: 1700px) { html { font-size: 112.5%; } }
   @media (min-width: 2200px) { html { font-size: 131.25%; } }
   @media (min-width: 3000px) { html { font-size: 162.5%; } }
   a { color: inherit; }
-  :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+  .band :focus-visible, .top :focus-visible { outline-color: var(--on-band); }
   .wrap { max-width: 112rem; margin: 0 auto; padding: 0 max(clamp(1rem, 4vw, 4.5rem), env(safe-area-inset-right)) 0 max(clamp(1rem, 4vw, 4.5rem), env(safe-area-inset-left)); }
   .mut { color: var(--mut); }
-  .red { color: var(--red); }
-  .band .red, .hero .red { color: var(--red-band); }
+  /* Sorotan lewat tebal-tipis, bukan warna: kalimat pembuka tipis dan abu, inti tebal penuh. */
+  .lead-in { font-weight: 500; color: var(--mut); }
+  .band .lead-in, .hero .lead-in { color: var(--band-mut); }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   h1, h2, h3 { font-family: var(--display); }
   h2 { font-size: clamp(2.1rem, 7.5vw, 4rem); font-weight: 800; line-height: 1; letter-spacing: -.025em; word-spacing: .04em; margin: 0 0 1rem; }
-  .kicker { font-family: var(--mono); font-size: .76rem; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); margin: 0 0 .9rem; }
+  .kicker { font-family: var(--display); font-size: .74rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--mut); margin: 0 0 .9rem; }
   .band .kicker { color: var(--band-mut); }
   svg.i { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  code { font: .9em var(--mono); background: var(--soft); padding: .1rem .35rem; border-radius: .35rem; overflow-wrap: anywhere; }
+  code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--soft); padding: .1rem .35rem; border-radius: .35rem; overflow-wrap: anywhere; }
 
   /* Bilah atas */
   .top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--band) 90%, transparent); color: var(--on-band);
@@ -131,11 +134,11 @@
   /* Hero */
   .band { background: var(--band); color: var(--on-band); }
   .hero { position: relative; padding: 2.5rem 0 0; overflow: hidden; isolation: isolate; }
-  .hero::before { content: ""; position: absolute; z-index: -1; right: -15%; bottom: -35%; width: 80%; height: 90%;
-    background: radial-gradient(closest-side, color-mix(in srgb, var(--red-band) 24%, transparent), transparent); pointer-events: none;
+  .hero::before { content: none; position: absolute; z-index: -1; right: -15%; bottom: -35%; width: 80%; height: 90%;
+    pointer-events: none;
     transform: translate3d(var(--gx, 0px), var(--gy, 0px), 0); transition: transform .8s var(--ease); }
   .hero .wrap { display: grid; gap: 2.5rem; }
-  .eyebrow { display: inline-block; max-width: 100%; font-family: var(--mono); font-size: .74rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--band-mut);
+  .eyebrow { display: inline-block; max-width: 100%; font-family: var(--display); font-size: .72rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--band-mut);
     border: 1px solid var(--band-line); border-radius: 999px; padding: .35rem .85rem; }
   .hero h1 { text-wrap: balance; font-size: clamp(2.8rem, min(12.5vw, 13vh, 4.4vw + 1rem), 6.2rem); font-weight: 800; line-height: .96; letter-spacing: -.03em; word-spacing: .05em; margin: 1.1rem 0 1.2rem; }
   .ln { display: block; }
@@ -160,7 +163,7 @@
   .phones > div:nth-child(3) .phone { transform: perspective(1100px) rotateX(var(--tx, 0deg)) rotateY(var(--ty, 0deg)) translate3d(calc(var(--py, 0) * .12px), calc(var(--py, 0) * -.02px), 0) rotate(calc(4deg + var(--py, 0) * .012deg)); margin-bottom: -4rem; }
   .phones .px3 { display: none; }
   @media (max-width: 899px) and (orientation: portrait) { .phones .cap { display: none; } }   /* HP miring menutupi keterangannya */
-  .cap { text-align: center; font-family: var(--mono); font-size: .72rem; letter-spacing: .04em; color: var(--band-mut); margin-top: .7rem; }
+  .cap { text-align: center; font-family: var(--display); font-size: .72rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--band-mut); margin-top: .7rem; }
   @media (min-width: 900px), (min-width: 560px) and (orientation: landscape) {
     .hero .wrap { grid-template-columns: 1.05fr 1fr; align-items: center; gap: 2rem; }
     .hero { padding-bottom: clamp(3rem, 9vh, 6rem); }
@@ -194,7 +197,7 @@
   .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
   .stats > div { padding: 1.4rem 1rem 1.4rem 0; border-top: 1px solid var(--line); }
   .stats > div:nth-child(-n+2) { border-top: 0; }
-  .stats dt { font-family: var(--mono); font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
+  .stats dt { font-family: var(--display); font-size: .72rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--mut); }
   .stats dd { margin: .3rem 0 0; font-family: var(--display); font-weight: 800; font-size: clamp(1.25rem, 4.5vw, 1.9rem); letter-spacing: -.015em; line-height: 1.1; }
   @media (min-width: 900px) { .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } .stats > div { border-top: 0; padding: 2rem 1.5rem 2rem 0; } .stats > div + div { border-left: 1px solid var(--line); padding-left: 1.5rem; } }
 
@@ -224,7 +227,7 @@
   .tools { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
   .tool { display: grid; grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); gap: .2rem 1.25rem; padding: 1.15rem 1.3rem; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
   .tool b { font-family: var(--display); font-size: 1.3rem; font-weight: 800; letter-spacing: -.02em; position: relative; justify-self: start; grid-row: span 2; align-self: center; }
-  .tool b::after { content: ""; position: absolute; left: -3%; right: -3%; top: 54%; height: 3px; border-radius: 2px; background: var(--red);
+  .tool b::after { content: ""; position: absolute; left: -3%; right: -3%; top: 54%; height: 3px; border-radius: 2px; background: var(--fg);
     transform: scaleX(0); transform-origin: left; transition: transform .5s var(--ease); }
   .tool.x b::after { transform: scaleX(1); }
   .tool span { font-weight: 650; }
@@ -247,16 +250,16 @@
   .tab { flex: none; position: relative; overflow: hidden; display: flex; align-items: center; gap: .55rem; min-height: 2.75rem; padding: .55rem 1rem;
     border-radius: .8rem; border: 1px solid var(--band-line); background: transparent; color: var(--band-mut); font: inherit; font-weight: 700; text-align: left; cursor: pointer;
     transition: color .2s, border-color .2s, background-color .2s; }
-  .tab .n { font-family: var(--mono); font-size: .7rem; font-weight: 500; opacity: .75; }
+  .tab .n { font-family: var(--display); font-size: .7rem; font-weight: 600; letter-spacing: .08em; opacity: .75; }
   .tab.on { color: var(--on-band); border-color: var(--on-band); background: var(--band-card); }
   .tab .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
-  .tab .bar i { display: block; height: 100%; background: var(--red-band); transform: scaleX(0); transform-origin: left; }
+  .tab .bar i { display: block; height: 100%; background: var(--on-band); transform: scaleX(0); transform-origin: left; }
   .show.run .tab.on .bar i { animation: fill 6s linear forwards; }
   .show.paused .tab.on .bar i, .show.off .tab.on .bar i { animation-play-state: paused; }
   @keyframes fill { to { transform: scaleX(1); } }
   .show:not([data-group="coach"]) [data-g="coach"], .show:not([data-group="klien"]) [data-g="klien"] { display: none; }
   .dev { grid-area: dev; position: relative; justify-self: center; width: min(17rem, 72vw); margin: .5rem 0; }
-  .dev::before { content: ""; position: absolute; inset: -12% -35%; background: radial-gradient(closest-side, color-mix(in srgb, var(--red-band) 26%, transparent), transparent); pointer-events: none; }
+
   .frame { position: relative; border-radius: 2.3rem; padding: .5rem; background: #1f1f1e; border: 1px solid #333331; box-shadow: 0 50px 90px -30px rgba(0,0,0,.85); }
   .dscr { position: relative; aspect-ratio: 390 / 844; border-radius: 1.8rem; overflow: hidden; background: #fafaf9; }
   .dscr img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: 0; transform: translate3d(0, 9%, 0) scale(1.02); transition: opacity .45s var(--ease), transform .75s var(--ease); }
@@ -309,11 +312,11 @@
   .tier { display: flex; flex-direction: column; padding: 1.6rem; border-radius: 1.4rem; transition: transform .3s var(--ease), border-color .2s; }
   @media (hover: hover) { .tier:hover { transform: translateY(-4px); } .tier:not(.ink):hover { border-color: var(--fg); } }
   .tier-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; min-height: 1.8rem; }
-  .tier h3 { font-family: var(--mono); font-size: .8rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin: 0; }
-  .tag { font-size: .75rem; font-weight: 800; padding: .25rem .7rem; border-radius: 999px; background: #d91f26; color: #fff; }
+  .tier h3 { font-family: var(--display); font-size: .8rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; margin: 0; }
+  .tag { font-size: .75rem; font-weight: 800; padding: .2rem .65rem; border-radius: 999px; background: transparent; color: inherit; border: 1.5px solid currentColor; }
   .lim { margin: .25rem 0 0; font-size: .9rem; color: var(--mut); }
   .price { margin: .9rem 0 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: .3rem; }
-  .price b { font-family: var(--display); font-weight: 800; font-size: clamp(2rem, 7vw, 2.6rem); letter-spacing: -.025em; line-height: 1.05; }
+  .price b { font-family: var(--num); font-weight: 400; font-size: clamp(2.2rem, 7.5vw, 2.9rem); letter-spacing: .005em; line-height: 1.05; }
   .price span { color: var(--mut); font-size: .95rem; }
   .psub { margin: .4rem 0 0; font-size: .88rem; color: var(--mut); min-height: 1.75rem; }
   .free { display: inline-block; font-size: .8rem; font-weight: 750; padding: .2rem .65rem; border-radius: 999px; border: 1px solid currentColor; color: var(--fg); }
@@ -352,7 +355,7 @@
   .cmp thead th small { display: block; font-weight: 400; color: var(--mut); font-size: .72rem; }
   .cmp tbody th { text-align: left; font-weight: 500; padding-left: .4rem; }
   .cmp td { text-align: center; }
-  .cmp tr.grp th { font-family: var(--mono); font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); font-weight: 700; padding-top: 1.2rem; border-bottom: 2px solid var(--fg); }
+  .cmp tr.grp th { font-family: var(--display); font-size: .7rem; letter-spacing: .16em; text-transform: uppercase; color: var(--mut); font-weight: 700; padding-top: 1.2rem; border-bottom: 2px solid var(--fg); }
   .cmp .p { background: var(--band); color: var(--on-band); }
   .cmp thead .p small { color: inherit; opacity: .75; }
   .cmp .ok { font-weight: 800; }
@@ -371,10 +374,10 @@
   @media (min-width: 900px) { .two-col { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4rem; } }
   .flow { list-style: none; padding: 0; margin: 1.6rem 0 0; display: grid; gap: 1rem; counter-reset: f; }
   .flow li { counter-increment: f; display: grid; grid-template-columns: 2.4rem minmax(0, 1fr); gap: 0 .9rem; }
-  .flow li::before { content: counter(f); grid-row: span 2; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: var(--ink); color: var(--on-ink); font-family: var(--display); font-weight: 800; }
+  .flow li::before { content: counter(f); grid-row: span 2; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: var(--ink); color: var(--on-ink); font-family: var(--num); font-weight: 400; font-size: 1.1rem; }
   .flow b { display: block; font-family: var(--display); font-size: 1.1rem; letter-spacing: -.01em; }
   .flow span { color: var(--mut); font-size: .93rem; }
-  .flow em { font-style: normal; font-family: var(--mono); font-size: .72rem; color: var(--mut); margin-left: .4rem; }
+  .flow em { font-style: normal; font-family: var(--display); font-weight: 600; font-size: .72rem; color: var(--mut); margin-left: .4rem; }
   .daftar-in .cta { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.6rem; }
   .daftar-in .cta:empty { display: none; }
   label { display: block; font-weight: 650; font-size: .9rem; margin: .9rem 0 .35rem; }
@@ -504,15 +507,15 @@
 
   /* ===== Gerak (T-2265). Hanya transform/opacity; berhenti saat tidak terlihat; tidak ada dengan "kurangi gerakan". ===== */
   .prog { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; }
-  .prog i { display: block; height: 100%; background: var(--red-band); transform-origin: left; transform: scaleX(0); }
+  .prog i { display: block; height: 100%; background: var(--on-band); transform-origin: left; transform: scaleX(0); }
   [data-split] .w { display: inline-block; overflow: hidden; vertical-align: top; padding: 0 .03em .14em; margin: 0 -.03em -.14em; }
   [data-split] .w > span { display: inline-block; }
-  /* Pita merah berjalan; miring sesuai kecepatan gulir */
+  /* Pita berjalan; miring sesuai kecepatan gulir */
   .marq { position: relative; overflow: hidden; color: var(--mut); border-block: 1px solid var(--line); padding: .7rem 0;
     -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
   .marq-in { will-change: transform; }
   .marq-track { display: flex; width: max-content; animation: marq 30s linear infinite; }
-  .marq-track span { flex: none; padding: 0 1rem; font-family: var(--mono); font-weight: 500; font-size: .78rem; letter-spacing: .1em; line-height: 1.4; text-transform: uppercase; white-space: nowrap; }
+  .marq-track span { flex: none; padding: 0 1rem; font-family: var(--display); font-weight: 600; font-size: .76rem; letter-spacing: .16em; line-height: 1.4; text-transform: uppercase; white-space: nowrap; }
   .marq-track .sep { padding: 0; opacity: .45; }
   .marq.off .marq-track { animation-play-state: paused; }
   @keyframes marq { to { transform: translate3d(-50%, 0, 0); } }
@@ -530,7 +533,7 @@
   .tool.x { opacity: .5; }
   html.js .tool.rv.in.x { opacity: .5; transform: scale(.97); }
   html.js .tool.xnk.rv.in:not(.on) { opacity: .55; transform: scale(.95); }
-  .tool.xnk.on { box-shadow: 0 26px 60px -24px rgba(217, 31, 38, .55); }
+  .tool.xnk.on { box-shadow: 0 26px 60px -24px rgba(0, 0, 0, .45); }
   @media (max-width: 959px) {
     .pb { gap: 1.1rem; }
     .pb-head { display: contents; }
@@ -546,7 +549,7 @@
   .chip { position: absolute; z-index: 3; display: inline-flex; align-items: center; gap: .45rem; padding: .55rem .85rem; border-radius: .95rem; background: #fff; color: #0b0b0b;
     font-size: .82rem; font-weight: 650; line-height: 1.2; white-space: nowrap; box-shadow: 0 22px 44px -18px rgba(0,0,0,.75); pointer-events: none;
     opacity: 0; transform: translate3d(0, 18px, 0) scale(.88); transition: opacity .3s, transform .6s cubic-bezier(.3, 1.4, .5, 1); }
-  .chip i { width: .55rem; height: .55rem; border-radius: 50%; background: #d91f26; flex: none; }
+  .chip i { width: .55rem; height: .55rem; border-radius: 50%; background: currentColor; flex: none; }
   .chip b { font-family: var(--display); font-weight: 800; font-size: 1.02rem; }
   .chip[data-p="a"] { left: -20%; top: 15%; }
   .chip[data-p="b"] { right: -18%; bottom: 21%; }
@@ -575,10 +578,10 @@
   .flow { position: relative; }
   .flow::before, .flow::after { content: ""; position: absolute; left: calc(1.2rem - 1px); top: 1.2rem; width: 2px; height: var(--fh, calc(100% - 2.4rem)); border-radius: 2px; }
   .flow::before { background: var(--line); }
-  .flow::after { background: var(--red); transform-origin: top; transform: scaleY(var(--fp, 0)); }
+  .flow::after { background: var(--fg); transform-origin: top; transform: scaleY(var(--fp, 0)); }
   .flow li { position: relative; z-index: 1; }
   .flow li::before { transition: background-color .3s, color .3s, transform .45s cubic-bezier(.3, 1.6, .5, 1); }
-  .flow li.on::before { background: var(--red); color: #fff; transform: scale(1.1); }
+  .flow li.on::before { background: var(--fg); color: var(--bg); box-shadow: 0 0 0 4px var(--soft); transform: scale(1.1); }
   /* Tanya jawab: buka dan tutup halus (browser yang mendukung) */
   .faq details::details-content, details.more::details-content { block-size: 0; overflow-y: clip; transition: block-size .4s var(--ease), content-visibility .4s allow-discrete; }
   .faq details[open]::details-content, details.more[open]::details-content { block-size: auto; }
@@ -651,7 +654,7 @@
     <div class="wrap">
       <div class="copy">
         <span class="eyebrow rise">Untuk personal trainer &amp; studio</span>
-        <h1 id="hero-judul" data-split><span class="ln">Anda melatih.</span> <span class="ln red">Sisanya beres.</span></h1>
+        <h1 id="hero-judul" data-split><span class="ln lead-in">Anda melatih.</span> <span class="ln">Sisanya beres.</span></h1>
         <p class="lead rise">Jadwal, latihan, progres, gizi, dan keuangan klien dalam satu aplikasi: panel coach di HP Anda, portal klien di HP mereka.</p>
         <div class="cta rise">
           <a class="btn big" href="#demo">Coba demo <svg class="i go" aria-hidden="true"><use href="#i-arrow"/></svg></a>
@@ -689,7 +692,7 @@
     <div class="wrap pb">
       <div class="pb-head">
         <p class="kicker">01 · Masalah coach hari ini</p>
-        <h2 class="mega" id="masalah-judul"><span class="vh">5 aplikasi. 1 coach. Capek.</span><span class="mg" aria-hidden="true"><span class="mg-l"><span class="num"><span class="roll"><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></span></span> aplikasi.</span><span class="mg-l">1 coach.</span><span class="mg-l swap"><span class="a red">Capek.</span><span class="b">Beres.</span></span></span></h2>
+        <h2 class="mega" id="masalah-judul"><span class="vh">5 aplikasi. 1 coach. Capek.</span><span class="mg" aria-hidden="true"><span class="mg-l"><span class="num"><span class="roll"><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></span></span> aplikasi.</span><span class="mg-l">1 coach.</span><span class="mg-l swap"><span class="a lead-in">Capek.</span><span class="b">Beres.</span></span></span></h2>
         <p class="intro">Jam yang seharusnya untuk melatih atau mencari klien baru habis untuk admin. Klien juga tidak melihat progresnya sendiri, jadi lebih mudah berhenti.</p>
       </div>
       <ol class="tools" aria-label="Alat yang biasa dipakai coach">
@@ -891,7 +894,7 @@
   <section class="end band" aria-labelledby="end-judul">
     <div class="end-bg" aria-hidden="true">Sisanya beres · Sisanya beres · Sisanya beres</div>
     <div class="wrap">
-      <h2 id="end-judul" data-split>Fokus melatih.<br><span class="red">Biar XNK Coach yang urus.</span></h2>
+      <h2 id="end-judul" data-split><span class="lead-in">Fokus melatih.</span><br>Biar XNK Coach yang urus.</h2>
       <p>Coba demonya sekarang, atau minta kami tunjukkan langsung di HP Anda.</p>
       <div class="cta"><a class="btn big" href="#demo">Coba demo <svg class="i go" aria-hidden="true"><use href="#i-arrow"/></svg></a><a class="btn ghost big" href="#daftar">Daftar</a></div>
     </div>

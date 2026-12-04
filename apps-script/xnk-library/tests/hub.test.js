@@ -470,11 +470,14 @@ test('landing (T-2265, tampilan baru): masuk di lembar, fitur bertab, huruf send
   for (const m of html.matchAll(/(?:src|data-src)="(img\/[^"]+)"/g)) assert.ok(m[1] in files, m[1]);
   assert.equal((html.match(/class="cap2[^"]*" data-k=/g) || []).length, 9, 'satu keterangan per tab');
   // Huruf dari situs sendiri (tanpa Google Fonts), lisensi OFL ikut; slug "fonts" dipakai sistem.
-  for (const f of ['fonts/inter-tight.woff2', 'fonts/jetbrains-mono.woff2', 'fonts/OFL-InterTight.txt', 'fonts/OFL-JetBrainsMono.txt']) assert.ok(f in files, f);
+  for (const f of ['fonts/inter.woff2', 'fonts/anton.woff2', 'fonts/OFL-Inter.txt', 'fonts/OFL-Anton.txt']) assert.ok(f in files, f);
+  for (const f of ['fonts/inter-tight.woff2', 'fonts/jetbrains-mono.woff2']) assert.ok(!(f in files), 'huruf lama tidak ikut: ' + f);
   assert.ok(!/fonts\.googleapis|fonts\.gstatic/.test(html), 'tanpa Google Fonts');
   assert.match(hub.slugError('fonts'), /dipakai sistem/);
   const own = new Function(files['sw.js'].match(/var OWN = .*;/)[0] + ' return OWN;')();
-  assert.ok(own.test('/fonts/inter-tight.woff2') && !own.test('/fonts/OFL-InterTight.txt'), 'service worker menyimpan huruf untuk tanpa sinyal');
+  assert.ok(own.test('/fonts/inter.woff2') && own.test('/fonts/anton.woff2') && !own.test('/fonts/OFL-Inter.txt'), 'service worker menyimpan huruf untuk tanpa sinyal');
+  // Brand XNK: merah hanya untuk galat, tidak pernah sebagai aksen atau sorotan janji.
+  assert.ok(!/--red\b|var\(--red|class="[^"]*\bred\b|#d91f26|#ff4b52|rgba\(217, ?31, ?38/i.test(html), 'tanpa aksen merah di landing');
   // Gerak: hanya bila tidak "kurangi gerakan"; pita berjalan dan isi dekoratif disembunyikan dari pembaca layar.
   assert.match(html, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(html, /<div class="marq" aria-hidden="true">/);

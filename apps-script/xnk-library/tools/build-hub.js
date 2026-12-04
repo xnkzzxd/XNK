@@ -623,7 +623,7 @@ function build(cfg, opts) {
   Object.assign(files, seoFiles(hub, plain((landing.match(/<meta name="description" content="([^"]*)">/) || [])[1] || '')));
   files['favicon.ico'] = fs.readFileSync(path.join(SITE, 'desktop.ico'));
   for (const n of fs.readdirSync(path.join(SITE, 'img'))) files['img/' + n] = fs.readFileSync(path.join(SITE, 'img', n));
-  // T-2265: huruf landing (Inter Tight, JetBrains Mono; OFL, berkas lisensi ikut), dari situs sendiri: tanpa Google, ikut offline.
+  // T-2265: huruf landing (Inter dan Anton sesuai brand XNK; OFL, berkas lisensi ikut), dari situs sendiri: tanpa Google, ikut offline.
   for (const n of fs.readdirSync(path.join(SITE, 'fonts'))) files['fonts/' + n] = fs.readFileSync(path.join(SITE, 'fonts', n));
   // Bisa dipasang (PWA): manifest + service worker yang hanya melayani halaman depan; nama cache ikut isi landing.
   files['manifest.webmanifest'] = fs.readFileSync(path.join(SITE, 'manifest.webmanifest'), 'utf8');

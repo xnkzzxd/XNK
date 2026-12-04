@@ -162,8 +162,10 @@ Halaman depan adalah proposal coach yang selalu terbaru (proposal PDF 29 Okt 202
   build tetap sama). Halaman depan membawa JSON-LD `SoftwareApplication` (harga bulanan per paket) dan `FAQPage` (dari
   `.faq`, bentuk `<details><summary>…</summary><p>…</p></details>` harus tetap). JSON-LD tidak dijalankan browser, jadi
   tidak perlu sidik CSP.
-- **Tampilan** (gaya proposal): judul Inter Tight dan label JetBrains Mono **dari situs sendiri** (`hub-site/fonts/`,
-  OFL, lisensi ikut; slug `fonts` dipakai sistem; service worker menyimpannya), satu warna aksen merah, bagian bernomor
+- **Tampilan** (mengikuti brand XNK, [../brand/README.md](../brand/README.md) §11, sejak 2026-12-04): Inter untuk kalimat,
+  judul dan label (label: huruf besar, berjarak), Anton hanya untuk angka besar (harga, nomor langkah), **dari situs sendiri**
+  (`hub-site/fonts/`, OFL, lisensi ikut; slug `fonts` dipakai sistem; service worker menyimpannya); hitam-putih tanpa
+  aksen merah (merah `--bad` hanya untuk galat; sorotan lewat tebal-tipis `.lead-in`, tanpa cahaya), bagian bernomor
   01–08 berurutan untuk menjual: hero → ringkasan → masalah (5 aplikasi) → fitur → coba demo → keamanan → harga → daftar →
   tanya jawab → aplikasi → penutup. **Masuk** adalah `<dialog id="masuk">` (lembar dari bawah di HP, panel kanan di layar
   lebar) berisi isian nama coach dan daftar coach (`data-coaches` tetap di dalamnya); semua `href="#masuk"` membukanya,

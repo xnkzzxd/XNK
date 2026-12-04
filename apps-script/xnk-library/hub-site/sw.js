@@ -5,7 +5,7 @@ var CACHE = 'xnk-hub-__HASH__';
 var OWN = /^\/(|index\.html|manifest\.webmanifest|img\/[^/]+|fonts\/[^/]+\.woff2)$/;
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(['/', '/manifest.webmanifest', '/img/icon-192.png', '/fonts/inter-tight.woff2']); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(['/', '/manifest.webmanifest', '/img/icon-192.png', '/fonts/inter.woff2', '/fonts/anton.woff2']); }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
