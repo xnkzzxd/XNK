@@ -209,3 +209,14 @@ test('push dan hub-versions: coach tidak aktif tidak dikirimi dan servernya tida
   assert.ok(!calls.some(c => c[0] === EXEC(3)), 'inactive coach server not asked');
   assert.equal(v.versions.pergi, undefined);
 });
+
+test('perbarui semua melewati situs sendiri tanpa scriptId (xnk.my.id), tetapi coach lain tetap', () => {
+  const ops = require('../tools/coach-ops.js');
+  const cfg = { coaches: [
+    { slug: 'claudia', exec: EXEC(1), scriptId: 'S'.repeat(30), deploymentId: 'D'.repeat(30) },
+    { slug: 'jizdan', exec: EXEC(2), url: 'https://xnkbooking.my.id/' },
+    { slug: 'vinna', exec: EXEC(3), scriptId: 'T'.repeat(30) },
+  ] };
+  assert.deepEqual(ops.planRows(cfg, 'perbarui', '').map(r => r.slug), ['claudia', 'vinna']);
+  assert.deepEqual(ops.planRows(cfg, 'perbarui', 'jizdan').map(r => r.slug), ['jizdan']);   // sebut langsung tetap diteruskan
+});
