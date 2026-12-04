@@ -8100,9 +8100,11 @@
     const out = [], byDay = {};
     ((d.foodLog && d.foodLog.days) || []).forEach(x => { byDay[x.tanggal] = x; });
     const dn = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    // Tanggal WIB seperti server (FoodLog), bukan jam perangkat: di luar WIB "hari ini" bisa beda satu hari.
+    const today = wkToday();
     for (let i = 6; i >= 0; i--) {
-      const t = new Date(Date.now() - i * 86400000), k = ymd(t), x = byDay[k];
-      out.push({ k: k, d: dn[t.getDay()], kal: x && x.items.length ? Math.round(x.totals.kal) : 0, x: x });
+      const k = wkAddDays(today, -i), x = byDay[k];
+      out.push({ k: k, d: dn[new Date(k + 'T00:00:00Z').getUTCDay()], kal: x && x.items.length ? Math.round(x.totals.kal) : 0, x: x });
     }
     return out;
   }
