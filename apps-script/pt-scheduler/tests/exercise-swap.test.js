@@ -51,7 +51,7 @@ test('coach program: a client swap changes that day only, the coach sees it and 
   assert.equal(r.kind, 'coach');
   assert.equal(r.program.days[0].items[0].gerakan, pick.gerakan);
   assert.equal(r.program.days[1].items[0].gerakan, 'Leg Press (45°)', 'other day untouched');
-  const pre = r.program.swaps.options['ex:2330'];
+  const pre = r.program.swaps.options['ex:0150']; // Rilis 2a: 2330 is a hidden duplicate of Hevy's 0150
   assert.ok(pre && pre.o.length && pre.pin === false, 'swap options travel with the program, keyed as the browser sees the item');
   // Not one of the server's choices → refused.
   env.now = Date.now() + 10000;

@@ -729,6 +729,11 @@ html.wl-on, html.wl-on body { overflow: hidden; }
 @keyframes exLoad { from { opacity: .35; } to { opacity: .8; } }
 .ex-big { overflow: hidden; background: var(--surface-3); }
 .ex-big img { display: block; width: min(100%, 300px); height: auto; aspect-ratio: 1; object-fit: contain; border-radius: inherit; }
+/* Rilis 2a: video gerakan milik kita (16:9, tanpa suara, berulang hanya saat terlihat); tombol putar saat gerak dikurangi. */
+.ex-big-v { position: relative; display: grid; place-items: center; }
+.ex-big-v video { display: block; width: min(100%, 440px); height: auto; aspect-ratio: 16 / 9; object-fit: contain; background: #fff; border-radius: inherit; }
+.ex-play { position: absolute; inset: 0; margin: auto; width: 56px; height: 56px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--fg); color: var(--bg); cursor: pointer; }
+.ex-play:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
 .ex-th-btn { flex: none; display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
 .ex-th-btn:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .ex-kv { margin: 0 0 12px; }

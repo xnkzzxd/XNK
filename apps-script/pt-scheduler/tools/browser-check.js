@@ -603,6 +603,58 @@ async function contrastReport(page) {
     await adm.context.close();
   })().catch(sectionCrash);
 
+  // ── Fase AI Rilis 2a (T-2908): video gerakan milik kita — diputar hanya saat terlihat, berhenti saat ditutup ───────
+  console.log('Video gerakan (pustaka v5)');
+  await (async () => {
+    const env = richEnv();
+    const ROOTX = path.join(__dirname, '..', '..', '..');
+    const lib = { v: 5, base: 'data:image/gif;base64,', credit: 'test', pm: {}, pa: {}, items: [
+      { id: '0739', n: 'Leg Press (Machine)', r: 'sled 45 leg press', o: 'Leg Press (45°)', b: 'upper legs', q: 'sled machine', t: 'glutes', g: 'R0lGODlhAQABAAAAACw=', v: '0739', p: 'leg-press', m: [['quads', 'glutes'], ['adductors']] },
+      { id: '7744', n: 'Face Pull', r: 'face pull', b: 'shoulders', q: 'cable', t: 'delts', v: '7744', p: 'rear-delt', m: [['delts'], ['upper back']] }] };
+    const routeLib = async page => {
+      await page.route('https://xnk.my.id/exercises/exercises.min.json', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(lib) }));
+      await page.route('https://xnk.my.id/exercises/howto.min.json', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ '0739': ['Sit in the machine.', 'Push the platform away.'], '7744': ['Pull the rope to your face.'] }) }));
+      await page.route(/https:\/\/xnk\.my\.id\/exercises\/media\/\w+\.(mp4|jpg)$/, r => {
+        const f = path.join(ROOTX, 'exercises', 'media', r.request().url().split('/').pop());
+        return fs.existsSync(f) ? r.fulfill({ status: 200, contentType: /mp4$/.test(f) ? 'video/mp4' : 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: '' });
+      });
+    };
+    const adm = await openPage(browser, env, '/Index', [], { xnk_admin_token: env.adminToken() }, { viewport: MOBILE, wait: 1500 });
+    const page = adm.page;
+    await routeLib(page);
+    await page.evaluate(() => window.exView('0739'));
+    await page.waitForTimeout(1500);
+    check(await visible(page, '#sheet-gerak') && await page.locator('#gerak-body video.ex-vid').count() === 1, 'exercise sheet: our own video for a Hevy item');
+    check(await page.evaluate(() => { const v = document.querySelector('#gerak-body video.ex-vid'); return !!v && !v.paused && v.muted && v.loop && v.currentTime > 0; }), 'video plays muted and looping while the sheet is open');
+    check(/Push the platform away/.test(await page.textContent('#gerak-body')), 'steps load when the sheet opens');
+    check(!/test/.test(await page.textContent('#gerak-body .ex-credit').catch(() => '')), 'no dataset credit under our own video');
+    await page.evaluate(() => window.closeModal());
+    await page.waitForTimeout(900);
+    check(await page.evaluate(() => { const v = document.querySelector('#gerak-body video.ex-vid'); return !v || v.paused; }), 'video stops when the sheet closes');
+    // Thumbnail in a list: a still poster, never a video.
+    const th = await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = window.exThumbBtn({ exId: '7744', n: 'Face Pull' }, 'wl-thumb', window.exItem('7744')); return d.innerHTML; });
+    check(/media\/7744\.jpg/.test(th) && !/<video/.test(th), 'list thumbnail is the poster image');
+    // Reduced motion: no autoplay, a play button.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => window.exView('7744'));
+    await page.waitForTimeout(900);
+    check(await page.locator('#gerak-body .ex-play').count() === 1 && await page.evaluate(() => document.querySelector('#gerak-body video.ex-vid').paused), 'reduced motion: video waits for the play button');
+    await page.click('#gerak-body .ex-play');
+    await page.waitForTimeout(700);
+    check(await page.evaluate(() => !document.querySelector('#gerak-body video.ex-vid').paused), 'play button starts the video');
+    await page.evaluate(() => window.closeModal());
+    await page.waitForTimeout(600);
+    // Video unreachable (offline): falls back to the GIF / poster image.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.route(/media\/0739\.mp4$/, r => r.abort());
+    await page.evaluate(() => window.exView('0739'));
+    await page.waitForTimeout(1200);
+    check(await page.locator('#gerak-body video').count() === 0 && await page.locator('#gerak-body .ex-big img').count() === 1, 'no video signal: the sheet shows the still image instead');
+    await page.evaluate(() => window.closeModal());
+    noErrors(adm.errors.filter(e => !/0739\.mp4|ERR_FAILED/.test(e)));
+    await adm.context.close();
+  })().catch(sectionCrash);
+
   // ── Fase AH (T-2807): kunci fitur klien — portal (abu + gembok, lembar, tanpa scroll samping) dan panel (kartu, paket, saklar) ───────
   console.log('Kunci klien (portal + panel)');
   await (async () => {

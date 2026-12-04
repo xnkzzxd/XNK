@@ -104,12 +104,12 @@ test('aliases: coach maps a manual name to a library exercise or a muscle; delet
   let m = j(env.call('getManualExercises', t));
   assert.deepEqual(m.items.map(i => [i.nama, i.src]).sort(), [['Lat pulldown', 'mirip'], ['Zumba sesi', '']]);
   assert.ok(m.targets.includes('lats'));
-  m = j(env.call('saveExerciseAlias', t, [{ nama: 'Lat pulldown', exId: '2330' }, { nama: 'Zumba sesi', target: 'cardiovascular system' }]));
+  m = j(env.call('saveExerciseAlias', t, [{ nama: 'Lat pulldown', exId: '0150' }, { nama: 'Zumba sesi', target: 'cardiovascular system' }]));
   const lat = m.items.find(i => i.nama === 'Lat pulldown');
-  assert.deepEqual([lat.exId, lat.src], ['2330', 'alias']);
+  assert.deepEqual([lat.exId, lat.src], ['0150', 'alias']);
   assert.equal(m.items.find(i => i.nama === 'Zumba sesi').bodyPart, 'cardio');
   const r = j(env.call('getWorkoutLog', t, 'PT-A'));
-  assert.ok(r.last['ex:2330'], 'aliased rows join the library exercise history');
+  assert.ok(r.last['ex:0150'], 'aliased rows join the library exercise history');
   m = j(env.call('saveExerciseAlias', t, [{ nama: 'lat PULLDOWN', hapus: true }]));
   assert.equal(m.items.find(i => i.nama === 'Lat pulldown').src, 'mirip');
   assert.equal(env.sheet('ExerciseAlias').rows.length, 2);
@@ -131,8 +131,8 @@ test('program items: a manual name identical to the library gets its Exercise ID
 test('matcher: typos, Indonesian words, word order and abbreviations reach the right library exercise', () => {
   const env = seededEnv();
   const m = x => j(env.call('_exMatch_', x));
-  const sure = { 'Seated cabel row': '0861', 'row cable seated': '0861', 'Leg pres': '0739', 'leg press mesin': '0739', 'angkat panggul barbell': 'x002',
-    'Push up lutut': '3211', 'Leg curl duduk': '0599', 'RDL dumbbell': '1459', 'Bench press dumbel': '0289', 'Bulgarian split squat': 'x014', 'face pull': 'x016' };
+  const sure = { 'Seated cabel row': '0861', 'row cable seated': '0861', 'Leg pres': '0739', 'leg press mesin': '0739', 'angkat panggul barbell': '1060',
+    'Push up lutut': '3211', 'Leg curl duduk': '0599', 'RDL dumbbell': '1459', 'Bench press dumbel': '0289', 'Bulgarian split squat dumbbell': '0410', 'face pull': '7744' };
   Object.keys(sure).forEach(k => { const r = m(k); assert.equal(r.id, sure[k], k); assert.equal(r.sure, true, k + ' is sure'); });
   assert.equal(m('Zumba sesi').id, '', 'nothing similar');
 });
@@ -153,8 +153,8 @@ test('resolve: sure match merges (history joins), unsure fills muscles without m
   const t = env.adminToken();
   const r1 = j(env.call('_exResolve_', '', 'Seated cabel row', '', ''));
   assert.deepEqual([r1.exId, r1.src], ['0861', 'cocok']);
-  const r2 = j(env.call('_exResolve_', '', 'Hip thrust', '', ''));
-  assert.deepEqual([r2.exId, r2.src, r2.target], ['', 'mirip', 'glutes']);
+  const r2 = j(env.call('_exResolve_', '', 'Lat pulldown', '', ''));
+  assert.deepEqual([r2.exId, r2.src, r2.target], ['', 'mirip', 'lats']);
   env.call('saveWorkoutLog', t, 'PT-A', '2026-10-01', '', [{ gerakan: 'Seated cabel row', sets: [set(30, 12)] }]);
   env.call('saveWorkoutLog', t, 'PT-A', '2026-10-04', '', [{ exId: '0861', gerakan: 'Seated Cable Row', sets: [set(32.5, 12)] }]);
   const r = j(env.call('getWorkoutLog', t, 'PT-A'));

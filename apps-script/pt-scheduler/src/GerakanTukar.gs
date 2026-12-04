@@ -194,8 +194,11 @@ function swapMyExercise(memberToken, where, from, to, reason) {
   const fromKey = _exKeyOf_(from.exId, from.gerakan);
   if (!hari) throw new Error('Hari program tidak ditemukan.');
   const ctx = _tukarCtx_(row, why);
-  const opts = _exSubstitutes_(_tukarInfo_({ exId: from.exId, gerakan: from.gerakan }, ctx.eligible), ctx);
-  const pick = opts.find(function(o) { return (to.exId && o.exId === String(to.exId)) || (!to.exId && o.gerakan === String(to.gerakan || '')); });
+  const info = _tukarInfo_({ exId: from.exId, gerakan: from.gerakan }, ctx.eligible);
+  const same = function(o) { return (to.exId && o.exId === String(to.exId)) || (!to.exId && o.gerakan === String(to.gerakan || '')); };
+  // Pilihan yang tampil sebelum alasan dipilih (daftar tanpa alasan) tetap sah, kecuali alasan "sakit" menutup sendinya.
+  let pick = _exSubstitutes_(info, ctx).find(same);
+  if (!pick && why !== 'sakit') pick = _exSubstitutes_(info, _tukarCtx_(row, '')).find(same);
   if (!pick) throw new Error('Gerakan pengganti tidak tersedia.');
   if (!_throttle_('tk_' + id, 2)) throw new Error('Tunggu sebentar sebelum menukar lagi.');
   const res = _locked_(function() {
