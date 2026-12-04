@@ -45,7 +45,7 @@ Reuse existing pieces; no new visual language.
 - The Klien-list bulk apply lives in the package sheet ("Terapkan ke klien lama…" → `#sheet-lockapply`: pick, dry run with count and names, confirm). The Klien list itself has no multi-select.
 - The Kartu saya row disappears (not greyed) when `progres` is locked, because `shareEnabled` follows the lock.
 - The `google.script.run` rollback path has no gate (like `_planGate_`); only `doPost` / `XNK.run` enforce. The static pages use `doPost`.
-- Demo: `?kunci` and `?habis` turn the switch on with example locks; the default demo keeps every feature.
+- Demo (2026-12-02): the switch is on by default in `demo-runtime.js` (fake Script Properties only; `LOCK_DEFAULT_ON` in `src` stays false). Default seed: Sari open (marker only), Dewi `makan`, Raka expired. `?kunci` = Sari without Makan and Latihan, `?habis` = Sari's package used up, `?semua` = the old demo with no locks.
 
 ## Cache (T-2808, T-2809)
 - `getPortalMore` is cached as `pm:<id>:<day>:<ver>` plus a lock signature (`makan,latihan!` = effective keys, `!` = expired) that is empty for a client without locks, so their key is unchanged. `_lockState_` is computed before the key; it reads Schedules and holds only when `_lockMaybeExpired_` (marker `k1`, total > 0, used >= total), so "Paket habis", which changes with the clock and not with a write, never serves a stale part. `getClientBundle` (`cb:`) carries nothing that depends on locks (coach keeps every part), so its key is unchanged.

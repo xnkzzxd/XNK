@@ -516,7 +516,7 @@ Pengaturan → **Keuangan** (mati sampai Anda menyalakannya):
 - **Per paket**: Pengaturan → Paket & Harga → ubah paket → **Fitur untuk klien baru**. Kunci paket disalin ke klien **baru** saja; klien lama dan perpanjangan tidak berubah. Untuk klien lama: tombol **Terapkan ke klien lama…** (pemilik; konfirmasi menyebut jumlah dan nama, tidak pernah otomatis).
 - **Paket habis** (klien baru saja): saat sesi habis, tidak ada booking mendatang dan tidak cuti, Makan, Latihan, Progres dan Info terkunci sampai diperpanjang. Jadwal, catat ukuran, Paket saya dan kontak coach tetap bisa dipakai. Perpanjang membuka lagi kunci klien itu sendiri.
 - Katalog paket menampilkan **Tidak termasuk: …** bila paket mengunci sesuatu. Pengingat Makan dan PR tidak dikirim untuk fitur yang terkunci. Coach tetap melihat dan mengisi semua data klien.
-- Demo: `xnk.my.id/demo/?kunci` (panel) atau `?klien&kunci` / `?klien&habis` (portal).
+- Demo: kunci fitur klien menyala secara bawaan di `xnk.my.id/demo/` (panel: kartu "Fitur klien", Dewi tanpa Makan, Raka paket habis; portal Sari tetap lengkap). `?kunci` / `?habis` (portal: `?klien&kunci`, `?klien&habis`) menampilkan Sari terkunci / paket habis; `?semua` = demo tanpa kunci.
 
 ## Laporan PDF (Fase AD, 2026-11)
 

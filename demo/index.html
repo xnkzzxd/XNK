@@ -268,9 +268,11 @@
   var dmy = function (d) { var p = wibDay(d).split('-'); return +p[2] + '/' + +p[1] + '/' + p[0]; };   // D/M/YYYY like the sheet
 
   props.ADMIN_PIN = DEMO_PIN;
-  // Fase AH: ?kunci menyalakan kunci fitur klien dengan contoh kunci (Sari tanpa Makan dan Latihan); ?habis = paket Sari sudah habis.
-  // Tanpa tanda ini demo tetap memakai semua fitur (saklar mengikuti bawaan kode).
-  var HABIS = /[?&]habis\b/.test(location.search), KUNCI = HABIS || /[?&]kunci\b/.test(location.search);
+  // Fase AH: kunci fitur klien menyala di demo (hanya properti palsu di peramban; bawaan kode di src tetap mati).
+  // Bawaan: Sari terbuka (portal tetap lengkap), Dewi tanpa Makan, Raka paket habis. ?kunci = Sari tanpa Makan dan Latihan;
+  // ?habis = paket Sari sudah habis; ?semua = tanpa kunci sama sekali (demo lama).
+  var SEMUA = /[?&]semua\b/.test(location.search), HABIS = !SEMUA && /[?&]habis\b/.test(location.search);
+  var KUNCI = !SEMUA, KUNCI_SARI = HABIS || /[?&]kunci\b/.test(location.search);
   if (KUNCI) props.CLIENT_LOCK_ENABLED = 'true';
   var clients = [
     // id, name, phone, goal, package, total, used, key, joined (days ago)
@@ -282,7 +284,7 @@
     ['PT-6', 'Fajar Nugroho', '6281200000006', 'Turun berat badan', 'P2', 12, 4, '3'.repeat(32), 40]
   ];
   if (HABIS) clients[0][6] = 12;
-  var lockCell = { 'PT-1': 'k1,makan,latihan', 'PT-3': 'k1,makan' };
+  var lockCell = { 'PT-1': KUNCI_SARI ? 'k1,makan,latihan' : 'k1', 'PT-3': 'k1,makan', 'PT-4': 'k1' };
   var pkgName = { P1: 'Regular 8', P2: 'Intensif 12', P3: 'Coba 4' };
   ss.seed('MemberData', [['ID', 'Nama', 'No WA', 'Tujuan (Goal)', 'Tanggal Gabung', 'Foto URL', 'Paket ID Aktif', 'Nama Paket Aktif', 'Total Sesi', 'Sesi Terpakai', 'Coach ID', 'Nama Coach', 'Tanggal Update Terakhir', 'Kunci Link']]
     .concat(clients.map(function (c) { return [c[0], c[1], c[2], c[3], dmy(-c[8]), '', c[4], pkgName[c[4]], c[5], c[6], 'C-1', 'Coach Demo', dmy(-1), c[7]]; })));
