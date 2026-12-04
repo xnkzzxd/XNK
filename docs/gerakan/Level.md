@@ -46,7 +46,7 @@ Optional. Run by the coach (client page → Progres → Tes) or by the client al
 **Result** = the **median** of the item scores taken, rounded down. A missing item is skipped, but at least 2 items are needed. The result is then capped:
 - at **training-age level + 1** (a strong newcomer can start one level up, not two; owner);
 - at `pemula-banget` in light mode (and the lift check is skipped);
-- at `pemula` for ages 60+ until the Rikli & Jones tables [AX] are checked (§3b).
+- at `pemula` for ages 60+ (§3b: the chair stand now scores 0 or 1 by the cut-offs; no higher).
 
 Taking the test **sets** the level (owner). A coach result overrides a client result from the same 30 days.
 
@@ -62,7 +62,19 @@ Storage: the existing `FitnessTests` sheet (one row per test and day, columns un
 | Lift check (`angkat-<gym id>`) | 2–3 catalog lifts. Work up to a weight done for 3–8 good reps at RIR ≈ 1; e1RM by Epley (as `_workoutStats_`) ÷ body weight from Progress. | see §3c | | | | **owner** (no strength standards exist, Sumber.md "Not found") |
 
 ### 3b. Ages 60+
-- Chair-stand bands come from Rikli & Jones [AX] (criterion standards for ages 60–94). ⚠ Their table is in the full text. Until the owner or a coach copies it here, the chair-stand score for 60+ is capped at 1.
+- Chair-stand cut-offs for 60+ are the Rikli & Jones [AX] "below average" scores, as printed in the CDC STEADI 30-second chair stand sheet [BA] (checked 2026-12-04). Below the cut-off = score 0, at or above = score 1. No sourced upper bands exist, so the score never goes above 1 (the cap stays on purpose). Age 95+ uses the 90–94 row.
+
+| Age | Men: below | Women: below |
+|---|---|---|
+| 60–64 | < 14 | < 12 |
+| 65–69 | < 12 | < 11 |
+| 70–74 | < 12 | < 10 |
+| 75–79 | < 11 | < 10 |
+| 80–84 | < 10 | < 9 |
+| 85–89 | < 8 | < 8 |
+| 90–94 | < 7 | < 4 |
+
+  Code: `LV.kursiSenior`, `_lvKursiSenior_`. Note: this is the 1999 normative lower band that CDC uses for fall risk, not the 2013 criterion standard (those tables could not be opened); a score at or above it is a floor of normal, not a mark of strength.
 - Over 65 is light mode (Rule 1), so the test only records results and never raises the level.
 
 ### 3c. Lift check bands (owner proposal — needs approval before code)
@@ -91,4 +103,4 @@ Women's lift bands = 0.7 × the above (owner).
 - [x] Level-down suggestion after 26 weeks without logged training (§2).
 - [x] Ages 60+: chair-stand score capped at 1 (Beginner) until the Rikli & Jones table is copied into §3b.
 - [x] Pregnancy: the `hamil` template is shown now with the doctor / midwife banner (see Template.md §8).
-- [ ] Owner or coach: copy the Rikli & Jones 60+ chair-stand table [AX] into §3b (lifts the cap).
+- [x] Rikli & Jones 60+ chair-stand cut-offs written into §3b from the CDC sheet [BA] and built (2026-12-04, owner: "do what you have to do"). The cap at 1 stays: no sourced upper bands.

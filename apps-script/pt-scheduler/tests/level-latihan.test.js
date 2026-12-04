@@ -40,7 +40,7 @@ test('test rules: at least two items, lift never alone, caps (training age + 1, 
   assert.deepEqual(strongNewcomer.caps, ['umur-latihan']);
   assert.equal(f({ pushupMax: 50, plank: 200 }, { light: true }).level, 'pemula-banget');
   const senior = f({ kursi30: 40, plank: 200, pushupMax: 50 }, { age: 62 });
-  assert.equal(senior.scores.kursi, 1, '60+ chair stand capped until the Rikli & Jones table is copied');
+  assert.equal(senior.scores.kursi, 1, '60+ chair stand never above 1 (no sourced upper bands)');
   assert.equal(senior.level, 'pemula');
 });
 
@@ -159,4 +159,14 @@ test('API lists: new level functions are classified, scoped for coaches and lock
   const post = body => JSON.parse(env.call('doPost', { postData: { contents: JSON.stringify(body) } }).content);
   ['decideLevelSuggestion', 'saveLevelTest'].forEach(fn => assert.equal(post({ fn, args: [mt, 'PT-A', {}] }).auth, true, fn));
   assert.equal(post({ fn: 'answerLevelSuggestion', args: ['nope', true] }).auth, true);
+});
+
+test('60+: duduk-berdiri dinilai dengan batas di bawah rata-rata (Rikli & Jones via CDC), paling tinggi 1', () => {
+  const env = seededEnv();
+  const f = (kursi30, age, sex) => j(env.call('_levelFromTest_', { kursi30, plank: 10 }, { age, sex, bodyKg: 70, light: false, level: 'menengah' })).scores.kursi;
+  assert.equal(f(13, 62, 'm'), 0); assert.equal(f(14, 62, 'm'), 1);
+  assert.equal(f(11, 62, 'f'), 0); assert.equal(f(12, 62, 'f'), 1);
+  assert.equal(f(3, 92, 'f'), 0); assert.equal(f(4, 92, 'f'), 1); assert.equal(f(6, 97, 'm'), 0);
+  assert.equal(f(30, 70, 'm'), 1);
+  assert.equal(f(21, 59, 'm'), 0);   // di bawah 60: tabel biasa
 });

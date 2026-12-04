@@ -15,6 +15,8 @@ const LV = {
   // Level.md §3a: skor = jumlah batas yang dicapai (0–3).
   pushup: { m: [10, 21, 41], f: [3, 11, 21] },
   kursi: [22, 33, 39],
+  // Level.md §3b [AX]: batas "di bawah rata-rata" duduk-berdiri 30 detik, umur 60+ (Rikli & Jones, dimuat CDC STEADI); [mulai umur, pria, wanita].
+  kursiSenior: [[60, 14, 12], [65, 12, 11], [70, 12, 10], [75, 11, 10], [80, 10, 9], [85, 8, 8], [90, 7, 4]],
   plank: [30, 60, 120],
   // Level.md §3c: rasio e1RM / berat badan; perempuan 0,7 × (owner).
   angkat: { 'gym:lat-pulldown': [0.5, 0.8, 1.0], 'gym:db-bench-press': [0.15, 0.3, 0.4], 'gym:goblet-squat': [0.25, 0.4, 0.6] },
@@ -26,6 +28,13 @@ const LV_FLAGS = ['rumahan', 'lansia'];   // disimpan; remaja / hamil / lansia >
 
 function _lvRank_(level) { const i = LV.order.indexOf(level); return i < 0 ? 0 : i; }
 function _lvScore_(v, borders) { const n = Number(v); if (!(n >= 0)) return null; return borders.filter(function(b) { return n >= b; }).length; }
+
+/** 60+: di bawah batas rata-rata umur dan jenis kelamin = 0, selain itu 1 (tidak ada batas atas bersumber, jadi tidak pernah lebih dari 1). */
+function _lvKursiSenior_(v, age, female) {
+  let row = LV.kursiSenior[0];
+  LV.kursiSenior.forEach(function(r) { if (age >= r[0]) row = r; });
+  return Number(v) < row[female ? 2 : 1] ? 0 : 1;
+}
 
 /**
  * Murni (T-2921b): hasil tes level. items = { pushupMax, pushupLutut, kursi30, plank, angkat:[{id, kg, rep}] },
@@ -39,7 +48,7 @@ function _levelFromTest_(items, ctx) {
   const push = _lvScore_(items.pushupMax, f ? LV.pushup.f : LV.pushup.m);
   if (push !== null && items.pushupMax !== '' && items.pushupMax != null) scores.pushup = items.pushupLutut ? Math.min(push, 1) : push;
   const kursi = items.kursi30 === '' || items.kursi30 == null ? null : _lvScore_(items.kursi30, LV.kursi);
-  if (kursi !== null) scores.kursi = Number(ctx.age) >= LV.ageSenior ? Math.min(kursi, 1) : kursi;
+  if (kursi !== null) scores.kursi = Number(ctx.age) >= LV.ageSenior ? _lvKursiSenior_(items.kursi30, Number(ctx.age), f) : kursi;
   const plank = items.plank === '' || items.plank == null ? null : _lvScore_(items.plank, LV.plank);
   if (plank !== null) scores.plank = plank;
   // Cek angkat: dilewati di mode ringan; hanya gerakan katalog yang aktif; 3–8 rep; e1RM Epley ÷ berat badan.

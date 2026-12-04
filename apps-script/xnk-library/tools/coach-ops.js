@@ -99,6 +99,9 @@ function bridgeDir(scriptId, lib, c) {
  * Baris rencana workflow Coach XNK (job plan coach.yml memanggil ini): satu per coach {slug, secret, kenari}.
  * secret = isian "secret" di hub.json (coach yang ganti slug tetap memakai secret lamanya) atau CLASP_<SLUG>.
  */
+/** Situs sendiri tanpa scriptId (pemilik: xnk.my.id) = aplikasi utama, dipasang oleh pt-scheduler.yml, bukan Library. */
+function ownSite(c) { return !!(c && c.url && !c.scriptId); }
+
 function planRows(cfg, aksi, one) {
   one = String(one || '').trim();
   if (one && !/^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/.test(one)) throw new Error('Slug tidak valid: ' + one);
@@ -109,7 +112,7 @@ function planRows(cfg, aksi, one) {
   // Slug lama (aliases) = coach yang sekarang memakainya.
   const hit = one ? list.find(c => c.slug === one || (c.aliases || []).includes(one)) : null;
   // T-2252: perbarui semua = tanpa coach yang tidak aktif (kenari = coach aktif pertama).
-  const slugs = one ? [hit ? hit.slug : one] : list.filter(c => !(aksi === 'perbarui' && c.inactive === true)).map(c => c.slug);
+  const slugs = one ? [hit ? hit.slug : one] : list.filter(c => !(aksi === 'perbarui' && (c.inactive === true || ownSite(c)))).map(c => c.slug);
   return slugs.map((s, i) => ({ slug: s, secret: secretOf(bySlug[s] || { slug: s }), kenari: !one && i === 0 && slugs.length > 1 }));
 }
 
@@ -192,8 +195,8 @@ async function perbarui(file, target, lib, opts) {
   const pick = every.filter(c => target === 'semua' || c.slug === target || (c.aliases || []).includes(target));
   if (!pick.length) throw new Error(target === 'semua' ? 'hub.json belum berisi coach.' : `Coach "${target}" tidak ada di hub.json.`);
   // T-2252: coach yang tidak aktif lagi tidak diperbarui (dan tidak pernah jadi kenari).
-  const out = pick.filter(c => c.inactive).map(c => ({ slug: c.slug, status: 'dilewati: coach tidak aktif' }));
-  const list = pick.filter(c => !c.inactive);
+  const out = pick.filter(c => c.inactive || ownSite(c)).map(c => ({ slug: c.slug, status: c.inactive ? 'dilewati: coach tidak aktif' : 'dilewati: aplikasi utama (xnk.my.id), bukan Library' }));
+  const list = pick.filter(c => !c.inactive && !ownSite(c));
   const ask = opts.ask || (exec => askServerInfo(exec, opts.fetch));
   for (let i = 0; i < list.length; i++) {
     const c = list[i];
