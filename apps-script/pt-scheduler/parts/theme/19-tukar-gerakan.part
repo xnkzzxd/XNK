@@ -1,0 +1,17 @@
+/* Fase AI Rilis 6 (T-2954): tukar gerakan (#modal-wl, prefix tk-). */
+.rt-ex-head .tk-btn { margin-left: auto; flex: none; }
+.tk-sec { display: grid; gap: 8px; }
+.tk-sec .chips { flex-wrap: wrap; }
+.tk-list { display: grid; gap: 8px; }
+.tk-opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 12px; text-align: left; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--fg); font: inherit; cursor: pointer; }
+.tk-opt:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.tk-opt .tk-txt { display: grid; gap: 2px; min-width: 0; }
+.tk-opt .tk-txt b { font-weight: 800; overflow-wrap: anywhere; }
+.tk-opt .tk-why { font-size: var(--fs-sm); color: var(--fg-muted); }
+.tk-opt .pill { margin-left: auto; flex: none; }
+.tk-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; text-align: left; border: 0; border-top: 1px solid var(--border); background: none; color: var(--fg); font: inherit; cursor: pointer; }
+.tk-row:first-of-type { border-top: 0; }
+.tk-row .tk-txt { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.tk-row svg { flex: none; }
+@media (hover: hover) { .tk-opt:hover { border-color: var(--fg); } }
+</style>

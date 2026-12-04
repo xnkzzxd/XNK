@@ -20,7 +20,7 @@ test('rig.min.json is the build output (rerun tools/build-rig.js after editing t
 test('every beginner gym exercise (catalog seed) has a pattern; gzip size stays small', () => {
   const seed = fs.readFileSync(path.join(__dirname, '..', 'src', 'LatihanKatalog.gs'), 'utf8');
   const names = [...seed.matchAll(/\['gym:[^']+', '([^']+)', '([^']*)', 'pemula-banget', '(?!kardio)[^']+'.*, true\],/g)];
-  assert.equal(names.length, 8);
+  assert.equal(names.length, 9);   // + Seated Leg Curl (Machine), Fase AI T-2913
   names.forEach(m => {
     assert.ok(data.ex[m[1].toLowerCase()], 'pattern for ' + m[1]);
     if (m[2]) assert.equal(data.ex[m[2]], data.ex[m[1].toLowerCase()], 'library ID ' + m[2] + ' gives the same pattern as ' + m[1]);
@@ -137,14 +137,17 @@ test('every active lift in the gym catalog has a pattern, except cardio', () => 
   active.forEach(m => assert.ok(data.ex[m[1].toLowerCase()], 'pattern for ' + m[1]));
 });
 
-test('muscles match Otot.md (MM_BY_EX in App.html)', () => {
-  const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'App.html'), 'utf8');
-  const by = eval('(' + app.match(/const MM_BY_EX = (\{[\s\S]*?\});/)[1] + ')');
-  Object.keys(by).forEach(id => {
-    const pat = data.ex[id];
-    assert.ok(pat, 'pattern for ' + id);
-    assert.deepEqual(data.pats[pat].muscles, by[id], pat + ' muscles');
+test('figure muscles match the library muscles (field m, docs/gerakan/Otot.md)', () => {
+  const lib = JSON.parse(fs.readFileSync(path.join(ROOT, 'exercises', 'exercises.min.json'), 'utf8'));
+  const sort = m => m.map(a => a.slice().sort());
+  let n = 0;
+  lib.items.forEach(x => {
+    const pat = data.ex[x.id];
+    if (!pat) return;
+    n++;
+    assert.deepEqual(sort(data.pats[pat].muscles), sort(x.m || lib.pm[x.p]), x.id + ' ' + pat + ' muscles');
   });
+  assert.ok(n >= 20);
   const otot = fs.readFileSync(path.join(ROOT, 'docs', 'program', 'Otot.md'), 'utf8');
   assert.ok(/Squat \(Machine\)/.test(otot) && /Hip Thrust \(Machine\)/.test(otot));
   assert.deepEqual(data.pats['squat-machine'].muscles, [['quads'], ['glutes', 'adductors']]);

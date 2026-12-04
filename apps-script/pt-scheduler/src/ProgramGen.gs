@@ -2,17 +2,19 @@
 // Setiap angka di PGEN punya baris di docs/program/Rules.md (nomor aturan di komentar). Ubah keduanya bersamaan.
 // Prioritas #1 (keputusan owner): volume set per otot per minggu (aturan 5) dan progressive overload dengan form dulu (aturan 9a).
 
-const PGEN_VERSION = 'auto:1';
+const PGEN_VERSION = 'auto:2';   // Fase AI (T-2931): mulai dari template bawaan; program auto:1 diganti di tinjauan blok berikutnya
 const PGEN = {
   // Aturan 5: set fractional per otot per minggu (set langsung = 1, otot pendukung = 0,5).
-  volume: { 'pemula-banget': [6, 8], pemula: [8, 12], menengah: [12, 20] },
+  volume: { 'pemula-banget': [6, 8], pemula: [8, 12], menengah: [12, 20], lanjutan: [14, 20] },   // lanjutan: docs/gerakan/Level.md §1 [R][L]
   helperWeight: 0.5,
   maxSetsPerExercise: 5,
   maxDirectSetsPerMusclePerSession: 10,
   maxExercisesPerSession: 6,
   // Aturan 6 + keputusan owner (pemula banget compound 8–12, isolasi 10–15). Kekuatan 4–6 mulai level pemula [H].
-  reps: { compound: { 'pemula-banget': [8, 12], pemula: [6, 12], menengah: [6, 12] }, isolasi: [10, 15], kekuatan: [4, 6], ringan: [12, 15] },
-  rir: { 'pemula-banget': '2–3', pemula: '1–3', menengah: '0–2', ringan: '4+' },
+  // Lanjutan (Level.md §1): compound 4–12; kekuatan 3–5 pada program buatan app (1–2 repetisi hanya ditulis coach) [X][AD].
+  reps: { compound: { 'pemula-banget': [8, 12], pemula: [6, 12], menengah: [6, 12], lanjutan: [4, 12] }, isolasi: [10, 15], kekuatan: [4, 6], kekuatanLanjutan: [3, 5], ringan: [12, 15] },
+  rir: { 'pemula-banget': '2–3', pemula: '1–3', menengah: '0–2', lanjutan: '1–2', ringan: '4+' },
+  rirIso: { lanjutan: '0–1' },   // Level.md §1: isolasi boleh mendekati gagal [Y][Z]
   // Aturan 7: minimal 90 dtk; compound 2–3 menit; kekuatan 3 menit [J][K].
   rest: { compound: 120, kekuatan: 180, isolasi: 90 },
   // Aturan 14: estimasi durasi (tempo bebas [V], 3 dtk/rep); batas aman 75 menit.
@@ -31,7 +33,7 @@ const PGEN = {
 };
 const PGEN_COMPOUND = ['lutut', 'pinggul', 'dorong-h', 'dorong-v', 'tarik-h', 'tarik-v'];
 const PGEN_LOWER = ['quads', 'glutes', 'hamstrings', 'adductors', 'abductors', 'calves'];
-const PGEN_LEVEL_RANK = { 'pemula-banget': 0, pemula: 1, menengah: 2 };
+const PGEN_LEVEL_RANK = { 'pemula-banget': 0, pemula: 1, menengah: 2, lanjutan: 3 };
 
 /**
  * Aturan 1 / 19: pengaman. health = { answers:[7 × 'ya'|'tidak'], injuries, medication, other } atau null (belum isi).
@@ -66,8 +68,25 @@ function _pgenEligible_(catalog, level, avoid) {
 
 /** Aturan 3, 4, 8: kerangka hari → daftar pola per hari (compound dulu). */
 function _pgenSplit_(level, days) {
-  const n = [2, 3, 4].indexOf(Number(days)) === -1 ? 2 : Number(days);
-  if (n === 4 && level === 'menengah') {
+  const high = (PGEN_LEVEL_RANK[level] || 0) >= 2;
+  const n = [2, 3, 4, 5, 6].indexOf(Number(days)) === -1 ? 2 : (Number(days) > 4 && !high ? 4 : Number(days));
+  // Fase AI (T-2920, Template.md §8): 5 hari = Upper / Lower / Full, 6 hari = Push Pull Legs dua kali; Menengah ke atas saja.
+  if (n === 5) {
+    return [
+      { hari: 'Upper A', pola: ['dorong-h', 'tarik-v', 'dorong-v', 'tarik-h'] },
+      { hari: 'Lower A', pola: ['lutut', 'pinggul'] },
+      { hari: 'Full Body', pola: ['lutut', 'pinggul', 'dorong-h', 'tarik-h'] },
+      { hari: 'Upper B', pola: ['tarik-h', 'dorong-h', 'tarik-v', 'dorong-v'] },
+      { hari: 'Lower B', pola: ['pinggul', 'lutut'] },
+    ];
+  }
+  if (n === 6) {
+    return [
+      { hari: 'Push A', pola: ['dorong-h', 'dorong-v'] }, { hari: 'Pull A', pola: ['tarik-v', 'tarik-h'] }, { hari: 'Legs A', pola: ['lutut', 'pinggul'] },
+      { hari: 'Push B', pola: ['dorong-v', 'dorong-h'] }, { hari: 'Pull B', pola: ['tarik-h', 'tarik-v'] }, { hari: 'Legs B', pola: ['pinggul', 'lutut'] },
+    ];
+  }
+  if (n === 4 && high) {
     return [
       { hari: 'Upper A', pola: ['dorong-h', 'tarik-v', 'dorong-v', 'tarik-h'] },
       { hari: 'Lower A', pola: ['lutut', 'pinggul'] },
@@ -150,11 +169,11 @@ function _pgenDose_(ex, level, goal, light, iso) {
   let reps;
   if (light) reps = PGEN.reps.ringan;
   else if (iso || ex.pola === 'isolasi') reps = [ex.repMin || PGEN.reps.isolasi[0], ex.repMax || PGEN.reps.isolasi[1]];
-  else if (goal === 'kekuatan' && level !== 'pemula-banget') reps = PGEN.reps.kekuatan;
+  else if (goal === 'kekuatan' && level !== 'pemula-banget') reps = level === 'lanjutan' ? PGEN.reps.kekuatanLanjutan : PGEN.reps.kekuatan;
   else reps = PGEN.reps.compound[level] || PGEN.reps.compound['pemula-banget'];
-  const strong = reps === PGEN.reps.kekuatan;
+  const strong = reps === PGEN.reps.kekuatan || reps === PGEN.reps.kekuatanLanjutan;
   const rest = iso || ex.pola === 'isolasi' ? PGEN.rest.isolasi : (strong ? PGEN.rest.kekuatan : PGEN.rest.compound);
-  const rir = light ? PGEN.rir.ringan : PGEN.rir[level] || PGEN.rir['pemula-banget'];
+  const rir = light ? PGEN.rir.ringan : ((iso || ex.pola === 'isolasi') && PGEN.rirIso[level]) || PGEN.rir[level] || PGEN.rir['pemula-banget'];
   return { repMin: reps[0], repMax: reps[1], rest: rest, rir: rir };
 }
 
@@ -183,17 +202,35 @@ function _pgenProgram_(input) {
   const absent = Number(input.absenceDays) || 0;
   const block = absent >= PGEN.absenceResetDays ? 1 : Math.max(1, Number(p.blokKe) || 1);
   const eligible = _pgenEligible_(input.catalog, level, avoid);
-  const picked = _pgenPick_(_pgenSplit_(level, p.hari || 2), eligible.filter(function(x) { return PGEN_COMPOUND.indexOf(x.pola) !== -1; }), p.tukar || {});
-  const days = picked.days;
   const why = [];
+  // Fase AI (T-2931): mulai dari Template XNK yang paling cocok (input.templates); tanpa template = kerangka lama.
+  const flags = input.flags || [];
+  const prof = flags.indexOf('rumahan') !== -1 ? 'badan' : 'katalog';
+  const special = ['hamil', 'remaja', 'lansia'].filter(function(f) { return safety[f] || flags.indexOf(f) !== -1; });
+  const tpl = input.templates ? _tplPick_({ level: level, light: light, special: special, rumahan: prof === 'badan', goal: goal, days: p.hari || 2, focus: focus, durasi: p.durasi, prof: prof }) : null;
+  let picked, days;
+  if (tpl) {
+    const r = _tplResolve_(tpl, { prof: prof, rank: PGEN_LEVEL_RANK[level] || 0, all: input.catalog || [], eligible: eligible, avoid: avoid, tukar: p.tukar || {} });
+    days = r.days;
+    const gaps = [];
+    r.dropped.forEach(function(x) { if (PGEN_COMPOUND.indexOf(x.pola) !== -1 && gaps.indexOf(x.pola) === -1) gaps.push(x.pola); });
+    picked = { days: days, gaps: gaps };
+    if (light) days.forEach(function(d) { d.items.forEach(function(it) { if (it.kind === 'interval') it.kind = 'steady'; }); });   // tidak ada interval di mode ringan
+    why.push(_tplWhy_(tpl, { special: special }));
+  } else {
+    picked = _pgenPick_(_pgenSplit_(level, p.hari || 2), eligible.filter(function(x) { return PGEN_COMPOUND.indexOf(x.pola) !== -1; }), p.tukar || {});
+    days = picked.days;
+  }
   // Otot yang punya gerakan UTAMA di katalog level ini (compound atau isolasi) = otot bertarget (aturan 5).
+  // Dengan template: otot yang punya gerakan utama di template terpilih (Template.md §6.2).
   const primary = {};
-  eligible.forEach(function(x) { if (x.pola !== 'kardio' && x.pola !== 'keseimbangan') x.utama.forEach(function(m) { primary[m] = true; }); });
+  if (tpl) days.forEach(function(d) { d.items.forEach(function(it) { if (it.pola !== 'kardio' && it.pola !== 'keseimbangan') it.ex.utama.forEach(function(m) { primary[m] = true; }); }); });
+  else eligible.forEach(function(x) { if (x.pola !== 'kardio' && x.pola !== 'keseimbangan') x.utama.forEach(function(m) { primary[m] = true; }); });
   const lowVol = absent >= PGEN.absenceDays || light;
   const tg = _pgenTargets_(level, lowVol ? 1 : block, focus, light, Object.keys(primary));
   const targets = tg.targets;
   const isoBy = {};
-  eligible.filter(function(x) { return x.pola === 'isolasi'; }).forEach(function(x) { x.utama.forEach(function(m) { (isoBy[m] = isoBy[m] || []).push(x); }); });
+  eligible.filter(function(x) { return x.pola === 'isolasi' && (!tpl || prof === 'katalog'); }).forEach(function(x) { x.utama.forEach(function(m) { (isoBy[m] = isoBy[m] || []).push(x); }); });
   const directInDay = function(d, m) { return d.items.reduce(function(a, it) { return a + (it.ex.utama.indexOf(m) !== -1 ? it.sets : 0); }, 0); };
   const fitsUpper = function(ex, add) {
     const v = _pgenVolume_(days);
@@ -226,25 +263,36 @@ function _pgenProgram_(input) {
   }
   // Aturan 18: kardio untuk fat loss / kebugaran (atau opsional singkat).
   const cardio = eligible.filter(function(x) { return x.pola === 'kardio'; });
-  if (cardio.length && (goal === 'fatloss' || goal === 'bugar')) {
+  const tplCardio = !!tpl && days.some(function(d) { return d.items.some(function(it) { return it.pola === 'kardio'; }); });
+  if (tplCardio) why.push('Cardio after lifting as the template sets it, building toward 150–300 min a week (WHO 2020).');
+  else if (cardio.length && (goal === 'fatloss' || goal === 'bugar') && (!tpl || prof === 'katalog')) {
     const min = Math.min(PGEN.cardioMin.max, PGEN.cardioMin.start + (block - 1) * PGEN.cardioMin.step);
     days.forEach(function(d, i) { d.items.push({ ex: cardio[i % cardio.length], pola: 'kardio', iso: false, sets: 1, cardioMin: min }); });
     why.push('Cardio ' + min + ' min after lifting, building toward 150–300 min a week (WHO 2020).');
   }
   // Aturan 19: lansia dapat gerakan keseimbangan bila ada di katalog.
-  if (safety.lansia) {
+  if (safety.lansia && !(tpl && days.some(function(d) { return d.items.some(function(it) { return it.pola === 'keseimbangan'; }); }))) {
     const bal = eligible.filter(function(x) { return x.pola === 'keseimbangan'; });
     if (bal.length) days.forEach(function(d) { if (d.items.length < PGEN.maxExercisesPerSession) d.items.push({ ex: bal[0], pola: 'keseimbangan', iso: true, sets: 2 }); });
   }
+  const wantMin = Number(p.durasi) || 45;
+  if (tpl) {
+    // Aturan 14 (Template.md §3): sesi lebih panjang dari durasi klien → buang isolasi / core dulu, mulai dari yang terakhir.
+    days.forEach(function(d) {
+      for (let i = d.items.length - 1; i >= 0 && _pgenMinutes_(d, level, goal, light) > wantMin; i--) {
+        const it = d.items[i];
+        if (it.iso && it.pola !== 'kardio' && it.pola !== 'keseimbangan' && d.items.filter(function(x) { return x.pola !== 'kardio'; }).length > 3) d.items.splice(i, 1);
+      }
+    });
+  }
   const volume = _pgenVolume_(days);
   const minutes = days.map(function(d) { return _pgenMinutes_(d, level, goal, light); });
-  const wantMin = Number(p.durasi) || 45;
   const maxMin = Math.max.apply(null, minutes.concat([0]));
   if (maxMin > wantMin) why.push('Needs about ' + maxMin + ' min to reach the minimum weekly sets per muscle (volume first, Pelland 2026).');
   if (light) why.push('Light mode: easier load (leave 4+ reps), lowest volume. Talk to your coach or doctor first (ACSM screening, Riebe 2015).');
   if (absent >= PGEN.absenceDays) why.push('Back after a break: lowest volume this session, no automatic load increase (Ogasawara 2013; Halonen 2024).');
   why.push('Weekly sets per muscle: ' + Object.keys(targets).sort().map(function(m) { return m + ' ' + (Math.round((volume[m] || 0) * 10) / 10) + '/' + targets[m]; }).join(', ') + ' (fractional count, Pelland 2026).');
-  const out = days.map(function(d) {
+  const out = tpl ? _tplFormat_(days.map(function(d) { return { hari: d.hari, items: d.items.slice(0, PGEN.maxExercisesPerSession + 1) }; }), level, goal, light, tpl) : days.map(function(d) {
     return { hari: d.hari, items: d.items.slice(0, PGEN.maxExercisesPerSession + 1).map(function(it) {
       if (it.ex.pola === 'kardio') return { gerakan: it.ex.nama, exId: it.ex.exId || '', set: 1, jenis: 'waktu', repMin: it.cardioMin * 60, catatan: 'Moderate pace: you can still talk.' };
       const dz = _pgenDose_(it.ex, level, goal, light, it.iso);
@@ -253,7 +301,8 @@ function _pgenProgram_(input) {
         catatan: 'Leave ' + dz.rir + ' reps in reserve.' + (it.ex.unilateral ? ' Sets count per side.' : '') };
     }) };
   }).filter(function(d) { return d.items.length; });
-  return { days: out, volume: volume, targets: targets, gaps: picked.gaps, minutes: minutes, why: why, light: light, level: level, block: block, version: PGEN_VERSION };
+  return { days: out, volume: volume, targets: targets, gaps: picked.gaps, minutes: minutes, why: why, light: light, level: level, block: block, version: PGEN_VERSION,
+    template: tpl ? { id: tpl.id, title: tpl.title, equip: prof } : null };
 }
 
 /**
@@ -300,6 +349,7 @@ function _pgenReview_(daysSinceBlockStart, daysSinceLastLog, weeks, targets, upp
   const reached = ms.length > 0 && ms.every(function(m) { return avg(m) >= (targets[m] || 0) - 0.01; });
   if (!reached) return 'repeat';
   const atTop = ms.every(function(m) { return avg(m) >= upper - 0.01; });
-  if (atTop && loadUpWithFormOk && !light && level !== 'menengah') return 'level-up';
+  // Fase AI (T-2921): 'level-up' hanya tanda untuk _levelCheck_ (saran); level tidak pernah berubah sendiri.
+  if (atTop && loadUpWithFormOk && !light && level !== 'lanjutan') return 'level-up';
   return 'next-block';
 }

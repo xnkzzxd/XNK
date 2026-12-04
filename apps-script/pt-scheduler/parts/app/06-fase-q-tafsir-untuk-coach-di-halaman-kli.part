@@ -269,6 +269,7 @@
       window.careSet(key, bad(b.care) ? { error: msg(b.care) } : b.care);
       // programGen dulu: programSetAdmin langsung menggambar tab Latihan, termasuk kartu Program otomatis.
       pgAdminGen[key] = bad(b.programGen) ? null : b.programGen;
+      (window.tkAdmin || (window.tkAdmin = {}))[key] = bad(b.swaps) ? null : b.swaps;   // Fase AI (T-2953)
       window.programSetAdmin(key, bad(b.program) ? { error: msg(b.program) } : b.program);
       window.nutSet(key, bad(b.nutrition) ? Object.assign({ error: msg(b.nutrition) }) : Object.assign({}, b.nutrition, { foodLog: bad(b.foodLog) ? null : b.foodLog }));
       if (!bad(b.workout)) window.wkSetAdmin(key, b.workout);

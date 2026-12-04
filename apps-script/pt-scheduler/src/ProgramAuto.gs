@@ -25,13 +25,16 @@ function _pgSafetyFor_(row) {
   return _pgenSafety_(_pgHealthFor_(id), age, np.kondisi);
 }
 
-/** Pencari otot untuk gerakan tercatat: katalog (exId / nama) dulu, lalu otot target pustaka. */
+/** Pencari otot untuk gerakan tercatat: katalog (exId / nama) dulu, lalu otot pustaka (T-2913, pola bersumber), lalu target. */
 function _pgMuscleLookup_(catalog) {
   const byEx = {}, byName = {};
   catalog.forEach(function(x) { if (x.exId) byEx[x.exId] = x; byName[_exNorm_(x.nama)] = x; });
   return function(e) {
     const c = (e.exId && byEx[e.exId]) || byName[_exNorm_(e.gerakan)];
     if (c) return { utama: c.utama, pendukung: c.pendukung };
+    const res = e.exId ? { like: e.exId } : _exResolve_('', e.gerakan, '', '');
+    const lib = _exMuscles_(res.like);
+    if (lib) return { utama: lib.utama, pendukung: lib.pendukung };
     return e.target && e.target !== 'cardiovascular system' ? { utama: [e.target], pendukung: [] } : null;
   };
 }
@@ -64,7 +67,9 @@ function _pgCompute_(row, extraProfile) {
   const g = _workoutGroup_(_workoutRowsOf_(id));
   const safety = _pgSafetyFor_(row);
   const today = _todayWib_();
-  const res = _pgenProgram_({ profile: profile, catalog: catalog, safety: safety, absenceDays: _pgAbsenceDays_(g.days, today) });
+  const res = _pgenProgram_({ profile: profile, catalog: catalog, safety: safety, absenceDays: _pgAbsenceDays_(g.days, today),
+    templates: String(PropertiesService.getScriptProperties().getProperty('PROGRAM_TPL_ENABLED') || '') !== 'false', flags: _lvFlags_(row) });
+  res.days = _tukarApplyAuto_(res.days, _tukarAutoMap_(row));   // T-2952: tukar "seterusnya" klien bertahan saat disusun ulang
   return { profile: profile, catalog: catalog, safety: safety, res: res, group: g, today: today };
 }
 
@@ -74,7 +79,7 @@ function _pgGenerate_(memberId, opts) {
   const m = _memberRowOrThrow_(memberId);
   const id = String(m.row[0]).trim();
   const cur = _programDays_(id);
-  if (!opts.force && cur.days.length && !cur.sumber) return { skipped: 'coach' };
+  if (!opts.force && cur.days.length && !/^auto:/.test(cur.sumber || '')) return { skipped: 'coach' };   // program coach / template bawaan (tpl:) tidak ditimpa
   const c = _pgCompute_(m.row);
   if (!c.res.days.length) return { skipped: 'katalog' };
   _locked_(function() {
@@ -129,7 +134,7 @@ function _pgHubList_() {
     try { ev = JSON.parse(PropertiesService.getScriptProperties().getProperty('PG_HUB_EVENTS') || '[]'); } catch (e) { ev = []; }
     const since = _addDaysIso_(_todayWib_(), -PG_HUB_DAYS);
     const events = (Array.isArray(ev) ? ev : []).filter(function(x) { return x && names[x.id] !== undefined && x.tanggal >= since; }).slice(0, 10)
-      .map(function(x) { return { memberId: x.id, name: names[x.id], jenis: x.jenis, blok: x.blok || 0, level: x.level || '', tanggal: x.tanggal }; });
+      .map(function(x) { return { memberId: x.id, name: names[x.id], jenis: x.jenis, blok: x.blok || 0, level: x.level || '', gerakan: x.gerakan || '', tanggal: x.tanggal }; });
     return { light: light, events: events };
   } finally { _readMemo_ = prevRead; }
 }
@@ -148,10 +153,11 @@ function _programGenFor_(row, admin) {
   const out = {
     enabled: enabled, auto: p.auto, isAuto: isAuto, hasCoachProgram: cur.days.length > 0 && !isAuto,
     needsProfile: !p.hari || !p.durasi || !p.tujuanDiisi || !p.level,
-    profile: { level: p.level, hari: p.hari, durasi: p.durasi, tujuan: p.tujuan, fokus: p.fokus },
+    profile: { level: p.level, hari: p.hari, durasi: p.durasi, tujuan: p.tujuan, fokus: p.fokus, flags: p.flags },
     light: c.safety.light, block: p.blokKe || c.res.block, blokMulai: p.blokMulai,
-    why: c.res.why, targets: c.res.targets, volume: c.res.volume, minutes: c.res.minutes, tukar: p.tukar, options: options,
-    levels: GYM_LEVELS.slice(), goals: PG_GOALS.slice(), daysOptions: PG_DAYS.slice(), durations: PG_DURATIONS.slice(),
+    why: c.res.why, template: c.res.template, targets: c.res.targets, volume: c.res.volume, minutes: c.res.minutes, tukar: p.tukar, options: options,
+    levels: GYM_LEVELS.slice(), goals: PG_GOALS.slice(), daysOptions: PG_DAYS.slice(), durations: PG_DURATIONS.slice(), daysHighMin: PG_DAYS_HIGH_MIN,
+    lv: _lvPartFor_(row),
     muscles: EX_TARGETS.filter(function(t) { return ['cardiovascular system', 'serratus anterior', 'levator scapulae'].indexOf(t) === -1; })
   };
   if (admin) {
@@ -174,7 +180,13 @@ function saveMyProgramProfile(memberToken, profile) {
   const id = String(row[0]).trim();
   const p = Object.assign({}, profile || {});
   delete p.pantangan; delete p.auto;   // hanya coach / tombol tersendiri
+  if (p.flags !== undefined) {   // klien hanya memilih "di rumah"; flag lansia 60–65 dari coach tetap
+    const keep = _pgProfileFrom_(row).flags.filter(function(f) { return f === 'lansia'; });
+    p.flags = keep.concat((Array.isArray(p.flags) ? p.flags : []).filter(function(f) { return f === 'rumahan'; }));
+  }
   const v = _pgValidateProfile_(p);
+  const cur0 = _pgProfileFrom_(row);
+  if (!_pgDaysOk_(v.level || cur0.level, v.hari || cur0.hari)) throw new Error('Lima atau enam hari latihan untuk level Menengah ke atas.');
   if (!_throttle_('pg_' + id, 2)) throw new Error('Tunggu sebentar sebelum menyimpan lagi.');
   const m = _memberRowOrThrow_(id);
   _locked_(function() { _pgWrite_(m, v); });
@@ -265,9 +277,11 @@ function _pgWithProgram_(token, id, preview) {
 function setClientProgramAuto(token, memberId, v) {
   requireAdmin_(token);
   const id = String(_memberRowOrThrow_(memberId).row[0]).trim();
-  const clean = _pgValidateProfile_({ auto: v && v.auto, pantangan: v && v.pantangan, level: v && v.level !== undefined ? v.level : undefined });
+  const clean = _pgValidateProfile_({ auto: v && v.auto, pantangan: v && v.pantangan, level: v && v.level !== undefined ? v.level : undefined,
+    flags: v && v.flags !== undefined ? v.flags : undefined });
   if (v && v.auto === undefined) delete clean.auto;
   if (v && v.pantangan === undefined) delete clean.pantangan;
+  if (clean.level) { const cur = _pgProfileFrom_(_memberRowOrThrow_(id).row); if (cur.hari && !_pgDaysOk_(clean.level, cur.hari)) clean.hari = 4; }
   _locked_(function() { _pgWrite_(_memberRowOrThrow_(id), clean); });
   const p = _pgProfileFrom_(_memberRowOrThrow_(id).row);
   if (_pgEnabled_() && p.auto && /^auto:|^$/.test(_programDays_(id).sumber || '') && (!_programDays_(id).days.length || /^auto:/.test(_programDays_(id).sumber || ''))) _pgGenerate_(id, {});
@@ -351,16 +365,18 @@ function runProgramAutoJob_(ctx) {
       const formOkProgress = Object.keys(p.formOk || {}).length > 0;
       const r = _pgenReview_(sinceDays, _pgAbsenceDays_(g.days, today), _pgWeeklyRecorded_(g.days, since, lookup), c.res.targets,
         (PGEN.volume[c.res.level] || [0, 0])[1], formOkProgress, c.safety.light, c.res.level);
+      // Fase AI (T-2921): saran level (naik di akhir blok, turun setelah lama absen / form ragu); tidak pernah mengubah level sendiri.
+      const sug = _levelCheck_(_lvCtxFor_(m.row, g, r === 'level-up'));
+      if (sug && _lvSuggest_(id, sug)) changed++;
       if (r === 'keep') return;
       const v = {};
-      if (r === 'next-block') v.blokKe = (p.blokKe || 1) + 1;
-      if (r === 'level-up') { v.level = GYM_LEVELS[Math.min(GYM_LEVELS.length - 1, GYM_LEVELS.indexOf(c.res.level) + 1)]; v.blokKe = 1; }
+      if (r === 'next-block' || r === 'level-up') v.blokKe = (p.blokKe || 1) + 1;
       if (r === 'restart') v.blokKe = 1;
       v.blokMulai = today;
       _locked_(function() { _pgWrite_(_memberRowOrThrow_(id), v); });
       if (_pgGenerate_(id, {}).ok) {
         changed++; _bumpMember_(id);
-        _pgHubEvent_(id, r === 'level-up' ? 'naik' : (r === 'restart' ? 'ulang' : 'blok'), { blok: v.blokKe, level: v.level || c.res.level });
+        _pgHubEvent_(id, r === 'restart' ? 'ulang' : 'blok', { blok: v.blokKe, level: c.res.level });
       }
     } catch (e) { Logger.log('program-otomatis ' + id + ': ' + e); }
   });

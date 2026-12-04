@@ -273,7 +273,7 @@ const PATTERNS = {
   // T-1612b ── tampak depan + gerakan dumbbell / berat badan (sumber dan pilihan gambar: Gerak.md).
   // Lateral Raise (Dumbbell): abduksi bahu 0° → 90° (lengan setinggi bahu), siku sedikit tekuk; tampak depan.
   'lateral-raise': {
-    name: 'Lateral Raise (Dumbbell)', muscles: [['delts'], []], view: 'front',
+    name: 'Lateral Raise (Dumbbell)', muscles: [['delts'], ['traps']], view: 'front',
     pose: t => ({ pelvis: [100, 104], armAbd: lerp(4, 90, t), elbow: 10, legAbd: 3 }),
     fm: [['uaL', 'delts', 0.12, 0, 7, 6], ['uaR', 'delts', 0.12, 0, 7, 6]],
     eq: [{ d: 'M62 192 H138 V196 H62 Z' }, { f: 'wristL', d: 'M-4 -7 H4 V7 H-4 Z' }, { f: 'wristR', d: 'M-4 -7 H4 V7 H-4 Z' }]
@@ -308,7 +308,7 @@ const PATTERNS = {
   },
   // Bent Over Row (Dumbbell): badan condong ke depan, lutut sedikit tekuk; dumbbell dari lengan lurus ke samping pinggang.
   'db-row': {
-    name: 'Bent Over Row (Dumbbell)', muscles: [['upper back'], ['lats', 'biceps']],
+    name: 'Bent Over Row (Dumbbell)', muscles: [['upper back'], ['lats', 'biceps', 'delts', 'spine']],
     pose: t => {
       const ankle = [96, 176], shinUp = -80, knee = add(ankle, shinUp, LEN.shin);
       const hip = add(knee, (shinUp + 180) - 20 + 180, LEN.thigh), trunk = -22, sh = add(hip, trunk, LEN.torso);

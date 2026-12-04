@@ -734,6 +734,11 @@ html.wl-on, html.wl-on body { overflow: hidden; }
 @keyframes exLoad { from { opacity: .35; } to { opacity: .8; } }
 .ex-big { overflow: hidden; background: var(--surface-3); }
 .ex-big img { display: block; width: min(100%, 300px); height: auto; aspect-ratio: 1; object-fit: contain; border-radius: inherit; }
+/* Rilis 2a: video gerakan milik kita (16:9, tanpa suara, berulang hanya saat terlihat); tombol putar saat gerak dikurangi. */
+.ex-big-v { position: relative; display: grid; place-items: center; }
+.ex-big-v video { display: block; width: min(100%, 440px); height: auto; aspect-ratio: 16 / 9; object-fit: contain; background: #fff; border-radius: inherit; }
+.ex-play { position: absolute; inset: 0; margin: auto; width: 56px; height: 56px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--fg); color: var(--bg); cursor: pointer; }
+.ex-play:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
 .ex-th-btn { flex: none; display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
 .ex-th-btn:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .ex-kv { margin: 0 0 12px; }
@@ -741,6 +746,9 @@ html.wl-on, html.wl-on body { overflow: hidden; }
 .ex-mm-wrap { display: grid; place-items: center; margin: 0 0 8px; }
 .ex-mm-wrap .ex-mm { width: min(100%, 220px); height: auto; }
 .ex-credit { text-align: center; }
+.ex-cue-h { margin: 4px 0 6px; }
+.ex-cues { margin: 0 0 10px; padding-left: 1.3em; display: grid; gap: 6px; font-size: var(--fs-md); line-height: 1.45; }
+.ex-words, .ex-src { margin: 0 0 6px; font-size: var(--fs-sm); }
 @media (prefers-reduced-motion: reduce) { .ex-gif.ex-load, .ex-big img.ex-load { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .rig.anim g { animation: none !important; } }
 .wl-ex-sub { margin: 0 0 0 10px; font-size: var(--fs-sm); color: var(--fg-muted); }
@@ -3494,6 +3502,38 @@ details.cp-day[open] .cp-day-names { display: none; }
 .px-tile .lk-badge { position: absolute; top: 12px; right: 12px; }
 .lk-omit { margin: 0; font-size: var(--fs-sm); font-weight: 700; color: var(--danger); }
 .lk-expired { border-color: var(--danger); margin-bottom: 12px; }
+/* Fase AI (T-2940, T-2941, T-2941b): Template XNK, saran level, tes level. Monokrom; kartu terang di panel. */
+.xt-meta { margin: 0; font-size: var(--fs-sm); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.xt-src { margin: 0; font-size: var(--fs-xs); color: var(--fg-muted); }
+.xt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.xt-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; text-align: left; }
+.xt-row .grow { min-width: 0; }
+.xt-row b { display: block; }
+.xt-warn { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--danger); border-radius: var(--r-sm); font-size: var(--fs-sm); }
+.xt-day { padding: 10px 0; border-top: 1px solid var(--border); }
+.xt-day:first-child { border-top: 0; }
+.xt-day ul { margin: 4px 0 0; padding-left: 18px; font-size: var(--fs-sm); }
+.xt-vol { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 4px 12px; font-size: var(--fs-sm); }
+.lvt-item { padding: 12px 0; border-top: 1px solid var(--border); }
+.lvt-item:first-of-type { border-top: 0; }
+.lvt-item .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pg-saran .btn-row .btn { min-height: 44px; }
+/* Fase AI Rilis 6 (T-2954): tukar gerakan (#modal-wl, prefix tk-). */
+.rt-ex-head .tk-btn { margin-left: auto; flex: none; }
+.tk-sec { display: grid; gap: 8px; }
+.tk-sec .chips { flex-wrap: wrap; }
+.tk-list { display: grid; gap: 8px; }
+.tk-opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 12px; text-align: left; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--fg); font: inherit; cursor: pointer; }
+.tk-opt:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.tk-opt .tk-txt { display: grid; gap: 2px; min-width: 0; }
+.tk-opt .tk-txt b { font-weight: 800; overflow-wrap: anywhere; }
+.tk-opt .tk-why { font-size: var(--fs-sm); color: var(--fg-muted); }
+.tk-opt .pill { margin-left: auto; flex: none; }
+.tk-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; text-align: left; border: 0; border-top: 1px solid var(--border); background: none; color: var(--fg); font: inherit; cursor: pointer; }
+.tk-row:first-of-type { border-top: 0; }
+.tk-row .tk-txt { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.tk-row svg { flex: none; }
+@media (hover: hover) { .tk-opt:hover { border-color: var(--fg); } }
 </style>
 <style>html,body{height:100%;margin:0}.layer{position:fixed;inset:0}#share-toast{position:fixed;left:16px;right:16px;bottom:24px;background:#111;color:#fff;padding:12px;border-radius:10px;display:none;z-index:99;text-align:center}</style>
 </head><body>

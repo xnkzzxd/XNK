@@ -603,6 +603,58 @@ async function contrastReport(page) {
     await adm.context.close();
   })().catch(sectionCrash);
 
+  // ── Fase AI Rilis 2a (T-2908): video gerakan milik kita — diputar hanya saat terlihat, berhenti saat ditutup ───────
+  console.log('Video gerakan (pustaka v5)');
+  await (async () => {
+    const env = richEnv();
+    const ROOTX = path.join(__dirname, '..', '..', '..');
+    const lib = { v: 5, base: 'data:image/gif;base64,', credit: 'test', pm: {}, pa: {}, items: [
+      { id: '0739', n: 'Leg Press (Machine)', r: 'sled 45 leg press', o: 'Leg Press (45°)', b: 'upper legs', q: 'sled machine', t: 'glutes', g: 'R0lGODlhAQABAAAAACw=', v: '0739', p: 'leg-press', m: [['quads', 'glutes'], ['adductors']] },
+      { id: '7744', n: 'Face Pull', r: 'face pull', b: 'shoulders', q: 'cable', t: 'delts', v: '7744', p: 'rear-delt', m: [['delts'], ['upper back']] }] };
+    const routeLib = async page => {
+      await page.route('https://xnk.my.id/exercises/exercises.min.json', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(lib) }));
+      await page.route('https://xnk.my.id/exercises/howto.min.json', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ '0739': ['Sit in the machine.', 'Push the platform away.'], '7744': ['Pull the rope to your face.'] }) }));
+      await page.route(/https:\/\/xnk\.my\.id\/exercises\/media\/\w+\.(mp4|jpg)$/, r => {
+        const f = path.join(ROOTX, 'exercises', 'media', r.request().url().split('/').pop());
+        return fs.existsSync(f) ? r.fulfill({ status: 200, contentType: /mp4$/.test(f) ? 'video/mp4' : 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: '' });
+      });
+    };
+    const adm = await openPage(browser, env, '/Index', [], { xnk_admin_token: env.adminToken() }, { viewport: MOBILE, wait: 1500 });
+    const page = adm.page;
+    await routeLib(page);
+    await page.evaluate(() => window.exView('0739'));
+    await page.waitForTimeout(1500);
+    check(await visible(page, '#sheet-gerak') && await page.locator('#gerak-body video.ex-vid').count() === 1, 'exercise sheet: our own video for a Hevy item');
+    check(await page.evaluate(() => { const v = document.querySelector('#gerak-body video.ex-vid'); return !!v && !v.paused && v.muted && v.loop && v.currentTime > 0; }), 'video plays muted and looping while the sheet is open');
+    check(/Push the platform away/.test(await page.textContent('#gerak-body')), 'steps load when the sheet opens');
+    check(!/test/.test(await page.textContent('#gerak-body .ex-credit').catch(() => '')), 'no dataset credit under our own video');
+    await page.evaluate(() => window.closeModal());
+    await page.waitForTimeout(900);
+    check(await page.evaluate(() => { const v = document.querySelector('#gerak-body video.ex-vid'); return !v || v.paused; }), 'video stops when the sheet closes');
+    // Thumbnail in a list: a still poster, never a video.
+    const th = await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = window.exThumbBtn({ exId: '7744', n: 'Face Pull' }, 'wl-thumb', window.exItem('7744')); return d.innerHTML; });
+    check(/media\/7744\.jpg/.test(th) && !/<video/.test(th), 'list thumbnail is the poster image');
+    // Reduced motion: no autoplay, a play button.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => window.exView('7744'));
+    await page.waitForTimeout(900);
+    check(await page.locator('#gerak-body .ex-play').count() === 1 && await page.evaluate(() => document.querySelector('#gerak-body video.ex-vid').paused), 'reduced motion: video waits for the play button');
+    await page.click('#gerak-body .ex-play');
+    await page.waitForTimeout(700);
+    check(await page.evaluate(() => !document.querySelector('#gerak-body video.ex-vid').paused), 'play button starts the video');
+    await page.evaluate(() => window.closeModal());
+    await page.waitForTimeout(600);
+    // Video unreachable (offline): falls back to the GIF / poster image.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.route(/media\/0739\.mp4$/, r => r.abort());
+    await page.evaluate(() => window.exView('0739'));
+    await page.waitForTimeout(1200);
+    check(await page.locator('#gerak-body video').count() === 0 && await page.locator('#gerak-body .ex-big img').count() === 1, 'no video signal: the sheet shows the still image instead');
+    await page.evaluate(() => window.closeModal());
+    noErrors(adm.errors.filter(e => !/0739\.mp4|ERR_FAILED/.test(e)));
+    await adm.context.close();
+  })().catch(sectionCrash);
+
   // ── Fase AH (T-2807): kunci fitur klien — portal (abu + gembok, lembar, tanpa scroll samping) dan panel (kartu, paket, saklar) ───────
   console.log('Kunci klien (portal + panel)');
   await (async () => {
@@ -1574,6 +1626,23 @@ async function contrastReport(page) {
     await page.waitForTimeout(400);
     check(await visible(page, '#sheet-cp-prog') && (await page.textContent('#cpp-body')).includes('Buat program'), 'Atur program: one sheet holds the program settings');
     check((await page.locator('#cpp-body .chip').count()) === 0 && (await page.locator('#cpp-body .cpm-row').count()) >= 1, 'Atur program: settings rows with switches, no pill buttons');
+    // Fase AI (T-2940): Template XNK from Atur program — list, preview with weekly sets and sources, apply to a client.
+    {
+      check((await page.textContent('#cpp-body')).includes('Pakai Template XNK'), 'Template XNK: Atur program offers the built-in templates');
+      await page.evaluate(() => window.xtOpen('PT-B'));
+      await page.waitForTimeout(1200);
+      check((await page.textContent('#wls-body')).includes('Full Body 3-Day — Beginner') && (await overflowX(page)) <= 0, 'Template XNK: the sheet lists templates with level chips and no sideways scroll');
+      await page.click('#wls-body .xt-row:has-text("Full Body 3-Day — Beginner")');
+      await page.waitForTimeout(1000);
+      const xtTxt = await page.textContent('#wls-body');
+      check(xtTxt.includes('Set per otot per minggu') && xtTxt.includes('Sumber:') && xtTxt.includes('Pakai untuk klien') && xtTxt.includes('Salin ke template saya'), 'Template XNK: the preview shows days, weekly sets per muscle, sources and both actions');
+      await shot(page, 'admin-xnk-template');
+      await page.click('#wls-body button:has-text("Pakai untuk klien")');
+      await page.waitForTimeout(1200);
+      check(env.sheet('ProgramItems').rows.some(r => String(r[1]) === 'PT-B' && String(r[21]) === 'tpl:fb3-beginner'), 'Template XNK: "Pakai untuk klien" writes the client program marked tpl:<id>');
+      await page.click('#profile-program-wrap .cp-link:has-text("Atur program")');
+      await page.waitForTimeout(400);
+    }
     await page.click('#cpp-body button:has-text("Buat program")');
     await page.waitForTimeout(700);
     check(await visible(page, '#prg-form') && !(await page.locator('#prg-text').count()), 'program editor: opens as a form (the text box is gone)');
@@ -2412,14 +2481,14 @@ async function contrastReport(page) {
     await adm.page.evaluate(() => window.settingsOpen('latihan'));
     await adm.page.waitForTimeout(900);
     const alTxt = await adm.page.textContent('#exal-list');
-    check(alTxt.includes('Lat pulldown') && alTxt.includes('Lats') && alTxt.includes('tebakan'), 'latihan & alat: a manual name shows its guessed muscle');
+    check(alTxt.includes('Lat pulldown') && alTxt.includes('Lats') && alTxt.includes('mirip') && alTxt.includes('Lat Pulldown (Cable)'), 'latihan & alat: a manual name shows its closest library exercise and muscle');
     await adm.page.selectOption('#exal-list select >> nth=0', 'upper back');
     await adm.page.waitForTimeout(900);
     check((await adm.page.textContent('#exal-list')).includes('Semua nama sudah dikenali'), 'latihan & alat: a confirmed name leaves the "Perlu dipastikan" view');
     await adm.page.click('#exal-list button:has-text("Semua (")');
     check(env.sheet('ExerciseAlias').rows.length === 2 && env.sheet('ExerciseAlias').rows[1][4] === 'upper back' && (await adm.page.textContent('#exal-list')).includes('sudah dipastikan'), 'latihan & alat: choosing a muscle saves the alias');
     const gymTxt = await adm.page.textContent('#gym-cat');
-    check(gymTxt.includes('Leg Press (45°)') && /Pemula banget\s*14 aktif/.test(gymTxt) === false && /Pemula banget\s*10 aktif/.test(gymTxt) && /Menengah\s*0 aktif/.test(gymTxt) && (await adm.page.textContent('#gym-sum')).includes('Gerakan aktif'), 'latihan & alat: the gym list shows the owner\'s beginner set active and later levels off');
+    check(gymTxt.includes('Leg Press (45°)') && /Pemula banget\s*14 aktif/.test(gymTxt) === false && /Pemula banget\s*11 aktif/.test(gymTxt) && /Menengah\s*0 aktif/.test(gymTxt) && (await adm.page.textContent('#gym-sum')).includes('Gerakan aktif'), 'latihan & alat: the gym list shows the owner\'s beginner set active and later levels off');
     await adm.page.fill('#gym-q', 'Chest Press');
     await adm.page.check('#gym-cat input[aria-label="Alat Chest Press (Machine) ada di gym"]');
     await adm.page.waitForTimeout(800);
@@ -3066,6 +3135,7 @@ async function contrastReport(page) {
     await page.click('#pg-onb-next');
     await page.click('#pg-profile-body button:has-text("Bentuk otot")');
     await page.click('#pg-onb-next');
+    check(!(await page.textContent('#pg-profile-body')).includes('5 hari'), 'program otomatis: 5–6 days are offered only from Menengah up');
     await page.click('#pg-profile-body button:has-text("2 hari")');
     await page.click('#pg-profile-body button:has-text("45 mnt")');
     await page.click('#pg-onb-next');
@@ -3080,6 +3150,60 @@ async function contrastReport(page) {
     await page.waitForTimeout(1200);
     check((await page.textContent('#pub-autoprog')).includes('blok 1') && (await page.textContent('#pub-program-wrap')).includes('Full Body A') && (await page.textContent('#pub-program-wrap')).includes('Hari A'), 'program otomatis: accepting builds Full Body days and keeps the coach days as own routines');
     await shot(page, 'portal-mobile-autoprog');
+    // Fase AI (T-2921): a level suggestion waits for the client (never automatic); Terima sets the level and rebuilds.
+    {
+      const mid = await page.evaluate(() => window.publicLoggedMember && window.publicLoggedMember.id);
+      const mr = env.sheet('MemberData').rows.find(r => String(r[0]).trim() === mid);
+      while (mr.length < 51) mr.push('');
+      mr[50] = JSON.stringify({ dir: 'naik', from: 'pemula-banget', to: 'pemula', why: 'Weekly sets at the top of your range.', status: 'baru', at: '2026-10-01' });
+      await page.evaluate(() => { const g = window.myProgramGen; g.lv = Object.assign({}, g.lv, { saran: { dir: 'naik', from: 'pemula-banget', to: 'pemula', why: 'Weekly sets at the top of your range.' } }); window.navigate('public-program'); });
+      await page.waitForTimeout(500);
+      check((await page.textContent('#pub-autoprog')).includes('Saran level') && (await page.textContent('#pub-autoprog')).includes('Pemula banget → Pemula'), 'level suggestion: the portal card shows the suggestion with Terima / Nanti');
+      await page.click('#pub-autoprog .pg-saran button:has-text("Terima")');
+      await page.waitForTimeout(1200);
+      check(String(env.sheet('MemberData').rows.find(r => String(r[0]).trim() === mid)[32]) === 'pemula' && !(await page.textContent('#pub-autoprog')).includes('Saran level'), 'level suggestion: Terima sets the level and the card goes away');
+    }
+    // Fase AI Rilis 6 (T-2954): tukar gerakan. Detail rutinitas sendiri: ⇄ → 5 pilihan → ditulis ulang di server.
+    // Logger: ⋯ → Ganti gerakan → Hari ini saja = hanya kartu di perangkat, server tidak berubah.
+    {
+      const mid = await page.evaluate(() => window.publicLoggedMember && window.publicLoggedMember.id);
+      const ownFirst = () => { const r = env.sheet('ProgramItems').rows.filter(x => String(x[1]).trim() === mid && x[19] === 'klien' && x[3] === 'Hari A'); return r.length ? r.sort((a, b) => Number(a[4]) - Number(b[4]))[0][5] : ''; };
+      const before = ownFirst();
+      await page.evaluate(() => window.rtOpen('own', 'Hari A'));
+      await page.waitForTimeout(700);
+      const tkBtns = await page.locator('#modal-wl .rt-ex .tk-btn:visible, #detail .rt-ex .tk-btn:visible').count();
+      check(tkBtns >= 1, 'tukar gerakan: routine detail shows ⇄ on each lifting exercise');
+      await page.locator('#modal-wl .rt-ex .tk-btn:visible, #detail .rt-ex .tk-btn:visible').first().click();
+      await page.waitForTimeout(1200);
+      const nOpt = await page.locator('#tk-body .tk-opt').count();
+      const tkBad = await page.locator('#tk-body button:visible').evaluateAll(els => els.map(e => e.getBoundingClientRect()).filter(r => r.width && r.height < 43.5).length);
+      check(nOpt >= 1 && nOpt <= 5 && (await page.locator('#tk-body .chip').count()) === 4 && tkBad === 0 && (await overflowX(page)) <= 0, 'tukar gerakan: the sheet offers up to 5 choices and 4 reason chips (44 px, no sideways scroll)');
+      await shot(page, 'portal-mobile-tukar');
+      const pickName = (await page.locator('#tk-body .tk-opt b').first().textContent()).trim();
+      await page.locator('#tk-body .tk-opt').first().click();
+      await page.waitForTimeout(1500);
+      check(ownFirst() === pickName && ownFirst() !== before, 'tukar gerakan: picking one rewrites the own routine on the server');
+      await page.evaluate(() => window.closeModal && window.closeModal());
+      await page.waitForTimeout(400);
+      const colBefore = String(env.sheet('MemberData').rows.find(r => String(r[0]).trim() === mid)[51] || '');
+      const day = await page.evaluate(() => window.myProgram.data.days[0].hari);
+      await page.evaluate(d => window.workoutOpenClient(d), day);
+      await page.waitForTimeout(1200);
+      await page.evaluate(() => window.wlMenu(0));
+      await page.waitForTimeout(500);
+      check(await page.locator('#modal-wl button:has-text("Ganti gerakan")').count() === 1, 'tukar gerakan: the logger card menu offers "Ganti gerakan"');
+      await page.click('#modal-wl button:has-text("Ganti gerakan")');
+      await page.waitForTimeout(1000);
+      check(await page.locator('#tk-body button:has-text("Hari ini saja")').count() === 1 && await page.locator('#tk-body button:has-text("Seterusnya")').count() === 1, 'tukar gerakan: the logger asks "Hari ini saja" or "Seterusnya"');
+      await page.click('#tk-body button:has-text("Hari ini saja")');
+      await page.waitForTimeout(200);
+      const wlPick = (await page.locator('#tk-body .tk-opt b').first().textContent()).trim();
+      await page.locator('#tk-body .tk-opt').first().click();
+      await page.waitForTimeout(800);
+      check((await page.textContent('#wl-screen')).includes(wlPick) && String(env.sheet('MemberData').rows.find(r => String(r[0]).trim() === mid)[51] || '') === colBefore, 'tukar gerakan: "Hari ini saja" swaps the logger card only, nothing is saved to the program');
+      await page.evaluate(() => window.wlDiscard(true));
+      await page.waitForTimeout(500);
+    }
     // Animasi gerakan sendiri (T-1611): gerakan gym → pola, figur tergambar di dalam kotak, bergerak hanya dengan transform.
     {
       await page.evaluate(() => window.rigEnsure());

@@ -34,6 +34,8 @@ Otot per gerakan: [Otot.md](Otot.md).
 
 Kolom Sumber berisi kode rujukan di bawah.
 
+**Fase AI (2026-12-03):** rujukan baru [X]–[AZ] (meta-analisis dulu, semua dicek di PubMed) ada di [gerakan/Sumber.md](../gerakan/Sumber.md). Aturan yang memakainya ditambahkan ke tabel ini saat kodenya dibangun (Rilis 3–6); sampai itu tidak ada angka di `PGEN` yang berubah.
+
 **Keputusan owner: aturan wajib dari sumber tertulis.** Tiap angka di `PGEN` harus punya baris di Rules.md dengan sitasi jurnal peer-review / position stand + PMID. Tidak ada baris "praktik umum": angka yang tidak didukung jurnal tidak dipakai. Rujukan (semua dicek di PubMed):
 
 - **[A]** ACSM Position Stand, Progression models in resistance training for healthy adults. Med Sci Sports Exerc 2009;41:687 — PMID 19204579

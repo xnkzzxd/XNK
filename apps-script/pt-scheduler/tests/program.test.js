@@ -50,7 +50,8 @@ test('text round trip: save, read back as the same text', () => {
   env.call('saveMemberProgram', t, 'PT-A', TEXT);
   const p = j(env.call('getMemberProgram', t, 'PT-A'));
   // Fase U: a manual name identical to a library exercise ("Push-up") is read back with that Exercise ID.
-  assert.equal(p.text, TEXT.replace('Push-up | 3x12', 'Push-up | 3x12 | ex:0662'));
+  // Fase AI (T-2911 → Rilis 2a): "Plank" is the Hevy library item 0463 (the old XNK item x007 is its hidden duplicate).
+  assert.equal(p.text, TEXT.replace('Push-up | 3x12', 'Push-up | 3x12 | ex:0662').replace('youtu.be/plank', 'youtu.be/plank | ex:0463'));
   assert.deepEqual(p.days[0].items.map(i => i.n), [1, 2, 3]);
   assert.deepEqual(p.days[1].items.map(i => i.n), [4]);
   assert.equal(env.sheet('ProgramItems').rows.length, 5);
@@ -86,7 +87,7 @@ test('templates: save (case-insensitive upsert), list, apply to a client, delete
   const list = j(env.call('getProgramTemplates', t));
   assert.deepEqual(list.map(x => [x.name, x.days, x.items]), [['Pemula', 1, 1]]);
   const applied = j(env.call('applyProgramTemplate', t, 'PT-A', 'Pemula'));
-  assert.equal(applied.text, '# Satu\nPlank | 3x30 dtk');
+  assert.equal(applied.text, '# Satu\nPlank | 3x30 dtk | ex:0463');
   assert.equal(env.sheet('ProgramItems').rows.filter(r => r[1] === 'PT-A').length, 1);
   assert.throws(() => env.call('applyProgramTemplate', t, 'PT-A', 'Tidak ada'), /Template tidak ditemukan/);
   env.call('deleteProgramTemplate', t, 'Pemula');
