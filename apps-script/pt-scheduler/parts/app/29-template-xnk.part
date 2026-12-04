@@ -92,12 +92,11 @@
   window.xtSettingsLoad = function () {
     const el = $('xt-set'); if (!el) return;
     xtLoad().then(function (d) {
-      setHTML(el, '<h4 class="li-title">' + h(window.xtLabel()) + '</h4><p class="li-sub">' + d.templates.length + ' program siap pakai. Coach memakainya lewat Atur program di halaman klien.</p>' +
-        '<div class="field"><label class="label" for="xt-set-eq">Alat bawaan untuk pratinjau dan Jelajahi</label><select class="input" id="xt-set-eq" onchange="window.xtSettingsSave({equip:this.value})">' +
+      setHTML(el, '<div class="set-head"><h4 class="li-title">' + h(window.xtLabel()) + '</h4><span class="set-meta"><button type="button" class="cp-link" onclick="window.xtOpen(\'\')">Lihat ' + d.templates.length + icon('chevron-right') + '</button></span></div>' +
+        '<div class="set-line"><label for="xt-set-eq">Alat bawaan</label><select class="select" id="xt-set-eq" onchange="window.xtSettingsSave({equip:this.value})">' +
         d.profiles.map(function (p) { return '<option value="' + p + '"' + (p === d.equip ? ' selected' : '') + '>' + h(XT_EQ[p] || p) + '</option>'; }).join('') + '</select></div>' +
-        '<div class="row" style="gap:12px;align-items:center"><span class="grow"><b>Tampilkan di Jelajahi klien</b><span class="li-sub" style="display:block">Klien melihat template untuk levelnya dan bisa menyalinnya ke Rutinitas saya.</span></span>' +
-        '<label class="toggle"><input type="checkbox" id="xt-set-ex" aria-label="Tampilkan Template di Jelajahi klien"' + (d.explore ? ' checked' : '') + ' onchange="window.xtSettingsSave({explore:this.checked})"><span></span></label></div>' +
-        '<button type="button" class="btn btn-ghost btn-sm" onclick="window.xtOpen(\'\')">' + icon('layout-grid') + 'Lihat semua template</button>');
+        '<div class="set-line"><label for="xt-set-ex">Tampil di Jelajahi klien</label>' +
+        '<label class="toggle"><input type="checkbox" id="xt-set-ex" aria-label="Tampilkan Template di Jelajahi klien"' + (d.explore ? ' checked' : '') + ' onchange="window.xtSettingsSave({explore:this.checked})"><span></span></label></div>');
       paintIcons();
     }).catch(function (e) { setHTML(el, '<p class="li-sub">' + h(waitErr(e)) + '</p>'); });
   };
