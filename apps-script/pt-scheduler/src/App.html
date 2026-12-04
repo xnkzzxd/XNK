@@ -316,7 +316,7 @@
   function rawCall(runner, name, args, meta) {
     return new Promise(function (resolve, reject) {
       if (!hasServer()) { reject(new Error('Mode pratinjau: server tidak tersedia.')); return; }
-      const r = (meta && runner.withMeta ? runner.withMeta(meta) : runner).withSuccessHandler(resolve).withFailureHandler(reject);
+      const r = (meta && runner.withMeta ? runner.withMeta(meta) : runner).withSuccessHandler(resolve).withFailureHandler(function (e) { if (window.lockNote) window.lockNote(e, name); reject(e); });   // Fase AH: 'locked' membuka lembar kunci
       r[name].apply(r, args);
     });
   }
@@ -1240,7 +1240,7 @@
   const PUB_SIDE_MAIN = [['public-dashboard', 'house', 'Hari ini'], ['public-program', 'dumbbell', 'Latihan'], ['public-food', 'utensils', 'Makan'], ['public-progress', 'trending-up', 'Progres'], ['calendar', 'calendar-days', 'Jadwal']];
   const PUB_SIDE_AKUN = [['public-more', 'user-round', 'Saya'], ['public-pack', 'package', 'Paket saya'], ['public-coaches', 'dumbbell', 'Coach'], ['public-info', 'megaphone', 'Info & Tips'], ['public-share', 'layout-grid', 'Kartu saya']];
   window.PUB_SIDE = function () { return PUB_SIDE_MAIN.concat(PUB_SIDE_AKUN).map(n => n[0]); };
-  const nutTabOn = () => !(window.myNutrition && window.myNutrition.enabled === false);
+  const nutTabOn = () => !!(window.lockedOn && window.lockedOn('makan')) || !(window.myNutrition && window.myNutrition.enabled === false);   // Fase AH: Makan terkunci tetap di bar (abu + gembok)
   function pubTabs() {
     return [
       ['public-dashboard', 'house', 'Hari ini'],
@@ -1425,6 +1425,7 @@
     tampilan: function () {
       return '<div class="card-flat stack"><span class="label">Tema tampilan</span><div class="seg" id="theme-seg-2" role="radiogroup" aria-label="Tema"></div>' +
         '<p class="hint">Tersimpan di perangkat ini saja.</p></div>' +
+        (window.lockSettingsCard ? window.lockSettingsCard(setState.data) : '') +   // Fase AH: saklar utama kunci fitur klien, dekat bagian atas
         '<div class="card-flat stack"><div class="row-between"><div><p class="li-title">Panduan klien baru</p><p class="li-sub">Layar gelap yang menunjukkan tombol yang perlu diklik di portal, untuk klien yang baru daftar.</p></div>' +
         '<label class="toggle"><input type="checkbox" id="set-client-guide" onchange="window.setClientGuide(this)" aria-label="Panduan klien baru"' + (setState.data.clientGuideEnabled !== false ? ' checked' : '') + '><span></span></label></div>' +
         '<p class="hint">Langsung tersimpan. Klien lama dan yang perpanjang tidak melihat panduan.</p></div>' +
@@ -1809,6 +1810,7 @@
     $('pkg-private').checked = !!src && !!src.privat;
     window.pkgClassChange();
     pkgState.benefits = src ? src.benefit.slice() : [];
+    if (window.lockPkgFill) window.lockPkgFill(src);   // Fase AH
     $('pkg-benefit-input').value = '';
     document.querySelectorAll('#form-package .err-msg').forEach(function (e) { e.textContent = ''; });
     document.querySelectorAll('#form-package .field').forEach(function (f) { f.classList.remove('has-error'); });
@@ -1853,7 +1855,8 @@
       tipe: isClass ? 'kelas' : 'paket',
       kapasitas: isClass ? Number(cap) : '',
       jadwal: isClass ? $('pkg-schedule').value : '',
-      privat: isClass && $('pkg-private').checked
+      privat: isClass && $('pkg-private').checked,
+      kunci: window.lockPkgCollect ? window.lockPkgCollect() : undefined   // Fase AH: undefined = tidak diubah
     };
     // Antrean simpan (paket baru dijaga nomor pesanan + catatan Idem): daftar dimuat ulang setelah server selesai.
     // Ditolak = lencana; "Ubah" membuka editor ini lagi dengan isian yang sama.
@@ -2193,7 +2196,7 @@
     const isPub = viewId.indexOf('public-') === 0 || (viewId === 'calendar' && window.isPublicView);
     if (viewId !== 'calendar') window.isPublicView = isPub;
     if (['public-dashboard', 'public-progress', 'public-program', 'public-info', 'public-more', 'public-share', 'public-food', 'public-plan', 'public-pack'].indexOf(viewId) !== -1 && !window.publicLoggedMember) viewId = 'public-login';
-    if (viewId === 'public-food' && window.myNutrition && window.myNutrition.enabled === false) viewId = 'public-progress';
+    if (viewId === 'public-food' && window.myNutrition && window.myNutrition.enabled === false && !(window.lockedOn && window.lockedOn('makan'))) viewId = 'public-progress';
 
     const changed = window.currentView !== viewId;
     if (viewId === 'settings' && changed) { setState.built = false; setState.pushed = false; if (isPhone()) setState.open = null; }   // muat ulang pengaturan tiap masuk halaman; HP mulai dari daftar
@@ -2649,7 +2652,7 @@
     try {
       _lsSet(ADMIN_CACHE_KEY, JSON.stringify({
         members: window.members, schedules: window.schedules.filter(s => !window.isTmpId(s.id)), coaches: window.coaches,
-        priceList: window.priceListData, taskSummary: window.taskSummary, renewals: window.renewals || [], holds: (window.holds || []).filter(x => !window.isTmpId(x.id)), at: Date.now()
+        priceList: window.priceListData, taskSummary: window.taskSummary, renewals: window.renewals || [], holds: (window.holds || []).filter(x => !window.isTmpId(x.id)), lockOn: window.lockOn === true, at: Date.now()
       }));
     } catch (e) {}
     window.offlineSnapSoon();
@@ -2665,6 +2668,7 @@
       window.taskSummary = c.taskSummary || {};
       window.renewals = c.renewals || [];
       window.holds = Array.isArray(c.holds) ? c.holds : [];   // Fase AD1 (tanpa catatan)
+      window.lockOn = c.lockOn === true;   // Fase AH
       adminCopyAt = Number(c.at) || 0;
       return true;
     } catch (e) { return false; }
@@ -2749,6 +2753,7 @@
       if (b && b.me) window.setAdminMe(b.me);           // Fase AE
       if (b && 'plan' in b && window.setAdminPlan) window.setAdminPlan(b.plan);   // Fase AF
       if (b && Array.isArray(b.holds) && !window.wqStale(snap)) window.holds = b.holds;   // Fase AD1
+      if (b) window.lockOn = b.lockOn === true;   // Fase AH: saklar utama (tanpa field = Library lama = mati)
       ui.dataReady = true;
       window.hideGlobalLoader();
       if (r[0] && r[1]) saveAdminCache();   // dilewati bila basi (r dikosongkan di atas)
@@ -2902,7 +2907,7 @@
         v: 1, th: tokenSig(token), at: Date.now(), profile: window.publicLoggedMember, schedules: window.schedules.filter(s => !window.isTmpId(s.id)), coaches: window.coaches,
         priceList: window.priceListData, hours: DAY_HOURS, horizon: window.bookingHorizonDays, cutoff: window.rescheduleCutoffHours,
         infoLatest: window.infoLatest || '', feedback: window.myFeedback ? { enabled: window.myFeedback.enabled, pending: window.myFeedback.pending, pkgEval: window.myFeedback.pkgEval } : null,
-        more: portalMoreRaw, moreAt: portalMoreAt, hold: window.myHold || null
+        more: portalMoreRaw, moreAt: portalMoreAt, hold: window.myHold || null, lockOn: window.lockOn === true, locks: window.myLocks || null
       }));
     } catch (e) {}
     offlineSnapSoon();
@@ -2923,6 +2928,7 @@
       if (!c || c.v !== 1 || c.th !== tokenSig(token) || !c.profile || !Array.isArray(c.schedules)) { if (c) _lsSet(PORTAL_CACHE_KEY, null); return false; }
       window.publicLoggedMember = c.profile;
       window.myHold = c.hold || null;
+      window.lockOn = c.lockOn === true; window.myLocks = c.lockOn === true ? (c.locks || null) : null;   // Fase AH
       window.schedules = normalizeSchedules(c.schedules);
       window.coaches = c.coaches || [];
       window.priceListData = c.priceList || [];
@@ -3019,6 +3025,7 @@
     window.infoLatest = (b.info && b.info.latestAt) || '';
     renderInfoDots();
     window.shareOn = b.shareEnabled !== false;
+    if (window.lockSet) window.lockSet(b);   // Fase AH
     if (window.pushOnBootstrap) window.pushOnBootstrap(b.pushKey);   // Fase X
     window.myFeedback = { enabled: b.feedbackEnabled !== false, pending: b.pendingRating || null, pkgEval: !!(b.packageEval && b.packageEval.eligible), stars: 0, scheduleId: '' };
     if (b.profile) window.myHold = b.hold || null;   // Fase AD1
@@ -4841,7 +4848,7 @@
     // Gizi (Fase AC, Wave 4): saran → hari ini → 7 hari → buku harian | Data & dasar (kolom kanan di PC)
     body += '<div class="cp-pane cp-stack' + hid('gizi') + '" data-cppane="gizi"><div id="profile-nut-wrap" class="cp-stack" data-member="' + h(m.id) + '">' + nutInner(m.id) + '</div></div>';
     // Data: hub ala "Saya" di portal
-    body += '<div class="cp-pane' + hid('data') + '" data-cppane="data"><div id="profile-care-wrap" data-member="' + h(m.id) + '">' + careInner(m.id) + '</div>' +
+    body += '<div class="cp-pane' + hid('data') + '" data-cppane="data"><div id="profile-care-wrap" data-member="' + h(m.id) + '">' + careInner(m.id) + '</div>' + (window.lockCardHtml ? window.lockCardHtml(m) : '') +   // Fase AH
       '<div class="px-sec cp-sec"><h3>Cuti &amp; status</h3><span>' + h(window.holdHistCount(m.id)) + '</span></div><div class="card cp-card-pad"><div id="profile-hold-wrap" class="stack" style="gap:10px">' + window.holdHistHtml(m.id) + '</div></div></div>';   // Fase AD1
     body += '</div>';
     // Kepala: Bagikan (kartu sesuai tab yang terbuka) + menu ⋯. Satu tempat untuk berbagi di semua tab.
@@ -5123,6 +5130,7 @@
       window.careSet(key, bad(b.care) ? { error: msg(b.care) } : b.care);
       // programGen dulu: programSetAdmin langsung menggambar tab Latihan, termasuk kartu Program otomatis.
       pgAdminGen[key] = bad(b.programGen) ? null : b.programGen;
+      (window.tkAdmin || (window.tkAdmin = {}))[key] = bad(b.swaps) ? null : b.swaps;   // Fase AI (T-2953)
       window.programSetAdmin(key, bad(b.program) ? { error: msg(b.program) } : b.program);
       window.nutSet(key, bad(b.nutrition) ? Object.assign({ error: msg(b.nutrition) }) : Object.assign({}, b.nutrition, { foodLog: bad(b.foodLog) ? null : b.foodLog }));
       if (!bad(b.workout)) window.wkSetAdmin(key, b.workout);
@@ -5769,14 +5777,14 @@
     return html;
   }
   // Fase U (T-1607b): program otomatis di hub coach — mode ringan dan peristiwa 14 hari (nama depan saja).
-  const PG_HUB_LBL = { baru: 'Program baru', blok: 'Blok baru', naik: 'Naik level', ulang: 'Mulai lagi dari blok 1' };
+  const PG_HUB_LBL = { baru: 'Program baru', blok: 'Blok baru', naik: 'Naik level', ulang: 'Mulai lagi dari blok 1', 'saran-naik': 'Saran naik level', 'saran-turun': 'Saran turun level', tukar: 'Menukar gerakan' };
   function pgHubHtml(p) {
     if (!p || (!(p.light || []).length && !(p.events || []).length)) return '';
     const row = function (id, name, sub, pill) {
       return '<button type="button" class="list-item interactive" style="min-height:52px;text-align:left;gap:8px" onclick="window.openProfile(\'' + h(id) + '\')"><span class="grow" style="min-width:0"><span class="truncate" style="display:block">' + h(name) + '</span>' +
         (sub ? '<span class="li-sub truncate" style="display:block">' + h(sub) + '</span>' : '') + '</span>' + (pill ? '<span class="pill soft">' + h(pill) + '</span>' : '') + '</button>';
     };
-    const lvl = { 'pemula-banget': 'Pemula banget', pemula: 'Pemula', menengah: 'Menengah' };
+    const lvl = { 'pemula-banget': 'Pemula banget', pemula: 'Pemula', menengah: 'Menengah', lanjutan: 'Lanjutan' };
     let html = '<div class="card-flat stack" id="hub-autoprog" style="gap:4px"><p class="eyebrow">Program otomatis</p>';
     if ((p.light || []).length) {
       html += '<p class="li-sub">' + icon('alert-triangle', 'style="width:14px;height:14px;vertical-align:-2px"') + ' Mode ringan (' + p.light.length + '): cek form kesehatan di halaman klien.</p>' +
@@ -5786,6 +5794,7 @@
       const sub = [pgLabel(e.tanggal)];
       if (e.jenis === 'blok' && e.blok) sub.push('Blok ' + e.blok);
       if (e.level) sub.push(lvl[e.level] || e.level);
+      if (e.gerakan) sub.push(e.gerakan);
       html += row(e.memberId, e.name, sub.join(' · '), PG_HUB_LBL[e.jenis] || e.jenis);
     });
     return html + '</div>';
@@ -5916,6 +5925,8 @@
     if (g && (g.gaps || []).length) notes.push('Belum ada alat untuk pola: ' + h(g.gaps.map(function (x) { return PG_POLA_LBL[x] || x; }).join(', ')) + '.');
     if (p) html += '<p class="cp-prof">' + [PG_LVL_LBL[p.level], PG_GOAL_LBL[p.tujuan], p.hari ? p.hari + '× / minggu' : '', p.durasi ? p.durasi + ' menit' : ''].filter(Boolean).map(h).join(' · ') + '</p>';
     if (notes.length) html += notes.map(t => '<p class="li-sub" role="note">' + t + '</p>').join('');
+    if (g && window.pgSaranHtml) html += window.pgSaranHtml(g, "window.pgAdminSaran('" + id + "',true)", "window.pgAdminSaran('" + id + "',false)");
+    if (window.tkAdminHtml) html += window.tkAdminHtml(memberId);   // Fase AI (T-2953): tukar gerakan dari klien
     if (n) {
       // Hari berikutnya terbuka dengan semua gerakan; hari lain satu baris nama gerakan, ketuk untuk membuka.
       const exList = day => day.items.map(it => '<div class="prg-ex">' + exThumbBtn(it, 'prg-th', wkInfo(it.exId)) + '<span class="prg-ex-n"><b>' + h(exNm(it)) + '</b><span class="li-sub">' + it.set + '×' + h(it.rep) + (it.video ? ' ' + icon('circle-play', 'class="ic-inline"') : '') + '</span></span></div>').join('');
@@ -5940,11 +5951,17 @@
     const row = (ic, label, sub, js) => '<button type="button" class="cpm-row" onclick="' + js + '">' + icon(ic) + '<span class="grow"><b>' + h(label) + '</b>' + (sub ? '<span>' + h(sub) + '</span>' : '') + '</span>' + icon('chevron-right') + '</button>';
     const sw = (label, sub, on, js, key) => '<div class="cpm-row cpm-sw"><span class="grow"><b>' + h(label) + '</b>' + (sub ? '<span>' + h(sub) + '</span>' : '') + '</span><label class="toggle"><input type="checkbox" data-cpp="' + h(key) + '" aria-label="' + h(label) + '"' + (on ? ' checked' : '') + ' onchange="' + js + '"><span></span></label></div>';
     const group = (title, rows, note) => '<div class="cpm-group"><p class="cpm-h">' + h(title) + '</p><div class="cpm-list">' + rows + '</div>' + (note ? '<p class="li-sub cpm-note">' + note + '</p>' : '') + '</div>';
-    let html = group('Program', row('pencil', n ? 'Ubah program' : 'Buat program', 'Hari, gerakan, set dan rep', "window.cpProgEdit('" + id + "')"));
+    let html = group('Program', row('pencil', n ? 'Ubah program' : 'Buat program', 'Hari, gerakan, set dan rep', "window.cpProgEdit('" + id + "')") +
+      row('layout-grid', 'Pakai ' + window.xtLabel(), 'Program siap pakai per level, tujuan dan alat', "window.xtOpen('" + id + "')") +
+      (g ? row('gauge', 'Tes level', 'Push-up, duduk-berdiri, plank, cek angkat', "window.lvtOpen('" + id + "')") : ''));
     if (g) {
       html += group('Otomatis', sw('Program otomatis', g.auto ? 'Disusun dan dinaikkan tiap minggu' : 'Mati: hanya berubah lewat coach', g.auto, "window.pgAdminAuto('" + id + "',this.checked)", 'auto') +
         row('refresh-cw', 'Buat ulang otomatis', 'Susun ulang dari profil dan alat gym', "window.pgAdminRegen('" + id + "')"), (g.why || []).slice(-1).map(h).join(''));
       const TAG = { lutut: 'Lutut', 'punggung-bawah': 'Punggung bawah', bahu: 'Bahu', hamil: 'Hamil' };
+      // Fase AI (T-2922): kelompok khusus. Di rumah = template badan & band; lansia 60–65 hanya lewat coach (65+ otomatis dari umur).
+      const fl = (g.profile && g.profile.flags) || [];
+      html += group('Kelompok khusus', sw('Latihan di rumah', 'Tanpa alat gym: badan dan band', fl.indexOf('rumahan') !== -1, "window.pgAdminFlag('" + id + "','rumahan',this.checked)", 'fl-rumahan') +
+        sw('Lansia', 'Program lansia dengan latihan keseimbangan', fl.indexOf('lansia') !== -1 || (g.reasons || []).indexOf('lansia') !== -1, "window.pgAdminFlag('" + id + "','lansia',this.checked)", 'fl-lansia'));
       html += group('Pantangan gerakan', (g.tags || []).map(function (t) { return sw(TAG[t] || t, '', (g.pantangan || []).indexOf(t) !== -1, "window.pgAdminTag('" + id + "','" + h(t) + "')", 'tag-' + t); }).join(''), 'Gerakan yang membebani bagian ini dilewati saat program disusun.');
     }
     if (d.own && d.own.length) html += group('Rutinitas buatan klien (' + d.own.length + ')', d.own.map(day => '<div class="cpm-row cpm-text"><span class="grow"><b>' + h(day.hari) + '</b><span>' + h(day.items.map(it => exNm(it) + ' ' + it.set + '×' + it.rep).join(', ')) + '</span></span></div>').join(''));
@@ -6213,19 +6230,43 @@
   // Data statis dari GitHub Pages (exercises/exercises.min.json), dimuat malas saat dicari, bukan lewat Apps Script.
   // Satu lembar cari untuk editor program / rutinitas (kembali ke lembar program) dan mode latihan. GIF di-hotlink (bukan disimpan)
   // untuk coach dan klien (keputusan pemilik, Fase O); kredit pustaka selalu tampil.
-  const EX_URL = 'https://xnk.my.id/exercises/exercises.min.json', EX_KEY = 'xnk_ex_lib_v3', EX_SHOW = 20, EX_RECENT = 'xnk_ex_recent';
+  const EX_URL = 'https://xnk.my.id/exercises/exercises.min.json', EX_KEY = 'xnk_ex_lib_v5', EX_SHOW = 20, EX_RECENT = 'xnk_ex_recent';
+  // Fase AI Rilis 2a: video + poster milik kita (exercises/media/<v>.mp4|jpg) dan langkah cara gerak (howto.min.json),
+  // dihitung dari alamat pustaka supaya hub (/_lib/exercises/) dan demo memakai salinannya sendiri.
+  const EX_MEDIA = EX_URL.replace(/[^/]+$/, 'media/'), EX_HOWTO = EX_URL.replace(/[^/]+$/, 'howto.min.json');
   let exLib = null;
   const exs = { onPick: null, ret: '', limit: EX_SHOW, extra: [], sel: [], hist: '', data: null, creating: false };
   const WK_EQUIP = { 'body weight': 'Berat badan', 'dumbbell': 'Dumbbell', 'cable': 'Kabel', 'barbell': 'Barbell', 'leverage machine': 'Mesin', 'band': 'Band', 'smith machine': 'Smith machine', 'kettlebell': 'Kettlebell',
-    'weighted': 'Beban tambahan', 'stability ball': 'Bola stabilitas', 'ez barbell': 'EZ bar', 'assisted': 'Dibantu', 'sled machine': 'Sled', 'medicine ball': 'Medicine ball', 'rope': 'Tali', 'roller': 'Roller', 'resistance band': 'Resistance band', 'olympic barbell': 'Barbell olimpiade', 'trap bar': 'Trap bar' };
+    'weighted': 'Beban tambahan', 'stability ball': 'Bola stabilitas', 'ez barbell': 'EZ bar', 'assisted': 'Dibantu', 'sled machine': 'Sled', 'medicine ball': 'Medicine ball', 'rope': 'Tali', 'roller': 'Roller', 'resistance band': 'Resistance band', 'olympic barbell': 'Barbell olimpiade', 'trap bar': 'Trap bar', 'suspension': 'Suspension (TRX)' };
   const exCap = s => { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); };
   // Fase U: nama tampilan ala Hevy dari pustaka (v2: `n` = nama, `r` = nama mentah). Baris lama di sheet tidak diubah;
   // gerakan yang punya Exercise ID tampil dengan nama pustaka saat pustaka sudah ada di perangkat.
   let exById = null;
+  // Fase AI (v4): otot `pm` dan kata cari Indonesia `pa` disimpan sekali per pola; tiap item diisi di memori (`m`, `a`).
+  function exUnpack(d) {
+    if (!d || !d.items || d.unpacked) return d;
+    const pm = d.pm || {}, pa = d.pa || {};
+    d.items.forEach(function (x) {
+      if (!x.m && pm[x.p]) x.m = pm[x.p];
+      const w = [x.a, pa[x.p]].filter(Boolean).join(', ');
+      if (w) x.a = w;
+    });
+    d.unpacked = true;
+    return d;
+  }
   function exLibSync() {
-    if (!exLib) { try { localStorage.removeItem('xnk_ex_lib_v1'); localStorage.removeItem('xnk_ex_lib_v2'); const c = localStorage.getItem(EX_KEY); if (c) exLib = JSON.parse(c); } catch (e) {} }
+    if (!exLib) { try { ['xnk_ex_lib_v1', 'xnk_ex_lib_v2', 'xnk_ex_lib_v3', 'xnk_ex_lib_v4'].forEach(function (k) { localStorage.removeItem(k); }); const c = localStorage.getItem(EX_KEY); if (c) exLib = exUnpack(JSON.parse(c)); } catch (e) {} }
     return exLib;
   }
+  /** Item pustaka (gerakan utama untuk duplikat) atau null bila pustaka belum ada di perangkat. */
+  function exItem(id) {
+    const lib = id ? exLibSync() : null;
+    if (!lib) return null;
+    if (!exById) { exById = {}; lib.items.forEach(x => { exById[x.id] = x; }); }
+    const x = exById[id];
+    return x && x.h && exById[x.h] ? exById[x.h] : (x || null);
+  }
+  window.exItem = exItem;
   function exNm(o) {
     if (!o) return '';
     const id = o.exId || (/^ex:/.test(String(o.key || '')) ? String(o.key).slice(3) : '');
@@ -6238,9 +6279,10 @@
   function exEnsure() {
     const rg = rigEnsure();   // animasi sendiri dimuat bersama pustaka (tidak ditunggu bila pustaka sudah di perangkat)
     if (exLib) return Promise.resolve(exLib);
-    try { const c = localStorage.getItem(EX_KEY); if (c) { exLib = JSON.parse(c); return Promise.resolve(exLib); } } catch (e) {}
+    if (exLibSync()) return Promise.resolve(exLib);
     return Promise.all([fetch(EX_URL).then(function (r) { if (!r.ok) throw new Error('x'); return r.json(); }).then(function (d) {
-      exLib = d; exById = null; try { localStorage.setItem(EX_KEY, JSON.stringify(d)); } catch (e) {} return d;
+      try { localStorage.setItem(EX_KEY, JSON.stringify(d)); } catch (e) {}
+      exLib = exUnpack(d); exById = null; exs.sorted = null; return exLib;
     }), rg]).then(function (a) { return a[0]; });
   }
   // Gerakan yang baru dipilih di perangkat ini (kemudahan saja, boleh hilang).
@@ -6307,7 +6349,7 @@
     if (!exLib) { setHTML(box, html + '<p class="li-sub" style="padding:12px 0">Memuat pustaka gerakan…</p>'); return; }
     if (!exs.sorted) exs.sorted = exLib.items.filter(x => !x.h).sort((a, b) => a.n.localeCompare(b.n));
     const qw = q ? q.replace(/-/g, ' ').split(/\s+/).filter(Boolean) : [];   // tiap kata harus ada, urutan bebas ("pulldown cable")
-    let hits = exs.sorted.filter(x => (!part || x.b === part) && (!eq || x.q === eq) && (!qw.length || (function (hay) { return qw.every(function (w) { return hay.indexOf(w) !== -1; }); })((x.n + ' ' + (x.r || '') + ' ' + x.t + ' ' + x.q).toLowerCase().replace(/-/g, ' '))));
+    let hits = exs.sorted.filter(x => (!part || x.b === part) && (!eq || x.q === eq) && (!qw.length || (function (hay) { return qw.every(function (w) { return hay.indexOf(w) !== -1; }); })((x.n + ' ' + (x.r || '') + ' ' + (x.o || '') + ' ' + (x.k || '') + ' ' + x.t + ' ' + x.q + ' ' + (x.a || '')).toLowerCase().replace(/-/g, ' '))));
     // Cari: nama yang diawali kata itu dulu, lalu yang memuatnya di nama, lalu sisanya (otot/alat); nama pendek dulu.
     if (q) { const rank = x => { const nl = x.n.toLowerCase(); return nl.indexOf(q) === 0 ? 0 : (nl.indexOf(q) !== -1 || String(x.r || '').indexOf(q) !== -1 ? 1 : 2); }; hits = hits.map(x => [rank(x), x]).sort((a, b) => a[0] - b[0] || a[1].n.length - b[1].n.length).map(p => p[1]); }
     html += '<p class="label exs-lbl">' + (q || part || eq ? hits.length + ' gerakan' : 'Semua gerakan (A–Z)') + '</p>' + (hits.slice(0, exs.limit).map(exsRowLib).join('') || '<p class="li-sub" style="padding:8px 0">Tidak ada gerakan yang cocok. Ketuk Buat untuk gerakan sendiri.</p>');
@@ -6346,21 +6388,48 @@
     items.forEach(function (it) { exRecentAdd(it); if (fn) fn(it); });
   };
   // Buat gerakan sendiri: nama, jenis, otot (tanpa pustaka, tanpa gambar).
+  // Fase AI (T-2963): otot gerakan baru diisi dari gerakan pustaka termirip (kata nama + kata cari Indonesia), bisa diubah.
+  const EXS_TGT = { pectorals: 'Chest', delts: 'Shoulders', 'upper back': 'Upper Back', lats: 'Lats', traps: 'Traps', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms',
+    abs: 'Abs', spine: 'Lower Back', glutes: 'Glutes', quads: 'Quads', hamstrings: 'Hamstrings', adductors: 'Adductors', abductors: 'Abductors', calves: 'Calves', 'cardiovascular system': 'Cardio' };
+  function exsGuess(name) {
+    const ws = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').split(' ').filter(w => w.length > 2);
+    if (!ws.length || !exLib) return null;
+    let best = null, top = 0;
+    exLib.items.forEach(function (x) {
+      if (x.h) return;
+      const hay = (x.n + ' ' + (x.r || '') + ' ' + (x.o || '') + ' ' + (x.k || '') + ' ' + (x.a || '')).toLowerCase();
+      const hit = ws.filter(w => hay.indexOf(w) !== -1).length;
+      const sc = hit / (ws.length + x.n.split(' ').length * 0.25);
+      if (hit && sc > top) { top = sc; best = x; }
+    });
+    return best;
+  }
+  function exsGuessFill() {
+    const sel = $('exs-new-t'), nm = $('exs-new-n'), note = $('exs-new-g');
+    if (!sel || !nm || sel.dataset.touched) return;
+    const x = exsGuess(nm.value), m = x && x.m && x.m[0] && x.m[0][0] ? x.m[0][0] : (x ? x.t : '');
+    sel.value = m && EXS_TGT[m] ? m : '';
+    if (note) note.textContent = x ? 'Mirip ' + x.n + (x.m && x.m[1] && x.m[1].length ? ' · pendukung: ' + x.m[1].map(t => EXS_TGT[t] || t).join(', ') : '') : '';
+  }
+  window.exsGuessFill = exsGuessFill;
   window.exsCreate = function () {
     exs.creating = true;
-    const parts = Object.keys(WK_PART).filter(k => k !== 'lain');
     setHTML('exs-list', '<form class="stack exs-new" style="gap:12px;padding-top:12px" onsubmit="window.exsCreateGo(event)"><p class="li-title">Gerakan baru</p>' +
-      '<div class="field"><label class="label" for="exs-new-n">Nama gerakan</label><input class="input" id="exs-new-n" maxlength="80" required value="' + h(($('exs-q').value || '').trim()) + '" placeholder="mis. Hip thrust di bangku"></div>' +
+      '<div class="field"><label class="label" for="exs-new-n">Nama gerakan</label><input class="input" id="exs-new-n" maxlength="80" required oninput="window.exsGuessFill()" value="' + h(($('exs-q').value || '').trim()) + '" placeholder="mis. Hip thrust di bangku"></div>' +
       '<div class="field"><label class="label" for="exs-new-k">Jenis</label><select class="select" id="exs-new-k"><option value="beban">Beban (kg × rep)</option><option value="badan">Berat badan (rep)</option><option value="waktu">Waktu (detik)</option><option value="jarak">Jarak (meter)</option></select></div>' +
-      '<div class="field"><label class="label" for="exs-new-p">Otot utama</label><select class="select" id="exs-new-p"><option value="">Pilih…</option>' + parts.map(p => '<option value="' + h(p) + '">' + h(WK_PART[p]) + '</option>').join('') + '</select></div>' +
+      '<div class="field"><label class="label" for="exs-new-t">Otot utama</label><select class="select" id="exs-new-t" onchange="this.dataset.touched=1"><option value="">Pilih…</option>' + Object.keys(EXS_TGT).map(t => '<option value="' + h(t) + '">' + h(EXS_TGT[t]) + '</option>').join('') + '</select><p class="li-sub" id="exs-new-g" aria-live="polite"></p></div>' +
       '<div class="btn-row"><button type="button" class="btn btn-ghost btn-lg" onclick="window.exsCreateBack()">Kembali</button><button type="submit" class="btn btn-primary btn-lg">Tambah</button></div></form>');
+    exsGuessFill();
     setTimeout(function () { const el = $('exs-new-n'); if (el && !isPhone()) el.focus(); }, 50);
   };
   window.exsCreateBack = function () { exs.creating = false; window.exsFilter(); };
   window.exsCreateGo = function (ev) {
     if (ev) ev.preventDefault();
     const it = exsItem('', $('exs-new-n').value); if (!it) return;
-    it.kind = $('exs-new-k').value; it.part = $('exs-new-p').value;
+    it.kind = $('exs-new-k').value; it.target = $('exs-new-t').value;
+    // bagian tubuh dari gerakan pustaka dengan otot target yang sama
+    const ref = it.target && exLib ? exLib.items.find(x => x.t === it.target) : null;
+    it.part = ref ? ref.b : '';
     exs.creating = false;
     exs.sel.push(it);
     window.exsAdd();
@@ -6781,14 +6850,15 @@
   const MM_SECONDARY = { pectorals: ['delts', 'triceps'], lats: ['biceps', 'upper back'], 'upper back': ['biceps', 'delts', 'lats'], delts: ['triceps', 'traps'],
     quads: ['glutes', 'adductors'], glutes: ['hamstrings', 'quads'], hamstrings: ['glutes'], spine: ['glutes', 'hamstrings'], biceps: ['forearms'], traps: ['upper back'],
     abductors: ['glutes'] };
-  // Otot per gerakan gym dari studi EMG (docs/program/Otot.md): menang atas peta umum di atas.
-  const MM_BY_EX = { '0493': [['pectorals'], ['delts', 'triceps', 'abs']], '2330': [['lats'], ['upper back', 'biceps', 'delts']],
-    '0739': [['quads'], ['glutes', 'adductors']], '0585': [['quads'], []], '0861': [['upper back'], ['lats', 'biceps', 'delts']], '0596': [['pectorals'], ['delts']] };
-  /** [{ exId?, target?, bodyPart? }] → { otot: 2 (utama) | 1 (pendukung) }. */
+  // Fase AI (T-2913): otot per gerakan dari pustaka (`m` = [utama, pendukung], pola bersumber di docs/gerakan/Otot.md);
+  // peta umum di atas hanya cadangan untuk gerakan tanpa Exercise ID atau saat pustaka belum ada di perangkat.
+  // Gerakan sendiri yang sudah dicocokkan server membawa `utama` / `pendukung`.
+  /** [{ exId?, target?, bodyPart?, utama?, pendukung? }] → { otot: 2 (utama) | 1 (pendukung) }. */
   function mmLevels(list) {
     const lv = {};
     (list || []).forEach(function (x) {
-      const by = x.exId ? MM_BY_EX[x.exId] : null;
+      const it = x.exId && window.exItem ? window.exItem(x.exId) : null;
+      const by = it && it.m && it.m[0] && it.m[0].length ? it.m : (x.utama && x.utama.length ? [x.utama, x.pendukung || []] : null);
       const prim = by ? by[0] : (x.target && x.target !== 'cardiovascular system' ? [x.target] : (MM_PART_TARGETS[x.bodyPart] || []));
       const sec = by ? by[1] : [].concat.apply([], prim.map(function (t) { return MM_SECONDARY[t] || []; }));
       prim.forEach(function (t) { lv[t] = 2; });
@@ -6892,26 +6962,84 @@
       (style ? '<style>' + style + '</style>' : '') + eq + order.map(seg).join('') + '</svg>';
   }
   window.rigSync = rigSync; window.rigEnsure = rigEnsure; window.rigPatOf = rigPatOf; window.rigSvg = rigSvg;
-  /** Gambar kecil gerakan: GIF pustaka dulu (keputusan owner 2026-11-16), lalu figur sendiri (tanpa GIF / gagal dimuat), lalu ikon. */
+  /** Gambar kecil gerakan: poster video milik kita (Rilis 2a, diam), lalu GIF pustaka (keputusan owner 2026-11-16), lalu figur
+   *  sendiri (tanpa gambar / gagal dimuat), lalu ikon. Daftar hanya menampilkan gambar diam atau GIF, tidak pernah video. */
   function exGifUrl(x) { return x && x.g && exLib ? exLib.base + x.g : ''; }
+  function exPosterUrl(x) { return x && x.v ? EX_MEDIA + x.v + '.jpg' : ''; }
+  function exVideoUrl(x) { return x && x.v ? EX_MEDIA + x.v + '.mp4' : ''; }
   function exThumb(o, cls, x) {
-    const p = rigPatOf(o), u = exGifUrl(x);
-    if (u) return '<img class="' + cls + ' ex-gif ex-load" loading="lazy" decoding="async" alt="" src="' + h(u) + '" data-cls="' + h(cls) + '" data-pat="' + h(p) + '" onload="this.classList.remove(\'ex-load\')" onerror="window.exImgFail(this)">';
+    const p = rigPatOf(o), u = exPosterUrl(x) || exGifUrl(x);
+    if (u) return '<img class="' + cls + ' ex-gif ex-load" loading="lazy" decoding="async" alt="" src="' + h(u) + '" data-cls="' + h(cls) + '" data-pat="' + h(p) + '" data-gif="' + h(exPosterUrl(x) ? exGifUrl(x) : '') + '" onload="this.classList.remove(\'ex-load\')" onerror="window.exImgFail(this)">';
     if (p) return '<span class="' + cls + ' rig-th" aria-hidden="true">' + rigSvg(p, { sex: o.sex }) + '</span>';
     return '<span class="' + cls + ' ph" aria-hidden="true">' + icon('dumbbell') + '</span>';
   }
-  // GIF gagal dimuat (tanpa sinyal dan belum tersimpan): figur sendiri bila ada pola, kalau tidak ikon / hilang.
+  // Gambar gagal dimuat (tanpa sinyal dan belum tersimpan): GIF bila poster yang gagal, lalu figur sendiri bila ada pola,
+  // kalau tidak ikon / hilang.
   window.exImgFail = function (el) {
+    const gif = el.getAttribute('data-gif');
+    if (gif) { el.removeAttribute('data-gif'); el.src = gif; return; }
     const cls = el.getAttribute('data-cls') || '', p = el.getAttribute('data-pat') || '', big = el.hasAttribute('data-big');
     const fig = p && rigSync() ? rigSvg(p, { anim: big }) : '';
     if (big) { if (fig) el.outerHTML = fig; else if (el.parentNode) el.parentNode.remove(); return; }
     el.outerHTML = fig ? '<span class="' + cls + ' rig-th" aria-hidden="true">' + fig + '</span>' : '<span class="' + cls + ' ph" aria-hidden="true">' + icon('dumbbell') + '</span>';
   };
-  /** Contoh gerakan ukuran besar (GIF bergerak; figur sendiri sebagai cadangan). '' bila tidak ada keduanya. */
+  // Video besar: diputar hanya selama terlihat (IntersectionObserver), berhenti saat lembar ditutup atau halaman disembunyikan.
+  // Gerak dikurangi: tidak diputar sendiri, poster + tombol putar. Tanpa sinyal: poster (tersimpan oleh service worker).
+  const exReduce = function () { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); };
+  let exVidIo = null;
+  function exVidWatch() {
+    document.querySelectorAll('video.ex-vid:not([data-w])').forEach(function (v) {
+      v.setAttribute('data-w', '1');
+      if (!('IntersectionObserver' in window)) return;
+      if (!exVidIo) exVidIo = new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          const v = e.target;
+          if (e.isIntersecting && !document.hidden && v.getAttribute('data-play') === '1') { const pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); }
+          else if (!v.paused) v.pause();
+        });
+      }, { threshold: 0.2 });
+      exVidIo.observe(v);
+    });
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) document.querySelectorAll('video.ex-vid').forEach(function (v) { if (!v.paused) v.pause(); });
+  });
+  window.exVidFail = function (el) {
+    const box = el.parentNode, poster = el.getAttribute('poster') || '', gif = el.getAttribute('data-gif') || '';
+    if (exVidIo) exVidIo.unobserve(el);
+    if (!box) return;
+    box.innerHTML = '<img class="ex-load" decoding="async" alt="' + h(el.getAttribute('aria-label') || '') + '" src="' + h(gif || poster) + '" data-big data-pat="' + h(el.getAttribute('data-pat') || '') + '"' +
+      (gif && poster ? ' data-gif="' + h(poster) + '"' : '') + ' onload="this.classList.remove(\'ex-load\')" onerror="window.exImgFail(this)">';
+  };
+  window.exVidPlay = function (btn) {
+    const v = btn.parentNode && btn.parentNode.querySelector('video');
+    if (!v) return;
+    v.setAttribute('data-play', '1'); btn.remove();
+    const pr = v.play(); if (pr && pr.catch) pr.catch(function () {});
+  };
+  /** Contoh gerakan ukuran besar: video milik kita, lalu GIF bergerak, lalu figur sendiri. '' bila tidak ada semuanya. */
   function exBigHtml(o, x, sex) {
-    const p = rigPatOf(o), u = exGifUrl(x), label = exNm(o) + ': contoh gerakan';
+    const p = rigPatOf(o), vid = exVideoUrl(x), u = exGifUrl(x), label = exNm(o) + ': contoh gerakan';
+    if (vid) {
+      const still = exReduce();
+      setTimeout(exVidWatch, 0);
+      return '<div class="rig-big ex-big ex-big-v"><video class="ex-vid" muted loop playsinline disablepictureinpicture preload="' + (still ? 'none' : 'auto') + '" poster="' + h(exPosterUrl(x)) + '" src="' + h(vid) + '"' +
+        ' aria-label="' + h(label) + '" data-pat="' + h(p) + '" data-gif="' + h(u) + '" data-play="' + (still ? '0' : '1') + '" onerror="window.exVidFail(this)"></video>' +
+        (still ? '<button type="button" class="ex-play" onclick="window.exVidPlay(this)" aria-label="Putar contoh gerakan">' + icon('play') + '</button>' : '') + '</div>';
+    }
     if (u) return '<div class="rig-big ex-big"><img class="ex-load" decoding="async" alt="' + h(label) + '" src="' + h(u) + '" data-big data-pat="' + h(p) + '" onload="this.classList.remove(\'ex-load\')" onerror="window.exImgFail(this)"></div>';
     return p ? '<div class="rig-big">' + rigSvg(p, { anim: true, sex: sex, label: label }) + '</div>' : '';
+  }
+  // Langkah cara gerak (bahasa Inggris) untuk item Hevy: dimuat sekali saat lembar gerakan dibuka, disimpan di memori.
+  let exHowto = null, exHowtoP = null;
+  function exHowtoLoad() {
+    if (exHowto) return Promise.resolve(exHowto);
+    if (!exHowtoP) exHowtoP = fetch(EX_HOWTO).then(function (r) { if (!r.ok) throw new Error('x'); return r.json(); })
+      .then(function (d) { exHowto = d || {}; return exHowto; }).catch(function () { exHowtoP = null; return null; });
+    return exHowtoP;
+  }
+  function exStepsHtml(list) {
+    return '<p class="label ex-cue-h">Cara melakukan</p><ol class="ex-cues">' + list.map(function (c) { return '<li>' + h(c) + '</li>'; }).join('') + '</ol>';
   }
   /** Gambar kecil yang bisa diketuk untuk membuka contoh gerakan besar (hanya di tempat yang bukan di dalam tombol lain). */
   function exThumbBtn(o, cls, x) {
@@ -6934,7 +7062,16 @@
       (sec.length ? '<div><span class="label">Otot pendukung</span><b>' + h(sec.map(nm).join(', ')) + '</b></div>' : '') +
       (x.q ? '<div><span class="label">Alat</span><b>' + h(String(x.q).replace(/^./, function (c) { return c.toUpperCase(); })) + '</b></div>' : '') + '</div>' +
       (fig ? '<div class="ex-mm-wrap">' + fig + '</div>' : '') +
-      (exLib && exLib.credit ? '<p class="li-sub ex-credit">' + h(exLib.credit) + '</p>' : ''));
+      // Fase AI (T-2911/T-2942): tiga petunjuk gerakan untuk gerakan tanpa GIF; kata cari Indonesia kecil; otot dari pola bersumber.
+      (x.c && x.c.length ? exStepsHtml(x.c) : '<div id="gerak-steps"></div>') +
+      (x.a ? '<p class="li-sub ex-words">Kata cari: ' + h(x.a) + '</p>' : '') +
+      (x.m ? '<p class="li-sub ex-src">Otot menurut studi EMG / MRI per pola gerakan.</p>' : '') +
+      // Rilis 2a: video milik kita tanpa kredit (keputusan owner); GIF dataset tetap dengan kreditnya.
+      (/^x\d/.test(String(x.id)) ? '<p class="li-sub ex-credit">Gerakan tambahan tanpa GIF.</p>' : (!x.v && x.g && exLib && exLib.credit ? '<p class="li-sub ex-credit">' + h(exLib.credit) + '</p>' : '')));
+    if (x.v && !(x.c && x.c.length)) exHowtoLoad().then(function (d) {
+      const box = $('gerak-steps'), st = d && d[x.id];
+      if (box && st && st.length && $('sheet-gerak-title').textContent === exNm(o)) box.outerHTML = exStepsHtml(st);
+    });
     if (!figSync()) figEnsure();
     openSheet('sheet-gerak');
   };
@@ -7256,6 +7393,7 @@
       (i > 0 ? btn('arrow-up', 'Pindah ke atas', 'window.wlMove(' + i + ',-1)') : '') +
       (i < wl.entries.length - 1 ? btn('arrow-down', 'Pindah ke bawah', 'window.wlMove(' + i + ',1)') : '') +
       btn('history', 'Riwayat gerakan', 'window.wlHistory(' + i + ')') +
+      (wl.mode === 'client' && !e.had && !e.skipped && window.tkCan && window.tkCan(e) ? btn('repeat', 'Ganti gerakan', 'window.tkOpenWl(' + i + ')') : '') +   // Fase AI (T-2954)
       (e.last && !e.had ? btn('rotate-ccw', 'Isi seperti terakhir', 'window.wlFillLast(' + i + ')') : '') +   // Fase AD3
       (wl.mode === 'admin' ? btn('sliders-horizontal', 'Setelan alat & cue', 'window.wlSetupOpen(' + i + ')') : '') +
       btn('skip-forward', e.skipped ? 'Batal lewati' : 'Lewati gerakan ini', 'window.wlSkip(' + i + ')');
@@ -7336,10 +7474,10 @@
   window.wlAddOpen = function () {
     const extra = [];
     wlProgramDays().forEach(d => d.items.forEach(it => extra.push({ id: it.exId || '', n: it.gerakan })));
-    exSearchOpen(function (item) { wlAddEntry(item.n, item.id, item.x, item.kind, item.part); }, { title: 'Tambah gerakan', extra: extra, data: wlRt.data });
+    exSearchOpen(function (item) { wlAddEntry(item.n, item.id, item.x, item.kind, item.part, item.target); }, { title: 'Tambah gerakan', extra: extra, data: wlRt.data });
   };
-  function wlAddEntry(name, exId, info, kind, part) {
-    const e = { key: '', n: '', hari: '', exId: exId || '', gerakan: name, bodyPart: info ? info.b : (part || ''), target: info ? info.t : '', kind: kind || wlKindGuess(info, null), rest: '', ss: '', plan: null, last: null, sug: null, skipped: false, own: true, rpeOn: wlPrefs().rpe, catatan: '', had: false, sets: [] };
+  function wlAddEntry(name, exId, info, kind, part, target) {
+    const e = { key: '', n: '', hari: '', exId: exId || '', gerakan: name, bodyPart: info ? info.b : (part || ''), target: info ? info.t : (target || ''), kind: kind || wlKindGuess(info, null), rest: '', ss: '', plan: null, last: null, sug: null, skipped: false, own: true, rpeOn: wlPrefs().rpe, catatan: '', had: false, sets: [] };
     e.key = wkKeyOf(e);
     const have = wl.entries.findIndex(x => x.key === e.key);
     if (have !== -1) { window.wlOpen(have); window.showToast('Gerakan itu sudah ada.'); return; }
@@ -9061,7 +9199,7 @@
     $('renew-list').innerHTML = list.length ? list.map(function (p) {
       const full = classFull(p) && String(p.id) !== cur;
       return '<button type="button" class="list-item interactive" style="min-height:64px" data-renew="' + h(String(p.id)) + '"' + (full ? ' disabled' : '') + ' onclick="window.renewPick(this.getAttribute(\'data-renew\'))"><span class="grow" style="min-width:0;text-align:left"><span class="li-title truncate" style="display:block">' + h(p.namaPaket) + '</span>' +
-        '<span class="li-sub">' + h((String(p.id) === cur ? 'Paket sekarang · ' : '') + (p.tipe === 'kelas' ? 'Kelas · ' + classSeatsText(p) + ' · ' : '') + (p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Fleksibel') + (p.durasi ? ' · ' + p.durasi : '')) + '</span></span>' +
+        '<span class="li-sub">' + h((String(p.id) === cur ? 'Paket sekarang · ' : '') + (p.tipe === 'kelas' ? 'Kelas · ' + classSeatsText(p) + ' · ' : '') + (p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Fleksibel') + (p.durasi ? ' · ' + p.durasi : '')) + '</span>' + (window.lockOmitHtml ? window.lockOmitHtml(p, false, true) : '') + '</span>' +
         '<span class="li-trail num" style="font-weight:800">' + h(formatRp(p.harga)) + '</span></button>';
     }).join('') : '<p class="li-sub">Belum ada paket yang bisa dipilih.</p>';
     renewPaint();
@@ -9786,13 +9924,16 @@
       '<div class="chips" role="radiogroup" aria-label="Ukuran grafik">' + Object.keys(RT_METRIC).map(k => '<button type="button" role="radio" class="chip chip-lg' + (k === m ? ' active' : '') + '" aria-checked="' + (k === m) + '" data-hari="' + h(hari) + '" onclick="window.rtMetric(\'' + k + '\',this.dataset.hari)">' + RT_METRIC[k][0] + '</button>').join('') + '</div></div>';
   }
   window.rtMetric = function (k, hari) { rt.metric = k; const el = $('rt-chart-slot'); if (el) setHTML(el, rtChartHtml(hari)); };
-  function rtItemHtml(it) {
+  function rtItemHtml(it, src, hari, k) {
     const x = it.exId && exLib ? exLib.items.find(i => i.id === it.exId) : null;
     const unit = it.jenis === 'waktu' ? 'DETIK' : (it.jenis === 'jarak' ? 'METER' : 'REP'), kg = it.jenis === 'beban';
     const rows = it.skema && it.skema.length ? it.skema.map(s => ({ w: s.w, rep: s.rep, kg: s.kg })) : Array.from({ length: it.set || 1 }, () => ({ w: 0, rep: it.repMax !== '' && it.repMax != null ? it.repMin + '–' + it.repMax : it.repMin, kg: it.kg }));
     let n = 0;
+    // Program coach ditukar hanya dari logger (Design.md Rilis 6); rutinitas sendiri dan program otomatis juga dari sini.
+    const tkOk = src === 'own' || !!(window.myProgramGen && window.myProgramGen.isAuto);
+    const tk = src && tkOk && window.tkCan && window.tkCan(it) ? '<button type="button" class="icon-btn plain tk-btn" aria-label="Ganti ' + h(exNm(it)) + '" data-src="' + src + '" data-hari="' + h(hari) + '" onclick="window.tkOpenRt(this.dataset.src,this.dataset.hari,' + k + ')">' + icon('repeat') + '</button>' : '';   // Fase AI (T-2954)
     return '<div class="rt-ex"><div class="rt-ex-head">' + exThumbBtn(it, 'wl-thumb', x) +
-      '<b>' + h(exNm(it)) + '</b></div>' + (it.catatan ? '<p class="li-sub">' + h(it.catatan) + '</p>' : '') +
+      '<b>' + h(exNm(it)) + '</b>' + tk + '</div>' + (it.catatan ? '<p class="li-sub">' + h(it.catatan) + '</p>' : '') +
       (it.rest !== '' && it.rest != null ? '<p class="rt-rest">' + icon('timer') + 'Istirahat ' + h(wlRestText(it.rest)) + '</p>' : '') +
       '<div class="rt-tbl' + (kg ? ' kg' : '') + '"><div class="rt-tr rt-th"><span>SET</span>' + (kg ? '<span>KG</span>' : '') + '<span>' + unit + '</span></div>' +
       rows.map(r => '<div class="rt-tr"><span>' + (r.w ? 'W' : ++n) + '</span>' + (kg ? '<span class="num">' + (r.kg === '' || r.kg == null ? '–' : h(wlNum(r.kg))) + '</span>' : '') + '<span class="num">' + h(r.rep === '' || r.rep == null ? '–' : r.rep) + '</span></div>').join('') + '</div>' +
@@ -9805,7 +9946,7 @@
       '<button type="button" class="btn btn-primary btn-lg btn-block" data-hari="' + h(hari) + '" onclick="window.closeModal();window.workoutOpenClient(this.dataset.hari)">' + icon('play') + 'Mulai rutinitas</button>' +
       '<div id="rt-chart-slot">' + rtChartHtml(hari) + '</div>' +
       '<div class="rt-sec"><h3 class="section-title">Gerakan</h3>' + (src === 'own' ? '<button type="button" class="btn btn-ghost btn-sm" data-hari="' + h(hari) + '" onclick="window.rtEdit(this.dataset.hari)">' + icon('pencil') + 'Edit rutinitas</button>' : '') + '</div>' +
-      '<div class="stack" style="gap:12px">' + d.items.map(rtItemHtml).join('') + '</div>';
+      '<div class="stack" style="gap:12px">' + d.items.map((it, k) => rtItemHtml(it, src, hari, k)).join('') + '</div>';
     const dk = 'rt:' + src + ':' + hari;   // Fase Y: di desktop detail terbuka di panel kanan
     if (window.deskIs && window.deskIs()) window.deskDetail(dk, hari, body, '<button type="button" class="icon-btn plain" aria-label="Menu rutinitas" data-src="' + src + '" data-hari="' + h(hari) + '" onclick="window.rtMenu(this.dataset.src,this.dataset.hari)">' + icon('more-horizontal') + '</button>');
     else wlSheet(hari, body);
@@ -9858,19 +9999,24 @@
       then: function (r) { if (r && !r.error) rtSaved(r); }, undo: function () { rtSaved(data); } });
   };
   // Salin hari program coach (template kosong) atau template Jelajahi ke rutinitas sendiri.
-  window.rtCopy = function (template, hari) {
+  window.rtCopy = function (template, hari, xnk) {
     window.closeModal();
-    memberCall('copyRoutineToMine', template ? { template: template } : { hari: hari }).then(function (r) {
+    memberCall('copyRoutineToMine', template ? (xnk ? { template: template, xnk: xnk } : { template: template }) : { hari: hari }).then(function (r) {
       rtSaved(r, (r.added || []).length ? 'Ditambahkan ke Rutinitas saya: ' + r.added.join(', ') : 'Disalin.');
     }).catch(function (err) { window.showToast(waitErr(err, 'Gagal: ')); });
   };
   window.rtExplore = function () {
     const list = (rtData() || {}).explore || [];
+    // Fase AI (T-2941): Template XNK (t.xnk) ikut tampil bila pemilik menyalakannya; level, tujuan dan sumber kecil di bawah judul.
+    const XLV = { 'pemula-banget': 'Pemula banget', pemula: 'Pemula', menengah: 'Menengah', lanjutan: 'Lanjutan' };
+    const XGL = { kekuatan: 'Kekuatan', otot: 'Bentuk otot', fatloss: 'Turun lemak', bugar: 'Kebugaran' };
     const body = list.length ? '<p class="li-sub">Program yang dibagikan coach. Simpan ke Rutinitas saya, lalu ubah sesuai kebutuhan.</p><div class="stack" style="gap:10px">' + list.map(function (t) {
       const n = t.days.reduce((s, d) => s + d.items.length, 0);
-      return '<div class="rt-card card-ink gfx-geo"><div class="rt-name"><b class="truncate" style="max-width:calc(100% - 72px)">' + h(t.name) + '</b></div><p class="li-sub">' + t.days.length + ' rutinitas · ' + n + ' gerakan</p>' +
-        '<ul class="rt-xlist">' + t.days.map(d => '<li><b>' + h(d.hari) + '</b> · ' + h(d.items.map(it => it.gerakan).join(', ')) + '</li>').join('') + '</ul>' +
-        '<button type="button" class="btn btn-on-ink btn-block" data-t="' + h(t.name) + '" onclick="window.rtCopy(this.dataset.t)">' + icon('plus') + 'Simpan ke rutinitas saya</button></div>';
+      const x = t.xnk ? '<p class="xt-meta"><span class="pill soft">' + h(window.xtLabel()) + '</span> ' + h([XLV[t.level], XGL[t.goal]].filter(Boolean).join(' · ')) + '</p>' +
+        (t.note ? '<p class="li-sub">' + h(t.note) + '</p>' : '') + ((t.src || []).length ? '<p class="xt-src">Sumber: ' + h(t.src.map(c => '[' + c + ']').join(' ')) + '</p>' : '') : '';
+      return '<div class="rt-card card-ink gfx-geo"><div class="rt-name"><b class="truncate" style="max-width:calc(100% - 72px)">' + h(t.name) + '</b></div>' + x + '<p class="li-sub">' + t.days.length + ' rutinitas · ' + n + ' gerakan</p>' +
+        '<ul class="rt-xlist">' + t.days.map(d => '<li><b>' + h(d.hari) + '</b> · ' + h(d.items.map(it => exNm(it)).join(', ')) + '</li>').join('') + '</ul>' +
+        '<button type="button" class="btn btn-on-ink btn-block" data-t="' + h(t.name) + '" data-x="' + h(t.xnk || '') + '" onclick="window.rtCopy(this.dataset.t, \'\', this.dataset.x)">' + icon('plus') + 'Simpan ke rutinitas saya</button></div>';
     }).join('') + '</div>'
       : emptyState('layout-grid', 'Galeri masih kosong', 'Coach bisa membagikan template program di sini. Sementara itu, buat rutinitas sendiri.', '<button type="button" class="btn btn-primary btn-sm" onclick="window.closeModal();window.rtNew()">' + icon('plus') + 'Buat rutinitas</button>');
     wlSheet('Galeri', body);
@@ -9880,7 +10026,16 @@
   // Data: window.myProgramGen (getPortalMore.programGen) dan pgAdminGen[id] (getClientBundle.programGen). Server menghitung
   // semuanya; browser hanya menampilkan. Nama otot dan petunjuk latihan dalam bahasa Inggris (keputusan owner).
   const pgAdminGen = {};
-  const PG_LVL_LBL = { 'pemula-banget': 'Pemula banget', pemula: 'Pemula', menengah: 'Menengah' };
+  const PG_LVL_LBL = { 'pemula-banget': 'Pemula banget', pemula: 'Pemula', menengah: 'Menengah', lanjutan: 'Lanjutan' };
+  const PG_LVL_ORDER = ['pemula-banget', 'pemula', 'menengah', 'lanjutan'];
+  // Fase AI (T-2921): saran naik / turun level dari server (tidak pernah berubah sendiri). Satu kartu, Terima atau Nanti.
+  function pgSaranHtml(g, onYes, onNo) {
+    const s = g && g.lv && g.lv.saran;
+    if (!s || !PG_LVL_LBL[s.to]) return '';
+    return '<div class="card-flat stack pg-saran" style="gap:8px" role="note"><p class="eyebrow">' + icon(s.dir === 'turun' ? 'arrow-down' : 'arrow-up', 'class="ic-inline"') + ' Saran level</p>' +
+      '<p class="li-title">' + h((PG_LVL_LBL[s.from] || '') + ' → ' + PG_LVL_LBL[s.to]) + '</p>' + (s.why ? '<p class="li-sub">' + h(s.why) + '</p>' : '') +
+      '<div class="btn-row"><button type="button" class="btn btn-ghost" onclick="' + onNo + '">Nanti</button><button type="button" class="btn btn-primary" onclick="' + onYes + '">Terima</button></div></div>';
+  }
   const PG_GOAL_LBL = { kekuatan: 'Kekuatan', otot: 'Bentuk otot', fatloss: 'Turun lemak', bugar: 'Kebugaran' };
   const PG_REASON_LBL = { 'form-belum': 'form kesehatan belum diisi', parq: 'ada jawaban "ya" di form kesehatan', cedera: 'ada cedera/operasi', obat: 'minum obat rutin', kondisi: 'ada kondisi lain', hamil: 'hamil/menyusui', remaja: 'usia di bawah 18', lansia: 'usia di atas 65' };
   const PG_POLA_LBL = { lutut: 'Knee', pinggul: 'Hip', 'dorong-h': 'Push', 'dorong-v': 'Overhead push', 'tarik-h': 'Row', 'tarik-v': 'Pulldown' };
@@ -9913,11 +10068,12 @@
       text: 'Minggu ' + wk + ' dari 4 · ' + (PG_LVL_LBL[p.level] || '') + ' · ' + (PG_GOAL_LBL[p.tujuan] || ''),
       actions: day ? '<button type="button" class="btn btn-on-ink" data-hari="' + h(day.hari) + '" onclick="window.workoutOpenClient(this.dataset.hari)">' + icon('play') + 'Mulai latihan</button>' : '' });
     html += '<div class="pg-wk" role="img" aria-label="Minggu ' + wk + ' dari 4"><span style="width:' + (wk * 25) + '%"></span></div>';
+    html += pgSaranHtml(g, 'window.pgSaran(true)', 'window.pgSaran(false)');
     if (g.light) html += '<div class="card-flat row" style="gap:10px" role="note">' + icon('alert-triangle') + '<span class="li-sub">Program ringan. Konsultasikan dengan coach atau dokter sebelum menambah beban.</span></div>';
     if (days.length) html += foldHtml('Semua hari', days.length + ' hari', '<div class="stack" style="gap:10px">' + pgDaysHtml(days) + '</div>', false);
     const why = (g.why || []).filter(function (x) { return !/^Light mode/.test(x); }).slice(0, 3);
     if (why.length) html += foldHtml('Kenapa program ini?', '', '<div class="stack" style="gap:6px">' + why.map(function (x) { return '<p class="li-sub">' + h(x) + '</p>'; }).join('') + '</div>', false);
-    html += '<div class="pg-tools"><button type="button" class="btn btn-ghost btn-sm" onclick="window.pgSwapOpen()">' + icon('repeat') + ' Tukar gerakan</button><button type="button" class="btn btn-ghost btn-sm" onclick="window.pgProfileOpen()">' + icon('sliders-horizontal') + ' Ubah data</button><button type="button" class="btn btn-ghost btn-sm" onclick="window.pgSetAuto(false)">Matikan</button></div></div>';
+    html += '<div class="pg-tools"><button type="button" class="btn btn-ghost btn-sm" onclick="window.pgSwapOpen()">' + icon('repeat') + ' Tukar gerakan</button><button type="button" class="btn btn-ghost btn-sm" onclick="window.pgProfileOpen()">' + icon('sliders-horizontal') + ' Ubah data</button><button type="button" class="btn btn-ghost btn-sm" onclick="window.lvtOpen(\'\')">' + icon('gauge') + ' Tes level</button><button type="button" class="btn btn-ghost btn-sm" onclick="window.pgSetAuto(false)">Matikan</button></div></div>';
     return html;
   }
   function renderAutoProg() { const el = $('pub-autoprog'); if (el) { setHTML(el, autoProgCardHtml()); paintIcons(); } }
@@ -9929,7 +10085,7 @@
   const pgOnb = { step: 1, v: {} };
   window.pgProfileOpen = function () {
     const g = window.myProgramGen || {}, p = g.profile || {};
-    pgOnb.step = 1; pgOnb.v = { level: p.level || '', tujuan: g.profile && g.profile.tujuan || '', hari: p.hari || '', durasi: p.durasi || '', fokus: (p.fokus || []).slice() };
+    pgOnb.step = 1; pgOnb.v = { level: p.level || '', tujuan: g.profile && g.profile.tujuan || '', hari: p.hari || '', durasi: p.durasi || '', fokus: (p.fokus || []).slice(), rumah: (p.flags || []).indexOf('rumahan') !== -1 };
     pgOnbRender();
     openSheet('sheet-pg-profile');
   };
@@ -9940,18 +10096,23 @@
     let html = '<div class="pg-steps" role="img" aria-label="Langkah ' + pgOnb.step + ' dari 4">' + [1, 2, 3, 4].map(function (n) { return '<span' + (n <= pgOnb.step ? ' class="on"' : '') + '></span>'; }).join('') + '</div>';
     if (pgOnb.step === 1) {
       html += '<p class="li-title">Seberapa lama kamu sudah latihan beban?</p><div class="stack" style="gap:6px">' +
-        chip('level', 'pemula-banget', 'Pemula banget', 'Belum pernah / kurang dari 3 bulan') + chip('level', 'pemula', 'Pemula', '3–12 bulan') + chip('level', 'menengah', 'Menengah', 'Lebih dari 1 tahun rutin') + '</div>';
+        chip('level', 'pemula-banget', 'Pemula banget', 'Belum pernah / kurang dari 3 bulan') + chip('level', 'pemula', 'Pemula', '3–12 bulan') + chip('level', 'menengah', 'Menengah', '1–3 tahun rutin') + chip('level', 'lanjutan', 'Lanjutan', 'Lebih dari 3 tahun rutin') + '</div>';
     } else if (pgOnb.step === 2) {
       html += '<p class="li-title">Tujuan utamamu?</p><div class="stack" style="gap:6px">' + (g.goals || ['kekuatan', 'otot', 'fatloss', 'bugar']).map(function (t) { return chip('tujuan', t, PG_GOAL_LBL[t] || t, ''); }).join('') + '</div>' +
         '<p class="label" style="margin-top:12px">Otot fokus (opsional, maks 2)</p><div class="chips" style="flex-wrap:wrap">' + (g.muscles || []).map(function (m) { const on = v.fokus.indexOf(m) !== -1; return '<button type="button" class="chip' + (on ? ' active' : '') + '" aria-pressed="' + on + '" onclick="window.pgOnbFocus(\'' + h(m) + '\')">' + h(EX_TGT_LBL[m] || m) + '</button>'; }).join('') + '</div>';
     } else if (pgOnb.step === 4) {
       const kv = function (k, val) { return '<div><p class="k">' + h(k) + '</p><p class="v">' + h(val) + '</p></div>'; };
-      html += '<p class="li-title">Cek dulu, lalu buat programnya</p><div class="kv">' + kv('Level', PG_LVL_LBL[v.level] || '–') + kv('Tujuan', PG_GOAL_LBL[v.tujuan] || '–') + kv('Hari', v.hari + ' / minggu') + kv('Durasi', v.durasi + ' menit') + '</div>' +
+      html += '<p class="li-title">Cek dulu, lalu buat programnya</p><div class="kv">' + kv('Level', PG_LVL_LBL[v.level] || '–') + kv('Tujuan', PG_GOAL_LBL[v.tujuan] || '–') + kv('Hari', v.hari + ' / minggu') + kv('Durasi', v.durasi + ' menit') + (v.rumah ? kv('Tempat', 'Di rumah') : '') + '</div>' +
         (v.fokus.length ? '<p class="li-sub">Otot fokus: ' + h(v.fokus.map(function (m) { return EX_TGT_LBL[m] || m; }).join(', ')) + '</p>' : '') +
         '<p class="li-sub">Program disusun dari alat di gym dan bisa diubah kapan saja lewat Ubah data.</p>';
     } else {
-      html += '<p class="li-title">Berapa hari latihan sendiri per minggu?</p><div class="seg" style="display:grid;grid-template-columns:repeat(3,1fr)">' + (g.daysOptions || [2, 3, 4]).map(function (d) { return '<button type="button" class="' + (Number(v.hari) === d ? 'active' : '') + '" onclick="window.pgOnbSet(\'hari\',' + d + ')">' + d + ' hari</button>'; }).join('') + '</div>' +
+      // Fase AI: 5–6 hari hanya untuk Menengah ke atas (keputusan owner); server memeriksa lagi.
+      const hiMin = PG_LVL_ORDER.indexOf(g.daysHighMin || 'menengah'), hiOk = PG_LVL_ORDER.indexOf(v.level) >= hiMin;
+      const dOpts = (g.daysOptions || [2, 3, 4]).filter(function (d) { return d <= 4 || hiOk; });
+      if (Number(v.hari) > 4 && !hiOk) v.hari = '';
+      html += '<p class="li-title">Berapa hari latihan sendiri per minggu?</p><div class="seg" style="display:grid;grid-template-columns:repeat(' + dOpts.length + ',1fr)">' + dOpts.map(function (d) { return '<button type="button" class="' + (Number(v.hari) === d ? 'active' : '') + '" onclick="window.pgOnbSet(\'hari\',' + d + ')">' + d + ' hari</button>'; }).join('') + '</div>' +
         '<p class="li-title" style="margin-top:12px">Berapa lama per sesi?</p><div class="seg" style="display:grid;grid-template-columns:repeat(3,1fr)">' + (g.durations || [30, 45, 60]).map(function (d) { return '<button type="button" class="' + (Number(v.durasi) === d ? 'active' : '') + '" onclick="window.pgOnbSet(\'durasi\',' + d + ')">' + d + ' mnt</button>'; }).join('') + '</div>' +
+        '<label class="row" style="gap:10px;min-height:44px;margin-top:8px"><input type="checkbox" id="pg-onb-rumah"' + (v.rumah ? ' checked' : '') + ' onchange="window.pgOnbSet(\'rumah\',this.checked)"> Latihan di rumah (tanpa alat gym)</label>' +
         '<p class="li-sub">Sesi PT dengan coach tidak dihitung di sini.</p>';
     }
     html += '<p class="li-sub" id="pg-onb-err" role="alert"></p><div class="btn-row pg-foot">' + (pgOnb.step > 1 ? '<button type="button" class="btn btn-ghost btn-lg" onclick="window.pgOnbStep(-1)">Kembali</button>' : '') +
@@ -9967,7 +10128,7 @@
     if (d > 0 && pgOnb.step === 3 && (!v.hari || !v.durasi)) { err.textContent = 'Pilih hari dan durasi.'; return; }
     if (d > 0 && pgOnb.step === 4) {
       const btn = $('pg-onb-next'); if (btn) { btn.disabled = true; btn.textContent = 'Menyusun…'; }
-      memberCall('saveMyProgramProfile', { level: v.level, tujuan: v.tujuan, hari: Number(v.hari), durasi: Number(v.durasi), fokus: v.fokus })
+      memberCall('saveMyProgramProfile', { level: v.level, tujuan: v.tujuan, hari: Number(v.hari), durasi: Number(v.durasi), fokus: v.fokus, flags: v.rumah ? ['rumahan'] : [] })
         .then(function (r) { pgApply(r); window.closeModal(); showToast(r.skipped === 'coach' ? 'Data disimpan.' : 'Program siap.'); })
         .catch(function (e) { err.textContent = waitErr(e); if (btn) { btn.disabled = false; btn.textContent = 'Buat program'; } });   // menunggu: program disusun server
       return;
@@ -10004,6 +10165,10 @@
   window.pgSwap = function (pola, id) {
     memberCall('swapMyProgramExercise', pola, id).then(function (r) { pgApply(r); window.closeModal(); showToast('Gerakan ditukar.'); }).catch(function (e) { showToast(waitErr(e)); });   // menunggu: program disusun ulang server
   };
+  window.pgSaran = function (yes) {
+    // Menunggu: menerima menyusun ulang program di server; Nanti juga dijawab server (saran ditutup).
+    memberCall('answerLevelSuggestion', !!yes).then(function (r) { pgApply(r); showToast(yes ? 'Level diubah. Program disusun ulang.' : 'Saran disimpan untuk nanti.'); }).catch(function (e) { showToast(waitErr(e)); });
+  };
   // Panel coach: kartu di tab Latihan klien.
   // Kartu coach untuk program otomatis kini bagian dari kartu Program (programAdminInner0).
   function pgAdminApply(id, g) { pgAdminGen[id] = g; window.ccPatch(id, { programGen: g }); renderProgramAdmin(id); }
@@ -10019,7 +10184,17 @@
     const go = function () { adminCall('regenerateProgram', id).then(function (r) { return pgAdminFromWrite(id, r); }).then(function (p) { window.programSetAdmin(id, p); showToast('Program dibuat ulang.'); }).catch(function (e) { showToast(waitErr(e)); }); };
     if (g && g.hasCoachProgram) window.showConfirmModal('Program buatan coach akan diganti program otomatis.', go, { title: 'Buat ulang program?', confirmText: 'Ganti', variant: 'danger' }); else go();
   };
+  window.pgAdminSaran = function (id, yes) {
+    adminCall('decideLevelSuggestion', id, !!yes).then(function (r) { return pgAdminFromWrite(id, r); }).then(function (p) { window.programSetAdmin(id, p); showToast(yes ? 'Level diubah.' : 'Saran ditutup.'); }).catch(function (e) { showToast(waitErr(e)); });
+  };
+  window.pgSaranHtml = pgSaranHtml;
   window.pgAdminAuto = function (id, on) { adminCall('setClientProgramAuto', id, { auto: !!on }).then(function (r) { return pgAdminFromWrite(id, r); }).then(function (p) { window.programSetAdmin(id, p); }).catch(function (e) { showToast(waitErr(e)); renderProgramAdmin(id); }); };
+  window.pgAdminFlag = function (id, f, on) {
+    const g = pgAdminGen[id]; if (!g) return;
+    const cur = ((g.profile && g.profile.flags) || []).filter(function (x) { return x !== f; });
+    if (on) cur.push(f);
+    adminCall('setClientProgramAuto', id, { flags: cur }).then(function (r) { return pgAdminFromWrite(id, r); }).then(function (p) { window.programSetAdmin(id, p); }).catch(function (e) { showToast(waitErr(e)); renderProgramAdmin(id); });
+  };
   window.pgAdminTag = function (id, t) {
     const g = pgAdminGen[id]; if (!g) return;
     const list = (g.pantangan || []).slice(), i = list.indexOf(t);
@@ -11012,6 +11187,7 @@
         '<p class="pkg-price num">' + h(formatRp(p.harga)) + '</p>' +
         (p.deskripsi ? '<p class="' + (featured ? 'muted' : 'li-sub') + '">' + h(p.deskripsi) + '</p>' : '') +
         (Array.isArray(p.benefit) && p.benefit.length ? '<ul class="benefits"' + (featured ? ' style="color:var(--on-ink)"' : '') + '>' + p.benefit.map(b => '<li>' + icon('check') + '<span' + (featured ? ' style="color:var(--on-ink)"' : '') + '>' + h(b) + '</span></li>').join('') + '</ul>' : '') +
+        (window.lockOmitHtml ? window.lockOmitHtml(p, featured) : '') +
         '<button type="button" class="btn ' + (featured ? 'btn-on-ink' : 'btn-primary') + ' btn-block" style="margin-top:auto" data-pkg="' + h(String(p.id)) + '"' + (classFull(p) ? ' disabled' : '') + ' onclick="window.pickCatalogPkg(this.getAttribute(\'data-pkg\'))">' + (classFull(p) ? 'Kelas penuh' : (p.tipe === 'kelas' ? 'Ikut kelas' : 'Pilih paket')) + '</button></div>';
     }).join('') : emptyState('package', 'Belum ada paket', 'Belum ada paket di kategori ini.'));
     staggerIndex(el);
@@ -12099,23 +12275,23 @@
     adductors: 'Adductors', abductors: 'Abductors', triceps: 'Triceps', biceps: 'Biceps', delts: 'Shoulders', forearms: 'Forearms', traps: 'Traps',
     'upper back': 'Upper Back', spine: 'Lower Back', 'serratus anterior': 'Serratus', 'levator scapulae': 'Neck', 'cardiovascular system': 'Cardio' };
   function exAliasHtml() {
-    return '<div id="gym-sum" class="mtiles"></div><div class="card-flat stack"><h4 class="li-title">Alat gym</h4><p class="li-sub">Nyalakan gerakan yang alatnya ada di gym. Program otomatis hanya memakai yang menyala.</p><div id="gym-cat" class="stack" style="gap:0"><span class="li-sub">Memuat…</span></div></div>' +
-      '<div class="card-flat stack"><h4 class="li-title">Gerakan manual di log</h4><p class="li-sub">Nama yang diketik sendiri (tanpa pustaka). Nama yang persis sama dengan gerakan pustaka langsung digabung; sisanya ditebak ototnya. Pastikan di sini: pilih gerakan pustaka yang sama, atau ototnya saja. Catatan lama tidak diubah.</p><div id="exal-list" class="stack" style="gap:0"><span class="li-sub">Memuat…</span></div></div>';
+    return '<div class="card-flat stack al-card"><div class="set-head"><h4 class="li-title">Alat gym</h4><span class="set-meta" id="gym-meta"></span></div><div id="gym-cat" class="stack" style="gap:0"><span class="li-sub">Memuat…</span></div></div>' +
+      '<div class="card-flat stack al-card"><div class="set-head"><h4 class="li-title">Nama manual</h4><span class="set-meta" id="exal-meta"></span></div><div id="exal-list" class="stack" style="gap:0"><span class="li-sub">Memuat…</span></div></div>' +
+      '<div class="card-flat stack al-card" id="xt-set"><span class="li-sub">Memuat…</span></div>';
   }
   // Katalog alat gym (Fase U, T-1602). Nama gerakan dan otot dalam bahasa Inggris (keputusan owner).
-  const GYM_LVL_LBL = { 'pemula-banget': 'Pemula banget', pemula: 'Pemula', menengah: 'Menengah' };
+  // Tampilan ringkas (2026-12, permintaan pemilik): tanpa teks pengantar dan tanpa pill; pola lewat satu dropdown.
+  const GYM_LVL_LBL = { 'pemula-banget': 'Pemula banget', pemula: 'Pemula', menengah: 'Menengah', lanjutan: 'Lanjutan' };
   const GYM_POLA_LBL = { lutut: 'Knee dominant', pinggul: 'Hip dominant', 'dorong-h': 'Horizontal push', 'dorong-v': 'Vertical push', 'tarik-h': 'Horizontal pull', 'tarik-v': 'Vertical pull', isolasi: 'Isolation', kardio: 'Cardio', keseimbangan: 'Balance' };
-  const gymSt = { data: null, edit: null, busy: false, q: '', pola: '' };
+  const gymSt = { data: null, edit: null, busy: false, q: '', pola: '', open: {} };
   function gymLoad() {
     adminCall('getGymCatalog').then(function (d) { gymSt.data = d; gymRender(); })
       .catch(function (e) { const el = $('gym-cat'); if (el) el.innerHTML = '<span class="li-sub">' + h(e.message || 'Gagal memuat.') + '</span>'; });
   }
   function gymSumRender() {
-    const el = $('gym-sum'), d = gymSt.data;
+    const el = $('gym-meta'), d = gymSt.data;
     if (!el || !d) return;
-    const on = d.items.filter(function (x) { return x.aktif; }).length;
-    const todo = exAl.data ? exAl.data.items.filter(function (x) { return x.src !== 'pustaka' && x.src !== 'alias'; }).length : null;
-    setHTML(el, mtileHtml('Gerakan aktif', String(on), 'dari ' + d.items.length) + (todo == null ? '' : mtileHtml('Nama manual', String(todo), todo ? 'perlu dipastikan' : 'semua dikenali', !!todo)));
+    el.textContent = d.items.filter(function (x) { return x.aktif; }).length + '/' + d.items.length + ' aktif';
   }
   function gymRender() {
     const el = $('gym-cat'), d = gymSt.data;
@@ -12123,11 +12299,11 @@
     gymSumRender();
     if (gymSt.edit) { el.innerHTML = gymFormHtml(gymSt.edit); paintIcons(); return; }
     const pol = d.patterns.filter(function (po) { return d.items.some(function (x) { return x.pola === po; }); });
-    el.innerHTML = '<div class="gym-tools"><input class="input" type="search" id="gym-q" placeholder="Cari gerakan" autocomplete="off" enterkeyhint="search" aria-label="Cari gerakan" value="' + h(gymSt.q || '') + '" oninput="window.gymFilter(this.value)">' +
-      '<button type="button" class="btn btn-outline" onclick="window.gymEdit(\'\')">' + icon('plus') + ' Tambah</button></div>' +
-      '<div class="chips" style="flex-wrap:wrap"><button type="button" class="chip' + (gymSt.pola ? '' : ' active') + '" aria-pressed="' + !gymSt.pola + '" onclick="window.gymPola(\'\')">Semua</button>' +
-      pol.map(function (po) { return '<button type="button" class="chip' + (gymSt.pola === po ? ' active' : '') + '" aria-pressed="' + (gymSt.pola === po) + '" onclick="window.gymPola(\'' + h(po) + '\')">' + h(GYM_POLA_LBL[po] || po) + '</button>'; }).join('') + '</div>' +
-      '<div id="gym-list" class="stack" style="gap:8px"></div>';
+    el.innerHTML = '<div class="gym-tools"><input class="input" type="search" id="gym-q" placeholder="Cari" autocomplete="off" enterkeyhint="search" aria-label="Cari gerakan" value="' + h(gymSt.q || '') + '" oninput="window.gymFilter(this.value)">' +
+      '<select class="select" id="gym-pola" aria-label="Pola gerakan" onchange="window.gymPola(this.value)"><option value="">Semua pola</option>' +
+      pol.map(function (po) { return '<option value="' + h(po) + '"' + (gymSt.pola === po ? ' selected' : '') + '>' + h(GYM_POLA_LBL[po] || po) + '</option>'; }).join('') + '</select>' +
+      '<button type="button" class="icon-btn gym-add" aria-label="Tambah gerakan" onclick="window.gymEdit(\'\')">' + icon('plus') + '</button></div>' +
+      '<div id="gym-list"></div>';
     gymListRender();
   }
   function gymListRender() {
@@ -12135,42 +12311,89 @@
     if (!el || !d) return;
     const q = String(gymSt.q || '').trim().toLowerCase(), searching = !!(q || gymSt.pola);
     const match = function (x) { return (!q || x.nama.toLowerCase().indexOf(q) !== -1) && (!gymSt.pola || x.pola === gymSt.pola); };
-    let firstOpen = true;
+    let first = true;
     const html = d.levels.map(function (lv) {
       const all = d.items.filter(function (x) { return x.level === lv; }), rows = all.filter(match);
       if (!rows.length) return '';
       const body = rows.map(function (x) {
-        const mus = x.utama.map(function (m) { return EX_TGT_LBL[m] || m; }).join(', ') + (x.pendukung.length ? ' + ' + x.pendukung.map(function (m) { return EX_TGT_LBL[m] || m; }).join(', ') : '');
-        return '<div class="gym-row"><button type="button" class="list-item interactive grow" style="min-height:52px;text-align:left" onclick="window.gymEdit(\'' + h(x.id) + '\')">' + exThumb({ exId: x.exId, n: x.nama }, 'prg-th', wkInfo(x.exId)) +
-          '<span class="grow" style="min-width:0"><b class="truncate" style="display:block">' + h(x.nama) + '</b><span class="li-sub truncate" style="display:block">' + h(GYM_POLA_LBL[x.pola] || x.pola) + ' · ' + h(mus) + '</span></span></button>' +
+        const mus = x.utama.map(function (m) { return EX_TGT_LBL[m] || m; }).join(', ');
+        return '<div class="gym-row' + (x.aktif ? '' : ' off') + '"><button type="button" class="gym-main" onclick="window.gymEdit(\'' + h(x.id) + '\')">' + exThumb({ exId: x.exId, n: x.nama }, 'prg-th', wkInfo(x.exId)) +
+          '<span class="grow" style="min-width:0"><b class="truncate" style="display:block">' + h(x.nama) + '</b>' + (mus ? '<span class="li-sub truncate" style="display:block">' + h(mus) + '</span>' : '') + '</span></button>' +
           '<label class="toggle"><input type="checkbox"' + (x.aktif ? ' checked' : '') + ' aria-label="Alat ' + h(x.nama) + ' ada di gym" onchange="window.gymActive(\'' + h(x.id) + '\',this.checked)"><span></span></label></div>';
       }).join('');
-      const open = searching || firstOpen; firstOpen = false;
-      return foldHtml(GYM_LVL_LBL[lv], all.filter(function (x) { return x.aktif; }).length + ' aktif', '<div class="stack" style="gap:2px">' + body + '</div>', open);
+      const open = searching || (gymSt.open[lv] != null ? gymSt.open[lv] : first); first = false;
+      return '<details class="gym-lv"' + (open ? ' open' : '') + ' ontoggle="window.gymLvTog(\'' + h(lv) + '\',this)"><summary><span class="grow">' + h(GYM_LVL_LBL[lv] || lv) + '</span><span class="gym-lv-n">' +
+        all.filter(function (x) { return x.aktif; }).length + '/' + all.length + '</span>' + icon('chevron-down') + '</summary>' + body + '</details>';
     }).join('');
-    setHTML(el, html || '<p class="li-sub">Tidak ada gerakan yang cocok.</p>');
+    setHTML(el, html || '<p class="li-sub" style="padding:12px 0">Tidak ada yang cocok.</p>');
     paintIcons();
   }
+  window.gymLvTog = function (lv, el) { if (!(gymSt.q || gymSt.pola)) gymSt.open[lv] = el.open; };
   window.gymFilter = function (v) { gymSt.q = v; gymListRender(); };
-  window.gymPola = function (po) { gymSt.pola = po; gymRender(); };
+  window.gymPola = function (po) { gymSt.pola = po; gymListRender(); };
   function gymFormHtml(x) {
     const d = gymSt.data;
     const sel = function (id, list, val, lbl) { return '<select class="select" id="' + id + '">' + list.map(function (v) { return '<option value="' + h(v) + '"' + (v === val ? ' selected' : '') + '>' + h(lbl ? (lbl[v] || v) : v) + '</option>'; }).join('') + '</select>'; };
-    const chips = function (name, list, on, lbl) { return '<div class="chips" style="flex-wrap:wrap">' + list.map(function (v) { return '<label class="chip"><input type="checkbox" name="' + name + '" value="' + h(v) + '"' + (on.indexOf(v) !== -1 ? ' checked' : '') + '> ' + h(lbl ? (lbl[v] || v) : v) + '</label>'; }).join('') + '</div>'; };
-    const tg = d.targets.filter(function (t) { return ['serratus anterior', 'levator scapulae'].indexOf(t) === -1; });
-    return '<form class="stack" style="gap:12px" onsubmit="window.gymSave(event)">' +
-      '<div class="field"><label class="label" for="gym-n">Nama (English)</label><input class="input" id="gym-n" maxlength="80" required value="' + h(x.nama || '') + '" placeholder="mis. Leg Curl (Machine)"></div>' +
-      '<div class="field"><label class="label" for="gym-lv">Level minimal</label>' + sel('gym-lv', d.levels, x.level || 'pemula-banget', GYM_LVL_LBL) + '</div>' +
-      '<div class="field"><label class="label" for="gym-po">Pola</label>' + sel('gym-po', d.patterns, x.pola || 'isolasi', GYM_POLA_LBL) + '</div>' +
-      '<div class="field"><label class="label" for="gym-je">Jenis</label>' + sel('gym-je', ['beban', 'badan', 'waktu', 'jarak'], x.jenis || 'beban', { beban: 'Beban (kg × rep)', badan: 'Berat badan', waktu: 'Waktu', jarak: 'Jarak' }) + '</div>' +
-      '<div class="field"><p class="label">Otot utama</p>' + chips('gym-ut', tg, x.utama || [], EX_TGT_LBL) + '</div>' +
-      '<div class="field"><p class="label">Otot pendukung</p>' + chips('gym-pe', tg, x.pendukung || [], EX_TGT_LBL) + '</div>' +
-      '<div class="row" style="gap:8px"><div class="field grow"><label class="label" for="gym-r1">Rep min</label><input class="input" id="gym-r1" type="text" inputmode="numeric" value="' + h(x.repMin === '' || x.repMin == null ? '' : x.repMin) + '"></div><div class="field grow"><label class="label" for="gym-r2">Rep maks</label><input class="input" id="gym-r2" type="text" inputmode="numeric" value="' + h(x.repMax === '' || x.repMax == null ? '' : x.repMax) + '"></div></div>' +
-      '<div class="field"><p class="label">Hindari bila klien punya</p>' + chips('gym-hi', d.tags, x.hindari || [], { lutut: 'Masalah lutut', 'punggung-bawah': 'Punggung bawah', bahu: 'Bahu', hamil: 'Hamil' }) + '</div>' +
-      '<div class="field"><label class="label" for="gym-ex">Kode pustaka (opsional, untuk gambar)</label><input class="input" id="gym-ex" maxlength="20" value="' + h(x.exId || '') + '"></div>' +
+    return '<form class="stack gym-form" style="gap:14px" onsubmit="window.gymSave(event)">' +
+      '<div class="field"><label class="label" for="gym-n">Nama</label><input class="input" id="gym-n" maxlength="80" required value="' + h(x.nama || '') + '" placeholder="Leg Curl (Machine)"></div>' +
+      '<div class="gym-2"><div class="field"><label class="label" for="gym-lv">Level</label>' + sel('gym-lv', d.levels, x.level || 'pemula-banget', GYM_LVL_LBL) + '</div>' +
+      '<div class="field"><label class="label" for="gym-po">Pola</label>' + sel('gym-po', d.patterns, x.pola || 'isolasi', GYM_POLA_LBL) + '</div></div>' +
+      '<div class="gym-3"><div class="field"><label class="label" for="gym-je">Jenis</label>' + sel('gym-je', ['beban', 'badan', 'waktu', 'jarak'], x.jenis || 'beban', { beban: 'kg × rep', badan: 'Badan', waktu: 'Waktu', jarak: 'Jarak' }) + '</div>' +
+      '<div class="field"><label class="label" for="gym-r1">Rep min</label><input class="input" id="gym-r1" type="text" inputmode="numeric" value="' + h(x.repMin === '' || x.repMin == null ? '' : x.repMin) + '"></div><div class="field"><label class="label" for="gym-r2">Rep maks</label><input class="input" id="gym-r2" type="text" inputmode="numeric" value="' + h(x.repMax === '' || x.repMax == null ? '' : x.repMax) + '"></div></div>' +
+      '<div class="gym-pick">' + gymPickRow('otot', 'Otot', gymOtotTxt(x)) + gymPickRow('hindari', 'Hindari', gymHindariTxt(x)) + '</div>' +
+      '<div class="field"><label class="label" for="gym-ex">Kode pustaka</label><input class="input" id="gym-ex" maxlength="20" value="' + h(x.exId || '') + '"></div>' +
       '<p class="li-sub" id="gym-err" role="alert"></p>' +
       '<div class="btn-row"><button type="button" class="btn btn-ghost btn-lg" onclick="window.gymEditClose()">Batal</button><button type="submit" class="btn btn-primary btn-lg">Simpan</button></div></form>';
   }
+  // Otot dan pantangan: satu baris di form → lembar. Ketuk otot = berganti Utama → Pendukung → kosong (tanpa centang, tanpa pill).
+  const GYM_HI_LBL = { lutut: 'Lutut', 'punggung-bawah': 'Punggung bawah', bahu: 'Bahu', hamil: 'Hamil' };
+  const gymTg = function () { return gymSt.data.targets.filter(function (t) { return ['serratus anterior', 'levator scapulae'].indexOf(t) === -1; }); };
+  const tgLbl = function (t) { return EX_TGT_LBL[t] || t; };
+  function gymOtotTxt(x) {
+    const u = (x.utama || []).map(tgLbl).join(', '), p = (x.pendukung || []).map(tgLbl).join(', ');
+    return (u || '—') + (p ? ' + ' + p : '');
+  }
+  function gymHindariTxt(x) { return (x.hindari || []).map(function (k) { return GYM_HI_LBL[k] || k; }).join(', ') || '—'; }
+  function gymPickRow(k, label, val) {
+    return '<button type="button" class="set-line gym-pick-row" id="gym-pk-' + k + '" onclick="window.gymPick(\'' + k + '\')"><span class="gym-pk-l">' + label + '</span><span class="gym-pk-v truncate">' + h(val) + '</span>' + icon('chevron-right') + '</button>';
+  }
+  function gymPickBody(k) {
+    const x = gymSt.edit;
+    if (k === 'otot') return gymTg().map(function (t) {
+      const st = (x.utama || []).indexOf(t) !== -1 ? 'Utama' : ((x.pendukung || []).indexOf(t) !== -1 ? 'Pendukung' : '');
+      return '<button type="button" class="exal-row gym-mus' + (st ? ' on' : '') + '" data-t="' + h(t) + '" onclick="window.gymMus(\'' + h(t) + '\')"><span class="grow">' + h(tgLbl(t)) + '</span><span class="gym-mus-st">' + st + '</span></button>';
+    }).join('');
+    return gymSt.data.tags.map(function (t) {
+      return '<div class="set-line"><label for="gym-hi-' + h(t) + '">' + h(GYM_HI_LBL[t] || t) + '</label><label class="toggle"><input type="checkbox" id="gym-hi-' + h(t) + '"' + ((x.hindari || []).indexOf(t) !== -1 ? ' checked' : '') + ' onchange="window.gymHi(\'' + h(t) + '\',this.checked)"><span></span></label></div>';
+    }).join('');
+  }
+  function gymPickSync() {
+    const x = gymSt.edit; if (!x) return;
+    const a = $('gym-pk-otot'), b = $('gym-pk-hindari');
+    if (a) a.querySelector('.gym-pk-v').textContent = gymOtotTxt(x);
+    if (b) b.querySelector('.gym-pk-v').textContent = gymHindariTxt(x);
+  }
+  window.gymPick = function (k) {
+    if (!gymSt.edit) return;
+    wlSheet(k === 'otot' ? 'Otot' : 'Hindari bila', '<div class="stack gym-pick-list" id="gym-pk-list" style="gap:0">' + gymPickBody(k) + '</div>',
+      '<button type="button" class="btn btn-primary btn-lg btn-block" onclick="window.closeModal()">Selesai</button>');
+    paintIcons();
+  };
+  window.gymMus = function (t) {
+    const x = gymSt.edit; if (!x) return;
+    const u = (x.utama || []).filter(function (v) { return v !== t; }), p = (x.pendukung || []).filter(function (v) { return v !== t; });
+    const was = (x.utama || []).indexOf(t) !== -1 ? 'u' : ((x.pendukung || []).indexOf(t) !== -1 ? 'p' : '');
+    if (was === '') u.push(t); else if (was === 'u') p.push(t);
+    x.utama = u; x.pendukung = p;
+    const row = document.querySelector('#gym-pk-list .gym-mus[data-t="' + CSS.escape(t) + '"]');
+    if (row) { const st = was === '' ? 'Utama' : (was === 'u' ? 'Pendukung' : ''); row.classList.toggle('on', !!st); row.querySelector('.gym-mus-st').textContent = st; }
+    gymPickSync();
+  };
+  window.gymHi = function (t, on) {
+    const x = gymSt.edit; if (!x) return;
+    x.hindari = (x.hindari || []).filter(function (v) { return v !== t; }).concat(on ? [t] : []);
+    gymPickSync();
+  };
   window.gymEdit = function (id) {
     if (!gymSt.data) return;
     gymSt.edit = id ? Object.assign({}, gymSt.data.items.find(function (x) { return x.id === id; })) : { id: '', aktif: true };
@@ -12180,9 +12403,8 @@
   window.gymSave = function (ev) {
     if (ev) ev.preventDefault();
     if (gymSt.busy || !gymSt.edit) return;
-    const picked = function (n) { return Array.prototype.map.call(document.querySelectorAll('#gym-cat input[name="' + n + '"]:checked'), function (i) { return i.value; }); };
     const it = Object.assign({}, gymSt.edit, { nama: $('gym-n').value, level: $('gym-lv').value, pola: $('gym-po').value, jenis: $('gym-je').value,
-      utama: picked('gym-ut'), pendukung: picked('gym-pe'), hindari: picked('gym-hi'), repMin: $('gym-r1').value.trim(), repMax: $('gym-r2').value.trim(), exId: $('gym-ex').value.trim() });
+      utama: (gymSt.edit.utama || []).slice(), pendukung: (gymSt.edit.pendukung || []).slice(), hindari: (gymSt.edit.hindari || []).slice(), repMin: $('gym-r1').value.trim(), repMax: $('gym-r2').value.trim(), exId: $('gym-ex').value.trim() });
     gymSt.busy = true;
     adminCall('saveGymExercise', it).then(function (d) { gymSt.data = d; gymSt.edit = null; gymSt.q = ''; gymSt.pola = ''; gymRender(); showToast('Tersimpan'); })
       .catch(function (e) { const er = $('gym-err'); if (er) er.textContent = waitErr(e); })
@@ -12194,33 +12416,60 @@
   };
   // Dibuka lagi dalam 5 menit: tampil dari memori tanpa panggilan (simpan / nyalakan alat sudah mengembalikan data terbaru).
   function exAliasLoad() {
+    if (window.xtSettingsLoad) window.xtSettingsLoad();   // Fase AI: kartu template bawaan
     if (gymSt.data && exAl.data) { gymRender(); exAliasRender(); gymSumRender(); if (Date.now() - (exAl.at || 0) < 300000) return; }
     exEnsure().catch(function () {}).then(function () { gymLoad(); return adminCall('getManualExercises'); })
       .then(function (d) { exAl.data = d; exAl.at = Date.now(); exAliasRender(); gymSumRender(); })
       .catch(function (e) { const el = $('exal-list'); if (el) el.innerHTML = '<span class="li-sub">' + h(e.message || 'Gagal memuat.') + '</span>'; });
   }
   function exAliasRender() {
-    const el = $('exal-list');
+    const el = $('exal-list'), meta = $('exal-meta');
     if (!el || !exAl.data) return;
     const d = exAl.data;
-    if (!d.items.length) { el.innerHTML = '<span class="li-sub">Belum ada gerakan manual di log.</span>'; return; }
+    if (!d.items.length) { if (meta) meta.textContent = ''; el.innerHTML = '<span class="li-sub">Belum ada.</span>'; return; }
     const todoN = d.items.filter(function (x) { return x.src !== 'pustaka' && x.src !== 'alias'; }).length;
-    const seg = '<div class="seg" style="display:grid;grid-template-columns:1fr 1fr"><button type="button" class="' + (exAl.all ? '' : 'active') + '" onclick="window.exAliasAll(false)">Perlu dipastikan (' + todoN + ')</button><button type="button" class="' + (exAl.all ? 'active' : '') + '" onclick="window.exAliasAll(true)">Semua (' + d.items.length + ')</button></div>';
-    const SRC = { pustaka: 'sama dengan pustaka', alias: 'sudah dipastikan', tebakan: 'tebakan', '': 'belum dikenali' };
-    el.innerHTML = seg + (!exAl.all && !todoN ? '<p class="li-sub">Semua nama sudah dikenali. Tidak ada yang perlu dipastikan.</p>' : '') + d.items.map(function (it, i) {
+    // Fase AI (T-2962): yang cocok otomatis (yakin) bisa diterima sekaligus; yang mirip diterima satu per satu (lewat lembar aksi).
+    const sure = d.items.filter(function (x) { return x.src === 'cocok' && x.saran; });
+    if (meta) setHTML(meta, (!exAl.all && sure.length ? '<button type="button" class="cp-link" id="exal-bulk" onclick="window.exAliasBulk()">Terima yakin (' + sure.length + ')</button>' : '') +
+      '<button type="button" class="cp-link" onclick="window.exAliasAll(' + !exAl.all + ')">' + (exAl.all ? 'Perlu dicek (' + todoN + ')' : 'Semua (' + d.items.length + ')') + '</button>');
+    const rows = d.items.map(function (it, i) {
       if (!exAl.all && (it.src === 'pustaka' || it.src === 'alias')) return '';
-      const lib = it.exId ? exNm({ exId: it.exId, gerakan: it.exId }) : '';
-      const now = lib ? '= ' + lib : (it.target ? EX_TGT_LBL[it.target] || it.target : '—');
-      const opts = '<option value="">Otot…</option>' + d.targets.map(function (t) { return '<option value="' + h(t) + '"' + (t === it.target ? ' selected' : '') + '>' + h(EX_TGT_LBL[t] || t) + '</option>'; }).join('');
       const fixed = it.src === 'pustaka';
-      return '<div class="stack" style="gap:6px;padding:10px 0;border-top:1px solid var(--line)"><div class="row-between" style="gap:8px"><span style="min-width:0"><b class="truncate" style="display:block">' + h(it.nama) + '</b><span class="li-sub">' + it.sets + ' set · ' + it.klien + ' klien · ' + h(now) + ' <span class="pill soft">' + h(SRC[it.src] || '') + '</span></span></span></div>' +
-        (fixed ? '' : '<div class="row" style="gap:6px;flex-wrap:wrap"><select class="select" style="flex:1;min-width:140px" aria-label="Otot ' + h(it.nama) + '" onchange="window.exAliasSave(' + i + ',{target:this.value})">' + opts + '</select>' +
-        (it.src === 'tebakan' && it.target ? '<button type="button" class="btn btn-primary" onclick="window.exAliasSave(' + i + ',{target:\'' + h(it.target) + '\'})">' + icon('check') + ' Terima tebakan</button>' : '') +
-        '<button type="button" class="btn btn-outline" onclick="window.exAliasPick(' + i + ')">' + icon('search') + ' Pustaka</button>' +
-        (it.src === 'alias' ? '<button type="button" class="icon-btn" aria-label="Hapus pilihan ' + h(it.nama) + '" onclick="window.exAliasSave(' + i + ',{hapus:true})">' + icon('rotate-ccw') + '</button>' : '') + '</div>') + '</div>';
+      const inner = '<span class="grow" style="min-width:0"><b class="truncate" style="display:block">' + h(it.nama) + '</b><span class="li-sub truncate exal-st" style="display:block">' + exAliasStatus(it) + '</span></span>' +
+        '<span class="exal-n">' + it.sets + ' set · ' + it.klien + ' klien</span>';
+      return fixed ? '<div class="exal-row fixed">' + inner + '</div>'
+        : '<button type="button" class="exal-row" onclick="window.exAliasOpen(' + i + ')">' + inner + icon('chevron-right') + '</button>';
     }).join('');
+    el.innerHTML = rows || '<p class="li-sub" style="padding:12px 0">Semua nama sudah dikenali.</p>';
     paintIcons();
   }
+  // Satu baris status: "= gerakan pustaka" (sama/dipastikan, ✓ bila dipastikan coach), "≈ saran?" (belum diterima), atau otot.
+  function exAliasStatus(it) {
+    const lib = it.exId ? exNm({ exId: it.exId, gerakan: it.exId }) : '';
+    const sug = !it.exId && it.saran ? exNm({ exId: it.saran, gerakan: it.saranNama || it.saran }) : '';
+    const mus = (it.utama || []).map(function (t) { return EX_TGT_LBL[t] || t; }).join(', ') || (it.target ? EX_TGT_LBL[it.target] || it.target : '');
+    const ok = it.src === 'alias' ? icon('check', 'class="exal-ok"') : '';
+    if (lib) return ok + h('= ' + lib + (mus ? ' · ' + mus : ''));
+    if (sug) return h('≈ ' + sug + '?' + (mus ? ' · ' + mus : ''));
+    if (it.src === 'alias') return ok + h(mus || '—');
+    if (it.src === 'tebakan' && mus) return h(mus + ' · tebakan');
+    return 'Belum dikenali';
+  }
+  window.exAliasOpen = function (i) {
+    const d = exAl.data, it = d && d.items[i];
+    if (!it) return;
+    const btn = function (ic, label, fn) { return '<button type="button" class="wl-menu-btn" onclick="window.closeModal();' + fn + '">' + icon(ic) + '<span>' + label + '</span></button>'; };
+    const sug = !it.exId && it.saran ? exNm({ exId: it.saran, gerakan: it.saranNama || it.saran }) : '';
+    const opts = '<option value="">—</option>' + d.targets.map(function (t) { return '<option value="' + h(t) + '"' + (t === it.target ? ' selected' : '') + '>' + h(EX_TGT_LBL[t] || t) + '</option>'; }).join('');
+    wlSheet(it.nama, '<p class="li-sub exal-st">' + it.sets + ' set · ' + it.klien + ' klien · ' + exAliasStatus(it) + '</p>' +
+      '<div class="stack" style="gap:6px">' +
+      (sug ? btn('check', 'Terima<small>' + h(sug) + '</small>', 'window.exAliasSave(' + i + ',{exId:\'' + h(it.saran) + '\'})') : '') +
+      (it.src === 'tebakan' && it.target ? btn('check', 'Terima otot<small>' + h(EX_TGT_LBL[it.target] || it.target) + '</small>', 'window.exAliasSave(' + i + ',{target:\'' + h(it.target) + '\'})') : '') +
+      btn('search', 'Pilih dari pustaka', 'window.exAliasPick(' + i + ')') +
+      (it.src === 'alias' ? btn('rotate-ccw', 'Hapus pilihan', 'window.exAliasSave(' + i + ',{hapus:true})') : '') + '</div>' +
+      '<div class="field"><label class="label" for="exal-tg">Otot saja</label><select class="select" id="exal-tg" onchange="if(this.value){window.closeModal();window.exAliasSave(' + i + ',{target:this.value})}">' + opts + '</select></div>');
+    paintIcons();
+  };
   window.exAliasAll = function (on) { exAl.all = !!on; exAliasRender(); };
   window.exAliasSave = function (i, v) {
     const it = exAl.data && exAl.data.items[i];
@@ -12231,6 +12480,18 @@
       .then(function (d) { exAl.data = d; exAliasRender(); gymSumRender(); showToast('Tersimpan'); })
       .catch(function (e) { showToast(waitErr(e)); exAliasRender(); })
       .then(function () { delete exAl.busy[it.kunci]; });
+  };
+  window.exAliasBulk = function () {
+    const d = exAl.data;
+    if (!d || exAl.bulkBusy) return;
+    const list = d.items.filter(function (x) { return x.src === 'cocok' && x.saran; }).slice(0, 50).map(function (x) { return { nama: x.nama, exId: x.saran }; });
+    if (!list.length) return;
+    exAl.bulkBusy = true;
+    const b = $('exal-bulk'); if (b) b.disabled = true;
+    adminCall('saveExerciseAlias', list)
+      .then(function (r) { exAl.data = r; exAliasRender(); gymSumRender(); showToast(list.length + ' gerakan dipastikan'); })
+      .catch(function (e) { showToast(waitErr(e)); exAliasRender(); })
+      .then(function () { exAl.bulkBusy = false; });
   };
   window.exAliasPick = function (i) {
     const it = exAl.data && exAl.data.items[i];
@@ -14283,7 +14544,7 @@
     setHTML('cpm-body', group('Tambah', row('pr', 'list-plus', 'PR baru', '') + row('tes', 'timer', 'Tes kebugaran', '') + row('lewat', 'calendar-check', 'Latihan yang lewat', 'Catat latihan hari sebelumnya') + row('catatan', 'notebook-pen', 'Catatan privat', '')) +
       group('Kirim lewat WhatsApp', send) +
       group('Klien', row('ubah', 'pencil', 'Ubah data', 'Nama, nomor, paket, sisa sesi') + row('laporan', 'file-text', 'Laporan PDF', 'Rangkuman progres untuk klien') + (window.posterOn !== false ? row('poster', 'image', 'Poster kisah klien', 'Butuh izin klien di portal') : '') +
-        row('tahan', 'pause', 'Tahan klien', 'Cuti, sakit, atau berhenti') + row('hapus', 'trash-2', 'Hapus klien', '', true)));   // Fase AD: laporan, tahan
+        (window.lockMoreRow && (window.members || []).some(x => String(x.id) === cpmMember && Array.isArray(x.locks)) ? window.lockMoreRow() : '') + row('tahan', 'pause', 'Tahan klien', 'Cuti, sakit, atau berhenti') + row('hapus', 'trash-2', 'Hapus klien', '', true)));   // Fase AD: laporan, tahan
     openSheet('sheet-cp-more');
   };
   window.cpMoreGo = function (k) {
@@ -14292,7 +14553,7 @@
       pr: () => window.addTaskFor(id), tes: () => window.openCareTests(id), lewat: () => window.workoutOpenAdmin(id, '', '', true), catatan: () => window.openCareNotes(id),
       'wa-latihan': () => window.workoutSummaryWA(id), 'wa-tes': () => window.sendTestResult(id), 'wa-form': () => window.cpHealthRemind(id),
       ubah: () => window.openEditProfileModal(), hapus: () => window.openDeleteConfirmModal(),
-      laporan: () => window.reportOpen('admin', id), poster: () => window.posterOpen('kisah', id), tahan: () => window.openHoldSheet(id)   // Fase AD
+      laporan: () => window.reportOpen('admin', id), poster: () => window.posterOpen('kisah', id), tahan: () => window.openHoldSheet(id), kunci: () => window.lockJump()   // Fase AD
     }[k];
     window.closeModal();
     if (go) setTimeout(go, 120);
@@ -16539,5 +16800,610 @@
     brand: function () { return poBrand(); }
   };
   })();
+  // ═══ Fase AH: kunci fitur untuk klien (docs/lock/Design.md) ═══════════════════
+  // Server: KunciKlien.gs (penegak sebenarnya: gerbang di doPost / XNK.run, bagian getPortalMore dikosongkan).
+  // Portal: tab / ubin / baris yang terkunci tetap di tempatnya (abu + gembok); ketuk membuka #sheet-lock, tidak pindah halaman.
+  //   State: window.lockOn (saklar utama) dan window.myLocks = {keys, expired} dari getPortalBootstrap (null = tidak ada kunci).
+  // Panel: kartu "Fitur klien" di tab Data (members[].locks = kunci tersimpan), kelompok "Fitur untuk klien baru" di lembar paket,
+  //   "Terapkan kunci paket" (pemilik), saklar utama di Pengaturan → Tampilan. Semua tersembunyi saat window.lockOn bukan true
+  //   (saklar mati, atau Library lama tanpa fitur ini). Hidup = klien MEMAKAI fitur, di mana pun.
+  const LK = {
+    makan: { name: 'Makan', ic: 'utensils', sub: 'Target kalori, menu, dan catatan makan' },
+    latihan: { name: 'Latihan', ic: 'dumbbell', sub: 'Catat latihan, rutinitas, dan program' },
+    progres: { name: 'Progres', ic: 'trending-up', sub: 'Foto, kartu bagikan, level, dan laporan' },
+    booking: { name: 'Booking', ic: 'calendar-plus', sub: 'Booking dan atur ulang sesi sendiri' },
+    info: { name: 'Info & Tips', ic: 'megaphone', sub: 'Pengumuman, tips, penilaian, dan kelas' }
+  };
+  const LK_KEYS = ['makan', 'latihan', 'progres', 'booking', 'info'];
+  const LK_VIEW = { 'public-program': 'latihan', 'public-food': 'makan', 'public-plan': 'makan', 'public-progress': 'progres', 'public-share': 'progres', 'public-info': 'info' };
+  const LK_FN = { logMyWorkout: 'latihan', getMyWorkout: 'latihan', getMyProgram: 'latihan', logMyFood: 'makan', getMyNutrition: 'makan', clientBookSchedule: 'booking', clientBookRecurring: 'booking', clientRescheduleSchedule: 'booking', getMyContent: 'info' };
+  const lkLocks = () => { const l = window.lockOn ? window.myLocks : null; return l && Array.isArray(l.keys) && l.keys.length ? l : null; };
+  window.lockedOn = key => ui.mode === 'public' && !!window.publicLoggedMember && !!lkLocks() && lkLocks().keys.indexOf(key) !== -1;
+  window.lockSet = function (b) {
+    window.lockOn = !!(b && b.lockOn);
+    window.myLocks = window.lockOn && b.locks ? b.locks : null;
+    lkPaintSoon();
+  };
+
+  // ── Portal: lembar "dikunci" ──
+  window.lockOpen = function (key) {
+    const f = LK[key]; if (!f) return;
+    const me = window.publicLoggedMember || {}, exp = !!(lkLocks() && lkLocks().expired);
+    $('lk-title').textContent = exp ? 'Paket habis' : f.name + ' dikunci';
+    const wa = '<button type="button" class="btn ' + (exp ? 'btn-outline' : 'btn-primary') + ' btn-lg btn-block" onclick="window.lockWa(\'' + key + '\')">' + icon('message-circle') + ' Hubungi coach</button>';
+    setHTML('lk-body', '<div class="row" style="gap:14px;align-items:center"><span class="avatar ink" style="border-radius:14px;flex:none">' + icon(f.ic) + '</span>' +
+      '<div class="grow" style="min-width:0"><p class="li-title">' + h(f.name) + '</p><p class="li-sub">' + h(f.sub) + '</p></div><span class="lk-badge" style="position:static">' + icon('lock') + '</span></div>' +
+      '<p>' + (exp ? 'Paket habis. Perpanjang untuk membuka lagi.' : 'Coach mengunci fitur ini untuk paketmu. Hubungi coach kalau ingin membukanya.') + '</p>' +
+      (exp ? '<button type="button" class="btn btn-primary btn-lg btn-block" onclick="window.closeModal();setTimeout(window.openRenewSheet,150)">' + icon('repeat') + ' Perpanjang paket</button>' + wa : wa) +
+      '<button type="button" class="btn btn-ghost btn-block" onclick="window.closeModal()">Tutup</button>');
+    paintIcons();
+    openSheet('sheet-lock');
+  };
+  // WhatsApp ke coach klien (nomor dari profil coach yang sudah ada di portal); tidak ada yang disimpan.
+  window.lockWa = function (key) {
+    const me = window.publicLoggedMember || {}, f = LK[key] || { name: 'fitur ini' };
+    const coach = (window.coaches || []).find(c => String(c.id) === String(me.preferredCoachId)) || (window.coaches || [])[0];
+    if (!coach || !window.coachWa(coach.phone)) { window.showToast('Nomor coach belum tersedia.'); return; }
+    window.sendToParentWA(window.coachWa(coach.phone), 'Halo ' + window.coachLabel(coach.name) + ', saya ' + (me.name || '') + '. Saya ingin fitur ' + f.name + ' dibuka di aplikasi.');
+  };
+  // Jawaban server code 'locked' (gerbang KunciKlien.gs): buka lembar yang sama, bukan pesan galat. Dipanggil dari rawCall.
+  let lkNoteAt = 0;
+  window.lockRefused = function (err) { return !!err && (err.code === 'locked' || /dikunci oleh coach|Paket habis\. Perpanjang/.test(String(err.message || ''))); };
+  window.lockNote = function (err, fn) {
+    if (!window.lockRefused(err) || ui.mode !== 'public' || !window.publicLoggedMember) return;
+    const key = err.lockKey || LK_FN[fn] || '';
+    if (window.myLocks && Array.isArray(window.myLocks.keys) && key && window.myLocks.keys.indexOf(key) === -1) { window.myLocks.keys.push(key); window.lockOn = true; lkPaintSoon(); }
+    if (Date.now() - lkNoteAt < 2000) return;
+    lkNoteAt = Date.now();
+    const open = document.querySelector('.sheet:not(.hide)');
+    if (open && open.id === 'sheet-lock') return;
+    setTimeout(function () { window.lockOpen(key || 'latihan'); }, 60);
+  };
+  // Ketukan ke fitur terkunci (tab, ubin, baris, tautan dalam) berhenti di sini.
+  const navBase = window.navigate;
+  window.navigate = function (v) { const k = LK_VIEW[v]; if (k && window.lockedOn(k)) { window.lockOpen(k); return; } return navBase.apply(this, arguments); };
+  [['handleFabClick', 'booking'], ['workoutOpenClient', 'latihan'], ['openNutAdd', 'makan'], ['openNutOnb', 'makan']].forEach(function (p) {
+    const base = window[p[0]]; if (typeof base !== 'function') return;
+    window[p[0]] = function () { if (window.lockedOn(p[1])) { window.lockOpen(p[1]); return; } return base.apply(this, arguments); };
+  });
+
+  // ── Portal: cat abu + gembok pada tab, ubin, dan baris (idempoten; server tetap penegak sebenarnya) ──
+  const LK_SEL = '#tabbar .tab[data-view], #side-nav .nav-item[data-view], [onclick*="navigate(\'public-"], #quick-client-body .px-tile, .todo-row[data-id], [onclick*="workoutOpenClient"], [onclick*="openNutAdd"]';
+  function lkKey(el) {
+    const v = el.getAttribute('data-view'); if (v) return LK_VIEW[v] || '';
+    const id = el.getAttribute('data-id');
+    if (id) { const k = id.split(':')[0]; return k === 'latihan' ? 'latihan' : (k === 'makan' || k === 'gizi-data') ? 'makan' : ''; }
+    const oc = el.getAttribute('onclick') || '';
+    if (/workoutOpenClient/.test(oc)) return 'latihan';
+    if (/openNutAdd/.test(oc)) return 'makan';
+    let m = oc.match(/navigate\('(public-[a-z-]+)'\)/); if (m) return LK_VIEW[m[1]] || '';
+    m = oc.match(/clientQuick\('(\w+)'\)/); if (m) return { booking: 'booking', workout: 'latihan', past: 'latihan', food: 'makan' }[m[1]] || '';
+    return '';
+  }
+  function lockExpiredCard() {
+    const el = $('view-public-dashboard'); if (!el) return;
+    const exp = !!(lkLocks() && lkLocks().expired && window.publicLoggedMember && ui.mode === 'public');
+    let card = $('lk-expired');
+    if (!exp) { if (card) card.remove(); return; }
+    if (card) return;
+    const names = LK_KEYS.filter(k => lkLocks().keys.indexOf(k) !== -1 && k !== 'booking').map(k => LK[k].name);
+    const sec = [].find.call(el.querySelectorAll('.px-sec'), s => /Tugas hari ini/.test(s.textContent));
+    card = document.createElement('div'); card.id = 'lk-expired'; card.className = 'card lk-expired stack';
+    card.innerHTML = '<div class="row" style="gap:10px;align-items:center"><span class="lk-badge" style="position:static">' + icon('lock') + '</span><p class="li-title lk-omit" style="font-size:var(--fs-md)">Paket habis</p></div>' +
+      '<p class="li-sub">' + h(names.join(', ')) + ' terkunci sampai paket diperpanjang. Jadwal, catat ukuran, dan kontak coach tetap bisa dipakai.</p>' +
+      '<button type="button" class="btn btn-primary btn-block" onclick="window.openRenewSheet()">' + icon('repeat') + ' Perpanjang</button>';
+    if (sec) sec.parentNode.insertBefore(card, sec); else el.appendChild(card);
+    paintIcons();
+  }
+  let lkHad = false;
+  function lockPaint() {
+    if (ui.mode !== 'public' || !window.publicLoggedMember) return;
+    if (lkLocks()) {
+      lkHad = true;
+      document.querySelectorAll(LK_SEL).forEach(function (el) {
+        const key = lkKey(el), on = !!key && window.lockedOn(key);
+        if (el.classList.contains('is-locked') !== on) el.classList.toggle('is-locked', on);
+        const b = el.querySelector(':scope > .lk-badge');
+        if (on && !b) { const s = document.createElement('span'); s.className = 'lk-badge'; s.setAttribute('aria-hidden', 'true'); s.innerHTML = icon('lock'); el.appendChild(s); paintIcons(); }
+        else if (!on && b) b.remove();
+      });
+    } else if (lkHad) {   // kunci dilepas (diperpanjang / coach membuka): bersihkan cat sekali
+      lkHad = false;
+      document.querySelectorAll('.is-locked').forEach(function (el) { el.classList.remove('is-locked'); const b = el.querySelector(':scope > .lk-badge'); if (b) b.remove(); });
+    }
+    lockExpiredCard();
+  }
+  let lkRaf = 0;
+  function lkPaintSoon() { if (lkRaf) return; lkRaf = requestAnimationFrame(function () { lkRaf = 0; lockPaint(); }); }
+  // Pengamat hanya bekerja untuk klien yang punya kunci (atau baru saja kehilangannya): tanpa kunci, tidak ada pekerjaan.
+  // T-2809: react only to new ELEMENTS (tab, tile, row); a clock tick that only swaps text (every second) must not trigger a paint pass.
+  new MutationObserver(function (list) {
+    if (!lkHad && !lkLocks()) return;
+    for (let i = 0; i < list.length; i++) { const add = list[i].addedNodes; for (let j = 0; j < add.length; j++) if (add[j].nodeType === 1) { lkPaintSoon(); return; } }
+  }).observe(document.body, { childList: true, subtree: true });
+
+  // ── Harga / paket: "Tidak termasuk" (p.locked = label, hanya dikirim server saat saklar menyala) ──
+  window.lockOmitHtml = function (p, featured, inline) {
+    if (!p || !p.locked || !p.locked.length) return '';
+    return (inline ? '<span class="li-sub lk-omit" style="display:block">' : '<p class="lk-omit">') + 'Tidak termasuk: ' + h(p.locked.join(', ')) + (inline ? '</span>' : '</p>');
+  };
+
+  // ── Panel: kartu "Fitur klien" di tab Data (hidup = klien memakai fitur) ──
+  const lkStored = m => Array.isArray(m.locks) ? m.locks : [];
+  function lkRowsHtml(m) {
+    const st = lkStored(m);
+    const pkg = (window.priceListData || []).find(p => String(p.id) === String(m.packageId));
+    const preset = pkg && pkg.locked && pkg.locked.length ? pkg.locked.join(', ') : 'Tidak ada';
+    return '<div class="kv"><div><p class="k">Paket</p><p class="v">' + h(m.packageName || '-') + '</p></div><div><p class="k">Kunci bawaan paket</p><p class="v">' + h(preset) + '</p></div></div>' +
+      '<div class="list" id="profile-lock-list">' + LK_KEYS.map(function (k) {
+        const open = st.indexOf(k) === -1;
+        return '<div class="list-item" style="min-height:60px"><div class="grow" style="min-width:0"><p class="li-title">' + h(LK[k].name) + '</p><p class="li-sub">' + h(open ? LK[k].sub : 'Terkunci · ' + LK[k].sub) + '</p></div>' +
+          '<label class="toggle"><input type="checkbox" data-lock="' + k + '" aria-label="' + h(LK[k].name + ' terbuka') + '"' + (open ? ' checked' : '') + ' onchange="window.lockToggle(\'' + h(m.id) + '\', this)"><span></span></label></div>';
+      }).join('') + '</div>' +
+      '<p class="hint">Hidup = klien memakai fitur itu. Kamu tetap melihat semuanya di halaman ini; klien melihat fitur yang terkunci abu-abu dengan gembok.</p>';
+  }
+  window.lockCardHtml = function (m) {
+    if (window.lockOn !== true || !m || !Array.isArray(m.locks)) return '';
+    const n = m.locks.length;
+    return '<div class="px-sec cp-sec" id="profile-lock-sec"><h3>Fitur klien</h3><span id="profile-lock-n">' + (n ? n + ' terkunci' : 'Semua terbuka') + '</span></div><div class="card cp-card-pad stack" id="profile-lock-wrap" style="gap:12px">' + lkRowsHtml(m) + '</div>';
+  };
+  window.lockToggle = function (memberId, input) {
+    const m = window.members.find(x => String(x.id) === String(memberId)); if (!m) return;
+    const was = m.locks;
+    const next = LK_KEYS.filter(k => { const el = document.querySelector('#profile-lock-list input[data-lock="' + k + '"]'); return el && !el.checked; });
+    m.locks = next;
+    const redraw = function () { const w = $('profile-lock-wrap'); if (w) w.innerHTML = lkRowsHtml(m); const n = $('profile-lock-n'); if (n) n.textContent = lkStored(m).length ? lkStored(m).length + ' terkunci' : 'Semua terbuka'; };
+    redraw();
+    optimistic({ q: { mode: 'admin', fn: 'setMemberLocks', args: [memberId, next] }, ok: 'Kunci klien disimpan.', label: 'Kunci fitur klien',
+      then: function (res) { if (res && Array.isArray(res.locks)) { m.locks = res.locks; redraw(); } },
+      undo: function () { m.locks = was; redraw(); } });
+  };
+  // Menu ⋯ klien: lompat ke kartu.
+  window.lockJump = function () {
+    if (window.cpTab) window.cpTab('data');
+    setTimeout(function () { const el = $('profile-lock-sec'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80);
+  };
+  window.lockMoreRow = function () {
+    return window.lockOn === true ? '<button type="button" class="cpm-row" onclick="window.cpMoreGo(\'kunci\')">' + icon('lock') + '<span class="grow"><b>Fitur klien</b><span>Kunci Makan, Latihan, dan lainnya</span></span>' + icon('chevron-right') + '</button>' : '';
+  };
+
+  // ── Panel: lembar paket ("Fitur untuk klien baru": hidup = dipakai) ──
+  let lkPkgId = '';
+  window.lockPkgFill = function (src) {
+    const g = $('pkg-lock-group'); if (!g) return;
+    g.classList.toggle('hide', window.lockOn !== true);
+    lkPkgId = src && src.id ? String(src.id) : '';
+    const ap = $('pkg-lock-apply'); if (ap) ap.classList.toggle('hide', !(lkPkgId && !window.isCoachRole()));
+    const st = (src && src.kunci) || [];
+    $('pkg-lock-list').innerHTML = LK_KEYS.map(function (k) {
+      return '<div class="list-item" style="min-height:56px"><div class="grow" style="min-width:0"><p class="li-title">' + h(LK[k].name) + '</p><p class="li-sub">' + h(LK[k].sub) + '</p></div>' +
+        '<label class="toggle"><input type="checkbox" data-pkglock="' + k + '" aria-label="' + h(LK[k].name + ' untuk klien baru') + '"' + (st.indexOf(k) === -1 ? ' checked' : '') + '><span></span></label></div>';
+    }).join('');
+  };
+  // Daftar kunci (yang MATI) untuk dikirim; undefined = jangan ubah (saklar mati / kelompok tersembunyi).
+  window.lockPkgCollect = function () {
+    if (window.lockOn !== true) return undefined;
+    return LK_KEYS.filter(k => { const el = document.querySelector('#pkg-lock-list input[data-pkglock="' + k + '"]'); return el && !el.checked; });
+  };
+  // Catatan di lembar klien baru: kunci apa yang akan didapat dari paket yang dipilih.
+  function lkAddNote() {
+    const n = $('member-lock-note'); if (!n) return;
+    const renew = $('form-add-member') && $('form-add-member').dataset.mode === 'renew';
+    const pkg = (window.priceListData || []).find(p => String($('member-package') && $('member-package').value) === String(p.id));
+    const txt = window.lockOn === true && !renew && pkg && pkg.locked && pkg.locked.length ? 'Klien baru paket ini tidak mendapat: ' + pkg.locked.join(', ') + '. Bisa diubah di halaman klien.' : '';
+    n.textContent = txt; n.classList.toggle('hide', !txt);
+  }
+  ['selectPackageOption', 'openAddMemberModal', 'openRenewMember'].forEach(function (name) {
+    const base = window[name]; if (typeof base !== 'function') return;
+    window[name] = function () { const r = base.apply(this, arguments); lkAddNote(); return r; };
+  });
+
+  // ── Panel: terapkan kunci bawaan paket ke klien lama (pemilik; konfirmasi menyebut jumlah dan nama) ──
+  const la = { id: '', sel: {}, dry: null };
+  window.lockApplyOpen = function () {
+    if (!lkPkgId) return;
+    la.id = lkPkgId; la.sel = {}; la.dry = null;
+    laDraw();
+    openSheet('sheet-lockapply');
+  };
+  function laDraw() {
+    const list = (window.members || []).filter(m => Array.isArray(m.locks));
+    const names = la.dry ? la.dry.names : null;
+    if (names) {
+      setHTML('la-body', '<p>' + h(la.dry.count) + ' klien akan memakai kunci paket ' + h(la.dry.packageName) + ': ' + (la.dry.keys.length ? h(la.dry.keys.map(k => LK[k].name).join(', ')) + ' terkunci' : 'semua fitur terbuka') + '. Kunci mereka yang sekarang diganti.</p>' +
+        '<div class="card-flat"><p class="li-sub">' + h(names.slice(0, 12).join(', ')) + (names.length > 12 ? ' dan ' + (names.length - 12) + ' lainnya' : '') + '</p></div>' +
+        '<button type="button" class="btn btn-primary btn-lg btn-block" id="la-go" onclick="window.lockApplyGo()">Terapkan ke ' + h(la.dry.count) + ' klien</button>' +
+        '<button type="button" class="btn btn-ghost btn-block" onclick="window.lockApplyBack()">Kembali</button>');
+      return;
+    }
+    const pick = list.filter(m => String(m.packageId) === la.id);
+    const other = list.filter(m => String(m.packageId) !== la.id);
+    const row = m => '<label class="list-item" style="min-height:52px"><span class="grow" style="min-width:0"><span class="li-title truncate" style="display:block">' + h(m.name) + '</span><span class="li-sub">' + h(m.packageName || 'Tanpa paket') + (lkStored(m).length ? ' · ' + lkStored(m).length + ' terkunci' : '') + '</span></span>' +
+      '<span class="toggle"><input type="checkbox" data-la="' + h(m.id) + '" aria-label="' + h(m.name) + '"' + (la.sel[m.id] ? ' checked' : '') + ' onchange="window.lockApplySel(this)"><span></span></span></label>';
+    setHTML('la-body', '<p class="li-sub">Pilih klien lama yang akan memakai kunci bawaan paket ini. Tidak pernah otomatis.</p>' +
+      '<div class="btn-row"><button type="button" class="btn btn-outline btn-sm" onclick="window.lockApplyAll(true)">Pilih klien paket ini</button><button type="button" class="btn btn-ghost btn-sm" onclick="window.lockApplyAll(false)">Kosongkan</button></div>' +
+      '<div class="list">' + pick.map(row).join('') + other.map(row).join('') + '</div>' +
+      '<button type="button" class="btn btn-primary btn-lg btn-block" id="la-check" onclick="window.lockApplyCheck()">Periksa</button>');
+  }
+  window.lockApplySel = function (el) { if (el.checked) la.sel[el.getAttribute('data-la')] = true; else delete la.sel[el.getAttribute('data-la')]; };
+  window.lockApplyAll = function (on) {
+    la.sel = {};
+    if (on) (window.members || []).forEach(function (m) { if (Array.isArray(m.locks) && String(m.packageId) === la.id) la.sel[m.id] = true; });
+    laDraw();
+  };
+  window.lockApplyBack = function () { la.dry = null; laDraw(); };
+  window.lockApplyCheck = function () {
+    const ids = Object.keys(la.sel);
+    if (!ids.length) { window.showToast('Pilih klien dulu.'); return; }
+    const done = busy($('la-check'), 'Memeriksa…');
+    adminCall('applyPackageLocks', la.id, ids, true).then(function (r) { done(); la.dry = r; laDraw(); }, function (err) { done(); window.showToast(window.waitErr ? window.waitErr(err, 'Gagal: ') : window.authMessage(err)); });
+  };
+  window.lockApplyGo = function () {
+    const ids = Object.keys(la.sel);
+    const done = busy($('la-go'), 'Menerapkan…');
+    adminCall('applyPackageLocks', la.id, ids, false).then(function (r) {
+      done();
+      (window.members || []).forEach(function (m) { if (la.sel[m.id]) m.locks = (r.keys || []).slice(); });
+      window.closeModal();
+      window.showToast(r.count + ' klien memakai kunci paket.');
+      if (window.updateUI) window.updateUI();
+    }, function (err) { done(); window.showToast(window.waitErr ? window.waitErr(err, 'Gagal: ') : window.authMessage(err)); });
+  };
+
+  // ── Pengaturan → Tampilan: saklar utama ──
+  window.setClientLock = function (el) {
+    setToggle(el, 'clientLockEnabled', 'Kunci fitur klien aktif.', 'Kunci fitur klien dimatikan.', 'Kunci fitur klien', function (v) { window.lockOn = v; });
+    if (el.checked && window.wqOnIdle) window.wqOnIdle('lock-reload', function () { if (window.refreshAll) window.refreshAll(true); });   // klien dimuat ulang dengan kunci tersimpannya
+  };
+  window.lockSettingsCard = function (d) {
+    if (!d || typeof d.clientLockEnabled !== 'boolean') return '';   // Library lama: tanpa kartu
+    return '<div class="card-flat stack"><div class="row-between"><div><p class="li-title">Kunci fitur klien</p><p class="li-sub">Coach bisa mengunci Makan, Latihan, Progres, Booking, atau Info &amp; Tips per klien, dan menyiapkan kunci bawaan per paket.</p></div>' +
+      '<label class="toggle"><input type="checkbox" id="set-lock" onchange="window.setClientLock(this)" aria-label="Kunci fitur klien"' + (d.clientLockEnabled ? ' checked' : '') + '><span></span></label></div>' +
+      '<p class="hint">Langsung tersimpan. Dimatikan = semua klien membuka semua fitur, seperti biasa. Klien lama tidak pernah dikunci otomatis; kunci tersimpan di klien.</p></div>';
+  };
+  // ═══ Fase AI (T-2940, T-2941b): Template XNK dan tes level ══════════════════════════════════════════
+  // Server: TemplateXnk.gs (getXnkTemplates, applyXnkTemplate, copyXnkTemplate, saveXnkTemplateSettings) dan LevelLatihan.gs
+  // (saveMyLevelTest, saveLevelTest). Browser hanya menampilkan; dosis, set per otot dan pilihan alat dihitung server.
+  // Panel: lembar "Template" dari Atur program (#sheet-xtpl via wlSheet), kartu di Pengaturan → Latihan & Alat.
+  // Tes level: lembar formulir yang sama untuk klien (portal, kartu program) dan coach (Atur program).
+  window.xtLabel = function () { return 'Template ' + (window.brandName ? window.brandName() : 'XNK'); };
+  const XT_LV = { 'pemula-banget': 'Pemula banget', pemula: 'Pemula', menengah: 'Menengah', lanjutan: 'Lanjutan' };
+  const XT_GL = { kekuatan: 'Kekuatan', otot: 'Bentuk otot', fatloss: 'Turun lemak', bugar: 'Kebugaran' };
+  const XT_EQ = { full: 'Gym lengkap', katalog: 'Alat gym saya', dumbbell: 'Dumbbell di rumah', badan: 'Badan & band' };
+  const XT_FLAG = { lansia: 'Lansia', remaja: 'Remaja', hamil: 'Hamil', rumahan: 'Di rumah', minimal: 'Waktu sempit' };
+  const xt = { data: null, at: 0, member: '', level: '', equip: '', id: '', pv: null };
+  function xtLoad() {
+    if (xt.data && Date.now() - xt.at < 300000) return Promise.resolve(xt.data);
+    return adminCall('getXnkTemplates', {}).then(function (d) { xt.data = d; xt.at = Date.now(); return d; });
+  }
+  function xtMeta(t) { return [XT_LV[t.level], XT_GL[t.goal], t.days + ' hari'].concat((t.flags || []).map(function (f) { return XT_FLAG[f] || f; })).filter(Boolean).join(' · '); }
+  function xtListHtml() {
+    const d = xt.data;
+    if (!d) return '<p class="li-sub">Memuat…</p>';
+    const chip = function (val, lbl) { const on = xt.level === val; return '<button type="button" class="chip' + (on ? ' active' : '') + '" aria-pressed="' + on + '" onclick="window.xtFilter(\'' + val + '\')">' + h(lbl) + '</button>'; };
+    const list = d.templates.filter(function (t) { return (!xt.level || t.level === xt.level) && t.equip.indexOf(xt.equip) !== -1; });
+    return '<p class="li-sub">Program siap pakai dari aturan berbasis penelitian. Set, rep dan istirahat mengikuti level dan tujuan.</p>' +
+      '<div class="xt-chips">' + chip('', 'Semua') + Object.keys(XT_LV).map(function (k) { return chip(k, XT_LV[k]); }).join('') + '</div>' +
+      '<div class="field"><label class="label" for="xt-eq">Alat</label><select class="input" id="xt-eq" onchange="window.xtEquip(this.value)">' +
+      d.profiles.map(function (p) { return '<option value="' + p + '"' + (p === xt.equip ? ' selected' : '') + '>' + h(XT_EQ[p] || p) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="stack" style="gap:0" id="xt-list">' + (list.length ? list.map(function (t) {
+        return '<button type="button" class="list-item interactive xt-row" onclick="window.xtPreview(\'' + h(t.id) + '\')"><span class="grow"><b>' + h(t.title) + '</b><span class="li-sub">' + h(xtMeta(t)) + ' · maks ' + t.exercises + ' gerakan</span></span>' + icon('chevron-right') + '</button>';
+      }).join('') : '<p class="li-sub">Tidak ada template untuk pilihan ini.</p>') + '</div>';
+  }
+  function xtRender() { setHTML('wls-body', xt.id && xt.pv ? xtPreviewHtml() : xtListHtml()); paintIcons(); }
+  // Coach: buka dari Atur program (memberId) atau tanpa klien (hanya lihat / salin).
+  window.xtOpen = function (memberId) {
+    xt.member = memberId ? String(memberId) : ''; xt.id = ''; xt.pv = null;
+    const g = memberId && pgAdminGen[memberId];
+    xt.level = g && g.profile && g.profile.level ? (g.light ? 'pemula-banget' : g.profile.level) : '';
+    window.closeModal();
+    setTimeout(function () {
+      wlSheet(window.xtLabel(), '<p class="li-sub">Memuat…</p>');
+      xtLoad().then(function (d) { if (!xt.equip) xt.equip = d.equip; xtRender(); }).catch(function (e) { setHTML('wls-body', '<p class="li-sub">' + h(waitErr(e)) + '</p>'); });
+    }, 120);
+  };
+  window.xtFilter = function (lv) { xt.level = lv; xtRender(); };
+  window.xtEquip = function (eq) { xt.equip = eq; xtRender(); };
+  window.xtBack = function () { xt.id = ''; xt.pv = null; xtRender(); };
+  window.xtPreview = function (id) {
+    xt.id = id; xt.pv = null;
+    setHTML('wls-body', '<p class="li-sub">Menyusun pratinjau…</p>');
+    adminCall('getXnkTemplates', { id: id, equip: xt.equip }).then(function (d) { if (xt.id !== id) return; xt.pv = d.preview; xtRender(); })
+      .catch(function (e) { setHTML('wls-body', '<p class="li-sub">' + h(waitErr(e)) + '</p><button type="button" class="btn btn-ghost" onclick="window.xtBack()">Kembali</button>'); });
+  };
+  function xtPreviewHtml() {
+    const t = (xt.data.templates || []).find(function (x) { return x.id === xt.id; }) || {}, pv = xt.pv;
+    let html = '<button type="button" class="btn btn-ghost btn-sm" onclick="window.xtBack()">' + icon('chevron-left') + 'Semua template</button>' +
+      '<h3 class="li-title">' + h(t.title) + '</h3><p class="xt-meta">' + h(xtMeta(t)) + ' · ' + h(XT_EQ[pv.equip] || pv.equip) + '</p>';
+    if (t.check || (t.flags || []).indexOf('hamil') !== -1) html += '<div class="xt-warn" role="note">' + icon('alert-triangle') + '<span>Konsultasikan dengan dokter atau bidan sebelum mulai. Program ringan, tanpa berbaring telentang lama dan tanpa risiko jatuh.</span></div>';
+    if (t.note) html += '<p class="li-sub">' + h(t.note) + '</p>';
+    if (pv.light) html += '<p class="li-sub">' + icon('feather', 'class="ic-inline"') + ' Dosis ringan: sisakan 4+ repetisi.</p>';
+    html += '<div>' + pv.days.map(function (d, i) {
+      return '<div class="xt-day"><b>' + h(d.hari) + '</b> <span class="li-sub">· ±' + (pv.minutes[i] || 0) + ' mnt</span><ul>' + d.items.map(function (it) {
+        return '<li>' + h(exNm(it)) + ' <span class="li-sub">' + (it.jenis === 'waktu' ? Math.round((it.repMin || 0) / 60) + ' mnt' : it.set + '×' + it.repMin + '–' + it.repMax) + '</span></li>';
+      }).join('') + '</ul></div>';
+    }).join('') + '</div>';
+    const vol = pv.volume || {};
+    html += '<p class="group-label"><span>Set per otot per minggu</span></p><div class="xt-vol">' + Object.keys(vol).filter(function (m) { return vol[m] >= 1; }).sort(function (a, b) { return vol[b] - vol[a]; })
+      .map(function (m) { return '<span>' + h(EX_TGT_LBL[m] || m) + ' <b class="num">' + vol[m] + '</b></span>'; }).join('') + '</div>';
+    if ((pv.dropped || []).length) html += '<p class="li-sub">Tidak ada alat untuk: ' + h(pv.dropped.map(function (x) { return x.hari + ' ' + x.slot; }).join(', ')) + '. Program otomatis menambah set gerakan lain bila perlu.</p>';
+    if ((t.src || []).length) html += '<p class="xt-src">Sumber: ' + h(t.src.map(function (c) { return '[' + c + ']'; }).join(' ')) + ' · docs/gerakan/Sumber.md</p>';
+    html += '<div class="btn-row" style="margin-top:8px">';
+    if (!window.isCoachRole()) html += '<button type="button" class="btn btn-ghost" onclick="window.xtCopy()">' + icon('copy') + 'Salin ke template saya</button>';
+    if (xt.member) html += '<button type="button" class="btn btn-primary" onclick="window.xtApply()">' + icon('check') + 'Pakai untuk klien</button>';
+    return html + '</div>';
+  }
+  window.xtApply = function () {
+    const id = xt.member, tid = xt.id, eq = xt.equip, t = (xt.data.templates || []).find(function (x) { return x.id === tid; }) || {};
+    if (!id) return;
+    const has = progAdmin[id] && progAdmin[id].days && progAdmin[id].days.length;
+    const go = function () {
+      // Menunggu: server menyusun program dari alat dan level klien, lalu layar memakai jawabannya.
+      adminCall('applyXnkTemplate', id, tid, eq, { replace: true }).then(function (r) {
+        window.closeModal(); window.programSetAdmin(id, r);
+        showToast('Program diganti: ' + t.title + '.');
+      }).catch(function (e) { showToast(waitErr(e)); });
+    };
+    if (has) window.showConfirmModal('Program klien sekarang diganti ' + t.title + '. Program otomatis tidak menimpanya.', go, { title: 'Ganti program?', confirmText: 'Ganti', variant: 'danger' });
+    else go();
+  };
+  window.xtCopy = function () {
+    const tid = xt.id, eq = xt.equip;
+    adminCall('copyXnkTemplate', tid, eq, '').then(function (r) { progTplAt = 0; showToast('Disalin ke template: ' + (r && r.name || '') + '.'); }).catch(function (e) { showToast(waitErr(e)); });
+  };
+  // Pengaturan → Latihan & Alat: profil alat bawaan dan "tampil di Jelajahi" (pemilik). Langsung tersimpan.
+  window.xtSettingsLoad = function () {
+    const el = $('xt-set'); if (!el) return;
+    xtLoad().then(function (d) {
+      setHTML(el, '<div class="set-head"><h4 class="li-title">' + h(window.xtLabel()) + '</h4><span class="set-meta"><button type="button" class="cp-link" onclick="window.xtOpen(\'\')">Lihat ' + d.templates.length + icon('chevron-right') + '</button></span></div>' +
+        '<div class="set-line"><label for="xt-set-eq">Alat bawaan</label><select class="select" id="xt-set-eq" onchange="window.xtSettingsSave({equip:this.value})">' +
+        d.profiles.map(function (p) { return '<option value="' + p + '"' + (p === d.equip ? ' selected' : '') + '>' + h(XT_EQ[p] || p) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="set-line"><label for="xt-set-ex">Tampil di Jelajahi klien</label>' +
+        '<label class="toggle"><input type="checkbox" id="xt-set-ex" aria-label="Tampilkan Template di Jelajahi klien"' + (d.explore ? ' checked' : '') + ' onchange="window.xtSettingsSave({explore:this.checked})"><span></span></label></div>');
+      paintIcons();
+    }).catch(function (e) { setHTML(el, '<p class="li-sub">' + h(waitErr(e)) + '</p>'); });
+  };
+  window.xtSettingsSave = function (s) {
+    const d = xt.data, was = d ? { equip: d.equip, explore: d.explore } : null;
+    if (d) Object.assign(d, s);
+    optimistic({ q: { mode: 'admin', fn: 'saveXnkTemplateSettings', args: [s] }, ok: 'Tersimpan', label: window.xtLabel(),
+      then: function (r) { if (r && xt.data) { xt.data.equip = r.equip; xt.data.explore = r.explore; } },
+      undo: function () { if (xt.data && was) Object.assign(xt.data, was); window.xtSettingsLoad(); } });
+  };
+
+  // ── Tes level (T-2941b): push-up maks, duduk-berdiri 30 detik, plank, cek angkat (tidak di mode ringan) ──
+  const LVT_LIFTS = [['gym:lat-pulldown', 'Lat Pulldown (Cable)'], ['gym:db-bench-press', 'Bench Press (Dumbbell)'], ['gym:goblet-squat', 'Goblet Squat']];
+  const lvt = { member: '' };
+  function lvtHtml(light) {
+    const num = function (id, lbl, unit, max) { return '<div class="field"><label class="label" for="' + id + '">' + h(lbl) + '</label><input class="input" id="' + id + '" type="text" inputmode="decimal" maxlength="5" placeholder="' + h(unit) + '" autocomplete="off"' + (max ? ' data-max="' + max + '"' : '') + '></div>'; };
+    let html = '<p class="li-sub">Isi minimal dua tes. Hasilnya menentukan level latihan; coach bisa mengubahnya. Berhenti bila nyeri atau pusing.</p>' +
+      '<div class="lvt-item"><b>Push-up maksimal</b><p class="li-sub">Tanpa berhenti, badan lurus, dada hampir ke lantai.</p>' + num('lvt-pu', 'Jumlah', 'mis. 12') +
+      '<label class="row" style="gap:8px;min-height:44px"><input type="checkbox" id="lvt-pu-k"> Dengan lutut di lantai</label></div>' +
+      '<div class="lvt-item"><b>Duduk-berdiri 30 detik</b><p class="li-sub">Kursi tanpa sandaran tangan, tangan menyilang di dada, berdiri tegak tiap kali.</p>' + num('lvt-ks', 'Jumlah dalam 30 detik', 'mis. 15') + '</div>' +
+      '<div class="lvt-item"><b>Plank</b><p class="li-sub">Siku di bawah bahu, badan lurus. Berhenti saat pinggul turun.</p>' + num('lvt-pl', 'Detik', 'mis. 45') + '</div>';
+    if (!light) html += '<div class="lvt-item"><b>Cek angkat (opsional)</b><p class="li-sub">Beban yang bisa diangkat 3–8 kali dengan form rapi. Tidak dipakai sendirian.</p>' +
+      LVT_LIFTS.map(function (l, i) { return '<p class="li-sub" style="margin:8px 0 0"><b>' + h(l[1]) + '</b></p><div class="row-2">' + num('lvt-kg' + i, 'Beban (kg)', 'kg') + num('lvt-rp' + i, 'Repetisi', '3–8') + '</div>'; }).join('') + '</div>';
+    return html + '<p class="li-sub" id="lvt-err" role="alert"></p>';
+  }
+  function lvtCollect() {
+    const v = function (id) { const el = $(id); return el ? el.value.trim().replace(',', '.') : ''; };
+    return { pushupMax: v('lvt-pu'), pushupLutut: !!($('lvt-pu-k') && $('lvt-pu-k').checked), kursi30: v('lvt-ks'), plank: v('lvt-pl'),
+      angkat: LVT_LIFTS.map(function (l, i) { return { id: l[0], kg: v('lvt-kg' + i), rep: v('lvt-rp' + i) }; }).filter(function (a) { return a.kg && a.rep; }) };
+  }
+  function lvtResult(r) {
+    const msg = r.set ? 'Level: ' + (XT_LV[r.level] || r.level) + '.' : (r.note || 'Tersimpan.');
+    showToast(msg);
+  }
+  window.lvtOpen = function (memberId) {
+    lvt.member = memberId ? String(memberId) : '';
+    const g = lvt.member ? pgAdminGen[lvt.member] : window.myProgramGen;
+    window.closeModal();
+    setTimeout(function () {
+      wlSheet('Tes level', lvtHtml(!!(g && g.light)), '<button type="button" class="btn btn-primary btn-lg btn-block" id="lvt-go" onclick="window.lvtSave()">Simpan hasil</button>');
+    }, 120);
+  };
+  window.lvtSave = function () {
+    const data = lvtCollect(), err = $('lvt-err'), btn = $('lvt-go');
+    const n = ['pushupMax', 'kursi30', 'plank'].filter(function (k) { return data[k] !== ''; }).length;
+    if (n < 1 || n + (data.angkat.length ? 1 : 0) < 2) { err.textContent = 'Isi minimal dua tes (cek angkat tidak boleh sendirian).'; return; }
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan…'; }
+    const done = function () { if (btn) { btn.disabled = false; btn.textContent = 'Simpan hasil'; } };
+    // Menunggu: server menilai tes dan menyusun ulang program; layar memakai jawabannya.
+    if (lvt.member) {
+      const id = lvt.member;
+      adminCall('saveLevelTest', id, data).then(function (r) {
+        window.closeModal(); lvtResult(r);
+        return pgAdminFromWrite(id, r.preview).then(function (p) { window.programSetAdmin(id, p); });
+      }).catch(function (e) { err.textContent = waitErr(e); done(); });
+    } else {
+      memberCall('saveMyLevelTest', data).then(function (r) { window.closeModal(); lvtResult(r); pgApply(r); })
+        .catch(function (e) { err.textContent = waitErr(e); done(); });
+    }
+  };
+  // ── Fase AI Rilis 6 (T-2950…T-2954): tukar gerakan, seperti tukar menu di Gizi ──────────────────────────────
+  // Klien: ⇄ di detail rutinitas (seterusnya, ke server) dan "Ganti gerakan" di menu ⋯ kartu logger (hari ini saja di
+  // perangkat, atau seterusnya). Pilihan tanpa alasan sudah ikut program (program.swaps, jalan tanpa sinyal); alasan
+  // meminta 5 pilihan baru dari server. Coach: tukar klien di bagian Program (Kembalikan, Kunci gerakan ini).
+  const TK_REASONS = [['suka', 'Tidak suka'], ['sakit', 'Sakit / nyeri'], ['alat', 'Alat dipakai / tidak ada'], ['sulit', 'Terlalu sulit']];
+  const TK_REASON_LBL = { suka: 'tidak suka', sakit: 'sakit / nyeri', alat: 'alat dipakai / tidak ada', sulit: 'terlalu sulit' };
+  let tk = null;
+  function tkKey(it) { return it.exId ? 'ex:' + String(it.exId) : 'nm:' + String(it.gerakan || '').trim().toLowerCase(); }
+  function tkPre(it) {
+    const p = window.myProgram && window.myProgram.state === 'ok' ? window.myProgram.data : null;
+    return p && p.swaps && p.swaps.options ? p.swaps.options[tkKey(it)] || null : null;
+  }
+  // Gerakan berbasis waktu / jarak (kardio) tidak ditukar di sini.
+  window.tkCan = function (it) { return !!it && it.jenis !== 'waktu' && it.jenis !== 'jarak' && it.kind !== 'waktu' && it.kind !== 'jarak'; };
+  function tkItemOf() {
+    if (tk.kind === 'rt') { const d = rtFind(tk.src, tk.hari); return d ? d.items[tk.k] : null; }
+    return wl && wl.entries[tk.i] ? wl.entries[tk.i] : null;
+  }
+  function tkOwnDay(hari) { const p = rtData(); return !!(p && (p.own || []).some(d => d.hari === hari)); }
+  function tkOpen(o) {
+    tk = Object.assign({ reason: '', scope: 'tetap', opts: null, busy: false, err: '' }, o);
+    const it = tkItemOf(); if (!it) return;
+    tk.from = { exId: it.exId || '', gerakan: it.gerakan };
+    const pre = tkPre(it);
+    tk.pin = !!(pre && pre.pin) && !tk.ownDay;
+    tk.opts = pre ? pre.o : null;
+    wlSheet('Ganti gerakan', '<div class="stack" style="gap:14px" id="tk-body"></div>');
+    tkDraw();
+    if (!tk.opts && !tk.pin) tkFetch();
+  }
+  window.tkOpenRt = function (src, hari, k) { tkOpen({ kind: 'rt', src: src, hari: hari, k: k, ownDay: src === 'own' }); };
+  window.tkOpenWl = function (i) {
+    const e = wl && wl.entries[i]; if (!e) return;
+    if (e.sets.some(s => s.done)) { showToast('Sudah ada set selesai. Tambah gerakan lain lewat Tambah gerakan.'); return; }
+    // Seterusnya hanya untuk gerakan dari program / rutinitas hari ini; gerakan tambahan cukup diganti hari ini.
+    const keep = !!(wl.hari && e.plan);
+    tkOpen({ kind: 'wl', i: i, hari: wl.hari, keep: keep, ownDay: tkOwnDay(wl.hari), scope: keep ? 'tetap' : 'hari' });
+  };
+  function tkFetch() {
+    tk.busy = true; tk.err = ''; tkDraw();
+    const want = tk.reason;
+    memberCall('getMySwapOptions', tk.from, want).then(function (r) {
+      if (!tk || tk.reason !== want) return;
+      tk.busy = false; tk.opts = (r && r.options) || []; tkDraw();
+    }).catch(function (e) {
+      if (!tk || tk.reason !== want) return;
+      tk.busy = false;
+      const pre = tkPre(tk.from);
+      tk.opts = pre ? pre.o : (tk.opts || []);
+      tk.err = pre ? 'Belum tersambung: pilihan di bawah belum memakai alasan.' : waitErr(e);
+      tkDraw();
+    });
+  }
+  window.tkReason = function (k) {
+    if (!tk) return;
+    tk.reason = tk.reason === k ? '' : k;
+    if (tk.kind === 'wl' && tk.keep && tk.reason === 'alat') tk.scope = 'hari';   // alat yang dipakai orang lain biasanya hanya hari ini
+    if (!tk.reason) { const pre = tkPre(tk.from); if (pre) { tk.opts = pre.o; tk.err = ''; tkDraw(); return; } }
+    tkFetch();
+  };
+  window.tkScope = function (s) { if (!tk) return; tk.scope = s; tkDraw(); };
+  function tkOptHtml(o, n) {
+    const x = o.exId ? wkInfo(o.exId) : null;
+    const mus = (o.utama || []).slice(0, 2).join(' + ');
+    return '<button type="button" class="tk-opt" onclick="window.tkPick(' + n + ')">' + exThumb(o, 'wl-thumb', x) +
+      '<span class="tk-txt"><b>' + h(o.gerakan) + '</b><span class="tk-why">' + h(o.why || mus) + '</span></span>' +
+      (o.gym ? '<span class="pill">Ada di gym</span>' : '') + '</button>';
+  }
+  function tkDraw() {
+    const el = $('tk-body'); if (!el || !tk) return;
+    const it = tk.from;
+    let html = '<p class="li-sub">Ganti <b>' + h(exNm(it)) + '</b> dengan gerakan lain yang melatih otot yang sama.</p>';
+    if (tk.pin) {
+      setHTML(el, html + '<p role="note">' + icon('lock', 'class="ic-inline"') + ' Gerakan ini dikunci coach. Tanyakan ke coach untuk menggantinya.</p>');
+      return;
+    }
+    html += '<div class="tk-sec"><span class="label">Alasan (boleh dilewati)</span><div class="chips" role="radiogroup" aria-label="Alasan">' +
+      TK_REASONS.map(r => '<button type="button" role="radio" class="chip chip-lg' + (tk.reason === r[0] ? ' active' : '') + '" aria-checked="' + (tk.reason === r[0]) + '" onclick="window.tkReason(\'' + r[0] + '\')">' + r[1] + '</button>').join('') + '</div></div>';
+    if (tk.kind === 'wl' && tk.keep) {
+      html += '<div class="tk-sec"><span class="label">Berlaku</span><div class="chips" role="radiogroup" aria-label="Berlaku">' +
+        [['hari', 'Hari ini saja'], ['tetap', 'Seterusnya']].map(s => '<button type="button" role="radio" class="chip chip-lg' + (tk.scope === s[0] ? ' active' : '') + '" aria-checked="' + (tk.scope === s[0]) + '" onclick="window.tkScope(\'' + s[0] + '\')">' + s[1] + '</button>').join('') + '</div>' +
+        (tk.scope === 'tetap' && !tk.ownDay ? '<p class="li-sub">Program ikut berubah dan coach diberi tahu.</p>' : '') + '</div>';
+    }
+    if (tk.reason === 'sakit') html += '<p class="li-sub" role="note">' + icon('info', 'class="ic-inline"') + ' Pilihan di bawah tidak membebani sendi yang sama. Ceritakan juga ke coach.</p>';
+    if (tk.err) html += '<p class="li-sub" role="alert">' + h(tk.err) + '</p>';
+    if (tk.busy) html += '<div class="tk-list">' + [0, 1, 2].map(() => '<div class="skel" style="height:64px;border-radius:14px"></div>').join('') + '</div>';
+    else if (tk.opts && tk.opts.length) html += '<div class="tk-list">' + tk.opts.map(tkOptHtml).join('') + '</div>';
+    else if (tk.opts) html += '<p class="li-sub">Belum ada pengganti yang cocok. Tanyakan ke coach.</p>';
+    setHTML(el, html);
+  }
+  // Logger: ganti kartu gerakan di perangkat (set yang belum selesai tetap; beban dari catatan terakhir gerakan baru).
+  function tkReplaceEntry(i, o) {
+    const e = wl.entries[i]; if (!e) return false;
+    const x = o.exId ? wkInfo(o.exId) : null;
+    const key = wkKeyOf({ exId: o.exId || '', gerakan: o.gerakan });
+    if (wl.entries.some((y, j) => j !== i && y.key === key)) { showToast('Gerakan itu sudah ada di latihan ini.'); return false; }
+    e.tukar = { dari: e.gerakan, exId: e.exId || '' };
+    e.exId = o.exId || ''; e.gerakan = o.gerakan; e.key = key;
+    if (x) { e.bodyPart = x.b; e.target = x.t; } else { e.bodyPart = ''; e.target = (o.utama || [])[0] || ''; }
+    const last = wlRt.data && wlRt.data.last ? wlRt.data.last[key] : null;
+    e.last = last && last.tanggal !== wl.date ? last : null; e.sug = null;
+    e.sets = e.sets.map(function (s, j) {
+      const p = e.last && e.last.sets[j];
+      return Object.assign(s, { berat: p ? p.berat : '', done: false, rpe: '' }, p && p.rep !== '' && p.rep != null ? { rep: p.rep } : {});
+    });
+    wlChanged();
+    return true;
+  }
+  const TK_DONE = { coach: 'Gerakan ditukar. Coach diberi tahu.', auto: 'Gerakan ditukar. Program otomatis memakainya seterusnya.', own: 'Gerakan ditukar.' };
+  function tkSend(o, from, hari, own) {
+    return memberCall('swapMyExercise', { hari: hari, own: own }, from, { exId: o.exId, gerakan: o.gerakan }, tk ? tk.reason : '').then(function (r) {
+      rtSaved(r.program);
+      if (r.joint) showToast('Gerakan ditukar. Gerakan yang membebani ' + ({ lutut: 'lutut', 'punggung-bawah': 'punggung bawah', bahu: 'bahu' }[r.joint] || r.joint) + ' dilewati sampai coach membukanya.');
+      else showToast(TK_DONE[r.kind] || 'Gerakan ditukar.');
+      return r;
+    });
+  }
+  window.tkPick = function (n) {
+    if (!tk || !tk.opts || !tk.opts[n]) return;
+    const o = tk.opts[n], t = tk;
+    if (t.kind === 'wl') {
+      if (!tkReplaceEntry(t.i, o)) return;
+      window.closeModal();
+      if (t.keep && t.scope === 'tetap') {
+        tkSend(o, t.from, t.hari, t.ownDay).catch(function (e) { showToast('Hari ini sudah diganti. Seterusnya belum tersimpan: ' + waitErr(e)); });
+      } else showToast('Diganti untuk latihan hari ini.');
+      tk = null;
+      return;
+    }
+    // Detail rutinitas: menunggu jawaban server (pilihan diperiksa di sana), lalu detail dibuka lagi dengan gerakan baru.
+    t.busy = true; tkDraw();
+    tkSend(o, t.from, t.hari, t.src === 'own').then(function () { tk = null; window.rtOpen(t.src, t.hari); })
+      .catch(function (e) { t.busy = false; t.err = waitErr(e); tkDraw(); });
+  };
+
+  // ── Coach: bagian Program di halaman klien ───────────────────────────────────
+  window.tkAdmin = window.tkAdmin || {};
+  window.tkAdminHtml = function (memberId) {
+    const sw = window.tkAdmin[String(memberId)];
+    if (!sw || sw.error) return '';
+    const act = (sw.list || []).filter(x => x.status === 'aktif');
+    if (!act.length && !(sw.pinned || []).length) return '';
+    const id = h(memberId);
+    let html = '<div class="card tk-admin"><p class="li-title">' + icon('repeat', 'class="ic-inline"') + ' Tukar dari klien</p>';
+    html += act.slice(0, 6).map(x => '<button type="button" class="tk-row" onclick="window.tkAdminRow(\'' + id + '\',\'' + h(x.id) + '\')">' +
+      '<span class="tk-txt"><b>' + h(x.from.gerakan) + ' → ' + h(x.to.gerakan) + '</b><span class="li-sub">' +
+      [pgLabel(x.at), x.hari, x.kind === 'auto' ? 'program otomatis' : '', TK_REASON_LBL[x.reason] || ''].filter(Boolean).map(h).join(' · ') + '</span></span>' + icon('chevron-right') + '</button>').join('');
+    if ((sw.pinned || []).length) html += '<button type="button" class="tk-row" onclick="window.tkAdminPins(\'' + id + '\')"><span class="tk-txt"><b>' + sw.pinned.length + ' gerakan dikunci</b><span class="li-sub">Klien tidak bisa menukarnya</span></span>' + icon('chevron-right') + '</button>';
+    return html + '</div>';
+  };
+  function tkAdminSet(id, sw, program) {
+    window.tkAdmin[id] = sw; window.ccPatch(id, { swaps: sw });
+    if (program && !program.error) window.programSetAdmin(id, program); else renderProgramAdmin(id);
+  }
+  window.tkAdminRow = function (memberId, swapId) {
+    const id = String(memberId), sw = window.tkAdmin[id], x = sw && (sw.list || []).find(r => r.id === swapId);
+    if (!x) return;
+    const pinned = (sw.pinned || []).indexOf(x.fromKey) !== -1;
+    const btn = (ic, label, sub, fn) => '<button type="button" class="wl-menu-btn" onclick="' + fn + '">' + icon(ic) + '<span><b>' + label + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span></button>';
+    wlSheet('Tukar dari klien', '<div class="stack" style="gap:12px"><p><b>' + h(x.from.gerakan) + '</b> → <b>' + h(x.to.gerakan) + '</b></p>' +
+      '<p class="li-sub">' + [pgLabel(x.at), x.hari, TK_REASON_LBL[x.reason] ? 'alasan: ' + TK_REASON_LBL[x.reason] : 'tanpa alasan'].filter(Boolean).map(h).join(' · ') + '</p>' +
+      (x.reason === 'sakit' ? '<p class="li-sub" role="note">' + icon('alert-triangle', 'class="ic-inline"') + ' Sendinya masuk Pantangan gerakan. Lepas di Atur program bila sudah aman.</p>' : '') +
+      '<div class="stack" style="gap:4px">' +
+      btn('undo-2', 'Kembalikan', 'Gerakan asal kembali ke program', "window.tkUndo('" + h(id) + "','" + h(x.id) + "')") +
+      btn(pinned ? 'lock-open' : 'lock', pinned ? 'Buka kunci gerakan ini' : 'Kunci gerakan ini', 'Klien ' + (pinned ? 'bisa' : 'tidak bisa') + ' menukar ' + h(x.from.gerakan), "window.tkPin('" + h(id) + "','" + h(x.fromKey) + "'," + !pinned + ")") +
+      '</div></div>');
+  };
+  window.tkAdminPins = function (memberId) {
+    const id = String(memberId), sw = window.tkAdmin[id]; if (!sw) return;
+    const name = k => { const r = (sw.list || []).find(x => x.fromKey === k); return r ? r.from.gerakan : k.replace(/^(ex|nm):/, ''); };
+    wlSheet('Gerakan dikunci', '<div class="stack" style="gap:4px">' + (sw.pinned || []).map(k => '<button type="button" class="wl-menu-btn" onclick="window.tkPin(\'' + h(id) + '\',\'' + h(k) + '\',false)">' + icon('lock-open') + '<span><b>' + h(name(k)) + '</b><small>Ketuk untuk membuka kunci</small></span></button>').join('') + '</div>');
+  };
+  window.tkUndo = function (memberId, swapId) {
+    window.closeModal();
+    adminCall('undoClientSwap', memberId, swapId).then(function (r) { tkAdminSet(String(memberId), r.swaps, r.program); showToast('Gerakan dikembalikan.'); })
+      .catch(function (e) { showToast(waitErr(e, 'Gagal: ')); });
+  };
+  window.tkPin = function (memberId, key, on) {
+    const id = String(memberId), prev = window.tkAdmin[id];
+    if (!prev) return;
+    const next = Object.assign({}, prev, { pinned: (prev.pinned || []).filter(k => k !== key).concat(on ? [key] : []) });
+    tkAdminSet(id, next);
+    optimistic({ q: { mode: 'admin', fn: 'setExerciseSwapLock', args: [id, key, !!on] }, sheet: true, label: 'Kunci gerakan', ok: on ? 'Gerakan dikunci.' : 'Kunci dibuka.',
+      then: function (r) { if (r && r.swaps) tkAdminSet(id, r.swaps); }, undo: function () { tkAdminSet(id, prev); } });
+  };
 })();
 </script>

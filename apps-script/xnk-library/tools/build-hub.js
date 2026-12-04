@@ -347,6 +347,10 @@ function libFiles() {
     if (!fs.existsSync(dir)) throw new Error('build-hub: folder pustaka ' + d + '/ tidak ada di checkout XNK.');
     for (const f of fs.readdirSync(dir)) if (/\.(json|md|txt)$/.test(f)) out['_lib/' + d + '/' + f] = fs.readFileSync(path.join(dir, f));
   }
+  // Fase AI Rilis 2a: video + poster gerakan milik kita (exercises/media/<kunci>.mp4|jpg); aplikasi menghitung alamatnya dari
+  // alamat pustaka, jadi di hub otomatis /_lib/exercises/media/.
+  const media = path.join(REPO, 'exercises', 'media');
+  if (fs.existsSync(media)) for (const f of fs.readdirSync(media)) if (/^[A-Za-z0-9]+\.(mp4|jpg)$/.test(f)) out['_lib/exercises/media/' + f] = fs.readFileSync(path.join(media, f));
   return out;
 }
 

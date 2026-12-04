@@ -17,7 +17,7 @@ test('rule 5: every targeted muscle reaches the level\'s weekly lower bound, nev
       assert.ok(r.volume[m] >= 6 - 1e-9, `${m} ${r.volume[m]} < 6 (${hari}d ${durasi}m ${tujuan})`);
       assert.ok(r.volume[m] <= 8 + 1e-9, `${m} ${r.volume[m]} > 8`);
     }
-    assert.deepEqual(Object.keys(r.targets).sort(), ['glutes', 'lats', 'pectorals', 'quads', 'upper back'], 'targets = muscles with a main exercise at this level');
+    assert.deepEqual(Object.keys(r.targets).sort(), ['glutes', 'hamstrings', 'lats', 'pectorals', 'quads', 'upper back'], 'targets = muscles with a main exercise at this level');
   }
 });
 

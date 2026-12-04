@@ -184,6 +184,18 @@
   <div class="layer hide" id="sheet-layer">
     <div class="backdrop" onclick="window.closeModal()"></div>
 
+    <!-- Fase AH: fitur dikunci coach (portal klien) -->
+    <div class="sheet sm hide" id="sheet-lock" role="dialog" aria-modal="true" aria-labelledby="lk-title">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="lk-title">Fitur dikunci</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <div class="sheet-body stack" id="lk-body" style="padding-top:16px"></div>
+    </div>
+    <!-- Fase AH: terapkan kunci bawaan paket ke klien lama (pemilik) -->
+    <div class="sheet tall hide" id="sheet-lockapply" role="dialog" aria-modal="true" aria-labelledby="la-title">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="la-title">Terapkan kunci paket</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <div class="sheet-body stack" id="la-body"></div>
+    </div>
     <!-- Aksi cepat (+) admin -->
     <div class="sheet sm hide" id="sheet-quick-client" role="dialog" aria-modal="true" aria-labelledby="sheet-quick-client-title">
       <div class="sheet-handle"></div>
@@ -454,6 +466,7 @@
             </div>
           </div>
         </div>
+        <p class="hint hide" id="member-lock-note"></p>
         <div class="field"><label class="label" for="member-coach">Coach utama</label><select class="select" id="member-coach"></select></div>
         <div class="two">
           <div class="field"><label class="label" for="member-total-sessions">Total sesi</label><input class="input num" type="number" id="member-total-sessions" required value="10" min="1"></div>
@@ -995,6 +1008,10 @@
           <div class="pkg-benefit-add"><input class="input" type="text" id="pkg-benefit-input" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Ketik lalu Enter"><button type="button" class="btn btn-outline" onclick="window.pkgAddBenefit()">Tambah</button></div>
           <div class="pkg-benefits" id="pkg-benefits"></div><p class="hint err-msg" id="pkg-err-benefit" role="alert" style="display:block"></p></div>
         <div class="field"><label class="label" for="pkg-desc">Deskripsi</label><textarea class="textarea" id="pkg-desc" rows="3" maxlength="300" placeholder="Satu-dua kalimat tentang paket ini"></textarea></div>
+        <div class="field hide" id="pkg-lock-group"><label class="label">Fitur untuk klien baru</label>
+          <p class="li-sub" style="margin-bottom:8px">Hidup = klien baru paket ini memakai fitur itu. Klien lama tidak berubah.</p>
+          <div class="list" id="pkg-lock-list"></div>
+          <button type="button" class="btn btn-outline btn-block hide" id="pkg-lock-apply" style="margin-top:8px" onclick="window.lockApplyOpen()">Terapkan ke klien lama…</button></div>
         <div class="row-between"><div><p class="li-title">Tampil di halaman booking</p><p class="li-sub">Nonaktif = tersembunyi, klien lama tidak terpengaruh</p></div>
           <label class="toggle"><input type="checkbox" id="pkg-active" aria-label="Tampil di halaman booking"><span></span></label></div>
       </form>

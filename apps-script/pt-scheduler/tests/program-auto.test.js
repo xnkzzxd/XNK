@@ -21,7 +21,7 @@ test('client saves the profile → a program is written at once, marked auto, wi
   r = j(env.call('saveMyProgramProfile', mt, PROFILE));
   assert.equal(r.programGen.light, false);
   assert.equal(r.program.days[0].items[0].repMin, 8);
-  assert.ok(env.sheet('ProgramItems').rows.slice(1).every(x => x[21] === 'auto:1'));
+  assert.ok(env.sheet('ProgramItems').rows.slice(1).every(x => x[21] === 'auto:2'));
 });
 
 test('client never sees health answers or sets coach-only restrictions; level/goal validated', () => {
@@ -34,7 +34,10 @@ test('client never sees health answers or sets coach-only restrictions; level/go
   assert.equal(r.programGen.auto, true, 'auto cannot be switched through the profile call');
   assert.ok(r.program.days[0].items.some(i => /Leg Press|Squat/.test(i.gerakan)), 'client cannot add coach restrictions');
   env.now = Date.now() + 10000;
-  assert.throws(() => env.call('saveMyProgramProfile', mt, { hari: 6 }), /2, 3, atau 4/);
+  // Fase AI (Template.md §8): 5–6 days only from Menengah up; 7 is never valid.
+  assert.throws(() => env.call('saveMyProgramProfile', mt, { hari: 6 }), /Menengah ke atas/);
+  env.now += 10000;
+  assert.throws(() => env.call('saveMyProgramProfile', mt, { hari: 7 }), /2 sampai 6/);
   const admin = j(env.call('getProgramGenPreview', env.adminToken(), 'PT-A'));
   assert.deepEqual(admin.reasons, ['parq', 'cedera']);
 });

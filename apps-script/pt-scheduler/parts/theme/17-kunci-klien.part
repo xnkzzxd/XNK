@@ -1,0 +1,11 @@
+/* ── Fase AH: kunci fitur klien. Abu + gembok; merah (--danger) hanya untuk "Tidak termasuk" dan "Paket habis". ── */
+.is-locked { opacity: .55; }
+.tab.is-locked { position: relative; }
+.lk-badge { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 18px; }
+.lk-badge svg { width: 14px; height: 14px; }
+.tab .lk-badge { position: absolute; top: 8px; left: calc(50% + 2px); width: 15px; height: 15px; border-radius: 50%; background: var(--band); color: var(--on-band); }
+.tab .lk-badge svg { width: 10px; height: 10px; }
+.nav-item .lk-badge { margin-left: auto; }
+.px-tile .lk-badge { position: absolute; top: 12px; right: 12px; }
+.lk-omit { margin: 0; font-size: var(--fs-sm); font-weight: 700; color: var(--danger); }
+.lk-expired { border-color: var(--danger); margin-bottom: 12px; }

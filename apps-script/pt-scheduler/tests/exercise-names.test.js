@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { displayName, applyNames, shorten, DUPES } = require('../tools/exercise-names');
+const { displayName, applyNames, shorten, DUPES, build, pack } = require('../tools/exercise-names');
 
 const FILE = path.join(__dirname, '..', '..', '..', 'exercises', 'exercises.min.json');
 
@@ -35,9 +35,10 @@ test('T-1634: typos fixed, tail notes become " - note", body positions keep "On"
 test('common lifts have a plain name; a mismatched dataset GIF is replaced', () => {
   const d = JSON.parse(fs.readFileSync(FILE, 'utf8')), shown = d.items.filter(x => !x.h), names = new Set(shown.map(x => x.n));
   ['Lat Pulldown (Cable)', 'Lat Pulldown (Machine)', 'Shoulder Press (Dumbbell)', 'Shoulder Press (Machine)', 'Bench Press (Barbell)', 'Squat (Barbell)', 'Deadlift (Barbell)',
-    'Bicep Curl (Dumbbell)', 'Triceps Pushdown (Cable)', 'Chest Fly (Cable)', 'Crunch', 'Calf Raise', 'Kettlebell Swing', 'Push Up', 'Pull Up'].forEach(n => assert.ok(names.has(n), n));
+    'Bicep Curl (Dumbbell)', 'Triceps Pushdown', 'Chest Fly (Cable)', 'Crunch', 'Standing Calf Raise', 'Kettlebell Swing', 'Push Up', 'Pull Up'].forEach(n => assert.ok(names.has(n), n));
   const by = new Map(d.items.map(x => [x.id, x]));
-  assert.equal(by.get('2330').g, by.get('0198').g); assert.equal(by.get('0198').h, '2330');       // seated pulldown GIF
+  assert.equal(by.get('2330').g, by.get('0198').g); assert.equal(by.get('0198').h, '0150');       // seated pulldown GIF; Rilis 2a: both join Hevy's Lat Pulldown (Cable)
+  assert.equal(by.get('2330').h, '0150');
   assert.equal(by.get('0603').g, by.get('0869').g); assert.equal(by.get('0869').h, '0603');
 });
 
@@ -72,20 +73,25 @@ test('applyNames: keeps raw name in r, idempotent, numbers duplicates', () => {
   assert.deepEqual(applyNames(once).map(x => x.n), once.map(x => x.n));
 });
 
-test('shipped library: v2, every item named, unique names, raw kept, ≤ 80 chars, no mojibake', () => {
+test('shipped library: v5, every item named, unique names, raw kept, ≤ 80 chars, no mojibake', () => {
   const d = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-  assert.equal(d.v, 2);
+  assert.equal(d.v, 5);
   const shown = d.items.filter(x => !x.h), byId = new Map(d.items.map(x => [x.id, x]));
   assert.equal(new Set(shown.map(x => x.n.toLowerCase())).size, shown.length);
   // T-1635: no numbered leftovers (the three names where the number belongs to the exercise are allowed)
-  assert.deepEqual(shown.filter(x => / \d+( \(| - |$)/.test(x.n)).map(x => x.n).sort(), ['Figure 8 (Kettlebell)', 'Landmine 180 (Barbell)', 'Swing 360']);
+  assert.deepEqual(shown.filter(x => / \d+( \(| - |$)/.test(x.n)).map(x => x.n).sort(), ['Figure 8 (Kettlebell)', 'Landmine 180', 'Swing 360']);
   // hidden duplicates point at a shown exercise and carry its name
   d.items.filter(x => x.h).forEach(x => { const m = byId.get(x.h); assert.ok(m && !m.h, x.id); assert.equal(x.n, m.n, x.id); });
-  assert.deepEqual(d.items.filter(x => x.h).map(x => x.id).sort(), Object.keys(DUPES).sort());
+  // Rilis 2a: dataset duplicates plus old items whose name equals a Hevy title (tools/exercise-hevy.js).
+  // When Hevy uses the duplicate's media, the pair swaps: the Hevy item shows and the old main is hidden.
+  Object.keys(DUPES).forEach(id => assert.ok(byId.get(id).h || (byId.get(id).v && byId.get(DUPES[id]).h), id + ' stays a hidden duplicate'));
   d.items.forEach(x => {
     assert.ok(x.r && x.n && x.n.length <= 80, x.id);
     assert.ok(!/в/.test(x.n), x.id);
     assert.equal(x.n.charAt(0), x.n.charAt(0).toUpperCase(), x.id);
   });
-  assert.deepEqual(applyNames(d.items).map(x => x.n), d.items.map(x => x.n), 'file is up to date: run node tools/exercise-names.js');
+  // XNK items (x…, tools/exercise-extra.json) keep their written names; the dataset items follow applyNames.
+  const again = pack(build(JSON.parse(JSON.stringify(d))));
+  assert.deepEqual(again.items, d.items, 'file is up to date: run node tools/exercise-names.js');
+  assert.ok(d.items.filter(x => /^x\d/.test(x.id)).length >= 20);
 });

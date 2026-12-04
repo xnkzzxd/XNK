@@ -34,6 +34,8 @@ const EXPECTED = {
   'the page title is XNK Personal Training': 'nama usaha per spreadsheet',
   'doGet serves only real pages; unknown views fall back to Index': 'landing pemilik tidak ikut',
   'doGet sets the tab icon per site, and the landing draws the real X mark (no chevron)': 'ikon per spreadsheet',
+  // Fase AH: saklar kunci fitur klien mati bawaan di produksi, nyala bawaan di Library (TEXT_SWAPS di build-lib.js).
+  'bawaan kode: saklar utama mati di produksi (Library menggantinya jadi nyala)': 'saklar kunci klien nyala bawaan di Library',
   // getServerInfo di Library membawa sidik build (lib.commit) untuk hub; produksi lib = null (T-2220).
   'doPost gateway: an unknown function says so (code unknown_fn) without revealing more; getServerInfo is public and data-free (T-2220)': 'sidik build Library',
 };

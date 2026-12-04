@@ -263,6 +263,10 @@
   var dmy = function (d) { var p = wibDay(d).split('-'); return +p[2] + '/' + +p[1] + '/' + p[0]; };   // D/M/YYYY like the sheet
 
   props.ADMIN_PIN = DEMO_PIN;
+  // Fase AH: ?kunci menyalakan kunci fitur klien dengan contoh kunci (Sari tanpa Makan dan Latihan); ?habis = paket Sari sudah habis.
+  // Tanpa tanda ini demo tetap memakai semua fitur (saklar mengikuti bawaan kode).
+  var HABIS = /[?&]habis\b/.test(location.search), KUNCI = HABIS || /[?&]kunci\b/.test(location.search);
+  if (KUNCI) props.CLIENT_LOCK_ENABLED = 'true';
   var clients = [
     // id, name, phone, goal, package, total, used, key, joined (days ago)
     ['PT-1', 'Sari Wulandari', '6281200000001', 'Turun berat badan', 'P2', 12, 7, DEMO_KEY, 70],
@@ -272,14 +276,21 @@
     ['PT-5', 'Nadia Putri', '6281200000005', 'Postur & core', 'P3', 4, 1, '2'.repeat(32), 10],
     ['PT-6', 'Fajar Nugroho', '6281200000006', 'Turun berat badan', 'P2', 12, 4, '3'.repeat(32), 40]
   ];
+  if (HABIS) clients[0][6] = 12;
+  var lockCell = { 'PT-1': 'k1,makan,latihan', 'PT-3': 'k1,makan' };
   var pkgName = { P1: 'Regular 8', P2: 'Intensif 12', P3: 'Coba 4' };
   ss.seed('MemberData', [['ID', 'Nama', 'No WA', 'Tujuan (Goal)', 'Tanggal Gabung', 'Foto URL', 'Paket ID Aktif', 'Nama Paket Aktif', 'Total Sesi', 'Sesi Terpakai', 'Coach ID', 'Nama Coach', 'Tanggal Update Terakhir', 'Kunci Link']]
     .concat(clients.map(function (c) { return [c[0], c[1], c[2], c[3], dmy(-c[8]), '', c[4], pkgName[c[4]], c[5], c[6], 'C-1', 'Coach Demo', dmy(-1), c[7]]; })));
+  if (KUNCI) {   // kolom 49 "Fitur Terkunci" (klien lama = sel kosong)
+    var mdv = ss.getSheetByName('MemberData').getDataRange().getValues();
+    mdv.forEach(function (r, i) { while (r.length < 48) r.push(''); r[48] = i === 0 ? 'Fitur Terkunci' : (lockCell[r[0]] || ''); });
+    ss.seed('MemberData', mdv);
+  }
   ss.seed('PriceList', [
-    ['ID', 'Nama Paket', 'Kategori', 'Harga', 'Jumlah Sesi', 'Durasi', 'Deskripsi', 'Benefit', 'Status Aktif'],
-    ['P1', 'Regular 8', 'regular', 1200000, 8, '1 Bulan', '8 sesi privat dalam sebulan.', 'Program latihan,Cek progres', true],
-    ['P2', 'Intensif 12', 'premium', 1650000, 12, '1 Bulan', '12 sesi privat + panduan gizi.', 'Program latihan,Panduan gizi,Cek progres', true],
-    ['P3', 'Coba 4', 'regular', 650000, 4, '2 Minggu', 'Paket coba untuk pemula.', 'Program latihan', true]
+    ['ID', 'Nama Paket', 'Kategori', 'Harga', 'Jumlah Sesi', 'Durasi', 'Deskripsi', 'Benefit', 'Status Aktif'].concat(KUNCI ? ['Urutan', 'Tipe', 'Kapasitas', 'Jadwal Kelas', 'Kelas Privat', 'Fitur Terkunci'] : []),
+    ['P1', 'Regular 8', 'regular', 1200000, 8, '1 Bulan', '8 sesi privat dalam sebulan.', 'Program latihan,Cek progres', true].concat(KUNCI ? [1, '', '', '', '', 'makan'] : []),
+    ['P2', 'Intensif 12', 'premium', 1650000, 12, '1 Bulan', '12 sesi privat + panduan gizi.', 'Program latihan,Panduan gizi,Cek progres', true].concat(KUNCI ? [1, '', '', '', '', ''] : []),
+    ['P3', 'Coba 4', 'regular', 650000, 4, '2 Minggu', 'Paket coba untuk pemula.', 'Program latihan', true].concat(KUNCI ? [2, '', '', '', '', 'makan,latihan,progres'] : [])
   ]);
   ss.seed('Coaches', [['ID', 'Nama Coach', 'No WA', 'Spesialisasi', 'Foto URL', 'Bio', 'Pengalaman'],
     ['C-1', 'Coach Demo', '6281200009999', 'Strength & fat loss', '', 'Coach contoh untuk demo XNK.', '5 Tahun']]);
@@ -296,13 +307,13 @@
     for (var k = c[6]; k >= 1; k--) past[c[0]].push(addS(c, -k * 3 - (i % 2), 7 + (i % 4) * 3, 'completed'));
   });
   addS(clients[1], 0, 7, 'completed', 'Upper body');
-  addS(clients[0], 0, 17, 'read', 'Lower body + cardio');
+  if (!HABIS) addS(clients[0], 0, 17, 'read', 'Lower body + cardio');
   addS(clients[2], 0, 19, 'unread');
-  addS(clients[0], 2, 17, 'read');
+  if (!HABIS) addS(clients[0], 2, 17, 'read');
   addS(clients[1], 1, 7, 'read');
   addS(clients[5], 1, 18, 'unread');
   addS(clients[4], 3, 9, 'read');
-  addS(clients[0], 5, 17, 'read');
+  if (!HABIS) addS(clients[0], 5, 17, 'read');
   ss.seed('Schedules', sched);
   ss.seed('Members', [['ID Transaksi', 'ID Member', 'Tanggal', 'Jenis', 'Paket ID', 'Nama Paket', 'Jumlah Sesi', 'Coach ID', 'Nama Coach', 'Catatan', 'Harga']]
     .concat(clients.map(function (c, i) { return ['T' + (i + 1), c[0], dmy(-Math.min(c[8], 25 - i * 3)), i % 2 ? 'Perpanjang' : 'Baru', c[4], pkgName[c[4]], c[5], 'C-1', 'Coach Demo', '', { P1: 1200000, P2: 1650000, P3: 650000 }[c[4]]]; })));
