@@ -1485,6 +1485,15 @@
   function markCustom() { if (P.preset !== 'kustom') P.preset = 'kustom'; }
 
   window.shareEnabled = function () { return window.shareOn !== false; };
+  // Sinkron (T-3004): latihan disimpan / diubah / dihapus → angka periode lama dibuang dan kartu yang terbuka digambar ulang dari
+  // data terbaru (4 set diubah jadi 2 = kartu menampilkan 2). who = memberId (panel) atau '' (klien sendiri).
+  window.shareDataChanged = function (who) {
+    const sh = $('sheet-share');
+    if (!st.src || !sh || sh.classList.contains('hide') || String(st.src.who || '') !== String(who || '')) return;
+    if (st.src.reload) { const n = st.src.reload(); ['workout', 'share', 'progress', 'nutrition'].forEach(function (k) { st.src[k] = n[k]; }); }
+    st.per = {}; st.blob = null;
+    rebuild(); renderControls(); refresh(); loadPeriod();
+  };
   window.shareOpen = function (kind, src, o) {
     src = src || {}; o = o || {};
     P = loadPrefs(); T = L[P.lang] || L.en;

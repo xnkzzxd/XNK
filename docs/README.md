@@ -3,7 +3,7 @@
 One line per phase: letter, topic, folder, task range, status. Status: **built** · **pending** (paused by the owner) · **redo** (plan being rewritten in another session) · **backlog** (not built, not scheduled).
 Task status in every `TODO.md`: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` deferred or dropped by the owner.
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, voice, content pillars, visual rules): [brand/](brand/README.md).
-Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AJ**; the next free range is **T-3000**.
+Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AK**; the next free range is **T-3100**.
 
 | Phase | Topic | Folder | Tasks | Status |
 | --- | --- | --- | --- | --- |
@@ -34,6 +34,7 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | AG | Coach posters 9:16 / 4:5: promo, free slots, profile, testimonial, coaching results, client story; XNK Coach poster for the owner | [poster/](poster/) | T-2700+ | built (2026-11-28, approved by the owner) |
 | AH | Feature lock for clients: package preset + per-client switches, expired lock at 0 sessions, master switch (off on xnk.my.id, on for hub coaches) | [lock/](lock/) | T-2800+ | built (2026-12-01, owner-approved screenshots; off on xnk.my.id until the owner turns it on, on by default in the Library) |
 | AI | Evidence-based exercise library: sourced muscles for every exercise, own names get muscles, 4 levels + entry test, ~30 built-in templates (4 equipment setups), exercise swaps; Hevy-based library v5 with our own videos | [gerakan/](gerakan/) | T-2900+ | built 2026-12-04 |
+| AJ | Workout sync coach ↔ client: read-only workout view, session shows the logged workout instead of "Catat latihan", latest save wins, 60 s version check, share card follows edits | [sinkron/](sinkron/TODO.md) | T-3000+ | built (2026-12-05) |
 | — | Reminder texts: tone rules and sources of the science tips | [reminder/Sumber.md](reminder/Sumber.md) | — | built (2026-11) |
 
 Notes

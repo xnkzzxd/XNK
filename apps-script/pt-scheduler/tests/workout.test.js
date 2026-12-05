@@ -59,14 +59,17 @@ test('member save: token decides the client, isolation, back-date limit, throttl
   assert.equal(env.fetches.length, 0);
 });
 
-test('member save keeps an admin row for the same exercise; admin sees both', () => {
+test('latest save wins: a member edit of a coach-logged exercise replaces its sets (T-3002)', () => {
   const env = seededEnv();
   const t = env.adminToken(), a = env.memberToken(KEY_A);
   const today = env.call('_todayWib_');
-  env.call('saveWorkoutLog', t, 'PT-A', today, '', [bench([set(60, 10)])]);
-  env.call('logMyWorkout', a, today, [bench([set(30, 12)])]);
+  env.call('saveWorkoutLog', t, 'PT-A', today, '', [bench([set(60, 10), set(60, 10), set(60, 10), set(60, 10)])]);
+  env.call('logMyWorkout', a, today, [bench([set(60, 10), set(60, 10)])]);
   const rows = env.sheet('WorkoutLog').rows.slice(1);
-  assert.deepEqual(rows.map(x => x[17]).sort(), ['admin', 'klien']);
+  assert.equal(rows.length, 2, '4 coach sets edited to 2 = 2, not 6');
+  assert.deepEqual(rows.map(x => x[17]), ['klien', 'klien']);
+  const day = env.call('getWorkoutLog', t, 'PT-A').days[0];
+  assert.equal(day.items[0].sets.length, 2);
 });
 
 test('member sets that cover the planned sets tick the program item for today (add only)', () => {

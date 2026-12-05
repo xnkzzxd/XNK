@@ -21,6 +21,7 @@ const COACH_FNS = {
   getAdminMore: ['x', 'x', 'x'],
   getClientBundle: ['m'],
   getSessionBriefing: ['s'],
+  getMemberDataVer: ['m'],   // T-3000: cek versi data klien (sinkron)
   getSessionNote: ['s'],
   saveSessionNote: ['s', 'x'],
   completeSession: ['s', 'x'],

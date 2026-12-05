@@ -228,6 +228,9 @@
     if (src.workout && src.workout.error) src.workout = null;
     if (src.share && src.share.error) src.share = null;
     src.loadPeriod = shareLoader(admin ? String(admin) : '');
+    // Sinkron (T-3004): editor kartu yang terbuka bisa mengambil data terbaru sesudah latihan diubah / dihapus.
+    src.who = admin ? String(admin) : '';
+    src.reload = function () { return shareSrcFor(admin, extra); };
     return Object.assign(src, extra || {});
   }
   window.shareSrcFor = shareSrcFor;
@@ -362,7 +365,6 @@
     const pend = wlQueue().filter(wlCanSend).filter(q => scope === 'adm' ? q.mode === 'admin' && String(q.memberId) === String(memberId) : q.mode === 'client');
     if (!days.length && !pend.length) return '';
     const ses = {}; ((w && w.sessions) || []).forEach(x => { ses[x.tanggal] = x; });
-    const min = wkAddDays(wkToday(), scope === 'adm' ? -90 : -7);
     const pendHtml = pend.map(function (q) {
       const sets = q.entries.reduce((n, e) => n + e.sets.length, 0);
       return '<div class="wl-hist-row"><span class="grow" style="min-width:0"><b class="truncate" style="display:block">' + h(pgLabel(q.date)) + ' · ' + h(q.hari || 'Latihan bebas') + '</b><span class="li-sub truncate" style="display:block">' + h(q.entries.length + ' gerakan · ' + sets + ' set') + '</span></span>' +
@@ -374,7 +376,7 @@
       const meta = [d.items.length + ' gerakan', sets + ' set'];
       if (x.durasi) meta.push(Math.round(x.durasi / 60) + ' mnt');
       return '<div class="wl-hist-row"><span class="grow" style="min-width:0"><b class="truncate" style="display:block">' + h(pgLabel(d.tanggal)) + ' · ' + h(hr) + (x.rasa ? ' ' + WL_FACES[x.rasa - 1][0] : '') + '</b><span class="li-sub truncate" style="display:block">' + h(meta.join(' · ')) + (x.catatan ? ' · ' + h(x.catatan) : '') + '</span></span>' +
-        (d.tanggal >= min ? '<button type="button" class="btn btn-ghost btn-sm" onclick="window.workoutEditDay(\'' + (scope === 'adm' ? 'admin' : 'client') + '\',\'' + h(memberId || '') + '\',\'' + h(d.tanggal) + '\')" aria-label="Ubah latihan ' + h(pgLabel(d.tanggal)) + '">' + icon('pencil') + 'Ubah</button>' : '') +
+        '<button type="button" class="btn btn-ghost btn-sm" onclick="window.wkDayOpen(\'' + (scope === 'adm' ? 'admin' : 'client') + '\',\'' + h(memberId || '') + '\',\'' + h(d.tanggal) + '\')" aria-label="Detail latihan ' + h(pgLabel(d.tanggal)) + '">' + icon('eye') + 'Detail</button>' +   // Sinkron: lihat dulu, Edit di dalamnya
         (scope === 'adm' ? '<button type="button" class="icon-btn plain" onclick="window.wkDeleteDay(\'' + h(memberId || '') + '\',\'' + h(d.tanggal) + '\')" aria-label="Hapus latihan ' + h(pgLabel(d.tanggal)) + '">' + icon('trash-2') + '</button>' : '') + '</div>';   // Fase AD3
     }).join('') + '</div></div>';
   }
@@ -911,6 +913,7 @@
   window.loadSessionBriefing = function (scheduleId) {
     const local = briefingLocal(scheduleId);
     (local ? Promise.resolve(local) : adminCall('getSessionBriefing', scheduleId)).then(function (b) {
+      if (window.sessWorkoutFromBriefing) window.sessWorkoutFromBriefing(scheduleId, b);   // Sinkron (T-3001): blok Latihan
       const el = $('detail-briefing');
       if (!el || !(b.flag || b.notes || b.goal || b.lastTest || b.healthPending || b.lastNote)) return;
       el.innerHTML = '<div class="card-flat stack" style="gap:4px"><p class="eyebrow">Briefing</p>' +

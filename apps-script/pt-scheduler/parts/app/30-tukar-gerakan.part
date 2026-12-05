@@ -183,5 +183,3 @@
     optimistic({ q: { mode: 'admin', fn: 'setExerciseSwapLock', args: [id, key, !!on] }, sheet: true, label: 'Kunci gerakan', ok: on ? 'Gerakan dikunci.' : 'Kunci dibuka.',
       then: function (r) { if (r && r.swaps) tkAdminSet(id, r.swaps); }, undo: function () { tkAdminSet(id, prev); } });
   };
-})();
-</script>

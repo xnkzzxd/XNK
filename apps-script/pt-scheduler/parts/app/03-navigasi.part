@@ -773,7 +773,7 @@
     if (m.classGroup !== undefined && !moreBad(m.classGroup)) window.myGroup = m.classGroup || null;
     if (m.meal !== undefined && !moreBad(m.meal)) window.myMeal = { state: 'ok', data: m.meal || { core: false }, day: todayKey() };
     else if (m.meal && !window.myMeal) window.myMeal = { state: 'error', error: moreErr(m.meal) };
-    if (m.workout && !moreBad(m.workout)) window.myWorkout = { state: 'ok', data: m.workout };
+    if (m.workout && !moreBad(m.workout)) { window.myWorkout = { state: 'ok', data: m.workout }; if (!fromCache && window.wkChanged) window.wkChanged(''); }
     if (m.program && !moreBad(m.program)) window.myProgram = { state: 'ok', data: m.program };
     else if (m.program && !window.myProgram) window.myProgram = { state: 'error', error: moreErr(m.program) };
     if (Array.isArray(m.content)) window.myContent = { state: 'ok', list: m.content, at: Date.now() };
@@ -825,6 +825,24 @@
       if (!moreUpToDate(b)) window.refreshPortalMore(true);
     }).catch(function () { window.refreshPortalMore(true); });
   });
+  // Sinkron (T-3003, pemilik 2026-12-05): latihan yang disimpan coach muncul tanpa membuka ulang. Saat portal tampil, tanya
+  // versi data tiap 60 detik dan saat kembali ke aplikasi (tanpa syarat 2 menit); getPortalMore hanya bila versi / hari berubah.
+  const PV_EVERY = 60000, PV_GAP = 15000;
+  const pver = { at: Date.now(), busy: false };   // saat dibuka, getPortalBootstrap.moreVer sudah memeriksa versi
+  function portalVerCheck(force) {
+    if (!window.isPublicView || !window.publicLoggedMember || !_lsGet(MEMBER_TOKEN_KEY) || document.visibilityState !== 'visible') return;
+    if (navigator.onLine === false || pver.busy || portalMoreInflight || window.wqBusy() || (force !== true && Date.now() - pver.at < PV_GAP)) return;
+    pver.at = Date.now(); pver.busy = true;
+    memberCall('getMyDataVer').then(function (r) {
+      const m = portalMoreRaw;
+      if (r && r.ver && (!m || m.ver !== r.ver || m.day !== r.day)) return window.refreshPortalMore(true);
+    }).catch(function () {}).then(function () { pver.busy = false; });
+  }
+  window.portalVerCheck = portalVerCheck;
+  setInterval(function () { portalVerCheck(); }, PV_EVERY);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') portalVerCheck(); });
+  window.addEventListener('focus', function () { portalVerCheck(); });
+  window.addEventListener('pageshow', function () { portalVerCheck(); });
 
   // Jadwalku + jam kosong dari getPortalBootstrap (jadwal klien lain tidak pernah dikirim ke browser).
   // snap (window.wqSnap() saat diminta): booking / reschedule berjalan sejak itu = jadwalku di layar lebih baru; pertahankan dan ambil lagi nanti.

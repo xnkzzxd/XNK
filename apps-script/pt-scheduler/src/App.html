@@ -2960,7 +2960,7 @@
     if (m.classGroup !== undefined && !moreBad(m.classGroup)) window.myGroup = m.classGroup || null;
     if (m.meal !== undefined && !moreBad(m.meal)) window.myMeal = { state: 'ok', data: m.meal || { core: false }, day: todayKey() };
     else if (m.meal && !window.myMeal) window.myMeal = { state: 'error', error: moreErr(m.meal) };
-    if (m.workout && !moreBad(m.workout)) window.myWorkout = { state: 'ok', data: m.workout };
+    if (m.workout && !moreBad(m.workout)) { window.myWorkout = { state: 'ok', data: m.workout }; if (!fromCache && window.wkChanged) window.wkChanged(''); }
     if (m.program && !moreBad(m.program)) window.myProgram = { state: 'ok', data: m.program };
     else if (m.program && !window.myProgram) window.myProgram = { state: 'error', error: moreErr(m.program) };
     if (Array.isArray(m.content)) window.myContent = { state: 'ok', list: m.content, at: Date.now() };
@@ -3012,6 +3012,24 @@
       if (!moreUpToDate(b)) window.refreshPortalMore(true);
     }).catch(function () { window.refreshPortalMore(true); });
   });
+  // Sinkron (T-3003, pemilik 2026-12-05): latihan yang disimpan coach muncul tanpa membuka ulang. Saat portal tampil, tanya
+  // versi data tiap 60 detik dan saat kembali ke aplikasi (tanpa syarat 2 menit); getPortalMore hanya bila versi / hari berubah.
+  const PV_EVERY = 60000, PV_GAP = 15000;
+  const pver = { at: Date.now(), busy: false };   // saat dibuka, getPortalBootstrap.moreVer sudah memeriksa versi
+  function portalVerCheck(force) {
+    if (!window.isPublicView || !window.publicLoggedMember || !_lsGet(MEMBER_TOKEN_KEY) || document.visibilityState !== 'visible') return;
+    if (navigator.onLine === false || pver.busy || portalMoreInflight || window.wqBusy() || (force !== true && Date.now() - pver.at < PV_GAP)) return;
+    pver.at = Date.now(); pver.busy = true;
+    memberCall('getMyDataVer').then(function (r) {
+      const m = portalMoreRaw;
+      if (r && r.ver && (!m || m.ver !== r.ver || m.day !== r.day)) return window.refreshPortalMore(true);
+    }).catch(function () {}).then(function () { pver.busy = false; });
+  }
+  window.portalVerCheck = portalVerCheck;
+  setInterval(function () { portalVerCheck(); }, PV_EVERY);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') portalVerCheck(); });
+  window.addEventListener('focus', function () { portalVerCheck(); });
+  window.addEventListener('pageshow', function () { portalVerCheck(); });
 
   // Jadwalku + jam kosong dari getPortalBootstrap (jadwal klien lain tidak pernah dikirim ke browser).
   // snap (window.wqSnap() saat diminta): booking / reschedule berjalan sejak itu = jadwalku di layar lebih baru; pertahankan dan ambil lagi nanti.
@@ -3786,9 +3804,10 @@
     if (!window.isSoloCoach()) body += '<div class="field"><label class="label" for="detail-assign-coach">Coach</label><div class="row"><select class="select grow" id="detail-assign-coach">' + coachOpts + '</select>' +
       '<button type="button" class="btn btn-secondary" id="btn-save-coach" onclick="window.saveCoachAssignment()">Simpan</button></div></div>';
 
+    // Sinkron (T-3001): blok Latihan — sudah dicatat = ringkasan + Detail latihan; selesai tanpa catatan = Catat latihan.
+    if (member && !isAvailable(s)) body += '<div id="detail-workout" data-sid="' + h(s.id) + '">' + window.sessWorkoutHtml(s) + '</div>';
     body += '<div class="stack" style="gap:8px" id="detail-complete-container">';
     if (isDone(s)) body += '<button type="button" class="btn btn-secondary btn-lg btn-block" onclick="window.openSessionNote(\'' + h(s.id) + '\')">' + icon('notebook-pen') + 'Catatan sesi &amp; kirim WA</button>';
-    if (member && !isAvailable(s)) body += '<button type="button" class="btn btn-outline btn-lg btn-block" onclick="window.workoutOpenAdmin(\'' + h(member.id) + '\',\'' + h(s.id) + '\',\'' + h(s.start) + '\')">' + icon('dumbbell') + 'Catat latihan</button>';
     if (!isDone(s) && !isAvailable(s)) body += '<button type="button" class="btn btn-primary btn-lg btn-block" id="btn-complete-session" onclick="window.markSessionCompleted()">' + icon('check-circle-2') + 'Tandai selesai & potong 1 sesi</button>';
     body += '<div class="btn-row">' +
       (!isDone(s) ? '<button type="button" class="btn btn-outline" onclick="window.openEditScheduleDetailModal()">' + icon('calendar-clock') + 'Ubah jadwal</button>' : '') +
@@ -5134,6 +5153,7 @@
       window.programSetAdmin(key, bad(b.program) ? { error: msg(b.program) } : b.program);
       window.nutSet(key, bad(b.nutrition) ? Object.assign({ error: msg(b.nutrition) }) : Object.assign({}, b.nutrition, { foodLog: bad(b.foodLog) ? null : b.foodLog }));
       if (!bad(b.workout)) window.wkSetAdmin(key, b.workout);
+      else if (window.wkSetErr) window.wkSetErr(key, msg(b.workout));   // Sinkron: riwayat latihan menampilkan "belum termuat", bukan kosong
       shareAdmin[key] = bad(b.share) ? null : b.share;
       if (!bad(b.holds) && Array.isArray(b.holds)) {   // Fase AD1: riwayat cuti (dengan catatan; admin saja)
         window.holdHist[key] = b.holds;
@@ -5190,6 +5210,7 @@
       window.careSet(key, { error: m });
       window.programSetAdmin(key, { error: m });
       window.nutSet(key, { error: m });
+      if (window.wkSetErr) window.wkSetErr(key, m);
     }).then(function () { delete cc.inflight[key]; });
     cc.inflight[key] = p;
     return p;
@@ -7728,6 +7749,9 @@
     if (src.workout && src.workout.error) src.workout = null;
     if (src.share && src.share.error) src.share = null;
     src.loadPeriod = shareLoader(admin ? String(admin) : '');
+    // Sinkron (T-3004): editor kartu yang terbuka bisa mengambil data terbaru sesudah latihan diubah / dihapus.
+    src.who = admin ? String(admin) : '';
+    src.reload = function () { return shareSrcFor(admin, extra); };
     return Object.assign(src, extra || {});
   }
   window.shareSrcFor = shareSrcFor;
@@ -7862,7 +7886,6 @@
     const pend = wlQueue().filter(wlCanSend).filter(q => scope === 'adm' ? q.mode === 'admin' && String(q.memberId) === String(memberId) : q.mode === 'client');
     if (!days.length && !pend.length) return '';
     const ses = {}; ((w && w.sessions) || []).forEach(x => { ses[x.tanggal] = x; });
-    const min = wkAddDays(wkToday(), scope === 'adm' ? -90 : -7);
     const pendHtml = pend.map(function (q) {
       const sets = q.entries.reduce((n, e) => n + e.sets.length, 0);
       return '<div class="wl-hist-row"><span class="grow" style="min-width:0"><b class="truncate" style="display:block">' + h(pgLabel(q.date)) + ' · ' + h(q.hari || 'Latihan bebas') + '</b><span class="li-sub truncate" style="display:block">' + h(q.entries.length + ' gerakan · ' + sets + ' set') + '</span></span>' +
@@ -7874,7 +7897,7 @@
       const meta = [d.items.length + ' gerakan', sets + ' set'];
       if (x.durasi) meta.push(Math.round(x.durasi / 60) + ' mnt');
       return '<div class="wl-hist-row"><span class="grow" style="min-width:0"><b class="truncate" style="display:block">' + h(pgLabel(d.tanggal)) + ' · ' + h(hr) + (x.rasa ? ' ' + WL_FACES[x.rasa - 1][0] : '') + '</b><span class="li-sub truncate" style="display:block">' + h(meta.join(' · ')) + (x.catatan ? ' · ' + h(x.catatan) : '') + '</span></span>' +
-        (d.tanggal >= min ? '<button type="button" class="btn btn-ghost btn-sm" onclick="window.workoutEditDay(\'' + (scope === 'adm' ? 'admin' : 'client') + '\',\'' + h(memberId || '') + '\',\'' + h(d.tanggal) + '\')" aria-label="Ubah latihan ' + h(pgLabel(d.tanggal)) + '">' + icon('pencil') + 'Ubah</button>' : '') +
+        '<button type="button" class="btn btn-ghost btn-sm" onclick="window.wkDayOpen(\'' + (scope === 'adm' ? 'admin' : 'client') + '\',\'' + h(memberId || '') + '\',\'' + h(d.tanggal) + '\')" aria-label="Detail latihan ' + h(pgLabel(d.tanggal)) + '">' + icon('eye') + 'Detail</button>' +   // Sinkron: lihat dulu, Edit di dalamnya
         (scope === 'adm' ? '<button type="button" class="icon-btn plain" onclick="window.wkDeleteDay(\'' + h(memberId || '') + '\',\'' + h(d.tanggal) + '\')" aria-label="Hapus latihan ' + h(pgLabel(d.tanggal)) + '">' + icon('trash-2') + '</button>' : '') + '</div>';   // Fase AD3
     }).join('') + '</div></div>';
   }
@@ -8411,6 +8434,7 @@
   window.loadSessionBriefing = function (scheduleId) {
     const local = briefingLocal(scheduleId);
     (local ? Promise.resolve(local) : adminCall('getSessionBriefing', scheduleId)).then(function (b) {
+      if (window.sessWorkoutFromBriefing) window.sessWorkoutFromBriefing(scheduleId, b);   // Sinkron (T-3001): blok Latihan
       const el = $('detail-briefing');
       if (!el || !(b.flag || b.notes || b.goal || b.lastTest || b.healthPending || b.lastNote)) return;
       el.innerHTML = '<div class="card-flat stack" style="gap:4px"><p class="eyebrow">Briefing</p>' +
@@ -14500,9 +14524,12 @@
     if (cpw.member !== key) { cpw.member = key; cpw.all = false; }
     const days = (wd && wd.days) || [];
     const pend = wlQueue().filter(wlCanSend).filter(q => q.mode === 'admin' && String(q.memberId) === key);
+    const werr = window.wkErrOf ? window.wkErrOf(key) : '';   // Sinkron: gagal dimuat ≠ belum pernah mencatat
+    if (!days.length && !pend.length && werr) return '<div class="px-sec cp-sec"><h3>Riwayat latihan</h3></div><div class="card-flat row-between" role="alert" style="gap:8px"><span class="li-sub">Riwayat latihan belum termuat. ' + h(werr) + '</span>' +
+      '<button type="button" class="btn btn-secondary btn-sm" onclick="window.loadClientBundle(\'' + h(key) + '\', { force: true })">' + icon('refresh-cw') + 'Coba lagi</button></div>';
     if (!days.length && !pend.length) return wd ? '<div class="px-sec cp-sec"><h3>Riwayat latihan</h3></div><p class="cp-empty">' + icon('dumbbell') + ' Belum ada latihan tercatat.</p>' : '';
     const ses = {}; ((wd && wd.sessions) || []).forEach(x => { ses[x.tanggal] = x; });
-    const min = wkAddDays(wkToday(), -90), max = cpw.all ? days.length : 5, id = h(key);
+    const max = cpw.all ? days.length : 5, id = h(key);
     const rows = pend.map(function (q) {
       const sets = q.entries.reduce((n, e) => n + e.sets.length, 0);
       return '<div class="cp-row"><span class="cp-row-d"><b>' + h(pgLabel(q.date)) + '</b><span>' + h(q.hari || 'Latihan bebas') + '</span></span><span class="grow cp-row-t truncate">' + h(q.entries.length + ' gerakan · ' + sets + ' set') + '</span><span class="pill soft cp-row-st">' + (q.retry ? 'Menunggu sinyal' : 'Gagal') + '</span></div>';
@@ -14511,9 +14538,9 @@
       const sets = d.items.reduce((n, it) => n + it.sets.length, 0), meta = [d.items.length + ' gerakan', sets + ' set'];
       if (x.durasi) meta.push(Math.round(x.durasi / 60) + ' mnt');
       const inner = '<span class="cp-row-d"><b>' + h(pgLabel(d.tanggal)) + (x.rasa ? ' ' + WL_FACES[x.rasa - 1][0] : '') + '</b><span class="truncate">' + h(hr) + '</span></span><span class="grow cp-row-t truncate">' + h(meta.join(' · ')) + (x.catatan ? ' · ' + h(x.catatan) : '') + '</span>';
-      return d.tanggal >= min ? '<button type="button" class="cp-row" aria-label="Ubah latihan ' + h(pgLabel(d.tanggal)) + '" onclick="window.workoutEditDay(\'admin\',\'' + id + '\',\'' + h(d.tanggal) + '\')">' + inner + icon('pencil') + '</button>' : '<div class="cp-row">' + inner + '</div>';
+      return '<button type="button" class="cp-row" aria-label="Detail latihan ' + h(pgLabel(d.tanggal)) + '" onclick="window.wkDayOpen(\'admin\',\'' + id + '\',\'' + h(d.tanggal) + '\')">' + inner + icon('chevron-right') + '</button>';
     }).join('');
-    return '<div class="px-sec cp-sec"><h3>Riwayat latihan</h3><span>' + days.length + ' hari · ketuk untuk ubah</span></div><div class="card cp-list-card">' + rows +
+    return '<div class="px-sec cp-sec"><h3>Riwayat latihan</h3><span>' + days.length + ' hari · ketuk untuk lihat</span></div><div class="card cp-list-card">' + rows +
       (days.length > max ? '<button type="button" class="cp-row cp-row-more" onclick="window.cpWkAll(\'' + id + '\')">Tampilkan semua (' + days.length + ')</button>' : '') + '</div>';
   }
   window.cpWkAll = function (memberId) { cpw.all = true; window.cpLatRender(memberId); };
@@ -17407,5 +17434,293 @@
     optimistic({ q: { mode: 'admin', fn: 'setExerciseSwapLock', args: [id, key, !!on] }, sheet: true, label: 'Kunci gerakan', ok: on ? 'Gerakan dikunci.' : 'Kunci dibuka.',
       then: function (r) { if (r && r.swaps) tkAdminSet(id, r.swaps); }, undo: function () { tkAdminSet(id, prev); } });
   };
+  // ── Sinkron latihan (T-3000…T-3004, docs/sinkron/): lihat latihan yang sudah dicatat, detail sesi, data terbaru ──
+  // Pemilik 2026-12-05: sesi yang sudah dicatat menampilkan latihannya (bukan "Catat latihan" lagi); ketuk riwayat = lihat,
+  // Ubah di dalamnya. Tiap simpan / ubah / hapus memanggil wkChanged: kartu bagikan, riwayat, detail sesi, salinan offline
+  // ikut angka baru. Layar yang terbuka bertanya versi data tiap 60 detik (dan saat kembali ke aplikasi).
+  const wkd = { open: null, srv: {}, err: {} };   // open: lembar yang tampil; srv: scheduleId → latihan dari getSessionBriefing; err: memberId → pesan
+
+  function wkdData(mode, memberId) {
+    if (mode === 'admin') return wkAdmin[String(memberId)];
+    return window.myWorkout && window.myWorkout.state === 'ok' ? window.myWorkout.data : undefined;
+  }
+  // Latihan yang masih di antrean (belum terkirim) menang atas data server: itu yang terbaru di perangkat ini.
+  function wkdPending(mode, memberId, date) {
+    return wlQueue().filter(wlCanSend).filter(q => q.date === date && (mode === 'admin' ? q.mode === 'admin' && String(q.memberId) === String(memberId) : q.mode === 'client')).pop() || null;
+  }
+  // undefined = data belum ada di perangkat; null = sudah ada, hari itu belum dicatat; objek = { tanggal, items, session, pending }.
+  function wkdDay(mode, memberId, date) {
+    const q = wkdPending(mode, memberId, date);
+    if (q) {
+      return { tanggal: date, pending: true, items: q.entries.filter(e => e.sets.length).map(e => ({ key: wkKeyOf(e), exId: e.exId, gerakan: e.gerakan, hari: e.hari, oleh: q.mode === 'admin' ? 'admin' : 'klien', catatan: e.catatan || '', form: e.form || '', sets: e.sets })),
+        session: q.session ? { hari: q.hari, durasi: '', rasa: q.session.rasa, catatan: q.session.catatan } : null };
+    }
+    const d = wkdData(mode, memberId);
+    if (!d || d.error) return undefined;
+    const day = (d.days || []).find(x => x.tanggal === date);
+    if (!day || !day.items.length) return null;
+    const ses = (d.sessions || []).find(x => x.tanggal === date) || null;
+    return { tanggal: date, items: day.items, session: ses, notes: d.notes || {} };
+  }
+  window.wkdDay = wkdDay;
+
+  function wkdSetText(s) {
+    const p = [];
+    if (s.berat !== '' && s.berat != null) p.push(wkKg(s.berat) + ' kg');
+    if (s.rep !== '' && s.rep != null) p.push((p.length ? '× ' : '') + s.rep + (p.length ? '' : ' rep'));
+    if (s.durasi !== '' && s.durasi != null) p.push(s.durasi >= 60 ? Math.floor(s.durasi / 60) + ':' + String(s.durasi % 60).padStart(2, '0') + ' mnt' : s.durasi + ' dtk');
+    if (s.jarak !== '' && s.jarak != null) p.push(wkKg(s.jarak) + ' m');
+    return (s.jenis === 'w' ? 'W · ' : '') + (p.join(' ') || '–');
+  }
+  // Set terbaik untuk ringkasan: beban terbesar (lalu rep terbanyak) di antara set kerja.
+  function wkdTop(sets) {
+    const work = sets.filter(s => s.jenis !== 'w');
+    const pool = work.length ? work : sets;
+    let best = null;
+    pool.forEach(function (s) { const b = Number(s.berat) || 0, r = Number(s.rep) || 0; if (!best || b > (Number(best.berat) || 0) || (b === (Number(best.berat) || 0) && r > (Number(best.rep) || 0))) best = s; });
+    return best;
+  }
+  function wkdBy(day) {
+    const kl = day.items.filter(it => it.oleh === 'klien').length;
+    if (!kl) return '';
+    return kl === day.items.length ? 'Dicatat klien' : 'Sebagian dicatat klien';
+  }
+  // Angka satu hari (dihitung dari set yang sudah ada): set, volume kerja (tanpa pemanasan), durasi, rekor dari statistik server.
+  function wkdNums(day, mode, memberId) {
+    const all = day.items.reduce((a, it) => a.concat(it.sets), []);
+    const vol = all.reduce((n, st) => n + (st.jenis === 'w' ? 0 : (Number(st.berat) || 0) * (Number(st.rep) || 0)), 0);
+    const d = mode ? wkdData(mode, memberId) : null, ses = d && d.stats && Array.isArray(d.stats.sessions) ? d.stats.sessions.find(x => x.tanggal === day.tanggal) : null;
+    const x = day.session || {};
+    return { sets: all.length, vol: Math.round(vol), mnt: Number(x.durasi) > 0 ? Math.round(x.durasi / 60) : 0, prs: ses ? Number(ses.prs) || 0 : 0 };
+  }
+  function wkdVolTxt(v) { return v >= 10000 ? (Math.round(v / 100) / 10).toLocaleString('id-ID') + ' t' : v.toLocaleString('id-ID') + ' kg'; }
+  function wkdMuscle(it) {
+    const x = it.exId && window.exItem ? window.exItem(it.exId) : null;
+    const m = x && x.m && x.m[0] && x.m[0][0] ? x.m[0][0] : (it.target || (x && x.t) || '');
+    return m ? (EX_MUSCLE[m] || m) : '';
+  }
+  function wkdThumb(it, cls) {
+    const x = it.exId && window.exItem ? window.exItem(it.exId) : null;
+    return exThumbBtn(it, cls, x);
+  }
+  // Ringkas (detail sesi) atau lengkap (lembar lihat latihan). Hanya angka yang sudah ada; tidak menghitung apa pun yang baru.
+  function wkDayHtml(day, opts) {
+    opts = opts || {};
+    const x = day.session || {}, hr = x.hari || (day.items.find(i => i.hari) || {}).hari || 'Latihan bebas', by = wkdBy(day);
+    const n = wkdNums(day, opts.mode, opts.memberId);
+    const face = x.rasa ? WL_FACES[x.rasa - 1] : null;
+    const tag = day.pending ? 'Menunggu sinyal' : by;
+    if (opts.compact) {
+      // Detail sesi: judul + angka satu baris, lalu baris gerakan dengan gambar kecil.
+      let html = '<div class="wd-chead"><div class="grow" style="min-width:0"><b class="wd-ctitle">' + h(hr) + (face ? ' <span aria-label="' + h(face[1]) + '">' + face[0] + '</span>' : '') + '</b>' +
+        '<span class="wd-cstats num">' + [day.items.length + ' gerakan', n.sets + ' set', n.vol ? wkdVolTxt(n.vol) : '', n.mnt ? n.mnt + ' mnt' : ''].filter(Boolean).map(h).join('<i aria-hidden="true">·</i>') + '</span></div>' +
+        (tag ? '<span class="pill soft">' + h(tag) + '</span>' : '') + '</div>';
+      html += '<ul class="wd-crows">' + day.items.slice(0, 5).map(function (it) {
+        const top = wkdTop(it.sets);
+        return '<li>' + exThumb(it, 'wd-cth', it.exId && window.exItem ? window.exItem(it.exId) : null) + '<span class="wd-cname"><b class="truncate">' + h(exNm(it)) + '</b><span class="truncate">' + it.sets.length + ' set' + (top ? ' · terbaik ' + h(wkdSetText(Object.assign({}, top, { jenis: '' }))) : '') + '</span></span></li>';
+      }).join('') + (day.items.length > 5 ? '<li class="wd-cmore">+' + (day.items.length - 5) + ' gerakan lagi</li>' : '') + '</ul>';
+      return html;
+    }
+    const notes = day.notes || {};
+    // 1. Kartu hitam: tanggal, judul, rasa, empat angka besar + peta otot.
+    const stats = [{ v: String(day.items.length), l: 'Gerakan' }, { v: String(n.sets), l: 'Set' }];
+    if (n.vol) stats.push(n.vol >= 10000 ? { v: (Math.round(n.vol / 100) / 10).toLocaleString('id-ID'), u: 't', l: 'Volume' } : { v: n.vol.toLocaleString('id-ID'), u: 'kg', l: 'Volume' });
+    if (n.mnt) stats.push({ v: String(n.mnt), u: 'mnt', l: 'Durasi' });
+    if (n.prs) stats.push({ v: String(n.prs), l: 'Rekor' });
+    const lv = mmLevels(day.items.map(it => ({ exId: it.exId, target: it.target, bodyPart: it.bodyPart })));
+    const fig = mmFigSvg(lv, 'Otot yang dilatih', figSexOf(opts.mode === 'client' ? 'client' : 'admin', opts.memberId), 'wd-fig');
+    const prim = Object.keys(lv).filter(k => lv[k] === 2).map(k => EX_MUSCLE[k] || k);
+    let html = '<section class="card-ink wd-hero"><div class="wd-hero-top"><span class="ih-eyebrow">' + h(new Date(day.tanggal + 'T12:00:00+07:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Jakarta' })) + '</span>' + (tag ? '<span class="wd-tag">' + h(tag) + '</span>' : '') + '</div>' +
+      '<h3 class="wd-htitle">' + h(hr) + '</h3>' + (face ? '<p class="wd-feel">' + face[0] + ' ' + h(face[1]) + '</p>' : '') +
+      '<div class="wd-hstats">' + stats.map(st => '<div><b class="num">' + h(st.v) + (st.u ? '<small>' + h(st.u) + '</small>' : '') + '</b><span>' + h(st.l) + '</span></div>').join('') + '</div>' +
+      (fig || prim.length ? '<div class="wd-hmus">' + (fig || '') + '<div class="wd-hmus-t"><span class="ih-eyebrow">Otot utama</span><p>' + (prim.length ? prim.slice(0, 6).map(h).join(' · ') : '–') + '</p></div></div>' : '') +
+      (x.catatan ? '<p class="wd-hnote">“' + h(x.catatan) + '”</p>' : '') + '</section>';
+    // 2. Satu kartu per gerakan: gambar, nama, otot, lalu tabel set selebar kartu (ala Hevy), set terbaik ditandai.
+    html += '<div class="wd-exgrid">' + day.items.map(function (it) {
+      const cue = notes[it.key] || {}, top = wkdTop(it.sets), mus = wkdMuscle(it);
+      const hasKg = it.sets.some(st => st.berat !== '' && st.berat != null), hasRep = it.sets.some(st => st.rep !== '' && st.rep != null);
+      const topTxt = top ? wkdSetText(Object.assign({}, top, { jenis: '' })) : '';
+      const work = it.sets.filter(q => q.jenis !== 'w');
+      const uniqTop = !!top && work.length > 1 && work.filter(q => wkdSetText(Object.assign({}, q, { jenis: '' })) === topTxt).length === 1;
+      let k = 0;
+      const rows = it.sets.map(function (st) {
+        const w = st.jenis === 'w', best = uniqTop && st === top;
+        const val = wkdSetText(Object.assign({}, st, { jenis: '' }));
+        return '<tr class="' + (w ? 'w' : '') + (best ? ' best' : '') + '"><td><span class="wd-sn">' + (w ? 'W' : ++k) + '</span></td><td class="num">' + h(val) + '</td><td>' +
+          (best ? '<span class="wd-best">' + icon('trophy') + 'Terbaik</span>' : st.rpe !== '' && st.rpe != null ? '<span class="wd-rpe num">RPE ' + h(st.rpe) + '</span>' : '') + '</td></tr>';
+      }).join('');
+      return '<article class="card wd-ex"><header class="wd-exh">' + wkdThumb(it, 'wd-th') + '<div class="wd-exn"><b>' + h(exNm(it)) + '</b><span>' +
+        h([mus, it.sets.length + ' set'].filter(Boolean).join(' · ')) + '</span></div>' +
+        (it.form === 'ok' ? '<span class="pill soft">Form OK</span>' : it.form === 'ragu' ? '<span class="pill soft">Ragu</span>' : '') +
+        (by === 'Sebagian dicatat klien' && it.oleh === 'klien' ? '<span class="pill soft">klien</span>' : '') + '</header>' +
+        '<table class="wd-tbl"><thead><tr><th>Set</th><th>' + (hasKg && hasRep ? 'Beban × rep' : hasKg ? 'Beban' : hasRep ? 'Rep' : 'Hasil') + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        (it.catatan ? '<p class="wd-exnote">' + h(it.catatan) + '</p>' : '') +
+        (cue.setelan || cue.cue ? '<p class="wd-exnote">' + icon('wrench', 'class="ic-inline"') + ' ' + h([cue.setelan, cue.cue].filter(Boolean).join(' · ')) + '</p>' : '') + '</article>';
+    }).join('') + '</div>';
+    return html;
+  }
+  window.wkDayHtml = wkDayHtml;
+
+  // ── Lembar lihat latihan (#sheet-wkday, prefix wd-) ──
+  function wkdEditable(mode, date) { return date >= wkAddDays(wkToday(), mode === 'admin' ? -90 : -7); }
+  function wkdPaintSheet() {
+    const o = wkd.open; if (!o) return;
+    const sh = $('sheet-wkday'); if (!sh || sh.classList.contains('hide')) { wkd.open = null; return; }
+    const day = wkdDay(o.mode, o.memberId, o.date);
+    $('wd-title').textContent = 'Latihan ' + (o.date === wkToday() ? 'hari ini' : pgLabel(o.date));
+    let body;
+    if (day === undefined) body = wkd.err[o.memberId] ? '<p class="li-sub">' + h(wkd.err[o.memberId]) + '</p>' : skel(3);
+    else if (!day) body = '<p class="cp-empty">' + icon('dumbbell') + ' Belum ada latihan dicatat hari itu.</p>';
+    else body = wkDayHtml(day, { mode: o.mode, memberId: o.memberId });
+    setHTML('wd-body', body);
+    const id = h(o.memberId || ''), dt = h(o.date), md = o.mode === 'admin' ? 'admin' : 'client';
+    let main = '';
+    if (day && !day.pending && wkdEditable(o.mode, o.date)) main = o.today
+      ? '<button type="button" class="btn btn-primary btn-lg" id="wd-more" onclick="window.wkDayEdit(\'' + md + '\',\'' + id + '\',\'' + dt + '\')">' + icon('plus') + 'Lanjutkan latihan</button>'
+      : '<button type="button" class="btn btn-primary btn-lg" id="wd-edit" onclick="window.wkDayEdit(\'' + md + '\',\'' + id + '\',\'' + dt + '\')">' + icon('pencil') + 'Edit</button>';
+    else if (day === null && o.mode === 'admin') main = '<button type="button" class="btn btn-primary btn-lg" onclick="window.wkDayLog(\'' + id + '\',\'' + h(o.sid || '') + '\',\'' + dt + '\')">' + icon('dumbbell') + 'Catat latihan</button>';
+    setHTML('wd-foot', '<button type="button" class="btn btn-secondary btn-lg" onclick="window.closeModal()">Tutup</button>' + main);
+    paintIcons();
+  }
+  window.wkDayOpen = function (mode, memberId, date, opts) {
+    wkd.open = Object.assign({ mode: mode === 'admin' ? 'admin' : 'client', memberId: String(memberId || ''), date: date }, opts || {});
+    openSheet('sheet-wkday');
+    wkdPaintSheet();
+    if (!window.figSync()) window.figEnsure().then(function (f) { if (f) wkdPaintSheet(); });   // peta otot: dimuat sekali ke perangkat
+    // Panel: data klien belum ada di perangkat (atau di luar 90 hari) → satu panggilan baca.
+    if (wkd.open.mode === 'admin' && wkdDay('admin', memberId, date) === undefined) {
+      adminCall('getWorkoutLog', String(memberId)).then(function (r) { if (r && r.days) window.wkSetAdmin(String(memberId), r); })
+        .catch(function (err) { wkd.err[String(memberId)] = waitErr(err); wkdPaintSheet(); });
+    }
+  };
+  window.wkDayEdit = function (mode, memberId, date) {
+    window.closeModal();
+    setTimeout(function () { window.workoutEditDay(mode, memberId, date); }, 250);
+  };
+  window.wkDayLog = function (memberId, sid, date) {
+    window.closeModal();
+    setTimeout(function () { wkOpenRaw(memberId, sid, date + 'T12:00:00+07:00'); }, 250);
+  };
+
+  // ── Pintu "Catat latihan" / "Mulai latihan": hari yang sudah dicatat dibuka sebagai tampilan, bukan logger baru ──
+  const wkOpenRaw = window.workoutOpenAdmin;
+  window.workoutOpenAdmin = function (memberId, scheduleId, startIso, backfill) {
+    const id = String(memberId || '');
+    if (id && !backfill && !wlLoadDraft(wlScopeOf('admin', id))) {   // draf yang belum selesai tetap dilanjutkan
+      const t = wkToday(), d0 = startIso ? wkIsoOf(startIso) : t, date = d0 > t ? t : d0;
+      const day = wkdDay('admin', id, date);
+      if (day) { window.wkDayOpen('admin', id, date, { sid: scheduleId || '', today: !scheduleId && date === t }); return; }
+    }
+    return wkOpenRaw(memberId, scheduleId, startIso, backfill);
+  };
+
+  // ── Detail sesi: blok "Latihan" (ringkasan, Detail latihan / Catat latihan) + catatan sesi ini ──
+  function sessNoteOf(s) {
+    const srv = wkd.srv[String(s.id)];
+    if (srv && srv.note !== undefined) return srv.note;
+    const list = window.clientNotes && window.clientNotes[String(s.memberId)];
+    const n = Array.isArray(list) ? list.find(x => String(x.scheduleId) === String(s.id)) : null;
+    return n ? { dilatih: n.dilatih, fokus: n.fokus, rpe: n.rpe } : null;
+  }
+  window.sessWorkoutHtml = function (s) {
+    const id = String(s.memberId || ''), member = window.members.find(m => String(m.id) === id);
+    if (!member) return '';
+    const t = wkToday(), date = wkIsoOf(s.start), done = isDone(s);
+    const srv = wkd.srv[String(s.id)];
+    let day = wkdDay('admin', id, date);
+    if (srv && !wkdPending('admin', id, date)) day = srv.workout ? { tanggal: date, items: srv.workout.items, session: srv.workout.session, notes: (wkAdmin[id] && wkAdmin[id].notes) || {} } : null;
+    const sid = h(s.id), mid = h(id), dt = h(date);
+    let html = '<div class="card-flat stack wd-sess" style="gap:10px"><p class="eyebrow">Latihan</p>';
+    if (day === undefined && date <= t) html += skel(2);
+    else if (day) {
+      html += '<div role="button" tabindex="0" class="wd-tap" onclick="window.wkDayOpen(\'admin\',\'' + mid + '\',\'' + dt + '\',{sid:\'' + sid + '\'})" onkeydown="if(event.key===\'Enter\')this.click()" aria-label="Detail latihan">' + wkDayHtml(day, { compact: true, mode: 'admin', memberId: id }) + '</div>' +
+        '<button type="button" class="btn btn-outline btn-lg btn-block" id="btn-sess-wk" onclick="window.wkDayOpen(\'admin\',\'' + mid + '\',\'' + dt + '\',{sid:\'' + sid + '\'})">' + icon('eye') + 'Detail latihan</button>';
+    } else if (done || date < t) {
+      html += '<p class="li-sub">Latihan belum dicatat.</p><button type="button" class="btn btn-outline btn-lg btn-block" id="btn-sess-wk" onclick="window.wkDayLog(\'' + mid + '\',\'' + sid + '\',\'' + dt + '\')">' + icon('dumbbell') + 'Catat latihan</button>';
+    } else {
+      html += '<button type="button" class="btn btn-outline btn-lg btn-block" id="btn-sess-wk" onclick="window.workoutOpenAdmin(\'' + mid + '\',\'' + sid + '\',\'' + h(s.start) + '\')">' + icon('dumbbell') + 'Catat latihan</button>';
+    }
+    const note = done ? sessNoteOf(s) : null;
+    if (note && (note.dilatih || note.fokus)) {
+      html += '<div class="kv wd-sessnote">' + (note.dilatih ? '<div><p class="k">Dilatih</p><p class="v">' + h(note.dilatih) + '</p></div>' : '') +
+        (note.fokus ? '<div><p class="k">Fokus berikutnya</p><p class="v">' + h(note.fokus) + '</p></div>' : '') +
+        (note.rpe !== '' && note.rpe != null ? '<div><p class="k">RPE</p><p class="v num">' + h(note.rpe) + '</p></div>' : '') + '</div>';
+    }
+    return html + '</div>';
+  };
+  function sessWorkoutPaint() {
+    const sid = window.selectedScheduleDetailId, el = $('detail-workout');
+    if (!sid || !el || el.getAttribute('data-sid') !== String(sid)) return;
+    const s = schedById(sid); if (!s) return;
+    setHTML(el, window.sessWorkoutHtml(s));
+    paintIcons();
+  }
+  window.sessWorkoutPaint = sessWorkoutPaint;
+  // getSessionBriefing (server) membawa workout + note; jalur lokal tidak (dipakai bila salinan klien segar).
+  window.sessWorkoutFromBriefing = function (scheduleId, b) {
+    if (b && b.workout !== undefined) wkd.srv[String(scheduleId)] = { workout: b.workout, note: b.note === undefined ? null : b.note };
+    sessWorkoutPaint();
+  };
+
+  // ── wkChanged: satu kait untuk setiap perubahan latihan (simpan, ubah, hapus set / hari, data baru dari server) ──
+  window.wkChanged = function (memberId) {
+    const who = memberId ? String(memberId) : 'me';
+    // Kartu bagikan: angka periode yang tersimpan di memori dibuang, lembar yang terbuka digambar ulang dari data baru.
+    Object.keys(shareCache).forEach(function (k) { if (k.indexOf(who + '|') === 0) delete shareCache[k]; });
+    if (window.shareDataChanged) window.shareDataChanged(memberId ? String(memberId) : '');
+    if (memberId) {
+      delete wkd.err[who];
+      Object.keys(wkd.srv).forEach(function (sid) { const s = schedById(sid); if (!s || String(s.memberId) === who) delete wkd.srv[sid]; });
+      if (window.cpLatRender) window.cpLatRender(who);
+      const s = window.selectedScheduleDetailId && schedById(window.selectedScheduleDetailId);
+      if (s && String(s.memberId) === who) sessWorkoutPaint();
+    }
+    if (wkd.open && (wkd.open.mode === 'admin' ? wkd.open.memberId === who : !memberId)) wkdPaintSheet();
+    if (window.offlineSnapSoon) window.offlineSnapSoon();
+  };
+  const wkSetRaw = window.wkSetAdmin;
+  window.wkSetAdmin = function (memberId, d) { wkSetRaw(memberId, d); window.wkChanged(String(memberId)); };
+  window.wkSetErr = function (memberId, msg) { wkd.err[String(memberId)] = msg; window.wkChanged(String(memberId)); };
+  window.wkErrOf = function (memberId) { return wkAdmin[String(memberId)] ? '' : (wkd.err[String(memberId)] || ''); };
+  // Portal: simpan klien sendiri (wlSaved → patchPortalMore) dan data baru dari getPortalMore.
+  const patchRaw = window.patchPortalMore;
+  window.patchPortalMore = function (part, value, keepVer, clear) { patchRaw(part, value, keepVer, clear); if (part === 'workout') window.wkChanged(''); };
+
+  // ── Panel: halaman klien / detail sesi yang terbuka bertanya versi data tiap 60 detik dan saat kembali ke aplikasi ──
+  const VER_EVERY = 60000, VER_GAP = 15000;
+  const pv = { at: 0, busy: false, seen: {} };   // seen: versi terakhir yang dilihat untuk klien yang belum punya salinan halaman
+  function openMemberId() {
+    const k = String(ui.detail || '');
+    if (/^client:/.test(k)) return k.slice(7);
+    if (/^session:/.test(k)) { const s = schedById(k.slice(8)); return s && s.memberId ? String(s.memberId) : ''; }
+    return '';
+  }
+  function panelVerCheck(force) {
+    if (window.isPublicView || ui.mode !== 'admin' || document.visibilityState !== 'visible' || navigator.onLine === false || pv.busy) return;
+    if (!_lsGet(ADMIN_TOKEN_KEY) || window.wqBusy()) return;
+    const id = openMemberId(); if (!id) return;
+    if (force !== true && Date.now() - pv.at < VER_GAP) return;
+    pv.at = Date.now(); pv.busy = true;
+    adminCall('getMemberDataVer', id).then(function (r) {
+      if (!r || !r.ver) return;
+      const cur = cc.at[id], sid = window.selectedScheduleDetailId;
+      if (window.memberVers) window.memberVers[id] = r.ver;
+      if (!cur) {
+        // Halaman klien belum pernah dibuka di perangkat ini: cukup segarkan briefing detail sesi bila versi berubah.
+        const was = pv.seen[id]; pv.seen[id] = r.ver + '|' + r.day;
+        if (was && was !== pv.seen[id] && sid && openMemberId() === id) window.loadSessionBriefing(sid);
+        return;
+      }
+      if (cur.ver === r.ver && cur.day === r.day) return;
+      return window.loadClientBundle(id, { force: true }).then(function () {
+        if (sid && openMemberId() === id) window.loadSessionBriefing(sid);
+      });
+    }).catch(function () {}).then(function () { pv.busy = false; });
+  }
+  window.panelVerCheck = panelVerCheck;
+  setInterval(function () { panelVerCheck(false); }, VER_EVERY);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') panelVerCheck(false); });
+  window.addEventListener('focus', function () { panelVerCheck(false); });
+  window.addEventListener('pageshow', function () { panelVerCheck(false); });
 })();
 </script>
