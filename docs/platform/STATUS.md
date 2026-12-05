@@ -1,5 +1,11 @@
 # Phase V status (newest first)
 
+## 2026-12-05 · T-3112 the new engine runs on Supabase with real tables
+- `tools/build-worker.js` → `out/worker.js` (adapters + all `src/*.gs`, no imports, 1.6 MB) and `out/demo-seed.json` (demo sample data, no secrets); `worker/index.ts` = Edge Function **`xnk-engine`** on `xnk-test` (`.../functions/v1/xnk-engine/<tenant>`), code fetched at a pinned commit, data in the T-3111 tables through the function's own database URL.
+- Checked live on the `demo` tenant: login 75 ms, admin bootstrap 137 ms, client login 35 ms, a booking 334 ms (write lock, saved, row in `sheet_rows`), `getPortalMore` 599 ms while the booking saved at the same moment (it saw the conflict and ran again under the lock, as designed). Cold start 1.75 s (fetch code + first seed).
+- Security advisor: only the expected "RLS on, no policies" notes (no browser access by design).
+- Next: T-3113 the whole pt-scheduler suite on these adapters.
+
 ## 2026-12-05 · T-3111 adapters on real tables
 - `apps-script/platform/adapters/`: `google.js` (the Google services over a snapshot, copy-on-write sheets, row-level diff), `engine.js` (load → run the unchanged `src/*.gs` → save; write functions under a per-coach advisory lock, reads that write saved optimistically and rerun under the lock on conflict), `memory-store.js`, `pg-store.js` (Postgres; unchanged sheets stay in isolate memory), `schema.sql`.
 - Storage changed from "one typed table per sheet" to one jsonb row table for every sheet, because the code adds columns at runtime (Design §4 updated with the reason).
