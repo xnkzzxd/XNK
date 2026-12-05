@@ -13,7 +13,7 @@
 
   // ── Cells ↔ JSON (Postgres jsonb). Dates keep their type: {"$d": iso}. ─────────────────────────────────
   function encodeCell(v) {
-    if (v instanceof Date) return { $d: isNaN(v.getTime()) ? null : v.toISOString() };
+    if (v instanceof Date || Object.prototype.toString.call(v) === '[object Date]') return { $d: isNaN(v.getTime()) ? null : v.toISOString() };
     if (v === undefined || v === null) return '';
     if (typeof v === 'number' && !isFinite(v)) return String(v);
     return v;
