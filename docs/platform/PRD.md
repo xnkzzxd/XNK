@@ -17,7 +17,7 @@ Limits we keep hitting:
 
 ## Goal
 
-Move **every coach** (the owner on xnk.my.id and every hub coach) to one system on **Supabase (database, storage) + Cloudflare (pages, server code, cron)**, so every call is fast, writes don't wait in line, and adding a coach is a row, not a project.
+Move **every coach** (the owner on xnk.my.id and every hub coach) to one system on **Supabase (database, storage, server code, cron) + Cloudflare Pages (the static sites)**, so every call is fast, writes don't wait in line, and adding a coach is a row, not a project.
 
 ## The owner's rules (these win over everything else)
 
@@ -31,17 +31,20 @@ Move **every coach** (the owner on xnk.my.id and every hub coach) to one system 
 | # | Decision |
 | --- | --- |
 | D1 | Database: **Supabase** (Postgres + Storage), region Singapore. |
-| D2 | Pages and server code: **Cloudflare** (Pages for the static sites, Workers for the API and cron). |
+| D2 | Pages: **Cloudflare Pages**. Server code: **Supabase Edge Functions** while testing (free); Cloudflare Workers Paid (USD 5/month) only if the measurements in Wave 1 show Edge Functions are too small, asked again with numbers (owner, 2026-12-05). |
 | D3 | **Every coach moves**: the owner and all hub coaches, and XNK HQ with them. |
 | D4 | Order: **a test coach with fake data first** (about 2 weeks), then the owner's xnk.my.id, then hub coaches one by one. |
 | D5 | **Login exactly as now**: coach PIN, client WhatsApp-number login, owner PIN. No Google sign-in. Existing logins keep working. |
 | D6 | Switch-over: **a short night pause per coach** (about 30 minutes): the coach goes read-only, data is copied, counts are checked, the site points to the new system. No live two-way sync. |
 | D7 | After a coach moves, Supabase holds the real data and **a read-only copy goes back to the coach's Google Sheet every night** (backup and quick way back). |
-| D8 | **New domain: XNK Coach** (`xnkcoach.*`, see [Brand.md](Brand.md); the owner buys it at the cutover task). Old addresses redirect, and logins are carried over so people don't have to log in again. |
-| D9 | Cost: **free Supabase projects while testing**, Supabase Pro (~USD 25/month) from the night the owner's real data moves. Cloudflare Workers Paid (USD 5/month) is needed from the first test, see [Design.md](Design.md) §2. |
+| D8 | **New domain: `xnkcoach.id`** (owner's pick 2026-12-05, see [Brand.md](Brand.md); the owner buys it at the cutover task). Old addresses redirect, and logins are carried over so people don't have to log in again. |
+| D9 | Cost: **free Supabase projects while testing**, Supabase Pro (~USD 25/month) from the night the owner's real data moves. No Cloudflare cost while testing (D2). |
 | D10 | **English** is a separate phase **after** the migration (it would break the R1 pixel check). |
 | D11 | Not part of this phase: Play Store app (**no**), invoices with QRIS (later), Health Connect (later), a bigger marketplace (later). The hub's existing "Cari coach" (name, place, city) moves as it is. |
-| D12 | No WhatsApp API or gateway, client data never in Telegram or public answers, no secrets in the repo: unchanged. |
+| D12 | No WhatsApp API or gateway, client data never in public answers, no secrets in the repo: unchanged. |
+| D13 | **Telegram is dropped** for moved coaches: the daily reminder lists with `wa.me` buttons come by **email** (the existing email digest, same texts and buttons), short alerts (renewal request, low rating, hold request) by **web push**. |
+| D14 | Hub coaches learn about their move night from an **in-app banner** two days before; no personal message. |
+| D15 | **The old Apps Script system is never switched off.** It stays installed, read-only, and keeps receiving the nightly copy as a backup and a way back. |
 
 ## What "done" means
 

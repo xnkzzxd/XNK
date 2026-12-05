@@ -4,22 +4,22 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 
 ## Wave 0 · Accounts and ground rules
 - [ ] **T-3000** Approve this plan (👤).
-- [ ] **T-3001** Accounts checklist (👤 creates, Claude writes the steps): Cloudflare account with Workers Paid (USD 5), Supabase free project "xnk-test" (Singapore), 2FA and recovery codes, all owned by the owner's account.
+- [ ] **T-3001** Accounts checklist (👤 creates, Claude writes the steps): Supabase free project "xnk-test" (Singapore), free Cloudflare account (Pages only), 2FA and recovery codes, all owned by the owner's account.
 - [ ] **T-3002** Pick the email provider (Claude compares 2–3 with current prices; 👤 decides).
 - [ ] **T-3003** Repo layout: `apps-script/platform/` (adapters, Worker build, tools, tests), CI job `platform` added to `checks`.
 
 ## Wave 1 · The engine (proof on one screen first)
-- [ ] **T-3010** Spike: the portal's **Hari ini** screen running on the new engine with the demo seed in the test Supabase project; screenshots on a phone next to today's, and call times. Go / no-go for the approach (👤 looks at it).
-- [ ] **T-3011** Adapters: `SpreadsheetApp`, `PropertiesService`, `CacheService` (KV), `LockService` (advisory lock), `Utilities`, `Session`, starting from `tools/demo-runtime.js`.
-- [ ] **T-3012** `tools/build-worker.js`: bundle `src/*.gs` + adapters into the Worker; `doPost`-compatible endpoint with the same `{ok, data}` / error codes.
+- [ ] **T-3010** Spike: the portal's **Hari ini** screen running on a Supabase Edge Function with the demo seed in the test project; screenshots on a phone next to today's, call times and **CPU time per call** (against the 2 s limit). Go / no-go for the approach and for Edge Functions vs the USD 5 fallback (👤 looks at it).
+- [ ] **T-3011** Adapters: `SpreadsheetApp`, `PropertiesService`, `CacheService` (cache table), `LockService` (advisory lock), `Utilities`, `Session`, starting from `tools/demo-runtime.js`.
+- [ ] **T-3012** `tools/build-worker.js`: bundle `src/*.gs` + adapters into the Edge Function (and the Workers fallback target); `doPost`-compatible endpoint with the same `{ok, data}` / error codes.
 - [ ] **T-3013** Run the whole `pt-scheduler/tests` suite against the real adapters (local Postgres in CI). All green.
 - [ ] **T-3014** `browser-check.js` with `RPC_MODE=worker`; `tools/pixel-diff.js` (old vs new backend, phone / tablet / desktop, light / dark). Both required in CI.
 
 ## Wave 2 · Files, cron, outside services
 - [ ] **T-3020** `DriveApp` → Supabase Storage (photos, proofs, coach photos), data URLs unchanged.
-- [ ] **T-3021** Cron: reminders, warm cache, push planner per tenant.
+- [ ] **T-3021** Cron (`pg_cron` + `pg_net`): reminders, warm cache, push planner per tenant.
 - [ ] **T-3022** Web Push signed in the Worker (no GitHub relay for moved coaches).
-- [ ] **T-3023** Email through the chosen provider; Telegram through fetch; quota counting.
+- [ ] **T-3023** Email through the chosen provider; reminder digests by email and Telegram alerts moved to coach push for moved coaches (D13); quota counting.
 - [ ] **T-3024** Measure every API function on the new engine; list the slow ones (for Wave 6).
 
 ## Wave 3 · Copy tools and the test coach
@@ -28,7 +28,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [ ] **T-3027** Test coach on the new engine with fake data, used daily for 2 weeks (👤 uses it on the phone); fix every difference found.
 
 ## Wave 4 · New domain and the owner's move
-- [ ] **T-3030** 👤 Buy the domain (recommended `xnkcoach.id`), point it to Cloudflare; email DNS records.
+- [ ] **T-3030** 👤 Buy `xnkcoach.id`, point it to Cloudflare; email DNS records (SPF, DKIM, DMARC).
 - [ ] **T-3031** Pages on the new domain (same build); redirect pages on the old addresses with the login handoff.
 - [ ] **T-3032** 👤 Upgrade Supabase to Pro; production project.
 - [ ] **T-3033** Cutover night for xnk.my.id (Design §5), then 2 weeks of watching. Way back ready.
@@ -41,8 +41,8 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 ## Wave 6 · Speed (after parity)
 - [ ] **T-3050** Rewrite the hottest reads in SQL, one function per PR, each proven equal to the old answer.
 
-## Wave 7 · Retire the old system (only after weeks clean, 👤 decides)
-- [ ] **T-3060** Stop the Apps Script deploys for moved coaches; keep or drop the nightly Sheet copy (👤).
+## Wave 7 · Settle the old system as a permanent backup
+- [ ] **T-3060** The old Apps Script projects stay installed for good (D15), read-only, with the nightly copy. Keep their deploy pipeline working so a way back stays possible; drop only the GitHub push relay for moved coaches.
 
 ## After Phase V (separate phases)
 English (D10), invoices with QRIS, Health Connect, a bigger marketplace.

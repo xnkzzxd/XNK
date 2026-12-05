@@ -6,7 +6,7 @@ What and why: [PRD.md](PRD.md). Tasks: [TODO.md](TODO.md). Risks: [Risks.md](Ris
 
 Since Phase AAA every site is static HTML that talks to the server through **one function**, `rpc(fn, args, meta)` in `Scripts.html`, which posts `{fn, args, cid, re}` to **one URL**, `window.XNK_CONFIG.exec`. The screens never talk to Google directly. So the move is: **build a new server that answers the same `{fn, args}` with the same answers, then change that one URL per coach.** The HTML, CSS and browser JavaScript are not touched at all, which is how R1 (exact UI) is kept by construction, not by care.
 
-The new server runs **the same `src/*.gs` code**, unchanged, on Cloudflare Workers, with the Google services it uses (`SpreadsheetApp`, `PropertiesService`, `CacheService`, `LockService`, …) replaced by small adapters backed by Supabase. This is not a guess: `tools/demo-runtime.js` (391 lines) already runs the whole server in a browser with fake Google services, and `tests/harness.js` runs the 800+ tests the same way. Phase V turns that fake into a real, durable one.
+The new server runs **the same `src/*.gs` code**, unchanged, on Supabase Edge Functions (Cloudflare Workers as a fallback), with the Google services it uses (`SpreadsheetApp`, `PropertiesService`, `CacheService`, `LockService`, …) replaced by small adapters backed by Supabase. This is not a guess: `tools/demo-runtime.js` (391 lines) already runs the whole server in a browser with fake Google services, and `tests/harness.js` runs the 800+ tests the same way. Phase V turns that fake into a real, durable one.
 
 Why not rewrite the 256 functions in SQL/TypeScript first? Because a rewrite is months of work where every function can drift from today's behaviour, and R1 + R2 forbid drift. Running the same code first gives exact parity on day one; hot spots are rewritten later (Wave 6), one function at a time, each checked against the old answers.
 
@@ -17,21 +17,22 @@ phone / laptop
    │  same static pages (Cloudflare Pages, new domain xnkcoach.*)
    │  rpc(fn, args) → XNK_CONFIG.exec = https://api.xnkcoach.*/<coach>
    ▼
-Cloudflare Worker "xnk-api"  (Jakarta edge)
+Supabase Edge Function "xnk-api" (fallback: Cloudflare Worker)
    │  same src/*.gs, bundled once; adapters below; one tenant per request
    ├─ Supabase Postgres (Singapore): one table per sheet, per tenant
    ├─ Supabase Storage: progress photos, payment proofs, coach photos (private buckets)
-   ├─ Workers KV: CacheService (versioned keys, like today)
-   ├─ Cron Triggers: runReminderTick, runWarmTick, runPushTick per tenant
-   └─ fetch: Telegram, email provider, Web Push (signed in the Worker)
+   ├─ cache table (or Workers KV on the fallback): CacheService, versioned keys like today
+   ├─ cron (pg_cron calling the function): runReminderTick, runWarmTick, runPushTick per tenant
+   └─ fetch: email provider, Web Push (signed in the Worker)
 old Apps Script project of each coach: keeps running until its cutover,
 then only receives the nightly copy (D7)
 ```
 
-## 2. Where the code runs (and why Workers Paid)
+## 2. Where the code runs
 
-- **Cloudflare Workers Paid (USD 5/month)**: up to 5 min CPU per request (30 s default), 10,000 subrequests, 1,000 cron triggers, 64 MiB script size ([limits](https://developers.cloudflare.com/workers/platform/limits/)). The free plan allows only 10 ms CPU per request, too little to start a 22,000-line program.
-- Supabase Edge Functions were considered: 2 s CPU on every plan ([limits](https://supabase.com/docs/guides/functions/limits)), which a cold start of this code plus a heavy call like `getClientBundle` can exceed. Workers also sit in Jakarta, closer to the users.
+- **Supabase Edge Functions first (owner's choice, free while testing).** Limits: 2 s CPU per request on every plan (async I/O such as database queries does not count), 150 s wall clock on Free and 400 s on paid plans, 256 MB memory, 20 MB bundle ([limits](https://supabase.com/docs/guides/functions/limits)). The risk is CPU: starting 22,000 lines and a heavy call like `getClientBundle` or the finance page must stay under 2 s. Wave 1 measures exactly that (T-3010, T-3024).
+- **Fallback: Cloudflare Workers Paid (USD 5/month)**: up to 5 min CPU per request, 64 MiB script, cron triggers, Jakarta edge ([limits](https://developers.cloudflare.com/workers/platform/limits/)); the free plan's 10 ms CPU is too small. Only if the measurements show Edge Functions are too tight, and only after the owner sees the numbers. The adapters are written for both (plain JavaScript, `fetch`, Web Crypto), so switching is a build target, not a rewrite.
+- Below, "the Worker" means whichever of the two runs the code.
 - The Worker is built by a new `tools/build-worker.js` from `src/*.gs` (same idea as `xnk-library/tools/build-lib.js`): concatenate the `.gs` files, prepend the adapters, export `fetch` and `scheduled`. No `.gs` file changes for the Worker. Any difference needed later goes through the existing `TEXT_SWAPS` pattern, so production Apps Script output stays byte-identical.
 
 ## 3. Adapters (the fake Google, made real)
@@ -42,11 +43,11 @@ Surface used by `src/*.gs` today (counted 2026-12-05): `PropertiesService` 93, `
 | --- | --- | --- |
 | `SpreadsheetApp` (sheets, ranges, `getValues`, `appendRow`, `setValues`, `flush`) | Postgres table per sheet | §4. Reads load the whole sheet once per request (the code already expects whole-sheet reads and memoizes them, Phase W); writes are batched and sent at `flush()` or the end of the request, in one transaction. |
 | `PropertiesService` | table `props(tenant, key, value)` | Secrets (token key, Telegram token, VAPID key) stay in this table, readable only by the Worker's service role. |
-| `CacheService` | Workers KV | Same TTLs; keys get the tenant prefix. |
+| `CacheService` | unlogged Postgres table `cache(tenant, key, value, expires)` (Workers KV on the fallback) | Same TTLs; keys get the tenant prefix. |
 | `LockService.getScriptLock` | Postgres advisory lock per tenant | Same "one writer per coach" semantics as today, but now held for milliseconds, not seconds. |
-| `ScriptApp` triggers | Cron Triggers | One cron every 5 min loops over tenants and calls their `runReminderTick` / `runWarmTick` / `runPushTick`, which keep their own WIB-hour gates and throttles. `newTrigger` / `deleteTrigger` become a per-tenant on/off flag. |
+| `ScriptApp` triggers | `pg_cron` + `pg_net` calling the function (Cron Triggers on the fallback) | One cron every 5 min loops over tenants and calls their `runReminderTick` / `runWarmTick` / `runPushTick`, which keep their own WIB-hour gates and throttles. `newTrigger` / `deleteTrigger` become a per-tenant on/off flag. |
 | `DriveApp` (photos, proofs, coach photos, backup folders) | Supabase Storage | Private buckets; files are served as data URLs exactly as today (rule 7b). Coach photos (public today) get a public bucket. |
-| `UrlFetchApp` | `fetch` | Telegram and the GitHub kick keep working; quota counting (`Kuota.gs`) keeps counting. |
+| `UrlFetchApp` | `fetch` | Quota counting (`Kuota.gs`) keeps counting. Telegram calls become no-ops for moved coaches (D13). |
 | `MailApp` | email provider (Resend or similar, chosen in T-3002) | Same `_mailSend_` entry point; the daily cap becomes a setting. |
 | `Utilities` (dates, UUID, HMAC, base64, blobs) | Web Crypto + small helpers | Already written once in `demo-runtime.js` (sync SHA-256/HMAC). `formatDate` keeps `Asia/Jakarta`. |
 | `Session` | tenant config | `getScriptTimeZone` = tenant time zone; `requireOwner_` (editor-only tools) becomes owner-only through XNK HQ. |
@@ -69,18 +70,18 @@ Tools (new, in `apps-script/platform/tools/`):
 - `push-back` — the nightly copy from Postgres to the coach's Sheet (D7). It runs **inside the old Apps Script project** (a trigger pulls a signed JSON from the Worker and writes the sheets), so Google credentials never go to Cloudflare.
 
 Cutover night (about 30 minutes, never on the 1st–3rd of a month, never during Ramadan sahur hours):
-1. Banner two days before (existing `Content` pengumuman, coach's own words).
+1. In-app banner two days before (existing `Content` pengumuman, D14). No personal message.
 2. 23:00 WIB: old system goes **read-only** for that coach (existing `hubReadonly` gate, Phase T-2251) so no write is lost.
 3. `pull-sheet` → `load-tenant` → `verify-tenant`. Any mismatch = stop, turn read-only off, try another night.
 4. Point the coach's pages to the new API (`exec` in `hub.json`, or `XNK_CONFIG.exec` for xnk.my.id) and publish.
 5. Smoke test on a phone: coach login, client login, one booking, one workout save, one food log.
-6. Done. The old project stays installed, read-only, receiving the nightly copy.
+6. Done. The old project stays installed, read-only, receiving the nightly copy, for good (D15).
 
 **Way back (R2):** run `push-back` once more (so writes made on the new system reach the Sheet), turn read-only off on the old system, point `exec` back. Allowed at any time in the first 30 days; after that only on purpose.
 
 ## 6. New domain and carried-over logins (D8)
 
-- New domain from [Brand.md](Brand.md) (recommended `xnkcoach.id`; the owner buys it in T-3030). Pages: `xnkcoach.id` (hub landing), `xnkcoach.id/<slug>/` and `/<slug>/klien/` like today's hub, the owner's panel and portal under their own slug, XNK HQ at `/adminxnk`.
+- New domain **`xnkcoach.id`** (owner's pick; bought in T-3030). Pages: `xnkcoach.id` (hub landing), `xnkcoach.id/<slug>/` and `/<slug>/klien/` like today's hub, the owner's panel and portal under their own slug, XNK HQ at `/adminxnk`.
 - Old addresses (xnk.my.id, xnk.web.id, xnkbooking.my.id, book.xnkbooking.my.id) stay on GitHub Pages and become **redirect pages**. Browser storage belongs to each address, so the redirect page reads the device's saved token (`xnk_admin_token`, `xnk_member_token`, hub-prefixed keys) and passes it to the new address **in the URL fragment** (`#handoff=…`), which is never sent to any server; the new page stores it under the same key and removes the fragment at once. Device caches are not carried; they refill on the first open.
 - Home-screen icons and installed apps point at the old address and keep working through the redirect; the portal shows the existing "Tambah ke Layar Utama" hint once on the new address.
 - The Android shell and desktop apps (`android/`, Pake) get the new URL in their next build; old builds follow the redirect.
@@ -95,7 +96,8 @@ Cutover night (about 30 minutes, never on the 1st–3rd of a month, never during
 ## 8. Push, email and Telegram
 
 - Web Push: the Worker can sign VAPID and encrypt payloads itself, so after a coach's cutover their pushes are sent straight from the cron, and the GitHub Actions relay (`push.yml`, `hub-push.js`) is no longer needed for them. Same planner (`Push.gs`), same texts.
-- Email: provider chosen in T-3002, same digests as today. Telegram: unchanged (fetch).
+- **Telegram is dropped for moved coaches (D13).** Set `NOTIF_EMAIL_REMINDERS=on` for them: the reminder digests (`_rmdSendDigest_` → `kirimEmailTombol_`, same texts and `wa.me` buttons) go by email, and the alert sends that went to Telegram (`kirimNotifTelegram_` callers: renewal request, low rating, hold request, package finished) go through `_pushEvent_` to the coach's devices. Same rule as before: first name and number only, never comments or health data.
+- Email provider chosen in T-3002; the daily cap becomes a setting.
 
 ## 9. XNK HQ and the hub
 
