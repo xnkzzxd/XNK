@@ -1,7 +1,7 @@
 name: Checks
 
 # Every pull request, whatever it touches (docs too): every check from docs/Agent.md §5.
-# Three jobs run side by side (the two browser-check runs take ~10 minutes each and used to run one
+# Four jobs run side by side (platform = the Phase V engine, Node only) (the two browser-check runs take ~10 minutes each and used to run one
 # after the other, which brought the single job close to its 40-minute limit):
 #   fast            syntax, node tests, site build, share/demo/offline checks
 #   browser-static  browser-check against the static build (fetch + the real doPost)
@@ -122,11 +122,24 @@ jobs:
       - name: "Browser check, Apps Script fallback (templates from src, google.script.run)"
         run: RPC_MODE=gas node apps-script/pt-scheduler/tools/browser-check.js
 
-  # The one required check: green only when all three jobs above passed (a skipped, failed or
+  # Phase V (docs/platform): the new engine (server code on Supabase Edge Functions). Node only, about a minute.
+  platform:
+    name: platform (new engine)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: New engine tests (apps-script/platform/tests)
+        run: node --test apps-script/platform/tests/*.test.js
+
+  # The one required check: green only when all four jobs above passed (a skipped, failed or
   # cancelled job counts as red).
   checks:
     name: checks
-    needs: [fast, browser-static, browser-gas]
+    needs: [fast, browser-static, browser-gas, platform]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -136,4 +149,5 @@ jobs:
           echo "fast: ${{ needs.fast.result }}"
           echo "browser-static: ${{ needs.browser-static.result }}"
           echo "browser-gas: ${{ needs.browser-gas.result }}"
-          test "${{ needs.fast.result }}" = "success" && test "${{ needs.browser-static.result }}" = "success" && test "${{ needs.browser-gas.result }}" = "success"
+          echo "platform: ${{ needs.platform.result }}"
+          test "${{ needs.fast.result }}" = "success" && test "${{ needs.browser-static.result }}" = "success" && test "${{ needs.browser-gas.result }}" = "success" && test "${{ needs.platform.result }}" = "success"
