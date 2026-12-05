@@ -1,0 +1,12 @@
+{
+  "name": "xnk-platform",
+  "private": true,
+  "description": "Phase V: the new engine (Supabase Edge Functions + Postgres) for the unchanged pt-scheduler server code.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "postgres": "3.4.5"
+  }
+}
