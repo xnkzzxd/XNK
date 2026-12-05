@@ -41,9 +41,9 @@ Surface used by `src/*.gs` today (counted 2026-12-05): `PropertiesService` 93, `
 
 | Google service | New backing | Notes |
 | --- | --- | --- |
-| `SpreadsheetApp` (sheets, ranges, `getValues`, `appendRow`, `setValues`, `flush`) | Postgres table per sheet | §4. Reads load the whole sheet once per request (the code already expects whole-sheet reads and memoizes them, Phase W); writes are batched and sent at `flush()` or the end of the request, in one transaction. |
+| `SpreadsheetApp` (sheets, ranges, `getValues`, `appendRow`, `setValues`, `flush`) | `sheet_rows` (one jsonb row per sheet row) | §4. Sheets are loaded before the request (unchanged ones stay in isolate memory); changed rows are saved after it, in one transaction. |
 | `PropertiesService` | table `props(tenant, key, value)` | Secrets (token key, Telegram token, VAPID key) stay in this table, readable only by the Worker's service role. |
-| `CacheService` | unlogged Postgres table `cache(tenant, key, value, expires)` (Workers KV on the fallback) | Same TTLs; keys get the tenant prefix. |
+| `CacheService` | unlogged Postgres table `cache(tenant, key, value, hash, expires)` (Workers KV on the fallback) | Same TTLs; keys get the tenant prefix. |
 | `LockService.getScriptLock` | Postgres advisory lock per tenant | Same "one writer per coach" semantics as today, but now held for milliseconds, not seconds. |
 | `ScriptApp` triggers | `pg_cron` + `pg_net` calling the function (Cron Triggers on the fallback) | One cron every 5 min loops over tenants and calls their `runReminderTick` / `runWarmTick` / `runPushTick`, which keep their own WIB-hour gates and throttles. `newTrigger` / `deleteTrigger` become a per-tenant on/off flag. |
 | `DriveApp` (photos, proofs, coach photos, backup folders) | Supabase Storage | Private buckets; files are served as data URLs exactly as today (rule 7b). Coach photos (public today) get a public bucket. |
@@ -54,11 +54,23 @@ Surface used by `src/*.gs` today (counted 2026-12-05): `PropertiesService` 93, `
 
 **Dates.** Sheets turns some cells into `Date` objects; the code handles that (`_isoDateCell_`, `_appendRow_`). The adapter stores each cell as Sheets would show it to `getValues()` (number, string, boolean or date) with its type, so the code sees exactly what it sees today. The copy tool (§5) records the type of every cell.
 
-## 4. Data: one table per sheet
+## 4. Data: one row table for every sheet (changed in T-3111)
 
-- For each sheet, a table `t_<sheet>` with `tenant_id`, `row_no` and one column per header, plus a `cells jsonb` overflow for columns added later (rule 4: append, never reorder). Header order is stored in `sheet_meta(tenant, sheet, headers[])` so `getRange(r, c)` maps to the right column.
-- This keeps the code's view (rows and columns) while giving real SQL tables for later speed work and reports.
-- **Tenant = a coach.** Every row carries `tenant_id`. Row Level Security is on for all tables with **no browser access at all**: only the Worker (service role) reads or writes. The browser never gets a Supabase key, so the existing token checks (`requireAdmin_`, `requireMember_`, `_coachGate_`, `_planGate_`, `_lockGate_`, `_readonlyGate_`) stay the only doors, exactly as today.
+**Changed 2026-12-05 (T-3111).** The first idea was one typed table per sheet (`t_<sheet>`, one column per header). Building the adapters showed the server code inserts columns at runtime (`insertColumnAfter`, `_ensure…Columns_`), maps them by header name and sometimes rewrites whole ranges; a fixed table per sheet would need schema changes at runtime and a second mapping layer, with more ways to differ from Sheets. So every sheet is stored the same way, in `apps-script/platform/adapters/schema.sql`:
+
+| Table | Holds |
+| --- | --- |
+| `sheet_rows(tenant_id, sheet, row_no, cells jsonb)` | One row per sheet row; `cells` = the values as `getValues()` returns them (dates as `{"$d": iso}`, trailing empty cells dropped). |
+| `sheet_meta(tenant_id, sheet, version, n_rows, created_at)` | Sheet list in creation order (`getSheets()`), row count, and a version bumped on every change. |
+| `props(tenant_id, key, value)` | Script Properties (secrets included). |
+| `cache(tenant_id, key, value, hash, expires_at)` | CacheService, **unlogged** (like Google's cache, may be lost). |
+| `tenant_state(tenant_id, version, triggers)` | One version per coach, bumped by every save; installed trigger names. |
+
+- **One request** = load a snapshot, run the unchanged synchronous code on it (`adapters/google.js`, copy-on-write sheets), save only the rows that changed in one transaction (`adapters/engine.js`, `adapters/pg-store.js`). The isolate keeps loaded sheets in memory and reloads only sheets whose `version` moved, so a warm request is three small queries.
+- **One writer per coach**: functions in `_apiWrites_()` take `pg_advisory_xact_lock` before loading (Apps Script's script lock, held for milliseconds). A read that still writes (a session, a migration, a memo) saves only if the coach's version did not move; otherwise it runs again under the lock. `LockService` in the code is then a no-op.
+- **Cache**: every load brings the cache index plus values up to 2 KB; larger values come from isolate memory when their hash matches, else they count as a miss and the code rebuilds them (it always can).
+- Real SQL tables for reports and speed work can be added later as views or copies over `sheet_rows`; they are not needed for parity.
+- **Tenant = a coach.** Every row carries `tenant_id`. Row Level Security is on for all tables with **no browser access at all**: only the engine (service role) reads or writes. The browser never gets a Supabase key, so the existing token checks (`requireAdmin_`, `requireMember_`, `_coachGate_`, `_planGate_`, `_lockGate_`, `_readonlyGate_`) stay the only doors, exactly as today.
 - Tokens stay valid: they are signed with a key from Script Properties, and that key is copied with the properties (§5), so nobody is logged out by the move.
 
 ## 5. Copy tool and cutover (one coach, one night)

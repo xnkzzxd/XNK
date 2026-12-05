@@ -1,5 +1,11 @@
 # Phase V status (newest first)
 
+## 2026-12-05 · T-3111 adapters on real tables
+- `apps-script/platform/adapters/`: `google.js` (the Google services over a snapshot, copy-on-write sheets, row-level diff), `engine.js` (load → run the unchanged `src/*.gs` → save; write functions under a per-coach advisory lock, reads that write saved optimistically and rerun under the lock on conflict), `memory-store.js`, `pg-store.js` (Postgres; unchanged sheets stay in isolate memory), `schema.sql`.
+- Storage changed from "one typed table per sheet" to one jsonb row table for every sheet, because the code adds columns at runtime (Design §4 updated with the reason).
+- Tests `tests/adapters.test.js`: cell codec, harness surface parity, copy-on-write diff, cache, login / bootstrap / booking equal to the Apps Script harness and persisted, 4 parallel bookings with none lost, error shapes, optimistic rerun; the same engine tests against Postgres (CI starts a Postgres 16 service).
+- Next: T-3112 build the Edge Function from these adapters and deploy it to `xnk-test`.
+
 ## 2026-12-05 · Wave 1 order approved; T-3103 repo layout
 - Owner approved the Wave 1 order: T-3103 → T-3111/T-3112 → T-3113 → T-3114, one PR each.
 - Done: `apps-script/platform/README.md` (layout and rules), `tests/spike.test.js` (bundle builds from today's src, Hari ini calls, saved state, error shapes), CI job `platform (new engine)` required through `checks`.
