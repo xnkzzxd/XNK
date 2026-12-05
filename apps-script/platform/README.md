@@ -9,6 +9,8 @@ Rule #1: the screens stay exactly the same. Rule #2: the old Apps Script system 
 | `spike/` | The first proof: Hari ini on an Edge Function with demo data (throwaway). | T-3110 |
 | `adapters/` | `google.js` (Google services over a snapshot), `engine.js` (load → run → save, locks), `memory-store.js`, `pg-store.js`, `schema.sql`. | T-3111 |
 | `tools/` | `gs-source.js` (all `src/*.gs` joined), `build-worker.js` (bundle `src/*.gs` + adapters), later the copy tools. | T-3112, T-3125 |
+| `worker/` | `index.ts` = the Edge Function `xnk-engine` (deploy with the pinned commit of `out/`). | T-3112 |
+| `out/` | `worker.js` + `demo-seed.json` from `tools/build-worker.js` (committed so the function can fetch them; rebuild before a deploy). | T-3112 |
 | `tests/` | `npm ci` in this folder, then `node --test apps-script/platform/tests/*.test.js`; set `XNK_PG_URL` to also run the Postgres tests (CI job `platform (new engine)` starts Postgres 16). | T-3103+ |
 
 Rules for this folder:
