@@ -1,0 +1,88 @@
+// Phase V (T-3112): Supabase Edge Function "xnk-engine" — the new engine.
+// Same contract as Apps Script doPost: POST text/plain {fn, args, cid?, re?} -> {ok, data, v} / {ok:false, error, auth, v, code?}.
+// URL: .../functions/v1/xnk-engine/<tenant>  (tenant = one coach; default XNK_TENANT).
+// The server code is apps-script/platform/out/worker.js (every pt-scheduler/src/*.gs, unchanged, plus the adapters),
+// fetched once per cold start from GitHub at a pinned commit. Data lives in the tables of adapters/schema.sql,
+// reached with the function's own SUPABASE_DB_URL (service role; the browser never gets a Supabase key).
+// Tenants named demo* are seeded with the demo sample data on first use; any other tenant must be copied in first.
+import postgres from 'npm:postgres@3.4.5';
+
+const SHA = Deno.env.get('XNK_SHA') ?? '__SHA__';
+const BASE = Deno.env.get('XNK_BASE_URL') ?? `https://raw.githubusercontent.com/xnkzzxd/XNK/${SHA}/apps-script/platform/out/`;
+const DEFAULT_TENANT = Deno.env.get('XNK_TENANT') ?? 'demo';
+const EXEC_URL = Deno.env.get('XNK_EXEC_URL') ?? '';
+
+// Transaction pooler: no prepared statements; the advisory lock is per transaction, so pooling is safe.
+const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { max: 4, prepare: false, onnotice: () => {} });
+
+// deno-lint-ignore no-explicit-any
+type W = any;
+let W: W = null;
+let engine: W = null;
+let store: W = null;
+let booting: Promise<void> | null = null;
+const cold = { fetchMs: 0, evalMs: 0, at: '' };
+const seeded = new Set<string>();
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'content-type',
+  'Access-Control-Expose-Headers': 'server-timing',
+};
+const json = (o: unknown, extra: Record<string, string> = {}) =>
+  new Response(JSON.stringify(o), { headers: { ...CORS, 'content-type': 'application/json', ...extra } });
+
+async function boot() {
+  const t0 = performance.now();
+  const js = await fetch(BASE + 'worker.js').then((r) => { if (!r.ok) throw new Error('worker.js ' + r.status); return r.text(); });
+  const t1 = performance.now();
+  (0, eval)(js);
+  // deno-lint-ignore no-explicit-any
+  W = (globalThis as any).XNK_WORKER;
+  store = W.createPgStore(sql);
+  engine = W.createEngine(W.GS, { store, tz: 'Asia/Jakarta', execUrl: EXEC_URL });
+  Object.assign(cold, { fetchMs: Math.round(t1 - t0), evalMs: Math.round(performance.now() - t1), at: new Date().toISOString() });
+}
+
+async function ensureSeed(tenant: string) {
+  if (seeded.has(tenant)) return;
+  const st = await sql`select 1 from tenant_state where tenant_id = ${tenant}`;
+  if (!st.length) {
+    if (!/^demo[a-z0-9-]*$/.test(tenant)) throw new Error('Coach belum dipindahkan.');
+    const seed = await fetch(BASE + 'demo-seed.json').then((r) => r.json());
+    const sheets: Record<string, unknown[][]> = {};
+    for (const n of Object.keys(seed.sheets)) sheets[n] = seed.sheets[n].map(W.G.decodeRow);
+    await store.put(tenant, { sheets, props: seed.props });
+  }
+  seeded.add(tenant);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+  const t0 = performance.now();
+  try {
+    if (!engine) await (booting ||= boot());
+  } catch (e) {
+    booting = null;
+    return json({ ok: false, error: 'Server belum siap: ' + String(e), auth: false, v: 0 });
+  }
+  const parts = new URL(req.url).pathname.split('/').filter(Boolean);
+  const i = parts.indexOf('xnk-engine');
+  const tenant = (i >= 0 && parts[i + 1]) || DEFAULT_TENANT;
+  if (!/^[a-z0-9-]{2,40}$/.test(tenant)) return json({ ok: false, error: 'Permintaan tidak valid.', auth: false, v: 0 });
+  if (req.method === 'GET') return json({ cold, tenant, stats: store.stats });
+  try {
+    await ensureSeed(tenant);
+    const body = await req.text();
+    const t1 = performance.now();
+    const r = await engine.handle(tenant, body);
+    const t2 = performance.now();
+    const timing = `boot;dur=${(t1 - t0).toFixed(1)}, engine;dur=${(t2 - t1).toFixed(1)}`;
+    return new Response(r.text, { headers: { ...CORS, 'content-type': 'application/json', 'server-timing': timing, 'x-xnk': JSON.stringify(r.stats) } });
+  } catch (e) {
+    const msg = String((e as Error)?.message ?? e);
+    console.error('xnk-engine', tenant, msg);   // database detail stays in the function log, never in the answer
+    return json({ ok: false, error: msg === 'Coach belum dipindahkan.' ? msg : 'Server sedang sibuk. Coba lagi sebentar.', auth: false, v: 0 });
+  }
+});
