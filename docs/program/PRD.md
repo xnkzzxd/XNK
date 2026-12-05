@@ -191,7 +191,7 @@ Aturan untuk Fase U:
 - Semua fungsi **member** baru (`getMyProgramProfile`, `saveMyProgramProfile`, `acceptAutoProgram`, `setMyProgramAuto`, `getMySwapOptions`, `swapMyProgramExercise`, `setMyFormCheck`) masuk `_appApi_` + test `doPost`, jadi bisa dipanggil dari halaman GitHub Pages.
 - Semua logika aturan di fungsi murni `ProgramGen.gs` tanpa `SpreadsheetApp` (data masuk sebagai argumen), supaya nanti bisa dipindah ke backend lain (Phase V) tanpa ditulis ulang; test Node sudah menjalankannya di luar Apps Script.
 - Aset statis (library gerakan, `figure.min.json`, katalog publik) di GitHub Pages, bukan Apps Script.
-- Fungsi **admin** tidak dibuka lewat `doPost` di fase ini. Membuka API admin untuk panel di GitHub Pages adalah keputusan keamanan terpisah (daftar putih admin + token di body + batas laju), dicatat sebagai tugas lanjutan di `docs/platform/TODO.md`.
+- Fungsi **admin** tidak dibuka lewat `doPost` di fase ini. Membuka API admin untuk panel di GitHub Pages adalah keputusan keamanan terpisah (daftar putih admin + token di body + batas laju), dicatat sebagai tugas lanjutan di `docs/platform/archive-2026-10/TODO.md`.
 - T-1606 menambah `tools/api-check.js`: memanggil `doPost` dari origin lokal lewat Playwright (`fetch` text/plain) ke deployment uji, untuk memastikan jawaban terbaca (CORS) — dijalankan manual, bukan di CI (CI tidak memanggil jaringan).
 
 ## 3. Data klien

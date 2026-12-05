@@ -1,0 +1,15 @@
+# Phase V: move XNK Coach to Supabase + Cloudflare (rewritten 2026-12-05)
+
+Status: **planned, waiting for the owner's approval** of this plan. Nothing is built.
+
+| File | What |
+| --- | --- |
+| [PRD.md](PRD.md) | What and why: goals, the owner's rules, decisions |
+| [Design.md](Design.md) | How: architecture, data, cutover, way back |
+| [Risks.md](Risks.md) | What can go wrong and what we do about it |
+| [TODO.md](TODO.md) | Tasks T-3000+, in waves |
+| [STATUS.md](STATUS.md) | Log, newest first |
+| [Brand.md](Brand.md), [IA.md](IA.md), [CI.md](CI.md) | Kept from the first plan: brand check (XNK Coach), screen map, CI |
+| [archive-2026-10/](archive-2026-10/) | The first Phase V plan (history only) |
+
+The short version: **the screens stay byte for byte the same; only the engine behind `window.XNK_CONFIG.exec` changes.** The old Apps Script system keeps running until the new one has proven itself, coach by coach.
