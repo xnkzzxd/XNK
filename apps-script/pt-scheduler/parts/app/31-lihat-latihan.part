@@ -125,6 +125,33 @@
   }
   window.wkDayHtml = wkDayHtml;
 
+  // ── Riwayat latihan: satu baris yang sama untuk coach (halaman klien) dan klien (Latihan) ──
+  // Tanggal (hari + angka besar), judul + rasa, angka singkat, gambar gerakan bertumpuk, panah. Ketuk = lembar lihat latihan.
+  function wkHistDate(iso) {
+    const d = new Date(iso + 'T12:00:00+07:00');
+    return '<span class="wd-hdate"><span>' + DOW_SHORT[d.getDay()] + '</span><b class="num">' + d.getDate() + '</b></span>';
+  }
+  function wkHistThumbs(items) {
+    return '<span class="wd-hthumbs" aria-hidden="true">' + items.slice(0, 3).map(it => exThumb(it, 'wd-hth', it.exId && window.exItem ? window.exItem(it.exId) : null)).join('') + '</span>';
+  }
+  function wkHistRow(mode, memberId, d, x) {
+    x = x || {};
+    const hr = x.hari || (d.items.find(i => i.hari) || {}).hari || 'Latihan bebas';
+    const n = wkdNums(Object.assign({ session: x }, d), mode === 'admin' ? 'admin' : 'client', memberId);
+    const meta = [d.items.length + ' gerakan', n.sets + ' set'];
+    if (n.vol) meta.push(wkdVolTxt(n.vol));
+    if (n.mnt) meta.push(n.mnt + ' mnt');
+    return '<button type="button" class="wd-hrow" aria-label="Detail latihan ' + h(pgLabel(d.tanggal)) + '" onclick="window.wkDayOpen(\'' + (mode === 'admin' ? 'admin' : 'client') + '\',\'' + h(memberId || '') + '\',\'' + h(d.tanggal) + '\')">' +
+      wkHistDate(d.tanggal) + '<span class="wd-hmain"><b class="truncate">' + h(hr) + (x.rasa ? ' ' + WL_FACES[x.rasa - 1][0] : '') + '</b><span class="num">' + h(meta.join(' · ')) + '</span></span>' +
+      wkHistThumbs(d.items) + icon('chevron-right') + '</button>';
+  }
+  function wkHistPend(q) {
+    const sets = q.entries.reduce((n, e) => n + e.sets.length, 0);
+    return '<div class="wd-hrow">' + wkHistDate(q.date) + '<span class="wd-hmain"><b class="truncate">' + h(q.hari || 'Latihan bebas') + '</b><span class="truncate">' + h(q.entries.length + ' gerakan · ' + sets + ' set') + '</span></span>' +
+      '<span class="pill soft">' + (q.retry ? 'Menunggu sinyal' : 'Gagal') + '</span></div>';
+  }
+  window.wkHistRow = wkHistRow; window.wkHistPend = wkHistPend;
+
   // ── Lembar lihat latihan (#sheet-wkday, prefix wd-) ──
   function wkdEditable(mode, date) { return date >= wkAddDays(wkToday(), mode === 'admin' ? -90 : -7); }
   function wkdPaintSheet() {

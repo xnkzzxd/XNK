@@ -310,18 +310,9 @@
     if (!days.length && !pend.length) return wd ? '<div class="px-sec cp-sec"><h3>Riwayat latihan</h3></div><p class="cp-empty">' + icon('dumbbell') + ' Belum ada latihan tercatat.</p>' : '';
     const ses = {}; ((wd && wd.sessions) || []).forEach(x => { ses[x.tanggal] = x; });
     const max = cpw.all ? days.length : 5, id = h(key);
-    const rows = pend.map(function (q) {
-      const sets = q.entries.reduce((n, e) => n + e.sets.length, 0);
-      return '<div class="cp-row"><span class="cp-row-d"><b>' + h(pgLabel(q.date)) + '</b><span>' + h(q.hari || 'Latihan bebas') + '</span></span><span class="grow cp-row-t truncate">' + h(q.entries.length + ' gerakan · ' + sets + ' set') + '</span><span class="pill soft cp-row-st">' + (q.retry ? 'Menunggu sinyal' : 'Gagal') + '</span></div>';
-    }).join('') + days.slice(0, max).map(function (d) {
-      const x = ses[d.tanggal] || {}, hr = x.hari || (d.items.find(i => i.hari) || {}).hari || 'Latihan bebas';
-      const sets = d.items.reduce((n, it) => n + it.sets.length, 0), meta = [d.items.length + ' gerakan', sets + ' set'];
-      if (x.durasi) meta.push(Math.round(x.durasi / 60) + ' mnt');
-      const inner = '<span class="cp-row-d"><b>' + h(pgLabel(d.tanggal)) + (x.rasa ? ' ' + WL_FACES[x.rasa - 1][0] : '') + '</b><span class="truncate">' + h(hr) + '</span></span><span class="grow cp-row-t truncate">' + h(meta.join(' · ')) + (x.catatan ? ' · ' + h(x.catatan) : '') + '</span>';
-      return '<button type="button" class="cp-row" aria-label="Detail latihan ' + h(pgLabel(d.tanggal)) + '" onclick="window.wkDayOpen(\'admin\',\'' + id + '\',\'' + h(d.tanggal) + '\')">' + inner + icon('chevron-right') + '</button>';
-    }).join('');
+    const rows = pend.map(q => window.wkHistPend(q)).join('') + days.slice(0, max).map(d => window.wkHistRow('admin', key, d, ses[d.tanggal])).join('');
     return '<div class="px-sec cp-sec"><h3>Riwayat latihan</h3><span>' + days.length + ' hari · ketuk untuk lihat</span></div><div class="card cp-list-card">' + rows +
-      (days.length > max ? '<button type="button" class="cp-row cp-row-more" onclick="window.cpWkAll(\'' + id + '\')">Tampilkan semua (' + days.length + ')</button>' : '') + '</div>';
+      (days.length > max ? '<button type="button" class="wd-hmore" onclick="window.cpWkAll(\'' + id + '\')">Tampilkan semua (' + days.length + ')</button>' : '') + '</div>';
   }
   window.cpWkAll = function (memberId) { cpw.all = true; window.cpLatRender(memberId); };
   window.cpLatRender = function (memberId) {

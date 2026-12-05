@@ -4058,6 +4058,25 @@ details.cp-day[open] .cp-day-names { display: none; }
   .wd-exgrid > .wd-ex:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @media (hover: hover) { .wd-tap:hover { background: color-mix(in srgb, var(--fg) 3%, transparent); } }
+/* Riwayat latihan (coach dan klien sama): baris bergambar dalam satu kartu. */
+.wd-hlist { padding: 4px 0; overflow: hidden; }
+.wd-hrow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 68px; padding: 10px 16px; background: none; border: 0; border-top: 1px solid var(--border); color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.wd-hlist > .wd-hrow:first-child { border-top: 0; }
+.wd-hrow > svg.lucide { flex: none; width: 18px; height: 18px; color: var(--fg-muted); }
+.wd-hrow:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.wd-hdate { flex: none; width: 48px; height: 48px; border-radius: 14px; background: var(--surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.wd-hdate span { font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-muted); }
+.wd-hdate b { font-size: var(--fs-xl); font-weight: 800; margin-top: 2px; }
+.wd-hmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wd-hmain b { font-weight: 800; }
+.wd-hmain > span { font-size: var(--fs-sm); color: var(--fg-muted); }
+.wd-hthumbs { flex: none; display: flex; }
+.wd-hth { width: 34px; height: 34px; border-radius: 10px; object-fit: cover; background: var(--surface-2); border: 2px solid var(--surface); display: grid; place-items: center; margin-left: -10px; }
+.wd-hth:first-child { margin-left: 0; }
+.wd-hth svg { width: 16px; height: 16px; }
+.wd-hmore { display: block; width: 100%; min-height: 48px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--fg); font: inherit; font-weight: 700; cursor: pointer; }
+@media (max-width: 380px) { .wd-hthumbs { display: none; } }
+@media (hover: hover) { .wd-hrow:hover, .wd-hmore:hover { background: color-mix(in srgb, var(--fg) 3%, transparent); } }
 </style>
 
 </head>
@@ -13134,8 +13153,10 @@ details.cp-day[open] .cp-day-names { display: none; }
     const hari = (w && w.next) || p.days[0].hari, day = p.days.find(d => d.hari === hari) || p.days[0];
     let html = '<div class="section-head"><h3 class="section-title">Latihan hari ini</h3>' + (loggedToday ? '<span class="pill solid">Tercatat ✓</span>' : '') + '</div>';
     if (loggedToday) {
-      html += '<p class="li-title">' + h(doneToday && doneToday.hari ? doneToday.hari : day.hari) + (doneToday && doneToday.rasa ? ' ' + WL_FACES[doneToday.rasa - 1][0] : '') + '</p><p class="li-sub">' + loggedToday.items.length + ' gerakan dicatat' + (doneToday && doneToday.durasi ? ' · ' + Math.round(doneToday.durasi / 60) + ' menit' : '') + '</p>' +
-        '<div class="btn-row" style="margin-top:10px"><button type="button" class="btn btn-outline" onclick="window.workoutEditDay(\'client\',\'\',\'' + today + '\')">' + icon('pencil') + 'Ubah</button></div>';
+      // Sinkron: sama dengan blok Latihan di detail sesi coach (ringkasan bergambar + Detail latihan).
+      const dayX = Object.assign({ session: doneToday || {} }, loggedToday);
+      html += '<div role="button" tabindex="0" class="wd-tap" onclick="window.wkDayOpen(\'client\',\'\',\'' + today + '\')" onkeydown="if(event.key===\'Enter\')this.click()" aria-label="Detail latihan">' + wkDayHtml(dayX, { compact: true, mode: 'client' }) + '</div>' +
+        '<button type="button" class="btn btn-outline btn-lg btn-block" style="margin-top:10px" onclick="window.wkDayOpen(\'client\',\'\',\'' + today + '\')">' + icon('eye') + 'Detail latihan</button>';
       return html;
     }
     html += '<p class="li-title">' + h(day.hari) + '</p><p class="li-sub">' + day.items.length + ' gerakan · ' + h(day.items.slice(0, 3).map(i => i.gerakan).join(', ')) + (day.items.length > 3 ? ', …' : '') + '</p>' +
@@ -13164,27 +13185,20 @@ details.cp-day[open] .cp-day-names { display: none; }
       '<text x="' + padX + '" y="' + (H - 6) + '" class="pg-lbl">' + h(pgLabel(weeks[0].start)) + '</text><text x="' + (W - padX) + '" y="' + (H - 6) + '" text-anchor="end" class="pg-lbl">Minggu ini</text></svg>';
   }
   // Riwayat latihan (sesi tercatat, rasa, durasi) dengan tombol ubah; dipakai kartu grafik portal dan halaman klien.
+  const wsh = { all: false };
   function workoutSessionsHtml(w, scope, memberId) {
     const days = (w && w.days) || [];
     // Latihan yang masih di antrean (tanpa sinyal) tetap terlihat di riwayat.
     const pend = wlQueue().filter(wlCanSend).filter(q => scope === 'adm' ? q.mode === 'admin' && String(q.memberId) === String(memberId) : q.mode === 'client');
     if (!days.length && !pend.length) return '';
     const ses = {}; ((w && w.sessions) || []).forEach(x => { ses[x.tanggal] = x; });
-    const pendHtml = pend.map(function (q) {
-      const sets = q.entries.reduce((n, e) => n + e.sets.length, 0);
-      return '<div class="wl-hist-row"><span class="grow" style="min-width:0"><b class="truncate" style="display:block">' + h(pgLabel(q.date)) + ' · ' + h(q.hari || 'Latihan bebas') + '</b><span class="li-sub truncate" style="display:block">' + h(q.entries.length + ' gerakan · ' + sets + ' set') + '</span></span>' +
-        '<span class="pill soft">' + (q.retry ? 'Menunggu sinyal' : 'Gagal') + '</span></div>';
-    }).join('');
-    return '<div class="wk-block"><p class="label">Riwayat latihan</p><div class="stack" style="gap:4px">' + pendHtml + days.slice(0, 6).map(function (d) {
-      const x = ses[d.tanggal] || {}, hr = x.hari || (d.items.find(i => i.hari) || {}).hari || 'Latihan bebas';
-      const sets = d.items.reduce((n, it) => n + it.sets.length, 0);
-      const meta = [d.items.length + ' gerakan', sets + ' set'];
-      if (x.durasi) meta.push(Math.round(x.durasi / 60) + ' mnt');
-      return '<div class="wl-hist-row"><span class="grow" style="min-width:0"><b class="truncate" style="display:block">' + h(pgLabel(d.tanggal)) + ' · ' + h(hr) + (x.rasa ? ' ' + WL_FACES[x.rasa - 1][0] : '') + '</b><span class="li-sub truncate" style="display:block">' + h(meta.join(' · ')) + (x.catatan ? ' · ' + h(x.catatan) : '') + '</span></span>' +
-        '<button type="button" class="btn btn-ghost btn-sm" onclick="window.wkDayOpen(\'' + (scope === 'adm' ? 'admin' : 'client') + '\',\'' + h(memberId || '') + '\',\'' + h(d.tanggal) + '\')" aria-label="Detail latihan ' + h(pgLabel(d.tanggal)) + '">' + icon('eye') + 'Detail</button>' +   // Sinkron: lihat dulu, Edit di dalamnya
-        (scope === 'adm' ? '<button type="button" class="icon-btn plain" onclick="window.wkDeleteDay(\'' + h(memberId || '') + '\',\'' + h(d.tanggal) + '\')" aria-label="Hapus latihan ' + h(pgLabel(d.tanggal)) + '">' + icon('trash-2') + '</button>' : '') + '</div>';   // Fase AD3
-    }).join('') + '</div></div>';
+    const mode = scope === 'adm' ? 'admin' : 'client', max = wsh.all ? days.length : 5;
+    // Sama dengan riwayat di halaman klien coach (Sinkron): baris bergambar, ketuk = lembar lihat latihan (Edit di dalamnya).
+    return '<div class="wk-block"><div class="px-sec"><h3>Riwayat latihan</h3><span>' + days.length + ' hari</span></div><div class="card wd-hlist">' +
+      pend.map(q => window.wkHistPend(q)).join('') + days.slice(0, max).map(d => window.wkHistRow(mode, memberId || '', d, ses[d.tanggal])).join('') +
+      (days.length > max ? '<button type="button" class="wd-hmore" onclick="window.wkHistAll()">Tampilkan semua (' + days.length + ')</button>' : '') + '</div></div>';
   }
+  window.wkHistAll = function () { wsh.all = true; renderProgramCard(); renderWorkoutCard(); };
   function workoutStatsHtml(w, scope, memberId) {
     const st = w && w.stats;
     if (!st || !st.sessions || !st.sessions.length) return '<div class="section-head"><h3 class="section-title">Grafik latihan</h3></div>' + emptyState('bar-chart-3', 'Belum ada catatan angkatan', 'Mulai latihan dari tab Latihan, grafik kekuatan dan volume muncul di sini.', '');
@@ -19814,18 +19828,9 @@ details.cp-day[open] .cp-day-names { display: none; }
     if (!days.length && !pend.length) return wd ? '<div class="px-sec cp-sec"><h3>Riwayat latihan</h3></div><p class="cp-empty">' + icon('dumbbell') + ' Belum ada latihan tercatat.</p>' : '';
     const ses = {}; ((wd && wd.sessions) || []).forEach(x => { ses[x.tanggal] = x; });
     const max = cpw.all ? days.length : 5, id = h(key);
-    const rows = pend.map(function (q) {
-      const sets = q.entries.reduce((n, e) => n + e.sets.length, 0);
-      return '<div class="cp-row"><span class="cp-row-d"><b>' + h(pgLabel(q.date)) + '</b><span>' + h(q.hari || 'Latihan bebas') + '</span></span><span class="grow cp-row-t truncate">' + h(q.entries.length + ' gerakan · ' + sets + ' set') + '</span><span class="pill soft cp-row-st">' + (q.retry ? 'Menunggu sinyal' : 'Gagal') + '</span></div>';
-    }).join('') + days.slice(0, max).map(function (d) {
-      const x = ses[d.tanggal] || {}, hr = x.hari || (d.items.find(i => i.hari) || {}).hari || 'Latihan bebas';
-      const sets = d.items.reduce((n, it) => n + it.sets.length, 0), meta = [d.items.length + ' gerakan', sets + ' set'];
-      if (x.durasi) meta.push(Math.round(x.durasi / 60) + ' mnt');
-      const inner = '<span class="cp-row-d"><b>' + h(pgLabel(d.tanggal)) + (x.rasa ? ' ' + WL_FACES[x.rasa - 1][0] : '') + '</b><span class="truncate">' + h(hr) + '</span></span><span class="grow cp-row-t truncate">' + h(meta.join(' · ')) + (x.catatan ? ' · ' + h(x.catatan) : '') + '</span>';
-      return '<button type="button" class="cp-row" aria-label="Detail latihan ' + h(pgLabel(d.tanggal)) + '" onclick="window.wkDayOpen(\'admin\',\'' + id + '\',\'' + h(d.tanggal) + '\')">' + inner + icon('chevron-right') + '</button>';
-    }).join('');
+    const rows = pend.map(q => window.wkHistPend(q)).join('') + days.slice(0, max).map(d => window.wkHistRow('admin', key, d, ses[d.tanggal])).join('');
     return '<div class="px-sec cp-sec"><h3>Riwayat latihan</h3><span>' + days.length + ' hari · ketuk untuk lihat</span></div><div class="card cp-list-card">' + rows +
-      (days.length > max ? '<button type="button" class="cp-row cp-row-more" onclick="window.cpWkAll(\'' + id + '\')">Tampilkan semua (' + days.length + ')</button>' : '') + '</div>';
+      (days.length > max ? '<button type="button" class="wd-hmore" onclick="window.cpWkAll(\'' + id + '\')">Tampilkan semua (' + days.length + ')</button>' : '') + '</div>';
   }
   window.cpWkAll = function (memberId) { cpw.all = true; window.cpLatRender(memberId); };
   window.cpLatRender = function (memberId) {
@@ -22844,6 +22849,33 @@ details.cp-day[open] .cp-day-names { display: none; }
     return html;
   }
   window.wkDayHtml = wkDayHtml;
+
+  // ── Riwayat latihan: satu baris yang sama untuk coach (halaman klien) dan klien (Latihan) ──
+  // Tanggal (hari + angka besar), judul + rasa, angka singkat, gambar gerakan bertumpuk, panah. Ketuk = lembar lihat latihan.
+  function wkHistDate(iso) {
+    const d = new Date(iso + 'T12:00:00+07:00');
+    return '<span class="wd-hdate"><span>' + DOW_SHORT[d.getDay()] + '</span><b class="num">' + d.getDate() + '</b></span>';
+  }
+  function wkHistThumbs(items) {
+    return '<span class="wd-hthumbs" aria-hidden="true">' + items.slice(0, 3).map(it => exThumb(it, 'wd-hth', it.exId && window.exItem ? window.exItem(it.exId) : null)).join('') + '</span>';
+  }
+  function wkHistRow(mode, memberId, d, x) {
+    x = x || {};
+    const hr = x.hari || (d.items.find(i => i.hari) || {}).hari || 'Latihan bebas';
+    const n = wkdNums(Object.assign({ session: x }, d), mode === 'admin' ? 'admin' : 'client', memberId);
+    const meta = [d.items.length + ' gerakan', n.sets + ' set'];
+    if (n.vol) meta.push(wkdVolTxt(n.vol));
+    if (n.mnt) meta.push(n.mnt + ' mnt');
+    return '<button type="button" class="wd-hrow" aria-label="Detail latihan ' + h(pgLabel(d.tanggal)) + '" onclick="window.wkDayOpen(\'' + (mode === 'admin' ? 'admin' : 'client') + '\',\'' + h(memberId || '') + '\',\'' + h(d.tanggal) + '\')">' +
+      wkHistDate(d.tanggal) + '<span class="wd-hmain"><b class="truncate">' + h(hr) + (x.rasa ? ' ' + WL_FACES[x.rasa - 1][0] : '') + '</b><span class="num">' + h(meta.join(' · ')) + '</span></span>' +
+      wkHistThumbs(d.items) + icon('chevron-right') + '</button>';
+  }
+  function wkHistPend(q) {
+    const sets = q.entries.reduce((n, e) => n + e.sets.length, 0);
+    return '<div class="wd-hrow">' + wkHistDate(q.date) + '<span class="wd-hmain"><b class="truncate">' + h(q.hari || 'Latihan bebas') + '</b><span class="truncate">' + h(q.entries.length + ' gerakan · ' + sets + ' set') + '</span></span>' +
+      '<span class="pill soft">' + (q.retry ? 'Menunggu sinyal' : 'Gagal') + '</span></div>';
+  }
+  window.wkHistRow = wkHistRow; window.wkHistPend = wkHistPend;
 
   // ── Lembar lihat latihan (#sheet-wkday, prefix wd-) ──
   function wkdEditable(mode, date) { return date >= wkAddDays(wkToday(), mode === 'admin' ? -90 : -7); }

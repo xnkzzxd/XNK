@@ -3635,6 +3635,25 @@ details.cp-day[open] .cp-day-names { display: none; }
   .wd-exgrid > .wd-ex:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @media (hover: hover) { .wd-tap:hover { background: color-mix(in srgb, var(--fg) 3%, transparent); } }
+/* Riwayat latihan (coach dan klien sama): baris bergambar dalam satu kartu. */
+.wd-hlist { padding: 4px 0; overflow: hidden; }
+.wd-hrow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 68px; padding: 10px 16px; background: none; border: 0; border-top: 1px solid var(--border); color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.wd-hlist > .wd-hrow:first-child { border-top: 0; }
+.wd-hrow > svg.lucide { flex: none; width: 18px; height: 18px; color: var(--fg-muted); }
+.wd-hrow:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.wd-hdate { flex: none; width: 48px; height: 48px; border-radius: 14px; background: var(--surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.wd-hdate span { font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-muted); }
+.wd-hdate b { font-size: var(--fs-xl); font-weight: 800; margin-top: 2px; }
+.wd-hmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wd-hmain b { font-weight: 800; }
+.wd-hmain > span { font-size: var(--fs-sm); color: var(--fg-muted); }
+.wd-hthumbs { flex: none; display: flex; }
+.wd-hth { width: 34px; height: 34px; border-radius: 10px; object-fit: cover; background: var(--surface-2); border: 2px solid var(--surface); display: grid; place-items: center; margin-left: -10px; }
+.wd-hth:first-child { margin-left: 0; }
+.wd-hth svg { width: 16px; height: 16px; }
+.wd-hmore { display: block; width: 100%; min-height: 48px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--fg); font: inherit; font-weight: 700; cursor: pointer; }
+@media (max-width: 380px) { .wd-hthumbs { display: none; } }
+@media (hover: hover) { .wd-hrow:hover, .wd-hmore:hover { background: color-mix(in srgb, var(--fg) 3%, transparent); } }
 </style>
 <style>html,body{height:100%;margin:0}.layer{position:fixed;inset:0}#share-toast{position:fixed;left:16px;right:16px;bottom:24px;background:#111;color:#fff;padding:12px;border-radius:10px;display:none;z-index:99;text-align:center}</style>
 </head><body>
