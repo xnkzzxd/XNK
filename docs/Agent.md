@@ -107,7 +107,7 @@ The test harness (`tests/harness.js`) fakes Apps Script: `env.props` is Script P
 If the owner edited code in the Apps Script editor, pull it into the repo **before** merging anything, or the deploy will erase it:
 
 ```powershell
-cd C:\Users\erlan\XNK\apps-script\pt-scheduler
+cd C:\Projects\xnk\apps-script\pt-scheduler
 clasp pull
 ```
 
