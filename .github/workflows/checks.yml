@@ -127,12 +127,25 @@ jobs:
     name: platform (new engine)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: xnk_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: New engine tests (apps-script/platform/tests)
+      - name: Install (apps-script/platform)
+        run: npm ci --prefix apps-script/platform
+      - name: New engine tests (apps-script/platform/tests, Postgres included)
+        env:
+          XNK_PG_URL: postgres://postgres:postgres@localhost:5432/xnk_test
         run: node --test apps-script/platform/tests/*.test.js
 
   # The one required check: green only when all four jobs above passed (a skipped, failed or

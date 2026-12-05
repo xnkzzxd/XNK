@@ -1,0 +1,335 @@
+// Phase V (T-3111): the Google services that pt-scheduler/src/*.gs uses, backed by data loaded from Postgres.
+// Synchronous on purpose: the server code calls SpreadsheetApp / PropertiesService / CacheService synchronously,
+// so a request works on an in-memory snapshot (loaded before, saved after by engine.js). Runs unchanged in Node
+// (tests) and in the Supabase Edge Function (Deno), so it uses no Node or Deno APIs: only Intl, TextEncoder,
+// crypto.getRandomValues / randomUUID, btoa / atob.
+// The sheet model has the same surface as pt-scheduler/tests/harness.js (tests/adapters.test.js compares them).
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.XNK_GOOGLE = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  // ── Cells ↔ JSON (Postgres jsonb). Dates keep their type: {"$d": iso}. ─────────────────────────────────
+  function encodeCell(v) {
+    if (v instanceof Date) return { $d: isNaN(v.getTime()) ? null : v.toISOString() };
+    if (v === undefined || v === null) return '';
+    if (typeof v === 'number' && !isFinite(v)) return String(v);
+    return v;
+  }
+  function decodeCell(v) {
+    if (v && typeof v === 'object' && Object.prototype.hasOwnProperty.call(v, '$d')) return v.$d === null ? new Date(NaN) : new Date(v.$d);
+    return v;
+  }
+  const encodeRow = row => (row || []).map(encodeCell);
+  const decodeRow = row => (row || []).map(decodeCell);
+  const rowKey = row => JSON.stringify(encodeRow(trimRow(row)));
+  function trimRow(row) {   // trailing empty cells do not change what the sheet shows
+    let n = (row || []).length;
+    while (n > 0 && (row[n - 1] === '' || row[n - 1] === null || row[n - 1] === undefined)) n--;
+    return (row || []).slice(0, n);
+  }
+
+  // FNV-1a (32 bit) over UTF-16 units: cheap content tag for cache values (not a security hash).
+  function fnv(s) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return (h >>> 0).toString(16);
+  }
+
+  // ── Bytes, SHA-256, HMAC, base64 (sync, like Utilities) ─────────────────────────────────────────────────
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  function bytes(data) {
+    if (Array.isArray(data)) return Uint8Array.from(data, b => (b < 0 ? b + 256 : b));
+    if (data instanceof Uint8Array) return data;
+    return enc.encode(data == null ? '' : String(data));
+  }
+  const signed = u8 => Array.from(u8, b => (b > 127 ? b - 256 : b));
+  const K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+    0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+    0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+    0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  function sha256(msg) {
+    const l = msg.length, n = ((l + 9 + 63) >> 6) << 6, m = new Uint8Array(n), dv = new DataView(m.buffer);
+    m.set(msg); m[l] = 0x80; dv.setUint32(n - 4, l * 8); dv.setUint32(n - 8, Math.floor(l / 0x20000000));
+    let H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const w = new Array(64), r = (x, c) => (x >>> c) | (x << (32 - c));
+    for (let o = 0; o < n; o += 64) {
+      for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+      for (let i = 16; i < 64; i++) {
+        const s0 = r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+        const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      H = [H[0] + a, H[1] + b, H[2] + c, H[3] + d, H[4] + e, H[5] + f, H[6] + g, H[7] + h].map(x => x | 0);
+    }
+    const out = new Uint8Array(32), ov = new DataView(out.buffer);
+    H.forEach((x, i) => ov.setUint32(i * 4, x >>> 0));
+    return out;
+  }
+  function hmac(key, msg) {
+    if (key.length > 64) key = sha256(key);
+    const k = new Uint8Array(64); k.set(key);
+    const ip = k.map(x => x ^ 0x36), op = k.map(x => x ^ 0x5c);
+    const inner = new Uint8Array(64 + msg.length); inner.set(ip); inner.set(msg, 64);
+    const outer = new Uint8Array(96); outer.set(op); outer.set(sha256(inner), 64);
+    return sha256(outer);
+  }
+  function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+  const unb64 = s => Uint8Array.from(atob(String(s)), c => c.charCodeAt(0));
+
+  function makeBlob(data, contentType, name) {
+    const buf = data === undefined ? new Uint8Array(0) : bytes(data);
+    return {
+      getBytes: () => signed(buf), getDataAsString: () => dec.decode(buf),
+      getContentType: () => contentType || null, getName: () => name || null,
+      setName(x) { name = x; return this; },
+    };
+  }
+  function formatDate(date, tz, fmt) {
+    let zone; try { new Intl.DateTimeFormat('en', { timeZone: tz }); zone = tz; } catch (e) { zone = undefined; }
+    const p = {};
+    new Intl.DateTimeFormat('en-GB', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', weekday: 'short' })
+      .formatToParts(new Date(date)).forEach(x => { p[x.type] = x.value; });
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const map = { yyyy: p.year, MMM: months[parseInt(p.month, 10) - 1], MM: p.month, dd: p.day, d: String(parseInt(p.day, 10)), HH: p.hour, H: String(parseInt(p.hour, 10)), mm: p.minute, ss: p.second,
+      u: String({ Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 }[p.weekday]) };
+    return fmt.replace(/yyyy|MMM|MM|dd|HH|mm|ss|H|d|u/g, t => map[t]);
+  }
+
+  // ── Spreadsheet model (copy-on-write over the loaded rows) ──────────────────────────────────────────────
+  function colToIndex(letters) { let n = 0; for (const ch of letters.toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64); return n; }
+
+  class Range {
+    constructor(sheet, row, col, numRows, numCols) { Object.assign(this, { sheet, row, col, numRows, numCols }); }
+    getValues() {
+      const rows = this.sheet._rows(), out = [];
+      for (let r = 0; r < this.numRows; r++) {
+        const src = rows[this.row - 1 + r] || [], line = [];
+        for (let c = 0; c < this.numCols; c++) {
+          const v = src[this.col - 1 + c];
+          line.push(v === undefined || v === null ? '' : (v instanceof Date ? new Date(v.getTime()) : v));
+        }
+        out.push(line);
+      }
+      return out;
+    }
+    getValue() { return this.getValues()[0][0]; }
+    getDisplayValues() {
+      const tz = this.sheet.tz;
+      return this.getValues().map(line => line.map(v => {
+        if (v instanceof Date) return formatDate(v, tz, 'yyyy-MM-dd HH:mm:ss');
+        if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+        return String(v);
+      }));
+    }
+    setValues(values) { values.forEach((line, r) => line.forEach((v, c) => this.sheet._set(this.row + r, this.col + c, v))); return this; }
+    setValue(v) { for (let r = 0; r < this.numRows; r++) for (let c = 0; c < this.numCols; c++) this.sheet._set(this.row + r, this.col + c, v); return this; }
+    clearContent() { return this.setValue(''); }
+    // Formatting, validation and notes are not stored in the new engine (the Sheet backup keeps showing data only).
+    setNumberFormat() { return this; }
+    setFontWeight() { return this; }
+    setBackground() { return this; }
+    getRow() { return this.row; }
+    getColumn() { return this.col; }
+    getNumRows() { return this.numRows; }
+    getNumColumns() { return this.numCols; }
+    getA1Notation() { return this.sheet._a1(this.row, this.col) + ':' + this.sheet._a1(this.row + this.numRows - 1, this.col + this.numCols - 1); }
+    _grid(empty) { return Array.from({ length: this.numRows }, () => Array.from({ length: this.numCols }, () => empty)); }
+    getDataValidations() { return this._grid(null); }
+    getNotes() { return this._grid(''); }
+    getBackgrounds() { return this._grid('#ffffff'); }
+    setDataValidation() { return this; }
+    setNote() { return this; }
+    clearDataValidations() { return this; }
+    clearNote() { return this; }
+    clearFormat() { return this; }
+  }
+
+  class Sheet {
+    // base: rows as loaded (shared with the engine's memory, never mutated); own: private copy after the first write.
+    constructor(name, base, tz, isNew) { this.name = name; this.base = base || []; this.own = null; this.tz = tz; this.isNew = !!isNew; this.frozenRows = 0; }
+    _rows() { return this.own || this.base; }
+    _mut() { if (!this.own) this.own = this.base.map(r => (r || []).slice()); return this.own; }
+    get rows() { return this._mut(); }   // harness compatibility (tests read env.sheet(x).rows)
+    getName() { return this.name; }
+    getLastRow() {
+      const rows = this._rows();
+      for (let i = rows.length - 1; i >= 0; i--) if ((rows[i] || []).some(v => v !== '' && v !== null && v !== undefined)) return i + 1;
+      return 0;
+    }
+    getLastColumn() { return this._rows().reduce((m, r) => Math.max(m, (r || []).length), 0); }
+    _set(row, col, v) {
+      const rows = this._mut();
+      while (rows.length < row) rows.push([]);
+      const line = rows[row - 1] || (rows[row - 1] = []);
+      while (line.length < col) line.push('');
+      line[col - 1] = v === undefined ? '' : v;
+    }
+    getDataRange() { return new Range(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
+    getRange(a, b, c, d) {
+      if (typeof a === 'string') {
+        const m = a.match(/^([A-Z]+)(\d*)(?::([A-Z]+)(\d*))?$/i);
+        if (!m) throw new Error('Unsupported A1 notation: ' + a);
+        const c1 = colToIndex(m[1]), r1 = m[2] ? parseInt(m[2], 10) : 1, c2 = m[3] ? colToIndex(m[3]) : c1;
+        const r2 = m[4] ? parseInt(m[4], 10) : (m[2] ? r1 : Math.max(1, this.getLastRow()));
+        return new Range(this, r1, c1, r2 - r1 + 1, c2 - c1 + 1);
+      }
+      return new Range(this, a, b, c || 1, d || 1);
+    }
+    appendRow(values) { const rows = this._mut(); rows.splice(this.getLastRow(), 0, values.slice()); return this; }
+    deleteRow(row) { this._mut().splice(row - 1, 1); }
+    insertColumnAfter(col) { this._mut().forEach(r => { while (r.length < col) r.push(''); r.splice(col, 0, ''); }); }
+    insertColumnBefore(col) { this._mut().forEach(r => { while (r.length < col) r.push(''); r.splice(col - 1, 0, ''); }); }
+    insertRowBefore(row) { this._mut().splice(row - 1, 0, []); }
+    setFrozenRows(n) { this.frozenRows = n; }
+    // No fixed grid in Postgres: the grid is always the data plus Google's defaults.
+    getMaxRows() { return Math.max(1000, this._rows().length); }
+    getMaxColumns() { return Math.max(26, this.getLastColumn()); }
+    getFrozenRows() { return this.frozenRows; }
+    getFrozenColumns() { return 0; }
+    isSheetHidden() { return false; }
+    getConditionalFormatRules() { return []; }
+    setConditionalFormatRules() {}
+    _a1(r, c) { let s = ''; for (let n = c; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s + r; }
+    insertRowsAfter(after, n) { const rows = this._mut(); if (after < rows.length) rows.splice(after, 0, ...Array.from({ length: n }, () => [])); }
+    deleteRows(start, n) { this._mut().splice(start - 1, n); }
+    deleteColumns(start, n) { this._mut().forEach(r => r.splice(start - 1, n)); }
+  }
+
+  class Spreadsheet {
+    constructor(id, sheets) { this.id = id; this.sheets = sheets; }
+    getId() { return this.id; }
+    getSheetByName(name) { return this.sheets.find(s => s.name === name) || null; }
+    getSheets() { return this.sheets.slice(); }
+    insertSheet(name) { const s = new Sheet(name, [], this.tz, true); s.own = []; s.tz = this.tz; this.sheets.push(s); return s; }
+  }
+
+  /**
+   * One request's Google services over a snapshot.
+   * snap = { tenant, tz, sheets: {name: rows}, props: {k: v}, cache: {k: {value, expires}}, now?: () => ms,
+   *          execUrl, effectiveUser, fetch?: (url, opts) => {code, text}, mail?: (msg) => void, log?: (s) => void }
+   * Returns { services, diff() } where diff() lists what changed (sheets per row, props, cache).
+   */
+  function makeServices(snap) {
+    const tz = snap.tz || 'Asia/Jakarta';
+    const clock = snap.now || (() => Date.now());
+    const sheets = Object.keys(snap.sheets || {}).map(n => new Sheet(n, snap.sheets[n], tz, false));
+    const ss = new Spreadsheet(snap.tenant || 'TENANT', sheets); ss.tz = tz;
+    const props = Object.assign({}, snap.props || {});
+    const cache = Object.assign({}, snap.cache || {});
+    const propsSet = {}, propsDel = {}, cacheSet = {}, cacheDel = {};
+    const triggers = (snap.triggers || []).map(h => ({ getHandlerFunction: () => h }));
+    let triggersChanged = false;
+    const logs = [];
+
+    const scriptProps = {
+      getProperty: k => (Object.prototype.hasOwnProperty.call(props, k) ? props[k] : null),
+      setProperty(k, v) { props[k] = String(v); propsSet[k] = props[k]; delete propsDel[k]; return this; },
+      deleteProperty(k) { delete props[k]; propsDel[k] = true; delete propsSet[k]; return this; },
+      getProperties: () => Object.assign({}, props),
+      setProperties(map) { Object.keys(map).forEach(k => this.setProperty(k, map[k])); return this; },
+    };
+    const scriptCache = {
+      get(k) {
+        const e = cache[k];
+        if (!e) return null;
+        if (e.expires <= clock()) { delete cache[k]; return null; }
+        return e.value;
+      },
+      put(k, v, ttl) {
+        const secs = Math.min(21600, Math.max(1, ttl || 600));
+        cache[k] = { value: String(v), expires: clock() + secs * 1000 };
+        cacheSet[k] = cache[k]; delete cacheDel[k];
+      },
+      getAll(keys) { const out = {}; keys.forEach(k => { const v = this.get(k); if (v != null) out[k] = v; }); return out; },
+      putAll(map, ttl) { Object.keys(map).forEach(k => this.put(k, map[k], ttl)); },
+      remove(k) { delete cache[k]; cacheDel[k] = true; delete cacheSet[k]; },
+      removeAll(keys) { keys.forEach(k => this.remove(k)); },
+    };
+    const rnd = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, ch => { const r = Math.random() * 16 | 0; return (ch === 'x' ? r : (r & 3 | 8)).toString(16); }));
+    const unsupported = what => () => { throw new Error(what + ' belum tersedia di mesin baru.'); };
+
+    const services = {
+      SpreadsheetApp: { getActiveSpreadsheet: () => ss, openById: id => { if (id === ss.id) return ss; throw new Error('openById(' + id + ') belum tersedia di mesin baru.'); }, flush: () => {} },
+      PropertiesService: { getScriptProperties: () => scriptProps },
+      CacheService: { getScriptCache: () => scriptCache },
+      // One request runs at a time per coach for writes (engine.js holds a Postgres advisory lock), so the lock is a no-op.
+      LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {}, hasLock: () => true }) },
+      Utilities: {
+        DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
+        getUuid: rnd, formatDate, sleep: () => {}, newBlob: makeBlob,
+        base64Decode: s => signed(unb64(s)),
+        base64Encode: d => b64(bytes(d)),
+        base64EncodeWebSafe: d => b64(bytes(d)).replace(/\+/g, '-').replace(/\//g, '_'),
+        base64DecodeWebSafe: s => signed(unb64(String(s).replace(/-/g, '+').replace(/_/g, '/'))),
+        computeDigest: (alg, v) => { if (alg !== 'sha256') throw new Error('Digest ' + alg + ' belum tersedia.'); return signed(sha256(bytes(v))); },
+        computeHmacSha256Signature: (v, key) => signed(hmac(bytes(key), bytes(v))),
+      },
+      Session: {
+        getActiveUser: () => ({ getEmail: () => '' }),
+        getEffectiveUser: () => ({ getEmail: () => snap.effectiveUser || '' }),
+        getScriptTimeZone: () => tz,
+      },
+      MailApp: {
+        sendEmail: msg => { if (!snap.mail) throw new Error('Email belum tersedia di mesin baru.'); snap.mail(msg); },
+        getRemainingDailyQuota: () => (snap.mailQuota == null ? 100 : snap.mailQuota),
+      },
+      UrlFetchApp: {
+        fetch: (url, opts) => {
+          if (!snap.fetch) throw new Error('UrlFetchApp belum tersedia di mesin baru.');
+          const r = snap.fetch(url, opts || {});
+          return { getResponseCode: () => r.code, getContentText: () => r.text };
+        },
+      },
+      DriveApp: {
+        Access: { ANYONE_WITH_LINK: 'ANYONE_WITH_LINK' }, Permission: { VIEW: 'VIEW' },
+        createFolder: unsupported('DriveApp'), getFolderById: unsupported('DriveApp'), getFileById: unsupported('DriveApp'),
+        searchFiles: () => ({ hasNext: () => false }),
+      },
+      ScriptApp: {
+        WeekDay: { MONDAY: 'MONDAY' },
+        getService: () => ({ getUrl: () => snap.execUrl || '' }),
+        getProjectTriggers: () => triggers.slice(),
+        newTrigger: handler => {
+          const b = { timeBased: () => b, everyDays: () => b, atHour: () => b, onWeekDay: () => b, everyHours: () => b, everyMinutes: () => b, inTimezone: () => b,
+            create: () => { const t = { getHandlerFunction: () => handler }; triggers.push(t); triggersChanged = true; return t; } };
+          return b;
+        },
+        deleteTrigger: t => { const i = triggers.indexOf(t); if (i >= 0) { triggers.splice(i, 1); triggersChanged = true; } },
+      },
+      HtmlService: { XFrameOptionsMode: { ALLOWALL: 'ALLOWALL' }, createTemplateFromFile: unsupported('HtmlService'), createHtmlOutputFromFile: unsupported('HtmlService') },
+      ContentService: { MimeType: { JSON: 'JSON' }, createTextOutput: text => ({ content: text, setMimeType() { return this; } }) },
+      Logger: { log: (...a) => { const s = a.join(' '); logs.push(s); if (snap.log) snap.log(s); } },
+    };
+
+    function diff() {
+      const out = { sheets: {}, props: { set: propsSet, del: Object.keys(propsDel) }, cache: { set: cacheSet, del: Object.keys(cacheDel) }, triggers: null, logs };
+      ss.sheets.forEach(s => {
+        if (!s.own) return;
+        const before = s.base, after = s.own, rows = {};
+        const n = Math.max(before.length, after.length);
+        let changed = s.isNew;
+        for (let i = 0; i < after.length; i++) {
+          if (i >= before.length || rowKey(before[i]) !== rowKey(after[i])) { rows[i + 1] = encodeRow(trimRow(after[i])); changed = true; }
+        }
+        if (after.length < before.length) changed = true;
+        if (changed || n !== after.length) out.sheets[s.name] = { rows, length: after.length, isNew: s.isNew };
+      });
+      if (triggersChanged) out.triggers = triggers.map(t => t.getHandlerFunction());
+      out.dirty = Object.keys(out.sheets).length > 0 || Object.keys(propsSet).length > 0 || out.props.del.length > 0 || !!out.triggers;
+      return out;
+    }
+    return { services, diff, ss };
+  }
+
+  return { makeServices, encodeCell, decodeCell, encodeRow, decodeRow, trimRow, fnv, sha256, hmac, Sheet, Range, Spreadsheet };
+});

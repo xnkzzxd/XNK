@@ -7,9 +7,9 @@ Rule #1: the screens stay exactly the same. Rule #2: the old Apps Script system 
 | Folder | What | Task |
 | --- | --- | --- |
 | `spike/` | The first proof: Hari ini on an Edge Function with demo data (throwaway). | T-3110 |
-| `adapters/` | `SpreadsheetApp`, `PropertiesService`, `CacheService`, `LockService` … on Postgres. | T-3111 |
-| `tools/` | `build-worker.js` (bundle `src/*.gs` + adapters), later the copy tools. | T-3112, T-3125 |
-| `tests/` | `node --test apps-script/platform/tests/*.test.js`, CI job `platform (new engine)`. | T-3103+ |
+| `adapters/` | `google.js` (Google services over a snapshot), `engine.js` (load → run → save, locks), `memory-store.js`, `pg-store.js`, `schema.sql`. | T-3111 |
+| `tools/` | `gs-source.js` (all `src/*.gs` joined), `build-worker.js` (bundle `src/*.gs` + adapters), later the copy tools. | T-3112, T-3125 |
+| `tests/` | `npm ci` in this folder, then `node --test apps-script/platform/tests/*.test.js`; set `XNK_PG_URL` to also run the Postgres tests (CI job `platform (new engine)` starts Postgres 16). | T-3103+ |
 
 Rules for this folder:
 - Edit server behaviour only in `pt-scheduler/src`; this folder only provides the Google services.

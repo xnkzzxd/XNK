@@ -1,0 +1,60 @@
+-- Phase V (T-3111): storage for the new engine. One set of tables for every coach (tenant_id).
+-- A sheet is stored row by row as jsonb (cells as the server code sees them; dates as {"$d": iso}), because the
+-- server code adds columns at runtime and maps them by header name: a fixed typed table per sheet would break
+-- that (see docs/platform/Design.md §4). Only the engine (service role) touches these tables: RLS is on with no
+-- policies, and anon / authenticated have no grants.
+-- Idempotent: safe to run again.
+
+create table if not exists tenant_state (
+  tenant_id text primary key,
+  version   bigint not null default 0,          -- bumped by every save (optimistic check for reads that write)
+  triggers  jsonb  not null default '[]'::jsonb, -- installed trigger handler names (ScriptApp)
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists sheet_meta (
+  tenant_id text not null,
+  sheet     text not null,
+  version   bigint not null default 0,          -- bumped when the sheet changes (engine reuses unchanged sheets)
+  n_rows    integer not null default 0,
+  created_at timestamptz not null default clock_timestamp(),  -- getSheets() order = creation order, like Google
+  primary key (tenant_id, sheet)
+);
+
+create table if not exists sheet_rows (
+  tenant_id text not null,
+  sheet     text not null,
+  row_no    integer not null,                   -- 1-based, like the sheet
+  cells     jsonb not null default '[]'::jsonb,
+  primary key (tenant_id, sheet, row_no)
+);
+
+create table if not exists props (
+  tenant_id text not null,
+  key       text not null,
+  value     text not null,
+  primary key (tenant_id, key)
+);
+
+-- CacheService: unlogged (lost on a crash is fine, like Google's cache).
+create unlogged table if not exists cache (
+  tenant_id  text not null,
+  key        text not null,
+  value      text not null,
+  hash       text not null,
+  expires_at timestamptz not null,
+  primary key (tenant_id, key)
+);
+create index if not exists cache_expires on cache (expires_at);
+
+alter table tenant_state enable row level security;
+alter table sheet_meta   enable row level security;
+alter table sheet_rows   enable row level security;
+alter table props        enable row level security;
+alter table cache        enable row level security;
+
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on tenant_state, sheet_meta, sheet_rows, props, cache from anon, authenticated;
+  end if;
+end $$;

@@ -1,6 +1,6 @@
 # Phase V: move XNK Coach to Supabase + Cloudflare (rewritten 2026-12-05)
 
-Status: **planned, approved by the owner 2026-12-05** (54 decisions). T-3110 spike done and approved (go on Edge Functions), T-3103 done; next is T-3111.
+Status: **planned, approved by the owner 2026-12-05** (54 decisions). T-3110 spike done and approved (go on Edge Functions), T-3103 and T-3111 (adapters on real tables) done; next is T-3112.
 
 | File | What |
 | --- | --- |
