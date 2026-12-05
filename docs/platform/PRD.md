@@ -58,7 +58,7 @@ Move **every coach** (the owner on xnk.my.id and every hub coach) to one system 
 | D21 | **Coach plan prices stay unchanged**; the owner absorbs the hosting cost for now. |
 | D22 | **Telegram is dropped for hub coaches too** (same as D13). |
 | D23 | The owner's move night: **Sunday 23:00 WIB** (never the 1st–3rd of a month). |
-| D24 | Backups: **Supabase daily + a weekly full copy to the owner's Google Drive** (`XNK Backup`). |
+| D24 | Backups: **Supabase daily + a full copy to the owner's Google Drive** (`XNK Backup`), nightly per D47. |
 | D25 | **Coach push alerts are on by default** after a coach moves (they replace Telegram; an agreed exception to "new features off"). |
 | D26 | **Speed work starts right after the owner's move**, not after every coach. |
 | D27 | Hub order: **smallest coach first, one a week**, two or three a week after three smooth moves. |
@@ -86,6 +86,19 @@ Move **every coach** (the owner on xnk.my.id and every hub coach) to one system 
 | D44 | **A coach leaving works as now**: read-only, .xlsx export, final backup, 30 days, then deleted by hand. |
 | D45 | **Old addresses redirect forever**: keep renewing xnk.my.id, xnk.web.id, xnkbooking.my.id. |
 | D46 | **The free test Supabase project stays after go-live**; every change is tried there on fake data first. |
+
+## Decisions, round 5 (2026-12-05, owner)
+
+| # | Decision |
+| --- | --- |
+| D47 | The Drive backup runs **every night at 02:00 WIB** (replaces "weekly" in D24); Drive keeps the last 8 copies per coach. |
+| D48 | System error alerts are **grouped, at most one every 30 minutes**; urgent ones (site down, cutover failed, backup failed) come at once. |
+| D49 | The quick **way back is guaranteed for 30 days** after a coach's move; after that it stays possible through the nightly copy, on purpose only. |
+| D50 | **Clients also get a short in-app banner** (existing Info card) the day before their coach's move. |
+| D51 | Reminder emails arrive **at the same hours as the Telegram messages today**. |
+| D52 | XNK HQ lives at **xnkcoach.id/adminxnk**. |
+| D53 | Health and nutrition data: **Supabase's standard encryption + no database key in any browser**; no extra per-field encryption for now. |
+| D54 | Logins are **carried over automatically** from the old addresses (Design §6). |
 
 ## What "done" means
 

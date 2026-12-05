@@ -1,5 +1,9 @@
 # Phase V status (newest first)
 
+## 2026-12-05 · Round 5 of owner decisions (D47–D54)
+- Nightly Drive backup 02:00, grouped error alerts, 30-day way back, client banner the day before, emails at today's hours, HQ at /adminxnk, standard encryption, logins carried over.
+- Done: PRD round-5 table + D24; Design §5, §8b; TODO T-3034.
+
 ## 2026-12-05 · Round 4 of owner decisions (D39–D46)
 - "Hapus akun" after the migration, email via Resend, warm cache off once proven, no status page, UI tidy-up later with screenshots, coach leaving as now, old domains redirect forever, test project kept.
 - Done: PRD round-4 table; T-3002 ticked; T-3001, T-3051; Design §6, §8; Risk K9.

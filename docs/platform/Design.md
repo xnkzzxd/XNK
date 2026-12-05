@@ -70,14 +70,14 @@ Tools (new, in `apps-script/platform/tools/`):
 - `push-back` — the nightly copy from Postgres to the coach's Sheet (D7). It runs **inside the old Apps Script project** (a trigger pulls a signed JSON from the Worker and writes the sheets), so Google credentials never go to Cloudflare.
 
 Cutover night (about 30 minutes, **Sunday 23:00 WIB** for the owner (D23), never on the 1st–3rd of a month, never during Ramadan sahur hours). Hub coaches go smallest first, one a week, faster after three smooth moves (D27). After a move, errors alert the owner by push + email and the owner decides whether to switch back (D28):
-1. In-app banner two days before (existing `Content` pengumuman, D14). No personal message.
+1. In-app banner two days before for the coach (D14) and the day before for their clients (D50), both through the existing `Content` pengumuman. No personal message.
 2. 23:00 WIB: old system goes **read-only** for that coach (existing `hubReadonly` gate, Phase T-2251) so no write is lost.
 3. `pull-sheet` → `load-tenant` → `verify-tenant`. Any mismatch = stop, turn read-only off, try another night.
 4. Point the coach's pages to the new API (`exec` in `hub.json`, or `XNK_CONFIG.exec` for xnk.my.id) and publish.
 5. Smoke test on a phone: coach login, client login, one booking, one workout save, one food log.
 6. Done. The old project stays installed, read-only, receiving the nightly copy, for good (D15).
 
-**Way back (R2):** run `push-back` once more (so writes made on the new system reach the Sheet), turn read-only off on the old system, point `exec` back. Allowed at any time in the first 30 days; after that only on purpose.
+**Way back (R2):** run `push-back` once more (so writes made on the new system reach the Sheet), turn read-only off on the old system, point `exec` back. Guaranteed and rehearsed for the first 30 days (D49); after that still possible through the nightly copy, only on purpose.
 
 ## 6. New domain and carried-over logins (D8)
 
@@ -101,8 +101,9 @@ Cutover night (about 30 minutes, **Sunday 23:00 WIB** for the owner (D23), never
 
 ## 8b. Backups and cost
 
-- Supabase Pro daily backups, plus a weekly full export of every tenant into the owner's Google Drive `XNK Backup/<slug>` (the old Apps Script projects already have Drive access, so they pull it, like `push-back`) (D24).
+- Supabase Pro daily backups, plus a **nightly (02:00 WIB) full export** of every tenant into the owner's Google Drive `XNK Backup/<slug>`, last 8 kept (D47) (the old Apps Script projects already have Drive access, so they pull it, like `push-back`) (D24).
 - A monthly cost check alerts the owner by push + email above **Rp 750rb** (D29).
+- System errors reach the owner grouped, at most one alert every 30 minutes; site down, a failed cutover or a failed backup alert at once (D48).
 
 ## 9. XNK HQ and the hub
 

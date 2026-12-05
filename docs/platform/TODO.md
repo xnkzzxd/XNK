@@ -32,7 +32,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [ ] **T-3031** Pages on the new domain (same build); redirect pages on the old addresses with the login handoff.
 - [ ] **T-3032** 👤 Upgrade Supabase to Pro; production project.
 - [ ] **T-3033** Cutover night for xnk.my.id → xnkcoach.id/xnk, **Sunday 23:00 WIB** (Design §5), then 2 weeks of watching. Way back ready.
-- [ ] **T-3034** Backups: weekly full copy to the owner's Drive; monthly cost alert above Rp 750rb (D24, D29).
+- [ ] **T-3034** Backups: nightly 02:00 WIB full copy to the owner's Drive (D47); monthly cost alert above Rp 750rb (D29); grouped error alerts (D48).
 - [ ] **T-3035** Move `/demo` and `/app` to the new domain (D35, D36).
 
 ## Wave 5 · Hub coaches, then XNK HQ
