@@ -1,13 +1,13 @@
 // Phase V spike (T-3110): Supabase Edge Function "xnk-api".
 // Same contract as Apps Script doPost: POST text/plain {fn, args, cid?, re?} -> {ok, data, v} / {ok:false, error, auth, v, code?}.
-// The server code is apps-script/platform/spike/dist/bundle.js (real pt-scheduler/src/*.gs + demo fake services),
+// The server code is apps-script/platform/spike/out/bundle.js (real pt-scheduler/src/*.gs + demo fake services),
 // fetched once per cold start from GitHub at a pinned commit. Sheets and Script Properties live in Postgres
 // (table public.spike_state, one jsonb row); CacheService stays in the isolate's memory for the spike.
 // Only demo data: the first boot seeds the same sample clients as xnk.my.id/demo/.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const BUNDLE_URL = Deno.env.get('XNK_BUNDLE_URL') ??
-  'https://raw.githubusercontent.com/xnkzzxd/XNK/__SHA__/apps-script/platform/spike/dist/bundle.js';
+  'https://raw.githubusercontent.com/xnkzzxd/XNK/__SHA__/apps-script/platform/spike/out/bundle.js';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
 type App = { seeded: boolean; post(body: string): string; dirty(): boolean; dump(): unknown };

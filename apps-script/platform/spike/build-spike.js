@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Phase V spike (T-3110): the real server code (pt-scheduler/src/*.gs) running on a Supabase Edge Function.
-// Builds dist/bundle.js: one script that defines globalThis.XNK_SPIKE(state) -> { post(body), dump(), dirty() }.
+// Builds out/bundle.js (committed, so the edge function can fetch it at a pinned commit): one script that defines globalThis.XNK_SPIKE(state) -> { post(body), dump(), dirty() }.
 // The fake Google services and the demo seed are taken from tools/demo-runtime.js (one source, sliced by its
 // section markers), so the spike runs exactly the code and sample data of xnk.my.id/demo/. Only the storage is
 // new: the edge function (edge/index.ts) loads the sheets + Script Properties from Postgres and saves them back.
@@ -65,7 +65,7 @@ const out = [
 // demo-runtime.js defines DEMO_PIN / DEMO_KEY before the core section; the spike needs them too.
 const consts = "  var DEMO_PIN = '123456';\n  var DEMO_KEY = 'd'.repeat(32);\n";
 const final = out.replace("  var GS = ", consts + '  var GS = ');
-const dist = path.join(__dirname, 'dist');
+const dist = path.join(__dirname, 'out');
 fs.mkdirSync(dist, { recursive: true });
 fs.writeFileSync(path.join(dist, 'bundle.js'), final);
 console.log('wrote', path.relative(process.cwd(), path.join(dist, 'bundle.js')), (final.length / 1024).toFixed(0) + ' KB');
