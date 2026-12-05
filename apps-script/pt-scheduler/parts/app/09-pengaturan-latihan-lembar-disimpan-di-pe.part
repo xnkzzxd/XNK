@@ -329,8 +329,10 @@
     const hari = (w && w.next) || p.days[0].hari, day = p.days.find(d => d.hari === hari) || p.days[0];
     let html = '<div class="section-head"><h3 class="section-title">Latihan hari ini</h3>' + (loggedToday ? '<span class="pill solid">Tercatat ✓</span>' : '') + '</div>';
     if (loggedToday) {
-      html += '<p class="li-title">' + h(doneToday && doneToday.hari ? doneToday.hari : day.hari) + (doneToday && doneToday.rasa ? ' ' + WL_FACES[doneToday.rasa - 1][0] : '') + '</p><p class="li-sub">' + loggedToday.items.length + ' gerakan dicatat' + (doneToday && doneToday.durasi ? ' · ' + Math.round(doneToday.durasi / 60) + ' menit' : '') + '</p>' +
-        '<div class="btn-row" style="margin-top:10px"><button type="button" class="btn btn-outline" onclick="window.workoutEditDay(\'client\',\'\',\'' + today + '\')">' + icon('pencil') + 'Ubah</button></div>';
+      // Sinkron: sama dengan blok Latihan di detail sesi coach (ringkasan bergambar + Detail latihan).
+      const dayX = Object.assign({ session: doneToday || {} }, loggedToday);
+      html += '<div role="button" tabindex="0" class="wd-tap" onclick="window.wkDayOpen(\'client\',\'\',\'' + today + '\')" onkeydown="if(event.key===\'Enter\')this.click()" aria-label="Detail latihan">' + wkDayHtml(dayX, { compact: true, mode: 'client' }) + '</div>' +
+        '<button type="button" class="btn btn-outline btn-lg btn-block" style="margin-top:10px" onclick="window.wkDayOpen(\'client\',\'\',\'' + today + '\')">' + icon('eye') + 'Detail latihan</button>';
       return html;
     }
     html += '<p class="li-title">' + h(day.hari) + '</p><p class="li-sub">' + day.items.length + ' gerakan · ' + h(day.items.slice(0, 3).map(i => i.gerakan).join(', ')) + (day.items.length > 3 ? ', …' : '') + '</p>' +
@@ -359,27 +361,20 @@
       '<text x="' + padX + '" y="' + (H - 6) + '" class="pg-lbl">' + h(pgLabel(weeks[0].start)) + '</text><text x="' + (W - padX) + '" y="' + (H - 6) + '" text-anchor="end" class="pg-lbl">Minggu ini</text></svg>';
   }
   // Riwayat latihan (sesi tercatat, rasa, durasi) dengan tombol ubah; dipakai kartu grafik portal dan halaman klien.
+  const wsh = { all: false };
   function workoutSessionsHtml(w, scope, memberId) {
     const days = (w && w.days) || [];
     // Latihan yang masih di antrean (tanpa sinyal) tetap terlihat di riwayat.
     const pend = wlQueue().filter(wlCanSend).filter(q => scope === 'adm' ? q.mode === 'admin' && String(q.memberId) === String(memberId) : q.mode === 'client');
     if (!days.length && !pend.length) return '';
     const ses = {}; ((w && w.sessions) || []).forEach(x => { ses[x.tanggal] = x; });
-    const pendHtml = pend.map(function (q) {
-      const sets = q.entries.reduce((n, e) => n + e.sets.length, 0);
-      return '<div class="wl-hist-row"><span class="grow" style="min-width:0"><b class="truncate" style="display:block">' + h(pgLabel(q.date)) + ' · ' + h(q.hari || 'Latihan bebas') + '</b><span class="li-sub truncate" style="display:block">' + h(q.entries.length + ' gerakan · ' + sets + ' set') + '</span></span>' +
-        '<span class="pill soft">' + (q.retry ? 'Menunggu sinyal' : 'Gagal') + '</span></div>';
-    }).join('');
-    return '<div class="wk-block"><p class="label">Riwayat latihan</p><div class="stack" style="gap:4px">' + pendHtml + days.slice(0, 6).map(function (d) {
-      const x = ses[d.tanggal] || {}, hr = x.hari || (d.items.find(i => i.hari) || {}).hari || 'Latihan bebas';
-      const sets = d.items.reduce((n, it) => n + it.sets.length, 0);
-      const meta = [d.items.length + ' gerakan', sets + ' set'];
-      if (x.durasi) meta.push(Math.round(x.durasi / 60) + ' mnt');
-      return '<div class="wl-hist-row"><span class="grow" style="min-width:0"><b class="truncate" style="display:block">' + h(pgLabel(d.tanggal)) + ' · ' + h(hr) + (x.rasa ? ' ' + WL_FACES[x.rasa - 1][0] : '') + '</b><span class="li-sub truncate" style="display:block">' + h(meta.join(' · ')) + (x.catatan ? ' · ' + h(x.catatan) : '') + '</span></span>' +
-        '<button type="button" class="btn btn-ghost btn-sm" onclick="window.wkDayOpen(\'' + (scope === 'adm' ? 'admin' : 'client') + '\',\'' + h(memberId || '') + '\',\'' + h(d.tanggal) + '\')" aria-label="Detail latihan ' + h(pgLabel(d.tanggal)) + '">' + icon('eye') + 'Detail</button>' +   // Sinkron: lihat dulu, Edit di dalamnya
-        (scope === 'adm' ? '<button type="button" class="icon-btn plain" onclick="window.wkDeleteDay(\'' + h(memberId || '') + '\',\'' + h(d.tanggal) + '\')" aria-label="Hapus latihan ' + h(pgLabel(d.tanggal)) + '">' + icon('trash-2') + '</button>' : '') + '</div>';   // Fase AD3
-    }).join('') + '</div></div>';
+    const mode = scope === 'adm' ? 'admin' : 'client', max = wsh.all ? days.length : 5;
+    // Sama dengan riwayat di halaman klien coach (Sinkron): baris bergambar, ketuk = lembar lihat latihan (Edit di dalamnya).
+    return '<div class="wk-block"><div class="px-sec"><h3>Riwayat latihan</h3><span>' + days.length + ' hari</span></div><div class="card wd-hlist">' +
+      pend.map(q => window.wkHistPend(q)).join('') + days.slice(0, max).map(d => window.wkHistRow(mode, memberId || '', d, ses[d.tanggal])).join('') +
+      (days.length > max ? '<button type="button" class="wd-hmore" onclick="window.wkHistAll()">Tampilkan semua (' + days.length + ')</button>' : '') + '</div></div>';
   }
+  window.wkHistAll = function () { wsh.all = true; renderProgramCard(); renderWorkoutCard(); };
   function workoutStatsHtml(w, scope, memberId) {
     const st = w && w.stats;
     if (!st || !st.sessions || !st.sessions.length) return '<div class="section-head"><h3 class="section-title">Grafik latihan</h3></div>' + emptyState('bar-chart-3', 'Belum ada catatan angkatan', 'Mulai latihan dari tab Latihan, grafik kekuatan dan volume muncul di sini.', '');
