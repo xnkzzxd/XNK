@@ -6,7 +6,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [x] **T-3100** Approve this plan (👤, approved 2026-12-05).
 - [ ] **T-3101** Accounts checklist (👤 creates, Claude writes the steps): Supabase free project "xnk-test" (Singapore; kept for good as the test project, D46), free Cloudflare account (Pages only), Resend account, 2FA and recovery codes, all owned by the owner's account.
 - [x] **T-3102** Email provider: **Resend** (owner, D40). Account setup is part of T-3101.
-- [ ] **T-3103** Repo layout: `apps-script/platform/` (adapters, Worker build, tools, tests), CI job `platform` added to `checks`.
+- [x] **T-3103** Repo layout: `apps-script/platform/` (adapters, Worker build, tools, tests), CI job `platform` added to `checks`.
 
 ## Wave 1 · The engine (proof on one screen first)
 - [x] **T-3110** Spike: the portal's **Hari ini** screen running on a Supabase Edge Function with the demo seed in the test project; screenshots on a phone next to today's, call times and **CPU time per call** (against the 2 s limit). Go / no-go for the approach and for Edge Functions vs the USD 5 fallback (👤 looks at it).

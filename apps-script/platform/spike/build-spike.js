@@ -11,6 +11,8 @@ const path = require('path');
 
 const PT = path.join(__dirname, '..', '..', 'pt-scheduler');
 const SRC = path.join(PT, 'src');
+
+function build() {
 const demo = fs.readFileSync(path.join(PT, 'tools', 'demo-runtime.js'), 'utf8');
 
 function slice(from, to) {
@@ -65,7 +67,14 @@ const out = [
 // demo-runtime.js defines DEMO_PIN / DEMO_KEY before the core section; the spike needs them too.
 const consts = "  var DEMO_PIN = '123456';\n  var DEMO_KEY = 'd'.repeat(32);\n";
 const final = out.replace("  var GS = ", consts + '  var GS = ');
-const dist = path.join(__dirname, 'out');
-fs.mkdirSync(dist, { recursive: true });
-fs.writeFileSync(path.join(dist, 'bundle.js'), final);
-console.log('wrote', path.relative(process.cwd(), path.join(dist, 'bundle.js')), (final.length / 1024).toFixed(0) + ' KB');
+  return final;
+}
+
+module.exports = { build };
+if (require.main === module) {
+  const final = build();
+  const dist = path.join(__dirname, 'out');
+  fs.mkdirSync(dist, { recursive: true });
+  fs.writeFileSync(path.join(dist, 'bundle.js'), final);
+  console.log('wrote', path.relative(process.cwd(), path.join(dist, 'bundle.js')), (final.length / 1024).toFixed(0) + ' KB');
+}

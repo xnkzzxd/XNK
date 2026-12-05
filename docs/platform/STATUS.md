@@ -1,5 +1,9 @@
 # Phase V status (newest first)
 
+## 2026-12-05 · Wave 1 order approved; T-3103 repo layout
+- Owner approved the Wave 1 order: T-3103 → T-3111/T-3112 → T-3113 → T-3114, one PR each.
+- Done: `apps-script/platform/README.md` (layout and rules), `tests/spike.test.js` (bundle builds from today's src, Hari ini calls, saved state, error shapes), CI job `platform (new engine)` required through `checks`.
+
 ## 2026-12-05 · T-3110 spike: Hari ini runs on Supabase
 - The real server code (all 40 `src/*.gs`, unchanged) runs on the Edge Function `xnk-api` in the free test project `xnk-test` (Singapore), with the demo seed. Same `doPost` contract, so the unchanged static app just points `exec` at it.
 - **Screen:** portal Hari ini at 390 px, new engine vs today's demo engine, same data: identical except the mouse pointer (159 of 241,800 pixels, all inside the pointer). Picture: project file `phase-v/hari-ini-today-vs-supabase.png`.
