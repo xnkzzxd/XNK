@@ -8,6 +8,9 @@ const { createEnv } = require('./harness');
 
 const OWNER = 'owner@example.com';
 const clone = x => JSON.parse(JSON.stringify(x));
+// Phase V (T-3113): the new engine stores no grid or formatting (docs/platform/Design.md §4), so these grid tests
+// do not apply there; the content-safety tests below still run on it.
+const NO_GRID = { skip: process.env.XNK_ENGINE === '1' ? 'new engine: no grid or formatting to tidy' : false };
 
 /** Aturan format bersyarat palsu seperti ConditionalFormatRule (copy → setRanges → build). */
 function cfRule(ranges, cond) {
@@ -60,7 +63,7 @@ function setup() {
   return { env, ss, md, sc, tasks, lain, rapi };
 }
 
-test('planner reports grid, conditional formats, validations and empty sheets without changing anything', () => {
+test('planner reports grid, conditional formats, validations and empty sheets without changing anything', NO_GRID, () => {
   const { env, md, sc, lain } = setup();
   const before = clone([md.rows, sc.rows, sc.marks, md.getMaxRows(), sc.cfRules.length]);
   const r = env.call('rapikanSheet');
@@ -98,7 +101,7 @@ test('planner reports grid, conditional formats, validations and empty sheets wi
   assert.match(env.context._tidyText_(r), /Sheet5/);
 });
 
-test('apply removes only empty grid beyond the data, keeps data, headers and unknown sheets; a second run does nothing', () => {
+test('apply removes only empty grid beyond the data, keeps data, headers and unknown sheets; a second run does nothing', NO_GRID, () => {
   const { env, md, sc, tasks, lain, rapi } = setup();
   const data = clone([md.rows, sc.rows, rapi.rows]);
   const r = env.call('rapikanSheetSekarang');
@@ -153,7 +156,7 @@ test('rapikanSheet is owner-only', () => {
   assert.throws(() => env.call('rapikanSheetSekarang'), /pemilik/);
 });
 
-test('after tidying, batch writes still fit: _ensureRoomRows_ grows the grid first', () => {
+test('after tidying, batch writes still fit: _ensureRoomRows_ grows the grid first', NO_GRID, () => {
   const { env, sc } = setup();
   env.call('rapikanSheetSekarang');
   sc.strictGrid = true;

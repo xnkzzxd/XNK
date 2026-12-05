@@ -109,7 +109,7 @@ test('markBadgesSeen stops a badge from being celebrated again, ignores unearned
   assert.deepEqual(after.newBadges, ['streak-4']);
   assert.equal(env.sheet('MemberData').rows[0][16], 'Badge Terlihat');
   assert.equal(env.memberRow('PT-A')[16], 'sesi-10');
-  assert.equal(env.memberRow('PT-B')[16], undefined);                       // other clients untouched
+  assert.equal(env.memberRow('PT-B')[16] ?? '', '');                       // other clients untouched
   env.call('markBadgesSeen', ani, ['sesi-10', 'streak-4']);                 // idempotent, no duplicates
   assert.equal(env.memberRow('PT-A')[16], 'sesi-10,streak-4');
   assert.deepEqual(env.call('getMyProgress', ani).newBadges, []);

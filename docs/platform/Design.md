@@ -52,6 +52,8 @@ Surface used by `src/*.gs` today (counted 2026-12-05): `PropertiesService` 93, `
 | `Utilities` (dates, UUID, HMAC, base64, blobs) | Web Crypto + small helpers | Already written once in `demo-runtime.js` (sync SHA-256/HMAC). `formatDate` keeps `Asia/Jakarta`. |
 | `Session` | tenant config | `getScriptTimeZone` = tenant time zone; `requireOwner_` (editor-only tools) becomes owner-only through XNK HQ. |
 
+**Local time (found in T-3113).** Apps Script runs in the script's zone, and the code uses local-time Date methods as Jakarta time; Supabase runs in UTC. The engine passes the code a `Date` whose local time is Jakarta (`makeLocalDate` in `adapters/google.js`, fixed UTC+07:00, no daylight saving since 1964), so `new Date(y, m, d)`, `getHours()` and friends mean the same as today.
+
 **Dates.** Sheets turns some cells into `Date` objects; the code handles that (`_isoDateCell_`, `_appendRow_`). The adapter stores each cell as Sheets would show it to `getValues()` (number, string, boolean or date) with its type, so the code sees exactly what it sees today. The copy tool (§5) records the type of every cell.
 
 ## 4. Data: one row table for every sheet (changed in T-3111)

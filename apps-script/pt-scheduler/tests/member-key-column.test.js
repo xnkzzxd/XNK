@@ -33,6 +33,6 @@ test('a column N the owner already uses is never overwritten', () => {
   const rows = env.sheet('MemberData').rows;
   assert.equal(rows[0][13], 'Catatan Owner');
   assert.equal(rows[1][13], 'alergi kacang');
-  assert.equal(rows.find(r => r[0] === res.id)[13], undefined);
+  assert.equal(rows.find(r => r[0] === res.id)[13] ?? '', '');   // empty (the new engine pads rows like Sheets)
   assert.ok(decodeURIComponent(res.waLink).includes('https://book.xnkbooking.my.id'));
 });

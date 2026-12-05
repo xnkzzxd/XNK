@@ -18,13 +18,21 @@
     if (typeof v === 'number' && !isFinite(v)) return String(v);
     return v;
   }
-  function decodeCell(v) {
-    if (v && typeof v === 'object' && Object.prototype.hasOwnProperty.call(v, '$d')) return v.$d === null ? new Date(NaN) : new Date(v.$d);
+  // D: the Date constructor to build with (tests pass the vm context's, so `instanceof Date` in the server code holds).
+  function decodeCell(v, D) {
+    if (v && typeof v === 'object' && Object.prototype.hasOwnProperty.call(v, '$d')) { const C = D || Date; return v.$d === null ? new C(NaN) : new C(v.$d); }
     return v;
   }
   const encodeRow = row => (row || []).map(encodeCell);
-  const decodeRow = row => (row || []).map(decodeCell);
+  const decodeRow = (row, D) => (row || []).map(v => decodeCell(v, D));
+  // Like a sheet grid: every row as wide as the widest one (Postgres stores rows without trailing empty cells).
+  function padRows(rows) {
+    const w = rows.reduce((m, r) => Math.max(m, (r || []).length), 0);
+    rows.forEach(r => { while (r.length < w) r.push(''); });
+    return rows;
+  }
   const rowKey = row => JSON.stringify(encodeRow(trimRow(row)));
+  const isDate = v => v instanceof Date || Object.prototype.toString.call(v) === '[object Date]';
   function trimRow(row) {   // trailing empty cells do not change what the sheet shows
     let n = (row || []).length;
     while (n > 0 && (row[n - 1] === '' || row[n - 1] === null || row[n - 1] === undefined)) n--;
@@ -105,6 +113,61 @@
     return fmt.replace(/yyyy|MMM|MM|dd|HH|mm|ss|H|d|u/g, t => map[t]);
   }
 
+  // ── Local time = Asia/Jakarta, whatever the machine's zone ──────────────────────────────────────────────
+  // Apps Script runs in the script's zone, and the server code uses local-time Date methods (getHours,
+  // new Date(y, m, d) …) as Jakarta time. Supabase runs in UTC, so the engine hands the code this Date instead.
+  // Jakarta has been a fixed UTC+07:00 with no daylight saving since 1964, so a fixed offset is exact for every
+  // date the app handles. Base: the Date to extend (tests pass their vm context's, so instanceof keeps working).
+  function makeLocalDate(Base, offsetMin) {
+    const off = (offsetMin == null ? 420 : offsetMin) * 60000;
+    const ISO_LOCAL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;   // ES: date-time without a zone = local time
+    const parse = str => {
+      const t = Base.parse(str);
+      if (isNaN(t)) return t;
+      if (ISO_LOCAL.test(str)) return t - Base.prototype.getTimezoneOffset.call(new Base(t)) * 60000 - off;
+      if (!/\d{4}-\d{2}-\d{2}$/.test(str) && !/(Z|GMT|UTC|[+-]\d{2}:?\d{2})/i.test(str)) return t - Base.prototype.getTimezoneOffset.call(new Base(t)) * 60000 - off;
+      return t;
+    };
+    class LocalDate extends Base {
+      constructor(...a) {
+        if (a.length === 0) super();
+        else if (a.length === 1) super(typeof a[0] === 'string' ? parse(a[0]) : (a[0] instanceof Base || Object.prototype.toString.call(a[0]) === '[object Date]' ? a[0].getTime() : a[0]));
+        else super(Base.UTC(a[0], a[1], a[2] === undefined ? 1 : a[2], a[3] || 0, a[4] || 0, a[5] || 0, a[6] || 0) - off);
+      }
+      static parse(str) { return parse(String(str)); }
+      _s() { return new Base(this.getTime() + off); }
+      getFullYear() { return this._s().getUTCFullYear(); }
+      getMonth() { return this._s().getUTCMonth(); }
+      getDate() { return this._s().getUTCDate(); }
+      getDay() { return this._s().getUTCDay(); }
+      getHours() { return this._s().getUTCHours(); }
+      getMinutes() { return this._s().getUTCMinutes(); }
+      getSeconds() { return this._s().getUTCSeconds(); }
+      getMilliseconds() { return this._s().getUTCMilliseconds(); }
+      getYear() { return this.getFullYear() - 1900; }
+      getTimezoneOffset() { return -off / 60000; }
+      _set(fn, args) { const d = this._s(); Base.prototype[fn].apply(d, args); return this.setTime(d.getTime() - off); }
+      setFullYear(...a) { return this._set('setUTCFullYear', a); }
+      setMonth(...a) { return this._set('setUTCMonth', a); }
+      setDate(...a) { return this._set('setUTCDate', a); }
+      setHours(...a) { return this._set('setUTCHours', a); }
+      setMinutes(...a) { return this._set('setUTCMinutes', a); }
+      setSeconds(...a) { return this._set('setUTCSeconds', a); }
+      setMilliseconds(...a) { return this._set('setUTCMilliseconds', a); }
+      toLocaleString(l, o) { return Base.prototype.toLocaleString.call(this, l, Object.assign({ timeZone: 'Asia/Jakarta' }, o)); }
+      toLocaleDateString(l, o) { return Base.prototype.toLocaleDateString.call(this, l, Object.assign({ timeZone: 'Asia/Jakarta' }, o)); }
+      toLocaleTimeString(l, o) { return Base.prototype.toLocaleTimeString.call(this, l, Object.assign({ timeZone: 'Asia/Jakarta' }, o)); }
+      toDateString() { return isNaN(this.getTime()) ? 'Invalid Date' : this._s().toUTCString().replace(/^(\w+), (\d+) (\w+) (\d+).*$/, '$1 $3 $2 $4'); }
+      toTimeString() {
+        if (isNaN(this.getTime())) return 'Invalid Date';
+        const p = n => String(n).padStart(2, '0'), d = this._s(), h = -this.getTimezoneOffset();
+        return p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds()) + ' GMT' + (h >= 0 ? '+' : '-') + p(Math.floor(Math.abs(h) / 60)) + p(Math.abs(h) % 60) + ' (Western Indonesia Time)';
+      }
+      toString() { return isNaN(this.getTime()) ? 'Invalid Date' : this.toDateString() + ' ' + this.toTimeString(); }
+    }
+    return LocalDate;
+  }
+
   // ── Spreadsheet model (copy-on-write over the loaded rows) ──────────────────────────────────────────────
   function colToIndex(letters) { let n = 0; for (const ch of letters.toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64); return n; }
 
@@ -116,7 +179,7 @@
         const src = rows[this.row - 1 + r] || [], line = [];
         for (let c = 0; c < this.numCols; c++) {
           const v = src[this.col - 1 + c];
-          line.push(v === undefined || v === null ? '' : (v instanceof Date ? new Date(v.getTime()) : v));
+          line.push(v === undefined || v === null ? '' : (isDate(v) ? new (this.sheet.D || v.constructor)(v.getTime()) : v));   // a copy (in the code's Date), like Sheets
         }
         out.push(line);
       }
@@ -126,7 +189,7 @@
     getDisplayValues() {
       const tz = this.sheet.tz;
       return this.getValues().map(line => line.map(v => {
-        if (v instanceof Date) return formatDate(v, tz, 'yyyy-MM-dd HH:mm:ss');
+        if (isDate(v)) return formatDate(v, tz, 'yyyy-MM-dd HH:mm:ss');
         if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
         return String(v);
       }));
@@ -210,7 +273,7 @@
     getId() { return this.id; }
     getSheetByName(name) { return this.sheets.find(s => s.name === name) || null; }
     getSheets() { return this.sheets.slice(); }
-    insertSheet(name) { const s = new Sheet(name, [], this.tz, true); s.own = []; s.tz = this.tz; this.sheets.push(s); return s; }
+    insertSheet(name) { const s = new Sheet(name, [], this.tz, true); s.own = []; s.tz = this.tz; s.D = this.D; this.sheets.push(s); return s; }
   }
 
   /**
@@ -223,7 +286,8 @@
     const tz = snap.tz || 'Asia/Jakarta';
     const clock = snap.now || (() => Date.now());
     const sheets = Object.keys(snap.sheets || {}).map(n => new Sheet(n, snap.sheets[n], tz, false));
-    const ss = new Spreadsheet(snap.tenant || 'TENANT', sheets); ss.tz = tz;
+    if (snap.Date) sheets.forEach(sh => { sh.D = snap.Date; });
+    const ss = new Spreadsheet(snap.tenant || 'TENANT', sheets); ss.tz = tz; ss.D = snap.Date;
     const props = Object.assign({}, snap.props || {});
     const cache = Object.assign({}, snap.cache || {});
     const propsSet = {}, propsDel = {}, cacheSet = {}, cacheDel = {};
@@ -331,5 +395,5 @@
     return { services, diff, ss };
   }
 
-  return { makeServices, encodeCell, decodeCell, encodeRow, decodeRow, trimRow, fnv, sha256, hmac, Sheet, Range, Spreadsheet };
+  return { makeServices, makeLocalDate, encodeCell, decodeCell, encodeRow, decodeRow, padRows, trimRow, fnv, sha256, hmac, Sheet, Range, Spreadsheet };
 });
