@@ -134,6 +134,21 @@ async function sync(manual) {
 function logout() { remindApply(null); ['x_name', 'x_remind', 'x_token', 'x_more', 'x_queue', 'x_failed', 'x_draft', 'x_del', 'x_lastw', 'x_synced'].forEach(k => kvSet(k, null)); token = more = draft = null; queue = []; failed = []; delIds = []; nav.stack = []; nav.tab = 'home'; render(); }
 addEventListener('online', () => sync());
 addEventListener('offline', () => render());
+// Sinkron (T-3003): latihan yang disimpan coach muncul tanpa membuka ulang. Saat terlihat, tanya versi data tiap 60 detik dan
+// saat kembali ke aplikasi; getPortalMore (sync) hanya bila versi atau hari berubah.
+let verAt = 0;
+async function verCheck() {
+  if (!token || syncing || queue.length || !navigator.onLine || document.visibilityState !== 'visible' || Date.now() - verAt < 15000) return;
+  verAt = Date.now();
+  try {
+    const r = await api('getMyDataVer', token);
+    if (r && r.ver && (!more || more.ver !== r.ver || more.day !== r.day)) sync();
+  } catch (e) { if (e.auth) { logout(); toast('Sesi berakhir. Masuk lagi.'); } }
+}
+setInterval(verCheck, 60000);
+addEventListener('focus', verCheck);
+addEventListener('pageshow', verCheck);
+document.addEventListener('visibilitychange', verCheck);
 
 // ── Pustaka (di-cache service worker) ────────────────────────────────────────────
 async function loadLib(k) {

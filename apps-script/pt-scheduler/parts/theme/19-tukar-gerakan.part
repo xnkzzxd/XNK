@@ -14,4 +14,3 @@
 .tk-row .tk-txt { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .tk-row svg { flex: none; }
 @media (hover: hover) { .tk-opt:hover { border-color: var(--fg); } }
-</style>

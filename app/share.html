@@ -3565,6 +3565,21 @@ details.cp-day[open] .cp-day-names { display: none; }
 .tk-row .tk-txt { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .tk-row svg { flex: none; }
 @media (hover: hover) { .tk-opt:hover { border-color: var(--fg); } }
+/* ── Sinkron latihan (T-3000…): lihat latihan yang sudah dicatat (#sheet-wkday) dan blok Latihan di detail sesi ── */
+.wd-head { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.wd-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.wd-list li { display: flex; align-items: center; gap: 8px; min-height: 32px; min-width: 0; font-size: var(--fs-sm); }
+.wd-top { flex: none; color: var(--fg-muted); font-weight: 600; }
+.wd-tap { cursor: pointer; border-radius: var(--r-sm); }
+.wd-tap:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.wd-ex { padding: 12px 0; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.wd-ex:first-of-type { border-top: 0; }
+.wd-ex-t { font-weight: 700; overflow-wrap: anywhere; }
+.wd-sets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.wd-sets li { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.wd-n { flex: none; min-width: 28px; min-height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: color-mix(in srgb, var(--fg) 8%, transparent); font-weight: 700; font-size: var(--fs-xs); }
+.wd-note, .wd-sessnote { padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+@media (hover: hover) { .wd-tap:hover { background: color-mix(in srgb, var(--fg) 4%, transparent); } }
 </style>
 <style>html,body{height:100%;margin:0}.layer{position:fixed;inset:0}#share-toast{position:fixed;left:16px;right:16px;bottom:24px;background:#111;color:#fff;padding:12px;border-radius:10px;display:none;z-index:99;text-align:center}</style>
 </head><body>
@@ -5058,6 +5073,15 @@ details.cp-day[open] .cp-day-names { display: none; }
   function markCustom() { if (P.preset !== 'kustom') P.preset = 'kustom'; }
 
   window.shareEnabled = function () { return window.shareOn !== false; };
+  // Sinkron (T-3004): latihan disimpan / diubah / dihapus → angka periode lama dibuang dan kartu yang terbuka digambar ulang dari
+  // data terbaru (4 set diubah jadi 2 = kartu menampilkan 2). who = memberId (panel) atau '' (klien sendiri).
+  window.shareDataChanged = function (who) {
+    const sh = $('sheet-share');
+    if (!st.src || !sh || sh.classList.contains('hide') || String(st.src.who || '') !== String(who || '')) return;
+    if (st.src.reload) { const n = st.src.reload(); ['workout', 'share', 'progress', 'nutrition'].forEach(function (k) { st.src[k] = n[k]; }); }
+    st.per = {}; st.blob = null;
+    rebuild(); renderControls(); refresh(); loadPeriod();
+  };
   window.shareOpen = function (kind, src, o) {
     src = src || {}; o = o || {};
     P = loadPrefs(); T = L[P.lang] || L.en;

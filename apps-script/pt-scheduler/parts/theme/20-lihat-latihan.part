@@ -1,0 +1,16 @@
+/* ── Sinkron latihan (T-3000…): lihat latihan yang sudah dicatat (#sheet-wkday) dan blok Latihan di detail sesi ── */
+.wd-head { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.wd-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.wd-list li { display: flex; align-items: center; gap: 8px; min-height: 32px; min-width: 0; font-size: var(--fs-sm); }
+.wd-top { flex: none; color: var(--fg-muted); font-weight: 600; }
+.wd-tap { cursor: pointer; border-radius: var(--r-sm); }
+.wd-tap:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.wd-ex { padding: 12px 0; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.wd-ex:first-of-type { border-top: 0; }
+.wd-ex-t { font-weight: 700; overflow-wrap: anywhere; }
+.wd-sets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.wd-sets li { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.wd-n { flex: none; min-width: 28px; min-height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: color-mix(in srgb, var(--fg) 8%, transparent); font-weight: 700; font-size: var(--fs-xs); }
+.wd-note, .wd-sessnote { padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+@media (hover: hover) { .wd-tap:hover { background: color-mix(in srgb, var(--fg) 4%, transparent); } }
+</style>
