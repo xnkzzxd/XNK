@@ -1,5 +1,14 @@
 # Phase V status (newest first)
 
+## 2026-12-05 · T-3110 spike: Hari ini runs on Supabase
+- The real server code (all 40 `src/*.gs`, unchanged) runs on the Edge Function `xnk-api` in the free test project `xnk-test` (Singapore), with the demo seed. Same `doPost` contract, so the unchanged static app just points `exec` at it.
+- **Screen:** portal Hari ini at 390 px, new engine vs today's demo engine, same data: identical except the mouse pointer (159 of 241,800 pixels, all inside the pointer). Picture: project file `phase-v/hari-ini-today-vs-supabase.png`.
+- **CPU per call** (server code is synchronous, so run time = CPU): `getPortalBootstrap` 3–9 ms, `getPortalMore` 96 ms on an empty cache then 2–43 ms, login 2 ms. Cold start 280 ms (fetch code 84 ms + boot), first-ever boot with seeding 1.1 s. All far under the 2 s limit.
+- **Round trip** from a browser in Indonesia: about 100 ms warm, 380–600 ms on a fresh worker.
+- **Spike shortcuts (not the real design yet):** all sheets saved as one jsonb row (`spike_state`), CacheService in worker memory, one tenant, code fetched from GitHub at a pinned commit, page served through raw.githack.com because Supabase does not serve HTML. T-3111 replaces the storage with real tables.
+- Code: `apps-script/platform/spike/` (`build-spike.js`, `edge/index.ts`, `out/bundle.js`, `site/`).
+- Recommendation: **go** with Edge Functions; the USD 5 Workers plan is not needed. **Owner chose go (2026-12-05).** Next: T-3111 adapters on real tables.
+
 ## 2026-12-05 · Round 5 of owner decisions (D47–D54)
 - Nightly Drive backup 02:00, grouped error alerts, 30-day way back, client banner the day before, emails at today's hours, HQ at /adminxnk, standard encryption, logins carried over.
 - Done: PRD round-5 table + D24; Design §5, §8b; TODO T-3134.
