@@ -9,7 +9,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [ ] **T-3103** Repo layout: `apps-script/platform/` (adapters, Worker build, tools, tests), CI job `platform` added to `checks`.
 
 ## Wave 1 · The engine (proof on one screen first)
-- [ ] **T-3110** Spike: the portal's **Hari ini** screen running on a Supabase Edge Function with the demo seed in the test project; screenshots on a phone next to today's, call times and **CPU time per call** (against the 2 s limit). Go / no-go for the approach and for Edge Functions vs the USD 5 fallback (👤 looks at it).
+- [~] **T-3110** Spike: the portal's **Hari ini** screen running on a Supabase Edge Function with the demo seed in the test project; screenshots on a phone next to today's, call times and **CPU time per call** (against the 2 s limit). Go / no-go for the approach and for Edge Functions vs the USD 5 fallback (👤 looks at it).
 - [ ] **T-3111** Adapters: `SpreadsheetApp`, `PropertiesService`, `CacheService` (cache table), `LockService` (advisory lock), `Utilities`, `Session`, starting from `tools/demo-runtime.js`.
 - [ ] **T-3112** `tools/build-worker.js`: bundle `src/*.gs` + adapters into the Edge Function (and the Workers fallback target); `doPost`-compatible endpoint with the same `{ok, data}` / error codes.
 - [ ] **T-3113** Run the whole `pt-scheduler/tests` suite against the real adapters (local Postgres in CI). All green.
