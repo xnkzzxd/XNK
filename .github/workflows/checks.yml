@@ -156,11 +156,43 @@ jobs:
           TZ: Asia/Jakarta
         run: node --test apps-script/pt-scheduler/tests/*.test.js
 
-  # The one required check: green only when all four jobs above passed (a skipped, failed or
+  # Phase V (T-3114): Rule #1 on the new engine. The full browser check with every server answer coming from the
+  # new engine's sheet model (database round trip per call), then the pixel comparison old vs new engine
+  # (7 screens × phone / tablet / desktop × light / dark; any differing pixel fails).
+  browser-engine:
+    name: browser check (new engine)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: ./.github/actions/setup-playwright
+        with:
+          version: ${{ env.PLAYWRIGHT_VERSION }}
+      - name: Browser check against the static build, answered by the new engine
+        env:
+          XNK_ENGINE: '1'
+          TZ: Asia/Jakarta
+        run: PAGES=static node apps-script/pt-scheduler/tools/browser-check.js
+      - name: Pixel comparison, old engine vs new engine
+        env:
+          OUT_DIR: ${{ runner.temp }}/pixel-diff
+        run: node apps-script/platform/tools/pixel-diff.js
+      - name: Pictures of differing screens
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pixel-diff
+          path: ${{ runner.temp }}/pixel-diff
+          if-no-files-found: ignore
+
+  # The one required check: green only when all five jobs above passed (a skipped, failed or
   # cancelled job counts as red).
   checks:
     name: checks
-    needs: [fast, browser-static, browser-gas, platform]
+    needs: [fast, browser-static, browser-gas, platform, browser-engine]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -171,4 +203,5 @@ jobs:
           echo "browser-static: ${{ needs.browser-static.result }}"
           echo "browser-gas: ${{ needs.browser-gas.result }}"
           echo "platform: ${{ needs.platform.result }}"
-          test "${{ needs.fast.result }}" = "success" && test "${{ needs.browser-static.result }}" = "success" && test "${{ needs.browser-gas.result }}" = "success" && test "${{ needs.platform.result }}" = "success"
+          echo "browser-engine: ${{ needs.browser-engine.result }}"
+          test "${{ needs.fast.result }}" = "success" && test "${{ needs.browser-static.result }}" = "success" && test "${{ needs.browser-gas.result }}" = "success" && test "${{ needs.platform.result }}" = "success" && test "${{ needs.browser-engine.result }}" = "success"

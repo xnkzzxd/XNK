@@ -1,5 +1,11 @@
 # Phase V status (newest first)
 
+## 2026-12-05 · T-3114 Rule #1 proven on the new engine (Wave 1 complete)
+- **Full browser check on the new engine:** `XNK_ENGINE=1 PAGES=static browser-check.js` (every server answer from the new engine's sheet model, a database round trip per call): all checks pass, phone pass included.
+- **Pixel comparison:** `apps-script/platform/tools/pixel-diff.js` shows the same static app from the same demo data, answered once by today's engine and once by the new one: panel Dashboard, Jadwal, Klien and portal Hari ini, Latihan, Progres, Lainnya, each on phone / tablet / desktop in light and dark. **42 of 42 screens are pixel-identical.** Runs with old against old (`SELF=1`) showed a few edge pixels (logo, title bar) can move between any two runs, so a screen gets up to 3 tries and passes only on an identical pair; a real difference repeats.
+- CI: new job `browser check (new engine)` (browser check + pixel comparison, pictures uploaded on failure), required through `checks`.
+- Next: Wave 2 (T-3120+) per TODO.md.
+
 ## 2026-12-05 · T-3113 the whole test suite passes on the new engine
 - `XNK_ENGINE=1` makes `pt-scheduler/tests/harness.js` use the new engine's sheet model (`platform/tests/engine-harness.js`) and do a database round trip after every server call (same jsonb encoding as Postgres). Result: **936 pass, 0 fail, 3 skipped on purpose** (Rapikan's grid and formatting tests; Postgres has no grid). CI job `platform` runs it on every pull request.
 - **Found and fixed a time-zone trap:** the server code uses local-time dates (`getHours`, `new Date(y, m, d)` …) as Jakarta time, because Apps Script runs in the script's zone; Supabase runs in UTC. The engine now gives the code a Date whose local time is Jakarta (`makeLocalDate` in `adapters/google.js`; Jakarta is a fixed UTC+07:00), checked under UTC and New York machine zones.
