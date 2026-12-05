@@ -1,0 +1,5 @@
+# Check out text files with LF on every OS: the build tools and tests match "\n",
+# so a Windows CRLF checkout fails them.
+* text=auto eol=lf
+# Vendored license kept byte-for-byte as shipped (CRLF).
+figure/LICENSE-react-muscle-highlighter.txt -text
