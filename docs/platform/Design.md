@@ -30,7 +30,7 @@ then only receives the nightly copy (D7)
 
 ## 2. Where the code runs
 
-- **Supabase Edge Functions first (owner's choice, free while testing).** Limits: 2 s CPU per request on every plan (async I/O such as database queries does not count), 150 s wall clock on Free and 400 s on paid plans, 256 MB memory, 20 MB bundle ([limits](https://supabase.com/docs/guides/functions/limits)). The risk is CPU: starting 22,000 lines and a heavy call like `getClientBundle` or the finance page must stay under 2 s. Wave 1 measures exactly that (T-3010, T-3024).
+- **Supabase Edge Functions first (owner's choice, free while testing).** Limits: 2 s CPU per request on every plan (async I/O such as database queries does not count), 150 s wall clock on Free and 400 s on paid plans, 256 MB memory, 20 MB bundle ([limits](https://supabase.com/docs/guides/functions/limits)). The risk is CPU: starting 22,000 lines and a heavy call like `getClientBundle` or the finance page must stay under 2 s. Wave 1 measures exactly that (T-3110, T-3124).
 - **Fallback: Cloudflare Workers Paid (USD 5/month)**: up to 5 min CPU per request, 64 MiB script, cron triggers, Jakarta edge ([limits](https://developers.cloudflare.com/workers/platform/limits/)); the free plan's 10 ms CPU is too small. Only if the measurements show Edge Functions are too tight, and only after the owner sees the numbers. The adapters are written for both (plain JavaScript, `fetch`, Web Crypto), so switching is a build target, not a rewrite.
 - Below, "the Worker" means whichever of the two runs the code.
 - The Worker is built by a new `tools/build-worker.js` from `src/*.gs` (same idea as `xnk-library/tools/build-lib.js`): concatenate the `.gs` files, prepend the adapters, export `fetch` and `scheduled`. No `.gs` file changes for the Worker. Any difference needed later goes through the existing `TEXT_SWAPS` pattern, so production Apps Script output stays byte-identical.
@@ -48,7 +48,7 @@ Surface used by `src/*.gs` today (counted 2026-12-05): `PropertiesService` 93, `
 | `ScriptApp` triggers | `pg_cron` + `pg_net` calling the function (Cron Triggers on the fallback) | One cron every 5 min loops over tenants and calls their `runReminderTick` / `runWarmTick` / `runPushTick`, which keep their own WIB-hour gates and throttles. `newTrigger` / `deleteTrigger` become a per-tenant on/off flag. |
 | `DriveApp` (photos, proofs, coach photos, backup folders) | Supabase Storage | Private buckets; files are served as data URLs exactly as today (rule 7b). Coach photos (public today) get a public bucket. |
 | `UrlFetchApp` | `fetch` | Quota counting (`Kuota.gs`) keeps counting. Telegram calls become no-ops for moved coaches (D13). |
-| `MailApp` | email provider (Resend or similar, chosen in T-3002) | Same `_mailSend_` entry point; the daily cap becomes a setting. |
+| `MailApp` | email provider (Resend or similar, chosen in T-3102) | Same `_mailSend_` entry point; the daily cap becomes a setting. |
 | `Utilities` (dates, UUID, HMAC, base64, blobs) | Web Crypto + small helpers | Already written once in `demo-runtime.js` (sync SHA-256/HMAC). `formatDate` keeps `Asia/Jakarta`. |
 | `Session` | tenant config | `getScriptTimeZone` = tenant time zone; `requireOwner_` (editor-only tools) becomes owner-only through XNK HQ. |
 
@@ -81,7 +81,7 @@ Cutover night (about 30 minutes, **Sunday 23:00 WIB** for the owner (D23), never
 
 ## 6. New domain and carried-over logins (D8)
 
-- New domain **`xnkcoach.id`** (owner's pick; bought in T-3030). Pages: `xnkcoach.id` (hub landing), `xnkcoach.id/<slug>/` and `/<slug>/klien/` like today's hub, the owner at **`xnkcoach.id/xnk`** like any coach (D19, with the custom landing at `/xnk/` and the portal at `/xnk/klien/`), XNK HQ at `/adminxnk`, the demo at `/demo` (D36) and the offline app at `/app` (D35). Coach custom domains come later (D32).
+- New domain **`xnkcoach.id`** (owner's pick; bought in T-3130). Pages: `xnkcoach.id` (hub landing), `xnkcoach.id/<slug>/` and `/<slug>/klien/` like today's hub, the owner at **`xnkcoach.id/xnk`** like any coach (D19, with the custom landing at `/xnk/` and the portal at `/xnk/klien/`), XNK HQ at `/adminxnk`, the demo at `/demo` (D36) and the offline app at `/app` (D35). Coach custom domains come later (D32).
 - Old addresses (xnk.my.id, xnk.web.id, xnkbooking.my.id, book.xnkbooking.my.id) stay on GitHub Pages and become **redirect pages, for good** (D45; the domains keep being renewed). Browser storage belongs to each address, so the redirect page reads the device's saved token (`xnk_admin_token`, `xnk_member_token`, hub-prefixed keys) and passes it to the new address **in the URL fragment** (`#handoff=…`), which is never sent to any server; the new page stores it under the same key and removes the fragment at once. Device caches are not carried; they refill on the first open.
 - Home-screen icons and installed apps point at the old address and keep working through the redirect; the portal shows the existing "Tambah ke Layar Utama" hint once on the new address.
 - The Android shell and desktop apps (`android/`, Pake) are rebuilt with the new URL (D34); old builds follow the redirect. The sideloaded iPhone app (`ios/`, `ios.yml`) is retired (D30).

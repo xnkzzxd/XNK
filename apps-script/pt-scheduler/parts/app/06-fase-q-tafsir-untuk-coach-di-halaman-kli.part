@@ -273,6 +273,7 @@
       window.programSetAdmin(key, bad(b.program) ? { error: msg(b.program) } : b.program);
       window.nutSet(key, bad(b.nutrition) ? Object.assign({ error: msg(b.nutrition) }) : Object.assign({}, b.nutrition, { foodLog: bad(b.foodLog) ? null : b.foodLog }));
       if (!bad(b.workout)) window.wkSetAdmin(key, b.workout);
+      else if (window.wkSetErr) window.wkSetErr(key, msg(b.workout));   // Sinkron: riwayat latihan menampilkan "belum termuat", bukan kosong
       shareAdmin[key] = bad(b.share) ? null : b.share;
       if (!bad(b.holds) && Array.isArray(b.holds)) {   // Fase AD1: riwayat cuti (dengan catatan; admin saja)
         window.holdHist[key] = b.holds;
@@ -329,6 +330,7 @@
       window.careSet(key, { error: m });
       window.programSetAdmin(key, { error: m });
       window.nutSet(key, { error: m });
+      if (window.wkSetErr) window.wkSetErr(key, m);
     }).then(function () { delete cc.inflight[key]; });
     cc.inflight[key] = p;
     return p;

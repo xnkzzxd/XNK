@@ -720,9 +720,10 @@
     if (!window.isSoloCoach()) body += '<div class="field"><label class="label" for="detail-assign-coach">Coach</label><div class="row"><select class="select grow" id="detail-assign-coach">' + coachOpts + '</select>' +
       '<button type="button" class="btn btn-secondary" id="btn-save-coach" onclick="window.saveCoachAssignment()">Simpan</button></div></div>';
 
+    // Sinkron (T-3001): blok Latihan — sudah dicatat = ringkasan + Detail latihan; selesai tanpa catatan = Catat latihan.
+    if (member && !isAvailable(s)) body += '<div id="detail-workout" data-sid="' + h(s.id) + '">' + window.sessWorkoutHtml(s) + '</div>';
     body += '<div class="stack" style="gap:8px" id="detail-complete-container">';
     if (isDone(s)) body += '<button type="button" class="btn btn-secondary btn-lg btn-block" onclick="window.openSessionNote(\'' + h(s.id) + '\')">' + icon('notebook-pen') + 'Catatan sesi &amp; kirim WA</button>';
-    if (member && !isAvailable(s)) body += '<button type="button" class="btn btn-outline btn-lg btn-block" onclick="window.workoutOpenAdmin(\'' + h(member.id) + '\',\'' + h(s.id) + '\',\'' + h(s.start) + '\')">' + icon('dumbbell') + 'Catat latihan</button>';
     if (!isDone(s) && !isAvailable(s)) body += '<button type="button" class="btn btn-primary btn-lg btn-block" id="btn-complete-session" onclick="window.markSessionCompleted()">' + icon('check-circle-2') + 'Tandai selesai & potong 1 sesi</button>';
     body += '<div class="btn-row">' +
       (!isDone(s) ? '<button type="button" class="btn btn-outline" onclick="window.openEditScheduleDetailModal()">' + icon('calendar-clock') + 'Ubah jadwal</button>' : '') +

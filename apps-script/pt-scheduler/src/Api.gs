@@ -29,7 +29,7 @@ function _apiTable_() {
     hubSiteUrl: hubSiteUrl,
     hubReadonly: hubReadonly,
     hubPlan: hubPlan,
-    // admin: admin token (161)
+    // admin: admin token (162)
     checkAdminSession: checkAdminSession,
     changeAdminPin: changeAdminPin,
     getAdminBootstrap: getAdminBootstrap,
@@ -62,6 +62,7 @@ function _apiTable_() {
     getTestResultMessage: getTestResultMessage,
     markHealthReviewed: markHealthReviewed,
     getSessionBriefing: getSessionBriefing,
+    getMemberDataVer: getMemberDataVer,
     getContentAdmin: getContentAdmin,
     saveContent: saveContent,
     deleteContent: deleteContent,
@@ -191,7 +192,7 @@ function _apiTable_() {
     uploadFinanceProof: uploadFinanceProof,
     getFinanceProof: getFinanceProof,
     exportFinanceCsv: exportFinanceCsv,
-    // member: member token (71)
+    // member: member token (72)
     getMemberProfile: getMemberProfile,
     getMemberSessions: getMemberSessions,
     getMyPushStatus: getMyPushStatus,
@@ -234,6 +235,7 @@ function _apiTable_() {
     deleteMyRoutine: deleteMyRoutine,
     copyRoutineToMine: copyRoutineToMine,
     getMyWorkout: getMyWorkout,
+    getMyDataVer: getMyDataVer,
     logMyWorkout: logMyWorkout,
     rateSession: rateSession,
     getMyPackageEval: getMyPackageEval,

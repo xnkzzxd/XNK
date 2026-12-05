@@ -1,6 +1,6 @@
 # Phase V PRD: XNK Coach on Supabase + Cloudflare
 
-Status: **planned** (rewritten from zero 2026-12-05). How: [Design.md](Design.md). Tasks: [TODO.md](TODO.md) (T-3000+). Risks: [Risks.md](Risks.md).
+Status: **planned** (rewritten from zero 2026-12-05). How: [Design.md](Design.md). Tasks: [TODO.md](TODO.md) (T-3100+). Risks: [Risks.md](Risks.md).
 
 ## Why
 

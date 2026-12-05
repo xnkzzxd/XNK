@@ -15,7 +15,7 @@ Phase Q (Klien view upgrade + data interpretation, built): docs/klien/ (tasks T-
 Phase R (big text, black bands, left–right data, built): docs/ui/ (tasks T-1200+).
 Phase S (admin panel UI/UX audit, built; S10–S12 rejected and S15–S16 skipped by the owner): docs/panel/ (tasks S1–S18).
 Phase T (share cards, built): docs/share/ (tasks T-1300+).
-Phase V (move every coach to Supabase + Cloudflare Pages with the UI exactly the same; the old Apps Script system keeps running until each coach's cutover; **rewritten from zero 2026-12-05, planned**, first plan archived in docs/platform/archive-2026-10/): docs/platform/ (README, PRD, Design, Risks, TODO; tasks T-3000+).
+Phase V (move every coach to Supabase + Cloudflare Pages with the UI exactly the same; the old Apps Script system keeps running until each coach's cutover; **rewritten from zero 2026-12-05, planned**, first plan archived in docs/platform/archive-2026-10/): docs/platform/ (README, PRD, Design, Risks, TODO; tasks T-3100+).
 Phase U (automatic training program, gym catalogue, own muscle map, built): docs/program/ (tasks T-1600+).
 Phase AAA (static frontend on GitHub Pages, backend stays Apps Script, cut over 2026-11-07, built): docs/aaa/ (tasks T-1700+).
 Phase W (speed: measure, server result cache, sheet-read memo, built; W2 MemberStats deferred): docs/speed/ (tasks T-1800+).
@@ -30,6 +30,7 @@ Phase AF (coach plans Starter / Pro / Studio from XNK HQ; server gate in src/Pla
 Phase AG (coach posters 9:16 / 4:5, client consent, XNK Coach poster for the owner; built, approved by the owner): docs/poster/ (tasks T-2700+).
 Phase AH (feature lock for clients: package preset + per-client switches, master switch `CLIENT_LOCK_ENABLED`, off on xnk.my.id and on for xnk.web.id coaches; built 2026-12-01): docs/lock/ (PRD, Design, TODO; tasks T-2800+).
 Phase AI (evidence-based exercise library: sourced muscles, own names get muscles, levels + entry test, built-in templates, swaps; built 2026-12-04, Release 2a = Hevy-based library v5 with our own videos): docs/gerakan/ (PRD, Design, TODO; tasks T-2900+).
+Phase AJ (workout sync coach ↔ client: read-only workout view, session shows the logged workout, latest save wins, 60 s version check, share card follows edits; built 2026-12-05): docs/sinkron/ (TODO; tasks T-3000+).
 
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, audiences, Kamus XNK, voice, content pillars, colours, type, logo rules, social bios): docs/brand/README.md.
 

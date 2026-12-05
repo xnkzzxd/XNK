@@ -3,7 +3,7 @@
 One line per phase: letter, topic, folder, task range, status. Status: **built** · **pending** (paused by the owner) · **redo** (plan being rewritten in another session) · **backlog** (not built, not scheduled).
 Task status in every `TODO.md`: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` deferred or dropped by the owner.
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, voice, content pillars, visual rules): [brand/](brand/README.md).
-Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AJ**; the next free range is **T-3100**.
+Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AK**; the next free range is **T-3200**.
 
 | Phase | Topic | Folder | Tasks | Status |
 | --- | --- | --- | --- | --- |
@@ -19,7 +19,7 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | R | Big text, black bands | [ui/](ui/) | T-1200+ | built |
 | S | Admin panel UI/UX audit | [panel/](panel/) | S1–S18 | built |
 | T | Share cards | [share/](share/) | T-1300+ | built |
-| V | Move every coach to Supabase + Cloudflare, same UI (rewritten 2026-12-05; first plan in `platform/archive-2026-10/`, T-1400+) | [platform/](platform/) | T-3000+ | planned |
+| V | Move every coach to Supabase + Cloudflare, same UI (rewritten 2026-12-05; first plan in `platform/archive-2026-10/`, T-1400+) | [platform/](platform/) | T-3100+ | planned |
 | U | Automatic program, gym catalogue | [program/](program/) | T-1600+ | built |
 | AAA | Static frontend on GitHub Pages | [aaa/](aaa/) | T-1700+ | built |
 | W | Speed | [speed/](speed/) | T-1800+ | built (W2 deferred) |
@@ -34,6 +34,7 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | AG | Coach posters 9:16 / 4:5: promo, free slots, profile, testimonial, coaching results, client story; XNK Coach poster for the owner | [poster/](poster/) | T-2700+ | built (2026-11-28, approved by the owner) |
 | AH | Feature lock for clients: package preset + per-client switches, expired lock at 0 sessions, master switch (off on xnk.my.id, on for hub coaches) | [lock/](lock/) | T-2800+ | built (2026-12-01, owner-approved screenshots; off on xnk.my.id until the owner turns it on, on by default in the Library) |
 | AI | Evidence-based exercise library: sourced muscles for every exercise, own names get muscles, 4 levels + entry test, ~30 built-in templates (4 equipment setups), exercise swaps; Hevy-based library v5 with our own videos | [gerakan/](gerakan/) | T-2900+ | built 2026-12-04 |
+| AJ | Workout sync coach ↔ client: read-only workout view, session shows the logged workout instead of "Catat latihan", latest save wins, 60 s version check, share card follows edits | [sinkron/](sinkron/TODO.md) | T-3000+ | built (2026-12-05) |
 | — | Reminder texts: tone rules and sources of the science tips | [reminder/Sumber.md](reminder/Sumber.md) | — | built (2026-11) |
 
 Notes

@@ -203,3 +203,21 @@ test('pemilik: pindah coach memindahkan klien dan sesi mendatang, coach tidak bo
   const many = env.call('assignClientsToCoach', owner, ['PT-C'], 'C-1');
   assert.deepEqual(many.members, ['PT-C']);
 });
+
+test('coach: own client workout log, session workout and data version are readable; other coach is refused (T-3000)', () => {
+  const { env, tokA } = twoCoaches();
+  const today = env.call('_todayWib_');
+  const bench = { exId: '0025', gerakan: 'Bench press', sets: [{ berat: 50, rep: 10 }] };
+  assert.equal(post(env, 'saveWorkoutLog', [tokA, 'PT-A', today, '', [bench]]).ok, true);
+  const b = post(env, 'getClientBundle', [tokA, 'PT-A']);
+  assert.equal(b.ok, true);
+  assert.equal(b.data.workout.days.length, 1, 'coach sees the client log in the bundle');
+  assert.equal(post(env, 'getWorkoutLog', [tokA, 'PT-A']).data.days[0].items[0].sets.length, 1);
+  const sc = env.sheet('Schedules').rows.find(r => r[0] === 'SCH-A1');
+  sc[4] = new Date().toISOString();
+  assert.equal(post(env, 'getSessionBriefing', [tokA, 'SCH-A1']).data.workout.items.length, 1);
+  assert.ok(post(env, 'getMemberDataVer', [tokA, 'PT-A']).data.ver);
+  const r = post(env, 'getMemberDataVer', [tokA, 'PT-B']);
+  assert.equal(r.ok, false);
+  assert.match(r.error, /Klien tidak ditemukan/);
+});

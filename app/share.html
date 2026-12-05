@@ -3565,6 +3565,95 @@ details.cp-day[open] .cp-day-names { display: none; }
 .tk-row .tk-txt { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .tk-row svg { flex: none; }
 @media (hover: hover) { .tk-opt:hover { border-color: var(--fg); } }
+/* ── Sinkron latihan (T-3000…): lihat latihan yang sudah dicatat (#sheet-wkday) dan blok Latihan di detail sesi ── */
+/* Detail sesi (ringkas): judul + angka satu baris, baris gerakan dengan gambar kecil. */
+.wd-tap { cursor: pointer; border-radius: var(--r-md); display: flex; flex-direction: column; gap: 10px; }
+.wd-tap:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.wd-chead { display: flex; align-items: flex-start; gap: 8px; }
+.wd-ctitle { display: block; font-size: var(--fs-lg); font-weight: 800; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.wd-cstats { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 2px; font-size: var(--fs-sm); color: var(--fg-muted); font-weight: 600; }
+.wd-cstats i { font-style: normal; opacity: .5; }
+.wd-crows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.wd-crows li { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 0; border-top: 1px solid var(--border); min-width: 0; }
+.wd-cth { flex: none; width: 44px; height: 44px; border-radius: 12px; object-fit: cover; background: var(--surface-2); display: grid; place-items: center; }
+.wd-cname { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.wd-cname > span { font-size: var(--fs-sm); color: var(--fg-muted); }
+.wd-cmore { justify-content: center; color: var(--fg-muted); font-size: var(--fs-sm); font-weight: 600; }
+
+/* Lembar lihat: kartu hitam (tanggal, judul, rasa, angka besar, peta otot, catatan), lalu kartu gerakan ala Hevy. */
+#wd-body > * { flex-shrink: 0; }
+.wd-hero { display: flex; flex-direction: column; gap: 12px; }
+.wd-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wd-tag { font-size: var(--fs-xs); font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--on-ink) 30%, transparent); color: var(--on-ink); }
+.wd-htitle { margin: 0; font-size: var(--fs-3xl); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; overflow-wrap: anywhere; }
+.wd-feel { margin: -4px 0 0; color: var(--on-ink-muted); font-weight: 600; }
+.wd-hstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr)); gap: 0; border-top: 1px solid color-mix(in srgb, var(--on-ink) 16%, transparent); padding-top: 12px; }
+.wd-hstats > div { min-width: 0; padding: 0 8px; border-left: 1px solid color-mix(in srgb, var(--on-ink) 16%, transparent); }
+.wd-hstats > div:first-child { padding-left: 0; border-left: 0; }
+.wd-hstats b { display: block; font-size: var(--fs-2xl); font-weight: 800; line-height: 1.1; white-space: nowrap; }
+.wd-hstats b small { font-size: var(--fs-sm); font-weight: 700; margin-left: 2px; color: var(--on-ink-muted); }
+.wd-hstats span { display: block; margin-top: 2px; font-size: var(--fs-xs); color: var(--on-ink-muted); }
+.wd-hmus { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--on-ink) 7%, transparent); --fg: var(--on-ink); }
+.wd-fig { flex: none; width: 112px; height: 112px; }
+.wd-hmus-t { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.wd-hmus-t p { margin: 0; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.wd-hnote { margin: 0; font-size: var(--fs-md); line-height: 1.45; color: var(--on-ink); opacity: .9; overflow-wrap: anywhere; }
+.wd-exgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.wd-ex { padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.wd-exh { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.wd-th { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; background: var(--surface-2); display: grid; place-items: center; }
+.wd-exh .ex-th-btn { border-radius: 14px; }
+.wd-exn { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wd-exn b { font-size: var(--fs-md); font-weight: 800; overflow-wrap: anywhere; }
+.wd-exn span { font-size: var(--fs-sm); color: var(--fg-muted); }
+.wd-tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-md); }
+.wd-tbl th { text-align: left; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-muted); padding: 0 10px 6px; }
+.wd-tbl th:first-child { width: 52px; }
+.wd-tbl td { padding: 0 10px; height: 44px; }
+.wd-tbl td:last-child { text-align: right; white-space: nowrap; }
+.wd-tbl tbody tr:nth-child(odd) td { background: var(--surface-2); }
+.wd-tbl tbody tr td:first-child { border-radius: 10px 0 0 10px; }
+.wd-tbl tbody tr td:last-child { border-radius: 0 10px 10px 0; }
+.wd-tbl tr.best td { font-weight: 800; }
+.wd-tbl tr.w td { color: var(--fg-muted); }
+.wd-sn { display: inline-grid; place-items: center; min-width: 28px; height: 28px; border-radius: 8px; font-weight: 800; font-size: var(--fs-sm); }
+.wd-tbl tr.w .wd-sn { border: 1px dashed var(--border-strong, var(--border)); }
+.wd-best { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; background: var(--fg); color: var(--bg); font-size: var(--fs-xs); font-weight: 700; }
+.wd-best svg { width: 13px; height: 13px; }
+.wd-rpe { font-size: var(--fs-xs); color: var(--fg-muted); font-weight: 600; }
+.wd-exnote { margin: 0; font-size: var(--fs-sm); color: var(--fg-muted); overflow-wrap: anywhere; }
+#wd-foot .btn { flex: 1 1 0; min-width: 0; }
+/* Laptop/PC: lembar lebih lebar; kartu hitam = angka kiri, peta otot kanan; gerakan dua kolom. */
+@media (min-width: 1000px) {
+  .layer .sheet#sheet-wkday { width: min(920px, 100%); }
+  .wd-hero { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 20px; align-items: start; }
+  .wd-hero > * { grid-column: 1; }
+  .wd-hero > .wd-hmus { grid-column: 2; grid-row: 1 / span 4; align-self: stretch; flex-direction: column; justify-content: center; text-align: center; }
+  .wd-hero > .wd-hmus .wd-fig { width: 150px; height: 150px; }
+  .wd-hero > .wd-hnote { grid-column: 1 / -1; }
+  .wd-exgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .wd-exgrid > .wd-ex:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (hover: hover) { .wd-tap:hover { background: color-mix(in srgb, var(--fg) 3%, transparent); } }
+/* Riwayat latihan (coach dan klien sama): baris bergambar dalam satu kartu. */
+.wd-hlist { padding: 4px 0; overflow: hidden; }
+.wd-hrow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 68px; padding: 10px 16px; background: none; border: 0; border-top: 1px solid var(--border); color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.wd-hlist > .wd-hrow:first-child { border-top: 0; }
+.wd-hrow > svg.lucide { flex: none; width: 18px; height: 18px; color: var(--fg-muted); }
+.wd-hrow:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.wd-hdate { flex: none; width: 48px; height: 48px; border-radius: 14px; background: var(--surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.wd-hdate span { font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-muted); }
+.wd-hdate b { font-size: var(--fs-xl); font-weight: 800; margin-top: 2px; }
+.wd-hmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wd-hmain b { font-weight: 800; }
+.wd-hmain > span { font-size: var(--fs-sm); color: var(--fg-muted); }
+.wd-hthumbs { flex: none; display: flex; }
+.wd-hth { width: 34px; height: 34px; border-radius: 10px; object-fit: cover; background: var(--surface-2); border: 2px solid var(--surface); display: grid; place-items: center; margin-left: -10px; }
+.wd-hth:first-child { margin-left: 0; }
+.wd-hth svg { width: 16px; height: 16px; }
+.wd-hmore { display: block; width: 100%; min-height: 48px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--fg); font: inherit; font-weight: 700; cursor: pointer; }
+@media (max-width: 380px) { .wd-hthumbs { display: none; } }
+@media (hover: hover) { .wd-hrow:hover, .wd-hmore:hover { background: color-mix(in srgb, var(--fg) 3%, transparent); } }
 </style>
 <style>html,body{height:100%;margin:0}.layer{position:fixed;inset:0}#share-toast{position:fixed;left:16px;right:16px;bottom:24px;background:#111;color:#fff;padding:12px;border-radius:10px;display:none;z-index:99;text-align:center}</style>
 </head><body>
@@ -5058,6 +5147,15 @@ details.cp-day[open] .cp-day-names { display: none; }
   function markCustom() { if (P.preset !== 'kustom') P.preset = 'kustom'; }
 
   window.shareEnabled = function () { return window.shareOn !== false; };
+  // Sinkron (T-3004): latihan disimpan / diubah / dihapus → angka periode lama dibuang dan kartu yang terbuka digambar ulang dari
+  // data terbaru (4 set diubah jadi 2 = kartu menampilkan 2). who = memberId (panel) atau '' (klien sendiri).
+  window.shareDataChanged = function (who) {
+    const sh = $('sheet-share');
+    if (!st.src || !sh || sh.classList.contains('hide') || String(st.src.who || '') !== String(who || '')) return;
+    if (st.src.reload) { const n = st.src.reload(); ['workout', 'share', 'progress', 'nutrition'].forEach(function (k) { st.src[k] = n[k]; }); }
+    st.per = {}; st.blob = null;
+    rebuild(); renderControls(); refresh(); loadPeriod();
+  };
   window.shareOpen = function (kind, src, o) {
     src = src || {}; o = o || {};
     P = loadPrefs(); T = L[P.lang] || L.en;

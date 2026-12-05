@@ -7891,7 +7891,7 @@ function _workoutSessionUpsert_(memberId, tanggal, scheduleId, ses, oleh) {
   const rows = sheet.getDataRange().getValues();
   const now = new Date().toISOString();
   for (let i = 1; i < rows.length; i++) {
-    if (String(rows[i][1]).trim() === memberId && String(rows[i][2]) === tanggal) {
+    if (String(rows[i][1]).trim() === memberId && _isoDateCell_(rows[i][2]) === tanggal) {   // sel tanggal sungguhan juga cocok
       const keep = function(v, old) { return v === '' || v == null ? old : v; };
       const r = rows[i];
       sheet.getRange(i + 1, 4, 1, 10).setValues([[keep(scheduleId, r[3]), keep(ses.hari, r[4]), keep(ses.mulai, r[5]), keep(ses.selesai, r[6]), keep(ses.durasi, r[7]), keep(ses.rasa, r[8]), ses.catatan, oleh, now, keep(ses.cid, r[12])]]);
@@ -7924,7 +7924,9 @@ function _workoutSave_(memberId, tanggal, scheduleId, entries, oleh, session) {
     _workoutEvents_(rows.slice(1).filter(function(r) { return r[0] && String(r[1]).trim() === memberId; }).map(_exResolveRow_)).prs.forEach(function(p) { beforeKeys[p.key + '|' + p.tanggal] = true; });
     for (let i = rows.length - 1; i >= 1; i--) {
       const r = rows[i];
-      if (String(r[1]).trim() === memberId && _isoDateCell_(r[2]) === tanggal && (keys[_workoutKey_(r[6], r[7])] || keys[_exKeyOf_(r[6], r[7])]) && (oleh === 'admin' || String(r[17]) === 'klien')) sheet.deleteRow(i + 1);
+      // Simpan terakhir menang (pemilik 2026-12-05): set gerakan yang dikirim menggantikan set hari itu, siapa pun yang
+      // mencatat sebelumnya. Logger selalu memuat set hari itu dulu (wlBuild), jadi tidak ada yang hilang diam-diam.
+      if (String(r[1]).trim() === memberId && _isoDateCell_(r[2]) === tanggal && (keys[_workoutKey_(r[6], r[7])] || keys[_exKeyOf_(r[6], r[7])])) sheet.deleteRow(i + 1);
     }
     const now = new Date().toISOString(), stamp = new Date().getTime(), out = [];
     entries.forEach(function(e, ei) {
@@ -8558,10 +8560,14 @@ function getSessionBriefing(token, scheduleId) {
   tests.forEach(function(t) { if (!last || t.latest.tanggal > last.tanggal) last = { label: t.label, unit: t.unit, nilai: t.latest.nilai, tanggal: t.latest.tanggal }; });
   // Fokus berikutnya dari sesi sebelum ini (catatan terbaru yang bukan sesi ini).
   const prev = _notesForMember_(id).filter(function(n) { return n.scheduleId !== String(s.id) && (n.dilatih || n.fokus); })[0];
+  const own = _notesForMember_(id).filter(function(n) { return n.scheduleId === String(s.id); })[0];
   return {
     flag: String(m.row[MEMBER_FLAG_COL - 1] || ''), notes: String(m.row[MEMBER_NOTES_COL - 1] || ''),
     goal: asm ? String(asm.row[3] || '') : '', lastTest: last, healthPending: !!hs && !hs.row[14],
-    lastNote: prev ? { tanggal: prev.tanggal, dilatih: prev.dilatih, fokus: prev.fokus, rpe: prev.rpe } : null
+    lastNote: prev ? { tanggal: prev.tanggal, dilatih: prev.dilatih, fokus: prev.fokus, rpe: prev.rpe } : null,
+    // Sinkron (T-3001): latihan hari sesi ini (klien + tanggal WIB; catatan klien sendiri tidak membawa Schedule ID) dan catatan sesi ini.
+    note: own ? { dilatih: own.dilatih, fokus: own.fokus, rpe: own.rpe } : null,
+    workout: _sessionWorkout_(id, Utilities.formatDate(new Date(s.start), REMINDER_TZ, 'yyyy-MM-dd'))
   };
 }
 

@@ -879,6 +879,77 @@ async function contrastReport(page) {
     await adm.context.close();
   })().catch(sectionCrash);
 
+  // ── Sinkron latihan (T-3000…T-3004): lihat latihan, detail sesi tanpa catat ulang, kartu bagikan ikut angka baru ───────
+  console.log('Lihat latihan (sinkron coach ↔ klien)');
+  await (async () => {
+    const env = richEnv();
+    const adminTok = env.adminToken(), memberTok = env.memberToken(KEY_A);
+    const wk = env.sheet('WorkoutLog');
+    if (wk) wk.rows = wk.rows.filter((r, i) => i === 0 || r[1] !== 'PT-A');
+    const today = env.call('_todayWib_');
+    const rows = env.sheet('Schedules').rows;
+    const st = new Date(Date.now() - 2 * 3600000).toISOString(), en = new Date(Date.now() - 3600000).toISOString();
+    const y0 = new Date(Date.now() - 26 * 3600000).toISOString(), y1 = new Date(Date.now() - 25 * 3600000).toISOString();
+    rows.push(['SCH-SY1', 'PT-A', 'Ani Anggraini', '6281111111111', st, en, '', 'completed', 'C-1', 'Rizky', '', '']);
+    rows.push(['SCH-SY2', 'PT-A', 'Ani Anggraini', '6281111111111', y0, y1, '', 'completed', 'C-1', 'Rizky', '', '']);
+    const bench = n => [{ exId: '0025', gerakan: 'Bench press', bodyPart: 'chest', target: 'pectorals', sets: Array(n).fill({ berat: 40, rep: 10 }) }];
+    for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
+      env.call('saveWorkoutLog', adminTok, 'PT-A', today, 'SCH-SY1', bench(4));   // tiap ukuran mulai dari 4 set
+      const adm = await openPage(browser, env, '/Index', [], { xnk_admin_token: adminTok }, { viewport: vp, wait: 1500 });
+      const page = adm.page;
+      await page.evaluate(() => window.openScheduleDetail('SCH-SY1'));
+      await page.waitForTimeout(1500);
+      const t1 = (await page.textContent('#detail-workout').catch(() => '')) || '';
+      check(t1.includes('Detail latihan') && !t1.includes('Catat latihan') && t1.includes('Bench') && t1.includes('4 set'), label + ': a done + logged session shows the workout, not "Catat latihan"');
+      await page.click('#btn-sess-wk');
+      await page.waitForTimeout(500);
+      check(await visible(page, '#sheet-wkday') && (await page.locator('#wd-body .wd-tbl tbody tr').count()) === 4 && await visible(page, '#wd-edit') && (await page.textContent('#wd-foot')).includes('Edit'), label + ': "Detail latihan" opens the read-only view with Edit');
+      check(await page.evaluate(() => { const b = document.getElementById('wd-body'); return b.scrollWidth <= b.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1; }), label + ': the workout view has no sideways scroll');
+      await page.evaluate(() => window.closeModal());
+      await page.waitForTimeout(400);
+      await page.evaluate(() => window.openScheduleDetail('SCH-SY2'));
+      await page.waitForTimeout(1500);
+      const t2 = (await page.textContent('#detail-workout').catch(() => '')) || '';
+      check(t2.includes('belum dicatat') && t2.includes('Catat latihan'), label + ': a done session without a log offers "Catat latihan"');
+      check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), label + ': session detail has no sideways scroll');
+      if (vp === MOBILE) {
+        await page.evaluate(() => window.openProfile('PT-A'));
+        await page.waitForTimeout(1200);
+        await page.evaluate(() => window.cpTab('latihan'));
+        await page.waitForTimeout(800);
+        await page.click('#cp-wk-hist button.wd-hrow');
+        await page.waitForTimeout(500);
+        check(await visible(page, '#sheet-wkday') && (await page.locator('#wd-body .wd-ex').count()) === 1, 'client page: a history row opens the view, not the editor');
+        await page.evaluate(() => window.closeModal());
+        await page.waitForTimeout(400);
+        await page.evaluate(() => window.workoutOpenAdmin('PT-A'));
+        await page.waitForTimeout(600);
+        check(await visible(page, '#sheet-wkday') && await visible(page, '#wd-more') && !(await visible(page, '#wl-screen')) && (await page.textContent('#wd-foot')).includes('Lanjutkan latihan'), '"Mulai latihan" with today logged shows today first (Lanjutkan latihan)');
+        await page.evaluate(() => window.closeModal());
+        await page.waitForTimeout(400);
+        // Kartu bagikan: angka periode 4 set → diubah jadi 2 di perangkat lain → cek versi → kartu 2 set.
+        const sets1 = await page.evaluate(d => window.shareSrcFor('PT-A').loadPeriod('tanggal:' + d).then(r => r.workout.sets), today);
+        env.call('saveWorkoutLog', adminTok, 'PT-A', today, 'SCH-SY1', bench(2));
+        await page.evaluate(() => window.panelVerCheck(true));
+        await page.waitForTimeout(2500);
+        const sets2 = await page.evaluate(d => window.shareSrcFor('PT-A').loadPeriod('tanggal:' + d).then(r => r.workout.sets), today);
+        check(sets1 === 4 && sets2 === 2, 'share card: 4 sets edited to 2 shows 2 (got ' + sets1 + ' → ' + sets2 + ')');
+        check(await page.evaluate(d => window.wkdDay('admin', 'PT-A', d).items[0].sets.length, today) === 2, 'client page: the newer log arrives through the version check');
+      }
+      noErrors(adm.errors);
+      await adm.context.close();
+    }
+    const pub = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: memberTok }, { viewport: MOBILE, wait: 2500 });
+    const n0 = await pub.page.evaluate(d => { const w = window.myWorkout && window.myWorkout.data; const x = w && w.days.find(y => y.tanggal === d); return x ? x.items[0].sets.length : -1; }, today);
+    env.call('saveWorkoutLog', adminTok, 'PT-A', today, 'SCH-SY1', bench(3));
+    await pub.page.evaluate(() => window.portalVerCheck(true));
+    await pub.page.waitForTimeout(2500);
+    const n1 = await pub.page.evaluate(d => { const w = window.myWorkout && window.myWorkout.data; const x = w && w.days.find(y => y.tanggal === d); return x ? x.items[0].sets.length : -1; }, today);
+    check(n0 === 4 && n1 === 3, 'portal: a coach save reaches the open portal without reload (got ' + n0 + ' → ' + n1 + ')');
+    noErrors(pub.errors);
+    await pub.context.close();
+  })().catch(sectionCrash);
+
   // ── T-2251: mode baca saja (langganan coach di hub) — pita tenang di panel dan portal ───────
   console.log('Mode baca saja (pita panel + portal)');
   await (async () => {
@@ -1795,13 +1866,16 @@ async function contrastReport(page) {
     await page.evaluate(() => window.closeModal());
     await page.waitForTimeout(500);
     check((await page.locator('#cp-ins-latihan svg.pg-chart').count()) >= 1 && (await overflowX(page)) <= 0, 'workout charts: the Latihan tab shows weekly volume without sideways scroll');
-    check((await page.textContent('#cp-wk-hist')).includes('Riwayat latihan') && (await page.locator('#cp-wk-hist button.cp-row[aria-label^="Ubah latihan"]').count()) === 1, 'workout history: the logged day is a row that opens the editor');
+    check((await page.textContent('#cp-wk-hist')).includes('Riwayat latihan') && (await page.locator('#cp-wk-hist button.wd-hrow[aria-label^="Detail latihan"]').count()) === 1, 'workout history: the logged day is a row that opens the view (Sinkron T-3005)');
     check((await page.locator('#detail-body .cp-pane[data-cppane="latihan"] [onclick*="shareCard"]').count()) === 0, 'Latihan tab: no share buttons inside the tab (Bagikan is the header icon)');
     const latCols = await page.evaluate(() => { const a = document.getElementById('profile-program-wrap').getBoundingClientRect(), b = document.getElementById('cp-ph-latihan').getBoundingClientRect(); return [Math.round(a.left), Math.round(a.top), Math.round(b.left), Math.round(b.top)]; });
     check(latCols[0] < latCols[2] && Math.abs(latCols[1] - latCols[3]) <= 4, 'wide client page: Latihan splits into two columns, program and history left, numbers right ' + JSON.stringify(latCols));
-    await page.click('#cp-wk-hist button.cp-row[aria-label^="Ubah latihan"]');
+    await page.click('#cp-wk-hist button.wd-hrow[aria-label^="Detail latihan"]');
+    await page.waitForTimeout(600);
+    check(await visible(page, '#sheet-wkday'), 'workout history: tapping a row opens the read-only view');
+    await page.click('#wd-edit');
     await page.waitForTimeout(900);
-    check(await visible(page, '#wl-screen'), 'workout history: tapping a row reopens that day in the logger');
+    check(await visible(page, '#wl-screen'), 'workout history: Edit in the view reopens that day in the logger');
     await page.evaluate(() => window.wlDiscard(true));
     await page.waitForTimeout(600);
     await page.evaluate(() => { window.cpTab('progres'); window.cpPgSeg('ringkasan'); });
