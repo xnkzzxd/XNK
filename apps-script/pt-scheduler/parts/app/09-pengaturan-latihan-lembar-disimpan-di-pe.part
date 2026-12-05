@@ -376,7 +376,7 @@
       const meta = [d.items.length + ' gerakan', sets + ' set'];
       if (x.durasi) meta.push(Math.round(x.durasi / 60) + ' mnt');
       return '<div class="wl-hist-row"><span class="grow" style="min-width:0"><b class="truncate" style="display:block">' + h(pgLabel(d.tanggal)) + ' · ' + h(hr) + (x.rasa ? ' ' + WL_FACES[x.rasa - 1][0] : '') + '</b><span class="li-sub truncate" style="display:block">' + h(meta.join(' · ')) + (x.catatan ? ' · ' + h(x.catatan) : '') + '</span></span>' +
-        '<button type="button" class="btn btn-ghost btn-sm" onclick="window.wkDayOpen(\'' + (scope === 'adm' ? 'admin' : 'client') + '\',\'' + h(memberId || '') + '\',\'' + h(d.tanggal) + '\')" aria-label="Lihat latihan ' + h(pgLabel(d.tanggal)) + '">' + icon('eye') + 'Lihat</button>' +   // Sinkron: lihat dulu, Ubah di dalamnya
+        '<button type="button" class="btn btn-ghost btn-sm" onclick="window.wkDayOpen(\'' + (scope === 'adm' ? 'admin' : 'client') + '\',\'' + h(memberId || '') + '\',\'' + h(d.tanggal) + '\')" aria-label="Detail latihan ' + h(pgLabel(d.tanggal)) + '">' + icon('eye') + 'Detail</button>' +   // Sinkron: lihat dulu, Edit di dalamnya
         (scope === 'adm' ? '<button type="button" class="icon-btn plain" onclick="window.wkDeleteDay(\'' + h(memberId || '') + '\',\'' + h(d.tanggal) + '\')" aria-label="Hapus latihan ' + h(pgLabel(d.tanggal)) + '">' + icon('trash-2') + '</button>' : '') + '</div>';   // Fase AD3
     }).join('') + '</div></div>';
   }

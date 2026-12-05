@@ -720,7 +720,7 @@
     if (!window.isSoloCoach()) body += '<div class="field"><label class="label" for="detail-assign-coach">Coach</label><div class="row"><select class="select grow" id="detail-assign-coach">' + coachOpts + '</select>' +
       '<button type="button" class="btn btn-secondary" id="btn-save-coach" onclick="window.saveCoachAssignment()">Simpan</button></div></div>';
 
-    // Sinkron (T-3001): blok Latihan — sudah dicatat = ringkasan + Lihat latihan; selesai tanpa catatan = Catat sekarang.
+    // Sinkron (T-3001): blok Latihan — sudah dicatat = ringkasan + Detail latihan; selesai tanpa catatan = Catat latihan.
     if (member && !isAvailable(s)) body += '<div id="detail-workout" data-sid="' + h(s.id) + '">' + window.sessWorkoutHtml(s) + '</div>';
     body += '<div class="stack" style="gap:8px" id="detail-complete-container">';
     if (isDone(s)) body += '<button type="button" class="btn btn-secondary btn-lg btn-block" onclick="window.openSessionNote(\'' + h(s.id) + '\')">' + icon('notebook-pen') + 'Catatan sesi &amp; kirim WA</button>';

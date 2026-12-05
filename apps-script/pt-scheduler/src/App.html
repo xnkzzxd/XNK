@@ -3804,7 +3804,7 @@
     if (!window.isSoloCoach()) body += '<div class="field"><label class="label" for="detail-assign-coach">Coach</label><div class="row"><select class="select grow" id="detail-assign-coach">' + coachOpts + '</select>' +
       '<button type="button" class="btn btn-secondary" id="btn-save-coach" onclick="window.saveCoachAssignment()">Simpan</button></div></div>';
 
-    // Sinkron (T-3001): blok Latihan — sudah dicatat = ringkasan + Lihat latihan; selesai tanpa catatan = Catat sekarang.
+    // Sinkron (T-3001): blok Latihan — sudah dicatat = ringkasan + Detail latihan; selesai tanpa catatan = Catat latihan.
     if (member && !isAvailable(s)) body += '<div id="detail-workout" data-sid="' + h(s.id) + '">' + window.sessWorkoutHtml(s) + '</div>';
     body += '<div class="stack" style="gap:8px" id="detail-complete-container">';
     if (isDone(s)) body += '<button type="button" class="btn btn-secondary btn-lg btn-block" onclick="window.openSessionNote(\'' + h(s.id) + '\')">' + icon('notebook-pen') + 'Catatan sesi &amp; kirim WA</button>';
@@ -7897,7 +7897,7 @@
       const meta = [d.items.length + ' gerakan', sets + ' set'];
       if (x.durasi) meta.push(Math.round(x.durasi / 60) + ' mnt');
       return '<div class="wl-hist-row"><span class="grow" style="min-width:0"><b class="truncate" style="display:block">' + h(pgLabel(d.tanggal)) + ' · ' + h(hr) + (x.rasa ? ' ' + WL_FACES[x.rasa - 1][0] : '') + '</b><span class="li-sub truncate" style="display:block">' + h(meta.join(' · ')) + (x.catatan ? ' · ' + h(x.catatan) : '') + '</span></span>' +
-        '<button type="button" class="btn btn-ghost btn-sm" onclick="window.wkDayOpen(\'' + (scope === 'adm' ? 'admin' : 'client') + '\',\'' + h(memberId || '') + '\',\'' + h(d.tanggal) + '\')" aria-label="Lihat latihan ' + h(pgLabel(d.tanggal)) + '">' + icon('eye') + 'Lihat</button>' +   // Sinkron: lihat dulu, Ubah di dalamnya
+        '<button type="button" class="btn btn-ghost btn-sm" onclick="window.wkDayOpen(\'' + (scope === 'adm' ? 'admin' : 'client') + '\',\'' + h(memberId || '') + '\',\'' + h(d.tanggal) + '\')" aria-label="Detail latihan ' + h(pgLabel(d.tanggal)) + '">' + icon('eye') + 'Detail</button>' +   // Sinkron: lihat dulu, Edit di dalamnya
         (scope === 'adm' ? '<button type="button" class="icon-btn plain" onclick="window.wkDeleteDay(\'' + h(memberId || '') + '\',\'' + h(d.tanggal) + '\')" aria-label="Hapus latihan ' + h(pgLabel(d.tanggal)) + '">' + icon('trash-2') + '</button>' : '') + '</div>';   // Fase AD3
     }).join('') + '</div></div>';
   }
@@ -14538,7 +14538,7 @@
       const sets = d.items.reduce((n, it) => n + it.sets.length, 0), meta = [d.items.length + ' gerakan', sets + ' set'];
       if (x.durasi) meta.push(Math.round(x.durasi / 60) + ' mnt');
       const inner = '<span class="cp-row-d"><b>' + h(pgLabel(d.tanggal)) + (x.rasa ? ' ' + WL_FACES[x.rasa - 1][0] : '') + '</b><span class="truncate">' + h(hr) + '</span></span><span class="grow cp-row-t truncate">' + h(meta.join(' · ')) + (x.catatan ? ' · ' + h(x.catatan) : '') + '</span>';
-      return '<button type="button" class="cp-row" aria-label="Lihat latihan ' + h(pgLabel(d.tanggal)) + '" onclick="window.wkDayOpen(\'admin\',\'' + id + '\',\'' + h(d.tanggal) + '\')">' + inner + icon('chevron-right') + '</button>';
+      return '<button type="button" class="cp-row" aria-label="Detail latihan ' + h(pgLabel(d.tanggal)) + '" onclick="window.wkDayOpen(\'admin\',\'' + id + '\',\'' + h(d.tanggal) + '\')">' + inner + icon('chevron-right') + '</button>';
     }).join('');
     return '<div class="px-sec cp-sec"><h3>Riwayat latihan</h3><span>' + days.length + ' hari · ketuk untuk lihat</span></div><div class="card cp-list-card">' + rows +
       (days.length > max ? '<button type="button" class="cp-row cp-row-more" onclick="window.cpWkAll(\'' + id + '\')">Tampilkan semua (' + days.length + ')</button>' : '') + '</div>';
@@ -17496,7 +17496,7 @@
     opts = opts || {};
     const x = day.session || {}, hr = x.hari || (day.items.find(i => i.hari) || {}).hari || 'Latihan bebas', by = wkdBy(day);
     let html = '<div class="wd-head"><span class="grow" style="min-width:0"><b class="truncate" style="display:block">' + h(hr) + (x.rasa ? ' ' + WL_FACES[x.rasa - 1][0] : '') + '</b>' +
-      '<span class="li-sub">' + h(wkdMeta(day)) + '</span></span>' +
+      (opts.compact ? '<span class="li-sub">' + h(wkdMeta(day)) + '</span>' : '') + '</span>' +
       (day.pending ? '<span class="pill soft">Menunggu sinyal</span>' : by ? '<span class="pill soft">' + h(by) + '</span>' : '') + '</div>';
     if (opts.compact) {
       html += '<ul class="wd-list">' + day.items.slice(0, 6).map(function (it) {
@@ -17506,15 +17506,25 @@
       return html;
     }
     const notes = day.notes || {};
-    html += day.items.map(function (it) {
+    const all = day.items.reduce((a, it) => a.concat(it.sets), []);
+    const vol = all.reduce((n, st) => n + (st.jenis === 'w' ? 0 : (Number(st.berat) || 0) * (Number(st.rep) || 0)), 0);
+    html += '<div class="mtiles wd-tilesum">' + mtileHtml('Gerakan', String(day.items.length)) + mtileHtml('Set', String(all.length)) +
+      (vol > 0 ? mtileHtml('Volume', Math.round(vol).toLocaleString('id-ID') + ' kg') : '') +
+      (Number(x.durasi) > 0 ? mtileHtml('Durasi', Math.round(x.durasi / 60) + ' mnt') : '') + '</div>';
+    html += '<div class="wd-exgrid">' + day.items.map(function (it) {
       const cue = notes[it.key] || {};
-      return '<div class="wd-ex"><p class="wd-ex-t">' + h(exNm(it)) + (it.form === 'ok' ? ' <span class="pill soft">Form OK</span>' : it.form === 'ragu' ? ' <span class="pill soft">Ragu</span>' : '') +
+      let n = 0;
+      return '<div class="card-flat wd-ex"><p class="wd-ex-t">' + h(exNm(it)) + (it.form === 'ok' ? ' <span class="pill soft">Form OK</span>' : it.form === 'ragu' ? ' <span class="pill soft">Ragu</span>' : '') +
         (by === 'Sebagian dicatat klien' && it.oleh === 'klien' ? ' <span class="pill soft">klien</span>' : '') + '</p>' +
-        '<ol class="wd-sets">' + it.sets.map((s, k) => '<li><span class="wd-n">' + (s.jenis === 'w' ? 'W' : k + 1) + '</span><span class="num">' + h(wkdSetText(Object.assign({}, s, { jenis: '' }))) + '</span>' + (s.rpe !== '' && s.rpe != null ? '<span class="li-sub">RPE ' + h(s.rpe) + '</span>' : '') + '</li>').join('') + '</ol>' +
+        '<ol class="wd-tiles">' + it.sets.map(function (st) {
+          const w = st.jenis === 'w';
+          return '<li class="wd-tile' + (w ? ' w' : '') + '"><span class="wd-tl">' + (w ? 'Pemanasan' : 'Set ' + (++n)) + '</span><b class="num">' + h(wkdSetText(Object.assign({}, st, { jenis: '' }))) + '</b>' +
+            (st.rpe !== '' && st.rpe != null ? '<span class="wd-tl">RPE ' + h(st.rpe) + '</span>' : '') + '</li>';
+        }).join('') + '</ol>' +
         (it.catatan ? '<p class="li-sub">' + h(it.catatan) + '</p>' : '') +
         (cue.setelan || cue.cue ? '<p class="li-sub">' + icon('wrench', 'class="ic-inline"') + ' ' + h([cue.setelan, cue.cue].filter(Boolean).join(' · ')) + '</p>' : '') + '</div>';
-    }).join('');
-    if (x.catatan) html += '<p class="wd-note">' + icon('message-square', 'class="ic-inline"') + ' ' + h(x.catatan) + '</p>';
+    }).join('') + '</div>';
+    if (x.catatan) html += '<div class="kv"><div class="wide"><p class="k">Catatan</p><p class="v wd-nv">' + h(x.catatan) + '</p></div></div>';
     return html;
   }
   window.wkDayHtml = wkDayHtml;
@@ -17534,10 +17544,10 @@
     const id = h(o.memberId || ''), dt = h(o.date), md = o.mode === 'admin' ? 'admin' : 'client';
     let main = '';
     if (day && !day.pending && wkdEditable(o.mode, o.date)) main = o.today
-      ? '<button type="button" class="btn btn-primary btn-lg" id="wd-more" onclick="window.wkDayEdit(\'' + md + '\',\'' + id + '\',\'' + dt + '\')">' + icon('plus') + 'Lanjut / tambah gerakan</button>'
-      : '<button type="button" class="btn btn-primary btn-lg" id="wd-edit" onclick="window.wkDayEdit(\'' + md + '\',\'' + id + '\',\'' + dt + '\')">' + icon('pencil') + 'Ubah</button>';
-    else if (day === null && o.mode === 'admin') main = '<button type="button" class="btn btn-primary btn-lg" onclick="window.wkDayLog(\'' + id + '\',\'' + h(o.sid || '') + '\',\'' + dt + '\')">' + icon('dumbbell') + 'Catat sekarang</button>';
-    setHTML('wd-foot', '<div class="btn-row"><button type="button" class="btn btn-secondary btn-lg" onclick="window.closeModal()">Tutup</button>' + main + '</div>');
+      ? '<button type="button" class="btn btn-primary btn-lg" id="wd-more" onclick="window.wkDayEdit(\'' + md + '\',\'' + id + '\',\'' + dt + '\')">' + icon('plus') + 'Lanjutkan latihan</button>'
+      : '<button type="button" class="btn btn-primary btn-lg" id="wd-edit" onclick="window.wkDayEdit(\'' + md + '\',\'' + id + '\',\'' + dt + '\')">' + icon('pencil') + 'Edit</button>';
+    else if (day === null && o.mode === 'admin') main = '<button type="button" class="btn btn-primary btn-lg" onclick="window.wkDayLog(\'' + id + '\',\'' + h(o.sid || '') + '\',\'' + dt + '\')">' + icon('dumbbell') + 'Catat latihan</button>';
+    setHTML('wd-foot', '<button type="button" class="btn btn-secondary btn-lg" onclick="window.closeModal()">Tutup</button>' + main);
     paintIcons();
   }
   window.wkDayOpen = function (mode, memberId, date, opts) {
@@ -17571,7 +17581,7 @@
     return wkOpenRaw(memberId, scheduleId, startIso, backfill);
   };
 
-  // ── Detail sesi: blok "Latihan" (ringkasan, Lihat latihan / Catat sekarang / Catat latihan) + catatan sesi ini ──
+  // ── Detail sesi: blok "Latihan" (ringkasan, Detail latihan / Catat latihan) + catatan sesi ini ──
   function sessNoteOf(s) {
     const srv = wkd.srv[String(s.id)];
     if (srv && srv.note !== undefined) return srv.note;
@@ -17587,20 +17597,21 @@
     let day = wkdDay('admin', id, date);
     if (srv && !wkdPending('admin', id, date)) day = srv.workout ? { tanggal: date, items: srv.workout.items, session: srv.workout.session, notes: (wkAdmin[id] && wkAdmin[id].notes) || {} } : null;
     const sid = h(s.id), mid = h(id), dt = h(date);
-    let html = '<div class="card-flat stack wd-sess" style="gap:8px"><p class="eyebrow">Latihan</p>';
+    let html = '<div class="card-flat stack wd-sess" style="gap:10px"><p class="eyebrow">Latihan</p>';
     if (day === undefined && date <= t) html += skel(2);
     else if (day) {
-      html += '<div role="button" tabindex="0" class="wd-tap" onclick="window.wkDayOpen(\'admin\',\'' + mid + '\',\'' + dt + '\',{sid:\'' + sid + '\'})" onkeydown="if(event.key===\'Enter\')this.click()" aria-label="Lihat latihan">' + wkDayHtml(day, { compact: true }) + '</div>' +
-        '<button type="button" class="btn btn-outline btn-lg btn-block" id="btn-sess-wk" onclick="window.wkDayOpen(\'admin\',\'' + mid + '\',\'' + dt + '\',{sid:\'' + sid + '\'})">' + icon('eye') + 'Lihat latihan</button>';
+      html += '<div role="button" tabindex="0" class="wd-tap" onclick="window.wkDayOpen(\'admin\',\'' + mid + '\',\'' + dt + '\',{sid:\'' + sid + '\'})" onkeydown="if(event.key===\'Enter\')this.click()" aria-label="Detail latihan">' + wkDayHtml(day, { compact: true }) + '</div>' +
+        '<button type="button" class="btn btn-outline btn-lg btn-block" id="btn-sess-wk" onclick="window.wkDayOpen(\'admin\',\'' + mid + '\',\'' + dt + '\',{sid:\'' + sid + '\'})">' + icon('eye') + 'Detail latihan</button>';
     } else if (done || date < t) {
-      html += '<p class="li-sub">Latihan belum dicatat.</p><button type="button" class="btn btn-outline btn-lg btn-block" id="btn-sess-wk" onclick="window.wkDayLog(\'' + mid + '\',\'' + sid + '\',\'' + dt + '\')">' + icon('dumbbell') + 'Catat sekarang</button>';
+      html += '<p class="li-sub">Latihan belum dicatat.</p><button type="button" class="btn btn-outline btn-lg btn-block" id="btn-sess-wk" onclick="window.wkDayLog(\'' + mid + '\',\'' + sid + '\',\'' + dt + '\')">' + icon('dumbbell') + 'Catat latihan</button>';
     } else {
       html += '<button type="button" class="btn btn-outline btn-lg btn-block" id="btn-sess-wk" onclick="window.workoutOpenAdmin(\'' + mid + '\',\'' + sid + '\',\'' + h(s.start) + '\')">' + icon('dumbbell') + 'Catat latihan</button>';
     }
     const note = done ? sessNoteOf(s) : null;
     if (note && (note.dilatih || note.fokus)) {
-      html += '<div class="wd-sessnote">' + (note.dilatih ? '<p><b>Dilatih:</b> ' + h(note.dilatih) + '</p>' : '') + (note.fokus ? '<p><b>Fokus berikutnya:</b> ' + h(note.fokus) + '</p>' : '') +
-        (note.rpe !== '' && note.rpe != null ? '<p class="li-sub">RPE ' + h(note.rpe) + '</p>' : '') + '</div>';
+      html += '<div class="kv wd-sessnote">' + (note.dilatih ? '<div><p class="k">Dilatih</p><p class="v">' + h(note.dilatih) + '</p></div>' : '') +
+        (note.fokus ? '<div><p class="k">Fokus berikutnya</p><p class="v">' + h(note.fokus) + '</p></div>' : '') +
+        (note.rpe !== '' && note.rpe != null ? '<div><p class="k">RPE</p><p class="v num">' + h(note.rpe) + '</p></div>' : '') + '</div>';
     }
     return html + '</div>';
   };

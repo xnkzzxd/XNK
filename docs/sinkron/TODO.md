@@ -8,13 +8,14 @@
 The owner also found that a share card kept the old numbers after an edit: 4 sets edited to 2 still shared 4.
 
 **Owner decisions (2026-12-05)**
-- **Done and logged:** the session shows the workout, with **Lihat latihan**. **Ubah** is inside the view.
-- **Done, nothing logged:** "Latihan belum dicatat" + **Catat sekarang**.
+- **Done and logged:** the session shows the workout, with **Detail latihan**. **Edit** is inside the view.
+- **Done, nothing logged:** "Latihan belum dicatat" + **Catat latihan**.
 - **Logged, not marked done:** the summary, with **Tandai selesai** still there.
 - **Client's own log:** the same view, labelled "Dicatat klien". This session's note is shown under the workout.
-- **"Mulai latihan" on the client page when today is logged:** today's view first, with **Lanjut / tambah gerakan**.
+- **"Mulai latihan" on the client page when today is logged:** today's view first, with **Lanjutkan latihan**.
 - **Latest save wins:** whoever saves last replaces that day's sets for the exercises sent, coach or client. The logger always loads the day's sets first (`wlBuild`), so nothing disappears unseen.
 - **Sync:** an open screen asks for the data version every 60 s and when the user comes back to the app. It reloads only when the version or the WIB day changed.
+- **Look (owner review of the screenshots, 2026-12-05):** no empty space and the app's own components. The view starts with number tiles (Gerakan, Set, Volume, Durasi via `mtileHtml`); each exercise is a `.card-flat` with its sets as wrapping tiles (`.wd-tile`, two exercise columns from 600 px); notes use `.kv`; the footer buttons share the width.
 - **Refresh everywhere:** every workout change refreshes the share card, history, the session view, stats and the offline copy.
 
 ## Tasks
