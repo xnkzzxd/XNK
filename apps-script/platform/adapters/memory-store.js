@@ -13,7 +13,7 @@ function createMemoryStore(opts) {
   function load(tenant) {
     const t = T(tenant), sheets = {}, cache = {};
     stats.loads++;
-    Object.keys(t.sheets).forEach(n => { sheets[n] = t.sheets[n].map(G.decodeRow); });
+    Object.keys(t.sheets).forEach(n => { sheets[n] = G.padRows(t.sheets[n].map(r => G.decodeRow(r))); });
     Object.keys(t.cache).forEach(k => { const e = t.cache[k]; if (e.expires > now()) cache[k] = { value: e.value, expires: e.expires }; });
     return Promise.resolve({ version: t.version, sheets, props: Object.assign({}, t.props), cache, triggers: t.triggers.slice() });
   }

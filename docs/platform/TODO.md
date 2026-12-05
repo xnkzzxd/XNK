@@ -12,7 +12,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [x] **T-3110** Spike: the portal's **Hari ini** screen running on a Supabase Edge Function with the demo seed in the test project; screenshots on a phone next to today's, call times and **CPU time per call** (against the 2 s limit). Go / no-go for the approach and for Edge Functions vs the USD 5 fallback (👤 looks at it).
 - [x] **T-3111** Adapters: `SpreadsheetApp`, `PropertiesService`, `CacheService` (cache table), `LockService` (advisory lock), `Utilities`, `Session`, starting from `tools/demo-runtime.js`. Built in `apps-script/platform/adapters/` (google.js, engine.js, memory-store.js, pg-store.js, schema.sql); storage changed to one row table for every sheet (Design §4).
 - [x] **T-3112** `tools/build-worker.js`: bundle `src/*.gs` + adapters into the Edge Function (and the Workers fallback target); `doPost`-compatible endpoint with the same `{ok, data}` / error codes. Built: `out/worker.js` + `worker/index.ts`, deployed as `xnk-engine` on `xnk-test` (demo tenant on the real tables).
-- [ ] **T-3113** Run the whole `pt-scheduler/tests` suite against the real adapters (local Postgres in CI). All green.
+- [x] **T-3113** Run the whole `pt-scheduler/tests` suite against the real adapters (local Postgres in CI). All green. Done: `XNK_ENGINE=1` in `tests/harness.js` (database round trip after every call): 936 pass, 3 grid-tidy tests skipped on purpose (no grid in Postgres), 0 fail; CI step in job `platform`.
 - [ ] **T-3114** `browser-check.js` with `RPC_MODE=worker`; `tools/pixel-diff.js` (old vs new backend, phone / tablet / desktop, light / dark). Both required in CI.
 
 ## Wave 2 · Files, cron, outside services

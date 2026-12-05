@@ -1,5 +1,11 @@
 # Phase V status (newest first)
 
+## 2026-12-05 · T-3113 the whole test suite passes on the new engine
+- `XNK_ENGINE=1` makes `pt-scheduler/tests/harness.js` use the new engine's sheet model (`platform/tests/engine-harness.js`) and do a database round trip after every server call (same jsonb encoding as Postgres). Result: **936 pass, 0 fail, 3 skipped on purpose** (Rapikan's grid and formatting tests; Postgres has no grid). CI job `platform` runs it on every pull request.
+- **Found and fixed a time-zone trap:** the server code uses local-time dates (`getHours`, `new Date(y, m, d)` …) as Jakarta time, because Apps Script runs in the script's zone; Supabase runs in UTC. The engine now gives the code a Date whose local time is Jakarta (`makeLocalDate` in `adapters/google.js`; Jakarta is a fixed UTC+07:00), checked under UTC and New York machine zones.
+- Rows now come back as wide as the sheet (like Sheets' `getValues`); two tests changed from "undefined" to "empty" so they hold on both engines.
+- Next: T-3114 screen checks (browser-check on the new engine + pixel diff old vs new).
+
 ## 2026-12-05 · T-3112 the new engine runs on Supabase with real tables
 - `tools/build-worker.js` → `out/worker.js` (adapters + all `src/*.gs`, no imports, 1.6 MB) and `out/demo-seed.json` (demo sample data, no secrets); `worker/index.ts` = Edge Function **`xnk-engine`** on `xnk-test` (`.../functions/v1/xnk-engine/<tenant>`), code fetched at a pinned commit, data in the T-3111 tables through the function's own database URL.
 - Checked live on the `demo` tenant: login 75 ms, admin bootstrap 137 ms, client login 35 ms, a booking 334 ms (write lock, saved, row in `sheet_rows`), `getPortalMore` 599 ms while the booking saved at the same moment (it saw the conflict and ran again under the lock, as designed). Cold start 1.75 s (fetch code + first seed).

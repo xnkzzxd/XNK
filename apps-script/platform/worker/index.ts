@@ -52,7 +52,7 @@ async function ensureSeed(tenant: string) {
     if (!/^demo[a-z0-9-]*$/.test(tenant)) throw new Error('Coach belum dipindahkan.');
     const seed = await fetch(BASE + 'demo-seed.json').then((r) => r.json());
     const sheets: Record<string, unknown[][]> = {};
-    for (const n of Object.keys(seed.sheets)) sheets[n] = seed.sheets[n].map(W.G.decodeRow);
+    for (const n of Object.keys(seed.sheets)) sheets[n] = seed.sheets[n].map((r: unknown[]) => W.G.decodeRow(r));
     await store.put(tenant, { sheets, props: seed.props });
   }
   seeded.add(tenant);

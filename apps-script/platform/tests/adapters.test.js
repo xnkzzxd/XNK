@@ -193,3 +193,24 @@ test('a read that writes reruns under the lock when another save came first', as
   const tok = r.res.data.token;
   assert.equal((await post(eng, T, 'getAdminBootstrap', [tok])).res.ok, true);
 });
+
+test('local time is Jakarta inside the engine, whatever the machine zone (Supabase runs in UTC)', () => {
+  const L = G.makeLocalDate(Date);
+  const a = new L(2026, 0, 3, 9, 30);
+  assert.equal(a.toISOString(), '2026-01-03T02:30:00.000Z');
+  assert.deepEqual([a.getFullYear(), a.getMonth(), a.getDate(), a.getDay(), a.getHours(), a.getMinutes()], [2026, 0, 3, 6, 9, 30]);
+  assert.equal(new L('2026-01-03T09:30:00').getTime(), a.getTime(), 'ISO without a zone = local');
+  assert.equal(new L('2026-01-03').toISOString(), '2026-01-03T00:00:00.000Z', 'date-only ISO = UTC, as in JS');
+  assert.equal(new L('2026-01-03T09:30:00+07:00').getTime(), a.getTime());
+  const b = new L(a); b.setHours(23, 59, 59); assert.equal(b.toISOString(), '2026-01-03T16:59:59.000Z');
+  b.setDate(b.getDate() + 1); assert.equal(b.getDate(), 4);
+  assert.equal(a.getTimezoneOffset(), -420);
+  assert.equal(a.toLocaleDateString('en-CA'), '2026-01-03');
+  assert.ok(String(a).startsWith('Sat Jan 03 2026 09:30:00 GMT+0700'));
+  assert.ok(a instanceof Date);
+  // Inside the server code (engine instance): new Date(y, m, d) is Jakarta midnight.
+  const eng = createEngine(GS, { store: createMemoryStore() });
+  const inst = eng.instance({ tenant: 't', sheets: {}, props: {}, cache: {} });
+  assert.equal(inst.lookup('new Date(2026, 0, 1).toISOString()'), '2025-12-31T17:00:00.000Z');
+  assert.equal(inst.lookup('new Date(Date.UTC(2026, 0, 1, 17)).getHours()'), 0);
+});
