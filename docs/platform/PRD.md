@@ -46,6 +46,34 @@ Move **every coach** (the owner on xnk.my.id and every hub coach) to one system 
 | D14 | Hub coaches learn about their move night from an **in-app banner** two days before; no personal message. |
 | D15 | **The old Apps Script system is never switched off.** It stays installed, read-only, and keeps receiving the nightly copy as a backup and a way back. |
 
+## Decisions, round 3 (2026-12-05, owner)
+
+| # | Decision |
+| --- | --- |
+| D16 | Progress photos and payment proofs move to **Supabase private storage** (still served only as data URLs after a token check). |
+| D17 | **All history since day one** moves. |
+| D18 | New coaches still need **the owner's approval** (no self-signup). |
+| D19 | The owner's own panel and portal live at **xnkcoach.id/xnk**, set up like every other coach. |
+| D20 | **Free-plan coaches move too.** |
+| D21 | **Coach plan prices stay unchanged**; the owner absorbs the hosting cost for now. |
+| D22 | **Telegram is dropped for hub coaches too** (same as D13). |
+| D23 | The owner's move night: **Sunday 23:00 WIB** (never the 1st–3rd of a month). |
+| D24 | Backups: **Supabase daily + a weekly full copy to the owner's Google Drive** (`XNK Backup`). |
+| D25 | **Coach push alerts are on by default** after a coach moves (they replace Telegram; an agreed exception to "new features off"). |
+| D26 | **Speed work starts right after the owner's move**, not after every coach. |
+| D27 | Hub order: **smallest coach first, one a week**, two or three a week after three smooth moves. |
+| D28 | If something breaks after a move, **the owner gets an alert and decides**; no automatic switch back. |
+| D29 | Monthly hosting **cost alert above Rp 750rb**. |
+| D30 | The sideloaded **iPhone app is dropped** (iPhone users keep the Home Screen web app). |
+| D31 | **One app version for every coach** (per-coach Library versions end for moved coaches). |
+| D32 | Coaches may use **their own domain later**, after the migration (not built now). |
+| D33 | System emails come from **notif@xnkcoach.id**. |
+| D34 | **Android and desktop apps are rebuilt** for the new domain. |
+| D35 | The offline app **`/app/` moves** to the new domain. |
+| D36 | The **demo moves to xnkcoach.id/demo**. |
+| D37 | The test coach is tested by **the owner on a phone plus Claude's automatic checks** for two weeks. |
+| D38 | **First phase after the move: English.** |
+
 ## What "done" means
 
 1. Every coach runs on the new system; the old Apps Script projects only receive the nightly copy.

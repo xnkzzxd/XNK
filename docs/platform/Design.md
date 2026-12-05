@@ -69,7 +69,7 @@ Tools (new, in `apps-script/platform/tools/`):
 - `verify-tenant` — per sheet: row count, and a checksum of every cell; plus 40 read calls (bootstraps, `getClientBundle` for 5 clients, `getPortalMore`, finance page, slots) sent to **both** systems and compared answer by answer (ignoring times like `at`).
 - `push-back` — the nightly copy from Postgres to the coach's Sheet (D7). It runs **inside the old Apps Script project** (a trigger pulls a signed JSON from the Worker and writes the sheets), so Google credentials never go to Cloudflare.
 
-Cutover night (about 30 minutes, never on the 1st–3rd of a month, never during Ramadan sahur hours):
+Cutover night (about 30 minutes, **Sunday 23:00 WIB** for the owner (D23), never on the 1st–3rd of a month, never during Ramadan sahur hours). Hub coaches go smallest first, one a week, faster after three smooth moves (D27). After a move, errors alert the owner by push + email and the owner decides whether to switch back (D28):
 1. In-app banner two days before (existing `Content` pengumuman, D14). No personal message.
 2. 23:00 WIB: old system goes **read-only** for that coach (existing `hubReadonly` gate, Phase T-2251) so no write is lost.
 3. `pull-sheet` → `load-tenant` → `verify-tenant`. Any mismatch = stop, turn read-only off, try another night.
@@ -81,10 +81,10 @@ Cutover night (about 30 minutes, never on the 1st–3rd of a month, never during
 
 ## 6. New domain and carried-over logins (D8)
 
-- New domain **`xnkcoach.id`** (owner's pick; bought in T-3030). Pages: `xnkcoach.id` (hub landing), `xnkcoach.id/<slug>/` and `/<slug>/klien/` like today's hub, the owner's panel and portal under their own slug, XNK HQ at `/adminxnk`.
+- New domain **`xnkcoach.id`** (owner's pick; bought in T-3030). Pages: `xnkcoach.id` (hub landing), `xnkcoach.id/<slug>/` and `/<slug>/klien/` like today's hub, the owner at **`xnkcoach.id/xnk`** like any coach (D19, with the custom landing at `/xnk/` and the portal at `/xnk/klien/`), XNK HQ at `/adminxnk`, the demo at `/demo` (D36) and the offline app at `/app` (D35). Coach custom domains come later (D32).
 - Old addresses (xnk.my.id, xnk.web.id, xnkbooking.my.id, book.xnkbooking.my.id) stay on GitHub Pages and become **redirect pages**. Browser storage belongs to each address, so the redirect page reads the device's saved token (`xnk_admin_token`, `xnk_member_token`, hub-prefixed keys) and passes it to the new address **in the URL fragment** (`#handoff=…`), which is never sent to any server; the new page stores it under the same key and removes the fragment at once. Device caches are not carried; they refill on the first open.
 - Home-screen icons and installed apps point at the old address and keep working through the redirect; the portal shows the existing "Tambah ke Layar Utama" hint once on the new address.
-- The Android shell and desktop apps (`android/`, Pake) get the new URL in their next build; old builds follow the redirect.
+- The Android shell and desktop apps (`android/`, Pake) are rebuilt with the new URL (D34); old builds follow the redirect. The sideloaded iPhone app (`ios/`, `ios.yml`) is retired (D30).
 - Push subscriptions belong to the old address's service worker, so devices are asked once to turn push on again on the new address (copy unchanged).
 
 ## 7. Proving R1 (exact UI)
@@ -99,12 +99,17 @@ Cutover night (about 30 minutes, never on the 1st–3rd of a month, never during
 - **Telegram is dropped for moved coaches (D13).** Set `NOTIF_EMAIL_REMINDERS=on` for them: the reminder digests (`_rmdSendDigest_` → `kirimEmailTombol_`, same texts and `wa.me` buttons) go by email, and the alert sends that went to Telegram (`kirimNotifTelegram_` callers: renewal request, low rating, hold request, package finished) go through `_pushEvent_` to the coach's devices. Same rule as before: first name and number only, never comments or health data.
 - Email provider chosen in T-3002; the daily cap becomes a setting.
 
+## 8b. Backups and cost
+
+- Supabase Pro daily backups, plus a weekly full export of every tenant into the owner's Google Drive `XNK Backup/<slug>` (the old Apps Script projects already have Drive access, so they pull it, like `push-back`) (D24).
+- A monthly cost check alerts the owner by push + email above **Rp 750rb** (D29).
+
 ## 9. XNK HQ and the hub
 
 - XNK HQ (`apps-script/xnk-pusat`) moves last, as its own tenant-less Worker route reading the `tenants` table instead of calling `hubStatus` per coach.
-- Per-coach Library versions (Phase AB) disappear for moved coaches: one Worker version serves everyone; the owner's plan gates (`Plan.gs`) and feature locks keep working per tenant.
+- Per-coach Library versions (Phase AB) disappear for moved coaches: one version serves everyone (D31); the owner's plan gates (`Plan.gs`) and feature locks keep working per tenant.
 - Adding a coach after the move: a row in `tenants` + seed sheets, from XNK HQ. No Google project.
 
-## 10. Speed work (after parity, Wave 6)
+## 10. Speed work (after parity, right after the owner's move, D26)
 
 Measured first (`Kuota`-style timing per function). Then, one function at a time, the hottest reads (`getPortalBootstrap`, `getAdminBootstrap`, `getClientBundle`, `getOpenSlots`) read only the rows they need with SQL instead of whole sheets. Each rewrite must return the same answer as the old code for the demo seed and for a copy of real data (`verify-tenant` calls).

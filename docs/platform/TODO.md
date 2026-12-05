@@ -25,24 +25,26 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 ## Wave 3 · Copy tools and the test coach
 - [ ] **T-3025** `pull-sheet` (+ cell types) and owner-only `exportProps`; `load-tenant`; `verify-tenant` (counts, checksums, 40 compared answers).
 - [ ] **T-3026** `push-back`: nightly copy into the old Sheet, run by the old Apps Script project.
-- [ ] **T-3027** Test coach on the new engine with fake data, used daily for 2 weeks (👤 uses it on the phone); fix every difference found.
+- [ ] **T-3027** Test coach on the new engine with fake data for 2 weeks: 👤 uses it a few minutes a day on the phone, Claude's checks run on every change (D37); fix every difference found.
 
 ## Wave 4 · New domain and the owner's move
 - [ ] **T-3030** 👤 Buy `xnkcoach.id`, point it to Cloudflare; email DNS records (SPF, DKIM, DMARC).
 - [ ] **T-3031** Pages on the new domain (same build); redirect pages on the old addresses with the login handoff.
 - [ ] **T-3032** 👤 Upgrade Supabase to Pro; production project.
-- [ ] **T-3033** Cutover night for xnk.my.id (Design §5), then 2 weeks of watching. Way back ready.
+- [ ] **T-3033** Cutover night for xnk.my.id → xnkcoach.id/xnk, **Sunday 23:00 WIB** (Design §5), then 2 weeks of watching. Way back ready.
+- [ ] **T-3034** Backups: weekly full copy to the owner's Drive; monthly cost alert above Rp 750rb (D24, D29).
+- [ ] **T-3035** Move `/demo` and `/app` to the new domain (D35, D36).
 
 ## Wave 5 · Hub coaches, then XNK HQ
-- [ ] **T-3040** Cutover runbook as a script; one coach per night, smallest first.
+- [ ] **T-3040** Cutover runbook as a script; smallest coach first, one a week, faster after three smooth moves (D27). Free-plan coaches included (D20).
 - [ ] **T-3041** XNK HQ reads the `tenants` table; adding a coach from XNK HQ with no Google project.
-- [ ] **T-3042** Native shells and desktop apps rebuilt with the new URL.
+- [ ] **T-3042** Android and desktop apps rebuilt with the new URL (D34); retire the sideloaded iPhone app and `ios.yml` (D30).
 
-## Wave 6 · Speed (after parity)
+## Wave 6 · Speed (starts right after the owner's move, D26, alongside Wave 5)
 - [ ] **T-3050** Rewrite the hottest reads in SQL, one function per PR, each proven equal to the old answer.
 
 ## Wave 7 · Settle the old system as a permanent backup
 - [ ] **T-3060** The old Apps Script projects stay installed for good (D15), read-only, with the nightly copy. Keep their deploy pipeline working so a way back stays possible; drop only the GitHub push relay for moved coaches.
 
 ## After Phase V (separate phases)
-English (D10), invoices with QRIS, Health Connect, a bigger marketplace.
+**English first (D38)**, then invoices with QRIS, Health Connect, a bigger marketplace, coach custom domains (D32).
