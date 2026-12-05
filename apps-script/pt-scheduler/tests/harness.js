@@ -10,6 +10,9 @@ const crypto = require('crypto');
 
 const SRC = path.join(__dirname, '..', 'src');
 const EXEC_URL = 'https://script.google.com/macros/s/TEST_DEPLOYMENT/exec';
+// Phase V (T-3113): XNK_ENGINE=1 runs every test on the new engine's sheet model (apps-script/platform), with a
+// database round trip after each server call. Default (unset) = this file's own model, unchanged.
+const ENGINE = process.env.XNK_ENGINE === '1' ? require('../../platform/tests/engine-harness.js') : null;
 
 // ── Spreadsheet ─────────────────────────────────────────────────────────────
 
@@ -98,6 +101,7 @@ class Range {
 }
 
 Range.resetReads();
+if (ENGINE) ENGINE.setReadHook(name => { Range.reads.total++; Range.reads.bySheet[name] = (Range.reads.bySheet[name] || 0) + 1; });
 
 class Sheet {
   constructor(name, rows) {
@@ -248,7 +252,7 @@ function createEnv(opts = {}) {
   const env = {
     reads: () => JSON.parse(JSON.stringify(Range.reads)),
     resetReads: () => Range.resetReads(),
-    ss: new Spreadsheet('ACTIVE'),
+    ss: ENGINE ? new ENGINE.Spreadsheet('ACTIVE') : new Spreadsheet('ACTIVE'),
     external: {},          // spreadsheets opened by id
     props: {},             // Script Properties
     cache: {},             // key -> { value, expires }
@@ -310,7 +314,7 @@ function createEnv(opts = {}) {
     SpreadsheetApp: {
       getActiveSpreadsheet: () => env.ss,
       openById: id => {
-        if (!env.external[id]) env.external[id] = new Spreadsheet(id);
+        if (!env.external[id]) { env.external[id] = ENGINE ? new ENGINE.Spreadsheet(id) : new Spreadsheet(id); env.external[id].D = env.ss.D; }
         return env.external[id];
       },
       // Records the slot-cache version seen at each flush, so tests can check "flush, then bump".
@@ -423,6 +427,7 @@ function createEnv(opts = {}) {
   };
 
   vm.createContext(context);
+  if (ENGINE) ENGINE.attach(env, context);
   const gsFiles = fs.readdirSync(SRC).filter(f => f.endsWith('.gs')).sort();
   for (const f of gsFiles) {
     vm.runInContext(fs.readFileSync(path.join(SRC, f), 'utf8'), context, { filename: f });
@@ -432,15 +437,17 @@ function createEnv(opts = {}) {
   // Call a server function the way google.script.run would. Arguments and
   // results are JSON-cloned, since google.script.run only passes plain data.
   // Like call() but hands the arguments over untouched (Dates, functions): for server-internal handlers, not google.script.run entry points.
+  const trip = () => { if (ENGINE) ENGINE.roundTrip(env); };
   env.callRaw = (name, ...args) => {
     const fn = context[name];
     if (typeof fn !== 'function') throw new Error('No such server function: ' + name);
-    return fn(...args);
+    try { return fn(...args); } finally { trip(); }
   };
   env.call = (name, ...args) => {
     const fn = context[name];
     if (typeof fn !== 'function') throw new Error('No server function ' + name);
-    const out = fn(...JSON.parse(JSON.stringify(args)));
+    let out;
+    try { out = fn(...JSON.parse(JSON.stringify(args))); } finally { trip(); }
     // google.script.run also serialises return values.
     return out === undefined ? undefined : JSON.parse(JSON.stringify(out));
   };

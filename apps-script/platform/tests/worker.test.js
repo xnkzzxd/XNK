@@ -19,7 +19,7 @@ test('the bundle runs alone: demo seed, demo PIN login, bootstrap, a write that 
   assert.equal(seed.props.SESSION_SECRET, undefined, 'no session secret committed');
   const store = W.createMemoryStore();
   const sheets = {};
-  Object.keys(seed.sheets).forEach(n => { sheets[n] = seed.sheets[n].map(W.G.decodeRow); });
+  Object.keys(seed.sheets).forEach(n => { sheets[n] = seed.sheets[n].map(r => W.G.decodeRow(r)); });
   store.put('demo', { sheets, props: seed.props });
   const eng = W.createEngine(W.GS, { store });
   const call = async (fn, args) => JSON.parse((await eng.handle('demo', JSON.stringify({ fn, args }))).text);

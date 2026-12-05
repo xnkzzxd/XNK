@@ -17,7 +17,8 @@
   'use strict';
   const G = typeof module === 'object' && module.exports && typeof require === 'function' ? require('./google.js') : root.XNK_GOOGLE;
 
-  const SERVICE_NAMES = ['SpreadsheetApp', 'PropertiesService', 'CacheService', 'LockService', 'Utilities', 'Session', 'MailApp',
+  // Date: local time = Jakarta (google.js makeLocalDate), as in Apps Script; the machine may be in UTC.
+  const SERVICE_NAMES = ['Date', 'SpreadsheetApp', 'PropertiesService', 'CacheService', 'LockService', 'Utilities', 'Session', 'MailApp',
     'UrlFetchApp', 'DriveApp', 'ScriptApp', 'HtmlService', 'ContentService', 'Logger'];
 
   /**
@@ -30,13 +31,14 @@
     // Compiled once per isolate; calling it makes a fresh instance (new top-level variables = one Apps Script execution).
     const factory = new Function(SERVICE_NAMES.join(','), gsSource + '\n;return function (n) { try { return eval(n); } catch (e) { return undefined; } };');
     let writes = null;
+    const LocalDate = G.makeLocalDate(Date, o.tzOffsetMin == null ? 420 : o.tzOffsetMin);
 
     function instance(snap) {
       const g = G.makeServices({
         tenant: snap.tenant, tz: o.tz, sheets: snap.sheets, props: snap.props, cache: snap.cache, triggers: snap.triggers,
-        now: o.now, execUrl: o.execUrl, effectiveUser: o.effectiveUser, fetch: o.fetch, mail: o.mail, log: o.log,
+        Date: LocalDate, now: o.now, execUrl: o.execUrl, effectiveUser: o.effectiveUser, fetch: o.fetch, mail: o.mail, log: o.log,
       });
-      const lookup = factory.apply(null, SERVICE_NAMES.map(n => g.services[n]));
+      const lookup = factory.apply(null, SERVICE_NAMES.map(n => (n === 'Date' ? LocalDate : g.services[n])));
       return { lookup, diff: g.diff };
     }
     function writeSet() {

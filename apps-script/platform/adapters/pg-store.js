@@ -33,6 +33,7 @@ function createPgStore(sql, opts) {
         const arr = fresh[r.sheet] || [];
         arr.length = r.n_rows;
         for (let i = 0; i < arr.length; i++) if (!arr[i]) arr[i] = [];
+        G.padRows(arr);
         sheets[r.sheet] = { version: Number(r.version), rows: arr };
       });
       const pr = await q`select key, value from props where tenant_id = ${tenant}`;
