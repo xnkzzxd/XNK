@@ -1,5 +1,9 @@
 # Phase V status (newest first)
 
+## 2026-12-05 · Round 4 of owner decisions (D39–D46)
+- "Hapus akun" after the migration, email via Resend, warm cache off once proven, no status page, UI tidy-up later with screenshots, coach leaving as now, old domains redirect forever, test project kept.
+- Done: PRD round-4 table; T-3002 ticked; T-3001, T-3051; Design §6, §8; Risk K9.
+
 ## 2026-12-05 · Round 3 of owner decisions (D16–D38)
 - 24 answers by tap: storage, history, approvals, the owner at /xnk, free coaches move, prices unchanged, Telegram gone for all, Sunday 23:00, backups to Drive, push on by default, speed right after the owner's move, smallest coach first one a week, alert-and-decide, cost alert Rp 750rb, iPhone app dropped, one version, custom domains later, notif@xnkcoach.id, apps rebuilt, /app and /demo move, owner tests the test coach, English first.
 - Done: PRD round-3 table; Design §5, §6, §8b, §9, §10; TODO T-3027, T-3033–T-3035, T-3040, T-3042, Wave 6.

@@ -82,7 +82,7 @@ Cutover night (about 30 minutes, **Sunday 23:00 WIB** for the owner (D23), never
 ## 6. New domain and carried-over logins (D8)
 
 - New domain **`xnkcoach.id`** (owner's pick; bought in T-3030). Pages: `xnkcoach.id` (hub landing), `xnkcoach.id/<slug>/` and `/<slug>/klien/` like today's hub, the owner at **`xnkcoach.id/xnk`** like any coach (D19, with the custom landing at `/xnk/` and the portal at `/xnk/klien/`), XNK HQ at `/adminxnk`, the demo at `/demo` (D36) and the offline app at `/app` (D35). Coach custom domains come later (D32).
-- Old addresses (xnk.my.id, xnk.web.id, xnkbooking.my.id, book.xnkbooking.my.id) stay on GitHub Pages and become **redirect pages**. Browser storage belongs to each address, so the redirect page reads the device's saved token (`xnk_admin_token`, `xnk_member_token`, hub-prefixed keys) and passes it to the new address **in the URL fragment** (`#handoff=…`), which is never sent to any server; the new page stores it under the same key and removes the fragment at once. Device caches are not carried; they refill on the first open.
+- Old addresses (xnk.my.id, xnk.web.id, xnkbooking.my.id, book.xnkbooking.my.id) stay on GitHub Pages and become **redirect pages, for good** (D45; the domains keep being renewed). Browser storage belongs to each address, so the redirect page reads the device's saved token (`xnk_admin_token`, `xnk_member_token`, hub-prefixed keys) and passes it to the new address **in the URL fragment** (`#handoff=…`), which is never sent to any server; the new page stores it under the same key and removes the fragment at once. Device caches are not carried; they refill on the first open.
 - Home-screen icons and installed apps point at the old address and keep working through the redirect; the portal shows the existing "Tambah ke Layar Utama" hint once on the new address.
 - The Android shell and desktop apps (`android/`, Pake) are rebuilt with the new URL (D34); old builds follow the redirect. The sideloaded iPhone app (`ios/`, `ios.yml`) is retired (D30).
 - Push subscriptions belong to the old address's service worker, so devices are asked once to turn push on again on the new address (copy unchanged).
@@ -97,7 +97,7 @@ Cutover night (about 30 minutes, **Sunday 23:00 WIB** for the owner (D23), never
 
 - Web Push: the Worker can sign VAPID and encrypt payloads itself, so after a coach's cutover their pushes are sent straight from the cron, and the GitHub Actions relay (`push.yml`, `hub-push.js`) is no longer needed for them. Same planner (`Push.gs`), same texts.
 - **Telegram is dropped for moved coaches (D13).** Set `NOTIF_EMAIL_REMINDERS=on` for them: the reminder digests (`_rmdSendDigest_` → `kirimEmailTombol_`, same texts and `wa.me` buttons) go by email, and the alert sends that went to Telegram (`kirimNotifTelegram_` callers: renewal request, low rating, hold request, package finished) go through `_pushEvent_` to the coach's devices. Same rule as before: first name and number only, never comments or health data.
-- Email provider chosen in T-3002; the daily cap becomes a setting.
+- Email goes through **Resend** from notif@xnkcoach.id (D40, D33); the daily cap becomes a setting.
 
 ## 8b. Backups and cost
 

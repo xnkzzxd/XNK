@@ -4,8 +4,8 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 
 ## Wave 0 · Accounts and ground rules
 - [ ] **T-3000** Approve this plan (👤).
-- [ ] **T-3001** Accounts checklist (👤 creates, Claude writes the steps): Supabase free project "xnk-test" (Singapore), free Cloudflare account (Pages only), 2FA and recovery codes, all owned by the owner's account.
-- [ ] **T-3002** Pick the email provider (Claude compares 2–3 with current prices; 👤 decides).
+- [ ] **T-3001** Accounts checklist (👤 creates, Claude writes the steps): Supabase free project "xnk-test" (Singapore; kept for good as the test project, D46), free Cloudflare account (Pages only), Resend account, 2FA and recovery codes, all owned by the owner's account.
+- [x] **T-3002** Email provider: **Resend** (owner, D40). Account setup is part of T-3001.
 - [ ] **T-3003** Repo layout: `apps-script/platform/` (adapters, Worker build, tools, tests), CI job `platform` added to `checks`.
 
 ## Wave 1 · The engine (proof on one screen first)
@@ -42,9 +42,10 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 
 ## Wave 6 · Speed (starts right after the owner's move, D26, alongside Wave 5)
 - [ ] **T-3050** Rewrite the hottest reads in SQL, one function per PR, each proven equal to the old answer.
+- [ ] **T-3051** Turn off the warm cache for moved coaches once measurements show it no longer helps (D41).
 
 ## Wave 7 · Settle the old system as a permanent backup
 - [ ] **T-3060** The old Apps Script projects stay installed for good (D15), read-only, with the nightly copy. Keep their deploy pipeline working so a way back stays possible; drop only the GitHub push relay for moved coaches.
 
 ## After Phase V (separate phases)
-**English first (D38)**, then invoices with QRIS, Health Connect, a bigger marketplace, coach custom domains (D32).
+**English first (D38)**, client "Hapus akun" button (D39), UI tidy-up with approved screenshots (D43), then invoices with QRIS, Health Connect, a bigger marketplace, coach custom domains (D32).

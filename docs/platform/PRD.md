@@ -74,6 +74,19 @@ Move **every coach** (the owner on xnk.my.id and every hub coach) to one system 
 | D37 | The test coach is tested by **the owner on a phone plus Claude's automatic checks** for two weeks. |
 | D38 | **First phase after the move: English.** |
 
+## Decisions, round 4 (2026-12-05, owner)
+
+| # | Decision |
+| --- | --- |
+| D39 | The client **"Hapus akun" button comes after the migration** (R1); until then the coach deletes on request. |
+| D40 | Email service: **Resend** (owner's pick), sending as notif@xnkcoach.id. |
+| D41 | **Warm cache ("Siapkan data di latar") is turned off** for moved coaches once measurements prove the new system fast without it. |
+| D42 | **No public status page** for now; the owner gets alerts privately. |
+| D43 | The big **UI tidy-up comes later**, only with before/after screenshots the owner approves. |
+| D44 | **A coach leaving works as now**: read-only, .xlsx export, final backup, 30 days, then deleted by hand. |
+| D45 | **Old addresses redirect forever**: keep renewing xnk.my.id, xnk.web.id, xnkbooking.my.id. |
+| D46 | **The free test Supabase project stays after go-live**; every change is tried there on fake data first. |
+
 ## What "done" means
 
 1. Every coach runs on the new system; the old Apps Script projects only receive the nightly copy.
