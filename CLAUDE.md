@@ -15,7 +15,7 @@ Phase Q (Klien view upgrade + data interpretation, built): docs/klien/ (tasks T-
 Phase R (big text, black bands, left–right data, built): docs/ui/ (tasks T-1200+).
 Phase S (admin panel UI/UX audit, built; S10–S12 rejected and S15–S16 skipped by the owner): docs/panel/ (tasks S1–S18).
 Phase T (share cards, built): docs/share/ (tasks T-1300+).
-Phase V (migration to Supabase + Cloudflare, multi-coach SaaS, Android app): **pending, paused by the owner 2026-11-16**; brand chosen = XNK Coach (D72): docs/platform/ (PRD, Design, Risks, TODO; tasks T-1400+).
+Phase V (move every coach to Supabase + Cloudflare Pages with the UI exactly the same; the old Apps Script system keeps running until each coach's cutover; **rewritten from zero 2026-12-05, planned**, first plan archived in docs/platform/archive-2026-10/): docs/platform/ (README, PRD, Design, Risks, TODO; tasks T-3100+).
 Phase U (automatic training program, gym catalogue, own muscle map, built): docs/program/ (tasks T-1600+).
 Phase AAA (static frontend on GitHub Pages, backend stays Apps Script, cut over 2026-11-07, built): docs/aaa/ (tasks T-1700+).
 Phase W (speed: measure, server result cache, sheet-read memo, built; W2 MemberStats deferred): docs/speed/ (tasks T-1800+).

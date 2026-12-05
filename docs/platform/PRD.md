@@ -1,136 +1,114 @@
-# Platform migration & SaaS: PRD (Phase V)
+# Phase V PRD: XNK Coach on Supabase + Cloudflare
 
-Status: **planned** (approved 2026-10-29). How: [Design.md](Design.md). Tasks: [TODO.md](TODO.md) (T-1400+). Risks: [Risks.md](Risks.md).
+Status: **planned** (rewritten from zero 2026-12-05). How: [Design.md](Design.md). Tasks: [TODO.md](TODO.md) (T-3100+). Risks: [Risks.md](Risks.md).
 
-## Context
+## Why
 
-XNK today runs on one Google Apps Script deployment:
-- `Kode.gs` is 8.4k lines; there are ~197 public functions across Kode, Keuangan, Nutrisi, Reminder and BagikanData.
-- Data lives in 25+ Google Sheets, with Drive for photos and Script Properties for settings.
-- It relies on CacheService and LockService (44 script-lock sites), plus hourly, daily and weekly time triggers.
-- Three sites show it in an iframe.
+Today every coach runs on Google Apps Script + Google Sheets:
+- xnk.my.id (the owner) is one Apps Script deployment with one spreadsheet.
+- Every hub coach on xnk.web.id has their own Apps Script project, spreadsheet and Library version (Phase AB), watched by XNK HQ.
+- About 22,000 lines of server code in `apps-script/pt-scheduler/src/*.gs`, 256 API functions, ~45 sheets, 5 time triggers.
 
-Every `google.script.run` call costs 1–3 s, and one global lock serializes all writes. That model cannot host other coaches.
+Limits we keep hitting:
+- **Slow:** every call costs 1–3 s, even with the caches of Phase W.
+- **One lock per coach:** writes wait in line (`LockService`), so busy hours feel stuck.
+- **Google quotas:** email 100 a day, trigger minutes, UrlFetch; push needs a GitHub Actions relay because Apps Script cannot sign it.
+- **Each new coach = a new Google project** to set up, update and watch.
 
-Goals:
-- Keep the screens and the functions identical.
-- Make every call fast.
-- Grow into a multi-coach SaaS with a free public Android logger that feeds the funnel.
-- Ship an interactive map of every screen, used later for a menu redesign.
+## Goal
 
----
+Move **every coach** (the owner on xnk.my.id and every hub coach) to one system on **Supabase (database, storage, server code, cron) + Cloudflare Pages (the static sites)**, so every call is fast, writes don't wait in line, and adding a coach is a row, not a project.
 
-## 0. Decision log (from the Q&A; this is the contract for the build)
+## The owner's rules (these win over everything else)
 
-**Scope & constraints**
+| # | Rule |
+| --- | --- |
+| **R1** | **The UI stays exactly the same.** Same screens, text, buttons, layout and behaviour, on phone and desktop, light and dark. Only the technology behind it changes. Proven by pixel-diff screenshots: any difference blocks the change. |
+| **R2** | **The old system keeps running.** Apps Script + Sheets stay live for everyone until the new system has proven itself. Coaches move one at a time, and each move can be undone. |
+
+## Decisions (2026-12-05, owner)
+
 | # | Decision |
-|---|---|
-| D1 | Frontend **looks and works identically** through the migration; code may be split into modules / a build step. Pixel-diff proves it. |
-| D2 | All RPCs keep **name, inputs and outputs**; internals may become SQL/TypeScript. |
-| D3 | Today: < 50 active clients, 1 coach. Budget ~Rp 500rb/month (Supabase Pro $25 + Workers Paid $5 + domain). |
-| D4 | Built by **owner + Claude only**, no deadline, **safety first** (≈ 4–6 months). Every task is a PR with tests and a rollback. |
-| D5 | Cutover may take 1–2 h at night, **not at the start of the month** (recap, bills, renewals). |
-| D6 | Supabase region **Singapore**. Separate **staging** (Supabase free project + `staging.<brand>`) with masked phone numbers. |
-| D7 | All accounts (Cloudflare, Supabase, Play, domain, Resend) are owned by **xnkzzxd@gmail.com**, with 2FA and offline recovery codes. |
+| --- | --- |
+| D1 | Database: **Supabase** (Postgres + Storage), region Singapore. |
+| D2 | Pages: **Cloudflare Pages**. Server code: **Supabase Edge Functions** while testing (free); Cloudflare Workers Paid (USD 5/month) only if the measurements in Wave 1 show Edge Functions are too small, asked again with numbers (owner, 2026-12-05). |
+| D3 | **Every coach moves**: the owner and all hub coaches, and XNK HQ with them. |
+| D4 | Order: **a test coach with fake data first** (about 2 weeks), then the owner's xnk.my.id, then hub coaches one by one. |
+| D5 | **Login exactly as now**: coach PIN, client WhatsApp-number login, owner PIN. No Google sign-in. Existing logins keep working. |
+| D6 | Switch-over: **a short night pause per coach** (about 30 minutes): the coach goes read-only, data is copied, counts are checked, the site points to the new system. No live two-way sync. |
+| D7 | After a coach moves, Supabase holds the real data and **a read-only copy goes back to the coach's Google Sheet every night** (backup and quick way back). |
+| D8 | **New domain: `xnkcoach.id`** (owner's pick 2026-12-05, see [Brand.md](Brand.md); the owner buys it at the cutover task). Old addresses redirect, and logins are carried over so people don't have to log in again. |
+| D9 | Cost: **free Supabase projects while testing**, Supabase Pro (~USD 25/month) from the night the owner's real data moves. No Cloudflare cost while testing (D2). |
+| D10 | **English** is a separate phase **after** the migration (it would break the R1 pixel check). |
+| D11 | Not part of this phase: Play Store app (**no**), invoices with QRIS (later), Health Connect (later), a bigger marketplace (later). The hub's existing "Cari coach" (name, place, city) moves as it is. |
+| D12 | No WhatsApp API or gateway, client data never in public answers, no secrets in the repo: unchanged. |
+| D13 | **Telegram is dropped** for moved coaches: the daily reminder lists with `wa.me` buttons come by **email** (the existing email digest, same texts and buttons), short alerts (renewal request, low rating, hold request) by **web push**. |
+| D14 | Hub coaches learn about their move night from an **in-app banner** two days before; no personal message. |
+| D15 | **The old Apps Script system is never switched off.** It stays installed, read-only, and keeps receiving the nightly copy as a backup and a way back. |
 
-**Data**
+## Decisions, round 3 (2026-12-05, owner)
+
 | # | Decision |
-|---|---|
-| D8 | Migrate **everything**, old logs included. Nobody edits the Sheet by hand. |
-| D9 | Old **Google Forms are retired**; their answers are imported once. The in-app evaluation and health forms replace them. |
-| D10 | When a client leaves a coach, **both keep a copy**: the client keeps everything; the coach keeps the history up to the stop date, notes included. |
-| D11 | **Account deletion** (in app + web page, as Play and the PDP Law require): personal data, photos and health data are erased; the coach keeps anonymised finance/schedule rows ("Klien terhapus"). Data export as JSON/CSV. |
+| --- | --- |
+| D16 | Progress photos and payment proofs move to **Supabase private storage** (still served only as data URLs after a token check). |
+| D17 | **All history since day one** moves. |
+| D18 | New coaches still need **the owner's approval** (no self-signup). |
+| D19 | The owner's own panel and portal live at **xnkcoach.id/xnk**, set up like every other coach. |
+| D20 | **Free-plan coaches move too.** |
+| D21 | **Coach plan prices stay unchanged**; the owner absorbs the hosting cost for now. |
+| D22 | **Telegram is dropped for hub coaches too** (same as D13). |
+| D23 | The owner's move night: **Sunday 23:00 WIB** (never the 1st–3rd of a month). |
+| D24 | Backups: **Supabase daily + a full copy to the owner's Google Drive** (`XNK Backup`), nightly per D47. |
+| D25 | **Coach push alerts are on by default** after a coach moves (they replace Telegram; an agreed exception to "new features off"). |
+| D26 | **Speed work starts right after the owner's move**, not after every coach. |
+| D27 | Hub order: **smallest coach first, one a week**, two or three a week after three smooth moves. |
+| D28 | If something breaks after a move, **the owner gets an alert and decides**; no automatic switch back. |
+| D29 | Monthly hosting **cost alert above Rp 750rb**. |
+| D30 | The sideloaded **iPhone app is dropped** (iPhone users keep the Home Screen web app). |
+| D31 | **One app version for every coach** (per-coach Library versions end for moved coaches). |
+| D32 | Coaches may use **their own domain later**, after the migration (not built now). |
+| D33 | System emails come from **notif@xnkcoach.id**. |
+| D34 | **Android and desktop apps are rebuilt** for the new domain. |
+| D35 | The offline app **`/app/` moves** to the new domain. |
+| D36 | The **demo moves to xnkcoach.id/demo**. |
+| D37 | The test coach is tested by **the owner on a phone plus Claude's automatic checks** for two weeks. |
+| D38 | **First phase after the move: English.** |
 
-**SaaS model**
+## Decisions, round 4 (2026-12-05, owner)
+
 | # | Decision |
-|---|---|
-| D12 | **Tenant = a coach**; optionally a **Gym/Business** groups several coaches. Roles: **Owner** (everything + billing), **Head coach** (all clients, no finance), **Coach** (own clients only), **Front desk** (schedule + payments, no health data or photos). |
-| D13 | One client = **one Google account with several coach connections** (e.g. a PT + a nutritionist), each with consent. |
-| D14 | Coach subscription: **monthly, paid by bank transfer or QRIS to the owner** and verified by hand in a super-owner console. No gateway, no legal entity needed now. Unpaid → **downgrade to Free** (client limit; extra clients locked, not deleted). |
-| D15 | Clients still **pay coaches manually** (recorded in Keuangan); no gateway. |
-| D16 | Plan tiers: Claude proposes a price/feature table in V0 for the owner to decide. |
-| D17 | New coaches need **approval** before they appear publicly. Rate limits per IP and per account. |
-| D18 | **Timezone per tenant** (WIB/WITA/WIT/abroad); XNK stays Asia/Jakarta. |
-| D19 | Landing: **XNK keeps its custom landing**; other tenants get a template page at `<slug>.<brand>`. The static BookingPT price page is retired, and prices come from the API. |
-| D20 | Language: **Indonesian + English** (i18n), introduced **after** the migration (it touches every UI string). |
+| --- | --- |
+| D39 | The client **"Hapus akun" button comes after the migration** (R1); until then the coach deletes on request. |
+| D40 | Email service: **Resend** (owner's pick), sending as notif@xnkcoach.id. |
+| D41 | **Warm cache ("Siapkan data di latar") is turned off** for moved coaches once measurements prove the new system fast without it. |
+| D42 | **No public status page** for now; the owner gets alerts privately. |
+| D43 | The big **UI tidy-up comes later**, only with before/after screenshots the owner approves. |
+| D44 | **A coach leaving works as now**: read-only, .xlsx export, final backup, 30 days, then deleted by hand. |
+| D45 | **Old addresses redirect forever**: keep renewing xnk.my.id, xnk.web.id, xnkbooking.my.id. |
+| D46 | **The free test Supabase project stays after go-live**; every change is tried there on fake data first. |
 
-**Login & notifications**
+## Decisions, round 5 (2026-12-05, owner)
+
 | # | Decision |
-|---|---|
-| D21 | Login = **Google sign-in + number linking**. Fallbacks: **email magic link** or a **one-time code from the coach** (sent over WA). Existing tokens stay valid until they expire. |
-| D22 | **Telegram is off for client data.** Reminders become (a) **push** for app/web-push users and (b) a **"Kirim hari ini" wa.me list in the panel** only for clients without push. iPhone users get the Home Screen hint (#a2hs) to enable web push. Still no WhatsApp gateway. |
-| D23 | **Ops alerts** go to the owner by **email + web push + Telegram (system only, never client data)**. |
-| D24 | Daily/weekly **report emails stay** (Resend). |
-| D25 | **Realtime** for the live workout (the coach sees sets as they are logged) and for schedule changes. |
-| D26 | Analytics: **privacy-friendly** (Cloudflare Web Analytics + simple event counts in Postgres). |
+| --- | --- |
+| D47 | The Drive backup runs **every night at 02:00 WIB** (replaces "weekly" in D24); Drive keeps the last 8 copies per coach. |
+| D48 | System error alerts are **grouped, at most one every 30 minutes**; urgent ones (site down, cutover failed, backup failed) come at once. |
+| D49 | The quick **way back is guaranteed for 30 days** after a coach's move; after that it stays possible through the nightly copy, on purpose only. |
+| D50 | **Clients also get a short in-app banner** (existing Info card) the day before their coach's move. |
+| D51 | Reminder emails arrive **at the same hours as the Telegram messages today**. |
+| D52 | XNK HQ lives at **xnkcoach.id/adminxnk**. |
+| D53 | Health and nutrition data: **Supabase's standard encryption + no database key in any browser**; no extra per-field encryption for now. |
+| D54 | Logins are **carried over automatically** from the old addresses (Design §6). |
 
-**Android app**
-| # | Decision |
-|---|---|
-| D27 | **Android only**, **Capacitor**, bundled code + **OTA live updates**. iPhone keeps the web app. **Coaches use the web** (web push for alerts). |
-| D28 | The public logger is **free**: a funnel to "Cari coach" (marketplace, late phase). Public users get an **automatic nutrition target**, with no coach-only adjustments and no health-condition tags. |
-| D29 | **Health Connect / smartwatch** import (weight, steps, heart rate). |
-| D30 | Exercise media: **XNK keeps GIFs** (web and in the app); **other tenants and public users get text + a muscle diagram**. ⚠ See risk R1. |
+## What "done" means
 
-**UX**
-| # | Decision |
-|---|---|
-| D31 | Deliver an **interactive, zoomable mind map** of every screen, tab, sheet and menu (with the RPCs per screen). **Reorganising menus comes after the migration is stable.** |
-| D32 | Brand/domain is **not chosen**: brainstorm in V0. `<brand>` is a placeholder. |
+1. Every coach runs on the new system; the old Apps Script projects only receive the nightly copy.
+2. Every screen passes the pixel diff against the old system, and every existing test passes against the new engine.
+3. Speed on a phone over 4G in Indonesia: a typical call under 300 ms (p95), a screen opens under 1 s from the device copy and under 2 s cold.
+4. Adding a coach takes minutes from XNK HQ, with no Google project.
+5. Nothing was lost: row counts and checksums match for every coach at their cutover.
 
-**Round 2 details**
-| # | Decision |
-|---|---|
-| D33 | Coaching types: **in-person, home visit, online (monthly), classes**. |
-| D34 | **Home visit**: client address + map link per session (private, coach only), transport fee per zone, coverage radius in km. |
-| D35 | **Online package** = duration (1/3/6 months) + weekly check-in (form, photo, weight) + video-call quota (booked like a session, with a Meet/Zoom link) + program/menu from the coach. |
-| D36 | **Multi-branch**: hours + holidays, rooms/equipment with capacity, prices/packages, and finance reports, all per branch. |
-| D37 | **The phone number is the global person ID**, one number = one person, with no shared profiles. A number change is a super-owner/coach admin action that moves the history (see R5). Linking Google ↔ number is **confirmed by the coach** ("Menunggu verifikasi" list). |
-| D38 | Foods: **barcode scan** (Open Food Facts), **private custom foods**, **recipes**. The TKPI list stays the curated base. |
-| D39 | The owner can publish **platform-wide content** to every user; coach content stays per tenant. |
-| D40 | Legal docs drafted by Claude, reviewed by the owner (optionally a lawyer): coach terms, user terms, privacy policy (PDP Law), health disclaimer, coach–client data-processing terms. |
-| D41 | Support: WA business number, in-app FAQ, "Laporkan masalah" form (screenshot + recent error log → Postgres + email to the owner). |
-| D42 | Age **18+**; 13–17 only through a coach with parental consent (flag on the member). Play target audience 18+. |
-| D43 | Coach onboarding includes a **CSV import** (clients, packages, remaining sessions) from a template. |
-| D44 | **Health Connect**: read weight/body fat, steps, heart rate, sleep and watch workouts; write finished workouts. Data from devices is flagged with its source. |
-| D45 | **kg/cm and IDR only** (English is language-only). |
-| D46 | Super-owner has **full support access** to tenant data, stated in the coach terms; **no audit log** (owner's choice, see R6). |
-| D47 | Branding per tenant: **one accent colour** (contrast-checked in light and dark) + **cover photo/landing gallery**. No logo field. |
-| D48 | Per-tenant booking rules: cancel/reschedule cutoff, **session length 30/45/60/90**, minimum notice, horizon, **package expiry**. XNK defaults reproduce today exactly (60 min, horizon 60, no cutoff). |
-| D49 | Coach leaving: **export only** (CSV/JSON + photo zip); deletion on request. |
-| D50 | Reminder texts: **neutral platform templates** for new tenants; XNK keeps its `PesanVariasi` voice. The holiday/Ramadan table is platform-wide. |
-| D51 | Rollout: a portal **banner 2 weeks before**, then the automatic handoff. No beta group, no broadcast. |
-| D52 | Speed SLO from a phone on 4G in Indonesia: open < 1 s from cache, < 2 s cold, RPC p95 < 300 ms. Checked in CI (Lighthouse + k6) and on a status page. |
+## Not goals
 
-**Round 3: invoices, reports, business features**
-| # | Decision |
-|---|---|
-| D53 | Invoices: **coach → client** (package bills), **platform → coach** (subscription), and an automatic **receipt (kwitansi)** after payment. |
-| D54 | Invoice content: **sequential number per tenant** (`INV/2026/11/0001`, never reused; cancelled = void), the **coach's static QRIS + bank account**, **discounts/promo codes**. **No tax fields.** |
-| D55 | Payment: the client **uploads a transfer proof** (private R2) for the coach to approve, **or** the coach records it by hand. **Free partial payments**, no instalment schedule. |
-| D56 | Overdue: reminders **H-3 / due date / H+3** (push, or the WA list for clients without push), plus an optional **booking block after X days overdue** (per tenant, off by default). |
-| D57 | Promos: coach codes (% or Rp, validity dates, usage quota, once per client); platform codes for coach subscriptions. No referral program. |
-| D58 | Refund = **credit note** (`CN/…`) that reduces the invoice and returns the remaining sessions. |
-| D59 | Finance records are kept **10 years, anonymised**, after deletion. |
-| D60 | Reports: **finance** (revenue, expenses, profit per month, branch and coach), **operations** (sessions held, cancellations, no-shows, coach utilisation), **clients** (retention, renewals, churn, new clients by source), and a **monthly client progress PDF**. |
-| D61 | Formats: **PDF** (server-rendered, sent over WA), a **panel dashboard** with charts, and **scheduled emails** per tenant (weekly/monthly). PDFs carry the coach's name, accent colour and cover, plus a "via <brand>" footer that can't be removed on Free. |
-| D62 | Extras: **coach commission/payroll slips** per period (extends coach share), **waiver/health consent with e-signature** (PDF stored), **gift cards/package vouchers**, **client contracts** (package terms and refund policy, accepted at purchase), **portal shop** (client orders → coach approves → pickup at the gym; stock kept per branch). |
-| D63 | Super-owner dashboard: MRR, active coaches, churn, trial → paid; public-user signups, DAU/WAU, connected-to-coach rate; system health (errors, latency, cron, backups); payments to verify + coach approvals. |
-| D64 | **14-day Pro trial** → Free unless the coach pays. |
-
-**Round 4: UI/UX upgrade**
-| # | Decision |
-|---|---|
-| D65 | **Tidy up, don't cut features.** Regroup the menus by task, and use one consistent page pattern: band header → summary → main list → detail, with buttons always in the same places. |
-| D66 | Keep the **monochrome identity** (Phase R black bands); clean up the hierarchy. |
-| D67 | Focus areas: the coach **client page**, which is too long, repeats data across tabs, and lays out differently on phone and desktop; **Pengaturan**, with too many sections and toggles; the client **Beranda + Lainnya**. |
-| D68 | Timing: **after the Android app** (V8). Design work (map → clickable prototype artifact) may start earlier, but nothing is built before then. The owner's judgement decides, using the prototype. |
-| D69 | i18n (D20) runs **together with** the UX tidy-up, so every string is touched only once. |
-| D71 | **Plan prices approved** (2026-10-30), as drafted in [Tiers.md](Tiers.md): Free (5 clients) · Pro Rp 99.000/month (75 clients) · Gym Rp 349.000/month (3 coaches, 2 branches) + Rp 79.000 per extra coach + Rp 99.000 per extra branch; 14-day Pro trial; manual QRIS/transfer. |
-| D72 | **Brand: XNK Coach** (owner, 2026-10-30), chosen after the availability check in [Brand.md](Brand.md): all `xnkcoach` domains (.id/.com/.app/.coach) and `xnk.coach` free, no PDKI mark, all handles free. `<brand>` in the Phase V docs means XNK Coach; the exact domain is bought in T-1403 (recommended `xnkcoach.id` + `xnk.coach`). Replaces D32. |
-
-**Round 5: XNK keeps working**
-| # | Decision |
-|---|---|
-| D70 | **XNK keeps working at every step of the migration.** The live app on today's domains and the Apps Script backend stay in service until the new stack has proven itself. Every phase can be undone on its own, and clients and the owner never lose a feature, data, or a login. Rules: Design §0.
-
+- No redesign, no new features during the move (they wait until after, so the pixel check stays meaningful).
+- No change to what clients or coaches see, except the new address in the browser bar.

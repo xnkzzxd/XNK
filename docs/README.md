@@ -3,7 +3,7 @@
 One line per phase: letter, topic, folder, task range, status. Status: **built** · **pending** (paused by the owner) · **redo** (plan being rewritten in another session) · **backlog** (not built, not scheduled).
 Task status in every `TODO.md`: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` deferred or dropped by the owner.
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, voice, content pillars, visual rules): [brand/](brand/README.md).
-Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AK**; the next free range is **T-3100**.
+Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AK**; the next free range is **T-3200**.
 
 | Phase | Topic | Folder | Tasks | Status |
 | --- | --- | --- | --- | --- |
@@ -19,7 +19,7 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | R | Big text, black bands | [ui/](ui/) | T-1200+ | built |
 | S | Admin panel UI/UX audit | [panel/](panel/) | S1–S18 | built |
 | T | Share cards | [share/](share/) | T-1300+ | built |
-| V | Supabase + Cloudflare, SaaS, Android | [platform/](platform/) | T-1400+ | **pending** |
+| V | Move every coach to Supabase + Cloudflare, same UI (rewritten 2026-12-05; first plan in `platform/archive-2026-10/`, T-1400+) | [platform/](platform/) | T-3100+ | planned |
 | U | Automatic program, gym catalogue | [program/](program/) | T-1600+ | built |
 | AAA | Static frontend on GitHub Pages | [aaa/](aaa/) | T-1700+ | built |
 | W | Speed | [speed/](speed/) | T-1800+ | built (W2 deferred) |

@@ -1,19 +1,15 @@
-# Platform migration & SaaS: Risks (Phase V)
+# Phase V Risks
 
-## 7. Remaining risks to accept or watch
-
-- **R1 GIFs in the Play app for XNK** (D30): copyrighted media in a commercial app can get the **whole app** removed for all tenants. Keep a remote kill switch (`EXERCISE_GIFS=false`) so they can be turned off without an app release. The owner accepted this risk.
-- **R2 Manual QRIS billing** does not scale beyond tens of coaches; revisit a gateway once there is revenue or a legal entity.
-- **R3 Solo maintenance**:
-  - Everything is managed (no servers).
-  - Sentry free tier for errors; Cloudflare/Supabase status alerts go to the owner.
-  - Weekly `pg_dump` to R2 on top of the Supabase daily backups.
-- **R4 Health data** (PDP Law): privacy policy, consent screens and a breach-response runbook are written in V6.
-- **R5 Number as the global ID**: numbers get recycled by carriers, and a client may lose access to their number. An admin-only number-change flow exists, and a Google account is needed to reach any data. A recycled number alone never opens an account, because linking needs the coach's confirmation (D37).
-- **R6 Full super-owner access with no audit log**: competing coaches may distrust the platform, and it is weak under the PDP Law (accountability principle). Recommendation: keep at least an internal log. The owner has chosen none; revisit before opening public signup.
-- **R7 Variable session length (D48)** changes the slot engine (`_freeSlots_`, `_snapSlot_`, the hour grid). It ships **after** cutover, behind per-tenant settings, so XNK parity is untouched.
-- **R9 E-signature validity**: a drawn signature + timestamp + IP + a PDF hash is fine for a waiver, but not a certified e-signature under UU ITE. Use a certified provider (Privy, PeruriSign) only if a lawyer requires it.
-- **R10 Portal shop + manual QRIS**: stock reservation vs. unpaid orders. Orders reserve stock for 24 h, then expire.
-- **R11 Cost**: PDF rendering through Browser Rendering is billed per use; cache the PDFs in R2 and regenerate one only when its source data changes.
-- **R8 Open Food Facts** has sparse Indonesian data; barcode misses fall back to "add as a private food".
-
+| # | Risk | What we do |
+| --- | --- | --- |
+| K1 | **The adapters behave slightly differently from Google** (dates, empty cells, number formats, `getLastRow`, lock timing), so an answer changes and a screen looks different. | Run the full test suite and the browser check against the real adapters in CI; `verify-tenant` compares 40 real answers on both systems before every cutover; pixel diff on every PR. |
+| K2 | **Whole-sheet reads over the network are slow** (Worker in Jakarta, database in Singapore, ~20–30 ms a query). | Load each sheet once per request (the code already memoizes), batch writes into one transaction, cache in KV with the existing versioned keys. Measure in Wave 2; rewrite hot reads in SQL in Wave 6. |
+| K3 | **Data lost at a cutover** (a write lands during the copy). | The old system is read-only during the copy (`hubReadonly`); counts and checksums must match before switching; the coach's Sheet keeps the nightly copy. |
+| K4 | **People get logged out or lose the home-screen icon** with the new domain. | Token handoff in the URL fragment from the redirect page; old addresses keep redirecting for at least 12 months; the hint to add the new icon shows once. |
+| K5 | **Push stops for a while** after a coach moves (subscriptions belong to the old address). | Ask once on the new address; keep the WhatsApp reminder lists as they are (they never depended on push). |
+| K6 | **Edge Functions' 2 s CPU limit** on start-up or a heavy call (client bundle, finance page, report data). | Measure in T-3110 / T-3124; cache start-up work; if still too slow, show the owner the numbers and offer the Cloudflare Workers Paid fallback (USD 5/month, 5 min CPU). |
+| K7 | **Email becomes the only channel for the reminder lists** (Telegram dropped, D13): a spam folder or a provider outage means the coach misses the day's list. | SPF/DKIM/DMARC on `xnkcoach.id` in T-3130; send a test digest to each coach before their cutover; push alert when a digest is ready. |
+| K8 | **Solo maintenance** of a second system during the move. | Both systems run the **same code**, so one fix serves both; the Apps Script deploy stays as it is until Wave 7. |
+| K9 | **Free Supabase projects pause after a week without use**, and the test project is kept for good (D46). | CI touches it on every PR and a weekly scheduled check keeps it awake; the owner's real data moves only after the upgrade to Pro (D9). |
+| K10 | **Cost creep**: Supabase Pro ~USD 25 + Workers USD 5 + email + domain, more as coaches grow. | Compare against the coach plan income in XNK HQ before each hub wave. |
+| K11 | **Google changes or limits the export** used at cutover. | The export functions already exist and are tested (`hubExport`, `exportMyData`); the copy tool can also read the spreadsheet as `.xlsx` as a fallback. |
