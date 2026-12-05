@@ -900,7 +900,7 @@ async function contrastReport(page) {
       await page.evaluate(() => window.openScheduleDetail('SCH-SY1'));
       await page.waitForTimeout(1500);
       const t1 = (await page.textContent('#detail-workout').catch(() => '')) || '';
-      check(t1.includes('Detail latihan') && !t1.includes('Catat latihan') && t1.includes('Bench') && t1.includes('4×'), label + ': a done + logged session shows the workout, not "Catat latihan"');
+      check(t1.includes('Detail latihan') && !t1.includes('Catat latihan') && t1.includes('Bench') && t1.includes('4 set'), label + ': a done + logged session shows the workout, not "Catat latihan"');
       await page.click('#btn-sess-wk');
       await page.waitForTimeout(500);
       check(await visible(page, '#sheet-wkday') && (await page.locator('#wd-body .wd-tbl tbody tr').count()) === 4 && await visible(page, '#wd-edit') && (await page.textContent('#wd-foot')).includes('Edit'), label + ': "Detail latihan" opens the read-only view with Edit');
