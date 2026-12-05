@@ -1,6 +1,6 @@
 # Phase V: move XNK Coach to Supabase + Cloudflare (rewritten 2026-12-05)
 
-Status: **planned, waiting for the owner's approval** of this plan. Nothing is built.
+Status: **planned, approved by the owner 2026-12-05** (54 decisions). Nothing is built yet; next is T-3010.
 
 | File | What |
 | --- | --- |
