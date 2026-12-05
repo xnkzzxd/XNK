@@ -17480,51 +17480,83 @@
     pool.forEach(function (s) { const b = Number(s.berat) || 0, r = Number(s.rep) || 0; if (!best || b > (Number(best.berat) || 0) || (b === (Number(best.berat) || 0) && r > (Number(best.rep) || 0))) best = s; });
     return best;
   }
-  function wkdMeta(day) {
-    const sets = day.items.reduce((n, it) => n + it.sets.length, 0), x = day.session || {};
-    const meta = [day.items.length + ' gerakan', sets + ' set'];
-    if (Number(x.durasi) > 0) meta.push(Math.round(x.durasi / 60) + ' mnt');
-    return meta.join(' · ');
-  }
   function wkdBy(day) {
     const kl = day.items.filter(it => it.oleh === 'klien').length;
     if (!kl) return '';
     return kl === day.items.length ? 'Dicatat klien' : 'Sebagian dicatat klien';
   }
+  // Angka satu hari (dihitung dari set yang sudah ada): set, volume kerja (tanpa pemanasan), durasi, rekor dari statistik server.
+  function wkdNums(day, mode, memberId) {
+    const all = day.items.reduce((a, it) => a.concat(it.sets), []);
+    const vol = all.reduce((n, st) => n + (st.jenis === 'w' ? 0 : (Number(st.berat) || 0) * (Number(st.rep) || 0)), 0);
+    const d = mode ? wkdData(mode, memberId) : null, ses = d && d.stats && Array.isArray(d.stats.sessions) ? d.stats.sessions.find(x => x.tanggal === day.tanggal) : null;
+    const x = day.session || {};
+    return { sets: all.length, vol: Math.round(vol), mnt: Number(x.durasi) > 0 ? Math.round(x.durasi / 60) : 0, prs: ses ? Number(ses.prs) || 0 : 0 };
+  }
+  function wkdVolTxt(v) { return v >= 10000 ? (Math.round(v / 100) / 10).toLocaleString('id-ID') + ' t' : v.toLocaleString('id-ID') + ' kg'; }
+  function wkdMuscle(it) {
+    const x = it.exId && window.exItem ? window.exItem(it.exId) : null;
+    const m = x && x.m && x.m[0] && x.m[0][0] ? x.m[0][0] : (it.target || (x && x.t) || '');
+    return m ? (EX_MUSCLE[m] || m) : '';
+  }
+  function wkdThumb(it, cls) {
+    const x = it.exId && window.exItem ? window.exItem(it.exId) : null;
+    return exThumbBtn(it, cls, x);
+  }
   // Ringkas (detail sesi) atau lengkap (lembar lihat latihan). Hanya angka yang sudah ada; tidak menghitung apa pun yang baru.
   function wkDayHtml(day, opts) {
     opts = opts || {};
     const x = day.session || {}, hr = x.hari || (day.items.find(i => i.hari) || {}).hari || 'Latihan bebas', by = wkdBy(day);
-    let html = '<div class="wd-head"><span class="grow" style="min-width:0"><b class="truncate" style="display:block">' + h(hr) + (x.rasa ? ' ' + WL_FACES[x.rasa - 1][0] : '') + '</b>' +
-      (opts.compact ? '<span class="li-sub">' + h(wkdMeta(day)) + '</span>' : '') + '</span>' +
-      (day.pending ? '<span class="pill soft">Menunggu sinyal</span>' : by ? '<span class="pill soft">' + h(by) + '</span>' : '') + '</div>';
+    const n = wkdNums(day, opts.mode, opts.memberId);
+    const face = x.rasa ? WL_FACES[x.rasa - 1] : null;
+    const tag = day.pending ? 'Menunggu sinyal' : by;
     if (opts.compact) {
-      html += '<ul class="wd-list">' + day.items.slice(0, 6).map(function (it) {
+      // Detail sesi: judul + angka satu baris, lalu baris gerakan dengan gambar kecil.
+      let html = '<div class="wd-chead"><div class="grow" style="min-width:0"><b class="wd-ctitle">' + h(hr) + (face ? ' <span aria-label="' + h(face[1]) + '">' + face[0] + '</span>' : '') + '</b>' +
+        '<span class="wd-cstats num">' + [day.items.length + ' gerakan', n.sets + ' set', n.vol ? wkdVolTxt(n.vol) : '', n.mnt ? n.mnt + ' mnt' : ''].filter(Boolean).map(h).join('<i aria-hidden="true">·</i>') + '</span></div>' +
+        (tag ? '<span class="pill soft">' + h(tag) + '</span>' : '') + '</div>';
+      html += '<ul class="wd-crows">' + day.items.slice(0, 5).map(function (it) {
         const top = wkdTop(it.sets);
-        return '<li><span class="truncate grow">' + h(exNm(it)) + '</span><span class="num wd-top">' + it.sets.length + '× ' + h(top ? wkdSetText(top) : '') + '</span></li>';
-      }).join('') + (day.items.length > 6 ? '<li class="li-sub">+' + (day.items.length - 6) + ' gerakan lagi</li>' : '') + '</ul>';
+        return '<li>' + exThumb(it, 'wd-cth', it.exId && window.exItem ? window.exItem(it.exId) : null) + '<span class="wd-cname"><b class="truncate">' + h(exNm(it)) + '</b><span class="truncate">' + it.sets.length + ' set' + (top ? ' · terbaik ' + h(wkdSetText(Object.assign({}, top, { jenis: '' }))) : '') + '</span></span></li>';
+      }).join('') + (day.items.length > 5 ? '<li class="wd-cmore">+' + (day.items.length - 5) + ' gerakan lagi</li>' : '') + '</ul>';
       return html;
     }
     const notes = day.notes || {};
-    const all = day.items.reduce((a, it) => a.concat(it.sets), []);
-    const vol = all.reduce((n, st) => n + (st.jenis === 'w' ? 0 : (Number(st.berat) || 0) * (Number(st.rep) || 0)), 0);
-    html += '<div class="mtiles wd-tilesum">' + mtileHtml('Gerakan', String(day.items.length)) + mtileHtml('Set', String(all.length)) +
-      (vol > 0 ? mtileHtml('Volume', Math.round(vol).toLocaleString('id-ID') + ' kg') : '') +
-      (Number(x.durasi) > 0 ? mtileHtml('Durasi', Math.round(x.durasi / 60) + ' mnt') : '') + '</div>';
+    // 1. Kartu hitam: tanggal, judul, rasa, empat angka besar + peta otot.
+    const stats = [{ v: String(day.items.length), l: 'Gerakan' }, { v: String(n.sets), l: 'Set' }];
+    if (n.vol) stats.push(n.vol >= 10000 ? { v: (Math.round(n.vol / 100) / 10).toLocaleString('id-ID'), u: 't', l: 'Volume' } : { v: n.vol.toLocaleString('id-ID'), u: 'kg', l: 'Volume' });
+    if (n.mnt) stats.push({ v: String(n.mnt), u: 'mnt', l: 'Durasi' });
+    if (n.prs) stats.push({ v: String(n.prs), l: 'Rekor' });
+    const lv = mmLevels(day.items.map(it => ({ exId: it.exId, target: it.target, bodyPart: it.bodyPart })));
+    const fig = mmFigSvg(lv, 'Otot yang dilatih', figSexOf(opts.mode === 'client' ? 'client' : 'admin', opts.memberId), 'wd-fig');
+    const prim = Object.keys(lv).filter(k => lv[k] === 2).map(k => EX_MUSCLE[k] || k);
+    let html = '<section class="card-ink wd-hero"><div class="wd-hero-top"><span class="ih-eyebrow">' + h(new Date(day.tanggal + 'T12:00:00+07:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Jakarta' })) + '</span>' + (tag ? '<span class="wd-tag">' + h(tag) + '</span>' : '') + '</div>' +
+      '<h3 class="wd-htitle">' + h(hr) + '</h3>' + (face ? '<p class="wd-feel">' + face[0] + ' ' + h(face[1]) + '</p>' : '') +
+      '<div class="wd-hstats">' + stats.map(st => '<div><b class="num">' + h(st.v) + (st.u ? '<small>' + h(st.u) + '</small>' : '') + '</b><span>' + h(st.l) + '</span></div>').join('') + '</div>' +
+      (fig || prim.length ? '<div class="wd-hmus">' + (fig || '') + '<div class="wd-hmus-t"><span class="ih-eyebrow">Otot utama</span><p>' + (prim.length ? prim.slice(0, 6).map(h).join(' · ') : '–') + '</p></div></div>' : '') +
+      (x.catatan ? '<p class="wd-hnote">“' + h(x.catatan) + '”</p>' : '') + '</section>';
+    // 2. Satu kartu per gerakan: gambar, nama, otot, lalu tabel set selebar kartu (ala Hevy), set terbaik ditandai.
     html += '<div class="wd-exgrid">' + day.items.map(function (it) {
-      const cue = notes[it.key] || {};
-      let n = 0;
-      return '<div class="card-flat wd-ex"><p class="wd-ex-t">' + h(exNm(it)) + (it.form === 'ok' ? ' <span class="pill soft">Form OK</span>' : it.form === 'ragu' ? ' <span class="pill soft">Ragu</span>' : '') +
-        (by === 'Sebagian dicatat klien' && it.oleh === 'klien' ? ' <span class="pill soft">klien</span>' : '') + '</p>' +
-        '<ol class="wd-tiles">' + it.sets.map(function (st) {
-          const w = st.jenis === 'w';
-          return '<li class="wd-tile' + (w ? ' w' : '') + '"><span class="wd-tl">' + (w ? 'Pemanasan' : 'Set ' + (++n)) + '</span><b class="num">' + h(wkdSetText(Object.assign({}, st, { jenis: '' }))) + '</b>' +
-            (st.rpe !== '' && st.rpe != null ? '<span class="wd-tl">RPE ' + h(st.rpe) + '</span>' : '') + '</li>';
-        }).join('') + '</ol>' +
-        (it.catatan ? '<p class="li-sub">' + h(it.catatan) + '</p>' : '') +
-        (cue.setelan || cue.cue ? '<p class="li-sub">' + icon('wrench', 'class="ic-inline"') + ' ' + h([cue.setelan, cue.cue].filter(Boolean).join(' · ')) + '</p>' : '') + '</div>';
+      const cue = notes[it.key] || {}, top = wkdTop(it.sets), mus = wkdMuscle(it);
+      const hasKg = it.sets.some(st => st.berat !== '' && st.berat != null), hasRep = it.sets.some(st => st.rep !== '' && st.rep != null);
+      const topTxt = top ? wkdSetText(Object.assign({}, top, { jenis: '' })) : '';
+      const work = it.sets.filter(q => q.jenis !== 'w');
+      const uniqTop = !!top && work.length > 1 && work.filter(q => wkdSetText(Object.assign({}, q, { jenis: '' })) === topTxt).length === 1;
+      let k = 0;
+      const rows = it.sets.map(function (st) {
+        const w = st.jenis === 'w', best = uniqTop && st === top;
+        const val = wkdSetText(Object.assign({}, st, { jenis: '' }));
+        return '<tr class="' + (w ? 'w' : '') + (best ? ' best' : '') + '"><td><span class="wd-sn">' + (w ? 'W' : ++k) + '</span></td><td class="num">' + h(val) + '</td><td>' +
+          (best ? '<span class="wd-best">' + icon('trophy') + 'Terbaik</span>' : st.rpe !== '' && st.rpe != null ? '<span class="wd-rpe num">RPE ' + h(st.rpe) + '</span>' : '') + '</td></tr>';
+      }).join('');
+      return '<article class="card wd-ex"><header class="wd-exh">' + wkdThumb(it, 'wd-th') + '<div class="wd-exn"><b>' + h(exNm(it)) + '</b><span>' +
+        h([mus, it.sets.length + ' set'].filter(Boolean).join(' · ')) + '</span></div>' +
+        (it.form === 'ok' ? '<span class="pill soft">Form OK</span>' : it.form === 'ragu' ? '<span class="pill soft">Ragu</span>' : '') +
+        (by === 'Sebagian dicatat klien' && it.oleh === 'klien' ? '<span class="pill soft">klien</span>' : '') + '</header>' +
+        '<table class="wd-tbl"><thead><tr><th>Set</th><th>' + (hasKg && hasRep ? 'Beban × rep' : hasKg ? 'Beban' : hasRep ? 'Rep' : 'Hasil') + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        (it.catatan ? '<p class="wd-exnote">' + h(it.catatan) + '</p>' : '') +
+        (cue.setelan || cue.cue ? '<p class="wd-exnote">' + icon('wrench', 'class="ic-inline"') + ' ' + h([cue.setelan, cue.cue].filter(Boolean).join(' · ')) + '</p>' : '') + '</article>';
     }).join('') + '</div>';
-    if (x.catatan) html += '<div class="kv"><div class="wide"><p class="k">Catatan</p><p class="v wd-nv">' + h(x.catatan) + '</p></div></div>';
     return html;
   }
   window.wkDayHtml = wkDayHtml;
@@ -17539,7 +17571,7 @@
     let body;
     if (day === undefined) body = wkd.err[o.memberId] ? '<p class="li-sub">' + h(wkd.err[o.memberId]) + '</p>' : skel(3);
     else if (!day) body = '<p class="cp-empty">' + icon('dumbbell') + ' Belum ada latihan dicatat hari itu.</p>';
-    else body = wkDayHtml(day);
+    else body = wkDayHtml(day, { mode: o.mode, memberId: o.memberId });
     setHTML('wd-body', body);
     const id = h(o.memberId || ''), dt = h(o.date), md = o.mode === 'admin' ? 'admin' : 'client';
     let main = '';
@@ -17554,6 +17586,7 @@
     wkd.open = Object.assign({ mode: mode === 'admin' ? 'admin' : 'client', memberId: String(memberId || ''), date: date }, opts || {});
     openSheet('sheet-wkday');
     wkdPaintSheet();
+    if (!window.figSync()) window.figEnsure().then(function (f) { if (f) wkdPaintSheet(); });   // peta otot: dimuat sekali ke perangkat
     // Panel: data klien belum ada di perangkat (atau di luar 90 hari) → satu panggilan baca.
     if (wkd.open.mode === 'admin' && wkdDay('admin', memberId, date) === undefined) {
       adminCall('getWorkoutLog', String(memberId)).then(function (r) { if (r && r.days) window.wkSetAdmin(String(memberId), r); })
@@ -17600,7 +17633,7 @@
     let html = '<div class="card-flat stack wd-sess" style="gap:10px"><p class="eyebrow">Latihan</p>';
     if (day === undefined && date <= t) html += skel(2);
     else if (day) {
-      html += '<div role="button" tabindex="0" class="wd-tap" onclick="window.wkDayOpen(\'admin\',\'' + mid + '\',\'' + dt + '\',{sid:\'' + sid + '\'})" onkeydown="if(event.key===\'Enter\')this.click()" aria-label="Detail latihan">' + wkDayHtml(day, { compact: true }) + '</div>' +
+      html += '<div role="button" tabindex="0" class="wd-tap" onclick="window.wkDayOpen(\'admin\',\'' + mid + '\',\'' + dt + '\',{sid:\'' + sid + '\'})" onkeydown="if(event.key===\'Enter\')this.click()" aria-label="Detail latihan">' + wkDayHtml(day, { compact: true, mode: 'admin', memberId: id }) + '</div>' +
         '<button type="button" class="btn btn-outline btn-lg btn-block" id="btn-sess-wk" onclick="window.wkDayOpen(\'admin\',\'' + mid + '\',\'' + dt + '\',{sid:\'' + sid + '\'})">' + icon('eye') + 'Detail latihan</button>';
     } else if (done || date < t) {
       html += '<p class="li-sub">Latihan belum dicatat.</p><button type="button" class="btn btn-outline btn-lg btn-block" id="btn-sess-wk" onclick="window.wkDayLog(\'' + mid + '\',\'' + sid + '\',\'' + dt + '\')">' + icon('dumbbell') + 'Catat latihan</button>';

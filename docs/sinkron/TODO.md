@@ -15,7 +15,7 @@ The owner also found that a share card kept the old numbers after an edit: 4 set
 - **"Mulai latihan" on the client page when today is logged:** today's view first, with **Lanjutkan latihan**.
 - **Latest save wins:** whoever saves last replaces that day's sets for the exercises sent, coach or client. The logger always loads the day's sets first (`wlBuild`), so nothing disappears unseen.
 - **Sync:** an open screen asks for the data version every 60 s and when the user comes back to the app. It reloads only when the version or the WIB day changed.
-- **Look (owner review of the screenshots, 2026-12-05):** no empty space and the app's own components. The view starts with number tiles (Gerakan, Set, Volume, Durasi via `mtileHtml`); each exercise is a `.card-flat` with its sets as wrapping tiles (`.wd-tile`, two exercise columns from 600 px); notes use `.kv`; the footer buttons share the width.
+- **Look (owner review of the screenshots, 2026-12-05):** no empty space and the app's own components. Hevy-style view: a black hero (`.card-ink`: date, title, feeling, big numbers Gerakan · Set · Volume · Durasi · Rekor, muscle map from `mmLevels` + `mmFigSvg` with the main muscles, the client note), then one card per exercise with its picture (`exThumbBtn`), main muscle and a full-width zebra set table (SET | Beban × rep) where a single best working set gets "Terbaik"; wider sheet and two exercise columns from 1000 px; the session block shows title, one stats line and exercise rows with pictures; the footer buttons share the width.
 - **Refresh everywhere:** every workout change refreshes the share card, history, the session view, stats and the offline copy.
 
 ## Tasks

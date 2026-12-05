@@ -903,7 +903,7 @@ async function contrastReport(page) {
       check(t1.includes('Detail latihan') && !t1.includes('Catat latihan') && t1.includes('Bench') && t1.includes('4×'), label + ': a done + logged session shows the workout, not "Catat latihan"');
       await page.click('#btn-sess-wk');
       await page.waitForTimeout(500);
-      check(await visible(page, '#sheet-wkday') && (await page.locator('#wd-body .wd-tile').count()) === 4 && await visible(page, '#wd-edit') && (await page.textContent('#wd-foot')).includes('Edit'), label + ': "Detail latihan" opens the read-only view with Edit');
+      check(await visible(page, '#sheet-wkday') && (await page.locator('#wd-body .wd-tbl tbody tr').count()) === 4 && await visible(page, '#wd-edit') && (await page.textContent('#wd-foot')).includes('Edit'), label + ': "Detail latihan" opens the read-only view with Edit');
       check(await page.evaluate(() => { const b = document.getElementById('wd-body'); return b.scrollWidth <= b.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1; }), label + ': the workout view has no sideways scroll');
       await page.evaluate(() => window.closeModal());
       await page.waitForTimeout(400);
