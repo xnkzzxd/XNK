@@ -136,7 +136,7 @@ addEventListener('online', () => sync());
 addEventListener('offline', () => render());
 // Sinkron (T-3003): latihan yang disimpan coach muncul tanpa membuka ulang. Saat terlihat, tanya versi data tiap 60 detik dan
 // saat kembali ke aplikasi; getPortalMore (sync) hanya bila versi atau hari berubah.
-let verAt = 0;
+let verAt = Date.now();   // sync() saat dibuka sudah membawa versi terbaru
 async function verCheck() {
   if (!token || syncing || queue.length || !navigator.onLine || document.visibilityState !== 'visible' || Date.now() - verAt < 15000) return;
   verAt = Date.now();

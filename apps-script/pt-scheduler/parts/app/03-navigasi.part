@@ -828,7 +828,7 @@
   // Sinkron (T-3003, pemilik 2026-12-05): latihan yang disimpan coach muncul tanpa membuka ulang. Saat portal tampil, tanya
   // versi data tiap 60 detik dan saat kembali ke aplikasi (tanpa syarat 2 menit); getPortalMore hanya bila versi / hari berubah.
   const PV_EVERY = 60000, PV_GAP = 15000;
-  const pver = { at: 0, busy: false };
+  const pver = { at: Date.now(), busy: false };   // saat dibuka, getPortalBootstrap.moreVer sudah memeriksa versi
   function portalVerCheck(force) {
     if (!window.isPublicView || !window.publicLoggedMember || !_lsGet(MEMBER_TOKEN_KEY) || document.visibilityState !== 'visible') return;
     if (navigator.onLine === false || pver.busy || portalMoreInflight || window.wqBusy() || (force !== true && Date.now() - pver.at < PV_GAP)) return;
