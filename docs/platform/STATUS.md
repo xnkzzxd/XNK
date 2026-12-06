@@ -1,5 +1,10 @@
 # Phase V status (newest first)
 
+## 2026-12-06 · T-3132 production project (Free)
+- New Free project `xnk-prod` (ref `fzxwcdlhxylzffmgfesu`, Singapore) in the XNK Coach org, next to `xnk-test` (2 active projects = the Free maximum). Engine tables and the two Storage buckets are applied; it holds no coach data yet.
+- Engine: `GET .../xnk-engine/_ping` (one tiny database read) and Vault `xnk_no_demo` (production never makes a demo tenant on request). Workflow `keep-awake.yml` pings both projects daily at 04:17 WIB.
+- Next: deploy the engine and the cron job on `xnk-prod` after this merges; the owner adds `RESEND_API_KEY` there.
+
 ## 2026-12-06 · T-3128 one cron call for all coaches (Free plan)
 - pg_cron now posts `.../xnk-engine/_tick` once every 5 minutes (about 8,700 function calls a month whatever the number of coaches) instead of once per coach. The engine (`tickAll`) runs the coaches three at a time; a failing coach never stops the others; past a 100 s budget no new coach starts and the ones left go first next time.
 - Test: `platform/tests/cron.test.js` (every coach ticked, push-only coach included, failure isolated, over-budget coaches go first).
