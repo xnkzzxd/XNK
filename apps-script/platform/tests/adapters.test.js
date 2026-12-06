@@ -11,6 +11,7 @@ const { createMemoryStore } = require('../adapters/memory-store.js');
 const { gsSource } = require('../tools/gs-source.js');
 const H = require('../../pt-scheduler/tests/harness.js');
 const { seededEnv, KEY_A, ADMIN_PIN, wibSlot } = require('../../pt-scheduler/tests/fixtures.js');
+const { applySchema } = require('./pg-schema.js');
 
 const GS = gsSource();
 const T = 'coach-test';
@@ -151,7 +152,7 @@ if (process.env.XNK_PG_URL) {
   const { createPgStore } = require('../adapters/pg-store.js');
   const sql = postgres(process.env.XNK_PG_URL, { max: 8, onnotice: () => {} });
   let ready = null;
-  const schema = () => ready || (ready = sql.unsafe(fs.readFileSync(path.join(__dirname, '..', 'adapters', 'schema.sql'), 'utf8')));
+  const schema = () => ready || (ready = applySchema(sql));
   engineSuite('postgres store', async () => { await schema(); const s = createPgStore(sql); await s.drop(T); return s; });
 
   test('postgres store: a warm load reads no sheet again, a commit reloads only that sheet', async () => {

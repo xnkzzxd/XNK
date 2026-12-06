@@ -452,6 +452,11 @@ function _pushRelayAuth_(secret) {
  */
 function pushRelayPull(secret) {
   _pushRelayAuth_(secret);
+  return _pushRelayPullImpl_();
+}
+
+/** Isi pushRelayPull tanpa rahasia: dipanggil juga oleh mesin baru (Fase V, platform/adapters/push.js) dari dalam server. */
+function _pushRelayPullImpl_() {
   // Dimatikan (PUSH_ENABLED=false) atau kunci publik belum ada: jawab kosong supaya workflow tetap hijau.
   if (!_pushOn_()) return { messages: [], key: '', privateKey: '' };
   return _locked_(function() {
@@ -487,6 +492,11 @@ function pushRelayPull(secret) {
 /** Relay: hasil kirim. hasil = [{id, s: 'ok' | 'gone' | 'fail'}]. 'gone' (404/410) menghapus perangkat. */
 function pushRelayAck(secret, hasil) {
   _pushRelayAuth_(secret);
+  return _pushRelayAckImpl_(hasil);
+}
+
+/** Isi pushRelayAck tanpa rahasia (lihat _pushRelayPullImpl_). */
+function _pushRelayAckImpl_(hasil) {
   var list = (Array.isArray(hasil) ? hasil : []).slice(0, 200);
   return _locked_(function() {
     var sheet = _pushOutSheet_();

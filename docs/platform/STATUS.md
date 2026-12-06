@@ -5,6 +5,12 @@
 - Owner changed the order (D56): no 2-week fake test coach; a private rehearsal with the owner's real data, then the owner's move to xnkcoach.id/xnk as soon as the needed steps are built; then speed, hub coaches one a week, English. Risk K12 added.
 - Measured on `xnk-test`: about 460 bytes per sheet row with index; estimate about 200 client-years fit in 500 MB.
 
+## 2026-12-06 · T-3122 Web Push sent by the new engine
+- `adapters/push.js` signs (VAPID) and encrypts (aes128gcm) pushes with Web Crypto; the engine sends after a request that queued one and on every cron tick, using the same outbox rules as the GitHub relay (Design §3 "Web Push"). `src` change: `pushRelayPull` / `pushRelayAck` split into a secret check + `_pushRelayPullImpl_` / `_pushRelayAckImpl_` (same behaviour on Apps Script).
+- Tests: `platform/tests/push.test.js` (a browser decrypts the message, the VAPID JWT verifies, status mapping, unknown hosts never called, coach alert planned → sent → acknowledged, hub key used only for the hub public key, a renewal request queues the alert).
+- Checked live on `xnk-test` (demo data, a throwaway test key and a fake device): a client renewal request queued the coach alert; right after the answer the engine planned, signed, encrypted and sent it to Google's push service, which refused the fake device (404), so the device was removed exactly as the relay does.
+- Next: T-3123 email via Resend.
+
 ## 2026-12-06 · T-3121 timed jobs on Supabase cron
 - Triggers keep their schedule; pg_cron job `xnk-tick` (every 5 min) asks the engine per coach, `adapters/cron.js` picks the due ones (Design §3 "Timed jobs"). Secret only in Supabase Vault (`adapters/cron.sql`); `tenant_state.trigger_last` remembers each run.
 - Checked live on `xnk-test` (demo data): turning on "Siapkan data di latar" saved `{h: runWarmTick, every: 15}`; the cron call ran it (467 ms) and saved its last run; a wrong secret is refused.

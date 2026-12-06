@@ -1,0 +1,138 @@
+// Phase V (T-3122): the new engine signs (VAPID) and encrypts (aes128gcm) Web Push itself.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const nodeCrypto = require('crypto');
+const P = require('../adapters/push.js');
+const { createEngine } = require('../adapters/engine.js');
+const { createMemoryStore } = require('../adapters/memory-store.js');
+const { gsSource } = require('../tools/gs-source.js');
+const { seededEnv, ADMIN_PIN, KEY_A } = require('../../pt-scheduler/tests/fixtures.js');
+
+const subtle = globalThis.crypto.subtle;
+const hmac = (k, d) => nodeCrypto.createHmac('sha256', k).update(d).digest();
+
+// A browser's side: its key pair and auth secret, and the RFC 8291 decryption.
+function browser() {
+  const ecdh = nodeCrypto.createECDH('prime256v1');
+  ecdh.generateKeys();
+  const auth = nodeCrypto.randomBytes(16);
+  return {
+    p256dh: P.b64u(new Uint8Array(ecdh.getPublicKey())), auth: P.b64u(new Uint8Array(auth)),
+    decrypt(body) {
+      const b = Buffer.from(body);
+      const salt = b.subarray(0, 16), rs = b.readUInt32BE(16), idlen = b[20], asPub = b.subarray(21, 21 + idlen), ct = b.subarray(21 + idlen);
+      assert.equal(rs, 4096);
+      const secret = ecdh.computeSecret(asPub);
+      const ikm = hmac(hmac(auth, secret), Buffer.concat([Buffer.from('WebPush: info\0'), ecdh.getPublicKey(), asPub, Buffer.from([1])]));
+      const prk = hmac(salt, ikm);
+      const cek = hmac(prk, Buffer.concat([Buffer.from('Content-Encoding: aes128gcm\0'), Buffer.from([1])])).subarray(0, 16);
+      const nonce = hmac(prk, Buffer.concat([Buffer.from('Content-Encoding: nonce\0'), Buffer.from([1])])).subarray(0, 12);
+      const d = nodeCrypto.createDecipheriv('aes-128-gcm', cek, nonce);
+      d.setAuthTag(ct.subarray(ct.length - 16));
+      const plain = Buffer.concat([d.update(ct.subarray(0, ct.length - 16)), d.final()]);
+      assert.equal(plain[plain.length - 1], 2, 'last-record delimiter');
+      return plain.subarray(0, plain.length - 1).toString('utf8');
+    },
+  };
+}
+async function vapidKeys() {
+  const k = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const jwk = await subtle.exportKey('jwk', k.privateKey);
+  return { publicKey: P.b64u(new Uint8Array(await subtle.exportKey('raw', k.publicKey))), privateKey: jwk.d, verifyKey: k.publicKey };
+}
+
+test('encryption: a browser decrypts what the engine sends', async () => {
+  const b = browser();
+  const body = await P.encrypt(JSON.stringify({ title: 'Halo', body: 'Sesi besok 07:00' }), b.p256dh, b.auth);
+  assert.deepEqual(JSON.parse(b.decrypt(body)), { title: 'Halo', body: 'Sesi besok 07:00' });
+});
+
+test('VAPID: ES256 JWT for the push service origin, signed with the private key', async () => {
+  const v = await vapidKeys();
+  const h = await P.vapidHeader('https://fcm.googleapis.com/fcm/send/abc', v.publicKey, v.privateKey, 'https://xnk.web.id', 1000);
+  const m = /^vapid t=([^.]+)\.([^.]+)\.([^,]+), k=(.+)$/.exec(h);
+  assert.ok(m, h);
+  assert.equal(m[4], v.publicKey);
+  const claims = JSON.parse(Buffer.from(m[2], 'base64url').toString());
+  assert.deepEqual(claims, { aud: 'https://fcm.googleapis.com', exp: 1000 + 12 * 3600, sub: 'https://xnk.web.id' });
+  const ok = await subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, v.verifyKey, P.unb64u(m[3]), new TextEncoder().encode(m[1] + '.' + m[2]));
+  assert.equal(ok, true);
+});
+
+test('send: status codes map like the relay (ok / gone / fail); unknown push hosts are never called', async () => {
+  const v = Object.assign(await vapidKeys(), { subject: 'https://xnk.web.id' });
+  const b = browser();
+  const msg = endpoint => ({ endpoint, p256dh: b.p256dh, auth: b.auth, payload: { title: 't' } });
+  const called = [];
+  const fake = code => async url => { called.push(url); return { status: code, arrayBuffer: async () => new ArrayBuffer(0) }; };
+  assert.equal(await P.send(msg('https://fcm.googleapis.com/fcm/send/x'), v, fake(201)), 'ok');
+  assert.equal(await P.send(msg('https://fcm.googleapis.com/fcm/send/x'), v, fake(410)), 'gone');
+  assert.equal(await P.send(msg('https://fcm.googleapis.com/fcm/send/x'), v, fake(500)), 'fail');
+  assert.equal(await P.send(msg('https://evil.example/x'), v, fake(201)), 'gone');
+  assert.equal(called.length, 3);
+});
+
+async function setup(props) {
+  const env = seededEnv();
+  const sheets = {};
+  env.ss.sheets.forEach(s => { sheets[s.name] = s.rows; });
+  const store = createMemoryStore();
+  await store.put('c1', { sheets, props: Object.assign({}, env.props, props) });
+  const sent = [];
+  const eng = createEngine(gsSource(), { store, push: { subject: 'https://xnk.web.id', fetch: async (url, opt) => { sent.push({ url, opt }); return { status: 201, arrayBuffer: async () => new ArrayBuffer(0) }; } } });
+  const post = (fn, args) => eng.handle('c1', JSON.stringify({ fn, args })).then(r => ({ res: JSON.parse(r.text), stats: r.stats }));
+  return { store, eng, post, sent };
+}
+
+test('engine: a coach alert is planned by the unchanged server code, sent here, and acknowledged', async () => {
+  const v = await vapidKeys();
+  const { eng, post, sent, store } = await setup({ PUSH_VAPID_PUBLIC: v.publicKey, PUSH_VAPID_PRIVATE: v.privateKey, PUSH_RELAY_SECRET: 'r'.repeat(32) });
+  const tok = (await post('adminLogin', [ADMIN_PIN])).res.data.token;
+  const b = browser();
+  const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/device-1', keys: { p256dh: b.p256dh, auth: b.auth } };
+  assert.equal((await post('saveAdminPush', [tok, sub, 'HP'])).res.ok, true);
+  await eng.call('c1', '_pushEvent_', [{ target: 'admin', kind: 'perpanjangan', slot: 'R1', title: 'Minta perpanjang paket', body: 'Sari minta perpanjang.' }]);
+  const r = await eng.sendPush('c1');
+  assert.deepEqual({ sent: r.sent, gone: r.gone, failed: r.failed }, { sent: 1, gone: 0, failed: 0 });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].url, sub.endpoint);
+  assert.match(sent[0].opt.headers.authorization, /^vapid t=/);
+  const payload = JSON.parse(b.decrypt(sent[0].opt.body));
+  assert.equal(payload.title, 'Minta perpanjang paket');
+  assert.equal(payload.kind, 'perpanjangan');
+  const out = (await store.load('c1')).sheets.PushOutbox;
+  assert.equal(out[1][8], 'terkirim', 'acknowledged in the outbox like the relay did');
+  assert.equal((await eng.sendPush('c1')).sent, 0, 'nothing sent twice');
+});
+
+test('engine: a hub coach (no private key on its server) uses the hub key only for the hub public key', async () => {
+  const hub = await vapidKeys(), other = await vapidKeys();
+  for (const [pub, expectSent] of [[hub.publicKey, 1], [other.publicKey, 0]]) {
+    const { eng, post, store } = await setup({ PUSH_VAPID_PUBLIC: pub, PUSH_VAPID_PRIVATE: other.privateKey, PUSH_RELAY_SECRET: 'r'.repeat(32), HUB_SECRET: 'h'.repeat(32) });
+    const tok = (await post('adminLogin', [ADMIN_PIN])).res.data.token;
+    const b = browser();
+    await post('saveAdminPush', [tok, { endpoint: 'https://fcm.googleapis.com/fcm/send/d2', keys: { p256dh: b.p256dh, auth: b.auth } }, 'HP']);
+    await eng.call('c1', '_pushEvent_', [{ target: 'admin', kind: 'perpanjangan', slot: 'R2', title: 'T', body: 'B' }]);
+    const got = [];
+    const hubEng = createEngine(gsSource(), { store, push: { hubPublic: hub.publicKey, hubPrivate: hub.privateKey,
+      fetch: async (u, o) => { got.push(o); return { status: 201, arrayBuffer: async () => new ArrayBuffer(0) }; } } });
+    const r = await hubEng.sendPush('c1');
+    assert.equal(r.sent, expectSent, pub === hub.publicKey ? 'hub key matches' : 'never signs with a key that does not match');
+    if (expectSent) assert.match(got[0].headers.authorization, new RegExp('k=' + hub.publicKey + '$'));
+    else assert.equal(r.skipped, 'tanpa-kunci');
+  }
+});
+
+test('engine: a request that queues a push says so (the function sends right after answering)', async () => {
+  const v = await vapidKeys();
+  const { post } = await setup({ PUSH_VAPID_PUBLIC: v.publicKey, PUSH_VAPID_PRIVATE: v.privateKey, PUSH_RELAY_SECRET: 'r'.repeat(32) });
+  const tok = (await post('adminLogin', [ADMIN_PIN])).res.data.token;
+  const b = browser();
+  const save = await post('saveAdminPush', [tok, { endpoint: 'https://fcm.googleapis.com/fcm/send/d3', keys: { p256dh: b.p256dh, auth: b.auth } }, 'HP']);
+  assert.equal(save.stats.push, undefined, 'saving a device queues nothing');
+  const mt = (await post('memberLoginByKey', [KEY_A])).res.data.token;
+  const req = await post('requestRenewal', [mt, 'P1']);
+  assert.equal(req.res.ok, true, JSON.stringify(req.res));
+  assert.equal(req.stats.push, true, 'a client asking to renew queues the coach alert');
+});
