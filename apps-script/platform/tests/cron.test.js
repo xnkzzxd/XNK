@@ -7,6 +7,7 @@ const { createEngine } = require('../adapters/engine.js');
 const { createMemoryStore } = require('../adapters/memory-store.js');
 const { gsSource } = require('../tools/gs-source.js');
 const { seededEnv, ADMIN_PIN } = require('../../pt-scheduler/tests/fixtures.js');
+const { applySchema } = require('./pg-schema.js');
 
 const MIN = 60000;
 const at = iso => Date.parse(iso + '+07:00');   // WIB wall time
@@ -79,7 +80,7 @@ if (process.env.XNK_PG_URL) {
   const { createPgStore } = require('../adapters/pg-store.js');
   const sql = postgres(process.env.XNK_PG_URL, { max: 4, onnotice: () => {} });
   test('engine on Postgres: trigger schedule and last run are saved (last run without a data version bump)', async () => {
-    await sql.unsafe(fs.readFileSync(path.join(__dirname, '..', 'adapters', 'schema.sql'), 'utf8'));
+    await applySchema(sql);
     const store = createPgStore(sql);
     await store.drop('c1');
     await installAndTick(store);
