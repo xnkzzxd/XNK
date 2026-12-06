@@ -33,7 +33,7 @@ function buildXnkcoach(opts) {
   // Cloudflare may publish the branch as a Worker with static assets (what its "Create" screen makes by default) or as
   // Pages. This config makes "npx wrangler deploy" serve the files as they are, with no build step; Pages ignores it.
   fs.writeFileSync(path.join(out, 'wrangler.jsonc'), JSON.stringify({
-    name: 'xnk', compatibility_date: '2026-12-01', assets: { directory: '.' },
+    name: 'xnkcoach', compatibility_date: '2026-12-01', assets: { directory: '.' },
   }, null, 2) + '\n');
   fs.writeFileSync(path.join(out, '.assetsignore'), 'wrangler.jsonc\n.assetsignore\n.git\n');
   return out;
