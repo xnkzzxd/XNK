@@ -21,4 +21,9 @@ test('builds the panel under /xnk/ with its own manifest, worker and the live ba
   assert.ok(fs.existsSync(path.join(out, 'xnk', 'sw-app.js')));
   assert.match(fs.readFileSync(path.join(out, '_redirects'), 'utf8'), /^\/ \/xnk\/ 302$/m);
   assert.equal(fs.existsSync(path.join(out, 'CNAME')), false);
+  // Also deployable as a Cloudflare Worker with static assets: no build step, the config itself is not served.
+  const w = JSON.parse(fs.readFileSync(path.join(out, 'wrangler.jsonc'), 'utf8'));
+  assert.deepEqual(w.assets, { directory: '.' });
+  assert.equal(w.main, undefined);
+  assert.match(fs.readFileSync(path.join(out, '.assetsignore'), 'utf8'), /^wrangler\.jsonc$/m);
 });
