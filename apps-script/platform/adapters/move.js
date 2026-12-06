@@ -45,6 +45,7 @@ function checksum(rows) {
  */
 async function pull(call, opts) {
   const D = opts && opts.Date;
+  const fit = !!(opts && opts.fit);
   const idx = await call(null);
   if (!idx || !Array.isArray(idx.sheets)) throw new Error('Jawaban ekspor tidak dikenal.');
   const sheets = {}, order = [], counts = {}, sums = {};
@@ -60,6 +61,7 @@ async function pull(call, opts) {
         from = page.next;
       }
     }
+    if (fit && rows.length > Number(s.rows || 0)) rows.length = Number(s.rows || 0);   // rows added while copying (rehearsal)
     if (rows.length !== Number(s.rows || 0)) throw new Error('Jumlah baris tidak cocok saat menyalin.');
     sheets[s.name] = rows;
     order.push(s.name);
@@ -68,6 +70,31 @@ async function pull(call, opts) {
   }
   const t = triggersFor(idx.triggers);
   return { sheets, order, props: idx.props || {}, triggers: t.specs, unknownTriggers: t.unknown, counts, sums, at: idx.at || '' };
+}
+
+/**
+ * Staged pull (T-3127): a real coach takes longer to read than one Edge Function call may run (150 s on Free), so the
+ * import is split over several calls. Each moveExport answer is saved (save(key, answer)) and reused by the next call
+ * (stage = answers saved before); once the clock passes `until`, the next unsaved read throws an error with
+ * `later: true` and the caller answers "not done yet". The index is staged too, so every call reads the same sheet list.
+ */
+function stagedCall(call, opts) {
+  const stage = opts.stage || {};
+  const now = opts.now || Date.now;
+  let fetched = 0;
+  const fn = async req => {
+    const key = req ? String(req.sheet) + '\u0001' + Number(req.from) : '';
+    if (Object.prototype.hasOwnProperty.call(stage, key)) return stage[key];
+    if (now() > opts.until) { const e = new Error('Salinan belum selesai.'); e.later = true; throw e; }
+    const ans = await call(req);
+    fetched++;
+    stage[key] = ans;
+    await opts.save(key, ans);
+    return ans;
+  };
+  fn.fetched = () => fetched;
+  fn.staged = () => Object.keys(stage).length;
+  return fn;
 }
 
 /** Write a pulled coach into the store (replaces whatever the tenant held). */
@@ -136,4 +163,4 @@ function exportPage(snap, req, lim) {
   return { rows: out, last: rows.length, next: next > rows.length ? 0 : next };
 }
 
-module.exports = { TRIGGER_SPECS, triggersFor, checksum, pull, load, verify, exportPage, PUSHBACK_SKIP };
+module.exports = { TRIGGER_SPECS, triggersFor, checksum, pull, stagedCall, load, verify, exportPage, PUSHBACK_SKIP };
