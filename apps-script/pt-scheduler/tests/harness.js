@@ -169,6 +169,7 @@ class Sheet {
       this.marks[kind] = next;
     }
   }
+  insertColumnsAfter(after, n) { this.maxCols = this.getMaxColumns() + n; }
   insertRowsAfter(after, n) {
     const max = this.getMaxRows();
     if (after < this.rows.length) this.rows.splice(after, 0, ...Array.from({ length: n }, () => []));

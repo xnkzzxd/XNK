@@ -5,6 +5,9 @@
 // load()   writes it into the store in one transaction (store.put replaces the tenant).
 // verify() reads it back and compares row counts and a checksum of every cell, sheet by sheet.
 // Only counts and checksums ever leave these functions: no cell, property or name is logged or answered.
+// exportPage() (T-3126) is the way back: the coach's old Apps Script project pulls the new store every night
+// (runPushBack in src/Pindah.gs) and writes it into its own Sheet. It answers data, so the engine route that calls
+// it checks the coach's MOVE_SECRET and serves only a coach marked live (XNK_LIVE=true).
 const G = require('./google.js');
 
 // Apps Script does not tell a trigger's schedule, only its handler. The schedules below are the ones the code installs
@@ -15,6 +18,7 @@ const TRIGGER_SPECS = {
   runPushTick: [{ h: 'runPushTick', every: 10 }],
   sendDailyReminderEmail: [{ h: 'sendDailyReminderEmail', every: 1440, at: 5 }, { h: 'sendDailyReminderEmail', every: 1440, at: 20 }],
   sendWeeklyReportEmail: [{ h: 'sendWeeklyReportEmail', at: 7, day: 'MONDAY' }],
+  runPushBack: [],   // the old project's nightly copy back (T-3126): never runs on the new engine
 };
 
 /** Engine trigger specs for the handler names Apps Script reported (unknown handlers are returned separately). */
@@ -93,4 +97,43 @@ async function verify(store, tenant, data) {
   return { ok, sheets: out, props: { n: pk.length, same: propsSame }, triggers: data.triggers.length, unknownTriggers: data.unknownTriggers };
 }
 
-module.exports = { TRIGGER_SPECS, triggersFor, checksum, pull, load, verify };
+// Not written back to the old project: its own move / read-only switches and secrets, and the settings only the new
+// engine uses. Everything else in Script Properties comes back, so the way back keeps today's settings.
+const PUSHBACK_SKIP = /^(TELEGRAM_|PUSH_GH_TOKEN$|MOVE_|XNK_READONLY|XNK_LEFT$|XNK_LIVE$|HUB_SECRET$|NOTIF_PUSH_ALERTS$|NOTIF_EMAIL_REMINDERS$)/;
+const EXPORT_ROWS = 2000, EXPORT_BYTES = 4000000;
+
+/**
+ * One answer of the nightly copy back, same shape as moveExport.
+ * No req.sheet: the index {at, sheets: [{name, rows, sum}], props}. With {sheet, from}: rows from `from`
+ * (1 = header row), stored form (dates as {$d}), at most EXPORT_ROWS rows and about EXPORT_BYTES; next = 0 at the end.
+ */
+function exportPage(snap, req, lim) {
+  const maxRows = (lim && lim.rows) || EXPORT_ROWS, maxBytes = (lim && lim.bytes) || EXPORT_BYTES;
+  const sheets = snap.sheets || {};
+  if (!req || req.sheet == null || req.sheet === '') {
+    const props = {};
+    Object.keys(snap.props || {}).sort().forEach(k => { if (!PUSHBACK_SKIP.test(k)) props[k] = String(snap.props[k]); });
+    return {
+      at: new Date().toISOString(),
+      sheets: Object.keys(sheets).map(n => ({ name: n, rows: sheets[n].length, sum: checksum(sheets[n]) })),
+      props,
+    };
+  }
+  const from = req.from == null ? 1 : Number(req.from);
+  if (typeof req.sheet !== 'string' || !Number.isInteger(from) || from < 1) throw new Error('Permintaan tidak valid.');
+  const rows = sheets[req.sheet];
+  if (!rows) throw new Error('Sheet tidak ditemukan.');
+  const out = [];
+  let size = 0;
+  for (let i = from - 1; i < rows.length && out.length < maxRows; i++) {
+    const r = G.encodeRow(G.trimRow(rows[i] || []));
+    const len = JSON.stringify(r).length + 1;
+    if (out.length && size + len > maxBytes) break;
+    out.push(r);
+    size += len;
+  }
+  const next = from + out.length;
+  return { rows: out, last: rows.length, next: next > rows.length ? 0 : next };
+}
+
+module.exports = { TRIGGER_SPECS, triggersFor, checksum, pull, load, verify, exportPage, PUSHBACK_SKIP };

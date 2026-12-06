@@ -1,5 +1,11 @@
 # Phase V status (newest first)
 
+## 2026-12-06 · T-3126 nightly copy back into the old Sheet
+- Old system: `runPushBack` (hourly trigger, works 01:00–05:59 WIB) and owner-only `setupPushBack(url)` in `src/Pindah.gs`. Off until the owner runs `setupPushBack` on the move night; nothing changes on the live site.
+- New engine: route `<tenant>/_export` answers the store in `moveExport`'s shape, guarded by the coach's `MOVE_SECRET` and only for a coach marked live, so the rehearsal copy can never be written over the live Sheet.
+- `moveExport` no longer copies any `MOVE_*` property; `runPushBack` never runs on the new engine.
+- Test: `platform/tests/move.test.js` (a booking made on the new engine reaches the old Sheet, dates stay dates, settings come back, the old project keeps its secret and read-only switch, done once a day, a not-live coach is never written).
+
 ## 2026-12-06 · T-3128 one cron call for all coaches (Free plan)
 - pg_cron now posts `.../xnk-engine/_tick` once every 5 minutes (about 8,700 function calls a month whatever the number of coaches) instead of once per coach. The engine (`tickAll`) runs the coaches three at a time; a failing coach never stops the others; past a 100 s budget no new coach starts and the ones left go first next time.
 - Test: `platform/tests/cron.test.js` (every coach ticked, push-only coach included, failure isolated, over-budget coaches go first).

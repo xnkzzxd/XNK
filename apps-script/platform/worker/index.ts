@@ -17,6 +17,8 @@
 // through its own moveExport (src/Pindah.gs) and replaces the tenant in one transaction, then checks every sheet. The
 // coach's exec URL and MOVE_SECRET live only in Vault (secret xnk_move_<tenant> = {"exec": "...", "secret": "..."}).
 // The answer holds only counts and checksum results. A tenant marked live (prop XNK_LIVE=true) is never replaced.
+// Way back (T-3126): POST .../xnk-engine/<tenant>/_export {secret, req} answers the store in moveExport's shape for the
+// old project's nightly runPushBack; MOVE_SECRET guard, live coaches only.
 // Tenants named demo* are seeded with the demo sample data on first use; any other tenant must be copied in first.
 import postgres from 'npm:postgres@3.4.5';
 
@@ -167,6 +169,31 @@ async function importRoute(req: Request, tenant: string) {
   }
 }
 
+// Way back (T-3126): the coach's old Apps Script project pulls the store every night into its own Sheet
+// (runPushBack in src/Pindah.gs). Guarded by the coach's MOVE_SECRET (kept in Vault as xnk_move_<tenant>), and only for
+// a coach marked live (XNK_LIVE=true), so a rehearsal copy can never be written over the live Sheet.
+async function exportRoute(req: Request, tenant: string) {
+  const bad = json({ ok: false, error: 'Permintaan tidak valid.' });
+  if (req.method !== 'POST') return bad;
+  let body: { secret?: string; req?: unknown } = {};
+  try { body = JSON.parse(await req.text()); } catch { return bad; }
+  try {
+    const cfg = (await vaultMany(['xnk_move_' + tenant]))['xnk_move_' + tenant];
+    const want = cfg ? String(JSON.parse(cfg).secret || '') : '';
+    const got = String(body.secret ?? '');
+    if (want.length < 32 || got.length !== want.length) return bad;
+    let diff = 0;
+    for (let k = 0; k < got.length; k++) diff |= got.charCodeAt(k) ^ want.charCodeAt(k);
+    if (diff !== 0) return bad;
+    const snap = await store.load(tenant);
+    if (String((snap.props || {}).XNK_LIVE) !== 'true') return json({ ok: false, error: 'Coach ini belum pindah.' });
+    return json({ ok: true, data: W.move.exportPage(snap, body.req) });
+  } catch (e) {
+    console.error('xnk-export', tenant, String((e as Error)?.message ?? e));
+    return json({ ok: false, error: 'Server sedang sibuk.' });
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
   const t0 = performance.now();
@@ -184,6 +211,7 @@ Deno.serve(async (req) => {
   if (req.method === 'GET') return json({ cold, tenant, stats: store.stats });
   if (parts[i + 2] === '_tick') return tickRoute(req, tenant);
   if (parts[i + 2] === '_import') return importRoute(req, tenant);
+  if (parts[i + 2] === '_export') return exportRoute(req, tenant);
   try {
     await ensureSeed(tenant);
     const body = await req.text();
