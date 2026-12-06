@@ -3925,6 +3925,8 @@ function sendWeeklyReportEmail() {
  * @param {string} pesan - Teks yang ingin dikirim
  */
 function kirimNotifTelegram_(pesan) {
+  // Fase V (D13): coach di mesin baru menerima pemberitahuan yang sama sebagai push (mati tanpa NOTIF_PUSH_ALERTS).
+  try { _notifPushAlert_(pesan); } catch (e) { Logger.log('Push pemberitahuan gagal: ' + e); }
   // Token bot & chat ID admin disimpan di Script Properties (Project Settings),
   // BUKAN di kode: TELEGRAM_BOT_TOKEN dan TELEGRAM_CHAT_IDS (dipisah koma).
   const props = PropertiesService.getScriptProperties();
