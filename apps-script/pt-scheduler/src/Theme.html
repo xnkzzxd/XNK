@@ -3670,7 +3670,6 @@ details.cp-day[open] .cp-day-names { display: none; }
 .rv-hero-stat b { white-space: nowrap; }
 .rv-chip { display: inline-flex; align-items: center; gap: 3px; font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
 .rv-chip span { font-weight: 500; opacity: .75; }
-.rv-hide-btn { align-self: flex-start; min-height: 44px; }
 .rv-hidden { margin-top: 4px; }
 .rv-hidden summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
 .rv-hidden .quote-card { opacity: .7; }
@@ -3678,7 +3677,7 @@ details.cp-day[open] .cp-day-names { display: none; }
 .rv-item p { margin: 0; overflow-wrap: anywhere; }
 .rv-item.is-hidden { opacity: .65; }
 .rv-who { appearance: none; border: 0; background: none; padding: 0; color: inherit; font: inherit; font-weight: 700; text-align: left; min-height: 44px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-span.rv-who { cursor: default; display: flex; align-items: center; }
+span.rv-who { cursor: inherit; display: flex; align-items: center; gap: 4px; min-height: 32px; }
 .rv-new { font-size: var(--fs-xs); padding: 1px 8px; }
 .rv-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); vertical-align: 1px; margin-left: 4px; }
 .seg button.has-dot { position: relative; }
@@ -3695,8 +3694,6 @@ span.rv-who { cursor: default; display: flex; align-items: center; }
 .rv-table { display: flex; flex-direction: column; }
 .rv-tr { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(4.2rem, auto) minmax(3rem, auto) minmax(0, 1.4fr); gap: 8px; align-items: center; min-height: 44px; border-top: 1px solid var(--border); font-size: var(--fs-sm); }
 .rv-th { border-top: 0; min-height: 32px; font-size: var(--fs-xs); font-weight: 700; color: var(--fg-muted); }
-.rv-filter, .rv-coaches { flex-wrap: wrap; }
-.rv-filter .chip, .rv-coaches .chip { min-height: 44px; }
 .rv-hub-card { appearance: none; border: 1px solid var(--border); color: inherit; font: inherit; cursor: pointer; }
 .rv-top { display: grid; gap: 16px; }
 .rv-list { display: grid; gap: 8px; }
@@ -3707,6 +3704,21 @@ span.rv-who { cursor: default; display: flex; align-items: center; }
   .rv-top > .card-flat:first-child { display: flex; flex-direction: column; justify-content: center; }
   .rv-list { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
 }
+/* Revisi 1 (pemilik: tanpa tombol pil): saring = bilah segmen, baris = tombol, aksi di lembar ulasan. */
+.rv-seg { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); width: 100%; }
+.rv-seg button { padding: 0 2px; white-space: nowrap; }
+.rv-tap { appearance: none; font: inherit; color: inherit; text-align: left; width: 100%; cursor: pointer; }
+button.rv-item { border: 1px solid var(--border); }
+.rv-item .rv-txt { display: block; overflow-wrap: anywhere; }
+.rv-item > .li-sub { display: block; }
+button.quote-card { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--border); }
+button.quote-card > .li-sub { margin: 0; }
+.rv-pick { appearance: none; background: none; border: 0; border-top: 1px solid var(--border); color: inherit; font: inherit; text-align: left; width: 100%; cursor: pointer; padding: 0; }
+.rv-pick.on { font-weight: 800; }
+.rv-pick svg { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
+.rv-more-row { text-align: center; }
+.rv-full { margin: 0; overflow-wrap: anywhere; font-size: var(--fs-md); }
+.section-head.row-between .cp-link { margin-block: -8px; }
 @media (max-width: 380px) { .rv-sum { grid-template-columns: 1fr; } .rv-big { flex-direction: row; gap: 8px; justify-content: flex-start; } }
-@media (hover: hover) { .rv-hub-card:hover, .rv-who:hover { opacity: .85; } }
+@media (hover: hover) { .rv-hub-card:hover, .rv-tap:hover, .rv-pick:hover { opacity: .85; } }
 </style>

@@ -1011,7 +1011,7 @@
     const layer = $('sheet-layer');
     if (!layer || layer.classList.contains('hide')) return;
     // Lembar cari gerakan dari editor program: tutup/back kembali ke lembar program (isi form tetap).
-    if (ui.sheetReturn && ui.sheetOn && ['ex-search', 'sheet-ukur', 'sheet-reviews'].some(function (k) { const x = $(k); return x && !x.classList.contains('hide'); })) { const r = ui.sheetReturn; ui.sheetReturn = ''; openSheet(r); return; }
+    if (ui.sheetReturn && ui.sheetOn && ['ex-search', 'sheet-ukur', 'sheet-reviews', 'sheet-rv-item'].some(function (k) { const x = $(k); return x && !x.classList.contains('hide'); })) { const r = ui.sheetReturn; ui.sheetReturn = ''; openSheet(r); return; }
     ui.sheetReturn = '';
     layer.classList.remove('open');
     ui.sheetOn = false;
@@ -17868,14 +17868,14 @@
   window.rvCardHtml = function (rt, coachId, opts) {
     opts = opts || {};
     if (!rt) return '';
-    const head = '<div class="section-head"><h3 class="section-title">' + icon('star', 'style="width:16px;height:16px;vertical-align:-3px;margin-right:6px"') + 'Rating klien</h3></div>';
+    const link = opts.preview || !rt || rt.avg == null ? '' : '<button type="button" class="cp-link" data-coach="' + h(coachId) + '" onclick="window.rvOpen(this.getAttribute(\'data-coach\'))">Semua ulasan' + icon('chevron-right') + '</button>';
+    const head = '<div class="section-head row-between"><h3 class="section-title">' + icon('star', 'style="width:16px;height:16px;vertical-align:-3px;margin-right:6px"') + 'Rating klien</h3>' + link + '</div>';
     if (rt.avg == null) {
       if (!opts.preview) return '';
       return '<div class="card rv-card">' + head + '<p class="li-sub">Belum cukup ulasan (' + (rt.count || 0) + ' dari ' + (rt.min || 3) + '). Rating tampil untuk klien sesudah ' + (rt.min || 3) + ' ulasan.</p></div>';
     }
     return '<div class="card rv-card">' + head + rvSummaryHtml(rt) +
-      '<p class="hint">Rata-rata dari penilaian sesi dan evaluasi paket.</p>' +
-      (opts.preview ? '' : '<button type="button" class="btn btn-outline btn-block" data-coach="' + h(coachId) + '" onclick="window.rvOpen(this.getAttribute(\'data-coach\'))">' + icon('message-square-quote') + 'Lihat semua ulasan</button>') + '</div>';
+      '<p class="hint">Rata-rata dari penilaian sesi dan evaluasi paket.</p></div>';
   };
 
   /** "Kata klien": komentar berizin, terbaru dulu. Pratinjau pemilik: tombol Sembunyikan + lipatan "Disembunyikan". */
@@ -17884,15 +17884,16 @@
     const list = (rt && rt.recent) || [];
     const hidden = (opts.preview && rt && rt.hidden) || [];
     if (!list.length && !hidden.length) return '';
-    const card = function (t, act) {
+    const card = function (t) {
       const n = Math.max(1, Math.min(5, Number(t.stars) || 5));
-      return '<div class="quote-card"><span class="stars" aria-label="' + n + ' dari 5">' + rvStars(n) + '</span><p>“' + h(t.text) + '”</p><p class="li-sub">' + h(t.name) + (t.date ? ' · ' + h(rvDay(t.date)) : '') + '</p>' + (act || '') + '</div>';
+      const inner = '<span class="stars" aria-label="' + n + ' dari 5">' + rvStars(n) + '</span><p>“' + h(t.text) + '”</p><p class="li-sub">' + h(t.name) + (t.date ? ' · ' + h(rvDay(t.date)) : '') + '</p>';
+      // Pratinjau coach: ketuk kartu = lembar dengan sakelar "Tampil di profil" (tanpa tombol pil).
+      return opts.preview ? '<button type="button" class="quote-card rv-tap" data-key="' + h(t.key) + '" onclick="window.rvItem(this.getAttribute(\'data-key\'))" aria-label="Atur komentar ' + h(t.name) + '">' + inner + '</button>' : '<div class="quote-card">' + inner + '</div>';
     };
-    const btn = (t, on) => opts.preview ? '<button type="button" class="btn btn-ghost btn-sm rv-hide-btn" data-key="' + h(t.key) + '" onclick="window.rvHide(this.getAttribute(\'data-key\'),' + on + ')">' + icon(on ? 'eye-off' : 'eye') + (on ? 'Sembunyikan' : 'Tampilkan lagi') + '</button>' : '';
     let html = '<div class="stack" style="gap:10px"><div class="row-between"><p class="eyebrow">Kata klien</p>' +
-      (!opts.preview && rt && rt.count > list.length ? '<button type="button" class="btn btn-ghost btn-sm" data-coach="' + h(coachId) + '" onclick="window.rvOpen(this.getAttribute(\'data-coach\'))">Lihat semua</button>' : '') + '</div>';
-    if (list.length) html += '<div class="quote-row">' + list.map(t => card(t, btn(t, true))).join('') + '</div>';
-    if (hidden.length) html += '<details class="rv-hidden"><summary>Disembunyikan (' + hidden.length + ')</summary><div class="quote-row">' + hidden.map(t => card(t, btn(t, false))).join('') + '</div></details>';
+      (!opts.preview && rt && rt.count > list.length ? '<button type="button" class="cp-link" data-coach="' + h(coachId) + '" onclick="window.rvOpen(this.getAttribute(\'data-coach\'))">Semua' + icon('chevron-right') + '</button>' : '') + '</div>';
+    if (list.length) html += '<div class="quote-row">' + list.map(card).join('') + '</div>';
+    if (hidden.length) html += '<details class="rv-hidden"><summary>Disembunyikan (' + hidden.length + ')</summary><div class="quote-row">' + hidden.map(card).join('') + '</div></details>';
     return html + '</div>';
   };
 
@@ -17912,7 +17913,8 @@
     html += '<div class="stack rv-list" style="gap:10px">' + pg.list.map(function (t) {
       return '<div class="card-flat rv-item"><div class="row-between" style="gap:8px"><span class="li-title truncate">' + h(t.name) + '</span><span class="rv-stars" aria-label="' + t.stars + ' dari 5">' + rvStars(t.stars) + '</span></div><p>' + h(t.text) + '</p>' + (t.date ? '<p class="li-sub">' + h(rvDay(t.date)) + '</p>' : '') + '</div>';
     }).join('') + '</div>';
-    if (pg.more) html += '<button type="button" class="btn btn-outline btn-block" id="rv-more" data-coach="' + h(coachId) + '" onclick="window.rvMore(this.getAttribute(\'data-coach\'))">Muat lagi</button>';
+    // Muat lagi sendiri saat ujung daftar terlihat; tautan teks sebagai cadangan (tanpa tombol blok).
+    if (pg.more) html += '<div class="rv-more-row"><button type="button" class="cp-link" id="rv-more" data-coach="' + h(coachId) + '" onclick="window.rvMore(this.getAttribute(\'data-coach\'))">Tampilkan ulasan lain</button></div>';
     return html;
   }
   function rvLoad(coachId, page) {
@@ -17929,6 +17931,12 @@
     const pg = rvState.pages[coachId];
     textIf($('rv-title'), pg && pg.name ? 'Ulasan untuk ' + pg.name : 'Ulasan klien');
     setHTML('rv-body', rvSheetHtml(coachId));
+    const more = $('rv-more');
+    if (rvState.io) { rvState.io.disconnect(); rvState.io = null; }
+    if (more && 'IntersectionObserver' in window) {
+      rvState.io = new IntersectionObserver(function (es) { if (es.some(e => e.isIntersecting)) { rvState.io.disconnect(); rvState.io = null; window.rvMore(coachId); } }, { root: $('rv-body') });
+      rvState.io.observe(more);
+    }
   }
   window.rvOpen = function (coachId) {
     coachId = String(coachId || '');
@@ -17943,7 +17951,7 @@
   window.rvMore = function (coachId) {
     const pg = rvState.pages[coachId];
     if (!pg || pg.busy) return;
-    const b = $('rv-more'); if (b) { b.disabled = true; b.textContent = 'Memuat…'; }
+    const b = $('rv-more'); if (b) { b.disabled = true; textIf(b, 'Memuat…'); }
     rvLoad(coachId, pg.page + 1).then(function () { rvDraw(coachId); });
   };
 
@@ -17966,13 +17974,44 @@
       (rep.reviews || []).forEach(function (rv) { if (rv.key === key) { const old = rv.hidden; rv.hidden = on; undo.push(function () { rv.hidden = old; }); } });
     });
     rvState.pages = {};   // daftar publik dimuat ulang saat dibuka lagi
-    return function () { undo.forEach(f => f()); rvRedrawPreview(); rvDrawTab(); };
+    return function () { undo.forEach(f => f()); rvRedrawPreview(); rvDrawTab(); if (rvState.item === key && $('ri-body')) setHTML('ri-body', rvItemHtml(key)); };
   }
   window.rvHide = function (key, on) {
     const undo = rvApplyHidden(key, !!on);
     rvRedrawPreview(); rvDrawTab();
+    if (rvState.item === key && $('ri-body')) setHTML('ri-body', rvItemHtml(key));
     optimistic({ q: { mode: 'admin', fn: 'setReviewHidden', args: [key, !!on] }, label: 'Ulasan', ok: on ? 'Komentar disembunyikan dari profil.' : 'Komentar tampil lagi di profil.', undo: undo,
       then: function () { window._hubAt = 0; } });
+  };
+
+  // ── Lembar satu ulasan: komentar lengkap + sakelar "Tampil di profil" (pengganti tombol Sembunyikan) ──
+  function rvFind(key) {
+    const p = rvState.prev && rvState.prev.rating;
+    let hit = null;
+    Object.keys(rvState.report).forEach(function (cid) { (rvState.report[cid].reviews || []).forEach(function (v) { if (!hit && v.key === key) hit = Object.assign({}, v); }); });
+    if (!hit && p) [['recent', false], ['hidden', true]].forEach(function (x) { (p[x[0]] || []).forEach(function (t) { if (!hit && t.key === key) hit = Object.assign({ izin: true, hidden: x[1] }, t); }); });
+    return hit;
+  }
+  function rvItemHtml(key) {
+    const v = rvFind(key);
+    if (!v) return emptyState('message-square-quote', 'Ulasan tidak ditemukan', 'Coba buka lagi dari daftar.');
+    const tags = [v.kind === 'paket' ? 'Evaluasi paket' : v.kind === 'form' ? 'Form lama' : 'Sesi'];
+    let html = '<div class="row-between" style="gap:8px"><span class="li-title truncate">' + h(v.name || 'Klien') + '</span><span class="rv-stars" aria-label="' + rvFmt(v.stars) + ' dari 5">' + rvStars(v.stars) + '</span></div>' +
+      (v.text ? '<p class="rv-full">' + h(v.text) + '</p>' : '<p class="li-sub">Tanpa komentar.</p>') +
+      '<p class="li-sub">' + h([rvDay(v.date)].concat(tags).filter(Boolean).join(' · ')) + '</p>';
+    if (v.text && v.izin) {
+      html += '<div class="card-flat row-between rv-set" style="gap:12px"><span><span class="li-title" style="display:block">Tampil di profil</span><span class="li-sub">Bintang tetap dihitung walau komentar disembunyikan.</span></span>' +
+        '<label class="toggle"><input type="checkbox" id="ri-show"' + (v.hidden ? '' : ' checked') + ' data-key="' + h(v.key) + '" onchange="window.rvHide(this.getAttribute(\'data-key\'), !this.checked)" aria-label="Tampil di profil"><span></span></label></div>';
+    } else if (v.text) html += '<p class="hint">Klien tidak mengizinkan komentar ini tampil. Hanya coach yang melihatnya.</p>';
+    if (v.memberId) html += '<div><button type="button" class="cp-link" data-id="' + h(v.memberId) + '" onclick="window.closeModal();window.openProfile(this.getAttribute(\'data-id\'))">Buka klien' + icon('chevron-right') + '</button></div>';
+    return html;
+  }
+  window.rvItem = function (key) {
+    rvState.item = String(key || '');
+    const open = document.querySelector('#sheet-layer .sheet:not(.hide)');
+    if (open && open.id !== 'sheet-rv-item') ui.sheetReturn = open.id;   // tutup = kembali ke pratinjau profil
+    setHTML('ri-body', rvItemHtml(rvState.item));
+    openSheet('sheet-rv-item');
   };
 
   // ── Beranda Coach: kartu ulasan di "Hari ini" dan tab "Ulasan" ──
@@ -18008,12 +18047,9 @@
 
   function rvTabHtml(rep) {
     if (!rep) return '<div class="skel" style="height:160px"></div><div class="skel" style="height:120px"></div>';
-    if (rep.error) return emptyState('wifi-off', 'Laporan belum termuat', 'Coba lagi sebentar.') + '<button type="button" class="btn btn-outline btn-block" onclick="window.rvReport(\'' + h(rvState.coach) + '\', true)">Coba lagi</button>';
+    if (rep.error) return emptyState('wifi-off', 'Laporan belum termuat', 'Coba lagi sebentar.') + '<div style="text-align:center"><button type="button" class="cp-link" onclick="window.rvReport(\'' + h(rvState.coach) + '\', true)">Coba lagi</button></div>';
     const s = rep.summary || {}, r = rep.report || {};
     let html = '<div class="stack" style="gap:16px">';
-    if (rep.coaches && rep.coaches.length) {
-      html += '<div class="chips rv-coaches" role="tablist" aria-label="Pilih coach">' + rep.coaches.map(c => '<button type="button" class="chip' + (c.id === rep.coachId ? ' active' : '') + '" data-id="' + h(c.id) + '" onclick="window.rvReport(this.getAttribute(\'data-id\'))">' + h(c.name) + '</button>').join('') + '</div>';
-    }
     if (!rep.on) html += '<p class="hint">Rating tidak tampil di profil coach. Nyalakan di Pengaturan → Tampilan.</p>';
     if (!s.count) return html + emptyState('star', 'Belum ada ulasan', 'Klien menilai sesudah sesi selesai dan saat paket habis.') + '</div>';
     html += '<div class="rv-top"><div class="card-flat">' + (s.avg != null ? rvSummaryHtml(s, r.lowAspect) : '<p class="li-sub">' + s.count + ' ulasan. Rata-rata tampil sesudah ' + rep.min + ' ulasan.</p>') + '</div>';
@@ -18025,20 +18061,20 @@
     if (rep.coaches && rep.coaches.length) {
       html += '<div class="card-flat stack" style="gap:4px"><p class="eyebrow">Semua coach</p><div class="rv-table" role="table">' +
         '<div class="rv-tr rv-th" role="row"><span role="columnheader">Coach</span><span role="columnheader">Rata-rata</span><span role="columnheader">Ulasan</span><span role="columnheader">Terendah</span></div>' +
-        rep.coaches.map(c => '<div class="rv-tr" role="row"><span role="cell" class="truncate">' + h(c.name) + '</span><span role="cell" class="num">' + (c.avg != null ? '★ ' + rvFmt(c.avg) : '–') + '</span><span role="cell" class="num">' + c.count + '</span><span role="cell" class="li-sub truncate">' + (c.low ? h(c.low.label) + ' ' + rvFmt(c.low.value) : '–') + '</span></div>').join('') + '</div></div>';
+        rep.coaches.map(c => '<button type="button" class="rv-tr rv-pick' + (c.id === rep.coachId ? ' on' : '') + '" role="row" aria-pressed="' + (c.id === rep.coachId) + '" data-id="' + h(c.id) + '" onclick="window.rvReport(this.getAttribute(\'data-id\'))"><span role="cell" class="truncate">' + (c.id === rep.coachId ? icon('check') : '') + h(c.name) + '</span><span role="cell" class="num">' + (c.avg != null ? '★ ' + rvFmt(c.avg) : '–') + '</span><span role="cell" class="num">' + c.count + '</span><span role="cell" class="li-sub truncate">' + (c.low ? h(c.low.label) + ' ' + rvFmt(c.low.value) : '–') + '</span></button>').join('') + '</div><p class="li-sub">Ketuk coach untuk melihat laporannya.</p></div>';
     }
     const f = rvState.filter;
     const list = (rep.reviews || []).filter(v => !f || Math.round(v.stars) === f);
     html += '<div class="stack" style="gap:8px"><div class="row-between"><p class="eyebrow">Semua ulasan</p><span class="li-sub">' + list.length + '</span></div>' +
-      '<div class="chips rv-filter" role="tablist" aria-label="Saring bintang">' + [0, 5, 4, 3, 2, 1].map(k => '<button type="button" class="chip' + (k === f ? ' active' : '') + '" onclick="window.rvFilter(' + k + ')">' + (k ? k + ' ★' : 'Semua') + '</button>').join('') + '</div>';
+      '<div class="seg rv-seg" role="tablist" aria-label="Saring bintang">' + [0, 5, 4, 3, 2, 1].map(k => '<button type="button" role="tab" aria-selected="' + (k === f) + '" class="' + (k === f ? 'active' : '') + '" onclick="window.rvFilter(' + k + ')">' + (k ? k + '★' : 'Semua') + '</button>').join('') + '</div>';
+    // Satu baris = satu tombol: ketuk = lembar ulasan (komentar lengkap, sakelar "Tampil di profil", Buka klien).
     html += list.length ? '<div class="rv-list">' + list.slice(0, 100).map(function (v) {
       const tags = [v.kind === 'paket' ? 'Evaluasi paket' : v.kind === 'form' ? 'Form lama' : 'Sesi'];
       if (v.text && !v.izin) tags.push('Tanpa izin');
       if (v.hidden) tags.push('Disembunyikan');
-      const who = v.memberId ? '<button type="button" class="rv-who" data-id="' + h(v.memberId) + '" onclick="window.openProfile(this.getAttribute(\'data-id\'))">' + h(v.name || 'Klien') + '</button>' : '<span class="rv-who">' + h(v.name || 'Klien') + '</span>';
-      const act = v.izin && v.text ? '<button type="button" class="btn btn-ghost btn-sm rv-hide-btn" data-key="' + h(v.key) + '" onclick="window.rvHide(this.getAttribute(\'data-key\'),' + !v.hidden + ')">' + icon(v.hidden ? 'eye' : 'eye-off') + (v.hidden ? 'Tampilkan lagi' : 'Sembunyikan') + '</button>' : '';
-      return '<div class="card-flat rv-item' + (v.hidden ? ' is-hidden' : '') + '"><div class="row-between" style="gap:8px">' + who + '<span class="rv-stars" aria-label="' + rvFmt(v.stars) + ' dari 5">' + rvStars(v.stars) + '</span></div>' +
-        (v.text ? '<p>' + h(v.text) + '</p>' : '') + '<p class="li-sub">' + (v.baru ? '<span class="pill solid rv-new">Baru</span> ' : '') + h([rvDay(v.date)].concat(tags).filter(Boolean).join(' · ')) + '</p>' + act + '</div>';
+      return '<button type="button" class="card-flat rv-item rv-tap' + (v.hidden ? ' is-hidden' : '') + '" data-key="' + h(v.key) + '" onclick="window.rvItem(this.getAttribute(\'data-key\'))">' +
+        '<span class="row-between" style="gap:8px"><span class="rv-who">' + (v.baru ? '<span class="rv-dot" aria-label="Baru"></span> ' : '') + h(v.name || 'Klien') + '</span><span class="rv-stars" aria-label="' + rvFmt(v.stars) + ' dari 5">' + rvStars(v.stars) + '</span></span>' +
+        (v.text ? '<span class="rv-txt">' + h(v.text) + '</span>' : '') + '<span class="li-sub">' + h([rvDay(v.date)].concat(tags).filter(Boolean).join(' · ')) + '</span></button>';
     }).join('') + '</div>' : '<p class="li-sub">Tidak ada ulasan dengan bintang ini.</p>';
     return html + '</div></div>';
   }
