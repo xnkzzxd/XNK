@@ -2,7 +2,12 @@
 
 ## 2026-12-06 · xnkcoach.id front page = XNK Coach landing
 - Owner: xnkcoach.id is the XNK Coach landing, not the panel. `build-xnkcoach.js --hub <hub repo>` now puts the hub landing (and the city pages, fonts, images, `llms.txt`) at the front, built by `landingFiles(hub, {base})` in `xnk-library/tools/build-hub.js`; coach cards, city lists and the "open my last coach" jump go to `https://xnk.web.id/<slug>/` until each coach moves. robots.txt hides `/xnk/`; no sitemap (the hub's lists xnk.web.id pages). xnk.web.id is unchanged.
-- `/xnk/` stays the owner's panel. Its backend comes from repo variable `XNKCOACH_EXEC` (owner's choice: the Supabase rehearsal copy until the move night); unset = the live Apps Script deployment. Workflow `xnkcoach.yml` checks out the hub repo and also runs daily, so new coaches appear.
+- `/xnk/` stays the owner's panel. Its backend is the owner's copy on Supabase (`xnk-prod`, tenant `xnk`; owner's choice: the rehearsal copy until the move night, then the live engine); repo variable `XNKCOACH_EXEC` overrides it. Workflow `xnkcoach.yml` checks out the hub repo and also runs daily, so new coaches appear.
+
+## 2026-12-06 · T-3127 safety switch for the rehearsal copy
+- Owner chose: until the move night, `xnkcoach.id/xnk` shows a **test copy on Supabase** with the owner's real data; clients keep using xnk.my.id.
+- Every `_import` copy is now marked `XNK_REHEARSAL=true`: the engine sends no push at all and emails only the coach's own `NOTIF_EMAIL` (any other address is held). The cutover copy uses `{"live": true}`.
+- Test: `platform/tests/rehearsal.test.js`.
 
 ## 2026-12-06 · T-3132 production project (Free)
 - New Free project `xnk-prod` (ref `fzxwcdlhxylzffmgfesu`, Singapore) in the XNK Coach org, next to `xnk-test` (2 active projects = the Free maximum). Engine tables and the two Storage buckets are applied; it holds no coach data yet.

@@ -2,8 +2,9 @@ name: xnkcoach.id
 
 # The new domain (Phase V, 2026-12-06): builds xnkcoach.id (tools/build-xnkcoach.js) and pushes the built files to the
 # branch site-xnkcoach. Front page = the XNK Coach landing from the hub repo (coach links go to xnk.web.id); /xnk/ = the
-# owner's panel, the same static app as xnk.my.id. Its backend is the repo variable XNKCOACH_EXEC when set (the Supabase
-# rehearsal copy), else the live Apps Script deployment. The hub repo is read daily too, so new coaches show up.
+# owner's panel, the same static app as xnk.my.id. Its backend is the repo variable XNKCOACH_EXEC when set, else the
+# owner's copy on Supabase (xnk-prod, tenant xnk: the rehearsal copy until the move night, then the live engine). The
+# engine URL is public; no key is in it. The hub repo is read daily too, so new coaches show up.
 # Cloudflare publishes that branch as it is (no build command): as Pages, or as a Worker through its wrangler.jsonc. Like pages.yml, it waits for the
 # backend deploy of the same commit first, because the backend is always compatible with the previous frontend.
 on:
@@ -53,7 +54,7 @@ jobs:
       - name: Build
         env:
           PT_DEPLOYMENT_ID: ${{ vars.PT_DEPLOYMENT_ID }}
-          XNKCOACH_EXEC: ${{ vars.XNKCOACH_EXEC }}
+          XNKCOACH_EXEC: ${{ vars.XNKCOACH_EXEC || 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/xnk' }}
         run: node apps-script/pt-scheduler/tools/build-xnkcoach.js --hub hub --exec "$XNKCOACH_EXEC"
       - name: Push to site-xnkcoach
         run: |

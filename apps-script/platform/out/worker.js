@@ -1131,10 +1131,27 @@ module.exports = { LIMITS, LEVELS, WATCH_HOUR, ERROR_GAP_MS, wib, levels, toAler
       const cap = o.mailCap == null ? 100 : o.mailCap;
       return Math.max(0, cap - (sent && sent.day === wibDay() ? Number(sent.n) || 0 : 0));
     }
+    // Rehearsal copy (T-3127): a coach copied in for testing (prop XNK_REHEARSAL=true) holds the clients' real push
+    // subscriptions and addresses, so it never sends a push, and email goes only to the coach's own NOTIF_EMAIL.
+    const rehearsal = props => String((props || {}).XNK_REHEARSAL) === 'true';
+    function rehearsalMail(list, props) {
+      const own = String((props || {}).NOTIF_EMAIL || '').trim().toLowerCase();
+      return list.filter(m => {
+        const to = String(m.to || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+        return !!own && to.length > 0 && to.every(x => x === own) && !m.cc && !m.bcc;
+      });
+    }
     /** Send the run's emails after its rows are saved; count the ones that went out. */
     async function sendMail(tenant, d, stats) {
-      const list = d.mail || [];
+      let list = d.mail || [];
       if (!list.length || !o.mailer) return;
+      const snap = await store.load(tenant);
+      if (rehearsal(snap.props)) {
+        const keep = rehearsalMail(list, snap.props);
+        if (stats && keep.length < list.length) stats.mailHeld = list.length - keep.length;
+        list = keep;
+        if (!list.length) return;
+      }
       let ok = 0;
       for (const m of list) {
         try { await o.mailer.send(m); ok++; } catch (e) { if (o.log) o.log('mail: ' + (e && e.message || e)); }
@@ -1266,6 +1283,7 @@ module.exports = { LIMITS, LEVELS, WATCH_HOUR, ERROR_GAP_MS, wib, levels, toAler
     async function sendPush(tenant) {
       const total = { sent: 0, gone: 0, failed: 0, rounds: 0 };
       if (!o.push) { total.skipped = 'tanpa-pengirim'; return total; }
+      if (rehearsal((await store.load(tenant)).props)) { total.skipped = 'gladi'; return total; }
       for (let round = 0; round < PUSH_ROUNDS; round++) {
         const pulled = (await callLocked(tenant, '_pushRelayPullImpl_', [])).value || {};
         const msgs = Array.isArray(pulled.messages) ? pulled.messages : [];

@@ -12,7 +12,8 @@
         (done ? '<span class="pill soft">Selesai</span>' : sessActions(t.id, { hub: true })) + '</div>';
     }).join('') + '</div>';
     html += careListHtml(hub.care);
-    if (hub.feedback && hub.feedback.count) {
+    if (hub.reviews && window.rvHubCardHtml) html += window.rvHubCardHtml(hub.reviews);   // Fase AK: menggantikan "Penilaian sesi (30 hari)"
+    else if (hub.feedback && hub.feedback.count) {
       html += '<div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Penilaian sesi (30 hari)</p><span class="num" style="font-weight:800">' + h(String(hub.feedback.avg).replace('.', ',')) + ' / 5 · ' + hub.feedback.count + '</span></div>' +
         hub.feedback.recent.map(r => '<div class="row-between" style="min-height:44px;gap:8px"><span style="min-width:0"><span class="truncate" style="display:block">' + h(r.name) + '</span>' + (r.komentar ? '<span class="li-sub truncate" style="display:block">' + h(r.komentar) + '</span>' : '') + '</span><span class="num" aria-label="' + r.bintang + ' bintang">' + starsText(r.bintang) + '</span></div>').join('') + '</div>';
     }
@@ -66,7 +67,7 @@
     return html + '</div>';
   }
   function loadHub() {
-    const draw = function () { const w = $('hub-wrap'); if (w && window._hub) w.innerHTML = hubHtml(window._hub); };
+    const draw = function () { const w = $('hub-wrap'); if (w && window._hub) w.innerHTML = hubHtml(window._hub); if (window.rvHubDot) window.rvHubDot(window._hub); };
     draw();
     if (window._hub && Date.now() - (window._hubAt || 0) < 60000) return;
     adminCall('getCoachHub').then(function (hub) { window._hub = hub; window._hubAt = Date.now(); draw(); }).catch(function () {});

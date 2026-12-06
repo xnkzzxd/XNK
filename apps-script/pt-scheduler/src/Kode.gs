@@ -538,6 +538,7 @@ function getAppSettings(token) {
     notifEmailReminders: _notifEmailMode_(),   // T-2254: off | on | auto
     clientGuideEnabled: _guideEnabled_(),
     feedbackEnabled: _feedbackEnabled_(),
+    coachRatingPublic: _coachRatingOn_(),   // Fase AK
     shareEnabled: _shareEnabled_(),
     posterEnabled: _posterEnabled_(),   // Fase AG
     warmEnabled: _warmEnabled_(),
@@ -607,6 +608,7 @@ function updateAppSettingsImpl_(token, payload) {
     if (payload.warmEnabled) _installWarmTrigger_(); else _removeWarmTrigger_();
   }
   if (Object.prototype.hasOwnProperty.call(payload, 'feedbackEnabled')) setOrDelete('FEEDBACK_ENABLED', payload.feedbackEnabled ? '' : 'false');
+  if (Object.prototype.hasOwnProperty.call(payload, 'coachRatingPublic')) setOrDelete('COACH_RATING_PUBLIC', payload.coachRatingPublic ? '' : 'false');   // Fase AK
   if (Object.prototype.hasOwnProperty.call(payload, 'nutritionEnabled')) setOrDelete('NUTRITION_ENABLED', payload.nutritionEnabled ? '' : 'false');
   if (Object.prototype.hasOwnProperty.call(payload, 'clientLockEnabled')) setOrDelete('CLIENT_LOCK_ENABLED', payload.clientLockEnabled ? 'true' : 'false');   // Fase AH: pilihan eksplisit menang atas LOCK_DEFAULT_ON
   if (Object.prototype.hasOwnProperty.call(payload, 'businessHours')) {
@@ -1145,7 +1147,8 @@ function _publicCoach_(c) {
 
 /** Publik: hanya coach aktif dan hanya field whitelist (CP-5). */
 function getCoaches() {
-  return _sharedCached_('coaches', function() { return _activeCoaches_().map(_publicCoach_); });
+  // Fase AK: ringkasan rating per coach ikut (angka + komentar berizin, nama samar), kecuali COACH_RATING_PUBLIC = 'false'.
+  return _sharedCached_('coaches', function() { return _activeCoaches_().map(function(c) { return _coachWithRating_(_publicCoach_(c)); }); });
 }
 
 /** Murni: validasi + bersihkan data profil coach. Melempar kalimat Indonesia yang diakhiri titik. */
@@ -5338,13 +5341,22 @@ function _revenueSummary_(month, year) {
  */
 function getLandingStats() {
   try {
-    const rows = _readEvaluasiRows_();
+    // Fase AK: form lama boleh gagal dibuka (tanpa akses / Library); angka lain tetap jalan.
+    let rows = [];
+    try { rows = _readEvaluasiRows_(); } catch (e) { Logger.log('Form evaluasi tidak terbaca: ' + e); }
     let sum = 0, count = 0;
     rows.forEach(function(row) {
       const avg = _avgRatingRow_(row);
       if (avg !== null) { sum += avg; count++; }
     });
-    const avgRating = count > 0 ? (sum / count) : 0;
+    let avgRating = count > 0 ? (sum / count) : 0;
+    // Fase AK: angka hero landing = rating gabungan coach "Ini saya" (aplikasi + form lama), minimal COACH_RATING_MIN ulasan.
+    if (_coachRatingOn_()) {
+      const self = _selfCoach_();
+      const rt = self ? _coachRatingOf_(self.id) : null;
+      count = rt && rt.avg != null ? rt.count : 0;
+      avgRating = count > 0 ? rt.avg : 0;
+    }
 
     const memberSheet = _getMemberDataSheet_();
     const totalClients = Math.max(0, memberSheet.getLastRow() - 1);
@@ -6587,6 +6599,7 @@ function _coachHub_(now, tr) {
     today: today, stats: stats, targets: targets,
     care: _tp_(tr, 'hub.care', function() { return _careList_(now); }),
     feedback: _tp_(tr, 'hub.feedback', function() { return _feedbackSummary_(now.getTime()); }),
+    reviews: _tp_(tr, 'hub.reviews', function() { try { return _rvHub_(scopeC || (self ? self.id : '')); } catch (e) { return null; } }),   // Fase AK: kartu + tab Ulasan
     workouts: _tp_(tr, 'hub.workouts', _workoutHubList_),
     nutrition: _tp_(tr, 'hub.nutrition', _nutHubList_),
     programAuto: _tp_(tr, 'hub.programAuto', _pgHubList_),
@@ -8303,10 +8316,10 @@ function _evalSheet_() { const s = getOrCreateSheet_('PackageEvaluations', EVAL_
 
 /** Murni: baris penilaian → objek. */
 function _ratingFromRow_(r) {
-  return { id: String(r[0]), scheduleId: String(r[1]), memberId: String(r[2]).trim(), tanggal: _isoDateCell_(r[3]), bintang: Number(r[4]) || 0, komentar: String(r[5] || ''), izin: String(r[6] || '') === 'ya', dibuat: String(r[7] || '') };
+  return { id: String(r[0]), scheduleId: String(r[1]), memberId: String(r[2]).trim(), tanggal: _isoDateCell_(r[3]), bintang: Number(r[4]) || 0, komentar: String(r[5] || ''), izin: String(r[6] || '') === 'ya', dibuat: String(r[7] || ''), hidden: String(r[8] || '') === 'ya' };
 }
 function _evalFromRow_(r) {
-  const o = { id: String(r[0]), memberId: String(r[1]).trim(), paket: String(r[2] || ''), tanggal: _isoDateCell_(r[3]), komentar: String(r[9] || ''), izin: String(r[10] || '') === 'ya', dibuat: String(r[11] || '') };
+  const o = { id: String(r[0]), memberId: String(r[1]).trim(), paket: String(r[2] || ''), tanggal: _isoDateCell_(r[3]), komentar: String(r[9] || ''), izin: String(r[10] || '') === 'ya', dibuat: String(r[11] || ''), hidden: String(r[12] || '') === 'ya' };
   EVAL_ASPECTS.forEach(function(a, i) { o[a[0]] = Number(r[4 + i]) || 0; });
   return o;
 }
@@ -8366,6 +8379,8 @@ function rateSession(memberToken, scheduleId, stars, comment, consent) {
     lock.releaseLock();
   }
   // Hanya nama depan dan bintang; komentar tidak pernah ke Telegram.
+  _bustShared_();   // Fase AK: rating coach di profil ikut berubah
+  _rvPush_('sesi-' + sched.id, row[1], n);
   if (n <= 3) {
     try { kirimNotifTelegram_('⚠️ <b>PENILAIAN SESI RENDAH</b>\n\n👤 ' + escapeHtmlTelegram(String(row[1] || '').trim().split(/\s+/)[0]) + ' memberi ' + n + ' dari 5 bintang. Lihat di halaman klien.'); } catch (e) { Logger.log('Notif penilaian gagal: ' + e); }
   }
@@ -8436,6 +8451,8 @@ function submitMyPackageEval(memberToken, data) {
     lock.releaseLock();
   }
   const avg = Math.round(vals.reduce(function(s, v) { return s + v; }, 0) / vals.length * 10) / 10;
+  _bustShared_();   // Fase AK
+  _rvPush_('paket-' + memberId + '-' + _todayWib_(), row[1], avg);
   try { kirimNotifTelegram_('⭐ <b>EVALUASI PAKET</b>\n\n👤 ' + escapeHtmlTelegram(String(row[1] || '').trim().split(/\s+/)[0]) + ' · rata-rata ' + String(avg).replace('.', ',') + ' dari 5. Lihat di halaman klien.'); } catch (e) { Logger.log('Notif evaluasi gagal: ' + e); }
   return _bumpAfter_(memberId, { status: 'success' });
 }
@@ -8691,15 +8708,19 @@ function _careList_(now) {
 function _coachProfilePage_(coachId) {
   const picked = coachId ? _activeCoaches_().find(function(c) { return c.id === String(coachId); }) : null;
   const self = picked || _selfCoach_();
-  return {
+  // Fase AK: rating dan "Kata klien" milik coach ini sendiri (aplikasi; profil pemilik juga form lama). Saklar mati = seperti dulu.
+  const rt = _coachRatingOn_() && self ? _coachRatingOf_(self.id) : null;
+  const out = {
     coach: self ? _publicCoach_(self) : null,
     solo: _activeCoaches_().length === 1,
     status: getCoachStatus(self ? self.id : ''),
-    testimonials: getPublicTestimonials().slice(0, 3),
+    testimonials: rt ? rt.recent.slice(0, 3).map(function(t) { return { name: t.name, rating: t.stars, text: t.text, sessionsCompleted: '' }; }) : getPublicTestimonials().slice(0, 3),
     // Angka total (bukan data klien) dari cache bersama: getLandingStats membaca seluruh sheet Schedules tiap kali.
-    stats: (function() { const st = _sharedCached_('landingStats', getLandingStats) || {}; return { clients: st.totalClients || 0, sessions: st.completedSessions || 0, rating: st.avgRating }; })(),
+    stats: (function() { const st = _sharedCached_('landingStats', getLandingStats) || {}; return { clients: st.totalClients || 0, sessions: st.completedSessions || 0, rating: rt ? rt.avg : st.avgRating }; })(),
     rescheduleCutoffHours: _rescheduleCutoff_()
   };
+  if (rt) out.rating = rt;
+  return out;
 }
 
 /** Klien: halaman profil coach. */
@@ -8711,7 +8732,10 @@ function getMyCoach(memberToken, coachId) {
 /** Admin: persis isi yang dilihat klien ("Lihat seperti klien"). */
 function previewCoachProfile(token) {
   requireAdmin_(token);
-  return _coachProfilePage_();
+  const p = _coachProfilePage_();
+  // Fase AK: hanya pratinjau pemilik membawa komentar yang disembunyikan (untuk "Tampilkan lagi").
+  if (p.rating && p.coach) p.rating = Object.assign({}, p.rating, { hidden: _rvHiddenFor_(p.coach.id) });
+  return p;
 }
 
 

@@ -17,6 +17,8 @@
 // through its own moveExport (src/Pindah.gs) and replaces the tenant in one transaction, then checks every sheet. The
 // coach's exec URL and MOVE_SECRET live only in Vault (secret xnk_move_<tenant> = {"exec": "...", "secret": "..."}).
 // The answer holds only counts and checksum results. A tenant marked live (prop XNK_LIVE=true) is never replaced.
+// Every copy is a rehearsal (prop XNK_REHEARSAL=true: no push, email only to the coach's NOTIF_EMAIL) unless the
+// cutover sends {"live": true} (T-3127).
 // Way back (T-3126): POST .../xnk-engine/<tenant>/_export {secret, req} answers the store in moveExport's shape for the
 // old project's nightly runPushBack; MOVE_SECRET guard, live coaches only.
 // Tenants named demo* are seeded with the demo sample data on first use (never where Vault holds xnk_no_demo, i.e.
@@ -155,7 +157,7 @@ async function tickAllRoute(req: Request) {
 
 async function importRoute(req: Request, tenant: string) {
   if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
-  let opts: { replace?: boolean } = {};
+  let opts: { replace?: boolean; live?: boolean } = {};
   try { opts = JSON.parse((await req.text()) || '{}'); } catch { opts = {}; }
   try {
     const cfg = (await vaultMany(['xnk_move_' + tenant]))['xnk_move_' + tenant];
@@ -176,6 +178,9 @@ async function importRoute(req: Request, tenant: string) {
     };
     const t0 = performance.now();
     const data = await W.move.pull(call);
+    // T-3127: every copy starts as a rehearsal (no push, email only to the coach) until the cutover asks {"live": true}.
+    if (opts.live !== true) data.props.XNK_REHEARSAL = 'true';
+    else delete data.props.XNK_REHEARSAL;
     const t1 = performance.now();
     await W.move.load(store, tenant, data);
     const v = await W.move.verify(store, tenant, data);

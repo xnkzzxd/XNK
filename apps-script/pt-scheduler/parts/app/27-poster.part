@@ -10,9 +10,9 @@
   const poBrand = function () { return window.brandName ? window.brandName() : 'XNK'; };
   const PO_W = 1080, PO_M = 72, PO_PREF = 'xnk_poster_prefs';
   const PO_SIZES = { story: 1920, portrait: 1350 };
-  const PO_TYPES = ['promo', 'slot', 'profil', 'testi', 'hasil', 'kisah', 'xnk'];
-  const PO_NAME = { promo: 'Promo paket', slot: 'Slot minggu ini', profil: 'Profil coach', testi: 'Testimoni', hasil: 'Hasil coaching', kisah: 'Kisah klien', xnk: '' };
-  const PO_ICON = { promo: 'tag', slot: 'calendar-clock', profil: 'id-card', testi: 'quote', hasil: 'trophy', kisah: 'trending-up', xnk: 'rocket' };
+  const PO_TYPES = ['promo', 'slot', 'profil', 'testi', 'rating', 'hasil', 'kisah', 'xnk'];   // Fase AK: rating
+  const PO_NAME = { promo: 'Promo paket', slot: 'Slot minggu ini', profil: 'Profil coach', testi: 'Testimoni', rating: 'Rating klien', hasil: 'Hasil coaching', kisah: 'Kisah klien', xnk: '' };
+  const PO_ICON = { promo: 'tag', slot: 'calendar-clock', profil: 'id-card', testi: 'quote', rating: 'star', hasil: 'trophy', kisah: 'trending-up', xnk: 'rocket' };
   const PO_TOOLS = [['jenis', 'Jenis', 'layers'], ['isi', 'Isi', 'list-checks'], ['teks', 'Teks', 'type'], ['gaya', 'Gaya', 'palette'], ['ukuran', 'Ukuran', 'ratio']];
   const PO_STATS = [['sessions', 'Sesi selesai'], ['clients', 'Klien dilatih'], ['rating', 'Rating'], ['prs', 'Rekor baru'], ['kg', 'Berat turun'], ['cm', 'Pinggang turun'], ['total', 'Total klien']];
   const PO_PERIODS = [['bulan', 'Bulan ini'], ['bulanLalu', 'Bulan lalu'], ['3bulan', '3 bulan'], ['semua', 'Semua']];
@@ -181,6 +181,7 @@
       slot: { head: 'Slot kosong minggu ini', sub: slotRange(), cta: 'Amankan jadwalmu' },
       profil: { head: c.name || '', sub: c.headline || c.specialty || 'Personal trainer', cta: 'Chat untuk jadwal latihan' },
       testi: { head: 'Kata klien', sub: '', cta: 'Mulai latihanmu' },
+      rating: { head: 'Rating klien', sub: 'Dari penilaian sesi dan evaluasi paket ' + coachName(), cta: 'Booking sekarang' },
       hasil: { head: 'Hasil coaching ' + coachName(), sub: '', cta: 'Giliranmu berikutnya' },
       kisah: { head: st.berat && st.berat.change < 0 ? 'Turun ' + pnum(-st.berat.change) + ' kg' : st.lift ? 'Lebih kuat ' + Math.round((st.lift.to - st.lift.from) / Math.max(1, st.lift.from) * 100) + '%' : 'Perjalanan ' + (st.first || ''), sub: '', cta: 'Mulai perjalananmu' },
       xnk: { head: 'Aplikasi untuk personal trainer', sub: 'Booking, jadwal, latihan, gizi, dan progres klien dalam satu tempat.', cta: x.url ? 'Daftar di ' + String(x.url).replace(/^https?:\/\//, '') : '' }
@@ -424,6 +425,38 @@
         sub: txt('testi', 'sub') || ('Klien ' + coachName()), pairs: [['Cerita', t.text, 'quote']]
       });
     },
+    // Fase AK: rata-rata bintang, sebaran 5→1, dan satu komentar yang diizinkan klien (nama samar dari server).
+    rating: function (ctx, b, c, s) {
+      const r = po.data && po.data.rating;
+      if (!r || r.avg == null || !r.dist) { muted(ctx, c, () => T(ctx, 'Belum cukup ulasan (minimal ' + ((r && r.min) || 3) + ')', b.x, b.y + 40 * s, 30 * s, 500, 1)); return b.y + 60 * s; }
+      let y = heroBlock(ctx, b, c, s, { label: txt('rating', 'head'), status: r.count + ' ulasan', title: '★ ' + pnum(r.avg), sub: txt('rating', 'sub'), maxLines: 1 }) + 28 * s;
+      const pad = 36 * s, rh = 56 * s, boxH = 5 * rh + 2 * pad;
+      if (y + boxH <= b.y + b.h) {
+        card(ctx, b.x, y, b.w, boxH, 28 * s, c, false);
+        const lw = 96 * s, nw = 72 * s, bx = b.x + pad + lw, bw = b.w - 2 * pad - lw - nw, bh = 14 * s;
+        r.dist.forEach(function (n, i) {
+          const mid = y + pad + i * rh + rh / 2;
+          ctx.fillStyle = c.ink; T(ctx, (5 - i) + ' ★', b.x + pad, mid + 10 * s, 28 * s, 700, 1);
+          ctx.save(); ctx.fillStyle = c.line; kit().rrect(ctx, bx, mid - bh / 2, bw, bh, bh / 2); ctx.fill();
+          const fw = r.count ? Math.max(n ? bh : 0, bw * n / r.count) : 0;
+          if (fw) { ctx.fillStyle = c.ink; kit().rrect(ctx, bx, mid - bh / 2, fw, bh, bh / 2); ctx.fill(); }
+          ctx.restore(); ctx.fillStyle = c.ink;
+          muted(ctx, c, () => T(ctx, String(n), b.x + b.w - pad, mid + 10 * s, 26 * s, 600, 1, 'right'));
+        });
+        y += boxH + 20 * s;
+      }
+      const q = (r.recent || [])[0];
+      if (q) {
+        const l = wrap(ctx, '“' + q.text + '”', b.w - 72 * s, 30 * s, 600, 4), ch = (96 + l.length * 42) * s;
+        if (y + ch <= b.y + b.h + 2) {
+          card(ctx, b.x, y, b.w, ch, 28 * s, c, false);
+          eyebrow(ctx, q.name + '  ' + '★'.repeat(Math.max(1, Math.min(5, q.stars || 5))), b.x + 36 * s, y + 52 * s, 22 * s, c.muted, 'left', b.w - 72 * s);
+          lines(ctx, l, b.x + 36 * s, y + 98 * s, 30 * s, 42 * s, 600, 1);
+          y += ch + 20 * s;
+        }
+      }
+      return y - 20 * s;
+    },
     hasil: function (ctx, b, c, s) {
       const r = curResults(), on = pickedStats();
       const firstV = r && on.length ? statVal(r, on[0]) : null;
@@ -536,6 +569,7 @@
       return out + noteP('Hanya nama depan dan angka. Pakai foto hanya bila klien setuju; foto tidak diunggah.');
     }
     if (t === 'xnk') return noteP('Harga dari daftar paket resmi. QR menuju halaman daftar.');
+    if (t === 'rating') return noteP(d.rating && d.rating.avg != null ? 'Rata-rata ' + h(pnum(d.rating.avg)) + ' dari ' + d.rating.count + ' ulasan. Komentar hanya yang diizinkan klien, nama disamarkan.' : 'Rating tampil sesudah minimal ' + ((d.rating && d.rating.min) || 3) + ' ulasan dari klien.');
     return '';
   }
   function paneTeks() {
