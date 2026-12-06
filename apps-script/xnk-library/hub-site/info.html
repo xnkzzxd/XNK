@@ -100,6 +100,21 @@
   .more { justify-self: start; margin-top: -.4rem; min-height: 2.75rem; padding: 0 .1rem; border: 0; background: none; color: var(--fg); font: inherit; font-weight: 650;
     text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
   .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+  .rt { display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center; }
+  .rt-big { display: flex; flex-direction: column; align-items: center; gap: .1rem; min-width: 5.5rem; }
+  .rt-big b { font-size: 2.2rem; line-height: 1; font-weight: 800; }
+  .rt-big .mut { font-size: .8rem; text-align: center; }
+  .rt-st { letter-spacing: 1px; font-size: .9rem; white-space: nowrap; }
+  .rt-bars { display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
+  .rt-row { display: grid; grid-template-columns: 2.4rem 1fr 1.8rem; gap: .5rem; align-items: center; font-size: .85rem; }
+  .rt-row .mut { text-align: right; }
+  .rt-bar { display: block; height: .5rem; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .rt-bar i { display: block; height: 100%; background: var(--fg); border-radius: inherit; }
+  .rt-q { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+  .rt-q li { background: var(--soft); border-radius: var(--r); padding: .8rem .9rem; display: grid; gap: .3rem; }
+  .rt-q p { margin: 0; overflow-wrap: anywhere; }
+  .rt-q .mut { font-size: .85rem; }
+  @media (max-width: 22rem) { .rt { grid-template-columns: 1fr; } .rt-big { flex-direction: row; gap: .5rem; justify-content: flex-start; } }
   .chips li { font-size: .86rem; padding: .3rem .7rem; border-radius: 999px; background: var(--soft); overflow-wrap: anywhere; }
   .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .8rem; margin: 0; }
   .kv div { min-width: 0; }
@@ -289,7 +304,7 @@
     $(id).querySelector('button').addEventListener('click', again);
   }
   // Angka singkat di pita atas (pengalaman, harga per sesi, jam kosong); urutan tetap walau data datang tidak berurutan.
-  var FACT_ORDER = ['exp', 'per', 'jam'];
+  var FACT_ORDER = ['rt', 'exp', 'per', 'jam'];
   function fact(key, big, small) {
     var ul = $('facts'), li = ul.querySelector('[data-k="' + key + '"]');
     if (!li) {
@@ -318,6 +333,21 @@
     if (nav) nav.hidden = false;
   }
 
+  // Fase AK: rating klien per coach dari getCoaches (angka + sebaran bintang + sampai 3 komentar berizin).
+  function num1(v) { return String(v).replace('.', ','); }
+  function stars(n) { var k = Math.max(0, Math.min(5, Math.round(Number(n) || 0))); return new Array(k + 1).join('\u2605') + new Array(6 - k).join('\u2606'); }
+  function ratingHtml(rt) {
+    if (!rt) return '';
+    var html = '';
+    if (rt.avg != null && rt.dist && rt.count) {
+      html += '<div class="rt"><div class="rt-big"><b>' + esc(num1(rt.avg)) + '</b><span class="rt-st" aria-label="' + esc(num1(rt.avg)) + ' dari 5 bintang">' + stars(rt.avg) + '</span><span class="mut">' + rt.count + ' ulasan klien</span></div>' +
+        '<div class="rt-bars">' + rt.dist.map(function (n, i) { return '<div class="rt-row"><span>' + (5 - i) + ' \u2605</span><span class="rt-bar"><i style="width:' + Math.round(n / rt.count * 100) + '%"></i></span><span class="mut">' + n + '</span></div>'; }).join('') + '</div></div>';
+    }
+    var q = Array.isArray(rt.recent) ? rt.recent.slice(0, 3) : [];
+    if (q.length) html += '<ul class="rt-q" aria-label="Kata klien">' + q.map(function (t) { return '<li><span class="rt-st" aria-label="' + (Number(t.stars) || 5) + ' dari 5">' + stars(t.stars) + '</span><p>\u201c' + esc(t.text) + '\u201d</p><span class="mut">' + esc(t.name) + '</span></li>'; }).join('') + '</ul>';
+    return html;
+  }
+
   function coaches() {
     call('getCoaches').then(function (cs) {
       cs = Array.isArray(cs) ? cs : [];
@@ -325,6 +355,8 @@
       var first = cs[0];
       if (first.headline) $('lead').textContent = first.headline;
       if (first.experience) fact('exp', first.experience, 'pengalaman');
+      // Fase AK: rating klien (angka tampil sesudah minimal ulasan; komentar hanya yang diizinkan klien, nama samar).
+      if (cs.length === 1 && first.rating && first.rating.avg != null) fact('rt', '\u2605 ' + num1(first.rating.avg), first.rating.count + ' ulasan');
       placeFallback(String(first.location || '').trim());
       var wa = cs.map(function (c) { return String(c.phone || '').replace(/\D/g, ''); }).filter(function (p) { return p.length >= 10 && p.length <= 15; })[0];
       if (wa) {
@@ -344,7 +376,7 @@
         if (c.experience) kv.push(['Pengalaman', esc(c.experience)]);
         if (cert.length) kv.push(['Sertifikasi', cert.length > 1 ? '<ul>' + cert.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : esc(cert[0])]);
         if (ach.length) kv.push(['Prestasi', ach.length > 1 ? '<ul>' + ach.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : esc(ach[0])]);
-        return '<article class="coach"><div class="coach-top">' + ph + '<div style="min-width:0"><h3>' + esc(c.name) + '</h3>' + (c.headline ? '<p class="sub">' + esc(c.headline) + '</p>' : '') + '</div></div>' +
+        return '<article class="coach"><div class="coach-top">' + ph + '<div style="min-width:0"><h3>' + esc(c.name) + '</h3>' + (c.headline ? '<p class="sub">' + esc(c.headline) + '</p>' : '') + '</div></div>' + ratingHtml(c.rating) +
           (c.bio ? '<p class="bio" id="bio-' + n + '">' + esc(c.bio) + '</p><button type="button" class="more" aria-controls="bio-' + n + '" aria-expanded="false" hidden>Baca selengkapnya</button>' : '') +
           (spec.length ? '<ul class="chips" aria-label="Keahlian">' + spec.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' : '') +
           (kv.length ? '<dl class="kv">' + kv.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl>' : '') +

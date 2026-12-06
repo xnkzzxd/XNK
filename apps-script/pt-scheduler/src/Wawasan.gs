@@ -418,7 +418,7 @@ function _coachTodoCalc_(ctx) {
   const idle = live && !ctx.hasUpcoming && (days != null ? days >= ctx.inactiveDays : (Number(ctx.joinedDays) || 0) >= ctx.inactiveDays);
   if (idle) add({ kind: 'inaktif', title: days != null ? days + ' hari tidak latihan' : 'Belum pernah latihan', sub: 'Ajak latihan lagi', act: 'WA' });
   else if (live && !ctx.hasUpcoming) add({ kind: 'booking', title: 'Belum ada jadwal berikutnya', act: 'Booking' });
-  if (ctx.lowRating) add({ kind: 'rating', title: 'Rating rendah', sub: COACH_TODO.lowRatingDays + ' hari terakhir', act: 'Lihat' });
+  if (ctx.lowRating) add({ kind: 'rating', title: 'Rating rendah (' + COACH_TODO.lowRatingDays + ' hari terakhir)', sub: 'Tanyakan pengalaman sesi terakhir', act: 'Lihat' });   // Fase AK
   if (ctx.nutrition && ctx.nutrition.stale) add({ kind: 'timbang', title: 'Minta timbang ulang', sub: 'Berat terakhir lebih dari 4 minggu', act: 'WA' });
   if (live && rem > 0 && !ctx.hasProgram) add({ kind: 'program', title: 'Belum ada program latihan', act: 'Buat' });
   if (live && rem > 0 && !ctx.snoozed && (Number(ctx.joinedDays) || 0) >= COACH_TODO.careAfterDays) {

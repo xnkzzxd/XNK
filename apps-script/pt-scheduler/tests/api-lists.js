@@ -14,6 +14,7 @@
 const PUBLIC = [
   'doGet', 'doPost', 'include', 'adminLogin', 'memberLoginByPhone', 'memberLoginByKey', 'registerNewClient', 'getPublicSchedules',
   'getPriceList', 'getPriceListPublic', 'getCoaches', 'getLandingStats', 'getPublicTestimonials', 'getPublicAvailability', 'getBusinessHours', 'getOpenSlots', 'getCoachStatus', 'getPortalBootstrap', 'pushRelayPull', 'pushRelayAck', 'getServerInfo', 'hubStatus', 'hubExport', 'moveExport', 'hubPushKey', 'hubSiteUrl', 'hubReadonly', 'hubPlan',
+  'getCoachReviews',   // Fase AK: komentar berizin satu coach (publik, nama samar)
   'sanitizeValue', 'escapeHtmlTelegram',
 ];
 const ADMIN = [
@@ -34,6 +35,7 @@ const ADMIN = [
   'getRenewalRequests', 'decideRenewal',
   'setClientHold', 'endClientHold', 'deleteClientHold', 'decideHoldRequest',
   'saveExerciseNote', 'deleteWorkoutEntries', 'getWorkoutExerciseHistory', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback', 'getMemberReport', 'getPosterData', 'getPosterResults', 'getPosterStory',
+  'getRatingReport', 'markReviewsSeen', 'setReviewHidden',   // Fase AK
   'getMemberProgress', 'saveMemberMeasurement', 'deleteMemberMeasurement', 'getMemberProgressPhoto', 'getMemberShareData',
   'getPriceListAdmin', 'savePackage', 'setPackageActive', 'deletePackage', 'reorderPackages', 'getClassGroups',
   'setCoachPin', 'setMemberCoach', 'assignClientsToCoach',
@@ -77,7 +79,7 @@ const WRITE = [
   'updateAppSettings', 'addTask', 'updateTask', 'deleteTask', 'deleteTaskGroup', 'saveTaskTemplate', 'deleteTaskTemplate',
   'setMemberMealReminder', 'setMemberLocks', 'applyPackageLocks', 'setMemberReminderPrefs', 'decideRenewal', 'saveMemberMeasurement', 'deleteMemberMeasurement',
   'setClientHold', 'endClientHold', 'deleteClientHold', 'decideHoldRequest',
-  'saveExerciseNote', 'deleteWorkoutEntries', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback',
+  'saveExerciseNote', 'deleteWorkoutEntries', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback', 'setReviewHidden',
   'savePackage', 'setPackageActive', 'deletePackage', 'reorderPackages',
   'syncFinanceTransactions', 'saveBillAdjust', 'savePayment', 'saveExpense', 'saveFinanceCategory', 'deleteFinanceCategory',
   'archiveFinanceItem', 'restoreFinanceItem', 'saveCoachShare', 'uploadFinanceProof',
@@ -110,6 +112,7 @@ const READ_OK = [
   'getMyAssessment', 'getMyProgress', 'markBadgesSeen', 'getMyRenewal', 'getMyProgressPhoto', 'getMyShareData',
   'getMyClassGroup', 'getMyBills', 'markGuideSeen', 'markNotifSeen', 'getWorkoutExerciseHistory', 'getMyReport', 'getMemberReport',
   'getPosterData', 'getPosterResults', 'getPosterStory',
+  'getCoachReviews', 'getRatingReport', 'markReviewsSeen',   // Fase AK
 ];
 
 module.exports = { WRITE, READ_OK, PUBLIC, ADMIN, MEMBER, OWNER, TRIGGER, NOT_API, PUBLIC_API, API_FUNCTIONS };

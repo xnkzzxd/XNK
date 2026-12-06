@@ -62,12 +62,12 @@ const check = (ok, msg) => { console.log((ok ? '  ✓ ' : '  ✗ ') + msg); if (
     if (OUT) { fs.mkdirSync(OUT, { recursive: true }); await page.screenshot({ path: path.join(OUT, 'editor-' + vp.name + '.png') }); }
     if (vp.name === 'phone') {
       const types = await page.evaluate(() => window.posterCheck.types());
-      check(types.includes('xnk') && types.length === 7, 'owner on xnk.my.id: 7 types including XNK Coach (' + types.join(', ') + ')');
+      check(types.includes('xnk') && types.includes('rating') && types.length === 8, 'owner on xnk.my.id: 8 types including XNK Coach and Rating (' + types.join(', ') + ')');
       check(await page.evaluate(() => window.posterCheck.brand()) === 'XNK', 'brand on xnk.my.id is XNK');
       // kisah klien: give the first client consent through the demo server, then load the story
       const sid = await page.evaluate(() => (window.members[0] || {}).id);
       await page.evaluate(async id => { window.posterCheck.setStory({ first: 'Sari', weeks: 12, sessions: 24, prs: 5, berat: { from: 72, to: 67.4, change: -4.6 }, pinggang: { from: 84, to: 78, change: -6 }, lift: { gerakan: 'Leg Press (Machine)', from: 60, to: 95 } }); }, sid);
-      await page.evaluate(() => { const d = window.posterCheck.data(); d.testimonials = [{ name: 'Sari W.', stars: 5, text: 'Latihannya terarah dan coach selalu menjelaskan alasan tiap gerakan. Dalam tiga bulan berat turun dan punggung tidak pegal lagi.', date: '2026-11-20' }]; });
+      await page.evaluate(() => { const d = window.posterCheck.data(); d.testimonials = [{ name: 'Sari W.', stars: 5, text: 'Latihannya terarah dan coach selalu menjelaskan alasan tiap gerakan. Dalam tiga bulan berat turun dan punggung tidak pegal lagi.', date: '2026-11-20' }]; d.rating = { count: 23, min: 3, avg: 4.8, dist: [19, 3, 1, 0, 0], aspects: null, recent: [{ key: 'sesi:1', name: 'Sari W.', stars: 5, text: 'Latihannya terarah dan coach selalu menjelaskan alasan tiap gerakan. Dalam tiga bulan berat turun dan punggung tidak pegal lagi.', date: '2026-11-20', src: 'sesi' }] }; });
       for (const type of types) for (const size of ['story', 'portrait']) for (const style of ['gelap', 'terang']) {
         const r = await page.evaluate(a => window.posterCheck.draw(a[0], a[1], a[2]), [type, size, style]);
         const H = size === 'story' ? 1920 : 1350;

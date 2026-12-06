@@ -997,6 +997,66 @@ async function contrastReport(page) {
     await pub.context.close();
   })().catch(sectionCrash);
 
+  // ── Fase AK: rating klien di profil coach, lembar semua ulasan, sembunyikan, tab Ulasan ───────
+  console.log('Rating coach (profil, ulasan, tab Ulasan)');
+  await (async () => {
+    const env = richEnv();
+    const adminTok = env.adminToken(), memberTok = env.memberToken(KEY_A);
+    const day = n => new Date(Date.now() - n * 86400000).toISOString();
+    const texts = ['Latihannya terarah dan jelas.', 'Coach sabar menjelaskan.', '', 'Jadwalnya fleksibel.', 'Rahasia, jangan ditampilkan.'];
+    env.ss.seed('SessionRatings', [['ID', 'Schedule ID', 'Member ID', 'Tanggal', 'Bintang', 'Komentar', 'Izin Testimoni', 'Dibuat Pada']].concat(
+      [1, 2, 3, 4, 5].map((i, k) => ['RT-' + i, 'SCH-H' + i, 'PT-A', day(i * 3).slice(0, 10), [5, 5, 4, 5, 3][k], texts[k], k === 4 ? '' : 'ya', day(i * 3)])));
+    for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
+      const pub = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: memberTok }, { viewport: vp, wait: 2500 });
+      const page = pub.page;
+      await page.evaluate(() => window.navigate('public-coaches'));
+      await page.waitForTimeout(1800);
+      const txt = (await page.textContent('#coach-profile-page').catch(() => '')) || '';
+      check(txt.includes('Rating klien') && txt.includes('4,4') && txt.includes('5 ulasan'), label + ': coach profile shows ★ 4,4 · 5 ulasan and the Rating klien card');
+      check(!txt.includes('Rahasia'), label + ': an unconsented comment never shows on the profile');
+      check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), label + ': coach profile has no sideways scroll');
+      await page.click('#coach-profile-page .rv-hero-stat');
+      await page.waitForTimeout(1500);
+      const sh = (await page.textContent('#rv-body').catch(() => '')) || '';
+      check(await visible(page, '#sheet-reviews') && sh.includes('Latihannya terarah') && !sh.includes('Rahasia'), label + ': tapping ★ opens all reviews (consented only)');
+      check(await page.evaluate(() => { const b = document.getElementById('rv-body'); return b.scrollWidth <= b.clientWidth + 1; }), label + ': reviews sheet has no sideways scroll');
+      await page.evaluate(() => window.closeModal());
+      await page.waitForTimeout(400);
+      await idleCheck(page, 'rating ' + label + ' portal coach');
+      await animCheck(page, 'rating ' + label + ' portal coach');
+      noErrors(pub.errors);
+      await pub.context.close();
+
+      const adm = await openPage(browser, env, '/Index', [], { xnk_admin_token: adminTok }, { viewport: vp, wait: 2000 });
+      const ap = adm.page;
+      await ap.evaluate(() => window.navigate('coaches'));
+      await ap.waitForTimeout(1500);
+      check(await ap.evaluate(() => !!document.getElementById('coach-seg-ulasan')), label + ': coach hub has the Ulasan tab');
+      await ap.evaluate(() => window.coachTab('ulasan'));
+      await ap.waitForTimeout(2000);
+      const ul = (await ap.textContent('#ct-ulasan').catch(() => '')) || '';
+      check(ul.includes('Rahasia') && ul.includes('4,4'), label + ': the Ulasan report shows every review to the coach, unconsented too');
+      check(await ap.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), label + ': Ulasan tab has no sideways scroll');
+      await ap.evaluate(() => window.coachTab('klien'));
+      await ap.waitForTimeout(300);
+      await ap.evaluate(() => window.openCoachPreview());
+      await ap.waitForTimeout(1800);
+      const n0 = await ap.locator('#coach-preview-body .rv-hide-btn').count();
+      check(n0 >= 1, label + ': the preview offers "Sembunyikan" per comment (' + n0 + ')');
+      if (n0) {
+        await ap.locator('#coach-preview-body .rv-hide-btn').first().click();
+        await ap.waitForTimeout(2500);
+        const hid = env.sheet('SessionRatings').rows.filter(r => r[8] === 'ya').length;
+        check(hid === 1 && await ap.locator('#coach-preview-body .rv-hidden').count() === 1, label + ': hiding a comment saves it and moves it to "Disembunyikan"');
+        env.sheet('SessionRatings').rows.forEach((r, i) => { if (i) r[8] = ''; });
+        env.call('_bustShared_');
+      }
+      await ap.evaluate(() => window.closeModal());
+      noErrors(adm.errors);
+      await adm.context.close();
+    }
+  })().catch(sectionCrash);
+
   // ── T-2251: mode baca saja (langganan coach di hub) — pita tenang di panel dan portal ───────
   console.log('Mode baca saja (pita panel + portal)');
   await (async () => {

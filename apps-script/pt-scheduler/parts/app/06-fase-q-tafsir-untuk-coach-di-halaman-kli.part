@@ -728,8 +728,11 @@
     const solo = window.isSoloCoach();
     let html = '<div class="page-head"><div><h2 class="page-title">Coach</h2><p class="page-sub">' + (solo ? 'Profil dan jadwalmu' : window.coaches.length + ' coach aktif di tim') + '</p></div>' +
       '<button type="button" class="btn btn-primary" onclick="window.openAddCoachModal()">' + icon('plus') + (solo ? 'Tambah coach' : 'Coach baru') + '</button></div>';
-    const ctab = window.ui && window.ui.coachTab === 'coach' ? 'coach' : 'klien';
-    html += '<div class="seg" id="coach-seg" style="margin-bottom:16px;display:grid;grid-template-columns:1fr 1fr"><button type="button" class="' + (ctab === 'klien' ? 'active' : '') + '" onclick="window.coachTab(\'klien\')">Hari ini</button><button type="button" class="' + (ctab === 'coach' ? 'active' : '') + '" onclick="window.coachTab(\'coach\')">Profil</button></div>';
+    const ctab = window.ui && ['coach', 'ulasan'].indexOf(window.ui.coachTab) !== -1 ? window.ui.coachTab : 'klien';
+    // Fase AK: tab ketiga "Ulasan" (laporan rating coach), titik merah bila ada ulasan baru.
+    const dot = window._hub && window._hub.reviews && window._hub.reviews.unseen ? ' has-dot' : '';
+    html += '<div class="seg" id="coach-seg" style="margin-bottom:16px;display:grid;grid-template-columns:1fr 1fr 1fr"><button type="button" class="' + (ctab === 'klien' ? 'active' : '') + '" onclick="window.coachTab(\'klien\')">Hari ini</button><button type="button" class="' + (ctab === 'coach' ? 'active' : '') + '" onclick="window.coachTab(\'coach\')">Profil</button><button type="button" id="coach-seg-ulasan" class="' + (ctab === 'ulasan' ? 'active' : '') + dot + '" onclick="window.coachTab(\'ulasan\')">Ulasan</button></div>';
+    html += '<div id="ct-ulasan"' + (ctab === 'ulasan' ? '' : ' class="hide"') + '></div>';
     html += '<div id="ct-klien"' + (ctab === 'klien' ? '' : ' class="hide"') + '><div id="hub-wrap"></div></div><div id="ct-coach"' + (ctab === 'coach' ? '' : ' class="hide"') + '>';
     const unassigned = window.schedules.filter(function (s) { return !s.coachId && !isDone(s) && !isAvailable(s); }).length;
     if (unassigned && window.coaches.length) {
@@ -757,11 +760,13 @@
     html += '</div>';
     setHTML(el, html);
     loadHub();
+    if (ctab === 'ulasan' && window.rvReport) window.rvReport();
   }
   window.coachTab = function (k) {
     window.ui = window.ui || {}; window.ui.coachTab = k;
-    const a = $('ct-klien'), b = $('ct-coach'); if (a) a.classList.toggle('hide', k !== 'klien'); if (b) b.classList.toggle('hide', k !== 'coach');
-    const seg = $('coach-seg'); if (seg) Array.prototype.forEach.call(seg.children, function (btn, i) { btn.classList.toggle('active', (i === 0) === (k === 'klien')); });
+    ['klien', 'coach', 'ulasan'].forEach(function (t) { const x = $('ct-' + t); if (x) x.classList.toggle('hide', k !== t); });
+    const seg = $('coach-seg'); if (seg) Array.prototype.forEach.call(seg.children, function (btn, i) { btn.classList.toggle('active', ['klien', 'coach', 'ulasan'][i] === k); });
+    if (k === 'ulasan' && window.rvReport) window.rvReport();
   };
 
 

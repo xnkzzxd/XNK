@@ -27,6 +27,8 @@ const NO_MEMBER_DATA = [
   'deleteFinanceCategory', 'uploadFinanceProof', 'swapMyMenuItem', 'swapMyMenuMeal',
   // tanda badge sudah dirayakan: jawaban sudah lengkap, portal menambalnya sendiri
   'markBadgesSeen',
+  // Fase AK: rating coach ada di cache bersama (getCoaches, profil coach) dan Beranda Coach, bukan di data klien
+  'setReviewHidden', 'markReviewsSeen',
   // pengingat, trigger, perawatan pemilik
   'installReminderTrigger', 'runReminderTick', 'runWarmTick', 'sendReminderTest', 'sendTelegramTest', 'sendDailyReminderEmail', 'sendWeeklyReportEmail',
   'setupDailyTrigger', 'setupReminderTrigger', 'setupWeeklyReportTrigger', 'testDriveAccess', 'testNotif', 'migrateSplitMembersData',

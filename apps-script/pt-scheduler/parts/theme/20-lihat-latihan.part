@@ -87,4 +87,3 @@
 .wd-hmore { display: block; width: 100%; min-height: 48px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--fg); font: inherit; font-weight: 700; cursor: pointer; }
 @media (max-width: 380px) { .wd-hthumbs { display: none; } }
 @media (hover: hover) { .wd-hrow:hover, .wd-hmore:hover { background: color-mix(in srgb, var(--fg) 3%, transparent); } }
-</style>

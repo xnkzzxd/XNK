@@ -118,6 +118,9 @@ const COACH_FNS = {
   decideRenewal: ['rr', 'x'],
   // Beranda Coach (dihitung untuk coach ini saja).
   getCoachHub: [],
+  getRatingReport: ['x'],        // Fase AK: fungsinya sendiri memaksa coach yang login
+  markReviewsSeen: [],
+  setReviewHidden: ['x', 'x'],   // Fase AK: ulasan coach lain dijawab "Ulasan tidak ditemukan."
   // Keuangan: baris sudah dibatasi _finRead_ (_scopeFinRows_), jadi ID milik coach lain = "tidak ditemukan".
   archiveFinanceItem: ['x', 'x'],
   restoreFinanceItem: ['x', 'x'],

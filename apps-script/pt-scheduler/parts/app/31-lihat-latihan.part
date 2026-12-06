@@ -313,5 +313,3 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') panelVerCheck(false); });
   window.addEventListener('focus', function () { panelVerCheck(false); });
   window.addEventListener('pageshow', function () { panelVerCheck(false); });
-})();
-</script>
