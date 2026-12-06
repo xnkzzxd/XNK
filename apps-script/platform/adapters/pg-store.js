@@ -16,7 +16,7 @@ function createPgStore(sql, opts) {
   async function load(tenant, db) {
     const q = db || sql, m = M(tenant);
     stats.loads++;
-    const st = await q`select version, triggers, trigger_last from tenant_state where tenant_id = ${tenant}`;
+    const st = await q`select version, triggers, trigger_last, mail_sent from tenant_state where tenant_id = ${tenant}`;
     const version = st.length ? Number(st[0].version) : 0;
     if (version !== m.version) {
       const meta = await q`select sheet, version, n_rows from sheet_meta where tenant_id = ${tenant} order by created_at, sheet`;
@@ -54,7 +54,7 @@ function createPgStore(sql, opts) {
     });
     const sheets = {};
     m.order.forEach(n => { sheets[n] = m.sheets[n].rows; });   // shared, never mutated (google.js copies on write)
-    return { version, sheets, props: Object.assign({}, m.props), cache, triggers: m.triggers.slice(), triggerLast: st.length ? (st[0].trigger_last || {}) : {} };
+    return { version, sheets, props: Object.assign({}, m.props), cache, triggers: m.triggers.slice(), triggerLast: st.length ? (st[0].trigger_last || {}) : {}, mailSent: st.length ? (st[0].mail_sent || {}) : {} };
   }
 
   async function commitTx(tx, tenant, d, expectVersion) {
@@ -62,7 +62,13 @@ function createPgStore(sql, opts) {
     if (d.triggerLast && Object.keys(d.triggerLast).length) {   // when cron.js last ran a trigger; not data, no version bump
       await tx`update tenant_state set trigger_last = trigger_last || ${JSON.stringify(d.triggerLast)}::text::jsonb where tenant_id = ${tenant}`;
     }
-    if (d.onlyTriggerLast) return true;
+    if (d.mailSent) {   // emails sent today (engine.js quota); not data, no version bump
+      await tx`update tenant_state set mail_sent = case when mail_sent->>'day' = ${d.mailSent.day}
+                 then jsonb_build_object('day', ${d.mailSent.day}::text, 'n', coalesce((mail_sent->>'n')::int, 0) + ${d.mailSent.add}::int)
+                 else jsonb_build_object('day', ${d.mailSent.day}::text, 'n', ${d.mailSent.add}::int) end
+               where tenant_id = ${tenant}`;
+    }
+    if (d.metaOnly) return true;
     const st = await tx`select version from tenant_state where tenant_id = ${tenant} for update`;
     const version = Number(st[0].version);
     if (expectVersion != null && version !== expectVersion) { stats.conflicts++; return false; }

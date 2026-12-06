@@ -3,6 +3,12 @@
 ## 2026-12-06 · xnkcoach.id/xnk works now (owner's request), still on Apps Script
 - The same static panel as xnk.my.id is built for `xnkcoach.id/xnk/` (`tools/build-xnkcoach.js`: own manifest and service worker scoped to `/xnk/`, `/` redirects to `/xnk/`), talking to the same live Apps Script backend, so both addresses work on the same data. Workflow `xnkcoach.yml` builds after the backend deploy and pushes the files to branch `site-xnkcoach`; Cloudflare Pages (owner's account) publishes that branch with no build step. The Supabase move itself is unchanged; at the owner's cutover `xnkcoach.id/xnk` is repointed to the new engine and xnk.my.id redirects (T-3131, T-3133).
 
+## 2026-12-06 · T-3123 email through Resend, Telegram alerts as coach push
+- Email: sent through Resend after the save, counted per coach per day, the code's own reserve and quota counting unchanged (Design §3 "Email and alerts"). Waiting on the owner: a Resend account and its key saved as the Supabase function secret `RESEND_API_KEY` (never in chat or code); until then email is skipped quietly. Free Resend = 100 emails/day for the whole account.
+- Telegram → push: `_notifPushAlert_` (Push.gs) sends owner alerts as a coach push when `NOTIF_PUSH_ALERTS=true`; off on Apps Script.
+- Tests: `platform/tests/mail.test.js` (send after save, daily cap with the reserve, no provider, provider failure, Resend request), `pt-scheduler/tests/push.test.js` (alert as push, off by default).
+- Next: T-3124 measure every API call.
+
 ## 2026-12-06 · T-3122 Web Push sent by the new engine
 - `adapters/push.js` signs (VAPID) and encrypts (aes128gcm) pushes with Web Crypto; the engine sends after a request that queued one and on every cron tick, using the same outbox rules as the GitHub relay (Design §3 "Web Push"). `src` change: `pushRelayPull` / `pushRelayAck` split into a secret check + `_pushRelayPullImpl_` / `_pushRelayAckImpl_` (same behaviour on Apps Script).
 - Tests: `platform/tests/push.test.js` (a browser decrypts the message, the VAPID JWT verifies, status mapping, unknown hosts never called, coach alert planned → sent → acknowledged, hub key used only for the hub public key, a renewal request queues the alert).

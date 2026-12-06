@@ -85,7 +85,7 @@ if (process.env.XNK_PG_URL) {
     await store.drop('c1');
     await installAndTick(store);
     const v = (await store.load('c1')).version;
-    await store.commit('c1', { triggerLast: { x: 1 }, onlyTriggerLast: true }, null);
+    await store.commit('c1', { triggerLast: { x: 1 }, metaOnly: true }, null);
     const after = await store.load('c1');
     assert.equal(after.version, v);
     assert.equal(after.triggerLast.x, 1);
