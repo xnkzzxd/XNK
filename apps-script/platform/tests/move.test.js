@@ -18,6 +18,7 @@ function oldSystem() {
   const env = seededEnv();
   env.props.MOVE_SECRET = SECRET;
   env.props.PUSH_GH_TOKEN = 'gh-x';
+  env.props.MOVE_PUSHBACK_URL = 'https://x.supabase.co/functions/v1/xnk-engine/a';
   const D = require('vm').runInContext('Date', env.context);
   env.ss.seed('Tes', [['Nama', 'Tanggal', 'Angka', 'Ya'], ['a', new D('2026-12-01T03:04:05Z'), 1.5, true], ['', new D(NaN), 0, false], ['', '', '', '']]);
   ['runReminderTick', 'sendDailyReminderEmail', 'sendDailyReminderEmail'].forEach(h => env.triggers.push({ getHandlerFunction: () => h }));
@@ -44,7 +45,7 @@ test('pull → load → verify: every sheet, row and cell, the properties (minus
   assert.deepEqual(data.order, env.ss.sheets.map(s => s.name));
   env.ss.sheets.forEach(s => assert.equal(data.counts[s.name], s.getLastRow(), s.name));
   assert.equal(data.props.ADMIN_PIN, ADMIN_PIN);
-  ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_IDS', 'PUSH_GH_TOKEN', 'MOVE_SECRET'].forEach(k => assert.equal(k in data.props, false, k));
+  ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_IDS', 'PUSH_GH_TOKEN', 'MOVE_SECRET', 'MOVE_PUSHBACK_URL'].forEach(k => assert.equal(k in data.props, false, k));
   assert.deepEqual(data.triggers, [{ h: 'runReminderTick', every: 60 }, { h: 'sendDailyReminderEmail', every: 1440, at: 5 }, { h: 'sendDailyReminderEmail', every: 1440, at: 20 }]);
   const tes = data.sheets.Tes;
   assert.equal(tes[1][1] instanceof Date && tes[1][1].toISOString(), '2026-12-01T03:04:05.000Z');
@@ -102,6 +103,70 @@ test('every trigger the server code installs has a schedule in TRIGGER_SPECS', (
     while ((m = re.exec(src))) handlers.add(m[1]);
   });
   assert.ok(handlers.size >= 5);
-  handlers.forEach(h => assert.ok(M.TRIGGER_SPECS[h], h + ' has no schedule in adapters/move.js'));
+  handlers.forEach(h => assert.ok(Array.isArray(M.TRIGGER_SPECS[h]), h + ' has no schedule in adapters/move.js'));
+  assert.deepEqual(M.triggersFor(['runPushBack']), { specs: [], unknown: [] }, 'the copy back never runs on the new engine');
   assert.deepEqual(M.triggersFor(['runWarmTick', 'oldThing', 'runWarmTick']), { specs: [{ h: 'runWarmTick', every: 15 }], unknown: ['oldThing'] });
+});
+
+// T-3126: the way back. After the move the new engine holds the data; the old project pulls it every night.
+test('copy back: the old project pulls the live copy into its own Sheet (changes made on the new engine arrive, secrets and switches stay)', async () => {
+  const { env, call } = oldSystem();
+  const data = await M.pull(call);
+  const store = createMemoryStore();
+  await M.load(store, T, data);
+  const eng = createEngine(GS, { store });
+  // Work on the new engine: a booking by a client, a settings change.
+  const mt = (await post(eng, 'memberLoginByKey', [KEY_A])).data.token;
+  const s = require('../../pt-scheduler/tests/fixtures.js').wibSlot(30);
+  assert.equal((await post(eng, 'clientBookSchedule', [mt, s])).ok, true);
+  await store.commit(T, { sheets: {}, props: { set: { XNK_LIVE: 'true', SOME_SETTING: 'baru', MOVE_SECRET: 'x'.repeat(40) }, del: [] }, cache: { set: {}, del: [] }, files: { put: [], trash: [], share: [] } }, null);
+  const snap = await store.load(T);
+  const want = snap.sheets.Schedules.length;
+  assert.ok(want > env.ss.getSheetByName('Schedules').getLastRow(), 'the new engine has a row the old Sheet lacks');
+
+  // The engine's _export route, as the old project sees it (secret check + live check, then exportPage).
+  const calls = [];
+  const fetchExport = (url, opt) => {
+    const b = JSON.parse(opt.payload);
+    calls.push(b.req);
+    if (b.secret !== SECRET) return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ ok: false, error: 'Permintaan tidak valid.' }) };
+    if (snap.props.XNK_LIVE !== 'true') return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ ok: false, error: 'Coach ini belum pindah.' }) };
+    return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ ok: true, data: M.exportPage(snap, b.req, { rows: 3 }) }) };
+  };
+  env.context.UrlFetchApp = { fetch: fetchExport };
+  env.context.PUSHBACK_HOURS = Array.from({ length: 24 }, (_, i) => i);
+
+  // Off until the owner runs setupPushBack.
+  env.props.MOVE_PUSHBACK_URL = '';
+  assert.equal(env.call('runPushBack').skipped, 'mati');
+  assert.throws(() => env.call('setupPushBack', 'https://abc.supabase.co/functions/v1/xnk-engine/' + T), /pemilik/);
+  env.activeUserEmail = env.effectiveUserEmail;   // the owner, in the editor
+  assert.throws(() => env.call('setupPushBack', 'https://evil.example.com/x'), /tidak valid/);
+  env.call('setupPushBack', 'https://abc.supabase.co/functions/v1/xnk-engine/' + T);
+  assert.equal(env.props.MOVE_PUSHBACK_URL, 'https://abc.supabase.co/functions/v1/xnk-engine/' + T);
+  env.activeUserEmail = '';
+
+  env.props.HUB_SECRET = 'h'.repeat(40);
+  env.props.XNK_READONLY = 'true';
+  const r = env.call('runPushBack');
+  assert.equal(r.error, undefined, JSON.stringify(r));
+  assert.equal(r.left, 0);
+  assert.equal(env.ss.getSheetByName('Schedules').getLastRow(), want, 'the booking made on the new engine is in the old Sheet');
+  const tes = env.ss.getSheetByName('Tes').getRange(2, 1, 1, 4).getValues()[0];
+  assert.equal(tes[1] instanceof Date || Object.prototype.toString.call(tes[1]) === '[object Date]', true, 'dates come back as dates');
+  assert.equal(env.props.SOME_SETTING, 'baru', 'settings come back');
+  assert.equal(env.props.MOVE_SECRET, SECRET, 'the old project keeps its own secret');
+  assert.equal(env.props.XNK_READONLY, 'true', 'and its own read-only switch');
+  assert.equal(env.props.XNK_LIVE, undefined);
+  ['TELEGRAM_BOT_TOKEN'].forEach(k => assert.notEqual(env.props[k], undefined, k + ' untouched'));
+  assert.ok(calls.filter(Boolean).length > 3, 'paged');
+  // Done for today: the next hourly run does nothing.
+  assert.equal(env.call('runPushBack').skipped, 'selesai');
+
+  // A wrong secret or a coach not yet live (rehearsal copy) never writes.
+  env.props.MOVE_PUSHBACK_STATE = '';
+  snap.props.XNK_LIVE = 'false';
+  const before = env.ss.getSheetByName('Schedules').getLastRow();
+  assert.match(env.call('runPushBack').error, /belum pindah/);
+  assert.equal(env.ss.getSheetByName('Schedules').getLastRow(), before);
 });

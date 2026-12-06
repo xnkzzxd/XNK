@@ -49,9 +49,9 @@ const MEMBER = [
 ];
 const OWNER = [
   'testDriveAccess', 'migrateSplitMembersData', 'pertahankanWABaruMemberData', 'pertahankanWABaru',
-  'setupDailyTrigger', 'setupWeeklyReportTrigger', 'testNotif', 'setupReminderTrigger', 'setupPushTrigger', 'setupMoveSecret', 'repairDateCells', 'rapikanSheet', 'rapikanSheetSekarang',
+  'setupDailyTrigger', 'setupWeeklyReportTrigger', 'testNotif', 'setupReminderTrigger', 'setupPushTrigger', 'setupMoveSecret', 'setupPushBack', 'repairDateCells', 'rapikanSheet', 'rapikanSheetSekarang',
 ];
-const TRIGGER = ['sendDailyReminderEmail', 'sendWeeklyReportEmail', 'runReminderTick', 'runWarmTick', 'runPushTick'];
+const TRIGGER = ['sendDailyReminderEmail', 'sendWeeklyReportEmail', 'runReminderTick', 'runWarmTick', 'runPushTick', 'runPushBack'];
 
 // In PUBLIC for the completeness test, but not real browser API calls.
 const NOT_API = ['doGet', 'doPost', 'include', 'sanitizeValue', 'escapeHtmlTelegram'];
