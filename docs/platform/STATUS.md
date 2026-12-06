@@ -1,5 +1,9 @@
 # Phase V status (newest first)
 
+## 2026-12-06 · xnkcoach.id front page = XNK Coach landing
+- Owner: xnkcoach.id is the XNK Coach landing, not the panel. `build-xnkcoach.js --hub <hub repo>` now puts the hub landing (and the city pages, fonts, images, `llms.txt`) at the front, built by `landingFiles(hub, {base})` in `xnk-library/tools/build-hub.js`; coach cards, city lists and the "open my last coach" jump go to `https://xnk.web.id/<slug>/` until each coach moves. robots.txt hides `/xnk/`; no sitemap (the hub's lists xnk.web.id pages). xnk.web.id is unchanged.
+- `/xnk/` stays the owner's panel. Its backend is the owner's copy on Supabase (`xnk-prod`, tenant `xnk`; owner's choice: the rehearsal copy until the move night, then the live engine); repo variable `XNKCOACH_EXEC` overrides it. Workflow `xnkcoach.yml` checks out the hub repo and also runs daily, so new coaches appear.
+
 ## 2026-12-06 · T-3127 copy in steps
 - The first copy of the owner's real Sheet stopped at the Edge Function's 150 s limit (Free). `_import` now copies in steps: each call reads moveExport answers for at most 90 s and saves them in table `move_stage`, then answers `{"done": false}`; the next identical call reuses them, and the last one loads and checks everything, then empties the stage (`stagedCall` in `adapters/move.js`). A stage older than 2 hours or `{"restart": true}` starts over. In a rehearsal, rows added to the old Sheet while copying wait for the next copy (`fit`); the cutover copy runs while the old site is read-only.
 - Tests: `platform/tests/move.test.js` (several calls, every answer read once, same data; rows added meanwhile are left out).
