@@ -234,3 +234,33 @@ test('restore: setupMoveSource makes moveExport read a backup copy (owner only),
   env.activeUserEmail = '';
   assert.ok(env.call('moveExport', SECRET, null).sheets.some(s => s.name === 'Schedules'));
 });
+
+test('staged pull (T-3127): a copy split over several calls reads each answer once and ends with the same data', async () => {
+  const { call } = oldSystem();
+  const full = await M.pull(call);
+  let reads = 0;
+  const counted = req => { reads++; return call(req); };
+  const saved = {};
+  let clock = 0, steps = 0, data = null;
+  while (!data) {
+    if (++steps > 500) throw new Error('never finished');
+    const stage = JSON.parse(JSON.stringify(saved));   // what the next call loads from move_stage
+    const start = clock;
+    const fn = M.stagedCall(counted, { stage, until: start + 1, now: () => clock++, save: async (k, v) => { saved[k] = JSON.parse(JSON.stringify(v)); } });
+    try { data = await M.pull(fn); } catch (e) { assert.equal(e.later, true); }
+  }
+  assert.ok(steps > 2, 'took several calls: ' + steps + ' reads ' + reads);
+  assert.equal(reads, Object.keys(saved).length, 'every answer read once');
+  assert.deepEqual(data.counts, full.counts);
+  assert.deepEqual(data.sums, full.sums);
+});
+
+test('staged pull: rows added to the old Sheet during a rehearsal copy are left for the next copy (fit), never mixed in', async () => {
+  const { env, call } = oldSystem();
+  const idx = await call(null);
+  const grow = req => { if (req && req.sheet === 'Tes') env.ss.getSheetByName('Tes').appendRow(['baru', '', 2, false]); return call(req); };
+  const first = req => (req ? grow(req) : Promise.resolve(idx));
+  await assert.rejects(M.pull(first), /tidak cocok/);
+  const data = await M.pull(first, { fit: true });
+  assert.equal(data.counts.Tes, idx.sheets.find(s => s.name === 'Tes').rows);
+});

@@ -18,7 +18,8 @@
 // coach's exec URL and MOVE_SECRET live only in Vault (secret xnk_move_<tenant> = {"exec": "...", "secret": "..."}).
 // The answer holds only counts and checksum results. A tenant marked live (prop XNK_LIVE=true) is never replaced.
 // Every copy is a rehearsal (prop XNK_REHEARSAL=true: no push, email only to the coach's NOTIF_EMAIL) unless the
-// cutover sends {"live": true} (T-3127).
+// cutover sends {"live": true} (T-3127). A copy runs over several calls (90 s of reading each, answers saved in table
+// move_stage): repeat the same POST while it answers {"done": false}.
 // Way back (T-3126): POST .../xnk-engine/<tenant>/_export {secret, req} answers the store in moveExport's shape for the
 // old project's nightly runPushBack; MOVE_SECRET guard, live coaches only.
 // Tenants named demo* are seeded with the demo sample data on first use (never where Vault holds xnk_no_demo, i.e.
@@ -157,7 +158,7 @@ async function tickAllRoute(req: Request) {
 
 async function importRoute(req: Request, tenant: string) {
   if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
-  let opts: { replace?: boolean; live?: boolean } = {};
+  let opts: { replace?: boolean; live?: boolean; restart?: boolean } = {};
   try { opts = JSON.parse((await req.text()) || '{}'); } catch { opts = {}; }
   try {
     const cfg = (await vaultMany(['xnk_move_' + tenant]))['xnk_move_' + tenant];
@@ -176,8 +177,25 @@ async function importRoute(req: Request, tenant: string) {
       if (!out || out.ok !== true) throw new Error('moveExport: ' + String(out && out.error || res.status));
       return out.data;
     };
+    // Staged (T-3127): answers already read by an earlier call of this copy are reused; a stage older than 2 hours or
+    // {"restart": true} starts over. Each call reads for at most 90 s, then answers {done: false}; call again.
+    if (opts.restart === true) await sql`delete from move_stage where tenant_id = ${tenant}`;
+    else await sql`delete from move_stage where tenant_id = ${tenant} and (select min(at) from move_stage where tenant_id = ${tenant}) < now() - interval '2 hours'`;
+    const stage: Record<string, unknown> = {};
+    for (const r of await sql`select k, v from move_stage where tenant_id = ${tenant}`) stage[String(r.k)] = r.v;
+    const staged = W.move.stagedCall(call, {
+      stage, until: Date.now() + 90000,
+      save: (k: string, v: unknown) => sql`insert into move_stage (tenant_id, k, v) values (${tenant}, ${k}, ${sql.json(v as never)}) on conflict (tenant_id, k) do update set v = excluded.v`,
+    });
     const t0 = performance.now();
-    const data = await W.move.pull(call);
+    let data: W;
+    try {
+      data = await W.move.pull(staged, { fit: opts.live !== true });   // rehearsal: rows added meanwhile wait for the next copy
+    } catch (e) {
+      if ((e as W)?.later) return json({ ok: true, done: false, staged: staged.staged(), calls });
+      await sql`delete from move_stage where tenant_id = ${tenant}`;
+      throw e;
+    }
     // T-3127: every copy starts as a rehearsal (no push, email only to the coach) until the cutover asks {"live": true}.
     if (opts.live !== true) data.props.XNK_REHEARSAL = 'true';
     else delete data.props.XNK_REHEARSAL;
@@ -185,8 +203,9 @@ async function importRoute(req: Request, tenant: string) {
     await W.move.load(store, tenant, data);
     const v = await W.move.verify(store, tenant, data);
     seeded.add(tenant);
+    if (v.ok) await sql`delete from move_stage where tenant_id = ${tenant}`;
     const rows = Object.values(data.counts as Record<string, number>).reduce((a, b) => a + b, 0);
-    const res = { ok: v.ok, sheets: data.order.length, rows, calls, pullMs: Math.round(t1 - t0), loadMs: Math.round(performance.now() - t1), verify: v };
+    const res = { ok: v.ok, done: true, sheets: data.order.length, rows, calls, pullMs: Math.round(t1 - t0), loadMs: Math.round(performance.now() - t1), verify: v };
     console.log('xnk-import', tenant, JSON.stringify({ ok: v.ok, sheets: res.sheets, rows, calls }));
     return json(res);
   } catch (e) {
