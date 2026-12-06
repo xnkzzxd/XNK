@@ -123,8 +123,12 @@ Cutover night (about 30 minutes, **Sunday 23:00 WIB** for the owner (D23), never
 
 ## 8b. Backups and cost
 
-- Supabase Pro daily backups, plus a **nightly (02:00 WIB) full export** of every tenant into the owner's Google Drive `XNK Backup/<slug>`, last 8 kept (D47) (the old Apps Script projects already have Drive access, so they pull it, like `push-back`) (D24).
-- A monthly cost check alerts the owner by push + email above **Rp 750rb** (D29).
+- **Supabase Free plan, also in production (D9, D55).** There are no Supabase backups on Free, so the **nightly (02:00 WIB) full export** of every tenant into the owner's Google Drive `XNK Backup/<slug>` is the main backup, last 8 kept (D47) (the old Apps Script projects already have Drive access, so they pull it, like `push-back`) (D24). The nightly copy back into each coach's Sheet (D7) is the second copy. A failed backup alerts at once (D48), and the restore path (`load-tenant` from the Drive copy) is tested on the test project before the owner's move.
+- **Staying awake:** a Free project pauses after 7 days without use. Production has clients every day; as insurance a daily GitHub Actions job reads one public row through the Supabase API, for both projects.
+- **Edge Function calls (500,000 a month):** the cron tick asks the engine **once for all coaches** (one call loops over them) instead of one call per coach, every 5 minutes = about 8,700 calls a month whatever the number of coaches. Measured user traffic plus that stays well under the limit; the usage watch below checks it.
+- **Database (500 MB):** one sheet row costs about 460 bytes with its index on `xnk-test` (measured 2026-12-06), plus about 13 MB of fixed overhead. Estimate: an active client adds about 5,000 rows a year (workout sets are most of it), about 2.3 MB, so 500 MB holds roughly 200 client-years. The real numbers per coach come from `pull-sheet` in T-3125. Cache rows are short-lived and pruned.
+- **Storage (1 GB):** progress photos and payment proofs are already shrunk in the browser before upload; at about 200 KB each that is about 5,000 pictures.
+- **Usage watch** (replaces the money-only check of D29): a daily check reads database size, storage size, egress and Edge Function calls, and alerts the owner by push + email at **70 %** of any Free limit (and again at 90 %), with the numbers and the choices (trim old data, or pay). The Rp 750rb alert stays for anything that does cost money (domain, email).
 - System errors reach the owner grouped, at most one alert every 30 minutes; site down, a failed cutover or a failed backup alert at once (D48).
 
 ## 9. XNK HQ and the hub
