@@ -148,8 +148,12 @@ function createPgStore(sql, opts) {
     delete mem[tenant];
   }
   /** Coaches with at least one trigger (the cron job ticks only these). */
+  // Coaches the cron tick must visit: with triggers, or with a Web Push key (the tick also sends waiting pushes).
   async function tenantsWithTriggers() {
-    return (await sql`select tenant_id from tenant_state where jsonb_array_length(triggers) > 0 order by tenant_id`).map(r => r.tenant_id);
+    return (await sql`select st.tenant_id from tenant_state st
+                      where jsonb_array_length(st.triggers) > 0
+                         or exists (select 1 from props p where p.tenant_id = st.tenant_id and p.key = 'PUSH_VAPID_PUBLIC' and p.value <> '')
+                      order by st.tenant_id`).map(r => r.tenant_id);
   }
   return { load: t => load(t), commit, locked, saveCache, put, drop, tenantsWithTriggers, stats, _mem: mem };
 }

@@ -1,5 +1,10 @@
 # Phase V status (newest first)
 
+## 2026-12-06 · T-3128 one cron call for all coaches (Free plan)
+- pg_cron now posts `.../xnk-engine/_tick` once every 5 minutes (about 8,700 function calls a month whatever the number of coaches) instead of once per coach. The engine (`tickAll`) runs the coaches three at a time; a failing coach never stops the others; past a 100 s budget no new coach starts and the ones left go first next time.
+- Test: `platform/tests/cron.test.js` (every coach ticked, push-only coach included, failure isolated, over-budget coaches go first).
+- The size per coach is reported by the usage watch (T-3134) instead.
+
 ## 2026-12-06 · Plan: Supabase stays on the Free plan (D55)
 - Owner: no Supabase Pro. D9 and D24 changed, new D55 (Free limits), Design §8b rewritten (Drive export is the main backup, keep-awake job, one cron call for all coaches, usage watch at 70 % / 90 %), Risks K9/K10/K10b, TODO T-3128 added, T-3132 and T-3134 changed.
 - Owner changed the order (D56): no 2-week fake test coach; a private rehearsal with the owner's real data, then the owner's move to xnkcoach.id/xnk as soon as the needed steps are built; then speed, hub coaches one a week, English. Risk K12 added.

@@ -1000,13 +1000,38 @@ module.exports = { createResendMail, recipients };
       }
       return { tenant, ran, push };
     }
+    /** One cron call for every coach (T-3128, Free plan: one Edge Function call per 5 minutes whatever the number
+     *  of coaches). Coaches run a few at a time; one coach's failure never stops the others. When the run nears
+     *  budgetMs no new coach is started; the ones left are reported and go first on the next call. */
+    let tickNext = [];
+    async function tickAll(opts) {
+      const budget = (opts && opts.budgetMs) || 100000, width = (opts && opts.pool) || 3;
+      const t0 = Date.now();
+      const all = await store.tenantsWithTriggers();
+      const first = tickNext.filter(t => all.includes(t));
+      const list = first.concat(all.filter(t => !first.includes(t)));
+      const done = [], left = [];
+      let k = 0;
+      async function lane() {
+        while (k < list.length) {
+          const t = list[k++];
+          if (Date.now() - t0 > budget) { left.push(t); continue; }
+          const s = Date.now();
+          try { done.push(Object.assign(await tick(t), { ms: Date.now() - s })); }
+          catch (e) { done.push({ tenant: t, error: String(e && e.message || e), ms: Date.now() - s }); }
+        }
+      }
+      await Promise.all(Array.from({ length: Math.min(width, list.length) }, lane));
+      tickNext = left.slice();
+      return { coaches: list.length, done, left, ms: Date.now() - t0 };
+    }
     // Same test as _pushOn_ in Push.gs, on the loaded Script Properties (no run needed when push is off).
     function pushOn(props) {
       const p = k => String((props || {})[k] || '').trim();
       return !!(p('PUSH_VAPID_PUBLIC') && p('PUSH_RELAY_SECRET').length >= 24 && p('PUSH_ENABLED') !== 'false');
     }
 
-    return { handle, trigger, tick, sendPush, pushOn, call: (tenant, name, args) => callLocked(tenant, name, args), writeSet, instance, files };
+    return { handle, trigger, tick, tickAll, sendPush, pushOn, call: (tenant, name, args) => callLocked(tenant, name, args), writeSet, instance, files };
   }
 
   return { createEngine, SERVICE_NAMES };
@@ -1077,7 +1102,7 @@ function createMemoryStore(opts) {
     if (data.triggers) t.triggers = data.triggers.slice();
     t.version++;
   }
-  const tenantsWithTriggers = () => Promise.resolve(Object.keys(tenants).filter(k => tenants[k].triggers.length).sort());
+  const tenantsWithTriggers = () => Promise.resolve(Object.keys(tenants).filter(k => tenants[k].triggers.length || String(tenants[k].props.PUSH_VAPID_PUBLIC || '')).sort());
   return { load, commit, saveCache, locked, put, tenantsWithTriggers, stats, _tenants: tenants };
 }
 
@@ -1235,8 +1260,12 @@ function createPgStore(sql, opts) {
     delete mem[tenant];
   }
   /** Coaches with at least one trigger (the cron job ticks only these). */
+  // Coaches the cron tick must visit: with triggers, or with a Web Push key (the tick also sends waiting pushes).
   async function tenantsWithTriggers() {
-    return (await sql`select tenant_id from tenant_state where jsonb_array_length(triggers) > 0 order by tenant_id`).map(r => r.tenant_id);
+    return (await sql`select st.tenant_id from tenant_state st
+                      where jsonb_array_length(st.triggers) > 0
+                         or exists (select 1 from props p where p.tenant_id = st.tenant_id and p.key = 'PUSH_VAPID_PUBLIC' and p.value <> '')
+                      order by st.tenant_id`).map(r => r.tenant_id);
   }
   return { load: t => load(t), commit, locked, saveCache, put, drop, tenantsWithTriggers, stats, _mem: mem };
 }

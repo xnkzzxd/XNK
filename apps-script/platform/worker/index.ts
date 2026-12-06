@@ -5,8 +5,9 @@
 // fetched once per cold start from GitHub at a pinned commit. Data lives in the tables of adapters/schema.sql,
 // reached with the function's own SUPABASE_DB_URL (service role; the browser never gets a Supabase key).
 // Files (photos, payment proofs) live in Supabase Storage buckets xnk-private / xnk-public (adapters/files.js).
-// Timed jobs (T-3121): pg_cron (adapters/cron.sql) posts .../xnk-engine/<tenant>/_tick every 5 minutes for each coach
-// with triggers, with the secret kept in Supabase Vault; the engine runs the triggers that are due (adapters/cron.js).
+// Timed jobs (T-3121, T-3128): pg_cron (adapters/cron.sql) posts .../xnk-engine/_tick every 5 minutes, once for all
+// coaches, with the secret kept in Supabase Vault; the engine runs each coach's due triggers (adapters/cron.js).
+// .../xnk-engine/<tenant>/_tick still runs one coach (manual checks).
 // Web Push (T-3122): the engine signs and encrypts pushes itself (adapters/push.js): right after a request that queued
 // one (EdgeRuntime.waitUntil) and on every cron tick. Hub coaches' servers never hold the hub's private key; it is read
 // from Vault (xnk_hub_vapid_public / xnk_hub_vapid_private) when set.
@@ -110,6 +111,21 @@ async function tickRoute(req: Request, tenant: string) {
   }
 }
 
+// One call for every coach (T-3128): the Free plan counts Edge Function calls, so pg_cron calls this once per
+// 5 minutes instead of once per coach. A coach that does not fit in the time budget goes first next time.
+async function tickAllRoute(req: Request) {
+  if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
+  try {
+    const r = await engine.tickAll({ budgetMs: 100000, pool: 3 });
+    console.log('xnk-tick-all', JSON.stringify({ coaches: r.coaches, left: r.left, ms: r.ms,
+      errors: r.done.filter((d: W) => d.error || (d.ran || []).some((x: W) => x.error)).map((d: W) => d.tenant) }));
+    return json({ ok: true, data: r });
+  } catch (e) {
+    console.error('xnk-tick-all', String((e as Error)?.message ?? e));
+    return json({ ok: false, error: 'Server sedang sibuk.' });
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
   const t0 = performance.now();
@@ -121,6 +137,7 @@ Deno.serve(async (req) => {
   }
   const parts = new URL(req.url).pathname.split('/').filter(Boolean);
   const i = parts.indexOf('xnk-engine');
+  if (parts[i + 1] === '_tick') return tickAllRoute(req);
   const tenant = (i >= 0 && parts[i + 1]) || DEFAULT_TENANT;
   if (!/^[a-z0-9-]{2,40}$/.test(tenant)) return json({ ok: false, error: 'Permintaan tidak valid.', auth: false, v: 0 });
   if (req.method === 'GET') return json({ cold, tenant, stats: store.stats });

@@ -25,7 +25,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 ## Wave 3 · Copy tools and the rehearsal with the owner's data (D56)
 - [ ] **T-3125** `pull-sheet` (+ cell types) and owner-only `exportProps`; `load-tenant`; `verify-tenant` (counts, checksums, 40 compared answers). Leave `PUSH_GH_TOKEN` and `TELEGRAM_*` out (the new engine sends pushes itself, T-3122; Telegram dropped, D13); set `NOTIF_PUSH_ALERTS=true` and `NOTIF_EMAIL_REMINDERS=on` (T-3123).
 - [ ] **T-3126** `push-back`: nightly copy into the old Sheet, run by the old Apps Script project.
-- [ ] **T-3128** Free-plan fit (D55): the cron asks the engine once for all coaches (not once per coach); report real database and storage size per coach from `pull-sheet`.
+- [x] **T-3128** Free-plan fit (D55): the cron asks the engine once for all coaches (`.../xnk-engine/_tick`, `engine.tickAll`: 3 coaches at a time, 100 s budget, the ones left go first next time). The size per coach moved to the usage watch in T-3134.
 - [ ] **T-3127** Rehearsal (D56): copy the owner's real data privately into the production project (T-3132 first), `verify-tenant` on every screen's answer, pixel diff with real data, 👤 clicks through on the phone for 2–3 days; fix every difference found. The live site is not touched.
 
 ## Wave 4 · New domain and the owner's move
