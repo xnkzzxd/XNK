@@ -20,7 +20,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [x] **T-3121** Cron (`pg_cron` + `pg_net`): reminders, warm cache, push planner per tenant.
 - [x] **T-3122** Web Push signed in the Worker (no GitHub relay for moved coaches).
 - [x] **T-3123** Email through the chosen provider; reminder digests by email and Telegram alerts moved to coach push for moved coaches (D13); quota counting.
-- [ ] **T-3124** Measure every API function on the new engine; list the slow ones (for Wave 6).
+- [x] **T-3124** Measure every API function on the new engine; list the slow ones (for Wave 6).
 
 ## Wave 3 · Copy tools and the test coach
 - [x] **T-3125** Copy a coach: `moveExport` (+ owner `setupMoveSecret`, `MOVE_SECRET`), engine route `_import` = pull → load → verify (row counts, cell checksums, properties); `PUSH_GH_TOKEN` and `TELEGRAM_*` left out. At the copy, set `NOTIF_PUSH_ALERTS=true` and `NOTIF_EMAIL_REMINDERS=on` (T-3123).
