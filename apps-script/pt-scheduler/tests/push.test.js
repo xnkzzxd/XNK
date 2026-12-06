@@ -328,3 +328,21 @@ test('PUSH_GH_TOKEN can come from the Drive config file; a malformed one is skip
   assert.equal(env2.props.PUSH_GH_TOKEN, good);
   assert.ok(!env2.logs.some(l => l.includes(good)), 'never logged');
 });
+
+test('Phase V (D13): NOTIF_PUSH_ALERTS sends the owner alert as a coach push too; off = unchanged', () => {
+  const { seededEnv } = require('./fixtures');
+  for (const on of [false, true]) {
+    const env = seededEnv();
+    Object.assign(env.props, { PUSH_VAPID_PUBLIC: 'B' + 'x'.repeat(86), PUSH_RELAY_SECRET: 'r'.repeat(32) });
+    if (on) env.props.NOTIF_PUSH_ALERTS = 'true';
+    const tok = env.call('adminLogin', require('./fixtures').ADMIN_PIN).token;
+    env.call('saveAdminPush', tok, { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'B' + 'p'.repeat(86), auth: 'a'.repeat(22) } }, 'HP');
+    env.context.kirimNotifTelegram_('🖼️ <b>FOTO KLIEN DIPERBARUI</b>\n\n👤 <b>Nama:</b> Sari &amp; Co');
+    const out = env.ss.getSheetByName('PushOutbox');
+    const rows = out ? out.getDataRange().getValues().slice(1).filter(r => r[4] === 'info') : [];
+    if (!on) { assert.equal(rows.length, 0); continue; }
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0][5], '🖼️ FOTO KLIEN DIPERBARUI');
+    assert.equal(rows[0][6], '👤 Nama: Sari & Co');
+  }
+});

@@ -10,6 +10,8 @@
 // Web Push (T-3122): the engine signs and encrypts pushes itself (adapters/push.js): right after a request that queued
 // one (EdgeRuntime.waitUntil) and on every cron tick. Hub coaches' servers never hold the hub's private key; it is read
 // from Vault (xnk_hub_vapid_public / xnk_hub_vapid_private) when set.
+// Email (T-3123): Resend with the key the owner sets as the function secret RESEND_API_KEY (never in code); from
+// XNK_MAIL_FROM; cap per coach per day XNK_MAIL_CAP (default 100). Without the key, email is skipped quietly.
 // Copying a coach in (T-3125): POST .../xnk-engine/<tenant>/_import with the cron secret reads the coach's spreadsheet
 // through its own moveExport (src/Pindah.gs) and replaces the tenant in one transaction, then checks every sheet. The
 // coach's exec URL and MOVE_SECRET live only in Vault (secret xnk_move_<tenant> = {"exec": "...", "secret": "..."}).
@@ -58,7 +60,10 @@ async function boot() {
   });
   const hub = await vaultMany(['xnk_hub_vapid_public', 'xnk_hub_vapid_private']);
   const push = { subject: Deno.env.get('XNK_PUSH_SUBJECT') ?? 'https://xnk.web.id', hubPublic: hub.xnk_hub_vapid_public ?? '', hubPrivate: hub.xnk_hub_vapid_private ?? '' };
-  engine = W.createEngine(W.GS, { store, files, push, tz: 'Asia/Jakarta', execUrl: EXEC_URL });
+  const resendKey = Deno.env.get('RESEND_API_KEY') ?? '';
+  const mailer = resendKey ? W.createResendMail({ key: resendKey, from: Deno.env.get('XNK_MAIL_FROM') ?? undefined }) : undefined;
+  const mailCap = Number(Deno.env.get('XNK_MAIL_CAP') ?? '100') || 100;
+  engine = W.createEngine(W.GS, { store, files, push, mailer, mailCap, tz: 'Asia/Jakarta', execUrl: EXEC_URL });
   Object.assign(cold, { fetchMs: Math.round(t1 - t0), evalMs: Math.round(performance.now() - t1), at: new Date().toISOString() });
 }
 
