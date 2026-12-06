@@ -3,7 +3,8 @@
 //   node apps-script/platform/tools/build-worker.js
 // Writes (committed, so the function can fetch them at a pinned commit, like the spike):
 //   out/worker.js      one plain script: the adapters + every src/*.gs as text. Running it sets
-//                      globalThis.XNK_WORKER = { createEngine, createPgStore, createMemoryStore, GS, G }.
+//                      globalThis.XNK_WORKER = { createEngine, createPgStore, createMemoryStore,
+//                      createStorageFiles, createMemoryFiles, GS, G }.
 //                      No imports: the function passes in its own `postgres` client.
 //   out/demo-seed.json the demo sample data (same as xnk.my.id/demo/), encoded like the database, used only to
 //                      seed tenants whose name starts with "demo".
@@ -13,7 +14,7 @@ const path = require('path');
 const { gsSource } = require('./gs-source.js');
 
 const ROOT = path.join(__dirname, '..');
-const ADAPTERS = ['google.js', 'engine.js', 'memory-store.js', 'pg-store.js'];
+const ADAPTERS = ['google.js', 'files.js', 'engine.js', 'memory-store.js', 'pg-store.js'];
 
 // A tiny CommonJS loader: each adapter becomes a function, require('./x.js') resolves inside the bundle.
 function bundle() {
@@ -39,6 +40,8 @@ function bundle() {
     '    createEngine: req("./engine.js").createEngine,',
     '    createMemoryStore: req("./memory-store.js").createMemoryStore,',
     '    createPgStore: req("./pg-store.js").createPgStore,',
+    '    createStorageFiles: req("./files.js").createStorageFiles,',
+    '    createMemoryFiles: req("./files.js").createMemoryFiles,',
     '    GS: ' + JSON.stringify(gs),
     '  };',
     '})();',

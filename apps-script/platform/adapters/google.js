@@ -322,6 +322,66 @@
     const rnd = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, ch => { const r = Math.random() * 16 | 0; return (ch === 'x' ? r : (r & 3 | 8)).toString(16); }));
     const unsupported = what => () => { throw new Error(what + ' belum tersedia di mesin baru.'); };
 
+    // ── DriveApp over Supabase Storage (T-3120) ──────────────────────────────────────────────────────────────
+    // The server code is synchronous and Storage is not, so: new files are kept in memory and saved by the engine
+    // before the rows (diff().files.put); trash and sharing are saved after. getFileById gives a handle at once
+    // (setTrashed needs no bytes); only reading the bytes needs the file: when it is not loaded yet, the id goes
+    // into diff().need, every later fetch/mail is refused, and the engine loads the file and runs the request again.
+    // snap.files: { id: {bytes, type, name, public} | null (null = not found) }. Folders are only names.
+    const files = snap.files || {};
+    const filePut = {}, fileTrash = {}, fileShare = {}, need = {};
+    const newId = () => 'sb-' + rnd();
+    const publicBase = snap.filesPublicBase || '';
+    const notFound = id => new Error('Berkas tidak ditemukan: ' + id);
+    function fileHandle(id) {
+      const rec = () => {
+        if (filePut[id]) return filePut[id];
+        if (!Object.prototype.hasOwnProperty.call(files, id)) { need[id] = true; throw new Error('Berkas sedang dimuat: ' + id); }
+        if (!files[id] || fileTrash[id]) throw notFound(id);
+        return files[id];
+      };
+      return {
+        getId: () => id,
+        getName: () => rec().name || id,
+        getMimeType: () => rec().type || 'application/octet-stream',
+        getSize: () => rec().bytes.length,
+        getBlob: () => { const r = rec(); return makeBlob(r.bytes, r.type, r.name); },
+        getThumbnail: () => { throw new Error('Thumbnail belum tersedia di mesin baru.'); },
+        setTrashed(on) { if (on) { fileTrash[id] = true; delete fileShare[id]; if (filePut[id]) delete filePut[id]; } return this; },
+        setSharing(access) {
+          if (access !== 'ANYONE_WITH_LINK') return this;
+          if (filePut[id]) filePut[id].public = true; else fileShare[id] = true;
+          return this;
+        },
+        isPublic_: () => !!(filePut[id] ? filePut[id].public : fileShare[id] || (files[id] && files[id].public)),
+        // Not in Apps Script: the code asks for it only through _publicFileUrl_ (Kode.gs), so production is unchanged.
+        getPublicUrl() { return publicBase && this.isPublic_() ? publicBase + id : ''; },
+        setDescription() { return this; },
+      };
+    }
+    function folderHandle(name) {
+      return {
+        getId: () => 'sbf-' + name, getName: () => name,
+        createFile(blob) {
+          const id = newId();
+          filePut[id] = { id, bytes: bytes(blob.getBytes()), type: blob.getContentType() || 'application/octet-stream', name: blob.getName() || id, public: false };
+          return fileHandle(id);
+        },
+        setTrashed() { return this; },
+        setSharing() { return this; },
+      };
+    }
+    const drive = {
+      Access: { ANYONE_WITH_LINK: 'ANYONE_WITH_LINK', PRIVATE: 'PRIVATE' }, Permission: { VIEW: 'VIEW' },
+      createFolder: name => folderHandle(String(name)),
+      getFolderById: id => { if (/^sbf-/.test(String(id))) return folderHandle(String(id).slice(4)); throw new Error('Folder tidak ditemukan: ' + id); },
+      getFileById: id => fileHandle(String(id)),
+      searchFiles: () => ({ hasNext: () => false, next: () => { throw new Error('Tidak ada berkas.'); } }),
+      // Not in Apps Script (see getPublicUrl): the start of every public file URL, for checking a photo URL.
+      getPublicBase: () => publicBase,
+    };
+    const needing = () => Object.keys(need).length > 0;
+
     const services = {
       SpreadsheetApp: { getActiveSpreadsheet: () => ss, openById: id => { if (id === ss.id) return ss; throw new Error('openById(' + id + ') belum tersedia di mesin baru.'); }, flush: () => {} },
       PropertiesService: { getScriptProperties: () => scriptProps },
@@ -344,21 +404,18 @@
         getScriptTimeZone: () => tz,
       },
       MailApp: {
-        sendEmail: msg => { if (!snap.mail) throw new Error('Email belum tersedia di mesin baru.'); snap.mail(msg); },
+        sendEmail: msg => { if (needing()) throw new Error('Berkas sedang dimuat.'); if (!snap.mail) throw new Error('Email belum tersedia di mesin baru.'); snap.mail(msg); },
         getRemainingDailyQuota: () => (snap.mailQuota == null ? 100 : snap.mailQuota),
       },
       UrlFetchApp: {
         fetch: (url, opts) => {
+          if (needing()) throw new Error('Berkas sedang dimuat.');
           if (!snap.fetch) throw new Error('UrlFetchApp belum tersedia di mesin baru.');
           const r = snap.fetch(url, opts || {});
           return { getResponseCode: () => r.code, getContentText: () => r.text };
         },
       },
-      DriveApp: {
-        Access: { ANYONE_WITH_LINK: 'ANYONE_WITH_LINK' }, Permission: { VIEW: 'VIEW' },
-        createFolder: unsupported('DriveApp'), getFolderById: unsupported('DriveApp'), getFileById: unsupported('DriveApp'),
-        searchFiles: () => ({ hasNext: () => false }),
-      },
+      DriveApp: drive,
       ScriptApp: {
         WeekDay: { MONDAY: 'MONDAY' },
         getService: () => ({ getUrl: () => snap.execUrl || '' }),
@@ -389,6 +446,8 @@
         if (changed || n !== after.length) out.sheets[s.name] = { rows, length: after.length, isNew: s.isNew };
       });
       if (triggersChanged) out.triggers = triggers.map(t => t.getHandlerFunction());
+      out.files = { put: Object.keys(filePut).map(id => filePut[id]), trash: Object.keys(fileTrash).filter(id => !filePut[id]), share: Object.keys(fileShare).filter(id => !fileTrash[id]) };
+      out.need = Object.keys(need);
       out.dirty = Object.keys(out.sheets).length > 0 || Object.keys(propsSet).length > 0 || out.props.del.length > 0 || !!out.triggers;
       return out;
     }
