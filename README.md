@@ -7,6 +7,8 @@ It is not meant to be shared publicly and is hidden from search engines.
 
 Pushing to `main` publishes the site. The custom domain comes from `CNAME`.
 
+The same panel also runs at **https://xnkcoach.id/xnk/** (same Apps Script backend and data; Phase V's new domain): workflow `xnkcoach.yml` builds it with `tools/build-xnkcoach.js` after the backend deploy and pushes it to the branch `site-xnkcoach`, which Cloudflare Pages publishes as it is.
+
 ## Files
 
 | File | What it is |

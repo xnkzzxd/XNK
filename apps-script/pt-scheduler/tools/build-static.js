@@ -100,6 +100,8 @@ function build(opts) {
   ].concat(def.head);
   // Served from the site root (the panel replaces the old wrapper): the Home Screen manifest is scoped to '/'.
   if ((site === 'app' && opts.root) || site === 'client') extra.push('<link rel="manifest" href="/manifest.webmanifest">');
+  // A copy under a sub-folder (xnkcoach.id/xnk/, tools/build-xnkcoach.js) brings its own manifest scoped to that folder.
+  else if (opts.manifest) extra.push('<link rel="manifest" href="' + opts.manifest + '">');
   if (def.local) extra.push(
     '<script>if (location.protocol === "http:" && !/^(localhost|127\\.0\\.0\\.1)$/.test(location.hostname)) location.replace("https://" + location.host + location.pathname + location.search);</script>');
   const m = /<meta name="viewport"[^>]*>\n/.exec(html);
