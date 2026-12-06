@@ -1,5 +1,10 @@
 # Phase V status (newest first)
 
+## 2026-12-06 · T-3127 safety switch for the rehearsal copy
+- Owner chose: until the move night, `xnkcoach.id/xnk` shows a **test copy on Supabase** with the owner's real data; clients keep using xnk.my.id.
+- Every `_import` copy is now marked `XNK_REHEARSAL=true`: the engine sends no push at all and emails only the coach's own `NOTIF_EMAIL` (any other address is held). The cutover copy uses `{"live": true}`.
+- Test: `platform/tests/rehearsal.test.js`.
+
 ## 2026-12-06 · T-3132 production project (Free)
 - New Free project `xnk-prod` (ref `fzxwcdlhxylzffmgfesu`, Singapore) in the XNK Coach org, next to `xnk-test` (2 active projects = the Free maximum). Engine tables and the two Storage buckets are applied; it holds no coach data yet.
 - Engine: `GET .../xnk-engine/_ping` (one tiny database read) and Vault `xnk_no_demo` (production never makes a demo tenant on request). Workflow `keep-awake.yml` pings both projects daily at 04:17 WIB.
