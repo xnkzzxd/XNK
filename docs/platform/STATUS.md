@@ -1,5 +1,9 @@
 # Phase V status (newest first)
 
+## 2026-12-06 · T-3127 copy in steps
+- The first copy of the owner's real Sheet stopped at the Edge Function's 150 s limit (Free). `_import` now copies in steps: each call reads moveExport answers for at most 90 s and saves them in table `move_stage`, then answers `{"done": false}`; the next identical call reuses them, and the last one loads and checks everything, then empties the stage (`stagedCall` in `adapters/move.js`). A stage older than 2 hours or `{"restart": true}` starts over. In a rehearsal, rows added to the old Sheet while copying wait for the next copy (`fit`); the cutover copy runs while the old site is read-only.
+- Tests: `platform/tests/move.test.js` (several calls, every answer read once, same data; rows added meanwhile are left out).
+
 ## 2026-12-06 · T-3127 safety switch for the rehearsal copy
 - Owner chose: until the move night, `xnkcoach.id/xnk` shows a **test copy on Supabase** with the owner's real data; clients keep using xnk.my.id.
 - Every `_import` copy is now marked `XNK_REHEARSAL=true`: the engine sends no push at all and emails only the coach's own `NOTIF_EMAIL` (any other address is held). The cutover copy uses `{"live": true}`.

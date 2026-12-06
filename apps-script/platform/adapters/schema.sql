@@ -66,6 +66,14 @@ create table if not exists usage_state (
   key   text primary key,
   value jsonb not null
 );
+-- Staged import (T-3127): moveExport answers saved between the calls of one copy; emptied when the copy is done.
+create table if not exists move_stage (
+  tenant_id text not null,
+  k         text not null,
+  v         jsonb not null,
+  at        timestamptz not null default now(),
+  primary key (tenant_id, k)
+);
 
 alter table tenant_state enable row level security;
 alter table sheet_meta   enable row level security;
@@ -73,6 +81,7 @@ alter table sheet_rows   enable row level security;
 alter table props        enable row level security;
 alter table cache        enable row level security;
 alter table usage_daily  enable row level security;
+alter table move_stage   enable row level security;
 alter table usage_errors enable row level security;
 alter table usage_state  enable row level security;
 
