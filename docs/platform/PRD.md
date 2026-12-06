@@ -108,6 +108,10 @@ Move **every coach** (the owner on xnk.my.id and every hub coach) to one system 
 
 | D56 | **No 2-week fake test coach.** After Wave 2: (1) a rehearsal with a private copy of the owner's real data in the production project (the live site keeps running on Apps Script and nobody else sees the copy); `verify-tenant` compares answers and the owner clicks through on a phone for 2–3 days; (2) the owner's move to xnkcoach.id/xnk as soon as the steps it needs are built and the rehearsal is clean; (3) speed work; (4) hub coaches, smallest first, one a week; (5) English. The old system stays as the way back (D15, D49). |
 
+## Decisions, round 7 (2026-12-07, owner): opening to every coach
+
+D57–D66 are in [Open.md §9](Open.md#9-decisions-round-7-answered-by-the-owner-2026-12-07): app on app.xnkcoach.id/&lt;slug&gt;, anyone signs up on Free (3 clients, push only; replaces D18), template coach pages with sections, QRIS/transfer confirmed by the owner, freeze inactive Free accounts after 90 days, no new Apps Script coaches, full XNK HQ at launch, owner's move first.
+
 ## What "done" means
 
 1. Every coach runs on the new system; the old Apps Script projects only receive the nightly copy.

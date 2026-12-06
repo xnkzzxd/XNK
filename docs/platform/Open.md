@@ -1,8 +1,8 @@
-# Wave 8: XNK Coach for every coach (plan, 2026-12-07, waiting for the owner)
+# Wave 8: XNK Coach for every coach (plan, 2026-12-07, decisions D57–D66 answered by the owner)
 
-The owner's brief (2026-12-07, project chat): move **everything** (clients, coaches, XNK HQ) to Supabase with every Apps Script feature still working, upgrade where it is worth it, keep xnk.web.id working, and open the app to **any coach** through a free tier (5 clients max, limited features). Coaches set up their own page and settings, so they do not depend on the owner. XNK HQ needs an upgrade for that.
+The owner's brief (2026-12-07, project chat): move **everything** (clients, coaches, XNK HQ) to Supabase with every Apps Script feature still working, upgrade where it is worth it, keep xnk.web.id working, and open the app to **any coach** through a free tier (limited clients and features). Coaches set up their own page and settings, so they do not depend on the owner. XNK HQ needs an upgrade for that.
 
-This file is the plan. The decisions in §9 are proposals with one recommendation each; nothing in it is built until the owner says OK. The owner's move (Wave 4, T-3127 → T-3133) goes on unchanged next to it.
+This file is the plan. The owner answered the decisions in §9 on 2026-12-07 (one question at a time); building starts after the owner's move night. The owner's move (Wave 4, T-3127 → T-3133) goes on unchanged next to it.
 
 ## 1. Where clients are now, and after the move
 
@@ -53,14 +53,14 @@ Under the hood the engine creates a row in `tenants` and an empty tenant (the sa
 
 | | Free (new) | Starter | Pro | Studio |
 | --- | --- | --- | --- | --- |
-| Active clients | **5** | 15 | unlimited | unlimited |
+| Active clients | **3** | 15 | unlimited | unlimited |
 | Coaches | 1 | 1 | 1 | 5 |
 | Features | core: schedule, booking, clients, packages, workout logger, measurements, progress, programs, client portal, push | core | + finance, nutrition, care, photos, report, share, content, auto program, templates | + classes, coach share, more coaches |
 | Email digests | **no** (push only) | yes | yes | yes |
 | "Didukung XNK" mark | yes | yes | yes | yes |
 | Own page xnkcoach.id/&lt;slug&gt; | yes, basic template | yes | yes + more sections | yes + more sections |
 
-It reuses Phase AF as it is: `PLAN_TIERS` gets a `free` row and `_planGate_` already blocks the rest, with the same "upgrade" sheet coaches see today. A coach on Free who adds a sixth client gets the existing "plan_clients" answer with an upgrade button.
+It reuses Phase AF as it is: `PLAN_TIERS` gets a `free` row and `_planGate_` already blocks the rest, with the same "upgrade" sheet coaches see today. A coach on Free who adds a fourth client gets the existing "plan_clients" answer with an upgrade button.
 
 Why no email on Free: Resend's free plan allows 100 emails a day and 3,000 a month for the whole account ([Resend docs](https://resend.com/docs/knowledge-base/account-quotas-and-limits)). A few dozen free coaches with daily digests would use that up and block the paying coaches' mail. Push costs nothing.
 
@@ -70,14 +70,14 @@ Everything the owner does for a coach today by hand (hub.json, the Actions form,
 
 - **Halaman saya**: display name, photo, short bio, place and city (Maps link), accent colour, logo, which packages and prices show, WhatsApp and Instagram, "show me in the coach search" on/off, preview button. Saved to a `coach_public` table; xnkcoach.id/&lt;slug&gt; shows it within a minute, with no build.
 - **Ganti alamat**: change the slug; the old one keeps redirecting (the hub's alias logic, T-2243).
-- **Paket langganan**: current plan, usage (clients 3/5), upgrade request; payment by QRIS or transfer with proof upload, confirmed by the owner in XNK HQ (automatic payment gateway later, with invoices/QRIS after Phase V).
+- **Paket langganan**: current plan, usage (clients 2/3), upgrade request; payment by QRIS or transfer to the owner with a proof upload, confirmed by the owner in XNK HQ (D63; no payment gateway).
 - **Unduh data saya** and **Tutup akun** (30 days, like Coach keluar today).
 
-The coach page is a template, simpler than xnkbooking.my.id: hero with photo and name, about, prices, the next free hours (existing `getOpenSlots`), reviews (Phase AK), place with Maps, one WhatsApp button and "Masuk sebagai klien". Paid plans may get a custom domain later (D32).
+The coach page is one template, simpler than xnkbooking.my.id (D62): the hero (photo, name, WhatsApp button, "Masuk sebagai klien") is fixed, and the coach turns the other sections on or off and puts them in order: about, prices, the next free hours (existing `getOpenSlots`), reviews (Phase AK), place with Maps, gallery, FAQ. Free and Starter get the basic sections (about, prices, hours, place); Pro and Studio get all of them. The layout stays ours, so it always works on phones. Paid plans may get a custom domain later (D32).
 
 ## 6. XNK HQ upgrade (`xnkcoach.id/adminxnk`)
 
-XNK HQ stops reading Apps Script (`hubStatus`, `HIST_<slug>`) and reads the database directly through owner-only engine routes:
+At launch the whole list below ships together (D66, owner: full HQ at launch). XNK HQ stops reading Apps Script (`hubStatus`, `HIST_<slug>`) and reads the database directly through owner-only engine routes:
 
 - **Coaches**: everyone who signed up, with plan, active clients, last activity, sign-up date, page link; search and filters (Free, paid, trial, overdue, inactive, blocked).
 - **Actions per coach**: change plan, extend, mark paid (proof shown), block / unblock, hide from the coach search, reset PIN, close account. No "log in as coach": the owner never sees a coach's client data (privacy rule).
@@ -107,22 +107,23 @@ Rule #1 (screens stay the same) holds for the move itself. These come after it a
 2. **Instant coach pages** (§5) instead of builds.
 3. **Faster reads** in SQL for the busiest screens (Wave 6, already planned).
 4. **Self-serve sign-up and plans** (§3, §4, §5).
-5. Later, each its own decision: live updates through Supabase Realtime instead of the 60 s check, payment gateway, English (D38, first phase after the move).
+5. Later, each its own decision: live updates through Supabase Realtime instead of the 60 s check, English (D38, first phase after the move).
 
-## 9. Decisions for the owner (round 7, proposed)
+## 9. Decisions (round 7, answered by the owner 2026-12-07)
 
-| # | Question | Recommendation |
+| # | Question | Owner's answer |
 | --- | --- | --- |
-| D57 | Addresses | Public pages on **xnkcoach.id**, the app on **app.xnkcoach.id/&lt;slug&gt;/** (panel) and **/&lt;slug&gt;/klien/** (clients), as in §2. |
-| D58 | Owner's move night | Keep it as planned: xnk.my.id → xnkcoach.id/xnk on the night, then xnkcoach.id/xnk moves to app.xnkcoach.id/xnk with a redirect when Wave 8 ships (one more redirect, nothing for clients to do). |
-| D59 | Who can sign up | **Anyone, opens on Free at once**; the owner can block. (Replaces D18 "new coaches need the owner's approval".) |
-| D60 | Free plan | 5 active clients, 1 coach, core features, **push only, no email**, "Didukung XNK" mark. |
-| D61 | Inactive Free accounts | After 90 days with no login: a push reminder, then after 30 more days a freeze (read-only, page hidden from the search); data kept; deleted only by the coach or by the owner by hand. |
-| D62 | Coach page | One template, coach edits it in Pengaturan, live within a minute; custom domains later (D32). |
-| D63 | Plan payments | QRIS / transfer with proof, owner confirms in XNK HQ; gateway later. |
-| D64 | New coaches on Apps Script | **Stop** once sign-up is live: new coaches start on Supabase only; existing xnk.web.id coaches keep working until their move night. |
-| D65 | Order | Owner's move first (Sunday night), then Wave 8 (sign-up, Free, coach pages, HQ) **before** moving hub coaches, so moved coaches land in the new app directly. |
+| D57 | Where the app lives | **app.xnkcoach.id/&lt;slug&gt;/** (panel) and **/&lt;slug&gt;/klien/** (clients); public pages on xnkcoach.id (§2). |
+| D58 | Owner's move night | Unchanged: xnk.my.id → xnkcoach.id/xnk on the night; xnkcoach.id/xnk moves to app.xnkcoach.id/xnk with a redirect when Wave 8 ships. |
+| D59 | Who can sign up | **Anyone, opens on Free at once**; the owner can block. Replaces D18. |
+| D60 | Free plan | **3 active clients**, 1 coach, core features, **push only, no email**, "Didukung XNK" mark. |
+| D61 | Inactive Free accounts | **Freeze after 90 days** without a login: a push reminder, then 30 days later read-only and hidden from the coach search; data kept; a login unfreezes it. |
+| D62 | Coach page | **Template + pick sections**: fixed hero, the coach turns sections on/off and orders them; paid plans get more sections (§5). |
+| D63 | Plan payments | **QRIS / transfer with proof, the owner confirms in XNK HQ.** No payment gateway. |
+| D64 | New coaches on Apps Script | **Stop** once sign-up is live; existing xnk.web.id coaches keep working until their move night, then redirect forever. |
+| D65 | Order | **Owner's move first, then Wave 8, then hub coaches** straight into app.xnkcoach.id. |
+| D66 | XNK HQ at launch | **Full HQ at launch** (all of §6). |
 
 ## 10. Capacity on the Supabase Free plan (D55)
 
-Measured: about 460 bytes per stored row. A Free coach with 5 clients writes roughly 1–2 MB a year; 200 Free coaches ≈ 300 MB a year of the 500 MB database. Function calls: a coach with 5 active clients uses a few thousand calls a month; the 500,000 a month limit fits a few hundred active coaches, helped by the device copies and the edge cache for public pages. Photos are a paid feature, so Free coaches add nothing to the 1 GB file storage. The usage watch alerts the owner at 70 % and 90 %; nothing upgrades by itself (D55). When paying coaches make it worth it, the owner decides on Supabase Pro with the numbers in front of them.
+Measured: about 460 bytes per stored row. A Free coach with 3 clients writes roughly 1 MB a year; 200 Free coaches ≈ 300 MB a year of the 500 MB database. Function calls: a coach with a handful of active clients uses a few thousand calls a month; the 500,000 a month limit fits a few hundred active coaches, helped by the device copies and the edge cache for public pages. Photos are a paid feature, so Free coaches add nothing to the 1 GB file storage. The usage watch alerts the owner at 70 % and 90 %; nothing upgrades by itself (D55). When paying coaches make it worth it, the owner decides on Supabase Pro with the numbers in front of them.
