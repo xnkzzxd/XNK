@@ -345,6 +345,22 @@ function _pushEvent_(msg) {
   } catch (e) { Logger.log('Push seketika gagal: ' + e); return 0; }
 }
 
+/**
+ * Fase V (D13): coach yang pindah ke mesin baru tidak memakai Telegram lagi. Dengan NOTIF_PUSH_ALERTS=true (dipasang
+ * alat pindah), pemberitahuan pemilik dari kirimNotifTelegram_ juga dikirim sebagai push ke perangkat coach: baris
+ * pertama jadi judul, sisanya isi, tanpa HTML. Tanpa properti itu tidak terjadi apa-apa (produksi tidak berubah).
+ */
+function _notifPushAlert_(pesan) {
+  if (_pushProp_('NOTIF_PUSH_ALERTS') !== 'true' || !_pushOn_()) return 0;
+  var plain = String(pesan == null ? '' : pesan).replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  var lines = plain.split(/\r?\n/).map(function(x) { return x.trim(); }).filter(String);
+  if (!lines.length) return 0;
+  var title = _pushClip_(lines[0], 60);
+  var body = _pushClip_(lines.slice(1).join(' · '), 160) || title;
+  return _pushEvent_({ target: 'admin', kind: 'info', slot: _sha256Hex_(plain).slice(0, 12) + '-' + Date.now(), title: title, body: body });
+}
+
 /** Opsional: PUSH_GH_TOKEN = token GitHub dengan izin Actions (write). Tanpa itu pesan menunggu giliran cron (<= ~15 menit). */
 function _pushKick_() {
   var token = _pushProp_('PUSH_GH_TOKEN');

@@ -297,6 +297,7 @@
     const triggers = (snap.triggers || []).map(trigObj);
     let triggersChanged = false;
     const logs = [];
+    const mails = [];
 
     const scriptProps = {
       getProperty: k => (Object.prototype.hasOwnProperty.call(props, k) ? props[k] : null),
@@ -406,9 +407,19 @@
         getEffectiveUser: () => ({ getEmail: () => snap.effectiveUser || '' }),
         getScriptTimeZone: () => tz,
       },
+      // Email (T-3123): kept in diff().mail and sent by the engine after the rows are saved (a failed save sends
+      // nothing). The daily quota is the coach's cap minus what was sent today (engine.js); the code's own
+      // _mailSend_ / Kuota.gs checks and counts it exactly as on Apps Script.
       MailApp: {
-        sendEmail: msg => { if (needing()) throw new Error('Berkas sedang dimuat.'); if (!snap.mail) throw new Error('Email belum tersedia di mesin baru.'); snap.mail(msg); },
-        getRemainingDailyQuota: () => (snap.mailQuota == null ? 100 : snap.mailQuota),
+        sendEmail: (a, b, c, d) => {
+          if (needing()) throw new Error('Berkas sedang dimuat.');
+          const msg = typeof a === 'object' && a ? a : Object.assign({ to: a, subject: b, body: c }, d || {});
+          if (!msg.to || !msg.subject) throw new Error('Email tanpa penerima atau judul.');
+          mails.push({ to: String(msg.to), subject: String(msg.subject), html: msg.htmlBody == null ? '' : String(msg.htmlBody),
+            text: msg.body == null ? '' : String(msg.body), name: msg.name ? String(msg.name) : '', replyTo: msg.replyTo ? String(msg.replyTo) : '' });
+          if (snap.mail) snap.mail(msg);
+        },
+        getRemainingDailyQuota: () => Math.max(0, (snap.mailQuota == null ? 100 : snap.mailQuota) - mails.length),
       },
       UrlFetchApp: {
         fetch: (url, opts) => {
@@ -455,6 +466,7 @@
       if (triggersChanged) out.triggers = triggers.map(t => t.spec);
       out.files = { put: Object.keys(filePut).map(id => filePut[id]), trash: Object.keys(fileTrash).filter(id => !filePut[id]), share: Object.keys(fileShare).filter(id => !fileTrash[id]) };
       out.need = Object.keys(need);
+      out.mail = mails.slice();
       out.dirty = Object.keys(out.sheets).length > 0 || Object.keys(propsSet).length > 0 || out.props.del.length > 0 || !!out.triggers;
       return out;
     }
