@@ -12,6 +12,7 @@ create table if not exists tenant_state (
   updated_at timestamptz not null default now()
 );
 alter table tenant_state add column if not exists trigger_last jsonb not null default '{}'::jsonb;  -- cron.js: key → last run (ms)
+alter table tenant_state add column if not exists mail_sent jsonb not null default '{}'::jsonb;     -- emails sent today {day, n} (T-3123)
 
 create table if not exists sheet_meta (
   tenant_id text not null,
