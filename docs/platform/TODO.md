@@ -17,7 +17,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 
 ## Wave 2 · Files, cron, outside services
 - [x] **T-3120** `DriveApp` → Supabase Storage (photos, proofs, coach photos), data URLs unchanged.
-- [ ] **T-3121** Cron (`pg_cron` + `pg_net`): reminders, warm cache, push planner per tenant.
+- [x] **T-3121** Cron (`pg_cron` + `pg_net`): reminders, warm cache, push planner per tenant.
 - [ ] **T-3122** Web Push signed in the Worker (no GitHub relay for moved coaches).
 - [ ] **T-3123** Email through the chosen provider; reminder digests by email and Telegram alerts moved to coach push for moved coaches (D13); quota counting.
 - [ ] **T-3124** Measure every API function on the new engine; list the slow ones (for Wave 6).

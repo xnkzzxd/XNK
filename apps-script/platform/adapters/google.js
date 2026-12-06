@@ -291,7 +291,10 @@
     const props = Object.assign({}, snap.props || {});
     const cache = Object.assign({}, snap.cache || {});
     const propsSet = {}, propsDel = {}, cacheSet = {}, cacheDel = {};
-    const triggers = (snap.triggers || []).map(h => ({ getHandlerFunction: () => h }));
+    // Triggers keep their schedule (T-3121): { h: handler, every?: minutes, at?: WIB hour, day?: 'MONDAY' … }.
+    // Older saves hold only the handler name. cron.js decides when each one is due.
+    const trigObj = spec => { const t = typeof spec === 'string' ? { h: spec } : Object.assign({}, spec); return { spec: t, getHandlerFunction: () => t.h, getUniqueId: () => t.h + '@' + (t.at == null ? '' : t.at) + (t.day || '') + (t.every || '') }; };
+    const triggers = (snap.triggers || []).map(trigObj);
     let triggersChanged = false;
     const logs = [];
 
@@ -421,8 +424,12 @@
         getService: () => ({ getUrl: () => snap.execUrl || '' }),
         getProjectTriggers: () => triggers.slice(),
         newTrigger: handler => {
-          const b = { timeBased: () => b, everyDays: () => b, atHour: () => b, onWeekDay: () => b, everyHours: () => b, everyMinutes: () => b, inTimezone: () => b,
-            create: () => { const t = { getHandlerFunction: () => handler }; triggers.push(t); triggersChanged = true; return t; } };
+          const spec = { h: String(handler) };
+          const b = { timeBased: () => b, inTimezone: () => b,
+            everyMinutes: n => { spec.every = Number(n); return b; }, everyHours: n => { spec.every = 60 * Number(n); return b; },
+            everyDays: n => { spec.every = 1440 * Number(n); return b; }, everyWeeks: n => { spec.every = 10080 * Number(n); return b; },
+            atHour: hr => { spec.at = Number(hr); return b; }, nearMinute: () => b, onWeekDay: d => { spec.day = String(d); return b; },
+            create: () => { const t = trigObj(spec); triggers.push(t); triggersChanged = true; return t; } };
           return b;
         },
         deleteTrigger: t => { const i = triggers.indexOf(t); if (i >= 0) { triggers.splice(i, 1); triggersChanged = true; } },
@@ -445,7 +452,7 @@
         if (after.length < before.length) changed = true;
         if (changed || n !== after.length) out.sheets[s.name] = { rows, length: after.length, isNew: s.isNew };
       });
-      if (triggersChanged) out.triggers = triggers.map(t => t.getHandlerFunction());
+      if (triggersChanged) out.triggers = triggers.map(t => t.spec);
       out.files = { put: Object.keys(filePut).map(id => filePut[id]), trash: Object.keys(fileTrash).filter(id => !filePut[id]), share: Object.keys(fileShare).filter(id => !fileTrash[id]) };
       out.need = Object.keys(need);
       out.dirty = Object.keys(out.sheets).length > 0 || Object.keys(propsSet).length > 0 || out.props.del.length > 0 || !!out.triggers;

@@ -20,6 +20,7 @@
   const node = typeof module === 'object' && module.exports && typeof require === 'function';
   const G = node ? require('./google.js') : root.XNK_GOOGLE;
   const F = node ? require('./files.js') : root.XNK_FILES;
+  const C = node ? require('./cron.js') : root.XNK_CRON;
   const MAX_FILE_PASSES = 4;
 
   // Date: local time = Jakarta (google.js makeLocalDate), as in Apps Script; the machine may be in UTC.
@@ -128,8 +129,9 @@
       return { text: r.text, stats };
     }
 
-    /** Call a trigger handler (runReminderTick, runWarmTick …) under the lock, like a time-driven trigger. */
-    async function trigger(tenant, name) {
+    /** Call a trigger handler (runReminderTick, runWarmTick …) under the lock, like a time-driven trigger.
+     *  key (from tick): saved with the run as the trigger's last run, in the same transaction. */
+    async function trigger(tenant, name, key) {
       return store.locked(tenant, async tx => {
         const snap = await tx.load(tenant);
         const r = await pass(tenant, snap, inst => {
@@ -140,14 +142,34 @@
         const d = r.diff;
         const cache = stripCache(d);
         await saveFiles(tenant, d);
+        if (key) d.triggerLast = { [key]: (o.now || Date.now)() };
         if (d.dirty) await tx.commit(tenant, d, null);
+        else if (key) await tx.commit(tenant, { triggerLast: d.triggerLast, onlyTriggerLast: true }, null);
         await saveCache(tenant, cache);
         await afterFiles(tenant, d);
         return d.dirty;
       });
     }
 
-    return { handle, trigger, writeSet, instance, files };
+    /** One cron tick for a coach: runs every trigger that is due (cron.js), one after another.
+     *  A failing trigger is reported and still counts as run, so it waits for its next turn instead of every tick. */
+    async function tick(tenant) {
+      const now = (o.now || Date.now)();
+      const snap = await store.load(tenant);
+      const list = C.due(snap.triggers, snap.triggerLast, now);
+      const ran = [];
+      for (const t of list) {
+        const t0 = Date.now();
+        try { ran.push({ h: t.h, saved: await trigger(tenant, t.h, t.key), ms: Date.now() - t0 }); }
+        catch (e) {
+          ran.push({ h: t.h, error: String(e && e.message || e), ms: Date.now() - t0 });
+          await store.commit(tenant, { triggerLast: { [t.key]: now }, onlyTriggerLast: true }, null).catch(() => {});
+        }
+      }
+      return { tenant, ran };
+    }
+
+    return { handle, trigger, tick, writeSet, instance, files };
   }
 
   return { createEngine, SERVICE_NAMES };

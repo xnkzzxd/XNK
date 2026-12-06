@@ -5,6 +5,8 @@
 // fetched once per cold start from GitHub at a pinned commit. Data lives in the tables of adapters/schema.sql,
 // reached with the function's own SUPABASE_DB_URL (service role; the browser never gets a Supabase key).
 // Files (photos, payment proofs) live in Supabase Storage buckets xnk-private / xnk-public (adapters/files.js).
+// Timed jobs (T-3121): pg_cron (adapters/cron.sql) posts .../xnk-engine/<tenant>/_tick every 5 minutes for each coach
+// with triggers, with the secret kept in Supabase Vault; the engine runs the triggers that are due (adapters/cron.js).
 // Tenants named demo* are seeded with the demo sample data on first use; any other tenant must be copied in first.
 import postgres from 'npm:postgres@3.4.5';
 
@@ -64,6 +66,33 @@ async function ensureSeed(tenant: string) {
   seeded.add(tenant);
 }
 
+// The cron secret lives only in Supabase Vault: the database job sends it, the function reads it from the database.
+let cronSecret = '';
+async function cronOk(req: Request) {
+  const got = req.headers.get('x-xnk-cron') ?? '';
+  if (!cronSecret) {
+    const r = await sql`select decrypted_secret from vault.decrypted_secrets where name = 'xnk_cron_secret'`;
+    cronSecret = r.length ? String(r[0].decrypted_secret) : '';
+  }
+  if (!cronSecret || got.length !== cronSecret.length) return false;
+  let diff = 0;
+  for (let k = 0; k < got.length; k++) diff |= got.charCodeAt(k) ^ cronSecret.charCodeAt(k);
+  return diff === 0;
+}
+async function tickRoute(req: Request, tenant: string) {
+  if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
+  try {
+    const st = await sql`select 1 from tenant_state where tenant_id = ${tenant}`;
+    if (!st.length) return json({ ok: false, error: 'Coach belum dipindahkan.' });
+    const r = await engine.tick(tenant);
+    console.log('xnk-tick', JSON.stringify(r));
+    return json({ ok: true, data: r });
+  } catch (e) {
+    console.error('xnk-tick', tenant, String((e as Error)?.message ?? e));
+    return json({ ok: false, error: 'Server sedang sibuk.' });
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
   const t0 = performance.now();
@@ -78,6 +107,7 @@ Deno.serve(async (req) => {
   const tenant = (i >= 0 && parts[i + 1]) || DEFAULT_TENANT;
   if (!/^[a-z0-9-]{2,40}$/.test(tenant)) return json({ ok: false, error: 'Permintaan tidak valid.', auth: false, v: 0 });
   if (req.method === 'GET') return json({ cold, tenant, stats: store.stats });
+  if (parts[i + 2] === '_tick') return tickRoute(req, tenant);
   try {
     await ensureSeed(tenant);
     const body = await req.text();
