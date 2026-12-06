@@ -54,7 +54,7 @@ async function installAndTick(store) {
   assert.equal((await post('updateAppSettings', [tok, { warmEnabled: true }])).ok, true);
   const snap = await store.load('c1');
   assert.deepEqual(snap.triggers, [{ h: 'runWarmTick', every: 15 }]);
-  assert.deepEqual(await store.tenantsWithTriggers(), ['c1']);
+  assert.ok((await store.tenantsWithTriggers()).includes('c1'));   // other test files may have coaches in the same database
 
   const r1 = await eng.tick('c1');
   assert.deepEqual(r1.ran.map(x => x.h), ['runWarmTick']);
@@ -69,7 +69,7 @@ async function installAndTick(store) {
   assert.equal((await post('updateAppSettings', [tok, { warmEnabled: false }])).ok, true);
   now += 60 * MIN;
   assert.deepEqual((await eng.tick('c1')).ran, []);
-  assert.deepEqual(await store.tenantsWithTriggers(), []);
+  assert.ok(!(await store.tenantsWithTriggers()).includes('c1'));
 }
 test('engine: the code installs a trigger with its schedule, ticks run it on time and remember it', () => installAndTick(createMemoryStore()));
 
