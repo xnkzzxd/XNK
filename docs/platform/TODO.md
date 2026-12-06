@@ -18,12 +18,12 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 ## Wave 2 · Files, cron, outside services
 - [x] **T-3120** `DriveApp` → Supabase Storage (photos, proofs, coach photos), data URLs unchanged.
 - [x] **T-3121** Cron (`pg_cron` + `pg_net`): reminders, warm cache, push planner per tenant.
-- [ ] **T-3122** Web Push signed in the Worker (no GitHub relay for moved coaches).
+- [x] **T-3122** Web Push signed in the Worker (no GitHub relay for moved coaches).
 - [ ] **T-3123** Email through the chosen provider; reminder digests by email and Telegram alerts moved to coach push for moved coaches (D13); quota counting.
 - [ ] **T-3124** Measure every API function on the new engine; list the slow ones (for Wave 6).
 
 ## Wave 3 · Copy tools and the test coach
-- [ ] **T-3125** `pull-sheet` (+ cell types) and owner-only `exportProps`; `load-tenant`; `verify-tenant` (counts, checksums, 40 compared answers).
+- [ ] **T-3125** `pull-sheet` (+ cell types) and owner-only `exportProps`; `load-tenant`; `verify-tenant` (counts, checksums, 40 compared answers). Leave `PUSH_GH_TOKEN` out (the new engine sends pushes itself, T-3122).
 - [ ] **T-3126** `push-back`: nightly copy into the old Sheet, run by the old Apps Script project.
 - [ ] **T-3127** Test coach on the new engine with fake data for 2 weeks: 👤 uses it a few minutes a day on the phone, Claude's checks run on every change (D37); fix every difference found.
 

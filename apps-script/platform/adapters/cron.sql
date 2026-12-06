@@ -24,7 +24,11 @@ begin
   select decrypted_secret into s from vault.decrypted_secrets where name = 'xnk_cron_secret';
   select decrypted_secret into base from vault.decrypted_secrets where name = 'xnk_engine_url';
   if s is null or base is null then return 0; end if;
-  for t in select tenant_id from public.tenant_state where jsonb_array_length(triggers) > 0 order by tenant_id loop
+  -- coaches with triggers, or with Web Push on (the tick also sends waiting pushes, T-3122)
+  for t in select s.tenant_id from public.tenant_state s
+           where jsonb_array_length(s.triggers) > 0
+              or exists (select 1 from public.props p where p.tenant_id = s.tenant_id and p.key = 'PUSH_VAPID_PUBLIC' and p.value <> '')
+           order by s.tenant_id loop
     perform net.http_post(base || t.tenant_id || '/_tick', '{}'::jsonb, '{}'::jsonb,
       jsonb_build_object('Content-Type', 'application/json', 'x-xnk-cron', s), 120000);
     n := n + 1;

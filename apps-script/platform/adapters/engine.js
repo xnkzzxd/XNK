@@ -21,6 +21,8 @@
   const G = node ? require('./google.js') : root.XNK_GOOGLE;
   const F = node ? require('./files.js') : root.XNK_FILES;
   const C = node ? require('./cron.js') : root.XNK_CRON;
+  const P = node ? require('./push.js') : root.XNK_PUSH;
+  const PUSH_ROUNDS = 5, PUSH_POOL = 6, PUSH_PULL_LIMIT = 60;
   const MAX_FILE_PASSES = 4;
 
   // Date: local time = Jakarta (google.js makeLocalDate), as in Apps Script; the machine may be in UTC.
@@ -29,7 +31,8 @@
 
   /**
    * gsSource: all src/*.gs joined (build-worker.js makes it).
-   * opts: { store, files (files.js; default in memory), tz, execUrl, effectiveUser, now, fetch, mail, log }.
+   * opts: { store, files (files.js; default in memory), tz, execUrl, effectiveUser, now, fetch, mail, log,
+   *         push: { fetch, subject, hubPublic, hubPrivate } (Web Push sender, push.js; off when missing) }.
    */
   function createEngine(gsSource, opts) {
     const o = opts || {};
@@ -94,6 +97,7 @@
         const cache = stripCache(r.diff);
         await saveFiles(tenant, r.diff);
         if (r.diff.dirty) { await tx.commit(tenant, r.diff, null); stats.saved = true; }
+        if (r.diff.sheets.PushOutbox) stats.push = true;   // a message waits: the function sends it after answering
         await saveCache(tenant, cache);
         await afterFiles(tenant, r.diff);
         return r.text;
@@ -124,6 +128,7 @@
           return { text: await runLocked(tenant, body, stats), stats };
         }
         stats.saved = true;
+        if (r.diff.sheets.PushOutbox) stats.push = true;
       }
       await saveCache(tenant, cache);
       return { text: r.text, stats };
@@ -132,12 +137,16 @@
     /** Call a trigger handler (runReminderTick, runWarmTick …) under the lock, like a time-driven trigger.
      *  key (from tick): saved with the run as the trigger's last run, in the same transaction. */
     async function trigger(tenant, name, key) {
+      return (await callLocked(tenant, name, [], key, 'Trigger tidak dikenal: ')).dirty;
+    }
+    /** Call a server function by name under the coach's lock and save what it changed. Returns { dirty, value }. */
+    async function callLocked(tenant, name, args, key, unknownMsg) {
       return store.locked(tenant, async tx => {
         const snap = await tx.load(tenant);
         const r = await pass(tenant, snap, inst => {
           const f = inst.lookup(name);
-          if (typeof f !== 'function') throw new Error('Trigger tidak dikenal: ' + name);
-          f();
+          if (typeof f !== 'function') throw new Error((unknownMsg || 'Fungsi tidak dikenal: ') + name);
+          return f.apply(null, args || []);
         });
         const d = r.diff;
         const cache = stripCache(d);
@@ -147,8 +156,30 @@
         else if (key) await tx.commit(tenant, { triggerLast: d.triggerLast, onlyTriggerLast: true }, null);
         await saveCache(tenant, cache);
         await afterFiles(tenant, d);
-        return d.dirty;
+        return { dirty: d.dirty, value: r.out };
       });
+    }
+
+    /** Send the coach's waiting Web Push messages (T-3122): the same outbox rules as the GitHub relay
+     *  (_pushRelayPullImpl_ / _pushRelayAckImpl_ in Push.gs), but signed and encrypted here. */
+    async function sendPush(tenant) {
+      const total = { sent: 0, gone: 0, failed: 0, rounds: 0 };
+      if (!o.push) { total.skipped = 'tanpa-pengirim'; return total; }
+      for (let round = 0; round < PUSH_ROUNDS; round++) {
+        const pulled = (await callLocked(tenant, '_pushRelayPullImpl_', [])).value || {};
+        const msgs = Array.isArray(pulled.messages) ? pulled.messages : [];
+        if (!msgs.length) break;
+        // A hub coach's server never hands out the private key; the hub key (Vault) is used only for the hub public key.
+        const priv = pulled.privateKey || (o.push.hubPublic && pulled.key === o.push.hubPublic ? o.push.hubPrivate : '');
+        if (!pulled.key || !priv) { total.skipped = 'tanpa-kunci'; break; }
+        const vapid = { publicKey: pulled.key, privateKey: priv, subject: o.push.subject || 'https://xnk.web.id' };
+        total.rounds++;
+        const results = await P.pool(msgs, PUSH_POOL, async m => ({ id: m.id, s: await P.send(m, vapid, o.push.fetch) }));
+        results.forEach(r => { if (r.s === 'ok') total.sent++; else if (r.s === 'gone') total.gone++; else total.failed++; });
+        await callLocked(tenant, '_pushRelayAckImpl_', [results]);
+        if (msgs.length < PUSH_PULL_LIMIT) break;
+      }
+      return total;
     }
 
     /** One cron tick for a coach: runs every trigger that is due (cron.js), one after another.
@@ -166,10 +197,19 @@
           await store.commit(tenant, { triggerLast: { [t.key]: now }, onlyTriggerLast: true }, null).catch(() => {});
         }
       }
-      return { tenant, ran };
+      let push = null;
+      if (o.push && pushOn(snap.props)) {
+        try { push = await sendPush(tenant); } catch (e) { push = { error: String(e && e.message || e) }; }
+      }
+      return { tenant, ran, push };
+    }
+    // Same test as _pushOn_ in Push.gs, on the loaded Script Properties (no run needed when push is off).
+    function pushOn(props) {
+      const p = k => String((props || {})[k] || '').trim();
+      return !!(p('PUSH_VAPID_PUBLIC') && p('PUSH_RELAY_SECRET').length >= 24 && p('PUSH_ENABLED') !== 'false');
     }
 
-    return { handle, trigger, tick, writeSet, instance, files };
+    return { handle, trigger, tick, sendPush, pushOn, call: (tenant, name, args) => callLocked(tenant, name, args), writeSet, instance, files };
   }
 
   return { createEngine, SERVICE_NAMES };
