@@ -39,7 +39,7 @@
   function wlEnsureData() {
     if (!wl || wlRt.data) return;
     const scope = wl.scope;
-    wlData(wl.mode, wl.memberId).then(function (r) { if (wl && wl.scope === scope) { wlRt.data = r[0] || {}; wlRender(); } }).catch(function () {});
+    wlData(wl.mode, wl.memberId).then(function (r) { if (wl && wl.scope === scope) { wlRt.data = r[0] || {}; wlFillLastAll(); wlSave(); wlRender(); } }).catch(function () {});
   }
   function wlProgramDays() {
     if (!wl) return [];
@@ -121,9 +121,17 @@
     const d = wlRt.data;
     if (wlPrefs().prev === 'rutin' && wl.hari && d) {
       const day = (d.days || []).find(x => x.tanggal !== wl.date && x.items.some(it => it.key === e.key && it.hari === wl.hari));
-      return day ? day.items.find(it => it.key === e.key && it.hari === wl.hari).sets : null;
+      if (day) return day.items.find(it => it.key === e.key && it.hari === wl.hari).sets;
     }
-    return e.last && e.last.sets ? e.last.sets : null;
+    if (e.last && e.last.sets && e.last.sets.length) return e.last.sets;
+    // Data datang setelah gerakan disusun (draf dilanjutkan) atau kunci lama berbeda: baca langsung dari riwayat.
+    const l = !e.had && d ? wlLastOf(e, d, wl.date) : null;
+    return l ? l.sets : null;
+  }
+  // Data riwayat baru tiba: gerakan yang belum punya catatan terakhir diberi (set yang sudah diisi tidak diubah).
+  function wlFillLastAll() {
+    if (!wl || !wlRt.data) return;
+    wl.entries.forEach(function (e) { if (!e.had && !e.last) { const l = wlLastOf(e, wlRt.data, wl.date); if (l) e.last = l; } });
   }
   // Set ke-j dicocokkan dengan set sebelumnya berjenis sama (pemanasan dengan pemanasan, set kerja dengan set kerja).
   function wlPrevAt(e, j) {
@@ -901,8 +909,8 @@
     const have = wl.entries.findIndex(x => x.key === e.key);
     if (have !== -1) { window.wlOpen(have); window.showToast('Gerakan itu sudah ada.'); return; }
     if (wl.entries.length >= 20) { window.showToast('Maksimal 20 gerakan sekali latihan.'); return; }
-    const last = wlRt.data && wlRt.data.last ? wlRt.data.last[e.key] : null;
-    if (last && last.tanggal !== wl.date) { e.last = last; e.kind = kind || wlKindGuess(info, last.sets); e.sets = last.sets.map(s => Object.assign(wlCopy(s), { done: false, rpe: '' })); }
+    const last = wlLastOf(e, wlRt.data, wl.date);
+    if (last) { e.last = last; e.kind = kind || wlKindGuess(info, last.sets); e.sets = last.sets.map(s => Object.assign(wlCopy(s), { done: false, rpe: '' })); }
     else e.sets = [wlBlank(), wlBlank(), wlBlank()].map(s => Object.assign(s, e.kind === 'waktu' ? { durasi: 30 } : (e.kind === 'jarak' ? { jarak: 400 } : { rep: 10 })));
     wlWarmApply(e);
     wl.entries.push(e); wl.open = wl.entries.length - 1;

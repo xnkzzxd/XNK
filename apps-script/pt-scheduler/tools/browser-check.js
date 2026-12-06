@@ -879,6 +879,41 @@ async function contrastReport(page) {
     await adm.context.close();
   })().catch(sectionCrash);
 
+  // ── Kolom SEBELUMNYA (2026-12-06, protes coach): latihan kosong + Tambah gerakan menemukan catatan lama walau barisnya
+  //    memakai ID lain untuk gerakan bernama sama (wlLastOf) ───────
+  console.log('Logger · nilai sebelumnya');
+  await (async () => {
+    const env = richEnv();
+    const adminTok = env.adminToken();
+    env.call('_workoutSheet_');
+    const wk = env.sheet('WorkoutLog');
+    wk.rows = wk.rows.filter((r, i) => i === 0 || r[1] !== 'PT-A');
+    const past = env.call('_addDaysIso_', env.call('_todayWib_'), -3), at = new Date().toISOString();
+    // Baris lama: ID yang tidak dikenal pustaka sekarang, nama sama dengan gerakan pustaka 0085.
+    [1, 2, 3].forEach(n => wk.rows.push(['WKL-OLD-' + n, 'PT-A', past, '', '', '', 'zz01', 'Romanian Deadlift (Barbell)', 'upper legs', 'hamstrings', n, 15, 12, '', '', '', '', 'admin', at, '', '']));
+    const lib = { v: 5, base: 'data:image/gif;base64,', credit: 'test', pm: {}, pa: {}, items: [
+      { id: '0085', n: 'Romanian Deadlift (Barbell)', r: 'barbell romanian deadlift', b: 'upper legs', q: 'barbell', t: 'hamstrings', g: 'R0lGODlhAQABAAAAACw=' },
+      { id: '0585', n: 'Leg Extension (Machine)', r: 'lever leg extension', b: 'upper legs', q: 'leverage machine', t: 'quads', g: 'R0lGODlhAQABAAAAACw=' }] };
+    for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
+      const adm = await openPage(browser, env, '/Index', [], { xnk_admin_token: adminTok }, { viewport: vp, wait: 1500 });
+      const page = adm.page;
+      await page.route('https://xnk.my.id/exercises/exercises.min.json', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(lib) }));
+      await page.evaluate(() => window.wlStart({ mode: 'admin', memberId: 'PT-A', hari: '', fresh: true }));
+      await page.waitForTimeout(1800);
+      await page.evaluate(() => window.wlAddOpen());
+      await page.waitForTimeout(800);
+      await page.evaluate(() => { window.exsToggle('0085'); window.exsToggle('0585'); window.exsAdd(); });
+      await page.waitForTimeout(800);
+      const prev = await page.$$eval('#wl-screen .wl-ex', els => els.map(s => Array.from(s.querySelectorAll('.wl-prev')).map(b => b.textContent.trim())));
+      check(prev.length === 2 && prev[0].length === 3 && prev[0].every(t => /15 kg × 12/.test(t)), 'logger ' + label + ': SEBELUMNYA shows the old record logged under another ID with the same name (' + JSON.stringify(prev[0] || []) + ')');
+      check(prev[1] && prev[1].every(t => t === '–'), 'logger ' + label + ': an exercise without history stays "–"');
+      check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'logger ' + label + ': no sideways scroll');
+      await page.evaluate(() => window.wlDiscard(true));
+      noErrors(adm.errors);
+      await adm.context.close();
+    }
+  })().catch(sectionCrash);
+
   // ── Sinkron latihan (T-3000…T-3004): lihat latihan, detail sesi tanpa catat ulang, kartu bagikan ikut angka baru ───────
   console.log('Lihat latihan (sinkron coach ↔ klien)');
   await (async () => {
