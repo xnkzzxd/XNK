@@ -1,5 +1,9 @@
 # Phase V status (newest first)
 
+## 2026-12-06 · Plan: Supabase stays on the Free plan (D55)
+- Owner: no Supabase Pro. D9 and D24 changed, new D55 (Free limits), Design §8b rewritten (Drive export is the main backup, keep-awake job, one cron call for all coaches, usage watch at 70 % / 90 %), Risks K9/K10/K10b, TODO T-3128 added, T-3132 and T-3134 changed.
+- Measured on `xnk-test`: about 460 bytes per sheet row with index; estimate about 200 client-years fit in 500 MB.
+
 ## 2026-12-06 · T-3121 timed jobs on Supabase cron
 - Triggers keep their schedule; pg_cron job `xnk-tick` (every 5 min) asks the engine per coach, `adapters/cron.js` picks the due ones (Design §3 "Timed jobs"). Secret only in Supabase Vault (`adapters/cron.sql`); `tenant_state.trigger_last` remembers each run.
 - Checked live on `xnk-test` (demo data): turning on "Siapkan data di latar" saved `{h: runWarmTick, every: 15}`; the cron call ran it (467 ms) and saved its last run; a wrong secret is refused.
