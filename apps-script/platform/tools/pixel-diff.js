@@ -90,6 +90,18 @@ async function shoot(browser, backend, token, screen, size, scheme) {
   await page.evaluate(v => { if (window.navigate) window.navigate(v); }, screen.view).catch(() => {});
   await page.waitForTimeout(1200);
   await page.evaluate(() => { document.querySelectorAll('.toast').forEach(t => t.remove()); }).catch(() => {});
+  // The logo is a CSS mask with an SVG picture: Chromium decodes it lazily, so a screenshot taken too early can miss
+  // it (old against old showed it). Wait until every mask picture on the page is decoded, then two frames.
+  await page.evaluate(async () => {
+    const urls = new Set();
+    document.querySelectorAll('*').forEach(el => {
+      const m = getComputedStyle(el).webkitMaskImage || getComputedStyle(el).maskImage || '';
+      (m.match(/url\("?([^")]+)"?\)/g) || []).forEach(u => urls.add(u.replace(/^url\("?|"?\)$/g, '')));
+    });
+    await Promise.all([...urls].map(u => { const i = new Image(); i.src = u; return i.decode().catch(() => {}); }));
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  }).catch(() => {});
+  await page.waitForTimeout(300);
   const png = await page.screenshot({ fullPage: false });
   await ctx.close();
   return png;
@@ -132,15 +144,24 @@ async function diff(page, a, b) {
     for (const size of Object.keys(SIZES)) {
       for (const scheme of ['light', 'dark']) {
         const name = `${s.id}-${size}-${scheme}`;
-        // A few edge pixels (logo, title bar) can differ between two runs even with the same engine (SELF=1 shows it).
-        // A real difference repeats, noise does not: up to 3 tries, and the screen passes only on an identical pair.
-        let shots, r, tries = 0;
-        do {
-          shots = [];
-          for (const b of back) shots.push(await shoot(browser, b, tokens[b.name + back.indexOf(b)][s.who], s, size, scheme));
-          r = await diff(cmp, shots[0], shots[1]);
+        // A few edge pixels (title-bar corners) can still differ between two runs even with the same engine (SELF=1
+        // shows it). A real difference repeats in every shot, noise does not: up to TRIES shots per side, and the
+        // screen passes as soon as any old shot equals any new shot exactly.
+        const max = Number(process.env.TRIES) || 4, olds = [], news = [];
+        let shots, r, tries = 0, best = null;
+        while (tries < max) {
+          olds.push(await shoot(browser, back[0], tokens[back[0].name + 0][s.who], s, size, scheme));
+          news.push(await shoot(browser, back[1], tokens[back[1].name + 1][s.who], s, size, scheme));
           tries++;
-        } while (r.n !== 0 && tries < 3);
+          const i = tries - 1, pairs = news.map(n => [olds[i], n]).concat(olds.slice(0, i).map(o => [o, news[i]]));   // only pairs not compared yet
+          for (const [a, b] of pairs) {
+            const d = await diff(cmp, a, b);
+            if (!best || d.n < best.r.n) best = { r: d, shots: [a, b] };
+            if (d.n === 0) break;
+          }
+          if (best.r.n === 0) break;
+        }
+        r = best.r; shots = best.shots;
         count++;
         if (r.n !== 0) {
           fails++;

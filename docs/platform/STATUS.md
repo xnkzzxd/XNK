@@ -2,7 +2,7 @@
 
 ## 2026-12-05 · T-3114 Rule #1 proven on the new engine (Wave 1 complete)
 - **Full browser check on the new engine:** `XNK_ENGINE=1 PAGES=static browser-check.js` (every server answer from the new engine's sheet model, a database round trip per call): all checks pass, phone pass included.
-- **Pixel comparison:** `apps-script/platform/tools/pixel-diff.js` shows the same static app from the same demo data, answered once by today's engine and once by the new one: panel Dashboard, Jadwal, Klien and portal Hari ini, Latihan, Progres, Lainnya, each on phone / tablet / desktop in light and dark. **42 of 42 screens are pixel-identical.** Runs with old against old (`SELF=1`) showed a few edge pixels (logo, title bar) can move between any two runs, so a screen gets up to 3 tries and passes only on an identical pair; a real difference repeats.
+- **Pixel comparison:** `apps-script/platform/tools/pixel-diff.js` shows the same static app from the same demo data, answered once by today's engine and once by the new one: panel Dashboard, Jadwal, Klien and portal Hari ini, Latihan, Progres, Lainnya, each on phone / tablet / desktop in light and dark. **42 of 42 screens are pixel-identical.** Runs with old against old (`SELF=1`) showed Chromium sometimes draws the logo (a CSS mask picture) late, and a few title-bar corner pixels can move between any two runs. The tool now waits until every mask picture is decoded, and takes up to 4 shots per side; a screen passes only when some old shot equals some new shot exactly (a real difference repeats in every shot).
 - CI: new job `browser check (new engine)` (browser check + pixel comparison, pictures uploaded on failure), required through `checks`.
 - Next: Wave 2 (T-3120+) per TODO.md.
 
