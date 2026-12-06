@@ -160,6 +160,15 @@ test('copy back: the old project pulls the live copy into its own Sheet (changes
   assert.equal(env.props.XNK_LIVE, undefined);
   ['TELEGRAM_BOT_TOKEN'].forEach(k => assert.notEqual(env.props[k], undefined, k + ' untouched'));
   assert.ok(calls.filter(Boolean).length > 3, 'paged');
+  // T-3134: the finished copy is also saved to Drive as tonight's backup, in XNK Backup/<coach>/Malam.
+  assert.equal(r.backup.ok, true, JSON.stringify(r.backup));
+  assert.equal(env.copies.length, 1);
+  assert.equal(env.copies[0].from, env.ss.getId());
+  const malam = env.folders.find(f => f.id === env.copies[0].parent);
+  const coachDir = env.folders.find(f => f.id === malam.parent);
+  assert.deepEqual([env.folders.find(f => f.id === coachDir.parent).name, coachDir.name, malam.name], ['XNK Backup', T, 'Malam']);
+  assert.match(env.copies[0].name, new RegExp('^' + T + ' \\d{4}-\\d{2}-\\d{2}$'));
+  assert.equal(env.mails.length, 0, 'no alert when all went well');
   // Done for today: the next hourly run does nothing.
   assert.equal(env.call('runPushBack').skipped, 'selesai');
 
@@ -169,4 +178,59 @@ test('copy back: the old project pulls the live copy into its own Sheet (changes
   const before = env.ss.getSheetByName('Schedules').getLastRow();
   assert.match(env.call('runPushBack').error, /belum pindah/);
   assert.equal(env.ss.getSheetByName('Schedules').getLastRow(), before);
+});
+
+// T-3134: nightly Drive backup. Last 8 kept, failures and a late copy reach the owner by email at once, once a day.
+test('nightly backup: 8 copies kept, a failed copy or an unfinished night alerts the owner once', () => {
+  const { env } = oldSystem();
+  env.props.MOVE_PUSHBACK_URL = 'https://abc.supabase.co/functions/v1/xnk-engine/' + T;
+  for (let i = 0; i < 10; i++) {
+    const out = env.call('_pushBackBackup_', env.props.MOVE_PUSHBACK_URL, '2026-12-' + String(10 + i));
+    assert.equal(out.ok, true);
+  }
+  const live = env.copies.filter(c => !c.trashed);
+  assert.equal(live.length, 8, 'last 8 kept');
+  assert.deepEqual(env.copies.filter(c => c.trashed).map(c => c.name), [T + ' 2026-12-10', T + ' 2026-12-11'], 'oldest go first');
+  assert.equal(env.folders.filter(f => f.name === 'Malam').length, 1, 'one folder, reused');
+  assert.equal(env.mails.length, 0);
+
+  env.copyError = 'Drive penuh';
+  const bad = env.call('_pushBackBackup_', env.props.MOVE_PUSHBACK_URL, '2026-12-20');
+  assert.equal(bad.ok, false);
+  assert.equal(env.mails.length, 1);
+  assert.match(env.mails[0].body, /gagal/);
+  assert.doesNotMatch(JSON.stringify(env.mails[0]), /MOVE_SECRET|0812/);
+  assert.equal(JSON.parse(env.props.MOVE_BACKUP_STATE).ok, false);
+
+  // 06:00 WIB with tonight's copy unfinished: one email, not one per hour.
+  env.mails.length = 0;
+  env.call('_pushBackLate_', env.props.MOVE_PUSHBACK_URL, '2026-12-21', { day: '2026-12-21', done: ['A'], ok: false });
+  env.call('_pushBackLate_', env.props.MOVE_PUSHBACK_URL, '2026-12-21', { day: '2026-12-21', done: ['A'], ok: false });
+  assert.equal(env.mails.length, 1);
+  assert.match(env.mails[0].body, /belum lengkap/);
+  // A finished night stays quiet.
+  env.copyError = null;
+  env.call('_pushBackBackup_', env.props.MOVE_PUSHBACK_URL, '2026-12-22');
+  env.call('_pushBackLate_', env.props.MOVE_PUSHBACK_URL, '2026-12-22', { day: '2026-12-22', done: ['A'], ok: true });
+  assert.equal(env.mails.length, 1);
+});
+
+// T-3134: restore reads a backup copy through the same moveExport, only after the owner points it there.
+test('restore: setupMoveSource makes moveExport read a backup copy (owner only), empty goes back', () => {
+  const { env } = oldSystem();
+  const id = 'BACKUP_SHEET_ID_0123456789abc';
+  const bk = env.context.SpreadsheetApp.openById(id);
+  bk.insertSheet('Hanya_Di_Salinan').appendRow(['x']);
+  assert.throws(() => env.call('setupMoveSource', id), /pemilik/);
+  env.activeUserEmail = env.effectiveUserEmail;
+  assert.throws(() => env.call('setupMoveSource', 'bad id!'), /tidak valid/);
+  env.call('setupMoveSource', id);
+  env.activeUserEmail = '';
+  const idx = env.call('moveExport', SECRET, null);
+  assert.deepEqual(idx.sheets.map(s => s.name), ['Hanya_Di_Salinan']);
+  assert.equal(idx.props.MOVE_EXPORT_SRC, undefined, 'MOVE_* never leaves');
+  env.activeUserEmail = env.effectiveUserEmail;
+  env.call('setupMoveSource', '');
+  env.activeUserEmail = '';
+  assert.ok(env.call('moveExport', SECRET, null).sheets.some(s => s.name === 'Schedules'));
 });
