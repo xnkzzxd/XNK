@@ -263,6 +263,7 @@
     getConditionalFormatRules() { return []; }
     setConditionalFormatRules() {}
     _a1(r, c) { let s = ''; for (let n = c; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s + r; }
+    insertColumnsAfter() {}   // rows grow as wide as what is written; there is no fixed grid to widen
     insertRowsAfter(after, n) { const rows = this._mut(); if (after < rows.length) rows.splice(after, 0, ...Array.from({ length: n }, () => [])); }
     deleteRows(start, n) { this._mut().splice(start - 1, n); }
     deleteColumns(start, n) { this._mut().forEach(r => r.splice(start - 1, n)); }
