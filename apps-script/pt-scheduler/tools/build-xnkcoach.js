@@ -1,9 +1,10 @@
 'use strict';
-// The owner's panel on the new domain (Phase V, 2026-12-06): xnkcoach.id/xnk/ serves the same static app as xnk.my.id,
-// talking to the same live Apps Script backend, so both addresses work on the same data while the move to Supabase is
-// prepared. Output: dist/xnkcoach (not committed). The Pages workflow pushes it to the branch site-xnkcoach, which
-// Cloudflare Pages publishes as it is (no build on Cloudflare), after the backend deploy of the same commit.
-//   node apps-script/pt-scheduler/tools/build-xnkcoach.js [outDir] [--exec URL]
+// The new domain (Phase V, 2026-12-06). xnkcoach.id/ is the XNK Coach landing page (the hub landing, built from the hub
+// repo's hub.json; coach links go to xnk.web.id until each coach moves). xnkcoach.id/xnk/ serves the same static app as
+// xnk.my.id; --exec picks its backend (owner's choice until the move night: the rehearsal copy on Supabase).
+// Output: dist/xnkcoach (not committed). Workflow xnkcoach.yml pushes it to the branch site-xnkcoach, which Cloudflare
+// publishes as it is (no build on Cloudflare).
+//   node apps-script/pt-scheduler/tools/build-xnkcoach.js [outDir] [--exec URL] [--hub <hub repo dir>]
 // Each address keeps its own logins and device copies (browser storage is per address), so people log in once there.
 const fs = require('fs');
 const path = require('path');
@@ -11,6 +12,7 @@ const { build, write } = require('./build-static');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const BASE = '/xnk/';
+const HUB_ORIGIN = 'https://xnk.web.id';
 const ROOT_FILES = ['favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'logo.png'];
 
 function manifest() {
@@ -27,8 +29,21 @@ function buildXnkcoach(opts) {
   const app = path.join(out, BASE);
   write(app, build({ site: 'app', exec: opts.exec, manifest: BASE + 'manifest.webmanifest' }));
   fs.writeFileSync(path.join(app, 'manifest.webmanifest'), JSON.stringify(manifest(), null, 2) + '\n');
-  // Cloudflare Pages rules: the domain's front page opens the owner's panel for now (the hub landing comes later).
-  fs.writeFileSync(path.join(out, '_redirects'), '/ /xnk/ 302\n/xnk /xnk/ 301\n');
+  // The landing page at the front (hub repo checked out in opts.hub). Without it the front opens the panel, as before.
+  let redirects = '/xnk /xnk/ 301\n';
+  if (opts.hub) {
+    const hubBuild = require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'build-hub.js'));
+    const cfg = JSON.parse(fs.readFileSync(path.join(opts.hub, 'hub.json'), 'utf8'));
+    const files = hubBuild.landingFiles(hubBuild.readHub(cfg, { baseDir: opts.hub }), { base: HUB_ORIGIN });
+    for (const [n, body] of Object.entries(files)) {
+      if (n === 'robots.txt' || n === 'sitemap.xml') continue;   // they list xnk.web.id pages
+      fs.mkdirSync(path.dirname(path.join(out, n)), { recursive: true });
+      fs.writeFileSync(path.join(out, n), body);
+    }
+  } else {
+    redirects = '/ /xnk/ 302\n' + redirects;
+  }
+  fs.writeFileSync(path.join(out, '_redirects'), redirects);
   fs.writeFileSync(path.join(out, 'robots.txt'), 'User-agent: *\nDisallow: /xnk/\n');
   // Cloudflare may publish the branch as a Worker with static assets (what its "Create" screen makes by default) or as
   // Pages. This config makes "npx wrangler deploy" serve the files as they are, with no build step; Pages ignores it.
@@ -44,7 +59,9 @@ module.exports = { buildXnkcoach, BASE };
 if (require.main === module) {
   const args = process.argv.slice(2);
   const ei = args.indexOf('--exec');
-  const exec = ei >= 0 ? args.splice(ei, 2)[1] : undefined;
-  const out = buildXnkcoach({ outDir: args[0] ? path.resolve(args[0]) : undefined, exec });
+  const exec = ei >= 0 ? args.splice(ei, 2)[1] || undefined : undefined;
+  const hi = args.indexOf('--hub');
+  const hub = hi >= 0 ? path.resolve(args.splice(hi, 2)[1]) : undefined;
+  const out = buildXnkcoach({ outDir: args[0] ? path.resolve(args[0]) : undefined, exec, hub });
   console.log('xnkcoach: ' + path.relative(process.cwd(), out));
 }

@@ -27,3 +27,22 @@ test('builds the panel under /xnk/ with its own manifest, worker and the live ba
   assert.equal(w.main, undefined);
   assert.match(fs.readFileSync(path.join(out, '.assetsignore'), 'utf8'), /^wrangler\.jsonc$/m);
 });
+
+test('with the hub repo, the front page is the XNK Coach landing and coach links go to xnk.web.id', () => {
+  const hub = fs.mkdtempSync(path.join(os.tmpdir(), 'xnkhub-'));
+  fs.writeFileSync(path.join(hub, 'hub.json'), JSON.stringify({ coaches: [
+    { slug: 'contoh', brand: 'Coach Contoh', exec: 'https://script.google.com/macros/s/AKfycbContoh123456789/exec', place: { name: 'Gym Contoh', city: 'Bandung' } }] }));
+  const out = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), exec: 'https://example.supabase.co/functions/v1/xnk-engine/xnk', hub });
+  const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+  assert.match(html, /href="https:\/\/xnk\.web\.id\/contoh\/info\/"/);
+  assert.equal(/href="\/contoh\//.test(html), false);
+  assert.match(html, /location\.replace\("https:\/\/xnk\.web\.id" \+ '\/'/);
+  const city = fs.readFileSync(path.join(out, 'personal-trainer', 'bandung', 'index.html'), 'utf8');
+  assert.match(city, /href="https:\/\/xnk\.web\.id\/contoh\/info\/"/);
+  const redirects = fs.readFileSync(path.join(out, '_redirects'), 'utf8');
+  assert.equal(/^\/ /m.test(redirects), false);
+  assert.match(redirects, /^\/xnk \/xnk\/ 301$/m);
+  assert.equal(fs.existsSync(path.join(out, 'sitemap.xml')), false);
+  assert.match(fs.readFileSync(path.join(out, 'robots.txt'), 'utf8'), /Disallow: \/xnk\//);
+  assert.match(fs.readFileSync(path.join(out, 'xnk', 'config.js'), 'utf8'), /example\.supabase\.co/);
+});

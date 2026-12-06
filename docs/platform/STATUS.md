@@ -1,5 +1,9 @@
 # Phase V status (newest first)
 
+## 2026-12-06 · xnkcoach.id front page = XNK Coach landing
+- Owner: xnkcoach.id is the XNK Coach landing, not the panel. `build-xnkcoach.js --hub <hub repo>` now puts the hub landing (and the city pages, fonts, images, `llms.txt`) at the front, built by `landingFiles(hub, {base})` in `xnk-library/tools/build-hub.js`; coach cards, city lists and the "open my last coach" jump go to `https://xnk.web.id/<slug>/` until each coach moves. robots.txt hides `/xnk/`; no sitemap (the hub's lists xnk.web.id pages). xnk.web.id is unchanged.
+- `/xnk/` stays the owner's panel. Its backend comes from repo variable `XNKCOACH_EXEC` (owner's choice: the Supabase rehearsal copy until the move night); unset = the live Apps Script deployment. Workflow `xnkcoach.yml` checks out the hub repo and also runs daily, so new coaches appear.
+
 ## 2026-12-06 · T-3132 production project (Free)
 - New Free project `xnk-prod` (ref `fzxwcdlhxylzffmgfesu`, Singapore) in the XNK Coach org, next to `xnk-test` (2 active projects = the Free maximum). Engine tables and the two Storage buckets are applied; it holds no coach data yet.
 - Engine: `GET .../xnk-engine/_ping` (one tiny database read) and Vault `xnk_no_demo` (production never makes a demo tenant on request). Workflow `keep-awake.yml` pings both projects daily at 04:17 WIB.

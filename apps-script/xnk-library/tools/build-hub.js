@@ -563,6 +563,25 @@ function build(cfg, opts) {
   files['_hub/versions.json'] = JSON.stringify(built, null, 1) + '\n';
   // T-2240: kunci publik push (bukan rahasia) untuk pemeriksaan; coach menerimanya dari XNK HQ (hubPushKey).
   if (hub.vapid) files['_hub/push.json'] = JSON.stringify({ vapidPublic: hub.vapid }) + '\n';
+  Object.assign(files, landingFiles(hub));
+  // Dasbor pemilik: halaman statis tanpa data; datanya dari XNK HQ setelah login PIN.
+  const adm = fs.readFileSync(path.join(SITE, 'adminxnk.html'), 'utf8')
+    .split("'__PUSAT_URL__'").join(JSON.stringify(hub.pusat))
+    .split('__HUB_COACHES__').join(JSON.stringify(Object.fromEntries(hub.coaches.filter(c => !c.url).map(c => [c.slug, c.brand]))).replace(/</g, '\\u003c'));
+  if (adm.includes('__PUSAT_URL__') || adm.includes('__HUB_COACHES__')) throw new Error('build-hub: penanda adminxnk.html tersisa.');
+  files['adminxnk/index.html'] = cspStatic(adm, 'https://script.google.com https://script.googleusercontent.com');
+  files['404.html'] = cspStatic(fs.readFileSync(path.join(SITE, '404.html'), 'utf8'));
+  files['.nojekyll'] = '';
+  return { files, coaches: hub.coaches };
+}
+
+/**
+ * The landing page with its files (index.html, SEO files, icon, images, fonts, manifest, worker).
+ * opts.base: origin for coach links (T-3131, xnkcoach.id): empty on the hub itself, 'https://xnk.web.id' elsewhere.
+ */
+function landingFiles(hub, opts) {
+  const base = (opts && opts.base) || '';
+  const out = {};
   let landing = landingSales(fs.readFileSync(path.join(SITE, 'index.html'), 'utf8'), hub);
   const contact = hub.contact
     ? `<a class="btn ghost" href="${esc(hub.contact)}" rel="noopener"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>Hubungi XNK Coach</a>`
@@ -579,9 +598,9 @@ function build(cfg, opts) {
     // T-2260: tempat latihan (nama · kota) di bawah nama; data-city / data-q untuk cari dan saring kota di halaman.
     const low = s => s.toLowerCase();
     landing = landing.replace('<!--COACHES-->', listed.map(c =>
-      `<a class="card coach" href="${esc(c.infoUrl || `/${c.slug}/info/`)}" data-city="${c.place ? esc(low(c.place.city)) : ''}" data-q="${esc(low([c.brand, c.slug].concat(c.aliases || [], c.place ? [c.place.name, c.place.city] : []).join(' ')))}">` +
+      `<a class="card coach" href="${esc(c.infoUrl || `${base}/${c.slug}/info/`)}" data-city="${c.place ? esc(low(c.place.city)) : ''}" data-q="${esc(low([c.brand, c.slug].concat(c.aliases || [], c.place ? [c.place.name, c.place.city] : []).join(' ')))}">` +
       `<span class="av${c.accent ? ' acc-' + c.accent : ''}${c.logoFile ? ' logo' : ''}" aria-hidden="true">` +
-      (c.logoFile ? `<img src="/${c.slug}/logo.${c.logoFile.ext}" alt="" width="48" height="48">` : esc(c.brand.trim().charAt(0).toUpperCase() || '?')) + '</span>' +
+      (c.logoFile ? `<img src="${base}/${c.slug}/logo.${c.logoFile.ext}" alt="" width="48" height="48">` : esc(c.brand.trim().charAt(0).toUpperCase() || '?')) + '</span>' +
       `<div><b>${esc(c.brand)}</b>` +
       (c.place ? `<span class="pl"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span>${esc(c.place.name)} <em>· ${esc(c.place.city)}</em></span></span>` : '') +
       `<span>${esc(c.url ? c.url.replace(/^https:\/\/|\/$/g, '') : 'xnk.web.id/' + c.slug)}</span></div><svg class="i go" aria-hidden="true"><use href="#i-arrow"/></svg></a>`).join(''));
@@ -619,26 +638,27 @@ function build(cfg, opts) {
   if (!landing.includes('/*ACCENTS*/')) throw new Error('build-hub: /*ACCENTS*/ tidak ada di hub-site/index.html');
   landing = landing.replace('/*ACCENTS*/', Object.entries(ACCENTS).map(([k, v]) =>
     `.coach .av.acc-${k} { background: ${v[0]}; color: ${v[1]}; } @media (prefers-color-scheme: dark) { .coach .av.acc-${k} { background: ${v[2]}; color: ${v[3]}; } }`).join('\n  '));
-  files['index.html'] = cspStatic(landingLd(landing));
-  Object.assign(files, seoFiles(hub, plain((landing.match(/<meta name="description" content="([^"]*)">/) || [])[1] || '')));
-  files['favicon.ico'] = fs.readFileSync(path.join(SITE, 'desktop.ico'));
-  for (const n of fs.readdirSync(path.join(SITE, 'img'))) files['img/' + n] = fs.readFileSync(path.join(SITE, 'img', n));
+  if (base) {
+    // Another address (xnkcoach.id, T-3131): the coach apps still live on the hub, so opening a coach goes there.
+    for (const [a, b] of [["location.replace('/' +", 'location.replace(' + JSON.stringify(base) + " + '/' +"],
+      ["location.href = '/' + s + '/'", 'location.href = ' + JSON.stringify(base) + " + '/' + s + '/'"],
+      [".href = '/' + last.s + '/'", '.href = ' + JSON.stringify(base) + " + '/' + last.s + '/'"]]) {
+      if (!landing.includes(a)) throw new Error('build-hub: ' + a + ' tidak ada di hub-site/index.html');
+      landing = landing.split(a).join(b);
+    }
+  }
+  out['index.html'] = cspStatic(landingLd(landing));
+  Object.assign(out, seoFiles(hub, plain((landing.match(/<meta name="description" content="([^"]*)">/) || [])[1] || ''), base));
+  out['favicon.ico'] = fs.readFileSync(path.join(SITE, 'desktop.ico'));
+  for (const n of fs.readdirSync(path.join(SITE, 'img'))) out['img/' + n] = fs.readFileSync(path.join(SITE, 'img', n));
   // T-2265: huruf landing (Inter Tight, JetBrains Mono; OFL, berkas lisensi ikut), dari situs sendiri: tanpa Google, ikut offline.
-  for (const n of fs.readdirSync(path.join(SITE, 'fonts'))) files['fonts/' + n] = fs.readFileSync(path.join(SITE, 'fonts', n));
+  for (const n of fs.readdirSync(path.join(SITE, 'fonts'))) out['fonts/' + n] = fs.readFileSync(path.join(SITE, 'fonts', n));
   // Bisa dipasang (PWA): manifest + service worker yang hanya melayani halaman depan; nama cache ikut isi landing.
-  files['manifest.webmanifest'] = fs.readFileSync(path.join(SITE, 'manifest.webmanifest'), 'utf8');
+  out['manifest.webmanifest'] = fs.readFileSync(path.join(SITE, 'manifest.webmanifest'), 'utf8');
   const sw = fs.readFileSync(path.join(SITE, 'sw.js'), 'utf8');
   if (!sw.includes('__HASH__')) throw new Error('build-hub: __HASH__ tidak ada di hub-site/sw.js');
-  files['sw.js'] = sw.replace('__HASH__', sha(landing + files['manifest.webmanifest']));
-  // Dasbor pemilik: halaman statis tanpa data; datanya dari XNK HQ setelah login PIN.
-  const adm = fs.readFileSync(path.join(SITE, 'adminxnk.html'), 'utf8')
-    .split("'__PUSAT_URL__'").join(JSON.stringify(hub.pusat))
-    .split('__HUB_COACHES__').join(JSON.stringify(Object.fromEntries(hub.coaches.filter(c => !c.url).map(c => [c.slug, c.brand]))).replace(/</g, '\\u003c'));
-  if (adm.includes('__PUSAT_URL__') || adm.includes('__HUB_COACHES__')) throw new Error('build-hub: penanda adminxnk.html tersisa.');
-  files['adminxnk/index.html'] = cspStatic(adm, 'https://script.google.com https://script.googleusercontent.com');
-  files['404.html'] = cspStatic(fs.readFileSync(path.join(SITE, '404.html'), 'utf8'));
-  files['.nojekyll'] = '';
-  return { files, coaches: hub.coaches };
+  out['sw.js'] = sw.replace('__HASH__', sha(landing + out['manifest.webmanifest']));
+  return out;
 }
 
 /**
@@ -711,7 +731,8 @@ function cityGroups(hub) {
  * SEO lokal: /personal-trainer/<kota>/ (satu halaman per kota, untuk pencarian "personal trainer <kota>") dan
  * /personal-trainer/ (semua kota). HTML statis tanpa skrip, hanya data publik hub.json.
  */
-function cityPages(hub) {
+function cityPages(hub, base) {
+  base = base || '';
   const groups = cityGroups(hub), out = {};
   const keys = Object.keys(groups).sort();
   if (!keys.length) return out;
@@ -738,7 +759,7 @@ function cityPages(hub) {
     const url = `${HUB_ORIGIN}/personal-trainer/${k}/`;
     const title = `Personal Trainer ${city} · ${coaches.length} coach`;
     const desc = `Cari personal trainer di ${city}: ${coaches.map(c => c.brand).join(', ')}. Lihat tempat latihan, paket, harga, dan jam kosong, lalu daftar online.`;
-    const items = coaches.map(c => `<li><a href="${esc(c.infoUrl || `/${c.slug}/info/`)}"><b>${esc(c.brand)}</b><span>Personal trainer · ${esc(c.place.name)}, ${esc(city)}</span></a></li>`).join('\n');
+    const items = coaches.map(c => `<li><a href="${esc(c.infoUrl || `${base}/${c.slug}/info/`)}"><b>${esc(c.brand)}</b><span>Personal trainer · ${esc(c.place.name)}, ${esc(city)}</span></a></li>`).join('\n');
     const body = `<nav class="crumb" aria-label="Remah roti"><a href="/">Beranda</a> › <a href="/personal-trainer/">Personal trainer</a> › ${esc(city)}</nav>\n` +
       `<h1>Personal Trainer di ${esc(city)}</h1>\n<p class="lead">${coaches.length} personal trainer di ${esc(city)}. Pilih coach untuk melihat tempat latihan, paket, harga, dan jam kosong.</p>\n<ul class="list">\n${items}\n</ul>`;
     const ld = [{ '@context': 'https://schema.org', '@type': 'ItemList', name: 'Personal Trainer ' + city, url,
@@ -805,7 +826,7 @@ function llmsTxt(hub, desc) {
  * coach (halaman masuk) tidak perlu dirayapi; halaman pengalih dan coach tidak aktif sudah noindex (dibiarkan terbaca
  * supaya noindex-nya terlihat). Tanpa lastmod, supaya build tetap sama byte demi byte.
  */
-function seoFiles(hub, desc) {
+function seoFiles(hub, desc, base) {
   const active = hub.coaches.filter(c => !c.inactive);
   const robots = ['User-agent: *', 'Allow: /', 'Disallow: /adminxnk/', 'Disallow: /_hub/', 'Disallow: /_lib/']
     .concat(...active.map(c => [`Disallow: /${c.slug}/`, `Allow: /${c.slug}/info/`]))
@@ -814,7 +835,7 @@ function seoFiles(hub, desc) {
   const urls = [HUB_ORIGIN + '/'].concat(cities.length ? [HUB_ORIGIN + '/personal-trainer/'] : [], cities.map(k => `${HUB_ORIGIN}/personal-trainer/${k}/`), active.filter(c => !c.infoUrl).map(c => `${HUB_ORIGIN}/${c.slug}/info/`));
   const sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     urls.map(u => `  <url><loc>${esc(u)}</loc></url>`).join('\n') + '\n</urlset>\n';
-  return Object.assign({ 'robots.txt': robots, 'sitemap.xml': sitemap, 'llms.txt': llmsTxt(hub, desc) }, cityPages(hub));
+  return Object.assign({ 'robots.txt': robots, 'sitemap.xml': sitemap, 'llms.txt': llmsTxt(hub, desc) }, cityPages(hub, base));
 }
 
 /** build-tenant.js dari checkout XNK lain (commit coach itu), atau milik build ini. */
@@ -834,7 +855,7 @@ function write(outDir, files) {
   }
 }
 
-module.exports = { citySlug, build, write, readHub, IG_RE, WA_RE, slugError, readLogo, cleanPlace, PLACE_MAX, imageKind, imageSize, RESERVED, SLUG_RE, SECRET_RE, CSP_APP, ACCENTS, ACCENT_NAMES, LOGO_MAX, VAPID_RE, pushPage, aliasFiles, inactiveFiles };
+module.exports = { citySlug, build, write, readHub, IG_RE, WA_RE, slugError, readLogo, cleanPlace, PLACE_MAX, imageKind, imageSize, RESERVED, SLUG_RE, SECRET_RE, CSP_APP, ACCENTS, ACCENT_NAMES, LOGO_MAX, VAPID_RE, pushPage, aliasFiles, inactiveFiles, landingFiles };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
