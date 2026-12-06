@@ -30,6 +30,12 @@ function buildXnkcoach(opts) {
   // Cloudflare Pages rules: the domain's front page opens the owner's panel for now (the hub landing comes later).
   fs.writeFileSync(path.join(out, '_redirects'), '/ /xnk/ 302\n/xnk /xnk/ 301\n');
   fs.writeFileSync(path.join(out, 'robots.txt'), 'User-agent: *\nDisallow: /xnk/\n');
+  // Cloudflare may publish the branch as a Worker with static assets (what its "Create" screen makes by default) or as
+  // Pages. This config makes "npx wrangler deploy" serve the files as they are, with no build step; Pages ignores it.
+  fs.writeFileSync(path.join(out, 'wrangler.jsonc'), JSON.stringify({
+    name: 'xnkcoach', compatibility_date: '2026-12-01', assets: { directory: '.' },
+  }, null, 2) + '\n');
+  fs.writeFileSync(path.join(out, '.assetsignore'), 'wrangler.jsonc\n.assetsignore\n.git\n');
   return out;
 }
 

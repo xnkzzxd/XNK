@@ -2,7 +2,7 @@ name: xnkcoach.id
 
 # The owner's panel on the new domain (Phase V, 2026-12-06): builds xnkcoach.id (tools/build-xnkcoach.js: the same static
 # app as xnk.my.id under /xnk/, same Apps Script backend) and pushes the built files to the branch site-xnkcoach.
-# Cloudflare Pages publishes that branch as it is (no build command on Cloudflare). Like pages.yml, it waits for the
+# Cloudflare publishes that branch as it is (no build command): as Pages, or as a Worker through its wrangler.jsonc. Like pages.yml, it waits for the
 # backend deploy of the same commit first, because the backend is always compatible with the previous frontend.
 on:
   push:

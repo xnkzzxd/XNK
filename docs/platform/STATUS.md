@@ -20,7 +20,7 @@
 - The size per coach is reported by the usage watch (T-3134) instead.
 
 ## 2026-12-06 · xnkcoach.id/xnk works now (owner's request), still on Apps Script
-- The same static panel as xnk.my.id is built for `xnkcoach.id/xnk/` (`tools/build-xnkcoach.js`: own manifest and service worker scoped to `/xnk/`, `/` redirects to `/xnk/`), talking to the same live Apps Script backend, so both addresses work on the same data. Workflow `xnkcoach.yml` builds after the backend deploy and pushes the files to branch `site-xnkcoach`; Cloudflare Pages (owner's account) publishes that branch with no build step. The Supabase move itself is unchanged; at the owner's cutover `xnkcoach.id/xnk` is repointed to the new engine and xnk.my.id redirects (T-3131, T-3133).
+- The same static panel as xnk.my.id is built for `xnkcoach.id/xnk/` (`tools/build-xnkcoach.js`: own manifest and service worker scoped to `/xnk/`, `/` redirects to `/xnk/`), talking to the same live Apps Script backend, so both addresses work on the same data. Workflow `xnkcoach.yml` builds after the backend deploy and pushes the files to branch `site-xnkcoach`; Cloudflare (owner's account) publishes that branch with no build step, as Pages or as a Worker with static assets (the branch carries a `wrangler.jsonc` for `npx wrangler deploy`). The Supabase move itself is unchanged; at the owner's cutover `xnkcoach.id/xnk` is repointed to the new engine and xnk.my.id redirects (T-3131, T-3133).
 
 ## 2026-12-06 · T-3125 copy a coach into the new engine
 - Old system: `src/Pindah.gs` adds `moveExport(secret, req)` (public, guarded only by Script Property `MOVE_SECRET`, refuses when it is unset, so nothing changes until the owner runs `setupMoveSecret` in the editor) and owner-only `setupMoveSecret`.
