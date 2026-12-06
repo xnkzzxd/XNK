@@ -7,7 +7,7 @@ function createMemoryStore(opts) {
   const o = opts || {};
   const now = o.now || (() => Date.now());
   const tenants = {};
-  const T = id => tenants[id] || (tenants[id] = { version: 0, sheets: {}, props: {}, cache: {}, triggers: [], lock: Promise.resolve() });
+  const T = id => tenants[id] || (tenants[id] = { version: 0, sheets: {}, props: {}, cache: {}, triggers: [], triggerLast: {}, lock: Promise.resolve() });
   const stats = { loads: 0, commits: 0, conflicts: 0 };
 
   function load(tenant) {
@@ -15,7 +15,7 @@ function createMemoryStore(opts) {
     stats.loads++;
     Object.keys(t.sheets).forEach(n => { sheets[n] = G.padRows(t.sheets[n].map(r => G.decodeRow(r))); });
     Object.keys(t.cache).forEach(k => { const e = t.cache[k]; if (e.expires > now()) cache[k] = { value: e.value, expires: e.expires }; });
-    return Promise.resolve({ version: t.version, sheets, props: Object.assign({}, t.props), cache, triggers: t.triggers.slice() });
+    return Promise.resolve({ version: t.version, sheets, props: Object.assign({}, t.props), cache, triggers: t.triggers.slice(), triggerLast: Object.assign({}, t.triggerLast) });
   }
   function apply(t, d) {
     Object.keys(d.sheets).forEach(n => {
@@ -33,6 +33,8 @@ function createMemoryStore(opts) {
   }
   function commit(tenant, d, expectVersion) {
     const t = T(tenant);
+    if (d.triggerLast) Object.assign(t.triggerLast, d.triggerLast);
+    if (d.onlyTriggerLast) return Promise.resolve(true);
     if (expectVersion != null && t.version !== expectVersion) { stats.conflicts++; return Promise.resolve(false); }
     apply(t, d);
     return Promise.resolve(true);
@@ -55,9 +57,11 @@ function createMemoryStore(opts) {
     const t = T(tenant);
     Object.keys(data.sheets || {}).forEach(n => { t.sheets[n] = data.sheets[n].map(r => G.encodeRow(G.trimRow(r))); });
     Object.assign(t.props, data.props || {});
+    if (data.triggers) t.triggers = data.triggers.slice();
     t.version++;
   }
-  return { load, commit, saveCache, locked, put, stats, _tenants: tenants };
+  const tenantsWithTriggers = () => Promise.resolve(Object.keys(tenants).filter(k => tenants[k].triggers.length).sort());
+  return { load, commit, saveCache, locked, put, tenantsWithTriggers, stats, _tenants: tenants };
 }
 
 module.exports = { createMemoryStore };

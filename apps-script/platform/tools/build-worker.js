@@ -14,7 +14,7 @@ const path = require('path');
 const { gsSource } = require('./gs-source.js');
 
 const ROOT = path.join(__dirname, '..');
-const ADAPTERS = ['google.js', 'files.js', 'engine.js', 'memory-store.js', 'pg-store.js'];
+const ADAPTERS = ['google.js', 'files.js', 'cron.js', 'engine.js', 'memory-store.js', 'pg-store.js'];
 
 // A tiny CommonJS loader: each adapter becomes a function, require('./x.js') resolves inside the bundle.
 function bundle() {
@@ -42,6 +42,7 @@ function bundle() {
     '    createPgStore: req("./pg-store.js").createPgStore,',
     '    createStorageFiles: req("./files.js").createStorageFiles,',
     '    createMemoryFiles: req("./files.js").createMemoryFiles,',
+    '    cron: req("./cron.js"),',
     '    GS: ' + JSON.stringify(gs),
     '  };',
     '})();',
