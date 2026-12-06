@@ -84,15 +84,14 @@ Surface used by `src/*.gs` today (counted 2026-12-05): `PropertiesService` 93, `
 ## 5. Copy tool and cutover (one coach, one night)
 
 Tools (new, in `apps-script/platform/tools/`):
-- `pull-sheet` — reads a coach's whole spreadsheet through the existing guarded export (`hubExport` / `exportMyData`, paged, display values **plus** value types) and their Script Properties through a new owner-only, secret-guarded `exportProps`.
-- `load-tenant` — writes it into Postgres in one transaction, files from Drive into Storage.
-- `verify-tenant` — per sheet: row count, and a checksum of every cell; plus 40 read calls (bootstraps, `getClientBundle` for 5 clients, `getPortalMore`, finance page, slots) sent to **both** systems and compared answer by answer (ignoring times like `at`).
+- **Copy (built in T-3125, `adapters/move.js`):** the engine route `POST …/xnk-engine/<tenant>/_import` (cron secret) calls the coach's own `moveExport` (`src/Pindah.gs`) straight from Supabase, so no data passes through GitHub, a browser or a laptop. `moveExport` is guarded by Script Property `MOVE_SECRET` (constant-time, refuses when unset; the owner creates it with `setupMoveSecret` in the editor and puts `{"exec", "secret"}` into Vault as `xnk_move_<tenant>`). It answers the sheet list, the Script Properties (without `TELEGRAM_*`, `PUSH_GH_TOKEN`, `MOVE_SECRET`) and the trigger names, then each sheet in pages of real values (`getValues`, dates as `{$d}`). `pull` → `load` (`store.put`, one transaction, sheet order kept; trigger schedules from `TRIGGER_SPECS`, because Apps Script reports only the handler) → `verify` (per sheet: row count and an FNV checksum of every stored cell, plus every property). The answer holds only counts and results. A tenant with prop `XNK_LIVE=true` (set at its cutover) is never replaced; an existing copy needs `{"replace": true}`.
+- **Still to build (T-3125b):** files from Drive into Storage, and 40 read calls (bootstraps, `getClientBundle` for 5 clients, `getPortalMore`, finance page, slots) sent to **both** systems and compared answer by answer (ignoring times like `at`).
 - `push-back` — the nightly copy from Postgres to the coach's Sheet (D7). It runs **inside the old Apps Script project** (a trigger pulls a signed JSON from the Worker and writes the sheets), so Google credentials never go to Cloudflare.
 
 Cutover night (about 30 minutes, **Sunday 23:00 WIB** for the owner (D23), never on the 1st–3rd of a month, never during Ramadan sahur hours). Hub coaches go smallest first, one a week, faster after three smooth moves (D27). After a move, errors alert the owner by push + email and the owner decides whether to switch back (D28):
 1. In-app banner two days before for the coach (D14) and the day before for their clients (D50), both through the existing `Content` pengumuman. No personal message.
 2. 23:00 WIB: old system goes **read-only** for that coach (existing `hubReadonly` gate, Phase T-2251) so no write is lost.
-3. `pull-sheet` → `load-tenant` → `verify-tenant`. Any mismatch = stop, turn read-only off, try another night.
+3. `_import` (pull → load → verify) and the compared answers. Any mismatch = stop, turn read-only off, try another night.
 4. Point the coach's pages to the new API (`exec` in `hub.json`, or `XNK_CONFIG.exec` for xnk.my.id) and publish.
 5. Smoke test on a phone: coach login, client login, one booking, one workout save, one food log.
 6. Done. The old project stays installed, read-only, receiving the nightly copy, for good (D15).
