@@ -22,14 +22,14 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [ ] **T-3123** Email through the chosen provider; reminder digests by email and Telegram alerts moved to coach push for moved coaches (D13); quota counting.
 - [ ] **T-3124** Measure every API function on the new engine; list the slow ones (for Wave 6).
 
-## Wave 3 · Copy tools and the test coach
+## Wave 3 · Copy tools and the rehearsal with the owner's data (D56)
 - [ ] **T-3125** `pull-sheet` (+ cell types) and owner-only `exportProps`; `load-tenant`; `verify-tenant` (counts, checksums, 40 compared answers).
 - [ ] **T-3126** `push-back`: nightly copy into the old Sheet, run by the old Apps Script project.
 - [ ] **T-3128** Free-plan fit (D55): the cron asks the engine once for all coaches (not once per coach); report real database and storage size per coach from `pull-sheet`.
-- [ ] **T-3127** Test coach on the new engine with fake data for 2 weeks: 👤 uses it a few minutes a day on the phone, Claude's checks run on every change (D37); fix every difference found.
+- [ ] **T-3127** Rehearsal (D56): copy the owner's real data privately into the production project (T-3132 first), `verify-tenant` on every screen's answer, pixel diff with real data, 👤 clicks through on the phone for 2–3 days; fix every difference found. The live site is not touched.
 
 ## Wave 4 · New domain and the owner's move
-- [ ] **T-3130** 👤 Buy `xnkcoach.id`, point it to Cloudflare; email DNS records (SPF, DKIM, DMARC).
+- [ ] **T-3130** 👤 ~~Buy `xnkcoach.id`~~ (bought 2026-12-06), point it to Cloudflare; email DNS records (SPF, DKIM, DMARC).
 - [ ] **T-3131** Pages on the new domain (same build); redirect pages on the old addresses with the login handoff.
 - [ ] **T-3132** Production project on the **Free plan** (D55), in the XNK Coach org next to `xnk-test` (2 active projects is the Free maximum); daily keep-awake job for both projects.
 - [ ] **T-3133** Cutover night for xnk.my.id → xnkcoach.id/xnk, **Sunday 23:00 WIB** (Design §5), then 2 weeks of watching. Way back ready.

@@ -33,7 +33,7 @@ Move **every coach** (the owner on xnk.my.id and every hub coach) to one system 
 | D1 | Database: **Supabase** (Postgres + Storage), region Singapore. |
 | D2 | Pages: **Cloudflare Pages**. Server code: **Supabase Edge Functions** while testing (free); Cloudflare Workers Paid (USD 5/month) only if the measurements in Wave 1 show Edge Functions are too small, asked again with numbers (owner, 2026-12-05). |
 | D3 | **Every coach moves**: the owner and all hub coaches, and XNK HQ with them. |
-| D4 | Order: **a test coach with fake data first** (about 2 weeks), then the owner's xnk.my.id, then hub coaches one by one. |
+| D4 | Order (changed 2026-12-06, D56): **a private rehearsal with the owner's own real data**, then the owner's xnk.my.id moves to xnkcoach.id/xnk as soon as the steps it needs are built, then speed work, then hub coaches one by one, then English. |
 | D5 | **Login exactly as now**: coach PIN, client WhatsApp-number login, owner PIN. No Google sign-in. Existing logins keep working. |
 | D6 | Switch-over: **a short night pause per coach** (about 30 minutes): the coach goes read-only, data is copied, counts are checked, the site points to the new system. No live two-way sync. |
 | D7 | After a coach moves, Supabase holds the real data and **a read-only copy goes back to the coach's Google Sheet every night** (backup and quick way back). |
@@ -71,7 +71,7 @@ Move **every coach** (the owner on xnk.my.id and every hub coach) to one system 
 | D34 | **Android and desktop apps are rebuilt** for the new domain. |
 | D35 | The offline app **`/app/` moves** to the new domain. |
 | D36 | The **demo moves to xnkcoach.id/demo**. |
-| D37 | The test coach is tested by **the owner on a phone plus Claude's automatic checks** for two weeks. |
+| D37 | The rehearsal is tested by **the owner on a phone plus Claude's automatic checks** (D56 replaced the 2-week fake test coach). |
 | D38 | **First phase after the move: English.** |
 
 ## Decisions, round 4 (2026-12-05, owner)
@@ -105,6 +105,8 @@ Move **every coach** (the owner on xnk.my.id and every hub coach) to one system 
 | # | Decision |
 | --- | --- |
 | D55 | **No Supabase Pro.** Production runs on the Free plan. Free limits (Supabase pricing page, 2026-12): database 500 MB, file storage 1 GB (50 MB per file), egress 5 GB + 5 GB cached a month, 500,000 Edge Function calls a month, 2 active projects (xnk-test + production), shared CPU with 500 MB RAM, no automatic backups, logs kept 1 day, a project pauses after 7 days without use. How we live with that: Design §8b. When a limit gets close, the owner gets an alert with the numbers and decides; nothing upgrades by itself. |
+
+| D56 | **No 2-week fake test coach.** After Wave 2: (1) a rehearsal with a private copy of the owner's real data in the production project (the live site keeps running on Apps Script and nobody else sees the copy); `verify-tenant` compares answers and the owner clicks through on a phone for 2–3 days; (2) the owner's move to xnkcoach.id/xnk as soon as the steps it needs are built and the rehearsal is clean; (3) speed work; (4) hub coaches, smallest first, one a week; (5) English. The old system stays as the way back (D15, D49). |
 
 ## What "done" means
 
