@@ -1,0 +1,24 @@
+// xnkcoach.id/xnk/: the same static panel as xnk.my.id, under a sub-folder, with its own manifest and service worker scope.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { buildXnkcoach } = require('../tools/build-xnkcoach.js');
+
+test('builds the panel under /xnk/ with its own manifest, worker and the live backend', () => {
+  const out = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), exec: 'https://script.google.com/macros/s/TEST/exec' });
+  const html = fs.readFileSync(path.join(out, 'xnk', 'index.html'), 'utf8');
+  assert.match(html, /<link rel="manifest" href="\/xnk\/manifest.webmanifest">/);
+  assert.equal(html.includes('href="/manifest.webmanifest"'), false);
+  const m = JSON.parse(fs.readFileSync(path.join(out, 'xnk', 'manifest.webmanifest'), 'utf8'));
+  assert.deepEqual([m.id, m.start_url, m.scope], ['/xnk/', '/xnk/', '/xnk/']);
+  m.icons.forEach(i => assert.ok(fs.existsSync(path.join(out, i.src)), i.src));
+  const cfg = fs.readFileSync(path.join(out, 'xnk', 'config.js'), 'utf8');
+  assert.match(cfg, /"exec":"https:\/\/script.google.com\/macros\/s\/TEST\/exec"/);
+  assert.match(cfg, /"sw":"sw-app.js"/);   // relative: the worker's scope is /xnk/
+  assert.ok(fs.existsSync(path.join(out, 'xnk', 'sw-app.js')));
+  assert.match(fs.readFileSync(path.join(out, '_redirects'), 'utf8'), /^\/ \/xnk\/ 302$/m);
+  assert.equal(fs.existsSync(path.join(out, 'CNAME')), false);
+});
