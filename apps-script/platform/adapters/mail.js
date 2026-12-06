@@ -14,7 +14,7 @@ function recipients(to) {
 
 function createResendMail(opts) {
   const key = opts && opts.key;
-  const from = (opts && opts.from) || 'XNK <onboarding@resend.dev>';
+  const from = (opts && opts.from) || 'XNK <notif@xnkcoach.id>';
   const f = (opts && opts.fetch) || ((...a) => fetch(...a));
   if (!key) throw new Error('mail: key missing');
   /** msg = { to, subject, html, text, name, replyTo } from google.js. Returns 'ok' or throws. */
