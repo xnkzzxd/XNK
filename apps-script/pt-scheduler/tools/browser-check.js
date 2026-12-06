@@ -908,9 +908,21 @@ async function contrastReport(page) {
       check(prev.length === 2 && prev[0].length === 3 && prev[0].every(t => /15 kg × 12/.test(t)), 'logger ' + label + ': SEBELUMNYA shows the old record logged under another ID with the same name (' + JSON.stringify(prev[0] || []) + ')');
       check(prev[1] && prev[1].every(t => t === '–'), 'logger ' + label + ': an exercise without history stays "–"');
       check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'logger ' + label + ': no sideways scroll');
-      await page.evaluate(() => window.wlDiscard(true));
+      // Draf yang dilanjutkan tanpa catatan terakhir, dan muat riwayat pertama gagal: kolom terisi setelah dicoba lagi.
+      const draft = await page.evaluate(() => { const k = Object.keys(localStorage).find(x => /^xnk_wl_adm:/.test(x)); const d = JSON.parse(localStorage.getItem(k)); d.entries.forEach(e => { e.last = null; }); return [k, JSON.stringify(d)]; });
       noErrors(adm.errors);
       await adm.context.close();
+      let fails = 0;
+      env.__serverFault = fn => { if ((fn === 'getClientBundle' || fn === 'getWorkoutLog') && fails++ < 2) throw new Error('Service error: Spreadsheets'); };
+      const re = await openPage(browser, env, '/Index', [], { xnk_admin_token: adminTok, [draft[0]]: draft[1] }, { viewport: vp, wait: 1500 });
+      await re.page.route('https://xnk.my.id/exercises/exercises.min.json', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(lib) }));
+      await re.page.evaluate(() => window.wlStart({ mode: 'admin', memberId: 'PT-A' }));
+      await re.page.waitForTimeout(14000);
+      env.__serverFault = null;
+      const prev2 = await re.page.$$eval('#wl-screen .wl-ex .wl-prev', els => els.slice(0, 3).map(b => b.textContent.trim()));
+      check((RPC_MODE !== 'fetch' || fails >= 2) && prev2.length === 3 && prev2.every(t => /15 kg × 12/.test(t)), 'logger ' + label + ': a resumed draft fills SEBELUMNYA after a failed history load is retried (' + JSON.stringify(prev2) + ')');
+      await re.page.evaluate(() => window.wlDiscard(true));
+      await re.context.close();
     }
   })().catch(sectionCrash);
 

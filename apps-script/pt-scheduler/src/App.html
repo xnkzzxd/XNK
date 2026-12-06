@@ -6661,10 +6661,18 @@
       setHTML('wl-body', '<div class="wl-pad-x"><p class="li-sub">Gagal memuat: ' + h(window.authMessage(err)) + '</p><button type="button" class="btn btn-outline" onclick="window.wlDiscard(true)">Tutup</button></div>');
     });
   };
-  function wlEnsureData() {
+  // Draf dilanjutkan: riwayat dimuat di belakang. Gagal (sinyal / server sibuk) = dicoba lagi selama logger terbuka,
+  // supaya kolom SEBELUMNYA tidak kosong selamanya (2026-12-06). Lembar Tambah gerakan yang terbuka ikut diperbarui.
+  function wlEnsureData(tries) {
     if (!wl || wlRt.data) return;
-    const scope = wl.scope;
-    wlData(wl.mode, wl.memberId).then(function (r) { if (wl && wl.scope === scope) { wlRt.data = r[0] || {}; wlFillLastAll(); wlSave(); wlRender(); } }).catch(function () {});
+    const scope = wl.scope, n = tries || 0;
+    wlData(wl.mode, wl.memberId).then(function (r) {
+      if (!wl || wl.scope !== scope) return;
+      wlRt.data = r[0] || {}; wlFillLastAll(); wlSave(); wlRender();
+      if (exs.onPick && !exs.data) { exs.data = wlRt.data; window.exsFilter(true); }
+    }).catch(function () {
+      if (n < 4) setTimeout(function () { if (wl && wl.scope === scope && ui.wlOn) wlEnsureData(n + 1); }, 4000 * (n + 1));
+    });
   }
   function wlProgramDays() {
     if (!wl) return [];
@@ -7527,6 +7535,7 @@
     const extra = [];
     wlProgramDays().forEach(d => d.items.forEach(it => extra.push({ id: it.exId || '', n: it.gerakan })));
     exSearchOpen(function (item) { wlAddEntry(item.n, item.id, item.x, item.kind, item.part, item.target); }, { title: 'Tambah gerakan', extra: extra, data: wlRt.data });
+    if (!wlRt.data) wlEnsureData();
   };
   function wlAddEntry(name, exId, info, kind, part, target) {
     const e = { key: '', n: '', hari: '', exId: exId || '', gerakan: name, bodyPart: info ? info.b : (part || ''), target: info ? info.t : (target || ''), kind: kind || wlKindGuess(info, null), rest: '', ss: '', plan: null, last: null, sug: null, skipped: false, own: true, rpeOn: wlPrefs().rpe, catatan: '', had: false, sets: [] };
