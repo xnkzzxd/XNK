@@ -1,5 +1,10 @@
 # Phase V status (newest first)
 
+## 2026-12-06 · T-3122 Web Push sent by the new engine
+- `adapters/push.js` signs (VAPID) and encrypts (aes128gcm) pushes with Web Crypto; the engine sends after a request that queued one and on every cron tick, using the same outbox rules as the GitHub relay (Design §3 "Web Push"). `src` change: `pushRelayPull` / `pushRelayAck` split into a secret check + `_pushRelayPullImpl_` / `_pushRelayAckImpl_` (same behaviour on Apps Script).
+- Tests: `platform/tests/push.test.js` (a browser decrypts the message, the VAPID JWT verifies, status mapping, unknown hosts never called, coach alert planned → sent → acknowledged, hub key used only for the hub public key, a renewal request queues the alert).
+- Next: T-3123 email via Resend.
+
 ## 2026-12-06 · T-3121 timed jobs on Supabase cron
 - Triggers keep their schedule; pg_cron job `xnk-tick` (every 5 min) asks the engine per coach, `adapters/cron.js` picks the due ones (Design §3 "Timed jobs"). Secret only in Supabase Vault (`adapters/cron.sql`); `tenant_state.trigger_last` remembers each run.
 - Checked live on `xnk-test` (demo data): turning on "Siapkan data di latar" saved `{h: runWarmTick, every: 15}`; the cron call ran it (467 ms) and saved its last run; a wrong secret is refused.

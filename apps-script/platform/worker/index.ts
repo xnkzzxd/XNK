@@ -7,6 +7,9 @@
 // Files (photos, payment proofs) live in Supabase Storage buckets xnk-private / xnk-public (adapters/files.js).
 // Timed jobs (T-3121): pg_cron (adapters/cron.sql) posts .../xnk-engine/<tenant>/_tick every 5 minutes for each coach
 // with triggers, with the secret kept in Supabase Vault; the engine runs the triggers that are due (adapters/cron.js).
+// Web Push (T-3122): the engine signs and encrypts pushes itself (adapters/push.js): right after a request that queued
+// one (EdgeRuntime.waitUntil) and on every cron tick. Hub coaches' servers never hold the hub's private key; it is read
+// from Vault (xnk_hub_vapid_public / xnk_hub_vapid_private) when set.
 // Tenants named demo* are seeded with the demo sample data on first use; any other tenant must be copied in first.
 import postgres from 'npm:postgres@3.4.5';
 
@@ -49,7 +52,9 @@ async function boot() {
     url: Deno.env.get('SUPABASE_URL'),
     key: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),
   });
-  engine = W.createEngine(W.GS, { store, files, tz: 'Asia/Jakarta', execUrl: EXEC_URL });
+  const hub = await vaultMany(['xnk_hub_vapid_public', 'xnk_hub_vapid_private']);
+  const push = { subject: Deno.env.get('XNK_PUSH_SUBJECT') ?? 'https://xnk.web.id', hubPublic: hub.xnk_hub_vapid_public ?? '', hubPrivate: hub.xnk_hub_vapid_private ?? '' };
+  engine = W.createEngine(W.GS, { store, files, push, tz: 'Asia/Jakarta', execUrl: EXEC_URL });
   Object.assign(cold, { fetchMs: Math.round(t1 - t0), evalMs: Math.round(performance.now() - t1), at: new Date().toISOString() });
 }
 
@@ -64,6 +69,13 @@ async function ensureSeed(tenant: string) {
     await store.put(tenant, { sheets, props: seed.props });
   }
   seeded.add(tenant);
+}
+
+async function vaultMany(names: string[]) {
+  const out: Record<string, string> = {};
+  const r = await sql`select name, decrypted_secret from vault.decrypted_secrets where name = any(${names})`;
+  for (const x of r) out[String(x.name)] = String(x.decrypted_secret);
+  return out;
 }
 
 // The cron secret lives only in Supabase Vault: the database job sends it, the function reads it from the database.
@@ -114,6 +126,12 @@ Deno.serve(async (req) => {
     const t1 = performance.now();
     const r = await engine.handle(tenant, body);
     const t2 = performance.now();
+    if (r.stats.push) {   // a push was queued: send it after the answer, not before
+      const job = engine.sendPush(tenant).catch((e: unknown) => console.error('xnk-push', tenant, String(e)));
+      // deno-lint-ignore no-explicit-any
+      const rt = (globalThis as any).EdgeRuntime;
+      if (rt && rt.waitUntil) rt.waitUntil(job);
+    }
     const timing = `boot;dur=${(t1 - t0).toFixed(1)}, engine;dur=${(t2 - t1).toFixed(1)}`;
     return new Response(r.text, { headers: { ...CORS, 'content-type': 'application/json', 'server-timing': timing, 'x-xnk': JSON.stringify(r.stats) } });
   } catch (e) {
