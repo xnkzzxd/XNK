@@ -49,7 +49,7 @@ const MEMBER = [
 ];
 const OWNER = [
   'testDriveAccess', 'migrateSplitMembersData', 'pertahankanWABaruMemberData', 'pertahankanWABaru',
-  'setupDailyTrigger', 'setupWeeklyReportTrigger', 'testNotif', 'setupReminderTrigger', 'setupPushTrigger', 'setupMoveSecret', 'setupPushBack', 'repairDateCells', 'rapikanSheet', 'rapikanSheetSekarang',
+  'setupDailyTrigger', 'setupWeeklyReportTrigger', 'testNotif', 'setupReminderTrigger', 'setupPushTrigger', 'setupMoveSecret', 'setupPushBack', 'setupMoveSource', 'repairDateCells', 'rapikanSheet', 'rapikanSheetSekarang',
 ];
 const TRIGGER = ['sendDailyReminderEmail', 'sendWeeklyReportEmail', 'runReminderTick', 'runWarmTick', 'runPushTick', 'runPushBack'];
 

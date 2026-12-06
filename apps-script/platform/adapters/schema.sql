@@ -49,15 +49,36 @@ create unlogged table if not exists cache (
 );
 create index if not exists cache_expires on cache (expires_at);
 
+-- Usage watch (T-3134): calls and answered bytes per WIB day, failed requests (where + tenant only), watch state.
+create table if not exists usage_daily (
+  day   date primary key,
+  calls bigint not null default 0,
+  bytes bigint not null default 0
+);
+create table if not exists usage_errors (
+  id     bigserial primary key,
+  at     timestamptz not null default now(),
+  where_ text not null,
+  tenant text not null default ''
+);
+create index if not exists usage_errors_at on usage_errors (at);
+create table if not exists usage_state (
+  key   text primary key,
+  value jsonb not null
+);
+
 alter table tenant_state enable row level security;
 alter table sheet_meta   enable row level security;
 alter table sheet_rows   enable row level security;
 alter table props        enable row level security;
 alter table cache        enable row level security;
+alter table usage_daily  enable row level security;
+alter table usage_errors enable row level security;
+alter table usage_state  enable row level security;
 
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    revoke all on tenant_state, sheet_meta, sheet_rows, props, cache from anon, authenticated;
+    revoke all on tenant_state, sheet_meta, sheet_rows, props, cache, usage_daily, usage_errors, usage_state from anon, authenticated;
   end if;
 end $$;
 
