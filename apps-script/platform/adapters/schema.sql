@@ -8,9 +8,10 @@
 create table if not exists tenant_state (
   tenant_id text primary key,
   version   bigint not null default 0,          -- bumped by every save (optimistic check for reads that write)
-  triggers  jsonb  not null default '[]'::jsonb, -- installed trigger handler names (ScriptApp)
+  triggers  jsonb  not null default '[]'::jsonb, -- installed triggers (ScriptApp): {h, every?, at?, day?} (T-3121)
   updated_at timestamptz not null default now()
 );
+alter table tenant_state add column if not exists trigger_last jsonb not null default '{}'::jsonb;  -- cron.js: key → last run (ms)
 
 create table if not exists sheet_meta (
   tenant_id text not null,

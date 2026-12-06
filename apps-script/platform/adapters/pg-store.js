@@ -16,7 +16,7 @@ function createPgStore(sql, opts) {
   async function load(tenant, db) {
     const q = db || sql, m = M(tenant);
     stats.loads++;
-    const st = await q`select version, triggers from tenant_state where tenant_id = ${tenant}`;
+    const st = await q`select version, triggers, trigger_last from tenant_state where tenant_id = ${tenant}`;
     const version = st.length ? Number(st[0].version) : 0;
     if (version !== m.version) {
       const meta = await q`select sheet, version, n_rows from sheet_meta where tenant_id = ${tenant} order by created_at, sheet`;
@@ -54,11 +54,15 @@ function createPgStore(sql, opts) {
     });
     const sheets = {};
     m.order.forEach(n => { sheets[n] = m.sheets[n].rows; });   // shared, never mutated (google.js copies on write)
-    return { version, sheets, props: Object.assign({}, m.props), cache, triggers: m.triggers.slice() };
+    return { version, sheets, props: Object.assign({}, m.props), cache, triggers: m.triggers.slice(), triggerLast: st.length ? (st[0].trigger_last || {}) : {} };
   }
 
   async function commitTx(tx, tenant, d, expectVersion) {
     await tx`insert into tenant_state (tenant_id) values (${tenant}) on conflict do nothing`;
+    if (d.triggerLast && Object.keys(d.triggerLast).length) {   // when cron.js last ran a trigger; not data, no version bump
+      await tx`update tenant_state set trigger_last = trigger_last || ${JSON.stringify(d.triggerLast)}::text::jsonb where tenant_id = ${tenant}`;
+    }
+    if (d.onlyTriggerLast) return true;
     const st = await tx`select version from tenant_state where tenant_id = ${tenant} for update`;
     const version = Number(st[0].version);
     if (expectVersion != null && version !== expectVersion) { stats.conflicts++; return false; }
@@ -137,7 +141,11 @@ function createPgStore(sql, opts) {
     });
     delete mem[tenant];
   }
-  return { load: t => load(t), commit, locked, saveCache, put, drop, stats, _mem: mem };
+  /** Coaches with at least one trigger (the cron job ticks only these). */
+  async function tenantsWithTriggers() {
+    return (await sql`select tenant_id from tenant_state where jsonb_array_length(triggers) > 0 order by tenant_id`).map(r => r.tenant_id);
+  }
+  return { load: t => load(t), commit, locked, saveCache, put, drop, tenantsWithTriggers, stats, _mem: mem };
 }
 
 module.exports = { createPgStore };
