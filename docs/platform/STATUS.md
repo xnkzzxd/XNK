@@ -1,5 +1,10 @@
 # Phase V status (newest first)
 
+## 2026-12-06 · T-3128 one cron call for all coaches (Free plan)
+- pg_cron now posts `.../xnk-engine/_tick` once every 5 minutes (about 8,700 function calls a month whatever the number of coaches) instead of once per coach. The engine (`tickAll`) runs the coaches three at a time; a failing coach never stops the others; past a 100 s budget no new coach starts and the ones left go first next time.
+- Test: `platform/tests/cron.test.js` (every coach ticked, push-only coach included, failure isolated, over-budget coaches go first).
+- The size per coach is reported by the usage watch (T-3134) instead.
+
 ## 2026-12-06 · xnkcoach.id/xnk works now (owner's request), still on Apps Script
 - The same static panel as xnk.my.id is built for `xnkcoach.id/xnk/` (`tools/build-xnkcoach.js`: own manifest and service worker scoped to `/xnk/`, `/` redirects to `/xnk/`), talking to the same live Apps Script backend, so both addresses work on the same data. Workflow `xnkcoach.yml` builds after the backend deploy and pushes the files to branch `site-xnkcoach`; Cloudflare Pages (owner's account) publishes that branch with no build step. The Supabase move itself is unchanged; at the owner's cutover `xnkcoach.id/xnk` is repointed to the new engine and xnk.my.id redirects (T-3131, T-3133).
 

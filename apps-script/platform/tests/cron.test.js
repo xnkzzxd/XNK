@@ -54,7 +54,7 @@ async function installAndTick(store) {
   assert.equal((await post('updateAppSettings', [tok, { warmEnabled: true }])).ok, true);
   const snap = await store.load('c1');
   assert.deepEqual(snap.triggers, [{ h: 'runWarmTick', every: 15 }]);
-  assert.deepEqual(await store.tenantsWithTriggers(), ['c1']);
+  assert.ok((await store.tenantsWithTriggers()).includes('c1'));   // other test files may have coaches in the same database
 
   const r1 = await eng.tick('c1');
   assert.deepEqual(r1.ran.map(x => x.h), ['runWarmTick']);
@@ -69,7 +69,7 @@ async function installAndTick(store) {
   assert.equal((await post('updateAppSettings', [tok, { warmEnabled: false }])).ok, true);
   now += 60 * MIN;
   assert.deepEqual((await eng.tick('c1')).ran, []);
-  assert.deepEqual(await store.tenantsWithTriggers(), []);
+  assert.ok(!(await store.tenantsWithTriggers()).includes('c1'));
 }
 test('engine: the code installs a trigger with its schedule, ticks run it on time and remember it', () => installAndTick(createMemoryStore()));
 
@@ -103,4 +103,28 @@ test('engine: a failing trigger is reported and waits for its next turn', async 
   assert.match(r.ran[0].error, /Trigger tidak dikenal/);
   now += 5 * MIN;
   assert.deepEqual((await eng.tick('c2')).ran, []);
+});
+
+test('engine: one call ticks every coach with triggers; a failing coach does not stop the others; over budget waits and goes first', async () => {
+  const store = createMemoryStore();
+  await store.put('a1', { sheets: {}, props: {}, triggers: [{ h: 'noSuchHandler', every: 10 }] });
+  await store.put('b1', { sheets: {}, props: {}, triggers: [] });
+  await store.put('c3', { sheets: {}, props: {}, triggers: [{ h: 'noSuchHandler', every: 10 }] });
+  await store.put('d1', { sheets: {}, props: { PUSH_VAPID_PUBLIC: 'k' }, triggers: [] });
+  let now = at('2026-12-07T10:00:00');
+  const eng = createEngine(gsSource(), { store, now: () => now });
+  const r = await eng.tickAll();
+  assert.equal(r.coaches, 3, 'b1 has no triggers and no push key');
+  assert.deepEqual(r.done.map(d => d.tenant).sort(), ['a1', 'c3', 'd1']);
+  assert.match(r.done.find(d => d.tenant === 'a1').ran[0].error, /Trigger tidak dikenal/);
+  assert.deepEqual(r.left, []);
+  // budget already spent: no coach starts, all are reported, and they go first next time
+  const slow = createEngine(gsSource(), { store, now: () => now });
+  const r2 = await slow.tickAll({ budgetMs: -1 });
+  assert.deepEqual(r2.done, []);
+  assert.deepEqual(r2.left.sort(), ['a1', 'c3', 'd1']);
+  now += 10 * MIN;
+  const r3 = await slow.tickAll({ pool: 1 });
+  assert.deepEqual(r3.left, []);
+  assert.equal(r3.done.length, 3);
 });

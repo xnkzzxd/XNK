@@ -61,7 +61,7 @@ function createMemoryStore(opts) {
     if (data.triggers) t.triggers = data.triggers.slice();
     t.version++;
   }
-  const tenantsWithTriggers = () => Promise.resolve(Object.keys(tenants).filter(k => tenants[k].triggers.length).sort());
+  const tenantsWithTriggers = () => Promise.resolve(Object.keys(tenants).filter(k => tenants[k].triggers.length || String(tenants[k].props.PUSH_VAPID_PUBLIC || '')).sort());
   return { load, commit, saveCache, locked, put, tenantsWithTriggers, stats, _tenants: tenants };
 }
 

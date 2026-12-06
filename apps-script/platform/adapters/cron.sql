@@ -1,6 +1,6 @@
--- Phase V (T-3121): timed jobs for the new engine. Apps Script ran each coach's time-driven triggers; here one
--- pg_cron job every 5 minutes posts .../xnk-engine/<tenant>/_tick for every coach that has triggers, and the engine
--- runs the ones that are due (adapters/cron.js: runReminderTick hourly, runWarmTick 15 min, runPushTick 10 min,
+-- Phase V (T-3121, T-3128): timed jobs for the new engine. Apps Script ran each coach's time-driven triggers; here one
+-- pg_cron job every 5 minutes posts .../xnk-engine/_tick once (for all coaches), and the engine runs each coach's
+-- triggers that are due (adapters/cron.js: runReminderTick hourly, runWarmTick 15 min, runPushTick 10 min,
 -- daily / weekly emails at their WIB hour).
 -- Secrets: the cron secret is made here, inside the database, and kept in Supabase Vault; the edge function reads it
 -- from Vault too, so it never appears in code, chat or logs. The engine URL is not secret but also lives in Vault so
@@ -19,21 +19,16 @@ end $$;
 create or replace function public.xnk_cron_tick() returns integer
 language plpgsql security definer set search_path = '' as $$
 declare
-  s text; base text; n integer := 0; t record;
+  s text; base text;
 begin
   select decrypted_secret into s from vault.decrypted_secrets where name = 'xnk_cron_secret';
   select decrypted_secret into base from vault.decrypted_secrets where name = 'xnk_engine_url';
   if s is null or base is null then return 0; end if;
-  -- coaches with triggers, or with Web Push on (the tick also sends waiting pushes, T-3122)
-  for t in select st.tenant_id from public.tenant_state st
-           where jsonb_array_length(st.triggers) > 0
-              or exists (select 1 from public.props p where p.tenant_id = st.tenant_id and p.key = 'PUSH_VAPID_PUBLIC' and p.value <> '')
-           order by st.tenant_id loop
-    perform net.http_post(base || t.tenant_id || '/_tick', '{}'::jsonb, '{}'::jsonb,
-      jsonb_build_object('Content-Type', 'application/json', 'x-xnk-cron', s), 120000);
-    n := n + 1;
-  end loop;
-  return n;
+  -- one call for every coach (T-3128, Free plan counts function calls); the engine picks the coaches with
+  -- triggers or Web Push on and runs them a few at a time
+  perform net.http_post(base || '_tick', '{}'::jsonb, '{}'::jsonb,
+    jsonb_build_object('Content-Type', 'application/json', 'x-xnk-cron', s), 150000);
+  return 1;
 end $$;
 revoke execute on function public.xnk_cron_tick() from public, anon, authenticated;
 
