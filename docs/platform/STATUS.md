@@ -1,5 +1,11 @@
 # Phase V status (newest first)
 
+## 2026-12-06 · T-3121 timed jobs on Supabase cron
+- Triggers keep their schedule; pg_cron job `xnk-tick` (every 5 min) asks the engine per coach, `adapters/cron.js` picks the due ones (Design §3 "Timed jobs"). Secret only in Supabase Vault (`adapters/cron.sql`); `tenant_state.trigger_last` remembers each run.
+- Checked live on `xnk-test` (demo data): turning on "Siapkan data di latar" saved `{h: runWarmTick, every: 15}`; the cron call ran it (467 ms) and saved its last run; a wrong secret is refused.
+- Tests: `platform/tests/cron.test.js` (intervals, daily / weekly hours, missed-hour window, install → tick → remember on memory and Postgres, failing trigger).
+- Next: T-3122 Web Push sent by the engine itself.
+
 ## 2026-12-06 · T-3120 photos and payment proofs in Supabase Storage (Wave 2 started)
 - `DriveApp` on the new engine is backed by Supabase Storage (`adapters/files.js`, Design §3 "Files"): buckets `xnk-private` and `xnk-public` (`adapters/storage.sql`, applied to `xnk-test`). Progress photos and proofs stay private and reach the browser only as data URLs; coach and client profile photos are public with a Supabase URL.
 - Checked live on `xnk-test` (demo data): client progress photo upload → private bucket; read back as a data URL (one extra pass, 119 ms); client profile photo → public bucket, its URL opens the picture; the private photo is not reachable through any public URL.
