@@ -32,7 +32,8 @@
   /**
    * gsSource: all src/*.gs joined (build-worker.js makes it).
    * opts: { store, files (files.js; default in memory), tz, execUrl, effectiveUser, now, fetch, mail, log,
-   *         push: { fetch, subject, hubPublic, hubPrivate } (Web Push sender, push.js; off when missing) }.
+   *         push: { fetch, subject, hubPublic, hubPrivate } (Web Push sender, push.js; off when missing),
+   *         mailer: { send(msg) } (mail.js; without it email is skipped and the quota reads 0), mailCap (per coach per WIB day, default 100) }.
    */
   function createEngine(gsSource, opts) {
     const o = opts || {};
@@ -49,10 +50,30 @@
         tenant: snap.tenant, tz: o.tz, sheets: snap.sheets, props: snap.props, cache: snap.cache, triggers: snap.triggers,
         files: snap.files, filesPublicBase: snap.tenant ? files.publicBase(snap.tenant) : '',
         Date: LocalDate, now: o.now, execUrl: o.execUrl, effectiveUser: o.effectiveUser, fetch: o.fetch, mail: o.mail, log: o.log,
+        mailQuota: mailLeft(snap.mailSent),
       });
       const lookup = factory.apply(null, SERVICE_NAMES.map(n => (n === 'Date' ? LocalDate : g.services[n])));
       return { lookup, diff: g.diff };
     }
+    // Email quota: Resend has no "remaining today" like MailApp, so the engine counts what it sent per coach and WIB day.
+    const wibDay = () => C.wib((o.now || Date.now)()).day;
+    function mailLeft(sent) {
+      if (!o.mailer) return 0;
+      const cap = o.mailCap == null ? 100 : o.mailCap;
+      return Math.max(0, cap - (sent && sent.day === wibDay() ? Number(sent.n) || 0 : 0));
+    }
+    /** Send the run's emails after its rows are saved; count the ones that went out. */
+    async function sendMail(tenant, d, stats) {
+      const list = d.mail || [];
+      if (!list.length || !o.mailer) return;
+      let ok = 0;
+      for (const m of list) {
+        try { await o.mailer.send(m); ok++; } catch (e) { if (o.log) o.log('mail: ' + (e && e.message || e)); }
+      }
+      if (stats) { stats.mail = ok; if (ok < list.length) stats.mailFailed = list.length - ok; }
+      if (ok) await store.commit(tenant, { mailSent: { day: wibDay(), add: ok }, metaOnly: true }, null).catch(() => {});
+    }
+
     function writeSet() {
       if (!writes) {
         const fn = instance({ tenant: '_', sheets: {}, props: {}, cache: {} }).lookup('_apiWrites_');
@@ -100,6 +121,7 @@
         if (r.diff.sheets.PushOutbox) stats.push = true;   // a message waits: the function sends it after answering
         await saveCache(tenant, cache);
         await afterFiles(tenant, r.diff);
+        await sendMail(tenant, r.diff, stats);
         return r.text;
       });
     }
@@ -131,6 +153,7 @@
         if (r.diff.sheets.PushOutbox) stats.push = true;
       }
       await saveCache(tenant, cache);
+      await sendMail(tenant, r.diff, stats);
       return { text: r.text, stats };
     }
 
@@ -141,7 +164,8 @@
     }
     /** Call a server function by name under the coach's lock and save what it changed. Returns { dirty, value }. */
     async function callLocked(tenant, name, args, key, unknownMsg) {
-      return store.locked(tenant, async tx => {
+      let sent = null;
+      const res = await store.locked(tenant, async tx => {
         const snap = await tx.load(tenant);
         const r = await pass(tenant, snap, inst => {
           const f = inst.lookup(name);
@@ -153,11 +177,14 @@
         await saveFiles(tenant, d);
         if (key) d.triggerLast = { [key]: (o.now || Date.now)() };
         if (d.dirty) await tx.commit(tenant, d, null);
-        else if (key) await tx.commit(tenant, { triggerLast: d.triggerLast, onlyTriggerLast: true }, null);
+        else if (key) await tx.commit(tenant, { triggerLast: d.triggerLast, metaOnly: true }, null);
         await saveCache(tenant, cache);
         await afterFiles(tenant, d);
+        sent = d;
         return { dirty: d.dirty, value: r.out };
       });
+      if (sent) await sendMail(tenant, sent, null);   // after the lock: the reminder digest emails never hold it
+      return res;
     }
 
     /** Send the coach's waiting Web Push messages (T-3122): the same outbox rules as the GitHub relay
@@ -194,7 +221,7 @@
         try { ran.push({ h: t.h, saved: await trigger(tenant, t.h, t.key), ms: Date.now() - t0 }); }
         catch (e) {
           ran.push({ h: t.h, error: String(e && e.message || e), ms: Date.now() - t0 });
-          await store.commit(tenant, { triggerLast: { [t.key]: now }, onlyTriggerLast: true }, null).catch(() => {});
+          await store.commit(tenant, { triggerLast: { [t.key]: now }, metaOnly: true }, null).catch(() => {});
         }
       }
       let push = null;

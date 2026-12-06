@@ -7,7 +7,7 @@ function createMemoryStore(opts) {
   const o = opts || {};
   const now = o.now || (() => Date.now());
   const tenants = {};
-  const T = id => tenants[id] || (tenants[id] = { version: 0, sheets: {}, props: {}, cache: {}, triggers: [], triggerLast: {}, lock: Promise.resolve() });
+  const T = id => tenants[id] || (tenants[id] = { version: 0, sheets: {}, props: {}, cache: {}, triggers: [], triggerLast: {}, mailSent: {}, lock: Promise.resolve() });
   const stats = { loads: 0, commits: 0, conflicts: 0 };
 
   function load(tenant) {
@@ -15,7 +15,7 @@ function createMemoryStore(opts) {
     stats.loads++;
     Object.keys(t.sheets).forEach(n => { sheets[n] = G.padRows(t.sheets[n].map(r => G.decodeRow(r))); });
     Object.keys(t.cache).forEach(k => { const e = t.cache[k]; if (e.expires > now()) cache[k] = { value: e.value, expires: e.expires }; });
-    return Promise.resolve({ version: t.version, sheets, props: Object.assign({}, t.props), cache, triggers: t.triggers.slice(), triggerLast: Object.assign({}, t.triggerLast) });
+    return Promise.resolve({ version: t.version, sheets, props: Object.assign({}, t.props), cache, triggers: t.triggers.slice(), triggerLast: Object.assign({}, t.triggerLast), mailSent: Object.assign({}, t.mailSent) });
   }
   function apply(t, d) {
     Object.keys(d.sheets).forEach(n => {
@@ -34,7 +34,8 @@ function createMemoryStore(opts) {
   function commit(tenant, d, expectVersion) {
     const t = T(tenant);
     if (d.triggerLast) Object.assign(t.triggerLast, d.triggerLast);
-    if (d.onlyTriggerLast) return Promise.resolve(true);
+    if (d.mailSent) t.mailSent = { day: d.mailSent.day, n: (t.mailSent.day === d.mailSent.day ? t.mailSent.n : 0) + d.mailSent.add };
+    if (d.metaOnly) return Promise.resolve(true);
     if (expectVersion != null && t.version !== expectVersion) { stats.conflicts++; return Promise.resolve(false); }
     apply(t, d);
     return Promise.resolve(true);
