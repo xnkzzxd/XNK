@@ -272,6 +272,7 @@
   class Spreadsheet {
     constructor(id, sheets) { this.id = id; this.sheets = sheets; }
     getId() { return this.id; }
+    getName() { return this.id; }
     getSheetByName(name) { return this.sheets.find(s => s.name === name) || null; }
     getSheets() { return this.sheets.slice(); }
     insertSheet(name) { const s = new Sheet(name, [], this.tz, true); s.own = []; s.tz = this.tz; s.D = this.D; this.sheets.push(s); return s; }

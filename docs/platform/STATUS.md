@@ -1,11 +1,12 @@
 # Phase V status (newest first)
 
-## 2026-12-06 · T-3134 part 1: nightly Drive backup + restore path
+## 2026-12-06 · T-3134 nightly Drive backup, restore path, usage watch
 - Old system: when the nightly copy back (T-3126) finishes, `runPushBack` copies the whole Sheet into the owner's Drive `XNK Backup/<coach>/Malam/<coach> <date>` and keeps the last 8 (D47). Its own `Malam` folder, so XNK HQ's weekly copies in `XNK Backup/<coach>` are never pruned by it (or the other way round).
 - Alerts (D48): a failed copy emails the owner at once; at 06:00 WIB an unfinished night emails once that day. Text holds only the coach name, the date and a count.
 - Restore: owner-only `setupMoveSource(id)` makes `moveExport` read a backup copy, so the existing `_import` loads it; runbook in [Restore.md](Restore.md). Rehearsal on `xnk-test` with a Drive copy of the owner's Sheet during T-3127 (nightly copies start only after the move).
 - Tests: `platform/tests/move.test.js` (copy after the night, folder path, 8 kept oldest out, failure and late alerts once, restore reads the copy and goes back).
-- Next: part 2, the usage watch at 70 % / 90 % of the Free limits.
+- New engine: usage watch (`adapters/usage.js`, tables `usage_daily` / `usage_errors` / `usage_state`). Every call and its answer size is counted per WIB day; the cron tick checks once a day from 08:00 WIB (database, Storage, calls and egress this month, size per coach) and emails the owner the first time a metric reaches 70 % or 90 % in a month. Failed requests and cron runs (where + coach only) are emailed grouped, at most every 30 minutes. Owner address only in Vault `xnk_owner_email`.
+- Tests: `platform/tests/usage.test.js` (levels, once per level per month, before 08:00 nothing, errors grouped and quiet for 30 minutes, no mailer = no crash).
 
 ## 2026-12-06 · T-3126 nightly copy back into the old Sheet
 - Old system: `runPushBack` (hourly trigger, works 01:00–05:59 WIB) and owner-only `setupPushBack(url)` in `src/Pindah.gs`. Off until the owner runs `setupPushBack` on the move night; nothing changes on the live site.

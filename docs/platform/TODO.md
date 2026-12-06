@@ -34,7 +34,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [ ] **T-3131** Pages on the new domain (same build); redirect pages on the old addresses with the login handoff.
 - [ ] **T-3132** Production project on the **Free plan** (D55), in the XNK Coach org next to `xnk-test` (2 active projects is the Free maximum); daily keep-awake job for both projects.
 - [ ] **T-3133** Cutover night for xnk.my.id → xnkcoach.id/xnk, **Sunday 23:00 WIB** (Design §5), then 2 weeks of watching. Way back ready.
-- [~] **T-3134** Backups (part 1 built: nightly copy into `XNK Backup/<coach>/Malam` after the copy back, 8 kept, alerts, `setupMoveSource` restore path, [Restore.md](Restore.md)): nightly 02:00 WIB full copy to the owner's Drive (D47), the only backup on Free, with a restore rehearsed on the test project; daily usage watch with alerts at 70 % / 90 % of the Free limits (Design §8b) and the Rp 750rb alert for paid items (D29); grouped error alerts (D48).
+- [x] **T-3134** Backups (built: nightly copy into `XNK Backup/<coach>/Malam` after the copy back, 8 kept, alerts, `setupMoveSource` restore path, [Restore.md](Restore.md); usage watch + grouped error emails in `adapters/usage.js`; the restore is rehearsed on `xnk-test` during T-3127; the Rp 750rb check has no monthly paid item to watch yet): nightly 02:00 WIB full copy to the owner's Drive (D47), the only backup on Free, with a restore rehearsed on the test project; daily usage watch with alerts at 70 % / 90 % of the Free limits (Design §8b) and the Rp 750rb alert for paid items (D29); grouped error alerts (D48).
 - [ ] **T-3135** Move `/demo` and `/app` to the new domain (D35, D36).
 
 ## Wave 5 · Hub coaches, then XNK HQ
