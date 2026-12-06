@@ -935,8 +935,12 @@ async function contrastReport(page) {
     if (wk) wk.rows = wk.rows.filter((r, i) => i === 0 || r[1] !== 'PT-A');
     const today = env.call('_todayWib_');
     const rows = env.sheet('Schedules').rows;
-    const st = new Date(Date.now() - 2 * 3600000).toISOString(), en = new Date(Date.now() - 3600000).toISOString();
-    const y0 = new Date(Date.now() - 26 * 3600000).toISOString(), y1 = new Date(Date.now() - 25 * 3600000).toISOString();
+    // The session must fall on today's WIB date (the log is saved for `today`): between 00:00 and 02:00 WIB "two hours
+    // ago" is still yesterday, so start no earlier than 00:01 WIB today.
+    const dayStart = Date.parse(today + 'T00:01:00+07:00');
+    const stMs = Math.max(Date.now() - 2 * 3600000, dayStart);
+    const st = new Date(stMs).toISOString(), en = new Date(Math.max(Date.now() - 3600000, stMs + 1800000)).toISOString();
+    const y0 = new Date(Date.parse(today + 'T09:00:00+07:00') - 86400000).toISOString(), y1 = new Date(Date.parse(today + 'T10:00:00+07:00') - 86400000).toISOString();
     rows.push(['SCH-SY1', 'PT-A', 'Ani Anggraini', '6281111111111', st, en, '', 'completed', 'C-1', 'Rizky', '', '']);
     rows.push(['SCH-SY2', 'PT-A', 'Ani Anggraini', '6281111111111', y0, y1, '', 'completed', 'C-1', 'Rizky', '', '']);
     const bench = n => [{ exId: '0025', gerakan: 'Bench press', bodyPart: 'chest', target: 'pectorals', sets: Array(n).fill({ berat: 40, rep: 10 }) }];
