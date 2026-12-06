@@ -5,6 +5,10 @@
 - Owner changed the order (D56): no 2-week fake test coach; a private rehearsal with the owner's real data, then the owner's move to xnkcoach.id/xnk as soon as the needed steps are built; then speed, hub coaches one a week, English. Risk K12 added.
 - Measured on `xnk-test`: about 460 bytes per sheet row with index; estimate about 200 client-years fit in 500 MB.
 
+## 2026-12-06 · T-3124 every API function timed (Wave 2 complete)
+- `apps-script/platform/tools/measure.js` times 98 of the 108 read functions plus everyday writes on the demo data (memory and Postgres); results and live numbers in [Speed.md](Speed.md). Nothing is slow on demo data (slowest first open 107 ms locally; live 670 ms for a first-day `getPortalMore` burst, ~100 ms on a second open). The 10 not timed need a specific photo, bill or session id.
+- Next: Wave 3 (T-3125 copy tools) after the owner says go.
+
 ## 2026-12-06 · T-3123 email through Resend, Telegram alerts as coach push
 - Email: sent through Resend after the save, counted per coach per day, the code's own reserve and quota counting unchanged (Design §3 "Email and alerts"). Waiting on the owner: a Resend account and its key saved as the Supabase function secret `RESEND_API_KEY` (never in chat or code); until then email is skipped quietly. Free Resend = 100 emails/day for the whole account.
 - Telegram → push: `_notifPushAlert_` (Push.gs) sends owner alerts as a coach push when `NOTIF_PUSH_ALERTS=true`; off on Apps Script.
