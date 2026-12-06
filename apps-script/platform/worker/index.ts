@@ -19,7 +19,10 @@
 // The answer holds only counts and checksum results. A tenant marked live (prop XNK_LIVE=true) is never replaced.
 // Way back (T-3126): POST .../xnk-engine/<tenant>/_export {secret, req} answers the store in moveExport's shape for the
 // old project's nightly runPushBack; MOVE_SECRET guard, live coaches only.
-// Tenants named demo* are seeded with the demo sample data on first use; any other tenant must be copied in first.
+// Tenants named demo* are seeded with the demo sample data on first use (never where Vault holds xnk_no_demo, i.e.
+// production, T-3132); any other tenant must be copied in first. GET .../xnk-engine/_ping is the daily keep-awake.
+// Usage watch (T-3134): every call is counted (adapters/usage.js); the cron tick checks the Free limits once a day and
+// emails the owner (Vault xnk_owner_email) at 70 % / 90 %, and sends failed requests grouped, at most every 30 minutes.
 import postgres from 'npm:postgres@3.4.5';
 
 const SHA = Deno.env.get('XNK_SHA') ?? '__SHA__';
@@ -38,6 +41,7 @@ let store: W = null;
 let booting: Promise<void> | null = null;
 const cold = { fetchMs: 0, evalMs: 0, at: '' };
 const seeded = new Set<string>();
+let noDemo = false;
 // Usage watch + grouped error alerts (T-3134): owner address only in Vault (xnk_owner_email), sent through Resend.
 let ownerMail = '';
 let alertMail: ((m: unknown) => Promise<unknown>) | null = null;
@@ -68,7 +72,8 @@ async function boot() {
     url: Deno.env.get('SUPABASE_URL'),
     key: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),
   });
-  const hub = await vaultMany(['xnk_owner_email', 'xnk_hub_vapid_public', 'xnk_hub_vapid_private']);
+  const hub = await vaultMany(['xnk_owner_email', 'xnk_hub_vapid_public', 'xnk_hub_vapid_private', 'xnk_no_demo']);
+  noDemo = !!hub.xnk_no_demo;   // production (T-3132): no demo tenant is ever made on request
   const push = { subject: Deno.env.get('XNK_PUSH_SUBJECT') ?? 'https://xnk.web.id', hubPublic: hub.xnk_hub_vapid_public ?? '', hubPrivate: hub.xnk_hub_vapid_private ?? '' };
   const resendKey = Deno.env.get('RESEND_API_KEY') ?? '';
   const mailer = resendKey ? W.createResendMail({ key: resendKey, from: Deno.env.get('XNK_MAIL_FROM') ?? undefined }) : undefined;
@@ -83,7 +88,7 @@ async function ensureSeed(tenant: string) {
   if (seeded.has(tenant)) return;
   const st = await sql`select 1 from tenant_state where tenant_id = ${tenant}`;
   if (!st.length) {
-    if (!/^demo[a-z0-9-]*$/.test(tenant)) throw new Error('Coach belum dipindahkan.');
+    if (noDemo || !/^demo[a-z0-9-]*$/.test(tenant)) throw new Error('Coach belum dipindahkan.');
     const seed = await fetch(BASE + 'demo-seed.json').then((r) => r.json());
     const sheets: Record<string, unknown[][]> = {};
     for (const n of Object.keys(seed.sheets)) sheets[n] = seed.sheets[n].map((r: unknown[]) => W.G.decodeRow(r));
@@ -223,6 +228,11 @@ Deno.serve(async (req) => {
   const parts = new URL(req.url).pathname.split('/').filter(Boolean);
   const i = parts.indexOf('xnk-engine');
   if (parts[i + 1] === '_tick') return tickAllRoute(req);
+  if (parts[i + 1] === '_ping') {   // keep-awake (T-3132): one tiny database read, so a Free project never pauses
+    await sql`select 1`;
+    count(0);
+    return json({ ok: true });
+  }
   const tenant = (i >= 0 && parts[i + 1]) || DEFAULT_TENANT;
   if (!/^[a-z0-9-]{2,40}$/.test(tenant)) return json({ ok: false, error: 'Permintaan tidak valid.', auth: false, v: 0 });
   if (req.method === 'GET') return json({ cold, tenant, stats: store.stats });

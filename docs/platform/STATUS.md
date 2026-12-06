@@ -1,5 +1,10 @@
 # Phase V status (newest first)
 
+## 2026-12-06 · T-3132 production project (Free)
+- New Free project `xnk-prod` (ref `fzxwcdlhxylzffmgfesu`, Singapore) in the XNK Coach org, next to `xnk-test` (2 active projects = the Free maximum). Engine tables and the two Storage buckets are applied; it holds no coach data yet.
+- Engine: `GET .../xnk-engine/_ping` (one tiny database read) and Vault `xnk_no_demo` (production never makes a demo tenant on request). Workflow `keep-awake.yml` pings both projects daily at 04:17 WIB.
+- Next: deploy the engine and the cron job on `xnk-prod` after this merges; the owner adds `RESEND_API_KEY` there.
+
 ## 2026-12-06 · T-3134 nightly Drive backup, restore path, usage watch
 - Old system: when the nightly copy back (T-3126) finishes, `runPushBack` copies the whole Sheet into the owner's Drive `XNK Backup/<coach>/Malam/<coach> <date>` and keeps the last 8 (D47). Its own `Malam` folder, so XNK HQ's weekly copies in `XNK Backup/<coach>` are never pruned by it (or the other way round).
 - Alerts (D48): a failed copy emails the owner at once; at 06:00 WIB an unfinished night emails once that day. Text holds only the coach name, the date and a count.
