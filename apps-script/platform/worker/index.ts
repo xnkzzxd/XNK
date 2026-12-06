@@ -13,6 +13,10 @@
 // from Vault (xnk_hub_vapid_public / xnk_hub_vapid_private) when set.
 // Email (T-3123): Resend with the key the owner sets as the function secret RESEND_API_KEY (never in code); from
 // XNK_MAIL_FROM; cap per coach per day XNK_MAIL_CAP (default 100). Without the key, email is skipped quietly.
+// Copying a coach in (T-3125): POST .../xnk-engine/<tenant>/_import with the cron secret reads the coach's spreadsheet
+// through its own moveExport (src/Pindah.gs) and replaces the tenant in one transaction, then checks every sheet. The
+// coach's exec URL and MOVE_SECRET live only in Vault (secret xnk_move_<tenant> = {"exec": "...", "secret": "..."}).
+// The answer holds only counts and checksum results. A tenant marked live (prop XNK_LIVE=true) is never replaced.
 // Tenants named demo* are seeded with the demo sample data on first use; any other tenant must be copied in first.
 import postgres from 'npm:postgres@3.4.5';
 
@@ -126,6 +130,43 @@ async function tickAllRoute(req: Request) {
   }
 }
 
+async function importRoute(req: Request, tenant: string) {
+  if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
+  let opts: { replace?: boolean } = {};
+  try { opts = JSON.parse((await req.text()) || '{}'); } catch { opts = {}; }
+  try {
+    const cfg = (await vaultMany(['xnk_move_' + tenant]))['xnk_move_' + tenant];
+    if (!cfg) return json({ ok: false, error: 'Belum ada xnk_move_' + tenant + ' di Vault.' });
+    const { exec, secret } = JSON.parse(cfg);
+    if (!/^https:\/\/script\.google\.com\//.test(String(exec)) || String(secret).length < 32) return json({ ok: false, error: 'Isi Vault tidak valid.' });
+    const live = await sql`select value from props where tenant_id = ${tenant} and key = 'XNK_LIVE'`;
+    if (live.length && String(live[0].value) === 'true') return json({ ok: false, error: 'Coach ini sudah pindah; salinan tidak boleh ditimpa.' });
+    const had = await sql`select 1 from tenant_state where tenant_id = ${tenant}`;
+    if (had.length && opts.replace !== true) return json({ ok: false, error: 'Coach sudah ada; kirim {"replace": true} untuk menimpa salinan.' });
+    let calls = 0;
+    const call = async (r: unknown) => {
+      calls++;
+      const res = await fetch(exec, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ fn: 'moveExport', args: [secret, r] }) });
+      const out = await res.json();
+      if (!out || out.ok !== true) throw new Error('moveExport: ' + String(out && out.error || res.status));
+      return out.data;
+    };
+    const t0 = performance.now();
+    const data = await W.move.pull(call);
+    const t1 = performance.now();
+    await W.move.load(store, tenant, data);
+    const v = await W.move.verify(store, tenant, data);
+    seeded.add(tenant);
+    const rows = Object.values(data.counts as Record<string, number>).reduce((a, b) => a + b, 0);
+    const res = { ok: v.ok, sheets: data.order.length, rows, calls, pullMs: Math.round(t1 - t0), loadMs: Math.round(performance.now() - t1), verify: v };
+    console.log('xnk-import', tenant, JSON.stringify({ ok: v.ok, sheets: res.sheets, rows, calls }));
+    return json(res);
+  } catch (e) {
+    console.error('xnk-import', tenant, String((e as Error)?.message ?? e));
+    return json({ ok: false, error: String((e as Error)?.message ?? e).slice(0, 200) });
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
   const t0 = performance.now();
@@ -142,6 +183,7 @@ Deno.serve(async (req) => {
   if (!/^[a-z0-9-]{2,40}$/.test(tenant)) return json({ ok: false, error: 'Permintaan tidak valid.', auth: false, v: 0 });
   if (req.method === 'GET') return json({ cold, tenant, stats: store.stats });
   if (parts[i + 2] === '_tick') return tickRoute(req, tenant);
+  if (parts[i + 2] === '_import') return importRoute(req, tenant);
   try {
     await ensureSeed(tenant);
     const body = await req.text();
