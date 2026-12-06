@@ -198,6 +198,7 @@ class Spreadsheet {
     this.sheets = [];
   }
   getId() { return this.id; }
+  getName() { return this.id; }
   getSheetByName(name) { return this.sheets.find(s => s.name === name) || null; }
   getSheets() { return this.sheets.slice(); }
   insertSheet(name) {
@@ -262,6 +263,9 @@ function createEnv(opts = {}) {
     triggers: [],
     logs: [],
     files: [],
+    folders: [],           // named Drive folders { id, name, parent, trashed } (T-3134)
+    copies: [],            // spreadsheet copies { id, name, parent, created, trashed, from } (T-3134)
+    copyError: null,       // set to make makeCopy throw
     driveFiles: [],        // searchable Drive files: { name, owner, content, trashed }
     driveError: null,      // set to make DriveApp.searchFiles throw
     activeUserEmail: opts.activeUserEmail || '',       // anonymous web app visitor
@@ -288,6 +292,34 @@ function createEnv(opts = {}) {
       return file;
     },
     setTrashed() { return this; },
+  });
+
+  // Named folders and spreadsheet copies (T-3134 nightly backup): env.folders / env.copies.
+  const driveIter = list => { let i = 0; return { hasNext: () => i < list.length, next: () => list[i++] }; };
+  const driveFolder = f => ({
+    getId: () => f.id, getName: () => f.name, isTrashed: () => !!f.trashed,
+    setTrashed(t) { f.trashed = t; return this; },
+    getFoldersByName: name => driveIter(env.folders.filter(x => x.name === name && x.parent === f.id).map(driveFolder)),
+    createFolder: name => driveNewFolder(name, f.id),
+    getFiles: () => driveIter(env.copies.filter(c => c.parent === f.id).map(driveCopy)),
+  });
+  const driveNewFolder = (name, parent) => {
+    const f = { id: 'DIR_' + (env.folders.length + 1), name, parent: parent || '', trashed: false };
+    env.folders.push(f);
+    return driveFolder(f);
+  };
+  const driveCopy = c => ({
+    getId: () => c.id, getName: () => c.name, isTrashed: () => !!c.trashed, getDateCreated: () => new Date(c.created),
+    setTrashed(t) { c.trashed = t; return this; },
+  });
+  const driveCopyable = id => (id !== env.ss.getId() ? undefined : {
+    getId: () => id,
+    makeCopy(name, dir) {
+      if (env.copyError) throw new Error(env.copyError);
+      const c = { id: 'COPY_' + (env.copies.length + 1), name, parent: dir.getId(), created: clock() + env.copies.length, trashed: false, from: id };
+      env.copies.push(c);
+      return driveCopy(c);
+    },
   });
 
   const triggerBuilder = handler => {
@@ -384,9 +416,10 @@ function createEnv(opts = {}) {
     DriveApp: {
       Access: { ANYONE_WITH_LINK: 'ANYONE_WITH_LINK' },
       Permission: { VIEW: 'VIEW' },
-      createFolder: name => folder('FOLDER_' + name, name),
-      getFolderById: id => folder(id, id),
-      getFileById: id => env.files.find(f => f.getId() === id),
+      createFolder: name => (name === 'XNK Backup' ? driveNewFolder(name, '') : folder('FOLDER_' + name, name)),
+      getFolderById: id => { const f = env.folders.find(x => x.id === id); return f ? driveFolder(f) : folder(id, id); },
+      getFileById: id => env.files.find(f => f.getId() === id) || driveCopyable(id),
+      getFoldersByName: name => driveIter(env.folders.filter(f => f.name === name && !f.parent).map(driveFolder)),
       // Supports the one query shape the app uses: title = "…" and trashed = false
       searchFiles: query => {
         if (env.driveError) throw new Error(env.driveError);

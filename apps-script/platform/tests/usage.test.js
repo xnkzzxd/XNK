@@ -1,0 +1,97 @@
+'use strict';
+// T-3134 part 2: usage watch for the Free plan and grouped error alerts.
+const test = require('node:test');
+const assert = require('node:assert');
+const U = require('../adapters/usage.js');
+
+const MB = 1024 * 1024;
+
+test('levels: percent of each Free limit, 70 / 90 reached', () => {
+  const all = U.levels({ db: 360 * MB, storage: 100 * MB, calls: 460000, egress: 0 });
+  const by = Object.fromEntries(all.map(x => [x.key, x]));
+  assert.equal(by.db.pct, 72);
+  assert.equal(by.db.level, 70);
+  assert.equal(by.calls.level, 90);
+  assert.equal(by.storage.level, 0);
+  assert.equal(by.egress.pct, 0);
+});
+
+test('toAlert: only a level higher than the one already sent this month', () => {
+  const all = U.levels({ db: 360 * MB, storage: 0, calls: 460000, egress: 0 });
+  assert.deepEqual(U.toAlert(all, {}).map(x => x.key), ['db', 'calls']);
+  assert.deepEqual(U.toAlert(all, { db: 70, calls: 70 }).map(x => x.key), ['calls']);
+  assert.deepEqual(U.toAlert(all, { db: 70, calls: 90 }), []);
+});
+
+test('wib: day, month and hour in Jakarta time', () => {
+  assert.deepEqual(U.wib(new Date('2026-12-31T18:30:00Z')), { day: '2027-01-01', month: '2027-01', hour: 1 });
+});
+
+test('alert texts hold numbers and coach names only', () => {
+  const all = U.levels({ db: 460 * MB, storage: 0, calls: 1000, egress: 0 });
+  const m = U.usageMail(U.toAlert(all, {}), all, [{ tenant: 'xnk', bytes: 300 * MB }], '2026-12-07');
+  assert.match(m.subject, /90 %/);
+  assert.match(m.text, /Database: 460 MB dari 500 MB \(92 %\)/);
+  assert.match(m.text, /xnk: 300 MB/);
+  const e = U.errorMail([{ where: 'request', tenant: 'xnk', n: 3 }], new Date('2026-12-07T00:00:00Z'), new Date('2026-12-07T00:30:00Z'));
+  assert.match(e.subject, /3 kesalahan/);
+  assert.match(e.text, /request · xnk: 3×/);
+});
+
+if (process.env.XNK_PG_URL) {
+  const postgres = require('postgres');
+  const { applySchema } = require('./pg-schema.js');
+  const sql = postgres(process.env.XNK_PG_URL, { max: 2, onnotice: () => {} });
+
+  test('postgres: counts calls, alerts once per level per month, errors grouped at most every 30 minutes', async () => {
+    await applySchema(sql);
+    // These tables are global (one per project); this test is their only writer in the suite.
+    await sql`truncate usage_daily, usage_errors, usage_state`;
+    const t = new Date('2026-12-07T02:00:00Z');   // 09:00 WIB
+    await U.record(sql, t, 1000);
+    await U.record(sql, t, 500);
+    const d = await sql`select calls, bytes from usage_daily where day = '2026-12-07'`;
+    assert.deepEqual([Number(d[0].calls), Number(d[0].bytes)], [2, 1500]);
+
+    const mails = [];
+    const send = async m => { mails.push(m); return 'ok'; };
+    const tiny = { db: 1, storage: 1024 * MB, calls: 500000, egress: 5 * 1024 * MB };
+    // Database "limit" of 1 byte for the test: always over 90 %.
+    const watch = (now) => U.watch(sql, { now, send, to: 'owner@example.com', limits: tiny });
+    const r1 = await watch(t);
+    assert.equal(r1.usage.alerted, true);
+    assert.equal(mails.length, 1);
+    assert.equal(mails[0].to, 'owner@example.com');
+    assert.match(mails[0].text, /Database/);
+    // Same day: not measured again. Next day, same month, same level: measured, no new email.
+    assert.equal((await watch(new Date('2026-12-07T05:00:00Z'))).usage, undefined);
+    const r2 = await watch(new Date('2026-12-08T02:00:00Z'));
+    assert.equal(r2.usage.alerted, false);
+    assert.equal(mails.length, 1);
+    // Before 08:00 WIB nothing is measured.
+    assert.equal((await watch(new Date('2026-12-08T23:00:00Z'))).usage, undefined);   // 06:00 WIB on the 9th
+
+    // Errors: grouped into one email, then quiet for 30 minutes.
+    const at = new Date('2026-12-09T02:50:00Z');
+    await U.recordError(sql, 'request', 'xnk', at);
+    await U.recordError(sql, 'request', 'xnk', at);
+    await U.recordError(sql, 'tick', 'budi', at);
+    const e1 = await watch(new Date('2026-12-09T03:00:00Z'));
+    assert.equal(e1.errors, 3);
+    assert.equal(mails.length, 2, 'usage level already sent this month: only the error email');
+    assert.match(mails[1].text, /request · xnk: 2×/);
+    assert.match(mails[1].text, /tick · budi: 1×/);
+    await U.recordError(sql, 'request', 'xnk', new Date('2026-12-09T03:10:00Z'));
+    assert.equal((await watch(new Date('2026-12-09T03:20:00Z'))).errors, undefined, 'quiet for 30 minutes');
+    assert.equal((await watch(new Date('2026-12-09T03:31:00Z'))).errors, 1, 'then the new one');
+    assert.equal(mails.length, 3);
+    // A new month alerts again.
+    const r3 = await watch(new Date('2027-01-01T02:00:00Z'));
+    assert.equal(r3.usage.alerted, true);
+    // Without a mailer nothing is sent and nothing breaks.
+    await U.recordError(sql, 'request', 'xnk', new Date('2027-01-02T01:00:00Z'));
+    const r4 = await U.watch(sql, { now: new Date('2027-01-02T02:00:00Z'), limits: tiny });
+    assert.equal(r4.usage.alerted, false);
+  });
+  test.after(() => sql.end());
+}

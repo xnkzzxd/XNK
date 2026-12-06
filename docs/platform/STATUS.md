@@ -5,6 +5,14 @@
 - Engine: `GET .../xnk-engine/_ping` (one tiny database read) and Vault `xnk_no_demo` (production never makes a demo tenant on request). Workflow `keep-awake.yml` pings both projects daily at 04:17 WIB.
 - Next: deploy the engine and the cron job on `xnk-prod` after this merges; the owner adds `RESEND_API_KEY` there.
 
+## 2026-12-06 · T-3134 nightly Drive backup, restore path, usage watch
+- Old system: when the nightly copy back (T-3126) finishes, `runPushBack` copies the whole Sheet into the owner's Drive `XNK Backup/<coach>/Malam/<coach> <date>` and keeps the last 8 (D47). Its own `Malam` folder, so XNK HQ's weekly copies in `XNK Backup/<coach>` are never pruned by it (or the other way round).
+- Alerts (D48): a failed copy emails the owner at once; at 06:00 WIB an unfinished night emails once that day. Text holds only the coach name, the date and a count.
+- Restore: owner-only `setupMoveSource(id)` makes `moveExport` read a backup copy, so the existing `_import` loads it; runbook in [Restore.md](Restore.md). Rehearsal on `xnk-test` with a Drive copy of the owner's Sheet during T-3127 (nightly copies start only after the move).
+- Tests: `platform/tests/move.test.js` (copy after the night, folder path, 8 kept oldest out, failure and late alerts once, restore reads the copy and goes back).
+- New engine: usage watch (`adapters/usage.js`, tables `usage_daily` / `usage_errors` / `usage_state`). Every call and its answer size is counted per WIB day; the cron tick checks once a day from 08:00 WIB (database, Storage, calls and egress this month, size per coach) and emails the owner the first time a metric reaches 70 % or 90 % in a month. Failed requests and cron runs (where + coach only) are emailed grouped, at most every 30 minutes. Owner address only in Vault `xnk_owner_email`.
+- Tests: `platform/tests/usage.test.js` (levels, once per level per month, before 08:00 nothing, errors grouped and quiet for 30 minutes, no mailer = no crash).
+
 ## 2026-12-06 · T-3126 nightly copy back into the old Sheet
 - Old system: `runPushBack` (hourly trigger, works 01:00–05:59 WIB) and owner-only `setupPushBack(url)` in `src/Pindah.gs`. Off until the owner runs `setupPushBack` on the move night; nothing changes on the live site.
 - New engine: route `<tenant>/_export` answers the store in `moveExport`'s shape, guarded by the coach's `MOVE_SECRET` and only for a coach marked live, so the rehearsal copy can never be written over the live Sheet.

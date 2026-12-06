@@ -48,7 +48,8 @@ function setupMoveSecret() {
  */
 function moveExport(secret, req) {
   _moveAuth_(secret);
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var src = PropertiesService.getScriptProperties().getProperty('MOVE_EXPORT_SRC');   // T-3134: pulihkan dari salinan
+  var ss = src ? SpreadsheetApp.openById(src) : SpreadsheetApp.getActiveSpreadsheet();
   if (!req || req.sheet == null || req.sheet === '') {
     var all = PropertiesService.getScriptProperties().getProperties(), props = {};
     Object.keys(all).sort().forEach(function(k) { if (!MOVE_SKIP_PROPS.test(k)) props[k] = String(all[k]); });
@@ -89,6 +90,8 @@ function moveExport(secret, req) {
 // sudah ditandai pindah (XNK_LIVE=true di sana), jadi salinan latihan (gladi) tidak pernah menimpa sheet yang hidup.
 var PUSHBACK_HOURS = [1, 2, 3, 4, 5];   // jam WIB; trigger tiap jam, bekerja sampai salinan hari itu lengkap
 var PUSHBACK_BUDGET_MS = 270000;        // batas Apps Script 6 menit: berhenti rapi, lanjut jam berikutnya
+var PUSHBACK_ALERT_HOUR = 6;           // jam WIB pertama setelah jendela: belum lengkap = pemilik diberi tahu
+var PUSHBACK_KEEP = 8;                  // salinan malam di Drive yang disimpan (D47)
 var PUSHBACK_URL_RE = /^https:\/\/[a-z0-9-]+\.supabase\.co\/functions\/v1\/xnk-engine\/[a-z0-9-]{2,40}$/;
 
 /**
@@ -138,9 +141,12 @@ function runPushBack() {
   var secret = String(props.getProperty('MOVE_SECRET') || '');
   if (!url || secret.length < 32) return { skipped: 'mati' };
   var w = _wibParts_(new Date());
-  if (PUSHBACK_HOURS.indexOf(w.hour) < 0) return { skipped: 'jam' };
   var st = {};
   try { st = JSON.parse(props.getProperty('MOVE_PUSHBACK_STATE') || '{}') || {}; } catch (e) { st = {}; }
+  if (PUSHBACK_HOURS.indexOf(w.hour) < 0) {
+    if (w.hour === PUSHBACK_ALERT_HOUR) _pushBackLate_(url, w.date, st);
+    return { skipped: 'jam' };
+  }
   if (st.day !== w.date) st = { day: w.date, done: [], ok: false };
   if (st.ok) return { skipped: 'selesai' };
   var lock = LockService.getScriptLock();
@@ -190,6 +196,8 @@ function runPushBack() {
       st.at = new Date().toISOString();
       props.setProperty('MOVE_PUSHBACK_STATE', JSON.stringify(st));
       try { _bustSlots_(); _bustShared_(); _bumpMember_('*'); if (typeof _bustFin_ === 'function') _bustFin_(); } catch (e) {}
+      var bk = _pushBackBackup_(url, w.date);
+      return { done: st.done.length, left: 0, backup: bk };
     }
     return { done: st.done.length, left: left };
   } catch (e) {
@@ -198,4 +206,94 @@ function runPushBack() {
   } finally {
     lock.releaseLock();
   }
+}
+
+// ── Fase V (T-3134): cadangan malam di Drive ───────────────────────────────────────────────────────────────────────
+// Supabase Free tidak punya cadangan. Setelah salinan balik malam ini lengkap, spreadsheet ini (yang sekarang sama
+// dengan mesin baru) disalin utuh ke Drive pemilik: XNK Backup/<coach>/Malam/<coach> <tanggal WIB>, 8 terakhir
+// disimpan (D47). Folder Malam terpisah dari salinan mingguan XNK HQ, jadi pemangkasan keduanya tidak saling hapus.
+// Gagal atau belum lengkap sampai jam PUSHBACK_ALERT_HOUR = email ke pemilik saat itu juga (D48), sekali per hari.
+// Memulihkan: setupMoveSource(<id salinan>) lalu _import dari mesin baru (lihat docs/platform/Restore.md).
+
+/** Slug coach dari alamat mesin baru (bagian terakhir URL). */
+function _pushBackSlug_(url) {
+  var m = /\/([a-z0-9-]{2,40})$/.exec(String(url || ''));
+  return m ? m[1] : 'coach';
+}
+
+/** Folder di bawah induk dengan nama itu (yang pertama tidak terbuang), dibuat bila belum ada. */
+function _pushBackDir_(parent, name) {
+  var it = parent ? parent.getFoldersByName(name) : DriveApp.getFoldersByName(name);
+  while (it.hasNext()) { var f = it.next(); if (!f.isTrashed()) return f; }
+  return parent ? parent.createFolder(name) : DriveApp.createFolder(name);
+}
+
+/** Folder XNK Backup/<slug>/Malam (id disimpan di MOVE_BACKUP_DIR; folder hilang/terbuang = dicari atau dibuat lagi). */
+function _pushBackFolder_(slug) {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('MOVE_BACKUP_DIR');
+  if (id) { try { var f = DriveApp.getFolderById(id); if (f && !f.isTrashed()) return f; } catch (e) { /* hilang */ } }
+  var dir = _pushBackDir_(_pushBackDir_(_pushBackDir_(null, 'XNK Backup'), slug), 'Malam');
+  props.setProperty('MOVE_BACKUP_DIR', dir.getId());
+  return dir;
+}
+
+/**
+ * Salin spreadsheet ini ke folder Malam, lalu buang salinan yang lebih tua dari PUSHBACK_KEEP terakhir.
+ * Hasil disimpan di MOVE_BACKUP_STATE {day, ok, at, id, kept, error}. Gagal = email pemilik (tidak melempar).
+ */
+function _pushBackBackup_(url, day) {
+  var props = PropertiesService.getScriptProperties();
+  var slug = _pushBackSlug_(url);
+  try {
+    var dir = _pushBackFolder_(slug);
+    var copy = DriveApp.getFileById(SpreadsheetApp.getActiveSpreadsheet().getId()).makeCopy(slug + ' ' + day, dir);
+    var files = [], it = dir.getFiles();
+    while (it.hasNext()) { var f = it.next(); if (!f.isTrashed()) files.push(f); }
+    files.sort(function (a, b) { return b.getDateCreated().getTime() - a.getDateCreated().getTime(); });
+    files.slice(PUSHBACK_KEEP).forEach(function (f) { f.setTrashed(true); });
+    var out = { day: day, ok: true, at: new Date().toISOString(), id: copy.getId(), kept: Math.min(files.length, PUSHBACK_KEEP) };
+    props.setProperty('MOVE_BACKUP_STATE', JSON.stringify(out));
+    return out;
+  } catch (e) {
+    var err = String(e && e.message || e);
+    props.setProperty('MOVE_BACKUP_STATE', JSON.stringify({ day: day, ok: false, at: new Date().toISOString(), error: err }));
+    _pushBackAlert_(slug, 'Cadangan malam ' + day + ' gagal dibuat: ' + err);
+    return { day: day, ok: false, error: err };
+  }
+}
+
+/** Jam PUSHBACK_ALERT_HOUR: salinan balik / cadangan hari ini belum lengkap = email pemilik sekali hari itu. */
+function _pushBackLate_(url, day, st) {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('MOVE_BACKUP_LATE') === day) return;
+  var bk = {};
+  try { bk = JSON.parse(props.getProperty('MOVE_BACKUP_STATE') || '{}') || {}; } catch (e) { bk = {}; }
+  if (st && st.day === day && st.ok && bk.day === day) return;   // lengkap (gagal cadangan sudah diberi tahu)
+  props.setProperty('MOVE_BACKUP_LATE', day);
+  _pushBackAlert_(_pushBackSlug_(url), 'Salinan malam ' + day + ' belum lengkap sampai jam ' + PUSHBACK_ALERT_HOUR +
+    ':00 WIB (' + ((st && st.day === day && st.done) ? st.done.length : 0) + ' sheet selesai). Cadangan Drive malam ini belum ada.');
+}
+
+/** Email ke pemilik (NOTIF_EMAIL atau pemilik akun). Tanpa data klien: hanya nama coach, tanggal, jumlah. */
+function _pushBackAlert_(slug, text) {
+  Logger.log('Cadangan: ' + text);
+  try {
+    _mailSend_({ to: _notifEmailRecipient_(), subject: 'Cadangan ' + slug + ' perlu dicek', body: text + '\n\nCoach: ' + slug });
+  } catch (e) { Logger.log('Email cadangan gagal: ' + e); }
+}
+
+/**
+ * Pemilik, di editor, untuk memulihkan: setupMoveSource('<id spreadsheet salinan>') membuat moveExport membaca salinan
+ * itu (bukan spreadsheet ini), lalu mesin baru menariknya lewat _import. setupMoveSource('') kembali normal.
+ */
+function setupMoveSource(fileId) {
+  requireOwner_();
+  var props = PropertiesService.getScriptProperties();
+  var id = String(fileId || '').trim();
+  if (!id) { props.deleteProperty('MOVE_EXPORT_SRC'); return 'moveExport membaca spreadsheet ini lagi.'; }
+  if (!/^[A-Za-z0-9_-]{20,80}$/.test(id)) throw new Error('ID spreadsheet tidak valid.');
+  var ss = SpreadsheetApp.openById(id);
+  props.setProperty('MOVE_EXPORT_SRC', id);
+  return 'moveExport sekarang membaca "' + ss.getName() + '". Jalankan setupMoveSource(\'\') setelah selesai.';
 }

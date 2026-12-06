@@ -21,6 +21,8 @@
 // old project's nightly runPushBack; MOVE_SECRET guard, live coaches only.
 // Tenants named demo* are seeded with the demo sample data on first use (never where Vault holds xnk_no_demo, i.e.
 // production, T-3132); any other tenant must be copied in first. GET .../xnk-engine/_ping is the daily keep-awake.
+// Usage watch (T-3134): every call is counted (adapters/usage.js); the cron tick checks the Free limits once a day and
+// emails the owner (Vault xnk_owner_email) at 70 % / 90 %, and sends failed requests grouped, at most every 30 minutes.
 import postgres from 'npm:postgres@3.4.5';
 
 const SHA = Deno.env.get('XNK_SHA') ?? '__SHA__';
@@ -40,6 +42,13 @@ let booting: Promise<void> | null = null;
 const cold = { fetchMs: 0, evalMs: 0, at: '' };
 const seeded = new Set<string>();
 let noDemo = false;
+// Usage watch + grouped error alerts (T-3134): owner address only in Vault (xnk_owner_email), sent through Resend.
+let ownerMail = '';
+let alertMail: ((m: unknown) => Promise<unknown>) | null = null;
+// deno-lint-ignore no-explicit-any
+const later = (job: Promise<unknown>) => { const rt = (globalThis as any).EdgeRuntime; if (rt && rt.waitUntil) rt.waitUntil(job); };
+const count = (bytes: number) => { if (W) later(W.usage.record(sql, new Date(), bytes).catch(() => {})); };
+const failed = (where: string, tenant: string) => { if (W) later(W.usage.recordError(sql, where, tenant).catch(() => {})); };
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -63,11 +72,13 @@ async function boot() {
     url: Deno.env.get('SUPABASE_URL'),
     key: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),
   });
-  const hub = await vaultMany(['xnk_hub_vapid_public', 'xnk_hub_vapid_private', 'xnk_no_demo']);
+  const hub = await vaultMany(['xnk_owner_email', 'xnk_hub_vapid_public', 'xnk_hub_vapid_private', 'xnk_no_demo']);
   noDemo = !!hub.xnk_no_demo;   // production (T-3132): no demo tenant is ever made on request
   const push = { subject: Deno.env.get('XNK_PUSH_SUBJECT') ?? 'https://xnk.web.id', hubPublic: hub.xnk_hub_vapid_public ?? '', hubPrivate: hub.xnk_hub_vapid_private ?? '' };
   const resendKey = Deno.env.get('RESEND_API_KEY') ?? '';
   const mailer = resendKey ? W.createResendMail({ key: resendKey, from: Deno.env.get('XNK_MAIL_FROM') ?? undefined }) : undefined;
+  ownerMail = hub.xnk_owner_email ?? '';
+  alertMail = mailer ? mailer.send : null;
   const mailCap = Number(Deno.env.get('XNK_MAIL_CAP') ?? '100') || 100;
   engine = W.createEngine(W.GS, { store, files, push, mailer, mailCap, tz: 'Asia/Jakarta', execUrl: EXEC_URL });
   Object.assign(cold, { fetchMs: Math.round(t1 - t0), evalMs: Math.round(performance.now() - t1), at: new Date().toISOString() });
@@ -126,11 +137,18 @@ async function tickAllRoute(req: Request) {
   if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
   try {
     const r = await engine.tickAll({ budgetMs: 100000, pool: 3 });
-    console.log('xnk-tick-all', JSON.stringify({ coaches: r.coaches, left: r.left, ms: r.ms,
-      errors: r.done.filter((d: W) => d.error || (d.ran || []).some((x: W) => x.error)).map((d: W) => d.tenant) }));
+    const bad = r.done.filter((d: W) => d.error || (d.ran || []).some((x: W) => x.error)).map((d: W) => d.tenant);
+    console.log('xnk-tick-all', JSON.stringify({ coaches: r.coaches, left: r.left, ms: r.ms, errors: bad }));
+    for (const t of bad) await W.usage.recordError(sql, 'tick', t).catch(() => {});
+    try {
+      const u = await W.usage.watch(sql, { send: alertMail, to: ownerMail, hasStorage: true });
+      if (u.usage || u.errors) console.log('xnk-usage', JSON.stringify({ items: u.usage && u.usage.items.map((x: W) => [x.key, x.pct]), alerted: u.usage && u.usage.alerted, errors: u.errors }));
+    } catch (e) { console.error('xnk-usage', String((e as Error)?.message ?? e)); }
+    count(0);
     return json({ ok: true, data: r });
   } catch (e) {
     console.error('xnk-tick-all', String((e as Error)?.message ?? e));
+    failed('tick-all', '');
     return json({ ok: false, error: 'Server sedang sibuk.' });
   }
 }
@@ -168,6 +186,7 @@ async function importRoute(req: Request, tenant: string) {
     return json(res);
   } catch (e) {
     console.error('xnk-import', tenant, String((e as Error)?.message ?? e));
+    failed('import', tenant);
     return json({ ok: false, error: String((e as Error)?.message ?? e).slice(0, 200) });
   }
 }
@@ -211,6 +230,7 @@ Deno.serve(async (req) => {
   if (parts[i + 1] === '_tick') return tickAllRoute(req);
   if (parts[i + 1] === '_ping') {   // keep-awake (T-3132): one tiny database read, so a Free project never pauses
     await sql`select 1`;
+    count(0);
     return json({ ok: true });
   }
   const tenant = (i >= 0 && parts[i + 1]) || DEFAULT_TENANT;
@@ -226,16 +246,15 @@ Deno.serve(async (req) => {
     const r = await engine.handle(tenant, body);
     const t2 = performance.now();
     if (r.stats.push) {   // a push was queued: send it after the answer, not before
-      const job = engine.sendPush(tenant).catch((e: unknown) => console.error('xnk-push', tenant, String(e)));
-      // deno-lint-ignore no-explicit-any
-      const rt = (globalThis as any).EdgeRuntime;
-      if (rt && rt.waitUntil) rt.waitUntil(job);
+      later(engine.sendPush(tenant).catch((e: unknown) => console.error('xnk-push', tenant, String(e))));
     }
+    count(r.text.length);
     const timing = `boot;dur=${(t1 - t0).toFixed(1)}, engine;dur=${(t2 - t1).toFixed(1)}`;
     return new Response(r.text, { headers: { ...CORS, 'content-type': 'application/json', 'server-timing': timing, 'x-xnk': JSON.stringify(r.stats) } });
   } catch (e) {
     const msg = String((e as Error)?.message ?? e);
     console.error('xnk-engine', tenant, msg);   // database detail stays in the function log, never in the answer
+    if (msg !== 'Coach belum dipindahkan.') failed('request', tenant);
     return json({ ok: false, error: msg === 'Coach belum dipindahkan.' ? msg : 'Server sedang sibuk. Coba lagi sebentar.', auth: false, v: 0 });
   }
 });
