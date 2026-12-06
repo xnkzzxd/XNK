@@ -895,7 +895,7 @@
     if (!multiCoach()) { box.innerHTML = ''; return; }
     box.innerHTML = '<p class="slot-coach-label">Pilih coach</p><div class="slot-coach-row">' + landingCoaches.map(function (c) {
       var on = String(c.id) === String(slotCoach);
-      return '<button type="button" class="slot-coach' + (on ? ' active' : '') + '" data-coach="' + esc(String(c.id)) + '" aria-pressed="' + on + '">' + esc(c.name) + '</button>';
+      return '<button type="button" class="slot-coach' + (on ? ' active' : '') + '" data-coach="' + esc(String(c.id)) + '" aria-pressed="' + on + '">' + esc(c.name) + (c.rating && c.rating.avg != null ? ' <span class="slot-coach-rt" aria-label="Rating ' + esc(String(c.rating.avg).replace('.', ',')) + ' dari 5">★ ' + esc(String(c.rating.avg).replace('.', ',')) + '</span>' : '') + '</button>';   // Fase AK
     }).join('') + '</div>';
   }
   function slotsNeedCoach() {

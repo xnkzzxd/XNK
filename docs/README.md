@@ -35,6 +35,7 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | AH | Feature lock for clients: package preset + per-client switches, expired lock at 0 sessions, master switch (off on xnk.my.id, on for hub coaches) | [lock/](lock/) | T-2800+ | built (2026-12-01, owner-approved screenshots; off on xnk.my.id until the owner turns it on, on by default in the Library) |
 | AI | Evidence-based exercise library: sourced muscles for every exercise, own names get muscles, 4 levels + entry test, ~30 built-in templates (4 equipment setups), exercise swaps; Hevy-based library v5 with our own videos | [gerakan/](gerakan/) | T-2900+ | built 2026-12-04 |
 | AJ | Workout sync coach ↔ client: read-only workout view, session shows the logged workout instead of "Catat latihan", latest save wins, 60 s version check, share card follows edits | [sinkron/](sinkron/TODO.md) | T-3000+ | built (2026-12-05) |
+| AK | Client ratings on the coach profile (★ average, star bars, aspects, consented comments, all-reviews sheet, hide), chips, hub info page, landing; coach tab Ulasan with report, warnings, push, poster template | [rating/](rating/README.md) | T-3200+ | built (2026-12-06), waiting for the owner's screenshot approval |
 | — | Reminder texts: tone rules and sources of the science tips | [reminder/Sumber.md](reminder/Sumber.md) | — | built (2026-11) |
 
 Notes

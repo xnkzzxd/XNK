@@ -138,10 +138,10 @@ function _posterTestimonials_(ids, nameOf, withForm) {
   const out = [];
   const cut = function(t) { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > POSTER_LIMITS.text ? t.slice(0, POSTER_LIMITS.text - 1).trim() + '…' : t; };
   _readSheetRows_('SessionRatings', _ratingFromRow_, null).forEach(function(x) {
-    if (x.izin && ids[x.memberId] && String(x.komentar).trim()) out.push({ name: _maskNamaTestimoni_(nameOf[x.memberId]), stars: x.bintang || 5, text: cut(x.komentar), date: x.tanggal, src: 'sesi' });
+    if (x.izin && !x.hidden && ids[x.memberId] && String(x.komentar).trim()) out.push({ name: _maskNamaTestimoni_(nameOf[x.memberId]), stars: x.bintang || 5, text: cut(x.komentar), date: x.tanggal, src: 'sesi' });
   });
   _readSheetRows_('PackageEvaluations', _evalFromRow_, null).forEach(function(x) {
-    if (!x.izin || !ids[x.memberId] || !String(x.komentar).trim()) return;
+    if (!x.izin || x.hidden || !ids[x.memberId] || !String(x.komentar).trim()) return;   // Fase AK: komentar yang disembunyikan tidak dipakai
     const vals = EVAL_ASPECTS.map(function(a) { return Number(x[a[0]]) || 0; }).filter(function(v) { return v > 0; });
     out.push({ name: _maskNamaTestimoni_(nameOf[x.memberId]), stars: vals.length ? Math.round(vals.reduce(function(a, b) { return a + b; }, 0) / vals.length) : 5, text: cut(x.komentar), date: x.tanggal, src: 'paket' });
   });
@@ -194,6 +194,7 @@ function _posterData_(opts) {
     packages: packages,
     slots: slots,
     testimonials: _posterTestimonials_(ids, nameOf, owner && !multi),
+    rating: coach && _coachRatingOn_() ? _coachRatingOf_(coach.id) : null,   // Fase AK: jenis poster "Rating klien"
     results: results,
     stories: stories,
     qrUrl: _posterQrUrl_(),

@@ -31,6 +31,7 @@ Phase AG (coach posters 9:16 / 4:5, client consent, XNK Coach poster for the own
 Phase AH (feature lock for clients: package preset + per-client switches, master switch `CLIENT_LOCK_ENABLED`, off on xnk.my.id and on for xnk.web.id coaches; built 2026-12-01): docs/lock/ (PRD, Design, TODO; tasks T-2800+).
 Phase AI (evidence-based exercise library: sourced muscles, own names get muscles, levels + entry test, built-in templates, swaps; built 2026-12-04, Release 2a = Hevy-based library v5 with our own videos): docs/gerakan/ (PRD, Design, TODO; tasks T-2900+).
 Phase AJ (workout sync coach ↔ client: read-only workout view, session shows the logged workout, latest save wins, 60 s version check, share card follows edits; built 2026-12-05): docs/sinkron/ (TODO; tasks T-3000+).
+Phase AK (client ratings on the coach profile + coach rating report, tab Ulasan; built 2026-12-06): docs/rating/ (tasks T-3200+).
 
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, audiences, Kamus XNK, voice, content pillars, colours, type, logo rules, social bios): docs/brand/README.md.
 

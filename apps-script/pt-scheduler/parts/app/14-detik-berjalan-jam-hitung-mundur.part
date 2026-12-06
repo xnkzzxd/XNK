@@ -1155,6 +1155,7 @@
   }
   window.setNutrition = function (el) { setToggle(el, 'nutritionEnabled', 'Gizi untuk klien aktif.', 'Gizi untuk klien dimatikan.', 'Gizi untuk klien'); };
   window.setFeedback = function (el) { setToggle(el, 'feedbackEnabled', 'Penilaian klien aktif.', 'Penilaian klien dimatikan.', 'Penilaian klien'); };
+  window.setCoachRating = function (el) { setToggle(el, 'coachRatingPublic', 'Rating tampil di profil coach.', 'Rating disembunyikan dari profil coach.', 'Rating coach'); };   // Fase AK
   window.setShareQr = function (btn) {
     const v = String($('set-share-qr').value || '').trim();
     const done = busy(btn, 'Menyimpan…');

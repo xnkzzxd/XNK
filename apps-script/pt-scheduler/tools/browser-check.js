@@ -997,6 +997,84 @@ async function contrastReport(page) {
     await pub.context.close();
   })().catch(sectionCrash);
 
+  // ── Fase AK: rating klien di profil coach, lembar semua ulasan, sembunyikan, tab Ulasan ───────
+  console.log('Rating coach (profil, ulasan, tab Ulasan)');
+  await (async () => {
+    const env = richEnv();
+    const adminTok = env.adminToken(), memberTok = env.memberToken(KEY_A);
+    const day = n => new Date(Date.now() - n * 86400000).toISOString();
+    const texts = ['Latihannya terarah dan jelas.', 'Coach sabar menjelaskan.', '', 'Jadwalnya fleksibel.', 'Rahasia, jangan ditampilkan.'];
+    env.ss.seed('SessionRatings', [['ID', 'Schedule ID', 'Member ID', 'Tanggal', 'Bintang', 'Komentar', 'Izin Testimoni', 'Dibuat Pada']].concat(
+      [1, 2, 3, 4, 5].map((i, k) => ['RT-' + i, 'SCH-H' + i, 'PT-A', day(i * 3).slice(0, 10), [5, 5, 4, 5, 3][k], texts[k], k === 4 ? '' : 'ya', day(i * 3)])));
+    for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
+      const pub = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: memberTok }, { viewport: vp, wait: 2500 });
+      const page = pub.page;
+      await page.evaluate(() => window.navigate('public-coaches'));
+      await page.waitForTimeout(1800);
+      const txt = (await page.textContent('#coach-profile-page').catch(() => '')) || '';
+      check(txt.includes('Rating klien') && txt.includes('4,4') && txt.includes('5 ulasan'), label + ': coach profile shows ★ 4,4 · 5 ulasan and the Rating klien card');
+      check(!txt.includes('Rahasia'), label + ': an unconsented comment never shows on the profile');
+      check(await page.evaluate(() => !document.querySelector('#coach-profile-page .rv-card .btn, #coach-profile-page .rv-card .chip') && !!document.querySelector('#coach-profile-page .rv-card .section-head .cp-link')), label + ': Rating klien has no pill or block buttons, only the head link');
+      check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), label + ': coach profile has no sideways scroll');
+      await page.click('#coach-profile-page .rv-hero-stat');
+      await page.waitForTimeout(1500);
+      const sh = (await page.textContent('#rv-body').catch(() => '')) || '';
+      check(await visible(page, '#sheet-reviews') && sh.includes('Latihannya terarah') && !sh.includes('Rahasia'), label + ': tapping ★ opens all reviews (consented only)');
+      check(await page.evaluate(() => { const b = document.getElementById('rv-body'); return b.scrollWidth <= b.clientWidth + 1; }), label + ': reviews sheet has no sideways scroll');
+      await page.evaluate(() => window.closeModal());
+      await page.waitForTimeout(400);
+      await idleCheck(page, 'rating ' + label + ' portal coach');
+      await animCheck(page, 'rating ' + label + ' portal coach');
+      noErrors(pub.errors);
+      await pub.context.close();
+
+      const adm = await openPage(browser, env, '/Index', [], { xnk_admin_token: adminTok }, { viewport: vp, wait: 2000 });
+      const ap = adm.page;
+      await ap.evaluate(() => window.navigate('coaches'));
+      await ap.waitForTimeout(1500);
+      check(await ap.evaluate(() => !!document.getElementById('coach-seg-ulasan')), label + ': coach hub has the Ulasan tab');
+      await ap.evaluate(() => window.coachTab('ulasan'));
+      await ap.waitForTimeout(2000);
+      const ul = (await ap.textContent('#ct-ulasan').catch(() => '')) || '';
+      check(ul.includes('Rahasia') && ul.includes('4,4'), label + ': the Ulasan report shows every review to the coach, unconsented too');
+      check(await ap.evaluate(() => !document.querySelector('#ct-ulasan .chip, #ct-ulasan .btn-ghost, #ct-ulasan .btn-outline, #ct-ulasan .pill')), label + ': Ulasan tab has no pill buttons');
+      await ap.locator('#ct-ulasan .rv-seg button', { hasText: '3★' }).click();
+      await ap.waitForTimeout(300);
+      check(await ap.locator('#ct-ulasan .rv-list .rv-item').count() === 1, label + ': the star bar filters the list (3★ = 1 review)');
+      await ap.locator('#ct-ulasan .rv-list .rv-item').first().click();
+      await ap.waitForTimeout(500);
+      const ri = (await ap.textContent('#ri-body').catch(() => '')) || '';
+      check(await visible(ap, '#sheet-rv-item') && ri.includes('Rahasia') && ri.includes('tidak mengizinkan') && !(await ap.locator('#ri-show').count()), label + ': tapping an unconsented review opens its sheet without the switch');
+      await ap.evaluate(() => window.closeModal());
+      await ap.waitForTimeout(300);
+      await ap.locator('#ct-ulasan .rv-seg button', { hasText: 'Semua' }).click();
+      await ap.waitForTimeout(300);
+      check(await ap.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), label + ': Ulasan tab has no sideways scroll');
+      await ap.evaluate(() => window.coachTab('klien'));
+      await ap.waitForTimeout(300);
+      await ap.evaluate(() => window.openCoachPreview());
+      await ap.waitForTimeout(1800);
+      const n0 = await ap.locator('#coach-preview-body .quote-card.rv-tap').count();
+      check(n0 >= 1 && !(await ap.locator('#coach-preview-body .rv-hide-btn, #coach-preview-body .quote-card .btn').count()), label + ': preview quotes are tappable cards without buttons (' + n0 + ')');
+      if (n0) {
+        await ap.locator('#coach-preview-body .quote-card.rv-tap').first().click();
+        await ap.waitForTimeout(500);
+        check(await visible(ap, '#sheet-rv-item') && await ap.isChecked('#ri-show'), label + ': a quote opens its sheet with "Tampil di profil" on');
+        await ap.click('#sheet-rv-item label.toggle');
+        await ap.waitForTimeout(2500);
+        await ap.evaluate(() => window.closeModal());
+        await ap.waitForTimeout(600);
+        const hid = env.sheet('SessionRatings').rows.filter(r => r[8] === 'ya').length;
+        check(hid === 1 && await ap.locator('#coach-preview-body .rv-hidden').count() === 1, label + ': hiding a comment saves it and moves it to "Disembunyikan"');
+        env.sheet('SessionRatings').rows.forEach((r, i) => { if (i) r[8] = ''; });
+        env.call('_bustShared_');
+      }
+      await ap.evaluate(() => window.closeModal());
+      noErrors(adm.errors);
+      await adm.context.close();
+    }
+  })().catch(sectionCrash);
+
   // ── T-2251: mode baca saja (langganan coach di hub) — pita tenang di panel dan portal ───────
   console.log('Mode baca saja (pita panel + portal)');
   await (async () => {
@@ -1372,7 +1450,7 @@ async function contrastReport(page) {
     check(s14 === 'Rp 850|Rp 2,4 jt|−Rp 1,3 jt|Rp 12 jt|Rp 1,5 M', 'finance tiles use short amounts (' + s14 + ')');
     // S13: "Perlu perhatian" satu baris per jenis; "Nanti" hanya di dalam daftar yang dibuka; tab hub bernama Hari ini | Profil.
     const s13 = await page.evaluate(() => { const g = Array.from(document.querySelectorAll('#view-coaches .care-group')), seg = Array.from(document.querySelectorAll('#coach-seg button')).map(b => b.textContent.trim()).join('|'); const nanti = g[0] ? Array.from(g[0].querySelectorAll('.btn')).filter(b => /Nanti/.test(b.textContent)) : []; const before = !!g[0] && g[0].open; const vis = e => { const r = e.getBoundingClientRect(); return r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }); }; const hiddenBefore = nanti.length > 0 && !vis(nanti[0]); if (g[0]) g[0].open = true; const after = nanti.length > 0 && vis(nanti[0]); return { groups: g.length, seg, before, hiddenBefore, after }; });
-    check(s13.groups >= 1 && s13.seg === 'Hari ini|Profil' && !s13.before && s13.hiddenBefore && s13.after, 'coach hub: care list grouped per type, "Nanti" only inside an opened group, tabs Hari ini | Profil ' + JSON.stringify(s13));
+    check(s13.groups >= 1 && s13.seg === 'Hari ini|Profil|Ulasan' && !s13.before && s13.hiddenBefore && s13.after, 'coach hub: care list grouped per type, "Nanti" only inside an opened group, tabs Hari ini | Profil | Ulasan ' + JSON.stringify(s13));
     // Program otomatis di hub (T-1607b): peristiwa terbaru, nama depan saja; dihapus lagi sesudahnya.
     env.props.PG_HUB_EVENTS = JSON.stringify([{ id: 'PT-A', jenis: 'baru', tanggal: env.call('_todayWib_'), level: 'pemula-banget' }]);
     await page.evaluate(() => { window._hubAt = 0; window.navigate('dashboard'); window.navigate('coaches'); });

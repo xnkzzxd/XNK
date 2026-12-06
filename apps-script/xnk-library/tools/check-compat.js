@@ -37,6 +37,8 @@ const EXPECTED = {
   // Fase AH: saklar kunci fitur klien mati bawaan di produksi, nyala bawaan di Library (TEXT_SWAPS di build-lib.js).
   'bawaan kode: saklar utama mati di produksi (Library menggantinya jadi nyala)': 'saklar kunci klien nyala bawaan di Library',
   // getServerInfo di Library membawa sidik build (lib.commit) untuk hub; produksi lib = null (T-2220).
+  // Fase AK: Google Form lama hanya digabung ke profil pemilik di produksi; Library tidak membaca form itu.
+  "old Google Form: merged only into the owner's own coach, form comments can be hidden by the owner only": 'form lama hanya di produksi',
   'doPost gateway: an unknown function says so (code unknown_fn) without revealing more; getServerInfo is public and data-free (T-2220)': 'sidik build Library',
 };
 

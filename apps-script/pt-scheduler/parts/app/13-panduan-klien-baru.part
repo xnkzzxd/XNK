@@ -396,13 +396,16 @@
     let html = '<div class="stack' + (opts.calm ? '' : ' stagger') + '" style="gap:16px">';   // calm = isi diperbarui diam-diam, tanpa animasi masuk lagi
     // Hero ringkas: foto, nama, status dan angka dalam satu kartu; tombol di kanan (PC) atau di bawah (HP).
     const s = p.stats || {};
-    const kp = [[s.clients, 'Klien'], [s.sessions, 'Sesi selesai'], [s.rating, 'Rating']].filter(k => k[0] !== '' && k[0] != null && Number(k[0]) !== 0);
+    // Fase AK: rating milik coach ini (p.rating dari getMyCoach / pratinjau, c.rating dari getCoaches sebelum login).
+    const rt = p.rating || c.rating || null;
+    const rvStat = rt && window.rvHeroStat ? window.rvHeroStat(rt, c.id) : '';
+    const kp = [[s.clients, 'Klien'], [s.sessions, 'Sesi selesai']].concat(rt ? [] : [[s.rating, 'Rating']]).filter(k => k[0] !== '' && k[0] != null && Number(k[0]) !== 0);
     html += '<div class="card-ink coach-hero compact"><div class="ch-id">' + avatar(c.photo, c.name, 'lg') + '<div class="ch-txt"><h2 class="profile-name">' + h(c.name) + '</h2>' +
       (c.headline ? '<p class="muted">' + h(c.headline) + '</p>' : '') +
       '<div class="pill-row">' + (stLabel ? '<span class="pill solid"><span class="live-dot"></span>' + h(stLabel) + '</span>' : '') +
       (c.experience ? '<span class="pill">' + icon('medal') + h(c.experience) + '</span>' : '') +
       (c.location ? '<span class="pill">' + icon('map-pin') + h(c.location) + '</span>' : '') + '</div></div></div>' +
-      (kp.length ? '<div class="ih-stats ch-stats">' + kp.map(k => '<div class="ih-stat"><b>' + h(String(k[0]).replace('.', ',')) + '</b><span>' + h(k[1]) + '</span></div>').join('') + '</div>' : '');
+      (kp.length || rvStat ? '<div class="ih-stats ch-stats">' + kp.map(k => '<div class="ih-stat"><b>' + h(String(k[0]).replace('.', ',')) + '</b><span>' + h(k[1]) + '</span></div>').join('') + rvStat + '</div>' : '');
     if (!opts.preview) {
       html += '<div class="btn-row ch-acts"><button type="button" class="btn btn-inverse" data-coach="' + h(c.id) + '" onclick="window.contactPublicCoach(this.getAttribute(\'data-coach\'))">' + icon('message-circle') + 'Chat WA</button>' +
         '<button type="button" class="btn btn-ghost-ink" onclick="' + 'window.setBookCoach(\'' + h(String(c.id)) + '\');' + (opts.inSheet ? 'window.closeModal();setTimeout(window.handleFabClick,300)' : 'window.handleFabClick()') + '">' + icon('calendar-plus') + 'Booking</button></div>';
@@ -422,12 +425,14 @@
       });
       if (picks.length) html += section('calendar-clock', 'Slot kosong terdekat', '<div class="coach-slots">' + picks.map(x => '<button type="button" class="slot" onclick="window.setBookCoach(\'' + h(String(c.id)) + '\');window.bookSlot(\'' + x[0] + '\',\'' + pad(x[1]) + ':00\')">' + h(fmtShort(x[2])) + ' · ' + pad(x[1]) + '.00</button>').join('') + '</div>');
     }
+    if (rt && window.rvCardHtml) html += window.rvCardHtml(rt, c.id, { preview: !!opts.preview });   // Fase AK: sesudah Slot kosong
     // Tentang
     if (c.bio || specs.length) html += section('user', 'Tentang', (c.bio ? '<p>' + h(c.bio) + '</p>' : '') + (specs.length ? '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:12px">' + specs.map(x => '<span class="pill soft">' + h(x) + '</span>').join('') + '</div>' : ''));
     if (c.certifications && c.certifications.length) html += section('award', 'Sertifikasi', rows('badge-check', c.certifications));
     if (c.achievements && c.achievements.length) html += section('trophy', 'Prestasi', rows('trophy', c.achievements));
     if (c.instagram) html += '<a class="btn btn-outline btn-block" href="https://instagram.com/' + h(c.instagram) + '" target="_blank" rel="noopener">' + icon('instagram') + '@' + h(c.instagram) + '</a>';
-    if (p.testimonials && p.testimonials.length) {
+    if (rt && window.rvQuotesHtml) html += window.rvQuotesHtml(rt, c.id, { preview: !!opts.preview });   // Fase AK: komentar coach ini sendiri
+    else if (p.testimonials && p.testimonials.length) {
       html += '<div class="stack" style="gap:10px"><p class="eyebrow">Kata klien</p><div class="quote-row">' + p.testimonials.map(function (t) {
         const n = Math.max(1, Math.min(5, Number(t.rating) || 5));
         return '<div class="quote-card"><span class="stars" aria-label="' + n + ' dari 5">' + '★'.repeat(n) + '☆'.repeat(5 - n) + '</span><p>“' + h(t.text) + '”</p><p class="li-sub">' + h(t.name) + (t.sessionsCompleted ? ' · ' + h(t.sessionsCompleted) + ' sesi' : '') + '</p></div>';
@@ -438,6 +443,7 @@
   };
   window.openCoachPreview = function () {
     adminCall('previewCoachProfile').then(function (p) {
+      if (window.rvSetPreview) window.rvSetPreview(p);   // Fase AK: Sembunyikan / Tampilkan lagi menggambar ulang dari salinan ini
       $('coach-preview-body').innerHTML = window.renderCoachProfile(p, { preview: true });
       openSheet('modal-coach-preview');
     }).catch(function (err) { window.showToast(waitErr(err, 'Gagal: ')); });
@@ -483,7 +489,7 @@
       const specs = String(c.specialty || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 3);
       return '<div class="card coach-card interactive" role="button" tabindex="0" data-coach="' + h(String(c.id)) + '" onclick="window.openCoachSheet(this.getAttribute(\'data-coach\'))" onkeydown="if(event.key===\'Enter\')this.click()">' +
         '<div class="coach-card-top">' + avatar(c.photo, c.name, 'xl') + (mine ? '<span class="pill solid coach-card-badge">Coach kamu</span>' : '') + '</div>' +
-        '<div class="stack" style="gap:6px;flex:1"><h3 class="section-title">' + h(c.name) + '</h3>' +
+        '<div class="stack" style="gap:6px;flex:1"><h3 class="section-title">' + h(c.name) + '</h3>' + (window.rvChip && window.rvChip(c) ? '<span>' + window.rvChip(c) + '</span>' : '') +   // Fase AK
         '<p class="li-sub">' + h(c.headline || (c.specialty ? '' : 'Personal trainer')) + '</p>' +
         (specs.length ? '<div class="row" style="gap:6px;flex-wrap:wrap">' + specs.map(x => '<span class="pill soft">' + h(x) + '</span>').join('') + '</div>' : '') +
         (c.experience ? '<p class="li-sub">' + icon('medal', 'style="width:13px;height:13px;vertical-align:-2px"') + ' ' + h(c.experience) + '</p>' : '') + '</div>' +

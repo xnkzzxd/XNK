@@ -11,7 +11,7 @@ test('legacy 7-column Coaches sheet reads as active coaches and getCoaches retur
   const env = seededEnv();
   const list = env.call('getCoaches');
   assert.equal(list.length, 1);
-  assert.deepEqual(Object.keys(list[0]).sort(), ['achievements', 'bio', 'certifications', 'experience', 'headline', 'id', 'instagram', 'location', 'name', 'phone', 'photo', 'specialty']);
+  assert.deepEqual(Object.keys(list[0]).sort(), ['achievements', 'bio', 'certifications', 'experience', 'headline', 'id', 'instagram', 'location', 'name', 'phone', 'photo', 'rating', 'specialty']);   // Fase AK: rating
   assert.equal(list[0].name, 'Rizky');
 });
 
@@ -168,8 +168,10 @@ test('the coach profile page: public fields only, status, at most 3 testimonials
   env.call('addCoachTimeOff', t, { from: '2020-01-01', to: '2020-01-02', note: 'rahasia' });
   const mine = env.call('getMyCoach', mt);
   const prev = env.call('previewCoachProfile', t);
+  assert.deepEqual(prev.rating.hidden, []);   // Fase AK: hanya pratinjau membawa komentar yang disembunyikan
+  delete prev.rating.hidden;
   assert.equal(JSON.stringify(mine), JSON.stringify(prev));
-  assert.deepEqual(Object.keys(mine).sort(), ['coach', 'rescheduleCutoffHours', 'solo', 'stats', 'status', 'testimonials']);
+  assert.deepEqual(Object.keys(mine).sort(), ['coach', 'rating', 'rescheduleCutoffHours', 'solo', 'stats', 'status', 'testimonials']);
   assert.deepEqual(Object.keys(mine.coach).sort(), ['achievements', 'bio', 'certifications', 'experience', 'headline', 'id', 'instagram', 'location', 'name', 'phone', 'photo', 'specialty']);
   assert.deepEqual(Object.keys(mine.stats).sort(), ['clients', 'rating', 'sessions']);
   assert.equal(mine.rescheduleCutoffHours, 2);
