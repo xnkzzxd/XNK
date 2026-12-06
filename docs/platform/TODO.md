@@ -16,7 +16,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [x] **T-3114** `browser-check.js` with `RPC_MODE=worker`; `tools/pixel-diff.js` (old vs new backend, phone / tablet / desktop, light / dark). Both required in CI. Done: the browser check runs with `XNK_ENGINE=1` (every answer from the new engine, all checks pass) and `apps-script/platform/tools/pixel-diff.js` compares 42 screens (all identical); CI job `browser check (new engine)`, required through `checks`.
 
 ## Wave 2 · Files, cron, outside services
-- [ ] **T-3120** `DriveApp` → Supabase Storage (photos, proofs, coach photos), data URLs unchanged.
+- [x] **T-3120** `DriveApp` → Supabase Storage (photos, proofs, coach photos), data URLs unchanged.
 - [ ] **T-3121** Cron (`pg_cron` + `pg_net`): reminders, warm cache, push planner per tenant.
 - [ ] **T-3122** Web Push signed in the Worker (no GitHub relay for moved coaches).
 - [ ] **T-3123** Email through the chosen provider; reminder digests by email and Telegram alerts moved to coach push for moved coaches (D13); quota counting.

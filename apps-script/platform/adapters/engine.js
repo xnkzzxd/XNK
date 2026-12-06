@@ -5,6 +5,8 @@
 //   commit(tenant, diff, expectVersion)  → true, or false when the tenant version moved (optimistic save)
 //   locked(tenant, fn)                   → runs fn({ load, commit }) holding the coach's write lock
 //   saveCache(tenant, cacheDiff)         → cache changes are saved even for reads (no version check)
+// Files (T-3120, files.js): new files are saved before the rows, trash and sharing after. When the code reads a file
+// that is not loaded yet, the engine loads it and runs the request again (at most MAX_FILE_PASSES times).
 // Concurrency: write functions (_apiWrites_()) take the coach's lock before loading, so they run one at a time,
 // like Apps Script's script lock. A read that still writes something (a migration, a memo in Script Properties)
 // is saved optimistically; when another request saved first, it runs again under the lock.
@@ -15,19 +17,24 @@
   else root.XNK_ENGINE = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
-  const G = typeof module === 'object' && module.exports && typeof require === 'function' ? require('./google.js') : root.XNK_GOOGLE;
+  const node = typeof module === 'object' && module.exports && typeof require === 'function';
+  const G = node ? require('./google.js') : root.XNK_GOOGLE;
+  const F = node ? require('./files.js') : root.XNK_FILES;
+  const MAX_FILE_PASSES = 4;
 
   // Date: local time = Jakarta (google.js makeLocalDate), as in Apps Script; the machine may be in UTC.
   const SERVICE_NAMES = ['Date', 'SpreadsheetApp', 'PropertiesService', 'CacheService', 'LockService', 'Utilities', 'Session', 'MailApp',
     'UrlFetchApp', 'DriveApp', 'ScriptApp', 'HtmlService', 'ContentService', 'Logger'];
 
   /**
-   * gsSource: all src/*.gs joined (build-worker.js makes it). opts: { store, tz, execUrl, effectiveUser, now, fetch, mail, log }.
+   * gsSource: all src/*.gs joined (build-worker.js makes it).
+   * opts: { store, files (files.js; default in memory), tz, execUrl, effectiveUser, now, fetch, mail, log }.
    */
   function createEngine(gsSource, opts) {
     const o = opts || {};
     const store = o.store;
     if (!store) throw new Error('engine: store missing');
+    const files = o.files || F.createMemoryFiles();
     // Compiled once per isolate; calling it makes a fresh instance (new top-level variables = one Apps Script execution).
     const factory = new Function(SERVICE_NAMES.join(','), gsSource + '\n;return function (n) { try { return eval(n); } catch (e) { return undefined; } };');
     let writes = null;
@@ -36,6 +43,7 @@
     function instance(snap) {
       const g = G.makeServices({
         tenant: snap.tenant, tz: o.tz, sheets: snap.sheets, props: snap.props, cache: snap.cache, triggers: snap.triggers,
+        files: snap.files, filesPublicBase: snap.tenant ? files.publicBase(snap.tenant) : '',
         Date: LocalDate, now: o.now, execUrl: o.execUrl, effectiveUser: o.effectiveUser, fetch: o.fetch, mail: o.mail, log: o.log,
       });
       const lookup = factory.apply(null, SERVICE_NAMES.map(n => (n === 'Date' ? LocalDate : g.services[n])));
@@ -50,22 +58,43 @@
     }
     function fnOf(body) { try { const r = JSON.parse(body); return r && typeof r.fn === 'string' ? r.fn : ''; } catch (e) { return ''; } }
 
+    // Runs fn(inst) on the snapshot; while the code asked for files that are not loaded, loads them and runs again.
+    async function pass(tenant, snap, fn) {
+      const loaded = {};
+      for (let i = 1; ; i++) {
+        const inst = instance(Object.assign({ tenant }, snap, { files: loaded }));
+        const out = fn(inst);
+        const d = inst.diff();
+        if (!d.need.length || i >= MAX_FILE_PASSES) return { out, diff: d, passes: i };
+        await Promise.all(d.need.map(async id => { loaded[id] = await files.get(tenant, id); }));
+      }
+    }
     function run(tenant, snap, body) {
-      const inst = instance(Object.assign({ tenant }, snap));
-      const doPost = inst.lookup('doPost');
-      const res = doPost({ postData: { contents: String(body || '') } });
-      return { text: res && res.content, diff: inst.diff() };
+      return pass(tenant, snap, inst => {
+        const res = inst.lookup('doPost')({ postData: { contents: String(body || '') } });
+        return res && res.content;
+      }).then(r => ({ text: r.out, diff: r.diff, passes: r.passes }));
     }
     function stripCache(diff) { const c = diff.cache; diff.cache = { set: {}, del: [] }; return c; }
     async function saveCache(tenant, c) { if (Object.keys(c.set).length || c.del.length) await store.saveCache(tenant, c); }
+    // New files first (rows that point at them are saved only after), so a saved row never points at a missing file.
+    async function saveFiles(tenant, d) { await Promise.all(d.files.put.map(rec => files.put(tenant, rec))); }
+    // After the rows: a failed trash leaves an extra file, never a row pointing at nothing.
+    async function afterFiles(tenant, d) {
+      for (const id of d.files.share) await files.share(tenant, id);
+      for (const id of d.files.trash) await files.trash(tenant, id).catch(e => { if (o.log) o.log('trash ' + id + ': ' + e); });
+    }
 
     async function runLocked(tenant, body, stats) {
       return store.locked(tenant, async tx => {
         const snap = await tx.load(tenant);
-        const r = run(tenant, snap, body);
+        const r = await run(tenant, snap, body);
+        if (r.passes > 1) stats.filePasses = r.passes;
         const cache = stripCache(r.diff);
+        await saveFiles(tenant, r.diff);
         if (r.diff.dirty) { await tx.commit(tenant, r.diff, null); stats.saved = true; }
         await saveCache(tenant, cache);
+        await afterFiles(tenant, r.diff);
         return r.text;
       });
     }
@@ -79,8 +108,14 @@
         return { text: await runLocked(tenant, body, stats), stats };
       }
       const snap = await store.load(tenant);
-      const r = run(tenant, snap, body);
+      const r = await run(tenant, snap, body);
+      if (r.passes > 1) stats.filePasses = r.passes;
       const cache = stripCache(r.diff);
+      const touchesFiles = r.diff.files.put.length || r.diff.files.trash.length || r.diff.files.share.length;
+      if (touchesFiles) {   // a read that changes files: save it like a write, under the lock
+        stats.reran = stats.locked = true;
+        return { text: await runLocked(tenant, body, stats), stats };
+      }
       if (r.diff.dirty) {
         const ok = await store.commit(tenant, r.diff, snap.version);
         if (!ok) {   // someone saved in between: run again on fresh data, holding the lock
@@ -97,19 +132,22 @@
     async function trigger(tenant, name) {
       return store.locked(tenant, async tx => {
         const snap = await tx.load(tenant);
-        const inst = instance(Object.assign({ tenant }, snap));
-        const f = inst.lookup(name);
-        if (typeof f !== 'function') throw new Error('Trigger tidak dikenal: ' + name);
-        f();
-        const d = inst.diff();
+        const r = await pass(tenant, snap, inst => {
+          const f = inst.lookup(name);
+          if (typeof f !== 'function') throw new Error('Trigger tidak dikenal: ' + name);
+          f();
+        });
+        const d = r.diff;
         const cache = stripCache(d);
+        await saveFiles(tenant, d);
         if (d.dirty) await tx.commit(tenant, d, null);
         await saveCache(tenant, cache);
+        await afterFiles(tenant, d);
         return d.dirty;
       });
     }
 
-    return { handle, trigger, writeSet, instance };
+    return { handle, trigger, writeSet, instance, files };
   }
 
   return { createEngine, SERVICE_NAMES };

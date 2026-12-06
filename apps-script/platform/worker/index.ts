@@ -4,6 +4,7 @@
 // The server code is apps-script/platform/out/worker.js (every pt-scheduler/src/*.gs, unchanged, plus the adapters),
 // fetched once per cold start from GitHub at a pinned commit. Data lives in the tables of adapters/schema.sql,
 // reached with the function's own SUPABASE_DB_URL (service role; the browser never gets a Supabase key).
+// Files (photos, payment proofs) live in Supabase Storage buckets xnk-private / xnk-public (adapters/files.js).
 // Tenants named demo* are seeded with the demo sample data on first use; any other tenant must be copied in first.
 import postgres from 'npm:postgres@3.4.5';
 
@@ -41,7 +42,12 @@ async function boot() {
   // deno-lint-ignore no-explicit-any
   W = (globalThis as any).XNK_WORKER;
   store = W.createPgStore(sql);
-  engine = W.createEngine(W.GS, { store, tz: 'Asia/Jakarta', execUrl: EXEC_URL });
+  // Files (T-3120): Supabase Storage of this project, with the function's own service key (never sent to a browser).
+  const files = W.createStorageFiles({
+    url: Deno.env.get('SUPABASE_URL'),
+    key: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),
+  });
+  engine = W.createEngine(W.GS, { store, files, tz: 'Asia/Jakarta', execUrl: EXEC_URL });
   Object.assign(cold, { fetchMs: Math.round(t1 - t0), evalMs: Math.round(performance.now() - t1), at: new Date().toISOString() });
 }
 

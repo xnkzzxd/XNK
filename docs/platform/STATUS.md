@@ -1,5 +1,12 @@
 # Phase V status (newest first)
 
+## 2026-12-06 · T-3120 photos and payment proofs in Supabase Storage (Wave 2 started)
+- `DriveApp` on the new engine is backed by Supabase Storage (`adapters/files.js`, Design §3 "Files"): buckets `xnk-private` and `xnk-public` (`adapters/storage.sql`, applied to `xnk-test`). Progress photos and proofs stay private and reach the browser only as data URLs; coach and client profile photos are public with a Supabase URL.
+- Checked live on `xnk-test` (demo data): client progress photo upload → private bucket; read back as a data URL (one extra pass, 119 ms); client profile photo → public bucket, its URL opens the picture; the private photo is not reachable through any public URL.
+- `src` change: `_publicFileUrl_` / `_ownPhotoUrl_` in Kode.gs; on Apps Script they give today's Drive URLs (whole suite and Library compat unchanged).
+- Tests: `platform/tests/files.test.js` (progress photo, profile photos and URL check, payment proof with trash, missing files, Storage REST paths).
+- Next: T-3121 timed jobs on Supabase cron.
+
 ## 2026-12-05 · T-3114 Rule #1 proven on the new engine (Wave 1 complete)
 - **Full browser check on the new engine:** `XNK_ENGINE=1 PAGES=static browser-check.js` (every server answer from the new engine's sheet model, a database round trip per call): all checks pass, phone pass included.
 - **Pixel comparison:** `apps-script/platform/tools/pixel-diff.js` shows the same static app from the same demo data, answered once by today's engine and once by the new one: panel Dashboard, Jadwal, Klien and portal Hari ini, Latihan, Progres, Lainnya, each on phone / tablet / desktop in light and dark. **42 of 42 screens are pixel-identical.** Runs with old against old (`SELF=1`) showed Chromium sometimes draws the logo (a CSS mask picture) late, and a few title-bar corner pixels can move between any two runs. The tool now waits until every mask picture is decoded, and takes up to 4 shots per side; a screen passes only when some old shot equals some new shot exactly (a real difference repeats in every shot).

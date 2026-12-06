@@ -1455,7 +1455,7 @@ function uploadCoachPhoto(token, base64Data, fileName, mimeType) {
 
     const fileId = file.getId();
     // Format ini paling stabil untuk ditampilkan langsung di <img src="...">
-    const photoUrl = 'https://drive.google.com/thumbnail?id=' + fileId + '&sz=w500';
+    const photoUrl = _publicFileUrl_(file, 'https://drive.google.com/thumbnail?id=' + fileId + '&sz=w500');
 
     return { status: 'success', url: photoUrl, fileId: fileId };
   } catch (err) {
@@ -2196,7 +2196,7 @@ function uploadMemberPhoto(memberToken, base64Data, fileName, mimeType) {
     const fileId = file.getId();
     
     // Menggunakan Direct CDN URL Drive yang paling stabil
-    const photoUrl = 'https://lh3.googleusercontent.com/d/' + fileId;
+    const photoUrl = _publicFileUrl_(file, 'https://lh3.googleusercontent.com/d/' + fileId);
     _saveMemberPhoto_(member, photoUrl);
 
     return { status: 'success', url: photoUrl, fileId: fileId };
@@ -2212,11 +2212,23 @@ function _saveMemberPhoto_(member, photoUrl) {
   } catch(e) { Logger.log("Notif Telegram gagal: " + e); }
 }
 
+// Mesin baru (Fase V, Supabase) menyimpan berkas di Supabase Storage: berkas dan DriveApp-nya punya getPublicUrl /
+// getPublicBase. Apps Script tidak punya keduanya, jadi di produksi hasilnya tetap alamat Drive yang lama.
+function _publicFileUrl_(file, driveUrl) {
+  return typeof file.getPublicUrl === 'function' ? (file.getPublicUrl() || driveUrl) : driveUrl;
+}
+function _ownPhotoUrl_(url) {
+  const s = String(url);
+  if (/^https:\/\/lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]+$/.test(s)) return true;
+  const base = typeof DriveApp.getPublicBase === 'function' ? String(DriveApp.getPublicBase() || '') : '';
+  return !!base && s.indexOf(base) === 0 && /^[A-Za-z0-9_-]+$/.test(s.slice(base.length));
+}
+
 // Portal klien: simpan URL foto (hasil uploadMemberPhoto) ke profil klien yang login.
 // Hanya menerima URL foto Drive milik sistem ini, bukan URL sembarang.
 function updateMemberPhoto(memberToken, photoUrl) {
   const member = requireMember_(memberToken);
-  if (!/^https:\/\/lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]+$/.test(String(photoUrl))) {
+  if (!_ownPhotoUrl_(photoUrl)) {
     throw new Error('URL foto tidak valid.');
   }
   _saveMemberPhoto_(member, photoUrl);

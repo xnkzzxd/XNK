@@ -58,3 +58,5 @@ do $$ begin
     revoke all on tenant_state, sheet_meta, sheet_rows, props, cache from anon, authenticated;
   end if;
 end $$;
+
+-- Files: storage.sql (Supabase Storage buckets; a plain Postgres has no storage schema).
