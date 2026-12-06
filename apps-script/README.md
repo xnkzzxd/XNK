@@ -410,6 +410,7 @@ Panel (xnk.my.id), landing (xnkbooking.my.id) dan portal klien (book.xnkbooking.
 - Landing dan portal menarik build-nya dari xnk.my.id tiap jam (workflow `pull-xnk.yml` di repo BookingPT dan BookingPT-Client; tanpa token atau secret). Perubahan tampilan sampai ke dua situs itu paling lama satu jam; percepat dengan menjalankan workflow itu secara manual (Actions → Run workflow).
 - Cara kembali ke versi lama, per situs: [docs/aaa/Rollback.md](../docs/aaa/Rollback.md).
 - Pindah ke versi statis membuat klien login ulang sekali (token tersimpan per alamat situs); antrean offline yang belum terkirim di versi lama tidak ikut.
+- **xnkcoach.id/xnk** (2026-12-06): panel yang sama di domain baru, server dan data sama dengan xnk.my.id. Workflow `xnkcoach.yml` membangunnya (`tools/build-xnkcoach.js`) setelah deploy backend dan menaruh hasilnya di branch `site-xnkcoach`; Cloudflare Pages menerbitkan branch itu apa adanya. Login di alamat baru sekali saja (penyimpanan browser per alamat). `xnkcoach.id/` sementara membuka `/xnk/`.
 
 ## Spreadsheet berat: rapikan sheet
 
