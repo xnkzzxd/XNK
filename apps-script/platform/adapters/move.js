@@ -1,0 +1,96 @@
+'use strict';
+// Phase V (T-3125): copy one coach from Apps Script into the new engine's store.
+// pull()   reads the whole spreadsheet, the Script Properties and the trigger names through the coach's own
+//          moveExport (src/Pindah.gs, guarded by MOVE_SECRET) — straight from Google into the engine.
+// load()   writes it into the store in one transaction (store.put replaces the tenant).
+// verify() reads it back and compares row counts and a checksum of every cell, sheet by sheet.
+// Only counts and checksums ever leave these functions: no cell, property or name is logged or answered.
+const G = require('./google.js');
+
+// Apps Script does not tell a trigger's schedule, only its handler. The schedules below are the ones the code installs
+// (newTrigger(...) in src); tests/move.test.js fails when src installs a handler that is missing here.
+const TRIGGER_SPECS = {
+  runReminderTick: [{ h: 'runReminderTick', every: 60 }],
+  runWarmTick: [{ h: 'runWarmTick', every: 15 }],
+  runPushTick: [{ h: 'runPushTick', every: 10 }],
+  sendDailyReminderEmail: [{ h: 'sendDailyReminderEmail', every: 1440, at: 5 }, { h: 'sendDailyReminderEmail', every: 1440, at: 20 }],
+  sendWeeklyReportEmail: [{ h: 'sendWeeklyReportEmail', at: 7, day: 'MONDAY' }],
+};
+
+/** Engine trigger specs for the handler names Apps Script reported (unknown handlers are returned separately). */
+function triggersFor(handlers) {
+  const seen = new Set(), specs = [], unknown = [];
+  (handlers || []).forEach(h => {
+    if (seen.has(h)) return;
+    seen.add(h);
+    if (TRIGGER_SPECS[h]) TRIGGER_SPECS[h].forEach(s => specs.push(Object.assign({}, s)));
+    else unknown.push(h);
+  });
+  return { specs, unknown };
+}
+
+/** FNV-1a over the stored form of every row, so both sides hash exactly what the engine keeps. */
+function checksum(rows) {
+  return G.fnv((rows || []).map(r => JSON.stringify(G.encodeRow(G.trimRow(r || [])))).join('\n'));
+}
+
+/**
+ * Read a coach through moveExport.
+ * call(req) = one moveExport call (req null = the index); returns the parsed answer or throws.
+ * Returns { sheets: {name: rows(decoded)}, order, props, triggers, unknownTriggers, counts, sums, at }.
+ */
+async function pull(call, opts) {
+  const D = opts && opts.Date;
+  const idx = await call(null);
+  if (!idx || !Array.isArray(idx.sheets)) throw new Error('Jawaban ekspor tidak dikenal.');
+  const sheets = {}, order = [], counts = {}, sums = {};
+  for (const s of idx.sheets) {
+    const rows = [];
+    let from = 1, guard = 0;
+    if (s.rows > 0) {
+      for (;;) {
+        const page = await call({ sheet: s.name, from });
+        (page.rows || []).forEach(r => rows.push(G.decodeRow(r, D)));
+        if (!page.next) break;
+        if (page.next <= from || ++guard > 10000) throw new Error('Ekspor tidak maju.');
+        from = page.next;
+      }
+    }
+    if (rows.length !== Number(s.rows || 0)) throw new Error('Jumlah baris tidak cocok saat menyalin.');
+    sheets[s.name] = rows;
+    order.push(s.name);
+    counts[s.name] = rows.length;
+    sums[s.name] = checksum(rows);
+  }
+  const t = triggersFor(idx.triggers);
+  return { sheets, order, props: idx.props || {}, triggers: t.specs, unknownTriggers: t.unknown, counts, sums, at: idx.at || '' };
+}
+
+/** Write a pulled coach into the store (replaces whatever the tenant held). */
+async function load(store, tenant, data) {
+  const sheets = {};
+  data.order.forEach(n => { sheets[n] = data.sheets[n]; });   // keeps the spreadsheet's sheet order
+  await store.put(tenant, { sheets, props: data.props, triggers: data.triggers });
+}
+
+/** Compare the store with what was pulled. Returns { ok, sheets: [{name, rows, want, sum, same}], props: {n, same} }. */
+async function verify(store, tenant, data) {
+  const snap = await store.load(tenant);
+  const out = [];
+  let ok = true;
+  const names = Array.from(new Set(data.order.concat(snap.order || Object.keys(snap.sheets || {}))));
+  names.forEach(n => {
+    const rows = (snap.sheets || {})[n];
+    const have = rows ? rows.length : -1;
+    const same = !!rows && have === data.counts[n] && checksum(rows) === data.sums[n];
+    if (!same) ok = false;
+    out.push({ name: n, rows: have, want: data.counts[n] == null ? -1 : data.counts[n], same });
+  });
+  const pk = Object.keys(data.props).sort();
+  const sp = snap.props || {};
+  const propsSame = pk.length === Object.keys(sp).length && pk.every(k => String(sp[k]) === String(data.props[k]));
+  if (!propsSame) ok = false;
+  return { ok, sheets: out, props: { n: pk.length, same: propsSame }, triggers: data.triggers.length, unknownTriggers: data.unknownTriggers };
+}
+
+module.exports = { TRIGGER_SPECS, triggersFor, checksum, pull, load, verify };
