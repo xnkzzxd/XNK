@@ -58,3 +58,34 @@ test('Resend request: recipients list, from name, html, key only in the header',
   const bad = createResendMail({ key: 'k', fetch: async () => ({ ok: false, status: 422, text: async () => 'invalid' }) });
   await assert.rejects(() => bad.send({ to: 'a@x.id', subject: 's', text: 't' }), /422/);
 });
+
+// A write that emails runs under the coach lock; the day's count is saved with its own commit, which
+// takes the same lock. On Postgres that waited on itself until the request timed out (live, 2026-12-06),
+// so the count was never saved. The emails now go out after the lock is released.
+if (process.env.XNK_PG_URL) {
+  const postgres = require('postgres');
+  const { createPgStore } = require('../adapters/pg-store.js');
+  const { applySchema } = require('./pg-schema.js');
+  const sql = postgres(process.env.XNK_PG_URL, { max: 4, onnotice: () => {} });
+  test('postgres store: a write that sends an email saves the day\'s count (no wait on its own lock)', async () => {
+    await applySchema(sql);
+    const store = createPgStore(sql);
+    const T = 'mail-pg';
+    await store.drop(T);
+    const env = seededEnv();
+    const sheets = {};
+    env.ss.sheets.forEach(s => { sheets[s.name] = s.rows; });
+    await store.put(T, { sheets, props: Object.assign({}, env.props, { NOTIF_EMAIL: 'coach@example.com' }) });
+    const sent = [];
+    const eng = createEngine(gsSource(), { store, mailer: { send: async m => { sent.push(m); return 'ok'; } }, log: () => {} });
+    const price = sheets.PriceList[1][0];
+    const body = JSON.stringify({ fn: 'registerNewClient', args: [{ name: 'Tes Surel', phone: '081299988877', packageId: price }] });
+    const r = await Promise.race([eng.handle(T, body), new Promise((_, no) => setTimeout(() => no(new Error('waited on its own lock')), 8000))]);
+    assert.equal(JSON.parse(r.text).ok, true, r.text);
+    assert.equal(r.stats.mail, 1);
+    assert.equal(sent.length, 1);
+    assert.equal((await store.load(T)).mailSent.n, 1);
+    await store.drop(T);
+  });
+  test.after(() => sql.end());
+}

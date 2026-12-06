@@ -841,7 +841,7 @@ module.exports = { createResendMail, recipients };
         try { await o.mailer.send(m); ok++; } catch (e) { if (o.log) o.log('mail: ' + (e && e.message || e)); }
       }
       if (stats) { stats.mail = ok; if (ok < list.length) stats.mailFailed = list.length - ok; }
-      if (ok) await store.commit(tenant, { mailSent: { day: wibDay(), add: ok }, metaOnly: true }, null).catch(() => {});
+      if (ok) await store.commit(tenant, { mailSent: { day: wibDay(), add: ok }, metaOnly: true }, null).catch(e => { if (o.log) o.log('mail count: ' + (e && e.message || e)); });
     }
 
     function writeSet() {
@@ -880,8 +880,11 @@ module.exports = { createResendMail, recipients };
       for (const id of d.files.trash) await files.trash(tenant, id).catch(e => { if (o.log) o.log('trash ' + id + ': ' + e); });
     }
 
+    // The emails go out after the lock is released: sendMail saves the day's count with its own
+    // store.commit, which waits for the same coach lock, so calling it inside would wait on itself.
     async function runLocked(tenant, body, stats) {
-      return store.locked(tenant, async tx => {
+      let sent = null;
+      const text = await store.locked(tenant, async tx => {
         const snap = await tx.load(tenant);
         const r = await run(tenant, snap, body);
         if (r.passes > 1) stats.filePasses = r.passes;
@@ -891,9 +894,11 @@ module.exports = { createResendMail, recipients };
         if (r.diff.sheets.PushOutbox) stats.push = true;   // a message waits: the function sends it after answering
         await saveCache(tenant, cache);
         await afterFiles(tenant, r.diff);
-        await sendMail(tenant, r.diff, stats);
+        sent = r.diff;
         return r.text;
       });
+      if (sent) await sendMail(tenant, sent, stats);
+      return text;
     }
 
     /** One doPost request. Returns { text, stats: { fn, write, locked, reran, saved } }. */
