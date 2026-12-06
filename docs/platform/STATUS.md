@@ -3,6 +3,11 @@
 ## 2026-12-06 · xnkcoach.id/xnk works now (owner's request), still on Apps Script
 - The same static panel as xnk.my.id is built for `xnkcoach.id/xnk/` (`tools/build-xnkcoach.js`: own manifest and service worker scoped to `/xnk/`, `/` redirects to `/xnk/`), talking to the same live Apps Script backend, so both addresses work on the same data. Workflow `xnkcoach.yml` builds after the backend deploy and pushes the files to branch `site-xnkcoach`; Cloudflare Pages (owner's account) publishes that branch with no build step. The Supabase move itself is unchanged; at the owner's cutover `xnkcoach.id/xnk` is repointed to the new engine and xnk.my.id redirects (T-3131, T-3133).
 
+## 2026-12-06 · Plan: Supabase stays on the Free plan (D55)
+- Owner: no Supabase Pro. D9 and D24 changed, new D55 (Free limits), Design §8b rewritten (Drive export is the main backup, keep-awake job, one cron call for all coaches, usage watch at 70 % / 90 %), Risks K9/K10/K10b, TODO T-3128 added, T-3132 and T-3134 changed.
+- Owner changed the order (D56): no 2-week fake test coach; a private rehearsal with the owner's real data, then the owner's move to xnkcoach.id/xnk as soon as the needed steps are built; then speed, hub coaches one a week, English. Risk K12 added.
+- Measured on `xnk-test`: about 460 bytes per sheet row with index; estimate about 200 client-years fit in 500 MB.
+
 ## 2026-12-06 · T-3124 every API function timed (Wave 2 complete)
 - `apps-script/platform/tools/measure.js` times 98 of the 108 read functions plus everyday writes on the demo data (memory and Postgres); results and live numbers in [Speed.md](Speed.md). Nothing is slow on demo data (slowest first open 107 ms locally; live 670 ms for a first-day `getPortalMore` burst, ~100 ms on a second open). The 10 not timed need a specific photo, bill or session id.
 - Next: Wave 3 (T-3125 copy tools) after the owner says go.
