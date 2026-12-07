@@ -49,7 +49,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 ## Wave 7 · Settle the old system as a permanent backup
 - [ ] **T-3160** The old Apps Script projects stay installed for good (D15), read-only, with the nightly copy. Keep their deploy pipeline working so a way back stays possible; drop only the GitHub push relay for moved coaches.
 
-## Wave 8 · XNK Coach for every coach (plan in [Open.md](Open.md); owner's round 7, D57–D93, answered 2026-12-07)
+## Wave 8 · XNK Coach for every coach (plan in [Open.md](Open.md); owner's round 7, D57–D94, answered 2026-12-07)
 - [ ] **T-3170** Parity check: every public function in `tests/api-lists.js` marked ok / changed / dropped on the engine (Open.md §7).
 - [ ] **T-3171** Worker `xnkcoach-app` on `app.xnkcoach.id`: app start page, `/<slug>/` panel and `/<slug>/klien/` portal from the same build, per-slug storage prefix (D57).
 - [ ] **T-3172** `free` plan in `PLAN_TIERS` (3 clients, core features, push only) + `hub-harga.js` + XNK HQ tiers (D60).
@@ -62,7 +62,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [ ] **T-3180** Trial, downgrade and referral: 14-day Pro trial (D68), pick-who-stays on downgrade (D74), invite links with a free month per paying invite (D77).
 - [ ] **T-3181** Sign-up extras: Syarat & Kebijakan Privasi draft for the owner (D73), guided tour (D80), client self-register switch (D69), Studio owners adding coaches (D84), Bantuan page + paid WhatsApp (D72).
 - [ ] **T-3182** Coach brand on installed apps for paid plans (D70); Free portal hides paid parts (D79); search order (D71); waitlist at 90 % of a Free limit (D83).
-- [ ] **T-3183** New prices at launch (D85–D93): `PLAN_TIERS`, `hub-harga.js`, `PUSAT_TIERS` together (tests compare them); setup Standar removed, Custom kept; thank-you months for setup payers; Studio extra-coach add-on; unpaid → Free.
+- [ ] **T-3183** New prices at launch (D85–D94): `PLAN_TIERS`, `hub-harga.js`, `PUSAT_TIERS` together (tests compare them); setup Standar removed, Custom kept; thank-you months for setup payers; Studio extra-coach add-on; unpaid → Free.
 - [ ] **T-3179** Move xnkcoach.id/xnk → app.xnkcoach.id/xnk with a redirect (D58); xnk.web.id coaches then move straight into the new app (Wave 5, D65).
 
 ## After Phase V (separate phases)
