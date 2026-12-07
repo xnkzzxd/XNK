@@ -19,7 +19,7 @@ const LOGO = (function () {
 })();
 
 // Poster texture: rings around the bottom-right corner (drawn once, no animation).
-const RINGS = Array.from({ length: 14 }, (_, k) => `<circle cx="390" cy="720" r="${60 + k * 46}"/>`).join('');
+const RINGS = Array.from({ length: 14 }, (_, k) => `<circle cx="390" cy="720" r="${60 + k * 46}" vector-effect="non-scaling-stroke"/>`).join('');
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 
@@ -42,7 +42,7 @@ function redirectPage(opts) {
 :root[data-theme="dark"]{--bg:#0a0a0a;--fg:#f4f4f2;--muted:#9b9b97;--line:rgba(244,244,242,.09);--ink:#f4f4f2;--on-ink:#0b0b0b}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
 main{position:relative;isolation:isolate;height:100%;min-height:100dvh;max-width:560px;margin:0 auto;display:flex;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom))}
-svg.bg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;color:var(--fg);opacity:.12}
+svg.bg{position:fixed;inset:0;width:100%;height:100%;z-index:-1;color:var(--fg);opacity:.12}
 header,.cap{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:800;letter-spacing:.22em;text-transform:uppercase}
 header span:first-child{display:flex;align-items:center;gap:10px}
 i{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:var(--ink);color:var(--on-ink)}
@@ -54,7 +54,16 @@ h1 em{font-style:normal;-webkit-text-stroke:2px var(--fg);color:transparent}
 a{display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:0 20px;border-radius:8px;background:var(--ink);color:var(--on-ink);font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:14px;text-decoration:none}
 a b{font-size:22px;letter-spacing:0}
 .bar{height:3px;margin-top:12px;background:var(--line);overflow:hidden}.bar::after{content:"";display:block;height:100%;background:var(--fg);transform-origin:0 50%;animation:go 1.5s ease-out forwards}
-@keyframes go{from{transform:scaleX(0)}to{transform:scaleX(1)}}@media (prefers-reduced-motion:reduce){.bar::after{animation:none}}</style>
+@keyframes go{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+h1>*{display:block;animation:up .7s cubic-bezier(.2,.8,.2,1) both}h1>:nth-child(2){animation-delay:.08s}h1>:nth-child(3){animation-delay:.16s}
+header{animation:fade .5s ease-out both}.go{animation:up .6s .28s cubic-bezier(.2,.8,.2,1) both}
+svg.bg g{transform-origin:390px 720px;animation:ring 1.4s cubic-bezier(.2,.8,.2,1) both}
+@keyframes up{from{opacity:0;transform:translateY(40%)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes ring{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@media (min-width:900px){main{max-width:1280px;padding:40px 56px;display:grid;grid-template-columns:1fr 380px;grid-template-rows:auto 1fr;column-gap:56px}
+header{grid-column:1/-1}h1>*{white-space:nowrap}h1{font-size:min(23dvh,15vw,240px);justify-content:flex-end}.go{align-self:end}.to{font-size:44px}.to.long{font-size:36px}}
+@media (prefers-reduced-motion:reduce){h1>*,header,.go,svg.bg g,.bar::after{animation:none}}</style>
 <script>
 (function () {
   var TO = ${JSON.stringify(to)}, KEYS = ${JSON.stringify(HANDOFF_KEYS)};
@@ -80,9 +89,9 @@ a b{font-size:22px;letter-spacing:0}
 <body><main><svg class="bg" aria-hidden="true" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="currentColor" stroke-width="1.5">${RINGS}</g></svg>
 <header><span><i role="img" aria-label="XNK"></i>XNK</span><span>Alamat baru</span></header>
 <h1 aria-label="XNK pindah ke alamat baru"><span>Kami</span><em>pindah</em><span>ke sini.</span></h1>
-<div class="cap"><span>Buka di</span><span>Login ikut pindah</span></div>
+<div class="go"><div class="cap"><span>Buka di</span><span>Login ikut pindah</span></div>
 <span class="to${to.length > 26 ? ' long' : ''}">${esc(to.replace(/^https:\/\//, '').replace(/\/$/, ''))}</span>
-<a href="${esc(to)}">Buka sekarang<b>&rarr;</b></a><div class="bar"></div></main></body></html>
+<a href="${esc(to)}">Buka sekarang<b>&rarr;</b></a><div class="bar"></div></div></main></body></html>
 `;
 }
 
