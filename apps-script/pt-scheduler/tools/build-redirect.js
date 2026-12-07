@@ -18,8 +18,11 @@ const LOGO = (function () {
   return m[1];
 })();
 
-// Poster texture: rings around the bottom-right corner (drawn once, no animation).
+// Poster texture: rings around the bottom-right corner (the whole svg grows in once).
 const RINGS = Array.from({ length: 14 }, (_, k) => `<circle cx="390" cy="720" r="${60 + k * 46}" vector-effect="non-scaling-stroke"/>`).join('');
+
+// The new address letter by letter, so each letter can rise in turn (see .to span).
+function letters(t) { return Array.from(t).map((c, i) => `<span style="--i:${i}">${esc(c)}</span>`).join(''); }
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 
@@ -53,17 +56,33 @@ h1 em{font-style:normal;-webkit-text-stroke:2px var(--fg);color:transparent}
 .to{display:block;margin:6px 0 16px;font:400 min(12vw,66px)/1 Anton,Impact,sans-serif;text-transform:lowercase;word-break:break-all}.to.long{font-size:min(9.4vw,52px)}
 a{display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:0 20px;border-radius:8px;background:var(--ink);color:var(--on-ink);font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:14px;text-decoration:none}
 a b{font-size:22px;letter-spacing:0}
-.bar{height:3px;margin-top:12px;background:var(--line);overflow:hidden}.bar::after{content:"";display:block;height:100%;background:var(--fg);transform-origin:0 50%;animation:go 1.5s ease-out forwards}
-@keyframes go{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-h1>*{display:block;animation:up .7s cubic-bezier(.2,.8,.2,1) both}h1>:nth-child(2){animation-delay:.08s}h1>:nth-child(3){animation-delay:.16s}
-header{animation:fade .5s ease-out both}.go{animation:up .6s .28s cubic-bezier(.2,.8,.2,1) both}
-svg.bg g{transform-origin:390px 720px;animation:ring 1.4s cubic-bezier(.2,.8,.2,1) both}
-@keyframes up{from{opacity:0;transform:translateY(40%)}to{opacity:1;transform:none}}
-@keyframes fade{from{opacity:0}to{opacity:1}}
-@keyframes ring{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+.bar{height:3px;margin-top:12px;background:var(--line);overflow:hidden}.bar::after{content:"";display:block;height:100%;background:var(--fg);transform-origin:0 50%;animation:bar 1.9s cubic-bezier(.4,0,.2,1) both}
+h1 .ln{display:block;overflow:hidden;position:relative;padding:.08em 0;margin:-.08em 0}
+h1 .ln>*{display:block;animation:rise .9s cubic-bezier(.16,1,.3,1) both}
+h1 .ln:nth-child(2)>em{animation:rise .9s .1s cubic-bezier(.16,1,.3,1) both,slide .8s .1s cubic-bezier(.16,1,.3,1) both}
+h1 .ln:nth-child(3)>*{animation-delay:.2s}
+h1 .fill{position:absolute;inset:.08em 0;font-weight:inherit;overflow:hidden;color:var(--fg);animation:wipe 1.1s .7s cubic-bezier(.65,0,.35,1) both}
+h1 .fill>span{display:block;animation:unwipe 1.1s .7s cubic-bezier(.65,0,.35,1) both}
+header i{animation:pop .7s cubic-bezier(.34,1.56,.64,1) both}
+header span:first-child{animation:inl .6s .1s cubic-bezier(.16,1,.3,1) both}header span:last-child{animation:inr .6s .15s cubic-bezier(.16,1,.3,1) both}
+.go{animation:rise .8s .45s cubic-bezier(.16,1,.3,1) both}.cap{transform-origin:0 0}
+.to span{display:inline-block;animation:chr .45s calc(.6s + var(--i) * .025s) cubic-bezier(.16,1,.3,1) both}
+a b{display:inline-block;animation:nudge .5s 1.15s ease-in-out 3 both}
+svg.bg{transform-origin:100% 85%;animation:ring 1.8s cubic-bezier(.16,1,.3,1) both}
+@keyframes rise{from{transform:translateY(105%)}to{transform:none}}
+@keyframes slide{from{translate:35% 0}to{translate:0 0}}
+@keyframes wipe{0%{transform:translateX(-101%)}45%,55%{transform:none}100%{transform:translateX(101%)}}
+@keyframes unwipe{0%{transform:translateX(101%)}45%,55%{transform:none}100%{transform:translateX(-101%)}}
+@keyframes pop{from{opacity:0;transform:scale(.3) rotate(-90deg)}to{opacity:1;transform:none}}
+@keyframes inl{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
+@keyframes inr{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+@keyframes chr{from{opacity:0;transform:translateY(60%) rotate(8deg)}to{opacity:1;transform:none}}
+@keyframes nudge{50%{transform:translateX(6px)}}
+@keyframes ring{from{opacity:0;transform:scale(.45) rotate(-25deg)}to{opacity:.12;transform:none}}
+@keyframes bar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media (min-width:900px){main{max-width:1280px;padding:40px 56px;display:grid;grid-template-columns:1fr 380px;grid-template-rows:auto 1fr;column-gap:56px}
-header{grid-column:1/-1}h1>*{white-space:nowrap}h1{font-size:min(23dvh,15vw,240px);justify-content:flex-end}.go{align-self:end}.to{font-size:44px}.to.long{font-size:36px}}
-@media (prefers-reduced-motion:reduce){h1>*,header,.go,svg.bg g,.bar::after{animation:none}}</style>
+header{grid-column:1/-1}h1 .ln>*{white-space:nowrap}h1{font-size:min(23dvh,15vw,240px);justify-content:flex-end}.go{align-self:end}.to{font-size:44px}.to.long{font-size:36px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}svg.bg{opacity:.12}}</style>
 <script>
 (function () {
   var TO = ${JSON.stringify(to)}, KEYS = ${JSON.stringify(HANDOFF_KEYS)};
@@ -74,7 +93,10 @@ header{grid-column:1/-1}h1>*{white-space:nowrap}h1{font-size:min(23dvh,15vw,240p
     var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
     url += '#handoff=' + b64;
   }
-  function go() { location.replace(url); }
+  // Let the opening motion finish (~1.9 s) before leaving; no wait for reduced motion.
+  var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var MIN = still ? 0 : 1900, t0 = Date.now(), left = false;
+  function go() { if (left) return; var w = MIN - (Date.now() - t0); if (w > 0) { setTimeout(go, w); return; } left = true; location.replace(url); }
   try {
     var jobs = [];
     if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
@@ -82,15 +104,15 @@ header{grid-column:1/-1}h1>*{white-space:nowrap}h1{font-size:min(23dvh,15vw,240p
     }
     if (window.caches && caches.keys) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
     Promise.all(jobs).then(go, go);
-    setTimeout(go, 1500);
+    setTimeout(go, Math.max(MIN, 1500));
   } catch (e) { go(); }
 })();
 </script></head>
 <body><main><svg class="bg" aria-hidden="true" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="currentColor" stroke-width="1.5">${RINGS}</g></svg>
 <header><span><i role="img" aria-label="XNK"></i>XNK</span><span>Alamat baru</span></header>
-<h1 aria-label="XNK pindah ke alamat baru"><span>Kami</span><em>pindah</em><span>ke sini.</span></h1>
+<h1 aria-label="XNK pindah ke alamat baru"><span class="ln"><span>Kami</span></span><span class="ln"><em>pindah</em><b class="fill" aria-hidden="true"><span>pindah</span></b></span><span class="ln"><span>ke sini.</span></span></h1>
 <div class="go"><div class="cap"><span>Buka di</span><span>Login ikut pindah</span></div>
-<span class="to${to.length > 26 ? ' long' : ''}">${esc(to.replace(/^https:\/\//, '').replace(/\/$/, ''))}</span>
+<span class="to${to.length > 26 ? ' long' : ''}">${letters(to.replace(/^https:\/\//, '').replace(/\/$/, ''))}</span>
 <a href="${esc(to)}">Buka sekarang<b>&rarr;</b></a><div class="bar"></div></div></main></body></html>
 `;
 }
