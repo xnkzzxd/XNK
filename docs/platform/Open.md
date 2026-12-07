@@ -138,7 +138,7 @@ Rule #1 (screens stay the same) holds for the move itself. These come after it a
 | D79 | What a Free coach's clients see | **The same portal with paid parts hidden**; no locked items, no XNK ads. |
 | D80 | Coach onboarding | **A guided tour** after sign-up, like the client guide (dark screen, one step at a time). |
 | D81 | Launch | **Public launch at once** when Wave 8 is built (Instagram + landing); no soft launch. |
-| D82 | Plan limits | **Starter stays at 15 clients**, prices unchanged (D21): Free 3 → Starter 15 → Pro / Studio unlimited. |
+| D82 | Plan limits | **Starter stays at 15 clients** (prices: D89): Free 3 → Starter 15 → Pro / Studio unlimited. |
 | D83 | Supabase Free filling up | At **90 % of any Free limit, new Free sign-ups go to a waitlist** automatically; paid sign-ups and existing coaches keep working; the owner gets an alert. |
 | D84 | Gyms and studios | **The gym owner signs up, chooses Studio, and adds coaches** with their own PIN (Phase AE logins); one page xnkcoach.id/&lt;gym&gt; lists its coaches. |
 
@@ -151,7 +151,7 @@ Rule #1 (screens stay the same) holds for the move itself. These come after it a
 | D87 | Lifetime plans | **Keep selling Lifetime.** |
 | D88 | "First month free" | **Replaced by the 14-day Pro trial** (D68); paying starts the day a coach picks a plan. |
 | D89 | Monthly prices | **Lower: Starter Rp 99rb, Pro Rp 199rb, Studio Rp 499rb** a month (was 149 / 249 / 549rb; replaces D21); existing coaches move to the lower price too. |
-| D90 | Yearly and Lifetime | **Yearly = 10 × monthly** (Rp 990rb / 1,99jt / 4,99jt, 2 months free); **Lifetime = 36 × monthly** (Rp 3,564jt / 7,164jt / 17,964jt, shown rounded as the owner prefers). |
+| D90 | Yearly and Lifetime | **Yearly = 10 × monthly** (Rp 990rb / 1,99jt / 4,99jt, 2 months free); **Lifetime = 36 × monthly** (Rp 3,564jt / 7,164jt / 17,964jt). |
 | D91 | When new prices start | **At the Wave 8 public launch**; existing coaches' first bill after launch uses the lower price; xnk.web.id and XNK HQ keep today's prices until then. |
 | D92 | Studio above 5 coaches | **Rp 79rb a month per extra coach**, set in XNK HQ. |
 | D93 | Unpaid after the 7-day grace | **The coach drops to Free** (picks 3 active clients, the rest on hold, paid features hidden); paying restores everything. Replaces the read-only rule (T-2251) for Supabase coaches. |
