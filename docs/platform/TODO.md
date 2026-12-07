@@ -49,7 +49,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 ## Wave 7 · Settle the old system as a permanent backup
 - [ ] **T-3160** The old Apps Script projects stay installed for good (D15), read-only, with the nightly copy. Keep their deploy pipeline working so a way back stays possible; drop only the GitHub push relay for moved coaches.
 
-## Wave 8 · XNK Coach for every coach (plan in [Open.md](Open.md); owner's round 7, D57–D112, answered 2026-12-07)
+## Wave 8 · XNK Coach for every coach (plan in [Open.md](Open.md); owner's round 7, D57–D114, answered 2026-12-07)
 - [ ] **T-3170** Parity check: every public function in `tests/api-lists.js` marked ok / changed / dropped on the engine (Open.md §7).
 - [ ] **T-3171** Worker `xnkcoach-app` on `app.xnkcoach.id`: app start page, `/<slug>/` panel and `/<slug>/klien/` portal from the same build, per-slug storage prefix (D57).
 - [ ] **T-3172** `free` plan in `PLAN_TIERS` (3 clients, core features, push only) + `hub-harga.js` + XNK HQ tiers (D60).
