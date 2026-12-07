@@ -1,4 +1,4 @@
-# Wave 8: XNK Coach for every coach (plan, 2026-12-07, decisions D57–D66 answered by the owner)
+# Wave 8: XNK Coach for every coach (plan, 2026-12-07, decisions D57–D67 answered by the owner)
 
 The owner's brief (2026-12-07, project chat): move **everything** (clients, coaches, XNK HQ) to Supabase with every Apps Script feature still working, upgrade where it is worth it, keep xnk.web.id working, and open the app to **any coach** through a free tier (limited clients and features). Coaches set up their own page and settings, so they do not depend on the owner. XNK HQ needs an upgrade for that.
 
@@ -123,6 +123,7 @@ Rule #1 (screens stay the same) holds for the move itself. These come after it a
 | D64 | New coaches on Apps Script | **Stop** once sign-up is live; existing xnk.web.id coaches keep working until their move night, then redirect forever. |
 | D65 | Order | **Owner's move first, then Wave 8, then hub coaches** straight into app.xnkcoach.id. |
 | D66 | XNK HQ at launch | **Full HQ at launch** (all of §6). |
+| D67 | Code after the move | **Same code, rewrite hot spots**: Supabase keeps running the same `src/*.gs` as Apps Script (every feature works, Apps Script stays a working backup); only slow, busy reads get SQL versions, one per PR, each proven equal (Wave 6). New Wave 8 data (`tenants`, `coach_public`, payments) uses real tables. The owner weighed a full rewrite and chose this. |
 
 ## 10. Capacity on the Supabase Free plan (D55)
 
