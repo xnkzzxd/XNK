@@ -15,9 +15,11 @@ const BASE = '/xnk/';
 const HUB_ORIGIN = 'https://xnk.web.id';
 const ROOT_FILES = ['favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'logo.png'];
 
-function manifest() {
+const CLIENT = BASE + 'klien/';   // the client portal (T-3131: book.xnkbooking.my.id redirects here after the move)
+
+function manifest(base) {
   const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
-  return Object.assign(m, { id: BASE, start_url: BASE, scope: BASE });
+  return Object.assign(m, { id: base, start_url: base, scope: base });
 }
 
 function buildXnkcoach(opts) {
@@ -28,9 +30,12 @@ function buildXnkcoach(opts) {
   for (const f of ROOT_FILES) fs.copyFileSync(path.join(ROOT, f), path.join(out, f));
   const app = path.join(out, BASE);
   write(app, build({ site: 'app', exec: opts.exec, manifest: BASE + 'manifest.webmanifest' }));
-  fs.writeFileSync(path.join(app, 'manifest.webmanifest'), JSON.stringify(manifest(), null, 2) + '\n');
+  fs.writeFileSync(path.join(app, 'manifest.webmanifest'), JSON.stringify(manifest(BASE), null, 2) + '\n');
+  const klien = path.join(out, CLIENT);
+  write(klien, build({ site: 'client', exec: opts.exec, manifest: CLIENT + 'manifest.webmanifest' }));
+  fs.writeFileSync(path.join(klien, 'manifest.webmanifest'), JSON.stringify(manifest(CLIENT), null, 2) + '\n');
   // The landing page at the front (hub repo checked out in opts.hub). Without it the front opens the panel, as before.
-  let redirects = '/xnk /xnk/ 301\n';
+  let redirects = '/xnk /xnk/ 301\n/xnk/klien /xnk/klien/ 301\n';
   if (opts.hub) {
     const hubBuild = require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'build-hub.js'));
     const cfg = JSON.parse(fs.readFileSync(path.join(opts.hub, 'hub.json'), 'utf8'));
@@ -54,7 +59,7 @@ function buildXnkcoach(opts) {
   return out;
 }
 
-module.exports = { buildXnkcoach, BASE };
+module.exports = { buildXnkcoach, BASE, CLIENT };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

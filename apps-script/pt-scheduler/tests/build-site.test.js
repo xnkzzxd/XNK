@@ -94,3 +94,69 @@ test('pull-based publishing: client/ and landing-pub/ carry a manifest with the 
     assert.ok(fs.existsSync(path.join(dir, 'client', 'sw-app.js')) && !fs.existsSync(path.join(dir, 'landing-pub', 'sw-app.js')));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+// ── Phase V (T-3131): the move-night switch ─────────────────────────────────────────────────────────────────────
+const { redirectPage, killWorker, HANDOFF_KEYS } = require('../tools/build-redirect');
+const { movedConfig } = require('../tools/build-site');
+
+test('moved.json is off in the repo (the switch is flipped only on the owner\'s move night)', () => {
+  assert.equal(movedConfig({}), null);
+  const j = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps-script', 'platform', 'moved.json'), 'utf8'));
+  assert.equal(j.on, false);
+  assert.match(j.panel, /^https:\/\/xnkcoach\.id\/xnk\/$/);
+  assert.match(j.client, /^https:\/\/xnkcoach\.id\/xnk\/klien\/$/);
+});
+
+test('moved: the pages and the portal folder become redirect pages, workers remove themselves, the rest is built as before', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xnk-site-'));
+  try {
+    const mv = { on: true, panel: 'https://xnkcoach.id/xnk/', client: 'https://xnkcoach.id/xnk/klien/' };
+    buildSite({ outDir: dir, exec: 'https://script.test/exec', moved: mv });
+    const rd = f => fs.readFileSync(path.join(dir, f), 'utf8');
+    for (const f of ['index.html', 'next/index.html', 'legacy/index.html']) assert.match(rd(f), /"https:\/\/xnkcoach\.id\/xnk\/"/, f);
+    assert.match(rd('client/index.html'), /"https:\/\/xnkcoach\.id\/xnk\/klien\/"/);
+    for (const f of ['sw.js', 'sw-app.js', 'next/sw-app.js', 'client/sw-app.js']) assert.match(rd(f), /registration\.unregister\(\)/, f);
+    const man = JSON.parse(rd('client/manifest.json'));
+    assert.equal(man.files['index.html'], require('crypto').createHash('sha256').update(rd('client/index.html')).digest('hex'));
+    assert.ok(fs.existsSync(path.join(dir, 'landing-pub', 'index.html')));
+    assert.doesNotMatch(rd('landing-pub/index.html'), /handoff/, 'the landing is not redirected by this switch');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('redirect page: carries only the login and unsent-save keys, in the fragment; refuses a target that is not https', () => {
+  const html = redirectPage({ to: 'https://xnkcoach.id/xnk/' });
+  assert.deepEqual(HANDOFF_KEYS, ['xnk_admin_token', 'xnk_member_token', 'xnk_admin_me', 'xnk_sync', 'xnk_wl_queue', 'xnk_food_queue']);
+  assert.match(html, /#handoff=/);
+  assert.match(html, /location\.search/);
+  assert.match(html, /<meta http-equiv="refresh"/);
+  assert.match(html, /noindex/);
+  assert.throws(() => redirectPage({ to: 'http://xnkcoach.id/xnk/' }), /bad target/);
+  assert.throws(() => redirectPage({ to: 'javascript:alert(1)' }), /bad target/);
+  assert.match(killWorker(), /caches\.delete/);
+});
+
+test('new page: Scripts.html stores a #handoff only under the allowed keys, never over an existing login, and drops the fragment', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'Scripts.html'), 'utf8');
+  const start = src.indexOf('    (function () {\n      if (typeof location === \'undefined\') return;\n      var m = /[#&]handoff=');
+  const end = src.indexOf('    })();\n', start) + '    })();\n'.length;
+  assert.ok(start > 0 && end > start, 'handoff block not found in Scripts.html');
+  const block = src.slice(start, end);
+  const run = (hash, store) => {
+    const ls = Object.assign({}, store);
+    let replaced = null;
+    const ctx = {
+      location: { hash, pathname: '/xnk/', search: '?view=public' },
+      history: { state: null, replaceState: (s, t, u) => { replaced = u; } },
+      atob: s => Buffer.from(s, 'base64').toString('binary'), escape, decodeURIComponent,
+      _lsGet: k => (k in ls ? ls[k] : null), _lsSet: (k, v) => { ls[k] = v; }, JSON, Object,
+    };
+    require('vm').runInNewContext(block, ctx);
+    return { ls, replaced };
+  };
+  const enc = o => Buffer.from(unescape(encodeURIComponent(JSON.stringify(o))), 'binary').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const r = run('#handoff=' + enc({ xnk_admin_token: 'A', xnk_member_token: 'M', xnk_secret: 'no', xnk_sync: '[{"t":"é"}]' }), { xnk_member_token: 'mine' });
+  assert.deepEqual(r.ls, { xnk_admin_token: 'A', xnk_member_token: 'mine', xnk_sync: '[{"t":"é"}]' });
+  assert.equal(r.replaced, '/xnk/?view=public');
+  assert.deepEqual(run('#handoff=%%%', {}).ls, {});
+  assert.equal(run('', {}).replaced, null);
+});

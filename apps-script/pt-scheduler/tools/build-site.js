@@ -11,6 +11,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const path = require('path');
 const { build, write } = require('./build-static');
+const { redirectPage, killWorker } = require('./build-redirect');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 
@@ -37,6 +38,21 @@ function legacyWrapper() {
   return html.replace(OFFLINE_HOST_TAG, '<!-- /legacy/: no offline-host.js here, it would register /sw.js over the panel worker (see tools/build-site.js) -->');
 }
 
+// Phase V (T-3131): the switch for the owner's move night. While apps-script/platform/moved.json says {"on": true}, the
+// pages of this site and the portal folder become redirect pages to the new addresses (tools/build-redirect.js) and
+// their service workers remove themselves. Everything else is built as before, so turning it off again is the way back.
+const MOVED_FILE = path.join(ROOT, 'apps-script', 'platform', 'moved.json');
+function movedConfig(opts) {
+  if (opts && opts.moved !== undefined) return opts.moved || null;
+  try { const j = JSON.parse(fs.readFileSync(MOVED_FILE, 'utf8')); return j && j.on === true ? j : null; } catch (e) { return null; }
+}
+function applyMoved(out, mv) {
+  const page = to => redirectPage({ to });
+  fs.writeFileSync(path.join(out, 'index.html'), page(mv.panel));
+  for (const d of ['next', 'legacy']) fs.writeFileSync(path.join(out, d, 'index.html'), page(mv.panel));
+  for (const f of ['sw.js', 'sw-app.js', path.join('next', 'sw-app.js')]) fs.writeFileSync(path.join(out, f), killWorker());
+}
+
 function buildSite(opts) {
   opts = opts || {};
   const out = opts.outDir || path.join(ROOT, 'dist', 'site');
@@ -58,17 +74,20 @@ function buildSite(opts) {
   write(path.join(out, 'next', 'landing'), build({ site: 'landing', exec: opts.exec }));
   // Pull-based publishing (T-1727): the portal repo (BookingPT-Client) and the landing repo (BookingPT) fetch these folders
   // with their own workflow. manifest.json lists every file and its sha256, so a puller can tell what changed and verify it.
+  const mv = movedConfig(opts);
   for (const [dir, site] of [['client', 'client'], ['landing-pub', 'landing']]) {
     const files = build({ site, exec: opts.exec });
+    if (mv && site === 'client') { files['index.html'] = redirectPage({ to: mv.client }); files['sw-app.js'] = killWorker(); }
     write(path.join(out, dir), files);
     const list = {};
     for (const n of Object.keys(files).sort()) list[n] = crypto.createHash('sha256').update(files[n]).digest('hex');
     fs.writeFileSync(path.join(out, dir, 'manifest.json'), JSON.stringify({ v: 1, site, files: list }, null, 1) + '\n');
   }
+  if (mv) applyMoved(out, mv);
   return out;
 }
 
-module.exports = { buildSite, legacyWrapper, PUBLISHED, NOT_PUBLISHED, ROOT };
+module.exports = { buildSite, legacyWrapper, movedConfig, PUBLISHED, NOT_PUBLISHED, ROOT };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
