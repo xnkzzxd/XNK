@@ -1,4 +1,4 @@
-# Wave 8: XNK Coach for every coach (plan, 2026-12-07, decisions D57–D105 answered by the owner)
+# Wave 8: XNK Coach for every coach (plan, 2026-12-07, decisions D57–D110 answered by the owner)
 
 The owner's brief (2026-12-07, project chat): move **everything** (clients, coaches, XNK HQ) to Supabase with every Apps Script feature still working, upgrade where it is worth it, keep xnk.web.id working, and open the app to **any coach** through a free tier (limited clients and features). Coaches set up their own page and settings, so they do not depend on the owner. XNK HQ needs an upgrade for that.
 
@@ -174,6 +174,16 @@ Project rule from the owner the same day: **no assumptions** — facts are check
 | D103 | A call near the 2 s CPU limit of Edge Functions | **Split the work first** (steps like the staged import, or SQL); stays free. The only CPU figures so far are from the demo-data spike (2–96 ms); real-data numbers are measured on xnkcoach.id/xnk before the move night. |
 | D104 | Coach and client edit the same workout day | **Latest save wins** (as built in Phase AJ). Known gap, accepted: an offline save that arrives later can replace a newer edit. |
 | D105 | iPhone push needs a Home Screen install | **A gentle "Tambah ke Layar Utama" card** on Hari ini for iPhone clients until they install or close it twice. |
+
+### Security and data (round 7e)
+
+| # | Question | Owner's answer |
+| --- | --- | --- |
+| D106 | Client login | **WhatsApp number only, as today** (no code or password). Accepted risk: someone who knows a client's number can open that client's portal; the guard stays 30 unknown numbers per 10 minutes per site (`MEMBER_LOGIN_MAX_FAILS`). The privacy policy says this plainly. |
+| D107 | Deleting a client's data (UU PDP) | **Client taps "Hapus akun" in Saya → a request to the coach**, who confirms within 30 days. Then the client's data and photos are removed; finance totals stay without the name. The owner approves the first real deletion. |
+| D108 | Restore drills | **Monthly**: one coach's nightly Drive copy is restored into the test project (xnk-test), counts are checked and the owner gets the result. Live data is never touched. |
+| D109 | Someone keeps guessing a coach's PIN | **Same lock as today** (10 wrong PINs → 10-minute lock, `LOGIN_MAX_FAILS` / `LOGIN_LOCK_SECONDS`) **plus one email to the coach** when the lock happens. |
+| D110 | Fake or bot sign-ups | **Cloudflare Turnstile** (free, usually invisible; [Cloudflare](https://blog.cloudflare.com/turnstile-ga/)) **plus an email link** the coach taps before the account opens. |
 
 ## 10. Capacity on the Supabase Free plan (D55)
 
