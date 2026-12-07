@@ -49,7 +49,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 ## Wave 7 · Settle the old system as a permanent backup
 - [ ] **T-3160** The old Apps Script projects stay installed for good (D15), read-only, with the nightly copy. Keep their deploy pipeline working so a way back stays possible; drop only the GitHub push relay for moved coaches.
 
-## Wave 8 · XNK Coach for every coach (plan in [Open.md](Open.md); owner's round 7, D57–D114, answered 2026-12-07)
+## Wave 8 · XNK Coach for every coach (plan in [Open.md](Open.md); owner's round 7, D57–D115, answered 2026-12-07)
 - [ ] **T-3170** Parity check: every public function in `tests/api-lists.js` marked ok / changed / dropped on the engine (Open.md §7).
 - [ ] **T-3171** Worker `xnkcoach-app` on `app.xnkcoach.id`: app start page, `/<slug>/` panel and `/<slug>/klien/` portal from the same build, per-slug storage prefix (D57).
 - [ ] **T-3172** `free` plan in `PLAN_TIERS` (3 clients, core features, push only) + `hub-harga.js` + XNK HQ tiers (D60).
@@ -65,7 +65,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [ ] **T-3183** New prices at launch (D85–D94): `PLAN_TIERS`, `hub-harga.js`, `PUSAT_TIERS` together (tests compare them); setup Standar removed, Custom kept; thank-you months for setup payers; Studio extra-coach add-on; unpaid → Free.
 - [ ] **T-3184** Realtime "changed" signals for Jadwal / Hari ini and the live workout (D96–D99); sets stream only while the coach watches.
 - [ ] **T-3185** "Kirim pengingat" list on Hari ini + coach push for Free coaches (D101, screenshots first); iPhone install card (D105).
-- [ ] **T-3186** Measure CPU per call on the owner's real data (xnkcoach.id/xnk) before the move night (D103).
+- [ ] **T-3186** Measure CPU per call on the owner's real data (xnkcoach.id/xnk) before the move night (D103); pass = main screens at least 30 % faster than Apps Script (D115).
 - [ ] **T-3187** Security and data: "Hapus akun" request + coach confirm + deletion (D107), monthly restore drill on xnk-test (D108), PIN-lock email to the coach (D109), Turnstile + email link on sign-up (D110), move-night live checklist with automatic repoint (D111), 07:00 health email for 2 weeks then weekly (D112).
 - [ ] **T-3179** Move xnkcoach.id/xnk → app.xnkcoach.id/xnk with a redirect (D58); xnk.web.id coaches then move straight into the new app (Wave 5, D65).
 

@@ -1,4 +1,4 @@
-# Wave 8: XNK Coach for every coach (plan, 2026-12-07, decisions D57–D114 answered by the owner)
+# Wave 8: XNK Coach for every coach (plan, 2026-12-07, decisions D57–D115 answered by the owner)
 
 The owner's brief (2026-12-07, project chat): move **everything** (clients, coaches, XNK HQ) to Supabase with every Apps Script feature still working, upgrade where it is worth it, keep xnk.web.id working, and open the app to **any coach** through a free tier (limited clients and features). Coaches set up their own page and settings, so they do not depend on the owner. XNK HQ needs an upgrade for that.
 
@@ -188,6 +188,7 @@ Project rule from the owner the same day: **no assumptions** — facts are check
 | D112 | Health report after the move | **Daily email at 07:00 WIB for 2 weeks, then a Monday email**: errors, slowest calls, Free-plan usage, backup result. Error emails and 70/90 % usage alerts keep coming at once. |
 | D113 | UI rules: no pill-shaped buttons, no wasted empty space | **New screens only.** Existing screens keep their look (and the move stays pixel-identical). Every UI change still needs before/after screenshots and the owner's OK before it merges. |
 | D114 | New Wave 8 screens (sign-up, coach search, HQ) | **Build first, then screenshots** (phone and desktop, light and dark) for the owner's OK before merging; no separate mockup step. |
+| D115 | Passing the speed check before the owner's move night (T-3186) | **Clearly faster than today**: each main screen (panel open, Jadwal, client page, portal Hari ini, booking, logger save) opens **at least 30 % faster** on Supabase than on today's Apps Script, measured the same way on both. If not, the date is held (the speed work comes first) and the owner gets the numbers. |
 
 ## 10. Capacity on the Supabase Free plan (D55)
 
