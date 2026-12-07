@@ -2,6 +2,19 @@
 
 Made by `apps-script/platform/tools/measure.js` on the demo sample data. Time = one whole engine request (load, run, save) in milliseconds: the first (cold) run, and the median of 5 warm runs. Warm runs often hit the server's own result cache (versioned keys), as a second open does in real use; the cold run is what a screen costs after its data changed. Sorted by the larger of the two. Edge Functions allow 2,000 ms of CPU per request; above 300 ms is marked slow. Live numbers from the test project are in STATUS.md.
 
+## Real data: Apps Script vs Supabase (T-3186, 2026-12-07)
+
+Measured from the owner's own Chrome (Indonesia), same admin account, same read-only calls, one after another, 4 rounds (round 1 = first open). xnk.my.id = today's Apps Script; xnkcoach.id/xnk = xnk-prod engine with the copy of the same data (65 clients, ~495 sessions; answers checked to be the same size). Time = whole call seen by the browser, in ms.
+
+| Call (screen) | Apps Script first | Apps Script median | Supabase first | Supabase median |
+| --- | ---: | ---: | ---: | ---: |
+| `getAdminBootstrap` (panel open, Jadwal) | 7,052 | 8,356 | 581 | 108 |
+| `getAdminMore` (Dashboard extras) | 3,756 | 3,623 | 160 | 91 |
+| `getSettingsBundle` (Pengaturan) | 8,401 | 9,712 (one run 42,756) | 88 | 97 |
+| `getClientBundle` (client page, 3 clients) | 15,587–24,672 | 3,471 | 129–164 | 86 |
+
+**Result (D115, at least 30 % faster): passes for every measured call, by more than 90 %.** Not measured yet: client portal calls (needs a client login) and saves (would write to live or rehearsal data; owner's OK first). Server log of the morning test: 113 panel calls, median 196 ms, 90 % under 800 ms, slowest 2,352 ms. The 5-minute `_tick` takes 2–6 s wall time (median 2.2 s); wall time, not CPU, but worth watching in Wave 6.
+
 ## Live on the test project (`xnk-test`, demo data, 2026-12-06)
 
 Six screen calls sent at the same moment (as a panel and a portal opening together), engine time from the `server-timing` header:
