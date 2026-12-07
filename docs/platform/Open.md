@@ -1,4 +1,4 @@
-# Wave 8: XNK Coach for every coach (plan, 2026-12-07, decisions D57–D66 answered by the owner)
+# Wave 8: XNK Coach for every coach (plan, 2026-12-07, decisions D57–D94 answered by the owner)
 
 The owner's brief (2026-12-07, project chat): move **everything** (clients, coaches, XNK HQ) to Supabase with every Apps Script feature still working, upgrade where it is worth it, keep xnk.web.id working, and open the app to **any coach** through a free tier (limited clients and features). Coaches set up their own page and settings, so they do not depend on the owner. XNK HQ needs an upgrade for that.
 
@@ -53,7 +53,7 @@ Under the hood the engine creates a row in `tenants` and an empty tenant (the sa
 
 | | Free (new) | Starter | Pro | Studio |
 | --- | --- | --- | --- | --- |
-| Active clients | **3** | 15 | unlimited | unlimited |
+| Active clients | **3** | 10 | 30 / unlimited (Pro 30, Pro Unlimited) | unlimited |
 | Coaches | 1 | 1 | 1 | 5 |
 | Features | core: schedule, booking, clients, packages, workout logger, measurements, progress, programs, client portal, push | core | + finance, nutrition, care, photos, report, share, content, auto program, templates | + classes, coach share, more coaches |
 | Email digests | **no** (push only) | yes | yes | yes |
@@ -123,6 +123,39 @@ Rule #1 (screens stay the same) holds for the move itself. These come after it a
 | D64 | New coaches on Apps Script | **Stop** once sign-up is live; existing xnk.web.id coaches keep working until their move night, then redirect forever. |
 | D65 | Order | **Owner's move first, then Wave 8, then hub coaches** straight into app.xnkcoach.id. |
 | D66 | XNK HQ at launch | **Full HQ at launch** (all of §6). |
+| D67 | Code after the move | **Same code, rewrite hot spots**: Supabase keeps running the same `src/*.gs` as Apps Script (every feature works, Apps Script stays a working backup); only slow, busy reads get SQL versions, one per PR, each proven equal (Wave 6). New Wave 8 data (`tenants`, `coach_public`, payments) uses real tables. The owner weighed a full rewrite and chose this. |
+| D68 | Trial | New coaches get a **14-day Pro trial**, then drop to Free unless they pay; data stays. |
+| D69 | How clients join a coach | **The coach chooses**: a "Klien daftar sendiri" switch in Halaman saya (on by default); self-registered clients appear in the panel with a push to the coach. |
+| D70 | App name and icon on clients' phones | **Coach brand on paid plans only**: Free coaches' clients install "XNK Coach"; Starter and up get the coach's own name and logo. |
+| D71 | Coach search order | **Best match, then rating** (and how complete the page is); paid coaches get a small badge only, no paid ranking. |
+| D72 | Help for coaches | **Bantuan page with guides for everyone; a "Chat XNK" WhatsApp button only for paid coaches.** |
+| D73 | Terms and Privacy Policy | **Claude drafts Syarat & Kebijakan Privasi in Indonesian (UU PDP 27/2022: coach = data controller, XNK = processor, health data as specific personal data); the owner reads and approves.** No lawyer review (owner's choice). Coaches accept both at sign-up. |
+| D74 | Trial or plan ends with more clients than the new limit | **The coach picks which clients stay active** (3 on Free); the others go on hold (data kept, no booking) until the coach upgrades. |
+| D75 | Client with two coaches | **Separate login per coach** (as today); each coach's data stays apart. |
+| D76 | Verified badge | **None for now**; ratings and reviews are the trust signal. |
+| D77 | Referral | Each coach gets an invite link; **one free month for the inviter per invited coach who pays** their first month; tracked in XNK HQ. |
+| D78 | Owner's landing xnkbooking.my.id | **Redirects to xnkcoach.id/xnk** once coach pages exist (Wave 8); the owner's page becomes the same template as other coaches. |
+| D79 | What a Free coach's clients see | **The same portal with paid parts hidden**; no locked items, no XNK ads. |
+| D80 | Coach onboarding | **A guided tour** after sign-up, like the client guide (dark screen, one step at a time). |
+| D81 | Launch | **Public launch at once** when Wave 8 is built (Instagram + landing); no soft launch. |
+| D82 | Plan limits | ~~replaced by D94~~ **Starter stays at 15 clients** (prices: D89): Free 3 → Starter 15 → Pro / Studio unlimited. |
+| D83 | Supabase Free filling up | At **90 % of any Free limit, new Free sign-ups go to a waitlist** automatically; paid sign-ups and existing coaches keep working; the owner gets an alert. |
+| D84 | Gyms and studios | **The gym owner signs up, chooses Studio, and adds coaches** with their own PIN (Phase AE logins); one page xnkcoach.id/&lt;gym&gt; lists its coaches. |
+
+### Pricing (round 7c, owner, 2026-12-07)
+
+| # | Question | Owner's answer |
+| --- | --- | --- |
+| D85 | Setup fees | **Setup Standar (Rp 400rb) is dropped**: self sign-up replaces it. **Setup Custom (Rp 2,1jt) stays** as an optional paid service (history import, training, tailoring). |
+| D86 | Coaches who already paid for setup | **Free months as a thank-you**: Standar payers get 2 free months, Custom payers 6 free months of their plan, added in XNK HQ; no cash back. Their setup keeps working and their move to Supabase is free. |
+| D87 | Lifetime plans | **Keep selling Lifetime.** |
+| D88 | "First month free" | **Replaced by the 14-day Pro trial** (D68); paying starts the day a coach picks a plan. |
+| D89 | Monthly prices | ~~replaced by D94~~ **Lower: Starter Rp 99rb, Pro Rp 199rb, Studio Rp 499rb** a month (was 149 / 249 / 549rb; replaces D21); existing coaches move to the lower price too. |
+| D90 | Yearly and Lifetime | **Yearly = 10 × monthly** (Rp 990rb / 1,99jt / 4,99jt, 2 months free); **Lifetime = 36 × monthly** (Rp 3,564jt / 7,164jt / 17,964jt). |
+| D91 | When new prices start | **At the Wave 8 public launch**; existing coaches' first bill after launch uses the lower price; xnk.web.id and XNK HQ keep today's prices until then. |
+| D92 | Studio above 5 coaches | ~~replaced by D94~~ **Rp 79rb a month per extra coach**, set in XNK HQ. |
+| D93 | Unpaid after the 7-day grace | **The coach drops to Free** (picks 3 active clients, the rest on hold, paid features hidden); paying restores everything. Replaces the read-only rule (T-2251) for Supabase coaches. |
+| D94 | Price model (after the competitor review, [pricing review doc](https://claude.ai/artifact/PvCQ6EwTTEUSGdeG2ViMRh)) | **Price grows with the coach's clients.** Free: 3 clients, core, push only · **Starter Rp 99rb**: up to 10 clients, core · **Pro 30 Rp 249rb**: up to 30 clients, every feature · **Pro Unlimited Rp 399rb**: unlimited clients, every feature · **Studio Rp 699rb**: 5 coaches, unlimited clients, + classes and coach share, **+Rp 99rb per extra coach**. Yearly = 10 × monthly, Lifetime = 36 × monthly (D90). **Replaces D82, D89 and D92.** |
 
 ## 10. Capacity on the Supabase Free plan (D55)
 
