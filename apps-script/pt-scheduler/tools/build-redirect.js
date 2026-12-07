@@ -10,6 +10,14 @@
 //   killWorker()           → a service worker that clears its caches and unregisters itself
 const HANDOFF_KEYS = ['xnk_admin_token', 'xnk_member_token', 'xnk_admin_me', 'xnk_sync', 'xnk_wl_queue', 'xnk_food_queue'];
 
+// The app's own logo mask (parts/theme/01-awal.part --logo-mask), so the page needs no extra file.
+const LOGO = (function () {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '../parts/theme/01-awal.part'), 'utf8');
+  const m = css.match(/--logo-mask:\s*(url\("data:image\/png;base64,[A-Za-z0-9+\/=]+"\))/);
+  if (!m) throw new Error('redirect: --logo-mask not found');
+  return m[1];
+})();
+
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 
 function redirectPage(opts) {
@@ -23,10 +31,16 @@ function redirectPage(opts) {
 <title>${esc(title)}</title>
 <meta http-equiv="refresh" content="3;url=${esc(to)}">
 <link rel="canonical" href="${esc(to)}">
-<style>html,body{margin:0;height:100%;background:#161616;color:#fafaf9;font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+<script>try{var t=localStorage.getItem('xnk_theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<style>:root{--bg:#fafaf9;--fg:#0b0b0b;--muted:#676764;--ink:#0b0b0b;--on-ink:#fff;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a0a0a;--fg:#f4f4f2;--muted:#9b9b97;--ink:#f4f4f2;--on-ink:#0b0b0b}}
+:root[data-theme="dark"]{--bg:#0a0a0a;--fg:#f4f4f2;--muted:#9b9b97;--ink:#f4f4f2;--on-ink:#0b0b0b}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{box-sizing:border-box;min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:24px;max-width:480px;margin:0 auto}
-b{font-size:13px;letter-spacing:.2em}h1{margin:0;font-size:32px;line-height:1.15}p{margin:0;opacity:.75}
-a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:8px;background:#fafaf9;color:#161616;font-weight:700;text-decoration:none}</style>
+i{display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:18px;background:var(--ink);color:var(--on-ink);margin-bottom:8px}
+i::before{content:"";width:28px;height:27px;background:currentColor;-webkit-mask:${LOGO} center/contain no-repeat;mask:${LOGO} center/contain no-repeat}
+h1{margin:0;font-size:32px;line-height:1.15;letter-spacing:-.02em}p{margin:0;color:var(--muted)}
+a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:8px;background:var(--ink);color:var(--on-ink);font-weight:700;text-decoration:none}</style>
 <script>
 (function () {
   var TO = ${JSON.stringify(to)}, KEYS = ${JSON.stringify(HANDOFF_KEYS)};
@@ -49,7 +63,7 @@ a{display:flex;align-items:center;justify-content:center;min-height:52px;border-
   } catch (e) { go(); }
 })();
 </script></head>
-<body><main><b>XNK</b><h1>XNK pindah ke alamat baru</h1><p>Membuka ${esc(to.replace(/^https:\/\//, '').replace(/\/$/, ''))}…</p><a href="${esc(to)}">Buka sekarang</a></main></body></html>
+<body><main><i role="img" aria-label="XNK"></i><h1>XNK pindah ke alamat baru</h1><p>Membuka ${esc(to.replace(/^https:\/\//, '').replace(/\/$/, ''))}…</p><a href="${esc(to)}">Buka sekarang</a></main></body></html>
 `;
 }
 
