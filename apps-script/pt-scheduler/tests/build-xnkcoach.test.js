@@ -46,3 +46,17 @@ test('with the hub repo, the front page is the XNK Coach landing and coach links
   assert.match(fs.readFileSync(path.join(out, 'robots.txt'), 'utf8'), /Disallow: \/xnk\//);
   assert.match(fs.readFileSync(path.join(out, 'xnk', 'config.js'), 'utf8'), /example\.supabase\.co/);
 });
+
+test('T-3131: the client portal under /xnk/klien/ (target of book.xnkbooking.my.id after the move), own manifest and worker', () => {
+  const out = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), exec: 'https://x.supabase.co/functions/v1/xnk-engine/xnk' });
+  const html = fs.readFileSync(path.join(out, 'xnk', 'klien', 'index.html'), 'utf8');
+  assert.match(html, /<link rel="manifest" href="\/xnk\/klien\/manifest.webmanifest">/);
+  assert.equal(html.includes('href="/manifest.webmanifest"'), false);
+  const m = JSON.parse(fs.readFileSync(path.join(out, 'xnk', 'klien', 'manifest.webmanifest'), 'utf8'));
+  assert.deepEqual([m.id, m.start_url, m.scope], ['/xnk/klien/', '/xnk/klien/', '/xnk/klien/']);
+  const cfg = fs.readFileSync(path.join(out, 'xnk', 'klien', 'config.js'), 'utf8');
+  assert.match(cfg, /"site":"client"/);
+  assert.match(cfg, /xnk-engine\/xnk"/);
+  assert.ok(fs.existsSync(path.join(out, 'xnk', 'klien', 'sw-app.js')));
+  assert.match(fs.readFileSync(path.join(out, '_redirects'), 'utf8'), /^\/xnk\/klien \/xnk\/klien\/ 301$/m);
+});

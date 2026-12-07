@@ -99,7 +99,7 @@ function build(opts) {
     '<link rel="icon" href="' + def.favicon + '">',
   ].concat(def.head);
   // Served from the site root (the panel replaces the old wrapper): the Home Screen manifest is scoped to '/'.
-  if ((site === 'app' && opts.root) || site === 'client') extra.push('<link rel="manifest" href="/manifest.webmanifest">');
+  if ((site === 'app' && opts.root) || (site === 'client' && !opts.manifest)) extra.push('<link rel="manifest" href="/manifest.webmanifest">');
   // A copy under a sub-folder (xnkcoach.id/xnk/, tools/build-xnkcoach.js) brings its own manifest scoped to that folder.
   else if (opts.manifest) extra.push('<link rel="manifest" href="' + opts.manifest + '">');
   if (def.local) extra.push(

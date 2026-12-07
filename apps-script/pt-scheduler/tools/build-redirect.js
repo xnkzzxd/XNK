@@ -1,0 +1,132 @@
+'use strict';
+// Phase V (T-3131): the old addresses become redirect pages, for good (D45). Browser storage belongs to each address,
+// so the page reads this device's login and unsent saves (HANDOFF_KEYS) and passes them to the new address in the URL
+// fragment (#handoff=…), which browsers never send to a server; the new page (src/Scripts.html) stores them under the
+// same keys and drops the fragment at once. Device caches are not carried: they refill on the first open.
+// The page also removes the old address's service workers and their caches, so an installed icon cannot keep opening
+// the old app. Without JavaScript a plain link and a meta refresh still lead to the new address (no login carried).
+//   redirectPage({ to })   → HTML of one redirect page; `to` = the new page's address (path and query of the old
+//                            address are kept after it: ?view=public, ?k=… still work)
+//   killWorker()           → a service worker that clears its caches and unregisters itself
+const HANDOFF_KEYS = ['xnk_admin_token', 'xnk_member_token', 'xnk_admin_me', 'xnk_sync', 'xnk_wl_queue', 'xnk_food_queue'];
+
+// The app's own logo mask (parts/theme/01-awal.part --logo-mask), so the page needs no extra file.
+const LOGO = (function () {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '../parts/theme/01-awal.part'), 'utf8');
+  const m = css.match(/--logo-mask:\s*(url\("data:image\/png;base64,[A-Za-z0-9+\/=]+"\))/);
+  if (!m) throw new Error('redirect: --logo-mask not found');
+  return m[1];
+})();
+
+// Poster texture: rings around the bottom-right corner (the whole svg grows in once).
+const RINGS = Array.from({ length: 14 }, (_, k) => `<circle cx="390" cy="720" r="${60 + k * 46}" vector-effect="non-scaling-stroke"/>`).join('');
+
+// The new address letter by letter, so each letter can rise in turn (see .to span).
+function letters(t) { return Array.from(t).map((c, i) => `<span style="--i:${i}">${esc(c)}</span>`).join(''); }
+
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+
+function redirectPage(opts) {
+  const to = String(opts && opts.to || '');
+  if (!/^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9/_-]*$/.test(to)) throw new Error('redirect: bad target ' + to);
+  const title = (opts && opts.title) || 'XNK pindah ke xnkcoach.id';
+  return `<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>${esc(title)}</title>
+<meta http-equiv="refresh" content="3;url=${esc(to)}">
+<link rel="canonical" href="${esc(to)}">
+<script>try{var t=localStorage.getItem('xnk_theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;700;800&display=swap">
+<style>:root{--bg:#fafaf9;--fg:#0b0b0b;--muted:#676764;--line:rgba(11,11,11,.09);--ink:#0b0b0b;--on-ink:#fff;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a0a0a;--fg:#f4f4f2;--muted:#9b9b97;--line:rgba(244,244,242,.09);--ink:#f4f4f2;--on-ink:#0b0b0b}}
+:root[data-theme="dark"]{--bg:#0a0a0a;--fg:#f4f4f2;--muted:#9b9b97;--line:rgba(244,244,242,.09);--ink:#f4f4f2;--on-ink:#0b0b0b}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+main{position:relative;isolation:isolate;height:100%;min-height:100dvh;max-width:560px;margin:0 auto;display:flex;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom))}
+svg.bg{position:fixed;inset:0;width:100%;height:100%;z-index:-1;color:var(--fg);opacity:.12}
+header,.cap{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:800;letter-spacing:.22em;text-transform:uppercase}
+header span:first-child{display:flex;align-items:center;gap:10px}
+i{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:var(--ink);color:var(--on-ink)}
+i::before{content:"";width:20px;height:19px;background:currentColor;-webkit-mask:${LOGO} center/contain no-repeat;mask:${LOGO} center/contain no-repeat}
+h1{flex:1;display:flex;flex-direction:column;justify-content:center;margin:0;font:400 min(34vw,17dvh,190px)/.86 Anton,Impact,"Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:-.01em}
+h1 em{font-style:normal;-webkit-text-stroke:2px var(--fg);color:transparent}
+.cap{border-top:2px solid var(--fg);padding-top:12px;color:var(--muted)}
+.to{display:block;margin:6px 0 16px;font:400 min(12vw,66px)/1 Anton,Impact,sans-serif;text-transform:lowercase;word-break:break-all}.to.long{font-size:min(9.4vw,52px)}
+a{display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:0 20px;border-radius:8px;background:var(--ink);color:var(--on-ink);font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:14px;text-decoration:none}
+a b{font-size:22px;letter-spacing:0}
+.bar{height:3px;margin-top:12px;background:var(--line);overflow:hidden}.bar::after{content:"";display:block;height:100%;background:var(--fg);transform-origin:0 50%;animation:bar 1.9s cubic-bezier(.4,0,.2,1) both}
+h1 .ln{display:block;overflow:hidden;position:relative;padding:.08em 0;margin:-.08em 0}
+h1 .ln>*{display:block;animation:rise .9s cubic-bezier(.16,1,.3,1) both}
+h1 .ln:nth-child(2)>em{animation:rise .9s .1s cubic-bezier(.16,1,.3,1) both,slide .8s .1s cubic-bezier(.16,1,.3,1) both}
+h1 .ln:nth-child(3)>*{animation-delay:.2s}
+h1 .fill{position:absolute;inset:.08em 0;font-weight:inherit;overflow:hidden;color:var(--fg);animation:wipe 1.1s .7s cubic-bezier(.65,0,.35,1) both}
+h1 .fill>span{display:block;animation:unwipe 1.1s .7s cubic-bezier(.65,0,.35,1) both}
+header i{animation:pop .7s cubic-bezier(.34,1.56,.64,1) both}
+header span:first-child{animation:inl .6s .1s cubic-bezier(.16,1,.3,1) both}header span:last-child{animation:inr .6s .15s cubic-bezier(.16,1,.3,1) both}
+.go{animation:rise .8s .45s cubic-bezier(.16,1,.3,1) both}.cap{transform-origin:0 0}
+.to span{display:inline-block;animation:chr .45s calc(.6s + var(--i) * .025s) cubic-bezier(.16,1,.3,1) both}
+a b{display:inline-block;animation:nudge .5s 1.15s ease-in-out 3 both}
+svg.bg{transform-origin:100% 85%;animation:ring 1.8s cubic-bezier(.16,1,.3,1) both}
+@keyframes rise{from{transform:translateY(105%)}to{transform:none}}
+@keyframes slide{from{translate:35% 0}to{translate:0 0}}
+@keyframes wipe{0%{transform:translateX(-101%)}45%,55%{transform:none}100%{transform:translateX(101%)}}
+@keyframes unwipe{0%{transform:translateX(101%)}45%,55%{transform:none}100%{transform:translateX(-101%)}}
+@keyframes pop{from{opacity:0;transform:scale(.3) rotate(-90deg)}to{opacity:1;transform:none}}
+@keyframes inl{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
+@keyframes inr{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+@keyframes chr{from{opacity:0;transform:translateY(60%) rotate(8deg)}to{opacity:1;transform:none}}
+@keyframes nudge{50%{transform:translateX(6px)}}
+@keyframes ring{from{opacity:0;transform:scale(.45) rotate(-25deg)}to{opacity:.12;transform:none}}
+@keyframes bar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (min-width:900px){main{max-width:1280px;padding:40px 56px;display:grid;grid-template-columns:1fr 380px;grid-template-rows:auto 1fr;column-gap:56px}
+header{grid-column:1/-1}h1 .ln>*{white-space:nowrap}h1{font-size:min(23dvh,15vw,240px);justify-content:flex-end}.go{align-self:end}.to{font-size:44px}.to.long{font-size:36px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}svg.bg{opacity:.12}}</style>
+<script>
+(function () {
+  var TO = ${JSON.stringify(to)}, KEYS = ${JSON.stringify(HANDOFF_KEYS)};
+  var data = {}, n = 0;
+  try { KEYS.forEach(function (k) { var v = localStorage.getItem(k); if (v) { data[k] = v; n++; } }); } catch (e) {}
+  var url = TO + location.search;
+  if (n) {
+    var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
+    url += '#handoff=' + b64;
+  }
+  // Let the opening motion finish (~1.9 s) before leaving; no wait for reduced motion.
+  var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var MIN = still ? 0 : 1900, t0 = Date.now(), left = false;
+  function go() { if (left) return; var w = MIN - (Date.now() - t0); if (w > 0) { setTimeout(go, w); return; } left = true; location.replace(url); }
+  try {
+    var jobs = [];
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+    }
+    if (window.caches && caches.keys) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+    Promise.all(jobs).then(go, go);
+    setTimeout(go, Math.max(MIN, 1500));
+  } catch (e) { go(); }
+})();
+</script></head>
+<body><main><svg class="bg" aria-hidden="true" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="currentColor" stroke-width="1.5">${RINGS}</g></svg>
+<header><span><i role="img" aria-label="XNK"></i>XNK</span><span>Alamat baru</span></header>
+<h1 aria-label="XNK pindah ke alamat baru"><span class="ln"><span>Kami</span></span><span class="ln"><em>pindah</em><b class="fill" aria-hidden="true"><span>pindah</span></b></span><span class="ln"><span>ke sini.</span></span></h1>
+<div class="go"><div class="cap"><span>Buka di</span><span>Login ikut pindah</span></div>
+<span class="to${to.length > 26 ? ' long' : ''}">${letters(to.replace(/^https:\/\//, '').replace(/\/$/, ''))}</span>
+<a href="${esc(to)}">Buka sekarang<b>&rarr;</b></a><div class="bar"></div></div></main></body></html>
+`;
+}
+
+function killWorker() {
+  return `// Phase V (T-3131): this address moved. Clear this worker's caches and remove it, so the redirect page loads.
+self.addEventListener('install', function () { self.skipWaiting(); });
+self.addEventListener('activate', function (e) {
+  e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })
+    .then(function () { return self.registration.unregister(); })
+    .then(function () { return self.clients.matchAll({ type: 'window' }); })
+    .then(function (cs) { cs.forEach(function (c) { try { c.navigate(c.url); } catch (e) {} }); }));
+});
+`;
+}
+
+module.exports = { redirectPage, killWorker, HANDOFF_KEYS };

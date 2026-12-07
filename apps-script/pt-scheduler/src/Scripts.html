@@ -33,6 +33,22 @@
     const MEMBER_TOKEN_KEY = 'xnk_member_token';
     function _lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
     function _lsSet(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
+    // Fase V (T-3131): alamat lama jadi halaman pengalih (tools/build-redirect.js). Halaman itu mengirim login dan antrean
+    // simpan perangkat ini lewat #handoff=… (bagian setelah # tidak pernah dikirim ke server). Disimpan di kunci yang
+    // sama bila di sini belum ada, lalu # dibuang dari alamat. Tidak ada yang tampil berubah.
+    (function () {
+      if (typeof location === 'undefined') return;
+      var m = /[#&]handoff=([A-Za-z0-9_-]+)/.exec(location.hash || '');
+      if (!m) return;
+      try {
+        var d = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))));
+        var ok = /^xnk_(admin_token|member_token|admin_me|sync|wl_queue|food_queue)$/;
+        Object.keys(d || {}).forEach(function (k) {
+          if (ok.test(k) && typeof d[k] === 'string' && d[k].length < 2000000 && !_lsGet(k)) _lsSet(k, d[k]);
+        });
+      } catch (e) { /* rusak: abaikan, orangnya masuk lagi seperti biasa */ }
+      try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
+    })();
 
     // ── Panggilan ke server (Phase AAA) ─────────────────────────────────────────
     // Satu pintu untuk semua panggilan: rpc(nama, [argumen]) -> Promise.

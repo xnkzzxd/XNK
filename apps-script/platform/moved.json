@@ -1,0 +1,6 @@
+{
+  "note": "Phase V (T-3131): owner's move night switch. on=true turns xnk.my.id and the portal folder into redirect pages (tools/build-site.js). Off until the move night.",
+  "on": false,
+  "panel": "https://xnkcoach.id/xnk/",
+  "client": "https://xnkcoach.id/xnk/klien/"
+}
