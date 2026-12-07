@@ -18,6 +18,9 @@ const LOGO = (function () {
   return m[1];
 })();
 
+// Poster texture: rings around the bottom-right corner (drawn once, no animation).
+const RINGS = Array.from({ length: 14 }, (_, k) => `<circle cx="390" cy="720" r="${60 + k * 46}"/>`).join('');
+
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 
 function redirectPage(opts) {
@@ -32,15 +35,26 @@ function redirectPage(opts) {
 <meta http-equiv="refresh" content="3;url=${esc(to)}">
 <link rel="canonical" href="${esc(to)}">
 <script>try{var t=localStorage.getItem('xnk_theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
-<style>:root{--bg:#fafaf9;--fg:#0b0b0b;--muted:#676764;--ink:#0b0b0b;--on-ink:#fff;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a0a0a;--fg:#f4f4f2;--muted:#9b9b97;--ink:#f4f4f2;--on-ink:#0b0b0b}}
-:root[data-theme="dark"]{--bg:#0a0a0a;--fg:#f4f4f2;--muted:#9b9b97;--ink:#f4f4f2;--on-ink:#0b0b0b}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{box-sizing:border-box;min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:24px;max-width:480px;margin:0 auto}
-i{display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:18px;background:var(--ink);color:var(--on-ink);margin-bottom:8px}
-i::before{content:"";width:28px;height:27px;background:currentColor;-webkit-mask:${LOGO} center/contain no-repeat;mask:${LOGO} center/contain no-repeat}
-h1{margin:0;font-size:32px;line-height:1.15;letter-spacing:-.02em}p{margin:0;color:var(--muted)}
-a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:8px;background:var(--ink);color:var(--on-ink);font-weight:700;text-decoration:none}</style>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;700;800&display=swap">
+<style>:root{--bg:#fafaf9;--fg:#0b0b0b;--muted:#676764;--line:rgba(11,11,11,.09);--ink:#0b0b0b;--on-ink:#fff;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a0a0a;--fg:#f4f4f2;--muted:#9b9b97;--line:rgba(244,244,242,.09);--ink:#f4f4f2;--on-ink:#0b0b0b}}
+:root[data-theme="dark"]{--bg:#0a0a0a;--fg:#f4f4f2;--muted:#9b9b97;--line:rgba(244,244,242,.09);--ink:#f4f4f2;--on-ink:#0b0b0b}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+main{position:relative;isolation:isolate;height:100%;min-height:100dvh;max-width:560px;margin:0 auto;display:flex;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom))}
+svg.bg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;color:var(--fg);opacity:.12}
+header,.cap{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:800;letter-spacing:.22em;text-transform:uppercase}
+header span:first-child{display:flex;align-items:center;gap:10px}
+i{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:var(--ink);color:var(--on-ink)}
+i::before{content:"";width:20px;height:19px;background:currentColor;-webkit-mask:${LOGO} center/contain no-repeat;mask:${LOGO} center/contain no-repeat}
+h1{flex:1;display:flex;flex-direction:column;justify-content:center;margin:0;font:400 min(34vw,17dvh,190px)/.86 Anton,Impact,"Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:-.01em}
+h1 em{font-style:normal;-webkit-text-stroke:2px var(--fg);color:transparent}
+.cap{border-top:2px solid var(--fg);padding-top:12px;color:var(--muted)}
+.to{display:block;margin:6px 0 16px;font:400 min(12vw,66px)/1 Anton,Impact,sans-serif;text-transform:lowercase;word-break:break-all}
+a{display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:0 20px;border-radius:8px;background:var(--ink);color:var(--on-ink);font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:14px;text-decoration:none}
+a b{font-size:22px;letter-spacing:0}
+.bar{height:3px;margin-top:12px;background:var(--line);overflow:hidden}.bar::after{content:"";display:block;height:100%;background:var(--fg);transform-origin:0 50%;animation:go 1.5s ease-out forwards}
+@keyframes go{from{transform:scaleX(0)}to{transform:scaleX(1)}}@media (prefers-reduced-motion:reduce){.bar::after{animation:none}}</style>
 <script>
 (function () {
   var TO = ${JSON.stringify(to)}, KEYS = ${JSON.stringify(HANDOFF_KEYS)};
@@ -63,7 +77,12 @@ a{display:flex;align-items:center;justify-content:center;min-height:52px;border-
   } catch (e) { go(); }
 })();
 </script></head>
-<body><main><i role="img" aria-label="XNK"></i><h1>XNK pindah ke alamat baru</h1><p>Membuka ${esc(to.replace(/^https:\/\//, '').replace(/\/$/, ''))}…</p><a href="${esc(to)}">Buka sekarang</a></main></body></html>
+<body><main><svg class="bg" aria-hidden="true" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="currentColor" stroke-width="1.5">${RINGS}</g></svg>
+<header><span><i role="img" aria-label="XNK"></i>XNK</span><span>Alamat baru</span></header>
+<h1 aria-label="XNK pindah ke alamat baru"><span>Kami</span><em>pindah</em><span>ke sini.</span></h1>
+<div class="cap"><span>Buka di</span><span>Login ikut pindah</span></div>
+<span class="to">${esc(to.replace(/^https:\/\//, '').replace(/\/$/, ''))}</span>
+<a href="${esc(to)}">Buka sekarang<b>&rarr;</b></a><div class="bar"></div></main></body></html>
 `;
 }
 
