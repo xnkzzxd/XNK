@@ -1,4 +1,4 @@
-# Wave 8: XNK Coach for every coach (plan, 2026-12-07, decisions D57–D94 answered by the owner)
+# Wave 8: XNK Coach for every coach (plan, 2026-12-07, decisions D57–D105 answered by the owner)
 
 The owner's brief (2026-12-07, project chat): move **everything** (clients, coaches, XNK HQ) to Supabase with every Apps Script feature still working, upgrade where it is worth it, keep xnk.web.id working, and open the app to **any coach** through a free tier (limited clients and features). Coaches set up their own page and settings, so they do not depend on the owner. XNK HQ needs an upgrade for that.
 
@@ -156,6 +156,24 @@ Rule #1 (screens stay the same) holds for the move itself. These come after it a
 | D92 | Studio above 5 coaches | ~~replaced by D94~~ **Rp 79rb a month per extra coach**, set in XNK HQ. |
 | D93 | Unpaid after the 7-day grace | **The coach drops to Free** (picks 3 active clients, the rest on hold, paid features hidden); paying restores everything. Replaces the read-only rule (T-2251) for Supabase coaches. |
 | D94 | Price model (after the competitor review, [pricing review doc](https://claude.ai/artifact/PvCQ6EwTTEUSGdeG2ViMRh)) | **Price grows with the coach's clients.** Free: 3 clients, core, push only · **Starter Rp 99rb**: up to 10 clients, core · **Pro 30 Rp 249rb**: up to 30 clients, every feature · **Pro Unlimited Rp 399rb**: unlimited clients, every feature · **Studio Rp 699rb**: 5 coaches, unlimited clients, + classes and coach share, **+Rp 99rb per extra coach**. Yearly = 10 × monthly, Lifetime = 36 × monthly (D90). **Replaces D82, D89 and D92.** |
+
+### Tech, race conditions, realtime, notifications (round 7d, owner, 2026-12-07)
+
+Project rule from the owner the same day: **no assumptions** — facts are checked before they are stated, and anything unclear is asked with options.
+
+| # | Question | Owner's answer |
+| --- | --- | --- |
+| D95 | Saves at the same time | **Keep one save at a time per coach** (the engine's coach lock, like Apps Script's script lock: no double bookings, no lost saves). Finer locks per client or schedule **only when a coach's saves are measured waiting too long**, inside the hot-spot rewrite (D67). |
+| D96 | Live updates | **Supabase Realtime for a few screens only**; everything else keeps the 60-second version check (Phase AJ). Free plan Realtime limit: 200 concurrent connections ([Supabase docs](https://supabase.com/docs/guides/realtime/limits)). |
+| D97 | Which screens first | **Jadwal / Hari ini** (new bookings, reschedules, cancels) and the **live workout** (coach sees a client's sets as they are logged, and the other way). |
+| D98 | Saving sets during a workout | **Only while the coach is watching** that client: the sets stream then; otherwise one save at Selesai, as today. |
+| D99 | What travels over Realtime | **Only a "changed" signal** (no client data); the app then fetches through the engine with its normal login checks. Channel names are unguessable per coach. The owner first chose "the data itself", then switched after hearing it needs per-user Supabase tokens and new access rules (D53). |
+| D100 | Clients without push | **They appear in the coach's wa.me reminder list** (as today; no WhatsApp API). |
+| D101 | Where Free coaches see that list | **On Hari ini ("Kirim pengingat") plus a push to the coach** at reminder time; paid coaches also get the email digest. Hari ini is panel UI: before/after screenshots go to the owner first. |
+| D102 | Which steps wait for the owner's OK | **Live-affecting steps only**: move nights, deleting data, production database changes, new paid services, secrets, anything sent to clients or coaches, look changes. Docs, code PRs (merge when green), tests, the test project and engine deploys after green CI go ahead. |
+| D103 | A call near the 2 s CPU limit of Edge Functions | **Split the work first** (steps like the staged import, or SQL); stays free. The only CPU figures so far are from the demo-data spike (2–96 ms); real-data numbers are measured on xnkcoach.id/xnk before the move night. |
+| D104 | Coach and client edit the same workout day | **Latest save wins** (as built in Phase AJ). Known gap, accepted: an offline save that arrives later can replace a newer edit. |
+| D105 | iPhone push needs a Home Screen install | **A gentle "Tambah ke Layar Utama" card** on Hari ini for iPhone clients until they install or close it twice. |
 
 ## 10. Capacity on the Supabase Free plan (D55)
 
