@@ -264,3 +264,75 @@ test('staged pull: rows added to the old Sheet during a rehearsal copy are left 
   const data = await M.pull(first, { fit: true });
   assert.equal(data.counts.Tes, idx.sheets.find(s => s.name === 'Tes').rows);
 });
+
+// ── T-3125b: Drive files follow the coach ────────────────────────────────────────────────────────────────────────
+const { createMemoryFiles } = require('../adapters/files.js');
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').toString('base64');
+
+function oldWithFiles() {
+  const { env, call } = oldSystem();
+  const mt = env.memberToken(KEY_A);
+  env.call('uploadMyProgressPhoto', mt, PNG, 'image/png', 'depan');
+  env.call('uploadMyProgressPhoto', mt, PNG, 'image/png', 'samping');
+  const fcall = req => Promise.resolve(JSON.parse(JSON.stringify(env.call('moveFiles', SECRET, req))));
+  return { env, call, fcall };
+}
+
+test('moveFiles: same secret as moveExport; lists only files the data refers to and refuses any other id', () => {
+  const { env } = oldWithFiles();
+  assert.throws(() => env.call('moveFiles', 'n'.repeat(40), null), /tidak valid/);
+  const idx = env.call('moveFiles', SECRET, null);
+  assert.deepEqual(idx.files.map(f => f.kind), ['progres', 'progres']);
+  const one = env.call('moveFiles', SECRET, { id: idx.files[0].id });
+  assert.equal(one.public, false);
+  assert.equal(one.type, 'image/png');
+  assert.equal(Buffer.from(one.b64, 'base64').toString('base64'), PNG);
+  env.files.push({ getId: () => 'NOT_IN_DATA_1', getBlob: () => null });
+  assert.throws(() => env.call('moveFiles', SECRET, { id: 'NOT_IN_DATA_1' }), /tidak valid/);
+  // A photo URL in MemberData (Drive …/d/<id>) counts; a file in the trash answers gone.
+  env.files[0].setTrashed(true);
+  assert.equal(env.call('moveFiles', SECRET, { id: env.files[0].getId() }).gone, true);
+});
+
+test('copyFiles: files land in the store under the same id, private stays private; a second run copies nothing', async () => {
+  const { env, call, fcall } = oldWithFiles();
+  const store = createMemoryStore();
+  await M.load(store, T, await M.pull(call));
+  const files = createMemoryFiles();
+  const r = await M.copyFiles(fcall, files, T);
+  assert.deepEqual([r.listed, r.copied, r.had, r.failed, r.missing, r.done], [2, 2, 0, 0, 0, true]);
+  const ids = env.call('moveFiles', SECRET, null).files.map(f => f.id);
+  for (const id of ids) {
+    const f = await files.get(T, id);
+    assert.equal(Buffer.from(f.bytes).toString('base64'), PNG);
+    assert.equal(f.public, false);
+  }
+  const again = await M.copyFiles(fcall, files, T);
+  assert.deepEqual([again.copied, again.had], [0, 2]);
+  // The engine serves the copied photo through the unchanged code (DriveApp.getFileById → Storage).
+  const eng = createEngine(GS, { store, files });
+  const mt = (await post(eng, 'memberLoginByKey', [KEY_A])).data.token;
+  const ph = await post(eng, 'getMyProgress', [mt]);
+  assert.equal(ph.ok, true, JSON.stringify(ph).slice(0, 300));
+});
+
+test('copyFiles: stops reading when the time is up (done: false) and goes on where it stopped', async () => {
+  const { fcall } = oldWithFiles();
+  const files = createMemoryFiles();
+  let t = 0;
+  const first = await M.copyFiles(fcall, files, T, { until: 1, now: () => ++t });
+  assert.equal(first.done, false);
+  assert.equal(first.copied < 2, true);
+  const rest = await M.copyFiles(fcall, files, T, { until: Infinity });
+  assert.equal(rest.done, true);
+  assert.equal(first.copied + rest.copied, 2);
+});
+
+test('copyFiles: a gone or failing file is counted, never stops the others', async () => {
+  const { env, fcall } = oldWithFiles();
+  env.files[1].setTrashed(true);
+  const files = createMemoryFiles();
+  const flaky = req => (req && req.id === env.files[0].getId() ? Promise.reject(new Error('Google sibuk')) : fcall(req));
+  const r = await M.copyFiles(flaky, files, T);
+  assert.deepEqual([r.copied, r.gone, r.failed, r.missing], [0, 1, 1, 1]);
+});

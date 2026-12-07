@@ -297,3 +297,80 @@ function setupMoveSource(fileId) {
   props.setProperty('MOVE_EXPORT_SRC', id);
   return 'moveExport sekarang membaca "' + ss.getName() + '". Jalankan setupMoveSource(\'\') setelah selesai.';
 }
+
+// ── Fase V (T-3125b): berkas Drive ikut pindah ────────────────────────────────────────────────────────────────────
+// Mesin baru membaca berkas lewat ID yang sama (DriveApp.getFileById di atas Supabase Storage), jadi cukup menyalin
+// setiap berkas yang dirujuk data dengan ID-nya: foto progres dan bukti bayar (privat), foto coach dan foto klien
+// (publik di Drive). Hanya berkas yang dirujuk sheet yang boleh diminta, dengan MOVE_SECRET yang sama dengan moveExport.
+// Berkas di Drive tidak diubah atau dihapus.
+var MOVE_FILE_MAX = 10000000;   // byte; berkas lebih besar dilewati (dilaporkan sebagai terlalu besar)
+var MOVE_FILE_COLS = [
+  { sheet: 'ProgressPhotos', header: 'File ID', kind: 'progres' },
+  { sheet: 'Pembayaran', header: 'Bukti File ID', kind: 'bukti' },
+  { sheet: 'Pengeluaran', header: 'Bukti File ID', kind: 'bukti' },
+  { sheet: 'Coaches', header: 'Foto File ID', kind: 'coach' },
+  { sheet: 'Coaches', header: 'Foto URL', kind: 'coach', url: true },
+  { sheet: 'MemberData', col: 6, kind: 'klien', url: true },
+];
+
+/** ID berkas Drive dari isi sel: kolom ID = ID polos; kolom alamat = …/d/<id>… atau …?id=<id> (seperti _shareAvatar_). */
+function _moveFileId_(v, url) {
+  var s = String(v == null ? '' : v).trim();
+  if (!s) return '';
+  if (!url) return /^[A-Za-z0-9_-]{6,80}$/.test(s) ? s : '';
+  var m = /\/d\/([A-Za-z0-9_-]{10,80})/.exec(s) || /[?&]id=([A-Za-z0-9_-]{10,80})/.exec(s);
+  return m ? m[1] : '';
+}
+
+/** Semua berkas yang dirujuk data: [{id, kind}], tanpa duplikat, urut ID. */
+function _moveFileRefs_(ss) {
+  var seen = {};
+  MOVE_FILE_COLS.forEach(function(c) {
+    var sh = ss.getSheetByName(c.sheet);
+    if (!sh || sh.getLastRow() < 2 || sh.getLastColumn() < 1) return;
+    var vals = sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()).getValues();
+    var col = c.col ? c.col - 1 : vals[0].map(function(h) { return String(h).trim(); }).indexOf(c.header);
+    if (col < 0) return;
+    for (var i = 1; i < vals.length; i++) {
+      var id = _moveFileId_(vals[i][col], c.url);
+      if (id && !seen[id]) seen[id] = c.kind;
+    }
+  });
+  return Object.keys(seen).sort().map(function(id) { return { id: id, kind: seen[id] }; });
+}
+
+/**
+ * Berkas untuk pindah ke mesin baru.
+ * Tanpa req.id: daftar {files: [{id, kind}]} berkas yang dirujuk data.
+ * Dengan {id}: isi satu berkas {id, name, type, size, public, b64}, atau {id, gone: true} bila sudah tidak ada /
+ * di tempat sampah, atau {id, big: true, size} bila lebih dari MOVE_FILE_MAX. ID yang tidak dirujuk data ditolak.
+ * @param {string} secret MOVE_SECRET spreadsheet ini
+ * @param {?{id: string}} req
+ */
+function moveFiles(secret, req) {
+  _moveAuth_(secret);
+  var src = PropertiesService.getScriptProperties().getProperty('MOVE_EXPORT_SRC');
+  var ss = src ? SpreadsheetApp.openById(src) : SpreadsheetApp.getActiveSpreadsheet();
+  var refs = _moveFileRefs_(ss);
+  if (!req || req.id == null || req.id === '') return { at: new Date().toISOString(), files: refs };
+  var id = String(req.id);
+  var ref = refs.filter(function(r) { return r.id === id; })[0];
+  if (!ref) throw new Error('Permintaan tidak valid.');
+  var f;
+  try { f = DriveApp.getFileById(id); } catch (e) { return { id: id, gone: true }; }
+  if (!f) return { id: id, gone: true };
+  try { if (f.isTrashed && f.isTrashed()) return { id: id, gone: true }; } catch (e) { /* tidak tahu: anggap ada */ }
+  var blob = f.getBlob();
+  var bytes = blob.getBytes();
+  if (bytes.length > MOVE_FILE_MAX) return { id: id, big: true, size: bytes.length };
+  var pub = false;
+  try { pub = String(f.getSharingAccess()) === String(DriveApp.Access.ANYONE_WITH_LINK); } catch (e) { pub = ref.kind === 'coach' || ref.kind === 'klien'; }
+  return {
+    id: id,
+    name: String((f.getName && f.getName()) || blob.getName() || id),
+    type: String(blob.getContentType() || 'application/octet-stream'),
+    size: bytes.length,
+    public: pub,
+    b64: Utilities.base64Encode(bytes),
+  };
+}

@@ -22,6 +22,8 @@
 // move_stage): repeat the same POST while it answers {"done": false}.
 // Way back (T-3126): POST .../xnk-engine/<tenant>/_export {secret, req} answers the store in moveExport's shape for the
 // old project's nightly runPushBack; MOVE_SECRET guard, live coaches only.
+// Files (T-3125b): POST .../xnk-engine/<tenant>/_files (cron secret) copies the Drive files the data refers to into
+// Storage under the same ids (moveFiles in src/Pindah.gs); repeat while it answers {"done": false}.
 // Tenants named demo* are seeded with the demo sample data on first use (never where Vault holds xnk_no_demo, i.e.
 // production, T-3132); any other tenant must be copied in first. GET .../xnk-engine/_ping is the daily keep-awake.
 // Usage watch (T-3134): every call is counted (adapters/usage.js); the cron tick checks the Free limits once a day and
@@ -41,6 +43,7 @@ type W = any;
 let W: W = null;
 let engine: W = null;
 let store: W = null;
+let filesStore: W = null;
 let booting: Promise<void> | null = null;
 const cold = { fetchMs: 0, evalMs: 0, at: '' };
 const seeded = new Set<string>();
@@ -71,7 +74,7 @@ async function boot() {
   W = (globalThis as any).XNK_WORKER;
   store = W.createPgStore(sql);
   // Files (T-3120): Supabase Storage of this project, with the function's own service key (never sent to a browser).
-  const files = W.createStorageFiles({
+  const files = filesStore = W.createStorageFiles({
     url: Deno.env.get('SUPABASE_URL'),
     key: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),
   });
@@ -215,6 +218,39 @@ async function importRoute(req: Request, tenant: string) {
   }
 }
 
+// Files (T-3125b): POST .../xnk-engine/<tenant>/_files with the cron secret copies every Drive file the coach's data
+// refers to (progress photos, payment proofs, coach and client photos) into Storage under the same id, through the
+// coach's own moveFiles (same Vault entry and MOVE_SECRET as _import). Files already copied are skipped; each call reads
+// for at most 90 s and answers {done: false} when more is left: call again. Answers counts only.
+async function filesRoute(req: Request, tenant: string) {
+  if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
+  try {
+    const cfg = (await vaultMany(['xnk_move_' + tenant]))['xnk_move_' + tenant];
+    if (!cfg) return json({ ok: false, error: 'Belum ada xnk_move_' + tenant + ' di Vault.' });
+    const { exec, secret } = JSON.parse(cfg);
+    if (!/^https:\/\/script\.google\.com\//.test(String(exec)) || String(secret).length < 32) return json({ ok: false, error: 'Isi Vault tidak valid.' });
+    const had = await sql`select 1 from tenant_state where tenant_id = ${tenant}`;
+    if (!had.length) return json({ ok: false, error: 'Salin data coach dulu (_import).' });
+    let calls = 0;
+    const call = async (r: unknown) => {
+      calls++;
+      const res = await fetch(exec, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ fn: 'moveFiles', args: [secret, r] }) });
+      const out = await res.json();
+      if (!out || out.ok !== true) throw new Error('moveFiles: ' + String(out && out.error || res.status));
+      return out.data;
+    };
+    const t0 = performance.now();
+    const r = await W.move.copyFiles(call, filesStore, tenant, { until: Date.now() + 90000 });
+    const res = { ok: r.failed === 0, ...r, calls, ms: Math.round(performance.now() - t0) };
+    console.log('xnk-files', tenant, JSON.stringify({ listed: r.listed, had: r.had, copied: r.copied, gone: r.gone, big: r.big, failed: r.failed, done: r.done }));
+    return json(res);
+  } catch (e) {
+    console.error('xnk-files', tenant, String((e as Error)?.message ?? e));
+    failed('files', tenant);
+    return json({ ok: false, error: String((e as Error)?.message ?? e).slice(0, 200) });
+  }
+}
+
 // Way back (T-3126): the coach's old Apps Script project pulls the store every night into its own Sheet
 // (runPushBack in src/Pindah.gs). Guarded by the coach's MOVE_SECRET (kept in Vault as xnk_move_<tenant>), and only for
 // a coach marked live (XNK_LIVE=true), so a rehearsal copy can never be written over the live Sheet.
@@ -263,6 +299,7 @@ Deno.serve(async (req) => {
   if (parts[i + 2] === '_tick') return tickRoute(req, tenant);
   if (parts[i + 2] === '_import') return importRoute(req, tenant);
   if (parts[i + 2] === '_export') return exportRoute(req, tenant);
+  if (parts[i + 2] === '_files') return filesRoute(req, tenant);
   try {
     await ensureSeed(tenant);
     const body = await req.text();

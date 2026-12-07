@@ -163,4 +163,36 @@ function exportPage(snap, req, lim) {
   return { rows: out, last: rows.length, next: next > rows.length ? 0 : next };
 }
 
-module.exports = { TRIGGER_SPECS, triggersFor, checksum, pull, stagedCall, load, verify, exportPage, PUSHBACK_SKIP };
+/**
+ * Files (T-3125b): copy every Drive file the coach's data refers to into the engine's file store, under the same id,
+ * so DriveApp.getFileById keeps working unchanged. call(req) = one moveFiles call (src/Pindah.gs): req null = the list.
+ * Files already in the store are skipped, so the copy can run again and again (also after the move night); it stops
+ * reading once the clock passes `until` and answers done: false. Answers counts only (never a name or a byte).
+ */
+async function copyFiles(call, files, tenant, opts) {
+  const o = opts || {};
+  const now = o.now || Date.now;
+  const idx = await call(null);
+  if (!idx || !Array.isArray(idx.files)) throw new Error('Jawaban berkas tidak dikenal.');
+  const have = new Set(await files.list(tenant));
+  const res = { listed: idx.files.length, had: 0, copied: 0, gone: 0, big: 0, failed: 0, bytes: 0, done: true, kinds: {} };
+  for (const ref of idx.files) {
+    res.kinds[ref.kind] = (res.kinds[ref.kind] || 0) + 1;
+    if (have.has(ref.id)) { res.had++; continue; }
+    if (o.until && now() > o.until) { res.done = false; continue; }
+    let f;
+    try { f = await call({ id: ref.id }); } catch (e) { res.failed++; continue; }
+    if (!f || f.id !== ref.id) { res.failed++; continue; }
+    if (f.gone) { res.gone++; continue; }
+    if (f.big) { res.big++; continue; }
+    const bytes = Uint8Array.from(atob(String(f.b64 || '')), c => c.charCodeAt(0));
+    if (bytes.length !== Number(f.size)) { res.failed++; continue; }
+    await files.put(tenant, { id: ref.id, bytes, type: f.type || 'application/octet-stream', name: f.name || ref.id, public: !!f.public });
+    res.copied++;
+    res.bytes += bytes.length;
+  }
+  res.missing = res.listed - res.had - res.copied - res.gone - res.big;
+  return res;
+}
+
+module.exports = { TRIGGER_SPECS, triggersFor, checksum, pull, stagedCall, load, verify, exportPage, PUSHBACK_SKIP, copyFiles };
