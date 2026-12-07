@@ -1,4 +1,4 @@
-# Wave 8: XNK Coach for every coach (plan, 2026-12-07, decisions D57–D110 answered by the owner)
+# Wave 8: XNK Coach for every coach (plan, 2026-12-07, decisions D57–D112 answered by the owner)
 
 The owner's brief (2026-12-07, project chat): move **everything** (clients, coaches, XNK HQ) to Supabase with every Apps Script feature still working, upgrade where it is worth it, keep xnk.web.id working, and open the app to **any coach** through a free tier (limited clients and features). Coaches set up their own page and settings, so they do not depend on the owner. XNK HQ needs an upgrade for that.
 
@@ -184,6 +184,8 @@ Project rule from the owner the same day: **no assumptions** — facts are check
 | D108 | Restore drills | **Monthly**: one coach's nightly Drive copy is restored into the test project (xnk-test), counts are checked and the owner gets the result. Live data is never touched. |
 | D109 | Someone keeps guessing a coach's PIN | **Same lock as today** (10 wrong PINs → 10-minute lock, `LOGIN_MAX_FAILS` / `LOGIN_LOCK_SECONDS`) **plus one email to the coach** when the lock happens. |
 | D110 | Fake or bot sign-ups | **Cloudflare Turnstile** (free, usually invisible; [Cloudflare](https://blog.cloudflare.com/turnstile-ga/)) **plus an email link** the coach taps before the account opens. |
+| D111 | Updates on a move night | **Live checklist in Claude's thread, no stop**: every step is ticked as it runs and the site is repointed automatically when every check passes (counts, logins, screens); the owner is pinged only on a failure. The date of each move night still needs the owner's OK (D102). |
+| D112 | Health report after the move | **Daily email at 07:00 WIB for 2 weeks, then a Monday email**: errors, slowest calls, Free-plan usage, backup result. Error emails and 70/90 % usage alerts keep coming at once. |
 
 ## 10. Capacity on the Supabase Free plan (D55)
 
