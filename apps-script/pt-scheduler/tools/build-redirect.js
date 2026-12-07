@@ -50,7 +50,7 @@ i::before{content:"";width:20px;height:19px;background:currentColor;-webkit-mask
 h1{flex:1;display:flex;flex-direction:column;justify-content:center;margin:0;font:400 min(34vw,17dvh,190px)/.86 Anton,Impact,"Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:-.01em}
 h1 em{font-style:normal;-webkit-text-stroke:2px var(--fg);color:transparent}
 .cap{border-top:2px solid var(--fg);padding-top:12px;color:var(--muted)}
-.to{display:block;margin:6px 0 16px;font:400 min(12vw,66px)/1 Anton,Impact,sans-serif;text-transform:lowercase;word-break:break-all}
+.to{display:block;margin:6px 0 16px;font:400 min(12vw,66px)/1 Anton,Impact,sans-serif;text-transform:lowercase;word-break:break-all}.to.long{font-size:min(9.4vw,52px)}
 a{display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:0 20px;border-radius:8px;background:var(--ink);color:var(--on-ink);font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:14px;text-decoration:none}
 a b{font-size:22px;letter-spacing:0}
 .bar{height:3px;margin-top:12px;background:var(--line);overflow:hidden}.bar::after{content:"";display:block;height:100%;background:var(--fg);transform-origin:0 50%;animation:go 1.5s ease-out forwards}
@@ -81,7 +81,7 @@ a b{font-size:22px;letter-spacing:0}
 <header><span><i role="img" aria-label="XNK"></i>XNK</span><span>Alamat baru</span></header>
 <h1 aria-label="XNK pindah ke alamat baru"><span>Kami</span><em>pindah</em><span>ke sini.</span></h1>
 <div class="cap"><span>Buka di</span><span>Login ikut pindah</span></div>
-<span class="to">${esc(to.replace(/^https:\/\//, '').replace(/\/$/, ''))}</span>
+<span class="to${to.length > 26 ? ' long' : ''}">${esc(to.replace(/^https:\/\//, '').replace(/\/$/, ''))}</span>
 <a href="${esc(to)}">Buka sekarang<b>&rarr;</b></a><div class="bar"></div></main></body></html>
 `;
 }
