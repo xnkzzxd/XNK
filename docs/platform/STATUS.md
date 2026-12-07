@@ -1,7 +1,7 @@
 # Phase V status (newest first)
 
 ## 2026-12-06 · xnkcoach.id front page = XNK Coach landing
-- 2026-12-07 T-3186 speed check (owner's Chrome, real data, read calls): Supabase 86–108 ms median vs Apps Script 3.5–9.7 s; passes D115 for every measured call. Portal and saves not measured yet (Speed.md).
+- 2026-12-07 T-3186 speed check (owner's Chrome, real data, read calls): Supabase 86–108 ms median vs Apps Script 3.5–9.7 s; passes D115 for every measured call; saves (6–11 s → 0.15–0.19 s) and the client portal (4–13 s → 0.1–0.5 s) pass too (Speed.md).
 - 2026-12-07 Owner confirmed the move night: **Sunday 13 Dec 2026, 23:00 WIB**, only if the real-data speed check (T-3186) passes this week (D115: main screens at least 30 % faster than Apps Script); client banner from Fri 11 Dec. If the check fails, the date is held and the owner is told why.
 - 2026-12-07 D106–D110 (owner): client login stays number-only (accepted risk); "Hapus akun" request confirmed by the coach; monthly restore drill on xnk-test; PIN lock emails the coach; Turnstile + email link on sign-up. D111–D112: move night = live checklist, automatic repoint when checks pass; daily 07:00 health email for 2 weeks, then weekly. D113–D114: no pills / no empty space on new screens only; Wave 8 screens built first, then screenshots for the owner's OK before merging.
 - 2026-12-07 D95–D105 (owner): coach lock kept, finer only when measured; Realtime "changed" signals for Jadwal and live workout only; wa.me list for clients without push, on Hari ini + push for Free coaches; approval list; split heavy calls; latest save wins; iPhone install card. Project rule: no assumptions.
