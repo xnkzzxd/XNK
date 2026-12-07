@@ -144,3 +144,21 @@ test('Storage REST store: paths, buckets, trash and share', async () => {
   await assert.rejects(() => s.get('../x', 'sb-abc123'), /bad path/);
   await assert.rejects(() => s.get('demo', '../../etc'), /bad path/);
 });
+
+test('Storage REST store: list (T-3125b) reads both buckets page by page, only the tenant\'s own folder, no trash', async () => {
+  const seen = [];
+  const names = { 'xnk-private': Array.from({ length: 1000 }, (_, i) => ({ name: 'p' + String(i).padStart(5, '0') })).concat([{ name: 'p-last1' }]), 'xnk-public': [{ name: 'pub001' }, { name: '.emptyFolderPlaceholder' }] };
+  const fake = async (url, o) => {
+    const m = /\/storage\/v1\/object\/list\/([^/]+)$/.exec(url);
+    const body = JSON.parse(o.body);
+    seen.push(m[1] + ' ' + body.prefix + ' ' + body.offset);
+    const page = names[m[1]].slice(body.offset, body.offset + body.limit);
+    return { ok: true, status: 200, json: async () => page };
+  };
+  const s = createStorageFiles({ url: 'https://p.supabase.co', key: 'k', fetch: fake });
+  const ids = await s.list('demo');
+  assert.equal(ids.length, 1002);
+  assert.ok(ids.includes('p-last1') && ids.includes('pub001') && !ids.includes('.emptyFolderPlaceholder'));
+  assert.deepEqual(seen, ['xnk-private demo/d 0', 'xnk-private demo/d 1000', 'xnk-public demo/d 0']);
+  await assert.rejects(() => s.list('../x'), /bad path/);
+});

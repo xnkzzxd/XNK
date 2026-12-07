@@ -33,7 +33,7 @@ PR di GitHub ──► cek otomatis (sintaks + tes) ──► merge ke main
   - `Reminder.gs` — pengingat Telegram terjadwal (`runReminderTick`).
   - `Push.gs` — notifikasi Web Push (Fase Z): merencanakan pesan; GitHub Actions yang mengirim.
   - `Pindah.gs` — pindah ke mesin baru (Fase V): `moveExport` (mesin baru menyalin spreadsheet ini, dijaga
-    `MOVE_SECRET` dari `setupMoveSecret`) dan salinan balik tiap malam `runPushBack` (mati sampai pemilik
+    `MOVE_SECRET` dari `setupMoveSecret`), `moveFiles` (foto progres, bukti bayar, foto coach dan klien yang dirujuk data ikut disalin ke Supabase Storage dengan ID yang sama; Drive tidak diubah) dan salinan balik tiap malam `runPushBack` (mati sampai pemilik
     menjalankan `setupPushBack(url)` di malam pindah; hanya menarik coach yang sudah pindah). Setelah salinan balik
     lengkap, spreadsheet disalin ke Drive `XNK Backup/<coach>/Malam` (8 terakhir disimpan); gagal atau belum lengkap
     sampai 06:00 WIB = email ke pemilik. Memulihkan: `setupMoveSource(id salinan)` (lihat docs/platform/Restore.md).

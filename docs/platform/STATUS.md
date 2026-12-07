@@ -1,6 +1,7 @@
 # Phase V status (newest first)
 
 ## 2026-12-06 · xnkcoach.id front page = XNK Coach landing
+- 2026-12-07 T-3125b files: `moveFiles` (Pindah.gs, MOVE_SECRET) + engine route `<tenant>/_files` copy every referenced Drive file (progress photos, proofs, coach and client photos) into Storage under the same id; skips files already there, 90 s per call. To run on xnk-prod after merge + engine deploy and an Apps Script deploy.
 - 2026-12-07 D94 (owner, after a competitor review): prices grow with clients: Free 3 · Starter 99rb (10) · Pro 30 249rb · Pro Unlimited 399rb · Studio 699rb (+99rb per coach above 5); replaces D82, D89, D92.
 - 2026-12-07 Pricing D85–D93 (owner): Setup Standar dropped, Custom kept; 2 / 6 free months for past setup payers; Lifetime kept (36 × monthly); trial replaces first month free; monthly 99 / 199 / 499rb, yearly 10 ×, from the Wave 8 launch; Studio +79rb per coach above 5; unpaid → Free.
 - 2026-12-07 D68–D84 (owner, second question round): 14-day Pro trial, coach chooses client self-register, coach brand on paid plans, search by match then rating, help page + WhatsApp for paid, Claude-drafted terms approved by the owner, pick who stays on downgrade, separate client logins per coach, no verified badge, referral month, xnkbooking.my.id redirects to xnkcoach.id/xnk, clean Free portal, guided tour, public launch, Starter 15, waitlist at 90 %, Studio owners add coaches.

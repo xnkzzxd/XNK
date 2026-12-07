@@ -5,6 +5,7 @@
 //   trash(tenant, id)  → moves the file into the tenant's private trash folder (like Drive's trash; never public)
 //   share(tenant, id)  → makes a private file public (Drive "anyone with the link")
 //   publicBase(tenant) → start of every public file URL; a file's URL is publicBase + id
+//   list(tenant)       → ids of the tenant's files (both buckets, not the trash), for the Drive copy (T-3125b)
 // Buckets: xnk-private (private: progress photos, payment proofs, trash) and xnk-public (photos the code shares
 // on purpose: coach and client profile photos). Paths: <tenant>/d/<id>, trash: <tenant>/trash/<id>.
 // The /d/ in the path keeps the server's _shareAvatar_ id pattern working on the new URLs.
@@ -26,6 +27,7 @@ function createMemoryFiles(opts) {
     trash: (t, id) => { const b = box(t); if (b.files[id]) { b.trash[id] = Object.assign(copy(b.files[id]), { public: false }); delete b.files[id]; } return Promise.resolve(); },
     share: (t, id) => { const f = box(t).files[id]; if (f) f.public = true; return Promise.resolve(); },
     publicBase: t => base + t + '/d/',
+    list: t => Promise.resolve(Object.keys(box(t).files).sort()),
     _box: box,
   };
 }
@@ -84,7 +86,23 @@ function createStorageFiles(opts) {
     await remove(PRIVATE, p);
   }
   const publicBase = t => url + '/storage/v1/object/public/' + PUBLIC + '/' + encodeURIComponent(t) + '/d/';
-  return { get, put, trash, share, publicBase };
+  // Storage lists one folder per call, 1,000 names a page.
+  async function list(t) {
+    if (!/^[a-z0-9-]{2,40}$/.test(t)) throw new Error('files: bad path');
+    const out = new Set();
+    for (const bucket of [PRIVATE, PUBLIC]) {
+      for (let offset = 0; ; offset += 1000) {
+        const r = await f(url + '/storage/v1/object/list/' + bucket, { method: 'POST', headers: H({ 'content-type': 'application/json' }),
+          body: JSON.stringify({ prefix: t + '/d', limit: 1000, offset, sortBy: { column: 'name', order: 'asc' } }) });
+        if (!r.ok) throw new Error('files: list ' + r.status);
+        const page = await r.json();
+        (Array.isArray(page) ? page : []).forEach(o => { if (o && o.name && okId(o.name)) out.add(o.name); });
+        if (!Array.isArray(page) || page.length < 1000) break;
+      }
+    }
+    return Array.from(out).sort();
+  }
+  return { get, put, trash, share, publicBase, list };
 }
 
 module.exports = { createMemoryFiles, createStorageFiles, PRIVATE, PUBLIC };
