@@ -2,6 +2,19 @@
 
 Made by `apps-script/platform/tools/measure.js` on the demo sample data. Time = one whole engine request (load, run, save) in milliseconds: the first (cold) run, and the median of 5 warm runs. Warm runs often hit the server's own result cache (versioned keys), as a second open does in real use; the cold run is what a screen costs after its data changed. Sorted by the larger of the two. Edge Functions allow 2,000 ms of CPU per request; above 300 ms is marked slow. Live numbers from the test project are in STATUS.md.
 
+## Real data: Apps Script vs Supabase (T-3186, 2026-12-07)
+
+Measured from the owner's own Chrome (Indonesia), same admin account, same read-only calls, one after another, 4 rounds (round 1 = first open). xnk.my.id = today's Apps Script; xnkcoach.id/xnk = xnk-prod engine with the copy of the same data (65 clients, ~495 sessions; answers checked to be the same size). Time = whole call seen by the browser, in ms.
+
+| Call (screen) | Apps Script first | Apps Script median | Supabase first | Supabase median |
+| --- | ---: | ---: | ---: | ---: |
+| `getAdminBootstrap` (panel open, Jadwal) | 7,052 | 8,356 | 581 | 108 |
+| `getAdminMore` (Dashboard extras) | 3,756 | 3,623 | 160 | 91 |
+| `getSettingsBundle` (Pengaturan) | 8,401 | 9,712 (one run 42,756) | 88 | 97 |
+| `getClientBundle` (client page, 3 clients) | 15,587–24,672 | 3,471 | 129–164 | 86 |
+
+**Result (D115, at least 30 % faster): passes for every measured call, by more than 90 %.** Saves were timed on the Supabase copy only (owner's OK; live Apps Script data was not written), 3 rounds of book → Selesai → session note → delete: `addSchedule` 150–156 ms, `completeSession` 169–190 ms (first 674), `saveSessionNote` 146–158 ms, `deleteSchedule` 142–177 ms. Apps Script, same steps on the owner's debug client (owner's OK, booking deleted again): `addSchedule` 10,331–11,071 ms, `completeSession` 6,032–7,347 ms, `saveSessionNote` 4,264–8,691 ms, `deleteSchedule` 6,774–8,005 ms, so saves are also more than 90 % faster on Supabase (the screen already shows saves at once through the sync queue; this is the server time behind it). Side effect on the copy only: the first client's used-session count may be up to 3 higher until the move night copies fresh data. Client portal (owner's test client, read only, 4 rounds): Apps Script login 3,410 ms, `getPortalBootstrap` 6,504–8,264 ms, `getPortalMore` 3,853–12,687 ms; Supabase login 164 ms, `getPortalBootstrap` 106–169 ms, `getPortalMore` 99–535 ms. Passes too. Worth a look in Wave 6: `getPortalBootstrap` answers about 220 KB for one client (free-hours grid), the panel bootstrap about 205 KB. Server log of the morning test: 113 panel calls, median 196 ms, 90 % under 800 ms, slowest 2,352 ms. The 5-minute `_tick` takes 2–6 s wall time (median 2.2 s); wall time, not CPU, but worth watching in Wave 6.
+
 ## Live on the test project (`xnk-test`, demo data, 2026-12-06)
 
 Six screen calls sent at the same moment (as a panel and a portal opening together), engine time from the `server-timing` header:
