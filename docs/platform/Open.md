@@ -1,4 +1,4 @@
-# Wave 8: XNK Coach for every coach (plan, 2026-12-07, decisions D57–D67 answered by the owner)
+# Wave 8: XNK Coach for every coach (plan, 2026-12-07, decisions D57–D84 answered by the owner)
 
 The owner's brief (2026-12-07, project chat): move **everything** (clients, coaches, XNK HQ) to Supabase with every Apps Script feature still working, upgrade where it is worth it, keep xnk.web.id working, and open the app to **any coach** through a free tier (limited clients and features). Coaches set up their own page and settings, so they do not depend on the owner. XNK HQ needs an upgrade for that.
 
@@ -124,6 +124,23 @@ Rule #1 (screens stay the same) holds for the move itself. These come after it a
 | D65 | Order | **Owner's move first, then Wave 8, then hub coaches** straight into app.xnkcoach.id. |
 | D66 | XNK HQ at launch | **Full HQ at launch** (all of §6). |
 | D67 | Code after the move | **Same code, rewrite hot spots**: Supabase keeps running the same `src/*.gs` as Apps Script (every feature works, Apps Script stays a working backup); only slow, busy reads get SQL versions, one per PR, each proven equal (Wave 6). New Wave 8 data (`tenants`, `coach_public`, payments) uses real tables. The owner weighed a full rewrite and chose this. |
+| D68 | Trial | New coaches get a **14-day Pro trial**, then drop to Free unless they pay; data stays. |
+| D69 | How clients join a coach | **The coach chooses**: a "Klien daftar sendiri" switch in Halaman saya (on by default); self-registered clients appear in the panel with a push to the coach. |
+| D70 | App name and icon on clients' phones | **Coach brand on paid plans only**: Free coaches' clients install "XNK Coach"; Starter and up get the coach's own name and logo. |
+| D71 | Coach search order | **Best match, then rating** (and how complete the page is); paid coaches get a small badge only, no paid ranking. |
+| D72 | Help for coaches | **Bantuan page with guides for everyone; a "Chat XNK" WhatsApp button only for paid coaches.** |
+| D73 | Terms and Privacy Policy | **Claude drafts Syarat & Kebijakan Privasi in Indonesian (UU PDP 27/2022: coach = data controller, XNK = processor, health data as specific personal data); the owner reads and approves.** No lawyer review (owner's choice). Coaches accept both at sign-up. |
+| D74 | Trial or plan ends with more clients than the new limit | **The coach picks which clients stay active** (3 on Free); the others go on hold (data kept, no booking) until the coach upgrades. |
+| D75 | Client with two coaches | **Separate login per coach** (as today); each coach's data stays apart. |
+| D76 | Verified badge | **None for now**; ratings and reviews are the trust signal. |
+| D77 | Referral | Each coach gets an invite link; **one free month for the inviter per invited coach who pays** their first month; tracked in XNK HQ. |
+| D78 | Owner's landing xnkbooking.my.id | **Redirects to xnkcoach.id/xnk** once coach pages exist (Wave 8); the owner's page becomes the same template as other coaches. |
+| D79 | What a Free coach's clients see | **The same portal with paid parts hidden**; no locked items, no XNK ads. |
+| D80 | Coach onboarding | **A guided tour** after sign-up, like the client guide (dark screen, one step at a time). |
+| D81 | Launch | **Public launch at once** when Wave 8 is built (Instagram + landing); no soft launch. |
+| D82 | Plan limits | **Starter stays at 15 clients**, prices unchanged (D21): Free 3 → Starter 15 → Pro / Studio unlimited. |
+| D83 | Supabase Free filling up | At **90 % of any Free limit, new Free sign-ups go to a waitlist** automatically; paid sign-ups and existing coaches keep working; the owner gets an alert. |
+| D84 | Gyms and studios | **The gym owner signs up, chooses Studio, and adds coaches** with their own PIN (Phase AE logins); one page xnkcoach.id/&lt;gym&gt; lists its coaches. |
 
 ## 10. Capacity on the Supabase Free plan (D55)
 
