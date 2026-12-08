@@ -1472,7 +1472,7 @@
           'tgToken', d.telegramBotTokenMask ? 'Kosongkan = tetap pakai token yang tersimpan.' : '') +
         setField('Chat ID Telegram', '<input class="input" type="text" id="set-tgChat" data-k="tgChat" autocomplete="off" inputmode="numeric" placeholder="111111, 222222" value="' + h(d.telegramChatIds) + '">', 'tgChat', 'Pisahkan dengan koma kalau lebih dari satu.') +
         '<button type="button" class="btn btn-outline btn-block" id="btn-telegram-test" onclick="window.sendTelegramTest()">' + icon('send') + ' Kirim pesan tes</button>' +
-        setField('Email Notifikasi', '<input class="input" type="text" inputmode="email" id="set-email" data-k="email" autocomplete="off" placeholder="Kosongkan = email pemilik akun" value="' + h(d.notifEmail) + '">', 'email', 'Boleh lebih dari satu (maks 5), pisahkan dengan koma.') +
+        setField('Email Notifikasi', '<input class="input" type="email" multiple id="set-email" data-k="email" autocomplete="off" placeholder="Kosongkan = email pemilik akun" value="' + h(d.notifEmail) + '">', 'email', 'Boleh lebih dari satu (maks 5), pisahkan dengan koma.') +
         setField('Kirim notifikasi ke email', '<select class="select" id="set-emailRmd" data-k="emailRmd">' +
           [['off', 'Mati'], ['auto', 'Otomatis (bila Telegram belum diatur)'], ['on', 'Selalu']].map(function (o) {
             return '<option value="' + o[0] + '"' + ((d.notifEmailReminders || 'off') === o[0] ? ' selected' : '') + '>' + h(o[1]) + '</option>';
