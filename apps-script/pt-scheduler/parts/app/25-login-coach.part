@@ -16,7 +16,6 @@
     cpinId = id;
     $('cpin-sub').textContent = (c.hasPin ? 'Ganti PIN login untuk ' : 'Buat PIN login untuk ') + (c.name || 'coach ini') + '. Coach masuk lewat halaman login panel yang sama.';
     $('cpin-pin').value = '';
-    $('cpin-email').value = c.notifEmail || '';
     $('cpin-del').classList.toggle('hide', !c.hasPin);
     window.openSheet('sheet-cpin');
   };
@@ -37,13 +36,15 @@
     cpinSend(pin, 'PIN coach disimpan.');
   };
   window.coachPinDelete = function () { cpinSend('', 'PIN coach dihapus.'); };
-  window.coachEmailSave = function () {
-    const email = $('cpin-email').value.trim();
-    if (email && !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email)) { window.showToast('Alamat email tidak valid.'); $('cpin-email').focus(); return; }
-    const id = cpinId, done = busy($('cpin-email-save'), 'Menyimpan…');
+  window.coachEmailSave = function (id) {
+    const inp = $('ce-' + id), btn = $('ce-btn-' + id);
+    if (!inp) return;
+    const email = inp.value.trim();
+    if (email && !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email)) { window.showToast('Alamat email tidak valid.'); inp.focus(); return; }
+    const done = busy(btn, 'Menyimpan…');
     adminCall('setCoachEmail', id, email).then(function (r) {
       done();
-      (window.coachesAll || []).forEach(function (x) { if (x.id === id) x.notifEmail = (r && r.email) || ''; });
+      (window.coachesAll || []).forEach(function (x) { if (String(x.id) === String(id)) x.notifEmail = (r && r.email) || ''; });
       window.showToast(email ? 'Email coach disimpan.' : 'Email coach dihapus.');
     }, function (err) { done(); window.showToast(window.waitErr ? window.waitErr(err) : window.authMessage(err)); });
   };

@@ -193,8 +193,8 @@ per bagian, tiap bagian punya tombol Simpan sendiri) bisa mengubah:
   kejadian (subjek `XNK: …`, nomor telepon di teks disamarkan, tautan wa.me jadi tombol). Email Notifikasi boleh
   berisi sampai 5 alamat, dipisah koma. Booking baru, pendaftaran dan laporan mingguan sudah punya email sendiri,
   jadi tidak dikirim dua kali.
-  **Email per coach**: pemilik mengisi *Email pemberitahuan coach* di lembar PIN login coach (halaman Coach, tombol
-  PIN). Alamat itu disimpan privat (`COACH_EMAIL_<id>` di Script Properties) dan coach menerima email hanya untuk
+  **Email per coach**: pemilik mengisi *Email per coach* di Pengaturan → Notifikasi Admin (satu baris per coach,
+  tersimpan langsung). Alamat itu disimpan privat (`COACH_EMAIL_<id>` di Script Properties) dan coach menerima email hanya untuk
   kliennya sendiri (booking diubah, reschedule, sesi selesai, dihapus, perpanjang, cuti, rekor, penilaian rendah,
   program selesai, form kesehatan). Pemilik tetap menerima semuanya. Mengisi alamat coach sudah berarti ya: tidak
   ikut saklar *Kirim notifikasi ke email*. Kejadian baru yang ingin sampai ke coach: panggil
