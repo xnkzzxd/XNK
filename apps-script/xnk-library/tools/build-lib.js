@@ -65,6 +65,7 @@ const TEXT_SWAPS = [
   ['Kode.gs', "var validPages = ['Index', 'Landing'];", "var validPages = ['Index'];", 1],
   ['Kode.gs', "text: '✅ Tes notifikasi dari xnk.my.id — kalau pesan ini sampai, token & Chat ID sudah benar.'",
     "text: '✅ Tes notifikasi dari ' + _brandName_() + ' — kalau pesan ini sampai, token & Chat ID sudah benar.'", 1],
+  ['Reminder.gs', "subject: 'XNK: ' + first,", "subject: _brandName_() + ': ' + first,", 1],
   ['Kode.gs', '"👉 https://book.xnkbooking.my.id\\n\\n" +', '"👉 " + _siteUrl_() + "\\n\\n" +', 1],
   ['Reminder.gs', "var RMD_PORTAL_URL = 'https://book.xnkbooking.my.id';", '// RMD_PORTAL_URL: di Library diganti _siteUrl_() (alamat per spreadsheet).', 1],
   ['BagikanData.gs', "const SHARE_QR_DEFAULT = 'https://xnkbooking.my.id';", '// SHARE_QR_DEFAULT: di Library diganti _siteUrl_().', 1],
