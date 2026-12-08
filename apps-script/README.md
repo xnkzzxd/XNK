@@ -186,10 +186,13 @@ per bagian, tiap bagian punya tombol Simpan sendiri) bisa mengubah:
 - **Notifikasi Admin**: Telegram (saklar, token, chat ID, tombol tes) dan email notifikasi
   (`NOTIF_EMAIL`, kosong = email pemilik akun). Token yang tersimpan hanya tampil sebagai
   `••••1234`; dikosongkan berarti token lama tetap dipakai.
-  **Kirim ringkasan ke email** (`NOTIF_EMAIL_REMINDERS`, T-2254): *Mati* (bawaan xnk.my.id), *Otomatis* (email
-  hanya bila Telegram belum diatur; dipasang wizard untuk coach hub) atau *Selalu*. Ringkasan pengingat (sesi besok,
-  PR, makan, …) dikirim satu email per jenis ke Email Notifikasi, isinya sama dengan pesan Telegram: satu tombol
-  WhatsApp per klien. Tiap saluran dicatat sendiri di ReminderLog (`jenis|slot|telegram`, `jenis|slot|email`),
+  **Kirim notifikasi ke email** (`NOTIF_EMAIL_REMINDERS`, T-2254): *Mati* (bawaan xnk.my.id), *Otomatis* (email
+  hanya bila Telegram belum diatur; dipasang wizard untuk coach hub) atau *Selalu*. Isinya sama dengan Telegram:
+  ringkasan pengingat (sesi besok, PR, makan, …) satu email per jenis dengan satu tombol WhatsApp per klien, **dan**
+  semua pemberitahuan lain (booking, perpanjang, cuti, rekor, penilaian rendah, login terkunci, …) satu email per
+  kejadian (subjek `XNK: …`, nomor telepon di teks disamarkan, tautan wa.me jadi tombol). Email Notifikasi boleh
+  berisi sampai 5 alamat, dipisah koma. Booking baru, pendaftaran dan laporan mingguan sudah punya email sendiri,
+  jadi tidak dikirim dua kali. Tiap saluran dicatat sendiri di ReminderLog (`jenis|slot|telegram`, `jenis|slot|email`),
   jadi pengulangan tick tidak pernah mengirim dua kali.
 - **Kuota Google** (T-2253): pemakaian harian (email, UrlFetch, menit trigger) dicatat per hari WIB di Script
   Property `QUOTA_<yyyymmdd>` (7 hari). Sebelum mengirim email dicek sisa kuota Google; bila di bawah

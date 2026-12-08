@@ -822,6 +822,47 @@ function _emailDigestWanted_(tgReady) {
   return false;
 }
 
+/**
+ * Murni: pemberitahuan Telegram (HTML <b>, <i>, <a href>) → email. Subjek = baris pertama tanpa tag/emoji. Nomor 6+ digit
+ * disamarkan (kecuali di dalam href wa.me); hanya tautan https yang dipertahankan.
+ * @returns {{subject: string, html: string}}
+ */
+function _notifEmailFromAlert_(pesan) {
+  var raw = String(pesan == null ? '' : pesan);
+  var plain = raw.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  var first = plain.split(/\r?\n/).map(function(x) { return x.trim(); }).filter(String)[0] || 'Pemberitahuan';
+  first = first.replace(/\d{6,}/g, '').replace(/\s+/g, ' ').trim();
+  if (first.length > 80) first = first.slice(0, 79) + '…';
+  var links = [];
+  var body = raw.replace(/<a\s+href=(["'])(.*?)\1\s*>(.*?)<\/a>/gi, function(_, q, href, label) {
+    var url = String(href).replace(/&amp;/g, '&');
+    if (!/^https:\/\//i.test(url)) return label;
+    links.push({ url: url, label: label });
+    return '\u0003' + (links.length - 1) + '\u0004';
+  });
+  var html = _rmdTgToEmailHtml_(body.replace(/\d{6,}/g, function(m) { return m.replace(/\d/g, '•'); }));
+  html = html.replace(/\u0003(\d+)\u0004/g, function(_, i) {
+    var l = links[Number(i)];
+    return '<a href="' + _rmdAttr_(l.url) + '" style="display:inline-block;padding:10px 16px;background:#111;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold">' +
+      _rmdTgToEmailHtml_(l.label) + '</a>';
+  });
+  return {
+    subject: 'XNK: ' + first,
+    html: '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111"><p style="margin:0 0 12px">' + html + '</p>' +
+      '<p style="margin:16px 0 0;font-size:12px;color:#666">Pemberitahuan otomatis. Atur di Pengaturan → Notifikasi Admin.</p></div>'
+  };
+}
+
+/** Kirim pemberitahuan (yang sama dengan Telegram) ke email coach bila diminta. true = terkirim. Kuota habis = dilewati. */
+function _notifEmailAlert_(pesan) {
+  if (!_emailDigestWanted_()) return false;
+  var to = '';
+  try { to = String(_notifEmailRecipient_() || '').trim(); } catch (e) { to = ''; }
+  if (!to) return false;
+  var mail = _notifEmailFromAlert_(pesan);
+  return _mailSend_({ to: to, subject: mail.subject, htmlBody: mail.html });
+}
+
 /** Murni: HTML Telegram (<b>, <i>, teks sudah di-escape) → HTML email aman. Tag lain dibuang. */
 function _rmdTgToEmailHtml_(teks) {
   return String(teks == null ? '' : teks)

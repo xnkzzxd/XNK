@@ -582,7 +582,10 @@ function updateAppSettingsImpl_(token, payload) {
   const qrUrl = Object.prototype.hasOwnProperty.call(payload, 'shareQrUrl') ? _shareQrValidate_(payload.shareQrUrl) : null;
   const hasKey = function (k) { return Object.prototype.hasOwnProperty.call(payload, k); };
   const notifEmail = hasKey('notifEmail') ? String(payload.notifEmail == null ? '' : payload.notifEmail).trim() : null;
-  if (notifEmail && (notifEmail.length > 200 || !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(notifEmail))) throw new Error('Alamat email tidak valid.');
+  if (notifEmail) {
+    const list = notifEmail.split(',').map(function(x) { return x.trim(); });   // boleh beberapa alamat (maks 5), dipisah koma
+    if (notifEmail.length > 200 || list.length > 5 || list.some(function(x) { return !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(x); })) throw new Error('Alamat email tidak valid.');
+  }
   const emailMode = hasKey('notifEmailReminders') ? String(payload.notifEmailReminders == null ? '' : payload.notifEmailReminders).trim().toLowerCase() : null;
   if (emailMode && NOTIF_EMAIL_MODES.indexOf(emailMode) < 0) throw new Error('Pilihan email ringkasan tidak dikenal.');
   const rmdMap = _rmdValidate_(payload.reminder);   // T-40: validasi dulu, tulis belakangan
@@ -2095,7 +2098,7 @@ function registerNewClient(data) {
       '📦 <b>Paket:</b> ' + _escHtml_(pkg.namaPaket) + ' (' + sessions + ' Sesi)\n' +
       '💰 <b>Tagihan:</b> ' + priceStr + '\n\n' +
       (isExisting ? '⚠️ Kuota belum diubah — proses perpanjangan manual setelah bayar.\n' : '') +
-      "👉 <a href='" + _escHtml_(waLink) + "'>Chat Klien Sekarang</a>");
+      "👉 <a href='" + _escHtml_(waLink) + "'>Chat Klien Sekarang</a>", { email: false });
   } catch (e) { Logger.log('Notif Telegram gagal: ' + e); }
 
   if (isExisting) return { status: 'exists' };
@@ -3509,7 +3512,7 @@ function clientBookSchedule(memberToken, scheduleData, opts) {
                         "👉 <a href='" + _escHtml_(waLink) + "'>Chat Konfirmasi Klien</a>";
 
   try {
-    kirimNotifTelegram_(pesanTelegram);
+    kirimNotifTelegram_(pesanTelegram, { email: false });
   } catch(e) {
     Logger.log("Notif Telegram gagal: " + e);
   }
@@ -3804,7 +3807,7 @@ function sendDailyReminderEmail() {
     // 6. EKSEKUSI PENGIRIMAN TELEGRAM
     try {
       logToSheet_("Mencoba mengirim notif Telegram", "INFO");
-      kirimNotifTelegram_(pesanTelegram);
+      kirimNotifTelegram_(pesanTelegram, { email: false });
       logToSheet_("Telegram berhasil terkirim", "SUCCESS");
     } catch(e) {
       logToSheet_(`Telegram gagal terkirim: ${e.message}`, "ERROR");
@@ -3910,7 +3913,7 @@ function sendWeeklyReportEmail() {
 
     // 6. Kirim juga ke Telegram (dual-channel, konsisten sama pola reminder harian)
     try {
-      kirimNotifTelegram_(pesanTelegram);
+      kirimNotifTelegram_(pesanTelegram, { email: false });
       logToSheet_("Laporan mingguan Telegram berhasil terkirim", "SUCCESS");
     } catch(e) {
       logToSheet_(`Laporan mingguan Telegram gagal terkirim: ${e.message}`, "ERROR");
@@ -3927,7 +3930,9 @@ function sendWeeklyReportEmail() {
  * Fungsi untuk mengirim pesan ke Telegram Admin
  * @param {string} pesan - Teks yang ingin dikirim
  */
-function kirimNotifTelegram_(pesan) {
+function kirimNotifTelegram_(pesan, opts) {
+  // Email coach (sama isi dengan Telegram) bila NOTIF_EMAIL_REMINDERS on/auto. opts.email === false = pemanggil sudah punya email sendiri.
+  try { if (!(opts && opts.email === false)) _notifEmailAlert_(pesan); } catch (e) { Logger.log('Email pemberitahuan gagal: ' + e); }
   // Fase V (D13): coach di mesin baru menerima pemberitahuan yang sama sebagai push (mati tanpa NOTIF_PUSH_ALERTS).
   try { _notifPushAlert_(pesan); } catch (e) { Logger.log('Push pemberitahuan gagal: ' + e); }
   // Token bot & chat ID admin disimpan di Script Properties (Project Settings),
