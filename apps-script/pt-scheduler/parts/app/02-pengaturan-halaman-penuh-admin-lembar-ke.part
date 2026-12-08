@@ -56,6 +56,18 @@
     return '<div class="field" data-fk="' + h(key) + '"><label class="label" for="set-' + h(key) + '">' + h(label) + '</label>' + inner +
       '<p class="hint">' + (hint ? h(hint) : '') + '</p><p class="hint err-msg" role="alert"></p></div>';
   }
+  // Email pemberitahuan per coach: tersimpan langsung per baris (tidak ikut tombol Simpan bagian ini).
+  function coachEmailsHtml() {
+    const list = (window.coachesAll || []).filter(function (c) { return c.aktif !== false; });
+    if (!list.length) return '';
+    return '<div class="card-flat stack"><p class="li-title">Email per coach</p>' +
+      '<p class="li-sub">Coach menerima email untuk kliennya sendiri (booking diubah, sesi selesai, perpanjang, cuti, rekor, dll.). Mengisi alamat = aktif, tanpa saklar di atas. Kosongkan = tidak ada email.</p>' +
+      list.map(function (c) {
+        return '<div class="field"><label class="label" for="ce-' + h(String(c.id)) + '">' + h(c.name || 'Coach') + '</label>' +
+          '<div class="row" style="gap:8px"><input class="input" type="text" inputmode="email" autocomplete="off" maxlength="120" id="ce-' + h(String(c.id)) + '" placeholder="coach@gmail.com" value="' + h(c.notifEmail || '') + '">' +
+          '<button type="button" class="btn btn-outline" id="ce-btn-' + h(String(c.id)) + '" data-id="' + h(String(c.id)) + '" onclick="window.coachEmailSave(this.dataset.id)">Simpan</button></div></div>';
+      }).join('') + '</div>';
+  }
   function setNumField(name) {
     const f = SET_NUM[name];
     const inner = '<div class="input-affix"><input class="input" type="number" inputmode="numeric" min="' + f.min + '" max="' + f.max + '" id="set-' + name + '" data-k="' + name + '" value="' + h(setNumValue(name)) + '" placeholder="Bawaan ' + h(setState.data.defaults[name]) + '">' +
@@ -106,12 +118,12 @@
           'tgToken', d.telegramBotTokenMask ? 'Kosongkan = tetap pakai token yang tersimpan.' : '') +
         setField('Chat ID Telegram', '<input class="input" type="text" id="set-tgChat" data-k="tgChat" autocomplete="off" inputmode="numeric" placeholder="111111, 222222" value="' + h(d.telegramChatIds) + '">', 'tgChat', 'Pisahkan dengan koma kalau lebih dari satu.') +
         '<button type="button" class="btn btn-outline btn-block" id="btn-telegram-test" onclick="window.sendTelegramTest()">' + icon('send') + ' Kirim pesan tes</button>' +
-        setField('Email Notifikasi', '<input class="input" type="email" id="set-email" data-k="email" autocomplete="off" placeholder="Kosongkan = email pemilik akun" value="' + h(d.notifEmail) + '">', 'email', '') +
-        setField('Kirim ringkasan ke email', '<select class="select" id="set-emailRmd" data-k="emailRmd">' +
+        setField('Email Notifikasi', '<input class="input" type="email" multiple id="set-email" data-k="email" autocomplete="off" placeholder="Kosongkan = email pemilik akun" value="' + h(d.notifEmail) + '">', 'email', 'Boleh lebih dari satu (maks 5), pisahkan dengan koma.') +
+        setField('Kirim notifikasi ke email', '<select class="select" id="set-emailRmd" data-k="emailRmd">' +
           [['off', 'Mati'], ['auto', 'Otomatis (bila Telegram belum diatur)'], ['on', 'Selalu']].map(function (o) {
             return '<option value="' + o[0] + '"' + ((d.notifEmailReminders || 'off') === o[0] ? ' selected' : '') + '>' + h(o[1]) + '</option>';
-          }).join('') + '</select>', 'emailRmd', 'Ringkasan pengingat (sesi besok, PR, makan, …) dengan tombol WhatsApp per klien, ke Email Notifikasi.') +
-        '</div>';
+          }).join('') + '</select>', 'emailRmd', 'Sama seperti Telegram: ringkasan pengingat dengan tombol WhatsApp per klien, plus pemberitahuan booking, perpanjang, cuti, rekor, dan lainnya.') +
+        '</div>' + coachEmailsHtml();
     },
     jam: function () {
       const d = setState.data;

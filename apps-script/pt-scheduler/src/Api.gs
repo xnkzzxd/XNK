@@ -32,7 +32,7 @@ function _apiTable_() {
     hubReadonly: hubReadonly,
     hubPlan: hubPlan,
     getCoachReviews: getCoachReviews,
-    // admin: admin token (165)
+    // admin: admin token (166)
     checkAdminSession: checkAdminSession,
     changeAdminPin: changeAdminPin,
     getAdminBootstrap: getAdminBootstrap,
@@ -178,6 +178,7 @@ function _apiTable_() {
     reorderPackages: reorderPackages,
     getClassGroups: getClassGroups,
     setCoachPin: setCoachPin,
+    setCoachEmail: setCoachEmail,
     setMemberCoach: setMemberCoach,
     assignClientsToCoach: assignClientsToCoach,
     syncFinanceTransactions: syncFinanceTransactions,
@@ -278,6 +279,7 @@ function _apiTable_() {
 function _apiWrites_() {
   return {
     setCoachPin: 1,
+    setCoachEmail: 1,
     setMemberCoach: 1,
     assignClientsToCoach: 1,
     registerNewClient: 1,

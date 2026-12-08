@@ -15,6 +15,7 @@ let _coachScope_ = null;   // null = pemilik / belum login; {id, name} = coach y
 let _coachGateFn_ = null;  // nama fungsi yang sudah lolos gerbang pada eksekusi ini
 
 const COACH_PIN_PREFIX = 'COACH_PIN_';
+const COACH_EMAIL_PREFIX = 'COACH_EMAIL_';   // email pemberitahuan coach (privat, Script Property; tidak pernah ke jawaban publik)
 const COACH_FNS = {
   checkAdminSession: [],
   getAdminBootstrap: [],
@@ -324,6 +325,25 @@ function setCoachPin(token, coachId, pin) {
     props.setProperty(_coachPinKey_(coach.id), salt + ':' + _coachPinHash_(salt, p));
     return { status: 'success', hasPin: true };
   });
+}
+
+/** Email pemberitahuan seorang coach ('' = belum diatur). */
+function _coachEmailOf_(coachId) {
+  if (coachId == null || coachId === '') return '';
+  return String(PropertiesService.getScriptProperties().getProperty(COACH_EMAIL_PREFIX + String(coachId)) || '');
+}
+
+/** Pemilik: atur (satu alamat) atau hapus (kosong) email pemberitahuan seorang coach. Coach menerima pemberitahuan kliennya sendiri. */
+function setCoachEmail(token, coachId, email) {
+  requireAdmin_(token);
+  if (_scopeCoach_()) throw _ownerOnlyError_();
+  const coach = _coachById_(coachId);
+  if (!coach) throw new Error('Coach tidak ditemukan.');
+  const e = String(email == null ? '' : email).trim();
+  if (e && (e.length > 120 || !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(e))) throw new Error('Alamat email tidak valid.');
+  const props = PropertiesService.getScriptProperties();
+  if (e) props.setProperty(COACH_EMAIL_PREFIX + coach.id, e); else props.deleteProperty(COACH_EMAIL_PREFIX + coach.id);
+  return { status: 'success', email: e };
 }
 
 /** Coach mana yang sudah punya PIN: {coachId: true}. Untuk halaman Coach milik pemilik. */

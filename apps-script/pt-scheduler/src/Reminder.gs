@@ -822,6 +822,75 @@ function _emailDigestWanted_(tgReady) {
   return false;
 }
 
+/**
+ * Murni: pemberitahuan Telegram (HTML <b>, <i>, <a href>) → email. Subjek = baris pertama tanpa tag/emoji. Nomor 6+ digit
+ * disamarkan (kecuali di dalam href wa.me); hanya tautan https yang dipertahankan.
+ * @returns {{subject: string, html: string}}
+ */
+function _notifEmailFromAlert_(pesan) {
+  var raw = String(pesan == null ? '' : pesan);
+  var plain = raw.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  var first = plain.split(/\r?\n/).map(function(x) { return x.trim(); }).filter(String)[0] || 'Pemberitahuan';
+  first = first.replace(/\d{6,}/g, '').replace(/\s+/g, ' ').trim();
+  if (first.length > 80) first = first.slice(0, 79) + '…';
+  var links = [];
+  var body = raw.replace(/<a\s+href=(["'])(.*?)\1\s*>(.*?)<\/a>/gi, function(_, q, href, label) {
+    var url = String(href).replace(/&amp;/g, '&');
+    if (!/^https:\/\//i.test(url)) return label;
+    links.push({ url: url, label: label });
+    return '\u0003' + (links.length - 1) + '\u0004';
+  });
+  var html = _rmdTgToEmailHtml_(body.replace(/\d{6,}/g, function(m) { return m.replace(/\d/g, '•'); }));
+  html = html.replace(/\u0003(\d+)\u0004/g, function(_, i) {
+    var l = links[Number(i)];
+    return '<a href="' + _rmdAttr_(l.url) + '" style="display:inline-block;padding:10px 16px;background:#111;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold">' +
+      _rmdTgToEmailHtml_(l.label) + '</a>';
+  });
+  return {
+    subject: 'XNK: ' + first,
+    html: '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111"><p style="margin:0 0 12px">' + html + '</p>' +
+      '<p style="margin:16px 0 0;font-size:12px;color:#666">Pemberitahuan otomatis. Atur di Pengaturan → Notifikasi Admin.</p></div>'
+  };
+}
+
+/** Coach klien ini ('' = tidak ada): opts.coachId, atau coach pada baris klien opts.memberId. */
+function _notifCoachOf_(opts) {
+  if (!opts) return '';
+  if (opts.coachId) return String(opts.coachId);
+  if (!opts.memberId) return '';
+  var id = String(opts.memberId).trim();
+  var found = _findMemberRow_(function(row) { return String(row[0]).trim() === id; });
+  return found ? String(found.row[10] || '').trim() : '';
+}
+
+/**
+ * Murni: daftar penerima = email pemilik (bila diminta) + email coach klien (bila diatur), tanpa dobel.
+ * Coach diatur lewat setCoachEmail; alamat itu sendiri sudah berarti "ya", jadi tidak ikut saklar pemilik.
+ */
+function _notifEmailTargets_(ownerWanted, ownerTo, coachTo) {
+  var seen = {}, out = [];
+  [ownerWanted ? ownerTo : '', coachTo].forEach(function(raw) {
+    String(raw || '').split(',').forEach(function(x) {
+      var a = x.trim(), k = a.toLowerCase();
+      if (a && !seen[k]) { seen[k] = 1; out.push(a); }
+    });
+  });
+  return out;
+}
+
+/** Kirim pemberitahuan (yang sama dengan Telegram) ke email pemilik dan/atau coach klien. true = terkirim. Kuota habis = dilewati. */
+function _notifEmailAlert_(pesan, opts) {
+  var wanted = !(opts && opts.email === false) && _emailDigestWanted_();   // email:false = pemilik sudah punya email sendiri untuk kejadian ini
+  var ownerTo = '';
+  if (wanted) { try { ownerTo = String(_notifEmailRecipient_() || '').trim(); } catch (e) { ownerTo = ''; } }
+  var coachTo = '';
+  try { coachTo = _coachEmailOf_(_notifCoachOf_(opts)); } catch (e) { coachTo = ''; }
+  var to = _notifEmailTargets_(wanted, ownerTo, coachTo);
+  if (!to.length) return false;
+  var mail = _notifEmailFromAlert_(pesan);
+  return _mailSend_({ to: to.join(', '), subject: mail.subject, htmlBody: mail.html });
+}
+
 /** Murni: HTML Telegram (<b>, <i>, teks sudah di-escape) → HTML email aman. Tag lain dibuang. */
 function _rmdTgToEmailHtml_(teks) {
   return String(teks == null ? '' : teks)

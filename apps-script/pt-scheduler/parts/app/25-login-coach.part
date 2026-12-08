@@ -36,6 +36,18 @@
     cpinSend(pin, 'PIN coach disimpan.');
   };
   window.coachPinDelete = function () { cpinSend('', 'PIN coach dihapus.'); };
+  window.coachEmailSave = function (id) {
+    const inp = $('ce-' + id), btn = $('ce-btn-' + id);
+    if (!inp) return;
+    const email = inp.value.trim();
+    if (email && !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email)) { window.showToast('Alamat email tidak valid.'); inp.focus(); return; }
+    const done = busy(btn, 'Menyimpan…');
+    adminCall('setCoachEmail', id, email).then(function (r) {
+      done();
+      (window.coachesAll || []).forEach(function (x) { if (String(x.id) === String(id)) x.notifEmail = (r && r.email) || ''; });
+      window.showToast(email ? 'Email coach disimpan.' : 'Email coach dihapus.');
+    }, function (err) { done(); window.showToast(window.waitErr ? window.waitErr(err) : window.authMessage(err)); });
+  };
   // ── Pilih / pindah coach klien (pemilik) ──
   const mc = { ids: [], pick: '' };
   window.mcoachOpen = function (memberId) {

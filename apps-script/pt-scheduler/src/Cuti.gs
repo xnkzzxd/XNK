@@ -354,7 +354,7 @@ function requestMyHold(memberToken, data) {
   try {
     // Catatan tidak pernah ikut (bisa berisi info kesehatan).
     kirimNotifTelegram_('🌴 <b>MINTA ' + (v.jenis === 'sakit' ? 'IZIN SAKIT' : 'CUTI') + '</b>\n\n👤 <b>Klien:</b> ' + escapeHtmlTelegram(first) +
-      '\n📅 ' + escapeHtmlTelegram(range) + '\n\nSetujui atau tolak di panel: Dashboard → Minta cuti.');
+      '\n📅 ' + escapeHtmlTelegram(range) + '\n\nSetujui atau tolak di panel: Dashboard → Minta cuti.', { memberId: id });
   } catch (e) { Logger.log('Notif cuti gagal: ' + e); }
   _pushEvent_({ target: 'admin', kind: 'cuti', slot: holdId, title: 'Minta ' + (v.jenis === 'sakit' ? 'izin sakit' : 'cuti'),
     body: _pushClip_(first + ': ' + range + '.', 140) });
@@ -394,7 +394,7 @@ function endMyHold(memberToken) {
   });
   if (ended) {
     const first = String(row[1] || '').trim().split(/\s+/)[0] || 'Klien';
-    try { kirimNotifTelegram_('💪 <b>' + escapeHtmlTelegram(first) + '</b> sudah kembali latihan (cuti diakhiri hari ini).'); } catch (e) { Logger.log('Notif kembali gagal: ' + e); }
+    try { kirimNotifTelegram_('💪 <b>' + escapeHtmlTelegram(first) + '</b> sudah kembali latihan (cuti diakhiri hari ini).', { memberId: id }); } catch (e) { Logger.log('Notif kembali gagal: ' + e); }
     _pushEvent_({ target: 'admin', kind: 'cuti', slot: 'kembali-' + id + '-' + today, title: 'Klien kembali', body: _pushClip_(first + ' sudah kembali latihan.', 140) });
     _bumpMember_(id);
   }
