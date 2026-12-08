@@ -853,14 +853,42 @@ function _notifEmailFromAlert_(pesan) {
   };
 }
 
-/** Kirim pemberitahuan (yang sama dengan Telegram) ke email coach bila diminta. true = terkirim. Kuota habis = dilewati. */
-function _notifEmailAlert_(pesan) {
-  if (!_emailDigestWanted_()) return false;
-  var to = '';
-  try { to = String(_notifEmailRecipient_() || '').trim(); } catch (e) { to = ''; }
-  if (!to) return false;
+/** Coach klien ini ('' = tidak ada): opts.coachId, atau coach pada baris klien opts.memberId. */
+function _notifCoachOf_(opts) {
+  if (!opts) return '';
+  if (opts.coachId) return String(opts.coachId);
+  if (!opts.memberId) return '';
+  var id = String(opts.memberId).trim();
+  var found = _findMemberRow_(function(row) { return String(row[0]).trim() === id; });
+  return found ? String(found.row[10] || '').trim() : '';
+}
+
+/**
+ * Murni: daftar penerima = email pemilik (bila diminta) + email coach klien (bila diatur), tanpa dobel.
+ * Coach diatur lewat setCoachEmail; alamat itu sendiri sudah berarti "ya", jadi tidak ikut saklar pemilik.
+ */
+function _notifEmailTargets_(ownerWanted, ownerTo, coachTo) {
+  var seen = {}, out = [];
+  [ownerWanted ? ownerTo : '', coachTo].forEach(function(raw) {
+    String(raw || '').split(',').forEach(function(x) {
+      var a = x.trim(), k = a.toLowerCase();
+      if (a && !seen[k]) { seen[k] = 1; out.push(a); }
+    });
+  });
+  return out;
+}
+
+/** Kirim pemberitahuan (yang sama dengan Telegram) ke email pemilik dan/atau coach klien. true = terkirim. Kuota habis = dilewati. */
+function _notifEmailAlert_(pesan, opts) {
+  var wanted = !(opts && opts.email === false) && _emailDigestWanted_();   // email:false = pemilik sudah punya email sendiri untuk kejadian ini
+  var ownerTo = '';
+  if (wanted) { try { ownerTo = String(_notifEmailRecipient_() || '').trim(); } catch (e) { ownerTo = ''; } }
+  var coachTo = '';
+  try { coachTo = _coachEmailOf_(_notifCoachOf_(opts)); } catch (e) { coachTo = ''; }
+  var to = _notifEmailTargets_(wanted, ownerTo, coachTo);
+  if (!to.length) return false;
   var mail = _notifEmailFromAlert_(pesan);
-  return _mailSend_({ to: to, subject: mail.subject, htmlBody: mail.html });
+  return _mailSend_({ to: to.join(', '), subject: mail.subject, htmlBody: mail.html });
 }
 
 /** Murni: HTML Telegram (<b>, <i>, teks sudah di-escape) → HTML email aman. Tag lain dibuang. */

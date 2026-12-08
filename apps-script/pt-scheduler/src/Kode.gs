@@ -1309,6 +1309,7 @@ function getCoachesAdmin(token) {
       out.usage = usage[c.id] || { sessions: 0, clients: 0, logEntries: 0 };
       out.isSelf = !!self && self.id === c.id;
       if (!coachId || out.id === coachId) out.hasPin = !!pins[c.id];
+      if (!coachId) out.notifEmail = _coachEmailOf_(c.id);   // hanya pemilik
       if (coachId && out.id !== coachId) { delete out.shareType; delete out.shareValue; delete out.phone; }
       return out;
     }),
@@ -2098,7 +2099,7 @@ function registerNewClient(data) {
       '📦 <b>Paket:</b> ' + _escHtml_(pkg.namaPaket) + ' (' + sessions + ' Sesi)\n' +
       '💰 <b>Tagihan:</b> ' + priceStr + '\n\n' +
       (isExisting ? '⚠️ Kuota belum diubah — proses perpanjangan manual setelah bayar.\n' : '') +
-      "👉 <a href='" + _escHtml_(waLink) + "'>Chat Klien Sekarang</a>", { email: false });
+      "👉 <a href='" + _escHtml_(waLink) + "'>Chat Klien Sekarang</a>", { email: false, memberId: result.id });
   } catch (e) { Logger.log('Notif Telegram gagal: ' + e); }
 
   if (isExisting) return { status: 'exists' };
@@ -2214,7 +2215,7 @@ function uploadMemberPhoto(memberToken, base64Data, fileName, mimeType) {
 function _saveMemberPhoto_(member, photoUrl) {
   member.sheet.getRange(member.rowNum, 6).setValue(photoUrl);
   try {
-    kirimNotifTelegram_("🖼️ <b>FOTO KLIEN DIPERBARUI</b>\n\n👤 <b>Nama:</b> " + escapeHtmlTelegram(member.row[1]));
+    kirimNotifTelegram_("🖼️ <b>FOTO KLIEN DIPERBARUI</b>\n\n👤 <b>Nama:</b> " + escapeHtmlTelegram(member.row[1]), { memberId: member.row[0] });
   } catch(e) { Logger.log("Notif Telegram gagal: " + e); }
 }
 
@@ -3157,7 +3158,7 @@ function updateScheduleData(token, scheduleData) {
         try {
           kirimNotifTelegram_("🔄 <b>JADWAL DIUBAH</b>\n\n" +
             "👤 <b>Klien:</b> " + escapeHtmlTelegram(data[i][2]) + "\n" +
-            "⏰ <b>Waktu Baru:</b> " + scheduleData.start + " - " + scheduleData.end);
+            "⏰ <b>Waktu Baru:</b> " + scheduleData.start + " - " + scheduleData.end, { memberId: data[i][1] });
         } catch(e) { Logger.log("Notif Telegram gagal: " + e); }
 
         return { status: 'success' };
@@ -3272,7 +3273,7 @@ function _clientReschedule_(memberId, scheduleId, newStart, newEnd, soft) {
       kirimNotifTelegram_("🔄 <b>KLIEN RESCHEDULE MANDIRI</b>\n\n" +
         "👤 <b>Klien:</b> " + escapeHtmlTelegram(memberName) + "\n" +
         "⏰ <b>Dari:</b> " + oldFormatted + "\n" +
-        "⏰ <b>Ke:</b> " + newFormatted);
+        "⏰ <b>Ke:</b> " + newFormatted, { memberId: memberId });
     } catch (e) { Logger.log("Notif Telegram gagal: " + e); }
 
     return Object.assign({ status: 'success', oldStart: oldStartStr, newStart: newStart, newEnd: newEnd }, payload);
@@ -3303,7 +3304,7 @@ function updateScheduleCoach(token, scheduleId, coachId) {
       try {
         kirimNotifTelegram_("🏋️ <b>COACH DITUGASKAN</b>\n\n" +
           "👤 <b>Klien:</b> " + escapeHtmlTelegram(data[i][2]) + "\n" +
-          "🧑‍🏫 <b>Coach:</b> " + escapeHtmlTelegram(coachName || 'Tanpa coach'));
+          "🧑‍🏫 <b>Coach:</b> " + escapeHtmlTelegram(coachName || 'Tanpa coach'), { memberId: data[i][1] });
       } catch(e) { Logger.log("Notif Telegram gagal: " + e); }
 
       return { status: 'success' };
@@ -3512,7 +3513,7 @@ function clientBookSchedule(memberToken, scheduleData, opts) {
                         "👉 <a href='" + _escHtml_(waLink) + "'>Chat Konfirmasi Klien</a>";
 
   try {
-    kirimNotifTelegram_(pesanTelegram, { email: false });
+    kirimNotifTelegram_(pesanTelegram, { email: false, memberId: memberId });
   } catch(e) {
     Logger.log("Notif Telegram gagal: " + e);
   }
@@ -3601,7 +3602,7 @@ function _completeSession_(scheduleId) {
       kirimNotifTelegram_("✅ <b>SESI SELESAI</b>\n\n" +
         "👤 <b>Klien:</b> " + escapeHtmlTelegram(memberName) + "\n" +
         "📦 <b>Sesi Terpakai:</b> " + usedAfter + "/" + totalSesi +
-        (totalSesi > 0 && usedAfter >= totalSesi ? "\n\n🏁 <b>Paket selesai.</b> Klien bisa mengisi evaluasi paket di portal." : ""));
+        (totalSesi > 0 && usedAfter >= totalSesi ? "\n\n🏁 <b>Paket selesai.</b> Klien bisa mengisi evaluasi paket di portal." : ""), { memberId: memberId });
     } catch(e) { Logger.log("Notif Telegram gagal: " + e); }
   }
 
@@ -3682,7 +3683,7 @@ function _deleteSchedule_(scheduleId) {
     }
 
     try {
-      kirimNotifTelegram_("🗑️ <b>JADWAL DIHAPUS</b>\n\n👤 <b>Klien:</b> " + escapeHtmlTelegram(memberName));
+      kirimNotifTelegram_("🗑️ <b>JADWAL DIHAPUS</b>\n\n👤 <b>Klien:</b> " + escapeHtmlTelegram(memberName), { memberId: memberId });
     } catch(e) { Logger.log("Notif Telegram gagal: " + e); }
 
     return { status: 'success' };
@@ -3932,7 +3933,7 @@ function sendWeeklyReportEmail() {
  */
 function kirimNotifTelegram_(pesan, opts) {
   // Email coach (sama isi dengan Telegram) bila NOTIF_EMAIL_REMINDERS on/auto. opts.email === false = pemanggil sudah punya email sendiri.
-  try { if (!(opts && opts.email === false)) _notifEmailAlert_(pesan); } catch (e) { Logger.log('Email pemberitahuan gagal: ' + e); }
+  try { _notifEmailAlert_(pesan, opts); } catch (e) { Logger.log('Email pemberitahuan gagal: ' + e); }
   // Fase V (D13): coach di mesin baru menerima pemberitahuan yang sama sebagai push (mati tanpa NOTIF_PUSH_ALERTS).
   try { _notifPushAlert_(pesan); } catch (e) { Logger.log('Push pemberitahuan gagal: ' + e); }
   // Token bot & chat ID admin disimpan di Script Properties (Project Settings),
@@ -4902,7 +4903,7 @@ function requestRenewal(memberToken, packageId, coachId) {
   const name = String(row[1] || '').trim();
   try {
     kirimNotifTelegram_('🔁 <b>MINTA PERPANJANG PAKET</b>\n\n👤 <b>Klien:</b> ' + escapeHtmlTelegram(name) + '\n📦 <b>Paket:</b> ' + escapeHtmlTelegram(pkg.namaPaket) +
-      ' (' + _formatRupiah_(pkg.harga) + ')\n\nSetelah pembayaran diterima, setujui di panel: Dashboard → Minta perpanjang.');
+      ' (' + _formatRupiah_(pkg.harga) + ')\n\nSetelah pembayaran diterima, setujui di panel: Dashboard → Minta perpanjang.', { memberId: memberId });
   } catch (e) { Logger.log('Notif perpanjang gagal: ' + e); }
   _pushEvent_({ target: 'admin', kind: 'perpanjangan', slot: id, title: 'Minta perpanjang paket',
     body: _pushClip_((_pushFirst_(name) || 'Klien') + ' minta perpanjang: ' + pkg.namaPaket + '.', 140) });   // Fase X
@@ -7752,7 +7753,7 @@ function logMyProgramDay(memberToken, hari, selesai) {
   }
   const complete = picked.length >= day.items.length;
   if (complete && !wasComplete) {
-    try { kirimNotifTelegram_('💪 <b>' + escapeHtmlTelegram(String(row[1] || '').trim().split(/\s+/)[0]) + '</b> menyelesaikan program: ' + escapeHtmlTelegram(day.hari)); } catch (e) { Logger.log('Notif program gagal: ' + e); }
+    try { kirimNotifTelegram_('💪 <b>' + escapeHtmlTelegram(String(row[1] || '').trim().split(/\s+/)[0]) + '</b> menyelesaikan program: ' + escapeHtmlTelegram(day.hari), { memberId: row[0] }); } catch (e) { Logger.log('Notif program gagal: ' + e); }
   }
   return _bumpAfter_(id, { status: 'success', hari: day.hari, selesai: picked, complete: complete });
 }
@@ -8238,7 +8239,7 @@ function logMyWorkout(memberToken, date, entries, session) {
 function _workoutNotifyPrs_(row, prs) {
   if (!prs || !prs.length || String(PropertiesService.getScriptProperties().getProperty('WORKOUT_PR_NOTIFY') || '').toLowerCase() !== 'true') return;
   try {
-    kirimNotifTelegram_('🏆 <b>' + escapeHtmlTelegram(String(row[1] || '').trim().split(/\s+/)[0]) + '</b> rekor pribadi baru: ' + prs.map(function(p) { return escapeHtmlTelegram(p.gerakan); }).join(', '));
+    kirimNotifTelegram_('🏆 <b>' + escapeHtmlTelegram(String(row[1] || '').trim().split(/\s+/)[0]) + '</b> rekor pribadi baru: ' + prs.map(function(p) { return escapeHtmlTelegram(p.gerakan); }).join(', '), { memberId: row[0] });
   } catch (e) { Logger.log('Notif rekor gagal: ' + e); }
 }
 
@@ -8387,7 +8388,7 @@ function rateSession(memberToken, scheduleId, stars, comment, consent) {
   _bustShared_();   // Fase AK: rating coach di profil ikut berubah
   _rvPush_('sesi-' + sched.id, row[1], n);
   if (n <= 3) {
-    try { kirimNotifTelegram_('⚠️ <b>PENILAIAN SESI RENDAH</b>\n\n👤 ' + escapeHtmlTelegram(String(row[1] || '').trim().split(/\s+/)[0]) + ' memberi ' + n + ' dari 5 bintang. Lihat di halaman klien.'); } catch (e) { Logger.log('Notif penilaian gagal: ' + e); }
+    try { kirimNotifTelegram_('⚠️ <b>PENILAIAN SESI RENDAH</b>\n\n👤 ' + escapeHtmlTelegram(String(row[1] || '').trim().split(/\s+/)[0]) + ' memberi ' + n + ' dari 5 bintang. Lihat di halaman klien.', { memberId: row[0] }); } catch (e) { Logger.log('Notif penilaian gagal: ' + e); }
   }
   return _bumpAfter_(memberId, { status: 'success' });
 }
@@ -8458,7 +8459,7 @@ function submitMyPackageEval(memberToken, data) {
   const avg = Math.round(vals.reduce(function(s, v) { return s + v; }, 0) / vals.length * 10) / 10;
   _bustShared_();   // Fase AK
   _rvPush_('paket-' + memberId + '-' + _todayWib_(), row[1], avg);
-  try { kirimNotifTelegram_('⭐ <b>EVALUASI PAKET</b>\n\n👤 ' + escapeHtmlTelegram(String(row[1] || '').trim().split(/\s+/)[0]) + ' · rata-rata ' + String(avg).replace('.', ',') + ' dari 5. Lihat di halaman klien.'); } catch (e) { Logger.log('Notif evaluasi gagal: ' + e); }
+  try { kirimNotifTelegram_('⭐ <b>EVALUASI PAKET</b>\n\n👤 ' + escapeHtmlTelegram(String(row[1] || '').trim().split(/\s+/)[0]) + ' · rata-rata ' + String(avg).replace('.', ',') + ' dari 5. Lihat di halaman klien.', { memberId: row[0] }); } catch (e) { Logger.log('Notif evaluasi gagal: ' + e); }
   return _bumpAfter_(memberId, { status: 'success' });
 }
 
@@ -8638,7 +8639,7 @@ function submitMyHealthForm(memberToken, answers) {
     lock.releaseLock();
   }
   // Hanya nama klien; jawaban tidak pernah dikirim ke Telegram.
-  try { kirimNotifTelegram_('🩺 <b>' + _escHtml_(String(row[1] || '').trim()) + '</b> mengisi form kesehatan. Perlu ditinjau di panel.'); } catch (e) { Logger.log('Notif Telegram gagal: ' + e); }
+  try { kirimNotifTelegram_('🩺 <b>' + _escHtml_(String(row[1] || '').trim()) + '</b> mengisi form kesehatan. Perlu ditinjau di panel.', { memberId: row[0] }); } catch (e) { Logger.log('Notif Telegram gagal: ' + e); }
   return _bumpAfter_(id, { status: 'success' });
 }
 

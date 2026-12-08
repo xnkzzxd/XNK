@@ -30,7 +30,7 @@ test('on: Telegram dan satu email, subjek tanpa nomor, tautan wa.me jadi tombol,
   assert.equal(env.mails.length, 1);
   const m = env.mails[0];
   assert.equal(m.to, 'coach@gym.test, kedua@gym.test');
-  assert.equal(m.subject, 'XNK: 🗑️ JADWAL DIHAPUS');
+  assert.match(m.subject, /: 🗑️ JADWAL DIHAPUS$/);   // nama depan = nama usaha (XNK / coach hub)
   assert.match(m.htmlBody, /<strong>JADWAL DIHAPUS<\/strong>/);
   assert.match(m.htmlBody, /Ani &amp; Co/);
   assert.ok(!/6281234567890(?!\?)/.test(m.htmlBody.replace(/href="[^"]*"/g, '')), 'nomor hanya boleh di href');
@@ -54,4 +54,54 @@ test('opts.email === false: tidak dobel untuk pemberitahuan yang sudah punya ema
 test('tautan bukan https dibuang, HTML liar tidak lolos', () => {
   const r = require('node:vm').runInContext('_notifEmailFromAlert_', mk('on').context)("<script>x</script> <a href='javascript:alert(1)'>klik</a>");
   assert.ok(!/<script|javascript:/i.test(r.html));
+});
+
+// ── email per coach ──
+const coaches = env => {
+  env.ss.seed('Coaches', [
+    ['ID', 'Nama Coach', 'No WA', 'Spesialisasi', 'Foto URL', 'Bio', 'Pengalaman', 'Status Aktif', 'Headline', 'Sertifikasi', 'Prestasi', 'Lokasi', 'Instagram', 'Foto File ID', 'Bagi Hasil Tipe', 'Bagi Hasil Nilai'],
+    ['C-1', 'Rizky', '6281112223334', '', '', '', '', true, '', '', '', '', '', '', 'persen', 50],
+    ['C-2', 'Dewi', '6281112229999', '', '', '', '', true, '', '', '', '', '', '', 'persen', 40],
+  ]);
+  const md = env.sheet('MemberData');
+  md.rows.find(r => r[0] === 'PT-A')[10] = 'C-1';
+  md.rows.find(r => r[0] === 'PT-B')[10] = 'C-2';
+};
+
+test('setCoachEmail: pemilik saja, validasi, hapus; terbaca di getCoachesAdmin pemilik', () => {
+  const env = mk(null); coaches(env);
+  const owner = env.adminToken();
+  assert.equal(env.call('setCoachEmail', owner, 'C-1', 'rizky@gym.test').email, 'rizky@gym.test');
+  assert.throws(() => env.call('setCoachEmail', owner, 'C-1', 'bukan-email'), /tidak valid/);
+  assert.throws(() => env.call('setCoachEmail', owner, 'C-9', 'a@b.co'), /tidak ditemukan/);
+  const list = env.call('getCoachesAdmin', owner).coaches;
+  assert.equal(list.find(c => c.id === 'C-1').notifEmail, 'rizky@gym.test');
+  assert.equal(env.call('setCoachEmail', owner, 'C-1', '').email, '');
+  assert.equal(env.call('getCoachesAdmin', owner).coaches.find(c => c.id === 'C-1').notifEmail, '');
+});
+
+test('email coach: hanya untuk klien coach itu; pemilik tetap menerima; tanpa dobel; mati bila alamat kosong', () => {
+  const env = mk('on'); coaches(env);
+  env.props.NOTIF_EMAIL = 'owner@gym.test';
+  env.call('setCoachEmail', env.adminToken(), 'C-1', 'rizky@gym.test');
+  env.callRaw('kirimNotifTelegram_', MSG, { memberId: 'PT-A' });
+  assert.equal(env.mails.length, 1);
+  assert.equal(env.mails[0].to, 'owner@gym.test, rizky@gym.test');
+  env.callRaw('kirimNotifTelegram_', MSG, { memberId: 'PT-B' });   // coach lain tanpa email
+  assert.equal(env.mails[1].to, 'owner@gym.test');
+  env.callRaw('kirimNotifTelegram_', MSG);                         // tanpa klien
+  assert.equal(env.mails[2].to, 'owner@gym.test');
+});
+
+test('email coach: tetap terkirim ke coach walau saklar pemilik mati; email:false hanya melewati pemilik', () => {
+  const env = mk(null); coaches(env);
+  env.call('setCoachEmail', env.adminToken(), 'C-1', 'rizky@gym.test');
+  env.callRaw('kirimNotifTelegram_', MSG, { memberId: 'PT-A' });
+  assert.equal(env.mails.length, 1);
+  assert.equal(env.mails[0].to, 'rizky@gym.test');
+  const env2 = mk('on'); coaches(env2);
+  env2.call('setCoachEmail', env2.adminToken(), 'C-1', 'rizky@gym.test');
+  env2.callRaw('kirimNotifTelegram_', MSG, { email: false, memberId: 'PT-A' });
+  assert.equal(env2.mails.length, 1);
+  assert.equal(env2.mails[0].to, 'rizky@gym.test');
 });
