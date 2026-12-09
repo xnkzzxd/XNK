@@ -1,6 +1,7 @@
 # Phase V status (newest first)
 
-## 2026-12-09 · T-3101 accounts
+## 2026-12-09 · T-3101 accounts, T-3125b ticked
+- T-3125b ticked after checking `xnk-prod`: 6 objects in `xnk-public`, `xnk-private` empty (no photos or proofs in the data). Move armed for Sun 13 Dec 23:00 WIB (`XNK_CUTOVER`, step `pause`), cron `xnk-cutover` and `xnk-tick` active, engine v8, Resend verified for the domain. T-3127 stays open: phone testing and the pixel diff with real data are not recorded.
 - Owner confirmed the accounts are done (Supabase `xnk-test` and `xnk-prod`, Cloudflare, Resend with its key on `xnk-prod`). T-3101 ticked.
 
 ## 2026-12-09 · T-3133 automatic move night
