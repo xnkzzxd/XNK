@@ -1,6 +1,8 @@
 # Phase V status (newest first)
 
 ## 2026-12-09 · T-3101 accounts, T-3125b ticked
+- 2026-12-09 read-only check of the live Sheet against the copy on `xnk-prod` (Sheets API, read-only token for `xnkgymos@gmail.com`; tab names, headers and row counts, no cell contents, no review text): 40 tabs on both sides, none missing, headers identical on all 40. 28 tabs have the same row count; 12 have more rows live than in the copy (WorkoutLog, FoodLog, Tasks, ReminderLog, PushOutbox, Schedules, Logs, WorkoutSessions, Idem, Progress, SessionRatings, CoachTimeOff), all rows added since the copy, none fewer. Sunday's fresh import brings them. Not covered: cell contents (the import's own checksum did that), the pixel diff on real data (needs the owner's login).
+- The old Google Form reviews sheet ("Evaluasi & Testimoni Sesi Personal Training (Responses)", tab `Form Responses 1`) is readable: header + 21 reviews. Not confirmed against `EVAL_SHEET_ID` (Script Properties are not readable here). After the move: check that `_xnk_ext:<id>` exists with 21 rows plus the header.
 - T-3125b ticked after checking `xnk-prod`: 6 objects in `xnk-public`, `xnk-private` empty (no photos or proofs in the data). Move armed for Sun 13 Dec 23:00 WIB (`XNK_CUTOVER`, step `pause`), cron `xnk-cutover` and `xnk-tick` active, engine v8, Resend verified for the domain. T-3127 stays open: phone testing and the pixel diff with real data are not recorded.
 - Owner confirmed the accounts are done (Supabase `xnk-test` and `xnk-prod`, Cloudflare, Resend with its key on `xnk-prod`). T-3101 ticked.
 
