@@ -7,11 +7,36 @@
     if (!el) return;
     if (!window.isReadonly) { el.classList.add('hide'); el.innerHTML = ''; return; }
     const admin = mode === 'admin';
-    const txt = admin
+    const txt = ro.move
+      ? 'Sedang pindah ke sistem baru. Semua data aman dan bisa dilihat, tetapi belum bisa diubah sampai pindah selesai.'
+      : admin
       ? 'Langganan aplikasi perlu diperpanjang. Semua data aman dan tetap bisa dilihat, tetapi belum bisa diubah.'
       : 'Untuk sementara data hanya bisa dilihat. Booking dan catatan baru belum bisa disimpan.';
     const note = admin && ro.note ? '<span class="ro-note">' + h(ro.note) + '</span>' : '';
     el.innerHTML = '<span class="ro-ic" aria-hidden="true">' + icon('lock') + '</span><div class="ro-tx"><b>Mode baca saja</b><span>' + h(txt) + '</span>' + note + '</div>';
+    el.classList.remove('hide');
+    paintIcons();
+  };
+  // T-3133: pemberitahuan malam pindah (server: _movePauseInfo_ di bootstrap). Pita tenang yang sama dengan baca saja.
+  // Jam ditulis dalam WIB dari waktu server; alamat baru hanya bila server mengirimnya.
+  window.setMovePause = function (p, mode) {
+    const el = document.getElementById('mv-band');
+    if (!el) return;
+    if (!p || !p.at || p.frozen) { el.classList.add('hide'); el.innerHTML = ''; return; }   // saat beku, pita baca saja yang tampil
+    const tz = { timeZone: 'Asia/Jakarta' };
+    const at = new Date(p.at), until = new Date(p.until);
+    const day = at.toLocaleDateString('id-ID', Object.assign({ weekday: 'long', day: 'numeric', month: 'short' }, tz));
+    const hm = function (d) { return d.toLocaleTimeString('id-ID', Object.assign({ hour: '2-digit', minute: '2-digit', hour12: false }, tz)).replace(':', '.'); };
+    const when = day + ', ' + hm(at) + '–' + hm(until) + ' WIB';
+    const host = String(p.to || '').replace(/^https:\/\//, '').replace(/\/$/, '');
+    const admin = mode === 'admin';
+    const title = admin ? 'Pindah ke sistem baru' : 'Aplikasi pindah ke alamat baru';
+    const body = admin
+      ? 'Sistem berhenti sebentar untuk pindah. Klien melihat pemberitahuan ini sejak dua hari sebelumnya.'
+      : 'Aplikasi berhenti sebentar.' + (host ? ' Setelah itu buka <b>' + h(host) + '</b>. Login dan data ikut pindah.' : ' Login dan data ikut pindah.');
+    el.innerHTML = '<div class="mv-card"><span class="mv-ic" aria-hidden="true">' + icon('clock') + '</span><div class="mv-tx">' +
+      '<span class="mv-k">Penting</span><b class="mv-t">' + h(title) + '</b><span class="mv-w">' + h(when) + '</span>' +
+      '<span class="mv-b">' + body + '</span></div></div>';
     el.classList.remove('hide');
     paintIcons();
   };

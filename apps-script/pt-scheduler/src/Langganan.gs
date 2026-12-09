@@ -12,6 +12,7 @@ var READONLY_MSG = 'Mode baca saja: data bisa dilihat, tetapi belum bisa diubah 
 
 /** true bila baca saja menyala. Hanya spreadsheet hub (HUB_SECRET terpasang). */
 function _readonlyOn_() {
+  if (_moveFrozen_()) return true;   // T-3133: malam pindah (Pindah.gs), juga di produksi
   var props = PropertiesService.getScriptProperties();
   if (props.getProperty('XNK_READONLY') !== 'true') return false;
   return String(props.getProperty('HUB_SECRET') || '').length >= 32;
@@ -27,6 +28,7 @@ function _hubLeft_() {
 /** Untuk getAdminBootstrap: null bila mati, {on, note} bila menyala. */
 function _readonlyInfo_() {
   if (!_readonlyOn_()) return null;
+  if (_moveFrozen_()) return { on: true, note: '', move: true };
   return { on: true, note: String(PropertiesService.getScriptProperties().getProperty('XNK_READONLY_NOTE') || '') };
 }
 

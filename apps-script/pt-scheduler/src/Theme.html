@@ -3049,6 +3049,25 @@ html.desk .cn-wrap { max-width: none; }
 .ro-band b { font-weight: 700; }
 .ro-band span { color: var(--fg-2); overflow-wrap: anywhere; }
 .ro-band .ro-note { color: var(--fg-muted); }
+/* T-3133: pemberitahuan malam pindah, kartu terbalik yang mencolok. Di ponsel duduk di pita hitam atas (tidak memotongnya). */
+#mv-band { display: block; padding: 0; border: 0; border-radius: 0; background: none; }
+#mv-band.hide { display: none; }
+#mv-band .mv-card { display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: 16px; background: var(--fg); color: var(--bg); box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+#mv-band .mv-ic { flex: none; width: 44px; height: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: var(--bg); color: var(--fg); }
+#mv-band .mv-ic svg { width: 22px; height: 22px; }
+#mv-band .mv-card span, #mv-band .mv-card b { color: inherit; }
+#mv-band .mv-tx { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+#mv-band .mv-k { font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+#mv-band .mv-t { font-size: 1.1rem; font-weight: 800; line-height: 1.25; }
+#mv-band .mv-w { font-size: var(--fs-md, 1rem); font-weight: 800; line-height: 1.3; }
+#mv-band .mv-b { font-size: var(--fs-sm, .9rem); line-height: 1.45; opacity: .85; overflow-wrap: anywhere; }
+#mv-band .mv-b b { font-weight: 800; opacity: 1; }
+@media (max-width: 767px) {
+  #mv-band { margin: -4px calc(-1 * max(var(--page-pad), var(--sa-r))) 0 calc(-1 * max(var(--page-pad), var(--sa-l))); padding: 6px max(var(--page-pad), var(--sa-r)) 16px max(var(--page-pad), var(--sa-l)); background: var(--band); }
+  #mv-band .mv-card { background: var(--on-band); color: var(--band); box-shadow: none; }
+  #mv-band .mv-ic { background: var(--band); color: var(--on-band); }
+}
+@media (min-width: 768px) { #mv-band { margin: 0 0 16px; } }
 /* ═══ Antrean simpan (2026-11-20): lencana #sync-badge di bilah atas. Tenang: abu-abu; merah hanya bila ada yang ditolak. ═══ */
 .sync-chip { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 12px; border: 0; border-radius: 999px;
   background: color-mix(in srgb, currentColor 12%, transparent); color: inherit; font: inherit; font-size: var(--fs-sm, 0.875rem); font-weight: 600; white-space: nowrap; cursor: pointer; }
