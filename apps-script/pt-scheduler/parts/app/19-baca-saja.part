@@ -32,9 +32,11 @@
     const admin = mode === 'admin';
     const title = admin ? 'Pindah ke sistem baru' : 'Aplikasi pindah ke alamat baru';
     const body = admin
-      ? when + ' sistem berhenti sebentar untuk pindah. Klien melihat pemberitahuan ini sejak dua hari sebelumnya.'
-      : when + ' aplikasi berhenti sebentar.' + (host ? ' Setelah itu buka ' + host + '; login dan data ikut pindah.' : ' Login dan data ikut pindah.');
-    el.innerHTML = '<span class="ro-ic" aria-hidden="true">' + icon('clock') + '</span><div class="ro-tx"><b>' + h(title) + '</b><span>' + h(body) + '</span></div>';
+      ? 'Sistem berhenti sebentar untuk pindah. Klien melihat pemberitahuan ini sejak dua hari sebelumnya.'
+      : 'Aplikasi berhenti sebentar.' + (host ? ' Setelah itu buka <b>' + h(host) + '</b>. Login dan data ikut pindah.' : ' Login dan data ikut pindah.');
+    el.innerHTML = '<div class="mv-card"><span class="mv-ic" aria-hidden="true">' + icon('clock') + '</span><div class="mv-tx">' +
+      '<span class="mv-k">Penting</span><b class="mv-t">' + h(title) + '</b><span class="mv-w">' + h(when) + '</span>' +
+      '<span class="mv-b">' + body + '</span></div></div>';
     el.classList.remove('hide');
     paintIcons();
   };
