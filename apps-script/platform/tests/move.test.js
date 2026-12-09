@@ -336,3 +336,29 @@ test('copyFiles: a gone or failing file is counted, never stops the others', asy
   const r = await M.copyFiles(flaky, files, T);
   assert.deepEqual([r.copied, r.gone, r.failed, r.missing], [0, 1, 1, 1]);
 });
+
+// T-3133: the owner's old Google Form answers live in another spreadsheet (EVAL_SHEET_ID). The copy carries them as one
+// extra sheet, the new engine serves it back through openById, and the way back never adds it as a tab.
+test('other spreadsheet (old Google Form answers) is copied and read back through openById', async () => {
+  const { env, call } = oldSystem();
+  const id = require('vm').runInContext('EVAL_SHEET_ID', env.context);
+  const form = env.context.SpreadsheetApp.openById(id);
+  const D = require('vm').runInContext('Date', env.context);
+  form.seed('Form Responses 1', [['Timestamp', 'Email', 'Nama Lengkap', 'Paket', 'Motivasi', 'Keselamatan', 'Kepuasan', 'Komunikasi', 'Profesionalisme'],
+    [new D('2026-01-05T03:00:00Z'), '', 'Budi Form', 'Intensif', 5, 5, 4, 5, 5, '', '', '', '', '', 'Latihannya rapi.', 'Ya, boleh']]);
+  const oldText = await env.call('getPublicTestimonials');
+  assert.match(JSON.stringify(oldText), /Budi/, 'the old system reads the form');
+  const data = await M.pull(call);
+  const ext = '_xnk_ext:' + id;
+  assert.equal(data.counts[ext], 2);
+  const store = createMemoryStore();
+  await M.load(store, T, data);
+  assert.equal((await M.verify(store, T, data)).ok, true);
+  const eng = createEngine(GS, { store });
+  const r = await post(eng, 'getPublicTestimonials');
+  assert.equal(r.ok, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(r.data)), JSON.parse(JSON.stringify(oldText)), 'same testimonials on both systems');
+  const snap = await store.load(T);
+  const page = M.exportPage(snap, null);
+  assert.equal(page.sheets.some(s => s.name === ext), false, 'the way back never writes it as a tab');
+});

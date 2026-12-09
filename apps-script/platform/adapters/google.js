@@ -23,6 +23,7 @@
     if (v && typeof v === 'object' && Object.prototype.hasOwnProperty.call(v, '$d')) { const C = D || Date; return v.$d === null ? new C(NaN) : new C(v.$d); }
     return v;
   }
+  const EXT_PREFIX = '_xnk_ext:';
   const encodeRow = row => (row || []).map(encodeCell);
   const decodeRow = (row, D) => (row || []).map(v => decodeCell(v, D));
   // Like a sheet grid: every row as wide as the widest one (Postgres stores rows without trailing empty cells).
@@ -287,9 +288,17 @@
   function makeServices(snap) {
     const tz = snap.tz || 'Asia/Jakarta';
     const clock = snap.now || (() => Date.now());
-    const sheets = Object.keys(snap.sheets || {}).map(n => new Sheet(n, snap.sheets[n], tz, false));
+    // T-3133: a sheet named EXT_PREFIX + <spreadsheet id> is the first sheet of another spreadsheet the code opens with
+    // openById (today only the owner's old Google Form answers, EVAL_SHEET_ID). Read only; never listed in getSheets().
+    const names = Object.keys(snap.sheets || {});
+    const sheets = names.filter(n => n.indexOf(EXT_PREFIX) !== 0).map(n => new Sheet(n, snap.sheets[n], tz, false));
     if (snap.Date) sheets.forEach(sh => { sh.D = snap.Date; });
     const ss = new Spreadsheet(snap.tenant || 'TENANT', sheets); ss.tz = tz; ss.D = snap.Date;
+    const ext = {};
+    names.filter(n => n.indexOf(EXT_PREFIX) === 0).forEach(n => {
+      const id = n.slice(EXT_PREFIX.length), sh = new Sheet('Form Responses 1', snap.sheets[n], tz, false);
+      sh.D = snap.Date; ext[id] = new Spreadsheet(id, [sh]); ext[id].tz = tz; ext[id].D = snap.Date;
+    });
     const props = Object.assign({}, snap.props || {});
     const cache = Object.assign({}, snap.cache || {});
     const propsSet = {}, propsDel = {}, cacheSet = {}, cacheDel = {};
@@ -389,7 +398,7 @@
     const needing = () => Object.keys(need).length > 0;
 
     const services = {
-      SpreadsheetApp: { getActiveSpreadsheet: () => ss, openById: id => { if (id === ss.id) return ss; throw new Error('openById(' + id + ') belum tersedia di mesin baru.'); }, flush: () => {} },
+      SpreadsheetApp: { getActiveSpreadsheet: () => ss, openById: id => { if (id === ss.id) return ss; if (ext[id]) return ext[id]; throw new Error('openById(' + id + ') belum tersedia di mesin baru.'); }, flush: () => {} },
       PropertiesService: { getScriptProperties: () => scriptProps },
       CacheService: { getScriptCache: () => scriptCache },
       // One request runs at a time per coach for writes (engine.js holds a Postgres advisory lock), so the lock is a no-op.
@@ -475,5 +484,5 @@
     return { services, diff, ss };
   }
 
-  return { makeServices, makeLocalDate, encodeCell, decodeCell, encodeRow, decodeRow, padRows, trimRow, fnv, sha256, hmac, Sheet, Range, Spreadsheet };
+  return { EXT_PREFIX, makeServices, makeLocalDate, encodeCell, decodeCell, encodeRow, decodeRow, padRows, trimRow, fnv, sha256, hmac, Sheet, Range, Spreadsheet };
 });
