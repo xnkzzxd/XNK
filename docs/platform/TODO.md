@@ -37,7 +37,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
   - [x] Pause notice + freeze: Script Property `MOVE_PAUSE` set through `setMovePause(MOVE_SECRET, {at, min, to, freeze})` (src/Pindah.gs); band in panel and portal from 2 days before until the pause ends; `freeze` = the T-2251 read-only gate, also on production.
   - [x] Move-night state machine `adapters/cutover.js` + engine route `<tenant>/_cutover`, workflow `moved.yml` (branch `moved-switch`) + `pages.yml` switch, xnkbooking.my.id landing on the new engine (`landingExec`).
   - [ ] Deploy the engine, dry run on xnk-test, arm the real move, pg_cron job every minute.
-  - [ ] 40 read calls compared on both systems (T-3125b second half).
+  - [x] 40 read calls compared on both systems (T-3125b second half): one gap (old Google Form reviews), fixed by copying that spreadsheet too.
 - [x] **T-3134** Backups (built: nightly copy into `XNK Backup/<coach>/Malam` after the copy back, 8 kept, alerts, `setupMoveSource` restore path, [Restore.md](Restore.md); usage watch + grouped error emails in `adapters/usage.js`; the restore is rehearsed on `xnk-test` during T-3127; the Rp 750rb check has no monthly paid item to watch yet): nightly 02:00 WIB full copy to the owner's Drive (D47), the only backup on Free, with a restore rehearsed on the test project; daily usage watch with alerts at 70 % / 90 % of the Free limits (Design §8b) and the Rp 750rb alert for paid items (D29); grouped error alerts (D48).
 - [ ] **T-3135** Move `/demo` and `/app` to the new domain (D35, D36).
 

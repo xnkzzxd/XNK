@@ -142,7 +142,8 @@ function exportPage(snap, req, lim) {
     Object.keys(snap.props || {}).sort().forEach(k => { if (!PUSHBACK_SKIP.test(k)) props[k] = String(snap.props[k]); });
     return {
       at: new Date().toISOString(),
-      sheets: Object.keys(sheets).map(n => ({ name: n, rows: sheets[n].length, sum: checksum(sheets[n]) })),
+      // Copies of other spreadsheets (G.EXT_PREFIX, T-3133) stay here: the way back never adds them as tabs.
+      sheets: Object.keys(sheets).filter(n => n.indexOf(G.EXT_PREFIX) !== 0).map(n => ({ name: n, rows: sheets[n].length, sum: checksum(sheets[n]) })),
       props,
     };
   }

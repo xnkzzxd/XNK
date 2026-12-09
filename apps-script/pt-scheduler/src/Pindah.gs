@@ -46,6 +46,24 @@ function setupMoveSecret() {
  * @param {string} secret MOVE_SECRET spreadsheet ini
  * @param {?{sheet: string, from: number}} req
  */
+// T-3133: other spreadsheets the code reads (today only the owner's old Google Form answers, EVAL_SHEET_ID) travel as
+// one extra sheet named MOVE_EXT_PREFIX + id; the new engine serves it back through openById (adapters/google.js).
+var MOVE_EXT_PREFIX = '_xnk_ext:';
+function _moveExtIds_() { return (typeof EVAL_SHEET_ID === 'string' && EVAL_SHEET_ID) ? [EVAL_SHEET_ID] : []; }
+function _moveExtSheet_(name) {
+  var id = String(name).slice(MOVE_EXT_PREFIX.length);
+  if (_moveExtIds_().indexOf(id) < 0) return null;
+  try { return SpreadsheetApp.openById(id).getSheets()[0] || null; } catch (e) { return null; }
+}
+function _moveExtSheets_() {
+  var out = [];
+  _moveExtIds_().forEach(function(id) {
+    var sh = _moveExtSheet_(MOVE_EXT_PREFIX + id);
+    if (sh) out.push({ name: MOVE_EXT_PREFIX + id, rows: sh.getLastRow(), cols: sh.getLastColumn() });
+  });
+  return out;
+}
+
 function moveExport(secret, req) {
   _moveAuth_(secret);
   var src = PropertiesService.getScriptProperties().getProperty('MOVE_EXPORT_SRC');   // T-3134: pulihkan dari salinan
@@ -56,14 +74,14 @@ function moveExport(secret, req) {
     return {
       at: new Date().toISOString(),
       api: API_VERSION,
-      sheets: ss.getSheets().map(function(s) { return { name: s.getName(), rows: s.getLastRow(), cols: s.getLastColumn() }; }),
+      sheets: ss.getSheets().map(function(s) { return { name: s.getName(), rows: s.getLastRow(), cols: s.getLastColumn() }; }).concat(src ? [] : _moveExtSheets_()),
       props: props,
       triggers: ScriptApp.getProjectTriggers().map(function(t) { return t.getHandlerFunction(); }),
     };
   }
   var from = req.from == null ? 1 : Number(req.from);
   if (typeof req.sheet !== 'string' || !isFinite(from) || from < 1 || Math.floor(from) !== from) throw new Error('Permintaan tidak valid.');
-  var sh = ss.getSheetByName(req.sheet);
+  var sh = req.sheet.indexOf(MOVE_EXT_PREFIX) === 0 ? _moveExtSheet_(req.sheet) : ss.getSheetByName(req.sheet);
   if (!sh) throw new Error('Sheet tidak ditemukan.');
   var last = sh.getLastRow(), cols = sh.getLastColumn();
   if (from > last || cols < 1) return { rows: [], cols: cols, last: last, next: 0 };
