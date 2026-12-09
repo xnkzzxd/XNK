@@ -1,5 +1,10 @@
 # Phase V status (newest first)
 
+## 2026-12-09 · T-3133 automatic move night
+- `adapters/cutover.js` + engine route `<tenant>/_cutover` run the owner's move night by themselves (D111): old system read-only → live copy → files → checks → XNK_LIVE → redirect → one email. A failure before "live" switches the old system back on. pg_cron calls it every minute; nothing runs before the set time.
+- Redirect switch without pushing to the protected `main`: `moved.yml` creates branch `moved-switch`, `pages.yml` builds with `moved.json` forced on while it exists (way back: delete the branch, re-run Pages). The xnkbooking.my.id landing points at the new engine when on (`landingExec`).
+- Tests: `platform/tests/cutover.test.js`, `pt-scheduler/tests/build-site.test.js`.
+
 ## 2026-12-06 · xnkcoach.id front page = XNK Coach landing
 - 2026-12-07 T-3131 redirects built (switch off): `apps-script/platform/moved.json` {"on": true} turns xnk.my.id (/, /next/, /legacy/) and the portal folder into redirect pages to xnkcoach.id/xnk/ and /xnk/klien/, carrying login + unsent saves in the URL fragment; old service workers remove themselves. New: client portal at xnkcoach.id/xnk/klien/.
 - 2026-12-07 T-3125b files: `moveFiles` (Pindah.gs, MOVE_SECRET) + engine route `<tenant>/_files` copy every referenced Drive file (progress photos, proofs, coach and client photos) into Storage under the same id; skips files already there, 90 s per call. To run on xnk-prod after merge + engine deploy and an Apps Script deploy.

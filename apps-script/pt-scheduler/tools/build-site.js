@@ -44,7 +44,10 @@ function legacyWrapper() {
 const MOVED_FILE = path.join(ROOT, 'apps-script', 'platform', 'moved.json');
 function movedConfig(opts) {
   if (opts && opts.moved !== undefined) return opts.moved || null;
-  try { const j = JSON.parse(fs.readFileSync(MOVED_FILE, 'utf8')); return j && j.on === true ? j : null; } catch (e) { return null; }
+  // T-3133: on move night the workflow "Move night switch" makes branch moved-switch, and pages.yml then sets
+  // XNK_MOVED_ON=true (main is protected, so the night does not depend on pushing to it); same config, forced on.
+  const force = (opts && opts.env ? opts.env : process.env).XNK_MOVED_ON === 'true';
+  try { const j = JSON.parse(fs.readFileSync(MOVED_FILE, 'utf8')); return j && (j.on === true || force) ? Object.assign({}, j, { on: true }) : null; } catch (e) { return null; }
 }
 function applyMoved(out, mv) {
   const page = to => redirectPage({ to });
@@ -76,7 +79,9 @@ function buildSite(opts) {
   // with their own workflow. manifest.json lists every file and its sha256, so a puller can tell what changed and verify it.
   const mv = movedConfig(opts);
   for (const [dir, site] of [['client', 'client'], ['landing-pub', 'landing']]) {
-    const files = build({ site, exec: opts.exec });
+    // T-3133: after the move the landing (xnkbooking.my.id) stays and talks to the new engine (owner, 2026-12-07).
+    const ex = mv && site === 'landing' && /^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9\/_-]+$/.test(String(mv.landingExec || '')) ? mv.landingExec : opts.exec;
+    const files = build({ site, exec: ex });
     if (mv && site === 'client') { files['index.html'] = redirectPage({ to: mv.client }); files['sw-app.js'] = killWorker(); }
     write(path.join(out, dir), files);
     const list = {};

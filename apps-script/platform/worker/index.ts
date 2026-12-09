@@ -24,6 +24,7 @@
 // old project's nightly runPushBack; MOVE_SECRET guard, live coaches only.
 // Files (T-3125b): POST .../xnk-engine/<tenant>/_files (cron secret) copies the Drive files the data refers to into
 // Storage under the same ids (moveFiles in src/Pindah.gs); repeat while it answers {"done": false}.
+// Move night (T-3133): POST .../xnk-engine/<tenant>/_cutover (cron secret) runs adapters/cutover.js step by step.
 // Tenants named demo* are seeded with the demo sample data on first use (never where Vault holds xnk_no_demo, i.e.
 // production, T-3132); any other tenant must be copied in first. GET .../xnk-engine/_ping is the daily keep-awake.
 // Usage watch (T-3134): every call is counted (adapters/usage.js); the cron tick checks the Free limits once a day and
@@ -163,15 +164,19 @@ async function importRoute(req: Request, tenant: string) {
   if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
   let opts: { replace?: boolean; live?: boolean; restart?: boolean } = {};
   try { opts = JSON.parse((await req.text()) || '{}'); } catch { opts = {}; }
+  return json(await runImport(tenant, opts));
+}
+// deno-lint-ignore no-explicit-any
+async function runImport(tenant: string, opts: { replace?: boolean; live?: boolean; restart?: boolean }): Promise<any> {
   try {
     const cfg = (await vaultMany(['xnk_move_' + tenant]))['xnk_move_' + tenant];
-    if (!cfg) return json({ ok: false, error: 'Belum ada xnk_move_' + tenant + ' di Vault.' });
+    if (!cfg) return ({ ok: false, error: 'Belum ada xnk_move_' + tenant + ' di Vault.' });
     const { exec, secret } = JSON.parse(cfg);
-    if (!/^https:\/\/script\.google\.com\//.test(String(exec)) || String(secret).length < 32) return json({ ok: false, error: 'Isi Vault tidak valid.' });
+    if (!/^https:\/\/script\.google\.com\//.test(String(exec)) || String(secret).length < 32) return ({ ok: false, error: 'Isi Vault tidak valid.' });
     const live = await sql`select value from props where tenant_id = ${tenant} and key = 'XNK_LIVE'`;
-    if (live.length && String(live[0].value) === 'true') return json({ ok: false, error: 'Coach ini sudah pindah; salinan tidak boleh ditimpa.' });
+    if (live.length && String(live[0].value) === 'true') return ({ ok: false, error: 'Coach ini sudah pindah; salinan tidak boleh ditimpa.' });
     const had = await sql`select 1 from tenant_state where tenant_id = ${tenant}`;
-    if (had.length && opts.replace !== true) return json({ ok: false, error: 'Coach sudah ada; kirim {"replace": true} untuk menimpa salinan.' });
+    if (had.length && opts.replace !== true) return ({ ok: false, error: 'Coach sudah ada; kirim {"replace": true} untuk menimpa salinan.' });
     let calls = 0;
     const call = async (r: unknown) => {
       calls++;
@@ -195,7 +200,7 @@ async function importRoute(req: Request, tenant: string) {
     try {
       data = await W.move.pull(staged, { fit: opts.live !== true });   // rehearsal: rows added meanwhile wait for the next copy
     } catch (e) {
-      if ((e as W)?.later) return json({ ok: true, done: false, staged: staged.staged(), calls });
+      if ((e as W)?.later) return ({ ok: true, done: false, staged: staged.staged(), calls });
       await sql`delete from move_stage where tenant_id = ${tenant}`;
       throw e;
     }
@@ -210,11 +215,11 @@ async function importRoute(req: Request, tenant: string) {
     const rows = Object.values(data.counts as Record<string, number>).reduce((a, b) => a + b, 0);
     const res = { ok: v.ok, done: true, sheets: data.order.length, rows, calls, pullMs: Math.round(t1 - t0), loadMs: Math.round(performance.now() - t1), verify: v };
     console.log('xnk-import', tenant, JSON.stringify({ ok: v.ok, sheets: res.sheets, rows, calls }));
-    return json(res);
+    return (res);
   } catch (e) {
     console.error('xnk-import', tenant, String((e as Error)?.message ?? e));
     failed('import', tenant);
-    return json({ ok: false, error: String((e as Error)?.message ?? e).slice(0, 200) });
+    return ({ ok: false, error: String((e as Error)?.message ?? e).slice(0, 200) });
   }
 }
 
@@ -224,13 +229,17 @@ async function importRoute(req: Request, tenant: string) {
 // for at most 90 s and answers {done: false} when more is left: call again. Answers counts only.
 async function filesRoute(req: Request, tenant: string) {
   if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
+  return json(await runFiles(tenant));
+}
+// deno-lint-ignore no-explicit-any
+async function runFiles(tenant: string): Promise<any> {
   try {
     const cfg = (await vaultMany(['xnk_move_' + tenant]))['xnk_move_' + tenant];
-    if (!cfg) return json({ ok: false, error: 'Belum ada xnk_move_' + tenant + ' di Vault.' });
+    if (!cfg) return ({ ok: false, error: 'Belum ada xnk_move_' + tenant + ' di Vault.' });
     const { exec, secret } = JSON.parse(cfg);
-    if (!/^https:\/\/script\.google\.com\//.test(String(exec)) || String(secret).length < 32) return json({ ok: false, error: 'Isi Vault tidak valid.' });
+    if (!/^https:\/\/script\.google\.com\//.test(String(exec)) || String(secret).length < 32) return ({ ok: false, error: 'Isi Vault tidak valid.' });
     const had = await sql`select 1 from tenant_state where tenant_id = ${tenant}`;
-    if (!had.length) return json({ ok: false, error: 'Salin data coach dulu (_import).' });
+    if (!had.length) return ({ ok: false, error: 'Salin data coach dulu (_import).' });
     let calls = 0;
     const call = async (r: unknown) => {
       calls++;
@@ -243,12 +252,87 @@ async function filesRoute(req: Request, tenant: string) {
     const r = await W.move.copyFiles(call, filesStore, tenant, { until: Date.now() + 90000 });
     const res = { ok: r.failed === 0, ...r, calls, ms: Math.round(performance.now() - t0) };
     console.log('xnk-files', tenant, JSON.stringify({ listed: r.listed, had: r.had, copied: r.copied, gone: r.gone, big: r.big, failed: r.failed, done: r.done }));
-    return json(res);
+    return (res);
   } catch (e) {
     console.error('xnk-files', tenant, String((e as Error)?.message ?? e));
     failed('files', tenant);
+    return ({ ok: false, error: String((e as Error)?.message ?? e).slice(0, 200) });
+  }
+}
+
+// Move night (T-3133): POST .../xnk-engine/<tenant>/_cutover with the cron secret. Body {"at": ISO, "to": new client
+// address, "start": true} arms a move (state in props XNK_CUTOVER) and starts the notice band on the old system; any
+// later call (pg_cron every minute) runs the next steps of adapters/cutover.js that fit in 100 s: old system read-only
+// (setMovePause freeze), live copy, files, checks, XNK_LIVE, redirect (GitHub dispatch, Vault xnk_gh_dispatch =
+// {"token": "...", "repo": "owner/name"}; without it the step is skipped and moved.json is flipped by hand). A failure
+// before "live" switches the old system back on. The owner gets one email on failure or when done.
+async function cutoverRoute(req: Request, tenant: string) {
+  if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
+  let body: { at?: string; to?: string; min?: number; start?: boolean } = {};
+  try { body = JSON.parse((await req.text()) || '{}'); } catch { body = {}; }
+  try {
+    const cfg = await vaultMany(['xnk_move_' + tenant, 'xnk_gh_dispatch']);
+    const mv = cfg['xnk_move_' + tenant] ? JSON.parse(cfg['xnk_move_' + tenant]) : null;
+    if (!mv || !/^https:\/\/script\.google\.com\//.test(String(mv.exec)) || String(mv.secret).length < 32) return json({ ok: false, error: 'Isi Vault xnk_move_' + tenant + ' tidak valid.' });
+    const KEY = 'XNK_CUTOVER';
+    const row = await sql`select value from props where tenant_id = ${tenant} and key = ${KEY}`;
+    // deno-lint-ignore no-explicit-any
+    let state: any = row.length ? JSON.parse(String(row[0].value)) : null;
+    const save = (st: unknown) => sql`insert into props (tenant_id, key, value) values (${tenant}, ${KEY}, ${JSON.stringify(st)}) on conflict (tenant_id, key) do update set value = excluded.value`;
+    if (body.start === true) {
+      if (state && !state.done && !state.error && state.step !== 'pause') return json({ ok: false, error: 'Pindah sedang berjalan.', state });
+      const at = new Date(String(body.at || ''));
+      if (isNaN(at.getTime())) return json({ ok: false, error: 'Waktu tidak valid.' });
+      state = Object.assign(W.cutover.fresh(at.toISOString()), { to: String(body.to || ''), min: Number(body.min) || 30 });
+      await callOld(mv, 'setMovePause', { at: state.at, min: state.min, to: state.to, freeze: false });   // notice band, not frozen
+      await save(state);
+      return json({ ok: true, state });
+    }
+    if (!state) return json({ ok: true, idle: true });
+    const gh = cfg.xnk_gh_dispatch ? JSON.parse(cfg.xnk_gh_dispatch) : null;
+    const deps = {
+      now: () => Date.now(),
+      until: Date.now() + 100000,
+      pause: (on: boolean) => callOld(mv, 'setMovePause', { at: state.at, min: state.min, to: state.to, freeze: on }),
+      importStep: () => runImport(tenant, { replace: true, live: true }),
+      filesStep: () => runFiles(tenant),
+      check: async () => {
+        const n = await sql`select count(*)::int as n from sheet_rows where tenant_id = ${tenant} and sheet = 'MemberData'`;
+        const r = JSON.parse((await engine.handle(tenant, JSON.stringify({ fn: 'getServerInfo', args: [] }))).text);
+        const ok = n[0].n > 1 && r && r.ok === true;
+        return { ok, why: ok ? '' : 'MemberData ' + n[0].n + ' baris, server ' + (r && r.ok), info: { clients: n[0].n - 1 } };
+      },
+      // Through the store (not raw SQL), so its memory copy and version stay in step.
+      setLive: () => store.commit(tenant, { sheets: {}, props: { set: { XNK_LIVE: 'true' }, del: ['XNK_REHEARSAL'] }, cache: { set: {}, del: [] }, files: { put: [], trash: [], share: [] } }, null),
+      redirect: async () => {
+        if (!gh || !gh.token || !/^[\w.-]+\/[\w.-]+$/.test(String(gh.repo || ''))) return { skipped: true };
+        const res = await fetch('https://api.github.com/repos/' + gh.repo + '/dispatches', {
+          method: 'POST',
+          headers: { authorization: 'Bearer ' + gh.token, accept: 'application/vnd.github+json', 'user-agent': 'xnk-engine', 'content-type': 'application/json' },
+          body: JSON.stringify({ event_type: 'xnk-moved', client_payload: { tenant } }),
+        });
+        return res.status === 204 ? { ok: true } : { ok: false, error: 'GitHub ' + res.status };
+      },
+      mail: async (m: { subject: string; text: string }) => { if (alertMail && ownerMail) await alertMail({ to: ownerMail, subject: m.subject, text: m.text }); },
+    };
+    // Saved after the run: the live copy replaces the tenant's props (XNK_CUTOVER too), so the state is written back here.
+    const before = JSON.stringify(state);
+    state = await W.cutover.run(state, deps);
+    await save(state);
+    console.log('xnk-cutover', tenant, JSON.stringify({ step: state.step, done: state.done, error: state.error }));
+    return json({ ok: !state.error, state });
+  } catch (e) {
+    console.error('xnk-cutover', tenant, String((e as Error)?.message ?? e));
+    failed('cutover', tenant);
     return json({ ok: false, error: String((e as Error)?.message ?? e).slice(0, 200) });
   }
+}
+// One call to the coach's old Apps Script (doPost), guarded by its MOVE_SECRET.
+async function callOld(mv: { exec: string; secret: string }, fn: string, req: unknown) {
+  const res = await fetch(mv.exec, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ fn, args: [mv.secret, req] }) });
+  const out = await res.json();
+  if (!out || out.ok !== true) throw new Error(fn + ': ' + String(out && out.error || res.status));
+  return out.data;
 }
 
 // Way back (T-3126): the coach's old Apps Script project pulls the store every night into its own Sheet
@@ -300,6 +384,7 @@ Deno.serve(async (req) => {
   if (parts[i + 2] === '_import') return importRoute(req, tenant);
   if (parts[i + 2] === '_export') return exportRoute(req, tenant);
   if (parts[i + 2] === '_files') return filesRoute(req, tenant);
+  if (parts[i + 2] === '_cutover') return cutoverRoute(req, tenant);
   try {
     await ensureSeed(tenant);
     const body = await req.text();
