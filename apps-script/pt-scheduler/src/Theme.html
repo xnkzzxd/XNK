@@ -3049,6 +3049,11 @@ html.desk .cn-wrap { max-width: none; }
 .ro-band b { font-weight: 700; }
 .ro-band span { color: var(--fg-2); overflow-wrap: anywhere; }
 .ro-band .ro-note { color: var(--fg-muted); }
+/* T-3133: pemberitahuan malam pindah. Di ponsel menyambung pita hitam bagian atas (tidak memotongnya). */
+@media (max-width: 767px) {
+  #mv-band { margin: -4px calc(-1 * max(var(--page-pad), var(--sa-r))) 0 calc(-1 * max(var(--page-pad), var(--sa-l))); padding: 8px max(var(--page-pad), var(--sa-r)) 14px max(var(--page-pad), var(--sa-l)); border: 0; border-radius: 0; background: var(--band); color: var(--on-band); }
+  #mv-band span, #mv-band .ro-ic { color: var(--on-band-muted); }
+}
 /* ═══ Antrean simpan (2026-11-20): lencana #sync-badge di bilah atas. Tenang: abu-abu; merah hanya bila ada yang ditolak. ═══ */
 .sync-chip { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 12px; border: 0; border-radius: 999px;
   background: color-mix(in srgb, currentColor 12%, transparent); color: inherit; font: inherit; font-size: var(--fs-sm, 0.875rem); font-weight: 600; white-space: nowrap; cursor: pointer; }

@@ -1,5 +1,7 @@
 # Phase V status (newest first)
 
+- 2026-12-09 T-3133 pause notice: `setMovePause(MOVE_SECRET, {at, min, to, freeze})` stores `MOVE_PAUSE`; `getAdminBootstrap` / `getPortalBootstrap` carry `pause` from 2 days before `at` until `at + min`; the band `#mv-band` joins the black top band on phones; `freeze: true` makes the old system read-only (same gate as T-2251, also without HUB_SECRET) and only the move-night script switches it.
+
 ## 2026-12-06 · xnkcoach.id front page = XNK Coach landing
 - 2026-12-07 T-3131 redirects built (switch off): `apps-script/platform/moved.json` {"on": true} turns xnk.my.id (/, /next/, /legacy/) and the portal folder into redirect pages to xnkcoach.id/xnk/ and /xnk/klien/, carrying login + unsent saves in the URL fragment; old service workers remove themselves. New: client portal at xnkcoach.id/xnk/klien/.
 - 2026-12-07 T-3125b files: `moveFiles` (Pindah.gs, MOVE_SECRET) + engine route `<tenant>/_files` copy every referenced Drive file (progress photos, proofs, coach and client photos) into Storage under the same id; skips files already there, 90 s per call. To run on xnk-prod after merge + engine deploy and an Apps Script deploy.

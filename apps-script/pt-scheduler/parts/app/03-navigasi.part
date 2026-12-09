@@ -563,6 +563,7 @@
       if (r[3]) window.priceListData = r[3];
       if (r[4]) Object.assign(DAY_HOURS, r[4]);
       if (b) window.setReadonly(b.readonly, 'admin');   // T-2251
+      if (b && window.setMovePause) window.setMovePause(b.pause, 'admin');   // T-3133
       if (b && b.me) window.setAdminMe(b.me);           // Fase AE
       if (b && 'plan' in b && window.setAdminPlan) window.setAdminPlan(b.plan);   // Fase AF
       if (b && Array.isArray(b.holds) && !window.wqStale(snap)) window.holds = b.holds;   // Fase AD1
@@ -660,6 +661,7 @@
       if (!lost) window.setStaleAt(0);
       applyPortalBootstrap(b, snap);
       if (b.profile || b.openSlots) window.setReadonly(b.readonly ? { on: true } : null, 'portal');   // T-2251 (jawaban gagal = biarkan)
+      if ((b.profile || b.openSlots) && window.setMovePause) window.setMovePause(b.pause, 'portal');   // T-3133
       if (token && haveMore && !b.authLost) { if (!moreUpToDate(b)) window.refreshPortalMore(true); else window.wlFlush(); }
       if (Array.isArray(b.coaches)) window.coaches = b.coaches;
       if (Array.isArray(b.priceList)) window.priceListData = b.priceList;

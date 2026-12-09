@@ -374,3 +374,62 @@ function moveFiles(secret, req) {
     b64: Utilities.base64Encode(bytes),
   };
 }
+
+// ═══ Jeda pindah (T-3133): pemberitahuan + baca saja selama malam pindah ═══
+// Script Property MOVE_PAUSE = {"at": ISO mulai jeda, "min": lama jeda (menit), "to": alamat baru klien, "freeze": bool}.
+// Pita muncul di panel dan portal MOVE_PAUSE_DAYS hari sebelum `at` sampai `at` + `min` menit (getAdminBootstrap /
+// getPortalBootstrap, selalu segar). `freeze: true` = sistem lama baca saja (gerbang yang sama dengan T-2251) selama
+// salinan terakhir dibuat; dinyalakan dan dimatikan oleh skrip malam pindah lewat setMovePause (MOVE_SECRET), tidak
+// pernah oleh jam saja. Tanpa MOVE_PAUSE tidak ada yang berubah.
+var MOVE_PAUSE_DAYS = 2;
+
+/** Isi MOVE_PAUSE yang sah, atau null. */
+function _movePause_() {
+  var raw = PropertiesService.getScriptProperties().getProperty('MOVE_PAUSE');
+  if (!raw) return null;
+  try {
+    var p = JSON.parse(raw);
+    var at = new Date(String(p.at || ''));
+    if (isNaN(at.getTime())) return null;
+    var min = Math.max(5, Math.min(240, Math.round(Number(p.min) || 30)));
+    var to = /^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9\/_-]*$/.test(String(p.to || '')) ? String(p.to) : '';
+    return { at: at, min: min, to: to, freeze: p.freeze === true };
+  } catch (e) { return null; }
+}
+
+/** true bila skrip malam pindah sedang membekukan sistem lama. */
+function _moveFrozen_() {
+  var p = _movePause_();
+  return !!(p && p.freeze);
+}
+
+/** Untuk bootstrap: null di luar jendela pemberitahuan, selain itu {at, until, to, now, frozen} (ISO). */
+function _movePauseInfo_(nowMs) {
+  var p = _movePause_();
+  if (!p) return null;
+  var now = nowMs == null ? Date.now() : nowMs;
+  var start = p.at.getTime() - MOVE_PAUSE_DAYS * 86400000;
+  var end = p.at.getTime() + p.min * 60000;
+  if (!p.freeze && (now < start || now > end)) return null;
+  return { at: p.at.toISOString(), until: new Date(end).toISOString(), to: p.to, started: now >= p.at.getTime(), frozen: p.freeze };
+}
+
+/**
+ * Atur jeda pindah (dipanggil skrip malam pindah dari Supabase, atau pemilik). Publik; penjaga = MOVE_SECRET.
+ * @param {string} secret MOVE_SECRET spreadsheet ini
+ * @param {?{at: string, min: number, to: string, freeze: boolean}} req null / {} = hapus jeda
+ * @return {?Object} keadaan baru (_movePauseInfo_ tanpa batas jendela)
+ */
+function setMovePause(secret, req) {
+  _moveAuth_(secret);
+  var props = PropertiesService.getScriptProperties();
+  if (!req || !req.at) { props.deleteProperty('MOVE_PAUSE'); return null; }
+  var at = new Date(String(req.at));
+  if (isNaN(at.getTime())) throw new Error('Waktu jeda tidak valid.');
+  var to = String(req.to || '');
+  if (to && !/^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9\/_-]*$/.test(to)) throw new Error('Alamat baru tidak valid.');
+  var min = Math.max(5, Math.min(240, Math.round(Number(req.min) || 30)));
+  props.setProperty('MOVE_PAUSE', JSON.stringify({ at: at.toISOString(), min: min, to: to, freeze: req.freeze === true }));
+  var p = _movePause_();
+  return { at: p.at.toISOString(), min: p.min, to: p.to, freeze: p.freeze };
+}

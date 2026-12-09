@@ -2364,6 +2364,7 @@ function getPortalBootstrapImpl_(memberToken) {
     plan: (function() { var i = _planInfo_(false); return i ? { tier: i.tier, on: i.on } : null; })(),   // Fase AF: fitur yang menyala
     lockOn: lockOn,   // Fase AH
     locks: lk ? { keys: lk.keys, expired: lk.expired } : null,
+    pause: _movePauseInfo_(),   // T-3133: pemberitahuan malam pindah
     readonly: _readonlyOn_(),   // T-2251: pita "hanya bisa dilihat" (tanpa catatan pemilik untuk klien)
     coachStatus: found ? _tp_(tr, 'coachStatus', function() { try { const c = String(found.row[10] || '').trim(); return { coachId: c, status: getCoachStatus(c) }; } catch (e) { return null; } }) : null,
     ms: _traceEnd_(tr, 'getPortalBootstrap')
@@ -2527,6 +2528,7 @@ function getAdminBootstrap(token) {
     me: _adminMe_(),
     priceList: getPriceList(),
     businessHours: _businessHours_(),
+    pause: _movePauseInfo_(),     // T-3133: pemberitahuan malam pindah
     readonly: _readonlyInfo_(),   // T-2251: null = biasa; {on, note} = mode baca saja
     plan: _planInfo_(true),       // Fase AF: null = tanpa batas; {tier, on, clients, coaches, …}
     lockOn: _lockEnabled_(),      // Fase AH: saklar utama "Kunci fitur klien"
