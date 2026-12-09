@@ -33,7 +33,11 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [ ] **T-3130** 👤 ~~Buy `xnkcoach.id`~~ (bought 2026-12-06), point it to Cloudflare; email DNS records (SPF, DKIM, DMARC).
 - [~] **T-3131** Pages on the new domain (same build); redirect pages on the old addresses with the login handoff. Built: `tools/build-redirect.js` (login + unsent saves in `#handoff=…`, old service workers removed), receiver in `src/Scripts.html`, client portal at `xnkcoach.id/xnk/klien/`, switch `apps-script/platform/moved.json` (off; xnk.my.id pages + the portal folder pulled by book.xnkbooking.my.id). Left: xnkbooking.my.id landing (owner's choice).
 - [~] **T-3132** Production project on the **Free plan** (D55), in the XNK Coach org next to `xnk-test` (2 active projects is the Free maximum); daily keep-awake job for both projects. Made 2026-12-06: `xnk-prod` (ref `fzxwcdlhxylzffmgfesu`, Singapore), tables + buckets applied, Vault `xnk_no_demo` (no demo tenants); keep-awake `.github/workflows/keep-awake.yml` (`_ping`). Left: engine deploy + cron after this merge, 👤 `RESEND_API_KEY` secret.
-- [ ] **T-3133** Cutover night for xnk.my.id → xnkcoach.id/xnk, **Sunday 23:00 WIB** (Design §5), then 2 weeks of watching. Way back ready.
+- [~] **T-3133** Cutover night for xnk.my.id → xnkcoach.id/xnk, **Sunday 23:00 WIB** (Design §5), then 2 weeks of watching. Way back ready.
+  - [x] Move-night state machine `adapters/cutover.js` + engine route `<tenant>/_cutover`, workflow `moved.yml` (branch `moved-switch`) + `pages.yml` switch, xnkbooking.my.id landing on the new engine (`landingExec`).
+  - [ ] Notice band + freeze on the old system (`setMovePause`, separate PR, owner's screenshot OK).
+  - [ ] Deploy the engine, dry run on xnk-test, arm the real move, pg_cron job every minute.
+  - [ ] 40 read calls compared on both systems (T-3125b second half).
 - [x] **T-3134** Backups (built: nightly copy into `XNK Backup/<coach>/Malam` after the copy back, 8 kept, alerts, `setupMoveSource` restore path, [Restore.md](Restore.md); usage watch + grouped error emails in `adapters/usage.js`; the restore is rehearsed on `xnk-test` during T-3127; the Rp 750rb check has no monthly paid item to watch yet): nightly 02:00 WIB full copy to the owner's Drive (D47), the only backup on Free, with a restore rehearsed on the test project; daily usage watch with alerts at 70 % / 90 % of the Free limits (Design §8b) and the Rp 750rb alert for paid items (D29); grouped error alerts (D48).
 - [ ] **T-3135** Move `/demo` and `/app` to the new domain (D35, D36).
 

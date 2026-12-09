@@ -27,6 +27,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Move night switch (T-3133)
+        # Branch moved-switch exists only after the owner's move night (workflow moved.yml): build the redirect pages.
+        run: |
+          if git ls-remote --exit-code --heads origin moved-switch >/dev/null; then echo "XNK_MOVED_ON=true" >> "$GITHUB_ENV"; echo "moved: on"; fi
       - name: Build the site
         env:
           PT_DEPLOYMENT_ID: ${{ vars.PT_DEPLOYMENT_ID }}

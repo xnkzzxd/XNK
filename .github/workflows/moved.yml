@@ -1,0 +1,46 @@
+name: Move night switch
+
+# Phase V (T-3133): the last step of the owner's move night. The engine's _cutover sends a repository_dispatch
+# (event "xnk-moved", token in Supabase Vault xnk_gh_dispatch) once the copy is checked and the coach is live.
+# main is protected, so this does not push there: it creates branch moved-switch (one small file), and pages.yml
+# builds with apps-script/platform/moved.json forced on while that branch exists (redirect pages on xnk.my.id and the
+# portal folder, landing on the new engine). BookingPT-Client / BookingPT pick the new folders up with their hourly
+# pull. Way back: delete branch moved-switch and re-run Pages. After the move a normal PR sets moved.json "on": true
+# and the branch is deleted. It can also be run by hand (Actions → Move night switch → Run workflow).
+on:
+  repository_dispatch:
+    types: [xnk-moved]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: moved
+  cancel-in-progress: false
+
+jobs:
+  switch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Create branch moved-switch
+        run: |
+          if git ls-remote --exit-code --heads origin moved-switch >/dev/null; then echo "already on"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan moved-switch
+          git rm -rfq .
+          echo "Move night switch (T-3133): while this branch exists, pages.yml builds the redirect pages. $(date -u +%FT%TZ)" > MOVED.txt
+          git add MOVED.txt
+          git commit -qm "Move night: switch on (T-3133)"
+          git push origin moved-switch
+      - name: Rebuild the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # A push made with the workflow token starts no other workflow, so start Pages here.
+        run: gh workflow run pages.yml --ref main

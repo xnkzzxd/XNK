@@ -100,17 +100,20 @@ const { redirectPage, killWorker, HANDOFF_KEYS } = require('../tools/build-redir
 const { movedConfig } = require('../tools/build-site');
 
 test('moved.json is off in the repo (the switch is flipped only on the owner\'s move night)', () => {
-  assert.equal(movedConfig({}), null);
+  assert.equal(movedConfig({ env: {} }), null);
+  const forced = movedConfig({ env: { XNK_MOVED_ON: 'true' } });
+  assert.equal(forced && forced.on, true, 'move night: pages.yml forces it on from branch moved-switch');
   const j = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps-script', 'platform', 'moved.json'), 'utf8'));
   assert.equal(j.on, false);
   assert.match(j.panel, /^https:\/\/xnkcoach\.id\/xnk\/$/);
   assert.match(j.client, /^https:\/\/xnkcoach\.id\/xnk\/klien\/$/);
+  assert.match(j.landingExec, /^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/xnk-engine\/xnk$/);
 });
 
 test('moved: the pages and the portal folder become redirect pages, workers remove themselves, the rest is built as before', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xnk-site-'));
   try {
-    const mv = { on: true, panel: 'https://xnkcoach.id/xnk/', client: 'https://xnkcoach.id/xnk/klien/' };
+    const mv = { on: true, panel: 'https://xnkcoach.id/xnk/', client: 'https://xnkcoach.id/xnk/klien/', landingExec: 'https://engine.test/functions/v1/xnk-engine/xnk' };
     buildSite({ outDir: dir, exec: 'https://script.test/exec', moved: mv });
     const rd = f => fs.readFileSync(path.join(dir, f), 'utf8');
     for (const f of ['index.html', 'next/index.html', 'legacy/index.html']) assert.match(rd(f), /"https:\/\/xnkcoach\.id\/xnk\/"/, f);
@@ -120,6 +123,9 @@ test('moved: the pages and the portal folder become redirect pages, workers remo
     assert.equal(man.files['index.html'], require('crypto').createHash('sha256').update(rd('client/index.html')).digest('hex'));
     assert.ok(fs.existsSync(path.join(dir, 'landing-pub', 'index.html')));
     assert.doesNotMatch(rd('landing-pub/index.html'), /handoff/, 'the landing is not redirected by this switch');
+    assert.ok(rd('landing-pub/config.js').includes('engine.test/functions/v1/xnk-engine/xnk'), 'T-3133: the landing talks to the new engine');
+    assert.ok(!rd('landing-pub/config.js').includes('script.test/exec'));
+    assert.ok(rd('client/config.js').includes('script.test/exec'), 'the portal folder keeps its build (its index is the redirect)');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
