@@ -1,6 +1,6 @@
 {
-  "note": "Phase V (T-3131/T-3133): owner's move night switch. on=true turns xnk.my.id and the portal folder into redirect pages and points the landing at the new engine (tools/build-site.js). Off until the move night; the move itself flips it through .github/workflows/moved.yml.",
-  "on": false,
+  "note": "Phase V (T-3131/T-3133): owner's move night switch. on=true turns xnk.my.id and the portal folder into redirect pages and points the landing at the new engine (tools/build-site.js). On since the owner's move (2026-12-09 22:16 WIB). The move night script first turned it on through branch moved-switch (.github/workflows/moved.yml); this file makes it permanent.",
+  "on": true,
   "panel": "https://xnkcoach.id/xnk/",
   "client": "https://xnkcoach.id/xnk/klien/",
   "landingExec": "https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/xnk"

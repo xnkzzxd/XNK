@@ -1,5 +1,10 @@
 # Phase V status (newest first)
 
+## 2026-12-09 · The owner's move ran (T-3133)
+- Brought forward from Sun 13 Dec to Wed 9 Dec by the owner (no client banner; the owner expected no use the next day). Re-armed `XNK_CUTOVER` at 15:08 UTC; the automatic script ran: pause 15:09:34, import done 15:15:06 (41 sheets, 7,693 rows; the 40 plus the old form reviews as `_xnk_ext`), files 15:16:48 (6 listed, 0 to copy), check ok (65 clients), live, redirect dispatched, done 15:16:49 UTC (22:16 WIB). The first cron call at 15:08 died with `WORKER_RESOURCE_LIMIT` and the next one carried on; worth watching on Free.
+- xnk.my.id, /legacy/ and the portal now redirect to xnkcoach.id/xnk/ (branch `moved-switch`); this change makes `moved.json` `on: true` on main so the branch can be deleted. Engine answers `getServerInfo` and `getPriceListPublic` for tenant `xnk`.
+- Not done before the move (owner's call): dry run on xnk-test, screens look-check on real data. Left: `setupPushBack` (owner), health email D112, two weeks of watching, delete cron `xnk-cutover` after a few days.
+
 ## 2026-12-09 · T-3101 accounts, T-3125b ticked
 - 2026-12-09 read-only check of the live Sheet against the copy on `xnk-prod` (Sheets API, read-only token for `xnkgymos@gmail.com`; tab names, headers and row counts, no cell contents, no review text): 40 tabs on both sides, none missing, headers identical on all 40. 28 tabs have the same row count; 12 have more rows live than in the copy (WorkoutLog, FoodLog, Tasks, ReminderLog, PushOutbox, Schedules, Logs, WorkoutSessions, Idem, Progress, SessionRatings, CoachTimeOff), all rows added since the copy, none fewer. Sunday's fresh import brings them. Not covered: cell contents (the import's own checksum did that), the pixel diff on real data (needs the owner's login).
 - The old Google Form reviews sheet ("Evaluasi & Testimoni Sesi Personal Training (Responses)", tab `Form Responses 1`) is readable: header + 21 reviews. Not confirmed against `EVAL_SHEET_ID` (Script Properties are not readable here). After the move: check that `_xnk_ext:<id>` exists with 21 rows plus the header.
