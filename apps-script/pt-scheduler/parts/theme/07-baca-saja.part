@@ -26,4 +26,3 @@
   #mv-band .mv-ic { background: var(--band); color: var(--on-band); }
 }
 @media (min-width: 768px) { #mv-band { margin: 0 0 16px; } }
-}
