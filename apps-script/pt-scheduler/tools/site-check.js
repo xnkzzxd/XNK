@@ -54,7 +54,7 @@ async function newContext(browser, base) {
     // ── default build ───────────────────────────────────────────────────────────────────────────
     console.log('Site · default build (the static panel at /)');
     const dirA = path.join(tmp, 'a');
-    buildSite({ outDir: dirA, exec: EXEC, rootLegacy: false });
+    buildSite({ outDir: dirA, exec: EXEC, rootLegacy: false, moved: null });
     const A = await serve(dirA);
     const ctx = await newContext(browser, A.base);
     const page = await ctx.newPage();
@@ -91,7 +91,7 @@ async function newContext(browser, base) {
     // ── rollback build ──────────────────────────────────────────────────────────────────────────
     console.log('Site · rollback build (ROOT_LEGACY: the old wrapper at /)');
     const dirB = path.join(tmp, 'b');
-    buildSite({ outDir: dirB, exec: EXEC, rootLegacy: true });
+    buildSite({ outDir: dirB, exec: EXEC, rootLegacy: true, moved: null });
     const B = await serve(dirB);
     const ctx2 = await newContext(browser, B.base);
     const p2 = await ctx2.newPage();
