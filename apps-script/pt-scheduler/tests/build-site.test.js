@@ -17,7 +17,7 @@ test('every root file or folder of the repo is either published or deliberately 
 test('the site holds the published files and the two static builds, and nothing private', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xnk-site-'));
   try {
-    buildSite({ outDir: dir, exec: 'https://script.test/exec' });
+    buildSite({ outDir: dir, exec: 'https://script.test/exec', moved: null });
     const has = p => fs.existsSync(path.join(dir, p));
     for (const p of PUBLISHED) assert.ok(has(p), p + ' missing');
     assert.equal(fs.readFileSync(path.join(dir, 'CNAME'), 'utf8').trim(), 'xnk.my.id');
@@ -44,7 +44,7 @@ test('the site holds the published files and the two static builds, and nothing 
 test('the site build is repeatable', () => {
   const a = fs.mkdtempSync(path.join(os.tmpdir(), 'xnk-site-a-')), b = fs.mkdtempSync(path.join(os.tmpdir(), 'xnk-site-b-'));
   try {
-    buildSite({ outDir: a, exec: 'https://script.test/exec' }); buildSite({ outDir: b, exec: 'https://script.test/exec' });
+    buildSite({ outDir: a, exec: 'https://script.test/exec', moved: null }); buildSite({ outDir: b, exec: 'https://script.test/exec' });
     const list = d => fs.readdirSync(d, { recursive: true }).sort();
     assert.deepEqual(list(a), list(b));
   } finally { fs.rmSync(a, { recursive: true, force: true }); fs.rmSync(b, { recursive: true, force: true }); }
@@ -53,7 +53,7 @@ test('the site build is repeatable', () => {
 test('rollback: with rootLegacy (repo variable ROOT_LEGACY=true) the old wrapper is the root page again', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xnk-site-rb-'));
   try {
-    buildSite({ outDir: dir, exec: 'https://script.test/exec', rootLegacy: true });
+    buildSite({ outDir: dir, exec: 'https://script.test/exec', moved: null, rootLegacy: true });
     const wrapper = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     assert.equal(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), wrapper);
     assert.equal(fs.readFileSync(path.join(dir, 'legacy', 'index.html'), 'utf8'), legacyWrapper());
@@ -68,10 +68,10 @@ test('rollback: the ROOT_LEGACY environment variable does the same as the option
   const keep = process.env.ROOT_LEGACY;
   try {
     process.env.ROOT_LEGACY = 'true';
-    buildSite({ outDir: dir, exec: 'https://script.test/exec' });
+    buildSite({ outDir: dir, exec: 'https://script.test/exec', moved: null });
     assert.equal(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'));
     process.env.ROOT_LEGACY = 'false';
-    buildSite({ outDir: dir, exec: 'https://script.test/exec' });
+    buildSite({ outDir: dir, exec: 'https://script.test/exec', moved: null });
     assert.notEqual(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'));
   } finally { if (keep === undefined) delete process.env.ROOT_LEGACY; else process.env.ROOT_LEGACY = keep; fs.rmSync(dir, { recursive: true, force: true }); }
 });
@@ -80,7 +80,7 @@ test('pull-based publishing: client/ and landing-pub/ carry a manifest with the 
   const crypto = require('crypto');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xnk-site-'));
   try {
-    buildSite({ outDir: dir, exec: 'https://script.test/exec' });
+    buildSite({ outDir: dir, exec: 'https://script.test/exec', moved: null });
     for (const [folder, site] of [['client', 'client'], ['landing-pub', 'landing']]) {
       const m = JSON.parse(fs.readFileSync(path.join(dir, folder, 'manifest.json'), 'utf8'));
       assert.equal(m.v, 1);
@@ -99,15 +99,15 @@ test('pull-based publishing: client/ and landing-pub/ carry a manifest with the 
 const { redirectPage, killWorker, HANDOFF_KEYS } = require('../tools/build-redirect');
 const { movedConfig } = require('../tools/build-site');
 
-test('moved.json is off in the repo (the switch is flipped only on the owner\'s move night)', () => {
-  assert.equal(movedConfig({ env: {} }), null);
-  const forced = movedConfig({ env: { XNK_MOVED_ON: 'true' } });
-  assert.equal(forced && forced.on, true, 'move night: pages.yml forces it on from branch moved-switch');
+test('moved.json is on in the repo since the owner\'s move (2026-12-09) and keeps its targets', () => {
+  const on = movedConfig({ env: {} });
+  assert.equal(on && on.on, true, 'the move happened: the repo switch is on');
   const j = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps-script', 'platform', 'moved.json'), 'utf8'));
-  assert.equal(j.on, false);
+  assert.equal(j.on, true);
   assert.match(j.panel, /^https:\/\/xnkcoach\.id\/xnk\/$/);
   assert.match(j.client, /^https:\/\/xnkcoach\.id\/xnk\/klien\/$/);
   assert.match(j.landingExec, /^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/xnk-engine\/xnk$/);
+  assert.equal(movedConfig({ moved: null }), null, 'the way back: an explicit null turns it off for a build');
 });
 
 test('moved: the pages and the portal folder become redirect pages, workers remove themselves, the rest is built as before', () => {
