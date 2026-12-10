@@ -2,7 +2,7 @@
 
 ## 2026-12-10 · app.xnkcoach.id (T-3171, Wave 8 step 1)
 
-- `tools/build-app.js` builds Worker `xnkcoach-app`: start page `/` (Coach or Klien + coach address; remembers the last choice on the device and opens it when that login is still there; `?pilih` keeps the page), `/<slug>/` panel and `/<slug>/klien/` portal on the engine (`<engine>/<slug>`), each with the hub's per-slug storage prefix and its own service-worker cache prefix. Coaches are listed in `app/coaches.json` (only `xnk` now; hub coaches join at their move with build `lib`). xnkcoach.yml deploys it after xnkcoach.id; `wrangler.jsonc` asks for the custom domain app.xnkcoach.id.
+- `tools/build-app.js` builds Worker `xnkcoach-app`: start page `/` in the coach panel login look (owner's rule), Coach or Klien + a tappable coach list like xnk.web.id (search from two coaches; remembers the last choice on the device and opens it when that login is still there; `?pilih` keeps the page), `/<slug>/` panel and `/<slug>/klien/` portal on the engine (`<engine>/<slug>`), each with the hub's per-slug storage prefix and its own service-worker cache prefix. Coaches are listed in `app/coaches.json` (only `xnk` now; hub coaches join at their move with build `lib`). xnkcoach.yml deploys it after xnkcoach.id; `wrangler.jsonc` asks for the custom domain app.xnkcoach.id.
 - Nothing changes for anyone yet: xnkcoach.id/xnk keeps working; its redirect to app.xnkcoach.id/xnk (D58) comes later, with login carry-over.
 
 ## 2026-12-10 · Hub coaches' Library build on the engine (T-3188)

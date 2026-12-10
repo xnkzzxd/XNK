@@ -15,6 +15,9 @@ test('builds the start page and each coach on the engine, with its own storage a
   const th = /href="\/(theme\.[0-9a-f]+\.css)"/.exec(files['index.html']);
   assert.ok(th && files[th[1]] && files[th[1]] === files['xnk/' + th[1]], 'start page uses the panel theme');
   assert.ok(files['index.html'].includes('class="auth-form"'), 'panel login markup');
+  assert.ok(files['index.html'].includes('<a class="app-coach" data-s="xnk"'), 'coach row');
+  assert.ok(files['index.html'].includes('Wellness Gym, Purwokerto'));
+  assert.ok(!files['index.html'].includes('id="app-q"'), 'no search for one coach');
   for (const [dir, kind, site] of [['xnk/', 'panel', 'app'], ['xnk/klien/', 'klien', 'client']]) {
     const conf = files[dir + 'config.js'];
     assert.ok(conf.includes('"exec":"' + A.ENGINE + 'xnk"'), dir + ' calls the engine');
@@ -34,10 +37,16 @@ test('builds the start page and each coach on the engine, with its own storage a
 test('refuses bad coach lists and engine addresses', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-'));
   const f = path.join(dir, 'c.json');
+  const row = (slug, build) => ({ slug, build, brand: 'Coach ' + slug });
   const bad = list => { fs.writeFileSync(f, JSON.stringify({ coaches: list })); return () => A.build({ coaches: f }); };
-  assert.throws(bad([{ slug: 'klien', build: 'own' }]), /cadangan/);
-  assert.throws(bad([{ slug: 'Ab', build: 'own' }]), /tidak valid/);
-  assert.throws(bad([{ slug: 'ab', build: 'own' }, { slug: 'ab', build: 'own' }]), /dua kali/);
-  assert.throws(bad([{ slug: 'ab', build: 'lib' }]), /Wave 5/);
+  assert.throws(bad([row('klien', 'own')]), /cadangan/);
+  assert.throws(bad([row('Ab', 'own')]), /tidak valid/);
+  assert.throws(bad([row('ab', 'own'), row('ab', 'own')]), /dua kali/);
+  assert.throws(bad([row('ab', 'lib')]), /Wave 5/);
+  assert.throws(bad([{ slug: 'ab', build: 'own' }]), /brand/);
+  fs.writeFileSync(f, JSON.stringify({ coaches: [row('ab', 'own'), { slug: 'cd', build: 'own', brand: '<b>Cd</b>' }] }));
+  const two = A.build({ coaches: f }).files['index.html'];
+  assert.ok(two.includes('id="app-q"'), 'search from two coaches');
+  assert.ok(two.includes('&lt;b&gt;Cd&lt;/b&gt;') && !two.includes('<b><b>'), 'names escaped');
   assert.throws(() => A.build({ engine: 'https://script.google.com/x' }), /engine/);
 });

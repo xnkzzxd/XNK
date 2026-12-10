@@ -23,6 +23,7 @@ const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/;
 const RESERVED = ['app', 'api', 'admin', 'adminxnk', 'klien', 'daftar', 'masuk', 'cari', 'kota', 'demo', 'fonts', 'assets', 'static', 'sw', 'www'];
 const ROOT_FILES = ['favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sha = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
 
 function readCoaches(file) {
@@ -35,7 +36,11 @@ function readCoaches(file) {
     if (seen.has(slug)) throw new Error('coaches.json: "' + slug + '" dua kali.');
     seen.add(slug);
     if (c.build !== 'own') throw new Error('coaches.json: "' + slug + '": build "' + c.build + '" belum didukung (lib datang di Wave 5).');
-    return { slug, build: c.build };
+    const brand = String(c.brand || '').trim();
+    if (!brand || brand.length > 60) throw new Error('coaches.json: "' + slug + '": brand wajib, maksimal 60 huruf.');
+    const pl = c.place || {};
+    const place = { name: String(pl.name || '').trim().slice(0, 60), city: String(pl.city || '').trim().slice(0, 40) };
+    return { slug, build: c.build, brand, place };
   });
 }
 
@@ -94,6 +99,19 @@ function build(opts) {
   if (page.split('__COACHES__').length !== 3) throw new Error('build-app: app/index.html harus memuat __COACHES__ dua kali.');
   if (page.split('__THEME__').length !== 2) throw new Error('build-app: app/index.html harus memuat __THEME__ sekali.');
   page = page.split('__THEME__').join('/' + theme);
+  // The coach list (like xnk.web.id): one row per coach, tap to open; a search field from two coaches on.
+  const sorted = coaches.slice().sort((a, b) => a.brand.localeCompare(b.brand, 'id'));
+  const rows = sorted.map(c => {
+    const where = [c.place.name, c.place.city].filter(Boolean).join(', ');
+    const t = [c.brand, c.slug, c.place.name, c.place.city].join(' ').toLowerCase();
+    return '<a class="app-coach" data-s="' + c.slug + '" data-t="' + esc(t) + '" href="/' + c.slug + '/klien/">' +
+      '<span class="av" aria-hidden="true">' + esc((c.brand.match(/[A-Za-z0-9]/) || ['X'])[0].toUpperCase()) + '</span>' +
+      '<div><b>' + esc(c.brand) + '</b><span>' + esc(where || 'app.xnkcoach.id/' + c.slug) + '</span></div>' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>';
+  }).join('');
+  const find = coaches.length >= 2 ? '<input class="input app-find" id="app-q" type="search" autocomplete="off" placeholder="Cari nama coach, tempat, atau kota" aria-label="Cari coach">' : '';
+  if (!page.includes('<!--ROWS-->') || !page.includes('<!--FIND-->')) throw new Error('build-app: <!--ROWS--> / <!--FIND--> tidak ada di app/index.html.');
+  page = page.replace('<!--ROWS-->', () => rows).replace('<!--FIND-->', () => find);
   files['index.html'] = page.split('__COACHES__').join(JSON.stringify(coaches.map(c => c.slug)));
   // Unknown addresses go back to the start page (Cloudflare serves 404.html with status 404).
   files['404.html'] = '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>XNK Coach</title>' +

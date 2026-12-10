@@ -39,24 +39,31 @@
   .app-role { display: grid; width: 100%; }
   .app-role .seg-thumb { width: calc(50% - 4px); }
   .app-role[data-d="klien"] .seg-thumb { transform: translateX(100%); }
-  .app-addr { display: flex; align-items: center; padding: 0; }
-  .app-addr .pre { flex: none; padding: 0 2px 0 14px; color: var(--fg-muted); font-size: 16px; }
-  .app-addr .input { border: 0; background: transparent; box-shadow: none; padding-left: 0; min-width: 0; flex: 1; }
+  .app-find { margin-bottom: 10px; }
+  .app-list { display: flex; flex-direction: column; gap: 8px; }
+  .app-coach { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); text-decoration: none; }
+  .app-coach .av { width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: var(--on-ink); display: grid; place-items: center; font-weight: 800; flex: none; }
+  .app-coach > div { flex: 1; min-width: 0; }
+  .app-coach b { display: block; overflow-wrap: anywhere; line-height: 1.25; }
+  .app-coach span { display: block; font-size: var(--fs-sm); color: var(--fg-muted); }
+  .app-coach svg { width: 20px; height: 20px; flex: none; color: var(--fg-muted); }
+  .app-coach[hidden] { display: none; }
+  @media (hover: hover) { .app-coach:hover { border-color: var(--fg); } }
   .app-resume { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); margin-bottom: 20px; }
   .app-resume div { flex: 1; min-width: 0; }
   .app-resume b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .app-resume .btn { flex: none; }
+  .app-resume .btn { flex: none; text-decoration: none; }
   .app-foot a { color: var(--fg); font-weight: 700; display: inline-block; min-height: 44px; line-height: 44px; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <div class="auth" role="main">
-  <form class="auth-form" id="f" novalidate>
+  <div class="auth-form" id="f">
     <div class="auth-logo"><span class="logo-mark"></span></div>
     <p class="eyebrow">XNK Coach</p>
     <h1 class="auth-title">Masuk</h1>
-    <p class="auth-sub">Pilih peran, lalu isi alamat coach.</p>
+    <p class="auth-sub">Pilih peran, lalu ketuk coach.</p>
     <div class="app-resume" id="resume" hidden>
       <div><span class="label">Terakhir dibuka</span><b id="resume-name"></b></div>
       <a class="btn btn-primary" id="resume-go" href="/">Buka</a>
@@ -70,13 +77,13 @@
       </div>
     </div>
     <div class="field" style="margin-top:16px">
-      <label class="label" for="slug">Alamat coach</label>
-      <div class="input app-addr"><span class="pre">app.xnkcoach.id/</span><input class="input" id="slug" name="slug" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="go" maxlength="30" placeholder="nama-coach"></div>
+      <span class="label" id="list-l">Pilih coach</span>
+      <!--FIND-->
+      <div class="app-list" id="list" aria-labelledby="list-l"><!--ROWS--></div>
+      <p class="hint" id="no-hit" hidden style="margin-top:10px">Tidak ada coach yang cocok.</p>
     </div>
-    <p id="err" class="form-error hide" role="alert" style="margin-top:12px"></p>
-    <button type="submit" class="btn btn-primary btn-lg btn-block" style="margin-top:20px">Buka</button>
     <p class="hint app-foot" style="margin-top:18px;text-align:center">Coach baru? <a href="https://xnkcoach.id/">Kenali XNK Coach</a></p>
-  </form>
+  </div>
   <div class="auth-art" aria-hidden="true">
     <div class="art-grid"></div>
     <div class="art-orb o3"></div>
@@ -89,38 +96,37 @@
 <script>
 (function () {
   var C = __COACHES__;
-  var d = 'klien', box = document.getElementById('role'), roles = box.querySelectorAll('button'), input = document.getElementById('slug'), err = document.getElementById('err');
+  var d = 'klien', box = document.getElementById('role'), roles = box.querySelectorAll('button'), rows = document.querySelectorAll('#list .app-coach');
+  function url(s, dd) { return '/' + s + '/' + (dd === 'klien' ? 'klien/' : ''); }
   function pick(v) {
     d = v; box.setAttribute('data-d', v);
     for (var i = 0; i < roles.length; i++) { var on = roles[i].getAttribute('data-d') === v; roles[i].classList.toggle('active', on); roles[i].setAttribute('aria-checked', String(on)); }
+    for (var j = 0; j < rows.length; j++) rows[j].href = url(rows[j].getAttribute('data-s'), v);
   }
   for (var i = 0; i < roles.length; i++) roles[i].addEventListener('click', function () { pick(this.getAttribute('data-d')); });
-  function say(t) { err.textContent = t; err.classList.toggle('hide', !t); }
-  function clean(s) { return String(s || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^app\.xnkcoach\.id\//, '').replace(/^xnkcoach\.id\//, '').split(/[\/?#]/)[0]; }
-  function url(s, dd) { return '/' + s + '/' + (dd === 'klien' ? 'klien/' : ''); }
-  function remember(s, dd) { try { localStorage.setItem('xnk_app_last', JSON.stringify({ s: s, d: dd })); } catch (e) {} }
-  document.getElementById('f').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var s = clean(input.value);
-    if (!s) { say('Isi alamat coach dulu.'); input.focus(); return; }
-    if (C.indexOf(s) === -1) { say('Alamat coach tidak ditemukan. Cek lagi ejaannya.'); input.focus(); return; }
-    say('');
-    remember(s, d);
-    location.href = url(s, d);
+  for (var j = 0; j < rows.length; j++) rows[j].addEventListener('click', function () {
+    try { localStorage.setItem('xnk_app_last', JSON.stringify({ s: this.getAttribute('data-s'), d: d })); } catch (e) {}
   });
-  input.addEventListener('input', function () { say(''); });
-  // ?c=<slug>&d=coach|klien prefills (a coach can share one link); the last choice prefills otherwise.
-  var q = new URLSearchParams(location.search), last = null;
+  // Search (shown from two coaches on): every typed word must be in the name, address, place or city.
+  var q = document.getElementById('app-q'), none = document.getElementById('no-hit');
+  if (q) q.addEventListener('input', function () {
+    var words = q.value.toLowerCase().split(/\s+/).filter(Boolean), shown = 0;
+    for (var k = 0; k < rows.length; k++) {
+      var t = rows[k].getAttribute('data-t'), ok = words.every(function (w) { return t.indexOf(w) !== -1; });
+      rows[k].hidden = !ok; if (ok) shown++;
+    }
+    none.hidden = shown > 0;
+  });
+  // ?d=coach opens on Coach (a coach can share one link); the last choice otherwise.
+  var p = new URLSearchParams(location.search), last = null;
   try { last = JSON.parse(localStorage.getItem('xnk_app_last') || 'null'); } catch (e) {}
-  var qs = clean(q.get('c'));
-  if (qs) { input.value = qs; pick(q.get('d') === 'coach' ? 'coach' : 'klien'); }
+  if (p.get('d') === 'coach' || p.get('d') === 'klien') pick(p.get('d'));
   else if (last && C.indexOf(last.s) !== -1) {
     pick(last.d === 'coach' ? 'coach' : 'klien');
-    input.value = last.s;
-    document.getElementById('resume-name').textContent = 'app.xnkcoach.id/' + last.s + (last.d === 'klien' ? '/klien' : '') + (last.d === 'klien' ? ' · klien' : ' · coach');
+    document.getElementById('resume-name').textContent = (document.querySelector('#list .app-coach[data-s="' + last.s + '"] b') || {}).textContent + (last.d === 'klien' ? ' · klien' : ' · coach');
     document.getElementById('resume-go').href = url(last.s, last.d);
     document.getElementById('resume').hidden = false;
-  }
+  } else pick('klien');
 })();
 </script>
 </body>
