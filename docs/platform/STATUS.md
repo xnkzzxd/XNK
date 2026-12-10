@@ -2,7 +2,7 @@
 
 ## 2026-12-10 · Apps point at app.xnkcoach.id (T-3142)
 
-- Android `-PxnkPanel` and the desktop "XNKPanel" apps open `https://app.xnkcoach.id/xnk/`; the default Android build (the owner's clients) opens `/xnk/klien/`. The hub app (`XNK-*`) stays on `xnk.web.id` until the hub coaches move. App IDs unchanged, version 1.3. Every `xnkcoach.id` host stays inside the Android app.
+- Android `-PxnkPanel` and the desktop "XNKPanel" apps open `https://app.xnkcoach.id/xnk/`; the default Android build (the owner's clients) opens `/xnk/klien/`. The hub app (`XNK-*`, Android and desktop) opens the start page `https://app.xnkcoach.id/` (owner's choice: all apps now; hub coaches can use it once they move, Wave 5). App IDs unchanged, version 1.3. Every `xnkcoach.id` host stays inside the Android app.
 - The sideloaded iPhone app and `ios.yml` are removed (D30).
 - Publishing: a merge to `main` rebuilds and uploads release `app-latest`, so it merges only after app.xnkcoach.id is live.
 
