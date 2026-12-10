@@ -3,6 +3,7 @@
 ## 2026-12-10 · app.xnkcoach.id (T-3171, Wave 8 step 1)
 
 - `tools/build-app.js` builds Worker `xnkcoach-app`: start page `/` in the coach panel login look (owner's rule). It opens the last coach, or the only login on the device, at once; with `?pilih` it shows "Sudah masuk di HP ini" (one tap per login), Coach / Klien, and a coach picker: up to 5 coaches listed, more = search-first (name, place, city; accents and dashes ignored, a pasted link works, Enter opens the first, best 5 shown) plus one city dropdown (no chip rows). `/<slug>/` panel and `/<slug>/klien/` portal on the engine (`<engine>/<slug>`), each with the hub's per-slug storage prefix and its own service-worker cache prefix. Coaches are listed in `app/coaches.json` (only `xnk` now; hub coaches join at their move with build `lib`). xnkcoach.yml deploys it after xnkcoach.id; `wrangler.jsonc` asks for the custom domain app.xnkcoach.id.
+- Invite link (owner's choice after comparing Trainerize, PT Distinction, TrueCoach, Glofox): `app.xnkcoach.id/?c=<slug>` opens that coach's client login at once (`&d=coach` = panel) and remembers it, so a coach shares one wa.me link and clients never search. An unknown `?c=` only fills the search; `?pilih` keeps the page.
 - Nothing changes for anyone yet: xnkcoach.id/xnk keeps working; its redirect to app.xnkcoach.id/xnk (D58) comes later, with login carry-over.
 
 ## 2026-12-10 · Hub coaches' Library build on the engine (T-3188)

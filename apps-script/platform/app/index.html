@@ -6,12 +6,21 @@
 <script>
 /* T-3171: already logged in on this device → open that coach's panel or portal at once: the last one opened, or the only
    login on this device. The page stays when the address has #… or ?pilih ("Ganti coach"). Tokens are read from
-   "<slug>:" keys (storage prefix of each coach page); nothing is sent anywhere. C is filled in by tools/build-app.js. */
+   "<slug>:" keys (storage prefix of each coach page); nothing is sent anywhere. C is filled in by tools/build-app.js.
+   ?c=<slug> (a coach's invite link) opens that coach's login directly. */
 (function () {
   var C = __COACHES__;
   function go(s, d) { location.replace('/' + s + '/' + (d === 'klien' ? 'klien/' : '')); }
   function run() {
     try {
+      // Invite link from a coach (owner's choice 2026-12-10): app.xnkcoach.id/?c=<slug> opens that coach's login at once
+      // (client portal; &d=coach for the panel). Any other ?c= only fills the search below.
+      var q = new URLSearchParams(location.search), cs = (q.get('c') || '').trim().toLowerCase();
+      if (cs && C.indexOf(cs) !== -1 && !q.has('pilih')) {
+        var dd = q.get('d') === 'coach' ? 'coach' : 'klien';
+        try { localStorage.setItem('xnk_app_last', JSON.stringify({ s: cs, d: dd })); } catch (e) {}
+        return go(cs, dd);
+      }
       if (location.hash || /[?&](pilih|c|d)(=|&|$)/.test(location.search)) return;
       var ls = localStorage, last = JSON.parse(ls.getItem('xnk_app_last') || 'null');
       if (last && C.indexOf(last.s) !== -1 && ls.getItem(last.s + ':xnk_' + (last.d === 'klien' ? 'member' : 'admin') + '_token')) return go(last.s, last.d);
