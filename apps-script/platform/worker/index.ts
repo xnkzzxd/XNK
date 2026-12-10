@@ -88,7 +88,14 @@ async function boot() {
   alertMail = mailer ? mailer.send : null;
   const OWNER_TENANT = Deno.env.get('XNK_OWNER_TENANT') ?? 'xnk';
   const mailCap = Number(Deno.env.get('XNK_MAIL_CAP') ?? '100') || 100;
-  engine = W.createEngine(W.GS, { store, files, push, mailer, mailCap, tz: 'Asia/Jakarta', execUrl: EXEC_URL, skipTriggers: ['runWarmTick'],
+  // T-3188: coaches with prop XNK_BUILD=lib (hub coaches) run the Library build, fetched on their first call only.
+  const variants = { lib: async () => {
+    const js = await fetch(BASE + 'worker-lib.js').then((r) => { if (!r.ok) throw new Error('worker-lib.js ' + r.status); return r.text(); });
+    (0, eval)(js);
+    // deno-lint-ignore no-explicit-any
+    return String((globalThis as any).XNK_WORKER_LIB.GS);
+  } };
+  engine = W.createEngine(W.GS, { store, files, push, mailer, mailCap, variants, tz: 'Asia/Jakarta', execUrl: EXEC_URL, skipTriggers: ['runWarmTick'],
     // Who Apps Script ran as (Session.getEffectiveUser): a moved coach's prop XNK_OWNER_EMAIL; the platform owner's own
     // coach (XNK_OWNER_TENANT, default xnk) falls back to Vault xnk_owner_email. Without it no owner email had a recipient.
     effectiveUser: (t: string, p: Record<string, string>) => String(p.XNK_OWNER_EMAIL || '') || (t === OWNER_TENANT ? ownerMail : '') });

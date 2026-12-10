@@ -1,0 +1,129 @@
+'use strict';
+// Phase V T-3170: what each browser-callable function of src/*.gs needs from Google, and how the new engine answers it.
+// Static: splits src/*.gs into top-level functions, follows calls between them, and records which Google pieces each
+// public function can reach. The verdicts (ok / changed / dropped) live in parity.json next to this file; this tool
+// joins both into docs/platform/Parity.md. `node tools/parity.js --check` fails when a function has no verdict, a
+// verdict names a function that is gone, or Parity.md is stale (tests/parity.test.js runs it).
+const fs = require('fs');
+const path = require('path');
+const ROOT = path.join(__dirname, '..', '..', '..');
+const SRC = path.join(ROOT, 'apps-script', 'pt-scheduler', 'src');
+const LISTS = require(path.join(ROOT, 'apps-script', 'pt-scheduler', 'tests', 'api-lists.js'));
+const VERDICTS = path.join(__dirname, 'parity.json');
+const OUT = path.join(ROOT, 'docs', 'platform', 'Parity.md');
+
+// Google pieces that behave differently on the engine (adapters/google.js). Everything else (Sheets, Properties,
+// Cache, Lock, Utilities, Session) is imitated one to one and covered by the engine test run (Wave 1).
+const MARKS = {
+  telegram: /kirimNotifTelegram_|kirimTelegramTombol_|api\.telegram\.org/,
+  fetch: /UrlFetchApp\.fetch(?!All)/,
+  drive: /DriveApp\./,
+  openById: /SpreadsheetApp\.openById/,
+  trigger: /ScriptApp\.(newTrigger|getProjectTriggers|deleteTrigger)/,
+  mail: /MailApp\.|_mailSend_\(/,
+  html: /HtmlService\.create/,
+};
+
+function parse() {
+  const fns = Object.create(null);
+  for (const f of fs.readdirSync(SRC).filter(x => x.endsWith('.gs')).sort()) {
+    const text = fs.readFileSync(path.join(SRC, f), 'utf8');
+    const re = /^function\s+([A-Za-z_$][\w$]*)\s*\(/gm;
+    const hits = [];
+    let m;
+    while ((m = re.exec(text))) hits.push({ name: m[1], at: m.index });
+    hits.forEach((h, i) => { fns[h.name] = { file: f, body: text.slice(h.at, i + 1 < hits.length ? hits[i + 1].at : text.length) }; });
+  }
+  const names = Object.keys(fns);
+  const nameRe = /[A-Za-z_$][\w$]*/g;
+  for (const n of names) {
+    const calls = new Set();
+    // Comments and strings out (names in strings are data, e.g. LOCK_FN); the doPost door list (Api.gs) names every
+    // public function, so it is not followed.
+    const body = fns[n].body.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, "''");
+    let m;
+    while ((m = nameRe.exec(body))) if (m[0] !== n && fns[m[0]] && fns[m[0]].file !== 'Api.gs') calls.add(m[0]);
+    fns[n].calls = [...calls];
+    fns[n].own = Object.keys(MARKS).filter(k => MARKS[k].test(body));
+  }
+  return fns;
+}
+
+// Telegram senders are leaves: on the engine they skip quietly (no Telegram keys, D13) after the email / push copy,
+// so their own fetch is not counted as the caller's.
+const LEAVES = new Set(['kirimNotifTelegram_', 'kirimTelegramTombol_']);
+function reach(fns, start) {
+  const seen = new Set([start]);
+  const todo = [start];
+  const marks = {};
+  while (todo.length) {
+    const n = todo.pop();
+    if (LEAVES.has(n)) { (marks.telegram = marks.telegram || []).push(n); continue; }
+    for (const k of fns[n].own) (marks[k] = marks[k] || []).push(n);
+    for (const c of fns[n].calls) if (!seen.has(c)) { seen.add(c); todo.push(c); }
+  }
+  return marks;
+}
+
+function kindOf(name) {
+  for (const k of ['PUBLIC', 'ADMIN', 'MEMBER', 'OWNER', 'TRIGGER']) if (LISTS[k].includes(name)) return k.toLowerCase();
+  return '';
+}
+
+function build() {
+  const fns = parse();
+  const verdicts = JSON.parse(fs.readFileSync(VERDICTS, 'utf8'));
+  const all = [...new Set(['PUBLIC', 'ADMIN', 'MEMBER', 'OWNER', 'TRIGGER'].flatMap(k => LISTS[k]))]
+    .filter(n => !LISTS.NOT_API.includes(n)).sort();
+  const problems = [];
+  const rows = [];
+  for (const n of all) {
+    if (!fns[n]) { problems.push('no function ' + n + ' in src'); continue; }
+    const marks = reach(fns, n);
+    const v = verdicts.functions[n];
+    const keys = Object.keys(marks).sort();
+    let verdict = 'ok', note = '';
+    if (v) { verdict = v.v; note = v.note || ''; }
+    else if (keys.some(k => !verdicts.harmless[k])) problems.push(n + ' reaches ' + keys.filter(k => !verdicts.harmless[k]).join(', ') + ' but has no verdict in parity.json');
+    if (!['ok', 'changed', 'dropped'].includes(verdict)) problems.push(n + ': verdict must be ok, changed or dropped');
+    rows.push({ n, kind: kindOf(n), keys, verdict, note: note || keys.filter(k => verdicts.harmless[k]).map(k => verdicts.harmless[k]).join(' ') });
+  }
+  for (const n of Object.keys(verdicts.functions)) if (!all.includes(n)) problems.push('parity.json names ' + n + ', which is not a public function');
+  const count = v => rows.filter(r => r.verdict === v).length;
+  const lines = [
+    '# Every Apps Script function on the new engine (T-3170)',
+    '',
+    'Generated by `apps-script/platform/tools/parity.js` from `src/*.gs`, `tests/api-lists.js` and `tools/parity.json`; do not edit by hand.',
+    'The engine runs the same `src/*.gs`, and the whole server test suite and 42 screens pass on it (Wave 1), so a function is **ok** unless it reaches a Google piece the engine answers differently:',
+    '',
+    '| Piece | On the engine |',
+    '| --- | --- |',
+    ...Object.keys(verdicts.pieces).map(k => '| `' + k + '` | ' + verdicts.pieces[k] + ' |'),
+    '',
+    `**${rows.length} functions: ${count('ok')} ok, ${count('changed')} changed, ${count('dropped')} dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).`,
+    '',
+    '| Function | Kind | Reaches | Verdict | Note |',
+    '| --- | --- | --- | --- | --- |',
+    ...rows.map(r => `| \`${r.n}\` | ${r.kind} | ${r.keys.join(', ')} | ${r.verdict} | ${r.note.replace(/\|/g, '/')} |`),
+    '',
+  ];
+  return { md: lines.join('\n'), problems, rows };
+}
+
+if (require.main === module) {
+  const { md, problems } = build();
+  if (process.argv.includes('--check')) {
+    const old = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
+    if (old !== md) problems.push('docs/platform/Parity.md is stale: run node apps-script/platform/tools/parity.js');
+    if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
+    console.log('parity ok');
+  } else if (process.argv.includes('--list')) {
+    const fns = parse();
+    for (const r of build().rows) if (r.keys.length) console.log(r.n, r.kind, JSON.stringify(Object.fromEntries(Object.entries(reach(fns, r.n)).map(([k, v]) => [k, v.slice(0, 4)]))));
+  } else {
+    fs.writeFileSync(OUT, md);
+    if (problems.length) console.error(problems.join('\n'));
+    console.log('wrote docs/platform/Parity.md');
+  }
+}
+module.exports = { build, parse, reach };
