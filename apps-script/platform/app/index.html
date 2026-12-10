@@ -63,7 +63,7 @@
     <div class="auth-logo"><span class="logo-mark"></span></div>
     <p class="eyebrow">XNK Coach</p>
     <h1 class="auth-title">Masuk</h1>
-    <p class="auth-sub">Pilih peran, lalu ketuk coach.</p>
+    <p class="auth-sub">Pilih peran, lalu cari coach.</p>
     <div class="app-resume" id="resume" hidden>
       <div><span class="label">Terakhir dibuka</span><b id="resume-name"></b></div>
       <a class="btn btn-primary" id="resume-go" href="/">Buka</a>
@@ -77,10 +77,10 @@
       </div>
     </div>
     <div class="field" style="margin-top:16px">
-      <span class="label" id="list-l">Pilih coach</span>
-      <!--FIND-->
-      <div class="app-list" id="list" aria-labelledby="list-l"><!--ROWS--></div>
-      <p class="hint" id="no-hit" hidden style="margin-top:10px">Tidak ada coach yang cocok.</p>
+      <label class="label" id="list-l" for="app-q">Coach</label>
+      <input class="input app-find" id="app-q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Ketik nama coach, tempat, atau kota" hidden>
+      <div class="app-list" id="list" role="list" aria-labelledby="list-l"></div>
+      <p class="hint" id="list-note" hidden style="margin-top:10px"></p>
     </div>
     <p class="hint app-foot" style="margin-top:18px;text-align:center">Coach baru? <a href="https://xnkcoach.id/">Kenali XNK Coach</a></p>
   </div>
@@ -95,38 +95,65 @@
 </div>
 <script>
 (function () {
-  var C = __COACHES__;
-  var d = 'klien', box = document.getElementById('role'), roles = box.querySelectorAll('button'), rows = document.querySelectorAll('#list .app-coach');
+  // [{s: slug, n: name, w: "place, city"}], sorted by name; filled in by tools/build-app.js.
+  var D = __DATA__;
+  var LIST_ALL = 5, LIST_MAX = 5;
+  var d = 'klien', box = document.getElementById('role'), roles = box.querySelectorAll('button');
+  var list = document.getElementById('list'), q = document.getElementById('app-q'), note = document.getElementById('list-note');
+  var bySlug = {}; D.forEach(function (c) { bySlug[c.s] = c; c.k = (c.n + ' ' + c.s + ' ' + c.w).toLowerCase(); });
   function url(s, dd) { return '/' + s + '/' + (dd === 'klien' ? 'klien/' : ''); }
+  function row(c) {
+    var a = document.createElement('a');
+    a.className = 'app-coach'; a.setAttribute('role', 'listitem'); a.setAttribute('data-s', c.s); a.href = url(c.s, d);
+    var av = document.createElement('span'); av.className = 'av'; av.setAttribute('aria-hidden', 'true');
+    av.textContent = ((c.n.match(/[A-Za-z0-9]/) || ['X'])[0]).toUpperCase();
+    var t = document.createElement('div'), b = document.createElement('b'), w = document.createElement('span');
+    b.textContent = c.n; w.textContent = c.w || ('app.xnkcoach.id/' + c.s); t.appendChild(b); t.appendChild(w);
+    a.appendChild(av); a.appendChild(t);
+    a.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>');
+    a.addEventListener('click', function () { try { localStorage.setItem('xnk_app_last', JSON.stringify({ s: c.s, d: d })); } catch (e) {} });
+    return a;
+  }
+  function say(t) { note.textContent = t; note.hidden = !t; }
+  // Few coaches: all of them. Many: nothing until 2 letters are typed, then the best matches (every word must match;
+  // a name that starts with the first word ranks first, then a word in the name, then place / city).
+  function render() {
+    list.textContent = '';
+    if (D.length <= LIST_ALL) { D.forEach(function (c) { list.appendChild(row(c)); }); say(''); return; }
+    var v = q.value.trim().toLowerCase();
+    if (v.length < 2) { say('Ada ' + D.length + ' coach. Ketik minimal 2 huruf.'); return; }
+    var words = v.split(/\s+/), hits = [];
+    D.forEach(function (c) {
+      if (!words.every(function (w) { return c.k.indexOf(w) !== -1; })) return;
+      var n = c.n.toLowerCase(), r = n.indexOf(words[0]) === 0 ? 0 : (' ' + n).indexOf(' ' + words[0]) !== -1 ? 1 : n.indexOf(words[0]) !== -1 ? 2 : 3;
+      hits.push({ c: c, r: r });
+    });
+    hits.sort(function (a, b) { return a.r - b.r || (a.c.n < b.c.n ? -1 : 1); });
+    hits.slice(0, LIST_MAX).forEach(function (h) { list.appendChild(row(h.c)); });
+    if (!hits.length) say('Coach tidak ditemukan. Cek ejaan, atau minta link dari coach.');
+    else if (hits.length > LIST_MAX) say((hits.length - LIST_MAX) + ' coach lain cocok. Ketik lebih lengkap.');
+    else say('');
+  }
   function pick(v) {
     d = v; box.setAttribute('data-d', v);
     for (var i = 0; i < roles.length; i++) { var on = roles[i].getAttribute('data-d') === v; roles[i].classList.toggle('active', on); roles[i].setAttribute('aria-checked', String(on)); }
+    var rows = list.querySelectorAll('.app-coach');
     for (var j = 0; j < rows.length; j++) rows[j].href = url(rows[j].getAttribute('data-s'), v);
   }
   for (var i = 0; i < roles.length; i++) roles[i].addEventListener('click', function () { pick(this.getAttribute('data-d')); });
-  for (var j = 0; j < rows.length; j++) rows[j].addEventListener('click', function () {
-    try { localStorage.setItem('xnk_app_last', JSON.stringify({ s: this.getAttribute('data-s'), d: d })); } catch (e) {}
-  });
-  // Search (shown from two coaches on): every typed word must be in the name, address, place or city.
-  var q = document.getElementById('app-q'), none = document.getElementById('no-hit');
-  if (q) q.addEventListener('input', function () {
-    var words = q.value.toLowerCase().split(/\s+/).filter(Boolean), shown = 0;
-    for (var k = 0; k < rows.length; k++) {
-      var t = rows[k].getAttribute('data-t'), ok = words.every(function (w) { return t.indexOf(w) !== -1; });
-      rows[k].hidden = !ok; if (ok) shown++;
-    }
-    none.hidden = shown > 0;
-  });
-  // ?d=coach opens on Coach (a coach can share one link); the last choice otherwise.
+  if (D.length > LIST_ALL) { q.hidden = false; q.addEventListener('input', render); }
+  // ?d=coach|klien picks the role (a coach can share one link) and ?c=<words> fills the search; else the last choice.
   var p = new URLSearchParams(location.search), last = null;
   try { last = JSON.parse(localStorage.getItem('xnk_app_last') || 'null'); } catch (e) {}
-  if (p.get('d') === 'coach' || p.get('d') === 'klien') pick(p.get('d'));
-  else if (last && C.indexOf(last.s) !== -1) {
-    pick(last.d === 'coach' ? 'coach' : 'klien');
-    document.getElementById('resume-name').textContent = (document.querySelector('#list .app-coach[data-s="' + last.s + '"] b') || {}).textContent + (last.d === 'klien' ? ' · klien' : ' · coach');
+  if (p.get('c') && D.length > LIST_ALL) q.value = p.get('c');
+  if (p.get('d') === 'coach' || p.get('d') === 'klien') d = p.get('d');
+  else if (last && bySlug[last.s]) {
+    d = last.d === 'coach' ? 'coach' : 'klien';
+    document.getElementById('resume-name').textContent = bySlug[last.s].n + (last.d === 'klien' ? ' · klien' : ' · coach');
     document.getElementById('resume-go').href = url(last.s, last.d);
     document.getElementById('resume').hidden = false;
-  } else pick('klien');
+  }
+  render(); pick(d);
 })();
 </script>
 </body>

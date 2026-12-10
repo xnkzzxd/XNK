@@ -15,9 +15,7 @@ test('builds the start page and each coach on the engine, with its own storage a
   const th = /href="\/(theme\.[0-9a-f]+\.css)"/.exec(files['index.html']);
   assert.ok(th && files[th[1]] && files[th[1]] === files['xnk/' + th[1]], 'start page uses the panel theme');
   assert.ok(files['index.html'].includes('class="auth-form"'), 'panel login markup');
-  assert.ok(files['index.html'].includes('<a class="app-coach" data-s="xnk"'), 'coach row');
-  assert.ok(files['index.html'].includes('Wellness Gym, Purwokerto'));
-  assert.ok(!files['index.html'].includes('id="app-q"'), 'no search for one coach');
+  assert.ok(files['index.html'].includes('var D = [{"s":"xnk","n":"XNK Personal Training","w":"Wellness Gym, Purwokerto"}];'), 'coach data');
   for (const [dir, kind, site] of [['xnk/', 'panel', 'app'], ['xnk/klien/', 'klien', 'client']]) {
     const conf = files[dir + 'config.js'];
     assert.ok(conf.includes('"exec":"' + A.ENGINE + 'xnk"'), dir + ' calls the engine');
@@ -46,7 +44,6 @@ test('refuses bad coach lists and engine addresses', () => {
   assert.throws(bad([{ slug: 'ab', build: 'own' }]), /brand/);
   fs.writeFileSync(f, JSON.stringify({ coaches: [row('ab', 'own'), { slug: 'cd', build: 'own', brand: '<b>Cd</b>' }] }));
   const two = A.build({ coaches: f }).files['index.html'];
-  assert.ok(two.includes('id="app-q"'), 'search from two coaches');
-  assert.ok(two.includes('&lt;b&gt;Cd&lt;/b&gt;') && !two.includes('<b><b>'), 'names escaped');
+  assert.ok(two.includes('"n":"\\u003cb>Cd\\u003c/b>"') && !two.includes('<b>Cd'), 'names cannot close the script');
   assert.throws(() => A.build({ engine: 'https://script.google.com/x' }), /engine/);
 });
