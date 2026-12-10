@@ -1,5 +1,9 @@
 # Phase V status (newest first)
 
+## 2026-12-10 · Tick no longer breaks the CPU limit
+
+- After the move, 1 in 3 warm-cache runs (`runWarmTick`, every 15 min) ended in "CPU Time exceeded" (HTTP 546/503) inside the 5-minute tick. The engine now skips it on Supabase (`skipTriggers`, D41: warm cache off once proven fast); reminders, push and emails are unchanged.
+
 ## 2026-12-09 · The owner's move ran (T-3133)
 - Brought forward from Sun 13 Dec to Wed 9 Dec by the owner (no client banner; the owner expected no use the next day). Re-armed `XNK_CUTOVER` at 15:08 UTC; the automatic script ran: pause 15:09:34, import done 15:15:06 (41 sheets, 7,693 rows; the 40 plus the old form reviews as `_xnk_ext`), files 15:16:48 (6 listed, 0 to copy), check ok (65 clients), live, redirect dispatched, done 15:16:49 UTC (22:16 WIB). The first cron call at 15:08 died with `WORKER_RESOURCE_LIMIT` and the next one carried on; worth watching on Free.
 - xnk.my.id, /legacy/ and the portal now redirect to xnkcoach.id/xnk/ (branch `moved-switch`); this change makes `moved.json` `on: true` on main so the branch can be deleted. Engine answers `getServerInfo` and `getPriceListPublic` for tenant `xnk`.

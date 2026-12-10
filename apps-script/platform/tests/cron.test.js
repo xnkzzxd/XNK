@@ -94,6 +94,18 @@ if (process.env.XNK_PG_URL) {
   test.after(() => sql.end());
 }
 
+test('engine: a trigger in skipTriggers is not run but counts as run (worker skips runWarmTick, D41)', async () => {
+  const store = createMemoryStore();
+  await store.put('c3', { sheets: {}, props: {}, triggers: [{ h: 'runWarmTick', every: 15 }] });
+  let now = at('2026-12-07T10:00:00');
+  const eng = createEngine(gsSource(), { store, now: () => now, skipTriggers: ['runWarmTick'] });
+  const r = await eng.tick('c3');
+  assert.deepEqual(r.ran, [{ h: 'runWarmTick', skipped: true, ms: 0 }]);
+  assert.equal((await store.load('c3')).triggerLast['runWarmTick@15'], now);
+  now += 5 * MIN;
+  assert.deepEqual((await eng.tick('c3')).ran, []);
+});
+
 test('engine: a failing trigger is reported and waits for its next turn', async () => {
   const store = createMemoryStore();
   await store.put('c2', { sheets: {}, props: {}, triggers: [{ h: 'noSuchHandler', every: 10 }] });

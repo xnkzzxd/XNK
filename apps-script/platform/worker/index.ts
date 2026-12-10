@@ -87,7 +87,7 @@ async function boot() {
   ownerMail = hub.xnk_owner_email ?? '';
   alertMail = mailer ? mailer.send : null;
   const mailCap = Number(Deno.env.get('XNK_MAIL_CAP') ?? '100') || 100;
-  engine = W.createEngine(W.GS, { store, files, push, mailer, mailCap, tz: 'Asia/Jakarta', execUrl: EXEC_URL });
+  engine = W.createEngine(W.GS, { store, files, push, mailer, mailCap, tz: 'Asia/Jakarta', execUrl: EXEC_URL, skipTriggers: ['runWarmTick'] });
   Object.assign(cold, { fetchMs: Math.round(t1 - t0), evalMs: Math.round(performance.now() - t1), at: new Date().toISOString() });
 }
 

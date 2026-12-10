@@ -38,6 +38,9 @@
   function createEngine(gsSource, opts) {
     const o = opts || {};
     const store = o.store;
+    // Trigger handlers this host does not run (the worker passes runWarmTick: the warm cache only prefills answers
+    // that Supabase serves in 40–350 ms anyway, and its ~3 s of work broke the 2 s CPU limit of the 5-minute tick).
+    const skipTriggers = Array.isArray(o.skipTriggers) ? o.skipTriggers : [];
     if (!store) throw new Error('engine: store missing');
     const files = o.files || F.createMemoryFiles();
     // Compiled once per isolate; calling it makes a fresh instance (new top-level variables = one Apps Script execution).
@@ -241,6 +244,11 @@
       const ran = [];
       for (const t of list) {
         const t0 = Date.now();
+        if (skipTriggers.includes(t.h)) {   // not run here (o.skipTriggers); counts as run so it is not due every tick
+          await store.commit(tenant, { triggerLast: { [t.key]: now }, metaOnly: true }, null).catch(() => {});
+          ran.push({ h: t.h, skipped: true, ms: 0 });
+          continue;
+        }
         try { ran.push({ h: t.h, saved: await trigger(tenant, t.h, t.key), ms: Date.now() - t0 }); }
         catch (e) {
           ran.push({ h: t.h, error: String(e && e.message || e), ms: Date.now() - t0 });
