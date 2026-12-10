@@ -11,7 +11,10 @@ test('builds the start page and each coach on the engine, with its own storage a
   const { files, coaches } = A.build({});
   assert.deepStrictEqual(coaches.map(c => c.slug), ['xnk']);
   assert.match(files['index.html'], /var C = \["xnk"\];/);
-  assert.ok(!files['index.html'].includes('__COACHES__'));
+  assert.ok(!/__[A-Z]+__/.test(files['index.html']));
+  const th = /href="\/(theme\.[0-9a-f]+\.css)"/.exec(files['index.html']);
+  assert.ok(th && files[th[1]] && files[th[1]] === files['xnk/' + th[1]], 'start page uses the panel theme');
+  assert.ok(files['index.html'].includes('class="auth-form"'), 'panel login markup');
   for (const [dir, kind, site] of [['xnk/', 'panel', 'app'], ['xnk/klien/', 'klien', 'client']]) {
     const conf = files[dir + 'config.js'];
     assert.ok(conf.includes('"exec":"' + A.ENGINE + 'xnk"'), dir + ' calls the engine');

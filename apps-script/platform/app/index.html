@@ -29,95 +29,86 @@
 <link rel="icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<!-- The coach panel's own theme (same file as /<slug>/), so this page is the panel login look (owner's signature). -->
+<link rel="stylesheet" href="__THEME__">
 <style>
-  :root { --bg: #fafaf9; --card: #fff; --fg: #0b0b0b; --muted: #5f5f5c; --line: #e4e4e0; --ink: #0b0b0b; --on-ink: #fff; --danger: #c62828; color-scheme: light; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #0b0b0b; --card: #161616; --fg: #f2f2f0; --muted: #a3a3a0; --line: #2a2a2a; --ink: #f2f2f0; --on-ink: #0b0b0b; --danger: #ff6b6b; color-scheme: dark; }
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--fg); }
-  body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; min-height: 100vh; min-height: 100dvh;
-    padding: calc(env(safe-area-inset-top) + 20px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 20px) calc(env(safe-area-inset-left) + 16px);
-    display: flex; flex-direction: column; align-items: center; }
-  main { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 14px; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; letter-spacing: .02em; }
-  .brand i { width: 36px; height: 36px; border-radius: 9px; background: var(--ink); color: var(--on-ink); display: grid; place-items: center; font-style: normal; font-size: 15px; }
-  h1 { margin: 6px 0 0; font-size: 26px; line-height: 1.2; }
-  .sub { margin: 0; color: var(--muted); }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
-  .lbl { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 0; }
-  .roles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .role { min-height: 64px; border: 1.5px solid var(--line); border-radius: 10px; background: transparent; color: var(--fg); font: inherit;
-    display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 10px 12px; cursor: pointer; text-align: left; }
-  .role b { font-size: 16px; }
-  .role span { font-size: 13px; color: var(--muted); }
-  .role[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
-  .role[aria-pressed="true"] span { color: inherit; opacity: .75; }
-  .field { display: flex; align-items: stretch; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; min-height: 48px; background: var(--bg); }
-  .field:focus-within { border-color: var(--fg); }
-  .field span { display: flex; align-items: center; padding: 0 2px 0 12px; color: var(--muted); white-space: nowrap; font-size: 15px; }
-  .field input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 16px; padding: 0 12px 0 0; outline: none; }
-  .go { min-height: 48px; border: 0; border-radius: 10px; background: var(--ink); color: var(--on-ink); font: inherit; font-weight: 700; cursor: pointer; }
-  .err { margin: 0; color: var(--danger); font-size: 14px; min-height: 0; }
-  .err:empty { display: none; }
-  .resume { display: flex; align-items: center; gap: 10px; }
-  .resume div { flex: 1; min-width: 0; }
-  .resume b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .resume a { min-height: 44px; min-width: 72px; padding: 0 14px; border-radius: 10px; background: var(--ink); color: var(--on-ink); font-weight: 700;
-    display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
-  .hint { margin: 0; font-size: 14px; color: var(--muted); }
-  .foot { font-size: 14px; color: var(--muted); text-align: center; margin: 4px 0 0; }
-  .foot a { color: var(--fg); font-weight: 700; display: inline-block; min-height: 44px; line-height: 44px; }
+  /* Only what the panel login has no part for: the role switch (panel .seg, thumb moved without script) and the address prefix. */
+  .app-role { display: grid; width: 100%; }
+  .app-role .seg-thumb { width: calc(50% - 4px); }
+  .app-role[data-d="klien"] .seg-thumb { transform: translateX(100%); }
+  .app-addr { display: flex; align-items: center; padding: 0; }
+  .app-addr .pre { flex: none; padding: 0 2px 0 14px; color: var(--fg-muted); font-size: 16px; }
+  .app-addr .input { border: 0; background: transparent; box-shadow: none; padding-left: 0; min-width: 0; flex: 1; }
+  .app-resume { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); margin-bottom: 20px; }
+  .app-resume div { flex: 1; min-width: 0; }
+  .app-resume b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app-resume .btn { flex: none; }
+  .app-foot a { color: var(--fg); font-weight: 700; display: inline-block; min-height: 44px; line-height: 44px; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<main>
-  <div class="brand"><i>X</i>XNK Coach</div>
-  <div>
-    <h1>Masuk</h1>
-    <p class="sub">Pilih peran, lalu isi alamat coach.</p>
-  </div>
-
-  <section class="card resume" id="resume" hidden>
-    <div><p class="lbl">Terakhir dibuka</p><b id="resume-name"></b></div>
-    <a id="resume-go" href="/">Buka</a>
-  </section>
-
-  <form class="card" id="f" novalidate>
-    <p class="lbl">Saya</p>
-    <div class="roles" role="group" aria-label="Peran">
-      <button type="button" class="role" data-d="coach" aria-pressed="false"><b>Coach</b><span>Panel coach, PIN</span></button>
-      <button type="button" class="role" data-d="klien" aria-pressed="true"><b>Klien</b><span>Portal, nomor WA</span></button>
+<div class="auth" role="main">
+  <form class="auth-form" id="f" novalidate>
+    <div class="auth-logo"><span class="logo-mark"></span></div>
+    <p class="eyebrow">XNK Coach</p>
+    <h1 class="auth-title">Masuk</h1>
+    <p class="auth-sub">Pilih peran, lalu isi alamat coach.</p>
+    <div class="app-resume" id="resume" hidden>
+      <div><span class="label">Terakhir dibuka</span><b id="resume-name"></b></div>
+      <a class="btn btn-primary" id="resume-go" href="/">Buka</a>
     </div>
-    <label class="lbl" for="slug">Alamat coach</label>
-    <div class="field"><span>app.xnkcoach.id/</span><input id="slug" name="slug" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="go" maxlength="30" placeholder="nama-coach"></div>
-    <p class="hint">Alamat ada di pesan atau tautan dari coach.</p>
-    <p class="err" id="err" role="alert"></p>
-    <button class="go" type="submit">Buka</button>
+    <div class="field">
+      <span class="label" id="role-l">Saya</span>
+      <div class="seg app-role" id="role" data-d="klien" role="radiogroup" aria-labelledby="role-l">
+        <span class="seg-thumb"></span>
+        <button type="button" role="radio" data-d="coach" aria-checked="false">Coach</button>
+        <button type="button" role="radio" data-d="klien" aria-checked="true" class="active">Klien</button>
+      </div>
+    </div>
+    <div class="field" style="margin-top:16px">
+      <label class="label" for="slug">Alamat coach</label>
+      <div class="input app-addr"><span class="pre">app.xnkcoach.id/</span><input class="input" id="slug" name="slug" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="go" maxlength="30" placeholder="nama-coach"></div>
+    </div>
+    <p id="err" class="form-error hide" role="alert" style="margin-top:12px"></p>
+    <button type="submit" class="btn btn-primary btn-lg btn-block" style="margin-top:20px">Buka</button>
+    <p class="hint app-foot" style="margin-top:18px;text-align:center">Coach baru? <a href="https://xnkcoach.id/">Kenali XNK Coach</a></p>
   </form>
-
-  <p class="foot">Coach baru? <a href="https://xnkcoach.id/">Kenali XNK Coach</a></p>
-</main>
+  <div class="auth-art" aria-hidden="true">
+    <div class="art-grid"></div>
+    <div class="art-orb o3"></div>
+    <div class="art-orb o2"></div>
+    <div class="art-orb o1"></div>
+    <span class="logo-mark art-logo"></span>
+    <div class="art-caption"><b>XNK Coach</b><span>Panel coach dan portal klien dalam satu aplikasi.</span></div>
+  </div>
+</div>
 <script>
 (function () {
   var C = __COACHES__;
-  var d = 'klien', roles = document.querySelectorAll('.role'), input = document.getElementById('slug'), err = document.getElementById('err');
-  function pick(v) { d = v; for (var i = 0; i < roles.length; i++) roles[i].setAttribute('aria-pressed', String(roles[i].getAttribute('data-d') === v)); }
+  var d = 'klien', box = document.getElementById('role'), roles = box.querySelectorAll('button'), input = document.getElementById('slug'), err = document.getElementById('err');
+  function pick(v) {
+    d = v; box.setAttribute('data-d', v);
+    for (var i = 0; i < roles.length; i++) { var on = roles[i].getAttribute('data-d') === v; roles[i].classList.toggle('active', on); roles[i].setAttribute('aria-checked', String(on)); }
+  }
   for (var i = 0; i < roles.length; i++) roles[i].addEventListener('click', function () { pick(this.getAttribute('data-d')); });
+  function say(t) { err.textContent = t; err.classList.toggle('hide', !t); }
   function clean(s) { return String(s || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^app\.xnkcoach\.id\//, '').replace(/^xnkcoach\.id\//, '').split(/[\/?#]/)[0]; }
   function url(s, dd) { return '/' + s + '/' + (dd === 'klien' ? 'klien/' : ''); }
   function remember(s, dd) { try { localStorage.setItem('xnk_app_last', JSON.stringify({ s: s, d: dd })); } catch (e) {} }
   document.getElementById('f').addEventListener('submit', function (e) {
     e.preventDefault();
     var s = clean(input.value);
-    if (!s) { err.textContent = 'Isi alamat coach dulu.'; input.focus(); return; }
-    if (C.indexOf(s) === -1) { err.textContent = 'Alamat coach tidak ditemukan. Cek lagi ejaannya.'; input.focus(); return; }
-    err.textContent = '';
+    if (!s) { say('Isi alamat coach dulu.'); input.focus(); return; }
+    if (C.indexOf(s) === -1) { say('Alamat coach tidak ditemukan. Cek lagi ejaannya.'); input.focus(); return; }
+    say('');
     remember(s, d);
     location.href = url(s, d);
   });
-  input.addEventListener('input', function () { err.textContent = ''; });
+  input.addEventListener('input', function () { say(''); });
   // ?c=<slug>&d=coach|klien prefills (a coach can share one link); the last choice prefills otherwise.
   var q = new URLSearchParams(location.search), last = null;
   try { last = JSON.parse(localStorage.getItem('xnk_app_last') || 'null'); } catch (e) {}

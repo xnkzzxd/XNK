@@ -84,8 +84,16 @@ function build(opts) {
       for (const [n, t] of Object.entries(out)) files[c.slug + '/' + dir + n] = t;
     }
   }
-  const page = fs.readFileSync(path.join(HERE, 'app', 'index.html'), 'utf8');
+  // The start page is the coach panel's login (owner's rule: every login / start page uses that look), so it loads the
+  // panel's own theme file, copied to the root under the same content-hashed name.
+  const panel = STATIC.build({ site: 'app', exec: engine + 'x' });
+  const theme = Object.keys(panel).find(n => /^theme\.[0-9a-f]+\.css$/.test(n));
+  if (!theme) throw new Error('build-app: theme.<hash>.css tidak ada di build panel.');
+  files[theme] = panel[theme];
+  let page = fs.readFileSync(path.join(HERE, 'app', 'index.html'), 'utf8');
   if (page.split('__COACHES__').length !== 3) throw new Error('build-app: app/index.html harus memuat __COACHES__ dua kali.');
+  if (page.split('__THEME__').length !== 2) throw new Error('build-app: app/index.html harus memuat __THEME__ sekali.');
+  page = page.split('__THEME__').join('/' + theme);
   files['index.html'] = page.split('__COACHES__').join(JSON.stringify(coaches.map(c => c.slug)));
   // Unknown addresses go back to the start page (Cloudflare serves 404.html with status 404).
   files['404.html'] = '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>XNK Coach</title>' +
