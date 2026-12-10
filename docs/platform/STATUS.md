@@ -1,5 +1,11 @@
 # Phase V status (newest first)
 
+## 2026-12-10 · Health email (D112) and stopped ticks
+
+- `usage.health()`: one email to the owner from 07:00 WIB, every day for 14 days after any coach's move (props `XNK_CUTOVER`), then Mondays. It holds yesterday's calls, data out and errors, Free-plan usage %, and per live coach the last reminder run, emails sent today and the last nightly copy to the Sheet (`exportSeen` on `_export`). Numbers and coach names only. Slowest calls are not recorded yet.
+- `tickStart` / `tickEnd`: a tick killed by the CPU limit used to leave no trace; the next tick now counts it as error `tick-stopped`, so it shows in the error email and the health email.
+- 2026-12-10: the nightly copy back to the owner's Sheet was switched on from Supabase with `movePushBack` (PR 286).
+
 ## 2026-12-10 · Tick no longer breaks the CPU limit
 
 - **No owner emails since the move:** Apps Script ran as the coach's Google account, so `Session.getEffectiveUser()` was the address for the reminder lists (wa.me buttons), the 05:00 / 20:00 daily email, session alerts and the weekly report. The engine had no such user, so these emails had no recipient and none went out on 10 Dec. The worker now gives the engine `effectiveUser(tenant, props)`: prop `XNK_OWNER_EMAIL` of a moved coach (set it at each hub coach's move), and for the owner's own coach (`XNK_OWNER_TENANT`, default `xnk`) Vault `xnk_owner_email`.
