@@ -1283,6 +1283,9 @@ module.exports = { STEPS, fresh, run, summary };
   function createEngine(gsSource, opts) {
     const o = opts || {};
     const store = o.store;
+    // Trigger handlers this host does not run (the worker passes runWarmTick: the warm cache only prefills answers
+    // that Supabase serves in 40–350 ms anyway, and its ~3 s of work broke the 2 s CPU limit of the 5-minute tick).
+    const skipTriggers = Array.isArray(o.skipTriggers) ? o.skipTriggers : [];
     if (!store) throw new Error('engine: store missing');
     const files = o.files || F.createMemoryFiles();
     // Compiled once per isolate; calling it makes a fresh instance (new top-level variables = one Apps Script execution).
@@ -1290,11 +1293,17 @@ module.exports = { STEPS, fresh, run, summary };
     let writes = null;
     const LocalDate = G.makeLocalDate(Date, o.tzOffsetMin == null ? 420 : o.tzOffsetMin);
 
+    // Session.getEffectiveUser(): Apps Script ran as the coach's Google account, so emails "to the owner" (reminder
+    // lists, daily email, session alerts) went there. o.effectiveUser is that address, or a function (tenant, props).
+    function userOf(snap) {
+      const u = typeof o.effectiveUser === 'function' ? o.effectiveUser(snap.tenant, snap.props || {}) : o.effectiveUser;
+      return u ? String(u) : '';
+    }
     function instance(snap) {
       const g = G.makeServices({
         tenant: snap.tenant, tz: o.tz, sheets: snap.sheets, props: snap.props, cache: snap.cache, triggers: snap.triggers,
         files: snap.files, filesPublicBase: snap.tenant ? files.publicBase(snap.tenant) : '',
-        Date: LocalDate, now: o.now, execUrl: o.execUrl, effectiveUser: o.effectiveUser, fetch: o.fetch, mail: o.mail, log: o.log,
+        Date: LocalDate, now: o.now, execUrl: o.execUrl, effectiveUser: userOf(snap), fetch: o.fetch, mail: o.mail, log: o.log,
         mailQuota: mailLeft(snap.mailSent),
       });
       const lookup = factory.apply(null, SERVICE_NAMES.map(n => (n === 'Date' ? LocalDate : g.services[n])));
@@ -1486,6 +1495,11 @@ module.exports = { STEPS, fresh, run, summary };
       const ran = [];
       for (const t of list) {
         const t0 = Date.now();
+        if (skipTriggers.includes(t.h)) {   // not run here (o.skipTriggers); counts as run so it is not due every tick
+          await store.commit(tenant, { triggerLast: { [t.key]: now }, metaOnly: true }, null).catch(() => {});
+          ran.push({ h: t.h, skipped: true, ms: 0 });
+          continue;
+        }
         try { ran.push({ h: t.h, saved: await trigger(tenant, t.h, t.key), ms: Date.now() - t0 }); }
         catch (e) {
           ran.push({ h: t.h, error: String(e && e.message || e), ms: Date.now() - t0 });

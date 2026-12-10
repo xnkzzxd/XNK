@@ -94,6 +94,29 @@ if (process.env.XNK_PG_URL) {
   test.after(() => sql.end());
 }
 
+test('engine: a trigger in skipTriggers is not run but counts as run (worker skips runWarmTick, D41)', async () => {
+  const store = createMemoryStore();
+  await store.put('c3', { sheets: {}, props: {}, triggers: [{ h: 'runWarmTick', every: 15 }] });
+  let now = at('2026-12-07T10:00:00');
+  const eng = createEngine(gsSource(), { store, now: () => now, skipTriggers: ['runWarmTick'] });
+  const r = await eng.tick('c3');
+  assert.deepEqual(r.ran, [{ h: 'runWarmTick', skipped: true, ms: 0 }]);
+  assert.equal((await store.load('c3')).triggerLast['runWarmTick@15'], now);
+  now += 5 * MIN;
+  assert.deepEqual((await eng.tick('c3')).ran, []);
+});
+
+test('engine: effectiveUser can be a function of the coach (owner emails get a recipient after the move)', async () => {
+  const store = createMemoryStore();
+  await store.put('xnk', { sheets: {}, props: {} });
+  await store.put('c4', { sheets: {}, props: { XNK_OWNER_EMAIL: 'coach@example.com' } });
+  await store.put('c5', { sheets: {}, props: {} });
+  const eng = createEngine(gsSource(), { store, effectiveUser: (t, p) => p.XNK_OWNER_EMAIL || (t === 'xnk' ? 'owner@example.com' : '') });
+  assert.equal((await eng.call('xnk', '_notifEmailRecipient_', [])).value, 'owner@example.com');
+  assert.equal((await eng.call('c4', '_notifEmailRecipient_', [])).value, 'coach@example.com');
+  assert.equal((await eng.call('c5', '_notifEmailRecipient_', [])).value, '');
+});
+
 test('engine: a failing trigger is reported and waits for its next turn', async () => {
   const store = createMemoryStore();
   await store.put('c2', { sheets: {}, props: {}, triggers: [{ h: 'noSuchHandler', every: 10 }] });
