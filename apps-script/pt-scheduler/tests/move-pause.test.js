@@ -59,3 +59,21 @@ test('bootstraps carry the pause; freeze blocks writes on production and clears 
   post(env, 'setMovePause', [SECRET, null]);
   assert.equal(env.call('getAdminBootstrap', tok).pause, null);
 });
+
+test('movePushBack: MOVE_SECRET only, valid engine address only, works while frozen, empty switches it off', () => {
+  const env = seededEnv();
+  env.props.MOVE_SECRET = SECRET;
+  const URL = 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/xnk-engine/xnk';
+  assert.match(post(env, 'movePushBack', ['x'.repeat(40), URL]).error, /tidak valid/);
+  assert.match(post(env, 'movePushBack', [SECRET, 'https://evil.test/x']).error, /Alamat mesin baru tidak valid/);
+  env.call('setMovePause', SECRET, { at: '2026-12-09T15:08:00Z', min: 30, to: 'https://xnkcoach.id/xnk/klien/', freeze: true });
+  const r = post(env, 'movePushBack', [SECRET, URL]);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(env.props.MOVE_PUSHBACK_URL, URL);
+  assert.equal(env.triggers.filter(t => t.getHandlerFunction() === 'runPushBack').length, 1);
+  post(env, 'movePushBack', [SECRET, URL]);
+  assert.equal(env.triggers.filter(t => t.getHandlerFunction() === 'runPushBack').length, 1, 'never two triggers');
+  assert.equal(post(env, 'movePushBack', [SECRET, '']).ok, true);
+  assert.equal(env.props.MOVE_PUSHBACK_URL, undefined);
+  assert.equal(env.triggers.filter(t => t.getHandlerFunction() === 'runPushBack').length, 0);
+});

@@ -4,7 +4,7 @@
 // (requireOwner_) functions, trigger handlers, doGet/doPost/include and helpers are not in it.
 function _apiTable_() {
   return {
-    // public: no token (28)
+    // public: no token (29)
     adminLogin: adminLogin,
     memberLoginByPhone: memberLoginByPhone,
     memberLoginByKey: memberLoginByKey,
@@ -28,6 +28,7 @@ function _apiTable_() {
     moveExport: moveExport,
     moveFiles: moveFiles,
     setMovePause: setMovePause,
+    movePushBack: movePushBack,
     hubPushKey: hubPushKey,
     hubSiteUrl: hubSiteUrl,
     hubReadonly: hubReadonly,
