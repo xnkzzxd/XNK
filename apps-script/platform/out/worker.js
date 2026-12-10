@@ -1293,11 +1293,17 @@ module.exports = { STEPS, fresh, run, summary };
     let writes = null;
     const LocalDate = G.makeLocalDate(Date, o.tzOffsetMin == null ? 420 : o.tzOffsetMin);
 
+    // Session.getEffectiveUser(): Apps Script ran as the coach's Google account, so emails "to the owner" (reminder
+    // lists, daily email, session alerts) went there. o.effectiveUser is that address, or a function (tenant, props).
+    function userOf(snap) {
+      const u = typeof o.effectiveUser === 'function' ? o.effectiveUser(snap.tenant, snap.props || {}) : o.effectiveUser;
+      return u ? String(u) : '';
+    }
     function instance(snap) {
       const g = G.makeServices({
         tenant: snap.tenant, tz: o.tz, sheets: snap.sheets, props: snap.props, cache: snap.cache, triggers: snap.triggers,
         files: snap.files, filesPublicBase: snap.tenant ? files.publicBase(snap.tenant) : '',
-        Date: LocalDate, now: o.now, execUrl: o.execUrl, effectiveUser: o.effectiveUser, fetch: o.fetch, mail: o.mail, log: o.log,
+        Date: LocalDate, now: o.now, execUrl: o.execUrl, effectiveUser: userOf(snap), fetch: o.fetch, mail: o.mail, log: o.log,
         mailQuota: mailLeft(snap.mailSent),
       });
       const lookup = factory.apply(null, SERVICE_NAMES.map(n => (n === 'Date' ? LocalDate : g.services[n])));

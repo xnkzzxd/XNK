@@ -86,8 +86,12 @@ async function boot() {
   const mailer = resendKey ? W.createResendMail({ key: resendKey, from: Deno.env.get('XNK_MAIL_FROM') ?? undefined }) : undefined;
   ownerMail = hub.xnk_owner_email ?? '';
   alertMail = mailer ? mailer.send : null;
+  const OWNER_TENANT = Deno.env.get('XNK_OWNER_TENANT') ?? 'xnk';
   const mailCap = Number(Deno.env.get('XNK_MAIL_CAP') ?? '100') || 100;
-  engine = W.createEngine(W.GS, { store, files, push, mailer, mailCap, tz: 'Asia/Jakarta', execUrl: EXEC_URL, skipTriggers: ['runWarmTick'] });
+  engine = W.createEngine(W.GS, { store, files, push, mailer, mailCap, tz: 'Asia/Jakarta', execUrl: EXEC_URL, skipTriggers: ['runWarmTick'],
+    // Who Apps Script ran as (Session.getEffectiveUser): a moved coach's prop XNK_OWNER_EMAIL; the platform owner's own
+    // coach (XNK_OWNER_TENANT, default xnk) falls back to Vault xnk_owner_email. Without it no owner email had a recipient.
+    effectiveUser: (t: string, p: Record<string, string>) => String(p.XNK_OWNER_EMAIL || '') || (t === OWNER_TENANT ? ownerMail : '') });
   Object.assign(cold, { fetchMs: Math.round(t1 - t0), evalMs: Math.round(performance.now() - t1), at: new Date().toISOString() });
 }
 
