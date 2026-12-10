@@ -1007,6 +1007,9 @@ module.exports = { TRIGGER_SPECS, triggersFor, checksum, pull, stagedCall, load,
 //               and egress this month and the size per coach; when any metric reaches 70 % or 90 % of its Free limit
 //               for the first time this month it emails the owner. Errors since the last alert go out at most once
 //               every 30 minutes, grouped. The owner's address lives only in Vault (xnk_owner_email).
+// health()      D112 health email: 07:00 WIB every day for 14 days after any coach's move, then Mondays: yesterday's
+//               calls and errors (stopped ticks included), Free-plan usage, and per moved coach the last reminder run,
+//               emails sent and the last nightly copy back to the Sheet.
 // Only numbers and coach names ever go into an alert.
 
 const MB = 1024 * 1024;
@@ -1015,6 +1018,8 @@ const LABEL = { db: 'Database', storage: 'Storage (foto, bukti)', calls: 'Panggi
 const LEVELS = [70, 90];
 const WATCH_HOUR = 8;               // WIB
 const ERROR_GAP_MS = 30 * 60 * 1000;
+const HEALTH_HOUR = 7;              // WIB
+const HEALTH_DAILY_DAYS = 14;       // D112: daily for two weeks after a move, then Mondays
 
 /** WIB day, month and hour of a moment (Jakarta is UTC+7, no daylight saving). */
 function wib(now) {
@@ -1056,6 +1061,44 @@ function usageMail(items, all, coaches, day) {
     'Pilihan: rapikan data lama (Claude bisa bantu), atau naik ke paket berbayar. Belum ada yang berubah.',
   ];
   return { subject: 'XNK: pemakaian Supabase ' + top + ' %', text: lines.join('\n') };
+}
+
+const DAY_MS = 86400000;
+const wibTime = ms => (ms ? new Date(ms + 7 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' WIB' : 'belum pernah');
+
+/** Is the health email due on WIB day w? moves = ms of each coach's finished move. */
+function healthDue(w, now, moves) {
+  if (w.hour < HEALTH_HOUR) return false;
+  const recent = (moves || []).some(t => t && now.getTime() - t < HEALTH_DAILY_DAYS * DAY_MS);
+  return recent || new Date(w.day + 'T00:00:00Z').getUTCDay() === 1;
+}
+
+/**
+ * Health email text. x = { day, yesterday, calls, bytes, errors: [{where, tenant, n}], items (levels()),
+ * coaches: [{tenant, reminder (ms), mails (today), copy (ms)}] }.
+ */
+function healthMail(x) {
+  const n = (x.errors || []).reduce((m, r) => m + r.n, 0);
+  const hot = (x.items || []).filter(i => i.level > 0);
+  const ok = !n && !hot.length;
+  const lines = [
+    'Kesehatan mesin baru, ' + x.day + (ok ? ': semua baik.' : ': ada yang perlu dilihat.'),
+    '',
+    'Kemarin (' + x.yesterday + '):',
+    '  Panggilan: ' + Math.round(x.calls || 0).toLocaleString('en-US') + ', data keluar ' + human('db', x.bytes || 0),
+    '  Kesalahan: ' + (n ? n + '×' : 'tidak ada'),
+    ...(x.errors || []).map(r => '    ' + r.where + ' · ' + (r.tenant || '-') + ': ' + r.n + '×'),
+    '',
+    'Paket Free Supabase:',
+    ...(x.items || []).map(i => (i.level ? '! ' : '  ') + LABEL[i.key] + ': ' + i.pct + ' %'),
+    '',
+    'Per coach:',
+    ...(x.coaches || []).map(c => '  ' + c.tenant + ': pengingat terakhir ' + wibTime(c.reminder) + ', email hari ini ' +
+      (c.mails || 0) + ', salinan ke Sheet ' + wibTime(c.copy)),
+    '',
+    'Email ini harian selama 14 hari setelah pindah, lalu tiap Senin.',
+  ];
+  return { subject: 'XNK: kesehatan ' + x.day + (ok ? ' · baik' : ' · ' + (n ? n + ' kesalahan' : 'pemakaian tinggi')), text: lines.join('\n') };
 }
 
 /** Email text for grouped errors. rows = [{where, tenant, n}]. */
@@ -1150,7 +1193,60 @@ async function watch(sql, o) {
   return out;
 }
 
-module.exports = { LIMITS, LEVELS, WATCH_HOUR, ERROR_GAP_MS, wib, levels, toAlert, usageMail, errorMail, record, recordError, measure, watch };
+/** D112: send the health email once a WIB day when due (healthDue). o = { now, send, to, hasStorage, limits? }. */
+async function health(sql, o) {
+  const now = o.now || new Date();
+  const w = wib(now);
+  if (!(o.send && o.to)) return null;
+  const st = (await getState(sql, 'health')) || {};
+  if (st.day === w.day) return null;
+  const cut = await sql`select tenant_id, value from props where key = 'XNK_CUTOVER'`;
+  const moves = cut.map(r => { try { const v = JSON.parse(r.value); const log = (v && v.done && v.log) || []; return log.length ? Date.parse(log[log.length - 1].t) : 0; } catch (e) { return 0; } });
+  if (!healthDue(w, now, moves)) return null;
+  const yesterday = new Date(Date.parse(w.day + 'T00:00:00Z') - DAY_MS).toISOString().slice(0, 10);
+  const from = new Date(Date.parse(yesterday + 'T00:00:00+07:00')), to = new Date(from.getTime() + DAY_MS);
+  const u = await sql`select calls, bytes from usage_daily where day = ${yesterday}`;
+  const er = await sql`select where_, tenant, count(*) as n from usage_errors where at >= ${from} and at < ${to}
+                       group by where_, tenant order by n desc limit 20`;
+  const m = await measure(sql, w.month, o.hasStorage);
+  const live = await sql`select p.tenant_id, max(case when p.key = 'RMD_LAST_tick' then p.value end) as rmd,
+                                bool_or(p.key = 'XNK_LIVE' and p.value = 'true') as live
+                         from props p where p.key in ('RMD_LAST_tick', 'XNK_LIVE') group by p.tenant_id`;
+  const coaches = [];
+  for (const r of live.filter(x => x.live)) {
+    const t = String(r.tenant_id);
+    const ms = await sql`select mail_sent from tenant_state where tenant_id = ${t}`;
+    const sent = ms.length ? ms[0].mail_sent || {} : {};
+    const copy = (await getState(sql, 'export:' + t)) || {};
+    coaches.push({ tenant: t, reminder: Number(r.rmd) || 0, mails: sent.day === w.day ? Number(sent.n) || 0 : 0, copy: Number(copy.at) || 0 });
+  }
+  const x = {
+    day: w.day, yesterday, calls: u.length ? Number(u[0].calls) : 0, bytes: u.length ? Number(u[0].bytes) : 0,
+    errors: er.map(r => ({ where: String(r.where_), tenant: String(r.tenant), n: Number(r.n) })),
+    items: levels(m.nums, o.limits), coaches,
+  };
+  await o.send(Object.assign({ to: o.to }, healthMail(x)));
+  await setState(sql, 'health', { day: w.day });
+  return { sent: true, errors: x.errors.length };
+}
+
+/** A tick that started but never finished (CPU limit, crash) is counted as an error by the next tick. */
+async function tickStart(sql, now) {
+  const st = (await getState(sql, 'tick')) || {};
+  if (st.start && !(st.end >= st.start)) await recordError(sql, 'tick-stopped', '', now);
+  await setState(sql, 'tick', { start: (now || new Date()).getTime() });
+}
+async function tickEnd(sql, now) {
+  const st = (await getState(sql, 'tick')) || {};
+  await setState(sql, 'tick', { start: st.start || 0, end: (now || new Date()).getTime() });
+}
+
+/** The nightly copy back to the coach's Sheet asked for data (exportRoute): remember when. */
+async function exportSeen(sql, tenant, now) {
+  await setState(sql, 'export:' + String(tenant).slice(0, 40), { at: (now || new Date()).getTime() });
+}
+
+module.exports = { HEALTH_HOUR, HEALTH_DAILY_DAYS, healthDue, healthMail, health, tickStart, tickEnd, exportSeen, LIMITS, LEVELS, WATCH_HOUR, ERROR_GAP_MS, wib, levels, toAlert, usageMail, errorMail, record, recordError, measure, watch };
 
   },
   "./cutover.js": function (module, exports, require) {

@@ -38,6 +38,32 @@ test('alert texts hold numbers and coach names only', () => {
   assert.match(e.text, /request · xnk: 3×/);
 });
 
+test('health email (D112): daily for 14 days after a move, then Mondays, from 07:00 WIB', () => {
+  const at = iso => new Date(iso);
+  const moved = Date.parse('2026-12-09T15:16:49Z');
+  const due = iso => U.healthDue(U.wib(at(iso)), at(iso), [moved]);
+  assert.equal(due('2026-12-09T23:30:00Z'), false, '06:30 WIB: too early');
+  assert.equal(due('2026-12-10T00:05:00Z'), true, '07:05 WIB the day after the move');
+  assert.equal(due('2026-12-23T00:05:00Z'), true, 'day 13');
+  assert.equal(due('2026-12-25T00:05:00Z'), false, 'Friday after two weeks');
+  assert.equal(due('2026-12-28T00:05:00Z'), true, 'Monday');
+  assert.equal(U.healthDue(U.wib(at('2026-12-28T00:05:00Z')), at('2026-12-28T00:05:00Z'), []), true, 'no move: Mondays only');
+});
+
+test('health email text: numbers and coach names only, says when all is well', () => {
+  const items = U.levels({ db: 20 * MB, storage: 0, calls: 1500, egress: 10 * MB });
+  const base = { day: '2026-12-11', yesterday: '2026-12-10', calls: 380, bytes: 2 * MB, items,
+    coaches: [{ tenant: 'xnk', reminder: Date.parse('2026-12-11T08:40:00Z'), mails: 3, copy: 0 }] };
+  const ok = U.healthMail(Object.assign({ errors: [] }, base));
+  assert.match(ok.subject, /baik/);
+  assert.match(ok.text, /Kesalahan: tidak ada/);
+  assert.match(ok.text, /xnk: pengingat terakhir 2026-12-11 15:40 WIB, email hari ini 3, salinan ke Sheet belum pernah/);
+  const bad = U.healthMail(Object.assign({ errors: [{ where: 'tick-stopped', tenant: '', n: 2 }] }, base));
+  assert.match(bad.subject, /2 kesalahan/);
+  assert.match(bad.text, /tick-stopped · -: 2×/);
+  assert.doesNotMatch(bad.text + ok.text, /@|\+62|08\d{8}/);
+});
+
 if (process.env.XNK_PG_URL) {
   const postgres = require('postgres');
   const { applySchema } = require('./pg-schema.js');
@@ -92,6 +118,33 @@ if (process.env.XNK_PG_URL) {
     await U.recordError(sql, 'request', 'xnk', new Date('2027-01-02T01:00:00Z'));
     const r4 = await U.watch(sql, { now: new Date('2027-01-02T02:00:00Z'), limits: tiny });
     assert.equal(r4.usage.alerted, false);
+  });
+  test('postgres: a stopped tick is counted; health email once a day with the moved coach', async () => {
+    await applySchema(sql);
+    await sql`truncate usage_daily, usage_errors, usage_state`;
+    await U.tickStart(sql, new Date('2026-12-10T00:00:00Z'));
+    await U.tickStart(sql, new Date('2026-12-10T00:05:00Z'));   // the first one never ended
+    await U.tickEnd(sql, new Date('2026-12-10T00:05:05Z'));
+    await U.tickStart(sql, new Date('2026-12-10T00:10:00Z'));
+    const er = await sql`select where_ from usage_errors`;
+    assert.deepEqual(er.map(r => r.where_), ['tick-stopped']);
+
+    await sql`delete from props where tenant_id = 'hx1'`;
+    await sql`insert into tenant_state (tenant_id) values ('hx1') on conflict do nothing`;
+    await sql`insert into props (tenant_id, key, value) values ('hx1', 'XNK_LIVE', 'true'), ('hx1', 'RMD_LAST_tick', '1796881202676'),
+      ('hx1', 'XNK_CUTOVER', ${JSON.stringify({ done: true, log: [{ step: 'done', t: '2026-12-09T15:16:49Z' }] })})`;
+    await U.exportSeen(sql, 'hx1', new Date('2026-12-10T19:00:00Z'));
+    const mails = [];
+    const send = async m => { mails.push(m); };
+    const h = now => U.health(sql, { now, send, to: 'owner@example.com' });
+    assert.equal(await h(new Date('2026-12-10T23:00:00Z')), null, '06:00 WIB');
+    assert.equal((await h(new Date('2026-12-11T00:05:00Z'))).sent, true);
+    assert.equal(await h(new Date('2026-12-11T00:10:00Z')), null, 'once a day');
+    assert.equal(mails.length, 1);
+    assert.match(mails[0].text, /tick-stopped/);
+    assert.match(mails[0].text, /hx1: pengingat terakhir 2026-12-10 12:40 WIB, email hari ini 0, salinan ke Sheet 2026-12-11 02:00 WIB/);
+    await sql`delete from props where tenant_id = 'hx1'`;
+    await sql`delete from tenant_state where tenant_id = 'hx1'`;
   });
   test.after(() => sql.end());
 }

@@ -70,7 +70,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [ ] **T-3184** Realtime "changed" signals for Jadwal / Hari ini and the live workout (D96–D99); sets stream only while the coach watches.
 - [ ] **T-3185** "Kirim pengingat" list on Hari ini + coach push for Free coaches (D101, screenshots first); iPhone install card (D105).
 - [x] **T-3186** Measure CPU per call on the owner's real data (xnkcoach.id/xnk) before the move night (D103); pass = main screens at least 30 % faster than Apps Script (D115).
-- [ ] **T-3187** Security and data: "Hapus akun" request + coach confirm + deletion (D107), monthly restore drill on xnk-test (D108), PIN-lock email to the coach (D109), Turnstile + email link on sign-up (D110), move-night live checklist with automatic repoint (D111), 07:00 health email for 2 weeks then weekly (D112).
+- [ ] **T-3187** Security and data: "Hapus akun" request + coach confirm + deletion (D107), monthly restore drill on xnk-test (D108), PIN-lock email to the coach (D109), Turnstile + email link on sign-up (D110), move-night live checklist with automatic repoint (D111), 07:00 health email for 2 weeks then weekly (D112, built 2026-12-10: `usage.health`).
 - [ ] **T-3179** Move xnkcoach.id/xnk → app.xnkcoach.id/xnk with a redirect (D58); xnk.web.id coaches then move straight into the new app (Wave 5, D65).
 
 ## After Phase V (separate phases)
