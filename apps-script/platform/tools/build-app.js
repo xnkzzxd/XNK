@@ -102,7 +102,7 @@ function build(opts) {
   // carries every coach's public name, place and city; up to LIST_ALL coaches are listed at once, above that the page is
   // search-first and shows the best LIST_MAX matches (app/index.html). Data is escaped for a <script> block.
   const data = coaches.slice().sort((a, b) => a.brand.localeCompare(b.brand, 'id'))
-    .map(c => ({ s: c.slug, n: c.brand, w: [c.place.name, c.place.city].filter(Boolean).join(', ') }));
+    .map(c => ({ s: c.slug, n: c.brand, w: [c.place.name, c.place.city].filter(Boolean).join(', '), c: c.place.city }));
   if (!page.includes('__DATA__')) throw new Error('build-app: __DATA__ tidak ada di app/index.html.');
   page = page.replace('__DATA__', () => JSON.stringify(data).replace(/</g, '\\u003c'));
   files['index.html'] = page.split('__COACHES__').join(JSON.stringify(coaches.map(c => c.slug)));

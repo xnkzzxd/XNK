@@ -4,18 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
 <script>
-/* T-3171: already logged in on this device → open that coach's panel or portal at once. The page stays when the address
-   has #… or ?pilih (the "Ganti" link). Tokens are read from "<slug>:" keys (storage prefix of each coach page); nothing
-   is sent anywhere. The coach list C is filled in by tools/build-app.js. */
+/* T-3171: already logged in on this device → open that coach's panel or portal at once: the last one opened, or the only
+   login on this device. The page stays when the address has #… or ?pilih ("Ganti coach"). Tokens are read from
+   "<slug>:" keys (storage prefix of each coach page); nothing is sent anywhere. C is filled in by tools/build-app.js. */
 (function () {
   var C = __COACHES__;
+  function go(s, d) { location.replace('/' + s + '/' + (d === 'klien' ? 'klien/' : '')); }
   function run() {
     try {
-      if (location.hash || /[?&]pilih(=|&|$)/.test(location.search)) return;
-      var last = JSON.parse(localStorage.getItem('xnk_app_last') || 'null');
-      if (!last || C.indexOf(last.s) === -1) return;
-      var key = last.s + ':xnk_' + (last.d === 'klien' ? 'member' : 'admin') + '_token';
-      if (localStorage.getItem(key)) location.replace('/' + last.s + '/' + (last.d === 'klien' ? 'klien/' : ''));
+      if (location.hash || /[?&](pilih|c|d)(=|&|$)/.test(location.search)) return;
+      var ls = localStorage, last = JSON.parse(ls.getItem('xnk_app_last') || 'null');
+      if (last && C.indexOf(last.s) !== -1 && ls.getItem(last.s + ':xnk_' + (last.d === 'klien' ? 'member' : 'admin') + '_token')) return go(last.s, last.d);
+      var found = [];
+      for (var i = 0; i < ls.length; i++) {
+        var m = /^([a-z0-9-]+):xnk_(admin|member)_token$/.exec(ls.key(i) || '');
+        if (m && C.indexOf(m[1]) !== -1 && ls.getItem(m[0])) found.push([m[1], m[2] === 'member' ? 'klien' : 'coach']);
+      }
+      if (found.length === 1) go(found[0][0], found[0][1]);
     } catch (e) {}
   }
   run();
@@ -35,24 +40,25 @@
 <!-- The coach panel's own theme (same file as /<slug>/), so this page is the panel login look (owner's signature). -->
 <link rel="stylesheet" href="__THEME__">
 <style>
-  /* Only what the panel login has no part for: the role switch (panel .seg, thumb moved without script) and the address prefix. */
+  /* Only what the panel login has no part for. Everything else is the panel's own theme file. */
   .app-role { display: grid; width: 100%; }
   .app-role .seg-thumb { width: calc(50% - 4px); }
   .app-role[data-d="klien"] .seg-thumb { transform: translateX(100%); }
   .app-find { margin-bottom: 10px; }
   .app-list { display: flex; flex-direction: column; gap: 8px; }
   .app-coach { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); text-decoration: none; }
+  .app-coach:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
   .app-coach .av { width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: var(--on-ink); display: grid; place-items: center; font-weight: 800; flex: none; }
   .app-coach > div { flex: 1; min-width: 0; }
   .app-coach b { display: block; overflow-wrap: anywhere; line-height: 1.25; }
-  .app-coach span { display: block; font-size: var(--fs-sm); color: var(--fg-muted); }
+  .app-coach span.w { display: block; font-size: var(--fs-sm); color: var(--fg-muted); }
+  .app-coach mark { background: none; color: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
   .app-coach svg { width: 20px; height: 20px; flex: none; color: var(--fg-muted); }
-  .app-coach[hidden] { display: none; }
   @media (hover: hover) { .app-coach:hover { border-color: var(--fg); } }
-  .app-resume { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); margin-bottom: 20px; }
-  .app-resume div { flex: 1; min-width: 0; }
-  .app-resume b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .app-resume .btn { flex: none; text-decoration: none; }
+  .app-mine { margin-bottom: 20px; }
+  .app-mine .app-coach { background: var(--surface-2); border-color: transparent; }
+  .app-cities { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 10px; }
+  .app-cities .chip { border-radius: 10px; min-height: 44px; }
   .app-foot a { color: var(--fg); font-weight: 700; display: inline-block; min-height: 44px; line-height: 44px; }
   [hidden] { display: none !important; }
 </style>
@@ -63,10 +69,10 @@
     <div class="auth-logo"><span class="logo-mark"></span></div>
     <p class="eyebrow">XNK Coach</p>
     <h1 class="auth-title">Masuk</h1>
-    <p class="auth-sub">Pilih peran, lalu cari coach.</p>
-    <div class="app-resume" id="resume" hidden>
-      <div><span class="label">Terakhir dibuka</span><b id="resume-name"></b></div>
-      <a class="btn btn-primary" id="resume-go" href="/">Buka</a>
+    <p class="auth-sub" id="sub">Pilih peran, lalu cari coach.</p>
+    <div class="field app-mine" id="mine" hidden>
+      <span class="label" id="mine-l">Sudah masuk di HP ini</span>
+      <div class="app-list" id="mine-list" role="list" aria-labelledby="mine-l"></div>
     </div>
     <div class="field">
       <span class="label" id="role-l">Saya</span>
@@ -78,9 +84,10 @@
     </div>
     <div class="field" style="margin-top:16px">
       <label class="label" id="list-l" for="app-q">Coach</label>
-      <input class="input app-find" id="app-q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Ketik nama coach, tempat, atau kota" hidden>
+      <input class="input app-find" id="app-q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Ketik nama coach, tempat, atau kota" hidden>
+      <div class="app-cities" id="cities" role="group" aria-label="Kota" hidden></div>
       <div class="app-list" id="list" role="list" aria-labelledby="list-l"></div>
-      <p class="hint" id="list-note" hidden style="margin-top:10px"></p>
+      <p class="hint" id="list-note" aria-live="polite" hidden style="margin-top:10px"></p>
     </div>
     <p class="hint app-foot" style="margin-top:18px;text-align:center">Coach baru? <a href="https://xnkcoach.id/">Kenali XNK Coach</a></p>
   </div>
@@ -95,44 +102,82 @@
 </div>
 <script>
 (function () {
-  // [{s: slug, n: name, w: "place, city"}], sorted by name; filled in by tools/build-app.js.
+  // [{s: slug, n: name, w: "place, city", c: city}], sorted by name; filled in by tools/build-app.js.
   var D = __DATA__;
-  var LIST_ALL = 5, LIST_MAX = 5;
-  var d = 'klien', box = document.getElementById('role'), roles = box.querySelectorAll('button');
-  var list = document.getElementById('list'), q = document.getElementById('app-q'), note = document.getElementById('list-note');
-  var bySlug = {}; D.forEach(function (c) { bySlug[c.s] = c; c.k = (c.n + ' ' + c.s + ' ' + c.w).toLowerCase(); });
+  var LIST_ALL = 5, LIST_MAX = 5, CITY_MAX = 6;
+  var $ = function (id) { return document.getElementById(id); };
+  var d = 'klien', box = $('role'), roles = box.querySelectorAll('button'), list = $('list'), q = $('app-q'), note = $('list-note');
+  var city = '', bySlug = {}, ls = window.localStorage;
+  // Search ignores case, accents and dashes ("Café" = "cafe", "tanjung-pinang" = "tanjung pinang").
+  function norm(t) { t = String(t || '').toLowerCase(); try { t = t.normalize('NFD').replace(/[̀-ͯ]/g, ''); } catch (e) {} return t.replace(/[-_.]+/g, ' '); }
+  D.forEach(function (c) { bySlug[c.s] = c; c.k = norm(c.n + ' ' + c.s + ' ' + c.w); });
   function url(s, dd) { return '/' + s + '/' + (dd === 'klien' ? 'klien/' : ''); }
-  function row(c) {
+  function has(s, dd) { try { return !!ls.getItem(s + ':xnk_' + (dd === 'klien' ? 'member' : 'admin') + '_token'); } catch (e) { return false; } }
+  function remember(s, dd) { try { ls.setItem('xnk_app_last', JSON.stringify({ s: s, d: dd })); } catch (e) {} }
+  // Text with the typed words underlined, built from text nodes only (names are never parsed as HTML).
+  function marked(el, text, words) {
+    var n = norm(text), hits = [];
+    words.forEach(function (w) { var i = n.indexOf(w); if (w && i !== -1) hits.push([i, i + w.length]); });
+    hits.sort(function (a, b) { return a[0] - b[0]; });
+    var at = 0;
+    hits.forEach(function (h) {
+      if (h[0] < at) return;
+      if (h[0] > at) el.appendChild(document.createTextNode(text.slice(at, h[0])));
+      var m = document.createElement('mark'); m.textContent = text.slice(h[0], h[1]); el.appendChild(m); at = h[1];
+    });
+    if (at < text.length) el.appendChild(document.createTextNode(text.slice(at)));
+  }
+  function row(c, dd, words, tag) {
     var a = document.createElement('a');
-    a.className = 'app-coach'; a.setAttribute('role', 'listitem'); a.setAttribute('data-s', c.s); a.href = url(c.s, d);
+    a.className = 'app-coach'; a.setAttribute('role', 'listitem'); a.setAttribute('data-s', c.s); a.href = url(c.s, dd);
+    if (tag) a.setAttribute('data-d', dd);
     var av = document.createElement('span'); av.className = 'av'; av.setAttribute('aria-hidden', 'true');
     av.textContent = ((c.n.match(/[A-Za-z0-9]/) || ['X'])[0]).toUpperCase();
     var t = document.createElement('div'), b = document.createElement('b'), w = document.createElement('span');
-    b.textContent = c.n; w.textContent = c.w || ('app.xnkcoach.id/' + c.s); t.appendChild(b); t.appendChild(w);
-    a.appendChild(av); a.appendChild(t);
+    w.className = 'w'; marked(b, c.n, words || []);
+    if (tag) w.textContent = tag; else marked(w, c.w || ('app.xnkcoach.id/' + c.s), words || []);
+    t.appendChild(b); t.appendChild(w); a.appendChild(av); a.appendChild(t);
     a.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>');
-    a.addEventListener('click', function () { try { localStorage.setItem('xnk_app_last', JSON.stringify({ s: c.s, d: d })); } catch (e) {} });
+    a.addEventListener('click', function () { remember(c.s, this.getAttribute('data-d') || d); });
     return a;
   }
   function say(t) { note.textContent = t; note.hidden = !t; }
-  // Few coaches: all of them. Many: nothing until 2 letters are typed, then the best matches (every word must match;
-  // a name that starts with the first word ranks first, then a word in the name, then place / city).
+
+  // 1. Logins already on this device (last opened first): one tap, no role or search needed.
+  var mine = [], last = null;
+  try { last = JSON.parse(ls.getItem('xnk_app_last') || 'null'); } catch (e) {}
+  D.forEach(function (c) { ['coach', 'klien'].forEach(function (dd) { if (has(c.s, dd)) mine.push({ c: c, d: dd }); }); });
+  mine.sort(function (a, b) { var la = last && last.s === a.c.s && last.d === a.d, lb = last && last.s === b.c.s && last.d === b.d; return (lb ? 1 : 0) - (la ? 1 : 0); });
+  if (mine.length) {
+    mine.slice(0, 3).forEach(function (m) { $('mine-list').appendChild(row(m.c, m.d, [], m.d === 'coach' ? 'Masuk sebagai coach' : 'Masuk sebagai klien')); });
+    $('mine').hidden = false;
+    $('list-l').textContent = 'Coach lain';
+    $('sub').textContent = 'Lanjutkan, atau masuk ke coach lain.';
+  }
+
+  // 2. Few coaches: all of them. Many: city shortcuts, then the best matches once 2 letters are typed. A pasted link
+  //    (app.xnkcoach.id/<slug>) or the exact address ranks first; then a name starting with the first word, a word in
+  //    the name, anywhere.
   function render() {
     list.textContent = '';
-    if (D.length <= LIST_ALL) { D.forEach(function (c) { list.appendChild(row(c)); }); say(''); return; }
-    var v = q.value.trim().toLowerCase();
-    if (v.length < 2) { say('Ada ' + D.length + ' coach. Ketik minimal 2 huruf.'); return; }
-    var words = v.split(/\s+/), hits = [];
+    var many = D.length > LIST_ALL;
+    if (!many) { D.forEach(function (c) { list.appendChild(row(c, d)); }); say(''); return; }
+    var v = norm(q.value.trim().replace(/^https?:\/\//, '').replace(/^(app\.)?xnkcoach\.id\//, '').replace(/\/(klien\/?)?$/, ''));
+    var words = v.split(/\s+/).filter(Boolean);
+    if (!city && v.length < 2) { say('Ada ' + D.length + ' coach. Ketik nama, atau pilih kota.'); return; }
+    var hits = [];
     D.forEach(function (c) {
+      if (city && c.c !== city) return;
       if (!words.every(function (w) { return c.k.indexOf(w) !== -1; })) return;
-      var n = c.n.toLowerCase(), r = n.indexOf(words[0]) === 0 ? 0 : (' ' + n).indexOf(' ' + words[0]) !== -1 ? 1 : n.indexOf(words[0]) !== -1 ? 2 : 3;
+      var n = norm(c.n), w0 = words[0] || '';
+      var r = !w0 ? 0 : norm(c.s) === v ? -1 : n.indexOf(w0) === 0 ? 0 : (' ' + n).indexOf(' ' + w0) !== -1 ? 1 : n.indexOf(w0) !== -1 ? 2 : 3;
       hits.push({ c: c, r: r });
     });
     hits.sort(function (a, b) { return a.r - b.r || (a.c.n < b.c.n ? -1 : 1); });
-    hits.slice(0, LIST_MAX).forEach(function (h) { list.appendChild(row(h.c)); });
+    hits.slice(0, LIST_MAX).forEach(function (h) { list.appendChild(row(h.c, d, words)); });
     if (!hits.length) say('Coach tidak ditemukan. Cek ejaan, atau minta link dari coach.');
-    else if (hits.length > LIST_MAX) say((hits.length - LIST_MAX) + ' coach lain cocok. Ketik lebih lengkap.');
-    else say('');
+    else if (hits.length > LIST_MAX) say((hits.length - LIST_MAX) + ' coach lain cocok. Ketik nama lebih lengkap.');
+    else say(city ? hits.length + ' coach di ' + city + '.' : '');
   }
   function pick(v) {
     d = v; box.setAttribute('data-d', v);
@@ -141,18 +186,48 @@
     for (var j = 0; j < rows.length; j++) rows[j].href = url(rows[j].getAttribute('data-s'), v);
   }
   for (var i = 0; i < roles.length; i++) roles[i].addEventListener('click', function () { pick(this.getAttribute('data-d')); });
-  if (D.length > LIST_ALL) { q.hidden = false; q.addEventListener('input', render); }
-  // ?d=coach|klien picks the role (a coach can share one link) and ?c=<words> fills the search; else the last choice.
-  var p = new URLSearchParams(location.search), last = null;
-  try { last = JSON.parse(localStorage.getItem('xnk_app_last') || 'null'); } catch (e) {}
-  if (p.get('c') && D.length > LIST_ALL) q.value = p.get('c');
-  if (p.get('d') === 'coach' || p.get('d') === 'klien') d = p.get('d');
-  else if (last && bySlug[last.s]) {
-    d = last.d === 'coach' ? 'coach' : 'klien';
-    document.getElementById('resume-name').textContent = bySlug[last.s].n + (last.d === 'klien' ? ' · klien' : ' · coach');
-    document.getElementById('resume-go').href = url(last.s, last.d);
-    document.getElementById('resume').hidden = false;
+
+  if (D.length > LIST_ALL) {
+    q.hidden = false;
+    // City shortcuts help before typing only; they step aside once a name is typed.
+    q.addEventListener('input', function () { $('cities').hidden = !!q.value.trim() || $('cities').childNodes.length < 2; render(); });
+    // Enter opens the first match; arrow down walks into the results.
+    q.addEventListener('keydown', function (e) {
+      var first = list.querySelector('.app-coach');
+      if (e.key === 'Enter' && first) { e.preventDefault(); first.click(); }
+      if (e.key === 'ArrowDown' && first) { e.preventDefault(); first.focus(); }
+    });
+    list.addEventListener('keydown', function (e) {
+      var el = document.activeElement; if (!el || !el.classList.contains('app-coach')) return;
+      if (e.key === 'ArrowDown' && el.nextElementSibling) { e.preventDefault(); el.nextElementSibling.focus(); }
+      if (e.key === 'ArrowUp') { e.preventDefault(); (el.previousElementSibling || q).focus(); }
+    });
+    // City shortcuts: the cities with the most coaches (tap again to clear).
+    var count = {};
+    D.forEach(function (c) { if (c.c) count[c.c] = (count[c.c] || 0) + 1; });
+    var top = Object.keys(count).sort(function (a, b) { return count[b] - count[a] || (a < b ? -1 : 1); }).slice(0, CITY_MAX);
+    if (top.length >= 2) {
+      top.forEach(function (name) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'chip'; b.setAttribute('aria-pressed', 'false');
+        b.appendChild(document.createTextNode(name + ' '));
+        var n = document.createElement('span'); n.className = 'chip-count'; n.textContent = count[name]; b.appendChild(n);
+        b.addEventListener('click', function () {
+          city = city === name ? '' : name;
+          var all = $('cities').querySelectorAll('.chip');
+          for (var k = 0; k < all.length; k++) { var on = all[k] === b && city === name; all[k].classList.toggle('active', on); all[k].setAttribute('aria-pressed', String(on)); }
+          render();
+        });
+        $('cities').appendChild(b);
+      });
+      $('cities').hidden = false;
+    }
   }
+  // ?d=coach|klien picks the role (a coach can share one link) and ?c=<words> fills the search; else the last choice.
+  var p = new URLSearchParams(location.search);
+  if (p.get('c') && D.length > LIST_ALL) { q.value = p.get('c'); $('cities').hidden = true; }
+  if (p.get('d') === 'coach' || p.get('d') === 'klien') d = p.get('d');
+  else if (last && last.d === 'coach') d = 'coach';
   render(); pick(d);
 })();
 </script>
