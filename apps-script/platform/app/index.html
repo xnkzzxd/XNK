@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
+<script>
+/* T-3171: already logged in on this device → open that coach's panel or portal at once. The page stays when the address
+   has #… or ?pilih (the "Ganti" link). Tokens are read from "<slug>:" keys (storage prefix of each coach page); nothing
+   is sent anywhere. The coach list C is filled in by tools/build-app.js. */
+(function () {
+  var C = __COACHES__;
+  function run() {
+    try {
+      if (location.hash || /[?&]pilih(=|&|$)/.test(location.search)) return;
+      var last = JSON.parse(localStorage.getItem('xnk_app_last') || 'null');
+      if (!last || C.indexOf(last.s) === -1) return;
+      var key = last.s + ':xnk_' + (last.d === 'klien' ? 'member' : 'admin') + '_token';
+      if (localStorage.getItem(key)) location.replace('/' + last.s + '/' + (last.d === 'klien' ? 'klien/' : ''));
+    } catch (e) {}
+  }
+  run();
+  addEventListener('pageshow', function (e) { if (e.persisted) run(); });
+})();
+</script>
+<title>XNK Coach · Masuk</title>
+<meta name="description" content="Aplikasi XNK Coach untuk coach dan klien.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+  :root { --bg: #fafaf9; --card: #fff; --fg: #0b0b0b; --muted: #5f5f5c; --line: #e4e4e0; --ink: #0b0b0b; --on-ink: #fff; --danger: #c62828; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b0b0b; --card: #161616; --fg: #f2f2f0; --muted: #a3a3a0; --line: #2a2a2a; --ink: #f2f2f0; --on-ink: #0b0b0b; --danger: #ff6b6b; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); }
+  body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; min-height: 100vh; min-height: 100dvh;
+    padding: calc(env(safe-area-inset-top) + 20px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 20px) calc(env(safe-area-inset-left) + 16px);
+    display: flex; flex-direction: column; align-items: center; }
+  main { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 14px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; letter-spacing: .02em; }
+  .brand i { width: 36px; height: 36px; border-radius: 9px; background: var(--ink); color: var(--on-ink); display: grid; place-items: center; font-style: normal; font-size: 15px; }
+  h1 { margin: 6px 0 0; font-size: 26px; line-height: 1.2; }
+  .sub { margin: 0; color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+  .lbl { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 0; }
+  .roles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .role { min-height: 64px; border: 1.5px solid var(--line); border-radius: 10px; background: transparent; color: var(--fg); font: inherit;
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 10px 12px; cursor: pointer; text-align: left; }
+  .role b { font-size: 16px; }
+  .role span { font-size: 13px; color: var(--muted); }
+  .role[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .role[aria-pressed="true"] span { color: inherit; opacity: .75; }
+  .field { display: flex; align-items: stretch; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; min-height: 48px; background: var(--bg); }
+  .field:focus-within { border-color: var(--fg); }
+  .field span { display: flex; align-items: center; padding: 0 2px 0 12px; color: var(--muted); white-space: nowrap; font-size: 15px; }
+  .field input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 16px; padding: 0 12px 0 0; outline: none; }
+  .go { min-height: 48px; border: 0; border-radius: 10px; background: var(--ink); color: var(--on-ink); font: inherit; font-weight: 700; cursor: pointer; }
+  .err { margin: 0; color: var(--danger); font-size: 14px; min-height: 0; }
+  .err:empty { display: none; }
+  .resume { display: flex; align-items: center; gap: 10px; }
+  .resume div { flex: 1; min-width: 0; }
+  .resume b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .resume a { min-height: 44px; min-width: 72px; padding: 0 14px; border-radius: 10px; background: var(--ink); color: var(--on-ink); font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+  .hint { margin: 0; font-size: 14px; color: var(--muted); }
+  .foot { font-size: 14px; color: var(--muted); text-align: center; margin: 4px 0 0; }
+  .foot a { color: var(--fg); font-weight: 700; display: inline-block; min-height: 44px; line-height: 44px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><i>X</i>XNK Coach</div>
+  <div>
+    <h1>Masuk</h1>
+    <p class="sub">Pilih peran, lalu isi alamat coach.</p>
+  </div>
+
+  <section class="card resume" id="resume" hidden>
+    <div><p class="lbl">Terakhir dibuka</p><b id="resume-name"></b></div>
+    <a id="resume-go" href="/">Buka</a>
+  </section>
+
+  <form class="card" id="f" novalidate>
+    <p class="lbl">Saya</p>
+    <div class="roles" role="group" aria-label="Peran">
+      <button type="button" class="role" data-d="coach" aria-pressed="false"><b>Coach</b><span>Panel coach, PIN</span></button>
+      <button type="button" class="role" data-d="klien" aria-pressed="true"><b>Klien</b><span>Portal, nomor WA</span></button>
+    </div>
+    <label class="lbl" for="slug">Alamat coach</label>
+    <div class="field"><span>app.xnkcoach.id/</span><input id="slug" name="slug" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="go" maxlength="30" placeholder="nama-coach"></div>
+    <p class="hint">Alamat ada di pesan atau tautan dari coach.</p>
+    <p class="err" id="err" role="alert"></p>
+    <button class="go" type="submit">Buka</button>
+  </form>
+
+  <p class="foot">Coach baru? <a href="https://xnkcoach.id/">Kenali XNK Coach</a></p>
+</main>
+<script>
+(function () {
+  var C = __COACHES__;
+  var d = 'klien', roles = document.querySelectorAll('.role'), input = document.getElementById('slug'), err = document.getElementById('err');
+  function pick(v) { d = v; for (var i = 0; i < roles.length; i++) roles[i].setAttribute('aria-pressed', String(roles[i].getAttribute('data-d') === v)); }
+  for (var i = 0; i < roles.length; i++) roles[i].addEventListener('click', function () { pick(this.getAttribute('data-d')); });
+  function clean(s) { return String(s || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^app\.xnkcoach\.id\//, '').replace(/^xnkcoach\.id\//, '').split(/[\/?#]/)[0]; }
+  function url(s, dd) { return '/' + s + '/' + (dd === 'klien' ? 'klien/' : ''); }
+  function remember(s, dd) { try { localStorage.setItem('xnk_app_last', JSON.stringify({ s: s, d: dd })); } catch (e) {} }
+  document.getElementById('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var s = clean(input.value);
+    if (!s) { err.textContent = 'Isi alamat coach dulu.'; input.focus(); return; }
+    if (C.indexOf(s) === -1) { err.textContent = 'Alamat coach tidak ditemukan. Cek lagi ejaannya.'; input.focus(); return; }
+    err.textContent = '';
+    remember(s, d);
+    location.href = url(s, d);
+  });
+  input.addEventListener('input', function () { err.textContent = ''; });
+  // ?c=<slug>&d=coach|klien prefills (a coach can share one link); the last choice prefills otherwise.
+  var q = new URLSearchParams(location.search), last = null;
+  try { last = JSON.parse(localStorage.getItem('xnk_app_last') || 'null'); } catch (e) {}
+  var qs = clean(q.get('c'));
+  if (qs) { input.value = qs; pick(q.get('d') === 'coach' ? 'coach' : 'klien'); }
+  else if (last && C.indexOf(last.s) !== -1) {
+    pick(last.d === 'coach' ? 'coach' : 'klien');
+    input.value = last.s;
+    document.getElementById('resume-name').textContent = 'app.xnkcoach.id/' + last.s + (last.d === 'klien' ? '/klien' : '') + (last.d === 'klien' ? ' · klien' : ' · coach');
+    document.getElementById('resume-go').href = url(last.s, last.d);
+    document.getElementById('resume').hidden = false;
+  }
+})();
+</script>
+</body>
+</html>

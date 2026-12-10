@@ -1,0 +1,6 @@
+{
+  "note": "Coaches served on app.xnkcoach.id (T-3171). build: own = the xnk.my.id build (the owner only); lib = the Library build (hub coaches, added at each one's move in Wave 5). The engine URL is <engine>/<slug>.",
+  "coaches": [
+    { "slug": "xnk", "build": "own" }
+  ]
+}
