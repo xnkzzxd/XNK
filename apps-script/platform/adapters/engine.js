@@ -33,7 +33,8 @@
    * gsSource: all src/*.gs joined (build-worker.js makes it).
    * opts: { store, files (files.js; default in memory), tz, execUrl, effectiveUser, now, fetch, mail, log,
    *         push: { fetch, subject, hubPublic, hubPrivate } (Web Push sender, push.js; off when missing),
-   *         mailer: { send(msg) } (mail.js; without it email is skipped and the quota reads 0), mailCap (per coach per WIB day, default 100) }.
+   *         mailer: { send(msg) } (mail.js; without it email is skipped and the quota reads 0), mailCap (per coach per WIB day, default 100),
+   *         variants: { name: source | async () => source } (other server builds, picked by prop XNK_BUILD; T-3188) }.
    */
   function createEngine(gsSource, opts) {
     const o = opts || {};
@@ -44,7 +45,25 @@
     if (!store) throw new Error('engine: store missing');
     const files = o.files || F.createMemoryFiles();
     // Compiled once per isolate; calling it makes a fresh instance (new top-level variables = one Apps Script execution).
-    const factory = new Function(SERVICE_NAMES.join(','), gsSource + '\n;return function (n) { try { return eval(n); } catch (e) { return undefined; } };');
+    const compile = src => new Function(SERVICE_NAMES.join(','), src + '\n;return function (n) { try { return eval(n); } catch (e) { return undefined; } };');
+    const factory = compile(gsSource);
+    // T-3188: other server builds, picked per coach by prop XNK_BUILD (e.g. 'lib' = the hub coaches' Library build, with
+    // their brand, address and plan rules). o.variants: { name: source string | async () => source }, compiled on first use.
+    const variants = o.variants || {};
+    const compiled = {};
+    const buildOf = props => { const b = String((props || {}).XNK_BUILD || ''); return b && Object.prototype.hasOwnProperty.call(variants, b) ? b : ''; };
+    async function ready(props) {
+      const b = buildOf(props);
+      if (!b || compiled[b]) return;
+      const v = variants[b];
+      compiled[b] = compile(typeof v === 'function' ? await v() : String(v));
+    }
+    function factoryOf(props) {
+      const b = buildOf(props);
+      if (!b) return factory;
+      if (!compiled[b]) throw new Error('Build ' + b + ' belum dimuat.');
+      return compiled[b];
+    }
     let writes = null;
     const LocalDate = G.makeLocalDate(Date, o.tzOffsetMin == null ? 420 : o.tzOffsetMin);
 
@@ -61,7 +80,7 @@
         Date: LocalDate, now: o.now, execUrl: o.execUrl, effectiveUser: userOf(snap), fetch: o.fetch, mail: o.mail, log: o.log,
         mailQuota: mailLeft(snap.mailSent),
       });
-      const lookup = factory.apply(null, SERVICE_NAMES.map(n => (n === 'Date' ? LocalDate : g.services[n])));
+      const lookup = factoryOf(snap.props).apply(null, SERVICE_NAMES.map(n => (n === 'Date' ? LocalDate : g.services[n])));
       return { lookup, diff: g.diff };
     }
     // Email quota: Resend has no "remaining today" like MailApp, so the engine counts what it sent per coach and WIB day.
@@ -111,6 +130,7 @@
 
     // Runs fn(inst) on the snapshot; while the code asked for files that are not loaded, loads them and runs again.
     async function pass(tenant, snap, fn) {
+      await ready(snap.props);
       const loaded = {};
       for (let i = 1; ; i++) {
         const inst = instance(Object.assign({ tenant }, snap, { files: loaded }));
@@ -298,7 +318,7 @@
       return !!(p('PUSH_VAPID_PUBLIC') && p('PUSH_RELAY_SECRET').length >= 24 && p('PUSH_ENABLED') !== 'false');
     }
 
-    return { handle, trigger, tick, tickAll, sendPush, pushOn, call: (tenant, name, args) => callLocked(tenant, name, args), writeSet, instance, files };
+    return { handle, trigger, tick, tickAll, sendPush, pushOn, call: (tenant, name, args) => callLocked(tenant, name, args), writeSet, instance, ready, files };
   }
 
   return { createEngine, SERVICE_NAMES };

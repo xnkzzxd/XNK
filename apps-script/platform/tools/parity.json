@@ -6,7 +6,7 @@
     "openById": "Only the owner's old Google Form reviews (`EVAL_SHEET_ID`), copied once as sheet `_xnk_ext:<id>` at the move (PR 282).",
     "trigger": "The same trigger list in `tenant_state.triggers`, run by one pg_cron tick every 5 minutes (adapters/cron.js, T-3121, T-3128); `runWarmTick` is skipped (PR 285).",
     "fetch": "`UrlFetchApp` is not available on the engine: each function that reaches it has its own verdict below.",
-    "library": "Hub coaches run the **Library build**, where `xnk-library/tools/build-lib.js` rewrites 57 places in `src` at build time (brand name instead of \"XNK\", their own site address instead of xnk.my.id / book.xnkbooking.my.id, no owner WhatsApp number, no owner Form reviews, `LOCK_DEFAULT_ON = true`, \"Didukung XNK\" mark). The engine runs **one** `worker.js` for every coach, built from plain `src`, so before any hub coach or new sign-up moves to it these must come from each coach's props at run time (owner's answers unchanged when the props are empty). Not a per-function verdict: it blocks Wave 5 and T-3173."
+    "library": "Hub coaches run the **Library build**, where `xnk-library/tools/build-lib.js` rewrites 57 places in `src` (their brand instead of \"XNK\", their own site address, no owner WhatsApp number or Form reviews, `LOCK_DEFAULT_ON = true`, \"Didukung XNK\"). T-3188: the engine runs that same build for a coach with prop `XNK_BUILD=lib` (`out/worker-lib.js`, loaded on that coach's first call), so a moved hub coach keeps every Library answer; CI runs the whole suite on it (`check-compat.js` with `XNK_ENGINE=1`). The page-side swaps come with their static build (T-3171)."
   },
   "harmless": {
     "telegram": "Alerts by email / push.",
