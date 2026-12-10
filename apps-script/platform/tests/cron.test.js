@@ -117,6 +117,16 @@ test('engine: effectiveUser can be a function of the coach (owner emails get a r
   assert.equal((await eng.call('c5', '_notifEmailRecipient_', [])).value, '');
 });
 
+test('engine: every reminder job finds its handler (globalThis is empty on the engine)', async () => {
+  const store = createMemoryStore();
+  await store.put('r1', { sheets: {}, props: {} });
+  const eng = createEngine(gsSource(), { store });
+  const jobs = eng.instance({ tenant: 'r1', sheets: {}, props: {}, cache: {} }).lookup('REMINDER_JOBS');
+  assert.ok(jobs.length >= 14);
+  const missing = (await eng.call('r1', '_rmdMissingHandlers_', [])).value;
+  assert.deepEqual(missing, []);
+});
+
 test('engine: a failing trigger is reported and waits for its next turn', async () => {
   const store = createMemoryStore();
   await store.put('c2', { sheets: {}, props: {}, triggers: [{ h: 'noSuchHandler', every: 10 }] });

@@ -1,5 +1,9 @@
 # Phase V status (newest first)
 
+## 2026-12-10 · Reminders never ran on the engine
+
+- `_reminderTickRun_` found each reminder's handler with `globalThis[name]`. On the engine all server code runs inside one function scope, so `globalThis` has none of them: every reminder (hidup sehat, makan, PR, sesi besok…) was skipped as "belum ada" and logged nothing. Only the auto-program review (called directly) ran. `_rmdHandlerFn_` now falls back to a fixed list of the handlers; `_rmdMissingHandlers_()` must stay empty (tests/cron.test.js). Never look a function up through `globalThis` in `src/`.
+
 ## 2026-12-10 · Tick no longer breaks the CPU limit
 
 - **No owner emails since the move:** Apps Script ran as the coach's Google account, so `Session.getEffectiveUser()` was the address for the reminder lists (wa.me buttons), the 05:00 / 20:00 daily email, session alerts and the weekly report. The engine had no such user, so these emails had no recipient and none went out on 10 Dec. The worker now gives the engine `effectiveUser(tenant, props)`: prop `XNK_OWNER_EMAIL` of a moved coach (set it at each hub coach's move), and for the owner's own coach (`XNK_OWNER_TENANT`, default `xnk`) Vault `xnk_owner_email`.

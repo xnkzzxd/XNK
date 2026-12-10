@@ -449,6 +449,38 @@ function _rmdEnabledFrom_(propValue, jenis) {
 }
 
 /** Anti-tumpang-tindih: true kalau `key` belum jalan dalam minGapMs terakhir; sekaligus mencatat waktunya. */
+/**
+ * Fungsi handler sebuah jenis pengingat. Di Apps Script fungsi ada di globalThis; di mesin baru (Supabase) semua kode
+ * berjalan di satu cakupan fungsi, jadi globalThis kosong dan setiap pengingat dulu dilewati diam-diam ("belum ada").
+ * Daftar tetap ini menjangkau fungsinya di kedua tempat. Jenis baru: tambahkan handler-nya di sini juga (dites).
+ */
+function _rmdHandlerFn_(name) {
+  var g = typeof globalThis !== 'undefined' ? globalThis[name] : undefined;
+  if (typeof g === 'function') return g;
+  var map = {
+    sendSesiBesokDigest_: function (o) { return sendSesiBesokDigest_(o); },
+    sendBookingMingguDigest_: function (o) { return sendBookingMingguDigest_(o); },
+    sendPrDigest_: function (o) { return sendPrDigest_(o); },
+    sendMakanPagiDigest_: function (o) { return sendMakanPagiDigest_(o); },
+    sendMakanSoreDigest_: function (o) { return sendMakanSoreDigest_(o); },
+    sendRekapBulananDigest_: function (o) { return sendRekapBulananDigest_(o); },
+    sendMilestoneDigest_: function (o) { return sendMilestoneDigest_(o); },
+    sendUkurDigest_: function (o) { return sendUkurDigest_(o); },
+    sendTesUlangDigest_: function (o) { return sendTesUlangDigest_(o); },
+    sendHidupSehatDigest_: function (o) { return sendHidupSehatDigest_(o); },
+    sendUlangTahunDigest_: function (o) { return sendUlangTahunDigest_(o); },
+    sendRingkasanOwner_: function (o) { return sendRingkasanOwner_(o); },
+    sendTagihanDigest_: function (o) { return sendTagihanDigest_(o); },
+    sendKembaliLatihanDigest_: function (o) { return sendKembaliLatihanDigest_(o); },
+  };
+  return Object.prototype.hasOwnProperty.call(map, name) ? map[name] : null;
+}
+
+/** Jenis pengingat yang handler-nya tidak ditemukan (dites; harus kosong). */
+function _rmdMissingHandlers_() {
+  return REMINDER_JOBS.filter(function (j) { return !_rmdHandlerFn_(j.handler); }).map(function (j) { return j.jenis; });
+}
+
 function _rmdThrottle_(key, minGapMs, nowMs) {
   var props = PropertiesService.getScriptProperties();
   var pk = 'RMD_LAST_' + key, now = nowMs == null ? Date.now() : nowMs;
@@ -517,7 +549,7 @@ function _reminderTickRun_() {
 
     _dueJobs_(parts, REMINDER_JOBS, override, REMINDER_TICK_TOLERANCE_HOURS).forEach(function(d) {
       if (!_rmdJobEnabled_(d.job.jenis)) return;                 // T-40: saklar per jenis
-      var fn = globalThis[d.job.handler];
+      var fn = _rmdHandlerFn_(d.job.handler);
       if (typeof fn !== 'function') { Logger.log('Handler ' + d.job.handler + ' belum ada, dilewati.'); return; }
       if (_alreadySent_(d.job.jenis, d.slot, '*')) return;
       var ok = false;
