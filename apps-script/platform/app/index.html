@@ -57,8 +57,7 @@
   @media (hover: hover) { .app-coach:hover { border-color: var(--fg); } }
   .app-mine { margin-bottom: 20px; }
   .app-mine .app-coach { background: var(--surface-2); border-color: transparent; }
-  .app-cities { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 10px; }
-  .app-cities .chip { border-radius: 10px; min-height: 44px; }
+  .app-city { margin-bottom: 10px; }
   .app-foot a { color: var(--fg); font-weight: 700; display: inline-block; min-height: 44px; line-height: 44px; }
   [hidden] { display: none !important; }
 </style>
@@ -85,7 +84,7 @@
     <div class="field" style="margin-top:16px">
       <label class="label" id="list-l" for="app-q">Coach</label>
       <input class="input app-find" id="app-q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Ketik nama coach, tempat, atau kota" hidden>
-      <div class="app-cities" id="cities" role="group" aria-label="Kota" hidden></div>
+      <select class="select app-city" id="cities" aria-label="Kota" hidden></select>
       <div class="app-list" id="list" role="list" aria-labelledby="list-l"></div>
       <p class="hint" id="list-note" aria-live="polite" hidden style="margin-top:10px"></p>
     </div>
@@ -104,7 +103,7 @@
 (function () {
   // [{s: slug, n: name, w: "place, city", c: city}], sorted by name; filled in by tools/build-app.js.
   var D = __DATA__;
-  var LIST_ALL = 5, LIST_MAX = 5, CITY_MAX = 6;
+  var LIST_ALL = 5, LIST_MAX = 5;
   var $ = function (id) { return document.getElementById(id); };
   var d = 'klien', box = $('role'), roles = box.querySelectorAll('button'), list = $('list'), q = $('app-q'), note = $('list-note');
   var city = '', bySlug = {}, ls = window.localStorage;
@@ -164,7 +163,7 @@
     if (!many) { D.forEach(function (c) { list.appendChild(row(c, d)); }); say(''); return; }
     var v = norm(q.value.trim().replace(/^https?:\/\//, '').replace(/^(app\.)?xnkcoach\.id\//, '').replace(/\/(klien\/?)?$/, ''));
     var words = v.split(/\s+/).filter(Boolean);
-    if (!city && v.length < 2) { say('Ada ' + D.length + ' coach. Ketik nama, atau pilih kota.'); return; }
+    if (!city && v.length < 2) { say('Ada ' + D.length + ' coach. Ketik nama atau pilih kota.'); return; }
     var hits = [];
     D.forEach(function (c) {
       if (city && c.c !== city) return;
@@ -176,7 +175,7 @@
     hits.sort(function (a, b) { return a.r - b.r || (a.c.n < b.c.n ? -1 : 1); });
     hits.slice(0, LIST_MAX).forEach(function (h) { list.appendChild(row(h.c, d, words)); });
     if (!hits.length) say('Coach tidak ditemukan. Cek ejaan, atau minta link dari coach.');
-    else if (hits.length > LIST_MAX) say((hits.length - LIST_MAX) + ' coach lain cocok. Ketik nama lebih lengkap.');
+    else if (hits.length > LIST_MAX) say((hits.length - LIST_MAX) + ' coach lain' + (city && !v ? ' di ' + city + '. Ketik nama untuk mencari.' : ' cocok. Ketik nama lebih lengkap.'));
     else say(city ? hits.length + ' coach di ' + city + '.' : '');
   }
   function pick(v) {
@@ -189,8 +188,7 @@
 
   if (D.length > LIST_ALL) {
     q.hidden = false;
-    // City shortcuts help before typing only; they step aside once a name is typed.
-    q.addEventListener('input', function () { $('cities').hidden = !!q.value.trim() || $('cities').childNodes.length < 2; render(); });
+      q.addEventListener('input', render);
     // Enter opens the first match; arrow down walks into the results.
     q.addEventListener('keydown', function (e) {
       var first = list.querySelector('.app-coach');
@@ -202,30 +200,21 @@
       if (e.key === 'ArrowDown' && el.nextElementSibling) { e.preventDefault(); el.nextElementSibling.focus(); }
       if (e.key === 'ArrowUp') { e.preventDefault(); (el.previousElementSibling || q).focus(); }
     });
-    // City shortcuts: the cities with the most coaches (tap again to clear).
+    // City filter: one dropdown (owner: no chip / pill rows), every city by number of coaches.
     var count = {};
     D.forEach(function (c) { if (c.c) count[c.c] = (count[c.c] || 0) + 1; });
-    var top = Object.keys(count).sort(function (a, b) { return count[b] - count[a] || (a < b ? -1 : 1); }).slice(0, CITY_MAX);
-    if (top.length >= 2) {
-      top.forEach(function (name) {
-        var b = document.createElement('button');
-        b.type = 'button'; b.className = 'chip'; b.setAttribute('aria-pressed', 'false');
-        b.appendChild(document.createTextNode(name + ' '));
-        var n = document.createElement('span'); n.className = 'chip-count'; n.textContent = count[name]; b.appendChild(n);
-        b.addEventListener('click', function () {
-          city = city === name ? '' : name;
-          var all = $('cities').querySelectorAll('.chip');
-          for (var k = 0; k < all.length; k++) { var on = all[k] === b && city === name; all[k].classList.toggle('active', on); all[k].setAttribute('aria-pressed', String(on)); }
-          render();
-        });
-        $('cities').appendChild(b);
-      });
-      $('cities').hidden = false;
+    var names = Object.keys(count).sort(function (a, b) { return count[b] - count[a] || (a < b ? -1 : 1); });
+    if (names.length >= 2) {
+      var sel = $('cities'), o = document.createElement('option');
+      o.value = ''; o.textContent = 'Semua kota'; sel.appendChild(o);
+      names.forEach(function (name) { var op = document.createElement('option'); op.value = name; op.textContent = name + ' (' + count[name] + ')'; sel.appendChild(op); });
+      sel.addEventListener('change', function () { city = sel.value; render(); });
+      sel.hidden = false;
     }
   }
   // ?d=coach|klien picks the role (a coach can share one link) and ?c=<words> fills the search; else the last choice.
   var p = new URLSearchParams(location.search);
-  if (p.get('c') && D.length > LIST_ALL) { q.value = p.get('c'); $('cities').hidden = true; }
+  if (p.get('c') && D.length > LIST_ALL) q.value = p.get('c');
   if (p.get('d') === 'coach' || p.get('d') === 'klien') d = p.get('d');
   else if (last && last.d === 'coach') d = 'coach';
   render(); pick(d);
