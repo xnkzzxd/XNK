@@ -147,7 +147,9 @@ async function tickRoute(req: Request, tenant: string) {
 async function tickAllRoute(req: Request) {
   if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
   try {
+    await W.usage.tickStart(sql).catch(() => {});
     const r = await engine.tickAll({ budgetMs: 100000, pool: 3 });
+    await W.usage.tickEnd(sql).catch(() => {});
     const bad = r.done.filter((d: W) => d.error || (d.ran || []).some((x: W) => x.error)).map((d: W) => d.tenant);
     console.log('xnk-tick-all', JSON.stringify({ coaches: r.coaches, left: r.left, ms: r.ms, errors: bad }));
     for (const t of bad) await W.usage.recordError(sql, 'tick', t).catch(() => {});
@@ -155,6 +157,10 @@ async function tickAllRoute(req: Request) {
       const u = await W.usage.watch(sql, { send: alertMail, to: ownerMail, hasStorage: true });
       if (u.usage || u.errors) console.log('xnk-usage', JSON.stringify({ items: u.usage && u.usage.items.map((x: W) => [x.key, x.pct]), alerted: u.usage && u.usage.alerted, errors: u.errors }));
     } catch (e) { console.error('xnk-usage', String((e as Error)?.message ?? e)); }
+    try {
+      const h = await W.usage.health(sql, { send: alertMail, to: ownerMail, hasStorage: true });
+      if (h) console.log('xnk-health', JSON.stringify(h));
+    } catch (e) { console.error('xnk-health', String((e as Error)?.message ?? e)); }
     count(0);
     return json({ ok: true, data: r });
   } catch (e) {
@@ -357,6 +363,7 @@ async function exportRoute(req: Request, tenant: string) {
     if (diff !== 0) return bad;
     const snap = await store.load(tenant);
     if (String((snap.props || {}).XNK_LIVE) !== 'true') return json({ ok: false, error: 'Coach ini belum pindah.' });
+    later(W.usage.exportSeen(sql, tenant).catch(() => {}));
     return json({ ok: true, data: W.move.exportPage(snap, body.req) });
   } catch (e) {
     console.error('xnk-export', tenant, String((e as Error)?.message ?? e));
