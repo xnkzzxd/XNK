@@ -53,9 +53,27 @@ test('adminLogin: requires ADMIN_PIN, rejects wrong PIN, locks after 10 failures
   for (let i = 0; i < 10; i++) assert.throws(() => env.call('adminLogin', '000000'), /PIN salah/);
   assert.throws(() => env.call('adminLogin', ADMIN_PIN), /Terlalu banyak/);
   assert.ok(env.fetches.some(f => JSON.parse(f.options.payload).text.includes('LOGIN ADMIN DIKUNCI')));
+  // D109: one email to the coach when the lock starts (not on every later try)
+  const locks = env.mails.filter(m => /Login panel dikunci 10 menit/.test(m.subject));
+  assert.equal(locks.length, 1);
+  assert.match(locks[0].body, /10 kali PIN salah/);
+  assert.match(locks[0].body, /WIB/);
+  assert.doesNotMatch(locks[0].body, /000000/);
 
   env.cache = {}; // lock expired
   assert.ok(env.call('adminLogin', ADMIN_PIN).token);
+});
+
+test('adminLogin lock email (D109): a mail error never breaks the lock, an empty quota skips it', () => {
+  const env = seededEnv();
+  env.mailError = 'quota';
+  for (let i = 0; i < 10; i++) assert.throws(() => env.call('adminLogin', '000000'), /PIN salah/);
+  assert.throws(() => env.call('adminLogin', ADMIN_PIN), /Terlalu banyak/);
+  assert.equal(env.mails.length, 0);
+  const env2 = seededEnv();
+  env2.mailQuota = 0;
+  for (let i = 0; i < 10; i++) assert.throws(() => env2.call('adminLogin', '000000'), /PIN salah/);
+  assert.equal(env2.mails.length, 0);
 });
 
 test('changeAdminPin needs the old PIN, min 6 chars, and returns a fresh token', () => {

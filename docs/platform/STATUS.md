@@ -1,5 +1,10 @@
 # Phase V status (newest first)
 
+## 2026-12-10 · Monthly restore drill (D108) and PIN-lock email (D109) (T-3187, part)
+
+- **Restore drill:** engine route `_drill` (cron secret, refused on production) restores one coach's newest nightly Drive copy (`XNK Backup/<coach>/Malam`) into tenant `restore-test` on xnk-test once a WIB month from 09:00, through the same staged `_import` a real restore uses (`moveExport` now takes `{backup: 'latest' | id}`, only copies inside that coach's Malam folder, for that request only). It checks every sheet (rows + checksum) and the copy's age (older than 2 days = nightly backup stopped), drops the tenant, and emails the owner. Coaches take turns by name (`adapters/drill.js`). Schedule: `adapters/drill.sql` (pg_cron `xnk-drill`, days 1–3, every 10 min) on xnk-test only. Needs Vault `xnk_move_<coach>` on xnk-test for each coach to drill.
+- **PIN lock:** the 10th wrong panel PIN in 10 minutes now also sends one email to the coach (`_pinLockMail_`, through `_mailSend_`): number of tries and the WIB time the lock ends, never the PIN. A mail error or empty quota never changes the lock.
+
 ## 2026-12-10 · Hub coaches' Library build on the engine (T-3188)
 
 - Hub coaches run the Library build (57 build-time swaps: brand, address, no owner WhatsApp number, lock on by default, plan and read-only rules). The engine now runs it too: prop `XNK_BUILD=lib` picks `out/worker-lib.js` (built by `tools/build-worker.js` from `xnk-library/tools/build-lib.js`, services passed through the Library's own context), fetched only on that coach's first call, so the owner's cold start is unchanged.
