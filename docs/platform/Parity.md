@@ -11,6 +11,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `openById` | Only the owner's old Google Form reviews (`EVAL_SHEET_ID`), copied once as sheet `_xnk_ext:<id>` at the move (PR 282). |
 | `trigger` | The same trigger list in `tenant_state.triggers`, run by one pg_cron tick every 5 minutes (adapters/cron.js, T-3121, T-3128); `runWarmTick` is skipped (PR 285). |
 | `fetch` | `UrlFetchApp` is not available on the engine: each function that reaches it has its own verdict below. |
+| `library` | Hub coaches run the **Library build**, where `xnk-library/tools/build-lib.js` rewrites 57 places in `src` at build time (brand name instead of "XNK", their own site address instead of xnk.my.id / book.xnkbooking.my.id, no owner WhatsApp number, no owner Form reviews, `LOCK_DEFAULT_ON = true`, "Didukung XNK" mark). The engine runs **one** `worker.js` for every coach, built from plain `src`, so before any hub coach or new sign-up moves to it these must come from each coach's props at run time (owner's answers unchanged when the props are empty). Not a per-function verdict: it blocks Wave 5 and T-3173. |
 
 **288 functions: 259 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
 
