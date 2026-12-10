@@ -44,7 +44,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 ## Wave 5 · Hub coaches, then XNK HQ
 - [ ] **T-3140** Cutover runbook as a script; smallest coach first, one a week, faster after three smooth moves (D27). Free-plan coaches included (D20).
 - [ ] **T-3141** XNK HQ reads the `tenants` table; adding a coach from XNK HQ with no Google project.
-- [ ] **T-3142** Android and desktop apps rebuilt with the new URL (D34); retire the sideloaded iPhone app and `ios.yml` (D30).
+- [~] **T-3142** Android and desktop apps rebuilt with the new URL (D34); retire the sideloaded iPhone app and `ios.yml` (D30). PR ready 2026-12-10: panel app → `app.xnkcoach.id/xnk/`, client app → `app.xnkcoach.id/xnk/klien/`, hub app stays on `xnk.web.id` until Wave 5, `ios/` + `ios.yml` removed. Merge (which publishes `app-latest`) only once app.xnkcoach.id is live (T-3171).
 
 ## Wave 6 · Speed (starts right after the owner's move, D26, alongside Wave 5)
 - [ ] **T-3150** Rewrite the hottest reads in SQL, one function per PR, each proven equal to the old answer.

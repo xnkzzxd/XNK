@@ -1,5 +1,11 @@
 # Phase V status (newest first)
 
+## 2026-12-10 · Apps point at app.xnkcoach.id (T-3142)
+
+- Android `-PxnkPanel` and the desktop "XNKPanel" apps open `https://app.xnkcoach.id/xnk/`; the default Android build (the owner's clients) opens `/xnk/klien/`. The hub app (`XNK-*`) stays on `xnk.web.id` until the hub coaches move. App IDs unchanged, version 1.3. Every `xnkcoach.id` host stays inside the Android app.
+- The sideloaded iPhone app and `ios.yml` are removed (D30).
+- Publishing: a merge to `main` rebuilds and uploads release `app-latest`, so it merges only after app.xnkcoach.id is live.
+
 ## 2026-12-10 · Hub coaches' Library build on the engine (T-3188)
 
 - Hub coaches run the Library build (57 build-time swaps: brand, address, no owner WhatsApp number, lock on by default, plan and read-only rules). The engine now runs it too: prop `XNK_BUILD=lib` picks `out/worker-lib.js` (built by `tools/build-worker.js` from `xnk-library/tools/build-lib.js`, services passed through the Library's own context), fetched only on that coach's first call, so the owner's cold start is unchanged.

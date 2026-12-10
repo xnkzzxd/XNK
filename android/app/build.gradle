@@ -2,10 +2,11 @@ plugins {
     id 'com.android.application'
 }
 
-// Two apps from one shell:
-//   default            → book.xnkbooking.my.id (the owner's client portal), id.my.xnkbooking.book
-//   -PxnkHub           → xnk.web.id (the hub: landing + every coach), id.web.xnk.app
-//   -PxnkPanel         → xnk.my.id (the owner's coach panel), id.my.xnk.panel
+// Three apps from one shell (Phase V T-3142, D34: the owner's apps open app.xnkcoach.id; app IDs stay, so installed
+// apps update in place):
+//   default            → app.xnkcoach.id/xnk/klien/ (the owner's client portal; was book.xnkbooking.my.id), id.my.xnkbooking.book
+//   -PxnkHub           → xnk.web.id (the hub: landing + every coach; moves when the hub coaches move), id.web.xnk.app
+//   -PxnkPanel         → app.xnkcoach.id/xnk/ (the owner's coach panel; was xnk.my.id), id.my.xnk.panel
 // Release signing comes from env (XNK_KEYSTORE = path to a PKCS12 file, XNK_KEYSTORE_PASSWORD); without it the
 // release APK is unsigned and only the debug APK can be installed.
 def hub = project.hasProperty('xnkHub')
@@ -21,9 +22,9 @@ android {
         minSdk 24
         targetSdk 34
         versionCode((System.getenv('XNK_VERSION_CODE') ?: '3') as int)
-        versionName '1.2'
+        versionName '1.3'
         resValue 'string', 'app_name', panel ? 'XNK Panel' : 'XNK'
-        buildConfigField 'String', 'HOME', panel ? '"https://xnk.my.id/"' : hub ? '"https://xnk.web.id/"' : '"https://book.xnkbooking.my.id/"'
+        buildConfigField 'String', 'HOME', panel ? '"https://app.xnkcoach.id/xnk/"' : hub ? '"https://xnk.web.id/"' : '"https://app.xnkcoach.id/xnk/klien/"'
     }
     buildFeatures { buildConfig true }
     if (ks) {
