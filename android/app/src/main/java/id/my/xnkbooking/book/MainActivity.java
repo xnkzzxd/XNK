@@ -12,7 +12,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-// Thin shell around a web address (BuildConfig.HOME): app.xnkcoach.id or the xnk.web.id hub (see app/build.gradle).
+// Thin shell around a web address (BuildConfig.HOME): app.xnkcoach.id (see app/build.gradle).
 public class MainActivity extends Activity {
     private static final String HOME = BuildConfig.HOME;
     private static final int PICK_FILE = 1;
