@@ -13,7 +13,7 @@
 
 const PUBLIC = [
   'doGet', 'doPost', 'include', 'adminLogin', 'memberLoginByPhone', 'memberLoginByKey', 'registerNewClient', 'getPublicSchedules',
-  'getPriceList', 'getPriceListPublic', 'getCoaches', 'getLandingStats', 'getPublicTestimonials', 'getPublicAvailability', 'getBusinessHours', 'getOpenSlots', 'getCoachStatus', 'getPortalBootstrap', 'pushRelayPull', 'pushRelayAck', 'getServerInfo', 'hubStatus', 'hubExport', 'moveExport', 'moveFiles', 'setMovePause', 'hubPushKey', 'hubSiteUrl', 'hubReadonly', 'hubPlan',
+  'getPriceList', 'getPriceListPublic', 'getCoaches', 'getLandingStats', 'getPublicTestimonials', 'getPublicAvailability', 'getBusinessHours', 'getOpenSlots', 'getCoachStatus', 'getPortalBootstrap', 'pushRelayPull', 'pushRelayAck', 'getServerInfo', 'hubStatus', 'hubExport', 'moveExport', 'moveFiles', 'setMovePause', 'movePushBack', 'hubPushKey', 'hubSiteUrl', 'hubReadonly', 'hubPlan',
   'getCoachReviews',   // Fase AK: komentar berizin satu coach (publik, nama samar)
   'sanitizeValue', 'escapeHtmlTelegram',
 ];
@@ -95,7 +95,7 @@ const READ_OK = [
   'exportMyData',   // T-2255: read-only export, allowed in read-only mode
   'adminLogin', 'memberLoginByPhone', 'memberLoginByKey', 'getPublicSchedules', 'getPriceList', 'getPriceListPublic',
   'getCoaches', 'getLandingStats', 'getPublicTestimonials', 'getPublicAvailability', 'getBusinessHours', 'getOpenSlots',
-  'getCoachStatus', 'getPortalBootstrap', 'pushRelayPull', 'pushRelayAck', 'getServerInfo', 'hubStatus', 'hubExport', 'moveExport', 'moveFiles', 'setMovePause' /* T-3133: must work while frozen */,
+  'getCoachStatus', 'getPortalBootstrap', 'pushRelayPull', 'pushRelayAck', 'getServerInfo', 'hubStatus', 'hubExport', 'moveExport', 'moveFiles', 'setMovePause' /* T-3133: must work while frozen */, 'movePushBack',
   'hubPushKey', 'hubSiteUrl', 'hubReadonly', 'hubPlan', 'checkAdminSession', 'changeAdminPin', 'getAdminBootstrap', 'getAdminExtras',
   'getAdminMore', 'getClientBundle', 'getClientNutrition', 'getClientFoodLog', 'getMembers', 'getMemberTransactionLog',
   'getSchedules', 'previewCoachProfile', 'getClientCare', 'getWorkoutLog', 'getWorkoutSummaryMessage', 'getTestResultMessage',

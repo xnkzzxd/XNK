@@ -118,6 +118,21 @@ var PUSHBACK_URL_RE = /^https:\/\/[a-z0-9-]+\.supabase\.co\/functions\/v1\/xnk-e
  */
 function setupPushBack(url) {
   requireOwner_();
+  return _setupPushBack_(url);
+}
+
+/**
+ * Sama dengan setupPushBack, dipanggil dari Supabase setelah pindah (pemilik tidak perlu membuka editor). Publik;
+ * penjaga = MOVE_SECRET (yang sudah bisa membaca semua data lewat moveExport). Tetap jalan saat sistem lama dibekukan.
+ * @param {string} secret MOVE_SECRET spreadsheet ini
+ * @param {string} url alamat mesin baru coach ini, '' = matikan
+ */
+function movePushBack(secret, url) {
+  _moveAuth_(secret);
+  return _setupPushBack_(url);
+}
+
+function _setupPushBack_(url) {
   var u = String(url || '').trim();
   var props = PropertiesService.getScriptProperties();
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'runPushBack') ScriptApp.deleteTrigger(t); });
