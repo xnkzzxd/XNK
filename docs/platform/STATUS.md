@@ -1,5 +1,12 @@
 # Phase V status (newest first)
 
+## 2026-12-10 · xnkcoach.id landing: no more old addresses
+
+- After the owner's move the landing on xnkcoach.id still sent people to xnk.web.id and xnk.my.id. `landingFiles(hub, {base, origin, dest, demo})` now takes the site's own address (canonical, share image, structured data, city pages, `llms.txt`, a sitemap of xnkcoach.id pages only), the coaches whose apps moved (`dest`, from `moved.json` plus hub coaches with `panelUrl`/`klienUrl`: Masuk, "Lanjutkan" and stored logins open them directly, so typing `xnk` or `jizdan` opens xnkcoach.id/xnk/) and the demo address. Masuk accepts a pasted `xnkcoach.id/…` or `xnk.web.id/…` link.
+- The demo is served at xnkcoach.id/demo/ (same page as xnk.my.id/demo/; robots hides it). Hub coaches (Claudia, Vinna) still open on xnk.web.id.
+- The hub build (xnk.web.id, no options) is byte for byte unchanged; the landing looks pixel for pixel the same (phone and desktop, light and dark).
+- Hub repo: the owner's `panelUrl`/`klienUrl` in hub.json now point at xnkcoach.id/xnk/ (were the old redirect pages).
+
 ## 2026-12-10 · Hub coaches' Library build on the engine (T-3188)
 
 - Hub coaches run the Library build (57 build-time swaps: brand, address, no owner WhatsApp number, lock on by default, plan and read-only rules). The engine now runs it too: prop `XNK_BUILD=lib` picks `out/worker-lib.js` (built by `tools/build-worker.js` from `xnk-library/tools/build-lib.js`, services passed through the Library's own context), fetched only on that coach's first call, so the owner's cold start is unchanged.
