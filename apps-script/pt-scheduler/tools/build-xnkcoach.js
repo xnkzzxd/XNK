@@ -1,6 +1,7 @@
 'use strict';
 // The new domain (Phase V, 2026-12-06). xnkcoach.id/ is the XNK Coach landing page (the hub landing, built from the hub
-// repo's hub.json; coach links go to xnk.web.id until each coach moves). xnkcoach.id/xnk/ serves the same static app as
+// repo's hub.json). Its canonical, share preview, llms.txt and sitemap name xnkcoach.id; hub coaches still open on
+// xnk.web.id, coaches whose apps moved (movedDest: the owner's xnk) open here; the demo is xnkcoach.id/demo/. xnkcoach.id/xnk/ serves the same static app as
 // xnk.my.id; --exec picks its backend (owner's choice until the move night: the rehearsal copy on Supabase).
 // Output: dist/xnkcoach (not committed). Workflow xnkcoach.yml pushes it to the branch site-xnkcoach, which Cloudflare
 // publishes as it is (no build on Cloudflare).
@@ -16,6 +17,21 @@ const HUB_ORIGIN = 'https://xnk.web.id';
 const ROOT_FILES = ['favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'logo.png'];
 
 const CLIENT = BASE + 'klien/';   // the client portal (T-3131: book.xnkbooking.my.id redirects here after the move)
+const ORIGIN = 'https://xnkcoach.id';   // this site's own address: canonical, share preview, llms.txt, sitemap
+const DEMO = '/demo/';
+
+// Coaches whose panel and portal no longer live on the hub: the owner's xnk (moved.json, live since 2026-12-09) and any
+// hub coach with its own panelUrl / klienUrl in hub.json. Masuk and "Lanjutkan" on the landing open these directly.
+function movedDest(cfg) {
+  const dest = {};
+  for (const c of (cfg && cfg.coaches) || []) {
+    if (!c.inactive && c.panelUrl && c.klienUrl) dest[c.slug] = { panel: c.panelUrl, klien: c.klienUrl };
+  }
+  let mv = null;
+  try { mv = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps-script', 'platform', 'moved.json'), 'utf8')); } catch (e) { /* none */ }
+  if (mv && mv.on && mv.panel && mv.client) dest.xnk = { panel: mv.panel, klien: mv.client };
+  return dest;
+}
 
 function manifest(base) {
   const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
@@ -39,17 +55,22 @@ function buildXnkcoach(opts) {
   if (opts.hub) {
     const hubBuild = require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'build-hub.js'));
     const cfg = JSON.parse(fs.readFileSync(path.join(opts.hub, 'hub.json'), 'utf8'));
-    const files = hubBuild.landingFiles(hubBuild.readHub(cfg, { baseDir: opts.hub }), { base: HUB_ORIGIN });
+    const files = hubBuild.landingFiles(hubBuild.readHub(cfg, { baseDir: opts.hub }),
+      { base: HUB_ORIGIN, origin: ORIGIN, dest: movedDest(cfg), demo: DEMO });
     for (const [n, body] of Object.entries(files)) {
-      if (n === 'robots.txt' || n === 'sitemap.xml') continue;   // they list xnk.web.id pages
+      if (n === 'robots.txt') continue;   // the hub's lists /<slug>/ folders; this site writes its own below
       fs.mkdirSync(path.dirname(path.join(out, n)), { recursive: true });
       fs.writeFileSync(path.join(out, n), body);
     }
+    // The demo (D: demo moves to xnkcoach.id/demo): the same built page as xnk.my.id/demo/, state in memory only.
+    fs.mkdirSync(path.join(out, 'demo'), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'demo', 'index.html'), path.join(out, 'demo', 'index.html'));
   } else {
     redirects = '/ /xnk/ 302\n' + redirects;
   }
   fs.writeFileSync(path.join(out, '_redirects'), redirects);
-  fs.writeFileSync(path.join(out, 'robots.txt'), 'User-agent: *\nDisallow: /xnk/\n');
+  fs.writeFileSync(path.join(out, 'robots.txt'), 'User-agent: *\nDisallow: /xnk/\nDisallow: /demo/\n' +
+    (opts.hub ? '\nSitemap: ' + ORIGIN + '/sitemap.xml\n' : ''));
   // Cloudflare may publish the branch as a Worker with static assets (what its "Create" screen makes by default) or as
   // Pages. This config makes "npx wrangler deploy" serve the files as they are, with no build step; Pages ignores it.
   fs.writeFileSync(path.join(out, 'wrangler.jsonc'), JSON.stringify({
@@ -59,7 +80,7 @@ function buildXnkcoach(opts) {
   return out;
 }
 
-module.exports = { buildXnkcoach, BASE, CLIENT };
+module.exports = { buildXnkcoach, movedDest, BASE, CLIENT, ORIGIN };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

@@ -581,6 +581,11 @@ function build(cfg, opts) {
  */
 function landingFiles(hub, opts) {
   const base = (opts && opts.base) || '';
+  // Phase V (xnkcoach.id): origin = the site's own address (canonical, share preview, SEO files; default the hub);
+  // dest = coaches whose apps moved off the hub ({slug: {panel, klien}}); demo = address of the demo.
+  const origin = (opts && opts.origin) || HUB_ORIGIN;
+  const dest = (opts && opts.dest) || {};
+  const demo = opts && opts.demo;
   const out = {};
   let landing = landingSales(fs.readFileSync(path.join(SITE, 'index.html'), 'utf8'), hub);
   const contact = hub.contact
@@ -639,16 +644,35 @@ function landingFiles(hub, opts) {
   landing = landing.replace('/*ACCENTS*/', Object.entries(ACCENTS).map(([k, v]) =>
     `.coach .av.acc-${k} { background: ${v[0]}; color: ${v[1]}; } @media (prefers-color-scheme: dark) { .coach .av.acc-${k} { background: ${v[2]}; color: ${v[3]}; } }`).join('\n  '));
   if (base) {
-    // Another address (xnkcoach.id, T-3131): the coach apps still live on the hub, so opening a coach goes there.
-    for (const [a, b] of [["location.replace('/' +", 'location.replace(' + JSON.stringify(base) + " + '/' +"],
-      ["location.href = '/' + s + '/'", 'location.href = ' + JSON.stringify(base) + " + '/' + s + '/'"],
-      [".href = '/' + last.s + '/'", '.href = ' + JSON.stringify(base) + " + '/' + last.s + '/'"]]) {
+    // Another address (xnkcoach.id, T-3131): the coach apps still live on the hub, so opening a coach goes there,
+    // except coaches in dest, whose panel and portal moved (the owner's xnk: xnkcoach.id/xnk/).
+    const xu = 'var XU = function (s, k) { var d = ' + JSON.stringify(dest) + '[s]; return d ? (k ? d.klien : d.panel) : ' +
+      JSON.stringify(base) + " + '/' + s + '/' + (k ? 'klien/' : ''); };";
+    for (const [a, b] of [['      var MAP = ', '      ' + xu + '\n      var MAP = '],
+      ["location.replace('/' + (MAP[s] || s) + '/' + (klien ? 'klien/' : ''))", 'location.replace(XU(MAP[s] || s, klien))'],
+      ['  var RE = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;\n', '  var RE = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;\n  ' + xu + '\n'],
+      ["location.href = '/' + s + '/' + (d === 'klien' ? 'klien/' : '')", "location.href = XU(s, d === 'klien')"],
+      ["'xnk.web.id/' + last.s + (k ? '/klien' : '')", "XU(last.s, k).replace(/^https:\\/\\/|\\/$/g, '')"],
+      [".href = '/' + last.s + '/' + (k ? 'klien/' : '')", '.href = XU(last.s, k)'],
+      // a pasted link of either address ("xnkcoach.id/xnk", "https://xnk.web.id/vinna") still finds the coach
+      ['.replace(/^xnk\\.web\\.id\\//, \'\')', '.replace(/^(https?:\\/\\/)?(www\\.)?(xnk\\.web\\.id|xnkcoach\\.id)\\//, \'\')']]) {
       if (!landing.includes(a)) throw new Error('build-hub: ' + a + ' tidak ada di hub-site/index.html');
       landing = landing.split(a).join(b);
     }
   }
-  out['index.html'] = cspStatic(landingLd(landing));
-  Object.assign(out, seoFiles(hub, plain((landing.match(/<meta name="description" content="([^"]*)">/) || [])[1] || ''), base));
+  if (origin !== HUB_ORIGIN) {
+    for (const a of ['<link rel="canonical" href="https://xnk.web.id/">', '<meta property="og:url" content="https://xnk.web.id/">']) {
+      if (!landing.includes(a)) throw new Error('build-hub: ' + a + ' tidak ada di hub-site/index.html');
+      landing = landing.split(a).join(a.replace(HUB_ORIGIN, origin));
+    }
+    landing = landing.split('content="' + HUB_ORIGIN + '/img/og.jpg"').join('content="' + origin + '/img/og.jpg"');
+  }
+  if (demo) {
+    if (!landing.includes('"https://xnk.my.id/demo/')) throw new Error('build-hub: demo link tidak ada di hub-site/index.html');
+    landing = landing.split('"https://xnk.my.id/demo/').join('"' + demo);
+  }
+  out['index.html'] = cspStatic(landingLd(landing, origin));
+  Object.assign(out, seoFiles(hub, plain((landing.match(/<meta name="description" content="([^"]*)">/) || [])[1] || ''), base, origin));
   out['favicon.ico'] = fs.readFileSync(path.join(SITE, 'desktop.ico'));
   for (const n of fs.readdirSync(path.join(SITE, 'img'))) out['img/' + n] = fs.readFileSync(path.join(SITE, 'img', n));
   // T-2265: huruf landing (Inter Tight, JetBrains Mono; OFL, berkas lisensi ikut), dari situs sendiri: tanpa Google, ikut offline.
@@ -694,18 +718,19 @@ function plain(s) {
  * T-2265: data terstruktur (schema.org) untuk mesin pencari: aplikasi + harga per paket, dan tanya jawab dari .faq.
  * <script type="application/ld+json"> tidak dijalankan browser, jadi tidak ikut sidik CSP; '<' ditulis \u003c.
  */
-function landingLd(landing) {
+function landingLd(landing, origin) {
+  const O = origin || HUB_ORIGIN;
   const desc = plain((landing.match(/<meta name="description" content="([^"]*)">/) || [])[1] || '');
   const faqBox = (landing.match(/<div class="faq">([\s\S]*?)<\/div>/) || [])[1] || '';
   const faq = [...faqBox.matchAll(/<details><summary>([\s\S]*?)<\/summary><p>([\s\S]*?)<\/p><\/details>/g)]
     .map(m => ({ '@type': 'Question', name: plain(m[1]), acceptedAnswer: { '@type': 'Answer', text: plain(m[2]) } }));
-  const ld = [{ '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'XNK Coach', url: HUB_ORIGIN + '/', description: desc, inLanguage: 'id',
-    applicationCategory: 'BusinessApplication', operatingSystem: 'Web, Android, Windows, macOS', image: HUB_ORIGIN + '/img/og.jpg', offers: harga.offers(HUB_ORIGIN + '/') }];
-  ld.push({ '@context': 'https://schema.org', '@type': 'Organization', '@id': HUB_ORIGIN + '/#org', name: 'XNK Coach', alternateName: 'XNK', url: HUB_ORIGIN + '/',
-    logo: HUB_ORIGIN + '/img/icon-512.png', areaServed: 'ID',
+  const ld = [{ '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'XNK Coach', url: O + '/', description: desc, inLanguage: 'id',
+    applicationCategory: 'BusinessApplication', operatingSystem: 'Web, Android, Windows, macOS', image: O + '/img/og.jpg', offers: harga.offers(O + '/') }];
+  ld.push({ '@context': 'https://schema.org', '@type': 'Organization', '@id': O + '/#org', name: 'XNK Coach', alternateName: 'XNK', url: O + '/',
+    logo: O + '/img/icon-512.png', areaServed: 'ID',
     founder: { '@type': 'Person', name: 'Yandura Jizdan', homeLocation: { '@type': 'City', name: 'Purwokerto' } },
     address: { '@type': 'PostalAddress', addressLocality: 'Purwokerto', addressRegion: 'Jawa Tengah', addressCountry: 'ID' } },
-  { '@context': 'https://schema.org', '@type': 'WebSite', '@id': HUB_ORIGIN + '/#website', name: 'XNK Coach', alternateName: ['XNK', 'xnk.web.id'], url: HUB_ORIGIN + '/', inLanguage: 'id', publisher: { '@id': HUB_ORIGIN + '/#org' } });
+  { '@context': 'https://schema.org', '@type': 'WebSite', '@id': O + '/#website', name: 'XNK Coach', alternateName: ['XNK', O.replace(/^https:\/\//, '')], url: O + '/', inLanguage: 'id', publisher: { '@id': O + '/#org' } });
   if (faq.length) ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq });
   if (!landing.includes('</head>')) throw new Error('build-hub: </head> tidak ada di hub-site/index.html');
   return landing.replace('</head>', () => ld.map(o => '<script type="application/ld+json">' + JSON.stringify(o).replace(/</g, '\\u003c') + '</script>\n').join('') + '</head>');
@@ -731,8 +756,9 @@ function cityGroups(hub) {
  * SEO lokal: /personal-trainer/<kota>/ (satu halaman per kota, untuk pencarian "personal trainer <kota>") dan
  * /personal-trainer/ (semua kota). HTML statis tanpa skrip, hanya data publik hub.json.
  */
-function cityPages(hub, base) {
+function cityPages(hub, base, origin) {
   base = base || '';
+  const O = origin || HUB_ORIGIN;
   const groups = cityGroups(hub), out = {};
   const keys = Object.keys(groups).sort();
   if (!keys.length) return out;
@@ -748,34 +774,34 @@ function cityPages(hub, base) {
     `<meta name="description" content="${esc(desc)}">`, `<link rel="canonical" href="${esc(url)}">`,
     '<meta property="og:type" content="website">', '<meta property="og:locale" content="id_ID">', `<meta property="og:title" content="${esc(title)}">`,
     `<meta property="og:description" content="${esc(desc)}">`, `<meta property="og:url" content="${esc(url)}">`,
-    `<meta property="og:image" content="${HUB_ORIGIN}/img/og.jpg">`, '<meta name="twitter:card" content="summary_large_image">',
+    `<meta property="og:image" content="${O}/img/og.jpg">`, '<meta name="twitter:card" content="summary_large_image">',
     '<link rel="icon" type="image/png" href="/img/icon-192.png">', css,
     ...ld.map(o => '<script type="application/ld+json">' + JSON.stringify(o).replace(/</g, '\\u003c') + '</script>'),
     '</head>', '<body>', '<main>', body,
-    `<footer>Coach memakai <a href="${HUB_ORIGIN}/">XNK Coach</a> untuk jadwal, program latihan, gizi, dan progres klien.</footer>`,
+    `<footer>Coach memakai <a href="${O}/">XNK Coach</a> untuk jadwal, program latihan, gizi, dan progres klien.</footer>`,
     '</main>', '</body>', '</html>', ''].join('\n'));
   for (const k of keys) {
     const { city, coaches } = groups[k];
-    const url = `${HUB_ORIGIN}/personal-trainer/${k}/`;
+    const url = `${O}/personal-trainer/${k}/`;
     const title = `Personal Trainer ${city} · ${coaches.length} coach`;
     const desc = `Cari personal trainer di ${city}: ${coaches.map(c => c.brand).join(', ')}. Lihat tempat latihan, paket, harga, dan jam kosong, lalu daftar online.`;
     const items = coaches.map(c => `<li><a href="${esc(c.infoUrl || `${base}/${c.slug}/info/`)}"><b>${esc(c.brand)}</b><span>Personal trainer · ${esc(c.place.name)}, ${esc(city)}</span></a></li>`).join('\n');
     const body = `<nav class="crumb" aria-label="Remah roti"><a href="/">Beranda</a> › <a href="/personal-trainer/">Personal trainer</a> › ${esc(city)}</nav>\n` +
       `<h1>Personal Trainer di ${esc(city)}</h1>\n<p class="lead">${coaches.length} personal trainer di ${esc(city)}. Pilih coach untuk melihat tempat latihan, paket, harga, dan jam kosong.</p>\n<ul class="list">\n${items}\n</ul>`;
     const ld = [{ '@context': 'https://schema.org', '@type': 'ItemList', name: 'Personal Trainer ' + city, url,
-      itemListElement: coaches.map((c, i) => ({ '@type': 'ListItem', position: i + 1, url: c.infoUrl || `${HUB_ORIGIN}/${c.slug}/info/`, name: c.brand })) },
+      itemListElement: coaches.map((c, i) => ({ '@type': 'ListItem', position: i + 1, url: c.infoUrl || `${base || HUB_ORIGIN}/${c.slug}/info/`, name: c.brand })) },
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Beranda', item: HUB_ORIGIN + '/' },
-      { '@type': 'ListItem', position: 2, name: 'Personal trainer', item: HUB_ORIGIN + '/personal-trainer/' },
+      { '@type': 'ListItem', position: 1, name: 'Beranda', item: O + '/' },
+      { '@type': 'ListItem', position: 2, name: 'Personal trainer', item: O + '/personal-trainer/' },
       { '@type': 'ListItem', position: 3, name: city, item: url }] }];
     out[`personal-trainer/${k}/index.html`] = page(title, desc, url, body, ld);
   }
-  const url = HUB_ORIGIN + '/personal-trainer/';
+  const url = O + '/personal-trainer/';
   const items = keys.map(k => `<li><a href="/personal-trainer/${k}/"><b>Personal Trainer ${esc(groups[k].city)}</b><span>${groups[k].coaches.length} coach</span></a></li>`).join('\n');
   out['personal-trainer/index.html'] = page('Personal Trainer per kota · XNK Coach', 'Cari personal trainer di kota Anda: ' + keys.map(k => groups[k].city).join(', ') + '. Lihat paket, harga, dan jam kosong, lalu daftar online.', url,
     `<nav class="crumb" aria-label="Remah roti"><a href="/">Beranda</a> › Personal trainer</nav>\n<h1>Personal Trainer per kota</h1>\n<p class="lead">Pilih kota untuk melihat personal trainer di sana.</p>\n<ul class="list">\n${items}\n</ul>`,
     [{ '@context': 'https://schema.org', '@type': 'ItemList', name: 'Personal Trainer per kota', url,
-      itemListElement: keys.map((k, i) => ({ '@type': 'ListItem', position: i + 1, url: `${HUB_ORIGIN}/personal-trainer/${k}/`, name: 'Personal Trainer ' + groups[k].city })) }]);
+      itemListElement: keys.map((k, i) => ({ '@type': 'ListItem', position: i + 1, url: `${O}/personal-trainer/${k}/`, name: 'Personal Trainer ' + groups[k].city })) }]);
   return out;
 }
 
@@ -803,11 +829,12 @@ function infoLd(c, url, desc, logo, ptTitle) {
  * GEO: /llms.txt (llmstxt.org) supaya asisten AI (ChatGPT, Claude, Perplexity, Gemini) bisa merangkum XNK dan
  * menyebut coach aktif dengan benar. Hanya data publik: nama, tempat, kota, alamat halaman info.
  */
-function llmsTxt(hub, desc) {
+function llmsTxt(hub, desc, origin) {
+  const O = origin || HUB_ORIGIN;
   const active = hub.coaches.filter(c => !c.inactive);
   const L = ['# XNK Coach', '', '> ' + desc, '',
     'XNK Coach dibuat oleh Yandura Jizdan di Purwokerto, Jawa Tengah. XNK Coach adalah aplikasi web untuk personal trainer di Indonesia dan klien mereka: jadwal dan booking sesi, program latihan dan pencatat latihan, gizi dan catatan makan, progres tubuh, laporan PDF, keuangan, serta pengingat. Klien memakai portal di ponsel; coach memakai panel di ponsel atau komputer. Bahasa: Indonesia.', '',
-    '## Halaman utama', '', `- [XNK Coach](${HUB_ORIGIN}/): fitur, harga paket coach, demo, dan pendaftaran lewat WhatsApp`];
+    '## Halaman utama', '', `- [XNK Coach](${O}/): fitur, harga paket coach, demo, dan pendaftaran lewat WhatsApp`];
   if (active.length) {
     L.push('', '## Coach di XNK', '');
     for (const c of active) {
@@ -816,8 +843,8 @@ function llmsTxt(hub, desc) {
     }
   }
   const g = cityGroups(hub), ks = Object.keys(g).sort();
-  if (ks.length) { L.push('', '## Personal trainer per kota', ''); for (const k of ks) L.push(`- [Personal Trainer ${g[k].city}](${HUB_ORIGIN}/personal-trainer/${k}/): ${g[k].coaches.map(c => c.brand).join(', ')}`); }
-  L.push('', '## Opsional', '', `- [Sitemap](${HUB_ORIGIN}/sitemap.xml)`, '');
+  if (ks.length) { L.push('', '## Personal trainer per kota', ''); for (const k of ks) L.push(`- [Personal Trainer ${g[k].city}](${O}/personal-trainer/${k}/): ${g[k].coaches.map(c => c.brand).join(', ')}`); }
+  L.push('', '## Opsional', '', `- [Sitemap](${O}/sitemap.xml)`, '');
   return L.join('\n');
 }
 
@@ -826,16 +853,18 @@ function llmsTxt(hub, desc) {
  * coach (halaman masuk) tidak perlu dirayapi; halaman pengalih dan coach tidak aktif sudah noindex (dibiarkan terbaca
  * supaya noindex-nya terlihat). Tanpa lastmod, supaya build tetap sama byte demi byte.
  */
-function seoFiles(hub, desc, base) {
+function seoFiles(hub, desc, base, origin) {
+  const O = origin || HUB_ORIGIN;
   const active = hub.coaches.filter(c => !c.inactive);
   const robots = ['User-agent: *', 'Allow: /', 'Disallow: /adminxnk/', 'Disallow: /_hub/', 'Disallow: /_lib/']
     .concat(...active.map(c => [`Disallow: /${c.slug}/`, `Allow: /${c.slug}/info/`]))
-    .concat(['', `Sitemap: ${HUB_ORIGIN}/sitemap.xml`, '']).join('\n');
+    .concat(['', `Sitemap: ${O}/sitemap.xml`, '']).join('\n');
   const cities = Object.keys(cityGroups(hub)).sort();
-  const urls = [HUB_ORIGIN + '/'].concat(cities.length ? [HUB_ORIGIN + '/personal-trainer/'] : [], cities.map(k => `${HUB_ORIGIN}/personal-trainer/${k}/`), active.filter(c => !c.infoUrl).map(c => `${HUB_ORIGIN}/${c.slug}/info/`));
+  // Only pages of this site: on another address (xnkcoach.id) the coach info pages stay on the hub.
+  const urls = [O + '/'].concat(cities.length ? [O + '/personal-trainer/'] : [], cities.map(k => `${O}/personal-trainer/${k}/`), O === HUB_ORIGIN ? active.filter(c => !c.infoUrl).map(c => `${HUB_ORIGIN}/${c.slug}/info/`) : []);
   const sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     urls.map(u => `  <url><loc>${esc(u)}</loc></url>`).join('\n') + '\n</urlset>\n';
-  return Object.assign({ 'robots.txt': robots, 'sitemap.xml': sitemap, 'llms.txt': llmsTxt(hub, desc) }, cityPages(hub, base));
+  return Object.assign({ 'robots.txt': robots, 'sitemap.xml': sitemap, 'llms.txt': llmsTxt(hub, desc, O) }, cityPages(hub, base, O));
 }
 
 /** build-tenant.js dari checkout XNK lain (commit coach itu), atau milik build ini. */
