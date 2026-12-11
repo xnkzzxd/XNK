@@ -105,6 +105,7 @@ function _mailRecipients_(msg) {
  * Error MailApp tetap dilempar seperti sebelumnya.
  */
 function _mailSend_(msg) {
+  if (!_planMailOk_()) return false;   // T-3172: paket Free = push saja (Plan.gs)
   var n = _mailRecipients_(msg);
   if (!_mailAllowed_(n)) return false;
   MailApp.sendEmail(msg);

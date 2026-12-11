@@ -21,10 +21,13 @@ test('paket: setiap fungsi di PLAN_FN ada di API, sekali saja', () => {
   }
 });
 
-test('paket: isi Starter/Pro/Studio sama dengan tabel di halaman depan (hub-harga.js)', () => {
+test('paket: isi Free/Starter/Pro 30/Pro Unlimited/Studio sama dengan tabel di halaman depan (hub-harga.js)', () => {
   const T = seededEnv().context.PLAN_TIERS;
   const row = name => { for (const [, rows] of harga.COMPARE) for (const r of rows) if (r[0] === name) return r.slice(1); throw new Error(name); };
-  const keys = ['starter', 'pro', 'studio'];
+  const keys = harga.TIERS.map(t => t.key);
+  assert.deepEqual(keys, ['free', 'starter', 'pro30', 'pro', 'studio']);
+  assert.deepEqual(Object.keys(T).sort(), [...keys].sort(), 'PLAN_TIERS = paket di halaman depan');
+  harga.TIERS.forEach(t => assert.equal(T[t.key].name, t.name, t.key));
   const check = (name, f) => row(name).forEach((v, i) => assert.equal(T[keys[i]].features.includes(f), v === true, name + ' / ' + keys[i]));
   check('Keuangan: tagihan, pembayaran, laporan, CSV', 'finance');
   check('Gizi: target kalori, menu, catat makan', 'nutrition');
@@ -38,8 +41,35 @@ test('paket: isi Starter/Pro/Studio sama dengan tabel di halaman depan (hub-harg
   check('Banyak coach, klien pilih coach', 'multiCoach');
   check('Kelas grup & bagi hasil coach', 'classes');
   check('Kelas grup & bagi hasil coach', 'coachShare');
-  assert.deepEqual(keys.map(k => T[k].clients), [Number(row('Klien aktif')[0]), 0, 0]);
-  assert.deepEqual(keys.map(k => T[k].coaches), [1, 1, 5]);
+  assert.deepEqual(keys.map(k => T[k].clients), row('Klien aktif').map(v => /^\d+$/.test(v) ? Number(v) : 0));
+  assert.deepEqual(keys.map(k => T[k].coaches), [1, 1, 1, 1, 5]);
+  // Free = push saja (D60): tanpa email; paket lain berbayar mengirim email.
+  assert.deepEqual(keys.map(k => T[k].mail !== false), row('Notifikasi ke coach').map(v => /email/.test(v)));
+});
+
+test('paket Free (T-3172): 3 klien aktif, fitur inti, tanpa email dan tanpa ringkasan pengingat', () => {
+  const env = hubEnv(), tok = env.adminToken();
+  env.call('hubPlan', SECRET, { tier: 'free' });
+  const b = env.call('getAdminBootstrap', tok).plan;
+  assert.equal(b.tier, 'free');
+  assert.equal(b.name, 'Free');
+  assert.equal(b.clients.max, 3);
+  assert.equal(post(env, 'getFinancePage', [tok]).code, 'plan');
+  assert.equal(env.call('_planMailOk_'), false);
+  assert.equal(env.call('_planReminderOk_', 'sesi-besok'), false);
+  assert.equal(env.call('_planPushOk_', 'sesi-besok'), true, 'push tetap jalan');
+  const sent = () => (env.mails || env.sentMails || []).length;
+  const before = sent();
+  assert.equal(env.call('_mailSend_', { to: 'coach@example.com', subject: 'x', htmlBody: 'y' }), false);
+  assert.equal(sent(), before, 'tidak ada email');
+  env.call('hubPlan', SECRET, { tier: 'starter' });
+  assert.equal(env.call('_planMailOk_'), true);
+  assert.equal(env.call('getAdminBootstrap', tok).plan.clients.max, 10);
+  env.call('hubPlan', SECRET, { tier: 'pro30' });
+  assert.equal(env.call('getAdminBootstrap', tok).plan.clients.max, 30);
+  assert.notEqual(post(env, 'getFinancePage', [tok]).code, 'plan');
+  env.call('hubPlan', SECRET, { tier: 'gratis' });
+  assert.equal(env.call('getAdminBootstrap', tok).plan, null, 'gratis (Komplimen) = tanpa batas');
 });
 
 test('paket: produksi tanpa HUB_SECRET tidak pernah dibatasi', () => {

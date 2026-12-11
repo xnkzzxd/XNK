@@ -4,6 +4,11 @@
 
 - **Restore drill:** engine route `_drill` (cron secret, refused on production) restores one coach's newest nightly Drive copy (`XNK Backup/<coach>/Malam`) into tenant `restore-test` on xnk-test once a WIB month from 09:00, through the same staged `_import` a real restore uses (`moveExport` now takes `{backup: 'latest' | id}`, only copies inside that coach's Malam folder, for that request only). It checks every sheet (rows + checksum) and the copy's age (older than 2 days = nightly backup stopped), drops the tenant, and emails the owner. Coaches take turns by name (`adapters/drill.js`). Schedule: `adapters/drill.sql` (pg_cron `xnk-drill`, days 1–3, every 10 min) on xnk-test only. Needs Vault `xnk_move_<coach>` on xnk-test for each coach to drill.
 - **PIN lock:** the 10th wrong panel PIN in 10 minutes now also sends one email to the coach (`_pinLockMail_`, through `_mailSend_`): number of tries and the WIB time the lock ends, never the PIN. A mail error or empty quota never changes the lock.
+## 2026-12-10 · Free plan and new prices (T-3172, T-3183)
+
+- Five tiers everywhere (`PLAN_TIERS`, `hub-harga.js`, `PUSAT_TIERS`, poster; tests compare them): Free 3 active clients (push only, no email), Starter Rp 99rb up to 10, Pro 30 Rp 249rb, Pro Unlimited Rp 399rb, Studio Rp 699rb for 5 coaches + Rp 99rb per extra coach. Yearly 10×, lifetime 36×. Live at once on xnk.web.id and XNK HQ (Zan).
+- Beli putus and Setup Standar are no longer sold (old buyers keep working), Custom stays. Thank-you months for past setup payers (Standar 2, Custom 6) through HQ **Bulan terima kasih setup**.
+- Unpaid after the 7-day grace → Free until paid (D93), no read-only by date. Today's `gratis` hub coaches stay unlimited (Komplimen). Old Libraries get the nearest old tier with Free / Pro 30 limits.
 
 ## 2026-12-10 · Hub coaches' Library build on the engine (T-3188)
 
