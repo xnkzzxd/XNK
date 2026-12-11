@@ -9,11 +9,16 @@
 var PLAN_FEATURES = ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto',
   'telegramFull', 'templates', 'classes', 'coachShare', 'multiCoach'];
 
-// Isi paket = tabel "Bandingkan semua fitur" di xnk-library/tools/hub-harga.js (tests/plan.test.js menjaga keduanya).
-// clients/coaches: 0 = tanpa batas.
+// Isi paket = tabel "Bandingkan semua fitur" di xnk-library/tools/hub-harga.js
+// (tests/plan.test.js menjaga keduanya). clients/coaches: 0 = tanpa batas. mail:false = tanpa email ke coach (push saja).
+// T-3172 / T-3183 (D60, D94): free (3 klien, inti, push saja), starter 10 klien, pro30 (30 klien, semua fitur Pro),
+// pro = Pro Unlimited. Kunci "gratis" dari HQ (hubPlan) tetap berarti tanpa batas (Komplimen); "free" = paket Free.
 var PLAN_TIERS = {
-  starter: { name: 'Starter', clients: 15, coaches: 1, features: [] },
-  pro: { name: 'Pro', clients: 0, coaches: 1,
+  free: { name: 'Free', clients: 3, coaches: 1, features: [], mail: false },
+  starter: { name: 'Starter', clients: 10, coaches: 1, features: [] },
+  pro30: { name: 'Pro 30', clients: 30, coaches: 1,
+    features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates'] },
+  pro: { name: 'Pro Unlimited', clients: 0, coaches: 1,
     features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates'] },
   studio: { name: 'Studio', clients: 0, coaches: 5,
     features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates',
@@ -153,8 +158,16 @@ function _planAssertCoachRoom_() {
 function _planReminderOk_(type) {
   var p = _plan_();
   if (!p || !_planEnforced_(p)) return true;
+  if (!_planMailOk_()) return false;   // Free: push saja, tanpa ringkasan Telegram / email (D60)
   if (PLAN_BASIC_REMINDERS.indexOf(type) !== -1) return true;
   return _planOn_(p).indexOf('telegramFull') !== -1;
+}
+
+/** Email ke coach boleh dikirim paket sekarang? Free = push saja (D60: kuota Resend gratis 100/hari untuk semua coach). */
+function _planMailOk_() {
+  var p = _plan_();
+  if (!p || !_planEnforced_(p)) return true;
+  return PLAN_TIERS[p.tier].mail !== false;
 }
 
 // Bagian getPortalMore / getClientBundle milik fitur berbayar: null saat fiturnya mati.

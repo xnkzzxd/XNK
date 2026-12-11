@@ -783,7 +783,7 @@ test('langganan: bawaan semua coach = gratis; tanpa baris tidak pernah baca saja
   assert.equal(e.ctx.subStatus_(e.ctx.subState_('tidakada'), wib()).readonly, false);
 });
 
-test('langganan: hitungan status — aktif, segera (≤ 7 hari), tenggang 7 hari, lalu baca saja; sakelar tangan menang', () => {
+test('langganan: hitungan status — aktif, segera (≤ 7 hari), tenggang 7 hari, lalu Free (D93); sakelar tangan menang', () => {
   const { e } = subEnv();
   const S = (due, ro, plan) => e.ctx.subStatus_({ plan: plan || 'bulanan', due, ro: ro || 'auto' }, '2026-11-19');
   assert.equal(S('2026-12-19').state, 'aktif');
@@ -791,10 +791,9 @@ test('langganan: hitungan status — aktif, segera (≤ 7 hari), tenggang 7 hari
   assert.equal(S('2026-11-19').state, 'segera');
   assert.deepEqual([S('2026-11-18').state, S('2026-11-18').graceLeft, S('2026-11-18').readonly], ['tenggang', 6, false]);
   assert.deepEqual([S('2026-11-12').state, S('2026-11-12').readonly], ['tenggang', false], 'day 7 of grace is still grace');
-  // Fase AF: sesudah tenggang 14 hari batas Starter (turun), baru baca saja.
-  assert.deepEqual([S('2026-11-11').state, S('2026-11-11').readonly, S('2026-11-11').graceLeft], ['turun', false, 13]);
-  assert.deepEqual([S('2026-10-29').state, S('2026-10-29').readonly], ['turun', false], 'day 14 on Starter');
-  assert.deepEqual([S('2026-10-28').state, S('2026-10-28').readonly], ['lewat', true]);
+  // T-3183 (D93): sesudah tenggang coach turun ke Free sampai bayar; tanggal tidak pernah membuat baca saja.
+  assert.deepEqual([S('2026-11-11').state, S('2026-11-11').readonly, S('2026-11-11').graceLeft], ['turun', false, null]);
+  assert.deepEqual([S('2025-10-28').state, S('2025-10-28').readonly], ['turun', false], 'a year late: still Free, not read-only');
   assert.equal(S('2026-11-01', 'off').readonly, false, 'manual off wins');
   assert.equal(S('2026-12-19', 'on').readonly, true, 'manual on wins');
   assert.equal(S('', 'on', 'gratis').readonly, true, 'owner can switch a free coach to read-only by hand');
@@ -819,14 +818,14 @@ test('langganan: simpan dari /adminxnk diperiksa; hanya pemilik; coach tak diken
   assert.ok(!JSON.stringify(r.data).includes(SECRET(1)));
 });
 
-test('langganan: lewat tenggang = hubReadonly(true) ke coach itu saja; Tandai lunas = +1 bulan, riwayat, mati lagi', () => {
+test('langganan: lewat tenggang = paket Free ke coach itu saja (bukan baca saja); Tandai lunas = +1 bulan, paket kembali', () => {
   const { e, a, b } = subEnv();
-  e.call('pusatSubSave', e.tok, 'claudia', { plan: 'bulanan', due: wib(-22), price: 100000 });
-  assert.deepEqual(a.st.calls.at(-1), [true, 'Langganan lewat jatuh tempo ' + wib(-22) + '.'], 'pushed at once on save');
-  assert.equal(a.st.on, true);
+  e.call('pusatSubSave', e.tok, 'claudia', { tier: 'pro', cycle: 'bulanan', due: wib(-22), price: 100000 });
+  assert.equal(a.st.on, false, 'never read-only because of the date (D93)');
+  assert.deepEqual(a.st.plans.at(-1).tier, 'free', 'pushed Free at once on save');
   assert.equal(b.st.calls.length, 0);
   let r = e.call('pusatOverview', e.tok);
-  assert.deepEqual([subOf(r, 'claudia').state, subOf(r, 'claudia').readonly, subOf(r, 'claudia').pushed.on], ['lewat', true, true]);
+  assert.deepEqual([subOf(r, 'claudia').state, subOf(r, 'claudia').readonly], ['turun', false]);
   r = e.call('pusatAction', e.tok, 'sub-paid', 'claudia');
   assert.equal(r.ok, true, r.error);
   const v = subOf(r, 'claudia');
@@ -834,8 +833,7 @@ test('langganan: lewat tenggang = hubReadonly(true) ke coach itu saja; Tandai lu
   assert.equal(v.history.length, 1);
   assert.equal(v.history[0].due, wib(-22));
   assert.equal(v.readonly, false);
-  assert.deepEqual(a.st.calls.at(-1), [false, '']);
-  assert.equal(a.st.on, false);
+  assert.deepEqual(a.st.plans.at(-1), { tier: 'pro' }, 'paying restores the plan');
   assert.match(e.call('pusatAction', e.tok, 'sub-paid', 'vinna').error, /paket bulanan/, 'free coach cannot be marked paid');
 });
 
@@ -1134,7 +1132,7 @@ test('paket (T-2264): data lama {plan, price, history} tetap terbaca; paket dite
   } });
   const r = e.call('pusatOverview', e.tok);
   const c = subOf(r, 'claudia'), v = subOf(r, 'vinna');
-  assert.deepEqual([c.tier, c.tierName, c.cycle, c.plan, c.state], ['pro', 'Pro', 'bulanan', 'bulanan', 'aktif']);
+  assert.deepEqual([c.tier, c.tierName, c.cycle, c.plan, c.state], ['pro', 'Pro Unlimited', 'bulanan', 'bulanan', 'aktif']);
   assert.deepEqual(c.pay.map(p => [p.kind, p.amount, p.date]), [['langganan', 249000, '2026-10-19']]);
   assert.equal(c.history[0].price, 249000, 'history view kept for old readers');
   assert.deepEqual([v.tier, v.state], ['lain', 'segera']);
@@ -1142,10 +1140,13 @@ test('paket (T-2264): data lama {plan, price, history} tetap terbaca; paket dite
 
 test('paket (T-2264): harga bawaan dari proposal, tahunan +12 bulan, lifetime/beli putus tidak pernah baca saja karena tanggal', () => {
   const { e } = subEnv();
-  let r = e.call('pusatSubSave', e.tok, 'claudia', { tier: 'pro', cycle: 'tahunan', due: wib(-1), setupKind: 'standar' });
+  // T-3183: Setup Standar dan beli putus tidak dijual lagi (data lama tetap terbaca).
+  assert.match(e.call('pusatSubSave', e.tok, 'claudia', { tier: 'pro', cycle: 'tahunan', due: wib(-1), setupKind: 'standar' }).error, /Standar tidak dijual/);
+  assert.match(e.call('pusatSubSave', e.tok, 'claudia', { tier: 'pro', cycle: 'putus' }).error, /Beli putus tidak dijual/);
+  let r = e.call('pusatSubSave', e.tok, 'claudia', { tier: 'pro30', cycle: 'tahunan', due: wib(-1), setupKind: 'custom' });
   assert.equal(r.ok, true, r.error);
   let c = subOf(r, 'claudia');
-  assert.deepEqual([c.price, c.plan, c.state, c.setup.kind, c.setup.price, c.setup.paidAt], [2490000, 'bulanan', 'tenggang', 'standar', 400000, '']);
+  assert.deepEqual([c.price, c.plan, c.state, c.setup.kind, c.setup.price, c.setup.paidAt, c.tierName], [2490000, 'bulanan', 'tenggang', 'custom', 2100000, '', 'Pro 30']);
   assert.deepEqual(r.data.money.setupUnpaid, ['claudia']);
   assert.equal(r.data.money.mrr, Math.round(2490000 / 12), 'yearly counts as price / 12 per month');
   r = e.call('pusatSubPay', e.tok, 'claudia', { kind: 'langganan' });
@@ -1162,7 +1163,7 @@ test('paket (T-2264): harga bawaan dari proposal, tahunan +12 bulan, lifetime/be
   // lifetime: belum → lunas, tanpa jatuh tempo, tidak masuk MRR
   r = e.call('pusatSubSave', e.tok, 'vinna', { tier: 'starter', cycle: 'lifetime' });
   let v = subOf(r, 'vinna');
-  assert.deepEqual([v.price, v.plan, v.state, v.due, v.readonly], [3900000, 'sekali', 'belum', '', false]);
+  assert.deepEqual([v.price, v.plan, v.state, v.due, v.readonly], [3564000, 'sekali', 'belum', '', false]);
   assert.match(e.call('pusatSubPay', e.tok, 'vinna', { kind: 'langganan' }).error, /bulanan atau tahunan/);
   assert.match(e.call('pusatSubPay', e.tok, 'vinna', { kind: 'putus' }).error, /bukan beli putus/);
   r = e.call('pusatSubPay', e.tok, 'vinna', { kind: 'lifetime' });
@@ -1170,7 +1171,7 @@ test('paket (T-2264): harga bawaan dari proposal, tahunan +12 bulan, lifetime/be
   assert.equal(r.data.money.mrr, Math.round(2490000 / 12));
   assert.deepEqual(r.data.money.upcoming.map(u => u.slug), ['claudia']);
   assert.equal(r.data.money.months.length, 6);
-  assert.equal(r.data.money.months.at(-1).amount, 2490000 + 400000 + 3900000);
+  assert.equal(r.data.money.months.at(-1).amount, 2490000 + 400000 + 3564000);
   assert.equal(e.ctx.addMonths_('2026-01-31', 13), '2027-02-28');
   assert.equal(e.ctx.addMonths_('2026-03-15', -3), '2025-12-15');
 });
@@ -1185,12 +1186,12 @@ test('catat pembayaran (T-2264): hanya pemilik; jumlah, tanggal dan jenis diperi
   assert.match(e.call('pusatSubPay', e.tok, 'claudia', { kind: 'setup' }).error, /setup/);
   assert.match(e.call('pusatSubSave', e.tok, 'claudia', { tier: 'emas' }).error, /Pilih paket/);
   const r = e.call('pusatAction', e.tok, 'sub-paid', 'claudia');
-  assert.equal(subOf(r, 'claudia').pay.at(-1).amount, 149000, 'sub-paid = catat pembayaran langganan sebesar harga');
+  assert.equal(subOf(r, 'claudia').pay.at(-1).amount, 99000, 'sub-paid = catat pembayaran langganan sebesar harga');
 });
 
 test('ubah dan hapus pembayaran yang salah dicatat', () => {
   const { e } = subEnv();
-  e.call('pusatSubSave', e.tok, 'claudia', { tier: 'starter', cycle: 'bulanan', due: wib(-1), setupKind: 'standar' });
+  e.call('pusatSubSave', e.tok, 'claudia', { tier: 'starter', cycle: 'bulanan', due: wib(-1), setupKind: 'custom' });
   let r = e.call('pusatSubPay', e.tok, 'claudia', { kind: 'langganan', amount: '1490000' });
   for (const t = Date.now(); Date.now() === t;);   // `at` pembayaran harus beda milidetik
   r = e.call('pusatSubPay', e.tok, 'claudia', { kind: 'setup', date: wib() });
@@ -1300,12 +1301,63 @@ test('paket & fitur: simpan kirim hubPlan; tangga telat bayar Pro → Starter �
   assert.match(e.call('pusatPlanSave', e.tok, 'claudia', { on: ['emas'] }).error, /tidak dikenal/);
   assert.match(e.call('pusatPlanSave', e.tok, 'claudia', { clients: '-1' }).error, /bilangan bulat/);
   assert.match(e.call('pusatPlanSave', e.tok, 'vinna', {}).error, /Pilih paket/);
-  // Telat bayar: lewat tenggang = Starter.
+  // Telat bayar (D93): lewat tenggang = Free, tidak pernah baca saja karena tanggal.
   e.call('pusatSubSave', e.tok, 'claudia', { tier: 'pro', cycle: 'bulanan', due: wib(-10) });
-  assert.equal(calls().at(-1).args[1].tier, 'starter');
-  assert.equal(a.st.on, false, 'not read-only yet');
-  e.call('pusatSubSave', e.tok, 'claudia', { tier: 'pro', cycle: 'bulanan', due: wib(-22) });
-  assert.equal(a.st.on, true, 'read-only after 14 days on Starter');
+  assert.equal(calls().at(-1).args[1].tier, 'free');
+  assert.equal(r.data.coaches.length > 0, true);
+  e.call('pusatSubSave', e.tok, 'claudia', { tier: 'pro', cycle: 'bulanan', due: wib(-400) });
+  assert.equal(a.st.on, false, 'never read-only because of the date');
+  assert.equal(e.call('pusatOverview', e.tok).data.coaches.find(c => c.slug === 'claudia').plan.lapse, true);
+});
+
+test('paket Free / Pro 30 (T-3172): Library lama yang belum kenal paket baru mendapat padanannya', () => {
+  const { e, a } = subEnv();
+  const old = a.st.plans.length;
+  e.call('pusatSubSave', e.tok, 'claudia', { tier: 'free' });
+  const r = e.call('pusatOverview', e.tok);
+  assert.equal(subOf(r, 'claudia').tierName, 'Free');
+  assert.equal(subOf(r, 'claudia').plan, 'gratis', 'Free has no due date');
+  // hubPlan menerima 'free' di Library baru
+  assert.deepEqual(JSON.parse(JSON.stringify(a.st.plans.at(-1))), { tier: 'free' });
+  assert.ok(a.st.plans.length > old);
+  const f = JSON.parse(JSON.stringify(e.ctx.PUSAT_PLAN_OLD_LIB.free({ tier: 'free', upgradeWa: '62' })));
+  assert.deepEqual(f, { tier: 'starter', upgradeWa: '62', limits: { clients: 3, coaches: 1 } });
+  assert.deepEqual(e.ctx.PUSAT_PLAN_OLD_LIB.pro30({ tier: 'pro30' }).limits.clients, 30);
+  // Komplimen (gratis) tetap tanpa batas dan tidak dihubungi
+  assert.equal(subOf(r, 'vinna').tierName, 'Komplimen');
+});
+
+test('Studio: coach tambahan di atas 5 = +Rp 99rb / bulan pada harga bawaan (D94); harga isian pemilik tidak disentuh', () => {
+  const { e } = subEnv();
+  let r = e.call('pusatSubSave', e.tok, 'claudia', { tier: 'studio', cycle: 'bulanan', due: wib(20) });
+  assert.equal(subOf(r, 'claudia').price, 699000);
+  r = e.call('pusatPlanSave', e.tok, 'claudia', { coaches: '7' });
+  assert.equal(subOf(r, 'claudia').price, 699000 + 2 * 99000);
+  r = e.call('pusatSubSave', e.tok, 'claudia', { tier: 'studio', cycle: 'tahunan', due: wib(20) });
+  assert.equal(subOf(r, 'claudia').price, 6990000 + 2 * 99000 * 10);
+  r = e.call('pusatSubSave', e.tok, 'claudia', { tier: 'studio', cycle: 'bulanan', due: wib(20), price: '650000' });
+  r = e.call('pusatPlanSave', e.tok, 'claudia', { coaches: '8' });
+  assert.equal(subOf(r, 'claudia').price, 650000, 'own price kept');
+});
+
+test('bulan terima kasih (D86): Standar 2, Custom 6, sekali; lihat dulu tanpa menyimpan; yang belum bulanan menunggu', () => {
+  const { e } = subEnv({ props: {
+    SUB_claudia: JSON.stringify({ tier: 'pro', cycle: 'bulanan', price: 249000, due: '2027-01-10', setup: { kind: 'standar', price: 400000, paidAt: '2026-11-01' } }),
+    SUB_vinna: JSON.stringify({ tier: 'gratis', setup: { kind: 'custom', price: 2100000, paidAt: '2026-11-02' } }),
+  } });
+  assert.equal(e.call('pusatThanks', 'palsu', true).ok, false);
+  let r = e.call('pusatThanks', e.tok, false);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.data.list.map(x => [x.slug, x.months, x.newDue, x.pending]), [['claudia', 2, '2027-03-10', false], ['vinna', 6, '', true]]);
+  assert.equal(JSON.parse(e.props.SUB_claudia).due, '2027-01-10', 'dry run saves nothing');
+  r = e.call('pusatThanks', e.tok, true);
+  assert.equal(subOf({ data: r.data.overview }, 'claudia').due, '2027-03-10');
+  assert.deepEqual(e.call('pusatThanks', e.tok, true).data.list, [], 'only once');
+  // vinna mulai bulanan: 6 bulan dipakai pada jatuh tempo pertama
+  r = e.call('pusatSubSave', e.tok, 'vinna', { tier: 'starter', cycle: 'bulanan', due: '2027-01-05' });
+  assert.equal(subOf(r, 'vinna').due, '2027-07-05');
+  r = e.call('pusatSubSave', e.tok, 'vinna', { tier: 'starter', cycle: 'bulanan', due: '2027-07-05' });
+  assert.equal(subOf(r, 'vinna').due, '2027-07-05', 'applied once');
 });
 
 test('paket & fitur: lifetime membekukan daftar fitur saat simpan pertama', () => {

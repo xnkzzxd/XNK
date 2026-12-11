@@ -306,6 +306,9 @@
   .cyc button[aria-pressed="true"] span { color: inherit; opacity: .8; }
   .tiers { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
   @media (min-width: 900px) { .tiers { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  /* T-3183: lima paket (Free … Studio): 2 kolom (Studio selebar dua), lalu lima sejajar di layar lebar. */
+  @media (min-width: 640px) { .tiers.n5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tiers.n5 > :last-child { grid-column: 1 / -1; } }
+  @media (min-width: 1180px) { .tiers.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } .tiers.n5 > :last-child { grid-column: auto; } .tiers.n5 .tier { padding: 1.3rem; } .tiers.n5 .price b { font-size: 1.85rem; } }
   .tier { display: flex; flex-direction: column; padding: 1.6rem; border-radius: 1.4rem; transition: transform .3s var(--ease), border-color .2s; }
   @media (hover: hover) { .tier:hover { transform: translateY(-4px); } .tier:not(.ink):hover { border-color: var(--fg); } }
   .tier-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; min-height: 1.8rem; }
@@ -333,6 +336,11 @@
   .setups .price { margin-top: .4rem; }
   .lead2 { margin: .3rem 0 0; color: var(--mut); }
   .setups .ticks { margin-bottom: 0; }
+  .setup-one { display: grid; gap: .5rem 2rem; }
+  .setup-one h3 { font-size: 1.15rem; margin: 0; }
+  .setup-one .price { margin-top: .4rem; }
+  .setup-one .ticks { margin: 0; }
+  @media (min-width: 768px) { .setup-one { grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); align-items: center; } }
   .payback { margin-top: 1rem; display: grid; gap: .5rem 2rem; background: var(--soft); border-color: var(--soft); }
   @media (min-width: 768px) { .payback { grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); align-items: center; } }
   .payback .kicker { margin: 0 0 .2rem; }
@@ -349,6 +357,10 @@
   .cmp th, .cmp td { padding: .55rem .25rem; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: break-word; }
   .cmp thead th { text-align: center; font-size: .9rem; }
   .cmp thead th:first-child { width: 34%; }
+  .cmp.n5 thead th:first-child { width: 28%; }
+  .cmp .nm-s { display: none; }
+  @media (max-width: 560px) { .cmp.pay { font-size: .72rem; } .cmp.pay thead th { font-size: .76rem; } .cmp.pay thead th:first-child { width: 30%; } .cmp.pay th, .cmp.pay td { padding-left: .12rem; padding-right: .12rem; } .cmp.pay td { white-space: normal; } }
+  @media (max-width: 560px) { .cmp .nm-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } .cmp .nm-s { display: inline; } .cmp.n5 { font-size: .7rem; } .cmp.n5 thead th { font-size: .74rem; } .cmp.n5 th, .cmp.n5 td { padding-left: .12rem; padding-right: .12rem; } }
   .cmp thead th small { display: block; font-weight: 400; color: var(--mut); font-size: .72rem; }
   .cmp tbody th { text-align: left; font-weight: 500; padding-left: .4rem; }
   .cmp td { text-align: center; }
@@ -659,7 +671,7 @@
         </div>
         <p class="hero-in rise">Sudah memakai XNK Coach? <a href="#masuk">Masuk di sini</a></p>
         <ul class="facts rise">
-          <li>Mulai {{mulai}}/bulan</li>
+          <li>{{mulaiFakta}}</li>
           <li>Data tiap coach terpisah</li>
           <li>Bisa dibuka tanpa sinyal</li>
         </ul>
@@ -680,7 +692,7 @@
         <div><dt>Untuk</dt><dd>PT perorangan &amp; studio</dd></div>
         <div><dt>Dipakai di</dt><dd>HP &amp; laptop</dd></div>
         <div><dt>Siap pakai</dt><dd>± 3 hari</dd></div>
-        <div><dt>Mulai dari</dt><dd>{{mulai}}/bln</dd></div>
+        <div><dt>Mulai dari</dt><dd>{{mulai}}</dd></div>
       </dl>
     </div>
   </section>
@@ -829,7 +841,7 @@
           <div class="row"><select id="df-klien" name="klien"><option value="">Belum tahu</option><option>Kurang dari 5</option><option>5–15</option><option>16–40</option><option>Lebih dari 40</option></select></div>
           <div class="two">
             <div><label for="df-paket">Paket</label><div class="row"><select id="df-paket" name="paket"><!--PAKET--></select></div></div>
-            <div><label for="df-bayar">Cara bayar</label><div class="row"><select id="df-bayar" name="bayar"><option value="bulanan">Bulanan</option><option value="tahunan">Tahunan</option><option value="lifetime">Lifetime</option><option value="putus">Beli putus</option><option value="">Belum tahu</option></select></div></div>
+            <div><label for="df-bayar">Cara bayar</label><div class="row"><select id="df-bayar" name="bayar"><option value="bulanan">Bulanan</option><option value="tahunan">Tahunan</option><option value="lifetime">Lifetime</option><option value="">Belum tahu</option></select></div></div>
           </div>
           <label class="chk"><input type="checkbox" id="df-demo" checked>Saya mau demo 30 menit dulu</label>
           <p class="err" id="df-err" role="alert"></p>
@@ -846,10 +858,10 @@
       <p class="kicker">07 · Tanya jawab</p>
       <h2 id="tanya-judul" data-split>Yang sering<br>ditanyakan.</h2>
       <div class="faq">
-        <details><summary>Saya coach. Bagaimana cara bergabung?</summary><p>Isi form Daftar atau hubungi kami lewat WhatsApp. Kami tunjukkan demo 30 menit di HP Anda; setelah biaya setup dibayar, aplikasi Anda siap dalam ± 3 hari. Anda tinggal menerima link panel coach dan link portal untuk klien.</p></details>
+        <details><summary>Saya coach. Bagaimana cara bergabung?</summary><p>Isi form Daftar atau hubungi kami lewat WhatsApp. Kami tunjukkan demo 30 menit di HP Anda, lalu aplikasi Anda siap dalam ± 3 hari, juga untuk paket Free. Anda tinggal menerima link panel coach dan link portal untuk klien.</p></details>
         <details><summary>Apakah data saya tercampur dengan coach lain?</summary><p>Tidak. Setiap coach punya tempat data sendiri yang kami siapkan khusus, jadi coach lain tidak bisa melihat klien Anda. Anda tidak perlu memasang atau mengatur apa pun.</p></details>
-        <details><summary>Apa saja yang termasuk biaya setup?</summary><p>Setup Standar: kami siapkan aplikasi dan tempat data khusus untuk Anda, impor data klien dari Excel atau catatan, pengaturan paket, harga, dan jam operasional, serta pelatihan online 1 jam. Setup Custom menambah nama, logo, dan warna Anda sendiri, penyesuaian tampilan, impor riwayat lama, dan pelatihan 2 sesi.</p></details>
-        <details><summary>Bagaimana kalau saya berhenti berlangganan?</summary><p>Setelah jatuh tempo ada 7 hari tenggang. Lewat dari itu aplikasi masuk mode baca saja: data tetap bisa dilihat, tetapi tidak bisa diubah. Data tidak pernah dihapus, dan semuanya bisa diunduh sebagai Excel dari Pengaturan.</p></details>
+        <details><summary>Apakah ada biaya setup?</summary><p>Tidak wajib. Aplikasi dan tempat data khusus Anda kami siapkan tanpa biaya. Setup Custom opsional: kami impor data dan riwayat lama dari Excel atau catatan, mengatur paket, harga, dan jam operasional, menyesuaikan teks dan tampilan, serta pelatihan online 2 sesi.</p></details>
+        <details><summary>Bagaimana kalau saya berhenti berlangganan?</summary><p>Setelah jatuh tempo ada 7 hari tenggang. Lewat dari itu akun pindah ke paket Free: fitur berbayar disembunyikan dan klien aktif dibatasi 3, tetapi data tidak pernah dihapus. Bayar kapan saja untuk mengembalikan semuanya, dan semua data bisa diunduh sebagai Excel dari Pengaturan.</p></details>
         <details><summary>Apakah klien perlu mengunduh aplikasi?</summary><p>Tidak. Portal dibuka dari browser HP. Di Android dan iPhone, portal bisa ditambahkan ke layar utama sehingga terbuka seperti aplikasi.</p></details>
         <details><summary>Bagaimana klien masuk?</summary><p>Dengan nomor WhatsApp yang terdaftar di coach-nya. Tidak ada kata sandi yang perlu diingat.</p></details>
         <details><summary>Saya lupa nama coach saya.</summary><p>Nama coach ada di link yang dikirim coach Anda, setelah <code>xnk.web.id/</code>. Bisa juga dicari lewat tombol Masuk, atau tanyakan langsung ke coach Anda.</p></details>
