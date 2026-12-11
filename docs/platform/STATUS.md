@@ -1,5 +1,11 @@
 # Phase V status (newest first)
 
+## 2026-12-10 · Free plan and new prices (T-3172, T-3183)
+
+- Five tiers everywhere (`PLAN_TIERS`, `hub-harga.js`, `PUSAT_TIERS`, poster; tests compare them): Free 3 active clients (push only, no email), Starter Rp 99rb up to 10, Pro 30 Rp 249rb, Pro Unlimited Rp 399rb, Studio Rp 699rb for 5 coaches + Rp 99rb per extra coach. Yearly 10×, lifetime 36×. Live at once on xnk.web.id and XNK HQ (Zan).
+- Beli putus and Setup Standar are no longer sold (old buyers keep working), Custom stays. Thank-you months for past setup payers (Standar 2, Custom 6) through HQ **Bulan terima kasih setup**.
+- Unpaid after the 7-day grace → Free until paid (D93), no read-only by date. Today's `gratis` hub coaches stay unlimited (Komplimen). Old Libraries get the nearest old tier with Free / Pro 30 limits.
+
 ## 2026-12-10 · app.xnkcoach.id (T-3171, Wave 8 step 1)
 
 - `tools/build-app.js` builds Worker `xnkcoach-app`: start page `/` in the coach panel login look (owner's rule). It opens the last coach, or the only login on the device, at once; with `?pilih` it shows "Sudah masuk di HP ini" (one tap per login), Coach / Klien, and a coach picker: up to 5 coaches listed, more = search-first (name, place, city; accents and dashes ignored, a pasted link works, Enter opens the first, best 5 shown) plus one city dropdown (no chip rows). `/<slug>/` panel and `/<slug>/klien/` portal on the engine (`<engine>/<slug>`), each with the hub's per-slug storage prefix and its own service-worker cache prefix. Coaches are listed in `app/coaches.json` (only `xnk` now; hub coaches join at their move with build `lib`). xnkcoach.yml deploys it after xnkcoach.id; `wrangler.jsonc` asks for the custom domain app.xnkcoach.id.

@@ -6,7 +6,7 @@
  */
 
 // Produksi (xnk.my.id): poster "XNK Coach" milik pemilik, menjual XNK ke coach lain. Harga = xnk-library/tools/hub-harga.js (tests/poster.test.js). Library: baris ini diganti null (build-lib TEXT_SWAPS).
-const POSTER_XNK = { title: 'XNK Coach', url: 'https://xnk.web.id', tiers: [{ key: 'starter', name: 'Starter', bulanan: 149000, limit: '1 coach · sampai 15 klien aktif', fit: 'Untuk PT yang baru mulai merapikan klien.' }, { key: 'pro', name: 'Pro', bulanan: 249000, limit: '1 coach · klien tanpa batas', fit: 'Untuk PT full-time yang ingin klien bertahan lama.', popular: true }, { key: 'studio', name: 'Studio', bulanan: 549000, limit: 'Sampai 5 coach · klien tanpa batas', fit: 'Untuk tim kecil atau studio privat.' }] };
+const POSTER_XNK = { title: 'XNK Coach', url: 'https://xnk.web.id', tiers: [{key: 'free', name: 'Free', bulanan: 0, limit: '1 coach · sampai 3 klien aktif', fit: 'Untuk mencoba, atau PT dengan sedikit klien.'}, {key: 'starter', name: 'Starter', bulanan: 99000, limit: '1 coach · sampai 10 klien aktif', fit: 'Untuk PT yang baru mulai merapikan klien.'}, {key: 'pro30', name: 'Pro 30', bulanan: 249000, limit: '1 coach · sampai 30 klien aktif', fit: 'Untuk PT full-time yang ingin klien bertahan lama.', popular: true}, {key: 'pro', name: 'Pro Unlimited', bulanan: 399000, limit: '1 coach · klien tanpa batas', fit: 'Untuk PT dengan banyak klien.'}, {key: 'studio', name: 'Studio', bulanan: 699000, limit: '5 coach · klien tanpa batas', fit: 'Untuk tim kecil, studio, atau gym.'}] };
 
 const POSTER_PERIODS = ['bulan', 'bulanLalu', '3bulan', 'semua'];
 const POSTER_LIMITS = { testimonials: 20, text: 280, slotsDays: 7 };

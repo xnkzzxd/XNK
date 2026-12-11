@@ -359,54 +359,62 @@ test('workflow Coach XNK: satu secret per job (secrets[matrix.secret]), tidak pe
 const harga = require('../tools/hub-harga');
 const PUSAT_SRC = fs.readFileSync(path.join(__dirname, '..', '..', 'xnk-pusat', 'src', 'Pusat.gs'), 'utf8');
 
-test('harga landing = harga XNK HQ (PUSAT_TIERS / PUSAT_SETUP di Pusat.gs)', () => {
+test('harga landing = harga XNK HQ (PUSAT_TIERS / PUSAT_SETUP / PUSAT_EXTRA_COACH / PUSAT_THANKS_MONTHS di Pusat.gs)', () => {
   const ctx = {};
-  vm.runInNewContext(PUSAT_SRC.match(/var PUSAT_TIERS = \{[\s\S]*?\n\};/)[0] + PUSAT_SRC.match(/var PUSAT_SETUP = \{[^\n]*\};/)[0] +
-    ';this.T = PUSAT_TIERS; this.S = PUSAT_SETUP;', ctx);
-  assert.deepEqual(JSON.parse(JSON.stringify({ tiers: ctx.T, setup: ctx.S })), harga.pusatShape(), 'ubah tools/hub-harga.js dan Pusat.gs bersama');
+  const one = re => PUSAT_SRC.match(re)[0];
+  vm.runInNewContext(one(/var PUSAT_TIERS = \{[\s\S]*?\n\};/) + one(/var PUSAT_SETUP = \{[^\n]*\};/) + one(/var PUSAT_EXTRA_COACH = [^\n]*;/) +
+    one(/var PUSAT_THANKS_MONTHS = \{[^\n]*\};/) +
+    ';this.T = PUSAT_TIERS; this.S = PUSAT_SETUP; this.X = PUSAT_EXTRA_COACH; this.M = PUSAT_THANKS_MONTHS;', ctx);
+  assert.deepEqual(JSON.parse(JSON.stringify({ tiers: ctx.T, setup: ctx.S, extraCoach: ctx.X, thanks: ctx.M })), harga.pusatShape(), 'ubah tools/hub-harga.js dan Pusat.gs bersama');
+  // D90: tahunan = 10 × bulanan, lifetime = 36 × bulanan.
+  for (const t of harga.TIERS) assert.deepEqual([t.tahunan, t.lifetime], [t.bulanan * 10, t.bulanan * 36], t.key);
   // Spasi tak terputus setelah "Rp" dan sebelum "jt": di kolom sempit angka tidak terpisah dari satuannya.
   assert.equal(harga.rp(149000), 'Rp\u00a0149.000');
   assert.equal(harga.rp(14900000), 'Rp\u00a014.900.000');
   assert.equal(harga.rpShort(1490000), 'Rp\u00a01,49\u00a0jt');
   assert.equal(harga.rpShort(2100000), 'Rp\u00a02,1\u00a0jt');
   assert.equal(harga.rpShort(124166.67), 'Rp\u00a0124rb');
-  assert.equal(harga.mulai(), 'Rp\u00a0149rb');
+  assert.equal(harga.mulai(), 'Gratis');
+  assert.equal(harga.mulaiFakta(), 'Gratis sampai 3 klien');
 });
 
 test('landing: semua harga dari hub-harga.js, bulanan dan tahunan, setup, tabel perbandingan', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'hub-site', 'index.html'), 'utf8');
   assert.ok(!/Rp\s?\d/.test(src), 'hub-site/index.html tidak menulis harga sendiri');
   const html = hub.build(CFG).files['index.html'];
-  for (const k of ['<!--HARGA-->', '<!--DAFTAR-->', '<!--/DAFTAR-->', '<!--PAKET-->', '<!--IG-->', '<!--IG-FOOT-->', '{{mulai}}', '__WA__']) assert.ok(!html.includes(k), k);
+  for (const k of ['<!--HARGA-->', '<!--DAFTAR-->', '<!--/DAFTAR-->', '<!--PAKET-->', '<!--IG-->', '<!--IG-FOOT-->', '{{mulai}}', '{{mulaiFakta}}', '__WA__']) assert.ok(!html.includes(k), k);
+  assert.deepEqual(harga.TIERS.map(t => t.key), ['free', 'starter', 'pro30', 'pro', 'studio']);
   for (const t of harga.TIERS) {
     const card = html.match(new RegExp(`<article class="card tier[^"]*" id="paket-${t.key}"[\\s\\S]*?</article>`))[0];
+    assert.ok(card.includes(`href="#daftar" data-plan="${t.key}"`), t.key + ' tombol pilih');
+    assert.ok(!card.includes('Bulan pertama gratis'), t.key + ': bulan pertama gratis dihapus (D88)');
+    if (!t.bulanan) { assert.ok(card.includes('<p class="price"><b>Gratis</b></p>'), t.key + ' gratis'); continue; }
     assert.ok(card.includes(`<p class="price m"><b>${harga.rp(t.bulanan)}</b>`), t.key + ' bulanan');
     assert.ok(card.includes(`<p class="price y"><b>${harga.rp(t.tahunan)}</b>`), t.key + ' tahunan');
-    assert.ok(card.includes(`href="#daftar" data-plan="${t.key}"`), t.key + ' tombol pilih');
-    // Bulan pertama gratis hanya di harga bulanan.
-    assert.match(card, /<p class="psub m"><span class="free">Bulan pertama gratis<\/span><\/p>/);
-    assert.ok(!/class="[^"]*\by\b[^"]*">[^<]*Bulan pertama gratis/.test(card), t.key + ': tidak di tahunan');
-    for (const k of ['lifetime', 'putus']) assert.ok(html.includes(harga.rpShort(t[k])), t.key + ' ' + k);
+    assert.ok(html.includes(harga.rpShort(t.lifetime).replace('Rp\u00a0', 'Rp ')), t.key + ' lifetime');
   }
-  assert.ok(html.includes('id="paket-pro"') && /id="paket-pro"[\s\S]{0,200}Disarankan/.test(html), 'Pro disarankan');
+  assert.ok(!/beli putus/i.test(html), 'beli putus tidak dijual lagi');
+  assert.ok(!/Setup Standar/.test(html), 'Setup Standar dihapus (D85)');
+  assert.ok(/id="paket-studio"[\s\S]*?Rp\u00a099rb\/bulan per coach/.test(html), 'Studio: coach tambahan');
+  assert.ok(/id="paket-pro30"[\s\S]{0,200}Disarankan/.test(html), 'Pro 30 disarankan');
   assert.ok(!html.includes('Paling dipilih'), 'tanpa klaim "paling dipilih"');
   for (const s of Object.values(harga.SETUP)) assert.ok(html.includes(`<b>${harga.rp(s.price)}</b>`), s.name);
   // Keputusan pemilik: halaman depan tidak menyebut Google atau spreadsheet (juga di data terstruktur dan tanya jawab).
   assert.ok(!/google|spreadsheet/i.test(html), 'halaman depan tidak menyebut Google / spreadsheet: ' + (html.match(/.{0,30}(google|spreadsheet).{0,30}/i) || [''])[0]);
-  assert.ok(html.includes('Aplikasi dan tempat data khusus, kami yang siapkan'), 'setup Standar: tempat data khusus disiapkan pemilik');
+  assert.ok(html.includes('Aplikasi dan tempat data khusus Anda kami siapkan tanpa biaya'), 'tempat data khusus disiapkan pemilik');
   // Fitur baru (Fase AD) dan program otomatis: Pro dan Studio saja; halaman info publik: semua paket.
   const row = name => html.match(new RegExp(`<tr><th scope="row">${name}</th>([\\s\\S]*?)</tr>`))[1].match(/aria-label="(Ya|Tidak)"/g).map(x => x.slice(12, -1));
-  assert.deepEqual(row('Laporan PDF progres klien'), ['Tidak', 'Ya', 'Ya']);
-  assert.deepEqual(row('Program latihan otomatis'), ['Tidak', 'Ya', 'Ya']);
-  assert.deepEqual(row('Halaman info publik \\(paket, jam kosong, daftar\\)'), ['Ya', 'Ya', 'Ya']);
-  assert.ok(html.includes('Mulai ' + harga.mulai() + '/bulan') && html.includes('<dd>' + harga.mulai() + '/bln</dd>'), 'hero dan ringkasan: harga termurah');
+  assert.deepEqual(row('Laporan PDF progres klien'), ['Tidak', 'Tidak', 'Ya', 'Ya', 'Ya']);
+  assert.deepEqual(row('Program latihan otomatis'), ['Tidak', 'Tidak', 'Ya', 'Ya', 'Ya']);
+  assert.deepEqual(row('Halaman info publik \\(paket, jam kosong, daftar\\)'), ['Ya', 'Ya', 'Ya', 'Ya', 'Ya']);
+  assert.ok(html.includes('<li>' + harga.mulaiFakta() + '</li>') && html.includes('<dd>' + harga.mulai() + '</dd>'), 'hero dan ringkasan: mulai gratis');
   assert.ok(!/<meta name="description" content="[^"]*Rp/.test(html), 'deskripsi: tanpa harga (tidak terpotong di Google)');
 });
 
 test('landing: form daftar membuka WhatsApp (hanya kontak wa.me), Instagram, coba demo', () => {
   const html = hub.build(CFG).files['index.html'];
   assert.ok(html.includes('<form id="df" data-wa="https://wa.me/6281234567890"'), 'form memakai nomor kontak');
-  assert.match(html, /<select id="df-paket" name="paket"><option value="">Belum tahu<\/option><option value="starter">Starter<\/option><option value="pro">Pro<\/option><option value="studio">Studio<\/option><\/select>/);
+  assert.match(html, /<select id="df-paket" name="paket"><option value="">Belum tahu<\/option><option value="free">Free<\/option><option value="starter">Starter<\/option><option value="pro30">Pro 30<\/option><option value="pro">Pro Unlimited<\/option><option value="studio">Studio<\/option><\/select>/);
   assert.ok(!/<form[^>]*action=/.test(html.match(/<form id="df"[^>]*>/)[0]), 'form tidak dikirim ke server');
   // Kontak bukan wa.me / tanpa kontak: tidak ada form, halaman tetap jadi.
   const web = hub.build(Object.assign({}, CFG, { contactUrl: 'https://contoh.com/kontak' })).files['index.html'];
