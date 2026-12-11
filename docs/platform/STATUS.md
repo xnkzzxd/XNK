@@ -1,5 +1,12 @@
 # Phase V status (newest first)
 
+## 2026-12-10 · xnkcoach.id landing: no more old addresses
+
+- After the owner's move the landing on xnkcoach.id still sent people to xnk.web.id and xnk.my.id. `landingFiles(hub, {base, origin, dest, demo})` now takes the site's own address (canonical, share image, structured data, city pages, `llms.txt`, a sitemap of xnkcoach.id pages only), the coaches whose apps moved (`dest`, from `moved.json` plus hub coaches with `panelUrl`/`klienUrl`: Masuk, "Lanjutkan" and stored logins open them directly, so typing `xnk` or `jizdan` opens xnkcoach.id/xnk/) and the demo address. Masuk accepts a pasted `xnkcoach.id/…` or `xnk.web.id/…` link.
+- The demo is served at xnkcoach.id/demo/ (same page as xnk.my.id/demo/; robots hides it). Hub coaches (Claudia, Vinna) still open on xnk.web.id.
+- The hub build (xnk.web.id, no options) is byte for byte unchanged; the landing looks pixel for pixel the same (phone and desktop, light and dark).
+- Hub repo: the owner's `panelUrl`/`klienUrl` in hub.json now point at xnkcoach.id/xnk/ (were the old redirect pages).
+
 ## 2026-12-10 · Free plan and new prices (T-3172, T-3183)
 
 - Five tiers everywhere (`PLAN_TIERS`, `hub-harga.js`, `PUSAT_TIERS`, poster; tests compare them): Free 3 active clients (push only, no email), Starter Rp 99rb up to 10, Pro 30 Rp 249rb, Pro Unlimited Rp 399rb, Studio Rp 699rb for 5 coaches + Rp 99rb per extra coach. Yearly 10×, lifetime 36×. Live at once on xnk.web.id and XNK HQ (Zan).

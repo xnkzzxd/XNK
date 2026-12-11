@@ -1,7 +1,8 @@
 name: xnkcoach.id
 
 # The new domain (Phase V, 2026-12-06): builds xnkcoach.id (tools/build-xnkcoach.js) and pushes the built files to the
-# branch site-xnkcoach. Front page = the XNK Coach landing from the hub repo (coach links go to xnk.web.id); /xnk/ = the
+# branch site-xnkcoach. Front page = the XNK Coach landing from the hub repo (hub coaches open on xnk.web.id, moved ones here;
+# /demo/ = the demo); /xnk/ = the
 # owner's panel, the same static app as xnk.my.id. Its backend is the repo variable XNKCOACH_EXEC when set, else the
 # owner's copy on Supabase (xnk-prod, tenant xnk: the rehearsal copy until the move night, then the live engine). The
 # engine URL is public; no key is in it. The hub repo is read daily too, so new coaches show up.
