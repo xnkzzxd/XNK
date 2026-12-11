@@ -7,6 +7,12 @@
 - The hub build (xnk.web.id, no options) is byte for byte unchanged; the landing looks pixel for pixel the same (phone and desktop, light and dark).
 - Hub repo: the owner's `panelUrl`/`klienUrl` in hub.json now point at xnkcoach.id/xnk/ (were the old redirect pages).
 
+## 2026-12-10 · Free plan and new prices (T-3172, T-3183)
+
+- Five tiers everywhere (`PLAN_TIERS`, `hub-harga.js`, `PUSAT_TIERS`, poster; tests compare them): Free 3 active clients (push only, no email), Starter Rp 99rb up to 10, Pro 30 Rp 249rb, Pro Unlimited Rp 399rb, Studio Rp 699rb for 5 coaches + Rp 99rb per extra coach. Yearly 10×, lifetime 36×. Live at once on xnk.web.id and XNK HQ (Zan).
+- Beli putus and Setup Standar are no longer sold (old buyers keep working), Custom stays. Thank-you months for past setup payers (Standar 2, Custom 6) through HQ **Bulan terima kasih setup**.
+- Unpaid after the 7-day grace → Free until paid (D93), no read-only by date. Today's `gratis` hub coaches stay unlimited (Komplimen). Old Libraries get the nearest old tier with Free / Pro 30 limits.
+
 ## 2026-12-10 · Hub coaches' Library build on the engine (T-3188)
 
 - Hub coaches run the Library build (57 build-time swaps: brand, address, no owner WhatsApp number, lock on by default, plan and read-only rules). The engine now runs it too: prop `XNK_BUILD=lib` picks `out/worker-lib.js` (built by `tools/build-worker.js` from `xnk-library/tools/build-lib.js`, services passed through the Library's own context), fetched only on that coach's first call, so the owner's cold start is unchanged.

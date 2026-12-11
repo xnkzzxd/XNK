@@ -690,10 +690,10 @@ function landingFiles(hub, opts) {
  * diganti, karena pengganti form (kontak bukan wa.me) memakai tombol kontak yang sama.
  */
 function landingSales(landing, hub) {
-  for (const k of ['<!--HARGA-->', '<!--DAFTAR-->', '<!--/DAFTAR-->', '<!--PAKET-->', '<!--IG-->', '<!--IG-FOOT-->', '{{mulai}}']) {
+  for (const k of ['<!--HARGA-->', '<!--DAFTAR-->', '<!--/DAFTAR-->', '<!--PAKET-->', '<!--IG-->', '<!--IG-FOOT-->', '{{mulai}}', '{{mulaiFakta}}']) {
     if (!landing.includes(k)) throw new Error('build-hub: ' + k + ' tidak ada di hub-site/index.html');
   }
-  landing = landing.split('{{mulai}}').join(harga.mulai()).replace('<!--HARGA-->', () => harga.render());
+  landing = landing.split('{{mulaiFakta}}').join(harga.mulaiFakta()).split('{{mulai}}').join(harga.mulai()).replace('<!--HARGA-->', () => harga.render());
   const block = /<!--DAFTAR-->([\s\S]*?)<!--\/DAFTAR-->/;
   if (WA_RE.test(hub.contact)) {
     landing = landing.replace(block, (m, form) => form.split('__WA__').join(esc(hub.contact)).replace('<!--PAKET-->', harga.planOptions()));

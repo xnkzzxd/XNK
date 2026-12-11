@@ -72,7 +72,7 @@ let PUSAT_OUT = null;   // T-2252: keadaan coach keluar claudia di XNK HQ palsu
 // T-2251 / T-2264: langganan palsu claudia (bawaan gratis), bentuk sama dengan subView_ di Pusat.gs.
 // T-2265: paket dan harga dari satu sumber (sama dengan PUSAT_TIERS di Pusat.gs, dicek tests/hub.test.js).
 const PUSAT_TIERS = require('./hub-harga').pusatShape().tiers;
-const PUSAT_SUB = { plan: 'gratis', tier: 'gratis', tierName: 'Gratis', cycle: 'bulanan', price: 0, due: '', email: '', ro: 'auto', state: 'gratis', days: null, graceLeft: null, readonly: false,
+const PUSAT_SUB = { plan: 'gratis', tier: 'gratis', tierName: 'Komplimen', cycle: 'bulanan', price: 0, due: '', email: '', ro: 'auto', state: 'gratis', days: null, graceLeft: null, readonly: false,
   setup: { kind: 'none', price: 0, paidAt: '' }, pay: [], history: [], pushed: null };
 const todayWibHC = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 function fakeMoney() {
@@ -88,7 +88,7 @@ function fakeMoney() {
 const PF0 = 0;
 const PF = ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates', 'classes', 'coachShare', 'multiCoach'];
 const PRO = PF.slice(0, 10);
-const PUSAT_PLAN = { cycle: 'tahunan', tiers: { starter: { clients: 15, coaches: 1, features: [] }, pro: { clients: 0, coaches: 1, features: PF.slice(0, 10) }, studio: { clients: 0, coaches: 5, features: PF } }, tier: 'pro', lapse: false, frozen: false, base: PRO, on: PRO.filter(f => f !== 'report').concat(['classes']), add: ['classes'], off: ['report'],
+const PUSAT_PLAN = { cycle: 'tahunan', tiers: { free: { clients: 3, coaches: 1, features: [], mail: false }, starter: { clients: 10, coaches: 1, features: [] }, pro30: { clients: 30, coaches: 1, features: PF.slice(0, 10) }, pro: { clients: 0, coaches: 1, features: PF.slice(0, 10) }, studio: { clients: 0, coaches: 5, features: PF } }, tier: 'pro', lapse: false, frozen: false, base: PRO, on: PRO.filter(f => f !== 'report').concat(['classes']), add: ['classes'], off: ['report'],
   limits: { clients: null, coaches: null }, tierLimits: { clients: 0, coaches: 1 }, enforceFrom: '2026-12-28', usage: { clients: { used: 12, max: 0 }, coaches: { used: 1, max: 1 } },
   pushed: { at: new Date().toISOString(), error: '' }, brand: { ok: false, pushed: null }, features: PF,
   labels: { finance: 'Keuangan', nutrition: 'Gizi', care: 'Asesmen & catatan sesi', photos: 'Foto progres', report: 'Laporan PDF', share: 'Kartu bagikan', content: 'Info & tips', programAuto: 'Program otomatis', telegramFull: 'Semua pengingat WA', templates: 'Template program', classes: 'Kelas grup', coachShare: 'Bagi hasil coach', multiCoach: 'Banyak coach' } };
@@ -110,8 +110,8 @@ function fakePusat(req) {
   else if (req.fn === 'pusatSubSave') {
     PUSAT_CALLS.sub = req.args.slice(1);
     const d = req.args[2], t = PUSAT_TIERS[d.tier], price = Number(String(d.price).replace(/\D/g, '')) || (t ? t[d.cycle] : 0);
-    const plan = d.tier === 'gratis' ? 'gratis' : (d.cycle === 'bulanan' || d.cycle === 'tahunan') ? 'bulanan' : 'sekali';
-    Object.assign(PUSAT_SUB, { tier: d.tier, tierName: t ? t.name : d.tier === 'gratis' ? 'Gratis' : 'Lainnya', cycle: d.cycle, plan, price, due: plan === 'bulanan' ? d.due : '', email: d.email,
+    const plan = d.tier === 'gratis' || d.tier === 'free' ? 'gratis' : (d.cycle === 'bulanan' || d.cycle === 'tahunan') ? 'bulanan' : 'sekali';
+    Object.assign(PUSAT_SUB, { tier: d.tier, tierName: t ? t.name : d.tier === 'gratis' ? 'Komplimen' : 'Lainnya', cycle: d.cycle, plan, price, due: plan === 'bulanan' ? d.due : '', email: d.email,
       state: plan === 'bulanan' ? 'aktif' : plan === 'sekali' ? 'belum' : 'gratis', days: plan === 'bulanan' ? 30 : null,
       setup: { kind: d.setupKind, price: Number(d.setupPrice) || 0, paidAt: '' } });
   }
@@ -249,9 +249,9 @@ async function makeLogos(browser) {
         const T = require('./hub-harga').TIERS, pro = T.find(t => t.key === 'pro');
         const shown = () => page.evaluate(() => [...document.querySelectorAll('#paket-pro .price')].filter(p => p.offsetParent).map(p => p.querySelector('b').textContent).join('|'));
         check(await shown() === require('./hub-harga').rp(pro.bulanan) && await page.getAttribute('#cyc button[data-cyc="bulanan"]', 'aria-pressed') === 'true', 'harga: bulanan tampil lebih dulu (' + await shown() + ')');
-        check(await page.isVisible('#paket-pro .free'), 'harga: "Bulan pertama gratis" di bulanan');
+        check(!(await page.$('#harga .free')), 'harga: "Bulan pertama gratis" dihapus (D88)');
         await page.click('#cyc button[data-cyc="tahunan"]');
-        check(await shown() === require('./hub-harga').rp(pro.tahunan) && !(await page.isVisible('#paket-pro .free')), 'harga: Tahunan → harga tahunan Pro, tanpa "bulan pertama gratis"');
+        check(await shown() === require('./hub-harga').rp(pro.tahunan), 'harga: Tahunan → harga tahunan Pro');
         check(await page.evaluate(() => [...document.querySelectorAll('#cyc button, a[data-plan], #df select, #df input:not([type=checkbox]), #df .chk, #df button')].filter(e => e.offsetParent).every(e => e.getBoundingClientRect().height >= 43.5)), 'harga dan form: tombol dan isian ≥ 44 px');
         await page.click('a[data-plan="pro"]');
         await page.waitForTimeout(300);
@@ -267,7 +267,7 @@ async function makeLogos(browser) {
         await page.click('#df button[type="submit"]');
         const wa = await page.evaluate(() => window.__wa[0] || '');
         const msg = wa.includes('?text=') ? decodeURIComponent(wa.split('?text=')[1]) : '';
-        check(wa.startsWith('https://wa.me/6281234567890?text=') && msg === ['Halo XNK Coach, saya tertarik memakai XNK Coach.', 'Nama: Rina & Co', 'Kota / tempat: Bandung', 'Klien aktif: 5–15', 'Paket: Pro', 'Cara bayar: Tahunan', 'Mau demo 30 menit dulu: ya'].join('\n'),
+        check(wa.startsWith('https://wa.me/6281234567890?text=') && msg === ['Halo XNK Coach, saya tertarik memakai XNK Coach.', 'Nama: Rina & Co', 'Kota / tempat: Bandung', 'Klien aktif: 5–15', 'Paket: Pro Unlimited', 'Cara bayar: Tahunan', 'Mau demo 30 menit dulu: ya'].join('\n'),
           'form → wa.me dengan pesan terisi' + (msg ? '' : ' (' + wa + ')'));
         check(await page.getAttribute('a[href="https://xnk.my.id/demo/"]', 'target') === '_blank' && await page.locator('a[href="https://xnk.my.id/demo/?klien"]').count() === 1, 'coba demo: panel dan portal contoh (tab baru)');
         check(await page.evaluate(() => Promise.all([...document.querySelectorAll('.dscr img')].map(i => fetch(i.getAttribute('src') || i.getAttribute('data-src')).then(r => r.ok, () => false))).then(a => a.length === 9 && a.every(Boolean))), 'fitur: 9 layar ada (coach dan klien)');
@@ -391,33 +391,34 @@ async function makeLogos(browser) {
       check(await page.isVisible('#insp') && !(await page.isVisible('#sumbox')) && insp.includes('Beres'), 'pilih coach → detail di kanan, ringkasan disembunyikan');
       check((await page.$$('#insp .tile svg.spark path.ln')).length === 4 && (await page.$$('#insp .g')).length === 6 && (await page.$('#insp .g.bad')) !== null && insp.includes('Kemarin (sehari penuh)') && insp.includes('<1%'), 'detail: 4 ubin dengan garis 30 hari, 6 meteran kuota kemarin + hari ini (≥ 70 % merah, <1%)');
       check(insp.includes('15 Nov 2026') && (await page.getAttribute('#insp .bk a', 'href')) === 'https://docs.google.com/spreadsheets/d/BACKUPHUBCHECK/edit' && insp.includes('perangkat · menyala'), 'detail: backup + link Buka, push');
-      check(insp.includes('Gratis') && insp.includes('Tanpa langganan'), 'langganan: bawaan gratis');
+      check(insp.includes('Komplimen') && insp.includes('Tanpa langganan'), 'langganan: bawaan Komplimen (tanpa batas)');
       // T-2264: Atur paket (harga dari proposal) → pusatSubSave
       await page.click('#insp [data-act="sub-edit"]');
       await page.selectOption('#sb-claudia-t', 'pro');
-      check((await page.inputValue('#sb-claudia-h')) === '249000', 'Atur paket: harga Pro bulanan terisi dari proposal');
+      check((await page.inputValue('#sb-claudia-h')) === '399000', 'Atur paket: harga Pro Unlimited bulanan terisi dari daftar harga');
+      check(!(await page.$$eval('#sb-claudia-c option', os => os.map(o => o.value))).includes('putus') && !(await page.$$eval('#sb-claudia-s option', os => os.map(o => o.value))).includes('standar'), 'Atur paket: beli putus dan setup Standar tidak dijual lagi');
       await page.selectOption('#sb-claudia-c', 'tahunan');
-      check((await page.inputValue('#sb-claudia-h')) === '2490000', 'Atur paket: tahunan → Rp 2.490.000');
+      check((await page.inputValue('#sb-claudia-h')) === '3990000', 'Atur paket: tahunan → Rp 3.990.000');
       await page.fill('#sb-claudia-d', '2026-12-19');
-      await page.selectOption('#sb-claudia-s', 'standar');
-      check((await page.inputValue('#sb-claudia-sp')) === '400000', 'Atur paket: setup Standar Rp 400.000');
+      await page.selectOption('#sb-claudia-s', 'custom');
+      check((await page.inputValue('#sb-claudia-sp')) === '2100000', 'Atur paket: setup Custom Rp 2.100.000');
       await clearDm();
       await page.click('#insp .sub-form button[type="submit"]');
       await waitDm('disimpan');
-      check(JSON.stringify(PUSAT_CALLS.sub) === JSON.stringify(['claudia', { tier: 'pro', cycle: 'tahunan', price: '2490000', due: '2026-12-19', email: '', setupKind: 'standar', setupPrice: '400000' }]) &&
+      check(JSON.stringify(PUSAT_CALLS.sub) === JSON.stringify(['claudia', { tier: 'pro', cycle: 'tahunan', price: '3990000', due: '2026-12-19', email: '', setupKind: 'custom', setupPrice: '2100000' }]) &&
         (await txt('#insp')).includes('Pro') && (await txt('#insp')).includes('tahunan') && (await txt('#list .ccard[data-sel="claudia"]')).includes('Pro'),
         'Atur paket → pusatSubSave (paket, cara bayar, setup), detail dan daftar diperbarui (' + JSON.stringify(PUSAT_CALLS.sub) + ')');
-      check((await txt('#insp')).includes('belum lunas'), 'setup Standar tampil belum lunas');
+      check((await txt('#insp')).includes('belum lunas'), 'setup Custom tampil belum lunas');
       // Tandai lunas = catat pembayaran → pusatSubPay
       await page.click('#insp [data-act="pay-open"]');
-      check((await page.inputValue('#py-claudia-a')) === '2490000' && (await page.$$eval('#py-claudia-k option', os => os.map(o => o.value))).join() === 'langganan,setup', 'Tandai lunas: jenis langganan + setup, jumlah terisi');
+      check((await page.inputValue('#py-claudia-a')) === '3990000' && (await page.$$eval('#py-claudia-k option', os => os.map(o => o.value))).join() === 'langganan,setup', 'Tandai lunas: jenis langganan + setup, jumlah terisi');
       await page.selectOption('#py-claudia-k', 'setup');
-      check((await page.inputValue('#py-claudia-a')) === '400000', 'Tandai lunas: jumlah ikut jenis (setup)');
+      check((await page.inputValue('#py-claudia-a')) === '2100000', 'Tandai lunas: jumlah ikut jenis (setup)');
       await page.fill('#py-claudia-n', 'transfer');
       await clearDm();
       await page.click('#insp .pay-form button[type="submit"]');
       await waitDm('dicatat');
-      check(JSON.stringify(PUSAT_CALLS.pay) === JSON.stringify(['claudia', { kind: 'setup', amount: '400000', date: today, note: 'transfer' }]) && (await txt('#insp')).includes('transfer'),
+      check(JSON.stringify(PUSAT_CALLS.pay) === JSON.stringify(['claudia', { kind: 'setup', amount: '2100000', date: today, note: 'transfer' }]) && (await txt('#insp')).includes('transfer'),
         'Tandai lunas → pusatSubPay, pembayaran tampil di detail (' + JSON.stringify(PUSAT_CALLS.pay) + ')');
       await noTail('Coach · detail 1440');
       await shot('hq-1440-coach');
@@ -426,7 +427,7 @@ async function makeLogos(browser) {
       const uScroll = await page.evaluate(() => ({ y: window.scrollY, h: document.documentElement.scrollHeight, v: window.innerHeight }));
       check(uScroll.y === 0, 'pindah halaman: mulai dari atas (' + JSON.stringify(uScroll) + ')');
       const uang = await txt('#page-uang');
-      check(await page.isVisible('#page-uang') && !(await page.isVisible('#page-coach')) && uang.includes('Rp 207.500') && uang.includes('Rp 400.000') && (await txt('#payLog')).includes('transfer') && (await txt('#moneyTab')).includes('Pro'),
+      check(await page.isVisible('#page-uang') && !(await page.isVisible('#page-coach')) && uang.includes('Rp 332.500') && uang.includes('Rp 2.100.000') && (await txt('#payLog')).includes('transfer') && (await txt('#moneyTab')).includes('Pro'),
         'halaman Uang: rutin/bulan (tahunan ÷ 12), masuk bulan ini, catatan bayar, tabel per coach');
       const ueq = await page.evaluate(() => { const cs = [...document.querySelectorAll('#page-uang .grid2 > .card')].map(c => Math.round(c.getBoundingClientRect().height)); return cs; });
       check(ueq.length === 2 && Math.abs(ueq[0] - ueq[1]) <= 2, 'Uang: 6 bulan dan Pembayaran terakhir sama tinggi (' + ueq.join(',') + ')');

@@ -142,9 +142,9 @@ lewat form Actions (*tempat* kosong = tetap, `-` = hapus). Tempat ikut terbawa s
 
 Halaman depan adalah proposal coach yang selalu terbaru (proposal PDF 29 Okt 2026 sudah lewat masa berlakunya).
 
-- **Harga** (`<!--HARGA-->`): dirender dari `tools/hub-harga.js` (`TIERS`, `SETUP`, `COMPARE`, `FIRST_MONTH_FREE`).
+- **Harga** (`<!--HARGA-->`): dirender dari `tools/hub-harga.js` (`TIERS`, `SETUP`, `COMPARE`, `EXTRA_COACH`, `THANKS_MONTHS`, `FIRST_MONTH_FREE`; sejak 2026-12-10 lima paket Free / Starter / Pro 30 / Pro Unlimited / Studio, hanya setup Custom).
   Angkanya **harus sama** dengan `PUSAT_TIERS` / `PUSAT_SETUP` di `xnk-pusat/src/Pusat.gs`; `tests/hub.test.js` gagal
-  bila berbeda, dan `hub-site/index.html` tidak boleh menulis "Rp …" sendiri (`{{mulai}}` = harga bulanan termurah).
+  bila berbeda, dan `hub-site/index.html` tidak boleh menulis "Rp …" sendiri (`{{mulai}}` = "Gratis", `{{mulaiFakta}}` = "Gratis sampai 3 klien").
   Saklar Bulanan / Tahunan hanya mengganti kelas `#harga.yr` (tanpa JavaScript = bulanan). Fitur per paket mengikuti
   proposal, dengan teks yang benar untuk hub: halaman info publik di semua paket, notifikasi coach lewat push / email /
   Telegram, Laporan PDF dan program otomatis di Pro dan Studio. **Halaman depan tidak pernah menyebut Google atau spreadsheet** (keputusan
