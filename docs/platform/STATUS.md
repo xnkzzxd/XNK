@@ -1,5 +1,14 @@
 # Phase V status (newest first)
 
+## 2026-12-11 · XNK HQ on the engine (T-3177 step 1, built, not switched on)
+
+- Same HQ code (`xnk-pusat/src/Pusat.gs`) on the engine as tenant `hq` (prop `XNK_BUILD=hq`, `out/worker-hq.js`, loaded on its first call), like the owner's own move (D67). The dashboard page stays the same; only `pusatUrl` in hub.json changes at the switch.
+- Network on the engine, **for the `hq` build only** (`fetchBuilds`): `UrlFetchApp` is synchronous, so the engine replays: each new request is made between passes (`adapters/net.js`), the code runs again with the saved answers, the n-th request gets the n-th answer (same method and address), at most 40 per call. A run with requests is always under the lock and never rerun, so a GitHub dispatch or `hubPlan` is sent once (tests/hq.test.js). Coaches' builds keep `UrlFetchApp` off, so old Telegram settings never send.
+- Google Drive is not on Supabase: weekly backups, backup now, the final backup + Excel of a leaving coach and backup folder renames stay on the **old Apps Script HQ as the "Google helper"** (`pusatOld`, guarded by the existing `PUSAT_PUSH_SECRET`); the engine reads backup status from it (10-minute copy) and forwards the buttons.
+- Copy: owner runs `setupMoveSecret` in the HQ editor and saves Vault `xnk_move_hq` = `{"exec", "secret"}`; `POST …/xnk-engine/hq/_import` (cron secret) copies the Script Properties (`pusatMoveExport`; no client data; not the session key or backup state). `{"final": true, "to": <engine hq URL>}` also marks the old HQ moved: its dashboard calls, daily check and push kick stop, backups go on.
+- `build-hub.js` / `hub-push.js` accept an engine `pusatUrl`; the `/adminxnk` CSP then allows only that Supabase origin.
+- Left: deploy the old HQ code (workflow XNK Library → perbarui-pusat), rehearsal copy on xnk-prod with Zan's OK, compare the dashboard (screenshots), then switch `pusatUrl`.
+
 ## 2026-12-10 · Free plan and new prices (T-3172, T-3183)
 
 - Five tiers everywhere (`PLAN_TIERS`, `hub-harga.js`, `PUSAT_TIERS`, poster; tests compare them): Free 3 active clients (push only, no email), Starter Rp 99rb up to 10, Pro 30 Rp 249rb, Pro Unlimited Rp 399rb, Studio Rp 699rb for 5 coaches + Rp 99rb per extra coach. Yearly 10×, lifetime 36×. Live at once on xnk.web.id and XNK HQ (Zan).

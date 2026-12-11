@@ -94,11 +94,18 @@ async function boot() {
     (0, eval)(js);
     // deno-lint-ignore no-explicit-any
     return String((globalThis as any).XNK_WORKER_LIB.GS);
+  // T-3177: XNK HQ (tenant hq, prop XNK_BUILD=hq), fetched on its first call only. HQ is the one build with network.
+  }, hq: async () => {
+    const js = await fetch(BASE + 'worker-hq.js').then((r) => { if (!r.ok) throw new Error('worker-hq.js ' + r.status); return r.text(); });
+    (0, eval)(js);
+    // deno-lint-ignore no-explicit-any
+    return String((globalThis as any).XNK_WORKER_HQ.GS);
   } };
   engine = W.createEngine(W.GS, { store, files, push, mailer, mailCap, variants, tz: 'Asia/Jakarta', execUrl: EXEC_URL, skipTriggers: ['runWarmTick'],
+    fetchBuilds: ['hq'], fetchAsync: W.createFetch(fetch),
     // Who Apps Script ran as (Session.getEffectiveUser): a moved coach's prop XNK_OWNER_EMAIL; the platform owner's own
     // coach (XNK_OWNER_TENANT, default xnk) falls back to Vault xnk_owner_email. Without it no owner email had a recipient.
-    effectiveUser: (t: string, p: Record<string, string>) => String(p.XNK_OWNER_EMAIL || '') || (t === OWNER_TENANT ? ownerMail : '') });
+    effectiveUser: (t: string, p: Record<string, string>) => String(p.XNK_OWNER_EMAIL || '') || (t === OWNER_TENANT || t === 'hq' ? ownerMail : '') });
   Object.assign(cold, { fetchMs: Math.round(t1 - t0), evalMs: Math.round(performance.now() - t1), at: new Date().toISOString() });
 }
 
@@ -174,6 +181,35 @@ async function tickAllRoute(req: Request) {
     console.error('xnk-tick-all', String((e as Error)?.message ?? e));
     failed('tick-all', '');
     return json({ ok: false, error: 'Server sedang sibuk.' });
+  }
+}
+
+// XNK HQ (T-3177): copy the old Apps Script HQ's Script Properties (coaches, plans, payments, secrets; no client data)
+// into the tenant "hq" through its pusatMoveExport, guarded by the MOVE_SECRET in Vault xnk_move_hq {exec, secret}.
+// {"final": true} also tells the old HQ it moved (it keeps only the Drive backups, as the "Google helper") and marks
+// hq live, after which a copy never overwrites it again. Without "final" it is a rehearsal copy (repeatable).
+async function hqImportRoute(req: Request) {
+  if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
+  let opts: { final?: boolean; to?: string } = {};
+  try { opts = JSON.parse((await req.text()) || '{}'); } catch { opts = {}; }
+  try {
+    const cfg = (await vaultMany(['xnk_move_hq'])).xnk_move_hq;
+    if (!cfg) return json({ ok: false, error: 'Belum ada xnk_move_hq di Vault.' });
+    const { exec, secret } = JSON.parse(cfg);
+    if (!/^https:\/\/script\.google\.com\//.test(String(exec)) || String(secret).length < 32) return json({ ok: false, error: 'Isi Vault tidak valid.' });
+    const live = await sql`select value from props where tenant_id = 'hq' and key = 'XNK_LIVE'`;
+    if (live.length && String(live[0].value) === 'true') return json({ ok: false, error: 'XNK HQ sudah pindah; salinan tidak boleh ditimpa.' });
+    const data = await callOld({ exec, secret }, 'pusatMoveExport', opts.final === true ? { final: true, to: String(opts.to || '') } : {});
+    const props: Record<string, string> = Object.assign({}, data.props || {}, { XNK_BUILD: 'hq', PUSAT_OLD_URL: String(exec) });
+    if (opts.final === true) props.XNK_LIVE = 'true';
+    await store.put('hq', { sheets: {}, props });
+    await engine.call('hq', 'setupPusat_', []);   // session key + triggers (daily 06:00 WIB, push kick); no Drive trigger here
+    seeded.add('hq');
+    return json({ ok: true, data: { props: Object.keys(props).length, coaches: Object.keys(JSON.parse(props.COACHES || '{}')).length, live: opts.final === true, moved: !!data.moved } });
+  } catch (e) {
+    console.error('xnk-hq-import', String((e as Error)?.message ?? e));
+    failed('import', 'hq');
+    return json({ ok: false, error: String((e as Error)?.message ?? e).slice(0, 200) });
   }
 }
 
@@ -399,7 +435,7 @@ Deno.serve(async (req) => {
   if (!/^[a-z0-9-]{2,40}$/.test(tenant)) return json({ ok: false, error: 'Permintaan tidak valid.', auth: false, v: 0 });
   if (req.method === 'GET') return json({ cold, tenant, stats: store.stats });
   if (parts[i + 2] === '_tick') return tickRoute(req, tenant);
-  if (parts[i + 2] === '_import') return importRoute(req, tenant);
+  if (parts[i + 2] === '_import') return tenant === 'hq' ? hqImportRoute(req) : importRoute(req, tenant);
   if (parts[i + 2] === '_export') return exportRoute(req, tenant);
   if (parts[i + 2] === '_files') return filesRoute(req, tenant);
   if (parts[i + 2] === '_cutover') return cutoverRoute(req, tenant);

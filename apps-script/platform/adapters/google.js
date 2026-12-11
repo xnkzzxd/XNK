@@ -285,6 +285,17 @@
    *          execUrl, effectiveUser, fetch?: (url, opts) => {code, text}, mail?: (msg) => void, log?: (s) => void }
    * Returns { services, diff() } where diff() lists what changed (sheets per row, props, cache).
    */
+  /** The replay key of one UrlFetchApp request: method, address, body and headers (what makes two requests the same). */
+  function fetchKey(url, opts) {
+    const o = opts || {};
+    const method = String(o.method || 'get').toLowerCase();
+    const payload = o.payload == null ? '' : typeof o.payload === 'string' ? o.payload : JSON.stringify(o.payload);
+    const h = o.headers || {};
+    const head = Object.keys(h).sort().map(k => k.toLowerCase() + ':' + h[k]).join('\n');
+    const key = method + ' ' + url + '\n' + (o.contentType || '') + '\n' + head + '\n' + payload + '\n' + (o.followRedirects === false ? 'manual' : 'follow');
+    return { key, url, opts: { method, payload, contentType: o.contentType ? String(o.contentType) : '', headers: Object.assign({}, h), followRedirects: o.followRedirects !== false } };
+  }
+
   function makeServices(snap) {
     const tz = snap.tz || 'Asia/Jakarta';
     const clock = snap.now || (() => Date.now());
@@ -395,7 +406,12 @@
       // Not in Apps Script (see getPublicUrl): the start of every public file URL, for checking a photo URL.
       getPublicBase: () => publicBase,
     };
-    const needing = () => Object.keys(need).length > 0;
+    // Network (T-3177, XNK HQ on the engine): the code's UrlFetchApp is synchronous and fetch is not, so the engine
+    // replays. snap.fetch(url, opts) returns the saved answer {code, text, headers}, or null when this request was not
+    // made yet: its key goes into diff().needFetch, every later fetch/mail is refused, and the engine makes the request
+    // and runs the code again with the answer saved (one new request per pass, in the order the code asks).
+    const needFetch = [];
+    const needing = () => Object.keys(need).length > 0 || needFetch.length > 0;
 
     const services = {
       SpreadsheetApp: { getActiveSpreadsheet: () => ss, openById: id => { if (id === ss.id) return ss; if (ext[id]) return ext[id]; throw new Error('openById(' + id + ') belum tersedia di mesin baru.'); }, flush: () => {} },
@@ -436,8 +452,12 @@
         fetch: (url, opts) => {
           if (needing()) throw new Error('Berkas sedang dimuat.');
           if (!snap.fetch) throw new Error('UrlFetchApp belum tersedia di mesin baru.');
-          const r = snap.fetch(url, opts || {});
-          return { getResponseCode: () => r.code, getContentText: () => r.text };
+          const o2 = opts || {};
+          const r = snap.fetch(String(url), o2);
+          if (r == null) { needFetch.push(fetchKey(String(url), o2)); throw new Error('Mengambil data: ' + String(url).slice(0, 80)); }
+          if (o2.muteHttpExceptions !== true && r.code >= 400) throw new Error('Request failed for ' + String(url).replace(/[?#].*$/, '') + ' returned code ' + r.code);
+          const headers = r.headers || {};
+          return { getResponseCode: () => r.code, getContentText: () => r.text, getHeaders: () => Object.assign({}, headers), getAllHeaders: () => Object.assign({}, headers) };
         },
       },
       DriveApp: drive,
@@ -477,6 +497,7 @@
       if (triggersChanged) out.triggers = triggers.map(t => t.spec);
       out.files = { put: Object.keys(filePut).map(id => filePut[id]), trash: Object.keys(fileTrash).filter(id => !filePut[id]), share: Object.keys(fileShare).filter(id => !fileTrash[id]) };
       out.need = Object.keys(need);
+      out.needFetch = needFetch.slice(0, 1).map(k => ({ key: k.key, url: k.url, opts: k.opts }));
       out.mail = mails.slice();
       out.dirty = Object.keys(out.sheets).length > 0 || Object.keys(propsSet).length > 0 || out.props.del.length > 0 || !!out.triggers;
       return out;
@@ -484,5 +505,5 @@
     return { services, diff, ss };
   }
 
-  return { EXT_PREFIX, makeServices, makeLocalDate, encodeCell, decodeCell, encodeRow, decodeRow, padRows, trimRow, fnv, sha256, hmac, Sheet, Range, Spreadsheet };
+  return { EXT_PREFIX, fetchKey, makeServices, makeLocalDate, encodeCell, decodeCell, encodeRow, decodeRow, padRows, trimRow, fnv, sha256, hmac, Sheet, Range, Spreadsheet };
 });

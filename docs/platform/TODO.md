@@ -62,7 +62,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [ ] **T-3174** Table `coach_public` + Pengaturan → Halaman & akun (page, slug, plan, close account) (D62).
 - [ ] **T-3175** Coach page template `xnkcoach.id/<slug>` and the market `xnkcoach.id/cari` from the public data, edge-cached (D62).
 - [ ] **T-3176** Plan payments with proof, confirmed in XNK HQ (D63).
-- [ ] **T-3177** XNK HQ on the database, all at launch (D66): coaches, actions, money, growth, capacity, banner (Open.md §6).
+- [ ] **T-3177** XNK HQ on the database, all at launch (D66): coaches, actions, money, growth, capacity, banner (Open.md §6). Step 1 built 2026-12-11: the same HQ code on the engine (tenant `hq`, network replay for HQ only, Drive backups stay on the old HQ as helper; [STATUS.md](STATUS.md)); switch-over waits for the copy and screenshots.
 - [ ] **T-3178** Inactive Free accounts: reminder, freeze, page hidden (D61).
 - [ ] **T-3180** Trial, downgrade and referral: 14-day Pro trial (D68), pick-who-stays on downgrade (D74), invite links with a free month per paying invite (D77).
 - [ ] **T-3181** Sign-up extras: Syarat & Kebijakan Privasi draft for the owner (D73), guided tour (D80), client self-register switch (D69), Studio owners adding coaches (D84), Bantuan page + paid WhatsApp (D72).

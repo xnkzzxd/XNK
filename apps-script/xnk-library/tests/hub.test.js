@@ -344,6 +344,16 @@ test('adminxnk (T-2234): halaman statis tanpa data, alamat XNK HQ dari hub.json,
   assert.ok(hub.build(CFG).files['adminxnk/index.html'].includes('var PUSAT = "";'), 'tanpa pusatUrl: halaman memberi tahu, tidak memanggil apa pun');
 });
 
+test('adminxnk (T-3177): XNK HQ di mesin Supabase — alamat …/xnk-engine/hq, CSP hanya asal Supabase itu', () => {
+  const HQ = 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/hq';
+  assert.throws(() => hub.readHub({ pusatUrl: 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/xnk', coaches: [] }), /pusatUrl/);
+  const html = hub.build(Object.assign({}, CFG, { pusatUrl: HQ })).files['adminxnk/index.html'];
+  assert.ok(html.includes(`var PUSAT = ${JSON.stringify(HQ)};`));
+  const csp = html.match(/content="([^"]+)"/)[1];
+  assert.match(csp, /connect-src 'self' https:\/\/fzxwcdlhxylzffmgfesu\.supabase\.co;/);
+  assert.ok(!csp.includes('script.google.com'));
+});
+
 test('workflow Coach XNK: satu secret per job (secrets[matrix.secret]), tidak pernah toJSON(secrets)', () => {
   const root = path.join(__dirname, '..', '..', '..');
   const files = [path.join(__dirname, '..', 'hub-repo', '.github', 'workflows', 'coach.yml')]

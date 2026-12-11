@@ -24,6 +24,7 @@
   const P = node ? require('./push.js') : root.XNK_PUSH;
   const PUSH_ROUNDS = 5, PUSH_POOL = 6, PUSH_PULL_LIMIT = 60;
   const MAX_FILE_PASSES = 4;
+  const MAX_FETCH_PASSES = 40;   // XNK HQ: hub.json, GitHub tags, one hubStatus per coach … (T-3177)
 
   // Date: local time = Jakarta (google.js makeLocalDate), as in Apps Script; the machine may be in UTC.
   const SERVICE_NAMES = ['Date', 'SpreadsheetApp', 'PropertiesService', 'CacheService', 'LockService', 'Utilities', 'Session', 'MailApp',
@@ -34,7 +35,8 @@
    * opts: { store, files (files.js; default in memory), tz, execUrl, effectiveUser, now, fetch, mail, log,
    *         push: { fetch, subject, hubPublic, hubPrivate } (Web Push sender, push.js; off when missing),
    *         mailer: { send(msg) } (mail.js; without it email is skipped and the quota reads 0), mailCap (per coach per WIB day, default 100),
-   *         variants: { name: source | async () => source } (other server builds, picked by prop XNK_BUILD; T-3188) }.
+   *         variants: { name: source | async () => source } (other server builds, picked by prop XNK_BUILD; T-3188),
+   *         fetchBuilds: ['hq'] + fetchAsync: async (url, opts) => {code, text, headers} (network for those builds; T-3177) }.
    */
   function createEngine(gsSource, opts) {
     const o = opts || {};
@@ -77,7 +79,7 @@
       const g = G.makeServices({
         tenant: snap.tenant, tz: o.tz, sheets: snap.sheets, props: snap.props, cache: snap.cache, triggers: snap.triggers,
         files: snap.files, filesPublicBase: snap.tenant ? files.publicBase(snap.tenant) : '',
-        Date: LocalDate, now: o.now, execUrl: o.execUrl, effectiveUser: userOf(snap), fetch: o.fetch, mail: o.mail, log: o.log,
+        Date: LocalDate, now: o.now, execUrl: o.execUrl, effectiveUser: userOf(snap), fetch: snap.fetch || o.fetch, mail: o.mail, log: o.log,
         mailQuota: mailLeft(snap.mailSent),
       });
       const lookup = factoryOf(snap.props).apply(null, SERVICE_NAMES.map(n => (n === 'Date' ? LocalDate : g.services[n])));
@@ -128,23 +130,58 @@
     }
     function fnOf(body) { try { const r = JSON.parse(body); return r && typeof r.fn === 'string' ? r.fn : ''; } catch (e) { return ''; } }
 
+    // T-3177: network for the builds in o.fetchBuilds only (XNK HQ asks the coaches' servers and GitHub). Every other
+    // build keeps UrlFetchApp off, so a coach's old Telegram settings never start sending from the engine.
+    const fetchBuilds = Array.isArray(o.fetchBuilds) ? o.fetchBuilds : [];
+    const netOn = props => !!o.fetchAsync && fetchBuilds.indexOf(buildOf(props)) >= 0;
+    // Replay by order: the n-th request of a pass gets the n-th saved answer when it asks the same method and address
+    // (a body that differs only by a timestamp still matches, so a request with an effect is never made twice); a new
+    // request at the end is made by the engine before the next pass. A request that differs in method or address from
+    // the saved one means the code took another path: stop instead of guessing.
+    function replay(saved) {
+      let n = 0;
+      return (url, opts) => {
+        const k = G.fetchKey(url, opts), i = n++;
+        if (i >= saved.length) return null;
+        const s = saved[i];
+        if (s.url !== k.url || s.opts.method !== k.opts.method) throw new Error('Urutan permintaan berubah di tengah jalan.');
+        return s.ans;
+      };
+    }
+
     // Runs fn(inst) on the snapshot; while the code asked for files that are not loaded, loads them and runs again.
+    // Same for network requests (T-3177), one new request per pass, at most MAX_FETCH_PASSES.
     async function pass(tenant, snap, fn) {
       await ready(snap.props);
       const loaded = {};
+      const net = netOn(snap.props), saved = [];
+      let filePasses = 0;
       for (let i = 1; ; i++) {
-        const inst = instance(Object.assign({ tenant }, snap, { files: loaded }));
-        const out = fn(inst);
+        const inst = instance(Object.assign({ tenant }, snap, { files: loaded }, net ? { fetch: replay(saved) } : {}));
+        let out, err = null;
+        try { out = fn(inst); } catch (e) { err = e; }
         const d = inst.diff();
-        if (!d.need.length || i >= MAX_FILE_PASSES) return { out, diff: d, passes: i };
-        await Promise.all(d.need.map(async id => { loaded[id] = await files.get(tenant, id); }));
+        // A run cut short only because a file or an answer is still missing is run again; any other error stands.
+        if (err && !d.need.length && !(d.needFetch && d.needFetch.length)) throw err;
+        const wantFiles = d.need.length > 0 && filePasses < MAX_FILE_PASSES - 1;
+        const wantNet = net && d.needFetch && d.needFetch.length > 0 && saved.length < MAX_FETCH_PASSES;
+        if (!wantFiles && !wantNet) { if (err) throw err; return { out, diff: d, passes: i, fetches: saved.length }; }
+        if (wantFiles) { filePasses++; await Promise.all(d.need.map(async id => { loaded[id] = await files.get(tenant, id); })); }
+        if (wantNet) {
+          const req = d.needFetch[0];
+          let ans;
+          try { ans = await o.fetchAsync(req.url, req.opts); }
+          catch (e) { ans = { code: 0, text: '', headers: {}, error: String(e && e.message || e) }; }
+          if (ans && ans.error && ans.code === 0) ans = { code: 599, text: String(ans.error).slice(0, 300), headers: {} };
+          saved.push({ url: req.url, opts: req.opts, ans });
+        }
       }
     }
     function run(tenant, snap, body) {
       return pass(tenant, snap, inst => {
         const res = inst.lookup('doPost')({ postData: { contents: String(body || '') } });
         return res && res.content;
-      }).then(r => ({ text: r.out, diff: r.diff, passes: r.passes }));
+      }).then(r => ({ text: r.out, diff: r.diff, passes: r.passes, fetches: r.fetches }));
     }
     function stripCache(diff) { const c = diff.cache; diff.cache = { set: {}, del: [] }; return c; }
     async function saveCache(tenant, c) { if (Object.keys(c.set).length || c.del.length) await store.saveCache(tenant, c); }
@@ -164,6 +201,7 @@
         const snap = await tx.load(tenant);
         const r = await run(tenant, snap, body);
         if (r.passes > 1) stats.filePasses = r.passes;
+        if (r.fetches) stats.fetches = r.fetches;
         const cache = stripCache(r.diff);
         await saveFiles(tenant, r.diff);
         if (r.diff.dirty) { await tx.commit(tenant, r.diff, null); stats.saved = true; }
@@ -186,6 +224,10 @@
         return { text: await runLocked(tenant, body, stats), stats };
       }
       const snap = await store.load(tenant);
+      if (netOn(snap.props)) {   // T-3177: a run that makes requests is never run twice (a rerun would repeat them)
+        stats.locked = true;
+        return { text: await runLocked(tenant, body, stats), stats };
+      }
       const r = await run(tenant, snap, body);
       if (r.passes > 1) stats.filePasses = r.passes;
       const cache = stripCache(r.diff);
