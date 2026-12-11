@@ -19,6 +19,8 @@ const ROOT_FILES = ['favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon
 const CLIENT = BASE + 'klien/';   // the client portal (T-3131: book.xnkbooking.my.id redirects here after the move)
 const ORIGIN = 'https://xnkcoach.id';   // this site's own address: canonical, share preview, llms.txt, sitemap
 const DEMO = '/demo/';
+// Folders of this site itself: never a coach page (the hub's RESERVED list already refuses them as slugs).
+const OWN_DIRS = ['xnk', 'demo', 'img', 'fonts', 'personal-trainer', 'cari', 'kota'];
 
 // Coaches whose panel and portal no longer live on the hub: the owner's xnk (moved.json, live since 2026-12-09) and any
 // hub coach with its own panelUrl / klienUrl in hub.json. Masuk and "Lanjutkan" on the landing open these directly.
@@ -55,8 +57,21 @@ function buildXnkcoach(opts) {
   if (opts.hub) {
     const hubBuild = require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'build-hub.js'));
     const cfg = JSON.parse(fs.readFileSync(path.join(opts.hub, 'hub.json'), 'utf8'));
-    const files = hubBuild.landingFiles(hubBuild.readHub(cfg, { baseDir: opts.hub }),
-      { base: HUB_ORIGIN, origin: ORIGIN, dest: movedDest(cfg), demo: DEMO });
+    const hub = hubBuild.readHub(cfg, { baseDir: opts.hub });
+    const dest = movedDest(cfg);
+    // Wave 8: the coach pages and the coach search live here. Each active coach's public page is xnkcoach.id/<slug>/
+    // (the hub's info page, same look; data from that coach's own backend), and the landing's coach cards, city pages,
+    // sitemap and llms.txt point at it. Booking buttons open the coach's portal: the new app for moved coaches, the hub
+    // for the rest.
+    const klienOf = c => (dest[c.slug] && dest[c.slug].klien) || c.klienUrl || c.url || HUB_ORIGIN + '/' + c.slug + '/klien/';
+    const files = Object.assign(hubBuild.landingFiles(hub, { base: HUB_ORIGIN, origin: ORIGIN, dest, demo: DEMO, pages: true }),
+      hubBuild.coachPageFiles(hub, { origin: ORIGIN, klienOf }));
+    for (const n of Object.keys(files)) {
+      const top = n.split('/')[0];
+      if (n.includes('/') && OWN_DIRS.includes(top)) {
+        if (!/^(img|fonts|personal-trainer)$/.test(top)) throw new Error('build-xnkcoach: coach "' + top + '" bertabrakan dengan folder situs.');
+      }
+    }
     for (const [n, body] of Object.entries(files)) {
       if (n === 'robots.txt') continue;   // the hub's lists /<slug>/ folders; this site writes its own below
       fs.mkdirSync(path.dirname(path.join(out, n)), { recursive: true });
@@ -68,6 +83,8 @@ function buildXnkcoach(opts) {
   } else {
     redirects = '/ /xnk/ 302\n' + redirects;
   }
+  // The market's planned addresses (Open.md §2) lead to the existing search: the coach list in the landing's Masuk sheet (#masuk opens it) and the city pages.
+  if (opts.hub) redirects += '/cari /#masuk 301\n/cari/ /#masuk 301\n/kota/:city /personal-trainer/:city/ 301\n/kota/:city/ /personal-trainer/:city/ 301\n';
   fs.writeFileSync(path.join(out, '_redirects'), redirects);
   fs.writeFileSync(path.join(out, 'robots.txt'), 'User-agent: *\nDisallow: /xnk/\nDisallow: /demo/\n' +
     (opts.hub ? '\nSitemap: ' + ORIGIN + '/sitemap.xml\n' : ''));

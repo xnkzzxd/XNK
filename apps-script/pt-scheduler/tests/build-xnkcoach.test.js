@@ -34,8 +34,10 @@ test('with the hub repo, the front page is the XNK Coach landing at xnkcoach.id;
     { slug: 'contoh', brand: 'Coach Contoh', exec: 'https://script.google.com/macros/s/AKfycbContoh123456789/exec', place: { name: 'Gym Contoh', city: 'Bandung' } }] }));
   const out = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), exec: 'https://example.supabase.co/functions/v1/xnk-engine/xnk', hub });
   const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
-  assert.match(html, /href="https:\/\/xnk\.web\.id\/contoh\/info\/"/);
-  assert.equal(/href="\/contoh\//.test(html), false);
+  // Wave 8: the coach card opens the coach's page on this site, and shows this site's address.
+  assert.match(html, /<a class="card coach" href="\/contoh\/"/);
+  assert.equal(html.includes('xnk.web.id/contoh/info/'), false);
+  assert.match(html, /<span>xnkcoach\.id\/contoh<\/span>/);
   // Opening a coach (stored login, Masuk, Lanjutkan) goes to the hub, except coaches whose apps moved off it.
   assert.match(html, /location\.replace\(XU\(MAP\[s\] \|\| s, klien\)\)/);
   assert.match(html, /location\.href = XU\(s, d === 'klien'\)/);
@@ -50,7 +52,8 @@ test('with the hub repo, the front page is the XNK Coach landing at xnkcoach.id;
   assert.match(html, /href="\/demo\/\?klien"/);
   assert.ok(fs.existsSync(path.join(out, 'demo', 'index.html')));
   const city = fs.readFileSync(path.join(out, 'personal-trainer', 'bandung', 'index.html'), 'utf8');
-  assert.match(city, /href="https:\/\/xnk\.web\.id\/contoh\/info\/"/);
+  assert.match(city, /<a href="\/contoh\/"><b>/);
+  assert.match(city, /"url":"https:\/\/xnkcoach\.id\/contoh\/","name":"Coach Contoh"/);
   assert.match(city, /<link rel="canonical" href="https:\/\/xnkcoach\.id\/personal-trainer\/bandung\/">/);
   const redirects = fs.readFileSync(path.join(out, '_redirects'), 'utf8');
   assert.equal(/^\/ /m.test(redirects), false);
@@ -58,6 +61,10 @@ test('with the hub repo, the front page is the XNK Coach landing at xnkcoach.id;
   const sitemap = fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8');
   assert.match(sitemap, /<loc>https:\/\/xnkcoach\.id\/<\/loc>/);
   assert.equal(sitemap.includes('xnk.web.id'), false);
+  assert.match(sitemap, /<loc>https:\/\/xnkcoach\.id\/contoh\/<\/loc>/);
+  // The planned market addresses lead to the existing search (Open.md §2).
+  assert.match(redirects, /^\/cari \/#masuk 301$/m);
+  assert.match(redirects, /^\/kota\/:city \/personal-trainer\/:city\/ 301$/m);
   assert.match(fs.readFileSync(path.join(out, 'llms.txt'), 'utf8'), /\[XNK Coach\]\(https:\/\/xnkcoach\.id\/\)/);
   const robots = fs.readFileSync(path.join(out, 'robots.txt'), 'utf8');
   assert.match(robots, /Disallow: \/xnk\//);
@@ -77,4 +84,34 @@ test('T-3131: the client portal under /xnk/klien/ (target of book.xnkbooking.my.
   assert.match(cfg, /xnk-engine\/xnk"/);
   assert.ok(fs.existsSync(path.join(out, 'xnk', 'klien', 'sw-app.js')));
   assert.match(fs.readFileSync(path.join(out, '_redirects'), 'utf8'), /^\/xnk\/klien \/xnk\/klien\/ 301$/m);
+});
+
+test('Wave 8: each coach page lives at xnkcoach.id/<slug>/ with the hub page look; booking opens the coach portal', () => {
+  const hub = fs.mkdtempSync(path.join(os.tmpdir(), 'xnkhub-'));
+  fs.writeFileSync(path.join(hub, 'hub.json'), JSON.stringify({ coaches: [
+    { slug: 'contoh', brand: 'Coach Contoh', exec: 'https://script.google.com/macros/s/AKfycbContoh123456789/exec', place: { name: 'Gym Contoh', city: 'Bandung' } },
+    { slug: 'pindah', brand: 'Coach Pindah', exec: 'https://script.google.com/macros/s/AKfycbPindah1234567890/exec',
+      panelUrl: 'https://app.xnkcoach.id/pindah/', klienUrl: 'https://app.xnkcoach.id/pindah/klien/', url: 'https://app.xnkcoach.id/pindah/' },
+    { slug: 'pemilik', brand: 'Pemilik', exec: 'https://script.google.com/macros/s/AKfycbPemilik12345678/exec', url: 'https://contoh.my.id/', infoUrl: 'https://contoh.my.id/' },
+    { slug: 'keluar', brand: 'Coach Keluar', exec: 'https://script.google.com/macros/s/AKfycbKeluar123456789/exec', inactive: true }] }));
+  const out = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), exec: 'https://example.supabase.co/functions/v1/xnk-engine/xnk', hub });
+  const page = fs.readFileSync(path.join(out, 'contoh', 'index.html'), 'utf8');
+  const hubPage = require('../../xnk-library/tools/build-hub.js').build(JSON.parse(fs.readFileSync(path.join(hub, 'hub.json'), 'utf8')), { baseDir: hub }).files['contoh/info/index.html'];
+  // Same page as the hub's /contoh/info/, only the address, the share preview origin and the CSP hash differ.
+  const norm = s => s.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').split('https://xnkcoach.id/contoh/').join('U').split('https://xnk.web.id/contoh/info/').join('U')
+    .replace(/"klien":"[^"]*"/, '').replace(/href="https:\/\/xnk\.web\.id\/contoh\/klien\/"|href="\/contoh\/klien\/"/g, 'K');
+  assert.equal(norm(page), norm(hubPage));
+  assert.match(page, /<link rel="canonical" href="https:\/\/xnkcoach\.id\/contoh\/">/);
+  assert.match(page, /"klien":"https:\/\/xnk\.web\.id\/contoh\/klien\/"/);   // still on Apps Script: portal on the hub
+  assert.match(page, /connect-src 'self' https:\/\/script\.google\.com https:\/\/script\.googleusercontent\.com;/);
+  assert.ok(fs.existsSync(path.join(out, 'contoh', 'icon.svg')));
+  // A coach whose apps moved: booking opens its new portal.
+  const moved = fs.readFileSync(path.join(out, 'pindah', 'index.html'), 'utf8');
+  assert.match(moved, /"klien":"https:\/\/app\.xnkcoach\.id\/pindah\/klien\/"/);
+  // Own page elsewhere (the owner) and coaches who left: no page here, and no card for those who left.
+  assert.equal(fs.existsSync(path.join(out, 'pemilik')), false);
+  assert.equal(fs.existsSync(path.join(out, 'keluar')), false);
+  const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+  assert.match(html, /<a class="card coach" href="https:\/\/contoh\.my\.id\/"/);
+  assert.equal(html.includes('Coach Keluar'), false);
 });

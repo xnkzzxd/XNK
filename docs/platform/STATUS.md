@@ -1,5 +1,11 @@
 # Phase V status (newest first)
 
+## 2026-12-11 · Coach pages and coach search on xnkcoach.id (T-3175, first part)
+
+- Each active coach's public page is now **xnkcoach.id/<slug>/**: the hub's `/<slug>/info/` page, pixel for pixel the same (phone and desktop, light and dark), built by `coachPageFiles` / `infoPage(c, {origin, klien})` in `build-hub.js`. Data still comes from that coach's own backend (Apps Script until their move, Wave 5); "Daftar / Booking" opens the coach's portal (the new app for moved coaches, xnk.web.id for the rest). A coach with its own `infoUrl` (the owner: xnkbooking.my.id) keeps it.
+- The coach search (the list in the landing's Masuk sheet, the city pages, sitemap, `llms.txt`) points at those pages; the card shows `xnkcoach.id/<slug>`. `/cari` opens the Masuk sheet (`/#masuk`), `/kota/<city>` goes to `/personal-trainer/<city>/`. `cari` and `kota` are reserved slugs.
+- Coach list = hub.json as today (Zan, 2026-12-11); a Supabase `coach_public` table comes with sign-up (T-3174). The hub build (xnk.web.id) is byte for byte unchanged.
+
 ## 2026-12-10 · xnkcoach.id landing: no more old addresses
 
 - After the owner's move the landing on xnkcoach.id still sent people to xnk.web.id and xnk.my.id. `landingFiles(hub, {base, origin, dest, demo})` now takes the site's own address (canonical, share image, structured data, city pages, `llms.txt`, a sitemap of xnkcoach.id pages only), the coaches whose apps moved (`dest`, from `moved.json` plus hub coaches with `panelUrl`/`klienUrl`: Masuk, "Lanjutkan" and stored logins open them directly, so typing `xnk` or `jizdan` opens xnkcoach.id/xnk/) and the demo address. Masuk accepts a pasted `xnkcoach.id/…` or `xnk.web.id/…` link.
