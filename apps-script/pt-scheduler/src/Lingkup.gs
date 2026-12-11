@@ -102,6 +102,9 @@ const COACH_FNS = {
   endClientHold: [['row', 'ClientHolds', 0, 1]],
   deleteClientHold: [['row', 'ClientHolds', 0, 1]],
   decideHoldRequest: [['row', 'ClientHolds', 0, 1], 'x', 'x'],
+  previewMemberDeletion: ['m'],          // T-3187
+  confirmMemberDeletion: ['m'],
+  closeDataRequest: ['m', 'x'],
   // Booking berulang.
   addRecurringSchedule: ['so', 'x'],
   deleteRecurringGroup: ['sg'],

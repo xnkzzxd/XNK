@@ -2361,6 +2361,7 @@ function getPortalBootstrapImpl_(memberToken) {
     moreVer: moreVer,
     // Status coach bergantung jam, jadi selalu segar di sini (getPortalMore bisa dilewati dan tidak membawanya lagi saat cache kena).
     hold: found ? _tp_(tr, 'hold', function() { return _holdForMember_(memberId); }) : null,   // Fase AD1
+    dataReq: found ? _tp_(tr, 'dataReq', function() { try { return _dataReqForMember_(memberId); } catch (e) { return null; } }) : null,   // T-3187
     plan: (function() { var i = _planInfo_(false); return i ? { tier: i.tier, on: i.on } : null; })(),   // Fase AF: fitur yang menyala
     lockOn: lockOn,   // Fase AH
     locks: lk ? { keys: lk.keys, expired: lk.expired } : null,
@@ -2532,7 +2533,8 @@ function getAdminBootstrap(token) {
     readonly: _readonlyInfo_(),   // T-2251: null = biasa; {on, note} = mode baca saja
     plan: _planInfo_(true),       // Fase AF: null = tanpa batas; {tier, on, clients, coaches, …}
     lockOn: _lockEnabled_(),      // Fase AH: saklar utama "Kunci fitur klien"
-    holds: _holdsForAdmin_()      // Fase AD1: cuti/sakit/nonaktif yang aktif, direncanakan, atau diminta (tanpa catatan)
+    holds: _holdsForAdmin_(),     // Fase AD1: cuti/sakit/nonaktif yang aktif, direncanakan, atau diminta (tanpa catatan)
+    dataRequests: _dataReqForAdmin_()   // T-3187: hapus akun / perbaikan data yang menunggu (null = fitur mati)
   };
 }
 

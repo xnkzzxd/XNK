@@ -162,3 +162,29 @@ test('Storage REST store: list (T-3125b) reads both buckets page by page, only t
   assert.deepEqual(seen, ['xnk-private demo/d 0', 'xnk-private demo/d 1000', 'xnk-public demo/d 0']);
   await assert.rejects(() => s.list('../x'), /bad path/);
 });
+
+test('purgeTrash: trash older than 30 days is deleted for good, newer trash and live files stay (T-3187)', async () => {
+  const now = Date.parse('2026-12-11T00:00:00Z');
+  const listed = [
+    { name: 'old001', created_at: '2026-11-01T00:00:00Z' },
+    { name: 'new001', created_at: '2026-12-01T00:00:00Z' },
+    { name: '.emptyFolderPlaceholder', created_at: '2026-01-01T00:00:00Z' },
+  ];
+  const calls = [];
+  const fake = async (u, o) => {
+    calls.push([o.method, u, o.body ? JSON.parse(o.body) : null]);
+    if (/\/object\/list\//.test(u)) return new Response(JSON.stringify(listed), { status: 200 });
+    return new Response('{}', { status: 200 });
+  };
+  const s = createStorageFiles({ url: 'https://p.supabase.co', key: 'k', fetch: fake });
+  assert.equal(await s.purgeTrash('demo', 30, now), 1);
+  assert.deepEqual(calls[0][2].prefix, 'demo/trash');
+  const del = calls.find(c => c[0] === 'DELETE');
+  assert.deepEqual(del[2].prefixes, ['demo/trash/old001']);
+  await assert.rejects(() => s.purgeTrash('../x', 30), /bad path/);
+  const m = createMemoryFiles({ now: () => now - 40 * 864e5 });
+  await m.put('t', { id: 'aaaaaa', bytes: new Uint8Array([1]), type: 'image/png' });
+  await m.trash('t', 'aaaaaa');
+  assert.equal(await m.purgeTrash('t', 30, now), 1);
+  assert.deepEqual(Object.keys(m._box('t').trash), []);
+});

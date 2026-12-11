@@ -230,7 +230,8 @@ function runPushBack() {
       props.setProperty('MOVE_PUSHBACK_STATE', JSON.stringify(st));
       try { _bustSlots_(); _bustShared_(); _bumpMember_('*'); if (typeof _bustFin_ === 'function') _bustFin_(); } catch (e) {}
       var bk = _pushBackBackup_(url, w.date);
-      return { done: st.done.length, left: 0, backup: bk };
+      var gone = _pushBackGoneFiles_();
+      return { done: st.done.length, left: 0, backup: bk, filesTrashed: gone };
     }
     return { done: st.done.length, left: left };
   } catch (e) {
@@ -269,6 +270,25 @@ function _pushBackFolder_(slug) {
   var dir = _pushBackDir_(_pushBackDir_(_pushBackDir_(null, 'XNK Backup'), slug), 'Malam');
   props.setProperty('MOVE_BACKUP_DIR', dir.getId());
   return dir;
+}
+
+/**
+ * T-3187: berkas klien yang sudah dihapus di mesin baru (DataRequests kolom File IDs, baru saja disalin balik) juga
+ * dibuang dari Drive sistem lama. Membuang lagi berkas yang sudah di sampah tidak apa-apa. Mengembalikan jumlahnya.
+ */
+function _pushBackGoneFiles_() {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('DataRequests');
+  if (!sh || sh.getLastRow() < 2) return 0;
+  var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  var fc = head.indexOf('File IDs');
+  if (fc < 0) return 0;
+  var n = 0;
+  sh.getRange(2, fc + 1, sh.getLastRow() - 1, 1).getValues().forEach(function (r) {
+    String(r[0] || '').split(',').map(function (x) { return x.trim(); }).filter(function (x) { return /^[A-Za-z0-9_-]{6,80}$/.test(x); }).forEach(function (id) {
+      try { var f = DriveApp.getFileById(id); if (!f.isTrashed()) { f.setTrashed(true); n++; } } catch (e) { /* sudah tidak ada */ }
+    });
+  });
+  return n;
 }
 
 /**

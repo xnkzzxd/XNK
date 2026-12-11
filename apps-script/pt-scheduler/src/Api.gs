@@ -34,7 +34,7 @@ function _apiTable_() {
     hubReadonly: hubReadonly,
     hubPlan: hubPlan,
     getCoachReviews: getCoachReviews,
-    // admin: admin token (166)
+    // admin: admin token (169)
     checkAdminSession: checkAdminSession,
     changeAdminPin: changeAdminPin,
     getAdminBootstrap: getAdminBootstrap,
@@ -155,6 +155,9 @@ function _apiTable_() {
     endClientHold: endClientHold,
     deleteClientHold: deleteClientHold,
     decideHoldRequest: decideHoldRequest,
+    previewMemberDeletion: previewMemberDeletion,
+    confirmMemberDeletion: confirmMemberDeletion,
+    closeDataRequest: closeDataRequest,
     saveExerciseNote: saveExerciseNote,
     deleteWorkoutEntries: deleteWorkoutEntries,
     getWorkoutExerciseHistory: getWorkoutExerciseHistory,
@@ -201,7 +204,7 @@ function _apiTable_() {
     uploadFinanceProof: uploadFinanceProof,
     getFinanceProof: getFinanceProof,
     exportFinanceCsv: exportFinanceCsv,
-    // member: member token (72)
+    // member: member token (75)
     getMemberProfile: getMemberProfile,
     getMemberSessions: getMemberSessions,
     getMyPushStatus: getMyPushStatus,
@@ -274,6 +277,9 @@ function _apiTable_() {
     cancelMyHoldRequest: cancelMyHoldRequest,
     endMyHold: endMyHold,
     getMyReport: getMyReport,
+    requestMyDeletion: requestMyDeletion,
+    cancelMyDeletion: cancelMyDeletion,
+    requestMyDataFix: requestMyDataFix,
   };
 }
 
@@ -416,5 +422,10 @@ function _apiWrites_() {
     requestMyHold: 1,
     cancelMyHoldRequest: 1,
     endMyHold: 1,
+    requestMyDeletion: 1,
+    cancelMyDeletion: 1,
+    requestMyDataFix: 1,
+    confirmMemberDeletion: 1,
+    closeDataRequest: 1,
   };
 }

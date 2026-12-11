@@ -13,7 +13,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `fetch` | `UrlFetchApp` is not available on the engine: each function that reaches it has its own verdict below. |
 | `library` | Hub coaches run the **Library build**, where `xnk-library/tools/build-lib.js` rewrites 57 places in `src` (their brand instead of "XNK", their own site address, no owner WhatsApp number or Form reviews, `LOCK_DEFAULT_ON = true`, "Didukung XNK"). T-3188: the engine runs that same build for a coach with prop `XNK_BUILD=lib` (`out/worker-lib.js`, loaded on that coach's first call), so a moved hub coach keeps every Library answer; CI runs the whole suite on it (`check-compat.js` with `XNK_ENGINE=1`). The page-side swaps come with their static build (T-3171). |
 
-**288 functions: 259 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
+**294 functions: 265 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
 
 | Function | Kind | Reaches | Verdict | Note |
 | --- | --- | --- | --- | --- |
@@ -32,14 +32,17 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `archiveFinanceItem` | admin |  | ok |  |
 | `assignClientsToCoach` | admin |  | ok |  |
 | `assignUnassignedToSelf` | admin |  | ok |  |
+| `cancelMyDeletion` | member | telegram | ok | Alerts by email / push. |
 | `cancelMyHoldRequest` | member |  | ok |  |
 | `changeAdminPin` | admin |  | ok |  |
 | `checkAdminSession` | admin |  | ok |  |
 | `clientBookRecurring` | member | telegram | ok | Alerts by email / push. |
 | `clientBookSchedule` | member | mail, telegram | ok | Email through Resend. Alerts by email / push. |
 | `clientRescheduleSchedule` | member | telegram | ok | Alerts by email / push. |
+| `closeDataRequest` | admin |  | ok |  |
 | `completeMyTask` | member |  | ok |  |
 | `completeSession` | admin | telegram | ok | Alerts by email / push. |
+| `confirmMemberDeletion` | admin | drive, telegram | ok | Files in Storage. Alerts by email / push. |
 | `copyMyFoodYesterday` | member |  | ok |  |
 | `copyRoutineToMine` | member |  | ok |  |
 | `copyXnkTemplate` | admin |  | ok |  |
@@ -174,7 +177,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `hubPushKey` | public |  | dropped | Hub VAPID key comes from Vault (`xnk_hub_vapid_*`) on the engine. |
 | `hubReadonly` | public |  | changed | Same Script Property on the engine (props table); XNK HQ on the database sets it directly (T-3177). |
 | `hubSiteUrl` | public |  | dropped | Slug and address live in the tenants table (T-3141, T-3174). |
-| `hubStatus` | public | mail, openById, telegram, trigger | dropped | XNK HQ reads the hub coaches' Apps Script; on Supabase it reads the database (T-3141, T-3177). |
+| `hubStatus` | public | drive, mail, openById, telegram, trigger | dropped | XNK HQ reads the hub coaches' Apps Script; on Supabase it reads the database (T-3141, T-3177). |
 | `installReminderTrigger` | admin | trigger | ok | Triggers run by pg_cron. |
 | `joinClassGroup` | member |  | ok |  |
 | `leaveClassGroup` | member |  | ok |  |
@@ -197,6 +200,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `pertahankanWABaru` | owner |  | dropped | One-off editor fix of WhatsApp numbers. |
 | `pertahankanWABaruMemberData` | owner |  | dropped | One-off editor fix of WhatsApp numbers. |
 | `previewCoachProfile` | admin | openById | ok | Form reviews from the copied sheet. |
+| `previewMemberDeletion` | admin | drive | ok | Files in Storage. |
 | `previewReminderText` | admin |  | ok |  |
 | `pushRelayAck` | public |  | dropped | As pushRelayPull. |
 | `pushRelayPull` | public | trigger | dropped | The GitHub Actions push relay is not needed: the engine signs and sends push itself (T-3122). Kept for coaches still on Apps Script. |
@@ -209,12 +213,14 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `removeMyPush` | member |  | ok |  |
 | `reorderPackages` | admin |  | ok |  |
 | `repairDateCells` | owner |  | changed | Editor only; the automatic repair inside `getAdminMore` still runs on the engine (harmless: the store keeps text as text). |
+| `requestMyDataFix` | member | telegram | ok | Alerts by email / push. |
+| `requestMyDeletion` | member | telegram | ok | Alerts by email / push. |
 | `requestMyHold` | member | fetch, telegram | ok | As endMyHold: `_pushKick_` is a no-op on the engine. |
 | `requestRenewal` | member | fetch, telegram | ok | As endMyHold: `_pushKick_` is a no-op on the engine. |
 | `restoreFinanceItem` | admin |  | ok |  |
 | `runPushBack` | trigger | drive, fetch, mail | changed | Old Apps Script project only: it pulls the engine's `_export` every night into the coach's Sheet (T-3126). Never a trigger on the engine. |
 | `runPushTick` | trigger | fetch | ok | Answers `tanpa-token` on the engine (no `PUSH_GH_TOKEN`); push is planned by the same code and sent by the engine after each request and tick (adapters/push.js). |
-| `runReminderTick` | trigger | mail, telegram | ok | Email through Resend. Alerts by email / push. |
+| `runReminderTick` | trigger | drive, mail, telegram | ok | Files in Storage. Email through Resend. Alerts by email / push. |
 | `runWarmTick` | trigger | openById | ok | Form reviews from the copied sheet. |
 | `saveAdminPush` | admin |  | ok |  |
 | `saveAssessment` | admin |  | ok |  |

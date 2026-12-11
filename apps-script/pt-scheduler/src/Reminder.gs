@@ -572,6 +572,15 @@ function _reminderTickRun_() {
         res.ran.push('program-otomatis|' + pgSlot + '|' + (pgOk ? 'ok' : 'gagal'));
       }
     } catch (e) { Logger.log('Program otomatis gagal: ' + e); }
+    // T-3187: permintaan hapus akun (pengingat coach hari ke-7/25, email pemilik hari ke-28, hapus hari ke-30).
+    try {
+      var drSlot = parts.date + 'T04';
+      if (parts.hour >= 4 && !_alreadySent_('permintaan-data', drSlot, '*')) {
+        var drOk = runDataRequestJob_({ slot: drSlot, now: now }) === true;
+        _logReminder_('permintaan-data', drSlot, '*', drOk ? 'ok' : 'gagal');
+        res.ran.push('permintaan-data|' + drSlot + '|' + (drOk ? 'ok' : 'gagal'));
+      }
+    } catch (e) { Logger.log('Permintaan data gagal: ' + e); }
   } finally {
     lock.releaseLock();
   }
