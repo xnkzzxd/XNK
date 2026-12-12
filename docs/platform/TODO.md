@@ -42,7 +42,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [ ] **T-3135** Move `/demo` and `/app` to the new domain (D35, D36).
 
 ## Wave 5 · Hub coaches, then XNK HQ
-- [ ] **T-3140** Cutover runbook as a script; smallest coach first, one a week, faster after three smooth moves (D27). Free-plan coaches included (D20).
+- [~] **T-3140** Cutover runbook as a script; smallest coach first, one a week, faster after three smooth moves (D27). Free-plan coaches included (D20). Built 2026-12-12 ([HubMove.md](HubMove.md)): Library pages on app.xnkcoach.id (`build: "lib"`), import sets `XNK_BUILD` / `XNK_OWNER_EMAIL` / `SITE_URL`, `dry` move on xnk-test, copy back switched on by the script, hub.json `moved` redirect with this coach's login only, old reminders / push stop after the move. Left: dry run + look-check for Claudia and Vinna, then each move night (👤 date).
 - [ ] **T-3141** XNK HQ reads the `tenants` table; adding a coach from XNK HQ with no Google project.
 - [~] **T-3142** Android and desktop apps rebuilt with the new URL (D34); retire the sideloaded iPhone app and `ios.yml` (D30). PR ready 2026-12-10: panel app → `app.xnkcoach.id/xnk/`, client app → `app.xnkcoach.id/xnk/klien/`, hub app → `app.xnkcoach.id/` (owner: all apps now), `ios/` + `ios.yml` removed. Merge (which publishes `app-latest`) only once app.xnkcoach.id is live (T-3171).
 

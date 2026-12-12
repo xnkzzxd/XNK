@@ -74,7 +74,31 @@ async function pull(call, opts) {
     sums[s.name] = checksum(rows);
   }
   const t = triggersFor(idx.triggers);
-  return { sheets, order, props: idx.props || {}, triggers: t.specs, unknownTriggers: t.unknown, counts, sums, at: idx.at || '', backup: idx.backup || null };
+  return { sheets, order, props: idx.props || {}, triggers: t.specs, unknownTriggers: t.unknown, counts, sums, at: idx.at || '', backup: idx.backup || null,
+    owner: typeof idx.owner === 'string' ? idx.owner : '' };
+}
+
+/**
+ * T-3140: props a hub coach (xnk.web.id, Library build) needs on the engine, set on the pulled props before load.
+ * A hub coach is one with HUB_SECRET (XNK HQ talks to it); the owner's own coach never has one.
+ *   XNK_BUILD=lib        the engine runs the Library build for this coach (T-3188)
+ *   XNK_OWNER_EMAIL      who Apps Script ran as (moveExport's `owner`): recipient of the coach's own emails
+ *   SITE_URL             opts.site = the coach's new address (app.xnkcoach.id/<slug>), used in WhatsApp texts and QR codes
+ * Returns the names it set (no values).
+ */
+function hubProps(data, opts) {
+  const p = data.props || (data.props = {});
+  if (String(p.HUB_SECRET || '').length < 32) return [];
+  const set = ['XNK_BUILD'];
+  p.XNK_BUILD = 'lib';
+  const mail = String(data.owner || '').trim();
+  if (!p.XNK_OWNER_EMAIL && /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(mail)) { p.XNK_OWNER_EMAIL = mail; set.push('XNK_OWNER_EMAIL'); }
+  const site = String((opts && opts.site) || '').replace(/\/+$/, '');
+  if (site) {
+    if (!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[a-z0-9-]+)*$/.test(site)) throw new Error('Alamat baru coach tidak valid.');
+    p.SITE_URL = site; set.push('SITE_URL');
+  }
+  return set;
 }
 
 /**
@@ -201,4 +225,4 @@ async function copyFiles(call, files, tenant, opts) {
   return res;
 }
 
-module.exports = { TRIGGER_SPECS, triggersFor, checksum, pull, stagedCall, load, verify, exportPage, PUSHBACK_SKIP, copyFiles };
+module.exports = { hubProps, TRIGGER_SPECS, triggersFor, checksum, pull, stagedCall, load, verify, exportPage, PUSHBACK_SKIP, copyFiles };

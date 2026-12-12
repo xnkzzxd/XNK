@@ -534,3 +534,40 @@ test('coach dengan situs sendiri (url): halaman info + pengalih, tanpa aplikasi'
   assert.ok(b['jizdan/klien/index.html'].includes('url=https://book.xnkbooking.my.id/'));
   assert.ok(b['personal-trainer/purwokerto/index.html'].includes('href="https://xnkbooking.my.id/"') && !b['sitemap.xml'].includes('/jizdan/'));
 });
+
+test('T-3140: coach yang pindah = pengalih yang membawa login miliknya saja; coach lain tidak berubah', () => {
+  const ENG = 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/xnk-engine/claudia';
+  const moved = { app: 'https://app.xnkcoach.id/claudia/', exec: ENG };
+  const before = hub.build(CFG).files;
+  const cfg = { contactUrl: CFG.contactUrl, coaches: [Object.assign({}, CFG.coaches[0], { moved }), CFG.coaches[1]] };
+  const { files } = hub.build(cfg);
+  for (const [sub, kind] of [['', 'panel'], ['klien/', 'klien']]) {
+    const html = files[`claudia/${sub}index.html`];
+    assert.ok(html.includes(JSON.stringify(moved.app + sub)), sub + ' ke alamat baru');
+    assert.ok(html.includes('localStorage.getItem("claudia:" + k)'), sub + ' login milik claudia: saja');
+    assert.ok(html.includes('r.scope.indexOf(location.origin + "/claudia/") === 0'), sub + ' worker /claudia/ saja');
+    assert.ok(html.includes('k.indexOf("xnk-page-claudia~") === 0'), sub + ' cache claudia saja (bukan claudia-2)');
+    assert.ok(!/script-src[^;]*unsafe-inline/.test(html) && html.includes('name="robots" content="noindex"'), sub + ' CSP ketat, noindex');
+    assert.ok(!html.includes('fonts.googleapis') && !html.includes('>XNK<') && html.includes('<span>Claudia Fit</span>'), sub + ' nama coach, tanpa font luar');
+    assert.ok(!html.includes(EXEC(1)) && !files[`claudia/${sub}config.js`], sub + ' tanpa aplikasi lama');
+    assert.ok(files[`claudia/${sub}sw-app.js`].includes(`var PREFIX = "xnk-page-claudia~${kind}~";`), sub + ' worker pembersih');
+  }
+  const info = files['claudia/info/index.html'];
+  assert.ok(info.includes(ENG) && !info.includes(EXEC(1)) && info.includes('https://app.xnkcoach.id/claudia/klien/'), 'info: data dari mesin baru, daftar ke portal baru');
+  assert.match(info, /connect-src 'self' https:\/\/abcdefghijklmnopqrst\.supabase\.co;/);
+  for (const n of Object.keys(before).filter(n => n.startsWith('claudia-2/'))) assert.equal(String(files[n]), String(before[n]), n);
+  for (const bad of [{ app: 'https://app.xnkcoach.id/claudia', exec: ENG }, { app: moved.app, exec: EXEC(9) }, { app: moved.app }]) {
+    assert.throws(() => hub.readHub({ coaches: [Object.assign({}, CFG.coaches[0], { moved: bad })] }), /moved\./);
+  }
+});
+
+test('T-3140: hub-edit pindah / batal-pindah; simpan tetap membawa "moved"', () => {
+  const E = require('../tools/hub-edit');
+  const ENG = 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/xnk-engine/claudia';
+  const r = E.edit(CFG, 'pindah', { slug: 'claudia', app: '', engine: ENG });
+  assert.deepEqual(r.cfg.coaches.find(c => c.slug === 'claudia').moved, { app: 'https://app.xnkcoach.id/claudia/', exec: ENG });
+  assert.ok(E.edit(r.cfg, 'simpan', { slug: 'claudia', accent: 'biru' }).cfg.coaches.find(c => c.slug === 'claudia').moved);
+  assert.equal(E.edit(r.cfg, 'batal-pindah', { slug: 'claudia' }).cfg.coaches.find(c => c.slug === 'claudia').moved, undefined);
+  assert.throws(() => E.edit(CFG, 'pindah', { slug: 'claudia', engine: 'https://evil.example.com/x' }), /moved\.exec/);
+  assert.throws(() => E.edit(CFG, 'pindah', { slug: 'budi', engine: ENG }), /tidak ada/);
+});

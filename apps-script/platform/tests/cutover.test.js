@@ -85,3 +85,16 @@ test('cutover: stops at the time budget and goes on next call', async () => {
   s = await C.run(s, d);
   assert.equal(s.done, true);
 });
+
+test('T-3140: pushBack runs right after live; its failure only shows in the note, the move goes on', async () => {
+  const d = deps({ pushBack: async () => { d.calls.push('pushBack'); throw new Error('Jalankan setupMoveSecret dulu.'); } });
+  const s = await runAll(C.fresh('2026-12-13T16:00:00Z'), d);
+  assert.equal(s.done, true);
+  assert.deepEqual(d.calls, ['pause:true', 'import', 'files', 'check', 'live', 'pushBack', 'redirect']);
+  assert.match(d.mails[0].text, /salinan balik belum menyala: Jalankan setupMoveSecret/);
+  const ok = deps({ pushBack: async () => { ok.calls.push('pushBack'); } });
+  const s2 = await runAll(Object.assign(C.fresh('2026-12-13T16:00:00Z'), { dry: true }), ok);
+  assert.equal(s2.done, true);
+  assert.doesNotMatch(ok.mails[0].text, /salinan balik/);
+  assert.match(ok.mails[0].text, /^DRY RUN/);
+});

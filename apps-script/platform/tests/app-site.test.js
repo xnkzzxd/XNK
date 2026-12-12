@@ -41,10 +41,32 @@ test('refuses bad coach lists and engine addresses', () => {
   assert.throws(bad([row('klien', 'own')]), /cadangan/);
   assert.throws(bad([row('Ab', 'own')]), /tidak valid/);
   assert.throws(bad([row('ab', 'own'), row('ab', 'own')]), /dua kali/);
-  assert.throws(bad([row('ab', 'lib')]), /Wave 5/);
+  assert.throws(bad([row('ab', 'web')]), /own.*lib/);
   assert.throws(bad([{ slug: 'ab', build: 'own' }]), /brand/);
   fs.writeFileSync(f, JSON.stringify({ coaches: [row('ab', 'own'), { slug: 'cd', build: 'own', brand: '<b>Cd</b>' }] }));
   const two = A.build({ coaches: f }).files['index.html'];
   assert.ok(two.includes('"n":"\\u003cb>Cd\\u003c/b>"') && !two.includes('<b>Cd'), 'names cannot close the script');
   assert.throws(() => A.build({ engine: 'https://script.google.com/x' }), /engine/);
+});
+
+test('T-3140: a moved hub coach gets the Library pages on the engine, under its own prefixes', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-'));
+  const f = path.join(dir, 'c.json');
+  fs.writeFileSync(f, JSON.stringify({ coaches: [{ slug: 'xnk', build: 'own', brand: 'XNK Personal Training' }, { slug: 'claudia', build: 'lib', brand: 'Claudia' }] }));
+  const { files } = A.build({ coaches: f });
+  assert.ok(files['claudia/icon.svg'], 'letter icon');
+  for (const [dir2, kind] of [['claudia/', 'panel'], ['claudia/klien/', 'klien']]) {
+    const conf = files[dir2 + 'config.js'];
+    assert.ok(conf.includes('"exec":"' + A.ENGINE + 'claudia"'), dir2 + ' calls the engine');
+    assert.ok(conf.includes('"brand":"Claudia"'), dir2 + ' brand');
+    const html = files[dir2 + 'index.html'];
+    assert.ok(html.includes("var P = 'claudia:';"), dir2 + ' storage prefix = the hub\'s');
+    assert.ok(html.includes('<title>Claudia</title>') && !html.includes('XNK Personal Training'), dir2 + ' Library identity');
+    assert.ok(html.includes('<link rel="manifest" href="/' + dir2 + 'manifest.webmanifest">'), dir2 + ' own manifest');
+    assert.ok(files[dir2 + 'sw-app.js'].includes('var PREFIX = "xnk-page-claudia~' + kind + '~";'));
+    assert.strictEqual(JSON.parse(files[dir2 + 'manifest.webmanifest']).name, 'Claudia');
+    assert.ok(!/script\.google\.com\/macros/.test(conf));
+  }
+  assert.ok(!files['claudia/lib-latest.json'] && !files['claudia/.nojekyll']);
+  assert.ok(files['xnk/config.js'].includes('"exec":"' + A.ENGINE + 'xnk"'), 'the owner unchanged');
 });

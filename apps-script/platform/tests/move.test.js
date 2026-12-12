@@ -362,3 +362,48 @@ test('other spreadsheet (old Google Form answers) is copied and read back throug
   const page = M.exportPage(snap, null);
   assert.equal(page.sheets.some(s => s.name === ext), false, 'the way back never writes it as a tab');
 });
+
+// ── T-3140: hub coaches (xnk.web.id, Library build) ──────────────────────────────────────────────────────────────
+test('T-3140: moveExport names the account the project runs as; hubProps sets the Library build, the coach email and the new address only for a hub coach', async () => {
+  const { env, call } = oldSystem();
+  env.effectiveUserEmail = 'coach@example.com';
+  const own = await M.pull(call);
+  assert.equal(own.owner, 'coach@example.com');
+  assert.deepEqual(M.hubProps(own, { site: 'https://app.xnkcoach.id/claudia' }), [], 'the owner\'s own coach (no HUB_SECRET): nothing set');
+  assert.equal(own.props.XNK_BUILD, undefined);
+  env.props.HUB_SECRET = 'h'.repeat(40);
+  const hub = await M.pull(call);
+  assert.deepEqual(M.hubProps(hub, { site: 'https://app.xnkcoach.id/claudia/' }), ['XNK_BUILD', 'XNK_OWNER_EMAIL', 'SITE_URL']);
+  assert.equal(hub.props.XNK_BUILD, 'lib');
+  assert.equal(hub.props.XNK_OWNER_EMAIL, 'coach@example.com');
+  assert.equal(hub.props.SITE_URL, 'https://app.xnkcoach.id/claudia');
+  const kept = await M.pull(call);
+  kept.props.XNK_OWNER_EMAIL = 'set@example.com';
+  M.hubProps(kept, {});
+  assert.equal(kept.props.XNK_OWNER_EMAIL, 'set@example.com', 'an address already set is kept');
+  assert.equal(kept.props.SITE_URL, env.props.SITE_URL, 'no new address = SITE_URL as it was');
+  const bad = await M.pull(call);
+  assert.throws(() => M.hubProps(bad, { site: 'http://evil' }), /tidak valid/);
+  // Loaded and verified like any copy.
+  const store = createMemoryStore();
+  await M.load(store, T, hub);
+  assert.equal((await M.verify(store, T, hub)).ok, true);
+});
+
+test('T-3140: after a hub coach moved, its old project stops reminders, warm cache and push (the new engine sends them); copy back still runs', () => {
+  const { env } = oldSystem();
+  delete env.props.MOVE_PUSHBACK_URL;
+  env.props.RMD_ENABLED = 'true';
+  env.props.HUB_SECRET = 'h'.repeat(40);
+  const tick = () => env.call('runReminderTick').skipped;
+  assert.notEqual(tick(), 'pindah', 'not frozen yet: runs as before');
+  env.call('setMovePause', SECRET, { at: '2026-12-20T16:00:00Z', min: 30, to: 'https://app.xnkcoach.id/claudia/klien/', freeze: true });
+  assert.notEqual(tick(), 'pindah', 'frozen while copying, copy back not on yet: still runs');
+  env.props.MOVE_PUSHBACK_URL = 'https://abc.supabase.co/functions/v1/xnk-engine/claudia';
+  assert.equal(tick(), 'pindah');
+  env.props.WARM_ENABLED = 'true';
+  assert.equal(env.call('runWarmTick').skipped, 'pindah');
+  assert.equal(env.context._moveRetired_(), true);
+  delete env.props.HUB_SECRET;
+  assert.equal(env.context._moveRetired_(), false, 'the owner\'s own old project (no HUB_SECRET) is unchanged');
+});

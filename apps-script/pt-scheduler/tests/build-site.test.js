@@ -139,6 +139,12 @@ test('redirect page: carries only the login and unsent-save keys, in the fragmen
   assert.throws(() => redirectPage({ to: 'http://xnkcoach.id/xnk/' }), /bad target/);
   assert.throws(() => redirectPage({ to: 'javascript:alert(1)' }), /bad target/);
   assert.match(killWorker(), /caches\.delete/);
+  // T-3140: a hub coach's page reads and clears only its own prefix, scope and caches; same default page otherwise.
+  const hubPage = redirectPage({ to: 'https://app.xnkcoach.id/claudia/', prefix: 'claudia:', scope: '/claudia/', caches: 'xnk-page-claudia~', brand: 'Claudia' });
+  assert.ok(hubPage.includes('localStorage.getItem("claudia:" + k)') && hubPage.includes("getItem('claudia:xnk_theme')"));
+  assert.ok(hubPage.includes('<title>Claudia pindah ke alamat baru</title>') && !hubPage.includes('fonts.googleapis'));
+  assert.throws(() => redirectPage({ to: 'https://a.b/c/', prefix: 'x"' }), /prefix/);
+  assert.match(killWorker('xnk-page-claudia~'), /k\.indexOf\("xnk-page-claudia~"\) === 0/);
 });
 
 test('new page: Scripts.html stores a #handoff only under the allowed keys, never over an existing login, and drops the fragment', () => {
