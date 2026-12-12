@@ -58,7 +58,8 @@ async function send(o) {
   const keys = deriveKeys(o.vapidSecret);
   const pub = String(o.hub.vapidPublic || '');
   if (pub !== keys.publicKey) throw new Error('Kunci publik di hub.json tidak cocok dengan HUB_VAPID_PRIVATE. Jalankan workflow Push XNK aksi "kunci".');
-  if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/.test(String(o.hub.pusatUrl || ''))) throw new Error('hub.json tanpa "pusatUrl" (link /exec XNK HQ).');
+  // T-3177: XNK HQ di Apps Script atau di mesin Supabase (…/xnk-engine/hq).
+  if (!/^(https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec|https:\/\/[a-z0-9]{20}\.supabase\.co\/functions\/v1\/xnk-engine\/hq)$/.test(String(o.hub.pusatUrl || ''))) throw new Error('hub.json tanpa "pusatUrl" (link /exec XNK HQ).');
   const targets = await pushSend.call(o.fetchImpl, o.hub.pusatUrl, 'pusatPushTargets', [o.pushSecret]);
   const list = Array.isArray(targets && targets.coaches) ? targets.coaches : [];
   const out = { coaches: {}, failed: 0 };

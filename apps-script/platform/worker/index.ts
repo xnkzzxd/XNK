@@ -29,6 +29,11 @@
 // production, T-3132); any other tenant must be copied in first. GET .../xnk-engine/_ping is the daily keep-awake.
 // Restore drill (T-3187): POST .../xnk-engine/_drill (cron secret, xnk-test only) restores a coach's nightly Drive copy
 // into tenant restore-test once a month, checks it, drops it and emails the owner (adapters/drill.js).
+// XNK HQ (T-3177, docs/platform/HQ.md): POST .../xnk-engine/hq is the owner's dashboard /adminxnk (same {fn, args}
+// contract as the old Apps Script HQ), data in the hq_* tables (adapters/hq.sql), code in out/worker-hq.js loaded on
+// the first HQ call. POST .../xnk-engine/hq/_import (cron secret) copies the old HQ through its pusatMoveExport (Vault
+// xnk_move_hq = {"exec", "secret"}); {"final": true} also marks the old HQ moved (then it only runs Drive backups).
+// The 5-minute _tick runs the HQ daily check (06:00 WIB) and the Push XNK kick once HQ has been copied in.
 // Usage watch (T-3134): every call is counted (adapters/usage.js); the cron tick checks the Free limits once a day and
 // emails the owner (Vault xnk_owner_email) at 70 % / 90 %, and sends failed requests grouped, at most every 30 minutes.
 import postgres from 'npm:postgres@3.4.5';
@@ -104,6 +109,70 @@ async function boot() {
   Object.assign(cold, { fetchMs: Math.round(t1 - t0), evalMs: Math.round(performance.now() - t1), at: new Date().toISOString() });
 }
 
+// ── XNK HQ (T-3177) ──
+let hq: W = null;
+async function hqGet() {
+  if (hq) return hq;
+  const js = await fetch(BASE + 'worker-hq.js').then((r) => { if (!r.ok) throw new Error('worker-hq.js ' + r.status); return r.text(); });
+  (0, eval)(js);
+  // deno-lint-ignore no-explicit-any
+  const X = (globalThis as any).XNK_WORKER_HQ;
+  const resendKey = Deno.env.get('RESEND_API_KEY') ?? '';
+  const mail = resendKey ? W.createResendMail({ key: resendKey, from: Deno.env.get('XNK_MAIL_FROM') ?? undefined }) : null;
+  hq = X.createHq({ sql, pure: X.pure(X.PUSAT), mail, ownerEmail: ownerMail });
+  return hq;
+}
+/** HQ copied in on this project? (the tables exist and hold a session key) */
+async function hqHere() {
+  try { return (await sql`select 1 from hq_settings where key = 'SESSION_SECRET'`).length > 0; } catch { return false; }
+}
+async function hqRoute(req: Request, sub: string) {
+  if (sub === '_import') return hqImportRoute(req);
+  if (req.method === 'GET') return new Response('XNK HQ', { headers: CORS });
+  if (req.method !== 'POST') return json({ ok: false, error: 'Permintaan tidak valid.' });
+  try {
+    const r = await (await hqGet()).handle(await req.text());
+    count(0);
+    return json(r);
+  } catch (e) {
+    console.error('xnk-hq', String((e as Error)?.message ?? e));
+    failed('hq', 'hq');
+    return json({ ok: false, error: 'Server sedang sibuk. Coba lagi sebentar.', auth: false });
+  }
+}
+async function hqImportRoute(req: Request) {
+  if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
+  let opts: { final?: boolean } = {};
+  try { opts = JSON.parse((await req.text()) || '{}'); } catch { opts = {}; }
+  try {
+    const cfg = (await vaultMany(['xnk_move_hq']))['xnk_move_hq'];
+    if (!cfg) return json({ ok: false, error: 'Belum ada xnk_move_hq di Vault.' });
+    const { exec, secret } = JSON.parse(cfg);
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/.test(String(exec)) || String(secret).length < 32) return json({ ok: false, error: 'Isi Vault tidak valid.' });
+    const pull = async (r: unknown) => {
+      const res = await fetch(exec, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ fn: 'pusatMoveExport', args: [secret, r] }) });
+      const out = await res.json();
+      if (!out || out.ok !== true) throw new Error('pusatMoveExport: ' + String(out && out.error || res.status));
+      return out.data;
+    };
+    const h = await hqGet();
+    // Copy first; only a copy that worked may mark the old HQ moved, and then it is copied once more (nothing changes
+    // there after the mark, the dashboard is refused). Way back: clear PUSAT_MOVED_TO in the old HQ.
+    let d = await pull({});
+    let counts = await h.importProps(Object.assign({}, d.props, { PUSAT_OLD_URL: exec }));
+    if (opts.final === true) {
+      const to = new URL(req.url).origin + '/functions/v1/xnk-engine/hq';
+      d = await pull({ final: true, to });
+      counts = await h.importProps(Object.assign({}, d.props, { PUSAT_OLD_URL: exec }));
+    }
+    console.log('xnk-hq-import', JSON.stringify(counts), d.moved);
+    return json({ ok: true, data: counts, moved: !!d.moved });
+  } catch (e) {
+    console.error('xnk-hq-import', String((e as Error)?.message ?? e));
+    return json({ ok: false, error: String((e as Error)?.message ?? e).slice(0, 200) });
+  }
+}
+
 async function ensureSeed(tenant: string) {
   if (seeded.has(tenant)) return;
   const st = await sql`select 1 from tenant_state where tenant_id = ${tenant}`;
@@ -174,6 +243,10 @@ async function tickAllRoute(req: Request) {
       const n = await purgeTrashDaily(new Date());
       if (n !== null) console.log('xnk-trash', JSON.stringify(n));
     } catch (e) { console.error('xnk-trash', String((e as Error)?.message ?? e)); }
+    if (await hqHere()) {   // T-3177: HQ daily check + push kick
+      try { const t = await (await hqGet()).tick(); if (Object.keys(t).length) console.log('xnk-hq-tick', JSON.stringify(t)); }
+      catch (e) { console.error('xnk-hq-tick', String((e as Error)?.message ?? e)); failed('hq-tick', 'hq'); }
+    }
     count(0);
     return json({ ok: true, data: r });
   } catch (e) {
@@ -447,6 +520,7 @@ Deno.serve(async (req) => {
   const i = parts.indexOf('xnk-engine');
   if (parts[i + 1] === '_tick') return tickAllRoute(req);
   if (parts[i + 1] === '_drill') return drillRoute(req);
+  if (parts[i + 1] === 'hq') return hqRoute(req, parts[i + 2] || '');   // T-3177: XNK HQ (not a coach)
   if (parts[i + 1] === '_ping') {   // keep-awake (T-3132): one tiny database read, so a Free project never pauses
     await sql`select 1`;
     count(0);
