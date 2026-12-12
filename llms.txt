@@ -1,0 +1,25 @@
+# XNK Coach
+
+> Aplikasi resmi XNK Coach untuk personal trainer di Indonesia. Kelola booking jadwal, program latihan, gizi, progres, dan pembayaran klien dalam satu aplikasi.
+
+XNK Coach dibuat oleh Yandura Jizdan di Purwokerto, Jawa Tengah. XNK Coach adalah aplikasi web untuk personal trainer di Indonesia dan klien mereka: jadwal dan booking sesi, program latihan dan pencatat latihan, gizi dan catatan makan, progres tubuh, laporan PDF, keuangan, serta pengingat. Klien memakai portal di ponsel; coach memakai panel di ponsel atau komputer. Bahasa: Indonesia.
+
+## Halaman utama
+
+- [XNK Coach](https://xnkcoach.id/): fitur, harga paket coach, demo, dan pendaftaran lewat WhatsApp
+
+## Coach di XNK
+
+- [Claudia](https://xnkcoach.id/claudia/): personal trainer — Serpong, Tangerang Selatan; paket, harga, jam kosong, daftar online
+- [Coach Vinna](https://xnkcoach.id/vinna/): personal trainer — Tanjung Pinang, Kepulauan Riau; paket, harga, jam kosong, daftar online
+- [Jizdan](https://xnkbooking.my.id/): personal trainer — Wellness Gym, Purwokerto; paket, harga, jam kosong, daftar online
+
+## Personal trainer per kota
+
+- [Personal Trainer Kepulauan Riau](https://xnkcoach.id/personal-trainer/kepulauan-riau/): Coach Vinna
+- [Personal Trainer Purwokerto](https://xnkcoach.id/personal-trainer/purwokerto/): Jizdan
+- [Personal Trainer Tangerang Selatan](https://xnkcoach.id/personal-trainer/tangerang-selatan/): Claudia
+
+## Opsional
+
+- [Sitemap](https://xnkcoach.id/sitemap.xml)

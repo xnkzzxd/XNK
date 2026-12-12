@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Syarat Layanan · XNK Coach</title>
+<meta name="description" content="Syarat Layanan XNK Coach untuk coach yang memakai aplikasi XNK Coach.">
+<link rel="canonical" href="https://xnkcoach.id/syarat/">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<style>
+/* T-3173: shared look of xnkcoach.id/daftar, /syarat, /privasi (inlined by build-xnkcoach.js). Same tokens, fonts and
+   buttons as the XNK Coach landing (xnk-library/hub-site/index.html). No pill-shaped buttons, no endless animation. */
+@font-face { font-family: "Inter Tight"; src: url("/fonts/inter-tight.woff2") format("woff2"); font-weight: 600 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 500 700; font-style: normal; font-display: swap; }
+:root {
+  color-scheme: light dark;
+  --bg:#fafaf9; --fg:#0b0b0b; --mut:#5f5f5b; --line:#e2e2de; --card:#fff; --soft:#f0f0ed;
+  --ink:#0b0b0b; --on-ink:#fff; --band:#0b0b0b; --on-band:#f5f5f3; --band-mut:#a3a39e; --band-line:#2e2e2c;
+  --red:#d91f26; --ok:#1d7a3a; --bad:#c5221f;
+  --display:"Inter Tight", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ease:cubic-bezier(.2,.75,.2,1);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#0b0b0b; --fg:#f5f5f3; --mut:#a3a39e; --line:#2a2a28; --card:#151514; --soft:#1d1d1c;
+    --ink:#f5f5f3; --on-ink:#0b0b0b; --band:#000; --band-line:#262624; --red:#ff4b52; --ok:#6fd08c; --bad:#ff8a80; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: hidden; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--display); letter-spacing: -.02em; }
+.wrap { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left)); }
+.mut { color: var(--mut); }
+.kicker { font-family: var(--mono); font-size: .76rem; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); margin: 0 0 .6rem; }
+svg.i { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* Top bar */
+.top { position: sticky; top: 0; z-index: 10; background: var(--band); color: var(--on-band); padding-top: env(safe-area-inset-top); }
+.top .wrap { display: flex; align-items: center; gap: 1rem; min-height: 3.75rem; }
+.brand { display: flex; align-items: center; gap: .6rem; font-family: var(--display); font-weight: 800; font-size: 1.15rem; text-decoration: none; }
+.brand img { width: 2.1rem; height: 2.1rem; border-radius: .6rem; }
+.top .links { margin-left: auto; display: flex; gap: .5rem; }
+
+/* Buttons (rounded rectangles, never pills) */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.9rem; padding: .6rem 1.25rem; border-radius: .85rem;
+  border: 1px solid var(--ink); background: var(--ink); color: var(--on-ink); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+  transition: transform .2s var(--ease), opacity .2s; }
+.btn.ghost { background: transparent; color: var(--fg); border-color: var(--line); }
+.top .btn.ghost { color: var(--on-band); border-color: var(--band-line); }
+.btn.big { min-height: 3.25rem; font-size: 1.02rem; }
+.btn.wide { width: 100%; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.link { background: none; border: 0; padding: .5rem 0; min-height: 2.75rem; font: inherit; font-weight: 650; color: var(--fg); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+@media (hover: hover) { .btn:not([disabled]):hover { transform: translateY(-1px); } }
+
+/* Footer */
+.foot { border-top: 1px solid var(--line); margin-top: 3rem; padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom)); font-size: .9rem; color: var(--mut); }
+.foot .wrap { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; }
+.foot a { color: var(--mut); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* Syarat / Privasi: readable text, contents list on the left from 900 px (sticky), above the text on phones. */
+.doc { display: grid; gap: 1.5rem; padding-top: 1.5rem; padding-bottom: 1rem; }
+@media (min-width: 900px) { .doc { grid-template-columns: 15rem minmax(0, 44rem); gap: 3.5rem; padding-top: 3rem; justify-content: center; } }
+.doc article { min-width: 0; }
+.doc h1 { font-size: clamp(2rem, 6vw, 3rem); font-weight: 800; line-height: 1.05; margin: 0 0 .5rem; }
+.doc h2 { font-size: 1.3rem; font-weight: 800; margin: 2.2rem 0 .6rem; scroll-margin-top: 4.5rem; }
+.doc .meta { color: var(--mut); font-size: .92rem; margin: 0 0 1rem; }
+.doc .lead { font-size: 1.08rem; }
+.doc p, .doc li { max-width: 44rem; }
+.doc ul { padding-left: 1.2rem; }
+.doc li { margin: .4rem 0; }
+.toc { font-size: .95rem; }
+.toc ol { margin: 0; padding-left: 1.3rem; display: grid; gap: .1rem; }
+.toc a { display: block; padding: .35rem 0; color: var(--mut); text-decoration: none; }
+.toc a:hover { color: var(--fg); text-decoration: underline; }
+@media (min-width: 900px) { .toc { position: sticky; top: 5rem; align-self: start; } }
+@media (max-width: 899px) { .toc { background: var(--card); border: 1px solid var(--line); border-radius: 1rem; padding: 1rem 1.1rem; }
+  .toc ol { grid-template-columns: 1fr; } .toc a { padding: .45rem 0; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/logo-64.png" alt="" width="64" height="64">XNK Coach</a>
+  <div class="links"><a class="btn ghost" href="/daftar/">Daftar</a></div>
+</div></header>
+
+<main class="wrap doc">
+  <nav class="toc" aria-label="Isi">
+    <p class="kicker">Isi</p>
+    <ol>
+      <li><a href="#s1">Tentang layanan</a></li>
+      <li><a href="#s2">Akun coach</a></li>
+      <li><a href="#s3">Penggunaan yang dilarang</a></li>
+      <li><a href="#s4">Data klien Anda</a></li>
+      <li><a href="#s5">Halaman publik dan isi</a></li>
+      <li><a href="#s6">Paket dan pembayaran</a></li>
+      <li><a href="#s7">Masa coba 14 hari</a></li>
+      <li><a href="#s8">Telat bayar dan turun paket</a></li>
+      <li><a href="#s9">Akun Free yang tidak dipakai</a></li>
+      <li><a href="#s10">Ketersediaan layanan</a></li>
+      <li><a href="#s11">Menutup akun</a></li>
+      <li><a href="#s12">Batas tanggung jawab</a></li>
+      <li><a href="#s13">Perubahan syarat</a></li>
+      <li><a href="#s14">Hukum dan kontak</a></li>
+    </ol>
+  </nav>
+  <article>
+    <p class="kicker">Syarat Layanan</p>
+    <h1>Syarat Layanan XNK Coach</h1>
+    <p class="meta">Versi 12 Desember 2026 (draf untuk disetujui pemilik). Berlaku untuk akun yang dibuat atau dipakai sejak tanggal itu.</p>
+    <p class="lead">Syarat ini mengatur pemakaian XNK Coach oleh coach (pelatih pribadi, studio, atau gym). Dengan membuat akun di xnkcoach.id/daftar, Anda menyetujui Syarat Layanan ini dan <a href="/privasi/">Kebijakan Privasi</a> kami.</p>
+
+    <h2 id="s1">1. Tentang layanan</h2>
+    <p>XNK Coach ("kami") menyediakan aplikasi untuk coach: panel coach, portal klien, halaman coach di xnkcoach.id, jadwal dan booking, catatan latihan, progres, pengingat, dan fitur lain sesuai paket. "Anda" adalah coach atau pemilik usaha yang membuat akun. "Klien" adalah orang yang Anda latih dan yang memakai portal klien.</p>
+
+    <h2 id="s2">2. Akun coach</h2>
+    <ul>
+      <li>Anda harus berusia minimal 18 tahun dan mengisi data yang benar: nama, nomor WhatsApp, dan email yang Anda pakai sendiri.</li>
+      <li>Satu email untuk satu akun. Studio yang punya beberapa coach memakai satu akun dengan login coach masing-masing.</li>
+      <li>Jaga kerahasiaan PIN panel. Semua yang dilakukan dengan PIN Anda kami anggap dilakukan oleh Anda. Bila PIN diketahui orang lain, segera ganti di panel.</li>
+      <li>Alamat halaman (xnkcoach.id/nama-anda) tidak boleh meniru nama orang, merek, atau usaha lain. Kami boleh meminta Anda menggantinya.</li>
+    </ul>
+
+    <h2 id="s3">3. Penggunaan yang dilarang</h2>
+    <p>Anda tidak boleh memakai XNK Coach untuk:</p>
+    <ul>
+      <li>hal yang melanggar hukum Indonesia, menipu, atau merugikan klien;</li>
+      <li>mengirim pesan massal yang tidak diminta, atau memasukkan data orang yang tidak setuju datanya disimpan;</li>
+      <li>membuat banyak akun untuk menghindari batas paket;</li>
+      <li>mencoba masuk ke akun lain, mengganggu server, atau membaca data yang bukan milik Anda;</li>
+      <li>menjual kembali atau menyalin aplikasi tanpa izin tertulis dari kami.</li>
+    </ul>
+
+    <h2 id="s4">4. Data klien Anda</h2>
+    <ul>
+      <li>Untuk data klien, <b>Anda adalah pengendali data pribadi</b> dan kami adalah <b>prosesor</b>, sesuai Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP). Kami memproses data klien hanya untuk menjalankan aplikasi untuk Anda.</li>
+      <li>Anda bertanggung jawab memiliki dasar yang sah untuk menyimpan data klien, termasuk <b>persetujuan tegas</b> untuk data kesehatan (misalnya formulir kesehatan, ukuran tubuh, dan foto progres), karena data kesehatan termasuk data pribadi yang bersifat spesifik.</li>
+      <li>Untuk klien di bawah 18 tahun, Anda wajib mendapatkan persetujuan orang tua atau wali.</li>
+      <li>Klien boleh meminta salinan, perbaikan, atau penghapusan datanya. Anda wajib menanggapinya sesuai <a href="/privasi/#hak">Kebijakan Privasi</a>.</li>
+      <li>Kami tidak menjual data Anda atau data klien, dan tidak memakainya untuk iklan.</li>
+    </ul>
+
+    <h2 id="s5">5. Halaman publik dan isi</h2>
+    <p>Nama, foto, bio, tempat, harga, jam kosong, dan ulasan yang Anda tampilkan di halaman coach bisa dilihat siapa saja. Anda bertanggung jawab atas kebenaran isi itu, termasuk klaim hasil latihan. Kami boleh menyembunyikan isi yang melanggar hukum, menyesatkan, atau melanggar Syarat ini.</p>
+
+    <h2 id="s6">6. Paket dan pembayaran</h2>
+    <ul>
+      <li>Paket yang tersedia (Free, Starter, Pro 30, Pro Unlimited, Studio), isi, dan harganya tercantum di <a href="/#harga">xnkcoach.id</a>. Harga dalam Rupiah.</li>
+      <li>Pembayaran lewat QRIS atau transfer bank dengan bukti bayar. Paket aktif sesudah pembayaran kami konfirmasi.</li>
+      <li>Paket bulanan dan tahunan dibayar di muka untuk masa paketnya. Pembayaran yang sudah dikonfirmasi tidak dikembalikan, kecuali kami yang menghentikan layanan sebelum masa paket selesai.</li>
+      <li>Perubahan harga kami umumkan paling lambat 30 hari sebelumnya, dan berlaku mulai tagihan berikutnya.</li>
+    </ul>
+
+    <h2 id="s7">7. Masa coba 14 hari</h2>
+    <ul>
+      <li>Akun baru mendapat <b>paket Pro gratis selama 14 hari</b> sejak akun dibuat. Tidak perlu kartu atau pembayaran.</li>
+      <li>Sesudah 14 hari, akun <b>pindah ke paket Free dengan sendirinya</b>, kecuali Anda sudah memilih dan membayar paket.</li>
+      <li>Di paket Free: maksimal 3 klien aktif dan 1 coach, fitur inti saja, pemberitahuan lewat notifikasi aplikasi (tanpa email). Fitur Pro disembunyikan, <b>datanya tetap tersimpan</b> dan muncul lagi saat Anda memilih paket berbayar.</li>
+      <li>Klien yang sudah ada tetap bisa memakai aplikasi. Klien baru di atas batas paket baru bisa ditambahkan sesudah Anda memilih paket yang cukup.</li>
+      <li>Masa coba diberikan sekali untuk setiap coach.</li>
+    </ul>
+
+    <h2 id="s8">8. Telat bayar dan turun paket</h2>
+    <p>Bila paket berbayar tidak diperpanjang, Anda mendapat masa tenggang 7 hari. Sesudah itu akun turun ke paket Free dengan aturan yang sama seperti pada bagian 7. Membayar kembali memulihkan semua fitur paket Anda.</p>
+
+    <h2 id="s9">9. Akun Free yang tidak dipakai</h2>
+    <p>Akun Free yang tidak dibuka 90 hari mendapat pengingat. Bila 30 hari sesudahnya masih tidak dibuka, akun menjadi baca saja dan halaman coach disembunyikan dari pencarian. Data tidak dihapus; masuk ke panel membuka akun kembali.</p>
+
+    <h2 id="s10">10. Ketersediaan layanan</h2>
+    <p>Kami berusaha agar XNK Coach selalu bisa dipakai, tetapi tidak menjamin layanan tanpa gangguan. Pemeliharaan, gangguan jaringan, atau gangguan penyedia layanan kami bisa membuat aplikasi tidak bisa dibuka sementara. Fitur bisa kami tambah, ubah, atau hentikan; perubahan besar yang mengurangi isi paket berbayar kami umumkan lebih dulu.</p>
+
+    <h2 id="s11">11. Menutup akun</h2>
+    <ul>
+      <li>Anda boleh menutup akun kapan saja. Sebelum itu, unduh data Anda lewat Pengaturan → Akun → Unduh data saya.</li>
+      <li>Data akun yang ditutup dihapus 30 hari sesudah penutupan. Dalam 30 hari itu akun masih bisa dibuka kembali.</li>
+      <li>Kami boleh menangguhkan atau menutup akun yang melanggar Syarat ini, sesudah memberi tahu Anda lewat email, kecuali pelanggarannya berat atau melanggar hukum.</li>
+    </ul>
+
+    <h2 id="s12">12. Batas tanggung jawab</h2>
+    <ul>
+      <li>XNK Coach adalah alat bantu. Program latihan, saran makan, dan angka di aplikasi bukan nasihat medis. Anda bertanggung jawab atas latihan dan saran yang Anda berikan kepada klien.</li>
+      <li>Sejauh diizinkan hukum, kami tidak bertanggung jawab atas kerugian tidak langsung, kehilangan pendapatan, atau kehilangan klien. Tanggung jawab kami paling banyak sebesar biaya paket yang Anda bayar dalam 3 bulan terakhir.</li>
+    </ul>
+
+    <h2 id="s13">13. Perubahan syarat</h2>
+    <p>Kami bisa memperbarui Syarat ini. Perubahan penting kami beritahukan lewat email atau panel coach paling lambat 14 hari sebelum berlaku. Bila Anda tetap memakai XNK Coach sesudah tanggal itu, Anda dianggap menyetujui versi baru.</p>
+
+    <h2 id="s14">14. Hukum dan kontak</h2>
+    <p>Syarat ini tunduk pada hukum Republik Indonesia. Bila ada perselisihan, kita selesaikan lebih dulu secara musyawarah.</p>
+    <p>Pertanyaan tentang Syarat ini: <a href="https://wa.me/6288221254305" rel="noopener">hubungi XNK Coach</a>.</p>
+  </article>
+</main>
+
+<footer class="foot"><div class="wrap"><span>© XNK Coach</span><a href="/syarat/">Syarat Layanan</a><a href="/privasi/">Kebijakan Privasi</a><a href="/daftar/">Daftar</a><a href="/">Beranda</a></div></footer>
+</body>
+</html>

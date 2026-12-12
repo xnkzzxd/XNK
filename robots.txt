@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /xnk/
+Disallow: /demo/
+
+Sitemap: https://xnkcoach.id/sitemap.xml

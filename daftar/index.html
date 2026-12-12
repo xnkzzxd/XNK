@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daftar sebagai coach · XNK Coach</title>
+<meta name="description" content="Buat akun XNK Coach dalam beberapa menit: halaman sendiri, jadwal, booking, dan progres klien. 14 hari Pro gratis, lalu paket Free.">
+<link rel="canonical" href="https://xnkcoach.id/daftar/">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="preload" href="/fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* T-3173: shared look of xnkcoach.id/daftar, /syarat, /privasi (inlined by build-xnkcoach.js). Same tokens, fonts and
+   buttons as the XNK Coach landing (xnk-library/hub-site/index.html). No pill-shaped buttons, no endless animation. */
+@font-face { font-family: "Inter Tight"; src: url("/fonts/inter-tight.woff2") format("woff2"); font-weight: 600 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 500 700; font-style: normal; font-display: swap; }
+:root {
+  color-scheme: light dark;
+  --bg:#fafaf9; --fg:#0b0b0b; --mut:#5f5f5b; --line:#e2e2de; --card:#fff; --soft:#f0f0ed;
+  --ink:#0b0b0b; --on-ink:#fff; --band:#0b0b0b; --on-band:#f5f5f3; --band-mut:#a3a39e; --band-line:#2e2e2c;
+  --red:#d91f26; --ok:#1d7a3a; --bad:#c5221f;
+  --display:"Inter Tight", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ease:cubic-bezier(.2,.75,.2,1);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#0b0b0b; --fg:#f5f5f3; --mut:#a3a39e; --line:#2a2a28; --card:#151514; --soft:#1d1d1c;
+    --ink:#f5f5f3; --on-ink:#0b0b0b; --band:#000; --band-line:#262624; --red:#ff4b52; --ok:#6fd08c; --bad:#ff8a80; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: hidden; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--display); letter-spacing: -.02em; }
+.wrap { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left)); }
+.mut { color: var(--mut); }
+.kicker { font-family: var(--mono); font-size: .76rem; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); margin: 0 0 .6rem; }
+svg.i { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* Top bar */
+.top { position: sticky; top: 0; z-index: 10; background: var(--band); color: var(--on-band); padding-top: env(safe-area-inset-top); }
+.top .wrap { display: flex; align-items: center; gap: 1rem; min-height: 3.75rem; }
+.brand { display: flex; align-items: center; gap: .6rem; font-family: var(--display); font-weight: 800; font-size: 1.15rem; text-decoration: none; }
+.brand img { width: 2.1rem; height: 2.1rem; border-radius: .6rem; }
+.top .links { margin-left: auto; display: flex; gap: .5rem; }
+
+/* Buttons (rounded rectangles, never pills) */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.9rem; padding: .6rem 1.25rem; border-radius: .85rem;
+  border: 1px solid var(--ink); background: var(--ink); color: var(--on-ink); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+  transition: transform .2s var(--ease), opacity .2s; }
+.btn.ghost { background: transparent; color: var(--fg); border-color: var(--line); }
+.top .btn.ghost { color: var(--on-band); border-color: var(--band-line); }
+.btn.big { min-height: 3.25rem; font-size: 1.02rem; }
+.btn.wide { width: 100%; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.link { background: none; border: 0; padding: .5rem 0; min-height: 2.75rem; font: inherit; font-weight: 650; color: var(--fg); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+@media (hover: hover) { .btn:not([disabled]):hover { transform: translateY(-1px); } }
+
+/* Footer */
+.foot { border-top: 1px solid var(--line); margin-top: 3rem; padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom)); font-size: .9rem; color: var(--mut); }
+.foot .wrap { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; }
+.foot a { color: var(--mut); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+body > main { flex: 1; width: 100%; }
+.foot { margin-top: 1.5rem; }
+/* Sign-up (T-3173). Phone: one column; from 900 px the short "what you get" column sits left of the form. */
+.page { display: grid; gap: 1.5rem; padding-top: 1.5rem; padding-bottom: 1rem; }
+@media (min-width: 900px) { .page { grid-template-columns: minmax(0, 1fr) minmax(0, 30rem); gap: 3rem; padding-top: 3rem; align-items: start; } }
+.intro h1 { font-size: clamp(2rem, 6vw, 3.2rem); font-weight: 800; line-height: 1.02; margin: 0 0 .8rem; }
+.intro p { margin: 0 0 1rem; max-width: 34rem; }
+.gets { list-style: none; padding: 0; margin: 1.2rem 0 0; display: grid; gap: .7rem; }
+.gets li { display: flex; gap: .7rem; align-items: flex-start; }
+.gets svg { margin-top: .2rem; }
+.gets svg { margin-top: .15rem; }
+@media (max-width: 899px) { .gets { display: none; } .intro h1 { font-size: 2rem; } .page { gap: 1rem; } }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 1.1rem; padding: 1.25rem; }
+@media (min-width: 900px) { .card { padding: 1.75rem; position: sticky; top: 5rem; } }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem; margin: 0 0 1rem; }
+.steps i { display: block; height: .3rem; border-radius: .2rem; background: var(--line); }
+.steps i.on { background: var(--fg); }
+.step h2 { font-size: 1.35rem; font-weight: 800; margin: 0 0 .1rem; line-height: 1.15; }
+.step > p.mut { margin: 0 0 .5rem; font-size: .95rem; }
+label { display: block; font-weight: 650; font-size: .92rem; margin: .8rem 0 .3rem; }
+label em { font-style: normal; font-weight: 400; color: var(--mut); }
+.row { display: flex; align-items: center; border: 1px solid var(--line); border-radius: .75rem; background: var(--bg); overflow: hidden; }
+.row:focus-within { border-color: var(--fg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--fg) 12%, transparent); }
+.row.bad { border-color: var(--bad); }
+.row span.pre { padding: 0 0 0 .8rem; color: var(--mut); white-space: nowrap; font-size: 1rem; }
+input { flex: 1; min-width: 0; width: 100%; border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 1rem; padding: .8rem; outline: 0; min-height: 2.9rem; }
+.row span.pre + input { padding-left: .05rem; }
+input.code { font-family: var(--mono); font-size: 1.6rem; letter-spacing: .4em; text-align: center; padding: .7rem .5rem; }
+.hint { font-size: .88rem; color: var(--mut); margin: .3rem 0 0; min-height: 1.3rem; display: flex; gap: .35rem; align-items: center; }
+.hint.ok { color: var(--ok); }
+.hint.bad { color: var(--bad); }
+.hint svg { width: 1rem; height: 1rem; }
+.two { display: grid; gap: 0 .8rem; }
+@media (min-width: 520px) { .two { grid-template-columns: 1fr 1fr; } }
+.agree { display: flex; gap: .7rem; align-items: flex-start; margin: 1.2rem 0 0; font-weight: 400; font-size: .95rem; cursor: pointer; }
+.agree input { flex: none; width: 1.35rem; height: 1.35rem; min-height: 0; margin: .1rem 0 0; padding: 0; accent-color: var(--fg); }
+.ts { margin: 1rem 0 0; min-height: 65px; }
+.err { margin: 1rem 0 0; padding: .7rem .9rem; border-radius: .75rem; background: color-mix(in srgb, var(--bad) 10%, transparent); color: var(--bad); font-size: .95rem; }
+.err:empty { display: none; }
+.acts { display: flex; gap: .6rem; margin-top: 1.3rem; align-items: center; }
+.acts .btn:last-child { flex: 1; }
+.note { font-size: .88rem; color: var(--mut); margin: .9rem 0 0; }
+.done-links { display: grid; gap: .6rem; margin: 1rem 0 0; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: .25rem .9rem; margin: 1rem 0 0; padding: .9rem 1rem; background: var(--soft); border-radius: .85rem; font-size: .95rem; }
+.kv dt { color: var(--mut); }
+.kv dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.copy { display: flex; gap: .5rem; align-items: stretch; }
+.copy .row { flex: 1; }
+.copy input { font-size: .95rem; }
+.copy .btn { flex: none; padding: .6rem .9rem; }
+[hidden] { display: none !important; }
+.closed { text-align: left; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+</svg>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/img/logo-64.png" alt="" width="64" height="64">XNK Coach</a>
+    <div class="links"><a class="btn ghost" href="/#masuk">Masuk</a></div>
+  </div>
+</header>
+
+<main class="wrap page">
+  <section class="intro">
+    <p class="kicker">Daftar coach</p>
+    <h1>Coba Pro gratis 14 hari.</h1>
+    <p>Tanpa kartu. Lalu otomatis <b>Free</b> (3 klien), data tetap.</p>
+    <ul class="gets">
+      <li><svg class="i"><use href="#i-check"/></svg><b>Klien booking sendiri</b></li>
+      <li><svg class="i"><use href="#i-check"/></svg><b>Catat latihan dan progres</b></li>
+      <li><svg class="i"><use href="#i-check"/></svg><b>Pengingat sesi otomatis</b></li>
+      <li><svg class="i"><use href="#i-check"/></svg><b>Di HP dan laptop</b></li>
+    </ul>
+  </section>
+
+  <section class="card" aria-live="polite">
+    <div class="steps" id="bar" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+    <form class="step" id="s1" novalidate>
+      <h2>Tentang Anda</h2>
+      <label for="f-name">Nama coach / usaha</label>
+      <div class="row"><input id="f-name" autocomplete="name" maxlength="60" placeholder="Contoh: Coach Budi" required></div>
+      <label for="f-wa">WhatsApp</label>
+      <div class="row"><input id="f-wa" type="tel" inputmode="tel" autocomplete="tel" placeholder="0812 3456 7890" required></div>
+      <label for="f-email">Email</label>
+      <div class="row"><input id="f-email" type="email" inputmode="email" autocomplete="email" placeholder="nama@email.com" required></div>
+      <p class="err" role="alert"></p>
+      <div class="acts"><button class="btn big" type="submit">Lanjut <svg class="i"><use href="#i-arrow"/></svg></button></div>
+    </form>
+
+    <form class="step" id="s2" novalidate hidden>
+      <h2>Halaman Anda</h2>
+      <label for="f-slug">Alamat</label>
+      <div class="row" id="slug-row"><span class="pre">xnkcoach.id/</span><input id="f-slug" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="nama-anda" required></div>
+      <p class="hint" id="slug-hint"></p>
+      <div class="two">
+        <div><label for="f-place">Tempat <em>(opsional)</em></label>
+          <div class="row"><input id="f-place" maxlength="60" placeholder="Nama gym"></div></div>
+        <div><label for="f-city">Kota</label>
+          <div class="row"><input id="f-city" maxlength="40" autocomplete="address-level2" placeholder="Purwokerto" required></div></div>
+      </div>
+      <p class="err" role="alert"></p>
+      <div class="acts"><button class="btn ghost big" type="button" data-back>Kembali</button><button class="btn big" type="submit">Lanjut <svg class="i"><use href="#i-arrow"/></svg></button></div>
+    </form>
+
+    <form class="step" id="s3" novalidate hidden>
+      <h2>PIN panel</h2>
+      <div class="two">
+        <div><label for="f-pin">PIN 6 angka</label>
+          <div class="row"><input id="f-pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="\d{6}" required></div></div>
+        <div><label for="f-pin2">Ulangi PIN</label>
+          <div class="row"><input id="f-pin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="\d{6}" required></div></div>
+      </div>
+      <label class="agree"><input id="f-agree" type="checkbox"><span>Saya setuju <a href="/syarat/" target="_blank" rel="noopener">Syarat</a> dan <a href="/privasi/" target="_blank" rel="noopener">Privasi</a>.</span></label>
+      <div class="ts" id="ts"></div>
+      <p class="err" role="alert"></p>
+      <div class="acts"><button class="btn ghost big" type="button" data-back>Kembali</button><button class="btn big" type="submit" id="send">Kirim kode</button></div>
+    </form>
+
+    <form class="step" id="s4" novalidate hidden>
+      <h2>Cek email</h2>
+      <p class="mut" id="sent-to">Kode dikirim.</p>
+      <label for="f-code" class="vh">Kode dari email</label>
+      <div class="row"><input id="f-code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" required></div>
+      <p class="hint">Atau buka link di email. Berlaku 30 menit.</p>
+      <p class="err" role="alert"></p>
+      <div class="acts"><button class="btn big wide" type="submit" id="make">Buat akun</button></div>
+      <p class="note"><button class="link" type="button" id="resend">Kirim ulang</button> · <button class="link" type="button" id="edit-mail">Ganti email</button></p>
+    </form>
+
+    <div class="step" id="s5" hidden>
+      <h2>Akun siap.</h2>
+      <dl class="kv">
+        <dt>Paket</dt><dd id="d-plan">Pro gratis 14 hari</dd>
+        <dt>Aplikasi</dt><dd id="d-page">app.xnkcoach.id/</dd>
+      </dl>
+      <div class="done-links">
+        <a class="btn big wide" id="d-panel" href="#">Buka panel <svg class="i"><use href="#i-arrow"/></svg></a>
+        <label for="d-klien" style="margin-bottom:0">Link klien</label>
+        <div class="copy"><div class="row"><input id="d-klien" readonly></div><button class="btn ghost" type="button" id="d-copy" aria-label="Salin link klien"><svg class="i"><use href="#i-copy"/></svg>Salin</button></div>
+      </div>
+    </div>
+
+    <div class="step closed" id="s0" hidden>
+      <h2>Pendaftaran belum dibuka.</h2>
+      <div class="acts"><a class="btn big" href="/#daftar">Ke halaman depan</a></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot"><div class="wrap"><span>© XNK Coach</span><a href="/syarat/">Syarat Layanan</a><a href="/privasi/">Kebijakan Privasi</a><a href="/">Beranda</a></div></footer>
+
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+<script>
+(function () {
+  'use strict';
+  var API = 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/_signup';          // POST {op, ...} to the engine (adapters/signup.js), text/plain: no preflight
+  var SITEKEY = '1x00000000000000000000AA';
+  var $ = function (id) { return document.getElementById(id); };
+  var form = {}, pend = null, tsId = null, tsToken = '', slugTimer = 0, slugSeq = 0, slugFree = false, slugEdited = false;
+
+  function call(body) {
+    return fetch(API, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .catch(function () { return { ok: false, error: 'Belum tersambung. Periksa internet lalu coba lagi.' }; });
+  }
+  function show(n) {
+    for (var i = 0; i <= 5; i++) $('s' + i).hidden = i !== n;
+    var bars = $('bar').children;
+    for (var j = 0; j < bars.length; j++) bars[j].className = j < n || n === 5 ? 'on' : '';
+    $('bar').hidden = n === 0;
+    if (n === 3) renderTs();
+    var first = $('s' + n).querySelector('input:not([readonly]):not([type=checkbox])');
+    if (first && matchMedia('(min-width: 900px)').matches) first.focus();
+    if (n > 1 && $('s' + n).getBoundingClientRect().top < 0) $('s' + n).scrollIntoView({ block: 'start' });
+  }
+  function errOf(n, msg) { $('s' + n).querySelector('.err').textContent = msg || ''; }
+  function busy(btn, on, label) {
+    if (!btn) return;
+    if (on) { btn.dataset.label = btn.innerHTML; btn.textContent = label || 'Sebentar…'; btn.disabled = true; }
+    else { if (btn.dataset.label) btn.innerHTML = btn.dataset.label; btn.disabled = false; }
+  }
+  function slugFrom(name) {
+    return String(name || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
+      .replace(/\bcoach\b/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30).replace(/-+$/, '');
+  }
+  function waOk(v) { var d = String(v).replace(/\D/g, ''); if (d[0] === '0') d = '62' + d.slice(1); else if (d[0] === '8') d = '62' + d; return /^62\d{8,13}$/.test(d); }
+
+  // Step 1
+  $('s1').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = $('f-name').value.trim(), wa = $('f-wa').value.trim(), email = $('f-email').value.trim();
+    if (name.length < 2) return errOf(1, 'Isi nama (minimal 2 huruf).');
+    if (!waOk(wa)) return errOf(1, 'Nomor WhatsApp tidak valid. Contoh: 0812 3456 7890.');
+    if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[a-zA-Z]{2,}$/.test(email)) return errOf(1, 'Alamat email tidak valid.');
+    errOf(1, '');
+    form.name = name; form.wa = wa; form.email = email;
+    if (!slugEdited) { $('f-slug').value = slugFrom(name); checkSlug(); }
+    show(2);
+  });
+
+  // Step 2: address checked while typing
+  function slugHint(cls, icon, text) {
+    var h = $('slug-hint');
+    h.className = 'hint' + (cls ? ' ' + cls : '');
+    h.innerHTML = (icon ? '<svg class="i" aria-hidden="true"><use href="#i-' + icon + '"/></svg>' : '') + '<span></span>';
+    h.lastChild.textContent = text;
+    $('slug-row').classList.toggle('bad', cls === 'bad');
+  }
+  function checkSlug() {
+    var s = $('f-slug').value;
+    slugFree = false;
+    clearTimeout(slugTimer);
+    if (!s) return slugHint('', '', '');
+    slugHint('', '', 'Memeriksa…');
+    var seq = ++slugSeq;
+    slugTimer = setTimeout(function () {
+      call({ op: 'check', slug: s }).then(function (r) {
+        if (seq !== slugSeq) return;
+        if (!r.ok) return slugHint('bad', 'x', r.error || 'Belum bisa memeriksa.');
+        slugFree = r.data.free;
+        slugHint(r.data.free ? 'ok' : 'bad', r.data.free ? 'check' : 'x', r.data.free ? 'Tersedia' : r.data.why);
+      });
+    }, 350);
+  }
+  $('f-slug').addEventListener('input', function () {
+    var v = this.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-{2,}/g, '-').replace(/^-/, '').slice(0, 30);
+    if (v !== this.value) this.value = v;
+    slugEdited = true;
+    checkSlug();
+  });
+  $('s2').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var slug = $('f-slug').value.replace(/-+$/, ''), city = $('f-city').value.trim();
+    if (!slugFree) return errOf(2, 'Pilih alamat yang tersedia dulu.');
+    if (!city) return errOf(2, 'Isi kota tempat Anda melatih.');
+    errOf(2, '');
+    form.slug = slug; form.place = $('f-place').value.trim(); form.city = city;
+    show(3);
+  });
+
+  // Step 3: PIN, consent, Turnstile, then the code is emailed
+  function renderTs() {
+    if (tsId !== null || !window.turnstile) { if (!window.turnstile) setTimeout(function () { if ($('s3').hidden === false) renderTs(); }, 400); return; }
+    tsId = window.turnstile.render('#ts', {
+      sitekey: SITEKEY, language: 'id', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+      callback: function (t) { tsToken = t; }, 'expired-callback': function () { tsToken = ''; }, 'error-callback': function () { tsToken = ''; },
+    });
+  }
+  function tsReset() { tsToken = ''; if (window.turnstile && tsId !== null) window.turnstile.reset(tsId); }
+  function pinWhy(p) {
+    if (!/^\d{6}$/.test(p)) return 'PIN harus 6 angka.';
+    if (/^(\d)\1{5}$/.test(p)) return 'PIN terlalu mudah ditebak (angka sama semua).';
+    if ('0123456789012'.indexOf(p) >= 0 || '9876543210987'.indexOf(p) >= 0) return 'PIN terlalu mudah ditebak (angka berurutan).';
+    return '';
+  }
+  ['f-pin', 'f-pin2'].forEach(function (id) { $(id).addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); }); });
+  $('s3').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var pin = $('f-pin').value, why = pinWhy(pin);
+    if (why) return errOf(3, why);
+    if (pin !== $('f-pin2').value) return errOf(3, 'Kedua PIN belum sama.');
+    if (!$('f-agree').checked) return errOf(3, 'Centang persetujuan dulu.');
+    if (!tsToken) return errOf(3, 'Tunggu pemeriksaan keamanan selesai.');
+    errOf(3, '');
+    var btn = $('send');
+    busy(btn, true, 'Mengirim kode…');
+    var body = Object.assign({}, form, { pin: pin, agree: true, turnstile: tsToken });
+    call({ op: 'start', form: body }).then(function (r) {
+      busy(btn, false);
+      tsReset();
+      if (!r.ok) return failTo(r, 3);
+      pend = r.data;
+      $('sent-to').textContent = 'Kode dikirim ke ' + r.data.email + '.';
+      $('f-pin').value = $('f-pin2').value = '';
+      startResendWait();
+      show(4);
+    });
+  });
+  function failTo(r, here) {
+    var go = { slug: 2, email: 1, pin: 3, expired: 1, bot: 3, closed: 0 }[r.code];
+    if (go === 0) return show(0);
+    if (go != null && go !== here) { show(go); errOf(go, r.error); if (go === 2) { slugFree = false; slugHint('bad', 'x', r.error); } }
+    else errOf(here, r.error || 'Gagal. Coba lagi.');
+  }
+
+  // Step 4: the code (or the email link, below)
+  $('f-code').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); if (this.value.length === 6) $('s4').requestSubmit(); });
+  $('s4').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var code = $('f-code').value;
+    if (!/^\d{6}$/.test(code)) return errOf(4, 'Isi 6 angka dari email.');
+    var btn = $('make');
+    busy(btn, true, 'Membuat akun…');
+    call({ op: 'verify', id: pend && pend.id, code: code }).then(function (r) {
+      busy(btn, false);
+      if (!r.ok) { $('f-code').value = ''; return failTo(r, 4); }
+      done(r.data);
+    });
+  });
+  var waitUntil = 0;
+  function startResendWait() {
+    waitUntil = Date.now() + 60000;
+    var b = $('resend');
+    (function tick() {
+      var s = Math.ceil((waitUntil - Date.now()) / 1000);
+      if ($('s4').hidden && s > 0) return setTimeout(tick, 1000);
+      b.disabled = s > 0;
+      b.textContent = s > 0 ? 'Kirim ulang (' + s + ')' : 'Kirim ulang';
+      if (s > 0) setTimeout(tick, 1000);
+    })();
+  }
+  $('resend').addEventListener('click', function () {
+    if (!pend) return;
+    call({ op: 'resend', id: pend.id }).then(function (r) {
+      if (!r.ok) return failTo(r, 4);
+      errOf(4, '');
+      $('sent-to').textContent = 'Kode baru dikirim ke ' + r.data.email + '.';
+      startResendWait();
+    });
+  });
+  $('edit-mail').addEventListener('click', function () { pend = null; show(1); $('f-email').focus(); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-back]'), function (b) {
+    b.addEventListener('click', function () { show(Number(b.closest('.step').id.slice(1)) - 1); });
+  });
+
+  function fmtDate(iso) {
+    var m = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], p = String(iso).split('-');
+    return p.length === 3 ? Number(p[2]) + ' ' + m[Number(p[1]) - 1] + ' ' + p[0] : iso;
+  }
+  function done(d) {
+    $('d-plan').textContent = 'Pro gratis s.d. ' + fmtDate(d.trialUntil) + ', lalu Free';
+    $('d-page').textContent = 'app.xnkcoach.id/' + d.slug;
+    $('d-panel').href = d.panel + '?baru';
+    $('d-klien').value = d.klien;
+    try { history.replaceState(null, '', '/daftar/'); } catch (e) { /* ignore */ }
+    show(5);
+  }
+  $('d-copy').addEventListener('click', function () {
+    var v = $('d-klien').value, b = this;
+    var ok = function () { b.lastChild.textContent = 'Tersalin'; setTimeout(function () { b.lastChild.textContent = 'Salin'; }, 1800); };
+    if (navigator.clipboard) navigator.clipboard.writeText(v).then(ok, function () { $('d-klien').select(); });
+    else { $('d-klien').select(); document.execCommand('copy'); ok(); }
+  });
+
+  // Opened from the email link: ?k=<id>.<key>
+  var k = (/[?&]k=([0-9a-f]{16}\.[0-9a-f]{32})/.exec(location.search) || [])[1];
+  if (k) {
+    show(4);
+    $('sent-to').textContent = 'Membuat akun Anda…';
+    $('s4').querySelector('.row').hidden = true;
+    call({ op: 'verify', k: k }).then(function (r) {
+      if (r.ok) return done(r.data);
+      $('s4').querySelector('.row').hidden = false;
+      $('sent-to').textContent = 'Link ini tidak bisa dipakai.';
+      failTo(r, 4);
+    });
+  } else {
+    show(1);
+  }
+})();
+</script>
+</body>
+</html>
