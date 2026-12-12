@@ -1,10 +1,23 @@
 # Phase V status (newest first)
 
+## 2026-12-10 · xnkcoach.id landing: no more old addresses
+
+- After the owner's move the landing on xnkcoach.id still sent people to xnk.web.id and xnk.my.id. `landingFiles(hub, {base, origin, dest, demo})` now takes the site's own address (canonical, share image, structured data, city pages, `llms.txt`, a sitemap of xnkcoach.id pages only), the coaches whose apps moved (`dest`, from `moved.json` plus hub coaches with `panelUrl`/`klienUrl`: Masuk, "Lanjutkan" and stored logins open them directly, so typing `xnk` or `jizdan` opens xnkcoach.id/xnk/) and the demo address. Masuk accepts a pasted `xnkcoach.id/…` or `xnk.web.id/…` link.
+- The demo is served at xnkcoach.id/demo/ (same page as xnk.my.id/demo/; robots hides it). Hub coaches (Claudia, Vinna) still open on xnk.web.id.
+- The hub build (xnk.web.id, no options) is byte for byte unchanged; the landing looks pixel for pixel the same (phone and desktop, light and dark).
+- Hub repo: the owner's `panelUrl`/`klienUrl` in hub.json now point at xnkcoach.id/xnk/ (were the old redirect pages).
+
 ## 2026-12-10 · Free plan and new prices (T-3172, T-3183)
 
 - Five tiers everywhere (`PLAN_TIERS`, `hub-harga.js`, `PUSAT_TIERS`, poster; tests compare them): Free 3 active clients (push only, no email), Starter Rp 99rb up to 10, Pro 30 Rp 249rb, Pro Unlimited Rp 399rb, Studio Rp 699rb for 5 coaches + Rp 99rb per extra coach. Yearly 10×, lifetime 36×. Live at once on xnk.web.id and XNK HQ (Zan).
 - Beli putus and Setup Standar are no longer sold (old buyers keep working), Custom stays. Thank-you months for past setup payers (Standar 2, Custom 6) through HQ **Bulan terima kasih setup**.
 - Unpaid after the 7-day grace → Free until paid (D93), no read-only by date. Today's `gratis` hub coaches stay unlimited (Komplimen). Old Libraries get the nearest old tier with Free / Pro 30 limits.
+
+## 2026-12-10 · app.xnkcoach.id (T-3171, Wave 8 step 1)
+
+- `tools/build-app.js` builds Worker `xnkcoach-app`: start page `/` in the coach panel login look (owner's rule). It opens the last coach, or the only login on the device, at once; with `?pilih` it shows "Sudah masuk di HP ini" (one tap per login), Coach / Klien, and a coach picker: up to 5 coaches listed, more = search-first (name, place, city; accents and dashes ignored, a pasted link works, Enter opens the first, best 5 shown) plus one city dropdown (no chip rows). `/<slug>/` panel and `/<slug>/klien/` portal on the engine (`<engine>/<slug>`), each with the hub's per-slug storage prefix and its own service-worker cache prefix. Coaches are listed in `app/coaches.json` (only `xnk` now; hub coaches join at their move with build `lib`). xnkcoach.yml deploys it after xnkcoach.id; `wrangler.jsonc` asks for the custom domain app.xnkcoach.id.
+- Invite link (owner's choice after comparing Trainerize, PT Distinction, TrueCoach, Glofox): `app.xnkcoach.id/?c=<slug>` opens that coach's client login at once (`&d=coach` = panel) and remembers it, so a coach shares one wa.me link and clients never search. An unknown `?c=` only fills the search; `?pilih` keeps the page.
+- Nothing changes for anyone yet: xnkcoach.id/xnk keeps working; its redirect to app.xnkcoach.id/xnk (D58) comes later, with login carry-over.
 
 ## 2026-12-10 · Hub coaches' Library build on the engine (T-3188)
 
