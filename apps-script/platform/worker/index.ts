@@ -272,7 +272,7 @@ async function purgeTrashDaily(now: Date) {
 
 async function importRoute(req: Request, tenant: string) {
   if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
-  let opts: { replace?: boolean; live?: boolean; restart?: boolean; site?: string } = {};
+  let opts: { replace?: boolean; live?: boolean; restart?: boolean; site?: string; owner?: string } = {};
   try { opts = JSON.parse((await req.text()) || '{}'); } catch { opts = {}; }
   return json(await runImport(tenant, opts));
 }
@@ -281,7 +281,7 @@ async function importRoute(req: Request, tenant: string) {
 // of its nightly Drive copies ('latest' or an id) instead of the live Sheet; opts.drill = no triggers are stored, so a
 // drill copy never runs reminders, and the answer adds the client count and which copy was read.
 // T-3140: opts.site = a hub coach's new address (app.xnkcoach.id/<slug>), stored as SITE_URL.
-async function runImport(tenant: string, opts: { replace?: boolean; live?: boolean; restart?: boolean; source?: string; backup?: string; drill?: boolean; site?: string; quiet?: boolean }): Promise<any> {
+async function runImport(tenant: string, opts: { replace?: boolean; live?: boolean; restart?: boolean; source?: string; backup?: string; drill?: boolean; site?: string; quiet?: boolean; owner?: string }): Promise<any> {
   try {
     const src = opts.source || tenant;
     // A coach with its own old project is read through its moveExport; a coach that lives only on the engine
@@ -321,7 +321,7 @@ async function runImport(tenant: string, opts: { replace?: boolean; live?: boole
       throw e;
     }
     // T-3140: a hub coach (HUB_SECRET) runs the Library build and keeps its own email address and new site address.
-    W.move.hubProps(data, { site: opts.drill === true ? '' : (opts.site || '') });
+    W.move.hubProps(data, { site: opts.drill === true ? '' : (opts.site || ''), owner: opts.drill === true ? '' : (opts.owner || '') });
     // T-3127: every copy starts as a rehearsal (no push, email only to the coach) until the cutover asks {"live": true}.
     if (opts.live !== true) data.props.XNK_REHEARSAL = 'true';
     else delete data.props.XNK_REHEARSAL;
@@ -455,7 +455,9 @@ async function cutoverRoute(req: Request, tenant: string) {
       if (isNaN(at.getTime())) return json({ ok: false, error: 'Waktu tidak valid.' });
       const site = String(body.site || '');
       if (site && !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[a-z0-9-]+)*\/?$/.test(site)) return json({ ok: false, error: 'Alamat baru coach tidak valid.' });
-      state = Object.assign(W.cutover.fresh(at.toISOString()), { to: String(body.to || ''), min: Number(body.min) || 30, site, dry: body.dry === true });
+      const owner = String(body.owner || '').trim();
+      if (owner && !/^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(owner)) return json({ ok: false, error: 'Email pemilik tidak valid.' });
+      state = Object.assign(W.cutover.fresh(at.toISOString()), { to: String(body.to || ''), min: Number(body.min) || 30, site, owner, dry: body.dry === true });
       if (!state.dry) await callOld(mv, 'setMovePause', { at: state.at, min: state.min, to: state.to, freeze: false });   // notice band, not frozen
       await save(state);
       return json({ ok: true, state });
@@ -471,7 +473,7 @@ async function cutoverRoute(req: Request, tenant: string) {
       now: () => Date.now(),
       until: Date.now() + 100000,
       pause: (on: boolean) => dry ? Promise.resolve(null) : callOld(mv, 'setMovePause', { at: state.at, min: state.min, to: state.to, freeze: on }),
-      importStep: () => runImport(tenant, dry ? { replace: true, quiet: true, site: state.site || '' } : { replace: true, live: true, site: state.site || '' }),
+      importStep: () => runImport(tenant, dry ? { replace: true, quiet: true, site: state.site || '', owner: state.owner || '' } : { replace: true, live: true, site: state.site || '', owner: state.owner || '' }),
       filesStep: () => runFiles(tenant),
       check: async () => {
         const n = await sql`select count(*)::int as n from sheet_rows where tenant_id = ${tenant} and sheet = 'MemberData'`;

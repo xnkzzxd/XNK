@@ -91,7 +91,8 @@ function hubProps(data, opts) {
   if (String(p.HUB_SECRET || '').length < 32) return [];
   const set = ['XNK_BUILD'];
   p.XNK_BUILD = 'lib';
-  const mail = String(data.owner || '').trim();
+  // data.owner comes from moveExport (XNK after PR 304); an older Library (lib-v97) sends none, so the move may name it.
+  const mail = String(data.owner || (opts && opts.owner) || '').trim();
   if (!p.XNK_OWNER_EMAIL && /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(mail)) { p.XNK_OWNER_EMAIL = mail; set.push('XNK_OWNER_EMAIL'); }
   const site = String((opts && opts.site) || '').replace(/\/+$/, '');
   if (site) {

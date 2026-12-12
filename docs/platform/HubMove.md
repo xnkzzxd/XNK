@@ -9,7 +9,7 @@ on real data **before** the move night.
 | Part | Owner (xnk) | Hub coach |
 | --- | --- | --- |
 | Server code on the engine | own build | Library build: the import sets `XNK_BUILD=lib` (coach has `HUB_SECRET`) |
-| Who emails go to | Vault `xnk_owner_email` | `XNK_OWNER_EMAIL` = the coach's Google account (from `moveExport`) |
+| Who emails go to | Vault `xnk_owner_email` | `XNK_OWNER_EMAIL` = the coach's Google account (from `moveExport`; lib-v97 sends none, so pass `"owner"` in the move; dry run 12 Dec found it empty) |
 | Portal link in texts / QR | fixed | `SITE_URL` = `https://app.xnkcoach.id/<slug>` (move option `site`) |
 | New pages | xnkcoach.id/xnk | `app.xnkcoach.id/<slug>/` (`app/coaches.json`, `build: "lib"`) |
 | Old address | moved.json | hub.json `"moved": {app, exec}`: redirect pages that carry this coach's login only (storage prefix `<slug>:`), remove only this coach's workers and caches |
@@ -30,7 +30,7 @@ on real data **before** the move night.
 
 ## Dry run (xnk-test, the coach keeps working, nothing is frozen)
 
-5. `select public.xnk_move_call('<slug>', '_cutover', '{"start": true, "dry": true, "at": "<now UTC>", "site": "https://app.xnkcoach.id/<slug>"}');`
+5. `select public.xnk_move_call('<slug>', '_cutover', '{"start": true, "dry": true, "at": "<now UTC>", "site": "https://app.xnkcoach.id/<slug>", "owner": "<coach Google account>"}');`
    then call `_cutover` again (by hand or `cron.schedule`) until `done`. Dry = no freeze, no notice band, the copy
    stays a rehearsal without triggers (no reminder or email to the coach), not live, no copy back, no redirect.
 6. Check the email / state: every sheet same, files copied, `getServerInfo` answers.
@@ -42,7 +42,7 @@ on real data **before** the move night.
 
 8. Add the coach to `app/coaches.json` (`build: "lib"`, brand and place from hub.json) and merge, so
    `app.xnkcoach.id/<slug>/` exists. It is not linked anywhere until the redirect.
-9. `select public.xnk_move_call('<slug>', '_cutover', '{"start": true, "at": "<UTC>", "min": 30, "to": "https://app.xnkcoach.id/<slug>/klien/", "site": "https://app.xnkcoach.id/<slug>"}');`
+9. `select public.xnk_move_call('<slug>', '_cutover', '{"start": true, "at": "<UTC>", "min": 30, "to": "https://app.xnkcoach.id/<slug>/klien/", "site": "https://app.xnkcoach.id/<slug>", "owner": "<coach Google account>"}');`
    (notice band on the old app from 2 days before) and `cron.schedule('xnk-cutover-<slug>', '* * * * *', …)`.
 10. The script: freeze (read-only) → live copy → files → check → live + copy back on → redirect. A failure before
     "live" unfreezes the old app; nothing is lost.

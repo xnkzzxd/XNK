@@ -382,6 +382,10 @@ test('T-3140: moveExport names the account the project runs as; hubProps sets th
   M.hubProps(kept, {});
   assert.equal(kept.props.XNK_OWNER_EMAIL, 'set@example.com', 'an address already set is kept');
   assert.equal(kept.props.SITE_URL, env.props.SITE_URL, 'no new address = SITE_URL as it was');
+  const old = await M.pull(call);
+  delete old.owner;   // lib-v97: moveExport names no account; the move names it
+  assert.deepEqual(M.hubProps(old, { owner: 'coach@example.com' }), ['XNK_BUILD', 'XNK_OWNER_EMAIL']);
+  assert.equal(old.props.XNK_OWNER_EMAIL, 'coach@example.com');
   const bad = await M.pull(call);
   assert.throws(() => M.hubProps(bad, { site: 'http://evil' }), /tidak valid/);
   // Loaded and verified like any copy.

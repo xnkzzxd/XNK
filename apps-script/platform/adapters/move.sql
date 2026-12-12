@@ -16,8 +16,8 @@ end $$;
 revoke execute on function public.xnk_move_call(text, text, jsonb) from public, anon, authenticated;
 
 -- Examples (replace claudia; times in UTC):
---   dry run now (xnk-test):   select public.xnk_move_call('claudia', '_cutover', '{"start": true, "dry": true, "at": "2026-12-13T05:00:00Z", "site": "https://app.xnkcoach.id/claudia"}');
---   move night (xnk-prod):    select public.xnk_move_call('claudia', '_cutover', '{"start": true, "at": "2026-12-20T16:00:00Z", "min": 30, "to": "https://app.xnkcoach.id/claudia/klien/", "site": "https://app.xnkcoach.id/claudia"}');
+--   dry run now (xnk-test):   select public.xnk_move_call('claudia', '_cutover', '{"start": true, "dry": true, "at": "2026-12-13T05:00:00Z", "site": "https://app.xnkcoach.id/claudia", "owner": "<coach Google account>"}');
+--   move night (xnk-prod):    select public.xnk_move_call('claudia', '_cutover', '{"start": true, "at": "2026-12-20T16:00:00Z", "min": 30, "to": "https://app.xnkcoach.id/claudia/klien/", "site": "https://app.xnkcoach.id/claudia", "owner": "<coach Google account>"}');
 --   run it every minute:      select cron.schedule('xnk-cutover-claudia', '* * * * *', $c$select public.xnk_move_call('claudia', '_cutover')$c$);
 --   where it stands:          select value::jsonb -> 'step', value::jsonb -> 'done', value::jsonb -> 'error' from public.props where tenant_id = 'claudia' and key = 'XNK_CUTOVER';
 --   stop the job when done:   select cron.unschedule('xnk-cutover-claudia');
