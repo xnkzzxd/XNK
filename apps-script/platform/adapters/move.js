@@ -201,4 +201,27 @@ async function copyFiles(call, files, tenant, opts) {
   return res;
 }
 
-module.exports = { TRIGGER_SPECS, triggersFor, checksum, pull, stagedCall, load, verify, exportPage, PUSHBACK_SKIP, copyFiles };
+/**
+ * Nightly backup of a coach that lives only on the engine (signed up on xnkcoach.id, no Apps Script copy). XNK HQ's
+ * Google helper (xnk-pusat/src/Pusat.gs, runPusatNight) asks for it once a night and keeps it in the owner's Drive
+ * (XNK Backup/<coach>/Malam, 8 kept). Unlike exportPage nothing is left out: every sheet (copies of other spreadsheets
+ * too), every property and the trigger names, rows in the stored form (dates as {$d}), so a restore through _import
+ * gives back exactly this store. counts/sums let the helper and a restore check the copy.
+ */
+function backupDump(snap, tenant, now) {
+  const sheets = {}, counts = {}, sums = {};
+  const all = snap.sheets || {};
+  const order = (snap.order && snap.order.length ? snap.order : Object.keys(all)).filter(n => all[n]);
+  order.forEach(n => {
+    sheets[n] = all[n].map(r => G.encodeRow(G.trimRow(r || [])));
+    counts[n] = all[n].length;
+    sums[n] = checksum(all[n]);
+  });
+  const props = {};
+  Object.keys(snap.props || {}).sort().forEach(k => { props[k] = String(snap.props[k]); });
+  const triggers = Array.from(new Set((snap.triggers || []).map(t => String(t && t.h || '')).filter(Boolean)));
+  const rows = Object.values(counts).reduce((a, b) => a + b, 0);
+  return { v: 1, coach: String(tenant || ''), at: new Date(now == null ? Date.now() : now).toISOString(), order, sheets, props, triggers, counts, sums, rows };
+}
+
+module.exports = { TRIGGER_SPECS, triggersFor, checksum, pull, stagedCall, load, verify, exportPage, PUSHBACK_SKIP, copyFiles, backupDump };

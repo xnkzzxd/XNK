@@ -143,6 +143,15 @@ if (process.env.XNK_PG_URL) {
     assert.equal(mails.length, 1);
     assert.match(mails[0].text, /tick-stopped/);
     assert.match(mails[0].text, /hx1: pengingat terakhir 2026-12-10 12:40 WIB, email hari ini 0, salinan ke Sheet 2026-12-11 02:00 WIB/);
+    assert.ok(!/Cadangan malam coach baru/.test(mails[0].text), 'no signed-up coaches yet: no line');
+    // Signed-up coaches' nightly backups (adapters/night.js): one fresh, one stale.
+    await sql`delete from usage_state where key like 'backup:%'`;
+    await U.backupSeen(sql, 'baru1', new Date('2026-12-11T19:30:00Z'));
+    await U.backupSeen(sql, 'baru2', new Date('2026-12-09T19:30:00Z'));
+    await sql`delete from usage_state where key = 'health'`;
+    await h(new Date('2026-12-12T00:05:00Z'));
+    assert.match(mails[1].text, /Cadangan malam coach baru: 1 dari 2 coach diambil dalam 26 jam \(! tertua 2026-12-10 02:30 WIB\)\./);
+    await sql`delete from usage_state where key like 'backup:%'`;
     await sql`delete from props where tenant_id = 'hx1'`;
     await sql`delete from tenant_state where tenant_id = 'hx1'`;
   });

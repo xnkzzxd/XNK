@@ -94,6 +94,8 @@ function healthMail(x) {
     'Per coach:',
     ...(x.coaches || []).map(c => '  ' + c.tenant + ': pengingat terakhir ' + wibTime(c.reminder) + ', email hari ini ' +
       (c.mails || 0) + ', salinan ke Sheet ' + wibTime(c.copy)),
+    ...(x.backups && x.backups.n ? ['', 'Cadangan malam coach baru: ' + x.backups.fresh + ' dari ' + x.backups.n + ' coach diambil dalam 26 jam' +
+      (x.backups.fresh < x.backups.n ? ' (! tertua ' + wibTime(x.backups.oldest) + ')' : '') + '.'] : []),
     '',
     'Email ini harian selama 14 hari setelah pindah, lalu tiap Senin.',
   ];
@@ -219,8 +221,12 @@ async function health(sql, o) {
     const copy = (await getState(sql, 'export:' + t)) || {};
     coaches.push({ tenant: t, reminder: Number(r.rmd) || 0, mails: sent.day === w.day ? Number(sent.n) || 0 : 0, copy: Number(copy.at) || 0 });
   }
+  // Signed-up coaches' nightly backups (the helper's pulls): how many in the last 26 hours, and the oldest one.
+  const bk = await sql`select value from usage_state where key like 'backup:%'`;
+  const bkAt = bk.map(r => Number((r.value || {}).at) || 0);
+  const backups = { n: bkAt.length, fresh: bkAt.filter(t => now.getTime() - t < 26 * 3600 * 1000).length, oldest: bkAt.length ? Math.min.apply(null, bkAt) : 0 };
   const x = {
-    day: w.day, yesterday, calls: u.length ? Number(u[0].calls) : 0, bytes: u.length ? Number(u[0].bytes) : 0,
+    day: w.day, yesterday, backups, calls: u.length ? Number(u[0].calls) : 0, bytes: u.length ? Number(u[0].bytes) : 0,
     errors: er.map(r => ({ where: String(r.where_), tenant: String(r.tenant), n: Number(r.n) })),
     items: levels(m.nums, o.limits), coaches,
   };
@@ -240,9 +246,14 @@ async function tickEnd(sql, now) {
   await setState(sql, 'tick', { start: st.start || 0, end: (now || new Date()).getTime() });
 }
 
+/** The helper took a signed-up coach's nightly backup (backupRoute, adapters/night.js): remember when. */
+async function backupSeen(sql, tenant, now) {
+  await setState(sql, 'backup:' + String(tenant).slice(0, 40), { at: (now || new Date()).getTime() });
+}
+
 /** The nightly copy back to the coach's Sheet asked for data (exportRoute): remember when. */
 async function exportSeen(sql, tenant, now) {
   await setState(sql, 'export:' + String(tenant).slice(0, 40), { at: (now || new Date()).getTime() });
 }
 
-module.exports = { getState, setState, HEALTH_HOUR, HEALTH_DAILY_DAYS, healthDue, healthMail, health, tickStart, tickEnd, exportSeen, LIMITS, LEVELS, WATCH_HOUR, ERROR_GAP_MS, wib, levels, toAlert, usageMail, errorMail, record, recordError, measure, watch };
+module.exports = { getState, setState, HEALTH_HOUR, HEALTH_DAILY_DAYS, healthDue, healthMail, health, tickStart, tickEnd, exportSeen, backupSeen, LIMITS, LEVELS, WATCH_HOUR, ERROR_GAP_MS, wib, levels, toAlert, usageMail, errorMail, record, recordError, measure, watch };

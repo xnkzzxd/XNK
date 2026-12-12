@@ -51,7 +51,7 @@ function hubUrl_() { return prop_('HUB_URL', 'https://xnk.web.id').replace(/\/+$
 // ── Pintu JSON untuk /adminxnk dan wizard coach ──────────────────────────────────────────────────────────────
 
 var PUSAT_API = { pusatPlanSave: pusatPlanSave, pusatLogin: pusatLogin, pusatOverview: pusatOverview, pusatCheck: pusatCheck, pusatAction: pusatAction, pusatRegister: pusatRegister, pusatPushTargets: pusatPushTargets, pusatRename: pusatRename, pusatSubSave: pusatSubSave, pusatSubPay: pusatSubPay, pusatThanks: pusatThanks, pusatPayEdit: pusatPayEdit, pusatPayDelete: pusatPayDelete, pusatSetPlace: pusatSetPlace, pusatLeave: pusatLeave,
-  pusatMoveExport: pusatMoveExport, pusatOld: pusatOld };   // T-3177
+  pusatMoveExport: pusatMoveExport, pusatOld: pusatOld, pusatNight: pusatNight };   // T-3177; pusatNight = cadangan malam coach baru
 
 function doPost(e) {
   var out;
@@ -61,7 +61,7 @@ function doPost(e) {
     var req = JSON.parse(raw);
     if (typeof req.fn !== 'string' || !Object.prototype.hasOwnProperty.call(PUSAT_API, req.fn)) throw new Error('Permintaan tidak valid.');
     // T-3177: setelah pindah, proyek ini hanya menjawab XNK HQ baru (pembantu Google dan salinan).
-    if (movedAway_() && req.fn !== 'pusatOld' && req.fn !== 'pusatMoveExport') throw new Error(movedNote_());
+    if (movedAway_() && req.fn !== 'pusatOld' && req.fn !== 'pusatMoveExport' && req.fn !== 'pusatNight') throw new Error(movedNote_());
     out = { ok: true, data: PUSAT_API[req.fn].apply(null, Array.isArray(req.args) ? req.args : []) };
   } catch (err) {
     var msg = String(err && err.message ? err.message : err);
@@ -1844,7 +1844,7 @@ function brandSync_(slug) {
 // {final: true, to} menandai proyek ini sudah pindah (PUSAT_MOVED_TO): tombol dasbor, cek harian dan pembangun push
 // berhenti di sini, backup tetap berjalan. Kembali: hapus PUSAT_MOVED_TO dan pasang lagi pusatUrl lama di hub.json.
 
-var PUSAT_MOVE_SKIP = /^(MOVE_SECRET$|SESSION_SECRET$|BK_|BKST_|BKNOW_|PUSAT_MOVED_TO$)/;
+var PUSAT_MOVE_SKIP = /^(MOVE_SECRET$|SESSION_SECRET$|BK_|BKST_|BKNOW_|PUSAT_MOVED_TO$|NIGHT_|NT_)/;   // NIGHT_/NT_: cadangan malam tetap di sini
 
 /** Sudah pindah ke XNK HQ baru (hanya pembantu Google)? */
 function movedAway_() { return !!prop_('PUSAT_MOVED_TO'); }
@@ -1935,3 +1935,239 @@ function pusatOld(pushSecret, op, slug, data) {
   if (op === 'leave-done') { var od = outState_(slug); if (od && !od.done) { od.done = todayWib_(); outSave_(slug, od); } return { ok: true }; }
   throw new Error('Permintaan tidak valid.');
 }
+
+// ── Cadangan malam coach yang hanya ada di mesin baru (Fase V) ─────────────────────────────────────────────────────────
+// Coach yang mendaftar di xnkcoach.id tidak punya proyek Apps Script, jadi tidak punya runPushBack / salinan Malam
+// sendiri, dan Supabase Free tidak punya cadangan. Proyek ini (pembantu Google, juga setelah HQ pindah) menarik mereka
+// tiap malam 01:00–05:59 WIB dari mesin baru (apps-script/platform/adapters/night.js):
+//   POST <NIGHT_URL>/_backup {secret}          → daftar coach
+//   POST <NIGHT_URL>/<coach>/_backup {secret}  → seluruh data coach (gzip JSON: sheet, Script Properties, trigger)
+// dan menyimpannya utuh di Drive pemilik: XNK Backup/<coach>/Malam/<coach> <tanggal>.json.gz, 8 terakhir (D47).
+// Belum lengkap sampai 06:00 WIB = satu email ke pemilik hari itu (hanya nama coach, D48).
+// Memulihkan dan latihan pulihkan bulanan membaca salinan itu lewat pusatNight (bentuk jawaban = moveExport), jadi
+// _import mesin baru memakainya tanpa langkah tambahan (docs/platform/Restore.md).
+// Rahasia: NIGHT_SECRET (dibuat setupNight; disalin pemilik ke Supabase Vault xnk_backup di xnk-prod dan xnk-test).
+var NIGHT_HOURS = [1, 2, 3, 4, 5];               // jam WIB; trigger tiap jam
+var NIGHT_ALERT_HOUR = 6;
+var NIGHT_KEEP = 8;
+var NIGHT_BUDGET_MS = 4 * 60 * 1000;             // batas Apps Script 6 menit
+var NIGHT_MAX_BYTES = 45 * 1000 * 1000;          // gzip; batas UrlFetch 50 MB
+var NIGHT_PAGE_ROWS = 2000, NIGHT_PAGE_BYTES = 4000000;
+var NIGHT_URL_RE = /^https:\/\/[a-z0-9]{20}\.supabase\.co\/functions\/v1\/xnk-engine$/;
+var MIME_GZ = 'application/gzip';
+
+/**
+ * Pemilik, di editor: setupNight('https://<ref>.supabase.co/functions/v1/xnk-engine') menyalakan cadangan malam
+ * (trigger runPusatNight tiap jam) dan menulis sekali di log isi Vault xnk_backup. setupNight('') mematikan (salinan
+ * yang ada tetap). Rahasia dibuat sekali; setupNight(url, true) membuat yang baru (Vault harus diganti juga).
+ */
+function setupNight(url, rotate) {
+  var u = String(url || '').trim().replace(/\/+$/, '');
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'runPusatNight') ScriptApp.deleteTrigger(t); });
+  if (!u) { props_().deleteProperty('NIGHT_URL'); return 'Cadangan malam coach baru dimatikan.'; }
+  if (!NIGHT_URL_RE.test(u)) throw new Error('Alamat mesin baru tidak valid.');
+  if (rotate === true || prop_('NIGHT_SECRET').length < 32) props_().setProperty('NIGHT_SECRET', Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''));
+  props_().setProperty('NIGHT_URL', u);
+  ScriptApp.newTrigger('runPusatNight').timeBased().everyHours(1).create();
+  var exec = '';
+  try { exec = ScriptApp.getService().getUrl(); } catch (e) { exec = ''; }
+  Logger.log('Supabase Vault xnk_backup (xnk-prod dan xnk-test, jangan dibagikan): ' + JSON.stringify({ exec: exec || '<link /exec XNK HQ>', secret: prop_('NIGHT_SECRET') }));
+  return 'Cadangan malam coach baru menyala: tiap malam 01:00–05:59 WIB. Isi Vault xnk_backup ada di log eksekusi.';
+}
+
+/** Tanggal dan jam WIB. */
+function nightWib_(ms) { var d = new Date(ms + 7 * 3600 * 1000); return { day: d.toISOString().slice(0, 10), hour: d.getUTCHours() }; }
+
+/** POST ke mesin baru dengan NIGHT_SECRET. */
+function nightAsk_(path) {
+  return fetch_(prop_('NIGHT_URL') + path, { method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify({ secret: prop_('NIGHT_SECRET') }) });
+}
+
+/** Galat dari jawaban JSON mesin baru (atau kode HTTP). */
+function nightErr_(res) {
+  var j = null;
+  try { j = JSON.parse(res.getContentText()); } catch (e) { j = null; }
+  return new Error('Mesin baru: ' + (j && j.error ? j.error : 'HTTP ' + res.getResponseCode()));
+}
+
+/** Folder XNK Backup/<slug>/Malam (ID di BK_DIRS["<slug>/Malam"]); make=false: '' bila belum ada. */
+function nightDir_(slug, make) {
+  var dirs = json_('BK_DIRS', {}) || {}, key = slug + '/Malam', id = dirs[key];
+  if (id) {
+    try { var f = drive_('get', '/' + encodeURIComponent(id) + '?fields=id,trashed', null, 'memeriksa folder Malam'); if (f && !f.trashed) return id; }
+    catch (e) { if (!driveNotMine_(e)) throw e; }
+  }
+  if (!make) return '';
+  var parent = bkDir_(slug);
+  dirs = json_('BK_DIRS', {}) || {};
+  dirs[key] = driveMkdir_('Malam', parent);
+  props_().setProperty('BK_DIRS', JSON.stringify(dirs));
+  return dirs[key];
+}
+
+/** Salinan .json.gz di folder Malam, terbaru dulu: [{id, name, createdTime}]. */
+function nightFiles_(dir) {
+  var q = "'" + dir + "' in parents and trashed=false and mimeType='" + MIME_GZ + "'";
+  var r = drive_('get', '?q=' + encodeURIComponent(q) + '&orderBy=' + encodeURIComponent('createdTime desc') + '&pageSize=100&fields=' + encodeURIComponent('files(id,name,createdTime)'), null, 'membaca folder Malam');
+  return ((r && r.files) || []).slice().sort(function (a, b) { return String(b.createdTime).localeCompare(String(a.createdTime)); });
+}
+
+/** Buka gzip dan periksa isinya: versi, nama coach, jumlah baris per sheet. Melempar bila rusak. */
+function nightParse_(bytes, slug) {
+  var text = Utilities.ungzip(Utilities.newBlob(bytes, 'application/x-gzip')).getDataAsString('UTF-8');
+  var d = JSON.parse(text);
+  if (!d || d.v !== 1 || d.coach !== slug || !Array.isArray(d.order) || !d.sheets || !d.counts) throw new Error('Isi cadangan tidak dikenal.');
+  var rows = 0;
+  d.order.forEach(function (n) {
+    if (!Array.isArray(d.sheets[n]) || d.sheets[n].length !== Number(d.counts[n])) throw new Error('Jumlah baris tidak cocok: ' + n);
+    rows += d.sheets[n].length;
+  });
+  if (rows !== Number(d.rows)) throw new Error('Jumlah baris tidak cocok.');
+  return d;
+}
+
+/** Satu coach: tarik, periksa, unggah ke Malam, pangkas ke NIGHT_KEEP. Hasil {id, size, rows, sheets, pruned}. */
+function nightOne_(slug, day) {
+  var res = nightAsk_('/' + slug + '/_backup');
+  if (res.getResponseCode() !== 200 || !/gzip/.test(String((res.getHeaders() || {})['Content-Type'] || (res.getHeaders() || {})['content-type'] || ''))) throw nightErr_(res);
+  var bytes = res.getContent();
+  if (bytes.length > NIGHT_MAX_BYTES) throw new Error('Cadangan terlalu besar (' + Math.round(bytes.length / 1e6) + ' MB).');
+  var d = nightParse_(bytes, slug);
+  var dir = nightDir_(slug, true);
+  var auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  var b = 'xnk' + Utilities.getUuid().replace(/-/g, '');
+  var head = Utilities.newBlob('--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name: slug + ' ' + day + '.json.gz', parents: [dir], mimeType: MIME_GZ }) + '\r\n--' + b + '\r\nContent-Type: ' + MIME_GZ + '\r\n\r\n').getBytes();
+  var tail = Utilities.newBlob('\r\n--' + b + '--').getBytes();
+  var up = fetch_(DRIVE_UPLOAD + '?uploadType=multipart&fields=id', { method: 'post', contentType: 'multipart/related; boundary=' + b, payload: head.concat(bytes).concat(tail), muteHttpExceptions: true, headers: auth });
+  if (up.getResponseCode() < 200 || up.getResponseCode() >= 300) throw driveErr_(up.getResponseCode(), up.getContentText(), 'menyimpan cadangan malam');
+  var id = JSON.parse(up.getContentText()).id;
+  var pruned = 0;
+  try { nightFiles_(dir).slice(NIGHT_KEEP).forEach(function (f) { driveDelete_(f.id); pruned++; }); } catch (e) { /* dicoba lagi besok */ }
+  return { id: id, size: bytes.length, rows: d.rows, sheets: d.order.length, pruned: pruned };
+}
+
+/**
+ * Trigger tiap jam. Di jam NIGHT_HOURS: daftar coach diambil sekali per malam (NT_RUN), lalu tiap coach yang belum
+ * selesai malam ini disalin, maks NIGHT_BUDGET_MS per jalan; gagal = dicoba lagi jam berikutnya. Jam NIGHT_ALERT_HOUR:
+ * email pemilik bila ada yang belum. Status per coach di NT_<slug> {day, ok, at, okAt, id, size, rows, error}.
+ */
+function runPusatNight() {
+  if (!prop_('NIGHT_URL') || prop_('NIGHT_SECRET').length < 32) return { skipped: 'mati' };
+  var t0 = Date.now(), w = nightWib_(t0);
+  var st = json_('NT_RUN', null) || {};
+  if (NIGHT_HOURS.indexOf(w.hour) < 0) {
+    if (w.hour === NIGHT_ALERT_HOUR) return nightLate_(w.day, st);
+    return { skipped: 'jam' };
+  }
+  var lock = LockService.getScriptLock();
+  if (lock.tryLock && !lock.tryLock(10000)) return { skipped: 'sibuk' };
+  try {
+    if (st.day !== w.day) st = { day: w.day, list: null, done: [], fail: {} };
+    if (!st.list) {
+      var res = nightAsk_('/_backup'), j = null;
+      try { j = JSON.parse(res.getContentText()); } catch (e) { j = null; }
+      if (!j || j.ok !== true || !Array.isArray(j.coaches)) { st.listError = (j && j.error) || 'HTTP ' + res.getResponseCode(); props_().setProperty('NT_RUN', JSON.stringify(st)); return { error: st.listError }; }
+      st.list = j.coaches.filter(function (s) { return PUSAT_SLUG_RE.test(String(s)); }).map(String);
+      delete st.listError;
+      props_().setProperty('NT_RUN', JSON.stringify(st));
+    }
+    var did = 0, left = 0;
+    st.list.forEach(function (slug) {
+      if (st.done.indexOf(slug) >= 0) return;
+      if (Date.now() - t0 > NIGHT_BUDGET_MS) { left++; return; }
+      var prev = json_('NT_' + slug, null) || {}, at = new Date().toISOString();
+      try {
+        var r = nightOne_(slug, w.day);
+        props_().setProperty('NT_' + slug, JSON.stringify({ day: w.day, ok: true, at: at, okAt: at, id: r.id, size: r.size, rows: r.rows, error: '' }));
+        st.done.push(slug);
+        delete st.fail[slug];
+        did++;
+      } catch (e) {
+        var msg = String(e && e.message ? e.message : e).slice(0, 160);
+        props_().setProperty('NT_' + slug, JSON.stringify({ day: w.day, ok: false, at: at, okAt: prev.okAt || '', id: prev.id || '', size: prev.size || 0, rows: prev.rows || 0, error: msg }));
+        st.fail[slug] = msg;
+        left++;
+      }
+      props_().setProperty('NT_RUN', JSON.stringify(st));
+    });
+    return { done: did, left: left, total: st.list.length };
+  } finally { if (lock.releaseLock) lock.releaseLock(); }
+}
+
+/** 06:00 WIB: daftar tidak terambil atau ada coach tanpa salinan malam ini = satu email ke pemilik hari itu. */
+function nightLate_(day, st) {
+  if (prop_('NT_LATE') === day) return { skipped: 'sudah' };
+  var probs = [];
+  if (st.day !== day) probs.push('Cadangan malam tidak berjalan sama sekali (trigger runPusatNight mati?).');
+  else if (!st.list) probs.push('Daftar coach tidak bisa diambil dari mesin baru: ' + (st.listError || '-') + '.');
+  else st.list.forEach(function (s) { if (st.done.indexOf(s) < 0) probs.push('• ' + s + ': ' + ((st.fail || {})[s] || 'belum sempat') + '.'); });
+  props_().setProperty('NT_LATE', day);
+  if (!probs.length) return { ok: true };
+  var to = prop_('PUSAT_EMAIL') || Session.getEffectiveUser().getEmail();
+  MailApp.sendEmail(to, 'XNK: cadangan malam ' + day + ' belum lengkap', probs.join('\n') +
+    '\n\nCoach lain sudah tersalin. Salinan ada di Drive XNK Backup/<coach>/Malam; cara memulihkan: docs/platform/Restore.md.');
+  return { problems: probs.length };
+}
+
+/** Baca satu salinan Malam (pusatNight). want = 'latest' | ID salinan di folder coach itu. */
+function nightRead_(slug, want) {
+  var dir = nightDir_(slug, false);
+  if (!dir) throw new Error('Belum ada cadangan malam.');
+  var files = nightFiles_(dir), f = null;
+  if (want === 'latest') f = files[0] || null;
+  else files.forEach(function (x) { if (x.id === want) f = x; });
+  if (!f) throw new Error(want === 'latest' ? 'Belum ada cadangan malam.' : 'Permintaan tidak valid.');
+  var res = fetch_(DRIVE_API + '/' + encodeURIComponent(f.id) + '?alt=media', { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
+  if (res.getResponseCode() !== 200) throw driveErr_(res.getResponseCode(), res.getContentText(), 'membaca cadangan malam');
+  return { file: f, dump: nightParse_(res.getContent(), slug) };
+}
+
+/**
+ * Untuk mesin baru (memulihkan, latihan pulihkan bulanan), penjaga = NIGHT_SECRET. Bentuk jawaban = moveExport:
+ *   {list: true}                         → {coaches: [slug]} yang punya salinan Malam
+ *   {coach, backup}                      → indeks {at, sheets: [{name, rows, cols}], props, triggers, backup: {id, name, created}}
+ *   {coach, backup: <id>, sheet, from}   → {rows, cols, last, next} (baris bentuk tersimpan, tanggal {$d})
+ * Hanya salinan di folder Malam coach itu yang bisa dibaca.
+ */
+function pusatNight(secret, req) {
+  var want = prop_('NIGHT_SECRET');
+  if (want.length < 32 || !eq_(String(secret == null ? '' : secret), want)) throw new Error('Permintaan tidak valid.');
+  req = req && typeof req === 'object' ? req : {};
+  if (req.list === true) {
+    var all = props_().getProperties(), out = [];
+    Object.keys(all).forEach(function (k) {
+      var m = /^NT_([a-z0-9-]+)$/.exec(k);
+      if (!m) return;
+      var s = null;
+      try { s = JSON.parse(all[k]); } catch (e) { s = null; }
+      if (s && s.okAt) out.push(m[1]);
+    });
+    return { coaches: out.sort() };
+  }
+  var slug = String(req.coach || ''), bk = String(req.backup || '');
+  if (!PUSAT_SLUG_RE.test(slug) || !(bk === 'latest' || /^[A-Za-z0-9_-]{1,100}$/.test(bk))) throw new Error('Permintaan tidak valid.');
+  var r = nightRead_(slug, bk), d = r.dump;
+  var width = function (rows) { return rows.reduce(function (m, x) { return Math.max(m, (x || []).length); }, 0); };
+  if (req.sheet == null || req.sheet === '') {
+    return {
+      at: d.at, api: 0,
+      sheets: d.order.map(function (n) { return { name: n, rows: d.sheets[n].length, cols: width(d.sheets[n]) }; }),
+      props: d.props || {}, triggers: d.triggers || [],
+      backup: { id: r.file.id, name: r.file.name, created: r.file.createdTime },
+    };
+  }
+  var from = req.from == null ? 1 : Number(req.from);
+  if (typeof req.sheet !== 'string' || !isFinite(from) || from < 1 || Math.floor(from) !== from) throw new Error('Permintaan tidak valid.');
+  var rows = d.sheets[req.sheet];
+  if (!rows) throw new Error('Sheet tidak ditemukan.');
+  var page = [], size = 0;
+  for (var i = from - 1; i < rows.length && page.length < NIGHT_PAGE_ROWS; i++) {
+    var len = JSON.stringify(rows[i]).length + 1;
+    if (page.length && size + len > NIGHT_PAGE_BYTES) break;
+    page.push(rows[i]);
+    size += len;
+  }
+  var next = from + page.length;
+  return { rows: page, cols: width(rows), last: rows.length, next: next > rows.length ? 0 : next };
+}
+

@@ -140,6 +140,7 @@ function driveFetch(drive, url, o, reply, opts) {
   if (id) {
     const f = drive.files[id];
     if (!f) return reply(404, '{}');
+    if (q.get('alt') === 'media') return Object.assign(reply(200, ''), { getContent: () => [...Buffer.from(f.body || '', 'latin1')].map(x => (x > 127 ? x - 256 : x)) });
     if (method === 'delete') { delete drive.files[id]; drive.deleted = (drive.deleted || []).concat([id]); return reply(204, ''); }
     if (method === 'patch') {
       Object.assign(f, JSON.parse(o.payload));
@@ -149,7 +150,8 @@ function driveFetch(drive, url, o, reply, opts) {
   }
   if (!q.get('q')) return reply(200, { files: [] });   // cek izin (setupState_)
   const parent = (q.get('q').match(/'([^']+)' in parents/) || [])[1];
-  return reply(200, { files: Object.values(drive.files).filter(f => f.parents.includes(parent) && !f.trashed && f.mimeType === 'application/vnd.google-apps.spreadsheet').map(f => ({ id: f.id, name: f.name, createdTime: f.createdTime })) });
+  const mime = (q.get('q').match(/mimeType='([^']+)'/) || [])[1] || 'application/vnd.google-apps.spreadsheet';
+  return reply(200, { files: Object.values(drive.files).filter(f => f.parents.includes(parent) && !f.trashed && f.mimeType === mime).map(f => ({ id: f.id, name: f.name, createdTime: f.createdTime })) });
 }
 
 /** Coach palsu dengan hubStatus + hubExport; `chunk` baris per potong. */
@@ -1434,4 +1436,190 @@ test('pindah: pembantu Google menjawab HQ baru hanya dengan rahasia push', () =>
   assert.ok(e.props['BKST_claudia-fit']);
   assert.equal(e.call('pusatOld', PS, 'coach', 'vinna', null).ok, true);
   assert.equal(JSON.parse(e.props.COACHES).vinna, undefined);
+});
+
+// ── Cadangan malam coach yang hanya ada di mesin baru (Fase V) ─────────────────────────────────────────────────────────
+const zlib = require('zlib');
+const NIGHT_URL = 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/xnk-engine';
+const M = require('../../platform/adapters/move.js');
+const N = require('../../platform/adapters/night.js');
+const { createMemoryStore } = require('../../platform/adapters/memory-store.js');
+
+/** XNK HQ + mesin baru palsu: coach `slugs` dengan data asli dari memory-store, gzip seperti backupRoute. */
+async function nightEnv(slugs, o) {
+  o = o || {};
+  const e = env();
+  const store = createMemoryStore();
+  for (const s of slugs) {
+    store.put(s, {
+      sheets: { MemberData: [['ID', 'Nama', 'Lahir', 'No'], ['m1', 'Ana ' + s, new Date('1990-05-01T00:00:00Z'), '0812'], ['m2', 'Budi', '', 42]], Schedules: [['ID', 'Mulai'], ['s1', new Date('2026-12-12T02:00:00Z')]], Kosong: [] },
+      props: { ADMIN_PIN: '123456', XNK_PLAN: '{"tier":"pro"}' },
+      triggers: [{ h: 'runReminderTick', every: 60 }, { h: 'runPushTick', every: 10 }],
+    });
+  }
+  const gz = {};
+  for (const s of slugs) gz[s] = (await N.gzipJson(M.backupDump(await store.load(s), s, Date.parse('2026-12-12T19:00:00Z')))).bytes;
+  const signed = b => [...b].map(x => (x > 127 ? x - 256 : x));
+  const engineCalls = [];
+  const real = e.ctx.UrlFetchApp.fetch;
+  e.ctx.UrlFetchApp.fetch = (url, opt) => {
+    if (!url.startsWith(NIGHT_URL)) return real(url, opt);
+    engineCalls.push(url);
+    const body = JSON.parse(opt.payload);
+    const js = (code, x) => ({ getResponseCode: () => code, getHeaders: () => ({ 'Content-Type': 'application/json' }), getContentText: () => JSON.stringify(x), getContent: () => signed(Buffer.from(JSON.stringify(x))) });
+    if (body.secret !== e.props.NIGHT_SECRET) return js(200, { ok: false, error: 'Permintaan tidak valid.' });
+    const slug = url.slice(NIGHT_URL.length).split('/')[1];
+    if (slug === '_backup') return o.listDown ? js(503, { ok: false, error: 'Server sedang sibuk.' }) : js(200, { ok: true, coaches: slugs });
+    if ((o.down || []).includes(slug)) return js(200, { ok: false, error: 'Server sedang sibuk.' });
+    const bytes = o.corrupt === slug ? gz[slug].slice(0, 20) : gz[slug];
+    return { getResponseCode: () => 200, getHeaders: () => ({ 'Content-Type': 'application/gzip' }), getContent: () => signed(bytes), getContentText: () => '' };
+  };
+  Object.assign(e.ctx.Utilities, {
+    newBlob: (x, type) => ({ getBytes: () => (Array.isArray(x) ? x : signed(Buffer.from(String(x)))), type }),
+    ungzip: b => ({ getDataAsString: () => zlib.gunzipSync(Buffer.from(b.getBytes().map(x => x & 255))).toString('utf8') }),
+  });
+  e.ctx.ScriptApp.getService = () => ({ getUrl: () => EXEC(7) });
+  const now = { t: Date.parse('2026-12-12T19:30:00Z') };   // 02:30 WIB
+  const RealDate = Date;
+  e.ctx.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [now.t])); } static now() { return now.t; } };
+  return { e, store, now, engineCalls };
+}
+
+test('cadangan malam: setupNight menyimpan alamat + rahasia (sekali), trigger tiap jam, isi Vault di log; alamat lain ditolak', async () => {
+  const { e } = await nightEnv([]);
+  assert.throws(() => e.ctx.setupNight('https://evil.example.com/xnk-engine'), /tidak valid/);
+  assert.match(e.ctx.setupNight(NIGHT_URL + '/'), /menyala/);
+  const s1 = e.props.NIGHT_SECRET;
+  assert.ok(s1.length >= 32);
+  assert.equal(e.props.NIGHT_URL, NIGHT_URL);
+  assert.equal(e.triggers.filter(h => h === 'runPusatNight').length, 1);
+  assert.ok(e.logs.some(l => l.includes('xnk_backup') && l.includes(s1) && l.includes(EXEC(7))));
+  e.ctx.setupNight(NIGHT_URL);
+  assert.equal(e.props.NIGHT_SECRET, s1, 'diulang: rahasia tetap');
+  assert.equal(e.triggers.filter(h => h === 'runPusatNight').length, 1);
+  e.ctx.setupNight(NIGHT_URL, true);
+  assert.notEqual(e.props.NIGHT_SECRET, s1, 'rotate');
+  e.ctx.setupNight('');
+  assert.equal(e.props.NIGHT_URL, undefined);
+  assert.equal(e.triggers.includes('runPusatNight'), false);
+  assert.deepEqual(JSON.parse(JSON.stringify(e.ctx.runPusatNight())), { skipped: 'mati' });
+});
+
+test('cadangan malam: tiap coach jadi XNK Backup/<coach>/Malam/<coach> <tanggal>.json.gz, sekali per malam, 8 disimpan', async () => {
+  const { e, now, engineCalls } = await nightEnv(['budi', 'sinta']);
+  e.ctx.setupNight(NIGHT_URL);
+  now.t = Date.parse('2026-12-12T12:00:00Z');   // 19:00 WIB: di luar jam
+  assert.equal(e.ctx.runPusatNight().skipped, 'jam');
+  assert.equal(engineCalls.length, 0);
+  now.t = Date.parse('2026-12-12T19:30:00Z');   // 02:30 WIB 13 Des
+  const r = e.ctx.runPusatNight();
+  assert.deepEqual([r.done, r.left, r.total], [2, 0, 2]);
+  const gzs = Object.values(e.drive.files).filter(f => f.mimeType === 'application/gzip');
+  assert.deepEqual(gzs.map(f => f.name).sort(), ['budi 2026-12-13.json.gz', 'sinta 2026-12-13.json.gz']);
+  const malam = Object.values(e.drive.files).find(f => f.id === gzs[0].parents[0]);
+  assert.equal(malam.name, 'Malam');
+  const coachDir = e.drive.files[malam.parents[0]];
+  assert.equal(coachDir.name, gzs[0].name.split(' ')[0]);
+  assert.equal(e.drive.files[coachDir.parents[0]].name, 'XNK Backup');
+  assert.equal(JSON.parse(e.props.NT_budi).ok, true);
+  // Jam berikutnya malam yang sama: tidak ditarik lagi.
+  const n = engineCalls.length;
+  now.t += 3600e3;
+  assert.equal(e.ctx.runPusatNight().done, 0);
+  assert.equal(engineCalls.length, n);
+  // Sembilan malam: 8 terakhir yang tersisa.
+  for (let d = 1; d <= 9; d++) { now.t = Date.parse('2026-12-12T19:30:00Z') + d * 864e5; e.ctx.runPusatNight(); }
+  const left = Object.values(e.drive.files).filter(f => f.mimeType === 'application/gzip' && f.name.startsWith('budi '));
+  assert.equal(left.length, 8);
+  assert.ok(left.some(f => f.name === 'budi 2026-12-22.json.gz'));
+  assert.ok(!left.some(f => f.name === 'budi 2026-12-14.json.gz'), 'yang tertua dihapus');
+});
+
+test('cadangan malam: satu coach gagal tidak menahan yang lain; dicoba lagi jam berikutnya; 06:00 email sekali, nama coach saja', async () => {
+  const o = { down: ['budi'] };
+  const { e, now } = await nightEnv(['budi', 'sinta'], o);
+  e.ctx.setupNight(NIGHT_URL);
+  let r = e.ctx.runPusatNight();
+  assert.deepEqual([r.done, r.left], [1, 1]);
+  assert.equal(JSON.parse(e.props.NT_budi).ok, false);
+  assert.match(JSON.parse(e.props.NT_budi).error, /sibuk/);
+  now.t += 3600e3;
+  r = e.ctx.runPusatNight();
+  assert.deepEqual([r.done, r.left], [0, 1]);
+  now.t = Date.parse('2026-12-12T23:10:00Z');   // 06:10 WIB
+  e.ctx.runPusatNight();
+  e.ctx.runPusatNight();
+  assert.equal(e.mails.length, 1);
+  assert.match(e.mails[0].subject, /cadangan malam 2026-12-13 belum lengkap/);
+  assert.match(e.mails[0].body, /budi: Mesin baru: Server sedang sibuk/);
+  assert.ok(!e.mails[0].body.includes('sinta:'));
+  assert.ok(!/Ana|0812/.test(e.mails[0].body), 'tanpa data klien');
+  // Semua lengkap malam berikutnya = tidak ada email.
+  o.down = [];
+  now.t = Date.parse('2026-12-13T19:30:00Z');
+  e.ctx.runPusatNight();
+  now.t = Date.parse('2026-12-13T23:10:00Z');
+  e.ctx.runPusatNight();
+  assert.equal(e.mails.length, 1);
+});
+
+test('cadangan malam: rusak atau tidak berjalan sama sekali = tidak disimpan, pemilik diberi tahu', async () => {
+  const { e, now } = await nightEnv(['budi'], { corrupt: 'budi' });
+  e.ctx.setupNight(NIGHT_URL);
+  assert.equal(e.ctx.runPusatNight().left, 1);
+  assert.equal(Object.values(e.drive.files).filter(f => f.mimeType === 'application/gzip').length, 0);
+  const x = await nightEnv(['budi'], { listDown: true });
+  x.e.ctx.setupNight(NIGHT_URL);
+  assert.match(x.e.ctx.runPusatNight().error, /sibuk/);
+  x.now.t = Date.parse('2026-12-12T23:10:00Z');
+  x.e.ctx.runPusatNight();
+  assert.match(x.e.mails[0].body, /Daftar coach tidak bisa diambil/);
+  now.t = Date.parse('2026-12-14T23:10:00Z');   // malam 15 Des tidak pernah jalan
+  e.ctx.runPusatNight();
+  assert.match(e.mails.at(-1).body, /tidak berjalan sama sekali/);
+});
+
+test('cadangan malam → pulihkan: pusatNight menjawab seperti moveExport, _import (pull/load/verify) memberi data yang sama persis', async () => {
+  const { e, store, now } = await nightEnv(['budi', 'sinta']);
+  e.ctx.setupNight(NIGHT_URL);
+  e.ctx.runPusatNight();
+  const S = e.props.NIGHT_SECRET;
+  assert.equal(e.call('pusatNight', 'x'.repeat(64), { list: true }).ok, false);
+  assert.deepEqual(e.call('pusatNight', S, { list: true }).data.coaches, ['budi', 'sinta']);
+  assert.equal(e.call('pusatNight', S, { coach: 'budi' }).ok, false, 'harus menyebut salinan');
+  assert.equal(e.call('pusatNight', S, { coach: 'tidakada', backup: 'latest' }).error, 'Belum ada cadangan malam.');
+  const sinta = Object.values(e.drive.files).find(f => f.name.startsWith('sinta '));
+  assert.equal(e.call('pusatNight', S, { coach: 'budi', backup: sinta.id }).error, 'Permintaan tidak valid.', 'salinan coach lain tidak bisa dibaca');
+  // Juga setelah HQ pindah (pembantu Google).
+  e.props.PUSAT_MOVED_TO = 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/xnk-engine/hq';
+  e.ctx.NIGHT_PAGE_ROWS = 2;
+  const src = N.source('budi', '', JSON.stringify({ exec: EXEC(7), secret: S }), 'latest');
+  assert.equal(src.fn, 'pusatNight');
+  const asked = [];
+  const call = req => { const args = src.args(req); asked.push(args[1]); const j = e.call(src.fn, ...args); if (!j.ok) throw new Error(j.error); return Promise.resolve(j.data); };
+  const data = await M.pull(call, { backup: 'latest' });
+  assert.ok(asked.every(r => r.coach === 'budi'));
+  assert.equal(asked.length, 4, 'indeks + 2 halaman MemberData + Schedules');
+  assert.deepEqual(data.order, ['MemberData', 'Schedules', 'Kosong']);
+  assert.deepEqual(data.triggers.map(t => t.h), ['runReminderTick', 'runPushTick']);
+  assert.equal(data.props.ADMIN_PIN, '123456');
+  const back = createMemoryStore();
+  await M.load(back, 'restore-test', data);
+  assert.equal((await M.verify(back, 'restore-test', data)).ok, true);
+  const a = await store.load('budi'), b = await back.load('restore-test');
+  for (const n of data.order) assert.equal(M.checksum(b.sheets[n]), M.checksum(a.sheets[n]), n + ' sama dengan aslinya');
+  assert.ok(b.sheets.MemberData[1][2] instanceof Date, 'tanggal tetap tanggal');
+  assert.equal(b.sheets.MemberData[1][3], '0812', 'teks angka tetap teks');
+  assert.equal(b.sheets.MemberData[2][3], 42);
+  assert.deepEqual(b.props, a.props);
+  void now;
+});
+
+test('cadangan malam: NIGHT_/NT_ tidak ikut ke XNK HQ baru', async () => {
+  const { e } = await nightEnv(['budi']);
+  e.ctx.setupNight(NIGHT_URL);
+  e.ctx.runPusatNight();
+  e.ctx.setupMoveSecret();
+  const out = e.call('pusatMoveExport', e.props.MOVE_SECRET, {}).data.props;
+  assert.ok(!Object.keys(out).some(k => /^NIGHT_|^NT_/.test(k)));
 });
