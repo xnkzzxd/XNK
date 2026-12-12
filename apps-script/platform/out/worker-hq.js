@@ -76,7 +76,7 @@ function createHq(o) {
       S.plans[r.slug] = p;
     }
     for (const r of await tx`select * from hq_history order by slug, day`) {
-      (S.hist[r.slug] = S.hist[r.slug] || []).push([r.day, r.active30, r.total, r.done7, r.next7, r.mail, r.fetch_n, r.trigger_min, r.ok]);
+      (S.hist[r.slug] = S.hist[r.slug] || []).push([r.day, r.active30, r.total, r.done7, r.next7, r.mail, r.fetch_n, r.trigger_min == null ? null : Number(r.trigger_min), r.ok]);
     }
     for (const r of await tx`select key, value from hq_settings`) S.set[r.key] = r.value;
     return S;

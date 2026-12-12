@@ -39,7 +39,7 @@ function network() {
   N.coach = (n, extra) => {
     const st = { readonly: false, plan: null, push: false, site: '' };
     const status = () => Object.assign({ at: 'x', lib: { hash: 'h', commit: SHA_NEW }, api: 1, triggers: { runReminderTick: 1 }, reminders: { enabled: false, lastTickAt: '' },
-      clients: { total: 10 + n, active30d: 5 + n }, sessions: { done7d: 9, next7d: 5 }, quota: { mail: 3, fetch: 40, triggerMin: 2 }, readonly: st.readonly }, extra || {});
+      clients: { total: 10 + n, active30d: 5 + n }, sessions: { done7d: 9, next7d: 5 }, quota: { mail: 3, fetch: 40, triggerMin: 0.02 }, readonly: st.readonly }, extra || {});
     N.coaches[EXEC(n)] = { st, fn: (req) => {
       if (req.args[0] !== SECRET(n)) return { ok: false, error: 'Permintaan tidak valid.' };
       if (req.fn === 'hubStatus') return { ok: true, data: status() };
