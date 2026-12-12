@@ -502,13 +502,10 @@
   .find { display: grid; gap: .7rem; margin: 0 0 1rem; }
   .find .row svg { width: 1.1rem; height: 1.1rem; margin-left: .8rem; color: var(--mut); flex: none; }
   .find .row input { padding-left: .6rem; }
-  .cities { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; padding: .1rem; margin: 0 -.1rem; }
-  .cities::-webkit-scrollbar { display: none; }
-  .cities button { flex: none; min-height: 2.75rem; padding: 0 .95rem; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--fg);
-    font: inherit; font-size: .92rem; font-weight: 650; cursor: pointer; white-space: nowrap; }
-  .cities button span { color: var(--mut); font-weight: 400; margin-left: .3rem; }
-  .cities button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
-  .cities button[aria-pressed="true"] span { color: inherit; opacity: .75; }
+  .city-row select { -webkit-appearance: none; appearance: none; cursor: pointer; padding: 0 2.6rem 0 .8rem;
+    background-image: linear-gradient(45deg, transparent 50%, var(--mut) 50%), linear-gradient(135deg, var(--mut) 50%, transparent 50%);
+    background-position: calc(100% - 1.25rem) 50%, calc(100% - .95rem) 50%; background-size: .32rem .32rem; background-repeat: no-repeat; }
+  .city-row select option { background: var(--card); color: var(--fg); }
   .coach[hidden] { display: none; }
   .no-hit { margin: .4rem 0 0; color: var(--mut); }
   /*ACCENTS*/
@@ -985,13 +982,7 @@
     document.getElementById('no-hit').hidden = shown > 0;
   }
   if (q) q.addEventListener('input', filter);
-  if (cities) cities.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('button[data-city]');
-    if (!b) return;
-    city = b.getAttribute('data-city');
-    Array.prototype.forEach.call(cities.querySelectorAll('button'), function (x) { x.setAttribute('aria-pressed', String(x === b)); });
-    filter();
-  });
+  if (cities) cities.addEventListener('change', function () { city = cities.value; filter(); });
 
   // T-2265: lembar Masuk. Semua tautan #masuk membukanya; tombol kembali HP menutupnya (riwayat #masuk);
   // dibuka langsung dari xnk.web.id/#masuk juga bisa (tautan lama).

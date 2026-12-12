@@ -8,6 +8,12 @@
 - Google Drive (weekly backups, final backup + Excel, folder rename) stays on the old Apps Script HQ as the "Google helper" (`pusatOld`); after `{"final": true}` the old HQ answers only that.
 - Left: apply `hq.sql` on xnk-prod, deploy old HQ code, `setupMoveSecret` + Vault `xnk_move_hq` (Zan), copy (rehearsal), compare dashboards (screenshots), then `final` + `pusatUrl` in hub.json.
 
+## 2026-12-11 · Coach pages and coach search on xnkcoach.id (T-3175, first part)
+
+- Each active coach's public page is now **xnkcoach.id/<slug>/**: the hub's `/<slug>/info/` page, pixel for pixel the same (phone and desktop, light and dark), built by `coachPageFiles` / `infoPage(c, {origin, klien})` in `build-hub.js`. Data still comes from that coach's own backend (Apps Script until their move, Wave 5); "Daftar / Booking" opens the coach's portal (the new app for moved coaches, xnk.web.id for the rest). A coach with its own `infoUrl` (the owner: xnkbooking.my.id) keeps it.
+- The coach search (the list in the landing's Masuk sheet, the city pages, sitemap, `llms.txt`) points at those pages; the card shows `xnkcoach.id/<slug>`. `/cari` opens the Masuk sheet (`/#masuk`), `/kota/<city>` goes to `/personal-trainer/<city>/`. `cari` and `kota` are reserved slugs.
+- Coach list = hub.json as today (Zan, 2026-12-11); a Supabase `coach_public` table comes with sign-up (T-3174). The hub build (xnk.web.id) is byte for byte unchanged.
+
 ## 2026-12-10 · Apps point at app.xnkcoach.id (T-3142)
 
 - Android `-PxnkPanel` and the desktop "XNKPanel" apps open `https://app.xnkcoach.id/xnk/`; the default Android build (the owner's clients) opens `/xnk/klien/`. The hub app (`XNK-*`, Android and desktop) opens the start page `https://app.xnkcoach.id/` (owner's choice: all apps now; hub coaches can use it once they move, Wave 5). App IDs unchanged, version 1.3. Every `xnkcoach.id` host stays inside the Android app.
@@ -18,6 +24,7 @@
 
 - **Restore drill:** engine route `_drill` (cron secret, refused on production) restores one coach's newest nightly Drive copy (`XNK Backup/<coach>/Malam`) into tenant `restore-test` on xnk-test once a WIB month from 09:00, through the same staged `_import` a real restore uses (`moveExport` now takes `{backup: 'latest' | id}`, only copies inside that coach's Malam folder, for that request only). It checks every sheet (rows + checksum) and the copy's age (older than 2 days = nightly backup stopped), drops the tenant, and emails the owner. Coaches take turns by name (`adapters/drill.js`). Schedule: `adapters/drill.sql` (pg_cron `xnk-drill`, days 1–3, every 10 min) on xnk-test only. Needs Vault `xnk_move_<coach>` on xnk-test for each coach to drill.
 - **PIN lock:** the 10th wrong panel PIN in 10 minutes now also sends one email to the coach (`_pinLockMail_`, through `_mailSend_`): number of tries and the WIB time the lock ends, never the PIN. A mail error or empty quota never changes the lock.
+
 ## 2026-12-10 · xnkcoach.id landing: no more old addresses
 
 - After the owner's move the landing on xnkcoach.id still sent people to xnk.web.id and xnk.my.id. `landingFiles(hub, {base, origin, dest, demo})` now takes the site's own address (canonical, share image, structured data, city pages, `llms.txt`, a sitemap of xnkcoach.id pages only), the coaches whose apps moved (`dest`, from `moved.json` plus hub coaches with `panelUrl`/`klienUrl`: Masuk, "Lanjutkan" and stored logins open them directly, so typing `xnk` or `jizdan` opens xnkcoach.id/xnk/) and the demo address. Masuk accepts a pasted `xnkcoach.id/…` or `xnk.web.id/…` link.

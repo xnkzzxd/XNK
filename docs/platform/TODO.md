@@ -60,7 +60,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [x] **T-3172** `free` plan in `PLAN_TIERS` (3 clients, core features, push only) + `hub-harga.js` + XNK HQ tiers (D60).
 - [ ] **T-3173** Sign-up `xnkcoach.id/daftar`: email code, slug check, PIN, Turnstile, limits; engine creates the tenant (D59).
 - [ ] **T-3174** Table `coach_public` + Pengaturan → Halaman & akun (page, slug, plan, close account) (D62).
-- [ ] **T-3175** Coach page template `xnkcoach.id/<slug>` and the market `xnkcoach.id/cari` from the public data, edge-cached (D62).
+- [ ] **T-3175** Coach page template `xnkcoach.id/<slug>` and the market `xnkcoach.id/cari` from the public data, edge-cached (D62). First part built 2026-12-11: the hub's coach page at xnkcoach.id/<slug>/ and the existing search pointing at it, list from hub.json (Zan); the section template and `coach_public` data follow with T-3174.
 - [ ] **T-3176** Plan payments with proof, confirmed in XNK HQ (D63).
 - [~] **T-3177** XNK HQ on the database, all at launch (D66): coaches, actions, money, growth, capacity, banner (Open.md §6). Plan: [HQ.md](HQ.md). Step 1 (same HQ on `hq_*` tables, Drive on the old HQ as helper) built 2026-12-12, not switched on; step 2 (new pages) after sign-up.
 - [ ] **T-3178** Inactive Free accounts: reminder, freeze, page hidden (D61).
