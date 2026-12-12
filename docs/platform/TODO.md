@@ -44,7 +44,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 ## Wave 5 · Hub coaches, then XNK HQ
 - [ ] **T-3140** Cutover runbook as a script; smallest coach first, one a week, faster after three smooth moves (D27). Free-plan coaches included (D20).
 - [ ] **T-3141** XNK HQ reads the `tenants` table; adding a coach from XNK HQ with no Google project.
-- [ ] **T-3142** Android and desktop apps rebuilt with the new URL (D34); retire the sideloaded iPhone app and `ios.yml` (D30).
+- [~] **T-3142** Android and desktop apps rebuilt with the new URL (D34); retire the sideloaded iPhone app and `ios.yml` (D30). PR ready 2026-12-10: panel app → `app.xnkcoach.id/xnk/`, client app → `app.xnkcoach.id/xnk/klien/`, hub app → `app.xnkcoach.id/` (owner: all apps now), `ios/` + `ios.yml` removed. Merge (which publishes `app-latest`) only once app.xnkcoach.id is live (T-3171).
 
 ## Wave 6 · Speed (starts right after the owner's move, D26, alongside Wave 5)
 - [ ] **T-3150** Rewrite the hottest reads in SQL, one function per PR, each proven equal to the old answer.
@@ -62,7 +62,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [ ] **T-3174** Table `coach_public` + Pengaturan → Halaman & akun (page, slug, plan, close account) (D62).
 - [ ] **T-3175** Coach page template `xnkcoach.id/<slug>` and the market `xnkcoach.id/cari` from the public data, edge-cached (D62). First part built 2026-12-11: the hub's coach page at xnkcoach.id/<slug>/ and the existing search pointing at it, list from hub.json (Zan); the section template and `coach_public` data follow with T-3174.
 - [ ] **T-3176** Plan payments with proof, confirmed in XNK HQ (D63).
-- [ ] **T-3177** XNK HQ on the database, all at launch (D66): coaches, actions, money, growth, capacity, banner (Open.md §6).
+- [~] **T-3177** XNK HQ on the database, all at launch (D66): coaches, actions, money, growth, capacity, banner (Open.md §6). Plan: [HQ.md](HQ.md). Step 1 (same HQ on `hq_*` tables, Drive on the old HQ as helper) built 2026-12-12, not switched on; step 2 (new pages) after sign-up.
 - [ ] **T-3178** Inactive Free accounts: reminder, freeze, page hidden (D61).
 - [ ] **T-3180** Trial, downgrade and referral: 14-day Pro trial (D68), pick-who-stays on downgrade (D74), invite links with a free month per paying invite (D77).
 - [ ] **T-3181** Sign-up extras: Syarat & Kebijakan Privasi draft for the owner (D73), guided tour (D80), client self-register switch (D69), Studio owners adding coaches (D84), Bantuan page + paid WhatsApp (D72).

@@ -133,7 +133,8 @@ function readHub(cfg, opts) {
   if (contact && !/^https:\/\/[^\s'"<>\\]+$/.test(contact)) throw new Error('hub.json: "contactUrl" harus link https:// tanpa spasi.');
   // T-2234: link /exec XNK HQ untuk xnk.web.id/adminxnk (bukan rahasia; login tetap PIN pemilik).
   const pusat = String(cfg.pusatUrl || '').trim();
-  if (pusat && !/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/.test(pusat)) throw new Error('hub.json: "pusatUrl" harus link /exec Apps Script XNK HQ.');
+  // T-3177: XNK HQ di Apps Script (/exec) atau di mesin Supabase (…supabase.co/functions/v1/xnk-engine/hq).
+  if (pusat && !PUSAT_URL_RE.test(pusat)) throw new Error('hub.json: "pusatUrl" harus link /exec Apps Script XNK HQ atau mesin Supabase …/xnk-engine/hq.');
   // T-2240: kunci publik VAPID seluruh hub (satu origin = satu pasang kunci); kunci privat hanya di secret repo hub.
   const vapid = String(cfg.vapidPublic == null ? '' : cfg.vapidPublic).trim();
   if (vapid && !VAPID_RE.test(vapid)) throw new Error('hub.json: "vapidPublic" harus kunci publik VAPID (base64url, 87 karakter, diawali B). Jalankan workflow Push XNK aksi "kunci".');
@@ -373,6 +374,12 @@ const CSP_APP = [
   "form-action 'self'",
 ].join('; ');
 
+const PUSAT_URL_RE = /^(https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec|https:\/\/[a-z0-9]{20}\.supabase\.co\/functions\/v1\/xnk-engine\/hq)$/;
+/** Host connect untuk /adminxnk: Apps Script (POST → 302 → googleusercontent) atau asal mesin Supabase (T-3177). */
+function pusatConnect(url) {
+  const m = String(url || '').match(/^https:\/\/[a-z0-9]{20}\.supabase\.co(?=\/)/);
+  return m ? m[0] : 'https://script.google.com https://script.googleusercontent.com';
+}
 function cspMeta(policy) { return `<meta http-equiv="Content-Security-Policy" content="${policy}">`; }
 
 /**
@@ -574,7 +581,7 @@ function build(cfg, opts) {
     .split("'__PUSAT_URL__'").join(JSON.stringify(hub.pusat))
     .split('__HUB_COACHES__').join(JSON.stringify(Object.fromEntries(hub.coaches.filter(c => !c.url).map(c => [c.slug, c.brand]))).replace(/</g, '\\u003c'));
   if (adm.includes('__PUSAT_URL__') || adm.includes('__HUB_COACHES__')) throw new Error('build-hub: penanda adminxnk.html tersisa.');
-  files['adminxnk/index.html'] = cspStatic(adm, 'https://script.google.com https://script.googleusercontent.com');
+  files['adminxnk/index.html'] = cspStatic(adm, pusatConnect(hub.pusat));
   files['404.html'] = cspStatic(fs.readFileSync(path.join(SITE, '404.html'), 'utf8'));
   files['.nojekyll'] = '';
   return { files, coaches: hub.coaches };

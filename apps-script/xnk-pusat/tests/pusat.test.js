@@ -15,12 +15,12 @@ const SHA_NEW = 'c'.repeat(40), SHA_OLD = 'd'.repeat(40);
 function env(opts) {
   opts = opts || {};
   const props = Object.assign({ PUSAT_PIN: 'pin-rahasia-1', PUSAT_ENROLL_CODE: 'kode-daftar-9' }, opts.props || {});
-  const cache = {}, mails = [], fetches = [], triggers = [], echoes = {};
+  const cache = {}, mails = [], fetches = [], triggers = [], echoes = {}, logs = [];
   const drive = { files: {}, books: {}, n: 0 };
   const servers = opts.servers || {};
   const reply = (code, body) => ({ getResponseCode: () => code, getContentText: () => (typeof body === 'string' ? body : JSON.stringify(body)), getContent: () => [...Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))] });
   const ctx = {
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; } }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), getProperties: () => Object.assign({}, props), setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; } }) },
     CacheService: { getScriptCache: () => ({ get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = v; } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     Utilities: {
@@ -30,6 +30,7 @@ function env(opts) {
       newBlob: t => ({ getBytes: () => [...Buffer.from(String(t))] }),
     },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ content: t, setMimeType() { return this; } }) },
+    Logger: { log: s => logs.push(String(s)) },
     MailApp: { sendEmail: (to, subject, body) => mails.push({ to, subject, body }) },
     Session: { getEffectiveUser: () => ({ getEmail: () => 'pemilik@contoh.id' }) },
     ScriptApp: {
@@ -69,7 +70,7 @@ function env(opts) {
   vm.runInContext(SRC, ctx);
   const call = (fn, ...args) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify({ fn, args }) } }).content);
   ctx.setupPusat();
-  return { ctx, props, mails, fetches, triggers, call, drive };
+  return { ctx, props, mails, fetches, triggers, call, drive, logs };
 }
 
 // ── Drive REST v3 dan Sheets palsu (backup, T-2250) ──────────────────────────────────────────────────────────
@@ -1381,4 +1382,54 @@ test('paket & fitur: ganti paket dari dialog — cara bayar tetap, harga dari pr
   assert.deepEqual([v.sub.tier, v.sub.cycle, v.sub.price, v.sub.due], ['studio', 'tahunan', e.ctx.PUSAT_TIERS.studio.tahunan, wib(100)]);
   assert.equal(a.st.plans.at(-1).tier, 'studio');
   assert.match(e.call('pusatPlanSave', e.tok, 'claudia', { tier: 'emas' }).error, /Pilih paket/);
+});
+
+// ── Pindah ke Supabase (T-3177) ──────────────────────────────────────────────────────────────────────────────
+test('pindah: MOVE_SECRET dibuat di editor; salinan Script Properties tanpa rahasia pindah, kunci sesi dan status backup', () => {
+  const e = env({ props: { GITHUB_TOKEN: 'gh', PUSAT_PUSH_SECRET: 'p'.repeat(40), BKST_a: '{}', BK_DIRS: '{}', SUB_a: '{"tier":"pro"}' } });
+  assert.equal(e.call('pusatMoveExport', 'x'.repeat(64), {}).ok, false, 'tanpa MOVE_SECRET selalu menolak');
+  e.ctx.setupMoveSecret();
+  const sec = e.props.MOVE_SECRET;
+  assert.equal(sec.length, 64);
+  assert.ok(e.logs.some(l => l.includes(sec)));
+  assert.equal(e.call('pusatMoveExport', 'y'.repeat(64), {}).ok, false);
+  const r = e.call('pusatMoveExport', sec, {});
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.data.props.GITHUB_TOKEN, 'gh');
+  assert.equal(r.data.props.SUB_a, '{"tier":"pro"}');
+  ['MOVE_SECRET', 'SESSION_SECRET', 'BKST_a', 'BK_DIRS'].forEach(k => assert.equal(r.data.props[k], undefined, k));
+  assert.equal(r.data.moved, false);
+  assert.equal(e.call('pusatMoveExport', sec, { final: true, to: 'https://evil.example/hq' }).ok, false, 'tujuan hanya mesin Supabase');
+  const to = 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/hq';
+  assert.equal(e.call('pusatMoveExport', sec, { final: true, to }).data.moved, true);
+  // Setelah pindah: dasbor ditolak dengan alamat baru, cek harian dan pembangun push berhenti, backup tetap jalan.
+  const login = e.call('pusatLogin', 'pin-rahasia-1');
+  assert.equal(login.ok, false);
+  assert.match(login.error, /sudah pindah/);
+  assert.equal(e.ctx.runPusatDaily().skipped, 'pindah');
+  assert.equal(e.ctx.runPusatPushKick().skipped, 'pindah');
+  assert.ok(e.triggers.includes('runPusatBackup'));
+});
+
+test('pindah: pembantu Google menjawab HQ baru hanya dengan rahasia push', () => {
+  const PS = 'p'.repeat(40);
+  const e = env({ props: { PUSAT_PUSH_SECRET: PS, COACHES: JSON.stringify({ claudia: { exec: EXEC(1), secret: SECRET(1), at: 'x' } }), BKST_claudia: JSON.stringify({ at: '2026-12-01T00:00:00Z', okAt: '2026-12-01T00:00:00Z', fileUrl: 'https://docs.google.com/x', rows: 99, error: '', fails: 0 }) } });
+  assert.equal(e.call('pusatOld', 'q'.repeat(40), 'info').ok, false);
+  const info = e.call('pusatOld', PS, 'info');
+  assert.equal(info.ok, true, info.error);
+  assert.equal(info.data.backups.claudia.rows, 99);
+  assert.equal(info.data.backups.claudia.fileUrl, 'https://docs.google.com/x');
+  assert.equal(e.call('pusatOld', PS, 'backup', 'claudia').data.queued, true);
+  assert.ok(e.props.BKNOW_claudia);
+  assert.equal(e.call('pusatOld', PS, 'coach', 'vinna', { exec: EXEC(2), secret: SECRET(2) }).ok, true);
+  assert.ok(JSON.parse(e.props.COACHES).vinna);
+  assert.equal(e.call('pusatOld', PS, 'leave', 'claudia', { at: '2026-12-11T00:00:00.000Z', day: '2026-12-11', deleteOn: '2027-01-10' }).ok, true);
+  assert.equal(JSON.parse(e.props.OUT_claudia).deleteOn, '2027-01-10');
+  assert.equal(e.call('pusatOld', PS, 'leave-undo', 'claudia').ok, true);
+  assert.equal(e.props.OUT_claudia, undefined);
+  assert.equal(e.call('pusatOld', PS, 'rename', 'claudia', { to: 'claudia-fit' }).ok, true);
+  assert.ok(JSON.parse(e.props.COACHES)['claudia-fit']);
+  assert.ok(e.props['BKST_claudia-fit']);
+  assert.equal(e.call('pusatOld', PS, 'coach', 'vinna', null).ok, true);
+  assert.equal(JSON.parse(e.props.COACHES).vinna, undefined);
 });

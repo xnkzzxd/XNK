@@ -1,10 +1,24 @@
 # Phase V status (newest first)
 
+## 2026-12-12 · XNK HQ on database tables (T-3177 step 1, built, not switched on)
+
+- Owner's choice: HQ is rewritten on real tables, not run as `Pusat.gs` on the engine (PR 297 closed as superseded). Plan: [HQ.md](HQ.md).
+- Tables `hq_coaches`, `hq_subs`, `hq_payments`, `hq_plans`, `hq_history`, `hq_settings` (`adapters/hq.sql`, service role only, numbers and settings, no client data). PIN and enrol code are stored as salted hashes.
+- `adapters/hq.js` answers the dashboard's calls with the same shapes; prices, plans and rules are read from `Pusat.gs`, so one source stays guarded by the existing tests. Engine route `…/xnk-engine/hq`; the 5-minute `_tick` also runs the 06:00 WIB daily check and the Push XNK kick once HQ is copied in.
+- Google Drive (weekly backups, final backup + Excel, folder rename) stays on the old Apps Script HQ as the "Google helper" (`pusatOld`); after `{"final": true}` the old HQ answers only that.
+- Left: apply `hq.sql` on xnk-prod, deploy old HQ code, `setupMoveSecret` + Vault `xnk_move_hq` (Zan), copy (rehearsal), compare dashboards (screenshots), then `final` + `pusatUrl` in hub.json.
+
 ## 2026-12-11 · Coach pages and coach search on xnkcoach.id (T-3175, first part)
 
 - Each active coach's public page is now **xnkcoach.id/<slug>/**: the hub's `/<slug>/info/` page, pixel for pixel the same (phone and desktop, light and dark), built by `coachPageFiles` / `infoPage(c, {origin, klien})` in `build-hub.js`. Data still comes from that coach's own backend (Apps Script until their move, Wave 5); "Daftar / Booking" opens the coach's portal (the new app for moved coaches, xnk.web.id for the rest). A coach with its own `infoUrl` (the owner: xnkbooking.my.id) keeps it.
 - The coach search (the list in the landing's Masuk sheet, the city pages, sitemap, `llms.txt`) points at those pages; the card shows `xnkcoach.id/<slug>`. `/cari` opens the Masuk sheet (`/#masuk`), `/kota/<city>` goes to `/personal-trainer/<city>/`. `cari` and `kota` are reserved slugs.
 - Coach list = hub.json as today (Zan, 2026-12-11); a Supabase `coach_public` table comes with sign-up (T-3174). The hub build (xnk.web.id) is byte for byte unchanged.
+
+## 2026-12-10 · Apps point at app.xnkcoach.id (T-3142)
+
+- Android `-PxnkPanel` and the desktop "XNKPanel" apps open `https://app.xnkcoach.id/xnk/`; the default Android build (the owner's clients) opens `/xnk/klien/`. The hub app (`XNK-*`, Android and desktop) opens the start page `https://app.xnkcoach.id/` (owner's choice: all apps now; hub coaches can use it once they move, Wave 5). App IDs unchanged, version 1.3. Every `xnkcoach.id` host stays inside the Android app.
+- The sideloaded iPhone app and `ios.yml` are removed (D30).
+- Publishing: a merge to `main` rebuilds and uploads release `app-latest`, so it merges only after app.xnkcoach.id is live.
 
 ## 2026-12-10 · Monthly restore drill (D108) and PIN-lock email (D109) (T-3187, part)
 
