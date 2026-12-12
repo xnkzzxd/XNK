@@ -483,7 +483,7 @@
 <dialog id="dlg">
   <form method="dialog">
     <h3 id="dlgT"></h3>
-    <p id="dlgB"></p>
+    <p id="dlgB" style="white-space:pre-line"></p>
     <div class="acts"><button class="btn" value="no" id="dlgNo">Batal</button><button class="btn primary" value="ok" id="dlgOk">OK</button></div>
   </form>
 </dialog>
@@ -726,11 +726,12 @@
     if (r.c.missing) return 'Belum terdaftar';
     if (r.out) return 'Keluar · hapus akun ' + dShort(r.out.deleteOn);
     var v = r.sub;
-    if (!v.tier || v.tier === 'gratis') return 'Gratis';
+    if (!v.tier || v.tier === 'gratis') return 'Komplimen';
+    if (v.tier === 'free') return 'Free';
     var name = v.tierName || 'Berbayar';
     if (v.plan === 'sekali') return name + ' · ' + CYCLE[v.cycle] + (v.state === 'lunas' ? ' · lunas' : ' · belum lunas');
     if (!v.due) return name + ' · ' + CYCLE[v.cycle];
-    var t = v.state === 'lewat' ? 'lewat tenggang' : v.state === 'tenggang' ? 'tenggang ' + v.graceLeft + ' hr' : v.days === 0 ? 'hari ini' : v.days + ' hr';
+    var t = v.state === 'turun' ? 'telat · Free' : v.state === 'lewat' ? 'lewat tenggang' : v.state === 'tenggang' ? 'tenggang ' + v.graceLeft + ' hr' : v.days === 0 ? 'hari ini' : v.days + ' hr';
     return name + ' · ' + dShort(v.due) + ' (' + t + ')';
   }
 
@@ -854,11 +855,11 @@
 
   // T-2251 / T-2264: langganan + pembayaran satu coach.
   function subCard(s, v) {
-    var tiers = data.tiers || {}, sp = data.setupPrices || { standar: 400000, custom: 2100000 };
+    var tiers = data.tiers || {}, sp = data.setupPrices || { custom: 2100000 };
     var bad = /^(tenggang|turun|lewat)$/.test(v.state || '');
-    var big = !v.tier || v.tier === 'gratis' ? 'Gratis' : (v.tierName || 'Berbayar');
-    var line = !v.tier || v.tier === 'gratis' ? 'Tanpa langganan' : CYCLE[v.cycle] + ' · ' + rp(v.price) +
-      (v.plan === 'bulanan' && v.due ? ' · jatuh tempo ' + day(v.due) + (v.state === 'segera' ? ' (' + (v.days === 0 ? 'hari ini' : v.days + ' hari lagi') + ')' : v.state === 'tenggang' ? ' · tenggang ' + v.graceLeft + ' hari lagi' : v.state === 'turun' ? ' · telat bayar, batas Starter ' + v.graceLeft + ' hari lagi' : v.state === 'lewat' ? ' · lewat masa tenggang' : '') : '') +
+    var big = !v.tier || v.tier === 'gratis' ? 'Komplimen' : (v.tierName || 'Berbayar');
+    var line = !v.tier || v.tier === 'gratis' ? 'Tanpa langganan · tanpa batas' : v.tier === 'free' ? 'Tanpa langganan · 3 klien aktif' : CYCLE[v.cycle] + ' · ' + rp(v.price) +
+      (v.plan === 'bulanan' && v.due ? ' · jatuh tempo ' + day(v.due) + (v.state === 'segera' ? ' (' + (v.days === 0 ? 'hari ini' : v.days + ' hari lagi') + ')' : v.state === 'tenggang' ? ' · tenggang ' + v.graceLeft + ' hari lagi' : v.state === 'turun' ? ' · telat bayar, sekarang paket Free' : v.state === 'lewat' ? ' · lewat masa tenggang' : '') : '') +
       (v.plan === 'sekali' ? (v.state === 'lunas' ? ' · lunas' : ' · belum lunas') : '');
     var h = '<div class="stat"><span class="v' + (bad ? ' bad' : '') + '">' + esc(big) + '</span><span class="s' + (bad ? ' bad' : '') + '">' + esc(line) + '</span>' +
       (v.plan === 'bulanan' && v.due ? '<div class="w">' + dueTrack(v) + '<div class="scale"><span>jatuh tempo</span><span>' + (v.cycle === 'tahunan' ? '1 tahun' : '30 hari') + '</span></div></div>' : '') + '</div>';
@@ -885,16 +886,16 @@
       var idS = 'sb-' + esc(s), tier = v.tier || 'gratis', cyc = v.cycle || 'bulanan';
       h += '<form class="sub-form form" data-sub="' + esc(s) + '" novalidate style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">' +
         '<div class="two"><div><label for="' + idS + '-t">Paket</label><select id="' + idS + '-t" data-f="tier">' +
-        [['gratis', 'Gratis'], ['starter', 'Starter'], ['pro', 'Pro'], ['studio', 'Studio'], ['lain', 'Lainnya']].map(function (o) { return '<option value="' + o[0] + '"' + (tier === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+        [['gratis', 'Komplimen (tanpa batas)']].concat(Object.keys(tiers).map(function (k) { return [k, tiers[k].name + (tiers[k].bulanan ? ' ' + rp(tiers[k].bulanan) : '')]; }), [['lain', 'Lainnya']]).map(function (o) { return '<option value="' + o[0] + '"' + (tier === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
         '<div><label for="' + idS + '-c">Cara bayar</label><select id="' + idS + '-c" data-f="cycle">' +
-        [['bulanan', 'Bulanan'], ['tahunan', 'Tahunan'], ['lifetime', 'Lifetime'], ['putus', 'Beli putus']].map(function (o) { return '<option value="' + o[0] + '"' + (cyc === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div></div>' +
+        [['bulanan', 'Bulanan'], ['tahunan', 'Tahunan'], ['lifetime', 'Lifetime']].concat(cyc === 'putus' ? [['putus', 'Beli putus (lama)']] : []).map(function (o) { return '<option value="' + o[0] + '"' + (cyc === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div></div>' +
         '<div class="two"><div><label for="' + idS + '-h">Harga (Rp)</label><input id="' + idS + '-h" data-f="price" inputmode="numeric" autocomplete="off" value="' + esc(v.price || '') + '"></div>' +
         '<div><label for="' + idS + '-d">Jatuh tempo</label><input id="' + idS + '-d" data-f="due" type="date" value="' + esc(v.due || '') + '"></div></div>' +
         '<div class="two"><div><label for="' + idS + '-s">Setup</label><select id="' + idS + '-s" data-f="setupKind">' +
-        [['none', 'Tidak dicatat'], ['standar', 'Standar ' + rp(sp.standar)], ['custom', 'Custom ' + rp(sp.custom)]].map(function (o) { return '<option value="' + o[0] + '"' + ((su.kind || 'none') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>' +
+        [['none', 'Tidak dicatat']].concat(su.kind === 'standar' ? [['standar', 'Standar (lama) ' + rp(su.price)]] : [], [['custom', 'Custom ' + rp(sp.custom)]]).map(function (o) { return '<option value="' + o[0] + '"' + ((su.kind || 'none') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>' +
         '<div><label for="' + idS + '-sp">Biaya setup (Rp)</label><input id="' + idS + '-sp" data-f="setupPrice" inputmode="numeric" autocomplete="off" value="' + esc(su.kind !== 'none' ? su.price : '') + '"></div></div>' +
         '<label for="' + idS + '-e">Email coach (kosong = email pemilik)</label><input id="' + idS + '-e" data-f="email" type="email" autocomplete="off" value="' + esc(v.email || '') + '">' +
-        '<p class="hint mut">Harga terisi dari proposal saat paket atau cara bayar diganti; boleh diubah. Lifetime dan beli putus tanpa jatuh tempo.</p>' +
+        '<p class="hint mut">Harga terisi dari daftar harga saat paket atau cara bayar diganti; boleh diubah. Studio: +' + rp(data.extraCoach || 99000) + '/bulan per coach di atas 5 (atur batas coach di Paket &amp; fitur). Komplimen, Free, dan lifetime tanpa jatuh tempo.</p>' +
         '<div class="acts"><button class="btn primary" type="submit">Simpan paket</button><button class="btn" type="button" data-act="sub-batal">Batal</button></div></form>';
     } else {
       h += '<div class="acts foot">' + (v.tier && v.tier !== 'gratis' || (su.kind !== 'none' && !su.paidAt) ? '<button class="btn primary" type="button" data-act="pay-open" data-slug="' + esc(s) + '">Tandai lunas</button>' : '') +
@@ -903,7 +904,7 @@
     return h;
   }
   // Fase AF: paket & fitur satu coach (isi paket dari Langganan; pengecualian di dialog).
-  var TIERN = { gratis: 'Gratis', starter: 'Starter', pro: 'Pro', studio: 'Studio' };
+  var TIERN = { gratis: 'Komplimen', free: 'Free', starter: 'Starter', pro30: 'Pro 30', pro: 'Pro Unlimited', studio: 'Studio' };
   function lim(v) { return v ? String(v) : '∞'; }
   var PLAN_GROUPS = [['Fitur Pro', ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'templates']], ['Pengingat', ['telegramFull']], ['Fitur Studio', ['classes', 'coachShare', 'multiCoach']]];
   function pchips(list, p, cls) { return '<span class="pchips">' + list.map(function (f) { return '<span class="pchip ' + cls + '">' + esc(p.labels[f]) + '</span>'; }).join('') + '</span>'; }
@@ -936,7 +937,7 @@
   }
   function planDraw() {
     var p = pd.p, t = p.tiers[pd.tier] || { features: p.base, clients: 0, coaches: 0 }, base = p.frozen && pd.tier === p.tier ? p.base : t.features;
-    var seg = '<div class="pseg" role="radiogroup" aria-label="Paket">' + ['starter', 'pro', 'studio'].map(function (k) {
+    var seg = '<div class="pseg" role="radiogroup" aria-label="Paket">' + ['free', 'starter', 'pro30', 'pro', 'studio'].map(function (k) {
       return '<button type="button" role="radio" aria-checked="' + (pd.tier === k) + '" class="' + (pd.tier === k ? 'on' : '') + '" data-act="plan-tier" data-v="' + k + '">' + TIERN[k] + '</button>'; }).join('') + '</div>';
     pd.open = pd.open || {};
     var rows = PLAN_GROUPS.map(function (g, gi) {
@@ -1086,13 +1087,13 @@
     }).join('') + '</div>' + (pays.length > 6 ? '<div class="foot"><button class="btn link" type="button" data-act="pay-all">' + (showAll ? 'Tampilkan lebih sedikit' : 'Lihat semua (' + pays.length + ')') + '</button></div>' : '') : '<p class="line1" id="payLog">Belum ada pembayaran tercatat. Catat dari detail coach → Tandai lunas.</p>') + upNext);
     var trs = rows.filter(function (r) { return !r.c.missing; }).map(function (r) {
       var v = r.sub, su = v.setup || { kind: 'none' };
-      var st = r.out ? 'keluar' : v.plan === 'bulanan' ? ({ aktif: 'aktif', segera: 'segera', tenggang: 'tenggang', lewat: 'lewat' }[v.state] || '-') : v.plan === 'sekali' ? (v.state === 'lunas' ? 'lunas' : 'belum lunas') : 'gratis';
-      return '<tr data-sel="' + esc(r.s) + '"><td><b>' + esc(r.name) + '</b></td><td>' + esc(v.tierName || 'Gratis') + '</td><td class="hide-s">' + esc(v.tier && v.tier !== 'gratis' ? CYCLE[v.cycle] : '–') + '</td>' +
+      var st = r.out ? 'keluar' : v.plan === 'bulanan' ? ({ aktif: 'aktif', segera: 'segera', tenggang: 'tenggang', turun: 'telat · Free', lewat: 'lewat' }[v.state] || '-') : v.plan === 'sekali' ? (v.state === 'lunas' ? 'lunas' : 'belum lunas') : 'gratis';
+      return '<tr data-sel="' + esc(r.s) + '"><td><b>' + esc(r.name) + '</b></td><td>' + esc(v.tierName || 'Komplimen') + '</td><td class="hide-s">' + esc(v.tier && v.tier !== 'gratis' ? CYCLE[v.cycle] : '–') + '</td>' +
         '<td class="r">' + esc(v.tier && v.tier !== 'gratis' ? rp(v.price) : '–') + '</td><td class="hide-s">' + esc(v.plan === 'bulanan' && v.due ? dShort(v.due) : '–') + '</td>' +
         '<td' + (r.subBad ? ' class="bad"' : '') + '>' + esc(st) + '</td><td class="hide-s">' + (su.kind === 'none' ? '–' : su.paidAt ? 'lunas' : '<span class="bad">belum</span>') + '</td></tr>';
     }).join('');
     h += '</div><div style="height:16px"></div>';
-    h += card('Per coach', '<table class="mtab" id="moneyTab"><thead><tr><th>Coach</th><th>Paket</th><th class="hide-s">Cara bayar</th><th class="r">Harga</th><th class="hide-s">Jatuh tempo</th><th>Status</th><th class="hide-s">Setup</th></tr></thead><tbody>' + trs + '</tbody></table>', 'wide');
+    h += card('Per coach', '<div class="acts" style="margin:0 0 10px"><button class="btn" type="button" data-act="thanks" id="thanksBtn">Bulan terima kasih setup</button></div><table class="mtab" id="moneyTab"><thead><tr><th>Coach</th><th>Paket</th><th class="hide-s">Cara bayar</th><th class="r">Harga</th><th class="hide-s">Jatuh tempo</th><th>Status</th><th class="hide-s">Setup</th></tr></thead><tbody>' + trs + '</tbody></table>', 'wide');
     $('page-uang').innerHTML = h;
   }
 
@@ -1360,9 +1361,9 @@
     var k = t.getAttribute('data-f'), tiers = data.tiers || {}, sp = data.setupPrices || {};
     if (k === 'tier' || k === 'cycle') {
       var row = tiers[q('tier').value];
-      q('price').value = row ? row[q('cycle').value] : q('tier').value === 'gratis' ? '' : q('price').value;
+      q('price').value = row && row[q('cycle').value] != null ? row[q('cycle').value] : q('tier').value === 'gratis' ? '' : q('price').value;
       var cyc = q('cycle').value, due = q('due');
-      due.disabled = q('tier').value === 'gratis' || cyc === 'lifetime' || cyc === 'putus';
+      due.disabled = q('tier').value === 'gratis' || q('tier').value === 'free' || cyc === 'lifetime' || cyc === 'putus';
     }
     if (k === 'setupKind') q('setupPrice').value = sp[t.value] || '';
   });
@@ -1391,6 +1392,19 @@
   function act(a, slug) {
     if (a === 'tutup') return showSummary();
     if (a === 'pay-all') { ui.payAll = !ui.payAll; return render(); }
+    // T-3183 (D86): coach yang dulu membayar setup mendapat bulan gratis (Standar 2, Custom 6), sekali; lihat dulu, lalu berikan.
+    if (a === 'thanks') {
+      rpc('pusatThanks', [tok(), false]).then(function (d) {
+        var list = d.list || [];
+        if (!list.length) { toast('Tidak ada coach yang menunggu bulan terima kasih.'); return; }
+        var body = list.map(function (x) { return (HUB[x.slug] || x.slug) + ': ' + x.months + ' bulan (setup ' + x.kind + ')' + (x.pending ? ', dipakai saat mulai bulanan' : ', jatuh tempo ' + dShort(x.due) + ' → ' + dShort(x.newDue)); }).join('\n');
+        return ask('Berikan bulan terima kasih?', body, 'Berikan').then(function (ok) {
+          if (!ok) return;
+          return rpc('pusatThanks', [tok(), true]).then(function (r) { data = r.overview; render(); toast('Bulan terima kasih diberikan ke ' + list.length + ' coach.', 'ok'); });
+        });
+      }).catch(function (e) { toast(e.message, 'bad'); });
+      return;
+    }
     if (a === 'pay-edit') { var pe = ((data.money || {}).payments || []).filter(function (x) { return x.slug === slug && x.at === actBtn.getAttribute('data-at'); })[0]; if (pe) payDialog(pe); return; }
     if (a === 'payedit-batal') { $('dlgPay').close(); return; }
     if (a === 'payedit-hapus') {

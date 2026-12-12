@@ -1,7 +1,8 @@
 name: xnkcoach.id
 
 # The new domain (Phase V, 2026-12-06): builds xnkcoach.id (tools/build-xnkcoach.js) and pushes the built files to the
-# branch site-xnkcoach. Front page = the XNK Coach landing from the hub repo (coach links go to xnk.web.id); /xnk/ = the
+# branch site-xnkcoach. Front page = the XNK Coach landing from the hub repo (hub coaches open on xnk.web.id, moved ones here;
+# /demo/ = the demo); /xnk/ = the
 # owner's panel, the same static app as xnk.my.id. Its backend is the repo variable XNKCOACH_EXEC when set, else the
 # owner's copy on Supabase (xnk-prod, tenant xnk: the rehearsal copy until the move night, then the live engine). The
 # engine URL is public; no key is in it. The hub repo is read daily too, so new coaches show up.
@@ -79,3 +80,18 @@ jobs:
           cd dist/xnkcoach
           rm -rf .git
           npx --yes wrangler@4 deploy --assets=. --name=xnkcoach --compatibility-date=2026-12-01
+      # T-3171: app.xnkcoach.id (Worker xnkcoach-app): the app start page plus /<slug>/ and /<slug>/klien/ for every
+      # moved coach in apps-script/platform/app/coaches.json, calling the engine. wrangler.jsonc asks for the custom
+      # domain app.xnkcoach.id; if the API token may not add it, the owner adds it once in Cloudflare (Worker → Domains).
+      - name: Build app.xnkcoach.id
+        run: node apps-script/platform/tools/build-app.js dist/xnkcoach-app
+      - name: Deploy to Cloudflare (Worker xnkcoach-app)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "No Cloudflare secrets; app.xnkcoach.id not deployed."; exit 0
+          fi
+          cd dist/xnkcoach-app
+          npx --yes wrangler@4 deploy

@@ -183,16 +183,20 @@ dilewati). Jawabannya `{slug, from, site, folder, hub}`, masing-masing `'ok'` at
 
 ## Paket, cara bayar dan uang (T-2264)
 
-Paket mengikuti **XNK Proposal Coach**: `PUSAT_TIERS` di `Pusat.gs` (Starter Rp149rb / Pro Rp249rb / Studio Rp549rb per
-bulan; tahunan, lifetime dan beli putus) dan `PUSAT_SETUP` (Standar Rp400rb, Custom Rp2,1jt). **Ubah tabel itu bersama
-proposal dan `xnk-library/tools/hub-harga.js`** (harga di halaman depan xnk.web.id, T-2265; `tests/hub.test.js` gagal
-bila berbeda). Harga hanya bawaan saat paket dipilih; harga lain per coach boleh diisi. Halaman depan menjanjikan
-**bulan pertama gratis** untuk bayar bulanan: isi jatuh tempo pertama sebulan setelah aplikasi coach siap.
+Paket mengikuti **D94** (2026-12-10): `PUSAT_TIERS` di `Pusat.gs` (Free Rp0 sampai 3 klien aktif / Starter Rp99rb
+sampai 10 / Pro 30 Rp249rb / Pro Unlimited Rp399rb / Studio Rp699rb untuk 5 coach + Rp99rb per coach tambahan
+(`PUSAT_EXTRA_COACH`); tahunan 10×, lifetime 36×; beli putus tidak dijual lagi, pembeli lama tetap jalan) dan
+`PUSAT_SETUP` (hanya Custom Rp2,1jt; Standar tidak dijual lagi). **Ubah tabel itu bersama `xnk-library/tools/hub-harga.js`**
+(harga di halaman depan xnk.web.id; `tests/hub.test.js` gagal bila berbeda). Harga baru berlaku langsung (tanpa sakelar
+peluncuran). Harga hanya bawaan saat paket dipilih; harga lain per coach boleh diisi. Paket `gratis` lama (coach hub hari
+ini) tetap tanpa batas dan tampil sebagai **Komplimen**. **Bulan terima kasih setup** (D86): coach yang pernah membayar
+setup dapat 2 bulan (Standar) / 6 bulan (Custom) gratis sekali, lewat tombol **Bulan terima kasih setup** di Uang
+(`pusatThanks(token, apply)`: uji dulu, lalu terapkan; disimpan di `thanks`).
 
-- `SUB_<slug>` kini menyimpan `tier`, `cycle` (`bulanan|tahunan|lifetime|putus`), `setup {kind, price, paidAt}` dan
+- `SUB_<slug>` kini menyimpan `tier`, `cycle` (`bulanan|tahunan|lifetime|putus`; `putus` hanya data lama), `setup {kind, price, paidAt}` dan
   `pay[]` (semua pembayaran, 60 terakhir). Data lama (`plan: 'bulanan'`, `history`) dibaca apa adanya: paket ditebak dari
   harga bulanan, riwayat menjadi pembayaran langganan.
-- Bulanan dan tahunan punya jatuh tempo (aturan T-2251 tetap: H-7/H-1, 7 hari tenggang, lalu baca saja). Lifetime dan
+- Bulanan dan tahunan punya jatuh tempo: H-7/H-1, 7 hari tenggang, lalu **turun ke Free** (D93, 2026-12-10; bukan baca saja) sampai dibayar. Saat dicatat lunas, paket kembali saat itu juga. Lifetime dan
   beli putus tanpa jatuh tempo: `belum` sampai pembayarannya dicatat, lalu `lunas`; tidak pernah baca saja karena tanggal.
 - **Tandai lunas = catat pembayaran** (`pusatSubPay(token, slug, {kind, amount, date, note})`, hanya pemilik): langganan
   memajukan jatuh tempo 1 bulan (bulanan) atau 12 bulan (tahunan) dan mengembalikan baca saja ke otomatis; setup mengisi

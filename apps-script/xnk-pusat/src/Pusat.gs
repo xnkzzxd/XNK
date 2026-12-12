@@ -50,7 +50,7 @@ function hubUrl_() { return prop_('HUB_URL', 'https://xnk.web.id').replace(/\/+$
 
 // ── Pintu JSON untuk /adminxnk dan wizard coach ──────────────────────────────────────────────────────────────
 
-var PUSAT_API = { pusatPlanSave: pusatPlanSave, pusatLogin: pusatLogin, pusatOverview: pusatOverview, pusatCheck: pusatCheck, pusatAction: pusatAction, pusatRegister: pusatRegister, pusatPushTargets: pusatPushTargets, pusatRename: pusatRename, pusatSubSave: pusatSubSave, pusatSubPay: pusatSubPay, pusatPayEdit: pusatPayEdit, pusatPayDelete: pusatPayDelete, pusatSetPlace: pusatSetPlace, pusatLeave: pusatLeave };
+var PUSAT_API = { pusatPlanSave: pusatPlanSave, pusatLogin: pusatLogin, pusatOverview: pusatOverview, pusatCheck: pusatCheck, pusatAction: pusatAction, pusatRegister: pusatRegister, pusatPushTargets: pusatPushTargets, pusatRename: pusatRename, pusatSubSave: pusatSubSave, pusatSubPay: pusatSubPay, pusatThanks: pusatThanks, pusatPayEdit: pusatPayEdit, pusatPayDelete: pusatPayDelete, pusatSetPlace: pusatSetPlace, pusatLeave: pusatLeave };
 
 function doPost(e) {
   var out;
@@ -416,7 +416,7 @@ function pusatOverview(token) {
     }),
     setup: setupState_(),
     money: moneyView_(),   // T-2264
-    tiers: PUSAT_TIERS, setupPrices: PUSAT_SETUP,
+    tiers: PUSAT_TIERS, setupPrices: PUSAT_SETUP, extraCoach: PUSAT_EXTRA_COACH, thanksMonths: PUSAT_THANKS_MONTHS,
   };
 }
 
@@ -928,7 +928,6 @@ function pusatRename(token, oldSlug, newSlug) {
 // Keadaan dikirim ke coach lewat hubReadonly(HUB_SECRET, menyala, catatan) saat berubah dan di cek harian.
 
 var PUSAT_SUB_GRACE_DAYS = 7;
-var PUSAT_SUB_STARTER_DAYS = 14;      // Fase AF: sesudah tenggang, 14 hari batas Starter, baru baca saja
 var PUSAT_SUB_REMIND = [7, 1];          // email pengingat H-7 dan H-1
 var PUSAT_SUB_HISTORY = 24;             // (lama) riwayat bayar langganan
 var PUSAT_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -936,14 +935,34 @@ var PUSAT_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // T-2264: paket dan harga dari "XNK Proposal Coach" (29 Okt 2026). UBAH BERSAMA proposal dan
 // xnk-library/tools/hub-harga.js (harga di halaman depan xnk.web.id, T-2265; tests/hub.test.js membandingkan keduanya).
 // Harga hanya bawaan saat paket dipilih; pemilik boleh mengisi harga lain per coach.
+// T-3172 / T-3183 (D60, D85–D94; pemilik 2026-12-10: langsung tayang): Free + harga baru. Tahunan 10 ×, Lifetime 36 × bulanan.
+// Beli putus dan Setup Standar tidak dijual lagi; data lama (cycle 'putus', setup 'standar') tetap terbaca dan harganya tetap.
+// "gratis" = Komplimen (tanpa batas, seperti sebelumnya); "free" = paket Free (3 klien, push saja).
 var PUSAT_TIERS = {
-  starter: { name: 'Starter', bulanan: 149000, tahunan: 1490000, lifetime: 3900000, putus: 2900000 },
-  pro: { name: 'Pro', bulanan: 249000, tahunan: 2490000, lifetime: 6900000, putus: 4900000 },
-  studio: { name: 'Studio', bulanan: 549000, tahunan: 5490000, lifetime: 14900000, putus: 10900000 },
+  free: { name: 'Free', bulanan: 0, tahunan: 0, lifetime: 0 },
+  starter: { name: 'Starter', bulanan: 99000, tahunan: 990000, lifetime: 3564000 },
+  pro30: { name: 'Pro 30', bulanan: 249000, tahunan: 2490000, lifetime: 8964000 },
+  pro: { name: 'Pro Unlimited', bulanan: 399000, tahunan: 3990000, lifetime: 14364000 },
+  studio: { name: 'Studio', bulanan: 699000, tahunan: 6990000, lifetime: 25164000 },
 };
-var PUSAT_TIER_KEYS = ['gratis', 'starter', 'pro', 'studio', 'lain'];
-var PUSAT_CYCLES = ['bulanan', 'tahunan', 'lifetime', 'putus'];   // bulanan/tahunan punya jatuh tempo; lifetime/putus sekali bayar
-var PUSAT_SETUP = { standar: 400000, custom: 2100000 };
+var PUSAT_TIER_KEYS = ['gratis', 'free', 'starter', 'pro30', 'pro', 'studio', 'lain'];
+var PUSAT_CYCLES = ['bulanan', 'tahunan', 'lifetime', 'putus'];   // bulanan/tahunan punya jatuh tempo; lifetime/putus sekali bayar (putus: data lama)
+var PUSAT_SETUP = { custom: 2100000 };
+var PUSAT_EXTRA_COACH = 99000;                          // Studio: per coach di atas 5, per bulan (D94)
+var PUSAT_THANKS_MONTHS = { standar: 2, custom: 6 };    // bulan gratis untuk coach yang dulu membayar setup (D86)
+var PUSAT_CYCLE_X = { bulanan: 1, tahunan: 10, lifetime: 36 };
+var PUSAT_OLD_PRICES = { starter: 149000, pro: 249000, studio: 549000 };   // harga bulanan lama: menebak paket data lama
+
+/**
+ * Harga bawaan paket + cara bayar. Studio: + PUSAT_EXTRA_COACH per coach di atas 5 (batas coach dari pengecualian PLAN_),
+ * dikali bulan per cara bayar. undefined = tidak ada harga bawaan (beli putus, Komplimen, lainnya).
+ */
+function tierPrice_(slug, tier, cycle) {
+  var row = PUSAT_TIERS[tier];
+  if (!row || row[cycle] == null) return undefined;
+  var lim = tier === 'studio' ? (planState_(slug).limits || {}).coaches : 0;
+  return row[cycle] + (lim > 5 ? (lim - 5) * PUSAT_EXTRA_COACH * PUSAT_CYCLE_X[cycle] : 0);
+}
 var PUSAT_PAY_KINDS = ['langganan', 'setup', 'lifetime', 'putus'];
 var PUSAT_PAY_KEEP = 60;                // catatan pembayaran yang disimpan per coach
 
@@ -962,11 +981,12 @@ function addMonths_(d, n) {
 }
 /** Paket dari harga bulanan (data lama tanpa `tier`). */
 function tierFromPrice_(price) {
-  var hit = ['starter', 'pro', 'studio'].filter(function (k) { return PUSAT_TIERS[k].bulanan === price; })[0];
+  // Data lama tanpa `tier` berasal dari masa harga lama (sebelum T-2264), jadi hanya harga lama yang dicocokkan.
+  var hit = Object.keys(PUSAT_OLD_PRICES).filter(function (k) { return PUSAT_OLD_PRICES[k] === price; })[0];
   return hit || 'lain';
 }
 /** plan turunan: bulanan = ada jatuh tempo (bulanan/tahunan), sekali = lifetime/beli putus, gratis. */
-function planOf_(tier, cycle) { return tier === 'gratis' ? 'gratis' : (cycle === 'bulanan' || cycle === 'tahunan') ? 'bulanan' : 'sekali'; }
+function planOf_(tier, cycle) { return tier === 'gratis' || tier === 'free' ? 'gratis' : (cycle === 'bulanan' || cycle === 'tahunan') ? 'bulanan' : 'sekali'; }
 function validDate_(d) { return PUSAT_DATE_RE.test(String(d || '')) && !isNaN(Date.parse(d + 'T00:00:00Z')) && new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) === d; }
 
 /**
@@ -984,7 +1004,7 @@ function subState_(slug) {
     return { at: String(h.at || ''), date: String(h.at || '').slice(0, 10), amount: Math.max(0, Math.floor(Number(h.price) || 0)), kind: 'langganan', due: h.due || '', next: h.next || '', note: '' };
   });
   var su = s.setup && typeof s.setup === 'object' ? s.setup : {};
-  var sk = su.kind === 'standar' || su.kind === 'custom' ? su.kind : 'none';
+  var sk = su.kind === 'standar' || su.kind === 'custom' ? su.kind : 'none';   // standar: hanya data lama
   return {
     tier: tier, cycle: cycle, plan: planOf_(tier, cycle),
     price: price,
@@ -995,6 +1015,7 @@ function subState_(slug) {
     pay: pay.filter(function (x) { return x && typeof x === 'object'; }),
     sent: s.sent && typeof s.sent === 'object' ? s.sent : {},
     pushed: s.pushed && typeof s.pushed === 'object' ? s.pushed : null,
+    thanks: s.thanks && typeof s.thanks === 'object' ? s.thanks : null,   // T-3183: bulan terima kasih setup (sekali)
   };
 }
 function subSave_(slug, s) {
@@ -1021,8 +1042,7 @@ function subStatus_(s, today) {
     if (days > PUSAT_SUB_REMIND[0]) out.state = 'aktif';
     else if (days >= 0) out.state = 'segera';
     else if (-days <= PUSAT_SUB_GRACE_DAYS) { out.state = 'tenggang'; out.graceLeft = PUSAT_SUB_GRACE_DAYS + days; }
-    else if (-days <= PUSAT_SUB_GRACE_DAYS + PUSAT_SUB_STARTER_DAYS) { out.state = 'turun'; out.graceLeft = PUSAT_SUB_GRACE_DAYS + PUSAT_SUB_STARTER_DAYS + days; }
-    else { out.state = 'lewat'; out.readonly = true; }
+    else out.state = 'turun';   // D93: lewat tenggang = paket Free sampai bayar; tidak pernah baca saja karena tanggal
   } else if (s.plan === 'bulanan') out.state = 'aktif';
   else if (s.plan === 'sekali') out.state = (s.pay || []).some(function (p) { return p.kind === s.cycle; }) ? 'lunas' : 'belum';   // lifetime / beli putus
   if (s.ro === 'on') out.readonly = true;
@@ -1041,8 +1061,8 @@ function subNote_(s, st) {
 function subView_(slug) {
   var s = subState_(slug), st = subStatus_(s, todayWib_());
   return {
-    plan: s.plan, tier: s.tier, tierName: (PUSAT_TIERS[s.tier] || {}).name || (s.tier === 'lain' ? 'Lainnya' : 'Gratis'), cycle: s.cycle,
-    price: s.price, due: s.due, email: s.email, ro: s.ro,
+    plan: s.plan, tier: s.tier, tierName: (PUSAT_TIERS[s.tier] || {}).name || (s.tier === 'lain' ? 'Lainnya' : 'Komplimen'), cycle: s.cycle,
+    price: s.price, due: s.due, email: s.email, ro: s.ro, thanks: s.thanks,
     state: st.state, days: st.days, graceLeft: st.graceLeft, readonly: st.readonly,
     setup: s.setup, pay: s.pay.slice(-10),
     history: subHistory_(s).slice(-6),
@@ -1101,8 +1121,8 @@ function subRemind_(slug) {
   var paket = ((PUSAT_TIERS[s.tier] || {}).name ? ' (paket ' + PUSAT_TIERS[s.tier].name + ', ' + s.cycle + ')' : s.cycle === 'tahunan' ? ' (tahunan)' : '');
   var body = 'Halo ' + name + ',\n\nLangganan XNK Coach' + paket + ' untuk ' + hubUrl_() + '/' + slug + '/ jatuh tempo ' + when + ' (' + s.due + ')' +
     (s.price ? ', sebesar Rp ' + s.price.toLocaleString('id-ID') : '') + '.\n\n' +
-    'Setelah jatuh tempo ada masa tenggang ' + PUSAT_SUB_GRACE_DAYS + ' hari. Bila belum diperpanjang, aplikasi masuk mode baca saja: ' +
-    'semua data tetap aman dan bisa dilihat, tetapi belum bisa diubah. Situs tidak pernah dihapus.\n\nTerima kasih.\nXNK';
+    'Setelah jatuh tempo ada masa tenggang ' + PUSAT_SUB_GRACE_DAYS + ' hari. Bila belum diperpanjang, akun pindah ke paket Free: ' +
+    'semua data tetap aman dan tidak pernah dihapus, fitur berbayar disembunyikan, dan klien aktif dibatasi 3. Bayar kapan saja untuk mengembalikan semuanya.\n\nTerima kasih.\nXNK';
   MailApp.sendEmail(to, 'XNK: langganan ' + name + ' jatuh tempo ' + when, body);
   s.sent[key] = new Date().toISOString();
   Object.keys(s.sent).forEach(function (k) { if (!validDate_(k.slice(0, 10)) || dayDiff_(k.slice(0, 10), todayWib_()) > 60) delete s.sent[k]; });
@@ -1121,7 +1141,7 @@ function subDaily_() {
     if (r && r.error) probs.push('Mode baca saja belum diterima coach: ' + r.error);
     var pr = planSync_(slug, all[slug], true);
     if (pr && pr.error) probs.push('Paket belum diterima coach: ' + pr.error);
-    if (!o && st0_(slug) === 'turun') probs.push('Langganan lewat tenggang; coach memakai batas Starter.');
+    if (!o && st0_(slug) === 'turun') probs.push('Langganan lewat tenggang; coach memakai paket Free.');
     var st = subStatus_(subState_(slug), todayWib_());
     if (!o && st.state === 'tenggang') probs.push('Langganan lewat jatuh tempo; masa tenggang ' + st.graceLeft + ' hari lagi.');
     if (probs.length) out[slug] = probs;
@@ -1147,9 +1167,9 @@ function pusatSubSave(token, slug, data) {
     if (!isFinite(n) || n < 0 || Math.floor(n) !== n || n > 100000000) throw new Error(what + ' harus bilangan bulat Rp.');
     return n;
   };
-  var tier, cycle = PUSAT_CYCLES.indexOf(data.cycle) !== -1 ? data.cycle : 'bulanan';
+  var tier, cycle = PUSAT_CYCLES.indexOf(data.cycle) !== -1 ? data.cycle : 'bulanan', s0 = subState_(slug);
   if (data.tier != null && data.tier !== '') {
-    if (PUSAT_TIER_KEYS.indexOf(data.tier) === -1) throw new Error('Pilih paket: gratis, Starter, Pro, Studio atau lainnya.');
+    if (PUSAT_TIER_KEYS.indexOf(data.tier) === -1) throw new Error('Pilih paket: Komplimen, Free, Starter, Pro 30, Pro Unlimited, Studio atau lainnya.');
     tier = data.tier;
   } else if (data.plan === 'gratis') tier = 'gratis';
   else if (data.plan === 'bulanan') tier = null;   // bentuk lama: paket ditebak dari harga di bawah
@@ -1157,7 +1177,8 @@ function pusatSubSave(token, slug, data) {
   var priceRaw = String(data.price == null ? '' : data.price).trim();
   var price = rupiah(priceRaw, 'Harga');
   if (tier === null) tier = tierFromPrice_(price);
-  if (!priceRaw && PUSAT_TIERS[tier]) price = PUSAT_TIERS[tier][cycle];
+  if (cycle === 'putus' && s0.cycle !== 'putus') throw new Error('Beli putus tidak dijual lagi; pilih bulanan, tahunan, atau lifetime.');
+  if (!priceRaw && tierPrice_(slug, tier, cycle) != null) price = tierPrice_(slug, tier, cycle);
   var plan = planOf_(tier, cycle);
   var due = String(data.due || '').trim();
   if (due && !validDate_(due)) throw new Error('Tanggal jatuh tempo tidak valid.');
@@ -1169,14 +1190,56 @@ function pusatSubSave(token, slug, data) {
     var sk = data.setupKind === 'standar' || data.setupKind === 'custom' ? data.setupKind : data.setupKind === 'none' || data.setupKind === '' ? 'none' : null;
     if (!sk) throw new Error('Jenis setup tidak dikenal.');
     var spRaw = String(data.setupPrice == null ? '' : data.setupPrice).trim();
-    s.setup = { kind: sk, price: sk === 'none' ? 0 : spRaw ? rupiah(spRaw, 'Biaya setup') : PUSAT_SETUP[sk], paidAt: sk === 'none' ? '' : s.setup.paidAt };
+    if (sk === 'standar' && s.setup.kind !== 'standar') throw new Error('Setup Standar tidak dijual lagi; pilih Custom.');
+    s.setup = { kind: sk, price: sk === 'none' ? 0 : spRaw ? rupiah(spRaw, 'Biaya setup') : sk === s.setup.kind ? s.setup.price : PUSAT_SETUP[sk], paidAt: sk === 'none' ? '' : s.setup.paidAt };
   }
+  var wasMonthly = s.plan === 'bulanan';
   s.tier = tier; s.cycle = cycle; s.plan = plan; s.price = price; s.due = plan === 'bulanan' ? due : ''; s.email = email;
+  if (!wasMonthly) thanksApply_(s);
   subSave_(slug, s);
   subSync_(slug, all[slug], false);
   planSync_(slug, all[slug], false);
   brandSync_(slug);
   return pusatOverview(token);
+}
+
+/** Bulan terima kasih yang masih menunggu: dipakai saat coach mulai punya jatuh tempo (bulanan / tahunan). */
+function thanksApply_(s) {
+  var t = s.thanks;
+  if (!t || !t.pending || s.plan !== 'bulanan' || !s.due) return;
+  s.due = addMonths_(s.due, t.months);
+  t.pending = false; t.appliedAt = todayWib_();
+}
+
+/**
+ * T-3183 (D86): bulan gratis untuk coach yang dulu membayar setup: Standar 2 bulan, Custom 6 bulan, sekali per coach.
+ * Coach bulanan / tahunan: jatuh tempo maju sekarang. Lainnya (Komplimen, Free, lifetime): disimpan dan dipakai saat coach
+ * mulai berlangganan bulanan / tahunan. Hanya pemilik. apply false = lihat dulu (tidak menyimpan apa pun).
+ * @return {{list: Array<{slug, kind, months, due, newDue, pending}>, overview?: Object}}
+ */
+function pusatThanks(token, apply) {
+  requireOwnerToken_(token);
+  var all = json_('COACHES', {}), list = [];
+  Object.keys(all).sort().forEach(function (slug) {
+    if (outState_(slug)) return;
+    var s = subState_(slug);
+    if (s.thanks) return;
+    var kind = s.setup.kind;
+    var paid = s.setup.paidAt || s.pay.some(function (p) { return p.kind === 'setup'; });
+    if (!PUSAT_THANKS_MONTHS[kind] || !paid) return;
+    var months = PUSAT_THANKS_MONTHS[kind], now = s.plan === 'bulanan' && !!s.due;
+    var row = { slug: slug, kind: kind, months: months, due: s.due, newDue: now ? addMonths_(s.due, months) : '', pending: !now };
+    list.push(row);
+    if (!apply) return;
+    s.thanks = { months: months, kind: kind, at: todayWib_(), pending: !now };
+    if (now) { s.due = row.newDue; s.thanks.appliedAt = todayWib_(); }
+    subSave_(slug, s);
+    subSync_(slug, all[slug], false);
+    planSync_(slug, all[slug], false);
+  });
+  var out = { list: list };
+  if (apply) out.overview = pusatOverview(token);
+  return out;
 }
 
 /**
@@ -1271,6 +1334,8 @@ function subPay_(slug, data) {
   subSave_(slug, s);
   brandSync_(slug);   // Fase AF: Setup Custom lunas = logo, warna, tanpa "Didukung XNK"
   var r = subSync_(slug, all[slug], false);
+  var pr = planSync_(slug, all[slug], false);   // D93: bayar = paket kembali dari Free saat itu juga
+  if (pr && pr.error) return 'Pembayaran dicatat, tetapi coach belum menerima paketnya: ' + pr.error + ' (dicoba lagi besok pagi).';
   return r && r.error ? 'Pembayaran dicatat, tetapi coach belum menerima keadaan baca saja: ' + r.error + ' (dicoba lagi besok pagi).' : '';
 }
 
@@ -1592,8 +1657,8 @@ function outDaily_() {
 
 // ── Paket & fitur (Fase AF, docs/plan/) ─────────────────────────────────────────────────────────────────────────────
 // Per coach PLAN_<slug> = {add, off, limits, enforceFrom, features (salinan beku lifetime), pushed}. Paket dasar diambil dari
-// langganan (SUB_). Yang dikirim ke coach lewat hubPlan(HUB_SECRET, plan): gratis / lainnya = tanpa batas; lewat tenggang
-// = Starter (state 'turun', PUSAT_SUB_STARTER_DAYS hari) lalu baca saja. Isi paket di sini SAMA dengan PLAN_TIERS di
+// langganan (SUB_). Yang dikirim ke coach lewat hubPlan(HUB_SECRET, plan): gratis (Komplimen) / lainnya = tanpa batas; lewat
+// tenggang = Free (state 'turun', D93) sampai bayar. Isi paket di sini SAMA dengan PLAN_TIERS di
 // pt-scheduler/src/Plan.gs (tests/pusat.test.js membandingkan).
 var PUSAT_PLAN_FEATURES = ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto',
   'telegramFull', 'templates', 'classes', 'coachShare', 'multiCoach'];
@@ -1601,11 +1666,18 @@ var PUSAT_PLAN_LABELS = { finance: 'Keuangan', nutrition: 'Gizi', care: 'Asesmen
   share: 'Kartu bagikan', content: 'Info & tips', programAuto: 'Program otomatis', telegramFull: 'Semua pengingat WA', templates: 'Template program',
   classes: 'Kelas grup', coachShare: 'Bagi hasil coach', multiCoach: 'Banyak coach' };
 var PUSAT_PLAN_TIER = {
-  starter: { clients: 15, coaches: 1, features: [] },
+  free: { clients: 3, coaches: 1, features: [], mail: false },
+  starter: { clients: 10, coaches: 1, features: [] },
+  pro30: { clients: 30, coaches: 1, features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates'] },
   pro: { clients: 0, coaches: 1, features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates'] },
   studio: { clients: 0, coaches: 5, features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates', 'classes', 'coachShare', 'multiCoach'] },
 };
 var PUSAT_PLAN_WARN_DAYS = 30;
+// Padanan untuk Library coach yang belum mengenal paket baru (Free tanpa email tetap mengirim email di Library lama).
+var PUSAT_PLAN_OLD_LIB = {
+  free: function (w) { var o = JSON.parse(JSON.stringify(w)); o.tier = 'starter'; o.limits = { clients: 3, coaches: 1 }; return o; },
+  pro30: function (w) { var o = JSON.parse(JSON.stringify(w)); o.tier = 'pro'; o.limits = { clients: w.limits && w.limits.clients != null ? w.limits.clients : 30, coaches: w.limits ? w.limits.coaches : null }; return o; },
+};
 
 function planState_(slug) { var p = json_('PLAN_' + slug, null); return p && typeof p === 'object' ? p : {}; }
 function planSave_(slug, p) { props_().setProperty('PLAN_' + slug, JSON.stringify(p)); }
@@ -1617,7 +1689,7 @@ function planWant_(slug, s) {
   var p = planState_(slug), st = subStatus_(s, todayWib_());
   var tier = PUSAT_PLAN_TIER[s.tier] ? s.tier : 'gratis';
   if (tier === 'gratis') return { tier: 'gratis' };
-  if (st.state === 'turun') return { tier: 'starter', enforceFrom: p.enforceFrom || '', upgradeWa: prop_('PUSAT_WA') };
+  if (st.state === 'turun') return { tier: 'free', upgradeWa: prop_('PUSAT_WA') };   // D93
   var want = { tier: tier };
   if (Array.isArray(p.features) && (s.cycle === 'lifetime' || s.cycle === 'putus')) want.features = p.features.slice();
   if (p.add && p.add.length) want.add = p.add.slice();
@@ -1636,6 +1708,10 @@ function planSync_(slug, c, force) {
   var out = { key: key, at: new Date().toISOString(), error: '' };
   try {
     var j = askApps_(hubExec_(slug) || c.exec, { fn: 'hubPlan', args: [c.secret, want] });
+    // Library coach lama belum mengenal paket Free / Pro 30: kirim padanannya (Starter / Pro dengan batas klien).
+    if (j && !j.ok && /Paket tidak dikenal/.test(String(j.error || '')) && PUSAT_PLAN_OLD_LIB[want.tier]) {
+      j = askApps_(hubExec_(slug) || c.exec, { fn: 'hubPlan', args: [c.secret, PUSAT_PLAN_OLD_LIB[want.tier](want)] });
+    }
     if (j && j.code === 'unknown_fn') throw new Error('Library coach belum punya hubPlan; perbarui coach.');
     if (!j || !j.ok) throw new Error(j && j.error ? j.error : 'tanpa jawaban');
     if (j.data && j.data.plan) out.usage = { clients: j.data.plan.clients || null, coaches: j.data.plan.coaches || null };
@@ -1659,7 +1735,7 @@ function planView_(slug, s) {
     return b;
   });
   return {
-    tier: want.tier, lapse: want.tier === 'starter' && s && s.tier !== 'starter', frozen: !!want.features,
+    tier: want.tier, lapse: want.tier === 'free' && !!s && s.tier !== 'free', frozen: !!want.features,
     base: base ? base.features : PUSAT_PLAN_FEATURES, on: on, add: p.add || [], off: p.off || [],
     limits: { clients: p.limits && p.limits.clients != null ? p.limits.clients : null, coaches: p.limits && p.limits.coaches != null ? p.limits.coaches : null },
     tierLimits: base ? { clients: base.clients, coaches: base.coaches } : null,
@@ -1687,15 +1763,16 @@ function pusatPlanSave(token, slug, data) {
   var s = subState_(slug);
   // Ganti paket dari dialog: cara bayar tetap, harga ikut proposal untuk paket baru (sama seperti Langganan).
   if (data.tier != null && data.tier !== s.tier) {
-    if (!PUSAT_PLAN_TIER[data.tier]) throw new Error('Pilih paket Starter, Pro atau Studio.');
+    if (!PUSAT_PLAN_TIER[data.tier]) throw new Error('Pilih paket Free, Starter, Pro 30, Pro Unlimited atau Studio.');
     s.tier = data.tier; s.plan = planOf_(s.tier, s.cycle || 'bulanan'); s.cycle = s.cycle || 'bulanan';
-    s.price = PUSAT_TIERS[s.tier][s.cycle];
-    if (s.plan === 'bulanan' && !s.due) s.due = addMonth_(todayWib_());
+    if (s.cycle === 'putus') { s.cycle = 'lifetime'; s.plan = 'sekali'; }   // beli putus tidak dijual lagi
+    s.price = tierPrice_(slug, s.tier, s.cycle);
+    if (s.plan === 'bulanan' && !s.due) { s.due = addMonth_(todayWib_()); thanksApply_(s); }
     subSave_(slug, s);
     var pp = planState_(slug); delete pp.features; planSave_(slug, pp);   // daftar beku lifetime ikut paket baru
   }
   var base = PUSAT_PLAN_TIER[s.tier];
-  if (!base) throw new Error('Pilih paket Starter, Pro atau Studio di Langganan dulu.');
+  if (!base) throw new Error('Pilih paket Free, Starter, Pro 30, Pro Unlimited atau Studio di Langganan dulu.');
   var p = planState_(slug);
   var lifetime = s.cycle === 'lifetime' || s.cycle === 'putus';
   if (lifetime && !Array.isArray(p.features)) p.features = base.features.slice();
@@ -1714,6 +1791,7 @@ function pusatPlanSave(token, slug, data) {
     if (!isFinite(n) || n < 0 || Math.floor(n) !== n || n > 10000) throw new Error(what + ' harus bilangan bulat 0–10000.');
     return n;
   };
+  var priceBefore = tierPrice_(slug, s.tier, s.cycle);
   p.limits = { clients: num(data.clients, 'Batas klien'), coaches: num(data.coaches, 'Batas coach') };
   if (data.enforceFrom === 'warn') p.enforceFrom = addDays_(todayWib_(), PUSAT_PLAN_WARN_DAYS);
   else if (data.enforceFrom != null) {
@@ -1722,6 +1800,9 @@ function pusatPlanSave(token, slug, data) {
     p.enforceFrom = d;
   }
   planSave_(slug, p);
+  // Studio: coach tambahan mengubah harga bawaan; harga yang diisi pemilik sendiri tidak disentuh.
+  var priceAfter = tierPrice_(slug, s.tier, s.cycle);
+  if (priceBefore != null && s.price === priceBefore && priceAfter !== priceBefore) { s.price = priceAfter; subSave_(slug, s); }
   subSync_(slug, all[slug], false);
   planSync_(slug, all[slug], false);
   return pusatOverview(token);

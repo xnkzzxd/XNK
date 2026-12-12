@@ -505,11 +505,13 @@
     },
     xnk: function (ctx, b, c, s, o) {
       const x = (po.data && po.data.xnkCoach) || { tiers: [] };
-      let y = heroBlock(ctx, b, c, s, { label: x.title || '', status: (x.tiers || []).length ? 'Mulai ' + rpShort(Math.min.apply(null, x.tiers.map(t => t.bulanan))) : '', title: txt('xnk', 'head'), sub: txt('xnk', 'sub') }) + 44 * s;
+      let y = heroBlock(ctx, b, c, s, { label: x.title || '', status: (x.tiers || []).length ? (x.tiers.some(t => !t.bulanan) ? 'Mulai gratis' : 'Mulai ' + rpShort(Math.min.apply(null, x.tiers.map(t => t.bulanan)))) : '', title: txt('xnk', 'head'), sub: txt('xnk', 'sub') }) + 44 * s;
       const tiers = x.tiers || [];
       eyebrow(ctx, 'Pilih paket', b.x + b.w / 2, y + 10 * s, 22 * s, c.muted, 'center'); y += 52 * s;
       const gap = 28 * s, rh = Math.min((o.size === 'story' ? 140 : 120) * s, (b.y + b.h - y - gap * (tiers.length - 1)) / Math.max(1, tiers.length));
-      tiers.forEach(function (t, i) { planRow(ctx, b.x, y + i * (rh + gap), b.w, rh, c, s, !!t.popular, t.name, t.limit, rpShort(t.bulanan), '/ bulan', t.popular ? 'Paling dipilih' : ''); });
+      // T-3183: lima paket membuat baris pendek; label di tepi atas lalu menutupi nama, jadi pindah ke baris keterangan.
+      const roomy = rh >= 110 * s;
+      tiers.forEach(function (t, i) { planRow(ctx, b.x, y + i * (rh + gap), b.w, rh, c, s, !!t.popular, t.name, t.limit + (t.popular && !roomy ? ' · Disarankan' : ''), t.bulanan ? rpShort(t.bulanan) : 'Gratis', t.bulanan ? '/ bulan' : '', t.popular && roomy ? 'Disarankan' : ''); });
       return y + tiers.length * (rh + gap) - gap;
     }
   };

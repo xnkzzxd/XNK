@@ -1,6 +1,6 @@
-# Phase AF — coach plans (built 2026-11-28) (Starter / Pro / Studio)
+# Phase AF — coach plans (built 2026-11-28) (Free / Starter / Pro 30 / Pro Unlimited / Studio)
 
-The owner sells three tiers (prices: `PUSAT_TIERS` in `xnk-pusat/src/Pusat.gs`; promises: `xnk-library/tools/hub-harga.js`).
+The owner sells five tiers since 2026-12-10 (D94: Free 3 clients · Starter Rp 99rb up to 10 · Pro 30 Rp 249rb · Pro Unlimited Rp 399rb · Studio Rp 699rb for 5 coaches + Rp 99rb per extra coach; yearly 10×, lifetime 36×; beli putus no longer sold) (prices: `PUSAT_TIERS` in `xnk-pusat/src/Pusat.gs`; promises: `xnk-library/tools/hub-harga.js`).
 This phase makes each coach's server enforce the tier the owner picks in XNK HQ. Tasks T-2600+.
 
 ## Decisions (owner, 2026-11-28)
@@ -12,7 +12,8 @@ This phase makes each coach's server enforce the tier the owner picks in XNK HQ.
 - **Self-registration when full:** "Coach sedang penuh. Hubungi coach lewat WhatsApp" — no account; the coach gets a Telegram note.
 - **Trial** (first free month) = the tier the coach picked. `gratis` = unlimited (today's behaviour).
 - **Rollout:** live coaches get the tier saved in `SUB_<slug>` with a 30-day warning first (`enforceFrom`).
-- **Lapse:** existing grace → Starter limits for 14 days → read-only (`hubReadonly`).
+- **Lapse (D93, 2026-12-10):** existing 7-day grace → **Free** (3 active clients, push only, no email) until paid; never read-only by date (manual read-only in HQ still works). An old Library that doesn't know `free` / `pro30` gets the nearest old tier with limits (`PUSAT_PLAN_OLD_LIB`).
+- **Free (T-3172):** 3 active clients, 1 coach, core features, push only: `_planMailOk_()` is false, so `_mailSend_` and the WhatsApp digests send nothing. HQ `gratis` (today's hub coaches) stays unlimited, shown as **Komplimen**.
 - **Lifetime / beli putus:** feature list frozen at purchase (`features` snapshot); fixes still arrive, later features stay locked until paid.
 - **Studio only:** multi-coach, coach logins (Phase AE PINs), classes, coach share. More than 5 coaches = limit override in HQ.
 - **Starter includes:** booking, workout logger, measurements, per-client program, Web Push, offline/app, basic WhatsApp reminder digests (`sesi-besok`, `booking-minggu`, `booking-habis`).
@@ -37,3 +38,4 @@ This phase makes each coach's server enforce the tier the owner picks in XNK HQ.
 - [x] T-2605 `_pgEnabled_` is false while `programAuto` is off: programs stay as they are, no review or regeneration, coach edits still work; upgrade resumes.
 - [x] T-2606 Brand: hub.json `customBrand` (true / false; absent = old coach, unchanged). HQ `brandSync_` dispatches Hub XNK `merek: ya|tidak` when a Setup Custom is paid (`BRAND_<slug>`); `build-hub.js` drops accent and logo when false and, when true, sets `data-own-brand` (hides `.xnk-by`; share cards skip "Didukung XNK"). The hub repo's `hub.yml` gained input `merek` (copy `hub-repo/.github/workflows/hub.yml` to the hub repo).
 - [x] T-2607 Docs.
+- [x] T-3172 / T-3183 (2026-12-10): tiers `free` and `pro30` added, `pro` = Pro Unlimited, new prices live at once (no launch switch), setup Standar dropped (Custom kept), thank-you months for past setup payers (Standar 2, Custom 6; HQ `pusatThanks`), Studio extra coach, lapse → Free.
