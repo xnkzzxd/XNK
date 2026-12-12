@@ -75,6 +75,38 @@ create table if not exists move_stage (
   primary key (tenant_id, k)
 );
 
+-- Coach sign-up (T-3173, adapters/signup.js). signups: a form waiting for its email code (30 minutes); after the
+-- account exists the form (PIN included) is emptied and the row stays only as a count for the limits (pruned after 2 days).
+create table if not exists signups (
+  id         text primary key,
+  email      text not null,
+  slug       text not null,
+  ip         text not null default '',
+  data       jsonb not null default '{}'::jsonb,
+  code_hash  text not null default '',
+  key_hash   text not null default '',
+  tries      integer not null default 0,
+  sends      integer not null default 1,
+  created_at timestamptz not null default now(),
+  sent_at    timestamptz not null default now()
+);
+create index if not exists signups_email on signups (email, created_at);
+create index if not exists signups_ip on signups (ip, created_at);
+-- Coaches made on the platform (sign-up now, XNK HQ later, T-3141). Public: brand, place, city (app start page).
+create table if not exists tenants (
+  tenant_id  text primary key,
+  brand      text not null,
+  email      text not null,
+  wa         text not null default '',
+  place      text not null default '',
+  city       text not null default '',
+  build      text not null default 'lib',
+  source     text not null default 'signup',
+  blocked    boolean not null default false,    -- the owner can block (D59)
+  created_at timestamptz not null default now()
+);
+create unique index if not exists tenants_email on tenants (email);
+
 alter table tenant_state enable row level security;
 alter table sheet_meta   enable row level security;
 alter table sheet_rows   enable row level security;
@@ -84,10 +116,12 @@ alter table usage_daily  enable row level security;
 alter table move_stage   enable row level security;
 alter table usage_errors enable row level security;
 alter table usage_state  enable row level security;
+alter table signups      enable row level security;
+alter table tenants      enable row level security;
 
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    revoke all on tenant_state, sheet_meta, sheet_rows, props, cache, usage_daily, usage_errors, usage_state from anon, authenticated;
+    revoke all on tenant_state, sheet_meta, sheet_rows, props, cache, usage_daily, usage_errors, usage_state, signups, tenants from anon, authenticated;
   end if;
 end $$;
 

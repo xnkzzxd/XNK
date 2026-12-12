@@ -64,9 +64,24 @@ function _plan_() {
   if (String(props.getProperty('HUB_SECRET') || '').length >= 32) {
     try { p = JSON.parse(props.getProperty('XNK_PLAN') || 'null'); } catch (e) { p = null; }
     if (p && !PLAN_TIERS[p.tier]) p = null;
+    p = _planTrial_(p);
   }
   _planMemo_ = p || false;
   return p;
+}
+
+/**
+ * T-3180 (D68): masa coba. Paket dengan trialUntil (yyyy-MM-dd WIB) berlaku sampai hari itu; sesudahnya coach turun ke
+ * paket `after` (bawaan free) dengan sendirinya: tidak ada yang ditulis, jadi tidak ada trigger yang bisa terlewat.
+ * Data tetap; klien lama tetap jalan, hanya klien baru di atas batas yang ditolak.
+ */
+function _planTrial_(p) {
+  if (!p || !p.trialUntil) return p;
+  if (_todayWib_() <= String(p.trialUntil)) return p;
+  var after = PLAN_TIERS[p.after] ? p.after : 'free';
+  var down = { tier: after, trialEnded: String(p.trialUntil) };
+  if (p.upgradeWa) down.upgradeWa = p.upgradeWa;
+  return down;
 }
 
 /** Fitur yang menyala untuk paket p: `features` (daftar beku lifetime) atau isi paket, lalu tambah/kurang. */
@@ -195,6 +210,8 @@ function _planInfo_(withUsage) {
   if (!p) return null;
   var out = { tier: p.tier, name: PLAN_TIERS[p.tier].name, on: _planOn_(p), enforced: _planEnforced_(p),
     enforceFrom: String(p.enforceFrom || ''), upgradeWa: String(p.upgradeWa || '') };
+  if (p.trialUntil) out.trialUntil = String(p.trialUntil);   // T-3180: masih masa coba sampai tanggal ini
+  if (p.trialEnded) out.trialEnded = String(p.trialEnded);   // masa coba selesai, sekarang paket `tier`
   if (withUsage) {
     out.clients = { used: _planActiveCount_(), max: _planLimit_(p, 'clients') };
     out.coaches = { used: _activeCoaches_().length, max: _planLimit_(p, 'coaches') };
@@ -206,7 +223,7 @@ function _planInfo_(withUsage) {
  * Simpan paket coach ini (dipanggil XNK HQ). plan = null / {tier:'gratis'} menghapus batas.
  * @param {string} secret HUB_SECRET spreadsheet ini
  * @param {{tier:string, features?:string[], add?:string[], off?:string[], limits?:{clients?:number, coaches?:number},
- *   enforceFrom?:string, upgradeWa?:string}} plan
+ *   enforceFrom?:string, upgradeWa?:string, trialUntil?:string, after?:string}} plan
  */
 function hubPlan(secret, plan) {
   _hubAuth_(secret);
@@ -234,6 +251,12 @@ function hubPlan(secret, plan) {
   if (plan.enforceFrom) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(plan.enforceFrom))) throw new Error('Tanggal tidak valid.');
     clean.enforceFrom = String(plan.enforceFrom);
+  }
+  if (plan.trialUntil) {   // T-3180: masa coba sampai tanggal ini (WIB), lalu paket `after` (bawaan free)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(plan.trialUntil))) throw new Error('Tanggal tidak valid.');
+    clean.trialUntil = String(plan.trialUntil);
+    if (plan.after != null && !PLAN_TIERS[plan.after]) throw new Error('Paket tidak dikenal.');
+    clean.after = plan.after || 'free';
   }
   var wa = String(plan.upgradeWa || '').replace(/\D/g, '');
   if (wa) clean.upgradeWa = wa.slice(0, 15);

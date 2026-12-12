@@ -1,0 +1,327 @@
+// T-3173 (Wave 8, D59, D68, D110): coach sign-up at xnkcoach.id/daftar.
+// Steps: check(slug) live while typing → start(form) checks Turnstile and the limits, keeps the form for 30 minutes and
+// emails a 6-digit code plus a link → verify(code or link) creates the coach: an empty tenant on the Library build
+// (XNK_BUILD=lib), a 14-day Pro trial that drops to Free by itself (XNK_PLAN trialUntil, Plan.gs), the coach row
+// through the coach's own saveCoach, and the reminder / push triggers. No Google project, no hub.json edit.
+// The engine route (worker/index.ts, POST .../xnk-engine/_signup) passes in the database (pgDb below), the mailer,
+// Turnstile and the engine; tests pass memoryDb and fakes. Nothing here reads a secret by itself.
+'use strict';
+
+const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/;
+// Addresses the sites use themselves, on xnkcoach.id and app.xnkcoach.id (build-app.js RESERVED, build-hub.js RESERVED).
+const RESERVED = ['_hub', '_lib', '_app', 'adminxnk', 'admin', 'api', 'app', 'klien', 'demo', 'login', 'daftar', 'masuk', 'assets',
+  'static', 'www', 'xnk', 'hub', 'index', '404', 'cname', 'img', 'fonts', 'coach', 'coaches', 'support', 'help', 'bantuan', 'legacy',
+  'next', 'personal-trainer', 'cari', 'kota', 'sw', 'syarat', 'privasi', 'harga', 'info', 'blog', 'tentang', 'kontak', 'akun',
+  'paket', 'xnkcoach', 'official', 'resmi', 'cs', 'mail', 'email', 'root', 'test', 'tes'];
+// Words a public address must not contain (Indonesian and English); matched inside the slug without dashes.
+const RUDE = ['anjing', 'bangsat', 'bajingan', 'kontol', 'memek', 'ngentot', 'entot', 'jembut', 'pepek', 'perek', 'lonte', 'pelacur',
+  'goblok', 'tolol', 'kampret', 'tai', 'babi', 'fuck', 'shit', 'bitch', 'porn', 'sex', 'seks', 'bokep', 'judi', 'slot', 'togel', 'casino'];
+const RUDE_SHORT = ['tai', 'sex'];   // short words only as a whole part of the address, so "pantai" stays free
+
+const LIMIT = {
+  codeMin: 30,          // the code and link work for 30 minutes
+  tries: 5,             // wrong codes before the form must be sent again
+  ipHour: 5,            // sign-up forms per IP address per hour
+  emailDay: 3,          // forms per email address per day
+  perDay: 50,           // new coaches per day for the whole site (D83 waitlist comes later)
+  resendGapSec: 60,     // a new code at most once a minute
+  sends: 3,             // codes per form
+};
+const TRIAL_DAYS = 14;  // D68
+const APP = 'https://app.xnkcoach.id/';
+
+function err(msg, code) { const e = new Error(msg); e.code = code || 'bad'; return e; }
+
+function slugError(slug, taken) {
+  const s = String(slug || '');
+  if (!s) return 'Isi alamat halaman.';
+  if (s.length < 3 || s.length > 30) return 'Alamat 3–30 huruf.';
+  if (!SLUG_RE.test(s) || /--/.test(s)) return 'Pakai huruf kecil, angka, dan tanda minus saja (tidak di awal atau akhir).';
+  if (RESERVED.includes(s)) return 'Alamat ini dipakai sistem. Pilih yang lain.';
+  const flat = s.replace(/-/g, '');
+  const parts = s.split('-');
+  if (RUDE.some(w => RUDE_SHORT.includes(w) ? parts.includes(w) : flat.includes(w))) return 'Alamat ini tidak bisa dipakai. Pilih yang lain.';
+  if (taken) return 'Alamat ini sudah dipakai. Pilih yang lain.';
+  return '';
+}
+
+/** Suggest a free-looking address from a name: "Coach Budi Santoso" → "budi-santoso". */
+function slugFrom(name) {
+  return String(name || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .replace(/\bcoach\b/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30).replace(/-+$/, '');
+}
+
+/** WhatsApp number as 62…, or '' when it does not look like one. */
+function waNorm(v) {
+  let d = String(v || '').replace(/\D/g, '');
+  if (d.startsWith('0')) d = '62' + d.slice(1);
+  else if (d.startsWith('8')) d = '62' + d;
+  return /^62\d{8,13}$/.test(d) ? d : '';
+}
+
+function pinError(pin) {
+  const p = String(pin || '');
+  if (!/^\d{6}$/.test(p)) return 'PIN harus 6 angka.';
+  if (/^(\d)\1{5}$/.test(p)) return 'PIN terlalu mudah ditebak (angka sama semua).';
+  if ('0123456789012'.includes(p) || '9876543210987'.includes(p)) return 'PIN terlalu mudah ditebak (angka berurutan).';
+  return '';
+}
+
+/** Validate everything first (Agent.md §4), then the caller writes. Returns the clean form or throws. */
+function clean(input) {
+  const f = input || {};
+  const name = String(f.name || '').trim().replace(/\s+/g, ' ');
+  if (name.length < 2 || name.length > 60) throw err('Nama 2–60 huruf.');
+  if (/[<>]/.test(name)) throw err('Nama tidak boleh berisi < atau >.');
+  const wa = waNorm(f.wa);
+  if (!wa) throw err('Nomor WhatsApp tidak valid. Contoh: 0812 3456 7890.');
+  const email = String(f.email || '').trim().toLowerCase();
+  if (email.length > 200 || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/.test(email)) throw err('Alamat email tidak valid.');
+  const slug = String(f.slug || '').trim().toLowerCase();
+  const se = slugError(slug, false);
+  if (se) throw err(se, 'slug');
+  const place = String(f.place || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+  const city = String(f.city || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (!city) throw err('Isi kota tempat Anda melatih.');
+  if (/[<>]/.test(place + city)) throw err('Tempat dan kota tidak boleh berisi < atau >.');
+  const pe = pinError(f.pin);
+  if (pe) throw err(pe, 'pin');
+  if (f.agree !== true) throw err('Setujui Syarat Layanan dan Kebijakan Privasi dulu.');
+  return { name, wa, email, slug, place, city, pin: String(f.pin) };
+}
+
+const hex = buf => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+function randHex(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return hex(a); }
+function randCode() { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(a[0] % 1000000).padStart(6, '0'); }
+async function sha(s) { return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s)))); }
+function same(a, b) {
+  a = String(a); b = String(b);
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+function maskEmail(e) {
+  const [u, d] = String(e).split('@');
+  return (u.length <= 2 ? u[0] + '•' : u.slice(0, 2) + '•'.repeat(Math.min(6, u.length - 2))) + '@' + d;
+}
+/** yyyy-MM-dd in WIB, days after `ms`. */
+function wibDate(ms, days) { return new Date(ms + 7 * 3600e3 + (days || 0) * 86400e3).toISOString().slice(0, 10); }
+
+/** Script Properties of a new coach. The PIN is stored like every other coach's today (ADMIN_PIN). */
+function tenantProps(f, o) {
+  const now = o.now;
+  return {
+    ADMIN_PIN: f.pin,
+    XNK_BUILD: 'lib',
+    HUB_SECRET: randHex(24),                    // ≥ 32 characters: Plan.gs honours XNK_PLAN only with it
+    XNK_PLAN: JSON.stringify({ tier: 'pro', trialUntil: wibDate(now, TRIAL_DAYS), after: 'free' }),
+    BRAND_NAME: f.name,
+    SITE_URL: APP + f.slug,
+    NOTIF_EMAIL: f.email,
+    XNK_OWNER_EMAIL: f.email,
+    NOTIF_EMAIL_REMINDERS: 'on',                // paid plans and the trial; Free sends none (Plan.gs _planMailOk_)
+    NOTIF_PUSH_ALERTS: 'true',                  // no Telegram on the engine (Design.md, T-3123)
+    PUSH_VAPID_PUBLIC: o.vapidPublic || '',     // the hub's key; the engine signs with the private one from Vault
+    PUSH_RELAY_SECRET: randHex(16),
+    XNK_SIGNUP: JSON.stringify({ at: new Date(now).toISOString(), wa: f.wa, place: f.place, city: f.city }),
+  };
+}
+const TRIGGERS = [{ h: 'runReminderTick', every: 60 }, { h: 'runPushTick', every: 10 }];
+
+/**
+ * deps: { db, sendMail({to, subject, text, html}), turnstile(token, ip) → bool, store, engine, taken(slug) → bool,
+ *         vapidPublic, open: bool, now() }
+ */
+function createSignup(deps) {
+  const d = Object.assign({ now: () => Date.now(), taken: async () => false, open: true }, deps);
+
+  async function isTaken(slug, email) {
+    return !!(await d.taken(slug)) || !!(await d.db.slugTaken(slug, email || '', d.now()));
+  }
+
+  async function check(slug) {
+    const s = String(slug || '').trim().toLowerCase();
+    const why = slugError(s, false) || (await isTaken(s, '') ? slugError(s, true) : '');
+    return { slug: s, free: !why, why };
+  }
+
+  async function mailCode(f, id, code, key) {
+    const link = 'https://xnkcoach.id/daftar/?k=' + id + '.' + key;
+    const text = 'Halo ' + f.name + ',\n\nKode daftar XNK Coach Anda: ' + code + '\n\nAtau buka link ini untuk menyelesaikan pendaftaran:\n' + link +
+      '\n\nKode dan link berlaku 30 menit. Alamat halaman Anda: xnkcoach.id/' + f.slug +
+      '\n\nBila Anda tidak mendaftar, abaikan email ini. Tidak ada akun yang dibuat tanpa kode ini.\n\nXNK Coach';
+    await d.sendMail({ to: f.email, subject: 'Kode daftar XNK Coach: ' + code, text });
+  }
+
+  async function start(input, ip) {
+    if (!d.open) throw err('Pendaftaran belum dibuka.', 'closed');
+    const f = clean(input);
+    if (!(await d.turnstile(String((input || {}).turnstile || ''), ip))) throw err('Pemeriksaan keamanan gagal. Muat ulang halaman lalu coba lagi.', 'bot');
+    const now = d.now();
+    const c = await d.db.counts(ip, f.email, now);
+    if (c.ip >= LIMIT.ipHour || c.email >= LIMIT.emailDay) throw err('Terlalu banyak percobaan. Coba lagi nanti.', 'limit');
+    if (c.today >= LIMIT.perDay) throw err('Pendaftaran hari ini sudah penuh. Coba lagi besok.', 'limit');
+    if (await d.db.emailTaken(f.email)) throw err('Email ini sudah punya akun XNK Coach. Masuk dari xnkcoach.id, atau pakai email lain.', 'email');
+    if (await isTaken(f.slug, f.email)) throw err(slugError(f.slug, true), 'slug');
+    const id = randHex(8), code = randCode(), key = randHex(16);
+    await d.db.savePending({ id, email: f.email, slug: f.slug, ip: String(ip || ''), data: f,
+      codeHash: await sha(id + ':' + code), keyHash: await sha(id + ':' + key), at: now });
+    await mailCode(f, id, code, key);
+    return { id, email: maskEmail(f.email), minutes: LIMIT.codeMin };
+  }
+
+  async function pendingOf(id) {
+    const p = /^[0-9a-f]{16}$/.test(String(id || '')) ? await d.db.getPending(String(id)) : null;
+    if (p && (!p.data || !p.data.slug)) throw err('Pendaftaran ini sudah selesai. Buka panel Anda di app.xnkcoach.id.', 'done');
+    if (!p || d.now() - p.at > LIMIT.codeMin * 60e3) throw err('Kode sudah tidak berlaku. Isi formulir lagi.', 'expired');
+    return p;
+  }
+
+  async function resend(id) {
+    if (!d.open) throw err('Pendaftaran belum dibuka.', 'closed');
+    const p = await pendingOf(id);
+    if (p.sends >= LIMIT.sends) throw err('Kode sudah dikirim ' + LIMIT.sends + ' kali. Isi formulir lagi nanti.', 'limit');
+    if (d.now() - p.sentAt < LIMIT.resendGapSec * 1000) throw err('Tunggu sebentar sebelum minta kode baru.', 'limit');
+    const code = randCode(), key = randHex(16);
+    await d.db.updateCode(p.id, await sha(p.id + ':' + code), await sha(p.id + ':' + key), d.now());
+    await mailCode(p.data, p.id, code, key);
+    return { id: p.id, email: maskEmail(p.email) };
+  }
+
+  /** {id, code} from the form, or {k: "<id>.<key>"} from the email link. */
+  async function verify(req) {
+    if (!d.open) throw err('Pendaftaran belum dibuka.', 'closed');
+    const r = req || {};
+    let id = r.id, ok = false;
+    if (r.k) {
+      const m = /^([0-9a-f]{16})\.([0-9a-f]{32})$/.exec(String(r.k));
+      if (!m) throw err('Link tidak valid. Isi formulir lagi.', 'expired');
+      id = m[1];
+      const p = await pendingOf(id);
+      ok = same(await sha(id + ':' + m[2]), p.keyHash);
+      if (!ok) throw err('Link sudah diganti dengan yang lebih baru. Buka link di email terakhir.', 'code');
+      return create(p);
+    }
+    const p = await pendingOf(id);
+    if (p.tries >= LIMIT.tries) throw err('Kode salah terlalu sering. Isi formulir lagi.', 'expired');
+    ok = /^\d{6}$/.test(String(r.code || '')) && same(await sha(p.id + ':' + r.code), p.codeHash);
+    if (!ok) {
+      await d.db.bumpTries(p.id);
+      const left = LIMIT.tries - p.tries - 1;
+      throw err(left > 0 ? 'Kode salah. Sisa ' + left + ' kali.' : 'Kode salah terlalu sering. Isi formulir lagi.', left > 0 ? 'code' : 'expired');
+    }
+    return create(p);
+  }
+
+  async function create(p) {
+    const f = p.data, now = d.now();
+    // Checked again here: another form could have taken the address or the email meanwhile.
+    if (await d.db.emailTaken(f.email)) throw err('Email ini sudah punya akun XNK Coach.', 'email');
+    if (await d.taken(f.slug) || await d.db.tenantExists(f.slug)) throw err('Alamat ini baru saja dipakai orang lain. Isi formulir lagi dengan alamat lain.', 'slug');
+    const props = tenantProps(f, { now, vapidPublic: d.vapidPublic });
+    await d.store.put(f.slug, { sheets: {}, props, triggers: TRIGGERS });
+    await d.db.insertTenant({ slug: f.slug, brand: f.name, email: f.email, wa: f.wa, place: f.place, city: f.city, at: now });
+    await d.db.deletePending(p.id);
+    // The coach row (name, WhatsApp, place) through the coach's own server code, as the panel would save it.
+    const call = async (fn, args) => JSON.parse((await d.engine.handle(f.slug, JSON.stringify({ fn, args }))).text);
+    const login = await call('adminLogin', [f.pin]);
+    if (login && login.ok) {
+      await call('saveCoach', [login.data.token, { name: f.name, phone: f.wa, location: [f.place, f.city].filter(Boolean).join(', ') }]);
+    }
+    const plan = JSON.parse(props.XNK_PLAN);
+    return { slug: f.slug, panel: APP + f.slug + '/', klien: APP + f.slug + '/klien/', trialUntil: plan.trialUntil, coach: !!(login && login.ok) };
+  }
+
+  return { check, start, resend, verify, LIMIT };
+}
+
+/** Same database calls on plain memory (tests, local runs). */
+function memoryDb() {
+  const pend = {}, tenants = {};
+  return {
+    _pend: pend, _tenants: tenants,
+    async counts(ip, email, now) {
+      const all = Object.values(pend).concat(Object.values(tenants).map(t => ({ ip: '', email: t.email, at: t.at, tenant: true })));
+      return {
+        ip: Object.values(pend).filter(p => ip && p.ip === ip && now - p.at < 3600e3).length,
+        email: Object.values(pend).filter(p => p.email === email && now - p.at < 86400e3).length,
+        today: all.filter(p => p.tenant && now - p.at < 86400e3).length,
+      };
+    },
+    async emailTaken(email) { return Object.values(tenants).some(t => t.email === email); },
+    async tenantExists(slug) { return !!tenants[slug]; },
+    async slugTaken(slug, email, now) {
+      return !!tenants[slug] || Object.values(pend).some(p => p.slug === slug && p.email !== email && now - p.at < LIMIT.codeMin * 60e3);
+    },
+    async savePending(p) { pend[p.id] = Object.assign({ tries: 0, sends: 1, sentAt: p.at }, p); },
+    async getPending(id) { return pend[id] ? Object.assign({}, pend[id]) : null; },
+    async updateCode(id, codeHash, keyHash, now) { Object.assign(pend[id], { codeHash, keyHash, sentAt: now, tries: 0 }); pend[id].sends++; },
+    async bumpTries(id) { pend[id].tries++; },
+    async deletePending(id) { delete pend[id]; },
+    async insertTenant(t) { tenants[t.slug] = t; },
+  };
+}
+
+/** The same calls on Postgres (tables signups and tenants in schema.sql); sql = the function's postgres client. */
+function pgDb(sql) {
+  const row = r => r && ({ id: r.id, email: r.email, slug: r.slug, ip: r.ip, data: r.data, codeHash: r.code_hash, keyHash: r.key_hash,
+    tries: r.tries, sends: r.sends, at: new Date(r.created_at).getTime(), sentAt: new Date(r.sent_at).getTime() });
+  return {
+    async counts(ip, email) {
+      const r = await sql`select
+        (select count(*)::int from signups where ip = ${ip} and ${ip} <> '' and created_at > now() - interval '1 hour') as ip,
+        (select count(*)::int from signups where email = ${email} and created_at > now() - interval '1 day') as email,
+        (select count(*)::int from tenants where source = 'signup' and created_at > now() - interval '1 day') as today`;
+      return r[0];
+    },
+    async emailTaken(email) { return (await sql`select 1 from tenants where email = ${email}`).length > 0; },
+    async tenantExists(slug) {
+      return (await sql`select 1 from tenants where tenant_id = ${slug} union all select 1 from tenant_state where tenant_id = ${slug}`).length > 0;
+    },
+    async slugTaken(slug, email) {
+      return (await sql`select 1 from tenants where tenant_id = ${slug}
+        union all select 1 from tenant_state where tenant_id = ${slug}
+        union all select 1 from signups where slug = ${slug} and email <> ${email} and created_at > now() - interval '30 minutes'`).length > 0;
+    },
+    async savePending(p) {
+      await sql`delete from signups where created_at < now() - interval '2 days'`;
+      await sql`insert into signups (id, email, slug, ip, data, code_hash, key_hash)
+                values (${p.id}, ${p.email}, ${p.slug}, ${p.ip}, ${sql.json(p.data)}, ${p.codeHash}, ${p.keyHash})`;
+    },
+    async getPending(id) { return row((await sql`select * from signups where id = ${id}`)[0]); },
+    async updateCode(id, codeHash, keyHash) {
+      await sql`update signups set code_hash = ${codeHash}, key_hash = ${keyHash}, sent_at = now(), tries = 0, sends = sends + 1 where id = ${id}`;
+    },
+    async bumpTries(id) { await sql`update signups set tries = tries + 1 where id = ${id}`; },
+    // The form (PIN included) is kept only until the account exists; the row stays as a count for the limits.
+    async deletePending(id) { await sql`update signups set data = '{}'::jsonb, code_hash = '', key_hash = '' where id = ${id}`; },
+    async insertTenant(t) {
+      await sql`insert into tenants (tenant_id, brand, email, wa, place, city, build, source)
+                values (${t.slug}, ${t.brand}, ${t.email}, ${t.wa}, ${t.place}, ${t.city}, 'lib', 'signup')`;
+    },
+  };
+}
+
+/** Public list for the app build (app.xnkcoach.id/<slug>/): brand and place only, never email or WhatsApp. */
+async function publicCoaches(sql) {
+  const r = await sql`select t.tenant_id, t.brand, t.place, t.city from tenants t
+                      join tenant_state s on s.tenant_id = t.tenant_id where not t.blocked order by t.created_at`;
+  return r.map(x => ({ slug: x.tenant_id, build: 'lib', brand: x.brand, place: { name: x.place || '', city: x.city || '' } }));
+}
+
+/** Cloudflare Turnstile siteverify. secret = Vault xnk_turnstile_secret (or Cloudflare's test secret off production). */
+function turnstileWith(secret, fetchFn) {
+  return async (token, ip) => {
+    if (!secret || !token) return false;
+    const body = new URLSearchParams({ secret, response: token });
+    if (ip) body.set('remoteip', ip);
+    const res = await (fetchFn || fetch)('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body });
+    const out = await res.json().catch(() => ({}));
+    return out && out.success === true;
+  };
+}
+const TURNSTILE_TEST_SECRET = '1x0000000000000000000000000000000AA';   // always passes (Cloudflare docs); never in production
+
+module.exports = { createSignup, memoryDb, pgDb, publicCoaches, turnstileWith, slugError, slugFrom, waNorm, pinError, clean,
+  wibDate, tenantProps, RESERVED, SLUG_RE, LIMIT, TRIAL_DAYS, TRIGGERS, TURNSTILE_TEST_SECRET };

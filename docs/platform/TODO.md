@@ -58,13 +58,13 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [x] **T-3188** One server build for every coach: the 57 Library text swaps (brand, site address, owner WhatsApp number, Form reviews, `LOCK_DEFAULT_ON`, "Didukung XNK") must hold on the engine ([Parity.md](Parity.md) `library`). Built 2026-12-10: the engine runs the Library build itself for a coach with prop `XNK_BUILD=lib` (`out/worker-lib.js`, loaded on first use; `engine.js` option `variants`); CI runs the whole suite on it (`check-compat.js`, `XNK_ENGINE=1`). A hub coach's move sets `XNK_BUILD=lib` (T-3140).
 - [x] **T-3171** Worker `xnkcoach-app` on `app.xnkcoach.id`: app start page, `/<slug>/` panel and `/<slug>/klien/` portal from the same build, per-slug storage prefix (D57). Built: `tools/build-app.js` (coach list `app/coaches.json`, start page `app/index.html`), deployed by xnkcoach.yml; hub coaches join at their move (build `lib`, Wave 5).
 - [x] **T-3172** `free` plan in `PLAN_TIERS` (3 clients, core features, push only) + `hub-harga.js` + XNK HQ tiers (D60).
-- [ ] **T-3173** Sign-up `xnkcoach.id/daftar`: email code, slug check, PIN, Turnstile, limits; engine creates the tenant (D59).
+- [ ] **T-3173** Sign-up `xnkcoach.id/daftar`: email code, slug check, PIN, Turnstile, limits; engine creates the tenant (D59). Built 2026-12-12 (draft PR, closed until the owner opens it): `adapters/signup.js`, engine route `_signup`, pages `/daftar/`, `/syarat/`, `/privasi/`, signed-up coaches on app.xnkcoach.id ([STATUS.md](STATUS.md)).
 - [ ] **T-3174** Table `coach_public` + Pengaturan → Halaman & akun (page, slug, plan, close account) (D62).
 - [ ] **T-3175** Coach page template `xnkcoach.id/<slug>` and the market `xnkcoach.id/cari` from the public data, edge-cached (D62).
 - [ ] **T-3176** Plan payments with proof, confirmed in XNK HQ (D63).
 - [ ] **T-3177** XNK HQ on the database, all at launch (D66): coaches, actions, money, growth, capacity, banner (Open.md §6).
 - [ ] **T-3178** Inactive Free accounts: reminder, freeze, page hidden (D61).
-- [ ] **T-3180** Trial, downgrade and referral: 14-day Pro trial (D68), pick-who-stays on downgrade (D74), invite links with a free month per paying invite (D77).
+- [ ] **T-3180** Trial, downgrade and referral: 14-day Pro trial (D68; built 2026-12-12 with T-3173: `XNK_PLAN.trialUntil` / `after`), pick-who-stays on downgrade (D74), invite links with a free month per paying invite (D77).
 - [ ] **T-3181** Sign-up extras: Syarat & Kebijakan Privasi draft for the owner (D73), guided tour (D80), client self-register switch (D69), Studio owners adding coaches (D84), Bantuan page + paid WhatsApp (D72).
 - [ ] **T-3182** Coach brand on installed apps for paid plans (D70); Free portal hides paid parts (D79); search order (D71); waitlist at 90 % of a Free limit (D83).
 - [x] **T-3183** New prices at launch (D85–D94): `PLAN_TIERS`, `hub-harga.js`, `PUSAT_TIERS` together (tests compare them); setup Standar removed, Custom kept; thank-you months for setup payers; Studio extra-coach add-on; unpaid → Free. Built 2026-12-10 (prices live at once, Zan); the 14-day trial is T-3180.

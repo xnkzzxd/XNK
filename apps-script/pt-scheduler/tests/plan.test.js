@@ -72,6 +72,29 @@ test('paket Free (T-3172): 3 klien aktif, fitur inti, tanpa email dan tanpa ring
   assert.equal(env.call('getAdminBootstrap', tok).plan, null, 'gratis (Komplimen) = tanpa batas');
 });
 
+test('paket: masa coba Pro 14 hari (T-3180, D68) — Pro sampai trialUntil, lalu turun ke Free sendiri', () => {
+  const env = hubEnv(), tok = env.adminToken();
+  env.call('hubPlan', SECRET, { tier: 'pro', trialUntil: '2999-01-01' });
+  let b = env.call('getAdminBootstrap', tok).plan;
+  assert.equal(b.tier, 'pro');
+  assert.equal(b.trialUntil, '2999-01-01');
+  assert.equal(JSON.parse(env.props.XNK_PLAN).after, 'free', 'bawaan sesudah masa coba = Free');
+  assert.notEqual(post(env, 'getFinancePage', [tok]).code, 'plan');
+  // Lewat tanggalnya: tidak ada yang ditulis, paket dibaca sebagai Free.
+  env.call('hubPlan', SECRET, { tier: 'pro', trialUntil: '2020-01-01' });
+  b = env.call('getAdminBootstrap', tok).plan;
+  assert.equal(b.tier, 'free');
+  assert.equal(b.trialEnded, '2020-01-01');
+  assert.equal(b.clients.max, 3);
+  assert.equal(post(env, 'getFinancePage', [tok]).code, 'plan');
+  assert.equal(JSON.parse(env.props.XNK_PLAN).tier, 'pro', 'tidak ada yang ditulis');
+  // after lain dihormati; isian salah ditolak.
+  env.call('hubPlan', SECRET, { tier: 'pro', trialUntil: '2020-01-01', after: 'starter' });
+  assert.equal(env.call('getAdminBootstrap', tok).plan.tier, 'starter');
+  assert.throws(() => env.call('hubPlan', SECRET, { tier: 'pro', trialUntil: '14 hari' }), /Tanggal tidak valid/);
+  assert.throws(() => env.call('hubPlan', SECRET, { tier: 'pro', trialUntil: '2999-01-01', after: 'emas' }), /Paket tidak dikenal/);
+});
+
 test('paket: produksi tanpa HUB_SECRET tidak pernah dibatasi', () => {
   const env = seededEnv();
   assert.throws(() => env.call('hubPlan', SECRET, { tier: 'starter' }), /Permintaan tidak valid/);
