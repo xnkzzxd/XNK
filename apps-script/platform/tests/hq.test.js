@@ -132,7 +132,7 @@ else {
     await applySql(sql, HQ_SQL);
     const mails = [];
     const hq = createHq(Object.assign({ sql, pure: P, fetch: N.fetch, ownerEmail: 'vault@contoh.id', mail: { send: async (m) => { mails.push(m); return 'ok'; } } }, opts || {}));
-    const r = await hq.importProps(Object.assign({}, props, { PUSAT_OLD_URL: OLD }));
+    const r = await hq.importProps(Object.assign({}, props, { PUSAT_OLD_URL: OLD }), { live: !(opts && opts.rehearsal) });
     const call = async (fn, ...args) => hq.handle(JSON.stringify({ fn, args }));
     const login = await call('pusatLogin', 'pin-rahasia-1');
     assert.equal(login.ok, true, login.error);
@@ -237,6 +237,15 @@ else {
     assert.equal(u.ok, true, u.error);
     assert.equal(N.coaches[EXEC(2)].st.readonly, false);
     assert.deepEqual(N.helper.map(h => h[0]).filter(x => x.startsWith('leave')), ['leave', 'leave-undo']);
+  });
+
+  test('hq: a rehearsal copy answers the dashboard but sends nothing on the timer (no double email or push kick)', async () => {
+    const N = network();
+    const t = Date.UTC(2026, 11, 13, 2, 0);   // 09:00 WIB, past the daily hour
+    const { hq, call, tok, mails } = await fresh(N, seedProps(), { now: () => t, rehearsal: true });
+    assert.equal((await call('pusatOverview', tok)).ok, true);
+    assert.deepEqual(await hq.tick(), { skipped: 'gladi' });
+    assert.equal(mails.length, 0);
   });
 
   test('hq: push targets for the hub workflow need the push secret; the kick runs every 10 minutes in WIB hours', async () => {
