@@ -15,7 +15,14 @@
 - app.xnkcoach.id: `build-app.js --signups` adds signed-up coaches (Library build through `build-tenant.js` with `{engine: true}`); the engine dispatches `xnk-signup` to rebuild it (Vault `xnk_gh_dispatch`); `/<slug>/?baru` waits on the 404 page until the build is live.
 - Pages `/daftar/`, `/syarat/`, `/privasi/` (`platform/site/`, `tools/build-signup.js`). Syarat and Privasi are drafts for the owner (D73). The Privacy text does not claim the PIN is hashed (Zan 2026-12-12: change the text, no hashing first).
 - Open switches: Vault `xnk_signup_open` = `on` opens sign-up on xnk-prod (the test project is always open, with Cloudflare's test Turnstile secret); Vault `xnk_turnstile_secret` + repo variable `TURNSTILE_SITEKEY` for the real keys (until then Cloudflare's test key, which production refuses).
-- Not in it: the coach page xnkcoach.id/<slug> for new coaches and Halaman & akun (T-3174/T-3175), backups for signed-up coaches (Supabase Free has none, and they have no Apps Script copy), parent-consent tick (own PR), the landing's Daftar button still opens the WhatsApp form.
+- Not in it: the coach page xnkcoach.id/<slug> for new coaches and Halaman & akun (T-3174/T-3175), parent-consent tick (own PR), the landing's Daftar button still opens the WhatsApp form.
+## 2026-12-12 · Nightly backup for signed-up coaches (T-3189, built, not switched on)
+
+- Coaches made by sign-up live only on xnk-prod (Free: no backups) and have no Apps Script copy. The old XNK HQ project (Google helper, keeps running after HQ moves) now pulls each of them every night 01:00–05:59 WIB and keeps `XNK Backup/<coach>/Malam/<coach> <date>.json.gz` in the owner's Drive, 8 kept; one email at 06:00 WIB when a coach is missing (`runPusatNight`, `setupNight`).
+- Engine: `POST …/_backup` (who) and `…/<coach>/_backup` (the whole store as gzip, `move.backupDump`: every sheet and property, trigger names), guarded by Vault `xnk_backup`; `adapters/night.js`. The health email adds "Cadangan malam coach baru: x dari y".
+- Restore and the monthly drill read the copies through `pusatNight` (moveExport's shape), so `_import` restores a signed-up coach with `{"backup": "latest"}` and the drill takes turns over them too. Tested end to end: backup → Drive → restore gives the same checksum per sheet, dates and number-like text exact.
+- Not in it: photos and payment proofs in Supabase Storage. Setup on prod: [Restore.md](Restore.md) "Setup".
+
 ## 2026-12-12 · XNK HQ on database tables (T-3177 step 1, built, not switched on)
 
 - Owner's choice: HQ is rewritten on real tables, not run as `Pusat.gs` on the engine (PR 297 closed as superseded). Plan: [HQ.md](HQ.md).

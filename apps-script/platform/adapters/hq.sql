@@ -56,7 +56,7 @@ create table if not exists hq_history (
   slug        text not null references hq_coaches (slug) on update cascade on delete cascade,
   day         text not null,                           -- YYYY-MM-DD (WIB)
   active30    integer, total integer, done7 integer, next7 integer,
-  mail        integer, fetch_n integer, trigger_min integer,
+  mail        integer, fetch_n integer, trigger_min numeric,   -- trigger minutes can be fractional (0.02)
   ok          smallint not null default 0,
   primary key (slug, day)
 );
@@ -70,6 +70,7 @@ create table if not exists hq_settings (
 -- their trial end lives in hq_subs.trial (T-3180).
 alter table hq_coaches add column if not exists source text not null default '';   -- '' (hub / wizard) | 'signup'
 alter table hq_subs    add column if not exists trial  text not null default '';   -- YYYY-MM-DD: Pro until this day, then Free
+alter table hq_history alter column trigger_min type numeric;  -- was integer in the first version
 
 alter table hq_coaches  enable row level security;
 alter table hq_subs     enable row level security;
