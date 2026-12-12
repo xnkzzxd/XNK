@@ -222,6 +222,8 @@ per bagian, tiap bagian punya tombol Simpan sendiri) bisa mengubah:
 - **Jam Operasional** per hari (`BUSINESS_HOURS_JSON`).
 - **Keamanan**: ganti PIN, `LOGIN_MAX_FAILS`, `LOGIN_LOCK_SECONDS`, `MEMBER_LOGIN_MAX_FAILS`,
   `ADMIN_SESSION_DAYS`. Kolom angka yang dikosongkan kembali ke nilai bawaan ("Bawaan …").
+  Saat login panel terkunci karena PIN salah berkali-kali, coach menerima satu email (ke `NOTIF_EMAIL` atau
+  email akun) berisi jam kunci berakhir; PIN yang dicoba tidak pernah ikut.
 
 Semuanya disimpan sebagai Script Properties; kosong = nilai bawaan di `Kode.gs`. Di HP, bagian
 dibuka satu per satu dan gerakan kembali di HP menutup bagian itu.

@@ -21,3 +21,20 @@ the copy; they live in the old project itself (the copy back keeps them current)
 Same steps against `xnk-test` with tenant `restore-test`. Nightly copies start only after a coach's move, so the
 rehearsal uses a Drive copy of the owner's live Sheet (File → Make a copy) as the backup. Nothing on the live site or
 in production changes. Result goes into STATUS.md.
+
+## Monthly drill (T-3187, D108)
+
+Automatic, on `xnk-test`, nothing to do by hand once set up:
+
+- On days 1–3 of each month pg_cron job `xnk-drill` (`apps-script/platform/adapters/drill.sql`) calls `.../xnk-engine/_drill`
+  every 10 minutes. From 09:00 WIB the engine picks the next coach (name order, one per month) among the Vault entries
+  `xnk_move_<coach>` of xnk-test, reads that coach's newest copy in `XNK Backup/<coach>/Malam` through `moveExport`
+  `{backup: 'latest'}` (the old project's `MOVE_EXPORT_SRC` is not touched), loads it into tenant `restore-test`
+  without triggers, compares every sheet (rows + checksum), drops the tenant again and emails the owner (Vault
+  `xnk_owner_email`, Resend key of xnk-test): coach, copy name and age, sheets, rows, clients, mismatches.
+- It fails (email says GAGAL) when a sheet differs, the copy is older than 2 days (nightly backup stopped), there is
+  no copy yet, or the copy does not finish in 30 calls.
+- Run one now: `select net.http_post(<engine_url> || '_drill', '{"force": true}'::jsonb, '{}'::jsonb, jsonb_build_object('Content-Type','application/json','x-xnk-cron', <cron secret>))`
+  on xnk-test, repeated while it answers `did: "wait"`.
+- Setup per project (once): engine deployed with this code, `drill.sql` run, `xnk_move_<coach>` copied into xnk-test
+  Vault (same value as on xnk-prod).
