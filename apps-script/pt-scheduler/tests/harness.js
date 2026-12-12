@@ -313,6 +313,7 @@ function createEnv(opts = {}) {
   };
   const driveCopy = c => ({
     getId: () => c.id, getName: () => c.name, isTrashed: () => !!c.trashed, getDateCreated: () => new Date(c.created),
+    getMimeType: () => 'application/vnd.google-apps.spreadsheet',
     setTrashed(t) { c.trashed = t; return this; },
   });
   const driveCopyable = id => (id !== env.ss.getId() ? undefined : {
