@@ -68,6 +68,7 @@ const PUSAT = 'https://script.google.com/macros/s/AKfycbPUSATHUBCHECK00000000000
 const PUSAT_CALLS = [];
 // T-2262: 30 hari riwayat palsu untuk grafik (angka saja).
 const HIST_A = Array.from({ length: 30 }, (_, i) => [new Date(Date.now() + 7 * 3600e3 - (29 - i) * 86400e3).toISOString().slice(0, 10), 6 + Math.round(i / 4), 15 + Math.round(i / 5), 8 + (i % 5) + Math.round(i / 6), 5 + (i % 4), 3, 9000 + i * 200, 12, 1]);
+let PUSAT_PAYQ = null;   // T-3176: bukti bayar paket dari panel coach (hanya XNK HQ baru mengirim payReqs)
 let PUSAT_OUT = null;   // T-2252: keadaan coach keluar claudia di XNK HQ palsu
 // T-2251 / T-2264: langganan palsu claudia (bawaan gratis), bentuk sama dengan subView_ di Pusat.gs.
 // T-2265: paket dan harga dari satu sumber (sama dengan PUSAT_TIERS di Pusat.gs, dicek tests/hub.test.js).
@@ -105,6 +106,13 @@ function fakePusat(req) {
       final: { state: 'jalan', dirUrl: 'https://drive.google.com/drive/folders/AKHIRHUBCHECK', fileUrl: '', xlsxUrl: '', xlsxError: '', error: '', at: '' } };
     return { ok: true, data: { slug: req.args[1], day: PUSAT_OUT.day, deleteOn: PUSAT_OUT.deleteOn, dirUrl: PUSAT_OUT.final.dirUrl, readonly: 'ok', push: 'ok', backup: 'ok', hub: 'ok' } };
   }
+  if (req.fn === 'pusatPayProof') return { ok: true, data: { req: PUSAT_PAYQ.list[0], dataUrl: 'data:image/png;base64,' + RECEIPT_PNG } };
+  if (req.fn === 'pusatPayDecide') {
+    PUSAT_CALLS.payq = req.args.slice(1);
+    if (req.args[3] !== true && !req.args[4]) return { ok: false, error: 'Tulis alasan penolakan untuk coach.' };
+    PUSAT_PAYQ.list = [];
+  }
+  if (req.fn === 'pusatPayInfoSave') { PUSAT_CALLS.payInfo = req.args[1]; PUSAT_PAYQ.info = req.args[1]; }
   // T-2251: langganan (bawaan gratis); simpan dan aksi menjawab overview baru.
   if (req.fn === 'pusatPlanSave') { PUSAT_CALLS.plan = req.args.slice(1); const d = req.args[2]; PUSAT_PLAN.on = d.on; PUSAT_PLAN.limits.clients = d.clients === '' ? null : Number(d.clients); PUSAT_PLAN.enforceFrom = d.enforceFrom === 'warn' ? '2026-12-28' : d.enforceFrom; if (d.tier) PUSAT_PLAN.tier = d.tier; }
   else if (req.fn === 'pusatSubSave') {
@@ -125,12 +133,15 @@ function fakePusat(req) {
   else if (req.fn === 'pusatAction' && req.args[1] === 'leave-undo') { PUSAT_CALLS.undo = req.args[2]; PUSAT_OUT = null; }
   else if (req.fn === 'pusatAction') { if (req.args[1] === 'backup') PUSAT_CALLS.backup = true; return { ok: true, data: { started: req.args[1], slug: req.args[2] } }; }
   const st = (ok, problems) => ({ at: new Date().toISOString(), ok, problems, data: { lib: { commit: 'c'.repeat(40) }, api: 1, triggers: { runReminderTick: 1 }, reminders: { enabled: true, lastTickAt: new Date().toISOString() }, clients: { total: 21, active30d: 13 }, sessions: { done7d: 17, next7d: 9 }, quota: { date: '2026-11-19', mail: 12, fetch: 15200, triggerMin: 20, mailRemaining: 84 }, quotaDays: [{ date: '2026-11-18', mail: 31, fetch: 18400, triggerMin: 0.05 }], readonly: !!PUSAT_SUB.readonly, left: !!PUSAT_OUT } });
-  return { ok: true, data: { hub: 'https://xnk.web.id', latest: { version: 11, commit: 'c'.repeat(40) }, canAct: true, fetchToday: 34, money: fakeMoney(), tiers: PUSAT_TIERS, setupPrices: require('./hub-harga').pusatShape().setup, quotaLimits: { mail: 100, fetch: 20000, triggerMin: 90 }, setup: { ok: false, auth: false, daily: true, backup: true, editor: 'https://script.google.com/d/SCRIPTPUSAT/edit' },
+  const pq = PUSAT_PAYQ ? { payReqs: PUSAT_PAYQ.list, payInfo: PUSAT_PAYQ.info } : {};
+  return { ok: true, data: Object.assign(pq, { hub: 'https://xnk.web.id', latest: { version: 11, commit: 'c'.repeat(40) }, canAct: true, fetchToday: 34, money: fakeMoney(), tiers: PUSAT_TIERS, setupPrices: require('./hub-harga').pusatShape().setup, quotaLimits: { mail: 100, fetch: 20000, triggerMin: 90 }, setup: { ok: false, auth: false, daily: true, backup: true, editor: 'https://script.google.com/d/SCRIPTPUSAT/edit' },
     places: { claudia: { name: 'Gold Gym Kemang', city: 'Jakarta Selatan' }, 'claudia-2': null }, coaches: [
     { slug: 'claudia', exec: EXEC_A, hist: HIST_A, registeredAt: new Date().toISOString(), panel: 'https://xnk.web.id/claudia/', klien: 'https://xnk.web.id/claudia/klien/', status: st(true, []),
       backup: { at: '2026-11-15T03:00:00.000Z', okAt: '2026-11-15T03:00:00.000Z', fileUrl: 'https://docs.google.com/spreadsheets/d/BACKUPHUBCHECK/edit', rows: 321, error: '', fails: 0, queued: !!PUSAT_CALLS.backup, running: false }, push: PUSAT_OUT ? { on: false, active: false, subs: 0, at: '', error: '' } : { on: true, active: true, subs: 3, at: new Date().toISOString(), error: '' }, sub: Object.assign({}, PUSAT_SUB), plan: PUSAT_OUT ? null : JSON.parse(JSON.stringify(PUSAT_PLAN)), out: PUSAT_OUT },
-  ] } };
+  ] }) };
 }
+// Struk palsu 1×1 abu (bukti bayar).
+const RECEIPT_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN89+7dfwAJcwPMYBHVrAAAAABJRU5ErkJggg==';
 
 async function newContext(browser, be, seen) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -543,6 +554,29 @@ async function makeLogos(browser) {
       await page.goBack();
       await page.waitForTimeout(350);
       check(await page.evaluate(() => !document.getElementById('dash').classList.contains('insp-open')) && page.url().endsWith('/adminxnk/'), 'HP: tombol kembali menutup lembar, tetap di /adminxnk');
+      // T-3176: bukti bayar dari panel coach: daftar, foto, tolak perlu alasan, konfirmasi; rekening untuk coach.
+      PUSAT_PAYQ = { list: [{ slug: 'claudia', id: 'pp1', at: '2026-12-12T03:00:00.000Z', tier: 'pro30', name: 'Pro 30', cycle: 'bulanan', amount: 249000, status: 'menunggu' }], info: { bank: 'BCA', account: '123 456 7890', holder: 'XNK Coach', qris: '' } };
+      await page.reload();
+      await page.waitForSelector('#nav-uang');
+      await page.click('#nav-uang');
+      await page.waitForSelector('#payq .pq-row', { timeout: 5000 }).catch(() => {});
+      check((await txt('#payq')).includes('Pro 30') && (await txt('#payq')).includes('Rp 249.000') && (await page.inputValue('#pi-a')) === '123 456 7890', 'Uang: bukti bayar menunggu dan rekening untuk coach');
+      await shot('hq-1440-uang-bukti');
+      await page.click('#payq [data-act="payq-open"]');
+      await page.waitForSelector('#dlgPayq[open] .pq-img', { timeout: 5000 }).catch(() => {});
+      check(await page.isVisible('#dlgPayq .pq-img'), 'Cek bukti: foto bukti tampil (data URL)');
+      await shot('hq-1440-bukti-dialog');
+      await clearDm();
+      await page.click('#dlgPayq [data-act="payq-tolak"]');
+      check((await dm()).includes('alasan') && !PUSAT_CALLS.payq, 'Tolak tanpa alasan: ditahan di halaman');
+      await page.click('#dlgPayq [data-act="payq-ok"]');
+      await waitDm('Lunas');
+      check(JSON.stringify(PUSAT_CALLS.payq) === JSON.stringify(['claudia', 'pp1', true, '']) && !(await page.isVisible('#dlgPayq')) && (await txt('#payq')).includes('Tidak ada bukti'), 'Konfirmasi lunas: dikirim ke HQ, dialog tertutup, daftar kosong');
+      await page.fill('#pi-a', '999 888');
+      await page.click('.payinfo-form button[type="submit"]');
+      await waitDm('Rekening disimpan');
+      check(PUSAT_CALLS.payInfo && PUSAT_CALLS.payInfo.account === '999 888', 'Rekening untuk coach: disimpan lewat pusatPayInfoSave');
+      PUSAT_PAYQ = null;
       await page.click('#nav-sistem');
       await page.click('#page-sistem [data-act="keluar"]');
       check(await page.isVisible('#pin') && (await page.textContent('#list')) === '', 'keluar: data dihapus dari layar');

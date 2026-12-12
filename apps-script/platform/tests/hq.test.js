@@ -141,8 +141,8 @@ else {
   // Fields that differ by design: timestamps of this run, backup + setup (Google helper), the fetch counter.
   const strip = (ov) => {
     const x = JSON.parse(JSON.stringify(ov));
-    delete x.setup; delete x.fetchToday; delete x.latest;
-    x.coaches.forEach((c) => { delete c.backup; if (c.status) delete c.status.at; if (c.sub.pushed) delete c.sub.pushed.at; if (c.plan.pushed) delete c.plan.pushed.at; if (c.plan.brand.pushed) delete c.plan.brand.pushed.at; if (c.push) delete c.push.at; });
+    delete x.setup; delete x.fetchToday; delete x.latest; delete x.payReqs; delete x.payInfo;   // T-3176: new HQ only
+    x.coaches.forEach((c) => { delete c.backup; delete c.source; if (c.status) delete c.status.at; if (c.sub.pushed) delete c.sub.pushed.at; if (c.plan.pushed) delete c.plan.pushed.at; if (c.plan.brand.pushed) delete c.plan.brand.pushed.at; if (c.push) delete c.push.at; });
     return x;
   };
 
@@ -187,7 +187,9 @@ else {
     assert.equal(a.data.coaches[1].sub.due, P.addMonths_(wib(3), 1));
     [a, b] = await both('pusatPlanSave', 'claudia', { on: ['finance', 'nutrition'], clients: '25', coaches: '' });
     assert.deepEqual(a.data.coaches[0].plan.on, b.data.coaches[0].plan.on);
-    assert.deepEqual(N.coaches[EXEC(1)].st.plan, O.coaches[EXEC(1)].st.plan);
+    const noBill = p => { const x = Object.assign({}, p); delete x.bill; delete x.pay; return x; };   // T-3176: the new HQ also sends the bill
+    assert.deepEqual(noBill(N.coaches[EXEC(1)].st.plan), O.coaches[EXEC(1)].st.plan);
+    assert.deepEqual(N.coaches[EXEC(1)].st.plan.bill, { cycle: 'bulanan', due: a.data.coaches[0].sub.due, price: a.data.coaches[0].sub.price });
     [a, b] = await both('pusatAction', 'sub-ro-on', 'claudia');
     assert.equal(N.coaches[EXEC(1)].st.readonly, true);
     assert.equal(O.coaches[EXEC(1)].st.readonly, true);
@@ -310,5 +312,67 @@ else {
     assert.equal((await hq.handle('{"fn":"setupPusat","args":[]}')).error, 'Permintaan tidak valid.');
     assert.equal((await hq.handle('not json')).ok, false);
     assert.equal((await hq.handle(JSON.stringify({ fn: 'pusatLogin', args: ['x'] }))).error, 'PIN XNK HQ belum diatur.');
+  });
+  test('hq: plan payments from the panel (T-3176): sign-up coach registered, proofs listed, confirm pushes the plan, refuse needs a reason', async () => {
+    const N = network(), props = seedProps();
+    const { hq, call, tok, mails } = await fresh(N, props);
+    await applySql(sql, fs.readFileSync(path.join(__dirname, '..', 'adapters', 'schema.sql'), 'utf8'));
+    const { pgDb } = require('../adapters/signup.js');
+    const ENG = 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/xnk-engine/budi';
+    await sql`delete from props where tenant_id = 'budi'`;
+    assert.equal(await pgDb(sql).registerHq({ slug: 'budi', exec: ENG, secret: SECRET(7), email: 'budi@contoh.id', trial: wib(10) }), true);
+    // Fake engine coach: proof + decision, and its PLAN_PAY_REQ lives in the props table like on the engine.
+    const req = { id: 'pp1', at: '2026-12-12T03:00:00.000Z', tier: 'pro30', name: 'Pro 30', cycle: 'bulanan', amount: 249000, status: 'menunggu', note: '', decidedAt: '' };
+    await sql`insert into props (tenant_id, key, value) values ('budi', 'PLAN_PAY_REQ', ${JSON.stringify(Object.assign({ file: 'f1' }, req))})`;
+    const got = { plan: null, decide: null };
+    N.coaches[ENG] = { fn: (q) => {
+      if (q.args[0] !== SECRET(7)) return { ok: false, error: 'Permintaan tidak valid.' };
+      if (q.fn === 'hubPayProof') return { ok: true, data: { req, dataUrl: 'data:image/jpeg;base64,AAAA' } };
+      if (q.fn === 'hubPayDecide') { got.decide = q.args.slice(1); req.status = q.args[2] ? 'ok' : 'tolak'; return { ok: true, data: { req } }; }
+      if (q.fn === 'hubPlan') { got.plan = q.args[1]; return { ok: true, data: { plan: { clients: 1, coaches: 1 } } }; }
+      if (q.fn === 'hubReadonly') return { ok: true, data: { on: !!q.args[1] } };
+      return { ok: false, code: 'unknown_fn' };
+    } };
+    let ov = (await call('pusatOverview', tok)).data;
+    const budi = ov.coaches.filter(c => c.slug === 'budi')[0];
+    assert.equal(budi.source, 'signup');
+    assert.equal(budi.panel, 'https://app.xnkcoach.id/budi/');
+    assert.equal(budi.plan.tier, 'pro', 'trial shows as Pro');
+    assert.deepEqual(ov.payReqs.map(r => [r.slug, r.id, r.amount]), [['budi', 'pp1', 249000]]);
+    assert.ok(!JSON.stringify(ov).includes(SECRET(7)));
+    // Bank / QRIS reach every coach with the plan (trial included).
+    const saved = await call('pusatPayInfoSave', tok, { bank: 'BCA', account: '123 456 7890', holder: 'XNK', qris: 'https://xnkcoach.id/qris.png' });
+    assert.equal(saved.ok, true, saved.error);
+    assert.deepEqual(got.plan, { tier: 'pro', trialUntil: wib(10), after: 'free', pay: { bank: 'BCA', account: '123 456 7890', holder: 'XNK', qris: 'https://xnkcoach.id/qris.png' } });
+    assert.equal((await call('pusatPayInfoSave', tok, { account: 'abc' })).error, 'Nomor rekening hanya angka.');
+    // The 5-minute tick emails the owner once per proof.
+    await hq.tick(); await hq.tick();
+    assert.equal(mails.filter(m => /bukti bayar paket/.test(m.subject)).length, 1);
+    const proof = await call('pusatPayProof', tok, 'budi');
+    assert.equal(proof.data.dataUrl, 'data:image/jpeg;base64,AAAA');
+    assert.equal((await call('pusatPayDecide', tok, 'budi', 'pp1', false, '')).error, 'Tulis alasan penolakan untuk coach.');
+    assert.equal((await call('pusatPayDecide', tok, 'budi', 'pp0', true)).error, 'Permintaan ini sudah diganti atau dibatalkan coach. Muat ulang.');
+    const ok = await call('pusatPayDecide', tok, 'budi', 'pp1', true, '');
+    assert.equal(ok.ok, true, ok.error);
+    assert.deepEqual(got.decide, ['pp1', true, '']);
+    const b2 = ok.data.coaches.filter(c => c.slug === 'budi')[0];
+    assert.equal(b2.sub.tier, 'pro30');
+    assert.equal(b2.sub.due, P.addMonths_(wib(0), 1), 'paid month starts today after the trial');
+    assert.equal(b2.sub.pay.at(-1).amount, 249000);
+    assert.equal(got.plan.tier, 'pro30');
+    assert.equal(got.plan.trialUntil, undefined);
+    assert.deepEqual(got.plan.bill, { cycle: 'bulanan', due: b2.sub.due, price: 249000 });
+    await sql`update props set value = ${JSON.stringify(req)} where tenant_id = 'budi' and key = 'PLAN_PAY_REQ'`;   // what the engine coach stored
+    assert.deepEqual((await call('pusatOverview', tok)).data.payReqs, []);
+    // An Apps Script coach's proof comes with its daily status.
+    N.coach(1, { payReq: { id: 'ppA', at: '2026-12-12T04:00:00.000Z', tier: 'starter', name: 'Starter', cycle: 'tahunan', amount: 990000, status: 'menunggu' } });
+    ov = (await call('pusatCheck', tok, 'claudia')).data;
+    assert.deepEqual(ov.payReqs.map(r => r.slug), ['claudia']);
+    // The final copy from the old HQ keeps sign-up coaches.
+    await hq.importProps(Object.assign({}, props, { PUSAT_OLD_URL: OLD }), { live: true });
+    assert.equal((await sql`select count(*)::int n from hq_coaches where slug = 'budi'`)[0].n, 1);
+    assert.equal((await sql`select tier from hq_subs where slug = 'budi'`)[0].tier, 'pro30');
+    await sql`delete from props where tenant_id = 'budi'`;
+    await sql`delete from hq_coaches where slug = 'budi'`;
   });
 }

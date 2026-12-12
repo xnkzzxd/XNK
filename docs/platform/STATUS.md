@@ -1,5 +1,12 @@
 # Phase V status (newest first)
 
+## 2026-12-12 · Plan payments from the panel (T-3176, same draft PR as sign-up)
+
+- Coach: Pengaturan → Akun → **Bayar / naik paket**: pick Starter / Pro 30 / Pro Unlimited / Studio and bulanan / tahunan / lifetime, transfer to the bank or QRIS XNK HQ sends, upload the proof photo, wait. Works in read-only mode. No payment gateway (D63).
+- XNK HQ (new HQ on the engine only): Uang shows "Bukti bayar menunggu" and "Rekening untuk coach"; Konfirmasi lunas records the payment, starts the paid period today (after a trial) and pushes the plan; Tolak sends the reason to the coach. One email to the owner per new proof (5-minute tick, only once HQ is live).
+- Sign-up coaches are registered in XNK HQ at sign-up (trial kept in `hq_subs.trial`); the final copy from the old HQ keeps them.
+- To switch on: apply `hq.sql` (new columns), set the bank / QRIS in HQ → Uang after the final copy (a QRIS image link on raw.githubusercontent.com works on the hub's CSP).
+
 ## 2026-12-12 · Coach sign-up xnkcoach.id/daftar (T-3173, draft PR; closed until the owner opens it)
 
 - `adapters/signup.js` + engine route `POST …/xnk-engine/_signup` (`check` / `start` / `resend` / `verify`): name, WhatsApp, email → address (live check: reserved and rude words, our tables, hub addresses from xnkcoach.id/_taken.json) + place and city → 6-digit PIN + consent + Cloudflare Turnstile → a 6-digit email code **and** an email link (D110), 30 minutes, 5 wrong codes, a new code once a minute (3 per form). Limits: 5 forms per IP per hour, 3 per email per day, 50 new coaches a day, one account per email. The form (PIN included) is emptied as soon as the account exists.

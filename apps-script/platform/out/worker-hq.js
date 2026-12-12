@@ -57,10 +57,10 @@ function createHq(o) {
   async function load(tx) {
     const S = { coaches: {}, subs: {}, plans: {}, hist: {}, set: {}, dirty: new Set(), setDirty: new Set(), histDirty: new Set(), fetches: 0 };
     for (const r of await tx`select * from hq_coaches order by slug`) {
-      S.coaches[r.slug] = { exec: r.exec, secret: r.secret, at: iso(r.registered_at), status: r.status || null, push: r.push || {}, out: r.out_state || null, siteq: r.site_queue || '' };
+      S.coaches[r.slug] = { exec: r.exec, secret: r.secret, at: iso(r.registered_at), status: r.status || null, push: r.push || {}, out: r.out_state || null, siteq: r.site_queue || '', source: r.source || '' };
     }
     for (const r of await tx`select * from hq_subs`) {
-      S.subs[r.slug] = { tier: r.tier, cycle: r.cycle, price: Number(r.price), due: r.due, email: r.email, ro: r.ro, setup: r.setup, sent: r.sent || {}, pushed: r.pushed || null, thanks: r.thanks || null, pay: [] };
+      S.subs[r.slug] = { tier: r.tier, cycle: r.cycle, price: Number(r.price), due: r.due, email: r.email, ro: r.ro, setup: r.setup, sent: r.sent || {}, pushed: r.pushed || null, thanks: r.thanks || null, trial: r.trial || '', pay: [] };
     }
     for (const r of await tx`select * from hq_payments order by slug, id`) {
       const s = S.subs[r.slug];
@@ -88,20 +88,20 @@ function createHq(o) {
     }
     const live = Object.keys(S.coaches);
     if (S.dirty.size) {
-      await tx`delete from hq_coaches where not (slug = any(${live}))`;
+      await tx`delete from hq_coaches where not (slug = any(${live})) and source <> 'signup'`;   // sign-up coaches stay (T-3176)
       for (const slug of S.dirty) {
         const c = S.coaches[slug];
         if (!c) continue;
-        await tx`insert into hq_coaches (slug, exec, secret, registered_at, status, push, out_state, site_queue)
-          values (${slug}, ${c.exec}, ${c.secret}, ${c.at}, ${c.status ? tx.json(c.status) : null}, ${tx.json(c.push || {})}, ${c.out ? tx.json(c.out) : null}, ${c.siteq || ''})
+        await tx`insert into hq_coaches (slug, exec, secret, registered_at, status, push, out_state, site_queue, source)
+          values (${slug}, ${c.exec}, ${c.secret}, ${c.at}, ${c.status ? tx.json(c.status) : null}, ${tx.json(c.push || {})}, ${c.out ? tx.json(c.out) : null}, ${c.siteq || ''}, ${c.source || ''})
           on conflict (slug) do update set exec = excluded.exec, secret = excluded.secret, registered_at = excluded.registered_at, status = excluded.status,
             push = excluded.push, out_state = excluded.out_state, site_queue = excluded.site_queue`;
         const s = S.subs[slug];
         if (s) {
-          await tx`insert into hq_subs (slug, tier, cycle, price, due, email, ro, setup, sent, pushed, thanks)
-            values (${slug}, ${s.tier}, ${s.cycle}, ${s.price}, ${s.due}, ${s.email}, ${s.ro}, ${tx.json(s.setup)}, ${tx.json(s.sent || {})}, ${s.pushed ? tx.json(s.pushed) : null}, ${s.thanks ? tx.json(s.thanks) : null})
+          await tx`insert into hq_subs (slug, tier, cycle, price, due, email, ro, setup, sent, pushed, thanks, trial)
+            values (${slug}, ${s.tier}, ${s.cycle}, ${s.price}, ${s.due}, ${s.email}, ${s.ro}, ${tx.json(s.setup)}, ${tx.json(s.sent || {})}, ${s.pushed ? tx.json(s.pushed) : null}, ${s.thanks ? tx.json(s.thanks) : null}, ${s.trial || ''})
             on conflict (slug) do update set tier = excluded.tier, cycle = excluded.cycle, price = excluded.price, due = excluded.due, email = excluded.email,
-              ro = excluded.ro, setup = excluded.setup, sent = excluded.sent, pushed = excluded.pushed, thanks = excluded.thanks`;
+              ro = excluded.ro, setup = excluded.setup, sent = excluded.sent, pushed = excluded.pushed, thanks = excluded.thanks, trial = excluded.trial`;
           await tx`delete from hq_payments where slug = ${slug}`;
           for (const p of (s.pay || []).slice(-P.PUSAT_PAY_KEEP)) {
             await tx`insert into hq_payments (slug, at, date, amount, kind, due, next, note)
@@ -562,10 +562,11 @@ function createHq(o) {
       sent: s.sent && typeof s.sent === 'object' ? s.sent : {},
       pushed: s.pushed && typeof s.pushed === 'object' ? s.pushed : null,
       thanks: s.thanks && typeof s.thanks === 'object' ? s.thanks : null,
+      trial: P.validDate_(s.trial) ? s.trial : '',   // T-3180: sign-up trial (Pro until this WIB date, then Free)
     };
   }
   function subPut(S, slug, s) {
-    S.subs[slug] = { tier: s.tier, cycle: s.cycle, price: s.price, due: s.due || '', email: s.email || '', ro: s.ro, setup: s.setup, sent: s.sent || {}, pushed: s.pushed || null, thanks: s.thanks || null, pay: (s.pay || []).slice(-P.PUSAT_PAY_KEEP) };
+    S.subs[slug] = { tier: s.tier, cycle: s.cycle, price: s.price, due: s.due || '', email: s.email || '', ro: s.ro, setup: s.setup, sent: s.sent || {}, pushed: s.pushed || null, thanks: s.thanks || null, trial: s.trial || '', pay: (s.pay || []).slice(-P.PUSAT_PAY_KEEP) };
     touch(S, slug);
   }
   const plan = (S, slug) => S.plans[slug] || {};
@@ -775,6 +776,116 @@ function createHq(o) {
     if (notice) ov.notice = notice;
     return ov;
   }
+  // ── Plan payments from the coach's panel (T-3176, D63) ──────────────────────────────────────────────────────
+  // The coach sends a proof photo (src/BayarPaket.gs, Script Property PLAN_PAY_REQ, photo in the coach's private Drive /
+  // Storage). Engine coaches are read straight from the props table (one query, so the dashboard and the 5-minute tick
+  // see a new proof at once); Apps Script coaches through the daily hubStatus (status.data.payReq). The photo is only
+  // fetched when the owner opens it (hubPayProof). Confirm = the same bookkeeping as "Catat bayar" + plan push.
+
+  /** Bank / QRIS shown to coaches, or null. Setting PAY_INFO = {bank, account, holder, qris}. */
+  function payInfo(S) {
+    const v = S.set.PAY_INFO;
+    if (!v || typeof v !== 'object') return null;
+    const out = { bank: String(v.bank || ''), account: String(v.account || ''), holder: String(v.holder || '') };
+    if (/^https:\/\/[^\s"'<>]+$/.test(String(v.qris || ''))) out.qris = String(v.qris);
+    return out.account || out.qris ? out : null;
+  }
+  async function pusatPayInfoSave(S, token, info) {
+    await requireOwner(S, token);
+    info = info && typeof info === 'object' ? info : {};
+    const t = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
+    const v = { bank: t(info.bank, 40), account: t(info.account, 40), holder: t(info.holder, 60), qris: t(info.qris, 400) };
+    if (v.account && !/^[\d\s-]{4,40}$/.test(v.account)) throw new Error('Nomor rekening hanya angka.');
+    if (v.qris && !/^https:\/\/[^\s"'<>]+$/.test(v.qris)) throw new Error('Link gambar QRIS harus diawali https://.');
+    setSet(S, 'PAY_INFO', v.account || v.qris ? v : null);
+    for (const slug of Object.keys(S.coaches).sort()) { if (!S.coaches[slug].out) await planSync(S, slug, false); }
+    return overview(S);
+  }
+  const engineTenant = exec => { const m = String(exec || '').match(ENGINE_EXEC_RE) ? String(exec).split('/').pop() : ''; return m; };
+  /** Open proofs waiting for the owner: [{slug, id, at, tier, name, cycle, amount}]. */
+  async function payReqs(S) {
+    const out = [], byTenant = {};
+    for (const slug of Object.keys(S.coaches)) {
+      const c = S.coaches[slug];
+      if (c.out) continue;
+      const t = engineTenant(c.exec);
+      if (t) byTenant[t] = slug;
+      else {
+        const r = c.status && c.status.data && c.status.data.payReq;
+        if (r && r.status === 'menunggu') out.push(Object.assign({ slug }, r));
+      }
+    }
+    const tenants = Object.keys(byTenant);
+    if (tenants.length) {
+      let rows = [];
+      try { rows = await sql`select tenant_id, value from props where key = 'PLAN_PAY_REQ' and tenant_id = any(${tenants})`; } catch (e) { rows = []; }
+      for (const r of rows) {
+        let v = null;
+        try { v = JSON.parse(r.value); } catch (e) { v = null; }
+        if (!v || v.status !== 'menunggu' || !v.id) continue;
+        out.push({ slug: byTenant[r.tenant_id], id: String(v.id), at: String(v.at || ''), tier: String(v.tier || ''), name: (P.PUSAT_TIERS[v.tier] || {}).name || String(v.tier || ''),
+          cycle: String(v.cycle || ''), amount: Number(v.amount) || 0, status: 'menunggu' });
+      }
+    }
+    return out.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  }
+  async function pusatPayProof(S, token, slug) {
+    await requireOwner(S, token);
+    slug = String(slug || '');
+    needCoach(S, slug, false);
+    const j = await ask(S, await execOf(S, slug), { fn: 'hubPayProof', args: [S.coaches[slug].secret] });
+    if (j && j.code === 'unknown_fn') throw new Error('Server coach belum punya bayar paket; perbarui coach.');
+    if (!j || !j.ok) throw new Error(j && j.error ? j.error : 'Server coach tidak menjawab.');
+    return j.data;
+  }
+  async function pusatPayDecide(S, token, slug, id, ok, note) {
+    await requireOwner(S, token);
+    slug = String(slug || ''); id = String(id || '');
+    needCoach(S, slug);
+    const c = S.coaches[slug], exec = await execOf(S, slug);
+    const j = await ask(S, exec, { fn: 'hubPayProof', args: [c.secret] });
+    if (!j || !j.ok) throw new Error(j && j.error ? j.error : 'Server coach tidak menjawab.');
+    const r = j.data && j.data.req;
+    if (!r || r.id !== id) throw new Error('Permintaan ini sudah diganti atau dibatalkan coach. Muat ulang.');
+    if (r.status !== 'menunggu') throw new Error('Permintaan ini sudah diputus.');
+    note = String(note == null ? '' : note).replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (ok !== true && !note) throw new Error('Tulis alasan penolakan untuk coach.');
+    let notice = '';
+    if (ok === true) {
+      if (!P.PUSAT_PLAN_TIER[r.tier] || r.tier === 'free') throw new Error('Paket di permintaan tidak dikenal.');
+      if (['bulanan', 'tahunan', 'lifetime'].indexOf(r.cycle) === -1) throw new Error('Cara bayar di permintaan tidak dikenal.');
+      const s = sub(S, slug);
+      s.tier = r.tier; s.cycle = r.cycle; s.plan = P.planOf_(r.tier, r.cycle); s.trial = '';
+      const price = tierPrice(S, slug, r.tier, r.cycle);
+      s.price = price != null ? price : Math.max(0, Math.floor(Number(r.amount) || 0));
+      if (s.plan === 'bulanan' && (!s.due || s.due < today())) s.due = today();   // trial / Free / lapsed: the paid period starts today
+      if (s.plan !== 'bulanan') s.due = '';
+      subPut(S, slug, s);
+      const pl = plan(S, slug); delete pl.features; planPut(S, slug, pl);
+      notice = await subPay(S, slug, { kind: s.plan === 'bulanan' ? 'langganan' : 'lifetime', amount: String(Math.max(1, Number(r.amount) || 0)), note: 'Bukti dari panel' });
+    }
+    try {
+      const d = await ask(S, exec, { fn: 'hubPayDecide', args: [c.secret, id, ok === true, note] });
+      if (!d || !d.ok) throw new Error(d && d.error ? d.error : 'tanpa jawaban');
+    } catch (e) { notice = (notice ? notice + ' ' : '') + 'Coach belum menerima keputusan: ' + errMsg(e).slice(0, 120) + '.'; }
+    const sent = Object.assign({}, S.set.PAYQ_SENT || {}); delete sent[id]; setSet(S, 'PAYQ_SENT', sent);
+    const ov = await overview(S);
+    if (notice) ov.notice = notice;
+    return ov;
+  }
+  /** 5-minute tick: one email to the owner per new proof. */
+  async function payNotify(S) {
+    const list = await payReqs(S), was = S.set.PAYQ_SENT || {}, keep = {};
+    const fresh = list.filter(r => !was[r.id]);
+    list.forEach((r) => { keep[r.id] = was[r.id] || iso(); });
+    if (JSON.stringify(keep) !== JSON.stringify(was)) setSet(S, 'PAYQ_SENT', keep);
+    if (!fresh.length) return { sent: 0 };
+    const lines = fresh.map(r => '• ' + r.slug + ': ' + r.name + ' ' + r.cycle + ', Rp ' + Number(r.amount).toLocaleString('id-ID'));
+    try { await sendMail(ownerTo(S), 'XNK HQ: ' + fresh.length + ' bukti bayar paket menunggu', lines.join('\n') + '\n\nCek bukti dan konfirmasi: ' + hubUrl(S) + '/adminxnk/'); }
+    catch (e) { fresh.forEach((r) => { delete keep[r.id]; }); setSet(S, 'PAYQ_SENT', keep); return { sent: 0, mail: errMsg(e) }; }
+    return { sent: fresh.length };
+  }
+
   function payFind(S, slug, at) {
     needCoach(S, slug);
     const s = sub(S, slug);
@@ -860,8 +971,18 @@ function createHq(o) {
     const p = plan(S, slug), st = subStatus(s);
     const tier = P.PUSAT_PLAN_TIER[s.tier] ? s.tier : 'gratis';
     if (tier === 'gratis') return { tier: 'gratis' };
-    if (st.state === 'turun') return { tier: 'free', upgradeWa: setting(S, 'PUSAT_WA') };
+    const pay = payInfo(S);
+    if (st.state === 'turun') return Object.assign({ tier: 'free', upgradeWa: setting(S, 'PUSAT_WA') }, pay ? { pay } : {});
+    if (tier === 'free' && s.trial && today() <= s.trial) {   // T-3180: sign-up trial, the coach drops to Free by itself
+      const t = { tier: 'pro', trialUntil: s.trial, after: 'free' };
+      if (setting(S, 'PUSAT_WA')) t.upgradeWa = setting(S, 'PUSAT_WA');
+      if (pay) t.pay = pay;
+      return t;
+    }
     const want = { tier };
+    if (pay) want.pay = pay;   // T-3176: bank / QRIS for "Bayar / naik paket" in the coach's panel
+    if (s.plan === 'bulanan' && s.due) want.bill = { cycle: s.cycle, due: s.due, price: s.price };
+    else if (s.plan === 'sekali') want.bill = { cycle: 'lifetime', due: '', price: s.price };
     if (Array.isArray(p.features) && (s.cycle === 'lifetime' || s.cycle === 'putus')) want.features = p.features.slice();
     if (p.add && p.add.length) want.add = p.add.slice();
     if (p.off && p.off.length) want.off = p.off.slice();
@@ -1089,7 +1210,8 @@ function createHq(o) {
     const hub = hubUrl(S), hc = await hubCoaches(S), coaches = [];
     for (const slug of Object.keys(S.coaches).sort()) {
       const c = S.coaches[slug], s = sub(S, slug);
-      coaches.push({ slug, exec: c.exec, registeredAt: c.at, panel: hub + '/' + slug + '/', klien: hub + '/' + slug + '/klien/', status: c.status || null,
+      const site = c.source === 'signup' ? 'https://app.xnkcoach.id' : hub;   // sign-up coaches live on app.xnkcoach.id
+      coaches.push({ slug, exec: c.exec, registeredAt: c.at, panel: site + '/' + slug + '/', klien: site + '/' + slug + '/klien/', source: c.source || '', status: c.status || null,
         hist: S.hist[slug] || [], backup: await backupView(S, slug), push: pushView(c), sub: subView(S, slug), plan: planView(S, slug, s), out: await outView(S, slug, hc) });
     }
     return {
@@ -1098,6 +1220,7 @@ function createHq(o) {
       places: hc.reduce((m, x) => { if (x && P.PUSAT_SLUG_RE.test(String(x.slug))) m[x.slug] = hubPlace(x.slug, hc); return m; }, {}),
       coaches, setup: await setupState(S), money: moneyView(S),
       tiers: P.PUSAT_TIERS, setupPrices: P.PUSAT_SETUP, extraCoach: P.PUSAT_EXTRA_COACH, thanksMonths: P.PUSAT_THANKS_MONTHS,
+      payReqs: await payReqs(S), payInfo: S.set.PAY_INFO && typeof S.set.PAY_INFO === 'object' ? S.set.PAY_INFO : null,   // T-3176
     };
   }
 
@@ -1177,6 +1300,7 @@ function createHq(o) {
         setSet(S, 'DAILY_DAY', d);
         out.daily = await daily(S);
       }
+      out.pay = await payNotify(S);   // T-3176
       const last = Number(setting(S, 'PUSHKICK_AT') || 0);
       if (now() - last >= P.PUSHKICK_EVERY_MIN * 60 * 1000 - 30 * 1000) {
         setSet(S, 'PUSHKICK_AT', now());
@@ -1197,7 +1321,11 @@ function createHq(o) {
     return sql.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(${LOCK})`;
       const keepSession = (await tx`select value from hq_settings where key = 'SESSION_SECRET'`)[0];
-      await tx`delete from hq_history`; await tx`delete from hq_payments`; await tx`delete from hq_plans`; await tx`delete from hq_subs`; await tx`delete from hq_coaches`;
+      // Sign-up coaches (T-3176) never came from the old HQ: the copy keeps them.
+      const keep = (await tx`select slug from hq_coaches where source = 'signup'`).map(r => r.slug);
+      await tx`delete from hq_history where not (slug = any(${keep}))`; await tx`delete from hq_payments where not (slug = any(${keep}))`;
+      await tx`delete from hq_plans where not (slug = any(${keep}))`; await tx`delete from hq_subs where not (slug = any(${keep}))`;
+      await tx`delete from hq_coaches where not (slug = any(${keep}))`;
       await tx`delete from hq_settings`;
       const S = { coaches: {}, subs: {}, plans: {}, hist: {}, set: {}, dirty: new Set(), setDirty: new Set(), histDirty: new Set(), fetches: 0 };
       Object.keys(all).forEach((slug) => {
@@ -1238,6 +1366,7 @@ function createHq(o) {
     pusatOverview: async (S, token) => { await requireOwner(S, token); return overview(S); },
     pusatCheck: async (S, token, slug) => { await requireOwner(S, token); if (slug && !S.coaches[slug]) throw new Error('Coach tidak terdaftar.'); await checkAll(S, slug || ''); return overview(S); },
     pusatAction, pusatRename, pusatSubSave, pusatSubPay, pusatThanks, pusatPayEdit, pusatPayDelete, pusatSetPlace, pusatLeave, pusatPlanSave,
+    pusatPayInfoSave, pusatPayProof, pusatPayDecide,   // T-3176
   };
 
   /** body = '{"fn": …, "args": […]}' → {ok, data} | {ok:false, error, auth}. Same contract as the old doPost. */

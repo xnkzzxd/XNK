@@ -223,7 +223,7 @@ function _planInfo_(withUsage) {
  * Simpan paket coach ini (dipanggil XNK HQ). plan = null / {tier:'gratis'} menghapus batas.
  * @param {string} secret HUB_SECRET spreadsheet ini
  * @param {{tier:string, features?:string[], add?:string[], off?:string[], limits?:{clients?:number, coaches?:number},
- *   enforceFrom?:string, upgradeWa?:string, trialUntil?:string, after?:string}} plan
+ *   enforceFrom?:string, upgradeWa?:string, trialUntil?:string, after?:string, pay?:Object, bill?:Object}} plan
  */
 function hubPlan(secret, plan) {
   _hubAuth_(secret);
@@ -260,6 +260,9 @@ function hubPlan(secret, plan) {
   }
   var wa = String(plan.upgradeWa || '').replace(/\D/g, '');
   if (wa) clean.upgradeWa = wa.slice(0, 15);
+  var pay = _planPayClean_(plan.pay), bill = _planBillClean_(plan.bill);   // T-3176: info bayar dan tagihan untuk panel
+  if (pay) clean.pay = pay;
+  if (bill) clean.bill = bill;
   props.setProperty('XNK_PLAN', JSON.stringify(clean));
   _planMemo_ = null;
   _bumpMember_('*');

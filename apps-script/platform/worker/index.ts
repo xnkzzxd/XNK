@@ -532,6 +532,7 @@ async function signupDeps() {
     store, engine,
     open: v.xnk_signup_open === 'on' || !noDemo,
     vapidPublic: v.xnk_hub_vapid_public || '',
+    execBase: (Deno.env.get('SUPABASE_URL') || '').replace(/\/+$/, '') + '/functions/v1/xnk-engine/',   // T-3176: XNK HQ reaches the new coach here
     turnstile: W.signup.turnstileWith(secret),
     taken: async (slug: string) => (await takenSlugs()).includes(slug),
     sendMail: async (m: { to: string; subject: string; text: string }) => {

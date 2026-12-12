@@ -223,6 +223,11 @@ function createSignup(deps) {
     await d.store.put(f.slug, { sheets: {}, props, triggers: TRIGGERS });
     await d.db.insertTenant({ slug: f.slug, brand: f.name, email: f.email, wa: f.wa, place: f.place, city: f.city, at: now });
     await d.db.deletePending(p.id);
+    // T-3176: XNK HQ sees the new coach at once (trial, plan payments, read-only); a failure only delays that, never the account.
+    if (d.db.registerHq && d.execBase) {
+      try { await d.db.registerHq({ slug: f.slug, exec: d.execBase + f.slug, secret: props.HUB_SECRET, email: f.email, trial: JSON.parse(props.XNK_PLAN).trialUntil }); }
+      catch (e) { if (d.log) d.log('signup hq: ' + (e && e.message || e)); }
+    }
     // The coach row (name, WhatsApp, place) through the coach's own server code, as the panel would save it.
     const call = async (fn, args) => JSON.parse((await d.engine.handle(f.slug, JSON.stringify({ fn, args }))).text);
     const login = await call('adminLogin', [f.pin]);
@@ -260,6 +265,7 @@ function memoryDb() {
     async bumpTries(id) { pend[id].tries++; },
     async deletePending(id) { delete pend[id]; },
     async insertTenant(t) { tenants[t.slug] = t; },
+    async registerHq(h) { this._hq = (this._hq || []).concat([h]); return true; },
   };
 }
 
@@ -299,6 +305,16 @@ function pgDb(sql) {
     async insertTenant(t) {
       await sql`insert into tenants (tenant_id, brand, email, wa, place, city, build, source)
                 values (${t.slug}, ${t.brand}, ${t.email}, ${t.wa}, ${t.place}, ${t.city}, 'lib', 'signup')`;
+    },
+    // T-3176: register in XNK HQ (adapters/hq.sql) under HQ's own lock (7177), so a running HQ call can't write over it.
+    async registerHq(h) {
+      if (!(await sql`select to_regclass('hq_coaches') is not null as ok`)[0].ok) return false;
+      await sql.begin(async (tx) => {
+        await tx`select pg_advisory_xact_lock(7177)`;
+        await tx`insert into hq_coaches (slug, exec, secret, source) values (${h.slug}, ${h.exec}, ${h.secret}, 'signup') on conflict (slug) do nothing`;
+        await tx`insert into hq_subs (slug, tier, cycle, price, email, trial) values (${h.slug}, 'free', 'bulanan', 0, ${h.email}, ${h.trial || ''}) on conflict (slug) do nothing`;
+      });
+      return true;
     },
   };
 }
