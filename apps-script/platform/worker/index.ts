@@ -470,7 +470,7 @@ async function cutoverRoute(req: Request, tenant: string) {
         const res = await fetch('https://api.github.com/repos/' + gh.repo + '/dispatches', {
           method: 'POST',
           headers: { authorization: 'Bearer ' + gh.token, accept: 'application/vnd.github+json', 'user-agent': 'xnk-engine', 'content-type': 'application/json' },
-          body: JSON.stringify({ event_type: 'xnk-moved', client_payload: hub ? { tenant, app: String(state.site || '') } : { tenant } }),
+          body: JSON.stringify({ event_type: 'xnk-moved', client_payload: hub ? { tenant, app: String(state.site || '').replace(/\/?$/, '/'), engine: engineUrl } : { tenant } }),
         });
         return res.status === 204 ? { ok: true } : { ok: false, error: 'GitHub ' + res.status };
       },
