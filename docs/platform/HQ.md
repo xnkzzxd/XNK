@@ -67,9 +67,13 @@ Drive copy from `runPushBack`, T-3126).
 1. Owner runs `setupMoveSecret` in the old HQ editor and saves Vault `xnk_move_hq` = `{"exec", "secret"}`.
 2. `POST …/xnk-engine/hq/_import` (cron secret) reads `pusatMoveExport` (Script Properties without backup state) and
    writes the tables in one transaction; the answer has counts only. Running it again replaces the tables.
+   A rehearsal copy answers the dashboard but its timer stays off (`tick` answers `skipped: 'gladi'`), so the
+   daily email, subscription reminders and push kicks are not sent twice; only the final copy sets `LIVE`.
 3. Compare `pusatOverview` from both servers field by field, then the dashboard on both (screenshots, phone and
    desktop).
-4. With the owner's OK: `{"final": true}` marks the old HQ moved, then `pusatUrl` in hub.json changes.
+4. With the owner's OK: `{"final": true}` marks the old HQ moved (its timers stop) and turns the new timers on, then
+   `pusatUrl` in hub.json changes. Afterwards run `setupMoveSecret` once more in the old HQ (rotates the secret,
+   which was shown in chat on 12 Dec).
 
 Rollback: put the old `pusatUrl` back and clear `PUSAT_MOVED_TO` in the old HQ; nothing was deleted there.
 

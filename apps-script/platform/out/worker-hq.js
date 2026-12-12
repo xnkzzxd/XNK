@@ -1168,6 +1168,9 @@ function createHq(o) {
   async function tick() {
     return withState(async (S) => {
       if (setting(S, 'SESSION_SECRET').length < 32) return { skipped: 'belum' };
+      // A rehearsal copy must not send the daily email, subscription reminders or push kicks twice: only the final copy
+      // (importProps(…, {live: true})) switches the timers on; until then the old HQ does that work.
+      if (setting(S, 'LIVE') !== '1') return { skipped: 'gladi' };
       const out = {};
       const wib = new Date(now() + WIB), d = wib.toISOString().slice(0, 10);
       if (wib.getUTCHours() >= DAILY_HOUR && setting(S, 'DAILY_DAY') !== d) {
@@ -1187,7 +1190,8 @@ function createHq(o) {
 
   const J = (v, d) => { try { const x = typeof v === 'string' ? JSON.parse(v) : v; return x == null ? d : x; } catch (e) { return d; } };
 
-  async function importProps(props) {
+  async function importProps(props, opts) {
+    const live = !!(opts && opts.live === true);
     if (!props || typeof props !== 'object') throw new Error('Salinan XNK HQ kosong.');
     const all = J(props.COACHES, {});
     return sql.begin(async (tx) => {
@@ -1220,6 +1224,7 @@ function createHq(o) {
       if (String(props.PUSAT_PIN || '').length >= 8) { S.set.PIN_HASH = await hashSecret(props.PUSAT_PIN); S.setDirty.add('PIN_HASH'); }
       if (String(props.PUSAT_ENROLL_CODE || '').length >= 8) { S.set.ENROLL_HASH = await hashSecret(props.PUSAT_ENROLL_CODE); S.setDirty.add('ENROLL_HASH'); }
       S.set.SESSION_SECRET = keepSession ? keepSession.value : randomHex(32); S.setDirty.add('SESSION_SECRET');
+      if (live) { S.set.LIVE = '1'; S.setDirty.add('LIVE'); }
       if (new Date(now() + WIB).getUTCHours() >= DAILY_HOUR) { S.set.DAILY_DAY = today(); S.setDirty.add('DAILY_DAY'); }   // the old HQ already checked today
       await save(tx, S, []);
       return { coaches: Object.keys(S.coaches).length, subs: Object.keys(S.subs).length, payments: Object.keys(S.subs).reduce((n, s) => n + S.subs[s].pay.length, 0), plans: Object.keys(S.plans).length, history: Object.keys(S.hist).reduce((n, s) => n + S.hist[s].length, 0), settings: Object.keys(S.set).length };

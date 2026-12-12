@@ -163,7 +163,7 @@ async function hqImportRoute(req: Request) {
     if (opts.final === true) {
       const to = new URL(req.url).origin + '/functions/v1/xnk-engine/hq';
       d = await pull({ final: true, to });
-      counts = await h.importProps(Object.assign({}, d.props, { PUSAT_OLD_URL: exec }));
+      counts = await h.importProps(Object.assign({}, d.props, { PUSAT_OLD_URL: exec }), { live: true });
     }
     console.log('xnk-hq-import', JSON.stringify(counts), d.moved);
     return json({ ok: true, data: counts, moved: !!d.moved });
