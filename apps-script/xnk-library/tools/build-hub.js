@@ -625,9 +625,10 @@ function landingFiles(hub, opts) {
       byCity.get(k).n++;
     }
     const withPlace = listed.filter(c => c.place).length;
-    const chips = withPlace >= 2 ? `<div class="cities" id="cities" role="group" aria-label="Saring per kota"><button type="button" data-city="" aria-pressed="true">Semua<span>${listed.length}</span></button>` +
+    // Pilihan kota = satu dropdown seperti kolom isian lain (pemilik: tidak ada deret tombol pil).
+    const chips = withPlace >= 2 ? `<div class="row city-row"><select id="cities" aria-label="Saring per kota"><option value="">Semua kota (${listed.length})</option>` +
       [...byCity.entries()].sort((a, b) => b[1].n - a[1].n || a[1].label.localeCompare(b[1].label, 'id')).map(([k, v]) =>
-        `<button type="button" data-city="${esc(k)}" aria-pressed="false">${esc(v.label)}<span>${v.n}</span></button>`).join('') + '</div>' : '';
+        `<option value="${esc(k)}">${esc(v.label)} (${v.n})</option>`).join('') + '</select></div>' : '';
     const find = listed.length >= 2 ? '<div class="find"><label class="row" for="coach-q" style="margin:0;font-weight:400"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>' +
       '<input id="coach-q" type="search" autocomplete="off" placeholder="Cari nama coach, tempat, atau kota" aria-label="Cari coach"></label>' + chips + '</div>' : '';
     if (!landing.includes('<!--FIND-->')) throw new Error('build-hub: <!--FIND--> tidak ada di hub-site/index.html');
