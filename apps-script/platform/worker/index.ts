@@ -34,6 +34,8 @@
 // the first HQ call. POST .../xnk-engine/hq/_import (cron secret) copies the old HQ through its pusatMoveExport (Vault
 // xnk_move_hq = {"exec", "secret"}); {"final": true} also marks the old HQ moved (then it only runs Drive backups).
 // The 5-minute _tick runs the HQ daily check (06:00 WIB) and the Push XNK kick once HQ has been copied in.
+// Nightly backup of signed-up coaches (no Apps Script copy): POST .../xnk-engine/_backup and .../<coach>/_backup, asked
+// by the old XNK HQ project, which keeps the copies in the owner's Drive (adapters/night.js, docs/platform/Restore.md).
 // Usage watch (T-3134): every call is counted (adapters/usage.js); the cron tick checks the Free limits once a day and
 // emails the owner (Vault xnk_owner_email) at 70 % / 90 %, and sends failed requests grouped, at most every 30 minutes.
 import postgres from 'npm:postgres@3.4.5';
@@ -282,10 +284,11 @@ async function importRoute(req: Request, tenant: string) {
 async function runImport(tenant: string, opts: { replace?: boolean; live?: boolean; restart?: boolean; source?: string; backup?: string; drill?: boolean; site?: string; quiet?: boolean }): Promise<any> {
   try {
     const src = opts.source || tenant;
-    const cfg = (await vaultMany(['xnk_move_' + src]))['xnk_move_' + src];
-    if (!cfg) return ({ ok: false, error: 'Belum ada xnk_move_' + src + ' di Vault.' });
-    const { exec, secret } = JSON.parse(cfg);
-    if (!/^https:\/\/script\.google\.com\//.test(String(exec)) || String(secret).length < 32) return ({ ok: false, error: 'Isi Vault tidak valid.' });
+    // A coach with its own old project is read through its moveExport; a coach that lives only on the engine
+    // (signed up, no Apps Script copy) only from the helper's nightly copies (adapters/night.js, Vault xnk_backup).
+    const vk = await vaultMany(['xnk_move_' + src, 'xnk_backup']);
+    const from = W.night.source(src, vk['xnk_move_' + src], vk.xnk_backup, opts.backup || '');
+    if (from.error) return ({ ok: false, error: from.error });
     const live = await sql`select value from props where tenant_id = ${tenant} and key = 'XNK_LIVE'`;
     if (live.length && String(live[0].value) === 'true') return ({ ok: false, error: 'Coach ini sudah pindah; salinan tidak boleh ditimpa.' });
     const had = await sql`select 1 from tenant_state where tenant_id = ${tenant}`;
@@ -293,9 +296,9 @@ async function runImport(tenant: string, opts: { replace?: boolean; live?: boole
     let calls = 0;
     const call = async (r: unknown) => {
       calls++;
-      const res = await fetch(exec, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ fn: 'moveExport', args: [secret, r] }) });
+      const res = await fetch(from.exec, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ fn: from.fn, args: from.args(r) }) });
       const out = await res.json();
-      if (!out || out.ok !== true) throw new Error('moveExport: ' + String(out && out.error || res.status));
+      if (!out || out.ok !== true) throw new Error(from.fn + ': ' + String(out && out.error || res.status));
       return out.data;
     };
     // Staged (T-3127): answers already read by an earlier call of this copy are reused; a stage older than 2 hours or
@@ -356,8 +359,21 @@ async function drillRoute(req: Request) {
     const r = await D.run(st, {
       now: () => Date.now(),
       force: body.force === true,
-      coaches: async () => (await sql`select name from vault.secrets where left(name, 9) = 'xnk_move_'`)
-        .map((x: W) => String(x.name).slice(9)).filter((n: string) => /^[a-z0-9-]{2,40}$/.test(n) && n !== D.DRILL_TENANT),
+      // Coaches with their own old project (Vault xnk_move_<coach>) and, when Vault xnk_backup is set, the coaches the
+      // helper keeps nightly copies of (signed-up coaches, adapters/night.js), so the drill takes turns over both.
+      coaches: async () => {
+        const own = (await sql`select name from vault.secrets where left(name, 9) = 'xnk_move_'`).map((x: W) => String(x.name).slice(9));
+        let night: string[] = [];
+        const b = W.night.config((await vaultMany(['xnk_backup'])).xnk_backup);
+        if (b) {
+          try {
+            const res = await fetch(b.exec, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ fn: 'pusatNight', args: [b.secret, { list: true }] }) });
+            const out = await res.json();
+            if (out && out.ok === true && Array.isArray(out.data && out.data.coaches)) night = out.data.coaches.map(String);
+          } catch (e) { console.error('xnk-drill', 'night list', String((e as Error)?.message ?? e)); }
+        }
+        return own.concat(night).filter((n: string) => /^[a-z0-9-]{2,40}$/.test(n) && n !== D.DRILL_TENANT);
+      },
       importStep: (coach: string) => runImport(D.DRILL_TENANT, { replace: true, source: coach, backup: 'latest', drill: true }),
       drop: async () => { await store.drop(D.DRILL_TENANT); await sql`delete from move_stage where tenant_id = ${D.DRILL_TENANT}`; seeded.delete(D.DRILL_TENANT); },
       mail: async (m: { subject: string; text: string }) => { if (alertMail && ownerMail) await alertMail({ to: ownerMail, subject: m.subject, text: m.text }); },
@@ -523,6 +539,37 @@ async function exportRoute(req: Request, tenant: string) {
   }
 }
 
+// Nightly backup of coaches that live only on the engine (adapters/night.js). The old XNK HQ project (Google helper)
+// asks once a night, 01:00–05:59 WIB: POST .../xnk-engine/_backup {secret} = who, then .../<coach>/_backup {secret} =
+// the whole store as gzip (move.backupDump). Guard: Vault xnk_backup {"exec", "secret"}; nothing else ever answers data.
+async function backupRoute(req: Request, tenant: string) {
+  const bad = json({ ok: false, error: 'Permintaan tidak valid.' });
+  if (req.method !== 'POST') return bad;
+  let body: { secret?: string } = {};
+  try { body = JSON.parse(await req.text()); } catch { return bad; }
+  try {
+    const N = W.night;
+    const cfg = N.config((await vaultMany(['xnk_backup'])).xnk_backup);
+    if (!cfg || !N.secretOk(cfg.secret, body.secret)) return bad;
+    const moved = (await sql`select name from vault.secrets where left(name, 9) = 'xnk_move_'`).map((x: W) => String(x.name).slice(9));
+    const ts = await sql`select s.tenant_id, bool_or(p.key = 'XNK_REHEARSAL' and p.value = 'true') as reh
+                         from tenant_state s left join props p on p.tenant_id = s.tenant_id group by s.tenant_id`;
+    const list: string[] = N.coaches(ts.map((r: W) => ({ id: String(r.tenant_id), rehearsal: !!r.reh })), moved, W.drill.DRILL_TENANT);
+    if (!tenant) return json({ ok: true, coaches: list });
+    if (list.indexOf(tenant) < 0) return json({ ok: false, error: 'Coach ini tidak dicadangkan di sini.' });
+    const dump = W.move.backupDump(await store.load(tenant), tenant, Date.now());
+    const gz = await N.gzipJson(dump);
+    count(gz.bytes.length);
+    later(W.usage.backupSeen(sql, tenant).catch(() => {}));
+    console.log('xnk-backup', tenant, JSON.stringify({ sheets: dump.order.length, rows: dump.rows, size: gz.size, gz: gz.bytes.length }));
+    return new Response(gz.bytes, { headers: { ...CORS, 'content-type': 'application/gzip' } });
+  } catch (e) {
+    console.error('xnk-backup', tenant, String((e as Error)?.message ?? e));
+    failed('backup', tenant);
+    return json({ ok: false, error: 'Server sedang sibuk.' });
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
   const t0 = performance.now();
@@ -536,6 +583,7 @@ Deno.serve(async (req) => {
   const i = parts.indexOf('xnk-engine');
   if (parts[i + 1] === '_tick') return tickAllRoute(req);
   if (parts[i + 1] === '_drill') return drillRoute(req);
+  if (parts[i + 1] === '_backup') return backupRoute(req, '');
   if (parts[i + 1] === 'hq') return hqRoute(req, parts[i + 2] || '');   // T-3177: XNK HQ (not a coach)
   if (parts[i + 1] === '_ping') {   // keep-awake (T-3132): one tiny database read, so a Free project never pauses
     await sql`select 1`;
@@ -548,6 +596,7 @@ Deno.serve(async (req) => {
   if (parts[i + 2] === '_tick') return tickRoute(req, tenant);
   if (parts[i + 2] === '_import') return importRoute(req, tenant);
   if (parts[i + 2] === '_export') return exportRoute(req, tenant);
+  if (parts[i + 2] === '_backup') return backupRoute(req, tenant);
   if (parts[i + 2] === '_files') return filesRoute(req, tenant);
   if (parts[i + 2] === '_cutover') return cutoverRoute(req, tenant);
   try {
