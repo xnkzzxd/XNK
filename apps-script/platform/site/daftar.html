@@ -11,6 +11,9 @@
 <link rel="preload" href="/fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 __BASE_CSS__
+body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+body > main { flex: 1; width: 100%; }
+.foot { margin-top: 1.5rem; }
 /* Sign-up (T-3173). Phone: one column; from 900 px the short "what you get" column sits left of the form. */
 .page { display: grid; gap: 1.5rem; padding-top: 1.5rem; padding-bottom: 1rem; }
 @media (min-width: 900px) { .page { grid-template-columns: minmax(0, 1fr) minmax(0, 30rem); gap: 3rem; padding-top: 3rem; align-items: start; } }
@@ -19,18 +22,18 @@ __BASE_CSS__
 .gets { list-style: none; padding: 0; margin: 1.2rem 0 0; display: grid; gap: .7rem; }
 .gets li { display: flex; gap: .7rem; align-items: flex-start; }
 .gets svg { margin-top: .2rem; }
-.gets b { display: block; }
-.gets span { color: var(--mut); font-size: .95rem; }
-@media (max-width: 899px) { .gets { display: none; } .intro p.long { display: none; } }
+.gets svg { margin-top: .15rem; }
+@media (max-width: 899px) { .gets { display: none; } .intro h1 { font-size: 2rem; } .page { gap: 1rem; } }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 1.1rem; padding: 1.25rem; }
 @media (min-width: 900px) { .card { padding: 1.75rem; position: sticky; top: 5rem; } }
 .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem; margin: 0 0 1rem; }
 .steps i { display: block; height: .3rem; border-radius: .2rem; background: var(--line); }
 .steps i.on { background: var(--fg); }
-.step h2 { font-size: 1.45rem; font-weight: 800; margin: 0 0 .2rem; line-height: 1.15; }
+.step h2 { font-size: 1.35rem; font-weight: 800; margin: 0 0 .1rem; line-height: 1.15; }
 .step > p.mut { margin: 0 0 .5rem; font-size: .95rem; }
-label { display: block; font-weight: 650; font-size: .92rem; margin: 1rem 0 .35rem; }
+label { display: block; font-weight: 650; font-size: .92rem; margin: .8rem 0 .3rem; }
 label em { font-style: normal; font-weight: 400; color: var(--mut); }
 .row { display: flex; align-items: center; border: 1px solid var(--line); border-radius: .75rem; background: var(--bg); overflow: hidden; }
 .row:focus-within { border-color: var(--fg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--fg) 12%, transparent); }
@@ -39,7 +42,7 @@ label em { font-style: normal; font-weight: 400; color: var(--mut); }
 input { flex: 1; min-width: 0; width: 100%; border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 1rem; padding: .8rem; outline: 0; min-height: 2.9rem; }
 .row span.pre + input { padding-left: .05rem; }
 input.code { font-family: var(--mono); font-size: 1.6rem; letter-spacing: .4em; text-align: center; padding: .7rem .5rem; }
-.hint { font-size: .88rem; color: var(--mut); margin: .35rem 0 0; min-height: 1.3rem; display: flex; gap: .35rem; align-items: center; }
+.hint { font-size: .88rem; color: var(--mut); margin: .3rem 0 0; min-height: 1.3rem; display: flex; gap: .35rem; align-items: center; }
 .hint.ok { color: var(--ok); }
 .hint.bad { color: var(--bad); }
 .hint svg { width: 1rem; height: 1rem; }
@@ -82,14 +85,13 @@ input.code { font-family: var(--mono); font-size: 1.6rem; letter-spacing: .4em; 
 <main class="wrap page">
   <section class="intro">
     <p class="kicker">Daftar coach</p>
-    <h1>Akun coach Anda, siap dalam beberapa menit.</h1>
-    <p><b>14 hari Pro gratis</b>, tanpa kartu atau pembayaran. Sesudah itu akun pindah ke paket <b>Free</b> (3 klien aktif) dengan sendirinya, kecuali Anda memilih paket.</p>
-    <p class="long mut">Data Anda tetap aman saat paket berganti. Pilih paket kapan saja di panel coach.</p>
+    <h1>Coba Pro gratis 14 hari.</h1>
+    <p>Tanpa kartu. Lalu otomatis <b>Free</b> (3 klien), data tetap.</p>
     <ul class="gets">
-      <li><svg class="i"><use href="#i-check"/></svg><div><b>Halaman sendiri</b><span>xnkcoach.id/nama-anda, dengan jam kosong dan harga paket.</span></div></li>
-      <li><svg class="i"><use href="#i-check"/></svg><div><b>Klien booking sendiri</b><span>Masuk dengan nomor WhatsApp, tanpa kata sandi.</span></div></li>
-      <li><svg class="i"><use href="#i-check"/></svg><div><b>Catat latihan dan progres</b><span>Program, beban, ukuran tubuh, dan pengingat sesi.</span></div></li>
-      <li><svg class="i"><use href="#i-check"/></svg><div><b>Panel coach di HP dan laptop</b><span>Masuk dengan PIN 6 angka.</span></div></li>
+      <li><svg class="i"><use href="#i-check"/></svg><b>Klien booking sendiri</b></li>
+      <li><svg class="i"><use href="#i-check"/></svg><b>Catat latihan dan progres</b></li>
+      <li><svg class="i"><use href="#i-check"/></svg><b>Pengingat sesi otomatis</b></li>
+      <li><svg class="i"><use href="#i-check"/></svg><b>Di HP dan laptop</b></li>
     </ul>
   </section>
 
@@ -97,87 +99,72 @@ input.code { font-family: var(--mono); font-size: 1.6rem; letter-spacing: .4em; 
     <div class="steps" id="bar" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 
     <form class="step" id="s1" novalidate>
-      <p class="kicker">Langkah 1 dari 4</p>
       <h2>Tentang Anda</h2>
-      <p class="mut">Nama ini tampil di halaman dan aplikasi klien.</p>
-      <label for="f-name">Nama coach atau usaha</label>
+      <label for="f-name">Nama coach / usaha</label>
       <div class="row"><input id="f-name" autocomplete="name" maxlength="60" placeholder="Contoh: Coach Budi" required></div>
-      <label for="f-wa">Nomor WhatsApp</label>
+      <label for="f-wa">WhatsApp</label>
       <div class="row"><input id="f-wa" type="tel" inputmode="tel" autocomplete="tel" placeholder="0812 3456 7890" required></div>
       <label for="f-email">Email</label>
       <div class="row"><input id="f-email" type="email" inputmode="email" autocomplete="email" placeholder="nama@email.com" required></div>
-      <p class="hint">Kode daftar dikirim ke email ini.</p>
       <p class="err" role="alert"></p>
       <div class="acts"><button class="btn big" type="submit">Lanjut <svg class="i"><use href="#i-arrow"/></svg></button></div>
     </form>
 
     <form class="step" id="s2" novalidate hidden>
-      <p class="kicker">Langkah 2 dari 4</p>
       <h2>Halaman Anda</h2>
-      <p class="mut">Alamat ini dibagikan ke klien. Bisa diganti nanti.</p>
-      <label for="f-slug">Alamat halaman</label>
+      <label for="f-slug">Alamat</label>
       <div class="row" id="slug-row"><span class="pre">xnkcoach.id/</span><input id="f-slug" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="nama-anda" required></div>
-      <p class="hint" id="slug-hint">Huruf kecil, angka, dan tanda minus.</p>
+      <p class="hint" id="slug-hint"></p>
       <div class="two">
-        <div><label for="f-place">Tempat latihan <em>(boleh kosong)</em></label>
-          <div class="row"><input id="f-place" maxlength="60" placeholder="Nama gym atau studio"></div></div>
+        <div><label for="f-place">Tempat <em>(opsional)</em></label>
+          <div class="row"><input id="f-place" maxlength="60" placeholder="Nama gym"></div></div>
         <div><label for="f-city">Kota</label>
-          <div class="row"><input id="f-city" maxlength="40" autocomplete="address-level2" placeholder="Contoh: Purwokerto" required></div></div>
+          <div class="row"><input id="f-city" maxlength="40" autocomplete="address-level2" placeholder="Purwokerto" required></div></div>
       </div>
       <p class="err" role="alert"></p>
       <div class="acts"><button class="btn ghost big" type="button" data-back>Kembali</button><button class="btn big" type="submit">Lanjut <svg class="i"><use href="#i-arrow"/></svg></button></div>
     </form>
 
     <form class="step" id="s3" novalidate hidden>
-      <p class="kicker">Langkah 3 dari 4</p>
-      <h2>PIN panel coach</h2>
-      <p class="mut">6 angka untuk masuk ke panel. Jangan bagikan ke siapa pun.</p>
+      <h2>PIN panel</h2>
       <div class="two">
-        <div><label for="f-pin">PIN</label>
+        <div><label for="f-pin">PIN 6 angka</label>
           <div class="row"><input id="f-pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="\d{6}" required></div></div>
         <div><label for="f-pin2">Ulangi PIN</label>
           <div class="row"><input id="f-pin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="\d{6}" required></div></div>
       </div>
-      <p class="hint" id="pin-hint">Hindari angka sama semua atau berurutan.</p>
-      <label class="agree"><input id="f-agree" type="checkbox"><span>Saya setuju dengan <a href="/syarat/" target="_blank" rel="noopener">Syarat Layanan</a> dan <a href="/privasi/" target="_blank" rel="noopener">Kebijakan Privasi</a> XNK Coach.</span></label>
+      <label class="agree"><input id="f-agree" type="checkbox"><span>Saya setuju <a href="/syarat/" target="_blank" rel="noopener">Syarat</a> dan <a href="/privasi/" target="_blank" rel="noopener">Privasi</a>.</span></label>
       <div class="ts" id="ts"></div>
       <p class="err" role="alert"></p>
-      <div class="acts"><button class="btn ghost big" type="button" data-back>Kembali</button><button class="btn big" type="submit" id="send">Kirim kode ke email</button></div>
+      <div class="acts"><button class="btn ghost big" type="button" data-back>Kembali</button><button class="btn big" type="submit" id="send">Kirim kode</button></div>
     </form>
 
     <form class="step" id="s4" novalidate hidden>
-      <p class="kicker">Langkah 4 dari 4</p>
-      <h2>Cek email Anda</h2>
-      <p class="mut" id="sent-to">Kami mengirim kode 6 angka.</p>
-      <label for="f-code">Kode dari email</label>
+      <h2>Cek email</h2>
+      <p class="mut" id="sent-to">Kode dikirim.</p>
+      <label for="f-code" class="vh">Kode dari email</label>
       <div class="row"><input id="f-code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" required></div>
-      <p class="hint">Atau buka link di email itu. Kode berlaku 30 menit.</p>
+      <p class="hint">Atau buka link di email. Berlaku 30 menit.</p>
       <p class="err" role="alert"></p>
       <div class="acts"><button class="btn big wide" type="submit" id="make">Buat akun</button></div>
-      <p class="note"><button class="link" type="button" id="resend">Kirim ulang kode</button> · <button class="link" type="button" id="edit-mail">Ganti email</button><br>Tidak ada? Lihat folder Spam atau Promosi.</p>
+      <p class="note"><button class="link" type="button" id="resend">Kirim ulang</button> · <button class="link" type="button" id="edit-mail">Ganti email</button></p>
     </form>
 
     <div class="step" id="s5" hidden>
-      <p class="kicker">Selesai</p>
-      <h2>Akun Anda siap.</h2>
-      <p class="mut">Aplikasi Anda disiapkan dalam beberapa menit. Link-nya juga kami kirim ke email.</p>
+      <h2>Akun siap.</h2>
       <dl class="kv">
-        <dt>Paket</dt><dd id="d-plan">Pro, gratis 14 hari</dd>
-        <dt>Lalu</dt><dd>Free, 3 klien aktif</dd>
+        <dt>Paket</dt><dd id="d-plan">Pro gratis 14 hari</dd>
         <dt>Aplikasi</dt><dd id="d-page">app.xnkcoach.id/</dd>
       </dl>
       <div class="done-links">
-        <a class="btn big wide" id="d-panel" href="#">Buka panel coach <svg class="i"><use href="#i-arrow"/></svg></a>
-        <label for="d-klien" style="margin-bottom:0">Link untuk klien</label>
+        <a class="btn big wide" id="d-panel" href="#">Buka panel <svg class="i"><use href="#i-arrow"/></svg></a>
+        <label for="d-klien" style="margin-bottom:0">Link klien</label>
         <div class="copy"><div class="row"><input id="d-klien" readonly></div><button class="btn ghost" type="button" id="d-copy" aria-label="Salin link klien"><svg class="i"><use href="#i-copy"/></svg>Salin</button></div>
       </div>
-      <p class="note">Masuk ke panel dengan PIN yang tadi Anda buat.</p>
     </div>
 
     <div class="step closed" id="s0" hidden>
-      <p class="kicker">Daftar coach</p>
       <h2>Pendaftaran belum dibuka.</h2>
-      <p class="mut">Hubungi kami dari halaman depan untuk bergabung lebih dulu.</p>
       <div class="acts"><a class="btn big" href="/#daftar">Ke halaman depan</a></div>
     </div>
   </section>
@@ -246,7 +233,7 @@ input.code { font-family: var(--mono); font-size: 1.6rem; letter-spacing: .4em; 
     var s = $('f-slug').value;
     slugFree = false;
     clearTimeout(slugTimer);
-    if (!s) return slugHint('', '', 'Huruf kecil, angka, dan tanda minus.');
+    if (!s) return slugHint('', '', '');
     slugHint('', '', 'Memeriksa…');
     var seq = ++slugSeq;
     slugTimer = setTimeout(function () {
@@ -254,7 +241,7 @@ input.code { font-family: var(--mono); font-size: 1.6rem; letter-spacing: .4em; 
         if (seq !== slugSeq) return;
         if (!r.ok) return slugHint('bad', 'x', r.error || 'Belum bisa memeriksa.');
         slugFree = r.data.free;
-        slugHint(r.data.free ? 'ok' : 'bad', r.data.free ? 'check' : 'x', r.data.free ? 'xnkcoach.id/' + r.data.slug + ' tersedia.' : r.data.why);
+        slugHint(r.data.free ? 'ok' : 'bad', r.data.free ? 'check' : 'x', r.data.free ? 'Tersedia' : r.data.why);
       });
     }, 350);
   }
@@ -295,8 +282,8 @@ input.code { font-family: var(--mono); font-size: 1.6rem; letter-spacing: .4em; 
     var pin = $('f-pin').value, why = pinWhy(pin);
     if (why) return errOf(3, why);
     if (pin !== $('f-pin2').value) return errOf(3, 'Kedua PIN belum sama.');
-    if (!$('f-agree').checked) return errOf(3, 'Centang persetujuan Syarat Layanan dan Kebijakan Privasi dulu.');
-    if (!tsToken) return errOf(3, 'Tunggu pemeriksaan keamanan selesai, lalu coba lagi.');
+    if (!$('f-agree').checked) return errOf(3, 'Centang persetujuan dulu.');
+    if (!tsToken) return errOf(3, 'Tunggu pemeriksaan keamanan selesai.');
     errOf(3, '');
     var btn = $('send');
     busy(btn, true, 'Mengirim kode…');
@@ -306,7 +293,7 @@ input.code { font-family: var(--mono); font-size: 1.6rem; letter-spacing: .4em; 
       tsReset();
       if (!r.ok) return failTo(r, 3);
       pend = r.data;
-      $('sent-to').textContent = 'Kami mengirim kode 6 angka ke ' + r.data.email + '.';
+      $('sent-to').textContent = 'Kode dikirim ke ' + r.data.email + '.';
       $('f-pin').value = $('f-pin2').value = '';
       startResendWait();
       show(4);
@@ -341,7 +328,7 @@ input.code { font-family: var(--mono); font-size: 1.6rem; letter-spacing: .4em; 
       var s = Math.ceil((waitUntil - Date.now()) / 1000);
       if ($('s4').hidden && s > 0) return setTimeout(tick, 1000);
       b.disabled = s > 0;
-      b.textContent = s > 0 ? 'Kirim ulang kode (' + s + ')' : 'Kirim ulang kode';
+      b.textContent = s > 0 ? 'Kirim ulang (' + s + ')' : 'Kirim ulang';
       if (s > 0) setTimeout(tick, 1000);
     })();
   }
@@ -350,7 +337,7 @@ input.code { font-family: var(--mono); font-size: 1.6rem; letter-spacing: .4em; 
     call({ op: 'resend', id: pend.id }).then(function (r) {
       if (!r.ok) return failTo(r, 4);
       errOf(4, '');
-      $('sent-to').textContent = 'Kode baru dikirim ke ' + r.data.email + '. Kode lama tidak berlaku lagi.';
+      $('sent-to').textContent = 'Kode baru dikirim ke ' + r.data.email + '.';
       startResendWait();
     });
   });
@@ -364,7 +351,7 @@ input.code { font-family: var(--mono); font-size: 1.6rem; letter-spacing: .4em; 
     return p.length === 3 ? Number(p[2]) + ' ' + m[Number(p[1]) - 1] + ' ' + p[0] : iso;
   }
   function done(d) {
-    $('d-plan').textContent = 'Pro, gratis sampai ' + fmtDate(d.trialUntil);
+    $('d-plan').textContent = 'Pro gratis s.d. ' + fmtDate(d.trialUntil) + ', lalu Free';
     $('d-page').textContent = 'app.xnkcoach.id/' + d.slug;
     $('d-panel').href = d.panel + '?baru';
     $('d-klien').value = d.klien;

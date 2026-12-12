@@ -33,7 +33,7 @@ test('sign-up pages: the texts keep the owner decisions (trial, Free, PIN wordin
   assert.match(privasi, /orang yang mengetahui nomor WhatsApp klien bisa membuka portal klien itu/, 'D106 said plainly');
   // Owner 2026-12-12: the PIN is not hashed, so the text never says so.
   assert.ok(!/hash|di-hash|dienkripsi satu arah|teracak/i.test(privasi + syarat), 'no hashing claim');
-  assert.match(daftar, /14 hari Pro gratis/);
+  assert.match(daftar, /Pro gratis 14 hari/);
   // No pill-shaped controls (D113).
   assert.ok(!/border-radius:\s*999px/.test(daftar + syarat + privasi));
 });
