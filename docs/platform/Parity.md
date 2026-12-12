@@ -24,7 +24,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `addRecurringSchedule` | admin | telegram | ok | Alerts by email / push. |
 | `addSchedule` | admin | telegram | ok | Alerts by email / push. |
 | `addTask` | admin |  | ok |  |
-| `adminLogin` | public | drive, telegram | ok | Files in Storage. Alerts by email / push. |
+| `adminLogin` | public | drive, mail, telegram | ok | Files in Storage. Email through Resend. Alerts by email / push. |
 | `answerLevelSuggestion` | member |  | ok |  |
 | `applyPackageLocks` | admin |  | ok |  |
 | `applyProgramTemplate` | admin |  | ok |  |
@@ -195,7 +195,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `memberLoginByKey` | public |  | ok |  |
 | `memberLoginByPhone` | public | telegram | ok | Alerts by email / push. |
 | `migrateSplitMembersData` | owner |  | dropped | One-off editor migration from 2025; data arrives migrated. |
-| `moveExport` | public | openById, trigger | changed | Old Apps Script only: the engine's `_import` calls it on the coach's old project (T-3125). |
+| `moveExport` | public | drive, openById, trigger | changed | Old Apps Script only: the engine's `_import` calls it on the coach's old project (T-3125). |
 | `moveFiles` | public | drive, openById | changed | Old Apps Script only: the engine's `_files` calls it (T-3125b). |
 | `movePushBack` | public | trigger | changed | Old Apps Script only: switches the nightly copy back on from Supabase (PR 286). |
 | `pertahankanWABaru` | owner |  | dropped | One-off editor fix of WhatsApp numbers. |

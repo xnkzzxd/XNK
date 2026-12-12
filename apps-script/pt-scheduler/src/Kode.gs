@@ -433,6 +433,7 @@ function adminLogin(pin) {
         kirimNotifTelegram_('⚠️ <b>LOGIN ADMIN DIKUNCI</b>\n\n' + loginMaxFails +
           ' kali PIN salah dalam 10 menit. Login panel PT dikunci 10 menit.');
       } catch (e) { Logger.log('Notif Telegram gagal: ' + e); }
+      _pinLockMail_(loginMaxFails, loginLockSeconds);
     }
     Utilities.sleep(700);
     throw new Error('PIN salah.');
@@ -441,6 +442,26 @@ function adminLogin(pin) {
   return {
     token: _issueToken_({ r: 'admin', v: _adminPinVersion_(), exp: Date.now() + _numProp_('ADMIN_SESSION_DAYS', ADMIN_SESSION_DAYS) * 86400000 })
   };
+}
+
+/**
+ * D109 (Fase V): satu email ke coach saat login panel dikunci karena PIN salah berkali-kali. Hanya angka dan jam, tanpa
+ * PIN yang dicoba atau data lain. Lewat _mailSend_ (cek kuota); gagal kirim tidak menghalangi kunci.
+ */
+function _pinLockMail_(maxFails, lockSeconds) {
+  try {
+    const to = String(_notifEmailRecipient_() || '').trim();
+    if (!to) return false;
+    const menit = Math.max(1, Math.round(lockSeconds / 60));
+    const sampai = Utilities.formatDate(new Date(Date.now() + lockSeconds * 1000), 'Asia/Jakarta', 'HH:mm');
+    return _mailSend_({
+      to: to,
+      subject: 'Login panel dikunci ' + menit + ' menit',
+      body: 'Ada ' + maxFails + ' kali PIN salah berturut-turut, jadi login panel dikunci ' + menit + ' menit (sampai sekitar ' +
+        sampai + ' WIB).\n\nKalau itu Anda, tunggu sebentar lalu masuk lagi. Kalau bukan, ganti PIN di Pengaturan → Keamanan ' +
+        'setelah masuk. Data tetap aman; tidak ada yang bisa masuk selama dikunci.'
+    });
+  } catch (e) { Logger.log('Email kunci PIN gagal: ' + e); return false; }
 }
 
 /** Dipanggil saat panel dibuka: cek token tersimpan masih berlaku. */

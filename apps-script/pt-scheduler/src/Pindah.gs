@@ -64,20 +64,47 @@ function _moveExtSheets_() {
   return out;
 }
 
+// T-3187 (D108): latihan pulihkan bulanan. req.backup = 'latest' (salinan malam terbaru) atau ID salinan di folder Malam
+// coach ini membuat moveExport membaca salinan itu untuk satu permintaan saja (MOVE_EXPORT_SRC tidak diubah). ID lain
+// ditolak, jadi rahasia ini tidak bisa dipakai membaca spreadsheet lain di Drive.
+function _moveBackupFile_(want) {
+  var id = PropertiesService.getScriptProperties().getProperty('MOVE_BACKUP_DIR');
+  var dir = null;
+  if (id) { try { dir = DriveApp.getFolderById(id); if (dir && dir.isTrashed()) dir = null; } catch (e) { dir = null; } }
+  if (!dir) throw new Error('Belum ada cadangan malam.');
+  var best = null, it = dir.getFiles();
+  while (it.hasNext()) {
+    var f = it.next();
+    if (f.isTrashed() || String(f.getMimeType()) !== 'application/vnd.google-apps.spreadsheet') continue;
+    if (want !== 'latest') { if (f.getId() === want) return f; continue; }
+    if (!best || f.getDateCreated().getTime() > best.getDateCreated().getTime()) best = f;
+  }
+  if (!best) throw new Error(want === 'latest' ? 'Belum ada cadangan malam.' : 'Permintaan tidak valid.');
+  return best;
+}
+
 function moveExport(secret, req) {
   _moveAuth_(secret);
-  var src = PropertiesService.getScriptProperties().getProperty('MOVE_EXPORT_SRC');   // T-3134: pulihkan dari salinan
+  var bk = null;
+  if (req && req.backup != null && req.backup !== '') {
+    var want = String(req.backup);
+    if (want !== 'latest' && !/^[A-Za-z0-9_-]{6,80}$/.test(want)) throw new Error('Permintaan tidak valid.');
+    bk = _moveBackupFile_(want);
+  }
+  var src = bk ? bk.getId() : PropertiesService.getScriptProperties().getProperty('MOVE_EXPORT_SRC');   // T-3134: pulihkan dari salinan
   var ss = src ? SpreadsheetApp.openById(src) : SpreadsheetApp.getActiveSpreadsheet();
   if (!req || req.sheet == null || req.sheet === '') {
     var all = PropertiesService.getScriptProperties().getProperties(), props = {};
     Object.keys(all).sort().forEach(function(k) { if (!MOVE_SKIP_PROPS.test(k)) props[k] = String(all[k]); });
-    return {
+    var idx = {
       at: new Date().toISOString(),
       api: API_VERSION,
       sheets: ss.getSheets().map(function(s) { return { name: s.getName(), rows: s.getLastRow(), cols: s.getLastColumn() }; }).concat(src ? [] : _moveExtSheets_()),
       props: props,
       triggers: ScriptApp.getProjectTriggers().map(function(t) { return t.getHandlerFunction(); }),
     };
+    if (bk) idx.backup = { id: bk.getId(), name: bk.getName(), created: bk.getDateCreated().toISOString() };
+    return idx;
   }
   var from = req.from == null ? 1 : Number(req.from);
   if (typeof req.sheet !== 'string' || !isFinite(from) || from < 1 || Math.floor(from) !== from) throw new Error('Permintaan tidak valid.');

@@ -27,6 +27,8 @@
 // Move night (T-3133): POST .../xnk-engine/<tenant>/_cutover (cron secret) runs adapters/cutover.js step by step.
 // Tenants named demo* are seeded with the demo sample data on first use (never where Vault holds xnk_no_demo, i.e.
 // production, T-3132); any other tenant must be copied in first. GET .../xnk-engine/_ping is the daily keep-awake.
+// Restore drill (T-3187): POST .../xnk-engine/_drill (cron secret, xnk-test only) restores a coach's nightly Drive copy
+// into tenant restore-test once a month, checks it, drops it and emails the owner (adapters/drill.js).
 // Usage watch (T-3134): every call is counted (adapters/usage.js); the cron tick checks the Free limits once a day and
 // emails the owner (Vault xnk_owner_email) at 70 % / 90 %, and sends failed requests grouped, at most every 30 minutes.
 import postgres from 'npm:postgres@3.4.5';
@@ -200,10 +202,14 @@ async function importRoute(req: Request, tenant: string) {
   return json(await runImport(tenant, opts));
 }
 // deno-lint-ignore no-explicit-any
-async function runImport(tenant: string, opts: { replace?: boolean; live?: boolean; restart?: boolean }): Promise<any> {
+// T-3187 (D108): opts.source = the coach whose old project is read (default the tenant itself), opts.backup = read one
+// of its nightly Drive copies ('latest' or an id) instead of the live Sheet; opts.drill = no triggers are stored, so a
+// drill copy never runs reminders, and the answer adds the client count and which copy was read.
+async function runImport(tenant: string, opts: { replace?: boolean; live?: boolean; restart?: boolean; source?: string; backup?: string; drill?: boolean }): Promise<any> {
   try {
-    const cfg = (await vaultMany(['xnk_move_' + tenant]))['xnk_move_' + tenant];
-    if (!cfg) return ({ ok: false, error: 'Belum ada xnk_move_' + tenant + ' di Vault.' });
+    const src = opts.source || tenant;
+    const cfg = (await vaultMany(['xnk_move_' + src]))['xnk_move_' + src];
+    if (!cfg) return ({ ok: false, error: 'Belum ada xnk_move_' + src + ' di Vault.' });
     const { exec, secret } = JSON.parse(cfg);
     if (!/^https:\/\/script\.google\.com\//.test(String(exec)) || String(secret).length < 32) return ({ ok: false, error: 'Isi Vault tidak valid.' });
     const live = await sql`select value from props where tenant_id = ${tenant} and key = 'XNK_LIVE'`;
@@ -231,7 +237,7 @@ async function runImport(tenant: string, opts: { replace?: boolean; live?: boole
     const t0 = performance.now();
     let data: W;
     try {
-      data = await W.move.pull(staged, { fit: opts.live !== true });   // rehearsal: rows added meanwhile wait for the next copy
+      data = await W.move.pull(staged, { fit: opts.live !== true, backup: opts.backup || '' });   // rehearsal: rows added meanwhile wait for the next copy
     } catch (e) {
       if ((e as W)?.later) return ({ ok: true, done: false, staged: staged.staged(), calls });
       await sql`delete from move_stage where tenant_id = ${tenant}`;
@@ -240,19 +246,53 @@ async function runImport(tenant: string, opts: { replace?: boolean; live?: boole
     // T-3127: every copy starts as a rehearsal (no push, email only to the coach) until the cutover asks {"live": true}.
     if (opts.live !== true) data.props.XNK_REHEARSAL = 'true';
     else delete data.props.XNK_REHEARSAL;
+    if (opts.drill === true) data.triggers = [];
     const t1 = performance.now();
     await W.move.load(store, tenant, data);
     const v = await W.move.verify(store, tenant, data);
     seeded.add(tenant);
     if (v.ok) await sql`delete from move_stage where tenant_id = ${tenant}`;
     const rows = Object.values(data.counts as Record<string, number>).reduce((a, b) => a + b, 0);
-    const res = { ok: v.ok, done: true, sheets: data.order.length, rows, calls, pullMs: Math.round(t1 - t0), loadMs: Math.round(performance.now() - t1), verify: v };
+    // deno-lint-ignore no-explicit-any
+    const res: any = { ok: v.ok, done: true, sheets: data.order.length, rows, calls, pullMs: Math.round(t1 - t0), loadMs: Math.round(performance.now() - t1), verify: v };
+    if (opts.drill === true) Object.assign(res, { clients: Math.max(0, Number(data.counts.MemberData || 0) - 1), backup: data.backup });
     console.log('xnk-import', tenant, JSON.stringify({ ok: v.ok, sheets: res.sheets, rows, calls }));
     return (res);
   } catch (e) {
     console.error('xnk-import', tenant, String((e as Error)?.message ?? e));
     failed('import', tenant);
     return ({ ok: false, error: String((e as Error)?.message ?? e).slice(0, 200) });
+  }
+}
+
+// Restore drill (T-3187, D108): POST .../xnk-engine/_drill with the cron secret, from a pg_cron job on xnk-test only
+// (adapters/drill.sql). Once a WIB month it restores one coach's newest nightly Drive copy into tenant restore-test
+// (adapters/drill.js), staged over several calls, checks every sheet, drops the tenant and emails the owner.
+// Production (Vault xnk_no_demo) refuses. Body {"force": true} runs a drill now (manual check).
+async function drillRoute(req: Request) {
+  if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
+  if (noDemo) return json({ ok: false, error: 'Latihan pulihkan hanya di xnk-test.' });
+  let body: { force?: boolean } = {};
+  try { body = JSON.parse((await req.text()) || '{}'); } catch { body = {}; }
+  try {
+    const D = W.drill;
+    const st = await W.usage.getState(sql, 'drill');
+    const r = await D.run(st, {
+      now: () => Date.now(),
+      force: body.force === true,
+      coaches: async () => (await sql`select name from vault.secrets where left(name, 9) = 'xnk_move_'`)
+        .map((x: W) => String(x.name).slice(9)).filter((n: string) => /^[a-z0-9-]{2,40}$/.test(n) && n !== D.DRILL_TENANT),
+      importStep: (coach: string) => runImport(D.DRILL_TENANT, { replace: true, source: coach, backup: 'latest', drill: true }),
+      drop: async () => { await store.drop(D.DRILL_TENANT); await sql`delete from move_stage where tenant_id = ${D.DRILL_TENANT}`; seeded.delete(D.DRILL_TENANT); },
+      mail: async (m: { subject: string; text: string }) => { if (alertMail && ownerMail) await alertMail({ to: ownerMail, subject: m.subject, text: m.text }); },
+    });
+    if (r.state !== st) await W.usage.setState(sql, 'drill', r.state);
+    console.log('xnk-drill', JSON.stringify({ did: r.did, coach: r.state && r.state.coach, calls: r.state && r.state.calls, ok: r.state && r.state.ok }));
+    return json({ ok: true, did: r.did, state: r.state });
+  } catch (e) {
+    console.error('xnk-drill', String((e as Error)?.message ?? e));
+    failed('drill', '');
+    return json({ ok: false, error: String((e as Error)?.message ?? e).slice(0, 200) });
   }
 }
 
@@ -406,6 +446,7 @@ Deno.serve(async (req) => {
   const parts = new URL(req.url).pathname.split('/').filter(Boolean);
   const i = parts.indexOf('xnk-engine');
   if (parts[i + 1] === '_tick') return tickAllRoute(req);
+  if (parts[i + 1] === '_drill') return drillRoute(req);
   if (parts[i + 1] === '_ping') {   // keep-awake (T-3132): one tiny database read, so a Free project never pauses
     await sql`select 1`;
     count(0);
