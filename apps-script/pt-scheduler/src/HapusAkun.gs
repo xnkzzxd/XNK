@@ -45,9 +45,9 @@ var HAPUS_PLAN = [
   { s: 'RenewalRequests', del: 'Member ID' },
   { s: 'SessionNotes', del: 'Member ID' },
   { s: 'PushSubs', del: 'Member ID', subs: true },
-  // Bintang tetap (rata-rata coach tidak berubah); komentar, izin tampil dan tautan ke klien hilang.
-  { s: 'SessionRatings', anon: { 'Member ID': '#', 'Komentar': '', 'Izin Testimoni': '' } },
-  { s: 'PackageEvaluations', anon: { 'Member ID': '#', 'Komentar': '', 'Izin Testimoni': '' }, coachCol: true },
+  // Rating dan ulasan ikut dihapus seluruhnya (keputusan pemilik 2026-12-11): rata-rata bintang dan jumlah ulasan coach bisa turun.
+  { s: 'SessionRatings', del: 'Member ID' },
+  { s: 'PackageEvaluations', del: 'Member ID' },
   // Angka keuangan dan riwayat transaksi tetap, tanpa nama dan catatan.
   { s: 'Members', anon: { 'Member ID': '#', 'Catatan': '' } },
   { s: 'Tagihan', anon: { 'Member ID': '#', 'Nama Klien': DATAREQ_GONE_NAME, 'Catatan': '' } },
@@ -210,6 +210,62 @@ function requestMyDataFix(memberToken, text) {
   return { status: 'success', dataReq: _dataReqForMember_(id) };
 }
 
+// ── Salinan data milik klien (UU PDP Pasal 7: hak akses) ───────────────────
+
+// Kolom yang tidak ikut salinan: kunci login, catatan kerja pribadi coach, ID berkas di Drive. Sheet yang tidak ikut:
+// kunci perangkat (PushSubs), grup kelas (berisi klien lain), foto progres (berkasnya ada di Progres → Foto).
+var SALINAN_OMIT = {
+  MemberData: ['Kunci Link', 'Catatan Privat', 'Perhatian', 'Perhatian Ditunda'],
+  SessionNotes: ['RPE', 'Catatan Pribadi'],
+  Pembayaran: ['Bukti File ID'],
+  DataRequests: ['File IDs'],
+  ProgressPhotos: ['File ID']
+};
+var SALINAN_SKIP = ['PushSubs', 'ClassGroups'];
+var SALINAN_MAX_ROWS = 20000;
+
+/** Murni: baris milik klien `id` dari satu sheet (header + baris), tanpa kolom di `omit`. */
+function _salinanRows_(data, id, memberCol, omit) {
+  if (!data || !data.length) return null;
+  const head = data[0].map(function(h) { return String(h).trim(); });
+  const mc = head.indexOf(memberCol || 'Member ID');
+  if (mc < 0) return null;
+  const keep = head.map(function(hd, i) { return (omit || []).indexOf(hd) < 0 && hd !== '' ? i : -1; }).filter(function(i) { return i >= 0; });
+  const out = [keep.map(function(i) { return head[i]; })];
+  for (let r = 1; r < data.length; r++) {
+    if (String(data[r][mc] == null ? '' : data[r][mc]).trim() !== id) continue;
+    out.push(keep.map(function(i) { return String(data[r][i] == null ? '' : data[r][i]); }));
+  }
+  return out.length > 1 ? out : null;
+}
+
+/**
+ * Klien: salinan semua data miliknya, satu panggilan, untuk berkas .xlsx yang dirakit di browser (bagian 33).
+ * Hanya membaca. Nilai = teks tampilan sel (tanpa objek Date).
+ * @returns {{at: string, name: string, sheets: Array<{name: string, rows: string[][]}>}}
+ */
+function exportMyOwnData(memberToken) {
+  const row = requireMember_(memberToken).row;
+  _dataReqNeedOn_();
+  const id = String(row[0]).trim();
+  if (!_throttle_('salinan_' + id, 20)) throw new Error('Tunggu sebentar sebelum mengunduh lagi.');
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const plan = [{ s: 'MemberData', col: 'ID' }].concat(HAPUS_PLAN.filter(function(p) { return !p.group && SALINAN_SKIP.indexOf(p.s) < 0; })
+    .map(function(p) { return { s: p.s, col: p.del || 'Member ID' }; }));
+  const sheets = [];
+  let total = 0;
+  plan.forEach(function(p) {
+    const sh = ss.getSheetByName(p.s);
+    if (!sh || sh.getLastRow() < 2 || total >= SALINAN_MAX_ROWS) return;
+    const rows = _salinanRows_(sh.getDataRange().getDisplayValues(), id, p.col, SALINAN_OMIT[p.s]);
+    if (!rows) return;
+    const cut = rows.slice(0, 1 + Math.max(0, SALINAN_MAX_ROWS - total));
+    total += cut.length - 1;
+    sheets.push({ name: p.s, rows: cut });
+  });
+  return { at: new Date().toISOString(), name: String(row[1] || '').trim().split(/\s+/)[0] || 'Klien', sheets: sheets };
+}
+
 // ── Coach / pemilik ────────────────────────────────────────────────────────
 
 /** Coach: perbaikan data sudah dikerjakan. */
@@ -332,7 +388,6 @@ function _hapusRun_(memberId, opts) {
     const found = _findMemberRow_(function(row) { return String(row[0]).trim() === id; });
     if (!found) throw new Error('Klien tidak ditemukan.');
     const name = String(found.row[1] || '').trim().split(/\s+/)[0] || 'Klien';
-    const coachId = String(found.row[10] || '').trim();
     const tomb = _hapusTombId_(Date.now());
     const nowMs = Date.now();
     const counts = {}, files = [];
@@ -380,23 +435,16 @@ function _hapusRun_(memberId, opts) {
             const v = p.anon[k];
             row[ci] = v === '#' ? tomb : v;
           });
-          anonRows.push({ n: i + 1, row: row, coach: p.coachCol });
+          anonRows.push({ n: i + 1, row: row });
         }
       }
       c.del = delRows.length;
       c.anon = anonRows.length;
       if (c.del || c.anon) counts[p.s] = c;
       if (!o.apply) return;
-      if (anonRows.some(function(a) { return a.coach; }) && col('Coach ID') < 0) {
-        // Penilaian paket memakai coach klien; klien hilang → simpan coach-nya di kolom baru (append, aturan 4).
-        sh.getRange(1, head.length + 1).setValue('Coach ID');
-        head.push('Coach ID');
-      }
-      const cc = col('Coach ID');
       anonRows.forEach(function(a) {
         const row = a.row.slice();
         while (row.length < head.length) row.push('');
-        if (a.coach && cc >= 0 && !String(row[cc] || '').trim()) row[cc] = coachId;
         sh.getRange(a.n, 1, 1, head.length).setValues([row.slice(0, head.length)]);
       });
       _hapusRuns_(delRows).forEach(function(r) { sh.deleteRows(r.start, r.count); });

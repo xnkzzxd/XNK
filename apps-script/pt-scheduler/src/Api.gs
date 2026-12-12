@@ -204,7 +204,7 @@ function _apiTable_() {
     uploadFinanceProof: uploadFinanceProof,
     getFinanceProof: getFinanceProof,
     exportFinanceCsv: exportFinanceCsv,
-    // member: member token (75)
+    // member: member token (76)
     getMemberProfile: getMemberProfile,
     getMemberSessions: getMemberSessions,
     getMyPushStatus: getMyPushStatus,
@@ -280,6 +280,7 @@ function _apiTable_() {
     requestMyDeletion: requestMyDeletion,
     cancelMyDeletion: cancelMyDeletion,
     requestMyDataFix: requestMyDataFix,
+    exportMyOwnData: exportMyOwnData,
   };
 }
 

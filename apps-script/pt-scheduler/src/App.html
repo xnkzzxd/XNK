@@ -2770,6 +2770,7 @@
       if (b && b.me) window.setAdminMe(b.me);           // Fase AE
       if (b && 'plan' in b && window.setAdminPlan) window.setAdminPlan(b.plan);   // Fase AF
       if (b && Array.isArray(b.holds) && !window.wqStale(snap)) window.holds = b.holds;   // Fase AD1
+      if (b && 'dataRequests' in b && !window.wqStale(snap)) window.dataReqs = b.dataRequests;   // T-3187 (tidak disimpan di salinan admin)
       if (b) window.lockOn = b.lockOn === true;   // Fase AH: saklar utama (tanpa field = Library lama = mati)
       ui.dataReady = true;
       window.hideGlobalLoader();
@@ -2925,7 +2926,7 @@
         v: 1, th: tokenSig(token), at: Date.now(), profile: window.publicLoggedMember, schedules: window.schedules.filter(s => !window.isTmpId(s.id)), coaches: window.coaches,
         priceList: window.priceListData, hours: DAY_HOURS, horizon: window.bookingHorizonDays, cutoff: window.rescheduleCutoffHours,
         infoLatest: window.infoLatest || '', feedback: window.myFeedback ? { enabled: window.myFeedback.enabled, pending: window.myFeedback.pending, pkgEval: window.myFeedback.pkgEval } : null,
-        more: portalMoreRaw, moreAt: portalMoreAt, hold: window.myHold || null, lockOn: window.lockOn === true, locks: window.myLocks || null
+        more: portalMoreRaw, moreAt: portalMoreAt, hold: window.myHold || null, dataReq: window.myDataReq || null, lockOn: window.lockOn === true, locks: window.myLocks || null
       }));
     } catch (e) {}
     offlineSnapSoon();
@@ -2946,6 +2947,7 @@
       if (!c || c.v !== 1 || c.th !== tokenSig(token) || !c.profile || !Array.isArray(c.schedules)) { if (c) _lsSet(PORTAL_CACHE_KEY, null); return false; }
       window.publicLoggedMember = c.profile;
       window.myHold = c.hold || null;
+      window.myDataReq = c.dataReq || null;   // T-3187
       window.lockOn = c.lockOn === true; window.myLocks = c.lockOn === true ? (c.locks || null) : null;   // Fase AH
       window.schedules = normalizeSchedules(c.schedules);
       window.coaches = c.coaches || [];
@@ -3065,6 +3067,7 @@
     if (window.pushOnBootstrap) window.pushOnBootstrap(b.pushKey);   // Fase X
     window.myFeedback = { enabled: b.feedbackEnabled !== false, pending: b.pendingRating || null, pkgEval: !!(b.packageEval && b.packageEval.eligible), stars: 0, scheduleId: '' };
     if (b.profile) window.myHold = b.hold || null;   // Fase AD1
+    if (b.profile) window.myDataReq = b.dataReq || null;   // T-3187
     if (b.coachStatus && b.coachStatus.status) { window.myCoachStatus = b.coachStatus; if (portalMoreRaw) portalMoreRaw.coachStatus = b.coachStatus; renderCoachStatusChip(); }
   }
   window.refreshPortalSchedules = function () {
@@ -3224,6 +3227,7 @@
     html += '<div class="dash-grid stagger">';
     html += renewalsCardHtml();
     html += window.holdReqCardHtml();   // Fase AD1: hanya tampil bila ada permintaan cuti
+    html += window.dqCardHtml ? window.dqCardHtml() : '';   // T-3187: hapus akun / perbaikan data yang menunggu
 
     // Sesi berikutnya (kartu hitam)
     html += '<div class="span-5">' + nextSessionCard(next) + '</div>';
@@ -13168,7 +13172,7 @@
     tiles += tile('window.openSettings()', 'sun-moon', 'Tampilan', 'Tema dan warna aksen');
     tiles += tile('window.openMyProfile()', 'user-round', 'Data akun', 'Nama, email, foto');
     setHTML(el, '<div class="px-wrap px-stack px-2col px-saya">' + pxHead('Saya', '') + '<div class="px-band gfx-kontur"></div><div class="px-col px-sticky">' + athleteCardHtml({ hang: true }) + '</div>' +
-      '<div class="px-col">' + (window.pushWrapHtml ? window.pushWrapHtml() : '') + '<div class="px-tiles">' + tiles + '</div>' + (window.posterConsentHtml ? window.posterConsentHtml(false) : '') +
+      '<div class="px-col">' + (window.pushWrapHtml ? window.pushWrapHtml() : '') + '<div class="px-tiles">' + tiles + '</div>' + (window.posterConsentHtml ? window.posterConsentHtml(false) : '') + (window.dqGroupHtml ? window.dqGroupHtml() : '') +
       '<button type="button" class="btn btn-ghost btn-block" onclick="window.logoutCurrent()">' + icon('log-out') + 'Keluar</button></div></div>');
   }
 
@@ -14027,6 +14031,7 @@
     let c1 = group('Profil', row('window.openProfileEdit()', 'pencil', 'Ubah kartu atlet', 'Nama, motto, warna, statistik') + row('window.openMyProfile()', 'user-round', 'Data akun', 'Nama, email, foto') + row(go('public-progress'), 'trending-up', 'Progres', w ? String(w.last.nilai).replace('.', ',') + ' kg' : 'Berat, ukuran, tes'));
     c1 += group('Makan & berbagi', (nutTabOn() ? row(go('public-plan'), 'utensils', 'Rencana makan', 'Menu, belanja, angka tubuh') : '') + (window.shareOn !== false ? row(go('public-share'), 'layout-grid', 'Kartu saya', 'Bagikan latihan dan progres') : '') + row(go('public-info'), 'megaphone', 'Info & Tips', 'Dari coach', infoHasNew()) + (window.posterConsentHtml ? window.posterConsentHtml(true) : ''));   // Fase AG: izin poster
     let c2 = group('Paket & coach', row(go('public-pack'), 'package', 'Paket saya', total ? 'Sisa ' + rem + ' dari ' + total + ' sesi' : (me.packageName || 'Lihat paket')) + row(go('public-coaches'), 'dumbbell', 'Coach', coach ? coach.name : 'Profil, jam, chat') + row(go('calendar'), 'calendar-days', 'Jadwal', next ? fmtDate(new Date(next.start), { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + fmtTime(new Date(next.start)) : 'Belum ada jadwal') + row('window.chatCoach()', 'message-circle', 'Chat coach', 'Lewat WhatsApp') + row('window.cutiOpen()', 'plane', 'Cuti / izin', 'Ajukan cuti atau izin sakit') + row("window.reportOpen('client')", 'file-text', 'Laporan PDF', 'Rangkuman progres untuk dibaca'));   // Fase AD1, AD4
+    if (window.dqDeskGroupHtml) c1 += window.dqDeskGroupHtml(row);   // T-3187: Data & privasi
     const p = X().profile;
     c2 += '<div class="ds-group"><p class="ds-gt">Tampilan</p><div class="ds-list"><div class="ds-row ds-static"><b class="grow">Tema</b><div class="seg" id="theme-seg-3" role="radiogroup" aria-label="Tema"></div></div>' +
       (p ? '<div class="ds-row ds-static"><b class="grow">Warna aksen</b>' + accentSwatches(window.effAccent(p), 'window.setAccent') + '</div>' : '') + '</div></div>';
@@ -18154,6 +18159,251 @@
         adminCall('markReviewsSeen').catch(function () {});
       }
     }).catch(function () { if (!rvState.report[key]) { rvState.report[key] = { error: true }; rvDrawTab(); } });
+  };
+  // ── T-3187 (D107): hak klien atas datanya — Unduh data saya, Minta perbaikan data, Hapus akun ──────────────────
+  // Server: src/HapusAkun.gs. Portal: window.myDataReq dari getPortalBootstrap.dataReq (null = fitur mati, grup tidak
+  // tampil), grup "Data & privasi" di Saya (ponsel: daftar di bawah kisi; desk: kolom tengah), lembar #sheet-dq (prefix
+  // dq-). Panel: window.dataReqs dari getAdminBootstrap.dataRequests (tidak pernah masuk xnk_admin_cache: isi perbaikan
+  // bisa berisi data pribadi), kartu "Permintaan data" di Dashboard hanya bila ada yang menunggu.
+  window.myDataReq = window.myDataReq || null;
+  window.dataReqs = window.dataReqs || null;
+  const DQ_SHEET_NAMES = {
+    MemberData: 'Profil', Progress: 'Ukuran tubuh', ProgressPhotos: 'Foto progres', WorkoutLog: 'Latihan (set)', WorkoutSessions: 'Sesi latihan',
+    FoodLog: 'Catatan makan', FoodFeedback: 'Masukan makan', ExerciseNotes: 'Setelan alat', NutritionAdvice: 'Saran gizi', Assessments: 'Asesmen',
+    FitnessTests: 'Tes kebugaran', HealthScreening: 'Formulir kesehatan', ProgramItems: 'Program', ProgramLog: 'Log program', Tasks: 'Tugas',
+    ClientHolds: 'Cuti', RenewalRequests: 'Perpanjangan', SessionNotes: 'Catatan sesi', SessionRatings: 'Rating sesi', PackageEvaluations: 'Evaluasi paket',
+    Members: 'Riwayat paket', Tagihan: 'Tagihan', Pembayaran: 'Pembayaran', Schedules: 'Jadwal', DataRequests: 'Permintaan data'
+  };
+  const dqState = { mode: '', run: false, err: '', typed: '' };
+
+  /** "2 hari 5 jam" / "5 jam" / "kurang dari 1 jam" dari jam tersisa. */
+  function dqLeft(hours) {
+    const hh = Math.max(0, Number(hours) || 0);
+    if (hh < 1) return 'kurang dari 1 jam';
+    const d = Math.floor(hh / 24), r = hh % 24;
+    return d ? d + ' hari' + (r ? ' ' + r + ' jam' : '') : r + ' jam';
+  }
+  function dqLeftOf(x) {
+    if (!x) return '';
+    const hrs = x.due ? Math.ceil((Date.parse(x.due) - Date.now()) / 36e5) : x.hoursLeft;
+    return isNaN(hrs) ? '' : hrs <= 0 ? 'Lewat batas' : 'Sisa ' + dqLeft(hrs);
+  }
+  function dqShort(iso) { const d = new Date(iso); return isNaN(d.getTime()) ? '' : fmtDate(d, { day: 'numeric', month: 'short', year: 'numeric' }); }
+  function dqDay(iso) { const d = new Date(iso); return isNaN(d.getTime()) ? '' : fmtDate(d, { day: 'numeric', month: 'long', year: 'numeric' }); }
+
+  // ── Portal: grup di Saya ──
+  window.dqOn = function () { return !!(window.myDataReq && window.myDataReq.on); };
+  function dqRows(rowFn) {
+    const r = window.myDataReq || {}, fix = r.perbaiki, del = r.hapus;
+    return rowFn('window.dqDownload()', 'download', 'Unduh data saya', dqState.mode === 'dl' && dqState.run ? 'Menyiapkan berkas…' : 'Salinan semua data, berkas Excel', 'dq-row-dl') +
+      rowFn("window.dqOpen('fix')", 'file-pen-line', 'Minta perbaikan data', fix ? 'Menunggu coach · ' + dqLeftOf(fix).toLowerCase() : 'Dijawab coach dalam 3×24 jam', 'dq-row-fix') +
+      rowFn("window.dqOpen('hapus')", 'user-x', 'Hapus akun', del ? 'Dihapus paling lambat ' + dqShort(del.due) : 'Hapus semua data saya', 'dq-row-del');
+  }
+  /** Ponsel: daftar baris di bawah kisi Saya. '' bila fitur mati. */
+  window.dqGroupHtml = function () {
+    if (!window.dqOn()) return '';
+    const row = (fn, ic, title, sub, id) => '<button type="button" class="dq-row" id="' + id + '" onclick="' + fn + '"><span class="dq-ic">' + icon(ic) + '</span><span class="grow"><b>' + h(title) + '</b><span class="li-sub">' + h(sub) + '</span></span>' + icon('chevron-right') + '</button>';
+    return '<section class="dq-group" id="dq-group" aria-labelledby="dq-gt"><p class="eyebrow" id="dq-gt">Data &amp; privasi</p><div class="card dq-list">' + dqRows(row) + '</div></section>';
+  };
+  /** Desk: grup ala Pengaturan Mac (ds-group). rowFn = baris ds-row milik deskSayaHtml. */
+  window.dqDeskGroupHtml = function (rowFn) {
+    if (!window.dqOn()) return '';
+    return '<div class="ds-group" id="dq-group"><p class="ds-gt">Data &amp; privasi</p><div class="ds-list">' + dqRows(function (fn, ic, title, sub) { return rowFn(fn, ic, title, sub); }) + '</div></div>';
+  };
+  function dqRedraw() {
+    if (window.currentView === 'public-more') renderPublicMore();
+    if (dqState.mode && $('sheet-dq') && !$('sheet-dq').classList.contains('hide')) dqDraw();
+  }
+  window.dqSet = function (v) { window.myDataReq = v || null; savePortalCache(); dqRedraw(); };
+
+  // ── Unduh data saya (satu panggilan, .xlsx dirakit di browser lewat window.xlsxBlob dari bagian 18) ──
+  window.dqDownload = async function () {
+    if (dqState.run) return;
+    dqState.run = true; dqState.mode = 'dl'; dqRedraw();
+    try {
+      const r = await memberCall('exportMyOwnData');
+      const list = ((r && r.sheets) || []).map(s => ({ name: DQ_SHEET_NAMES[s.name] || s.name, rows: s.rows }));
+      if (!list.length) list.push({ name: 'Profil', rows: [['Belum ada data']] });
+      const blob = await window.xlsxBlob(list);
+      const d = new Date(), p2 = n => ('0' + n).slice(-2);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'data-saya-' + d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + '.xlsx';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+      window.showToast('Data diunduh: ' + list.length + ' bagian.');
+    } catch (err) {
+      window.showToast(waitErr(err, 'Belum bisa mengunduh: '));
+    } finally { dqState.run = false; dqState.mode = ''; dqRedraw(); }
+  };
+
+  // ── Lembar perbaikan / hapus ──
+  window.dqOpen = function (mode) {
+    dqState.mode = mode; dqState.err = ''; dqState.typed = '';
+    $('dq-title').textContent = mode === 'fix' ? 'Minta perbaikan data' : 'Hapus akun';
+    dqDraw();
+    openSheet('sheet-dq');
+    const f = $('dq-text') || $('dq-word'); if (f && window.matchMedia('(pointer: fine)').matches) f.focus();
+  };
+  function dqDraw() {
+    const body = $('dq-body'), foot = $('dq-foot');
+    if (!body || !foot) return;
+    const r = window.myDataReq || {};
+    if (dqState.mode === 'fix') {
+      const fix = r.perbaiki;
+      if (fix) {
+        setHTML(body, '<div class="dq-status"><span class="dq-ic">' + icon('hourglass') + '</span><div class="grow"><b>Menunggu coach</b><span class="li-sub">' + h(dqLeftOf(fix)) + ' dari 3×24 jam · dikirim ' + h(dqDay(fix.at)) + '</span></div></div>' +
+          '<div class="field"><span class="label">Yang diminta</span><p class="dq-quote">' + h(fix.isi || '') + '</p></div>' +
+          '<p class="li-sub">Coach memperbaiki datanya lalu menandai selesai. Permintaan baru bisa dikirim sesudah yang ini dijawab.</p>');
+        setHTML(foot, '<button type="button" class="btn btn-outline btn-lg btn-block" onclick="window.closeModal()">Tutup</button>');
+      } else {
+        setHTML(body, '<p class="li-sub">Tulis data apa yang salah dan seharusnya apa. Coach memperbaikinya paling lambat 3×24 jam.</p>' +
+          '<div class="field"><label class="label" for="dq-text">Data yang perlu diperbaiki</label><textarea class="textarea" id="dq-text" rows="4" maxlength="500" placeholder="Contoh: tanggal lahir tertulis 1990, seharusnya 1992." oninput="window.dqCount(this)"></textarea><p class="hint" id="dq-count">0 / 500</p></div>' +
+          '<p class="hint err-msg" id="dq-err" role="alert" style="display:block">' + h(dqState.err) + '</p>');
+        setHTML(foot, '<button type="button" class="btn btn-primary btn-lg btn-block" onclick="window.dqSendFix()">' + icon('send') + 'Kirim ke coach</button>');
+      }
+    } else {
+      const del = r.hapus;
+      if (del) {
+        setHTML(body, '<div class="dq-status"><span class="dq-ic">' + icon('hourglass') + '</span><div class="grow"><b>Permintaan terkirim</b><span class="li-sub">Data dihapus paling lambat ' + h(dqDay(del.due)) + '</span></div></div>' +
+          '<p class="li-sub">Coach mengonfirmasi lebih dulu. Bila belum dikonfirmasi, data dihapus otomatis pada hari ke-30. Sebelum itu permintaan ini masih bisa dibatalkan.</p>');
+        setHTML(foot, '<button type="button" class="btn btn-outline btn-lg btn-block" onclick="window.dqCancelDel()">Batalkan permintaan</button>');
+      } else {
+        const li = a => '<ul class="dq-ul">' + a.map(x => '<li>' + x + '</li>').join('') + '</ul>';
+        setHTML(body,
+          '<div class="dq-block"><b>Yang dihapus</b>' + li(['Profil, foto profil, dan kontak', 'Latihan, catatan makan, ukuran tubuh, dan foto progres', 'Program, tugas, formulir kesehatan, dan catatan coach', 'Rating dan ulasan yang pernah ditulis', 'Jadwal yang belum berjalan']) + '</div>' +
+          '<div class="dq-block"><b>Yang tetap ada, tanpa nama</b>' + li(['Angka pembayaran dan riwayat paket (catatan keuangan coach)', 'Sesi yang sudah berjalan (hitungan jam kerja coach)']) + '</div>' +
+          '<div class="dq-block"><b>Waktunya</b><p class="li-sub">Coach mengonfirmasi dalam 30 hari. Bila belum, data dihapus otomatis pada hari ke-30. Sesudah dihapus, data tidak bisa dikembalikan dan akun ini tidak bisa dipakai lagi.</p></div>' +
+          '<button type="button" class="dq-row dq-row-in" onclick="window.dqDownload()"><span class="dq-ic">' + icon('download') + '</span><span class="grow"><b>Unduh data saya dulu</b><span class="li-sub">Simpan salinannya sebelum dihapus</span></span>' + icon('chevron-right') + '</button>' +
+          '<div class="field"><label class="label" for="dq-word">Ketik HAPUS untuk melanjutkan</label><input class="input" id="dq-word" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + h(dqState.typed) + '" oninput="window.dqWord(this.value)"></div>' +
+          '<p class="hint err-msg" id="dq-err" role="alert" style="display:block">' + h(dqState.err) + '</p>');
+        setHTML(foot, '<button type="button" class="btn btn-danger btn-lg btn-block" id="dq-go" onclick="window.dqSendDel()"' + (dqState.typed.trim().toUpperCase() === 'HAPUS' ? '' : ' disabled') + '>' + icon('user-x') + 'Minta hapus akun</button>');
+      }
+    }
+    paintIcons();
+  }
+  window.dqCount = function (el) { const c = $('dq-count'); if (c) c.textContent = el.value.length + ' / 500'; };
+  window.dqWord = function (v) { dqState.typed = String(v || ''); const b = $('dq-go'); if (b) b.disabled = dqState.typed.trim().toUpperCase() !== 'HAPUS'; };
+  function dqErr(m) { dqState.err = m; const e = $('dq-err'); if (e) e.textContent = m; }
+
+  window.dqSendFix = function () {
+    const t = String(($('dq-text') || {}).value || '').trim();
+    if (t.length < 5) return dqErr('Tulis data apa yang perlu diperbaiki.');
+    const prev = window.myDataReq, now = new Date();
+    window.myDataReq = Object.assign({}, prev || { on: true }, { perbaiki: { id: 'tmp', jenis: 'perbaiki', status: 'minta', isi: t, at: now.toISOString(), due: new Date(now.getTime() + 72 * 36e5).toISOString(), hoursLeft: 72 } });
+    dqRedraw();
+    optimistic({ q: { mode: 'member', fn: 'requestMyDataFix', args: [t] }, sheet: true, label: 'Minta perbaikan data', ok: 'Terkirim ke coach.',
+      then: function (r) { if (r && r.dataReq) window.dqSet(r.dataReq); },
+      undo: function () { window.dqSet(prev); } });
+  };
+  window.dqSendDel = function () {
+    if (dqState.typed.trim().toUpperCase() !== 'HAPUS') return dqErr('Ketik HAPUS untuk melanjutkan.');
+    const prev = window.myDataReq, now = new Date();
+    window.myDataReq = Object.assign({}, prev || { on: true }, { hapus: { id: 'tmp', jenis: 'hapus', status: 'minta', at: now.toISOString(), due: new Date(now.getTime() + 30 * 864e5).toISOString() } });
+    dqRedraw();
+    optimistic({ q: { mode: 'member', fn: 'requestMyDeletion', args: ['HAPUS'] }, sheet: true, label: 'Minta hapus akun', ok: 'Permintaan hapus akun terkirim.',
+      then: function (r) { if (r && r.dataReq) window.dqSet(r.dataReq); },
+      undo: function () { window.dqSet(prev); } });
+  };
+  window.dqCancelDel = function () {
+    const prev = window.myDataReq;
+    if (!prev || !prev.hapus) return;
+    window.myDataReq = Object.assign({}, prev, { hapus: null });
+    dqRedraw();
+    optimistic({ q: { mode: 'member', fn: 'cancelMyDeletion', args: [] }, sheet: true, label: 'Batalkan hapus akun', ok: 'Permintaan dibatalkan. Akun tetap aktif.',
+      then: function (r) { if (r && r.dataReq) window.dqSet(r.dataReq); },
+      undo: function () { window.dqSet(prev); } });
+  };
+
+  // ── Panel: kartu Dashboard + lembar keputusan ──
+  const DQ_KIND = { hapus: 'Hapus akun', perbaiki: 'Perbaikan data' };
+  window.dqCardHtml = function () {
+    const d = window.dataReqs, list = d && Array.isArray(d.items) ? d.items : [];
+    if (!list.length) return '';
+    const sorted = list.slice().sort((a, b) => Date.parse(a.due) - Date.parse(b.due));
+    return '<div class="span-12 card" id="dq-card"><div class="section-head"><h3 class="section-title">Permintaan data</h3><span class="pill num">' + list.length + '</span></div><div class="list">' +
+      sorted.map(function (x) {
+        const late = Date.parse(x.due) < Date.now();
+        const st = x.status === 'siap' ? 'Siap dihapus · menunggu persetujuan pemilik' : dqLeftOf(x);
+        return '<button type="button" class="list-item dq-adm-row" data-dq="' + h(x.id) + '" onclick="window.dqAdmOpen(this.dataset.dq)"><span class="dq-ic">' + icon(x.jenis === 'hapus' ? 'user-x' : 'file-pen-line') + '</span>' +
+          '<span class="grow" style="min-width:0"><span class="li-title truncate">' + h(x.name || memberName(x.memberId)) + '</span><span class="li-sub">' + h(DQ_KIND[x.jenis] || '') + ' · <span class="' + (late ? 'dq-late' : '') + '">' + h(st) + '</span></span></span>' + icon('chevron-right') + '</button>';
+      }).join('') + '</div></div>';
+  };
+  function dqAdmFind(id) { const d = window.dataReqs; return d && (d.items || []).find(x => x.id === id); }
+  const dqa = { id: '', prev: null, typed: '', busy: false };
+  window.dqAdmOpen = function (id) {
+    const x = dqAdmFind(id);
+    if (!x) return;
+    dqa.id = id; dqa.prev = null; dqa.typed = ''; dqa.busy = false;
+    $('dq-title').textContent = (DQ_KIND[x.jenis] || 'Permintaan') + ' · ' + (x.name || memberName(x.memberId));
+    dqState.mode = '';
+    dqAdmDraw();
+    openSheet('sheet-dq');
+    if (x.jenis === 'hapus') {
+      adminCall('previewMemberDeletion', x.memberId).then(function (p) { if (dqa.id === id) { dqa.prev = p || {}; dqAdmDraw(); } })
+        .catch(function (err) { if (dqa.id === id) { dqa.prev = { error: waitErr(err) }; dqAdmDraw(); } });
+    }
+  };
+  const DQ_COUNT_NAMES = { WorkoutLog: 'set latihan', FoodLog: 'catatan makan', Progress: 'ukuran', ProgressPhotos: 'foto progres', Schedules: 'jadwal', SessionRatings: 'rating sesi', PackageEvaluations: 'evaluasi paket', SessionNotes: 'catatan sesi', ProgramItems: 'baris program' };
+  function dqAdmDraw() {
+    const x = dqAdmFind(dqa.id), body = $('dq-body'), foot = $('dq-foot');
+    if (!x || !body || !foot) return;
+    const late = Date.parse(x.due) < Date.now();
+    const head = '<div class="dq-status"><span class="dq-ic">' + icon(late ? 'alarm-clock' : 'hourglass') + '</span><div class="grow"><b class="' + (late ? 'dq-late' : '') + '">' + h(x.status === 'siap' ? 'Sudah disetujui' : dqLeftOf(x)) + '</b><span class="li-sub">Diminta ' + h(dqDay(x.at)) + ' · batas ' + h(dqDay(x.due)) + '</span></div></div>';
+    const openCl = '<button type="button" class="dq-row dq-row-in" onclick="window.closeModal();window.openProfile(\'' + h(x.memberId) + '\')"><span class="dq-ic">' + icon('user-round') + '</span><span class="grow"><b>Buka halaman klien</b><span class="li-sub">Perbaiki datanya di sana</span></span>' + icon('chevron-right') + '</button>';
+    if (x.jenis === 'perbaiki') {
+      setHTML(body, head + '<div class="field"><span class="label">Yang diminta klien</span><p class="dq-quote">' + h(x.isi || '') + '</p></div>' + openCl +
+        '<p class="li-sub">Sesudah datanya diperbaiki, tandai selesai. Klien melihat permintaannya sudah dijawab.</p>');
+      setHTML(foot, '<button type="button" class="btn btn-primary btn-lg btn-block" onclick="window.dqAdmDone()">' + icon('check') + 'Sudah diperbaiki</button>');
+    } else {
+      const p = dqa.prev, live = !!(window.dataReqs && window.dataReqs.live);
+      let what;
+      if (!p) what = skel(3);
+      else if (p.error) what = '<p class="li-sub">' + h(p.error) + '</p>';
+      else {
+        const c = p.counts || {}, parts = Object.keys(DQ_COUNT_NAMES).filter(k => c[k] && (c[k].del || c[k].anon)).map(k => (c[k].del || c[k].anon) + ' ' + DQ_COUNT_NAMES[k]);
+        what = '<p class="li-sub">' + h(parts.length ? parts.join(', ') : 'Profil klien') + (p.files ? ', ' + p.files + ' berkas foto' : '') + '. Angka keuangan dan sesi yang sudah lewat tetap ada tanpa nama.</p>';
+      }
+      setHTML(body, head + '<div class="dq-block"><b>Yang akan dihapus</b>' + what + '</div>' +
+        '<div class="dq-block"><b>Bila tidak dikonfirmasi</b><p class="li-sub">Pengingat datang pada hari ke-7 dan ke-25, pemilik sistem mendapat email pada hari ke-28, dan data dihapus otomatis pada hari ke-30.</p></div>' +
+        (live ? '' : '<div class="dq-block"><b>Belum dijalankan</b><p class="li-sub">Penghapusan pertama menunggu persetujuan pemilik sistem. Konfirmasi sekarang menandai permintaan ini siap; datanya belum dihapus.</p></div>') +
+        (x.status === 'siap' ? '' : '<div class="field"><label class="label" for="dqa-word">Ketik HAPUS untuk mengonfirmasi</label><input class="input" id="dqa-word" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + h(dqa.typed) + '" oninput="window.dqAdmWord(this.value)"></div>'));
+      setHTML(foot, x.status === 'siap' ? '<button type="button" class="btn btn-outline btn-lg btn-block" onclick="window.closeModal()">Tutup</button>'
+        : '<button type="button" class="btn btn-danger btn-lg btn-block" id="dqa-go" onclick="window.dqAdmDelete()"' + (dqa.typed.trim().toUpperCase() === 'HAPUS' && !dqa.busy ? '' : ' disabled') + '>' + (dqa.busy ? '<span class="spin" aria-hidden="true"></span> Memproses…' : icon('trash-2') + (live ? 'Hapus data klien' : 'Konfirmasi hapus')) + '</button>');
+    }
+    paintIcons();
+  }
+  window.dqAdmWord = function (v) { dqa.typed = String(v || ''); const b = $('dqa-go'); if (b) b.disabled = dqa.typed.trim().toUpperCase() !== 'HAPUS' || dqa.busy; };
+  window.dqAdmDone = function () {
+    const x = dqAdmFind(dqa.id);
+    if (!x) return;
+    const prev = window.dataReqs;
+    window.dataReqs = Object.assign({}, prev, { items: prev.items.filter(y => y.id !== x.id) });
+    window.updateUI();
+    optimistic({ q: { mode: 'admin', fn: 'closeDataRequest', args: [x.memberId, x.id] }, sheet: true, label: 'Perbaikan data', ok: 'Ditandai selesai.',
+      then: function (r) { if (r && 'dataRequests' in r) { window.dataReqs = r.dataRequests; window.updateUI(); } },
+      undo: function () { window.dataReqs = prev; window.updateUI(); } });
+  };
+  // Hapus sungguhan tidak bisa dibatalkan, jadi menunggu jawaban server (tidak lewat antrean).
+  window.dqAdmDelete = function () {
+    const x = dqAdmFind(dqa.id);
+    if (!x || dqa.busy || dqa.typed.trim().toUpperCase() !== 'HAPUS') return;
+    dqa.busy = true; dqAdmDraw();
+    adminCall('confirmMemberDeletion', x.memberId).then(function (r) {
+      dqa.busy = false;
+      if (r && 'dataRequests' in r) window.dataReqs = r.dataRequests;
+      if (r && r.deleted) {
+        window.members = (window.members || []).filter(m => String(m.id) !== String(x.memberId));
+        window.schedules = (window.schedules || []).filter(s => String(s.memberId) !== String(x.memberId));
+        window.closeModal();
+        window.showToast('Data klien sudah dihapus.');
+        window.loadAllData();
+      } else {
+        window.closeModal();
+        window.showToast('Dikonfirmasi. Menunggu persetujuan pemilik sistem.');
+        window.updateUI();
+      }
+    }).catch(function (err) { dqa.busy = false; dqAdmDraw(); window.showToast(waitErr(err, 'Gagal: ')); });
   };
 })();
 </script>

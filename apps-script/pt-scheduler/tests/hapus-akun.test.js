@@ -123,12 +123,8 @@ test('live deletion: client rows gone, finance and past sessions kept without na
   assert.equal(sched.find(r => r[0] === 'SCH-A1'), undefined, 'future session deleted');
   const old = sched.find(r => r[0] === 'SCH-OLD');
   assert.deepEqual([old[2], old[3], old[6], old[7]], ['Klien dihapus', '', '', 'completed']);
-  const rating = rows(env, 'SessionRatings')[0];
-  assert.deepEqual([rating[4], rating[5], rating[6]], [5, '', ''], 'stars stay, comment and consent go');
-  const evalHead = env.sheet('PackageEvaluations').rows[0];
-  const ev = rows(env, 'PackageEvaluations')[0];
-  assert.equal(ev[evalHead.indexOf('Coach ID')], '', 'solo client without a coach id keeps empty');
-  assert.equal(ev[9], '');
+  assert.equal(rows(env, 'SessionRatings').length, 0, 'session ratings are removed (owner decision)');
+  assert.equal(rows(env, 'PackageEvaluations').length, 0, 'package evaluations are removed');
   assert.equal(rows(env, 'ClassGroups')[0][6], 'PT-B');
   assert.match(rows(env, 'ClassGroups')[0][3], /^HAPUS-/);
   for (const file of [f.photo, f.proof, f.avatar]) assert.equal(file.isTrashed(), true);
@@ -144,14 +140,18 @@ test('live deletion: client rows gone, finance and past sessions kept without na
   assert.throws(() => env.call('getPortalBootstrap', ani).profile.id, /./, 'the old token no longer works');
 });
 
-test('package evaluation keeps the client coach so the coach rating stays right', () => {
+test('ratings and reviews go entirely, other clients keep theirs', () => {
   const { env, ani, admin } = setup({ live: true });
   seedAll(env);
-  env.sheet('MemberData').rows.find(r => r[0] === 'PT-A')[10] = 'C-1';
+  env.sheet('SessionRatings').rows.push(['R-2', 'SCH-B', 'PT-B', '2026-11-02', 4, 'Oke', 'ya', '']);
+  env.sheet('PackageEvaluations').rows.push(['E-2', 'PT-B', 'Regular 8', '2026-11-02', 4, 4, 4, 4, 4, 'Baik', 'ya', '']);
   env.call('requestMyDeletion', ani, 'HAPUS');
+  const prev = env.call('previewMemberDeletion', admin, 'PT-A');
+  assert.equal(prev.counts.SessionRatings.del, 1);
+  assert.equal(prev.counts.PackageEvaluations.del, 1);
   env.call('confirmMemberDeletion', admin, 'PT-A');
-  const head = env.sheet('PackageEvaluations').rows[0];
-  assert.equal(rows(env, 'PackageEvaluations')[0][head.indexOf('Coach ID')], 'C-1');
+  assert.deepEqual(rows(env, 'SessionRatings').map(r => r[0]), ['R-2']);
+  assert.deepEqual(rows(env, 'PackageEvaluations').map(r => r[0]), ['E-2']);
 });
 
 test('day 7 and 25 remind the coach, day 28 emails the owner, day 30 deletes (only when live)', () => {
@@ -209,4 +209,25 @@ test('every sheet the server creates is weighed for deletion (HAPUS_PLAN or HAPU
   const plan = env.context.HAPUS_PLAN.map(p => p.s).concat(env.context.HAPUS_SKIP);
   const missing = env.context.TIDY_KNOWN_SHEETS.filter(n => plan.indexOf(n) < 0);
   assert.deepEqual(Array.from(missing), [], 'add new sheets to HAPUS_PLAN (client data) or HAPUS_SKIP');
+});
+
+test('client copy (Unduh data saya): own rows only, no login key or coach-private notes', () => {
+  const off = seededEnv();
+  assert.throws(() => off.call('exportMyOwnData', off.memberToken(KEY_A)), /belum dinyalakan/);
+  const { env, ani } = setup();
+  seedAll(env);
+  const r = j(env.call('exportMyOwnData', ani));
+  const by = {};
+  r.sheets.forEach(s => { by[s.name] = s.rows; });
+  assert.ok(by.MemberData && by.MemberData.length === 2, 'profile row');
+  assert.equal(by.MemberData[0].indexOf('Kunci Link'), -1, 'login key never leaves the server');
+  assert.equal(by.WorkoutLog.length, 3, 'header + two own rows');
+  assert.equal(JSON.stringify(r).indexOf('PT-B'), -1, 'no other client');
+  assert.equal(by.SessionNotes[0].indexOf('Catatan Pribadi'), -1);
+  assert.equal(by.SessionNotes[0].indexOf('RPE'), -1);
+  assert.equal(by.ClassGroups, undefined, 'class groups list other clients');
+  assert.equal(by.PushSubs, undefined);
+  assert.equal(by.Pembayaran[0].indexOf('Bukti File ID'), -1);
+  assert.ok(by.SessionRatings, 'own ratings are part of the copy');
+  assert.throws(() => env.call('exportMyOwnData', ani), /Tunggu sebentar/, 'throttled');
 });
