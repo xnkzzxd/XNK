@@ -1,5 +1,13 @@
 # Phase V status (newest first)
 
+## 2026-12-12 · XNK HQ on database tables (T-3177 step 1, built, not switched on)
+
+- Owner's choice: HQ is rewritten on real tables, not run as `Pusat.gs` on the engine (PR 297 closed as superseded). Plan: [HQ.md](HQ.md).
+- Tables `hq_coaches`, `hq_subs`, `hq_payments`, `hq_plans`, `hq_history`, `hq_settings` (`adapters/hq.sql`, service role only, numbers and settings, no client data). PIN and enrol code are stored as salted hashes.
+- `adapters/hq.js` answers the dashboard's calls with the same shapes; prices, plans and rules are read from `Pusat.gs`, so one source stays guarded by the existing tests. Engine route `…/xnk-engine/hq`; the 5-minute `_tick` also runs the 06:00 WIB daily check and the Push XNK kick once HQ is copied in.
+- Google Drive (weekly backups, final backup + Excel, folder rename) stays on the old Apps Script HQ as the "Google helper" (`pusatOld`); after `{"final": true}` the old HQ answers only that.
+- Left: apply `hq.sql` on xnk-prod, deploy old HQ code, `setupMoveSecret` + Vault `xnk_move_hq` (Zan), copy (rehearsal), compare dashboards (screenshots), then `final` + `pusatUrl` in hub.json.
+
 ## 2026-12-10 · Apps point at app.xnkcoach.id (T-3142)
 
 - Android `-PxnkPanel` and the desktop "XNKPanel" apps open `https://app.xnkcoach.id/xnk/`; the default Android build (the owner's clients) opens `/xnk/klien/`. The hub app (`XNK-*`, Android and desktop) opens the start page `https://app.xnkcoach.id/` (owner's choice: all apps now; hub coaches can use it once they move, Wave 5). App IDs unchanged, version 1.3. Every `xnkcoach.id` host stays inside the Android app.

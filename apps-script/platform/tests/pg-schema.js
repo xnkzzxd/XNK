@@ -11,12 +11,12 @@ const SCHEMA = fs.readFileSync(path.join(__dirname, '..', 'adapters', 'schema.sq
 // a table lock; when another test file is already writing, Postgres may pick
 // this transaction as a deadlock victim (40P01). It is rolled back whole, so
 // trying again is safe.
-async function applySchema(sql) {
+async function applySchema(sql, text) {
   for (let i = 0; ; i++) {
     try {
       return await sql.begin(async (tx) => {
         await tx`select pg_advisory_xact_lock(7311)`;
-        await tx.unsafe(SCHEMA);
+        await tx.unsafe(text || SCHEMA);
       });
     } catch (e) {
       if (e.code !== '40P01' || i >= 5) throw e;
@@ -25,4 +25,5 @@ async function applySchema(sql) {
   }
 }
 
-module.exports = { applySchema };
+// Other schema files (T-3177: adapters/hq.sql) go through the same lock, so they never race the main schema.
+module.exports = { applySchema, applySql: (sql, text) => applySchema(sql, text) };
