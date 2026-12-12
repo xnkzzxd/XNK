@@ -163,7 +163,8 @@ async function hqImportRoute(req: Request) {
     let d = await pull({});
     let counts = await h.importProps(Object.assign({}, d.props, { PUSAT_OLD_URL: exec }));
     if (opts.final === true) {
-      const to = new URL(req.url).origin + '/functions/v1/xnk-engine/hq';
+      // On Supabase req.url is not the public https://<ref>.supabase.co address the old HQ checks for; SUPABASE_URL is.
+      const to = (Deno.env.get('SUPABASE_URL') || new URL(req.url).origin).replace(/\/$/, '') + '/functions/v1/xnk-engine/hq';
       d = await pull({ final: true, to });
       counts = await h.importProps(Object.assign({}, d.props, { PUSAT_OLD_URL: exec }), { live: true });
     }
