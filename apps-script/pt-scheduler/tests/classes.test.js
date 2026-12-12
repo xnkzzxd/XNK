@@ -52,7 +52,8 @@ test('private group: create, join by code, leave, full', () => {
   const joined = env.call('joinClassGroup', b, g.code.toLowerCase());
   assert.deepEqual(joined.members, ['Ani', 'Budi']);
   assert.equal(joined.isOwner, false);
-  assert.ok(!JSON.stringify(joined).includes('0812'));   // no phone numbers
+  // no phone numbers (the id holds a timestamp, which may contain the same digits: left out)
+  assert.ok(!JSON.stringify(Object.assign({}, joined, { id: '' })).includes('0812'));
   // group (capacity 2) is full for a third member
   env.sheet('MemberData').rows.find(r => r[0] === 'PT-C').push(...Array(10).fill(''));
   assert.equal(env.call('getMyClassGroup', b).members.length, 2);
