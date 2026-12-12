@@ -8,7 +8,7 @@
 // Every coach shares one origin, so each coach page gets the hub's storage prefix (xnk-library/hub-site/storage-prefix.js,
 // inline at the top of <head>) and its own service-worker cache prefix xnk-page-<slug>~panel~ / ~klien~ (Phase AB).
 // The coach list is app/coaches.json; a coach is added there on their move night.
-//   node apps-script/platform/tools/build-app.js [outDir] [--engine https://<ref>.supabase.co/functions/v1/xnk-engine/]
+//   node apps-script/platform/tools/build-app.js [outDir] [--engine https://<ref>.supabase.co/functions/v1/xnk-engine/] [--signups <file>]
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -23,18 +23,33 @@ const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/;
 const RESERVED = ['app', 'api', 'admin', 'adminxnk', 'klien', 'daftar', 'masuk', 'cari', 'kota', 'demo', 'fonts', 'assets', 'static', 'sw', 'www'];
 const ROOT_FILES = ['favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
+let tenantMod = null;
+const TENANT = () => tenantMod || (tenantMod = require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'build-tenant.js')));
 const sha = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
 
-function readCoaches(file) {
+// T-3173: coaches who signed up on xnkcoach.id/daftar come from the engine's public list (GET <engine>_coaches, saved to
+// a file by xnkcoach.yml and passed as --signups); they run the Library build. coaches.json wins on a clash.
+function readCoaches(file, signupsFile) {
   const cfg = JSON.parse(fs.readFileSync(file || path.join(HERE, 'app', 'coaches.json'), 'utf8'));
+  const list = (cfg.coaches || []).slice();
+  if (signupsFile) {
+    const extra = JSON.parse(fs.readFileSync(signupsFile, 'utf8'));
+    const have = new Set(list.map(c => String(c.slug)));
+    for (const c of (extra && extra.coaches) || []) {
+      if (!c || have.has(String(c.slug)) || c.build !== 'lib') continue;
+      if (!SLUG_RE.test(String(c.slug)) || RESERVED.includes(String(c.slug))) continue;   // never break the build for one row
+      list.push({ slug: String(c.slug), build: 'lib', brand: String(c.brand || '').trim().slice(0, 60) || String(c.slug), place: c.place || {} });
+      have.add(String(c.slug));
+    }
+  }
   const seen = new Set();
-  return (cfg.coaches || []).map(c => {
+  return list.map(c => {
     const slug = String(c.slug || '');
     if (!SLUG_RE.test(slug) || /--/.test(slug)) throw new Error('coaches.json: slug "' + slug + '" tidak valid.');
     if (RESERVED.includes(slug)) throw new Error('coaches.json: "' + slug + '" kata cadangan.');
     if (seen.has(slug)) throw new Error('coaches.json: "' + slug + '" dua kali.');
     seen.add(slug);
-    if (c.build !== 'own') throw new Error('coaches.json: "' + slug + '": build "' + c.build + '" belum didukung (lib datang di Wave 5).');
+    if (c.build !== 'own' && c.build !== 'lib') throw new Error('coaches.json: "' + slug + '": build "' + c.build + '" tidak dikenal.');
     const brand = String(c.brand || '').trim();
     if (!brand || brand.length > 60) throw new Error('coaches.json: "' + slug + '": brand wajib, maksimal 60 huruf.');
     const pl = c.place || {};
@@ -77,10 +92,22 @@ function build(opts) {
   opts = opts || {};
   const engine = String(opts.engine || ENGINE).replace(/\/?$/, '/');
   if (!/^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/xnk-engine\/$/.test(engine)) throw new Error('build-app: alamat engine tidak valid: ' + engine);
-  const coaches = readCoaches(opts.coaches);
+  const coaches = readCoaches(opts.coaches, opts.signups);
   const files = {};
   for (const c of coaches) {
     const exec = engine + c.slug;
+    if (c.build === 'lib') {   // T-3173: the hub coaches' Library build (brand, "Didukung XNK"), calling the engine
+      const t = TENANT().build({ exec, brand: c.brand }, { engine: true }).files;
+      for (const [dir, kind] of [['', 'panel'], ['klien/', 'klien']]) {
+        const part = {};
+        for (const [n, v] of Object.entries(t)) {
+          if (n === 'lib-latest.json' || n === '.nojekyll') continue;
+          if (dir ? n.startsWith(dir) : !n.startsWith('klien/')) part[dir ? n.slice(dir.length) : n] = v;
+        }
+        for (const [n, v] of Object.entries(isolate(part, c.slug, kind))) files[c.slug + '/' + dir + n] = v;
+      }
+      continue;
+    }
     for (const [dir, site, kind] of [['', 'app', 'panel'], ['klien/', 'client', 'klien']]) {
       const base = '/' + c.slug + '/' + dir;
       const out = isolate(STATIC.build({ site, exec, manifest: base + 'manifest.webmanifest' }), c.slug, kind);
@@ -107,8 +134,20 @@ function build(opts) {
   page = page.replace('__DATA__', () => JSON.stringify(data).replace(/</g, '\\u003c'));
   files['index.html'] = page.split('__COACHES__').join(JSON.stringify(coaches.map(c => c.slug)));
   // Unknown addresses go back to the start page (Cloudflare serves 404.html with status 404).
+  // T-3173: a coach who just signed up opens /<slug>/?baru before the rebuild that adds them is live: wait here and open
+  // the app as soon as it answers (checked every 15 s, at most 15 minutes).
   files['404.html'] = '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>XNK Coach</title>' +
-    '<meta http-equiv="refresh" content="0; url=/?pilih"><a href="/?pilih">Buka XNK Coach</a>\n';
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<noscript><meta http-equiv="refresh" content="0; url=/?pilih"></noscript>' +
+    '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:1rem/1.5 system-ui,sans-serif;background:#fafaf9;color:#0b0b0b;padding:1.5rem;text-align:center}' +
+    '@media (prefers-color-scheme:dark){body{background:#0b0b0b;color:#f5f5f3}}p{max-width:24rem;margin:.4rem auto}b{font-size:1.25rem}</style>' +
+    '<div id="w" hidden><p><b>Aplikasi Anda sedang disiapkan</b></p><p>Biasanya selesai dalam beberapa menit. Halaman ini terbuka sendiri saat siap.</p></div>' +
+    '<a id="a" href="/?pilih">Buka XNK Coach</a>' +
+    '<script>(function(){var p=location.pathname,m=/^\\/[a-z0-9-]+\\/(klien\\/)?$/.test(p);' +
+    'if(!m||!/[?&]baru\\b/.test(location.search)){location.replace("/?pilih");return;}' +
+    'document.getElementById("w").hidden=false;document.getElementById("a").hidden=true;var n=0;' +
+    'function t(){if(++n>60){location.replace("/?pilih");return;}fetch(p,{cache:"no-store"}).then(function(r){if(r.ok)location.replace(p);else setTimeout(t,15000);},function(){setTimeout(t,15000);});}' +
+    'setTimeout(t,15000);})();</script>\n';
   files['manifest.webmanifest'] = manifest('/', 'XNK Coach');
   files['robots.txt'] = 'User-agent: *\nDisallow: /\n';   // the app is for logged-in people; xnkcoach.id is the public site
   for (const f of ROOT_FILES) files[f] = fs.readFileSync(path.join(ROOT, f));
@@ -139,8 +178,10 @@ if (require.main === module) {
   const args = process.argv.slice(2);
   const ei = args.indexOf('--engine');
   const engine = ei >= 0 ? args.splice(ei, 2)[1] : undefined;
+  const si = args.indexOf('--signups');
+  const signups = si >= 0 ? path.resolve(args.splice(si, 2)[1]) : undefined;
   const out = path.resolve(args[0] || path.join(ROOT, 'dist', 'xnkcoach-app'));
-  const r = build({ engine });
+  const r = build({ engine, signups });
   write(out, r.files);
   console.log('app.xnkcoach.id: ' + Object.keys(r.files).length + ' files, coaches ' + r.coaches.map(c => c.slug).join(', ') + ' → ' + path.relative(process.cwd(), out));
 }

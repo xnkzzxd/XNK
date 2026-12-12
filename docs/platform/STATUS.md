@@ -1,5 +1,21 @@
 # Phase V status (newest first)
 
+## 2026-12-12 · Plan payments from the panel (T-3176, same draft PR as sign-up)
+
+- Coach: Pengaturan → Akun → **Bayar / naik paket**: pick Starter / Pro 30 / Pro Unlimited / Studio and bulanan / tahunan / lifetime, transfer to the bank or QRIS XNK HQ sends, upload the proof photo, wait. Works in read-only mode. No payment gateway (D63).
+- XNK HQ (new HQ on the engine only): Uang shows "Bukti bayar menunggu" and "Rekening untuk coach"; Konfirmasi lunas records the payment, starts the paid period today (after a trial) and pushes the plan; Tolak sends the reason to the coach. One email to the owner per new proof (5-minute tick, only once HQ is live).
+- Sign-up coaches are registered in XNK HQ at sign-up (trial kept in `hq_subs.trial`); the final copy from the old HQ keeps them.
+- To switch on: apply `hq.sql` (new columns), set the bank / QRIS in HQ → Uang after the final copy (a QRIS image link on raw.githubusercontent.com works on the hub's CSP).
+
+## 2026-12-12 · Coach sign-up xnkcoach.id/daftar (T-3173, draft PR; closed until the owner opens it)
+
+- `adapters/signup.js` + engine route `POST …/xnk-engine/_signup` (`check` / `start` / `resend` / `verify`): name, WhatsApp, email → address (live check: reserved and rude words, our tables, hub addresses from xnkcoach.id/_taken.json) + place and city → 6-digit PIN + consent + Cloudflare Turnstile → a 6-digit email code **and** an email link (D110), 30 minutes, 5 wrong codes, a new code once a minute (3 per form). Limits: 5 forms per IP per hour, 3 per email per day, 50 new coaches a day, one account per email. The form (PIN included) is emptied as soon as the account exists.
+- A new coach = an empty tenant on the Library build (`XNK_BUILD=lib`, brand = the name), `XNK_PLAN` = Pro with `trialUntil` = sign-up day + 14 (WIB) and `after: free` (D68, Zan 2026-12-12), the coach row through their own `saveCoach`, triggers `runReminderTick` + `runPushTick`, the hub's push key, email digests on (Free drops them by itself). New tables `signups` and `tenants` (schema.sql); public `GET …/_coaches` (slug, name, place, city).
+- Trial (Plan.gs `_planTrial_`): after `trialUntil` the plan reads as `after` with nothing written; `getAdminBootstrap.plan.trialUntil` / `trialEnded`. Pick-who-stays on downgrade (D74) is still T-3180: old clients keep working, new clients above 3 are refused.
+- app.xnkcoach.id: `build-app.js --signups` adds signed-up coaches (Library build through `build-tenant.js` with `{engine: true}`); the engine dispatches `xnk-signup` to rebuild it (Vault `xnk_gh_dispatch`); `/<slug>/?baru` waits on the 404 page until the build is live.
+- Pages `/daftar/`, `/syarat/`, `/privasi/` (`platform/site/`, `tools/build-signup.js`). Syarat and Privasi are drafts for the owner (D73). The Privacy text does not claim the PIN is hashed (Zan 2026-12-12: change the text, no hashing first).
+- Open switches: Vault `xnk_signup_open` = `on` opens sign-up on xnk-prod (the test project is always open, with Cloudflare's test Turnstile secret); Vault `xnk_turnstile_secret` + repo variable `TURNSTILE_SITEKEY` for the real keys (until then Cloudflare's test key, which production refuses).
+- Not in it: the coach page xnkcoach.id/<slug> for new coaches and Halaman & akun (T-3174/T-3175), parent-consent tick (own PR), the landing's Daftar button still opens the WhatsApp form.
 ## 2026-12-12 · Nightly backup for signed-up coaches (T-3189, built, not switched on)
 
 - Coaches made by sign-up live only on xnk-prod (Free: no backups) and have no Apps Script copy. The old XNK HQ project (Google helper, keeps running after HQ moves) now pulls each of them every night 01:00–05:59 WIB and keeps `XNK Backup/<coach>/Malam/<coach> <date>.json.gz` in the owner's Drive, 8 kept; one email at 06:00 WIB when a coach is missing (`runPusatNight`, `setupNight`).

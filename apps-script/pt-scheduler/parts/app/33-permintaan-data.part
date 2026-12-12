@@ -242,5 +242,3 @@
       }
     }).catch(function (err) { dqa.busy = false; dqAdmDraw(); window.showToast(waitErr(err, 'Gagal: ')); });
   };
-})();
-</script>

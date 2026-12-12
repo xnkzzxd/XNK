@@ -36,6 +36,7 @@ function _readonlyInfo_() {
 function _readonlyGate_(fn) {
   if (!Object.prototype.hasOwnProperty.call(_apiWrites_(), fn)) return;
   if (!_readonlyOn_()) return;
+  if (PLAN_PAY_FNS.indexOf(fn) !== -1 && !_hubLeft_()) return;   // T-3176: bayar paket tetap bisa saat baca saja
   var err = new Error(READONLY_MSG);
   err.code = 'readonly';
   throw err;

@@ -34,10 +34,16 @@ function loadStaticBuilder(srcDir) {
 
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
-function readConfig(cfg) {
+// Phase V (T-3173): a coach on the engine (app.xnkcoach.id/<slug>/, apps-script/platform/tools/build-app.js) calls
+// <engine>/<slug> instead of an Apps Script /exec; only with opts.engine, so hub builds are unchanged.
+const ENGINE_EXEC_RE = /^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/xnk-engine\/[a-z0-9-]{2,40}$/;
+
+function readConfig(cfg, opts) {
   const exec = String(cfg.exec || '').trim();
   const brand = String(cfg.brand || '').trim();
-  if (!EXEC_RE.test(exec)) throw new Error('config.json: "exec" harus link /exec Apps Script (https://script.google.com/macros/s/…/exec).');
+  if (opts && opts.engine) {
+    if (!ENGINE_EXEC_RE.test(exec)) throw new Error('build-tenant: alamat engine tidak valid: ' + exec);
+  } else if (!EXEC_RE.test(exec)) throw new Error('config.json: "exec" harus link /exec Apps Script (https://script.google.com/macros/s/…/exec).');
   if (exec.includes(PROD_DEPLOYMENT)) throw new Error('config.json: itu link aplikasi xnk.my.id; pakai link /exec dari salinan XNK Template milik coach ini.');
   if (!brand || brand.length > 60) throw new Error('config.json: "brand" (nama usaha) wajib, maksimal 60 huruf.');
   return { exec, brand };
@@ -79,7 +85,7 @@ function copyDir(from, to, files, prefix) {
 /** Kembalikan { files: {path: isi}, hash } untuk satu coach. */
 function build(cfg, opts) {
   opts = opts || {};
-  const c = readConfig(cfg);
+  const c = readConfig(cfg, opts);
   const l = lib.build();
   const libDir = path.join(HERE, 'dist', 'tenant-src-' + l.hash);
   if (!fs.existsSync(libDir)) {

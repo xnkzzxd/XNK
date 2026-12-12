@@ -16202,7 +16202,8 @@
         (offPro.length ? '<p class="plan-cap">Ada di Pro</p>' + chips(offPro) : '') +
         (offStudio.length ? '<p class="plan-cap">Ada di Studio</p>' + chips(offStudio) : '') + '</details>' : '') +
       (!off.length ? '<p class="plan-cap">Semua fitur termasuk</p>' : '') +
-      (link && (off.length || cl.max) ? '<a class="btn btn-primary btn-block plan-up" href="' + h(link) + '" target="_blank" rel="noopener">' + icon('message-circle') + ' Naik paket via WhatsApp</a>' : '') +
+      (window.ppCardHtml ? window.ppCardHtml(link) :   // T-3176: bayar dari panel (part 34)
+        link && (off.length || cl.max) ? '<a class="btn btn-primary btn-block plan-up" href="' + h(link) + '" target="_blank" rel="noopener">' + icon('message-circle') + ' Naik paket via WhatsApp</a>' : '') +
       '<p class="plan-foot">' + icon('info') + 'Klien cuti tidak dihitung</p></div>';
   };
 
@@ -18403,6 +18404,192 @@
         window.updateUI();
       }
     }).catch(function (err) { dqa.busy = false; dqAdmDraw(); window.showToast(waitErr(err, 'Gagal: ')); });
+  };
+  // ── T-3176 (D63): bayar paket dari panel ─────────────────────────────────────────────────────────────────────────
+  // Server: src/BayarPaket.gs (getPlanPay / requestPlanPay / cancelPlanPay). Hanya coach hub (window.adminPlan ada) dan
+  // hanya pemilik akun (bukan token coach). Kartu "Paket Anda" (part 26) memanggil ppCardHtml: status masa coba / tagihan /
+  // bukti, tombol "Bayar / naik paket" → lembar #sheet-pp (prefix pp-): pilih paket → bayar + foto bukti → menunggu.
+  // Pemilik XNK mengonfirmasi di XNK HQ; paket baru datang lewat bootstrap berikutnya. Tidak ada salinan di perangkat.
+  const PP_TIERS = [['starter', 'Starter', '10 klien · fitur inti'], ['pro30', 'Pro 30', '30 klien · fitur Pro'],
+    ['pro', 'Pro Unlimited', 'Klien tanpa batas · fitur Pro'], ['studio', 'Studio', '5 coach · kelas & bagi hasil']];
+  const PP_CYCLES = [['bulanan', 'Bulanan'], ['tahunan', 'Tahunan'], ['lifetime', 'Lifetime']];
+  const PP_PER = { bulanan: '/ bulan', tahunan: '/ tahun', lifetime: 'sekali bayar' };
+  const pp = { data: null, at: 0, loading: null, step: 'pilih', tier: '', cycle: 'bulanan', b64: '', busy: false };
+  const ppRp = function (n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); };
+  const ppDay = function (d) {
+    const s = String(d || '').slice(0, 10);
+    try { return new Date(s + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return s; }
+  };
+  const ppTierName = function (k) { const t = PP_TIERS.filter(function (x) { return x[0] === k; })[0]; return t ? t[1] : k; };
+  const ppCycleName = function (k) { const c = PP_CYCLES.filter(function (x) { return x[0] === k; })[0]; return c ? c[1] : k; };
+
+  window.ppLoad = function (force) {
+    if (!force && pp.data && Date.now() - pp.at < 5 * 60e3) return Promise.resolve(pp.data);
+    if (pp.loading) return pp.loading;
+    pp.loading = adminCall('getPlanPay').then(function (d) {
+      pp.data = d || { on: false }; pp.at = Date.now(); pp.loading = null; ppStatusDraw(); return pp.data;
+    }, function (e) { pp.loading = null; throw e; });
+    return pp.loading;
+  };
+
+  function ppRows() {
+    const p = window.adminPlan || {}, d = pp.data || {}, r = d.req, b = d.bill;
+    const row = function (ic, t, bad) { return '<li' + (bad ? ' class="bad"' : '') + '>' + icon(ic) + '<span>' + t + '</span></li>'; };
+    const out = [];
+    if (p.trialUntil) out.push(row('hourglass', 'Masa coba ' + h(p.name || 'Pro') + ' sampai <b>' + h(ppDay(p.trialUntil)) + '</b>'));
+    else if (p.trialEnded) out.push(row('hourglass', 'Masa coba selesai ' + h(ppDay(p.trialEnded))));
+    else if (b && b.cycle === 'lifetime') out.push(row('infinity', 'Lifetime · lunas'));
+    else if (b && b.due) out.push(row('calendar', 'Aktif sampai <b>' + h(ppDay(b.due)) + '</b>'));
+    if (r && r.status === 'menunggu') out.push(row('clock', 'Bukti ' + h(r.name) + ' terkirim · menunggu konfirmasi'));
+    else if (r && r.status === 'tolak') out.push(row('circle-alert', 'Bukti ditolak' + (r.note ? ': ' + h(r.note) : ''), true));
+    else if (r && r.status === 'ok' && r.decidedAt && Date.now() - Date.parse(r.decidedAt) < 14 * 864e5) out.push(row('circle-check', 'Pembayaran ' + h(r.name) + ' diterima'));
+    return out.length ? '<ul class="plan-rows">' + out.join('') + '</ul>' : '';
+  }
+  function ppStatusDraw() {
+    const el = $('pp-status');
+    if (!el) return;
+    setHTML(el, ppRows());
+    paintIcons();
+  }
+  /** Dipanggil kartu "Paket Anda" (part 26). link = WhatsApp ke pengelola (boleh kosong). */
+  window.ppCardHtml = function (link) {
+    setTimeout(function () { window.ppLoad().catch(function () {}); }, 0);
+    return '<div id="pp-status">' + ppRows() + '</div>' +
+      '<button type="button" class="btn btn-primary btn-block" id="pp-open" onclick="window.ppOpen()">' + icon('credit-card') + ' Bayar / naik paket</button>' +
+      (link ? '<a class="pp-wa" href="' + h(link) + '" target="_blank" rel="noopener">' + icon('message-circle') + 'Tanya lewat WhatsApp</a>' : '');
+  };
+
+  window.ppOpen = function () {
+    const p = window.adminPlan || {};
+    pp.b64 = ''; pp.busy = false;
+    pp.cycle = 'bulanan';
+    pp.tier = p.tier && p.tier !== 'free' && !p.trialUntil ? p.tier : '';
+    pp.step = pp.data && pp.data.req && pp.data.req.status === 'menunggu' ? 'status' : 'pilih';
+    ppDraw();
+    window.openSheet('sheet-pp');
+    window.ppLoad(true).then(function () {
+      if (pp.step === 'pilih' && pp.data.req && pp.data.req.status === 'menunggu') pp.step = 'status';
+      ppDraw();
+    }, function (err) { if (!pp.data) { setHTML($('pp-body'), '<p class="li-sub">' + h(waitErr(err)) + '</p>'); setHTML($('pp-foot'), ''); } });
+  };
+  window.ppPick = function (k, v) {
+    if (k === 'tier') pp.tier = v; else pp.cycle = v;
+    ppDraw();
+  };
+  window.ppGo = function (step) { pp.step = step; ppDraw(); const b = $('pp-body'); if (b) b.scrollTop = 0; };
+
+  function ppPrice() { const pr = (pp.data && pp.data.prices) || {}; return pp.tier && pr[pp.tier] ? pr[pp.tier][pp.cycle] : 0; }
+
+  function ppDraw() {
+    const body = $('pp-body'), foot = $('pp-foot');
+    if (!body) return;
+    const d = pp.data;
+    $('pp-title').textContent = pp.step === 'bayar' ? 'Bayar' : pp.step === 'status' ? 'Bukti terkirim' : 'Pilih paket';
+    if (!d) { setHTML(body, '<div class="skel" style="height:56px"></div><div class="skel" style="height:56px"></div><div class="skel" style="height:56px"></div>'); setHTML(foot, ''); return; }
+    if (!d.on) { setHTML(body, '<p class="li-sub">Pembayaran paket tidak tersedia di akun ini.</p>'); setHTML(foot, ''); return; }
+    if (pp.step === 'status') ppDrawStatus(body, foot);
+    else if (pp.step === 'bayar') ppDrawPay(body, foot);
+    else ppDrawPick(body, foot);
+    paintIcons();
+    const seg = $('pp-seg');
+    if (seg) moveSegThumb(seg);
+  }
+
+  function ppDrawPick(body, foot) {
+    const d = pp.data, r = d.req, cur = (window.adminPlan || {}).tier;
+    const trial = !!(window.adminPlan || {}).trialUntil;
+    const seg = '<div class="seg" id="pp-seg" role="radiogroup" aria-label="Cara bayar"><span class="seg-thumb"></span>' + PP_CYCLES.map(function (c) {
+      const on = c[0] === pp.cycle;
+      return '<button type="button" role="radio" aria-checked="' + on + '" class="' + (on ? 'active' : '') + '" onclick="window.ppPick(\'cycle\',\'' + c[0] + '\')">' + h(c[1]) + '</button>';
+    }).join('') + '</div>';
+    const rows = PP_TIERS.map(function (t) {
+      const on = t[0] === pp.tier, price = (d.prices[t[0]] || {})[pp.cycle];
+      return '<button type="button" class="pp-tier" aria-pressed="' + on + '" onclick="window.ppPick(\'tier\',\'' + t[0] + '\')">' +
+        '<span class="pp-tier-main"><b>' + h(t[1]) + (t[0] === cur && !trial ? ' <small>· sekarang</small>' : '') + '</b><span>' + h(t[2]) + '</span></span>' +
+        '<span class="pp-tier-price"><b>' + h(ppRp(price)) + '</b><span>' + h(PP_PER[pp.cycle]) + '</span></span>' +
+        icon(on ? 'circle-check' : 'circle', 'class="pp-tick"') + '</button>';
+    }).join('');
+    setHTML(body, (r && r.status === 'tolak' ? '<p class="pp-note bad">' + icon('circle-alert') + '<span>Bukti terakhir ditolak' + (r.note ? ': ' + h(r.note) : '') + '. Kirim lagi di bawah.</span></p>' : '') +
+      seg + (pp.cycle === 'tahunan' ? '<p class="pp-hint">Tahunan = 10× bulanan (2 bulan gratis).</p>' : pp.cycle === 'lifetime' ? '<p class="pp-hint">Sekali bayar, tanpa tagihan lagi.</p>' : '') +
+      '<div class="pp-tiers">' + rows + '</div>');
+    setHTML(foot, '<button type="button" class="btn btn-primary btn-block" id="pp-next"' + (pp.tier ? '' : ' disabled') + ' onclick="window.ppGo(\'bayar\')">Lanjut' + (pp.tier ? ' · ' + h(ppRp(ppPrice())) : '') + '</button>');
+  }
+
+  function ppDrawPay(body, foot) {
+    const pay = pp.data.pay, wa = String((window.adminPlan || {}).upgradeWa || '').replace(/\D/g, '');
+    const kv = function (k, v, copy) {
+      return '<div class="pp-kv"><span>' + h(k) + '</span><b>' + h(v) + '</b>' +
+        (copy ? '<button type="button" class="icon-btn plain" aria-label="Salin ' + h(k) + '" onclick="window.ppCopy(\'' + h(String(v).replace(/[^\d]/g, '')) + '\')">' + icon('copy') + '</button>' : '') + '</div>';
+    };
+    let to;
+    if (pay && (pay.account || pay.qris)) {
+      to = '<p class="group-label">Transfer ke</p><div class="card-flat pp-acc">' +
+        (pay.account ? (pay.bank ? kv('Bank', pay.bank) : '') + kv('Rekening', pay.account, true) + (pay.holder ? kv('Atas nama', pay.holder) : '') : '') +
+        (pay.qris ? '<div class="pp-qris"><img src="' + h(pay.qris) + '" alt="QRIS" loading="lazy"><span>Atau pindai QRIS</span></div>' : '') + '</div>';
+    } else {
+      to = '<p class="pp-note">' + icon('info') + '<span>Info rekening belum tersedia. Minta lewat WhatsApp' +
+        (wa ? ': <a href="https://wa.me/' + h(wa) + '?text=' + encodeURIComponent('Halo, saya mau bayar paket ' + ppTierName(pp.tier) + ' (' + ppCycleName(pp.cycle) + '). Minta info rekeningnya.') + '" target="_blank" rel="noopener">buka chat</a>' : '') + '.</span></p>';
+    }
+    const proof = pp.b64
+      ? '<div class="pp-proof"><img src="data:image/jpeg;base64,' + pp.b64 + '" alt="Bukti bayar"><button type="button" class="btn btn-secondary" onclick="window.ppPickFile()">' + icon('image') + ' Ganti foto</button></div>'
+      : '<button type="button" class="pp-upload" onclick="window.ppPickFile()">' + icon('upload') + '<span><b>Unggah foto bukti</b><span>Tangkapan layar transfer atau struk</span></span></button>';
+    setHTML(body, '<div class="pp-total"><span>' + h(ppTierName(pp.tier)) + ' · ' + h(ppCycleName(pp.cycle)) + '</span><b>' + h(ppRp(ppPrice())) + '</b></div>' +
+      to + '<p class="group-label">Bukti bayar</p>' + proof +
+      '<input type="file" id="pp-file" accept="image/*" class="hide" onchange="window.ppFile(this)">' +
+      '<p class="pp-hint">Paket aktif setelah bukti dicek, biasanya dalam 1×24 jam.</p>');
+    setHTML(foot, '<div class="pp-foot2"><button type="button" class="btn btn-secondary" onclick="window.ppGo(\'pilih\')">Kembali</button>' +
+      '<button type="button" class="btn btn-primary" id="pp-send"' + (pp.b64 && !pp.busy ? '' : ' disabled') + ' onclick="window.ppSend()">' + (pp.busy ? 'Mengirim…' : 'Kirim bukti') + '</button></div>');
+  }
+
+  function ppDrawStatus(body, foot) {
+    const r = pp.data.req;
+    const kv = function (k, v) { return '<div class="pp-kv"><span>' + h(k) + '</span><b>' + h(v) + '</b></div>'; };
+    setHTML(body, '<div class="pp-wait">' + icon('clock') + '<b>Menunggu konfirmasi</b><span>Bukti sedang dicek, biasanya dalam 1×24 jam. Paket berubah sendiri.</span></div>' +
+      '<div class="card-flat pp-acc">' + kv('Paket', r.name) + kv('Cara bayar', ppCycleName(r.cycle)) + kv('Jumlah', ppRp(r.amount)) + kv('Dikirim', ppDay(r.at)) + '</div>');
+    setHTML(foot, '<div class="pp-foot2"><button type="button" class="btn btn-secondary" id="pp-cancel"' + (pp.busy ? ' disabled' : '') + ' onclick="window.ppCancel()">Batalkan</button>' +
+      '<button type="button" class="btn btn-primary" onclick="window.ppRedo()">Kirim ulang</button></div>');
+  }
+
+  window.ppRedo = function () { const r = pp.data.req; pp.tier = r.tier; pp.cycle = r.cycle; pp.b64 = ''; window.ppGo('pilih'); };
+  window.ppCopy = function (v) {
+    try { navigator.clipboard.writeText(v).then(function () { window.showToast('Nomor rekening disalin'); }, function () { window.showToast(v); }); } catch (e) { window.showToast(v); }
+  };
+  window.ppPickFile = function () { const i = $('pp-file'); if (i) { i.value = ''; i.click(); } };
+  window.ppFile = function (input) {
+    const f = input && input.files && input.files[0];
+    if (!f) return;
+    if (!/^image\//.test(f.type)) { window.showToast('Pilih file gambar.'); return; }
+    const url = URL.createObjectURL(f), img = new Image();
+    img.onload = function () {
+      const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * scale)); c.height = Math.max(1, Math.round(img.height * scale));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      pp.b64 = c.toDataURL('image/jpeg', 0.82).split(',')[1];
+      ppDraw();
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); window.showToast('Foto tidak bisa dibaca. Coba foto lain.'); };
+    img.src = url;
+  };
+  // Menunggu jawaban dengan sengaja: unggahan (Agent.md §4), dan layar berikutnya butuh permintaan dari server.
+  window.ppSend = function () {
+    if (pp.busy || !pp.b64 || !pp.tier) return;
+    pp.busy = true; ppDraw();
+    adminCall('requestPlanPay', { tier: pp.tier, cycle: pp.cycle, base64: pp.b64, mime: 'image/jpeg' }).then(function (res) {
+      pp.busy = false; pp.b64 = '';
+      pp.data.req = res.req; pp.at = Date.now();
+      pp.step = 'status'; ppDraw(); ppStatusDraw();
+      window.showToast('Bukti terkirim');
+    }, function (err) { pp.busy = false; ppDraw(); window.showToast(waitErr(err, 'Gagal: ')); });
+  };
+  window.ppCancel = function () {
+    if (pp.busy) return;
+    pp.busy = true; ppDraw();
+    adminCall('cancelPlanPay').then(function (res) {
+      pp.busy = false; pp.data.req = res.req; pp.step = 'pilih'; ppDraw(); ppStatusDraw();
+      window.showToast('Permintaan dibatalkan');
+    }, function (err) { pp.busy = false; ppDraw(); window.showToast(waitErr(err, 'Gagal: ')); });
   };
 })();
 </script>

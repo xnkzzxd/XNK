@@ -14,6 +14,9 @@ on:
   schedule:
     - cron: '30 21 * * *'
   workflow_dispatch:
+  # T-3173: the engine asks for a rebuild when a coach signs up (Vault xnk_gh_dispatch), so app.xnkcoach.id/<slug>/ exists.
+  repository_dispatch:
+    types: [xnk-signup]
 
 permissions:
   contents: write
@@ -56,7 +59,12 @@ jobs:
         env:
           PT_DEPLOYMENT_ID: ${{ vars.PT_DEPLOYMENT_ID }}
           XNKCOACH_EXEC: ${{ vars.XNKCOACH_EXEC || 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/xnk' }}
-        run: node apps-script/pt-scheduler/tools/build-xnkcoach.js --hub hub --exec "$XNKCOACH_EXEC"
+          # T-3173: sign-up page. Engine base (default xnk-prod) and the public Turnstile site key (default Cloudflare's test key).
+          XNKCOACH_ENGINE: ${{ vars.XNKCOACH_ENGINE }}
+          TURNSTILE_SITEKEY: ${{ vars.TURNSTILE_SITEKEY }}
+        run: |
+          node apps-script/pt-scheduler/tools/build-xnkcoach.js --hub hub --exec "$XNKCOACH_EXEC" \
+            ${XNKCOACH_ENGINE:+--engine "$XNKCOACH_ENGINE"} ${TURNSTILE_SITEKEY:+--sitekey "$TURNSTILE_SITEKEY"}
       - name: Push to site-xnkcoach
         run: |
           cd dist/xnkcoach
@@ -84,7 +92,12 @@ jobs:
       # moved coach in apps-script/platform/app/coaches.json, calling the engine. wrangler.jsonc asks for the custom
       # domain app.xnkcoach.id; if the API token may not add it, the owner adds it once in Cloudflare (Worker → Domains).
       - name: Build app.xnkcoach.id
-        run: node apps-script/platform/tools/build-app.js dist/xnkcoach-app
+        env:
+          XNKCOACH_ENGINE: ${{ vars.XNKCOACH_ENGINE || 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/' }}
+        run: |
+          # T-3173: coaches who signed up (public list: slug, name, place). A failed read keeps the build going without them.
+          curl -fsS --max-time 30 "${XNKCOACH_ENGINE%/}/_coaches" -o signups.json || echo '{"coaches":[]}' > signups.json
+          node apps-script/platform/tools/build-app.js dist/xnkcoach-app --engine "$XNKCOACH_ENGINE" --signups signups.json
       - name: Deploy to Cloudflare (Worker xnkcoach-app)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

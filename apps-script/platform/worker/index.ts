@@ -524,6 +524,91 @@ async function exportRoute(req: Request, tenant: string) {
   }
 }
 
+// Coach sign-up (T-3173, adapters/signup.js): POST .../xnk-engine/_signup {op: check|start|resend|verify, ...} from
+// xnkcoach.id/daftar. Closed until the owner opens it (Vault xnk_signup_open = 'on'); the test project (no xnk_no_demo)
+// is always open, with Cloudflare's test Turnstile secret when Vault holds no xnk_turnstile_secret. A new coach asks
+// GitHub (Vault xnk_gh_dispatch) to rebuild app.xnkcoach.id, which then lists them (GET .../xnk-engine/_coaches).
+let signup: W = null;
+let takenAt = 0;
+let takenList: string[] = [];
+async function takenSlugs(): Promise<string[]> {
+  // Hub coaches (still on xnk.web.id) and their old addresses are not in our tables: xnkcoach.id publishes them.
+  if (Date.now() - takenAt < 600000) return takenList;
+  const r = await fetch('https://xnkcoach.id/_taken.json');
+  if (!r.ok) { if (takenAt) return takenList; throw new Error('taken.json ' + r.status); }
+  const j = await r.json();
+  takenList = Array.isArray(j.slugs) ? j.slugs.map(String) : [];
+  takenAt = Date.now();
+  return takenList;
+}
+async function signupDeps() {
+  const v = await vaultMany(['xnk_turnstile_secret', 'xnk_signup_open', 'xnk_hub_vapid_public']);
+  const secret = v.xnk_turnstile_secret || (noDemo ? '' : W.signup.TURNSTILE_TEST_SECRET);
+  return W.signup.createSignup({
+    db: W.signup.pgDb(sql),
+    store, engine,
+    open: v.xnk_signup_open === 'on' || !noDemo,
+    vapidPublic: v.xnk_hub_vapid_public || '',
+    execBase: (Deno.env.get('SUPABASE_URL') || '').replace(/\/+$/, '') + '/functions/v1/xnk-engine/',   // T-3176: XNK HQ reaches the new coach here
+    turnstile: W.signup.turnstileWith(secret),
+    taken: async (slug: string) => (await takenSlugs()).includes(slug),
+    sendMail: async (m: { to: string; subject: string; text: string }) => {
+      if (!alertMail) throw Object.assign(new Error('Email belum bisa dikirim. Coba lagi nanti.'), { code: 'mail' });
+      await alertMail(m);
+    },
+  });
+}
+async function signupRoute(req: Request) {
+  if (req.method !== 'POST') return json({ ok: false, error: 'Permintaan tidak valid.' });
+  let body: W = {};
+  try { body = JSON.parse(await req.text()); } catch { return json({ ok: false, error: 'Permintaan tidak valid.' }); }
+  const ip = req.headers.get('cf-connecting-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim();
+  try {
+    signup = await signupDeps();   // Vault read each time: the owner's open / close switch works at once
+    count(0);
+    if (body.op === 'check') return json({ ok: true, data: await signup.check(body.slug) });
+    if (body.op === 'start') return json({ ok: true, data: await signup.start(body.form, ip) });
+    if (body.op === 'resend') return json({ ok: true, data: await signup.resend(body.id) });
+    if (body.op === 'verify') {
+      const r = await signup.verify({ id: body.id, code: body.code, k: body.k });
+      seeded.add(r.slug);
+      console.log('xnk-signup', JSON.stringify({ slug: r.slug, coach: r.coach }));
+      later(afterSignup(r).catch((e) => console.error('xnk-signup-after', r.slug, String((e as Error)?.message ?? e))));
+      return json({ ok: true, data: r });
+    }
+    return json({ ok: false, error: 'Permintaan tidak valid.' });
+  } catch (e) {
+    const code = (e as W)?.code;
+    if (code) return json({ ok: false, error: String((e as Error).message), code });
+    console.error('xnk-signup', String((e as Error)?.message ?? e));
+    failed('signup', '');
+    return json({ ok: false, error: 'Server sedang sibuk. Coba lagi sebentar.' });
+  }
+}
+// After a new coach: rebuild app.xnkcoach.id so /<slug>/ exists, and send the coach their links.
+async function afterSignup(r: { slug: string; panel: string; klien: string; trialUntil: string }) {
+  const cfg = await vaultMany(['xnk_gh_dispatch']);
+  const gh = cfg.xnk_gh_dispatch ? JSON.parse(cfg.xnk_gh_dispatch) : null;
+  if (gh && gh.token && /^[\w.-]+\/[\w.-]+$/.test(String(gh.repo || ''))) {
+    const res = await fetch('https://api.github.com/repos/' + gh.repo + '/dispatches', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + gh.token, accept: 'application/vnd.github+json', 'user-agent': 'xnk-engine', 'content-type': 'application/json' },
+      body: JSON.stringify({ event_type: 'xnk-signup', client_payload: { tenant: r.slug } }),
+    });
+    if (res.status !== 204) console.error('xnk-signup-dispatch', r.slug, res.status);
+  }
+  const p = (await store.load(r.slug)).props || {};
+  if (alertMail && p.NOTIF_EMAIL) {
+    await alertMail({ to: String(p.NOTIF_EMAIL), subject: 'Akun XNK Coach Anda siap',
+      text: 'Halo ' + String(p.BRAND_NAME || '') + ',\n\nAkun XNK Coach Anda sudah dibuat.\n\nPanel coach (masuk dengan PIN Anda): ' + r.panel +
+        '\nPortal untuk klien: ' + r.klien + '\n\nAplikasi Anda siap dibuka dalam beberapa menit. Masa coba Pro berlaku sampai ' + r.trialUntil +
+        ', lalu akun pindah ke paket Free (3 klien aktif) dengan sendirinya. Data Anda tetap.\n\nXNK Coach' });
+  }
+}
+async function coachesRoute() {
+  try { return json({ ok: true, coaches: await W.signup.publicCoaches(sql) }); }
+  catch (e) { console.error('xnk-coaches', String((e as Error)?.message ?? e)); return json({ ok: false, coaches: [] }); }
+}
 // Nightly backup of coaches that live only on the engine (adapters/night.js). The old XNK HQ project (Google helper)
 // asks once a night, 01:00–05:59 WIB: POST .../xnk-engine/_backup {secret} = who, then .../<coach>/_backup {secret} =
 // the whole store as gzip (move.backupDump). Guard: Vault xnk_backup {"exec", "secret"}; nothing else ever answers data.
@@ -567,6 +652,8 @@ Deno.serve(async (req) => {
   const parts = new URL(req.url).pathname.split('/').filter(Boolean);
   const i = parts.indexOf('xnk-engine');
   if (parts[i + 1] === '_tick') return tickAllRoute(req);
+  if (parts[i + 1] === '_signup') return signupRoute(req);
+  if (parts[i + 1] === '_coaches') return coachesRoute();
   if (parts[i + 1] === '_drill') return drillRoute(req);
   if (parts[i + 1] === '_backup') return backupRoute(req, '');
   if (parts[i + 1] === 'hq') return hqRoute(req, parts[i + 2] || '');   // T-3177: XNK HQ (not a coach)

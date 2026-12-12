@@ -5,7 +5,7 @@
 // xnk.my.id; --exec picks its backend (owner's choice until the move night: the rehearsal copy on Supabase).
 // Output: dist/xnkcoach (not committed). Workflow xnkcoach.yml pushes it to the branch site-xnkcoach, which Cloudflare
 // publishes as it is (no build on Cloudflare).
-//   node apps-script/pt-scheduler/tools/build-xnkcoach.js [outDir] [--exec URL] [--hub <hub repo dir>]
+//   node apps-script/pt-scheduler/tools/build-xnkcoach.js [outDir] [--exec URL] [--hub <hub repo dir>] [--engine URL] [--sitekey KEY]
 // Each address keeps its own logins and device copies (browser storage is per address), so people log in once there.
 const fs = require('fs');
 const path = require('path');
@@ -83,6 +83,15 @@ function buildXnkcoach(opts) {
   } else {
     redirects = '/ /xnk/ 302\n' + redirects;
   }
+  // T-3173: coach sign-up (/daftar/) with its Syarat Layanan and Kebijakan Privasi, and the hub's taken addresses.
+  const signup = require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'build-signup.js'));
+  const hubCfg = opts.hub ? JSON.parse(fs.readFileSync(path.join(opts.hub, 'hub.json'), 'utf8')) : null;
+  const su = signup.signupFiles({ engine: opts.engine, sitekey: opts.sitekey, contact: hubCfg && hubCfg.contactUrl, hub: hubCfg });
+  for (const [n, body] of Object.entries(su.files)) {
+    fs.mkdirSync(path.dirname(path.join(out, n)), { recursive: true });
+    fs.writeFileSync(path.join(out, n), body);
+  }
+  redirects += '/daftar /daftar/ 301\n/syarat /syarat/ 301\n/privasi /privasi/ 301\n';
   // The market's planned addresses (Open.md §2) lead to the existing search: the coach list in the landing's Masuk sheet (#masuk opens it) and the city pages.
   if (opts.hub) redirects += '/cari /#masuk 301\n/cari/ /#masuk 301\n/kota/:city /personal-trainer/:city/ 301\n/kota/:city/ /personal-trainer/:city/ 301\n';
   fs.writeFileSync(path.join(out, '_redirects'), redirects);
@@ -105,6 +114,9 @@ if (require.main === module) {
   const exec = ei >= 0 ? args.splice(ei, 2)[1] || undefined : undefined;
   const hi = args.indexOf('--hub');
   const hub = hi >= 0 ? path.resolve(args.splice(hi, 2)[1]) : undefined;
-  const out = buildXnkcoach({ outDir: args[0] ? path.resolve(args[0]) : undefined, exec, hub });
+  const flag = k => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] || undefined : undefined; };
+  const engine = flag('--engine');     // T-3173: engine base for the sign-up page (default xnk-prod)
+  const sitekey = flag('--sitekey');   // Turnstile site key (default Cloudflare's test key)
+  const out = buildXnkcoach({ outDir: args[0] ? path.resolve(args[0]) : undefined, exec, hub, engine, sitekey });
   console.log('xnkcoach: ' + path.relative(process.cwd(), out));
 }
