@@ -9,6 +9,7 @@ const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
 const { createHq, pure } = require('../adapters/hq.js');
+const { applySql } = require('./pg-schema.js');
 
 const PUSAT = fs.readFileSync(path.join(__dirname, '..', '..', 'xnk-pusat', 'src', 'Pusat.gs'), 'utf8');
 const HQ_SQL = fs.readFileSync(path.join(__dirname, '..', 'adapters', 'hq.sql'), 'utf8');
@@ -128,7 +129,7 @@ else {
 
   const P = pure(PUSAT);
   async function fresh(N, props, opts) {
-    await sql.begin(async (tx) => { await tx`select pg_advisory_xact_lock(7312)`; await tx.unsafe(HQ_SQL); });
+    await applySql(sql, HQ_SQL);
     const mails = [];
     const hq = createHq(Object.assign({ sql, pure: P, fetch: N.fetch, ownerEmail: 'vault@contoh.id', mail: { send: async (m) => { mails.push(m); return 'ok'; } } }, opts || {}));
     const r = await hq.importProps(Object.assign({}, props, { PUSAT_OLD_URL: OLD }));
@@ -294,7 +295,7 @@ else {
   });
 
   test('hq: nothing runs before the copy; unknown functions and bad input are refused', async () => {
-    await sql.begin(async (tx) => { await tx`select pg_advisory_xact_lock(7312)`; await tx.unsafe(HQ_SQL); await tx`delete from hq_settings`; await tx`delete from hq_coaches`; });
+    await applySql(sql, HQ_SQL); await sql`delete from hq_settings`; await sql`delete from hq_coaches`;
     const hq = createHq({ sql, pure: P, fetch: network().fetch });
     assert.deepEqual(await hq.tick(), { skipped: 'belum' });
     assert.equal((await hq.handle('{"fn":"setupPusat","args":[]}')).error, 'Permintaan tidak valid.');
