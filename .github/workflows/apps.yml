@@ -1,11 +1,12 @@
 name: apps
 
 # Aplikasi XNK untuk diunduh dari landing xnk.web.id (bagian "Aplikasi"):
-#   XNK-Android.apk  — android/ dengan -PxnkHub (membuka https://xnk.web.id/)
-#   XNK-Windows.msi  — Pake (Tauri) di sekitar https://xnk.web.id/
+#   XNK-Android.apk  — android/ dengan -PxnkHub (membuka https://app.xnkcoach.id/, halaman mulai semua coach)
+#   XNK-Windows.msi  — Pake (Tauri) di sekitar https://app.xnkcoach.id/
 #   XNK-macOS.dmg    — sama, untuk Mac Apple silicon
-# Panel coach xnk.my.id (tombol "Pasang aplikasi" di Pengaturan → Akun):
-#   XNK-Panel-Android.apk / XNK-Panel-Windows.msi / XNK-Panel-macOS.dmg — sama, membuka https://xnk.my.id/
+# Panel coach pemilik (tombol "Pasang aplikasi" di Pengaturan → Akun):
+#   XNK-Panel-Android.apk / XNK-Panel-Windows.msi / XNK-Panel-macOS.dmg — sama, membuka https://app.xnkcoach.id/xnk/
+#   (Phase V T-3142, D34; dulu xnk.my.id dan xnk.web.id).
 # Push ke main (bila berkas di bawah berubah) atau Run workflow → dibangun lalu diunggah ke GitHub Release tetap
 # "app-latest", jadi link di landing (…/releases/download/app-latest/<berkas>) tidak pernah berubah.
 # PR hanya membangun (artefak), tanpa mengunggah.
@@ -76,19 +77,19 @@ jobs:
         include:
           - os: windows-latest
             out: XNK-Windows.msi
-            url: https://xnk.web.id/
+            url: https://app.xnkcoach.id/
             name: XNK
           - os: macos-15
             out: XNK-macOS.dmg
-            url: https://xnk.web.id/
+            url: https://app.xnkcoach.id/
             name: XNK
           - os: windows-latest
             out: XNK-Panel-Windows.msi
-            url: https://xnk.my.id/
+            url: https://app.xnkcoach.id/xnk/
             name: XNKPanel
           - os: macos-15
             out: XNK-Panel-macOS.dmg
-            url: https://xnk.my.id/
+            url: https://app.xnkcoach.id/xnk/
             name: XNKPanel
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -135,5 +136,5 @@ jobs:
         run: |
           ls -la out
           gh release view app-latest >/dev/null 2>&1 || gh release create app-latest --title "Aplikasi XNK" \
-            --notes "Aplikasi XNK untuk Android, Windows, dan macOS. XNK-* membuka https://xnk.web.id/, XNK-Panel-* membuka https://xnk.my.id/. Diperbarui otomatis oleh workflow apps."
+            --notes "Aplikasi XNK untuk Android, Windows, dan macOS. XNK-* membuka https://app.xnkcoach.id/, XNK-Panel-* membuka https://app.xnkcoach.id/xnk/. Diperbarui otomatis oleh workflow apps."
           gh release upload app-latest out/* --clobber
