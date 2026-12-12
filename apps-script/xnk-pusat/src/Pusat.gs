@@ -50,7 +50,8 @@ function hubUrl_() { return prop_('HUB_URL', 'https://xnk.web.id').replace(/\/+$
 
 // ── Pintu JSON untuk /adminxnk dan wizard coach ──────────────────────────────────────────────────────────────
 
-var PUSAT_API = { pusatPlanSave: pusatPlanSave, pusatLogin: pusatLogin, pusatOverview: pusatOverview, pusatCheck: pusatCheck, pusatAction: pusatAction, pusatRegister: pusatRegister, pusatPushTargets: pusatPushTargets, pusatRename: pusatRename, pusatSubSave: pusatSubSave, pusatSubPay: pusatSubPay, pusatThanks: pusatThanks, pusatPayEdit: pusatPayEdit, pusatPayDelete: pusatPayDelete, pusatSetPlace: pusatSetPlace, pusatLeave: pusatLeave };
+var PUSAT_API = { pusatPlanSave: pusatPlanSave, pusatLogin: pusatLogin, pusatOverview: pusatOverview, pusatCheck: pusatCheck, pusatAction: pusatAction, pusatRegister: pusatRegister, pusatPushTargets: pusatPushTargets, pusatRename: pusatRename, pusatSubSave: pusatSubSave, pusatSubPay: pusatSubPay, pusatThanks: pusatThanks, pusatPayEdit: pusatPayEdit, pusatPayDelete: pusatPayDelete, pusatSetPlace: pusatSetPlace, pusatLeave: pusatLeave,
+  pusatMoveExport: pusatMoveExport, pusatOld: pusatOld };   // T-3177
 
 function doPost(e) {
   var out;
@@ -59,6 +60,8 @@ function doPost(e) {
     if (!raw || raw.length > 20000) throw new Error('Permintaan tidak valid.');
     var req = JSON.parse(raw);
     if (typeof req.fn !== 'string' || !Object.prototype.hasOwnProperty.call(PUSAT_API, req.fn)) throw new Error('Permintaan tidak valid.');
+    // T-3177: setelah pindah, proyek ini hanya menjawab XNK HQ baru (pembantu Google dan salinan).
+    if (movedAway_() && req.fn !== 'pusatOld' && req.fn !== 'pusatMoveExport') throw new Error(movedNote_());
     out = { ok: true, data: PUSAT_API[req.fn].apply(null, Array.isArray(req.args) ? req.args : []) };
   } catch (err) {
     var msg = String(err && err.message ? err.message : err);
@@ -348,6 +351,7 @@ function histPush_(slug, st) {
 
 /** Trigger harian: periksa semua, email pemilik hanya bila ada masalah. */
 function runPusatDaily() {
+  if (movedAway_()) return { skipped: 'pindah' };   // T-3177: cek harian berjalan di XNK HQ baru
   var res = checkAll_();
   var all = json_('COACHES', {});
   // T-2243: alamat situs baru yang belum diterima coach (coach tidak menjawab saat ganti slug) dikirim lagi.
@@ -472,7 +476,7 @@ function pusatAction(token, action, slug) {
 // meminta izin Drive penuh). Nilai = teks tampilan sel (format @), jadi angka 08… dan tanggal tetap seperti di layar.
 
 var PUSAT_BK_DAYS = 7 * 864e5;            // jarak backup per coach
-var PUSAT_BK_KEEP = 8;                    // salinan yang disimpan per coach
+var PUSAT_BK_KEEP = 4;                    // salinan yang disimpan per coach (T-3187: 4 × 7 hari, data klien yang dihapus hilang dalam 30 hari)
 var PUSAT_BK_BUDGET_MS = 4 * 60 * 1000;   // waktu kerja per jalan (batas Apps Script 6 menit)
 var PUSAT_BK_RETRY_MS = 6 * 3600 * 1000;  // coach yang gagal dicoba lagi setelah ini (tidak menahan coach lain)
 var PUSAT_BK_STALE_MS = 2 * 864e5;        // backup setengah jadi yang lebih tua dari ini dibuang
@@ -510,6 +514,7 @@ function driveErr_(code, text, step) {
   return e;
 }
 function driveNotMine_(e) { return !!(e && e.driveCode === 403 && DRIVE_NOT_MINE.indexOf(e.reason) >= 0); }
+function driveDelete_(id) { drive_('delete', '/' + encodeURIComponent(id), null, 'menghapus salinan lama'); }
 function driveTrash_(id) { drive_('patch', '/' + encodeURIComponent(id) + '?fields=id', { trashed: true }, 'membuang salinan lama'); }
 function driveMkdir_(name, parent) {
   return drive_('post', '?fields=id', { name: name, mimeType: MIME_DIR, parents: parent ? [parent] : undefined }, 'membuat folder ' + name).id;
@@ -592,12 +597,12 @@ function bkFail_(cur, e) {
   return { slug: cur.slug, error: msg };
 }
 
-/** Simpan 8 salinan terbaru di folder coach, sisanya ke sampah. */
+/** Simpan PUSAT_BK_KEEP salinan terbaru di folder coach, sisanya dihapus permanen (bukan sampah, T-3187). */
 function bkPrune_(dir) {
   var q = "'" + dir + "' in parents and trashed=false and mimeType='" + MIME_SHEET + "'";
   var r = drive_('get', '?q=' + encodeURIComponent(q) + '&orderBy=' + encodeURIComponent('createdTime desc') + '&pageSize=100&fields=' + encodeURIComponent('files(id,name,createdTime)'));
   var files = ((r && r.files) || []).slice().sort(function (a, b) { return String(b.createdTime).localeCompare(String(a.createdTime)); });
-  files.slice(PUSAT_BK_KEEP).forEach(function (f) { driveTrash_(f.id); });
+  files.slice(PUSAT_BK_KEEP).forEach(function (f) { driveDelete_(f.id); });
   return Math.max(0, files.length - PUSAT_BK_KEEP);
 }
 
@@ -816,6 +821,7 @@ var PUSHKICK_EVERY_MIN = 10;
 var PUSHKICK_HOURS = [5, 23];   // jam WIB [mulai, selesai) — 05:00 sampai 22:59
 
 function runPusatPushKick() {
+  if (movedAway_()) return { skipped: 'pindah' };   // T-3177
   var hour = new Date(Date.now() + 7 * 3600 * 1000).getUTCHours();
   if (hour < PUSHKICK_HOURS[0] || hour >= PUSHKICK_HOURS[1]) return { skipped: 'jam' };
   if (!prop_('GITHUB_TOKEN')) return { skipped: 'token' };
@@ -841,7 +847,7 @@ function runPusatPushKick() {
 // Pemeriksaan nama sama dengan tools/build-hub.js (RESERVED dicek sama oleh tests/pusat.test.js).
 
 var PUSAT_RESERVED = ['_hub', '_lib', '_app', 'adminxnk', 'admin', 'api', 'app', 'klien', 'demo', 'l', 'login', 'daftar', 'masuk', 'assets', 'static', 'www', 'xnk', 'hub',
-  'index', '404', 'cname', 'img', 'fonts', 'coach', 'coaches', 'support', 'help', 'bantuan', 'legacy', 'next', 'personal-trainer'];
+  'index', '404', 'cname', 'img', 'fonts', 'coach', 'coaches', 'support', 'help', 'bantuan', 'legacy', 'next', 'personal-trainer', 'cari', 'kota'];
 var PUSAT_SLUG_KEYS = ['ST_', 'HIST_', 'BKST_', 'BKNOW_', 'PUSH_', 'SITEQ_', 'SUB_', 'OUT_'];
 
 /** Kirim SITEQ_<slug> (alamat situs baru) ke coach; berhasil = antrean dihapus. {ok} atau {error}. */
@@ -1827,4 +1833,105 @@ function brandSync_(slug) {
   else try { hubDispatch_({ aksi: 'simpan', slug: slug, warna: 'tetap', merek: want ? 'ya' : 'tidak' }); } catch (e) { out.error = String(e && e.message ? e.message : e).slice(0, 100) + '. ' + manual; }
   props_().setProperty('BRAND_' + slug, JSON.stringify(out));
   return out.error || 'ok';
+}
+
+// ── Pindah ke Supabase (Fase V, T-3177, docs/platform/HQ.md) ────────────────────────────────────────────────────────
+// XNK HQ baru berjalan di mesin Supabase di atas tabel (apps-script/platform/adapters/hq.js). Supabase tidak punya Drive,
+// jadi proyek ini tetap menjalankan backup mingguan, backup sekarang, backup akhir + Excel coach keluar dan ganti nama
+// folder backup, atas perintah HQ baru lewat pusatOld(PUSAT_PUSH_SECRET, …): "pembantu Google".
+// Penyalinan: pemilik menjalankan setupMoveSecret di editor, menyimpan rahasianya di Supabase Vault (xnk_move_hq =
+// {"exec", "secret"}), lalu mesin memanggil pusatMoveExport (Script Properties tanpa status backup; tidak ada data klien).
+// {final: true, to} menandai proyek ini sudah pindah (PUSAT_MOVED_TO): tombol dasbor, cek harian dan pembangun push
+// berhenti di sini, backup tetap berjalan. Kembali: hapus PUSAT_MOVED_TO dan pasang lagi pusatUrl lama di hub.json.
+
+var PUSAT_MOVE_SKIP = /^(MOVE_SECRET$|SESSION_SECRET$|BK_|BKST_|BKNOW_|PUSAT_MOVED_TO$)/;
+
+/** Sudah pindah ke XNK HQ baru (hanya pembantu Google)? */
+function movedAway_() { return !!prop_('PUSAT_MOVED_TO'); }
+function movedNote_() { return 'XNK HQ sudah pindah ke server baru. Muat ulang xnk.web.id/adminxnk.'; }
+
+function moveAuthPusat_(secret) {
+  var want = prop_('MOVE_SECRET'), got = String(secret == null ? '' : secret);
+  if (want.length < 32 || !eq_(got, want)) throw new Error('Permintaan tidak valid.');
+}
+
+/** Pemilik, di editor: buat MOVE_SECRET baru dan tampilkan sekali di log (untuk Supabase Vault xnk_move_hq). */
+function setupMoveSecret() {
+  var s = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  props_().setProperty('MOVE_SECRET', s);
+  Logger.log('MOVE_SECRET (salin ke Supabase Vault xnk_move_hq, jangan dibagikan): ' + s);
+  return 'MOVE_SECRET dibuat. Lihat log eksekusi.';
+}
+
+/**
+ * Untuk XNK HQ baru: Script Properties kecuali rahasia pindah, kunci sesi dan status backup (backup tetap di sini).
+ * req.final + req.to = tandai proyek ini sudah pindah. Tidak ada data klien.
+ */
+function pusatMoveExport(secret, req) {
+  moveAuthPusat_(secret);
+  req = req && typeof req === 'object' ? req : {};
+  var all = props_().getProperties(), out = {};
+  Object.keys(all).forEach(function (k) { if (!PUSAT_MOVE_SKIP.test(k)) out[k] = all[k]; });
+  if (req.final === true) {
+    var to = String(req.to || '');
+    if (!/^https:\/\/[a-z0-9]{20}\.supabase\.co\/functions\/v1\/xnk-engine\/hq$/.test(to)) throw new Error('Alamat tujuan tidak valid.');
+    props_().setProperty('PUSAT_MOVED_TO', to);
+  }
+  return { props: out, moved: !!prop_('PUSAT_MOVED_TO') };
+}
+
+/**
+ * Pembantu Google, dipanggil XNK HQ baru dengan PUSAT_PUSH_SECRET:
+ *   'info'                             → {backups: {slug: backupView_}, final: {slug: final}} (tanpa data klien)
+ *   'backup', slug                     → backup sekarang
+ *   'rename', slug, {to}               → kunci backup pindah ke nama baru, folder ikut berganti nama
+ *   'leave', slug, {at, day, deleteOn} → coach keluar: backup akhir + Excel seperti biasa
+ *   'leave-undo' | 'leave-done', slug  → batalkan / selesai
+ *   'coach', slug, {exec, secret} | null → daftar coach untuk backup (coach baru / dihapus)
+ */
+function pusatOld(pushSecret, op, slug, data) {
+  var want = prop_('PUSAT_PUSH_SECRET');
+  if (want.length < 32 || !eq_(String(pushSecret == null ? '' : pushSecret), want)) throw new Error('Permintaan tidak valid.');
+  slug = String(slug == null ? '' : slug);
+  var all = json_('COACHES', {});
+  if (op === 'info') {
+    var b = {}, f = {};
+    Object.keys(all).forEach(function (s) { b[s] = backupView_(s); var o = outState_(s); if (o && o.final) f[s] = o.final; });
+    return { backups: b, final: f };
+  }
+  if (op === 'coach') {
+    if (!PUSAT_SLUG_RE.test(slug)) throw new Error('Nama di alamat tidak valid.');
+    if (data && typeof data === 'object' && PUSAT_EXEC_RE.test(String(data.exec || '')) && String(data.secret || '').length >= 32) all[slug] = { exec: String(data.exec), secret: String(data.secret), at: String(data.at || new Date().toISOString()) };
+    else delete all[slug];
+    props_().setProperty('COACHES', JSON.stringify(all));
+    return { ok: true };
+  }
+  if (!all[slug]) throw new Error('Coach tidak terdaftar.');
+  if (op === 'backup') return backupNow_(slug);
+  if (op === 'rename') {
+    var to = String(data && data.to || '');
+    if (!PUSAT_SLUG_RE.test(to) || all[to]) throw new Error('Nama baru tidak valid.');
+    all[to] = all[slug]; delete all[slug];
+    props_().setProperty('COACHES', JSON.stringify(all));
+    ['BKST_', 'BKNOW_', 'OUT_'].forEach(function (k) { var v = props_().getProperty(k + slug); if (v != null) props_().setProperty(k + to, v); props_().deleteProperty(k + slug); });
+    var bc = json_('BK_CUR', null);
+    if (bc && bc.slug === slug) { bc.slug = to; bkSave_(bc); }
+    var dirs = json_('BK_DIRS', null), folder = 'Belum ada folder backup.';
+    if (dirs && dirs[slug]) {
+      dirs[to] = dirs[slug]; delete dirs[slug]; props_().setProperty('BK_DIRS', JSON.stringify(dirs));
+      try { drive_('patch', '/' + encodeURIComponent(dirs[to]) + '?fields=id', { name: to }); folder = 'ok'; } catch (e) { folder = 'Nama folder tetap "' + slug + '"; backup tetap masuk ke sana.'; }
+    }
+    return { folder: folder };
+  }
+  if (op === 'leave') {
+    var d = data && typeof data === 'object' ? data : {};
+    if (!outState_(slug)) outSave_(slug, { at: String(d.at || new Date().toISOString()), day: String(d.day || todayWib_()), deleteOn: String(d.deleteOn || addDays_(todayWib_(), PUSAT_OUT_DAYS)), done: '', hub: '', final: { state: 'antre', dir: '', dirUrl: '', fileUrl: '', xlsxUrl: '', error: '' } });
+    var o = outState_(slug);
+    try { if (!o.final.dir) { var dir = driveMkdir_('Akhir', bkDir_(slug)); o.final.dir = dir; o.final.dirUrl = folderUrl_(dir); outSave_(slug, o); } } catch (e) { /* folder dibuat saat backup akhir */ }
+    backupNow_(slug);
+    return { dirUrl: o.final.dirUrl || '' };
+  }
+  if (op === 'leave-undo') { props_().deleteProperty('OUT_' + slug); return { ok: true }; }
+  if (op === 'leave-done') { var od = outState_(slug); if (od && !od.done) { od.done = todayWib_(); outSave_(slug, od); } return { ok: true }; }
+  throw new Error('Permintaan tidak valid.');
 }

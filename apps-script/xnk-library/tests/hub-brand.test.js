@@ -254,16 +254,17 @@ test('tempat di halaman depan hub: baris tempat di kartu, kotak cari, kota digab
   assert.ok(land.includes('<span>Studio &amp; Co <em>'), 'nama tempat di-escape');
   assert.match(land, /<a class="card coach" href="\/polos\/info\/" data-city="" data-q="gym polos polos">/);
   assert.ok(land.includes('<input id="coach-q" type="search"'));
-  const chips = land.match(/<div class="cities"[\s\S]*?<\/div>/)[0];
-  assert.deepEqual([...chips.matchAll(/data-city="([^"]*)" aria-pressed="(true|false)">([^<]+)<span>(\d+)/g)].map(m => [m[1], m[2], m[3], +m[4]]),
-    [['', 'true', 'Semua', 4], ['jakarta selatan', 'false', 'Jakarta Selatan', 2], ['bandung', 'false', 'Bandung', 1]]);
+  const chips = land.match(/<select id="cities"[\s\S]*?<\/select>/)[0];
+  assert.deepEqual([...chips.matchAll(/<option value="([^"]*)">([^<]+)<\/option>/g)].map(m => [m[1], m[2]]),
+    [['', 'Semua kota (4)'], ['jakarta selatan', 'Jakarta Selatan (2)'], ['bandung', 'Bandung (1)']]);
+  assert.ok(!land.includes('aria-pressed="true">Semua'), 'kota = dropdown, bukan deret tombol pil');
   assert.ok(!land.includes('<!--FIND-->'));
   // Satu coach: tanpa kotak cari dan pilihan kota. Satu coach bertempat: kotak cari ada, pilihan kota tidak.
   const one = hub.build({ coaches: [PLACE_CFG().coaches[0]] }).files['index.html'];
-  assert.ok(!one.includes('id="coach-q"') && !one.includes('class="cities"') && !one.includes('<!--FIND-->'));
+  assert.ok(!one.includes('id="coach-q"') && !one.includes('id="cities"') && !one.includes('<!--FIND-->'));
   const c = PLACE_CFG().coaches; delete c[1].place; delete c[2].place;
   const two = hub.build({ coaches: c }).files['index.html'];
-  assert.ok(two.includes('id="coach-q"') && !two.includes('class="cities"'));
+  assert.ok(two.includes('id="coach-q"') && !two.includes('id="cities"'));
   // Tanpa coach: seluruh daftar hilang.
   assert.ok(!hub.build({ coaches: [] }).files['index.html'].includes('id="coach-q"'));
 });

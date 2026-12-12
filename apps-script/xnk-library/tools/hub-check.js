@@ -214,16 +214,16 @@ async function makeLogos(browser) {
       // T-2260: tempat di kartu, cari dan saring kota.
       check(((await page.textContent('a.coach[href="/claudia/info/"] .pl')) || '').includes('Gold Gym Kemang') , 'kartu coach: tempat latihan di bawah nama');
       const vis = () => page.evaluate(() => [...document.querySelectorAll('#coaches .coach')].filter(a => !a.hidden && a.offsetParent).map(a => a.getAttribute('href')).join(','));
-      await page.click('#cities button[data-city="bandung"]');
-      check(await vis() === '/claudia-2/info/' && await page.getAttribute('#cities button[data-city="bandung"]', 'aria-pressed') === 'true', 'pilih kota Bandung → hanya coach di Bandung');
-      await page.click('#cities button[data-city=""]');
+      await page.selectOption('#cities', 'bandung');
+      check(await vis() === '/claudia-2/info/', 'pilih kota Bandung → hanya coach di Bandung');
+      await page.selectOption('#cities', '');
       await page.fill('#coach-q', 'kemang');
       check(await vis() === '/claudia/info/', 'cari "kemang" → coach dengan tempat itu');
       await page.fill('#coach-q', 'tidak ada');
       check(await vis() === '' && await page.isVisible('#no-hit'), 'tidak cocok → pesan "Tidak ada coach yang cocok"');
       await page.fill('#coach-q', '');
       check(await vis() === '/claudia/info/,/claudia-2/info/' && !(await page.isVisible('#no-hit')), 'kosongkan cari → semua coach lagi');
-      check(await page.evaluate(() => [...document.querySelectorAll('#cities button')].every(b => b.getBoundingClientRect().height >= 43.5)), 'pilihan kota ≥ 44 px');
+      check(await page.evaluate(() => document.getElementById('cities').getBoundingClientRect().height >= 43.5), 'pilihan kota ≥ 44 px');
       await page.keyboard.press('Escape');
       await page.waitForTimeout(500);
       check(!(await page.isVisible('#slug')) && !page.url().includes('#masuk'), 'Esc menutup lembar Masuk dan #masuk hilang dari alamat');

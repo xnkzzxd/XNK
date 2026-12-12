@@ -44,7 +44,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 ## Wave 5 · Hub coaches, then XNK HQ
 - [ ] **T-3140** Cutover runbook as a script; smallest coach first, one a week, faster after three smooth moves (D27). Free-plan coaches included (D20).
 - [ ] **T-3141** XNK HQ reads the `tenants` table; adding a coach from XNK HQ with no Google project.
-- [ ] **T-3142** Android and desktop apps rebuilt with the new URL (D34); retire the sideloaded iPhone app and `ios.yml` (D30).
+- [~] **T-3142** Android and desktop apps rebuilt with the new URL (D34); retire the sideloaded iPhone app and `ios.yml` (D30). PR ready 2026-12-10: panel app → `app.xnkcoach.id/xnk/`, client app → `app.xnkcoach.id/xnk/klien/`, hub app → `app.xnkcoach.id/` (owner: all apps now), `ios/` + `ios.yml` removed. Merge (which publishes `app-latest`) only once app.xnkcoach.id is live (T-3171).
 
 ## Wave 6 · Speed (starts right after the owner's move, D26, alongside Wave 5)
 - [ ] **T-3150** Rewrite the hottest reads in SQL, one function per PR, each proven equal to the old answer.
@@ -60,9 +60,9 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [x] **T-3172** `free` plan in `PLAN_TIERS` (3 clients, core features, push only) + `hub-harga.js` + XNK HQ tiers (D60).
 - [ ] **T-3173** Sign-up `xnkcoach.id/daftar`: email code, slug check, PIN, Turnstile, limits; engine creates the tenant (D59). Built 2026-12-12 (draft PR, closed until the owner opens it): `adapters/signup.js`, engine route `_signup`, pages `/daftar/`, `/syarat/`, `/privasi/`, signed-up coaches on app.xnkcoach.id ([STATUS.md](STATUS.md)).
 - [ ] **T-3174** Table `coach_public` + Pengaturan → Halaman & akun (page, slug, plan, close account) (D62).
-- [ ] **T-3175** Coach page template `xnkcoach.id/<slug>` and the market `xnkcoach.id/cari` from the public data, edge-cached (D62).
+- [ ] **T-3175** Coach page template `xnkcoach.id/<slug>` and the market `xnkcoach.id/cari` from the public data, edge-cached (D62). First part built 2026-12-11: the hub's coach page at xnkcoach.id/<slug>/ and the existing search pointing at it, list from hub.json (Zan); the section template and `coach_public` data follow with T-3174.
 - [ ] **T-3176** Plan payments with proof, confirmed in XNK HQ (D63).
-- [ ] **T-3177** XNK HQ on the database, all at launch (D66): coaches, actions, money, growth, capacity, banner (Open.md §6).
+- [~] **T-3177** XNK HQ on the database, all at launch (D66): coaches, actions, money, growth, capacity, banner (Open.md §6). Plan: [HQ.md](HQ.md). Step 1 (same HQ on `hq_*` tables, Drive on the old HQ as helper) built 2026-12-12, not switched on; step 2 (new pages) after sign-up.
 - [ ] **T-3178** Inactive Free accounts: reminder, freeze, page hidden (D61).
 - [ ] **T-3180** Trial, downgrade and referral: 14-day Pro trial (D68; built 2026-12-12 with T-3173: `XNK_PLAN.trialUntil` / `after`), pick-who-stays on downgrade (D74), invite links with a free month per paying invite (D77).
 - [ ] **T-3181** Sign-up extras: Syarat & Kebijakan Privasi draft for the owner (D73), guided tour (D80), client self-register switch (D69), Studio owners adding coaches (D84), Bantuan page + paid WhatsApp (D72).
@@ -71,7 +71,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 - [ ] **T-3184** Realtime "changed" signals for Jadwal / Hari ini and the live workout (D96–D99); sets stream only while the coach watches.
 - [ ] **T-3185** "Kirim pengingat" list on Hari ini + coach push for Free coaches (D101, screenshots first); iPhone install card (D105).
 - [x] **T-3186** Measure CPU per call on the owner's real data (xnkcoach.id/xnk) before the move night (D103); pass = main screens at least 30 % faster than Apps Script (D115).
-- [ ] **T-3187** Security and data: "Hapus akun" request + coach confirm + deletion (D107), monthly restore drill on xnk-test (D108), PIN-lock email to the coach (D109), Turnstile + email link on sign-up (D110), move-night live checklist with automatic repoint (D111), 07:00 health email for 2 weeks then weekly (D112, built 2026-12-10: `usage.health`).
+- [ ] **T-3187** Security and data: "Hapus akun" request + coach confirm + deletion (D107; built 2026-12-12 with "Unduh data saya" and "Minta perbaikan data" (D116–D118), off until `DATA_REQUESTS_ENABLED`, [HapusAkun.md](HapusAkun.md), breach runbook [Kebocoran.md](Kebocoran.md)), monthly restore drill on xnk-test (D108), PIN-lock email to the coach (D109), Turnstile + email link on sign-up (D110), move-night live checklist with automatic repoint (D111), 07:00 health email for 2 weeks then weekly (D112, built 2026-12-10: `usage.health`). Built 2026-12-10: restore drill (`_drill`, `adapters/drill.js`, Restore.md) and PIN-lock email (`_pinLockMail_`).
 - [ ] **T-3179** Move xnkcoach.id/xnk → app.xnkcoach.id/xnk with a redirect (D58); xnk.web.id coaches then move straight into the new app (Wave 5, D65).
 
 ## After Phase V (separate phases)

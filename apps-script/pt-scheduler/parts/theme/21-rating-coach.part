@@ -70,4 +70,3 @@ button.quote-card > .li-sub { margin: 0; }
 .section-head.row-between .cp-link { margin-block: -8px; }
 @media (max-width: 380px) { .rv-sum { grid-template-columns: 1fr; } .rv-big { flex-direction: row; gap: 8px; justify-content: flex-start; } }
 @media (hover: hover) { .rv-hub-card:hover, .rv-tap:hover, .rv-pick:hover { opacity: .85; } }
-</style>

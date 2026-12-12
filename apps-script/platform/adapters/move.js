@@ -46,15 +46,20 @@ function checksum(rows) {
 async function pull(call, opts) {
   const D = opts && opts.Date;
   const fit = !!(opts && opts.fit);
-  const idx = await call(null);
+  // T-3187 (D108): {backup: 'latest' | id} reads one of the coach's nightly Drive copies; every page then names the
+  // copy the index chose, so a new copy made halfway never mixes in.
+  const want = opts && opts.backup ? String(opts.backup) : '';
+  const idx = await call(want ? { backup: want } : null);
   if (!idx || !Array.isArray(idx.sheets)) throw new Error('Jawaban ekspor tidak dikenal.');
+  if (want && !(idx.backup && idx.backup.id)) throw new Error('Jawaban ekspor tidak dikenal.');
+  const extra = want ? { backup: String(idx.backup.id) } : {};
   const sheets = {}, order = [], counts = {}, sums = {};
   for (const s of idx.sheets) {
     const rows = [];
     let from = 1, guard = 0;
     if (s.rows > 0) {
       for (;;) {
-        const page = await call({ sheet: s.name, from });
+        const page = await call(Object.assign({ sheet: s.name, from }, extra));
         (page.rows || []).forEach(r => rows.push(G.decodeRow(r, D)));
         if (!page.next) break;
         if (page.next <= from || ++guard > 10000) throw new Error('Ekspor tidak maju.');
@@ -69,7 +74,7 @@ async function pull(call, opts) {
     sums[s.name] = checksum(rows);
   }
   const t = triggersFor(idx.triggers);
-  return { sheets, order, props: idx.props || {}, triggers: t.specs, unknownTriggers: t.unknown, counts, sums, at: idx.at || '' };
+  return { sheets, order, props: idx.props || {}, triggers: t.specs, unknownTriggers: t.unknown, counts, sums, at: idx.at || '', backup: idx.backup || null };
 }
 
 /**
@@ -83,7 +88,7 @@ function stagedCall(call, opts) {
   const now = opts.now || Date.now;
   let fetched = 0;
   const fn = async req => {
-    const key = req ? String(req.sheet) + '\u0001' + Number(req.from) : '';
+    const key = req && req.sheet != null ? String(req.sheet) + '\u0001' + Number(req.from) : '';
     if (Object.prototype.hasOwnProperty.call(stage, key)) return stage[key];
     if (now() > opts.until) { const e = new Error('Salinan belum selesai.'); e.later = true; throw e; }
     const ans = await call(req);

@@ -433,6 +433,7 @@ function adminLogin(pin) {
         kirimNotifTelegram_('⚠️ <b>LOGIN ADMIN DIKUNCI</b>\n\n' + loginMaxFails +
           ' kali PIN salah dalam 10 menit. Login panel PT dikunci 10 menit.');
       } catch (e) { Logger.log('Notif Telegram gagal: ' + e); }
+      _pinLockMail_(loginMaxFails, loginLockSeconds);
     }
     Utilities.sleep(700);
     throw new Error('PIN salah.');
@@ -441,6 +442,26 @@ function adminLogin(pin) {
   return {
     token: _issueToken_({ r: 'admin', v: _adminPinVersion_(), exp: Date.now() + _numProp_('ADMIN_SESSION_DAYS', ADMIN_SESSION_DAYS) * 86400000 })
   };
+}
+
+/**
+ * D109 (Fase V): satu email ke coach saat login panel dikunci karena PIN salah berkali-kali. Hanya angka dan jam, tanpa
+ * PIN yang dicoba atau data lain. Lewat _mailSend_ (cek kuota); gagal kirim tidak menghalangi kunci.
+ */
+function _pinLockMail_(maxFails, lockSeconds) {
+  try {
+    const to = String(_notifEmailRecipient_() || '').trim();
+    if (!to) return false;
+    const menit = Math.max(1, Math.round(lockSeconds / 60));
+    const sampai = Utilities.formatDate(new Date(Date.now() + lockSeconds * 1000), 'Asia/Jakarta', 'HH:mm');
+    return _mailSend_({
+      to: to,
+      subject: 'Login panel dikunci ' + menit + ' menit',
+      body: 'Ada ' + maxFails + ' kali PIN salah berturut-turut, jadi login panel dikunci ' + menit + ' menit (sampai sekitar ' +
+        sampai + ' WIB).\n\nKalau itu Anda, tunggu sebentar lalu masuk lagi. Kalau bukan, ganti PIN di Pengaturan → Keamanan ' +
+        'setelah masuk. Data tetap aman; tidak ada yang bisa masuk selama dikunci.'
+    });
+  } catch (e) { Logger.log('Email kunci PIN gagal: ' + e); return false; }
 }
 
 /** Dipanggil saat panel dibuka: cek token tersimpan masih berlaku. */
@@ -2361,6 +2382,7 @@ function getPortalBootstrapImpl_(memberToken) {
     moreVer: moreVer,
     // Status coach bergantung jam, jadi selalu segar di sini (getPortalMore bisa dilewati dan tidak membawanya lagi saat cache kena).
     hold: found ? _tp_(tr, 'hold', function() { return _holdForMember_(memberId); }) : null,   // Fase AD1
+    dataReq: found ? _tp_(tr, 'dataReq', function() { try { return _dataReqForMember_(memberId); } catch (e) { return null; } }) : null,   // T-3187
     plan: (function() { var i = _planInfo_(false); return i ? { tier: i.tier, on: i.on } : null; })(),   // Fase AF: fitur yang menyala
     lockOn: lockOn,   // Fase AH
     locks: lk ? { keys: lk.keys, expired: lk.expired } : null,
@@ -2532,7 +2554,8 @@ function getAdminBootstrap(token) {
     readonly: _readonlyInfo_(),   // T-2251: null = biasa; {on, note} = mode baca saja
     plan: _planInfo_(true),       // Fase AF: null = tanpa batas; {tier, on, clients, coaches, …}
     lockOn: _lockEnabled_(),      // Fase AH: saklar utama "Kunci fitur klien"
-    holds: _holdsForAdmin_()      // Fase AD1: cuti/sakit/nonaktif yang aktif, direncanakan, atau diminta (tanpa catatan)
+    holds: _holdsForAdmin_(),     // Fase AD1: cuti/sakit/nonaktif yang aktif, direncanakan, atau diminta (tanpa catatan)
+    dataRequests: _dataReqForAdmin_()   // T-3187: hapus akun / perbaikan data yang menunggu (null = fitur mati)
   };
 }
 
