@@ -1,5 +1,11 @@
 # Phase V status (newest first)
 
+## 2026-12-10 · Apps point at app.xnkcoach.id (T-3142)
+
+- Android `-PxnkPanel` and the desktop "XNKPanel" apps open `https://app.xnkcoach.id/xnk/`; the default Android build (the owner's clients) opens `/xnk/klien/`. The hub app (`XNK-*`, Android and desktop) opens the start page `https://app.xnkcoach.id/` (owner's choice: all apps now; hub coaches can use it once they move, Wave 5). App IDs unchanged, version 1.3. Every `xnkcoach.id` host stays inside the Android app.
+- The sideloaded iPhone app and `ios.yml` are removed (D30).
+- Publishing: a merge to `main` rebuilds and uploads release `app-latest`, so it merges only after app.xnkcoach.id is live.
+
 ## 2026-12-10 · Monthly restore drill (D108) and PIN-lock email (D109) (T-3187, part)
 
 - **Restore drill:** engine route `_drill` (cron secret, refused on production) restores one coach's newest nightly Drive copy (`XNK Backup/<coach>/Malam`) into tenant `restore-test` on xnk-test once a WIB month from 09:00, through the same staged `_import` a real restore uses (`moveExport` now takes `{backup: 'latest' | id}`, only copies inside that coach's Malam folder, for that request only). It checks every sheet (rows + checksum) and the copy's age (older than 2 days = nightly backup stopped), drops the tenant, and emails the owner. Coaches take turns by name (`adapters/drill.js`). Schedule: `adapters/drill.sql` (pg_cron `xnk-drill`, days 1–3, every 10 min) on xnk-test only. Needs Vault `xnk_move_<coach>` on xnk-test for each coach to drill.
