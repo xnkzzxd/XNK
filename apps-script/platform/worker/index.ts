@@ -239,6 +239,10 @@ async function tickAllRoute(req: Request) {
       const h = await W.usage.health(sql, { send: alertMail, to: ownerMail, hasStorage: true });
       if (h) console.log('xnk-health', JSON.stringify(h));
     } catch (e) { console.error('xnk-health', String((e as Error)?.message ?? e)); }
+    try {
+      const n = await purgeTrashDaily(new Date());
+      if (n !== null) console.log('xnk-trash', JSON.stringify(n));
+    } catch (e) { console.error('xnk-trash', String((e as Error)?.message ?? e)); }
     if (await hqHere()) {   // T-3177: HQ daily check + push kick
       try { const t = await (await hqGet()).tick(); if (Object.keys(t).length) console.log('xnk-hq-tick', JSON.stringify(t)); }
       catch (e) { console.error('xnk-hq-tick', String((e as Error)?.message ?? e)); failed('hq-tick', 'hq'); }
@@ -250,6 +254,18 @@ async function tickAllRoute(req: Request) {
     failed('tick-all', '');
     return json({ ok: false, error: 'Server sedang sibuk.' });
   }
+}
+
+// T-3187: files in a coach's storage trash (deleted clients, removed photos) are deleted for good after 30 days,
+// once a day in the first tick after 03:00 WIB (20:00 UTC; the tick runs every 5 minutes, deleting twice is harmless).
+async function purgeTrashDaily(now: Date) {
+  if (now.getUTCHours() !== 20 || now.getUTCMinutes() >= 5 || !filesStore) return null;
+  const out: Record<string, number> = {};
+  for (const t of await sql`select tenant_id from tenant_state`) {
+    const id = String(t.tenant_id);
+    try { out[id] = await filesStore.purgeTrash(id, 30, now.getTime()); } catch (e) { console.error('xnk-trash', id, String((e as Error)?.message ?? e)); }
+  }
+  return out;
 }
 
 async function importRoute(req: Request, tenant: string) {

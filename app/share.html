@@ -3745,6 +3745,30 @@ button.quote-card > .li-sub { margin: 0; }
 .section-head.row-between .cp-link { margin-block: -8px; }
 @media (max-width: 380px) { .rv-sum { grid-template-columns: 1fr; } .rv-big { flex-direction: row; gap: 8px; justify-content: flex-start; } }
 @media (hover: hover) { .rv-hub-card:hover, .rv-tap:hover, .rv-pick:hover { opacity: .85; } }
+
+/* ── T-3187: Data & privasi (Unduh data saya, Minta perbaikan data, Hapus akun) ── monokrom, terang + gelap, 44 px sentuh */
+.dq-group { display: flex; flex-direction: column; gap: 8px; }
+.dq-group > .eyebrow { margin: 4px 0 0 4px; }
+.dq-list { padding: 0; overflow: hidden; }
+.dq-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 14px; text-align: left; color: var(--fg); background: transparent; border: 0; font: inherit; cursor: pointer; }
+.dq-row + .dq-row { border-top: 1px solid var(--border); }
+.dq-row b { display: block; font-weight: 600; }
+.dq-row .li-sub { display: block; overflow-wrap: anywhere; }
+.dq-row > svg { width: 18px; height: 18px; color: var(--fg-muted); flex: none; }
+.dq-row-in { border: 1px solid var(--border); border-radius: var(--r-md, 12px); }
+.dq-ic { width: 32px; height: 32px; border-radius: 9px; background: var(--surface-2); color: var(--fg); display: flex; align-items: center; justify-content: center; flex: none; }
+.dq-ic svg { width: 16px; height: 16px; }
+.dq-status { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: var(--r-md, 12px); }
+.dq-status b { display: block; }
+.dq-status .li-sub { display: block; }
+.dq-block { display: flex; flex-direction: column; gap: 4px; }
+.dq-ul { margin: 2px 0 0; padding-left: 1.2em; color: var(--fg-muted); font-size: var(--fs-sm); line-height: 1.5; }
+.dq-quote { margin: 0; padding: 10px 12px; border-left: 3px solid var(--fg); background: var(--surface-2); border-radius: 0 8px 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dq-late { color: var(--danger); font-weight: 600; }
+.dq-adm-row { width: 100%; text-align: left; gap: 12px; font: inherit; color: var(--fg); cursor: pointer; }
+.dq-adm-row > svg { width: 18px; height: 18px; color: var(--fg-muted); flex: none; }
+.dq-adm-row .li-title, .dq-adm-row .li-sub { display: block; }
+@media (hover: hover) { .dq-row:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); } }
 </style>
 <style>html,body{height:100%;margin:0}.layer{position:fixed;inset:0}#share-toast{position:fixed;left:16px;right:16px;bottom:24px;background:#111;color:#fff;padding:12px;border-radius:10px;display:none;z-index:99;text-align:center}</style>
 </head><body>
