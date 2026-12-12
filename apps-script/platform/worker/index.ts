@@ -272,7 +272,7 @@ async function purgeTrashDaily(now: Date) {
 
 async function importRoute(req: Request, tenant: string) {
   if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
-  let opts: { replace?: boolean; live?: boolean; restart?: boolean } = {};
+  let opts: { replace?: boolean; live?: boolean; restart?: boolean; site?: string } = {};
   try { opts = JSON.parse((await req.text()) || '{}'); } catch { opts = {}; }
   return json(await runImport(tenant, opts));
 }
@@ -280,7 +280,8 @@ async function importRoute(req: Request, tenant: string) {
 // T-3187 (D108): opts.source = the coach whose old project is read (default the tenant itself), opts.backup = read one
 // of its nightly Drive copies ('latest' or an id) instead of the live Sheet; opts.drill = no triggers are stored, so a
 // drill copy never runs reminders, and the answer adds the client count and which copy was read.
-async function runImport(tenant: string, opts: { replace?: boolean; live?: boolean; restart?: boolean; source?: string; backup?: string; drill?: boolean }): Promise<any> {
+// T-3140: opts.site = a hub coach's new address (app.xnkcoach.id/<slug>), stored as SITE_URL.
+async function runImport(tenant: string, opts: { replace?: boolean; live?: boolean; restart?: boolean; source?: string; backup?: string; drill?: boolean; site?: string; quiet?: boolean }): Promise<any> {
   try {
     const src = opts.source || tenant;
     // A coach with its own old project is read through its moveExport; a coach that lives only on the engine
@@ -319,10 +320,12 @@ async function runImport(tenant: string, opts: { replace?: boolean; live?: boole
       await sql`delete from move_stage where tenant_id = ${tenant}`;
       throw e;
     }
+    // T-3140: a hub coach (HUB_SECRET) runs the Library build and keeps its own email address and new site address.
+    W.move.hubProps(data, { site: opts.drill === true ? '' : (opts.site || '') });
     // T-3127: every copy starts as a rehearsal (no push, email only to the coach) until the cutover asks {"live": true}.
     if (opts.live !== true) data.props.XNK_REHEARSAL = 'true';
     else delete data.props.XNK_REHEARSAL;
-    if (opts.drill === true) data.triggers = [];
+    if (opts.drill === true || opts.quiet === true) data.triggers = [];   // drill / dry run: no reminders, no emails to the coach
     const t1 = performance.now();
     await W.move.load(store, tenant, data);
     const v = await W.move.verify(store, tenant, data);
@@ -428,12 +431,17 @@ async function runFiles(tenant: string): Promise<any> {
 // (setMovePause freeze), live copy, files, checks, XNK_LIVE, redirect (GitHub dispatch, Vault xnk_gh_dispatch =
 // {"token": "...", "repo": "owner/name"}; without it the step is skipped and moved.json is flipped by hand). A failure
 // before "live" switches the old system back on. The owner gets one email on failure or when done.
+// T-3140 (hub coaches): "site" = the coach's new address (stored as SITE_URL); after "live" the old project's nightly
+// copy back is switched on (movePushBack); the redirect dispatches to the hub repo (Vault xnk_gh_dispatch_hub, same
+// shape) for a hub coach. "dry": true = dry run (meant for xnk-test): the old system is never frozen or noticed, the
+// copy stays a rehearsal without triggers (no reminder or email ever goes to the coach), nothing is marked live, no
+// copy back, no redirect; every other step runs for real.
 async function cutoverRoute(req: Request, tenant: string) {
   if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
-  let body: { at?: string; to?: string; min?: number; start?: boolean } = {};
+  let body: { at?: string; to?: string; min?: number; start?: boolean; site?: string; dry?: boolean } = {};
   try { body = JSON.parse((await req.text()) || '{}'); } catch { body = {}; }
   try {
-    const cfg = await vaultMany(['xnk_move_' + tenant, 'xnk_gh_dispatch']);
+    const cfg = await vaultMany(['xnk_move_' + tenant, 'xnk_gh_dispatch', 'xnk_gh_dispatch_hub']);
     const mv = cfg['xnk_move_' + tenant] ? JSON.parse(cfg['xnk_move_' + tenant]) : null;
     if (!mv || !/^https:\/\/script\.google\.com\//.test(String(mv.exec)) || String(mv.secret).length < 32) return json({ ok: false, error: 'Isi Vault xnk_move_' + tenant + ' tidak valid.' });
     const KEY = 'XNK_CUTOVER';
@@ -445,18 +453,25 @@ async function cutoverRoute(req: Request, tenant: string) {
       if (state && !state.done && !state.error && state.step !== 'pause') return json({ ok: false, error: 'Pindah sedang berjalan.', state });
       const at = new Date(String(body.at || ''));
       if (isNaN(at.getTime())) return json({ ok: false, error: 'Waktu tidak valid.' });
-      state = Object.assign(W.cutover.fresh(at.toISOString()), { to: String(body.to || ''), min: Number(body.min) || 30 });
-      await callOld(mv, 'setMovePause', { at: state.at, min: state.min, to: state.to, freeze: false });   // notice band, not frozen
+      const site = String(body.site || '');
+      if (site && !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[a-z0-9-]+)*\/?$/.test(site)) return json({ ok: false, error: 'Alamat baru coach tidak valid.' });
+      state = Object.assign(W.cutover.fresh(at.toISOString()), { to: String(body.to || ''), min: Number(body.min) || 30, site, dry: body.dry === true });
+      if (!state.dry) await callOld(mv, 'setMovePause', { at: state.at, min: state.min, to: state.to, freeze: false });   // notice band, not frozen
       await save(state);
       return json({ ok: true, state });
     }
     if (!state) return json({ ok: true, idle: true });
-    const gh = cfg.xnk_gh_dispatch ? JSON.parse(cfg.xnk_gh_dispatch) : null;
-    const deps = {
+    const hub = (await sql`select 1 from props where tenant_id = ${tenant} and key = 'HUB_SECRET'`).length > 0;
+    const ghRaw = hub ? cfg.xnk_gh_dispatch_hub : cfg.xnk_gh_dispatch;
+    const gh = ghRaw && !state.dry ? JSON.parse(ghRaw) : null;
+    const dry = state.dry === true;
+    const engineUrl = String(Deno.env.get('SUPABASE_URL') || '').replace(/\/+$/, '') + '/functions/v1/xnk-engine/' + tenant;
+    // deno-lint-ignore no-explicit-any
+    const deps: any = {
       now: () => Date.now(),
       until: Date.now() + 100000,
-      pause: (on: boolean) => callOld(mv, 'setMovePause', { at: state.at, min: state.min, to: state.to, freeze: on }),
-      importStep: () => runImport(tenant, { replace: true, live: true }),
+      pause: (on: boolean) => dry ? Promise.resolve(null) : callOld(mv, 'setMovePause', { at: state.at, min: state.min, to: state.to, freeze: on }),
+      importStep: () => runImport(tenant, dry ? { replace: true, quiet: true, site: state.site || '' } : { replace: true, live: true, site: state.site || '' }),
       filesStep: () => runFiles(tenant),
       check: async () => {
         const n = await sql`select count(*)::int as n from sheet_rows where tenant_id = ${tenant} and sheet = 'MemberData'`;
@@ -465,18 +480,19 @@ async function cutoverRoute(req: Request, tenant: string) {
         return { ok, why: ok ? '' : 'MemberData ' + n[0].n + ' baris, server ' + (r && r.ok), info: { clients: n[0].n - 1 } };
       },
       // Through the store (not raw SQL), so its memory copy and version stay in step.
-      setLive: () => store.commit(tenant, { sheets: {}, props: { set: { XNK_LIVE: 'true' }, del: ['XNK_REHEARSAL'] }, cache: { set: {}, del: [] }, files: { put: [], trash: [], share: [] } }, null),
+      setLive: () => dry ? Promise.resolve(null) : store.commit(tenant, { sheets: {}, props: { set: { XNK_LIVE: 'true' }, del: ['XNK_REHEARSAL'] }, cache: { set: {}, del: [] }, files: { put: [], trash: [], share: [] } }, null),
       redirect: async () => {
         if (!gh || !gh.token || !/^[\w.-]+\/[\w.-]+$/.test(String(gh.repo || ''))) return { skipped: true };
         const res = await fetch('https://api.github.com/repos/' + gh.repo + '/dispatches', {
           method: 'POST',
           headers: { authorization: 'Bearer ' + gh.token, accept: 'application/vnd.github+json', 'user-agent': 'xnk-engine', 'content-type': 'application/json' },
-          body: JSON.stringify({ event_type: 'xnk-moved', client_payload: { tenant } }),
+          body: JSON.stringify({ event_type: 'xnk-moved', client_payload: hub ? { tenant, app: String(state.site || '').replace(/\/?$/, '/'), engine: engineUrl } : { tenant } }),
         });
         return res.status === 204 ? { ok: true } : { ok: false, error: 'GitHub ' + res.status };
       },
       mail: async (m: { subject: string; text: string }) => { if (alertMail && ownerMail) await alertMail({ to: ownerMail, subject: m.subject, text: m.text }); },
     };
+    if (hub && !dry) deps.pushBack = () => callOld(mv, 'movePushBack', engineUrl);
     // Saved after the run: the live copy replaces the tenant's props (XNK_CUTOVER too), so the state is written back here.
     const before = JSON.stringify(state);
     state = await W.cutover.run(state, deps);

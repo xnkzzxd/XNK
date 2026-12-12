@@ -34,7 +34,7 @@ function readCoaches(file) {
     if (RESERVED.includes(slug)) throw new Error('coaches.json: "' + slug + '" kata cadangan.');
     if (seen.has(slug)) throw new Error('coaches.json: "' + slug + '" dua kali.');
     seen.add(slug);
-    if (c.build !== 'own') throw new Error('coaches.json: "' + slug + '": build "' + c.build + '" belum didukung (lib datang di Wave 5).');
+    if (c.build !== 'own' && c.build !== 'lib') throw new Error('coaches.json: "' + slug + '": build harus "own" atau "lib".');
     const brand = String(c.brand || '').trim();
     if (!brand || brand.length > 60) throw new Error('coaches.json: "' + slug + '": brand wajib, maksimal 60 huruf.');
     const pl = c.place || {};
@@ -79,8 +79,23 @@ function build(opts) {
   if (!/^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/xnk-engine\/$/.test(engine)) throw new Error('build-app: alamat engine tidak valid: ' + engine);
   const coaches = readCoaches(opts.coaches);
   const files = {};
+  let tenant = null;   // the hub's build-tenant.js, loaded only when a hub coach is listed
   for (const c of coaches) {
     const exec = engine + c.slug;
+    if (c.build === 'lib') {
+      // T-3140: a moved hub coach gets the same pages as on xnk.web.id (Library build: their brand, no owner identity),
+      // calling the engine; storage and cache prefixes as for every coach here (same slug = same keys as the hub).
+      tenant = tenant || require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'build-tenant.js'));
+      const t = tenant.build({ exec, brand: c.brand }, { engine: true, manifest: dir => '/' + c.slug + '/' + dir + 'manifest.webmanifest' });
+      for (const [dir, kind] of [['', 'panel'], ['klien/', 'klien']]) {
+        const out = {};
+        for (const [n, v] of Object.entries(t.files)) if (n.startsWith(dir) && !n.slice(dir.length).includes('/')) out[n.slice(dir.length)] = v;
+        isolate(out, c.slug, kind);
+        out['manifest.webmanifest'] = manifest('/' + c.slug + '/' + dir, c.brand);
+        for (const [n, v] of Object.entries(out)) if (n !== 'lib-latest.json' && n !== '.nojekyll') files[c.slug + '/' + dir + n] = v;
+      }
+      continue;
+    }
     for (const [dir, site, kind] of [['', 'app', 'panel'], ['klien/', 'client', 'klien']]) {
       const base = '/' + c.slug + '/' + dir;
       const out = isolate(STATIC.build({ site, exec, manifest: base + 'manifest.webmanifest' }), c.slug, kind);
