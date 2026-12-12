@@ -6,6 +6,8 @@
 //   share(tenant, id)  → makes a private file public (Drive "anyone with the link")
 //   publicBase(tenant) → start of every public file URL; a file's URL is publicBase + id
 //   list(tenant)       → ids of the tenant's files (both buckets, not the trash), for the Drive copy (T-3125b)
+//   purgeTrash(tenant, days, now) → deletes trash older than `days` for good (T-3187: deleted client files are gone
+//                        within 30 days, like Drive's trash); returns how many
 // Buckets: xnk-private (private: progress photos, payment proofs, trash) and xnk-public (photos the code shares
 // on purpose: coach and client profile photos). Paths: <tenant>/d/<id>, trash: <tenant>/trash/<id>.
 // The /d/ in the path keeps the server's _shareAvatar_ id pattern working on the new URLs.
@@ -24,10 +26,16 @@ function createMemoryFiles(opts) {
   return {
     get: (t, id) => Promise.resolve(box(t).files[id] ? copy(box(t).files[id]) : null),
     put: (t, rec) => { box(t).files[rec.id] = copy(rec); return Promise.resolve(); },
-    trash: (t, id) => { const b = box(t); if (b.files[id]) { b.trash[id] = Object.assign(copy(b.files[id]), { public: false }); delete b.files[id]; } return Promise.resolve(); },
+    trash: (t, id) => { const b = box(t); if (b.files[id]) { b.trash[id] = Object.assign(copy(b.files[id]), { public: false, at: o.now ? o.now() : Date.now() }); delete b.files[id]; } return Promise.resolve(); },
     share: (t, id) => { const f = box(t).files[id]; if (f) f.public = true; return Promise.resolve(); },
     publicBase: t => base + t + '/d/',
     list: t => Promise.resolve(Object.keys(box(t).files).sort()),
+    purgeTrash: (t, days, now) => {
+      const b = box(t), cut = (now == null ? Date.now() : now) - days * 864e5;
+      let n = 0;
+      Object.keys(b.trash).forEach(id => { if ((b.trash[id].at || 0) < cut) { delete b.trash[id]; n++; } });
+      return Promise.resolve(n);
+    },
     _box: box,
   };
 }
@@ -102,7 +110,29 @@ function createStorageFiles(opts) {
     }
     return Array.from(out).sort();
   }
-  return { get, put, trash, share, publicBase, list };
+  // Trash older than `days` (by the object's created_at, which is the moment it was moved to the trash) is deleted.
+  async function purgeTrash(t, days, now) {
+    if (!/^[a-z0-9-]{2,40}$/.test(t)) throw new Error('files: bad path');
+    const cut = (now == null ? Date.now() : now) - days * 864e5, old = [];
+    for (let offset = 0; ; offset += 1000) {
+      const r = await f(url + '/storage/v1/object/list/' + PRIVATE, { method: 'POST', headers: H({ 'content-type': 'application/json' }),
+        body: JSON.stringify({ prefix: t + '/trash', limit: 1000, offset, sortBy: { column: 'name', order: 'asc' } }) });
+      if (!r.ok) throw new Error('files: list ' + r.status);
+      const page = await r.json();
+      (Array.isArray(page) ? page : []).forEach(x => {
+        const at = Date.parse((x && (x.created_at || x.updated_at)) || '');
+        if (x && x.name && okId(x.name) && at && at < cut) old.push(t + '/trash/' + x.name);
+      });
+      if (!Array.isArray(page) || page.length < 1000) break;
+    }
+    for (let i = 0; i < old.length; i += 100) {
+      const r = await f(url + '/storage/v1/object/' + PRIVATE, { method: 'DELETE', headers: H({ 'content-type': 'application/json' }), body: JSON.stringify({ prefixes: old.slice(i, i + 100) }) });
+      if (!r.ok) throw new Error('files: delete ' + r.status);
+      await r.arrayBuffer().catch(() => {});
+    }
+    return old.length;
+  }
+  return { get, put, trash, share, publicBase, list, purgeTrash };
 }
 
 module.exports = { createMemoryFiles, createStorageFiles, PRIVATE, PUBLIC };

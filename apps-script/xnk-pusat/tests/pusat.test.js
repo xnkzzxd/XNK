@@ -140,6 +140,7 @@ function driveFetch(drive, url, o, reply, opts) {
   if (id) {
     const f = drive.files[id];
     if (!f) return reply(404, '{}');
+    if (method === 'delete') { delete drive.files[id]; drive.deleted = (drive.deleted || []).concat([id]); return reply(204, ''); }
     if (method === 'patch') {
       Object.assign(f, JSON.parse(o.payload));
       if (q.get('addParents')) f.parents = f.parents.filter(x => x !== q.get('removeParents')).concat([q.get('addParents')]);
@@ -480,17 +481,18 @@ test('Backup sekarang: tanpa token GitHub, mendahului antrean, satu trigger seka
   assert.ok(!json.includes(SECRET(1)) && !json.includes('08123') && !json.includes('Ani'), 'dasbor: tanpa rahasia dan tanpa isi data');
 });
 
-test('backup: simpan 8 terbaru per coach, sisanya ke sampah', () => {
+test('backup: simpan 4 terbaru per coach, sisanya dihapus permanen (T-3187: data terhapus hilang dalam 30 hari)', () => {
   const e = bkEnv({ claudia: DATA });
   e.ctx.runPusatBackup();
   const dir = JSON.parse(e.props.BK_DIRS).claudia;
+  const first = Object.values(e.drive.files).filter(f => f.parents.includes(dir)).map(f => f.id);
   for (let i = 0; i < 9; i++) { e.props.BKNOW_claudia = '1'; assert.equal(e.ctx.runPusatBackup().done, true); }
   const files = Object.values(e.drive.files).filter(f => f.parents.includes(dir));
-  assert.equal(files.length, 10);
-  const kept = files.filter(f => !f.trashed).map(f => f.id), gone = files.filter(f => f.trashed).map(f => f.id);
-  assert.equal(kept.length, 8);
-  const order = files.map(f => f.id);
-  assert.deepEqual(gone, order.slice(0, 2), 'yang tertua dibuang');
+  const kept = files.filter(f => !f.trashed).map(f => f.id);
+  assert.equal(kept.length, 4);
+  assert.equal(files.length, 4, 'nothing left in the trash');
+  assert.equal(e.drive.deleted.length, 6);
+  assert.ok(e.drive.deleted.includes(first[0]), 'yang tertua dihapus');
   assert.ok(kept.includes(bkst(e, 'claudia').fileUrl.split('/d/')[1].split('/')[0]), 'salinan terbaru tetap');
 });
 

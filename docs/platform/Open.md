@@ -189,6 +189,9 @@ Project rule from the owner the same day: **no assumptions** — facts are check
 | D113 | UI rules: no pill-shaped buttons, no wasted empty space | **New screens only.** Existing screens keep their look (and the move stays pixel-identical). Every UI change still needs before/after screenshots and the owner's OK before it merges. |
 | D114 | New Wave 8 screens (sign-up, coach search, HQ) | **Build first, then screenshots** (phone and desktop, light and dark) for the owner's OK before merging; no separate mockup step. |
 | D115 | Passing the speed check before the owner's move night (T-3186) | **Clearly faster than today**: each main screen (panel open, Jadwal, client page, portal Hari ini, booking, logger save) opens **at least 30 % faster** on Supabase than on today's Apps Script, measured the same way on both. If not, the date is held (the speed work comes first) and the owner gets the numbers. |
+| D116 | Coach never confirms a deletion within 30 days | **Deleted on day 30 by itself.** The coach gets a reminder on day 7 and day 25, the owner an email on day 28. Keeps the 30-day promise in the Privacy text. Until the owner approves the first real deletion (`HAPUS_AKUN_LIVE`), day 30 only emails the owner. |
+| D117 | A deleted client's session ratings and reviews | **Removed entirely** (stars and comments). The coach's star average and review count can drop. |
+| D118 | Copy and correction of a client's data (UU PDP Pasal 7, 30/32) | **Next to Hapus akun in Saya:** "Unduh data saya" (instant .xlsx copy of the client's own rows) and "Minta perbaikan data" (request to the coach, 3×24 h countdown on the Dashboard). Breach steps are a written runbook: [Kebocoran.md](Kebocoran.md). |
 
 ## 10. Capacity on the Supabase Free plan (D55)
 

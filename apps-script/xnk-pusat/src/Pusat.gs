@@ -476,7 +476,7 @@ function pusatAction(token, action, slug) {
 // meminta izin Drive penuh). Nilai = teks tampilan sel (format @), jadi angka 08… dan tanggal tetap seperti di layar.
 
 var PUSAT_BK_DAYS = 7 * 864e5;            // jarak backup per coach
-var PUSAT_BK_KEEP = 8;                    // salinan yang disimpan per coach
+var PUSAT_BK_KEEP = 4;                    // salinan yang disimpan per coach (T-3187: 4 × 7 hari, data klien yang dihapus hilang dalam 30 hari)
 var PUSAT_BK_BUDGET_MS = 4 * 60 * 1000;   // waktu kerja per jalan (batas Apps Script 6 menit)
 var PUSAT_BK_RETRY_MS = 6 * 3600 * 1000;  // coach yang gagal dicoba lagi setelah ini (tidak menahan coach lain)
 var PUSAT_BK_STALE_MS = 2 * 864e5;        // backup setengah jadi yang lebih tua dari ini dibuang
@@ -514,6 +514,7 @@ function driveErr_(code, text, step) {
   return e;
 }
 function driveNotMine_(e) { return !!(e && e.driveCode === 403 && DRIVE_NOT_MINE.indexOf(e.reason) >= 0); }
+function driveDelete_(id) { drive_('delete', '/' + encodeURIComponent(id), null, 'menghapus salinan lama'); }
 function driveTrash_(id) { drive_('patch', '/' + encodeURIComponent(id) + '?fields=id', { trashed: true }, 'membuang salinan lama'); }
 function driveMkdir_(name, parent) {
   return drive_('post', '?fields=id', { name: name, mimeType: MIME_DIR, parents: parent ? [parent] : undefined }, 'membuat folder ' + name).id;
@@ -596,12 +597,12 @@ function bkFail_(cur, e) {
   return { slug: cur.slug, error: msg };
 }
 
-/** Simpan 8 salinan terbaru di folder coach, sisanya ke sampah. */
+/** Simpan PUSAT_BK_KEEP salinan terbaru di folder coach, sisanya dihapus permanen (bukan sampah, T-3187). */
 function bkPrune_(dir) {
   var q = "'" + dir + "' in parents and trashed=false and mimeType='" + MIME_SHEET + "'";
   var r = drive_('get', '?q=' + encodeURIComponent(q) + '&orderBy=' + encodeURIComponent('createdTime desc') + '&pageSize=100&fields=' + encodeURIComponent('files(id,name,createdTime)'));
   var files = ((r && r.files) || []).slice().sort(function (a, b) { return String(b.createdTime).localeCompare(String(a.createdTime)); });
-  files.slice(PUSAT_BK_KEEP).forEach(function (f) { driveTrash_(f.id); });
+  files.slice(PUSAT_BK_KEEP).forEach(function (f) { driveDelete_(f.id); });
   return Math.max(0, files.length - PUSAT_BK_KEEP);
 }
 

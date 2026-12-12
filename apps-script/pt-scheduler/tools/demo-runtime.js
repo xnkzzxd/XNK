@@ -108,6 +108,14 @@
     return out;
   };
   Range.prototype.getValue = function () { return this.getValues()[0][0]; };
+  Range.prototype.getDisplayValues = function () {   // T-3187 (Unduh data saya): teks tampilan seperti Sheets
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    return this.getValues().map(function (line) { return line.map(function (v) {
+      if (v instanceof Date) return v.getFullYear() + '-' + pad(v.getMonth() + 1) + '-' + pad(v.getDate()) + ' ' + pad(v.getHours()) + ':' + pad(v.getMinutes()) + ':' + pad(v.getSeconds());
+      if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+      return String(v);
+    }); });
+  };
   Range.prototype.setValues = function (values) { var t = this; values.forEach(function (line, r) { line.forEach(function (v, c) { t.sheet._set(t.row + r, t.col + c, v); }); }); return this; };
   Range.prototype.setValue = function (v) { for (var r = 0; r < this.numRows; r++) for (var c = 0; c < this.numCols; c++) this.sheet._set(this.row + r, this.col + c, v); return this; };
   Range.prototype.clearContent = function () { return this.setValue(''); };
@@ -269,6 +277,9 @@
   var SEMUA = /[?&]semua\b/.test(location.search), HABIS = !SEMUA && /[?&]habis\b/.test(location.search);
   var KUNCI = !SEMUA, KUNCI_SARI = HABIS || /[?&]kunci\b/.test(location.search);
   if (KUNCI) props.CLIENT_LOCK_ENABLED = 'true';
+  // T-3187: ?datareq = Hapus akun / perbaikan data menyala, dengan dua permintaan menunggu (Dewi minta perbaikan, Raka minta hapus).
+  var DATAREQ = /[?&]datareq\b/.test(location.search);
+  if (DATAREQ) props.DATA_REQUESTS_ENABLED = 'true';
   var clients = [
     // id, name, phone, goal, package, total, used, key, joined (days ago)
     ['PT-1', 'Sari Wulandari', '6281200000001', 'Turun berat badan', 'P2', 12, 7, DEMO_KEY, 70],
@@ -317,6 +328,9 @@
   addS(clients[4], 3, 9, 'read');
   if (!HABIS) addS(clients[0], 5, 17, 'read');
   ss.seed('Schedules', sched);
+  if (DATAREQ) ss.seed('DataRequests', [['ID', 'Member ID', 'Jenis', 'Status', 'Isi', 'Diminta Pada', 'Batas', 'Diputuskan Pada', 'Oleh', 'Ringkasan', 'Pengingat', 'File IDs'],
+    ['DRQ-1', 'PT-3', 'perbaiki', 'minta', 'Tanggal lahir tertulis 1990, seharusnya 1992. Tinggi badan 158 cm, bukan 168.', new Date(Date.now() - 20 * 3600000).toISOString(), new Date(Date.now() + 52 * 3600000).toISOString(), '', 'klien', '', '', ''],
+    ['DRQ-2', 'PT-4', 'hapus', 'minta', '', new Date(Date.now() - 9 * DAY).toISOString(), new Date(Date.now() + 21 * DAY).toISOString(), '', 'klien', '', 'h7', '']]);
   ss.seed('Members', [['ID Transaksi', 'ID Member', 'Tanggal', 'Jenis', 'Paket ID', 'Nama Paket', 'Jumlah Sesi', 'Coach ID', 'Nama Coach', 'Catatan', 'Harga']]
     .concat(clients.map(function (c, i) { return ['T' + (i + 1), c[0], dmy(-Math.min(c[8], 25 - i * 3)), i % 2 ? 'Perpanjang' : 'Baru', c[4], pkgName[c[4]], c[5], 'C-1', 'Coach Demo', '', { P1: 1200000, P2: 1650000, P3: 650000 }[c[4]]]; })));
 
