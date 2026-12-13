@@ -1,5 +1,9 @@
 # Phase V status (newest first)
 
+## 2026-12-13 · xnkcoach.id landing follows what shipped
+
+- Only on xnkcoach.id (`landingFiles(…, {signup})` → `landingSignup` in build-hub.js; xnk.web.id byte for byte the same): Daftar and "Pilih <paket>" open `/daftar/`; section 06 is self sign-up (Pro free 14 days, then Free) instead of the WhatsApp form; stats "Coba Pro · 14 hari gratis"; FAQ: how to join, how to pay a plan (panel → bank transfer proof), the client's data rights (link to Privasi), xnkcoach.id addresses; security card "Cadangan tiap malam"; apps note (they open app.xnkcoach.id, install over the old one); Masuk prefix `xnkcoach.id/`.
+
 ## 2026-12-12 · Plan payments from the panel (T-3176, same draft PR as sign-up)
 
 - Coach: Pengaturan → Akun → **Bayar / naik paket**: pick Starter / Pro 30 / Pro Unlimited / Studio and bulanan / tahunan / lifetime, transfer to the bank or QRIS XNK HQ sends, upload the proof photo, wait. Works in read-only mode. No payment gateway (D63).
