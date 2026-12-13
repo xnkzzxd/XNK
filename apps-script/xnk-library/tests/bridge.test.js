@@ -121,6 +121,9 @@ test('isian awal wizard dari workflow Coach XNK (T-2231): slug dan nama usaha di
   assert.match(b.build({ libId: 'abcdefghijklmnopqrstuvwxyz' }).files['PenghubungApi.gs'], /var XNK_DEFAULT_SLUG = "";/, 'XNK Template: kosong');
   assert.throws(() => b.build({ slug: 'Gym Andi' }), /--slug tidak valid/);
   assert.throws(() => b.build({ brand: 'x'.repeat(61) }), /--brand/);
+  // XNK HQ address: the old Apps Script /exec or the HQ on the engine; anything else is refused.
+  assert.match(b.build({ pusatUrl: 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/xnk-engine/hq' }).files['PenghubungApi.gs'], /var XNK_PUSAT_URL = "https:\/\/abcdefghijklmnopqrst\.supabase\.co\/functions\/v1\/xnk-engine\/hq";/);
+  assert.throws(() => b.build({ pusatUrl: 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/xnk-engine/xnk' }), /--pusat-url/);
   const setup = require('fs').readFileSync(require('path').join(__dirname, '..', 'bridge-src', 'Setup.html'), 'utf8');
   assert.match(setup, /s\.defaultSlug/);
   assert.match(require('fs').readFileSync(require('path').join(__dirname, '..', 'bridge-src', 'Penghubung.gs'), 'utf8'), /s\.defaultSlug = typeof XNK_DEFAULT_SLUG/);

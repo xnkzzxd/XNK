@@ -198,7 +198,7 @@ function registerPusat(ctx, data) {
     requireOwner_();
     data = data || {};
     var url = String(data.pusatUrl || '');
-    if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/.test(url)) throw new Error('Alamat XNK HQ belum diatur di kode penghubung ini.');
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/.test(url) && !/^https:\/\/[a-z0-9]{20}\.supabase\.co\/functions\/v1\/xnk-engine\/hq$/.test(url)) throw new Error('Alamat XNK HQ belum diatur di kode penghubung ini.');
     // Link yang ditempel pemilik (Deploy → Kelola deployment) menang: getService().getUrl() dari editor bisa memberi
     // link uji (HEAD) yang minta login Google.
     var pasted = String(data.exec || '').trim();
