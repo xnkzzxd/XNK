@@ -484,6 +484,7 @@
   .sheet .x svg { width: 1.2rem; height: 1.2rem; }
   .sheet-body { padding: 1.25rem 1.25rem max(1.6rem, env(safe-area-inset-bottom)); }
   .sheet-body:focus { outline: none; }   /* fokus awal lembar (tanpa cincin di tombol tutup); Tab lanjut ke isian */
+  dialog.sheet:focus, dialog.sheet:focus-visible { outline: none; }   /* lembar sendiri tanpa cincin merah (terpotong di tepi bulat) */
 
   /* Daftar coach (di lembar Masuk) */
   .coaches { display: grid; gap: .7rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
