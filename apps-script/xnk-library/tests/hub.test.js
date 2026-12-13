@@ -558,7 +558,21 @@ test('T-3140: coach yang pindah = pengalih yang membawa login miliknya saja; coa
   for (const n of Object.keys(before).filter(n => n.startsWith('claudia-2/'))) assert.equal(String(files[n]), String(before[n]), n);
   for (const bad of [{ app: 'https://app.xnkcoach.id/claudia', exec: ENG }, { app: moved.app, exec: EXEC(9) }, { app: moved.app }]) {
     assert.throws(() => hub.readHub({ coaches: [Object.assign({}, CFG.coaches[0], { moved: bad })] }), /moved\./);
-  }
+  }  // A coach's own domain (Vinna: coachvin.my.id) may be the new address too.
+  const own = { app: 'https://coachvin.my.id/', exec: ENG };
+  const f2 = hub.build({ contactUrl: CFG.contactUrl, coaches: [Object.assign({}, CFG.coaches[0], { moved: own }), CFG.coaches[1]] }).files;
+  assert.ok(f2['claudia/klien/index.html'].includes(JSON.stringify('https://coachvin.my.id/klien/')), 'own domain klien');
+});
+
+test('T-3140: build-tenant CLI builds an own-domain site on the engine when config.json names it', () => {
+  const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'own-'));
+  const ENG = 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/xnk-engine/vinna';
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ exec: ENG, brand: 'Coach Vinna' }));
+  cp.execFileSync(process.execPath, [path.join(__dirname, '..', 'tools', 'build-tenant.js'), path.join(dir, 'out'), '--config', path.join(dir, 'config.json')]);
+  assert.ok(fs.readFileSync(path.join(dir, 'out', 'config.js'), 'utf8').includes(ENG));
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ exec: 'https://evil.example.com/x', brand: 'X' }));
+  assert.throws(() => cp.execFileSync(process.execPath, [path.join(__dirname, '..', 'tools', 'build-tenant.js'), path.join(dir, 'out2'), '--config', path.join(dir, 'config.json')], { stdio: 'pipe' }));
 });
 
 test('T-3140: hub-edit pindah / batal-pindah; simpan tetap membawa "moved"', () => {

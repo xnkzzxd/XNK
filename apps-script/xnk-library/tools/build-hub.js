@@ -204,7 +204,7 @@ function readHub(cfg, opts) {
     if (c.moved != null) {
       const m = c.moved || {};
       const app = String(m.app || '').trim(), ex = String(m.exec || '').trim();
-      if (!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}\/[a-z0-9-]+\/$/.test(app)) throw new Error(`hub.json, "${slug}": moved.app harus alamat panel baru, mis. https://app.xnkcoach.id/${slug}/.`);
+      if (!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}\/([a-z0-9-]+\/)?$/.test(app)) throw new Error(`hub.json, "${slug}": moved.app harus alamat panel baru, mis. https://app.xnkcoach.id/${slug}/ atau domain coach sendiri https://<domain>/.`);
       if (!MOVED_EXEC_RE.test(ex)) throw new Error(`hub.json, "${slug}": moved.exec harus alamat mesin baru https://<ref>.supabase.co/functions/v1/xnk-engine/<coach>.`);
       out.moved = { app, exec: ex };
     }
