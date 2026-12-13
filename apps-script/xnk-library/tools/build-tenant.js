@@ -133,7 +133,11 @@ if (require.main === module) {
   const out = args[0];
   if (!out || !cfgFile) { console.error('pakai: build-tenant.js <outDir> --config <config.json> [--custom <folder>]'); process.exit(1); }
   try {
-    const r = build(JSON.parse(fs.readFileSync(cfgFile, 'utf8')), { custom: custom && path.resolve(custom) });
+    const cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
+    // T-3140: a coach's own-domain site (e.g. Vinna's coachvin.my.id) keeps working after the move: its config.json
+    // then names the engine (<engine>/<slug>) instead of the old /exec.
+    const engine = ENGINE_EXEC_RE.test(String(cfg.exec || '').trim());
+    const r = build(cfg, { custom: custom && path.resolve(custom), engine });
     write(path.resolve(out), r.files);
     console.log(`Situs ${r.config.brand}: ${Object.keys(r.files).length} berkas, Library ${r.hash} → ${out}`);
   } catch (e) {
