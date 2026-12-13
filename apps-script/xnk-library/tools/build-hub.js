@@ -719,29 +719,28 @@ function landingSignup(landing, signup, origin) {
     ['<div><dt>Siap pakai</dt><dd>± 3 hari</dd></div>', '<div><dt>Coba Pro</dt><dd>14 hari gratis</dd></div>'],
     ['<h2 id="daftar-judul" data-split>Siap pakai<br>dalam ± 3 hari.</h2>', '<h2 id="daftar-judul" data-split>Daftar sendiri,<br>langsung pakai.</h2>'],
     ['<p class="mut" style="margin:0">Isi singkat, lalu pesannya terbuka di WhatsApp Anda. Kami balas untuk mengatur demo dan setup.</p>',
-      '<p class="mut" style="margin:0">Dua menit, tanpa kartu. Mau dibantu setup atau demo dulu? Hubungi kami lewat WhatsApp.</p>'],
+      '<p class="mut" style="margin:0">Dua menit, tanpa kartu.</p>'],
     [/<ol class="flow">[\s\S]*?<\/ol>/, '<ol class="flow">' +
-      `<li><b>Isi data <em>2 menit</em></b><span>Nama, WhatsApp, email, alamat ${esc(host)}/namaanda, kota, dan PIN.</span></li>` +
-      '<li><b>Kode dari email <em>Menit 2</em></b><span>Masukkan 6 angka dari email; panel coach langsung terbuka.</span></li>' +
-      '<li><b>Pro 14 hari <em>Gratis</em></b><span>Semua fitur Pro. Setelah itu Free (3 klien) bila belum bayar.</span></li>' +
-      '<li><b>Ajak klien <em>Hari 1</em></b><span>Bagikan satu link; klien masuk dengan nomor WhatsApp.</span></li></ol>'],
+      '<li><b>Isi data</b><span>Nama, email, alamat, PIN.</span></li>' +
+      '<li><b>Kode email</b><span>Panel langsung terbuka.</span></li>' +
+      '<li><b>Pro 14 hari gratis</b><span>Lalu Free, 3 klien.</span></li></ol>'],
     [/<div class="card form-card">\s*<form id="df"[\s\S]*?<\/form>\s*<\/div>|<div class="card form-card daftar-alt">[\s\S]*?<\/div>/,
       '<div class="card form-card"><h3 style="margin:0">Daftar coach</h3>' +
-      `<p class="mut">Panel Anda jadi di ${esc(host)}/namaanda. Pro gratis 14 hari, lalu Free sampai 3 klien.</p>` +
+      `<p class="mut">${esc(host)}/namaanda</p>` +
       `<a class="btn big" href="${S}">Daftar sekarang ${arrow}</a>` +
-      '<p class="note">Bayar paket nanti dari panel: Pengaturan → Akun → Bayar paket. Transfer bank, unggah bukti, aktif setelah dikonfirmasi.</p></div>'],
+      '<p class="note">Bayar nanti dari panel.</p></div>'],
     [/<summary>Saya coach\. Bagaimana cara bergabung\?<\/summary><p>[\s\S]*?<\/p>/,
-      `<summary>Saya coach. Bagaimana cara bergabung?</summary><p>Daftar di <a href="${S}">${esc(host)}/daftar</a>: isi data, lalu masukkan kode dari email. Panel langsung jadi dengan Pro gratis 14 hari, lalu Free (3 klien) bila belum bayar. Mau dibantu setup atau demo 30 menit? Hubungi kami lewat WhatsApp.</p>` +
-      '</details><details><summary>Bagaimana cara bayar paket?</summary><p>Dari panel: Pengaturan → Akun → Bayar paket. Pilih paket, transfer ke rekening yang tertera, lalu unggah foto bukti. Paket aktif setelah kami konfirmasi.</p>'],
+      `<summary>Saya coach. Bagaimana cara bergabung?</summary><p>Daftar di <a href="${S}">${esc(host)}/daftar</a>. Pro gratis 14 hari, lalu Free.</p>` +
+      '</details><details><summary>Bagaimana cara bayar paket?</summary><p>Di panel: Pengaturan → Akun → Bayar paket. Transfer, unggah bukti.</p>'],
     ['setelah <code>xnk.web.id/</code>.', `setelah <code>${esc(host)}/</code> atau <code>xnk.web.id/</code>.`],
     ['<p>Hanya Anda dan coach Anda. Data tidak dibagikan ke coach lain atau ke pihak luar.</p>',
-      '<p>Hanya Anda dan coach Anda. Data tidak dibagikan ke coach lain atau ke pihak luar. Anda berhak meminta salinan, perbaikan, atau penghapusan data; lihat <a href="/privasi/">Kebijakan Privasi</a>.</p>'],
+      '<p>Hanya Anda dan coach Anda. Data tidak dibagikan ke coach lain atau ke pihak luar. Lihat <a href="/privasi/">Privasi</a>.</p>'],
     ['Alamat Anda ada di xnk.web.id/namaanda.', `Alamat Anda ada di ${esc(host)}/namaanda.`],
     ['<div class="card"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-wifioff"/></svg></span><b>Tetap jalan tanpa sinyal</b>',
-      '<div class="card"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg></span><b>Cadangan tiap malam</b><p>Data setiap coach disalin tiap malam, dan pemulihannya diuji tiap bulan.</p></div>\n        ' +
+      '<div class="card"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg></span><b>Cadangan tiap malam</b><p>Disalin tiap malam, diuji tiap bulan.</p></div>\n        ' +
       '<div class="card"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-wifioff"/></svg></span><b>Tetap jalan tanpa sinyal</b>'],
     ['<p class="note" style="max-width:60rem">Belum ada di Play Store atau App Store.',
-      '<p class="note" style="max-width:60rem">Aplikasi membuka app.xnkcoach.id. Sudah memasang versi lama? Pasang yang baru di atasnya, lalu masuk sekali. Belum ada di Play Store atau App Store.'],
+      '<p class="note" style="max-width:60rem">Aplikasi membuka app.xnkcoach.id; pasang di atas versi lama. Belum ada di Play Store atau App Store.'],
     ['<div class="row"><span>xnk.web.id/</span><input id="slug"', `<div class="row"><span>${esc(host)}/</span><input id="slug"`],
   ];
   for (const [a, b] of swaps) {
