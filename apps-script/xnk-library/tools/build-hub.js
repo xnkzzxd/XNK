@@ -10,6 +10,9 @@
 //   /<alias>/, /<alias>/klien/, /<alias>/info/   T-2243: slug lama coach yang ganti nama → halaman pengalih ke slug baru
 //   coach dengan "inactive": true (T-2252, coach keluar): /<slug>/, /<slug>/klien/, /<slug>/info/ = halaman kecil
 //   "Situs coach ini tidak aktif lagi" (CSP ketat, noindex, tanpa aplikasi) + worker pembersih di alamat worker lama
+//   coach dengan "moved": {app, exec} (Fase V T-3140, sudah pindah ke app.xnkcoach.id): /<slug>/ dan /<slug>/klien/ =
+//   halaman pengalih yang membawa login dan simpanan yang belum terkirim (hanya milik coach ini), worker pembersih di
+//   alamat worker lama; /<slug>/info/ tetap, datanya dari mesin baru
 // Setiap coach memakai halaman yang sama dengan xnk.my.id (build-tenant.js → build-static.js produksi), memanggil
 // /exec miliknya sendiri. Karena semua coach satu domain, setiap halaman diberi awalan penyimpanan per slug
 // (hub-site/storage-prefix.js, inline) dan service worker diberi awalan cache yang tidak bisa saling menghapus.
@@ -196,6 +199,15 @@ function readHub(cfg, opts) {
     // T-2252: coach keluar = situs tidak aktif (halaman pemberitahuan saja, tanpa aplikasi). Hanya true/false.
     if (c.inactive != null && c.inactive !== true && c.inactive !== false) throw new Error(`hub.json, "${slug}": inactive harus true atau false.`);
     if (c.inactive === true) out.inactive = true;
+    // Fase V (T-3140): coach yang sudah pindah ke mesin baru. app = alamat panelnya (portal = app + 'klien/'),
+    // exec = mesin Supabase coach itu (halaman info membaca data dari sana).
+    if (c.moved != null) {
+      const m = c.moved || {};
+      const app = String(m.app || '').trim(), ex = String(m.exec || '').trim();
+      if (!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}\/[a-z0-9-]+\/$/.test(app)) throw new Error(`hub.json, "${slug}": moved.app harus alamat panel baru, mis. https://app.xnkcoach.id/${slug}/.`);
+      if (!MOVED_EXEC_RE.test(ex)) throw new Error(`hub.json, "${slug}": moved.exec harus alamat mesin baru https://<ref>.supabase.co/functions/v1/xnk-engine/<coach>.`);
+      out.moved = { app, exec: ex };
+    }
     // Coach dengan situs sendiri (mis. pemilik: book.xnkbooking.my.id): hanya halaman info + pengalih di hub, tanpa aplikasi.
     if (c.url != null && c.url !== '') {
       const u = String(c.url).trim();
@@ -233,6 +245,32 @@ function readHub(cfg, opts) {
 }
 
 const VAPID_RE = /^B[A-Za-z0-9_-]{86}$/;
+const MOVED_EXEC_RE = /^https:\/\/[a-z0-9]{20}\.supabase\.co\/functions\/v1\/xnk-engine\/[a-z0-9-]{2,40}$/;
+
+/**
+ * Fase V (T-3140): berkas coach yang sudah pindah. /<slug>/ dan /<slug>/klien/ = halaman pengalih (build-redirect.js,
+ * CSP ketat bersidik, noindex): login, antrean simpan, draf latihan dan antrean makan coach ini (awalan penyimpanan
+ * <storageSlug>:) dibawa di #handoff ke alamat baru; worker lama di cakupan /<slug>/ dan cache xnk-page-<storageSlug>~
+ * saja yang dilepas, coach lain tidak tersentuh. Alamat worker lama = worker pembersih (hub-site/inactive-sw.js).
+ * /<slug>/info/ tetap (data dari mesin baru, tombol daftar ke portal baru).
+ */
+function movedFiles(c) {
+  const R = require(path.join(HERE, '..', 'pt-scheduler', 'tools', 'build-redirect.js'));
+  const out = {};
+  const tpl = fs.readFileSync(path.join(SITE, 'inactive-sw.js'), 'utf8');
+  for (const [sub, kind] of [['', 'panel'], ['klien/', 'klien']]) {
+    const page = R.redirectPage({ to: c.moved.app + sub, prefix: c.storageSlug + ':', scope: '/' + c.slug + '/', caches: 'xnk-page-' + c.storageSlug + '~', brand: c.brand })
+      .replace('<head>', '<head>\n');
+    out[`${c.slug}/${sub}index.html`] = cspStatic(page);
+    const sw = tpl.replace('var PREFIX = __PREFIX__;', 'var PREFIX = ' + JSON.stringify('xnk-page-' + c.storageSlug + '~' + kind + '~') + ';');
+    if (/__[A-Z]+__/.test(sw)) throw new Error('build-hub: penanda tersisa di inactive-sw.js');
+    out[`${c.slug}/${sub}sw-app.js`] = sw;
+  }
+  out[c.slug + '/info/index.html'] = infoPage(c);
+  if (c.logoFile) out[`${c.slug}/logo.${c.logoFile.ext}`] = c.logoFile.body;
+  else out[c.slug + '/icon.svg'] = tenant.iconSvg(c.brand);
+  return out;
+}
 // T-2265: profil Instagram pemilik (opsional) di halaman depan; form daftar hanya bila contactUrl = wa.me/<nomor>.
 const IG_RE = /^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._]{1,30}\/?$/;
 const WA_RE = /^https:\/\/wa\.me\/\d{8,15}$/;
@@ -490,7 +528,8 @@ function infoPage(c, o) {
     `<a class="btn ghost" href="${esc(maps)}" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="#i-map"/></svg>Buka di Maps</a></div>\n    </section>`;
   const logo = c.logoFile ? `/${c.slug}/logo.${c.logoFile.ext}` : '';
   const ini = esc((c.brand.match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase());
-  const cfg = { exec: c.exec, slug: c.slug, brand: c.brand, klien: (o && o.klien) || c.klienUrl || c.url || `/${c.slug}/klien/`, place: pl };
+  const mv = c.moved || null;   // T-3140: coach yang sudah pindah: data dari mesin baru, daftar ke portal baru
+  const cfg = { exec: mv ? mv.exec : c.exec, slug: c.slug, brand: c.brand, klien: (o && o.klien) || (mv && mv.app + 'klien/') || c.klienUrl || c.url || `/${c.slug}/klien/`, place: pl };
   const swaps = {
     '__ACCENT_ATTR__': c.accent ? ` data-accent="${c.accent}"` : '',
     '__THEME_KEY__': JSON.stringify(c.storageSlug + ':xnk_theme'),
@@ -510,7 +549,8 @@ function infoPage(c, o) {
   if (/__[A-Z_]+__/.test(t)) throw new Error('build-hub: penanda tersisa di halaman info ' + c.slug);
   t = t.replace('</head>', () => infoLd(c, url, desc, logo, ptTitle) + '</head>');
   // Foto coach dari Drive (lh3.googleusercontent.com / drive.google.com); data hanya ke Apps Script coach.
-  return cspStatic(t, { connect: 'https://script.google.com https://script.googleusercontent.com', img: 'https://drive.google.com https://*.googleusercontent.com' });
+  const connect = mv ? mv.exec.match(/^https:\/\/[^/]+/)[0] : 'https://script.google.com https://script.googleusercontent.com';
+  return cspStatic(t, { connect, img: 'https://drive.google.com https://*.googleusercontent.com' + (mv ? ' ' + connect : '') });
 }
 
 /**
@@ -529,6 +569,7 @@ function build(cfg, opts) {
   for (const c of hub.coaches) {
     // T-2252: coach keluar = halaman pemberitahuan + worker pembersih; tidak ada aplikasi, tidak ada versi server.
     if (c.inactive) { Object.assign(files, inactiveFiles(c, hub.contact)); continue; }
+    if (c.moved) { Object.assign(files, movedFiles(c)); built[c.slug] = { commit: 'pindah', hash: '' }; continue; }
     if (c.url) {
       if (c.logoFile) files[`${c.slug}/logo.${c.logoFile.ext}`] = c.logoFile.body;
       if (!c.infoUrl) files[c.slug + '/info/index.html'] = infoPage(c);
@@ -686,6 +727,7 @@ function landingFiles(hub, opts) {
     }
     landing = landing.split('content="' + HUB_ORIGIN + '/img/og.jpg"').join('content="' + origin + '/img/og.jpg"');
   }
+  if (opts && opts.signup) landing = landingSignup(landing, opts.signup, origin);
   if (demo) {
     if (!landing.includes('"https://xnk.my.id/demo/')) throw new Error('build-hub: demo link tidak ada di hub-site/index.html');
     landing = landing.split('"https://xnk.my.id/demo/').join('"' + demo);
@@ -702,6 +744,57 @@ function landingFiles(hub, opts) {
   if (!sw.includes('__HASH__')) throw new Error('build-hub: __HASH__ tidak ada di hub-site/sw.js');
   out['sw.js'] = sw.replace('__HASH__', sha(landing + out['manifest.webmanifest']));
   return out;
+}
+
+/**
+ * T-3173 follow-up (xnkcoach.id, 2026-12-13): coaches sign up themselves at <signup> (Pro free for 14 days, then Free),
+ * pay their plan from the panel, and every coach is backed up each night. Only the site that passes opts.signup
+ * (build-xnkcoach.js) gets this; the hub (xnk.web.id) stays byte for byte the same. Every anchor must exist.
+ */
+function landingSignup(landing, signup, origin) {
+  const host = origin.replace(/^https:\/\//, '');
+  const S = esc(signup);
+  const arrow = '<svg class="i go" aria-hidden="true"><use href="#i-arrow"/></svg>';
+  const swaps = [
+    // Daftar buttons open the sign-up page; the footer link still scrolls to the section.
+    ['<a class="btn daftar" href="#daftar">Daftar</a>', `<a class="btn daftar" href="${S}">Daftar</a>`],
+    ['<a class="btn ghost big" href="#daftar">Daftar</a>', `<a class="btn ghost big" href="${S}">Daftar</a>`],
+    ['<a class="btn ghost" href="#daftar">Daftar</a></div>', `<a class="btn ghost" href="${S}">Daftar</a></div>`],
+    ['<div><dt>Siap pakai</dt><dd>± 3 hari</dd></div>', '<div><dt>Coba Pro</dt><dd>14 hari gratis</dd></div>'],
+    ['<h2 id="daftar-judul" data-split>Siap pakai<br>dalam ± 3 hari.</h2>', '<h2 id="daftar-judul" data-split>Daftar sendiri,<br>langsung pakai.</h2>'],
+    ['<p class="mut" style="margin:0">Isi singkat, lalu pesannya terbuka di WhatsApp Anda. Kami balas untuk mengatur demo dan setup.</p>',
+      '<p class="mut" style="margin:0">Dua menit, tanpa kartu.</p>'],
+    [/<ol class="flow">[\s\S]*?<\/ol>/, '<ol class="flow">' +
+      '<li><b>Isi data</b><span>Nama, email, alamat, PIN.</span></li>' +
+      '<li><b>Kode email</b><span>Panel langsung terbuka.</span></li>' +
+      '<li><b>Pro 14 hari gratis</b><span>Lalu Free, 3 klien.</span></li></ol>'],
+    [/<div class="card form-card">\s*<form id="df"[\s\S]*?<\/form>\s*<\/div>|<div class="card form-card daftar-alt">[\s\S]*?<\/div>/,
+      '<div class="card form-card"><h3 style="margin:0">Daftar coach</h3>' +
+      `<p class="mut">${esc(host)}/namaanda</p>` +
+      `<a class="btn big" href="${S}">Daftar sekarang ${arrow}</a>` +
+      '<p class="note">Bayar nanti dari panel.</p></div>'],
+    [/<summary>Saya coach\. Bagaimana cara bergabung\?<\/summary><p>[\s\S]*?<\/p>/,
+      `<summary>Saya coach. Bagaimana cara bergabung?</summary><p>Daftar di <a href="${S}">${esc(host)}/daftar</a>. Pro gratis 14 hari, lalu Free.</p>` +
+      '</details><details><summary>Bagaimana cara bayar paket?</summary><p>Di panel: Pengaturan → Akun → Bayar paket. Transfer, unggah bukti.</p>'],
+    ['setelah <code>xnk.web.id/</code>.', `setelah <code>${esc(host)}/</code> atau <code>xnk.web.id/</code>.`],
+    ['<p>Hanya Anda dan coach Anda. Data tidak dibagikan ke coach lain atau ke pihak luar.</p>',
+      '<p>Hanya Anda dan coach Anda. Data tidak dibagikan ke coach lain atau ke pihak luar. Lihat <a href="/privasi/">Privasi</a>.</p>'],
+    ['Alamat Anda ada di xnk.web.id/namaanda.', `Alamat Anda ada di ${esc(host)}/namaanda.`],
+    ['<div class="card"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-wifioff"/></svg></span><b>Tetap jalan tanpa sinyal</b>',
+      '<div class="card"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg></span><b>Cadangan tiap malam</b><p>Disalin tiap malam, diuji tiap bulan.</p></div>\n        ' +
+      '<div class="card"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-wifioff"/></svg></span><b>Tetap jalan tanpa sinyal</b>'],
+    ['<p class="note" style="max-width:60rem">Belum ada di Play Store atau App Store.',
+      '<p class="note" style="max-width:60rem">Aplikasi membuka app.xnkcoach.id; pasang di atas versi lama. Belum ada di Play Store atau App Store.'],
+    ['<div class="row"><span>xnk.web.id/</span><input id="slug"', `<div class="row"><span>${esc(host)}/</span><input id="slug"`],
+  ];
+  for (const [a, b] of swaps) {
+    const hit = typeof a === 'string' ? landing.includes(a) : a.test(landing);
+    if (!hit) throw new Error('build-hub: ' + a + ' tidak ada di hub-site/index.html');
+    landing = typeof a === 'string' ? landing.split(a).join(b) : landing.replace(a, () => b);
+  }
+  // "Pilih <paket>" opens sign-up too (everyone starts on the trial; paying is from the panel).
+  landing = landing.split('href="#daftar" data-plan=').join(`href="${S}" data-plan=`);
+  return landing;
 }
 
 /**

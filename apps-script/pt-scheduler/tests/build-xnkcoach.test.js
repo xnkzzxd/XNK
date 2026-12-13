@@ -139,3 +139,25 @@ test('T-3173: coaches who signed up get a card in Masuk that opens their portal 
   const out2 = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), hub, signups: su });
   assert.equal(fs.readFileSync(path.join(out2, 'index.html'), 'utf8').includes('app.xnkcoach.id/budi-fit'), false);
 });
+
+test('the landing on xnkcoach.id sends coaches to self sign-up (Pro 14 days free) and tells what shipped; the WhatsApp form is gone', () => {
+  for (const contactUrl of ['https://wa.me/6281234567890', 'https://instagram.com/xnk']) {
+    const hub = fs.mkdtempSync(path.join(os.tmpdir(), 'xnkhub-'));
+    fs.writeFileSync(path.join(hub, 'hub.json'), JSON.stringify({ contactUrl, coaches: [
+      { slug: 'contoh', brand: 'Coach Contoh', exec: 'https://script.google.com/macros/s/AKfycbContoh123456789/exec' }] }));
+    const out = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), hub });
+    const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+    assert.equal(html.includes('id="df"'), false);
+    assert.equal(html.includes('± 3 hari'), false);
+    assert.equal(html.includes('xnk.web.id/namaanda'), false);
+    assert.match(html, /<a class="btn daftar" href="\/daftar\/">Daftar<\/a>/);
+    assert.match(html, /<a class="btn big" href="\/daftar\/">Daftar sekarang/);
+    assert.match(html, /href="\/daftar\/" data-plan="pro30"/);
+    assert.equal(html.includes('href="#daftar" data-plan'), false);
+    assert.match(html, /<dt>Coba Pro<\/dt><dd>14 hari gratis<\/dd>/);
+    assert.match(html, /Bagaimana cara bayar paket\?/);
+    assert.match(html, /<b>Cadangan tiap malam<\/b>/);
+    assert.match(html, /<span>xnkcoach\.id\/<\/span><input id="slug"/);
+    assert.match(html, /Aplikasi membuka app\.xnkcoach\.id/);
+  }
+});

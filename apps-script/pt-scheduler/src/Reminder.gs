@@ -533,6 +533,7 @@ function _reminderTickRun_() {
   var props = PropertiesService.getScriptProperties();
   var res = { ran: [], skipped: '' };
   if (props.getProperty('RMD_ENABLED') !== 'true') { res.skipped = 'nonaktif'; return res; }
+  if (_moveRetired_()) { res.skipped = 'pindah'; return res; }   // T-3140: mesin baru yang mengirim
 
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) { res.skipped = 'sibuk'; return res; }

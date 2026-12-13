@@ -23,11 +23,13 @@ const DEMO = '/demo/';
 const OWN_DIRS = ['xnk', 'demo', 'img', 'fonts', 'personal-trainer', 'cari', 'kota'];
 
 // Coaches whose panel and portal no longer live on the hub: the owner's xnk (moved.json, live since 2026-12-09) and any
-// hub coach with its own panelUrl / klienUrl in hub.json. Masuk and "Lanjutkan" on the landing open these directly.
+// hub coach with its own panelUrl / klienUrl or "moved" (T-3140) in hub.json. Masuk and "Lanjutkan" on the landing open these directly.
 function movedDest(cfg) {
   const dest = {};
   for (const c of (cfg && cfg.coaches) || []) {
     if (!c.inactive && c.panelUrl && c.klienUrl) dest[c.slug] = { panel: c.panelUrl, klien: c.klienUrl };
+    // T-3140: a hub coach that moved to app.xnkcoach.id (moved.app = the panel, the portal is under klien/).
+    else if (!c.inactive && c.moved && c.moved.app) dest[c.slug] = { panel: c.moved.app, klien: c.moved.app + 'klien/' };
   }
   let mv = null;
   try { mv = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps-script', 'platform', 'moved.json'), 'utf8')); } catch (e) { /* none */ }
@@ -87,7 +89,7 @@ function buildXnkcoach(opts) {
     // sitemap and llms.txt point at it. Booking buttons open the coach's portal: the new app for moved coaches, the hub
     // for the rest.
     const klienOf = c => (dest[c.slug] && dest[c.slug].klien) || c.klienUrl || c.url || HUB_ORIGIN + '/' + c.slug + '/klien/';
-    const files = Object.assign(hubBuild.landingFiles(hub, { base: HUB_ORIGIN, origin: ORIGIN, dest, demo: DEMO, pages: true, extra: signed }),
+    const files = Object.assign(hubBuild.landingFiles(hub, { base: HUB_ORIGIN, origin: ORIGIN, dest, demo: DEMO, pages: true, extra: signed, signup: '/daftar/' }),
       hubBuild.coachPageFiles(hub, { origin: ORIGIN, klienOf }));
     for (const n of Object.keys(files)) {
       const top = n.split('/')[0];

@@ -102,6 +102,7 @@ function moveExport(secret, req) {
       sheets: ss.getSheets().map(function(s) { return { name: s.getName(), rows: s.getLastRow(), cols: s.getLastColumn() }; }).concat(src ? [] : _moveExtSheets_()),
       props: props,
       triggers: ScriptApp.getProjectTriggers().map(function(t) { return t.getHandlerFunction(); }),
+      owner: _moveOwner_(),   // T-3140: who this project runs as (a hub coach's own address on the new engine)
     };
     if (bk) idx.backup = { id: bk.getId(), name: bk.getName(), created: bk.getDateCreated().toISOString() };
     return idx;
@@ -125,6 +126,23 @@ function moveExport(secret, req) {
   }
   var next = from + out.length;
   return { rows: out, cols: cols, last: last, next: next > last ? 0 : next };
+}
+
+/** T-3140: email akun Google yang menjalankan proyek ini (Session.getEffectiveUser), '' bila tidak terbaca. */
+function _moveOwner_() {
+  try { return String(Session.getEffectiveUser().getEmail() || ''); } catch (e) { return ''; }
+}
+
+/**
+ * T-3140: proyek lama coach hub yang sudah pindah (dibekukan + salinan balik menyala + HUB_SECRET). Mesin baru yang
+ * mengirim pengingat, push dan email; proyek lama hanya menyalin balik tiap malam, jadi runReminderTick, runWarmTick dan
+ * pushRelayPull berhenti di sini (tanpa ini klien mendapat semuanya dua kali). Produksi xnk.my.id (tanpa HUB_SECRET)
+ * tidak berubah. Di mesin baru selalu false: MOVE_* tidak pernah ikut disalin.
+ */
+function _moveRetired_() {
+  var props = PropertiesService.getScriptProperties();
+  if (!_moveFrozen_() || !props.getProperty('MOVE_PUSHBACK_URL')) return false;
+  return String(props.getProperty('HUB_SECRET') || '').length >= 32;
 }
 
 // ── Fase V (T-3126): salinan balik tiap malam ─────────────────────────────────────────────────────────────────────
