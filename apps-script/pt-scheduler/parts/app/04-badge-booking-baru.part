@@ -2,28 +2,19 @@
   function unreadList() { return window.schedules.filter(s => status(s) === 'unread').sort(byStart); }
   function updateBadges() {
     if (ui.mode !== 'admin') return;
-    const n = unreadList().length;
-    [['unread-badge', true], ['nav-unread-badge', true], ['tab-unread-dot', false]].forEach(function (b) {
+    const n = unreadList().length, extra = window.nbCount ? window.nbCount() : 0;   // Fase AL Wave 3: lonceng = booking + pemberitahuan + pengingat
+    [['unread-badge', true, n + extra], ['nav-unread-badge', true, n], ['tab-unread-dot', false, n]].forEach(function (b) {
       const el = $(b[0]);
       if (!el) return;
-      el.classList.toggle('hide', n === 0);
-      if (b[1]) el.textContent = n > 9 ? '9+' : String(n);
+      el.classList.toggle('hide', b[2] === 0);
+      if (b[1]) el.textContent = b[2] > 9 ? '9+' : String(b[2]);
     });
   }
   window.checkUnreadBookings = updateBadges;
 
-  window.openNotificationModal = function () {
-    const list = unreadList();
-    setHTML('notification-list', list.length ? list.map(function (s) {
-      const d = new Date(s.start);
-      return '<button type="button" class="list-item interactive" onclick="window.closeModal();window.openScheduleDetail(\'' + h(s.id) + '\')">' +
-        avatar('', s.title, 'sm') +
-        '<span class="grow"><span class="li-title truncate" style="display:block">' + h(s.title) + '</span><span class="li-sub">' + h(fmtShort(d)) + ' · ' + fmtTime(d) + '</span></span>' +
-        '<span class="pill solid"><span class="dot" style="background:currentColor;width:6px;height:6px"></span>Baru</span></button>';
-    }).join('') : emptyState('inbox', 'Tidak ada booking baru', 'Booking dari klien akan muncul di sini.'));
-    $('notification-action').classList.toggle('hide', list.length === 0);
-    openSheet('modal-notifications');
-  };
+  window.unreadBookings = unreadList;
+  // Fase AL Wave 3: lonceng = Kirim pengingat + Booking baru + pemberitahuan 30 hari (part 35, nbOpen).
+  window.openNotificationModal = function () { window.nbOpen(); };
 
   window.markNotificationsRead = function (ids) {
     ids = ids || unreadList().map(s => s.id);
@@ -123,6 +114,7 @@
     html += renewalsCardHtml();
     html += window.holdReqCardHtml();   // Fase AD1: hanya tampil bila ada permintaan cuti
     html += window.dqCardHtml ? window.dqCardHtml() : '';   // T-3187: hapus akun / perbaikan data yang menunggu
+    html += window.nbRmdCardHtml ? window.nbRmdCardHtml() : '';   // Fase AL Wave 3 (D101): hanya bila ada pengingat belum dikirim
 
     // Sesi berikutnya (kartu hitam)
     html += '<div class="span-5">' + nextSessionCard(next) + '</div>';

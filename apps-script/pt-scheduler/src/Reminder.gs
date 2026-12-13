@@ -563,6 +563,7 @@ function _reminderTickRun_() {
     });
 
     try { if (parts.hour === 3) _pruneReminderLog_(now); } catch (e) { Logger.log('Prune gagal: ' + e); }
+    try { if (parts.hour === 3) _notifLogPrune_(now); } catch (e) { Logger.log('Prune lonceng gagal: ' + e); }
     // Fase U (T-1606): tinjauan program otomatis tiap hari mulai 04:00 WIB, sekali per hari (bukan jenis pengingat,
     // tidak mengirim pesan; tidak muncul di Pengaturan → Pengingat).
     try {
@@ -815,11 +816,14 @@ function _rmdDigestMessage_(title, dateLabel, items, noPhoneNames) {
 function _rmdSendDigest_(title, dateLabel, items, noPhoneNames) {
   if (!items.length) { Logger.log(title + ': tidak ada penerima, tidak ada yang dikirim.'); return true; }
   var m = _rmdDigestMessage_(title, dateLabel, items, noPhoneNames);
+  // Fase AL Wave 3: daftar ini juga disimpan untuk "Kirim pengingat" di panel (+ push ke coach).
+  var saved = false;
+  try { saved = _notifLogDigest_(title, dateLabel, items, noPhoneNames) === true; } catch (e) { Logger.log('Simpan daftar pengingat gagal: ' + e); }
   var tgReady = _telegramReady_();
   if (!_emailDigestWanted_(tgReady)) {
     var r = kirimTelegramTombol_(m.text, m.buttons);
     Logger.log(title + ': ' + JSON.stringify(r));
-    return !r.skipped && r.sent > 0 && r.failed === 0;
+    return (!r.skipped && r.sent > 0 && r.failed === 0) || (saved && !!r.skipped);
   }
   var job = _rmdCurJob_;
   var done = function (target) { return !!job && _alreadySent_(job.jenis, job.slot, target); };
@@ -839,7 +843,7 @@ function _rmdSendDigest_(title, dateLabel, items, noPhoneNames) {
     if (!mailOk && e.skipped === 'kuota' && tgReady && tgOk) mailOk = true;
     mark('email', e.sent > 0);
   }
-  return tgOk && mailOk;
+  return (tgOk && mailOk) || (saved && !tgReady);
 }
 
 /** Telegram siap kirim (guard sama dengan kirimTelegramTombol_). */

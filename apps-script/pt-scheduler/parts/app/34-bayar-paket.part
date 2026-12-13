@@ -184,5 +184,3 @@
       window.showToast('Permintaan dibatalkan');
     }, function (err) { pp.busy = false; ppDraw(); window.showToast(waitErr(err, 'Gagal: ')); });
   };
-})();
-</script>

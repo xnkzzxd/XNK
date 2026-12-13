@@ -2561,7 +2561,8 @@ function getAdminBootstrap(token) {
     plan: _planInfo_(true),       // Fase AF: null = tanpa batas; {tier, on, clients, coaches, …}
     lockOn: _lockEnabled_(),      // Fase AH: saklar utama "Kunci fitur klien"
     holds: _holdsForAdmin_(),     // Fase AD1: cuti/sakit/nonaktif yang aktif, direncanakan, atau diminta (tanpa catatan)
-    dataRequests: _dataReqForAdmin_()   // T-3187: hapus akun / perbaikan data yang menunggu (null = fitur mati)
+    dataRequests: _dataReqForAdmin_(),  // T-3187: hapus akun / perbaikan data yang menunggu (null = fitur mati)
+    bell: _notifBellInfo_()       // Fase AL Wave 3: {unread, todo} untuk lonceng (angka saja)
   };
 }
 
@@ -3978,6 +3979,8 @@ function kirimNotifTelegram_(pesan, opts) {
   try { _notifEmailAlert_(pesan, opts); } catch (e) { Logger.log('Email pemberitahuan gagal: ' + e); }
   // Fase V (D13): coach di mesin baru menerima pemberitahuan yang sama sebagai push (mati tanpa NOTIF_PUSH_ALERTS).
   try { _notifPushAlert_(pesan, opts); } catch (e) { Logger.log('Push pemberitahuan gagal: ' + e); }
+  // Fase AL Wave 3: juga masuk lonceng panel (30 hari), apa pun salurannya.
+  try { _notifLogAlert_(pesan, opts); } catch (e) { Logger.log('Lonceng pemberitahuan gagal: ' + e); }
   // Token bot & chat ID admin disimpan di Script Properties (Project Settings),
   // BUKAN di kode: TELEGRAM_BOT_TOKEN dan TELEGRAM_CHAT_IDS (dipisah koma).
   const props = PropertiesService.getScriptProperties();

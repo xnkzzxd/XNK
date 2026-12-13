@@ -8,7 +8,7 @@
 // bila coach menyalakannya (lihat _pushEffOff_), jadi perangkat lama tidak tiba-tiba menerima jenis baru yang ramai.
 var NOTIF_ADMIN_GROUPS = [
   ['sesi', true], ['booking', true], ['batal', true], ['klien', true], ['perpanjangan', true], ['cuti', true],
-  ['ulasan', true], ['kesehatan', true], ['data', true], ['keamanan', true], ['aktivitas', false]
+  ['ulasan', true], ['kesehatan', true], ['data', true], ['keamanan', true], ['pengingat', true], ['aktivitas', false]
 ];
 
 // Jenis → grup. push:false = grup itu sudah punya push sendiri (_pushEvent_ / _rvPush_), jadi tidak dikirim dua kali.
@@ -173,4 +173,182 @@ function _notifQuietChoice_() {
   if (!q) return 'off';
   var v = q.from + '-' + q.to;
   return NOTIF_QUIET_CHOICES.indexOf(v) === -1 ? NOTIF_QUIET_DEFAULT : v;
+}
+
+// ---- Daftar pemberitahuan coach + "Kirim pengingat" (Fase AL Wave 3, T-3303) -----------------------------------
+// Tiap pemberitahuan coach (kirimNotifTelegram_) dan tiap daftar pengingat WhatsApp (_rmdSendDigest_) disimpan 30 hari
+// di sheet NotifLog, terlepas dari push / Telegram / email. Panel membacanya lewat lonceng (getNotifCenter).
+// Daftar pengingat berisi tautan wa.me (nomor klien): hanya untuk pemilik, tidak pernah ke push, cache admin, atau publik.
+
+var NOTIF_LOG_SHEET = 'NotifLog';
+var NOTIF_LOG_HEADERS = ['ID', 'Waktu', 'Coach ID', 'Jenis', 'Judul', 'Isi', 'URL', 'Data', 'Terkirim'];
+var NOTIF_LOG_DAYS = 30;          // disimpan 30 hari
+var NOTIF_LIST_MAX = 100;         // paling banyak yang dikirim ke lonceng
+var NOTIF_RMD_DAYS = 2;           // daftar pengingat: hari ini dan kemarin
+var NOTIF_RMD_DATA_MAX = 45000;   // batas isi sel (Sheets: 50.000 karakter)
+
+function _notifLogSheet_() { return getOrCreateSheet_(NOTIF_LOG_SHEET, NOTIF_LOG_HEADERS); }
+function _notifLogOn_() { return _pushProp_('NOTIF_BELL') !== 'false'; }
+
+function _notifLogRows_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(NOTIF_LOG_SHEET);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, NOTIF_LOG_HEADERS.length).getValues();
+}
+
+function _notifId_() { return 'N' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36); }
+
+/** Simpan satu pemberitahuan coach (dipanggil kirimNotifTelegram_). Teks sama dengan push: tanpa HTML, emoji, nomor. */
+function _notifLogAlert_(pesan, opts) {
+  opts = opts || {};
+  if (!_notifLogOn_()) return null;
+  var t = NOTIF_TYPES[opts.type] || NOTIF_TYPES.aktivitas;
+  var p = opts.push && opts.push.title ? { title: String(opts.push.title), body: String(opts.push.body || '') } : _notifPlain_(pesan);
+  if (!p.title) return null;
+  var coach = '';
+  try { coach = _notifCoachOf_(opts); } catch (e) { coach = ''; }
+  var id = _notifId_();
+  _appendRow_(_notifLogSheet_(), [id, new Date().toISOString(), coach, t.g, _pushClip_(p.title, 80), _pushClip_(p.body, 240), String(opts.url || ''), '', '']);
+  return id;
+}
+
+/**
+ * Murni: isi daftar pengingat untuk disimpan. items = [{name, phone, fact, text}] seperti _rmdDigestMessage_.
+ * Isi terlalu panjang dipotong dari belakang (sisanya dihitung di `more`).
+ */
+function _notifRmdData_(dateIso, dateLabel, items, noPhone) {
+  var out = { d: dateIso, l: String(dateLabel || ''), i: [], np: (noPhone || []).length, more: 0 };
+  var size = 200;
+  items.forEach(function(it) {
+    var row = { n: _rmdButtonLabel_(it.name, ''), f: String(it.fact || ''), u: _waLink_(it.phone, it.text) };
+    var len = JSON.stringify(row).length;
+    if (size + len > NOTIF_RMD_DATA_MAX) { out.more++; return; }
+    size += len; out.i.push(row);
+  });
+  return out;
+}
+
+/**
+ * Simpan daftar pengingat WhatsApp hari ini (dipanggil _rmdSendDigest_), sekali per jenis dan slot, lalu push ke coach
+ * "Kirim pengingat". true = tersimpan (sekarang atau sebelumnya).
+ */
+function _notifLogDigest_(title, dateLabel, items, noPhone) {
+  if (!_notifLogOn_() || !items || !items.length) return false;
+  var job = _rmdCurJob_;
+  if (!job) return false;   // hanya dari tick pengingat; "Kirim tes" di Pengaturan tidak membuat daftar
+  var id = 'P-' + String(job.jenis) + '-' + String(job.slot);
+  // Dipanggil dari tick pengingat, yang sudah memegang script lock.
+  var sh = _notifLogSheet_();
+  if (_notifLogRows_().some(function(r) { return String(r[0]) === id; })) return true;
+  var data = _notifRmdData_(_todayWib_(), dateLabel, items, noPhone);
+  var body = title + ' · ' + items.length + ' klien';
+  _appendRow_(sh, [id, new Date().toISOString(), '', 'pengingat', String(title), body, _notifUrl_('pengingat', id), JSON.stringify(data), '']);
+  try {
+    if (_pushProp_('NOTIF_PUSH_ALERTS') === 'true' && _pushOn_()) {
+      _pushEvent_({ target: 'admin', kind: 'pengingat', slot: id, title: 'Kirim pengingat', body: body,
+        url: _notifUrl_('pengingat', id), quiet: true, tag: 'pengingat-' + id });
+    }
+  } catch (e) { Logger.log('Push pengingat gagal: ' + e); }
+  return true;
+}
+
+/** Hapus baris lebih tua dari 30 hari (dari tick pengingat jam 03). */
+function _notifLogPrune_(now) {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(NOTIF_LOG_SHEET);
+  if (!sh || sh.getLastRow() < 2) return 0;
+  var cut = (now || new Date()).getTime() - NOTIF_LOG_DAYS * 86400000;
+  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues(), n = 0;
+  for (var i = 0; i < rows.length; i++) { var t = Date.parse(String(rows[i][1])); if (isFinite(t) && t < cut) n++; else break; }
+  if (n) sh.deleteRows(2, n);
+  // Daftar pengingat memuat nomor klien di tautan wa.me: isinya dikosongkan setelah 3 hari (judul tetap).
+  if (sh.getLastRow() >= 2) {
+    var left = sh.getRange(2, 1, sh.getLastRow() - 1, 8).getValues(), wipe = now ? now.getTime() - 3 * 86400000 : Date.now() - 3 * 86400000;
+    left.forEach(function(r, i) {
+      var t = Date.parse(String(r[1]));
+      if (String(r[3]) === 'pengingat' && String(r[7]) && isFinite(t) && t < wipe) sh.getRange(i + 2, 8).setValue('');
+    });
+  }
+  return n;
+}
+
+/** Kunci "sudah dilihat" per pemilik / coach. */
+function _notifSeenKey_() { return _coachScope_ ? 'NOTIF_SEEN_C_' + _coachScope_.id : 'NOTIF_SEEN_ADMIN'; }
+
+/**
+ * Murni: isi lonceng dari baris NotifLog. coachId = '' untuk pemilik (semua), atau id coach (hanya miliknya, tanpa pengingat).
+ */
+function _notifCenterCalc_(rows, ctx) {
+  ctx = ctx || {};
+  var now = ctx.now || Date.now(), seen = String(ctx.seenAt || ''), coach = String(ctx.coachId || '');
+  var cut = now - NOTIF_LOG_DAYS * 86400000, rmdCut = String(ctx.today || '');
+  var items = [], rmd = [];
+  rows.forEach(function(r) {
+    var at = String(r[1]), t = Date.parse(at);
+    if (!isFinite(t) || t < cut) return;
+    var g = String(r[3]);
+    if (g === 'pengingat') {
+      if (coach) return;
+      var d = {};
+      try { d = JSON.parse(String(r[7] || '{}')); } catch (e) { d = {}; }
+      if (!d.d || (rmdCut && _lvDays_(d.d, rmdCut) >= NOTIF_RMD_DAYS)) return;
+      var sent = String(r[8] || '').split(',').filter(String).map(Number);
+      rmd.push({ id: String(r[0]), at: at, title: String(r[4]), label: d.l || '', date: d.d, np: d.np || 0, more: d.more || 0,
+        items: (d.i || []).map(function(x, k) { return { n: x.n, f: x.f, u: x.u, sent: sent.indexOf(k) !== -1 }; }) });
+      return;
+    }
+    if (coach && String(r[2]) !== coach) return;
+    items.push({ id: String(r[0]), at: at, g: g, title: String(r[4]), body: String(r[5]), url: String(r[6]), fresh: at > seen });
+  });
+  items.sort(function(a, b) { return a.at < b.at ? 1 : (a.at > b.at ? -1 : 0); });
+  rmd.sort(function(a, b) { return a.at < b.at ? 1 : (a.at > b.at ? -1 : 0); });
+  var todo = rmd.filter(function(p) { return p.date === rmdCut; }).reduce(function(s, p) { return s + p.items.filter(function(x) { return !x.sent; }).length; }, 0);
+  return { items: items.slice(0, NOTIF_LIST_MAX), pengingat: rmd, unread: items.filter(function(x) { return x.fresh; }).length, todo: todo, seenAt: seen };
+}
+
+function _notifCenter_() {
+  var seen = String(PropertiesService.getScriptProperties().getProperty(_notifSeenKey_()) || '');
+  return _notifCenterCalc_(_notifLogRows_(), { seenAt: seen, coachId: _coachScope_ ? _coachScope_.id : '', today: _todayWib_() });
+}
+
+/** Ringkas untuk getAdminBootstrap: hanya angka (tanpa tautan wa.me). */
+function _notifBellInfo_() {
+  if (!_notifLogOn_()) return null;
+  try { var c = _notifCenter_(); return { unread: c.unread, todo: c.todo }; } catch (e) { return null; }
+}
+
+/** Admin / coach: isi lonceng (30 hari) + daftar pengingat WhatsApp hari ini dan kemarin (pemilik saja). */
+function getNotifCenter(token) {
+  requireAdmin_(token);
+  if (!_notifLogOn_()) return { items: [], pengingat: [], unread: 0, todo: 0, off: true };
+  return _notifCenter_();
+}
+
+/** Admin / coach: semua pemberitahuan sudah dilihat (sampai `at`, ISO; kosong = sekarang). */
+function markNotifCenterSeen(token, at) {
+  requireAdmin_(token);
+  var v = String(at || '');
+  if (!/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(v)) v = new Date().toISOString();
+  var props = PropertiesService.getScriptProperties(), key = _notifSeenKey_();
+  if (String(props.getProperty(key) || '') < v) props.setProperty(key, v);
+  return { status: 'success', seenAt: v };
+}
+
+/** Pemilik: tandai satu klien di daftar pengingat sudah dikirim (on=false membatalkan). */
+function markReminderSent(token, id, index, on) {
+  requireAdmin_(token);
+  var k = parseInt(index, 10);
+  if (!(k >= 0)) throw new Error('Data tidak valid.');
+  return _locked_(function() {
+    var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(NOTIF_LOG_SHEET);
+    var rows = _notifLogRows_();
+    for (var i = 0; i < rows.length; i++) {
+      if (String(rows[i][0]) !== String(id) || String(rows[i][3]) !== 'pengingat') continue;
+      var sent = String(rows[i][8] || '').split(',').filter(String).map(Number).filter(function(x) { return x !== k; });
+      if (on !== false) sent.push(k);
+      sent.sort(function(a, b) { return a - b; });
+      sh.getRange(i + 2, 9).setNumberFormat('@').setValue(sent.join(','));
+      return { status: 'success', sent: sent };
+    }
+    throw new Error('Daftar pengingat tidak ditemukan.');
+  });
 }

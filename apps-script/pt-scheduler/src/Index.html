@@ -456,12 +456,20 @@
     <!-- Notifikasi booking baru -->
     <div class="sheet sm hide" id="modal-notifications" role="dialog" aria-modal="true" aria-labelledby="notif-title">
       <div class="sheet-handle"></div>
-      <div class="sheet-head"><h2 class="sheet-title" id="notif-title">Booking baru</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
-      <div class="sheet-body"><div class="list" id="notification-list"></div></div>
-      <div class="sheet-foot" id="notification-action">
+      <div class="sheet-head"><h2 class="sheet-title" id="notif-title">Pemberitahuan</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <div class="sheet-body nb-body" id="nb-body"></div>
+      <div class="sheet-foot hide" id="notification-action">
         <button type="button" class="btn btn-secondary" onclick="window.closeModal()">Nanti</button>
         <button type="button" class="btn btn-primary" onclick="window.markNotificationsRead()"><i data-lucide="check"></i> Tandai dibaca</button>
       </div>
+    </div>
+
+    <!-- Fase AL Wave 3: satu daftar pengingat WhatsApp (Kirim pengingat) -->
+    <div class="sheet sm hide" id="sheet-nbr" role="dialog" aria-modal="true" aria-labelledby="nbr-title">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="nbr-title">Kirim pengingat</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <div class="sheet-body" id="nbr-body"></div>
+      <div class="sheet-foot" id="nbr-foot"></div>
     </div>
 
     <!-- Tambah klien -->

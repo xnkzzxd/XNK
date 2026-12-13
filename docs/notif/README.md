@@ -28,8 +28,15 @@ and the wa.me reminder lists only by email. The Android shell is a plain WebView
   (`notifBukaFromUrl`) or in an open window (`postMessage {xnk:'buka'}`); Safari endpoints get a Declarative Web Push
   payload when `SITE_URL` is set (`_pushDeclarative_`). Notifikasi card: switches shown at once, Jam tenang select
   (coach, `setNotifQuiet`), **Kirim tes** (`sendAdminTestPush` / `sendMyTestPush`, 15 s throttle, this device only).
-- [ ] **T-3303** Wave 3: bell list (coach + client, 30 days) and "Kirim pengingat" wa.me list on Hari ini (D101;
-  Hari ini is owner-locked: screenshots first).
+- [x] **T-3303** Wave 3 (built, waiting for the owner's OK on screenshots): sheet `NotifLog` (30 days, pruned at 03:00;
+  reminder links wiped after 3 days). Every `kirimNotifTelegram_` alert is kept (`_notifLogAlert_`, coach id from
+  `memberId`); every tick digest (`_rmdSendDigest_` with a running job) is saved once per job and slot
+  (`_notifLogDigest_`, id `P-<jenis>-<slot>`) and pushes the coach "Kirim pengingat" (group `pengingat`); a saved list
+  counts as done when Telegram is not set up. Admin `getNotifCenter` (coaches: own clients' alerts only, no lists),
+  `markNotifCenterSeen`, owner `markReminderSent`; `getAdminBootstrap.bell = {unread, todo}` (numbers only).
+  Panel part 35: the top-bar bell opens "Pemberitahuan" (Kirim pengingat, Booking baru, alerts by day; rows open the
+  same screen as the push), `#sheet-nbr` sends one client at a time ("Kirim ke <nama>"), Dashboard card only while a
+  list waits. The client bell was already built in Phase X (`_notifCalc_`). `NOTIF_BELL=false` turns it off.
 - [ ] **T-3304** Wave 4: Android app = TWA with FCM fallback; desktop install card.
 - [ ] **T-3305** Wave 5: bill / receipt push with Keuangan Wave 4 (this layer is shared), delivery stats in XNK HQ.
 

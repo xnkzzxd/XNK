@@ -221,3 +221,18 @@ test('coach: own client workout log, session workout and data version are readab
   assert.equal(r.ok, false);
   assert.match(r.error, /Klien tidak ditemukan/);
 });
+
+test('coach: the bell shows only that coach\'s client alerts and never the WhatsApp reminder lists (Fase AL Wave 3)', () => {
+  const { env, owner, tokA } = twoCoaches();
+  env.context.kirimNotifTelegram_('x', { type: 'booking', memberId: 'PT-A', push: { title: 'Booking baru', body: 'Ani' } });
+  env.context.kirimNotifTelegram_('x', { type: 'booking', memberId: 'PT-B', push: { title: 'Booking baru', body: 'Budi' } });
+  env.callRaw('_notifLogSheet_').appendRow(['P-1', new Date().toISOString(), '', 'pengingat', 'Sesi besok', '', '', JSON.stringify({ d: env.callRaw('_todayWib_'), i: [{ n: 'Ani', u: 'https://wa.me/6281' }] }), '']);
+  const a = post(env, 'getNotifCenter', [tokA]);
+  assert.equal(a.ok, true);
+  assert.deepEqual(a.data.items.map(x => x.body), ['Ani']);
+  assert.equal(a.data.pengingat.length, 0);
+  assert.equal(post(env, 'markNotifCenterSeen', [tokA, '']).ok, true);
+  assert.equal(post(env, 'getNotifCenter', [tokA]).data.unread, 0);
+  assert.equal(JSON.parse(JSON.stringify(env.call('getNotifCenter', owner))).unread, 2, 'the owner keeps their own seen mark');
+  assert.equal(post(env, 'markReminderSent', [tokA, 'P-1', 0, true]).code, 'owner_only');
+});

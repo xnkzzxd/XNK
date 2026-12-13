@@ -122,6 +122,8 @@ const COACH_FNS = {
   decideRenewal: ['rr', 'x'],
   // Beranda Coach (dihitung untuk coach ini saja).
   getCoachHub: [],
+  getNotifCenter: [],            // Fase AL Wave 3: lonceng, hanya pemberitahuan klien coach itu (tanpa daftar pengingat)
+  markNotifCenterSeen: ['x'],
   getRatingReport: ['x'],        // Fase AK: fungsinya sendiri memaksa coach yang login
   markReviewsSeen: [],
   setReviewHidden: ['x', 'x'],   // Fase AK: ulasan coach lain dijawab "Ulasan tidak ditemukan."
