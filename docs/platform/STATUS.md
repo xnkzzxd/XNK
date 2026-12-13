@@ -1,5 +1,10 @@
 # Phase V status (newest first)
 
+## 2026-12-13 · Hapus coach for sign-up coaches; sign-up coaches in Masuk (T-3173)
+
+- XNK HQ → a sign-up coach's ⋯ menu has only **Hapus coach…** (same `pusatLeave`, branch `kind: 'hapus'`): tenants.blocked at once (engine answers "Akun coach ini sudah ditutup.", no ticks), off the xnkcoach.id / app.xnkcoach.id lists (engine dispatches `xnk-signup`), read-only, push off. **Aktifkan lagi** until day 30; on day 30 the daily check deletes the tenant's rows, Storage files (`files.purgeAll`), `tenants` / `signups` rows and the HQ rows. The nightly Drive copies stay (XNK Backup/<slug>/Malam).
+- xnkcoach.id Masuk list: xnkcoach.yml reads `_coaches` before the build; sign-up coaches get a card opening app.xnkcoach.id/<slug>/klien/, and a typed name opens their app.
+
 ## 2026-12-12 · Plan payments from the panel (T-3176, same draft PR as sign-up)
 
 - Coach: Pengaturan → Akun → **Bayar / naik paket**: pick Starter / Pro 30 / Pro Unlimited / Studio and bulanan / tahunan / lifetime, transfer to the bank or QRIS XNK HQ sends, upload the proof photo, wait. Works in read-only mode. No payment gateway (D63).

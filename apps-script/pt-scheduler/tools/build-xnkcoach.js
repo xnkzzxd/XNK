@@ -79,12 +79,15 @@ function buildXnkcoach(opts) {
     const cfg = JSON.parse(fs.readFileSync(path.join(opts.hub, 'hub.json'), 'utf8'));
     const hub = hubBuild.readHub(cfg, { baseDir: opts.hub });
     const dest = movedDest(cfg);
+    const signed = signupCards(opts.signups);
+    // Masuk with a typed name, a stored login or "Lanjutkan" opens a signed-up coach's app on app.xnkcoach.id too.
+    for (const c of signed) if (!dest[c.slug]) dest[c.slug] = { panel: c.url, klien: c.infoUrl };
     // Wave 8: the coach pages and the coach search live here. Each active coach's public page is xnkcoach.id/<slug>/
     // (the hub's info page, same look; data from that coach's own backend), and the landing's coach cards, city pages,
     // sitemap and llms.txt point at it. Booking buttons open the coach's portal: the new app for moved coaches, the hub
     // for the rest.
     const klienOf = c => (dest[c.slug] && dest[c.slug].klien) || c.klienUrl || c.url || HUB_ORIGIN + '/' + c.slug + '/klien/';
-    const files = Object.assign(hubBuild.landingFiles(hub, { base: HUB_ORIGIN, origin: ORIGIN, dest, demo: DEMO, pages: true, extra: signupCards(opts.signups) }),
+    const files = Object.assign(hubBuild.landingFiles(hub, { base: HUB_ORIGIN, origin: ORIGIN, dest, demo: DEMO, pages: true, extra: signed }),
       hubBuild.coachPageFiles(hub, { origin: ORIGIN, klienOf }));
     for (const n of Object.keys(files)) {
       const top = n.split('/')[0];

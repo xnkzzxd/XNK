@@ -375,4 +375,67 @@ else {
     await sql`delete from props where tenant_id = 'budi'`;
     await sql`delete from hq_coaches where slug = 'budi'`;
   });
+
+  test('hq: Hapus coach for a sign-up coach (T-3173): blocked at once, undo until day 30, then data, files and HQ rows go', async () => {
+    const N = network(), props = seedProps();
+    let t = Date.UTC(2026, 11, 13, 3, 0);   // 10:00 WIB, 13 Dec
+    const got = { rebuilt: 0, purged: [], ro: [] };
+    const { hq, call, tok, mails } = await fresh(N, props, { now: () => t, rebuildApp: async () => { got.rebuilt++; },
+      purgeFiles: async (s) => { got.purged.push(s); return 3; } });
+    await applySql(sql, fs.readFileSync(path.join(__dirname, '..', 'adapters', 'schema.sql'), 'utf8'));
+    const { pgDb } = require('../adapters/signup.js');
+    const ENG = 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/xnk-engine/budi';
+    for (const tb of ['props', 'tenant_state', 'tenants', 'sheet_rows', 'sheet_meta']) await sql`delete from ${sql(tb)} where tenant_id = 'budi'`;
+    await sql`delete from hq_coaches where slug = 'budi'`;
+    await sql`insert into tenant_state (tenant_id) values ('budi')`;
+    await sql`insert into props (tenant_id, key, value) values ('budi', 'BRAND_NAME', 'Budi Fit')`;
+    await sql`insert into tenants (tenant_id, brand, email) values ('budi', 'Budi Fit', 'budi@contoh.id')`;
+    assert.equal(await pgDb(sql).registerHq({ slug: 'budi', exec: ENG, secret: SECRET(7), email: 'budi@contoh.id', trial: '2026-12-27' }), true);
+    N.coaches[ENG] = { fn: (q) => {
+      if (q.args[0] !== SECRET(7)) return { ok: false, error: 'Permintaan tidak valid.' };
+      if (q.fn === 'hubReadonly') { got.ro.push(q.args.slice(1)); return { ok: true, data: { on: !!q.args[1] } }; }
+      if (q.fn === 'hubPlan') return { ok: true, data: { plan: { clients: 1, coaches: 1 } } };
+      if (q.fn === 'hubStatus') return { ok: true, data: { triggers: ['runReminderTick'] } };
+      return { ok: false, code: 'unknown_fn' };
+    } };
+    const blocked = async () => (await sql`select blocked from tenants where tenant_id = 'budi'`)[0].blocked;
+    assert.match((await call('pusatLeave', tok, 'budi', 'bud')).error, /Ketik "budi"/);
+    const r = await call('pusatLeave', tok, 'budi', 'budi');
+    assert.equal(r.ok, true, r.error);
+    assert.equal(r.data.kind, 'hapus');
+    assert.equal(r.data.deleteOn, '2027-01-12');
+    assert.equal(r.data.hub, 'ok');
+    assert.equal(await blocked(), true);
+    assert.equal(got.rebuilt, 1);
+    assert.deepEqual(got.ro.at(-1).slice(0, 1), [true], 'read-only for good');
+    assert.ok(!N.helper.some(h => h[0] === 'leave' && h[1] === 'budi'), 'no Google helper backup: the nightly copy covers it');
+    let budi = (await call('pusatOverview', tok)).data.coaches.filter(c => c.slug === 'budi')[0];
+    assert.equal(budi.out.kind, 'hapus');
+    assert.equal(budi.out.canUndo, true);
+    assert.match((await call('pusatAction', tok, 'leave-done', 'budi')).error, /dihapus otomatis pada 2027-01-12/);
+    // Undo: unblocked, back in the lists.
+    const u = await call('pusatAction', tok, 'leave-undo', 'budi');
+    assert.equal(u.ok, true, u.error);
+    assert.equal(await blocked(), false);
+    assert.equal(got.rebuilt, 2);
+    assert.equal(u.data.coaches.filter(c => c.slug === 'budi')[0].out, null);
+    // Again, then the daily check warns 3 days before and deletes on day 30.
+    assert.equal((await call('pusatLeave', tok, 'budi', 'budi')).ok, true);
+    t = Date.UTC(2027, 0, 9, 0, 0);   // 07:00 WIB, 9 Jan (3 days left)
+    await hq.tick();
+    assert.ok(mails.some(m => /perlu dicek/.test(m.subject) && /budi: .*Data coach dihapus permanen pada 2027-01-12/.test(m.text)));
+    assert.equal(got.purged.length, 0);
+    t = Date.UTC(2027, 0, 12, 0, 0);  // 07:00 WIB, 12 Jan
+    await hq.tick();
+    assert.deepEqual(got.purged, ['budi']);
+    for (const tb of ['props', 'tenant_state', 'tenants']) assert.equal((await sql`select count(*)::int n from ${sql(tb)} where tenant_id = 'budi'`)[0].n, 0, tb);
+    assert.equal((await sql`select count(*)::int n from hq_coaches where slug = 'budi'`)[0].n, 0);
+    assert.equal((await sql`select count(*)::int n from hq_subs where slug = 'budi'`)[0].n, 0);
+    assert.ok(mails.some(m => /budi: .*Data coach dihapus permanen hari ini \(3 berkas\)/.test(m.text)));
+    assert.equal(got.rebuilt, 4);
+    const tok2 = (await call('pusatLogin', 'pin-rahasia-1')).data.token;   // a month later: new session
+    const last = await call('pusatOverview', tok2);
+    assert.equal(last.ok, true, last.error);
+    assert.ok(!last.data.coaches.some(c => c.slug === 'budi'));
+  });
 }

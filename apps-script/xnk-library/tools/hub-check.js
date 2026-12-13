@@ -68,6 +68,7 @@ const PUSAT = 'https://script.google.com/macros/s/AKfycbPUSATHUBCHECK00000000000
 const PUSAT_CALLS = [];
 // T-2262: 30 hari riwayat palsu untuk grafik (angka saja).
 const HIST_A = Array.from({ length: 30 }, (_, i) => [new Date(Date.now() + 7 * 3600e3 - (29 - i) * 86400e3).toISOString().slice(0, 10), 6 + Math.round(i / 4), 15 + Math.round(i / 5), 8 + (i % 5) + Math.round(i / 6), 5 + (i % 4), 3, 9000 + i * 200, 12, 1]);
+let PUSAT_SIGNUP = null;   // T-3173: coach dari pendaftaran (Hapus coach), { out }
 let PUSAT_PAYQ = null;   // T-3176: bukti bayar paket dari panel coach (hanya XNK HQ baru mengirim payReqs)
 let PUSAT_OUT = null;   // T-2252: keadaan coach keluar claudia di XNK HQ palsu
 // T-2251 / T-2264: langganan palsu claudia (bawaan gratis), bentuk sama dengan subView_ di Pusat.gs.
@@ -100,6 +101,11 @@ function fakePusat(req) {
   if (req.fn === 'pusatSetPlace') { PUSAT_CALLS.place = req.args.slice(1); return { ok: true, data: { slug: req.args[1], place: req.args[2] ? { name: req.args[2], city: req.args[3] } : null, hub: 'ok' } }; }
   if (req.fn === 'pusatRename') { PUSAT_CALLS.rename = req.args.slice(1); return { ok: true, data: { slug: req.args[2], from: req.args[1], site: 'ok', folder: 'ok', hub: 'ok' } }; }
   if (req.fn === 'pusatAction' && req.args[1] === 'setup') return { ok: true, data: { ticket: 'setup.1.sig' } };
+  if (req.fn === 'pusatLeave' && PUSAT_SIGNUP && req.args[1] === 'budi') {
+    PUSAT_CALLS.drop = req.args.slice(1);
+    PUSAT_SIGNUP.out = { at: new Date().toISOString(), day: '2026-12-13', deleteOn: '2027-01-12', daysLeft: 30, done: '', hub: 'ok', hubInactive: false, canUndo: true, kind: 'hapus', final: {} };
+    return { ok: true, data: { slug: 'budi', day: '2026-12-13', deleteOn: '2027-01-12', dirUrl: '', readonly: 'ok', push: 'ok', backup: 'ok', hub: 'ok', kind: 'hapus' } };
+  }
   if (req.fn === 'pusatLeave') {
     PUSAT_CALLS.leave = req.args.slice(1);
     PUSAT_OUT = { at: new Date().toISOString(), day: '2026-11-19', deleteOn: '2026-12-19', daysLeft: 30, done: '', hub: 'ok', hubInactive: false, canUndo: true,
@@ -130,6 +136,7 @@ function fakePusat(req) {
     if (d.kind === 'setup') PUSAT_SUB.setup.paidAt = d.date;
   }
   else if (req.fn === 'pusatAction' && /^sub-/.test(req.args[1])) { PUSAT_CALLS.subAct = req.args[1]; if (req.args[1] === 'sub-ro-on') Object.assign(PUSAT_SUB, { ro: 'on', readonly: true }); }
+  else if (req.fn === 'pusatAction' && req.args[1] === 'leave-undo' && req.args[2] === 'budi' && PUSAT_SIGNUP) { PUSAT_CALLS.undo = 'budi'; PUSAT_SIGNUP.out = null; }
   else if (req.fn === 'pusatAction' && req.args[1] === 'leave-undo') { PUSAT_CALLS.undo = req.args[2]; PUSAT_OUT = null; }
   else if (req.fn === 'pusatAction') { if (req.args[1] === 'backup') PUSAT_CALLS.backup = true; return { ok: true, data: { started: req.args[1], slug: req.args[2] } }; }
   const st = (ok, problems) => ({ at: new Date().toISOString(), ok, problems, data: { lib: { commit: 'c'.repeat(40) }, api: 1, triggers: { runReminderTick: 1 }, reminders: { enabled: true, lastTickAt: new Date().toISOString() }, clients: { total: 21, active30d: 13 }, sessions: { done7d: 17, next7d: 9 }, quota: { date: '2026-11-19', mail: 12, fetch: 15200, triggerMin: 20, mailRemaining: 84 }, quotaDays: [{ date: '2026-11-18', mail: 31, fetch: 18400, triggerMin: 0.05 }], readonly: !!PUSAT_SUB.readonly, left: !!PUSAT_OUT } });
@@ -138,7 +145,10 @@ function fakePusat(req) {
     places: { claudia: { name: 'Gold Gym Kemang', city: 'Jakarta Selatan' }, 'claudia-2': null }, coaches: [
     { slug: 'claudia', exec: EXEC_A, hist: HIST_A, registeredAt: new Date().toISOString(), panel: 'https://xnk.web.id/claudia/', klien: 'https://xnk.web.id/claudia/klien/', status: st(true, []),
       backup: { at: '2026-11-15T03:00:00.000Z', okAt: '2026-11-15T03:00:00.000Z', fileUrl: 'https://docs.google.com/spreadsheets/d/BACKUPHUBCHECK/edit', rows: 321, error: '', fails: 0, queued: !!PUSAT_CALLS.backup, running: false }, push: PUSAT_OUT ? { on: false, active: false, subs: 0, at: '', error: '' } : { on: true, active: true, subs: 3, at: new Date().toISOString(), error: '' }, sub: Object.assign({}, PUSAT_SUB), plan: PUSAT_OUT ? null : JSON.parse(JSON.stringify(PUSAT_PLAN)), out: PUSAT_OUT },
-  ] }) };
+  ].concat(PUSAT_SIGNUP ? [{ slug: 'budi', source: 'signup', exec: 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/xnk-engine/budi', hist: [], registeredAt: new Date().toISOString(),
+      panel: 'https://app.xnkcoach.id/budi/', klien: 'https://app.xnkcoach.id/budi/klien/', status: st(true, []), backup: { okAt: new Date().toISOString(), fails: 0 },
+      push: { on: false, active: false, subs: 0 }, sub: Object.assign({}, PUSAT_SUB, { tier: 'free', tierName: 'Free', plan: 'gratis', state: 'gratis', pay: [] }),
+      plan: PUSAT_SIGNUP.out ? null : JSON.parse(JSON.stringify(PUSAT_PLAN)), out: PUSAT_SIGNUP.out }] : []) }) };
 }
 // Struk palsu 1×1 abu (bukti bayar).
 const RECEIPT_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN89+7dfwAJcwPMYBHVrAAAAABJRU5ErkJggg==';
@@ -577,6 +587,36 @@ async function makeLogos(browser) {
       await waitDm('Rekening disimpan');
       check(PUSAT_CALLS.payInfo && PUSAT_CALLS.payInfo.account === '999 888', 'Rekening untuk coach: disimpan lewat pusatPayInfoSave');
       PUSAT_PAYQ = null;
+      // T-3173: coach dari pendaftaran: menu hanya Hapus coach…, kotak hapus otomatis hari ke-30, Aktifkan lagi.
+      PUSAT_SIGNUP = { out: null };
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.reload();
+      await page.waitForSelector('#nav-coach');
+      await page.click('#nav-coach');
+      await page.waitForSelector('#list .ccard[data-sel="budi"]', { timeout: 5000 }).catch(() => {});
+      await page.click('#list .ccard[data-sel="budi"]');
+      await page.click('#insp [data-menu="coach"]');
+      const acts = await page.$$eval('#menu [data-act]', bs => bs.map(b => b.dataset.act));
+      check(acts.includes('leave') && !acts.includes('ganti-slug') && !acts.includes('perbarui') && (await txt('#menu [data-act="leave"]')).includes('Hapus coach'), 'Coach pendaftaran: menu Hapus coach…, tanpa Ganti slug / Perbarui (' + acts.join(',') + ')');
+      await page.click('#menu [data-act="leave"]');
+      check((await txt('#insp')).includes('Data dihapus permanen 30 hari lagi'), 'Hapus coach: penjelasan singkat sebelum konfirmasi');
+      await shot('hq-1440-hapus-coach-form');
+      await page.fill('#lv-budi', 'budi');
+      await clearDm();
+      await page.click('#lv-go');
+      await waitDm('diblokir');
+      const inspDrop = await txt('#insp');
+      check(JSON.stringify(PUSAT_CALLS.drop) === '["budi","budi"]' && inspDrop.includes('Data dihapus permanen') && inspDrop.includes('Diblokir') && !inspDrop.includes('akun Google'), 'Hapus coach → pusatLeave, kotak hapus otomatis');
+      await shot('hq-1440-hapus-coach');
+      await page.click('#insp [data-menu="coach"]');
+      const acts2 = await page.$$eval('#menu [data-act]', bs => bs.map(b => b.dataset.act));
+      check(acts2.includes('leave-undo') && !acts2.includes('leave-done'), 'Coach dihapus: menu hanya Aktifkan lagi');
+      await page.keyboard.press('Escape');
+      await clearDm();
+      await page.click('#insp [data-act="leave-undo"]');
+      await dlgOk(); await waitDm('aktif lagi');
+      check(PUSAT_CALLS.undo === 'budi' && !(await page.$('#insp .outbox')), 'Hapus coach: Aktifkan lagi → leave-undo');
+      PUSAT_SIGNUP = null;
       await page.click('#nav-sistem');
       await page.click('#page-sistem [data-act="keluar"]');
       check(await page.isVisible('#pin') && (await page.textContent('#list')) === '', 'keluar: data dihapus dari layar');
