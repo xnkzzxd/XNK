@@ -92,4 +92,3 @@
 .px-list .px-row:last-child { border-bottom: 0; }
 .px-quiet { width: auto; min-height: 40px; font-size: 16px; padding: 6px 10px; }
 .px-test { align-self: flex-start; min-height: 44px; }
-</style>

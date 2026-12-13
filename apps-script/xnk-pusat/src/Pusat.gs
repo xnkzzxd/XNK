@@ -1667,16 +1667,16 @@ function outDaily_() {
 // tenggang = Free (state 'turun', D93) sampai bayar. Isi paket di sini SAMA dengan PLAN_TIERS di
 // pt-scheduler/src/Plan.gs (tests/pusat.test.js membandingkan).
 var PUSAT_PLAN_FEATURES = ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto',
-  'telegramFull', 'templates', 'classes', 'coachShare', 'multiCoach'];
-var PUSAT_PLAN_LABELS = { finance: 'Keuangan', nutrition: 'Gizi', care: 'Asesmen & catatan sesi', photos: 'Foto progres', report: 'Laporan PDF',
+  'telegramFull', 'templates', 'classes', 'coachShare', 'multiCoach', 'financeBasic'];
+var PUSAT_PLAN_LABELS = { finance: 'Keuangan lengkap', financeBasic: 'Keuangan dasar', nutrition: 'Gizi', care: 'Asesmen & catatan sesi', photos: 'Foto progres', report: 'Laporan PDF',
   share: 'Kartu bagikan', content: 'Info & tips', programAuto: 'Program otomatis', telegramFull: 'Semua pengingat WA', templates: 'Template program',
   classes: 'Kelas grup', coachShare: 'Bagi hasil coach', multiCoach: 'Banyak coach' };
 var PUSAT_PLAN_TIER = {
-  free: { clients: 3, coaches: 1, features: [], mail: false },
-  starter: { clients: 10, coaches: 1, features: [] },
-  pro30: { clients: 30, coaches: 1, features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates'] },
-  pro: { clients: 0, coaches: 1, features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates'] },
-  studio: { clients: 0, coaches: 5, features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates', 'classes', 'coachShare', 'multiCoach'] },
+  free: { clients: 3, coaches: 1, features: ['financeBasic'], mail: false },
+  starter: { clients: 10, coaches: 1, features: ['financeBasic'] },
+  pro30: { clients: 30, coaches: 1, features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates', 'financeBasic'] },
+  pro: { clients: 0, coaches: 1, features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates', 'financeBasic'] },
+  studio: { clients: 0, coaches: 5, features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates', 'classes', 'coachShare', 'multiCoach', 'financeBasic'] },
 };
 var PUSAT_PLAN_WARN_DAYS = 30;
 // Padanan untuk Library coach yang belum mengenal paket baru (Free tanpa email tetap mengirim email di Library lama).
@@ -1735,7 +1735,7 @@ function planView_(slug, s) {
   var p = planState_(slug), want = planWant_(slug, s), base = PUSAT_PLAN_TIER[want.tier];
   var st = json_('ST_' + slug, null), live = st && st.plan ? st.plan : null;
   var on = !base ? PUSAT_PLAN_FEATURES.slice() : PUSAT_PLAN_FEATURES.filter(function (f) {
-    var b = (want.features || base.features).indexOf(f) !== -1;
+    var b = (want.features || base.features).indexOf(f) !== -1 || (f === 'financeBasic' && !!want.features);   // sama dengan _planOn_
     if ((want.add || []).indexOf(f) !== -1) b = true;
     if ((want.off || []).indexOf(f) !== -1) b = false;
     return b;

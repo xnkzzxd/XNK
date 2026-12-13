@@ -292,3 +292,59 @@ test('every public finance writer moves the finance version (device copies and t
   const missing = writers.filter(n => !/_finLocked_\(|_finArchive_\(|_finMigrate_\(|_bustFin_\(/.test(fns[n]));
   assert.deepEqual(missing, []);
 });
+
+// ── Keuangan Gelombang 1 (2026-12-13): jatuh tempo, info bayar coach, QRIS ──
+const addDays = (d, n) => new Date(new Date(d + 'T00:00:00Z').getTime() + n * 86400000).toISOString().slice(0, 10);
+
+test('jatuh tempo: tagihan baru = tanggal + 3 hari (bawaan), bisa diubah per tagihan dan lewat pengaturan; telat dihitung dari jatuh tempo', () => {
+  const env = seededEnv();
+  const t = on(env);
+  addClient(env, t);
+  let b = env.call('getBills', t, { status: 'open' })[0];
+  assert.equal(b.due, addDays(b.date, 3));
+  assert.equal(b.dueSet, true);
+  assert.equal(b.lateDays, 0);
+  const row = env.sheet('Tagihan').rows[0];
+  assert.equal(row[row.length - 1], 'Jatuh Tempo', 'kolom ditambah di ujung');
+  assert.throws(() => env.call('saveBillAdjust', t, b.id, { jatuhTempo: addDays(b.date, -1) }), /sebelum tanggal tagihan/);
+  assert.throws(() => env.call('saveBillAdjust', t, b.id, { jatuhTempo: 'besok' }), /Tanggal tidak valid/);
+  env.call('saveBillAdjust', t, b.id, { jatuhTempo: b.date });
+  b = env.call('getBills', t, { status: 'open' })[0];
+  assert.equal(b.due, b.date);
+  // Tagihan lama tanpa kolom: jatuh tempo dari pengaturan (hari), telat = hari lewat jatuh tempo.
+  env.call('saveBillAdjust', t, b.id, { jatuhTempo: '' });
+  const sh = env.sheet('Tagihan'), r = sh.rows.findIndex(x => x[0] === b.id), dc = sh.rows[0].indexOf('Tanggal');
+  sh.rows[r][dc] = addDays(today(), -10);
+  env.call('_bustFin_');
+  assert.throws(() => env.call('updateAppSettings', t, { finance: { dueDays: '99' } }), /0 sampai 60/);
+  env.call('updateAppSettings', t, { finance: { dueDays: '5' } });
+  b = env.call('getBills', t, { status: 'open' })[0];
+  assert.equal(b.dueSet, false);
+  assert.equal(b.due, addDays(today(), -5));
+  assert.equal(b.lateDays, 5);
+  assert.equal(env.call('getAppSettings', t).finance.dueDays, 5);
+});
+
+test('info bayar coach: bank, nomor, atas nama divalidasi; QRIS privat (tanpa link), ganti = file lama dibuang', () => {
+  const env = seededEnv();
+  const t = on(env);
+  assert.deepEqual(plain(env.call('getAppSettings', t).finance.pay), { bank: '', number: '', name: '', qris: false });
+  assert.throws(() => env.call('updateAppSettings', t, { finance: { payNumber: 'abc' } }), /hanya angka/);
+  env.call('updateAppSettings', t, { finance: { payBank: 'BCA', payNumber: '123 456 7890', payName: 'Coach Demo' } });
+  assert.deepEqual(plain(env.call('getAppSettings', t).finance.pay), { bank: 'BCA', number: '123 456 7890', name: 'Coach Demo', qris: false });
+  assert.equal(env.call('getFinancePage', t, 1, 2026).payReady, true);
+  assert.throws(() => env.call('uploadPayQris', t, 'AAAA', 'text/plain'), /JPG/);
+  assert.equal(env.call('getPayQris', t).dataUrl, '');
+  const r = env.call('uploadPayQris', t, Buffer.from('q1').toString('base64'), 'image/png');
+  assert.equal(r.pay.qris, true);
+  const first = env.props.FIN_PAY_QRIS;
+  assert.match(env.call('getPayQris', t).dataUrl, /^data:/);
+  env.call('uploadPayQris', t, Buffer.from('q2').toString('base64'), 'image/jpeg');
+  assert.notEqual(env.props.FIN_PAY_QRIS, first);
+  assert.equal(env.call('deletePayQris', t).pay.qris, false);
+  assert.equal(env.props.FIN_PAY_QRIS, undefined);
+  assert.throws(() => env.call('getPayQris', 'bukan-token'), /./);
+  // Kosong = hapus properti (kembali kosong).
+  env.call('updateAppSettings', t, { finance: { payBank: '', payNumber: '', payName: '' } });
+  assert.equal(env.call('getFinancePage', t, 1, 2026).payReady, false);
+});

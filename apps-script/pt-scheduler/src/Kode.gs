@@ -2709,7 +2709,7 @@ function getAdminMore(token, month, year, fresh) {
       finance: finance,
       shareEnabled: _shareEnabled_(),
       posterEnabled: _posterEnabled_(),   // Fase AG
-      revenue: part('revenue', function () { return finOn ? { fin: true, o: _financeSummary_(m, y) } : _revenueSummary_(m, y); }),
+      revenue: part('revenue', function () { return finOn ? { fin: true, o: _finBasicSummary_(_financeSummary_(m, y)) } : _revenueSummary_(m, y); }),
       packageTrend: part('packageTrend', function () { return _packageTrendStats_(m, y); }),
       hub: part('hub', function () { return _coachHub_(new Date(), tr); }),
       signals: part('signals', function () { return _clientSignals_(new Date()); }),

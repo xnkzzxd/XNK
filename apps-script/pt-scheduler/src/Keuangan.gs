@@ -6,16 +6,18 @@
 // masuk ke respons publik, cache admin, atau Telegram selain nama depan + paket + sisa tagihan.
 
 const FIN_TABLES = {
-  Tagihan: ['ID Tagihan', 'Transaksi ID', 'Member ID', 'Nama Klien', 'Paket ID', 'Nama Paket', 'Coach ID', 'Tanggal', 'Total', 'Diskon', 'Status', 'Catatan', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh'],
+  Tagihan: ['ID Tagihan', 'Transaksi ID', 'Member ID', 'Nama Klien', 'Paket ID', 'Nama Paket', 'Coach ID', 'Tanggal', 'Total', 'Diskon', 'Status', 'Catatan', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh', 'Jatuh Tempo'],
   Pembayaran: ['ID Bayar', 'ID Tagihan', 'Member ID', 'Tanggal', 'Jumlah', 'Metode', 'Kategori', 'Bukti File ID', 'Catatan', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh', 'Coach ID'],
   Pengeluaran: ['ID Keluar', 'Tanggal', 'Kategori', 'Jumlah', 'Metode', 'Bukti File ID', 'Catatan', 'Coach ID', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh'],
   KategoriKeuangan: ['ID', 'Tipe', 'Nama', 'Urutan', 'Aktif']
 };
-const FIN_DATE_COLS = { Tagihan: 'H:H', Pembayaran: 'D:D', Pengeluaran: 'B:B' };
+const FIN_DATE_COLS = { Tagihan: ['H:H', 'Q:Q'], Pembayaran: 'D:D', Pengeluaran: 'B:B' };   // Q = Jatuh Tempo (Keuangan Gelombang 1)
 const FIN_DEFAULT_METHODS = ['Tunai', 'Transfer bank', 'QRIS / e-wallet'];
 const FIN_DEFAULT_CATS = [['masuk', 'Paket'], ['masuk', 'Sesi satuan'], ['masuk', 'Lainnya'], ['keluar', 'Sewa tempat'], ['keluar', 'Alat'], ['keluar', 'Iklan'], ['keluar', 'Transport'], ['keluar', 'Lainnya']];
 const FIN_DEFAULT_SHARE_PERCENT = 65;
 const FIN_MAX_AMOUNT = 1000000000;
+const FIN_DUE_DAYS_DEFAULT = 3;   // jatuh tempo bawaan = tanggal tagihan + 3 hari (FIN_DUE_DAYS, Pengaturan → Keuangan)
+const FIN_DUE_DAYS_MAX = 60;
 
 // ── Pengaturan ──────────────────────────────────────────────────────────────
 
@@ -34,9 +36,41 @@ function _finSettingsRead_() {
     enabled: _finOn_(),
     portalVisible: props.getProperty('FIN_PORTAL_VISIBLE') === 'true',
     methods: _finMethods_(),
-    defaults: { methods: FIN_DEFAULT_METHODS.slice() }
+    dueDays: _finDueDays_(),
+    pay: _finPayRead_(),
+    defaults: { methods: FIN_DEFAULT_METHODS.slice(), dueDays: FIN_DUE_DAYS_DEFAULT }
   };
 }
+
+function _finDueDays_() {
+  const v = parseInt(PropertiesService.getScriptProperties().getProperty('FIN_DUE_DAYS'), 10);
+  return isFinite(v) && v >= 0 && v <= FIN_DUE_DAYS_MAX ? v : FIN_DUE_DAYS_DEFAULT;
+}
+
+/** yyyy-MM-dd + n hari (tanggal kalender, tanpa zona). */
+function _finAddDays_(d, n) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d || ''))) return '';
+  return new Date(new Date(d + 'T00:00:00Z').getTime() + n * 86400000).toISOString().slice(0, 10);
+}
+
+/** Jatuh tempo tagihan: kolom Jatuh Tempo, atau (tagihan lama) tanggal + hari bawaan. */
+function _finDueOf_(b) {
+  const d = _finDate_(b['Jatuh Tempo']);
+  return d || _finAddDays_(b.Tanggal, _finDueDays_());
+}
+
+// Info bayar coach (Keuangan Gelombang 1): bank, nomor rekening, atas nama, QRIS (file Drive privat FIN_PAY_QRIS).
+// Gelombang 3 menampilkannya hanya kepada klien coach ini yang sudah masuk; sekarang hanya di Pengaturan.
+function _finPayRead_() {
+  const props = PropertiesService.getScriptProperties();
+  return {
+    bank: String(props.getProperty('FIN_PAY_BANK') || ''),
+    number: String(props.getProperty('FIN_PAY_NO') || ''),
+    name: String(props.getProperty('FIN_PAY_NAME') || ''),
+    qris: !!props.getProperty('FIN_PAY_QRIS')
+  };
+}
+function _finPayReady_() { const p = _finPayRead_(); return !!(p.qris || (p.bank && p.number)); }
 
 /** Validasi dulu, tulis belakangan. Mengembalikan peta properti (atau null kalau tidak ada perubahan). */
 function _finValidate_(f) {
@@ -55,6 +89,19 @@ function _finValidate_(f) {
     });
     map.FIN_METHODS = list.join(',');   // kosong = hapus properti, kembali ke bawaan
   }
+  if (Object.prototype.hasOwnProperty.call(f, 'dueDays')) {
+    const raw = String(f.dueDays == null ? '' : f.dueDays).trim();
+    const n = Number(raw);
+    if (raw !== '' && (!/^\d+$/.test(raw) || n > FIN_DUE_DAYS_MAX)) throw new Error('Jatuh tempo harus 0 sampai ' + FIN_DUE_DAYS_MAX + ' hari.');
+    map.FIN_DUE_DAYS = raw === '' ? '' : String(n);
+  }
+  if (Object.prototype.hasOwnProperty.call(f, 'payBank')) map.FIN_PAY_BANK = _finText_(f.payBank, 40, 'Nama bank');
+  if (Object.prototype.hasOwnProperty.call(f, 'payNumber')) {
+    const no = String(f.payNumber == null ? '' : f.payNumber).trim();
+    if (no && !/^[0-9][0-9 .-]{3,29}$/.test(no)) throw new Error('Nomor rekening hanya angka, 4–30 karakter.');
+    map.FIN_PAY_NO = no;
+  }
+  if (Object.prototype.hasOwnProperty.call(f, 'payName')) map.FIN_PAY_NAME = _finText_(f.payName, 60, 'Atas nama');
   return map;
 }
 
@@ -77,19 +124,23 @@ function _finSheet_(name, create) {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
   if (sh || !create) return sh;
   const sheet = getOrCreateSheet_(name, FIN_TABLES[name]);
-  if (FIN_DATE_COLS[name]) sheet.getRange(FIN_DATE_COLS[name]).setNumberFormat('@');
+  _finTextCols_(sheet, name);
   return sheet;
+}
+
+function _finTextCols_(sheet, name) {
+  [].concat(FIN_DATE_COLS[name] || []).forEach(function(a1) { sheet.getRange(a1).setNumberFormat('@'); });
 }
 
 // Cek skema penuh (4 tabel, header, format tanggal, kategori bawaan) paling sering 6 jam sekali, bukan di setiap simpan
 // (2026-11: ±12 panggilan Sheets di bawah kunci membuat "Lunasi" lambat). Naikkan angka kuncinya bila FIN_TABLES berubah.
-const FIN_ENSURE_KEY = 'fin:ensured:2';   // 2: Pembayaran + Coach ID (Fase AE)
+const FIN_ENSURE_KEY = 'fin:ensured:3';   // 2: Pembayaran + Coach ID (Fase AE); 3: Tagihan + Jatuh Tempo
 function _finEnsure_() {
   const cache = CacheService.getScriptCache();
   try { if (cache.get(FIN_ENSURE_KEY)) return; } catch (e) {}
   Object.keys(FIN_TABLES).forEach(function(n) {
     const sheet = _finSheet_(n, true);
-    if (FIN_DATE_COLS[n]) sheet.getRange(FIN_DATE_COLS[n]).setNumberFormat('@');
+    _finTextCols_(sheet, n);
     const header = sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getValues()[0];
     FIN_TABLES[n].forEach(function(h) {
       if (header.indexOf(h) === -1) { sheet.getRange(1, sheet.getLastColumn() + 1).setValue(h); header.push(h); }
@@ -147,6 +198,7 @@ function _finReadRaw_(name) {
     const o = { _row: i + 1 };
     header.forEach(function(h, c) { o[h] = values[i][c] === undefined ? '' : values[i][c]; });
     if (o.Tanggal !== undefined) o.Tanggal = _finDate_(o.Tanggal);
+    if (o['Jatuh Tempo'] !== undefined) o['Jatuh Tempo'] = _finDate_(o['Jatuh Tempo']);
     out.push(o);
   }
   return out;
@@ -244,7 +296,8 @@ function _finBillFromTransaction_(trx) {
     _finAppend_('Tagihan', {
       'ID Tagihan': _finId_('TG'), 'Transaksi ID': trx.trxId, 'Member ID': trx.memberId, 'Nama Klien': m ? m.name : '',
       'Paket ID': trx.paketId || '', 'Nama Paket': trx.namaPaket || '', 'Coach ID': trx.coachId || '',
-      Tanggal: _finDate_(trx.dateStr), Total: trx.price === '' ? 0 : trx.price, Diskon: 0, Status: 'Belum bayar', Catatan: '',
+      Tanggal: _finDate_(trx.dateStr), 'Jatuh Tempo': _finAddDays_(_finDate_(trx.dateStr), _finDueDays_()),
+      Total: trx.price === '' ? 0 : trx.price, Diskon: 0, Status: 'Belum bayar', Catatan: '',
       'Dibuat Pada': _finNow_(), 'Diubah Pada': _finNow_()
     });
     _bustFin_();
@@ -299,12 +352,15 @@ function _finBillView_(b, payments, members) {
   const m = members[String(b['Member ID'])];
   const today = _todayWib_();
   const age = b.Tanggal ? Math.max(0, Math.round((new Date(today + 'T00:00:00Z') - new Date(b.Tanggal + 'T00:00:00Z')) / 86400000)) : 0;
+  const due = _finDueOf_(b);
+  const late = due && t.remaining > 0 ? Math.max(0, Math.round((new Date(today + 'T00:00:00Z') - new Date(due + 'T00:00:00Z')) / 86400000)) : 0;
   return {
     id: b['ID Tagihan'], trxId: b['Transaksi ID'], memberId: String(b['Member ID']),
     name: (m && m.name) || b['Nama Klien'] || '', phone: m ? m.phone : '',
     packageId: String(b['Paket ID'] || ''), packageName: b['Nama Paket'] || '', coachId: String(b['Coach ID'] || ''),
     date: b.Tanggal, total: Number(b.Total) || 0, discount: Number(b.Diskon) || 0, note: b.Catatan || '',
     net: t.net, paid: t.paid, remaining: t.remaining, status: t.status, lastPaid: t.lastPaid, ageDays: age,
+    due: due, dueSet: !!b['Jatuh Tempo'], lateDays: late,
     archived: !!b['Diarsipkan Pada']
   };
 }
@@ -363,6 +419,12 @@ function saveBillAdjust(token, billId, data) {
       upd.Diskon = d;
     }
     if (data.catatan !== undefined) upd.Catatan = _finText_(data.catatan, 300, 'Catatan');
+    if (data.jatuhTempo !== undefined) {   // kosong = kembali ke bawaan (tanggal + hari jatuh tempo)
+      const jt = String(data.jatuhTempo == null ? '' : data.jatuhTempo).trim();
+      upd['Jatuh Tempo'] = jt ? _finCheckDate_(jt) : '';
+      _finEnsure_();   // kolom Jatuh Tempo di sheet lama
+      if (jt && b.Tanggal && jt < b.Tanggal) throw new Error('Jatuh tempo tidak boleh sebelum tanggal tagihan.');
+    }
     if (data.total !== undefined) {
       const t = _finInt_(data.total);
       if (!isFinite(t) || t < 0 || t > FIN_MAX_AMOUNT) throw new Error('Total harus bilangan bulat, 0 atau lebih.');
@@ -664,6 +726,18 @@ function getFinanceOverview(token, month, year) {
   return _financeSummary_(a.m, a.y);
 }
 
+/** Keuangan lengkap (pengeluaran, laba, laporan) ada di paket ini? Produksi tanpa paket = selalu. */
+function _finFull_() { return typeof _planFeatureOn_ !== 'function' || _planFeatureOn_('finance'); }
+
+/** Keuangan dasar (Free / Starter): ringkasan tanpa pengeluaran, laba dan bagi hasil. */
+function _finBasicSummary_(o) {
+  if (!o || _finFull_()) return o;
+  o.keluar = 0; o.laba = o.masuk; o.coachShare = []; o.totalShare = 0;
+  (o.series || []).forEach(function(x) { x.keluar = 0; });
+  o.basic = true;
+  return o;
+}
+
 // ── Halaman Keuangan: satu panggilan (2026-11, keluhan "lama load") ─────────
 // Semua yang dipakai halaman Keuangan panel coach dalam satu jawaban: ringkasan bulan itu, tagihan (semua yang belum lunas
 // + 12 bulan terakhir dari bulan yang dipilih + semua arsip), pembayaran tagihan-tagihan itu (detail tagihan terbuka tanpa
@@ -678,7 +752,7 @@ function getFinancePage(token, month, year, fresh) {
   const a = _finMonthArgs_(month, year);
   const ver = _finVer_();   // dibaca SEBELUM sheet
   const wib = _wibParts_(new Date());
-  const ckey = _payloadCacheOn_() ? 'fp:' + _scopeCoach_() + ':' + wib.date + ':' + wib.hour + ':' + ver + ':' + a.m + ':' + a.y : '';
+  const ckey = _payloadCacheOn_() ? 'fp:' + _scopeCoach_() + ':' + wib.date + ':' + wib.hour + ':' + ver + ':' + a.m + ':' + a.y + (_finFull_() ? '' : ':dasar') : '';   // paket coach berganti = kunci lain
   if (ckey && !fresh) {
     const hit = _payloadGet_(ckey);
     if (hit) { hit.at = Date.now(); return hit; }
@@ -711,11 +785,13 @@ function _financePage_(m, y) {
   const expenses = _finRead_('Pengeluaran').map(_finExpenseView_).filter(function(e) { return String(e.date).slice(0, 7) >= from; })
     .sort(function(p, q) { return p.date < q.date ? 1 : -1; });
   const cats = _finCatsView_();
+  const full = _finFull_();
   return {
     month: m, year: y, from: from,
-    overview: _financeSummary_(m, y),
-    bills: bills, payments: payments, expenses: expenses, cats: cats,
-    methods: _finMethods_(), portalVisible: PropertiesService.getScriptProperties().getProperty('FIN_PORTAL_VISIBLE') === 'true'
+    overview: _finBasicSummary_(_financeSummary_(m, y)),
+    bills: bills, payments: payments, expenses: full ? expenses : [], cats: full ? cats : cats.filter(function(c) { return c.type === 'masuk'; }),
+    methods: _finMethods_(), portalVisible: PropertiesService.getScriptProperties().getProperty('FIN_PORTAL_VISIBLE') === 'true',
+    full: full, dueDays: _finDueDays_(), payReady: _finPayReady_()
   };
 }
 
@@ -761,6 +837,41 @@ function getFinanceProof(token, kind, id) {
   const fileId = String(t.row['Bukti File ID'] || '');
   if (!fileId) throw new Error('Belum ada foto bukti.');
   return { id: String(id), dataUrl: _photoDataUrl_(fileId) };
+}
+
+// ── QRIS coach (Keuangan Gelombang 1): file Drive privat, dibaca lewat token ─────
+
+function uploadPayQris(token, base64Data, mimeType) {
+  requireAdmin_(token);
+  if (['image/jpeg', 'image/png', 'image/webp'].indexOf(String(mimeType)) === -1) throw new Error('Foto harus berupa JPG, PNG, atau WEBP.');
+  if (typeof base64Data !== 'string' || !base64Data || base64Data.length > 2800000) throw new Error('Ukuran foto maksimal 2 MB.');
+  return _finLocked_(function() {
+    const props = PropertiesService.getScriptProperties();
+    const ext = mimeType === 'image/png' ? 'png' : (mimeType === 'image/webp' ? 'webp' : 'jpg');
+    const file = _finProofFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(base64Data), mimeType, 'QRIS.' + ext));   // tanpa setSharing
+    const old = String(props.getProperty('FIN_PAY_QRIS') || '');
+    props.setProperty('FIN_PAY_QRIS', file.getId());
+    if (old) { try { DriveApp.getFileById(old).setTrashed(true); } catch (e) { /* sudah hilang */ } }
+    return { pay: _finPayRead_() };
+  });
+}
+
+function deletePayQris(token) {
+  requireAdmin_(token);
+  return _finLocked_(function() {
+    const props = PropertiesService.getScriptProperties();
+    const old = String(props.getProperty('FIN_PAY_QRIS') || '');
+    props.deleteProperty('FIN_PAY_QRIS');
+    if (old) { try { DriveApp.getFileById(old).setTrashed(true); } catch (e) { /* sudah hilang */ } }
+    return { pay: _finPayRead_() };
+  });
+}
+
+function getPayQris(token) {
+  requireAdmin_(token);
+  const id = String(PropertiesService.getScriptProperties().getProperty('FIN_PAY_QRIS') || '');
+  if (!id) return { dataUrl: '' };
+  try { return { dataUrl: _photoDataUrl_(id) }; } catch (e) { return { dataUrl: '' }; }
 }
 
 // ── Ekspor CSV ──────────────────────────────────────────────────────────────

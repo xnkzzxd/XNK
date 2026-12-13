@@ -3907,6 +3907,99 @@ button.quote-card > .li-sub { margin: 0; }
 .px-list .px-row:last-child { border-bottom: 0; }
 .px-quiet { width: auto; min-height: 40px; font-size: 16px; padding: 6px 10px; }
 .px-test { align-self: flex-start; min-height: 44px; }
+/* Keuangan ala macOS (Keuangan Gelombang 1, 2026-12-13, pilihan pemilik): kartu gelap khas di atas, bagian di sidebar
+   (desktop) atau daftar berkelompok (HP), filter = menu pilih (tanpa chip). Komponen baris sama dengan Pengaturan (.sn-group). */
+.fin-mac { gap: 16px; }
+.fin-hero { display: flex; flex-direction: column; gap: 14px; }
+.fin-hero .fin-tag { gap: 4px; }
+.fin-hero-val { font-size: clamp(2.25rem, 11vw, 3.25rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.02; white-space: nowrap; }
+.fin-hero-kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: 12px 14px; }
+.fin-hk .num { margin-top: 4px; font-size: var(--fs-md); font-weight: 700; white-space: nowrap; }
+.fin-hk.is-late .num { color: color-mix(in srgb, var(--danger) 55%, var(--on-ink)); }
+.fin-hero-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
+.fin-hero-btns .btn { min-height: 48px; }
+.fin-skel { display: inline-block; width: 5.5rem; height: 1.1em; vertical-align: middle; border-radius: 6px; opacity: 0.35; }
+.fin-skel.big { width: 11rem; height: 0.9em; }
+.fin-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.fin-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.fin-side .sn-txt small { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.fin-side .sn-txt small svg { width: 14px; height: 14px; }
+.fin-side .fin-locked .sn-ic { background: var(--surface-3); color: var(--fg-muted); }
+.fin-side .fin-locked b { color: var(--fg-muted); }
+.fin-pane { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.fin-pane-head { margin-bottom: 0; }
+.fin-pane-head .pane-title { flex: 1; min-width: 0; }
+.fin-month { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
+.fin-month b { font-size: var(--fs-md); font-weight: 600; min-width: 7.5em; text-align: center; white-space: nowrap; }
+.fin-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fin-tools .fin-search { flex: 1 1 12rem; }
+.fin-tools .fin-filter { flex: 0 1 12rem; min-height: 44px; }
+.fin-tools .fin-add { margin-left: auto; }
+.fin-tools-sum { font-weight: 700; font-size: var(--fs-lg); }
+.fin-rows { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; gap: 0; }
+.fin-rows > .list-item, .fin-rows > .fin-swipe { border-radius: 0; border: 0; border-top: 1px solid var(--border); box-shadow: none; background: var(--surface); }
+.fin-rows > .fin-swipe > .list-item { border-radius: 0; border: 0; box-shadow: none; background: var(--surface); }
+.fin-rows > :first-child, .fin-rows > .fin-group + * { border-top: 0; }
+.fin-rows > .fin-group { margin: 0; padding: 14px 14px 6px; background: var(--surface-2); border-top: 1px solid var(--border); }
+.fin-rows > .fin-group:first-child { border-top: 0; }
+.fin-sec > .group-label { margin-top: 4px; }
+.fin-late { color: var(--danger); font-weight: 600; }
+.fin-more { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 14px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--fg); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.fin-more span { flex: 1; }
+.fin-more svg { width: 18px; height: 18px; color: var(--fg-muted); }
+@media (hover: hover) { .fin-more:hover, .fin-rows .list-item:hover { background: color-mix(in srgb, var(--fg) 4%, var(--surface)); } }
+.fin-done { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 16px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: var(--fg-muted); font-weight: 600; }
+.fin-done svg { width: 18px; height: 18px; }
+.fin-bars-card { background: var(--surface); padding: 12px 14px 8px; }
+.fin-bars-card .bars { height: 7rem; }
+.fin-pay-row { min-height: 60px; }
+/* Pengaturan → Keuangan: info bayar + QRIS + metode (baris, bukan chip) */
+#settings-body .fin-set-pay .set-inline { grid-template-columns: minmax(7rem, auto) minmax(0, 1fr); }
+#settings-body .fin-set-pay .set-inline:last-child { grid-template-columns: minmax(0, 1fr) clamp(96px, 30%, 168px); }
+.fin-set-save { display: flex; justify-content: flex-end; }
+.fin-qris-row { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.fin-qris-img { width: 56px; height: 56px; flex: none; display: grid; place-items: center; border-radius: 10px; overflow: hidden; background: var(--surface-3); color: var(--fg-muted); }
+.fin-qris-img img { width: 100%; height: 100%; object-fit: cover; background: #fff; }
+.fin-qris-img .skeleton { width: 100%; height: 100%; }
+.fin-qris-t { flex: 1; min-width: 0; }
+.fin-methods { gap: 0; }
+.fin-method { min-height: 48px; border-bottom: 1px solid var(--border); }
+.fin-methods .pkg-benefit-add { margin-top: 10px; }
+/* HP: beranda = kartu + daftar bagian + Perlu ditagih; bagian lain = halaman kedua tanpa kartu */
+@media (max-width: 767.98px) {
+  .fin-nav-home { display: none !important; }
+  .fin-side .sn-group:has(> .fin-nav-home:only-child) { display: none; }
+  .fin-mac[data-open="1"] #fin-head, .fin-mac[data-open="1"] .fin-side { display: none; }
+  .fin-mac[data-open="0"] .fin-pane-head { display: none; }
+  .fin-tools .fin-filter { flex: 1 1 100%; }
+  .fin-tools .fin-search + .fin-filter { flex: 1 1 100%; }
+  .fin-month b { min-width: 0; }
+  .fin-pane-head { flex-wrap: wrap; row-gap: 4px; }
+  .fin-month { flex: 1 1 100%; justify-content: space-between; margin-left: 0; }
+  #view-finance:has(.fin-mac[data-open="1"]) > .page-head { margin-bottom: 12px; }   /* tanpa kartu gelap di halaman kedua */
+}
+.fin-back { display: none; }
+@media (max-width: 767.98px) { .fin-mac[data-open="1"] .fin-back { display: inline-grid; } }
+@media (min-width: 768px) {
+  .fin-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); grid-template-areas: "top top" "val btns" "kv btns"; column-gap: 32px; row-gap: 10px; align-items: end; }
+  .fin-hero > .row-between { grid-area: top; }
+  .fin-hero-val { grid-area: val; font-size: clamp(2.5rem, 4.4vw, 3.75rem); }
+  .fin-hk .num { font-size: var(--fs-lg); }
+  .fin-hero-kv { grid-area: kv; grid-template-columns: repeat(3, max-content); gap: 10px 40px; }
+  .fin-hero-btns { grid-area: btns; align-self: end; }
+  .fin-layout { grid-template-columns: 220px minmax(0, 1fr); gap: 28px; }
+  .fin-side { position: sticky; top: 16px; }
+  .fin-side .sn-txt small { display: none; }
+  .fin-side .fin-locked .sn-txt small { display: inline-flex; }
+  .fin-side .fin-locked .sn-ic { background: var(--surface-3); }
+  /* baris tagihan satu tingkat: nama / keterangan kiri, jumlah + Lunasi kanan */
+  .fin-rows .fin-bill { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "t a p" "s a p"; column-gap: 16px; row-gap: 2px; align-items: center; min-height: 64px; }
+  .fin-rows .fin-bill-top, .fin-rows .fin-bill-sub { display: contents; }
+  .fin-rows .fin-bill .li-title { grid-area: t; }
+  .fin-rows .fin-bill-top > :last-child { grid-area: a; }
+  .fin-rows .fin-bill-sub > .li-sub { grid-area: s; }
+  .fin-rows .fin-bill .fin-row-pay { grid-area: p; }
+}
 </style>
 <style>html,body{height:100%;margin:0}.layer{position:fixed;inset:0}#share-toast{position:fixed;left:16px;right:16px;bottom:24px;background:#111;color:#fff;padding:12px;border-radius:10px;display:none;z-index:99;text-align:center}</style>
 </head><body>
