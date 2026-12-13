@@ -13,7 +13,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `fetch` | `UrlFetchApp` is not available on the engine: each function that reaches it has its own verdict below. |
 | `library` | Hub coaches run the **Library build**, where `xnk-library/tools/build-lib.js` rewrites 57 places in `src` (their brand instead of "XNK", their own site address, no owner WhatsApp number or Form reviews, `LOCK_DEFAULT_ON = true`, "Didukung XNK"). T-3188: the engine runs that same build for a coach with prop `XNK_BUILD=lib` (`out/worker-lib.js`, loaded on that coach's first call), so a moved hub coach keeps every Library answer; CI runs the whole suite on it (`check-compat.js` with `XNK_ENGINE=1`). The page-side swaps come with their static build (T-3171). |
 
-**300 functions: 271 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
+**303 functions: 274 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
 
 | Function | Kind | Reaches | Verdict | Note |
 | --- | --- | --- | --- | --- |
@@ -262,7 +262,9 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `saveTaskTemplate` | admin |  | ok |  |
 | `saveWorkoutLog` | admin | telegram | ok | Alerts by email / push. |
 | `saveXnkTemplateSettings` | admin |  | ok |  |
+| `sendAdminTestPush` | admin | fetch | ok | Engine: the test row is queued and the engine sends it right after the answer (T-3122); _pushKick_ (GitHub dispatch) is only for Apps Script coaches. |
 | `sendDailyReminderEmail` | trigger | mail, telegram | ok | Email through Resend. Alerts by email / push. |
+| `sendMyTestPush` | member | fetch | ok | Engine: the test row is queued and the engine sends it right after the answer (T-3122); _pushKick_ (GitHub dispatch) is only for Apps Script coaches. |
 | `sendReminderTest` | admin | mail, telegram | ok | Email through Resend. Alerts by email / push. |
 | `sendTelegramTest` | admin | fetch | dropped | Telegram is dropped after the move (D13); on the engine it answers an error. The Pengaturan Telegram card should be hidden for moved coaches (follow-up in Wave 8). |
 | `sendWeeklyReportEmail` | trigger | mail, telegram | ok | Email through Resend. Alerts by email / push. |
@@ -284,6 +286,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `setMyMenuStyle` | member |  | ok |  |
 | `setMyProgramAuto` | member |  | ok |  |
 | `setMyPushPrefs` | member |  | ok |  |
+| `setNotifQuiet` | admin |  | ok |  |
 | `setPackageActive` | admin |  | ok |  |
 | `setReviewHidden` | admin | openById | ok | Form reviews from the copied sheet. |
 | `setSelfCoach` | admin |  | ok |  |

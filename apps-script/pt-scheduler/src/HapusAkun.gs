@@ -133,7 +133,7 @@ function _dataReqNeedOn_() {
 }
 
 function _dataReqNotify_(row, text) {
-  try { kirimNotifTelegram_(text, { memberId: String(row[0]).trim() }); } catch (e) { Logger.log('Notif permintaan data gagal: ' + e); }
+  try { kirimNotifTelegram_(text, { memberId: String(row[0]).trim(), type: 'data', url: _notifUrl_('dashboard') }); } catch (e) { Logger.log('Notif permintaan data gagal: ' + e); }
 }
 
 // ── Klien ──────────────────────────────────────────────────────────────────
@@ -344,7 +344,7 @@ function _hapusExecute_(memberId, rid, by) {
   _bumpMember_('*');
   _bustSlots_();
   _bustShared_();
-  try { kirimNotifTelegram_('🗑️ <b>AKUN KLIEN DIHAPUS</b>\n\nData dan foto klien sudah dihapus. Angka keuangan tetap ada tanpa nama.', { email: false }); } catch (e) { Logger.log('Notif hapus gagal: ' + e); }
+  try { kirimNotifTelegram_('🗑️ <b>AKUN KLIEN DIHAPUS</b>\n\nData dan foto klien sudah dihapus. Angka keuangan tetap ada tanpa nama.', { email: false, type: 'data' }); } catch (e) { Logger.log('Notif hapus gagal: ' + e); }
   return res;
 }
 
@@ -522,7 +522,7 @@ function runDataRequestJob_(ctx) {
           ' meminta hapus akun 28 hari lalu. Data akan dihapus otomatis dalam 2 hari bila coach belum mengonfirmasi.');
       } else {
         kirimNotifTelegram_('⏳ <b>Hapus akun ' + first + '</b> masih menunggu konfirmasi. Sisa ' +
-          (DATAREQ.deleteDays - Number(step.slice(1))) + ' hari. Dashboard → Permintaan data.', { memberId: r.memberId });
+          (DATAREQ.deleteDays - Number(step.slice(1))) + ' hari. Dashboard → Permintaan data.', { memberId: r.memberId, type: 'data', url: _notifUrl_('dashboard') });
       }
       _dataReqSet_(r.id, { reminded: _dataReqMarks_(r.reminded, step) });
     } catch (e) { ok = false; Logger.log('Permintaan data ' + r.id + ' gagal: ' + e); }
