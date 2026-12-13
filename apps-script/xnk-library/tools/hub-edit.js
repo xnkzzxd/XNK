@@ -9,12 +9,15 @@
 //   (T-2243: slug lama jadi alamat pengalih, awalan penyimpanan dan secret clasp tetap; lihat docs/library/Hub.md)
 //   node apps-script/xnk-library/tools/hub-edit.js <hub.json> nonaktif|aktifkan <slug>
 //   (T-2252: coach keluar = "inactive": true, situsnya jadi halaman "tidak aktif lagi"; aktifkan = dihapus lagi)
+//   node apps-script/xnk-library/tools/hub-edit.js <hub.json> pindah <slug> <alamat panel baru> <alamat mesin baru>
+//   node apps-script/xnk-library/tools/hub-edit.js <hub.json> batal-pindah <slug>
+//   (Fase V T-3140: "moved" = xnk.web.id/<slug>/ jadi pengalih ke app.xnkcoach.id/<slug>/ dengan login ikut; batal = kembali)
 // Dipakai workflow "Hub XNK" (form Actions) supaya pemilik tidak mengedit JSON dengan tangan.
 const fs = require('fs');
 const hub = require('./build-hub');
 
 // T-2243: isian yang melekat pada coach (bukan pada link /exec-nya).
-const IDENTITY = ['aliases', 'storageSlug', 'secret', 'inactive'];
+const IDENTITY = ['aliases', 'storageSlug', 'secret', 'inactive', 'moved'];
 /** Nama secret clasp bawaan untuk slug itu (sama dengan coach-ops.js / coach.yml). */
 function coachSecret(slug) { return 'CLASP_' + String(slug).toUpperCase().replace(/-/g, '_'); }
 
@@ -94,8 +97,22 @@ function edit(cfg, aksi, a, opts) {
       delete c.inactive;
       message = `Coach "${c.slug}" aktif lagi. xnk.web.id/${c.slug}/ kembali ke aplikasi setelah situs dibangun ulang.`;
     }
+  } else if (aksi === 'pindah' || aksi === 'batal-pindah') {
+    // Fase V (T-3140): dijalankan malam pindah (otomatis lewat repository_dispatch xnk-moved, atau tangan); data tidak disentuh.
+    const i = coaches.findIndex(c => c.slug === slug);
+    if (i < 0) throw new Error(`Coach "${slug}" tidak ada di daftar.`);
+    const c = coaches[i];
+    if (aksi === 'pindah') {
+      const app = String(a.app || '').trim() || `https://app.xnkcoach.id/${slug}/`;
+      const ex = String(a.engine || '').trim();
+      c.moved = { app: app.endsWith('/') ? app : app + '/', exec: ex };
+      message = `Coach "${slug}" pindah: xnk.web.id/${slug}/ sekarang mengarah ke ${c.moved.app} (login ikut).`;
+    } else {
+      delete c.moved;
+      message = `Coach "${slug}" kembali ke xnk.web.id/${slug}/ (aplikasi lama) setelah situs dibangun ulang.`;
+    }
   } else {
-    throw new Error('Aksi harus "simpan", "hapus", "ganti-slug", "nonaktif", atau "aktifkan".');
+    throw new Error('Aksi harus "simpan", "hapus", "ganti-slug", "nonaktif", "aktifkan", "pindah", atau "batal-pindah".');
   }
   coaches.sort((x, y) => (x.slug < y.slug ? -1 : x.slug > y.slug ? 1 : 0));
   const next = Object.assign({}, base, { coaches });
@@ -114,7 +131,9 @@ if (require.main === module) {
   try {
     const cur = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { coaches: [] };
     // ganti-slug: argumen ke-2 setelah slug = slug baru (posisi "nama usaha" pada simpan).
-    const r = edit(cur, aksi, { slug, brand, exec, scriptId, deploymentId, accent, logo, placeName, placeCity, merek, newSlug: aksi === 'ganti-slug' ? brand : '' }, { baseDir: require('path').dirname(require('path').resolve(file)) });
+    // pindah: posisi "nama usaha" = alamat panel baru, posisi "link /exec" = alamat mesin baru.
+    const r = edit(cur, aksi, { slug, brand, exec, scriptId, deploymentId, accent, logo, placeName, placeCity, merek, newSlug: aksi === 'ganti-slug' ? brand : '',
+      app: aksi === 'pindah' ? brand : '', engine: aksi === 'pindah' ? exec : '' }, { baseDir: require('path').dirname(require('path').resolve(file)) });
     fs.writeFileSync(file, JSON.stringify(r.cfg, null, 2) + '\n');
     console.log(r.message);
   } catch (e) {

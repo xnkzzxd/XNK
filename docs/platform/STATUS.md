@@ -1,5 +1,15 @@
 # Phase V status (newest first)
 
+## 2026-12-12 · Hub coaches can move (T-3140, built, nobody moved yet)
+
+- Runbook [HubMove.md](HubMove.md). Claudia and Vinna run Library lib-v97, which already has the move tools.
+- app.xnkcoach.id builds a hub coach's Library pages (`app/coaches.json` `build: "lib"`, brand, storage prefix `<slug>:` as on the hub).
+- Import: a coach with `HUB_SECRET` gets `XNK_BUILD=lib`, `XNK_OWNER_EMAIL` (the Google account `moveExport` runs as) and `SITE_URL` (move option `site`).
+- Move script: `dry` (xnk-test: no freeze, no triggers, nothing live), copy back switched on right after "live" (`movePushBack`), redirect dispatch to the hub repo (Vault `xnk_gh_dispatch_hub`). `adapters/move.sql` = the SQL-editor helper.
+- Hub: hub.json `"moved": {app, exec}` (Hub XNK aksi `pindah` / `batal-pindah`): redirect pages carry only this coach's login and unsent saves and remove only its workers and caches; info page reads the engine. Push XNK skips moved coaches.
+- Old project after the move (frozen + copying back + `HUB_SECRET`): `runReminderTick`, `runWarmTick`, `pushRelayPull` stop (`_moveRetired_`), so clients never get things twice. The owner's old project is unchanged.
+
+
 ## 2026-12-12 · Plan payments from the panel (T-3176, same draft PR as sign-up)
 
 - Coach: Pengaturan → Akun → **Bayar / naik paket**: pick Starter / Pro 30 / Pro Unlimited / Studio and bulanan / tahunan / lifetime, transfer to the bank or QRIS XNK HQ sends, upload the proof photo, wait. Works in read-only mode. No payment gateway (D63).

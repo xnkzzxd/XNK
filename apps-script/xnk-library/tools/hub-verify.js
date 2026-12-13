@@ -51,6 +51,21 @@ function verifySite(dir, cfg, opts) {
   }
   for (const c of hub.coaches) {
     if (c.url) { if (!has(`${c.slug}/info/index.html`)) problems.push(`${c.slug}: /${c.slug}/info/ tidak ada.`); continue; }
+    // T-3140: coach yang sudah pindah = halaman pengalih (CSP ketat, noindex, ke moved.app) + worker pembersih, tanpa aplikasi.
+    if (c.moved) {
+      const st = c.storageSlug || c.slug;
+      for (const [sub, kind] of [['', 'panel'], ['klien/', 'klien']]) {
+        const f = `${c.slug}/${sub}index.html`;
+        if (!has(f)) { problems.push(`${c.slug} (pindah): /${c.slug}/${sub} tidak ada.`); continue; }
+        const t = read(f);
+        if (!t.includes(JSON.stringify(c.moved.app + sub)) || !t.includes(JSON.stringify(st + ':') + ' + k')) problems.push(`${f}: bukan pengalih ke ${c.moved.app + sub} dengan login coach ini.`);
+        if (!t.includes('http-equiv="Content-Security-Policy"') || /script-src[^;]*unsafe-inline/.test(t) || !t.includes('name="robots" content="noindex"')) problems.push(`${f}: tanpa CSP ketat atau noindex.`);
+        const w = `${c.slug}/${sub}sw-app.js`;
+        if (!has(w) || !read(w).includes(`var PREFIX = ${JSON.stringify('xnk-page-' + st + '~' + kind + '~')};`)) problems.push(`${c.slug} (pindah): worker pembersih /${w} tidak ada atau salah awalan.`);
+        if (has(`${c.slug}/${sub}config.js`)) problems.push(`${c.slug} (pindah): aplikasi lama masih ikut (${c.slug}/${sub}config.js).`);
+      }
+      continue;
+    }
     // T-2252: coach tidak aktif = halaman pemberitahuan (CSP ketat, noindex) dan worker pembersih; tidak ada aplikasi.
     if (c.inactive) {
       const st = c.storageSlug || c.slug;

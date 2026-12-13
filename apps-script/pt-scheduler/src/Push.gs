@@ -475,6 +475,7 @@ function pushRelayPull(secret) {
 function _pushRelayPullImpl_() {
   // Dimatikan (PUSH_ENABLED=false) atau kunci publik belum ada: jawab kosong supaya workflow tetap hijau.
   if (!_pushOn_()) return { messages: [], key: '', privateKey: '' };
+  if (_moveRetired_()) return { messages: [], key: '', privateKey: '' };   // T-3140: mesin baru yang mengirim push
   return _locked_(function() {
     var now = Date.now();
     if (_throttle_('push-plan', 60)) { try { _pushPlan_(new Date(now)); } catch (e) { Logger.log('Rencana push gagal: ' + e); } }
