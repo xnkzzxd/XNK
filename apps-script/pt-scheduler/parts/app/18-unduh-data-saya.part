@@ -48,9 +48,9 @@
   };
 
   window.unduhCardHtml = function () {
-    return '<div class="card-flat stack"><div><p class="li-title">Unduh data saya</p>' +
+    return '<div class="card-flat stack"><div class="row-between"><div><p class="li-title">Unduh data saya</p>' +
       '<p class="li-sub">Semua data (klien, jadwal, latihan, gizi, keuangan, …) dalam satu berkas Excel. Foto progres, kunci perangkat, dan pengaturan rahasia tidak ikut.</p></div>' +
-      '<button type="button" class="btn btn-outline btn-block" id="unduh-btn" onclick="window.unduhData()"' + (unduh.run ? ' disabled>' + '<span class="spin" aria-hidden="true"></span> Mengunduh…' : '>' + icon('download') + ' Unduh data saya') + '</button>' +
+      '<button type="button" class="btn btn-outline btn-sm" id="unduh-btn" onclick="window.unduhData()"' + (unduh.run ? ' disabled>' + '<span class="spin" aria-hidden="true"></span> Mengunduh…' : '>' + icon('download') + ' Unduh') + '</button></div>' +
       '<div class="stack" id="unduh-prog" role="status" aria-live="polite">' + unduhProgHtml() + '</div></div>';
   };
 
