@@ -116,6 +116,30 @@ test('Wave 8: each coach page lives at xnkcoach.id/<slug>/ with the hub page loo
   assert.equal(html.includes('Coach Keluar'), false);
 });
 
+test('T-3173: coaches who signed up get a card in Masuk that opens their portal on app.xnkcoach.id; bad rows are skipped', () => {
+  const hub = fs.mkdtempSync(path.join(os.tmpdir(), 'xnkhub-'));
+  fs.writeFileSync(path.join(hub, 'hub.json'), JSON.stringify({ coaches: [
+    { slug: 'contoh', brand: 'Coach Contoh', exec: 'https://script.google.com/macros/s/AKfycbContoh123456789/exec', place: { name: 'Gym Contoh', city: 'Bandung' } }] }));
+  const su = path.join(hub, 'signups.json');
+  fs.writeFileSync(su, JSON.stringify({ coaches: [
+    { slug: 'budi-fit', build: 'lib', brand: 'Budi <Fit>', place: { name: '', city: 'Bandung' } },
+    { slug: 'contoh', build: 'lib', brand: 'Tabrakan' }, { slug: 'xnk', brand: 'Folder situs' }, { slug: 'Bad Slug', brand: 'x' }] }));
+  const out = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), hub, signups: su });
+  const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+  assert.match(html, /<a class="card coach" href="https:\/\/app\.xnkcoach\.id\/budi-fit\/klien\/" data-city="bandung"/);
+  assert.match(html, /<b>Budi &lt;Fit&gt;<\/b><span class="pl">[\s\S]*?<span>Bandung<\/span><\/span><span>app\.xnkcoach\.id\/budi-fit<\/span>/);
+  assert.equal(html.includes('Tabrakan'), false);
+  assert.equal(html.includes('Folder situs'), false);
+  assert.equal(html.includes('Bad Slug'), false);
+  assert.match(html, /Semua kota \(2\)/);
+  assert.match(html, /"budi-fit":\{"panel":"https:\/\/app\.xnkcoach\.id\/budi-fit\/","klien":"https:\/\/app\.xnkcoach\.id\/budi-fit\/klien\/"\}/);   // typed name opens the app
+  assert.equal(fs.existsSync(path.join(out, 'budi-fit')), false);   // no page at xnkcoach.id/<slug>/ yet (T-3174)
+  // Without the file (or with an unreadable one) the build is as before.
+  fs.writeFileSync(su, 'not json');
+  const out2 = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), hub, signups: su });
+  assert.equal(fs.readFileSync(path.join(out2, 'index.html'), 'utf8').includes('app.xnkcoach.id/budi-fit'), false);
+});
+
 test('the landing on xnkcoach.id sends coaches to self sign-up (Pro 14 days free) and tells what shipped; the WhatsApp form is gone', () => {
   for (const contactUrl of ['https://wa.me/6281234567890', 'https://instagram.com/xnk']) {
     const hub = fs.mkdtempSync(path.join(os.tmpdir(), 'xnkhub-'));

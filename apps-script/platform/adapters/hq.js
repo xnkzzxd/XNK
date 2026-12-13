@@ -41,6 +41,10 @@ function createHq(o) {
   const mail = o.mail || null;              // {send({to, subject, text})} (Resend) or null
   const ownerMail = o.ownerEmail || '';     // Vault xnk_owner_email
   let hubCache = null;                      // {at, json}
+  // Sign-up coaches (no Google account, no hub.json row) live only on the engine: on "Hapus coach" the engine blocks
+  // them and rebuilds xnkcoach.id + app.xnkcoach.id (rebuildApp), and on day 30 their files go (purgeFiles).
+  const rebuildApp = o.rebuildApp || null;  // async () => void
+  const purgeFiles = o.purgeFiles || null;  // async (tenant) => number of files deleted
 
   const iso = t => new Date(t == null ? now() : t).toISOString();
   const today = () => new Date(now() + WIB).toISOString().slice(0, 10);
@@ -51,7 +55,7 @@ function createHq(o) {
   // ── State: load everything, work in memory, write back ────────────────────────────────────────────────────────
 
   async function load(tx) {
-    const S = { coaches: {}, subs: {}, plans: {}, hist: {}, set: {}, dirty: new Set(), setDirty: new Set(), histDirty: new Set(), fetches: 0 };
+    const S = { coaches: {}, subs: {}, plans: {}, hist: {}, set: {}, dirty: new Set(), setDirty: new Set(), histDirty: new Set(), fetches: 0, dropped: [] };
     for (const r of await tx`select * from hq_coaches order by slug`) {
       S.coaches[r.slug] = { exec: r.exec, secret: r.secret, at: iso(r.registered_at), status: r.status || null, push: r.push || {}, out: r.out_state || null, siteq: r.site_queue || '', source: r.source || '' };
     }
@@ -83,6 +87,8 @@ function createHq(o) {
       await tx`update hq_coaches set slug = ${to} where slug = ${from}`;   // cascades to subs, payments, plans, history
     }
     const live = Object.keys(S.coaches);
+    // T-3173: a sign-up coach whose data was deleted on day 30 leaves HQ too (cascades to subs, payments, plans, history).
+    for (const slug of S.dropped || []) await tx`delete from hq_coaches where slug = ${slug}`;
     if (S.dirty.size) {
       await tx`delete from hq_coaches where not (slug = any(${live})) and source <> 'signup'`;   // sign-up coaches stay (T-3176)
       for (const slug of S.dirty) {
@@ -1125,7 +1131,7 @@ function createHq(o) {
     if (!o) return inactive ? { hubInactive: true } : null;
     const left = P.dayDiff_(today(), o.deleteOn), f = (await oldInfo(S)).final[slug] || o.final || {};
     return {
-      at: o.at, day: o.day, deleteOn: o.deleteOn, daysLeft: left, done: o.done || '', hub: o.hub || '', hubInactive: inactive,
+      at: o.at, day: o.day, deleteOn: o.deleteOn, daysLeft: left, done: o.done || '', hub: o.hub || '', hubInactive: inactive, kind: o.kind || '',
       canUndo: !o.done && left > 0,
       final: { state: f.state || '', dirUrl: f.dirUrl || '', fileUrl: f.fileUrl || '', xlsxUrl: f.xlsxUrl || '', xlsxError: f.xlsxError || '', error: f.error || '', at: f.at || '' },
     };
@@ -1138,6 +1144,7 @@ function createHq(o) {
     const c = S.coaches[slug];
     if (c.out) throw new Error('Coach "' + slug + '" sudah ditandai keluar.');
     const day = today();
+    if (c.source === 'signup') return dropSignup(S, slug, day);
     c.out = { at: iso(), day, deleteOn: P.addDays_(day, P.PUSAT_OUT_DAYS), done: '', hub: '', final: { state: 'antre', dir: '', dirUrl: '', fileUrl: '', xlsxUrl: '', error: '' } };
     touch(S, slug);
     const res = { slug, day, deleteOn: c.out.deleteOn, dirUrl: '', readonly: 'ok', push: 'ok', backup: 'ok', hub: 'ok' };
@@ -1155,10 +1162,70 @@ function createHq(o) {
     c.out.hub = res.hub;
     return res;
   }
+  // ── Hapus coach (T-3173): a coach who signed up on xnkcoach.id/daftar ─────────────────────────────────────────
+  // At once: blocked on the engine (no panel, no portal, no sign-in), off the coach lists of xnkcoach.id and
+  // app.xnkcoach.id, read-only for good, push off. The nightly Drive backup keeps running until day 30, and its last
+  // copies stay in XNK Backup/<slug>/Malam. On day 30 the daily check deletes the coach's data, files and HQ rows for
+  // good. "Aktifkan lagi" undoes it until then.
+  async function setBlocked(slug, on) {
+    if (!(await sql`select to_regclass('tenants') is not null as ok`)[0].ok) return;
+    await sql`update tenants set blocked = ${!!on} where tenant_id = ${slug}`;
+  }
+  async function rebuild() {
+    if (!rebuildApp) return 'Daftar coach di xnkcoach.id diperbarui saat situs dibangun lagi.';
+    try { await rebuildApp(); return 'ok'; } catch (e) { return 'Situs belum dibangun ulang (' + errMsg(e).slice(0, 100) + ').'; }
+  }
+  async function dropSignup(S, slug, day) {
+    const c = S.coaches[slug];
+    c.out = { at: iso(), day, deleteOn: P.addDays_(day, P.PUSAT_OUT_DAYS), done: '', hub: '', kind: 'hapus' };
+    touch(S, slug);
+    const res = { slug, day, deleteOn: c.out.deleteOn, dirUrl: '', readonly: 'ok', push: 'ok', backup: 'ok', hub: 'ok', kind: 'hapus' };
+    await setBlocked(slug, true);
+    const r = await subSync(S, slug, true);
+    if (r && r.error) res.readonly = r.error + ' Dicoba lagi tiap pagi.';
+    const p = c.push || {};
+    if (p.on || p.active) {
+      p.on = false; c.push = p;
+      const pr = await pushSync(S, slug, await hubVapid(S));
+      if (pr.error) res.push = pr.error + ' Dicoba lagi tiap pagi.';
+    }
+    res.hub = await rebuild();
+    c.out.hub = res.hub;
+    return res;
+  }
+  /** Day 30: everything the engine holds for this coach goes, then the HQ rows. Run from the daily check only. */
+  async function purgeSignup(S, slug) {
+    let files = 0;
+    if (purgeFiles) files = await purgeFiles(slug);
+    await sql.begin(async (tx) => {
+      for (const t of ['sheet_rows', 'sheet_meta', 'props', 'cache', 'move_stage', 'tenant_state', 'tenants']) {
+        if ((await tx`select to_regclass(${t}) is not null as ok`)[0].ok) await tx`delete from ${tx(t)} where tenant_id = ${slug}`;
+      }
+      if ((await tx`select to_regclass('signups') is not null as ok`)[0].ok) await tx`delete from signups where slug = ${slug}`;
+    });
+    delete S.coaches[slug]; delete S.subs[slug]; delete S.plans[slug]; delete S.hist[slug];
+    S.dropped.push(slug);
+    S.dirty.add(slug);
+    await rebuild();
+    return files;
+  }
+
   async function leaveUndo(S, slug) {
     needCoach(S, slug, false);
     const o = S.coaches[slug].out;
     if (!o) throw new Error('Coach ini tidak sedang keluar.');
+    if (o.kind === 'hapus') {
+      if (P.dayDiff_(today(), o.deleteOn) <= 0) throw new Error('Lewat ' + P.PUSAT_OUT_DAYS + ' hari; data coach ini sudah dijadwalkan dihapus.');
+      S.coaches[slug].out = null;
+      touch(S, slug);
+      await setBlocked(slug, false);
+      const notes = [];
+      const r = await subSync(S, slug, true);
+      if (r && r.error) notes.push('Baca saja belum dimatikan di coach: ' + r.error + ' (dicoba lagi tiap pagi).');
+      const h = await rebuild();
+      if (h !== 'ok') notes.push(h);
+      return notes.join(' ');
+    }
     if (o.done) throw new Error('Akun Google coach ini sudah ditandai dihapus; tidak bisa diaktifkan lagi.');
     if (P.dayDiff_(today(), o.deleteOn) <= 0) throw new Error('Lewat ' + P.PUSAT_OUT_DAYS + ' hari (jadwal hapus akun ' + o.deleteOn + '); tidak bisa diaktifkan lagi dari sini.');
     S.coaches[slug].out = null;
@@ -1174,6 +1241,7 @@ function createHq(o) {
   async function leaveDone(S, slug) {
     const o = S.coaches[slug] && S.coaches[slug].out;
     if (!slugOk(slug) || !o) throw new Error('Coach ini tidak sedang keluar.');
+    if (o.kind === 'hapus') throw new Error('Data coach ini dihapus otomatis pada ' + o.deleteOn + '.');
     if (!o.done) { o.done = today(); touch(S, slug); }
     try { await oldAsk(S, 'leave-done', slug); } catch (e) { return 'Apps Script lama belum diberi tahu (' + errMsg(e).slice(0, 100) + ').'; }
     return '';
@@ -1186,6 +1254,13 @@ function createHq(o) {
       const o = S.coaches[slug].out;
       if (!o || o.done) continue;
       const probs = [], left = P.dayDiff_(t, o.deleteOn);
+      if (o.kind === 'hapus') {   // T-3173: sign-up coach, deleted by us on day 30
+        if (left <= 0) {
+          try { const n = await purgeSignup(S, slug); out[slug] = ['Data coach dihapus permanen hari ini (' + n + ' berkas). Salinan malam terakhir tetap di Drive XNK Backup/' + slug + '/Malam.']; }
+          catch (e) { out[slug] = ['Hapus data gagal (' + errMsg(e).slice(0, 120) + '); dicoba lagi besok.']; }
+        } else if (left <= P.PUSAT_OUT_WARN) out[slug] = ['Data coach dihapus permanen pada ' + o.deleteOn + ' (' + left + ' hari lagi). Batalkan dengan "Aktifkan lagi" di /adminxnk.'];
+        continue;
+      }
       if (left <= P.PUSAT_OUT_WARN) {
         probs.push('Hapus akun Google coach ' + slug + ' (' + (left > 0 ? 'jadwal ' + o.deleteOn + ', ' + left + ' hari lagi' : left === 0 ? 'jadwal hari ini, ' + o.deleteOn : 'lewat jadwal ' + o.deleteOn) +
           '). Manual oleh pemilik: masuk ke akun Google coach → myaccount.google.com → Data & privasi → Hapus akun Google. Lalu tekan "Akun sudah dihapus" di /adminxnk.');
@@ -1323,7 +1398,7 @@ function createHq(o) {
       await tx`delete from hq_plans where not (slug = any(${keep}))`; await tx`delete from hq_subs where not (slug = any(${keep}))`;
       await tx`delete from hq_coaches where not (slug = any(${keep}))`;
       await tx`delete from hq_settings`;
-      const S = { coaches: {}, subs: {}, plans: {}, hist: {}, set: {}, dirty: new Set(), setDirty: new Set(), histDirty: new Set(), fetches: 0 };
+      const S = { coaches: {}, subs: {}, plans: {}, hist: {}, set: {}, dirty: new Set(), setDirty: new Set(), histDirty: new Set(), fetches: 0, dropped: [] };
       Object.keys(all).forEach((slug) => {
         const c = all[slug] || {};
         if (!slugOk(slug) || !isExec(c.exec) || String(c.secret || '').length < 32) return;

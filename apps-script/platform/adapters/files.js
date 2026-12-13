@@ -8,6 +8,7 @@
 //   list(tenant)       → ids of the tenant's files (both buckets, not the trash), for the Drive copy (T-3125b)
 //   purgeTrash(tenant, days, now) → deletes trash older than `days` for good (T-3187: deleted client files are gone
 //                        within 30 days, like Drive's trash); returns how many
+//   purgeAll(tenant)   → deletes every file of the tenant, trash included (T-3173 Hapus coach, day 30); returns how many
 // Buckets: xnk-private (private: progress photos, payment proofs, trash) and xnk-public (photos the code shares
 // on purpose: coach and client profile photos). Paths: <tenant>/d/<id>, trash: <tenant>/trash/<id>.
 // The /d/ in the path keeps the server's _shareAvatar_ id pattern working on the new URLs.
@@ -36,6 +37,7 @@ function createMemoryFiles(opts) {
       Object.keys(b.trash).forEach(id => { if ((b.trash[id].at || 0) < cut) { delete b.trash[id]; n++; } });
       return Promise.resolve(n);
     },
+    purgeAll: (t) => { const b = box(t), n = Object.keys(b.files).length + Object.keys(b.trash).length; delete T[t]; return Promise.resolve(n); },
     _box: box,
   };
 }
@@ -132,7 +134,28 @@ function createStorageFiles(opts) {
     }
     return old.length;
   }
-  return { get, put, trash, share, publicBase, list, purgeTrash };
+  async function purgeAll(t) {
+    if (!/^[a-z0-9-]{2,40}$/.test(t)) throw new Error('files: bad path');
+    let n = 0;
+    for (const bucket of [PRIVATE, PUBLIC]) {
+      for (const dir of ['d', 'trash']) {
+        for (;;) {   // always the first page: what was deleted is gone from the next listing
+          const r = await f(url + '/storage/v1/object/list/' + bucket, { method: 'POST', headers: H({ 'content-type': 'application/json' }),
+            body: JSON.stringify({ prefix: t + '/' + dir, limit: 100, offset: 0, sortBy: { column: 'name', order: 'asc' } }) });
+          if (!r.ok) throw new Error('files: list ' + r.status);
+          const page = await r.json();
+          const names = (Array.isArray(page) ? page : []).filter(x => x && x.name && okId(x.name)).map(x => t + '/' + dir + '/' + x.name);
+          if (!names.length) break;
+          const d = await f(url + '/storage/v1/object/' + bucket, { method: 'DELETE', headers: H({ 'content-type': 'application/json' }), body: JSON.stringify({ prefixes: names }) });
+          if (!d.ok) throw new Error('files: delete ' + d.status);
+          await d.arrayBuffer().catch(() => {});
+          n += names.length;
+        }
+      }
+    }
+    return n;
+  }
+  return { get, put, trash, share, publicBase, list, purgeTrash, purgeAll };
 }
 
 module.exports = { createMemoryFiles, createStorageFiles, PRIVATE, PUBLIC };

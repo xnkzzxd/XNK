@@ -654,6 +654,9 @@ function landingFiles(hub, opts) {
   if (!sec.test(landing) || !landing.includes('<!--COACHES-->')) throw new Error('build-hub: bagian data-coaches / <!--COACHES--> tidak ada di hub-site/index.html');
   // T-2252: coach yang tidak aktif lagi tidak tampil di halaman depan.
   const listed = hub.coaches.filter(c => !c.inactive);
+  // T-3173: coaches who signed up on xnkcoach.id/daftar (engine list, no hub.json row): a card in Masuk and the city
+  // filter only, opening their portal on app.xnkcoach.id. A hub coach with the same slug wins.
+  for (const x of (opts && opts.extra) || []) if (x && x.slug && !listed.some(c => c.slug === x.slug)) listed.push(x);
   if (listed.length) {
     // T-2241/T-2242: kartu coach membuka halaman info; logo (bila ada) atau huruf pertama di atas warna aksen coach.
     // T-2260: tempat latihan (nama · kota) di bawah nama; data-city / data-q untuk cari dan saring kota di halaman.
@@ -663,7 +666,7 @@ function landingFiles(hub, opts) {
       `<span class="av${c.accent ? ' acc-' + c.accent : ''}${c.logoFile ? ' logo' : ''}" aria-hidden="true">` +
       (c.logoFile ? `<img src="${pages ? '' : base}/${c.slug}/logo.${c.logoFile.ext}" alt="" width="48" height="48">` : esc(c.brand.trim().charAt(0).toUpperCase() || '?')) + '</span>' +
       `<div><b>${esc(c.brand)}</b>` +
-      (c.place ? `<span class="pl"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span>${esc(c.place.name)} <em>· ${esc(c.place.city)}</em></span></span>` : '') +
+      (c.place ? `<span class="pl"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span>${c.place.name ? esc(c.place.name) + ' <em>· ' + esc(c.place.city) + '</em>' : esc(c.place.city)}</span></span>` : '') +
       `<span>${esc(c.url ? c.url.replace(/^https:\/\/|\/$/g, '') : (pages ? origin.replace(/^https:\/\//, '') : 'xnk.web.id') + '/' + c.slug)}</span></div><svg class="i go" aria-hidden="true"><use href="#i-arrow"/></svg></a>`).join(''));
     // Kotak cari (≥ 2 coach) dan pilihan kota (≥ 2 coach yang punya tempat). Kota sama tanpa beda huruf besar/kecil.
     const byCity = new Map();

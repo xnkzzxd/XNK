@@ -730,7 +730,7 @@
   }
   function planLine(r) {
     if (r.c.missing) return 'Belum terdaftar';
-    if (r.out) return 'Keluar · hapus akun ' + dShort(r.out.deleteOn);
+    if (r.out) return r.out.kind === 'hapus' ? 'Dihapus · permanen ' + dShort(r.out.deleteOn) : 'Keluar · hapus akun ' + dShort(r.out.deleteOn);
     var v = r.sub;
     if (!v.tier || v.tier === 'gratis') return 'Komplimen';
     if (v.tier === 'free') return 'Free';
@@ -980,6 +980,15 @@
   }
   function outBox(s, o) {
     var left = Number(o.daysLeft), f = o.final || {};
+    if (o.kind === 'hapus') {   // T-3173: coach dari pendaftaran; dihapus otomatis hari ke-30
+      return '<div class="outbox out"><b class="h">Dihapus ' + esc(day(o.day)) + '</b>' +
+        '<div>Data dihapus permanen: <b>' + esc(day(o.deleteOn)) + '</b> (' + (left > 0 ? left + ' hari lagi' : 'hari ini') + '; otomatis).</div>' +
+        '<div class="mtrack"><i class="hot" style="width:' + Math.max(4, Math.min(100, Math.round((30 - Math.max(0, left)) / 30 * 100))) + '%"></i></div>' +
+        '<div class="line mut">Diblokir: panel dan portal tertutup, tidak tampil di daftar coach · push mati.</div>' +
+        '<div class="line">Backup malam tetap jalan sampai hari itu; salinan terakhir tetap di Drive (XNK Backup/' + esc(s) + '/Malam).</div>' +
+        (o.hub && o.hub !== 'ok' ? '<div class="line bad">' + esc(o.hub) + '</div>' : '') +
+        '<div class="acts">' + (o.canUndo ? '<button class="btn" type="button" data-act="leave-undo" data-slug="' + esc(s) + '">Aktifkan lagi</button>' : '') + '</div></div>';
+    }
     var h = '<div class="outbox out"><b class="h">Coach keluar ' + esc(day(o.day)) + '</b>';
     if (o.done) h += '<div>Akun Google coach sudah dihapus (' + esc(day(o.done)) + ').</div>';
     else h += '<div>Hapus akun Google coach: <b>' + esc(day(o.deleteOn)) + '</b> (' + (left > 0 ? left + ' hari lagi' : left === 0 ? 'hari ini' : 'lewat ' + (-left) + ' hari') + '; manual oleh Anda).</div>' +
@@ -997,7 +1006,13 @@
       (o.done ? '' : '<button class="btn" type="button" data-act="leave-done" data-slug="' + esc(s) + '">Akun sudah dihapus</button>') + '</div></div>';
     return h;
   }
-  function leaveForm(s) {
+  function leaveForm(s, su) {
+    if (su) return card('Hapus coach', '<form class="lv-form form" data-slug="' + esc(s) + '" novalidate><ul>' +
+      '<li>Langsung diblokir: panel dan portal tertutup, hilang dari daftar coach xnkcoach.id.</li>' +
+      '<li>Data dihapus permanen 30 hari lagi, otomatis.</li>' +
+      '<li>Sampai saat itu bisa dibatalkan ("Aktifkan lagi"). Salinan malam terakhir tetap di Drive.</li></ul>' +
+      '<label for="lv-' + esc(s) + '">Ketik <b>' + esc(s) + '</b> untuk melanjutkan</label><input id="lv-' + esc(s) + '" name="t" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+      '<div class="acts"><button class="btn primary danger" type="submit" id="lv-go" disabled>Hapus coach</button><button class="btn" type="button" data-act="leave-batal">Batal</button></div></form>', 'wide');
     return card('Coach keluar', '<form class="lv-form form" data-slug="' + esc(s) + '" novalidate><ul>' +
       '<li>Situs coach jadi halaman "tidak aktif lagi"; coach dan klien tidak bisa membuka aplikasinya.</li>' +
       '<li>Data hanya bisa dilihat (baca saja), push mati.</li>' +
@@ -1014,12 +1029,12 @@
     if (!r) { el.innerHTML = ''; return; }
     var s = r.s, c = r.c, x = r.x, ax = axis30(), h = '';
     h += '<div class="ih"><button class="btn" type="button" data-act="tutup" id="backSum">' + ic('back') + 'Ringkasan</button>' +
-      '<div class="t"><h2>' + esc(r.name) + '</h2><small>xnk.web.id/' + esc(s) + '</small></div>' +
-      (r.out ? '<span class="pill bad"><span class="dot off"></span>Keluar</span>' : '<span class="pill' + (r.probs.length ? ' bad' : '') + '"><span class="dot' + (r.probs.length ? ' bad' : '') + '"></span>' + (r.probs.length ? 'Perlu dicek' : 'Beres') + '</span>') + '</div>';
+      '<div class="t"><h2>' + esc(r.name) + '</h2><small>' + (c.source === 'signup' ? 'app.xnkcoach.id/' : 'xnk.web.id/') + esc(s) + '</small></div>' +
+      (r.out ? '<span class="pill bad"><span class="dot off"></span>' + (r.out.kind === 'hapus' ? 'Dihapus' : 'Keluar') + '</span>' : '<span class="pill' + (r.probs.length ? ' bad' : '') + '"><span class="dot' + (r.probs.length ? ' bad' : '') + '"></span>' + (r.probs.length ? 'Perlu dicek' : 'Beres') + '</span>') + '</div>';
     h += '<div class="dgrid">';
     if (r.probs.length) h += '<div class="probs wide"><b>Perlu dicek</b><ul>' + r.probs.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>';
     if (r.out) h += '<div class="wide">' + outBox(s, r.out) + '</div>';
-    if (openLeave === s && !r.out) h += leaveForm(s);
+    if (openLeave === s && !r.out) h += leaveForm(s, c.source === 'signup');
     if (x) h += '<div class="tiles wide">' + tileHtml('Klien aktif', x.clients.active30d, histVals(c.hist, H.active, ax)) + tileHtml('Total klien', x.clients.total, histVals(c.hist, H.total, ax)) +
       tileHtml('Sesi selesai 7 hr', x.sessions.done7d, histVals(c.hist, H.done, ax)) + tileHtml('Sesi 7 hr ke depan', x.sessions.next7d, histVals(c.hist, H.next, ax)) + '</div>';
     var cs = [], forms = [], side = '';
@@ -1227,7 +1242,7 @@
     var it = [];
     if (r.out) {   // T-2252: coach keluar — hanya aktifkan lagi / akun sudah dihapus
       if (r.out.canUndo) it.push({ act: 'leave-undo', slug: s, label: 'Aktifkan lagi' });
-      if (!r.out.done) it.push({ act: 'leave-done', slug: s, label: 'Akun sudah dihapus' });
+      if (!r.out.done && r.out.kind !== 'hapus') it.push({ act: 'leave-done', slug: s, label: 'Akun sudah dihapus' });
       return it.length ? it : [{ act: 'cek', slug: s, label: 'Cek ulang' }];
     }
     if (!r.c.missing) {
@@ -1239,6 +1254,8 @@
       it.push('-');
     }
     if (HUB[s]) it.push({ act: 'tempat', slug: s, label: r.pl ? 'Ubah tempat latihan' : 'Isi tempat latihan' });
+    // T-3173: a coach who signed up on xnkcoach.id/daftar has no hub site or Google project: only Hapus coach.
+    if (r.c.source === 'signup') { it.push({ act: 'leave', slug: s, label: 'Hapus coach…', danger: true }); return it; }
     if (it.length && it[it.length - 1] !== '-') it.push('-');
     it.push({ act: 'perbarui', slug: s, label: 'Perbarui', gh: true }, { act: 'hubungkan', slug: s, label: 'Hubungkan', gh: true });
     if (!r.c.missing) it.push('-', { act: 'ganti-slug', slug: s, label: 'Ganti slug…', danger: true }, { act: 'leave', slug: s, label: 'Coach keluar…', danger: true });
@@ -1387,6 +1404,7 @@
         if (r.hub !== 'ok') notes.push('Situs: ' + r.hub);
         openLeave = '';
         return load('pusatOverview', [tok()]).then(function () {
+          if (r.kind === 'hapus') return toast('Coach ' + r.slug + ' diblokir. Data dihapus permanen pada ' + day(r.deleteOn) + '. ' + notes.join(' '), notes.length ? 'bad' : 'ok');
           toast('Coach ' + r.slug + ' keluar. Hapus akun Google coach pada ' + day(r.deleteOn) + '. Backup akhir sedang dibuat; link Excel muncul di detail coach dan dikirim ke email Anda setelah selesai. ' + notes.join(' '), notes.length ? 'bad' : 'ok');
         });
       }, function (e) { toast(e.message, 'bad'); });

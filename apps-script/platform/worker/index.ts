@@ -121,7 +121,9 @@ async function hqGet() {
   const X = (globalThis as any).XNK_WORKER_HQ;
   const resendKey = Deno.env.get('RESEND_API_KEY') ?? '';
   const mail = resendKey ? W.createResendMail({ key: resendKey, from: Deno.env.get('XNK_MAIL_FROM') ?? undefined }) : null;
-  hq = X.createHq({ sql, pure: X.pure(X.PUSAT), mail, ownerEmail: ownerMail });
+  hq = X.createHq({ sql, pure: X.pure(X.PUSAT), mail, ownerEmail: ownerMail,
+    // T-3173 Hapus coach: rebuild the coach lists of xnkcoach.id / app.xnkcoach.id, and delete a coach's files on day 30.
+    rebuildApp: () => appRebuild(''), purgeFiles: (t: string) => filesStore.purgeAll(t) });
   return hq;
 }
 /** HQ copied in on this project? (the tables exist and hold a session key) */
@@ -174,6 +176,20 @@ async function hqImportRoute(req: Request) {
     console.error('xnk-hq-import', String((e as Error)?.message ?? e));
     return json({ ok: false, error: String((e as Error)?.message ?? e).slice(0, 200) });
   }
+}
+
+// T-3173: a coach the owner deleted in XNK HQ (tenants.blocked) gets no answer and no ticks until "Aktifkan lagi".
+const blockedMemo = new Map<string, { at: number; on: boolean }>();
+async function isBlocked(tenant: string) {
+  const m = blockedMemo.get(tenant);
+  if (m && Date.now() - m.at < 60000) return m.on;
+  let on = false;
+  try { on = (await sql`select blocked from tenants where tenant_id = ${tenant}`)[0]?.blocked === true; } catch { on = false; }
+  blockedMemo.set(tenant, { at: Date.now(), on });
+  return on;
+}
+async function blockedList(): Promise<string[]> {
+  try { return (await sql`select tenant_id from tenants where blocked`).map((r: W) => String(r.tenant_id)); } catch { return []; }
 }
 
 async function ensureSeed(tenant: string) {
@@ -229,7 +245,7 @@ async function tickAllRoute(req: Request) {
   if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
   try {
     await W.usage.tickStart(sql).catch(() => {});
-    const r = await engine.tickAll({ budgetMs: 100000, pool: 3 });
+    const r = await engine.tickAll({ budgetMs: 100000, pool: 3, skip: await blockedList() });
     await W.usage.tickEnd(sql).catch(() => {});
     const bad = r.done.filter((d: W) => d.error || (d.ran || []).some((x: W) => x.error)).map((d: W) => d.tenant);
     console.log('xnk-tick-all', JSON.stringify({ coaches: r.coaches, left: r.left, ms: r.ms, errors: bad }));
@@ -604,17 +620,19 @@ async function signupRoute(req: Request) {
   }
 }
 // After a new coach: rebuild app.xnkcoach.id so /<slug>/ exists, and send the coach their links.
-async function afterSignup(r: { slug: string; panel: string; klien: string; trialUntil: string }) {
+async function appRebuild(tenant: string) {
   const cfg = await vaultMany(['xnk_gh_dispatch']);
   const gh = cfg.xnk_gh_dispatch ? JSON.parse(cfg.xnk_gh_dispatch) : null;
-  if (gh && gh.token && /^[\w.-]+\/[\w.-]+$/.test(String(gh.repo || ''))) {
-    const res = await fetch('https://api.github.com/repos/' + gh.repo + '/dispatches', {
-      method: 'POST',
-      headers: { authorization: 'Bearer ' + gh.token, accept: 'application/vnd.github+json', 'user-agent': 'xnk-engine', 'content-type': 'application/json' },
-      body: JSON.stringify({ event_type: 'xnk-signup', client_payload: { tenant: r.slug } }),
-    });
-    if (res.status !== 204) console.error('xnk-signup-dispatch', r.slug, res.status);
-  }
+  if (!(gh && gh.token && /^[\w.-]+\/[\w.-]+$/.test(String(gh.repo || '')))) throw new Error('Vault xnk_gh_dispatch belum diisi');
+  const res = await fetch('https://api.github.com/repos/' + gh.repo + '/dispatches', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + gh.token, accept: 'application/vnd.github+json', 'user-agent': 'xnk-engine', 'content-type': 'application/json' },
+    body: JSON.stringify({ event_type: 'xnk-signup', client_payload: { tenant } }),
+  });
+  if (res.status !== 204) throw new Error('GitHub ' + res.status);
+}
+async function afterSignup(r: { slug: string; panel: string; klien: string; trialUntil: string }) {
+  try { await appRebuild(r.slug); } catch (e) { console.error('xnk-signup-dispatch', r.slug, String((e as Error)?.message ?? e)); }
   const p = (await store.load(r.slug)).props || {};
   if (alertMail && p.NOTIF_EMAIL) {
     await alertMail({ to: String(p.NOTIF_EMAIL), subject: 'Akun XNK Coach Anda siap',
@@ -689,6 +707,7 @@ Deno.serve(async (req) => {
   if (parts[i + 2] === '_backup') return backupRoute(req, tenant);
   if (parts[i + 2] === '_files') return filesRoute(req, tenant);
   if (parts[i + 2] === '_cutover') return cutoverRoute(req, tenant);
+  if (await isBlocked(tenant)) return json({ ok: false, error: 'Akun coach ini sudah ditutup.', auth: false, v: 0 });
   try {
     await ensureSeed(tenant);
     const body = await req.text();

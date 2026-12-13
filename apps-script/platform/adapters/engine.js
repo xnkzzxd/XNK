@@ -294,7 +294,8 @@
     async function tickAll(opts) {
       const budget = (opts && opts.budgetMs) || 100000, width = (opts && opts.pool) || 3;
       const t0 = Date.now();
-      const all = await store.tenantsWithTriggers();
+      const skip = (opts && opts.skip) || [];   // T-3173: blocked coaches (Hapus coach) send nothing
+      const all = (await store.tenantsWithTriggers()).filter(t => !skip.includes(t));
       const first = tickNext.filter(t => all.includes(t));
       const list = first.concat(all.filter(t => !first.includes(t)));
       const done = [], left = [];

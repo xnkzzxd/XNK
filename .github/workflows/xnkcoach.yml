@@ -63,8 +63,12 @@ jobs:
           XNKCOACH_ENGINE: ${{ vars.XNKCOACH_ENGINE }}
           TURNSTILE_SITEKEY: ${{ vars.TURNSTILE_SITEKEY }}
         run: |
+          # T-3173: coaches who signed up get a card in the landing's Masuk list (same public list as app.xnkcoach.id below).
+          # A failed read keeps the build going without them.
+          ENG="${XNKCOACH_ENGINE:-https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/}"
+          curl -fsS --max-time 30 "${ENG%/}/_coaches" -o signups.json || echo '{"coaches":[]}' > signups.json
           node apps-script/pt-scheduler/tools/build-xnkcoach.js --hub hub --exec "$XNKCOACH_EXEC" \
-            ${XNKCOACH_ENGINE:+--engine "$XNKCOACH_ENGINE"} ${TURNSTILE_SITEKEY:+--sitekey "$TURNSTILE_SITEKEY"}
+            ${XNKCOACH_ENGINE:+--engine "$XNKCOACH_ENGINE"} ${TURNSTILE_SITEKEY:+--sitekey "$TURNSTILE_SITEKEY"} --signups signups.json
       - name: Push to site-xnkcoach
         run: |
           cd dist/xnkcoach
@@ -96,7 +100,7 @@ jobs:
           XNKCOACH_ENGINE: ${{ vars.XNKCOACH_ENGINE || 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/' }}
         run: |
           # T-3173: coaches who signed up (public list: slug, name, place). A failed read keeps the build going without them.
-          curl -fsS --max-time 30 "${XNKCOACH_ENGINE%/}/_coaches" -o signups.json || echo '{"coaches":[]}' > signups.json
+          [ -s signups.json ] || curl -fsS --max-time 30 "${XNKCOACH_ENGINE%/}/_coaches" -o signups.json || echo '{"coaches":[]}' > signups.json
           node apps-script/platform/tools/build-app.js dist/xnkcoach-app --engine "$XNKCOACH_ENGINE" --signups signups.json
       - name: Deploy to Cloudflare (Worker xnkcoach-app)
         env:
