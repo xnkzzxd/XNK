@@ -60,6 +60,7 @@ function hubStatus(secret) {
     plan: _planInfo_(true),   // Fase AF
     readonly: _readonlyOn_(),   // T-2251: mode baca saja (langganan)
     left: _hubLeft_(),          // T-2252: coach keluar
+    payReq: _planPayView_(_planPayReq_()),   // T-3176: bukti bayar paket menunggu konfirmasi HQ
   };
 }
 

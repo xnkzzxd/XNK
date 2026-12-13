@@ -258,6 +258,11 @@
   .form .hint { font-size: .8rem; margin: -4px 0 10px; }
   .form .acts { margin-top: 2px; }
   .paylist { margin: 6px 0 0; }
+  .pq-row { display: flex; align-items: center; gap: 10px; font-size: .86rem; padding: 8px 0; border-top: 1px solid var(--line); }
+  .pq-row span:nth-child(2) { flex: 1; min-width: 0; }
+  .pq-img { display: block; max-width: 100%; max-height: 50vh; margin: 0 auto 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--line); }
+  .pq-kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 12px; font-size: .88rem; }
+  .pq-kv dt { color: var(--mut); } .pq-kv dd { margin: 0; text-align: right; font-weight: 600; }
   .payrow { display: flex; gap: 10px; font-size: .86rem; padding: 6px 0; border-top: 1px solid var(--line); }
   .payrow:first-child { border-top: 0; }
   .payrow span:last-child, .payrow .amt { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -489,6 +494,7 @@
 </dialog>
 <dialog id="dlgPlan" aria-label="Paket & fitur"></dialog>
 <dialog id="dlgPay" aria-label="Ubah pembayaran"></dialog>
+<dialog id="dlgPayq" aria-label="Bukti bayar paket"></dialog>
 <div class="tip hide" id="tip" role="tooltip"></div>
 <div class="toast" id="dm" role="status" aria-live="polite"></div>
 <div class="busybar" id="bb" aria-hidden="true"><i></i></div>
@@ -1074,6 +1080,7 @@
       '<div class="card kpi"><small>Masuk bulan ini</small><div class="big">' + esc(rp(m.monthIn)) + '</div><span class="s">' + esc(m.monthKey ? monthName(m.monthKey) : '') + '</span></div>' +
       '<div class="card kpi"><small>Tagihan terdekat</small><div class="big" style="font-size:1.35rem">' + (first ? esc(HUB[first.slug] || first.slug) : '–') + '</div><span class="s' + (first && /^(tenggang|lewat)$/.test(first.state) ? ' bad' : '') + '">' + (first ? esc(day(first.due) + ' · ' + rp(first.amount)) : 'tidak ada') + '</span></div>' +
       '<div class="card kpi"><small>Setup belum lunas</small><div class="big' + (unpaid.length ? ' bad' : '') + '">' + unpaid.length + '</div><span class="s">' + esc(unpaid.join(', ') || 'semua lunas atau tidak dicatat') + '</span></div></div>';
+    if (Array.isArray(data.payReqs)) h = payqHtml() + h;   // T-3176: bukti dari panel coach di atas (XNK HQ di server baru)
     h += '<div class="grid2">';
     h += card('Uang masuk 6 bulan', '<div class="hbars" id="monthBars">' + months.map(function (x) {
       return '<div class="hb" data-tip="' + esc(monthName(x.key) + ': ' + rp(x.amount)) + '"><span class="nm">' + esc(monthName(x.key)) + '</span><span class="htrack">' + (x.amount ? '<i style="width:' + (x.amount / maxM * 100).toFixed(1) + '%"></i>' : '') + '</span><span class="val">' + esc(x.amount ? rp(x.amount) : '–') + '</span></div>';
@@ -1096,6 +1103,58 @@
     h += card('Per coach', '<div class="acts" style="margin:0 0 10px"><button class="btn" type="button" data-act="thanks" id="thanksBtn">Bulan terima kasih setup</button></div><table class="mtab" id="moneyTab"><thead><tr><th>Coach</th><th>Paket</th><th class="hide-s">Cara bayar</th><th class="r">Harga</th><th class="hide-s">Jatuh tempo</th><th>Status</th><th class="hide-s">Setup</th></tr></thead><tbody>' + trs + '</tbody></table>', 'wide');
     $('page-uang').innerHTML = h;
   }
+
+  // ── Bukti bayar paket dari panel coach (T-3176) ──
+  function payqHtml() {
+    var list = data.payReqs || [], pi = data.payInfo || {};
+    var rows = list.length ? list.map(function (r) {
+      return '<div class="pq-row"><span class="mut">' + esc(dShort(String(r.at).slice(0, 10))) + '</span><span><b>' + esc(HUB[r.slug] || r.slug) + '</b> · ' + esc(r.name + ' ' + (CYCLE[r.cycle] || r.cycle).toLowerCase()) + '</span>' +
+        '<span class="amt">' + esc(rp(r.amount)) + '</span><button class="btn primary" type="button" data-act="payq-open" data-slug="' + esc(r.slug) + '" data-id="' + esc(r.id) + '">Cek bukti</button></div>';
+    }).join('') : '<p class="line1">Tidak ada bukti yang menunggu. Email masuk saat coach mengirim bukti.</p>';
+    var f = function (id, label, k, ph, mode) { return '<div><label for="' + id + '">' + label + '</label><input id="' + id + '" data-pi="' + k + '" value="' + esc(pi[k] || '') + '" placeholder="' + esc(ph) + '" autocomplete="off"' + (mode ? ' inputmode="' + mode + '"' : '') + '></div>'; };
+    var form = '<form class="form payinfo-form" novalidate><div class="two">' + f('pi-b', 'Bank', 'bank', 'BCA') + f('pi-a', 'Nomor rekening', 'account', '1234567890', 'numeric') + '</div>' +
+      '<div class="two">' + f('pi-h', 'Atas nama', 'holder', 'Nama pemilik rekening') + f('pi-q', 'Link gambar QRIS (opsional)', 'qris', 'https://…') + '</div>' +
+      '<div class="acts"><button class="btn primary" type="submit">Simpan</button></div></form>';
+    return '<div class="grid2">' + card('Bukti bayar menunggu' + (list.length ? ' (' + list.length + ')' : ''), '<div id="payq">' + rows + '</div>') +
+      card('Rekening untuk coach', '<p class="line1" style="margin:0 0 8px">Tampil di panel coach saat bayar paket.</p>' + form) + '</div><div style="height:16px"></div>';
+  }
+  var payqOpen = null;
+  function payqDialog(slug, id) {
+    var r = (data.payReqs || []).filter(function (x) { return x.slug === slug && x.id === id; })[0];
+    if (!r) return;
+    payqOpen = r;
+    var d = $('dlgPayq');
+    var kv = function (k, v) { return '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>'; };
+    d.innerHTML = '<form class="payq-form form" novalidate><h3>Bukti bayar · ' + esc(HUB[r.slug] || r.slug) + '</h3>' +
+      '<div id="pq-img"><p class="mut">Memuat foto…</p></div>' +
+      '<dl class="pq-kv">' + kv('Paket', r.name) + kv('Cara bayar', CYCLE[r.cycle] || r.cycle) + kv('Jumlah', rp(r.amount)) + kv('Dikirim', day(String(r.at).slice(0, 10))) + '</dl>' +
+      '<label for="pq-n">Alasan bila ditolak</label><input id="pq-n" maxlength="200" autocomplete="off" placeholder="mis. nominal kurang">' +
+      '<div class="acts"><button class="btn danger" type="button" data-act="payq-tolak">Tolak</button><button class="btn" type="button" data-act="payq-batal">Tutup</button><button class="btn primary" type="button" data-act="payq-ok">Konfirmasi lunas</button></div></form>';
+    d.showModal();
+    rpc0('pusatPayProof', [tok(), slug]).then(function (p) {
+      if (payqOpen !== r) return;
+      var ok = p && p.dataUrl && /^data:image\/(jpeg|png|webp);base64,/.test(p.dataUrl);
+      $('pq-img').innerHTML = ok ? '<img class="pq-img" alt="Foto bukti bayar" src="' + p.dataUrl + '">' : '<p class="bad">' + esc((p && p.error) || 'Foto bukti tidak ada.') + '</p>';
+    }, function (e) { if (payqOpen === r) $('pq-img').innerHTML = '<p class="bad">' + esc(e.message) + '</p>'; });
+  }
+  function payqDecide(ok) {
+    var r = payqOpen; if (!r) return;
+    var note = $('pq-n').value.trim();
+    if (!ok && !note) { toast('Tulis alasan penolakan untuk coach.', 'bad'); $('pq-n').focus(); return; }
+    toast(ok ? 'Mencatat pembayaran…' : 'Menolak bukti…');
+    rpc('pusatPayDecide', [tok(), r.slug, r.id, ok, note]).then(function (d) {
+      data = d; $('dlgPayq').close(); payqOpen = null; render();
+      toast(d.notice || (ok ? 'Lunas. Paket ' + r.name + ' dikirim ke coach.' : 'Bukti ditolak. Coach melihat alasannya.'), d.notice ? 'bad' : 'ok');
+    }, function (e) { toast(e.message, 'bad'); });
+  }
+  document.addEventListener('submit', function (ev) {
+    var f = ev.target.closest && ev.target.closest('.payinfo-form');
+    if (!f) return;
+    ev.preventDefault();
+    var v = {}; f.querySelectorAll('[data-pi]').forEach(function (i) { v[i.getAttribute('data-pi')] = i.value; });
+    toast('Menyimpan rekening…');
+    rpc('pusatPayInfoSave', [tok(), v]).then(function (d) { data = d; render(); toast('Rekening disimpan dan dikirim ke coach.', 'ok'); }, function (e) { toast(e.message, 'bad'); });
+  });
 
   // ── Halaman Sistem ──
   function renderSistem(rows) {
@@ -1407,6 +1466,9 @@
     }
     if (a === 'pay-edit') { var pe = ((data.money || {}).payments || []).filter(function (x) { return x.slug === slug && x.at === actBtn.getAttribute('data-at'); })[0]; if (pe) payDialog(pe); return; }
     if (a === 'payedit-batal') { $('dlgPay').close(); return; }
+    if (a === 'payq-open') { payqDialog(slug, actBtn.getAttribute('data-id')); return; }
+    if (a === 'payq-batal') { $('dlgPayq').close(); payqOpen = null; return; }
+    if (a === 'payq-ok' || a === 'payq-tolak') { payqDecide(a === 'payq-ok'); return; }
     if (a === 'payedit-hapus') {
       var pd2 = payEditing; if (!pd2) return;
       return ask('Hapus pembayaran?', 'Pembayaran ' + payKindName(pd2.kind) + ' ' + rp(pd2.amount) + ' (' + day(pd2.date) + ') dihapus.' + (pd2.kind === 'langganan' ? ' Jatuh tempo kembali ke tanggal sebelum bayar.' : ''), 'Hapus', true).then(function (y) {

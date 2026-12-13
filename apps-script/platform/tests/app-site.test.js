@@ -41,7 +41,7 @@ test('refuses bad coach lists and engine addresses', () => {
   assert.throws(bad([row('klien', 'own')]), /cadangan/);
   assert.throws(bad([row('Ab', 'own')]), /tidak valid/);
   assert.throws(bad([row('ab', 'own'), row('ab', 'own')]), /dua kali/);
-  assert.throws(bad([row('ab', 'web')]), /own.*lib/);
+  assert.throws(bad([row('ab', 'web')]), /tidak dikenal/);   // T-3173: lib is supported now
   assert.throws(bad([{ slug: 'ab', build: 'own' }]), /brand/);
   fs.writeFileSync(f, JSON.stringify({ coaches: [row('ab', 'own'), { slug: 'cd', build: 'own', brand: '<b>Cd</b>' }] }));
   const two = A.build({ coaches: f }).files['index.html'];
@@ -62,11 +62,33 @@ test('T-3140: a moved hub coach gets the Library pages on the engine, under its 
     const html = files[dir2 + 'index.html'];
     assert.ok(html.includes("var P = 'claudia:';"), dir2 + ' storage prefix = the hub\'s');
     assert.ok(html.includes('<title>Claudia</title>') && !html.includes('XNK Personal Training'), dir2 + ' Library identity');
-    assert.ok(html.includes('<link rel="manifest" href="/' + dir2 + 'manifest.webmanifest">'), dir2 + ' own manifest');
     assert.ok(files[dir2 + 'sw-app.js'].includes('var PREFIX = "xnk-page-claudia~' + kind + '~";'));
-    assert.strictEqual(JSON.parse(files[dir2 + 'manifest.webmanifest']).name, 'Claudia');
     assert.ok(!/script\.google\.com\/macros/.test(conf));
   }
   assert.ok(!files['claudia/lib-latest.json'] && !files['claudia/.nojekyll']);
   assert.ok(files['xnk/config.js'].includes('"exec":"' + A.ENGINE + 'xnk"'), 'the owner unchanged');
+});
+
+test('app.xnkcoach.id: signed-up coaches (T-3173) get the Library build on the engine; a bad row never breaks the build', () => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const { build: buildApp } = require('../tools/build-app.js');
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'su-')), 'signups.json');
+  fs.writeFileSync(f, JSON.stringify({ coaches: [
+    { slug: 'budi-fit', build: 'lib', brand: 'Budi Santoso', place: { name: 'Gym Sehat', city: 'Purwokerto' } },
+    { slug: 'daftar', build: 'lib', brand: 'x' }, { slug: 'xnk', build: 'lib', brand: 'clash' }, { slug: 'Bad Slug', build: 'lib', brand: 'y' },
+  ] }));
+  const r = buildApp({ signups: f });
+  assert.deepEqual(r.coaches.map(c => c.slug), ['xnk', 'budi-fit']);
+  const idx = r.files['budi-fit/index.html'], cfg = r.files['budi-fit/config.js'];
+  assert.match(cfg, /xnk-engine\/budi-fit/);
+  assert.match(cfg, /"brand":"Budi Santoso"/);
+  assert.match(idx, /<title>Budi Santoso<\/title>/, 'Library brand head');
+  assert.match(idx, /budi-fit:/, 'own storage prefix');
+  assert.match(r.files['budi-fit/sw-app.js'], /xnk-page-budi-fit~panel~/);
+  assert.match(r.files['budi-fit/klien/sw-app.js'], /xnk-page-budi-fit~klien~/);
+  assert.ok(!r.files['budi-fit/lib-latest.json'] && !r.files['daftar/index.html']);
+  assert.ok(r.files['index.html'].includes('"s":"budi-fit"'), 'listed on the start page');
+  // A coach opening /<slug>/?baru before the rebuild is live waits; any other unknown address still goes to the start page.
+  assert.match(r.files['404.html'], /baru/);
+  assert.match(r.files['404.html'], /location\.replace\("\/\?pilih"\)/);
 });

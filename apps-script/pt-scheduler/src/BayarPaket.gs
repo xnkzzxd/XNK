@@ -1,0 +1,152 @@
+// Bayar paket dari panel (T-3176, D63; docs/platform/Open.md §5): coach memilih paket dan cara bayar, membayar lewat
+// QRIS / transfer ke pemilik XNK, lalu mengunggah foto bukti. Tidak ada payment gateway: pemilik mengecek bukti di
+// XNK HQ dan menekan Konfirmasi; HQ lalu mengirim paket baru lewat hubPlan dan menandai permintaan lewat hubPayDecide.
+// Hanya untuk coach hub (HUB_SECRET); produksi xnk.my.id tidak pernah membayar paket.
+//
+// Satu permintaan terbuka per coach, di Script Property PLAN_PAY_REQ (JSON). Foto bukti di folder Drive privat
+// "XNK Paket" (tanpa link berbagi), hanya keluar sebagai data URL lewat hubPayProof (rahasia HQ).
+// Info pembayaran (bank, rekening, QRIS) dan tagihan (jatuh tempo) datang dari HQ di XNK_PLAN (`pay`, `bill`).
+
+// Harga = PUSAT_TIERS di XNK HQ dan hub-harga.js (tests/plan-pay.test.js menjaga). Studio di atas 5 coach diatur HQ.
+var PLAN_PRICES = {
+  starter: { bulanan: 99000, tahunan: 990000, lifetime: 3564000 },
+  pro30: { bulanan: 249000, tahunan: 2490000, lifetime: 8964000 },
+  pro: { bulanan: 399000, tahunan: 3990000, lifetime: 14364000 },
+  studio: { bulanan: 699000, tahunan: 6990000, lifetime: 25164000 },
+};
+var PLAN_PAY_CYCLES = ['bulanan', 'tahunan', 'lifetime'];
+var PLAN_PAY_MAX_B64 = 3000000;   // ±2,2 MB gambar; browser sudah mengecilkan ke JPEG ±300 KB
+var PLAN_PAY_FNS = ['requestPlanPay', 'cancelPlanPay'];   // tetap jalan saat baca saja (langganan lewat): justru untuk membayar
+
+function _planPayOn_() {
+  return String(PropertiesService.getScriptProperties().getProperty('HUB_SECRET') || '').length >= 32;
+}
+
+function _planPayRaw_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('XNK_PLAN') || 'null') || {}; } catch (e) { return {}; }
+}
+
+function _planPayReq_() {
+  try {
+    var r = JSON.parse(PropertiesService.getScriptProperties().getProperty('PLAN_PAY_REQ') || 'null');
+    return r && typeof r === 'object' && r.id ? r : null;
+  } catch (e) { return null; }
+}
+
+/** Permintaan tanpa ID berkas: untuk panel dan untuk hubStatus. */
+function _planPayView_(r) {
+  if (!r) return null;
+  return { id: String(r.id), at: String(r.at || ''), tier: String(r.tier || ''), name: (PLAN_TIERS[r.tier] || {}).name || String(r.tier || ''),
+    cycle: String(r.cycle || ''), amount: Number(r.amount) || 0, status: String(r.status || 'menunggu'),
+    note: String(r.note || ''), decidedAt: String(r.decidedAt || '') };
+}
+
+/** Panel: paket sekarang, harga, info bayar, tagihan, permintaan terakhir. Pemilik akun saja (bukan token coach). */
+function getPlanPay(token) {
+  requireAdmin_(token);
+  if (!_planPayOn_()) return { on: false };
+  var raw = _planPayRaw_();
+  var pay = raw.pay && typeof raw.pay === 'object' ? raw.pay : null;
+  return {
+    on: true, plan: _planInfo_(true), prices: PLAN_PRICES, cycles: PLAN_PAY_CYCLES,
+    pay: pay, bill: raw.bill && typeof raw.bill === 'object' ? raw.bill : null,
+    req: _planPayView_(_planPayReq_()),
+  };
+}
+
+/**
+ * Kirim bukti bayar. req = {tier, cycle, base64, mime}. Jumlah dihitung server dari PLAN_PRICES.
+ * Permintaan lama yang masih menunggu diganti (fotonya dibuang); yang sudah diputus HQ tidak disentuh.
+ */
+function requestPlanPay(token, req) {
+  requireAdmin_(token);
+  if (!_planPayOn_()) throw new Error('Pembayaran paket tidak tersedia di akun ini.');
+  if (_hubLeft_()) throw new Error('Akun ini sudah ditutup.');
+  req = req && typeof req === 'object' ? req : {};
+  var tier = String(req.tier || ''), cycle = String(req.cycle || '');
+  if (!PLAN_PRICES[tier]) throw new Error('Pilih paket Starter, Pro 30, Pro Unlimited atau Studio.');
+  if (PLAN_PAY_CYCLES.indexOf(cycle) === -1) throw new Error('Pilih bulanan, tahunan atau lifetime.');
+  var mime = String(req.mime || '');
+  if (['image/jpeg', 'image/png', 'image/webp'].indexOf(mime) === -1) throw new Error('Foto bukti harus JPG, PNG atau WEBP.');
+  var b64 = req.base64;
+  if (typeof b64 !== 'string' || b64.length < 100) throw new Error('Unggah foto bukti bayar.');
+  if (b64.length > PLAN_PAY_MAX_B64) throw new Error('Foto bukti terlalu besar (maks 2 MB).');
+  return _locked_(function () {
+    var props = PropertiesService.getScriptProperties();
+    var old = _planPayReq_();
+    var ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+    var id = 'pp' + Date.now().toString(36) + Utilities.getUuid().replace(/-/g, '').slice(0, 6);
+    var file = _planPayFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime, 'BAYAR_' + id + '.' + ext));   // privat
+    var r = { id: id, at: new Date().toISOString(), tier: tier, cycle: cycle, amount: PLAN_PRICES[tier][cycle], file: file.getId(), status: 'menunggu' };
+    props.setProperty('PLAN_PAY_REQ', JSON.stringify(r));
+    if (old && old.status === 'menunggu' && old.file) { try { DriveApp.getFileById(old.file).setTrashed(true); } catch (e) { /* sudah hilang */ } }
+    return { req: _planPayView_(r) };
+  });
+}
+
+/** Batalkan permintaan yang masih menunggu. */
+function cancelPlanPay(token) {
+  requireAdmin_(token);
+  if (!_planPayOn_()) return { req: null };
+  return _locked_(function () {
+    var r = _planPayReq_();
+    if (!r || r.status !== 'menunggu') return { req: _planPayView_(r) };
+    if (r.file) { try { DriveApp.getFileById(r.file).setTrashed(true); } catch (e) { /* sudah hilang */ } }
+    PropertiesService.getScriptProperties().deleteProperty('PLAN_PAY_REQ');
+    return { req: null };
+  });
+}
+
+function _planPayFolder_() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('PLAN_PAY_FOLDER_ID');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* hilang: buat baru */ } }
+  var folder = DriveApp.createFolder('XNK Paket');
+  props.setProperty('PLAN_PAY_FOLDER_ID', folder.getId());
+  return folder;
+}
+
+/** XNK HQ: permintaan terbuka + foto bukti (data URL). */
+function hubPayProof(secret) {
+  _hubAuth_(secret);
+  var r = _planPayReq_();
+  if (!r) return { req: null };
+  var out = { req: _planPayView_(r), dataUrl: '' };
+  if (r.file) { try { out.dataUrl = _photoDataUrl_(r.file); } catch (e) { out.error = 'Foto bukti tidak ditemukan.'; } }
+  return out;
+}
+
+/**
+ * XNK HQ: putuskan permintaan. ok = true (lunas; paketnya dikirim HQ lewat hubPlan) atau false (ditolak, dengan catatan).
+ * id harus sama dengan permintaan terbuka, supaya permintaan yang sudah diganti coach tidak ikut diputus.
+ */
+function hubPayDecide(secret, id, ok, note) {
+  _hubAuth_(secret);
+  return _locked_(function () {
+    var r = _planPayReq_();
+    if (!r || r.id !== String(id || '')) throw new Error('Permintaan bayar tidak ditemukan.');
+    if (r.status !== 'menunggu') return { req: _planPayView_(r) };
+    r.status = ok === true ? 'ok' : 'tolak';
+    r.note = String(note == null ? '' : note).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200);
+    r.decidedAt = new Date().toISOString();
+    PropertiesService.getScriptProperties().setProperty('PLAN_PAY_REQ', JSON.stringify(r));
+    return { req: _planPayView_(r) };
+  });
+}
+
+/** Info bayar dan tagihan dari HQ (dipakai hubPlan). Tidak valid = dibuang, bukan error. */
+function _planPayClean_(pay) {
+  if (!pay || typeof pay !== 'object') return null;
+  var s = function (v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n); };
+  var out = { bank: s(pay.bank, 40), account: s(pay.account, 40).replace(/[^\d\s-]/g, ''), holder: s(pay.holder, 60) };
+  var q = s(pay.qris, 400);
+  if (/^https:\/\/[^\s"'<>]+$/.test(q)) out.qris = q;
+  return out.account || out.qris ? out : null;
+}
+function _planBillClean_(bill) {
+  if (!bill || typeof bill !== 'object') return null;
+  var cycle = PLAN_PAY_CYCLES.indexOf(String(bill.cycle)) !== -1 ? String(bill.cycle) : '';
+  var due = /^\d{4}-\d{2}-\d{2}$/.test(String(bill.due || '')) ? String(bill.due) : '';
+  var price = Math.max(0, Math.floor(Number(bill.price) || 0));
+  return cycle ? { cycle: cycle, due: due, price: price } : null;
+}

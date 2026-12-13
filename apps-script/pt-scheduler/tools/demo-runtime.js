@@ -280,6 +280,16 @@
   // T-3187: ?datareq = Hapus akun / perbaikan data menyala, dengan dua permintaan menunggu (Dewi minta perbaikan, Raka minta hapus).
   var DATAREQ = /[?&]datareq\b/.test(location.search);
   if (DATAREQ) props.DATA_REQUESTS_ENABLED = 'true';
+  // T-3176: ?bayar = coach hub dalam masa coba Pro dengan info rekening (Pengaturan → Akun → Bayar / naik paket);
+  // ?bayartunggu = bukti sudah terkirim dan menunggu konfirmasi.
+  if (/[?&]bayar(tunggu)?\b/.test(location.search)) {
+    props.HUB_SECRET = 'd'.repeat(40);
+    props.XNK_PLAN = JSON.stringify({ tier: 'pro', trialUntil: wibDay(9), after: 'free', upgradeWa: '6281200000000',
+      pay: { bank: 'BCA', account: '123 456 7890', holder: 'XNK Coach' } });
+  }
+  if (/[?&]bayartunggu\b/.test(location.search)) {
+    props.PLAN_PAY_REQ = JSON.stringify({ id: 'ppdemo', at: new Date(Date.now() - 3600e3).toISOString(), tier: 'pro30', cycle: 'bulanan', amount: 249000, status: 'menunggu' });
+  }
   var clients = [
     // id, name, phone, goal, package, total, used, key, joined (days ago)
     ['PT-1', 'Sari Wulandari', '6281200000001', 'Turun berat badan', 'P2', 12, 7, DEMO_KEY, 70],

@@ -69,6 +69,7 @@
         (offPro.length ? '<p class="plan-cap">Ada di Pro</p>' + chips(offPro) : '') +
         (offStudio.length ? '<p class="plan-cap">Ada di Studio</p>' + chips(offStudio) : '') + '</details>' : '') +
       (!off.length ? '<p class="plan-cap">Semua fitur termasuk</p>' : '') +
-      (link && (off.length || cl.max) ? '<a class="btn btn-primary btn-block plan-up" href="' + h(link) + '" target="_blank" rel="noopener">' + icon('message-circle') + ' Naik paket via WhatsApp</a>' : '') +
+      (window.ppCardHtml ? window.ppCardHtml(link) :   // T-3176: bayar dari panel (part 34)
+        link && (off.length || cl.max) ? '<a class="btn btn-primary btn-block plan-up" href="' + h(link) + '" target="_blank" rel="noopener">' + icon('message-circle') + ' Naik paket via WhatsApp</a>' : '') +
       '<p class="plan-foot">' + icon('info') + 'Klien cuti tidak dihitung</p></div>';
   };

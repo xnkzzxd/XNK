@@ -66,6 +66,10 @@ create table if not exists hq_settings (
   value jsonb not null
 );
 
+-- T-3176: coaches from self sign-up (xnkcoach.id/daftar) are registered by the engine, not copied from the old HQ;
+-- their trial end lives in hq_subs.trial (T-3180).
+alter table hq_coaches add column if not exists source text not null default '';   -- '' (hub / wizard) | 'signup'
+alter table hq_subs    add column if not exists trial  text not null default '';   -- YYYY-MM-DD: Pro until this day, then Free
 alter table hq_history alter column trigger_min type numeric;  -- was integer in the first version
 
 alter table hq_coaches  enable row level security;
