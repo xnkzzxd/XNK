@@ -5,7 +5,7 @@
 // xnk.my.id; --exec picks its backend (owner's choice until the move night: the rehearsal copy on Supabase).
 // Output: dist/xnkcoach (not committed). Workflow xnkcoach.yml pushes it to the branch site-xnkcoach, which Cloudflare
 // publishes as it is (no build on Cloudflare).
-//   node apps-script/pt-scheduler/tools/build-xnkcoach.js [outDir] [--exec URL] [--hub <hub repo dir>] [--engine URL] [--sitekey KEY]
+//   node apps-script/pt-scheduler/tools/build-xnkcoach.js [outDir] [--exec URL] [--hub <hub repo dir>] [--engine URL] [--sitekey KEY] [--signups FILE]
 // Each address keeps its own logins and device copies (browser storage is per address), so people log in once there.
 const fs = require('fs');
 const path = require('path');
@@ -33,6 +33,26 @@ function movedDest(cfg) {
   try { mv = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps-script', 'platform', 'moved.json'), 'utf8')); } catch (e) { /* none */ }
   if (mv && mv.on && mv.panel && mv.client) dest.xnk = { panel: mv.panel, klien: mv.client };
   return dest;
+}
+
+// T-3173: coaches who signed up (engine GET _coaches, saved by xnkcoach.yml) get a card in the landing's Masuk list,
+// opening their portal on app.xnkcoach.id (they have no page at xnkcoach.id/<slug>/ yet, T-3174). Blocked ones are
+// never in that list. A bad row is skipped, never a failed build.
+const APP_ORIGIN = 'https://app.xnkcoach.id';
+function signupCards(file) {
+  if (!file) return [];
+  let j = null;
+  try { j = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return []; }
+  const out = [];
+  for (const c of (j && j.coaches) || []) {
+    const slug = String(c && c.slug || '');
+    if (!/^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/.test(slug) || /--/.test(slug) || OWN_DIRS.includes(slug)) continue;
+    const brand = String(c.brand || '').trim().slice(0, 60) || slug;
+    const pl = c.place || {}, city = String(pl.city || '').trim().slice(0, 40);
+    out.push({ slug, brand, place: city ? { name: String(pl.name || '').trim().slice(0, 60), city } : null,
+      infoUrl: APP_ORIGIN + '/' + slug + '/klien/', url: APP_ORIGIN + '/' + slug + '/', aliases: [] });
+  }
+  return out;
 }
 
 function manifest(base) {
@@ -64,7 +84,7 @@ function buildXnkcoach(opts) {
     // sitemap and llms.txt point at it. Booking buttons open the coach's portal: the new app for moved coaches, the hub
     // for the rest.
     const klienOf = c => (dest[c.slug] && dest[c.slug].klien) || c.klienUrl || c.url || HUB_ORIGIN + '/' + c.slug + '/klien/';
-    const files = Object.assign(hubBuild.landingFiles(hub, { base: HUB_ORIGIN, origin: ORIGIN, dest, demo: DEMO, pages: true }),
+    const files = Object.assign(hubBuild.landingFiles(hub, { base: HUB_ORIGIN, origin: ORIGIN, dest, demo: DEMO, pages: true, extra: signupCards(opts.signups) }),
       hubBuild.coachPageFiles(hub, { origin: ORIGIN, klienOf }));
     for (const n of Object.keys(files)) {
       const top = n.split('/')[0];
@@ -117,6 +137,7 @@ if (require.main === module) {
   const flag = k => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] || undefined : undefined; };
   const engine = flag('--engine');     // T-3173: engine base for the sign-up page (default xnk-prod)
   const sitekey = flag('--sitekey');   // Turnstile site key (default Cloudflare's test key)
-  const out = buildXnkcoach({ outDir: args[0] ? path.resolve(args[0]) : undefined, exec, hub, engine, sitekey });
+  const signups = flag('--signups');   // engine's _coaches answer saved to a file (sign-up coaches in the Masuk list)
+  const out = buildXnkcoach({ outDir: args[0] ? path.resolve(args[0]) : undefined, exec, hub, engine, sitekey, signups: signups && path.resolve(signups) });
   console.log('xnkcoach: ' + path.relative(process.cwd(), out));
 }
