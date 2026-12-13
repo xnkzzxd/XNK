@@ -7,7 +7,8 @@
 //   import   → fresh live copy (staged, repeat while not done)
 //   files    → photos and proofs (repeat while not done)
 //   check    → copy verified + the engine answers for this coach
-//   live     → tenant marked live (XNK_LIVE=true): rehearsal rules off, nightly way back allowed
+//   live     → tenant marked live (XNK_LIVE=true): rehearsal rules off, nightly way back allowed; deps.pushBack (when
+//              given, T-3140) then switches the old project's nightly copy back on (a failure there only alerts)
 //   redirect → old addresses start redirecting (GitHub dispatch; skipped = owner/Claude flips moved.json)
 //   done
 // A failure before `live` switches the old system back on (freeze off) and stops: the coach keeps working on the old
@@ -53,7 +54,12 @@ async function run(state, deps) {
         if (!r.ok) throw new Error('pemeriksaan gagal: ' + (r.why || ''));
         note(r.info || {}); next(); continue;
       }
-      if (s.step === 'live') { await deps.setLive(); note(); next(); continue; }
+      if (s.step === 'live') {
+        await deps.setLive();
+        let pb = null;
+        if (deps.pushBack) { try { await deps.pushBack(); pb = 'ok'; } catch (e) { pb = String((e && e.message) || e).slice(0, 200); } }
+        note(pb == null ? {} : { pushBack: pb }); next(); continue;
+      }
       if (s.step === 'redirect') {
         const r = await deps.redirect();
         if (r && r.ok === false) throw new Error('redirect gagal: ' + (r.error || ''));
@@ -76,11 +82,12 @@ async function run(state, deps) {
 
 function summary(s) {
   const lines = s.log.map((l) => l.t.slice(11, 16) + ' UTC  ' + l.step + (l.error ? '  GAGAL: ' + l.error : '') +
+    (l.pushBack && l.pushBack !== 'ok' ? '  salinan balik belum menyala: ' + l.pushBack : '') +
     (l.rows != null ? '  ' + l.rows + ' baris' : '') + (l.copied != null && !l.more ? '  ' + l.copied + ' file' : ''));
   const tail = s.error
     ? (s.error.back ? 'Sistem lama dinyalakan lagi; klien tetap memakai alamat lama. Tidak ada data yang hilang.' : 'Data sudah di sistem baru; sistem lama tetap baca saja.')
     : 'Semua langkah lolos.';
-  return lines.join('\n') + '\n\n' + tail;
+  return (s.dry ? 'DRY RUN: sistem lama tidak dibekukan, tidak ada pengalihan.\n\n' : '') + lines.join('\n') + '\n\n' + tail;
 }
 
 module.exports = { STEPS, fresh, run, summary };

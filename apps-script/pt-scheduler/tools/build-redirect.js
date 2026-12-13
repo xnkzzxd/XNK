@@ -26,18 +26,33 @@ function letters(t) { return Array.from(t).map((c, i) => `<span style="--i:${i}"
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 
+// T-3140 (a hub coach on xnk.web.id, many coaches on one origin) — optional, the default page is unchanged:
+//   prefix   this coach's storage prefix ('claudia:'): login, saves and theme are read under it; the new page stores
+//            them under its own prefix (app.xnkcoach.id runs the same shim)
+//   scope    only service workers whose scope starts with this path ('/claudia/') are removed
+//   caches   only caches whose name starts with this ('xnk-page-claudia~') are deleted; other coaches' stay
+//   brand    the coach's name instead of XNK (white label), no XNK logo, no web fonts (the hub's strict CSP)
 function redirectPage(opts) {
   const to = String(opts && opts.to || '');
   if (!/^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9/_-]*$/.test(to)) throw new Error('redirect: bad target ' + to);
-  const title = (opts && opts.title) || 'XNK pindah ke xnkcoach.id';
-  return `<!DOCTYPE html>
+  const o = opts || {};
+  const prefix = String(o.prefix || ''), scope = String(o.scope || ''), cpre = String(o.caches || ''), brand = String(o.brand || '');
+  if (prefix && !/^[a-z0-9-]+:$/.test(prefix)) throw new Error('redirect: bad prefix');
+  if (scope && !/^\/[a-z0-9-]+\/$/.test(scope)) throw new Error('redirect: bad scope');
+  if (cpre && !/^[a-z0-9~-]+$/.test(cpre)) throw new Error('redirect: bad cache prefix');
+  if (brand.length > 60) throw new Error('redirect: brand too long');
+  return pageHtml(to, o.title || (brand ? brand + ' pindah ke alamat baru' : 'XNK pindah ke xnkcoach.id'), prefix, scope, cpre, brand);
+}
+
+function pageHtml(to, title, prefix, scope, cpre, brand) {
+  let html = `<!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>${esc(title)}</title>
 <meta http-equiv="refresh" content="3;url=${esc(to)}">
 <link rel="canonical" href="${esc(to)}">
-<script>try{var t=localStorage.getItem('xnk_theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<script>try{var t=localStorage.getItem(${JSON.stringify(prefix + 'xnk_theme').replace(/"/g, "'")});if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;700;800&display=swap">
 <style>:root{--bg:#fafaf9;--fg:#0b0b0b;--muted:#676764;--line:rgba(11,11,11,.09);--ink:#0b0b0b;--on-ink:#fff;color-scheme:light dark}
@@ -87,7 +102,7 @@ header{grid-column:1/-1}h1 .ln>*{white-space:nowrap}h1{font-size:min(23dvh,15vw,
 (function () {
   var TO = ${JSON.stringify(to)}, KEYS = ${JSON.stringify(HANDOFF_KEYS)};
   var data = {}, n = 0;
-  try { KEYS.forEach(function (k) { var v = localStorage.getItem(k); if (v) { data[k] = v; n++; } }); } catch (e) {}
+  try { KEYS.forEach(function (k) { var v = localStorage.getItem(${prefix ? JSON.stringify(prefix) + ' + k' : 'k'}); if (v) { data[k] = v; n++; } }); } catch (e) {}
   var url = TO + location.search;
   if (n) {
     var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
@@ -100,9 +115,9 @@ header{grid-column:1/-1}h1 .ln>*{white-space:nowrap}h1{font-size:min(23dvh,15vw,
   try {
     var jobs = [];
     if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
-      jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+      jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs${scope ? `.filter(function (r) { return r.scope.indexOf(location.origin + ${JSON.stringify(scope)}) === 0; })` : ''}.map(function (r) { return r.unregister(); })); }));
     }
-    if (window.caches && caches.keys) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+    if (window.caches && caches.keys) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks${cpre ? `.filter(function (k) { return k.indexOf(${JSON.stringify(cpre)}) === 0; })` : ''}.map(function (k) { return caches.delete(k); })); }));
     Promise.all(jobs).then(go, go);
     setTimeout(go, Math.max(MIN, 1500));
   } catch (e) { go(); }
@@ -115,13 +130,23 @@ header{grid-column:1/-1}h1 .ln>*{white-space:nowrap}h1{font-size:min(23dvh,15vw,
 <span class="to${to.length > 26 ? ' long' : ''}">${letters(to.replace(/^https:\/\//, '').replace(/\/$/, ''))}</span>
 <a href="${esc(to)}">Buka sekarang<b>&rarr;</b></a><div class="bar"></div></div></main></body></html>
 `;
+  if (brand) {
+    const swap = (a, b) => { if (!html.includes(a)) throw new Error('redirect: not found ' + a.slice(0, 40)); html = html.split(a).join(b); };
+    swap('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n', '');
+    swap('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;700;800&display=swap">\n', '');
+    swap('<header><span><i role="img" aria-label="XNK"></i>XNK</span>', '<header><span>' + esc(brand) + '</span>');
+    swap('aria-label="XNK pindah ke alamat baru"', 'aria-label="' + esc(brand) + ' pindah ke alamat baru"');
+  }
+  return html;
 }
 
-function killWorker() {
+// cpre (T-3140): delete only caches whose name starts with it (one hub coach's), never the other coaches' caches.
+function killWorker(cpre) {
+  if (cpre && !/^[a-z0-9~-]+$/.test(cpre)) throw new Error('redirect: bad cache prefix');
   return `// Phase V (T-3131): this address moved. Clear this worker's caches and remove it, so the redirect page loads.
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
-  e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })
+  e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks${cpre ? `.filter(function (k) { return k.indexOf(${JSON.stringify(cpre)}) === 0; })` : ''}.map(function (k) { return caches.delete(k); })); })
     .then(function () { return self.registration.unregister(); })
     .then(function () { return self.clients.matchAll({ type: 'window' }); })
     .then(function (cs) { cs.forEach(function (c) { try { c.navigate(c.url); } catch (e) {} }); }));
