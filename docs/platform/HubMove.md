@@ -48,7 +48,7 @@ on real data **before** the move night.
     "live" unfreezes the old app; nothing is lost.
 11. If the redirect step was skipped: Hub XNK → aksi `pindah` (slug, panel `https://app.xnkcoach.id/<slug>/`, mesin
     `https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/<slug>`). Way back: aksi `batal-pindah`.
-11b. A coach with an own domain (Vinna: coachvin.my.id, a GitHub Pages site built by `build-tenant.js` from its repo): move with `"to": "https://<domain>/klien/", "site": "https://<domain>"`, hub `moved.app` = `https://<domain>/`, and right after "live" set the repo's `config.json` `exec` to `<engine>/<slug>` (the CLI builds engine sites by itself). Not listed on app.xnkcoach.id.
+11b. A coach with an own domain (Vinna: coachvin.my.id, a GitHub Pages site built by `build-tenant.js` from its repo): move with `"to": "https://<domain>/klien/", "site": "https://<domain>"`, hub `moved.app` = `https://<domain>/`, and right after "live" set the repo's `config.json` `exec` to `<engine>/<slug>` (the CLI builds engine sites by itself). Vinna is on app.xnkcoach.id/vinna too (Zan, 13 Dec: both addresses work).
 12. After: `cron.unschedule('xnk-cutover-<slug>')`. The 07:00 health email lists the coach for 14 days by itself
     (`XNK_CUTOVER`). XNK HQ still talks to the old project (status, plan, read-only, weekly backup); until HQ reads
     moved coaches from the engine (T-3141, HQ thread) a plan change in HQ must also be set on the engine by hand.
