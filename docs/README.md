@@ -3,7 +3,7 @@
 One line per phase: letter, topic, folder, task range, status. Status: **built** · **pending** (paused by the owner) · **redo** (plan being rewritten in another session) · **backlog** (not built, not scheduled).
 Task status in every `TODO.md`: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` deferred or dropped by the owner.
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, voice, content pillars, visual rules): [brand/](brand/README.md).
-Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AK**; the next free range is **T-3200**.
+Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AM**; the next free range is **T-3400**.
 
 | Phase | Topic | Folder | Tasks | Status |
 | --- | --- | --- | --- | --- |
@@ -36,6 +36,7 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | AI | Evidence-based exercise library: sourced muscles for every exercise, own names get muscles, 4 levels + entry test, ~30 built-in templates (4 equipment setups), exercise swaps; Hevy-based library v5 with our own videos | [gerakan/](gerakan/) | T-2900+ | built 2026-12-04 |
 | AJ | Workout sync coach ↔ client: read-only workout view, session shows the logged workout instead of "Catat latihan", latest save wins, 60 s version check, share card follows edits | [sinkron/](sinkron/TODO.md) | T-3000+ | built (2026-12-05) |
 | AK | Client ratings on the coach profile (★ average, star bars, aspects, consented comments, all-reviews sheet, hide), chips, hub info page, landing; coach tab Ulasan with report, warnings, push, poster template | [rating/](rating/README.md) | T-3200+ | built (2026-12-06), waiting for the owner's screenshot approval |
+| AL | Notifications on Supabase: coach alert types and switches, clean push text, deep links, quiet hours; then rich push, bell list, Android TWA + FCM, bill push | [notif/](notif/README.md) | T-3300+ | in progress (2026-12-13) |
 | — | Reminder texts: tone rules and sources of the science tips | [reminder/Sumber.md](reminder/Sumber.md) | — | built (2026-11) |
 
 Notes

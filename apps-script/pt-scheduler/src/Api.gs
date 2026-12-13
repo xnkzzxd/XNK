@@ -36,7 +36,7 @@ function _apiTable_() {
     hubPayProof: hubPayProof,
     hubPayDecide: hubPayDecide,
     getCoachReviews: getCoachReviews,
-    // admin: admin token (175)
+    // admin: admin token (177)
     checkAdminSession: checkAdminSession,
     changeAdminPin: changeAdminPin,
     getAdminBootstrap: getAdminBootstrap,
@@ -149,6 +149,8 @@ function _apiTable_() {
     saveAdminPush: saveAdminPush,
     removeAdminPush: removeAdminPush,
     setAdminPushPrefs: setAdminPushPrefs,
+    sendAdminTestPush: sendAdminTestPush,
+    setNotifQuiet: setNotifQuiet,
     previewReminderText: previewReminderText,
     setMemberReminderPrefs: setMemberReminderPrefs,
     getRenewalRequests: getRenewalRequests,
@@ -212,13 +214,14 @@ function _apiTable_() {
     uploadPayQris: uploadPayQris,
     deletePayQris: deletePayQris,
     getPayQris: getPayQris,
-    // member: member token (76)
+    // member: member token (77)
     getMemberProfile: getMemberProfile,
     getMemberSessions: getMemberSessions,
     getMyPushStatus: getMyPushStatus,
     saveMyPush: saveMyPush,
     removeMyPush: removeMyPush,
     setMyPushPrefs: setMyPushPrefs,
+    sendMyTestPush: sendMyTestPush,
     clientBookSchedule: clientBookSchedule,
     clientBookRecurring: clientBookRecurring,
     clientRescheduleSchedule: clientRescheduleSchedule,
@@ -300,6 +303,7 @@ function _apiWrites_() {
     setMemberCoach: 1,
     assignClientsToCoach: 1,
     registerNewClient: 1,
+    setNotifQuiet: 1,
     saveClientNutrition: 1,
     decideNutritionAdvice: 1,
     addCoach: 1,

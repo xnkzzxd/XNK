@@ -1393,7 +1393,7 @@ function sendRingkasanOwner_(ctx) {
   var text = _rmdFill_(_rmdTemplate_('ringkasan-owner'), {
     bulan: RMD_MONTH_NAMES_ID[m - 1] + ' ' + y, sesi: sum.sessions, jam: sum.hours, klienbaru: sum.newClients, pendapatan: rp(sum.revenue), target: lines.join('')
   });
-  kirimNotifTelegram_(_escHtml_(text));
+  kirimNotifTelegram_(_escHtml_(text), { type: 'ringkasan' });
   return true;
 }
 var RMD_MONTH_NAMES_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];

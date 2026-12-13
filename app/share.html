@@ -3901,6 +3901,12 @@ button.quote-card > .li-sub { margin: 0; }
   .settings-pane .pane-head { min-height: 38px; }
 }
 @media (min-width: 768px) and (pointer: coarse) { .sn-group .settings-nav-item { min-height: 44px; } }
+/* Fase AL: kartu notifikasi (pengaturan coach dan Saya klien) */
+.px-list { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+.px-list .px-row { min-height: 48px; border-bottom: 1px solid var(--border); gap: 12px; }
+.px-list .px-row:last-child { border-bottom: 0; }
+.px-quiet { width: auto; min-height: 40px; font-size: 16px; padding: 6px 10px; }
+.px-test { align-self: flex-start; min-height: 44px; }
 /* Keuangan ala macOS (Keuangan Gelombang 1, 2026-12-13, pilihan pemilik): kartu gelap khas di atas, bagian di sidebar
    (desktop) atau daftar berkelompok (HP), filter = menu pilih (tanpa chip). Komponen baris sama dengan Pengaturan (.sn-group). */
 .fin-mac { gap: 16px; }

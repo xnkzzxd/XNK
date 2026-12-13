@@ -23,9 +23,9 @@
 var PUSH_SUBS_SHEET = 'PushSubs';
 var PUSH_OUT_SHEET = 'PushOutbox';
 var PUSH_SUBS_HEADERS = ['Sub ID', 'Peran', 'Member ID', 'Endpoint', 'p256dh', 'auth', 'Label', 'Dibuat', 'Terakhir Terlihat', 'Mati', 'Gagal'];
-var PUSH_OUT_HEADERS = ['ID', 'Kunci', 'Dibuat', 'Sub ID', 'Jenis', 'Judul', 'Isi', 'URL', 'Status', 'Percobaan', 'Diambil'];
+var PUSH_OUT_HEADERS = ['ID', 'Kunci', 'Dibuat', 'Sub ID', 'Jenis', 'Judul', 'Isi', 'URL', 'Status', 'Percobaan', 'Diambil', 'Kirim Setelah', 'Tag'];
 var PUSH_GROUPS_MEMBER = ['sesi', 'pr', 'makan'];
-var PUSH_GROUPS_ADMIN = ['sesi', 'perpanjangan', 'cuti', 'ulasan'];   // Fase AK: ulasan baru dari klien
+// Grup coach: NOTIF_ADMIN_GROUPS di Notif.gs (sesi, booking, batal, klien, perpanjangan, cuti, ulasan, kesehatan, data, keamanan, aktivitas).
 var PUSH_MAX_DEVICES_MEMBER = 5;
 var PUSH_MAX_DEVICES_ADMIN = 10;
 var PUSH_HOST_OK = [/(^|\.)fcm\.googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)push\.apple\.com$/, /(^|\.)notify\.windows\.com$/];
@@ -54,7 +54,7 @@ function _pushGroupOf_(kind) {
   return kind;   // pr, perpanjangan
 }
 
-function _pushGroupsFor_(role) { return role === 'admin' ? PUSH_GROUPS_ADMIN : PUSH_GROUPS_MEMBER; }
+function _pushGroupsFor_(role) { return role === 'admin' ? _notifAdminGroups_() : PUSH_GROUPS_MEMBER; }
 
 function _pushFirst_(name) {
   var s = String(name || '').trim().split(/\s+/)[0] || '';
@@ -97,7 +97,8 @@ function _pushSubsAll_() {
     var r = data[i];
     if (!r[0]) continue;
     out.push({ id: String(r[0]), role: String(r[1]), memberId: String(r[2]), endpoint: String(r[3]), p256dh: String(r[4]), auth: String(r[5]),
-      label: String(r[6] || ''), created: Number(r[7]) || 0, seen: Number(r[8]) || 0, off: _pushOffFrom_(r[9]), fails: Number(r[10]) || 0, rowNum: i + 1 });
+      label: String(r[6] || ''), created: Number(r[7]) || 0, seen: Number(r[8]) || 0, off: _pushEffOff_(String(r[1]), _pushOffFrom_(r[9])),
+      offRaw: _pushOffFrom_(r[9]), fails: Number(r[10]) || 0, rowNum: i + 1 });
   }
   return out;
 }
@@ -109,7 +110,7 @@ function _pushStatus_(role, memberId, endpoint) {
   var mine = _pushSubsAll_().filter(function(s) { return s.role === role && s.memberId === memberId; });
   var cur = null;
   if (endpoint) { var id = _pushSubId_(String(endpoint)); mine.forEach(function(s) { if (s.id === id) cur = s; }); }
-  return { on: true, key: _pushPublicKey_(), kinds: _pushGroupsFor_(role).slice(),
+  return { on: true, key: _pushPublicKey_(), kinds: _pushGroupsFor_(role).slice(), quiet: role === 'admin' ? _notifQuietChoice_() : '',
     devices: mine.map(_pushDeviceView_), current: { subscribed: !!cur, off: cur ? cur.off : [] } };
 }
 
@@ -127,7 +128,7 @@ function _pushSave_(role, memberId, sub, label) {
     all.forEach(function(x) { if (x.id === id) same = x; });
     if (same) {
       // Perangkat yang sama, mungkin akun lain yang masuk: ikut akun yang sekarang. Pilihan grup dipertahankan bila akun sama.
-      var keepOff = (same.role === role && same.memberId === memberId) ? same.off.join(',') : '';
+      var keepOff = (same.role === role && same.memberId === memberId) ? same.offRaw.join(',') : '';
       sheet.getRange(same.rowNum, 2, 1, 10).setValues([[role, memberId, s.endpoint, s.p256dh, s.auth, name || same.label, same.created || now, now, keepOff, 0]]);
       return;
     }
@@ -158,7 +159,7 @@ function _pushPrefs_(role, memberId, endpoint, off) {
   _locked_(function() {
     var sheet = _pushSubsSheet_();
     _pushSubsAll_().forEach(function(x) {
-      if (x.id === id && x.role === role && x.memberId === memberId) { sheet.getRange(x.rowNum, 10).setValue(clean.join(',')); found = true; }
+      if (x.id === id && x.role === role && x.memberId === memberId) { sheet.getRange(x.rowNum, 10).setValue(_pushRawOff_(role, clean).join(',')); found = true; }
     });
   });
   if (!found) throw new Error('Perangkat ini belum mengaktifkan notifikasi.');
@@ -306,19 +307,22 @@ function _pushEnqueue_(msgs, subs) {
   subs = subs || _pushSubsAll_();
   if (!subs.length) return 0;
   var sheet = _pushOutSheet_();
+  _pushEnsureOutCols_(sheet);
   var have = {};
   var data = sheet.getDataRange().getValues();
   for (var i = 1; i < data.length; i++) if (data[i][1]) have[String(data[i][1])] = true;
   var now = Date.now(), rows = [], n = data.length;
   msgs.forEach(function(m) {
     var group = _pushGroupOf_(m.kind);
+    var after = m.quiet ? _notifSendAfter_(now, m) : 0;   // jam tenang: hanya pemberitahuan coach seketika (Notif.gs)
     subs.forEach(function(s) {
       if (m.target === 'admin' ? s.role !== 'admin' : (s.role !== 'member' || 'm:' + s.memberId !== m.target)) return;
+      if (m.onlySub && s.id !== m.onlySub) return;
       if (s.off.indexOf(group) !== -1) return;
       var key = m.kind + '|' + m.slot + '|' + s.id;
       if (have[key]) return;
       have[key] = true;
-      rows.push(['PO-' + now + '-' + (n + rows.length), key, now, s.id, m.kind, m.title, m.body, '/', 'baru', 0, 0]);
+      rows.push(['PO-' + now + '-' + (n + rows.length), key, now, s.id, m.kind, m.title, m.body, String(m.url || '/'), 'baru', 0, 0, after || '', String(m.tag || '')]);
     });
   });
   if (!rows.length) return 0;
@@ -345,21 +349,7 @@ function _pushEvent_(msg) {
   } catch (e) { Logger.log('Push seketika gagal: ' + e); return 0; }
 }
 
-/**
- * Fase V (D13): coach yang pindah ke mesin baru tidak memakai Telegram lagi. Dengan NOTIF_PUSH_ALERTS=true (dipasang
- * alat pindah), pemberitahuan pemilik dari kirimNotifTelegram_ juga dikirim sebagai push ke perangkat coach: baris
- * pertama jadi judul, sisanya isi, tanpa HTML. Tanpa properti itu tidak terjadi apa-apa (produksi tidak berubah).
- */
-function _notifPushAlert_(pesan) {
-  if (_pushProp_('NOTIF_PUSH_ALERTS') !== 'true' || !_pushOn_()) return 0;
-  var plain = String(pesan == null ? '' : pesan).replace(/<[^>]+>/g, '')
-    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
-  var lines = plain.split(/\r?\n/).map(function(x) { return x.trim(); }).filter(String);
-  if (!lines.length) return 0;
-  var title = _pushClip_(lines[0], 60);
-  var body = _pushClip_(lines.slice(1).join(' · '), 160) || title;
-  return _pushEvent_({ target: 'admin', kind: 'info', slot: _sha256Hex_(plain).slice(0, 12) + '-' + Date.now(), title: title, body: body });
-}
+// _notifPushAlert_ (pemberitahuan coach sebagai push) ada di Notif.gs.
 
 /** Opsional: PUSH_GH_TOKEN = token GitHub dengan izin Actions (write). Tanpa itu pesan menunggu giliran cron (<= ~15 menit). */
 function _pushKick_() {
@@ -393,7 +383,8 @@ function _pushReadyCount_(now) {
   for (var i = 1; i < data.length; i++) {
     var r = data[i], st = String(r[8]);
     var ready = st === 'baru' || (st === 'diambil' && now - (Number(r[10]) || 0) > PUSH_LEASE_MS);
-    if (ready && now - (Number(r[2]) || 0) <= PUSH_EXPIRE_MS && (Number(r[9]) || 0) < PUSH_MAX_TRIES) n++;
+    if (ready && (Number(r[11]) || 0) > now) continue;   // jam tenang
+    if (ready && now - _pushBornAt_(r) <= PUSH_EXPIRE_MS && (Number(r[9]) || 0) < PUSH_MAX_TRIES) n++;
   }
   return n;
 }
@@ -487,16 +478,17 @@ function _pushRelayPullImpl_() {
     for (var i = 1; i < data.length && out.length < PUSH_PULL_LIMIT; i++) {
       var r = data[i], st = String(r[8]);
       var ready = st === 'baru' || (st === 'diambil' && now - (Number(r[10]) || 0) > PUSH_LEASE_MS);
-      if (!ready) continue;
+      if (!ready || (Number(r[11]) || 0) > now) continue;   // jam tenang: tunggu sampai Kirim Setelah
       var tries = Number(r[9]) || 0;
-      if (now - (Number(r[2]) || 0) > PUSH_EXPIRE_MS || tries >= PUSH_MAX_TRIES || !subs[String(r[3])]) {
+      if (now - _pushBornAt_(r) > PUSH_EXPIRE_MS || tries >= PUSH_MAX_TRIES || !subs[String(r[3])]) {
         sheet.getRange(i + 1, 9).setValue('gagal');
         continue;
       }
       var s = subs[String(r[3])];
       sheet.getRange(i + 1, 9, 1, 3).setValues([['diambil', tries + 1, now]]);
-      out.push({ id: String(r[0]), endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth,
-        payload: { title: String(r[5]), body: String(r[6]), url: String(r[7] || '/'), tag: String(r[4]), kind: String(r[4]) } });
+      var payload = { title: String(r[5]), body: String(r[6]), url: String(r[7] || '/'), tag: String(r[12] || r[4]), kind: String(r[4]),
+        ts: _pushBornAt_(r) };
+      out.push({ id: String(r[0]), endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth, payload: _pushDeclarative_(payload, s) });
     }
     try { if (_wibParts_(new Date(now)).hour === 3) _pushPrune_(now); } catch (e) { Logger.log('Prune push gagal: ' + e); }
     _pushEnsureTrigger_();
@@ -545,6 +537,34 @@ function _pushRelayAckImpl_(hasil) {
     Object.keys(gone).map(function(k) { return gone[k]; }).sort(function(a, b) { return b - a; }).forEach(function(n) { subSheet.deleteRow(n); });
     return { ok: counted, removed: Object.keys(gone).length };
   });
+}
+
+/**
+ * Fase AL: iPhone / Mac Safari 18.4+ menampilkan "Declarative Web Push" ({web_push: 8030, notification}) tanpa menunggu
+ * service worker (tetap muncul walau worker dimatikan sistem). Butuh alamat lengkap (SITE_URL); tanpa itu bentuk lama.
+ * Worker kita (sw-app) membaca kedua bentuk, jadi Safari versi lama tetap jalan.
+ */
+function _pushDeclarative_(p, sub) {
+  var host = '';
+  try { host = /^https:\/\/([^\/:?#]+)/.exec(sub.endpoint)[1].toLowerCase(); } catch (e) { return p; }
+  if (!/(^|\.)push\.apple\.com$/.test(host)) return p;
+  var site = _pushProp_('SITE_URL');
+  if (!/^https:\/\/[^\s]+$/.test(site)) return p;
+  var base = site.replace(/\/?$/, '/') + (sub.role === 'member' ? 'klien/' : '');
+  var url = String(p.url || '/');
+  var nav = url.charAt(0) === '/' ? base + url.slice(1) : base;
+  return { web_push: 8030, notification: { title: p.title, body: p.body, navigate: nav, tag: p.tag, timestamp: p.ts, lang: 'id', dir: 'ltr',
+    silent: false, data: { kind: p.kind } } };
+}
+
+/** Waktu sebuah baris outbox "lahir": dibuat, atau akhir jam tenang bila ditahan. */
+function _pushBornAt_(r) { return Math.max(Number(r[2]) || 0, Number(r[11]) || 0); }
+
+/** Kolom L–M (Kirim Setelah, Tag) untuk sheet PushOutbox lama: tulis judulnya sekali. */
+function _pushEnsureOutCols_(sheet) {
+  if (sheet.getLastColumn() >= PUSH_OUT_HEADERS.length) return;
+  var head = sheet.getRange(1, 12, 1, 2);
+  if (head.getValues()[0].join('') === '') { head.setValues([PUSH_OUT_HEADERS.slice(11)]); head.setFontWeight('bold'); }
 }
 
 /** Buang baris outbox yang lebih tua dari 3 hari (dari bawah ke atas). */

@@ -33,7 +33,8 @@ test('build: vapidPublic diperiksa dan diterbitkan; klik notifikasi membuka /<sl
   assert.deepEqual(JSON.parse(files['_hub/push.json']), { vapidPublic: key });
   for (const d of ['claudia/', 'claudia/klien/']) {
     const sw = files[d + 'sw-app.js'];
-    assert.ok(sw.includes("raw === '/' ? SCOPE : raw"), d + ': url "/" opens this scope, not the hub landing');
+    assert.ok(sw.includes("raw === '/' ? SCOPE : raw") || sw.includes("raw.charAt(0) === '/' ? SCOPE + raw.slice(1) : raw"), d + ': url "/" opens this scope, not the hub landing');
+    assert.ok(sw.includes("NOTIF_BADGE = '/img/badge-96.png'"), d + ': badge from the hub img folder');
     assert.ok(sw.includes("SCOPE + 'klien/'"));
     assert.ok(!sw.includes("'/icon-192.png'"), d + ': no icon from the hub root that does not exist');
   }

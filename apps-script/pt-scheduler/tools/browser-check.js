@@ -4531,8 +4531,8 @@ async function contrastReport(page) {
     check(await page.locator('.push-wrap .toggle input').first().isChecked(), 'client: turning it on subscribes this device');
     const subs = env.sheet('PushSubs') ? env.sheet('PushSubs').rows.slice(1) : [];
     check(subs.length === 1 && subs[0][1] === 'member' && subs[0][2] === 'PT-A' && /Chrome|Browser|Linux/.test(subs[0][6]), 'client: the server stored the device for the logged-in client (' + JSON.stringify(subs.map(r => [r[1], r[2], r[6]])) + ')');
-    await page.click('.push-wrap .link-btn');
-    await page.waitForTimeout(600);
+    // Fase AL: jenis notifikasi tampil langsung (tanpa tautan "Pilih jenis").
+    check(await page.locator('.push-wrap .link-btn').count() === 0 && await visible(page, '.push-wrap .px-test'), 'client: the kinds and Kirim tes show at once');
     const rowsTxt = await page.locator('.push-wrap').innerText();
     check(/Sesi/.test(rowsTxt) && /PR/.test(rowsTxt) && /Makan/.test(rowsTxt) && !/Perpanjangan/.test(rowsTxt), 'client: the kinds are Sesi, PR and Makan');
     await page.locator('.push-wrap .row-between', { hasText: 'Makan' }).locator('.toggle').click();
@@ -4564,10 +4564,11 @@ async function contrastReport(page) {
     await page.waitForTimeout(900);
     const subs = env.sheet('PushSubs') ? env.sheet('PushSubs').rows.slice(1) : [];
     check(subs.length === 1 && subs[0][1] === 'admin' && subs[0][2] === 'admin', 'coach: the device is stored as a coach device');
-    await page.click('.push-wrap .link-btn');
     await page.waitForTimeout(600);
+    check(await visible(page, '.push-wrap .px-quiet'), 'coach: quiet hours picker shows once the device is on');
     const t = await page.locator('.push-wrap').innerText();
     check(/Sesi/.test(t) && /Perpanjangan/.test(t) && !/Makan/.test(t), 'coach: the kinds are Sesi and Perpanjangan');
+    check(/Booking/.test(t) && /Keamanan/.test(t) && /Aktivitas lain/.test(t), 'coach: Fase AL alert types are listed');
     check(!(await page.evaluate(() => document.getElementById('settings-pane').classList.contains('has-bar'))), 'coach: the card does not mark the settings form as changed');
     noErrors(errors);
     await context.close();

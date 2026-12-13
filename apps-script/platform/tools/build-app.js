@@ -21,7 +21,7 @@ const ENGINE = 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/;
 // Folders of the Worker itself and words kept for later pages: never a coach address.
 const RESERVED = ['app', 'api', 'admin', 'adminxnk', 'klien', 'daftar', 'masuk', 'cari', 'kota', 'demo', 'fonts', 'assets', 'static', 'sw', 'www'];
-const ROOT_FILES = ['favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
+const ROOT_FILES = ['favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png'];
 
 let tenantMod = null;
 const TENANT = () => tenantMod || (tenantMod = require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'build-tenant.js')));

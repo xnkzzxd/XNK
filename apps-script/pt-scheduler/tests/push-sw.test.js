@@ -45,7 +45,7 @@ test('long text is cut, plain text and an empty push still show something', asyn
   const w = load('https://xnk.my.id/');
   let e = pushEvent(JSON.stringify({ title: 'x'.repeat(300), body: 'y'.repeat(900), tag: 't'.repeat(100) }));
   w.handlers.push(e); await Promise.all(e.waits);
-  assert.equal(w.shown[0].title.length, 80); assert.equal(w.shown[0].opts.body.length, 200); assert.equal(w.shown[0].opts.tag.length, 40);
+  assert.equal(w.shown[0].title.length, 80); assert.equal(w.shown[0].opts.body.length, 200); assert.equal(w.shown[0].opts.tag.length, 60);
   e = pushEvent('bukan json'); w.handlers.push(e); await Promise.all(e.waits);
   assert.deepEqual([w.shown[1].title, w.shown[1].opts.body], ['XNK', 'bukan json']);
   e = pushEvent(); w.handlers.push(e); await Promise.all(e.waits);
@@ -90,4 +90,37 @@ test('hub (T-2240): the panel worker opens /<slug>/ and does not take over a cli
   const e2 = clickEvent('/');
   k.handlers.notificationclick(e2); await Promise.all(e2.waits);
   assert.equal(k.opened[0], 'https://xnk.web.id/claudia/klien/');
+});
+
+test('Fase AL: badge, time, deep link, declarative payload, grouping and the app icon count', async () => {
+  const open = [];
+  let badge = -1;
+  const handlers = {}, shown = [], opened = [], posted = [];
+  const sw = {
+    registration: { scope: 'https://app.xnkcoach.id/claudia/',
+      showNotification: (title, opts) => { const n = { title, body: opts.body, data: opts.data, tag: opts.tag, close() { open.splice(open.indexOf(n), 1); } }; open.push(n); shown.push({ title, opts }); return Promise.resolve(); },
+      getNotifications: () => Promise.resolve(open.slice()) },
+    navigator: { setAppBadge: n => { badge = n; return Promise.resolve(); }, clearAppBadge: () => { badge = 0; return Promise.resolve(); } },
+    location: { origin: 'https://app.xnkcoach.id' },
+    addEventListener: (t, fn) => { handlers[t] = fn; }, skipWaiting: () => Promise.resolve(),
+    clients: { claim: () => Promise.resolve(), matchAll: () => Promise.resolve([{ url: 'https://app.xnkcoach.id/claudia/', focus: () => Promise.resolve(), postMessage: m => posted.push(m) }]), openWindow: u => { opened.push(u); return Promise.resolve(); } },
+  };
+  vm.runInNewContext(SRC, { self: sw, URL, caches: {}, fetch: () => Promise.reject(new Error('no network')) });
+  let e = pushEvent(JSON.stringify({ title: 'Booking baru', body: 'Ani · Sen 14 Des 10:00', kind: 'booking', tag: 'booking-S1', url: '/?buka=sesi&id=S1', ts: 1765684800000 }));
+  handlers.push(e); await Promise.all(e.waits);
+  assert.equal(shown[0].opts.badge, '/badge-96.png');
+  assert.equal(shown[0].opts.timestamp, 1765684800000);
+  assert.equal(shown[0].opts.renotify, true);
+  assert.equal(badge, 1);
+  e = pushEvent(JSON.stringify({ web_push: 8030, notification: { title: 'Booking baru', body: 'Budi · Sel 15 Des 08:00', navigate: 'https://app.xnkcoach.id/claudia/?buka=sesi&id=S2', tag: 'booking-S2', data: { kind: 'booking' } } }));
+  handlers.push(e); await Promise.all(e.waits);
+  assert.equal(open.length, 1, 'two bookings become one summary');
+  assert.equal(open[0].title, '2 booking baru');
+  assert.equal(open[0].body, 'Budi · Sel 15 Des 08:00\nAni · Sen 14 Des 10:00');
+  assert.equal(badge, 1);
+  // a click on a deep link tells the open window which screen to show
+  const c = clickEvent('/?buka=sesi&id=S1');
+  handlers.notificationclick(c); await Promise.all(c.waits);
+  assert.deepEqual(JSON.parse(JSON.stringify(posted[0])), { xnk: 'buka', url: 'https://app.xnkcoach.id/claudia/?buka=sesi&id=S1' });
+  assert.equal(opened.length, 0);
 });

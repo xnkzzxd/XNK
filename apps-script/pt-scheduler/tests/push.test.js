@@ -79,9 +79,9 @@ test('per-device switches keep their own groups and only accept groups of that r
   assert.deepEqual(env.call('getMyPushStatus', ani, sub(1).endpoint).current.off, ['makan']);
   assert.throws(() => env.call('setMyPushPrefs', ani, sub(9).endpoint, []), /belum mengaktifkan/);
   env.call('saveAdminPush', admin, sub(2), 'Laptop');
-  st = env.call('setAdminPushPrefs', admin, sub(2).endpoint, ['perpanjangan', 'pr']);
-  assert.deepEqual(st.current.off, ['perpanjangan']);
-  assert.deepEqual(st.kinds, ['sesi', 'perpanjangan', 'cuti', 'ulasan']);   // Fase AD1: cuti; Fase AK: ulasan baru
+  st = env.call('setAdminPushPrefs', admin, sub(2).endpoint, ['perpanjangan', 'pr', 'aktivitas']);
+  assert.deepEqual(st.kinds, ['sesi', 'booking', 'batal', 'klien', 'perpanjangan', 'cuti', 'ulasan', 'kesehatan', 'data', 'keamanan', 'aktivitas']);   // Notif.gs
+  assert.deepEqual(st.current.off, ['perpanjangan', 'aktivitas'], 'aktivitas is off by default');
 });
 
 test('sesi besok: one short message per client (first name, times, coach) and one summary for the coach', () => {
@@ -181,7 +181,7 @@ test('the relay needs the secret; pull plans, leases and returns what the sender
   const m = a.messages.find(x => x.payload.kind === 'perpanjangan');
   assert.ok(m);
   assert.equal(m.endpoint, sub(3).endpoint); assert.equal(m.p256dh, P256); assert.equal(m.auth, AUTH);
-  assert.deepEqual(Object.keys(m.payload).sort(), ['body', 'kind', 'tag', 'title', 'url']);
+  assert.deepEqual(Object.keys(m.payload).sort(), ['body', 'kind', 'tag', 'title', 'ts', 'url']);
   const leased = outRows(env).find(r => r[0] === m.id);
   assert.equal(leased[8], 'diambil'); assert.equal(leased[9], 1);
   // a second pull right away does not hand the same row out again
@@ -333,16 +333,16 @@ test('Phase V (D13): NOTIF_PUSH_ALERTS sends the owner alert as a coach push too
   const { seededEnv } = require('./fixtures');
   for (const on of [false, true]) {
     const env = seededEnv();
-    Object.assign(env.props, { PUSH_VAPID_PUBLIC: 'B' + 'x'.repeat(86), PUSH_RELAY_SECRET: 'r'.repeat(32) });
+    Object.assign(env.props, { PUSH_VAPID_PUBLIC: 'B' + 'x'.repeat(86), PUSH_RELAY_SECRET: 'r'.repeat(32), NOTIF_QUIET: 'off' });
     if (on) env.props.NOTIF_PUSH_ALERTS = 'true';
     const tok = env.call('adminLogin', require('./fixtures').ADMIN_PIN).token;
     env.call('saveAdminPush', tok, { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'B' + 'p'.repeat(86), auth: 'a'.repeat(22) } }, 'HP');
-    env.context.kirimNotifTelegram_('🖼️ <b>FOTO KLIEN DIPERBARUI</b>\n\n👤 <b>Nama:</b> Sari &amp; Co');
+    env.context.kirimNotifTelegram_('🚨 <b>MEMBER BARU DITAMBAHKAN!</b> 🚨\n\n👤 <b>Nama:</b> Sari &amp; Co\n📞 <b>No WA:</b> +6281\n👉 <a href="https://wa.me/6281">Chat</a>', { type: 'klien-baru' });
     const out = env.ss.getSheetByName('PushOutbox');
-    const rows = out ? out.getDataRange().getValues().slice(1).filter(r => r[4] === 'info') : [];
+    const rows = out ? out.getDataRange().getValues().slice(1).filter(r => r[4] === 'klien') : [];
     if (!on) { assert.equal(rows.length, 0); continue; }
     assert.equal(rows.length, 1);
-    assert.equal(rows[0][5], '🖼️ FOTO KLIEN DIPERBARUI');
-    assert.equal(rows[0][6], '👤 Nama: Sari & Co');
+    assert.equal(rows[0][5], 'Member baru ditambahkan', 'no emoji, sentence case');
+    assert.equal(rows[0][6], 'Nama: Sari & Co', 'no phone number, no link');
   }
 });
