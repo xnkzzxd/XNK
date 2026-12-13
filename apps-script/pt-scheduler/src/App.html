@@ -13112,24 +13112,29 @@
   function pxKindsHtml() {
     if (!px.st) return '<div class="skeleton" style="height:44px"></div>';
     const off = (px.st.current && px.st.current.off) || [];
-    return '<div class="stack" style="gap:12px">' + (px.st.kinds || []).filter(function (k) { return PUSH_KINDS[k]; }).map(function (k) {
-      return '<div class="row-between"><div><p class="li-title">' + h(PUSH_KINDS[k][0]) + '</p><p class="li-sub">' + h(pxDesc(k)) + '</p></div>' +
+    return (px.st.kinds || []).filter(function (k) { return PUSH_KINDS[k]; }).map(function (k) {
+      return '<div class="row-between px-row"><p class="li-title">' + h(PUSH_KINDS[k][0]) + '</p>' +
         '<label class="toggle"><input type="checkbox" aria-label="' + h(PUSH_KINDS[k][0]) + '" onchange="window.pushPref(\'' + k + '\', this.checked)"' + (off.indexOf(k) === -1 ? ' checked' : '') + '><span></span></label></div>';
-    }).join('') + '</div>';
+    }).join('');
+  }
+  // Fase AL: jam tenang (hanya coach) dan tombol tes.
+  const PX_QUIET = [['21-6', '21:00–06:00'], ['22-5', '22:00–05:00'], ['off', 'Mati']];
+  function pxQuietHtml() {
+    if (ui.mode !== 'admin' || !px.st || !px.st.quiet) return '';
+    return '<div class="row-between px-row"><p class="li-title">Jam tenang</p><select class="field px-quiet" aria-label="Jam tenang" onchange="window.pushQuiet(this.value)">' +
+      PX_QUIET.map(function (q) { return '<option value="' + q[0] + '"' + (px.st.quiet === q[0] ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select></div>';
   }
   function pxInner() {
     if (!pxSupported() || !px.key) return '';
     const perm = Notification.permission, on = !!px.sub && perm === 'granted';
-    let sub, dis = false;
-    if (pxNeedsHome()) { sub = 'Di iPhone: ketuk Bagikan → Tambah ke Layar Utama, lalu buka lewat ikonnya.'; dis = true; }
-    else if (perm === 'denied') { sub = 'Diblokir di pengaturan browser. Izinkan notifikasi untuk situs ini, lalu muat ulang halaman.'; dis = true; }
-    else if (on) sub = 'Aktif di perangkat ini.';
-    else sub = ui.mode === 'admin' ? 'Ringkasan sesi besok dan hari ini, dan klien yang minta perpanjang paket.' : 'Pengingat sesi, PR, dan waktu makan.';
-    let out = '<div class="card-flat stack"><div class="row-between"><div><p class="li-title">Notifikasi di perangkat ini</p><p class="li-sub">' + h(sub) + '</p></div>' +
+    let sub = '', dis = false;
+    if (pxNeedsHome()) { sub = 'Di iPhone: Bagikan → Tambah ke Layar Utama, lalu buka dari ikonnya.'; dis = true; }
+    else if (perm === 'denied') { sub = 'Diblokir di browser. Izinkan notifikasi untuk situs ini.'; dis = true; }
+    let out = '<div class="card-flat stack px-card"><div class="row-between"><div><p class="li-title">Notifikasi di perangkat ini</p>' + (sub ? '<p class="li-sub">' + h(sub) + '</p>' : '') + '</div>' +
       '<label class="toggle"><input type="checkbox" aria-label="Notifikasi di perangkat ini" onchange="window.pushToggle(this)"' + (on ? ' checked' : '') + (dis || px.busy || !px.ready ? ' disabled' : '') + '><span></span></label></div>';
     if (on) {
-      out += '<button type="button" class="link-btn" style="align-self:flex-start" onclick="window.pushKinds()">' + (px.open ? 'Tutup' : 'Atur jenis notifikasi') + '</button>';
-      if (px.open) out += pxKindsHtml();
+      out += '<div class="px-list">' + pxKindsHtml() + pxQuietHtml() + '</div>' +
+        '<button type="button" class="btn btn-secondary px-test" onclick="window.pushTest()"' + (px.testing ? ' disabled' : '') + '>' + icon('bell') + ' Kirim tes</button>';
     }
     return out + '</div>';
   }
@@ -13145,8 +13150,8 @@
       .then(function (sub) { px.sub = sub; px.ep = sub ? sub.endpoint : ''; })
       .catch(function () {})
       .then(function () {
-        if (ui.mode !== 'admin' || px.key) return null;
-        return pxApi('status', px.ep).then(function (st) { px.key = st && st.on ? st.key : ''; px.st = st; }).catch(function () {});
+        if (ui.mode === 'admin' ? false : (!px.key || !px.ep)) return null;   // klien: kunci dari bootstrap; pilihan hanya bila berlangganan
+        return pxApi('status', px.ep).then(function (st) { if (ui.mode === 'admin') px.key = st && st.on ? st.key : ''; px.st = st; }).catch(function () {});
       })
       .then(finish);
   }
@@ -13177,6 +13182,21 @@
       .then(function () { px.sub = null; px.ep = ''; px.open = false; px.st = null; px.busy = false; pxPaint(); window.showToast('Notifikasi dimatikan.'); });
   }
   window.pushToggle = function (inp) { if (px.busy) return; if (inp.checked) pxEnable(); else pxDisable(); };
+  window.pushQuiet = function (v) {
+    if (!px.st) return;
+    const prev = px.st.quiet;
+    px.st.quiet = v;
+    window.optimistic({ q: { mode: 'admin', fn: 'setNotifQuiet', args: [v] }, label: 'Jam tenang',
+      undo: function () { if (px.st) px.st.quiet = prev; pxPaint(); } });
+  };
+  window.pushTest = function () {
+    if (!px.ep || px.testing) return;
+    px.testing = true; pxPaint();
+    const done = function () { px.testing = false; pxPaint(); };
+    (ui.mode === 'admin' ? adminCall('sendAdminTestPush', px.ep) : memberCall('sendMyTestPush', px.ep))
+      .then(function () { done(); window.showToast('Tes terkirim. Tunggu sebentar.', 'bell'); })
+      .catch(function (e) { done(); window.showToast(pxMsg(e)); });
+  };
   window.pushKinds = function () {
     px.open = !px.open; pxPaint();
     if (px.open && px.ep) pxApi('status', px.ep).then(function (st) { px.st = st; pxPaint(); }).catch(function (e) { px.open = false; pxPaint(); window.showToast(pxMsg(e)); });

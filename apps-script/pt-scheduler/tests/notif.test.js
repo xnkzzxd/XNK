@@ -110,3 +110,24 @@ test('Safari endpoints get a Declarative Web Push payload with a full link; othe
   assert.equal(a2.payload.notification.navigate, 'https://app.xnkcoach.id/claudia/?buka=sesi&id=S2');
   assert.equal(msgs.find(m => /fcm/.test(m.endpoint)).payload.title, 'Booking baru');
 });
+
+test('Kirim tes reaches only this device; jam tenang choice is saved and shown in the status', () => {
+  const { env, admin } = setup();
+  env.call('saveAdminPush', admin, sub(2), 'Laptop');
+  env.call('sendAdminTestPush', admin, sub(2).endpoint);
+  const rows = out(env).filter(r => r[4] === 'tes');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0][3], env.callRaw('_pushSubId_', sub(2).endpoint));
+  assert.throws(() => env.call('sendAdminTestPush', admin, sub(2).endpoint), /Tunggu/);
+  assert.throws(() => env.call('sendAdminTestPush', admin, sub(9).endpoint), /belum mengaktifkan/);
+  const ani = env.memberToken(KEY_A);
+  assert.throws(() => env.call('sendMyTestPush', ani, sub(1).endpoint), /belum mengaktifkan/, 'a client cannot test the coach device');
+  env.props.NOTIF_QUIET = '';
+  assert.equal(env.call('getAdminPushStatus', admin, sub(1).endpoint).quiet, '21-6');
+  env.call('setNotifQuiet', admin, 'off');
+  assert.equal(env.props.NOTIF_QUIET, 'off');
+  assert.equal(env.call('getAdminPushStatus', admin, sub(1).endpoint).quiet, 'off');
+  env.call('setNotifQuiet', admin, '21-6');
+  assert.equal(env.props.NOTIF_QUIET, undefined, 'the default deletes the property');
+  assert.throws(() => env.call('setNotifQuiet', admin, '1-2'), /tidak dikenal/);
+});

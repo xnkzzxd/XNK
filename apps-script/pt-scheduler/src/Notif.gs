@@ -129,3 +129,48 @@ function _notifPushAlert_(pesan, opts) {
 
 /** Tautan ke layar di panel (dibuka saat notifikasi diketuk). */
 function _notifUrl_(what, id) { return '/?buka=' + encodeURIComponent(what) + (id ? '&id=' + encodeURIComponent(String(id)) : ''); }
+
+// ---- Pengaturan Notifikasi (Fase AL Wave 2) ----------------------------------------
+
+var NOTIF_QUIET_CHOICES = ['21-6', '22-5', 'off'];
+
+/** Murni: satu pesan tes untuk satu perangkat. */
+function _notifTestMsg_(role, memberId, subId) {
+  return { target: role === 'admin' ? 'admin' : 'm:' + memberId, kind: 'tes', slot: String(Date.now()), onlySub: subId,
+    title: 'Tes notifikasi', body: 'Notifikasi di perangkat ini sudah jalan.', url: '/', tag: 'tes' };
+}
+
+function _notifSendTest_(role, memberId, endpoint) {
+  if (!_pushOn_()) throw new Error('Notifikasi belum diaktifkan oleh admin.');
+  var id = _pushSubId_(String(endpoint || ''));
+  var mine = _pushSubsAll_().filter(function(s) { return s.id === id && s.role === role && s.memberId === memberId; });
+  if (!mine.length) throw new Error('Perangkat ini belum mengaktifkan notifikasi.');
+  if (!_throttle_('push-test-' + id, 15)) throw new Error('Tunggu sebentar sebelum tes lagi.');
+  var n = _locked_(function() { return _pushEnqueue_([_notifTestMsg_(role, memberId, id)], mine); });
+  if (n) _pushKick_();
+  return { status: 'success', sent: n };
+}
+
+/** Admin: kirim satu notifikasi tes ke perangkat ini. */
+function sendAdminTestPush(token, endpoint) { requireAdmin_(token); return _notifSendTest_('admin', 'admin', endpoint); }
+
+/** Klien: kirim satu notifikasi tes ke perangkat ini (member dari token). */
+function sendMyTestPush(memberToken, endpoint) { var m = requireMember_(memberToken); return _notifSendTest_('member', String(m.row[0]).trim(), endpoint); }
+
+/** Admin: jam tenang pemberitahuan coach ('21-6' bawaan, '22-5', 'off'). */
+function setNotifQuiet(token, value) {
+  requireAdmin_(token);
+  var v = String(value || '').trim();
+  if (NOTIF_QUIET_CHOICES.indexOf(v) === -1) throw new Error('Pilihan jam tenang tidak dikenal.');
+  var props = PropertiesService.getScriptProperties();
+  if (v === NOTIF_QUIET_DEFAULT) props.deleteProperty('NOTIF_QUIET'); else props.setProperty('NOTIF_QUIET', v);
+  return { status: 'success', quiet: v };
+}
+
+/** Nilai jam tenang untuk layar (selalu salah satu NOTIF_QUIET_CHOICES). */
+function _notifQuietChoice_() {
+  var q = _notifQuietOf_(_pushProp_('NOTIF_QUIET'));
+  if (!q) return 'off';
+  var v = q.from + '-' + q.to;
+  return NOTIF_QUIET_CHOICES.indexOf(v) === -1 ? NOTIF_QUIET_DEFAULT : v;
+}

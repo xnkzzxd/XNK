@@ -14,7 +14,7 @@ and the wa.me reminder lists only by email. The Android shell is a plain WebView
 
 ## Waves
 - [x] **T-3300** Wave 0: props on prod (SQL, owner-approved).
-- [~] **T-3301** Wave 1 (server): `src/Notif.gs` — alert types → coach groups (`NOTIF_ADMIN_GROUPS`, `NOTIF_TYPES`),
+- [x] **T-3301** Wave 1 (server): `src/Notif.gs` — alert types → coach groups (`NOTIF_ADMIN_GROUPS`, `NOTIF_TYPES`),
   default-off groups stored as `+group` in PushSubs "Mati" (`_pushEffOff_` / `_pushRawOff_`, old devices never get a
   new noisy group), clean push text (`_notifPlain_`: no emoji, HTML, links or phone numbers; explicit `opts.push`
   wins), deep links `/?buka=<screen>&id=<id>` (`_notifUrl_`), quiet hours (`NOTIF_QUIET`, default `21-6`, `off`
@@ -22,9 +22,12 @@ and the wa.me reminder lists only by email. The Android shell is a plain WebView
   once), PushOutbox columns L–M `Kirim Setelah`, `Tag` (own tag per event, so alerts no longer replace each other),
   payload `ts`. Groups that already push (`perpanjangan`, `cuti`, `ulasan`) and digests (`ringkasan`) are not
   pushed twice.
-- [ ] **T-3302** Wave 2: service worker: actions, grouping, monochrome badge, app icon count, timestamp, deep link
-  handling (`?buka=`), Declarative Web Push payload for iPhone; Notifikasi settings page (devices, per-type, quiet
-  hours, test button).
+- [x] **T-3302** Wave 2: service worker (`tools/sw-app.template.js`): white status-bar badge `badge-96.png`, event time,
+  renotify, open alerts of one kind folded into one summary (`NOTIF_GROUP`, "3 booking baru"), app icon count
+  (`setAppBadge`; the app clears it when visible), `/?buka=sesi|klien|dashboard` opens that screen at start
+  (`notifBukaFromUrl`) or in an open window (`postMessage {xnk:'buka'}`); Safari endpoints get a Declarative Web Push
+  payload when `SITE_URL` is set (`_pushDeclarative_`). Notifikasi card: switches shown at once, Jam tenang select
+  (coach, `setNotifQuiet`), **Kirim tes** (`sendAdminTestPush` / `sendMyTestPush`, 15 s throttle, this device only).
 - [ ] **T-3303** Wave 3: bell list (coach + client, 30 days) and "Kirim pengingat" wa.me list on Hari ini (D101;
   Hari ini is owner-locked: screenshots first).
 - [ ] **T-3304** Wave 4: Android app = TWA with FCM fallback; desktop install card.

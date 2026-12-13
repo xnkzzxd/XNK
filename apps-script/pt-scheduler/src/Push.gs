@@ -110,7 +110,7 @@ function _pushStatus_(role, memberId, endpoint) {
   var mine = _pushSubsAll_().filter(function(s) { return s.role === role && s.memberId === memberId; });
   var cur = null;
   if (endpoint) { var id = _pushSubId_(String(endpoint)); mine.forEach(function(s) { if (s.id === id) cur = s; }); }
-  return { on: true, key: _pushPublicKey_(), kinds: _pushGroupsFor_(role).slice(),
+  return { on: true, key: _pushPublicKey_(), kinds: _pushGroupsFor_(role).slice(), quiet: role === 'admin' ? _notifQuietChoice_() : '',
     devices: mine.map(_pushDeviceView_), current: { subscribed: !!cur, off: cur ? cur.off : [] } };
 }
 
@@ -317,6 +317,7 @@ function _pushEnqueue_(msgs, subs) {
     var after = m.quiet ? _notifSendAfter_(now, m) : 0;   // jam tenang: hanya pemberitahuan coach seketika (Notif.gs)
     subs.forEach(function(s) {
       if (m.target === 'admin' ? s.role !== 'admin' : (s.role !== 'member' || 'm:' + s.memberId !== m.target)) return;
+      if (m.onlySub && s.id !== m.onlySub) return;
       if (s.off.indexOf(group) !== -1) return;
       var key = m.kind + '|' + m.slot + '|' + s.id;
       if (have[key]) return;
