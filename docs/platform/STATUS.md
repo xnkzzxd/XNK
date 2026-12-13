@@ -1,5 +1,10 @@
 # Phase V status (newest first)
 
+## 2026-12-13 · Hapus coach for sign-up coaches; sign-up coaches in Masuk (T-3173)
+
+- XNK HQ → a sign-up coach's ⋯ menu has only **Hapus coach…** (same `pusatLeave`, branch `kind: 'hapus'`): tenants.blocked at once (engine answers "Akun coach ini sudah ditutup.", no ticks), off the xnkcoach.id / app.xnkcoach.id lists (engine dispatches `xnk-signup`), read-only, push off. **Aktifkan lagi** until day 30; on day 30 the daily check deletes the tenant's rows, Storage files (`files.purgeAll`), `tenants` / `signups` rows and the HQ rows. The nightly Drive copies stay (XNK Backup/<slug>/Malam).
+- xnkcoach.id Masuk list: xnkcoach.yml reads `_coaches` before the build; sign-up coaches get a card opening app.xnkcoach.id/<slug>/klien/, and a typed name opens their app.
+
 ## 2026-12-13 · xnkcoach.id landing follows what shipped
 
 - Only on xnkcoach.id (`landingFiles(…, {signup})` → `landingSignup` in build-hub.js; xnk.web.id byte for byte the same): Daftar and "Pilih <paket>" open `/daftar/`; section 06 is self sign-up (Pro free 14 days, then Free) instead of the WhatsApp form; stats "Coba Pro · 14 hari gratis"; FAQ: how to join, how to pay a plan (panel → bank transfer proof), the client's data rights (link to Privasi), xnkcoach.id addresses; security card "Cadangan tiap malam"; apps note (they open app.xnkcoach.id, install over the old one); Masuk prefix `xnkcoach.id/`.
