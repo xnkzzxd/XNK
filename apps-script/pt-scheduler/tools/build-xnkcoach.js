@@ -66,7 +66,7 @@ function buildXnkcoach(opts) {
     // sitemap and llms.txt point at it. Booking buttons open the coach's portal: the new app for moved coaches, the hub
     // for the rest.
     const klienOf = c => (dest[c.slug] && dest[c.slug].klien) || c.klienUrl || c.url || HUB_ORIGIN + '/' + c.slug + '/klien/';
-    const files = Object.assign(hubBuild.landingFiles(hub, { base: HUB_ORIGIN, origin: ORIGIN, dest, demo: DEMO, pages: true }),
+    const files = Object.assign(hubBuild.landingFiles(hub, { base: HUB_ORIGIN, origin: ORIGIN, dest, demo: DEMO, pages: true, signup: '/daftar/' }),
       hubBuild.coachPageFiles(hub, { origin: ORIGIN, klienOf }));
     for (const n of Object.keys(files)) {
       const top = n.split('/')[0];

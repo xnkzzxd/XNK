@@ -724,6 +724,7 @@ function landingFiles(hub, opts) {
     }
     landing = landing.split('content="' + HUB_ORIGIN + '/img/og.jpg"').join('content="' + origin + '/img/og.jpg"');
   }
+  if (opts && opts.signup) landing = landingSignup(landing, opts.signup, origin);
   if (demo) {
     if (!landing.includes('"https://xnk.my.id/demo/')) throw new Error('build-hub: demo link tidak ada di hub-site/index.html');
     landing = landing.split('"https://xnk.my.id/demo/').join('"' + demo);
@@ -740,6 +741,57 @@ function landingFiles(hub, opts) {
   if (!sw.includes('__HASH__')) throw new Error('build-hub: __HASH__ tidak ada di hub-site/sw.js');
   out['sw.js'] = sw.replace('__HASH__', sha(landing + out['manifest.webmanifest']));
   return out;
+}
+
+/**
+ * T-3173 follow-up (xnkcoach.id, 2026-12-13): coaches sign up themselves at <signup> (Pro free for 14 days, then Free),
+ * pay their plan from the panel, and every coach is backed up each night. Only the site that passes opts.signup
+ * (build-xnkcoach.js) gets this; the hub (xnk.web.id) stays byte for byte the same. Every anchor must exist.
+ */
+function landingSignup(landing, signup, origin) {
+  const host = origin.replace(/^https:\/\//, '');
+  const S = esc(signup);
+  const arrow = '<svg class="i go" aria-hidden="true"><use href="#i-arrow"/></svg>';
+  const swaps = [
+    // Daftar buttons open the sign-up page; the footer link still scrolls to the section.
+    ['<a class="btn daftar" href="#daftar">Daftar</a>', `<a class="btn daftar" href="${S}">Daftar</a>`],
+    ['<a class="btn ghost big" href="#daftar">Daftar</a>', `<a class="btn ghost big" href="${S}">Daftar</a>`],
+    ['<a class="btn ghost" href="#daftar">Daftar</a></div>', `<a class="btn ghost" href="${S}">Daftar</a></div>`],
+    ['<div><dt>Siap pakai</dt><dd>± 3 hari</dd></div>', '<div><dt>Coba Pro</dt><dd>14 hari gratis</dd></div>'],
+    ['<h2 id="daftar-judul" data-split>Siap pakai<br>dalam ± 3 hari.</h2>', '<h2 id="daftar-judul" data-split>Daftar sendiri,<br>langsung pakai.</h2>'],
+    ['<p class="mut" style="margin:0">Isi singkat, lalu pesannya terbuka di WhatsApp Anda. Kami balas untuk mengatur demo dan setup.</p>',
+      '<p class="mut" style="margin:0">Dua menit, tanpa kartu.</p>'],
+    [/<ol class="flow">[\s\S]*?<\/ol>/, '<ol class="flow">' +
+      '<li><b>Isi data</b><span>Nama, email, alamat, PIN.</span></li>' +
+      '<li><b>Kode email</b><span>Panel langsung terbuka.</span></li>' +
+      '<li><b>Pro 14 hari gratis</b><span>Lalu Free, 3 klien.</span></li></ol>'],
+    [/<div class="card form-card">\s*<form id="df"[\s\S]*?<\/form>\s*<\/div>|<div class="card form-card daftar-alt">[\s\S]*?<\/div>/,
+      '<div class="card form-card"><h3 style="margin:0">Daftar coach</h3>' +
+      `<p class="mut">${esc(host)}/namaanda</p>` +
+      `<a class="btn big" href="${S}">Daftar sekarang ${arrow}</a>` +
+      '<p class="note">Bayar nanti dari panel.</p></div>'],
+    [/<summary>Saya coach\. Bagaimana cara bergabung\?<\/summary><p>[\s\S]*?<\/p>/,
+      `<summary>Saya coach. Bagaimana cara bergabung?</summary><p>Daftar di <a href="${S}">${esc(host)}/daftar</a>. Pro gratis 14 hari, lalu Free.</p>` +
+      '</details><details><summary>Bagaimana cara bayar paket?</summary><p>Di panel: Pengaturan → Akun → Bayar paket. Transfer, unggah bukti.</p>'],
+    ['setelah <code>xnk.web.id/</code>.', `setelah <code>${esc(host)}/</code> atau <code>xnk.web.id/</code>.`],
+    ['<p>Hanya Anda dan coach Anda. Data tidak dibagikan ke coach lain atau ke pihak luar.</p>',
+      '<p>Hanya Anda dan coach Anda. Data tidak dibagikan ke coach lain atau ke pihak luar. Lihat <a href="/privasi/">Privasi</a>.</p>'],
+    ['Alamat Anda ada di xnk.web.id/namaanda.', `Alamat Anda ada di ${esc(host)}/namaanda.`],
+    ['<div class="card"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-wifioff"/></svg></span><b>Tetap jalan tanpa sinyal</b>',
+      '<div class="card"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg></span><b>Cadangan tiap malam</b><p>Disalin tiap malam, diuji tiap bulan.</p></div>\n        ' +
+      '<div class="card"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-wifioff"/></svg></span><b>Tetap jalan tanpa sinyal</b>'],
+    ['<p class="note" style="max-width:60rem">Belum ada di Play Store atau App Store.',
+      '<p class="note" style="max-width:60rem">Aplikasi membuka app.xnkcoach.id; pasang di atas versi lama. Belum ada di Play Store atau App Store.'],
+    ['<div class="row"><span>xnk.web.id/</span><input id="slug"', `<div class="row"><span>${esc(host)}/</span><input id="slug"`],
+  ];
+  for (const [a, b] of swaps) {
+    const hit = typeof a === 'string' ? landing.includes(a) : a.test(landing);
+    if (!hit) throw new Error('build-hub: ' + a + ' tidak ada di hub-site/index.html');
+    landing = typeof a === 'string' ? landing.split(a).join(b) : landing.replace(a, () => b);
+  }
+  // "Pilih <paket>" opens sign-up too (everyone starts on the trial; paying is from the panel).
+  landing = landing.split('href="#daftar" data-plan=').join(`href="${S}" data-plan=`);
+  return landing;
 }
 
 /**
