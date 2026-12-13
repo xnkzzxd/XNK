@@ -43,7 +43,8 @@ function build(opts) {
   if (brand.length > 60) throw new Error('build-bridge: --brand maksimal 60 huruf');
   // T-2233: link /exec XNK HQ (bukan rahasia; kode daftar tetap diminta di wizard). Kosong = langkah daftar disembunyikan.
   const pusatUrl = String(opts.pusatUrl != null ? opts.pusatUrl : process.env.XNK_PUSAT_URL || '').trim();
-  if (pusatUrl && !/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/.test(pusatUrl)) throw new Error('build-bridge: --pusat-url harus link /exec Apps Script');
+  // XNK HQ: the old Apps Script /exec, or since 2026-12-12 the new HQ on the engine (…supabase.co/functions/v1/xnk-engine/hq).
+  if (pusatUrl && !/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/.test(pusatUrl) && !/^https:\/\/[a-z0-9]{20}\.supabase\.co\/functions\/v1\/xnk-engine\/hq$/.test(pusatUrl)) throw new Error('build-bridge: --pusat-url harus link /exec Apps Script atau XNK HQ di engine');
 
   const files = {};
   for (const f of fs.readdirSync(BRIDGE_SRC).sort()) files[f] = fs.readFileSync(path.join(BRIDGE_SRC, f), 'utf8');

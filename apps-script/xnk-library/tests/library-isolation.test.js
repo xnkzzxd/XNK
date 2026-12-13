@@ -254,5 +254,11 @@ test('registerPusat (T-2233): rahasia baru dikirim ke XNK HQ; disimpan hanya bil
   const n = sent.length;
   assert.throws(() => env.lib('registerPusat', A.ctx, { pusatUrl: PUSAT, code: 'benar', slug: 'gym-andi', exec: DEP.replace('/exec', '/dev') }), /Link aplikasi harus/);
   assert.equal(sent.length, n);
+  // XNK HQ on the engine (since 2026-12-12) answers the POST directly, without a redirect.
+  const ENGINE = 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/xnk-engine/hq';
+  env.context.UrlFetchApp.fetch = (url, o) => { sent.push({ url, body: JSON.parse(o.payload) }); return { getResponseCode: () => 200, getContentText: () => JSON.stringify(answer) }; };
+  assert.equal(env.lib('registerPusat', A.ctx, { pusatUrl: ENGINE, code: 'benar', slug: 'gym-andi' }).registered, true);
+  assert.equal(sent[sent.length - 1].url, ENGINE);
+  assert.throws(() => env.lib('registerPusat', A.ctx, { pusatUrl: ENGINE.replace('/hq', '/xnk'), code: 'benar', slug: 'gym-andi' }), /belum diatur/);
   libraryUntouched(env);
 });
