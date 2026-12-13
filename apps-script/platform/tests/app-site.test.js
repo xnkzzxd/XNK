@@ -9,14 +9,16 @@ const A = require('../tools/build-app.js');
 
 test('builds the start page and each coach on the engine, with its own storage and cache prefix', () => {
   const { files, coaches } = A.build({});
-  assert.deepStrictEqual(coaches.map(c => c.slug), ['xnk']);
-  assert.match(files['index.html'], /var C = \["xnk"\];/);
+  const listed = require('../app/coaches.json').coaches.map(c => c.slug);   // hub coaches join at their move (T-3140)
+  assert.deepStrictEqual(coaches.map(c => c.slug), listed);
+  assert.strictEqual(listed[0], 'xnk');
+  assert.ok(files['index.html'].includes('var C = ' + JSON.stringify(listed) + ';'));
   assert.ok(!/__[A-Z]+__/.test(files['index.html']));
   const th = /href="\/(theme\.[0-9a-f]+\.css)"/.exec(files['index.html']);
   assert.ok(th && files[th[1]] && files[th[1]] === files['xnk/' + th[1]], 'start page uses the panel theme');
   assert.ok(files['index.html'].includes('class="auth-form"'), 'panel login markup');
   assert.ok(/C\.indexOf\(cs\) !== -1[\s\S]*return go\(cs, dd\)/.test(files['index.html']), 'invite link ?c=<slug> opens that coach');
-  assert.ok(files['index.html'].includes('var D = [{"s":"xnk","n":"XNK Personal Training","w":"Wellness Gym, Purwokerto","c":"Purwokerto"}];'), 'coach data');
+  assert.ok(files['index.html'].includes('{"s":"xnk","n":"XNK Personal Training","w":"Wellness Gym, Purwokerto","c":"Purwokerto"}'), 'coach data');
   for (const [dir, kind, site] of [['xnk/', 'panel', 'app'], ['xnk/klien/', 'klien', 'client']]) {
     const conf = files[dir + 'config.js'];
     assert.ok(conf.includes('"exec":"' + A.ENGINE + 'xnk"'), dir + ' calls the engine');
@@ -78,7 +80,7 @@ test('app.xnkcoach.id: signed-up coaches (T-3173) get the Library build on the e
     { slug: 'daftar', build: 'lib', brand: 'x' }, { slug: 'xnk', build: 'lib', brand: 'clash' }, { slug: 'Bad Slug', build: 'lib', brand: 'y' },
   ] }));
   const r = buildApp({ signups: f });
-  assert.deepEqual(r.coaches.map(c => c.slug), ['xnk', 'budi-fit']);
+  assert.deepEqual(r.coaches.map(c => c.slug), [...require('../app/coaches.json').coaches.map(c => c.slug), 'budi-fit']);
   const idx = r.files['budi-fit/index.html'], cfg = r.files['budi-fit/config.js'];
   assert.match(cfg, /xnk-engine\/budi-fit/);
   assert.match(cfg, /"brand":"Budi Santoso"/);
