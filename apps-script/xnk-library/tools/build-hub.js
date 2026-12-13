@@ -355,6 +355,8 @@ function pushPage(files, dir, c) {
   const icon = c.logoFile ? `/${c.slug}/logo.${c.logoFile.ext}` : '/img/icon-192.png';
   files[f] = files[f]
     .replace("icon: '/icon-192.png', badge: '/icon-192.png'", `icon: ${JSON.stringify(icon)}, badge: '/img/icon-192.png'`)
+    // Fase AL (docs/notif): worker baru menaruh ikon dan badge di dua variabel; badge putih polos ada di /img/.
+    .replace("var NOTIF_ICON = '/icon-192.png', NOTIF_BADGE = '/badge-96.png';", `var NOTIF_ICON = ${JSON.stringify(icon)}, NOTIF_BADGE = '/img/badge-96.png';`)
     .replace("var u = new URL((e.notification.data && e.notification.data.url) || '/', SCOPE);",
       "var raw = (e.notification.data && e.notification.data.url) || '/'; var u = new URL(raw === '/' ? SCOPE : raw, SCOPE);")
     .replace("if (list[i].url.indexOf(SCOPE) === 0 && 'focus' in list[i]) return list[i].focus();",
