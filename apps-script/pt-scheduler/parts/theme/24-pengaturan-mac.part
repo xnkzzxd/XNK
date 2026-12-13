@@ -86,4 +86,3 @@
   .settings-pane .pane-head { min-height: 38px; }
 }
 @media (min-width: 768px) and (pointer: coarse) { .sn-group .settings-nav-item { min-height: 44px; } }
-</style>

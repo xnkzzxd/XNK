@@ -370,6 +370,38 @@
     var last = past[c[0]][past[c[0]].length - 1];
     if (last) seed('saveSessionNote', token, last, { dilatih: 'Squat & deadlift, teknik makin rapi', fokus: 'Naikkan beban squat 2,5 kg', rpe: 8, pribadi: 'Lutut kanan sedikit masuk, ingatkan.' });
   });
+  // Keuangan Gelombang 1: ?keuangan = Keuangan menyala dengan tagihan terbuka (telat, DP, jatuh tempo), pembayaran dan
+  // pengeluaran 6 bulan, info bayar terisi; ?keuangandasar = sama, paket coach Free (Keuangan dasar saja).
+  if (/[?&]keuangan(dasar)?\b/.test(location.search)) {
+    if (/[?&]keuangandasar\b/.test(location.search)) { props.HUB_SECRET = 'd'.repeat(40); props.XNK_PLAN = JSON.stringify({ tier: 'free', upgradeWa: '6281200000000' }); }
+    seed('updateAppSettings', token, { finance: { enabled: true, payBank: 'BCA', payNumber: '1234567890', payName: 'Coach Demo' } });
+    var now = new Date().toISOString();
+    var bill = function (id, c, pkg, price, day, due) {
+      seed('_finAppend_', 'Tagihan', { 'ID Tagihan': id, 'Transaksi ID': 'TX-' + id, 'Member ID': c[0], 'Nama Klien': c[1], 'Paket ID': pkg, 'Nama Paket': pkgName[pkg], 'Coach ID': 'C-1',
+        Tanggal: wibDay(day), Total: price, Diskon: 0, Status: 'Belum bayar', Catatan: '', 'Dibuat Pada': now, 'Diubah Pada': now, 'Jatuh Tempo': wibDay(due) });
+    };
+    var pay = function (id, billId, c, day, amount, method, cat) {
+      seed('_finAppend_', 'Pembayaran', { 'ID Bayar': id, 'ID Tagihan': billId || '', 'Member ID': c ? c[0] : '', Tanggal: wibDay(day), Jumlah: amount, Metode: method, Kategori: cat || 'Paket', Catatan: '', 'Dibuat Pada': now, 'Diubah Pada': now, 'Coach ID': 'C-1' });
+    };
+    var spend = function (id, day, cat, amount) {
+      seed('_finAppend_', 'Pengeluaran', { 'ID Keluar': id, Tanggal: wibDay(day), Kategori: cat, Jumlah: amount, Metode: 'Transfer bank', Catatan: '', 'Coach ID': 'C-1', 'Dibuat Pada': now, 'Diubah Pada': now });
+    };
+    bill('TG-D1', clients[2], 'P1', 1200000, -9, -6);    // Dewi: telat 6 hari
+    bill('TG-D2', clients[1], 'P2', 1650000, -5, -2);    // Bima: DP, telat 2 hari
+    pay('BY-D2', 'TG-D2', clients[1], -5, 800000, 'Transfer bank');
+    bill('TG-D3', clients[4], 'P3', 650000, -1, 2);      // Nadia: jatuh tempo 2 hari lagi
+    bill('TG-D4', clients[5], 'P2', 1650000, 0, 3);      // Fajar: baru
+    var amounts = [3200000, 4100000, 3650000, 4800000, 5300000];
+    for (var mo = 1; mo <= 5; mo++) {
+      pay('BY-M' + mo, '', null, -mo * 30, amounts[mo - 1], 'Transfer bank', 'Lainnya');
+      spend('KL-M' + mo, -mo * 30 + 2, 'Sewa tempat', 1500000);
+      spend('KL-A' + mo, -mo * 30 + 5, 'Iklan', 200000 + mo * 50000);
+    }
+    spend('KL-1', -3, 'Sewa tempat', 1500000);
+    spend('KL-2', -1, 'Iklan', 350000);
+    seed('_bustFin_');
+    localStorage.setItem('xnk_fin_on', '1');
+  }
   var sari = call('memberLoginByKey', DEMO_KEY).token;
   seed('saveMyNutritionProfile', sari, { tinggi: '162', jk: 'P', goal: 'turun', pantangan: [], anggaran: 'standar', birthDate: '1995-05-12' });
   seed('logMyFood', sari, { waktu: 'sarapan', custom: { nama: 'Oatmeal pisang', kal: 320 }, jumlah: 1 });

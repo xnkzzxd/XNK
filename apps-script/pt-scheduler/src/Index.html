@@ -359,7 +359,7 @@
           <button type="button" class="action-tile" onclick="window.quickAction('content')"><span class="at-icon"><i data-lucide="megaphone"></i></span>Konten</button>
           <button type="button" class="action-tile poster-tile" onclick="window.quickAction('poster')"><span class="at-icon"><i data-lucide="image"></i></span>Poster</button>
           <button type="button" class="action-tile fin-tile" onclick="window.finQuick('payment')"><span class="at-icon"><i data-lucide="banknote"></i></span>Pembayaran</button>
-          <button type="button" class="action-tile fin-tile" onclick="window.finQuick('expense')"><span class="at-icon"><i data-lucide="receipt"></i></span>Pengeluaran</button>
+          <button type="button" class="action-tile fin-tile fin-tile-full" onclick="window.finQuick('expense')"><span class="at-icon"><i data-lucide="receipt"></i></span>Pengeluaran</button>
         </div>
       </div>
     </div>
@@ -404,7 +404,7 @@
         <div class="field" id="fin-pay-cat-wrap"><span class="label">Kategori</span><div class="chips" id="fin-pay-cat" style="flex-wrap:wrap"></div></div>
         <div class="field"><label class="label" for="fin-pay-date">Tanggal</label><input class="input" type="date" id="fin-pay-date"></div>
         <div class="field"><label class="label" for="fin-pay-note">Catatan</label><input class="input" type="text" id="fin-pay-note" maxlength="300" autocomplete="off"></div>
-        <div class="field"><span class="label">Bukti</span><label class="btn btn-outline btn-block" style="cursor:pointer"><span id="fin-pay-proof-lbl">Tambah foto bukti</span><input type="file" accept="image/*" id="fin-pay-proof" data-lbl="fin-pay-proof-lbl" onchange="window.finProofChange(this)" style="display:none"></label><button type="button" class="link-btn hide" id="fin-pay-view">Lihat bukti tersimpan</button><div id="fin-pay-proof-box"></div></div>
+        <div class="field" id="fin-pay-proof-wrap"><span class="label">Bukti</span><label class="btn btn-outline btn-block" style="cursor:pointer"><span id="fin-pay-proof-lbl">Tambah foto bukti</span><input type="file" accept="image/*" id="fin-pay-proof" data-lbl="fin-pay-proof-lbl" onchange="window.finProofChange(this)" style="display:none"></label><button type="button" class="link-btn hide" id="fin-pay-view">Lihat bukti tersimpan</button><div id="fin-pay-proof-box"></div></div>
         <p class="hint err-msg" id="fin-pay-err" role="alert" style="display:block"></p>
         <button type="button" class="btn btn-danger btn-block hide" id="fin-pay-archive" onclick="window.finPayArchive()">Arsipkan pembayaran</button>
       </form>
@@ -446,6 +446,7 @@
         <div class="field"><label class="label" for="fin-bill-total">Total tagihan</label><div class="input-affix"><span class="affix">Rp</span><input class="input num" type="text" inputmode="numeric" id="fin-bill-total" oninput="window.finFmt(this)"></div></div>
         <div class="field"><label class="label" for="fin-bill-reason">Alasan (wajib kalau total diubah)</label><input class="input" type="text" id="fin-bill-reason" maxlength="200" autocomplete="off"></div>
         <div class="field"><label class="label" for="fin-bill-discount">Diskon</label><div class="input-affix"><span class="affix">Rp</span><input class="input num" type="text" inputmode="numeric" id="fin-bill-discount" oninput="window.finFmt(this)"></div></div>
+        <div class="field"><label class="label" for="fin-bill-due">Jatuh tempo</label><input class="input" type="date" id="fin-bill-due"></div>
         <div class="field"><label class="label" for="fin-bill-note">Catatan</label><input class="input" type="text" id="fin-bill-note" maxlength="300" autocomplete="off"></div>
         <p class="hint err-msg" id="fin-bill-err" role="alert" style="display:block"></p>
         <button type="button" class="btn btn-danger btn-block" onclick="window.finBillArchive()">Arsipkan tagihan</button>

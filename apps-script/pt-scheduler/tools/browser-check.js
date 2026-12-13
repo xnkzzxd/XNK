@@ -2087,7 +2087,7 @@ async function contrastReport(page) {
     await page.evaluate(() => window.navigate('finance'));
     await page.waitForTimeout(900);
     check(await visible(page, '#view-finance'), 'phone: the Keuangan page opens');
-    check(((await page.textContent('#fin-head')) || '').includes('Tunggakan'), 'phone: the four summary tiles are shown');
+    check(((await page.textContent('#fin-head')) || '').includes('Belum dibayar'), 'phone: the dark money card is shown');
     check(((await page.textContent('#fin-list')) || '').includes('Budi Keuangan'), 'phone: the open bill is listed under Belum lunas');
     check((await overflow()) <= 0, 'phone: Keuangan has no sideways scroll');
     check((await small('#view-finance button.chip, #view-finance .list-item, #view-finance .btn')).length === 0, 'phone: Keuangan touch targets are at least 44 px (' + (await small('#view-finance button.chip, #view-finance .list-item, #view-finance .btn')).join(', ') + ')');
@@ -2244,7 +2244,9 @@ async function contrastReport(page) {
     await page.waitForTimeout(1500);
     const list = () => page.textContent('#fin-list').then(t => t || '');
     check(/Telat/i.test(await list()) && (await list()).indexOf('Dodi Telat') < (await list()).indexOf('Eka Baru'), 'ui: open bills are grouped, late ones first');
-    check(await page.evaluate(() => !document.querySelector('#fin-head .fin-fold').open), 'ui: the 6-month chart is folded on phones');
+    check(await page.evaluate(() => !!document.querySelector('#fin-head .fin-hero')), 'ui: the dark money card sits on top');
+    await page.evaluate(() => window.finTab('bills'));
+    await page.waitForTimeout(400);
     const firstBill = await page.evaluate(() => { const r = document.querySelector('#fin-list .fin-bill'); return r ? r.getBoundingClientRect().top < window.innerHeight : false; });
     check(firstBill, 'ui: the first bill is visible without scrolling on a phone');
     await page.fill('#fin-q', 'eka');
