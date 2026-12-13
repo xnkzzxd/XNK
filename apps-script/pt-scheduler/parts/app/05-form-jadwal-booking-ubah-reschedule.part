@@ -769,8 +769,6 @@
         '<select class="select cl-filter" id="filter-client" aria-label="Filter klien" onchange="window.setClientFilter(this.value)">' + CL_FILTERS.map(o => opt(o, ui.clientFilter, counts[o[0]])).join('') + '</select>' +
         '<select class="select cl-sort" id="sort-client" aria-label="Urutkan klien" onchange="window.setClientSort(this.value)">' + CL_SORTS.map(o => opt(o, ui.clientSort)).join('') + '</select>' +
         '<div class="seg only-desktop cl-view" id="client-view-seg" role="group" aria-label="Tampilan"><button type="button" data-v="card" class="' + (ui.clientView === 'card' ? 'active' : '') + '" aria-pressed="' + (ui.clientView === 'card') + '" onclick="window.setClientView(\'card\')">Kartu</button><button type="button" data-v="list" class="' + (ui.clientView === 'list' ? 'active' : '') + '" aria-pressed="' + (ui.clientView === 'list') + '" onclick="window.setClientView(\'list\')">Daftar</button></div></div>' +
-      '<div class="chips cl-chips" role="tablist" aria-label="Filter klien">' + CL_FILTERS.map(c => '<button type="button" role="tab" class="chip' + (ui.clientFilter === c[0] ? ' active' : '') + '" data-filter="' + c[0] + '" aria-selected="' + (ui.clientFilter === c[0]) + '" onclick="window.setClientFilter(\'' + c[0] + '\')">' +
-        (c[0] === 'perhatian' && counts.perhatian ? '<span class="cl-dot" aria-hidden="true"></span>' : '') + c[1] + ' <span class="chip-count num">' + counts[c[0]] + '</span></button>').join('') + '</div>' +
       '<div id="client-list"></div>';
     setHTML(el, html);
     renderClientList();

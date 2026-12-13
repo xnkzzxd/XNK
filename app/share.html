@@ -3099,9 +3099,13 @@ html.desk .cn-wrap { max-width: none; }
 .cl-bar .input-search { flex: 1 1 0; min-width: 0; }
 .cl-bar .select { width: auto; min-height: 44px; flex: 0 1 auto; max-width: 46%; }
 .cl-bar .seg { flex: none; }
-.cl-filter { display: none; }
-.cl-chips { margin: 4px 0 12px; }
-.cl-chips .chip { min-height: 44px; }
+.cl-bar { margin-bottom: 4px; }
+/* Filter = pilihan, bukan chip (pemilik 14 Des: tanpa tombol pil). HP: cari satu baris, filter + urutkan di bawahnya. */
+@media (max-width: 767px) {
+  .cl-bar { flex-wrap: wrap; }
+  .cl-bar .input-search { flex: 1 1 100%; }
+  .cl-bar .select { flex: 1 1 0; max-width: none; min-width: 0; }
+}
 .cl-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); margin-right: 6px; flex: none; }
 
 .client-card { align-items: center; gap: 12px; }
@@ -3155,11 +3159,10 @@ html.desk .cn-wrap { max-width: none; }
 @media (min-width: 1200px) {
   #app.detail-wide { --detail-w: clamp(420px, min((100vw - var(--sidebar-w)) * 0.66, 100vw - var(--sidebar-w) - 400px), 1080px); }
   #app.detail-wide .cl-head { flex-wrap: nowrap; }
-  #app.detail-wide .cl-stats, #app.detail-wide .cl-new-t, #app.detail-wide #view-clients .cl-chips, #app.detail-wide #client-view-seg { display: none; }
+  #app.detail-wide .cl-stats, #app.detail-wide .cl-new-t, #app.detail-wide #client-view-seg { display: none; }
   #app.detail-wide .cl-new { width: 44px; min-width: 44px; padding: 0; justify-content: center; }
   #app.detail-wide .cl-bar { flex-wrap: wrap; }
   #app.detail-wide .cl-bar .input-search { flex: 1 1 100%; }
-  #app.detail-wide .cl-filter { display: block; }
   #app.detail-wide .cl-bar .select { flex: 1 1 0; max-width: none; min-width: 0; }
   #app.detail-wide #client-list > .list { display: flex; flex-direction: column; gap: 6px; }
   #app.detail-wide #client-list > .list > .group-label { margin: 12px 2px 2px; }
