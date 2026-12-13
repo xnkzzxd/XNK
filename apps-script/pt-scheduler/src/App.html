@@ -1362,24 +1362,25 @@
     moveSegThumb($('theme-seg'));
   };
 
+  // [id, ikon, judul, kelompok, kata cari]. Kelompok = jarak di daftar (ala macOS), tanpa judul kelompok.
   const SET_SECTIONS = [
-    ['tampilan', 'sun-moon', 'Tampilan'],
-    ['paket', 'package', 'Paket & Harga'],
-    ['pengingat', 'bell', 'Pengingat Klien'],
-    ['notifikasi', 'send', 'Notifikasi Admin'],
-    ['jam', 'calendar-clock', 'Jam Operasional'],
-    ['keuangan', 'wallet', 'Keuangan'],
-    ['latihan', 'dumbbell', 'Latihan & Alat'],
-    ['keamanan', 'lock', 'Keamanan'],
-    ['akun', 'user-plus', 'Akun']
+    ['tampilan', 'sun-moon', 'Tampilan', 0, 'tema gelap terang fitur klien'],
+    ['akun', 'user-round', 'Akun', 0, 'keluar unduh data langganan paket coach aplikasi pasang'],
+    ['keamanan', 'lock', 'Keamanan', 0, 'pin sandi login sesi kunci'],
+    ['paket', 'package', 'Paket & Harga', 1, 'harga kategori urutan'],
+    ['jam', 'calendar-clock', 'Jam Operasional', 1, 'jam buka tutup hari'],
+    ['keuangan', 'wallet', 'Keuangan', 1, 'tagihan pembayaran pengeluaran kategori bagi hasil'],
+    ['latihan', 'dumbbell', 'Latihan & Alat', 1, 'alat gerakan katalog alias template'],
+    ['pengingat', 'bell', 'Pengingat Klien', 2, 'whatsapp wa pesan jam trigger'],
+    ['notifikasi', 'send', 'Notifikasi', 2, 'telegram email chat push']
   ];
   const SET_DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   const SET_NUM = {
-    loginMaxFails: { label: 'Batas gagal login admin', min: 1, max: 1000 },
+    loginMaxFails: { label: 'Batas gagal login', min: 1, max: 1000 },
     loginLockSeconds: { label: 'Lama kunci (detik)', min: 10, max: 86400 },
-    memberLoginMaxFails: { label: 'Batas nomor WA tak dikenal', min: 1, max: 1000 },
-    adminSessionDays: { label: 'Lama sesi admin (hari)', min: 1, max: 365 },
-    rescheduleCutoffHours: { label: 'Batas ganti jadwal klien (jam sebelum sesi)', min: 0, max: 72 }
+    memberLoginMaxFails: { label: 'Batas nomor WA salah', min: 1, max: 1000 },
+    adminSessionDays: { label: 'Lama sesi (hari)', min: 1, max: 365 },
+    rescheduleCutoffHours: { label: 'Batas ganti jadwal (jam)', min: 0, max: 72 }
   };
   // Jenis pengingat: sama dengan REMINDER_JOBS di Reminder.gs
   const SET_RMD_JOBS = [
@@ -1426,7 +1427,7 @@
     const f = SET_NUM[name];
     const inner = '<div class="input-affix"><input class="input" type="number" inputmode="numeric" min="' + f.min + '" max="' + f.max + '" id="set-' + name + '" data-k="' + name + '" value="' + h(setNumValue(name)) + '" placeholder="Bawaan ' + h(setState.data.defaults[name]) + '">' +
       '<button type="button" class="link-btn reset-link" onclick="window.settingsReset(\'' + name + '\')">Bawaan</button></div>';
-    return setField(f.label, inner, name, '');
+    return setField(f.label, inner, name, '').replace('<div class="field"', '<div class="field set-inline"');
   }
   function setToggleCard(key, title, sub, checked) {
     return '<div class="row-between"><div><p class="li-title">' + h(title) + '</p>' + (sub ? '<p class="li-sub">' + h(sub) + '</p>' : '') + '</div>' +
@@ -1490,22 +1491,22 @@
           '<input class="input num" type="number" inputmode="numeric" min="0" max="24" data-k="h' + i + 'e" aria-label="' + SET_DAYS[i] + ' jam tutup" value="' + h(r[1]) + '">' +
           '<p class="hint err-msg" role="alert"></p></div>';
       }
-      return '<div class="card-flat stack"><p class="li-sub">Jam buka dan tutup (0–24). Dipakai halaman booking, portal klien, dan peta jam sibuk.</p>' + rows + '</div>';
+      return '<div class="card-flat stack set-rows set-hours"><p class="li-sub">Jam buka dan tutup (0–24). Dipakai halaman booking, portal klien, dan peta jam sibuk.</p>' + rows + '</div>';
     },
     keamanan: function () {
-      return '<form class="stack" onsubmit="window.submitChangePin(event)"><div class="form-grid">' +
-        '<div class="field"><label class="label" for="pin-old">PIN lama</label><input class="input" type="password" id="pin-old" inputmode="numeric" autocomplete="current-password" required></div>' +
-        '<div class="field"><label class="label" for="pin-new">PIN baru (min. 6 karakter)</label><input class="input" type="password" id="pin-new" inputmode="numeric" autocomplete="new-password" minlength="6" required></div>' +
-        '</div><p class="hint">Mengganti PIN membuat semua perangkat lain keluar dari panel.</p>' +
+      return '<form class="card-flat stack" onsubmit="window.submitChangePin(event)"><p class="li-title">Ganti PIN</p>' +
+        '<p class="hint">Mengganti PIN membuat semua perangkat lain keluar dari panel.</p>' +
+        '<div class="field set-inline"><label class="label" for="pin-old">PIN lama</label><input class="input" type="password" id="pin-old" inputmode="numeric" autocomplete="current-password" required></div>' +
+        '<div class="field set-inline"><label class="label" for="pin-new">PIN baru</label><input class="input" type="password" id="pin-new" inputmode="numeric" autocomplete="new-password" minlength="6" placeholder="Min. 6" required></div>' +
         '<button type="submit" class="btn btn-outline btn-block">' + icon('lock') + ' Ganti PIN</button></form>' +
-        '<div class="group-label"><span>Batas &amp; sesi</span></div><div class="form-grid">' +
+        '<div class="group-label"><span>Batas &amp; sesi</span></div><div class="card-flat stack set-rows">' +
         setNumField('loginMaxFails') + setNumField('loginLockSeconds') + setNumField('memberLoginMaxFails') + setNumField('adminSessionDays') + setNumField('rescheduleCutoffHours') + '</div>';
     },
     keuangan: function () { return finSettingsHtml(); },
     latihan: function () { return exAliasHtml(); },
     akun: function () {
-      return (window.planCardHtml ? window.planCardHtml() : '') + (window.pasangCardHtml ? window.pasangCardHtml() : '') + (window.unduhCardHtml ? window.unduhCardHtml() : '') + '<div class="card-flat stack"><p class="li-sub">Keluar dari panel di perangkat ini.</p>' +
-        '<button type="button" class="btn btn-danger btn-block" onclick="window.logoutCurrent()">' + icon('log-out') + ' Keluar</button></div>';
+      return (window.planCardHtml ? window.planCardHtml() : '') + (window.pasangCardHtml ? window.pasangCardHtml() : '') + (window.unduhCardHtml ? window.unduhCardHtml() : '') + '<div class="card-flat"><div class="row-between"><p class="li-title">Keluar dari perangkat ini</p>' +
+        '<button type="button" class="btn btn-outline btn-sm" onclick="window.logoutCurrent()">' + icon('log-out') + ' Keluar</button></div></div>';
     },
     paket: function () { return '<div class="stack" id="pkg-root">' + pkgHtml() + '</div>'; },
     pengingat: function () {
@@ -1513,15 +1514,18 @@
       let html = '<div class="card-flat stack">' + setToggleCard('rmdEnabled', 'Pengingat otomatis', 'Digest ke Telegram Coach: booking, PR, makan, dan tidur', r.enabled) +
         '<p class="hint">Butuh Telegram aktif dan trigger terpasang. Mati = perilaku lama.</p>' +
         '<div class="stack" id="rmd-status">' + rmdStatusHtml() + '</div></div>';
+      html += '<div class="group-label"><span>Pesan ke klien</span></div><div class="set-group set-jobs">';
       SET_RMD_JOBS.forEach(function (j) {
         const job = (r.jobs && r.jobs[j.id]) || { enabled: false, hour: '', defaultHour: '' };
-        html += '<div class="card-flat stack">' + setToggleCard('job-' + j.id + '-enabled', j.title, j.sub, job.enabled !== false) +
-          '<details class="rmd-acc" id="rmd-acc-' + j.id + '"' + (rmdOpen[j.id] ? ' open' : '') + ' ontoggle="window.rmdAccT(\'' + j.id + '\',this.open)"><summary>' + icon('chevron-down') + '<span>Jam, pesan &amp; tes</span><span class="rmd-acc-hint">' + h(job.hour === '' ? '' : String(job.hour).padStart(2, '0') + ':00') + '</span></summary><div class="rmd-acc-body">' +
+        const hr = job.hour === '' ? '' : String(job.hour).padStart(2, '0') + ':00';
+        html += '<div class="card-flat stack">' + setToggleCard('job-' + j.id + '-enabled', j.title, j.sub, job.enabled !== false).replace('<label class="toggle">', '<span class="rmd-hour num">' + h(hr) + '</span><label class="toggle">') +
+          '<details class="rmd-acc" id="rmd-acc-' + j.id + '"' + (rmdOpen[j.id] ? ' open' : '') + ' ontoggle="window.rmdAccT(\'' + j.id + '\',this.open)"><summary>' + icon('chevron-down') + '<span>Atur</span><span class="rmd-acc-hint">' + h(job.hour === '' ? '' : String(job.hour).padStart(2, '0') + ':00') + '</span></summary><div class="rmd-acc-body">' +
           setField('Jam kirim (WIB, 0–23)', '<div class="input-affix"><input class="input" type="number" inputmode="numeric" min="0" max="23" id="set-job-' + j.id + '-hour" data-k="job-' + j.id + '-hour" value="' + h(job.hour === job.defaultHour ? '' : job.hour) + '" placeholder="Bawaan ' + h(job.defaultHour) + ':00">' +
             '<button type="button" class="link-btn reset-link" onclick="window.settingsReset(\'job-' + j.id + '-hour\')">Bawaan</button></div>', 'job-' + j.id + '-hour', '') +
           '<button type="button" class="btn btn-outline btn-block" onclick="window.sendReminderTest(\'' + j.id + '\', this)">' + icon('send') + ' Kirim tes ' + h(j.title) + '</button>' +
           rmdTemplateHtml(j, job) + '</div></details></div>';
       });
+      html += '</div>';
       html += '<div class="card-flat stack">' +
         setField('Kalimat tidur (reminder malam)', '<textarea class="textarea" id="set-tplSleep" data-k="tplSleep" rows="2" maxlength="300" placeholder="Kosongkan = tidak ditambahkan">' + h(r.tplSleep) + '</textarea>', 'tplSleep', 'Ditambahkan ke email & Telegram jadwal besok pada run malam saja. Simpan dulu sebelum kirim tes.') +
         '<button type="button" class="btn btn-outline btn-block" onclick="window.sendReminderTest(\'tidur\', this)">' + icon('send') + ' Kirim tes kalimat tidur</button></div>';
@@ -1616,8 +1620,8 @@
     switch (id) {
       case 'tampilan': return ({ system: 'Otomatis', light: 'Terang', dark: 'Gelap' })[currentTheme()] || '';
       case 'paket': return pkgState.data ? pkgState.data.packages.filter(function (p) { return p.aktif; }).length + ' paket aktif' : '';
-      case 'pengingat': return (d.reminder && d.reminder.enabled ? 'Aktif' : 'Mati') + (setState.status ? (setState.status.triggerInstalled ? ' · trigger terpasang' : ' · trigger belum terpasang') : '');
-      case 'notifikasi': return d.telegramEnabled ? (d.telegramBotTokenMask ? 'Telegram aktif' : 'Telegram: token belum diisi') : 'Telegram mati';
+      case 'pengingat': return d.reminder && d.reminder.enabled ? 'Aktif' : 'Mati';
+      case 'notifikasi': return d.telegramEnabled ? (d.telegramBotTokenMask ? 'Telegram' : 'Token kosong') : 'Mati';
       case 'jam': return 'Buka ' + Object.keys(d.businessHours || {}).length + ' hari';
       case 'keamanan': return 'Sesi ' + d.adminSessionDays + ' hari';
       case 'keuangan': return d.finance && d.finance.enabled ? 'Aktif' : 'Mati';
@@ -1625,10 +1629,13 @@
     }
   }
   function settingsNavHtml() {
-    return SET_SECTIONS.map(function (s) {
-      return '<button type="button" class="settings-nav-item' + (setState.open === s[0] ? ' active' : '') + '" data-section="' + s[0] + '" onclick="window.settingsOpen(\'' + s[0] + '\')">' +
+    let html = '', g = -1;
+    SET_SECTIONS.forEach(function (s) {
+      if (s[3] !== g) { html += (g < 0 ? '' : '</div>') + '<div class="sn-group">'; g = s[3]; }
+      html += '<button type="button" class="settings-nav-item' + (setState.open === s[0] ? ' active' : '') + '" data-section="' + s[0] + '" onclick="window.settingsOpen(\'' + s[0] + '\')">' +
         '<span class="sn-ic">' + icon(s[1]) + '</span><span class="sn-txt"><b>' + s[2] + '</b><small>' + h(setSectionStatus(s[0])) + '</small></span>' + icon('chevron-right', 'class="sn-chev"') + '</button>';
-    }).join('');
+    });
+    return html + '</div>';
   }
 
   // ── Paket & Harga (Pengaturan → bagian "paket") ─────────────────────────────
@@ -1657,17 +1664,17 @@
   function pkgHtml() {
     const d = pkgState.data;
     if (!d) return '<span class="li-sub">Memuat paket…</span>';
-    const chips = [['__all', 'Semua']].concat(d.categories.map(function (c) { return [c.id, c.label]; })).map(function (c) {
+    const opts = [['__all', 'Semua kategori']].concat(d.categories.map(function (c) { return [c.id, c.label]; })).map(function (c) {
       const n = d.packages.filter(function (p) { return (c[0] === '__all' || p.kategori === c[0]) && p.aktif; }).length;
-      return '<button type="button" class="chip' + (pkgState.cat === c[0] ? ' active' : '') + '" data-cat="' + h(c[0]) + '" onclick="window.pkgSetCat(\'' + h(c[0]) + '\')">' + h(c[1]) + ' <span class="chip-count">' + n + '</span></button>';
+      return '<option value="' + h(c[0]) + '"' + (pkgState.cat === c[0] ? ' selected' : '') + '>' + h(c[1]) + ' (' + n + ')</option>';
     }).join('');
     const canReorder = pkgState.cat !== '__all';
-    let html = '<div class="chips" id="pkg-chips" role="tablist" aria-label="Kategori paket">' + chips + '</div>' +
-      '<div class="row-between"><div><p class="li-title">Tampilkan nonaktif</p><p class="li-sub">Paket yang disembunyikan dari halaman booking</p></div>' +
-      '<label class="toggle"><input type="checkbox" id="pkg-show-inactive" onchange="window.pkgToggleInactive(this)"' + (pkgState.showInactive ? ' checked' : '') + ' aria-label="Tampilkan nonaktif"><span></span></label></div>' +
-      '<div class="pkg-toolbar"><button type="button" class="btn btn-dark" id="pkg-add" onclick="window.pkgEdit(null)">' + icon('plus') + ' Paket</button>' +
-      '<button type="button" class="btn btn-outline" id="pkg-reorder-btn" onclick="window.pkgToggleReorder()"' + (canReorder ? '' : ' disabled') + '>' + (pkgState.reorder ? icon('check') + ' Selesai' : icon('repeat') + ' Urutkan') + '</button></div>' +
-      (canReorder ? '' : '<p class="hint">Pilih satu kategori untuk mengubah urutan.</p>');
+    let html = '<div class="pkg-top"><select class="select" id="pkg-filter" aria-label="Kategori paket" onchange="window.pkgSetCat(this.value)">' + opts + '</select>' +
+      '<button type="button" class="btn btn-primary" id="pkg-add" aria-label="Paket baru" onclick="window.pkgEdit(null)">' + icon('plus') + ' Paket</button></div>' +
+      '<div class="card-flat"><div class="row-between"><div><p class="li-title">Tampilkan nonaktif</p><p class="li-sub">Paket yang disembunyikan dari halaman booking</p></div>' +
+      '<label class="toggle"><input type="checkbox" id="pkg-show-inactive" onchange="window.pkgToggleInactive(this)"' + (pkgState.showInactive ? ' checked' : '') + ' aria-label="Tampilkan nonaktif"><span></span></label></div></div>' +
+      (canReorder ? '<button type="button" class="btn btn-outline btn-block" id="pkg-reorder-btn" onclick="window.pkgToggleReorder()">' + (pkgState.reorder ? icon('check') + ' Selesai' : icon('repeat') + ' Urutkan') + '</button>' : '') +
+      '';
     const list = pkgList();
     if (!list.length) {
       html += '<div class="empty"><span class="empty-icon">' + icon('package') + '</span><b>Belum ada paket</b><span>' + (d.packages.length ? 'Tidak ada paket aktif di kategori ini. Nyalakan "Tampilkan nonaktif" untuk melihat semuanya.' : 'Tambahkan paket pertama dengan tombol + Paket.') + '</span></div>';
@@ -1889,15 +1896,18 @@
     if (setState.built && el.firstChild) { refreshSettingsNav(); return; }   // jangan timpa isian yang sedang diedit
     setState.built = true;
     setState.dirty = false;
-    setHTML(el, '<div class="page-head"><div><h2 class="page-title">Pengaturan</h2><p class="page-sub">Atur notifikasi, pengingat, jam buka, dan keamanan.</p></div></div>' +
-      '<div class="settings-layout" id="settings-layout" data-open="0">' +
+    setHTML(el, '<div class="page-head"><div><h2 class="page-title">Pengaturan</h2></div></div>' +
+      '<div class="settings-layout" id="settings-layout" data-open="0"><div class="settings-side" id="settings-side">' +
+      '<label class="set-search">' + icon('search', 'class="ic" aria-hidden="true"') + '<input type="search" id="set-q" placeholder="Cari" autocomplete="off" aria-label="Cari pengaturan" oninput="window.setSearch(this.value)"></label>' +
       '<nav class="settings-nav" id="settings-nav" aria-label="Bagian pengaturan">' + settingsNavHtml() + '</nav>' +
+      '<div class="set-results" id="set-results" hidden></div></div>' +
       '<div class="settings-pane" id="settings-pane">' +
       '<div class="pane-head"><button type="button" class="icon-btn plain only-mobile" onclick="window.settingsBack()" aria-label="Kembali ke daftar pengaturan">' + icon('chevron-left') + '</button><h3 class="pane-title" id="settings-pane-title"></h3></div>' +
       '<div class="stack" id="settings-body"></div>' +
       '</div></div>');
     paintIcons();
     const body = $('settings-body');
+    setTidyWatch(body);
     if (!setState.data && !isPhone()) { const f = SET_SECTIONS[0]; $('settings-pane-title').textContent = f[2]; $('settings-layout').setAttribute('data-open', '1'); body.innerHTML = '<div class="card-flat skel" style="min-height:96px"></div><div class="card-flat skel" style="min-height:96px"></div>'; }
     body.addEventListener('input', onSettingsEdit);
     body.addEventListener('change', onSettingsEdit);
@@ -1985,9 +1995,12 @@
     const sec = SET_SECTIONS.filter(function (s) { return s[0] === id; })[0];
     if (!sec || !setState.data) return;
     setState.open = id;
-    $('settings-pane-title').textContent = sec[2];
+    const pt = $('settings-pane-title');
+    pt.textContent = sec[2]; pt._tip = null;
+    document.querySelectorAll('#settings-pane > .set-tip').forEach(function (x) { x.remove(); });
     $('settings-body').innerHTML = SET_RENDER[id]();
     $('settings-layout').setAttribute('data-open', '1');
+    setTidy($('settings-body'));
     setState.snap = readSettingsForm();
     setDirty(false);
     paintIcons();
@@ -2116,6 +2129,7 @@
   }
   function onSettingsEdit(ev) {
     if (ev && ev.target) rmdSchedulePreview(ev.target);
+    if (ev && ev.type === 'change' && ev.target && ev.target.type === 'checkbox' && ev.target.hasAttribute('data-k')) setInstant(ev.target);
     const vals = readSettingsForm();
     const changed = changedSettingsKeys(vals);
     const errs = validateSettings(vals);
@@ -2201,6 +2215,184 @@
     }).catch(function (err) { done(); window.showToast(waitErr(err, 'Gagal: ')); });
   };
 
+
+  // ── Pengaturan ala macOS (2026-12-13, pilihan pemilik): sedikit teks, baris berkelompok, cari ─────────
+  // Teks bantuan (li-sub di baris saklar, p.hint, keterangan kartu) disembunyikan di balik tombol (i) di judulnya.
+  // Satu lintasan idempoten atas #settings-body; bagian yang menggambar ulang sendiri (paket, keuangan, latihan)
+  // ditangkap pengamat, yang mengabaikan perubahannya sendiri (takeRecords) supaya tidak berputar.
+  const SET_TIDY_SKIP = '#rmd-status, #rmd-log, [aria-live], [role="status"], .list-item, .list, .empty, .sheet, .modal, [data-tidy-skip]';
+  let setTipN = 0, setTidying = false, setObs = null, setTidyRaf = 0;
+  function setTipFor(owner) {
+    if (owner._tip) return owner._tip;
+    const id = 'set-tip-' + (++setTipN);
+    const tip = document.createElement('p');
+    tip.className = 'set-tip'; tip.id = id; tip.hidden = true;
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'set-i'; btn.setAttribute('aria-label', 'Info');
+    btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', id);
+    btn.innerHTML = icon('info');
+    owner.appendChild(btn);
+    const row = owner.closest('.row-between') || (owner.classList.contains('pane-title') ? owner.parentNode : owner);
+    row.parentNode.insertBefore(tip, row.nextSibling);
+    owner._tip = tip;
+    return tip;
+  }
+  function setTipAdd(owner, text) {
+    text = String(text || '').trim();
+    if (!owner || !text) return false;
+    const tip = setTipFor(owner);
+    tip.textContent = tip.textContent ? tip.textContent + ' ' + text : text;
+    return true;
+  }
+  function setOwnerOf(el) {
+    const f = el.closest('.field');
+    if (f) { const l = f.querySelector(':scope > .label, :scope > label'); if (l) return l; }
+    const c = el.closest('.card-flat');
+    if (c) { const t = c.querySelector('.li-title, .label'); if (t && !t.closest(SET_TIDY_SKIP)) return t; }
+    return $('settings-pane-title');
+  }
+  function setTidy(root) {
+    if (!root) return;
+    setTidying = true;
+    try {
+      // 1. baris saklar: judul + keterangan → judul + (i)
+      root.querySelectorAll('.row-between').forEach(function (row) {
+        if (row.dataset.tidy || row.closest(SET_TIDY_SKIP) || !row.querySelector('.toggle')) return;
+        row.dataset.tidy = '1';
+        const t = row.querySelector('.li-title');
+        if (!t) return;
+        row.querySelectorAll('.li-sub').forEach(function (s) { if (setTipAdd(t, s.textContent)) s.remove(); });
+      });
+      // 1b. blok judul tanpa saklar (Unduh, Pasang aplikasi, …): judul + keterangan → judul + (i)
+      root.querySelectorAll('div').forEach(function (d) {
+        if (d.dataset.tidy || d.closest(SET_TIDY_SKIP)) return;
+        const kids = Array.prototype.slice.call(d.children);
+        if (kids.length < 2 || !kids[0].classList.contains('li-title') || !kids.slice(1).every(function (k) { return k.matches('p.li-sub'); })) return;
+        d.dataset.tidy = '1';
+        kids.slice(1).forEach(function (s) { if (setTipAdd(kids[0], s.textContent)) s.remove(); });
+      });
+      // 2. petunjuk dan keterangan kartu yang berdiri sendiri
+      root.querySelectorAll('p.hint:not(.err-msg):not([id]), .card-flat > p.li-sub:not([id])').forEach(function (p) {
+        if (p.dataset.tidy || p.closest(SET_TIDY_SKIP)) return;
+        p.dataset.tidy = '1';
+        if (!p.textContent.trim()) { p.hidden = true; return; }
+        if (setTipAdd(setOwnerOf(p), p.textContent)) p.remove();
+      });
+      // 3. kartu berisi satu baris saja yang berurutan → satu kelompok (baris dengan garis pemisah)
+      let run = [];
+      const flush = function () {
+        if (run.length > 1) {
+          const g = document.createElement('div'); g.className = 'set-group';
+          run[0].parentNode.insertBefore(g, run[0]);
+          run.forEach(function (c) { g.appendChild(c); });
+        }
+        run = [];
+      };
+      Array.prototype.slice.call(root.children).forEach(function (c) {
+        const simple = c.classList.contains('card-flat') && !c.id && Array.prototype.every.call(c.children, function (k) { return k.classList.contains('row-between') || k.classList.contains('set-tip'); }) && c.querySelectorAll(':scope > .row-between').length === 1;
+        if (simple) run.push(c); else flush();
+      });
+      flush();
+      paintIcons();
+    } finally {
+      if (setObs) setObs.takeRecords();
+      setTidying = false;
+    }
+  }
+  function setTidyWatch(body) {
+    if (!body || !window.MutationObserver) return;
+    if (setObs) setObs.disconnect();
+    setObs = new MutationObserver(function () {
+      if (setTidying || setTidyRaf) return;
+      setTidyRaf = requestAnimationFrame(function () { setTidyRaf = 0; setTidy(body); });
+    });
+    setObs.observe(body, { childList: true, subtree: true });
+    if (!body._tipClick) {
+      body._tipClick = true;
+      document.addEventListener('click', function (e) {
+        const b = e.target.closest && e.target.closest('#view-settings .set-i');
+        if (!b) return;
+        e.preventDefault(); e.stopPropagation();
+        const tip = $(b.getAttribute('aria-controls'));
+        if (!tip) return;
+        tip.hidden = !tip.hidden;
+        b.setAttribute('aria-expanded', tip.hidden ? 'false' : 'true');
+      }, true);
+    }
+  }
+
+  // Saklar di bagian bersimpan (Telegram, pengingat, jenis pengingat) langsung tersimpan; isian ketik tetap pakai Simpan.
+  function setInstant(el) {
+    const id = setState.open, key = el.getAttribute('data-k'), v = !!el.checked;
+    const vals = {}; vals[key] = v;
+    const payload = settingsPayload(id, vals, [key]);
+    if (!Object.keys(payload).length) return;
+    const was = setState.snap[key];
+    setState.snap[key] = v;
+    optimistic({ q: { mode: 'admin', fn: 'updateAppSettings', args: [payload] }, ok: 'Tersimpan.', label: 'Pengaturan',
+      then: function (s) {
+        if (s && s.defaults) { setState.data = s; try { _lsSet('xnk_settings_cache', JSON.stringify(s)); } catch (e) {} }
+        refreshSettingsNav();
+      },
+      undo: function () { setState.snap[key] = was; if (el.isConnected) { el.checked = !v; onSettingsEdit(); } } });
+  }
+
+  // Cari: judul tiap baris dari semua bagian (digambar sekali ke elemen lepas), plus kata cari per bagian.
+  let setIdx = null, setIdxData = null;
+  function setIndex() {
+    if (setIdx && setIdxData === setState.data) return setIdx;
+    setIdxData = setState.data;
+    setIdx = [];
+    SET_SECTIONS.forEach(function (s) {
+      setIdx.push({ sec: s, t: s[2], k: (s[2] + ' ' + s[4]).toLowerCase(), head: true });
+      if (!setState.data) return;
+      let html = '';
+      try { html = SET_RENDER[s[0]](); } catch (e) { html = ''; }
+      const d = document.createElement('div');
+      d.innerHTML = html;
+      const seen = {};
+      d.querySelectorAll('.li-title, label.label, span.label').forEach(function (el) {
+        if (el.closest('.list-item, #rmd-log, #rmd-status')) return;
+        const t = el.textContent.replace(/\s+/g, ' ').trim();
+        if (!t || t.length > 60 || seen[t]) return;
+        seen[t] = 1;
+        const box = el.closest('.card-flat, .field') || el;
+        setIdx.push({ sec: s, t: t, k: (t + ' ' + s[2] + ' ' + box.textContent).toLowerCase() });
+      });
+    });
+    return setIdx;
+  }
+  window.setSearch = function (q) {
+    const res = $('set-results'), nav = $('settings-nav');
+    if (!res || !nav) return;
+    const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) { res.hidden = true; res.innerHTML = ''; nav.hidden = false; return; }
+    const hits = setIndex().filter(function (r) { return words.every(function (w) { return r.k.indexOf(w) >= 0; }); })
+      .sort(function (a, b) { return (b.head ? 1 : 0) - (a.head ? 1 : 0); }).slice(0, 20);
+    nav.hidden = true; res.hidden = false;
+    res.innerHTML = hits.length ? '<div class="sn-group set-res-g">' + hits.map(function (r) {
+      return '<button type="button" class="settings-nav-item set-res" data-sec="' + h(r.sec[0]) + '" data-t="' + h(r.head ? '' : r.t) + '" onclick="window.setSearchGo(this)">' +
+        '<span class="sn-ic">' + icon(r.sec[1]) + '</span><span class="sn-txt"><b>' + h(r.t) + '</b>' + (r.head ? '' : '<small>' + h(r.sec[2]) + '</small>') + '</span></button>';
+    }).join('') + '</div>' : '<p class="set-none">Tidak ada hasil</p>';
+    paintIcons();
+  };
+  window.setSearchGo = function (btn) {
+    const sec = btn.getAttribute('data-sec'), t = btn.getAttribute('data-t');
+    const q = $('set-q'); if (q) q.value = '';
+    window.setSearch('');
+    window.settingsOpen(sec);
+    if (!t) return;
+    setTimeout(function () {
+      if (setState.open !== sec) return;
+      const el = Array.prototype.filter.call(document.querySelectorAll('#settings-body .li-title, #settings-body label.label, #settings-body span.label'), function (x) { return x.textContent.replace(/\s+/g, ' ').trim() === t; })[0];
+      if (!el) return;
+      const box = el.closest('.card-flat, .field') || el;
+      const det = box.closest('details'); if (det) det.open = true;
+      box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      box.classList.add('set-flash');
+      setTimeout(function () { box.classList.remove('set-flash'); }, 1600);
+    }, 80);
+  };
   // ── Navigasi ────────────────────────────────────────────────────────────────
   const VIEWS = ['dashboard', 'calendar', 'clients', 'coaches', 'finance', 'settings', 'content', 'public-login', 'public-dashboard', 'public-catalog', 'public-coaches', 'public-progress', 'public-program', 'public-info', 'public-more', 'public-share', 'public-food', 'public-plan', 'public-pack'];
 
@@ -14095,9 +14287,9 @@
   };
 
   window.unduhCardHtml = function () {
-    return '<div class="card-flat stack"><div><p class="li-title">Unduh data saya</p>' +
+    return '<div class="card-flat stack"><div class="row-between"><div><p class="li-title">Unduh data saya</p>' +
       '<p class="li-sub">Semua data (klien, jadwal, latihan, gizi, keuangan, …) dalam satu berkas Excel. Foto progres, kunci perangkat, dan pengaturan rahasia tidak ikut.</p></div>' +
-      '<button type="button" class="btn btn-outline btn-block" id="unduh-btn" onclick="window.unduhData()"' + (unduh.run ? ' disabled>' + '<span class="spin" aria-hidden="true"></span> Mengunduh…' : '>' + icon('download') + ' Unduh data saya') + '</button>' +
+      '<button type="button" class="btn btn-outline btn-sm" id="unduh-btn" onclick="window.unduhData()"' + (unduh.run ? ' disabled>' + '<span class="spin" aria-hidden="true"></span> Mengunduh…' : '>' + icon('download') + ' Unduh') + '</button></div>' +
       '<div class="stack" id="unduh-prog" role="status" aria-live="polite">' + unduhProgHtml() + '</div></div>';
   };
 

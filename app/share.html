@@ -3813,6 +3813,94 @@ button.quote-card > .li-sub { margin: 0; }
 .pp-wait b { font-size: 1.15rem; }
 .pp-wait span { font-size: var(--fs-sm); color: var(--fg-muted); max-width: 32ch; }
 @media (hover: hover) { .pp-tier:hover, .pp-upload:hover { background: color-mix(in srgb, var(--fg) 4%, transparent); } }
+/* Pengaturan ala macOS System Settings (2026-12-13, pilihan pemilik): grup baris, ubin ikon hitam, (i) untuk bantuan, cari. */
+.settings-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.settings-layout[data-open="0"] .settings-side { display: flex; }
+.settings-layout[data-open="1"] .settings-side { display: none; }
+.set-search { position: relative; display: block; }
+.set-search .ic { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--fg-muted); pointer-events: none; }
+.set-search input { width: 100%; min-height: 44px; padding: 0 12px 0 38px; font: inherit; font-size: 16px; color: var(--fg); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); outline: none; -webkit-appearance: none; appearance: none; }
+.set-search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+.set-search input:focus { border-color: var(--fg); }
+.set-search input::placeholder { color: var(--fg-muted); }
+#settings-nav.settings-nav, .set-results { display: flex; flex-direction: column; gap: 14px; background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+#settings-nav[hidden], .set-results[hidden] { display: none; }
+.sn-group { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; }
+.sn-group .settings-nav-item { min-height: 52px; padding: 8px 14px; gap: 12px; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; }
+.sn-group .settings-nav-item:first-child { border-top: 0; }
+.sn-group .settings-nav-item.active { box-shadow: none; }
+.sn-group .sn-ic { width: 30px; height: 30px; border-radius: 8px; background: var(--ink); color: var(--on-ink); }
+.sn-group .sn-ic svg { width: 17px; height: 17px; }
+.sn-group .sn-txt { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
+.sn-group .sn-txt b { flex-shrink: 0; max-width: 100%; font-weight: 500; font-size: var(--fs-lg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sn-group .sn-txt small { max-width: 55%; text-align: right; font-size: var(--fs-md); }
+.set-res .sn-txt { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
+.set-res .sn-txt small { max-width: 100%; text-align: left; }
+.set-none { padding: 12px 4px; color: var(--fg-muted); font-size: var(--fs-md); }
+@media (hover: hover) { .sn-group .settings-nav-item:hover { background: color-mix(in srgb, var(--fg) 4%, transparent); border-color: var(--border); } }
+
+/* Isi bagian: kartu putih tanpa bayangan, judul baris tidak tebal, bantuan di balik (i). */
+.settings-pane .pane-title { font-size: var(--fs-2xl, 1.5rem); }
+#settings-body { gap: 14px; }
+#settings-body .card-flat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: none; padding: 12px 16px; }
+#settings-body > .form-grid, #settings-body > form > .form-grid { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: 14px 16px; }
+#settings-body .li-title { font-weight: 500; font-size: var(--fs-lg); }
+#settings-body .row-between { min-height: 44px; align-items: center; }
+.set-group { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; }
+#settings-body .set-group > .card-flat { border: 0; border-radius: 0; background: none; padding: 6px 16px; }
+#settings-body .set-group > .card-flat + .card-flat { border-top: 1px solid var(--border); }
+.set-i { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -14px -11px -14px -7px; padding: 0; border: 0; background: none; color: var(--fg-muted); vertical-align: middle; cursor: pointer; }
+.set-i svg { width: 16px; height: 16px; }
+.set-i[aria-expanded="true"] { color: var(--fg); }
+.set-tip { margin: 2px 0 6px; font-size: var(--fs-md); line-height: 1.45; color: var(--fg-muted); }
+.set-tip[hidden] { display: none; }
+#settings-pane > .set-tip { margin: -6px 0 12px; }
+#pkg-filter { min-height: 44px; }
+.set-flash { outline: 2px solid var(--fg); outline-offset: 4px; border-radius: var(--r-sm); }
+
+/* Isi bagian (2026-12-13): baris ala macOS — label kiri, isian ringkas kanan. */
+#settings-body .set-inline { display: grid; grid-template-columns: minmax(0, 1fr) clamp(96px, 30%, 168px); align-items: center; column-gap: 12px; row-gap: 4px; }
+#settings-body .set-inline > .label { margin: 0; font-weight: 500; font-size: var(--fs-lg); color: var(--fg); display: flex; align-items: center; min-height: 44px; }
+#settings-body .set-inline > .input, #settings-body .set-inline > .input-affix { grid-column: 2; min-height: 40px; }
+#settings-body .set-inline .input { text-align: right; }
+#settings-body .set-inline > .hint, #settings-body .set-inline > .set-tip { grid-column: 1 / -1; }
+#settings-body .set-inline > .hint:empty { display: none; }
+#settings-body .set-inline .reset-link { display: none; }
+#settings-body .set-rows { gap: 0; padding-top: 4px; padding-bottom: 4px; }
+#settings-body .set-rows > .field, #settings-body .set-rows > .hours-row { padding: 6px 0; }
+#settings-body .set-rows > .field + .field, #settings-body .set-rows > .hours-row + .hours-row { border-top: 1px solid var(--border); }
+#settings-body .set-hours .hours-row { grid-template-columns: minmax(0, 1fr) 72px 14px 72px; }
+#settings-body .set-hours .hours-day { font-weight: 500; font-size: var(--fs-lg); }
+#settings-body .set-hours .input { min-height: 40px; }
+#settings-body .set-jobs > .card-flat { gap: 0; padding-top: 4px; padding-bottom: 4px; }
+#settings-body .set-jobs .rmd-acc { border-top: 0; }
+#settings-body .set-jobs .rmd-acc > summary { min-height: 36px; font-weight: 500; font-size: var(--fs-md); color: var(--fg-muted); gap: 6px; }
+#settings-body .set-jobs .rmd-acc > summary svg { width: 16px; height: 16px; }
+#settings-body .set-jobs .rmd-acc[open] > summary { color: var(--fg); }
+#settings-body .set-jobs .rmd-acc-body { padding-bottom: 12px; }
+#settings-body .set-jobs .rmd-acc-hint { display: none; }
+#settings-body .rmd-hour { align-self: center; margin-left: auto; margin-right: 12px; color: var(--fg-muted); font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+#settings-body .set-jobs .row-between > div:first-child { min-width: 0; }
+#unduh-prog:empty { display: none; }
+.pkg-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.pkg-top .btn { min-height: 44px; }
+
+@media (min-width: 768px) {
+  .settings-layout { grid-template-columns: 240px minmax(0, 680px); gap: 32px; }
+  .settings-layout[data-open="1"] .settings-side { display: flex; }
+  .settings-side { position: sticky; top: 16px; }
+  #settings-nav.settings-nav, .set-results { gap: 12px; }
+  .sn-group { background: none; border: 0; border-radius: 0; overflow: visible; gap: 2px; }
+  .sn-group .settings-nav-item { min-height: 38px; padding: 4px 8px; border: 0; border-radius: 8px; gap: 10px; }
+  .sn-group .sn-ic { width: 26px; height: 26px; border-radius: 7px; }
+  .sn-group .sn-ic svg { width: 15px; height: 15px; }
+  .sn-group .sn-txt b { font-size: var(--fs-md); }
+  .sn-group:not(.set-res-g) .sn-txt small, .sn-group .sn-chev { display: none; }
+  .set-res .sn-txt small { display: block; font-size: var(--fs-xs); }
+  .sn-group .settings-nav-item.active { background: color-mix(in srgb, var(--fg) 9%, transparent); }
+  .settings-pane .pane-head { min-height: 38px; }
+}
+@media (min-width: 768px) and (pointer: coarse) { .sn-group .settings-nav-item { min-height: 44px; } }
 </style>
 <style>html,body{height:100%;margin:0}.layer{position:fixed;inset:0}#share-toast{position:fixed;left:16px;right:16px;bottom:24px;background:#111;color:#fff;padding:12px;border-radius:10px;display:none;z-index:99;text-align:center}</style>
 </head><body>

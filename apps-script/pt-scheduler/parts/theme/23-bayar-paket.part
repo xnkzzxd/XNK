@@ -42,4 +42,3 @@
 .pp-wait b { font-size: 1.15rem; }
 .pp-wait span { font-size: var(--fs-sm); color: var(--fg-muted); max-width: 32ch; }
 @media (hover: hover) { .pp-tier:hover, .pp-upload:hover { background: color-mix(in srgb, var(--fg) 4%, transparent); } }
-</style>
