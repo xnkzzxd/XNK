@@ -83,6 +83,18 @@ Complaints: the page is slow to open, the bill detail is slow, Lunasi is slow, a
 | [x] | T-454 | **Two panels on desktop (≥ 1024 px)**: the top row opens on the right by itself, ↑/↓ moves between bills. | part 14 | T-443 | S | Browser check "Keuangan · UI gelombang 2". |
 | [x] | T-455 | **Client history** in the bill panel (packages, total paid, all remaining, other bills, Halaman klien), **swipe left** on phones (WA tagih / Lunasi), **richer report** (vs last month, payment methods, average days to paid). | part 14, theme 04 | T-442 | M | All from the page data, no new server call. |
 
+## H7: Keuangan upgrade, Wave 1 "new look + base" (2026-12-13, owner's plan, 5 waves)
+
+| | ID | Task | Files | Depends | Size | Done when |
+| --- | --- | --- | --- | --- | --- | --- |
+| [x] | T-460 | **Mac-style page**: sections Ringkasan / Tagihan / Pembayaran / Pengeluaran / Analisis as a grouped sidebar list (`FIN_SECTIONS`, like Pengaturan), one pane with month switcher; phone = list, then sub-page with back (`bkState({xnkFin})`); filters are a select, no chips in the list. | part 14, theme 25 | — | M | Browser check "Keuangan" sections. |
+| [x] | T-461 | **Signature dark card** on top (`.card-ink.fin-hero`): Masuk this month, Belum dibayar, Telat, Laba (full plan only), buttons Catat bayar + Tagih. | part 14, theme 25 | T-460 | S | Card shows on phone and desktop, light and dark. |
+| [x] | T-462 | **Due date**: Tagihan column Q `Jatuh Tempo` (bill date + `FIN_DUE_DAYS`, default 3, 0–60), editable per bill; `lateDays` replaces "> 3 days old". | Keuangan.gs, part 14 | — | S | `tests/finance.test.js`. |
+| [x] | T-463 | **Coach pay details**: bank, number, name (`FIN_PAY_BANK/NO/NAME`) and a private QRIS image (`uploadPayQris` / `deletePayQris` / `getPayQris`, Drive file in the proofs folder, data URL only). Shown to clients in Wave 3. | Keuangan.gs, part 14 | — | S | `tests/finance.test.js`. |
+| [x] | T-464 | **Plan gate `financeBasic`** (every tier): bills, payments, pay details; `finance` (Pro 30+) keeps expenses, profit, reports, CSV, proofs. Same rows in `hub-harga.js` and XNK HQ. | Plan.gs, Pusat.gs, hub-harga.js | — | S | `tests/plan.test.js`. |
+
+Waves 2–5 (CRUD, client pays, invoice/receipt + push, Analisis + renewal money) follow in their own PRs.
+
 ## After H
 
 - Update [../Agent.md](../Agent.md) §7, `apps-script/README.md` (Indonesian) and the root `README.md`, and tick the boxes above.

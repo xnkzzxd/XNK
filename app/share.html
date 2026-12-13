@@ -3907,8 +3907,8 @@ button.quote-card > .li-sub { margin: 0; }
 .fin-hero { display: flex; flex-direction: column; gap: 14px; }
 .fin-hero .fin-tag { gap: 4px; }
 .fin-hero-val { font-size: clamp(2.25rem, 11vw, 3.25rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.02; white-space: nowrap; }
-.fin-hero-kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 12px 20px; }
-.fin-hk .num { margin-top: 4px; font-size: var(--fs-lg); font-weight: 700; white-space: nowrap; }
+.fin-hero-kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: 12px 14px; }
+.fin-hk .num { margin-top: 4px; font-size: var(--fs-md); font-weight: 700; white-space: nowrap; }
 .fin-hk.is-late .num { color: color-mix(in srgb, var(--danger) 55%, var(--on-ink)); }
 .fin-hero-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
 .fin-hero-btns .btn { min-height: 48px; }
@@ -3948,6 +3948,8 @@ button.quote-card > .li-sub { margin: 0; }
 .fin-bars-card .bars { height: 7rem; }
 .fin-pay-row { min-height: 60px; }
 /* Pengaturan → Keuangan: info bayar + QRIS + metode (baris, bukan chip) */
+#settings-body .fin-set-pay .set-inline { grid-template-columns: minmax(7rem, auto) minmax(0, 1fr); }
+#settings-body .fin-set-pay .set-inline:last-child { grid-template-columns: minmax(0, 1fr) clamp(96px, 30%, 168px); }
 .fin-set-save { display: flex; justify-content: flex-end; }
 .fin-qris-row { display: flex; align-items: center; gap: 12px; min-height: 56px; }
 .fin-qris-img { width: 56px; height: 56px; flex: none; display: grid; place-items: center; border-radius: 10px; overflow: hidden; background: var(--surface-3); color: var(--fg-muted); }
@@ -3963,18 +3965,20 @@ button.quote-card > .li-sub { margin: 0; }
   .fin-side .sn-group:has(> .fin-nav-home:only-child) { display: none; }
   .fin-mac[data-open="1"] #fin-head, .fin-mac[data-open="1"] .fin-side { display: none; }
   .fin-mac[data-open="0"] .fin-pane-head { display: none; }
-  .fin-mac[data-open="1"] .page-head { display: none; }
   .fin-tools .fin-filter { flex: 1 1 100%; }
   .fin-tools .fin-search + .fin-filter { flex: 1 1 100%; }
   .fin-month b { min-width: 0; }
+  .fin-pane-head { flex-wrap: wrap; row-gap: 4px; }
+  .fin-month { flex: 1 1 100%; justify-content: space-between; margin-left: 0; }
+  #view-finance:has(.fin-mac[data-open="1"]) > .page-head { margin-bottom: 12px; }   /* tanpa kartu gelap di halaman kedua */
 }
-#view-finance:has(.fin-mac[data-open="1"]) > .page-head { margin-bottom: 8px; }
 .fin-back { display: none; }
 @media (max-width: 767.98px) { .fin-mac[data-open="1"] .fin-back { display: inline-grid; } }
 @media (min-width: 768px) {
   .fin-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); grid-template-areas: "top top" "val btns" "kv btns"; column-gap: 32px; row-gap: 10px; align-items: end; }
   .fin-hero > .row-between { grid-area: top; }
   .fin-hero-val { grid-area: val; font-size: clamp(2.5rem, 4.4vw, 3.75rem); }
+  .fin-hk .num { font-size: var(--fs-lg); }
   .fin-hero-kv { grid-area: kv; grid-template-columns: repeat(3, max-content); gap: 10px 40px; }
   .fin-hero-btns { grid-area: btns; align-self: end; }
   .fin-layout { grid-template-columns: 220px minmax(0, 1fr); gap: 28px; }
@@ -3982,6 +3986,13 @@ button.quote-card > .li-sub { margin: 0; }
   .fin-side .sn-txt small { display: none; }
   .fin-side .fin-locked .sn-txt small { display: inline-flex; }
   .fin-side .fin-locked .sn-ic { background: var(--surface-3); }
+  /* baris tagihan satu tingkat: nama / keterangan kiri, jumlah + Lunasi kanan */
+  .fin-rows .fin-bill { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "t a p" "s a p"; column-gap: 16px; row-gap: 2px; align-items: center; min-height: 64px; }
+  .fin-rows .fin-bill-top, .fin-rows .fin-bill-sub { display: contents; }
+  .fin-rows .fin-bill .li-title { grid-area: t; }
+  .fin-rows .fin-bill-top > :last-child { grid-area: a; }
+  .fin-rows .fin-bill-sub > .li-sub { grid-area: s; }
+  .fin-rows .fin-bill .fin-row-pay { grid-area: p; }
 }
 </style>
 <style>html,body{height:100%;margin:0}.layer{position:fixed;inset:0}#share-toast{position:fixed;left:16px;right:16px;bottom:24px;background:#111;color:#fff;padding:12px;border-radius:10px;display:none;z-index:99;text-align:center}</style>

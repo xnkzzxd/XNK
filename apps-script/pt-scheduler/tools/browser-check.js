@@ -2109,7 +2109,9 @@ async function contrastReport(page) {
     check(!(await visible(page, '#sheet-fin-payment')), 'phone: a saved payment closes the sheet');
     check(((await page.textContent('#detail-body')) || '').includes('DP'), 'phone: the bill becomes DP after a part payment');
     // pengeluaran + laporan
-    await page.evaluate(() => { window.closeDetail(); window.finTab('exps'); });
+    await page.evaluate(() => window.closeDetail());
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.finTab('exps'));
     await page.waitForTimeout(700);
     check(((await page.textContent('#fin-list')) || '').includes('Sewa tempat'), 'phone: the expense list shows the recorded expense');
     await page.evaluate(() => window.finTab('report'));
@@ -2239,14 +2241,16 @@ async function contrastReport(page) {
     env.call('addMember', token, { name: 'Eka Baru', phone: '081399990004', goal: 'Fit', packageId: 'P1' });
     const late = env.sheet('Tagihan').rows.find(r => r[3] === 'Dodi Telat');
     late[7] = new Date(Date.now() - 9 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+    const dueCol = env.sheet('Tagihan').rows[0].indexOf('Jatuh Tempo');
+    if (dueCol >= 0) late[dueCol] = '';   // jatuh tempo ikut tanggal tagihan + 3 hari
     const { page, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { touch: true, wait: 1400 });
     await page.evaluate(() => window.navigate('finance'));
     await page.waitForTimeout(1500);
     const list = () => page.textContent('#fin-list').then(t => t || '');
-    check(/Telat/i.test(await list()) && (await list()).indexOf('Dodi Telat') < (await list()).indexOf('Eka Baru'), 'ui: open bills are grouped, late ones first');
-    check(await page.evaluate(() => !!document.querySelector('#fin-head .fin-hero')), 'ui: the dark money card sits on top');
     await page.evaluate(() => window.finTab('bills'));
     await page.waitForTimeout(400);
+    check(/Telat/i.test(await list()) && (await list()).indexOf('Dodi Telat') < (await list()).indexOf('Eka Baru'), 'ui: open bills are grouped, late ones first');
+    check(await page.evaluate(() => !!document.querySelector('#fin-head .fin-hero')), 'ui: the dark money card sits on top');
     const firstBill = await page.evaluate(() => { const r = document.querySelector('#fin-list .fin-bill'); return r ? r.getBoundingClientRect().top < window.innerHeight : false; });
     check(firstBill, 'ui: the first bill is visible without scrolling on a phone');
     await page.fill('#fin-q', 'eka');
@@ -2275,7 +2279,9 @@ async function contrastReport(page) {
     await page.evaluate(() => { document.querySelectorAll('.fin-swipe.open').forEach(w => w.classList.remove('open')); window.finOpenBill(document.querySelector('#fin-list .fin-bill').getAttribute('data-key').slice(5)); });
     await page.waitForTimeout(600);
     check(((await page.textContent('#detail-body')) || '').includes('Riwayat klien'), 'ui: the bill detail shows the client history');
-    await page.evaluate(() => { window.closeDetail(); window.finTab('report'); });
+    await page.evaluate(() => window.closeDetail());
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.finTab('report'));
     await page.waitForTimeout(500);
     const rep = await list();
     check(rep.includes('Dibanding') && rep.includes('Metode bayar') && rep.includes('Sampai lunas'), 'ui: the report compares with last month, shows methods and days to paid');

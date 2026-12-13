@@ -17625,6 +17625,7 @@ button.quote-card > .li-sub { margin: 0; }
     const was = fin.tab;
     fin.tab = t; fin.filter = t === 'bills' ? 'open' : 'all';
     if (finPhone() && t !== 'home' && was === 'home') { try { history.pushState(window.bkState({ xnkFin: t }), ''); fin.pushed = true; } catch (e) { fin.pushed = false; } }
+    else if (fin.pushed && t !== 'home' && history.state && history.state.xnkFin) { try { history.replaceState(Object.assign({}, history.state, { xnkFin: t }), ''); } catch (e) {} }
     renderFinance(true);
     finLoad();
     const sc = $('main-scroll-area'); if (sc && finPhone()) sc.scrollTo({ top: 0 });
@@ -17641,8 +17642,11 @@ button.quote-card > .li-sub { margin: 0; }
     fin.tab = t; fin.filter = t === 'bills' ? 'open' : 'all';
     renderFinance(true);
   });
-  window.finFilter = function (f) { fin.filter = f; finDerive(); finRenderList(); finLoad(); };
-  window.finTagih = function () { fin.q = ''; window.finTab('bills'); if (fin.filter !== 'open') window.finFilter('open'); };
+  window.finFilter = function (f) {
+    if (fin.tab !== 'bills' && fin.tab !== 'exps') window.finTab('bills');   // saringan milik daftar tagihan
+    fin.filter = f; finDerive(); finRenderList(); finLoad();
+  };
+  window.finTagih = function () { fin.q = ''; window.finFilter('open'); };
 
   // open = halaman baru dibuka lewat menu (bukan render ulang karena data lain berubah).
   function renderFinance(keepData, open) {
@@ -17672,7 +17676,7 @@ button.quote-card > .li-sub { margin: 0; }
   window.finSearch = function (v) { fin.q = v; finDerive(); finRenderList(); };
   // Desktop (>= 1024 px): daftar kiri, detail tagihan kanan. Tagihan pertama dibuka sendiri sekali per kunjungan halaman.
   function finAutoOpen() {
-    if (!fin.autoOpen || window.innerWidth < 1024 || fin.tab !== 'bills' || !fin.bills || !fin.bills.length) return;
+    if (!fin.autoOpen || window.innerWidth < 1024 || (fin.tab !== 'bills' && fin.tab !== 'home') || !fin.bills || !fin.bills.length) return;
     fin.autoOpen = false;
     const first = document.querySelector('#fin-list .fin-bill');   // baris teratas di layar (kelompok Telat lebih dulu)
     if (!ui.detail && first) window.finOpenBill(first.getAttribute('data-key').slice(5));
