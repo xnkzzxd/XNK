@@ -1,0 +1,36 @@
+# Phase AL — Notifications on Supabase (T-3300+)
+
+Plan (owner-facing): https://claude.ai/artifact/3jJR4YW7ekc6KCvPVXKy5E
+
+## Owner decisions (2026-12-13)
+- Turn coach alerts back on at once for moved coaches (done on prod: `NOTIF_PUSH_ALERTS=true`, `NOTIF_EMAIL_REMINDERS=on`).
+- Android: **both**: a Trusted Web Activity when Chrome is on the phone, native FCM as the fallback.
+- Quiet hours **21:00–06:00 WIB** for non-urgent notifications (each user can change it later).
+- Coach alerts: **the coach picks per type**; important types on by default, the rest off (still in the bell list, Wave 3).
+
+## Why
+The engine has no outside calls, so Telegram is gone. Coach alerts reach the coach only as push (`_notifPushAlert_`)
+and the wa.me reminder lists only by email. The Android shell is a plain WebView (no push).
+
+## Waves
+- [x] **T-3300** Wave 0: props on prod (SQL, owner-approved).
+- [~] **T-3301** Wave 1 (server): `src/Notif.gs` — alert types → coach groups (`NOTIF_ADMIN_GROUPS`, `NOTIF_TYPES`),
+  default-off groups stored as `+group` in PushSubs "Mati" (`_pushEffOff_` / `_pushRawOff_`, old devices never get a
+  new noisy group), clean push text (`_notifPlain_`: no emoji, HTML, links or phone numbers; explicit `opts.push`
+  wins), deep links `/?buka=<screen>&id=<id>` (`_notifUrl_`), quiet hours (`NOTIF_QUIET`, default `21-6`, `off`
+  disables; `_notifQuietUntil_`; only coach event alerts, `msg.quiet`; urgent types and sessions within 12 h go at
+  once), PushOutbox columns L–M `Kirim Setelah`, `Tag` (own tag per event, so alerts no longer replace each other),
+  payload `ts`. Groups that already push (`perpanjangan`, `cuti`, `ulasan`) and digests (`ringkasan`) are not
+  pushed twice.
+- [ ] **T-3302** Wave 2: service worker: actions, grouping, monochrome badge, app icon count, timestamp, deep link
+  handling (`?buka=`), Declarative Web Push payload for iPhone; Notifikasi settings page (devices, per-type, quiet
+  hours, test button).
+- [ ] **T-3303** Wave 3: bell list (coach + client, 30 days) and "Kirim pengingat" wa.me list on Hari ini (D101;
+  Hari ini is owner-locked: screenshots first).
+- [ ] **T-3304** Wave 4: Android app = TWA with FCM fallback; desktop install card.
+- [ ] **T-3305** Wave 5: bill / receipt push with Keuangan Wave 4 (this layer is shared), delivery stats in XNK HQ.
+
+## Rules for new code
+- A new coach alert: call `kirimNotifTelegram_(text, { type, push: {title, body}, url, at })` with a type from
+  `NOTIF_TYPES`. Push text: first name only, no phone numbers, no emoji.
+- A new coach group: add it to `NOTIF_ADMIN_GROUPS` (and `PUSH_KINDS` in part 15 for the switch label).

@@ -13070,7 +13070,15 @@
     makan: ['Makan', 'Waktu makan pagi dan sore'],
     perpanjangan: ['Perpanjangan', 'Klien minta perpanjang paket'],
     cuti: ['Cuti', 'Klien minta cuti atau kembali latihan'],
-    ulasan: ['Ulasan', 'Klien memberi rating sesi atau evaluasi paket']   // Fase AK
+    ulasan: ['Ulasan', 'Klien memberi rating sesi atau evaluasi paket'],   // Fase AK
+    // Fase AL (Notif.gs): pemberitahuan coach per jenis. Aktivitas mati bawaan.
+    booking: ['Booking', 'Booking baru dan pindah jadwal'],
+    batal: ['Batal', 'Sesi dihapus'],
+    klien: ['Klien baru', 'Klien daftar atau ditambahkan'],
+    kesehatan: ['Form kesehatan', 'Klien mengisi form kesehatan'],
+    data: ['Permintaan data', 'Hapus akun dan perbaikan data'],
+    keamanan: ['Keamanan', 'Login dikunci karena salah PIN'],
+    aktivitas: ['Aktivitas lain', 'Sesi selesai, profil, program, rekor']
   };
   const px = { key: '', ep: '', sub: null, ready: false, initing: false, st: null, open: false, busy: false };
 
@@ -13103,7 +13111,7 @@
   function pxKindsHtml() {
     if (!px.st) return '<div class="skeleton" style="height:44px"></div>';
     const off = (px.st.current && px.st.current.off) || [];
-    return '<div class="stack" style="gap:12px">' + (px.st.kinds || []).map(function (k) {
+    return '<div class="stack" style="gap:12px">' + (px.st.kinds || []).filter(function (k) { return PUSH_KINDS[k]; }).map(function (k) {
       return '<div class="row-between"><div><p class="li-title">' + h(PUSH_KINDS[k][0]) + '</p><p class="li-sub">' + h(pxDesc(k)) + '</p></div>' +
         '<label class="toggle"><input type="checkbox" aria-label="' + h(PUSH_KINDS[k][0]) + '" onchange="window.pushPref(\'' + k + '\', this.checked)"' + (off.indexOf(k) === -1 ? ' checked' : '') + '><span></span></label></div>';
     }).join('') + '</div>';
