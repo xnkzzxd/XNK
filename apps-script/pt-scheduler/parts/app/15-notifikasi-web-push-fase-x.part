@@ -143,6 +143,49 @@
       return pxApi('save', sub.toJSON(), pxLabel()).then(function (st) { px.st = st; _lsSet('xnk_push_sync', me.id + ':' + Date.now()); pxPaint(); });
     }).catch(function () {});
   };
+  // ── Fase AL: notifikasi yang diketuk membuka layar yang tepat (/?buka=sesi|klien|dashboard&id=…, Notif.gs _notifUrl_) ──
+  // Dari alamat saat halaman dibuka, atau dari service worker (postMessage {xnk:'buka'}) bila jendela sudah terbuka.
+  const buka = { want: null, tries: 0, timer: 0 };
+  function bukaTry() {
+    const w = buka.want;
+    if (!w || ui.mode !== 'admin') { buka.want = null; return; }
+    const ready = Array.isArray(window.schedules) && Array.isArray(window.members) && (window.members.length || window.schedules.length);
+    if (ready) {
+      buka.want = null;
+      try {
+        if (w.what === 'sesi' && w.id && window.schedById && window.schedById(w.id)) { window.navigate('calendar'); window.openScheduleDetail(w.id); }
+        else if (w.what === 'klien' && w.id && window.members.some(function (m) { return String(m.id) === w.id; })) { window.navigate('clients'); window.openProfile(w.id); }
+        else window.navigate('dashboard');
+      } catch (e) {}
+      return;
+    }
+    if (++buka.tries < 60) buka.timer = setTimeout(bukaTry, 300);
+  }
+  function bukaFrom(url) {
+    let q;
+    try { q = new URL(url, location.href).searchParams; } catch (e) { return; }
+    const what = q.get('buka');
+    if (!what) return;
+    buka.want = { what: what, id: String(q.get('id') || '') }; buka.tries = 0;
+    clearTimeout(buka.timer); bukaTry();
+  }
+  window.notifBukaFromUrl = function () {
+    if (!/[?&]buka=/.test(location.search)) return;
+    const url = location.href;
+    try {   // buang ?buka dari alamat supaya muat ulang tidak membuka layar yang sama lagi
+      const u = new URL(url); u.searchParams.delete('buka'); u.searchParams.delete('id');
+      history.replaceState(history.state, '', u.pathname + (u.search || '') + u.hash);
+    } catch (e) {}
+    bukaFrom(url);
+  };
+  if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
+    navigator.serviceWorker.addEventListener('message', function (ev) { if (ev.data && ev.data.xnk === 'buka') bukaFrom(ev.data.url); });
+  }
+  // Angka di ikon aplikasi (diisi service worker) dihapus saat aplikasi dibuka.
+  function badgeClear() { try { if (document.visibilityState === 'visible' && navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {}); } catch (e) {} }
+  document.addEventListener('visibilitychange', badgeClear);
+  badgeClear();
+
   // Keluar: lepas perangkat dari akun ini (panggilan server dikirim dulu, selagi token masih ada).
   window.pushForget = function () {
     if (px.ep) { try { pxApi('remove', px.ep).catch(function () {}); } catch (e) {} }

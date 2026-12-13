@@ -201,6 +201,7 @@
         ui.mode = 'admin';
         buildChrome();
         window.startAdminPanel();
+        if (window.notifBukaFromUrl) window.notifBukaFromUrl();   // Fase AL: notifikasi yang diketuk
       }
     };
     if (typeof google !== 'undefined' && google.script && google.script.url) {

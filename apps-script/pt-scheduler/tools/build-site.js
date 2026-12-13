@@ -18,7 +18,7 @@ const ROOT = path.join(__dirname, '..', '..', '..');
 // Everything at the repo root that the live site serves. A new root file or folder must be listed here
 // or in NOT_PUBLISHED (tests/build-site.test.js fails otherwise), so an Actions deploy can't silently drop it.
 const PUBLISHED = [
-  'CNAME', '404.html', 'robots.txt', 'favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
+  'CNAME', '404.html', 'robots.txt', 'favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png',
   'logo.png', 'manifest.webmanifest', 'index.html', 'sw.js', 'offline.js', 'offline-host.js', 'offline.css',
   'app', 'demo', 'exercises', 'figure', 'foods',
 ];

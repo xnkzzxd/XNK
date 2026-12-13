@@ -78,30 +78,72 @@ self.addEventListener('fetch', function (e) {
   }
 });
 
-// ── Web Push (Fase X, docs/push) ──────────────────────────────────────────────
-// Isi push dibuat server (Push.gs): judul dan isi pendek, hanya nama depan. Tidak ada data lain di dalamnya.
-self.addEventListener('push', function (e) {
+// ── Web Push (Fase X, docs/push; Fase AL docs/notif) ───────────────────────────
+// Isi push dibuat server (Push.gs / Notif.gs): judul dan isi pendek, hanya nama depan. Tidak ada data lain di dalamnya.
+// iPhone (Safari 18.4+) bisa menerima bentuk "Declarative Web Push" ({web_push: 8030, notification: {...}}); bentuk itu
+// dibaca juga di sini, jadi satu worker melayani keduanya.
+var NOTIF_ICON = '/icon-192.png', NOTIF_BADGE = '/badge-96.png';   // badge: lambang putih polos untuk bilah status Android
+// Beberapa pemberitahuan sejenis yang masih terbuka digabung jadi satu ringkasan ("3 booking baru").
+var NOTIF_GROUP = { booking: 'booking baru', batal: 'sesi dihapus', klien: 'klien baru', ulasan: 'ulasan baru', kesehatan: 'form kesehatan', cuti: 'permintaan cuti' };
+function notifRead(e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
+  if (d && d.web_push === 8030 && d.notification) {
+    var n = d.notification;
+    return { title: n.title, body: n.body, url: n.navigate, tag: n.tag, kind: (n.data && n.data.kind) || '', ts: n.timestamp || 0, badge: n.app_badge };
+  }
+  return d || {};
+}
+function notifCountBadge() {
+  if (!self.navigator || !self.navigator.setAppBadge || !self.registration.getNotifications) return Promise.resolve();
+  return self.registration.getNotifications().then(function (list) {
+    return list.length ? self.navigator.setAppBadge(list.length) : self.navigator.clearAppBadge();
+  }).catch(function () {});
+}
+self.addEventListener('push', function (e) {
+  var d = notifRead(e);
   var title = String(d.title || 'XNK').slice(0, 80);
-  var opts = { body: String(d.body || '').slice(0, 200), icon: '/icon-192.png', badge: '/icon-192.png', data: { url: String(d.url || '/') } };
-  if (d.tag) opts.tag = String(d.tag).slice(0, 40);
-  e.waitUntil(self.registration.showNotification(title, opts));
+  var kind = String(d.kind || '').slice(0, 30);
+  var opts = { body: String(d.body || '').slice(0, 200), icon: NOTIF_ICON, badge: NOTIF_BADGE,
+    data: { url: String(d.url || '/'), kind: kind, body: String(d.body || '').slice(0, 200) } };
+  if (d.ts) opts.timestamp = Number(d.ts) || Date.now();
+  if (d.tag) { opts.tag = String(d.tag).slice(0, 60); opts.renotify = true; }
+  var openNow = self.registration.getNotifications ? self.registration.getNotifications().catch(function () { return []; }) : Promise.resolve([]);
+  var show = openNow.then(function (open) {
+    var same = NOTIF_GROUP[kind] ? open.filter(function (n) { return n.data && n.data.kind === kind; }) : [];
+    if (same.length) {
+      // Gabung: tutup yang lama, tampilkan satu ringkasan dengan isi terbaru di atas.
+      var bodies = [opts.body].concat(same.map(function (n) { return n.data.body || n.body; }));
+      same.forEach(function (n) { n.close(); });
+      title = bodies.length + ' ' + NOTIF_GROUP[kind];
+      opts.body = bodies.slice(0, 4).join('\n');
+      opts.tag = 'grup-' + kind; opts.renotify = true;
+      opts.data.url = '/';
+      opts.data.body = opts.body;
+    }
+    return self.registration.showNotification(title, opts);
+  }).then(notifCountBadge);
+  e.waitUntil(show);
 });
+self.addEventListener('notificationclose', function (e) { e.waitUntil(notifCountBadge()); });
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
   var url = SCOPE;
   try {
     // '/' = halaman cakupan ini (di hub xnk.web.id: /<slug>/ atau /<slug>/klien/, bukan halaman depan hub).
+    // '/?buka=…' = layar tertentu di cakupan ini (Notif.gs _notifUrl_).
     var raw = (e.notification.data && e.notification.data.url) || '/';
-    var u = new URL(raw === '/' ? SCOPE : raw, SCOPE);
+    var u = new URL(raw.charAt(0) === '/' ? SCOPE + raw.slice(1) : raw, SCOPE);
     if (u.origin === self.location.origin) url = u.href;   // hanya alamat di situs ini
   } catch (x) {}
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
     for (var i = 0; i < list.length; i++) {
       // Jendela portal (<cakupan>/klien/) bukan milik worker panel di atasnya.
-      if (list[i].url.indexOf(SCOPE) === 0 && list[i].url.indexOf(SCOPE + 'klien/') !== 0 && 'focus' in list[i]) return list[i].focus();
+      if (list[i].url.indexOf(SCOPE) === 0 && list[i].url.indexOf(SCOPE + 'klien/') !== 0 && 'focus' in list[i]) {
+        try { list[i].postMessage({ xnk: 'buka', url: url }); } catch (x) {}
+        return list[i].focus();
+      }
     }
     return self.clients.openWindow(url);
-  }));
+  }).then(notifCountBadge));
 });

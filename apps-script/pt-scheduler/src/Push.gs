@@ -485,9 +485,9 @@ function _pushRelayPullImpl_() {
       }
       var s = subs[String(r[3])];
       sheet.getRange(i + 1, 9, 1, 3).setValues([['diambil', tries + 1, now]]);
-      out.push({ id: String(r[0]), endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth,
-        payload: { title: String(r[5]), body: String(r[6]), url: String(r[7] || '/'), tag: String(r[12] || r[4]), kind: String(r[4]),
-          ts: _pushBornAt_(r) } });
+      var payload = { title: String(r[5]), body: String(r[6]), url: String(r[7] || '/'), tag: String(r[12] || r[4]), kind: String(r[4]),
+        ts: _pushBornAt_(r) };
+      out.push({ id: String(r[0]), endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth, payload: _pushDeclarative_(payload, s) });
     }
     try { if (_wibParts_(new Date(now)).hour === 3) _pushPrune_(now); } catch (e) { Logger.log('Prune push gagal: ' + e); }
     _pushEnsureTrigger_();
@@ -536,6 +536,24 @@ function _pushRelayAckImpl_(hasil) {
     Object.keys(gone).map(function(k) { return gone[k]; }).sort(function(a, b) { return b - a; }).forEach(function(n) { subSheet.deleteRow(n); });
     return { ok: counted, removed: Object.keys(gone).length };
   });
+}
+
+/**
+ * Fase AL: iPhone / Mac Safari 18.4+ menampilkan "Declarative Web Push" ({web_push: 8030, notification}) tanpa menunggu
+ * service worker (tetap muncul walau worker dimatikan sistem). Butuh alamat lengkap (SITE_URL); tanpa itu bentuk lama.
+ * Worker kita (sw-app) membaca kedua bentuk, jadi Safari versi lama tetap jalan.
+ */
+function _pushDeclarative_(p, sub) {
+  var host = '';
+  try { host = /^https:\/\/([^\/:?#]+)/.exec(sub.endpoint)[1].toLowerCase(); } catch (e) { return p; }
+  if (!/(^|\.)push\.apple\.com$/.test(host)) return p;
+  var site = _pushProp_('SITE_URL');
+  if (!/^https:\/\/[^\s]+$/.test(site)) return p;
+  var base = site.replace(/\/?$/, '/') + (sub.role === 'member' ? 'klien/' : '');
+  var url = String(p.url || '/');
+  var nav = url.charAt(0) === '/' ? base + url.slice(1) : base;
+  return { web_push: 8030, notification: { title: p.title, body: p.body, navigate: nav, tag: p.tag, timestamp: p.ts, lang: 'id', dir: 'ltr',
+    silent: false, data: { kind: p.kind } } };
 }
 
 /** Waktu sebuah baris outbox "lahir": dibuat, atau akhir jam tenang bila ditahan. */

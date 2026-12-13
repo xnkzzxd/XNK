@@ -93,3 +93,20 @@ test('client booking alerts the coach with first name, time and a link to the se
   assert.ok(!/\d{9,}/.test(r[6]), 'no phone number');
   assert.match(r[7], /^\/\?buka=sesi&id=/);
 });
+
+test('Safari endpoints get a Declarative Web Push payload with a full link; others keep the old shape', () => {
+  const { env, admin } = setup();
+  env.call('saveAdminPush', admin, { endpoint: 'https://web.push.apple.com/abc', keys: { p256dh: 'B' + 'A'.repeat(86), auth: 'A'.repeat(22) } }, 'iPhone');
+  env.callRaw('_pushEnqueue_', [{ target: 'admin', kind: 'booking', slot: 'B1', title: 'Booking baru', body: 'Ani', url: '/?buka=sesi&id=S1' }]);
+  let msgs = env.call('pushRelayPull', SECRET).messages;
+  const apple = msgs.find(m => /apple/.test(m.endpoint)), fcm = msgs.find(m => /fcm/.test(m.endpoint));
+  assert.equal(apple.payload.title, 'Booking baru', 'without SITE_URL: old shape');
+  assert.equal(fcm.payload.title, 'Booking baru');
+  env.props.SITE_URL = 'https://app.xnkcoach.id/claudia/';
+  env.callRaw('_pushEnqueue_', [{ target: 'admin', kind: 'booking', slot: 'B2', title: 'Booking baru', body: 'Budi', url: '/?buka=sesi&id=S2' }]);
+  msgs = env.call('pushRelayPull', SECRET).messages;
+  const a2 = msgs.find(m => /apple/.test(m.endpoint));
+  assert.equal(a2.payload.web_push, 8030);
+  assert.equal(a2.payload.notification.navigate, 'https://app.xnkcoach.id/claudia/?buka=sesi&id=S2');
+  assert.equal(msgs.find(m => /fcm/.test(m.endpoint)).payload.title, 'Booking baru');
+});
