@@ -25,8 +25,8 @@ const NO_MEMBER_DATA = [
   'saveCoachAvailability', 'addCoachTimeOff', 'deleteCoachTimeOff', 'saveCoachTargets', 'saveCoachShare',
   'savePackage', 'setPackageActive', 'deletePackage', 'reorderPackages', 'saveContent', 'deleteContent', 'updateAppSettings',
   // data panel saja (tidak di portal maupun halaman klien)
-  'saveTaskTemplate', 'deleteTaskTemplate', 'setMemberReminderPrefs', 'markSchedulesAsRead', 'saveExpense', 'saveFinanceCategory',
-  'deleteFinanceCategory', 'uploadFinanceProof', 'swapMyMenuItem', 'swapMyMenuMeal',
+  'saveTaskTemplate', 'deleteTaskTemplate', 'setMemberReminderPrefs', 'markSchedulesAsRead', 'saveExpense', 'saveRecurringExpense', 'deleteRecurringExpense', 'saveFinanceCategory',
+  'deleteFinanceCategory', 'uploadFinanceProof', 'uploadPayQris', 'deletePayQris', 'swapMyMenuItem', 'swapMyMenuMeal',
   // tanda badge sudah dirayakan: jawaban sudah lengkap, portal menambalnya sendiri
   'markBadgesSeen',
   // Fase AK: rating coach ada di cache bersama (getCoaches, profil coach) dan Beranda Coach, bukan di data klien

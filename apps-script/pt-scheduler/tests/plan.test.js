@@ -29,7 +29,8 @@ test('paket: isi Free/Starter/Pro 30/Pro Unlimited/Studio sama dengan tabel di h
   assert.deepEqual(Object.keys(T).sort(), [...keys].sort(), 'PLAN_TIERS = paket di halaman depan');
   harga.TIERS.forEach(t => assert.equal(T[t.key].name, t.name, t.key));
   const check = (name, f) => row(name).forEach((v, i) => assert.equal(T[keys[i]].features.includes(f), v === true, name + ' / ' + keys[i]));
-  check('Keuangan: tagihan, pembayaran, laporan, CSV', 'finance');
+  check('Keuangan dasar: tagihan, status bayar, info rekening', 'financeBasic');
+  check('Keuangan lengkap: pengeluaran, laba, laporan, CSV', 'finance');
   check('Gizi: target kalori, menu, catat makan', 'nutrition');
   check('Laporan PDF progres klien', 'report');
   check('Program latihan otomatis', 'programAuto');
@@ -54,7 +55,7 @@ test('paket Free (T-3172): 3 klien aktif, fitur inti, tanpa email dan tanpa ring
   assert.equal(b.tier, 'free');
   assert.equal(b.name, 'Free');
   assert.equal(b.clients.max, 3);
-  assert.equal(post(env, 'getFinancePage', [tok]).code, 'plan');
+  assert.equal(post(env, 'getFinanceOverview', [tok, 1, 2026]).code, 'plan');
   assert.equal(env.call('_planMailOk_'), false);
   assert.equal(env.call('_planReminderOk_', 'sesi-besok'), false);
   assert.equal(env.call('_planPushOk_', 'sesi-besok'), true, 'push tetap jalan');
@@ -67,7 +68,7 @@ test('paket Free (T-3172): 3 klien aktif, fitur inti, tanpa email dan tanpa ring
   assert.equal(env.call('getAdminBootstrap', tok).plan.clients.max, 10);
   env.call('hubPlan', SECRET, { tier: 'pro30' });
   assert.equal(env.call('getAdminBootstrap', tok).plan.clients.max, 30);
-  assert.notEqual(post(env, 'getFinancePage', [tok]).code, 'plan');
+  assert.notEqual(post(env, 'getFinanceOverview', [tok, 1, 2026]).code, 'plan');
   env.call('hubPlan', SECRET, { tier: 'gratis' });
   assert.equal(env.call('getAdminBootstrap', tok).plan, null, 'gratis (Komplimen) = tanpa batas');
 });
@@ -79,14 +80,14 @@ test('paket: masa coba Pro 14 hari (T-3180, D68) — Pro sampai trialUntil, lalu
   assert.equal(b.tier, 'pro');
   assert.equal(b.trialUntil, '2999-01-01');
   assert.equal(JSON.parse(env.props.XNK_PLAN).after, 'free', 'bawaan sesudah masa coba = Free');
-  assert.notEqual(post(env, 'getFinancePage', [tok]).code, 'plan');
+  assert.notEqual(post(env, 'getFinanceOverview', [tok, 1, 2026]).code, 'plan');
   // Lewat tanggalnya: tidak ada yang ditulis, paket dibaca sebagai Free.
   env.call('hubPlan', SECRET, { tier: 'pro', trialUntil: '2020-01-01' });
   b = env.call('getAdminBootstrap', tok).plan;
   assert.equal(b.tier, 'free');
   assert.equal(b.trialEnded, '2020-01-01');
   assert.equal(b.clients.max, 3);
-  assert.equal(post(env, 'getFinancePage', [tok]).code, 'plan');
+  assert.equal(post(env, 'getFinanceOverview', [tok, 1, 2026]).code, 'plan');
   assert.equal(JSON.parse(env.props.XNK_PLAN).tier, 'pro', 'tidak ada yang ditulis');
   // after lain dihormati; isian salah ditolak.
   env.call('hubPlan', SECRET, { tier: 'pro', trialUntil: '2020-01-01', after: 'starter' });
@@ -102,29 +103,29 @@ test('paket: produksi tanpa HUB_SECRET tidak pernah dibatasi', () => {
   assert.equal(env.call('_plan_'), null);
   const tok = env.adminToken();
   assert.equal(env.call('getAdminBootstrap', tok).plan, null);
-  assert.notEqual(post(env, 'getFinancePage', [tok]).code, 'plan');
+  assert.notEqual(post(env, 'getFinanceOverview', [tok, 1, 2026]).code, 'plan');
 });
 
 test('paket: Starter menolak fitur Pro di doPost, Pro mengizinkan, pengecualian menang', () => {
   const env = hubEnv(), tok = env.adminToken();
   env.call('hubPlan', SECRET, { tier: 'starter' });
-  assert.equal(post(env, 'getFinancePage', [tok]).code, 'plan');
+  assert.equal(post(env, 'getFinanceOverview', [tok, 1, 2026]).code, 'plan');
   assert.equal(post(env, 'getMemberReport', [tok, 'PT-A']).code, 'plan');
   assert.notEqual(post(env, 'getAdminBootstrap', [tok]).code, 'plan');
   env.call('hubPlan', SECRET, { tier: 'starter', add: ['finance'] });
-  assert.notEqual(post(env, 'getFinancePage', [tok]).code, 'plan');
+  assert.notEqual(post(env, 'getFinanceOverview', [tok, 1, 2026]).code, 'plan');
   env.call('hubPlan', SECRET, { tier: 'pro', off: ['report'] });
-  assert.notEqual(post(env, 'getFinancePage', [tok]).code, 'plan');
+  assert.notEqual(post(env, 'getFinanceOverview', [tok, 1, 2026]).code, 'plan');
   assert.equal(post(env, 'getMemberReport', [tok, 'PT-A']).code, 'plan');
   // Lifetime: daftar fitur beku menang atas isi paket.
   env.call('hubPlan', SECRET, { tier: 'pro', features: ['finance'] });
-  assert.deepEqual(env.call('_planOn_', env.call('_plan_')), ['finance']);
+  assert.deepEqual(env.call('_planOn_', env.call('_plan_')), ['finance', 'financeBasic'], 'Keuangan dasar ikut daftar beku');
 });
 
 test('paket: masa peringatan — sebelum enforceFrom tidak ada yang ditolak', () => {
   const env = hubEnv(), tok = env.adminToken();
   env.call('hubPlan', SECRET, { tier: 'starter', enforceFrom: '2999-01-01' });
-  assert.notEqual(post(env, 'getFinancePage', [tok]).code, 'plan');
+  assert.notEqual(post(env, 'getFinanceOverview', [tok, 1, 2026]).code, 'plan');
   const b = env.call('getAdminBootstrap', tok).plan;
   assert.equal(b.enforced, false);
   assert.equal(b.enforceFrom, '2999-01-01');
@@ -188,7 +189,7 @@ test('paket: portal — bagian fitur yang mati kosong, Gizi {enabled:false}, ben
   const tok = env.memberToken(KEY_A);
   const more = env.call('getPortalMore', tok);
   assert.deepEqual(more.nutrition, { enabled: false });
-  assert.equal(more.bills, null);
+  assert.notEqual(more.bills, null, 'tagihan = Keuangan dasar, semua paket');
   assert.equal(more.programGen, null);
   assert.equal(more.share, null);
   assert.notEqual(more.progress, null, 'core parts stay');
@@ -213,4 +214,25 @@ test('paket: push — Starter tetap dapat push sesi dan PR, push makan hanya den
   env.call('hubPlan', SECRET, { tier: 'pro' });
   assert.equal(env.call('_rmdIsOff_', {}, 'makan-pagi', true), false);
   assert.equal(env.call('_pgEnabled_'), true);
+});
+
+test('Keuangan dasar (Gelombang 1): Free / Starter punya tagihan dan catat bayar, tanpa pengeluaran / laba / bukti / CSV', () => {
+  const env = hubEnv(), tok = env.adminToken();
+  env.call('updateAppSettings', tok, { finance: { enabled: true } });
+  env.call('hubPlan', SECRET, { tier: 'free' });
+  const page = post(env, 'getFinancePage', [tok, 1, 2026]);
+  assert.equal(page.ok, true, JSON.stringify(page).slice(0, 200));
+  assert.equal(page.data.full, false);
+  assert.deepEqual(page.data.expenses, []);
+  assert.ok(page.data.cats.every(c => c.type === 'masuk'), 'hanya kategori pemasukan');
+  assert.equal(page.data.overview.keluar, 0);
+  assert.equal(page.data.overview.basic, true);
+  for (const fn of ['saveExpense', 'getExpenses', 'exportFinanceCsv', 'uploadFinanceProof', 'getFinanceProof', 'getFinanceOverview', 'getRecurringExpenses', 'saveRecurringExpense', 'deleteRecurringExpense']) assert.equal(post(env, fn, [tok]).code, 'plan', fn);
+  assert.deepEqual(page.data.recurring, []);
+  for (const fn of ['getBills', 'getPayQris', 'saveManualBill', 'deleteBill', 'bulkFinanceBills']) assert.notEqual(post(env, fn, [tok]).code, 'plan', fn);
+  assert.ok(env.call('getAdminBootstrap', tok).plan.on.includes('financeBasic'));
+  env.call('hubPlan', SECRET, { tier: 'pro30' });
+  assert.equal(post(env, 'getFinancePage', [tok, 1, 2026]).data.full, true);
+  env.call('hubPlan', SECRET, { tier: 'free', off: ['financeBasic'] });
+  assert.equal(post(env, 'getFinancePage', [tok, 1, 2026]).code, 'plan', 'HQ bisa mematikan Keuangan dasar');
 });

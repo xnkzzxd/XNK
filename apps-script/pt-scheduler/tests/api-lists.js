@@ -42,7 +42,8 @@ const ADMIN = [
   'getMemberProgress', 'saveMemberMeasurement', 'deleteMemberMeasurement', 'getMemberProgressPhoto', 'getMemberShareData',
   'getPriceListAdmin', 'savePackage', 'setPackageActive', 'deletePackage', 'reorderPackages', 'getClassGroups',
   'setCoachPin', 'setCoachEmail', 'setMemberCoach', 'assignClientsToCoach',
-  'syncFinanceTransactions', 'getBills', 'getBillDetail', 'saveBillAdjust', 'savePayment', 'saveExpense', 'getExpenses', 'getFinanceCategories', 'saveFinanceCategory', 'deleteFinanceCategory', 'archiveFinanceItem', 'restoreFinanceItem', 'saveCoachShare', 'getFinanceOverview', 'getFinancePage', 'uploadFinanceProof', 'getFinanceProof', 'exportFinanceCsv',
+  'syncFinanceTransactions', 'getBills', 'getBillDetail', 'saveBillAdjust', 'savePayment', 'saveExpense', 'getExpenses', 'getFinanceCategories', 'saveFinanceCategory', 'deleteFinanceCategory', 'archiveFinanceItem', 'restoreFinanceItem', 'saveCoachShare', 'getFinanceOverview', 'getFinancePage', 'uploadFinanceProof', 'getFinanceProof', 'exportFinanceCsv', 'uploadPayQris', 'deletePayQris', 'getPayQris',
+  'saveManualBill', 'deleteBill', 'bulkFinanceBills', 'getRecurringExpenses', 'saveRecurringExpense', 'deleteRecurringExpense',
 ];
 const MEMBER = [
   'getMemberProfile', 'getMemberSessions', 'getMyPushStatus', 'saveMyPush', 'removeMyPush', 'setMyPushPrefs', 'sendMyTestPush', 'clientBookSchedule', 'clientBookRecurring',
@@ -87,7 +88,8 @@ const WRITE = [
   'saveExerciseNote', 'deleteWorkoutEntries', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback', 'setReviewHidden',
   'savePackage', 'setPackageActive', 'deletePackage', 'reorderPackages',
   'syncFinanceTransactions', 'saveBillAdjust', 'savePayment', 'saveExpense', 'saveFinanceCategory', 'deleteFinanceCategory',
-  'archiveFinanceItem', 'restoreFinanceItem', 'saveCoachShare', 'uploadFinanceProof',
+  'archiveFinanceItem', 'restoreFinanceItem', 'saveCoachShare', 'uploadFinanceProof', 'uploadPayQris', 'deletePayQris',
+  'saveManualBill', 'deleteBill', 'bulkFinanceBills', 'saveRecurringExpense', 'deleteRecurringExpense',
   // member
   'clientBookSchedule', 'clientBookRecurring', 'clientRescheduleSchedule', 'uploadMemberPhoto', 'updateMemberPhoto', 'completeMyTask',
   'saveMyNutritionProfile', 'setMyMenuStyle', 'swapMyMenuItem', 'swapMyMenuMeal', 'logMyFood', 'deleteMyFood', 'copyMyFoodYesterday',
@@ -113,7 +115,7 @@ const READ_OK = [
   'getTasksForMember', 'getTaskSummary', 'getTaskTemplates', 'sendReminderTest', 'getReminderStatus', 'installReminderTrigger',
   'getReminderLog', 'getAdminPushStatus', 'saveAdminPush', 'removeAdminPush', 'setAdminPushPrefs', 'sendAdminTestPush', 'sendMyTestPush', 'previewReminderText',
   'getRenewalRequests', 'getMemberProgress', 'getMemberProgressPhoto', 'getMemberShareData', 'getPriceListAdmin',
-  'getClassGroups', 'getBills', 'getBillDetail', 'getExpenses', 'getFinanceCategories', 'getFinanceOverview', 'getFinancePage', 'getFinanceProof',
+  'getClassGroups', 'getBills', 'getBillDetail', 'getExpenses', 'getFinanceCategories', 'getFinanceOverview', 'getFinancePage', 'getFinanceProof', 'getPayQris', 'getRecurringExpenses',
   'exportFinanceCsv', 'getMemberProfile', 'getMemberSessions', 'getMyPushStatus', 'saveMyPush', 'removeMyPush', 'setMyPushPrefs',
   'getMyTasks', 'getMyMealToday', 'getMyCoach', 'getPortalMore', 'getMyNutrition', 'getMyShopping', 'getMyFoodLog',
   'getMyContent', 'getMyProgram', 'getMyProgramProfile', 'getMySwapOptions', 'getMyWorkout', 'getMyDataVer', 'getMyPackageEval', 'getMyHealthForm',

@@ -83,6 +83,27 @@ Complaints: the page is slow to open, the bill detail is slow, Lunasi is slow, a
 | [x] | T-454 | **Two panels on desktop (≥ 1024 px)**: the top row opens on the right by itself, ↑/↓ moves between bills. | part 14 | T-443 | S | Browser check "Keuangan · UI gelombang 2". |
 | [x] | T-455 | **Client history** in the bill panel (packages, total paid, all remaining, other bills, Halaman klien), **swipe left** on phones (WA tagih / Lunasi), **richer report** (vs last month, payment methods, average days to paid). | part 14, theme 04 | T-442 | M | All from the page data, no new server call. |
 
+## H7: Keuangan upgrade, Wave 1 "new look + base" (2026-12-13, owner's plan, 5 waves)
+
+| | ID | Task | Files | Depends | Size | Done when |
+| --- | --- | --- | --- | --- | --- | --- |
+| [x] | T-460 | **Mac-style page**: sections Ringkasan / Tagihan / Pembayaran / Pengeluaran / Analisis as a grouped sidebar list (`FIN_SECTIONS`, like Pengaturan), one pane with month switcher; phone = list, then sub-page with back (`bkState({xnkFin})`); filters are a select, no chips in the list. | part 14, theme 25 | — | M | Browser check "Keuangan" sections. |
+| [x] | T-461 | **Signature dark card** on top (`.card-ink.fin-hero`): Masuk this month, Belum dibayar, Telat, Laba (full plan only), buttons Catat bayar + Tagih. | part 14, theme 25 | T-460 | S | Card shows on phone and desktop, light and dark. |
+| [x] | T-462 | **Due date**: Tagihan column Q `Jatuh Tempo` (bill date + `FIN_DUE_DAYS`, default 3, 0–60), editable per bill; `lateDays` replaces "> 3 days old". | Keuangan.gs, part 14 | — | S | `tests/finance.test.js`. |
+| [x] | T-463 | **Coach pay details**: bank, number, name (`FIN_PAY_BANK/NO/NAME`) and a private QRIS image (`uploadPayQris` / `deletePayQris` / `getPayQris`, Drive file in the proofs folder, data URL only). Shown to clients in Wave 3. | Keuangan.gs, part 14 | — | S | `tests/finance.test.js`. |
+| [x] | T-464 | **Plan gate `financeBasic`** (every tier): bills, payments, pay details; `finance` (Pro 30+) keeps expenses, profit, reports, CSV, proofs. Same rows in `hub-harga.js` and XNK HQ. | Plan.gs, Pusat.gs, hub-harga.js | — | S | `tests/plan.test.js`. |
+
+## H8: Keuangan upgrade, Wave 2 "CRUD" (2026-12-14)
+
+| | ID | Task | Files | Depends | Size | Done when |
+| --- | --- | --- | --- | --- | --- | --- |
+| [x] | T-470 | **Manual bills** (single session, extra, merch): `saveManualBill` (new + full edit; empty Transaksi ID = manual, title in Nama Paket, client only from the caller's own clients), `deleteBill` (manual and no payment at all; else archive). Sheet `#sheet-fin-nb` (prefix `fin-nb-`), **+ Tagihan** in the bill list, ⋯ on a manual bill opens the same sheet. | Keuangan.gs, part 14 | — | M | `tests/finance.test.js`. |
+| [x] | T-471 | **Bulk actions**: `bulkFinanceBills(token, 'lunas' \| 'arsip', ids ≤ 50, {method, date})`, one lock, skips paid / archived / other coach's bills. **Pilih** in the bill list → checkboxes + sticky action bar (Tagih, Arsip, Lunasi); Lunasi sekaligus asks one method; Tagih = one wa.me button per client (`#sheet-fin-wa`). | Keuangan.gs, part 14, theme 25 | — | M | finance + coach-scope tests, browser check. |
+| [x] | T-472 | **Recurring expenses** (Pro 30+): sheet `PengeluaranRutin`, Pengeluaran columns `Rutin ID` + `Bulan Rutin`; `_finRecurRun_` makes one row per rule and month on its day (1–28, catch up ≤ 3 months, an archived month is never made again), run daily by `runReminderTick` (05:00, `keuangan-rutin`) and once a day from `getFinancePage`; `get/save/deleteRecurringExpense`. UI: "Ulangi tiap bulan" in the expense sheet, list "Rutin tiap bulan" under Pengeluaran, edit sheet `#sheet-fin-rt`. | Keuangan.gs, Reminder.gs, part 14 | — | M | `tests/finance.test.js`. |
+| [x] | T-473 | **No chips** in finance sheets: method and category are selects (payment, Lunasi, expense, bulk). | Index.html, part 14 | — | S | browser check. |
+
+Waves 3–5 (client pays, invoice/receipt + push, Analisis + renewal money) follow in their own PRs.
+
 ## After H
 
 - Update [../Agent.md](../Agent.md) §7, `apps-script/README.md` (Indonesian) and the root `README.md`, and tick the boxes above.

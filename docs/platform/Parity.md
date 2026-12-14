@@ -13,7 +13,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `fetch` | `UrlFetchApp` is not available on the engine: each function that reaches it has its own verdict below. |
 | `library` | Hub coaches run the **Library build**, where `xnk-library/tools/build-lib.js` rewrites 57 places in `src` (their brand instead of "XNK", their own site address, no owner WhatsApp number or Form reviews, `LOCK_DEFAULT_ON = true`, "Didukung XNK"). T-3188: the engine runs that same build for a coach with prop `XNK_BUILD=lib` (`out/worker-lib.js`, loaded on that coach's first call), so a moved hub coach keeps every Library answer; CI runs the whole suite on it (`check-compat.js` with `XNK_ENGINE=1`). The page-side swaps come with their static build (T-3171). |
 
-**306 functions: 277 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
+**315 functions: 286 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
 
 | Function | Kind | Reaches | Verdict | Note |
 | --- | --- | --- | --- | --- |
@@ -32,6 +32,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `archiveFinanceItem` | admin |  | ok |  |
 | `assignClientsToCoach` | admin |  | ok |  |
 | `assignUnassignedToSelf` | admin |  | ok |  |
+| `bulkFinanceBills` | admin |  | ok |  |
 | `cancelMyDeletion` | member | telegram | ok | Alerts by email / push. |
 | `cancelMyHoldRequest` | member |  | ok |  |
 | `cancelPlanPay` | admin | drive | ok | Files in Storage. |
@@ -52,6 +53,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `decideLevelSuggestion` | admin |  | ok |  |
 | `decideNutritionAdvice` | admin |  | ok |  |
 | `decideRenewal` | admin | telegram | ok | Alerts by email / push. |
+| `deleteBill` | admin |  | ok |  |
 | `deleteClientFood` | admin |  | ok |  |
 | `deleteClientHold` | admin |  | ok |  |
 | `deleteCoach` | admin |  | ok |  |
@@ -66,7 +68,9 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `deleteMyProgressPhoto` | member | drive | ok | Files in Storage. |
 | `deleteMyRoutine` | member |  | ok |  |
 | `deletePackage` | admin |  | ok |  |
+| `deletePayQris` | admin | drive | ok | Files in Storage. |
 | `deleteProgramTemplate` | admin |  | ok |  |
+| `deleteRecurringExpense` | admin |  | ok |  |
 | `deleteRecurringGroup` | admin | telegram | ok | Alerts by email / push. |
 | `deleteSchedule` | admin | telegram | ok | Alerts by email / push. |
 | `deleteTask` | admin |  | ok |  |
@@ -143,6 +147,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `getNotifCenter` | admin |  | ok |  |
 | `getOpenSlots` | public |  | ok |  |
 | `getPackageTrendStats` | admin |  | ok |  |
+| `getPayQris` | admin | drive | ok | Files in Storage. |
 | `getPeakHourData` | admin |  | ok |  |
 | `getPlanPay` | admin |  | ok |  |
 | `getPortalBootstrap` | public | openById | ok | Form reviews from the copied sheet. |
@@ -159,6 +164,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `getPublicSchedules` | public |  | ok |  |
 | `getPublicTestimonials` | public | openById | ok | Form reviews from the copied sheet. |
 | `getRatingReport` | admin | openById | ok | Form reviews from the copied sheet. |
+| `getRecurringExpenses` | admin |  | ok |  |
 | `getReminderLog` | admin |  | ok |  |
 | `getReminderStatus` | admin | trigger | ok | Triggers run by pg_cron. |
 | `getRenewalRequests` | admin |  | ok |  |
@@ -249,6 +255,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `saveFoodFeedback` | admin |  | ok |  |
 | `saveGymExercise` | admin |  | ok |  |
 | `saveLevelTest` | admin |  | ok |  |
+| `saveManualBill` | admin |  | ok |  |
 | `saveMemberMeasurement` | admin |  | ok |  |
 | `saveMemberProgram` | admin |  | ok |  |
 | `saveMyLevelTest` | member |  | ok |  |
@@ -261,6 +268,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `savePackage` | admin |  | ok |  |
 | `savePayment` | admin |  | ok |  |
 | `saveProgramTemplate` | admin |  | ok |  |
+| `saveRecurringExpense` | admin |  | ok |  |
 | `saveSessionNote` | admin |  | ok |  |
 | `saveTaskTemplate` | admin |  | ok |  |
 | `saveWorkoutLog` | admin | telegram | ok | Alerts by email / push. |
@@ -323,3 +331,4 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `uploadFinanceProof` | admin | drive | ok | Files in Storage. |
 | `uploadMemberPhoto` | member | drive, telegram | ok | Files in Storage. Alerts by email / push. |
 | `uploadMyProgressPhoto` | member | drive | ok | Files in Storage. |
+| `uploadPayQris` | admin | drive | ok | Files in Storage. |

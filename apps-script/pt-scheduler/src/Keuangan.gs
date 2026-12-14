@@ -6,16 +6,20 @@
 // masuk ke respons publik, cache admin, atau Telegram selain nama depan + paket + sisa tagihan.
 
 const FIN_TABLES = {
-  Tagihan: ['ID Tagihan', 'Transaksi ID', 'Member ID', 'Nama Klien', 'Paket ID', 'Nama Paket', 'Coach ID', 'Tanggal', 'Total', 'Diskon', 'Status', 'Catatan', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh'],
+  Tagihan: ['ID Tagihan', 'Transaksi ID', 'Member ID', 'Nama Klien', 'Paket ID', 'Nama Paket', 'Coach ID', 'Tanggal', 'Total', 'Diskon', 'Status', 'Catatan', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh', 'Jatuh Tempo'],
   Pembayaran: ['ID Bayar', 'ID Tagihan', 'Member ID', 'Tanggal', 'Jumlah', 'Metode', 'Kategori', 'Bukti File ID', 'Catatan', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh', 'Coach ID'],
-  Pengeluaran: ['ID Keluar', 'Tanggal', 'Kategori', 'Jumlah', 'Metode', 'Bukti File ID', 'Catatan', 'Coach ID', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh'],
-  KategoriKeuangan: ['ID', 'Tipe', 'Nama', 'Urutan', 'Aktif']
+  Pengeluaran: ['ID Keluar', 'Tanggal', 'Kategori', 'Jumlah', 'Metode', 'Bukti File ID', 'Catatan', 'Coach ID', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh', 'Rutin ID', 'Bulan Rutin'],
+  KategoriKeuangan: ['ID', 'Tipe', 'Nama', 'Urutan', 'Aktif'],
+  // Keuangan Gelombang 2: pengeluaran rutin (sewa, internet, iklan) yang menambah dirinya sendiri tiap bulan.
+  PengeluaranRutin: ['ID Rutin', 'Kategori', 'Jumlah', 'Metode', 'Catatan', 'Tanggal Bulanan', 'Mulai', 'Aktif', 'Coach ID', 'Dibuat Pada', 'Diubah Pada']
 };
-const FIN_DATE_COLS = { Tagihan: 'H:H', Pembayaran: 'D:D', Pengeluaran: 'B:B' };
+const FIN_DATE_COLS = { Tagihan: ['H:H', 'Q:Q'], Pembayaran: 'D:D', Pengeluaran: ['B:B', 'N:N'], PengeluaranRutin: 'G:G' };   // N = Bulan Rutin, G = Mulai (yyyy-MM)   // Q = Jatuh Tempo (Keuangan Gelombang 1)
 const FIN_DEFAULT_METHODS = ['Tunai', 'Transfer bank', 'QRIS / e-wallet'];
 const FIN_DEFAULT_CATS = [['masuk', 'Paket'], ['masuk', 'Sesi satuan'], ['masuk', 'Lainnya'], ['keluar', 'Sewa tempat'], ['keluar', 'Alat'], ['keluar', 'Iklan'], ['keluar', 'Transport'], ['keluar', 'Lainnya']];
 const FIN_DEFAULT_SHARE_PERCENT = 65;
 const FIN_MAX_AMOUNT = 1000000000;
+const FIN_DUE_DAYS_DEFAULT = 3;   // jatuh tempo bawaan = tanggal tagihan + 3 hari (FIN_DUE_DAYS, Pengaturan → Keuangan)
+const FIN_DUE_DAYS_MAX = 60;
 
 // ── Pengaturan ──────────────────────────────────────────────────────────────
 
@@ -34,9 +38,41 @@ function _finSettingsRead_() {
     enabled: _finOn_(),
     portalVisible: props.getProperty('FIN_PORTAL_VISIBLE') === 'true',
     methods: _finMethods_(),
-    defaults: { methods: FIN_DEFAULT_METHODS.slice() }
+    dueDays: _finDueDays_(),
+    pay: _finPayRead_(),
+    defaults: { methods: FIN_DEFAULT_METHODS.slice(), dueDays: FIN_DUE_DAYS_DEFAULT }
   };
 }
+
+function _finDueDays_() {
+  const v = parseInt(PropertiesService.getScriptProperties().getProperty('FIN_DUE_DAYS'), 10);
+  return isFinite(v) && v >= 0 && v <= FIN_DUE_DAYS_MAX ? v : FIN_DUE_DAYS_DEFAULT;
+}
+
+/** yyyy-MM-dd + n hari (tanggal kalender, tanpa zona). */
+function _finAddDays_(d, n) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d || ''))) return '';
+  return new Date(new Date(d + 'T00:00:00Z').getTime() + n * 86400000).toISOString().slice(0, 10);
+}
+
+/** Jatuh tempo tagihan: kolom Jatuh Tempo, atau (tagihan lama) tanggal + hari bawaan. */
+function _finDueOf_(b) {
+  const d = _finDate_(b['Jatuh Tempo']);
+  return d || _finAddDays_(b.Tanggal, _finDueDays_());
+}
+
+// Info bayar coach (Keuangan Gelombang 1): bank, nomor rekening, atas nama, QRIS (file Drive privat FIN_PAY_QRIS).
+// Gelombang 3 menampilkannya hanya kepada klien coach ini yang sudah masuk; sekarang hanya di Pengaturan.
+function _finPayRead_() {
+  const props = PropertiesService.getScriptProperties();
+  return {
+    bank: String(props.getProperty('FIN_PAY_BANK') || ''),
+    number: String(props.getProperty('FIN_PAY_NO') || ''),
+    name: String(props.getProperty('FIN_PAY_NAME') || ''),
+    qris: !!props.getProperty('FIN_PAY_QRIS')
+  };
+}
+function _finPayReady_() { const p = _finPayRead_(); return !!(p.qris || (p.bank && p.number)); }
 
 /** Validasi dulu, tulis belakangan. Mengembalikan peta properti (atau null kalau tidak ada perubahan). */
 function _finValidate_(f) {
@@ -55,6 +91,19 @@ function _finValidate_(f) {
     });
     map.FIN_METHODS = list.join(',');   // kosong = hapus properti, kembali ke bawaan
   }
+  if (Object.prototype.hasOwnProperty.call(f, 'dueDays')) {
+    const raw = String(f.dueDays == null ? '' : f.dueDays).trim();
+    const n = Number(raw);
+    if (raw !== '' && (!/^\d+$/.test(raw) || n > FIN_DUE_DAYS_MAX)) throw new Error('Jatuh tempo harus 0 sampai ' + FIN_DUE_DAYS_MAX + ' hari.');
+    map.FIN_DUE_DAYS = raw === '' ? '' : String(n);
+  }
+  if (Object.prototype.hasOwnProperty.call(f, 'payBank')) map.FIN_PAY_BANK = _finText_(f.payBank, 40, 'Nama bank');
+  if (Object.prototype.hasOwnProperty.call(f, 'payNumber')) {
+    const no = String(f.payNumber == null ? '' : f.payNumber).trim();
+    if (no && !/^[0-9][0-9 .-]{3,29}$/.test(no)) throw new Error('Nomor rekening hanya angka, 4–30 karakter.');
+    map.FIN_PAY_NO = no;
+  }
+  if (Object.prototype.hasOwnProperty.call(f, 'payName')) map.FIN_PAY_NAME = _finText_(f.payName, 60, 'Atas nama');
   return map;
 }
 
@@ -77,19 +126,23 @@ function _finSheet_(name, create) {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
   if (sh || !create) return sh;
   const sheet = getOrCreateSheet_(name, FIN_TABLES[name]);
-  if (FIN_DATE_COLS[name]) sheet.getRange(FIN_DATE_COLS[name]).setNumberFormat('@');
+  _finTextCols_(sheet, name);
   return sheet;
+}
+
+function _finTextCols_(sheet, name) {
+  [].concat(FIN_DATE_COLS[name] || []).forEach(function(a1) { sheet.getRange(a1).setNumberFormat('@'); });
 }
 
 // Cek skema penuh (4 tabel, header, format tanggal, kategori bawaan) paling sering 6 jam sekali, bukan di setiap simpan
 // (2026-11: ±12 panggilan Sheets di bawah kunci membuat "Lunasi" lambat). Naikkan angka kuncinya bila FIN_TABLES berubah.
-const FIN_ENSURE_KEY = 'fin:ensured:2';   // 2: Pembayaran + Coach ID (Fase AE)
+const FIN_ENSURE_KEY = 'fin:ensured:4';   // 2: Pembayaran + Coach ID (Fase AE); 3: Tagihan + Jatuh Tempo; 4: pengeluaran rutin
 function _finEnsure_() {
   const cache = CacheService.getScriptCache();
   try { if (cache.get(FIN_ENSURE_KEY)) return; } catch (e) {}
   Object.keys(FIN_TABLES).forEach(function(n) {
     const sheet = _finSheet_(n, true);
-    if (FIN_DATE_COLS[n]) sheet.getRange(FIN_DATE_COLS[n]).setNumberFormat('@');
+    _finTextCols_(sheet, n);
     const header = sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getValues()[0];
     FIN_TABLES[n].forEach(function(h) {
       if (header.indexOf(h) === -1) { sheet.getRange(1, sheet.getLastColumn() + 1).setValue(h); header.push(h); }
@@ -147,6 +200,7 @@ function _finReadRaw_(name) {
     const o = { _row: i + 1 };
     header.forEach(function(h, c) { o[h] = values[i][c] === undefined ? '' : values[i][c]; });
     if (o.Tanggal !== undefined) o.Tanggal = _finDate_(o.Tanggal);
+    if (o['Jatuh Tempo'] !== undefined) o['Jatuh Tempo'] = _finDate_(o['Jatuh Tempo']);
     out.push(o);
   }
   return out;
@@ -244,7 +298,8 @@ function _finBillFromTransaction_(trx) {
     _finAppend_('Tagihan', {
       'ID Tagihan': _finId_('TG'), 'Transaksi ID': trx.trxId, 'Member ID': trx.memberId, 'Nama Klien': m ? m.name : '',
       'Paket ID': trx.paketId || '', 'Nama Paket': trx.namaPaket || '', 'Coach ID': trx.coachId || '',
-      Tanggal: _finDate_(trx.dateStr), Total: trx.price === '' ? 0 : trx.price, Diskon: 0, Status: 'Belum bayar', Catatan: '',
+      Tanggal: _finDate_(trx.dateStr), 'Jatuh Tempo': _finAddDays_(_finDate_(trx.dateStr), _finDueDays_()),
+      Total: trx.price === '' ? 0 : trx.price, Diskon: 0, Status: 'Belum bayar', Catatan: '',
       'Dibuat Pada': _finNow_(), 'Diubah Pada': _finNow_()
     });
     _bustFin_();
@@ -299,13 +354,16 @@ function _finBillView_(b, payments, members) {
   const m = members[String(b['Member ID'])];
   const today = _todayWib_();
   const age = b.Tanggal ? Math.max(0, Math.round((new Date(today + 'T00:00:00Z') - new Date(b.Tanggal + 'T00:00:00Z')) / 86400000)) : 0;
+  const due = _finDueOf_(b);
+  const late = due && t.remaining > 0 ? Math.max(0, Math.round((new Date(today + 'T00:00:00Z') - new Date(due + 'T00:00:00Z')) / 86400000)) : 0;
   return {
     id: b['ID Tagihan'], trxId: b['Transaksi ID'], memberId: String(b['Member ID']),
     name: (m && m.name) || b['Nama Klien'] || '', phone: m ? m.phone : '',
     packageId: String(b['Paket ID'] || ''), packageName: b['Nama Paket'] || '', coachId: String(b['Coach ID'] || ''),
     date: b.Tanggal, total: Number(b.Total) || 0, discount: Number(b.Diskon) || 0, note: b.Catatan || '',
     net: t.net, paid: t.paid, remaining: t.remaining, status: t.status, lastPaid: t.lastPaid, ageDays: age,
-    archived: !!b['Diarsipkan Pada']
+    due: due, dueSet: !!b['Jatuh Tempo'], lateDays: late,
+    archived: !!b['Diarsipkan Pada'], manual: _finIsManual_(b)
   };
 }
 
@@ -363,6 +421,12 @@ function saveBillAdjust(token, billId, data) {
       upd.Diskon = d;
     }
     if (data.catatan !== undefined) upd.Catatan = _finText_(data.catatan, 300, 'Catatan');
+    if (data.jatuhTempo !== undefined) {   // kosong = kembali ke bawaan (tanggal + hari jatuh tempo)
+      const jt = String(data.jatuhTempo == null ? '' : data.jatuhTempo).trim();
+      upd['Jatuh Tempo'] = jt ? _finCheckDate_(jt) : '';
+      _finEnsure_();   // kolom Jatuh Tempo di sheet lama
+      if (jt && b.Tanggal && jt < b.Tanggal) throw new Error('Jatuh tempo tidak boleh sebelum tanggal tagihan.');
+    }
     if (data.total !== undefined) {
       const t = _finInt_(data.total);
       if (!isFinite(t) || t < 0 || t > FIN_MAX_AMOUNT) throw new Error('Total harus bilangan bulat, 0 atau lebih.');
@@ -449,7 +513,7 @@ function savePayment(token, p) {
 // ── Pengeluaran dan kategori ────────────────────────────────────────────────
 
 function _finExpenseView_(e) {
-  return { id: e['ID Keluar'], date: e.Tanggal, category: e.Kategori || '', amount: Number(e.Jumlah) || 0, method: e.Metode || '', note: e.Catatan || '', coachId: String(e['Coach ID'] || ''), hasProof: !!e['Bukti File ID'], archived: !!e['Diarsipkan Pada'] };
+  return { id: e['ID Keluar'], date: e.Tanggal, category: e.Kategori || '', amount: Number(e.Jumlah) || 0, method: e.Metode || '', note: e.Catatan || '', coachId: String(e['Coach ID'] || ''), hasProof: !!e['Bukti File ID'], archived: !!e['Diarsipkan Pada'], recurId: String(e['Rutin ID'] || '') };
 }
 
 function saveExpense(token, e) {
@@ -566,6 +630,259 @@ function _finArchive_(kind, id, on, touched) {
 function archiveFinanceItem(token, kind, id) { requireAdmin_(token); _finRequire_(); const m = []; const r = _finArchive_(kind, id, true, m); return _bumpAfter_(m, r); }
 function restoreFinanceItem(token, kind, id) { requireAdmin_(token); _finRequire_(); const m = []; const r = _finArchive_(kind, id, false, m); return _bumpAfter_(m, r); }
 
+// ── Keuangan Gelombang 2 (2026-12-14): tagihan manual, aksi massal, pengeluaran rutin ──────────────────────
+// Tagihan manual = tagihan tanpa transaksi paket (sesi satuan, tambahan, merchandise): kolom Transaksi ID kosong, nama
+// tagihan di Nama Paket. Bisa diubah penuh dan dihapus selama belum ada pembayarannya (tagihan paket hanya diarsipkan).
+const FIN_BILL_TITLE_MAX = 60;
+const FIN_BULK_MAX = 50;
+
+function _finIsManual_(b) { return !String(b['Transaksi ID'] || '').trim(); }
+
+/** Klien untuk tagihan manual (coach: hanya kliennya sendiri). */
+function _finBillMember_(memberId) {
+  const id = String(memberId == null ? '' : memberId).trim();
+  if (!id) throw new Error('Pilih klien.');
+  const m = _scopeMembers_(_getMembersAll_()).filter(function(x) { return String(x.id) === id; })[0];
+  if (!m) throw new Error('Klien tidak ditemukan.');
+  return m;
+}
+
+function saveManualBill(token, b) {
+  requireAdmin_(token);
+  _finRequire_();
+  b = b || {};
+  const touched = [];
+  const res = _finLocked_(function() {
+    _finEnsure_();
+    const m = _finBillMember_(b.memberId);
+    const title = _finText_(b.title, FIN_BILL_TITLE_MAX, 'Nama tagihan');
+    if (!title) throw new Error('Isi nama tagihan.');
+    const total = _finAmount_(b.amount, 'Jumlah');
+    const date = _finCheckDate_(b.date);
+    const dueRaw = String(b.due == null ? '' : b.due).trim();
+    const due = dueRaw ? _finCheckDate_(dueRaw) : _finAddDays_(date, _finDueDays_());
+    if (due < date) throw new Error('Jatuh tempo tidak boleh sebelum tanggal tagihan.');
+    const note = _finText_(b.note, 300, 'Catatan');
+    const now = _finNow_();
+    const fields = { 'Member ID': String(m.id), 'Nama Klien': m.name || '', 'Nama Paket': title, 'Coach ID': String(m.preferredCoachId || _scopeCoach_() || ''),
+      Tanggal: date, 'Jatuh Tempo': due, Total: total, Catatan: note, 'Diubah Pada': now };
+    let id;
+    if (b.id) {
+      const old = _finRead_('Tagihan').filter(function(x) { return x['ID Tagihan'] === String(b.id); })[0];
+      if (!old) throw new Error('Tagihan tidak ditemukan.');
+      if (!_finIsManual_(old)) throw new Error('Tagihan dari paket diubah lewat menu Ubah tagihan.');
+      const pays = _finRead_('Pembayaran').filter(function(p) { return String(p['ID Tagihan']) === old['ID Tagihan'] && !p['Diarsipkan Pada']; });
+      const paid = pays.reduce(function(s, p) { return s + (Number(p.Jumlah) || 0); }, 0);
+      if (paid && String(old['Member ID']) !== String(m.id)) throw new Error('Tagihan ini sudah dibayar sebagian. Klien tidak bisa diganti.');
+      if (paid > Math.max(0, total - (Number(old.Diskon) || 0))) throw new Error('Jumlah tidak boleh kurang dari yang sudah dibayar (Rp' + paid + ').');
+      id = old['ID Tagihan'];
+      touched.push(String(old['Member ID'] || ''));
+      _finUpdate_('Tagihan', old._row, fields);
+      _finCacheStatus_(id);
+    } else {
+      id = _finId_('TG');
+      _finAppend_('Tagihan', Object.assign({ 'ID Tagihan': id, 'Transaksi ID': '', 'Paket ID': '', Diskon: 0, Status: 'Belum bayar', 'Dibuat Pada': now }, fields));
+    }
+    touched.push(String(m.id));
+    const bill = _finRead_('Tagihan').filter(function(x) { return x['ID Tagihan'] === id; })[0];
+    return { id: id, bill: _finBillView_(bill, _finRead_('Pembayaran'), _finMembersById_()) };
+  });
+  return _bumpAfter_(touched.filter(Boolean), res);
+}
+
+/** Hapus tagihan manual yang belum punya pembayaran (juga yang diarsipkan). Selain itu: arsipkan. */
+function deleteBill(token, billId) {
+  requireAdmin_(token);
+  _finRequire_();
+  let member = '';
+  const res = _finLocked_(function() {
+    const b = _finRead_('Tagihan').filter(function(x) { return x['ID Tagihan'] === String(billId); })[0];
+    if (!b) throw new Error('Tagihan tidak ditemukan.');
+    if (!_finIsManual_(b)) throw new Error('Tagihan dari paket tidak bisa dihapus. Arsipkan saja.');
+    if (_finReadRaw_('Pembayaran').some(function(p) { return String(p['ID Tagihan']) === b['ID Tagihan']; })) throw new Error('Tagihan ini sudah ada pembayarannya. Arsipkan saja.');
+    member = String(b['Member ID'] || '');
+    _finForget_('Tagihan');
+    _finSheet_('Tagihan', true).deleteRow(b._row);
+    return { ok: true };
+  });
+  return _bumpAfter_(member, res);
+}
+
+/**
+ * Aksi massal untuk tagihan (maks 50): 'lunas' = satu pembayaran sebesar sisa per tagihan (opts.method, opts.date),
+ * 'arsip' = arsipkan (pembayarannya ikut). Tagihan yang tidak cocok (sudah lunas, diarsipkan, milik coach lain) dilewati.
+ */
+function bulkFinanceBills(token, action, ids, opts) {
+  requireAdmin_(token);
+  _finRequire_();
+  opts = opts || {};
+  if (action !== 'lunas' && action !== 'arsip') throw new Error('Aksi tidak dikenal.');
+  if (!Array.isArray(ids) || !ids.length) throw new Error('Pilih tagihan dulu.');
+  if (ids.length > FIN_BULK_MAX) throw new Error('Maksimal ' + FIN_BULK_MAX + ' tagihan sekaligus.');
+  const want = {};
+  ids.forEach(function(id) { want[String(id)] = true; });
+  const touched = [];
+  const res = _finLocked_(function() {
+    _finEnsure_();
+    const method = action === 'lunas' ? _finCheckMethod_(opts.method) : '';
+    const date = action === 'lunas' ? _finCheckDate_(opts.date || _todayWib_()) : '';
+    const payRows = _finRead_('Pembayaran');
+    const idx = _finPayIndex_(payRows);
+    const bills = _finRead_('Tagihan').filter(function(b) { return want[b['ID Tagihan']] && !b['Diarsipkan Pada']; });
+    const now = _finNow_(), done = [];
+    bills.forEach(function(b) {
+      const bid = b['ID Tagihan'];
+      if (action === 'lunas') {
+        const t = _finBillTotals_(b, idx);
+        if (!(t.remaining > 0)) return;
+        const payId = _finId_('BY');
+        _finAppend_('Pembayaran', { 'ID Bayar': payId, 'ID Tagihan': bid, 'Member ID': String(b['Member ID'] || ''), Tanggal: date, Jumlah: t.remaining,
+          Metode: method, Kategori: 'Paket', Catatan: '', 'Dibuat Pada': now, 'Diubah Pada': now, 'Coach ID': String(b['Coach ID'] || '') });
+        idx[bid] = { paid: t.paid + t.remaining, last: date > t.lastPaid ? date : t.lastPaid };
+        const after = _finBillTotals_(b, idx);
+        if (String(b.Status) !== after.status) _finUpdate_('Tagihan', b._row, { Status: after.status, 'Diubah Pada': now });
+        done.push({ id: bid, payId: payId, amount: t.remaining, bill: { id: bid, net: after.net, paid: after.paid, remaining: after.remaining, status: after.status, lastPaid: after.lastPaid } });
+      } else {
+        const mark = { 'Diarsipkan Pada': now, 'Diarsipkan Oleh': 'admin' };
+        _finUpdate_('Tagihan', b._row, mark);
+        payRows.forEach(function(p) { if (String(p['ID Tagihan']) === bid && !p['Diarsipkan Pada']) _finUpdate_('Pembayaran', p._row, mark); });
+        done.push({ id: bid });
+      }
+      touched.push(String(b['Member ID'] || ''));
+    });
+    return { action: action, done: done, skipped: ids.length - done.length };
+  });
+  return _bumpAfter_(touched.filter(Boolean), res);
+}
+
+// Pengeluaran rutin: satu aturan per biaya tetap. Setiap bulan (mulai bulan Mulai), pada Tanggal Bulanan (1–28, WIB), satu
+// baris Pengeluaran dibuat dengan Rutin ID + Bulan Rutin (yyyy-MM). Baris yang sudah ada (juga yang diarsipkan atau diubah)
+// tidak pernah dibuat lagi, jadi mengarsipkan satu bulan tidak memunculkannya kembali. Dibuat oleh runReminderTick (harian)
+// dan saat halaman Keuangan dibuka (sekali sehari), plus langsung saat aturan disimpan.
+const FIN_RECUR_MAX = 30;
+const FIN_RECUR_CATCHUP = 3;   // paling banyak 3 bulan ke belakang dikejar (aturan lama yang baru dinyalakan tidak membanjiri)
+
+function _finMonthCell_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, REMINDER_TZ, 'yyyy-MM');
+  const s = String(v == null ? '' : v).trim();
+  return /^\d{4}-\d{2}/.test(s) ? s.slice(0, 7) : '';
+}
+function _finOnOff_(v) { return v === true || String(v).toLowerCase() === 'true'; }
+
+function _finRecurView_(r) {
+  return { id: r['ID Rutin'], category: r.Kategori || '', amount: Number(r.Jumlah) || 0, method: r.Metode || '', note: r.Catatan || '',
+    day: Math.min(28, Math.max(1, parseInt(r['Tanggal Bulanan'], 10) || 1)), start: _finMonthCell_(r.Mulai), active: _finOnOff_(r.Aktif), coachId: String(r['Coach ID'] || '') };
+}
+
+/** Bulan-bulan yang jatuh tempo untuk satu aturan sampai hari ini (yyyy-MM, terlama dulu). Murni. */
+function _finRecurDue_(rule, today) {
+  if (!rule.active || !rule.start || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return [];
+  const out = [];
+  let y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7));
+  if (Number(today.slice(8, 10)) < rule.day) { m--; if (m < 1) { m = 12; y--; } }
+  for (let i = 0; i < FIN_RECUR_CATCHUP; i++) {
+    const mk = _finMonthKey_(y, m);
+    if (mk < rule.start) break;
+    out.unshift(mk);
+    m--; if (m < 1) { m = 12; y--; }
+  }
+  return out;
+}
+
+/** Buat baris pengeluaran rutin yang belum ada. Tanpa kunci (pemanggil memegangnya). Mengembalikan jumlah baris baru. */
+function _finRecurRun_(today) {
+  const sheet = _finSheet_('PengeluaranRutin', false);
+  if (!sheet || sheet.getLastRow() <= 1) return 0;
+  const rules = _finReadRaw_('PengeluaranRutin').map(_finRecurView_).filter(function(r) { return r.active && r.amount > 0; });
+  if (!rules.length) return 0;
+  const have = {};
+  _finReadRaw_('Pengeluaran').forEach(function(e) { if (e['Rutin ID']) have[e['Rutin ID'] + '|' + _finMonthCell_(e['Bulan Rutin'])] = true; });
+  let made = 0;
+  const now = _finNow_();
+  rules.forEach(function(r) {
+    _finRecurDue_(r, today).forEach(function(mk) {
+      if (have[r.id + '|' + mk]) return;
+      _finAppend_('Pengeluaran', { 'ID Keluar': _finId_('PG'), Tanggal: mk + '-' + ('0' + r.day).slice(-2), Kategori: r.category, Jumlah: r.amount, Metode: r.method,
+        Catatan: r.note, 'Coach ID': r.coachId, 'Rutin ID': r.id, 'Bulan Rutin': mk, 'Dibuat Pada': now, 'Diubah Pada': now });
+      have[r.id + '|' + mk] = true;
+      made++;
+    });
+  });
+  if (made) _finForget_('Pengeluaran');
+  return made;
+}
+
+/** Harian dari runReminderTick (kunci skrip sudah dipegang) dan saat halaman Keuangan dibuka. Tidak pernah melempar. */
+function runFinRecurJob_(today) {
+  try {
+    if (!_finOn_() || !_finFull_()) return 0;
+    const made = _finRecurRun_(today || _todayWib_());
+    if (made) _bustFin_();
+    return made;
+  } catch (e) { Logger.log('Pengeluaran rutin gagal: ' + e); return 0; }
+}
+
+/** Sekali sehari per hari WIB dari getFinancePage, di bawah kunci; diam bila sibuk. */
+function _finRecurDaily_() {
+  const today = _todayWib_(), key = 'fin:recur:' + today;
+  const cache = CacheService.getScriptCache();
+  try { if (cache.get(key)) return; } catch (e) {}
+  if (!_finOn_() || !_finFull_() || (typeof _readonlyOn_ === 'function' && _readonlyOn_())) return;
+  if (!_finSheet_('PengeluaranRutin', false)) { try { cache.put(key, '1', 21600); } catch (e) {} return; }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(3000)) return;
+  try { runFinRecurJob_(today); } finally { lock.releaseLock(); }
+  try { cache.put(key, '1', 21600); } catch (e) {}
+}
+
+function getRecurringExpenses(token) {
+  requireAdmin_(token);
+  _finRequire_();
+  return _finRead_('PengeluaranRutin').map(_finRecurView_).sort(function(a, b) { return (b.active - a.active) || (a.day - b.day); });
+}
+
+function saveRecurringExpense(token, r) {
+  requireAdmin_(token);
+  _finRequire_();
+  r = r || {};
+  return _finLocked_(function() {
+    _finEnsure_();
+    const amount = _finAmount_(r.amount, 'Jumlah');
+    const category = _finCategory_('keluar', r.category);
+    const method = _finCheckMethod_(r.method);
+    const note = _finText_(r.note, 300, 'Catatan');
+    const day = _finInt_(r.day);
+    if (!isFinite(day) || day < 1 || day > 28) throw new Error('Tanggal tiap bulan harus 1 sampai 28.');
+    const rows = _finRead_('PengeluaranRutin');
+    const existing = r.id ? rows.filter(function(x) { return x['ID Rutin'] === String(r.id); })[0] : null;
+    if (r.id && !existing) throw new Error('Pengeluaran rutin tidak ditemukan.');
+    if (!existing && rows.length >= FIN_RECUR_MAX) throw new Error('Maksimal ' + FIN_RECUR_MAX + ' pengeluaran rutin.');
+    const start = r.start ? _finMonthCell_(r.start) : _todayWib_().slice(0, 7);
+    if (!start) throw new Error('Bulan mulai tidak valid.');
+    const now = _finNow_();
+    const fields = { Kategori: category, Jumlah: amount, Metode: method, Catatan: note, 'Tanggal Bulanan': day, Mulai: start,
+      Aktif: r.active === undefined ? true : !!r.active, 'Coach ID': _scopeCoach_() || String((existing && existing['Coach ID']) || ''), 'Diubah Pada': now };
+    let id;
+    if (existing) { id = existing['ID Rutin']; _finUpdate_('PengeluaranRutin', existing._row, fields); }
+    else { id = _finId_('RT'); _finAppend_('PengeluaranRutin', Object.assign({ 'ID Rutin': id, 'Dibuat Pada': now }, fields)); }
+    _finForget_('PengeluaranRutin');
+    const made = _finRecurRun_(_todayWib_());   // bulan ini sudah lewat tanggalnya: langsung tercatat
+    return { id: id, made: made };
+  });
+}
+
+function deleteRecurringExpense(token, id) {
+  requireAdmin_(token);
+  _finRequire_();
+  return _finLocked_(function() {
+    const row = _finRead_('PengeluaranRutin').filter(function(x) { return x['ID Rutin'] === String(id); })[0];
+    if (!row) throw new Error('Pengeluaran rutin tidak ditemukan.');
+    _finForget_('PengeluaranRutin');
+    _finSheet_('PengeluaranRutin', true).deleteRow(row._row);   // baris yang sudah tercatat tetap ada
+    return { ok: true };
+  });
+}
+
 // ── Bagi hasil coach ────────────────────────────────────────────────────────
 
 function saveCoachShare(token, coachId, tipe, nilai) {
@@ -664,6 +981,18 @@ function getFinanceOverview(token, month, year) {
   return _financeSummary_(a.m, a.y);
 }
 
+/** Keuangan lengkap (pengeluaran, laba, laporan) ada di paket ini? Produksi tanpa paket = selalu. */
+function _finFull_() { return typeof _planFeatureOn_ !== 'function' || _planFeatureOn_('finance'); }
+
+/** Keuangan dasar (Free / Starter): ringkasan tanpa pengeluaran, laba dan bagi hasil. */
+function _finBasicSummary_(o) {
+  if (!o || _finFull_()) return o;
+  o.keluar = 0; o.laba = o.masuk; o.coachShare = []; o.totalShare = 0;
+  (o.series || []).forEach(function(x) { x.keluar = 0; });
+  o.basic = true;
+  return o;
+}
+
 // ── Halaman Keuangan: satu panggilan (2026-11, keluhan "lama load") ─────────
 // Semua yang dipakai halaman Keuangan panel coach dalam satu jawaban: ringkasan bulan itu, tagihan (semua yang belum lunas
 // + 12 bulan terakhir dari bulan yang dipilih + semua arsip), pembayaran tagihan-tagihan itu (detail tagihan terbuka tanpa
@@ -676,9 +1005,10 @@ function getFinancePage(token, month, year, fresh) {
   requireAdmin_(token);
   _finRequire_();
   const a = _finMonthArgs_(month, year);
+  _finRecurDaily_();   // Gelombang 2: pengeluaran rutin bulan ini tercatat sebelum versi dibaca
   const ver = _finVer_();   // dibaca SEBELUM sheet
   const wib = _wibParts_(new Date());
-  const ckey = _payloadCacheOn_() ? 'fp:' + _scopeCoach_() + ':' + wib.date + ':' + wib.hour + ':' + ver + ':' + a.m + ':' + a.y : '';
+  const ckey = _payloadCacheOn_() ? 'fp:' + _scopeCoach_() + ':' + wib.date + ':' + wib.hour + ':' + ver + ':' + a.m + ':' + a.y + (_finFull_() ? '' : ':dasar') : '';   // paket coach berganti = kunci lain
   if (ckey && !fresh) {
     const hit = _payloadGet_(ckey);
     if (hit) { hit.at = Date.now(); return hit; }
@@ -711,11 +1041,13 @@ function _financePage_(m, y) {
   const expenses = _finRead_('Pengeluaran').map(_finExpenseView_).filter(function(e) { return String(e.date).slice(0, 7) >= from; })
     .sort(function(p, q) { return p.date < q.date ? 1 : -1; });
   const cats = _finCatsView_();
+  const full = _finFull_();
   return {
     month: m, year: y, from: from,
-    overview: _financeSummary_(m, y),
-    bills: bills, payments: payments, expenses: expenses, cats: cats,
-    methods: _finMethods_(), portalVisible: PropertiesService.getScriptProperties().getProperty('FIN_PORTAL_VISIBLE') === 'true'
+    overview: _finBasicSummary_(_financeSummary_(m, y)),
+    bills: bills, payments: payments, expenses: full ? expenses : [], recurring: full ? _finRead_('PengeluaranRutin').map(_finRecurView_) : [], cats: full ? cats : cats.filter(function(c) { return c.type === 'masuk'; }),
+    methods: _finMethods_(), portalVisible: PropertiesService.getScriptProperties().getProperty('FIN_PORTAL_VISIBLE') === 'true',
+    full: full, dueDays: _finDueDays_(), payReady: _finPayReady_()
   };
 }
 
@@ -761,6 +1093,41 @@ function getFinanceProof(token, kind, id) {
   const fileId = String(t.row['Bukti File ID'] || '');
   if (!fileId) throw new Error('Belum ada foto bukti.');
   return { id: String(id), dataUrl: _photoDataUrl_(fileId) };
+}
+
+// ── QRIS coach (Keuangan Gelombang 1): file Drive privat, dibaca lewat token ─────
+
+function uploadPayQris(token, base64Data, mimeType) {
+  requireAdmin_(token);
+  if (['image/jpeg', 'image/png', 'image/webp'].indexOf(String(mimeType)) === -1) throw new Error('Foto harus berupa JPG, PNG, atau WEBP.');
+  if (typeof base64Data !== 'string' || !base64Data || base64Data.length > 2800000) throw new Error('Ukuran foto maksimal 2 MB.');
+  return _finLocked_(function() {
+    const props = PropertiesService.getScriptProperties();
+    const ext = mimeType === 'image/png' ? 'png' : (mimeType === 'image/webp' ? 'webp' : 'jpg');
+    const file = _finProofFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(base64Data), mimeType, 'QRIS.' + ext));   // tanpa setSharing
+    const old = String(props.getProperty('FIN_PAY_QRIS') || '');
+    props.setProperty('FIN_PAY_QRIS', file.getId());
+    if (old) { try { DriveApp.getFileById(old).setTrashed(true); } catch (e) { /* sudah hilang */ } }
+    return { pay: _finPayRead_() };
+  });
+}
+
+function deletePayQris(token) {
+  requireAdmin_(token);
+  return _finLocked_(function() {
+    const props = PropertiesService.getScriptProperties();
+    const old = String(props.getProperty('FIN_PAY_QRIS') || '');
+    props.deleteProperty('FIN_PAY_QRIS');
+    if (old) { try { DriveApp.getFileById(old).setTrashed(true); } catch (e) { /* sudah hilang */ } }
+    return { pay: _finPayRead_() };
+  });
+}
+
+function getPayQris(token) {
+  requireAdmin_(token);
+  const id = String(PropertiesService.getScriptProperties().getProperty('FIN_PAY_QRIS') || '');
+  if (!id) return { dataUrl: '' };
+  try { return { dataUrl: _photoDataUrl_(id) }; } catch (e) { return { dataUrl: '' }; }
 }
 
 // ── Ekspor CSV ──────────────────────────────────────────────────────────────

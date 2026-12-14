@@ -7,29 +7,34 @@
 // Sebelum `enforceFrom` (masa peringatan 30 hari saat peluncuran) gerbang hanya memberi tahu, tidak menolak.
 
 var PLAN_FEATURES = ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto',
-  'telegramFull', 'templates', 'classes', 'coachShare', 'multiCoach'];
+  'telegramFull', 'templates', 'classes', 'coachShare', 'multiCoach', 'financeBasic'];
 
 // Isi paket = tabel "Bandingkan semua fitur" di xnk-library/tools/hub-harga.js
 // (tests/plan.test.js menjaga keduanya). clients/coaches: 0 = tanpa batas. mail:false = tanpa email ke coach (push saja).
 // T-3172 / T-3183 (D60, D94): free (3 klien, inti, push saja), starter 10 klien, pro30 (30 klien, semua fitur Pro),
 // pro = Pro Unlimited. Kunci "gratis" dari HQ (hubPlan) tetap berarti tanpa batas (Komplimen); "free" = paket Free.
 var PLAN_TIERS = {
-  free: { name: 'Free', clients: 3, coaches: 1, features: [], mail: false },
-  starter: { name: 'Starter', clients: 10, coaches: 1, features: [] },
+  free: { name: 'Free', clients: 3, coaches: 1, features: ['financeBasic'], mail: false },
+  starter: { name: 'Starter', clients: 10, coaches: 1, features: ['financeBasic'] },
   pro30: { name: 'Pro 30', clients: 30, coaches: 1,
-    features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates'] },
+    features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates', 'financeBasic'] },
   pro: { name: 'Pro Unlimited', clients: 0, coaches: 1,
-    features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates'] },
+    features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates', 'financeBasic'] },
   studio: { name: 'Studio', clients: 0, coaches: 5,
     features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates',
-      'classes', 'coachShare', 'multiCoach'] },
+      'classes', 'coachShare', 'multiCoach', 'financeBasic'] },
 };
 
 // Fungsi API milik tiap fitur. Fungsi yang tidak tercantum = inti (selalu jalan).
+// Keuangan (Gelombang 1, keputusan pemilik 13 Des): financeBasic = tagihan, status bayar, catat bayar, info bayar coach (semua
+// paket); finance = Keuangan lengkap: pengeluaran, kategori, laba, foto bukti coach, laporan, CSV (Pro 30 ke atas).
 var PLAN_FN = {
-  finance: ['syncFinanceTransactions', 'getBills', 'getBillDetail', 'saveBillAdjust', 'savePayment', 'saveExpense', 'getExpenses',
-    'getFinanceCategories', 'saveFinanceCategory', 'deleteFinanceCategory', 'archiveFinanceItem', 'restoreFinanceItem',
-    'getFinanceOverview', 'getFinancePage', 'uploadFinanceProof', 'getFinanceProof', 'exportFinanceCsv', 'getMyBills'],
+  finance: ['saveExpense', 'getExpenses', 'getFinanceCategories', 'saveFinanceCategory', 'deleteFinanceCategory',
+    'getFinanceOverview', 'uploadFinanceProof', 'getFinanceProof', 'exportFinanceCsv', 'getRecurringExpenses', 'saveRecurringExpense',
+    'deleteRecurringExpense'],
+  financeBasic: ['syncFinanceTransactions', 'getBills', 'getBillDetail', 'saveBillAdjust', 'savePayment', 'archiveFinanceItem',
+    'restoreFinanceItem', 'getFinancePage', 'getMyBills', 'uploadPayQris', 'deletePayQris', 'getPayQris',
+    'saveManualBill', 'deleteBill', 'bulkFinanceBills'],
   nutrition: ['getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'getClientFoodLog', 'logClientFood', 'deleteClientFood',
     'saveFoodFeedback', 'getMyNutrition', 'saveMyNutritionProfile', 'setMyMenuStyle', 'getMyShopping', 'swapMyMenuItem', 'swapMyMenuMeal',
     'logMyFood', 'deleteMyFood', 'getMyFoodLog', 'copyMyFoodYesterday'],
@@ -90,6 +95,7 @@ function _planOn_(p) {
   var base = Array.isArray(p.features) ? p.features : PLAN_TIERS[p.tier].features;
   var on = {};
   base.forEach(function (f) { on[f] = 1; });
+  if (Array.isArray(p.features)) on.financeBasic = 1;   // daftar beku lifetime lebih tua dari financeBasic (semua paket punya)
   (p.add || []).forEach(function (f) { on[f] = 1; });
   (p.off || []).forEach(function (f) { delete on[f]; });
   return PLAN_FEATURES.filter(function (f) { return on[f]; });
@@ -186,7 +192,7 @@ function _planMailOk_() {
 }
 
 // Bagian getPortalMore / getClientBundle milik fitur berbayar: null saat fiturnya mati.
-var PLAN_PARTS = { nutrition: 'nutrition', foodLog: 'nutrition', bills: 'finance', content: 'content', programGen: 'programAuto',
+var PLAN_PARTS = { nutrition: 'nutrition', foodLog: 'nutrition', bills: 'financeBasic', content: 'content', programGen: 'programAuto',
   share: 'share', assessment: 'care', healthForm: 'care', care: 'care', notes: 'care' };
 
 function _planPartOff_(name) {

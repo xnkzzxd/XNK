@@ -25,7 +25,7 @@ const TIERS = [
   {
     key: 'pro30', name: 'Pro 30', bulanan: 249000, tahunan: 2490000, lifetime: 8964000, popular: true,
     limit: '1 coach · sampai 30 klien aktif',
-    items: ['Semua di Starter', 'Keuangan & tagihan', 'Gizi & target kalori', 'Foto progres, asesmen, catatan sesi', 'Laporan PDF progres klien', 'Kartu bagikan & template program'],
+    items: ['Semua di Starter', 'Keuangan lengkap', 'Gizi & target kalori', 'Foto progres, asesmen, catatan sesi', 'Laporan PDF progres klien', 'Kartu bagikan & template program'],
     fit: 'Untuk PT full-time yang ingin klien bertahan lama.',
   },
   {
@@ -79,7 +79,8 @@ const COMPARE = [
   ['Bisnis & klien', [
     ['Pengingat WhatsApp siap kirim', false, 'Sesi & booking', 'Semua jenis', 'Semua jenis', 'Semua jenis'],
     ['Gizi: target kalori, menu, catat makan', false, false, true, true, true],
-    ['Keuangan: tagihan, pembayaran, laporan, CSV', false, false, true, true, true],
+    ['Keuangan dasar: tagihan, status bayar, info rekening', true, true, true, true, true],
+    ['Keuangan lengkap: pengeluaran, laba, laporan, CSV', false, false, true, true, true],
     ['Kartu bagikan untuk Instagram', false, false, true, true, true],
     ['Info & tips untuk klien', false, false, true, true, true],
     ['Banyak coach, klien pilih coach', false, false, false, false, true],

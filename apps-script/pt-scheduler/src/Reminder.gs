@@ -583,6 +583,15 @@ function _reminderTickRun_() {
         res.ran.push('permintaan-data|' + drSlot + '|' + (drOk ? 'ok' : 'gagal'));
       }
     } catch (e) { Logger.log('Permintaan data gagal: ' + e); }
+    // Keuangan Gelombang 2: pengeluaran rutin bulan ini (sekali per hari; baris yang sudah ada tidak dibuat lagi).
+    try {
+      var frSlot = parts.date + 'T05';
+      if (parts.hour >= 5 && !_alreadySent_('keuangan-rutin', frSlot, '*')) {
+        var frMade = runFinRecurJob_(parts.date);
+        _logReminder_('keuangan-rutin', frSlot, '*', 'ok');
+        res.ran.push('keuangan-rutin|' + frSlot + '|' + frMade);
+      }
+    } catch (e) { Logger.log('Pengeluaran rutin gagal: ' + e); }
   } finally {
     lock.releaseLock();
   }

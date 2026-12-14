@@ -601,6 +601,13 @@ async function makeLogos(browser) {
       await page.click('#menu [data-act="leave"]');
       check((await txt('#insp')).includes('Data dihapus permanen 30 hari lagi'), 'Hapus coach: penjelasan singkat sebelum konfirmasi');
       await shot('hq-1440-hapus-coach-form');
+      // A phone keyboard only makes the window shorter: the field must stay (no redraw), focused, with its text.
+      await page.focus('#lv-budi');
+      await page.keyboard.type('bu');
+      await page.setViewportSize({ width: 1440, height: 500 });
+      await page.waitForTimeout(150);
+      check(await page.evaluate(() => document.activeElement && document.activeElement.id === 'lv-budi' && document.activeElement.value === 'bu'), 'Hapus coach: keyboard HP (tinggi berubah) tidak menggambar ulang kolom ketik');
+      await page.setViewportSize({ width: 1440, height: 900 });
       await page.fill('#lv-budi', 'budi');
       await clearDm();
       await page.click('#lv-go');

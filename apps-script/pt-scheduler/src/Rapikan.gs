@@ -21,7 +21,7 @@ var TIDY_SCAN_MAX = 200000;                  // area cadangan lebih besar dari i
 // Sheet yang dibaca/dibuat kode. tests/rapikan.test.js memastikan daftar ini lengkap.
 var TIDY_KNOWN_SHEETS = ['Assessments', 'NotifLog', 'ClassGroups', 'ClientHolds', 'DataRequests', 'ExerciseNotes', 'FoodFeedback', 'CoachAvailability', 'CoachTimeOff', 'Coaches', 'Content',
   'ExerciseAlias', 'FitnessTests', 'FoodLog', 'GymExercises', 'HealthScreening', 'Idem', 'KategoriKeuangan', 'Logs', 'MealTips',
-  'MemberData', 'Members', 'NutritionAdvice', 'PackageEvaluations', 'Pembayaran', 'Pengeluaran', 'PesanVariasi',
+  'MemberData', 'Members', 'NutritionAdvice', 'PackageEvaluations', 'Pembayaran', 'Pengeluaran', 'PengeluaranRutin', 'PesanVariasi',
   'PriceList', 'ProgramItems', 'ProgramLog', 'Progress', 'ProgressPhotos', 'PushOutbox', 'PushSubs', 'ReminderLog',
   'RenewalRequests', 'Schedules', 'SessionNotes', 'SessionRatings', 'Tagihan', 'TaskTemplates', 'Tasks', 'WorkoutLog',
   'WorkoutSessions'];

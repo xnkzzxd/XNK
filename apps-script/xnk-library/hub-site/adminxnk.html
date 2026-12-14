@@ -1668,7 +1668,15 @@
       if (nx) { ev.preventDefault(); select(nx.s); var rb = document.querySelector('.ccard[data-sel="' + nx.s + '"]'); if (rb) rb.focus({ preventScroll: true }); }
     }
   });
-  window.addEventListener('resize', function () { hideTip(); if (!isPhone()) $('dash').classList.remove('insp-open'); if (data) render(); });
+  // Redraw only when the phone/desktop layout flips. A phone keyboard resizes the window too;
+  // redrawing then replaced the focused field and closed the keyboard (Hapus coach, Tempat, Ganti slug).
+  var wasPhone = isPhone();
+  window.addEventListener('resize', function () {
+    hideTip();
+    var ph = isPhone(); if (ph === wasPhone) return; wasPhone = ph;
+    if (!ph) $('dash').classList.remove('insp-open');
+    if (data) render();
+  });
 
   view();
   if (!PUSAT) { $('go').disabled = true; sayLogin('XNK HQ belum diatur: isi "pusatUrl" di hub.json.', 'bad'); }

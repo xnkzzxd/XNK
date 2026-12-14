@@ -2,7 +2,7 @@
   // window.adminPlan datang dari getAdminBootstrap.plan (null = tanpa batas: xnk.my.id, coach gratis). Server yang menjaga
   // (src/Plan.gs); di sini hanya kartu pemakaian di Pengaturan → Akun, menu yang terkunci tampil abu dengan pil paket,
   // dan lembar "Tersedia di Pro" dengan tombol WhatsApp ke pengelola XNK.
-  const PLAN_LABEL = { finance: 'Keuangan', nutrition: 'Gizi', care: 'Asesmen & catatan sesi', photos: 'Foto progres', report: 'Laporan PDF',
+  const PLAN_LABEL = { finance: 'Keuangan lengkap', financeBasic: 'Keuangan dasar', nutrition: 'Gizi', care: 'Asesmen & catatan sesi', photos: 'Foto progres', report: 'Laporan PDF',
     share: 'Kartu bagikan', content: 'Info & tips', programAuto: 'Program otomatis', telegramFull: 'Semua pengingat WhatsApp', templates: 'Template program',
     classes: 'Kelas grup', coachShare: 'Bagi hasil coach', multiCoach: 'Banyak coach' };
   const PLAN_STUDIO = ['classes', 'coachShare', 'multiCoach'];
@@ -17,7 +17,8 @@
   /** true bila fitur ini terkunci dan sudah ditegakkan. */
   window.planLocked = function (f) {
     const p = window.adminPlan;
-    return !!(p && p.enforced && (p.on || []).indexOf(f) === -1);
+    const off = function (k) { return !!(p && p.enforced && (p.on || []).indexOf(k) === -1); };
+    return f === 'financeBasic' ? off(f) && off('finance') : off(f);   // salinan paket lama belum kenal financeBasic
   };
   window.planNeed = function (f) { return PLAN_STUDIO.indexOf(f) !== -1 ? 'Studio' : 'Pro'; };
   /** Pil kecil untuk baris menu yang terkunci. */

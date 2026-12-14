@@ -498,6 +498,11 @@ Pengaturan → **Keuangan** (mati sampai Anda menyalakannya):
   - **Tampilan baru (2026-11)**: bar Tagihan / Pengeluaran / Laporan, filter dengan jumlah, kolom cari nama, tagihan dikelompokkan (Telat lebih dari 3 hari dulu), tombol **Lunasi** di setiap baris (pilih metode lalu "Ya, lunasi"), geser baris ke kiri di HP untuk WA tagih / Lunasi, riwayat klien di detail tagihan, laporan dengan perbandingan bulan lalu, metode bayar dan rata-rata hari sampai lunas. Di laptop tagihan teratas langsung terbuka di kanan dan ↑/↓ pindah tagihan.
   - **Disiapkan di latar**: data Keuangan dimuat diam-diam setelah panel terbuka, jadi ketukan pertama pun langsung berisi.
   - **Foto bukti tidak membuat menunggu**: pembayaran/pengeluaran langsung tampil, foto diunggah di belakang (jangan tutup aplikasi sampai muncul "Foto bukti terunggah").
+- **Gelombang 2 (2026-12-14)**:
+  - **Tagihan manual**: Tagihan → **+ Tagihan** untuk sesi satuan, tambahan, kaos, dan lainnya (pilih klien, isi untuk apa, jumlah, jatuh tempo). Bisa diubah lewat ⋯ dan dihapus selama belum ada pembayarannya.
+  - **Pilih banyak**: Tagihan → **Pilih**, centang beberapa tagihan, lalu **Lunasi** (satu metode untuk semua), **Tagih** (satu tombol WA per klien) atau **Arsip**.
+  - **Pengeluaran rutin** (Pro 30 ke atas): di lembar Pengeluaran nyalakan **Ulangi tiap bulan**. Sewa, internet, iklan tercatat sendiri tiap bulan pada tanggalnya (1–28). Daftarnya ada di bawah Pengeluaran (**Rutin tiap bulan**); ketuk untuk ubah, hentikan, atau hapus. Sheet baru `PengeluaranRutin`.
+  - Metode dan kategori kini menu pilih, bukan tombol kecil.
 
 ## Tampilan Klien baru (Fase Q)
 

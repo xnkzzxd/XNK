@@ -131,6 +131,13 @@ const COACH_FNS = {
   archiveFinanceItem: ['x', 'x'],
   restoreFinanceItem: ['x', 'x'],
   saveBillAdjust: ['x', 'x'],
+  // Keuangan Gelombang 2: klien tagihan manual dicek di saveManualBill (_finBillMember_ lewat _scopeMembers_).
+  saveManualBill: ['x'],
+  deleteBill: ['x'],
+  bulkFinanceBills: ['x', 'x', 'x'],
+  getRecurringExpenses: [],
+  saveRecurringExpense: ['x'],
+  deleteRecurringExpense: ['x'],
   getFinanceOverview: ['x', 'x'],
   // Jadwal milik sendiri.
   getPeakHourData: [],
@@ -271,7 +278,7 @@ function _scopeByMember_(x, ids) {
 function _scopeFinRows_(name, rows) {
   const c = _scopeCoach_();
   if (!c) return rows;
-  if (name === 'Tagihan' || name === 'Pengeluaran') return rows.filter(function(r) { return String(r['Coach ID'] || '') === c; });
+  if (name === 'Tagihan' || name === 'Pengeluaran' || name === 'PengeluaranRutin') return rows.filter(function(r) { return String(r['Coach ID'] || '') === c; });
   if (name === 'Pembayaran') {
     const bills = {};
     _finReadRaw_('Tagihan').forEach(function(b) { if (String(b['Coach ID'] || '') === c) bills[String(b['ID Tagihan'])] = true; });
