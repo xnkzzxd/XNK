@@ -753,6 +753,18 @@ function landingFiles(hub, opts) {
  * pay their plan from the panel, and every coach is backed up each night. Only the site that passes opts.signup
  * (build-xnkcoach.js) gets this; the hub (xnk.web.id) stays byte for byte the same. Every anchor must exist.
  */
+const LANDING_DESC_OLD = 'Aplikasi resmi XNK Coach untuk personal trainer di Indonesia. Kelola booking jadwal, program latihan, gizi, progres, dan pembayaran klien dalam satu aplikasi.';
+const LANDING_DESC_NEW = 'XNK Coach: aplikasi untuk personal trainer di Indonesia. Booking, program latihan, gizi, progres, dan pembayaran klien di satu tempat. Free untuk 3 klien.';
+
+/** Two FAQ rows for xnkcoach.id: what it is and what it costs (numbers from hub-harga.js). */
+function faqPrepend() {
+  const t = k => harga.TIERS.find(x => x.key === k);
+  const rp = n => 'Rp' + n.toLocaleString('id-ID');
+  const st = t('starter'), p30 = t('pro30');
+  return '        <details><summary>Apa itu XNK Coach?</summary><p>Aplikasi untuk personal trainer di Indonesia. Coach mengatur jadwal, program latihan, gizi, progres, dan pembayaran klien. Klien booking dan mencatat latihan dari HP.</p></details>\n' +
+    `        <details><summary>Berapa harga XNK Coach?</summary><p>Free untuk 3 klien aktif. Starter ${rp(st.bulanan)} per bulan untuk 10 klien. Pro 30 ${rp(p30.bulanan)} per bulan. Akun baru mencoba Pro 14 hari gratis.</p></details>\n`;
+}
+
 function landingSignup(landing, signup, origin) {
   const host = origin.replace(/^https:\/\//, '');
   const S = esc(signup);
@@ -778,7 +790,7 @@ function landingSignup(landing, signup, origin) {
     [/<summary>Saya coach\. Bagaimana cara bergabung\?<\/summary><p>[\s\S]*?<\/p>/,
       `<summary>Saya coach. Bagaimana cara bergabung?</summary><p>Daftar di <a href="${S}">${esc(host)}/daftar</a>. Pro gratis 14 hari, lalu Free.</p>` +
       '</details><details><summary>Bagaimana cara bayar paket?</summary><p>Di panel: Pengaturan → Akun → Bayar paket. Transfer, unggah bukti.</p>'],
-    ['setelah <code>xnk.web.id/</code>.', `setelah <code>${esc(host)}/</code> atau <code>xnk.web.id/</code>.`],
+    ['setelah <code>xnk.web.id/</code>.', `setelah <code>${esc(host)}/</code>.`],
     ['<p>Hanya Anda dan coach Anda. Data tidak dibagikan ke coach lain atau ke pihak luar.</p>',
       '<p>Hanya Anda dan coach Anda. Data tidak dibagikan ke coach lain atau ke pihak luar. Lihat <a href="/privasi/">Privasi</a>.</p>'],
     ['Alamat Anda ada di xnk.web.id/namaanda.', `Alamat Anda ada di ${esc(host)}/namaanda.`],
@@ -788,6 +800,10 @@ function landingSignup(landing, signup, origin) {
     ['<p class="note" style="max-width:60rem">Belum ada di Play Store atau App Store.',
       '<p class="note" style="max-width:60rem">Aplikasi membuka app.xnkcoach.id; pasang di atas versi lama. Belum ada di Play Store atau App Store.'],
     ['<div class="row"><span>xnk.web.id/</span><input id="slug"', `<div class="row"><span>${esc(host)}/</span><input id="slug"`],
+    // SEO/GEO (2026-12-14): a description that names the offer, and two answer-first questions that AI answer engines and
+    // the FAQ rich result can quote as they are (prices from hub-harga.js, never typed here).
+    [LANDING_DESC_OLD, LANDING_DESC_NEW],
+    ['<div class="faq">\n', '<div class="faq">\n' + faqPrepend()],
   ];
   for (const [a, b] of swaps) {
     const hit = typeof a === 'string' ? landing.includes(a) : a.test(landing);
