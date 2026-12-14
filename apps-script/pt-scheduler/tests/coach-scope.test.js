@@ -139,6 +139,24 @@ test('coach: keuangan hanya tagihan dan pengeluaran sendiri', () => {
   assert.equal(ownerPage.bills.length, 2);
 });
 
+test('coach keuangan gelombang 2: tagihan manual hanya untuk klien sendiri; aksi massal melewati tagihan coach lain', () => {
+  const { env, tokA, owner } = twoCoaches();
+  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+  env.call('updateAppSettings', owner, { finance: { enabled: true } });
+  const all = env.call('_getMembersAll_');
+  const own = all.find(m => String(m.preferredCoachId) === 'C-1'), other = all.find(m => String(m.preferredCoachId) === 'C-2');
+  assert.ok(own && other, 'fixture has a client per coach');
+  assert.equal(post(env, 'saveManualBill', [tokA, { memberId: other.id, title: 'X', amount: 1000, date: day }]).ok, false);
+  const r = post(env, 'saveManualBill', [tokA, { memberId: own.id, title: 'Sesi', amount: 1000, date: day }]);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(env.call('_finReadRaw_', 'Tagihan').find(b => b['ID Tagihan'] === r.data.id)['Coach ID'], 'C-1');
+  const ob = env.call('saveManualBill', owner, { memberId: other.id, title: 'Lain', amount: 2000, date: day }).id;
+  const bulk = post(env, 'bulkFinanceBills', [tokA, 'lunas', [r.data.id, ob], { method: 'Tunai', date: day }]);
+  assert.equal(bulk.ok, true, bulk.error);
+  assert.deepEqual(bulk.data.done.map(x => x.id), [r.data.id]);
+  assert.equal(post(env, 'deleteBill', [tokA, ob]).ok, false);
+});
+
 test('coach gelombang 2: tambah klien dipaksa ke coach sendiri; nomor klien coach lain ditolak', () => {
   const { env, tokA } = twoCoaches();
   const r = post(env, 'addMember', [tokA, { name: 'Eka', phone: '6289999000111', goal: 'Sehat', packageId: 'P1', coachId: 'C-2' }]);

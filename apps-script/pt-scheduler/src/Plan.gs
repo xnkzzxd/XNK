@@ -30,9 +30,11 @@ var PLAN_TIERS = {
 // paket); finance = Keuangan lengkap: pengeluaran, kategori, laba, foto bukti coach, laporan, CSV (Pro 30 ke atas).
 var PLAN_FN = {
   finance: ['saveExpense', 'getExpenses', 'getFinanceCategories', 'saveFinanceCategory', 'deleteFinanceCategory',
-    'getFinanceOverview', 'uploadFinanceProof', 'getFinanceProof', 'exportFinanceCsv'],
+    'getFinanceOverview', 'uploadFinanceProof', 'getFinanceProof', 'exportFinanceCsv', 'getRecurringExpenses', 'saveRecurringExpense',
+    'deleteRecurringExpense'],
   financeBasic: ['syncFinanceTransactions', 'getBills', 'getBillDetail', 'saveBillAdjust', 'savePayment', 'archiveFinanceItem',
-    'restoreFinanceItem', 'getFinancePage', 'getMyBills', 'uploadPayQris', 'deletePayQris', 'getPayQris'],
+    'restoreFinanceItem', 'getFinancePage', 'getMyBills', 'uploadPayQris', 'deletePayQris', 'getPayQris',
+    'saveManualBill', 'deleteBill', 'bulkFinanceBills'],
   nutrition: ['getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'getClientFoodLog', 'logClientFood', 'deleteClientFood',
     'saveFoodFeedback', 'getMyNutrition', 'saveMyNutritionProfile', 'setMyMenuStyle', 'getMyShopping', 'swapMyMenuItem', 'swapMyMenuMeal',
     'logMyFood', 'deleteMyFood', 'getMyFoodLog', 'copyMyFoodYesterday'],

@@ -348,3 +348,86 @@ test('info bayar coach: bank, nomor, atas nama divalidasi; QRIS privat (tanpa li
   env.call('updateAppSettings', t, { finance: { payBank: '', payNumber: '', payName: '' } });
   assert.equal(env.call('getFinancePage', t, 1, 2026).payReady, false);
 });
+
+// ── Keuangan Gelombang 2 (2026-12-14): tagihan manual, aksi massal, pengeluaran rutin ──
+test('tagihan manual: buat untuk klien, ubah penuh, hapus hanya tanpa pembayaran; tagihan paket tidak bisa dihapus', () => {
+  const env = seededEnv();
+  const t = on(env);
+  const d = today();
+  assert.throws(() => env.call('saveManualBill', t, { memberId: 'PT-A', title: '', amount: 50000, date: d }), /nama tagihan/);
+  assert.throws(() => env.call('saveManualBill', t, { memberId: 'NOPE', title: 'Sesi', amount: 50000, date: d }), /Klien tidak ditemukan/);
+  const r = env.call('saveManualBill', t, { memberId: 'PT-A', title: 'Sesi satuan', amount: 150000, date: d });
+  assert.equal(r.bill.manual, true);
+  assert.equal(r.bill.packageName, 'Sesi satuan');
+  assert.equal(r.bill.due, addDays(d, 3), 'due = date + default days');
+  assert.equal(r.bill.status, 'Belum bayar');
+  const e = env.call('saveManualBill', t, { id: r.id, memberId: 'PT-B', title: 'Kaos XNK', amount: 120000, date: d, due: addDays(d, 7), note: 'Ukuran M' });
+  assert.equal(e.bill.memberId, 'PT-B');
+  assert.equal(e.bill.total, 120000);
+  assert.equal(e.bill.due, addDays(d, 7));
+  env.call('savePayment', t, { billId: r.id, amount: 20000, date: d, method: 'Tunai' });
+  assert.throws(() => env.call('saveManualBill', t, { id: r.id, memberId: 'PT-A', title: 'Kaos', amount: 120000, date: d }), /Klien tidak bisa diganti/);
+  assert.throws(() => env.call('saveManualBill', t, { id: r.id, memberId: 'PT-B', title: 'Kaos', amount: 10000, date: d }), /kurang dari yang sudah dibayar/);
+  assert.throws(() => env.call('deleteBill', t, r.id), /sudah ada pembayarannya/);
+  const r2 = env.call('saveManualBill', t, { memberId: 'PT-A', title: 'Tambahan', amount: 50000, date: d });
+  env.call('deleteBill', t, r2.id);
+  assert.ok(!env.call('getBills', t, {}).some(b => b.id === r2.id));
+  addClient(env, t);
+  const pkg = env.call('getBills', t, {}).find(b => !b.manual);
+  assert.throws(() => env.call('deleteBill', t, pkg.id), /dari paket/);
+  assert.throws(() => env.call('saveManualBill', t, { id: pkg.id, memberId: 'PT-A', title: 'X', amount: 1, date: d }), /dari paket/);
+});
+
+test('aksi massal: lunasi beberapa tagihan sekaligus (sisa masing-masing), lewati yang sudah lunas; arsip ikut pembayarannya', () => {
+  const env = seededEnv();
+  const t = on(env);
+  const d = today();
+  const a = env.call('saveManualBill', t, { memberId: 'PT-A', title: 'A', amount: 100000, date: d }).id;
+  const b = env.call('saveManualBill', t, { memberId: 'PT-B', title: 'B', amount: 200000, date: d }).id;
+  const c = env.call('saveManualBill', t, { memberId: 'PT-A', title: 'C', amount: 300000, date: d }).id;
+  env.call('savePayment', t, { billId: b, amount: 50000, date: d, method: 'Tunai' });
+  env.call('savePayment', t, { billId: c, amount: 300000, date: d, method: 'Tunai' });
+  assert.throws(() => env.call('bulkFinanceBills', t, 'lunas', [a], {}), /metode/);
+  assert.throws(() => env.call('bulkFinanceBills', t, 'hapus', [a]), /tidak dikenal/);
+  const r = env.call('bulkFinanceBills', t, 'lunas', [a, b, c, 'NOPE'], { method: 'Tunai', date: d });
+  assert.equal(r.done.length, 2);
+  assert.equal(r.skipped, 2);
+  assert.equal(r.done.find(x => x.id === b).amount, 150000);
+  const bills = env.call('getBills', t, {});
+  assert.ok([a, b, c].every(id => bills.find(x => x.id === id).status === 'Lunas'));
+  const ar = env.call('bulkFinanceBills', t, 'arsip', [a, b]);
+  assert.equal(ar.done.length, 2);
+  assert.equal(env.call('getBills', t, { archived: true }).length, 2);
+  const pays = env.call('_finReadRaw_', 'Pembayaran').filter(p => p['ID Tagihan'] === b);
+  assert.ok(pays.length === 2 && pays.every(p => p['Diarsipkan Pada']), 'payments archived with the bill');
+});
+
+test('pengeluaran rutin: tercatat sekali per bulan pada tanggalnya, kejar paling banyak 3 bulan, arsip tidak memunculkan lagi', () => {
+  const env = seededEnv();
+  const t = on(env);
+  const due = env.context._finRecurDue_;
+  const rule = { active: true, start: '2026-01', day: 10 };
+  assert.deepEqual(plain(due(rule, '2026-03-09')), ['2026-01', '2026-02']);
+  assert.deepEqual(plain(due(rule, '2026-03-10')), ['2026-01', '2026-02', '2026-03']);
+  assert.deepEqual(plain(due(rule, '2026-12-10')), ['2026-10', '2026-11', '2026-12']);
+  assert.deepEqual(plain(due(Object.assign({}, rule, { start: '2027-01' }), '2026-12-31')), []);
+  assert.deepEqual(plain(due(Object.assign({}, rule, { active: false }), '2026-12-31')), []);
+  assert.throws(() => env.call('saveRecurringExpense', t, { amount: 1, category: 'Alat', method: 'Tunai', day: 31 }), /1 sampai 28/);
+  const d = today();
+  const r = env.call('saveRecurringExpense', t, { amount: 1500000, category: 'Sewa tempat', method: 'Transfer bank', day: 1, note: 'Sewa studio' });
+  assert.equal(r.made, 1, 'this month is recorded at once');
+  const rows = () => env.call('_finReadRaw_', 'Pengeluaran').filter(e => e['Rutin ID'] === r.id);
+  assert.equal(rows().length, 1);
+  assert.equal(rows()[0].Tanggal, d.slice(0, 7) + '-01');
+  assert.equal(env.call('runFinRecurJob_', d), 0, 'idempotent');
+  env.call('archiveFinanceItem', t, 'expense', rows()[0]['ID Keluar']);
+  assert.equal(env.call('runFinRecurJob_', d), 0, 'an archived month is not made again');
+  const list = env.call('getRecurringExpenses', t);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].category, 'Sewa tempat');
+  const m = new Date().getMonth() + 1, y = new Date().getFullYear();
+  assert.equal(env.call('getFinancePage', t, m, y, true).recurring.length, 1);
+  env.call('deleteRecurringExpense', t, r.id);
+  assert.equal(env.call('getRecurringExpenses', t).length, 0);
+  assert.equal(rows().length, 1, 'recorded rows stay');
+});
