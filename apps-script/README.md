@@ -503,6 +503,11 @@ Pengaturan → **Keuangan** (mati sampai Anda menyalakannya):
   - **Pilih banyak**: Tagihan → **Pilih**, centang beberapa tagihan, lalu **Lunasi** (satu metode untuk semua), **Tagih** (satu tombol WA per klien) atau **Arsip**.
   - **Pengeluaran rutin** (Pro 30 ke atas): di lembar Pengeluaran nyalakan **Ulangi tiap bulan**. Sewa, internet, iklan tercatat sendiri tiap bulan pada tanggalnya (1–28). Daftarnya ada di bawah Pengeluaran (**Rutin tiap bulan**); ketuk untuk ubah, hentikan, atau hapus. Sheet baru `PengeluaranRutin`.
   - Metode dan kategori kini menu pilih, bukan tombol kecil.
+- **Gelombang 3 (2026-12-14), klien bayar**:
+  - Begitu **Info bayar** (bank / rekening / QRIS) di Pengaturan → Keuangan terisi, klien melihat tagihannya di portal: baris **Tagihan** + tombol **Bayar** di kartu paket Hari ini dan di Paket saya.
+  - **Bayar** membuka lembar: jumlah, rekening (tombol salin), QRIS, lalu klien mengunggah foto bukti. Status klien jadi "menunggu cek".
+  - Coach mendapat pemberitahuan **Bukti bayar masuk**. Di Keuangan muncul **Perlu dicek** di bawah kartu gelap: lihat foto, pilih metode, **Terima** (pembayaran tercatat dengan foto bukti) atau **Tolak** (tulis alasan singkat, klien mendapat notifikasi). Bukti saja tidak pernah melunasi tagihan.
+  - Sheet baru `BuktiBayar`. Tanpa payment gateway, uang langsung ke rekening coach.
 
 ## Tampilan Klien baru (Fase Q)
 

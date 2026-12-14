@@ -34,7 +34,7 @@ var PLAN_FN = {
     'deleteRecurringExpense'],
   financeBasic: ['syncFinanceTransactions', 'getBills', 'getBillDetail', 'saveBillAdjust', 'savePayment', 'archiveFinanceItem',
     'restoreFinanceItem', 'getFinancePage', 'getMyBills', 'uploadPayQris', 'deletePayQris', 'getPayQris',
-    'saveManualBill', 'deleteBill', 'bulkFinanceBills'],
+    'saveManualBill', 'deleteBill', 'bulkFinanceBills', 'getMyPayInfo', 'submitMyPayProof', 'getPayClaimProof', 'decidePayClaim'],
   nutrition: ['getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'getClientFoodLog', 'logClientFood', 'deleteClientFood',
     'saveFoodFeedback', 'getMyNutrition', 'saveMyNutritionProfile', 'setMyMenuStyle', 'getMyShopping', 'swapMyMenuItem', 'swapMyMenuMeal',
     'logMyFood', 'deleteMyFood', 'getMyFoodLog', 'copyMyFoodYesterday'],

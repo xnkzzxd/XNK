@@ -239,3 +239,26 @@ test('coach: own client workout log, session workout and data version are readab
   assert.equal(r.ok, false);
   assert.match(r.error, /Klien tidak ditemukan/);
 });
+
+test('coach keuangan gelombang 3: bukti bayar klien coach lain tidak terlihat dan tidak bisa diputus', () => {
+  const { env, tokA, owner } = twoCoaches();
+  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+  const mm = Number(day.slice(5, 7)), yy = Number(day.slice(0, 4));
+  env.call('updateAppSettings', owner, { finance: { enabled: true } });
+  const all = env.call('_getMembersAll_');
+  const own = all.find(m => String(m.preferredCoachId) === 'C-1'), other = all.find(m => String(m.preferredCoachId) === 'C-2');
+  const ba = env.call('saveManualBill', owner, { memberId: own.id, title: 'A', amount: 5000, date: day }).id;
+  const bb = env.call('saveManualBill', owner, { memberId: other.id, title: 'B', amount: 5000, date: day }).id;
+  env.call('_finEnsure_');
+  const now = new Date().toISOString();
+  env.call('_finAppend_', 'BuktiBayar', { 'ID Bukti': 'BK-A', 'ID Tagihan': ba, 'Member ID': own.id, Jumlah: 5000, Status: 'menunggu', 'Coach ID': 'C-1', 'Dibuat Pada': now });
+  env.call('_finAppend_', 'BuktiBayar', { 'ID Bukti': 'BK-B', 'ID Tagihan': bb, 'Member ID': other.id, Jumlah: 5000, Status: 'menunggu', 'Coach ID': 'C-2', 'Dibuat Pada': now });
+  const page = post(env, 'getFinancePage', [tokA, mm, yy, true]);
+  assert.equal(page.ok, true, page.error);
+  assert.deepEqual(page.data.claims.map(c => c.id), ['BK-A']);
+  assert.equal(post(env, 'decidePayClaim', [tokA, 'BK-B', 'tolak', { reason: 'x' }]).ok, false);
+  assert.equal(post(env, 'getPayClaimProof', [tokA, 'BK-B']).ok, false);
+  const r = post(env, 'decidePayClaim', [tokA, 'BK-A', 'terima', { method: 'Tunai' }]);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(env.call('getFinancePage', owner, mm, yy, true).claims.map(c => c.id).join(), 'BK-B');
+});

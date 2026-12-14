@@ -735,16 +735,14 @@
       .catch(function (err) { if (!(window.isAuthError && window.isAuthError(err))) console.warn(err); });
   };
   // Kartu Tagihan (Fase H): server mengembalikan [] kecuali owner mengizinkan; tanpa tombol, hanya baca.
+  // Keuangan Gelombang 3: baris tagihan di dalam kartu paket hitam (window.kpBillInk, part 35) dengan tombol Bayar.
   function renderBillSlot() {
     const slot = $('pub-bill-slot');
     if (!slot) return;
-    const bills = (Array.isArray(window.myBills) ? window.myBills : []).filter(function (b) { return b.status !== 'Lunas'; }).slice(0, 3);
-    const rp = function (n) { return 'Rp ' + String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
-    setHTML(slot, bills.length ? '<div class="card-flat stack" id="pub-bill-card"><h4 class="li-title">Tagihan</h4>' + bills.map(function (b) {
-      return '<div class="row-between"><div style="min-width:0"><p class="li-title truncate">' + h(b.paket) + '</p><p class="li-sub">' + (b.lastPaid ? 'Terakhir bayar ' + h(b.lastPaid) : 'Belum ada pembayaran') + '</p></div>' +
-        '<div style="text-align:right"><b class="num">' + h(rp(b.remaining)) + '</b><p><span class="pill' + (b.status === 'DP' ? '' : ' dashed') + '">' + h(b.status) + '</span></p></div></div>';
-    }).join('') + '<p class="hint">Pembayaran dilakukan langsung ke coach.</p></div>' : '');
+    setHTML(slot, window.kpBillInk ? window.kpBillInk() : '');
+    paintIcons();
   }
+  window.renderBillSlotX = renderBillSlot;
   window.loadMyBills = function () {
     if (!_lsGet(MEMBER_TOKEN_KEY) || !window.publicLoggedMember) return Promise.resolve();
     return memberCall('getMyBills').then(function (list) { window.myBills = list || []; renderBillSlot(); })

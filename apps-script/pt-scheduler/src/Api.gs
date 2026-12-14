@@ -36,7 +36,7 @@ function _apiTable_() {
     hubPayProof: hubPayProof,
     hubPayDecide: hubPayDecide,
     getCoachReviews: getCoachReviews,
-    // admin: admin token (183)
+    // admin: admin token (185)
     checkAdminSession: checkAdminSession,
     changeAdminPin: changeAdminPin,
     getAdminBootstrap: getAdminBootstrap,
@@ -214,13 +214,15 @@ function _apiTable_() {
     uploadPayQris: uploadPayQris,
     deletePayQris: deletePayQris,
     getPayQris: getPayQris,
+    getPayClaimProof: getPayClaimProof,
+    decidePayClaim: decidePayClaim,
     saveManualBill: saveManualBill,
     deleteBill: deleteBill,
     bulkFinanceBills: bulkFinanceBills,
     getRecurringExpenses: getRecurringExpenses,
     saveRecurringExpense: saveRecurringExpense,
     deleteRecurringExpense: deleteRecurringExpense,
-    // member: member token (77)
+    // member: member token (79)
     getMemberProfile: getMemberProfile,
     getMemberSessions: getMemberSessions,
     getMyPushStatus: getMyPushStatus,
@@ -287,6 +289,8 @@ function _apiTable_() {
     leaveClassGroup: leaveClassGroup,
     getMyClassGroup: getMyClassGroup,
     getMyBills: getMyBills,
+    getMyPayInfo: getMyPayInfo,
+    submitMyPayProof: submitMyPayProof,
     markGuideSeen: markGuideSeen,
     saveMyProfileCard: saveMyProfileCard,
     markNotifSeen: markNotifSeen,
@@ -394,6 +398,8 @@ function _apiWrites_() {
     syncFinanceTransactions: 1,
     saveBillAdjust: 1,
     savePayment: 1,
+    decidePayClaim: 1,
+    submitMyPayProof: 1,
     saveExpense: 1,
     saveFinanceCategory: 1,
     deleteFinanceCategory: 1,

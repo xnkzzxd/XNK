@@ -123,4 +123,3 @@
   .fin-tools-btns { flex: 1 1 100%; }
   .fin-tools-btns .btn { flex: 1; }
 }
-</style>
