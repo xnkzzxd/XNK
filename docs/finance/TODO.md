@@ -102,7 +102,16 @@ Complaints: the page is slow to open, the bill detail is slow, Lunasi is slow, a
 | [x] | T-472 | **Recurring expenses** (Pro 30+): sheet `PengeluaranRutin`, Pengeluaran columns `Rutin ID` + `Bulan Rutin`; `_finRecurRun_` makes one row per rule and month on its day (1–28, catch up ≤ 3 months, an archived month is never made again), run daily by `runReminderTick` (05:00, `keuangan-rutin`) and once a day from `getFinancePage`; `get/save/deleteRecurringExpense`. UI: "Ulangi tiap bulan" in the expense sheet, list "Rutin tiap bulan" under Pengeluaran, edit sheet `#sheet-fin-rt`. | Keuangan.gs, Reminder.gs, part 14 | — | M | `tests/finance.test.js`. |
 | [x] | T-473 | **No chips** in finance sheets: method and category are selects (payment, Lunasi, expense, bulk). | Index.html, part 14 | — | S | browser check. |
 
-Waves 3–5 (client pays, invoice/receipt + push, Analisis + renewal money) follow in their own PRs.
+## H9: Keuangan upgrade, Wave 3 "client pays" (2026-12-14)
+
+| | ID | Task | Files | Depends | Size | Done when |
+| --- | --- | --- | --- | --- | --- | --- |
+| [x] | T-480 | **Portal shows bills + pay info**: bills go to the portal when `FIN_PORTAL_VISIBLE` **or** the coach's pay info is filled (`_finPortalOn_`); bill view adds `id`, `due`, `lateDays`, `canPay`, `claim`. Member `getMyPayInfo` (bank, number, name, QRIS as a data URL; only with an open bill). | Keuangan.gs | T-463 | S | `tests/finance.test.js`. |
+| [x] | T-481 | **Client sends proof**: sheet `BuktiBayar` (status `menunggu` → `diterima` / `ditolak`), member `submitMyPayProof` (own bill, amount ≤ rest, private Drive file, a new proof replaces the waiting one), coach alert type `bayar` (push group `bayar`). A proof alone never changes the bill. | Keuangan.gs, Notif.gs | T-480 | M | `tests/finance.test.js`. |
+| [x] | T-482 | **Coach checks**: `getFinancePage.claims`, admin `getPayClaimProof`, `decidePayClaim(token, id, 'terima' \| 'tolak', {method, date, amount, reason})`: Terima = Pembayaran row with the client's photo; Tolak = reason, photo trashed; client push group `tagihan`. Coaches see only their own (`_scopeFinRows_`). | Keuangan.gs, Lingkup.gs, Push.gs | T-481 | M | finance + coach-scope tests. |
+| [x] | T-483 | **UI**: portal bill line + **Bayar** in the black package card (Hari ini) and Paket saya rows, sheet `#sheet-kp` (prefix `kp-`, same look as `#sheet-pp`); panel **Perlu dicek** under the dark card + a row in the bill panel, sheet `#sheet-fin-cek` (Terima / Tolak). No Dashboard card (owner's rule). | parts app 35 + theme 26, Index.html | T-482 | M | Screenshots phone + desktop, light + dark. |
+
+Waves 4–5 (invoice/receipt + push, Analisis + renewal money) follow in their own PRs.
 
 ## After H
 

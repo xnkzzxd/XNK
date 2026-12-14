@@ -333,6 +333,12 @@
       <div class="sheet-body" id="pp-body" style="padding-top:16px"></div>
       <div class="sheet-foot" id="pp-foot"></div>
     </div>
+    <div class="sheet sm hide" id="sheet-kp" role="dialog" aria-modal="true" aria-labelledby="kp-title">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="kp-title">Bayar</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <div class="sheet-body" id="kp-body" style="padding-top:16px"></div>
+      <div class="sheet-foot" id="kp-foot"></div>
+    </div>
     <div class="sheet hide" id="sheet-ukur" role="dialog" aria-modal="true" aria-labelledby="uk-title">
       <div class="sheet-handle"></div>
       <div class="sheet-head"><h2 class="sheet-title" id="uk-title">Cara mengukur</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
@@ -409,6 +415,13 @@
         <button type="button" class="btn btn-danger btn-block hide" id="fin-pay-archive" onclick="window.finPayArchive()">Arsipkan pembayaran</button>
       </form>
       <div class="sheet-foot"><button type="submit" form="form-fin-pay" class="btn btn-primary btn-lg btn-block" id="fin-pay-save">Simpan</button></div>
+    </div>
+
+    <div class="sheet hide" id="sheet-fin-cek" role="dialog" aria-modal="true" aria-labelledby="sheet-fin-cek-t">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="sheet-fin-cek-t">Cek bukti bayar</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <form class="sheet-body form-grid" id="form-fin-cek" onsubmit="window.finCekGo(event)" novalidate style="padding-top:16px"><div id="fin-cek-body" class="stack"></div><p class="hint err-msg" id="fin-cek-err" role="alert" style="display:block"></p></form>
+      <div class="sheet-foot btn-row" id="fin-cek-foot"></div>
     </div>
 
     <div class="sheet hide" id="sheet-fin-lunas" role="dialog" aria-modal="true" aria-labelledby="sheet-fin-lunas-t">

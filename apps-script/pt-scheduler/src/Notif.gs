@@ -8,7 +8,7 @@
 // bila coach menyalakannya (lihat _pushEffOff_), jadi perangkat lama tidak tiba-tiba menerima jenis baru yang ramai.
 var NOTIF_ADMIN_GROUPS = [
   ['sesi', true], ['booking', true], ['batal', true], ['klien', true], ['perpanjangan', true], ['cuti', true],
-  ['ulasan', true], ['kesehatan', true], ['data', true], ['keamanan', true], ['pengingat', true], ['aktivitas', false]
+  ['ulasan', true], ['bayar', true], ['kesehatan', true], ['data', true], ['keamanan', true], ['pengingat', true], ['aktivitas', false]
 ];
 
 // Jenis → grup. push:false = grup itu sudah punya push sendiri (_pushEvent_ / _rvPush_), jadi tidak dikirim dua kali.
@@ -25,6 +25,7 @@ var NOTIF_TYPES = {
   'cuti':         { g: 'cuti', push: false },
   'perpanjangan': { g: 'perpanjangan', push: false },
   'ulasan':       { g: 'ulasan', push: false },
+  'bayar':        { g: 'bayar' },   // Keuangan Gelombang 3: klien mengirim bukti bayar
   'ringkasan':    { g: 'aktivitas', push: false }   // daftar harian / laporan: tetap lewat email, terlalu panjang untuk push
 };
 

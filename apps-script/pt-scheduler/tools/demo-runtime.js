@@ -405,6 +405,27 @@
       seed('saveRecurringExpense', token, { amount: 450000, category: 'Lainnya', method: 'Transfer bank', day: 1, note: 'Internet' });
       seed('saveRecurringExpense', token, { amount: 1500000, category: 'Sewa tempat', method: 'Transfer bank', day: 28, note: 'Sewa studio' });
     }
+    // Gelombang 3: QRIS contoh, tagihan terbuka untuk Sari (portal: tombol Bayar), Bima sudah mengirim bukti (panel: Perlu dicek).
+    var demoImg = function (kind) {
+      try {
+        var c = document.createElement('canvas'), g = c.getContext('2d');
+        if (kind === 'qr') {
+          c.width = c.height = 290; g.fillStyle = '#fff'; g.fillRect(0, 0, 290, 290); g.fillStyle = '#111';
+          var r = 7; for (var y = 0; y < 37; y++) for (var x = 0; x < 37; x++) { r = (r * 1103515245 + 12345) & 0x7fffffff; if ((r >> 8) & 1) g.fillRect(10 + x * 7.3, 10 + y * 7.3, 7.3, 7.3); }
+          [[10, 10], [207, 10], [10, 207]].forEach(function (p) { g.fillStyle = '#111'; g.fillRect(p[0], p[1], 73, 73); g.fillStyle = '#fff'; g.fillRect(p[0] + 10, p[1] + 10, 53, 53); g.fillStyle = '#111'; g.fillRect(p[0] + 20, p[1] + 20, 33, 33); });
+        } else {
+          c.width = 360; c.height = 520; g.fillStyle = '#f4f6f8'; g.fillRect(0, 0, 360, 520); g.fillStyle = '#fff'; g.fillRect(20, 20, 320, 480);
+          g.fillStyle = '#1a7f37'; g.beginPath(); g.arc(180, 90, 30, 0, 7); g.fill(); g.fillStyle = '#111'; g.textAlign = 'center';
+          g.font = 'bold 20px sans-serif'; g.fillText('Transfer Berhasil', 180, 160); g.font = 'bold 30px sans-serif'; g.fillText('Rp 850.000', 180, 210);
+          g.font = '15px sans-serif'; g.fillStyle = '#555';
+          ['Ke  BCA 1234567890', 'a.n. Coach Demo', 'Dari  Bima Pratama', 'Berita  Paket 12 sesi'].forEach(function (t, i) { g.fillText(t, 180, 270 + i * 34); });
+        }
+        return c.toDataURL(kind === 'qr' ? 'image/png' : 'image/jpeg', 0.85).split(',')[1];
+      } catch (e) { return 'AAAA'; }
+    };
+    seed('uploadPayQris', token, demoImg('qr'), 'image/png');
+    bill('TG-S1', clients[0], 'P2', 1650000, -2, 1);     // Sari: jatuh tempo besok
+    seed('submitMyPayProof', call('memberLoginByKey', clients[1][7]).token, 'TG-D2', 850000, demoImg('bukti'), 'image/jpeg');
     seed('_bustFin_');
     localStorage.setItem('xnk_fin_on', '1');
   }

@@ -164,6 +164,10 @@
       "v": "ok",
       "note": "Engine: the test row is queued and the engine sends it right after the answer (T-3122); _pushKick_ (GitHub dispatch) is only for Apps Script coaches."
     },
+    "decidePayClaim": {
+      "v": "ok",
+      "note": "As endMyHold: `_pushKick_` (client push after Terima / Tolak) is a no-op on the engine."
+    },
     "runReminderTick": {
       "v": "ok",
       "note": "Fase AL Wave 3: the saved reminder list pushes the coach (`_notifLogDigest_` → `_pushEvent_`); `_pushKick_` is a no-op on the engine, which sends push itself."

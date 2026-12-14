@@ -1,0 +1,248 @@
+  // ── Keuangan Gelombang 3: klien bayar dari portal ────────────────────────────────────────────────────────────────
+  // Server: Keuangan.gs (getMyBills / getMyPayInfo / submitMyPayProof). Tagihan terbuka tampil di kartu paket Hari ini dan
+  // di Paket saya; Bayar membuka #sheet-kp (prefix kp-): jumlah, rekening + QRIS coach, foto bukti. Bukti saja tidak
+  // melunasi: coach mengetuk Terima di Keuangan. Info bayar (QRIS = data URL) hanya di memori, tidak pernah di perangkat.
+  // Tampilan sama dengan lembar bayar paket coach (#sheet-pp, kelas pp-*), yang sudah disetujui pemilik.
+  const kp = { id: '', b64: '', busy: false, info: null, infoAt: 0, loading: null, sent: false };
+  const kpRp = function (n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); };
+  const kpDay = function (d) { try { return new Date(String(d).length > 10 ? d : d + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }); } catch (e) { return String(d || ''); } };
+  function kpOpenBills() {
+    // Paling mendesak dulu: bukti ditolak, telat, jatuh tempo terdekat.
+    return (Array.isArray(window.myBills) ? window.myBills : []).filter(function (b) { return b.remaining > 0; }).sort(function (a, b) {
+      const r = function (x) { return x.claim && x.claim.status === 'ditolak' ? 0 : x.claim ? 2 : 1; };
+      return r(a) - r(b) || (b.lateDays || 0) - (a.lateDays || 0) || (String(a.due) < String(b.due) ? -1 : 1);
+    });
+  }
+  function kpBill(id) { return (window.myBills || []).filter(function (b) { return b.id === id; })[0] || null; }
+  // Satu baris status untuk satu tagihan: { t: teks, bad: merah?, act: label tombol atau '' }.
+  function kpState(b) {
+    const c = b.claim;
+    if (c && c.status === 'menunggu') return { t: 'Bukti terkirim · menunggu cek', bad: false, act: '' };
+    if (c && c.status === 'ditolak') return { t: 'Bukti ditolak' + (c.reason ? ': ' + c.reason : ''), bad: true, act: b.canPay ? 'Kirim lagi' : '' };
+    const t = b.lateDays > 0 ? 'Telat ' + b.lateDays + ' hari' : b.due ? 'Jatuh tempo ' + kpDay(b.due) : (b.status === 'DP' ? 'Sudah DP' : 'Belum bayar');
+    return { t: b.canPay ? t : t + ' · bayar langsung ke coach', bad: b.lateDays > 0, act: b.canPay ? 'Bayar' : '' };
+  }
+  // Hari ini: satu baris di dalam kartu paket hitam (bukan kartu di dalam kartu).
+  window.kpBillInk = function () {
+    const open = kpOpenBills();
+    if (!open.length) return '';
+    const b = open[0], st = kpState(b), sum = open.reduce(function (s, x) { return s + x.remaining; }, 0);
+    return '<div class="kp-ink" id="pub-bill-card"><div class="kp-ink-t"><span class="ih-eyebrow">Tagihan' + (open.length > 1 ? ' · ' + open.length : '') + '</span>' +
+      '<b class="num">' + h(kpRp(sum)) + '</b><span class="kp-ink-s' + (st.bad ? ' is-bad' : '') + '">' + h(st.t) + '</span></div>' +
+      (st.act ? '<button type="button" class="btn btn-on-ink" id="pub-bill-pay" data-bill="' + h(b.id) + '" onclick="window.kpOpen(this.getAttribute(\'data-bill\'))">' + icon('wallet') + h(st.act) + '</button>' : '') + '</div>';
+  };
+  // Paket saya: semua tagihan (lunas juga), tombol Bayar di baris yang terbuka.
+  window.kpBillRows = function (bills) {
+    return bills.map(function (b) {
+      if (b.status === 'Lunas' || !(b.remaining > 0)) {
+        return '<div class="kp-row"><div class="kp-row-t"><p class="li-title truncate">' + h(b.paket || 'Tagihan') + '</p><p class="li-sub">' + (b.lastPaid ? 'Lunas ' + h(kpDay(b.lastPaid)) : 'Lunas') + '</p></div><b class="num kp-row-v">Lunas</b></div>';
+      }
+      const st = kpState(b);
+      return '<div class="kp-row"><div class="kp-row-t"><p class="li-title truncate">' + h(b.paket || 'Tagihan') + '</p><p class="li-sub' + (st.bad ? ' kp-bad' : '') + '">' + h(st.t) + '</p></div>' +
+        '<b class="num kp-row-v">' + h(kpRp(b.remaining)) + '</b>' +
+        (st.act ? '<button type="button" class="btn btn-secondary btn-sm" data-bill="' + h(b.id) + '" onclick="window.kpOpen(this.getAttribute(\'data-bill\'))">' + h(st.act) + '</button>' : '') + '</div>';
+    }).join('');
+  };
+  // Dari daftar tugas / pemberitahuan "Tagihan belum lunas": langsung ke lembar bayar bila bisa.
+  window.kpGo = function () {
+    const b = kpOpenBills().filter(function (x) { return x.canPay; })[0];
+    if (b) window.kpOpen(b.id); else window.navigate('public-pack');
+  };
+  function kpLoadInfo(force) {
+    if (kp.info && !force && Date.now() - kp.infoAt < 600000) return Promise.resolve(kp.info);
+    if (kp.loading) return kp.loading;
+    kp.loading = memberCall('getMyPayInfo').then(function (r) { kp.loading = null; kp.info = r || { ready: false }; kp.infoAt = Date.now(); return kp.info; },
+      function (e) { kp.loading = null; throw e; });
+    return kp.loading;
+  }
+  window.kpOpen = function (id) {
+    const b = kpBill(id);
+    if (!b) { window.navigate('public-pack'); return; }
+    kp.id = id; kp.b64 = ''; kp.busy = false; kp.sent = false; kp.err = '';
+    kpDraw();
+    openSheet('sheet-kp');
+    kpLoadInfo().then(kpDraw, function (err) { kp.err = waitErr(err); kpDraw(); });
+  };
+  window.kpPick = function (id) { kp.id = id; kp.b64 = ''; kpDraw(); };
+  function kpDraw() {
+    const body = $('kp-body'), foot = $('kp-foot'), b = kpBill(kp.id);
+    if (!body || !foot) return;
+    if (!b) { setHTML(body, '<div class="pp-wait">' + icon('check') + '<b>Lunas</b></div>'); setHTML(foot, '<button type="button" class="btn btn-secondary btn-block" onclick="window.closeModal()">Tutup</button>'); paintIcons(); return; }
+    const c = b.claim, kv = function (k, v, copy) {
+      return '<div class="pp-kv"><span>' + h(k) + '</span><b>' + h(v) + '</b>' +
+        (copy ? '<button type="button" class="icon-btn plain" aria-label="Salin ' + h(k) + '" data-v="' + h(copy) + '" onclick="window.kpCopy(this.getAttribute(\'data-v\'))">' + icon('copy') + '</button>' : '') + '</div>';
+    };
+    $('kp-title').textContent = kp.sent || (c && c.status === 'menunggu') ? 'Bukti terkirim' : 'Bayar';
+    const total = '<div class="pp-total"><span>' + h(b.paket || 'Tagihan') + '</span><b>' + h(kpRp(b.remaining)) + '</b></div>';
+    if (kp.sent || (c && c.status === 'menunggu')) {
+      setHTML(body, total + '<div class="pp-wait">' + icon('clock') + '<b>Menunggu cek coach</b><span>Tagihan berubah setelah coach menerima bukti.</span></div>' +
+        (c ? '<div class="card-flat pp-acc">' + kv('Jumlah', kpRp(c.amount)) + kv('Dikirim', kpDay(c.at)) + '</div>' : ''));
+      setHTML(foot, '<div class="pp-foot2"><button type="button" class="btn btn-secondary" onclick="window.closeModal()">Tutup</button>' +
+        '<button type="button" class="btn btn-primary" id="kp-redo" onclick="window.kpRedo()">Kirim ulang</button></div>');
+      paintIcons();
+      return;
+    }
+    const open = kpOpenBills().filter(function (x) { return x.canPay; });
+    const pick = open.length > 1 ? '<div class="field"><label class="label" for="kp-bill">Tagihan</label><select class="select" id="kp-bill" onchange="window.kpPick(this.value)">' +
+      open.map(function (x) { return '<option value="' + h(x.id) + '"' + (x.id === b.id ? ' selected' : '') + '>' + h((x.paket || 'Tagihan') + ' · ' + kpRp(x.remaining)) + '</option>'; }).join('') + '</select></div>' : '';
+    const info = kp.info;
+    let to;
+    if (kp.err && !info) to = '<p class="pp-note">' + icon('wifi-off') + '<span>' + h(kp.err) + '</span></p>';
+    else if (!info) to = '<p class="group-label">Transfer ke</p><div class="skel" style="height:132px;border-radius:14px"></div>';
+    else if (!info.ready) to = '<p class="pp-note">' + icon('info') + '<span>Info rekening belum ada. Tanya coach lewat WhatsApp.</span></p>';
+    else to = '<p class="group-label">Transfer ke</p><div class="card-flat pp-acc">' +
+      (info.bank ? kv('Bank', info.bank) : '') + (info.number ? kv('No. rekening', info.number, String(info.number).replace(/[^\d]/g, '')) : '') + (info.name ? kv('Atas nama', info.name) : '') +
+      (info.qris ? '<div class="pp-qris"><img src="' + h(info.qris) + '" alt="QRIS coach"><span>Atau pindai QRIS</span></div>' : '') + '</div>';
+    const proof = kp.b64
+      ? '<div class="pp-proof"><img src="data:image/jpeg;base64,' + kp.b64 + '" alt="Bukti bayar"><button type="button" class="btn btn-secondary" onclick="window.kpPickFile()">' + icon('image') + 'Ganti foto</button></div>'
+      : '<button type="button" class="pp-upload" id="kp-upload" onclick="window.kpPickFile()">' + icon('upload') + '<span><b>Unggah foto bukti</b><span>Tangkapan layar transfer</span></span></button>';
+    const amt = $('kp-amount') ? $('kp-amount').value : String(b.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    setHTML(body, (c && c.status === 'ditolak' ? '<p class="pp-note bad">' + icon('circle-alert') + '<span>Bukti ditolak' + (c.reason ? ': ' + h(c.reason) : '') + '</span></p>' : '') +
+      pick + total + to +
+      '<div class="field"><label class="label" for="kp-amount">Jumlah dibayar</label><input class="input num" id="kp-amount" type="text" inputmode="numeric" autocomplete="off" value="' + h(amt) + '" oninput="window.kpAmt(this)"></div>' +
+      '<p class="group-label">Bukti bayar</p>' + proof + '<input type="file" id="kp-file" accept="image/*" class="hide" onchange="window.kpFile(this)">');
+    setHTML(foot, '<button type="button" class="btn btn-primary btn-block" id="kp-send"' + (kp.b64 && !kp.busy && info && info.ready ? '' : ' disabled') + ' onclick="window.kpSend()">' + (kp.busy ? 'Mengirim…' : 'Kirim bukti') + '</button>');
+    paintIcons();
+  }
+  window.kpAmt = function (el) { const n = parseInt(String(el.value).replace(/[^\d]/g, ''), 10); el.value = n ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; };
+  window.kpRedo = function () { const b = kpBill(kp.id); if (b) delete b.claim; kp.sent = false; kp.b64 = ''; kpDraw(); };
+  window.kpCopy = function (v) {
+    try { navigator.clipboard.writeText(v).then(function () { window.showToast('Disalin'); }, function () { window.showToast(v); }); } catch (e) { window.showToast(v); }
+  };
+  window.kpPickFile = function () { const i = $('kp-file'); if (i) { i.value = ''; i.click(); } };
+  window.kpFile = function (input) {
+    const f = input && input.files && input.files[0];
+    if (!f) return;
+    if (!/^image\//.test(f.type)) { window.showToast('Pilih file gambar.'); return; }
+    const url = URL.createObjectURL(f), img = new Image();
+    img.onload = function () {
+      const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * scale)); c.height = Math.max(1, Math.round(img.height * scale));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      kp.b64 = c.toDataURL('image/jpeg', 0.82).split(',')[1];
+      kpDraw();
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); window.showToast('Foto tidak bisa dibaca. Coba foto lain.'); };
+    img.src = url;
+  };
+  function kpBillsSet(list) {
+    window.myBills = list || [];
+    if (window.patchPortalMore) window.patchPortalMore('bills', window.myBills);
+    try { if (window.renderBillSlotX) window.renderBillSlotX(); } catch (e) {}
+    if (window.currentView === 'public-pack' && window.renderPublicPack) window.renderPublicPack();
+  }
+  window.kpSend = function () {
+    const b = kpBill(kp.id);
+    if (!b || !kp.b64 || kp.busy) return;
+    const amount = parseInt(String(($('kp-amount') || {}).value || '').replace(/[^\d]/g, ''), 10) || 0;
+    if (amount <= 0) { window.showToast('Isi jumlah dibayar.'); return; }
+    if (amount > b.remaining) { window.showToast('Jumlah melebihi sisa tagihan.'); return; }
+    kp.busy = true; kpDraw();
+    // Unggahan menunggu jawaban dengan sengaja (aturan Agent.md); gangguan sementara = kalimat tenang lewat waitErr.
+    memberCall('submitMyPayProof', b.id, amount, kp.b64, 'image/jpeg').then(function (res) {
+      kp.busy = false; kp.b64 = ''; kp.sent = true;
+      kpBillsSet(res && res.bills);
+      kpDraw();
+      window.showToast('Bukti terkirim');
+    }, function (err) { kp.busy = false; kpDraw(); window.showToast(waitErr(err, 'Gagal: ')); });
+  };
+
+  // ── Panel: bukti bayar klien yang menunggu dicek (Keuangan, di bawah kartu gelap) ────────────────────────────────
+  // Data dari getFinancePage.claims (fin.data.claims, sudah sesuai lingkup coach). Terima = pembayaran baru dengan foto
+  // bukti klien (decidePayClaim, antrean simpan); Tolak = alasan singkat, klien mendapat push. Foto hanya di memori.
+  const cek = { id: '', mode: 'ok', img: {} };
+  function cekList() { return (fin.data && fin.data.claims) || []; }
+  function cekById(id) { return cekList().filter(function (c) { return c.id === id; })[0] || null; }
+  window.finCekHtml = function () {
+    const list = cekList();
+    if (!list.length) return '';
+    return '<div class="fin-sec fin-cek" id="fin-cek"><p class="group-label fin-group"><span>Perlu dicek · ' + list.length + '</span></p><div class="list fin-rows">' + list.map(function (c) {
+      return '<div class="list-item fin-cek-row" role="button" tabindex="0" data-key="cek:' + h(c.id) + '" data-id="' + h(c.id) + '" onclick="window.finCekOpen(this.getAttribute(\'data-id\'))">' +
+        '<div style="min-width:0"><p class="li-title truncate">' + h(c.name || 'Klien') + '</p><p class="li-sub truncate">' + h(['Bukti bayar', c.packageName, finDay(String(c.at).slice(0, 10))].filter(Boolean).join(' · ')) + '</p></div>' +
+        '<span class="li-trail"><b class="num">' + h(finRp(c.amount)) + '</b><span class="btn btn-primary btn-sm fin-cek-btn">Cek</span></span></div>';
+    }).join('') + '</div></div>';
+  };
+  // Panel tagihan: satu baris bila tagihan ini punya bukti yang menunggu.
+  window.finCekBillHtml = function (billId) {
+    const c = cekList().filter(function (x) { return x.billId === billId; })[0];
+    if (!c) return '';
+    return '<button type="button" class="fin-cek-note" data-id="' + h(c.id) + '" onclick="window.finCekOpen(this.getAttribute(\'data-id\'))">' + icon('receipt') +
+      '<span class="grow"><b>Bukti bayar masuk</b><span class="li-sub">' + h(finRp(c.amount)) + ' · ' + h(finDay(String(c.at).slice(0, 10))) + '</span></span><span class="todo-act">Cek</span></button>';
+  };
+  window.finCekOpen = function (id) {
+    const c = cekById(id);
+    if (!c) return;
+    cek.id = id; cek.mode = 'ok';
+    cekDraw();
+    openSheet('sheet-fin-cek');
+    if (cek.img[id]) return;
+    adminCall('getPayClaimProof', id).then(function (r) { cek.img[id] = r && r.dataUrl || ''; if (cek.id === id) cekImg(); }).catch(function (err) {
+      cek.img[id] = ''; const box = $('fin-cek-img'); if (box && cek.id === id) box.innerHTML = '<p class="li-sub">' + h(waitErr(err)) + '</p>';
+    });
+  };
+  function cekImg() {
+    const box = $('fin-cek-img'), u = cek.img[cek.id];
+    if (box && u) box.innerHTML = '<a href="' + h(u) + '" target="_blank" rel="noopener" aria-label="Buka foto bukti"><img src="' + h(u) + '" alt="Foto bukti bayar"></a>';
+  }
+  function cekDraw() {
+    const c = cekById(cek.id), body = $('fin-cek-body'), foot = $('fin-cek-foot');
+    if (!c || !body || !foot) return;
+    const b = finBillById(c.billId);
+    const methods = fin.methods || [];
+    const def = methods.filter(function (m) { return /transfer/i.test(m); })[0] || methods[0] || '';
+    const keepM = $('fin-cek-method') ? $('fin-cek-method').value : def;
+    $('fin-cek-err').textContent = '';
+    body.innerHTML = '<div class="fin-cek-who"><div style="min-width:0"><p class="li-title truncate">' + h(c.name || 'Klien') + '</p><p class="li-sub truncate">' +
+        h([c.packageName, b ? 'sisa ' + finRp(b.remaining) : ''].filter(Boolean).join(' · ')) + '</p></div><b class="num">' + h(finRp(c.amount)) + '</b></div>' +
+      '<div class="fin-cek-img" id="fin-cek-img"><span class="skeleton"></span></div>' +
+      (cek.mode === 'tolak'
+        ? '<div class="field"><label class="label" for="fin-cek-reason">Alasan</label><input class="input" type="text" id="fin-cek-reason" maxlength="120" autocomplete="off" placeholder="Nominal tidak terbaca" enterkeyhint="send"></div>'
+        : '<div class="field"><label class="label" for="fin-cek-method">Dibayar lewat</label><select class="select" id="fin-cek-method">' + finOpts(methods, keepM) + '</select></div>');
+    foot.innerHTML = cek.mode === 'tolak'
+      ? '<button type="button" class="btn btn-outline btn-lg" onclick="window.finCekMode(\'ok\')">Batal</button><button type="submit" form="form-fin-cek" class="btn btn-danger btn-lg" id="fin-cek-no">Tolak bukti</button>'
+      : '<button type="button" class="btn btn-outline btn-lg" id="fin-cek-tolak" onclick="window.finCekMode(\'tolak\')">Tolak</button><button type="submit" form="form-fin-cek" class="btn btn-primary btn-lg" id="fin-cek-ok">' + icon('check') + 'Terima</button>';
+    cekImg();
+    paintIcons();
+    if (cek.mode === 'tolak') setTimeout(function () { const r = $('fin-cek-reason'); if (r) r.focus(); }, 60);
+  }
+  window.finCekMode = function (m) { cek.mode = m; cekDraw(); };
+  // Hapus bukti dari daftar di layar; mengembalikan undo.
+  function cekDrop(id) {
+    const d = fin.data, before = d.claims.slice();
+    d.claims = d.claims.filter(function (x) { return x.id !== id; });
+    finCacheSave(); finPaint();
+    return function () { d.claims = before; finCacheSave(); finPaint(); };
+  }
+  window.finCekGo = function (e) {
+    if (e) e.preventDefault();
+    const c = cekById(cek.id);
+    if (!c || !fin.data) return;
+    if (cek.mode === 'tolak') {
+      const reason = ($('fin-cek-reason').value || '').trim();
+      if (!reason) { $('fin-cek-err').textContent = 'Tulis alasan singkat.'; return; }
+      const undo = cekDrop(c.id);
+      optimistic({ q: { mode: 'admin', fn: 'decidePayClaim', args: [c.id, 'tolak', { reason: reason }] }, sheet: true, errEl: 'fin-cek-err', ok: 'Bukti ditolak', label: 'Tolak bukti bayar', undo: undo });
+      return;
+    }
+    const method = finPicked('fin-cek-method');
+    if (!method) { $('fin-cek-err').textContent = 'Pilih metode pembayaran dulu.'; return; }
+    const b = finBillById(c.billId);
+    if (b && c.amount > b.remaining) { $('fin-cek-err').textContent = 'Jumlah melebihi sisa tagihan ' + finRp(b.remaining) + '. Catat lewat Bayar.'; return; }
+    const tmp = window.tmpId();
+    const undoC = cekDrop(c.id);
+    const undoP = finPayLocal({ billId: c.billId, amount: c.amount, date: finToday(), method: method, note: 'Bukti dari klien' }, tmp);
+    fin.data.payments.forEach(function (p) { if (p.id === tmp) p.hasProof = true; });
+    optimistic({ q: { mode: 'admin', fn: 'decidePayClaim', args: [c.id, 'terima', { method: method, date: finToday() }] }, sheet: true, errEl: 'fin-cek-err',
+      ok: 'Diterima · ' + finRp(c.amount), label: 'Terima bukti bayar', undo: function () { if (undoP) undoP(); undoC(); },
+      then: function (r) {
+        if (fin.data && r && r.payment) {
+          finServerId(fin.data.payments, tmp, r.payment.id);
+          const bb = r.bill && finBillById(r.bill.id);
+          if (bb) Object.assign(bb, { paid: r.bill.paid, remaining: r.bill.remaining, status: r.bill.status, lastPaid: r.bill.lastPaid });
+          finCacheSave(); finPaint();
+        }
+        finReloadSoon();
+      } });
+  };

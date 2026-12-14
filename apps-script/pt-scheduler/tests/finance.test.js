@@ -144,7 +144,7 @@ test('portal: getMyBills is empty unless the owner allows it, and reads the memb
   env.call('updateAppSettings', t, { finance: { portalVisible: true } });
   const mine = env.call('getMyBills', tok);
   assert.equal(mine.length, 1);
-  assert.deepEqual(Object.keys(mine[0]).sort(), ['lastPaid', 'paid', 'paket', 'remaining', 'status', 'tanggal', 'total']);
+  assert.deepEqual(Object.keys(mine[0]).sort(), ['canPay', 'due', 'id', 'lastPaid', 'lateDays', 'paid', 'paket', 'remaining', 'status', 'tanggal', 'total']);
   assert.deepEqual(plain(env.call('getMyBills', env.memberToken(KEY_A), bill.memberId)), []);   // another ID in the arguments is ignored
 });
 
@@ -430,4 +430,77 @@ test('pengeluaran rutin: tercatat sekali per bulan pada tanggalnya, kejar paling
   env.call('deleteRecurringExpense', t, r.id);
   assert.equal(env.call('getRecurringExpenses', t).length, 0);
   assert.equal(rows().length, 1, 'recorded rows stay');
+});
+
+// ── Keuangan Gelombang 3 (2026-12-14): klien bayar dari portal ──
+test('klien bayar: info bayar membuka portal; bukti menunggu, Terima = pembayaran (bukti ikut), Tolak = alasan + push; milik sendiri saja', () => {
+  const env = seededEnv();
+  const t = on(env);
+  Object.assign(env.props, { PUSH_VAPID_PUBLIC: 'P'.repeat(87), PUSH_VAPID_PRIVATE: 'K'.repeat(43), PUSH_RELAY_SECRET: 's'.repeat(32) });
+  addClient(env, t, '081300000009');
+  const bill = env.call('getBills', t, {})[0];
+  const memberKey = env.sheet('MemberData').rows.find(r => r[0] === bill.memberId)[13];
+  const tok = env.memberToken(memberKey);
+  const img = Buffer.from('bukti').toString('base64');
+  // Tanpa info bayar dan tanpa izin pemilik: portal tidak melihat apa-apa, kirim bukti ditolak.
+  assert.deepEqual(plain(env.call('getMyBills', tok)), []);
+  assert.equal(env.call('getMyPayInfo', tok).ready, false);
+  assert.throws(() => env.call('submitMyPayProof', tok, bill.id, 1000, img, 'image/jpeg'), /belum aktif/);
+  // Info bayar terisi = portal menyala sendiri (Gelombang 3).
+  env.call('updateAppSettings', t, { finance: { payBank: 'BCA', payNumber: '1234567890', payName: 'Coach Demo' } });
+  env.call('uploadPayQris', t, Buffer.from('qr').toString('base64'), 'image/png');
+  const mine = env.call('getMyBills', tok);
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].id, bill.id);
+  assert.equal(mine[0].canPay, true);
+  const info = env.call('getMyPayInfo', tok);
+  assert.equal(info.ready, true);
+  assert.equal(info.bank, 'BCA');
+  assert.match(info.qris, /^data:/);
+  // Validasi: foto, jumlah, tagihan orang lain.
+  assert.throws(() => env.call('submitMyPayProof', tok, bill.id, 1000, 'AAAA', 'text/plain'), /JPG/);
+  assert.throws(() => env.call('submitMyPayProof', tok, bill.id, bill.remaining + 1, img, 'image/jpeg'), /melebihi/);
+  assert.throws(() => env.call('submitMyPayProof', env.memberToken(KEY_A), bill.id, 1000, img, 'image/jpeg'), /tidak ditemukan/);
+  // Kirim bukti: menunggu, tagihan belum berubah, coach melihatnya di getFinancePage.
+  const r = env.call('submitMyPayProof', tok, bill.id, 100000, img, 'image/jpeg');
+  assert.equal(r.status, 'success');
+  assert.equal(r.bills[0].claim.status, 'menunggu');
+  assert.equal(r.bills[0].remaining, bill.remaining, 'bukti saja tidak pernah melunasi');
+  const file1 = env.files[env.files.length - 1];
+  assert.equal(file1.sharing, null, 'foto bukti privat');
+  let page = env.call('getFinancePage', t, 1, 2026, true);
+  assert.equal(page.claims.length, 1);
+  assert.equal(page.claims[0].amount, 100000);
+  assert.equal(page.claims[0].name, 'Budi');
+  assert.match(env.call('getPayClaimProof', t, page.claims[0].id).dataUrl, /^data:/);
+  // Kirim lagi untuk tagihan yang sama = mengganti bukti yang menunggu (satu baris, file lama dibuang).
+  const again = () => { delete env.cache['throttle_bukti-bayar-' + bill.memberId]; return env.call('submitMyPayProof', tok, bill.id, 150000, img, 'image/jpeg'); };
+  again();
+  assert.equal(env.sheet('BuktiBayar').rows.length, 2);
+  assert.equal(file1.trashed, true);
+  page = env.call('getFinancePage', t, 1, 2026, true);
+  const claim = page.claims[0];
+  // Tolak: alasan wajib; foto dibuang; klien melihat alasannya; push grup tagihan.
+  env.call('saveMyPush', tok, { endpoint: 'https://fcm.googleapis.com/fcm/send/z', keys: { p256dh: 'B' + 'A'.repeat(86), auth: 'A'.repeat(22) } });
+  assert.throws(() => env.call('decidePayClaim', t, claim.id, 'tolak', { reason: '' }), /alasan/);
+  const rej = env.call('decidePayClaim', t, claim.id, 'tolak', { reason: 'Nominal tidak terbaca' });
+  assert.equal(rej.claim.status, 'ditolak');
+  const b2 = env.call('getMyBills', tok)[0];
+  assert.equal(b2.claim.status, 'ditolak');
+  assert.equal(b2.claim.reason, 'Nominal tidak terbaca');
+  const out = env.sheet('PushOutbox').rows.slice(1);
+  assert.ok(out.some(x => x[4] === 'tagihan' && /belum diterima/.test(x[5])), 'push ke klien');
+  assert.equal(env.call('getFinancePage', t, 1, 2026, true).claims.length, 0);
+  // Kirim baru, lalu Terima: pembayaran tercatat dengan foto bukti, tagihan DP, klien tidak lagi melihat bukti.
+  again();
+  const c2 = env.call('getFinancePage', t, 1, 2026, true).claims[0];
+  assert.throws(() => env.call('decidePayClaim', t, c2.id, 'terima', { method: 'Bitcoin' }), /tidak dikenal/);
+  const ok = env.call('decidePayClaim', t, c2.id, 'terima', { method: 'Transfer bank' });
+  assert.equal(ok.bill.paid, 150000);
+  assert.equal(ok.payment.hasProof, true);
+  assert.equal(ok.payment.method, 'Transfer bank');
+  assert.equal(env.call('decidePayClaim', t, c2.id, 'terima', { method: 'Transfer bank' }).already, true, 'dua kali = sekali');
+  assert.equal(env.call('getBills', t, {})[0].paid, 150000);
+  assert.equal(env.call('getMyBills', tok)[0].claim, undefined);
+  assert.ok(env.sheet('PushOutbox').rows.some(x => x[4] === 'tagihan' && /diterima/.test(x[5])));
 });
