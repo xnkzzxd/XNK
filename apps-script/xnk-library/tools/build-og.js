@@ -42,7 +42,10 @@ h1{font-weight:800;font-size:68px;line-height:1.02;letter-spacing:-.02em;margin-
 .mono{color:#0B0B0B;position:absolute;right:56px;bottom:52px;left:var(--cut,264px);display:flex;flex-direction:column;align-items:flex-end;text-align:right}
 .mono .n{font-family:Anton,sans-serif;font-size:var(--nf,260px);line-height:.85;text-transform:uppercase}
 .mono .t{font-weight:700;font-size:22px;letter-spacing:.18em;text-transform:uppercase;color:#555551;margin-top:18px}
-.mono img{width:200px;height:200px;object-fit:contain;border-radius:4px}`;
+.mono img{width:200px;height:200px;object-fit:contain;border-radius:4px}
+.ph{position:absolute;inset:0;background-size:cover;background-position:center 22%;filter:grayscale(1) contrast(1.1)}
+.r.has-ph{background:#161616}
+.tag{position:absolute;right:40px;bottom:36px;padding:10px 14px;background:#0B0B0B;color:#F4F4F2;border-radius:4px;font-weight:700;font-size:17px;letter-spacing:.18em;text-transform:uppercase}`;
 }
 
 const mark = '<svg viewBox="0 0 948 895" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="' + LOGO + '"/></svg>';
@@ -80,18 +83,47 @@ function ogHtml(spec) {
     vars = '--lw:680px;--rw:440px;--cut:200px;--nf:280px';
   } else {
     // coach page: the name is the hero (Anton, it is a name, not a sentence), the place under it.
-    const nf = fitName(s.name, 150, 640);
+    const nf = fitName(s.name, s.photo ? 130 : 150, s.photo ? 560 : 640);
     left = `<div class="kick">Personal trainer${s.city ? ' · ' + esc(s.city) : ''}</div>` +
       `<div class="big" style="font-size:${nf}px">${esc(s.name)}</div>` +
       (s.place ? `<div class="sub">${esc(s.place)}</div>` : '') +
       '<div class="sub" style="color:#9A9A95;font-size:22px;margin-top:10px">Paket, harga, jam kosong, daftar online.</div>' +
       `<div class="url">${esc(s.url)}</div>`;
-    const logo = s.logo ? `<img src="data:${s.logo.type};base64,${s.logo.body.toString('base64')}" alt="">` : `<div class="n">${esc(s.initial || '?')}</div>`;
-    right = `<div class="r"></div><div class="mono">${logo}<div class="t">${esc(s.slogan || 'Made to move')}</div></div>`;
-    vars = '--lw:680px;--rw:420px;--cut:190px;--nf:260px';
+    if (s.photo) {
+      // The coach's own profile photo (getCoaches, fetched at build): full height on the right, black and white.
+      right = `<div class="r has-ph"><div class="ph" style="background-image:url('data:${s.photo.type};base64,${s.photo.body.toString('base64')}')"></div></div>` +
+        `<div class="tag">${esc(s.slogan || 'Made to move')}</div>`;
+      vars = '--lw:640px;--rw:520px;--cut:170px';
+    } else {
+      const logo = s.logo ? `<img src="data:${s.logo.type};base64,${s.logo.body.toString('base64')}" alt="">` : `<div class="n">${esc(s.initial || '?')}</div>`;
+      right = `<div class="r"></div><div class="mono">${logo}<div class="t">${esc(s.slogan || 'Made to move')}</div></div>`;
+      vars = '--lw:680px;--rw:420px;--cut:190px;--nf:260px';
+    }
   }
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>${css()}</style></head><body><div class="og" style="${vars}">` +
     right + `<div class="l">${brand}${left}</div></div></body></html>`;
+}
+
+// Profile photo hosts the coach pages already show (Drive / Google, or the engine's public storage for moved coaches).
+const PHOTO_RE = /^https:\/\/(drive\.google\.com|[a-z0-9-]+\.googleusercontent\.com|[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/)[^\s"'<>]*$/;
+const PHOTO_MAX = 6 * 1024 * 1024;
+const PHOTO_MIN = 400;   // shortest side in px; the photo fills 520 × 630
+
+/** The one coach's profile photo from their backend ({type, body}) or null. Same rule as the coach page: one coach only. */
+async function coachPhoto(exec, fetchFn) {
+  const f = fetchFn || fetch;
+  try {
+    const r = await f(exec, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ fn: 'getCoaches', args: [] }), redirect: 'follow', signal: AbortSignal.timeout(20000) });
+    const j = await r.json();
+    const cs = Array.isArray(j) ? j : Array.isArray(j && j.data) ? j.data : [];
+    const u = cs.length === 1 ? String(cs[0].photo || '') : '';
+    if (!PHOTO_RE.test(u)) return null;
+    const p = await f(u, { redirect: 'follow', signal: AbortSignal.timeout(20000) });
+    const type = String(p.headers.get('content-type') || '').split(';')[0].trim();
+    if (!p.ok || !/^image\/(jpeg|png|webp)$/.test(type)) return null;
+    const body = Buffer.from(await p.arrayBuffer());
+    return body.length && body.length <= PHOTO_MAX ? { type, body } : null;
+  } catch (e) { return null; }
 }
 
 /** Renders [{ spec, out }] to JPEG files. Needs Playwright (NODE_PATH or a global install). */
@@ -101,6 +133,12 @@ async function render(jobs) {
   try {
     const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
     for (const j of jobs) {
+      if (j.spec.photo) {
+        // A photo too small (or not an image the browser reads) would look blurry: use the letter or logo instead.
+        const w = await page.evaluate(src => new Promise(ok => { const i = new Image(); i.onload = () => ok(Math.min(i.naturalWidth, i.naturalHeight)); i.onerror = () => ok(0); i.src = src; }),
+          `data:${j.spec.photo.type};base64,${j.spec.photo.body.toString('base64')}`);
+        if (w < PHOTO_MIN) j.spec = Object.assign({}, j.spec, { photo: null });
+      }
       await page.setContent(ogHtml(j.spec), { waitUntil: 'load' });
       await page.evaluate(() => document.fonts.ready);
       fs.mkdirSync(path.dirname(j.out), { recursive: true });
@@ -114,7 +152,7 @@ const STATIC_JOBS = [
   { spec: { kind: 'signup' }, out: path.join(STATIC_OUT, 'daftar.jpg') },
 ];
 
-module.exports = { ogHtml, render, fitName, STATIC_JOBS, STATIC_OUT };
+module.exports = { ogHtml, render, fitName, coachPhoto, PHOTO_RE, STATIC_JOBS, STATIC_OUT };
 
 if (require.main === module) {
   const arg = process.argv[2];
@@ -122,11 +160,13 @@ if (require.main === module) {
     if (arg === '--static') { await render(STATIC_JOBS); console.log('og: ' + STATIC_JOBS.length + ' gambar tetap'); return; }
     if (!arg) { console.error('pakai: build-og.js <site dir> | --static'); process.exit(1); }
     const site = path.resolve(arg), list = path.join(site, 'og-jobs.json');
-    const jobs = JSON.parse(fs.readFileSync(list, 'utf8')).map(j => {
+    const jobs = [];
+    for (const j of JSON.parse(fs.readFileSync(list, 'utf8'))) {
       const spec = Object.assign({}, j.spec);
       if (spec.logo) spec.logo = { type: spec.logo.type, body: fs.readFileSync(path.join(site, spec.logo.file)) };
-      return { spec, out: path.join(site, j.out) };
-    });
+      if (spec.exec) { spec.photo = await coachPhoto(spec.exec); delete spec.exec; console.log('og: ' + j.out + (spec.photo ? ' dengan foto' : ' tanpa foto')); }
+      jobs.push({ spec, out: path.join(site, j.out) });
+    }
     fs.rmSync(list);
     try { await render(jobs); console.log('og: ' + jobs.length + ' gambar'); } catch (e) {
       // The fallback images are already in place; a missing browser must not stop the site.

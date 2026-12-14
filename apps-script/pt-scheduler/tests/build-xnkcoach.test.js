@@ -223,3 +223,23 @@ test('share image template: brand rules (black/white, Anton + Inter, corners ≤
     assert.match(h, /font-family:Anton/);
   }
 });
+
+test('coach share image uses the coach profile photo: one coach, known hosts, real image only', async () => {
+  const { coachPhoto, ogHtml } = require('../../xnk-library/tools/build-og.js');
+  const img = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  const mk = (coaches, photoType) => async (url, o) => url.includes('/exec') || url.includes('xnk-engine')
+    ? { json: async () => ({ ok: true, data: coaches }) }
+    : { ok: true, headers: { get: () => photoType || 'image/jpeg' }, arrayBuffer: async () => img };
+  const exec = 'https://x.supabase.co/functions/v1/xnk-engine/contoh';
+  const drive = 'https://lh3.googleusercontent.com/d/abc';
+  const store = 'https://abc.supabase.co/storage/v1/object/public/xnk-public/contoh/d/f1';
+  assert.deepEqual((await coachPhoto(exec, mk([{ photo: drive }]))).type, 'image/jpeg');
+  assert.ok(await coachPhoto(exec, mk([{ photo: store }])));
+  assert.equal(await coachPhoto(exec, mk([{ photo: 'https://evil.example/p.jpg' }])), null);
+  assert.equal(await coachPhoto(exec, mk([{ photo: drive }, { photo: drive }])), null);   // studio: no single face
+  assert.equal(await coachPhoto(exec, mk([{ photo: drive }], 'text/html')), null);
+  assert.equal(await coachPhoto(exec, async () => { throw new Error('offline'); }), null);
+  const h = ogHtml({ kind: 'coach', name: 'Coach', url: 'x', initial: 'C', photo: { type: 'image/jpeg', body: img } });
+  assert.match(h, /class="ph" style="background-image:url\('data:image\/jpeg;base64,/);
+  assert.match(h, /grayscale\(1\)/);
+});
