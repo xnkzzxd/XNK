@@ -1,13 +1,38 @@
-# XNK — xnk.my.id
+# XNK Coach
 
-The internal booking tool for the XNK PTs at **https://xnk.my.id**. It is a GitHub
-Pages site that shows the booking app (a Google Apps Script web app) full-screen,
-with a loading screen and "Add to Home Screen" support. PTs log in inside the app.
-It is not meant to be shared publicly and is hidden from search engines.
+**MADE TO MOVE.** The coaching app behind XNK: a panel for personal trainers and a portal for their clients.
 
-Pushing to `main` publishes the site. The custom domain comes from `CNAME`.
+| | |
+| --- | --- |
+| Website | https://xnkcoach.id |
+| App (coach + client) | https://app.xnkcoach.id |
+| Founder | Yandura Jizdan, Purwokerto, Indonesia |
 
-The same panel also runs at **https://xnkcoach.id/xnk/** (same Apps Script backend and data; Phase V's new domain): workflow `xnkcoach.yml` builds it with `tools/build-xnkcoach.js` after the backend deploy and pushes it to the branch `site-xnkcoach`, which Cloudflare Pages publishes as it is.
+**What it does**
+
+- Coach panel: clients, schedule, sessions, programs, nutrition, finance, reports.
+- Client portal: booking, workout logger, meal plan, progress, share cards. Works offline.
+- XNK HQ: plans, billing and backups for every coach.
+
+**Stack**
+
+- Engine on Supabase (Postgres + Edge Functions), pages on Cloudflare.
+- Older coaches ran on Google Apps Script + GitHub Pages; that code still lives here.
+- Phone first, light and dark, Indonesian UI.
+
+**Related repos**
+
+- [xnk-template-site](https://github.com/xnkzzxd/xnk-template-site): coach list and hub workflows.
+- [BookingPT](https://github.com/xnkzzxd/BookingPT): public site xnkbooking.my.id.
+- [BookingPT-Client](https://github.com/xnkzzxd/BookingPT-Client): old client portal book.xnkbooking.my.id.
+
+---
+
+## Developer notes
+
+Rules for agents and developers: [docs/Agent.md](docs/Agent.md). Phase index: [docs/README.md](docs/README.md).
+
+The old panel site **xnk.my.id** (GitHub Pages, `CNAME`) now redirects to https://xnkcoach.id/xnk/. Workflow `xnkcoach.yml` builds xnkcoach.id with `tools/build-xnkcoach.js` and pushes it to branch `site-xnkcoach`, which Cloudflare Pages publishes.
 
 ## Files
 
