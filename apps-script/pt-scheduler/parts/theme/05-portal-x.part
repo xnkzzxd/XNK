@@ -65,6 +65,8 @@ html[data-accent] .chip.active { background: var(--accent); border-color: var(--
   background: repeating-radial-gradient(circle at center, transparent 0 27px, color-mix(in srgb, var(--on-ink) 15%, transparent) 27px 28.5px);
   -webkit-mask-image: radial-gradient(circle at center, #000 30%, transparent 72%); mask-image: radial-gradient(circle at center, #000 30%, transparent 72%); }
 .card-ink.gfx-geo::after { content: ''; position: absolute; right: 37px; top: 77px; width: 36px; height: 36px; border-radius: 50%; background: var(--accent-on-ink); pointer-events: none; }
+/* Label dan status di kartu sesi berikutnya tidak menempel (pemilik 14 Des: rapikan). */
+.next-x .ih-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
 .gfx-tipo { position: relative; overflow: hidden; }
 .gfx-tipo::after { content: attr(data-tipo); position: absolute; right: -8px; bottom: -0.16em; font-size: 9.5rem; font-weight: 800; letter-spacing: -0.08em; line-height: 1; white-space: nowrap;
   color: color-mix(in srgb, var(--on-ink) 8%, transparent); pointer-events: none; }

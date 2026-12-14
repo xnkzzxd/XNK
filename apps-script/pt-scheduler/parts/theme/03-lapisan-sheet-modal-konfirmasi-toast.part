@@ -374,7 +374,18 @@ button.avatar { border: 0; cursor: pointer; }
 .confetti i:nth-child(9) { --n: 8; } .confetti i:nth-child(10) { --n: 9; } .confetti i:nth-child(11) { --n: 10; } .confetti i:nth-child(12) { --n: 11; }
 .confetti i:nth-child(13) { --n: 12; } .confetti i:nth-child(14) { --n: 13; } .confetti i:nth-child(15) { --n: 14; } .confetti i:nth-child(16) { --n: 15; }
 @keyframes confettiFall { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 0; transform: translateY(340px) rotate(420deg); } }
-@media (prefers-reduced-motion: reduce) { .confetti { display: none; } .pg-trophy { animation: none; } }
+/* Perayaan badge: judul besar Anton, perisai muncul satu per satu (transform/opacity, sekali). */
+#sheet-badge .sheet-title { font-family: 'Anton', var(--font); font-weight: 400; font-size: 2.6rem; letter-spacing: .02em; text-transform: uppercase; line-height: 1.05; }
+.pg-badge-sub { margin: -4px 0 0; color: var(--fg-muted); font-weight: 600; }
+.pg-badge-sub:empty { display: none; }
+#sheet-badge .pg-badge-list { gap: 14px; margin: 6px 0 4px; position: relative; z-index: 1; }
+#sheet-badge .pg-badge-list li { width: 86px; padding: 0; border-radius: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 8px; animation: badgeIn .5s var(--spring) both; }
+#sheet-badge .pg-badge-list li:nth-child(2) { animation-delay: 80ms; } #sheet-badge .pg-badge-list li:nth-child(3) { animation-delay: 160ms; } #sheet-badge .pg-badge-list li:nth-child(n+4) { animation-delay: 240ms; }
+#sheet-badge .shield { width: 64px; height: 70px; color: var(--fg); }
+#sheet-badge .shield.on text { fill: var(--bg); font-family: 'Anton', var(--font); font-weight: 400; font-size: 16px; }
+#sheet-badge .pg-badge-list span { font-size: var(--fs-xs); font-weight: 700; line-height: 1.25; text-align: center; }
+@keyframes badgeIn { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } .pg-trophy { animation: none; } #sheet-badge .pg-badge-list li { animation: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }

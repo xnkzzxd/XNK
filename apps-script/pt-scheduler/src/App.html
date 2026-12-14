@@ -4899,8 +4899,6 @@
         '<select class="select cl-filter" id="filter-client" aria-label="Filter klien" onchange="window.setClientFilter(this.value)">' + CL_FILTERS.map(o => opt(o, ui.clientFilter, counts[o[0]])).join('') + '</select>' +
         '<select class="select cl-sort" id="sort-client" aria-label="Urutkan klien" onchange="window.setClientSort(this.value)">' + CL_SORTS.map(o => opt(o, ui.clientSort)).join('') + '</select>' +
         '<div class="seg only-desktop cl-view" id="client-view-seg" role="group" aria-label="Tampilan"><button type="button" data-v="card" class="' + (ui.clientView === 'card' ? 'active' : '') + '" aria-pressed="' + (ui.clientView === 'card') + '" onclick="window.setClientView(\'card\')">Kartu</button><button type="button" data-v="list" class="' + (ui.clientView === 'list' ? 'active' : '') + '" aria-pressed="' + (ui.clientView === 'list') + '" onclick="window.setClientView(\'list\')">Daftar</button></div></div>' +
-      '<div class="chips cl-chips" role="tablist" aria-label="Filter klien">' + CL_FILTERS.map(c => '<button type="button" role="tab" class="chip' + (ui.clientFilter === c[0] ? ' active' : '') + '" data-filter="' + c[0] + '" aria-selected="' + (ui.clientFilter === c[0]) + '" onclick="window.setClientFilter(\'' + c[0] + '\')">' +
-        (c[0] === 'perhatian' && counts.perhatian ? '<span class="cl-dot" aria-hidden="true"></span>' : '') + c[1] + ' <span class="chip-count num">' + counts[c[0]] + '</span></button>').join('') + '</div>' +
       '<div id="client-list"></div>';
     setHTML(el, html);
     renderClientList();
@@ -9597,8 +9595,11 @@
     if (!ids.length || window.currentView !== 'public-dashboard') return;
     const layer = $('sheet-layer');
     if (layer && !layer.classList.contains('hide')) return;   // ada lembar lain terbuka: nanti saja
-    const labels = (d.badges || []).filter(function (b) { return ids.indexOf(b.id) !== -1; }).map(pgShortBadge);
-    $('pg-badge-list').innerHTML = labels.map(function (l) { return '<li>' + h(l) + '</li>'; }).join('');
+    const earned = (d.badges || []).filter(function (b) { return ids.indexOf(b.id) !== -1; });
+    const labels = earned.map(pgShortBadge);
+    // Perayaan meriah (pemilik 14 Des): perisai hitam yang muncul satu per satu, nama di bawahnya; tanpa pil.
+    $('pg-badge-list').innerHTML = earned.map(function (b, i) { return '<li>' + (window.badgeShield ? window.badgeShield(b.id, labels[i], true) : '') + '<span>' + h(labels[i]) + '</span></li>'; }).join('');
+    const sub = $('pg-badge-sub'); if (sub) sub.textContent = earned.length > 1 ? earned.length + ' badge sekaligus' : '';
     window.shareBadge = (d.badges || []).filter(function (b) { return ids.indexOf(b.id) !== -1; }).pop() || null;
     $('pg-badge-share').setAttribute('data-text', 'Aku baru meraih badge ' + labels.join(' dan ') + ' di XNK Personal Training! 💪');
     openSheet('sheet-badge');
@@ -13711,6 +13712,7 @@
   function shieldSvg(id, label, on) {
     return '<svg class="shield' + (on ? ' on' : '') + '" viewBox="0 0 48 52" role="img" aria-label="' + h(label || id) + '"><path d="M4 2h40v30L24 50 4 32z"/><text x="24" y="28" text-anchor="middle">' + h(BADGE_CODE[id] || '★') + '</text></svg>';
   }
+  window.badgeShield = shieldSvg;
   const localIso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 
   // ── Tugas hari ini ──

@@ -408,11 +408,12 @@ async function contrastReport(page) {
       const srch = document.querySelector('.cl-bar .input-search'), sort = document.getElementById('sort-client'), first = document.querySelector('#client-list .client-card');
       const a = srch.getBoundingClientRect(), b = sort.getBoundingClientRect(), f = first.getBoundingClientRect();
       const bar = document.getElementById('tabbar').getBoundingClientRect();
-      const chips = Array.from(document.querySelectorAll('#view-clients .cl-chips [data-filter]')).map(c => c.getAttribute('data-filter'));
+      const fl = document.getElementById('filter-client'), c = fl.getBoundingClientRect();
+      const chips = Array.from(fl.options).map(o => o.value);
       return { tiles: document.querySelectorAll('#view-clients .stat-tile, #view-clients .client-tiles').length, inkCards: document.querySelectorAll('#view-clients .insight-hero, #view-clients .card-ink').length,
-        sub: (document.getElementById('cl-sub') || {}).textContent || '', oneRow: Math.abs(a.top - b.top) < 4, chip2: chips[1], firstTop: Math.round(f.top), firstBottom: Math.round(f.bottom), barTop: Math.round(bar.top) };
+        sub: (document.getElementById('cl-sub') || {}).textContent || '', oneRow: Math.abs(c.top - b.top) < 4 && a.bottom <= c.top, chip2: chips[1], noChips: document.querySelectorAll('#view-clients .chip').length === 0, firstTop: Math.round(f.top), firstBottom: Math.round(f.bottom), barTop: Math.round(bar.top) };
     });
-    check(s7.tiles === 0 && s7.inkCards === 0 && /\d+ klien/.test(s7.sub) && s7.oneRow && s7.chip2 === 'perhatian' && s7.firstBottom <= s7.barTop, 'Klien (phone): no summary tiles and no black summary card (numbers in the band), search and sort in one row, "Perlu perhatian" second, first client fully on the first screen ' + JSON.stringify(s7));
+    check(s7.tiles === 0 && s7.inkCards === 0 && /\d+ klien/.test(s7.sub) && s7.oneRow && s7.chip2 === 'perhatian' && s7.noChips && s7.firstBottom <= s7.barTop, 'Klien (phone): no summary tiles and no black summary card (numbers in the band), search on its own row, filter (a select, no chips) and sort in one row below, "Perlu perhatian" second, first client fully on the first screen ' + JSON.stringify(s7));
     const phoneList = await page.evaluate(() => {
       const l = document.querySelector('#client-list > .list'), cards = Array.from(document.querySelectorAll('#client-list .client-card:not(.muted-item)')), c = cards[0];
       const seen = n => cards.filter(x => (n = x.querySelector('.cc-next')) && n.getClientRects().length && n.scrollWidth <= n.clientWidth + 1).length;
@@ -782,7 +783,7 @@ async function contrastReport(page) {
       await page.waitForTimeout(600);
       await page.evaluate(() => window.setClientFilter('held'));
       await page.waitForTimeout(400);
-      check((await page.textContent('[data-filter="held"]')).includes('1') && (await page.locator('#client-list .cc-st.held').count()) === 1 && /^Cuti/.test(await page.textContent('#client-list .cc-st.held')), 'panel ' + label + ': Ditahan filter lists the client with its hold status');
+      check((await page.evaluate(() => document.querySelector('#filter-client option[value="held"]').textContent)).includes('1') && (await page.locator('#client-list .cc-st.held').count()) === 1 && /^Cuti/.test(await page.textContent('#client-list .cc-st.held')), 'panel ' + label + ': Ditahan filter lists the client with its hold status');
       check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'panel ' + label + ': no sideways scroll');
       await page.evaluate(() => window.openProfile('PT-A'));
       await page.waitForTimeout(800);
@@ -1371,9 +1372,9 @@ async function contrastReport(page) {
     await page.fill('#search-client', '');
     await page.evaluate(() => window.filterClients());
     await page.evaluate(() => window.setClientFilter('low'));
-    const kLow = await page.locator('#view-clients .chip.active[data-filter="low"]').count();
+    const kLow = await page.inputValue('#filter-client');
     await page.evaluate(() => window.setClientFilter('all'));
-    check(kLow === 1 && (await page.locator('#view-clients .chip.active').count()) === 1 && (await page.locator('#view-clients .chip.active[data-filter="all"]').count()) === 1, 'Klien: the filter chips follow the chosen filter');
+    check(kLow === 'low' && (await page.inputValue('#filter-client')) === 'all' && (await page.locator('#view-clients .chip').count()) === 0, 'Klien: the filter select follows the chosen filter, no chips');
     // S8: judul grup mengikuti urutan dan menyebut dasar pengelompokan; tanpa pembagi bila hanya satu grup.
     const grp = async sort => { await page.evaluate(v => window.setClientSort(v), sort); await page.waitForTimeout(200); return page.evaluate(() => Array.from(document.querySelectorAll('#client-list .month-divider span')).map(e => e.textContent)); };
     const gSisa = await grp('sisa'), gNama = await grp('nama'), gNew = await grp('terbaru');
