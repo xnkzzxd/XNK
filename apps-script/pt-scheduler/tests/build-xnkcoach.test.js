@@ -46,7 +46,7 @@ test('with the hub repo, the front page is the XNK Coach landing at xnkcoach.id;
   assert.equal(html.includes("'xnk.web.id/' + last.s"), false);
   // xnkcoach.id is the site's own address: canonical, share preview, structured data; the demo lives here too.
   assert.match(html, /<link rel="canonical" href="https:\/\/xnkcoach\.id\/">/);
-  assert.match(html, /<meta property="og:image" content="https:\/\/xnkcoach\.id\/img\/og\.jpg">/);
+  assert.match(html, /<meta property="og:image" content="https:\/\/xnkcoach\.id\/img\/og\/xnkcoach\.jpg">/);
   assert.match(html, /"@type":"WebSite","@id":"https:\/\/xnkcoach\.id\/#website"/);
   assert.equal(html.includes('xnk.my.id/demo'), false);
   assert.match(html, /href="\/demo\/\?klien"/);
@@ -98,7 +98,9 @@ test('Wave 8: each coach page lives at xnkcoach.id/<slug>/ with the hub page loo
   const page = fs.readFileSync(path.join(out, 'contoh', 'index.html'), 'utf8');
   const hubPage = require('../../xnk-library/tools/build-hub.js').build(JSON.parse(fs.readFileSync(path.join(hub, 'hub.json'), 'utf8')), { baseDir: hub }).files['contoh/info/index.html'];
   // Same page as the hub's /contoh/info/, only the address, the share preview origin and the CSP hash differ.
-  const norm = s => s.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').split('https://xnkcoach.id/contoh/').join('U').split('https://xnk.web.id/contoh/info/').join('U')
+  // SEO (2026-12-14): share tags and structured data differ on purpose (own image, xnkcoach.id addresses).
+  const norm = s => s.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '')
+    .replace(/<meta (property|name)="(og:image[a-z:]*|twitter:(card|image))" content="[^"]*">\n?/g, '').replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>\n?/g, '').split('https://xnkcoach.id/contoh/').join('U').split('https://xnk.web.id/contoh/info/').join('U')
     .replace(/"klien":"[^"]*"/, '').replace(/href="https:\/\/xnk\.web\.id\/contoh\/klien\/"|href="\/contoh\/klien\/"/g, 'K');
   assert.equal(norm(page), norm(hubPage));
   assert.match(page, /<link rel="canonical" href="https:\/\/xnkcoach\.id\/contoh\/">/);
@@ -159,5 +161,65 @@ test('the landing on xnkcoach.id sends coaches to self sign-up (Pro 14 days free
     assert.match(html, /<b>Cadangan tiap malam<\/b>/);
     assert.match(html, /<span>xnkcoach\.id\/<\/span><input id="slug"/);
     assert.match(html, /Aplikasi membuka app\.xnkcoach\.id/);
+  }
+});
+
+test('SEO + GEO on xnkcoach.id: share images, structured data, sitemap, robots, llms.txt (2026-12-14)', () => {
+  const hub = fs.mkdtempSync(path.join(os.tmpdir(), 'xnkhub-'));
+  fs.writeFileSync(path.join(hub, 'hub.json'), JSON.stringify({ instagramUrl: 'https://instagram.com/xnkcoach', coaches: [
+    { slug: 'contoh', brand: 'Coach Contoh', exec: 'https://script.google.com/macros/s/AKfycbContoh123456789/exec', place: { name: 'Gym Contoh', city: 'Bandung' } }] }));
+  const out = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), exec: 'https://example.supabase.co/functions/v1/xnk-engine/xnk', hub });
+  const rd = f => fs.readFileSync(path.join(out, f), 'utf8');
+  const lds = h => [...h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]));
+  // Every image the pages name exists (coach and city start as the front image until build-og.js draws them).
+  for (const f of ['index.html', 'contoh/index.html', 'daftar/index.html', 'privasi/index.html', 'syarat/index.html', 'personal-trainer/index.html', 'personal-trainer/bandung/index.html']) {
+    const h = rd(f);
+    const imgs = [...h.matchAll(/<meta (?:property|name)="(?:og|twitter):image" content="https:\/\/xnkcoach\.id\/([^"]+)">/g)].map(m => m[1]);
+    assert.equal(imgs.length, 2, f);
+    imgs.forEach(i => assert.ok(fs.existsSync(path.join(out, i)), f + ' → ' + i));
+    assert.match(h, /<meta name="twitter:card" content="summary_large_image">/, f);
+    assert.equal((h.match(/property="og:image"/g) || []).length, 1, f);
+    lds(h).forEach(o => assert.equal(JSON.stringify(o).includes('xnk.web.id'), false, f));
+  }
+  assert.ok(fs.existsSync(path.join(out, 'img/og/c/contoh.jpg')));
+  const jobs = JSON.parse(rd('og-jobs.json'));
+  assert.deepEqual(jobs.map(j => j.out).sort(), ['img/og/c/contoh.jpg', 'img/og/kota.jpg', 'img/og/kota/bandung.jpg']);
+  assert.match(rd('.assetsignore'), /^og-jobs\.json$/m);
+  // Front page: offer in the description, answer-first FAQ with prices from hub-harga.js, richer app + org data.
+  const home = rd('index.html');
+  assert.match(home, /<meta name="description" content="[^"]*Free untuk 3 klien\.">/);
+  const ld = lds(home), app = ld.find(o => o['@type'] === 'SoftwareApplication'), org = ld.find(o => o['@type'] === 'Organization');
+  assert.equal(app.publisher['@id'], 'https://xnkcoach.id/#org');
+  assert.ok(app.featureList.length >= 5 && app.screenshot.length >= 2);
+  assert.deepEqual(org.sameAs, ['https://instagram.com/xnkcoach']);
+  const faq = ld.find(o => o['@type'] === 'FAQPage').mainEntity.map(q => q.name);
+  assert.deepEqual(faq.slice(0, 2), ['Apa itu XNK Coach?', 'Berapa harga XNK Coach?']);
+  assert.match(home, /Starter Rp99\.000 per bulan/);
+  assert.equal(home.includes('<code>xnk.web.id/</code>'), false);
+  // Coach page: its own business data on this site.
+  const coach = lds(rd('contoh/index.html')).find(o => /#coach$/.test(o['@id']));
+  assert.equal(coach.image, 'https://xnkcoach.id/img/og/c/contoh.jpg');
+  assert.equal(coach.isPartOf['@id'], 'https://xnkcoach.id/#website');
+  assert.ok(lds(rd('daftar/index.html')).some(o => o['@type'] === 'WebPage'));
+  // Sitemap, robots (answer engines keep the private folders closed), llms.txt with prices.
+  assert.match(rd('sitemap.xml'), /<loc>https:\/\/xnkcoach\.id\/daftar\/<\/loc>/);
+  const robots = rd('robots.txt');
+  assert.match(robots, /User-agent: OAI-SearchBot\n[\s\S]*?Allow: \/\nDisallow: \/xnk\/\nDisallow: \/demo\//);
+  assert.equal((robots.match(/Disallow: \/xnk\//g) || []).length, 2);
+  const llms = rd('llms.txt');
+  assert.match(llms, /Starter: Rp99\.000/);
+  assert.match(llms, /\[Daftar sebagai coach\]\(https:\/\/xnkcoach\.id\/daftar\/\)/);
+  assert.equal(/pendaftaran lewat WhatsApp/.test(llms), false);
+});
+
+test('share image template: brand rules (black/white, Anton + Inter, corners ≤ 4 px, no gradient)', () => {
+  const { ogHtml } = require('../../xnk-library/tools/build-og.js');
+  for (const spec of [{ kind: 'home' }, { kind: 'signup' }, { kind: 'city', city: 'Bandung', count: 2, url: 'x' }, { kind: 'cities', count: 3, url: 'x' },
+    { kind: 'coach', name: 'Coach <b>Contoh</b>', city: 'Bandung', place: 'Gym', url: 'x', initial: 'C' }]) {
+    const h = ogHtml(spec);
+    assert.equal(/gradient/i.test(h), false);
+    for (const m of h.matchAll(/border-radius:(\d+)px/g)) assert.ok(+m[1] <= 4);
+    assert.equal(h.includes('<b>Contoh</b>'), false);   // escaped
+    assert.match(h, /font-family:Anton/);
   }
 });

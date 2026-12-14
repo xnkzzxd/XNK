@@ -117,17 +117,24 @@ function buildXnkcoach(opts) {
     fs.writeFileSync(path.join(out, n), body);
   }
   redirects += '/daftar /daftar/ 301\n/syarat /syarat/ 301\n/privasi /privasi/ 301\n';
+  // SEO + GEO (2026-12-14): share images, meta, structured data, sitemap, robots, llms.txt on this site only. The coach
+  // and city images start as the front image; xnk-library/tools/build-og.js draws them from og-jobs.json (workflow).
+  if (opts.hub) {
+    const hubBuild = require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'build-hub.js'));
+    const hub = hubBuild.readHub(hubCfg, { baseDir: opts.hub });
+    require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'seo-xnkcoach.js')).seoXnkcoach(out, {
+      origin: ORIGIN, hub, harga: require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'hub-harga.js')) });
+  }
   // The market's planned addresses (Open.md §2) lead to the existing search: the coach list in the landing's Masuk sheet (#masuk opens it) and the city pages.
   if (opts.hub) redirects += '/cari /#masuk 301\n/cari/ /#masuk 301\n/kota/:city /personal-trainer/:city/ 301\n/kota/:city/ /personal-trainer/:city/ 301\n';
   fs.writeFileSync(path.join(out, '_redirects'), redirects);
-  fs.writeFileSync(path.join(out, 'robots.txt'), 'User-agent: *\nDisallow: /xnk/\nDisallow: /demo/\n' +
-    (opts.hub ? '\nSitemap: ' + ORIGIN + '/sitemap.xml\n' : ''));
+  if (!opts.hub) fs.writeFileSync(path.join(out, 'robots.txt'), 'User-agent: *\nDisallow: /xnk/\nDisallow: /demo/\n');
   // Cloudflare may publish the branch as a Worker with static assets (what its "Create" screen makes by default) or as
   // Pages. This config makes "npx wrangler deploy" serve the files as they are, with no build step; Pages ignores it.
   fs.writeFileSync(path.join(out, 'wrangler.jsonc'), JSON.stringify({
     name: 'xnkcoach', compatibility_date: '2026-12-01', assets: { directory: '.' },
   }, null, 2) + '\n');
-  fs.writeFileSync(path.join(out, '.assetsignore'), 'wrangler.jsonc\n.assetsignore\n.git\n');
+  fs.writeFileSync(path.join(out, '.assetsignore'), 'wrangler.jsonc\n.assetsignore\n.git\nog-jobs.json\n');
   return out;
 }
 
