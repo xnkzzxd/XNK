@@ -16,6 +16,7 @@
   function shieldSvg(id, label, on) {
     return '<svg class="shield' + (on ? ' on' : '') + '" viewBox="0 0 48 52" role="img" aria-label="' + h(label || id) + '"><path d="M4 2h40v30L24 50 4 32z"/><text x="24" y="28" text-anchor="middle">' + h(BADGE_CODE[id] || '★') + '</text></svg>';
   }
+  window.badgeShield = shieldSvg;
   const localIso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 
   // ── Tugas hari ini ──
