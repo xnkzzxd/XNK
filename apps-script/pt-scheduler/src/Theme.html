@@ -3995,4 +3995,36 @@ button.quote-card > .li-sub { margin: 0; }
   .fin-rows .fin-bill-sub > .li-sub { grid-area: s; }
   .fin-rows .fin-bill .fin-row-pay { grid-area: p; }
 }
+/* Keuangan Gelombang 2: tombol daftar, mode pilih, bar aksi massal, pengeluaran rutin (tanpa chip) */
+.fin-tools-btns { display: flex; gap: 8px; margin-left: auto; }
+.fin-tools-btns .btn { min-height: 44px; }
+.fin-tools .fin-tools-btns .fin-add { margin-left: 0; }
+.fin-pick { position: relative; padding-left: 56px; cursor: pointer; }
+.fin-check { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; border: 1.5px solid var(--border-strong, var(--fg-muted)); color: transparent; background: var(--surface); }
+.fin-check svg { width: 16px; height: 16px; stroke-width: 3; }
+.fin-pick.is-on .fin-check { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+.fin-pick.is-on { background: color-mix(in srgb, var(--fg) 5%, var(--surface)) !important; }
+#fin-bulk { position: sticky; bottom: 0; z-index: 30; }   /* #main-scroll-area keeps room for the tab bar in its padding */
+.fin-bulk-bar { display: flex; align-items: center; gap: 4px; min-height: 64px; padding: 6px 8px 6px 4px; border-radius: 18px; background: var(--ink); color: var(--on-ink); box-shadow: var(--shadow-3); }
+.fin-bulk-x { color: var(--on-ink); }
+.fin-bulk-n { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.fin-bulk-n b { font-size: var(--fs-md); white-space: nowrap; }
+.fin-bulk-n span { font-size: var(--fs-sm); color: var(--on-ink-muted); white-space: nowrap; }
+.fin-bulk-btn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 56px; min-height: 52px; padding: 0 6px; border: 0; border-radius: 12px; background: none; color: var(--on-ink); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; }
+.fin-bulk-btn svg { width: 20px; height: 20px; }
+.fin-bulk-btn:last-child { background: var(--on-ink); color: var(--ink); min-width: 64px; }
+.fin-bulk-btn:disabled { opacity: 0.4; cursor: default; }
+@media (hover: hover) { .fin-bulk-btn:not(:disabled):not(:last-child):hover { background: color-mix(in srgb, var(--on-ink) 12%, transparent); } }
+.fin-rt-row { min-height: 48px; }
+.fin-form { align-content: start; }
+.fin-rt { min-height: 60px; }
+.fin-wa-row { min-height: 60px; }
+.fin-wa-row .btn.is-done { color: var(--fg-muted); border-color: var(--border); }
+@media (min-width: 768px) {
+  .fin-bulk-bar { max-width: 520px; margin: 0 auto; width: 100%; }
+}
+@media (max-width: 767.98px) {
+  .fin-tools-btns { flex: 1 1 100%; }
+  .fin-tools-btns .btn { flex: 1; }
+}
 </style>

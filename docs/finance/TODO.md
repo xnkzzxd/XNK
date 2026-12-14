@@ -93,7 +93,16 @@ Complaints: the page is slow to open, the bill detail is slow, Lunasi is slow, a
 | [x] | T-463 | **Coach pay details**: bank, number, name (`FIN_PAY_BANK/NO/NAME`) and a private QRIS image (`uploadPayQris` / `deletePayQris` / `getPayQris`, Drive file in the proofs folder, data URL only). Shown to clients in Wave 3. | Keuangan.gs, part 14 | — | S | `tests/finance.test.js`. |
 | [x] | T-464 | **Plan gate `financeBasic`** (every tier): bills, payments, pay details; `finance` (Pro 30+) keeps expenses, profit, reports, CSV, proofs. Same rows in `hub-harga.js` and XNK HQ. | Plan.gs, Pusat.gs, hub-harga.js | — | S | `tests/plan.test.js`. |
 
-Waves 2–5 (CRUD, client pays, invoice/receipt + push, Analisis + renewal money) follow in their own PRs.
+## H8: Keuangan upgrade, Wave 2 "CRUD" (2026-12-14)
+
+| | ID | Task | Files | Depends | Size | Done when |
+| --- | --- | --- | --- | --- | --- | --- |
+| [x] | T-470 | **Manual bills** (single session, extra, merch): `saveManualBill` (new + full edit; empty Transaksi ID = manual, title in Nama Paket, client only from the caller's own clients), `deleteBill` (manual and no payment at all; else archive). Sheet `#sheet-fin-nb` (prefix `fin-nb-`), **+ Tagihan** in the bill list, ⋯ on a manual bill opens the same sheet. | Keuangan.gs, part 14 | — | M | `tests/finance.test.js`. |
+| [x] | T-471 | **Bulk actions**: `bulkFinanceBills(token, 'lunas' \| 'arsip', ids ≤ 50, {method, date})`, one lock, skips paid / archived / other coach's bills. **Pilih** in the bill list → checkboxes + sticky action bar (Tagih, Arsip, Lunasi); Lunasi sekaligus asks one method; Tagih = one wa.me button per client (`#sheet-fin-wa`). | Keuangan.gs, part 14, theme 25 | — | M | finance + coach-scope tests, browser check. |
+| [x] | T-472 | **Recurring expenses** (Pro 30+): sheet `PengeluaranRutin`, Pengeluaran columns `Rutin ID` + `Bulan Rutin`; `_finRecurRun_` makes one row per rule and month on its day (1–28, catch up ≤ 3 months, an archived month is never made again), run daily by `runReminderTick` (05:00, `keuangan-rutin`) and once a day from `getFinancePage`; `get/save/deleteRecurringExpense`. UI: "Ulangi tiap bulan" in the expense sheet, list "Rutin tiap bulan" under Pengeluaran, edit sheet `#sheet-fin-rt`. | Keuangan.gs, Reminder.gs, part 14 | — | M | `tests/finance.test.js`. |
+| [x] | T-473 | **No chips** in finance sheets: method and category are selects (payment, Lunasi, expense, bulk). | Index.html, part 14 | — | S | browser check. |
+
+Waves 3–5 (client pays, invoice/receipt + push, Analisis + renewal money) follow in their own PRs.
 
 ## After H
 

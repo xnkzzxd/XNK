@@ -399,6 +399,12 @@
     }
     spend('KL-1', -3, 'Sewa tempat', 1500000);
     spend('KL-2', -1, 'Iklan', 350000);
+    // Gelombang 2: satu tagihan manual (sesi satuan) dan dua pengeluaran rutin.
+    seed('saveManualBill', token, { memberId: clients[3][0], title: 'Sesi satuan', amount: 150000, date: wibDay(-1), due: wibDay(2) });
+    if (!/[?&]keuangandasar\b/.test(location.search)) {
+      seed('saveRecurringExpense', token, { amount: 450000, category: 'Lainnya', method: 'Transfer bank', day: 1, note: 'Internet' });
+      seed('saveRecurringExpense', token, { amount: 1500000, category: 'Sewa tempat', method: 'Transfer bank', day: 28, note: 'Sewa studio' });
+    }
     seed('_bustFin_');
     localStorage.setItem('xnk_fin_on', '1');
   }

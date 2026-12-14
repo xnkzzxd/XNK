@@ -227,8 +227,9 @@ test('Keuangan dasar (Gelombang 1): Free / Starter punya tagihan dan catat bayar
   assert.ok(page.data.cats.every(c => c.type === 'masuk'), 'hanya kategori pemasukan');
   assert.equal(page.data.overview.keluar, 0);
   assert.equal(page.data.overview.basic, true);
-  for (const fn of ['saveExpense', 'getExpenses', 'exportFinanceCsv', 'uploadFinanceProof', 'getFinanceProof', 'getFinanceOverview']) assert.equal(post(env, fn, [tok]).code, 'plan', fn);
-  for (const fn of ['getBills', 'getPayQris']) assert.notEqual(post(env, fn, [tok]).code, 'plan', fn);
+  for (const fn of ['saveExpense', 'getExpenses', 'exportFinanceCsv', 'uploadFinanceProof', 'getFinanceProof', 'getFinanceOverview', 'getRecurringExpenses', 'saveRecurringExpense', 'deleteRecurringExpense']) assert.equal(post(env, fn, [tok]).code, 'plan', fn);
+  assert.deepEqual(page.data.recurring, []);
+  for (const fn of ['getBills', 'getPayQris', 'saveManualBill', 'deleteBill', 'bulkFinanceBills']) assert.notEqual(post(env, fn, [tok]).code, 'plan', fn);
   assert.ok(env.call('getAdminBootstrap', tok).plan.on.includes('financeBasic'));
   env.call('hubPlan', SECRET, { tier: 'pro30' });
   assert.equal(post(env, 'getFinancePage', [tok, 1, 2026]).data.full, true);
