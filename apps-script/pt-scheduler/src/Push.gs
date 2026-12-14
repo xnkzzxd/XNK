@@ -24,7 +24,7 @@ var PUSH_SUBS_SHEET = 'PushSubs';
 var PUSH_OUT_SHEET = 'PushOutbox';
 var PUSH_SUBS_HEADERS = ['Sub ID', 'Peran', 'Member ID', 'Endpoint', 'p256dh', 'auth', 'Label', 'Dibuat', 'Terakhir Terlihat', 'Mati', 'Gagal'];
 var PUSH_OUT_HEADERS = ['ID', 'Kunci', 'Dibuat', 'Sub ID', 'Jenis', 'Judul', 'Isi', 'URL', 'Status', 'Percobaan', 'Diambil', 'Kirim Setelah', 'Tag'];
-var PUSH_GROUPS_MEMBER = ['sesi', 'pr', 'makan'];
+var PUSH_GROUPS_MEMBER = ['sesi', 'pr', 'makan', 'tagihan'];   // tagihan: Keuangan Gelombang 3 (bukti diterima / ditolak)
 // Grup coach: NOTIF_ADMIN_GROUPS di Notif.gs (sesi, booking, batal, klien, perpanjangan, cuti, ulasan, kesehatan, data, keamanan, aktivitas).
 var PUSH_MAX_DEVICES_MEMBER = 5;
 var PUSH_MAX_DEVICES_ADMIN = 10;

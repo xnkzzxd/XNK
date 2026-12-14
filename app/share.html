@@ -4048,6 +4048,40 @@ button.quote-card > .li-sub { margin: 0; }
   .fin-tools-btns { flex: 1 1 100%; }
   .fin-tools-btns .btn { flex: 1; }
 }
+/* Keuangan Gelombang 3: klien bayar (portal #sheet-kp memakai kelas pp-* dari part 23) + bukti menunggu dicek di panel. */
+#kp-body { display: grid; gap: 14px; align-content: start; }
+#kp-body .group-label { margin: 0 0 -6px; }
+#kp-body .field { margin: 0; }
+/* Hari ini: baris tagihan di dalam kartu paket hitam. */
+.kp-ink { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--on-ink) 14%, transparent); }
+.kp-ink-t { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.kp-ink-t b { font-size: var(--fs-xl); font-weight: 800; letter-spacing: -0.01em; }
+.kp-ink-s { font-size: var(--fs-sm); color: var(--on-ink-muted); overflow-wrap: anywhere; }
+.kp-ink-s.is-bad { color: var(--on-ink); font-weight: 700; }
+.kp-ink .btn { flex: none; min-height: 44px; }
+/* Paket saya: baris tagihan. */
+.kp-list { display: grid; padding: 4px 16px; }
+.kp-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 0; border-bottom: 1px solid color-mix(in srgb, var(--fg) 8%, transparent); }
+.kp-row:last-child { border-bottom: 0; }
+.kp-row-t { flex: 1; min-width: 0; }
+.kp-row-v { flex: none; font-variant-numeric: tabular-nums; }
+.kp-row .btn { flex: none; min-height: 40px; }
+.kp-bad { color: var(--danger); }
+/* Panel: Perlu dicek di bawah kartu gelap, dan baris di panel tagihan. */
+.fin-cek { margin-top: 14px; }
+.fin-cek-row .li-trail { gap: 12px; }
+.fin-cek-btn { pointer-events: none; }
+.fin-cek-note { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--fg); background: var(--surface, var(--bg)); color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.fin-cek-note > svg { flex: none; width: 20px; height: 20px; }
+.fin-cek-note .grow { display: grid; gap: 2px; min-width: 0; }
+.fin-cek-who { display: flex; align-items: center; gap: 12px; }
+.fin-cek-who > div { flex: 1; }
+.fin-cek-who b { font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.fin-cek-img { display: grid; place-items: center; min-height: 180px; border-radius: 14px; background: color-mix(in srgb, var(--fg) 5%, transparent); overflow: hidden; }
+.fin-cek-img .skeleton { display: block; width: 100%; height: 220px; }
+.fin-cek-img a { display: block; width: 100%; }
+.fin-cek-img img { display: block; width: 100%; max-height: 52vh; object-fit: contain; }
+@media (hover: hover) { .fin-cek-note:hover { background: color-mix(in srgb, var(--fg) 4%, transparent); } }
 </style>
 <style>html,body{height:100%;margin:0}.layer{position:fixed;inset:0}#share-toast{position:fixed;left:16px;right:16px;bottom:24px;background:#111;color:#fff;padding:12px;border-radius:10px;display:none;z-index:99;text-align:center}</style>
 </head><body>

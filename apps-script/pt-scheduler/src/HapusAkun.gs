@@ -51,6 +51,7 @@ var HAPUS_PLAN = [
   // Angka keuangan dan riwayat transaksi tetap, tanpa nama dan catatan.
   { s: 'Members', anon: { 'Member ID': '#', 'Catatan': '' } },
   { s: 'Tagihan', anon: { 'Member ID': '#', 'Nama Klien': DATAREQ_GONE_NAME, 'Catatan': '' } },
+  { s: 'BuktiBayar', del: 'Member ID', files: 'Bukti File ID' },
   { s: 'Pembayaran', anon: { 'Member ID': '#', 'Catatan': '', 'Bukti File ID': '' }, files: 'Bukti File ID' },
   // Jadwal: sesi yang sudah lewat tetap (hitungan coach), sesi mendatang dihapus.
   { s: 'Schedules', anon: { 'Member ID': '#', 'Nama Member': DATAREQ_GONE_NAME, 'No WA': '', 'Catatan': '' }, futureDel: 'Waktu Mulai' },

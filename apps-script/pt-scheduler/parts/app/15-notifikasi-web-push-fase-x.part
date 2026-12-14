@@ -10,6 +10,8 @@
     perpanjangan: ['Perpanjangan', 'Klien minta perpanjang paket'],
     cuti: ['Cuti', 'Klien minta cuti atau kembali latihan'],
     ulasan: ['Ulasan', 'Klien memberi rating sesi atau evaluasi paket'],   // Fase AK
+    tagihan: ['Tagihan', 'Bukti bayar diterima atau ditolak'],   // Keuangan Gelombang 3 (klien)
+    bayar: ['Bukti bayar', 'Klien mengirim bukti bayar'],   // Keuangan Gelombang 3 (coach)
     // Fase AL (Notif.gs): pemberitahuan coach per jenis. Aktivitas mati bawaan.
     booking: ['Booking', 'Booking baru dan pindah jadwal'],
     batal: ['Batal', 'Sesi dihapus'],
@@ -174,6 +176,7 @@
       buka.want = null;
       try {
         if (w.what === 'sesi' && w.id && window.schedById && window.schedById(w.id)) { window.navigate('calendar'); window.openScheduleDetail(w.id); }
+        else if (w.what === 'keuangan' && window.finGo) window.finGo();
         else if (w.what === 'klien' && w.id && window.members.some(function (m) { return String(m.id) === w.id; })) { window.navigate('clients'); window.openProfile(w.id); }
         else window.navigate('dashboard');
       } catch (e) {}

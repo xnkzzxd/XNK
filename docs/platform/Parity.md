@@ -13,7 +13,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `fetch` | `UrlFetchApp` is not available on the engine: each function that reaches it has its own verdict below. |
 | `library` | Hub coaches run the **Library build**, where `xnk-library/tools/build-lib.js` rewrites 57 places in `src` (their brand instead of "XNK", their own site address, no owner WhatsApp number or Form reviews, `LOCK_DEFAULT_ON = true`, "Didukung XNK"). T-3188: the engine runs that same build for a coach with prop `XNK_BUILD=lib` (`out/worker-lib.js`, loaded on that coach's first call), so a moved hub coach keeps every Library answer; CI runs the whole suite on it (`check-compat.js` with `XNK_ENGINE=1`). The page-side swaps come with their static build (T-3171). |
 
-**312 functions: 283 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
+**316 functions: 287 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
 
 | Function | Kind | Reaches | Verdict | Note |
 | --- | --- | --- | --- | --- |
@@ -52,6 +52,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `decideHoldRequest` | admin | telegram | ok | Alerts by email / push. |
 | `decideLevelSuggestion` | admin |  | ok |  |
 | `decideNutritionAdvice` | admin |  | ok |  |
+| `decidePayClaim` | admin | drive, fetch | ok | As endMyHold: `_pushKick_` (client push after Terima / Tolak) is a no-op on the engine. |
 | `decideRenewal` | admin | telegram | ok | Alerts by email / push. |
 | `deleteBill` | admin |  | ok |  |
 | `deleteClientFood` | admin |  | ok |  |
@@ -132,6 +133,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `getMyMealToday` | member |  | ok |  |
 | `getMyNutrition` | member |  | ok |  |
 | `getMyPackageEval` | member |  | ok |  |
+| `getMyPayInfo` | member | drive | ok | Files in Storage. |
 | `getMyProgram` | member |  | ok |  |
 | `getMyProgramProfile` | member |  | ok |  |
 | `getMyProgress` | member |  | ok |  |
@@ -146,6 +148,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `getMyWorkout` | member |  | ok |  |
 | `getOpenSlots` | public |  | ok |  |
 | `getPackageTrendStats` | admin |  | ok |  |
+| `getPayClaimProof` | admin | drive | ok | Files in Storage. |
 | `getPayQris` | admin | drive | ok | Files in Storage. |
 | `getPeakHourData` | admin |  | ok |  |
 | `getPlanPay` | admin |  | ok |  |
@@ -309,6 +312,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `snoozeCare` | admin |  | ok |  |
 | `submitMyHealthForm` | member | telegram | ok | Alerts by email / push. |
 | `submitMyPackageEval` | member | fetch, telegram | ok | As endMyHold: `_pushKick_` is a no-op on the engine. |
+| `submitMyPayProof` | member | drive, telegram | ok | Files in Storage. Alerts by email / push. |
 | `swapMyExercise` | member |  | ok |  |
 | `swapMyMenuItem` | member |  | ok |  |
 | `swapMyMenuMeal` | member |  | ok |  |

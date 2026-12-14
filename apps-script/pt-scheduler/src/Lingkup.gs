@@ -137,6 +137,9 @@ const COACH_FNS = {
   saveRecurringExpense: ['x'],
   deleteRecurringExpense: ['x'],
   getFinanceOverview: ['x', 'x'],
+  // Keuangan Gelombang 3: bukti bayar klien (BuktiBayar dibatasi _scopeFinRows_ lewat Coach ID tagihan).
+  getPayClaimProof: ['x'],
+  decidePayClaim: ['x', 'x', 'x'],
   // Jadwal milik sendiri.
   getPeakHourData: [],
   getCoachMonthlyStats: ['x', 'x']
@@ -276,7 +279,7 @@ function _scopeByMember_(x, ids) {
 function _scopeFinRows_(name, rows) {
   const c = _scopeCoach_();
   if (!c) return rows;
-  if (name === 'Tagihan' || name === 'Pengeluaran' || name === 'PengeluaranRutin') return rows.filter(function(r) { return String(r['Coach ID'] || '') === c; });
+  if (name === 'Tagihan' || name === 'Pengeluaran' || name === 'PengeluaranRutin' || name === 'BuktiBayar') return rows.filter(function(r) { return String(r['Coach ID'] || '') === c; });
   if (name === 'Pembayaran') {
     const bills = {};
     _finReadRaw_('Tagihan').forEach(function(b) { if (String(b['Coach ID'] || '') === c) bills[String(b['ID Tagihan'])] = true; });

@@ -46,7 +46,7 @@ test('subscribing: only real push services, well-formed keys, member from the to
   ['updates.push.services.mozilla.com', 'web.push.apple.com', 'wns2-par02p.notify.windows.com'].forEach(h => env.call('saveMyPush', ani, sub(h, h)));
   const st = env.call('saveMyPush', ani, sub(1), 'Chrome di HP');
   assert.equal(st.on, true); assert.equal(st.current.subscribed, true);
-  assert.deepEqual(st.kinds, ['sesi', 'pr', 'makan']);
+  assert.deepEqual(st.kinds, ['sesi', 'pr', 'makan', 'tagihan']);
   const rows = env.sheet('PushSubs').rows.slice(1);
   assert.ok(rows.some(r => r[1] === 'member' && r[2] === 'PT-A' && r[6] === 'Chrome di HP'));
   // another client cannot see or remove Ani's device
@@ -80,7 +80,7 @@ test('per-device switches keep their own groups and only accept groups of that r
   assert.throws(() => env.call('setMyPushPrefs', ani, sub(9).endpoint, []), /belum mengaktifkan/);
   env.call('saveAdminPush', admin, sub(2), 'Laptop');
   st = env.call('setAdminPushPrefs', admin, sub(2).endpoint, ['perpanjangan', 'pr', 'aktivitas']);
-  assert.deepEqual(st.kinds, ['sesi', 'booking', 'batal', 'klien', 'perpanjangan', 'cuti', 'ulasan', 'kesehatan', 'data', 'keamanan', 'aktivitas']);   // Notif.gs
+  assert.deepEqual(st.kinds, ['sesi', 'booking', 'batal', 'klien', 'perpanjangan', 'cuti', 'ulasan', 'bayar', 'kesehatan', 'data', 'keamanan', 'aktivitas']);   // Notif.gs
   assert.deepEqual(st.current.off, ['perpanjangan', 'aktivitas'], 'aktivitas is off by default');
 });
 

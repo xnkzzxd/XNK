@@ -11,7 +11,9 @@ const FIN_TABLES = {
   Pengeluaran: ['ID Keluar', 'Tanggal', 'Kategori', 'Jumlah', 'Metode', 'Bukti File ID', 'Catatan', 'Coach ID', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh', 'Rutin ID', 'Bulan Rutin'],
   KategoriKeuangan: ['ID', 'Tipe', 'Nama', 'Urutan', 'Aktif'],
   // Keuangan Gelombang 2: pengeluaran rutin (sewa, internet, iklan) yang menambah dirinya sendiri tiap bulan.
-  PengeluaranRutin: ['ID Rutin', 'Kategori', 'Jumlah', 'Metode', 'Catatan', 'Tanggal Bulanan', 'Mulai', 'Aktif', 'Coach ID', 'Dibuat Pada', 'Diubah Pada']
+  PengeluaranRutin: ['ID Rutin', 'Kategori', 'Jumlah', 'Metode', 'Catatan', 'Tanggal Bulanan', 'Mulai', 'Aktif', 'Coach ID', 'Dibuat Pada', 'Diubah Pada'],
+  // Keuangan Gelombang 3: bukti bayar yang dikirim klien dari portal. Status menunggu → diterima (jadi baris Pembayaran) / ditolak.
+  BuktiBayar: ['ID Bukti', 'ID Tagihan', 'Member ID', 'Jumlah', 'Metode', 'Bukti File ID', 'Status', 'Alasan', 'Coach ID', 'Dibuat Pada', 'Diputus Pada', 'ID Bayar']
 };
 const FIN_DATE_COLS = { Tagihan: ['H:H', 'Q:Q'], Pembayaran: 'D:D', Pengeluaran: ['B:B', 'N:N'], PengeluaranRutin: 'G:G' };   // N = Bulan Rutin, G = Mulai (yyyy-MM)   // Q = Jatuh Tempo (Keuangan Gelombang 1)
 const FIN_DEFAULT_METHODS = ['Tunai', 'Transfer bank', 'QRIS / e-wallet'];
@@ -136,7 +138,7 @@ function _finTextCols_(sheet, name) {
 
 // Cek skema penuh (4 tabel, header, format tanggal, kategori bawaan) paling sering 6 jam sekali, bukan di setiap simpan
 // (2026-11: ±12 panggilan Sheets di bawah kunci membuat "Lunasi" lambat). Naikkan angka kuncinya bila FIN_TABLES berubah.
-const FIN_ENSURE_KEY = 'fin:ensured:4';   // 2: Pembayaran + Coach ID (Fase AE); 3: Tagihan + Jatuh Tempo; 4: pengeluaran rutin
+const FIN_ENSURE_KEY = 'fin:ensured:5';   // 2: Pembayaran + Coach ID (Fase AE); 3: Tagihan + Jatuh Tempo; 4: pengeluaran rutin; 5: bukti bayar klien
 function _finEnsure_() {
   const cache = CacheService.getScriptCache();
   try { if (cache.get(FIN_ENSURE_KEY)) return; } catch (e) {}
@@ -1047,7 +1049,8 @@ function _financePage_(m, y) {
     overview: _finBasicSummary_(_financeSummary_(m, y)),
     bills: bills, payments: payments, expenses: full ? expenses : [], recurring: full ? _finRead_('PengeluaranRutin').map(_finRecurView_) : [], cats: full ? cats : cats.filter(function(c) { return c.type === 'masuk'; }),
     methods: _finMethods_(), portalVisible: PropertiesService.getScriptProperties().getProperty('FIN_PORTAL_VISIBLE') === 'true',
-    full: full, dueDays: _finDueDays_(), payReady: _finPayReady_()
+    full: full, dueDays: _finDueDays_(), payReady: _finPayReady_(),
+    claims: _finClaimsPending_(_finRead_('Tagihan'), members)   // Gelombang 3: bukti bayar klien yang menunggu dicek
   };
 }
 
@@ -1171,16 +1174,185 @@ function exportFinanceCsv(token, kind, from, to) {
   return { filename: 'keuangan-' + kind + '-' + f + '-' + t + '.csv', csv: csv, count: rows.length };
 }
 
-// ── Portal klien (hanya bila diizinkan owner) ───────────────────────────────
+// ── Klien bayar (Keuangan Gelombang 3) ──────────────────────────────────────
+// Portal: tagihan terbuka + info bayar coach (QRIS, rekening). Klien mengirim foto bukti; tagihan TIDAK berubah sampai coach
+// mengetuk Terima (bukti saja tidak pernah melunasi). Tolak = alasan singkat + push ke klien. Tanpa payment gateway.
+
+const FIN_CLAIM_REASON_MAX = 120;
+const FIN_CLAIM_SHOW_REJECT_DAYS = 14;   // bukti ditolak tetap terlihat di portal 14 hari (supaya klien tahu alasannya)
+
+/** Portal melihat tagihan bila pemilik menyalakannya, atau (Gelombang 3) begitu info bayar coach terisi. */
+function _finPortalOn_() {
+  if (!_finOn_()) return false;
+  return PropertiesService.getScriptProperties().getProperty('FIN_PORTAL_VISIBLE') === 'true' || _finPayReady_();
+}
+
+function _finClaimView_(c) {
+  return { id: c['ID Bukti'], billId: String(c['ID Tagihan'] || ''), memberId: String(c['Member ID'] || ''), amount: Number(c.Jumlah) || 0,
+    method: c.Metode || '', status: c.Status || 'menunggu', reason: c.Alasan || '', at: String(c['Dibuat Pada'] || ''), decidedAt: String(c['Diputus Pada'] || '') };
+}
+
+/** Bukti terakhir per tagihan (yang masih berarti untuk portal: menunggu, atau ditolak belum lama). */
+function _finClaimsByBill_(claims) {
+  const out = {}, cut = new Date(Date.now() - FIN_CLAIM_SHOW_REJECT_DAYS * 86400000).toISOString();
+  claims.forEach(function(c) {   // bukti terbaru per tagihan; bukti lama yang ditolak tidak muncul lagi sesudah bukti baru
+    const k = String(c['ID Tagihan'] || '');
+    if (!out[k] || String(c['Dibuat Pada']) > String(out[k]['Dibuat Pada'])) out[k] = c;
+  });
+  Object.keys(out).forEach(function(k) {
+    const c = out[k], st = String(c.Status || '');
+    if (st !== 'menunggu' && !(st === 'ditolak' && String(c['Diputus Pada'] || '') >= cut)) delete out[k];
+  });
+  return out;
+}
+
+/** Daftar bukti yang menunggu dicek (getFinancePage, terlihat sesuai lingkup coach). */
+function _finClaimsPending_(bills, members) {
+  const byBill = {};
+  bills.forEach(function(b) { byBill[b['ID Tagihan']] = b; });
+  return _finRead_('BuktiBayar').filter(function(c) { return c.Status === 'menunggu' && byBill[String(c['ID Tagihan'])]; }).map(function(c) {
+    const v = _finClaimView_(c), b = byBill[v.billId], m = members[v.memberId];
+    v.name = (m && m.name) || b['Nama Klien'] || '';
+    v.packageName = b['Nama Paket'] || '';
+    return v;
+  }).sort(function(a, b) { return a.at < b.at ? -1 : 1; });
+}
+
+function _finClaimFile_(fileId) {
+  if (!fileId) return;
+  try { DriveApp.getFileById(String(fileId)).setTrashed(true); } catch (e) { /* sudah hilang */ }
+}
+
+/** Klien: info bayar coach (hanya untuk klien yang punya tagihan terbuka). QRIS sebagai data URL, tidak pernah tautan. */
+function getMyPayInfo(memberToken) {
+  const m = requireMember_(memberToken);
+  if (!_finPortalOn_() || !_finPayReady_()) return { ready: false };
+  if (!_billsFor_(m.row).some(function(b) { return b.remaining > 0; })) return { ready: false };
+  const p = _finPayRead_();
+  let qris = '';
+  if (p.qris) { try { qris = _photoDataUrl_(PropertiesService.getScriptProperties().getProperty('FIN_PAY_QRIS')); } catch (e) { qris = ''; } }
+  return { ready: true, bank: p.bank, number: p.number, name: p.name, qris: qris };
+}
+
+/** Klien: kirim foto bukti untuk satu tagihan sendiri. Bukti menunggu yang lama untuk tagihan itu diganti. */
+function submitMyPayProof(memberToken, billId, amount, base64Data, mimeType) {
+  const m = requireMember_(memberToken);
+  const memberId = String(m.row[0]).trim();
+  if (!_finPortalOn_()) throw new Error('Pembayaran lewat aplikasi belum aktif.');
+  if (['image/jpeg', 'image/png', 'image/webp'].indexOf(String(mimeType)) === -1) throw new Error('Foto harus berupa JPG, PNG, atau WEBP.');
+  if (typeof base64Data !== 'string' || !base64Data || base64Data.length > 7000000) throw new Error('Ukuran foto maksimal 5 MB.');
+  let first = '', amt = 0;
+  const res = _finLocked_(function() {
+    _finEnsure_();
+    const bill = _finRead_('Tagihan').filter(function(b) { return b['ID Tagihan'] === String(billId) && String(b['Member ID']).trim() === memberId && !b['Diarsipkan Pada']; })[0];
+    if (!bill) throw new Error('Tagihan tidak ditemukan.');
+    const rest = _finBillTotals_(bill, _finRead_('Pembayaran')).remaining;
+    if (rest <= 0) throw new Error('Tagihan ini sudah lunas.');
+    amt = _finAmount_(amount, 'Jumlah');
+    if (amt > rest) throw new Error('Jumlah melebihi sisa tagihan Rp' + rest + '.');
+    if (!_throttle_('bukti-bayar-' + memberId, 5)) throw new Error('Tunggu sebentar, lalu kirim lagi.');
+    const ext = mimeType === 'image/png' ? 'png' : (mimeType === 'image/webp' ? 'webp' : 'jpg');
+    const now = _finNow_();
+    const old = _finRead_('BuktiBayar').filter(function(c) { return c['ID Tagihan'] === bill['ID Tagihan'] && c.Status === 'menunggu'; })[0];
+    const id = old ? old['ID Bukti'] : _finId_('BK');
+    const file = _finProofFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(base64Data), mimeType, 'BUKTI_' + id + '.' + ext));   // tanpa setSharing: privat
+    const fields = { 'ID Tagihan': bill['ID Tagihan'], 'Member ID': memberId, Jumlah: amt, Metode: '', 'Bukti File ID': file.getId(), Status: 'menunggu', Alasan: '', 'Coach ID': String(bill['Coach ID'] || ''), 'Dibuat Pada': now, 'Diputus Pada': '', 'ID Bayar': '' };
+    if (old) { _finUpdate_('BuktiBayar', old._row, fields); _finClaimFile_(old['Bukti File ID']); }
+    else _finAppend_('BuktiBayar', Object.assign({ 'ID Bukti': id }, fields));
+    first = String(m.row[1] || '').trim().split(/\s+/)[0] || 'Klien';
+    return { status: 'success', id: id };
+  });
+  _bumpMember_(memberId);
+  try {
+    const rp = 'Rp' + String(amt).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    kirimNotifTelegram_('💳 <b>BUKTI BAYAR MASUK</b>\n' + first + ' · ' + rp + '\nCek di Keuangan.', {
+      type: 'bayar', push: { title: 'Bukti bayar masuk', body: first + ' · ' + rp + '. Cek lalu terima.' }, url: _notifUrl_('keuangan') });
+  } catch (e) { Logger.log('Pemberitahuan bukti bayar gagal: ' + e); }
+  res.bills = _billsFor_(m.row);
+  return res;
+}
+
+/** Admin: foto bukti klien (data URL, lewat token). */
+function getPayClaimProof(token, claimId) {
+  requireAdmin_(token);
+  _finRequire_();
+  const c = _finRead_('BuktiBayar').filter(function(x) { return x['ID Bukti'] === String(claimId); })[0];
+  if (!c) throw new Error('Bukti tidak ditemukan.');
+  if (!c['Bukti File ID']) throw new Error('Foto bukti sudah dihapus.');
+  return { id: String(claimId), dataUrl: _photoDataUrl_(String(c['Bukti File ID'])) };
+}
+
+/**
+ * Admin: putuskan bukti klien. action 'terima' → baris Pembayaran (foto bukti ikut, metode dari opts.method, tanggal opts.date
+ * atau hari ini, jumlah opts.amount atau jumlah bukti); 'tolak' → opts.reason wajib, foto dibuang, klien mendapat push.
+ */
+function decidePayClaim(token, claimId, action, opts) {
+  requireAdmin_(token);
+  _finRequire_();
+  opts = opts || {};
+  if (action !== 'terima' && action !== 'tolak') throw new Error('Pilih terima atau tolak.');
+  let push = null;
+  const res = _finLocked_(function() {
+    _finEnsure_();
+    const c = _finRead_('BuktiBayar').filter(function(x) { return x['ID Bukti'] === String(claimId); })[0];
+    if (!c) throw new Error('Bukti tidak ditemukan.');
+    if (c.Status !== 'menunggu') return { status: 'success', already: true, claim: _finClaimView_(c) };
+    const now = _finNow_();
+    const bill = _finRead_('Tagihan').filter(function(b) { return b['ID Tagihan'] === String(c['ID Tagihan']); })[0];
+    if (!bill) throw new Error('Tagihan tidak ditemukan.');
+    const memberId = String(c['Member ID'] || '');
+    if (action === 'tolak') {
+      const reason = _finText_(opts.reason, FIN_CLAIM_REASON_MAX, 'Alasan');
+      if (!reason) throw new Error('Tulis alasan singkat.');
+      _finUpdate_('BuktiBayar', c._row, { Status: 'ditolak', Alasan: reason, 'Diputus Pada': now, 'Bukti File ID': '' });
+      _finClaimFile_(c['Bukti File ID']);
+      push = { memberId: memberId, slot: c['ID Bukti'], title: 'Bukti bayar belum diterima', body: reason };
+      return { status: 'success', claim: Object.assign(_finClaimView_(c), { status: 'ditolak', reason: reason, decidedAt: now }), memberId: memberId };
+    }
+    const method = _finCheckMethod_(opts.method);
+    const date = opts.date ? _finCheckDate_(opts.date) : _todayWib_();
+    const amount = opts.amount != null && opts.amount !== '' ? _finAmount_(opts.amount, 'Jumlah') : (Number(c.Jumlah) || 0);
+    const payments = _finRead_('Pembayaran');
+    const rest = _finBillTotals_(bill, payments).remaining;
+    if (bill['Diarsipkan Pada']) throw new Error('Tagihan sudah diarsipkan.');
+    if (amount <= 0) throw new Error('Jumlah harus lebih dari 0.');
+    if (amount > rest) throw new Error('Jumlah melebihi sisa tagihan Rp' + rest + '.');
+    const payId = _finId_('BY');
+    const row = { 'ID Bayar': payId, 'ID Tagihan': bill['ID Tagihan'], 'Member ID': memberId, Tanggal: date, Jumlah: amount, Metode: method, Kategori: 'Paket',
+      'Bukti File ID': String(c['Bukti File ID'] || ''), Catatan: 'Bukti dari klien', 'Dibuat Pada': now, 'Diubah Pada': now, 'Coach ID': String(bill['Coach ID'] || '') };
+    _finAppend_('Pembayaran', row);
+    _finUpdate_('BuktiBayar', c._row, { Status: 'diterima', Metode: method, Jumlah: amount, 'Diputus Pada': now, 'ID Bayar': payId });
+    const t = _finCacheStatus_(bill['ID Tagihan'], bill, payments.concat([row]));
+    push = { memberId: memberId, slot: c['ID Bukti'], title: 'Pembayaran diterima', body: 'Rp' + String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (t.remaining > 0 ? ' tercatat. Sisa Rp' + String(t.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '.' : ' tercatat. Lunas, terima kasih.') };
+    return { status: 'success', memberId: memberId, claim: Object.assign(_finClaimView_(c), { status: 'diterima', method: method, amount: amount, decidedAt: now }),
+      payment: _finPaymentView_(row), bill: { id: bill['ID Tagihan'], net: t.net, paid: t.paid, remaining: t.remaining, status: t.status, lastPaid: t.lastPaid } };
+  });
+  if (push) {
+    try {
+      _pushEvent_({ target: 'm:' + push.memberId, kind: 'tagihan', slot: 'bukti-' + push.slot, title: push.title, body: _pushClip_(push.body, 140), url: '/', tag: 'tagihan-' + push.slot });
+    } catch (e) { Logger.log('Push bukti bayar gagal: ' + e); }
+  }
+  return _bumpAfter_(res.memberId ? [res.memberId] : [], res);
+}
+
+// ── Portal klien ────────────────────────────────────────────────────────────
 
 function _billsFor_(row) {
   const memberId = String(row[0]).trim();
-  if (!_finOn_() || PropertiesService.getScriptProperties().getProperty('FIN_PORTAL_VISIBLE') !== 'true') return [];
+  if (!_finPortalOn_()) return [];
   const payments = _finRead_('Pembayaran');
+  const claims = _finClaimsByBill_(_finRead_('BuktiBayar').filter(function(c) { return String(c['Member ID']).trim() === memberId; }));
+  const canPay = _finPayReady_();
+  const today = _todayWib_();
   return _finRead_('Tagihan').filter(function(b) { return String(b['Member ID']).trim() === memberId && !b['Diarsipkan Pada']; })
     .map(function(b) {
-      const t = _finBillTotals_(b, payments);
-      return { paket: b['Nama Paket'] || '', tanggal: b.Tanggal, total: t.net, paid: t.paid, remaining: t.remaining, status: t.status, lastPaid: t.lastPaid };
+      const t = _finBillTotals_(b, payments), due = _finDueOf_(b);
+      const late = due && t.remaining > 0 ? Math.max(0, Math.round((new Date(today + 'T00:00:00Z') - new Date(due + 'T00:00:00Z')) / 86400000)) : 0;
+      const c = claims[b['ID Tagihan']];
+      const out = { id: b['ID Tagihan'], paket: b['Nama Paket'] || '', tanggal: b.Tanggal, total: t.net, paid: t.paid, remaining: t.remaining, status: t.status, lastPaid: t.lastPaid,
+        due: due, lateDays: late, canPay: canPay && t.remaining > 0 };
+      if (c && t.remaining > 0) out.claim = { status: c.Status, amount: Number(c.Jumlah) || 0, at: String(c['Dibuat Pada'] || ''), reason: c.Status === 'ditolak' ? String(c.Alasan || '') : '' };
+      return out;
     }).sort(function(a, b) { return a.tanggal < b.tanggal ? 1 : -1; });
 }
 function getMyBills(memberToken) { return _billsFor_(requireMember_(memberToken).row); }
