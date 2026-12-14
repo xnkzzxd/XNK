@@ -132,7 +132,7 @@
       // Simpanan keuangan sedang berjalan: layar (optimistic) lebih baru dari jawaban ini. Ambil lagi setelah antrean kosong.
       if (window.wqStale(snap)) { window.wqOnIdle('fin-page', function () { finLoad({ force: true }); }); return; }
       fin.ovs[finMk(r.year, r.month)] = r.overview;
-      fin.data = { from: r.from, bills: r.bills, payments: r.payments || [], expenses: r.expenses || [], cats: r.cats || [], methods: r.methods || [] };
+      fin.data = { from: r.from, bills: r.bills, payments: r.payments || [], expenses: r.expenses || [], recurring: r.recurring || [], dueDays: r.dueDays == null ? 3 : r.dueDays, cats: r.cats || [], methods: r.methods || [] };
       fin.cats = fin.data.cats;
       if (fin.data.methods.length) fin.methods = fin.data.methods;
       fin.portal = !!r.portalVisible;
@@ -189,7 +189,7 @@
     if (finSecLocked(t)) { window.planLockedOpen('finance'); return; }
     if (t === fin.tab && (t === 'home' || !finPhone())) return;
     const was = fin.tab;
-    fin.tab = t; fin.filter = t === 'bills' ? 'open' : 'all';
+    fin.tab = t; fin.filter = t === 'bills' ? 'open' : 'all'; fin.sel = null;
     if (finPhone() && t !== 'home' && was === 'home') { try { history.pushState(window.bkState({ xnkFin: t }), ''); fin.pushed = true; } catch (e) { fin.pushed = false; } }
     else if (fin.pushed && t !== 'home' && history.state && history.state.xnkFin) { try { history.replaceState(Object.assign({}, history.state, { xnkFin: t }), ''); } catch (e) {} }
     renderFinance(true);
@@ -210,7 +210,7 @@
   });
   window.finFilter = function (f) {
     if (fin.tab !== 'bills' && fin.tab !== 'exps') window.finTab('bills');   // saringan milik daftar tagihan
-    fin.filter = f; finDerive(); finRenderList(); finLoad();
+    fin.filter = f; fin.sel = null; finDerive(); finRenderList(); finLoad();
   };
   window.finTagih = function () { fin.q = ''; window.finFilter('open'); };
 
@@ -230,7 +230,7 @@
       '<h2 class="pane-title" id="fin-pane-title">' + h(FIN_SECTIONS.filter(function (s) { return s[0] === fin.tab; })[0][2]) + '</h2>' +
       '<div class="fin-month"><button type="button" class="icon-btn plain" onclick="window.finMonth(-1)" aria-label="Bulan sebelumnya">' + icon('chevron-left') + '</button>' +
       '<b id="fin-month">' + h(finMonthLabel()) + '</b><button type="button" class="icon-btn plain" onclick="window.finMonth(1)" aria-label="Bulan berikutnya">' + icon('chevron-right') + '</button></div></div>' +
-      '<div id="fin-tools"></div><div id="fin-list" class="stack"></div></section></div></div>';
+      '<div id="fin-tools"></div><div id="fin-list" class="stack"></div><div id="fin-bulk"></div></section></div></div>';
     paintIcons();
     finDerive();
     finRenderHead();
@@ -327,21 +327,24 @@
       fl.innerHTML = '';
       el.innerHTML = finHomeHtml();
     } else if (fin.tab === 'bills') {
-      if (!keepQ) fl.innerHTML = '<div class="fin-tools">' + finSearchBox() + finFilterSel([['Belum lunas', 'open'], ['Bulan ini', 'all'], ['DP', 'DP'], ['Lunas', 'Lunas'], ['Arsip', 'arsip']]) + '</div>';
+      const btns = fin.sel ? '<button type="button" class="btn btn-outline btn-sm" onclick="window.finSelAll()">Pilih semua</button><button type="button" class="btn btn-outline btn-sm" onclick="window.finSelOff()">Batal</button>'
+        : (fin.filter !== 'arsip' ? '<button type="button" class="btn btn-outline btn-sm" onclick="window.finSelOn()">' + icon('list-checks') + 'Pilih</button>' : '') + add('Tagihan', 'window.finNbOpen()');
+      if (!keepQ) fl.innerHTML = '<div class="fin-tools">' + finSearchBox() + finFilterSel([['Belum lunas', 'open'], ['Bulan ini', 'all'], ['DP', 'DP'], ['Lunas', 'Lunas'], ['Arsip', 'arsip']]) + '<div class="fin-tools-btns">' + btns + '</div></div>';
       if (!fin.bills) el.innerHTML = finListWait();
       else if (!fin.bills.length && fin.q) el.innerHTML = emptyState('search', 'Tidak ada yang cocok', 'Coba nama lain.');
-      else el.innerHTML = fin.bills.length ? '<div class="list fin-rows">' + finGroupedRows(fin.bills) + '</div>' : emptyState('receipt', fin.filter === 'open' ? 'Semua lunas' : 'Belum ada tagihan', 'Tagihan dibuat otomatis dari paket baru dan perpanjangan.');
+      else el.innerHTML = fin.bills.length ? '<div class="list fin-rows' + (fin.sel ? ' fin-sel-on' : '') + '">' + finGroupedRows(fin.bills) + '</div>' : emptyState('receipt', fin.filter === 'open' ? 'Semua lunas' : 'Belum ada tagihan', fin.filter === 'open' ? '' : 'Dari paket, atau buat sendiri lewat + Tagihan.');
     } else if (fin.tab === 'pays') {
       fl.innerHTML = '<div class="fin-tools"><span class="fin-tools-sum num">' + (fin.ov ? h(finRp(fin.ov.masuk)) : '') + '</span>' + add('Catat', 'window.finOpenPayment(null)') + '</div>';
       const pays = finMonthPays();
       el.innerHTML = !pays ? finListWait() : pays.length ? '<div class="list fin-rows">' + pays.map(finPayRow).join('') + '</div>' : emptyState('banknote', 'Belum ada pembayaran', 'Pembayaran bulan ini muncul di sini.');
     } else if (fin.tab === 'exps') {
       fl.innerHTML = '<div class="fin-tools">' + finFilterSel([['Bulan ini', 'all'], ['Arsip', 'arsip']]) + add('Tambah', 'window.finOpenExpense(null)') + '</div>';
-      el.innerHTML = !fin.exps ? finListWait() : fin.exps.length ? '<div class="list fin-rows">' + fin.exps.map(finExpRow).join('') + '</div>' : emptyState('wallet', 'Belum ada pengeluaran', 'Sewa tempat, alat, iklan, dan lainnya.');
+      el.innerHTML = (!fin.exps ? finListWait() : fin.exps.length ? '<div class="list fin-rows">' + fin.exps.map(finExpRow).join('') + '</div>' : emptyState('wallet', 'Belum ada pengeluaran', 'Sewa tempat, alat, iklan, dan lainnya.')) + (fin.filter === 'arsip' ? '' : finRtHtml());
     } else {
       fl.innerHTML = '';
       el.innerHTML = finReportHtml();
     }
+    finRenderBulk();
     paintIcons();
     highlightSelection();
   }
@@ -408,6 +411,13 @@
   }
   // Baris tagihan: nama + sisa (kanan), lalu paket · status / jatuh tempo, dan Lunasi untuk yang belum lunas.
   function finBillRow(b) {
+    if (fin.sel && !b.archived) {   // Gelombang 2: mode pilih = ketuk untuk memilih, tanpa geser dan tanpa Lunasi di baris
+      const on = !!fin.sel[b.id];
+      return '<div class="list-item fin-bill fin-pick' + (on ? ' is-on' : '') + '" data-key="bill:' + h(b.id) + '" role="checkbox" aria-checked="' + on + '" tabindex="0" onclick="window.finSelTap(\'' + h(b.id) + '\')">' +
+        '<span class="fin-check" aria-hidden="true">' + icon('check') + '</span>' +
+        '<div class="fin-bill-top"><p class="li-title clamp-2">' + h(b.name || '(Tanpa nama)') + '</p><b class="num fin-bill-amt">' + h(finRp(b.remaining > 0 ? b.remaining : b.paid || 0)) + '</b></div>' +
+        '<div class="fin-bill-sub"><span class="li-sub">' + (b.packageName ? h(b.packageName) + ' · ' : '') + (b.remaining > 0 ? (b.lateDays > 0 ? '<span class="fin-late">Telat ' + b.lateDays + ' hari</span>' : 'Jatuh tempo ' + h(finDay(b.due))) : 'Lunas') + '</span></div></div>';
+    }
     const right = b.archived ? '<button type="button" class="btn btn-outline btn-sm" onclick="event.stopPropagation();window.finRestore(\'bill\',\'' + h(b.id) + '\')">Pulihkan</button>'
       : '<b class="num fin-bill-amt">' + h(finRp(b.remaining > 0 ? b.remaining : b.paid || 0)) + '</b>';
     const when = b.archived ? h(b.date) : !(b.remaining > 0) ? 'Lunas' + (b.lastPaid ? ' ' + h(finDay(b.lastPaid)) : '')
@@ -469,7 +479,7 @@
   })();
   function finExpRow(e) {
     return '<div class="list-item" role="button" tabindex="0" onclick="window.finOpenExpense(\'' + h(e.id) + '\')" style="min-height:56px">' +
-      '<div style="min-width:0"><p class="li-title truncate">' + h(e.category) + (e.note ? ' · ' + h(e.note) : '') + '</p><p class="li-sub">' + h(e.date) + ' · ' + h(e.method) + (e.hasProof ? ' · 📎' : '') + '</p></div>' +
+      '<div style="min-width:0"><p class="li-title truncate">' + h(e.category) + (e.note ? ' · ' + h(e.note) : '') + '</p><p class="li-sub">' + h(e.date) + ' · ' + h(e.method) + (e.recurId ? ' · Rutin' : '') + (e.hasProof ? ' · 📎' : '') + '</p></div>' +
       '<span class="li-trail">' + (e.archived ? '<button type="button" class="btn btn-outline btn-sm" onclick="event.stopPropagation();window.finRestore(\'expense\',\'' + h(e.id) + '\')">Pulihkan</button>' : '<b class="num">' + h(finRp(e.amount)) + '</b>') + '</span></div>';
   }
   // Laporan (2026-11): dibanding bulan lalu, metode bayar, dan rata-rata hari sampai lunas. Semua dihitung di browser dari data
@@ -706,13 +716,17 @@
   window.finBill_wa = function (id) {
     const b = fin.detail && fin.detail.bill;
     if (!b || !b.phone) return;
-    const first = String(b.name || '').split(' ')[0] || '';
-    const text = 'Hai ' + first + ', sisa pembayaran paket ' + b.packageName + ' Rp' + String(b.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '. Terima kasih 🙏';
-    window.open('https://wa.me/' + String(b.phone).replace(/\D/g, '') + '?text=' + encodeURIComponent(text), '_blank');
+    window.open(finWaUrl(b), '_blank');
   };
+  function finWaUrl(b) {
+    const first = String(b.name || '').split(' ')[0] || '';
+    const text = 'Hai ' + first + ', sisa pembayaran ' + (b.manual ? '' : 'paket ') + b.packageName + ' Rp' + String(b.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '. Terima kasih 🙏';
+    return 'https://wa.me/' + String(b.phone).replace(/\D/g, '') + '?text=' + encodeURIComponent(text);
+  }
   window.finBillMenu = function (id) {
     const b = fin.detail && fin.detail.bill;
     if (!b) return;
+    if (b.manual) { window.finNbOpen(b.id); return; }
     $('fin-bill-title').textContent = b.name || 'Tagihan';
     $('fin-bill-discount').value = b.discount ? String(b.discount).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
     $('fin-bill-total').value = String(b.total).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -753,13 +767,13 @@
 
   // Sheet pembayaran / pengeluaran
   window.finFmt = function (el) { const n = finNum(el.value); el.value = n ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; };
-  function finChips(id, list, sel) {
-    return list.map(function (v) { return '<button type="button" class="chip' + (v === sel ? ' active' : '') + '" data-v="' + h(v) + '" onclick="window.finPick(\'' + id + '\',this)">' + h(v) + '</button>'; }).join('');
+  // Gelombang 2: metode dan kategori = menu pilih (tanpa chip, aturan pemilik). ask = baris "Pilih …" di atas, tanpa pilihan awal.
+  function finOpts(list, sel, ask) {
+    return (ask ? '<option value=""' + (sel ? '' : ' selected') + ' disabled>' + h(ask) + '</option>' : '') +
+      list.map(function (v) { return '<option value="' + h(v) + '"' + (v === sel ? ' selected' : '') + '>' + h(v) + '</option>'; }).join('') +
+      (sel && list.indexOf(sel) === -1 ? '<option value="' + h(sel) + '" selected>' + h(sel) + '</option>' : '');
   }
-  window.finPick = function (id, btn) {
-    $(id).querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('active', c === btn); });
-  };
-  function finPicked(id) { const c = $(id).querySelector('.chip.active'); return c ? c.getAttribute('data-v') : ''; }
+  function finPicked(id) { const el = $(id); return el ? el.value : ''; }
   function finCats(type) {
     return (fin.cats || []).filter(function (c) { return c.type === type && c.active; }).map(function (c) { return c.name; });
   }
@@ -810,8 +824,8 @@
       $('fin-pay-amount').value = remaining ? String(remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : (edit ? String(edit.amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '');
       $('fin-pay-date').value = edit ? edit.date : finToday();
       $('fin-pay-note').value = edit ? edit.note : '';
-      $('fin-pay-method').innerHTML = finChips('fin-pay-method', fin.methods, edit ? edit.method : fin.methods[0]);
-      $('fin-pay-cat').innerHTML = finChips('fin-pay-cat', finCats('masuk'), edit ? edit.category : finCats('masuk')[0]);
+      $('fin-pay-method').innerHTML = finOpts(fin.methods, edit ? edit.method : fin.methods[0]);
+      $('fin-pay-cat').innerHTML = finOpts(finCats('masuk'), edit ? edit.category : finCats('masuk')[0]);
       $('fin-pay-cat-wrap').classList.toggle('hide', !!(billId || (edit && edit.billId)));
       $('fin-pay-proof').value = ''; $('fin-pay-proof-lbl').textContent = edit && edit.hasProof ? 'Ganti foto bukti' : 'Tambah foto bukti'; fin.proof = null;
       $('fin-pay-view').classList.toggle('hide', !(edit && edit.hasProof));
@@ -880,16 +894,13 @@
     fin.lunasId = id;
     $('fin-lunas-text').innerHTML = 'Lunasi <b class="num">' + h(finRp(b.remaining)) + '</b> untuk <b>' + h(b.name || 'klien ini') + '</b>?';
     $('fin-lunas-sub').textContent = [b.packageName, b.status === 'DP' ? 'sudah dibayar ' + finRp(b.paid) : ''].filter(Boolean).join(' · ');
-    $('fin-lunas-method').innerHTML = fin.methods.map(function (v) { return '<button type="button" class="chip" data-v="' + h(v) + '" aria-pressed="false" onclick="window.finLunasPick(this)">' + h(v) + '</button>'; }).join('');
+    $('fin-lunas-method').innerHTML = finOpts(fin.methods, '', 'Pilih metode');
     $('fin-lunas-date').value = finToday();
     $('fin-lunas-err').textContent = '';
     $('fin-lunas-go').disabled = true;
     openSheet('sheet-fin-lunas');
   };
-  window.finLunasPick = function (btn) {
-    $('fin-lunas-method').querySelectorAll('.chip').forEach(function (c) { const on = c === btn; c.classList.toggle('active', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-    $('fin-lunas-go').disabled = false;
-  };
+  window.finLunasPick = function () { $('fin-lunas-go').disabled = !finPicked('fin-lunas-method'); };
   window.finLunasGo = function (e) {
     if (e) e.preventDefault();
     const b = finBillById(fin.lunasId) || (fin.detail && fin.detail.bill);
@@ -931,8 +942,9 @@
       $('fin-exp-amount').value = edit ? String(edit.amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
       $('fin-exp-date').value = edit ? edit.date : finToday();
       $('fin-exp-note').value = edit ? edit.note : '';
-      $('fin-exp-cat').innerHTML = finChips('fin-exp-cat', finCats('keluar'), edit ? edit.category : finCats('keluar')[0]);
-      $('fin-exp-method').innerHTML = finChips('fin-exp-method', fin.methods, edit ? edit.method : fin.methods[0]);
+      $('fin-exp-cat').innerHTML = finOpts(finCats('keluar'), edit ? edit.category : finCats('keluar')[0]);
+      $('fin-exp-method').innerHTML = finOpts(fin.methods, edit ? edit.method : fin.methods[0]);
+      $('fin-exp-rutin').checked = !!fin.expRutin; if (fin.expRutin) $('fin-exp-title').textContent = 'Pengeluaran rutin'; $('fin-exp-rutin-wrap').classList.toggle('hide', !!edit); fin.expRutin = false;
       $('fin-exp-proof').value = ''; $('fin-exp-proof-lbl').textContent = edit && edit.hasProof ? 'Ganti foto nota' : 'Tambah foto nota'; fin.proof = null;
       $('fin-exp-view').classList.toggle('hide', !(edit && edit.hasProof));
       $('fin-exp-view').onclick = function () { window.finViewProof('expense', id, 'fin-exp-proof-box'); };
@@ -948,6 +960,7 @@
   window.finExpSave = function (e) {
     e.preventDefault();
     const x = { id: fin.expId || undefined, amount: finNum($('fin-exp-amount').value), date: $('fin-exp-date').value, category: finPicked('fin-exp-cat'), method: finPicked('fin-exp-method'), note: $('fin-exp-note').value };
+    if (!x.id && $('fin-exp-rutin').checked) { window.finRtFromExpense(x); return; }
     // Langsung di layar, antrean simpan (nomor pesanan mencegah dobel); foto nota diunggah di belakang setelah ada id.
     const upload = finTakeProof('expense');
     const tmp = x.id ? '' : window.tmpId();
@@ -965,6 +978,245 @@
     window.closeModal();
     const undo = finFlag('expense', id, true);
     optimistic({ q: { mode: 'admin', fn: 'archiveFinanceItem', args: ['expense', id] }, ok: 'Diarsipkan. Pulihkan lewat filter Arsip.', label: 'Arsipkan pengeluaran', undo: undo, then: finReloadSoon });
+  };
+  // ── Keuangan Gelombang 2 (2026-12-14): tagihan manual, pilih banyak, pengeluaran rutin ─────────────────────
+  // Tagihan manual (sesi satuan, tambahan, merchandise): lembar #sheet-fin-nb, langsung di layar (id sementara), server
+  // saveManualBill. Tagihan paket tetap lewat lembar Ubah tagihan; hanya tagihan manual tanpa pembayaran yang bisa dihapus.
+  const finLate = function (due) { return due ? Math.max(0, Math.round((new Date(finWibDay() + 'T00:00:00Z') - new Date(due + 'T00:00:00Z')) / 86400000)) : 0; };
+  const finAddDays = function (d, n) { return /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? new Date(new Date(d + 'T00:00:00Z').getTime() + n * 86400000).toISOString().slice(0, 10) : ''; };
+  function finDueDays() { return fin.data && fin.data.dueDays != null ? fin.data.dueDays : 3; }
+  window.finNbOpen = function (id) {
+    finBoot();
+    const b = id ? finBillById(id) : null;
+    fin.nbId = b ? b.id : null;
+    const list = (window.members || []).slice().sort(function (x, y) { return String(x.name || '').localeCompare(String(y.name || '')); });
+    const cur = b ? b.memberId : '';
+    $('fin-nb-member').innerHTML = '<option value=""' + (cur ? '' : ' selected') + ' disabled>Pilih klien</option>' + list.map(function (m) {
+      return '<option value="' + h(String(m.id)) + '"' + (String(m.id) === cur ? ' selected' : '') + '>' + h(m.name || '') + '</option>';
+    }).join('') + (cur && !list.some(function (m) { return String(m.id) === cur; }) ? '<option value="' + h(cur) + '" selected>' + h(b.name || cur) + '</option>' : '');
+    $('fin-nb-title').textContent = b ? 'Ubah tagihan' : 'Tagihan baru';
+    $('fin-nb-what').value = b ? b.packageName : '';
+    $('fin-nb-amount').value = b ? String(b.total).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+    $('fin-nb-date').value = b ? b.date : finToday();
+    $('fin-nb-due').value = b ? b.due : finAddDays(finToday(), finDueDays());
+    $('fin-nb-note').value = b ? b.note : '';
+    $('fin-nb-err').textContent = '';
+    const del = $('fin-nb-del');
+    del.classList.toggle('hide', !b);
+    del.textContent = b && finPaysOf(b.id).length ? 'Arsipkan tagihan' : 'Hapus tagihan';
+    fin.nbDue = $('fin-nb-due').value;
+    openSheet('sheet-fin-nb');
+  };
+  // Tanggal diubah: jatuh tempo ikut selama belum diubah sendiri.
+  window.finNbDate = function () {
+    const due = $('fin-nb-due');
+    if (due.value === fin.nbDue) { due.value = finAddDays($('fin-nb-date').value, finDueDays()); fin.nbDue = due.value; }
+  };
+  window.finNbSave = function (e) {
+    e.preventDefault();
+    const err = $('fin-nb-err');
+    const b = { id: fin.nbId || undefined, memberId: $('fin-nb-member').value, title: $('fin-nb-what').value.trim(), amount: finNum($('fin-nb-amount').value),
+      date: $('fin-nb-date').value, due: $('fin-nb-due').value, note: $('fin-nb-note').value };
+    if (!b.memberId) { err.textContent = 'Pilih klien.'; return; }
+    if (!b.title) { err.textContent = 'Isi untuk apa tagihan ini.'; return; }
+    if (!b.amount) { err.textContent = 'Isi jumlahnya.'; return; }
+    if (b.due && b.due < b.date) { err.textContent = 'Jatuh tempo tidak boleh sebelum tanggal tagihan.'; return; }
+    const d = fin.data, tmp = b.id ? '' : window.tmpId();
+    let undo = null;
+    if (d) {
+      const snap = { bills: JSON.stringify(d.bills), ovs: JSON.stringify(fin.ovs) };
+      const m = (window.members || []).filter(function (x) { return String(x.id) === b.memberId; })[0] || {};
+      const due = b.due || finAddDays(b.date, finDueDays());
+      const fields = { memberId: b.memberId, name: m.name || '', phone: m.phone || '', packageName: b.title, date: b.date, due: due, dueSet: true, total: b.amount, note: b.note, lateDays: finLate(due) };
+      const row = b.id ? finBillById(b.id) : null;
+      if (row) Object.assign(row, fields);
+      else d.bills.unshift(Object.assign({ id: tmp, trxId: '', packageId: '', coachId: '', discount: 0, net: 0, paid: 0, remaining: 0, status: 'Belum bayar', lastPaid: '', ageDays: 0, archived: false, manual: true }, fields));
+      finRecalc(b.id || tmp);
+      finCacheSave(); finPaint();
+      undo = function () { d.bills = JSON.parse(snap.bills); fin.ovs = JSON.parse(snap.ovs); finCacheSave(); finPaint(); };
+    }
+    optimistic({ q: { mode: 'admin', fn: 'saveManualBill', args: [b] }, tmp: tmp || undefined, sheet: true, errEl: 'fin-nb-err', ok: b.id ? 'Tagihan disimpan.' : 'Tagihan dibuat.', label: 'Tagihan', undo: undo,
+      then: function (r) {
+        if (fin.data && r && r.bill) {
+          const cur = finBillById(r.bill.id) || (tmp ? finBillById(tmp) : null);
+          if (cur) Object.assign(cur, r.bill);
+          finCacheSave(); finPaint();
+        }
+        finReloadSoon();
+      } });
+  };
+  window.finNbDelete = function () {
+    const id = fin.nbId, b = id && finBillById(id);
+    if (!b) return;
+    if (finPaysOf(id).length) { fin.detail = { bill: b, payments: finPaysOf(id) }; window.finBillArchive(); return; }
+    window.closeModal(); if (ui.detail === 'bill:' + id) window.closeDetail();
+    const d = fin.data, snap = { bills: JSON.stringify(d.bills), ovs: JSON.stringify(fin.ovs) };
+    b.archived = true; finRecalc(id);   // keluar dari angka tunggakan, lalu dari daftar
+    d.bills = d.bills.filter(function (x) { return x.id !== id; });
+    finCacheSave(); finPaint();
+    optimistic({ q: { mode: 'admin', fn: 'deleteBill', args: [id] }, ok: 'Tagihan dihapus.', label: 'Hapus tagihan',
+      undo: function () { d.bills = JSON.parse(snap.bills); fin.ovs = JSON.parse(snap.ovs); finCacheSave(); finPaint(); }, then: finReloadSoon });
+  };
+
+  // Pilih banyak tagihan: Lunasi (satu metode), Tagih lewat WA (satu tombol per klien), Arsipkan. fin.sel = {id: true} atau null.
+  window.finSelOn = function () { fin.sel = {}; finSwipeClose(); if (ui.detail && /^bill:/.test(ui.detail)) window.closeDetail(); finRenderList(); };
+  window.finSelOff = function () { fin.sel = null; finRenderList(); };
+  window.finSelTap = function (id) { if (!fin.sel) return; if (fin.sel[id]) delete fin.sel[id]; else fin.sel[id] = true; finRenderList(); };
+  window.finSelAll = function () {
+    if (!fin.sel || !fin.bills) return;
+    const live = fin.bills.filter(function (b) { return !b.archived; });
+    const all = live.length && live.every(function (b) { return fin.sel[b.id]; });
+    fin.sel = {};
+    if (!all) live.slice(0, 50).forEach(function (b) { fin.sel[b.id] = true; });
+    finRenderList();
+  };
+  function finSelBills() {
+    if (!fin.sel || !fin.data) return [];
+    return fin.data.bills.filter(function (b) { return fin.sel[b.id] && !b.archived; });
+  }
+  function finRenderBulk() {
+    const el = $('fin-bulk');
+    if (!el) return;
+    if (!fin.sel || fin.tab !== 'bills') { el.innerHTML = ''; return; }
+    const list = finSelBills(), n = list.length, sum = list.reduce(function (s, b) { return s + (b.remaining || 0); }, 0);
+    const open = list.filter(function (b) { return b.remaining > 0; }).length;
+    const btn = function (ic, label, fn, off) { return '<button type="button" class="fin-bulk-btn"' + (off ? ' disabled' : '') + ' onclick="' + fn + '">' + icon(ic) + '<span>' + label + '</span></button>'; };
+    el.innerHTML = '<div class="fin-bulk-bar" role="toolbar" aria-label="Aksi untuk tagihan terpilih">' +
+      '<button type="button" class="icon-btn plain fin-bulk-x" onclick="window.finSelOff()" aria-label="Selesai memilih">' + icon('x') + '</button>' +
+      '<div class="fin-bulk-n"><b>' + (n ? n + ' dipilih' : 'Pilih tagihan') + '</b><span class="num">' + (n ? h(finRpShort(sum)) + ' sisa' : '') + '</span></div>' +
+      btn('message-circle', 'Tagih', 'window.finBulkWa()', !open) + btn('archive', 'Arsip', 'window.finBulkArchive()', !n) + btn('check', 'Lunasi', 'window.finBulkLunas()', !open) + '</div>';
+    paintIcons();
+  }
+  window.finBulkLunas = function () {
+    const list = finSelBills().filter(function (b) { return b.remaining > 0; });
+    if (!list.length) return;
+    const sum = list.reduce(function (s, b) { return s + b.remaining; }, 0);
+    $('fin-bulk-text').innerHTML = 'Lunasi <b>' + list.length + ' tagihan</b> · <b class="num">' + h(finRp(sum)) + '</b>?';
+    $('fin-bulk-method').innerHTML = finOpts(fin.methods, '', 'Pilih metode');
+    $('fin-bulk-date').value = finToday();
+    $('fin-bulk-err').textContent = '';
+    $('fin-bulk-go').disabled = true;
+    openSheet('sheet-fin-bulk');
+  };
+  window.finBulkPick = function () { $('fin-bulk-go').disabled = !finPicked('fin-bulk-method'); };
+  window.finBulkPayGo = function (e) {
+    if (e) e.preventDefault();
+    const method = finPicked('fin-bulk-method'), date = $('fin-bulk-date').value || finToday();
+    if (!method) { $('fin-bulk-err').textContent = 'Pilih metode pembayaran dulu.'; return; }
+    const d = fin.data, list = finSelBills().filter(function (b) { return b.remaining > 0; });
+    if (!d || !list.length) return;
+    const snap = { payments: d.payments.slice(), bills: JSON.stringify(d.bills), ovs: JSON.stringify(fin.ovs) };
+    const tmps = {};
+    list.forEach(function (b) {
+      tmps[b.id] = window.tmpId();
+      const amt = b.remaining;
+      d.payments = d.payments.concat([{ id: tmps[b.id], billId: b.id, memberId: b.memberId, date: date, amount: amt, method: method, category: 'Paket', note: '', hasProof: false, archived: false }]);
+      finOvAdd('masuk', date, amt);
+      finRecalc(b.id);
+    });
+    const ids = list.map(function (b) { return b.id; });
+    fin.sel = null; fin.ver = '';
+    finCacheSave(); finPaint();
+    optimistic({ q: { mode: 'admin', fn: 'bulkFinanceBills', args: ['lunas', ids, { method: method, date: date }] }, sheet: true, errEl: 'fin-bulk-err',
+      ok: ids.length + ' tagihan lunas.', label: 'Lunasi sekaligus',
+      undo: function () { d.payments = snap.payments; d.bills = JSON.parse(snap.bills); fin.ovs = JSON.parse(snap.ovs); finCacheSave(); finPaint(); },
+      then: function (r) {
+        ((r && r.done) || []).forEach(function (x) {
+          finServerId(d.payments, tmps[x.id], x.payId);
+          const b = finBillById(x.id);
+          if (b && x.bill) Object.assign(b, { paid: x.bill.paid, remaining: x.bill.remaining, status: x.bill.status, lastPaid: x.bill.lastPaid });
+        });
+        finCacheSave(); finPaint();
+        finReloadSoon();
+      } });
+  };
+  window.finBulkArchive = function () {
+    const list = finSelBills();
+    if (!list.length) return;
+    const ids = list.map(function (b) { return b.id; });
+    fin.sel = null;
+    const undos = ids.map(function (id) { return finFlag('bill', id, true); }).filter(Boolean);
+    optimistic({ q: { mode: 'admin', fn: 'bulkFinanceBills', args: ['arsip', ids, {}] }, ok: ids.length + ' tagihan diarsipkan.', label: 'Arsipkan tagihan',
+      undo: function () { undos.reverse().forEach(function (u) { u(); }); }, then: finReloadSoon });
+  };
+  // WA tidak bisa membuka banyak chat sekaligus: lembar berisi satu tombol per klien; yang sudah diketuk ditandai.
+  window.finBulkWa = function () {
+    const list = finSelBills().filter(function (b) { return b.remaining > 0; });
+    if (!list.length) return;
+    fin.waList = list;
+    $('fin-wa-list').innerHTML = list.map(function (b, i) {
+      return '<div class="list-item fin-wa-row"><div style="min-width:0"><p class="li-title truncate">' + h(b.name || '(Tanpa nama)') + '</p><p class="li-sub">' + h(finRp(b.remaining)) + (b.packageName ? ' · ' + h(b.packageName) : '') + '</p></div>' +
+        '<span class="li-trail">' + (b.phone ? '<button type="button" class="btn btn-outline btn-sm" id="fin-wa-' + i + '" onclick="window.finWaGo(' + i + ')">' + icon('message-circle') + 'WA</button>' : '<span class="li-sub">Tanpa nomor</span>') + '</span></div>';
+    }).join('');
+    paintIcons();
+    openSheet('sheet-fin-wa');
+  };
+  window.finWaGo = function (i) {
+    const b = fin.waList && fin.waList[i], btn = $('fin-wa-' + i);
+    if (!b) return;
+    window.open(finWaUrl(b), '_blank');
+    if (btn) { btn.innerHTML = icon('check') + 'Terkirim'; btn.classList.add('is-done'); paintIcons(); }
+  };
+
+  // Pengeluaran rutin (Keuangan lengkap): daftar di bawah Pengeluaran; server membuat barisnya tiap bulan pada tanggalnya.
+  function finRtList() { return (fin.data && fin.data.recurring) || []; }
+  function finRtHtml() {
+    if (!fin.data || !finFull()) return '';
+    const list = finRtList(), month = list.filter(function (r) { return r.active; }).reduce(function (s, r) { return s + r.amount; }, 0);
+    return '<div class="fin-sec"><p class="group-label fin-group"><span>Rutin tiap bulan</span>' + (month ? '<span class="num">' + h(finRp(month)) + '</span>' : '') + '</p>' +
+      '<div class="list fin-rows">' + list.map(function (r) {
+        return '<div class="list-item fin-rt" role="button" tabindex="0" onclick="window.finRtOpen(\'' + h(r.id) + '\')"><div style="min-width:0"><p class="li-title truncate">' + h(r.category) + (r.note ? ' · ' + h(r.note) : '') + '</p>' +
+          '<p class="li-sub">' + (r.active ? 'Tiap tanggal ' + r.day + ' · ' + h(r.method) : 'Berhenti') + '</p></div><span class="li-trail"><b class="num">' + h(finRp(r.amount)) + '</b></span></div>';
+      }).join('') + '<button type="button" class="fin-more" onclick="window.finRtNew()"><span>Tambah pengeluaran rutin</span>' + icon('plus') + '</button></div></div>';
+  }
+  window.finRtNew = function () { fin.expRutin = true; window.finOpenExpense(null); };
+  function finRtDays() { let o = ''; for (let i = 1; i <= 28; i++) o += '<option value="' + i + '">' + i + '</option>'; return o; }
+  window.finRtOpen = function (id) {
+    const r = finRtList().filter(function (x) { return x.id === id; })[0];
+    if (!r || window.isTmpId(id)) return;
+    fin.rtId = id;
+    $('fin-rt-amount').value = String(r.amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    $('fin-rt-cat').innerHTML = finOpts(finCats('keluar'), r.category);
+    $('fin-rt-method').innerHTML = finOpts(fin.methods, r.method);
+    $('fin-rt-day').innerHTML = finRtDays(); $('fin-rt-day').value = String(r.day);
+    $('fin-rt-note').value = r.note || '';
+    $('fin-rt-on').checked = !!r.active;
+    $('fin-rt-err').textContent = '';
+    openSheet('sheet-fin-rt');
+  };
+  // Ubah daftar aturan di layar, kirim lewat antrean simpan; ditolak = daftar (dan baris bulan ini) kembali seperti semula.
+  function finRtSend(local, opts, extraUndo) {
+    const d = fin.data, snap = d ? JSON.stringify(d.recurring || []) : null;
+    if (d) { local(d); finCacheSave(); finPaint(); }
+    optimistic(Object.assign({ then: finReloadSoon, undo: function () {
+      if (extraUndo) extraUndo();
+      if (d) { d.recurring = JSON.parse(snap); finCacheSave(); finPaint(); }
+    } }, opts));
+  }
+  window.finRtSave = function (e) {
+    e.preventDefault();
+    const r = { id: fin.rtId, amount: finNum($('fin-rt-amount').value), category: finPicked('fin-rt-cat'), method: finPicked('fin-rt-method'),
+      day: Number($('fin-rt-day').value), note: $('fin-rt-note').value, active: $('fin-rt-on').checked };
+    if (!r.amount) { $('fin-rt-err').textContent = 'Isi jumlahnya.'; return; }
+    finRtSend(function (d) { (d.recurring || []).forEach(function (x) { if (x.id === r.id) Object.assign(x, r); }); },
+      { q: { mode: 'admin', fn: 'saveRecurringExpense', args: [r] }, sheet: true, errEl: 'fin-rt-err', ok: 'Tersimpan.', label: 'Pengeluaran rutin' });
+  };
+  window.finRtDelete = function () {
+    const id = fin.rtId;
+    window.closeModal();
+    finRtSend(function (d) { d.recurring = (d.recurring || []).filter(function (x) { return x.id !== id; }); },
+      { q: { mode: 'admin', fn: 'deleteRecurringExpense', args: [id] }, ok: 'Dihapus. Yang sudah tercatat tetap ada.', label: 'Hapus pengeluaran rutin' });
+  };
+  // Dari lembar Pengeluaran dengan "Ulangi tiap bulan": aturan baru (tanggal = tanggal pengeluaran, paling besar 28) dan,
+  // bila tanggal itu sudah lewat, baris bulan itu langsung di layar.
+  window.finRtFromExpense = function (x) {
+    if (!x.amount) { $('fin-exp-err').textContent = 'Isi jumlahnya.'; return; }
+    const date = x.date || finToday(), day = Math.min(28, Number(date.slice(8, 10)) || 1), start = date.slice(0, 7), first = start + '-' + ('0' + day).slice(-2);
+    const rule = { amount: x.amount, category: x.category, method: x.method, note: x.note, day: day, start: start };
+    const tmp = window.tmpId();
+    const expUndo = fin.data && first <= finToday() ? finExpLocal({ amount: x.amount, date: first, category: x.category, method: x.method, note: x.note }, window.tmpId()) : null;
+    finRtSend(function (d) { d.recurring = (d.recurring || []).concat([Object.assign({ id: tmp, active: true, coachId: '' }, rule)]); },
+      { q: { mode: 'admin', fn: 'saveRecurringExpense', args: [rule] }, tmp: tmp, sheet: true, errEl: 'fin-exp-err', ok: 'Pengeluaran rutin tersimpan.', label: 'Pengeluaran rutin' }, expUndo);
   };
   window.finQuick = function (kind) {
     window.closeModal();
