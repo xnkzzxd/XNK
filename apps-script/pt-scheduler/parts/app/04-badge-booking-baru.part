@@ -114,7 +114,6 @@
     html += renewalsCardHtml();
     html += window.holdReqCardHtml();   // Fase AD1: hanya tampil bila ada permintaan cuti
     html += window.dqCardHtml ? window.dqCardHtml() : '';   // T-3187: hapus akun / perbaikan data yang menunggu
-    html += window.nbRmdCardHtml ? window.nbRmdCardHtml() : '';   // Fase AL Wave 3 (D101): hanya bila ada pengingat belum dikirim
 
     // Sesi berikutnya (kartu hitam)
     html += '<div class="span-5">' + nextSessionCard(next) + '</div>';

@@ -177,18 +177,7 @@
     if (!x.sent) window.nbrMark(k, true);
   };
 
-  // ── Kartu Dashboard (D101): hanya bila ada pengingat hari ini yang belum dikirim ──
-  function nbDashPaint() { if (window.currentView === 'dashboard') renderView('dashboard', { animate: false }); }
-  window.nbRmdCardHtml = function () {
-    if (window.isCoachRole && window.isCoachRole()) return '';
-    const info = nb.info;
-    if (!info || !info.todo) return '';
-    const t = nbToday();
-    const list = nb.data ? nb.data.pengingat.filter(function (p) { return p.date === t && p.items.some(function (x) { return !x.sent; }); }) : null;
-    if (!list) { window.nbLoad().then(nbDashPaint, function () {}); }
-    if (list && !list.length) return '';
-    return '<div class="span-12 nb-dash" id="nb-card"><div class="nb-dash-head"><h3>Kirim pengingat</h3><span class="num nb-count">' + info.todo + ' klien</span></div>' +
-      (list ? '<div class="nb-group">' + list.map(nbRmdRow).join('') + '</div>' : skel(1)) + '</div>';
-  };
+  // Dashboard tidak diubah (pemilik, 14 Des 2026: "jangan di taruh di dashboard"): daftar hanya di lonceng + push.
+  function nbDashPaint() {}
 })();
 </script>

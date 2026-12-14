@@ -4575,10 +4575,9 @@ async function contrastReport(page) {
     env.callRaw('_notifLogSheet_').appendRow(['P-sesi-besok-x', new Date().toISOString(), '', 'pengingat', 'Sesi besok', 'Sesi besok · 2 klien', '/?buka=pengingat&id=P-sesi-besok-x',
       JSON.stringify({ d: today, l: 'Besok', np: 0, i: [{ n: 'Ani', f: '07:00', u: 'https://wa.me/6281200000001?text=Halo' }, { n: 'Budi', f: '08:00', u: 'https://wa.me/6281200000002?text=Halo' }] }), '']);
     const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token }, { touch: true, wait: 1400 });
-    await page.evaluate(() => { window.open = function () { window.__opened = (window.__opened || 0) + 1; return null; }; });
     await page.evaluate(() => window.navigate('dashboard'));
     await page.waitForTimeout(900);
-    check(await visible(page, '#nb-card'), 'dashboard: Kirim pengingat shows while a list waits');
+    check(await page.locator('#nb-card').count() === 0, 'dashboard: unchanged (owner: lists live in the bell only)');
     await page.click('#notification-btn');
     await page.waitForTimeout(900);
     const t = await page.locator('#nb-body').innerText();
@@ -4586,6 +4585,7 @@ async function contrastReport(page) {
     check(!(await page.evaluate(() => /wa\.me/.test(localStorage.getItem('xnk_admin_cache') || ''))), 'bell: no wa.me links in the device copy');
     await page.click('#nb-body [data-rmd]');
     await page.waitForTimeout(800);
+    await page.evaluate(() => { window.__opened = 0; window.open = function () { window.__opened++; return null; }; });
     await page.click('#nbr-foot .btn-primary');
     await page.waitForTimeout(1200);
     check((await page.evaluate(() => window.__opened)) === 1, 'Kirim ke: opens WhatsApp once');

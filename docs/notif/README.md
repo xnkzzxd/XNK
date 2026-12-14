@@ -35,8 +35,8 @@ and the wa.me reminder lists only by email. The Android shell is a plain WebView
   counts as done when Telegram is not set up. Admin `getNotifCenter` (coaches: own clients' alerts only, no lists),
   `markNotifCenterSeen`, owner `markReminderSent`; `getAdminBootstrap.bell = {unread, todo}` (numbers only).
   Panel part 35: the top-bar bell opens "Pemberitahuan" (Kirim pengingat, Booking baru, alerts by day; rows open the
-  same screen as the push), `#sheet-nbr` sends one client at a time ("Kirim ke <nama>"), Dashboard card only while a
-  list waits. The client bell was already built in Phase X (`_notifCalc_`). `NOTIF_BELL=false` turns it off.
+  same screen as the push), `#sheet-nbr` sends one client at a time ("Kirim ke <nama>"); the Dashboard is unchanged (owner, 14 Dec: lists live in
+  the bell and push only). The client bell was already built in Phase X (`_notifCalc_`). `NOTIF_BELL=false` turns it off.
 - [ ] **T-3304** Wave 4: Android app = TWA with FCM fallback; desktop install card.
 - [ ] **T-3305** Wave 5: bill / receipt push with Keuangan Wave 4 (this layer is shared), delivery stats in XNK HQ.
 
