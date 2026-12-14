@@ -150,8 +150,7 @@ function seoXnkcoach(out, opts) {
     wr(f, h);
     job(img.slice(1), { kind: 'coach', name: c.brand, city: pl && pl.city, place: pl && pl.name, url: host + '/' + c.slug,
       initial: (c.brand.match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase(),
-      logo: c.logoFile ? { type: c.logoFile.type, file: `${c.slug}/logo.${c.logoFile.ext}` } : null,
-      exec: (c.moved && c.moved.exec) || c.exec || null });   // build-og.js reads the profile photo from here
+      logo: c.logoFile ? { type: c.logoFile.type, file: `${c.slug}/logo.${c.logoFile.ext}` } : null });
   }
 
   // City pages.
