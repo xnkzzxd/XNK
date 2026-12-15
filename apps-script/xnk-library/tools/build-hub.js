@@ -765,6 +765,25 @@ function faqPrepend() {
     `        <details><summary>Berapa harga XNK Coach?</summary><p>Free untuk 3 klien aktif. Starter ${rp(st.bulanan)} per bulan untuk 10 klien. Pro 30 ${rp(p30.bulanan)} per bulan. Akun baru mencoba Pro 14 hari gratis.</p></details>\n`;
 }
 
+/** Founding offer card (hub-harga.js FOUNDING): black card above the plans, three columns from 760 px. */
+const FOUNDING_CSS = '  .found { margin: 0 0 1.75rem; padding: 1.5rem; border-color: var(--band-line); }\n' +
+  '  .found .kicker { font-family: var(--mono); font-size: .76rem; font-weight: 500; color: var(--band-mut); margin: 0 0 1.1rem; }\n' +
+  '  .found ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.1rem; }\n' +
+  '  .found li { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr); column-gap: 1rem; align-items: baseline; }\n' +
+  '  .found li + li { border-top: 1px solid var(--band-line); padding-top: 1.1rem; }\n' +
+  '  .found .n { grid-row: span 2; font-family: var(--display); font-weight: 800; font-size: 2.1rem; letter-spacing: -.03em; line-height: 1; }\n' +
+  '  .found li > b:not(.n) { font-size: 1.05rem; }\n' +
+  '  .found span { color: var(--band-mut); font-size: .93rem; }\n' +
+  '  @media (min-width: 760px) { .found { padding: 1.75rem 2rem; } .found ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; }\n' +
+  '    .found li { display: flex; flex-direction: column; gap: .35rem; } .found li + li { border-top: 0; padding-top: 0; border-left: 1px solid var(--band-line); padding-left: 2rem; }\n' +
+  '    .found .n { font-size: 2.8rem; margin-bottom: .35rem; } }\n';
+
+/** FAQ row for the founding offer (numbers from hub-harga.js). */
+function faqFounding() {
+  const F = harga.FOUNDING;
+  return `        <details><summary>Apa itu coach pendiri?</summary><p>${F.seats} coach pertama yang bayar: harga terkunci selamanya, WhatsApp langsung ke Zan, dan daftar klien dipindahkan gratis. Ajak coach lain: saat dia bayar, Anda berdua dapat 1 bulan gratis.</p></details>\n`;
+}
+
 function landingSignup(landing, signup, origin) {
   const host = origin.replace(/^https:\/\//, '');
   const S = esc(signup);
@@ -803,7 +822,10 @@ function landingSignup(landing, signup, origin) {
     // SEO/GEO (2026-12-14): a description that names the offer, and two answer-first questions that AI answer engines and
     // the FAQ rich result can quote as they are (prices from hub-harga.js, never typed here).
     [LANDING_DESC_OLD, LANDING_DESC_NEW],
-    ['<div class="faq">\n', '<div class="faq">\n' + faqPrepend()],
+    ['<div class="faq">\n', '<div class="faq">\n' + faqPrepend() + faqFounding()],
+    // Founding offer (owner 2026-12-13): card above the plans, its style next to the price styles.
+    ['  /* 05 · Harga (isi dari tools/hub-harga.js) */\n', FOUNDING_CSS + '  /* 05 · Harga (isi dari tools/hub-harga.js) */\n'],
+    ['Klien Anda tidak membayar apa pun.</p>\n', 'Klien Anda tidak membayar apa pun.</p>\n      ' + harga.founding() + '\n'],
   ];
   for (const [a, b] of swaps) {
     const hit = typeof a === 'string' ? landing.includes(a) : a.test(landing);

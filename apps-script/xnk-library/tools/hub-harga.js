@@ -53,6 +53,25 @@ const EXTRA_COACH = 99000;                       // Studio: per coach di atas 5,
 const THANKS_MONTHS = { standar: 2, custom: 6 }; // bulan gratis untuk coach yang dulu membayar setup (D86, XNK HQ)
 const FIRST_MONTH_FREE = false;                  // dihapus (D88); coba Pro 14 hari datang bersama pendaftaran mandiri (T-3180)
 
+// Penawaran coach pendiri (pemilik 2026-12-13, rencana 50 coach): hanya di xnkcoach.id (build-hub.js landingSignup dan
+// halaman /daftar/); hub xnk.web.id tetap sama. Paket dan harga tidak berubah. n = angka besar, t = judul, d = satu kalimat.
+const FOUNDING = {
+  seats: 20,
+  rows: [
+    { n: '20', t: 'Harga terkunci', d: 'Selamanya, untuk 20 coach pertama yang bayar. Plus WhatsApp langsung ke Zan.' },
+    { n: 'Rp 0', t: 'Pindah klien', d: 'Zan memasukkan daftar klien Anda dari Excel, catatan, atau WhatsApp.' },
+    { n: '+1', t: 'Bulan gratis', d: 'Ajak coach lain. Saat dia bayar, Anda berdua dapat 1 bulan gratis.' },
+  ],
+};
+
+/** Kartu hitam "Coach pendiri" di atas daftar harga xnkcoach.id (gaya di build-hub.js FOUNDING_CSS). */
+function founding() {
+  return '<div class="card ink found" id="pendiri" role="region" aria-labelledby="pendiri-h">' +
+    `<h3 class="kicker" id="pendiri-h">Coach pendiri</h3><ul>` +
+    FOUNDING.rows.map(r => `<li><b class="n">${esc(r.n).replace(' ', '\u00a0')}</b><b>${esc(r.t)}</b><span>${esc(r.d)}</span></li>`).join('') +
+    '</ul></div>';
+}
+
 // Tabel "Bandingkan semua fitur": true = ✓, false = —, teks = isi sel. Urutan kolom = TIERS.
 const COMPARE = [
   ['Dasar', [
@@ -182,4 +201,4 @@ function offers(url) {
   }));
 }
 
-module.exports = { TIERS, SETUP, COMPARE, FIRST_MONTH_FREE, EXTRA_COACH, THANKS_MONTHS, rp, rpShort, mulai, mulaiFakta, pusatShape, render, planOptions, offers };
+module.exports = { FOUNDING, founding, TIERS, SETUP, COMPARE, FIRST_MONTH_FREE, EXTRA_COACH, THANKS_MONTHS, rp, rpShort, mulai, mulaiFakta, pusatShape, render, planOptions, offers };

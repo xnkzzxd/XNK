@@ -67,6 +67,14 @@ input.code { font-family: var(--mono); font-size: 1.6rem; letter-spacing: .4em; 
 .copy .btn { flex: none; padding: .6rem .9rem; }
 [hidden] { display: none !important; }
 .closed { text-align: left; }
+/* Founding offer (hub-harga.js FOUNDING, filled by build-signup.js). Phone: under the form; desktop: under the intro. */
+.found { border-top: 1px solid var(--line); padding-top: 1.2rem; }
+.found .kicker { font-family: var(--mono); font-size: .76rem; font-weight: 500; margin: 0 0 .8rem; }
+.found ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; }
+.found li { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); column-gap: .9rem; align-items: baseline; }
+.found .n { grid-row: span 2; font-family: var(--display); font-weight: 800; font-size: 1.7rem; letter-spacing: -.03em; line-height: 1; }
+.found span { color: var(--mut); font-size: .93rem; }
+@media (min-width: 900px) { .page { grid-template-rows: auto 1fr; } .page > .card { grid-column: 2; grid-row: 1 / span 2; } .found { grid-column: 1; grid-row: 2; max-width: 34rem; } }
 </style>
 </head>
 <body>
@@ -169,6 +177,7 @@ input.code { font-family: var(--mono); font-size: 1.6rem; letter-spacing: .4em; 
       <div class="acts"><a class="btn big" href="/#daftar">Ke halaman depan</a></div>
     </div>
   </section>
+__FOUNDING__
 </main>
 
 <footer class="foot"><div class="wrap"><span>© XNK Coach</span><a href="/syarat/">Syarat Layanan</a><a href="/privasi/">Kebijakan Privasi</a><a href="/">Beranda</a></div></footer>

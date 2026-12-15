@@ -64,7 +64,9 @@ function llms(O, hub, harga, coaches, cities) {
     '- Data: tiap coach punya tempat data sendiri; klien bisa mengunduh data, minta perbaikan, atau minta hapus akun.', '',
     '## Harga (per bulan, Rupiah)', ''];
   for (const x of harga.TIERS) L.push(`- ${x.name}: ${x.bulanan ? rp(x.bulanan) : 'gratis'} — ${x.limit}`);
-  L.push('- Tahunan = 10 × bulanan. Akun baru: Pro 14 hari gratis, lalu Free (3 klien) bila tidak membayar.', '',
+  L.push('- Tahunan = 10 × bulanan. Akun baru: Pro 14 hari gratis, lalu Free (3 klien) bila tidak membayar.');
+  if (harga.FOUNDING) L.push(`- Coach pendiri: ${harga.FOUNDING.seats} coach pertama yang bayar dapat harga terkunci selamanya dan WhatsApp langsung ke pendiri; daftar klien dipindahkan gratis; ajak coach lain, saat dia bayar keduanya dapat 1 bulan gratis.`);
+  L.push('',
     '## Halaman utama', '',
     `- [XNK Coach](${O}/): fitur, harga, tanya jawab, demo`,
     `- [Daftar sebagai coach](${O}/daftar/): buat akun, Pro 14 hari gratis`,

@@ -11,6 +11,7 @@ const fs = require('fs');
 const path = require('path');
 
 const SITE = path.join(__dirname, '..', 'site');
+const harga = require(path.join(__dirname, '..', '..', 'xnk-library', 'tools', 'hub-harga.js'));
 const ENGINE = 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/';
 const TEST_SITEKEY = '1x00000000000000000000AA';   // Cloudflare's "always passes" test key (visible widget)
 const VERSI = '12 Desember 2026 (draf untuk disetujui pemilik)';
@@ -26,6 +27,14 @@ function fill(html, map) {
   const left = html.match(/__[A-Z_]+__/);
   if (left) throw new Error('build-signup: ' + left[0] + ' tidak terisi.');
   return html;
+}
+
+/** Founding offer (owner 2026-12-13), same rows as the landing card; text from hub-harga.js FOUNDING. */
+function founding() {
+  const F = harga.FOUNDING;
+  return `  <section class="found" aria-labelledby="found-h"><h2 class="kicker" id="found-h">Coach pendiri</h2><ul>` +
+    F.rows.map(r => `<li><b class="n">${esc(r.n).replace(' ', '\u00a0')}</b><b>${esc(r.t)}</b><span>${esc(r.d)}</span></li>`).join('') +
+    '</ul></section>';
 }
 
 /** { files: { path: text } } for the sign-up pages. opts: engine, sitekey, contact (https / wa.me link), hub (hub.json). */
@@ -47,6 +56,7 @@ function signupFiles(opts) {
     __SITEKEY__: sitekey,
     __KONTAK__: kontak,
     __VERSI__: esc(VERSI),
+    __FOUNDING__: founding(),
   };
   const files = {
     'daftar/index.html': fill(read('daftar.html'), map),

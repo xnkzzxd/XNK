@@ -231,3 +231,26 @@ test('coach share image shows the XNK logo, not a photo or letter (owner, 2026-1
   assert.equal(/class="n">Q</.test(h), false);
   assert.equal(/background-image/.test(h), false);
 });
+
+test('founding offer (owner 2026-12-13): on xnkcoach.id front page, FAQ, sign-up page and llms.txt; never on the hub', () => {
+  const harga = require('../../xnk-library/tools/hub-harga.js');
+  const hubBuild = require('../../xnk-library/tools/build-hub.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hubrepo-'));
+  fs.writeFileSync(path.join(dir, 'hub.json'), JSON.stringify({ coaches: [{ slug: 'bandung', brand: 'Coach B', exec: 'https://script.google.com/macros/s/AKfycbContoh123456789/exec' }] }));
+  const out = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), exec: 'https://example.supabase.co/functions/v1/xnk-engine/xnk', hub: dir });
+  const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+  assert.equal(harga.FOUNDING.rows.length, 3);
+  assert.ok(html.includes(harga.founding()));
+  assert.ok(html.indexOf('id="pendiri"') < html.indexOf('id="cyc"'));   // above the plans
+  assert.match(html, /<summary>Apa itu coach pendiri\?<\/summary>/);
+  assert.match(html, /\.found \{/);
+  const daftar = fs.readFileSync(path.join(out, 'daftar', 'index.html'), 'utf8');
+  assert.match(daftar, /<section class="found"/);
+  for (const r of harga.FOUNDING.rows) assert.ok(daftar.includes(r.d) && html.includes(r.d));
+  assert.match(fs.readFileSync(path.join(out, 'llms.txt'), 'utf8'), /^- Coach pendiri: 20 coach pertama/m);
+  // No pill / chip markup in the card.
+  assert.equal(/class="(tag|chip|pill)/.test(harga.founding()), false);
+  const hub = hubBuild.readHub(JSON.parse(fs.readFileSync(path.join(dir, 'hub.json'), 'utf8')), { baseDir: dir });
+  const plain = hubBuild.landingFiles(hub, {})['index.html'];
+  assert.equal(plain.includes('pendiri'), false);
+});
