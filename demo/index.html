@@ -4675,19 +4675,35 @@ div.nb-row { cursor: default; }
 @media (max-width: 420px) { .fan-kv { grid-template-columns: minmax(0, 1fr); } .fan-kv > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } .fan-kv .v { margin-top: 0; } }
 /* PC: bagian Keuangan = satu bar tab di atas isi, bukan sidebar kedua (Zan 2026-12-15). HP tetap daftar. */
 .fin-tabs { display: none; }
+.fin-home { display: contents; }
+.fin-hero-when { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.fin-hero-mon { display: none; }
+/* PC (Zan 2026-12-15): tab langsung di bawah kartu gelap, selebar halaman; isi dua kolom saat lebar cukup. */
 @media (min-width: 768px) {
   .fin-mac .fin-layout { grid-template-columns: minmax(0, 1fr); }
   .fin-mac .fin-side, .fin-mac #fin-pane-title { display: none; }
-  .fin-tabs { display: inline-grid; grid-auto-columns: auto; }
-  .fin-tabs button { display: inline-flex; align-items: center; gap: 6px; padding: 0 18px; }
+  .fin-mac .fin-pane { container: finpane / inline-size; gap: 16px; }
+  .fin-mac .fin-pane-head { gap: 16px; }
+  .fin-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); flex: 1 1 auto; min-width: 0; }
+  .fin-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; white-space: nowrap; }
   .fin-tabs button.active { background: var(--on-ink); color: var(--ink); }
-  .fin-tabs button svg { width: 14px; height: 14px; }
+  .fin-tabs button svg { width: 14px; height: 14px; flex: none; }
   .fin-tabs button.fin-locked { opacity: 0.6; }
+  .fin-mac .fin-month { display: none; }
+  .fin-hero-mon { display: inline-grid; color: var(--on-ink); margin: -10px 0; }
+  .fin-hero-mon:first-child { margin-left: -12px; }
 }
-@media (min-width: 768px) and (max-width: 1199px) {
-  .fin-mac .fin-pane-head { flex-wrap: wrap; row-gap: 8px; }
-  .fin-mac .fin-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-  .fin-mac .fin-tabs button { padding: 0 12px; }
+}
+@container finpane (min-width: 900px) {
+  .fin-home { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px 20px; align-items: start; }
+  .fin-home > .fin-home-main { grid-column: 1; grid-row: 1 / span 6; }
+  .fin-home > :not(.fin-home-main) { grid-column: 2; }
+  .fin-home > * { margin-top: 0; }
+  .fin-home > .fin-sec > .group-label { margin-top: 0; }
+  .fan { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-areas: "renew grid" "clients grid"; gap: 16px 20px; align-items: start; }
+  .fan > .fan-renew { grid-area: renew; }
+  .fan > .fan-grid { grid-area: grid; grid-template-columns: minmax(0, 1fr); }
+  .fan > :not(.fan-renew):not(.fan-grid) { grid-area: clients; }
 }
 </style>
 
@@ -17969,8 +17985,9 @@ div.nb-row { cursor: default; }
   }
   window.finSearch = function (v) { fin.q = v; finDerive(); finRenderList(); };
   // Desktop (>= 1024 px): daftar kiri, detail tagihan kanan. Tagihan pertama dibuka sendiri sekali per kunjungan halaman.
+  // PC: hanya di Tagihan (daftar + panel). Ringkasan tetap selebar halaman, dua kolom (Zan 2026-12-15).
   function finAutoOpen() {
-    if (!fin.autoOpen || window.innerWidth < 1024 || (fin.tab !== 'bills' && fin.tab !== 'home') || !fin.bills || !fin.bills.length) return;
+    if (!fin.autoOpen || window.innerWidth < 1024 || fin.tab !== 'bills' || !fin.bills || !fin.bills.length) return;
     fin.autoOpen = false;
     const first = document.querySelector('#fin-list .fin-bill');   // baris teratas di layar (kelompok Telat lebih dulu)
     if (!ui.detail && first) window.finOpenBill(first.getAttribute('data-key').slice(5));
@@ -17989,12 +18006,14 @@ div.nb-row { cursor: default; }
     };
     const tag = !open ? '' : late.length ? '<span class="pill fin-tag">' + late.length + ' telat</span>' : open.length ? '<span class="pill fin-tag">' + open.length + ' belum lunas</span>' : '<span class="pill fin-tag">' + icon('check') + 'Beres</span>';
     const kv = function (label, val, cls) { return '<div class="fin-hk' + (cls ? ' ' + cls : '') + '"><p class="eyebrow">' + label + '</p><p class="num">' + val + '</p></div>'; };
-    el.innerHTML = '<div class="card-ink fin-hero"><div class="row-between"><p class="eyebrow">Masuk · ' + h(finMonthLabel()) + '</p>' + tag + '</div>' +
+    // PC: panah bulan di kartu (bar tab di bawahnya selebar halaman); HP memakai .fin-month di kepala bagian.
+    const mon = function (d, ic, lb) { return '<button type="button" class="icon-btn plain fin-hero-mon" onclick="window.finMonth(' + d + ')" aria-label="' + lb + '">' + icon(ic) + '</button>'; };
+    el.innerHTML = '<div class="card-ink fin-hero"><div class="row-between"><div class="fin-hero-when">' + mon(-1, 'chevron-left', 'Bulan sebelumnya') + '<p class="eyebrow">Masuk · ' + h(finMonthLabel()) + '</p>' + mon(1, 'chevron-right', 'Bulan berikutnya') + '</div>' + tag + '</div>' +
       '<p class="num fin-hero-val">' + money(o ? o.masuk : null, true) + '</p>' +
       '<div class="fin-hero-kv' + (full ? ' four' : '') + '">' + kv('Belum dibayar', money(owed)) + kv('Telat', money(open ? lateSum : null), lateSum ? 'is-late' : '') + (full ? kv('Laba', money(o ? o.laba : null)) + kv('Perpanjangan', money(d && window.fanHeroVal ? window.fanHeroVal() : null)) : '') + '</div>' +   // Gelombang 5: uang perpanjangan
       '<div class="fin-hero-btns"><button type="button" class="btn btn-on-ink" onclick="window.finOpenPayment(null)">' + icon('banknote') + 'Catat bayar</button>' +
       '<button type="button" class="btn btn-on-ink-ghost" onclick="window.finTagih()">' + icon('message-circle') + 'Tagih</button></div></div>' +
-      (window.finCekHtml ? window.finCekHtml() : '');   // Gelombang 3: bukti bayar klien yang menunggu (part 35)
+      (window.finCekHtml && finPhone() ? window.finCekHtml() : '');   // Gelombang 3: bukti bayar klien yang menunggu (part 35); PC: di Ringkasan, tab langsung di bawah kartu
     paintIcons();
     finRenderNav();
   }
@@ -18088,10 +18107,12 @@ div.nb-row { cursor: default; }
     const open = finOpenList().slice().sort(function (a, b) { return (b.lateDays || 0) - (a.lateDays || 0) || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0); });
     const top = open.slice(0, 5);
     const more = open.length > top.length ? '<button type="button" class="fin-more" onclick="window.finTagih()"><span>Lihat semua</span><b class="num">' + open.length + '</b>' + icon('chevron-right') + '</button>' : '';
-    return '<div class="fin-sec"><p class="group-label fin-group"><span>Perlu ditagih</span>' + (open.length ? '<span class="num">' + h(finRp(open.reduce(function (s, b) { return s + b.remaining; }, 0))) + '</span>' : '') + '</p>' +
+    // PC: dua kolom (Perlu ditagih kiri; bukti bayar, perpanjangan, grafik kanan). HP: .fin-home = display:contents, urutan sama.
+    return '<div class="fin-home"><div class="fin-sec fin-home-main"><p class="group-label fin-group"><span>Perlu ditagih</span>' + (open.length ? '<span class="num">' + h(finRp(open.reduce(function (s, b) { return s + b.remaining; }, 0))) + '</span>' : '') + '</p>' +
       (top.length ? '<div class="list fin-rows">' + top.map(finBillRow).join('') + more + '</div>' : '<div class="fin-done">' + icon('check') + '<span>Semua tagihan lunas</span></div>') + '</div>' +
+      (window.finCekHtml && !finPhone() ? window.finCekHtml() : '') +
       (window.fanHomeHtml ? window.fanHomeHtml() : '') +   // Gelombang 5: paket yang hampir habis
-      '<div class="fin-sec"><p class="group-label fin-group"><span>6 bulan terakhir</span><span class="num">' + (finFull() ? 'Masuk · keluar' : 'Masuk') + '</span></p>' + finBarsHtml() + '</div>';
+      '<div class="fin-sec"><p class="group-label fin-group"><span>6 bulan terakhir</span><span class="num">' + (finFull() ? 'Masuk · keluar' : 'Masuk') + '</span></p>' + finBarsHtml() + '</div></div>';
   }
   // Grafik batang 6 bulan (masuk, dan keluar untuk Keuangan lengkap). Tumbuh hanya saat angkanya baru.
   function finBarsHtml() {

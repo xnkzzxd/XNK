@@ -4152,18 +4152,34 @@ div.nb-row { cursor: default; }
 @media (max-width: 420px) { .fan-kv { grid-template-columns: minmax(0, 1fr); } .fan-kv > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } .fan-kv .v { margin-top: 0; } }
 /* PC: bagian Keuangan = satu bar tab di atas isi, bukan sidebar kedua (Zan 2026-12-15). HP tetap daftar. */
 .fin-tabs { display: none; }
+.fin-home { display: contents; }
+.fin-hero-when { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.fin-hero-mon { display: none; }
+/* PC (Zan 2026-12-15): tab langsung di bawah kartu gelap, selebar halaman; isi dua kolom saat lebar cukup. */
 @media (min-width: 768px) {
   .fin-mac .fin-layout { grid-template-columns: minmax(0, 1fr); }
   .fin-mac .fin-side, .fin-mac #fin-pane-title { display: none; }
-  .fin-tabs { display: inline-grid; grid-auto-columns: auto; }
-  .fin-tabs button { display: inline-flex; align-items: center; gap: 6px; padding: 0 18px; }
+  .fin-mac .fin-pane { container: finpane / inline-size; gap: 16px; }
+  .fin-mac .fin-pane-head { gap: 16px; }
+  .fin-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); flex: 1 1 auto; min-width: 0; }
+  .fin-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; white-space: nowrap; }
   .fin-tabs button.active { background: var(--on-ink); color: var(--ink); }
-  .fin-tabs button svg { width: 14px; height: 14px; }
+  .fin-tabs button svg { width: 14px; height: 14px; flex: none; }
   .fin-tabs button.fin-locked { opacity: 0.6; }
+  .fin-mac .fin-month { display: none; }
+  .fin-hero-mon { display: inline-grid; color: var(--on-ink); margin: -10px 0; }
+  .fin-hero-mon:first-child { margin-left: -12px; }
 }
-@media (min-width: 768px) and (max-width: 1199px) {
-  .fin-mac .fin-pane-head { flex-wrap: wrap; row-gap: 8px; }
-  .fin-mac .fin-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-  .fin-mac .fin-tabs button { padding: 0 12px; }
+}
+@container finpane (min-width: 900px) {
+  .fin-home { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px 20px; align-items: start; }
+  .fin-home > .fin-home-main { grid-column: 1; grid-row: 1 / span 6; }
+  .fin-home > :not(.fin-home-main) { grid-column: 2; }
+  .fin-home > * { margin-top: 0; }
+  .fin-home > .fin-sec > .group-label { margin-top: 0; }
+  .fan { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-areas: "renew grid" "clients grid"; gap: 16px 20px; align-items: start; }
+  .fan > .fan-renew { grid-area: renew; }
+  .fan > .fan-grid { grid-area: grid; grid-template-columns: minmax(0, 1fr); }
+  .fan > :not(.fan-renew):not(.fan-grid) { grid-area: clients; }
 }
 </style>
