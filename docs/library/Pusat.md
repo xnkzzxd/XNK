@@ -102,8 +102,8 @@ Selalu*); wizard tidak menimpa pilihan itu.
 ## Backup mingguan (T-2250)
 
 Setiap coach disalin seminggu sekali ke **Drive akun XNK HQ** (akun pemilik), folder `XNK Backup/<slug>`, sebagai
-spreadsheet baru bernama `<slug> YYYY-MM-DD` (tanggal WIB). **8 salinan terbaru** disimpan; yang lebih tua dipindah ke
-sampah Drive (masih bisa dipulihkan 30 hari dari sampah).
+spreadsheet baru bernama `<slug> YYYY-MM-DD` (tanggal WIB). **4 salinan terbaru** disimpan (± 4 minggu); yang lebih tua
+dihapus permanen, tidak lewat sampah (T-3187: data klien yang dihapus hilang dari backup dalam 30 hari).
 
 - **Cara kerja.** Trigger `runPusatBackup` berjalan tiap jam dan mengerjakan **satu** coach yang jatuh tempo (backup
   terakhir > 7 hari, atau ditandai lewat tombol). Ia memanggil `hubExport(rahasia)` di /exec coach: dulu daftar

@@ -49,7 +49,7 @@ const MEMBER = [
   'getMyCoach', 'getPortalMore', 'getMyNutrition', 'saveMyNutritionProfile', 'setMyMenuStyle', 'getMyShopping', 'swapMyMenuItem', 'swapMyMenuMeal', 'logMyFood', 'deleteMyFood', 'getMyFoodLog', 'copyMyFoodYesterday', 'getMyContent', 'getMyProgram', 'logMyProgramDay', 'getMyProgramProfile', 'saveMyProgramProfile', 'acceptAutoProgram', 'setMyProgramAuto', 'swapMyProgramExercise', 'getMySwapOptions', 'swapMyExercise', 'answerLevelSuggestion', 'saveMyLevelTest', 'saveMyRoutine', 'deleteMyRoutine', 'copyRoutineToMine', 'getMyWorkout', 'getMyDataVer', 'logMyWorkout', 'rateSession', 'getMyPackageEval', 'submitMyPackageEval', 'getMyHealthForm', 'submitMyHealthForm', 'getMyAssessment', 'getMyProgress', 'markBadgesSeen', 'requestRenewal', 'getMyRenewal', 'saveMyMeasurement', 'deleteMyMeasurement', 'uploadMyProgressPhoto', 'getMyProgressPhoto', 'deleteMyProgressPhoto', 'getMyShareData', 'createClassGroup', 'joinClassGroup', 'leaveClassGroup', 'getMyClassGroup', 'getMyBills', 'markGuideSeen', 'saveMyProfileCard', 'markNotifSeen',
   'requestMyHold', 'cancelMyHoldRequest', 'endMyHold',
   'getMyReport',
-  'requestMyDeletion', 'cancelMyDeletion', 'requestMyDataFix',   // T-3187
+  'requestMyDeletion', 'cancelMyDeletion', 'requestMyDataFix', 'getMyDataCopy',   // T-3187
 ];
 const OWNER = [
   'testDriveAccess', 'migrateSplitMembersData', 'pertahankanWABaruMemberData', 'pertahankanWABaru',
@@ -113,7 +113,7 @@ const READ_OK = [
   'getMyTasks', 'getMyMealToday', 'getMyCoach', 'getPortalMore', 'getMyNutrition', 'getMyShopping', 'getMyFoodLog',
   'getMyContent', 'getMyProgram', 'getMyProgramProfile', 'getMySwapOptions', 'getMyWorkout', 'getMyDataVer', 'getMyPackageEval', 'getMyHealthForm',
   'getMyAssessment', 'getMyProgress', 'markBadgesSeen', 'getMyRenewal', 'getMyProgressPhoto', 'getMyShareData',
-  'getMyClassGroup', 'getMyBills', 'markGuideSeen', 'markNotifSeen', 'getWorkoutExerciseHistory', 'getMyReport', 'getMemberReport', 'previewMemberDeletion',
+  'getMyClassGroup', 'getMyBills', 'markGuideSeen', 'markNotifSeen', 'getWorkoutExerciseHistory', 'getMyReport', 'getMemberReport', 'previewMemberDeletion', 'getMyDataCopy',
   'getPosterData', 'getPosterResults', 'getPosterStory',
   'getCoachReviews', 'getRatingReport', 'markReviewsSeen',   // Fase AK
 ];

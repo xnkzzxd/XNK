@@ -225,4 +225,5 @@
     return new Blob(parts.concat(central, [end.buffer]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   }
   async function xlsxBlob(list) { return zipBlob(xlsxFiles(list)); }
+  window.xlsxBlob = xlsxBlob;   // T-3187: salinan data klien (part 33)
   window.xlsxBlob = xlsxBlob;   // dipakai tools/browser-check.js untuk memeriksa berkasnya

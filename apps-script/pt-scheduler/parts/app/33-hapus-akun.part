@@ -14,7 +14,7 @@
     if (!d) return '';
     if (d.hapus) return 'Hapus akun menunggu coach';
     if (d.perbaiki) return 'Perbaikan menunggu coach';
-    return 'Perbaiki atau hapus data';
+    return 'Salinan, perbaikan, hapus akun';
   };
   function dpRedraw() {
     if (window.renderPublicMore) try { window.renderPublicMore(); } catch (e) {}
@@ -40,8 +40,8 @@
         ft = '<button type="button" class="btn btn-outline btn-lg btn-block" id="dp-cancel" onclick="window.dpCancel()">Batalkan permintaan</button>';
       } else {
         html = '<p class="li-sub">Coach mengonfirmasi dalam 30 hari. Setelah dihapus, data tidak bisa dikembalikan.</p>' +
-          '<div class="dp-two"><div class="card-flat"><p class="eyebrow">Dihapus</p><ul class="dp-ul"><li>Profil, nomor WhatsApp, foto</li><li>Latihan, makan, ukuran tubuh, foto progres</li><li>Formulir kesehatan dan catatan coach</li><li>Jadwal yang akan datang</li></ul></div>' +
-          '<div class="card-flat"><p class="eyebrow">Tetap, tanpa nama</p><ul class="dp-ul"><li>Angka pembayaran (catatan keuangan coach)</li><li>Jumlah sesi yang sudah lewat</li><li>Bintang penilaian, tanpa komentar</li></ul></div></div>' +
+          '<div class="dp-two"><div class="card-flat"><p class="eyebrow">Dihapus</p><ul class="dp-ul"><li>Profil, nomor WhatsApp, foto</li><li>Latihan, makan, ukuran tubuh, foto progres</li><li>Formulir kesehatan dan catatan coach</li><li>Penilaian dan ulasan untuk coach</li><li>Jadwal yang akan datang</li></ul></div>' +
+          '<div class="card-flat"><p class="eyebrow">Tetap, tanpa nama</p><ul class="dp-ul"><li>Angka pembayaran (catatan keuangan coach)</li><li>Jumlah sesi yang sudah lewat</li></ul></div></div>' +
           '<p class="li-sub">Salinan cadangan ikut hilang dalam 30 hari.</p>' +
           '<div class="field"><label class="label" for="dp-word">Ketik HAPUS untuk melanjutkan</label><input class="input" id="dp-word" autocomplete="off" autocapitalize="characters" spellcheck="false" oninput="window.dpWord()"></div>' +
           '<p class="hint err-msg" id="dp-err" role="alert" style="display:block"></p>';
@@ -50,7 +50,8 @@
     } else {
       title.textContent = 'Data & privasi';
       const row = (fn, ic, t, sub, id) => '<button type="button" class="list-item interactive dp-row" id="' + id + '" onclick="' + fn + '">' + icon(ic) + '<span class="grow" style="min-width:0"><span class="li-title" style="display:block">' + h(t) + '</span><span class="li-sub" style="display:block">' + h(sub) + '</span></span>' + icon('chevron-right') + '</button>';
-      html = '<p class="li-sub">Data Anda milik Anda. Ajukan di sini, coach menindaklanjuti sesuai Kebijakan Privasi.</p><div class="list dp-list">' +
+      html = '<p class="li-sub">Unduh salinan kapan saja. Perbaikan dan hapus akun dikerjakan coach sesuai Kebijakan Privasi.</p><div class="list dp-list">' +
+        row('window.dpCopy()', 'download', 'Unduh salinan data', 'Semua data Anda dalam satu berkas Excel', 'dp-row-copy') +
         row('window.dpGo(\'fix\')', 'pencil-line', 'Minta perbaikan data', d.perbaiki ? 'Menunggu coach · ' + dpLeft(d.perbaiki) : 'Coach menjawab dalam 3×24 jam', 'dp-row-fix') +
         row('window.dpGo(\'hapus\')', 'trash-2', 'Hapus akun', d.hapus ? 'Menunggu coach · ' + dpLeft(d.hapus) : 'Data dan foto dihapus permanen', 'dp-row-hapus') + '</div>';
     }
@@ -68,6 +69,23 @@
     const d = window.myDataReq || {};
     if (v === 'fix' && d.perbaiki) { window.showToast('Permintaan perbaikan masih menunggu coach (' + dpLeft(d.perbaiki) + ').'); return; }
     dpDraw(v);
+  };
+  window.dpCopy = function () {
+    const b = $('dp-row-copy');
+    if (b) { if (b.disabled) return; b.disabled = true; }
+    window.showToast('Menyiapkan berkas…');
+    memberCall('getMyDataCopy').then(function (r) {
+      return window.xlsxBlob((r && r.sheets) || []);
+    }).then(function (blob) {
+      const d = new Date(), p2 = n => ('0' + n).slice(-2);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'data-saya-' + d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + '.xlsx';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+      window.showToast('Data diunduh.');
+      if (b) b.disabled = false;
+    }).catch(function (e) { if (b) b.disabled = false; window.showToast(waitErr(e)); });
   };
   window.dpWord = function () {
     const b = $('dp-go'), w = $('dp-word');

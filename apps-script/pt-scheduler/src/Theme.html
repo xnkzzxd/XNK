@@ -3748,7 +3748,9 @@ button.quote-card > .li-sub { margin: 0; }
 .dp-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 10px; }
 .dp-ul { margin: 6px 0 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: var(--fs-sm); }
 .dr-item { flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.dr-item > .grow { flex: 1 1 16rem; }
 .dr-act { gap: 8px; margin-left: auto; }
+@media (max-width: 767px) { .dr-act { width: 100%; } .dr-act > .btn { flex: 1 1 0; } }
 .dr-text { margin-top: 6px; font-size: var(--fs-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
 .dr-late { color: var(--danger); }
 </style>

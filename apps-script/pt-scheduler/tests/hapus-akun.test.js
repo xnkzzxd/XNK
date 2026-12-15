@@ -123,12 +123,8 @@ test('live deletion: client rows gone, finance and past sessions kept without na
   assert.equal(sched.find(r => r[0] === 'SCH-A1'), undefined, 'future session deleted');
   const old = sched.find(r => r[0] === 'SCH-OLD');
   assert.deepEqual([old[2], old[3], old[6], old[7]], ['Klien dihapus', '', '', 'completed']);
-  const rating = rows(env, 'SessionRatings')[0];
-  assert.deepEqual([rating[4], rating[5], rating[6]], [5, '', ''], 'stars stay, comment and consent go');
-  const evalHead = env.sheet('PackageEvaluations').rows[0];
-  const ev = rows(env, 'PackageEvaluations')[0];
-  assert.equal(ev[evalHead.indexOf('Coach ID')], '', 'solo client without a coach id keeps empty');
-  assert.equal(ev[9], '');
+  assert.equal(rows(env, 'SessionRatings').length, 0, 'ratings removed (owner 2026-12-11)');
+  assert.equal(rows(env, 'PackageEvaluations').length, 0);
   assert.equal(rows(env, 'ClassGroups')[0][6], 'PT-B');
   assert.match(rows(env, 'ClassGroups')[0][3], /^HAPUS-/);
   for (const file of [f.photo, f.proof, f.avatar]) assert.equal(file.isTrashed(), true);
@@ -142,16 +138,6 @@ test('live deletion: client rows gone, finance and past sessions kept without na
     assert.equal(/Anggraini|6281111111111|PT-A\b/.test(text), false, sh.getName());
   }
   assert.throws(() => env.call('getPortalBootstrap', ani).profile.id, /./, 'the old token no longer works');
-});
-
-test('package evaluation keeps the client coach so the coach rating stays right', () => {
-  const { env, ani, admin } = setup({ live: true });
-  seedAll(env);
-  env.sheet('MemberData').rows.find(r => r[0] === 'PT-A')[10] = 'C-1';
-  env.call('requestMyDeletion', ani, 'HAPUS');
-  env.call('confirmMemberDeletion', admin, 'PT-A');
-  const head = env.sheet('PackageEvaluations').rows[0];
-  assert.equal(rows(env, 'PackageEvaluations')[0][head.indexOf('Coach ID')], 'C-1');
 });
 
 test('day 7 and 25 remind the coach, day 28 emails the owner, day 30 deletes (only when live)', () => {
@@ -209,4 +195,20 @@ test('every sheet the server creates is weighed for deletion (HAPUS_PLAN or HAPU
   const plan = env.context.HAPUS_PLAN.map(p => p.s).concat(env.context.HAPUS_SKIP);
   const missing = env.context.TIDY_KNOWN_SHEETS.filter(n => plan.indexOf(n) < 0);
   assert.deepEqual(Array.from(missing), [], 'add new sheets to HAPUS_PLAN (client data) or HAPUS_SKIP');
+});
+
+test('copy of own data: own rows only, no session key or file ids, off when the feature is off', () => {
+  const { env, ani } = setup();
+  seedAll(env);
+  const r = env.call('getMyDataCopy', ani);
+  const by = {}; r.sheets.forEach(x => { by[x.name] = x.rows; });
+  assert.equal(by.Profil[1][by.Profil[0].indexOf('Nama')], 'Ani Anggraini');
+  assert.equal(by.Profil[0].indexOf('Kunci Link'), -1);
+  assert.equal(by.WorkoutLog.length, 3, 'header + 2 own rows');
+  assert.equal(JSON.stringify(r).indexOf('Budi'), -1, 'nothing of another client');
+  assert.equal(by.Pembayaran[0].indexOf('Bukti File ID'), -1);
+  assert.ok(by.Schedules.length >= 2);
+  env.props.DATA_REQUESTS_ENABLED = '';
+  env.context.CacheService.getScriptCache().remove('throttle_datacopy_PT-A');
+  assert.throws(() => env.call('getMyDataCopy', ani), /belum dinyalakan/);
 });
