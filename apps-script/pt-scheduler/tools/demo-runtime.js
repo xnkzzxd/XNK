@@ -424,8 +424,11 @@
       } catch (e) { return 'AAAA'; }
     };
     seed('uploadPayQris', token, demoImg('qr'), 'image/png');
+    bill('TG-S0', clients[0], 'P1', 1200000, -40, -37);  // Gelombang 4: paket Sari sebelumnya, lunas (portal: kuitansi)
+    pay('BY-S0', 'TG-S0', clients[0], -38, 1200000, 'Transfer bank');
     bill('TG-S1', clients[0], 'P2', 1650000, -2, 1);     // Sari: jatuh tempo besok
     seed('submitMyPayProof', call('memberLoginByKey', clients[1][7]).token, 'TG-D2', 850000, demoImg('bukti'), 'image/jpeg');
+    seed('runFinNumberJob_');   // Gelombang 4: nomor invoice untuk tagihan contoh (urut tanggal)
     seed('_bustFin_');
     localStorage.setItem('xnk_fin_on', '1');
   }

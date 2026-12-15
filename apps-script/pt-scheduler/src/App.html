@@ -2592,6 +2592,7 @@
         document.documentElement.classList.add('portal');   // judul halaman pindah ke top bar
         buildChrome();
         window.startPublicPortal(params.k);
+        if (window.notifBukaFromUrl) window.notifBukaFromUrl();   // Keuangan Gelombang 4: push tagihan
       } else {
         ui.mode = 'admin';
         buildChrome();
@@ -11815,7 +11816,7 @@
       // Simpanan keuangan sedang berjalan: layar (optimistic) lebih baru dari jawaban ini. Ambil lagi setelah antrean kosong.
       if (window.wqStale(snap)) { window.wqOnIdle('fin-page', function () { finLoad({ force: true }); }); return; }
       fin.ovs[finMk(r.year, r.month)] = r.overview;
-      fin.data = { from: r.from, bills: r.bills, payments: r.payments || [], expenses: r.expenses || [], recurring: r.recurring || [], claims: r.claims || [], dueDays: r.dueDays == null ? 3 : r.dueDays, cats: r.cats || [], methods: r.methods || [] };
+      fin.data = { from: r.from, bills: r.bills, payments: r.payments || [], expenses: r.expenses || [], recurring: r.recurring || [], claims: r.claims || [], dueDays: r.dueDays == null ? 3 : r.dueDays, cats: r.cats || [], methods: r.methods || [], pay: r.pay || null };
       fin.cats = fin.data.cats;
       if (fin.data.methods.length) fin.methods = fin.data.methods;
       fin.portal = !!r.portalVisible;
@@ -12370,6 +12371,7 @@
       (b.due ? '<div><p class="k">Jatuh tempo</p><p class="v num' + (late ? ' fin-late' : '') + '">' + h(finDay(b.due)) + (late ? ' · telat ' + b.lateDays + ' hari' : '') + '</p></div>' : '') + '</div>' +
       (b.note ? '<p class="li-sub">' + h(b.note) + '</p>' : '') +
       (window.finCekBillHtml ? window.finCekBillHtml(id) : '') +
+      (ready && window.fdBillHtml ? window.fdBillHtml(id) : '') +   // Gelombang 4: invoice / kuitansi
       '<div class="group-label"><span>Pembayaran</span></div>' + (payments === null || pays ? '<div class="fin-pays">' + pays + '</div>' : '<p class="li-sub">Belum ada pembayaran.</p>') +
       finHistoryHtml(b) +
       (ready ? '<div class="btn-row" style="position:sticky;bottom:0;background:var(--bg);padding:8px 0">' + wa +
@@ -13644,6 +13646,12 @@
   const buka = { want: null, tries: 0, timer: 0 };
   function bukaTry() {
     const w = buka.want;
+    if (w && ui.mode === 'public') {   // Keuangan Gelombang 4: push tagihan ke klien membuka lembar bayar
+      if (w.what !== 'tagihan' || !window.kpGo) { buka.want = null; return; }
+      if (window.publicLoggedMember && Array.isArray(window.myBills)) { buka.want = null; try { window.kpGo(); } catch (e) {} return; }
+      if (++buka.tries < 60) buka.timer = setTimeout(bukaTry, 500);
+      return;
+    }
     if (!w || ui.mode !== 'admin') { buka.want = null; return; }
     const ready = Array.isArray(window.schedules) && Array.isArray(window.members) && (window.members.length || window.schedules.length);
     if (ready) {
@@ -19309,11 +19317,12 @@
   window.kpBillRows = function (bills) {
     return bills.map(function (b) {
       if (b.status === 'Lunas' || !(b.remaining > 0)) {
-        return '<div class="kp-row"><div class="kp-row-t"><p class="li-title truncate">' + h(b.paket || 'Tagihan') + '</p><p class="li-sub">' + (b.lastPaid ? 'Lunas ' + h(kpDay(b.lastPaid)) : 'Lunas') + '</p></div><b class="num kp-row-v">Lunas</b></div>';
+        return '<div class="kp-row"><div class="kp-row-t"><p class="li-title truncate">' + h(b.paket || 'Tagihan') + '</p><p class="li-sub">' + (b.lastPaid ? 'Lunas ' + h(kpDay(b.lastPaid)) : 'Lunas') + '</p></div><b class="num kp-row-v">Lunas</b>' +
+          (window.fdRowBtn ? window.fdRowBtn(b) : '') + '</div>';
       }
       const st = kpState(b);
       return '<div class="kp-row"><div class="kp-row-t"><p class="li-title truncate">' + h(b.paket || 'Tagihan') + '</p><p class="li-sub' + (st.bad ? ' kp-bad' : '') + '">' + h(st.t) + '</p></div>' +
-        '<b class="num kp-row-v">' + h(kpRp(b.remaining)) + '</b>' +
+        '<b class="num kp-row-v">' + h(kpRp(b.remaining)) + '</b>' + (window.fdRowBtn ? window.fdRowBtn(b) : '') +
         (st.act ? '<button type="button" class="btn btn-secondary btn-sm" data-bill="' + h(b.id) + '" onclick="window.kpOpen(this.getAttribute(\'data-bill\'))">' + h(st.act) + '</button>' : '') + '</div>';
     }).join('');
   };
@@ -19701,5 +19710,285 @@
 
   // Dashboard tidak diubah (pemilik, 14 Des 2026: "jangan di taruh di dashboard"): daftar hanya di lonceng + push.
   function nbDashPaint() {}
+  // ── Keuangan Gelombang 4: invoice dan kuitansi ───────────────────────────────────────────────────────────────────
+  // Digambar di perangkat (kanvas A4 150 dpi, mesin yang sama dengan laporan PDF part 24: rpRound, rpLogoUrl, rpImg,
+  // pdfFromJpegs). Server hanya memberi nomor (Tagihan kolom No Invoice, INV-2026-0001; kuitansi = KW- dengan nomor sama) dan
+  // angka. Coach: dari panel tagihan, Kirim lewat WhatsApp (gambar lewat menu bagikan HP, atau unduh + wa.me di komputer).
+  // Klien: dari Paket saya, Unduh PDF. Hanya Keuangan lengkap (Pro 30 ke atas); Free / Starter melihat kunci Pro.
+  // Tidak ada yang diunggah atau disimpan di perangkat. Nama klien = nama depan; nomor HP tidak pernah tercetak.
+  const FD_W = 1240, FD_H = 1754, FD_M = 96;
+  const fd = { mode: 'admin', id: '', kind: 'inv', doc: null, jpg: null, url: '', busy: 0, qris: null };
+  const fdRp = function (n) { return 'Rp ' + String(Math.round(Math.abs(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+  const fdDay = function (d) { try { return d ? new Date(String(d).slice(0, 10) + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; } catch (e) { return String(d || ''); } };
+  const fdFirst = function (s) { return String(s || '').trim().split(/\s+/)[0] || 'Klien'; };
+  const fdBrand = function () { return window.brandName ? window.brandName() : 'XNK'; };
+  // Nomor dari server; tagihan sangat lama yang belum sempat diberi nomor memakai potongan ID (tetap unik).
+  function fdNo(no, id, kind) {
+    const n = String(no || '') || ('INV-' + String(id || '').replace(/^TG-/, '').toUpperCase());
+    return kind === 'kw' ? n.replace(/^INV-/, 'KW-') : n;
+  }
+  function fdKindFor(b) { return b.remaining > 0 ? 'inv' : 'kw'; }
+  function fdCoachName(id) {
+    const c = (window.coaches || []).filter(function (x) { return String(x.id) === String(id); })[0];
+    return c ? String(c.name || '') : '';
+  }
+  // Satu bentuk data untuk panel dan portal.
+  function fdFromAdmin(b, kind) {
+    const pay = (fin.data && fin.data.pay) || {};
+    return { kind: kind, no: fdNo(b.no, b.id, kind), client: fdFirst(b.name), coach: fdCoachName(b.coachId), title: b.packageName || 'Tagihan',
+      date: b.date, due: b.due, gross: b.total, discount: b.discount, net: b.net, paid: b.paid, remaining: b.remaining, status: b.status,
+      pays: finPaysOf(b.id).filter(function (p) { return !p.archived && !window.isTmpId(p.id); }).map(function (p) { return { date: p.date, amount: p.amount, method: p.method }; }),
+      pay: { bank: pay.bank || '', number: pay.number || '', name: pay.name || '' }, hasQris: !!pay.qris, phone: b.phone || '' };
+  }
+  function fdFromPortal(b, kind) {
+    const me = window.publicLoggedMember || {}, info = (typeof kp !== 'undefined' && kp.info) || {};
+    return { kind: kind, no: fdNo(b.no, b.id, kind), client: fdFirst(me.name), coach: b.coach || '', title: b.paket || 'Tagihan',
+      date: b.tanggal, due: b.due, gross: b.gross != null ? b.gross : b.total, discount: b.discount || 0, net: b.total, paid: b.paid, remaining: b.remaining, status: b.status,
+      pays: b.pays || [], pay: { bank: info.bank || '', number: info.number || '', name: info.name || '' }, qris: info.qris || '' };
+  }
+
+  // ── Menggambar ──
+  function fdFonts() {
+    try {
+      if (!document.fonts || !document.fonts.load) return Promise.resolve();
+      const want = ['500', '600', '700', '800'].map(function (w) { return document.fonts.load(w + ' 32px "Inter"'); }).concat([document.fonts.load('80px "Anton"')]);
+      return Promise.race([Promise.all(want), new Promise(function (r) { setTimeout(r, 2500); })]);
+    } catch (e) { return Promise.resolve(); }
+  }
+  function fdRender(d) {
+    const lu = rpLogoUrl();
+    return fdFonts().then(function () {
+      return Promise.all([lu ? rpImg(lu) : null, d.qris ? rpImg(d.qris) : null]);
+    }).then(function (im) {
+      const logoIm = im[0], qrIm = im[1];
+      const cv = document.createElement('canvas'); cv.width = FD_W; cv.height = FD_H;
+      const c = cv.getContext('2d');
+      const INK = '#0b0b0b', MUT = '#6b6b67', LINE = '#e7e5e4', ON = '#ffffff';
+      const F = function (w, px) { return w + ' ' + px + 'px "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; };
+      const BIG = function (px) { return px + 'px "Anton", "Inter", Impact, sans-serif'; };
+      const track = function (px) { if ('letterSpacing' in c) c.letterSpacing = px + 'px'; };
+      const fit = function (s, max) {   // potong dengan … bila terlalu lebar
+        s = String(s || '');
+        if (c.measureText(s).width <= max) return s;
+        while (s.length > 1 && c.measureText(s + '…').width > max) s = s.slice(0, -1);
+        return s + '…';
+      };
+      const text = function (s, x, y, font, color, align, max) { c.font = font; c.fillStyle = color; c.textAlign = align || 'left'; c.fillText(max ? fit(s, max) : String(s), x, y); c.textAlign = 'left'; };
+      const caps = function (s, x, y, color, align) { c.font = F(700, 20); track(3); text(String(s).toUpperCase(), x, y, F(700, 20), color || MUT, align); track(0); };
+      const hr = function (y) { c.strokeStyle = LINE; c.lineWidth = 2; c.beginPath(); c.moveTo(FD_M, y); c.lineTo(FD_W - FD_M, y); c.stroke(); };
+      const R = FD_W - FD_M, W = FD_W - 2 * FD_M;
+      c.fillStyle = ON; c.fillRect(0, 0, FD_W, FD_H);
+
+      // Kepala: logo + merek (kiri), judul besar (kanan)
+      let x = FD_M;
+      if (logoIm) {
+        const lw = 64, lh = Math.round(lw * logoIm.height / logoIm.width), t = document.createElement('canvas'); t.width = lw * 2; t.height = lh * 2;
+        const g = t.getContext('2d'); g.drawImage(logoIm, 0, 0, t.width, t.height); g.globalCompositeOperation = 'source-in'; g.fillStyle = INK; g.fillRect(0, 0, t.width, t.height);
+        c.drawImage(t, x, 116 - lh / 2 - 12, lw, lh); x += lw + 20;
+      }
+      text(fdBrand(), x, 118, F(900, 44), INK, 'left', 520);
+      if (d.coach) text(window.coachLabel ? window.coachLabel(d.coach) : d.coach, x, 156, F(600, 24), MUT, 'left', 520);
+      track(2); text(d.kind === 'kw' ? 'KUITANSI' : 'INVOICE', R, 150, BIG(104), INK, 'right'); track(0);
+      text(d.no, R, 196, F(700, 26), MUT, 'right');
+      hr(236);
+
+      // Data: untuk, tanggal, jatuh tempo / lunas
+      const col = [FD_M, FD_M + W / 3, FD_M + 2 * W / 3];
+      let y = 300;
+      caps('Untuk', col[0], y); caps('Tanggal', col[1], y); caps(d.kind === 'kw' ? (d.remaining > 0 ? 'Status' : 'Lunas') : 'Jatuh tempo', col[2], y);
+      y += 46;
+      text(d.client, col[0], y, F(800, 34), INK, 'left', W / 3 - 24);
+      text(fdDay(d.date), col[1], y, F(700, 30), INK, 'left', W / 3 - 24);
+      const last = d.pays.length ? d.pays[d.pays.length - 1].date : '';
+      text(d.kind === 'kw' ? (d.remaining > 0 ? 'Sebagian' : fdDay(last)) : fdDay(d.due), col[2], y, F(700, 30), INK, 'left', W / 3);
+
+      // Rincian
+      y = 440;
+      caps('Rincian', FD_M, y); caps('Jumlah', R, y, MUT, 'right');
+      y += 22; hr(y);
+      const row = function (label, val, bold, color) {
+        y += 64;
+        text(label, FD_M, y, F(bold ? 800 : 600, 30), color || INK, 'left', W - 360);
+        text(val, R, y, F(bold ? 800 : 600, 30), color || INK, 'right');
+        y += 24; hr(y);
+      };
+      row(d.title, fdRp(d.gross), false);
+      if (d.discount > 0) row('Diskon', '−' + fdRp(d.discount), false, MUT);
+      row('Total', fdRp(d.net), true);
+      if (d.kind === 'kw') {
+        d.pays.forEach(function (p) { row('Dibayar ' + fdDay(p.date) + (p.method ? ' · ' + p.method : ''), fdRp(p.amount), false, MUT); });
+        if (d.remaining > 0) row('Sisa', fdRp(d.remaining), true);
+      } else if (d.paid > 0) {
+        row('Sudah dibayar', '−' + fdRp(d.paid), false, MUT);
+      }
+
+      // Kartu hitam: angka besar + tag status (gaya kartu "Sesi berikutnya")
+      y += 48;
+      const bh = 250, br = 36;
+      c.fillStyle = INK; rpRound(c, FD_M, y, W, bh, br); c.fill();
+      c.save(); rpRound(c, FD_M, y, W, bh, br); c.clip();
+      c.strokeStyle = 'rgba(255,255,255,0.10)'; c.lineWidth = 2;
+      for (let k = 1; k <= 6; k++) { c.beginPath(); c.arc(R - 40, y + 30, 70 * k, 0, Math.PI * 2); c.stroke(); }
+      c.restore();
+      const big = d.kind === 'kw' ? (d.remaining > 0 ? d.paid : d.net) : d.remaining;
+      caps(d.kind === 'kw' ? 'Diterima' : 'Sisa tagihan', FD_M + 56, y + 70, 'rgba(255,255,255,0.62)');
+      track(1); text(fdRp(big), FD_M + 56, y + 196, BIG(112), ON, 'left', W - 112); track(0);
+      const tag = d.remaining > 0 ? (d.paid > 0 ? 'DP' : 'BELUM LUNAS') : 'LUNAS';
+      c.font = F(800, 22); track(3); const tw = c.measureText(tag).width + 48; track(0);
+      c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 2; rpRound(c, R - 48 - tw, y + 40, tw, 48, 24); c.stroke();
+      c.font = F(800, 22); track(3); c.fillStyle = ON; c.textAlign = 'center'; c.fillText(tag, R - 48 - tw / 2, y + 72); c.textAlign = 'left'; track(0);
+      y += bh;
+
+      // Invoice yang belum lunas: ke mana membayar
+      const p = d.pay || {};
+      if (d.kind === 'inv' && d.remaining > 0 && (p.number || qrIm)) {
+        y += 80;
+        caps('Bayar ke', FD_M, y);
+        let ly = y + 20;
+        const kv = function (k, v) { if (!v) return; ly += 56; text(k, FD_M, ly, F(600, 26), MUT); text(v, FD_M + 250, ly, F(800, 30), INK, 'left', W - 250 - (qrIm ? 330 : 0)); };
+        kv('Bank', p.bank); kv('No. rekening', p.number); kv('Atas nama', p.name);
+        if (qrIm) {
+          const s = 280, qx = R - s, qy = y + 10;
+          c.fillStyle = '#fff'; c.strokeStyle = LINE; c.lineWidth = 2; rpRound(c, qx - 1, qy - 1, s + 2, s + 2, 18); c.stroke();
+          const sc = Math.min(s / qrIm.width, s / qrIm.height), dw = qrIm.width * sc, dh = qrIm.height * sc;
+          c.save(); rpRound(c, qx, qy, s, s, 18); c.clip(); c.drawImage(qrIm, qx + (s - dw) / 2, qy + (s - dh) / 2, dw, dh); c.restore();
+          text('QRIS', qx + s / 2, qy + s + 40, F(700, 22), MUT, 'center');
+        }
+        if (d.portal) { ly += 64; text('Kirim bukti lewat aplikasi: Paket saya → Bayar.', FD_M, ly, F(600, 24), MUT, 'left', W - (qrIm ? 330 : 0)); }
+      }
+
+      // Kaki
+      hr(FD_H - FD_M - 30);
+      text(fdBrand() + ' · dibuat ' + fdDay(new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)), FD_M, FD_H - FD_M + 10, F(600, 22), MUT, 'left', W - 300);
+      text('Terima kasih', R, FD_H - FD_M + 10, F(800, 22), INK, 'right');
+      return new Promise(function (res, rej) {
+        cv.toBlob(function (b) {
+          if (!b) return rej(new Error('Gagal menyusun gambar.'));
+          b.arrayBuffer().then(function (ab) { res({ blob: b, bytes: new Uint8Array(ab), w: FD_W, h: FD_H }); }, rej);
+        }, 'image/jpeg', 0.9);
+      });
+    });
+  }
+
+  // ── Lembar #sheet-fd (prefix fd-) ──
+  function fdBillOf() {
+    if (fd.mode === 'admin') return finBillById(fd.id);
+    return (window.myBills || []).filter(function (b) { return b.id === fd.id; })[0] || null;
+  }
+  function fdName() { return (fd.doc ? fd.doc.no : 'Invoice') + '.pdf'; }
+  function fdClear() { if (fd.url) { try { URL.revokeObjectURL(fd.url); } catch (e) {} } fd.url = ''; fd.jpg = null; }
+  function fdDraw() {
+    const b = fdBillOf(), body = $('fd-body'), foot = $('fd-foot');
+    if (!body || !foot) return;
+    if (!b) { window.closeModal(); return; }
+    $('fd-title').textContent = fd.kind === 'kw' ? 'Kuitansi' : 'Invoice';
+    const both = b.paid > 0 && b.remaining > 0;   // DP: dua-duanya masuk akal
+    const seg = both ? '<div class="seg fd-seg" role="radiogroup" aria-label="Jenis dokumen">' +
+      [['inv', 'Invoice'], ['kw', 'Kuitansi']].map(function (o) {
+        return '<button type="button" role="radio" aria-checked="' + (fd.kind === o[0]) + '" class="' + (fd.kind === o[0] ? 'active' : '') + '" onclick="window.fdKind(\'' + o[0] + '\')">' + o[1] + '</button>';
+      }).join('') + '</div>' : '';
+    const pv = fd.url ? '<img class="fd-page" src="' + h(fd.url) + '" alt="' + h((fd.kind === 'kw' ? 'Kuitansi ' : 'Invoice ') + (fd.doc ? fd.doc.no : '')) + '">' : '<div class="fd-page fd-skel skel" aria-hidden="true"></div>';
+    setHTML(body, seg + pv);
+    const ready = !!fd.jpg && !fd.busy;
+    const dis = ready ? '' : ' disabled';
+    if (fd.mode === 'admin') {
+      setHTML(foot, '<button type="button" class="btn btn-secondary btn-lg" id="fd-pdf"' + dis + ' onclick="window.fdPdf()">' + icon('download') + 'PDF</button>' +
+        '<button type="button" class="btn btn-primary btn-lg" id="fd-wa"' + dis + ' onclick="window.fdWa()">' + icon('message-circle') + 'Kirim WA</button>');
+    } else {
+      setHTML(foot, '<button type="button" class="btn btn-secondary btn-lg" id="fd-share"' + dis + ' onclick="window.fdShare()">' + icon('share-2') + 'Bagikan</button>' +
+        '<button type="button" class="btn btn-primary btn-lg" id="fd-pdf"' + dis + ' onclick="window.fdPdf()">' + icon('download') + 'Unduh PDF</button>');
+    }
+    paintIcons();
+  }
+  function fdBuild() {
+    const b = fdBillOf();
+    if (!b) return;
+    const run = ++fd.busy;
+    fdClear(); fdDraw();
+    let doc;
+    const prep = fd.mode === 'admin'
+      ? Promise.resolve().then(function () {
+        doc = fdFromAdmin(b, fd.kind);
+        if (!doc.hasQris || fd.kind !== 'inv' || !(b.remaining > 0)) return;
+        if (fd.qris !== null) { doc.qris = fd.qris; return; }
+        return adminCall('getPayQris').then(function (r) { fd.qris = (r && r.dataUrl) || ''; doc.qris = fd.qris; }, function () { doc.qris = ''; });
+      })
+      : Promise.resolve().then(function () {
+        if (fd.kind === 'inv' && b.remaining > 0 && b.canPay) return kpLoadInfo().catch(function () {});
+      }).then(function () { doc = fdFromPortal(b, fd.kind); doc.portal = true; });
+    prep.then(function () { return fdRender(doc); }).then(function (page) {
+      if (run !== fd.busy) return;
+      fd.doc = doc; fd.jpg = page; fd.url = URL.createObjectURL(page.blob); fd.busy = 0;
+      fdDraw();
+    }).catch(function (err) {
+      if (run !== fd.busy) return;
+      fd.busy = 0; fdDraw(); window.showToast(waitErr(err, 'Gagal: '));
+    });
+  }
+  window.fdOpen = function (mode, id, kind) {
+    fd.mode = mode === 'client' ? 'client' : 'admin'; fd.id = String(id || '');
+    const b = fdBillOf();
+    if (!b) return;
+    if (fd.mode === 'admin' && !finFull()) { window.planLockedOpen('finance'); return; }
+    fd.kind = kind === 'kw' || kind === 'inv' ? kind : fdKindFor(b);
+    fd.doc = null;
+    openSheet('sheet-fd');
+    fdBuild();
+  };
+  window.fdKind = function (k) { if (k === fd.kind) return; fd.kind = k; fdBuild(); };
+  function fdSave(blob, name) {
+    const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+  }
+  window.fdPdf = function () {
+    if (!fd.jpg) return;
+    fdSave(pdfFromJpegs([fd.jpg]), fdName());
+    window.showToast('PDF diunduh.');
+  };
+  function fdMsg() {
+    const d = fd.doc;
+    if (!d) return '';
+    if (d.kind === 'kw') return 'Halo Kak ' + d.client + ', berikut kuitansi ' + d.no + ' untuk ' + d.title + '. Pembayaran ' + fdRp(d.remaining > 0 ? d.paid : d.net) + ' sudah kami terima. Terima kasih 🙏';
+    return 'Halo Kak ' + d.client + ', berikut invoice ' + d.no + ' untuk ' + d.title + ': ' + fdRp(d.remaining) + (d.due ? ', jatuh tempo ' + fdDay(d.due) : '') + '. Terima kasih 🙏';
+  }
+  // HP: gambar + kalimat lewat menu bagikan (WhatsApp ada di sana). Komputer: unduh gambar, lalu buka wa.me berisi kalimatnya.
+  window.fdWa = function () {
+    if (!fd.jpg || !fd.doc) return;
+    const f = new File([fd.jpg.blob], fd.doc.no + '.jpg', { type: 'image/jpeg' });
+    const text = fdMsg();
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      navigator.share({ files: [f], text: text }).catch(function () {});
+      return;
+    }
+    fdSave(fd.jpg.blob, fd.doc.no + '.jpg');
+    const phone = String(fd.doc.phone || '').replace(/\D/g, '');
+    if (!phone) { window.showToast('Gambar diunduh. Nomor WA klien kosong.'); return; }
+    window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(text), '_blank');
+    window.showToast('Gambar diunduh. Lampirkan di WhatsApp.');
+  };
+  window.fdShare = function () {
+    if (!fd.jpg || !fd.doc) return;
+    const f = new File([pdfFromJpegs([fd.jpg])], fdName(), { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: fd.doc.no }).catch(function () {});
+    else window.fdPdf();
+  };
+
+  // ── Pintu masuk ──
+  // Panel tagihan (part 14): satu baris di bawah angka; Free / Starter = baris terkunci (Pro).
+  window.fdBillHtml = function (id) {
+    const b = finBillById(id);
+    if (!b || window.isTmpId(id) || b.archived) return '';
+    const kind = fdKindFor(b), lock = !finFull();
+    const label = kind === 'kw' ? 'Kuitansi' : 'Invoice';
+    return '<button type="button" class="fin-cek-note fd-row' + (lock ? ' fd-locked' : '') + '" id="fd-row" onclick="window.fdOpen(\'admin\',\'' + h(id) + '\')">' + icon(kind === 'kw' ? 'receipt' : 'file-text') +
+      '<span class="grow"><b>' + label + '</b><span class="li-sub">' + h(lock ? 'Keuangan lengkap' : fdNo(b.no, b.id, kind)) + '</span></span>' +
+      (lock ? '<span class="todo-act">' + icon('lock') + 'Pro</span>' : '<span class="todo-act">Kirim</span>') + '</button>';
+  };
+  // Portal Paket saya: tombol ikon di baris tagihan (bila coach memakai Keuangan lengkap).
+  window.fdRowBtn = function (b) {
+    if (!b || !b.doc) return '';
+    const kw = !(b.remaining > 0);
+    return '<button type="button" class="icon-btn plain fd-ic" aria-label="' + (kw ? 'Kuitansi' : 'Invoice') + '" data-bill="' + h(b.id) + '" onclick="window.fdOpen(\'client\',this.getAttribute(\'data-bill\'))">' + icon(kw ? 'receipt' : 'file-text') + '</button>';
+  };
 })();
 </script>

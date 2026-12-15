@@ -24,7 +24,7 @@ var PUSH_SUBS_SHEET = 'PushSubs';
 var PUSH_OUT_SHEET = 'PushOutbox';
 var PUSH_SUBS_HEADERS = ['Sub ID', 'Peran', 'Member ID', 'Endpoint', 'p256dh', 'auth', 'Label', 'Dibuat', 'Terakhir Terlihat', 'Mati', 'Gagal'];
 var PUSH_OUT_HEADERS = ['ID', 'Kunci', 'Dibuat', 'Sub ID', 'Jenis', 'Judul', 'Isi', 'URL', 'Status', 'Percobaan', 'Diambil', 'Kirim Setelah', 'Tag'];
-var PUSH_GROUPS_MEMBER = ['sesi', 'pr', 'makan', 'tagihan'];   // tagihan: Keuangan Gelombang 3 (bukti diterima / ditolak)
+var PUSH_GROUPS_MEMBER = ['sesi', 'pr', 'makan', 'tagihan'];   // tagihan: Keuangan Gelombang 3 (bukti diterima / ditolak) + 4 (tagihan baru, jatuh tempo)
 // Grup coach: NOTIF_ADMIN_GROUPS di Notif.gs (sesi, booking, batal, klien, perpanjangan, cuti, ulasan, kesehatan, data, keamanan, aktivitas).
 var PUSH_MAX_DEVICES_MEMBER = 5;
 var PUSH_MAX_DEVICES_ADMIN = 10;
@@ -51,6 +51,7 @@ function _pushGroupOf_(kind) {
   kind = String(kind);
   if (kind.indexOf('sesi-') === 0) return 'sesi';
   if (kind.indexOf('makan-') === 0) return 'makan';
+  if (kind.indexOf('tagihan-') === 0) return 'tagihan';   // Keuangan Gelombang 4: tagihan-baru, tagihan-ingat
   return kind;   // pr, perpanjangan
 }
 
@@ -277,6 +278,7 @@ function _pushPlanMessages_(now) {
   var needSesi = _pushDue_(parts, hBesok) || _pushDue_(parts, hIni);
   var hPr = _pushHour_('pr', parts), hPg = _pushHour_('makan-pagi', parts), hSr = _pushHour_('makan-sore', parts);
   var needPools = _pushDue_(parts, hPr) || _pushDue_(parts, hPg) || _pushDue_(parts, hSr);
+  if (typeof _finPushPlan_ === 'function') msgs = msgs.concat(_finPushPlan_(now, parts));   // Keuangan Gelombang 4
   if (!needSesi && !needPools) return msgs;
   var slotOf = function(h) { return parts.date + 'T' + ('0' + h).slice(-2); };
   if (needSesi) {

@@ -583,6 +583,8 @@ function _reminderTickRun_() {
         res.ran.push('permintaan-data|' + drSlot + '|' + (drOk ? 'ok' : 'gagal'));
       }
     } catch (e) { Logger.log('Permintaan data gagal: ' + e); }
+    // Keuangan Gelombang 4: tagihan lama mendapat nomor invoice (biasanya sekali; sesudahnya tidak ada yang perlu diberi nomor).
+    try { if (typeof runFinNumberJob_ === 'function') runFinNumberJob_(); } catch (e) { Logger.log('Nomor invoice gagal: ' + e); }
     // Keuangan Gelombang 2: pengeluaran rutin bulan ini (sekali per hari; baris yang sudah ada tidak dibuat lagi).
     try {
       var frSlot = parts.date + 'T05';
@@ -1384,10 +1386,16 @@ function sendTagihanDigest_(ctx) {
   var today = _wibParts_(now).date;
   var tpl = _rmdTemplate_('tagihan'), items = [];
   var payments = _finRead_('Pembayaran'), members = _finMembersById_();
+  // Keuangan Gelombang 4: lewat jatuh tempo (bukan lagi "> 3 hari"); bukti menunggu dicek, klien ditahan atau yang
+  // mematikan pengingat tagihan dilewati.
+  var waiting = {}, idx = _rmdMemberIndex_();
+  _finRead_('BuktiBayar').forEach(function(c) { if (c.Status === 'menunggu') waiting[String(c['ID Tagihan'])] = true; });
   _finRead_('Tagihan').forEach(function(b) {
-    if (b['Diarsipkan Pada']) return;
+    if (b['Diarsipkan Pada'] || waiting[String(b['ID Tagihan'])]) return;
     var v = _finBillView_(b, payments, members);
-    if (v.remaining <= 0 || v.ageDays <= 3 || !v.phone) return;
+    if (v.remaining <= 0 || v.lateDays <= 0 || !v.phone) return;
+    var c = idx[v.memberId];
+    if (c && (c.hold || (c.off || []).indexOf('tagihan') !== -1)) return;
     items.push({ name: String(v.name).split(' ')[0], phone: v.phone, fact: 'sisa Rp' + v.remaining, text: _rmdFill_(tpl, { nama: String(v.name).split(' ')[0], paket: v.packageName, sisa: String(v.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.') }) });
   });
   return _rmdSendDigest_('Tagihan', _rmdDateLabel_(today), items, []);

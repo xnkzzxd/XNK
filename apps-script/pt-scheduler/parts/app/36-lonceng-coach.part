@@ -179,5 +179,3 @@
 
   // Dashboard tidak diubah (pemilik, 14 Des 2026: "jangan di taruh di dashboard"): daftar hanya di lonceng + push.
   function nbDashPaint() {}
-})();
-</script>

@@ -25,4 +25,3 @@ div.nb-row { cursor: default; }
 .nbr-note { margin: 10px 4px 0; }
 @media (hover: hover) { button.nb-row:hover { background: color-mix(in srgb, var(--fg) 4%, transparent); } }
 @media (pointer: coarse) { .nbr-row .btn { min-height: 44px; } }
-</style>

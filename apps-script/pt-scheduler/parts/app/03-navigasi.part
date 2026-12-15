@@ -197,6 +197,7 @@
         document.documentElement.classList.add('portal');   // judul halaman pindah ke top bar
         buildChrome();
         window.startPublicPortal(params.k);
+        if (window.notifBukaFromUrl) window.notifBukaFromUrl();   // Keuangan Gelombang 4: push tagihan
       } else {
         ui.mode = 'admin';
         buildChrome();

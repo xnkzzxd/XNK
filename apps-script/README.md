@@ -508,6 +508,11 @@ Pengaturan → **Keuangan** (mati sampai Anda menyalakannya):
   - **Bayar** membuka lembar: jumlah, rekening (tombol salin), QRIS, lalu klien mengunggah foto bukti. Status klien jadi "menunggu cek".
   - Coach mendapat pemberitahuan **Bukti bayar masuk**. Di Keuangan muncul **Perlu dicek** di bawah kartu gelap: lihat foto, pilih metode, **Terima** (pembayaran tercatat dengan foto bukti) atau **Tolak** (tulis alasan singkat, klien mendapat notifikasi). Bukti saja tidak pernah melunasi tagihan.
   - Sheet baru `BuktiBayar`. Tanpa payment gateway, uang langsung ke rekening coach.
+- **Gelombang 4 (2026-12-15), invoice dan kuitansi** (Pro 30 ke atas):
+  - Setiap tagihan punya nomor **INV-2026-0001** (urut per akun, mulai lagi tiap tahun). Kuitansi memakai nomor yang sama: **KW-2026-0001**. Tagihan lama otomatis diberi nomor sekali (kolom baru `No Invoice` di sheet Tagihan; jangan diubah).
+  - Panel tagihan → baris **Invoice** / **Kuitansi** → **Kirim WA** (di HP: gambar lewat menu bagikan; di laptop: gambar diunduh lalu WhatsApp terbuka) atau **PDF**. Tagihan DP bisa dibuat invoice (sisa) atau kuitansi (yang sudah dibayar).
+  - Klien: ikon dokumen di setiap baris tagihan di **Paket saya** → **Unduh PDF**.
+  - Notifikasi ke HP klien: **Tagihan baru** (30 menit setelah tagihan dibuat, bila belum dibayar), lalu pada hari jatuh tempo dan tiap 3 hari sesudahnya (paling banyak 3 kali). Tidak dikirim bila bukti sudah dikirim, klien sedang cuti, atau pengingat tagihannya dimatikan.
 
 ## Tampilan Klien baru (Fase Q)
 

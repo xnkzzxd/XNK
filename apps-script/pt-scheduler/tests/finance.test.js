@@ -144,7 +144,7 @@ test('portal: getMyBills is empty unless the owner allows it, and reads the memb
   env.call('updateAppSettings', t, { finance: { portalVisible: true } });
   const mine = env.call('getMyBills', tok);
   assert.equal(mine.length, 1);
-  assert.deepEqual(Object.keys(mine[0]).sort(), ['canPay', 'due', 'id', 'lastPaid', 'lateDays', 'paid', 'paket', 'remaining', 'status', 'tanggal', 'total']);
+  assert.deepEqual(Object.keys(mine[0]).sort(), ['canPay', 'coach', 'discount', 'doc', 'due', 'gross', 'id', 'lastPaid', 'lateDays', 'no', 'paid', 'paket', 'pays', 'remaining', 'status', 'tanggal', 'total']);
   assert.deepEqual(plain(env.call('getMyBills', env.memberToken(KEY_A), bill.memberId)), []);   // another ID in the arguments is ignored
 });
 
@@ -156,7 +156,7 @@ test('methods setting is validated and empty reverts to the default', () => {
   assert.deepEqual(plain(env.call('updateAppSettings', t, { finance: { methods: [] } }).finance.methods), ['Tunai', 'Transfer bank', 'QRIS / e-wallet']);
 });
 
-test('tagihan reminder: quiet while finance is off; one button for a bill open more than 3 days; none for a fresh or paid one', () => {
+test('tagihan reminder: quiet while finance is off; one button for a bill past its due date; none for a fresh or paid one', () => {
   const env = seededEnv();
   const t = env.adminToken();
   env.props.TELEGRAM_BOT_TOKEN = 'x:y'; env.props.TELEGRAM_CHAT_IDS = '1'; env.props.TELEGRAM_ENABLED = 'true';
@@ -168,6 +168,7 @@ test('tagihan reminder: quiet while finance is off; one button for a bill open m
   assert.equal(env.callRaw('sendTagihanDigest_', {}), true);   // fresh bill: nothing yet
   assert.equal(env.fetches.length, 0);
   env.sheet('Tagihan').rows[1][7] = '2026-01-01';               // Tanggal, long overdue
+  env.sheet('Tagihan').rows[1][16] = '2026-01-04';              // Jatuh Tempo (Gelombang 4: telat dihitung dari jatuh tempo)
   assert.equal(env.callRaw('sendTagihanDigest_', {}), true);
   const body = JSON.parse(env.fetches[env.fetches.length - 1].options.payload);
   assert.match(JSON.stringify(body), /wa\.me\/6281300000001/);
@@ -305,7 +306,7 @@ test('jatuh tempo: tagihan baru = tanggal + 3 hari (bawaan), bisa diubah per tag
   assert.equal(b.dueSet, true);
   assert.equal(b.lateDays, 0);
   const row = env.sheet('Tagihan').rows[0];
-  assert.equal(row[row.length - 1], 'Jatuh Tempo', 'kolom ditambah di ujung');
+  assert.equal(row[16], 'Jatuh Tempo', 'kolom ditambah di ujung');
   assert.throws(() => env.call('saveBillAdjust', t, b.id, { jatuhTempo: addDays(b.date, -1) }), /sebelum tanggal tagihan/);
   assert.throws(() => env.call('saveBillAdjust', t, b.id, { jatuhTempo: 'besok' }), /Tanggal tidak valid/);
   env.call('saveBillAdjust', t, b.id, { jatuhTempo: b.date });
@@ -503,4 +504,99 @@ test('klien bayar: info bayar membuka portal; bukti menunggu, Terima = pembayara
   assert.equal(env.call('getBills', t, {})[0].paid, 150000);
   assert.equal(env.call('getMyBills', tok)[0].claim, undefined);
   assert.ok(env.sheet('PushOutbox').rows.some(x => x[4] === 'tagihan' && /diterima/.test(x[5])));
+});
+
+// ── Keuangan Gelombang 4 (2026-12-14): nomor invoice, data dokumen di portal, push pengingat tagihan ──
+test('nomor invoice: INV-<tahun>-0001 per akun, urut saat dibuat; tagihan lama diberi nomor sekali menurut tanggal', () => {
+  const env = seededEnv();
+  env.ss.seed('Members', [LOG_HEADERS, ['T1', 'PT-A', '3/9/2025', 'Baru', 'P1', 'Regular 8', 8, '', '', '', 800000], ['T2', 'PT-B', '5/9/2026', 'Baru', 'P2', 'Flex', 1, '', '', '', 100000]]);
+  const t = on(env);
+  const byTrx = id => env.call('getBills', t, {}).find(b => b.trxId === id);
+  assert.equal(byTrx('T1').no, 'INV-2025-0001');
+  assert.equal(byTrx('T2').no, 'INV-2026-0001');
+  addClient(env, t);
+  const fresh = env.call('getBills', t, {}).find(b => b.trxId && !/^T\d$/.test(b.trxId));
+  assert.equal(fresh.no, 'INV-' + fresh.date.slice(0, 4) + '-' + (fresh.date.slice(0, 4) === '2026' ? '0002' : '0001'));
+  const mid = env.call('getBills', t, {})[0].memberId;
+  const man = env.call('saveManualBill', t, { memberId: mid, title: 'Sesi satuan', amount: 150000, date: '2025-12-31' });
+  assert.equal(man.bill.no, 'INV-2025-0002');
+  // Tagihan lama tanpa nomor (sebelum Gelombang 4): getFinancePage memberi nomor, urut tanggal, tidak mengubah yang sudah ada.
+  const sh = env.sheet('Tagihan'), col = sh.rows[0].indexOf('No Invoice');
+  sh.rows.slice(1).forEach(r => { if (r[7] >= '2026') r[col] = ''; });
+  delete env.cache['fin:no:v1'];
+  env.call('getFinancePage', t, 1, 2026, true);
+  const nos = env.call('getBills', t, {}).filter(b => b.date >= '2026').sort((a, b) => a.date < b.date ? -1 : 1).map(b => b.no);
+  assert.deepEqual(nos, nos.map((_, i) => 'INV-2026-' + String(i + 1).padStart(4, '0')));
+  assert.equal(byTrx('T1').no, 'INV-2025-0001');
+  assert.equal(env.callRaw('_finNoFmt_', '2026', 12345), 'INV-2026-12345');
+});
+
+test('portal: tagihan membawa data invoice/kuitansi hanya di Keuangan lengkap; nama coach, pembayaran, tanpa nomor HP', () => {
+  const env = seededEnv();
+  env.props.HUB_SECRET = 'h'.repeat(40);
+  const t = on(env);
+  env.call('updateAppSettings', t, { finance: { portalVisible: true } });
+  addClient(env, t, '081300000009');
+  const bill = env.call('getBills', t, {})[0];
+  env.call('savePayment', t, { billId: bill.id, amount: 300000, date: today(), method: 'Tunai' });
+  const tok = env.memberToken(env.sheet('MemberData').rows.find(r => r[0] === bill.memberId)[13]);
+  const b = env.call('getMyBills', tok)[0];
+  assert.equal(b.doc, true);
+  assert.equal(b.no, bill.no);
+  assert.deepEqual(plain(b.pays), [{ date: today(), amount: 300000, method: 'Tunai' }]);
+  assert.doesNotMatch(JSON.stringify(b), /0813/);
+  env.call('hubPlan', 'h'.repeat(40), { tier: 'starter' });
+  const s = env.call('getMyBills', tok)[0];
+  assert.equal(s.doc, undefined);
+  assert.equal(s.pays, undefined);
+});
+
+test('push tagihan: baru 30 menit kemudian, jatuh tempo, lalu tiap 3 hari maks 3; lewati bukti menunggu, ditahan, mati', () => {
+  const env = seededEnv();
+  const ctx = env.context;
+  const members = { A: { id: 'A', name: 'Sari Dewi', off: [] }, B: { id: 'B', name: 'Bima', off: ['tagihan'] }, C: { id: 'C', name: 'Cici', off: [], hold: true } };
+  const now = Date.parse('2026-12-14T03:00:00Z');
+  const base = { memberId: 'A', name: 'Sari', packageName: 'Regular 8', remaining: 800000, paid: 0, due: '2026-12-14', archived: false, claim: false };
+  const bill = (id, o) => Object.assign({ id: id, created: new Date(now - 3600000).toISOString() }, base, o);
+  const msgs = env.callRaw('_finPushMessages_', [
+    bill('b1'),                                                        // baru + jatuh tempo hari ini
+    bill('b2', { created: new Date(now - 10 * 60000).toISOString() }),  // baru 10 menit: tunggu (jatuh tempo tetap)
+    bill('b3', { due: '2026-12-08' }),                                  // lewat 6 hari
+    bill('b4', { due: '2026-12-04' }),                                  // lewat 10 hari: tidak
+    bill('b5', { due: '2026-12-02' }),                                  // lewat 12 hari: lebih dari 3 kali, tidak
+    bill('b6', { claim: true }), bill('b7', { memberId: 'B' }), bill('b8', { memberId: 'C' }),
+    bill('b9', { remaining: 0 }), bill('b10', { paid: 100000, created: new Date(now - 3600000).toISOString(), due: '2026-12-20' })
+  ], members, { nowMs: now, today: '2026-12-14', newOn: true, dueOn: true });
+  const keys = plain(msgs).map(m => m.kind + ':' + m.slot.split('|')[0]).sort();
+  assert.deepEqual(keys, ['tagihan-baru:b1', 'tagihan-baru:b3', 'tagihan-baru:b4', 'tagihan-baru:b5', 'tagihan-ingat:b1', 'tagihan-ingat:b2', 'tagihan-ingat:b3'].sort());
+  const late = msgs.find(m => m.kind === 'tagihan-ingat' && m.slot.indexOf('b3') === 0);
+  assert.match(late.body, /^Kak Sari, sisa Regular 8 Rp800\.000, lewat 6 hari/);
+  assert.equal(late.target, 'm:A');
+  assert.equal(ctx._pushGroupOf_('tagihan-ingat'), 'tagihan');
+});
+
+test('push tagihan lewat perencana: hanya Keuangan lengkap, sekali per slot; FIN_PUSH_NEW_AT berhenti bila tak ada yang menunggu', () => {
+  const env = seededEnv();
+  const t = on(env);
+  Object.assign(env.props, { PUSH_VAPID_PUBLIC: 'P'.repeat(87), PUSH_VAPID_PRIVATE: 'K'.repeat(43), PUSH_RELAY_SECRET: 's'.repeat(32) });
+  env.call('updateAppSettings', t, { finance: { portalVisible: true } });
+  addClient(env, t, '081300000009');
+  const bill = env.call('getBills', t, {})[0];
+  assert.ok(env.props.FIN_PUSH_NEW_AT, 'ditandai saat tagihan dibuat');
+  const tok = env.memberToken(env.sheet('MemberData').rows.find(r => r[0] === bill.memberId)[13]);
+  env.call('saveMyPush', tok, { endpoint: 'https://fcm.googleapis.com/fcm/send/q', keys: { p256dh: 'B' + 'A'.repeat(86), auth: 'A'.repeat(22) } });
+  const later = new Date(Number(env.props.FIN_PUSH_NEW_AT) + 31 * 60000);
+  const plan = d => env.callRaw('_pushPlan_', d);
+  plan(later);
+  const rows = () => env.sheet('PushOutbox').rows.slice(1).filter(r => String(r[4]).indexOf('tagihan-') === 0);
+  assert.equal(rows().length, 1);
+  assert.match(rows()[0][5], /Tagihan baru/);
+  assert.equal(env.props.FIN_PUSH_NEW_AT, undefined, 'tidak ada lagi yang menunggu');
+  plan(new Date(later.getTime() + 60000));
+  assert.equal(rows().length, 1, 'sekali saja');
+  // Paket Starter: pengingat tagihan ke klien tidak dikirim.
+  env.props.HUB_SECRET = 'h'.repeat(40);
+  env.call('hubPlan', 'h'.repeat(40), { tier: 'starter' });
+  assert.equal(env.callRaw('_planPushOk_', 'tagihan-ingat'), false);
+  assert.equal(env.callRaw('_planPushOk_', 'tagihan'), true, 'bukti diterima / ditolak tetap jalan');
 });
