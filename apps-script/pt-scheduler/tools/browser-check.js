@@ -1566,13 +1566,8 @@ async function contrastReport(page) {
     check((await page.locator('#settings-nav .settings-nav-item').count()) === 9, 'settings list has 9 sections');
     check(!(await visible(page, '#settings-savebar')), 'no save bar until something changes');
     await page.click('.settings-nav-item[data-section="notifikasi"]');
-    check((await page.inputValue('#set-tgToken')) === '', 'the saved Telegram token is never put in the form');
-    check(((await page.getAttribute('#set-tgToken', 'placeholder')) || '').startsWith('••••'), 'the stored token shows only as a mask');
-    check((await page.inputValue('#set-tgChat')) === '111', 'Settings pre-fills the saved Telegram chat IDs');
-    check(await page.isChecked('[data-k="tgEnabled"]'), 'Telegram toggle defaults to on');
-    await page.click('[data-k="tgEnabled"]');
-    await page.waitForTimeout(800);
-    check(!(await visible(page, '#settings-savebar')) && env.props.TELEGRAM_ENABLED === 'false', 'a switch saves at once, without the save bar');
+    check(await page.locator('#set-tgToken, #set-tgChat, [data-k="tgEnabled"], #btn-telegram-test').count() === 0, 'Notifikasi has no Telegram fields (the server cannot reach Telegram)');
+    check(await page.locator('#set-emailRmd option').count() === 2, 'email digest is a plain on / off choice');
     await page.fill('#set-email', 'not-an-email');
     check(await visible(page, '#settings-savebar'), 'changing a typed field shows the save bar');
     check(await page.locator('[data-fk="email"].has-error').count() === 1 && await page.isDisabled('#settings-save-btn'), 'invalid email shows an error and blocks saving');
@@ -1580,27 +1575,21 @@ async function contrastReport(page) {
     check(await page.locator('[data-fk="email"].has-error').count() === 0, 'fixing the email clears the error');
     await page.click('#settings-save-btn');
     await page.waitForTimeout(500);
-    check(env.props.TELEGRAM_ENABLED === 'false', 'turning the toggle off stays saved');
     check(env.props.NOTIF_EMAIL === 'gym-owner@example.com', 'notification email is saved');
     check(env.props.TELEGRAM_BOT_TOKEN === '1:x', 'saving Notifikasi leaves the stored token alone');
     check((await page.textContent('#toast-msg')).includes('disimpan'), 'a confirmation toast is shown after saving');
     check(!(await visible(page, '#settings-savebar')), 'save bar hides after saving');
-
-    await page.fill('#set-tgChat', '999');
-    await page.click('#btn-telegram-test');
-    await page.waitForTimeout(400);
-    check((await page.textContent('#toast-msg')).includes('Chat ID'), 'the "kirim pesan tes" button reports how many chat IDs received the test');
-    check(env.fetches.some(f => f.url.includes('bot1:x')), 'the test uses the stored token when the token field is empty');
+    await page.fill('#set-email', 'owner2@example.com');
 
     // Jam operasional
-    await page.click('.settings-nav-item[data-section="jam"]');   // dirty (chat ID) → confirm
+    await page.click('.settings-nav-item[data-section="jam"]');   // dirty (email) → confirm
     await page.waitForTimeout(400);
     check(await visible(page, '#modal-confirm'), 'leaving a section with unsaved changes asks first');
     await page.click('#btn-confirm-modal-no');
     await page.waitForTimeout(500);
-    check((await page.inputValue('#set-tgChat')) === '999', 'Batal on the question keeps the unsaved edit');
+    check((await page.inputValue('#set-email')) === 'owner2@example.com', 'Batal on the question keeps the unsaved edit');
     await page.click('#settings-savebar .btn-secondary');
-    check((await page.inputValue('#set-tgChat')) === '111', 'Batal on the save bar restores the saved value');
+    check((await page.inputValue('#set-email')) === 'gym-owner@example.com', 'Batal on the save bar restores the saved value');
     await page.click('.settings-nav-item[data-section="jam"]');
     check((await page.inputValue('[data-k="h1s"]')) === '6' && (await page.inputValue('[data-k="h1e"]')) === '21', 'Settings pre-fills today\'s business hours (Senin 06–21)');
     await page.fill('[data-k="h0s"]', '12'); await page.fill('[data-k="h0e"]', '11');
