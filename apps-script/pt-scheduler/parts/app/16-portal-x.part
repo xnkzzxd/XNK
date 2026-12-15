@@ -261,7 +261,7 @@
       html += '<div class="notice" id="pack-done">' + icon('check-circle-2') + '<div class="grow"><p class="li-title">Paket sudah diperpanjang</p><p class="li-sub">' + h(r.packageName || '') + '</p></div></div>';
     html += '</div><div class="px-col">';
     const bills = Array.isArray(window.myBills) ? window.myBills : [];
-    if (bills.length) html += '<div class="px-sec"><p class="px-eyebrow">Tagihan</p></div><div class="card kp-list" id="pack-bills">' + window.kpBillRows(bills.slice(0, 6)) + '</div>';
+    if (bills.length) html += '<div class="px-sec"><p class="px-eyebrow">Tagihan</p></div>' + window.kpPackHtml(bills);
     html += '<div class="px-tiles"><button type="button" class="px-tile" onclick="window.navigate(\'calendar\')">' + icon('calendar-days') + '<b>Jadwal</b><span>Sesi mendatang dan selesai</span></button>' +
       '<button type="button" class="px-tile" onclick="window.navigate(\'public-coaches\')">' + icon('dumbbell') + '<b>Coach</b><span>Profil, jam, chat</span></button></div></div>';
     html += packDeskHtml(me);
