@@ -18,7 +18,7 @@
     ['keuangan', 'wallet', 'Keuangan', 1, 'tagihan pembayaran pengeluaran kategori bagi hasil'],
     ['latihan', 'dumbbell', 'Latihan & Alat', 1, 'alat gerakan katalog alias template'],
     ['pengingat', 'bell', 'Pengingat Klien', 2, 'whatsapp wa pesan jam trigger'],
-    ['notifikasi', 'send', 'Notifikasi', 2, 'telegram email chat push']
+    ['notifikasi', 'send', 'Notifikasi', 2, 'email push']
   ];
   const SET_DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   const SET_NUM = {
@@ -43,7 +43,7 @@
     { id: 'ulang-tahun', title: 'Ulang tahun', sub: 'Tiap hari: tombol WhatsApp ucapan untuk klien yang berulang tahun' },
     { id: 'kembali-latihan', title: 'Kembali latihan', sub: 'Tiap hari (bawaan 07:00): tombol WhatsApp selamat datang kembali untuk klien yang cutinya selesai kemarin' },
     { id: 'tagihan', title: 'Tagihan', sub: 'Tiap hari: klien yang belum lunas lebih dari 3 hari, dengan tombol WhatsApp. Butuh Keuangan aktif.' },
-    { id: 'ringkasan-owner', title: 'Ringkasan bulanan (untukmu)', sub: 'Tanggal 1: satu pesan Telegram berisi sesi, klien baru, pendapatan, dan hasil target bulan lalu' }
+    { id: 'ringkasan-owner', title: 'Ringkasan bulanan (untukmu)', sub: 'Tanggal 1: satu ringkasan berisi sesi, klien baru, pendapatan, dan hasil target bulan lalu' }
   ];
   const setState = { data: null, open: null, snap: {}, dirty: false, built: false, pushed: false, forcePop: false, status: null, log: null, onlyFailed: false, saving: false };
   const isPhone = function () { return !(window.matchMedia && window.matchMedia('(min-width: 768px)').matches); };
@@ -103,27 +103,18 @@
         '<div class="card-flat stack"><div class="row-between"><div><p class="li-title">Poster coach</p><p class="li-sub">Coach membuat poster promosi 9:16 dan 4:5: paket, slot kosong, profil, testimoni, hasil coaching, kisah klien.</p></div>' +
         '<label class="toggle"><input type="checkbox" id="set-poster" onchange="window.setPoster(this)" aria-label="Poster coach"' + (setState.data.posterEnabled !== false ? ' checked' : '') + '><span></span></label></div>' +
         '<p class="hint">Langsung tersimpan. Gambar dibuat di perangkat dan tidak diunggah. Kisah klien hanya untuk klien yang memberi izin.</p></div>' +
-        '<div class="card-flat stack"><div class="row-between"><div><p class="li-title">Siapkan data di latar</p><p class="li-sub">Server menyiapkan data panel dan halaman klien tiap 15 menit (05:00–22:00), jadi saat dibuka langsung cepat.</p></div>' +
-        '<label class="toggle"><input type="checkbox" id="set-warm" onchange="window.setWarm(this)" aria-label="Siapkan data di latar"' + (setState.data.warmEnabled ? ' checked' : '') + '><span></span></label></div>' +
-        '<p class="hint">Langsung tersimpan. Memakai kuota pemicu Google (±30 menit per hari).</p></div>' +
         '<div class="card-flat stack"><div class="row-between"><div><p class="li-title">Gizi &amp; catat makan</p><p class="li-sub">Segmen Makan di portal klien: target kalori, menu harian, dan catatan makan. Pengingat makan ikut memuat target kalori.</p></div>' +
         '<label class="toggle"><input type="checkbox" id="set-nutrition" onchange="window.setNutrition(this)" aria-label="Gizi dan catat makan"' + (setState.data.nutritionEnabled !== false ? ' checked' : '') + '><span></span></label></div>' +
         '<p class="hint">Langsung tersimpan. Dimatikan = segmen Makan hilang untuk semua klien; data tetap tersimpan. Per klien bisa dimatikan di tab Gizi.</p></div>';
     },
     notifikasi: function () {
       const d = setState.data;
-      return (window.pushWrapHtml ? window.pushWrapHtml() : '') + '<div class="card-flat stack">' + setToggleCard('tgEnabled', 'Notifikasi Telegram', 'Kirim update booking & laporan ke Telegram', d.telegramEnabled) + '</div>' +
-        '<div class="form-grid">' +
-        setField('Token Bot Telegram', '<input class="input" type="password" id="set-tgToken" data-k="tgToken" autocomplete="off" placeholder="' + h(d.telegramBotTokenMask || 'Belum diisi') + '">' +
-          (d.telegramBotTokenMask ? '<button type="button" class="link-btn" style="align-self:flex-start" onclick="window.settingsClearToken()">Hapus token tersimpan</button>' : ''),
-          'tgToken', d.telegramBotTokenMask ? 'Kosongkan = tetap pakai token yang tersimpan.' : '') +
-        setField('Chat ID Telegram', '<input class="input" type="text" id="set-tgChat" data-k="tgChat" autocomplete="off" inputmode="numeric" placeholder="111111, 222222" value="' + h(d.telegramChatIds) + '">', 'tgChat', 'Pisahkan dengan koma kalau lebih dari satu.') +
-        '<button type="button" class="btn btn-outline btn-block" id="btn-telegram-test" onclick="window.sendTelegramTest()">' + icon('send') + ' Kirim pesan tes</button>' +
+      return (window.pushWrapHtml ? window.pushWrapHtml() : '') + '<div class="form-grid">' +
         setField('Email Notifikasi', '<input class="input" type="email" multiple id="set-email" data-k="email" autocomplete="off" placeholder="Kosongkan = email pemilik akun" value="' + h(d.notifEmail) + '">', 'email', 'Boleh lebih dari satu (maks 5), pisahkan dengan koma.') +
         setField('Kirim notifikasi ke email', '<select class="select" id="set-emailRmd" data-k="emailRmd">' +
-          [['off', 'Mati'], ['auto', 'Otomatis (bila Telegram belum diatur)'], ['on', 'Selalu']].map(function (o) {
-            return '<option value="' + o[0] + '"' + ((d.notifEmailReminders || 'off') === o[0] ? ' selected' : '') + '>' + h(o[1]) + '</option>';
-          }).join('') + '</select>', 'emailRmd', 'Sama seperti Telegram: ringkasan pengingat dengan tombol WhatsApp per klien, plus pemberitahuan booking, perpanjang, cuti, rekor, dan lainnya.') +
+          [['off', 'Mati'], ['on', 'Nyala']].map(function (o) {
+            return '<option value="' + o[0] + '"' + (((d.notifEmailReminders || 'off') === 'off' ? 'off' : 'on') === o[0] ? ' selected' : '') + '>' + h(o[1]) + '</option>';
+          }).join('') + '</select>', 'emailRmd', 'Ringkasan pengingat dengan tombol WhatsApp per klien.') +
         '</div>' + coachEmailsHtml();
     },
     jam: function () {
@@ -157,8 +148,7 @@
     paket: function () { return '<div class="stack" id="pkg-root">' + pkgHtml() + '</div>'; },
     pengingat: function () {
       const r = setState.data.reminder || { enabled: false, tplSleep: '', jobs: {} };
-      let html = '<div class="card-flat stack">' + setToggleCard('rmdEnabled', 'Pengingat otomatis', 'Digest ke Telegram Coach: booking, PR, makan, dan tidur', r.enabled) +
-        '<p class="hint">Butuh Telegram aktif dan trigger terpasang. Mati = perilaku lama.</p>' +
+      let html = '<div class="card-flat stack">' + setToggleCard('rmdEnabled', 'Pengingat otomatis', 'Ringkasan ke coach: booking, PR, makan, dan tidur', r.enabled) +
         '<div class="stack" id="rmd-status">' + rmdStatusHtml() + '</div></div>';
       html += '<div class="group-label"><span>Pesan ke klien</span></div><div class="set-group set-jobs">';
       SET_RMD_JOBS.forEach(function (j) {
@@ -168,13 +158,12 @@
           '<details class="rmd-acc" id="rmd-acc-' + j.id + '"' + (rmdOpen[j.id] ? ' open' : '') + ' ontoggle="window.rmdAccT(\'' + j.id + '\',this.open)"><summary>' + icon('chevron-down') + '<span>Atur</span><span class="rmd-acc-hint">' + h(job.hour === '' ? '' : String(job.hour).padStart(2, '0') + ':00') + '</span></summary><div class="rmd-acc-body">' +
           setField('Jam kirim (WIB, 0–23)', '<div class="input-affix"><input class="input" type="number" inputmode="numeric" min="0" max="23" id="set-job-' + j.id + '-hour" data-k="job-' + j.id + '-hour" value="' + h(job.hour === job.defaultHour ? '' : job.hour) + '" placeholder="Bawaan ' + h(job.defaultHour) + ':00">' +
             '<button type="button" class="link-btn reset-link" onclick="window.settingsReset(\'job-' + j.id + '-hour\')">Bawaan</button></div>', 'job-' + j.id + '-hour', '') +
-          '<button type="button" class="btn btn-outline btn-block" onclick="window.sendReminderTest(\'' + j.id + '\', this)">' + icon('send') + ' Kirim tes ' + h(j.title) + '</button>' +
           rmdTemplateHtml(j, job) + '</div></details></div>';
       });
       html += '</div>';
       html += '<div class="card-flat stack">' +
-        setField('Kalimat tidur (reminder malam)', '<textarea class="textarea" id="set-tplSleep" data-k="tplSleep" rows="2" maxlength="300" placeholder="Kosongkan = tidak ditambahkan">' + h(r.tplSleep) + '</textarea>', 'tplSleep', 'Ditambahkan ke email & Telegram jadwal besok pada run malam saja. Simpan dulu sebelum kirim tes.') +
-        '<button type="button" class="btn btn-outline btn-block" onclick="window.sendReminderTest(\'tidur\', this)">' + icon('send') + ' Kirim tes kalimat tidur</button></div>';
+        setField('Kalimat tidur (reminder malam)', '<textarea class="textarea" id="set-tplSleep" data-k="tplSleep" rows="2" maxlength="300" placeholder="Kosongkan = tidak ditambahkan">' + h(r.tplSleep) + '</textarea>', 'tplSleep', 'Ditambahkan ke ringkasan jadwal besok (malam).') +
+        '</div>';
       html += '<div class="group-label"><span>Riwayat</span></div><div class="card-flat stack">' +
         '<div class="row-between"><div><p class="li-title">Hanya yang gagal</p><p class="li-sub">Saring riwayat pengingat</p></div>' +
         '<label class="toggle"><input type="checkbox" id="rmd-log-failed" onchange="window.settingsLoadLog()"' + (setState.onlyFailed ? ' checked' : '') + ' aria-label="Hanya yang gagal"><span></span></label></div>' +
@@ -247,7 +236,6 @@
     let html = '<div class="row-between"><span class="li-sub"><span class="status-dot ' + (s.triggerInstalled ? 'ok' : 'warn') + '"></span> ' +
       h(s.triggerInstalled ? 'Trigger terpasang' + last : 'Trigger belum terpasang') + '</span>' +
       '<button type="button" class="btn btn-outline btn-sm" onclick="window.settingsInstallTrigger(this)">' + (s.triggerInstalled ? 'Pasang ulang' : 'Pasang') + '</button></div>';
-    if (!s.telegramReady) html += '<span class="li-sub"><span class="status-dot warn"></span> Telegram belum siap (token, Chat ID, atau saklar).</span>';
     return html;
   }
   function rmdLogHtml() {
@@ -267,7 +255,7 @@
       case 'tampilan': return ({ system: 'Otomatis', light: 'Terang', dark: 'Gelap' })[currentTheme()] || '';
       case 'paket': return pkgState.data ? pkgState.data.packages.filter(function (p) { return p.aktif; }).length + ' paket aktif' : '';
       case 'pengingat': return d.reminder && d.reminder.enabled ? 'Aktif' : 'Mati';
-      case 'notifikasi': return d.telegramEnabled ? (d.telegramBotTokenMask ? 'Telegram' : 'Token kosong') : 'Mati';
+      case 'notifikasi': return (d.notifEmailReminders || 'off') === 'off' ? 'Push' : 'Push + email';
       case 'jam': return 'Buka ' + Object.keys(d.businessHours || {}).length + ' hari';
       case 'keamanan': return 'Sesi ' + d.adminSessionDays + ' hari';
       case 'keuangan': return d.finance && d.finance.enabled ? 'Aktif' : 'Mati';
@@ -790,9 +778,6 @@
     const has = function (k) { return changed.indexOf(k) !== -1; };
     const p = {};
     if (id === 'notifikasi') {
-      if (has('tgEnabled')) p.telegramEnabled = vals.tgEnabled;
-      if (has('tgToken') && vals.tgToken.trim()) p.telegramBotToken = vals.tgToken.trim();
-      if (has('tgChat')) p.telegramChatIds = vals.tgChat;
       if (has('email')) p.notifEmail = vals.email;
       if (has('emailRmd')) p.notifEmailReminders = vals.emailRmd;
     } else if (id === 'jam') {
@@ -836,31 +821,6 @@
       window.showToast(waitErr(err, 'Gagal: '));
     });
   };
-  window.settingsClearToken = function () {
-    window.showConfirmModal('Token bot Telegram yang tersimpan akan dihapus. Notifikasi Telegram berhenti sampai token baru diisi.', function () {
-      adminCall('updateAppSettings', { telegramBotToken: '' }).then(function (s) {
-        setState.data = s; renderSettingsSection('notifikasi'); window.showToast('Token dihapus.');
-      }).catch(function (err) { window.showToast(waitErr(err, 'Gagal: ')); });
-    }, { title: 'Hapus token?', confirmText: 'Hapus', variant: 'danger' });
-  };
-
-  window.sendReminderTest = function (jenis, btn) {
-    const done = busy(btn, 'Mengirim…');
-    adminCall('sendReminderTest', jenis).then(function (res) {
-      done();
-      window.showToast(res.pesan);
-    }).catch(function (err) { done(); window.showToast(waitErr(err, 'Gagal: ')); });
-  };
-
-  window.sendTelegramTest = function () {
-    const btn = $('btn-telegram-test');
-    const done = busy(btn, 'Mengirim…');
-    adminCall('sendTelegramTest', $('set-tgToken').value, $('set-tgChat').value).then(function (res) {
-      done();
-      window.showToast(res.sent + ' dari ' + res.total + ' Chat ID berhasil menerima pesan tes.');
-    }).catch(function (err) { done(); window.showToast(waitErr(err, 'Gagal: ')); });
-  };
-
 
   // ── Pengaturan ala macOS (2026-12-13, pilihan pemilik): sedikit teks, baris berkelompok, cari ─────────
   // Teks bantuan (li-sub di baris saklar, p.hint, keterangan kartu) disembunyikan di balik tombol (i) di judulnya.
@@ -967,7 +927,7 @@
     }
   }
 
-  // Saklar di bagian bersimpan (Telegram, pengingat, jenis pengingat) langsung tersimpan; isian ketik tetap pakai Simpan.
+  // Saklar di bagian bersimpan (pengingat, jenis pengingat) langsung tersimpan; isian ketik tetap pakai Simpan.
   function setInstant(el) {
     const id = setState.open, key = el.getAttribute('data-k'), v = !!el.checked;
     const vals = {}; vals[key] = v;

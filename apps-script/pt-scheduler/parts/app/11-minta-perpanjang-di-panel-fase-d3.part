@@ -277,7 +277,7 @@
   window.pgClosePhotoView = function () { if (pg.fromTab) { pg.fromTab = false; window.closeModal(); return; } window.pgOpenPhotos(pg.mode, pg.memberId); };
   window.pgDeletePhoto = function () {
     const id = pg.viewId;
-    window.showConfirmModal('Foto ini dihapus permanen dari Drive.', function () {
+    window.showConfirmModal('Foto ini dihapus permanen.', function () {
       // Antrean simpan: foto hilang sekarang; ditolak = kembali.
       const old = pg.data;
       if (old && Array.isArray(old.photos)) { pg.data = Object.assign({}, old, { photos: old.photos.filter(x => String(x.id) !== String(id)) }); window.patchPortalMore('progress', pg.data); }

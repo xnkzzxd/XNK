@@ -91,7 +91,7 @@
       REMIND_TYPES.map(function (t) {
         return '<div class="list-item" style="min-height:60px"><div class="grow" style="min-width:0"><p class="li-title">' + h(t[1]) + '</p><p class="li-sub">' + h(t[2]) + '</p></div>' +
           '<label class="toggle"><input type="checkbox" data-remind="' + t[0] + '" aria-label="' + h(t[1]) + '"' + (off.indexOf(t[0]) === -1 ? ' checked' : '') + ' onchange="window.toggleReminderPref(\'' + h(m.id) + '\', this)"><span></span></label></div>';
-      }).join('') + '</div><p class="hint" style="margin-top:6px">Dimatikan = klien ini tidak muncul di pesan Telegram jenis itu.</p></div>';
+      }).join('') + '</div><p class="hint" style="margin-top:6px">Dimatikan = klien ini tidak ikut pengingat jenis itu.</p></div>';
   }
   window.toggleReminderPref = function (memberId, input) {
     const m = window.members.find(function (x) { return String(x.id) === String(memberId); });
