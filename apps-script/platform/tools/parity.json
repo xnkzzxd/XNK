@@ -167,6 +167,14 @@
     "decidePayClaim": {
       "v": "ok",
       "note": "As endMyHold: `_pushKick_` (client push after Terima / Tolak) is a no-op on the engine."
+    },
+    "runReminderTick": {
+      "v": "ok",
+      "note": "Fase AL Wave 3: the saved reminder list pushes the coach (`_notifLogDigest_` → `_pushEvent_`); `_pushKick_` is a no-op on the engine, which sends push itself."
+    },
+    "sendReminderTest": {
+      "v": "ok",
+      "note": "Telegram-only test (skips on the engine); static analysis reaches `_pushEvent_` through the digest, which saves nothing without a running tick job."
     }
   }
 }

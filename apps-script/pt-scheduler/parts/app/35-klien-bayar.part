@@ -246,5 +246,3 @@
         finReloadSoon();
       } });
   };
-})();
-</script>

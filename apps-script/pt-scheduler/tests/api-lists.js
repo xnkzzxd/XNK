@@ -31,6 +31,7 @@ const ADMIN = [
   'getTaskTemplates', 'saveTaskTemplate', 'deleteTaskTemplate', 'setMemberMealReminder', 'setMemberLocks', 'applyPackageLocks', 'sendReminderTest',
   'getReminderStatus', 'installReminderTrigger', 'getReminderLog',
   'getAdminPushStatus', 'saveAdminPush', 'removeAdminPush', 'setAdminPushPrefs', 'sendAdminTestPush', 'setNotifQuiet',
+  'getNotifCenter', 'markNotifCenterSeen', 'markReminderSent',   // Fase AL Wave 3
   'previewReminderText', 'setMemberReminderPrefs',
   'getRenewalRequests', 'decideRenewal',
   'setClientHold', 'endClientHold', 'deleteClientHold', 'decideHoldRequest',
@@ -73,7 +74,7 @@ const WRITE = [
   // public
   'registerNewClient',
   // admin
-  'setNotifQuiet',
+  'setNotifQuiet', 'markReminderSent',
   'saveClientNutrition', 'decideNutritionAdvice', 'addCoach', 'updateCoach', 'deleteCoach', 'uploadCoachPhoto', 'saveCoach',
   'saveClientNotes', 'saveWorkoutLog', 'snoozeCare', 'saveAssessment', 'saveFitnessTests', 'deleteFitnessTest', 'markHealthReviewed',
   'saveContent', 'deleteContent', 'saveMemberProgram', 'saveExerciseAlias', 'saveGymExercise', 'setGymExerciseActive',
@@ -122,6 +123,7 @@ const READ_OK = [
   'getMyClassGroup', 'getMyBills', 'markGuideSeen', 'markNotifSeen', 'getWorkoutExerciseHistory', 'getMyReport', 'getMemberReport', 'previewMemberDeletion',
   'getPosterData', 'getPosterResults', 'getPosterStory',
   'getCoachReviews', 'getRatingReport', 'markReviewsSeen',   // Fase AK
+  'getNotifCenter', 'markNotifCenterSeen',   // Fase AL Wave 3
 ];
 
 module.exports = { WRITE, READ_OK, PUBLIC, ADMIN, MEMBER, OWNER, TRIGGER, NOT_API, PUBLIC_API, API_FUNCTIONS };

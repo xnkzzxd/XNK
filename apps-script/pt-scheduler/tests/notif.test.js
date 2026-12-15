@@ -131,3 +131,91 @@ test('Kirim tes reaches only this device; jam tenang choice is saved and shown i
   assert.equal(env.props.NOTIF_QUIET, undefined, 'the default deletes the property');
   assert.throws(() => env.call('setNotifQuiet', admin, '1-2'), /tidak dikenal/);
 });
+
+// ---- Wave 3: lonceng + Kirim pengingat ----
+const { runInContext } = require('node:vm');
+const log = env => (env.sheet('NotifLog') ? env.sheet('NotifLog').rows.slice(1) : []);
+const digestItems = () => [
+  { name: 'Ani Anggraini', phone: '6281200000001', fact: '07:00', text: 'Halo Kak Ani, besok sesi jam 07:00.' },
+  { name: 'Budi', phone: '6281200000002', fact: '08:00', text: 'Halo Kak Budi, besok sesi jam 08:00.' },
+];
+function digest(env, jenis, slot) {
+  runInContext('_rmdCurJob_ = ' + JSON.stringify({ jenis: jenis || 'sesi-besok', slot: slot || '2026-10-01T19' }), env.context);
+  try { return env.callRaw('_rmdSendDigest_', 'Sesi besok', 'Kamis 2 Okt', digestItems(), ['Citra']); }
+  finally { runInContext('_rmdCurJob_ = null', env.context); }
+}
+
+test('bell: every coach alert is kept 30 days with clean text, also without push; seen clears the count', () => {
+  const env = seededEnv();
+  const admin = env.adminToken();
+  env.context.kirimNotifTelegram_('📅 <b>BOOKING SESI BARU!</b>\nNama: Ani\nNo WA: 0812', { type: 'booking', url: '/?buka=sesi&id=S1', push: { title: 'Booking baru', body: 'Ani · Sen 14 Des 10:00' } });
+  env.context.kirimNotifTelegram_('🗑️ <b>JADWAL DIHAPUS</b>\nKlien: Budi', { type: 'batal' });
+  assert.equal(log(env).length, 2);
+  let c = plain(env.call('getNotifCenter', admin));
+  assert.equal(c.unread, 2);
+  assert.deepEqual(c.items.map(x => x.g).sort(), ['batal', 'booking']);
+  const b = c.items.find(x => x.g === 'booking');
+  assert.equal(b.title, 'Booking baru'); assert.equal(b.body, 'Ani · Sen 14 Des 10:00'); assert.equal(b.url, '/?buka=sesi&id=S1');
+  assert.ok(!JSON.stringify(c).includes('0812'), 'no phone number');
+  assert.equal(c.items.find(x => x.g === 'batal').title, 'Jadwal dihapus');
+  assert.deepEqual(plain(env.call('getAdminBootstrap', admin).bell), { unread: 2, todo: 0 });
+  env.call('markNotifCenterSeen', admin, c.items[0].at);
+  c = plain(env.call('getNotifCenter', admin));
+  assert.equal(c.unread, 0);
+  env.props.NOTIF_BELL = 'false';
+  env.context.kirimNotifTelegram_('x', { type: 'batal', push: { title: 'Jadwal dihapus', body: 'Citra' } });
+  assert.equal(log(env).length, 2, 'NOTIF_BELL=false keeps nothing');
+});
+
+test('Kirim pengingat: a tick digest is saved once with wa.me links (owner only), pushes the coach, and counts as done without Telegram', () => {
+  const { env, admin } = setup();
+  delete env.props.TELEGRAM_BOT_TOKEN; delete env.props.TELEGRAM_CHAT_IDS;
+  assert.equal(digest(env), true, 'saved list = done');
+  assert.equal(digest(env), true);
+  const rows = log(env).filter(r => r[3] === 'pengingat');
+  assert.equal(rows.length, 1, 'once per job and slot');
+  assert.equal(rows[0][0], 'P-sesi-besok-2026-10-01T19');
+  const p = out(env).filter(r => r[4] === 'pengingat');
+  assert.equal(p.length, 1, 'one push to the coach');
+  const payload = JSON.stringify(p[0]);
+  assert.ok(!/6281200000001|wa\.me/.test(payload), 'push carries no phone or link');
+  let c = plain(env.call('getNotifCenter', admin));
+  assert.equal(c.pengingat.length, 1);
+  const l = c.pengingat[0];
+  assert.equal(l.title, 'Sesi besok'); assert.equal(l.np, 1); assert.equal(l.items.length, 2);
+  assert.match(l.items[0].u, /^https:\/\/wa\.me\/6281200000001\?text=/);
+  assert.equal(l.items[0].n, 'Ani Anggraini'); assert.equal(l.items[0].f, '07:00');
+  assert.equal(c.todo, 2);
+  assert.deepEqual(plain(env.call('getAdminBootstrap', admin).bell), { unread: 0, todo: 2 }, 'bootstrap: numbers only');
+  assert.ok(!JSON.stringify(env.call('getAdminBootstrap', admin).bell).includes('wa.me'));
+  env.call('markReminderSent', admin, l.id, 1, true);
+  c = plain(env.call('getNotifCenter', admin));
+  assert.deepEqual(c.pengingat[0].items.map(x => x.sent), [false, true]);
+  assert.equal(c.todo, 1);
+  env.call('markReminderSent', admin, l.id, 1, false);
+  assert.equal(plain(env.call('getNotifCenter', admin)).todo, 2);
+  assert.throws(() => env.call('markReminderSent', admin, 'P-none', 0, true), /tidak ditemukan/);
+});
+
+test('Kirim pengingat: a test send from Pengaturan saves no list', () => {
+  const env = seededEnv();
+  env.callRaw('_rmdSendDigest_', 'Sesi besok', 'Kamis 2 Okt', digestItems(), []);
+  assert.equal(log(env).length, 0);
+});
+
+test('Kirim pengingat: long lists are cut to fit one cell; prune drops old rows and wipes links after 3 days', () => {
+  const env = seededEnv();
+  const many = Array.from({ length: 80 }, (_, i) => ({ name: 'Klien ' + i, phone: '62812000' + String(i).padStart(5, '0'), fact: '', text: 'x'.repeat(700) }));
+  const d = plain(env.callRaw('_notifRmdData_', '2026-10-01', 'Kamis 1 Okt', many, []));
+  assert.ok(JSON.stringify(d).length <= env.context.NOTIF_RMD_DATA_MAX);
+  assert.ok(d.more > 0 && d.i.length + d.more === 80);
+  const sh = env.callRaw('_notifLogSheet_');
+  const day = 86400000, now = Date.now();
+  sh.appendRow(['N-old', new Date(now - 31 * day).toISOString(), '', 'batal', 'Lama', '', '', '', '']);
+  sh.appendRow(['P-x', new Date(now - 4 * day).toISOString(), '', 'pengingat', 'Sesi besok', '', '', '{"d":"2026-10-01","i":[{"n":"A","u":"https://wa.me/62812"}]}', '']);
+  sh.appendRow(['N-new', new Date(now - day).toISOString(), '', 'batal', 'Baru', '', '', '', '']);
+  assert.equal(env.callRaw('_notifLogPrune_', new Date(now)), 1);
+  const rows = log(env);
+  assert.deepEqual(rows.map(r => r[0]), ['P-x', 'N-new']);
+  assert.equal(rows[0][7], '', 'links wiped after 3 days');
+});
