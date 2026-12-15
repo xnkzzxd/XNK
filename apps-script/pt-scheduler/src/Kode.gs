@@ -1159,6 +1159,14 @@ function setCoachOrderImpl_(token, ids) {
 function _activeCoaches_() { return _coachesAll_().filter(function(c) { return c.aktif; }); }
 
 /** Coach "Ini saya": COACH_SELF_ID kalau masih aktif, kalau tidak coach aktif pertama; null kalau tidak ada. */
+/** Coach yang membuat sesi dari panel: coach yang login (Fase AE), atau pemilik = coach "Ini saya" (kalau belum diset: coach aktif pertama). */
+function _makerCoachId_() {
+  const c = _scopeCoach_();
+  if (c) return c;
+  const self = _selfCoach_();
+  return self ? String(self.id) : '';
+}
+
 function _selfCoach_() {
   const active = _activeCoaches_();
   const saved = PropertiesService.getScriptProperties().getProperty('COACH_SELF_ID');
@@ -2843,7 +2851,14 @@ function _addScheduleInternal_(scheduleData, statusParam, silentNotif, deferBust
       const rulesNow = _coachRules_(), offNow = _coachTimeOff_(false);
       // Coach yang sedang cuti / di luar jam kerjanya tidak dipilih otomatis.
       const actives = allActive.filter(function(c) { return _anyCoachAvailable_([c], rulesNow, offNow, scheduleData.start, scheduleData.end || scheduleData.start); });
-      if (scheduleData.memberId) {
+      // Sesi buatan panel: milik coach yang membuatnya (token coach, atau pemilik = "Ini saya" / coach aktif pertama).
+      // Tanpa ini sesi itu tak bertuan, dan dengan dua coach atau lebih klien masih bisa membooking coach itu di jam yang sama.
+      if (statusParam !== 'unread') {
+        const maker = _makerCoachId_();
+        const own = maker ? actives.find(function(c) { return c.id === maker; }) : null;
+        if (own) { coachId = own.id; coachName = own.name; }
+      }
+      if (!coachId && scheduleData.memberId) {
         try {
           const member = _getMembersAll_().find(function(m) { return String(m.id) === String(scheduleData.memberId); });
           const preferred = member && member.preferredCoachId ? actives.find(function(c) { return c.id === String(member.preferredCoachId); }) : null;
@@ -2882,7 +2897,7 @@ function _addScheduleInternal_(scheduleData, statusParam, silentNotif, deferBust
     // (hemat satu kali baca sheet per sesi).
     let warnings = [];
     if (statusParam !== 'unread' && !silentNotif) {
-      try { warnings = _slotWarnings_(scheduleData.start, scheduleData.end || scheduleData.start, id); } catch (e) { warnings = []; }
+      try { warnings = _slotWarnings_(scheduleData.start, scheduleData.end || scheduleData.start, id, coachId); } catch (e) { warnings = []; }
     }
     return { status: 'success', id: id, coachId: coachId, coachName: coachName, warnings: warnings };
   } catch(error) {
@@ -2934,10 +2949,13 @@ function clientBookRecurring(memberToken, baseScheduleData, recurrenceRule, opts
   try {
     const ver = _slotsVersion_();   // versi dulu, baru sheet (lihat _bustSlots_)
     const all = _getSchedulesAll_();
+    const coach = _seriesCoach_(member, base.coachId);
     return _bumpAfter_(String(member.row[0]).trim(), _addRecurringInternal_({
       memberId: String(member.row[0]).trim(),
       memberName: member.row[1],
       phone: String(member.row[2]),
+      coachId: coach ? coach.id : '',
+      coachName: coach ? coach.name : '',
       notes: String(base.notes || '').slice(0, 500),
       startDate: String(base.startDate || ''),
       time: String(base.time || ''),
@@ -2946,6 +2964,27 @@ function clientBookRecurring(memberToken, baseScheduleData, recurrenceRule, opts
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Coach untuk seri klien (dua coach aktif atau lebih): coach yang dipilih di portal, kalau tidak ada coach favorit klien.
+ * Jam kosong seri dicek pada coach ini, jadi sesi seri tidak bisa masuk ke jam yang sudah dipakai coach itu. null = solo / tanpa coach.
+ */
+function _seriesCoach_(member, pickedId) {
+  const active = _activeCoaches_();
+  if (active.length < 2) return null;
+  const picked = String(pickedId == null ? '' : pickedId).trim();
+  if (picked) {
+    const c = active.find(function(x) { return x.id === picked; });
+    if (!c) throw new Error('Coach tidak ditemukan atau sedang tidak aktif. Pilih coach lain.');
+    return c;
+  }
+  let pref = '';
+  try {
+    const m = _getMembersAll_().find(function(x) { return String(x.id) === String(member.row[0]).trim(); });
+    pref = m && m.preferredCoachId ? String(m.preferredCoachId) : '';
+  } catch (e) {}
+  return pref ? (active.find(function(x) { return x.id === pref; }) || null) : null;
 }
 
 /**
@@ -3025,7 +3064,7 @@ function _addRecurringInternal_(baseScheduleData, recurrenceRule, status, opts) 
         _assertBookingHorizon_(item.start);
         const p = _ownOverlap_(baseScheduleData.memberId, item.start, item.end, '', rows)
           ? { code: 'mine', message: 'Kamu sudah punya sesi di jam itu.' }
-          : _slotProblem_(item.start, item.end, '', false, '', rows);
+          : _slotProblem_(item.start, item.end, '', false, '', rows, String(baseScheduleData.coachId || ''));
         if (!p) return;
         if (!collect) throw new Error(p.message.replace(/\.$/, '') + ' (' + item.label + '). Tidak ada sesi yang dibuat.');
         item.code = p.code;
@@ -6298,8 +6337,8 @@ function _slotProblem_(start, end, excludeId, allowPast, joinClassKey, all, coac
 }
 
 /** Peringatan (tidak memblokir) untuk booking buatan pemilik. */
-function _slotWarnings_(start, end, excludeId) {
-  const p = _slotProblem_(start, end, excludeId, true);
+function _slotWarnings_(start, end, excludeId, coachId) {
+  const p = _slotProblem_(start, end, excludeId, true, '', null, _activeCoaches_().length > 1 ? String(coachId || '') : '');
   if (!p) return [];
   if (p.code === 'closed') return ['Di luar jam operasional.'];
   if (p.code === 'taken') return ['Jam ini sudah ada booking.'];
