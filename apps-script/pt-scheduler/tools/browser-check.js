@@ -2130,6 +2130,10 @@ async function contrastReport(page) {
     await page.evaluate(() => window.finTab('report'));
     await page.waitForTimeout(700);
     check(((await page.textContent('#fin-list')) || '').includes('Ekspor CSV'), 'phone: the report tab offers CSV export');
+    // Keuangan gelombang 5: Analisis = uang perpanjangan + laba 12 bulan + kas 30 hari + nilai klien (data dari getFinancePage).
+    check(await page.evaluate(() => ['.fan-renew', '.fan-bars', '.fan-kv'].every(s => !!document.querySelector('#fin-list ' + s))), 'phone: Analisis shows renewal money, the 12-month profit bars and the 30-day cash card');
+    check((await page.$$('#fin-list .fan-card .fan-say')).length >= 4, 'phone: every Analisis card has its one sentence');
+    check((await small('#fin-list .fan-row, #fin-list .fan-wa')).length === 0, 'phone: Analisis rows and WhatsApp buttons are at least 44 px');
     check((await overflow()) <= 0, 'phone: the report tab has no sideways scroll');
     await shot(page, 'finance-report-mobile-' + scheme);
     // Keuangan gelombang 2: tagihan manual, pilih banyak + lunasi sekaligus, pengeluaran rutin
@@ -2347,8 +2351,11 @@ async function contrastReport(page) {
     const d = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { viewport: DESKTOP, wait: 1400 });
     await d.page.click('#side-nav .nav-item[data-view="finance"]');
     await d.page.waitForTimeout(1500);
+    check(await d.page.evaluate(() => !document.querySelector('#detail-panel.open') && !!document.querySelector('#fin-tabs .active') && getComputedStyle(document.querySelector('.fin-side')).display === 'none'), 'desktop: Ringkasan keeps the full width, one tab bar and no second sidebar');
+    await d.page.evaluate(() => window.finTab('bills'));
+    await d.page.waitForTimeout(1200);
     const k0 = await d.page.evaluate(() => document.querySelector('#detail-panel.open') && document.querySelector('#fin-list .fin-bill.selected') ? document.querySelector('#fin-list .fin-bill.selected').getAttribute('data-key') : '');
-    check(!!k0, 'desktop: the first bill opens on the right by itself');
+    check(!!k0, 'desktop: on Tagihan the first bill opens on the right by itself');
     await d.page.evaluate(() => document.activeElement && document.activeElement.blur());
     await d.page.keyboard.press('ArrowDown');
     await d.page.waitForTimeout(300);

@@ -11,4 +11,3 @@
 .fd-locked .todo-act svg { width: 14px; height: 14px; }
 .kp-row .fd-ic { flex: none; width: 44px; height: 44px; margin: 0 -6px; }
 .kp-row:has(.fd-ic) { gap: 8px; }
-</style>
