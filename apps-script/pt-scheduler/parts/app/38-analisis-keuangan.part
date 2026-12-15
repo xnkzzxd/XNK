@@ -91,5 +91,3 @@
       '<div class="fan-grid">' + fanTrend(a.trend) + fanCash(a.forecast) + '</div>' + fanClients(a.clients) + '</div>' +
       '<p class="group-label fin-group fan-month"><span>' + h(finMonthLabel()) + '</span></p>';
   };
-})();
-</script>

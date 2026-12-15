@@ -36,7 +36,7 @@ const ADMIN = [
   'getRenewalRequests', 'decideRenewal',
   'setClientHold', 'endClientHold', 'deleteClientHold', 'decideHoldRequest',
   'previewMemberDeletion', 'confirmMemberDeletion', 'closeDataRequest',   // T-3187 hapus akun / perbaikan data
-  'saveExerciseNote', 'deleteWorkoutEntries', 'getWorkoutExerciseHistory', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback', 'getMemberReport', 'getPosterData', 'getPosterResults', 'getPosterStory',
+  'saveExerciseNote', 'deleteWorkoutEntries', 'importHevyWorkouts', 'getWorkoutExerciseHistory', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback', 'getMemberReport', 'getPosterData', 'getPosterResults', 'getPosterStory',
   'getRatingReport', 'markReviewsSeen', 'setReviewHidden',   // Fase AK
   'getPlanPay', 'requestPlanPay', 'cancelPlanPay',   // T-3176 bayar paket dari panel
   'getMemberProgress', 'saveMemberMeasurement', 'deleteMemberMeasurement', 'getMemberProgressPhoto', 'getMemberShareData',
@@ -85,7 +85,7 @@ const WRITE = [
   'updateAppSettings', 'addTask', 'updateTask', 'deleteTask', 'deleteTaskGroup', 'saveTaskTemplate', 'deleteTaskTemplate',
   'setMemberMealReminder', 'setMemberLocks', 'applyPackageLocks', 'setMemberReminderPrefs', 'decideRenewal', 'saveMemberMeasurement', 'deleteMemberMeasurement',
   'setClientHold', 'endClientHold', 'deleteClientHold', 'decideHoldRequest',
-  'saveExerciseNote', 'deleteWorkoutEntries', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback', 'setReviewHidden',
+  'saveExerciseNote', 'deleteWorkoutEntries', 'importHevyWorkouts', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback', 'setReviewHidden',
   'savePackage', 'setPackageActive', 'deletePackage', 'reorderPackages',
   'syncFinanceTransactions', 'saveBillAdjust', 'savePayment', 'decidePayClaim', 'submitMyPayProof', 'saveExpense', 'saveFinanceCategory', 'deleteFinanceCategory',
   'archiveFinanceItem', 'restoreFinanceItem', 'saveCoachShare', 'uploadFinanceProof', 'uploadPayQris', 'deletePayQris',

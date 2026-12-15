@@ -15330,7 +15330,7 @@
       (c && !c.error && (c.tests || []).length ? row('wa-tes', 'message-circle', 'Hasil tes', 'Hasil tes kebugaran terakhir') : '') +
       (c && !c.error && !c.health ? row('wa-form', 'message-circle', 'Pengingat form kesehatan', 'Minta klien mengisi form') : '');
     $('cpm-title').textContent = 'Menu klien';
-    setHTML('cpm-body', group('Tambah', row('pr', 'list-plus', 'PR baru', '') + row('tes', 'timer', 'Tes kebugaran', '') + row('lewat', 'calendar-check', 'Latihan yang lewat', 'Catat latihan hari sebelumnya') + row('catatan', 'notebook-pen', 'Catatan privat', '')) +
+    setHTML('cpm-body', group('Tambah', row('pr', 'list-plus', 'PR baru', '') + row('tes', 'timer', 'Tes kebugaran', '') + row('lewat', 'calendar-check', 'Latihan yang lewat', 'Catat latihan hari sebelumnya') + row('hevy', 'upload', 'Impor dari Hevy', 'File CSV dari aplikasi Hevy') + row('catatan', 'notebook-pen', 'Catatan privat', '')) +
       group('Kirim lewat WhatsApp', send) +
       group('Klien', row('ubah', 'pencil', 'Ubah data', 'Nama, nomor, paket, sisa sesi') + row('laporan', 'file-text', 'Laporan PDF', 'Rangkuman progres untuk klien') + (window.posterOn !== false ? row('poster', 'image', 'Poster kisah klien', 'Butuh izin klien di portal') : '') +
         (window.lockMoreRow && (window.members || []).some(x => String(x.id) === cpmMember && Array.isArray(x.locks)) ? window.lockMoreRow() : '') + row('tahan', 'pause', 'Tahan klien', 'Cuti, sakit, atau berhenti') + row('hapus', 'trash-2', 'Hapus klien', '', true)));   // Fase AD: laporan, tahan
@@ -15339,7 +15339,7 @@
   window.cpMoreGo = function (k) {
     const id = cpmMember;
     const go = {
-      pr: () => window.addTaskFor(id), tes: () => window.openCareTests(id), lewat: () => window.workoutOpenAdmin(id, '', '', true), catatan: () => window.openCareNotes(id),
+      pr: () => window.addTaskFor(id), tes: () => window.openCareTests(id), lewat: () => window.workoutOpenAdmin(id, '', '', true), hevy: () => window.hviOpen(id), catatan: () => window.openCareNotes(id),
       'wa-latihan': () => window.workoutSummaryWA(id), 'wa-tes': () => window.sendTestResult(id), 'wa-form': () => window.cpHealthRemind(id),
       ubah: () => window.openEditProfileModal(), hapus: () => window.openDeleteConfirmModal(),
       laporan: () => window.reportOpen('admin', id), poster: () => window.posterOpen('kisah', id), tahan: () => window.openHoldSheet(id), kunci: () => window.lockJump()   // Fase AD
@@ -20092,6 +20092,64 @@
       '<p class="fan-say">' + h(fanRenewSay(r)) + '</p>' + (r.list.length ? '<div class="list fin-rows">' + r.list.map(fanRenewRow).join('') + '</div>' : '') + '</section>' +
       '<div class="fan-grid">' + fanTrend(a.trend) + fanCash(a.forecast) + '</div>' + fanClients(a.clients) + '</div>' +
       '<p class="group-label fin-group fan-month"><span>' + h(finMonthLabel()) + '</span></p>';
+  };
+  // ── Impor latihan dari Hevy (2026-12-15) ──────────────────────────────────────────────────────────────────────────
+  // Menu ⋯ klien → Impor dari Hevy → pilih workouts.csv → server menghitung (dry) → Impor. Server: src/ImporHevy.gs.
+  // Hari yang sudah punya catatan dilewati, jadi file yang sama aman diimpor ulang.
+  const hvi = { id: '', csv: '', busy: false };
+  const hviDate = t => { try { return new Date(t + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return t; } };
+  function hviPick(msg) {
+    setHTML('hvi-body',
+      '<p class="li-sub">Di Hevy: <b>Profile → Settings → Export &amp; Import Data → Export Workouts</b>. Lalu pilih file-nya di sini.</p>' +
+      (msg ? '<p class="hvi-err" role="alert">' + h(msg) + '</p>' : '') +
+      '<label class="btn btn-primary btn-block hvi-file" style="margin-top:16px">' + icon('file-up') + '<span>Pilih file CSV</span>' +
+      '<input type="file" accept=".csv,text/csv" class="sr-only" onchange="window.hviFile(this)"></label>');
+  }
+  window.hviOpen = function (memberId) {
+    hvi.id = String(memberId); hvi.csv = ''; hvi.busy = false;
+    hviPick('');
+    openSheet('sheet-hvi');
+  };
+  window.hviFile = function (input) {
+    const f = input && input.files && input.files[0];
+    if (!f) return;
+    if (f.size > 4000000) { hviPick('File terlalu besar (maks 4 MB).'); return; }
+    setHTML('hvi-body', '<div class="skeleton" style="height:160px"></div>');
+    const rd = new FileReader();
+    rd.onerror = () => hviPick('File tidak bisa dibaca.');
+    rd.onload = function () {
+      hvi.csv = String(rd.result || '');
+      adminCall('importHevyWorkouts', hvi.id, hvi.csv, { dry: true }).then(hviPreview).catch(err => hviPick(window.waitErr(err)));
+    };
+    rd.readAsText(f);
+  };
+  function hviPreview(r) {
+    const kv = (k, v) => '<div><p class="k">' + h(k) + '</p><p class="v num">' + v + '</p></div>';
+    const skip = (r.ada || 0) + (r.masaDepan || 0);
+    const days = (r.days || []).slice(0, 5).map(d => '<div class="list-item hvi-day' + (d.ada ? ' is-skip' : '') + '"><div class="grow" style="min-width:0"><p class="li-title truncate">' + h(d.judul || 'Latihan') + '</p><p class="li-sub">' + h(hviDate(d.tanggal)) + ' · ' + d.gerakan + ' gerakan · ' + d.set + ' set</p></div>' +
+      '<span class="li-trail li-sub">' + (d.ada ? 'Sudah ada' : 'Baru') + '</span></div>').join('');
+    setHTML('hvi-body',
+      '<div class="kv">' + kv('Latihan baru', r.baru) + kv('Set', r.sets) + kv('Dari', h(hviDate(r.dari))) + kv('Sampai', h(hviDate(r.sampai))) + '</div>' +
+      (skip ? '<p class="li-sub" style="margin-top:12px">' + skip + ' hari dilewati karena sudah ada catatannya.</p>' : '') +
+      (r.tidakDikenal && r.tidakDikenal.length ? '<p class="li-sub" style="margin-top:8px">Belum ada di pustaka, disimpan dengan namanya: ' + r.tidakDikenal.map(h).join(', ') + '.</p>' : '') +
+      '<div class="hvi-foot">' + (r.baru ? '<button type="button" class="btn btn-primary btn-block" id="hvi-go" onclick="window.hviGo()">Impor ' + r.baru + ' latihan</button>' : '<p class="li-sub">Semua latihan di file ini sudah ada.</p>') +
+      '<button type="button" class="btn btn-ghost btn-block" onclick="window.hviOpen(\'' + h(hvi.id) + '\')">Pilih file lain</button></div>' +
+      (days ? '<p class="group-label" style="margin-top:20px">Terbaru</p><div class="list hvi-days">' + days + '</div>' : ''));
+  }
+  window.hviGo = function () {
+    if (hvi.busy || !hvi.csv) return;
+    hvi.busy = true;
+    const b = $('hvi-go'); if (b) { b.disabled = true; b.textContent = 'Mengimpor…'; }
+    adminCall('importHevyWorkouts', hvi.id, hvi.csv, {}).then(function (r) {
+      hvi.busy = false; hvi.csv = '';
+      if (r && r.workout && !r.workout.error) window.wkSetAdmin(hvi.id, r.workout);
+      window.closeModal();
+      showToast(r && r.baru ? r.baru + ' latihan diimpor.' : 'Tidak ada latihan baru.');
+    }).catch(function (err) {
+      hvi.busy = false;
+      if (b) { b.disabled = false; b.textContent = 'Coba lagi'; }
+      showToast(window.waitErr(err, 'Gagal: '));
+    });
   };
 })();
 </script>
