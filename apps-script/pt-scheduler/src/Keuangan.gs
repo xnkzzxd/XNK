@@ -6,7 +6,7 @@
 // masuk ke respons publik, cache admin, atau Telegram selain nama depan + paket + sisa tagihan.
 
 const FIN_TABLES = {
-  Tagihan: ['ID Tagihan', 'Transaksi ID', 'Member ID', 'Nama Klien', 'Paket ID', 'Nama Paket', 'Coach ID', 'Tanggal', 'Total', 'Diskon', 'Status', 'Catatan', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh', 'Jatuh Tempo'],
+  Tagihan: ['ID Tagihan', 'Transaksi ID', 'Member ID', 'Nama Klien', 'Paket ID', 'Nama Paket', 'Coach ID', 'Tanggal', 'Total', 'Diskon', 'Status', 'Catatan', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh', 'Jatuh Tempo', 'No Invoice'],
   Pembayaran: ['ID Bayar', 'ID Tagihan', 'Member ID', 'Tanggal', 'Jumlah', 'Metode', 'Kategori', 'Bukti File ID', 'Catatan', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh', 'Coach ID'],
   Pengeluaran: ['ID Keluar', 'Tanggal', 'Kategori', 'Jumlah', 'Metode', 'Bukti File ID', 'Catatan', 'Coach ID', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh', 'Rutin ID', 'Bulan Rutin'],
   KategoriKeuangan: ['ID', 'Tipe', 'Nama', 'Urutan', 'Aktif'],
@@ -138,7 +138,7 @@ function _finTextCols_(sheet, name) {
 
 // Cek skema penuh (4 tabel, header, format tanggal, kategori bawaan) paling sering 6 jam sekali, bukan di setiap simpan
 // (2026-11: ±12 panggilan Sheets di bawah kunci membuat "Lunasi" lambat). Naikkan angka kuncinya bila FIN_TABLES berubah.
-const FIN_ENSURE_KEY = 'fin:ensured:5';   // 2: Pembayaran + Coach ID (Fase AE); 3: Tagihan + Jatuh Tempo; 4: pengeluaran rutin; 5: bukti bayar klien
+const FIN_ENSURE_KEY = 'fin:ensured:6';   // 2: Pembayaran + Coach ID (Fase AE); 3: Tagihan + Jatuh Tempo; 4: pengeluaran rutin; 5: bukti bayar klien; 6: No Invoice
 function _finEnsure_() {
   const cache = CacheService.getScriptCache();
   try { if (cache.get(FIN_ENSURE_KEY)) return; } catch (e) {}
@@ -225,6 +225,73 @@ function _finUpdate_(name, rowNum, obj) {
   });
 }
 
+// ── Keuangan Gelombang 4: nomor invoice (keputusan pemilik 14 Des: INV-2026-0001, per akun coach, mulai lagi tiap tahun) ──
+// Tahun = tahun tanggal tagihan. Kuitansi memakai nomor yang sama dengan awalan KW- (dibuat di browser). Nomor diberikan saat
+// tagihan dibuat; tagihan lama diberi nomor sekali (_finNumberBills_, urut tanggal) dari getFinancePage / runReminderTick.
+// Nomor tidak pernah diubah atau dipakai ulang; tagihan manual yang dihapus meninggalkan celah (wajar untuk invoice).
+const FIN_NO_RE = /^INV-(\d{4})-(\d+)$/;
+function _finNoFmt_(year, seq) { const s = String(seq); return 'INV-' + year + '-' + (s.length >= 4 ? s : ('0000' + s).slice(-4)); }
+/** Murni: nomor urut terbesar per tahun dari baris Tagihan. */
+function _finNoMax_(rows) {
+  const max = {};
+  (rows || []).forEach(function(b) {
+    const m = FIN_NO_RE.exec(String(b['No Invoice'] || '').trim());
+    if (m) max[m[1]] = Math.max(max[m[1]] || 0, Number(m[2]));
+  });
+  return max;
+}
+/** Nomor berikutnya untuk tanggal tagihan ini. Membaca SEMUA baris (bukan lingkup coach), di bawah kunci pemanggil. */
+function _finNextNo_(date) {
+  const y = /^\d{4}/.test(String(date || '')) ? String(date).slice(0, 4) : _todayWib_().slice(0, 4);
+  return _finNoFmt_(y, (_finNoMax_(_finReadRaw_('Tagihan'))[y] || 0) + 1);
+}
+/** Beri nomor semua tagihan yang belum punya (urut tanggal, lalu waktu dibuat). Satu tulisan kolom. Kunci dipegang pemanggil. */
+function _finNumberBills_() {
+  const sheet = _finSheet_('Tagihan', false);
+  if (!sheet || sheet.getLastRow() <= 1) return 0;
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(String);
+  const col = header.indexOf('No Invoice');
+  if (col === -1) return 0;
+  const rows = _finReadRaw_('Tagihan');
+  const todo = rows.filter(function(b) { return !String(b['No Invoice'] || '').trim(); });
+  if (!todo.length) return 0;
+  const max = _finNoMax_(rows);
+  todo.sort(function(a, b) {
+    if (a.Tanggal !== b.Tanggal) return String(a.Tanggal) < String(b.Tanggal) ? -1 : 1;
+    return String(a['Dibuat Pada']) < String(b['Dibuat Pada']) ? -1 : (String(a['Dibuat Pada']) > String(b['Dibuat Pada']) ? 1 : a._row - b._row);
+  });
+  const n = sheet.getLastRow() - 1;
+  const vals = sheet.getRange(2, col + 1, n, 1).getValues();
+  todo.forEach(function(b) {
+    const y = /^\d{4}/.test(String(b.Tanggal || '')) ? String(b.Tanggal).slice(0, 4) : _todayWib_().slice(0, 4);
+    max[y] = (max[y] || 0) + 1;
+    vals[b._row - 2] = [_finNoFmt_(y, max[y])];
+  });
+  sheet.getRange(2, col + 1, n, 1).setValues(vals);
+  _finForget_('Tagihan');
+  return todo.length;
+}
+/** Dari runReminderTick (kunci skrip sudah dipegang). Tidak pernah melempar. */
+function runFinNumberJob_() {
+  try {
+    if (!_finOn_()) return 0;
+    _finEnsure_();
+    const n = _finNumberBills_();
+    if (n) _bustFin_();
+    return n;
+  } catch (e) { Logger.log('Nomor invoice gagal: ' + e); return 0; }
+}
+/** Dari getFinancePage bila ada tagihan tanpa nomor: paling sering 6 jam sekali, di bawah kunci; diam bila sibuk atau baca saja. */
+function _finNumberDaily_() {
+  const key = 'fin:no:v1', cache = CacheService.getScriptCache();
+  try { if (cache.get(key)) return; } catch (e) {}
+  if (!_finOn_() || (typeof _readonlyOn_ === 'function' && _readonlyOn_())) return;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(3000)) return;
+  try { runFinNumberJob_(); } finally { lock.releaseLock(); }
+  try { cache.put(key, '1', 21600); } catch (e) {}
+}
+
 function _finId_(prefix) { return prefix + '-' + new Date().getTime().toString(36) + Math.floor(Math.random() * 1296).toString(36); }
 function _finNow_() { return new Date().toISOString(); }
 function _finInt_(v) { const n = Number(v); return isFinite(n) ? Math.round(n) : NaN; }
@@ -300,11 +367,12 @@ function _finBillFromTransaction_(trx) {
     _finAppend_('Tagihan', {
       'ID Tagihan': _finId_('TG'), 'Transaksi ID': trx.trxId, 'Member ID': trx.memberId, 'Nama Klien': m ? m.name : '',
       'Paket ID': trx.paketId || '', 'Nama Paket': trx.namaPaket || '', 'Coach ID': trx.coachId || '',
-      Tanggal: _finDate_(trx.dateStr), 'Jatuh Tempo': _finAddDays_(_finDate_(trx.dateStr), _finDueDays_()),
+      Tanggal: _finDate_(trx.dateStr), 'Jatuh Tempo': _finAddDays_(_finDate_(trx.dateStr), _finDueDays_()), 'No Invoice': _finNextNo_(_finDate_(trx.dateStr)),
       Total: trx.price === '' ? 0 : trx.price, Diskon: 0, Status: 'Belum bayar', Catatan: '',
       'Dibuat Pada': _finNow_(), 'Diubah Pada': _finNow_()
     });
     _bustFin_();
+    _finPushNewMark_();   // Gelombang 4: push "tagihan baru" ke klien 30 menit kemudian bila belum dibayar (Push.gs)
   } catch (e) { Logger.log('Tagihan gagal dibuat: ' + e); }
 }
 
@@ -318,6 +386,7 @@ function _finMigrate_() {
     const names = {};
     _getMembersAll_().forEach(function(m) { names[String(m.id)] = m.name; });
     const log = _membersLogValues_();
+    const noMax = _finNoMax_(_finReadRaw_('Tagihan'));
     let created = 0, skipped = 0;
     for (let i = 1; i < log.length; i++) {
       const r = log[i], trxId = String(r[0] || '');
@@ -326,8 +395,10 @@ function _finMigrate_() {
       const snap = parseFloat(r[MEMBERS_LOG_PRICE_COL - 1]);
       const price = (r[MEMBERS_LOG_PRICE_COL - 1] !== '' && isFinite(snap)) ? snap
         : (prices.byId[String(r[4])] !== undefined ? prices.byId[String(r[4])] : (prices.byName[String(r[5]).trim().toLowerCase()] || 0));
-      const id = _finId_('TG'), date = _finDate_(r[2]) || _todayWib_(), now = _finNow_();
+      const id = _finId_('TG'), date = _finDate_(r[2]) || _todayWib_(), now = _finNow_(), ny = date.slice(0, 4);
+      noMax[ny] = (noMax[ny] || 0) + 1;
       _finAppend_('Tagihan', {
+        'No Invoice': _finNoFmt_(ny, noMax[ny]),
         'ID Tagihan': id, 'Transaksi ID': trxId, 'Member ID': String(r[1]), 'Nama Klien': names[String(r[1])] || '',
         'Paket ID': String(r[4] || ''), 'Nama Paket': String(r[5] || ''), 'Coach ID': String(r[7] || ''),
         Tanggal: date, Total: Math.round(price), Diskon: 0, Status: 'Lunas', Catatan: '', 'Dibuat Pada': now, 'Diubah Pada': now
@@ -365,7 +436,7 @@ function _finBillView_(b, payments, members) {
     date: b.Tanggal, total: Number(b.Total) || 0, discount: Number(b.Diskon) || 0, note: b.Catatan || '',
     net: t.net, paid: t.paid, remaining: t.remaining, status: t.status, lastPaid: t.lastPaid, ageDays: age,
     due: due, dueSet: !!b['Jatuh Tempo'], lateDays: late,
-    archived: !!b['Diarsipkan Pada'], manual: _finIsManual_(b)
+    archived: !!b['Diarsipkan Pada'], manual: _finIsManual_(b), no: String(b['No Invoice'] || '')
   };
 }
 
@@ -683,7 +754,8 @@ function saveManualBill(token, b) {
       _finCacheStatus_(id);
     } else {
       id = _finId_('TG');
-      _finAppend_('Tagihan', Object.assign({ 'ID Tagihan': id, 'Transaksi ID': '', 'Paket ID': '', Diskon: 0, Status: 'Belum bayar', 'Dibuat Pada': now }, fields));
+      _finAppend_('Tagihan', Object.assign({ 'ID Tagihan': id, 'Transaksi ID': '', 'Paket ID': '', Diskon: 0, Status: 'Belum bayar', 'Dibuat Pada': now, 'No Invoice': _finNextNo_(date) }, fields));
+      _finPushNewMark_();
     }
     touched.push(String(m.id));
     const bill = _finRead_('Tagihan').filter(function(x) { return x['ID Tagihan'] === id; })[0];
@@ -1028,6 +1100,8 @@ function _financePage_(m, y) {
   let fm = m - (FIN_PAGE_MONTHS - 1), fy = y;
   while (fm < 1) { fm += 12; fy--; }
   const from = _finMonthKey_(fy, fm);
+  // Gelombang 4: tagihan lama tanpa nomor invoice diberi nomor sekali (baca dari salinan yang sama; tulis hanya bila perlu).
+  if (_finRead_('Tagihan').some(function(b) { return !String(b['No Invoice'] || '').trim(); })) _finNumberDaily_();
   const payRows = _finRead_('Pembayaran');
   const idx = _finPayIndex_(payRows);
   const members = _finMembersById_();
@@ -1049,7 +1123,7 @@ function _financePage_(m, y) {
     overview: _finBasicSummary_(_financeSummary_(m, y)),
     bills: bills, payments: payments, expenses: full ? expenses : [], recurring: full ? _finRead_('PengeluaranRutin').map(_finRecurView_) : [], cats: full ? cats : cats.filter(function(c) { return c.type === 'masuk'; }),
     methods: _finMethods_(), portalVisible: PropertiesService.getScriptProperties().getProperty('FIN_PORTAL_VISIBLE') === 'true',
-    full: full, dueDays: _finDueDays_(), payReady: _finPayReady_(),
+    full: full, dueDays: _finDueDays_(), payReady: _finPayReady_(), pay: _finPayRead_(),   // Gelombang 4: rekening di invoice
     claims: _finClaimsPending_(_finRead_('Tagihan'), members)   // Gelombang 3: bukti bayar klien yang menunggu dicek
   };
 }
@@ -1341,6 +1415,14 @@ function _billsFor_(row) {
   const memberId = String(row[0]).trim();
   if (!_finPortalOn_()) return [];
   const payments = _finRead_('Pembayaran');
+  const doc = _finFull_();   // Gelombang 4: invoice + kuitansi hanya di Keuangan lengkap (Pro 30 ke atas)
+  const coachName = {};
+  const coachOf = function(id) {
+    id = String(id || '');
+    if (!id) return '';
+    if (!(id in coachName)) { let c = null; try { c = _coachById_(id); } catch (e) {} coachName[id] = c ? String(c.name || '') : ''; }
+    return coachName[id];
+  };
   const claims = _finClaimsByBill_(_finRead_('BuktiBayar').filter(function(c) { return String(c['Member ID']).trim() === memberId; }));
   const canPay = _finPayReady_();
   const today = _todayWib_();
@@ -1351,8 +1433,101 @@ function _billsFor_(row) {
       const c = claims[b['ID Tagihan']];
       const out = { id: b['ID Tagihan'], paket: b['Nama Paket'] || '', tanggal: b.Tanggal, total: t.net, paid: t.paid, remaining: t.remaining, status: t.status, lastPaid: t.lastPaid,
         due: due, lateDays: late, canPay: canPay && t.remaining > 0 };
+      if (doc) {   // data untuk invoice / kuitansi yang digambar di perangkat klien (nama depan saja, tanpa nomor HP)
+        out.doc = true;
+        out.no = String(b['No Invoice'] || '');
+        out.gross = Number(b.Total) || 0;
+        out.discount = Number(b.Diskon) || 0;
+        out.coach = coachOf(b['Coach ID']);
+        out.pays = payments.filter(function(p) { return String(p['ID Tagihan']) === b['ID Tagihan'] && !p['Diarsipkan Pada']; })
+          .map(function(p) { return { date: p.Tanggal, amount: Number(p.Jumlah) || 0, method: String(p.Metode || '') }; })
+          .sort(function(x, y) { return x.date < y.date ? -1 : 1; });
+      }
       if (c && t.remaining > 0) out.claim = { status: c.Status, amount: Number(c.Jumlah) || 0, at: String(c['Dibuat Pada'] || ''), reason: c.Status === 'ditolak' ? String(c.Alasan || '') : '' };
       return out;
     }).sort(function(a, b) { return a.tanggal < b.tanggal ? 1 : -1; });
 }
 function getMyBills(memberToken) { return _billsFor_(requireMember_(memberToken).row); }
+
+// ── Keuangan Gelombang 4: push pengingat tagihan ke klien (grup tagihan) ─────────────────────────────────────────
+// Hanya Keuangan lengkap (_planPushOk_: jenis tagihan-* butuh fitur finance) dan hanya bila portal menampilkan tagihan.
+// 'tagihan-baru'  : 30 menit sesudah tagihan dibuat (coach sempat mencatat bayar di tempat), bila belum dibayar sama sekali;
+//                   tidak dikirim lagi sesudah 24 jam. FIN_PUSH_NEW_AT = waktu tagihan tertua yang belum diperiksa, supaya
+//                   perencana tidak membaca Tagihan setiap 10 menit.
+// 'tagihan-ingat' : jam pengingat tagihan WhatsApp (bawaan 09:00 WIB) pada hari jatuh tempo, lalu tiap 3 hari sesudahnya, paling
+//                   banyak 3 kali. Tagihan dengan bukti menunggu dicek, klien yang ditahan dan klien yang mematikan pengingat
+//                   tagihan (MemberData P) dilewati.
+const FIN_PUSH_NEW_WAIT_MS = 30 * 60000;
+const FIN_PUSH_NEW_MAX_MS = 24 * 3600000;
+const FIN_PUSH_LATE_EVERY = 3;
+const FIN_PUSH_LATE_MAX = 3;
+
+function _finPushNewMark_() {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    if (!props.getProperty('FIN_PUSH_NEW_AT')) props.setProperty('FIN_PUSH_NEW_AT', String(Date.now()));
+  } catch (e) {}
+}
+
+function _finThou_(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+
+/**
+ * Murni. bills = [{id, memberId, name, packageName, remaining, paid, due, archived, claim, created}],
+ * members = {id: {name, off, hold}}, o = {nowMs, today, newOn, dueOn}.
+ * @returns {Array<{target, kind, slot, title, body, url, tag}>}
+ */
+function _finPushMessages_(bills, members, o) {
+  const out = [];
+  (bills || []).forEach(function(b) {
+    if (b.archived || !(b.remaining > 0) || b.claim) return;
+    const m = members[String(b.memberId)];
+    if (!m || _rmdIsOff_(m, 'tagihan', true)) return;   // ditahan atau mematikan pengingat tagihan
+    const name = _pushFirst_(m.name || b.name) || 'Klien';
+    const what = String(b.packageName || 'tagihan');
+    const base = { target: 'm:' + b.memberId, url: '/?buka=tagihan', tag: 'tagihan-' + b.id };
+    if (o.newOn && !(b.paid > 0)) {
+      const age = o.nowMs - (Date.parse(b.created) || 0);
+      if (age >= FIN_PUSH_NEW_WAIT_MS && age <= FIN_PUSH_NEW_MAX_MS) {
+        out.push(Object.assign({ kind: 'tagihan-baru', slot: b.id, title: 'Tagihan baru',
+          body: _pushClip_('Kak ' + name + ', tagihan ' + what + ' Rp' + _finThou_(b.remaining) + (b.due ? '. Jatuh tempo ' + _rmdDateLabel_(b.due) : '') + '.', 140) }, base));
+      }
+    }
+    if (o.dueOn && b.due && b.due <= o.today) {
+      const late = Math.round((new Date(o.today + 'T00:00:00Z') - new Date(b.due + 'T00:00:00Z')) / 86400000);
+      const n = late / FIN_PUSH_LATE_EVERY;
+      if (late === 0 || (late > 0 && n === Math.floor(n) && n <= FIN_PUSH_LATE_MAX)) {
+        out.push(Object.assign({ kind: 'tagihan-ingat', slot: b.id + '|' + o.today, title: late === 0 ? 'Jatuh tempo hari ini' : 'Tagihan belum lunas',
+          body: _pushClip_('Kak ' + name + ', sisa ' + what + ' Rp' + _finThou_(b.remaining) + (late === 0 ? ' jatuh tempo hari ini.' : ', lewat ' + late + ' hari.') + ' Bayar di aplikasi.', 140) }, base));
+      }
+    }
+  });
+  return out;
+}
+
+/** Dari perencana push (Push.gs, di bawah kunci). Tidak pernah melempar. */
+function _finPushPlan_(now, parts) {
+  try {
+    if (!_finOn_() || !_finPortalOn_() || !_planPushOk_('tagihan-ingat')) return [];
+    const props = PropertiesService.getScriptProperties();
+    const at = Number(props.getProperty('FIN_PUSH_NEW_AT')) || 0, nowMs = now.getTime();
+    const newOn = !!at && nowMs - at >= FIN_PUSH_NEW_WAIT_MS;
+    const dueOn = _pushDue_(parts, _pushHour_('tagihan', parts));
+    if (!newOn && !dueOn) return [];
+    const rows = _finReadRaw_('Tagihan');
+    const idx = _finPayIndex_(_finReadRaw_('Pembayaran'));
+    const waiting = {};
+    _finReadRaw_('BuktiBayar').forEach(function(c) { if (c.Status === 'menunggu') waiting[String(c['ID Tagihan'])] = true; });
+    const bills = rows.map(function(b) {
+      const t = _finBillTotals_(b, idx);
+      return { id: b['ID Tagihan'], memberId: String(b['Member ID'] || '').trim(), name: b['Nama Klien'] || '', packageName: b['Nama Paket'] || '',
+        remaining: t.remaining, paid: t.paid, due: _finDueOf_(b), archived: !!b['Diarsipkan Pada'], claim: !!waiting[b['ID Tagihan']], created: String(b['Dibuat Pada'] || '') };
+    });
+    const msgs = _finPushMessages_(bills, _rmdMemberIndex_(), { nowMs: nowMs, today: parts.date, newOn: newOn, dueOn: dueOn });
+    if (newOn) {   // tagihan yang belum 30 menit: periksa lagi nanti; tidak ada = berhenti membaca
+      const left = bills.map(function(b) { return Date.parse(b.created) || 0; }).filter(function(t) { return t && nowMs - t < FIN_PUSH_NEW_WAIT_MS; });
+      if (left.length) props.setProperty('FIN_PUSH_NEW_AT', String(Math.min.apply(null, left)));
+      else props.deleteProperty('FIN_PUSH_NEW_AT');
+    }
+    return msgs;
+  } catch (e) { Logger.log('Push tagihan gagal: ' + e); return []; }
+}

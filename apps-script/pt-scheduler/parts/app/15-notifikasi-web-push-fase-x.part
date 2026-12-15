@@ -170,6 +170,12 @@
   const buka = { want: null, tries: 0, timer: 0 };
   function bukaTry() {
     const w = buka.want;
+    if (w && ui.mode === 'public') {   // Keuangan Gelombang 4: push tagihan ke klien membuka lembar bayar
+      if (w.what !== 'tagihan' || !window.kpGo) { buka.want = null; return; }
+      if (window.publicLoggedMember && Array.isArray(window.myBills)) { buka.want = null; try { window.kpGo(); } catch (e) {} return; }
+      if (++buka.tries < 60) buka.timer = setTimeout(bukaTry, 500);
+      return;
+    }
     if (!w || ui.mode !== 'admin') { buka.want = null; return; }
     const ready = Array.isArray(window.schedules) && Array.isArray(window.members) && (window.members.length || window.schedules.length);
     if (ready) {

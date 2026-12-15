@@ -2109,6 +2109,18 @@ async function contrastReport(page) {
     await page.waitForTimeout(900);
     check(!(await visible(page, '#sheet-fin-payment')), 'phone: a saved payment closes the sheet');
     check(((await page.textContent('#detail-body')) || '').includes('DP'), 'phone: the bill becomes DP after a part payment');
+    // Keuangan gelombang 4: invoice / kuitansi dari panel tagihan (digambar di perangkat).
+    check(((await page.textContent('#fd-row')) || '').includes('INV-'), 'phone: the bill panel offers the invoice with its number');
+    await page.click('#fd-row');
+    await page.waitForSelector('#sheet-fd img.fd-page', { timeout: 8000 }).catch(() => {});
+    check(await visible(page, '#sheet-fd img.fd-page'), 'phone: the invoice is drawn and shown in the sheet');
+    check((await page.$$('#sheet-fd .fd-seg button')).length === 2, 'phone: a DP bill offers Invoice and Kuitansi');
+    check(!(await page.evaluate(() => document.getElementById('fd-wa').disabled)), 'phone: Kirim WA is ready once drawn');
+    check((await small('#sheet-fd .btn, #sheet-fd .fd-seg button')).length === 0, 'phone: invoice sheet targets are at least 44 px');
+    check((await overflow()) <= 0, 'phone: the invoice sheet has no sideways scroll');
+    await shot(page, 'finance-invoice-mobile-' + scheme);
+    await page.evaluate(() => window.closeModal());
+    await page.waitForTimeout(400);
     // pengeluaran + laporan
     await page.evaluate(() => window.closeDetail());
     await page.waitForTimeout(500);

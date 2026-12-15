@@ -30,7 +30,7 @@ test('paket: isi Free/Starter/Pro 30/Pro Unlimited/Studio sama dengan tabel di h
   harga.TIERS.forEach(t => assert.equal(T[t.key].name, t.name, t.key));
   const check = (name, f) => row(name).forEach((v, i) => assert.equal(T[keys[i]].features.includes(f), v === true, name + ' / ' + keys[i]));
   check('Keuangan dasar: tagihan, status bayar, info rekening', 'financeBasic');
-  check('Keuangan lengkap: pengeluaran, laba, laporan, CSV', 'finance');
+  check('Keuangan lengkap: pengeluaran, laba, invoice, laporan, CSV', 'finance');
   check('Gizi: target kalori, menu, catat makan', 'nutrition');
   check('Laporan PDF progres klien', 'report');
   check('Program latihan otomatis', 'programAuto');

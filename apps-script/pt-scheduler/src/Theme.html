@@ -4077,4 +4077,17 @@ button.quote-card > .li-sub { margin: 0; }
 .fin-cek-img a { display: block; width: 100%; }
 .fin-cek-img img { display: block; width: 100%; max-height: 52vh; object-fit: contain; }
 @media (hover: hover) { .fin-cek-note:hover { background: color-mix(in srgb, var(--fg) 4%, transparent); } }
+/* Keuangan Gelombang 4: lembar invoice / kuitansi (#sheet-fd). Pratinjau = gambar halaman A4 yang digambar di perangkat. */
+#fd-body { display: grid; gap: 14px; align-content: start; }
+.fd-seg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+.fd-seg button.active { background: var(--surface); box-shadow: var(--shadow-1); }
+.fd-page { display: block; width: 100%; max-width: 560px; margin: 0 auto; aspect-ratio: 1240 / 1754; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent); background: #fff; }
+.fd-skel { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+#fd-foot .btn { flex: 1; }
+.fd-row { margin-top: 2px; }
+.fd-locked { border-color: color-mix(in srgb, var(--fg) 20%, transparent); color: var(--fg-muted); }
+.fd-locked .todo-act { display: inline-flex; align-items: center; gap: 4px; }
+.fd-locked .todo-act svg { width: 14px; height: 14px; }
+.kp-row .fd-ic { flex: none; width: 44px; height: 44px; margin: 0 -6px; }
+.kp-row:has(.fd-ic) { gap: 8px; }
 </style>

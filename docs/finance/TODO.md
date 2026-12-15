@@ -111,7 +111,16 @@ Complaints: the page is slow to open, the bill detail is slow, Lunasi is slow, a
 | [x] | T-482 | **Coach checks**: `getFinancePage.claims`, admin `getPayClaimProof`, `decidePayClaim(token, id, 'terima' \| 'tolak', {method, date, amount, reason})`: Terima = Pembayaran row with the client's photo; Tolak = reason, photo trashed; client push group `tagihan`. Coaches see only their own (`_scopeFinRows_`). | Keuangan.gs, Lingkup.gs, Push.gs | T-481 | M | finance + coach-scope tests. |
 | [x] | T-483 | **UI**: portal bill line + **Bayar** in the black package card (Hari ini) and Paket saya rows, sheet `#sheet-kp` (prefix `kp-`, same look as `#sheet-pp`); panel **Perlu dicek** under the dark card + a row in the bill panel, sheet `#sheet-fin-cek` (Terima / Tolak). No Dashboard card (owner's rule). | parts app 35 + theme 26, Index.html | T-482 | M | Screenshots phone + desktop, light + dark. |
 
-Waves 4–5 (invoice/receipt + push, Analisis + renewal money) follow in their own PRs.
+## H10: Keuangan upgrade, Wave 4 "invoice, receipt, reminders" (2026-12-15)
+
+| | ID | Task | Files | Depends | Size | Done when |
+| --- | --- | --- | --- | --- | --- | --- |
+| [x] | T-490 | **Invoice number** (owner's choice: `INV-2026-0001`, per account, restarts each year by bill date; receipt `KW-` + same number): Tagihan column R `No Invoice`, given at creation (`_finNextNo_`), old bills numbered once by date (`_finNumberBills_` from `getFinancePage` / `runReminderTick`). | Keuangan.gs, Reminder.gs | — | S | `tests/finance.test.js`. |
+| [x] | T-491 | **Invoice + receipt on the device**: A4 canvas (brand, coach, client first name, items, discount, payments, black amount card with status tag, Bayar ke + QRIS on an open invoice), PDF through `pdfFromJpegs`. Coach: row in the bill panel → `#sheet-fd` (Invoice / Kuitansi for a DP bill, PDF, Kirim WA). Client: icon on each Paket saya bill row → Unduh PDF / Bagikan. Full Keuangan only; Free / Starter see a locked Pro row. | part 36, theme 27, Index.html, part 14, part 35 | T-490 | M | Browser check "Keuangan" (invoice), screenshots. |
+| [x] | T-492 | **Client push `tagihan`**: `tagihan-baru` 30 min after a bill (still unpaid), `tagihan-ingat` on the due day and every 3 days after (max 3) at the bill reminder hour; skipped for pending proofs, held clients, bill reminders off; Pro 30+ only (`_planPushOk_`). Tap = pay sheet (`?buka=tagihan`). | Keuangan.gs, Push.gs, Plan.gs, part 15, part 03 | — | M | `tests/finance.test.js`. |
+| [x] | T-493 | **Coach WhatsApp digest** uses the due date (past due), skips pending proofs and held / switched-off clients. Price row: "Keuangan lengkap: pengeluaran, laba, invoice, laporan, CSV". | Reminder.gs, hub-harga.js | — | S | finance + plan tests. |
+
+Wave 5 (Analisis + renewal money) follows in its own PR.
 
 ## After H
 

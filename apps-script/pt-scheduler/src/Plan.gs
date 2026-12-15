@@ -207,6 +207,7 @@ function _planPushOk_(kind) {
   var p = _plan_();
   if (!p || !_planEnforced_(p)) return true;
   if (String(kind).indexOf('makan-') === 0) return _planOn_(p).indexOf('nutrition') !== -1;
+  if (String(kind).indexOf('tagihan-') === 0) return _planOn_(p).indexOf('finance') !== -1;   // pengingat tagihan ke klien: Pro 30 ke atas
   return true;
 }
 

@@ -35,11 +35,12 @@
   window.kpBillRows = function (bills) {
     return bills.map(function (b) {
       if (b.status === 'Lunas' || !(b.remaining > 0)) {
-        return '<div class="kp-row"><div class="kp-row-t"><p class="li-title truncate">' + h(b.paket || 'Tagihan') + '</p><p class="li-sub">' + (b.lastPaid ? 'Lunas ' + h(kpDay(b.lastPaid)) : 'Lunas') + '</p></div><b class="num kp-row-v">Lunas</b></div>';
+        return '<div class="kp-row"><div class="kp-row-t"><p class="li-title truncate">' + h(b.paket || 'Tagihan') + '</p><p class="li-sub">' + (b.lastPaid ? 'Lunas ' + h(kpDay(b.lastPaid)) : 'Lunas') + '</p></div><b class="num kp-row-v">Lunas</b>' +
+          (window.fdRowBtn ? window.fdRowBtn(b) : '') + '</div>';
       }
       const st = kpState(b);
       return '<div class="kp-row"><div class="kp-row-t"><p class="li-title truncate">' + h(b.paket || 'Tagihan') + '</p><p class="li-sub' + (st.bad ? ' kp-bad' : '') + '">' + h(st.t) + '</p></div>' +
-        '<b class="num kp-row-v">' + h(kpRp(b.remaining)) + '</b>' +
+        '<b class="num kp-row-v">' + h(kpRp(b.remaining)) + '</b>' + (window.fdRowBtn ? window.fdRowBtn(b) : '') +
         (st.act ? '<button type="button" class="btn btn-secondary btn-sm" data-bill="' + h(b.id) + '" onclick="window.kpOpen(this.getAttribute(\'data-bill\'))">' + h(st.act) + '</button>' : '') + '</div>';
     }).join('');
   };
@@ -246,5 +247,3 @@
         finReloadSoon();
       } });
   };
-})();
-</script>

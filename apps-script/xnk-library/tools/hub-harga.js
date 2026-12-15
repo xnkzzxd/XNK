@@ -80,7 +80,7 @@ const COMPARE = [
     ['Pengingat WhatsApp siap kirim', false, 'Sesi & booking', 'Semua jenis', 'Semua jenis', 'Semua jenis'],
     ['Gizi: target kalori, menu, catat makan', false, false, true, true, true],
     ['Keuangan dasar: tagihan, status bayar, info rekening', true, true, true, true, true],
-    ['Keuangan lengkap: pengeluaran, laba, laporan, CSV', false, false, true, true, true],
+    ['Keuangan lengkap: pengeluaran, laba, invoice, laporan, CSV', false, false, true, true, true],
     ['Kartu bagikan untuk Instagram', false, false, true, true, true],
     ['Info & tips untuk klien', false, false, true, true, true],
     ['Banyak coach, klien pilih coach', false, false, false, false, true],
