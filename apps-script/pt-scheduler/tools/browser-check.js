@@ -2351,8 +2351,11 @@ async function contrastReport(page) {
     const d = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { viewport: DESKTOP, wait: 1400 });
     await d.page.click('#side-nav .nav-item[data-view="finance"]');
     await d.page.waitForTimeout(1500);
+    check(await d.page.evaluate(() => !document.querySelector('#detail-panel.open') && !!document.querySelector('#fin-tabs .active') && getComputedStyle(document.querySelector('.fin-side')).display === 'none'), 'desktop: Ringkasan keeps the full width, one tab bar and no second sidebar');
+    await d.page.evaluate(() => window.finTab('bills'));
+    await d.page.waitForTimeout(1200);
     const k0 = await d.page.evaluate(() => document.querySelector('#detail-panel.open') && document.querySelector('#fin-list .fin-bill.selected') ? document.querySelector('#fin-list .fin-bill.selected').getAttribute('data-key') : '');
-    check(!!k0, 'desktop: the first bill opens on the right by itself');
+    check(!!k0, 'desktop: on Tagihan the first bill opens on the right by itself');
     await d.page.evaluate(() => document.activeElement && document.activeElement.blur());
     await d.page.keyboard.press('ArrowDown');
     await d.page.waitForTimeout(300);
