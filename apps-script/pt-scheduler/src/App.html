@@ -2770,6 +2770,7 @@
       if (b && b.me) window.setAdminMe(b.me);           // Fase AE
       if (b && 'plan' in b && window.setAdminPlan) window.setAdminPlan(b.plan);   // Fase AF
       if (b && Array.isArray(b.holds) && !window.wqStale(snap)) window.holds = b.holds;   // Fase AD1
+      if (b && 'dataRequests' in b) window.dataReqs = b.dataRequests;   // T-3187 (hanya memori, tidak ke xnk_admin_cache)
       if (b) window.lockOn = b.lockOn === true;   // Fase AH: saklar utama (tanpa field = Library lama = mati)
       ui.dataReady = true;
       window.hideGlobalLoader();
@@ -2925,7 +2926,7 @@
         v: 1, th: tokenSig(token), at: Date.now(), profile: window.publicLoggedMember, schedules: window.schedules.filter(s => !window.isTmpId(s.id)), coaches: window.coaches,
         priceList: window.priceListData, hours: DAY_HOURS, horizon: window.bookingHorizonDays, cutoff: window.rescheduleCutoffHours,
         infoLatest: window.infoLatest || '', feedback: window.myFeedback ? { enabled: window.myFeedback.enabled, pending: window.myFeedback.pending, pkgEval: window.myFeedback.pkgEval } : null,
-        more: portalMoreRaw, moreAt: portalMoreAt, hold: window.myHold || null, lockOn: window.lockOn === true, locks: window.myLocks || null
+        more: portalMoreRaw, moreAt: portalMoreAt, hold: window.myHold || null, dataReq: window.myDataReq || null, lockOn: window.lockOn === true, locks: window.myLocks || null
       }));
     } catch (e) {}
     offlineSnapSoon();
@@ -2946,6 +2947,7 @@
       if (!c || c.v !== 1 || c.th !== tokenSig(token) || !c.profile || !Array.isArray(c.schedules)) { if (c) _lsSet(PORTAL_CACHE_KEY, null); return false; }
       window.publicLoggedMember = c.profile;
       window.myHold = c.hold || null;
+      window.myDataReq = c.dataReq || null;   // T-3187
       window.lockOn = c.lockOn === true; window.myLocks = c.lockOn === true ? (c.locks || null) : null;   // Fase AH
       window.schedules = normalizeSchedules(c.schedules);
       window.coaches = c.coaches || [];
@@ -3065,6 +3067,7 @@
     if (window.pushOnBootstrap) window.pushOnBootstrap(b.pushKey);   // Fase X
     window.myFeedback = { enabled: b.feedbackEnabled !== false, pending: b.pendingRating || null, pkgEval: !!(b.packageEval && b.packageEval.eligible), stars: 0, scheduleId: '' };
     if (b.profile) window.myHold = b.hold || null;   // Fase AD1
+    if (b.profile) window.myDataReq = b.dataReq || null;   // T-3187
     if (b.coachStatus && b.coachStatus.status) { window.myCoachStatus = b.coachStatus; if (portalMoreRaw) portalMoreRaw.coachStatus = b.coachStatus; renderCoachStatusChip(); }
   }
   window.refreshPortalSchedules = function () {
@@ -3224,6 +3227,7 @@
     html += '<div class="dash-grid stagger">';
     html += renewalsCardHtml();
     html += window.holdReqCardHtml();   // Fase AD1: hanya tampil bila ada permintaan cuti
+    if (window.dataReqCardHtml) html += window.dataReqCardHtml();   // T-3187: hapus akun / perbaikan data
 
     // Sesi berikutnya (kartu hitam)
     html += '<div class="span-5">' + nextSessionCard(next) + '</div>';
@@ -13146,6 +13150,7 @@
     }
     return html + '</section>';
   }
+  window.renderPublicMore = function () { if (window.currentView === 'public-more') renderPublicMore(); };   // T-3187
   function renderPublicMore() {
     const el = $('view-public-more'), me = window.publicLoggedMember;
     if (!el || !me) return;
@@ -13167,6 +13172,7 @@
     tiles += tile('window.cutiOpen()', 'plane', 'Cuti / izin', 'Ajukan cuti atau izin sakit');   // Fase AD1
     tiles += tile('window.openSettings()', 'sun-moon', 'Tampilan', 'Tema dan warna aksen');
     tiles += tile('window.openMyProfile()', 'user-round', 'Data akun', 'Nama, email, foto');
+    if (window.myDataReq) tiles += tile('window.dpOpen()', 'shield-check', 'Data & privasi', window.dpTileSub());   // T-3187
     setHTML(el, '<div class="px-wrap px-stack px-2col px-saya">' + pxHead('Saya', '') + '<div class="px-band gfx-kontur"></div><div class="px-col px-sticky">' + athleteCardHtml({ hang: true }) + '</div>' +
       '<div class="px-col">' + (window.pushWrapHtml ? window.pushWrapHtml() : '') + '<div class="px-tiles">' + tiles + '</div>' + (window.posterConsentHtml ? window.posterConsentHtml(false) : '') +
       '<button type="button" class="btn btn-ghost btn-block" onclick="window.logoutCurrent()">' + icon('log-out') + 'Keluar</button></div></div>');
@@ -14024,7 +14030,7 @@
     const next = (window.schedules || []).filter(s => String(s.memberId) === String(me.id) && !isDone(s) && new Date(s.end || s.start) > new Date()).sort(byStart)[0];
     const coach = (window.coaches || []).find(c => String(c.id) === String(me.preferredCoachId)) || (window.coaches || [])[0];
     const w = pg.data && pg.data.summary && pg.data.summary.berat;
-    let c1 = group('Profil', row('window.openProfileEdit()', 'pencil', 'Ubah kartu atlet', 'Nama, motto, warna, statistik') + row('window.openMyProfile()', 'user-round', 'Data akun', 'Nama, email, foto') + row(go('public-progress'), 'trending-up', 'Progres', w ? String(w.last.nilai).replace('.', ',') + ' kg' : 'Berat, ukuran, tes'));
+    let c1 = group('Profil', row('window.openProfileEdit()', 'pencil', 'Ubah kartu atlet', 'Nama, motto, warna, statistik') + row('window.openMyProfile()', 'user-round', 'Data akun', 'Nama, email, foto') + (window.myDataReq ? row('window.dpOpen()', 'shield-check', 'Data & privasi', window.dpTileSub()) : '') + row(go('public-progress'), 'trending-up', 'Progres', w ? String(w.last.nilai).replace('.', ',') + ' kg' : 'Berat, ukuran, tes'));
     c1 += group('Makan & berbagi', (nutTabOn() ? row(go('public-plan'), 'utensils', 'Rencana makan', 'Menu, belanja, angka tubuh') : '') + (window.shareOn !== false ? row(go('public-share'), 'layout-grid', 'Kartu saya', 'Bagikan latihan dan progres') : '') + row(go('public-info'), 'megaphone', 'Info & Tips', 'Dari coach', infoHasNew()) + (window.posterConsentHtml ? window.posterConsentHtml(true) : ''));   // Fase AG: izin poster
     let c2 = group('Paket & coach', row(go('public-pack'), 'package', 'Paket saya', total ? 'Sisa ' + rem + ' dari ' + total + ' sesi' : (me.packageName || 'Lihat paket')) + row(go('public-coaches'), 'dumbbell', 'Coach', coach ? coach.name : 'Profil, jam, chat') + row(go('calendar'), 'calendar-days', 'Jadwal', next ? fmtDate(new Date(next.start), { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + fmtTime(new Date(next.start)) : 'Belum ada jadwal') + row('window.chatCoach()', 'message-circle', 'Chat coach', 'Lewat WhatsApp') + row('window.cutiOpen()', 'plane', 'Cuti / izin', 'Ajukan cuti atau izin sakit') + row("window.reportOpen('client')", 'file-text', 'Laporan PDF', 'Rangkuman progres untuk dibaca'));   // Fase AD1, AD4
     const p = X().profile;
@@ -18154,6 +18160,157 @@
         adminCall('markReviewsSeen').catch(function () {});
       }
     }).catch(function () { if (!rvState.report[key]) { rvState.report[key] = { error: true }; rvDrawTab(); } });
+  };
+  // ── T-3187 (D107): Data & privasi. Klien: minta perbaikan data (3×24 jam) atau hapus akun (coach konfirmasi ≤ 30 hari).
+  // Server: src/HapusAkun.gs. Portal: window.myDataReq dari getPortalBootstrap.dataReq (null = fitur mati, tidak ada ubin).
+  // Panel: window.dataReqs dari getAdminBootstrap.dataRequests (hanya di memori; isi perbaikan tidak masuk xnk_admin_cache).
+  // Lembar #sheet-dp (prefix dp-). Tanpa pil: baris penuh dan tombol biasa.
+  window.myDataReq = window.myDataReq || null;
+  window.dataReqs = window.dataReqs || null;
+  const dpLeft = function (r) {
+    if (!r) return '';
+    if (r.jenis === 'perbaiki') return r.hoursLeft > 0 ? 'sisa ' + r.hoursLeft + ' jam' : 'lewat batas';
+    return r.daysLeft > 0 ? 'sisa ' + r.daysLeft + ' hari' : 'hari ini';
+  };
+  window.dpTileSub = function () {
+    const d = window.myDataReq;
+    if (!d) return '';
+    if (d.hapus) return 'Hapus akun menunggu coach';
+    if (d.perbaiki) return 'Perbaikan menunggu coach';
+    return 'Perbaiki atau hapus data';
+  };
+  function dpRedraw() {
+    if (window.renderPublicMore) try { window.renderPublicMore(); } catch (e) {}
+    const s = $('sheet-dp');
+    if (s && !s.classList.contains('hide')) dpDraw(dpView);
+  }
+  let dpView = 'menu';
+  function dpDraw(v) {
+    dpView = v;
+    const d = window.myDataReq || {}, body = $('dp-body'), title = $('dp-title'), foot = $('dp-foot');
+    if (!body) return;
+    let html = '', ft = '';
+    if (v === 'fix') {
+      title.textContent = 'Minta perbaikan data';
+      html = '<p class="li-sub">Tulis data apa yang salah dan seharusnya apa. Coach menjawab paling lambat 3×24 jam.</p>' +
+        '<div class="field"><label class="label" for="dp-fix">Yang perlu diperbaiki</label><textarea class="textarea" id="dp-fix" rows="4" maxlength="500" placeholder="Contoh: tanggal lahir saya 12 Mei 1990"></textarea></div>' +
+        '<p class="hint err-msg" id="dp-err" role="alert" style="display:block"></p>';
+      ft = '<button type="button" class="btn btn-primary btn-lg btn-block" id="dp-fix-go" onclick="window.dpFixSend()">Kirim ke coach</button>';
+    } else if (v === 'hapus') {
+      title.textContent = 'Hapus akun';
+      if (d.hapus) {
+        html = '<div class="notice" id="dp-wait">' + icon('clock') + '<div class="grow"><p class="li-title">Menunggu konfirmasi coach</p><p class="li-sub">Akun dihapus paling lambat ' + h(fmtDate(new Date(d.hapus.due), { day: 'numeric', month: 'long', year: 'numeric' })) + ' (' + h(dpLeft(d.hapus)) + '). Sampai saat itu akun tetap bisa dipakai.</p></div></div>';
+        ft = '<button type="button" class="btn btn-outline btn-lg btn-block" id="dp-cancel" onclick="window.dpCancel()">Batalkan permintaan</button>';
+      } else {
+        html = '<p class="li-sub">Coach mengonfirmasi dalam 30 hari. Setelah dihapus, data tidak bisa dikembalikan.</p>' +
+          '<div class="dp-two"><div class="card-flat"><p class="eyebrow">Dihapus</p><ul class="dp-ul"><li>Profil, nomor WhatsApp, foto</li><li>Latihan, makan, ukuran tubuh, foto progres</li><li>Formulir kesehatan dan catatan coach</li><li>Jadwal yang akan datang</li></ul></div>' +
+          '<div class="card-flat"><p class="eyebrow">Tetap, tanpa nama</p><ul class="dp-ul"><li>Angka pembayaran (catatan keuangan coach)</li><li>Jumlah sesi yang sudah lewat</li><li>Bintang penilaian, tanpa komentar</li></ul></div></div>' +
+          '<p class="li-sub">Salinan cadangan ikut hilang dalam 30 hari.</p>' +
+          '<div class="field"><label class="label" for="dp-word">Ketik HAPUS untuk melanjutkan</label><input class="input" id="dp-word" autocomplete="off" autocapitalize="characters" spellcheck="false" oninput="window.dpWord()"></div>' +
+          '<p class="hint err-msg" id="dp-err" role="alert" style="display:block"></p>';
+        ft = '<button type="button" class="btn btn-danger btn-lg btn-block" id="dp-go" disabled onclick="window.dpDelete()">' + icon('trash-2') + 'Minta hapus akun</button>';
+      }
+    } else {
+      title.textContent = 'Data & privasi';
+      const row = (fn, ic, t, sub, id) => '<button type="button" class="list-item interactive dp-row" id="' + id + '" onclick="' + fn + '">' + icon(ic) + '<span class="grow" style="min-width:0"><span class="li-title" style="display:block">' + h(t) + '</span><span class="li-sub" style="display:block">' + h(sub) + '</span></span>' + icon('chevron-right') + '</button>';
+      html = '<p class="li-sub">Data Anda milik Anda. Ajukan di sini, coach menindaklanjuti sesuai Kebijakan Privasi.</p><div class="list dp-list">' +
+        row('window.dpGo(\'fix\')', 'pencil-line', 'Minta perbaikan data', d.perbaiki ? 'Menunggu coach · ' + dpLeft(d.perbaiki) : 'Coach menjawab dalam 3×24 jam', 'dp-row-fix') +
+        row('window.dpGo(\'hapus\')', 'trash-2', 'Hapus akun', d.hapus ? 'Menunggu coach · ' + dpLeft(d.hapus) : 'Data dan foto dihapus permanen', 'dp-row-hapus') + '</div>';
+    }
+    setHTML(body, html);
+    setHTML(foot, ft);
+    foot.classList.toggle('hide', !ft);
+    paintIcons();
+  }
+  window.dpOpen = function () {
+    if (!window.myDataReq) return;
+    dpDraw('menu');
+    openSheet('sheet-dp');
+  };
+  window.dpGo = function (v) {
+    const d = window.myDataReq || {};
+    if (v === 'fix' && d.perbaiki) { window.showToast('Permintaan perbaikan masih menunggu coach (' + dpLeft(d.perbaiki) + ').'); return; }
+    dpDraw(v);
+  };
+  window.dpWord = function () {
+    const b = $('dp-go'), w = $('dp-word');
+    if (b && w) b.disabled = w.value.trim().toUpperCase() !== 'HAPUS';
+  };
+  function dpErr(m) { const e = $('dp-err'); if (e) e.textContent = m; }
+  window.dpFixSend = function () {
+    const t = ($('dp-fix') || {}).value || '';
+    if (t.trim().length < 5) return dpErr('Tulis data apa yang perlu diperbaiki.');
+    const b = $('dp-fix-go'); if (b) b.disabled = true;
+    memberCall('requestMyDataFix', t.trim().slice(0, 500)).then(function (r) {
+      window.myDataReq = r && r.dataReq || window.myDataReq;
+      window.showToast('Terkirim. Coach menjawab dalam 3×24 jam.');
+      dpDraw('menu'); dpRedraw();
+    }).catch(function (e) { if (b) b.disabled = false; dpErr(waitErr(e)); });
+  };
+  window.dpDelete = function () {
+    const w = ($('dp-word') || {}).value || '';
+    if (w.trim().toUpperCase() !== 'HAPUS') return dpErr('Ketik HAPUS untuk melanjutkan.');
+    const b = $('dp-go'); if (b) b.disabled = true;
+    memberCall('requestMyDeletion', 'HAPUS').then(function (r) {
+      window.myDataReq = r && r.dataReq || window.myDataReq;
+      window.showToast('Permintaan terkirim ke coach.');
+      dpDraw('hapus'); dpRedraw();
+    }).catch(function (e) { if (b) b.disabled = false; dpErr(waitErr(e)); });
+  };
+  window.dpCancel = function () {
+    const b = $('dp-cancel'); if (b) b.disabled = true;
+    memberCall('cancelMyDeletion').then(function (r) {
+      window.myDataReq = r && r.dataReq || window.myDataReq;
+      window.showToast('Permintaan hapus akun dibatalkan.');
+      dpDraw('menu'); dpRedraw();
+    }).catch(function (e) { if (b) b.disabled = false; window.showToast(waitErr(e)); });
+  };
+
+  // ── Panel: kartu "Permintaan data" di Dashboard (hanya bila ada yang menunggu) ──
+  const drName = function (x) { const m = (window.members || []).find(y => String(y.id) === String(x.memberId)); return (m && m.name) || x.name || 'Klien'; };
+  window.dataReqCardHtml = function () {
+    const d = window.dataReqs, list = (d && d.items) || [];
+    if (!list.length) return '';
+    return '<div class="span-12 card" id="datareq-card"><div class="section-head"><h3 class="section-title">Permintaan data</h3><span class="li-sub num">' + list.length + ' menunggu</span></div><div class="list">' +
+      list.map(function (x) {
+        const fix = x.jenis === 'perbaiki';
+        const sub = fix ? 'Perbaikan data · ' + dpLeft(x) : (x.status === 'siap' ? 'Hapus akun · disetujui, menunggu pemilik' : 'Hapus akun · ' + dpLeft(x));
+        return '<div class="list-item dr-item" data-datareq="' + h(x.id) + '"><div class="grow" style="min-width:0"><p class="li-title truncate">' + h(drName(x)) + '</p>' +
+          '<p class="li-sub' + (x.late ? ' dr-late' : '') + '">' + h(sub) + '</p>' + (fix ? '<p class="dr-text">' + h(x.isi || '') + '</p>' : '') + '</div>' +
+          '<div class="row dr-act">' + (fix
+            ? '<button type="button" class="btn btn-outline" onclick="window.openProfile(\'' + h(x.memberId) + '\')">Buka klien</button><button type="button" class="btn btn-primary" onclick="window.drFixDone(\'' + h(x.id) + '\')">' + icon('check') + 'Selesai</button>'
+            : (x.status === 'siap' ? '' : '<button type="button" class="btn btn-danger" onclick="window.drDelete(\'' + h(x.memberId) + '\')">' + icon('trash-2') + 'Hapus sekarang</button>')) +
+          '</div></div>';
+      }).join('') + '</div></div>';
+  };
+  window.drFixDone = function (rid) {
+    const d = window.dataReqs, x = d && d.items.find(y => y.id === rid);
+    if (!x) return;
+    window.showConfirmModal('Data <b>' + h(drName(x)) + '</b> sudah diperbaiki?', function () {
+      const prev = d.items.slice();
+      d.items = d.items.filter(y => y.id !== rid);
+      window.updateUI();
+      optimistic({ q: { mode: 'admin', fn: 'closeDataRequest', args: [x.memberId, rid] }, label: 'Perbaikan data', ok: 'Ditandai selesai.',
+        then: function (r) { if (r && r.dataRequests) window.dataReqs = r.dataRequests; window.updateUI(); },
+        undo: function () { d.items = prev; window.updateUI(); } });
+    }, { title: 'Tandai selesai?', confirmText: 'Selesai' });
+  };
+  window.drDelete = function (memberId) {
+    const name = h(drName({ memberId: memberId }));
+    adminCall('previewMemberDeletion', memberId).then(function (p) {
+      const c = p.counts || {};
+      let del = 0, kept = 0;
+      Object.keys(c).forEach(k => { del += c[k].del || 0; kept += c[k].anon || 0; });
+      const msg = 'Hapus akun <b>' + name + '</b> sekarang? ' + del + ' baris data' + (p.files ? ' dan ' + p.files + ' foto' : '') + ' dihapus, ' + kept + ' baris keuangan dan sesi lewat tetap tanpa nama. Tidak bisa dibatalkan.' +
+        (p.live ? '' : '<br><br>Penghapusan pertama menunggu persetujuan pemilik sistem.');
+      window.showConfirmModal(msg, function () {
+        adminCall('confirmMemberDeletion', memberId).then(function (r) {
+          if (r && r.dataRequests) window.dataReqs = r.dataRequests;
+          if (r && r.deleted) { window.showToast('Akun ' + name + ' dihapus.'); window.loadAllData(); }
+          else { window.showToast('Disetujui. Menunggu persetujuan pemilik.'); window.updateUI(); }
+        }).catch(function (e) { window.showToast(waitErr(e, 'Gagal: ')); });
+      }, { title: 'Hapus akun klien?', confirmText: 'Hapus', variant: 'danger' });
+    }).catch(function (e) { window.showToast(waitErr(e, 'Gagal: ')); });
   };
 })();
 </script>

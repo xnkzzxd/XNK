@@ -3740,4 +3740,15 @@ button.quote-card > .li-sub { margin: 0; }
 .section-head.row-between .cp-link { margin-block: -8px; }
 @media (max-width: 380px) { .rv-sum { grid-template-columns: 1fr; } .rv-big { flex-direction: row; gap: 8px; justify-content: flex-start; } }
 @media (hover: hover) { .rv-hub-card:hover, .rv-tap:hover, .rv-pick:hover { opacity: .85; } }
+
+/* ── T-3187: Data & privasi (#sheet-dp) dan kartu "Permintaan data" di Dashboard ── monokrom, tanpa pil, 44 px sentuh */
+.dp-list { border: 1px solid var(--border); border-radius: var(--r-md, 12px); overflow: hidden; }
+.dp-row { width: 100%; min-height: 64px; text-align: left; gap: 12px; }
+.dp-row + .dp-row { border-top: 1px solid var(--border); }
+.dp-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 10px; }
+.dp-ul { margin: 6px 0 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: var(--fs-sm); }
+.dr-item { flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.dr-act { gap: 8px; margin-left: auto; }
+.dr-text { margin-top: 6px; font-size: var(--fs-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+.dr-late { color: var(--danger); }
 </style>

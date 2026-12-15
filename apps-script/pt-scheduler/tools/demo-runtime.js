@@ -269,6 +269,9 @@
   var SEMUA = /[?&]semua\b/.test(location.search), HABIS = !SEMUA && /[?&]habis\b/.test(location.search);
   var KUNCI = !SEMUA, KUNCI_SARI = HABIS || /[?&]kunci\b/.test(location.search);
   if (KUNCI) props.CLIENT_LOCK_ENABLED = 'true';
+  // T-3187: ?privasi = Data & privasi menyala (Bima minta hapus akun, Dewi minta perbaikan data); bawaan mati seperti di src.
+  var PRIVASI = /[?&]privasi\b/.test(location.search);
+  if (PRIVASI) props.DATA_REQUESTS_ENABLED = 'true';
   var clients = [
     // id, name, phone, goal, package, total, used, key, joined (days ago)
     ['PT-1', 'Sari Wulandari', '6281200000001', 'Turun berat badan', 'P2', 12, 7, DEMO_KEY, 70],
@@ -353,6 +356,10 @@
   // Fase U: Sari sudah isi form kesehatan + profil latihan; karena ada program coach, portal menawarkan program otomatis.
   seed('submitMyHealthForm', sari, { q: ['tidak', 'tidak', 'tidak', 'tidak', 'tidak', 'tidak', 'tidak'], injuries: '', medication: '', other: '', consent: 'ya' });
   seed('saveMyProgramProfile', sari, { level: 'pemula-banget', tujuan: 'fatloss', hari: 3, durasi: 45, fokus: ['glutes'] });
+  if (PRIVASI) {
+    seed('requestMyDeletion', call('memberLoginByKey', 'e'.repeat(32)).token, 'HAPUS');
+    seed('requestMyDataFix', call('memberLoginByKey', 'f'.repeat(32)).token, 'Tanggal lahir saya 12 Mei 1990, bukan 21 Mei.');
+  }
 
   // ── server calls for the app: rpc() (Scripts.html) uses this instead of google.script.run ──
   // ?view / ?k come from the address like on the static pages, so the app reads URLSearchParams.

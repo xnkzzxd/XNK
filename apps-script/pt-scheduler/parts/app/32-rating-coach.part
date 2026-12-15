@@ -273,5 +273,3 @@
       }
     }).catch(function () { if (!rvState.report[key]) { rvState.report[key] = { error: true }; rvDrawTab(); } });
   };
-})();
-</script>

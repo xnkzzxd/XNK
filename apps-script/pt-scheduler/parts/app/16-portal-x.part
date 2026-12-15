@@ -137,6 +137,7 @@
     }
     return html + '</section>';
   }
+  window.renderPublicMore = function () { if (window.currentView === 'public-more') renderPublicMore(); };   // T-3187
   function renderPublicMore() {
     const el = $('view-public-more'), me = window.publicLoggedMember;
     if (!el || !me) return;
@@ -158,6 +159,7 @@
     tiles += tile('window.cutiOpen()', 'plane', 'Cuti / izin', 'Ajukan cuti atau izin sakit');   // Fase AD1
     tiles += tile('window.openSettings()', 'sun-moon', 'Tampilan', 'Tema dan warna aksen');
     tiles += tile('window.openMyProfile()', 'user-round', 'Data akun', 'Nama, email, foto');
+    if (window.myDataReq) tiles += tile('window.dpOpen()', 'shield-check', 'Data & privasi', window.dpTileSub());   // T-3187
     setHTML(el, '<div class="px-wrap px-stack px-2col px-saya">' + pxHead('Saya', '') + '<div class="px-band gfx-kontur"></div><div class="px-col px-sticky">' + athleteCardHtml({ hang: true }) + '</div>' +
       '<div class="px-col">' + (window.pushWrapHtml ? window.pushWrapHtml() : '') + '<div class="px-tiles">' + tiles + '</div>' + (window.posterConsentHtml ? window.posterConsentHtml(false) : '') +
       '<button type="button" class="btn btn-ghost btn-block" onclick="window.logoutCurrent()">' + icon('log-out') + 'Keluar</button></div></div>');
