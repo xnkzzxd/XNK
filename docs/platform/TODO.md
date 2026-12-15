@@ -44,7 +44,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `[-]` dropped. 👤
 ## Wave 5 · Hub coaches, then XNK HQ
 - [~] **T-3140** Cutover runbook as a script; smallest coach first, one a week, faster after three smooth moves (D27). Free-plan coaches included (D20). Built 2026-12-12 ([HubMove.md](HubMove.md)): Library pages on app.xnkcoach.id (`build: "lib"`), import sets `XNK_BUILD` / `XNK_OWNER_EMAIL` / `SITE_URL`, `dry` move on xnk-test, copy back switched on by the script, hub.json `moved` redirect with this coach's login only, old reminders / push stop after the move. Left: dry run + look-check for Claudia and Vinna, then each move night (👤 date).
 - [ ] **T-3141** XNK HQ reads the `tenants` table; adding a coach from XNK HQ with no Google project.
-- [~] **T-3142** Android and desktop apps rebuilt with the new URL (D34); retire the sideloaded iPhone app and `ios.yml` (D30). PR ready 2026-12-10: panel app → `app.xnkcoach.id/xnk/`, client app → `app.xnkcoach.id/xnk/klien/`, hub app → `app.xnkcoach.id/` (owner: all apps now), `ios/` + `ios.yml` removed. Merge (which publishes `app-latest`) only once app.xnkcoach.id is live (T-3171).
+- [x] **T-3142** Android and desktop apps rebuilt with the new URL (D34); retire the sideloaded iPhone app and `ios.yml` (D30). Built 2026-12-12 (PR 292): panel app → `app.xnkcoach.id/xnk/`, client app → `app.xnkcoach.id/xnk/klien/`, hub app → `app.xnkcoach.id/` (owner: all apps now), `ios/` + `ios.yml` removed; release `app-latest` republished 2026-12-12.
 
 ## Wave 6 · Speed (starts right after the owner's move, D26, alongside Wave 5)
 - [ ] **T-3150** Rewrite the hottest reads in SQL, one function per PR, each proven equal to the old answer.
