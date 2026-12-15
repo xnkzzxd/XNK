@@ -129,7 +129,7 @@ test('assignUnassignedToSelf: dry run counts, apply writes, second run is a no-o
   assert.equal(env.call('assignUnassignedToSelf', t, {}).sessions, 0);
 });
 
-test('solo mode: a new session without a coach goes to the only active coach; with two coaches it stays unassigned', () => {
+test('solo mode: a new session without a coach goes to the only active coach; with two coaches it goes to the owner ("Ini saya", else the first active coach)', () => {
   const env = seededEnv();
   const t = env.adminToken();
   const base = { memberId: 'PT-A', memberName: 'A', phone: '6281', start: '2030-01-01T01:00:00Z', end: '2030-01-01T02:00:00Z', notes: '' };
@@ -137,8 +137,8 @@ test('solo mode: a new session without a coach goes to the only active coach; wi
   assert.equal(solo.coachId, 'C-1');
   env.call('saveCoach', t, PROFILE);
   const team = env.call('addSchedule', t, base);
-  assert.equal(team.coachId, '');
-  assert.equal(team.coachName, '');
+  assert.equal(team.coachId, 'C-1');   // 2026-12-15: a panel session is the maker's (was unassigned)
+  assert.equal(team.coachName, 'Rizky');
 });
 
 test('an inactive preferred coach is never auto-assigned', () => {

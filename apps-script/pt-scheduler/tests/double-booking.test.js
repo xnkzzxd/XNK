@@ -24,7 +24,7 @@ const panelAdd = (env, start) => env.call('addSchedule', env.adminToken(),
   { memberId: 'PT-B', memberName: 'Budi', phone: '081222222222', start, end: plus1h(start), notes: '' });
 const clientBook = (env, start, coachId) => env.call('clientBookSchedule', env.memberToken(KEY_A), { start, end: plus1h(start), coachId });
 
-test('owner with "Ini saya": a panel session is the owner\'s, so clients cannot book the owner at that hour', () => {
+test('a panel session is the owner\'s, so clients cannot book the owner at that hour', () => {
   const env = twoCoaches();
   env.call('setSelfCoach', env.adminToken(), 'C-1');
   const res = panelAdd(env, FUT(4, 13));
@@ -36,13 +36,13 @@ test('owner with "Ini saya": a panel session is the owner\'s, so clients cannot 
   assert.equal(h13.free, 0, 'the portal shows 13:00 full for the owner');
 });
 
-test('the client\'s favourite coach still wins over "Ini saya"; no "Ini saya" keeps the old unassigned behaviour', () => {
+test('a panel session is always the maker\'s, even when the client has another favourite coach', () => {
   const env = twoCoaches();
-  env.call('setSelfCoach', env.adminToken(), 'C-1');
   env.sheet('MemberData').rows.find(r => r[0] === 'PT-B')[10] = env.dinaId;
-  assert.equal(panelAdd(env, FUT(4, 10)).coachId, env.dinaId);
-  const env2 = twoCoaches();
-  assert.equal(panelAdd(env2, FUT(4, 10)).coachId, '');
+  assert.equal(panelAdd(env, FUT(4, 10)).coachId, 'C-1', 'no "Ini saya": the first active coach (the owner)');
+  env.call('setSelfCoach', env.adminToken(), env.dinaId);
+  assert.equal(panelAdd(env, FUT(4, 11)).coachId, env.dinaId, '"Ini saya" wins');
+  assert.equal(env.call('addSchedule', env.adminToken(), { memberId: 'PT-B', memberName: 'Budi', phone: '0812', start: FUT(4, 12), end: plus1h(FUT(4, 12)), notes: '', coachId: 'C-1', coachName: 'Rizky' }).coachId, 'C-1', 'an explicit coach stays');
 });
 
 test('a client series is checked against the picked coach and cannot land on that coach\'s booked hour', () => {

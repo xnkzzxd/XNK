@@ -1159,11 +1159,12 @@ function setCoachOrderImpl_(token, ids) {
 function _activeCoaches_() { return _coachesAll_().filter(function(c) { return c.aktif; }); }
 
 /** Coach "Ini saya": COACH_SELF_ID kalau masih aktif, kalau tidak coach aktif pertama; null kalau tidak ada. */
-/** Coach yang membuat sesi dari panel: coach yang login (Fase AE), atau "Ini saya" pemilik kalau diset. '' = tidak ada. */
+/** Coach yang membuat sesi dari panel: coach yang login (Fase AE), atau pemilik = coach "Ini saya" (kalau belum diset: coach aktif pertama). */
 function _makerCoachId_() {
   const c = _scopeCoach_();
   if (c) return c;
-  return String(PropertiesService.getScriptProperties().getProperty('COACH_SELF_ID') || '');
+  const self = _selfCoach_();
+  return self ? String(self.id) : '';
 }
 
 function _selfCoach_() {
@@ -2850,7 +2851,14 @@ function _addScheduleInternal_(scheduleData, statusParam, silentNotif, deferBust
       const rulesNow = _coachRules_(), offNow = _coachTimeOff_(false);
       // Coach yang sedang cuti / di luar jam kerjanya tidak dipilih otomatis.
       const actives = allActive.filter(function(c) { return _anyCoachAvailable_([c], rulesNow, offNow, scheduleData.start, scheduleData.end || scheduleData.start); });
-      if (scheduleData.memberId) {
+      // Sesi buatan panel: milik coach yang membuatnya (token coach, atau pemilik = "Ini saya" / coach aktif pertama).
+      // Tanpa ini sesi itu tak bertuan, dan dengan dua coach atau lebih klien masih bisa membooking coach itu di jam yang sama.
+      if (statusParam !== 'unread') {
+        const maker = _makerCoachId_();
+        const own = maker ? actives.find(function(c) { return c.id === maker; }) : null;
+        if (own) { coachId = own.id; coachName = own.name; }
+      }
+      if (!coachId && scheduleData.memberId) {
         try {
           const member = _getMembersAll_().find(function(m) { return String(m.id) === String(scheduleData.memberId); });
           const preferred = member && member.preferredCoachId ? actives.find(function(c) { return c.id === String(member.preferredCoachId); }) : null;
@@ -2858,13 +2866,6 @@ function _addScheduleInternal_(scheduleData, statusParam, silentNotif, deferBust
         } catch (e) {
           Logger.log("Gagal auto-assign coach dari preferensi klien: " + e);
         }
-      }
-      // Sesi buatan panel tanpa coach favorit: milik coach yang membuatnya (token coach, atau pemilik dengan "Ini saya").
-      // Tanpa ini sesi itu tak bertuan, dan dengan dua coach atau lebih klien masih bisa membooking coach itu di jam yang sama.
-      if (!coachId && statusParam !== 'unread') {
-        const maker = _makerCoachId_();
-        const own = maker ? actives.find(function(c) { return c.id === maker; }) : null;
-        if (own) { coachId = own.id; coachName = own.name; }
       }
       // Mode solo (satu coach aktif): semua sesi otomatis milik coach itu.
       if (!coachId && allActive.length === 1 && actives.length === 1) { coachId = actives[0].id; coachName = actives[0].name; }
