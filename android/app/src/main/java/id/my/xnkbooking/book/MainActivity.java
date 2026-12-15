@@ -4,91 +4,72 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import android.webkit.CookieManager;
-import android.webkit.ValueCallback;
-import android.webkit.WebChromeClient;
-import android.webkit.WebResourceRequest;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
 
-// Thin shell around a web address (BuildConfig.HOME): app.xnkcoach.id (see app/build.gradle).
+import androidx.browser.customtabs.CustomTabColorSchemeParams;
+import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
+
+import com.google.androidbrowserhelper.trusted.TwaLauncher;
+import com.google.androidbrowserhelper.trusted.TwaProviderPicker;
+
+// Fase AL Wave 4 (T-3304): the app's front door. The launcher component keeps its old name, so icons on the home
+// screen stay after the update.
+//   - A browser that can run a Trusted Web Activity (Chrome, Samsung Internet, Edge, ...) → the site opens full
+//     screen in it, with that browser's real Web Push. Notifications come under this app's name (DelegationService
+//     in the manifest). app.xnkcoach.id/.well-known/assetlinks.json proves the site and this app belong together.
+//   - No such browser → WebActivity (the old WebView shell).
 public class MainActivity extends Activity {
-    private static final String HOME = BuildConfig.HOME;
-    private static final int PICK_FILE = 1;
+    private static final int INK = 0xFF0B0B0B;
 
-    private WebView web;
-    private ValueCallback<Uri[]> fileCallback;
+    private TwaLauncher launcher;
+    private boolean launched;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(0xFF0B0B0B);
-        web = new WebView(this);
-        setContentView(web);
-
-        WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setUserAgentString(s.getUserAgentString() + " XNKAndroid"); // the portal hides its on-screen back arrows
-        s.setSupportMultipleWindows(false); // target=_blank links come through shouldOverrideUrlLoading
-        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true); // the portal is a script.google.com iframe
-
-        web.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
-                Uri uri = req.getUrl();
-                if (isOurs(uri)) return false;
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, uri)); // wa.me, tel:, maps, etc.
-                } catch (Exception ignored) { }
-                return true;
-            }
-        });
-        web.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
-                if (fileCallback != null) fileCallback.onReceiveValue(null);
-                fileCallback = cb;
-                try {
-                    startActivityForResult(params.createIntent(), PICK_FILE);
-                } catch (Exception e) {
-                    fileCallback = null;
-                    return false;
-                }
-                return true;
-            }
-        });
-
-        if (state != null) web.restoreState(state);
-        else web.loadUrl(HOME);
-    }
-
-    private static boolean isOurs(Uri uri) {
-        String scheme = uri.getScheme(), host = uri.getHost();
-        if (host == null || !("https".equals(scheme) || "http".equals(scheme))) return false;
-        return host.equals("xnkcoach.id") || host.endsWith(".xnkcoach.id")
-            || host.endsWith("xnkbooking.my.id") || host.endsWith("xnk.my.id") || host.equals("xnk.web.id")
-            || host.endsWith("google.com") || host.endsWith("googleusercontent.com");
-    }
-
-    @Override
-    protected void onActivityResult(int req, int result, Intent data) {
-        if (req == PICK_FILE && fileCallback != null) {
-            fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
-            fileCallback = null;
+        String url = WebActivity.startUrl(getIntent());
+        TwaProviderPicker.Action pick = TwaProviderPicker.pickProvider(getPackageManager());
+        if (pick.launchMode != TwaProviderPicker.LaunchMode.TRUSTED_WEB_ACTIVITY) {
+            openWebView(url);
+            return;
+        }
+        try {
+            CustomTabColorSchemeParams ink = new CustomTabColorSchemeParams.Builder()
+                .setToolbarColor(INK).setNavigationBarColor(INK).build();
+            TrustedWebActivityIntentBuilder b = new TrustedWebActivityIntentBuilder(Uri.parse(url))
+                .setDefaultColorSchemeParams(ink);
+            launcher = new TwaLauncher(this);
+            launcher.launch(b, null, null, null);
+            launched = true;
+        } catch (Exception e) {
+            openWebView(url);
         }
     }
 
-    @Override
-    protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);
-        web.saveState(out);
+    private void openWebView(String url) {
+        Intent i = new Intent(this, WebActivity.class);
+        i.setData(Uri.parse(url));
+        startActivity(i);
+        finish();
     }
 
     @Override
-    public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (launcher == null || intent == null || intent.getData() == null) return;
+        try {
+            launcher.launch(new TrustedWebActivityIntentBuilder(Uri.parse(WebActivity.startUrl(intent))), null, null, null);
+        } catch (Exception ignored) { }
+    }
+
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        if (launched) finish();   // back from the browser closes the app instead of showing an empty screen
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (launcher != null) launcher.destroy();
     }
 }

@@ -923,7 +923,16 @@
     check(); window.addEventListener('resize', check);
   })();
   // App Android / iOS XNK: back sistem (tombol / geser samping) menggantikan panah kembali di layar.
-  document.documentElement.classList.toggle('app-shell', /XNKAndroid|XNKiOS/.test(navigator.userAgent));
+  // Fase AL Wave 4: di Trusted Web Activity user agent-nya Chrome biasa; tanda satu-satunya adalah referrer
+  // android-app:// di halaman pertama, jadi diingat untuk sesi ini.
+  (function () {
+    var twa = false;
+    try {
+      if (/^android-app:\/\//.test(document.referrer || '')) sessionStorage.setItem('xnk_twa', '1');
+      twa = sessionStorage.getItem('xnk_twa') === '1';
+    } catch (e) {}
+    document.documentElement.classList.toggle('app-shell', twa || /XNKAndroid|XNKiOS/.test(navigator.userAgent));
+  })();
   (function hostBridge() {
     if (window.top === window && !hostLocal()) return;
     window.addEventListener('message', function (e) {
@@ -14726,7 +14735,8 @@
     }
   }
   // ── Pasang aplikasi panel (Pengaturan → Akun): APK / MSI / DMG dari GitHub Release "app-latest" (workflow apps.yml),
-  // jadi tidak perlu Chrome. Hanya di xnk.my.id, bukan di hub atau di dalam aplikasi itu sendiri.
+  // Hanya untuk panel pemilik (xnk.my.id atau app.xnkcoach.id/xnk/), bukan di hub, bukan di dalam aplikasi itu sendiri
+  // (WebView XNKAndroid, Trusted Web Activity = html.app-shell, Pake) dan bukan saat sudah terpasang sebagai PWA.
   var APP_DL = 'https://github.com/xnkzzxd/' + ['X', 'NK'].join('') + '/releases/download/app-latest/' + ['X', 'NK'].join('') + '-Panel-';
   var pwaPrompt = null;
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pwaPrompt = e; });
@@ -14737,9 +14747,11 @@
   };
   window.pasangCardHtml = function () {
     var host = String(location.hostname || '');
-    if (!/(^|\.)xnk\.my\.id$/.test(host)) return '';
+    var own = /(^|\.)xnk\.my\.id$/.test(host) || (host === 'app.xnkcoach.id' && /^\/xnk\//.test(location.pathname));
+    if (!own) return '';
     var ua = navigator.userAgent || '';
-    if (/XNKAndroid|XNKiOS|Pake|Tauri/i.test(ua)) return '';
+    if (/XNKAndroid|XNKiOS|Pake|Tauri/i.test(ua) || document.documentElement.classList.contains('app-shell')) return '';
+    try { if (window.matchMedia('(display-mode: standalone)').matches) return ''; } catch (e) {}
     var os = /Android/i.test(ua) ? 'android' : /iPhone|iPad|iPod/i.test(ua) ? 'ios' : /Windows/i.test(ua) ? 'win' : /Mac/i.test(ua) ? 'mac' : '';
     var btn = function (file, label, main) {
       return '<a class="btn ' + (main ? 'btn-primary' : 'btn-outline') + ' btn-block" href="' + APP_DL + file + '" rel="noopener">' + icon('download') + ' ' + h(label) + '</a>';
@@ -14750,7 +14762,7 @@
     var ios = os === 'ios' ? '<p class="li-sub">iPhone/iPad: buka ' + h(host) + ' di Safari → Bagikan → <b>Tambah ke Layar Utama</b>.</p>' : '';
     var pwa = pwaPrompt ? '<button type="button" class="btn btn-outline btn-block" onclick="window.pasangPwa()">' + icon('smartphone') + ' Pasang dari browser ini</button>' : '';
     return '<div class="card-flat stack"><div><p class="li-title">Pasang aplikasi</p>' +
-      '<p class="li-sub">Panel ini sebagai aplikasi sendiri, tanpa Chrome. Android: izinkan "pasang dari sumber ini" bila ditanya.</p></div>' +
+      '<p class="li-sub">Panel sebagai aplikasi, dengan notifikasi. Android: izinkan "pasang dari sumber ini" bila ditanya.</p></div>' +
       ios + body + pwa + '</div>';
   };
 

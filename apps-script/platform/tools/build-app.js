@@ -149,7 +149,8 @@ function build(opts) {
     'function t(){if(++n>60){location.replace("/?pilih");return;}fetch(p,{cache:"no-store"}).then(function(r){if(r.ok)location.replace(p);else setTimeout(t,15000);},function(){setTimeout(t,15000);});}' +
     'setTimeout(t,15000);})();</script>\n';
   files['manifest.webmanifest'] = manifest('/', 'XNK Coach');
-  files['robots.txt'] = 'User-agent: *\nDisallow: /\n';   // the app is for logged-in people; xnkcoach.id is the public site
+  files['robots.txt'] = 'User-agent: *\nDisallow: /\n';
+  files['.well-known/assetlinks.json'] = assetLinks();   // the app is for logged-in people; xnkcoach.id is the public site
   for (const f of ROOT_FILES) files[f] = fs.readFileSync(path.join(ROOT, f));
   files['wrangler.jsonc'] = JSON.stringify({
     name: 'xnkcoach-app', compatibility_date: '2026-12-01',
@@ -163,6 +164,17 @@ function build(opts) {
   return { files, coaches };
 }
 
+// Fase AL Wave 4 (T-3304): the Android apps (app/android.json) may open this site as a Trusted Web Activity.
+function assetLinks(file) {
+  const a = JSON.parse(fs.readFileSync(file || path.join(HERE, 'app', 'android.json'), 'utf8'));
+  const fp = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/;
+  if (!a.sha256.length || a.sha256.some(x => !fp.test(x))) throw new Error('build-app: sidik jari Android salah.');
+  return JSON.stringify(a.packages.map(p => ({
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: { namespace: 'android_app', package_name: p, sha256_cert_fingerprints: a.sha256 },
+  })), null, 2) + '\n';
+}
+
 function write(outDir, files) {
   fs.rmSync(outDir, { recursive: true, force: true });
   for (const [n, t] of Object.entries(files)) {
@@ -172,7 +184,7 @@ function write(outDir, files) {
   }
 }
 
-module.exports = { build, write, readCoaches, isolate, RESERVED, ENGINE };
+module.exports = { build, write, readCoaches, isolate, assetLinks, RESERVED, ENGINE };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

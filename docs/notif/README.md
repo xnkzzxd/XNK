@@ -37,7 +37,16 @@ and the wa.me reminder lists only by email. The Android shell is a plain WebView
   Panel part 35: the top-bar bell opens "Pemberitahuan" (Kirim pengingat, Booking baru, alerts by day; rows open the
   same screen as the push), `#sheet-nbr` sends one client at a time ("Kirim ke <nama>"); the Dashboard is unchanged (owner, 14 Dec: lists live in
   the bell and push only). The client bell was already built in Phase X (`_notifCalc_`). `NOTIF_BELL=false` turns it off.
-- [ ] **T-3304** Wave 4: Android app = TWA with FCM fallback; desktop install card.
+- [~] **T-3304** Wave 4: Android app = TWA with FCM fallback; desktop install card.
+  - Built (4a): `android/` `MainActivity` (same launcher component, so home-screen icons stay) opens the site as a
+    Trusted Web Activity through `androidbrowserhelper` when the phone has a TWA browser (`TwaProviderPicker`), with
+    notification delegation (`DelegationService`, small icon `ic_notif`, Android 13 permission activity); otherwise
+    `WebActivity` (the old WebView). `apps-script/platform/app/android.json` (packages + release key SHA-256) →
+    `build-app.js` writes `app.xnkcoach.id/.well-known/assetlinks.json`; `apps.yml` fails when a release APK is signed
+    with a key not listed there; `xnkcoach.yml` warns when the file is not served. The page marks a TWA by the first
+    `android-app://` referrer (sessionStorage `xnk_twa` → `html.app-shell`). The "Pasang aplikasi" card also shows on
+    `app.xnkcoach.id/xnk/` and hides in the apps and in an installed PWA.
+  - Left (4b): FCM fallback for phones without a TWA browser (needs the owner's Firebase project).
 - [ ] **T-3305** Wave 5: bill / receipt push with Keuangan Wave 4 (this layer is shared), delivery stats in XNK HQ.
 
 ## Rules for new code
