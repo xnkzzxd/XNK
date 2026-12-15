@@ -87,6 +87,7 @@ const COACH_FNS = {
   // Catat coach (AD3).
   saveExerciseNote: ['m', 'x', 'x'],
   deleteWorkoutEntries: ['m', 'x', 'x'],
+  importHevyWorkouts: ['m', 'x', 'x'],
   getWorkoutExerciseHistory: ['m', 'x'],
   getWorkoutSummaryMessage: ['m', 'x'],
   // Perawatan.

@@ -58,4 +58,3 @@
   .fan > .fan-grid { grid-area: grid; grid-template-columns: minmax(0, 1fr); }
   .fan > :not(.fan-renew):not(.fan-grid) { grid-area: clients; }
 }
-</style>

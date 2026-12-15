@@ -1,0 +1,6 @@
+/* Impor dari Hevy (part 39) */
+.hvi-file { gap: 8px; }
+.hvi-err { margin-top: 12px; color: var(--danger); font-weight: 600; }
+.hvi-day.is-skip { opacity: 0.55; }
+.hvi-foot { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; padding-bottom: var(--sa-b, 0px); }
+</style>
