@@ -4155,6 +4155,22 @@ div.nb-row { cursor: default; }
   .fan-grid { grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
 }
 @media (max-width: 420px) { .fan-kv { grid-template-columns: minmax(0, 1fr); } .fan-kv > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } .fan-kv .v { margin-top: 0; } }
+/* PC: bagian Keuangan = satu bar tab di atas isi, bukan sidebar kedua (Zan 2026-12-15). HP tetap daftar. */
+.fin-tabs { display: none; }
+@media (min-width: 768px) {
+  .fin-mac .fin-layout { grid-template-columns: minmax(0, 1fr); }
+  .fin-mac .fin-side, .fin-mac #fin-pane-title { display: none; }
+  .fin-tabs { display: inline-grid; grid-auto-columns: auto; }
+  .fin-tabs button { display: inline-flex; align-items: center; gap: 6px; padding: 0 18px; }
+  .fin-tabs button.active { background: var(--on-ink); color: var(--ink); }
+  .fin-tabs button svg { width: 14px; height: 14px; }
+  .fin-tabs button.fin-locked { opacity: 0.6; }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+  .fin-mac .fin-pane-head { flex-wrap: wrap; row-gap: 8px; }
+  .fin-mac .fin-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .fin-mac .fin-tabs button { padding: 0 12px; }
+}
 </style>
 <style>html,body{height:100%;margin:0}.layer{position:fixed;inset:0}#share-toast{position:fixed;left:16px;right:16px;bottom:24px;background:#111;color:#fff;padding:12px;border-radius:10px;display:none;z-index:99;text-align:center}</style>
 </head><body>
