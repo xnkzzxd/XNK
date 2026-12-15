@@ -33,8 +33,12 @@ test('bawaan (off): hanya Telegram, tanpa email dan tanpa baris log tambahan', (
   assert.equal(env.mails.length, 0);
   assert.equal(logRows(env).length, 0, 'jalur lama tidak menulis baris per saluran');
   const env2 = mk('off', { noTelegram: true });
-  assert.equal(send(env2), false, 'tanpa Telegram dan email mati: gagal seperti dulu');
+  env2.props.NOTIF_BELL = 'false';
+  assert.equal(send(env2), false, 'tanpa Telegram, email, dan lonceng: gagal seperti dulu');
   assert.equal(env2.mails.length, 0);
+  const env3 = mk('off', { noTelegram: true });
+  assert.equal(send(env3), true, 'Fase AL: daftar tersimpan untuk "Kirim pengingat" di panel = selesai');
+  assert.equal(env3.sheet('NotifLog').rows.length, 2);
 });
 
 test('on: email dikirim bersama Telegram, satu email per jenis, subjek dan tombol wa.me', () => {
@@ -122,7 +126,8 @@ test('kuota email di bawah cadangan: email dilewati, Telegram tetap membawa ring
   assert.equal(tgCount(env), 1);
   const noTg = mk('auto', { noTelegram: true });
   noTg.mailQuota = 5;
-  assert.equal(send(noTg), false, 'tanpa Telegram: gagal, dicoba lagi tick berikutnya');
+  noTg.props.NOTIF_BELL = 'false';
+  assert.equal(send(noTg), false, 'tanpa Telegram dan lonceng: gagal, dicoba lagi tick berikutnya');
   assert.equal(noTg.mails.length, 0);
 });
 

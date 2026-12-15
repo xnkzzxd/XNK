@@ -84,7 +84,7 @@ self.addEventListener('fetch', function (e) {
 // dibaca juga di sini, jadi satu worker melayani keduanya.
 var NOTIF_ICON = '/icon-192.png', NOTIF_BADGE = '/badge-96.png';   // badge: lambang putih polos untuk bilah status Android
 // Beberapa pemberitahuan sejenis yang masih terbuka digabung jadi satu ringkasan ("3 booking baru").
-var NOTIF_GROUP = { booking: 'booking baru', batal: 'sesi dihapus', klien: 'klien baru', ulasan: 'ulasan baru', kesehatan: 'form kesehatan', cuti: 'permintaan cuti' };
+var NOTIF_GROUP = { booking: 'booking baru', batal: 'sesi dihapus', klien: 'klien baru', ulasan: 'ulasan baru', kesehatan: 'form kesehatan', cuti: 'permintaan cuti', pengingat: 'daftar pengingat' };
 function notifRead(e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }

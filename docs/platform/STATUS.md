@@ -1,5 +1,12 @@
 # Phase V status (newest first)
 
+## 2026-12-14 · xnkcoach.id SEO, GEO and share images
+
+- `apps-script/platform/tools/seo-xnkcoach.js` (run by build-xnkcoach.js, xnkcoach.id only; the hub build is unchanged): new share images (1200 × 630, black/white, Anton + Inter, one 50° cut) from `xnk-library/tools/build-og.js`. Front page and /daftar/ are committed in `platform/site/og/` (`build-og.js --static`); each coach page and city page gets its own image, drawn in xnkcoach.yml from `og-jobs.json` (Playwright; the front image stays as fallback).
+- Meta: large cards with size/type/alt everywhere, og tags on /daftar/, /privasi/, /syarat/; landing description names the offer; two FAQ rows ("Apa itu XNK Coach?", "Berapa harga XNK Coach?", prices from hub-harga.js).
+- Structured data: app (publisher, features, screenshots), organisation (logo, Instagram, contact), coach pages on xnkcoach.id instead of xnk.web.id, WebPage + breadcrumbs on sign-up and legal pages.
+- sitemap + /daftar/, /privasi/, /syarat/; robots.txt names AI answer engines with the same rules; llms.txt rewritten (facts, prices, FAQ, sign-up instead of WhatsApp).
+
 ## 2026-12-13 · Hapus coach for sign-up coaches; sign-up coaches in Masuk (T-3173)
 
 - XNK HQ → a sign-up coach's ⋯ menu has only **Hapus coach…** (same `pusatLeave`, branch `kind: 'hapus'`): tenants.blocked at once (engine answers "Akun coach ini sudah ditutup.", no ticks), off the xnkcoach.id / app.xnkcoach.id lists (engine dispatches `xnk-signup`), read-only, push off. **Aktifkan lagi** until day 30; on day 30 the daily check deletes the tenant's rows, Storage files (`files.purgeAll`), `tenants` / `signups` rows and the HQ rows. The nightly Drive copies stay (XNK Backup/<slug>/Malam).

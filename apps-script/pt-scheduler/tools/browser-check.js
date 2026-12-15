@@ -4629,6 +4629,38 @@ async function contrastReport(page) {
     await context.close();
   }
 
+  console.log('Lonceng coach · Kirim pengingat (Fase AL Wave 3)');
+  {
+    const env = richEnv();
+    const token = env.adminToken();
+    const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+    env.context.kirimNotifTelegram_('x', { type: 'batal', push: { title: 'Jadwal dihapus', body: 'Budi · Rab 16 Des 18:00' }, url: '/?buka=dashboard' });
+    env.callRaw('_notifLogSheet_').appendRow(['P-sesi-besok-x', new Date().toISOString(), '', 'pengingat', 'Sesi besok', 'Sesi besok · 2 klien', '/?buka=pengingat&id=P-sesi-besok-x',
+      JSON.stringify({ d: today, l: 'Besok', np: 0, i: [{ n: 'Ani', f: '07:00', u: 'https://wa.me/6281200000001?text=Halo' }, { n: 'Budi', f: '08:00', u: 'https://wa.me/6281200000002?text=Halo' }] }), '']);
+    const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token }, { touch: true, wait: 1400 });
+    await page.evaluate(() => window.navigate('dashboard'));
+    await page.waitForTimeout(900);
+    check(await page.locator('#nb-card').count() === 0, 'dashboard: unchanged (owner: lists live in the bell only)');
+    await page.click('#notification-btn');
+    await page.waitForTimeout(900);
+    const t = await page.locator('#nb-body').innerText();
+    check(/Kirim pengingat/i.test(t) && /Sesi besok/.test(t) && /Jadwal dihapus/.test(t), 'bell: reminder lists and recent alerts');
+    check(!(await page.evaluate(() => /wa\.me/.test(localStorage.getItem('xnk_admin_cache') || ''))), 'bell: no wa.me links in the device copy');
+    await page.click('#nb-body [data-rmd]');
+    await page.waitForTimeout(800);
+    await page.evaluate(() => { window.__opened = 0; window.open = function () { window.__opened++; return null; }; });
+    await page.click('#nbr-foot .btn-primary');
+    await page.waitForTimeout(1200);
+    check((await page.evaluate(() => window.__opened)) === 1, 'Kirim ke: opens WhatsApp once');
+    const row = env.sheet('NotifLog').rows.find(r => r[0] === 'P-sesi-besok-x');
+    check(String(row[8]) === '0', 'Kirim ke: the client is marked sent on the server (' + row[8] + ')');
+    check(/Kirim ke Budi/.test(await page.locator('#nbr-foot').innerText()), 'Kirim ke: the button moves to the next client');
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check(wide <= 0, 'bell: no sideways scroll');
+    noErrors(errors);
+    await context.close();
+  }
+
   // ── Pembungkus xnk.my.id: jembatan host (zona aman, keyboard, warna tema) ──
   console.log('Pembungkus xnk.my.id · host bridge');
   await (async () => {

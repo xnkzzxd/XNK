@@ -187,6 +187,7 @@ test('selamat-milestone: nothing is marked when Telegram fails or when it is onl
   const env = seededEnv();
   schedules(env, recentSessions('PT-A', '2026-09-28', 10, 'A'));
   delete env.props.TELEGRAM_BOT_TOKEN;                              // Telegram not ready: the send is skipped
+  env.props.NOTIF_BELL = 'false';                                   // Fase AL: and no panel list either
   assert.equal(env.callRaw('sendMilestoneDigest_', ctxAt(env, '2026-10-01T11:00:00Z')), false);
   assert.equal(env.memberRow('PT-A')[17], undefined);
   env.props.TELEGRAM_BOT_TOKEN = '1:x';

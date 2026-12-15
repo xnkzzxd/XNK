@@ -292,7 +292,8 @@
   function list(v) { return (Array.isArray(v) ? v : String(v == null ? '' : v).split(/[,\n]/)).map(function (x) { return String(x).trim(); }).filter(Boolean); }
   function rpNum(n) { return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID'); }
   function rp(n) { return Math.round(Number(n) || 0) > 0 ? rpNum(n) : 'Hubungi coach'; }
-  function okPhoto(u) { return /^https:\/\/(drive\.google\.com|[a-z0-9-]+\.googleusercontent\.com)\/[^\s"'<>]*$/.test(String(u || '')); }
+  // Moved coaches (new engine) keep their photo in its public storage; the page CSP already allows that host.
+  function okPhoto(u) { return /^https:\/\/(drive\.google\.com|[a-z0-9-]+\.googleusercontent\.com|[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public)\/[^\s"'<>]*$/.test(String(u || '')); }
   function svg(id) { return '<svg class="i" aria-hidden="true"><use href="#i-' + id + '"/></svg>'; }
   function call(fn, args) {
     return fetch(CFG.exec, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ fn: fn, args: args || [] }), credentials: 'omit', redirect: 'follow' })

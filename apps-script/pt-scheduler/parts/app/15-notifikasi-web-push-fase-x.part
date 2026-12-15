@@ -19,6 +19,7 @@
     kesehatan: ['Form kesehatan', 'Klien mengisi form kesehatan'],
     data: ['Permintaan data', 'Hapus akun dan perbaikan data'],
     keamanan: ['Keamanan', 'Login dikunci karena salah PIN'],
+    pengingat: ['Kirim pengingat', 'Daftar WhatsApp klien siap dikirim'],   // Wave 3
     aktivitas: ['Aktivitas lain', 'Sesi selesai, profil, program, rekor']
   };
   const px = { key: '', ep: '', sub: null, ready: false, initing: false, st: null, open: false, busy: false };
@@ -182,6 +183,7 @@
       buka.want = null;
       try {
         if (w.what === 'sesi' && w.id && window.schedById && window.schedById(w.id)) { window.navigate('calendar'); window.openScheduleDetail(w.id); }
+        else if (w.what === 'pengingat' && window.nbOpenRmd) window.nbOpenRmd(w.id);
         else if (w.what === 'keuangan' && window.finGo) window.finGo();
         else if (w.what === 'klien' && w.id && window.members.some(function (m) { return String(m.id) === w.id; })) { window.navigate('clients'); window.openProfile(w.id); }
         else window.navigate('dashboard');
@@ -198,6 +200,7 @@
     buka.want = { what: what, id: String(q.get('id') || '') }; buka.tries = 0;
     clearTimeout(buka.timer); bukaTry();
   }
+  window.notifBuka = bukaFrom;   // lonceng (part 35): baris pemberitahuan membuka layar yang sama dengan push
   window.notifBukaFromUrl = function () {
     if (!/[?&]buka=/.test(location.search)) return;
     const url = location.href;

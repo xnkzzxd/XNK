@@ -4077,6 +4077,33 @@ button.quote-card > .li-sub { margin: 0; }
 .fin-cek-img a { display: block; width: 100%; }
 .fin-cek-img img { display: block; width: 100%; max-height: 52vh; object-fit: contain; }
 @media (hover: hover) { .fin-cek-note:hover { background: color-mix(in srgb, var(--fg) 4%, transparent); } }
+
+/* Fase AL Wave 3: lonceng coach (#nb-body) + daftar Kirim pengingat (#sheet-nbr). Baris berkelompok seperti Pengaturan. */
+.nb-head { margin: 16px 4px 6px; font-size: var(--fs-2xs); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-muted); }
+.nb-body > .nb-head:first-child, .nb-body > .skel:first-child { margin-top: 2px; }
+.nb-group { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; }
+.nb-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 14px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.nb-group > .nb-row:first-child { border-top: 0; }
+div.nb-row { cursor: default; }
+.nb-row > svg { flex-shrink: 0; width: 18px; height: 18px; color: var(--fg-muted); }
+.nb-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.nb-txt .li-title { font-weight: 500; font-size: var(--fs-lg); }
+.nb-txt .li-sub { font-size: var(--fs-md); color: var(--fg-muted); overflow-wrap: anywhere; }
+.nb-row.fresh .nb-txt .li-title { font-weight: 700; }
+.nb-ic { flex-shrink: 0; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--ink); color: var(--on-ink); }
+.nb-ic svg { width: 17px; height: 17px; }
+.nb-ic.ok { background: var(--surface-2); color: var(--fg); border: 1px solid var(--border); }
+.nb-time { flex-shrink: 0; align-self: flex-start; margin-top: 3px; font-size: var(--fs-sm); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.nb-dot { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--fg); }
+.nb-err { padding: 12px 4px; }
+.nbr-meta { display: flex; align-items: baseline; gap: 8px; margin: 2px 4px 12px; }
+.nbr-meta b { font-size: var(--fs-2xl, 1.5rem); font-weight: 800; }
+.nbr-row .btn { flex-shrink: 0; min-height: 40px; }
+.nbr-row.sent .nb-txt .li-title { color: var(--fg-muted); }
+.nbr-undo { color: var(--fg-muted); }
+.nbr-note { margin: 10px 4px 0; }
+@media (hover: hover) { button.nb-row:hover { background: color-mix(in srgb, var(--fg) 4%, transparent); } }
+@media (pointer: coarse) { .nbr-row .btn { min-height: 44px; } }
 /* Keuangan Gelombang 4: lembar invoice / kuitansi (#sheet-fd). Pratinjau = gambar halaman A4 yang digambar di perangkat. */
 #fd-body { display: grid; gap: 14px; align-content: start; }
 .fd-seg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }

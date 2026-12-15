@@ -2965,6 +2965,7 @@
       if (b && 'plan' in b && window.setAdminPlan) window.setAdminPlan(b.plan);   // Fase AF
       if (b && Array.isArray(b.holds) && !window.wqStale(snap)) window.holds = b.holds;   // Fase AD1
       if (b && 'dataRequests' in b && !window.wqStale(snap)) window.dataReqs = b.dataRequests;   // T-3187 (tidak disimpan di salinan admin)
+      if (b && 'bell' in b && window.nbSetInfo) window.nbSetInfo(b.bell);   // Fase AL Wave 3: angka lonceng
       if (b) window.lockOn = b.lockOn === true;   // Fase AH: saklar utama (tanpa field = Library lama = mati)
       ui.dataReady = true;
       window.hideGlobalLoader();
@@ -3301,28 +3302,19 @@
   function unreadList() { return window.schedules.filter(s => status(s) === 'unread').sort(byStart); }
   function updateBadges() {
     if (ui.mode !== 'admin') return;
-    const n = unreadList().length;
-    [['unread-badge', true], ['nav-unread-badge', true], ['tab-unread-dot', false]].forEach(function (b) {
+    const n = unreadList().length, extra = window.nbCount ? window.nbCount() : 0;   // Fase AL Wave 3: lonceng = booking + pemberitahuan + pengingat
+    [['unread-badge', true, n + extra], ['nav-unread-badge', true, n], ['tab-unread-dot', false, n]].forEach(function (b) {
       const el = $(b[0]);
       if (!el) return;
-      el.classList.toggle('hide', n === 0);
-      if (b[1]) el.textContent = n > 9 ? '9+' : String(n);
+      el.classList.toggle('hide', b[2] === 0);
+      if (b[1]) el.textContent = b[2] > 9 ? '9+' : String(b[2]);
     });
   }
   window.checkUnreadBookings = updateBadges;
 
-  window.openNotificationModal = function () {
-    const list = unreadList();
-    setHTML('notification-list', list.length ? list.map(function (s) {
-      const d = new Date(s.start);
-      return '<button type="button" class="list-item interactive" onclick="window.closeModal();window.openScheduleDetail(\'' + h(s.id) + '\')">' +
-        avatar('', s.title, 'sm') +
-        '<span class="grow"><span class="li-title truncate" style="display:block">' + h(s.title) + '</span><span class="li-sub">' + h(fmtShort(d)) + ' · ' + fmtTime(d) + '</span></span>' +
-        '<span class="pill solid"><span class="dot" style="background:currentColor;width:6px;height:6px"></span>Baru</span></button>';
-    }).join('') : emptyState('inbox', 'Tidak ada booking baru', 'Booking dari klien akan muncul di sini.'));
-    $('notification-action').classList.toggle('hide', list.length === 0);
-    openSheet('modal-notifications');
-  };
+  window.unreadBookings = unreadList;
+  // Fase AL Wave 3: lonceng = Kirim pengingat + Booking baru + pemberitahuan 30 hari (part 35, nbOpen).
+  window.openNotificationModal = function () { window.nbOpen(); };
 
   window.markNotificationsRead = function (ids) {
     ids = ids || unreadList().map(s => s.id);
@@ -13502,6 +13494,7 @@
     kesehatan: ['Form kesehatan', 'Klien mengisi form kesehatan'],
     data: ['Permintaan data', 'Hapus akun dan perbaikan data'],
     keamanan: ['Keamanan', 'Login dikunci karena salah PIN'],
+    pengingat: ['Kirim pengingat', 'Daftar WhatsApp klien siap dikirim'],   // Wave 3
     aktivitas: ['Aktivitas lain', 'Sesi selesai, profil, program, rekor']
   };
   const px = { key: '', ep: '', sub: null, ready: false, initing: false, st: null, open: false, busy: false };
@@ -13665,6 +13658,7 @@
       buka.want = null;
       try {
         if (w.what === 'sesi' && w.id && window.schedById && window.schedById(w.id)) { window.navigate('calendar'); window.openScheduleDetail(w.id); }
+        else if (w.what === 'pengingat' && window.nbOpenRmd) window.nbOpenRmd(w.id);
         else if (w.what === 'keuangan' && window.finGo) window.finGo();
         else if (w.what === 'klien' && w.id && window.members.some(function (m) { return String(m.id) === w.id; })) { window.navigate('clients'); window.openProfile(w.id); }
         else window.navigate('dashboard');
@@ -13681,6 +13675,7 @@
     buka.want = { what: what, id: String(q.get('id') || '') }; buka.tries = 0;
     clearTimeout(buka.timer); bukaTry();
   }
+  window.notifBuka = bukaFrom;   // lonceng (part 35): baris pemberitahuan membuka layar yang sama dengan push
   window.notifBukaFromUrl = function () {
     if (!/[?&]buka=/.test(location.search)) return;
     const url = location.href;
@@ -19534,6 +19529,187 @@
         finReloadSoon();
       } });
   };
+  // ── Fase AL Wave 3 (T-3303): lonceng coach + "Kirim pengingat" (D101) ───────────────────────────────────────────
+  // Server: src/Notif.gs (getNotifCenter / markNotifCenterSeen / markReminderSent; sheet NotifLog, 30 hari).
+  // Lonceng di bilah atas (#modal-notifications, isi #nb-body): Kirim pengingat (pemilik, hari ini dan kemarin) →
+  // Booking baru (dari jadwal di memori) → Terbaru (pemberitahuan coach, dikelompokkan per hari). Satu daftar pengingat
+  // dibuka di #sheet-nbr (prefix nbr-): satu tombol utama "Kirim ke <nama>" membuka WhatsApp klien berikutnya dan
+  // menandainya terkirim. Isi lonceng hanya di memori (tautan wa.me memuat nomor klien): tidak pernah di localStorage.
+  const NB_ICON = { sesi: 'calendar-clock', booking: 'calendar-plus', batal: 'calendar-x', klien: 'user-plus', perpanjangan: 'repeat',
+    cuti: 'pause', ulasan: 'star', kesehatan: 'heart-pulse', data: 'file-lock', keamanan: 'shield-alert', aktivitas: 'activity', pengingat: 'send' };
+  const nb = { info: null, data: null, at: 0, loading: null, rmdId: '' };
+
+  window.nbSetInfo = function (info) {
+    nb.info = info && typeof info === 'object' ? { unread: Number(info.unread) || 0, todo: Number(info.todo) || 0 } : null;
+    if (window.checkUnreadBookings) window.checkUnreadBookings();
+  };
+  // Angka tambahan di lonceng: pemberitahuan baru + pengingat yang belum dikirim hari ini.
+  window.nbCount = function () { const i = nb.info; return i ? i.unread + (window.isCoachRole && window.isCoachRole() ? 0 : i.todo) : 0; };
+
+  function nbInfoFromData() {
+    const d = nb.data;
+    if (!d) return;
+    nb.info = { unread: d.items.filter(function (x) { return x.fresh; }).length, todo: nbTodo() };
+    if (window.checkUnreadBookings) window.checkUnreadBookings();
+  }
+  function nbToday() { return new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); }
+  function nbTodo() {
+    const d = nb.data, t = nbToday();
+    return d ? d.pengingat.filter(function (p) { return p.date === t; }).reduce(function (s, p) { return s + p.items.filter(function (x) { return !x.sent; }).length; }, 0) : 0;
+  }
+
+  window.nbLoad = function (force) {
+    if (!force && nb.data && Date.now() - nb.at < 60e3) return Promise.resolve(nb.data);
+    if (nb.loading) return nb.loading;
+    nb.loading = adminCall('getNotifCenter').then(function (d) {
+      nb.loading = null;
+      nb.data = { items: (d && d.items) || [], pengingat: (d && d.pengingat) || [], off: !!(d && d.off) };
+      nb.at = Date.now();
+      nbInfoFromData();
+      return nb.data;
+    }, function (e) { nb.loading = null; throw e; });
+    return nb.loading;
+  };
+
+  function nbAgo(iso) {
+    const t = Date.parse(iso);
+    if (!isFinite(t)) return '';
+    const m = Math.round((Date.now() - t) / 60e3);
+    if (m < 1) return 'Baru saja';
+    if (m < 60) return m + ' mnt';
+    return fmtTime(new Date(t));   // hari sudah ada di judul kelompok
+  }
+  function nbDayLabel(iso) {
+    const d = new Date(Date.parse(iso)), now = new Date();
+    if (sameDay(d, now)) return 'Hari ini';
+    if (sameDay(d, new Date(now.getTime() - 864e5))) return 'Kemarin';
+    return fmtDate(d, { weekday: 'long', day: 'numeric', month: 'short' });
+  }
+  function nbTile(name) { return '<span class="nb-ic">' + icon(name) + '</span>'; }
+
+  function nbRmdRow(p) {
+    const left = p.items.filter(function (x) { return !x.sent; }).length, total = p.items.length;
+    const old = p.date !== nbToday();
+    const sub = (left ? left + ' belum dikirim' : 'Semua terkirim') + ' · ' + total + ' klien' + (old ? ' · kemarin' : '');
+    return '<button type="button" class="nb-row" data-rmd="' + h(p.id) + '" onclick="window.nbOpenRmd(this.dataset.rmd)">' + nbTile('send') +
+      '<span class="grow nb-txt"><span class="li-title truncate">' + h(p.title) + '</span><span class="li-sub">' + h(sub) + '</span></span>' +
+      (left && !old ? '<span class="nb-dot" aria-label="Belum dikirim"></span>' : '') + icon('chevron-right') + '</button>';
+  }
+
+  function nbDraw() {
+    const body = $('nb-body');
+    if (!body) return;
+    const d = nb.data, coach = window.isCoachRole && window.isCoachRole();
+    const books = window.unreadBookings ? window.unreadBookings() : [];
+    let html = '';
+    const rmd = d && !coach ? d.pengingat : [];
+    if (rmd.length) html += '<p class="nb-head">Kirim pengingat</p><div class="nb-group">' + rmd.map(nbRmdRow).join('') + '</div>';
+    if (books.length) {
+      html += '<p class="nb-head">Booking baru</p><div class="nb-group" id="notification-list">' + books.map(function (s) {
+        const dt = new Date(s.start);
+        return '<button type="button" class="nb-row" onclick="window.closeModal();window.openScheduleDetail(\'' + h(s.id) + '\')">' + avatar('', s.title, 'sm') +
+          '<span class="grow nb-txt"><span class="li-title truncate">' + h(s.title) + '</span><span class="li-sub">' + h(fmtShort(dt)) + ' · ' + fmtTime(dt) + '</span></span>' +
+          '<span class="nb-dot" aria-label="Baru"></span>' + icon('chevron-right') + '</button>';
+      }).join('') + '</div>';
+    }
+    if (!d) html += nb.loading ? '<p class="nb-head">Terbaru</p>' + skel(3) : '';
+    else if (d.items.length) {
+      let day = '';
+      d.items.forEach(function (x) {
+        const lab = nbDayLabel(x.at);
+        if (lab !== day) { html += (day ? '</div>' : '') + '<p class="nb-head">' + h(lab) + '</p><div class="nb-group">'; day = lab; }
+        html += '<button type="button" class="nb-row' + (x.fresh ? ' fresh' : '') + '" data-url="' + h(x.url || '') + '" onclick="window.nbGo(this.dataset.url)">' + nbTile(NB_ICON[x.g] || 'bell') +
+          '<span class="grow nb-txt"><span class="li-title">' + h(x.title) + '</span>' + (x.body ? '<span class="li-sub">' + h(x.body) + '</span>' : '') + '</span>' +
+          '<span class="nb-time">' + h(nbAgo(x.at)) + '</span>' + (x.fresh ? '<span class="nb-dot" aria-label="Baru"></span>' : '') + '</button>';
+      });
+      html += '</div>';
+    }
+    if (!html) html = emptyState('bell', 'Belum ada pemberitahuan', 'Booking, pembatalan, dan klien baru muncul di sini.');
+    setHTML(body, html);
+    const act = $('notification-action');
+    if (act) act.classList.toggle('hide', books.length === 0);
+  }
+
+  window.nbOpen = function () {
+    nbDraw();
+    openSheet('modal-notifications');
+    window.nbLoad(true).then(function () {
+      nbDraw();
+      // Dilihat: angka "baru" hilang setelah lonceng dibuka (titik di baris tetap sampai berikutnya dibuka).
+      const newest = nb.data.items[0];
+      if (newest && newest.fresh) {
+        nb.info.unread = 0;
+        if (window.checkUnreadBookings) window.checkUnreadBookings();
+        adminCall('markNotifCenterSeen', newest.at).catch(function () {});   // tanda dilihat saja: gagal = angka kembali di muat berikutnya
+      }
+    }, function (err) {
+      const body = $('nb-body');
+      if (body && !nb.data) setHTML(body, '<p class="li-sub nb-err">' + h(waitErr(err)) + '</p>');
+    });
+  };
+
+  window.nbGo = function (url) {
+    window.closeModal();
+    if (url && window.notifBuka) setTimeout(function () { window.notifBuka(url); }, 280);
+  };
+
+  // ── Satu daftar pengingat ──
+  function nbRmd(id) { return nb.data && nb.data.pengingat.find(function (p) { return p.id === id; }); }
+  function nbWaOk(u) { return /^https:\/\/wa\.me\/\d+/.test(String(u || '')); }
+  function nbrDraw() {
+    const p = nbRmd(nb.rmdId), body = $('nbr-body'), foot = $('nbr-foot');
+    if (!body || !foot) return;
+    if (!p) { setHTML(body, nb.loading ? skel(4) : '<p class="li-sub">Daftar ini sudah tidak ada.</p>'); setHTML(foot, ''); return; }
+    $('nbr-title').textContent = p.title;
+    const done = p.items.filter(function (x) { return x.sent; }).length;
+    let html = '<div class="nbr-meta"><b class="num">' + done + ' / ' + p.items.length + '</b><span class="li-sub">terkirim · ' + h(p.label) + '</span></div>' +
+      '<div class="nb-group">' + p.items.map(function (x, k) {
+        return '<div class="nb-row nbr-row' + (x.sent ? ' sent' : '') + '">' + (x.sent ? '<span class="nb-ic ok">' + icon('check') + '</span>' : avatar('', x.n, 'sm')) +
+          '<span class="grow nb-txt"><span class="li-title truncate">' + h(x.n) + '</span><span class="li-sub">' + h(x.sent ? 'Terkirim' : (x.f || 'Belum dikirim')) + '</span></span>' +
+          (x.sent
+            ? '<button type="button" class="btn btn-ghost btn-sm nbr-undo" onclick="window.nbrMark(' + k + ', false)">Batal</button>'
+            : '<button type="button" class="btn btn-secondary btn-sm" onclick="window.nbrSend(' + k + ')" aria-label="Kirim ke ' + h(x.n) + '">' + icon('message-circle') + 'Kirim</button>') +
+          '</div>';
+      }).join('') + '</div>';
+    if (p.np) html += '<p class="li-sub nbr-note">' + p.np + ' klien tanpa nomor WA.</p>';
+    if (p.more) html += '<p class="li-sub nbr-note">' + p.more + ' klien lagi tidak muat di daftar ini.</p>';
+    setHTML(body, html);
+    const next = p.items.findIndex(function (x) { return !x.sent; });
+    setHTML(foot, next === -1
+      ? '<button type="button" class="btn btn-secondary btn-lg btn-block" onclick="window.closeModal()">Selesai</button>'
+      : '<button type="button" class="btn btn-primary btn-lg btn-block" onclick="window.nbrSend(' + next + ')">' + icon('message-circle') + 'Kirim ke ' + h(String(p.items[next].n).split(' · ')[0]) + '</button>');
+  }
+
+  window.nbOpenRmd = function (id) {
+    nb.rmdId = String(id || '');
+    if (!nb.rmdId && nb.data) { const t = nb.data.pengingat.find(function (p) { return p.items.some(function (x) { return !x.sent; }); }); nb.rmdId = t ? t.id : ''; }
+    nbrDraw();
+    openSheet('sheet-nbr');
+    window.nbLoad().then(function () {
+      if (!nb.rmdId) { const t = nb.data.pengingat.find(function (p) { return p.items.some(function (x) { return !x.sent; }); }); nb.rmdId = t ? t.id : ''; }
+      nbrDraw();
+    }, function (err) { const b = $('nbr-body'); if (b && !nbRmd(nb.rmdId)) setHTML(b, '<p class="li-sub">' + h(waitErr(err)) + '</p>'); });
+  };
+
+  window.nbrMark = function (k, on) {
+    const p = nbRmd(nb.rmdId), x = p && p.items[k];
+    if (!x) return;
+    const id = p.id, prev = x.sent;
+    x.sent = on !== false;
+    nbrDraw(); nbInfoFromData(); nbDashPaint();
+    optimistic({ q: { mode: 'admin', fn: 'markReminderSent', args: [id, k, on !== false] }, label: 'Tandai pengingat',
+      undo: function () { const q = nbRmd(id); if (q && q.items[k]) q.items[k].sent = prev; nbrDraw(); nbInfoFromData(); nbDashPaint(); } });
+  };
+  window.nbrSend = function (k) {
+    const p = nbRmd(nb.rmdId), x = p && p.items[k];
+    if (!x) return;
+    if (!nbWaOk(x.u)) { window.showToast('Nomor WA klien belum benar.'); return; }
+    window.open(x.u, '_blank');
+    if (!x.sent) window.nbrMark(k, true);
+  };
+
+  // Dashboard tidak diubah (pemilik, 14 Des 2026: "jangan di taruh di dashboard"): daftar hanya di lonceng + push.
+  function nbDashPaint() {}
   // ── Keuangan Gelombang 4: invoice dan kuitansi ───────────────────────────────────────────────────────────────────
   // Digambar di perangkat (kanvas A4 150 dpi, mesin yang sama dengan laporan PDF part 24: rpRound, rpLogoUrl, rpImg,
   // pdfFromJpegs). Server hanya memberi nomor (Tagihan kolom No Invoice, INV-2026-0001; kuitansi = KW- dengan nomor sama) dan

@@ -60,7 +60,7 @@ var HAPUS_PLAN = [
 ];
 // Sheet yang memang tidak berisi data milik satu klien (atau dibersihkan sendiri), supaya tes tahu semuanya sudah ditimbang.
 var HAPUS_SKIP = ['MemberData', 'Coaches', 'CoachAvailability', 'CoachTimeOff', 'Content', 'ExerciseAlias', 'GymExercises',
-  'KategoriKeuangan', 'MealTips', 'PesanVariasi', 'PriceList', 'TaskTemplates', 'Pengeluaran', 'PengeluaranRutin', 'ReminderLog', 'Idem', 'Logs', 'PushOutbox'];
+  'KategoriKeuangan', 'MealTips', 'PesanVariasi', 'PriceList', 'TaskTemplates', 'Pengeluaran', 'PengeluaranRutin', 'ReminderLog', 'Idem', 'Logs', 'PushOutbox', 'NotifLog'];
 
 function _dataReqSheet_() { return getOrCreateSheet_('DataRequests', DATAREQ_HEADERS); }
 
