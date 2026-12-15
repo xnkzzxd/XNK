@@ -36,7 +36,7 @@ function _apiTable_() {
     hubPayProof: hubPayProof,
     hubPayDecide: hubPayDecide,
     getCoachReviews: getCoachReviews,
-    // admin: admin token (188)
+    // admin: admin token (189)
     checkAdminSession: checkAdminSession,
     changeAdminPin: changeAdminPin,
     getAdminBootstrap: getAdminBootstrap,
@@ -167,6 +167,7 @@ function _apiTable_() {
     closeDataRequest: closeDataRequest,
     saveExerciseNote: saveExerciseNote,
     deleteWorkoutEntries: deleteWorkoutEntries,
+    importHevyWorkouts: importHevyWorkouts,
     getWorkoutExerciseHistory: getWorkoutExerciseHistory,
     logClientFood: logClientFood,
     deleteClientFood: deleteClientFood,
@@ -391,6 +392,7 @@ function _apiWrites_() {
     decideHoldRequest: 1,
     saveExerciseNote: 1,
     deleteWorkoutEntries: 1,
+    importHevyWorkouts: 1,
     logClientFood: 1,
     deleteClientFood: 1,
     saveFoodFeedback: 1,
