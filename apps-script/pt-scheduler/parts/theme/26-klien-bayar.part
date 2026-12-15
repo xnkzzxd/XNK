@@ -15,6 +15,11 @@
 .kp-row:last-child { border-bottom: 0; }
 .kp-row-t { flex: 1; min-width: 0; }
 .kp-row-v { flex: none; font-variant-numeric: tabular-nums; }
+.kp-all { width: 100%; background: none; border: 0; border-top: 1px solid color-mix(in srgb, var(--fg) 8%, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 52px; }
+.kp-all-n { color: var(--fg-muted); }
+.kp-all svg { width: 18px; height: 18px; color: var(--fg-muted); flex: none; }
+#kh-body .kh-year { margin: 16px 0 6px; }
+#kh-body .kh-year:first-child { margin-top: 4px; }
 .kp-row .btn { flex: none; min-height: 40px; }
 .kp-bad { color: var(--danger); }
 /* Panel: Perlu dicek di bawah kartu gelap, dan baris di panel tagihan. */

@@ -4574,6 +4574,11 @@ button.quote-card > .li-sub { margin: 0; }
 .kp-row:last-child { border-bottom: 0; }
 .kp-row-t { flex: 1; min-width: 0; }
 .kp-row-v { flex: none; font-variant-numeric: tabular-nums; }
+.kp-all { width: 100%; background: none; border: 0; border-top: 1px solid color-mix(in srgb, var(--fg) 8%, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 52px; }
+.kp-all-n { color: var(--fg-muted); }
+.kp-all svg { width: 18px; height: 18px; color: var(--fg-muted); flex: none; }
+#kh-body .kh-year { margin: 16px 0 6px; }
+#kh-body .kh-year:first-child { margin-top: 4px; }
 .kp-row .btn { flex: none; min-height: 40px; }
 .kp-bad { color: var(--danger); }
 /* Panel: Perlu dicek di bawah kartu gelap, dan baris di panel tagihan. */
@@ -4940,6 +4945,11 @@ div.nb-row { cursor: default; }
       <div class="sheet-head"><h2 class="sheet-title" id="kp-title">Bayar</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
       <div class="sheet-body" id="kp-body" style="padding-top:16px"></div>
       <div class="sheet-foot" id="kp-foot"></div>
+    </div>
+    <div class="sheet hide" id="sheet-kh" role="dialog" aria-modal="true" aria-labelledby="kh-title">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="kh-title">Semua tagihan</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <div class="sheet-body" id="kh-body" style="padding-top:12px"></div>
     </div>
     <div class="sheet hide" id="sheet-fd" role="dialog" aria-modal="true" aria-labelledby="fd-title">
       <div class="sheet-handle"></div>
@@ -19943,7 +19953,7 @@ div.nb-row { cursor: default; }
       html += '<div class="notice" id="pack-done">' + icon('check-circle-2') + '<div class="grow"><p class="li-title">Paket sudah diperpanjang</p><p class="li-sub">' + h(r.packageName || '') + '</p></div></div>';
     html += '</div><div class="px-col">';
     const bills = Array.isArray(window.myBills) ? window.myBills : [];
-    if (bills.length) html += '<div class="px-sec"><p class="px-eyebrow">Tagihan</p></div><div class="card kp-list" id="pack-bills">' + window.kpBillRows(bills.slice(0, 6)) + '</div>';
+    if (bills.length) html += '<div class="px-sec"><p class="px-eyebrow">Tagihan</p></div>' + window.kpPackHtml(bills);
     html += '<div class="px-tiles"><button type="button" class="px-tile" onclick="window.navigate(\'calendar\')">' + icon('calendar-days') + '<b>Jadwal</b><span>Sesi mendatang dan selesai</span></button>' +
       '<button type="button" class="px-tile" onclick="window.navigate(\'public-coaches\')">' + icon('dumbbell') + '<b>Coach</b><span>Profil, jam, chat</span></button></div></div>';
     html += packDeskHtml(me);
@@ -25305,6 +25315,32 @@ div.nb-row { cursor: default; }
         '<b class="num kp-row-v">' + h(kpRp(b.remaining)) + '</b>' + (window.fdRowBtn ? window.fdRowBtn(b) : '') +
         (st.act ? '<button type="button" class="btn btn-secondary btn-sm" data-bill="' + h(b.id) + '" onclick="window.kpOpen(this.getAttribute(\'data-bill\'))">' + h(st.act) + '</button>' : '') + '</div>';
     }).join('');
+  };
+  // Paket saya (pemilik 15 Des: daftar jangan memanjang tiap beli paket): hanya tagihan terbuka (maks 3), atau tagihan
+  // terbaru bila semua lunas; sisanya lewat satu baris "Semua tagihan" ke #sheet-kh (prefix kh-), dikelompokkan per tahun.
+  const KP_PACK_MAX = 3;
+  window.kpPackHtml = function (bills) {
+    if (!bills.length) return '';
+    const open = kpOpenBills(), show = open.length ? open.slice(0, KP_PACK_MAX) : bills.slice(0, 1);
+    const more = bills.length > show.length;
+    return '<div class="card kp-list" id="pack-bills">' + window.kpBillRows(show) +
+      (more ? '<button type="button" class="kp-row kp-all" id="pack-bills-all" onclick="window.kpAllOpen()"><span class="kp-row-t li-title">Semua tagihan</span>' +
+        '<span class="num kp-all-n">' + bills.length + '</span>' + icon('chevron-right') + '</button>' : '') + '</div>';
+  };
+  window.kpAllOpen = function () {
+    const body = $('kh-body'), bills = Array.isArray(window.myBills) ? window.myBills : [];
+    if (!body) return;
+    const groups = {}, years = [];
+    bills.forEach(function (b) {
+      const y = String(b.tanggal || '').slice(0, 4) || '-';
+      if (!groups[y]) { groups[y] = []; years.push(y); }
+      groups[y].push(b);
+    });
+    setHTML(body, years.map(function (y) {
+      return '<p class="group-label kh-year">' + h(y) + '</p><div class="card kp-list">' + window.kpBillRows(groups[y]) + '</div>';
+    }).join(''));
+    openSheet('sheet-kh');
+    paintIcons();
   };
   // Dari daftar tugas / pemberitahuan "Tagihan belum lunas": langsung ke lembar bayar bila bisa.
   window.kpGo = function () {
