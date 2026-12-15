@@ -11,12 +11,18 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.graphics.Bitmap;
 
 // WebView fallback (Fase AL Wave 4): used only when the phone has no browser that can run a Trusted Web Activity
 // (MainActivity decides). Thin shell around BuildConfig.HOME or the link that opened the app.
 public class WebActivity extends Activity {
     private static final String HOME = BuildConfig.HOME;
     private static final int PICK_FILE = 1;
+    static final int ASK_NOTIF = 2;
+    /** True while the top page is on xnkcoach.id: only then does window.XNKPush answer (Wave 4b). */
+    static volatile boolean pageOurs;
+
+    private XnkPush.Bridge push;
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
@@ -35,7 +41,18 @@ public class WebActivity extends Activity {
         s.setSupportMultipleWindows(false); // target=_blank links come through shouldOverrideUrlLoading
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true); // the portal is a script.google.com iframe
 
+        if (XnkPush.init(this)) {
+            push = new XnkPush.Bridge(this, web);
+            web.addJavascriptInterface(push, "XNKPush");
+        }
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap icon) {
+                Uri u = Uri.parse(url);
+                String host = u.getHost();
+                pageOurs = "https".equals(u.getScheme()) && host != null && (host.equals("xnkcoach.id") || host.endsWith(".xnkcoach.id"));
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri uri = req.getUrl();
@@ -65,7 +82,8 @@ public class WebActivity extends Activity {
         else web.loadUrl(startUrl(getIntent()));
     }
 
-    // A notification or link may open a page of ours; anything else starts at HOME.
+    // A notification or link may open a page of ours; anything else starts at HOME. An FCM notification tap (Wave 4b)
+    // carries its page in the "url" extra.
     static String startUrl(Intent intent) {
         Uri u = intent == null ? null : intent.getData();
         return u != null && "https".equals(u.getScheme()) && isOurs(u) ? u.toString() : HOME;
@@ -75,6 +93,12 @@ public class WebActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (intent != null && intent.getData() != null) web.loadUrl(startUrl(intent));
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req == ASK_NOTIF && push != null) push.afterPermission();
     }
 
     static boolean isOurs(Uri uri) {

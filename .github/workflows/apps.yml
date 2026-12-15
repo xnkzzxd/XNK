@@ -54,6 +54,7 @@ jobs:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           XNK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           XNK_VERSION_CODE: ${{ github.run_number }}
+          XNK_FCM_API_KEY: ${{ secrets.XNK_FCM_API_KEY }}
         run: |
           if [ -n "$KS_B64" ]; then
             echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/xnk.p12"

@@ -26,7 +26,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        String url = WebActivity.startUrl(getIntent());
+        String url = startUrl(getIntent());
         TwaProviderPicker.Action pick = TwaProviderPicker.pickProvider(getPackageManager());
         if (pick.launchMode != TwaProviderPicker.LaunchMode.TRUSTED_WEB_ACTIVITY) {
             openWebView(url);
@@ -45,6 +45,12 @@ public class MainActivity extends Activity {
         }
     }
 
+    // A tapped FCM notification (Wave 4b) brings its page as the "url" extra.
+    private String startUrl(Intent intent) {
+        String fromPush = intent == null ? null : XnkPush.resolve(this, intent.getStringExtra("url"));
+        return fromPush != null ? fromPush : WebActivity.startUrl(intent);
+    }
+
     private void openWebView(String url) {
         Intent i = new Intent(this, WebActivity.class);
         i.setData(Uri.parse(url));
@@ -55,9 +61,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (launcher == null || intent == null || intent.getData() == null) return;
+        if (intent == null) return;
+        if (launcher == null) {   // WebView phone: hand the page to WebActivity (singleTask, so it reuses the open one)
+            if (intent.getData() != null || intent.getStringExtra("url") != null) openWebView(startUrl(intent));
+            return;
+        }
+        if (intent.getData() == null && intent.getStringExtra("url") == null) return;
         try {
-            launcher.launch(new TrustedWebActivityIntentBuilder(Uri.parse(WebActivity.startUrl(intent))), null, null, null);
+            launcher.launch(new TrustedWebActivityIntentBuilder(Uri.parse(startUrl(intent))), null, null, null);
         } catch (Exception ignored) { }
     }
 
