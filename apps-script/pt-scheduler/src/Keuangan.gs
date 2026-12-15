@@ -1105,7 +1105,8 @@ function _financePage_(m, y) {
   const payRows = _finRead_('Pembayaran');
   const idx = _finPayIndex_(payRows);
   const members = _finMembersById_();
-  const bills = _finRead_('Tagihan').map(function(b) { return _finBillView_(b, idx, members); }).filter(function(v) {
+  const allBills = _finRead_('Tagihan').map(function(b) { return _finBillView_(b, idx, members); });
+  const bills = allBills.filter(function(v) {
     return v.archived || v.status !== 'Lunas' || String(v.date).slice(0, 7) >= from;
   }).sort(function(p, q) { return p.date < q.date ? 1 : -1; });
   const keep = {};
@@ -1124,7 +1125,8 @@ function _financePage_(m, y) {
     bills: bills, payments: payments, expenses: full ? expenses : [], recurring: full ? _finRead_('PengeluaranRutin').map(_finRecurView_) : [], cats: full ? cats : cats.filter(function(c) { return c.type === 'masuk'; }),
     methods: _finMethods_(), portalVisible: PropertiesService.getScriptProperties().getProperty('FIN_PORTAL_VISIBLE') === 'true',
     full: full, dueDays: _finDueDays_(), payReady: _finPayReady_(), pay: _finPayRead_(),   // Gelombang 4: rekening di invoice
-    claims: _finClaimsPending_(_finRead_('Tagihan'), members)   // Gelombang 3: bukti bayar klien yang menunggu dicek
+    claims: _finClaimsPending_(_finRead_('Tagihan'), members),   // Gelombang 3: bukti bayar klien yang menunggu dicek
+    analysis: _finAnalysis_(m, y, allBills)   // Gelombang 5: tren laba, perkiraan kas, nilai klien, uang perpanjangan (null tanpa Keuangan lengkap)
   };
 }
 

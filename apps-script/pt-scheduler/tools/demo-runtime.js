@@ -300,6 +300,7 @@
     ['PT-6', 'Fajar Nugroho', '6281200000006', 'Turun berat badan', 'P2', 12, 4, '3'.repeat(32), 40]
   ];
   if (HABIS) clients[0][6] = 12;
+  if (/[?&]keuangan\b/.test(location.search)) clients[4][6] = 3;   // Keuangan Gelombang 5: Nadia sisa 1 sesi (uang perpanjangan)
   var lockCell = { 'PT-1': KUNCI_SARI ? 'k1,makan,latihan' : 'k1', 'PT-3': 'k1,makan', 'PT-4': 'k1' };
   var pkgName = { P1: 'Regular 8', P2: 'Intensif 12', P3: 'Coba 4' };
   ss.seed('MemberData', [['ID', 'Nama', 'No WA', 'Tujuan (Goal)', 'Tanggal Gabung', 'Foto URL', 'Paket ID Aktif', 'Nama Paket Aktif', 'Total Sesi', 'Sesi Terpakai', 'Coach ID', 'Nama Coach', 'Tanggal Update Terakhir', 'Kunci Link']]
@@ -396,6 +397,14 @@
       pay('BY-M' + mo, '', null, -mo * 30, amounts[mo - 1], 'Transfer bank', 'Lainnya');
       spend('KL-M' + mo, -mo * 30 + 2, 'Sewa tempat', 1500000);
       spend('KL-A' + mo, -mo * 30 + 5, 'Iklan', 200000 + mo * 50000);
+    }
+    // Gelombang 5: tagihan paket lunas 11 bulan ke belakang (tren laba 12 bulan, klien teratas, paket terlaris); Dewi sering telat.
+    var price = { P1: 1200000, P2: 1650000, P3: 650000 };
+    for (var mb = 1; mb <= 11; mb++) {
+      var cb = clients[[1, 0, 2, 5, 1, 3, 2, 0, 1, 5, 2][mb - 1]], late = cb[0] === 'PT-3' ? 9 : 0;
+      bill('TG-H' + mb, cb, cb[4], price[cb[4]], -mb * 30 - 2, -mb * 30 + 1);
+      pay('BY-H' + mb, 'TG-H' + mb, cb, -mb * 30 + late, price[cb[4]], 'Transfer bank');
+      if (mb > 5) { pay('BY-M' + mb, '', null, -mb * 30 + 3, 2600000 + (mb % 3) * 400000, 'Transfer bank', 'Lainnya'); spend('KL-M' + mb, -mb * 30 + 2, 'Sewa tempat', 1500000); spend('KL-A' + mb, -mb * 30 + 5, 'Iklan', 150000 + mb * 20000); }
     }
     spend('KL-1', -3, 'Sewa tempat', 1500000);
     spend('KL-2', -1, 'Iklan', 350000);

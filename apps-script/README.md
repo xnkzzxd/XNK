@@ -513,6 +513,10 @@ Pengaturan → **Keuangan** (mati sampai Anda menyalakannya):
   - Panel tagihan → baris **Invoice** / **Kuitansi** → **Kirim WA** (di HP: gambar lewat menu bagikan; di laptop: gambar diunduh lalu WhatsApp terbuka) atau **PDF**. Tagihan DP bisa dibuat invoice (sisa) atau kuitansi (yang sudah dibayar).
   - Klien: ikon dokumen di setiap baris tagihan di **Paket saya** → **Unduh PDF**.
   - Notifikasi ke HP klien: **Tagihan baru** (30 menit setelah tagihan dibuat, bila belum dibayar), lalu pada hari jatuh tempo dan tiap 3 hari sesudahnya (paling banyak 3 kali). Tidak dikirim bila bukti sudah dikirim, klien sedang cuti, atau pengingat tagihannya dimatikan.
+- **Gelombang 5 (2026-12-15), Analisis dan uang perpanjangan** (Pro 30 ke atas):
+  - **Uang perpanjangan**: klien aktif yang sisa sesinya 2 atau kurang (tidak sedang cuti), nilainya = harga paketnya. Totalnya di kartu gelap (**Perpanjangan**) dan tiga teratas di Ringkasan. Ketuk baris = **Perpanjang**; ikon WA = pesan sopan "sisa sesi tinggal …".
+  - Tab **Analisis** di atas laporan lama: **Laba 12 bulan** (grafik + satu kalimat dibanding bulan lalu dan tahun lalu; di bulan berjalan dibandingkan dua bulan penuh terakhir), **Kas 30 hari** (tagihan yang jatuh tempo + uang perpanjangan − biaya biasa; biaya biasa = rata-rata pengeluaran 3 bulan terakhir atau jumlah pengeluaran rutin, mana yang lebih besar), **Nilai klien** (5 klien teratas, paket terlaris, klien yang sering telat).
+  - Semua dihitung di server dan ikut satu panggilan halaman Keuangan; tidak ada sheet baru. Angka sesi klien bisa basi paling lama satu jam.
 
 ## Tampilan Klien baru (Fase Q)
 

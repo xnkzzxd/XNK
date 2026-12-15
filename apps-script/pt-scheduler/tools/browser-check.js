@@ -2130,6 +2130,10 @@ async function contrastReport(page) {
     await page.evaluate(() => window.finTab('report'));
     await page.waitForTimeout(700);
     check(((await page.textContent('#fin-list')) || '').includes('Ekspor CSV'), 'phone: the report tab offers CSV export');
+    // Keuangan gelombang 5: Analisis = uang perpanjangan + laba 12 bulan + kas 30 hari + nilai klien (data dari getFinancePage).
+    check(await page.evaluate(() => ['.fan-renew', '.fan-bars', '.fan-kv'].every(s => !!document.querySelector('#fin-list ' + s))), 'phone: Analisis shows renewal money, the 12-month profit bars and the 30-day cash card');
+    check((await page.$$('#fin-list .fan-card .fan-say')).length >= 4, 'phone: every Analisis card has its one sentence');
+    check((await small('#fin-list .fan-row, #fin-list .fan-wa')).length === 0, 'phone: Analisis rows and WhatsApp buttons are at least 44 px');
     check((await overflow()) <= 0, 'phone: the report tab has no sideways scroll');
     await shot(page, 'finance-report-mobile-' + scheme);
     // Keuangan gelombang 2: tagihan manual, pilih banyak + lunasi sekaligus, pengeluaran rutin

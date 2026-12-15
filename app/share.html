@@ -4122,6 +4122,34 @@ div.nb-row { cursor: default; }
 .fd-locked .todo-act svg { width: 14px; height: 14px; }
 .kp-row .fd-ic { flex: none; width: 44px; height: 44px; margin: 0 -6px; }
 .kp-row:has(.fd-ic) { gap: 8px; }
+/* Keuangan Gelombang 5: Analisis + uang perpanjangan (part 38). Satu kalimat per kartu; merah hanya untuk minus. */
+.fan { display: flex; flex-direction: column; gap: 12px; }
+.fan-card { background: var(--surface); padding: 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fan-k { font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-muted); }
+.fan-big { font-size: clamp(1.75rem, 7vw, 2.25rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; white-space: nowrap; }
+.fan-card.is-neg .fan-big { color: var(--danger); }
+.fan-say { font-size: var(--fs-sm); font-weight: 600; color: var(--fg); }
+.fan-sub { margin-top: 10px; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-muted); }
+.fan-card > .list { margin: 6px -16px -16px; border-radius: 0 0 var(--r-md) var(--r-md); border-left: 0; border-right: 0; border-bottom: 0; }
+.fan-card > .fan-sub + .list { margin: 4px 0 0; border-radius: var(--r-md); border: 1px solid var(--border); }
+.fan-card > .fan-sub ~ .list:last-child { margin-bottom: 0; }
+.fan-row { min-height: 56px; }
+.fan-row .li-trail { display: flex; align-items: center; gap: 4px; }
+.fan-wa { width: 44px; height: 44px; margin-right: -8px; }
+.fan-bars { height: 6.5rem; gap: 4px; padding-top: 10px; }
+.fan-bars .bar { max-width: 18px; }
+.fan-bars .bar.fan-neg { background: var(--danger); border-radius: 2px 2px 6px 6px; }
+.fan-kv { margin-top: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fan-kv .v { font-size: var(--fs-sm); }
+.fan-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.fan-month { margin-top: 12px; }
+.fin-hero-kv.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 768px) {
+  .fin-hero:has(.fin-hero-kv.four) { grid-template-areas: "top top" "val btns" "kv kv"; }
+  .fin-hero-kv.four { grid-template-columns: repeat(4, max-content); }
+  .fan-grid { grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
+}
+@media (max-width: 420px) { .fan-kv { grid-template-columns: minmax(0, 1fr); } .fan-kv > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } .fan-kv .v { margin-top: 0; } }
 </style>
 <style>html,body{height:100%;margin:0}.layer{position:fixed;inset:0}#share-toast{position:fixed;left:16px;right:16px;bottom:24px;background:#111;color:#fff;padding:12px;border-radius:10px;display:none;z-index:99;text-align:center}</style>
 </head><body>

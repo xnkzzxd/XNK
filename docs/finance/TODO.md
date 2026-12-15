@@ -120,7 +120,15 @@ Complaints: the page is slow to open, the bill detail is slow, Lunasi is slow, a
 | [x] | T-492 | **Client push `tagihan`**: `tagihan-baru` 30 min after a bill (still unpaid), `tagihan-ingat` on the due day and every 3 days after (max 3) at the bill reminder hour; skipped for pending proofs, held clients, bill reminders off; Pro 30+ only (`_planPushOk_`). Tap = pay sheet (`?buka=tagihan`). | Keuangan.gs, Push.gs, Plan.gs, part 15, part 03 | — | M | `tests/finance.test.js`. |
 | [x] | T-493 | **Coach WhatsApp digest** uses the due date (past due), skips pending proofs and held / switched-off clients. Price row: "Keuangan lengkap: pengeluaran, laba, invoice, laporan, CSV". | Reminder.gs, hub-harga.js | — | S | finance + plan tests. |
 
-Wave 5 (Analisis + renewal money) follows in its own PR.
+## H11: Keuangan upgrade, Wave 5 "Analisis + renewal money" (2026-12-15)
+
+| | ID | Task | Files | Depends | Size | Done when |
+| --- | --- | --- | --- | --- | --- | --- |
+| [x] | T-495 | **Analysis numbers on the server**: `src/KeuanganAnalisis.gs`, pure `_finAnalysisCalc_` (every number in `FIN_AN`) + `_finAnalysis_` → `getFinancePage.analysis` (null without full Keuangan, `{error}` on failure). Trend = 12 months + same month last year (`partial` for the running month); cash = bills due in 30 days + renewal money − usual costs (avg of 3 full months or active recurring, the larger); client value over 12 months (top 5 + share, top 3 packages, late payers). | KeuanganAnalisis.gs, Keuangan.gs | — | M | `tests/finance-analysis.test.js`. |
+| [x] | T-496 | **Renewal money**: active clients (completed session in 60 days or upcoming) of the caller's scope with ≤ 2 sessions left, not on hold, value = current package price; no phone numbers in the answer. | KeuanganAnalisis.gs | T-495 | S | finance-analysis tests. |
+| [x] | T-497 | **UI**: part 38 + theme 29: Analisis tab opens with Uang perpanjangan (row = Perpanjang, WA icon = polite renew text), Laba 12 bulan (bars, minus in red), Kas 30 hari, Nilai klien; one sentence each. Ringkasan: top 3 renewal rows; dark card gets **Perpanjangan** (full only). Demo `?keuangan` seeds 12 months. | parts app 38 / 14, theme 29, demo-runtime.js | T-495 | M | Browser check "Keuangan" (Analisis), screenshots. |
+
+The upgrade plan (5 waves) is complete.
 
 ## After H
 
