@@ -354,6 +354,17 @@ test('adminxnk (T-3177): XNK HQ di mesin Supabase — alamat …/xnk-engine/hq, 
   assert.ok(!csp.includes('script.google.com'));
 });
 
+test('adminxnk (HQ wave 4): with adminUrl the old address only forwards to xnkcoach.id, no data, no PUSAT', () => {
+  const A = 'https://xnkcoach.id/adminxnk/';
+  assert.throws(() => hub.readHub({ adminUrl: 'https://evil.example/adminxnk/', coaches: [] }), /adminUrl/);
+  assert.throws(() => hub.readHub({ adminUrl: 'http://xnkcoach.id/adminxnk/', coaches: [] }), /adminUrl/);
+  const html = hub.build(Object.assign({}, CFG, { adminUrl: A })).files['adminxnk/index.html'];
+  assert.ok(html.includes(`location.replace(${JSON.stringify(A)})`));
+  assert.ok(html.includes(`url=${A}`));
+  assert.ok(!html.includes('PUSAT') && !html.includes('supabase'));
+  assert.match(html.match(/content="([^"]+)"/)[1], /default-src 'self'/);
+});
+
 test('workflow Coach XNK: satu secret per job (secrets[matrix.secret]), tidak pernah toJSON(secrets)', () => {
   const root = path.join(__dirname, '..', '..', '..');
   const files = [path.join(__dirname, '..', 'hub-repo', '.github', 'workflows', 'coach.yml')]
