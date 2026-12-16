@@ -134,7 +134,7 @@ test('T-3173: coaches who signed up get a card in Masuk that opens their portal 
   assert.equal(html.includes('Folder situs'), false);
   assert.equal(html.includes('Bad Slug'), false);
   assert.match(html, /Semua kota \(2\)/);
-  assert.match(html, /"budi-fit":\{"panel":"https:\/\/app\.xnkcoach\.id\/budi-fit\/","klien":"https:\/\/app\.xnkcoach\.id\/budi-fit\/klien\/"\}/);   // typed name opens the app
+  assert.match(html, /"budi-fit":\{"panel":"https:\/\/coach\.xnkcoach\.id\/budi-fit\/","klien":"https:\/\/app\.xnkcoach\.id\/budi-fit\/klien\/"\}/);   // typed name opens the app
   assert.equal(fs.existsSync(path.join(out, 'budi-fit')), false);   // no page at xnkcoach.id/<slug>/ yet (T-3174)
   // Without the file (or with an unreadable one) the build is as before.
   fs.writeFileSync(su, 'not json');

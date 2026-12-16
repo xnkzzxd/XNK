@@ -155,7 +155,7 @@ input.code { font-family: var(--mono); font-size: 1.6rem; letter-spacing: .4em; 
       <h2>Akun siap.</h2>
       <dl class="kv">
         <dt>Paket</dt><dd id="d-plan">Pro gratis 14 hari</dd>
-        <dt>Aplikasi</dt><dd id="d-page">app.xnkcoach.id/</dd>
+        <dt>Panel</dt><dd id="d-page">coach.xnkcoach.id/</dd>
       </dl>
       <div class="done-links">
         <a class="btn big wide" id="d-panel" href="#">Buka panel <svg class="i"><use href="#i-arrow"/></svg></a>
@@ -353,7 +353,7 @@ input.code { font-family: var(--mono); font-size: 1.6rem; letter-spacing: .4em; 
   }
   function done(d) {
     $('d-plan').textContent = 'Pro gratis s.d. ' + fmtDate(d.trialUntil) + ', lalu Free';
-    $('d-page').textContent = 'app.xnkcoach.id/' + d.slug;
+    $('d-page').textContent = 'coach.xnkcoach.id/' + d.slug;
     $('d-panel').href = d.panel + '?baru';
     $('d-klien').value = d.klien;
     try { history.replaceState(null, '', '/daftar/'); } catch (e) { /* ignore */ }

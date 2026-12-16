@@ -1282,8 +1282,9 @@ function createHq(o) {
     const hub = hubUrl(S), hc = await hubCoaches(S), coaches = [];
     for (const slug of Object.keys(S.coaches).sort()) {
       const c = S.coaches[slug], s = sub(S, slug);
-      const site = c.source === 'signup' ? 'https://app.xnkcoach.id' : hub;   // sign-up coaches live on app.xnkcoach.id
-      coaches.push({ slug, exec: c.exec, registeredAt: c.at, panel: site + '/' + slug + '/', klien: site + '/' + slug + '/klien/', source: c.source || '', status: c.status || null,
+      // Sign-up coaches: panel on coach.xnkcoach.id, portal on app.xnkcoach.id (owner 2026-12-16: separate apps).
+      const site = c.source === 'signup' ? 'https://app.xnkcoach.id' : hub, panelSite = c.source === 'signup' ? 'https://coach.xnkcoach.id' : hub;
+      coaches.push({ slug, exec: c.exec, registeredAt: c.at, panel: panelSite + '/' + slug + '/', klien: site + '/' + slug + '/klien/', source: c.source || '', status: c.status || null,
         hist: S.hist[slug] || [], backup: await backupView(S, slug), push: pushView(c), sub: subView(S, slug), plan: planView(S, slug, s), out: await outView(S, slug, hc) });
     }
     return {

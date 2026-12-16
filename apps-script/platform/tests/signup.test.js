@@ -72,7 +72,7 @@ test('signup: code by email → coach on the Library build, 14-day Pro trial, co
   assert.ok(!JSON.stringify(mails[0]).includes('482913'), 'the PIN is never emailed');
   await assert.rejects(su.verify({ id: s.id, code: codeOf(mails[0]) === '000000' ? '111111' : '000000' }), /Kode salah. Sisa 4/);
   const r = await su.verify({ id: s.id, code: codeOf(mails[0]) });
-  assert.deepEqual(r, { slug: 'budi-fit', panel: 'https://app.xnkcoach.id/budi-fit/', klien: 'https://app.xnkcoach.id/budi-fit/klien/', trialUntil: '2026-12-26', coach: true });
+  assert.deepEqual(r, { slug: 'budi-fit', panel: 'https://coach.xnkcoach.id/budi-fit/', klien: 'https://app.xnkcoach.id/budi-fit/klien/', trialUntil: '2026-12-26', coach: true });
 
   const t = await store.load('budi-fit');
   assert.equal(t.props.XNK_BUILD, 'lib');
@@ -81,6 +81,7 @@ test('signup: code by email → coach on the Library build, 14-day Pro trial, co
   assert.deepEqual(JSON.parse(t.props.XNK_PLAN), { tier: 'pro', trialUntil: '2026-12-26', after: 'free' });
   assert.equal(t.props.BRAND_NAME, 'Budi Santoso');
   assert.equal(t.props.SITE_URL, 'https://app.xnkcoach.id/budi-fit');
+  assert.equal(t.props.PANEL_URL, 'https://coach.xnkcoach.id/budi-fit/');
   assert.equal(t.props.PUSH_VAPID_PUBLIC, 'BPUB');
   assert.deepEqual(t.triggers.map(x => x.h), ['runReminderTick', 'runPushTick']);
 

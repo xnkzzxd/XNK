@@ -3,45 +3,62 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
+<script>var XNK_ROLE = __ROLE__;</script>
 <script>
-/* T-3171: already logged in on this device → open that coach's panel or portal at once: the last one opened, or the only
-   login on this device. The page stays when the address has #… or ?pilih ("Ganti coach"). Tokens are read from
-   "<slug>:" keys (storage prefix of each coach page); nothing is sent anywhere. C is filled in by tools/build-app.js.
-   ?c=<slug> (a coach's invite link) opens that coach's login directly. */
+/* T-3171: already logged in on this device → open that coach's panel (coach.xnkcoach.id) or portal (app.xnkcoach.id) at
+   once: the last one opened, or the only login on this device. The page stays when the address has #… or ?pilih ("Ganti
+   coach"). Tokens are read from "<slug>:" keys (storage prefix of each coach page); nothing is sent anywhere. C is
+   filled in by tools/build-app.js. ?c=<slug> (a coach's invite link) opens that coach's login directly.
+   Owner 2026-12-16: coaches and clients have separate sites; a link meant for the other site is sent there. */
 (function () {
-  var C = __COACHES__;
-  function go(s, d) { location.replace('/' + s + '/' + (d === 'klien' ? 'klien/' : '')); }
+  var C = __COACHES__, R = window.XNK_ROLE;
+  var OTHER = R === 'coach' ? 'https://app.xnkcoach.id' : 'https://coach.xnkcoach.id';
+  function path(s, d) { return '/' + s + '/' + (d === 'klien' ? 'klien/' : ''); }
+  function go(s) { location.replace(path(s, R)); }
   function run() {
     try {
-      // Invite link from a coach (owner's choice 2026-12-10): app.xnkcoach.id/?c=<slug> opens that coach's login at once
-      // (client portal; &d=coach for the panel). Any other ?c= only fills the search below.
-      var q = new URLSearchParams(location.search), cs = (q.get('c') || '').trim().toLowerCase();
+      var q = new URLSearchParams(location.search), cs = (q.get('c') || '').trim().toLowerCase(), qd = q.get('d');
+      // An old link with the other role (app.xnkcoach.id/?c=<slug>&d=coach) goes to the other site.
+      if ((qd === 'coach' || qd === 'klien') && qd !== R) {
+        q.delete('d');
+        if (cs && C.indexOf(cs) !== -1) return location.replace(OTHER + path(cs, qd));
+        var rest = q.toString();
+        return location.replace(OTHER + '/' + (rest ? '?' + rest : '') + location.hash);
+      }
+      // Invite link from a coach (owner's choice 2026-12-10): ?c=<slug> opens that coach's login at once. Any other ?c=
+      // only fills the search below.
       if (cs && C.indexOf(cs) !== -1 && !q.has('pilih')) {
-        var dd = q.get('d') === 'coach' ? 'coach' : 'klien';
-        try { localStorage.setItem('xnk_app_last', JSON.stringify({ s: cs, d: dd })); } catch (e) {}
-        return go(cs, dd);
+        try { localStorage.setItem('xnk_app_last', JSON.stringify({ s: cs, d: R })); } catch (e) {}
+        return go(cs);
       }
       if (location.hash || /[?&](pilih|c|d)(=|&|$)/.test(location.search)) return;
       var ls = localStorage, last = JSON.parse(ls.getItem('xnk_app_last') || 'null');
-      if (last && C.indexOf(last.s) !== -1 && ls.getItem(last.s + ':xnk_' + (last.d === 'klien' ? 'member' : 'admin') + '_token')) return go(last.s, last.d);
+      var key = ':xnk_' + (R === 'klien' ? 'member' : 'admin') + '_token';
+      if (last && last.d === R && C.indexOf(last.s) !== -1 && ls.getItem(last.s + key)) return go(last.s);
       var found = [];
       for (var i = 0; i < ls.length; i++) {
         var m = /^([a-z0-9-]+):xnk_(admin|member)_token$/.exec(ls.key(i) || '');
-        if (m && C.indexOf(m[1]) !== -1 && ls.getItem(m[0])) found.push([m[1], m[2] === 'member' ? 'klien' : 'coach']);
+        if (m && (m[2] === 'member') === (R === 'klien') && C.indexOf(m[1]) !== -1 && ls.getItem(m[0])) found.push(m[1]);
       }
-      if (found.length === 1) go(found[0][0], found[0][1]);
+      if (found.length === 1) go(found[0]);
     } catch (e) {}
   }
   run();
   addEventListener('pageshow', function (e) { if (e.persisted) run(); });
 })();
 </script>
-<title>XNK Coach · Masuk</title>
-<meta name="description" content="Aplikasi XNK Coach untuk coach dan klien.">
+<!--coach:<title>XNK Coach · Masuk coach</title>
+<meta name="description" content="Aplikasi XNK Coach untuk coach.">
+<link rel="apple-touch-icon" href="/apple-touch-icon-coach.png">
+<meta name="apple-mobile-web-app-title" content="XNK Coach">
+<style>html body .auth-form .auth-logo { background: #eeeeee; color: #0b0b0b; }</style>-->
+<!--klien:<title>XNK · Masuk klien</title>
+<meta name="description" content="Aplikasi XNK untuk klien: booking, latihan, dan progres.">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="XNK">-->
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0b0b0b">
 <link rel="icon" href="/favicon.ico">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -50,9 +67,6 @@
 <link rel="stylesheet" href="__THEME__">
 <style>
   /* Only what the panel login has no part for. Everything else is the panel's own theme file. */
-  .app-role { display: grid; width: 100%; }
-  .app-role .seg-thumb { width: calc(50% - 4px); }
-  .app-role[data-d="klien"] .seg-thumb { transform: translateX(100%); }
   .app-find { margin-bottom: 10px; }
   .app-list { display: flex; flex-direction: column; gap: 8px; }
   .app-coach { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); text-decoration: none; }
@@ -75,29 +89,25 @@
 <div class="auth" role="main">
   <div class="auth-form" id="f">
     <div class="auth-logo"><span class="logo-mark"></span></div>
-    <p class="eyebrow">XNK Coach</p>
-    <h1 class="auth-title">Masuk</h1>
-    <p class="auth-sub" id="sub">Pilih peran, lalu cari coach.</p>
+<!--coach:    <p class="eyebrow">XNK Coach</p>
+    <h1 class="auth-title">Masuk coach</h1>
+    <p class="auth-sub" id="sub">Pilih usaha Anda, lalu masuk dengan PIN.</p>-->
+<!--klien:    <p class="eyebrow">XNK</p>
+    <h1 class="auth-title">Masuk klien</h1>
+    <p class="auth-sub" id="sub">Pilih coach Anda.</p>-->
     <div class="field app-mine" id="mine" hidden>
       <span class="label" id="mine-l">Sudah masuk di HP ini</span>
       <div class="app-list" id="mine-list" role="list" aria-labelledby="mine-l"></div>
     </div>
     <div class="field">
-      <span class="label" id="role-l">Saya</span>
-      <div class="seg app-role" id="role" data-d="klien" role="radiogroup" aria-labelledby="role-l">
-        <span class="seg-thumb"></span>
-        <button type="button" role="radio" data-d="coach" aria-checked="false">Coach</button>
-        <button type="button" role="radio" data-d="klien" aria-checked="true" class="active">Klien</button>
-      </div>
-    </div>
-    <div class="field" style="margin-top:16px">
       <label class="label" id="list-l" for="app-q">Coach</label>
       <input class="input app-find" id="app-q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Ketik nama coach, tempat, atau kota" hidden>
       <select class="select app-city" id="cities" aria-label="Kota" hidden></select>
       <div class="app-list" id="list" role="list" aria-labelledby="list-l"></div>
       <p class="hint" id="list-note" aria-live="polite" hidden style="margin-top:10px"></p>
     </div>
-    <p class="hint app-foot" style="margin-top:18px;text-align:center">Coach baru? <a href="https://xnkcoach.id/">Kenali XNK Coach</a></p>
+<!--coach:    <p class="hint app-foot" style="margin-top:18px;text-align:center">Coach baru? <a href="https://xnkcoach.id/">Kenali XNK Coach</a><br>Klien? <a href="https://app.xnkcoach.id/">Masuk di aplikasi klien</a></p>-->
+<!--klien:    <p class="hint app-foot" style="margin-top:18px;text-align:center">Anda coach? <a href="https://coach.xnkcoach.id/">Masuk di aplikasi coach</a></p>-->
   </div>
   <div class="auth-art" aria-hidden="true">
     <div class="art-grid"></div>
@@ -105,7 +115,8 @@
     <div class="art-orb o2"></div>
     <div class="art-orb o1"></div>
     <span class="logo-mark art-logo"></span>
-    <div class="art-caption"><b>XNK Coach</b><span>Panel coach dan portal klien dalam satu aplikasi.</span></div>
+<!--coach:    <div class="art-caption"><b>XNK Coach</b><span>Jadwal, klien, dan keuangan dalam satu panel.</span></div>-->
+<!--klien:    <div class="art-caption"><b>XNK</b><span>Booking, latihan, dan progres bersama coach Anda.</span></div>-->
   </div>
 </div>
 <script>
@@ -114,7 +125,7 @@
   var D = __DATA__;
   var LIST_ALL = 5, LIST_MAX = 5;
   var $ = function (id) { return document.getElementById(id); };
-  var d = 'klien', box = $('role'), roles = box.querySelectorAll('button'), list = $('list'), q = $('app-q'), note = $('list-note');
+  var d = window.XNK_ROLE, list = $('list'), q = $('app-q'), note = $('list-note');
   var city = '', bySlug = {}, ls = window.localStorage;
   // Search ignores case, accents and dashes ("Café" = "cafe", "tanjung-pinang" = "tanjung pinang").
   function norm(t) { t = String(t || '').toLowerCase(); try { t = t.normalize('NFD').replace(/[̀-ͯ]/g, ''); } catch (e) {} return t.replace(/[-_.]+/g, ' '); }
@@ -143,7 +154,7 @@
     av.textContent = ((c.n.match(/[A-Za-z0-9]/) || ['X'])[0]).toUpperCase();
     var t = document.createElement('div'), b = document.createElement('b'), w = document.createElement('span');
     w.className = 'w'; marked(b, c.n, words || []);
-    if (tag) w.textContent = tag; else marked(w, c.w || ('app.xnkcoach.id/' + c.s), words || []);
+    if (tag) w.textContent = tag; else marked(w, c.w || (location.host + '/' + c.s), words || []);
     t.appendChild(b); t.appendChild(w); a.appendChild(av); a.appendChild(t);
     a.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>');
     a.addEventListener('click', function () { remember(c.s, this.getAttribute('data-d') || d); });
@@ -154,13 +165,13 @@
   // 1. Logins already on this device (last opened first): one tap, no role or search needed.
   var mine = [], last = null;
   try { last = JSON.parse(ls.getItem('xnk_app_last') || 'null'); } catch (e) {}
-  D.forEach(function (c) { ['coach', 'klien'].forEach(function (dd) { if (has(c.s, dd)) mine.push({ c: c, d: dd }); }); });
+  D.forEach(function (c) { if (has(c.s, d)) mine.push({ c: c, d: d }); });
   mine.sort(function (a, b) { var la = last && last.s === a.c.s && last.d === a.d, lb = last && last.s === b.c.s && last.d === b.d; return (lb ? 1 : 0) - (la ? 1 : 0); });
   if (mine.length) {
-    mine.slice(0, 3).forEach(function (m) { $('mine-list').appendChild(row(m.c, m.d, [], m.d === 'coach' ? 'Masuk sebagai coach' : 'Masuk sebagai klien')); });
+    mine.slice(0, 3).forEach(function (m) { $('mine-list').appendChild(row(m.c, m.d, [])); });
     $('mine').hidden = false;
     $('list-l').textContent = 'Coach lain';
-    $('sub').textContent = 'Lanjutkan, atau masuk ke coach lain.';
+    $('sub').textContent = 'Lanjutkan, atau pilih yang lain.';
   }
 
   // 2. Few coaches: all of them. Many: city shortcuts, then the best matches once 2 letters are typed. A pasted link
@@ -170,7 +181,7 @@
     list.textContent = '';
     var many = D.length > LIST_ALL;
     if (!many) { D.forEach(function (c) { list.appendChild(row(c, d)); }); say(''); return; }
-    var v = norm(q.value.trim().replace(/^https?:\/\//, '').replace(/^(app\.)?xnkcoach\.id\//, '').replace(/\/(klien\/?)?$/, ''));
+    var v = norm(q.value.trim().replace(/^https?:\/\//, '').replace(/^((app|coach)\.)?xnkcoach\.id\//, '').replace(/\/(klien\/?)?$/, ''));
     var words = v.split(/\s+/).filter(Boolean);
     if (!city && v.length < 2) { say('Ada ' + D.length + ' coach. Ketik nama atau pilih kota.'); return; }
     var hits = [];
@@ -187,14 +198,6 @@
     else if (hits.length > LIST_MAX) say((hits.length - LIST_MAX) + ' coach lain' + (city && !v ? ' di ' + city + '. Ketik nama untuk mencari.' : ' cocok. Ketik nama lebih lengkap.'));
     else say(city ? hits.length + ' coach di ' + city + '.' : '');
   }
-  function pick(v) {
-    d = v; box.setAttribute('data-d', v);
-    for (var i = 0; i < roles.length; i++) { var on = roles[i].getAttribute('data-d') === v; roles[i].classList.toggle('active', on); roles[i].setAttribute('aria-checked', String(on)); }
-    var rows = list.querySelectorAll('.app-coach');
-    for (var j = 0; j < rows.length; j++) rows[j].href = url(rows[j].getAttribute('data-s'), v);
-  }
-  for (var i = 0; i < roles.length; i++) roles[i].addEventListener('click', function () { pick(this.getAttribute('data-d')); });
-
   if (D.length > LIST_ALL) {
     q.hidden = false;
       q.addEventListener('input', render);
@@ -221,12 +224,10 @@
       sel.hidden = false;
     }
   }
-  // ?d=coach|klien picks the role (a coach can share one link) and ?c=<words> fills the search; else the last choice.
+  // ?c=<words> fills the search.
   var p = new URLSearchParams(location.search);
   if (p.get('c') && D.length > LIST_ALL) q.value = p.get('c');
-  if (p.get('d') === 'coach' || p.get('d') === 'klien') d = p.get('d');
-  else if (last && last.d === 'coach') d = 'coach';
-  render(); pick(d);
+  render();
 })();
 </script>
 </body>
