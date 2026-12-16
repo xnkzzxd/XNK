@@ -336,7 +336,7 @@ else {
     let ov = (await call('pusatOverview', tok)).data;
     const budi = ov.coaches.filter(c => c.slug === 'budi')[0];
     assert.equal(budi.source, 'signup');
-    assert.equal(budi.panel, 'https://app.xnkcoach.id/budi/');
+    assert.equal(budi.panel, 'https://coach.xnkcoach.id/budi/');
     assert.equal(budi.plan.tier, 'pro', 'trial shows as Pro');
     assert.deepEqual(ov.payReqs.map(r => [r.slug, r.id, r.amount]), [['budi', 'pp1', 249000]]);
     assert.ok(!JSON.stringify(ov).includes(SECRET(7)));

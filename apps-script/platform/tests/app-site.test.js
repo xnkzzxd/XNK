@@ -8,16 +8,19 @@ const path = require('path');
 const A = require('../tools/build-app.js');
 
 test('builds the start page and each coach on the engine, with its own storage and cache prefix', () => {
-  const { files, coaches } = A.build({});
+  const { files: app, coachFiles, coaches } = A.build({});
+  // panel files from coach.xnkcoach.id, portal and start page from app.xnkcoach.id
+  const files = Object.assign({}, app, coachFiles, { 'index.html': app['index.html'] });
   const listed = require('../app/coaches.json').coaches.map(c => c.slug);   // hub coaches join at their move (T-3140)
   assert.deepStrictEqual(coaches.map(c => c.slug), listed);
   assert.strictEqual(listed[0], 'xnk');
-  assert.ok(files['index.html'].includes('var C = ' + JSON.stringify(listed) + ';'));
+  assert.ok(files['index.html'].includes('var C = ' + JSON.stringify(listed) + ', R = window.XNK_ROLE;'));
   assert.ok(!/__[A-Z]+__/.test(files['index.html']));
   const th = /href="\/(theme\.[0-9a-f]+\.css)"/.exec(files['index.html']);
   assert.ok(th && files[th[1]] && files[th[1]] === files['xnk/' + th[1]], 'start page uses the panel theme');
   assert.ok(files['index.html'].includes('class="auth-form"'), 'panel login markup');
-  assert.ok(/C\.indexOf\(cs\) !== -1[\s\S]*return go\(cs, dd\)/.test(files['index.html']), 'invite link ?c=<slug> opens that coach');
+  assert.ok(files['index.html'].includes('var XNK_ROLE = "klien";') && coachFiles['index.html'].includes('var XNK_ROLE = "coach";'));
+  assert.ok(/C\.indexOf\(cs\) !== -1[\s\S]*return go\(cs\)/.test(files['index.html']), 'invite link ?c=<slug> opens that coach');
   assert.ok(files['index.html'].includes('{"s":"xnk","n":"XNK Personal Training","w":"Wellness Gym, Purwokerto","c":"Purwokerto"}'), 'coach data');
   for (const [dir, kind, site] of [['xnk/', 'panel', 'app'], ['xnk/klien/', 'klien', 'client']]) {
     const conf = files[dir + 'config.js'];
@@ -29,10 +32,13 @@ test('builds the start page and each coach on the engine, with its own storage a
     assert.ok(files[dir + 'sw-app.js'].includes('var PREFIX = "xnk-page-xnk~' + kind + '~";'));
     assert.strictEqual(JSON.parse(files[dir + 'manifest.webmanifest']).scope, '/' + dir);
   }
-  const w = JSON.parse(files['wrangler.jsonc']);
+  const w = JSON.parse(app['wrangler.jsonc']), cw = JSON.parse(coachFiles['wrangler.jsonc']);
   assert.strictEqual(w.name, 'xnkcoach-app');
   assert.deepStrictEqual(w.routes, [{ pattern: 'app.xnkcoach.id', custom_domain: true }]);
-  assert.match(files['robots.txt'], /Disallow: \//);
+  assert.strictEqual(cw.name, 'xnkcoach-coach');
+  assert.deepStrictEqual(cw.routes, [{ pattern: 'coach.xnkcoach.id', custom_domain: true }]);
+  assert.match(app['robots.txt'], /Disallow: \//);
+  assert.match(coachFiles['robots.txt'], /Disallow: \//);
 });
 
 test('refuses bad coach lists and engine addresses', () => {
@@ -55,7 +61,8 @@ test('T-3140: a moved hub coach gets the Library pages on the engine, under its 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-'));
   const f = path.join(dir, 'c.json');
   fs.writeFileSync(f, JSON.stringify({ coaches: [{ slug: 'xnk', build: 'own', brand: 'XNK Personal Training' }, { slug: 'claudia', build: 'lib', brand: 'Claudia' }] }));
-  const { files } = A.build({ coaches: f });
+  const r = A.build({ coaches: f });
+  const files = Object.assign({}, r.coachFiles, r.files, { 'claudia/index.html': r.coachFiles['claudia/index.html'], 'claudia/sw-app.js': r.coachFiles['claudia/sw-app.js'] });
   assert.ok(files['claudia/icon.svg'], 'letter icon');
   for (const [dir2, kind] of [['claudia/', 'panel'], ['claudia/klien/', 'klien']]) {
     const conf = files[dir2 + 'config.js'];
@@ -79,7 +86,8 @@ test('app.xnkcoach.id: signed-up coaches (T-3173) get the Library build on the e
     { slug: 'budi-fit', build: 'lib', brand: 'Budi Santoso', place: { name: 'Gym Sehat', city: 'Purwokerto' } },
     { slug: 'daftar', build: 'lib', brand: 'x' }, { slug: 'xnk', build: 'lib', brand: 'clash' }, { slug: 'Bad Slug', build: 'lib', brand: 'y' },
   ] }));
-  const r = buildApp({ signups: f });
+  const r0 = buildApp({ signups: f });
+  const r = { coaches: r0.coaches, files: Object.assign({}, r0.files, r0.coachFiles, { 'index.html': r0.files['index.html'], '404.html': r0.files['404.html'] }) };
   assert.deepEqual(r.coaches.map(c => c.slug), [...require('../app/coaches.json').coaches.map(c => c.slug), 'budi-fit']);
   const idx = r.files['budi-fit/index.html'], cfg = r.files['budi-fit/config.js'];
   assert.match(cfg, /xnk-engine\/budi-fit/);
@@ -95,11 +103,11 @@ test('app.xnkcoach.id: signed-up coaches (T-3173) get the Library build on the e
   assert.match(r.files['404.html'], /location\.replace\("\/\?pilih"\)/);
 });
 
-test('Fase AL Wave 4: assetlinks.json lets the three Android apps open the site as a Trusted Web Activity', () => {
+test('Fase AL Wave 4: assetlinks.json lets the Android apps open the sites as a Trusted Web Activity', () => {
   const { files } = A.build({});
   const a = JSON.parse(files['.well-known/assetlinks.json']);
   const cfg = require('../app/android.json');
-  assert.deepStrictEqual(a.map(x => x.target.package_name), ['id.my.xnkbooking.book', 'id.my.xnk.panel', 'id.web.xnk.app']);
+  assert.deepStrictEqual(a.map(x => x.target.package_name), ['id.my.xnkbooking.book', 'id.my.xnk.panel', 'id.web.xnk.app', 'id.xnkcoach.coach']);
   for (const x of a) {
     assert.deepStrictEqual(x.relation, ['delegate_permission/common.handle_all_urls']);
     assert.strictEqual(x.target.namespace, 'android_app');
@@ -112,7 +120,8 @@ test('Fase AL Wave 4: assetlinks.json lets the three Android apps open the site 
 });
 
 test('owner 2026-12-16: the coach panel installs as "XNK Coach" with the inverted icon, the client app stays "XNK"', () => {
-  const { files } = A.build({});
+  const r = A.build({});
+  const files = Object.assign({}, r.files, r.coachFiles);
   const pm = JSON.parse(files['xnk/manifest.webmanifest']), km = JSON.parse(files['xnk/klien/manifest.webmanifest']);
   assert.strictEqual(pm.name, 'XNK Coach');
   assert.strictEqual(pm.short_name, 'XNK Coach');
@@ -124,4 +133,51 @@ test('owner 2026-12-16: the coach panel installs as "XNK Coach" with the inverte
   assert.ok(ph.includes('<link rel="apple-touch-icon" href="/apple-touch-icon-coach.png">') && files['apple-touch-icon-coach.png']);
   assert.ok(kh.includes('<meta name="apple-mobile-web-app-title" content="XNK">') && !kh.includes('coach.png'));
   assert.notStrictEqual(/var HASH = "(\w+)"/.exec(files['xnk/sw-app.js'])[1], /var HASH = "(\w+)"/.exec(files['xnk/klien/sw-app.js'])[1]);
+});
+
+test('owner 2026-12-16: coaches on coach.xnkcoach.id, clients on app.xnkcoach.id; the old panel address moves on', () => {
+  const { files: app, coachFiles: coach, coaches } = A.build({});
+  for (const c of coaches) {
+    assert.ok(coach[c.slug + '/config.js'] && !coach[c.slug + '/klien/index.html'], c.slug + ': panel only on the coach site');
+    assert.ok(app[c.slug + '/klien/config.js'] && !app[c.slug + '/config.js'], c.slug + ': portal only on the client site');
+    const page = app[c.slug + '/index.html'], sw = app[c.slug + '/sw-app.js'];
+    assert.ok(page.includes('var TO = "https://coach.xnkcoach.id/' + c.slug + '/"'), c.slug + ': redirect page');
+    assert.ok(page.includes('PREFIX = "xnk-page-' + c.slug + '~panel~"') && /unregister\(\)/.test(page) && /unsubscribe\(\)/.test(page), 'cleans up the old panel');
+    assert.ok(sw.includes('var TO = "https://coach.xnkcoach.id/' + c.slug + '/"') && sw.includes('"xnk-page-' + c.slug + '~panel~"'), c.slug + ': clean-up worker');
+    assert.ok(!/__[A-Z]+__/.test(page) && !/__[A-Z]+__/.test(sw.replace(/\/\*[\s\S]*?\*\//g, '')));
+  }
+  // Start pages: one role each, no Coach/Klien switch, a link to the other site.
+  const k = app['index.html'], ch = coach['index.html'];
+  assert.ok(!/role="radiogroup"|data-d="coach"/.test(k) && !/role="radiogroup"/.test(ch), 'no role switch');
+  assert.ok(k.includes('Masuk klien') && !k.includes('Masuk coach') && k.includes('href="https://coach.xnkcoach.id/"'));
+  assert.ok(ch.includes('Masuk coach') && !ch.includes('Masuk klien') && ch.includes('href="https://app.xnkcoach.id/"'));
+  assert.ok(ch.includes('apple-touch-icon-coach.png') && !k.includes('apple-touch-icon-coach.png'));
+  assert.ok(!/<!--(coach|klien):/.test(k + ch));
+  assert.strictEqual(JSON.parse(app['manifest.webmanifest']).short_name, 'XNK');
+  assert.strictEqual(JSON.parse(coach['manifest.webmanifest']).short_name, 'XNK Coach');
+  assert.ok(coach['.well-known/assetlinks.json'] && app['.well-known/assetlinks.json']);
+  for (const f of ['icon-coach-192.png', 'apple-touch-icon-coach.png', 'badge-96.png']) assert.ok(coach[f] && app[f], f);
+});
+
+test('owner 2026-12-16: the start pages send a link for the other role to the other site and open only their own logins', () => {
+  const vm = require('vm');
+  const { files: app, coachFiles: coach } = A.build({});
+  const head = html => /<script>var XNK_ROLE[^<]*<\/script>\s*<script>([\s\S]*?)<\/script>/.exec(html);
+  function run(html, search, store) {
+    const m = head(html), role = /var XNK_ROLE = "(\w+)"/.exec(html)[1];
+    let to = null;
+    const ls = { _: Object.assign({}, store), getItem(k) { return k in this._ ? this._[k] : null; }, setItem(k, v) { this._[k] = String(v); }, key(i) { return Object.keys(this._)[i]; }, get length() { return Object.keys(this._).length; } };
+    vm.runInNewContext(m[1], { window: { XNK_ROLE: role }, URLSearchParams, localStorage: ls, addEventListener() {}, location: { search, hash: '', replace(u) { to = u; } } });
+    return to;
+  }
+  assert.strictEqual(run(app['index.html'], '?c=xnk&d=coach', {}), 'https://coach.xnkcoach.id/xnk/');
+  assert.strictEqual(run(app['index.html'], '?c=xnk', {}), '/xnk/klien/');
+  assert.strictEqual(run(coach['index.html'], '?c=xnk', {}), '/xnk/');
+  assert.strictEqual(run(coach['index.html'], '?d=klien&c=xnk', {}), 'https://app.xnkcoach.id/xnk/klien/');
+  assert.strictEqual(run(app['index.html'], '?d=coach', {}), 'https://coach.xnkcoach.id/');
+  // A coach token on the client site never opens the panel there, and the other way round.
+  assert.strictEqual(run(app['index.html'], '', { 'xnk:xnk_admin_token': 't' }), null);
+  assert.strictEqual(run(app['index.html'], '', { 'xnk:xnk_member_token': 't' }), '/xnk/klien/');
+  assert.strictEqual(run(coach['index.html'], '', { 'xnk:xnk_member_token': 't' }), null);
+  assert.strictEqual(run(coach['index.html'], '', { 'xnk:xnk_admin_token': 't' }), '/xnk/');
 });

@@ -1,14 +1,17 @@
 'use strict';
-// T-3171 (Wave 8, D57): app.xnkcoach.id, the app for every moved coach. One Cloudflare Worker with static assets
-// (name xnkcoach-app), no code running at Cloudflare:
-//   /                 app start page (app/index.html): Coach or Klien + the coach's address; remembers the last choice on
-//                     this device and opens it at once when that login is still there.
-//   /<slug>/          that coach's panel     ┐ the same static app as xnk.my.id (own) or the Library build (lib, hub
-//   /<slug>/klien/    that coach's portal    ┘ coaches, Wave 5), calling the engine at <engine>/<slug>.
-// Every coach shares one origin, so each coach page gets the hub's storage prefix (xnk-library/hub-site/storage-prefix.js,
-// inline at the top of <head>) and its own service-worker cache prefix xnk-page-<slug>~panel~ / ~klien~ (Phase AB).
-// The coach list is app/coaches.json; a coach is added there on their move night.
-//   node apps-script/platform/tools/build-app.js [outDir] [--engine https://<ref>.supabase.co/functions/v1/xnk-engine/] [--signups <file>]
+// T-3171 (Wave 8, D57): the apps for every moved coach, as two Cloudflare Workers with static assets (no code running at
+// Cloudflare). Owner 2026-12-16: coaches and clients get separate apps, so clients never land on a coach login.
+//   app.xnkcoach.id   (Worker xnkcoach-app, clients)   /  client start page (app/index.html, role klien): pick the coach
+//                                                       /<slug>/klien/  that coach's portal
+//                                                       /<slug>/        old panel address: redirect page + clean-up worker
+//   coach.xnkcoach.id (Worker xnkcoach-coach, coaches) /  coach start page (same file, role coach)
+//                                                       /<slug>/        that coach's panel
+// The panel and portal are the same static app as xnk.my.id (own) or the Library build (lib, hub coaches, Wave 5),
+// calling the engine at <engine>/<slug>. Every coach shares one origin per site, so each coach page gets the hub's
+// storage prefix (xnk-library/hub-site/storage-prefix.js, inline at the top of <head>) and its own service-worker cache
+// prefix xnk-page-<slug>~panel~ / ~klien~ (Phase AB). The coach list is app/coaches.json; a coach is added there on
+// their move night.
+//   node apps-script/platform/tools/build-app.js [outDir] [--coach <dir>] [--engine https://<ref>.supabase.co/functions/v1/xnk-engine/] [--signups <file>]
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -26,6 +29,9 @@ const ROOT_FILES = ['favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon
 // Owner 2026-12-16: the coach panel and the client app must look different on the Home Screen. The panel installs as
 // "XNK Coach" with the inverted icon (white tile, black X); the client app stays "XNK" with the black icon.
 const PANEL_NAME = 'XNK Coach';
+const CLIENT_NAME = 'XNK';
+const APP_ORIGIN = 'https://app.xnkcoach.id';
+const COACH_ORIGIN = 'https://coach.xnkcoach.id';
 const PANEL_ICONS = [
   { src: '/icon-coach-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
   { src: '/icon-coach-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -82,6 +88,42 @@ function panelHead(html) {
   return html;
 }
 
+/** One start page per site: 'klien' on app.xnkcoach.id, 'coach' on coach.xnkcoach.id (app/index.html). */
+function startPage(role, coaches, theme) {
+  let page = fs.readFileSync(path.join(HERE, 'app', 'index.html'), 'utf8');
+  for (const k of ['__COACHES__', '__THEME__', '__DATA__', '__ROLE__']) {
+    if (page.split(k).length !== 2) throw new Error('build-app: app/index.html harus memuat ' + k + ' sekali.');
+  }
+  page = page.split('__THEME__').join('/' + theme);
+  // Coach picker (owner 2026-12-10: no typing of addresses, and no endless list once there are many coaches): the page
+  // carries every coach's public name, place and city; up to LIST_ALL coaches are listed at once, above that the page is
+  // search-first and shows the best LIST_MAX matches (app/index.html). Data is escaped for a <script> block.
+  const data = coaches.slice().sort((a, b) => a.brand.localeCompare(b.brand, 'id'))
+    .map(c => ({ s: c.slug, n: c.brand, w: [c.place.name, c.place.city].filter(Boolean).join(', '), c: c.place.city }));
+  page = page.replace('__DATA__', () => JSON.stringify(data).replace(/</g, '\\u003c'));
+  page = page.replace('__ROLE__', JSON.stringify(role));
+  // Role-specific head and copy: <!--coach:…--> / <!--klien:…--> blocks keep only the ones for this site.
+  page = page.replace(/<!--(coach|klien):([\s\S]*?)-->/g, (m, r, body) => (r === role ? body : ''));
+  if (/<!--(coach|klien):/.test(page)) throw new Error('build-app: blok peran tersisa di app/index.html.');
+  return page.split('__COACHES__').join(JSON.stringify(coaches.map(c => c.slug)));
+}
+
+/**
+ * The old panel address app.xnkcoach.id/<slug>/: a page that removes the old panel's worker, caches and push
+ * subscription on this device and then opens coach.xnkcoach.id/<slug>/ (same ?query and #hash), and a replacement
+ * worker at the old worker address (app/moved-sw.js) for devices that never open the page again.
+ */
+function movedPanel(slug) {
+  const to = COACH_ORIGIN + '/' + slug + '/';
+  const page = fs.readFileSync(path.join(HERE, 'app', 'moved.html'), 'utf8');
+  const sw = fs.readFileSync(path.join(HERE, 'app', 'moved-sw.js'), 'utf8');
+  const fill = t => t.split('__TO__').join(JSON.stringify(to)).split('__PREFIX__').join(JSON.stringify('xnk-page-' + slug + '~panel~'))
+    .split('__SHOWN__').join(COACH_ORIGIN.replace('https://', '') + '/' + slug + '/');
+  const out = { [slug + '/index.html']: fill(page), [slug + '/sw-app.js']: fill(sw) };
+  for (const [n, t] of Object.entries(out)) if (/__[A-Z]+__/.test(t.replace(/\/\*[\s\S]*?\*\//g, ''))) throw new Error('build-app: penanda tersisa di ' + n);
+  return out;
+}
+
 function shimFor(slug, kind) {
   const body = fs.readFileSync(SHIM, 'utf8').replace(/\/\*[\s\S]*?\*\//, '').trim().split('__SLUG__').join(slug);
   if (body.includes('__SLUG__')) throw new Error('build-app: __SLUG__ tersisa');
@@ -116,77 +158,76 @@ function build(opts) {
   const engine = String(opts.engine || ENGINE).replace(/\/?$/, '/');
   if (!/^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/xnk-engine\/$/.test(engine)) throw new Error('build-app: alamat engine tidak valid: ' + engine);
   const coaches = readCoaches(opts.coaches, opts.signups);
-  const files = {};
+  const files = {}, coachFiles = {};
   for (const c of coaches) {
     const exec = engine + c.slug;
+    // Owner 2026-12-16: the panel lives on coach.xnkcoach.id/<slug>/ (coachFiles), the client portal stays on
+    // app.xnkcoach.id/<slug>/klien/ (files). The old panel address on app.xnkcoach.id becomes a redirect page plus a
+    // clean-up worker at the old worker address (movedPanel).
+    Object.assign(files, movedPanel(c.slug));
     if (c.build === 'lib') {   // T-3173: the hub coaches' Library build (brand, "Didukung XNK"), calling the engine
       const t = TENANT().build({ exec, brand: c.brand }, { engine: true }).files;
-      for (const [dir, kind] of [['', 'panel'], ['klien/', 'klien']]) {
+      for (const [dir, kind, out] of [['', 'panel', coachFiles], ['klien/', 'klien', files]]) {
         const part = {};
         for (const [n, v] of Object.entries(t)) {
           if (n === 'lib-latest.json' || n === '.nojekyll') continue;
           if (dir ? n.startsWith(dir) : !n.startsWith('klien/')) part[dir ? n.slice(dir.length) : n] = v;
         }
-        for (const [n, v] of Object.entries(isolate(part, c.slug, kind))) files[c.slug + '/' + dir + n] = v;
+        for (const [n, v] of Object.entries(isolate(part, c.slug, kind))) out[c.slug + '/' + dir + n] = v;
       }
+      // The portal points at ../icon.svg (the panel folder on the Library's own sites): keep a copy on this site.
+      if (t['icon.svg']) files[c.slug + '/icon.svg'] = t['icon.svg'];
       continue;
     }
-    for (const [dir, site, kind] of [['', 'app', 'panel'], ['klien/', 'client', 'klien']]) {
+    for (const [dir, site, kind, dest] of [['', 'app', 'panel', coachFiles], ['klien/', 'client', 'klien', files]]) {
       const base = '/' + c.slug + '/' + dir;
       const built = STATIC.build({ site, exec, manifest: base + 'manifest.webmanifest' });
       if (kind === 'panel') built['index.html'] = panelHead(built['index.html']);
       const out = isolate(built, c.slug, kind, kind === 'panel' ? 'coach-icon-1' : '');
-      out['manifest.webmanifest'] = kind === 'panel' ? manifest(base, PANEL_NAME, PANEL_ICONS) : manifest(base);
-      for (const [n, t] of Object.entries(out)) files[c.slug + '/' + dir + n] = t;
+      out['manifest.webmanifest'] = kind === 'panel' ? manifest(base, PANEL_NAME, PANEL_ICONS) : manifest(base, CLIENT_NAME);
+      for (const [n, t] of Object.entries(out)) dest[c.slug + '/' + dir + n] = t;
     }
   }
-  // The start page is the coach panel's login (owner's rule: every login / start page uses that look), so it loads the
-  // panel's own theme file, copied to the root under the same content-hashed name.
+  // The start pages are the coach panel's login (owner's rule: every login / start page uses that look), so they load
+  // the panel's own theme file, copied to each site's root under the same content-hashed name.
   const panel = STATIC.build({ site: 'app', exec: engine + 'x' });
   const theme = Object.keys(panel).find(n => /^theme\.[0-9a-f]+\.css$/.test(n));
   if (!theme) throw new Error('build-app: theme.<hash>.css tidak ada di build panel.');
-  files[theme] = panel[theme];
-  let page = fs.readFileSync(path.join(HERE, 'app', 'index.html'), 'utf8');
-  if (page.split('__COACHES__').length !== 2) throw new Error('build-app: app/index.html harus memuat __COACHES__ sekali.');
-  if (page.split('__THEME__').length !== 2) throw new Error('build-app: app/index.html harus memuat __THEME__ sekali.');
-  page = page.split('__THEME__').join('/' + theme);
-  // Coach picker (owner 2026-12-10: no typing of addresses, and no endless list once there are many coaches): the page
-  // carries every coach's public name, place and city; up to LIST_ALL coaches are listed at once, above that the page is
-  // search-first and shows the best LIST_MAX matches (app/index.html). Data is escaped for a <script> block.
-  const data = coaches.slice().sort((a, b) => a.brand.localeCompare(b.brand, 'id'))
-    .map(c => ({ s: c.slug, n: c.brand, w: [c.place.name, c.place.city].filter(Boolean).join(', '), c: c.place.city }));
-  if (!page.includes('__DATA__')) throw new Error('build-app: __DATA__ tidak ada di app/index.html.');
-  page = page.replace('__DATA__', () => JSON.stringify(data).replace(/</g, '\\u003c'));
-  files['index.html'] = page.split('__COACHES__').join(JSON.stringify(coaches.map(c => c.slug)));
+  files[theme] = coachFiles[theme] = panel[theme];
+  files['index.html'] = startPage('klien', coaches, theme);
+  coachFiles['index.html'] = startPage('coach', coaches, theme);
   // Unknown addresses go back to the start page (Cloudflare serves 404.html with status 404).
   // T-3173: a coach who just signed up opens /<slug>/?baru before the rebuild that adds them is live: wait here and open
   // the app as soon as it answers (checked every 15 s, at most 15 minutes).
-  files['404.html'] = '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>XNK Coach</title>' +
+  files['404.html'] = coachFiles['404.html'] = '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>XNK Coach</title>' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<noscript><meta http-equiv="refresh" content="0; url=/?pilih"></noscript>' +
     '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:1rem/1.5 system-ui,sans-serif;background:#fafaf9;color:#0b0b0b;padding:1.5rem;text-align:center}' +
     '@media (prefers-color-scheme:dark){body{background:#0b0b0b;color:#f5f5f3}}p{max-width:24rem;margin:.4rem auto}b{font-size:1.25rem}</style>' +
     '<div id="w" hidden><p><b>Aplikasi Anda sedang disiapkan</b></p><p>Biasanya selesai dalam beberapa menit. Halaman ini terbuka sendiri saat siap.</p></div>' +
-    '<a id="a" href="/?pilih">Buka XNK Coach</a>' +
+    '<a id="a" href="/?pilih">Buka halaman masuk</a>' +
     '<script>(function(){var p=location.pathname,m=/^\\/[a-z0-9-]+\\/(klien\\/)?$/.test(p);' +
     'if(!m||!/[?&]baru\\b/.test(location.search)){location.replace("/?pilih");return;}' +
     'document.getElementById("w").hidden=false;document.getElementById("a").hidden=true;var n=0;' +
     'function t(){if(++n>60){location.replace("/?pilih");return;}fetch(p,{cache:"no-store"}).then(function(r){if(r.ok)location.replace(p);else setTimeout(t,15000);},function(){setTimeout(t,15000);});}' +
     'setTimeout(t,15000);})();</script>\n';
-  files['manifest.webmanifest'] = manifest('/', 'XNK Coach');
-  files['robots.txt'] = 'User-agent: *\nDisallow: /\n';
-  files['.well-known/assetlinks.json'] = assetLinks();   // the app is for logged-in people; xnkcoach.id is the public site
-  for (const f of ROOT_FILES) files[f] = fs.readFileSync(path.join(ROOT, f));
-  files['wrangler.jsonc'] = JSON.stringify({
-    name: 'xnkcoach-app', compatibility_date: '2026-12-01',
-    assets: { directory: '.', not_found_handling: '404-page', html_handling: 'auto-trailing-slash' },
-    routes: [{ pattern: 'app.xnkcoach.id', custom_domain: true }],
-  }, null, 2) + '\n';
-  files['.assetsignore'] = 'wrangler.jsonc\n.assetsignore\n.git\n';
-  for (const [n, t] of Object.entries(files)) {
-    if (typeof t === 'string' && /script\.google\.com\/macros\/s\//.test(t) && /config\.js$/.test(n)) throw new Error('build-app: ' + n + ' masih memanggil Apps Script.');
+  files['manifest.webmanifest'] = manifest('/', CLIENT_NAME);
+  coachFiles['manifest.webmanifest'] = manifest('/', PANEL_NAME, PANEL_ICONS);
+  for (const [out, name, host] of [[files, 'xnkcoach-app', 'app.xnkcoach.id'], [coachFiles, 'xnkcoach-coach', 'coach.xnkcoach.id']]) {
+    out['robots.txt'] = 'User-agent: *\nDisallow: /\n';
+    out['.well-known/assetlinks.json'] = assetLinks();   // the apps are for logged-in people; xnkcoach.id is the public site
+    for (const f of ROOT_FILES) out[f] = fs.readFileSync(path.join(ROOT, f));
+    out['wrangler.jsonc'] = JSON.stringify({
+      name, compatibility_date: '2026-12-01',
+      assets: { directory: '.', not_found_handling: '404-page', html_handling: 'auto-trailing-slash' },
+      routes: [{ pattern: host, custom_domain: true }],
+    }, null, 2) + '\n';
+    out['.assetsignore'] = 'wrangler.jsonc\n.assetsignore\n.git\n';
+    for (const [n, t] of Object.entries(out)) {
+      if (typeof t === 'string' && /script\.google\.com\/macros\/s\//.test(t) && /config\.js$/.test(n)) throw new Error('build-app: ' + n + ' masih memanggil Apps Script.');
+    }
   }
-  return { files, coaches };
+  return { files, coachFiles, coaches };
 }
 
 // Fase AL Wave 4 (T-3304): the Android apps (app/android.json) may open this site as a Trusted Web Activity.
@@ -209,7 +250,7 @@ function write(outDir, files) {
   }
 }
 
-module.exports = { build, write, readCoaches, isolate, assetLinks, RESERVED, ENGINE };
+module.exports = { build, write, readCoaches, isolate, assetLinks, RESERVED, ENGINE, APP_ORIGIN, COACH_ORIGIN };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -217,8 +258,12 @@ if (require.main === module) {
   const engine = ei >= 0 ? args.splice(ei, 2)[1] : undefined;
   const si = args.indexOf('--signups');
   const signups = si >= 0 ? path.resolve(args.splice(si, 2)[1]) : undefined;
+  const ci = args.indexOf('--coach');
+  const coachOut = path.resolve(ci >= 0 ? args.splice(ci, 2)[1] : path.join(ROOT, 'dist', 'xnkcoach-coach'));
   const out = path.resolve(args[0] || path.join(ROOT, 'dist', 'xnkcoach-app'));
   const r = build({ engine, signups });
   write(out, r.files);
-  console.log('app.xnkcoach.id: ' + Object.keys(r.files).length + ' files, coaches ' + r.coaches.map(c => c.slug).join(', ') + ' → ' + path.relative(process.cwd(), out));
+  write(coachOut, r.coachFiles);
+  console.log('app.xnkcoach.id: ' + Object.keys(r.files).length + ' files, coach.xnkcoach.id: ' + Object.keys(r.coachFiles).length +
+    ' files, coaches ' + r.coaches.map(c => c.slug).join(', ') + ' → ' + path.relative(process.cwd(), out) + ', ' + path.relative(process.cwd(), coachOut));
 }

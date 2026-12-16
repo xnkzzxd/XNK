@@ -557,7 +557,10 @@ function _pushDeclarative_(p, sub) {
   try { host = /^https:\/\/([^\/:?#]+)/.exec(sub.endpoint)[1].toLowerCase(); } catch (e) { return p; }
   if (!/(^|\.)push\.apple\.com$/.test(host)) return p;
   var site = _pushProp_('SITE_URL');
-  if (!/^https:\/\/[^\s]+$/.test(site)) return p;
+  // Panel di alamatnya sendiri (PANEL_URL, mis. coach.xnkcoach.id/<slug>/; pemilik 2026-12-16), portal tetap SITE_URL/klien/.
+  var panel = sub.role === 'member' ? '' : _pushProp_('PANEL_URL');
+  if (/^https:\/\/[^\s]+$/.test(panel)) site = panel;
+  else if (!/^https:\/\/[^\s]+$/.test(site)) return p;
   var base = site.replace(/\/?$/, '/') + (sub.role === 'member' ? 'klien/' : '');
   var url = String(p.url || '/');
   var nav = url.charAt(0) === '/' ? base + url.slice(1) : base;

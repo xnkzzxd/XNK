@@ -19,7 +19,7 @@
     }
   }
   // ── Pasang aplikasi panel (Pengaturan → Akun): APK / MSI / DMG dari GitHub Release "app-latest" (workflow apps.yml),
-  // Hanya untuk panel pemilik (xnk.my.id atau app.xnkcoach.id/xnk/), bukan di hub, bukan di dalam aplikasi itu sendiri
+  // Hanya untuk panel pemilik (xnk.my.id atau coach.xnkcoach.id/xnk/), bukan di hub, bukan di dalam aplikasi itu sendiri
   // (WebView XNKAndroid, Trusted Web Activity = html.app-shell, Pake) dan bukan saat sudah terpasang sebagai PWA.
   var APP_DL = 'https://github.com/xnkzzxd/' + ['X', 'NK'].join('') + '/releases/download/app-latest/' + ['X', 'NK'].join('') + '-Panel-';
   var pwaPrompt = null;
@@ -31,7 +31,7 @@
   };
   window.pasangCardHtml = function () {
     var host = String(location.hostname || '');
-    var own = /(^|\.)xnk\.my\.id$/.test(host) || (host === 'app.xnkcoach.id' && /^\/xnk\//.test(location.pathname));
+    var own = /(^|\.)xnk\.my\.id$/.test(host) || ((host === 'coach.xnkcoach.id' || host === 'app.xnkcoach.id') && /^\/xnk\//.test(location.pathname));
     if (!own) return '';
     var ua = navigator.userAgent || '';
     if (/XNKAndroid|XNKiOS|Pake|Tauri/i.test(ua) || document.documentElement.classList.contains('app-shell')) return '';
