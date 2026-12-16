@@ -7,6 +7,8 @@
 // Property XNK_READONLY terisi tangan.
 // T-2252 (coach keluar): argumen ke-4 `left` = coach sudah berhenti memakai XNK (XNK_LEFT). Baca saja tetap sama; yang
 // berbeda hanya pekerjaan latar yang tidak perlu lagi (runWarmTick dilewati). Data tidak pernah dihapus.
+// XNK HQ baru (docs/platform/HQ2.md): argumen ke-5 `panel` = coach dinonaktifkan pemilik. Hanya panel coach yang baca
+// saja (fungsi admin, _apiAdmin_); klien tetap bisa booking, mencatat latihan dan seterusnya (XNK_READONLY_SCOPE=panel).
 
 var READONLY_MSG = 'Mode baca saja: data bisa dilihat, tetapi belum bisa diubah untuk sementara.';
 
@@ -25,6 +27,17 @@ function _hubLeft_() {
   return String(props.getProperty('HUB_SECRET') || '').length >= 32;
 }
 
+/** true bila baca saja hanya untuk panel coach (nonaktif dari XNK HQ); klien tetap jalan. */
+function _readonlyPanelOnly_() {
+  if (_moveFrozen_()) return false;
+  return PropertiesService.getScriptProperties().getProperty('XNK_READONLY_SCOPE') === 'panel';
+}
+
+/** Untuk portal klien: baca saja yang mengenai klien (tidak saat hanya panel). */
+function _readonlyClients_() {
+  return _readonlyOn_() && !_readonlyPanelOnly_();
+}
+
 /** Untuk getAdminBootstrap: null bila mati, {on, note} bila menyala. */
 function _readonlyInfo_() {
   if (!_readonlyOn_()) return null;
@@ -37,6 +50,7 @@ function _readonlyGate_(fn) {
   if (!Object.prototype.hasOwnProperty.call(_apiWrites_(), fn)) return;
   if (!_readonlyOn_()) return;
   if (PLAN_PAY_FNS.indexOf(fn) !== -1 && !_hubLeft_()) return;   // T-3176: bayar paket tetap bisa saat baca saja
+  if (_readonlyPanelOnly_() && !Object.prototype.hasOwnProperty.call(_apiAdmin_(), fn)) return;   // nonaktif: klien tetap jalan
   var err = new Error(READONLY_MSG);
   err.code = 'readonly';
   throw err;
@@ -48,9 +62,10 @@ function _readonlyGate_(fn) {
  * @param {boolean} on true = baca saja; selain true = mati
  * @param {string=} note catatan singkat untuk pita di panel coach (maks 200 huruf)
  * @param {boolean=} left T-2252: true = coach keluar (hanya bersama on = true); selain itu tanda keluar dihapus
+ * @param {boolean=} panel HQ baru: true = hanya panel coach yang baca saja (nonaktif); klien tetap jalan
  * @return {{on: boolean, note: string, changed: boolean, left: boolean}}
  */
-function hubReadonly(secret, on, note, left) {
+function hubReadonly(secret, on, note, left, panel) {
   _hubAuth_(secret);
   var props = PropertiesService.getScriptProperties();
   var want = on === true;
@@ -60,9 +75,12 @@ function hubReadonly(secret, on, note, left) {
   if (want) props.setProperty('XNK_READONLY', 'true'); else props.deleteProperty('XNK_READONLY');
   if (n) props.setProperty('XNK_READONLY_NOTE', n); else props.deleteProperty('XNK_READONLY_NOTE');
   var wantLeft = want && left === true;
+  var wantPanel = want && !wantLeft && panel === true;
+  var wasPanel = props.getProperty('XNK_READONLY_SCOPE') === 'panel';
+  if (wantPanel) props.setProperty('XNK_READONLY_SCOPE', 'panel'); else props.deleteProperty('XNK_READONLY_SCOPE');
   var wasLeft = props.getProperty('XNK_LEFT') === 'true';
   if (wantLeft) props.setProperty('XNK_LEFT', 'true'); else props.deleteProperty('XNK_LEFT');
-  var changed = was !== want || wasNote !== n || wasLeft !== wantLeft;
+  var changed = was !== want || wasNote !== n || wasLeft !== wantLeft || wasPanel !== wantPanel;
   if (changed) props.setProperty('XNK_READONLY_AT', new Date().toISOString());
-  return { on: _readonlyOn_(), note: n, changed: changed, left: _hubLeft_() };
+  return { on: _readonlyOn_(), note: n, changed: changed, left: _hubLeft_(), panel: _readonlyOn_() && _readonlyPanelOnly_() };
 }

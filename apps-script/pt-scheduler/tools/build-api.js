@@ -26,6 +26,13 @@ ${group('member: member token', L.MEMBER)}
   };
 }
 
+// Fungsi panel (admin token). Saat coach dinonaktifkan XNK HQ (XNK_READONLY_SCOPE=panel) hanya ini yang ditolak.
+function _apiAdmin_() {
+  return {
+${L.ADMIN.map(n => `    ${n}: 1,`).join('\n')}
+  };
+}
+
 // T-2251: fungsi tulis (tests/api-lists.js WRITE). Ditolak _readonlyGate_ saat mode baca saja menyala.
 function _apiWrites_() {
   return {

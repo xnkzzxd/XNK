@@ -1,0 +1,944 @@
+// New XNK HQ, wave 1 (docs/platform/HQ2.md): the server for the new /adminxnk on xnkcoach.id. Same engine route as the
+// old dashboard (…/xnk-engine/hq, {fn, args} → {ok, data}, same owner PIN and session token); functions named hq*
+// are answered here, the old pusat* ones by adapters/hq.js. Data lives in the hq_* tables (adapters/hq.sql).
+//
+// What is new: coach list and detail with numbers from the database, plans with a one-off custom plan, free access with
+// an end action chosen each time, per-coach discount and promo codes (they stack: coach discount first, then the code on
+// what is left, never below Rp 0), trial edit, referrals, payments, banner, change log, capacity, nonaktif (coach panel
+// read-only, clients keep working) and a "tell the coach" switch on each save (email now; push through o.notifyPush).
+//
+// Sending to the coach stays in one place: after a change here, legacy.syncCoach(slug) runs the old HQ's plan and
+// read-only push, which reads the same tables through rules() below. So the old and the new HQ never disagree.
+// Runs in Node (tests) and Deno (engine). No client data is read or written: numbers and the coach's own account only.
+'use strict';
+
+const LOCK = 7177;   // same advisory lock as adapters/hq.js
+const WIB = 7 * 3600 * 1000;
+const DAILY_HOUR = 6;
+const PAID = ['starter', 'pro30', 'pro', 'studio'];
+const TIERS_ALL = ['free', 'starter', 'pro30', 'pro', 'studio'];
+const METHODS = ['transfer', 'qris', 'tunai'];
+const CODE_RE = /^[A-Z0-9-]{3,20}$/;
+const INACTIVE_NOTE = 'Akun dinonaktifkan oleh XNK. Klien tetap bisa memakai aplikasi.';
+
+// ── Pure rules: shared with adapters/hq.js (what the coach gets, what a bill costs) ─────────────────────────────────
+
+function rules(P) {
+  const perkRow = r => ({
+    id: Number(r.id), tier: r.tier || '', until: r.until || '', after: r.after || 'free', afterTier: r.after_tier || '',
+    discKind: r.disc_kind || '', discValue: Number(r.disc_value) || 0, bills: r.bills == null ? null : Number(r.bills),
+    reason: r.reason || '', notify: r.notify === true, at: new Date(r.created_at).toISOString(),
+  });
+  const useRow = r => ({
+    id: Number(r.id), code: r.code, at: new Date(r.at).toISOString(), kind: r.kind, value: Number(r.value) || 0,
+    bills: r.bills == null ? null : Number(r.bills), plans: Array.isArray(r.plans) ? r.plans : [],
+  });
+  const freeOf = ctx => { const f = ctx.perks && ctx.perks.free; return f && (!f.until || ctx.today <= f.until) ? f : null; };
+  const applied = (src, pays) => (pays || []).filter(p => p.kind === 'langganan' && String(p.disc || '').split(',').indexOf(src) !== -1).length;
+  const cutOf = (kind, value, price) => Math.min(price, kind === 'pct' ? Math.round(price * Math.min(100, value) / 100) : value);
+  const customWant = (c) => {
+    const coaches = Math.max(1, Number(c.coaches) || 1);
+    return { tier: coaches > 1 ? 'studio' : 'pro', features: (c.features || []).slice(), limits: { clients: Math.max(0, Number(c.clients) || 0), coaches } };
+  };
+  const tierWant = (tier, plan) => (tier === 'custom' && plan && plan.custom ? customWant(plan.custom) : { tier });
+  const extra = (w, ctx) => { if (ctx.pay) w.pay = ctx.pay; if (ctx.wa) w.upgradeWa = ctx.wa; return w; };
+
+  /** The open discount and promo code for the next subscription bill of this coach (tier = billed plan). */
+  function discounts(ctx) {
+    const s = ctx.sub, pays = s.pay || [], out = [];
+    const d = ctx.perks && ctx.perks.discount;
+    if (d && d.discKind && (d.bills == null || applied('perk:' + d.id, pays) < d.bills)) out.push({ src: 'perk:' + d.id, kind: d.discKind, value: d.discValue, from: 'coach' });
+    const tier = s.tier === 'lain' ? 'custom' : s.tier;
+    const uses = (ctx.uses || []).filter(u => u.kind !== 'months' && (!u.plans.length || u.plans.indexOf(tier) !== -1) &&
+      (u.bills == null || applied('code:' + u.id, pays) < u.bills));
+    if (uses.length) { const u = uses[uses.length - 1]; out.push({ src: 'code:' + u.id, kind: u.kind, value: u.value, from: 'code', code: u.code }); }
+    return out;
+  }
+  /** Price of a subscription bill: coach discount first, then the promo code on what is left (Zan, 16 Dec). */
+  function bill(ctx, base) {
+    let price = Math.max(0, Math.floor(Number(base) || 0));
+    const normal = price, parts = [];
+    discounts(ctx).forEach((x) => { const cut = cutOf(x.kind, x.value, price); price -= cut; parts.push(Object.assign({ cut }, x)); });
+    return { normal, price: Math.max(0, price), parts, src: parts.map(x => x.src).join(',') };
+  }
+  /** Free access or a custom plan change what the coach gets; null = the old rules apply. */
+  function planOverride(ctx) {
+    const s = ctx.sub, plan = ctx.plan || {}, f = freeOf(ctx);
+    if (f) {
+      const w = extra(tierWant(f.tier, plan), ctx);
+      if (f.until) {
+        // The coach drops by itself on the next day if HQ is late; the daily tick then sends the real plan.
+        const post = s.tier === 'lain' && plan.custom ? customWant(plan.custom).tier : s.tier;
+        w.trialUntil = f.until; w.after = P.PUSAT_PLAN_TIER[post] ? post : 'free';
+        if (s.plan === 'bulanan' && s.due) w.bill = { cycle: s.cycle, due: s.due, price: bill(ctx, s.price).price };
+      }
+      w.free = { until: f.until };
+      return w;
+    }
+    if (s.tier === 'lain' && plan.custom) {
+      const st = P.subStatus_(s, ctx.today);
+      if (st.state === 'turun') return extra({ tier: 'free' }, ctx);
+      const w = extra(customWant(plan.custom), ctx);
+      if (s.plan === 'bulanan' && s.due) w.bill = { cycle: s.cycle, due: s.due, price: s.price };
+      else if (s.plan === 'sekali') w.bill = { cycle: 'lifetime', due: '', price: s.price };
+      return w;
+    }
+    return null;
+  }
+  /** Nonaktif = coach panel read-only (clients keep working); free access = never read-only by date. */
+  function roOverride(ctx) {
+    if (ctx.inactive) return { on: true, note: INACTIVE_NOTE, left: false, panel: true };
+    if (freeOf(ctx) && ctx.sub.ro !== 'on') return { on: false, note: '', left: false };
+    return null;
+  }
+  /** No due-date email while nonaktif or while free access covers the due day. */
+  function quietBill(ctx) {
+    const f = freeOf(ctx);
+    return !!ctx.inactive || !!(f && (!f.until || f.until >= ctx.sub.due));
+  }
+  return { perkRow, useRow, freeOf, applied, discounts, bill, planOverride, roOverride, quietBill, customWant };
+}
+
+// ── Server ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+function createHq2(o) {
+  const sql = o.sql, P = o.pure, R = rules(P);
+  const legacy = o.legacy;                    // createHq() instance: call, syncCoach, payReqs
+  const now = o.now || (() => Date.now());
+  const mail = o.mail || null;                // {send({to, subject, text})}
+  const notifyPush = o.notifyPush || null;    // async (slug, {title, body}) → bool (wave 3)
+  const addCoach = o.addCoach || null;        // async ({slug, name, email}) → {slug, pin}
+  const measure = o.measure || null;          // async () → {nums:{db, storage, calls, egress}, coaches}
+  const limits = o.limits || null;            // {db, storage, calls, egress}
+  const rebuildApp = o.rebuildApp || null;
+  const appUrl = (o.appUrl || 'https://app.xnkcoach.id').replace(/\/+$/, '');
+
+  const iso = t => new Date(t == null ? now() : t).toISOString();
+  const today = () => new Date(now() + WIB).toISOString().slice(0, 10);
+  const errMsg = e => String(e && e.message ? e.message : e);
+  const bad = m => new Error(m);
+  const rp = n => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+  const txt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+  const int = (v, what, min, max) => {
+    const t = String(v == null ? '' : v).replace(/[.\s]/g, '').trim();
+    const n = Number(t);
+    if (t === '' || !isFinite(n) || Math.floor(n) !== n || n < min || n > max) throw bad(what + ' harus bilangan bulat ' + min + '–' + max + '.');
+    return n;
+  };
+  const tierName = (t, custom) => t === 'custom' || t === 'lain' ? (custom && custom.name) || 'Custom' : t === 'gratis' ? 'Komplimen' : ((P.PUSAT_TIERS[t] || {}).name || t);
+
+  // ── Auth: the same session token as pusatLogin (hq_settings SESSION_SECRET) ─────────────────────────────────────
+  const enc = new TextEncoder();
+  const b64u = buf => { let s = ''; new Uint8Array(buf).forEach(b => { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  async function hmac(key, s) {
+    const k = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    return b64u(await crypto.subtle.sign('HMAC', k, enc.encode(s)));
+  }
+  function eq(a, b) { a = String(a); b = String(b); let d = a.length ^ b.length; for (let i = 0; i < a.length && i < b.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+  async function requireOwner(token) {
+    const r = await sql`select value from hq_settings where key = 'SESSION_SECRET'`;
+    const key = r.length ? String(r[0].value) : '';
+    const parts = String(token || '').split('.'), exp = Number(parts[0]);
+    if (key.length < 32 || parts.length !== 2 || !exp || exp < now() || !eq(parts[1], await hmac(key, parts[0]))) throw new Error('AUTH: Sesi berakhir. Masuk lagi.');
+  }
+  async function locked(fn) { return sql.begin(async (tx) => { await tx`select pg_advisory_xact_lock(${LOCK})`; return fn(tx); }); }
+  const has = async (tx, t) => (await tx`select to_regclass(${t}) is not null as ok`)[0].ok;
+
+  // ── Snapshot: everything HQ shows (a handful of coaches), read once per call ──────────────────────────────────
+  async function snapshot(tx) {
+    tx = tx || sql;
+    const X = { coaches: {}, order: [] };
+    for (const r of await tx`select * from hq_coaches order by registered_at, slug`) {
+      X.coaches[r.slug] = { slug: r.slug, exec: r.exec, at: iso(r.registered_at), source: r.source || '', inactive: r.inactive === true, hidden: r.hidden === true,
+        out: r.out_state || null, status: r.status || null, sub: null, plan: {}, pays: [], perks: {}, uses: [], tenant: null, last: '', rows: null, refs: [], ref: null };
+      X.order.push(r.slug);
+    }
+    const C = s => X.coaches[s];
+    for (const r of await tx`select * from hq_subs`) {
+      if (!C(r.slug)) continue;
+      C(r.slug).sub = { tier: P.PUSAT_TIER_KEYS.indexOf(r.tier) !== -1 ? r.tier : 'gratis', cycle: P.PUSAT_CYCLES.indexOf(r.cycle) !== -1 ? r.cycle : 'bulanan',
+        price: Number(r.price) || 0, due: P.validDate_(r.due) ? r.due : '', email: r.email || '', ro: r.ro || 'auto', trial: P.validDate_(r.trial) ? r.trial : '', pay: [] };
+    }
+    for (const r of await tx`select * from hq_plans`) if (C(r.slug)) C(r.slug).plan = { custom: r.custom || null, limits: r.limits || null, pushed: r.pushed || null, add: r.add_f || [], off: r.off_f || [] };
+    for (const r of await tx`select * from hq_payments order by slug, id`) {
+      if (!C(r.slug)) continue;
+      C(r.slug).pays.push({ at: r.at, date: r.date, amount: Number(r.amount) || 0, kind: r.kind, due: r.due, next: r.next, note: r.note, method: r.method || '', code: r.code || '', disc: r.disc_src || '' });
+    }
+    for (const r of await tx`select * from hq_perks where ended_at = '' order by id`) if (C(r.slug)) C(r.slug).perks[r.kind] = R.perkRow(r);
+    for (const r of await tx`select u.id, u.slug, u.at, u.code, u.by, c.kind, c.value, c.bills, c.plans from hq_code_uses u join hq_codes c on c.code = u.code order by u.id`) {
+      if (C(r.slug)) C(r.slug).uses.push(Object.assign(R.useRow(r), { by: r.by }));
+    }
+    for (const r of await tx`select * from hq_referrals order by signed_at`) {
+      const x = { invited: r.invited, inviter: r.inviter, signed: iso(r.signed_at), paid: r.paid_at, rewarded: r.rewarded_at };
+      if (C(r.inviter)) C(r.inviter).refs.push(x);
+      if (C(r.invited)) C(r.invited).ref = x;
+    }
+    if (await has(tx, 'tenants')) {
+      for (const r of await tx`select tenant_id, brand, email, created_at, blocked from tenants`) {
+        if (C(r.tenant_id)) C(r.tenant_id).tenant = { brand: r.brand, email: r.email, at: iso(r.created_at), blocked: r.blocked === true };
+      }
+    }
+    if (await has(tx, 'tenant_state')) {
+      for (const r of await tx`select tenant_id, updated_at from tenant_state`) if (C(r.tenant_id)) C(r.tenant_id).last = iso(r.updated_at);
+    }
+    if (await has(tx, 'sheet_meta')) {
+      for (const r of await tx`select tenant_id, n_rows from sheet_meta where sheet = 'MemberData'`) if (C(r.tenant_id)) C(r.tenant_id).rows = Math.max(0, Number(r.n_rows) - 1);
+    }
+    X.order.forEach((s) => { const c = C(s); if (!c.sub) c.sub = { tier: 'gratis', cycle: 'bulanan', price: 0, due: '', email: '', ro: 'auto', trial: '', pay: [] }; c.sub.pay = c.pays; c.sub.plan = P.planOf_(c.sub.tier, c.sub.cycle); });
+    return X;
+  }
+  const ctxOf = c => ({ today: today(), sub: c.sub, plan: c.plan, perks: c.perks, uses: c.uses, inactive: c.inactive });
+
+  function tierPrice(c, tier, cycle) {
+    if (tier === 'lain' || tier === 'custom') return c.plan.custom ? Number(c.plan.custom.price) || 0 : 0;
+    const row = P.PUSAT_TIERS[tier];
+    if (!row || row[cycle] == null) return 0;
+    const lim = tier === 'studio' ? ((c.plan.limits || {}).coaches || 0) : 0;
+    return row[cycle] + (lim > 5 ? (lim - 5) * P.PUSAT_EXTRA_COACH * P.PUSAT_CYCLE_X[cycle] : 0);
+  }
+  const trialOn = c => !!(c.sub.trial && today() <= c.sub.trial && c.sub.tier === 'free');
+
+  // ── Views ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  function row(c) {
+    const s = c.sub, st = P.subStatus_(s, today()), f = R.freeOf(ctxOf(c)), d = c.perks.discount || null, tr = trialOn(c);
+    const usage = c.plan.pushed && c.plan.pushed.usage && c.plan.pushed.usage.clients;
+    const tierLim = s.tier === 'lain' && c.plan.custom ? Number(c.plan.custom.clients) || 0 : (P.PUSAT_PLAN_TIER[tr ? 'pro' : s.tier] || {}).clients || 0;
+    const clients = { used: usage && usage.used != null ? usage.used : c.rows, max: usage && usage.max != null ? usage.max : (c.plan.limits && c.plan.limits.clients != null ? c.plan.limits.clients : tierLim) };
+    const b = R.bill(ctxOf(c), s.price);
+    const paid = s.plan !== 'gratis' && s.price > 0;
+    let tag = 'aktif';
+    if (c.out) tag = 'keluar';
+    else if (c.inactive) tag = 'nonaktif';
+    else if (f) tag = 'gratis';
+    else if (tr) tag = 'trial';
+    else if (st.state === 'tenggang' || st.state === 'turun') tag = 'telat';
+    else if (clients.max > 0 && clients.used != null && clients.used >= clients.max) tag = 'penuh';
+    else if (s.tier === 'free') tag = 'free';
+    else if (s.tier === 'gratis') tag = 'komplimen';
+    const groups = [];
+    if (!c.out) {
+      if (c.inactive) groups.push('nonaktif');
+      if (f || s.tier === 'gratis') groups.push('gratis');
+      else if (tr) groups.push('trial');
+      else if (s.tier === 'free') groups.push('free');
+      else if (paid) groups.push('bayar');
+      if (d || b.parts.length) groups.push('diskon');
+      if (st.state === 'tenggang' || st.state === 'turun') groups.push('telat');
+    }
+    return {
+      slug: c.slug, name: (c.tenant && c.tenant.brand) || c.slug, email: s.email || (c.tenant && c.tenant.email) || '', source: c.source,
+      panel: appUrl + '/' + c.slug + '/', tier: s.tier, plan: tr ? 'Pro trial' : tierName(s.tier, c.plan.custom), cycle: s.cycle, price: s.price, bill: b.price,
+      due: s.due, state: st.state, days: st.days, trial: tr ? s.trial : '', free: f ? { tier: f.tier, name: tierName(f.tier, c.plan.custom), until: f.until, after: f.after, afterTier: f.afterTier } : null,
+      discount: d ? { kind: d.discKind, value: d.discValue, bills: d.bills, left: d.bills == null ? null : Math.max(0, d.bills - R.applied('perk:' + d.id, c.pays)) } : null,
+      clients, last: c.last, since: (c.tenant && c.tenant.at) || c.at, inactive: c.inactive, hidden: c.hidden, out: !!c.out, tag, groups,
+    };
+  }
+  function coachView(X, slug, logRows) {
+    const c = X.coaches[slug];
+    const r = row(c), b = R.bill(ctxOf(c), c.sub.price);
+    return Object.assign(r, {
+      custom: c.plan.custom || null, limits: c.plan.limits || null, features: c.plan.custom ? c.plan.custom.features : null,
+      billParts: b.parts.map(x => ({ from: x.from, code: x.code || '', kind: x.kind, value: x.value, cut: x.cut })),
+      pays: c.pays.slice().reverse().slice(0, 20).map(p => ({ at: p.at, date: p.date, amount: p.amount, kind: p.kind, note: p.note, method: p.method, code: p.code })),
+      codes: c.uses.map(u => ({ code: u.code, kind: u.kind, value: u.value, at: u.at, by: u.by, left: u.kind === 'months' || u.bills == null ? null : Math.max(0, u.bills - R.applied('code:' + u.id, c.pays)) })),
+      invite: { link: 'https://xnkcoach.id/daftar?ajak=' + slug, invited: c.refs.length, paid: c.refs.filter(x => x.paid).length, free: c.refs.filter(x => x.rewarded).length,
+        list: c.refs.map(x => ({ slug: x.invited, signed: x.signed, paid: x.paid, rewarded: x.rewarded })) },
+      invitedBy: c.ref ? c.ref.inviter : '',
+      synced: c.plan.pushed ? { at: c.plan.pushed.at || '', error: c.plan.pushed.error || '' } : null,
+      log: logRows || [],
+    });
+  }
+  async function logOf(slug, limit) {
+    const rows = slug ? await sql`select * from hq_log where slug = ${slug} order by id desc limit ${limit || 30}` : await sql`select * from hq_log order by id desc limit ${limit || 50}`;
+    return rows.map(r => ({ at: iso(r.at), slug: r.slug, what: r.what, by: r.by, notified: r.notified === true }));
+  }
+
+  function codeView(r, uses) {
+    const n = uses.filter(u => u.code === r.code).length;
+    return { code: r.code, kind: r.kind, value: Number(r.value), bills: r.bills == null ? null : Number(r.bills), maxUses: r.max_uses == null ? null : Number(r.max_uses),
+      plans: r.plans || [], until: r.until || '', on: r.is_on === true && (!r.until || today() <= r.until), uses: n };
+  }
+  async function codesAll() {
+    const uses = await sql`select code, slug from hq_code_uses`;
+    return (await sql`select * from hq_codes order by created_at desc`).map(r => codeView(r, uses));
+  }
+  async function bannersOn() {
+    return (await sql`select * from hq_banners where is_on order by id desc`).filter(b => !b.until || today() <= b.until)
+      .map(b => ({ id: Number(b.id), text: b.text, target: b.target, until: b.until, at: iso(b.created_at) }));
+  }
+
+  async function capacity() {
+    if (!measure || !limits) return null;
+    try {
+      const m = await measure();
+      const L = { db: 'Database', storage: 'Storage', calls: 'Panggilan fungsi', egress: 'Data keluar' };
+      return Object.keys(L).map(k => ({ key: k, name: L[k], used: Number(m.nums[k]) || 0, limit: limits[k], pct: Math.round((Number(m.nums[k]) || 0) / limits[k] * 1000) / 10 }));
+    } catch (e) { return { error: errMsg(e).slice(0, 120) }; }
+  }
+
+  function money(X) {
+    const t = today(), month = t.slice(0, 7), last = P.addMonths_(month + '-01', -1).slice(0, 7);
+    const out = { month, monthIn: 0, lastMonth: 0, next30: 0, payments: [], due: [] };
+    X.order.forEach((slug) => {
+      const c = X.coaches[slug], name = (c.tenant && c.tenant.brand) || slug;
+      c.pays.forEach((p) => {
+        const d = P.validDate_(p.date) ? p.date : String(p.at).slice(0, 10);
+        if (d.slice(0, 7) === month) out.monthIn += p.amount;
+        if (d.slice(0, 7) === last) out.lastMonth += p.amount;
+        out.payments.push({ slug, name, at: p.at, date: d, amount: p.amount, kind: p.kind, method: p.method, note: p.note, code: p.code });
+      });
+      if (c.out || c.inactive) return;
+      const s = c.sub, f = R.freeOf(ctxOf(c));
+      if (s.plan === 'bulanan' && s.due && !(f && (!f.until || f.until >= s.due))) {
+        const days = P.dayDiff_(t, s.due), amount = R.bill(ctxOf(c), s.price).price;
+        if (days <= 30) { out.due.push({ slug, name, kind: 'tagihan', date: s.due, days, amount, plan: tierName(s.tier, c.plan.custom), cycle: s.cycle }); if (days >= 0) out.next30 += amount; }
+      }
+      if (trialOn(c)) out.due.push({ slug, name, kind: 'trial', date: s.trial, days: P.dayDiff_(t, s.trial), amount: 0 });
+      if (f && f.until && P.dayDiff_(t, f.until) <= 30) out.due.push({ slug, name, kind: 'gratis', date: f.until, days: P.dayDiff_(t, f.until), amount: 0 });
+    });
+    out.payments.sort((a, b) => (a.date + a.at < b.date + b.at ? 1 : -1));
+    out.payments = out.payments.slice(0, 60);
+    out.due.sort((a, b) => a.days - b.days);
+    return out;
+  }
+
+  async function proofs() {
+    if (!legacy || !legacy.payReqs) return [];
+    try { return await legacy.payReqs(); } catch (e) { return []; }
+  }
+
+  function growth(X) {
+    const t = Date.parse(today() + 'T00:00:00Z') - WIB, week = 7 * 864e5, weeks = [0, 0, 0, 0, 0, 0, 0, 0];
+    let active = 0, paid = 0;
+    X.order.forEach((slug) => {
+      const c = X.coaches[slug];
+      if (c.out) return;
+      const since = Date.parse((c.tenant && c.tenant.at) || c.at), ago = Math.floor((t + 864e5 - since) / week);
+      if (ago >= 0 && ago < 8) weeks[7 - ago]++;
+      if (c.last && now() - Date.parse(c.last) < 7 * 864e5) active++;
+      if (c.source === 'signup' && c.sub.plan !== 'gratis' && c.sub.price > 0 && c.pays.some(p => p.amount > 0)) paid++;
+    });
+    const refs = X.order.reduce((n, s) => n + X.coaches[s].refs.length, 0);
+    return { weeks, thisWeek: weeks[7], active, freeToPaid: paid, viaInvite: refs };
+  }
+
+  async function home() {
+    const X = await snapshot(), rows = X.order.map(s => row(X.coaches[s])), M = money(X), waiting = await proofs();
+    const count = g => rows.filter(r => r.groups.indexOf(g) !== -1).length;
+    const todo = [];
+    waiting.forEach(p => todo.push({ kind: 'bukti', slug: p.slug, id: p.id, tier: p.tier, cycle: p.cycle, amount: p.amount, at: p.at }));
+    M.due.filter(d => d.days <= 7).forEach(d => todo.push(Object.assign({}, d, { kind: d.kind === 'tagihan' ? (d.days < 0 ? 'telat' : 'tempo') : d.kind })));
+    rows.filter(r => r.tag === 'penuh').forEach(r => todo.push({ kind: 'penuh', slug: r.slug, name: r.name, used: r.clients.used, max: r.clients.max, plan: r.plan }));
+    return {
+      today: today(), counts: { all: rows.filter(r => !r.out).length, bayar: count('bayar'), trial: count('trial'), free: count('free'), gratis: count('gratis'), diskon: count('diskon'), telat: count('telat'), nonaktif: count('nonaktif') },
+      money: { month: M.month, in: M.monthIn, lastMonth: M.lastMonth, next30: M.next30, waiting: waiting.reduce((n, p) => n + (Number(p.amount) || 0), 0), waitingN: waiting.length },
+      todo, growth: growth(X), capacity: await capacity(), payments: M.payments.slice(0, 5), codes: (await codesAll()).slice(0, 5), banners: await bannersOn(),
+    };
+  }
+
+  // ── After a change: log, send to the coach, tell the coach ─────────────────────────────────────────────────────
+
+  async function tell(X, slug, subject, text) {
+    const c = X.coaches[slug];
+    if (!c) return false;
+    let ok = false;
+    const to = c.sub.email || (c.tenant && c.tenant.email) || '';
+    if (mail && to) {
+      try { await mail.send({ to, subject: 'XNK: ' + subject, text: 'Halo ' + ((c.tenant && c.tenant.brand) || slug) + ',\n\n' + text + '\n\nPanel: ' + appUrl + '/' + slug + '/\n\nXNK' }); ok = true; } catch (e) { /* logged as not told */ }
+    }
+    if (notifyPush) { try { if (await notifyPush(slug, { title: subject, body: text })) ok = true; } catch (e) { /* email may have worked */ } }
+    return ok;
+  }
+  async function log(slug, what, by, notified) {
+    await sql`insert into hq_log (slug, what, by, notified) values (${slug || ''}, ${txt(what, 200)}, ${by || 'owner'}, ${!!notified})`;
+  }
+  async function sync(slug, force) {
+    if (!legacy || !legacy.syncCoach) return '';
+    try {
+      const r = await legacy.syncCoach(slug, force);
+      const errs = r ? [r.ro, r.plan].filter(x => x && x !== 'ok') : [];
+      return errs.length ? 'Tersimpan, tetapi coach belum menerimanya: ' + errs.join(' · ') + ' (dicoba lagi besok pagi).' : '';
+    } catch (e) { return 'Tersimpan, tetapi coach belum menerimanya: ' + errMsg(e).slice(0, 120) + ' (dicoba lagi besok pagi).'; }
+  }
+  /** Common end of every coach change: send, tell (when asked), log, answer the fresh coach view. */
+  async function done(slug, what, notify, msg, opt) {
+    const notice = opt && opt.noSync ? '' : await sync(slug);
+    const X = await snapshot();
+    const told = notify === true && msg ? await tell(X, slug, msg[0], msg[1]) : false;
+    await log(slug, what, 'owner', told);
+    const out = { coach: coachView(X, slug, await logOf(slug)), notified: told };
+    if (notice) out.notice = notice;
+    if (notify === true && !told) out.notice = (out.notice ? out.notice + ' ' : '') + 'Coach belum diberi tahu (email belum diatur).';
+    return out;
+  }
+  async function need(tx, slug, allowOut) {
+    slug = String(slug || '');
+    const r = await tx`select slug, out_state from hq_coaches where slug = ${slug}`;
+    if (!r.length) throw bad('Coach tidak terdaftar.');
+    if (!allowOut && r[0].out_state) throw bad('Coach ini sudah keluar. Tekan "Aktifkan lagi" dulu.');
+    return slug;
+  }
+  async function subGet(tx, slug) {
+    const X = await snapshot(tx);
+    return X.coaches[slug];
+  }
+  async function subWrite(tx, slug, s) {
+    await tx`insert into hq_subs (slug, tier, cycle, price, due, email, trial) values (${slug}, ${s.tier}, ${s.cycle}, ${s.price}, ${s.due || ''}, ${s.email || ''}, ${s.trial || ''})
+      on conflict (slug) do update set tier = excluded.tier, cycle = excluded.cycle, price = excluded.price, due = excluded.due, email = excluded.email, trial = excluded.trial`;
+  }
+  function tierIn(t, what, extra) {
+    if (TIERS_ALL.indexOf(t) === -1 && (extra || []).indexOf(t) === -1) throw bad('Pilih ' + (what || 'paket') + ': Free, Starter, Pro 30, Pro Unlimited, Studio' + ((extra || []).indexOf('custom') !== -1 ? ' atau Custom' : '') + '.');
+    return t;
+  }
+  function customClean(d) {
+    d = d && typeof d === 'object' ? d : {};
+    const name = txt(d.name, 40);
+    if (!name) throw bad('Isi nama paket custom.');
+    const feats = Array.isArray(d.features) ? d.features.map(String) : [];
+    feats.forEach((f) => { if (P.PUSAT_PLAN_FEATURES.indexOf(f) === -1) throw bad('Fitur tidak dikenal: ' + f); });
+    if (feats.indexOf('financeBasic') === -1) feats.push('financeBasic');
+    return { name, clients: int(d.clients, 'Batas klien', 0, 10000), coaches: int(d.coaches == null ? 1 : d.coaches, 'Batas coach', 1, 100), price: int(d.price, 'Harga', 0, 100000000), features: feats };
+  }
+  const cycleIn = c => { if (['bulanan', 'tahunan', 'lifetime'].indexOf(c) === -1) throw bad('Pilih siklus: bulanan, tahunan, atau lifetime.'); return c; };
+  const dateIn = (d, what) => { d = String(d || '').trim(); if (!P.validDate_(d)) throw bad((what || 'Tanggal') + ' tidak valid.'); return d; };
+
+  // ── Coaches ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  async function hqCoaches(token) {
+    await requireOwner(token);
+    const X = await snapshot();
+    return { coaches: X.order.map(s => row(X.coaches[s])) };
+  }
+  async function hqCoach(token, slug) {
+    await requireOwner(token);
+    const X = await snapshot();
+    if (!X.coaches[slug]) throw bad('Coach tidak terdaftar.');
+    return coachView(X, slug, await logOf(slug));
+  }
+
+  async function hqCoachAdd(token, data, notify) {
+    await requireOwner(token);
+    if (!addCoach) throw bad('Tambah coach belum tersedia di server ini.');
+    data = data && typeof data === 'object' ? data : {};
+    const name = txt(data.name, 60), slug = String(data.slug || '').trim().toLowerCase(), email = txt(data.email, 120).toLowerCase();
+    if (!name) throw bad('Isi nama coach.');
+    if (!P.PUSAT_SLUG_RE.test(slug) || /--/.test(slug)) throw bad('Alamat hanya huruf kecil, angka dan tanda minus (3–30).');
+    if (!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email)) throw bad('Email coach tidak valid.');
+    const start = String(data.start || 'trial');
+    if (start !== 'trial') tierIn(start, 'paket awal');
+    const made = await addCoach({ slug, name, email });   // engine tenant + HQ row (14-day Pro trial, like sign-up)
+    if (start !== 'trial') {
+      await locked(async (tx) => {
+        const c = await subGet(tx, slug);
+        const s = Object.assign({}, c.sub, { tier: start, cycle: 'bulanan', trial: '', price: start === 'free' ? 0 : tierPrice(c, start, 'bulanan'), due: start === 'free' ? '' : P.addMonths_(today(), 1) });
+        await subWrite(tx, slug, s);
+      });
+    }
+    const X = await snapshot();
+    const told = await tell(X, slug, 'akun XNK Coach Anda sudah dibuat', 'Akun coach Anda sudah siap.\nAlamat: ' + appUrl + '/' + slug + '/\nPIN masuk: ' + made.pin + '\n\nGanti PIN setelah masuk (Pengaturan → Akun).');
+    await log(slug, 'Coach dibuat (' + (start === 'trial' ? 'Pro trial 14 hari' : tierName(start)) + ')', 'owner', told);
+    if (start !== 'trial') await sync(slug, true);
+    const out = { coach: coachView(await snapshot(), slug, await logOf(slug)), notified: told };
+    if (!told) out.notice = 'Coach dibuat, tetapi email PIN belum terkirim. Pakai "Reset PIN" lagi nanti.';
+    return out;
+  }
+
+  async function hqCoachEdit(token, slug, data) {
+    await requireOwner(token);
+    data = data && typeof data === 'object' ? data : {};
+    const name = data.name == null ? null : txt(data.name, 60), email = data.email == null ? null : txt(data.email, 120).toLowerCase();
+    if (name !== null && !name) throw bad('Isi nama coach.');
+    if (email && !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email)) throw bad('Email coach tidak valid.');
+    await locked(async (tx) => {
+      slug = await need(tx, slug, true);
+      const t = await has(tx, 'tenants');
+      if (email !== null) {
+        if (t && email && (await tx`select 1 from tenants where email = ${email} and tenant_id <> ${slug}`).length) throw bad('Email ini sudah dipakai coach lain.');
+        await tx`update hq_subs set email = ${email} where slug = ${slug}`;
+        if (t && email) await tx`update tenants set email = ${email} where tenant_id = ${slug}`;
+      }
+      if (name !== null && t) await tx`update tenants set brand = ${name} where tenant_id = ${slug}`;
+    });
+    return done(slug, 'Data coach diubah', false, null, { noSync: true });
+  }
+
+  async function hqHidden(token, slug, on) {
+    await requireOwner(token);
+    await locked(async (tx) => {
+      slug = await need(tx, slug, true);
+      await tx`update hq_coaches set hidden = ${on === true} where slug = ${slug}`;
+      if (await has(tx, 'tenants')) await tx`update tenants set hidden = ${on === true} where tenant_id = ${slug}`;
+    });
+    let note = '';
+    if (rebuildApp) { try { await rebuildApp(); } catch (e) { note = 'Daftar coach di xnkcoach.id diperbarui saat situs dibangun lagi.'; } }
+    const out = await done(slug, on === true ? 'Disembunyikan dari cari coach' : 'Tampil lagi di cari coach', false, null, { noSync: true });
+    if (note) out.notice = note;
+    return out;
+  }
+
+  async function hqActive(token, slug, on, notify) {
+    await requireOwner(token);
+    await locked(async (tx) => { slug = await need(tx, slug); await tx`update hq_coaches set inactive = ${on !== true} where slug = ${slug}`; });
+    return done(slug, on === true ? 'Akun aktif lagi' : 'Nonaktif: panel baca saja, klien tetap jalan', notify,
+      on === true ? ['akun Anda aktif lagi', 'Panel coach Anda bisa dipakai seperti biasa lagi.'] : ['akun Anda dinonaktifkan', 'Panel coach Anda sekarang hanya bisa dilihat. Klien Anda tetap bisa memakai aplikasi. Hubungi XNK untuk mengaktifkan lagi.']);
+  }
+
+  async function hqExtend(token, slug, notify) {
+    await requireOwner(token);
+    let due = '';
+    await locked(async (tx) => {
+      slug = await need(tx, slug);
+      const c = await subGet(tx, slug), s = c.sub;
+      if (s.plan !== 'bulanan') throw bad('Perpanjang hanya untuk paket bulanan atau tahunan.');
+      due = P.addMonths_(s.due && s.due > today() ? s.due : today(), s.cycle === 'tahunan' ? 12 : 1);
+      await subWrite(tx, slug, Object.assign({}, s, { due }));
+    });
+    return done(slug, 'Diperpanjang gratis sampai ' + due, notify, ['paket Anda diperpanjang', 'Paket Anda diperpanjang tanpa biaya sampai ' + due + '.']);
+  }
+
+  async function hqResetPin(token, slug) {
+    await requireOwner(token);
+    const a = new Uint32Array(1); crypto.getRandomValues(a);
+    const pin = String(a[0] % 1000000).padStart(6, '0');
+    await sql.begin(async (tx) => {
+      slug = await need(tx, slug);
+      if (!(await has(tx, 'props')) || !(await tx`select 1 from tenant_state where tenant_id = ${slug}`).length) throw bad('Reset PIN hanya untuk coach di server baru.');
+      // Same lock and version bump as a coach save (pg-store commitTx): every warm engine reloads the PIN.
+      await tx`select pg_advisory_xact_lock(hashtext(${'xnk:' + slug}))`;
+      await tx`insert into props (tenant_id, key, value) values (${slug}, 'ADMIN_PIN', ${pin}) on conflict (tenant_id, key) do update set value = excluded.value`;
+      await tx`update tenant_state set version = version + 1, updated_at = now() where tenant_id = ${slug}`;
+    });
+    const X = await snapshot();
+    const told = await tell(X, slug, 'PIN baru panel coach', 'PIN masuk panel coach Anda diganti oleh XNK.\nPIN baru: ' + pin + '\n\nGanti PIN setelah masuk (Pengaturan → Akun).');
+    await log(slug, 'PIN direset', 'owner', told);
+    const out = { coach: coachView(X, slug, await logOf(slug)), notified: told };
+    if (!told) { out.notice = 'Email ke coach belum bisa dikirim. PIN baru: ' + pin; out.pin = pin; }
+    return out;
+  }
+
+  async function hqClose(token, slug, confirm) {
+    await requireOwner(token);
+    const r = await legacy.call('pusatLeave', token, String(slug || ''), confirm);
+    await log(slug, 'Akun ditutup, data dihapus ' + r.deleteOn, 'owner', false);
+    return { result: r, coach: coachView(await snapshot(), slug, await logOf(slug)) };
+  }
+
+  // ── Plans ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  async function hqPlanSave(token, slug, data, notify) {
+    await requireOwner(token);
+    data = data && typeof data === 'object' ? data : {};
+    const tier = tierIn(String(data.tier || ''), 'paket', ['custom', 'gratis']);
+    const cycle = tier === 'free' || tier === 'gratis' ? 'bulanan' : cycleIn(String(data.cycle || 'bulanan'));
+    const custom = tier === 'custom' ? customClean(data.custom) : null;
+    let label = '';
+    await locked(async (tx) => {
+      slug = await need(tx, slug);
+      const c = await subGet(tx, slug), s0 = c.sub;
+      if (custom) c.plan.custom = custom;
+      const key = tier === 'custom' ? 'lain' : tier;
+      const priceRaw = String(data.price == null ? '' : data.price).trim();
+      const price = key === 'free' || key === 'gratis' ? 0 : priceRaw ? int(priceRaw, 'Harga', 0, 100000000) : tierPrice(c, key, cycle);
+      const pl = P.planOf_(key, cycle);
+      let due = '';
+      if (pl === 'bulanan') due = data.due ? dateIn(data.due, 'Jatuh tempo') : s0.plan === 'bulanan' && s0.due ? s0.due : P.addMonths_(today(), cycle === 'tahunan' ? 12 : 1);
+      await subWrite(tx, slug, Object.assign({}, s0, { tier: key, cycle, price, due, trial: '' }));
+      const changed = key !== s0.tier;
+      // A new plan starts clean: old feature add / off and limits belonged to the old plan (Studio extra coaches stay).
+      await tx`insert into hq_plans (slug, custom) values (${slug}, ${custom ? tx.json(custom) : null})
+        on conflict (slug) do update set custom = excluded.custom,
+          add_f = case when ${changed} then '[]'::jsonb else hq_plans.add_f end, off_f = case when ${changed} then '[]'::jsonb else hq_plans.off_f end,
+          limits = case when ${changed && key !== 'studio'} then null else hq_plans.limits end,
+          features = ${cycle === 'lifetime' && P.PUSAT_PLAN_TIER[key] ? tx.json(P.PUSAT_PLAN_TIER[key].features) : custom ? tx.json(custom.features) : null}`;
+      label = tierName(key, custom) + (pl === 'gratis' ? '' : ' ' + cycle + ' ' + rp(price)) + (due ? ', jatuh tempo ' + due : '');
+    });
+    return done(slug, 'Paket: ' + label, notify, ['paket Anda diubah', 'Paket Anda sekarang: ' + label + '.']);
+  }
+
+  async function hqFreeSave(token, slug, data, notify) {
+    await requireOwner(token);
+    data = data && typeof data === 'object' ? data : {};
+    const tier = tierIn(String(data.tier || ''), 'paket gratis', ['custom']);
+    if (tier === 'free') throw bad('Akses gratis untuk paket berbayar; Free sudah gratis.');
+    const months = data.until ? null : int(data.months == null ? 1 : data.months, 'Lama', 0, 36);
+    const until = data.until ? dateIn(data.until, 'Tanggal akhir') : months === 0 ? '' : P.addDays_(P.addMonths_(today(), months), -1);
+    if (until && until < today()) throw bad('Tanggal akhir sudah lewat.');
+    const after = ['free', 'bill', 'tier'].indexOf(data.after) !== -1 ? data.after : 'free';
+    const afterTier = after === 'tier' ? tierIn(String(data.afterTier || ''), 'paket sesudahnya', ['custom']) : '';
+    const custom = (tier === 'custom' || afterTier === 'custom') && data.custom ? customClean(data.custom) : null;
+    const reason = txt(data.reason, 120);
+    let label = '';
+    await locked(async (tx) => {
+      slug = await need(tx, slug);
+      const c = await subGet(tx, slug);
+      if (custom) { c.plan.custom = custom; await tx`insert into hq_plans (slug, custom) values (${slug}, ${tx.json(custom)}) on conflict (slug) do update set custom = excluded.custom`; }
+      if ((tier === 'custom' || afterTier === 'custom') && !c.plan.custom) throw bad('Atur paket custom dulu (nama, batas, harga).');
+      await tx`update hq_perks set ended_at = ${today()}, end_note = 'diganti' where slug = ${slug} and kind = 'free' and ended_at = ''`;
+      await tx`insert into hq_perks (slug, kind, tier, until, after, after_tier, reason, notify) values (${slug}, 'free', ${tier}, ${until}, ${until ? after : 'free'}, ${afterTier}, ${reason}, ${notify === true})`;
+      // What comes after is written now, so the old HQ's daily check and the due-day emails already know it.
+      if (until) {
+        const post = after === 'free' ? 'free' : after === 'bill' ? tier : afterTier, key = post === 'custom' ? 'lain' : post;
+        const s = Object.assign({}, c.sub, { trial: '' });
+        if (key === 'free') Object.assign(s, { tier: 'free', cycle: 'bulanan', price: 0, due: '' });
+        else Object.assign(s, { tier: key, cycle: s.cycle === 'tahunan' ? 'tahunan' : 'bulanan', price: tierPrice(c, key, s.cycle === 'tahunan' ? 'tahunan' : 'bulanan'), due: P.addDays_(until, 1) });
+        await subWrite(tx, slug, s);
+      } else await subWrite(tx, slug, Object.assign({}, c.sub, { trial: '' }));
+      const then = after === 'free' ? 'lalu Free' : 'lalu ditagih ' + tierName(after === 'bill' ? tier : afterTier, c.plan.custom);
+      label = tierName(tier, c.plan.custom) + (until ? ' sampai ' + until + ', ' + then : ' selamanya') + (reason ? ' (' + reason + ')' : '');
+    });
+    return done(slug, 'Akses gratis: ' + label, notify, ['akses gratis', 'Anda mendapat akses gratis ' + label.replace(/ \(.*\)$/, '') + '.']);
+  }
+
+  async function hqFreeStop(token, slug, notify) {
+    await requireOwner(token);
+    await locked(async (tx) => {
+      slug = await need(tx, slug);
+      const c = await subGet(tx, slug), f = c.perks.free;
+      if (!f) throw bad('Coach ini tidak sedang punya akses gratis.');
+      await tx`update hq_perks set ended_at = ${today()}, end_note = 'dicabut' where id = ${f.id}`;
+      const s = c.sub;   // the end action takes effect today: a bill that was due after the free period is due now
+      if (s.plan === 'bulanan' && s.due && s.due > today()) await subWrite(tx, slug, Object.assign({}, s, { due: today() }));
+    });
+    return done(slug, 'Akses gratis dicabut', notify, ['akses gratis berakhir', 'Akses gratis Anda sudah berakhir.']);
+  }
+
+  async function hqDiscSave(token, slug, data, notify) {
+    await requireOwner(token);
+    data = data && typeof data === 'object' ? data : {};
+    const kind = data.kind === 'rp' ? 'rp' : data.kind === 'pct' ? 'pct' : '';
+    if (!kind) throw bad('Pilih jenis diskon: persen atau rupiah.');
+    const value = kind === 'pct' ? int(data.value, 'Persen', 1, 100) : int(data.value, 'Diskon', 1, 100000000);
+    const bills = data.bills == null || data.bills === '' || data.bills === 0 ? null : int(data.bills, 'Jumlah tagihan', 1, 36);
+    let label = '';
+    await locked(async (tx) => {
+      slug = await need(tx, slug);
+      await tx`update hq_perks set ended_at = ${today()}, end_note = 'diganti' where slug = ${slug} and kind = 'discount' and ended_at = ''`;
+      await tx`insert into hq_perks (slug, kind, disc_kind, disc_value, bills, notify) values (${slug}, 'discount', ${kind}, ${value}, ${bills}, ${notify === true})`;
+      label = (kind === 'pct' ? value + '%' : rp(value)) + (bills ? ' · ' + bills + ' tagihan' : ' · semua tagihan');
+    });
+    return done(slug, 'Diskon ' + label, notify, ['diskon langganan', 'Anda mendapat diskon langganan ' + label + '.']);
+  }
+
+  async function hqDiscStop(token, slug, notify) {
+    await requireOwner(token);
+    await locked(async (tx) => {
+      slug = await need(tx, slug);
+      const r = await tx`update hq_perks set ended_at = ${today()}, end_note = 'dihapus' where slug = ${slug} and kind = 'discount' and ended_at = '' returning id`;
+      if (!r.length) throw bad('Coach ini tidak punya diskon.');
+    });
+    return done(slug, 'Diskon dihapus', notify, ['diskon berakhir', 'Diskon langganan Anda sudah berakhir.']);
+  }
+
+  async function hqTrialSave(token, slug, data, notify) {
+    await requireOwner(token);
+    data = data && typeof data === 'object' ? data : {};
+    let what = '', told = null;
+    await locked(async (tx) => {
+      slug = await need(tx, slug);
+      const c = await subGet(tx, slug), s = c.sub;
+      if (s.tier !== 'free' && !s.trial) throw bad('Trial hanya untuk coach di paket Free.');
+      let trial;
+      if (data.end === true) { trial = ''; what = 'Trial diakhiri'; told = ['trial selesai', 'Masa coba Pro Anda sudah selesai; akun pindah ke paket Free. Data Anda tetap aman.']; }
+      else if (data.until) { trial = dateIn(data.until, 'Tanggal akhir trial'); if (trial < today()) throw bad('Tanggal akhir trial sudah lewat.'); }
+      else { const add = int(data.add, 'Tambah hari', 1, 90); trial = P.addDays_(s.trial && s.trial >= today() ? s.trial : today(), add); what = 'Trial +' + add + ' hari'; }
+      if (trial) { what = (what || 'Trial') + ' sampai ' + trial; told = ['masa coba diperpanjang', 'Masa coba Pro Anda sekarang sampai ' + trial + '.']; }
+      await subWrite(tx, slug, Object.assign({}, s, { tier: 'free', cycle: 'bulanan', price: 0, due: '', trial }));
+    });
+    return done(slug, what, notify, told);
+  }
+
+  async function hqQuote(token, slug, tier, cycle, code) {
+    await requireOwner(token);
+    return quote(String(slug || ''), tier, cycle, code);
+  }
+  /** Price of a plan for one coach with its discount and an optional code (also for the coach's Bayar screen, wave 3). */
+  async function quote(slug, tier, cycle, code) {
+    const X = await snapshot(), c = X.coaches[slug];
+    if (!c) throw bad('Coach tidak terdaftar.');
+    tier = tier || (c.sub.tier === 'lain' ? 'custom' : c.sub.tier); cycle = cycle || c.sub.cycle;
+    const key = tier === 'custom' ? 'lain' : tier;
+    const base = tierPrice(c, key, cycle);
+    const ctx = Object.assign(ctxOf(c), { sub: Object.assign({}, c.sub, { tier: key, cycle }) });
+    let extraUse = null;
+    if (code) {
+      const k = await codeCheck(sql, c, String(code).toUpperCase(), tier);
+      if (k.kind !== 'months') extraUse = { id: 0, code: k.code, kind: k.kind, value: Number(k.value), bills: null, plans: [] };
+      else return { tier, cycle, normal: base, price: base, parts: [], months: Number(k.value), code: k.code };
+    }
+    if (extraUse) ctx.uses = c.uses.concat([extraUse]);
+    const b = cycle === 'lifetime' ? { normal: base, price: base, parts: [] } : R.bill(ctx, base);
+    return { tier, cycle, normal: b.normal, price: b.price, parts: b.parts.map(x => ({ from: x.from, code: x.code || '', kind: x.kind, value: x.value, cut: x.cut })) };
+  }
+
+  // ── Payments (bookkeeping stays in adapters/hq.js; this adds method, code, log and the switch) ─────────────────
+
+  async function hqPaySave(token, slug, data, notify) {
+    await requireOwner(token);
+    data = data && typeof data === 'object' ? data : {};
+    slug = String(slug || '');
+    const method = METHODS.indexOf(data.method) !== -1 ? data.method : '';
+    let notice = '';
+    if (data.at) {
+      await legacy.call('pusatPayEdit', token, slug, String(data.at), { amount: data.amount, date: data.date, note: data.note, method });
+      return done(slug, 'Pembayaran ' + String(data.at).slice(0, 10) + ' diubah', false, null, { noSync: true });
+    }
+    let code = '';
+    if (data.code) { code = String(data.code).toUpperCase().trim(); await useCode(slug, code, 'owner'); }
+    const ov = await legacy.call('pusatSubPay', token, slug, { kind: data.kind || 'langganan', amount: data.amount, date: data.date, note: data.note, method, code });
+    if (ov && ov.notice) notice = ov.notice;
+    const X = await snapshot(), p = X.coaches[slug].pays[X.coaches[slug].pays.length - 1];
+    const out = await done(slug, 'Bayar ' + rp(p.amount) + ' dicatat' + (code ? ' (kode ' + code + ')' : ''), notify,
+      ['pembayaran diterima', 'Pembayaran ' + rp(p.amount) + ' sudah kami terima.' + (p.next ? ' Paket aktif sampai ' + p.next + '.' : '') + ' Terima kasih.'], { noSync: true });
+    if (notice) out.notice = notice + (out.notice ? ' ' + out.notice : '');
+    return out;
+  }
+  async function hqPayDelete(token, slug, at) {
+    await requireOwner(token);
+    await legacy.call('pusatPayDelete', token, String(slug || ''), String(at || ''));
+    return done(String(slug), 'Pembayaran ' + String(at).slice(0, 10) + ' dihapus', false);
+  }
+  async function hqProof(token, slug) {
+    await requireOwner(token);
+    return legacy.call('pusatPayProof', token, String(slug || ''));
+  }
+  async function hqProofDecide(token, slug, id, ok, note, notify) {
+    await requireOwner(token);
+    const ov = await legacy.call('pusatPayDecide', token, String(slug || ''), id, ok === true, note);
+    const out = await done(String(slug), ok === true ? 'Bukti bayar dikonfirmasi' : 'Bukti bayar ditolak: ' + txt(note, 120), false, null, { noSync: true });
+    if (ov && ov.notice) out.notice = ov.notice;
+    return out;
+  }
+
+  // ── Promo codes ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+  async function hqCodes(token) { await requireOwner(token); return { codes: await codesAll() }; }
+
+  async function hqCodeSave(token, data) {
+    await requireOwner(token);
+    data = data && typeof data === 'object' ? data : {};
+    const code = String(data.code || '').toUpperCase().trim();
+    if (!CODE_RE.test(code)) throw bad('Kode 3–20 huruf besar, angka atau tanda minus.');
+    const kind = ['pct', 'rp', 'months'].indexOf(data.kind) !== -1 ? data.kind : '';
+    if (!kind) throw bad('Pilih jenis kode: persen, rupiah, atau bulan gratis.');
+    const value = kind === 'pct' ? int(data.value, 'Persen', 1, 100) : kind === 'rp' ? int(data.value, 'Potongan', 1, 100000000) : int(data.value, 'Bulan gratis', 1, 12);
+    const bills = kind === 'months' || data.bills == null || data.bills === '' || data.bills === 0 ? null : int(data.bills, 'Jumlah tagihan', 1, 36);
+    const maxUses = data.maxUses == null || data.maxUses === '' || data.maxUses === 0 ? null : int(data.maxUses, 'Batas pakai', 1, 100000);
+    const plans = Array.isArray(data.plans) ? data.plans.map(String) : [];
+    plans.forEach((p) => { if (PAID.indexOf(p) === -1 && p !== 'custom') throw bad('Paket tidak dikenal: ' + p); });
+    const until = data.until ? dateIn(data.until, 'Tanggal akhir') : '';
+    const on = data.on !== false;
+    await sql`insert into hq_codes (code, kind, value, bills, max_uses, plans, until, is_on) values (${code}, ${kind}, ${value}, ${bills}, ${maxUses}, ${sql.json(plans)}, ${until}, ${on})
+      on conflict (code) do update set kind = excluded.kind, value = excluded.value, bills = excluded.bills, max_uses = excluded.max_uses, plans = excluded.plans, until = excluded.until, is_on = excluded.is_on`;
+    await log('', 'Kode ' + code + ' disimpan (' + (kind === 'pct' ? value + '%' : kind === 'rp' ? rp(value) : value + ' bulan gratis') + (on ? '' : ', mati') + ')', 'owner', false);
+    return { codes: await codesAll() };
+  }
+  async function hqCodeDelete(token, code) {
+    await requireOwner(token);
+    code = String(code || '').toUpperCase();
+    const used = await sql`select 1 from hq_code_uses where code = ${code} limit 1`;
+    let notice = '';
+    if (used.length) { await sql`update hq_codes set is_on = false where code = ${code}`; notice = 'Kode sudah dipakai, jadi dimatikan saja (riwayat diskon tetap ada).'; }
+    else await sql`delete from hq_codes where code = ${code}`;
+    await log('', 'Kode ' + code + (used.length ? ' dimatikan' : ' dihapus'), 'owner', false);
+    const out = { codes: await codesAll() };
+    if (notice) out.notice = notice;
+    return out;
+  }
+  /** Is this code usable by this coach for this plan? Returns the code row or throws a plain reason. */
+  async function codeCheck(tx, c, code, tier) {
+    const r = (await tx`select * from hq_codes where code = ${code}`)[0];
+    if (!r || r.is_on !== true) throw bad('Kode promo tidak dikenal.');
+    if (r.until && today() > r.until) throw bad('Kode promo sudah berakhir.');
+    if (r.max_uses != null && Number((await tx`select count(*)::int as n from hq_code_uses where code = ${code}`)[0].n) >= Number(r.max_uses)) throw bad('Kode promo sudah habis dipakai.');
+    if ((await tx`select 1 from hq_code_uses where code = ${code} and slug = ${c.slug}`).length) throw bad('Kode ini sudah pernah dipakai coach ini.');
+    const t = tier || (c.sub.tier === 'lain' ? 'custom' : c.sub.tier);
+    if (PAID.indexOf(t) === -1 && t !== 'custom') throw bad('Kode promo hanya untuk paket berbayar.');
+    if ((r.plans || []).length && r.plans.indexOf(t) === -1) throw bad('Kode promo ini tidak berlaku untuk paket ' + tierName(t, c.plan.custom) + '.');
+    return r;
+  }
+  /** Record a code for a coach (owner now; the coach's Bayar screen in wave 3). Free-month codes move the due day. */
+  async function useCode(slug, code, by) {
+    return locked(async (tx) => {
+      slug = await need(tx, slug);
+      const c = await subGet(tx, slug), r = await codeCheck(tx, c, code);
+      if (r.kind === 'months') {
+        if (c.sub.plan !== 'bulanan' || !c.sub.due) throw bad('Kode bulan gratis butuh paket bulanan atau tahunan yang aktif.');
+        await subWrite(tx, slug, Object.assign({}, c.sub, { due: P.addMonths_(c.sub.due, Number(r.value)) }));
+      }
+      await tx`insert into hq_code_uses (code, slug, by) values (${code}, ${slug}, ${by === 'coach' ? 'coach' : 'owner'})`;
+      return { code, kind: r.kind, value: Number(r.value) };
+    });
+  }
+  async function hqCodeApply(token, slug, code, notify) {
+    await requireOwner(token);
+    code = String(code || '').toUpperCase().trim();
+    const u = await useCode(String(slug || ''), code, 'owner');
+    const what = u.kind === 'months' ? u.value + ' bulan gratis' : u.kind === 'pct' ? 'diskon ' + u.value + '%' : 'diskon ' + rp(u.value);
+    return done(String(slug), 'Kode ' + code + ' dipakai: ' + what, notify, ['kode promo ' + code, 'Kode promo ' + code + ' sudah aktif di akun Anda: ' + what + '.']);
+  }
+
+  // ── Banner ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  async function hqBannerSave(token, data) {
+    await requireOwner(token);
+    data = data && typeof data === 'object' ? data : {};
+    const text = txt(data.text, 160);
+    if (!text) throw bad('Tulis pesan banner.');
+    const target = ['all', 'free', 'trial', 'paid'].indexOf(data.target) !== -1 ? data.target : 'all';
+    const until = data.until ? dateIn(data.until, 'Tampil sampai') : '';
+    if (until && until < today()) throw bad('Tanggal sudah lewat.');
+    await sql.begin(async (tx) => {   // one banner at a time
+      await tx`update hq_banners set is_on = false where is_on`;
+      await tx`insert into hq_banners (text, target, until) values (${text}, ${target}, ${until})`;
+    });
+    await log('', 'Banner (' + target + '): ' + text, 'owner', false);
+    return { banners: await bannersOn() };
+  }
+  async function hqBannerStop(token, id) {
+    await requireOwner(token);
+    await sql`update hq_banners set is_on = false where id = ${Number(id) || 0}`;
+    await log('', 'Banner dihentikan', 'owner', false);
+    return { banners: await bannersOn() };
+  }
+  /** Banner for one coach panel (wave 3), or null. */
+  async function bannerFor(slug) {
+    const X = await snapshot(), c = X.coaches[slug];
+    if (!c) return null;
+    const kind = trialOn(c) ? 'trial' : c.sub.tier === 'free' || c.sub.tier === 'gratis' ? 'free' : 'paid';
+    const b = (await bannersOn()).filter(x => x.target === 'all' || x.target === kind)[0];
+    return b ? { id: b.id, text: b.text } : null;
+  }
+
+  // ── Referrals (D77): recorded at sign-up (?ajak=, wave 3); 1 free month to the inviter per paying invite ───────
+
+  async function refRecord(invited, inviter) {
+    invited = String(invited || ''); inviter = String(inviter || '').toLowerCase().trim();
+    if (!inviter || inviter === invited) return false;
+    const r = await sql`insert into hq_referrals (invited, inviter) select ${invited}, ${inviter}
+      where exists (select 1 from hq_coaches where slug = ${invited}) and exists (select 1 from hq_coaches where slug = ${inviter} and out_state is null)
+      on conflict (invited) do nothing returning invited`;
+    if (r.length) await log(inviter, 'Mengundang ' + invited, 'sistem', false);
+    return r.length > 0;
+  }
+
+  async function hqLog(token, slug, limit) {
+    await requireOwner(token);
+    return { log: await logOf(slug ? String(slug) : '', Math.max(1, Math.min(200, Number(limit) || 50))) };
+  }
+  async function hqHome(token) { await requireOwner(token); return home(); }
+  async function hqMoney(token) {
+    await requireOwner(token);
+    const M = money(await snapshot());
+    return { month: M.month, in: M.monthIn, lastMonth: M.lastMonth, next30: M.next30, payments: M.payments, due: M.due, proofs: await proofs(), codes: await codesAll() };
+  }
+  async function hqSystem(token) {
+    await requireOwner(token);
+    const set = {};
+    for (const r of await sql`select key, value from hq_settings where key in ('PAY_INFO', 'PUSAT_EMAIL', 'PUSAT_WA', 'HQ2_DAY', 'DAILY_DAY')`) set[r.key] = r.value;
+    return { capacity: await capacity(), banners: await bannersOn(), payInfo: set.PAY_INFO || null, email: set.PUSAT_EMAIL || '', wa: set.PUSAT_WA || '',
+      daily: { hq: set.DAILY_DAY || '', perks: set.HQ2_DAY || '' } };
+  }
+
+  // ── Daily tick (06:00 WIB, after the old HQ's check) ──────────────────────────────────────────────────────────
+
+  async function setGet(k) { const r = await sql`select value from hq_settings where key = ${k}`; return r.length ? r[0].value : null; }
+  async function setPut(k, v) { await sql`insert into hq_settings (key, value) values (${k}, ${sql.json(v)}) on conflict (key) do update set value = excluded.value`; }
+
+  /** Ends free access, used-up discounts, old codes and banners; gives referral months. o.force skips the hour gate. */
+  async function tick(opt) {
+    const force = !!(opt && opt.force);
+    if (!force) {
+      if (String(await setGet('HQ2_LIVE') || '') !== '1') return { skipped: 'belum' };
+      const w = new Date(now() + WIB);
+      if (w.getUTCHours() < DAILY_HOUR || String(await setGet('HQ2_DAY') || '') === today()) return {};
+    }
+    await setPut('HQ2_DAY', today());
+    const out = { ended: [], refs: [], codes: 0, banners: 0 }, touched = new Set(), tells = [];
+    const t = today();
+    await locked(async (tx) => {
+      const X = await snapshot(tx);
+      for (const slug of X.order) {
+        const c = X.coaches[slug];
+        const f = c.perks.free, d = c.perks.discount;
+        if (f && f.until && f.until < t) {
+          await tx`update hq_perks set ended_at = ${t}, end_note = 'selesai' where id = ${f.id}`;
+          const then = c.sub.tier === 'free' ? 'paket Free' : 'paket ' + tierName(c.sub.tier, c.plan.custom) + (c.sub.due ? ', tagihan jatuh tempo ' + c.sub.due : '');
+          out.ended.push({ slug, kind: 'free' }); touched.add(slug);
+          tells.push([slug, 'Akses gratis selesai, lanjut ' + then, f.notify, ['akses gratis selesai', 'Akses gratis Anda selesai. Sekarang ' + then + '.']]);
+        }
+        if (d && d.bills != null && R.applied('perk:' + d.id, c.pays) >= d.bills) {
+          await tx`update hq_perks set ended_at = ${t}, end_note = 'terpakai' where id = ${d.id}`;
+          out.ended.push({ slug, kind: 'discount' }); touched.add(slug);
+          tells.push([slug, 'Diskon selesai (' + d.bills + ' tagihan terpakai)', d.notify, ['diskon selesai', 'Diskon langganan Anda sudah terpakai semua.']]);
+        }
+        if (c.sub.trial && c.sub.trial < t && c.sub.tier === 'free') {
+          await tx`update hq_subs set trial = '' where slug = ${slug}`;
+          touched.add(slug);
+          tells.push([slug, 'Trial selesai, lanjut paket Free', false, null]);
+        }
+      }
+      // Referral: the invited coach's first paid bill gives the inviter one free month (added to the paid period, or
+      // waiting until the inviter has one).
+      for (const r of await tx`select * from hq_referrals where rewarded_at = '' order by signed_at`) {
+        const inv = X.coaches[r.invited], who = X.coaches[r.inviter];
+        if (!inv || !who) continue;
+        let paid = r.paid_at;
+        if (!paid) {
+          const p = inv.pays.filter(x => x.amount > 0 && x.kind !== 'setup')[0];
+          if (!p) continue;
+          paid = p.date || t;
+          await tx`update hq_referrals set paid_at = ${paid} where invited = ${r.invited}`;
+        }
+        if (who.out || who.sub.plan !== 'bulanan' || !who.sub.due) continue;
+        const due = P.addMonths_(who.sub.due, 1);
+        await tx`update hq_subs set due = ${due} where slug = ${r.inviter}`;
+        who.sub.due = due;
+        await tx`update hq_referrals set rewarded_at = ${t}, reward = '1 bulan' where invited = ${r.invited}`;
+        out.refs.push({ inviter: r.inviter, invited: r.invited }); touched.add(r.inviter);
+        tells.push([r.inviter, 'Bonus undangan ' + r.invited + ': 1 bulan gratis, jatuh tempo ' + due, true, ['bonus undangan', r.invited + ' yang Anda undang sudah berlangganan. Anda dapat 1 bulan gratis; tagihan berikutnya ' + due + '.']]);
+      }
+      out.codes = (await tx`update hq_codes set is_on = false where is_on and until <> '' and until < ${t} returning code`).length;
+      out.banners = (await tx`update hq_banners set is_on = false where is_on and until <> '' and until < ${t} returning id`).length;
+    });
+    for (const slug of touched) { const n = await sync(slug, true); if (n) out.sync = (out.sync || []).concat([slug + ': ' + n]); }
+    if (tells.length) {
+      const X = await snapshot();
+      for (const [slug, what, notify, msg] of tells) {
+        const told = notify && msg ? await tell(X, slug, msg[0], msg[1]) : false;
+        await log(slug, what, 'sistem', told);
+      }
+    }
+    return out;
+  }
+
+  // ── Door ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  const API = {
+    hqHome, hqCoaches, hqCoach, hqMoney, hqSystem, hqLog, hqQuote, hqCodes,
+    hqCoachAdd, hqCoachEdit, hqHidden, hqActive, hqExtend, hqResetPin, hqClose,
+    hqPlanSave, hqFreeSave, hqFreeStop, hqDiscSave, hqDiscStop, hqTrialSave,
+    hqPaySave, hqPayDelete, hqProof, hqProofDecide,
+    hqCodeSave, hqCodeDelete, hqCodeApply, hqBannerSave, hqBannerStop,
+  };
+  const owns = fn => typeof fn === 'string' && Object.prototype.hasOwnProperty.call(API, fn);
+
+  /** body = '{"fn": "hq…", "args": […]}' → {ok, data} | {ok:false, error, auth}. */
+  async function handle(body) {
+    try {
+      const raw = String(body || '');
+      if (!raw || raw.length > 20000) throw bad('Permintaan tidak valid.');
+      const req = JSON.parse(raw);
+      if (!owns(req.fn)) throw bad('Permintaan tidak valid.');
+      const data = await API[req.fn](...(Array.isArray(req.args) ? req.args : []));
+      return { ok: true, data };
+    } catch (err) {
+      const msg = errMsg(err);
+      return { ok: false, error: msg.replace(/^AUTH: /, ''), auth: msg.indexOf('AUTH: ') === 0 };
+    }
+  }
+
+  return { handle, owns, tick, quote, useCode: (slug, code) => useCode(slug, String(code || '').toUpperCase().trim(), 'coach'), bannerFor, refRecord };
+}
+
+module.exports = { createHq2, rules, INACTIVE_NOTE };

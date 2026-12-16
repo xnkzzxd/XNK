@@ -1,0 +1,307 @@
+'use strict';
+// New XNK HQ, wave 1 (adapters/hq2.js, docs/platform/HQ2.md). Pure rules always; the server on Postgres (XNK_PG_URL,
+// like CI) in its own schema, so it never races tests/hq.test.js. The old HQ (adapters/hq.js) runs for real next to it:
+// it sends the plan and read-only state to fake engine coaches, so the tests see exactly what a coach would receive.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { createHq, pure } = require('../adapters/hq.js');
+const { createHq2, rules, INACTIVE_NOTE } = require('../adapters/hq2.js');
+const { applySql } = require('./pg-schema.js');
+
+const PUSAT = fs.readFileSync(path.join(__dirname, '..', '..', 'xnk-pusat', 'src', 'Pusat.gs'), 'utf8');
+const SCHEMA = fs.readFileSync(path.join(__dirname, '..', 'adapters', 'schema.sql'), 'utf8');
+const HQ_SQL = fs.readFileSync(path.join(__dirname, '..', 'adapters', 'hq.sql'), 'utf8');
+const P = pure(PUSAT);
+const R = rules(P);
+const ENG = s => 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/xnk-engine/' + s;
+const SECRET = n => String(n).repeat(40);
+const T0 = Date.UTC(2026, 11, 16, 3, 0);   // 10:00 WIB, Wed 16 Dec 2026
+const day = (t, d) => new Date(t + 7 * 3600e3 + (d || 0) * 864e5).toISOString().slice(0, 10);
+
+// ── Pure rules ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const ctx = (x) => Object.assign({ today: '2026-12-16', perks: {}, uses: [], plan: {}, inactive: false,
+  sub: { tier: 'pro', cycle: 'bulanan', plan: 'bulanan', price: 399000, due: '2027-01-10', ro: 'auto', pay: [] } }, x);
+
+test('rules: coach discount first, then the promo code on what is left; never below Rp 0', () => {
+  const perks = { discount: { id: 1, discKind: 'pct', discValue: 20, bills: 2 } };
+  const uses = [{ id: 5, code: 'HEMAT', kind: 'rp', value: 50000, bills: null, plans: [] }];
+  const b = R.bill(ctx({ perks, uses }), 399000);
+  assert.deepEqual([b.normal, b.price, b.src], [399000, 269200, 'perk:1,code:5']);   // 399000 − 79800 = 319200 − 50000
+  assert.deepEqual(b.parts.map(p => p.cut), [79800, 50000]);
+  assert.equal(R.bill(ctx({ uses: [{ id: 6, code: 'X', kind: 'rp', value: 500000, bills: null, plans: [] }] }), 399000).price, 0);
+  assert.equal(R.bill(ctx({ perks: { discount: { id: 2, discKind: 'pct', discValue: 100, bills: null } } }), 399000).price, 0);
+  // Two bills used the discount → it no longer applies; the code (every bill) still does.
+  const pay = [{ kind: 'langganan', disc: 'perk:1,code:5' }, { kind: 'langganan', disc: 'perk:1,code:5' }];
+  const c = ctx({ perks, uses }); c.sub.pay = pay;
+  assert.deepEqual([R.bill(c, 399000).price, R.bill(c, 399000).src], [349000, 'code:5']);
+  // A code for other plans, and a free-months code, never cut a bill.
+  assert.equal(R.bill(ctx({ uses: [{ id: 7, code: 'S', kind: 'pct', value: 50, bills: null, plans: ['starter'] }] }), 399000).price, 399000);
+  assert.equal(R.bill(ctx({ uses: [{ id: 8, code: 'M', kind: 'months', value: 1, bills: null, plans: [] }] }), 399000).price, 399000);
+});
+
+test('rules: free access, custom plan and nonaktif decide what the coach gets', () => {
+  const free = { free: { id: 3, tier: 'studio', until: '2027-03-15', after: 'bill' } };
+  const s = { tier: 'pro30', cycle: 'bulanan', plan: 'bulanan', price: 249000, due: '2027-03-16', ro: 'auto', pay: [] };
+  const w = R.planOverride(ctx({ perks: free, sub: s, pay: { bank: 'BRI', account: '123', holder: 'X' } }));
+  assert.deepEqual([w.tier, w.trialUntil, w.after, w.bill.due, w.bill.price, w.pay.bank], ['studio', '2027-03-15', 'pro30', '2027-03-16', 249000, 'BRI']);
+  assert.equal(R.quietBill(ctx({ perks: free, sub: s })), false, 'the bill after free access is announced (H-7, H-1)');
+  assert.equal(R.quietBill(ctx({ perks: free, sub: Object.assign({}, s, { due: '2027-02-01' }) })), true, 'no due-day email while free access covers it');
+  assert.deepEqual(R.roOverride(ctx({ perks: free, sub: Object.assign({}, s, { due: '2026-11-01' }) })), { on: false, note: '', left: false });
+  assert.equal(R.planOverride(ctx({ perks: { free: { id: 4, tier: 'pro', until: '2026-12-15', after: 'free' } } })), null, 'ended yesterday');
+  const forever = R.planOverride(ctx({ perks: { free: { id: 4, tier: 'pro', until: '', after: 'free' } } }));
+  assert.deepEqual([forever.tier, forever.trialUntil], ['pro', undefined]);
+  // Custom plan: base tier by coach count, own features and limits, its own price on the bill.
+  const custom = { name: 'Gym Andi', clients: 50, coaches: 3, price: 500000, features: ['finance', 'financeBasic', 'classes'] };
+  const cw = R.planOverride(ctx({ plan: { custom }, sub: { tier: 'lain', cycle: 'bulanan', plan: 'bulanan', price: 500000, due: '2027-01-01', ro: 'auto', pay: [] } }));
+  assert.deepEqual(cw, { tier: 'studio', features: ['finance', 'financeBasic', 'classes'], limits: { clients: 50, coaches: 3 }, bill: { cycle: 'bulanan', due: '2027-01-01', price: 500000 } });
+  const lapsed = R.planOverride(ctx({ plan: { custom }, sub: { tier: 'lain', cycle: 'bulanan', plan: 'bulanan', price: 500000, due: '2026-11-01', ro: 'auto', pay: [] } }));
+  assert.equal(lapsed.tier, 'free', 'past grace = Free, like every plan');
+  assert.deepEqual(R.roOverride(ctx({ inactive: true })), { on: true, note: INACTIVE_NOTE, left: false, panel: true });
+  assert.equal(R.roOverride(ctx({})), null);
+});
+
+// ── Server on Postgres ────────────────────────────────────────────────────────────────────────────────────────────
+
+const PG = process.env.XNK_PG_URL;
+if (!PG) test('hq2 on postgres: skipped without XNK_PG_URL', () => {});
+else {
+  const postgres = require('postgres');
+  const SCH = 'hq2t';
+  const sql = postgres(PG, { max: 3, onnotice: () => {}, connection: { search_path: SCH } });
+  test.after(() => sql.end());
+
+  async function setup(opts) {
+    opts = opts || {};
+    await sql.unsafe('create schema if not exists ' + SCH);
+    await applySql(sql, 'set search_path to ' + SCH + ';\n' + SCHEMA + '\n' + HQ_SQL);
+    for (const t of ['hq_log', 'hq_banners', 'hq_referrals', 'hq_code_uses', 'hq_codes', 'hq_perks', 'hq_history', 'hq_payments', 'hq_plans', 'hq_subs', 'hq_coaches', 'hq_settings', 'props', 'tenant_state', 'tenants', 'sheet_meta']) {
+      await sql.unsafe('delete from ' + SCH + '.' + t);
+    }
+    let t = opts.now || T0;
+    const clock = { now: () => t, set: (x) => { t = x; } };
+    const mails = [], got = {};
+    const coach = (slug, n) => {
+      got[slug] = { plan: [], ro: [] };
+      return { slug, exec: ENG(slug), secret: SECRET(n) };
+    };
+    const C = [coach('budi', 1), coach('ani', 2), coach('cici', 3)];
+    const fetch = async (url, init) => {
+      init = init || {};
+      const c = C.filter(x => x.exec === url)[0];
+      let body = { ok: false, code: 'unknown_fn' }, status = c ? 200 : 404;
+      if (c && init.method === 'POST') {
+        const q = JSON.parse(init.body);
+        if (q.args[0] !== c.secret) body = { ok: false, error: 'Permintaan tidak valid.' };
+        else if (q.fn === 'hubPlan') { got[c.slug].plan.push(q.args[1]); body = { ok: true, data: { plan: { clients: { used: 3, max: 30 }, coaches: { used: 1, max: 1 } } } }; }
+        else if (q.fn === 'hubReadonly') { got[c.slug].ro.push(q.args.slice(1)); body = { ok: true, data: { on: q.args[1] === true } }; }
+      }
+      const text = JSON.stringify(body);
+      return { status, ok: status === 200, headers: { get: () => null }, text: async () => text };
+    };
+    const send = async (m) => { mails.push(m); return 'ok'; };
+    const legacy = createHq({ sql, pure: P, fetch, mail: { send }, ownerEmail: 'pemilik@contoh.id', now: clock.now, rules: R });
+    const pin = await legacy.hashSecret('pin-rahasia-1');
+    await sql`insert into hq_settings (key, value) values ('SESSION_SECRET', ${sql.json('s'.repeat(64))}), ('PIN_HASH', ${sql.json(pin)}), ('LIVE', ${sql.json('1')}),
+      ('PAY_INFO', ${sql.json({ bank: 'BRI', account: '0123 4567', holder: 'XNK' })})`;
+    for (const [i, c] of C.entries()) {
+      await sql`insert into hq_coaches (slug, exec, secret, source, registered_at) values (${c.slug}, ${c.exec}, ${c.secret}, 'signup', ${new Date(t - (20 - i) * 864e5)})`;
+      await sql`insert into tenants (tenant_id, brand, email, created_at) values (${c.slug}, ${c.slug[0].toUpperCase() + c.slug.slice(1)}, ${c.slug + '@contoh.id'}, ${new Date(t - (20 - i) * 864e5)})`;
+      await sql`insert into tenant_state (tenant_id, version, updated_at) values (${c.slug}, 5, ${new Date(t - i * 864e5)})`;
+      await sql`insert into sheet_meta (tenant_id, sheet, version, n_rows) values (${c.slug}, 'MemberData', 1, ${4 + i})`;
+      await sql`insert into props (tenant_id, key, value) values (${c.slug}, 'ADMIN_PIN', '111111')`;
+    }
+    // budi: Pro Unlimited monthly; ani: Free on a trial; cici: Pro 30 monthly due in 5 days.
+    await sql`insert into hq_subs (slug, tier, cycle, price, due, email) values ('budi', 'pro', 'bulanan', 399000, ${day(t, 25)}, 'budi@contoh.id')`;
+    await sql`insert into hq_subs (slug, tier, cycle, price, due, email, trial) values ('ani', 'free', 'bulanan', 0, '', 'ani@contoh.id', ${day(t, 5)})`;
+    await sql`insert into hq_subs (slug, tier, cycle, price, due, email) values ('cici', 'pro30', 'bulanan', 249000, ${day(t, 5)}, 'cici@contoh.id')`;
+    const added = [];
+    const hq2 = createHq2({ sql, pure: P, legacy, mail: { send }, now: clock.now,
+      addCoach: async (f) => { added.push(f); await sql`insert into hq_coaches (slug, exec, secret, source) values (${f.slug}, ${ENG(f.slug)}, ${SECRET(9)}, 'signup')`;
+        await sql`insert into hq_subs (slug, tier, email, trial) values (${f.slug}, 'free', ${f.email}, ${day(t, 14)})`; C.push(coach(f.slug, 9)); return { slug: f.slug, pin: '482915' }; },
+      measure: async () => ({ nums: { db: 200 * 1024 * 1024, storage: 10, calls: 1000, egress: 5 }, coaches: [] }), limits: { db: 500 * 1024 * 1024, storage: 1024, calls: 500000, egress: 100 } });
+    const tok = (await legacy.handle(JSON.stringify({ fn: 'pusatLogin', args: ['pin-rahasia-1'] }))).data.token;
+    const call = async (fn, ...args) => {
+      const fresh = (await legacy.handle(JSON.stringify({ fn: 'pusatLogin', args: ['pin-rahasia-1'] }))).data.token;   // the clock moves in tests
+      const r = await hq2.handle(JSON.stringify({ fn, args: [fresh].concat(args) }));
+      if (!r.ok) throw new Error(r.error);
+      return r.data;
+    };
+    return { hq2, legacy, call, tok, mails, got, clock, added };
+  }
+
+  test('hq2: list, detail, home, money and system read the tables; bad token and unknown functions are refused', async () => {
+    const { hq2, call, tok } = await setup();
+    const list = (await call('hqCoaches')).coaches;
+    assert.deepEqual(list.map(c => [c.slug, c.tag, c.plan]), [['budi', 'aktif', 'Pro Unlimited'], ['ani', 'trial', 'Pro trial'], ['cici', 'aktif', 'Pro 30']]);
+    assert.deepEqual(list[0].clients, { used: 3, max: 0 });   // MemberData rows minus the header until the coach answers a plan push
+    assert.equal(list[0].name, 'Budi');
+    const home = await call('hqHome');
+    assert.deepEqual([home.counts.bayar, home.counts.trial, home.counts.all], [2, 1, 3]);
+    assert.deepEqual(home.todo.map(x => x.kind + ':' + x.slug).sort(), ['tempo:cici', 'trial:ani']);
+    assert.equal(home.money.next30, 399000 + 249000);
+    assert.deepEqual(home.growth.weeks.reduce((a, b) => a + b, 0), 3);
+    assert.equal(home.capacity[0].pct, 40);
+    const sys = await call('hqSystem');
+    assert.equal(sys.payInfo.bank, 'BRI');
+    assert.ok(!JSON.stringify([list, home, sys]).includes(SECRET(1)), 'coach secrets never reach the page');
+    assert.equal((await hq2.handle(JSON.stringify({ fn: 'hqHome', args: ['1.x'] }))).auth, true);
+    assert.equal((await hq2.handle(JSON.stringify({ fn: 'pusatOverview', args: [tok] }))).error, 'Permintaan tidak valid.');
+    assert.equal(hq2.owns('hqHome'), true);
+    assert.equal(hq2.owns('pusatLogin'), false);
+  });
+
+  test('hq2: custom plan goes to the coach and the log; tell-the-coach switch emails the coach', async () => {
+    const { call, got, mails } = await setup();
+    const custom = { name: 'Gym Budi', clients: 60, coaches: 2, price: 550000, features: ['finance', 'nutrition', 'classes'] };
+    const r = await call('hqPlanSave', 'budi', { tier: 'custom', cycle: 'bulanan', custom }, true);
+    assert.equal(r.coach.plan, 'Gym Budi');
+    assert.deepEqual([r.coach.tier, r.coach.price, r.notified], ['lain', 550000, true]);
+    const sent = got.budi.plan.at(-1);
+    assert.deepEqual([sent.tier, sent.limits, sent.features.sort(), sent.bill.price], ['studio', { clients: 60, coaches: 2 }, ['classes', 'finance', 'financeBasic', 'nutrition'], 550000]);
+    assert.ok(mails.some(m => m.to === 'budi@contoh.id' && /paket Anda diubah/.test(m.subject)));
+    assert.deepEqual(r.coach.log.map(l => [l.what.slice(0, 15), l.notified]), [['Paket: Gym Budi', true]]);
+    // Back to a normal plan: custom gone, price from the table, not told.
+    const n = await call('hqPlanSave', 'budi', { tier: 'pro30', cycle: 'tahunan' }, false);
+    assert.deepEqual([n.coach.tier, n.coach.price, n.coach.custom, n.notified], ['pro30', 2490000, null, false]);
+    assert.equal(got.budi.plan.at(-1).tier, 'pro30');
+    await assert.rejects(call('hqPlanSave', 'budi', { tier: 'custom', custom: { name: '' } }), /nama paket custom/);
+    await assert.rejects(call('hqPlanSave', 'zz', { tier: 'pro' }), /tidak terdaftar/);
+  });
+
+  test('hq2: discount and promo code stack on the bill and the payment; used-up discount ends on the daily tick', async () => {
+    const { call, got, hq2, clock } = await setup();
+    await call('hqDiscSave', 'budi', { kind: 'pct', value: 20, bills: 2 }, false);
+    await call('hqCodeSave', { code: 'hemat50', kind: 'rp', value: 50000, maxUses: 1, plans: ['pro'] });
+    const a = await call('hqCodeApply', 'budi', 'HEMAT50', false);
+    assert.deepEqual([a.coach.bill, a.coach.billParts.map(p => p.cut)], [269200, [79800, 50000]]);
+    assert.equal(got.budi.plan.at(-1).bill.price, 269200, 'the coach panel shows the price to pay');
+    await assert.rejects(call('hqCodeApply', 'cici', 'HEMAT50'), /habis dipakai/);
+    const q = await call('hqQuote', 'cici', 'pro', 'bulanan', '');
+    assert.equal(q.price, 399000);
+    // Payment without an amount = the bill after both cuts, and the bill records what it used.
+    const p1 = await call('hqPaySave', 'budi', { method: 'qris' }, false);
+    assert.deepEqual([p1.coach.pays[0].amount, p1.coach.pays[0].method], [269200, 'qris']);
+    await call('hqPaySave', 'budi', {}, false);
+    const after = await call('hqCoach', 'budi');
+    assert.deepEqual([after.bill, after.discount.left], [349000, 0]);
+    clock.set(T0 + 864e5);
+    const t = await hq2.tick({ force: true });
+    assert.deepEqual(t.ended, [{ slug: 'budi', kind: 'discount' }]);
+    assert.equal((await call('hqCoach', 'budi')).discount, null);
+    // Codes: once per coach, plan list, end date, and a used code is turned off instead of deleted.
+    await call('hqCodeSave', { code: 'BULAN1', kind: 'months', value: 1 });
+    const before = (await call('hqCoach', 'cici')).due;
+    const m = await call('hqCodeApply', 'cici', 'BULAN1');
+    assert.equal(m.coach.due, P.addMonths_(before, 1));
+    await assert.rejects(call('hqCodeApply', 'cici', 'BULAN1'), /sudah pernah dipakai/);
+    await assert.rejects(call('hqCodeApply', 'ani', 'BULAN1'), /hanya untuk paket berbayar/);
+    const d = await call('hqCodeDelete', 'BULAN1');
+    assert.match(d.notice, /dimatikan/);
+    assert.equal(d.codes.filter(c => c.code === 'BULAN1')[0].on, false);
+    await assert.rejects(call('hqCodeSave', { code: 'x', kind: 'pct', value: 5 }), /3–20/);
+  });
+
+  test('hq2: free access with an end action; the coach is never read-only during it; the tick ends it', async () => {
+    const { call, got, hq2, clock, mails } = await setup();
+    const r = await call('hqFreeSave', 'cici', { tier: 'studio', months: 3, after: 'bill', reason: 'Founding coach' }, true);
+    const until = P.addDays_(P.addMonths_(day(T0), 3), -1);
+    assert.deepEqual([r.coach.tag, r.coach.free.until, r.coach.tier, r.coach.due], ['gratis', until, 'studio', P.addDays_(until, 1)]);
+    const sent = got.cici.plan.at(-1);
+    assert.deepEqual([sent.tier, sent.trialUntil, sent.after, sent.bill.due], ['studio', until, 'studio', P.addDays_(until, 1)]);
+    assert.ok(mails.some(m => m.to === 'cici@contoh.id' && /akses gratis/.test(m.subject)));
+    assert.equal((await call('hqMoney')).due.filter(d => d.slug === 'cici' && d.kind === 'tagihan').length, 0, 'no bill shown while free');
+    // After: back to Free.
+    await call('hqFreeSave', 'budi', { tier: 'pro', until: day(T0, 2), after: 'free' }, false);
+    assert.deepEqual((await call('hqCoach', 'budi')).tier, 'free');
+    clock.set(T0 + 3 * 864e5);
+    const t = await hq2.tick({ force: true });
+    assert.deepEqual(t.ended, [{ slug: 'budi', kind: 'free' }]);
+    const b = await call('hqCoach', 'budi');
+    assert.deepEqual([b.free, b.tag, got.budi.plan.at(-1).tier], [null, 'free', 'free']);
+    assert.match(b.log[0].what, /Akses gratis selesai, lanjut paket Free/);
+    // Stop early: the bill that waited for the end is due today.
+    const s = await call('hqFreeStop', 'cici', false);
+    assert.deepEqual([s.coach.free, s.coach.due], [null, day(T0, 3)]);
+    await assert.rejects(call('hqFreeSave', 'budi', { tier: 'free' }), /Free sudah gratis/);
+  });
+
+  test('hq2: nonaktif = panel read-only only; trial edit; extend; hide; reset PIN; add coach', async () => {
+    const { call, got, mails, added } = await setup();
+    const off = await call('hqActive', 'budi', false, true);
+    assert.deepEqual(got.budi.ro.at(-1), [true, INACTIVE_NOTE, false, true]);
+    assert.deepEqual([off.coach.tag, off.coach.inactive], ['nonaktif', true]);
+    await call('hqActive', 'budi', true, false);
+    assert.deepEqual(got.budi.ro.at(-1).slice(0, 1), [false]);
+    // Trial: +7 days, then end.
+    const tr = await call('hqTrialSave', 'ani', { add: 7 }, true);
+    assert.equal(tr.coach.trial, day(T0, 12));
+    assert.equal(got.ani.plan.at(-1).trialUntil, day(T0, 12));
+    const end = await call('hqTrialSave', 'ani', { end: true }, false);
+    assert.deepEqual([end.coach.trial, end.coach.tag], ['', 'free']);
+    await assert.rejects(call('hqTrialSave', 'budi', { add: 7 }), /paket Free/);
+    // Extend one month for free.
+    const ex = await call('hqExtend', 'cici', false);
+    assert.equal(ex.coach.due, P.addMonths_(day(T0, 5), 1));
+    // Hide from the coach search list.
+    await call('hqHidden', 'cici', true);
+    assert.equal((await sql`select hidden from tenants where tenant_id = 'cici'`)[0].hidden, true);
+    // Reset PIN: new PIN in the coach's props, version bumped (warm engines reload), emailed to the coach, not shown.
+    const rp = await call('hqResetPin', 'budi');
+    const pin = (await sql`select value from props where tenant_id = 'budi' and key = 'ADMIN_PIN'`)[0].value;
+    assert.match(pin, /^\d{6}$/);
+    assert.notEqual(pin, '111111');
+    assert.equal(Number((await sql`select version from tenant_state where tenant_id = 'budi'`)[0].version), 6);
+    assert.equal(rp.pin, undefined);
+    assert.ok(mails.some(m => m.to === 'budi@contoh.id' && m.text.includes(pin)));
+    // Add a coach: account through the sign-up code, then the chosen plan; PIN emailed.
+    const a = await call('hqCoachAdd', { name: 'Dodi Fit', slug: 'dodi', email: 'dodi@contoh.id', start: 'starter' });
+    assert.deepEqual(added, [{ slug: 'dodi', name: 'Dodi Fit', email: 'dodi@contoh.id' }]);
+    assert.deepEqual([a.coach.tier, a.coach.price, a.notified], ['starter', 99000, true]);
+    assert.ok(mails.some(m => m.to === 'dodi@contoh.id' && m.text.includes('482915')));
+    await assert.rejects(call('hqCoachAdd', { name: 'X', slug: 'Bad Slug', email: 'x@contoh.id' }), /huruf kecil/);
+  });
+
+  test('hq2: referral gives the inviter one free month after the first paid bill; banner by target; change log', async () => {
+    const { call, hq2, clock } = await setup();
+    assert.equal(await hq2.refRecord('ani', 'budi'), true);
+    assert.equal(await hq2.refRecord('ani', 'cici'), false, 'one inviter per coach');
+    assert.equal(await hq2.refRecord('budi', 'budi'), false);
+    let t = await hq2.tick({ force: true });
+    assert.deepEqual(t.refs, [], 'not paid yet');
+    await call('hqPlanSave', 'ani', { tier: 'starter', cycle: 'bulanan' }, false);
+    await call('hqPaySave', 'ani', {}, false);
+    const due = (await call('hqCoach', 'budi')).due;
+    clock.set(T0 + 864e5);
+    t = await hq2.tick({ force: true });
+    assert.deepEqual(t.refs, [{ inviter: 'budi', invited: 'ani' }]);
+    const b = await call('hqCoach', 'budi');
+    assert.deepEqual([b.due, b.invite.invited, b.invite.paid, b.invite.free], [P.addMonths_(due, 1), 1, 1, 1]);
+    assert.equal((await hq2.tick({ force: true })).refs.length, 0, 'given once');
+    // Banner: one at a time, by target.
+    await call('hqBannerSave', { text: 'Malam ini 22:00 ada perawatan 15 menit.', target: 'paid' });
+    assert.deepEqual(await hq2.bannerFor('budi'), { id: (await call('hqSystem')).banners[0].id, text: 'Malam ini 22:00 ada perawatan 15 menit.' });
+    assert.notEqual(await hq2.bannerFor('ani'), null, 'ani pays now');
+    await call('hqBannerSave', { text: 'Coba fitur Pro', target: 'trial' });
+    assert.equal(await hq2.bannerFor('budi'), null, 'a trial banner is not for a paying coach');
+    const bs = await call('hqBannerSave', { text: 'Untuk semua', target: 'all' });
+    assert.equal(bs.banners.length, 1);
+    await call('hqBannerStop', bs.banners[0].id);
+    assert.equal(await hq2.bannerFor('budi'), null);
+    const log = (await call('hqLog', '', 100)).log;
+    assert.ok(log.some(l => l.slug === 'budi' && /Bonus undangan ani/.test(l.what) && l.by === 'sistem'));
+    assert.ok(log.some(l => /Banner dihentikan/.test(l.what)));
+  });
+
+  test('hq2: the daily tick waits for the switch (HQ2_LIVE) and 06:00 WIB, once a day', async () => {
+    const { hq2, clock } = await setup({ now: Date.UTC(2026, 11, 15, 22, 0) });   // 05:00 WIB
+    assert.deepEqual(await hq2.tick(), { skipped: 'belum' });
+    await sql`insert into hq_settings (key, value) values ('HQ2_LIVE', ${sql.json('1')})`;
+    assert.deepEqual(await hq2.tick(), {});
+    clock.set(Date.UTC(2026, 11, 15, 23, 5));   // 06:05 WIB
+    assert.ok('ended' in (await hq2.tick()));
+    assert.deepEqual(await hq2.tick(), {});
+  });
+}

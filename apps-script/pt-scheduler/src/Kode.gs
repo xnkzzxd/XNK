@@ -2401,7 +2401,7 @@ function getPortalBootstrapImpl_(memberToken) {
     lockOn: lockOn,   // Fase AH
     locks: lk ? { keys: lk.keys, expired: lk.expired } : null,
     pause: _movePauseInfo_(),   // T-3133: pemberitahuan malam pindah
-    readonly: _readonlyOn_(),   // T-2251: pita "hanya bisa dilihat" (tanpa catatan pemilik untuk klien)
+    readonly: _readonlyClients_(),   // T-2251: pita "hanya bisa dilihat" (tanpa catatan pemilik untuk klien); nonaktif HQ = klien tetap jalan
     coachStatus: found ? _tp_(tr, 'coachStatus', function() { try { const c = String(found.row[10] || '').trim(); return { coachId: c, status: getCoachStatus(c) }; } catch (e) { return null; } }) : null,
     ms: _traceEnd_(tr, 'getPortalBootstrap')
   };

@@ -222,7 +222,7 @@ function createSignup(deps) {
     const props = tenantProps(f, { now, vapidPublic: d.vapidPublic });
     await d.store.put(f.slug, { sheets: {}, props, triggers: TRIGGERS });
     await d.db.insertTenant({ slug: f.slug, brand: f.name, email: f.email, wa: f.wa, place: f.place, city: f.city, at: now });
-    await d.db.deletePending(p.id);
+    if (p.id) await d.db.deletePending(p.id);
     // T-3176: XNK HQ sees the new coach at once (trial, plan payments, read-only); a failure only delays that, never the account.
     if (d.db.registerHq && d.execBase) {
       try { await d.db.registerHq({ slug: f.slug, exec: d.execBase + f.slug, secret: props.HUB_SECRET, email: f.email, trial: JSON.parse(props.XNK_PLAN).trialUntil }); }
@@ -238,7 +238,24 @@ function createSignup(deps) {
     return { slug: f.slug, panel: APP + f.slug + '/', klien: APP + f.slug + '/klien/', trialUntil: plan.trialUntil, coach: !!(login && login.ok) };
   }
 
-  return { check, start, resend, verify, LIMIT };
+  /**
+   * New HQ (adapters/hq2.js, "Tambah coach"): the owner makes a coach without the form, code or Turnstile. Same
+   * account as a sign-up (14-day Pro trial); a random PIN is returned for HQ to email to the coach.
+   */
+  async function direct(input) {
+    const i = input || {};
+    const slug = String(i.slug || '').trim().toLowerCase(), email = String(i.email || '').trim().toLowerCase(), name = String(i.name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    const why = slugError(slug, false) || (await isTaken(slug, email) ? slugError(slug, true) : '');
+    if (why) throw err(why, 'slug');
+    if (!name) throw err('Isi nama coach.', 'name');
+    if (!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email)) throw err('Email coach tidak valid.', 'email');
+    let pin = '';
+    do pin = randCode(); while (pinError(pin));
+    const r = await create({ id: null, data: { slug, name, email, pin, wa: '', place: '', city: '' } });
+    return { slug: r.slug, pin, trialUntil: r.trialUntil };
+  }
+
+  return { check, start, resend, verify, direct, LIMIT };
 }
 
 /** Same database calls on plain memory (tests, local runs). */
@@ -322,7 +339,7 @@ function pgDb(sql) {
 /** Public list for the app build (app.xnkcoach.id/<slug>/): brand and place only, never email or WhatsApp. */
 async function publicCoaches(sql) {
   const r = await sql`select t.tenant_id, t.brand, t.place, t.city from tenants t
-                      join tenant_state s on s.tenant_id = t.tenant_id where not t.blocked order by t.created_at`;
+                      join tenant_state s on s.tenant_id = t.tenant_id where not t.blocked and not t.hidden order by t.created_at`;
   return r.map(x => ({ slug: x.tenant_id, build: 'lib', brand: x.brand, place: { name: x.place || '', city: x.city || '' } }));
 }
 

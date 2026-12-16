@@ -45,6 +45,9 @@ function createHq(o) {
   // them and rebuilds xnkcoach.id + app.xnkcoach.id (rebuildApp), and on day 30 their files go (purgeFiles).
   const rebuildApp = o.rebuildApp || null;  // async () => void
   const purgeFiles = o.purgeFiles || null;  // async (tenant) => number of files deleted
+  // New HQ (adapters/hq2.js, docs/platform/HQ2.md): free access, discounts, promo codes, custom plans and nonaktif change
+  // what is sent to the coach. Both servers use the same pure rules (hq2.rules), so they never disagree.
+  const RU = o.rules || null;
 
   const iso = t => new Date(t == null ? now() : t).toISOString();
   const today = () => new Date(now() + WIB).toISOString().slice(0, 10);
@@ -55,9 +58,9 @@ function createHq(o) {
   // ── State: load everything, work in memory, write back ────────────────────────────────────────────────────────
 
   async function load(tx) {
-    const S = { coaches: {}, subs: {}, plans: {}, hist: {}, set: {}, dirty: new Set(), setDirty: new Set(), histDirty: new Set(), fetches: 0, dropped: [] };
+    const S = { coaches: {}, subs: {}, plans: {}, hist: {}, set: {}, perks: {}, uses: {}, dirty: new Set(), setDirty: new Set(), histDirty: new Set(), fetches: 0, dropped: [] };
     for (const r of await tx`select * from hq_coaches order by slug`) {
-      S.coaches[r.slug] = { exec: r.exec, secret: r.secret, at: iso(r.registered_at), status: r.status || null, push: r.push || {}, out: r.out_state || null, siteq: r.site_queue || '', source: r.source || '' };
+      S.coaches[r.slug] = { exec: r.exec, secret: r.secret, at: iso(r.registered_at), status: r.status || null, push: r.push || {}, out: r.out_state || null, siteq: r.site_queue || '', source: r.source || '', inactive: r.inactive === true };
     }
     for (const r of await tx`select * from hq_subs`) {
       S.subs[r.slug] = { tier: r.tier, cycle: r.cycle, price: Number(r.price), due: r.due, email: r.email, ro: r.ro, setup: r.setup, sent: r.sent || {}, pushed: r.pushed || null, thanks: r.thanks || null, trial: r.trial || '', pay: [] };
@@ -66,6 +69,9 @@ function createHq(o) {
       const s = S.subs[r.slug];
       if (!s) continue;
       const pay = { at: r.at, date: r.date, amount: Number(r.amount), kind: r.kind, note: r.note };
+      if (r.method) pay.method = r.method;
+      if (r.code) pay.code = r.code;
+      if (r.disc_src) pay.disc = r.disc_src;
       if (r.kind === 'langganan' || r.due || r.next) { pay.due = r.due; pay.next = r.next; }   // same shape as the old SUB_.pay
       s.pay.push(pay);
     }
@@ -73,7 +79,14 @@ function createHq(o) {
       const p = { add: r.add_f || [], off: r.off_f || [], enforceFrom: r.enforce_from || '', pushed: r.pushed || null, brand: r.brand || null };
       if (r.limits) p.limits = r.limits;
       if (r.features) p.features = r.features;
+      if (r.custom) p.custom = r.custom;
       S.plans[r.slug] = p;
+    }
+    if (RU) {   // hq2: open perks and code uses (read only here; hq2 writes them)
+      for (const r of await tx`select * from hq_perks where ended_at = '' order by id`) (S.perks[r.slug] = S.perks[r.slug] || {})[r.kind] = RU.perkRow(r);
+      for (const r of await tx`select u.id, u.slug, u.at, u.code, c.kind, c.value, c.bills, c.plans from hq_code_uses u join hq_codes c on c.code = u.code order by u.id`) {
+        (S.uses[r.slug] = S.uses[r.slug] || []).push(RU.useRow(r));
+      }
     }
     for (const r of await tx`select * from hq_history order by slug, day`) {
       (S.hist[r.slug] = S.hist[r.slug] || []).push([r.day, r.active30, r.total, r.done7, r.next7, r.mail, r.fetch_n, r.trigger_min == null ? null : Number(r.trigger_min), r.ok]);
@@ -106,8 +119,9 @@ function createHq(o) {
               ro = excluded.ro, setup = excluded.setup, sent = excluded.sent, pushed = excluded.pushed, thanks = excluded.thanks, trial = excluded.trial`;
           await tx`delete from hq_payments where slug = ${slug}`;
           for (const p of (s.pay || []).slice(-P.PUSAT_PAY_KEEP)) {
-            await tx`insert into hq_payments (slug, at, date, amount, kind, due, next, note)
-              values (${slug}, ${String(p.at || '')}, ${String(p.date || '')}, ${Number(p.amount) || 0}, ${String(p.kind || 'langganan')}, ${String(p.due || '')}, ${String(p.next || '')}, ${String(p.note || '')})`;
+            await tx`insert into hq_payments (slug, at, date, amount, kind, due, next, note, method, code, disc_src)
+              values (${slug}, ${String(p.at || '')}, ${String(p.date || '')}, ${Number(p.amount) || 0}, ${String(p.kind || 'langganan')}, ${String(p.due || '')}, ${String(p.next || '')}, ${String(p.note || '')},
+                ${String(p.method || '')}, ${String(p.code || '')}, ${String(p.disc || '')})`;
           }
         }
         const p = S.plans[slug];
@@ -591,9 +605,15 @@ function createHq(o) {
       pushed: s.pushed ? { on: !!s.pushed.on, at: s.pushed.at || '', error: s.pushed.error || '' } : null,
     };
   }
+  /** hq2 rules context of one coach. */
+  function rctx(S, slug, s) {
+    return { today: today(), sub: s || sub(S, slug), plan: plan(S, slug), perks: S.perks[slug] || {}, uses: S.uses[slug] || [],
+      pay: payInfo(S), wa: setting(S, 'PUSAT_WA'), inactive: !!S.coaches[slug].inactive };
+  }
   function roWant(S, slug, s) {
     if (S.coaches[slug].out) return { on: true, note: P.PUSAT_OUT_NOTE, left: true };
     s = s || sub(S, slug);
+    if (RU) { const w = RU.roOverride(rctx(S, slug, s)); if (w) return w; }   // nonaktif (panel only) / free access
     const st = subStatus(s);
     return { on: st.readonly, note: P.subNote_(s, st), left: false };
   }
@@ -601,11 +621,14 @@ function createHq(o) {
     const c = S.coaches[slug];
     let s = sub(S, slug);
     const w = roWant(S, slug, s), p = s.pushed;
-    const need = !p ? w.on : (!!p.on !== w.on || (p.note || '') !== w.note || !!p.left !== w.left || !!p.error || (force && (s.plan === 'bulanan' || p.on)));
+    const need = !p ? w.on : (!!p.on !== w.on || (p.note || '') !== w.note || !!p.left !== w.left || !!p.panel !== !!w.panel || !!p.error || (force && (s.plan === 'bulanan' || p.on)));
     if (!need) return null;
     const out = { on: w.on, note: w.note, left: w.left, at: iso(), error: '' };
+    if (w.panel) out.panel = true;
     try {
-      const j = await ask(S, await execOf(S, slug), { fn: 'hubReadonly', args: w.left ? [c.secret, w.on, w.note, true] : [c.secret, w.on, w.note] });
+      // panel = true (hq2 nonaktif): only the coach panel is read-only, clients keep working (Langganan.gs).
+      const args = w.left ? [c.secret, w.on, w.note, true] : w.panel ? [c.secret, w.on, w.note, false, true] : [c.secret, w.on, w.note];
+      const j = await ask(S, await execOf(S, slug), { fn: 'hubReadonly', args });
       if (j && j.code === 'unknown_fn') throw new Error('Library coach belum punya hubReadonly; perbarui coach.');
       if (!j || !j.ok) throw new Error(j && j.error ? j.error : 'tanpa jawaban');
       if (!!(j.data && j.data.on) !== w.on) throw new Error('Coach menjawab keadaan lain.');
@@ -624,6 +647,7 @@ function createHq(o) {
     if (S.coaches[slug].out) return '';
     const s = sub(S, slug), st = subStatus(s);
     if (s.plan !== 'bulanan' || !s.due || st.days == null || st.days < 0) return '';
+    if (RU && RU.quietBill(rctx(S, slug, s))) return '';   // nonaktif, or free access that ends after the due day
     const R = P.PUSAT_SUB_REMIND;
     const kind = st.days <= R[1] ? R[1] : st.days <= R[0] ? R[0] : 0;
     if (!kind) return '';
@@ -753,12 +777,17 @@ function createHq(o) {
     if (kind === 'setup' && s.setup.kind === 'none') throw new Error('Atur jenis setup (Standar / Custom) dulu.');
     if ((kind === 'lifetime' || kind === 'putus') && s.cycle !== kind) throw new Error('Cara bayar coach ini bukan ' + (kind === 'putus' ? 'beli putus' : 'lifetime') + '.');
     const raw = String(data.amount == null ? '' : data.amount).trim();
-    const amount = raw ? Number(raw.replace(/[.\s]/g, '')) : kind === 'setup' ? s.setup.price : s.price;
-    if (!isFinite(amount) || amount <= 0 || Math.floor(amount) !== amount || amount > 1000000000) throw new Error('Jumlah harus bilangan bulat Rp lebih dari 0.');
+    // hq2: a subscription bill costs the price after the coach discount and the promo code (stacked, rules.bill).
+    const bill = RU && kind === 'langganan' ? RU.bill(rctx(S, slug, s), s.price) : null;
+    const amount = raw ? Number(raw.replace(/[.\s]/g, '')) : kind === 'setup' ? s.setup.price : bill ? bill.price : s.price;
+    if (!isFinite(amount) || amount < 0 || Math.floor(amount) !== amount || amount > 1000000000 || (amount === 0 && !(bill && bill.price === 0 && !raw))) throw new Error('Jumlah harus bilangan bulat Rp lebih dari 0.');
     const date = String(data.date || '').trim() || today();
     if (!P.validDate_(date) || P.dayDiff_(today(), date) > 1) throw new Error('Tanggal bayar tidak valid.');
     const note = String(data.note || '').replace(/\s+/g, ' ').trim().slice(0, 120);
     const entry = { at: iso(), date, amount, kind, note };
+    if (['transfer', 'qris', 'tunai'].indexOf(data.method) !== -1) entry.method = data.method;
+    if (/^[A-Z0-9-]{3,20}$/.test(String(data.code || ''))) entry.code = String(data.code);
+    if (bill && bill.src) entry.disc = bill.src;
     if (kind === 'langganan') {
       entry.due = s.due; entry.next = P.addMonths_(s.due, s.cycle === 'tahunan' ? 12 : 1);
       s.due = entry.next; s.ro = 'auto';
@@ -908,6 +937,7 @@ function createHq(o) {
     if (!P.validDate_(date) || P.dayDiff_(today(), date) > 1) throw new Error('Tanggal bayar tidak valid.');
     const oldDate = p.date;
     p.amount = amount; p.date = date; p.note = String(data.note || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (data.method != null) { if (['transfer', 'qris', 'tunai'].indexOf(data.method) !== -1) p.method = data.method; else delete p.method; }
     if (p.kind === 'setup' && f.s.setup.paidAt === oldDate) f.s.setup.paidAt = date;
     subPut(S, slug, f.s);
     return overview(S);
@@ -970,6 +1000,13 @@ function createHq(o) {
 
   function planWant(S, slug, s) {
     s = s || sub(S, slug);
+    if (!RU) return planWantBase(S, slug, s);
+    const ctx = rctx(S, slug, s);
+    const want = RU.planOverride(ctx) || planWantBase(S, slug, s);   // free access / custom plan first
+    if (want.bill && !want.trialUntil) want.bill.price = RU.bill(ctx, want.bill.price).price;
+    return want;
+  }
+  function planWantBase(S, slug, s) {
     const p = plan(S, slug), st = subStatus(s);
     const tier = P.PUSAT_PLAN_TIER[s.tier] ? s.tier : 'gratis';
     if (tier === 'gratis') return { tier: 'gratis' };
@@ -1456,7 +1493,20 @@ function createHq(o) {
     }
   }
 
-  return { handle, tick, importProps, hashSecret };
+  /** For hq2: run one old HQ function as the owner (token checked by it) and return its data, or throw. */
+  async function call(fn, ...args) {
+    if (!Object.prototype.hasOwnProperty.call(API, fn)) throw new Error('Permintaan tidak valid.');
+    return withState(S => API[fn](S, ...args));
+  }
+  /** For hq2: send plan + read-only state to one coach now (after hq2 changed its rows). */
+  async function syncCoach(slug, force) {
+    return withState(async (S) => {
+      if (!S.coaches[slug] || (S.coaches[slug].out && S.coaches[slug].out.done)) return null;
+      const ro = await subSync(S, slug, !!force), pl = await planSync(S, slug, !!force);
+      return { ro: ro ? ro.error || 'ok' : '', plan: pl ? pl.error || 'ok' : '' };
+    });
+  }
+  return { handle, tick, importProps, hashSecret, call, syncCoach, payReqs: () => withState(S => payReqs(S)), planWant: slug => withState(S => planWant(S, slug)) };
 }
 
 module.exports = { createHq, pure };

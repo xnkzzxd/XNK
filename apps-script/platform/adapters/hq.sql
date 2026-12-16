@@ -84,3 +84,102 @@ do $$ begin
     revoke all on hq_coaches, hq_subs, hq_payments, hq_plans, hq_history, hq_settings from anon, authenticated;
   end if;
 end $$;
+
+-- ── New XNK HQ, wave 1 (docs/platform/HQ2.md, adapters/hq2.js) ─────────────────────────────────────────────────────
+-- Perks, promo codes, referrals, banners and the change log. Same rules as above: service role only, no client data.
+
+alter table hq_coaches  add column if not exists inactive boolean not null default false;  -- nonaktif: coach panel read-only, clients keep working
+alter table hq_coaches  add column if not exists hidden   boolean not null default false;  -- hidden from the coach search list
+alter table hq_plans    add column if not exists custom   jsonb;                            -- one-off plan {name, clients, coaches, price, features[]}
+alter table hq_payments add column if not exists method   text not null default '';       -- transfer | qris | tunai | ''
+alter table hq_payments add column if not exists code     text not null default '';       -- promo code given with this payment
+alter table hq_payments add column if not exists disc_src text not null default '';       -- discount used on this bill: perk:<id> | code:<id>
+
+-- Per coach: free access (plan + end date + what happens after) or a discount (% / Rp, number of bills or forever).
+-- One open row per coach and kind (ended_at = '').
+create table if not exists hq_perks (
+  id          bigserial primary key,
+  slug        text not null references hq_coaches (slug) on update cascade on delete cascade,
+  kind        text not null check (kind in ('free', 'discount')),
+  tier        text not null default '',            -- free: plan given (free … studio, or 'custom' = hq_plans.custom)
+  until       text not null default '',            -- free: last free day YYYY-MM-DD (WIB); '' = forever
+  after       text not null default 'free',        -- free: free | bill (bill the given plan) | tier (bill after_tier)
+  after_tier  text not null default '',
+  disc_kind   text not null default '',            -- discount: pct | rp
+  disc_value  bigint not null default 0,
+  bills       integer,                             -- discount: number of bills, null = every bill
+  reason      text not null default '',
+  notify      boolean not null default false,      -- tell the coach when it ends
+  created_at  timestamptz not null default now(),
+  ended_at    text not null default '',
+  end_note    text not null default ''
+);
+create unique index if not exists hq_perks_open on hq_perks (slug, kind) where ended_at = '';
+
+-- Promo codes. kind pct | rp (per bill, `bills` bills or forever) | months (free months added to the paid period).
+create table if not exists hq_codes (
+  code        text primary key,                    -- upper case A–Z 0–9 -
+  kind        text not null check (kind in ('pct', 'rp', 'months')),
+  value       bigint not null,
+  bills       integer,                             -- pct / rp: bills it lasts, null = every bill
+  max_uses    integer,                             -- null = no limit
+  plans       jsonb not null default '[]'::jsonb,  -- plans it works for; [] = every paid plan
+  until       text not null default '',            -- last day it can be used, '' = no end
+  is_on       boolean not null default true,
+  created_at  timestamptz not null default now()
+);
+
+create table if not exists hq_code_uses (
+  id          bigserial primary key,
+  code        text not null references hq_codes (code) on update cascade on delete cascade,
+  slug        text not null references hq_coaches (slug) on update cascade on delete cascade,
+  at          timestamptz not null default now(),
+  by          text not null default 'owner',       -- owner | coach
+  pay_at      text not null default ''             -- hq_payments.at it came with, if any
+);
+create index if not exists hq_code_uses_slug on hq_code_uses (slug);
+
+-- Referral (D77): a coach invited by another through xnkcoach.id/daftar?ajak=<slug>; 1 free month per paying invite.
+create table if not exists hq_referrals (
+  invited     text primary key references hq_coaches (slug) on update cascade on delete cascade,
+  inviter     text not null references hq_coaches (slug) on update cascade on delete cascade,
+  signed_at   timestamptz not null default now(),
+  paid_at     text not null default '',            -- first paid bill of the invited coach
+  rewarded_at text not null default '',            -- free month given to the inviter
+  reward      text not null default ''
+);
+create index if not exists hq_referrals_inviter on hq_referrals (inviter);
+
+-- Banner at the top of coach panels.
+create table if not exists hq_banners (
+  id          bigserial primary key,
+  text        text not null,
+  target      text not null default 'all' check (target in ('all', 'free', 'trial', 'paid')),
+  until       text not null default '',            -- last day shown, '' = until stopped
+  is_on       boolean not null default true,
+  created_at  timestamptz not null default now()
+);
+
+-- Every HQ change: when, coach, what, who, coach told yes / no. Slug is plain text so the log outlives a deleted coach.
+create table if not exists hq_log (
+  id          bigserial primary key,
+  at          timestamptz not null default now(),
+  slug        text not null default '',
+  what        text not null,
+  by          text not null default 'owner',       -- owner | sistem | coach
+  notified    boolean not null default false
+);
+create index if not exists hq_log_slug on hq_log (slug, id);
+
+alter table hq_perks     enable row level security;
+alter table hq_codes     enable row level security;
+alter table hq_code_uses enable row level security;
+alter table hq_referrals enable row level security;
+alter table hq_banners   enable row level security;
+alter table hq_log       enable row level security;
+
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on hq_perks, hq_codes, hq_code_uses, hq_referrals, hq_banners, hq_log from anon, authenticated;
+  end if;
+end $$;

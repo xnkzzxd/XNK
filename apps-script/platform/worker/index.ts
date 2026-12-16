@@ -136,9 +136,32 @@ async function hqGet() {
   const X = (globalThis as any).XNK_WORKER_HQ;
   const resendKey = Deno.env.get('RESEND_API_KEY') ?? '';
   const mail = resendKey ? W.createResendMail({ key: resendKey, from: Deno.env.get('XNK_MAIL_FROM') ?? undefined }) : null;
-  hq = X.createHq({ sql, pure: X.pure(X.PUSAT), mail, ownerEmail: ownerMail,
+  const P = X.pure(X.PUSAT);
+  const legacy = X.createHq({ sql, pure: P, mail, ownerEmail: ownerMail, rules: X.rules(P),
     // T-3173 Hapus coach: rebuild the coach lists of xnkcoach.id / app.xnkcoach.id, and delete a coach's files on day 30.
     rebuildApp: () => appRebuild(''), purgeFiles: (t: string) => filesStore.purgeAll(t) });
+  // New HQ, wave 1 (adapters/hq2.js, docs/platform/HQ2.md): hq* functions on the same route, same PIN and token.
+  const hq2 = X.createHq2({ sql, pure: P, legacy, mail, rebuildApp: () => appRebuild(''),
+    addCoach: async (f: { slug: string; name: string; email: string }) => {
+      const r = await (await signupDeps()).direct(f);
+      seeded.add(r.slug);
+      later(appRebuild(r.slug).catch((e) => console.error('xnk-hq-add', r.slug, String((e as Error)?.message ?? e))));
+      return r;
+    },
+    measure: async () => W.usage.measure(sql, W.usage.wib(new Date()).month, true), limits: W.usage.LIMITS });
+  hq = {
+    handle: async (text: string) => {
+      let fn = '';
+      try { fn = JSON.parse(text).fn; } catch { /* the old handler answers */ }
+      return hq2.owns(fn) ? hq2.handle(text) : legacy.handle(text);
+    },
+    tick: async () => {
+      const t = await legacy.tick();
+      try { const t2 = await hq2.tick(); if (t2 && Object.keys(t2).length && !t2.skipped) t.hq2 = t2; } catch (e) { console.error('xnk-hq2-tick', String((e as Error)?.message ?? e)); }
+      return t;
+    },
+    importProps: legacy.importProps,
+  };
   return hq;
 }
 /** HQ copied in on this project? (the tables exist and hold a session key) */
