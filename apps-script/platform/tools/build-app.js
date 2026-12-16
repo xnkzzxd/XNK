@@ -96,6 +96,17 @@ function buildDomains(opts) {
     if (!c.domain) continue;
     const files = Object.assign({}, TENANT().build({ exec: engine + c.slug, brand: c.brand }, { engine: true }).files);
     delete files['.nojekyll'];
+    // Installable like the xnkcoach.id apps: the panel (/) as "XNK Coach" with the white icon, the portal (/klien/) with
+    // the coach's brand and the black client icon. Only <head> links and new files; the app code is untouched.
+    for (const [dir, name, icons, touch] of [['', PANEL_NAME, PANEL_ICONS, '/apple-touch-icon-coach.png'],
+      ['klien/', c.brand, null, '/apple-touch-icon.png']]) {
+      const at = dir + 'index.html', icon = dir ? '<link rel="icon" href="../icon.svg" type="image/svg+xml">' : '<link rel="icon" href="icon.svg" type="image/svg+xml">';
+      if (typeof files[at] !== 'string' || files[at].split(icon).length !== 2) throw new Error('build-app: ' + c.domain + '/' + at + ' tanpa ' + icon);
+      files[at] = files[at].replace(icon, icon + '<link rel="manifest" href="/' + dir + 'manifest.webmanifest"><link rel="apple-touch-icon" href="' + touch + '">');
+      if (!dir) files[at] = files[at].replace('<meta name="apple-mobile-web-app-title" content="' + c.brand.replace(/"/g, '&quot;') + '">', '<meta name="apple-mobile-web-app-title" content="' + PANEL_NAME + '">');
+      files[dir + 'manifest.webmanifest'] = manifest('/' + dir, name, icons);
+    }
+    for (const f of ROOT_FILES) files[f] = fs.readFileSync(path.join(ROOT, f));
     files['robots.txt'] = 'User-agent: *\nDisallow: /\n';
     files['wrangler.jsonc'] = JSON.stringify({
       name: 'xnkcoach-d-' + c.slug, compatibility_date: '2026-12-01',
