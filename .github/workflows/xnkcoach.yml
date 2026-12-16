@@ -110,7 +110,7 @@ jobs:
         run: |
           # T-3173: coaches who signed up (public list: slug, name, place). A failed read keeps the build going without them.
           [ -s signups.json ] || curl -fsS --max-time 30 "${XNKCOACH_ENGINE%/}/_coaches" -o signups.json || echo '{"coaches":[]}' > signups.json
-          node apps-script/platform/tools/build-app.js dist/xnkcoach-app --engine "$XNKCOACH_ENGINE" --signups signups.json
+          node apps-script/platform/tools/build-app.js dist/xnkcoach-app --engine "$XNKCOACH_ENGINE" --signups signups.json --domains dist/xnkcoach-domains
       - name: Deploy to Cloudflare (Worker xnkcoach-app)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -125,3 +125,23 @@ jobs:
           sleep 20
           curl -fsS --max-time 30 https://app.xnkcoach.id/.well-known/assetlinks.json | grep -q id.my.xnk.panel \
             || echo "::warning title=assetlinks::https://app.xnkcoach.id/.well-known/assetlinks.json is not served; the Android apps fall back to showing the address bar."
+      # Own domains (owner 2026-12-16, Vinna: coachvin.my.id): one assets-only Worker xnkcoach-d-<slug> per coach with
+      # "domain" in coaches.json, same files as the coach's old GitHub Pages site, so it is as new as app.xnkcoach.id.
+      # The domain's zone must be on this Cloudflare account (nameservers moved); until then the deploy only warns.
+      - name: Deploy own domains to Cloudflare
+        if: ${{ hashFiles('dist/xnkcoach-domains/**') != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "No Cloudflare secrets; own domains not deployed."; exit 0
+          fi
+          for d in dist/xnkcoach-domains/*/; do
+            name=$(basename "$d")
+            if (cd "$d" && npx --yes wrangler@4 deploy); then
+              echo "$name deployed." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning title=$name::Not deployed. Is the zone $name on this Cloudflare account and may the API token edit it?"
+            fi
+          done
