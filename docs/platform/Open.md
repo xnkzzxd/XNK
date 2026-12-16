@@ -8,10 +8,10 @@ This file is the plan. The owner answered the decisions in §9 on 2026-12-07 (on
 
 | | Today | After the owner's move night (T-3133) | After Wave 8 |
 | --- | --- | --- | --- |
-| Owner's panel | xnk.my.id (Apps Script) · test copy at xnkcoach.id/xnk (Supabase) | xnkcoach.id/xnk (Supabase) | **app.xnkcoach.id/xnk** |
+| Owner's panel | xnk.my.id (Apps Script) · test copy at xnkcoach.id/xnk (Supabase) | xnkcoach.id/xnk (Supabase) | **coach.xnkcoach.id/xnk** (2026-12-16) |
 | Owner's clients | book.xnkbooking.my.id (Apps Script) | xnkcoach.id/xnk/klien (Supabase) | **app.xnkcoach.id/xnk/klien** |
 | Owner's landing | xnkbooking.my.id | unchanged (booking buttons point to the new portal) | unchanged |
-| Hub coaches | xnk.web.id/&lt;slug&gt;/ and /klien/ (Apps Script) | unchanged until each one's move (Wave 5) | app.xnkcoach.id/&lt;slug&gt;/ and /klien/ |
+| Hub coaches | xnk.web.id/&lt;slug&gt;/ and /klien/ (Apps Script) | unchanged until each one's move (Wave 5) | panel coach.xnkcoach.id/&lt;slug&gt;/, portal app.xnkcoach.id/&lt;slug&gt;/klien/ |
 
 Clients keep their WhatsApp-number login. On their coach's move night the old address becomes a redirect that carries the login over (D54), so a client just opens the same bookmark or home-screen icon and lands in the same portal. Nothing for the client to do.
 

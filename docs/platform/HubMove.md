@@ -11,7 +11,7 @@ on real data **before** the move night.
 | Server code on the engine | own build | Library build: the import sets `XNK_BUILD=lib` (coach has `HUB_SECRET`) |
 | Who emails go to | Vault `xnk_owner_email` | `XNK_OWNER_EMAIL` = the coach's Google account (from `moveExport`; lib-v97 sends none, so pass `"owner"` in the move; dry run 12 Dec found it empty) |
 | Portal link in texts / QR | fixed | `SITE_URL` = `https://app.xnkcoach.id/<slug>` (move option `site`) |
-| New pages | xnkcoach.id/xnk | `app.xnkcoach.id/<slug>/` (`app/coaches.json`, `build: "lib"`) |
+| New pages | xnkcoach.id/xnk | panel `coach.xnkcoach.id/<slug>/`, portal `app.xnkcoach.id/<slug>/klien/` (`app/coaches.json`, `build: "lib"`; split 2026-12-16) |
 | Old address | moved.json | hub.json `"moved": {app, exec}`: redirect pages that carry this coach's login only (storage prefix `<slug>:`), remove only this coach's workers and caches |
 | Redirect step | dispatch to XNK (`xnk_gh_dispatch`) | dispatch to the hub repo (Vault `xnk_gh_dispatch_hub`), else Claude runs Hub XNK → `pindah` |
 | Way back | `movePushBack` by hand | called by the move script right after "live" |

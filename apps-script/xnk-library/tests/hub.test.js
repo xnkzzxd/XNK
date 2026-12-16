@@ -543,7 +543,8 @@ test('T-3140: coach yang pindah = pengalih yang membawa login miliknya saja; coa
   const { files } = hub.build(cfg);
   for (const [sub, kind] of [['', 'panel'], ['klien/', 'klien']]) {
     const html = files[`claudia/${sub}index.html`];
-    assert.ok(html.includes(JSON.stringify(moved.app + sub)), sub + ' ke alamat baru');
+    const to = sub ? moved.app + sub : 'https://coach.xnkcoach.id/claudia/';   // owner 2026-12-16: panel on coach.xnkcoach.id
+    assert.ok(html.includes(JSON.stringify(to)), sub + ' ke alamat baru');
     assert.ok(html.includes('localStorage.getItem("claudia:" + k)'), sub + ' login milik claudia: saja');
     assert.ok(html.includes('r.scope.indexOf(location.origin + "/claudia/") === 0'), sub + ' worker /claudia/ saja');
     assert.ok(html.includes('k.indexOf("xnk-page-claudia~") === 0'), sub + ' cache claudia saja (bukan claudia-2)');

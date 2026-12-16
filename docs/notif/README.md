@@ -45,7 +45,7 @@ and the wa.me reminder lists only by email. The Android shell is a plain WebView
     `build-app.js` writes `app.xnkcoach.id/.well-known/assetlinks.json`; `apps.yml` fails when a release APK is signed
     with a key not listed there; `xnkcoach.yml` warns when the file is not served. The page marks a TWA by the first
     `android-app://` referrer (sessionStorage `xnk_twa` → `html.app-shell`). The "Pasang aplikasi" card also shows on
-    `app.xnkcoach.id/xnk/` and hides in the apps and in an installed PWA.
+    `coach.xnkcoach.id/xnk/` and hides in the apps and in an installed PWA.
   - 4b (built): phones without a TWA browser (WebView shell) get native push through FCM. The app (XnkPush.java, Firebase set up in code: project xnk-coach-push, API key from CI secret `XNK_FCM_API_KEY`) gives the page `window.XNKPush` (ok/perm/token/ask/forget, only on xnkcoach.id pages); part 15 saves `{fcm: token}`, stored as endpoint `fcm:<token>` (`_pushCleanSub_`). The engine sends `fcm:` endpoints through FCM HTTP v1 (adapters/push.js `sendFcm`, OAuth RS256 from Supabase secret `FCM_SERVICE_ACCOUNT` = the service account JSON). Without both secrets it stays off. Tap opens the `url` extra resolved against the page that saved the token.
 - [x] **T-3305** Wave 5: bill push came with Keuangan Wave 4. Delivery stats in XNK HQ (2026-12-16): the engine counts each push round per tenant (`usage.pushSeen` → `usage_state` `push:<tenant>`, 14 WIB days) and HQ `overview.pushStats` (`usage.pushView`: PushSubs devices coach / client / app + 7-day sent / failed / removed) feeds the Sistem card **Notifikasi push** and the coach panel line; red when ≥ 20 % of ≥ 10 did not arrive. Numbers only.
 
