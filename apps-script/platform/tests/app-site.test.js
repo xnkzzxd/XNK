@@ -110,3 +110,18 @@ test('Fase AL Wave 4: assetlinks.json lets the three Android apps open the site 
   fs.writeFileSync(bad, JSON.stringify({ packages: ['x'], sha256: ['AB:CD'] }));
   assert.throws(() => A.assetLinks(bad), /sidik jari/);
 });
+
+test('owner 2026-12-16: the coach panel installs as "XNK Coach" with the inverted icon, the client app stays "XNK"', () => {
+  const { files } = A.build({});
+  const pm = JSON.parse(files['xnk/manifest.webmanifest']), km = JSON.parse(files['xnk/klien/manifest.webmanifest']);
+  assert.strictEqual(pm.name, 'XNK Coach');
+  assert.strictEqual(pm.short_name, 'XNK Coach');
+  assert.ok(pm.icons.length === 3 && pm.icons.every(i => /^\/icon-coach-/.test(i.src) && files[i.src.slice(1)]), 'panel icons are served');
+  assert.strictEqual(km.short_name, 'XNK');
+  assert.ok(km.icons.every(i => !/coach/.test(i.src)), 'client keeps the black icon');
+  const ph = files['xnk/index.html'], kh = files['xnk/klien/index.html'];
+  assert.ok(ph.includes('<meta name="apple-mobile-web-app-title" content="XNK Coach">'));
+  assert.ok(ph.includes('<link rel="apple-touch-icon" href="/apple-touch-icon-coach.png">') && files['apple-touch-icon-coach.png']);
+  assert.ok(kh.includes('<meta name="apple-mobile-web-app-title" content="XNK">') && !kh.includes('coach.png'));
+  assert.notStrictEqual(/var HASH = "(\w+)"/.exec(files['xnk/sw-app.js'])[1], /var HASH = "(\w+)"/.exec(files['xnk/klien/sw-app.js'])[1]);
+});

@@ -21,7 +21,16 @@ const ENGINE = 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/;
 // Folders of the Worker itself and words kept for later pages: never a coach address.
 const RESERVED = ['app', 'api', 'admin', 'adminxnk', 'klien', 'daftar', 'masuk', 'cari', 'kota', 'demo', 'fonts', 'assets', 'static', 'sw', 'www'];
-const ROOT_FILES = ['favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png'];
+const ROOT_FILES = ['favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png',
+  'apple-touch-icon-coach.png', 'icon-coach-192.png', 'icon-coach-512.png', 'icon-coach-maskable-512.png'];
+// Owner 2026-12-16: the coach panel and the client app must look different on the Home Screen. The panel installs as
+// "XNK Coach" with the inverted icon (white tile, black X); the client app stays "XNK" with the black icon.
+const PANEL_NAME = 'XNK Coach';
+const PANEL_ICONS = [
+  { src: '/icon-coach-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+  { src: '/icon-coach-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+  { src: '/icon-coach-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+];
 
 let tenantMod = null;
 const TENANT = () => tenantMod || (tenantMod = require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'build-tenant.js')));
@@ -59,6 +68,20 @@ function readCoaches(file, signupsFile) {
 }
 
 /** The hub's per-coach storage prefix, plus: remember this coach as the last one opened (raw key, read by the start page). */
+/** The own build's panel page: Home Screen name and icons of the coach app instead of the client app's. */
+function panelHead(html) {
+  const swaps = [
+    ['<meta name="apple-mobile-web-app-title" content="XNK">', '<meta name="apple-mobile-web-app-title" content="' + PANEL_NAME + '">'],
+    ['<link rel="icon" type="image/png" sizes="192x192" href="https://xnk.my.id/icon-192.png">', '<link rel="icon" type="image/png" sizes="192x192" href="/icon-coach-192.png">'],
+    ['<link rel="apple-touch-icon" href="https://xnk.my.id/apple-touch-icon.png">', '<link rel="apple-touch-icon" href="/apple-touch-icon-coach.png">'],
+  ];
+  for (const [a, b] of swaps) {
+    if (html.split(a).length !== 2) throw new Error('build-app: panel <head> tidak memuat ' + a);
+    html = html.replace(a, b);
+  }
+  return html;
+}
+
 function shimFor(slug, kind) {
   const body = fs.readFileSync(SHIM, 'utf8').replace(/\/\*[\s\S]*?\*\//, '').trim().split('__SLUG__').join(slug);
   if (body.includes('__SLUG__')) throw new Error('build-app: __SLUG__ tersisa');
@@ -67,7 +90,7 @@ function shimFor(slug, kind) {
 }
 
 /** Storage prefix at the top of <head>, and a service-worker cache prefix no other coach's can start with. */
-function isolate(files, slug, kind) {
+function isolate(files, slug, kind, salt) {
   const shim = shimFor(slug, kind);
   if (!/<head>\n/.test(files['index.html'])) throw new Error('build-app: <head> tidak ditemukan');
   files['index.html'] = files['index.html'].replace('<head>\n', '<head>\n<script>' + shim + '</script>\n');
@@ -76,15 +99,15 @@ function isolate(files, slug, kind) {
   sw = sw.replace(/^var PREFIX = .*$/m, () => { n++; return 'var PREFIX = ' + JSON.stringify('xnk-page-' + slug + '~' + kind + '~') + ';'; });
   if (n !== 1) throw new Error('build-app: baris PREFIX di sw-app.js tidak ditemukan.');
   n = 0;
-  sw = sw.replace(/^var HASH = "([0-9a-f]+)";$/m, (m, h) => { n++; return 'var HASH = "' + sha(h + shim) + '";'; });
+  sw = sw.replace(/^var HASH = "([0-9a-f]+)";$/m, (m, h) => { n++; return 'var HASH = "' + sha(h + shim + (salt || '')) + '";'; });
   if (n !== 1) throw new Error('build-app: baris HASH di sw-app.js tidak ditemukan.');
   files['sw-app.js'] = sw;
   return files;
 }
 
-function manifest(start, name) {
+function manifest(start, name, icons) {
   const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
-  return JSON.stringify(Object.assign(m, { id: start, start_url: start, scope: start }, name ? { name, short_name: name.slice(0, 12) } : {}), null, 2) + '\n';
+  return JSON.stringify(Object.assign(m, { id: start, start_url: start, scope: start }, name ? { name, short_name: name.slice(0, 12) } : {}, icons ? { icons } : {}), null, 2) + '\n';
 }
 
 /** Returns { files: { path: text|Buffer } } for the whole Worker. */
@@ -110,8 +133,10 @@ function build(opts) {
     }
     for (const [dir, site, kind] of [['', 'app', 'panel'], ['klien/', 'client', 'klien']]) {
       const base = '/' + c.slug + '/' + dir;
-      const out = isolate(STATIC.build({ site, exec, manifest: base + 'manifest.webmanifest' }), c.slug, kind);
-      out['manifest.webmanifest'] = manifest(base);
+      const built = STATIC.build({ site, exec, manifest: base + 'manifest.webmanifest' });
+      if (kind === 'panel') built['index.html'] = panelHead(built['index.html']);
+      const out = isolate(built, c.slug, kind, kind === 'panel' ? 'coach-icon-1' : '');
+      out['manifest.webmanifest'] = kind === 'panel' ? manifest(base, PANEL_NAME, PANEL_ICONS) : manifest(base);
       for (const [n, t] of Object.entries(out)) files[c.slug + '/' + dir + n] = t;
     }
   }
