@@ -22,6 +22,7 @@
   const F = node ? require('./files.js') : root.XNK_FILES;
   const C = node ? require('./cron.js') : root.XNK_CRON;
   const P = node ? require('./push.js') : root.XNK_PUSH;
+  const L = node ? require('./live.js') : root.XNK_LIVE;
   const PUSH_ROUNDS = 5, PUSH_POOL = 6, PUSH_PULL_LIMIT = 60;
   const MAX_FILE_PASSES = 4;
 
@@ -34,7 +35,8 @@
    * opts: { store, files (files.js; default in memory), tz, execUrl, effectiveUser, now, fetch, mail, log,
    *         push: { fetch, subject, hubPublic, hubPrivate } (Web Push sender, push.js; off when missing),
    *         mailer: { send(msg) } (mail.js; without it email is skipped and the quota reads 0), mailCap (per coach per WIB day, default 100),
-   *         variants: { name: source | async () => source } (other server builds, picked by prop XNK_BUILD; T-3188) }.
+   *         variants: { name: source | async () => source } (other server builds, picked by prop XNK_BUILD; T-3188),
+   *         live: { url, key, salt } (T-3184, live.js: bootstraps get their Realtime topics, saved runs list stats.live) }.
    */
   function createEngine(gsSource, opts) {
     const o = opts || {};
@@ -144,7 +146,10 @@
       return pass(tenant, snap, inst => {
         const res = inst.lookup('doPost')({ postData: { contents: String(body || '') } });
         return res && res.content;
-      }).then(r => ({ text: r.out, diff: r.diff, passes: r.passes }));
+      }).then(r => ({
+        // T-3184: topics are read from the cache versions before stripCache empties them; sent only when the run is saved.
+        text: L.decorate(fnOf(body), r.out, tenant, o.live), diff: r.diff, passes: r.passes, live: L.messages(o.live, tenant, r.diff, body),
+      }));
     }
     function stripCache(diff) { const c = diff.cache; diff.cache = { set: {}, del: [] }; return c; }
     async function saveCache(tenant, c) { if (Object.keys(c.set).length || c.del.length) await store.saveCache(tenant, c); }
@@ -166,7 +171,7 @@
         if (r.passes > 1) stats.filePasses = r.passes;
         const cache = stripCache(r.diff);
         await saveFiles(tenant, r.diff);
-        if (r.diff.dirty) { await tx.commit(tenant, r.diff, null); stats.saved = true; }
+        if (r.diff.dirty) { await tx.commit(tenant, r.diff, null); stats.saved = true; if (r.live.length) stats.live = r.live; }
         if (r.diff.sheets.PushOutbox) stats.push = true;   // a message waits: the function sends it after answering
         await saveCache(tenant, cache);
         await afterFiles(tenant, r.diff);
@@ -201,6 +206,7 @@
           return { text: await runLocked(tenant, body, stats), stats };
         }
         stats.saved = true;
+        if (r.live.length) stats.live = r.live;
         if (r.diff.sheets.PushOutbox) stats.push = true;
       }
       await saveCache(tenant, cache);
