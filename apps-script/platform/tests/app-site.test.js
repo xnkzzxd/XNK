@@ -220,3 +220,26 @@ test('refuses a bad own domain', () => {
     assert.throws(() => A.readCoaches(f), re);
   }
 });
+
+test('old panel address carries login, save queues and workout drafts to coach.xnkcoach.id', () => {
+  const vm = require('vm');
+  const page = A.build({}).files['vinna/index.html'];
+  const js = page.split('<script>')[1].split('</script>')[0];
+  const store = {
+    'vinna:xnk_admin_token': 'tok', 'vinna:xnk_wl_adm:PT-1': '{"v":1,"entries":[]}', 'vinna:xnk_wl_queue': '[1]',
+    'vinna:xnk_member_token': 'client', 'claudia:xnk_admin_token': 'other', 'vinna:xnk_portal_cache': 'x',
+  };
+  const keys = Object.keys(store);
+  const localStorage = { get length() { return keys.length; }, key: i => keys[i], getItem: k => store[k] };
+  let went = '';
+  const el = { hidden: true, href: '' };
+  vm.runInNewContext(js, {
+    localStorage, btoa: s => Buffer.from(s, 'binary').toString('base64'), unescape, encodeURIComponent,
+    location: { search: '', hash: '', pathname: '/vinna/', origin: 'https://app.xnkcoach.id', replace: u => { went = u; } },
+    document: { getElementById: () => el }, navigator: {}, matchMedia: () => ({ matches: false }), setTimeout: f => f(),
+    Promise, window: {},
+  });
+  assert.ok(went.startsWith('https://coach.xnkcoach.id/vinna/#handoff='), went);
+  const d = JSON.parse(Buffer.from(went.split('handoff=')[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+  assert.deepStrictEqual(d, { xnk_admin_token: 'tok', 'xnk_wl_adm:PT-1': '{"v":1,"entries":[]}', xnk_wl_queue: '[1]' });
+});
