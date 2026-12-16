@@ -139,8 +139,8 @@ test('with two active coaches, a renewal and a new registration must name a coac
   const res = env.call('requestRenewal', ani, 'P1', dinaId);
   assert.equal(res.request.status, 'menunggu');
   assert.equal(sheetRows(env)[1][7], dinaId);
-  assert.throws(() => env.call('registerNewClient', { name: 'Gita', phone: '081566666666', goal: 'x', packageId: 'P1' }), /Pilih coach dulu/);
-  env.call('registerNewClient', { name: 'Gita', phone: '081566666666', goal: 'x', packageId: 'P1', coachId: dinaId });
+  assert.throws(() => env.call('registerNewClient', { consent: true, name: 'Gita', phone: '081566666666', goal: 'x', packageId: 'P1' }), /Pilih coach dulu/);
+  env.call('registerNewClient', { consent: true, name: 'Gita', phone: '081566666666', goal: 'x', packageId: 'P1', coachId: dinaId });
   const gita = env.sheet('MemberData').rows.find(r => String(r[1]) === 'Gita');
   assert.equal(String(gita[10]), dinaId);   // preferred coach
 });

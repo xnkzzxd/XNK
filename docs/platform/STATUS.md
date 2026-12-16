@@ -1,5 +1,9 @@
 # Phase V status (newest first)
 
+## 2026-12-16 · Age / parent consent on client sign-up, Analytics off in the apps
+
+- Follow-ups from the approved Privasi text (D73): self sign-up needs the tick "18 tahun ke atas, atau sudah mendapat izin orang tua/wali" (server-checked, stored in MemberData column 53 `Persetujuan Usia`); Google Analytics removed from the panel and portal (public pages only, Zan 2026-12-11). Engine bundle rebuilt; redeploy xnk-engine with the merge SHA.
+
 ## 2026-12-14 · xnkcoach.id SEO, GEO and share images
 
 - `apps-script/platform/tools/seo-xnkcoach.js` (run by build-xnkcoach.js, xnkcoach.id only; the hub build is unchanged): new share images (1200 × 630, black/white, Anton + Inter, one 50° cut) from `xnk-library/tools/build-og.js`. Front page and /daftar/ are committed in `platform/site/og/` (`build-og.js --static`); each coach page and city page gets its own image, drawn in xnkcoach.yml from `og-jobs.json` (Playwright; the front image stays as fallback).

@@ -42,7 +42,7 @@ test('profile: goal falls back to the old goal text; written values read back', 
 
 test('registration: experience becomes the starting level (Lanjutan = lanjutan, Fase AI)', () => {
   const env = seededEnv();
-  const r = j(env.call('registerNewClient', { name: 'Dewi', phone: '081955500011', packageId: 'P1', experience: 'Menengah' }));
+  const r = j(env.call('registerNewClient', { consent: true, name: 'Dewi', phone: '081955500011', packageId: 'P1', experience: 'Menengah' }));
   assert.equal(r.status, 'success');
   const row = env.sheet('MemberData').rows.find(x => x[0] === r.id);
   assert.equal(row[32], 'pemula');

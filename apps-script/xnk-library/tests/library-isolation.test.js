@@ -58,7 +58,7 @@ test('data klien dan cache terpisah per spreadsheet', () => {
   const { env, A, B } = setupTwo();
   A.ss.getSheetByName('PriceList').rows = PRICE.map(r => r.slice());
   B.ss.getSheetByName('PriceList').rows = PRICE.map(r => r.slice());
-  const reg = env.run(A.ctx, 'registerNewClient', { name: 'Dewi', phone: '0814 4444 4444', goal: 'x', packageId: 'P1' });
+  const reg = env.run(A.ctx, 'registerNewClient', { consent: true, name: 'Dewi', phone: '0814 4444 4444', goal: 'x', packageId: 'P1' });
   assert.equal(reg.status, 'success');
   assert.ok(env.run(A.ctx, 'memberLoginByPhone', '081444444444').member);
   assert.throws(() => env.run(B.ctx, 'memberLoginByPhone', '081444444444'));

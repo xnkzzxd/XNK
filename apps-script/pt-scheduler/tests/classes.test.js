@@ -37,8 +37,8 @@ test('joining a full class is refused; a client who already holds a seat can ren
   const { env, pkg } = classEnv(2);
   // PT-A and PT-B hold the 2 seats; PT-C is moved off the class so a newcomer is turned away.
   env.sheet('MemberData').rows.find(r => r[0] === 'PT-C')[6] = '';
-  assert.throws(() => env.call('registerNewClient', { name: 'Dewi', phone: '081300000001', goal: 'x', packageId: pkg.id }), /Kelas sudah penuh/);
-  const renew = env.call('registerNewClient', { name: 'Ani', phone: '6281111111111', goal: 'x', packageId: pkg.id });
+  assert.throws(() => env.call('registerNewClient', { consent: true, name: 'Dewi', phone: '081300000001', goal: 'x', packageId: pkg.id }), /Kelas sudah penuh/);
+  const renew = env.call('registerNewClient', { consent: true, name: 'Ani', phone: '6281111111111', goal: 'x', packageId: pkg.id });
   assert.equal(renew.status, 'exists');   // public sign-up never touches existing clients
 });
 

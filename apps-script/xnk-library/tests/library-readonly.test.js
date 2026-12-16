@@ -21,7 +21,7 @@ test('XNK.run: baca saja menolak tulis dan menjaga baca; hanya spreadsheet itu; 
   assert.equal(A.store.props.XNK_READONLY, 'true');
   assert.equal(B.store.props.XNK_READONLY, undefined, 'the other spreadsheet is untouched');
   assert.throws(() => env.run(A.ctx, 'addTask', tokA, {}), /Mode baca saja/);
-  assert.throws(() => env.run(A.ctx, 'registerNewClient', { name: 'Dewi', phone: '0814 4444 4444', goal: 'x' }), /Mode baca saja/);
+  assert.throws(() => env.run(A.ctx, 'registerNewClient', { consent: true, name: 'Dewi', phone: '0814 4444 4444', goal: 'x' }), /Mode baca saja/);
   assert.deepEqual(env.run(A.ctx, 'getAdminBootstrap', tokA).readonly, { on: true, note: 'Langganan lewat jatuh tempo.' });
   assert.ok(env.run(A.ctx, 'adminLogin', '111111').token, 'login keeps working');
   // Coach B tetap normal.

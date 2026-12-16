@@ -2621,6 +2621,10 @@ async function contrastReport(page) {
     await page.fill('#reg-x-name', 'Wulan Baru');
     await page.fill('#reg-x-goal', 'Lebih bugar');
     await page.click('#reg-x-next');
+    check((await page.textContent('#reg-x-err')).includes('Centang pernyataan usia') && (await page.textContent('#reg-x-title')).includes('Langkah 1 dari 5'), 'daftar: the age / parent consent tick is required');
+    check((await page.locator('#sheet-reg .bk-check').boundingBox()).height >= 44, 'daftar: the consent row is a 44 px touch target');
+    await page.check('#reg-x-ok');
+    await page.click('#reg-x-next');
     await page.waitForTimeout(300);
     check((await page.textContent('#reg-x-title')).includes('Langkah 2 dari 5') && (await page.locator('#reg-x-pkgs .bk-opt').count()) > 0, 'daftar: step 2 lists the packages');
     await page.click('#reg-x-next');
@@ -2649,7 +2653,7 @@ async function contrastReport(page) {
   console.log('Panduan klien baru · portal HP');
   await (async () => {
     const env = richEnv();
-    const reg = env.call('registerNewClient', { name: 'Nadia Baru', phone: '6289900000001', goal: 'Weight Loss', packageId: 'P1' });
+    const reg = env.call('registerNewClient', { consent: true, name: 'Nadia Baru', phone: '6289900000001', goal: 'Weight Loss', packageId: 'P1' });
     const guideCol = () => String(env.memberRow(reg.id)[22] || '');
     const tipTitle = page => page.textContent('#guide-title').catch(() => '');
     const { page, context, errors } = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: reg.token }, { wait: 1500 });
@@ -2682,7 +2686,7 @@ async function contrastReport(page) {
     await context.close();
 
     // Lewati on the first card also records it; Esc, the arrow keys and Android back work.
-    const reg2 = env.call('registerNewClient', { name: 'Oka Baru', phone: '6289900000002', goal: 'Strength', packageId: 'P1' });
+    const reg2 = env.call('registerNewClient', { consent: true, name: 'Oka Baru', phone: '6289900000002', goal: 'Strength', packageId: 'P1' });
     const sk = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: reg2.token }, { wait: 1500 });
     await sk.page.waitForTimeout(900);
     await sk.page.keyboard.press('ArrowRight'); await sk.page.waitForTimeout(250);
@@ -2695,7 +2699,7 @@ async function contrastReport(page) {
     await sk.context.close();
     env.memberRow(reg2.id)[22] = 'baru';   // reused below for the owner switch
 
-    const reg3 = env.call('registerNewClient', { name: 'Putu Baru', phone: '6289900000003', goal: 'Strength', packageId: 'P1' });
+    const reg3 = env.call('registerNewClient', { consent: true, name: 'Putu Baru', phone: '6289900000003', goal: 'Strength', packageId: 'P1' });
     for (const scheme of ['light', 'dark']) {
       const dk = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: reg3.token }, { viewport: DESKTOP, colorScheme: scheme, wait: 1500 });
       await dk.page.waitForTimeout(900);
@@ -4888,6 +4892,10 @@ async function contrastReport(page) {
     await page.selectOption('#reg-goal', 'Weight Loss');
     await shot(page, 'landing-mobile-register');
     await page.evaluate(() => doRegisterStep1());
+    check((await page.textContent('#reg-step1-error')).includes('Centang pernyataan usia') && await visible(page, '#reg-step-1'), 'Landing: the age / parent consent tick is required');
+    check((await page.locator('.reg-ok').boundingBox()).height >= 44, 'Landing: the consent row is a 44 px touch target');
+    await page.check('#reg-ok');
+    await page.evaluate(() => doRegisterStep1());
     await page.evaluate(() => doRegisterStep2());
     await page.waitForTimeout(500);
     const row = env.sheet('MemberData').rows.find(r => r[1] === 'Fajar');
@@ -5003,6 +5011,7 @@ async function contrastReport(page) {
     await page.fill('#reg-name', 'Gita');
     await page.fill('#reg-wa', '81566666666');
     await page.selectOption('#reg-goal', 'Weight Loss');
+    await page.check('#reg-ok');
     await page.evaluate(() => doRegisterStep1());
     await page.waitForTimeout(300);
     check((await page.locator('#reg-packages input:checked').inputValue()) === '0', 'the clicked package is preselected');

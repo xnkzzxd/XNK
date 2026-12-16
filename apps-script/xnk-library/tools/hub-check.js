@@ -39,7 +39,7 @@ function backend() {
     env.lib('initInstance', X.ctx);
     env.lib('saveSetup', X.ctx, { brand, pin });
     X.ss.getSheetByName('PriceList').rows = PRICE.map(r => r.slice());
-    const r = env.run(X.ctx, 'registerNewClient', { name, phone, goal: 'x', packageId: 'P1' });
+    const r = env.run(X.ctx, 'registerNewClient', { consent: true, name, phone, goal: 'x', packageId: 'P1' });
     if (r.status !== 'success') throw new Error('seed gagal: ' + JSON.stringify(r));
   }
   return { env, A, B };

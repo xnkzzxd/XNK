@@ -21,14 +21,6 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css" rel="stylesheet">
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
 
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-93SRTYH3SG"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-93SRTYH3SG');
-  </script>
 
   <?!= include('Theme.html') ?>
 </head>
@@ -718,6 +710,7 @@
         <div class="field"><label class="label" for="reg-phone">Nomor WhatsApp</label><div class="input-affix"><span class="affix">+62</span><input class="input" type="tel" inputmode="numeric" id="reg-phone" required placeholder="81234567890" autocomplete="tel"></div></div>
         <div class="field hide" id="reg-coach-field"><label class="label" for="reg-coach">Coach</label><select class="select" id="reg-coach"></select></div>
         <div class="field"><label class="label" for="reg-goal">Tujuan latihan</label><input class="input" type="text" id="reg-goal" required placeholder="Contoh: lebih bugar & kuat"></div>
+        <label class="bk-check"><input type="checkbox" id="reg-ok"><span>Saya berusia 18 tahun ke atas, atau sudah mendapat izin orang tua/wali.</span></label>
         <button type="submit" class="btn btn-primary btn-lg btn-block">Daftar &amp; lanjut ke WhatsApp</button>
         <p class="hint" style="text-align:center">Pembayaran dikonfirmasi coach lewat WhatsApp.</p>
       </form>

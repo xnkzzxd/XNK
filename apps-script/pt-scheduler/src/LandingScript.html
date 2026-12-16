@@ -283,6 +283,7 @@
           '<div class="field"><label class="label" for="reg-dob">Tanggal lahir <em>(opsional)</em></label><input type="date" id="reg-dob" class="input" style="color-scheme:light"></div>' +
           '<div class="field"><label class="label" for="reg-goal">Tujuan latihan</label><select id="reg-goal" class="input">' + goalOpts + '</select></div>' +
           '<div class="field"><span class="label">Pengalaman latihan</span><div class="pills">' + pill('reg-experience', 'Pemula', true) + pill('reg-experience', 'Menengah') + pill('reg-experience', 'Lanjutan') + '</div></div>' +
+          '<label class="reg-ok"><input type="checkbox" id="reg-ok"><span>Saya berusia 18 tahun ke atas, atau sudah mendapat izin orang tua/wali.</span></label>' +
           '<p id="reg-step1-error" class="err hide" role="alert"></p>' +
           '<button type="button" id="reg-step1-btn" onclick="doRegisterStep1()" class="btn btn-dark btn-block">Lanjut Pilih Paket' + ICON.arrow + '</button>' +
         '</div>' +
@@ -367,6 +368,7 @@
     if (!wa) errors.push('Nomor WhatsApp wajib diisi.');
     else if (wa.replace(/\D/g, '').length < 9) errors.push('Nomor WhatsApp tidak valid.');
     if (!goal) errors.push('Tujuan latihan wajib dipilih.');
+    if (!(document.getElementById('reg-ok') || {}).checked) errors.push('Centang pernyataan usia dulu.');
     if (errors.length) {
       if (errEl) { errEl.textContent = errors.join(' '); errEl.classList.remove('hide'); }
       return;
@@ -402,7 +404,7 @@
     if (multiCoach() && !coachId) { fail('Pilih coach dulu.'); return; }
     if (errEl) errEl.classList.add('hide');
     if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan…'; }
-    call('registerNewClient', { name: data.name, phone: data.phone, goal: data.goal, packageId: pkg.id, coachId: coachId, experience: data.experience || '' }).then(function (res) {
+    call('registerNewClient', { name: data.name, phone: data.phone, goal: data.goal, packageId: pkg.id, coachId: coachId, experience: data.experience || '', consent: true }).then(function (res) {
       if (btn) { btn.disabled = false; btn.textContent = 'Konfirmasi & Daftar'; }
       res = res || {};
       if (res.status === 'exists') {

@@ -79,7 +79,7 @@ if (process.env.XNK_PG_URL) {
     const sent = [];
     const eng = createEngine(gsSource(), { store, mailer: { send: async m => { sent.push(m); return 'ok'; } }, log: () => {} });
     const price = sheets.PriceList[1][0];
-    const body = JSON.stringify({ fn: 'registerNewClient', args: [{ name: 'Tes Surel', phone: '081299988877', packageId: price }] });
+    const body = JSON.stringify({ fn: 'registerNewClient', args: [{ consent: true, name: 'Tes Surel', phone: '081299988877', packageId: price }] });
     const r = await Promise.race([eng.handle(T, body), new Promise((_, no) => setTimeout(() => no(new Error('waited on its own lock')), 8000))]);
     assert.equal(JSON.parse(r.text).ok, true, r.text);
     assert.equal(r.stats.mail, 1);

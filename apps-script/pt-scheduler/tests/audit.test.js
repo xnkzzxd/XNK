@@ -59,7 +59,7 @@ test('booking horizon: 60 days by default, Script Property overrides', () => {
 
 test('registration: one per number per minute, and a global cap per 10 minutes', () => {
   const env = seededEnv();
-  const reg = phone => env.call('registerNewClient', { name: 'X', phone, packageId: 'P1' });
+  const reg = phone => env.call('registerNewClient', { consent: true, name: 'X', phone, packageId: 'P1' });
   assert.equal(reg('081900000001').status, 'success');
   assert.throws(() => reg('081900000001'), /baru saja dikirim/);
   for (let i = 2; i <= 5; i++) reg('08190000000' + i);
@@ -73,8 +73,8 @@ test('registration: one per number per minute, and a global cap per 10 minutes',
 test('registration cap is configurable', () => {
   const env = seededEnv();
   env.props.REGISTER_MAX_PER_10MIN = '1';
-  env.call('registerNewClient', { name: 'X', phone: '081900000001', packageId: 'P1' });
-  assert.throws(() => env.call('registerNewClient', { name: 'Y', phone: '081900000002', packageId: 'P1' }), /banyak pendaftaran/);
+  env.call('registerNewClient', { consent: true, name: 'X', phone: '081900000001', packageId: 'P1' });
+  assert.throws(() => env.call('registerNewClient', { consent: true, name: 'Y', phone: '081900000002', packageId: 'P1' }), /banyak pendaftaran/);
 });
 
 test('completeSession: a second tap does not deduct again', () => {

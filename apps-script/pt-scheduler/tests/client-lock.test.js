@@ -107,7 +107,7 @@ test('perpanjang tidak pernah menulis kolom kunci; pendaftaran sendiri juga mend
   // klien lama diperpanjang: tetap tanpa penanda
   env.call('addMember', tok, { name: 'Ani', phone: '6281111111111', goal: 'x', packageId: 'P1' });
   assert.equal(cell(env, 'PT-A'), '');
-  const reg = env.call('registerNewClient', { name: 'Daftar Sendiri', phone: '6281277770001', goal: 'x', packageId: 'P1' });
+  const reg = env.call('registerNewClient', { consent: true, name: 'Daftar Sendiri', phone: '6281277770001', goal: 'x', packageId: 'P1' });
   assert.equal(cell(env, reg.id || reg.memberId || env.sheet('MemberData').rows.slice(-1)[0][0]), 'k1,progres');
 });
 

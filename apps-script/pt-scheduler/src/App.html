@@ -11447,12 +11447,14 @@
     const me = window.publicLoggedMember;
     if (me) { $('reg-name').value = me.name || ''; $('reg-phone').value = String(me.phone || '').replace(/^62/, ''); }
     else if (window._pendingPhone) $('reg-phone').value = String(window._pendingPhone).replace(/^\+?62/, '').replace(/^0/, '');
+    $('reg-ok').checked = false;
     openSheet('modal-public-register');
   };
 
   window.submitRegistration = function (e) {
     e.preventDefault();
-    const data = { name: $('reg-name').value, phone: sanitizePhone($('reg-phone').value), goal: $('reg-goal').value, packageId: $('reg-data-package-id').value };
+    const data = { name: $('reg-name').value, phone: sanitizePhone($('reg-phone').value), goal: $('reg-goal').value, packageId: $('reg-data-package-id').value, consent: $('reg-ok').checked };
+    if (!data.consent) { window.showToast('Centang pernyataan usia dulu.'); $('reg-ok').focus(); return; }
     if (!$('reg-coach-field').classList.contains('hide')) {
       data.coachId = $('reg-coach').value;
       if (!data.coachId) { window.showToast('Pilih coach dulu.'); $('reg-coach').focus(); return; }
@@ -14338,10 +14340,10 @@
 
   // ── Daftar lima langkah (Fase X, T-1910): nama → paket & coach (akun dibuat di sini) → jadwal pertama → tubuh & tujuan → form kesehatan.
   // Langkah 3–5 memakai layar yang sudah ada dan boleh "Nanti saja" (yang dilewati muncul di lonceng dan Tugas hari ini).
-  const regx = { step: 0, phone: '', name: '', goal: '', pkg: '', coach: '', resume: 0 };
+  const regx = { step: 0, phone: '', name: '', goal: '', ok: false, pkg: '', coach: '', resume: 0 };
   const REG_T = ['', 'Nama', 'Paket & coach', 'Jadwal pertama', 'Tubuh & tujuan', 'Form kesehatan'];
   window.regOpen = function (phone) {
-    Object.assign(regx, { step: 1, phone: sanitizePhone(phone || window._pendingPhone || ''), name: '', goal: '', pkg: '', coach: '', resume: 0 });
+    Object.assign(regx, { step: 1, phone: sanitizePhone(phone || window._pendingPhone || ''), name: '', goal: '', ok: false, pkg: '', coach: '', resume: 0 });
     if (!regx.phone) { window.navigate('public-login'); return; }
     regDraw();
     openSheet('sheet-reg');
@@ -14358,6 +14360,8 @@
       html = '<p class="li-sub">Nomor +' + h(regx.phone.replace(/^\+/, '')) + ' belum terdaftar. Butuh sekitar satu menit.</p>' +
         '<div class="field"><label class="label" for="reg-x-name">Nama lengkap</label><input class="input" id="reg-x-name" type="text" autocomplete="name" maxlength="100" value="' + h(regx.name) + '"></div>' +
         '<div class="field"><label class="label" for="reg-x-goal">Tujuan latihan</label><input class="input" id="reg-x-goal" type="text" maxlength="200" placeholder="Contoh: lebih bugar dan kuat" value="' + h(regx.goal) + '"></div>' +
+        // Persetujuan usia (Kebijakan Privasi, UU PDP): wajib dicentang; server menolak pendaftaran tanpa ini.
+        '<label class="bk-check"><input type="checkbox" id="reg-x-ok"' + (regx.ok ? ' checked' : '') + '><span>Saya berusia 18 tahun ke atas, atau sudah mendapat izin orang tua/wali.</span></label>' +
         '<p class="err" id="reg-x-err" role="alert"></p><button type="button" class="btn btn-primary btn-lg btn-block" id="reg-x-next" onclick="window.regNext()">Lanjut</button>';
     } else if (st === 2) {
       const list = regPkgs();
@@ -14379,7 +14383,7 @@
     setHTML('reg-x-body', html);
     paintIcons();
   }
-  window.regGo = function (n) { const a = $('reg-x-name'); if (a) { regx.name = a.value; regx.goal = $('reg-x-goal').value; } regx.step = n; regDraw(); };
+  window.regGo = function (n) { const a = $('reg-x-name'); if (a) { regx.name = a.value; regx.goal = $('reg-x-goal').value; regx.ok = $('reg-x-ok').checked; } regx.step = n; regDraw(); };
   window.regPick = function (k, v) { regx[k] = String(v); regDraw(); };
   window.regNext = function () {
     const err = t => { $('reg-x-err').textContent = t; };
@@ -14387,13 +14391,15 @@
       regx.name = $('reg-x-name').value.replace(/\s+/g, ' ').trim(); regx.goal = $('reg-x-goal').value.trim();
       if (!regx.name) { err('Nama wajib diisi.'); $('reg-x-name').focus(); return; }
       if (!regx.goal) { err('Tulis tujuan latihan, singkat saja.'); $('reg-x-goal').focus(); return; }
+      regx.ok = $('reg-x-ok').checked;
+      if (!regx.ok) { err('Centang pernyataan usia dulu.'); $('reg-x-ok').focus(); return; }
       regx.step = 2; regDraw(); return;
     }
     const multi = !window.isSoloCoach() && window.coaches.length > 1;
     const p = regPkgs().find(x => String(x.id) === regx.pkg);
     if (!p) { err('Pilih paket dulu.'); return; }
     if (multi && !regx.coach) { err('Pilih coach dulu.'); return; }
-    const data = { name: regx.name, phone: regx.phone, goal: regx.goal, packageId: regx.pkg };
+    const data = { name: regx.name, phone: regx.phone, goal: regx.goal, packageId: regx.pkg, consent: regx.ok === true };
     if (multi) data.coachId = regx.coach;
     const done = busy($('reg-x-next'), 'Memproses…');
     publicCall('registerNewClient', data).then(function (res) {

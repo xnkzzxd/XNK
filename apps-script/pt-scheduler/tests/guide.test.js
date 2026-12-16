@@ -6,7 +6,7 @@ const { seededEnv } = require('./fixtures');
 const GUIDE_COL = 22; // W, 0-based
 
 function register(env, phone) {
-  return env.call('registerNewClient', { name: 'Dewi', phone: phone || '6281444444444', goal: 'x', packageId: 'P1' });
+  return env.call('registerNewClient', { consent: true, name: 'Dewi', phone: phone || '6281444444444', goal: 'x', packageId: 'P1' });
 }
 
 test('self-registered client gets the guide; column W is "baru" with a header', () => {
@@ -24,7 +24,7 @@ test('existing clients, renewals and admin-added clients get no guide', () => {
   const env = seededEnv();
   assert.equal(env.call('memberLoginByPhone', '6281111111111').member.guide, null);
   const before = env.memberRow('PT-A').slice();
-  assert.deepEqual(env.call('registerNewClient', { name: 'A', phone: '6281111111111', goal: 'x', packageId: 'P1' }), { status: 'exists' });
+  assert.deepEqual(env.call('registerNewClient', { consent: true, name: 'A', phone: '6281111111111', goal: 'x', packageId: 'P1' }), { status: 'exists' });
   assert.deepEqual(env.memberRow('PT-A'), before);
   const added = env.call('addMember', env.adminToken(), { name: 'Budi', phone: '6287777777777', goal: 'x', packageId: 'P1' });
   assert.equal(env.call('memberLoginByPhone', '6287777777777').member.guide, null);

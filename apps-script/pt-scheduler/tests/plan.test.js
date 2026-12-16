@@ -148,7 +148,7 @@ test('paket: pendaftaran mandiri saat penuh — pesan sopan, tanpa akun', () => 
   const env = hubEnv();
   env.call('hubPlan', SECRET, { tier: 'starter', limits: { clients: 3 } });
   const before = env.sheet('MemberData').rows.length;
-  assert.throws(() => env.call('registerNewClient', { name: 'Dewi', phone: '6285555555555', packageId: 'P1' }), /Coach sedang penuh/);
+  assert.throws(() => env.call('registerNewClient', { consent: true, name: 'Dewi', phone: '6285555555555', packageId: 'P1' }), /Coach sedang penuh/);
   assert.equal(env.sheet('MemberData').rows.length, before);
 });
 

@@ -859,6 +859,14 @@ function _ensureGuideColumn_(sheet) {
   if (cell.getValue() === '') { cell.setValue('Panduan'); cell.setFontWeight('bold'); }
 }
 
+// Persetujuan usia (UU PDP, Kebijakan Privasi): klien yang daftar sendiri mencentang "18 tahun ke atas, atau sudah
+// mendapat izin orang tua/wali". Kolom 53 BA menyimpan "ya <waktu ISO>" sebagai bukti; hanya ditulis untuk klien baru.
+const MEMBER_CONSENT_COL = 53;
+function _ensureConsentColumn_(sheet) {
+  const cell = sheet.getRange(1, MEMBER_CONSENT_COL);
+  if (cell.getValue() === '') { cell.setValue('Persetujuan Usia'); cell.setFontWeight('bold'); }
+}
+
 /** Klien menandai panduan satu halaman selesai/dilewati; 'semua' = matikan panduan. */
 function markGuideSeen(memberToken, page) {
   const found = requireMember_(memberToken);
@@ -2058,6 +2066,7 @@ function registerNewClient(data) {
   const goal = String(data.goal || '').trim().slice(0, 200);
   if (!name) throw new Error('Nama wajib diisi.');
   if (!/^62\d{8,13}$/.test(phone)) throw new Error('Nomor WhatsApp tidak valid.');
+  if (data.consent !== true) throw new Error('Centang pernyataan usia dulu.');
 
   const pkg = getPriceList().find(function(p) { return String(p.id) === String(data.packageId); });
   if (!pkg) throw new Error('Paket tidak ditemukan. Muat ulang halaman lalu pilih paket lagi.');
@@ -2146,6 +2155,8 @@ function registerNewClient(data) {
     _ensureGuideColumn_(found.sheet);
     found.sheet.getRange(found.rowNum, MEMBER_GUIDE_COL).setValue('baru');
     found.row[MEMBER_GUIDE_COL - 1] = 'baru';
+    _ensureConsentColumn_(found.sheet);
+    found.sheet.getRange(found.rowNum, MEMBER_CONSENT_COL).setValue('ya ' + new Date().toISOString());
     // Fase U: pengalaman latihan dari form daftar menjadi level awal program otomatis (dibulatkan ke bawah).
     const lvl = _pgLevelFromExperience_(data.experience);
     if (lvl) _pgWrite_(found, { level: lvl });
