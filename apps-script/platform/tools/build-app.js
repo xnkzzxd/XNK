@@ -193,6 +193,13 @@ function isolate(files, slug, kind, salt) {
   n = 0;
   sw = sw.replace(/^var HASH = "([0-9a-f]+)";$/m, (m, h) => { n++; return 'var HASH = "' + sha(h + shim + (salt || '')) + '";'; });
   if (n !== 1) throw new Error('build-app: baris HASH di sw-app.js tidak ditemukan.');
+  // Owner 2026-12-16 ("the notification is ugly"): coach pushes show the coach app's icon (white tile, black X), not the
+  // client app's black one. Older Library builds may lack the line; the own build must have it.
+  if (kind === 'panel') {
+    n = 0;
+    sw = sw.replace(/^var NOTIF_ICON = '\/icon-192\.png'/m, () => { n++; return "var NOTIF_ICON = '/icon-coach-192.png'"; });
+    if (n !== 1 && /^var NOTIF_ICON/m.test(sw)) throw new Error('build-app: baris NOTIF_ICON di sw-app.js tidak dikenal.');
+  }
   files['sw-app.js'] = sw;
   return files;
 }
@@ -233,7 +240,7 @@ function build(opts) {
       const base = '/' + c.slug + '/' + dir;
       const built = STATIC.build({ site, exec, manifest: base + 'manifest.webmanifest' });
       if (kind === 'panel') built['index.html'] = panelHead(built['index.html']);
-      const out = isolate(built, c.slug, kind, kind === 'panel' ? 'coach-icon-1' : '');
+      const out = isolate(built, c.slug, kind, kind === 'panel' ? 'coach-icon-2' : '');
       out['manifest.webmanifest'] = kind === 'panel' ? manifest(base, PANEL_NAME, PANEL_ICONS) : manifest(base, CLIENT_NAME);
       for (const [n, t] of Object.entries(out)) dest[c.slug + '/' + dir + n] = t;
     }

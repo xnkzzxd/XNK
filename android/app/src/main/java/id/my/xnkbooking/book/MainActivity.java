@@ -1,6 +1,10 @@
 package id.my.xnkbooking.book;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -20,18 +24,46 @@ import com.google.androidbrowserhelper.trusted.TwaProviderPicker;
 public class MainActivity extends Activity {
     private static final int INK = 0xFF0B0B0B;
 
+    private static final int ASK_NOTIF = 7;
+
     private TwaLauncher launcher;
     private boolean launched;
+    private String pendingUrl;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         String url = startUrl(getIntent());
         TwaProviderPicker.Action pick = TwaProviderPicker.pickProvider(getPackageManager());
-        if (pick.launchMode != TwaProviderPicker.LaunchMode.TRUSTED_WEB_ACTIVITY) {
+        if (!BuildConfig.USE_TWA || pick.launchMode != TwaProviderPicker.LaunchMode.TRUSTED_WEB_ACTIVITY) {
             openWebView(url);
             return;
         }
+        // Owner 2026-12-17: pushes showed with the Chrome icon. The browser hands notifications to this app only when
+        // the app itself may show them (Android 13+). A site that already had Chrome's permission never asks again, so
+        // ask once here, before the site opens.
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            SharedPreferences prefs = getSharedPreferences("xnk", MODE_PRIVATE);
+            if (!prefs.getBoolean("notifAsked", false)) {
+                prefs.edit().putBoolean("notifAsked", true).apply();
+                pendingUrl = url;
+                requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, ASK_NOTIF);
+                return;
+            }
+        }
+        launchTwa(url);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code != ASK_NOTIF || pendingUrl == null) return;
+        String url = pendingUrl;
+        pendingUrl = null;
+        launchTwa(url);
+    }
+
+    private void launchTwa(String url) {
         try {
             CustomTabColorSchemeParams ink = new CustomTabColorSchemeParams.Builder()
                 .setToolbarColor(INK).setNavigationBarColor(INK).build();

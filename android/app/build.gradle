@@ -33,6 +33,9 @@ android {
         buildConfigField 'String', 'FCM_PROJECT', '"xnk-coach-push"'
         buildConfigField 'String', 'FCM_SENDER', '"528264205813"'
         buildConfigField 'String', 'FCM_API_KEY', '"' + ((System.getenv('XNK_FCM_API_KEY') ?: '').replaceAll('[^A-Za-z0-9_-]', '')) + '"'
+        // Owner 2026-12-17: coach apps never run as a Trusted Web Activity. Chrome kept showing their pushes with the
+        // Chrome icon; in the WebView shell pushes come through FCM and show as the app itself.
+        buildConfigField 'boolean', 'USE_TWA', (panel || coach) ? 'false' : 'true'
         buildConfigField 'String', 'HOME', panel ? '"https://coach.xnkcoach.id/xnk/"' : coach ? '"https://coach.xnkcoach.id/"' : hub ? '"https://app.xnkcoach.id/"' : '"https://app.xnkcoach.id/xnk/klien/"'
     }
     buildFeatures { buildConfig true }
