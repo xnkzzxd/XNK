@@ -82,6 +82,13 @@ async function boot() {
   (0, eval)(js);
   // deno-lint-ignore no-explicit-any
   W = (globalThis as any).XNK_WORKER;
+  // Fase AL Wave 4b: Firebase service account (secret FCM_SERVICE_ACCOUNT, the JSON file as is) for Android app devices.
+  function fcmAccount() {
+    try {
+      const j = JSON.parse(Deno.env.get('FCM_SERVICE_ACCOUNT') ?? '');
+      return j && j.project_id && j.client_email && j.private_key ? { projectId: j.project_id, clientEmail: j.client_email, privateKey: j.private_key } : undefined;
+    } catch (_e) { return undefined; }
+  }
   store = W.createPgStore(sql);
   // Files (T-3120): Supabase Storage of this project, with the function's own service key (never sent to a browser).
   const files = filesStore = W.createStorageFiles({
@@ -90,7 +97,7 @@ async function boot() {
   });
   const hub = await vaultMany(['xnk_owner_email', 'xnk_hub_vapid_public', 'xnk_hub_vapid_private', 'xnk_no_demo']);
   noDemo = !!hub.xnk_no_demo;   // production (T-3132): no demo tenant is ever made on request
-  const push = { subject: Deno.env.get('XNK_PUSH_SUBJECT') ?? 'https://xnk.web.id', hubPublic: hub.xnk_hub_vapid_public ?? '', hubPrivate: hub.xnk_hub_vapid_private ?? '' };
+  const push = { subject: Deno.env.get('XNK_PUSH_SUBJECT') ?? 'https://xnk.web.id', hubPublic: hub.xnk_hub_vapid_public ?? '', hubPrivate: hub.xnk_hub_vapid_private ?? '', fcm: fcmAccount() };
   const resendKey = Deno.env.get('RESEND_API_KEY') ?? '';
   const mailer = resendKey ? W.createResendMail({ key: resendKey, from: Deno.env.get('XNK_MAIL_FROM') ?? undefined }) : undefined;
   ownerMail = hub.xnk_owner_email ?? '';

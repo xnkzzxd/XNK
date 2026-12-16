@@ -22,8 +22,14 @@ android {
         minSdk 24
         targetSdk 34
         versionCode((System.getenv('XNK_VERSION_CODE') ?: '3') as int)
-        versionName '1.3'
+        versionName '1.4'
         resValue 'string', 'app_name', panel ? 'XNK Panel' : 'XNK'
+        // Wave 4b: Firebase project xnk-coach-push (ids are public; the API key comes from CI secret XNK_FCM_API_KEY).
+        def fcmApp = panel ? '1:528264205813:android:f71a39050b73de65047cbc' : hub ? '1:528264205813:android:d81cc6d43dddfb50047cbc' : '1:528264205813:android:0b52be9551009688047cbc'
+        buildConfigField 'String', 'FCM_APP_ID', '"' + fcmApp + '"'
+        buildConfigField 'String', 'FCM_PROJECT', '"xnk-coach-push"'
+        buildConfigField 'String', 'FCM_SENDER', '"528264205813"'
+        buildConfigField 'String', 'FCM_API_KEY', '"' + ((System.getenv('XNK_FCM_API_KEY') ?: '').replaceAll('[^A-Za-z0-9_-]', '')) + '"'
         buildConfigField 'String', 'HOME', panel ? '"https://app.xnkcoach.id/xnk/"' : hub ? '"https://app.xnkcoach.id/"' : '"https://app.xnkcoach.id/xnk/klien/"'
     }
     buildFeatures { buildConfig true }
@@ -39,4 +45,11 @@ android {
         }
         buildTypes { release { signingConfig signingConfigs.release } }
     }
+}
+
+// Fase AL Wave 4: Trusted Web Activity (androidx.browser comes with it); Wave 4b: FCM for the WebView shell.
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-messaging'
 }

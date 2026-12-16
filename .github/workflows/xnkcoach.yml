@@ -121,3 +121,7 @@ jobs:
           fi
           cd dist/xnkcoach-app
           npx --yes wrangler@4 deploy
+          # Fase AL Wave 4: the Android apps need this file to open the site full screen (Trusted Web Activity).
+          sleep 20
+          curl -fsS --max-time 30 https://app.xnkcoach.id/.well-known/assetlinks.json | grep -q id.my.xnk.panel \
+            || echo "::warning title=assetlinks::https://app.xnkcoach.id/.well-known/assetlinks.json is not served; the Android apps fall back to showing the address bar."

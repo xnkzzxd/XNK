@@ -1,0 +1,131 @@
+package id.my.xnkbooking.book;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.webkit.CookieManager;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.graphics.Bitmap;
+
+// WebView fallback (Fase AL Wave 4): used only when the phone has no browser that can run a Trusted Web Activity
+// (MainActivity decides). Thin shell around BuildConfig.HOME or the link that opened the app.
+public class WebActivity extends Activity {
+    private static final String HOME = BuildConfig.HOME;
+    private static final int PICK_FILE = 1;
+    static final int ASK_NOTIF = 2;
+    /** True while the top page is on xnkcoach.id: only then does window.XNKPush answer (Wave 4b). */
+    static volatile boolean pageOurs;
+
+    private XnkPush.Bridge push;
+
+    private WebView web;
+    private ValueCallback<Uri[]> fileCallback;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(0xFF0B0B0B);
+        web = new WebView(this);
+        setContentView(web);
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setUserAgentString(s.getUserAgentString() + " XNKAndroid"); // the portal hides its on-screen back arrows
+        s.setSupportMultipleWindows(false); // target=_blank links come through shouldOverrideUrlLoading
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true); // the portal is a script.google.com iframe
+
+        if (XnkPush.init(this)) {
+            push = new XnkPush.Bridge(this, web);
+            web.addJavascriptInterface(push, "XNKPush");
+        }
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap icon) {
+                Uri u = Uri.parse(url);
+                String host = u.getHost();
+                pageOurs = "https".equals(u.getScheme()) && host != null && (host.equals("xnkcoach.id") || host.endsWith(".xnkcoach.id"));
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                Uri uri = req.getUrl();
+                if (isOurs(uri)) return false;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri)); // wa.me, tel:, maps, etc.
+                } catch (Exception ignored) { }
+                return true;
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = cb;
+                try {
+                    startActivityForResult(params.createIntent(), PICK_FILE);
+                } catch (Exception e) {
+                    fileCallback = null;
+                    return false;
+                }
+                return true;
+            }
+        });
+
+        if (state != null) web.restoreState(state);
+        else web.loadUrl(startUrl(getIntent()));
+    }
+
+    // A notification or link may open a page of ours; anything else starts at HOME. An FCM notification tap (Wave 4b)
+    // carries its page in the "url" extra.
+    static String startUrl(Intent intent) {
+        Uri u = intent == null ? null : intent.getData();
+        return u != null && "https".equals(u.getScheme()) && isOurs(u) ? u.toString() : HOME;
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent != null && intent.getData() != null) web.loadUrl(startUrl(intent));
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req == ASK_NOTIF && push != null) push.afterPermission();
+    }
+
+    static boolean isOurs(Uri uri) {
+        String scheme = uri.getScheme(), host = uri.getHost();
+        if (host == null || !("https".equals(scheme) || "http".equals(scheme))) return false;
+        return host.equals("xnkcoach.id") || host.endsWith(".xnkcoach.id")
+            || host.endsWith("xnkbooking.my.id") || host.endsWith("xnk.my.id") || host.equals("xnk.web.id")
+            || host.endsWith("google.com") || host.endsWith("googleusercontent.com");
+    }
+
+    @Override
+    protected void onActivityResult(int req, int result, Intent data) {
+        if (req == PICK_FILE && fileCallback != null) {
+            fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+            fileCallback = null;
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        web.saveState(out);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (web.canGoBack()) web.goBack();
+        else super.onBackPressed();
+    }
+}
