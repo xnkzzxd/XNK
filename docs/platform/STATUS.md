@@ -1,5 +1,9 @@
 # Phase V status (newest first)
 
+## 2026-12-16 · Google Analytics only on public pages
+
+- Owner (2026-12-11, confirmed 2026-12-16): gtag G-93SRTYH3SG removed from `src/Index.html`, so the logged-in panel and portal no longer load Google Analytics on any site. The Library swap that stripped it is gone. Guard: `tests/no-analytics.test.js`. No screen change.
+
 ## 2026-12-16 · Live updates for everything (T-3184, built; owner widened D96–D97)
 - Owner 2026-12-16: "real time update … not just perpanjang, but for EVERYTHING". D96–D97 limited Realtime to Jadwal and the live workout; now every save on the engine sends a signal.
 - How: after a saved request the engine reads the cache versions the server code already bumps (`adm:ver`, `mv:<id>`, `mv:*`, `openslots:ver`, `shared:ver`) and sends a Supabase Realtime Broadcast to the coach panel, that client, or every client (`adapters/live.js`). Only a signal travels (D99); the app reloads through the engine with its normal login. Topics are HMAC names per coach / client, given only in `getAdminBootstrap` / `getPortalBootstrap.live`; the saving device ignores its own signal (token hash).

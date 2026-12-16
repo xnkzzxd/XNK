@@ -47,17 +47,7 @@ const POSTER_XNK_LINE = (fs.readFileSync(path.join(SRC, 'PosterData.gs'), 'utf8'
 
 // [berkas, cari (teks persis), ganti, jumlah yang diharapkan]
 const TEXT_SWAPS = [
-  // Google Analytics milik xnk.my.id tidak ikut ke coach lain (data kunjungan klien coach bukan milik XNK; T-2223).
-  ['Index.html', `
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-93SRTYH3SG"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-93SRTYH3SG');
-  </script>
-`, '\n', 1],
+  // Google Analytics: sejak 2026-12-16 tidak ada lagi di Index.html (panel + portal), hanya di halaman publik.
   // Identitas usaha
   ['Kode.gs', "const faviconUrl = page === 'Landing' ? 'https://xnkbooking.my.id/favicon.ico' : 'https://xnk.my.id/favicon.ico';",
     "const faviconUrl = _faviconUrl_() || 'https://www.gstatic.com/images/branding/product/1x/apps_script_48dp.png';", 1],
