@@ -295,6 +295,29 @@ else {
     assert.ok(log.some(l => /Banner dihentikan/.test(l.what)));
   });
 
+  test('hq2: coach panel info (wave 3): prices with the coach discount, a code in or out, banner, invite link', async () => {
+    const { hq2, call } = await setup();
+    await call('hqDiscSave', 'budi', { kind: 'pct', value: 20, bills: 2 }, false);
+    await call('hqCodeSave', { code: 'HEMAT50', kind: 'rp', value: 50000, plans: ['pro'] });
+    await call('hqBannerSave', { text: 'Perawatan 22:00.', target: 'all' });
+    const a = await hq2.coachInfo('budi', { quotes: true });
+    assert.equal(a.on, true);
+    assert.deepEqual([a.quotes.pro.bulanan.normal, a.quotes.pro.bulanan.price], [399000, 319200]);
+    assert.deepEqual([a.quotes.starter.bulanan.normal, a.quotes.starter.bulanan.price], [99000, 79200]);
+    assert.equal(a.code, null);
+    assert.equal(a.banner.text, 'Perawatan 22:00.');
+    assert.match(a.invite.link, /daftar\?ajak=budi$/);
+    // The code stacks on the discount for its own plan; for another plan the answer still prices, and says why only if no plan took it.
+    const b = await hq2.coachInfo('budi', { quotes: true, code: 'hemat50' });
+    assert.deepEqual([b.code.ok, b.quotes.pro.bulanan.price, b.quotes.pro.bulanan.code], [true, 269200, true]);
+    assert.deepEqual([b.quotes.starter.bulanan.price, b.quotes.starter.bulanan.code], [79200, false]);
+    const c = await hq2.coachInfo('budi', { quotes: true, code: 'SALAH' });
+    assert.deepEqual([c.code.ok, c.code.msg, c.quotes.pro.bulanan.price], [false, 'Kode promo tidak dikenal.', 319200]);
+    // Nothing is recorded by looking: the code is still unused.
+    assert.equal((await call('hqCodes')).codes.find(x => x.code === 'HEMAT50').uses, 0);
+    assert.deepEqual(await hq2.coachInfo('budi', {}), { on: true, banner: a.banner });
+  });
+
   test('hq2: the daily tick waits for the switch (HQ2_LIVE) and 06:00 WIB, once a day', async () => {
     const { hq2, clock } = await setup({ now: Date.UTC(2026, 11, 15, 22, 0) });   // 05:00 WIB
     assert.deepEqual(await hq2.tick(), { skipped: 'belum' });

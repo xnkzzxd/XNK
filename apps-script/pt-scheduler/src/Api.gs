@@ -4,7 +4,7 @@
 // (requireOwner_) functions, trigger handlers, doGet/doPost/include and helpers are not in it.
 function _apiTable_() {
   return {
-    // public: no token (31)
+    // public: no token (32)
     adminLogin: adminLogin,
     memberLoginByPhone: memberLoginByPhone,
     memberLoginByKey: memberLoginByKey,
@@ -35,8 +35,9 @@ function _apiTable_() {
     hubPlan: hubPlan,
     hubPayProof: hubPayProof,
     hubPayDecide: hubPayDecide,
+    hubNotify: hubNotify,
     getCoachReviews: getCoachReviews,
-    // admin: admin token (189)
+    // admin: admin token (190)
     checkAdminSession: checkAdminSession,
     changeAdminPin: changeAdminPin,
     getAdminBootstrap: getAdminBootstrap,
@@ -180,6 +181,7 @@ function _apiTable_() {
     markReviewsSeen: markReviewsSeen,
     setReviewHidden: setReviewHidden,
     getPlanPay: getPlanPay,
+    getHqInfo: getHqInfo,
     requestPlanPay: requestPlanPay,
     cancelPlanPay: cancelPlanPay,
     getMemberProgress: getMemberProgress,
@@ -455,6 +457,7 @@ function _apiAdmin_() {
     markReviewsSeen: 1,
     setReviewHidden: 1,
     getPlanPay: 1,
+    getHqInfo: 1,
     requestPlanPay: 1,
     cancelPlanPay: 1,
     getMemberProgress: 1,

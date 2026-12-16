@@ -180,6 +180,7 @@ input.code { font-family: var(--mono); font-size: 1.6rem; letter-spacing: .4em; 
   var API = '__ENGINE__';          // POST {op, ...} to the engine (adapters/signup.js), text/plain: no preflight
   var SITEKEY = '__SITEKEY__';
   var $ = function (id) { return document.getElementById(id); };
+  var ajak = (new URLSearchParams(location.search).get('ajak') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
   var form = {}, pend = null, tsId = null, tsToken = '', slugTimer = 0, slugSeq = 0, slugFree = false, slugEdited = false;
 
   function call(body) {
@@ -288,7 +289,7 @@ input.code { font-family: var(--mono); font-size: 1.6rem; letter-spacing: .4em; 
     errOf(3, '');
     var btn = $('send');
     busy(btn, true, 'Mengirim kode…');
-    var body = Object.assign({}, form, { pin: pin, agree: true, turnstile: tsToken });
+    var body = Object.assign({}, form, { ajak: ajak, pin: pin, agree: true, turnstile: tsToken });
     call({ op: 'start', form: body }).then(function (r) {
       busy(btn, false);
       tsReset();

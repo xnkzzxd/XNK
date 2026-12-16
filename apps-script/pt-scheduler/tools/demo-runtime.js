@@ -251,7 +251,26 @@
   // The server code runs in this function's scope; `server(name)` looks a function up by name.
   var server = new Function(Object.keys(services).join(','), '/*__GS__*/\nreturn function (n) { try { return eval(n); } catch (e) { return undefined; } };')
     .apply(null, Object.keys(services).map(function (k) { return services[k]; }));
+  // Wave 3: ?bayarhq = fake answer of XNK HQ (discount, code HEMAT50, banner, invite link) for the pay sheet.
+  function fakeHq(args) {
+    var req = args[1] || {}, tiers = { starter: 99000, pro30: 249000, pro: 399000, studio: 799000 }, q = {}, code = String(req.code || '').toUpperCase();
+    var off = code === 'HEMAT50' ? 0.5 : 1;
+    Object.keys(tiers).forEach(function (t) {
+      q[t] = {}; ['bulanan', 'tahunan'].forEach(function (c) {
+        var n = tiers[t] * (c === 'tahunan' ? 10 : 1), p = Math.round(n * 0.8 * off / 1000) * 1000;
+        q[t][c] = { normal: n, price: p, months: 0, code: code === 'HEMAT50' ? 'HEMAT50' : '' };
+      });
+    });
+    var out = { on: true, banner: { id: 1, text: 'Diskon 20% untuk coach sampai akhir bulan.' }, invite: 'https://xnkcoach.id/daftar?ajak=demo' };
+    if (req.quotes) {
+      out.quotes = q; out.discount = { pct: 20, note: 'Diskon coach 20%' };
+      if (code) out.code = code === 'HEMAT50' ? { ok: true, code: code, kind: 'pct', value: 50, months: 0 } : { ok: false, msg: 'Kode tidak ditemukan.' };
+    }
+    return out;
+  }
+  var BAYARHQ = /[?&]bayarhq\b/.test(location.search);
   function call(name) {
+    if (BAYARHQ && name === 'getHqInfo') return fakeHq([].slice.call(arguments, 1));
     var fn = server(name);
     if (typeof fn !== 'function') throw new Error('No server function ' + name);
     var args = JSON.parse(JSON.stringify([].slice.call(arguments, 1)));
@@ -282,7 +301,7 @@
   if (DATAREQ) props.DATA_REQUESTS_ENABLED = 'true';
   // T-3176: ?bayar = coach hub dalam masa coba Pro dengan info rekening (Pengaturan → Akun → Bayar / naik paket);
   // ?bayartunggu = bukti sudah terkirim dan menunggu konfirmasi.
-  if (/[?&]bayar(tunggu)?\b/.test(location.search)) {
+  if (/[?&]bayar(tunggu|hq)?\b/.test(location.search)) {
     props.HUB_SECRET = 'd'.repeat(40);
     props.XNK_PLAN = JSON.stringify({ tier: 'pro', trialUntil: wibDay(9), after: 'free', upgradeWa: '6281200000000',
       pay: { bank: 'BCA', account: '123 456 7890', holder: 'XNK Coach' } });

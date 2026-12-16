@@ -13,6 +13,7 @@
     window.adminPlan = p && p.tier ? p : null;
     if (window.adminPlan) _lsSet('xnk_admin_plan', JSON.stringify(window.adminPlan)); else _lsSet('xnk_admin_plan', null);
     if (was !== JSON.stringify(window.adminPlan) && ui.mode === 'admin') buildChrome();
+    if (window.adminPlan && window.hqBannerLoad) window.hqBannerLoad();
   };
   /** true bila fitur ini terkunci dan sudah ditegakkan. */
   window.planLocked = function (f) {

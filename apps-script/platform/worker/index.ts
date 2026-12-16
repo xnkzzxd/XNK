@@ -144,6 +144,15 @@ async function hqGet() {
     pushStats: () => W.usage.pushView(sql) });   // Fase AL Wave 5
   // New HQ, wave 1 (adapters/hq2.js, docs/platform/HQ2.md): hq* functions on the same route, same PIN and token.
   const hq2 = X.createHq2({ sql, pure: P, legacy, mail, rebuildApp: () => appRebuild(''),
+    // Wave 3 "Beri tahu coach": a push to the coach's panel devices, through the coach's own server code (hubNotify).
+    notifyPush: async (slug: string, m: { title: string; body: string }) => {
+      const sec = await sql`select value from props where tenant_id = ${slug} and key = 'HUB_SECRET'`;
+      if (!sec.length) return false;
+      const r = await engine.handle(slug, JSON.stringify({ fn: 'hubNotify', args: [String(sec[0].value), m] }));
+      if (r.stats.push) later(engine.sendPush(slug).catch((e: unknown) => console.error('xnk-push', slug, String(e))));
+      const j = JSON.parse(r.text);
+      return !!(j && j.ok && j.data && Number(j.data.sent) > 0);
+    },
     addCoach: async (f: { slug: string; name: string; email: string }) => {
       const r = await (await signupDeps()).direct(f);
       seeded.add(r.slug);
@@ -163,6 +172,8 @@ async function hqGet() {
       return t;
     },
     importProps: legacy.importProps,
+    // Wave 3: what the coach's own panel and sign-up page ask of HQ (live only after the owner switches HQ2_LIVE on).
+    coach: { live: hq2.live, info: hq2.coachInfo, quote: hq2.quote, refer: hq2.refRecord },
   };
   return hq;
 }
@@ -216,6 +227,58 @@ async function hqImportRoute(req: Request) {
     console.error('xnk-hq-import', String((e as Error)?.message ?? e));
     return json({ ok: false, error: String((e as Error)?.message ?? e).slice(0, 200) });
   }
+}
+
+// XNK HQ Wave 3 (docs/platform/HQ2.md): two calls of the coach's own panel are answered with HQ data. The coach's server
+// code checks the token first (stub getHqInfo → requireAdmin_), so a bad token never reaches HQ; HQ data never goes through
+// the browser's own arguments: `requestPlanPay` gets its discounted amount and code from HQ here, whatever the browser sent.
+// Until the owner switches HQ2_LIVE on (and without HQ tables), both are plain pass-through: list prices, no banner.
+let liveAt = 0, liveOn = false;
+async function hq2Live() {
+  if (Date.now() - liveAt < 30000) return liveOn;
+  liveAt = Date.now();
+  try { liveOn = (await hqHere()) && await (await hqGet()).coach.live(); } catch { liveOn = false; }
+  return liveOn;
+}
+const bannerMemo = new Map<string, { at: number; v: unknown }>();
+async function hqBridge(tenant: string, body: string): Promise<{ text: string; stats: Record<string, unknown> } | null> {
+  let q: { fn?: string; args?: unknown[] } = {};
+  try { q = JSON.parse(body); } catch { return null; }
+  if (q.fn !== 'getHqInfo' && q.fn !== 'requestPlanPay') return null;
+  const args = Array.isArray(q.args) ? q.args : [];
+  const gate = await engine.handle(tenant, JSON.stringify({ fn: 'getHqInfo', args: [args[0]] }));   // token check, cheap
+  const g = JSON.parse(gate.text);
+  if (!g || g.ok !== true) return gate;
+  const on = await hq2Live();
+  const fail = (m: string) => ({ text: JSON.stringify({ ok: false, error: m }), stats: { fn: q.fn, write: false } });
+  if (q.fn === 'getHqInfo') {
+    if (!on) return gate;
+    const want = (args[1] && typeof args[1] === 'object' ? args[1] : {}) as { quotes?: boolean; code?: string };
+    try {
+      const h = await hqGet();
+      let info;
+      if (want.quotes === true) info = await h.coach.info(tenant, { quotes: true, code: String(want.code || '') });
+      else {
+        const m = bannerMemo.get(tenant);
+        if (m && Date.now() - m.at < 120000) info = m.v;
+        else { info = await h.coach.info(tenant, {}); bannerMemo.set(tenant, { at: Date.now(), v: info }); }
+      }
+      return { text: JSON.stringify(Object.assign({}, g, { data: info })), stats: gate.stats };
+    } catch (e) { console.error('xnk-hq-info', tenant, String((e as Error)?.message ?? e)); return gate; }
+  }
+  // requestPlanPay: the price comes from HQ, never from the browser.
+  const req = (args[1] && typeof args[1] === 'object' ? { ...(args[1] as Record<string, unknown>) } : {}) as Record<string, unknown>;
+  delete req.quoted;
+  const code = String(req.code || '').toUpperCase().trim();
+  if (!on) { delete req.code; }
+  else {
+    try {
+      const qt = await (await hqGet()).coach.quote(tenant, String(req.tier || ''), String(req.cycle || ''), code);
+      req.quoted = qt.months ? qt.normal : qt.price;
+      if (!code) delete req.code;
+    } catch (e) { if (code) return fail(String((e as Error)?.message ?? e)); delete req.code; }   // not registered in HQ: list price
+  }
+  return engine.handle(tenant, JSON.stringify({ ...q, args: [args[0], req] }));
 }
 
 // T-3173: a coach the owner deleted in XNK HQ (tenants.blocked) gets no answer and no ticks until "Aktifkan lagi".
@@ -625,6 +688,8 @@ async function signupDeps() {
     vapidPublic: v.xnk_hub_vapid_public || '',
     execBase: (Deno.env.get('SUPABASE_URL') || '').replace(/\/+$/, '') + '/functions/v1/xnk-engine/',   // T-3176: XNK HQ reaches the new coach here
     turnstile: W.signup.turnstileWith(secret),
+    // Wave 3: ?ajak=<coach> on the sign-up link; recorded only while the new HQ is live.
+    refer: async (invited: string, inviter: string) => { if (await hq2Live()) await (await hqGet()).coach.refer(invited, inviter); },
     taken: async (slug: string) => (await takenSlugs()).includes(slug),
     sendMail: async (m: { to: string; subject: string; text: string }) => {
       if (!alertMail) throw Object.assign(new Error('Email belum bisa dikirim. Coba lagi nanti.'), { code: 'mail' });
@@ -752,7 +817,7 @@ Deno.serve(async (req) => {
     await ensureSeed(tenant);
     const body = await req.text();
     const t1 = performance.now();
-    const r = await engine.handle(tenant, body);
+    const r = (await hqBridge(tenant, body)) ?? await engine.handle(tenant, body);
     const t2 = performance.now();
     const signals = r.stats.live || [];   // T-3184: topic names never go into the x-xnk header
     delete r.stats.live;

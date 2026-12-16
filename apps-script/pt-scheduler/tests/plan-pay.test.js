@@ -87,3 +87,24 @@ test('bayar paket: tetap bisa saat baca saja, tidak bila coach keluar; token coa
   const left = post(env, 'requestPlanPay', [tok, { tier: 'pro', cycle: 'bulanan', base64: IMG, mime: 'image/jpeg' }]);
   assert.equal(left.ok, false);
 });
+
+test('XNK HQ Wave 3: kode promo + jumlah dari HQ tersimpan; browser tidak bisa memalsukan; getHqInfo butuh token', () => {
+  const env = hubEnv();
+  const tok = env.adminToken();
+  assert.deepEqual(env.call('getHqInfo', tok, { quotes: true }), { on: false }, 'di luar mesin Supabase: harga daftar');
+  assert.throws(() => env.call('getHqInfo', 'salah', {}));
+  const base = { tier: 'pro', cycle: 'bulanan', base64: IMG, mime: 'image/jpeg' };
+  assert.equal(env.call('requestPlanPay', tok, base).req.amount, 399000);
+  // Worker menimpa `quoted` dengan harga HQ (lebih kecil dari harga daftar, tidak pernah lebih besar).
+  const r = env.call('requestPlanPay', tok, Object.assign({ code: 'hemat-50', quoted: 349000 }, base)).req;
+  assert.deepEqual([r.amount, r.code], [349000, 'HEMAT-50']);
+  assert.equal(env.call('requestPlanPay', tok, Object.assign({ quoted: 9999999 }, base)).req.amount, 399000);
+  assert.throws(() => env.call('requestPlanPay', tok, Object.assign({ code: 'x y!' }, base)), /Kode promo/);
+});
+
+test('XNK HQ Wave 3: hubNotify mengantre push ke perangkat panel coach, hanya dengan HUB_SECRET', () => {
+  const env = hubEnv();
+  assert.throws(() => env.call('hubNotify', 'salah', { title: 'a' }), /tidak valid/);
+  assert.throws(() => env.call('hubNotify', SECRET, {}), /judul/);
+  assert.deepEqual(JSON.parse(JSON.stringify(env.call('hubNotify', SECRET, { title: 'Paket diubah', body: 'Paket Anda sekarang Pro.' }))), { sent: 0 }, 'tanpa perangkat = 0');
+});

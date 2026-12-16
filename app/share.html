@@ -3829,6 +3829,25 @@ button.quote-card > .li-sub { margin: 0; }
 .pp-wait b { font-size: 1.15rem; }
 .pp-wait span { font-size: var(--fs-sm); color: var(--fg-muted); max-width: 32ch; }
 @media (hover: hover) { .pp-tier:hover, .pp-upload:hover { background: color-mix(in srgb, var(--fg) 4%, transparent); } }
+/* XNK HQ Wave 3: kode promo, ajakan, banner. */
+.pp-tier-price b s { font-weight: 500; color: var(--fg-muted); margin-right: 4px; }
+.pp-total b s { font-size: var(--fs-md, 1rem); font-weight: 500; color: var(--fg-muted); margin-right: 6px; }
+.pp-code { display: flex; align-items: center; gap: 8px; }
+.pp-code .input { flex: 1; min-width: 0; height: 44px; text-transform: uppercase; }
+.pp-code .btn { flex: none; min-width: 84px; }
+.pp-code.ok { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--fg) 6%, transparent); font-size: var(--fs-sm); }
+.pp-code.ok > svg { flex: none; width: 18px; height: 18px; }
+.pp-code.ok > span { flex: 1; min-width: 0; }
+.pp-code.ok .icon-btn { margin: -8px -8px -8px 0; }
+.pp-invite { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent); background: transparent; color: var(--fg); text-align: left; cursor: pointer; font: inherit; }
+.pp-invite > svg { flex: none; width: 20px; height: 20px; }
+.pp-invite > svg:last-child { color: var(--fg-muted); }
+.pp-invite > span { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.pp-invite > span > span { font-size: var(--fs-sm); color: var(--fg-muted); }
+.hq-band { align-items: center; }
+.hq-band .ro-tx { flex: 1; }
+.hq-band .icon-btn { flex: none; margin: -8px -8px -8px 0; }
+
 /* Pengaturan ala macOS System Settings (2026-12-13, pilihan pemilik): grup baris, ubin ikon hitam, (i) untuk bantuan, cari. */
 .settings-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .settings-layout[data-open="0"] .settings-side { display: flex; }

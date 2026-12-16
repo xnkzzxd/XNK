@@ -80,7 +80,7 @@ test('per-device switches keep their own groups and only accept groups of that r
   assert.throws(() => env.call('setMyPushPrefs', ani, sub(9).endpoint, []), /belum mengaktifkan/);
   env.call('saveAdminPush', admin, sub(2), 'Laptop');
   st = env.call('setAdminPushPrefs', admin, sub(2).endpoint, ['perpanjangan', 'pr', 'aktivitas']);
-  assert.deepEqual(st.kinds, ['sesi', 'booking', 'batal', 'klien', 'perpanjangan', 'cuti', 'ulasan', 'bayar', 'kesehatan', 'data', 'keamanan', 'pengingat', 'aktivitas']);   // Notif.gs
+  assert.deepEqual(st.kinds, ['sesi', 'booking', 'batal', 'klien', 'perpanjangan', 'cuti', 'ulasan', 'bayar', 'paket', 'kesehatan', 'data', 'keamanan', 'pengingat', 'aktivitas']);   // Notif.gs
   assert.deepEqual(st.current.off, ['perpanjangan', 'aktivitas'], 'aktivitas is off by default');
 });
 

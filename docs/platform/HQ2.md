@@ -78,3 +78,17 @@ Wave 1 changes no live behaviour until the engine is deployed (wave 4): the SQL 
 Saves are optimistic: the sheet closes and the screen changes at once; a refusal puts the old state back, reopens the
 sheet and shows the reason. Token in `sessionStorage` (`xnkhq:token`). Rekening & QRIS still saves through
 `pusatPayInfoSave`. The old page at xnk.web.id/adminxnk stays until wave 4.
+
+## Wave 3: the coach side
+
+| What | Where |
+| --- | --- |
+| Bridge | `worker/index.ts` `hqBridge`: two coach calls are answered with HQ data. `getHqInfo` (new stub in `BayarPaket.gs`, only checks the admin token) and `requestPlanPay` (the browser's `quoted` is dropped and replaced by HQ's quote; a bad code answers "Kode promo tidak valid."). Apps Script never calls HQ |
+| Quote | `hq2.js` `coachInfo(slug, {quotes, code})`: per tier and cycle `{normal, price, months, code}`, the code check, the coach's free access / discount, the invite link, one banner. It never records a code use (that happens when the bill is paid). Discounts stack: coach discount first, then the code, never below Rp 0 |
+| Panel | `parts/app/34-bayar-paket.part`: promo code box, strike-through normal price, "Gratis sampai …", "Ajak coach" row (copies the invite link), banner `#hq-band` at the top (closable per message, `xnk_hq_bn`, checked at most every 10 min, owner only) |
+| Referral | `xnkcoach.id/daftar?ajak=<slug>` → `signup.js` `refer` → `hq2.refRecord`; the inviter gets one free month after the invited coach's first paid bill |
+| Notice | "Beri tahu coach": `hubNotify(HUB_SECRET, {title, body})` in `BayarPaket.gs` makes one coach push, group `paket` (on by default, quiet hours apply). Email is sent by the engine the same way as the other HQ mails |
+| Off | Everything is inert until `hq_settings.HQ2_LIVE = '1'` (wave 4); before that the panel shows the old price list and no banner |
+| Demo | `demo/?bayarhq`: fake HQ answer (20 % coach discount, code `HEMAT50`, a banner, invite link) |
+
+Nothing is deployed in wave 3.

@@ -13486,6 +13486,7 @@
     ulasan: ['Ulasan', 'Klien memberi rating sesi atau evaluasi paket'],   // Fase AK
     tagihan: ['Tagihan', 'Bukti bayar diterima atau ditolak'],   // Keuangan Gelombang 3 (klien)
     bayar: ['Bukti bayar', 'Klien mengirim bukti bayar'],   // Keuangan Gelombang 3 (coach)
+    paket: ['Paket & akun', 'Kabar tentang paket dan akun coach'],
     // Fase AL (Notif.gs): pemberitahuan coach per jenis. Aktivitas mati bawaan.
     booking: ['Booking', 'Booking baru dan pindah jadwal'],
     batal: ['Batal', 'Sesi dihapus'],
@@ -16872,6 +16873,7 @@
     window.adminPlan = p && p.tier ? p : null;
     if (window.adminPlan) _lsSet('xnk_admin_plan', JSON.stringify(window.adminPlan)); else _lsSet('xnk_admin_plan', null);
     if (was !== JSON.stringify(window.adminPlan) && ui.mode === 'admin') buildChrome();
+    if (window.adminPlan && window.hqBannerLoad) window.hqBannerLoad();
   };
   /** true bila fitur ini terkunci dan sudah ditegakkan. */
   window.planLocked = function (f) {
@@ -19141,7 +19143,7 @@
     ['pro', 'Pro Unlimited', 'Klien tanpa batas · fitur Pro'], ['studio', 'Studio', '5 coach · kelas & bagi hasil']];
   const PP_CYCLES = [['bulanan', 'Bulanan'], ['tahunan', 'Tahunan'], ['lifetime', 'Lifetime']];
   const PP_PER = { bulanan: '/ bulan', tahunan: '/ tahun', lifetime: 'sekali bayar' };
-  const pp = { data: null, at: 0, loading: null, step: 'pilih', tier: '', cycle: 'bulanan', b64: '', busy: false };
+  const pp = { data: null, at: 0, loading: null, step: 'pilih', tier: '', cycle: 'bulanan', b64: '', busy: false, info: null, code: '', codeBusy: false };
   const ppRp = function (n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); };
   const ppDay = function (d) {
     const s = String(d || '').slice(0, 10);
@@ -19159,10 +19161,31 @@
     return pp.loading;
   };
 
+  // XNK HQ Wave 3: harga setelah diskon coach, kode promo, akses gratis dan tautan ajakan (server: getHqInfo; di luar mesin
+  // baru jawabannya {on:false} dan semua tetap harga daftar). Kode hanya dicek di sini; dipakai saat bukti dikirim.
+  function ppInfoLoad(code) {
+    return adminCall('getHqInfo', { quotes: true, code: code || '' }).then(function (i) {
+      pp.info = i && i.on && i.quotes ? i : null; pp.codeBusy = false; return pp.info;
+    }, function () { pp.codeBusy = false; return pp.info; });
+  }
+  function ppQuote(tier, cycle) {
+    const list = ((pp.data && pp.data.prices) || {})[tier];
+    const q = pp.info && pp.info.quotes && pp.info.quotes[tier] && pp.info.quotes[tier][cycle];
+    const normal = list ? list[cycle] : 0;
+    return q ? { normal: q.normal, price: q.price, months: q.months || 0, code: !!q.code } : { normal: normal, price: normal, months: 0, code: false };
+  }
+  function ppCodeOk() { return pp.info && pp.info.code && pp.info.code.ok ? pp.info.code : null; }
+  function ppMoney(q) {
+    return (q.price < q.normal ? '<s>' + h(ppRp(q.normal)) + '</s> ' : '') + h(ppRp(q.price));
+  }
+
   function ppRows() {
     const p = window.adminPlan || {}, d = pp.data || {}, r = d.req, b = d.bill;
     const row = function (ic, t, bad) { return '<li' + (bad ? ' class="bad"' : '') + '>' + icon(ic) + '<span>' + t + '</span></li>'; };
     const out = [];
+    const hi = pp.info;
+    if (hi && hi.free) out.push(row('gift', hi.free.until ? 'Gratis sampai <b>' + h(ppDay(hi.free.until)) + '</b>' : 'Akses gratis'));
+    if (hi && hi.discount) out.push(row('badge-percent', 'Diskon ' + h(hi.discount.kind === 'pct' ? hi.discount.value + '%' : ppRp(hi.discount.value)) + ' aktif'));
     if (p.trialUntil) out.push(row('hourglass', 'Masa coba ' + h(p.name || 'Pro') + ' sampai <b>' + h(ppDay(p.trialUntil)) + '</b>'));
     else if (p.trialEnded) out.push(row('hourglass', 'Masa coba selesai ' + h(ppDay(p.trialEnded))));
     else if (b && b.cycle === 'lifetime') out.push(row('infinity', 'Lifetime · lunas'));
@@ -19192,8 +19215,10 @@
     pp.cycle = 'bulanan';
     pp.tier = p.tier && p.tier !== 'free' && !p.trialUntil ? p.tier : '';
     pp.step = pp.data && pp.data.req && pp.data.req.status === 'menunggu' ? 'status' : 'pilih';
+    pp.code = ''; pp.codeBusy = false;
     ppDraw();
     window.openSheet('sheet-pp');
+    ppInfoLoad('').then(function () { if (pp.step === 'pilih') ppDraw(); });
     window.ppLoad(true).then(function () {
       if (pp.step === 'pilih' && pp.data.req && pp.data.req.status === 'menunggu') pp.step = 'status';
       ppDraw();
@@ -19205,7 +19230,22 @@
   };
   window.ppGo = function (step) { pp.step = step; ppDraw(); const b = $('pp-body'); if (b) b.scrollTop = 0; };
 
-  function ppPrice() { const pr = (pp.data && pp.data.prices) || {}; return pp.tier && pr[pp.tier] ? pr[pp.tier][pp.cycle] : 0; }
+  function ppPrice() { return pp.tier ? ppQuote(pp.tier, pp.cycle).price : 0; }
+
+  window.ppCodeGo = function () {
+    const i = $('pp-code'), v = i ? String(i.value || '').toUpperCase().replace(/\s+/g, '') : '';
+    pp.code = v;
+    if (!v) return;
+    if (pp.codeBusy) return;
+    pp.codeBusy = true; ppDraw();
+    ppInfoLoad(v).then(function () { ppDraw(); });
+  };
+  window.ppCodeClear = function () { pp.code = ''; pp.codeBusy = true; ppDraw(); ppInfoLoad('').then(function () { ppDraw(); }); };
+  window.ppInviteCopy = function () {
+    const l = pp.info && pp.info.invite && pp.info.invite.link;
+    if (!l) return;
+    try { navigator.clipboard.writeText(l).then(function () { window.showToast('Tautan disalin'); }, function () { window.showToast(l); }); } catch (e) { window.showToast(l); }
+  };
 
   function ppDraw() {
     const body = $('pp-body'), foot = $('pp-foot');
@@ -19222,6 +19262,21 @@
     if (seg) moveSegThumb(seg);
   }
 
+  function ppCodeHtml() {
+    if (!pp.info) return '';
+    const c = ppCodeOk(), bad = pp.info.code && pp.info.code.ok === false ? pp.info.code : null;
+    if (c) return '<div class="pp-code ok">' + icon('circle-check') + '<span><b>' + h(c.code) + '</b> ' + h(c.kind === 'months' ? c.value + ' bulan gratis' : c.kind === 'pct' ? 'diskon ' + c.value + '%' : 'diskon ' + ppRp(c.value)) +
+      '</span><button type="button" class="icon-btn plain" aria-label="Hapus kode" onclick="window.ppCodeClear()">' + icon('x') + '</button></div>';
+    return '<div class="pp-code"><input type="text" id="pp-code" class="input" placeholder="Kode promo" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="20" value="' + h(pp.code) + '" onkeydown="if(event.key===\'Enter\'){event.preventDefault();window.ppCodeGo();}">' +
+      '<button type="button" class="btn btn-secondary" id="pp-code-go"' + (pp.codeBusy ? ' disabled' : '') + ' onclick="window.ppCodeGo()">' + (pp.codeBusy ? 'Cek…' : 'Pakai') + '</button></div>' +
+      (bad ? '<p class="pp-note bad">' + icon('circle-alert') + '<span>' + h(bad.msg) + '</span></p>' : '');
+  }
+  function ppInviteHtml() {
+    const v = pp.info && pp.info.invite;
+    if (!v) return '';
+    return '<button type="button" class="pp-invite" onclick="window.ppInviteCopy()">' + icon('user-plus') + '<span><b>Ajak coach</b><span>Dapat 1 bulan gratis per coach yang bayar' + (v.invited ? ' · ' + v.invited + ' diajak' : '') + '</span></span>' + icon('copy') + '</button>';
+  }
+
   function ppDrawPick(body, foot) {
     const d = pp.data, r = d.req, cur = (window.adminPlan || {}).tier;
     const trial = !!(window.adminPlan || {}).trialUntil;
@@ -19230,15 +19285,15 @@
       return '<button type="button" role="radio" aria-checked="' + on + '" class="' + (on ? 'active' : '') + '" onclick="window.ppPick(\'cycle\',\'' + c[0] + '\')">' + h(c[1]) + '</button>';
     }).join('') + '</div>';
     const rows = PP_TIERS.map(function (t) {
-      const on = t[0] === pp.tier, price = (d.prices[t[0]] || {})[pp.cycle];
+      const on = t[0] === pp.tier, q = ppQuote(t[0], pp.cycle);
       return '<button type="button" class="pp-tier" aria-pressed="' + on + '" onclick="window.ppPick(\'tier\',\'' + t[0] + '\')">' +
         '<span class="pp-tier-main"><b>' + h(t[1]) + (t[0] === cur && !trial ? ' <small>· sekarang</small>' : '') + '</b><span>' + h(t[2]) + '</span></span>' +
-        '<span class="pp-tier-price"><b>' + h(ppRp(price)) + '</b><span>' + h(PP_PER[pp.cycle]) + '</span></span>' +
+        '<span class="pp-tier-price"><b>' + ppMoney(q) + '</b><span>' + h(q.months ? '+' + q.months + ' bulan gratis' : PP_PER[pp.cycle]) + '</span></span>' +
         icon(on ? 'circle-check' : 'circle', 'class="pp-tick"') + '</button>';
     }).join('');
     setHTML(body, (r && r.status === 'tolak' ? '<p class="pp-note bad">' + icon('circle-alert') + '<span>Bukti terakhir ditolak' + (r.note ? ': ' + h(r.note) : '') + '. Kirim lagi di bawah.</span></p>' : '') +
       seg + (pp.cycle === 'tahunan' ? '<p class="pp-hint">Tahunan = 10× bulanan (2 bulan gratis).</p>' : pp.cycle === 'lifetime' ? '<p class="pp-hint">Sekali bayar, tanpa tagihan lagi.</p>' : '') +
-      '<div class="pp-tiers">' + rows + '</div>');
+      '<div class="pp-tiers">' + rows + '</div>' + ppCodeHtml() + ppInviteHtml());
     setHTML(foot, '<button type="button" class="btn btn-primary btn-block" id="pp-next"' + (pp.tier ? '' : ' disabled') + ' onclick="window.ppGo(\'bayar\')">Lanjut' + (pp.tier ? ' · ' + h(ppRp(ppPrice())) : '') + '</button>');
   }
 
@@ -19260,7 +19315,7 @@
     const proof = pp.b64
       ? '<div class="pp-proof"><img src="data:image/jpeg;base64,' + pp.b64 + '" alt="Bukti bayar"><button type="button" class="btn btn-secondary" onclick="window.ppPickFile()">' + icon('image') + ' Ganti foto</button></div>'
       : '<button type="button" class="pp-upload" onclick="window.ppPickFile()">' + icon('upload') + '<span><b>Unggah foto bukti</b><span>Tangkapan layar transfer atau struk</span></span></button>';
-    setHTML(body, '<div class="pp-total"><span>' + h(ppTierName(pp.tier)) + ' · ' + h(ppCycleName(pp.cycle)) + '</span><b>' + h(ppRp(ppPrice())) + '</b></div>' +
+    setHTML(body, '<div class="pp-total"><span>' + h(ppTierName(pp.tier)) + ' · ' + h(ppCycleName(pp.cycle)) + (ppCodeOk() ? ' · kode ' + h(ppCodeOk().code) : '') + '</span><b>' + ppMoney(ppQuote(pp.tier, pp.cycle)) + '</b></div>' +
       to + '<p class="group-label">Bukti bayar</p>' + proof +
       '<input type="file" id="pp-file" accept="image/*" class="hide" onchange="window.ppFile(this)">' +
       '<p class="pp-hint">Paket aktif setelah bukti dicek, biasanya dalam 1×24 jam.</p>');
@@ -19272,7 +19327,7 @@
     const r = pp.data.req;
     const kv = function (k, v) { return '<div class="pp-kv"><span>' + h(k) + '</span><b>' + h(v) + '</b></div>'; };
     setHTML(body, '<div class="pp-wait">' + icon('clock') + '<b>Menunggu konfirmasi</b><span>Bukti sedang dicek, biasanya dalam 1×24 jam. Paket berubah sendiri.</span></div>' +
-      '<div class="card-flat pp-acc">' + kv('Paket', r.name) + kv('Cara bayar', ppCycleName(r.cycle)) + kv('Jumlah', ppRp(r.amount)) + kv('Dikirim', ppDay(r.at)) + '</div>');
+      '<div class="card-flat pp-acc">' + kv('Paket', r.name) + kv('Cara bayar', ppCycleName(r.cycle)) + kv('Jumlah', ppRp(r.amount)) + (r.code ? kv('Kode', r.code) : '') + kv('Dikirim', ppDay(r.at)) + '</div>');
     setHTML(foot, '<div class="pp-foot2"><button type="button" class="btn btn-secondary" id="pp-cancel"' + (pp.busy ? ' disabled' : '') + ' onclick="window.ppCancel()">Batalkan</button>' +
       '<button type="button" class="btn btn-primary" onclick="window.ppRedo()">Kirim ulang</button></div>');
   }
@@ -19303,7 +19358,7 @@
   window.ppSend = function () {
     if (pp.busy || !pp.b64 || !pp.tier) return;
     pp.busy = true; ppDraw();
-    adminCall('requestPlanPay', { tier: pp.tier, cycle: pp.cycle, base64: pp.b64, mime: 'image/jpeg' }).then(function (res) {
+    adminCall('requestPlanPay', { tier: pp.tier, cycle: pp.cycle, base64: pp.b64, mime: 'image/jpeg', code: ppCodeOk() ? ppCodeOk().code : '' }).then(function (res) {
       pp.busy = false; pp.b64 = '';
       pp.data.req = res.req; pp.at = Date.now();
       pp.step = 'status'; ppDraw(); ppStatusDraw();
@@ -19317,6 +19372,26 @@
       pp.busy = false; pp.data.req = res.req; pp.step = 'pilih'; ppDraw(); ppStatusDraw();
       window.showToast('Permintaan dibatalkan');
     }, function (err) { pp.busy = false; ppDraw(); window.showToast(waitErr(err, 'Gagal: ')); });
+  };
+  // Banner dari XNK HQ di atas panel (hanya pemilik akun; satu pesan; bisa ditutup per pesan). Dimuat setelah paket coach
+  // diketahui, paling sering tiap 10 menit; jawabannya kecil dan disimpan server 2 menit.
+  const hqBn = { at: 0, busy: false };
+  function hqBannerDraw(b) {
+    const el = $('hq-band');
+    if (!el) return;
+    if (!b || !b.text || String(b.id) === String(_lsGet('xnk_hq_bn') || '')) { el.classList.add('hide'); setHTML(el, ''); return; }
+    setHTML(el, '<span class="ro-ic" aria-hidden="true">' + icon('megaphone') + '</span><div class="ro-tx"><span>' + h(b.text) + '</span></div>' +
+      '<button type="button" class="icon-btn plain" aria-label="Tutup" onclick="window.hqBannerClose(' + Number(b.id) + ')">' + icon('x') + '</button>');
+    el.classList.remove('hide');
+    paintIcons();
+  }
+  window.hqBannerClose = function (id) { _lsSet('xnk_hq_bn', String(id)); hqBannerDraw(null); };
+  window.hqBannerLoad = function () {
+    if (hqBn.busy || Date.now() - hqBn.at < 10 * 60e3 || ui.mode !== 'admin') return;
+    if (window.isCoachRole && window.isCoachRole()) return;
+    hqBn.busy = true;
+    adminCall('getHqInfo', {}).then(function (i) { hqBn.busy = false; hqBn.at = Date.now(); hqBannerDraw(i && i.on ? i.banner : null); },
+      function () { hqBn.busy = false; hqBn.at = Date.now(); });
   };
   // ── Keuangan Gelombang 3: klien bayar dari portal ────────────────────────────────────────────────────────────────
   // Server: Keuangan.gs (getMyBills / getMyPayInfo / submitMyPayProof). Tagihan terbuka tampil di kartu paket Hari ini dan
