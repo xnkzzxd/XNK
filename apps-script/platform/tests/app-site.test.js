@@ -197,6 +197,13 @@ test('own domain: Vinna is also served at the root of coachvin.my.id by its own 
   assert.strictEqual(w.name, 'xnkcoach-d-vinna');
   assert.deepStrictEqual(w.routes.map(r => r.pattern), ['coachvin.my.id', 'www.coachvin.my.id']);
   assert.ok(files['404.html'] && !files['.nojekyll']);
+  // Installable: panel as "XNK Coach" (white icon), portal with the coach's brand (black icon).
+  const pm = JSON.parse(files['manifest.webmanifest']), km = JSON.parse(files['klien/manifest.webmanifest']);
+  assert.strictEqual(pm.name, 'XNK Coach'); assert.strictEqual(pm.scope, '/'); assert.ok(/icon-coach/.test(pm.icons[0].src));
+  assert.strictEqual(km.name, 'Coach Vinna'); assert.strictEqual(km.scope, '/klien/'); assert.ok(!/coach/.test(km.icons[0].src));
+  assert.ok(files['index.html'].includes('<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon-coach.png">'));
+  assert.ok(files['klien/index.html'].includes('<link rel="manifest" href="/klien/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png">'));
+  assert.ok(files['icon-coach-512.png'] && files['icon-512.png']);
   // The same coach stays on app.xnkcoach.id/vinna/ (Zan: both addresses work).
   assert.ok(A.build({}).files['vinna/klien/index.html'].includes("var P = 'vinna:';"));
 });
