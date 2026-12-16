@@ -55,6 +55,8 @@ let engine: W = null;
 let store: W = null;
 let filesStore: W = null;
 let booting: Promise<void> | null = null;
+// deno-lint-ignore no-explicit-any
+let live: any = null;
 const cold = { fetchMs: 0, evalMs: 0, at: '' };
 const seeded = new Set<string>();
 let noDemo = false;
@@ -111,7 +113,13 @@ async function boot() {
     // deno-lint-ignore no-explicit-any
     return String((globalThis as any).XNK_WORKER_LIB.GS);
   } };
-  engine = W.createEngine(W.GS, { store, files, push, mailer, mailCap, variants, tz: 'Asia/Jakarta', execUrl: EXEC_URL, skipTriggers: ['runWarmTick'],
+  // T-3184: live "changed" signals (Realtime Broadcast). Browser key = the project's public anon key; topic salt derived
+  // from the service key (never sent anywhere). XNK_REALTIME=off turns it off (the apps then keep their 60-second check).
+  const svc = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  const pub = Deno.env.get('XNK_LIVE_KEY') ?? Deno.env.get('SUPABASE_ANON_KEY') ?? '';
+  const salt = Deno.env.get('XNK_LIVE_SALT') ?? (svc ? Array.from(W.G.sha256(new TextEncoder().encode('xnk-live|' + svc)) as Uint8Array).map((x) => x.toString(16).padStart(2, '0')).join('') : '');
+  live = Deno.env.get('XNK_REALTIME') === 'off' || !svc || !pub ? null : { url: Deno.env.get('SUPABASE_URL') ?? '', key: pub, salt, serviceKey: svc };
+  engine = W.createEngine(W.GS, { store, files, push, mailer, mailCap, variants, live, tz: 'Asia/Jakarta', execUrl: EXEC_URL, skipTriggers: ['runWarmTick'],
     // Who Apps Script ran as (Session.getEffectiveUser): a moved coach's prop XNK_OWNER_EMAIL; the platform owner's own
     // coach (XNK_OWNER_TENANT, default xnk) falls back to Vault xnk_owner_email. Without it no owner email had a recipient.
     effectiveUser: (t: string, p: Record<string, string>) => String(p.XNK_OWNER_EMAIL || '') || (t === OWNER_TENANT ? ownerMail : '') });
@@ -721,6 +729,9 @@ Deno.serve(async (req) => {
     const t1 = performance.now();
     const r = await engine.handle(tenant, body);
     const t2 = performance.now();
+    const signals = r.stats.live || [];   // T-3184: topic names never go into the x-xnk header
+    delete r.stats.live;
+    if (signals.length && live) later(W.live.send(live, signals).catch((e: unknown) => console.error('xnk-live', tenant, String(e))));
     if (r.stats.push) {   // a push was queued: send it after the answer, not before
       later(engine.sendPush(tenant).catch((e: unknown) => console.error('xnk-push', tenant, String(e))));
     }
