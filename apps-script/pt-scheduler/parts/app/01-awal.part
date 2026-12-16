@@ -923,7 +923,16 @@
     check(); window.addEventListener('resize', check);
   })();
   // App Android / iOS XNK: back sistem (tombol / geser samping) menggantikan panah kembali di layar.
-  document.documentElement.classList.toggle('app-shell', /XNKAndroid|XNKiOS/.test(navigator.userAgent));
+  // Fase AL Wave 4: di Trusted Web Activity user agent-nya Chrome biasa; tanda satu-satunya adalah referrer
+  // android-app:// di halaman pertama, jadi diingat untuk sesi ini.
+  (function () {
+    var twa = false;
+    try {
+      if (/^android-app:\/\//.test(document.referrer || '')) sessionStorage.setItem('xnk_twa', '1');
+      twa = sessionStorage.getItem('xnk_twa') === '1';
+    } catch (e) {}
+    document.documentElement.classList.toggle('app-shell', twa || /XNKAndroid|XNKiOS/.test(navigator.userAgent));
+  })();
   (function hostBridge() {
     if (window.top === window && !hostLocal()) return;
     window.addEventListener('message', function (e) {

@@ -33,7 +33,8 @@
   /**
    * gsSource: all src/*.gs joined (build-worker.js makes it).
    * opts: { store, files (files.js; default in memory), tz, execUrl, effectiveUser, now, fetch, mail, log,
-   *         push: { fetch, subject, hubPublic, hubPrivate } (Web Push sender, push.js; off when missing),
+   *         push: { fetch, subject, hubPublic, hubPrivate, fcm } (Web Push sender, push.js; off when missing; fcm =
+   *         Firebase service account {projectId, clientEmail, privateKey} for Android app devices "fcm:<token>"),
    *         mailer: { send(msg) } (mail.js; without it email is skipped and the quota reads 0), mailCap (per coach per WIB day, default 100),
    *         variants: { name: source | async () => source } (other server builds, picked by prop XNK_BUILD; T-3188),
    *         live: { url, key, salt } (T-3184, live.js: bootstraps get their Realtime topics, saved runs list stats.live) }.
@@ -259,7 +260,7 @@
         if (!pulled.key || !priv) { total.skipped = 'tanpa-kunci'; break; }
         const vapid = { publicKey: pulled.key, privateKey: priv, subject: o.push.subject || 'https://xnk.web.id' };
         total.rounds++;
-        const results = await P.pool(msgs, PUSH_POOL, async m => ({ id: m.id, s: await P.send(m, vapid, o.push.fetch) }));
+        const results = await P.pool(msgs, PUSH_POOL, async m => ({ id: m.id, s: await P.send(m, vapid, o.push.fetch, o.push.fcm) }));
         results.forEach(r => { if (r.s === 'ok') total.sent++; else if (r.s === 'gone') total.gone++; else total.failed++; });
         await callLocked(tenant, '_pushRelayAckImpl_', [results]);
         if (msgs.length < PUSH_PULL_LIMIT) break;

@@ -1,0 +1,5 @@
+{
+  "_": "Fase AL Wave 4 (T-3304): Android apps that open app.xnkcoach.id as a Trusted Web Activity. build-app.js writes /.well-known/assetlinks.json from this; apps.yml fails when a release APK is signed with a key not listed here.",
+  "packages": ["id.my.xnkbooking.book", "id.my.xnk.panel", "id.web.xnk.app"],
+  "sha256": ["E2:AB:7E:6E:C8:72:BE:DB:F1:CA:2B:DE:D9:0D:E2:2C:94:6D:14:A3:30:B4:A9:30:DB:F5:B8:CE:4C:41:D8:9C"]
+}

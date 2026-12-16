@@ -77,6 +77,12 @@ function _pushOffFrom_(cell) {
 function _pushCleanSub_(sub) {
   var bad = new Error('Langganan notifikasi tidak valid.');
   if (!sub || typeof sub !== 'object') throw bad;
+  // Fase AL Wave 4b: aplikasi Android tanpa browser TWA mengirim token FCM (dikirim mesin lewat FCM HTTP v1).
+  if (sub.fcm != null) {
+    var tok = String(sub.fcm).trim();
+    if (!/^[A-Za-z0-9_:-]{100,300}$/.test(tok)) throw bad;
+    return { endpoint: 'fcm:' + tok, p256dh: '', auth: '' };
+  }
   var endpoint = String(sub.endpoint || '').trim();
   var keys = sub.keys || {};
   var p256dh = String(keys.p256dh || '').trim(), auth = String(keys.auth || '').trim();

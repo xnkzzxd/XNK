@@ -94,3 +94,19 @@ test('app.xnkcoach.id: signed-up coaches (T-3173) get the Library build on the e
   assert.match(r.files['404.html'], /baru/);
   assert.match(r.files['404.html'], /location\.replace\("\/\?pilih"\)/);
 });
+
+test('Fase AL Wave 4: assetlinks.json lets the three Android apps open the site as a Trusted Web Activity', () => {
+  const { files } = A.build({});
+  const a = JSON.parse(files['.well-known/assetlinks.json']);
+  const cfg = require('../app/android.json');
+  assert.deepStrictEqual(a.map(x => x.target.package_name), ['id.my.xnkbooking.book', 'id.my.xnk.panel', 'id.web.xnk.app']);
+  for (const x of a) {
+    assert.deepStrictEqual(x.relation, ['delegate_permission/common.handle_all_urls']);
+    assert.strictEqual(x.target.namespace, 'android_app');
+    assert.deepStrictEqual(x.target.sha256_cert_fingerprints, cfg.sha256);
+  }
+  assert.ok(!/\.well-known/.test(files['.assetsignore']), 'the Worker uploads .well-known');
+  const bad = path.join(os.tmpdir(), 'xnk-android-bad.json');
+  fs.writeFileSync(bad, JSON.stringify({ packages: ['x'], sha256: ['AB:CD'] }));
+  assert.throws(() => A.assetLinks(bad), /sidik jari/);
+});

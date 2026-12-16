@@ -17,7 +17,7 @@ on:
     branches: [main]
     paths: ['android/**', '.github/workflows/apps.yml', 'apps-script/xnk-library/hub-site/desktop.ico', 'apps-script/xnk-library/hub-site/img/icon-512.png']
   pull_request:
-    paths: ['android/**', '.github/workflows/apps.yml']
+    paths: ['android/**', '.github/workflows/apps.yml', 'apps-script/platform/app/android.json']
   workflow_dispatch:
 
 permissions:
@@ -54,12 +54,19 @@ jobs:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           XNK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           XNK_VERSION_CODE: ${{ github.run_number }}
+          XNK_FCM_API_KEY: ${{ secrets.XNK_FCM_API_KEY }}
         run: |
           if [ -n "$KS_B64" ]; then
             echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/xnk.p12"
             export XNK_KEYSTORE="$RUNNER_TEMP/xnk.p12"
             gradle assembleRelease ${{ matrix.flag }} --no-daemon
             cp app/build/outputs/apk/release/app-release.apk ../${{ matrix.out }}
+            # Fase AL Wave 4: the Trusted Web Activity works only when app.xnkcoach.id lists this signing key.
+            SIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+            FP=$("$SIGNER" verify --print-certs ../${{ matrix.out }} | grep -m1 'SHA-256 digest' | awk '{print $NF}' | tr a-f A-F | sed 's/../&:/g; s/:$//')
+            if ! grep -q "\"$FP\"" ../apps-script/platform/app/android.json; then
+              echo "::error title=Kunci Android::Sidik jari $FP tidak ada di apps-script/platform/app/android.json (assetlinks)."; exit 1
+            fi
           else
             echo "::warning title=APK debug::Secret ANDROID_KEYSTORE_B64 belum ada; yang dibangun APK debug."
             gradle assembleDebug ${{ matrix.flag }} --no-daemon

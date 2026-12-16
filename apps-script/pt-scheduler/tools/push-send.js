@@ -56,6 +56,8 @@ async function run(o) {
     }
     total.rounds++;
     const results = await pool(msgs, POOL, async (m) => {
+      // Perangkat aplikasi Android (FCM, Fase AL Wave 4b) hanya dikirim mesin Supabase; relay ini tidak punya kuncinya.
+      if (/^fcm:/.test(String(m.endpoint))) return { id: m.id, s: 'fail' };
       try {
         await o.webpush.sendNotification({ endpoint: m.endpoint, keys: { p256dh: m.p256dh, auth: m.auth } }, JSON.stringify(m.payload), { TTL: TTL_SECONDS, urgency: 'normal' });
         return { id: m.id, s: 'ok' };
