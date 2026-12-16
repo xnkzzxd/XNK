@@ -33,7 +33,7 @@
   /**
    * gsSource: all src/*.gs joined (build-worker.js makes it).
    * opts: { store, files (files.js; default in memory), tz, execUrl, effectiveUser, now, fetch, mail, log,
-   *         push: { fetch, subject, hubPublic, hubPrivate, fcm } (Web Push sender, push.js; off when missing; fcm =
+   *         push: { fetch, subject, hubPublic, hubPrivate, fcm, stats(tenant, {sent, failed, gone}) } (Web Push sender, push.js; off when missing; fcm =
    *         Firebase service account {projectId, clientEmail, privateKey} for Android app devices "fcm:<token>"),
    *         mailer: { send(msg) } (mail.js; without it email is skipped and the quota reads 0), mailCap (per coach per WIB day, default 100),
    *         variants: { name: source | async () => source } (other server builds, picked by prop XNK_BUILD; T-3188),
@@ -265,6 +265,8 @@
         await callLocked(tenant, '_pushRelayAckImpl_', [results]);
         if (msgs.length < PUSH_PULL_LIMIT) break;
       }
+      // Fase AL Wave 5: delivery numbers for XNK HQ (usage.pushSeen); never blocks or fails the send.
+      if (total.rounds && typeof o.push.stats === 'function') { try { await o.push.stats(tenant, total); } catch (e) { /* numbers only */ } }
       return total;
     }
 

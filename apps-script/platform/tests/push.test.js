@@ -192,7 +192,8 @@ test('engine: a client with the Android app gets the reminder through FCM', asyn
     sent.push({ url, opt });
     return url.includes('oauth2') ? { ok: true, status: 200, json: async () => ({ access_token: 'at' }) } : { ok: true, status: 200, json: async () => ({}) };
   };
-  const eng = createEngine(gsSource(), { store, push: { subject: 'https://xnk.web.id', fetch: fetchImpl, fcm } });
+  const stats = [];
+  const eng = createEngine(gsSource(), { store, push: { subject: 'https://xnk.web.id', fetch: fetchImpl, fcm, stats: async (t, r) => { stats.push([t, r.sent, r.failed, r.gone]); } } });
   const post = (fn, args) => eng.handle('c1', JSON.stringify({ fn, args })).then(r => JSON.parse(r.text));
   const tok = (await post('adminLogin', [ADMIN_PIN])).data.token;
   assert.equal((await post('saveAdminPush', [tok, { fcm: FCM_TOK }, 'Aplikasi Android'])).ok, true);
@@ -201,4 +202,7 @@ test('engine: a client with the Android app gets the reminder through FCM', asyn
   assert.equal(r.sent, 1);
   const send = sent.find(s => s.url.includes('messages:send'));
   assert.equal(JSON.parse(send.opt.body).message.notification.title, 'Minta perpanjang paket');
+  assert.deepEqual(stats, [['c1', 1, 0, 0]], 'Wave 5: one stats call per run with something sent');
+  await eng.sendPush('c1');
+  assert.equal(stats.length, 1, 'an empty run reports nothing');
 });
