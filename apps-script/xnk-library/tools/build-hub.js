@@ -241,7 +241,10 @@ function readHub(cfg, opts) {
   const dup = execs.find((e, i) => execs.indexOf(e) !== i);
   if (dup) throw new Error('hub.json: dua coach memakai link /exec yang sama; setiap coach harus punya spreadsheet sendiri.');
   if (pusat && execs.includes(pusat)) throw new Error('hub.json: "pusatUrl" tidak boleh sama dengan /exec coach.');
-  return { contact, coaches, pusat, vapid, instagram };
+  // 2026-12-16 (HQ wave 4): the owner's dashboard moved to xnkcoach.id; with "adminUrl" the old /adminxnk/ only forwards there.
+  const admin = String(cfg.adminUrl || '').trim();
+  if (admin && !/^https:\/\/([a-z0-9-]+\.)*xnkcoach\.id\/adminxnk\/$/.test(admin)) throw new Error('hub.json: "adminUrl" harus https://xnkcoach.id/adminxnk/ (atau subdomain xnkcoach.id).');
+  return { contact, coaches, pusat, vapid, instagram, admin };
 }
 
 const VAPID_RE = /^B[A-Za-z0-9_-]{86}$/;
@@ -622,11 +625,23 @@ function build(cfg, opts) {
   if (hub.vapid) files['_hub/push.json'] = JSON.stringify({ vapidPublic: hub.vapid }) + '\n';
   Object.assign(files, landingFiles(hub));
   // Dasbor pemilik: halaman statis tanpa data; datanya dari XNK HQ setelah login PIN.
-  const adm = fs.readFileSync(path.join(SITE, 'adminxnk.html'), 'utf8')
-    .split("'__PUSAT_URL__'").join(JSON.stringify(hub.pusat))
-    .split('__HUB_COACHES__').join(JSON.stringify(Object.fromEntries(hub.coaches.filter(c => !c.url).map(c => [c.slug, c.brand]))).replace(/</g, '\\u003c'));
-  if (adm.includes('__PUSAT_URL__') || adm.includes('__HUB_COACHES__')) throw new Error('build-hub: penanda adminxnk.html tersisa.');
-  files['adminxnk/index.html'] = cspStatic(adm, pusatConnect(hub.pusat));
+  if (hub.admin) {
+    // HQ wave 4: the dashboard lives on xnkcoach.id now; this address only forwards (no data, no login here).
+    const to = JSON.stringify(hub.admin);
+    files['adminxnk/index.html'] = cspStatic(`<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="0;url=${hub.admin}"><title>XNK HQ</title></head>
+<body><p><a href="${hub.admin}">XNK HQ</a></p>
+<script>location.replace(${to});</script></body></html>
+`);
+  } else {
+    const adm = fs.readFileSync(path.join(SITE, 'adminxnk.html'), 'utf8')
+      .split("'__PUSAT_URL__'").join(JSON.stringify(hub.pusat))
+      .split('__HUB_COACHES__').join(JSON.stringify(Object.fromEntries(hub.coaches.filter(c => !c.url).map(c => [c.slug, c.brand]))).replace(/</g, '\\u003c'));
+    if (adm.includes('__PUSAT_URL__') || adm.includes('__HUB_COACHES__')) throw new Error('build-hub: penanda adminxnk.html tersisa.');
+    files['adminxnk/index.html'] = cspStatic(adm, pusatConnect(hub.pusat));
+  }
   files['404.html'] = cspStatic(fs.readFileSync(path.join(SITE, '404.html'), 'utf8'));
   files['.nojekyll'] = '';
   return { files, coaches: hub.coaches };
