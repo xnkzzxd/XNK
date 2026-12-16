@@ -133,6 +133,9 @@ test('owner 2026-12-16: the coach panel installs as "XNK Coach" with the inverte
   assert.ok(ph.includes('<link rel="apple-touch-icon" href="/apple-touch-icon-coach.png">') && files['apple-touch-icon-coach.png']);
   assert.ok(kh.includes('<meta name="apple-mobile-web-app-title" content="XNK">') && !kh.includes('coach.png'));
   assert.notStrictEqual(/var HASH = "(\w+)"/.exec(files['xnk/sw-app.js'])[1], /var HASH = "(\w+)"/.exec(files['xnk/klien/sw-app.js'])[1]);
+  // Pushes: the panel worker shows the coach icon, the client worker keeps the black one.
+  assert.match(files['xnk/sw-app.js'], /^var NOTIF_ICON = '\/icon-coach-192\.png'/m);
+  assert.match(files['xnk/klien/sw-app.js'], /^var NOTIF_ICON = '\/icon-192\.png'/m);
 });
 
 test('owner 2026-12-16: coaches on coach.xnkcoach.id, clients on app.xnkcoach.id; the old panel address moves on', () => {
