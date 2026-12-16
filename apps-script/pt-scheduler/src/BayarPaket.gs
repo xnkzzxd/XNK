@@ -16,7 +16,7 @@ var PLAN_PRICES = {
 };
 var PLAN_PAY_CYCLES = ['bulanan', 'tahunan', 'lifetime'];
 var PLAN_PAY_MAX_B64 = 3000000;   // ±2,2 MB gambar; browser sudah mengecilkan ke JPEG ±300 KB
-var PLAN_PAY_FNS = ['requestPlanPay', 'cancelPlanPay'];   // tetap jalan saat baca saja (langganan lewat): justru untuk membayar
+var PLAN_PAY_FNS = ['requestPlanPay', 'cancelPlanPay', 'getHqInfo'];   // tetap jalan saat baca saja (langganan lewat): justru untuk membayar
 
 function _planPayOn_() {
   return String(PropertiesService.getScriptProperties().getProperty('HUB_SECRET') || '').length >= 32;
@@ -38,7 +38,35 @@ function _planPayView_(r) {
   if (!r) return null;
   return { id: String(r.id), at: String(r.at || ''), tier: String(r.tier || ''), name: (PLAN_TIERS[r.tier] || {}).name || String(r.tier || ''),
     cycle: String(r.cycle || ''), amount: Number(r.amount) || 0, status: String(r.status || 'menunggu'),
-    note: String(r.note || ''), decidedAt: String(r.decidedAt || '') };
+    note: String(r.note || ''), decidedAt: String(r.decidedAt || ''), code: String(r.code || '') };
+}
+
+/** Murni: kode promo yang boleh disimpan di permintaan (huruf besar, angka, minus; 3–20). Salah = ''. */
+function _planCodeClean_(v) {
+  var c = String(v == null ? '' : v).toUpperCase().replace(/\s+/g, '');
+  return /^[A-Z0-9-]{3,20}$/.test(c) ? c : '';
+}
+
+/**
+ * Panel: harga dengan diskon, kode promo, banner dan tautan ajakan dari XNK HQ (Wave 3, docs/platform/HQ2.md).
+ * Server ini tidak punya data HQ: di mesin Supabase pemanggilan ini dijawab lebih dulu oleh HQ (adapters/hq2.js lewat
+ * worker, setelah token dicek di sini); di tempat lain jawabannya {on:false} dan panel memakai harga daftar.
+ * req = {quotes: true, code?: 'KODE'}. Pemilik akun saja (bukan token coach).
+ */
+function getHqInfo(token, req) {
+  requireAdmin_(token);
+  return { on: false };
+}
+
+/** XNK HQ: beri tahu coach lewat push panel (Wave 3, "Beri tahu coach"). Tanpa perangkat terdaftar = 0. */
+function hubNotify(secret, msg) {
+  _hubAuth_(secret);
+  msg = msg && typeof msg === 'object' ? msg : {};
+  var title = _pushClip_(String(msg.title || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim(), 60);
+  if (!title) throw new Error('Isi judul pemberitahuan.');
+  var body = _pushClip_(String(msg.body || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim(), 160) || title;
+  var slot = _sha256Hex_(title + '|' + body).slice(0, 12) + '-' + Date.now();
+  return { sent: _pushEvent_({ target: 'admin', kind: 'paket', slot: slot, title: title, body: body, url: '/?buka=paket', at: 0, urgent: false, quiet: true, tag: 'paket-' + slot }) };
 }
 
 /** Panel: paket sekarang, harga, info bayar, tagihan, permintaan terakhir. Pemilik akun saja (bukan token coach). */
@@ -66,6 +94,8 @@ function requestPlanPay(token, req) {
   var tier = String(req.tier || ''), cycle = String(req.cycle || '');
   if (!PLAN_PRICES[tier]) throw new Error('Pilih paket Starter, Pro 30, Pro Unlimited atau Studio.');
   if (PLAN_PAY_CYCLES.indexOf(cycle) === -1) throw new Error('Pilih bulanan, tahunan atau lifetime.');
+  var code = req.code ? _planCodeClean_(req.code) : '';
+  if (req.code && !code) throw new Error('Kode promo tidak valid.');
   var mime = String(req.mime || '');
   if (['image/jpeg', 'image/png', 'image/webp'].indexOf(mime) === -1) throw new Error('Foto bukti harus JPG, PNG atau WEBP.');
   var b64 = req.base64;
@@ -77,7 +107,10 @@ function requestPlanPay(token, req) {
     var ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
     var id = 'pp' + Date.now().toString(36) + Utilities.getUuid().replace(/-/g, '').slice(0, 6);
     var file = _planPayFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime, 'BAYAR_' + id + '.' + ext));   // privat
-    var r = { id: id, at: new Date().toISOString(), tier: tier, cycle: cycle, amount: PLAN_PRICES[tier][cycle], file: file.getId(), status: 'menunggu' };
+    // Jumlah dengan diskon dihitung XNK HQ (worker menimpa req.quoted); nilai dari browser tidak pernah dipercaya di sini.
+    var list = PLAN_PRICES[tier][cycle], quoted = req.quoted == null ? list : Math.max(0, Math.min(list, Math.floor(Number(req.quoted) || 0)));
+    var r = { id: id, at: new Date().toISOString(), tier: tier, cycle: cycle, amount: quoted, file: file.getId(), status: 'menunggu' };
+    if (code) r.code = code;
     props.setProperty('PLAN_PAY_REQ', JSON.stringify(r));
     if (old && old.status === 'menunggu' && old.file) { try { DriveApp.getFileById(old.file).setTrashed(true); } catch (e) { /* sudah hilang */ } }
     return { req: _planPayView_(r) };

@@ -2176,8 +2176,8 @@ function createHq2(o) {
     return quote(String(slug || ''), tier, cycle, code);
   }
   /** Price of a plan for one coach with its discount and an optional code (also for the coach's Bayar screen, wave 3). */
-  async function quote(slug, tier, cycle, code) {
-    const X = await snapshot(), c = X.coaches[slug];
+  async function quote(slug, tier, cycle, code, snap) {
+    const X = snap || await snapshot(), c = X.coaches[slug];
     if (!c) throw bad('Coach tidak terdaftar.');
     tier = tier || (c.sub.tier === 'lain' ? 'custom' : c.sub.tier); cycle = cycle || c.sub.cycle;
     const key = tier === 'custom' ? 'lain' : tier;
@@ -2192,6 +2192,37 @@ function createHq2(o) {
     if (extraUse) ctx.uses = c.uses.concat([extraUse]);
     const b = cycle === 'lifetime' ? { normal: base, price: base, parts: [] } : R.bill(ctx, base);
     return { tier, cycle, normal: b.normal, price: b.price, parts: b.parts.map(x => ({ from: x.from, code: x.code || '', kind: x.kind, value: x.value, cut: x.cut })) };
+  }
+
+  /**
+   * Wave 3, the coach's own panel (worker bridge, `getHqInfo`): banner, prices with the coach's discount (and an optional
+   * promo code) for every plan the Bayar screen lists, free access / discount in force, and the invite link.
+   * Never throws for a bad code: the answer says why (`code.ok === false`).
+   */
+  async function coachInfo(slug, req) {
+    slug = String(slug || ''); req = req && typeof req === 'object' ? req : {};
+    const out = { on: true, banner: await bannerFor(slug) };
+    if (req.quotes !== true) return out;
+    const X = await snapshot(), c = X.coaches[slug];
+    if (!c) return out;
+    const code = String(req.code || '').toUpperCase().trim();
+    out.quotes = {}; out.code = null;
+    let codeInfo = null, codeErr = '';
+    for (const tier of PAID) {
+      out.quotes[tier] = {};
+      for (const cycle of ['bulanan', 'tahunan', 'lifetime']) {
+        let q;
+        try { q = await quote(slug, tier, cycle, code, X); if (code && !codeInfo) codeInfo = { code, kind: q.months ? 'months' : (q.parts.filter(x => x.code)[0] || {}).kind || '', months: q.months || 0, value: q.months || (q.parts.filter(x => x.code)[0] || {}).value || 0 }; }
+        catch (e) { codeErr = codeErr || errMsg(e); q = await quote(slug, tier, cycle, '', X); }
+        out.quotes[tier][cycle] = { normal: q.normal, price: q.price, months: q.months || 0, code: !!code && (q.months > 0 || q.parts.some(x => x.from === 'code')) };
+      }
+    }
+    if (code) out.code = codeInfo ? Object.assign({ ok: true }, codeInfo) : { ok: false, code, msg: codeErr || 'Kode promo tidak dikenal.' };
+    const f = R.freeOf(ctxOf(c));
+    out.free = f ? { until: f.until || '', tier: f.tier } : null;
+    out.discount = c.perks && c.perks.discount ? { kind: c.perks.discount.discKind, value: c.perks.discount.discValue } : null;
+    out.invite = coachView(X, slug, []).invite;
+    return out;
   }
 
   // ── Payments (bookkeeping stays in adapters/hq.js; this adds method, code, log and the switch) ─────────────────
@@ -2461,7 +2492,7 @@ function createHq2(o) {
     }
   }
 
-  return { handle, owns, tick, quote, useCode: (slug, code) => useCode(slug, String(code || '').toUpperCase().trim(), 'coach'), bannerFor, refRecord };
+  return { handle, owns, tick, quote, coachInfo, live: async () => String(await setGet('HQ2_LIVE') || '') === '1', useCode: (slug, code) => useCode(slug, String(code || '').toUpperCase().trim(), 'coach'), bannerFor, refRecord };
 }
 
 module.exports = { createHq2, rules, INACTIVE_NOTE };

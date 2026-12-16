@@ -13,7 +13,7 @@ const boot = (env, key) => j(env.call('getPortalBootstrap', env.memberToken(key)
 const NO_MEMBER_DATA = [
   'setNotifQuiet', 'sendAdminTestPush', 'sendMyTestPush', 'markNotifCenterSeen', 'markReminderSent',   // Fase AL: Script Property / antrean push, bukan data klien
   'setCoachEmail', 'setCoachPin',   // Fase AE: Script Property saja, tidak ada data klien
-  'requestPlanPay', 'cancelPlanPay', 'hubPayProof', 'hubPayDecide',   // T-3176: Script Property + bukti di Drive, bukan data klien
+  'requestPlanPay', 'cancelPlanPay', 'hubPayProof', 'hubPayDecide', 'hubNotify',   // T-3176: Script Property + bukti di Drive, bukan data klien
   // login, sesi, pengaturan akun
   'adminLogin', 'memberLoginByKey', 'memberLoginByPhone', 'registerNewClient', 'changeAdminPin', 'markGuideSeen', 'doPost' /* hanya meneruskan ke fungsi klien yang menaikkan versinya sendiri */,
   // T-2251: mode baca saja ada di getAdminBootstrap / getPortalBootstrap (selalu segar), bukan di getPortalMore

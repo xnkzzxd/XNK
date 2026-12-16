@@ -13,7 +13,7 @@
 
 const PUBLIC = [
   'doGet', 'doPost', 'include', 'adminLogin', 'memberLoginByPhone', 'memberLoginByKey', 'registerNewClient', 'getPublicSchedules',
-  'getPriceList', 'getPriceListPublic', 'getCoaches', 'getLandingStats', 'getPublicTestimonials', 'getPublicAvailability', 'getBusinessHours', 'getOpenSlots', 'getCoachStatus', 'getPortalBootstrap', 'pushRelayPull', 'pushRelayAck', 'getServerInfo', 'hubStatus', 'hubExport', 'moveExport', 'moveFiles', 'setMovePause', 'movePushBack', 'hubPushKey', 'hubSiteUrl', 'hubReadonly', 'hubPlan', 'hubPayProof', 'hubPayDecide',
+  'getPriceList', 'getPriceListPublic', 'getCoaches', 'getLandingStats', 'getPublicTestimonials', 'getPublicAvailability', 'getBusinessHours', 'getOpenSlots', 'getCoachStatus', 'getPortalBootstrap', 'pushRelayPull', 'pushRelayAck', 'getServerInfo', 'hubStatus', 'hubExport', 'moveExport', 'moveFiles', 'setMovePause', 'movePushBack', 'hubPushKey', 'hubSiteUrl', 'hubReadonly', 'hubPlan', 'hubPayProof', 'hubPayDecide', 'hubNotify',
   'getCoachReviews',   // Fase AK: komentar berizin satu coach (publik, nama samar)
   'sanitizeValue', 'escapeHtmlTelegram',
 ];
@@ -38,7 +38,7 @@ const ADMIN = [
   'previewMemberDeletion', 'confirmMemberDeletion', 'closeDataRequest',   // T-3187 hapus akun / perbaikan data
   'saveExerciseNote', 'deleteWorkoutEntries', 'importHevyWorkouts', 'getWorkoutExerciseHistory', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback', 'getMemberReport', 'getPosterData', 'getPosterResults', 'getPosterStory',
   'getRatingReport', 'markReviewsSeen', 'setReviewHidden',   // Fase AK
-  'getPlanPay', 'requestPlanPay', 'cancelPlanPay',   // T-3176 bayar paket dari panel
+  'getPlanPay', 'getHqInfo', 'requestPlanPay', 'cancelPlanPay',   // T-3176 (+ getHqInfo: XNK HQ Wave 3) bayar paket dari panel
   'getMemberProgress', 'saveMemberMeasurement', 'deleteMemberMeasurement', 'getMemberProgressPhoto', 'getMemberShareData',
   'getPriceListAdmin', 'savePackage', 'setPackageActive', 'deletePackage', 'reorderPackages', 'getClassGroups',
   'setCoachPin', 'setCoachEmail', 'setMemberCoach', 'assignClientsToCoach',
@@ -106,7 +106,7 @@ const READ_OK = [
   'adminLogin', 'memberLoginByPhone', 'memberLoginByKey', 'getPublicSchedules', 'getPriceList', 'getPriceListPublic',
   'getCoaches', 'getLandingStats', 'getPublicTestimonials', 'getPublicAvailability', 'getBusinessHours', 'getOpenSlots',
   'getCoachStatus', 'getPortalBootstrap', 'pushRelayPull', 'pushRelayAck', 'getServerInfo', 'hubStatus', 'hubExport', 'moveExport', 'moveFiles', 'setMovePause' /* T-3133: must work while frozen */, 'movePushBack',
-  'hubPushKey', 'hubSiteUrl', 'hubReadonly', 'hubPlan', 'hubPayProof', 'hubPayDecide', 'getPlanPay', 'checkAdminSession', 'changeAdminPin', 'getAdminBootstrap', 'getAdminExtras',
+  'hubPushKey', 'hubSiteUrl', 'hubReadonly', 'hubPlan', 'hubPayProof', 'hubPayDecide', 'hubNotify', 'getPlanPay', 'getHqInfo', 'checkAdminSession', 'changeAdminPin', 'getAdminBootstrap', 'getAdminExtras',
   'getAdminMore', 'getClientBundle', 'getClientNutrition', 'getClientFoodLog', 'getMembers', 'getMemberTransactionLog',
   'getSchedules', 'previewCoachProfile', 'getClientCare', 'getWorkoutLog', 'getWorkoutSummaryMessage', 'getTestResultMessage',
   'getSessionBriefing', 'getMemberDataVer', 'getContentAdmin', 'getMemberProgram', 'getManualExercises', 'getGymCatalog', 'getProgramGenPreview',

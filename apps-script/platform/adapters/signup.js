@@ -88,7 +88,8 @@ function clean(input) {
   const pe = pinError(f.pin);
   if (pe) throw err(pe, 'pin');
   if (f.agree !== true) throw err('Setujui Syarat Layanan dan Kebijakan Privasi dulu.');
-  return { name, wa, email, slug, place, city, pin: String(f.pin) };
+  const ajak = /^[a-z0-9-]{2,40}$/.test(String(f.ajak || '').trim().toLowerCase()) ? String(f.ajak).trim().toLowerCase() : '';   // invited by (Wave 3)
+  return { name, wa, email, slug, place, city, pin: String(f.pin), ajak };
 }
 
 const hex = buf => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
@@ -230,6 +231,8 @@ function createSignup(deps) {
       try { await d.db.registerHq({ slug: f.slug, exec: d.execBase + f.slug, secret: props.HUB_SECRET, email: f.email, trial: JSON.parse(props.XNK_PLAN).trialUntil }); }
       catch (e) { if (d.log) d.log('signup hq: ' + (e && e.message || e)); }
     }
+    // Wave 3: ?ajak=<coach> on the sign-up link records who invited this coach (1 free month to them after the first paid bill).
+    if (f.ajak && d.refer) { try { await d.refer(f.slug, f.ajak); } catch (e) { if (d.log) d.log('signup ajak: ' + (e && e.message || e)); } }
     // The coach row (name, WhatsApp, place) through the coach's own server code, as the panel would save it.
     const call = async (fn, args) => JSON.parse((await d.engine.handle(f.slug, JSON.stringify({ fn, args }))).text);
     const login = await call('adminLogin', [f.pin]);

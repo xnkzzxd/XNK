@@ -19,7 +19,7 @@ test('baca saja: setiap fungsi doPost diklasifikasi tepat sekali (WRITE atau REA
   const allowedWriteish = ['changeAdminPin', 'saveAdminPush', 'removeAdminPush', 'setAdminPushPrefs', 'saveMyPush', 'removeMyPush', 'setMyPushPrefs', 'sendAdminTestPush', 'sendMyTestPush' /* Fase AL: tes ke perangkat sendiri */,
     'markSchedulesAsRead', 'markBadgesSeen', 'markGuideSeen', 'markNotifSeen', 'markReviewsSeen', 'markNotifCenterSeen' /* Fase AL: lonceng dilihat */, 'installReminderTrigger', 'sendTelegramTest', 'sendReminderTest',
     'pushRelayAck', 'hubPushKey', 'hubSiteUrl', 'hubReadonly', 'hubPlan', 'setMovePause' /* T-3133: unfreezes, so it must pass the gate */,
-    'hubPayProof', 'hubPayDecide' /* T-3176: XNK HQ reads and confirms a plan payment, also for a read-only coach who is paying */];
+    'hubNotify' /* XNK HQ Wave 3: tells the coach, also while read-only */, 'hubPayProof', 'hubPayDecide' /* T-3176: XNK HQ reads and confirms a plan payment, also for a read-only coach who is paying */];
   for (const n of L.READ_OK) {
     if (/^(save|delete|add|update|set|remove|upload|log|submit|create|join|leave|complete|decide|archive|restore|apply|copy|swap|accept|regenerate|reorder|mark|snooze|request|rate|sync|send|install|change|assign|push|hub)/.test(n) && !/^(get|hubStatus|hubExport|pushRelayPull)/.test(n)) {
       assert.ok(allowedWriteish.includes(n), n + ' looks like a write: put it in WRITE (or in allowedWriteish with a reason)');

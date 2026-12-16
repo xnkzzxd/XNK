@@ -16,6 +16,10 @@
     "trigger": "Triggers run by pg_cron."
   },
   "functions": {
+    "hubNotify": {
+      "v": "ok",
+      "note": "XNK HQ tells the coach by push (Wave 3). Reaches `_pushKick_`, which does nothing without `PUSH_GH_TOKEN`; the engine sends push itself."
+    },
     "endMyHold": {
       "v": "ok",
       "note": "Reaches `_pushKick_` (GitHub wake-up for the old push relay), which does nothing without `PUSH_GH_TOKEN`; the engine sends push itself."
