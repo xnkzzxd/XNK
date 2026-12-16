@@ -7,8 +7,8 @@ const os = require('os');
 const path = require('path');
 const { buildXnkcoach } = require('../tools/build-xnkcoach.js');
 
-test('builds the panel under /xnk/ with its own manifest, worker and the live backend', () => {
-  const out = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), exec: 'https://script.google.com/macros/s/TEST/exec' });
+test('builds the panel under /xnk/ with its own manifest, worker and the live backend (moved.json off)', () => {
+  const out = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), exec: 'https://script.google.com/macros/s/TEST/exec', moved: null });
   const html = fs.readFileSync(path.join(out, 'xnk', 'index.html'), 'utf8');
   assert.match(html, /<link rel="manifest" href="\/xnk\/manifest.webmanifest">/);
   assert.equal(html.includes('href="/manifest.webmanifest"'), false);
@@ -42,7 +42,7 @@ test('with the hub repo, the front page is the XNK Coach landing at xnkcoach.id;
   assert.match(html, /location\.replace\(XU\(MAP\[s\] \|\| s, klien\)\)/);
   assert.match(html, /location\.href = XU\(s, d === 'klien'\)/);
   assert.match(html, /"https:\/\/xnk\.web\.id" \+ '\/' \+ s \+ '\/'/);
-  assert.match(html, /"xnk":\{"panel":"https:\/\/xnkcoach\.id\/xnk\/","klien":"https:\/\/xnkcoach\.id\/xnk\/klien\/"\}/);
+  assert.match(html, /"xnk":\{"panel":"https:\/\/coach\.xnkcoach\.id\/xnk\/","klien":"https:\/\/app\.xnkcoach\.id\/xnk\/klien\/"\}/);
   assert.equal(html.includes("'xnk.web.id/' + last.s"), false);
   // xnkcoach.id is the site's own address: canonical, share preview, structured data; the demo lives here too.
   assert.match(html, /<link rel="canonical" href="https:\/\/xnkcoach\.id\/">/);
@@ -69,11 +69,11 @@ test('with the hub repo, the front page is the XNK Coach landing at xnkcoach.id;
   const robots = fs.readFileSync(path.join(out, 'robots.txt'), 'utf8');
   assert.match(robots, /Disallow: \/xnk\//);
   assert.match(robots, /Sitemap: https:\/\/xnkcoach\.id\/sitemap\.xml/);
-  assert.match(fs.readFileSync(path.join(out, 'xnk', 'config.js'), 'utf8'), /example\.supabase\.co/);
+  assert.match(fs.readFileSync(path.join(out, 'xnk', 'index.html'), 'utf8'), /coach\.xnkcoach\.id\/xnk\//);
 });
 
 test('T-3131: the client portal under /xnk/klien/ (target of book.xnkbooking.my.id after the move), own manifest and worker', () => {
-  const out = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), exec: 'https://x.supabase.co/functions/v1/xnk-engine/xnk' });
+  const out = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), exec: 'https://x.supabase.co/functions/v1/xnk-engine/xnk', moved: null });
   const html = fs.readFileSync(path.join(out, 'xnk', 'klien', 'index.html'), 'utf8');
   assert.match(html, /<link rel="manifest" href="\/xnk\/klien\/manifest.webmanifest">/);
   assert.equal(html.includes('href="/manifest.webmanifest"'), false);
@@ -230,4 +230,14 @@ test('coach share image shows the XNK logo, not a photo or letter (owner, 2026-1
   assert.match(h, /<svg class="xm" viewBox="0 0 948 895"/);
   assert.equal(/class="n">Q</.test(h), false);
   assert.equal(/background-image/.test(h), false);
+});
+
+test('owner 2026-12-16: with moved.json on coach / app, /xnk/ and /xnk/klien/ are redirect pages that carry the login and remove their workers', () => {
+  const out = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), exec: 'https://x.supabase.co/functions/v1/xnk-engine/xnk' });
+  const rd = f => fs.readFileSync(path.join(out, f), 'utf8');
+  assert.match(rd('xnk/index.html'), /"https:\/\/coach\.xnkcoach\.id\/xnk\/"/);
+  assert.match(rd('xnk/klien/index.html'), /"https:\/\/app\.xnkcoach\.id\/xnk\/klien\/"/);
+  for (const f of ['xnk/index.html', 'xnk/klien/index.html']) assert.match(rd(f), /handoff/, f);
+  for (const f of ['xnk/sw-app.js', 'xnk/klien/sw-app.js']) assert.match(rd(f), /unregister/, f);
+  assert.equal(fs.existsSync(path.join(out, 'xnk', 'config.js')), false, 'no app left at the old address');
 });

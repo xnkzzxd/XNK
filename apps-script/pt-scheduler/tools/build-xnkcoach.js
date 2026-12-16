@@ -61,6 +61,15 @@ function signupCards(file) {
   return out;
 }
 
+// The owner's apps left xnkcoach.id/xnk/ when moved.json points elsewhere (opts.moved: a config, or null = stay here).
+function ownerAway(opts) {
+  let mv = opts.moved;
+  if (mv === undefined) { try { mv = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps-script', 'platform', 'moved.json'), 'utf8')); } catch (e) { mv = null; } }
+  if (!mv || !mv.on || !mv.panel || !mv.client) return null;
+  const here = u => String(u).indexOf(ORIGIN + BASE) === 0;
+  return here(mv.panel) && here(mv.client) ? null : { panel: mv.panel, client: mv.client };
+}
+
 function manifest(base) {
   const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   return Object.assign(m, { id: base, start_url: base, scope: base });
@@ -73,11 +82,23 @@ function buildXnkcoach(opts) {
   fs.mkdirSync(out, { recursive: true });
   for (const f of ROOT_FILES) fs.copyFileSync(path.join(ROOT, f), path.join(out, f));
   const app = path.join(out, BASE);
-  write(app, build({ site: 'app', exec: opts.exec, manifest: BASE + 'manifest.webmanifest' }));
-  fs.writeFileSync(path.join(app, 'manifest.webmanifest'), JSON.stringify(manifest(BASE), null, 2) + '\n');
   const klien = path.join(out, CLIENT);
-  write(klien, build({ site: 'client', exec: opts.exec, manifest: CLIENT + 'manifest.webmanifest' }));
-  fs.writeFileSync(path.join(klien, 'manifest.webmanifest'), JSON.stringify(manifest(CLIENT), null, 2) + '\n');
+  const away = ownerAway(opts);
+  if (away) {
+    // Owner 2026-12-16: the owner's panel lives on coach.xnkcoach.id/xnk/ and the portal on app.xnkcoach.id/xnk/klien/
+    // (moved.json). The old folders here carry the login across (#handoff) and remove their own workers and caches.
+    const R = require('./build-redirect');
+    for (const [dir, to] of [[app, away.panel], [klien, away.client]]) {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'index.html'), R.redirectPage({ to, scope: '/xnk/', caches: 'xnk-page-xnk-', title: 'XNK pindah ke ' + to.replace(/^https:\/\//, '').replace(/\/$/, '') }));
+      fs.writeFileSync(path.join(dir, 'sw-app.js'), R.killWorker());
+    }
+  } else {
+    write(app, build({ site: 'app', exec: opts.exec, manifest: BASE + 'manifest.webmanifest' }));
+    fs.writeFileSync(path.join(app, 'manifest.webmanifest'), JSON.stringify(manifest(BASE), null, 2) + '\n');
+    write(klien, build({ site: 'client', exec: opts.exec, manifest: CLIENT + 'manifest.webmanifest' }));
+    fs.writeFileSync(path.join(klien, 'manifest.webmanifest'), JSON.stringify(manifest(CLIENT), null, 2) + '\n');
+  }
   // The landing page at the front (hub repo checked out in opts.hub). Without it the front opens the panel, as before.
   let redirects = '/xnk /xnk/ 301\n/xnk/klien /xnk/klien/ 301\n';
   if (opts.hub) {

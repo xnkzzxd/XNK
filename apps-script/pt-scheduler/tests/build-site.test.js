@@ -104,8 +104,8 @@ test('moved.json is on in the repo since the owner\'s move (2026-12-09) and keep
   assert.equal(on && on.on, true, 'the move happened: the repo switch is on');
   const j = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps-script', 'platform', 'moved.json'), 'utf8'));
   assert.equal(j.on, true);
-  assert.match(j.panel, /^https:\/\/xnkcoach\.id\/xnk\/$/);
-  assert.match(j.client, /^https:\/\/xnkcoach\.id\/xnk\/klien\/$/);
+  assert.match(j.panel, /^https:\/\/coach\.xnkcoach\.id\/xnk\/$/, 'owner 2026-12-16: coach and client apps apart');
+  assert.match(j.client, /^https:\/\/app\.xnkcoach\.id\/xnk\/klien\/$/);
   assert.match(j.landingExec, /^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/xnk-engine\/xnk$/);
   assert.equal(movedConfig({ moved: null }), null, 'the way back: an explicit null turns it off for a build');
 });

@@ -259,7 +259,9 @@ function movedFiles(c) {
   const out = {};
   const tpl = fs.readFileSync(path.join(SITE, 'inactive-sw.js'), 'utf8');
   for (const [sub, kind] of [['', 'panel'], ['klien/', 'klien']]) {
-    const page = R.redirectPage({ to: c.moved.app + sub, prefix: c.storageSlug + ':', scope: '/' + c.slug + '/', caches: 'xnk-page-' + c.storageSlug + '~', brand: c.brand })
+    // Owner 2026-12-16: panels on app.xnkcoach.id moved to coach.xnkcoach.id; the portal stays on app.xnkcoach.id.
+    const to = sub ? c.moved.app + sub : c.moved.app.replace(/^https:\/\/app\.xnkcoach\.id\//, 'https://coach.xnkcoach.id/');
+    const page = R.redirectPage({ to, prefix: c.storageSlug + ':', scope: '/' + c.slug + '/', caches: 'xnk-page-' + c.storageSlug + '~', brand: c.brand })
       .replace('<head>', '<head>\n');
     out[`${c.slug}/${sub}index.html`] = cspStatic(page);
     const sw = tpl.replace('var PREFIX = __PREFIX__;', 'var PREFIX = ' + JSON.stringify('xnk-page-' + c.storageSlug + '~' + kind + '~') + ';');
