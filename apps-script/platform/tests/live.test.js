@@ -99,3 +99,17 @@ test('perpanjang: the client asks → the coach panel is signalled; the coach ap
   assert.ok(ok.stats.live.some(m => m.topic === L.topic(LIVE.salt, T, 'm:' + id)), 'client portal');
   assert.ok(ok.stats.live.every(m => m.payload.s === L.sig(tok)));
 });
+
+test('a coach save of panel-only data (no version bump) still signals the other coach devices; a client one does not', async () => {
+  const eng = await setup(LIVE);
+  const tok = (await post(eng, 'adminLogin', [ADMIN_PIN])).res.data.token;
+  assert.equal(L.isAdminToken(tok), true);
+  const r = await post(eng, 'markSchedulesAsRead', [tok]);
+  assert.equal(r.res.ok, true, JSON.stringify(r.res));
+  if (r.stats.saved) assert.deepEqual(r.stats.live.map(m => m.topic), [L.topic(LIVE.salt, T, 'a')]);
+  const mt = (await post(eng, 'memberLoginByKey', [KEY_A])).res.data.token;
+  assert.equal(L.isAdminToken(mt), false);
+  const fake = { dirty: true, cache: { set: {} } };
+  assert.deepEqual(L.messages(LIVE, T, fake, JSON.stringify({ fn: 'markGuideSeen', args: [mt] })), []);
+  assert.equal(L.messages(LIVE, T, fake, JSON.stringify({ fn: 'x', args: [tok] }))[0].topic, L.topic(LIVE.salt, T, 'a'));
+});

@@ -66,11 +66,23 @@
     return JSON.stringify(r);
   }
 
-  /** Broadcast messages for a saved run: [{topic, event:'c', payload:{s}}]. */
+  /** True when the token's (unverified) payload says coach / owner login. Only picks a fallback signal; the run itself
+   *  already checked the token, and a saved run with a bad token does not happen. */
+  function isAdminToken(t) {
+    try {
+      const b = String(t || '').split('.')[0].replace(/-/g, '+').replace(/_/g, '/');
+      const p = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b + '==='.slice((b.length + 3) % 4)), c => c.charCodeAt(0))));
+      return !!p && p.r === 'admin';
+    } catch (e) { return false; }
+  }
+  /** Broadcast messages for a saved run: [{topic, event:'c', payload:{s}}]. A coach save that bumped no version
+   *  (panel-only data: PR templates, reminder switches, read marks, coach targets …) still tells the other coach devices. */
   function messages(cfg, tenant, diff, body) {
     if (!cfg || !cfg.salt) return [];
-    const s = sig(tokenOf(body));
-    return scopes(diff).map(sc => ({ topic: topic(cfg.salt, tenant, sc), event: 'c', payload: { s } }));
+    const tok = tokenOf(body), s = sig(tok);
+    let sc = scopes(diff);
+    if (!sc.length && diff && diff.dirty && isAdminToken(tok)) sc = ['a'];
+    return sc.map(x => ({ topic: topic(cfg.salt, tenant, x), event: 'c', payload: { s } }));
   }
 
   /** Send through the Realtime REST API with the function's own service key (never sent to a browser). */
@@ -86,5 +98,5 @@
     return msgs.length;
   }
 
-  return { topic, sig, scopes, decorate, messages, send, tokenOf };
+  return { topic, sig, scopes, decorate, messages, send, tokenOf, isAdminToken };
 });
