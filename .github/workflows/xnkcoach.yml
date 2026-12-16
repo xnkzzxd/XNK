@@ -152,11 +152,27 @@ jobs:
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "No Cloudflare secrets; own domains not deployed."; exit 0
           fi
+          CF=https://api.cloudflare.com/client/v4
           for d in dist/xnkcoach-domains/*/; do
             name=$(basename "$d")
-            if (cd "$d" && npx --yes wrangler@4 deploy); then
-              echo "$name deployed." >> "$GITHUB_STEP_SUMMARY"
-            else
-              echo "::warning title=$name::Not deployed. Is the zone $name on this Cloudflare account and may the API token edit it?"
+            if (cd "$d" && npx --yes wrangler@4 deploy 2>&1 | tee "$RUNNER_TEMP/dom.log"; exit "${PIPESTATUS[0]}"); then
+              echo "$name deployed." >> "$GITHUB_STEP_SUMMARY"; continue
             fi
+            # Code 100117: the zone still has the old site's records (GitHub Pages A / AAAA, www CNAME), which Cloudflare
+            # imported when the domain was added. Delete only those A / AAAA / CNAME rows on <domain> and www.<domain>
+            # (owner 2026-12-16), then deploy again so the Worker creates its own records.
+            if grep -q 100117 "$RUNNER_TEMP/dom.log"; then
+              zone=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$CF/zones?name=$name" | jq -r '.result[0].id // empty' || true)
+              if [ -n "$zone" ]; then
+                for host in "$name" "www.$name"; do
+                  for id in $(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$CF/zones/$zone/dns_records?name=$host&per_page=100" \
+                      | jq -r '.result[] | select(.type=="A" or .type=="AAAA" or .type=="CNAME") | .id' || true); do
+                    curl -fsS -X DELETE -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$CF/zones/$zone/dns_records/$id" >/dev/null \
+                      && echo "Deleted old record $id on $host." >> "$GITHUB_STEP_SUMMARY" || true
+                  done
+                done
+                if (cd "$d" && npx --yes wrangler@4 deploy); then echo "$name deployed." >> "$GITHUB_STEP_SUMMARY"; continue; fi
+              fi
+            fi
+            echo "::warning title=$name::Not deployed. Is the zone $name on this Cloudflare account and may the API token edit its DNS?"
           done
