@@ -169,7 +169,6 @@ if (process.env.XNK_PG_URL) {
   test.after(() => sql.end());
 
   test('postgres: push stats per coach (devices from PushSubs, 7-day delivery)', async () => {
-    await applySchema(sql);
     const T = 'pushstat-t1', now = new Date('2026-12-16T03:00:00Z');
     await sql`delete from sheet_rows where tenant_id = ${T}`;
     await sql`delete from usage_state where key = ${'push:' + T}`;
