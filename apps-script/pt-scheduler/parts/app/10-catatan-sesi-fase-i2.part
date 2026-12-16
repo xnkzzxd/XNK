@@ -412,6 +412,7 @@
 
   window.onMemberAuthLost = function (err) {
     window.clearPortalCache();
+    if (window.liveStop) window.liveStop();   // T-3184
     _lsSet(MEMBER_TOKEN_KEY, null);
     window.publicLoggedMember = null;
     renderTopbarActions();
@@ -422,6 +423,7 @@
   window.logoutPublic = function () {
     if (window.pushForget) window.pushForget();   // Fase X: lepas perangkat dari akun ini
     window.clearPortalCache();
+    if (window.liveStop) window.liveStop();   // T-3184
     window.publicLoggedMember = null;
     _lsSet(MEMBER_TOKEN_KEY, null);
     try { localStorage.removeItem('xnk_remembered_phone'); } catch (e) {}

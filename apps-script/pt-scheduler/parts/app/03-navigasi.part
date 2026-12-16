@@ -488,7 +488,7 @@
       return true;
     } catch (e) { return false; }
   }
-  function clearAdminCache() { _lsSet('xnk_admin_me', null); window.adminMe = null; _lsSet('xnk_admin_plan', null); window.adminPlan = null; window.offlineClear(); window.aqForget(); window.clientInsight = {}; _lsSet(ADMIN_CACHE_KEY, null); _lsSet('xnk_settings_cache', null); if (window.clearClientCache) window.clearClientCache(); if (window.clearFinCache) window.clearFinCache(); if (window.clearCareCache) window.clearCareCache(); if (window.clearNutCache) window.clearNutCache(); if (window.wlForget) window.wlForget('admin'); if (window.obForget) window.obForget('admin'); }
+  function clearAdminCache() { _lsSet('xnk_admin_me', null); window.adminMe = null; _lsSet('xnk_admin_plan', null); window.adminPlan = null; window.offlineClear(); window.aqForget(); window.clientInsight = {}; _lsSet(ADMIN_CACHE_KEY, null); _lsSet('xnk_settings_cache', null); if (window.clearClientCache) window.clearClientCache(); if (window.clearFinCache) window.clearFinCache(); if (window.clearCareCache) window.clearCareCache(); if (window.clearNutCache) window.clearNutCache(); if (window.wlForget) window.wlForget('admin'); if (window.obForget) window.obForget('admin'); if (window.liveStop) window.liveStop(); }
 
   // Bagian utama dimuat dulu; riwayat transaksi, PR, perpanjangan, pengaturan
   // dan omzet menyusul setelah layar tampil.
@@ -572,6 +572,7 @@
       if (b && 'dataRequests' in b && !window.wqStale(snap)) window.dataReqs = b.dataRequests;   // T-3187 (tidak disimpan di salinan admin)
       if (b && 'bell' in b && window.nbSetInfo) window.nbSetInfo(b.bell);   // Fase AL Wave 3: angka lonceng
       if (b) window.lockOn = b.lockOn === true;   // Fase AH: saklar utama (tanpa field = Library lama = mati)
+      if (b && window.liveSet) window.liveSet(b.live || null, 'admin');   // T-3184: sinyal langsung (hanya di mesin Supabase)
       ui.dataReady = true;
       window.hideGlobalLoader();
       if (r[0] && r[1]) saveAdminCache();   // dilewati bila basi (r dikosongkan di atas)
@@ -868,8 +869,23 @@
     window.myFeedback = { enabled: b.feedbackEnabled !== false, pending: b.pendingRating || null, pkgEval: !!(b.packageEval && b.packageEval.eligible), stars: 0, scheduleId: '' };
     if (b.profile) window.myHold = b.hold || null;   // Fase AD1
     if (b.profile) window.myDataReq = b.dataReq || null;   // T-3187
+    if (b.profile && window.liveSet) window.liveSet(b.live || null, 'portal');   // T-3184: sinyal langsung (hanya di mesin Supabase)
     if (b.coachStatus && b.coachStatus.status) { window.myCoachStatus = b.coachStatus; if (portalMoreRaw) portalMoreRaw.coachStatus = b.coachStatus; renderCoachStatusChip(); }
   }
+  // T-3184: ada perubahan dari perangkat lain (sinyal langsung, part 40): segarkan seperti saat kembali ke aplikasi, plus profil
+  // (paket, sisa sesi), coach dan harga; getPortalMore hanya bila versinya berubah.
+  window.portalLiveRefresh = function () {
+    if (!window.isPublicView || !window.publicLoggedMember || !_lsGet(MEMBER_TOKEN_KEY)) return Promise.resolve();
+    return window.refreshPortalSchedules().then(function (b) {
+      if (!b || b.authLost) return;
+      if (Array.isArray(b.coaches)) window.coaches = b.coaches;
+      if (Array.isArray(b.priceList)) window.priceListData = b.priceList;
+      if (b.businessHours) Object.assign(DAY_HOURS, b.businessHours);
+      if (b.profile) window.setPublicMember(b.profile);
+      window.updateUI(); savePortalCache();
+      if (!moreUpToDate(b)) return window.refreshPortalMore(true);
+    });
+  };
   window.refreshPortalSchedules = function () {
     const snap = window.wqSnap();
     return publicCall('getPortalBootstrap', _lsGet(MEMBER_TOKEN_KEY)).then(function (b) { b = b || {}; applyPortalBootstrap(b, snap); savePortalCache(); return b; });

@@ -8915,7 +8915,7 @@ div.nb-row { cursor: default; }
       return true;
     } catch (e) { return false; }
   }
-  function clearAdminCache() { _lsSet('xnk_admin_me', null); window.adminMe = null; _lsSet('xnk_admin_plan', null); window.adminPlan = null; window.offlineClear(); window.aqForget(); window.clientInsight = {}; _lsSet(ADMIN_CACHE_KEY, null); _lsSet('xnk_settings_cache', null); if (window.clearClientCache) window.clearClientCache(); if (window.clearFinCache) window.clearFinCache(); if (window.clearCareCache) window.clearCareCache(); if (window.clearNutCache) window.clearNutCache(); if (window.wlForget) window.wlForget('admin'); if (window.obForget) window.obForget('admin'); }
+  function clearAdminCache() { _lsSet('xnk_admin_me', null); window.adminMe = null; _lsSet('xnk_admin_plan', null); window.adminPlan = null; window.offlineClear(); window.aqForget(); window.clientInsight = {}; _lsSet(ADMIN_CACHE_KEY, null); _lsSet('xnk_settings_cache', null); if (window.clearClientCache) window.clearClientCache(); if (window.clearFinCache) window.clearFinCache(); if (window.clearCareCache) window.clearCareCache(); if (window.clearNutCache) window.clearNutCache(); if (window.wlForget) window.wlForget('admin'); if (window.obForget) window.obForget('admin'); if (window.liveStop) window.liveStop(); }
 
   // Bagian utama dimuat dulu; riwayat transaksi, PR, perpanjangan, pengaturan
   // dan omzet menyusul setelah layar tampil.
@@ -8999,6 +8999,7 @@ div.nb-row { cursor: default; }
       if (b && 'dataRequests' in b && !window.wqStale(snap)) window.dataReqs = b.dataRequests;   // T-3187 (tidak disimpan di salinan admin)
       if (b && 'bell' in b && window.nbSetInfo) window.nbSetInfo(b.bell);   // Fase AL Wave 3: angka lonceng
       if (b) window.lockOn = b.lockOn === true;   // Fase AH: saklar utama (tanpa field = Library lama = mati)
+      if (b && window.liveSet) window.liveSet(b.live || null, 'admin');   // T-3184: sinyal langsung (hanya di mesin Supabase)
       ui.dataReady = true;
       window.hideGlobalLoader();
       if (r[0] && r[1]) saveAdminCache();   // dilewati bila basi (r dikosongkan di atas)
@@ -9295,8 +9296,23 @@ div.nb-row { cursor: default; }
     window.myFeedback = { enabled: b.feedbackEnabled !== false, pending: b.pendingRating || null, pkgEval: !!(b.packageEval && b.packageEval.eligible), stars: 0, scheduleId: '' };
     if (b.profile) window.myHold = b.hold || null;   // Fase AD1
     if (b.profile) window.myDataReq = b.dataReq || null;   // T-3187
+    if (b.profile && window.liveSet) window.liveSet(b.live || null, 'portal');   // T-3184: sinyal langsung (hanya di mesin Supabase)
     if (b.coachStatus && b.coachStatus.status) { window.myCoachStatus = b.coachStatus; if (portalMoreRaw) portalMoreRaw.coachStatus = b.coachStatus; renderCoachStatusChip(); }
   }
+  // T-3184: ada perubahan dari perangkat lain (sinyal langsung, part 40): segarkan seperti saat kembali ke aplikasi, plus profil
+  // (paket, sisa sesi), coach dan harga; getPortalMore hanya bila versinya berubah.
+  window.portalLiveRefresh = function () {
+    if (!window.isPublicView || !window.publicLoggedMember || !_lsGet(MEMBER_TOKEN_KEY)) return Promise.resolve();
+    return window.refreshPortalSchedules().then(function (b) {
+      if (!b || b.authLost) return;
+      if (Array.isArray(b.coaches)) window.coaches = b.coaches;
+      if (Array.isArray(b.priceList)) window.priceListData = b.priceList;
+      if (b.businessHours) Object.assign(DAY_HOURS, b.businessHours);
+      if (b.profile) window.setPublicMember(b.profile);
+      window.updateUI(); savePortalCache();
+      if (!moreUpToDate(b)) return window.refreshPortalMore(true);
+    });
+  };
   window.refreshPortalSchedules = function () {
     const snap = window.wqSnap();
     return publicCall('getPortalBootstrap', _lsGet(MEMBER_TOKEN_KEY)).then(function (b) { b = b || {}; applyPortalBootstrap(b, snap); savePortalCache(); return b; });
@@ -15142,6 +15158,7 @@ div.nb-row { cursor: default; }
 
   window.onMemberAuthLost = function (err) {
     window.clearPortalCache();
+    if (window.liveStop) window.liveStop();   // T-3184
     _lsSet(MEMBER_TOKEN_KEY, null);
     window.publicLoggedMember = null;
     renderTopbarActions();
@@ -15152,6 +15169,7 @@ div.nb-row { cursor: default; }
   window.logoutPublic = function () {
     if (window.pushForget) window.pushForget();   // Fase X: lepas perangkat dari akun ini
     window.clearPortalCache();
+    if (window.liveStop) window.liveStop();   // T-3184
     window.publicLoggedMember = null;
     _lsSet(MEMBER_TOKEN_KEY, null);
     try { localStorage.removeItem('xnk_remembered_phone'); } catch (e) {}
@@ -26256,6 +26274,113 @@ div.nb-row { cursor: default; }
       showToast(window.waitErr(err, 'Gagal: '));
     });
   };
+  // ── Data langsung (T-3184, pemilik 2026-12-16: "real time untuk SEMUA") ─────────────────────────────────────────────────
+  // Hanya di mesin Supabase: getAdminBootstrap / getPortalBootstrap membawa `live` = { url, key, ch } (Apps Script tidak pernah).
+  // Satu WebSocket ke Supabase Realtime (Broadcast, saluran publik dengan nama acak per coach / per klien). Yang datang hanya
+  // sinyal "ada yang berubah" { s } tanpa data (D99); aplikasi lalu memuat ulang lewat mesin dengan login biasa:
+  //   panel coach  → loadAllData (Beranda, Jadwal, Klien, perpanjangan …), Keuangan bila terbuka, halaman klien yang terbuka
+  //   portal klien → portalLiveRefresh (paket, sisa sesi, jadwal, jam kosong, lalu getPortalMore bila versinya berubah)
+  // s = sidik token yang menyimpan: simpanan perangkat ini sendiri tidak memuat ulang. Pemeriksaan versi 60 detik tetap jalan
+  // sebagai cadangan. Saat aplikasi tersembunyi > 60 detik soket ditutup (batas koneksi paket Free), dibuka lagi saat tampil,
+  // dan sekali sambung ulang = satu kali segarkan (sinyal yang terlewat).
+  const lv = { info: null, mode: '', key: '', ws: null, ref: 0, hb: 0, retry: 0, rt: 0, hide: 0, joined: false, had: false,
+    sig: '', t: 0, busy: false, again: false, last: 0, n: 0 };
+  const LV_HB = 25000, LV_HIDE = 60000, LV_GAP = 2000;
+  const lvToken = () => _lsGet(lv.mode === 'admin' ? ADMIN_TOKEN_KEY : MEMBER_TOKEN_KEY) || '';
+  function lvSig(tok) {
+    lv.sig = '';
+    try {
+      if (!tok || !window.crypto || !crypto.subtle || !window.TextEncoder) return;
+      crypto.subtle.digest('SHA-256', new TextEncoder().encode(tok)).then(function (b) {
+        lv.sig = Array.from(new Uint8Array(b)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('').slice(0, 12);
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function lvClose() {
+    clearInterval(lv.hb); clearTimeout(lv.rt); lv.hb = 0; lv.rt = 0; lv.joined = false;
+    const ws = lv.ws; lv.ws = null;
+    if (ws) { ws.onclose = ws.onerror = ws.onmessage = ws.onopen = null; try { ws.close(); } catch (e) {} }
+  }
+  function lvSend(o) { try { if (lv.ws && lv.ws.readyState === 1) lv.ws.send(JSON.stringify(o)); } catch (e) {} }
+  function lvOpen() {
+    if (lv.ws || !lv.info || !window.WebSocket || document.visibilityState !== 'visible' || navigator.onLine === false || !lvToken()) return;
+    let ws;
+    try { ws = new WebSocket(lv.info.url.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(lv.info.key) + '&vsn=1.0.0'); }
+    catch (e) { return lvLater(); }
+    lv.ws = ws;
+    ws.onopen = function () {
+      lv.info.ch.forEach(function (ch) {
+        const r = String(++lv.ref);
+        lvSend({ topic: 'realtime:' + ch, event: 'phx_join', ref: r, join_ref: r,
+          payload: { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, private: false } } });
+      });
+      lv.hb = setInterval(function () { lvSend({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++lv.ref) }); }, LV_HB);
+    };
+    ws.onmessage = function (e) {
+      let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (!m) return;
+      if (m.event === 'phx_reply' && m.payload && m.payload.status === 'ok' && m.topic !== 'phoenix' && !lv.joined) {
+        lv.joined = true; lv.retry = 0;
+        if (lv.had) lvSoon(0);   // sambung ulang: ambil yang terlewat sekali
+        lv.had = true;
+      } else if (m.event === 'broadcast' && m.payload && m.payload.event === 'c') {
+        const p = m.payload.payload || {};
+        if (p.s && lv.sig && p.s === lv.sig) return;   // simpanan perangkat ini sendiri
+        lvSoon(lv.mode === 'portal' ? Math.floor(Math.random() * 1500) : 0);
+      } else if (m.event === 'phx_error' || m.event === 'phx_close') {
+        lvClose(); lvLater();
+      }
+    };
+    ws.onclose = ws.onerror = function () { if (lv.ws === ws) { lvClose(); lvLater(); } };
+  }
+  function lvLater() {
+    if (!lv.info || lv.rt) return;
+    const wait = Math.min(60000, 2000 * Math.pow(2, lv.retry++));
+    lv.rt = setTimeout(function () { lv.rt = 0; lvOpen(); }, wait);
+  }
+  function lvSoon(extra) {
+    clearTimeout(lv.t);
+    lv.t = setTimeout(lvRun, 800 + (extra || 0));
+  }
+  function lvRun() {
+    if (!lv.info || !lvToken() || document.visibilityState !== 'visible') return;
+    if (window.wqBusy()) { window.wqOnIdle('live', lvRun); return; }   // simpanan sendiri masih berjalan: tunggu, lalu muat
+    if (lv.busy) { lv.again = true; return; }
+    const gap = LV_GAP - (Date.now() - lv.last);
+    if (gap > 0) { lv.t = setTimeout(lvRun, gap); return; }
+    lv.busy = true; lv.last = Date.now(); lv.n++;
+    let job;
+    if (lv.mode === 'admin') {
+      if (window.isPublicView || ui.mode !== 'admin') job = Promise.resolve();
+      else job = Promise.all([
+        window.loadAllData(),
+        window.currentView === 'finance' && window.finRefresh ? window.finRefresh() : null,
+      ]).then(function () { if (window.panelVerCheck) window.panelVerCheck(true); });
+    } else job = window.portalLiveRefresh ? window.portalLiveRefresh() : Promise.resolve();
+    Promise.resolve(job).catch(function () {}).then(function () {
+      lv.busy = false;
+      if (lv.again) { lv.again = false; lvSoon(0); }
+    });
+  }
+  /** Dari bootstrap: info = { url, key, ch: [nama saluran] } atau null (Apps Script / mesin tanpa Realtime). */
+  window.liveSet = function (info, mode) {
+    const ok = info && typeof info.url === 'string' && /^https:\/\//.test(info.url) && info.key && Array.isArray(info.ch) && info.ch.length;
+    const key = ok ? mode + '|' + info.url + '|' + info.ch.join(',') : '';
+    if (key === lv.key) return;
+    lvClose(); lv.retry = 0; lv.had = false;
+    lv.key = key; lv.info = ok ? { url: info.url.replace(/\/+$/, ''), key: String(info.key), ch: info.ch.map(String) } : null; lv.mode = ok ? mode : '';
+    if (!ok) return;
+    lvSig(lvToken());
+    lvOpen();
+  };
+  window.liveStop = function () { lv.key = ''; lv.info = null; lvClose(); };
+  window.liveState = function () { return { on: !!lv.info, mode: lv.mode, open: !!(lv.ws && lv.ws.readyState === 1), joined: lv.joined, runs: lv.n }; };
+  document.addEventListener('visibilitychange', function () {
+    clearTimeout(lv.hide);
+    if (document.visibilityState === 'hidden') { lv.hide = setTimeout(lvClose, LV_HIDE); return; }
+    if (!lv.ws) lvOpen();
+  });
+  window.addEventListener('online', function () { if (!lv.ws) { lv.retry = 0; clearTimeout(lv.rt); lv.rt = 0; lvOpen(); } });
 })();
 </script>
 

@@ -4,6 +4,11 @@
 
 - Follow-ups from the approved Privasi text (D73): self sign-up needs the tick "18 tahun ke atas, atau sudah mendapat izin orang tua/wali" (server-checked, stored in MemberData column 53 `Persetujuan Usia`); Google Analytics removed from the panel and portal (public pages only, Zan 2026-12-11). Engine bundle rebuilt; redeploy xnk-engine with the merge SHA.
 
+## 2026-12-16 · Live updates for everything (T-3184, built; owner widened D96–D97)
+- Owner 2026-12-16: "real time update … not just perpanjang, but for EVERYTHING". D96–D97 limited Realtime to Jadwal and the live workout; now every save on the engine sends a signal.
+- How: after a saved request the engine reads the cache versions the server code already bumps (`adm:ver`, `mv:<id>`, `mv:*`, `openslots:ver`, `shared:ver`) and sends a Supabase Realtime Broadcast to the coach panel, that client, or every client (`adapters/live.js`). Only a signal travels (D99); the app reloads through the engine with its normal login. Topics are HMAC names per coach / client, given only in `getAdminBootstrap` / `getPortalBootstrap.live`; the saving device ignores its own signal (token hash).
+- Browser: `parts/app/40-langsung.part` (one WebSocket, closed after 60 s hidden, reconnect catches up once). Panel → `loadAllData` (+ Keuangan, open client page); portal → `portalLiveRefresh` (package, sessions left, schedule, free hours, then `getPortalMore` when its version changed). The 60-second check stays as a fallback. Apps Script and hub coaches get no `live` field, so nothing changes there. `XNK_REALTIME=off` (function env) turns it off.
+
 ## 2026-12-14 · xnkcoach.id SEO, GEO and share images
 
 - `apps-script/platform/tools/seo-xnkcoach.js` (run by build-xnkcoach.js, xnkcoach.id only; the hub build is unchanged): new share images (1200 × 630, black/white, Anton + Inter, one 50° cut) from `xnk-library/tools/build-og.js`. Front page and /daftar/ are committed in `platform/site/og/` (`build-og.js --static`); each coach page and city page gets its own image, drawn in xnkcoach.yml from `og-jobs.json` (Playwright; the front image stays as fallback).

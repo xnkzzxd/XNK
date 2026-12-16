@@ -56,5 +56,3 @@
       showToast(window.waitErr(err, 'Gagal: '));
     });
   };
-})();
-</script>
