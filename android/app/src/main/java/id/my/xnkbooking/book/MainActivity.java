@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         String url = startUrl(getIntent());
         TwaProviderPicker.Action pick = TwaProviderPicker.pickProvider(getPackageManager());
-        if (pick.launchMode != TwaProviderPicker.LaunchMode.TRUSTED_WEB_ACTIVITY) {
+        if (!BuildConfig.USE_TWA || pick.launchMode != TwaProviderPicker.LaunchMode.TRUSTED_WEB_ACTIVITY) {
             openWebView(url);
             return;
         }
