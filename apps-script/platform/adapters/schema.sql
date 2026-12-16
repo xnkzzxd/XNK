@@ -106,6 +106,7 @@ create table if not exists tenants (
   created_at timestamptz not null default now()
 );
 create unique index if not exists tenants_email on tenants (email);
+alter table tenants add column if not exists hidden boolean not null default false;   -- XNK HQ: off the coach search list (still works)
 
 alter table tenant_state enable row level security;
 alter table sheet_meta   enable row level security;

@@ -1,0 +1,80 @@
+# New XNK HQ (2026-12-16)
+
+The owner's new `/adminxnk` on xnkcoach.id, rebuilt clean on the `hq_*` tables. Plan: 4 waves, one PR each
+(1 server, 2 page, 3 coach side, 4 switch). Waves 1 (server) and 2 (page) are built.
+
+## Where things are
+
+| What | Where |
+| --- | --- |
+| Tables | `apps-script/platform/adapters/hq.sql` (bottom part): `hq_perks`, `hq_codes`, `hq_code_uses`, `hq_referrals`, `hq_banners`, `hq_log`; new columns `hq_coaches.inactive / hidden`, `hq_plans.custom`, `hq_payments.method / code / disc_src`; `tenants.hidden` in `schema.sql` |
+| Server | `apps-script/platform/adapters/hq2.js` (`createHq2`, pure `rules(P)`) |
+| Route | same as the old HQ: `POST …/xnk-engine/hq`, `{fn, args}` → `{ok, data}`. `hq*` names go to hq2.js, `pusat*` to hq.js (`worker/index.ts`, `hqGet`). Same PIN (`pusatLogin`) and token |
+| Bundle | `out/worker-hq.js` now carries hq.js + hq2.js (`tools/build-worker.js`) |
+| Tests | `apps-script/platform/tests/hq2.test.js` (own Postgres schema `hq2t`), `pt-scheduler/tests/readonly.test.js` (panel-only read-only) |
+
+## Rules (owner decisions)
+
+- **Custom plan**: one-off per coach (`hq_plans.custom` = name, clients, coaches, price, features). `hq_subs.tier = 'lain'`.
+  The coach gets base `pro` (1 coach) or `studio` (2+) with that feature list and limits.
+- **Free access**: plan + length (or a date, or forever) + what happens after, chosen each time: back to Free, bill the
+  same plan, or bill another plan. The after-state is written to `hq_subs` at once (due = day after the free period), so
+  due-day emails and the old daily check already know it. The coach gets `trialUntil` + `after`, so it drops by itself
+  even if HQ is late; the 06:00 tick ends the perk and sends the real plan.
+- **Discount and promo code stack** (Zan, 16 Dec): coach discount first, then the code on what is left, never below
+  Rp 0. A bill records what it used (`hq_payments.disc_src` = `perk:<id>,code:<id>`); a discount for N bills ends after N.
+  Codes: % / Rp per bill (N bills or every bill) or free months (moves the due day); use limit, plan list, end date,
+  once per coach. A used code is switched off, never deleted.
+- **Nonaktif** = coach panel read-only, clients keep working: `hubReadonly(secret, true, note, false, true)` sets
+  `XNK_READONLY_SCOPE=panel`; `_readonlyGate_` then refuses only admin functions (`_apiAdmin_` in Api.gs).
+- **Tell the coach**: a switch on each save (`notify` argument). Email now; push through `o.notifyPush` (wave 3).
+- **Referral** (D77): `refRecord(invited, inviter)` (sign-up `?ajak=`, wave 3). When the invited coach pays the first
+  bill, the inviter gets 1 free month (due + 1 month) on the daily tick; waits while the inviter has no paid period.
+- **Change log**: every change in `hq_log` (when, coach, what, owner / sistem, told yes / no).
+
+## One source for what the coach gets
+
+hq2.js never talks to coaches itself. After a change it calls `legacy.syncCoach(slug)`, which runs the old HQ's
+`subSync` + `planSync`. Those now read the same perks and custom plan through `rules(P)` (passed to `createHq` as
+`o.rules`), so the old daily check and the new HQ always send the same thing.
+
+## Daily tick
+
+`hq2.tick()` runs from the engine's 5-minute tick after the old HQ tick, once a day from 06:00 WIB, **only when
+`hq_settings.HQ2_LIVE = "1"`** (set in wave 4). It ends free access and used-up discounts, clears finished trials, turns
+off old codes and banners, gives referral months, sends the plans and writes the log.
+
+## Functions (all `fn(token, …)`)
+
+Read: `hqHome`, `hqCoaches`, `hqCoach(slug)`, `hqMoney`, `hqSystem` (capacity, banner, pay info), `hqLog(slug, n)`,
+`hqCodes`, `hqQuote(slug, tier, cycle, code)`.
+Coach: `hqCoachAdd({name, slug, email, start})` (same account as a sign-up, PIN emailed), `hqCoachEdit(slug, {name,
+email})`, `hqHidden(slug, on)`, `hqActive(slug, on, notify)`, `hqExtend(slug, notify)`, `hqResetPin(slug)`,
+`hqClose(slug, confirm)`.
+Plan: `hqPlanSave(slug, {tier, cycle, price, due, custom}, notify)`, `hqFreeSave(slug, {tier, months|until, after,
+afterTier, reason, custom}, notify)`, `hqFreeStop`, `hqDiscSave(slug, {kind, value, bills}, notify)`, `hqDiscStop`,
+`hqTrialSave(slug, {add|until|end}, notify)`.
+Money: `hqPaySave(slug, {at?, amount, date, method, note, code, kind}, notify)`, `hqPayDelete(slug, at)`,
+`hqProof(slug)`, `hqProofDecide(slug, id, ok, note, notify)` (bookkeeping stays in hq.js).
+Codes, banner: `hqCodeSave`, `hqCodeDelete`, `hqCodeApply(slug, code, notify)`, `hqBannerSave({text, target, until})`,
+`hqBannerStop(id)`.
+For wave 3 (engine-internal, not on the route): `quote`, `useCode(slug, code)`, `bannerFor(slug)`, `refRecord`.
+
+## Nothing deployed
+
+Wave 1 changes no live behaviour until the engine is deployed (wave 4): the SQL is additive, the old page keeps its
+`pusat*` calls, the new tick is off until `HQ2_LIVE`.
+
+## Wave 2: the page
+
+| What | Where |
+| --- | --- |
+| Source | `apps-script/platform/hq/` (`index.html`, `hq.css`, `hq.js`): four tabs Beranda · Coach · Uang · Sistem, coach detail, bottom sheets (dialogs on PC) for every write |
+| Build | `apps-script/platform/tools/build-hq.js` → `adminxnk/index.html`, `hq.css`, `hq.js`; plans and prices written in from `Pusat.gs`; strict CSP (`connect-src` = engine only, no inline script) |
+| Site | `build-xnkcoach.js --hq` adds `/adminxnk/`; the xnkcoach workflow passes `--hq` only when repo variable `HQ2_PAGE` = `1` (set in wave 4). Robots disallow `/adminxnk/` |
+| Local | `XNK_PG_URL=… node apps-script/platform/tools/hq-dev.js 8790` (real hq.js + hq2.js on schema `hqdev`, fake coach engines, 7 sample coaches, PIN 123456; `HQ_DEV_SLOW=ms` delays answers) |
+| Check | `tools/hq-check.js` (Playwright, phone 390 + PC 1440, light + dark, no sideways scroll, no errors; shots in `dist/hq-shots`, `DPR=2` for the owner); `tests/hq-page.test.js` |
+
+Saves are optimistic: the sheet closes and the screen changes at once; a refusal puts the old state back, reopens the
+sheet and shows the reason. Token in `sessionStorage` (`xnkhq:token`). Rekening & QRIS still saves through
+`pusatPayInfoSave`. The old page at xnk.web.id/adminxnk stays until wave 4.

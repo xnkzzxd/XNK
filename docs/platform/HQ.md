@@ -1,5 +1,7 @@
 # XNK HQ on database tables (T-3177)
 
+The new HQ (perks, codes, custom plans, log; 2026-12-16) is in [HQ2.md](HQ2.md).
+
 Owner's choice 2026-12-12: XNK HQ is **rewritten on real tables** in the engine's Postgres, not run as the old
 `Pusat.gs` on the engine (PR 297, closed as superseded). This page is the plan for step 1 (same HQ, new home) and
 what follows in step 2 (the new HQ pages of Open.md §6).

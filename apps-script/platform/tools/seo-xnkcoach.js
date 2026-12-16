@@ -18,7 +18,7 @@ const ld = o => '<script type="application/ld+json">' + JSON.stringify(o).replac
 // Answer engines and AI crawlers, named so their own group keeps the same rules (a named group replaces "*").
 const AI_BOTS = ['OAI-SearchBot', 'ChatGPT-User', 'GPTBot', 'PerplexityBot', 'Perplexity-User', 'ClaudeBot', 'Claude-SearchBot',
   'Claude-User', 'Google-Extended', 'Applebot-Extended', 'Bingbot', 'meta-externalagent'];
-const PRIVATE = ['/xnk/', '/demo/'];
+const PRIVATE = ['/xnk/', '/demo/', '/adminxnk/'];
 
 function ogMeta(O, img, alt) {
   return [`<meta property="og:image" content="${O}${img}">`, '<meta property="og:image:type" content="image/jpeg">',

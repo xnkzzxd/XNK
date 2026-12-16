@@ -125,3 +125,27 @@ test('coach keluar (T-2252): hubReadonly(…, left) menandai keluar hanya bersam
   assert.equal(prod.call('_hubLeft_'), false);
   assert.notEqual(prod.call('runWarmTick').skipped, 'keluar');
 });
+
+test('nonaktif dari XNK HQ baru: hubReadonly(…, panel) = hanya panel coach baca saja, klien tetap jalan', () => {
+  const env = seededEnv();
+  env.props.HUB_SECRET = SECRET;
+  const r = env.call('hubReadonly', SECRET, true, 'Akun dinonaktifkan oleh XNK.', false, true);
+  assert.deepEqual([r.on, r.panel, r.left, r.changed], [true, true, false, true]);
+  assert.equal(env.props.XNK_READONLY_SCOPE, 'panel');
+  const tok = env.adminToken(), mtok = env.memberToken(KEY_A);
+  assert.equal(post(env, 'addTask', [tok, {}]).code, 'readonly', 'coach panel writes are refused');
+  assert.notEqual(post(env, 'logMyFood', [mtok, {}]).code, 'readonly', 'clients keep working');
+  assert.notEqual(post(env, 'registerNewClient', [{}]).code, 'readonly');
+  assert.equal(post(env, 'getPortalBootstrap', [mtok]).data.readonly, false, 'no read-only band for clients');
+  assert.deepEqual(post(env, 'getAdminBootstrap', [tok]).data.readonly, { on: true, note: 'Akun dinonaktifkan oleh XNK.' });
+  // Every admin function is in _apiAdmin_ (Api.gs), and only those.
+  assert.deepEqual(Object.keys(env.call('_apiAdmin_')).sort(), [...L.ADMIN].sort());
+  // Panel flag needs read-only and never goes with "left"; switching back clears it.
+  assert.equal(env.call('hubReadonly', SECRET, true, 'Akun dinonaktifkan oleh XNK.', true, true).panel, false);
+  assert.equal(env.props.XNK_READONLY_SCOPE, undefined);
+  env.call('hubReadonly', SECRET, true, 'x', false, true);
+  const off = env.call('hubReadonly', SECRET, false);
+  assert.deepEqual([off.on, off.panel], [false, false]);
+  assert.equal(env.props.XNK_READONLY_SCOPE, undefined);
+  assert.notEqual(post(env, 'addTask', [tok, {}]).code, 'readonly');
+});
