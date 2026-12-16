@@ -71,7 +71,8 @@ const classify = status => (status >= 200 && status < 300 ? 'ok' : status === 40
  * Only endpoints of real push services are allowed (the server checked them when saving; checked again here).
  */
 const HOST_OK = [/(^|\.)fcm\.googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)push\.apple\.com$/, /(^|\.)notify\.windows\.com$/];
-async function send(m, vapid, fetchImpl) {
+async function send(m, vapid, fetchImpl, fcm) {
+  if (/^fcm:/.test(String(m.endpoint || ''))) return sendFcm(m, fcm, fetchImpl);
   let u;
   try { u = new URL(m.endpoint); } catch (e) { return 'gone'; }
   if (u.protocol !== 'https:' || !HOST_OK.some(r => r.test(u.hostname))) return 'gone';
@@ -87,6 +88,70 @@ async function send(m, vapid, fetchImpl) {
   } catch (e) { return 'fail'; }
 }
 
+// ---- Fase AL Wave 4b: FCM HTTP v1 for the Android app on phones without a TWA browser -------------------------
+// The server stores such a device as endpoint "fcm:<token>" (_pushCleanSub_). fcm = { projectId, clientEmail, privateKey }
+// from a Firebase service account (Supabase secret, never in the repo). OAuth token: RS256 JWT → oauth2, kept ~50 min.
+const FCM_TOKEN_URL = 'https://oauth2.googleapis.com/token';
+const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+const fcmCache = new Map();
+
+function pemBytes(pem) {
+  const b = String(pem || '').replace(/-----[^-]+-----/g, '').replace(/\\n/g, '').replace(/\s+/g, '');
+  return Uint8Array.from(atob(b), c => c.charCodeAt(0));
+}
+
+async function fcmJwt(fcm, nowSec) {
+  const head = b64u(enc.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
+  const body = b64u(enc.encode(JSON.stringify({ iss: fcm.clientEmail, scope: FCM_SCOPE, aud: FCM_TOKEN_URL, iat: nowSec, exp: nowSec + 3600 })));
+  const key = await subtle().importKey('pkcs8', pemBytes(fcm.privateKey), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await subtle().sign('RSASSA-PKCS1-v1_5', key, enc.encode(head + '.' + body)));
+  return head + '.' + body + '.' + b64u(sig);
+}
+
+async function fcmAccess(fcm, fetchImpl, now) {
+  const t = (now || Date.now)();
+  const hit = fcmCache.get(fcm.clientEmail);
+  if (hit && hit.until > t) return hit.token;
+  const jwt = await fcmJwt(fcm, Math.floor(t / 1000));
+  const r = await (fetchImpl || fetch)(FCM_TOKEN_URL, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=' + encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer') + '&assertion=' + jwt });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error('FCM: token gagal (' + r.status + ').');
+  fcmCache.set(fcm.clientEmail, { token: j.access_token, until: t + 50 * 60 * 1000 });
+  return j.access_token;
+}
+
+/** The plain message parts from our payload (or Safari's declarative form). Text only, like the web push. */
+function fcmMessage(token, payload) {
+  const p = payload && payload.notification ? { title: payload.notification.title, body: payload.notification.body,
+    tag: payload.notification.tag, url: '' } : (payload || {});
+  const data = { url: String(p.url || '/'), kind: String(p.kind || '') };
+  const note = { channel_id: 'xnk', icon: 'ic_notif' };
+  if (p.tag) note.tag = String(p.tag).slice(0, 64);
+  return { message: { token, notification: { title: String(p.title || ''), body: String(p.body || '') }, data,
+    android: { priority: 'high', ttl: TTL_SECONDS + 's', notification: note } } };
+}
+
+/** 'ok' | 'gone' (token no longer valid) | 'fail'. */
+async function sendFcm(m, fcm, fetchImpl, now) {
+  const token = String(m.endpoint).slice(4);
+  if (!/^[A-Za-z0-9_:-]{100,300}$/.test(token)) return 'gone';
+  if (!fcm || !fcm.projectId || !fcm.clientEmail || !fcm.privateKey) return 'fail';
+  try {
+    const access = await fcmAccess(fcm, fetchImpl, now);
+    const r = await (fetchImpl || fetch)('https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(fcm.projectId) + '/messages:send', {
+      method: 'POST', headers: { authorization: 'Bearer ' + access, 'content-type': 'application/json' },
+      body: JSON.stringify(fcmMessage(token, m.payload)) });
+    let err = '';
+    if (!r.ok) { try { err = JSON.stringify(await r.json()); } catch (e) { /* no body */ } }
+    if (r.ok) return 'ok';
+    if (r.status === 404 || /UNREGISTERED|registration-token-not-registered/.test(err)) return 'gone';
+    if (r.status === 400 && /INVALID_ARGUMENT/.test(err) && /token/i.test(err)) return 'gone';
+    if (r.status === 401) fcmCache.delete(fcm.clientEmail);
+    return 'fail';
+  } catch (e) { return 'fail'; }
+}
+
 async function pool(items, n, worker) {
   const out = new Array(items.length);
   let next = 0;
@@ -96,4 +161,4 @@ async function pool(items, n, worker) {
   return out;
 }
 
-module.exports = { vapidHeader, encrypt, send, classify, pool, b64u, unb64u, TTL_SECONDS };
+module.exports = { vapidHeader, encrypt, send, sendFcm, fcmMessage, fcmJwt, classify, pool, b64u, unb64u, TTL_SECONDS };

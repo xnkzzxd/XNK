@@ -346,3 +346,18 @@ test('Phase V (D13): NOTIF_PUSH_ALERTS sends the owner alert as a coach push too
     assert.equal(rows[0][6], 'Nama: Sari & Co', 'no phone number, no link');
   }
 });
+
+test('Wave 4b: an Android app without a TWA browser subscribes with an FCM token', () => {
+  const { env, ani } = setup();
+  const tok = 'dQw4w9WgXcQ:APA91b' + 'x'.repeat(140);
+  const st = env.call('saveMyPush', ani, { fcm: tok }, 'Aplikasi Android');
+  assert.equal(st.current.subscribed, true);
+  const row = env.sheet('PushSubs').rows[1];
+  assert.equal(row[3], 'fcm:' + tok);
+  assert.equal(row[4], '');
+  assert.equal(env.call('getMyPushStatus', ani, 'fcm:' + tok).current.subscribed, true);
+  ['short', 'x'.repeat(400), 'bad token with spaces ' + 'x'.repeat(100), '<script>' + 'x'.repeat(100)].forEach(t =>
+    assert.throws(() => env.call('saveMyPush', ani, { fcm: t }), /tidak valid/));
+  env.call('removeMyPush', ani, 'fcm:' + tok);
+  assert.equal(env.call('getMyPushStatus', ani, 'fcm:' + tok).current.subscribed, false);
+});

@@ -37,7 +37,16 @@ and the wa.me reminder lists only by email. The Android shell is a plain WebView
   Panel part 35: the top-bar bell opens "Pemberitahuan" (Kirim pengingat, Booking baru, alerts by day; rows open the
   same screen as the push), `#sheet-nbr` sends one client at a time ("Kirim ke <nama>"); the Dashboard is unchanged (owner, 14 Dec: lists live in
   the bell and push only). The client bell was already built in Phase X (`_notifCalc_`). `NOTIF_BELL=false` turns it off.
-- [ ] **T-3304** Wave 4: Android app = TWA with FCM fallback; desktop install card.
+- [~] **T-3304** Wave 4: Android app = TWA with FCM fallback; desktop install card.
+  - Built (4a): `android/` `MainActivity` (same launcher component, so home-screen icons stay) opens the site as a
+    Trusted Web Activity through `androidbrowserhelper` when the phone has a TWA browser (`TwaProviderPicker`), with
+    notification delegation (`DelegationService`, small icon `ic_notif`, Android 13 permission activity); otherwise
+    `WebActivity` (the old WebView). `apps-script/platform/app/android.json` (packages + release key SHA-256) →
+    `build-app.js` writes `app.xnkcoach.id/.well-known/assetlinks.json`; `apps.yml` fails when a release APK is signed
+    with a key not listed there; `xnkcoach.yml` warns when the file is not served. The page marks a TWA by the first
+    `android-app://` referrer (sessionStorage `xnk_twa` → `html.app-shell`). The "Pasang aplikasi" card also shows on
+    `app.xnkcoach.id/xnk/` and hides in the apps and in an installed PWA.
+  - 4b (built): phones without a TWA browser (WebView shell) get native push through FCM. The app (XnkPush.java, Firebase set up in code: project xnk-coach-push, API key from CI secret `XNK_FCM_API_KEY`) gives the page `window.XNKPush` (ok/perm/token/ask/forget, only on xnkcoach.id pages); part 15 saves `{fcm: token}`, stored as endpoint `fcm:<token>` (`_pushCleanSub_`). The engine sends `fcm:` endpoints through FCM HTTP v1 (adapters/push.js `sendFcm`, OAuth RS256 from Supabase secret `FCM_SERVICE_ACCOUNT` = the service account JSON). Without both secrets it stays off. Tap opens the `url` extra resolved against the page that saved the token.
 - [ ] **T-3305** Wave 5: bill / receipt push with Keuangan Wave 4 (this layer is shared), delivery stats in XNK HQ.
 
 ## Rules for new code

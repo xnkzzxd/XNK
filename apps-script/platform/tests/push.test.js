@@ -136,3 +136,69 @@ test('engine: a request that queues a push says so (the function sends right aft
   assert.equal(req.res.ok, true, JSON.stringify(req.res));
   assert.equal(req.stats.push, true, 'a client asking to renew queues the coach alert');
 });
+
+// Fase AL Wave 4b: Android app devices ("fcm:<token>") go through FCM HTTP v1 with a service account.
+async function fcmAccount() {
+  const k = await subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const der = Buffer.from(await subtle.exportKey('pkcs8', k.privateKey)).toString('base64');
+  const pem = '-----BEGIN PRIVATE KEY-----\n' + der.match(/.{1,64}/g).join('\n') + '\n-----END PRIVATE KEY-----\n';
+  return { fcm: { projectId: 'xnk-test-push', clientEmail: 'sender' + Math.random().toString(36).slice(2) + '@x.iam.gserviceaccount.com', privateKey: pem }, verifyKey: k.publicKey };
+}
+const FCM_TOK = 'dQw4w9WgXcQ:APA91b' + 'y'.repeat(140);
+
+test('FCM: signed OAuth token (cached), one v1 message with text only; unregistered tokens are gone', async () => {
+  const { fcm, verifyKey } = await fcmAccount();
+  const calls = [];
+  let sendStatus = 200, sendBody = {};
+  const fetchImpl = async (url, opt) => {
+    calls.push({ url, opt });
+    if (url === 'https://oauth2.googleapis.com/token') return { ok: true, status: 200, json: async () => ({ access_token: 'at-1', expires_in: 3600 }) };
+    return { ok: sendStatus === 200, status: sendStatus, json: async () => sendBody };
+  };
+  const m = { endpoint: 'fcm:' + FCM_TOK, p256dh: '', auth: '', payload: { title: 'Sesi besok', body: 'Sari 07:00', url: '/?buka=sesi', tag: 'sesi-besok', kind: 'sesi-besok' } };
+  assert.equal(await P.send(m, {}, fetchImpl, fcm), 'ok');
+  const jwt = new URLSearchParams(calls[0].opt.body).get('assertion').split('.');
+  const claims = JSON.parse(Buffer.from(jwt[1], 'base64url').toString());
+  assert.equal(claims.iss, fcm.clientEmail);
+  assert.equal(claims.scope, 'https://www.googleapis.com/auth/firebase.messaging');
+  assert.equal(await subtle.verify('RSASSA-PKCS1-v1_5', verifyKey, Buffer.from(jwt[2], 'base64url'), Buffer.from(jwt[0] + '.' + jwt[1])), true);
+  assert.equal(calls[1].url, 'https://fcm.googleapis.com/v1/projects/xnk-test-push/messages:send');
+  assert.equal(calls[1].opt.headers.authorization, 'Bearer at-1');
+  const msg = JSON.parse(calls[1].opt.body).message;
+  assert.equal(msg.token, FCM_TOK);
+  assert.deepEqual(msg.notification, { title: 'Sesi besok', body: 'Sari 07:00' });
+  assert.equal(msg.data.url, '/?buka=sesi');
+  assert.equal(msg.android.notification.tag, 'sesi-besok');
+  assert.equal(await P.send(m, {}, fetchImpl, fcm), 'ok');
+  assert.equal(calls.filter(c => c.url.includes('oauth2')).length, 1, 'access token reused');
+  sendStatus = 404; sendBody = { error: { status: 'NOT_FOUND', details: [{ errorCode: 'UNREGISTERED' }] } };
+  assert.equal(await P.send(m, {}, fetchImpl, fcm), 'gone');
+  sendStatus = 503; sendBody = {};
+  assert.equal(await P.send(m, {}, fetchImpl, fcm), 'fail');
+  assert.equal(await P.send(m, {}, fetchImpl, undefined), 'fail', 'no service account yet: kept, not sent');
+  assert.equal(await P.send({ endpoint: 'fcm:bad token' }, {}, fetchImpl, fcm), 'gone');
+});
+
+test('engine: a client with the Android app gets the reminder through FCM', async () => {
+  const v = await vapidKeys();
+  const { fcm } = await fcmAccount();
+  const env = seededEnv();
+  const sheets = {};
+  env.ss.sheets.forEach(s => { sheets[s.name] = s.rows; });
+  const store = createMemoryStore();
+  await store.put('c1', { sheets, props: Object.assign({}, env.props, { PUSH_VAPID_PUBLIC: v.publicKey, PUSH_VAPID_PRIVATE: v.privateKey, PUSH_RELAY_SECRET: 'r'.repeat(32) }) });
+  const sent = [];
+  const fetchImpl = async (url, opt) => {
+    sent.push({ url, opt });
+    return url.includes('oauth2') ? { ok: true, status: 200, json: async () => ({ access_token: 'at' }) } : { ok: true, status: 200, json: async () => ({}) };
+  };
+  const eng = createEngine(gsSource(), { store, push: { subject: 'https://xnk.web.id', fetch: fetchImpl, fcm } });
+  const post = (fn, args) => eng.handle('c1', JSON.stringify({ fn, args })).then(r => JSON.parse(r.text));
+  const tok = (await post('adminLogin', [ADMIN_PIN])).data.token;
+  assert.equal((await post('saveAdminPush', [tok, { fcm: FCM_TOK }, 'Aplikasi Android'])).ok, true);
+  await eng.call('c1', '_pushEvent_', [{ target: 'admin', kind: 'perpanjangan', slot: 'R2', title: 'Minta perpanjang paket', body: 'Sari minta perpanjang.' }]);
+  const r = await eng.sendPush('c1');
+  assert.equal(r.sent, 1);
+  const send = sent.find(s => s.url.includes('messages:send'));
+  assert.equal(JSON.parse(send.opt.body).message.notification.title, 'Minta perpanjang paket');
+});
