@@ -108,7 +108,11 @@ test('Safari endpoints get a Declarative Web Push payload with a full link; othe
   const a2 = msgs.find(m => /apple/.test(m.endpoint));
   assert.equal(a2.payload.web_push, 8030);
   assert.equal(a2.payload.notification.navigate, 'https://app.xnkcoach.id/claudia/?buka=sesi&id=S2');
-  assert.equal(msgs.find(m => /fcm/.test(m.endpoint)).payload.title, 'Booking baru');
+  assert.equal(msgs.find(m => /fcm/.test(m.endpoint)).payload.title, 'Booking baru');  // Owner 2026-12-16: the panel has its own address (PANEL_URL); coach taps open it there.
+  env.props.PANEL_URL = 'https://coach.xnkcoach.id/claudia/';
+  env.callRaw('_pushEnqueue_', [{ target: 'admin', kind: 'booking', slot: 'B3', title: 'Booking baru', body: 'Cici', url: '/?buka=sesi&id=S3' }]);
+  msgs = env.call('pushRelayPull', SECRET).messages;
+  assert.equal(msgs.find(m => /apple/.test(m.endpoint)).payload.notification.navigate, 'https://coach.xnkcoach.id/claudia/?buka=sesi&id=S3');
 });
 
 test('Kirim tes reaches only this device; jam tenang choice is saved and shown in the status', () => {

@@ -49,6 +49,7 @@ function createHq(o) {
   // them and rebuilds xnkcoach.id + app.xnkcoach.id (rebuildApp), and on day 30 their files go (purgeFiles).
   const rebuildApp = o.rebuildApp || null;  // async () => void
   const purgeFiles = o.purgeFiles || null;  // async (tenant) => number of files deleted
+  const pushStats = o.pushStats || null;    // Fase AL Wave 5: async () => {tenant: {coach, client, app, sent, failed, gone}}
   // New HQ (adapters/hq2.js, docs/platform/HQ2.md): free access, discounts, promo codes, custom plans and nonaktif change
   // what is sent to the coach. Both servers use the same pure rules (hq2.rules), so they never disagree.
   const RU = o.rules || null;
@@ -1322,13 +1323,15 @@ function createHq(o) {
     const hub = hubUrl(S), hc = await hubCoaches(S), coaches = [];
     for (const slug of Object.keys(S.coaches).sort()) {
       const c = S.coaches[slug], s = sub(S, slug);
-      const site = c.source === 'signup' ? 'https://app.xnkcoach.id' : hub;   // sign-up coaches live on app.xnkcoach.id
-      coaches.push({ slug, exec: c.exec, registeredAt: c.at, panel: site + '/' + slug + '/', klien: site + '/' + slug + '/klien/', source: c.source || '', status: c.status || null,
+      // Sign-up coaches: panel on coach.xnkcoach.id, portal on app.xnkcoach.id (owner 2026-12-16: separate apps).
+      const site = c.source === 'signup' ? 'https://app.xnkcoach.id' : hub, panelSite = c.source === 'signup' ? 'https://coach.xnkcoach.id' : hub;
+      coaches.push({ slug, exec: c.exec, registeredAt: c.at, panel: panelSite + '/' + slug + '/', klien: site + '/' + slug + '/klien/', source: c.source || '', status: c.status || null,
         hist: S.hist[slug] || [], backup: await backupView(S, slug), push: pushView(c), sub: subView(S, slug), plan: planView(S, slug, s), out: await outView(S, slug, hc) });
     }
     return {
       hub, latest: await latestLib(S), canAct: !!setting(S, 'GITHUB_TOKEN'), quotaLimits: quotaLimits(S), fetchToday: fetchToday(S),
       push: { secret: setting(S, 'PUSAT_PUSH_SECRET').length >= 32 },
+      pushStats: pushStats ? await pushStats().catch(() => ({})) : {},   // Fase AL Wave 5: every coach on this engine
       places: hc.reduce((m, x) => { if (x && P.PUSAT_SLUG_RE.test(String(x.slug))) m[x.slug] = hubPlace(x.slug, hc); return m; }, {}),
       coaches, setup: await setupState(S), money: moneyView(S),
       tiers: P.PUSAT_TIERS, setupPrices: P.PUSAT_SETUP, extraCoach: P.PUSAT_EXTRA_COACH, thanksMonths: P.PUSAT_THANKS_MONTHS,

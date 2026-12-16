@@ -99,7 +99,8 @@ async function boot() {
   });
   const hub = await vaultMany(['xnk_owner_email', 'xnk_hub_vapid_public', 'xnk_hub_vapid_private', 'xnk_no_demo']);
   noDemo = !!hub.xnk_no_demo;   // production (T-3132): no demo tenant is ever made on request
-  const push = { subject: Deno.env.get('XNK_PUSH_SUBJECT') ?? 'https://xnk.web.id', hubPublic: hub.xnk_hub_vapid_public ?? '', hubPrivate: hub.xnk_hub_vapid_private ?? '', fcm: fcmAccount() };
+  const push = { subject: Deno.env.get('XNK_PUSH_SUBJECT') ?? 'https://xnk.web.id', hubPublic: hub.xnk_hub_vapid_public ?? '', hubPrivate: hub.xnk_hub_vapid_private ?? '', fcm: fcmAccount(),
+    stats: (t: string, r: W) => W.usage.pushSeen(sql, t, r) };   // Fase AL Wave 5: delivery numbers for XNK HQ
   const resendKey = Deno.env.get('RESEND_API_KEY') ?? '';
   const mailer = resendKey ? W.createResendMail({ key: resendKey, from: Deno.env.get('XNK_MAIL_FROM') ?? undefined }) : undefined;
   ownerMail = hub.xnk_owner_email ?? '';
@@ -139,7 +140,8 @@ async function hqGet() {
   const P = X.pure(X.PUSAT);
   const legacy = X.createHq({ sql, pure: P, mail, ownerEmail: ownerMail, rules: X.rules(P),
     // T-3173 Hapus coach: rebuild the coach lists of xnkcoach.id / app.xnkcoach.id, and delete a coach's files on day 30.
-    rebuildApp: () => appRebuild(''), purgeFiles: (t: string) => filesStore.purgeAll(t) });
+    rebuildApp: () => appRebuild(''), purgeFiles: (t: string) => filesStore.purgeAll(t),
+    pushStats: () => W.usage.pushView(sql) });   // Fase AL Wave 5
   // New HQ, wave 1 (adapters/hq2.js, docs/platform/HQ2.md): hq* functions on the same route, same PIN and token.
   const hq2 = X.createHq2({ sql, pure: P, legacy, mail, rebuildApp: () => appRebuild(''),
     addCoach: async (f: { slug: string; name: string; email: string }) => {

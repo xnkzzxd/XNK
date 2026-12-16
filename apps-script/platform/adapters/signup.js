@@ -29,6 +29,7 @@ const LIMIT = {
 };
 const TRIAL_DAYS = 14;  // D68
 const APP = 'https://app.xnkcoach.id/';
+const COACH = 'https://coach.xnkcoach.id/';   // owner 2026-12-16: the panel has its own site, clients stay on APP
 
 function err(msg, code) { const e = new Error(msg); e.code = code || 'bad'; return e; }
 
@@ -118,6 +119,7 @@ function tenantProps(f, o) {
     XNK_PLAN: JSON.stringify({ tier: 'pro', trialUntil: wibDate(now, TRIAL_DAYS), after: 'free' }),
     BRAND_NAME: f.name,
     SITE_URL: APP + f.slug,
+    PANEL_URL: COACH + f.slug + '/',            // Push.gs: a coach's iPhone push opens the panel there
     NOTIF_EMAIL: f.email,
     XNK_OWNER_EMAIL: f.email,
     NOTIF_EMAIL_REMINDERS: 'on',                // paid plans and the trial; Free sends none (Plan.gs _planMailOk_)
@@ -173,7 +175,7 @@ function createSignup(deps) {
 
   async function pendingOf(id) {
     const p = /^[0-9a-f]{16}$/.test(String(id || '')) ? await d.db.getPending(String(id)) : null;
-    if (p && (!p.data || !p.data.slug)) throw err('Pendaftaran ini sudah selesai. Buka panel Anda di app.xnkcoach.id.', 'done');
+    if (p && (!p.data || !p.data.slug)) throw err('Pendaftaran ini sudah selesai. Buka panel Anda di coach.xnkcoach.id.', 'done');
     if (!p || d.now() - p.at > LIMIT.codeMin * 60e3) throw err('Kode sudah tidak berlaku. Isi formulir lagi.', 'expired');
     return p;
   }
@@ -235,7 +237,7 @@ function createSignup(deps) {
       await call('saveCoach', [login.data.token, { name: f.name, phone: f.wa, location: [f.place, f.city].filter(Boolean).join(', ') }]);
     }
     const plan = JSON.parse(props.XNK_PLAN);
-    return { slug: f.slug, panel: APP + f.slug + '/', klien: APP + f.slug + '/klien/', trialUntil: plan.trialUntil, coach: !!(login && login.ok) };
+    return { slug: f.slug, panel: COACH + f.slug + '/', klien: APP + f.slug + '/klien/', trialUntil: plan.trialUntil, coach: !!(login && login.ok) };
   }
 
   /**

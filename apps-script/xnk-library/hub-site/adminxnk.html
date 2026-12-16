@@ -479,6 +479,10 @@
         <h2>Kuota Google</h2>
         <div id="sysQuota"></div>
       </div>
+      <div class="card">
+        <h2>Notifikasi push</h2>
+        <div id="sysPush"></div>
+      </div>
     </section>
     <footer class="hqfoot" id="hqfoot"></footer>
   </div>
@@ -681,6 +685,21 @@
     if (r.qy) h += quotaBlock(r.qy, lim, 'Kemarin (sehari penuh)');
     if (r.q) h += quotaBlock(r.q, lim, 'Hari ini s.d. ' + (r.st && r.st.at ? clock(r.st.at) : '?'));
     return h;
+  }
+  // Fase AL Wave 5: push per coach on the engine (devices + last 7 days). Bad = 20 % or more not delivered (min. 10).
+  function pushBad(p) { var t = (p.sent || 0) + (p.failed || 0) + (p.gone || 0); return t >= 10 && ((p.failed || 0) + (p.gone || 0)) / t >= 0.2; }
+  function pushLine(p) { return num(p.sent) + ' terkirim · ' + num(p.failed) + ' gagal · ' + num(p.gone) + ' dilepas'; }
+  function pushTable(rows) {
+    var ps = data.pushStats || {}, names = {};
+    rows.forEach(function (r) { names[r.s] = r.name; });
+    var keys = Object.keys(ps).sort(function (a, b) { return String(names[a] || a).localeCompare(String(names[b] || b)); });
+    if (!keys.length) return '<p class="line1">Belum ada angka push.</p>';
+    return '<table class="mtab"><thead><tr><th>Nama</th><th class="r">Coach</th><th class="r">Klien</th><th class="r hide-s">Aplikasi</th><th class="r">Terkirim 7 hr</th><th class="r">Gagal</th><th class="r hide-s">Dilepas</th></tr></thead><tbody>' +
+      keys.map(function (k) {
+        var p = ps[k] || {}, bad = pushBad(p);
+        return '<tr><td>' + esc(names[k] || k) + '</td><td class="r">' + num(p.coach) + '</td><td class="r">' + num(p.client) + '</td><td class="r hide-s">' + num(p.app) + '</td>' +
+          '<td class="r">' + num(p.sent) + '</td><td class="r' + (bad ? ' bad' : '') + '">' + num(p.failed) + '</td><td class="r hide-s' + (bad ? ' bad' : '') + '">' + num(p.gone) + '</td></tr>';
+      }).join('') + '</tbody></table><p class="qnote">Angka perangkat yang menyalakan notifikasi. Dilepas = sudah tidak menerima.</p>';
   }
   function ageTrack(days, failed) {
     if (days == null) return '<div class="mtrack"><i class="hot" style="width:100%"></i></div>';
@@ -1050,7 +1069,8 @@
         (bk.fails ? '<div class="w bad">Gagal ' + esc(bk.fails) + '×: ' + esc(bk.error || '-') + '</div>' : '') + '</div></div>';
       // T-2240: notifikasi push per coach (mati sampai pemilik menyalakannya).
       side += '<div class="subsect"><h3>Notifikasi push</h3><div class="stat"><span class="v">' + (pu.on ? esc(num(pu.subs)) : '–') + '</span><span class="s">' + (pu.on ? (pu.active ? 'perangkat · menyala' : 'menunggu coach menjawab') : 'mati') + (pu.at ? ' · ' + esc(rel(pu.at)) : '') + '</span>' +
-        (pu.error ? '<div class="w bad">' + esc(pu.error) + '</div>' : '') + '</div></div>';
+        (pu.error ? '<div class="w bad">' + esc(pu.error) + '</div>' : '') +
+        (data.pushStats && data.pushStats[s] ? '<div class="w' + (pushBad(data.pushStats[s]) ? ' bad' : '') + '">7 hari: ' + esc(pushLine(data.pushStats[s])) + '</div>' : '') + '</div></div>';
     }
     if (side) cs.push('<section class="card" id="sidecard">' + side + '</section>');
     // T-2258: tempat latihan (publik, hub.json).
@@ -1195,6 +1215,7 @@
     var qh = rows.filter(function (r) { return r.qs.length && !r.out; }).map(function (r) {
       return '<div class="qrow"><b>' + esc(r.name) + '</b>' + quotaBlocks(r, data.quotaLimits || QLIM) + '</div>';
     }).join('');
+    $('sysPush').innerHTML = pushTable(rows);
     $('sysQuota').innerHTML = (qh || '<p class="line1">Belum ada angka kuota (Library coach lama atau belum dicek).</p>') +
       '<p class="qnote">XNK HQ mengecek tiap pagi 06:00 WIB (atau saat Cek), jadi "hari ini" baru berisi pemakaian sejak tengah malam. ' +
       'Buka portal, booking dan push klien tidak memakai kuota ini; yang dihitung: email, Telegram/UrlFetch, dan lama trigger pengingat dan "Siapkan data".</p>';

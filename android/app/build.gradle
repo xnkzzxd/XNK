@@ -2,15 +2,18 @@ plugins {
     id 'com.android.application'
 }
 
-// Three apps from one shell (Phase V T-3142, D34: every app opens app.xnkcoach.id; app IDs stay, so installed apps
-// update in place):
+// Four apps from one shell (Phase V T-3142, D34; app IDs stay, so installed apps update in place). Since 2026-12-16
+// (owner: "so clients don't get confused") coaches use coach.xnkcoach.id and app.xnkcoach.id is for clients only:
 //   default            → app.xnkcoach.id/xnk/klien/ (the owner's client portal; was book.xnkbooking.my.id), id.my.xnkbooking.book
-//   -PxnkHub           → app.xnkcoach.id/ (start page for every coach; was the xnk.web.id hub), id.web.xnk.app
-//   -PxnkPanel         → app.xnkcoach.id/xnk/ (the owner's coach panel; was xnk.my.id), id.my.xnk.panel
+//   -PxnkHub           → app.xnkcoach.id/ (client start page: pick a coach; was the xnk.web.id hub), id.web.xnk.app, "XNK"
+//   -PxnkCoach         → coach.xnkcoach.id/ (coach start page), id.xnkcoach.coach, "XNK Coach", white icon
+//   -PxnkPanel         → coach.xnkcoach.id/xnk/ (the owner's coach panel; was xnk.my.id), id.my.xnk.panel, white icon
+// Coach apps take their launcher icon from src/coach/res, client apps from src/client/res.
 // Release signing comes from env (XNK_KEYSTORE = path to a PKCS12 file, XNK_KEYSTORE_PASSWORD); without it the
 // release APK is unsigned and only the debug APK can be installed.
 def hub = project.hasProperty('xnkHub')
 def panel = project.hasProperty('xnkPanel')
+def coach = project.hasProperty('xnkCoach')
 def ks = System.getenv('XNK_KEYSTORE')
 
 android {
@@ -18,21 +21,22 @@ android {
     compileSdk 34
 
     defaultConfig {
-        applicationId panel ? 'id.my.xnk.panel' : hub ? 'id.web.xnk.app' : 'id.my.xnkbooking.book'
+        applicationId panel ? 'id.my.xnk.panel' : coach ? 'id.xnkcoach.coach' : hub ? 'id.web.xnk.app' : 'id.my.xnkbooking.book'
         minSdk 24
         targetSdk 34
         versionCode((System.getenv('XNK_VERSION_CODE') ?: '3') as int)
         versionName '1.4'
-        resValue 'string', 'app_name', panel ? 'XNK Panel' : 'XNK'
+        resValue 'string', 'app_name', panel ? 'XNK Panel' : coach ? 'XNK Coach' : 'XNK'
         // Wave 4b: Firebase project xnk-coach-push (ids are public; the API key comes from CI secret XNK_FCM_API_KEY).
-        def fcmApp = panel ? '1:528264205813:android:f71a39050b73de65047cbc' : hub ? '1:528264205813:android:d81cc6d43dddfb50047cbc' : '1:528264205813:android:0b52be9551009688047cbc'
+        def fcmApp = coach ? '1:528264205813:android:43bb729940124377047cbc' : panel ? '1:528264205813:android:f71a39050b73de65047cbc' : hub ? '1:528264205813:android:d81cc6d43dddfb50047cbc' : '1:528264205813:android:0b52be9551009688047cbc'
         buildConfigField 'String', 'FCM_APP_ID', '"' + fcmApp + '"'
         buildConfigField 'String', 'FCM_PROJECT', '"xnk-coach-push"'
         buildConfigField 'String', 'FCM_SENDER', '"528264205813"'
         buildConfigField 'String', 'FCM_API_KEY', '"' + ((System.getenv('XNK_FCM_API_KEY') ?: '').replaceAll('[^A-Za-z0-9_-]', '')) + '"'
-        buildConfigField 'String', 'HOME', panel ? '"https://app.xnkcoach.id/xnk/"' : hub ? '"https://app.xnkcoach.id/"' : '"https://app.xnkcoach.id/xnk/klien/"'
+        buildConfigField 'String', 'HOME', panel ? '"https://coach.xnkcoach.id/xnk/"' : coach ? '"https://coach.xnkcoach.id/"' : hub ? '"https://app.xnkcoach.id/"' : '"https://app.xnkcoach.id/xnk/klien/"'
     }
     buildFeatures { buildConfig true }
+    sourceSets { main { res.srcDirs += [(panel || coach) ? 'src/coach/res' : 'src/client/res'] } }
     if (ks) {
         signingConfigs {
             release {
