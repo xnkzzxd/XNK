@@ -181,3 +181,35 @@ test('owner 2026-12-16: the start pages send a link for the other role to the ot
   assert.strictEqual(run(coach['index.html'], '', { 'xnk:xnk_member_token': 't' }), null);
   assert.strictEqual(run(coach['index.html'], '', { 'xnk:xnk_admin_token': 't' }), '/xnk/');
 });
+
+test('own domain: Vinna is also served at the root of coachvin.my.id by its own Worker, without a storage prefix', () => {
+  const d = A.buildDomains({});
+  assert.deepStrictEqual(Object.keys(d), ['coachvin.my.id']);
+  const { slug, files } = d['coachvin.my.id'];
+  assert.strictEqual(slug, 'vinna');
+  for (const [dir, site] of [['', 'app'], ['klien/', 'client']]) {
+    const conf = files[dir + 'config.js'];
+    assert.ok(conf.includes('"exec":"' + A.ENGINE + 'vinna"'), dir + ' calls the engine');
+    assert.ok(conf.includes('"site":"' + site + '"'));
+    assert.ok(!files[dir + 'index.html'].includes("var P = 'vinna:';"), dir + ' keeps the logins already on the domain');
+  }
+  const w = JSON.parse(files['wrangler.jsonc']);
+  assert.strictEqual(w.name, 'xnkcoach-d-vinna');
+  assert.deepStrictEqual(w.routes.map(r => r.pattern), ['coachvin.my.id', 'www.coachvin.my.id']);
+  assert.ok(files['404.html'] && !files['.nojekyll']);
+  // The same coach stays on app.xnkcoach.id/vinna/ (Zan: both addresses work).
+  assert.ok(A.build({}).files['vinna/klien/index.html'].includes("var P = 'vinna:';"));
+});
+
+test('refuses a bad own domain', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-'));
+  const f = path.join(dir, 'c.json');
+  for (const [c, re] of [
+    [{ slug: 'a', build: 'lib', brand: 'A', domain: 'not a domain' }, /domain/],
+    [{ slug: 'a', build: 'lib', brand: 'A', domain: 'x.xnkcoach.id' }, /domain/],
+    [{ slug: 'a', build: 'own', brand: 'A', domain: 'a.my.id' }, /build lib/],
+  ]) {
+    fs.writeFileSync(f, JSON.stringify({ coaches: [c] }));
+    assert.throws(() => A.readCoaches(f), re);
+  }
+});

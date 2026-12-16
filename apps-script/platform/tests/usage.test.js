@@ -64,6 +64,17 @@ test('health email text: numbers and coach names only, says when all is well', (
   assert.doesNotMatch(bad.text + ok.text, /@|\+62|08\d{8}/);
 });
 
+test('push stats (Fase AL Wave 5): runs add up per WIB day, 14 days kept, 7-day totals', () => {
+  let d = U.pushAdd({}, '2026-12-16', { sent: 3, failed: 1, gone: 0 });
+  d = U.pushAdd(d, '2026-12-16', { sent: 2, failed: 0, gone: 1 });
+  assert.deepEqual(d['2026-12-16'], [5, 1, 1]);
+  for (let i = 1; i <= 20; i++) d = U.pushAdd(d, '2026-11-' + String(i).padStart(2, '0'), { sent: 1 });
+  assert.equal(Object.keys(d).length, U.PUSH_KEEP_DAYS);
+  assert.ok(d['2026-12-16'], 'newest day kept');
+  const w = U.pushWeek({ '2026-12-09': [100, 0, 0], '2026-12-10': [4, 2, 1], '2026-12-16': [5, 1, 1], '2026-12-17': [9, 9, 9] }, '2026-12-16');
+  assert.deepEqual(w, { sent: 9, failed: 3, gone: 2 });
+});
+
 if (process.env.XNK_PG_URL) {
   const postgres = require('postgres');
   const { applySchema } = require('./pg-schema.js');
@@ -156,4 +167,17 @@ if (process.env.XNK_PG_URL) {
     await sql`delete from tenant_state where tenant_id = 'hx1'`;
   });
   test.after(() => sql.end());
+
+  test('postgres: push stats per coach (devices from PushSubs, 7-day delivery)', async () => {
+    const T = 'pushstat-t1', now = new Date('2026-12-16T03:00:00Z');
+    await sql`delete from sheet_rows where tenant_id = ${T}`;
+    await sql`delete from usage_state where key = ${'push:' + T}`;
+    const rows = [['Sub ID', 'Peran'], ['a1', 'admin', '', 'https://fcm.googleapis.com/x'], ['m1', 'member', 'M1', 'fcm:tok'], ['m2', 'member', 'M2', 'https://web.push.apple.com/y'], ['', '']];
+    for (let i = 0; i < rows.length; i++) await sql`insert into sheet_rows (tenant_id, sheet, row_no, cells) values (${T}, 'PushSubs', ${i + 1}, ${sql.json(rows[i])})`;
+    await U.pushSeen(sql, T, { sent: 4, failed: 1, gone: 0 }, now);
+    await U.pushSeen(sql, T, { sent: 0, failed: 0, gone: 0 }, now);   // nothing sent: no write
+    await U.pushSeen(sql, T, { sent: 1, failed: 0, gone: 2 }, now);
+    const v = (await U.pushView(sql, now))[T];
+    assert.deepEqual(v, { coach: 1, client: 2, app: 1, sent: 5, failed: 1, gone: 2 });
+  });
 }

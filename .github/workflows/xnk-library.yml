@@ -254,6 +254,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Pindahkan tag hub-stable ke commit ini
+        id: tag
         run: |
           set -e
           git fetch --quiet --force origin 'refs/tags/hub-stable:refs/tags/hub-stable' 2>/dev/null || true
@@ -265,6 +266,25 @@ jobs:
           git tag -f hub-stable "$GITHUB_SHA"
           git push --force origin refs/tags/hub-stable
           echo "hub-stable → $(git rev-parse --short "$GITHUB_SHA")" >> "$GITHUB_STEP_SUMMARY"
+          echo "moved=true" >> "$GITHUB_OUTPUT"
+      # Coaches with their own domain (Vinna: coachvin.my.id, repo xnkzzxd/Vinna) build their GitHub Pages site from
+      # hub-stable in their own repo. Their daily timer left them up to a day behind app.xnkcoach.id, so each new
+      # hub-stable starts their "Setup situs" workflow at once (owner 2026-12-16). Needs secret OWN_SITES_TOKEN: a
+      # fine-grained token with Actions: Read and write on those repos only. Without it this step only leaves a notice.
+      - name: Bangun ulang situs domain sendiri
+        if: steps.tag.outputs.moved == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.OWN_SITES_TOKEN }}
+          OWN_SITES: xnkzzxd/Vinna
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::notice::Secret OWN_SITES_TOKEN belum ada; situs domain sendiri menunggu jadwal hariannya."; exit 0; fi
+          for r in $OWN_SITES; do
+            if gh api -X POST "repos/$r/actions/workflows/situs.yml/dispatches" -f ref=main; then
+              echo "Situs $r dibangun ulang dari hub-stable." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning title=Situs $r::Gagal memulai Setup situs (token kedaluwarsa atau tanpa akses Actions?)."
+            fi
+          done
 
   pusat:
     needs: check

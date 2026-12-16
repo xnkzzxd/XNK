@@ -45,6 +45,7 @@ function createHq(o) {
   // them and rebuilds xnkcoach.id + app.xnkcoach.id (rebuildApp), and on day 30 their files go (purgeFiles).
   const rebuildApp = o.rebuildApp || null;  // async () => void
   const purgeFiles = o.purgeFiles || null;  // async (tenant) => number of files deleted
+  const pushStats = o.pushStats || null;    // Fase AL Wave 5: async () => {tenant: {coach, client, app, sent, failed, gone}}
 
   const iso = t => new Date(t == null ? now() : t).toISOString();
   const today = () => new Date(now() + WIB).toISOString().slice(0, 10);
@@ -1289,6 +1290,7 @@ function createHq(o) {
     return {
       hub, latest: await latestLib(S), canAct: !!setting(S, 'GITHUB_TOKEN'), quotaLimits: quotaLimits(S), fetchToday: fetchToday(S),
       push: { secret: setting(S, 'PUSAT_PUSH_SECRET').length >= 32 },
+      pushStats: pushStats ? await pushStats().catch(() => ({})) : {},   // Fase AL Wave 5: every coach on this engine
       places: hc.reduce((m, x) => { if (x && P.PUSAT_SLUG_RE.test(String(x.slug))) m[x.slug] = hubPlace(x.slug, hc); return m; }, {}),
       coaches, setup: await setupState(S), money: moneyView(S),
       tiers: P.PUSAT_TIERS, setupPrices: P.PUSAT_SETUP, extraCoach: P.PUSAT_EXTRA_COACH, thanksMonths: P.PUSAT_THANKS_MONTHS,

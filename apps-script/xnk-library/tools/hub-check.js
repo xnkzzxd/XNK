@@ -141,7 +141,9 @@ function fakePusat(req) {
   else if (req.fn === 'pusatAction') { if (req.args[1] === 'backup') PUSAT_CALLS.backup = true; return { ok: true, data: { started: req.args[1], slug: req.args[2] } }; }
   const st = (ok, problems) => ({ at: new Date().toISOString(), ok, problems, data: { lib: { commit: 'c'.repeat(40) }, api: 1, triggers: { runReminderTick: 1 }, reminders: { enabled: true, lastTickAt: new Date().toISOString() }, clients: { total: 21, active30d: 13 }, sessions: { done7d: 17, next7d: 9 }, quota: { date: '2026-11-19', mail: 12, fetch: 15200, triggerMin: 20, mailRemaining: 84 }, quotaDays: [{ date: '2026-11-18', mail: 31, fetch: 18400, triggerMin: 0.05 }], readonly: !!PUSAT_SUB.readonly, left: !!PUSAT_OUT } });
   const pq = PUSAT_PAYQ ? { payReqs: PUSAT_PAYQ.list, payInfo: PUSAT_PAYQ.info } : {};
-  return { ok: true, data: Object.assign(pq, { hub: 'https://xnk.web.id', latest: { version: 11, commit: 'c'.repeat(40) }, canAct: true, fetchToday: 34, money: fakeMoney(), tiers: PUSAT_TIERS, setupPrices: require('./hub-harga').pusatShape().setup, quotaLimits: { mail: 100, fetch: 20000, triggerMin: 90 }, setup: { ok: false, auth: false, daily: true, backup: true, editor: 'https://script.google.com/d/SCRIPTPUSAT/edit' },
+  return { ok: true, data: Object.assign(pq, { hub: 'https://xnk.web.id', latest: { version: 11, commit: 'c'.repeat(40) }, canAct: true, fetchToday: 34, money: fakeMoney(), tiers: PUSAT_TIERS, setupPrices: require('./hub-harga').pusatShape().setup, quotaLimits: { mail: 100, fetch: 20000, triggerMin: 90 },
+    pushStats: { claudia: { coach: 1, client: 4, app: 1, sent: 37, failed: 1, gone: 0 }, xnk: { coach: 2, client: 11, app: 2, sent: 20, failed: 6, gone: 3 } },   // Fase AL Wave 5
+    setup: { ok: false, auth: false, daily: true, backup: true, editor: 'https://script.google.com/d/SCRIPTPUSAT/edit' },
     places: { claudia: { name: 'Gold Gym Kemang', city: 'Jakarta Selatan' }, 'claudia-2': null }, coaches: [
     { slug: 'claudia', exec: EXEC_A, hist: HIST_A, registeredAt: new Date().toISOString(), panel: 'https://xnk.web.id/claudia/', klien: 'https://xnk.web.id/claudia/klien/', status: st(true, []),
       backup: { at: '2026-11-15T03:00:00.000Z', okAt: '2026-11-15T03:00:00.000Z', fileUrl: 'https://docs.google.com/spreadsheets/d/BACKUPHUBCHECK/edit', rows: 321, error: '', fails: 0, queued: !!PUSAT_CALLS.backup, running: false }, push: PUSAT_OUT ? { on: false, active: false, subs: 0, at: '', error: '' } : { on: true, active: true, subs: 3, at: new Date().toISOString(), error: '' }, sub: Object.assign({}, PUSAT_SUB), plan: PUSAT_OUT ? null : JSON.parse(JSON.stringify(PUSAT_PLAN)), out: PUSAT_OUT },
@@ -535,6 +537,8 @@ async function makeLogos(browser) {
       check(await page.isVisible('#page-sistem') && await page.isVisible('#setup') && (await txt('#setupWhy')).includes('Izin Google') && (await page.getAttribute('#setupEditor', 'href')) === 'https://script.google.com/d/SCRIPTPUSAT/edit',
         'Sistem: XNK HQ perlu disiapkan + langkah editor');
       check((await page.$$('#sysQuota .g')).length === 6 && (await txt('#sysQuota')).includes('Kemarin') && (await txt('#sysQuota')).includes('18,4 rb / 20 rb') && (await txt('#sysNums')).includes('v11'), 'Sistem: kuota per coach (kemarin + hari ini, angka pendek) + versi Library');
+      check((await page.$$('#sysPush tbody tr')).length === 2 && (await txt('#sysPush')).includes('37') && (await page.$$('#sysPush td.bad')).length >= 1,
+        'Sistem: push per coach (perangkat + 7 hari), merah bila ≥ 20 % tidak sampai');
       const seq = await page.evaluate(() => [...document.querySelectorAll('#page-sistem .grid3 > .card')].map(c => Math.round(c.getBoundingClientRect().height)));
       check(seq.length === 3 && Math.max(...seq) - Math.min(...seq) <= 2, 'Sistem: tiga kartu atas sama tinggi (' + seq.join(',') + ')');
       await noTail('Sistem 1440');

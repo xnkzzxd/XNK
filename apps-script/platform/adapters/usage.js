@@ -256,4 +256,53 @@ async function exportSeen(sql, tenant, now) {
   await setState(sql, 'export:' + String(tenant).slice(0, 40), { at: (now || new Date()).getTime() });
 }
 
-module.exports = { getState, setState, HEALTH_HOUR, HEALTH_DAILY_DAYS, healthDue, healthMail, health, tickStart, tickEnd, exportSeen, backupSeen, LIMITS, LEVELS, WATCH_HOUR, ERROR_GAP_MS, wib, levels, toAlert, usageMail, errorMail, record, recordError, measure, watch };
+// ── Fase AL Wave 5: push delivery per coach (numbers only) ─────────────────────────────────────────────────────
+// engine.sendPush reports each run here (o.push.stats); XNK HQ shows the last 7 days next to the devices per coach.
+// Stored in usage_state 'push:<tenant>' = {days: {'YYYY-MM-DD': [sent, failed, gone]}}, 14 WIB days kept. Two runs of
+// the same coach at the same moment may lose one count; these are health numbers, not a bill.
+const PUSH_KEEP_DAYS = 14;
+
+/** Pure: add one run to the day map and drop days beyond PUSH_KEEP_DAYS. */
+function pushAdd(days, day, r) {
+  const out = Object.assign({}, days && typeof days === 'object' ? days : {});
+  const d = Array.isArray(out[day]) ? out[day] : [0, 0, 0];
+  out[day] = [(d[0] | 0) + (r.sent | 0), (d[1] | 0) + (r.failed | 0), (d[2] | 0) + (r.gone | 0)];
+  Object.keys(out).sort().slice(0, -PUSH_KEEP_DAYS).forEach(k => { delete out[k]; });
+  return out;
+}
+
+/** Pure: totals of the 7 WIB days up to and including `today`. */
+function pushWeek(days, today) {
+  const from = new Date(Date.parse(today + 'T00:00:00Z') - 6 * 86400000).toISOString().slice(0, 10);
+  const t = { sent: 0, failed: 0, gone: 0 };
+  Object.keys(days || {}).forEach((k) => {
+    if (k < from || k > today || !Array.isArray(days[k])) return;
+    t.sent += days[k][0] | 0; t.failed += days[k][1] | 0; t.gone += days[k][2] | 0;
+  });
+  return t;
+}
+
+async function pushSeen(sql, tenant, r, now) {
+  if (!r || !((r.sent | 0) + (r.failed | 0) + (r.gone | 0))) return;
+  const key = 'push:' + String(tenant).slice(0, 40);
+  const st = (await getState(sql, key)) || {};
+  await setState(sql, key, { days: pushAdd(st.days, wib(now || new Date()).day, r) });
+}
+
+/** Per coach: devices (coach, client, Android app) and the last 7 days of delivery. XNK HQ shows it (o.pushStats). */
+async function pushView(sql, now) {
+  const today = wib(now || new Date()).day, out = {};
+  const blank = () => ({ coach: 0, client: 0, app: 0, sent: 0, failed: 0, gone: 0 });
+  const subs = await sql`select tenant_id, count(*) filter (where cells->>1 = 'admin')::int as coach,
+      count(*) filter (where cells->>1 = 'member')::int as client, count(*) filter (where cells->>3 like 'fcm:%')::int as app
+    from sheet_rows where sheet = 'PushSubs' and row_no > 1 and coalesce(cells->>0, '') <> '' group by tenant_id`;
+  subs.forEach((r) => { out[r.tenant_id] = Object.assign(blank(), { coach: r.coach, client: r.client, app: r.app }); });
+  const st = await sql`select key, value from usage_state where key like 'push:%'`;
+  st.forEach((r) => {
+    const t = String(r.key).slice(5);
+    out[t] = Object.assign(out[t] || blank(), pushWeek(r.value && r.value.days, today));
+  });
+  return out;
+}
+
+module.exports = { pushAdd, pushView, pushWeek, pushSeen, PUSH_KEEP_DAYS, getState, setState, HEALTH_HOUR, HEALTH_DAILY_DAYS, healthDue, healthMail, health, tickStart, tickEnd, exportSeen, backupSeen, LIMITS, LEVELS, WATCH_HOUR, ERROR_GAP_MS, wib, levels, toAlert, usageMail, errorMail, record, recordError, measure, watch };

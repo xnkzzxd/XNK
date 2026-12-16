@@ -141,7 +141,7 @@ else {
   // Fields that differ by design: timestamps of this run, backup + setup (Google helper), the fetch counter.
   const strip = (ov) => {
     const x = JSON.parse(JSON.stringify(ov));
-    delete x.setup; delete x.fetchToday; delete x.latest; delete x.payReqs; delete x.payInfo;   // T-3176: new HQ only
+    delete x.setup; delete x.fetchToday; delete x.latest; delete x.payReqs; delete x.payInfo; delete x.pushStats;   // T-3176, Fase AL Wave 5: new HQ only
     x.coaches.forEach((c) => { delete c.backup; delete c.source; if (c.status) delete c.status.at; if (c.sub.pushed) delete c.sub.pushed.at; if (c.plan.pushed) delete c.plan.pushed.at; if (c.plan.brand.pushed) delete c.plan.brand.pushed.at; if (c.push) delete c.push.at; });
     return x;
   };
@@ -161,6 +161,9 @@ else {
     assert.deepEqual(strip(neu.data), strip(was.data));
     // backup status comes from the Google helper
     assert.equal(neu.data.coaches[0].backup.rows, 9);
+    assert.deepEqual(neu.data.pushStats, {}, 'Wave 5: no push stats without the engine hook');
+    const hq2 = createHq({ sql, pure: P, fetch: N.fetch, pushStats: async () => ({ xnk: { coach: 1, client: 3, app: 1, sent: 9, failed: 1, gone: 0 } }) });
+    assert.equal((await hq2.handle(JSON.stringify({ fn: 'pusatOverview', args: [tok] }))).data.pushStats.xnk.sent, 9);
     assert.equal(neu.data.setup.ok, true);
     // no PIN in plain text anywhere
     const s = await sql`select key, value from hq_settings`;
