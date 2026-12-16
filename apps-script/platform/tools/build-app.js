@@ -8,7 +8,8 @@
 // Every coach shares one origin, so each coach page gets the hub's storage prefix (xnk-library/hub-site/storage-prefix.js,
 // inline at the top of <head>) and its own service-worker cache prefix xnk-page-<slug>~panel~ / ~klien~ (Phase AB).
 // The coach list is app/coaches.json; a coach is added there on their move night.
-//   node apps-script/platform/tools/build-app.js [outDir] [--engine https://<ref>.supabase.co/functions/v1/xnk-engine/] [--signups <file>]
+//   node apps-script/platform/tools/build-app.js [outDir] [--engine https://<ref>.supabase.co/functions/v1/xnk-engine/] [--signups <file>] [--domains <dir>]
+// A coach with "domain" in coaches.json (own domain) also gets <dir>/<domain>/: a second Worker, see buildDomains.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -19,6 +20,7 @@ const STATIC = require(path.join(ROOT, 'apps-script', 'pt-scheduler', 'tools', '
 const SHIM = path.join(ROOT, 'apps-script', 'xnk-library', 'hub-site', 'storage-prefix.js');
 const ENGINE = 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/';
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/;
+const DOMAIN_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
 // Folders of the Worker itself and words kept for later pages: never a coach address.
 const RESERVED = ['app', 'api', 'admin', 'adminxnk', 'klien', 'daftar', 'masuk', 'cari', 'kota', 'demo', 'fonts', 'assets', 'static', 'sw', 'www'];
 const ROOT_FILES = ['favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png'];
@@ -54,8 +56,46 @@ function readCoaches(file, signupsFile) {
     if (!brand || brand.length > 60) throw new Error('coaches.json: "' + slug + '": brand wajib, maksimal 60 huruf.');
     const pl = c.place || {};
     const place = { name: String(pl.name || '').trim().slice(0, 60), city: String(pl.city || '').trim().slice(0, 40) };
-    return { slug, build: c.build, brand, place };
+    // Own domain (owner 2026-12-16, Vinna: coachvin.my.id): the coach's Library pages also served at the root of their
+    // own domain by a separate assets-only Worker (buildDomains), deployed with this one.
+    const domain = c.domain == null ? '' : String(c.domain).trim().toLowerCase();
+    if (domain && (!DOMAIN_RE.test(domain) || /xnkcoach\.id$|xnk\.(my|web)\.id$/.test(domain))) throw new Error('coaches.json: "' + slug + '": domain "' + domain + '" tidak valid.');
+    if (domain && c.build !== 'lib') throw new Error('coaches.json: "' + slug + '": domain sendiri hanya untuk build lib.');
+    const out = { slug, build: c.build, brand, place };
+    if (domain) out.domain = domain;
+    return out;
   });
+}
+
+/**
+ * Own-domain sites: { <domain>: { files } }, one assets-only Worker each (name xnkcoach-d-<slug>, routes <domain> and
+ * www.<domain>). The files are exactly what build-tenant.js gave the coach's GitHub Pages site (panel at /, portal at
+ * /klien/, storage without a prefix), so logins and offline copies already on that domain stay. Needs the domain's zone
+ * on the same Cloudflare account; until then the deploy step in xnkcoach.yml only warns.
+ */
+function buildDomains(opts) {
+  opts = opts || {};
+  const engine = String(opts.engine || ENGINE).replace(/\/?$/, '/');
+  const out = {};
+  for (const c of readCoaches(opts.coaches, opts.signups)) {
+    if (!c.domain) continue;
+    const files = Object.assign({}, TENANT().build({ exec: engine + c.slug, brand: c.brand }, { engine: true }).files);
+    delete files['.nojekyll'];
+    files['robots.txt'] = 'User-agent: *\nDisallow: /\n';
+    files['wrangler.jsonc'] = JSON.stringify({
+      name: 'xnkcoach-d-' + c.slug, compatibility_date: '2026-12-01',
+      assets: { directory: '.', not_found_handling: '404-page', html_handling: 'auto-trailing-slash' },
+      routes: [{ pattern: c.domain, custom_domain: true }, { pattern: 'www.' + c.domain, custom_domain: true }],
+    }, null, 2) + '\n';
+    files['.assetsignore'] = 'wrangler.jsonc\n.assetsignore\n.git\n';
+    if (!files['404.html']) files['404.html'] = '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>' +
+      c.brand.replace(/[<>&"]/g, '') + '</title><meta http-equiv="refresh" content="0; url=/">\n';
+    for (const [n, t] of Object.entries(files)) {
+      if (typeof t === 'string' && /script\.google\.com\/macros\/s\//.test(t) && /config\.js$/.test(n)) throw new Error('build-app: ' + c.domain + '/' + n + ' masih memanggil Apps Script.');
+    }
+    out[c.domain] = { slug: c.slug, files };
+  }
+  return out;
 }
 
 /** The hub's per-coach storage prefix, plus: remember this coach as the last one opened (raw key, read by the start page). */
@@ -184,7 +224,7 @@ function write(outDir, files) {
   }
 }
 
-module.exports = { build, write, readCoaches, isolate, assetLinks, RESERVED, ENGINE };
+module.exports = { build, buildDomains, write, readCoaches, isolate, assetLinks, RESERVED, ENGINE };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -192,8 +232,17 @@ if (require.main === module) {
   const engine = ei >= 0 ? args.splice(ei, 2)[1] : undefined;
   const si = args.indexOf('--signups');
   const signups = si >= 0 ? path.resolve(args.splice(si, 2)[1]) : undefined;
+  const di = args.indexOf('--domains');
+  const domDir = di >= 0 ? path.resolve(args.splice(di, 2)[1]) : undefined;
   const out = path.resolve(args[0] || path.join(ROOT, 'dist', 'xnkcoach-app'));
   const r = build({ engine, signups });
   write(out, r.files);
+  if (domDir) {
+    fs.rmSync(domDir, { recursive: true, force: true });
+    for (const [d, x] of Object.entries(buildDomains({ engine, signups }))) {
+      write(path.join(domDir, d), x.files);
+      console.log(d + ': ' + Object.keys(x.files).length + ' files (' + x.slug + ')');
+    }
+  }
   console.log('app.xnkcoach.id: ' + Object.keys(r.files).length + ' files, coaches ' + r.coaches.map(c => c.slug).join(', ') + ' → ' + path.relative(process.cwd(), out));
 }
