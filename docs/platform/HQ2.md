@@ -1,7 +1,7 @@
 # New XNK HQ (2026-12-16)
 
 The owner's new `/adminxnk` on xnkcoach.id, rebuilt clean on the `hq_*` tables. Plan: 4 waves, one PR each
-(1 server, 2 page, 3 coach side, 4 switch). This page is wave 1: the server.
+(1 server, 2 page, 3 coach side, 4 switch). Waves 1 (server) and 2 (page) are built.
 
 ## Where things are
 
@@ -64,3 +64,17 @@ For wave 3 (engine-internal, not on the route): `quote`, `useCode(slug, code)`, 
 
 Wave 1 changes no live behaviour until the engine is deployed (wave 4): the SQL is additive, the old page keeps its
 `pusat*` calls, the new tick is off until `HQ2_LIVE`.
+
+## Wave 2: the page
+
+| What | Where |
+| --- | --- |
+| Source | `apps-script/platform/hq/` (`index.html`, `hq.css`, `hq.js`): four tabs Beranda · Coach · Uang · Sistem, coach detail, bottom sheets (dialogs on PC) for every write |
+| Build | `apps-script/platform/tools/build-hq.js` → `adminxnk/index.html`, `hq.css`, `hq.js`; plans and prices written in from `Pusat.gs`; strict CSP (`connect-src` = engine only, no inline script) |
+| Site | `build-xnkcoach.js --hq` adds `/adminxnk/`; the xnkcoach workflow passes `--hq` only when repo variable `HQ2_PAGE` = `1` (set in wave 4). Robots disallow `/adminxnk/` |
+| Local | `XNK_PG_URL=… node apps-script/platform/tools/hq-dev.js 8790` (real hq.js + hq2.js on schema `hqdev`, fake coach engines, 7 sample coaches, PIN 123456; `HQ_DEV_SLOW=ms` delays answers) |
+| Check | `tools/hq-check.js` (Playwright, phone 390 + PC 1440, light + dark, no sideways scroll, no errors; shots in `dist/hq-shots`, `DPR=2` for the owner); `tests/hq-page.test.js` |
+
+Saves are optimistic: the sheet closes and the screen changes at once; a refusal puts the old state back, reopens the
+sheet and shows the reason. Token in `sessionStorage` (`xnkhq:token`). Rekening & QRIS still saves through
+`pusatPayInfoSave`. The old page at xnk.web.id/adminxnk stays until wave 4.

@@ -1,0 +1,72 @@
+'use strict';
+// New XNK HQ, wave 2: walks the page served by tools/hq-dev.js on a phone (390 × 844) and a PC (1440 × 900), light and
+// dark, checks the basics (no sideways scroll, no console errors, every screen draws) and saves screenshots.
+//   node apps-script/platform/tools/hq-check.js [baseUrl] [outDir]
+const path = require('path');
+const fs = require('fs');
+const { chromium } = require('playwright');
+
+const BASE = process.argv[2] || 'http://localhost:8790/adminxnk/';
+const OUT = path.resolve(process.argv[3] || 'dist/hq-shots');
+const PIN = '123456';
+
+async function run() {
+  fs.mkdirSync(OUT, { recursive: true });
+  const browser = await chromium.launch();
+  const problems = [];
+  for (const dev of [{ n: 'hp', w: 390, h: 844 }, { n: 'pc', w: 1440, h: 900 }]) {
+    for (const scheme of ['light', 'dark']) {
+      const ctx = await browser.newContext({ viewport: { width: dev.w, height: dev.h }, deviceScaleFactor: Number(process.env.DPR || 1), colorScheme: scheme, hasTouch: dev.n === 'hp', isMobile: dev.n === 'hp' });
+      const page = await ctx.newPage();
+      page.on('pageerror', e => problems.push(dev.n + '/' + scheme + ': ' + e.message));
+      page.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) problems.push(dev.n + '/' + scheme + ': ' + m.text()); });
+      const tag = dev.n + (scheme === 'dark' ? '-gelap' : '');
+      const shot = async (name) => {
+        await page.waitForTimeout(250);
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+        if (wide) problems.push(tag + ' ' + name + ': sideways scroll');
+        await page.screenshot({ path: path.join(OUT, tag + '-' + name + '.png') });
+      };
+      await page.goto(BASE);
+      if (scheme === 'light' && dev.n === 'hp') await shot('0-masuk');
+      await page.fill('#pin', PIN); await page.click('#login-go');
+      await page.waitForSelector('.hero');
+      await page.waitForFunction(() => !document.querySelector('.skel'));
+      await shot('1-beranda');
+      await page.click('[data-act="tab"][data-tab="coach"] >> visible=true');
+      await page.waitForSelector('[data-act="coach"] >> visible=true');
+      await shot('2-coach');
+      await page.click('[data-act="coach"][data-slug="vinna"] >> visible=true');
+      await page.waitForSelector('.hero .plan');
+      await page.waitForFunction(() => !document.querySelector('.skel'));
+      await shot('3-detail');
+      if (dev.n === 'hp') { await page.evaluate(() => document.getElementById('main').scrollIntoView()); await page.mouse.wheel(0, 900); await shot('3b-detail-bawah'); }
+      await page.click('[data-act="plan"]'); await page.waitForSelector('#pl-cycle');
+      await shot('4-ubah-paket');
+      await page.click('[data-act="pick-tier"][data-tier="custom"]'); await shot('4b-custom');
+      await page.click('.sheet-head [data-act="close"]');
+      await page.click('[data-act="disc"]'); await page.waitForSelector('#ds-value'); await shot('5-diskon');
+      await page.click('.sheet-head [data-act="close"]');
+      await page.click('[data-act="free"]'); await page.waitForSelector('#fr-tier'); await shot('6-gratis');
+      await page.click('.sheet-head [data-act="close"]');
+      await page.click('[data-act="tab"][data-tab="money"] >> visible=true');
+      await page.waitForSelector('.seg'); await page.waitForFunction(() => !document.querySelector('.skel'));
+      await shot('7-uang');
+      await page.click('[data-act="proof"] >> visible=true'); await page.waitForSelector('#pf-img img'); await shot('8-bukti');
+      await page.click('.sheet-head [data-act="close"]');
+      await page.click('[data-act="seg"][data-seg="due"]'); await shot('9-tempo');
+      await page.click('[data-act="seg"][data-seg="code"]'); await shot('10-kode');
+      await page.click('[data-act="code"][data-code="FOUNDING20"]'); await page.waitForSelector('#cd-code'); await shot('11-kode-ubah');
+      await page.click('.sheet-head [data-act="close"]');
+      await page.click('[data-act="tab"][data-tab="sys"] >> visible=true');
+      await page.waitForSelector('.meter'); await shot('12-sistem');
+      await page.click('[data-act="plus"] >> visible=true'); await shot('13-tambah');
+      await page.click('[data-act="add"]'); await page.fill('#ad-name', 'Bima Fitness'); await page.fill('#ad-email', 'bima@contoh.id'); await shot('14-coach-baru');
+      await page.click('.sheet-head [data-act="close"]');
+      await ctx.close();
+    }
+  }
+  await browser.close();
+  if (problems.length) { console.error(problems.join('\n')); process.exitCode = 1; } else console.log('hq-check: ok, shots in ' + path.relative(process.cwd(), OUT));
+}
+run().catch((e) => { console.error(e); process.exit(1); });

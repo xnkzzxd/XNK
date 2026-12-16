@@ -117,6 +117,16 @@ function buildXnkcoach(opts) {
     fs.writeFileSync(path.join(out, n), body);
   }
   redirects += '/daftar /daftar/ 301\n/syarat /syarat/ 301\n/privasi /privasi/ 301\n';
+  // New XNK HQ (docs/platform/HQ2.md, wave 2): the owner's page at /adminxnk/, only with --hq (repo variable HQ2_PAGE)
+  // until the switch (wave 4); without it the site is unchanged.
+  if (opts.hq) {
+    const hq = require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'build-hq.js')).hqFiles({ engine: opts.engine });
+    for (const [n, body] of Object.entries(hq.files)) {
+      fs.mkdirSync(path.dirname(path.join(out, n)), { recursive: true });
+      fs.writeFileSync(path.join(out, n), body);
+    }
+    redirects += '/adminxnk /adminxnk/ 301\n';
+  }
   // SEO + GEO (2026-12-14): share images, meta, structured data, sitemap, robots, llms.txt on this site only. The coach
   // and city images start as the front image; xnk-library/tools/build-og.js draws them from og-jobs.json (workflow).
   if (opts.hub) {
@@ -150,6 +160,8 @@ if (require.main === module) {
   const engine = flag('--engine');     // T-3173: engine base for the sign-up page (default xnk-prod)
   const sitekey = flag('--sitekey');   // Turnstile site key (default Cloudflare's test key)
   const signups = flag('--signups');   // engine's _coaches answer saved to a file (sign-up coaches in the Masuk list)
-  const out = buildXnkcoach({ outDir: args[0] ? path.resolve(args[0]) : undefined, exec, hub, engine, sitekey, signups: signups && path.resolve(signups) });
+  const hqi = args.indexOf('--hq');      // New XNK HQ at /adminxnk/ (wave 2; on from the switch)
+  const hq = hqi >= 0 ? !!args.splice(hqi, 1) : false;
+  const out = buildXnkcoach({ outDir: args[0] ? path.resolve(args[0]) : undefined, exec, hub, engine, sitekey, signups: signups && path.resolve(signups), hq });
   console.log('xnkcoach: ' + path.relative(process.cwd(), out));
 }

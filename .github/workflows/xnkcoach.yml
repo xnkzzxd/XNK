@@ -62,13 +62,16 @@ jobs:
           # T-3173: sign-up page. Engine base (default xnk-prod) and the public Turnstile site key (default Cloudflare's test key).
           XNKCOACH_ENGINE: ${{ vars.XNKCOACH_ENGINE }}
           TURNSTILE_SITEKEY: ${{ vars.TURNSTILE_SITEKEY }}
+          # New XNK HQ (docs/platform/HQ2.md): the owner's page at /adminxnk/ once the variable is 1 (wave 4, the switch).
+          HQ2_PAGE: ${{ vars.HQ2_PAGE }}
         run: |
           # T-3173: coaches who signed up get a card in the landing's Masuk list (same public list as app.xnkcoach.id below).
           # A failed read keeps the build going without them.
           ENG="${XNKCOACH_ENGINE:-https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/}"
           curl -fsS --max-time 30 "${ENG%/}/_coaches" -o signups.json || echo '{"coaches":[]}' > signups.json
           node apps-script/pt-scheduler/tools/build-xnkcoach.js --hub hub --exec "$XNKCOACH_EXEC" \
-            ${XNKCOACH_ENGINE:+--engine "$XNKCOACH_ENGINE"} ${TURNSTILE_SITEKEY:+--sitekey "$TURNSTILE_SITEKEY"} --signups signups.json
+            ${XNKCOACH_ENGINE:+--engine "$XNKCOACH_ENGINE"} ${TURNSTILE_SITEKEY:+--sitekey "$TURNSTILE_SITEKEY"} --signups signups.json \
+            $([ "$HQ2_PAGE" = "1" ] && echo --hq)
       # SEO (2026-12-14): draw each coach and city share image (build-og.js reads og-jobs.json). Pages already name
       # the front image as a fallback, so a failed browser install only skips this step.
       - uses: ./.github/actions/setup-playwright
