@@ -12,7 +12,7 @@
     ulasan: ['Ulasan', 'Klien memberi rating sesi atau evaluasi paket'],   // Fase AK
     tagihan: ['Tagihan', 'Bukti bayar diterima atau ditolak'],   // Keuangan Gelombang 3 (klien)
     bayar: ['Bukti bayar', 'Klien mengirim bukti bayar'],   // Keuangan Gelombang 3 (coach)
-    paket: ['Paket XNK', 'Kabar tentang paket dan akun dari XNK'],   // XNK HQ Wave 3
+    paket: ['Paket & akun', 'Kabar tentang paket dan akun coach'],
     // Fase AL (Notif.gs): pemberitahuan coach per jenis. Aktivitas mati bawaan.
     booking: ['Booking', 'Booking baru dan pindah jadwal'],
     batal: ['Batal', 'Sesi dihapus'],
