@@ -168,7 +168,7 @@ function movedPanel(slug) {
   const page = fs.readFileSync(path.join(HERE, 'app', 'moved.html'), 'utf8');
   const sw = fs.readFileSync(path.join(HERE, 'app', 'moved-sw.js'), 'utf8');
   const fill = t => t.split('__TO__').join(JSON.stringify(to)).split('__PREFIX__').join(JSON.stringify('xnk-page-' + slug + '~panel~'))
-    .split('__SHOWN__').join(COACH_ORIGIN.replace('https://', '') + '/' + slug + '/');
+    .split('__SHOWN__').join(COACH_ORIGIN.replace('https://', '') + '/' + slug + '/').split('__SLUG__').join(JSON.stringify(slug));
   const out = { [slug + '/index.html']: fill(page), [slug + '/sw-app.js']: fill(sw) };
   for (const [n, t] of Object.entries(out)) if (/__[A-Z]+__/.test(t.replace(/\/\*[\s\S]*?\*\//g, ''))) throw new Error('build-app: penanda tersisa di ' + n);
   return out;

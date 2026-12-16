@@ -40,8 +40,22 @@
 </main>
 <script>
 (function () {
-  var TO = __TO__, PREFIX = __PREFIX__;
+  var TO = __TO__, PREFIX = __PREFIX__, SLUG = __SLUG__;
   var dest = TO + location.search.replace(/^\?$/, '') + location.hash;
+  // Carry this device's panel login and anything not yet saved (save queues, workout drafts) to the new address through
+  // #handoff (never sent to a server; Scripts.html stores each key only where the new address has none yet). Without it a
+  // workout logged here but not yet sent would stay behind on the old address (Vinna, 16 Dec 2026).
+  try {
+    var KEEP = /^xnk_(admin_token|admin_me|sync|wl_queue|adm_queue|wl_adm:[A-Za-z0-9_-]+)$/, pfx = SLUG + ':', carry = {}, n = 0;
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k && k.indexOf(pfx) === 0 && KEEP.test(k.slice(pfx.length))) { carry[k.slice(pfx.length)] = localStorage.getItem(k); n++; }
+    }
+    if (n) {
+      var enc = btoa(unescape(encodeURIComponent(JSON.stringify(carry)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      dest += (dest.indexOf('#') < 0 ? '#' : '&') + 'handoff=' + enc;
+    }
+  } catch (e) {}
   document.getElementById('go').href = dest;
   // Clean up the old panel on this device: its worker, its page caches and its push subscription (the coach turns push
   // on again in the new panel). The client portal under klien/ has its own worker and is left alone.

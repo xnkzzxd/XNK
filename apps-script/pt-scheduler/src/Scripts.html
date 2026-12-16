@@ -42,7 +42,7 @@
       if (!m) return;
       try {
         var d = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))));
-        var ok = /^xnk_(admin_token|member_token|admin_me|sync|wl_queue|food_queue)$/;
+        var ok = /^xnk_(admin_token|member_token|admin_me|sync|wl_queue|food_queue|adm_queue|wl_adm:[A-Za-z0-9_-]+)$/;
         Object.keys(d || {}).forEach(function (k) {
           if (ok.test(k) && typeof d[k] === 'string' && d[k].length < 2000000 && !_lsGet(k)) _lsSet(k, d[k]);
         });
