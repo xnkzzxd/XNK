@@ -25,7 +25,7 @@ var RMD_EN_ = {
   'waktunya-ukur': 'Hi {nama}, this is a good time to take your body measurements again.\nYou can log them in the app: {link}',
   'tes-ulang': 'Hi {nama}, it has been a while since your last fitness test.\nWould you like to do a new one at your next session?',
   'ulang-tahun': 'Happy birthday, {nama}! I wish you good health and a wonderful year ahead. 🎂',
-  'tagihan': 'Hi {nama}, a gentle reminder that Rp{sisa} is still open for {paket}.\nYou can pay in the app. Thank you.',
+  'tagihan': 'Hi {nama}, a gentle reminder that {sisa} is still open for {paket}.\nYou can pay in the app. Thank you.',
   'kembali-latihan': 'Welcome back, {nama}! I am glad you are training again.\nYou can book your next session in the app: {link}'
 };
 

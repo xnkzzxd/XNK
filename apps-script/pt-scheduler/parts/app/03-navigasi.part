@@ -572,6 +572,7 @@
       if (b && 'dataRequests' in b && !window.wqStale(snap)) window.dataReqs = b.dataRequests;   // T-3187 (tidak disimpan di salinan admin)
       if (b && 'bell' in b && window.nbSetInfo) window.nbSetInfo(b.bell);   // Fase AL Wave 3: angka lonceng
       if (b) window.lockOn = b.lockOn === true;   // Fase AH: saklar utama (tanpa field = Library lama = mati)
+      if (b && 'loc' in b) setCurFrom(b.loc);   // Fase AM: mata uang akun
       if (b && window.liveSet) window.liveSet(b.live || null, 'admin');   // T-3184: sinyal langsung (hanya di mesin Supabase)
       ui.dataReady = true;
       window.hideGlobalLoader();
@@ -865,6 +866,7 @@
     renderInfoDots();
     window.shareOn = b.shareEnabled !== false;
     if (window.lockSet) window.lockSet(b);   // Fase AH
+    if (b && 'loc' in b) setCurFrom(b.loc);   // Fase AM: mata uang akun
     if (window.pushOnBootstrap) window.pushOnBootstrap(b.pushKey);   // Fase X
     window.myFeedback = { enabled: b.feedbackEnabled !== false, pending: b.pendingRating || null, pkgEval: !!(b.packageEval && b.packageEval.eligible), stars: 0, scheduleId: '' };
     if (b.profile) window.myHold = b.hold || null;   // Fase AD1

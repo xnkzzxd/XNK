@@ -4,7 +4,7 @@
   // melunasi: coach mengetuk Terima di Keuangan. Info bayar (QRIS = data URL) hanya di memori, tidak pernah di perangkat.
   // Tampilan sama dengan lembar bayar paket coach (#sheet-pp, kelas pp-*), yang sudah disetujui pemilik.
   const kp = { id: '', b64: '', busy: false, info: null, infoAt: 0, loading: null, sent: false };
-  const kpRp = function (n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); };
+  const kpRp = function (n) { return curIdr() ? 'Rp ' + Number(n || 0).toLocaleString('id-ID') : fmtCur(n); };
   const kpDay = function (d) { try { return new Date(String(d).length > 10 ? d : d + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }); } catch (e) { return String(d || ''); } };
   function kpOpenBills() {
     // Paling mendesak dulu: bukti ditolak, telat, jatuh tempo terdekat.
@@ -123,15 +123,15 @@
     const proof = kp.b64
       ? '<div class="pp-proof"><img src="data:image/jpeg;base64,' + kp.b64 + '" alt="Bukti bayar"><button type="button" class="btn btn-secondary" onclick="window.kpPickFile()">' + icon('image') + 'Ganti foto</button></div>'
       : '<button type="button" class="pp-upload" id="kp-upload" onclick="window.kpPickFile()">' + icon('upload') + '<span><b>Unggah foto bukti</b><span>Tangkapan layar transfer</span></span></button>';
-    const amt = $('kp-amount') ? $('kp-amount').value : String(b.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const amt = $('kp-amount') ? $('kp-amount').value : moneyEdit(b.remaining);
     setHTML(body, (c && c.status === 'ditolak' ? '<p class="pp-note bad">' + icon('circle-alert') + '<span>Bukti ditolak' + (c.reason ? ': ' + h(c.reason) : '') + '</span></p>' : '') +
       pick + total + to +
-      '<div class="field"><label class="label" for="kp-amount">Jumlah dibayar</label><input class="input num" id="kp-amount" type="text" inputmode="numeric" autocomplete="off" value="' + h(amt) + '" oninput="window.kpAmt(this)"></div>' +
+      '<div class="field"><label class="label" for="kp-amount">Jumlah dibayar</label><input class="input num" id="kp-amount" type="text" inputmode="' + (curDigits() ? 'decimal' : 'numeric') + '" autocomplete="off" value="' + h(amt) + '" oninput="window.kpAmt(this)"></div>' +
       '<p class="group-label">Bukti bayar</p>' + proof + '<input type="file" id="kp-file" accept="image/*" class="hide" onchange="window.kpFile(this)">');
     setHTML(foot, '<button type="button" class="btn btn-primary btn-block" id="kp-send"' + (kp.b64 && !kp.busy && info && info.ready ? '' : ' disabled') + ' onclick="window.kpSend()">' + (kp.busy ? 'Mengirim…' : 'Kirim bukti') + '</button>');
     paintIcons();
   }
-  window.kpAmt = function (el) { const n = parseInt(String(el.value).replace(/[^\d]/g, ''), 10); el.value = n ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; };
+  window.kpAmt = function (el) { if (!curIdr()) return; const n = parseInt(String(el.value).replace(/[^\d]/g, ''), 10); el.value = n ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; };
   window.kpRedo = function () { const b = kpBill(kp.id); if (b) delete b.claim; kp.sent = false; kp.b64 = ''; kpDraw(); };
   window.kpCopy = function (v) {
     try { navigator.clipboard.writeText(v).then(function () { window.showToast('Disalin'); }, function () { window.showToast(v); }); } catch (e) { window.showToast(v); }
@@ -163,7 +163,7 @@
   window.kpSend = function () {
     const b = kpBill(kp.id);
     if (!b || !kp.b64 || kp.busy) return;
-    const amount = parseInt(String(($('kp-amount') || {}).value || '').replace(/[^\d]/g, ''), 10) || 0;
+    const amount = moneyIn(($('kp-amount') || {}).value || '');
     if (amount <= 0) { window.showToast('Isi jumlah dibayar.'); return; }
     if (amount > b.remaining) { window.showToast('Jumlah melebihi sisa tagihan.'); return; }
     kp.busy = true; kpDraw();

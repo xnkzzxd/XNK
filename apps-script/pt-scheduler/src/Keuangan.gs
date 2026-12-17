@@ -555,7 +555,7 @@ function savePayment(token, p) {
       bill = _finRead_('Tagihan').filter(function(b) { return b['ID Tagihan'] === String(p.billId) && !b['Diarsipkan Pada']; })[0];
       if (!bill) throw new Error('Tagihan tidak ditemukan.');
       const rest = _finBillTotals_(bill, others).remaining;
-      if (amount > rest) throw new Error('Jumlah melebihi sisa tagihan Rp' + rest + '.');
+      if (amount > rest) throw new Error('Jumlah melebihi sisa tagihan ' + _money_(rest, 'Rp' + rest) + '.');
       category = 'Paket';
     } else {
       category = _finCategory_('masuk', p.category);
@@ -747,7 +747,7 @@ function saveManualBill(token, b) {
       const pays = _finRead_('Pembayaran').filter(function(p) { return String(p['ID Tagihan']) === old['ID Tagihan'] && !p['Diarsipkan Pada']; });
       const paid = pays.reduce(function(s, p) { return s + (Number(p.Jumlah) || 0); }, 0);
       if (paid && String(old['Member ID']) !== String(m.id)) throw new Error('Tagihan ini sudah dibayar sebagian. Klien tidak bisa diganti.');
-      if (paid > Math.max(0, total - (Number(old.Diskon) || 0))) throw new Error('Jumlah tidak boleh kurang dari yang sudah dibayar (Rp' + paid + ').');
+      if (paid > Math.max(0, total - (Number(old.Diskon) || 0))) throw new Error('Jumlah tidak boleh kurang dari yang sudah dibayar (' + _money_(paid, 'Rp' + paid) + ').');
       id = old['ID Tagihan'];
       touched.push(String(old['Member ID'] || ''));
       _finUpdate_('Tagihan', old._row, fields);
@@ -1325,7 +1325,7 @@ function submitMyPayProof(memberToken, billId, amount, base64Data, mimeType) {
     const rest = _finBillTotals_(bill, _finRead_('Pembayaran')).remaining;
     if (rest <= 0) throw new Error('Tagihan ini sudah lunas.');
     amt = _finAmount_(amount, 'Jumlah');
-    if (amt > rest) throw new Error('Jumlah melebihi sisa tagihan Rp' + rest + '.');
+    if (amt > rest) throw new Error('Jumlah melebihi sisa tagihan ' + _money_(rest, 'Rp' + rest) + '.');
     if (!_throttle_('bukti-bayar-' + memberId, 5)) throw new Error('Tunggu sebentar, lalu kirim lagi.');
     const ext = mimeType === 'image/png' ? 'png' : (mimeType === 'image/webp' ? 'webp' : 'jpg');
     const now = _finNow_();
@@ -1340,7 +1340,7 @@ function submitMyPayProof(memberToken, billId, amount, base64Data, mimeType) {
   });
   _bumpMember_(memberId);
   try {
-    const rp = 'Rp' + String(amt).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const rp = _money_(amt, 'Rp' + String(amt).replace(/\B(?=(\d{3})+(?!\d))/g, '.'));
     kirimNotifTelegram_('💳 <b>BUKTI BAYAR MASUK</b>\n' + first + ' · ' + rp + '\nCek di Keuangan.', {
       type: 'bayar', push: { title: 'Bukti bayar masuk', body: first + ' · ' + rp + '. Cek lalu terima.' }, url: _notifUrl_('keuangan') });
   } catch (e) { Logger.log('Pemberitahuan bukti bayar gagal: ' + e); }
@@ -1392,14 +1392,14 @@ function decidePayClaim(token, claimId, action, opts) {
     const rest = _finBillTotals_(bill, payments).remaining;
     if (bill['Diarsipkan Pada']) throw new Error('Tagihan sudah diarsipkan.');
     if (amount <= 0) throw new Error('Jumlah harus lebih dari 0.');
-    if (amount > rest) throw new Error('Jumlah melebihi sisa tagihan Rp' + rest + '.');
+    if (amount > rest) throw new Error('Jumlah melebihi sisa tagihan ' + _money_(rest, 'Rp' + rest) + '.');
     const payId = _finId_('BY');
     const row = { 'ID Bayar': payId, 'ID Tagihan': bill['ID Tagihan'], 'Member ID': memberId, Tanggal: date, Jumlah: amount, Metode: method, Kategori: 'Paket',
       'Bukti File ID': String(c['Bukti File ID'] || ''), Catatan: 'Bukti dari klien', 'Dibuat Pada': now, 'Diubah Pada': now, 'Coach ID': String(bill['Coach ID'] || '') };
     _finAppend_('Pembayaran', row);
     _finUpdate_('BuktiBayar', c._row, { Status: 'diterima', Metode: method, Jumlah: amount, 'Diputus Pada': now, 'ID Bayar': payId });
     const t = _finCacheStatus_(bill['ID Tagihan'], bill, payments.concat([row]));
-    push = { memberId: memberId, slot: c['ID Bukti'], title: 'Pembayaran diterima', body: 'Rp' + String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (t.remaining > 0 ? ' tercatat. Sisa Rp' + String(t.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '.' : ' tercatat. Lunas, terima kasih.') };
+    push = { memberId: memberId, slot: c['ID Bukti'], title: 'Pembayaran diterima', body: _money_(amount, 'Rp' + String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.')) + (t.remaining > 0 ? ' tercatat. Sisa ' + _money_(t.remaining, 'Rp' + String(t.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.')) + '.' : ' tercatat. Lunas, terima kasih.') };
     return { status: 'success', memberId: memberId, claim: Object.assign(_finClaimView_(c), { status: 'diterima', method: method, amount: amount, decidedAt: now }),
       payment: _finPaymentView_(row), bill: { id: bill['ID Tagihan'], net: t.net, paid: t.paid, remaining: t.remaining, status: t.status, lastPaid: t.lastPaid } };
   });
@@ -1491,7 +1491,7 @@ function _finPushMessages_(bills, members, o) {
       const age = o.nowMs - (Date.parse(b.created) || 0);
       if (age >= FIN_PUSH_NEW_WAIT_MS && age <= FIN_PUSH_NEW_MAX_MS) {
         out.push(Object.assign({ kind: 'tagihan-baru', slot: b.id, title: 'Tagihan baru',
-          body: _pushClip_('Kak ' + name + ', tagihan ' + what + ' Rp' + _finThou_(b.remaining) + (b.due ? '. Jatuh tempo ' + _rmdDateLabel_(b.due) : '') + '.', 140) }, base));
+          body: _pushClip_('Kak ' + name + ', tagihan ' + what + ' ' + _money_(b.remaining, 'Rp' + _finThou_(b.remaining)) + (b.due ? '. Jatuh tempo ' + _rmdDateLabel_(b.due) : '') + '.', 140) }, base));
       }
     }
     if (o.dueOn && b.due && b.due <= o.today) {
@@ -1499,7 +1499,7 @@ function _finPushMessages_(bills, members, o) {
       const n = late / FIN_PUSH_LATE_EVERY;
       if (late === 0 || (late > 0 && n === Math.floor(n) && n <= FIN_PUSH_LATE_MAX)) {
         out.push(Object.assign({ kind: 'tagihan-ingat', slot: b.id + '|' + o.today, title: late === 0 ? 'Jatuh tempo hari ini' : 'Tagihan belum lunas',
-          body: _pushClip_('Kak ' + name + ', sisa ' + what + ' Rp' + _finThou_(b.remaining) + (late === 0 ? ' jatuh tempo hari ini.' : ', lewat ' + late + ' hari.') + ' Bayar di aplikasi.', 140) }, base));
+          body: _pushClip_('Kak ' + name + ', sisa ' + what + ' ' + _money_(b.remaining, 'Rp' + _finThou_(b.remaining)) + (late === 0 ? ' jatuh tempo hari ini.' : ', lewat ' + late + ' hari.') + ' Bayar di aplikasi.', 140) }, base));
       }
     }
   });

@@ -6,7 +6,7 @@
   // Tidak ada yang diunggah atau disimpan di perangkat. Nama klien = nama depan; nomor HP tidak pernah tercetak.
   const FD_W = 1240, FD_H = 1754, FD_M = 96;
   const fd = { mode: 'admin', id: '', kind: 'inv', doc: null, jpg: null, url: '', busy: 0, qris: null };
-  const fdRp = function (n) { return 'Rp ' + String(Math.round(Math.abs(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+  const fdRp = function (n) { return curIdr() ? 'Rp ' + String(Math.round(Math.abs(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : fmtCur(Math.abs(Number(n) || 0)); };
   const fdDay = function (d) { try { return d ? new Date(String(d).slice(0, 10) + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; } catch (e) { return String(d || ''); } };
   const fdFirst = function (s) { return String(s || '').trim().split(/\s+/)[0] || 'Klien'; };
   const fdBrand = function () { return window.brandName ? window.brandName() : 'XNK'; };

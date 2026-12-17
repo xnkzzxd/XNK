@@ -23,10 +23,11 @@
   const FIN_CACHE_KEY = 'xnk_fin_cache', FIN_RECENT = 60000, FIN_MAX_AGE = 6 * 3600000, FIN_OVS_MAX = 12;
   const fin = { month: new Date().getMonth() + 1, year: new Date().getFullYear(), tab: 'home', filter: 'open', ov: null, pushed: false, bills: null, exps: null, arrears: null, cats: null, methods: ['Tunai', 'Transfer bank', 'QRIS / e-wallet'], portal: false, billId: null, payPick: '', payId: null, expId: null, proof: null,
     data: null, ovs: {}, at: 0, ver: '', day: '', loaded: false, inflight: null, err: '', barsKey: '', soon: 0, q: '', lunasId: '', autoOpen: false, foldOpen: null };
-  const finRp = function (n) { return (n < 0 ? '−' : '') + 'Rp ' + String(Math.abs(Math.round(n || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
-  const finNum = function (s) { return parseInt(String(s || '').replace(/\D/g, ''), 10) || 0; };
+  const finRp = function (n) { if (!curIdr()) return fmtCur(n); return (n < 0 ? '−' : '') + 'Rp ' + String(Math.abs(Math.round(n || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+  const finNum = function (s) { return moneyIn(s); };
   // S14: angka ringkas untuk tile ("Rp 2,3 jt", "Rp 850 rb"); angka penuh tetap di title / aria-label.
   const finRpShort = window.finRpShort = function (n) {
+    if (!curIdr()) return fmtCurShort(n);
     const v = Math.abs(Math.round(n || 0)), sg = n < 0 ? '−' : '', f = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
     if (v >= 1e9) return sg + 'Rp ' + f(v / 1e9) + ' M';
     if (v >= 1e6) return sg + 'Rp ' + f(v / 1e6) + ' jt';
@@ -735,7 +736,7 @@
   };
   function finWaUrl(b) {
     const first = String(b.name || '').split(' ')[0] || '';
-    const text = 'Hai ' + first + ', sisa pembayaran ' + (b.manual ? '' : 'paket ') + b.packageName + ' Rp' + String(b.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '. Terima kasih 🙏';
+    const text = 'Hai ' + first + ', sisa pembayaran ' + (b.manual ? '' : 'paket ') + b.packageName + (curIdr() ? ' Rp' + String(b.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ' ' + fmtCur(b.remaining)) + '. Terima kasih 🙏';
     return 'https://wa.me/' + String(b.phone).replace(/\D/g, '') + '?text=' + encodeURIComponent(text);
   }
   window.finBillMenu = function (id) {
@@ -743,8 +744,8 @@
     if (!b) return;
     if (b.manual) { window.finNbOpen(b.id); return; }
     $('fin-bill-title').textContent = b.name || 'Tagihan';
-    $('fin-bill-discount').value = b.discount ? String(b.discount).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
-    $('fin-bill-total').value = String(b.total).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    $('fin-bill-discount').value = b.discount ? moneyEdit(b.discount) : '';
+    $('fin-bill-total').value = moneyEdit(b.total);
     $('fin-bill-reason').value = '';
     $('fin-bill-note').value = b.note || '';
     $('fin-bill-due').value = b.due || '';
@@ -781,7 +782,7 @@
   };
 
   // Sheet pembayaran / pengeluaran
-  window.finFmt = function (el) { const n = finNum(el.value); el.value = n ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; };
+  window.finFmt = function (el) { if (!curIdr()) return; const n = finNum(el.value); el.value = n ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; };
   // Gelombang 2: metode dan kategori = menu pilih (tanpa chip, aturan pemilik). ask = baris "Pilih …" di atas, tanpa pilihan awal.
   function finOpts(list, sel, ask) {
     return (ask ? '<option value=""' + (sel ? '' : ' selected') + ' disabled>' + h(ask) + '</option>' : '') +
@@ -836,7 +837,7 @@
       $('fin-pay-bill').innerHTML = billSel;
       $('fin-pay-bill').value = billId || (edit ? edit.billId : '');
       $('fin-pay-bill-wrap').classList.toggle('hide', !!billId || !!edit);
-      $('fin-pay-amount').value = remaining ? String(remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : (edit ? String(edit.amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '');
+      $('fin-pay-amount').value = remaining ? moneyEdit(remaining) : (edit ? moneyEdit(edit.amount) : '');
       $('fin-pay-date').value = edit ? edit.date : finToday();
       $('fin-pay-note').value = edit ? edit.note : '';
       $('fin-pay-method').innerHTML = finOpts(fin.methods, edit ? edit.method : fin.methods[0]);
@@ -850,7 +851,7 @@
       $('fin-pay-archive').classList.toggle('hide', !edit);
       $('fin-pay-err').textContent = '';
       const sel = $('fin-pay-bill');
-      sel.onchange = function () { const b = bills.filter(function (x) { return x.id === sel.value; })[0]; $('fin-pay-cat-wrap').classList.toggle('hide', !!sel.value); if (b) { $('fin-pay-amount').value = String(b.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); } };
+      sel.onchange = function () { const b = bills.filter(function (x) { return x.id === sel.value; })[0]; $('fin-pay-cat-wrap').classList.toggle('hide', !!sel.value); if (b) { $('fin-pay-amount').value = moneyEdit(b.remaining); } };
       openSheet('sheet-fin-payment');
     };
     if (fin.cats && (fin.data || billId || payId)) { fill(fin.data ? fin.data.bills : []); return; }
@@ -954,7 +955,7 @@
       fin.expId = id || null;
       const edit = id ? ((fin.data && fin.data.expenses) || fin.exps || []).filter(function (x) { return x.id === id; })[0] : null;
       $('fin-exp-title').textContent = edit ? 'Ubah pengeluaran' : 'Pengeluaran';
-      $('fin-exp-amount').value = edit ? String(edit.amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+      $('fin-exp-amount').value = edit ? moneyEdit(edit.amount) : '';
       $('fin-exp-date').value = edit ? edit.date : finToday();
       $('fin-exp-note').value = edit ? edit.note : '';
       $('fin-exp-cat').innerHTML = finOpts(finCats('keluar'), edit ? edit.category : finCats('keluar')[0]);
@@ -1011,7 +1012,7 @@
     }).join('') + (cur && !list.some(function (m) { return String(m.id) === cur; }) ? '<option value="' + h(cur) + '" selected>' + h(b.name || cur) + '</option>' : '');
     $('fin-nb-title').textContent = b ? 'Ubah tagihan' : 'Tagihan baru';
     $('fin-nb-what').value = b ? b.packageName : '';
-    $('fin-nb-amount').value = b ? String(b.total).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+    $('fin-nb-amount').value = b ? moneyEdit(b.total) : '';
     $('fin-nb-date').value = b ? b.date : finToday();
     $('fin-nb-due').value = b ? b.due : finAddDays(finToday(), finDueDays());
     $('fin-nb-note').value = b ? b.note : '';
@@ -1190,7 +1191,7 @@
     const r = finRtList().filter(function (x) { return x.id === id; })[0];
     if (!r || window.isTmpId(id)) return;
     fin.rtId = id;
-    $('fin-rt-amount').value = String(r.amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    $('fin-rt-amount').value = moneyEdit(r.amount);
     $('fin-rt-cat').innerHTML = finOpts(finCats('keluar'), r.category);
     $('fin-rt-method').innerHTML = finOpts(fin.methods, r.method);
     $('fin-rt-day').innerHTML = finRtDays(); $('fin-rt-day').value = String(r.day);

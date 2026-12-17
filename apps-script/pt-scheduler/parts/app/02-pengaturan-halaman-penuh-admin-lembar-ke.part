@@ -10,7 +10,7 @@
 
   // [id, ikon, judul, kelompok, kata cari]. Kelompok = jarak di daftar (ala macOS), tanpa judul kelompok.
   const SET_SECTIONS = [
-    ['tampilan', 'sun-moon', 'Tampilan', 0, 'tema gelap terang fitur klien'],
+    ['tampilan', 'sun-moon', 'Tampilan', 0, 'tema gelap terang fitur klien bahasa mata uang'],
     ['akun', 'user-round', 'Akun', 0, 'keluar unduh data langganan paket coach aplikasi pasang'],
     ['keamanan', 'lock', 'Keamanan', 0, 'pin sandi login sesi kunci'],
     ['paket', 'package', 'Paket & Harga', 1, 'harga kategori urutan'],
@@ -85,6 +85,7 @@
       return '<div class="card-flat stack"><span class="label">Tema tampilan</span><div class="seg" id="theme-seg-2" role="radiogroup" aria-label="Tema"></div>' +
         '<p class="hint">Tersimpan di perangkat ini saja.</p></div>' +
         (window.langCardHtml ? window.langCardHtml() : '') +   // Fase AM
+        (window.curCardHtml ? window.curCardHtml() : '') +   // Fase AM: mata uang
         (window.lockSettingsCard ? window.lockSettingsCard(setState.data) : '') +   // Fase AH: saklar utama kunci fitur klien, dekat bagian atas
         '<div class="card-flat stack"><div class="row-between"><div><p class="li-title">Panduan klien baru</p><p class="li-sub">Layar gelap yang menunjukkan tombol yang perlu diklik di portal, untuk klien yang baru daftar.</p></div>' +
         '<label class="toggle"><input type="checkbox" id="set-client-guide" onchange="window.setClientGuide(this)" aria-label="Panduan klien baru"' + (setState.data.clientGuideEnabled !== false ? ' checked' : '') + '><span></span></label></div>' +
@@ -415,7 +416,7 @@
     const s = String(digits || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '');
     return s.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   }
-  window.pkgFormatPrice = function (el) { el.value = pkgFmtPrice(el.value); };
+  window.pkgFormatPrice = function (el) { if (curIdr()) el.value = pkgFmtPrice(el.value); };
   window.pkgFlexChange = function () {
     const flex = $('pkg-flex').checked, s = $('pkg-sessions');
     if (flex) s.value = '';
@@ -455,7 +456,7 @@
     }
     $('pkg-name').value = src ? src.namaPaket + (dupOf ? ' (salinan)' : '') : '';
     $('pkg-cat').value = src ? src.kategori : (pkgState.cat !== '__all' ? pkgState.cat : 'regular');
-    $('pkg-price').value = src ? pkgFmtPrice(src.harga) : '';
+    $('pkg-price').value = src ? (curIdr() ? pkgFmtPrice(src.harga) : moneyEdit(src.harga)) : '';
     $('pkg-flex').checked = !!src && src.jumlahSesi === '';
     $('pkg-sessions').value = src && src.jumlahSesi !== '' ? src.jumlahSesi : '';
     window.pkgFlexChange();
@@ -487,7 +488,7 @@
     const pending = $('pkg-benefit-input').value.trim();
     if (pending) window.pkgAddBenefit();
     const name = $('pkg-name').value.trim();
-    const priceDigits = $('pkg-price').value.replace(/\D/g, '');
+    const priceDigits = curIdr() ? $('pkg-price').value.replace(/\D/g, '') : ($('pkg-price').value.trim() ? String(moneyIn($('pkg-price').value)) : '');
     const flex = $('pkg-flex').checked;
     const sess = $('pkg-sessions').value.trim();
     let bad = false;
@@ -496,8 +497,8 @@
     const isClass = $('pkg-class').checked, cap = $('pkg-cap').value.trim();
     if (isClass && (!/^\d+$/.test(cap) || Number(cap) < 2 || Number(cap) > 50)) fail('pkg-f-cap', 'Isi kapasitas 2–50 kursi.');
     if (!name) fail('pkg-f-name', 'Nama paket wajib diisi.');
-    if (!priceDigits) fail('pkg-f-price', 'Isi harga dalam Rupiah.');
-    else if (Number(priceDigits) > 100000000) fail('pkg-f-price', 'Harga maksimal Rp 100.000.000.');
+    if (!priceDigits) fail('pkg-f-price', curIdr() ? 'Isi harga dalam Rupiah.' : 'Isi harga.');
+    else if (Number(priceDigits) > 100000000) fail('pkg-f-price', curIdr() ? 'Harga maksimal Rp 100.000.000.' : 'Harga maksimal ' + fmtCur(100000000) + '.');
     if (!flex && (!/^\d+$/.test(sess) || Number(sess) < 1 || Number(sess) > 200)) fail('pkg-f-sessions', 'Isi jumlah sesi 1–200, atau centang Fleksibel.');
     if (bad) return;
     const payload = {

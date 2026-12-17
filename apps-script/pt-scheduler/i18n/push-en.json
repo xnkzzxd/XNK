@@ -61,5 +61,12 @@
  "{} · {} ke {}": "{} · {} to {}",
  "{} · {} klien": "{} · {} clients",
  "{} · {} sesi": "{} · {} sessions",
- "{} · {}. Cek lalu terima.": "{} · {}. Check it, then accept."
+ "{} · {}. Cek lalu terima.": "{} · {}. Check it, then accept.",
+ "Kak {}, tagihan {} {}.": "Hi {}, bill for {}: {}.",
+ "Kak {}, tagihan {} {}. Jatuh tempo {}.": "Hi {}, bill for {}: {}. Due {}.",
+ "Kak {}, sisa {} {} jatuh tempo hari ini. Bayar di aplikasi.": "Hi {}, {}: {} left, due today. Pay in the app.",
+ "Kak {}, sisa {} {}, lewat {} hari. Bayar di aplikasi.": "Hi {}, {}: {} left, {} days overdue. Pay in the app.",
+ "{} tercatat. Lunas, terima kasih.": "{} recorded. Paid in full, thank you.",
+ "{} tercatat. Sisa {}.": "{} recorded. {} left.",
+ " tercatat. Sisa {}.": " recorded. {} left."
 }

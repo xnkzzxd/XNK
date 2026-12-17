@@ -37,8 +37,9 @@ function _apiTable_() {
     hubPayDecide: hubPayDecide,
     hubNotify: hubNotify,
     getCoachReviews: getCoachReviews,
-    // admin: admin token (191)
+    // admin: admin token (192)
     setAdminLanguage: setAdminLanguage,
+    setCoachCurrency: setCoachCurrency,
     checkAdminSession: checkAdminSession,
     changeAdminPin: changeAdminPin,
     getAdminBootstrap: getAdminBootstrap,
@@ -317,6 +318,7 @@ function _apiTable_() {
 function _apiAdmin_() {
   return {
     setAdminLanguage: 1,
+    setCoachCurrency: 1,
     checkAdminSession: 1,
     changeAdminPin: 1,
     getAdminBootstrap: 1,
@@ -513,6 +515,7 @@ function _apiAdmin_() {
 // T-2251: fungsi tulis (tests/api-lists.js WRITE). Ditolak _readonlyGate_ saat mode baca saja menyala.
 function _apiWrites_() {
   return {
+    setCoachCurrency: 1,
     setAdminLanguage: 1,
     setMyLanguage: 1,
     setCoachPin: 1,

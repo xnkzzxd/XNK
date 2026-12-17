@@ -73,7 +73,7 @@ test('English texts: every type fills its values, no raw placeholder is left, at
   assert.equal(t('pr', { name: 'Ani Anggraini', enV: { n: 3 } }), 'Hi Ani, a friendly reminder about the tasks I set for you (3).\nYou can see and tick them off in the app.');
   assert.match(t('booking-minggu', { name: 'Ani', enJ: 'booking-habis' }), /package has been used up/);
   assert.match(t('rekap-bulanan', { name: 'Ani', enV: { bulan: env.callRaw('_enMonthLabel_', 'Desember 2026'), sesi: 8 } }), /summary for December 2026: 8 sessions/);
-  assert.match(t('tagihan', { name: 'Ani', enV: { paket: 'Regular 8', sisa: '200,000' } }), /Rp200,000 is still open for Regular 8/);
+  assert.match(t('tagihan', { name: 'Ani', enV: { paket: 'Regular 8', sisa: 'Rp200,000' } }), /Rp200,000 is still open for Regular 8/);
   assert.equal(t('ringkasan-owner', { name: 'Ani' }), '', 'owner-only types have no client text');
   const all = [...runInContext('Object.keys(RMD_EN_)', env.context)];
   for (const j of all) {

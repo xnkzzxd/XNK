@@ -2038,7 +2038,7 @@ function _updateMemberProfile_(memberData) {
 
 // Format "Rp 1.500.000" tanpa bergantung pada dukungan locale Intl di server.
 function _formatRupiah_(n) {
-  return 'Rp ' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return _money_(n, 'Rp ' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'));
 }
 
 /**
@@ -2400,6 +2400,7 @@ function getPortalBootstrapImpl_(memberToken) {
     plan: (function() { var i = _planInfo_(false); return i ? { tier: i.tier, on: i.on } : null; })(),   // Fase AF: fitur yang menyala
     lockOn: lockOn,   // Fase AH
     locks: lk ? { keys: lk.keys, expired: lk.expired } : null,
+    loc: _locInfo_(),   // Fase AM: mata uang akun (null = IDR)
     pause: _movePauseInfo_(),   // T-3133: pemberitahuan malam pindah
     readonly: _readonlyClients_(),   // T-2251: pita "hanya bisa dilihat" (tanpa catatan pemilik untuk klien); nonaktif HQ = klien tetap jalan
     coachStatus: found ? _tp_(tr, 'coachStatus', function() { try { const c = String(found.row[10] || '').trim(); return { coachId: c, status: getCoachStatus(c) }; } catch (e) { return null; } }) : null,
@@ -2568,6 +2569,7 @@ function getAdminBootstrap(token) {
     readonly: _readonlyInfo_(),   // T-2251: null = biasa; {on, note} = mode baca saja
     plan: _planInfo_(true),       // Fase AF: null = tanpa batas; {tier, on, clients, coaches, …}
     lockOn: _lockEnabled_(),      // Fase AH: saklar utama "Kunci fitur klien"
+    loc: _locInfo_(),             // Fase AM: mata uang akun (null = IDR)
     holds: _holdsForAdmin_(),     // Fase AD1: cuti/sakit/nonaktif yang aktif, direncanakan, atau diminta (tanpa catatan)
     dataRequests: _dataReqForAdmin_(),  // T-3187: hapus akun / perbaikan data yang menunggu (null = fitur mati)
     bell: _notifBellInfo_()       // Fase AL Wave 3: {unread, todo} untuk lonceng (angka saja)
