@@ -34,7 +34,7 @@
     var own = /(^|\.)xnk\.my\.id$/.test(host) || ((host === 'coach.xnkcoach.id' || host === 'app.xnkcoach.id') && /^\/xnk\//.test(location.pathname));
     if (!own) return '';
     var ua = navigator.userAgent || '';
-    if (/XNKAndroid|XNKiOS|Pake|Tauri/i.test(ua) || document.documentElement.classList.contains('app-shell')) return '';
+    if (/XNKAndroid|XNKiOS|Pake|Tauri/i.test(ua) || document.documentElement.classList.contains('app-shell') || (window.pxShell && window.pxShell())) return '';
     try { if (window.matchMedia('(display-mode: standalone)').matches) return ''; } catch (e) {}
     var os = /Android/i.test(ua) ? 'android' : /iPhone|iPad|iPod/i.test(ua) ? 'ios' : /Windows/i.test(ua) ? 'win' : /Mac/i.test(ua) ? 'mac' : '';
     var btn = function (file, label, main) {
