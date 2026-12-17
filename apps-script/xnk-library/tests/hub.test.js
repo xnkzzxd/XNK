@@ -564,6 +564,11 @@ test('T-3140: coach yang pindah = pengalih yang membawa login miliknya saja; coa
     assert.ok(!html.includes(EXEC(1)) && !files[`claudia/${sub}config.js`], sub + ' tanpa aplikasi lama');
     assert.ok(files[`claudia/${sub}sw-app.js`].includes(`var PREFIX = "xnk-page-claudia~${kind}~";`), sub + ' worker pembersih');
   }
+  // The checker in the hub workflow must accept what the builder writes (2026-12-17: it still expected app.xnkcoach.id).
+  const fs = require('fs'), dir = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'hub-'));
+  hub.write(dir, files);
+  const problems = require('../tools/hub-verify').verifySite(dir, cfg);
+  assert.deepEqual(problems.filter(p => p.includes('claudia/')), []);
   const info = files['claudia/info/index.html'];
   assert.ok(info.includes(ENG) && !info.includes(EXEC(1)) && info.includes('https://app.xnkcoach.id/claudia/klien/'), 'info: data dari mesin baru, daftar ke portal baru');
   assert.match(info, /connect-src 'self' https:\/\/abcdefghijklmnopqrst\.supabase\.co;/);
