@@ -246,7 +246,7 @@
     if (!el || !me) return;
     const total = Number(me.totalSessions) || 0, used = Number(me.usedSessions) || 0, rem = Math.max(0, total - used);
     const r = window.myRenewal, wait = r && r.status === 'menunggu';
-    const rp = n => 'Rp ' + String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const rp = n => curIdr() ? 'Rp ' + String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : fmtCur(n);
     let html = pxHead('Paket saya', '') + '<div class="px-band gfx-kontur"></div><div class="px-col"><section class="card-ink gfx-geo px-hang" id="pack-hero"><span class="ih-eyebrow">Paket aktif</span>' +
       '<p style="font-size:var(--fs-2xl);font-weight:800;letter-spacing:-0.02em;margin-top:6px;max-width:calc(100% - 72px)">' + h(me.packageName || 'Belum ada paket') + '</p>';
     if (total) html += '<p style="margin-top:14px;font-weight:700"><span class="num" style="font-size:var(--fs-3xl);font-weight:800">' + rem + '</span> dari ' + total + ' sesi tersisa</p>' +

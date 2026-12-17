@@ -36,7 +36,7 @@ test('every push title and body the server writes has an English line', () => {
   const S = require('../tools/i18n-server.js');
   const cat = Object.assign({}, require('../i18n/server-en.json'), require('../i18n/push-en.json'));
   // Joined with a choice inside; the concrete sentences are in push-en.json.
-  const viaChoice = new Set(['Kak {}, sisa {} Rp{} Bayar di aplikasi.', 'Kak {}, waktunya makan {}. Catat makananmu di Latihan → Makan.']);
+  const viaChoice = new Set(['Kak {}, sisa {} Rp{} Bayar di aplikasi.', 'Kak {}, sisa {} {} Bayar di aplikasi.', 'Kak {}, waktunya makan {}. Catat makananmu di Latihan → Makan.']);
   const r = S.segments({ push: true });
   const missing = [...r.exact.keys(), ...r.tpl.keys()].filter(k => !cat[k] && !viaChoice.has(k));
   assert.deepEqual(missing, [], 'add these to i18n/push-en.json, then run tools/i18n-extract.js');

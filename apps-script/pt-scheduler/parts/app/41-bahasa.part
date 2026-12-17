@@ -32,6 +32,32 @@
     return '<div class="card-flat stack"><span class="label">Bahasa</span><div class="seg" id="lang-seg-2" role="radiogroup" aria-label="Bahasa"></div>' +
       '<p class="hint">Tersimpan di perangkat ini saja.</p></div>';
   };
+  // Fase AM (W4): mata uang akun, di bawah Bahasa. Hanya tampil bila pilihan bahasa ada atau mata uang sudah bukan IDR,
+  // jadi Pengaturan coach Indonesia tidak berubah. Server menolak ganti mata uang setelah ada catatan keuangan.
+  const CUR_NAMES = [['IDR', 'Rupiah (Rp)'], ['USD', 'US dollar ($)'], ['EUR', 'Euro (€)'], ['GBP', 'British pound (£)'], ['AUD', 'Australian dollar (A$)'],
+    ['CAD', 'Canadian dollar (C$)'], ['NZD', 'New Zealand dollar (NZ$)'], ['SGD', 'Singapore dollar (S$)'], ['MYR', 'Ringgit (RM)'],
+    ['PHP', 'Philippine peso (₱)'], ['THB', 'Thai baht (฿)'], ['AED', 'UAE dirham (AED)'], ['SAR', 'Saudi riyal (SAR)'], ['JPY', 'Japanese yen (¥)']];
+  window.curCardHtml = function () {
+    if (!langOn() && curIdr()) return '';
+    if (window.isCoachRole && window.isCoachRole()) return '';
+    const cur = curCode();
+    return '<div class="card-flat stack"><label class="label" for="set-cur">Mata uang</label><select class="select" id="set-cur" onchange="window.setCurSel(this)">' +
+      CUR_NAMES.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + h(o[1]) + '</option>'; }).join('') +
+      '</select><p class="hint">Pilih sebelum mencatat tagihan. Setelah ada catatan keuangan, mata uang tidak bisa diganti. Harga paket tidak dikonversi.</p></div>';
+  };
+  window.setCurSel = function (el) {
+    const want = el.value, was = curCode();
+    el.disabled = true;
+    adminCall('setCoachCurrency', want).then(function (r) {
+      el.disabled = false;
+      setCurFrom(r && r.cur && r.cur !== 'IDR' ? { cur: r.cur } : null);
+      window.showToast('Mata uang disimpan.');
+      if (window.updateUI) window.updateUI();
+    }).catch(function (err) {
+      el.disabled = false; el.value = was;
+      window.showToast(waitErr(err));
+    });
+  };
   // Portal di layar lebar (Saya → Tampilan).
   window.langDeskRow = function () {
     if (!langOn()) return '';

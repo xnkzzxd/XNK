@@ -1400,7 +1400,7 @@ function sendTagihanDigest_(ctx) {
     if (v.remaining <= 0 || v.lateDays <= 0 || !v.phone) return;
     var c = idx[v.memberId];
     if (c && (c.hold || (c.off || []).indexOf('tagihan') !== -1)) return;
-    items.push({ name: String(v.name).split(' ')[0], phone: v.phone, fact: 'sisa Rp' + v.remaining, enV: { paket: v.packageName, sisa: String(v.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, ',') }, text: _rmdFill_(tpl, { nama: String(v.name).split(' ')[0], paket: v.packageName, sisa: String(v.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.') }) });
+    items.push({ name: String(v.name).split(' ')[0], phone: v.phone, fact: 'sisa ' + _money_(v.remaining, 'Rp' + v.remaining), enV: { paket: v.packageName, sisa: _money_(v.remaining, 'Rp' + String(v.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, ',')) }, text: _rmdFill_(_coachCur_() === 'IDR' ? tpl : String(tpl).replace(/Rp\s?\{sisa\}/g, '{sisa}'), { nama: String(v.name).split(' ')[0], paket: v.packageName, sisa: _money_(v.remaining, String(v.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.')) }) });
   });
   return _rmdSendDigest_('Tagihan', _rmdDateLabel_(today), items, []);
 }
@@ -1413,7 +1413,7 @@ function sendRingkasanOwner_(ctx) {
   var sum = _monthSummary_(y, m);
   if (!sum.sessions && !sum.newClients && !sum.revenue) { Logger.log('Ringkasan owner: tidak ada data bulan lalu.'); return true; }
   if (!_telegramReady_()) return false;
-  var rp = function(n) { return 'Rp ' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+  var rp = function(n) { return _money_(n, 'Rp ' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')); };
   var lines = sum.targets.map(function(t) { return '\n' + t.label + ': ' + (t.key === 'pendapatan' ? rp(t.actual) + ' dari ' + rp(t.goal) : t.actual + ' dari ' + t.goal) + (t.actual >= t.goal ? ' ✅' : ''); });
   var text = _rmdFill_(_rmdTemplate_('ringkasan-owner'), {
     bulan: RMD_MONTH_NAMES_ID[m - 1] + ' ' + y, sesi: sum.sessions, jam: sum.hours, klienbaru: sum.newClients, pendapatan: rp(sum.revenue), target: lines.join('')

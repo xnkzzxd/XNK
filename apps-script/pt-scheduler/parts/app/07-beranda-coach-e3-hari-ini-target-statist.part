@@ -1,6 +1,6 @@
   // ── Beranda Coach (E3): hari ini, target, statistik ─────────────────────────
   window._hub = null;
-  const rupiah = n => 'Rp ' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const rupiah = n => curIdr() ? 'Rp ' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : fmtCur(n);
   function hubHtml(hub) {
     let html = '<div class="stack" style="gap:16px;margin-bottom:16px">';
     html += '<div class="card-flat stack" style="gap:6px"><div class="row-between"><p class="eyebrow">Hari ini</p><span class="li-sub">' + hub.today.length + ' sesi</span></div>';

@@ -6,7 +6,72 @@
     // (lihat LandingScript.html) atau App.html.
     // =============================================================================
     function formatRp(angka) {
+      if (!curIdr()) return fmtCur(angka);
       return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(angka);
+    }
+
+    // Fase AM (W4): mata uang akun coach. Uang selalu bilangan bulat dalam satuan terkecil (rupiah utuh, sen untuk USD …;
+    // pilihan Zan 2026-12-17). IDR = semua tampilan persis seperti sebelumnya. Kodenya datang dari bootstrap (loc.cur) dan
+    // disimpan di perangkat (xnk_cur) supaya buka berikutnya langsung benar.
+    const CUR_DIGITS = { IDR: 0, JPY: 0 };
+    const CUR_SYMBOL = { IDR: 'Rp', USD: '$', EUR: '€', GBP: '£', AUD: 'A$', CAD: 'C$', NZD: 'NZ$', SGD: 'S$', MYR: 'RM', PHP: '₱', THB: '฿', AED: 'AED ', SAR: 'SAR ', JPY: '¥' };
+    function curCode() {
+      if (!window.XNK_CUR) { try { window.XNK_CUR = localStorage.getItem('xnk_cur') || 'IDR'; } catch (e) { window.XNK_CUR = 'IDR'; } }
+      return window.XNK_CUR;
+    }
+    function curIdr() { return curCode() === 'IDR'; }
+    function curDigits() { const c = curCode(); return CUR_DIGITS[c] == null ? 2 : CUR_DIGITS[c]; }
+    function curSymbol() { const c = curCode(); return CUR_SYMBOL[c] || c + ' '; }
+    // 1250 USD → "$12.50"; sama dengan _fmtCur_ di server (Lokal.gs).
+    function fmtCur(n) {
+      const d = curDigits(), v = Math.round(Number(n) || 0), a = Math.abs(v), p = Math.pow(10, d);
+      let frac = d ? String(a % p) : '';
+      while (frac.length < d) frac = '0' + frac;
+      return (v < 0 ? '−' : '') + curSymbol() + String(d ? Math.floor(a / p) : a).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (d ? '.' + frac : '');
+    }
+    // Ringkas untuk tile: "$12.3k", "€1.2M"; di bawah 10.000 satuan = penuh.
+    function fmtCurShort(n) {
+      const u = Math.abs(Number(n) || 0) / Math.pow(10, curDigits()), sg = n < 0 ? '−' : '';
+      if (u >= 1e6) return sg + curSymbol() + (Math.round(u / 1e5) / 10) + 'M';
+      if (u >= 1e4) return sg + curSymbol() + (Math.round(u / 100) / 10) + 'k';
+      return fmtCur(n);
+    }
+    // Isian uang → satuan terkecil. Mata uang lain: "12.50" / "12,50" / "1,234.50" → 1250. IDR: digit saja (seperti dulu).
+    function moneyIn(s) {
+      s = String(s == null ? '' : s).trim();
+      if (curIdr()) return parseInt(s.replace(/\D/g, ''), 10) || 0;
+      const d = curDigits();
+      let t = s.replace(/[^\d.,]/g, '');
+      const last = Math.max(t.lastIndexOf('.'), t.lastIndexOf(','));
+      let whole = t, frac = '';
+      if (last !== -1 && d && t.length - last - 1 <= d) { whole = t.slice(0, last); frac = t.slice(last + 1); }
+      whole = whole.replace(/\D/g, ''); frac = (frac.replace(/\D/g, '') + '00').slice(0, d);
+      return (parseInt(whole || '0', 10) * Math.pow(10, d)) + (parseInt(frac || '0', 10) || 0);
+    }
+    // Satuan terkecil → isi kotak isian. IDR: titik ribuan (seperti dulu). Lain: "12.50".
+    function moneyEdit(n) {
+      n = Math.round(Number(n) || 0);
+      if (curIdr()) return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      const d = curDigits();
+      return d ? (n / Math.pow(10, d)).toFixed(d) : String(n);
+    }
+    // Simbol di kotak isian ("Rp" di Index.html) dan papan ketik desimal untuk mata uang bersen.
+    function curPaint(root) {
+      if (curIdr()) return;
+      (root || document).querySelectorAll('.input-affix .affix').forEach(function (el) {
+        if (el.textContent.trim() !== 'Rp' && !el.hasAttribute('data-cur')) return;
+        el.setAttribute('data-cur', ''); el.textContent = curSymbol().trim();
+        const inp = el.parentNode && el.parentNode.querySelector('input');
+        if (inp && curDigits()) { inp.setAttribute('inputmode', 'decimal'); if (inp.placeholder) inp.placeholder = ''; }
+      });
+    }
+    // Dari jawaban bootstrap: loc = {cur} atau null (= IDR).
+    function setCurFrom(loc) {
+      const c = loc && loc.cur ? String(loc.cur) : 'IDR';
+      if (c === curCode()) { curPaint(); return; }
+      window.XNK_CUR = c;
+      try { if (c === 'IDR') localStorage.removeItem('xnk_cur'); else localStorage.setItem('xnk_cur', c); } catch (e) {}
+      curPaint();
     }
 
     // Nomor WA Indonesia ke format 62xxxxxxxxxx (digit saja).

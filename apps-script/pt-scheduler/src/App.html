@@ -196,6 +196,7 @@
   }
 
   const rupiahShort = v => {
+    if (!curIdr()) return fmtCurShort(v);
     if (v >= 1e9) return 'Rp' + (v / 1e9).toFixed(1).replace('.', ',') + ' M';
     if (v >= 1e6) return 'Rp' + (v / 1e6).toFixed(1).replace('.', ',') + ' jt';
     return formatRp(v);
@@ -1374,7 +1375,7 @@
 
   // [id, ikon, judul, kelompok, kata cari]. Kelompok = jarak di daftar (ala macOS), tanpa judul kelompok.
   const SET_SECTIONS = [
-    ['tampilan', 'sun-moon', 'Tampilan', 0, 'tema gelap terang fitur klien'],
+    ['tampilan', 'sun-moon', 'Tampilan', 0, 'tema gelap terang fitur klien bahasa mata uang'],
     ['akun', 'user-round', 'Akun', 0, 'keluar unduh data langganan paket coach aplikasi pasang'],
     ['keamanan', 'lock', 'Keamanan', 0, 'pin sandi login sesi kunci'],
     ['paket', 'package', 'Paket & Harga', 1, 'harga kategori urutan'],
@@ -1449,6 +1450,7 @@
       return '<div class="card-flat stack"><span class="label">Tema tampilan</span><div class="seg" id="theme-seg-2" role="radiogroup" aria-label="Tema"></div>' +
         '<p class="hint">Tersimpan di perangkat ini saja.</p></div>' +
         (window.langCardHtml ? window.langCardHtml() : '') +   // Fase AM
+        (window.curCardHtml ? window.curCardHtml() : '') +   // Fase AM: mata uang
         (window.lockSettingsCard ? window.lockSettingsCard(setState.data) : '') +   // Fase AH: saklar utama kunci fitur klien, dekat bagian atas
         '<div class="card-flat stack"><div class="row-between"><div><p class="li-title">Panduan klien baru</p><p class="li-sub">Layar gelap yang menunjukkan tombol yang perlu diklik di portal, untuk klien yang baru daftar.</p></div>' +
         '<label class="toggle"><input type="checkbox" id="set-client-guide" onchange="window.setClientGuide(this)" aria-label="Panduan klien baru"' + (setState.data.clientGuideEnabled !== false ? ' checked' : '') + '><span></span></label></div>' +
@@ -1779,7 +1781,7 @@
     const s = String(digits || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '');
     return s.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   }
-  window.pkgFormatPrice = function (el) { el.value = pkgFmtPrice(el.value); };
+  window.pkgFormatPrice = function (el) { if (curIdr()) el.value = pkgFmtPrice(el.value); };
   window.pkgFlexChange = function () {
     const flex = $('pkg-flex').checked, s = $('pkg-sessions');
     if (flex) s.value = '';
@@ -1819,7 +1821,7 @@
     }
     $('pkg-name').value = src ? src.namaPaket + (dupOf ? ' (salinan)' : '') : '';
     $('pkg-cat').value = src ? src.kategori : (pkgState.cat !== '__all' ? pkgState.cat : 'regular');
-    $('pkg-price').value = src ? pkgFmtPrice(src.harga) : '';
+    $('pkg-price').value = src ? (curIdr() ? pkgFmtPrice(src.harga) : moneyEdit(src.harga)) : '';
     $('pkg-flex').checked = !!src && src.jumlahSesi === '';
     $('pkg-sessions').value = src && src.jumlahSesi !== '' ? src.jumlahSesi : '';
     window.pkgFlexChange();
@@ -1851,7 +1853,7 @@
     const pending = $('pkg-benefit-input').value.trim();
     if (pending) window.pkgAddBenefit();
     const name = $('pkg-name').value.trim();
-    const priceDigits = $('pkg-price').value.replace(/\D/g, '');
+    const priceDigits = curIdr() ? $('pkg-price').value.replace(/\D/g, '') : ($('pkg-price').value.trim() ? String(moneyIn($('pkg-price').value)) : '');
     const flex = $('pkg-flex').checked;
     const sess = $('pkg-sessions').value.trim();
     let bad = false;
@@ -1860,8 +1862,8 @@
     const isClass = $('pkg-class').checked, cap = $('pkg-cap').value.trim();
     if (isClass && (!/^\d+$/.test(cap) || Number(cap) < 2 || Number(cap) > 50)) fail('pkg-f-cap', 'Isi kapasitas 2–50 kursi.');
     if (!name) fail('pkg-f-name', 'Nama paket wajib diisi.');
-    if (!priceDigits) fail('pkg-f-price', 'Isi harga dalam Rupiah.');
-    else if (Number(priceDigits) > 100000000) fail('pkg-f-price', 'Harga maksimal Rp 100.000.000.');
+    if (!priceDigits) fail('pkg-f-price', curIdr() ? 'Isi harga dalam Rupiah.' : 'Isi harga.');
+    else if (Number(priceDigits) > 100000000) fail('pkg-f-price', curIdr() ? 'Harga maksimal Rp 100.000.000.' : 'Harga maksimal ' + fmtCur(100000000) + '.');
     if (!flex && (!/^\d+$/.test(sess) || Number(sess) < 1 || Number(sess) > 200)) fail('pkg-f-sessions', 'Isi jumlah sesi 1–200, atau centang Fleksibel.');
     if (bad) return;
     const payload = {
@@ -2938,6 +2940,7 @@
       if (b && 'dataRequests' in b && !window.wqStale(snap)) window.dataReqs = b.dataRequests;   // T-3187 (tidak disimpan di salinan admin)
       if (b && 'bell' in b && window.nbSetInfo) window.nbSetInfo(b.bell);   // Fase AL Wave 3: angka lonceng
       if (b) window.lockOn = b.lockOn === true;   // Fase AH: saklar utama (tanpa field = Library lama = mati)
+      if (b && 'loc' in b) setCurFrom(b.loc);   // Fase AM: mata uang akun
       if (b && window.liveSet) window.liveSet(b.live || null, 'admin');   // T-3184: sinyal langsung (hanya di mesin Supabase)
       ui.dataReady = true;
       window.hideGlobalLoader();
@@ -3231,6 +3234,7 @@
     renderInfoDots();
     window.shareOn = b.shareEnabled !== false;
     if (window.lockSet) window.lockSet(b);   // Fase AH
+    if (b && 'loc' in b) setCurFrom(b.loc);   // Fase AM: mata uang akun
     if (window.pushOnBootstrap) window.pushOnBootstrap(b.pushKey);   // Fase X
     window.myFeedback = { enabled: b.feedbackEnabled !== false, pending: b.pendingRating || null, pkgEval: !!(b.packageEval && b.packageEval.eligible), stars: 0, scheduleId: '' };
     if (b.profile) window.myHold = b.hold || null;   // Fase AD1
@@ -5954,7 +5958,7 @@
 
   // ── Beranda Coach (E3): hari ini, target, statistik ─────────────────────────
   window._hub = null;
-  const rupiah = n => 'Rp ' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const rupiah = n => curIdr() ? 'Rp ' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : fmtCur(n);
   function hubHtml(hub) {
     let html = '<div class="stack" style="gap:16px;margin-bottom:16px">';
     html += '<div class="card-flat stack" style="gap:6px"><div class="row-between"><p class="eyebrow">Hari ini</p><span class="li-sub">' + hub.today.length + ' sesi</span></div>';
@@ -11697,10 +11701,11 @@
   const FIN_CACHE_KEY = 'xnk_fin_cache', FIN_RECENT = 60000, FIN_MAX_AGE = 6 * 3600000, FIN_OVS_MAX = 12;
   const fin = { month: new Date().getMonth() + 1, year: new Date().getFullYear(), tab: 'home', filter: 'open', ov: null, pushed: false, bills: null, exps: null, arrears: null, cats: null, methods: ['Tunai', 'Transfer bank', 'QRIS / e-wallet'], portal: false, billId: null, payPick: '', payId: null, expId: null, proof: null,
     data: null, ovs: {}, at: 0, ver: '', day: '', loaded: false, inflight: null, err: '', barsKey: '', soon: 0, q: '', lunasId: '', autoOpen: false, foldOpen: null };
-  const finRp = function (n) { return (n < 0 ? '−' : '') + 'Rp ' + String(Math.abs(Math.round(n || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
-  const finNum = function (s) { return parseInt(String(s || '').replace(/\D/g, ''), 10) || 0; };
+  const finRp = function (n) { if (!curIdr()) return fmtCur(n); return (n < 0 ? '−' : '') + 'Rp ' + String(Math.abs(Math.round(n || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+  const finNum = function (s) { return moneyIn(s); };
   // S14: angka ringkas untuk tile ("Rp 2,3 jt", "Rp 850 rb"); angka penuh tetap di title / aria-label.
   const finRpShort = window.finRpShort = function (n) {
+    if (!curIdr()) return fmtCurShort(n);
     const v = Math.abs(Math.round(n || 0)), sg = n < 0 ? '−' : '', f = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
     if (v >= 1e9) return sg + 'Rp ' + f(v / 1e9) + ' M';
     if (v >= 1e6) return sg + 'Rp ' + f(v / 1e6) + ' jt';
@@ -12409,7 +12414,7 @@
   };
   function finWaUrl(b) {
     const first = String(b.name || '').split(' ')[0] || '';
-    const text = 'Hai ' + first + ', sisa pembayaran ' + (b.manual ? '' : 'paket ') + b.packageName + ' Rp' + String(b.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '. Terima kasih 🙏';
+    const text = 'Hai ' + first + ', sisa pembayaran ' + (b.manual ? '' : 'paket ') + b.packageName + (curIdr() ? ' Rp' + String(b.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ' ' + fmtCur(b.remaining)) + '. Terima kasih 🙏';
     return 'https://wa.me/' + String(b.phone).replace(/\D/g, '') + '?text=' + encodeURIComponent(text);
   }
   window.finBillMenu = function (id) {
@@ -12417,8 +12422,8 @@
     if (!b) return;
     if (b.manual) { window.finNbOpen(b.id); return; }
     $('fin-bill-title').textContent = b.name || 'Tagihan';
-    $('fin-bill-discount').value = b.discount ? String(b.discount).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
-    $('fin-bill-total').value = String(b.total).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    $('fin-bill-discount').value = b.discount ? moneyEdit(b.discount) : '';
+    $('fin-bill-total').value = moneyEdit(b.total);
     $('fin-bill-reason').value = '';
     $('fin-bill-note').value = b.note || '';
     $('fin-bill-due').value = b.due || '';
@@ -12455,7 +12460,7 @@
   };
 
   // Sheet pembayaran / pengeluaran
-  window.finFmt = function (el) { const n = finNum(el.value); el.value = n ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; };
+  window.finFmt = function (el) { if (!curIdr()) return; const n = finNum(el.value); el.value = n ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; };
   // Gelombang 2: metode dan kategori = menu pilih (tanpa chip, aturan pemilik). ask = baris "Pilih …" di atas, tanpa pilihan awal.
   function finOpts(list, sel, ask) {
     return (ask ? '<option value=""' + (sel ? '' : ' selected') + ' disabled>' + h(ask) + '</option>' : '') +
@@ -12510,7 +12515,7 @@
       $('fin-pay-bill').innerHTML = billSel;
       $('fin-pay-bill').value = billId || (edit ? edit.billId : '');
       $('fin-pay-bill-wrap').classList.toggle('hide', !!billId || !!edit);
-      $('fin-pay-amount').value = remaining ? String(remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : (edit ? String(edit.amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '');
+      $('fin-pay-amount').value = remaining ? moneyEdit(remaining) : (edit ? moneyEdit(edit.amount) : '');
       $('fin-pay-date').value = edit ? edit.date : finToday();
       $('fin-pay-note').value = edit ? edit.note : '';
       $('fin-pay-method').innerHTML = finOpts(fin.methods, edit ? edit.method : fin.methods[0]);
@@ -12524,7 +12529,7 @@
       $('fin-pay-archive').classList.toggle('hide', !edit);
       $('fin-pay-err').textContent = '';
       const sel = $('fin-pay-bill');
-      sel.onchange = function () { const b = bills.filter(function (x) { return x.id === sel.value; })[0]; $('fin-pay-cat-wrap').classList.toggle('hide', !!sel.value); if (b) { $('fin-pay-amount').value = String(b.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); } };
+      sel.onchange = function () { const b = bills.filter(function (x) { return x.id === sel.value; })[0]; $('fin-pay-cat-wrap').classList.toggle('hide', !!sel.value); if (b) { $('fin-pay-amount').value = moneyEdit(b.remaining); } };
       openSheet('sheet-fin-payment');
     };
     if (fin.cats && (fin.data || billId || payId)) { fill(fin.data ? fin.data.bills : []); return; }
@@ -12628,7 +12633,7 @@
       fin.expId = id || null;
       const edit = id ? ((fin.data && fin.data.expenses) || fin.exps || []).filter(function (x) { return x.id === id; })[0] : null;
       $('fin-exp-title').textContent = edit ? 'Ubah pengeluaran' : 'Pengeluaran';
-      $('fin-exp-amount').value = edit ? String(edit.amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+      $('fin-exp-amount').value = edit ? moneyEdit(edit.amount) : '';
       $('fin-exp-date').value = edit ? edit.date : finToday();
       $('fin-exp-note').value = edit ? edit.note : '';
       $('fin-exp-cat').innerHTML = finOpts(finCats('keluar'), edit ? edit.category : finCats('keluar')[0]);
@@ -12685,7 +12690,7 @@
     }).join('') + (cur && !list.some(function (m) { return String(m.id) === cur; }) ? '<option value="' + h(cur) + '" selected>' + h(b.name || cur) + '</option>' : '');
     $('fin-nb-title').textContent = b ? 'Ubah tagihan' : 'Tagihan baru';
     $('fin-nb-what').value = b ? b.packageName : '';
-    $('fin-nb-amount').value = b ? String(b.total).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+    $('fin-nb-amount').value = b ? moneyEdit(b.total) : '';
     $('fin-nb-date').value = b ? b.date : finToday();
     $('fin-nb-due').value = b ? b.due : finAddDays(finToday(), finDueDays());
     $('fin-nb-note').value = b ? b.note : '';
@@ -12864,7 +12869,7 @@
     const r = finRtList().filter(function (x) { return x.id === id; })[0];
     if (!r || window.isTmpId(id)) return;
     fin.rtId = id;
-    $('fin-rt-amount').value = String(r.amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    $('fin-rt-amount').value = moneyEdit(r.amount);
     $('fin-rt-cat').innerHTML = finOpts(finCats('keluar'), r.category);
     $('fin-rt-method').innerHTML = finOpts(fin.methods, r.method);
     $('fin-rt-day').innerHTML = finRtDays(); $('fin-rt-day').value = String(r.day);
@@ -14115,7 +14120,7 @@
     if (!el || !me) return;
     const total = Number(me.totalSessions) || 0, used = Number(me.usedSessions) || 0, rem = Math.max(0, total - used);
     const r = window.myRenewal, wait = r && r.status === 'menunggu';
-    const rp = n => 'Rp ' + String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const rp = n => curIdr() ? 'Rp ' + String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : fmtCur(n);
     let html = pxHead('Paket saya', '') + '<div class="px-band gfx-kontur"></div><div class="px-col"><section class="card-ink gfx-geo px-hang" id="pack-hero"><span class="ih-eyebrow">Paket aktif</span>' +
       '<p style="font-size:var(--fs-2xl);font-weight:800;letter-spacing:-0.02em;margin-top:6px;max-width:calc(100% - 72px)">' + h(me.packageName || 'Belum ada paket') + '</p>';
     if (total) html += '<p style="margin-top:14px;font-weight:700"><span class="num" style="font-size:var(--fs-3xl);font-weight:800">' + rem + '</span> dari ' + total + ' sesi tersisa</p>' +
@@ -17119,8 +17124,9 @@
 
   // ── angka & teks ──
   const pnum = (v, d) => Number(v || 0).toLocaleString('id-ID', { maximumFractionDigits: d == null ? 1 : d });
-  const rupiah = v => 'Rp' + Number(v || 0).toLocaleString('id-ID');
+  const rupiah = v => curIdr() ? 'Rp' + Number(v || 0).toLocaleString('id-ID') : fmtCur(v);
   function rpShort(v) {
+    if (!curIdr()) return fmtCurShort(v);
     v = Number(v) || 0;
     if (v >= 1e6) return 'Rp' + pnum(Math.round(v / 1e5) / 10, 1) + ' jt';
     if (v >= 1e3) return 'Rp' + pnum(Math.round(v / 1e3), 0) + 'rb';
@@ -19595,7 +19601,7 @@
   // melunasi: coach mengetuk Terima di Keuangan. Info bayar (QRIS = data URL) hanya di memori, tidak pernah di perangkat.
   // Tampilan sama dengan lembar bayar paket coach (#sheet-pp, kelas pp-*), yang sudah disetujui pemilik.
   const kp = { id: '', b64: '', busy: false, info: null, infoAt: 0, loading: null, sent: false };
-  const kpRp = function (n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); };
+  const kpRp = function (n) { return curIdr() ? 'Rp ' + Number(n || 0).toLocaleString('id-ID') : fmtCur(n); };
   const kpDay = function (d) { try { return new Date(String(d).length > 10 ? d : d + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }); } catch (e) { return String(d || ''); } };
   function kpOpenBills() {
     // Paling mendesak dulu: bukti ditolak, telat, jatuh tempo terdekat.
@@ -19714,15 +19720,15 @@
     const proof = kp.b64
       ? '<div class="pp-proof"><img src="data:image/jpeg;base64,' + kp.b64 + '" alt="Bukti bayar"><button type="button" class="btn btn-secondary" onclick="window.kpPickFile()">' + icon('image') + 'Ganti foto</button></div>'
       : '<button type="button" class="pp-upload" id="kp-upload" onclick="window.kpPickFile()">' + icon('upload') + '<span><b>Unggah foto bukti</b><span>Tangkapan layar transfer</span></span></button>';
-    const amt = $('kp-amount') ? $('kp-amount').value : String(b.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const amt = $('kp-amount') ? $('kp-amount').value : moneyEdit(b.remaining);
     setHTML(body, (c && c.status === 'ditolak' ? '<p class="pp-note bad">' + icon('circle-alert') + '<span>Bukti ditolak' + (c.reason ? ': ' + h(c.reason) : '') + '</span></p>' : '') +
       pick + total + to +
-      '<div class="field"><label class="label" for="kp-amount">Jumlah dibayar</label><input class="input num" id="kp-amount" type="text" inputmode="numeric" autocomplete="off" value="' + h(amt) + '" oninput="window.kpAmt(this)"></div>' +
+      '<div class="field"><label class="label" for="kp-amount">Jumlah dibayar</label><input class="input num" id="kp-amount" type="text" inputmode="' + (curDigits() ? 'decimal' : 'numeric') + '" autocomplete="off" value="' + h(amt) + '" oninput="window.kpAmt(this)"></div>' +
       '<p class="group-label">Bukti bayar</p>' + proof + '<input type="file" id="kp-file" accept="image/*" class="hide" onchange="window.kpFile(this)">');
     setHTML(foot, '<button type="button" class="btn btn-primary btn-block" id="kp-send"' + (kp.b64 && !kp.busy && info && info.ready ? '' : ' disabled') + ' onclick="window.kpSend()">' + (kp.busy ? 'Mengirim…' : 'Kirim bukti') + '</button>');
     paintIcons();
   }
-  window.kpAmt = function (el) { const n = parseInt(String(el.value).replace(/[^\d]/g, ''), 10); el.value = n ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; };
+  window.kpAmt = function (el) { if (!curIdr()) return; const n = parseInt(String(el.value).replace(/[^\d]/g, ''), 10); el.value = n ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; };
   window.kpRedo = function () { const b = kpBill(kp.id); if (b) delete b.claim; kp.sent = false; kp.b64 = ''; kpDraw(); };
   window.kpCopy = function (v) {
     try { navigator.clipboard.writeText(v).then(function () { window.showToast('Disalin'); }, function () { window.showToast(v); }); } catch (e) { window.showToast(v); }
@@ -19754,7 +19760,7 @@
   window.kpSend = function () {
     const b = kpBill(kp.id);
     if (!b || !kp.b64 || kp.busy) return;
-    const amount = parseInt(String(($('kp-amount') || {}).value || '').replace(/[^\d]/g, ''), 10) || 0;
+    const amount = moneyIn(($('kp-amount') || {}).value || '');
     if (amount <= 0) { window.showToast('Isi jumlah dibayar.'); return; }
     if (amount > b.remaining) { window.showToast('Jumlah melebihi sisa tagihan.'); return; }
     kp.busy = true; kpDraw();
@@ -20053,7 +20059,7 @@
   // Tidak ada yang diunggah atau disimpan di perangkat. Nama klien = nama depan; nomor HP tidak pernah tercetak.
   const FD_W = 1240, FD_H = 1754, FD_M = 96;
   const fd = { mode: 'admin', id: '', kind: 'inv', doc: null, jpg: null, url: '', busy: 0, qris: null };
-  const fdRp = function (n) { return 'Rp ' + String(Math.round(Math.abs(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+  const fdRp = function (n) { return curIdr() ? 'Rp ' + String(Math.round(Math.abs(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : fmtCur(Math.abs(Number(n) || 0)); };
   const fdDay = function (d) { try { return d ? new Date(String(d).slice(0, 10) + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; } catch (e) { return String(d || ''); } };
   const fdFirst = function (s) { return String(s || '').trim().split(/\s+/)[0] || 'Klien'; };
   const fdBrand = function () { return window.brandName ? window.brandName() : 'XNK'; };
@@ -20616,6 +20622,32 @@
     if (!langOn()) return '';
     return '<div class="card-flat stack"><span class="label">Bahasa</span><div class="seg" id="lang-seg-2" role="radiogroup" aria-label="Bahasa"></div>' +
       '<p class="hint">Tersimpan di perangkat ini saja.</p></div>';
+  };
+  // Fase AM (W4): mata uang akun, di bawah Bahasa. Hanya tampil bila pilihan bahasa ada atau mata uang sudah bukan IDR,
+  // jadi Pengaturan coach Indonesia tidak berubah. Server menolak ganti mata uang setelah ada catatan keuangan.
+  const CUR_NAMES = [['IDR', 'Rupiah (Rp)'], ['USD', 'US dollar ($)'], ['EUR', 'Euro (€)'], ['GBP', 'British pound (£)'], ['AUD', 'Australian dollar (A$)'],
+    ['CAD', 'Canadian dollar (C$)'], ['NZD', 'New Zealand dollar (NZ$)'], ['SGD', 'Singapore dollar (S$)'], ['MYR', 'Ringgit (RM)'],
+    ['PHP', 'Philippine peso (₱)'], ['THB', 'Thai baht (฿)'], ['AED', 'UAE dirham (AED)'], ['SAR', 'Saudi riyal (SAR)'], ['JPY', 'Japanese yen (¥)']];
+  window.curCardHtml = function () {
+    if (!langOn() && curIdr()) return '';
+    if (window.isCoachRole && window.isCoachRole()) return '';
+    const cur = curCode();
+    return '<div class="card-flat stack"><label class="label" for="set-cur">Mata uang</label><select class="select" id="set-cur" onchange="window.setCurSel(this)">' +
+      CUR_NAMES.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + h(o[1]) + '</option>'; }).join('') +
+      '</select><p class="hint">Pilih sebelum mencatat tagihan. Setelah ada catatan keuangan, mata uang tidak bisa diganti. Harga paket tidak dikonversi.</p></div>';
+  };
+  window.setCurSel = function (el) {
+    const want = el.value, was = curCode();
+    el.disabled = true;
+    adminCall('setCoachCurrency', want).then(function (r) {
+      el.disabled = false;
+      setCurFrom(r && r.cur && r.cur !== 'IDR' ? { cur: r.cur } : null);
+      window.showToast('Mata uang disimpan.');
+      if (window.updateUI) window.updateUI();
+    }).catch(function (err) {
+      el.disabled = false; el.value = was;
+      window.showToast(waitErr(err));
+    });
   };
   // Portal di layar lebar (Saya → Tampilan).
   window.langDeskRow = function () {

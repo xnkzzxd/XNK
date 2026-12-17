@@ -342,11 +342,13 @@
     mdv.forEach(function (r, i) { while (r.length < 48) r.push(''); r[48] = i === 0 ? 'Fitur Terkunci' : (lockCell[r[0]] || ''); });
     ss.seed('MemberData', mdv);
   }
+  // Fase AM: ?usd = harga contoh dalam sen dolar (1.200.000 → 12000 sen = $120).
+  var USDF = /[?&]usd\b/.test(location.search) ? 0.01 : 1;
   ss.seed('PriceList', [
     ['ID', 'Nama Paket', 'Kategori', 'Harga', 'Jumlah Sesi', 'Durasi', 'Deskripsi', 'Benefit', 'Status Aktif'].concat(KUNCI ? ['Urutan', 'Tipe', 'Kapasitas', 'Jadwal Kelas', 'Kelas Privat', 'Fitur Terkunci'] : []),
-    ['P1', 'Regular 8', 'regular', 1200000, 8, '1 Bulan', '8 sesi privat dalam sebulan.', 'Program latihan,Cek progres', true].concat(KUNCI ? [1, '', '', '', '', 'makan'] : []),
-    ['P2', 'Intensif 12', 'premium', 1650000, 12, '1 Bulan', '12 sesi privat + panduan gizi.', 'Program latihan,Panduan gizi,Cek progres', true].concat(KUNCI ? [1, '', '', '', '', ''] : []),
-    ['P3', 'Coba 4', 'regular', 650000, 4, '2 Minggu', 'Paket coba untuk pemula.', 'Program latihan', true].concat(KUNCI ? [2, '', '', '', '', 'makan,latihan,progres'] : [])
+    ['P1', 'Regular 8', 'regular', 1200000 * USDF, 8, '1 Bulan', '8 sesi privat dalam sebulan.', 'Program latihan,Cek progres', true].concat(KUNCI ? [1, '', '', '', '', 'makan'] : []),
+    ['P2', 'Intensif 12', 'premium', 1650000 * USDF, 12, '1 Bulan', '12 sesi privat + panduan gizi.', 'Program latihan,Panduan gizi,Cek progres', true].concat(KUNCI ? [1, '', '', '', '', ''] : []),
+    ['P3', 'Coba 4', 'regular', 650000 * USDF, 4, '2 Minggu', 'Paket coba untuk pemula.', 'Program latihan', true].concat(KUNCI ? [2, '', '', '', '', 'makan,latihan,progres'] : [])
   ]);
   ss.seed('Coaches', [['ID', 'Nama Coach', 'No WA', 'Spesialisasi', 'Foto URL', 'Bio', 'Pengalaman'],
     ['C-1', 'Coach Demo', '6281200009999', 'Strength & fat loss', '', 'Coach contoh untuk demo XNK.', '5 Tahun']]);
@@ -375,7 +377,7 @@
     ['DRQ-1', 'PT-3', 'perbaiki', 'minta', 'Tanggal lahir tertulis 1990, seharusnya 1992. Tinggi badan 158 cm, bukan 168.', new Date(Date.now() - 20 * 3600000).toISOString(), new Date(Date.now() + 52 * 3600000).toISOString(), '', 'klien', '', '', ''],
     ['DRQ-2', 'PT-4', 'hapus', 'minta', '', new Date(Date.now() - 9 * DAY).toISOString(), new Date(Date.now() + 21 * DAY).toISOString(), '', 'klien', '', 'h7', '']]);
   ss.seed('Members', [['ID Transaksi', 'ID Member', 'Tanggal', 'Jenis', 'Paket ID', 'Nama Paket', 'Jumlah Sesi', 'Coach ID', 'Nama Coach', 'Catatan', 'Harga']]
-    .concat(clients.map(function (c, i) { return ['T' + (i + 1), c[0], dmy(-Math.min(c[8], 25 - i * 3)), i % 2 ? 'Perpanjang' : 'Baru', c[4], pkgName[c[4]], c[5], 'C-1', 'Coach Demo', '', { P1: 1200000, P2: 1650000, P3: 650000 }[c[4]]]; })));
+    .concat(clients.map(function (c, i) { return ['T' + (i + 1), c[0], dmy(-Math.min(c[8], 25 - i * 3)), i % 2 ? 'Perpanjang' : 'Baru', c[4], pkgName[c[4]], c[5], 'C-1', 'Coach Demo', '', { P1: 1200000, P2: 1650000, P3: 650000 }[c[4]] * USDF]; })));
 
   var token = call('adminLogin', DEMO_PIN).token;
   var seed = function (name) {   // a failing seed step only loses that bit of sample data
@@ -403,6 +405,8 @@
     var last = past[c[0]][past[c[0]].length - 1];
     if (last) seed('saveSessionNote', token, last, { dilatih: 'Squat & deadlift, teknik makin rapi', fokus: 'Naikkan beban squat 2,5 kg', rpe: 8, pribadi: 'Lutut kanan sedikit masuk, ingatkan.' });
   });
+  // Fase AM: ?usd = akun coach memakai dolar AS (harga contoh dibagi 100 di atas).
+  if (/[?&]usd\b/.test(location.search)) props.COACH_CURRENCY = 'USD';
   // Keuangan Gelombang 1: ?keuangan = Keuangan menyala dengan tagihan terbuka (telat, DP, jatuh tempo), pembayaran dan
   // pengeluaran 6 bulan, info bayar terisi; ?keuangandasar = sama, paket coach Free (Keuangan dasar saja).
   if (/[?&]keuangan(dasar)?\b/.test(location.search)) {
@@ -411,13 +415,13 @@
     var now = new Date().toISOString();
     var bill = function (id, c, pkg, price, day, due) {
       seed('_finAppend_', 'Tagihan', { 'ID Tagihan': id, 'Transaksi ID': 'TX-' + id, 'Member ID': c[0], 'Nama Klien': c[1], 'Paket ID': pkg, 'Nama Paket': pkgName[pkg], 'Coach ID': 'C-1',
-        Tanggal: wibDay(day), Total: price, Diskon: 0, Status: 'Belum bayar', Catatan: '', 'Dibuat Pada': now, 'Diubah Pada': now, 'Jatuh Tempo': wibDay(due) });
+        Tanggal: wibDay(day), Total: price * USDF, Diskon: 0, Status: 'Belum bayar', Catatan: '', 'Dibuat Pada': now, 'Diubah Pada': now, 'Jatuh Tempo': wibDay(due) });
     };
     var pay = function (id, billId, c, day, amount, method, cat) {
-      seed('_finAppend_', 'Pembayaran', { 'ID Bayar': id, 'ID Tagihan': billId || '', 'Member ID': c ? c[0] : '', Tanggal: wibDay(day), Jumlah: amount, Metode: method, Kategori: cat || 'Paket', Catatan: '', 'Dibuat Pada': now, 'Diubah Pada': now, 'Coach ID': 'C-1' });
+      seed('_finAppend_', 'Pembayaran', { 'ID Bayar': id, 'ID Tagihan': billId || '', 'Member ID': c ? c[0] : '', Tanggal: wibDay(day), Jumlah: amount * USDF, Metode: method, Kategori: cat || 'Paket', Catatan: '', 'Dibuat Pada': now, 'Diubah Pada': now, 'Coach ID': 'C-1' });
     };
     var spend = function (id, day, cat, amount) {
-      seed('_finAppend_', 'Pengeluaran', { 'ID Keluar': id, Tanggal: wibDay(day), Kategori: cat, Jumlah: amount, Metode: 'Transfer bank', Catatan: '', 'Coach ID': 'C-1', 'Dibuat Pada': now, 'Diubah Pada': now });
+      seed('_finAppend_', 'Pengeluaran', { 'ID Keluar': id, Tanggal: wibDay(day), Kategori: cat, Jumlah: amount * USDF, Metode: 'Transfer bank', Catatan: '', 'Coach ID': 'C-1', 'Dibuat Pada': now, 'Diubah Pada': now });
     };
     bill('TG-D1', clients[2], 'P1', 1200000, -9, -6);    // Dewi: telat 6 hari
     bill('TG-D2', clients[1], 'P2', 1650000, -5, -2);    // Bima: DP, telat 2 hari
@@ -443,8 +447,8 @@
     // Gelombang 2: satu tagihan manual (sesi satuan) dan dua pengeluaran rutin.
     seed('saveManualBill', token, { memberId: clients[3][0], title: 'Sesi satuan', amount: 150000, date: wibDay(-1), due: wibDay(2) });
     if (!/[?&]keuangandasar\b/.test(location.search)) {
-      seed('saveRecurringExpense', token, { amount: 450000, category: 'Lainnya', method: 'Transfer bank', day: 1, note: 'Internet' });
-      seed('saveRecurringExpense', token, { amount: 1500000, category: 'Sewa tempat', method: 'Transfer bank', day: 28, note: 'Sewa studio' });
+      seed('saveRecurringExpense', token, { amount: 450000 * USDF, category: 'Lainnya', method: 'Transfer bank', day: 1, note: 'Internet' });
+      seed('saveRecurringExpense', token, { amount: 1500000 * USDF, category: 'Sewa tempat', method: 'Transfer bank', day: 28, note: 'Sewa studio' });
     }
     // Gelombang 3: QRIS contoh, tagihan terbuka untuk Sari (portal: tombol Bayar), Bima sudah mengirim bukti (panel: Perlu dicek).
     var demoImg = function (kind) {
@@ -468,7 +472,7 @@
     bill('TG-S0', clients[0], 'P1', 1200000, -40, -37);  // Gelombang 4: paket Sari sebelumnya, lunas (portal: kuitansi)
     pay('BY-S0', 'TG-S0', clients[0], -38, 1200000, 'Transfer bank');
     bill('TG-S1', clients[0], 'P2', 1650000, -2, 1);     // Sari: jatuh tempo besok
-    seed('submitMyPayProof', call('memberLoginByKey', clients[1][7]).token, 'TG-D2', 850000, demoImg('bukti'), 'image/jpeg');
+    seed('submitMyPayProof', call('memberLoginByKey', clients[1][7]).token, 'TG-D2', 850000 * USDF, demoImg('bukti'), 'image/jpeg');
     seed('runFinNumberJob_');   // Gelombang 4: nomor invoice untuk tagihan contoh (urut tanggal)
     seed('_bustFin_');
     localStorage.setItem('xnk_fin_on', '1');

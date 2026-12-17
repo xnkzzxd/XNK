@@ -42,8 +42,9 @@
 
   // ── angka & teks ──
   const pnum = (v, d) => Number(v || 0).toLocaleString('id-ID', { maximumFractionDigits: d == null ? 1 : d });
-  const rupiah = v => 'Rp' + Number(v || 0).toLocaleString('id-ID');
+  const rupiah = v => curIdr() ? 'Rp' + Number(v || 0).toLocaleString('id-ID') : fmtCur(v);
   function rpShort(v) {
+    if (!curIdr()) return fmtCurShort(v);
     v = Number(v) || 0;
     if (v >= 1e6) return 'Rp' + pnum(Math.round(v / 1e5) / 10, 1) + ' jt';
     if (v >= 1e3) return 'Rp' + pnum(Math.round(v / 1e3), 0) + 'rb';
