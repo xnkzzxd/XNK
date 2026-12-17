@@ -20,20 +20,20 @@ const I18N = require('./i18n.js');
 
 const SRC = path.join(__dirname, '..', 'src');
 // Files whose text never reaches the screen (data, door list, owner-only logs) or has its own English set (W13).
-const SKIP_FILE = /^(Api|Idem|Kuota|Rapikan|Unduh|HubStatus|Update No WA|ReminderTeks.*|.*Data)\.gs$/;
+const SKIP_FILE = /^(Api|Idem|TeksEn|Kuota|Rapikan|Unduh|HubStatus|Update No WA|ReminderTeks.*|.*Data)\.gs$/;
 // Calls whose string arguments are keys, sheet names, logs or owner-only Telegram, not screen text.
 const CODE_CALLS = new Set(['getOrCreateSheet_', 'getSheetByName', 'insertSheet', 'getRange', 'getProperty', 'setProperty',
   'deleteProperty', '_numProp_', 'log', 'warn', 'info', 'error', 'kirimNotifTelegram_', 'kirimTelegramTombol_', '_colIdx_',
   'indexOf', 'includes', 'startsWith', 'endsWith', 'split', 'join', 'replace', 'match', 'test', 'RegExp', 'get', 'put',
   'remove', 'formatDate', 'parse', 'stringify', 'fetch', '_hdr_', '_col_', 'map']);
 
-function codeCtx(node, parent, key) {
+function codeCtx(node, parent, key, inPush) {
   if (!parent) return false;
   if (parent.type === 'Property' && key === 'key') return true;
   if (parent.type === 'MemberExpression' && key === 'property') return true;
   if (parent.type === 'BinaryExpression' && /^(===|!==|==|!=|in)$/.test(parent.operator)) return true;
   if (parent.type === 'SwitchCase' && key === 'test') return true;
-  if ((parent.type === 'CallExpression' || parent.type === 'NewExpression') && key === 'arguments') {
+  if (!inPush && (parent.type === 'CallExpression' || parent.type === 'NewExpression') && key === 'arguments') {
     const c = parent.callee;
     const name = c.type === 'Identifier' ? c.name : (c.type === 'MemberExpression' && !c.computed ? c.property.name : '');
     if (CODE_CALLS.has(name)) return true;
@@ -53,14 +53,24 @@ function readable(s) {
   return true;
 }
 
-function segments() {
+function segments(opts) {
+  const onlyPush = !!(opts && opts.push);   // only text inside {title, body} objects (push notifications)
   const exact = new Map(), tpl = new Map();
-  const add = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+  let inP = 0;
+  const add = (m, k) => { if (!onlyPush || inP) m.set(k, (m.get(k) || 0) + 1); };
   for (const f of fs.readdirSync(SRC).filter(f => f.endsWith('.gs') && !SKIP_FILE.test(f)).sort()) {
     const ast = acorn.parse(fs.readFileSync(path.join(SRC, f), 'utf8'), { ecmaVersion: 'latest' });
     (function walk(n, p, k) {
       if (!n || typeof n.type !== 'string') return;
-      if (codeCtx(n, p, k)) return;
+      if (codeCtx(n, p, k, onlyPush)) return;
+      if (n.type === 'ObjectExpression' && onlyPush) {
+        const key = x => x.key && (x.key.name || x.key.value);
+        const ks = n.properties.map(key);
+        if (ks.includes('title') && ks.includes('body')) {
+          n.properties.forEach(x => { const push = key(x) === 'title' || key(x) === 'body'; if (push) inP++; walk(x.value, x, 'value'); if (push) inP--; });
+          return;
+        }
+      }
       if (n.type === 'BinaryExpression' && n.operator === '+') {
         const parts = [];
         (function fl(x) { if (x.type === 'BinaryExpression' && x.operator === '+') { fl(x.left); fl(x.right); } else parts.push(x); })(n);
@@ -120,4 +130,18 @@ function runtime(t) {
     'window.XNK_TR=function(s){return tr(s,0);};})();\n';
 }
 
-module.exports = { segments, table, runtime, readable };
+/** src/TeksEnData.gs: the table for push in English (src/TeksEn.gs). Server text + push-only entries (i18n/push-en.json win). */
+function gsData(serverCat, pushCat) {
+  // Server lines: short labels (titles like "Sesi besok") and the push templates; never "XNK" (the Library shows the coach's brand).
+  const seg = segments({ push: true }), keep = {};
+  for (const [id, en] of Object.entries(serverCat)) {
+    if (!en || /XNK/.test(id + en)) continue;
+    if (seg.exact.has(id) || seg.tpl.has(id) || (!id.includes('{}') && id.length <= 40)) keep[id] = en;
+  }
+  const t = table(Object.assign(keep, pushCat));
+  return '// Dibuat oleh tools/i18n-extract.js dari i18n/server-en.json + i18n/push-en.json. Jangan disunting manual.\n' +
+    'var TEKS_EN_ = ' + JSON.stringify(t.exact, null, 0) + ';\n' +
+    'var TEKS_EN_TPL_ = ' + JSON.stringify(t.tpl, null, 0) + ';\n';
+}
+
+module.exports = { segments, table, runtime, readable, gsData };

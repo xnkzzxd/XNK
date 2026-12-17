@@ -22,7 +22,7 @@
 
 var PUSH_SUBS_SHEET = 'PushSubs';
 var PUSH_OUT_SHEET = 'PushOutbox';
-var PUSH_SUBS_HEADERS = ['Sub ID', 'Peran', 'Member ID', 'Endpoint', 'p256dh', 'auth', 'Label', 'Dibuat', 'Terakhir Terlihat', 'Mati', 'Gagal'];
+var PUSH_SUBS_HEADERS = ['Sub ID', 'Peran', 'Member ID', 'Endpoint', 'p256dh', 'auth', 'Label', 'Dibuat', 'Terakhir Terlihat', 'Mati', 'Gagal', 'Bahasa'];   // Bahasa: Fase AM ('en' = push dalam English, TeksEn.gs)
 var PUSH_OUT_HEADERS = ['ID', 'Kunci', 'Dibuat', 'Sub ID', 'Jenis', 'Judul', 'Isi', 'URL', 'Status', 'Percobaan', 'Diambil', 'Kirim Setelah', 'Tag'];
 var PUSH_GROUPS_MEMBER = ['sesi', 'pr', 'makan', 'tagihan'];   // tagihan: Keuangan Gelombang 3 (bukti diterima / ditolak) + 4 (tagihan baru, jatuh tempo)
 // Grup coach: NOTIF_ADMIN_GROUPS di Notif.gs (sesi, booking, batal, klien, perpanjangan, cuti, ulasan, kesehatan, data, keamanan, aktivitas).
@@ -105,7 +105,7 @@ function _pushSubsAll_() {
     if (!r[0]) continue;
     out.push({ id: String(r[0]), role: String(r[1]), memberId: String(r[2]), endpoint: String(r[3]), p256dh: String(r[4]), auth: String(r[5]),
       label: String(r[6] || ''), created: Number(r[7]) || 0, seen: Number(r[8]) || 0, off: _pushEffOff_(String(r[1]), _pushOffFrom_(r[9])),
-      offRaw: _pushOffFrom_(r[9]), fails: Number(r[10]) || 0, rowNum: i + 1 });
+      offRaw: _pushOffFrom_(r[9]), fails: Number(r[10]) || 0, lang: _pushLangOf_(r[11]), rowNum: i + 1 });
   }
   return out;
 }
@@ -118,10 +118,10 @@ function _pushStatus_(role, memberId, endpoint) {
   var cur = null;
   if (endpoint) { var id = _pushSubId_(String(endpoint)); mine.forEach(function(s) { if (s.id === id) cur = s; }); }
   return { on: true, key: _pushPublicKey_(), kinds: _pushGroupsFor_(role).slice(), quiet: role === 'admin' ? _notifQuietChoice_() : '',
-    devices: mine.map(_pushDeviceView_), current: { subscribed: !!cur, off: cur ? cur.off : [] } };
+    devices: mine.map(_pushDeviceView_), current: { subscribed: !!cur, off: cur ? cur.off : [], lang: cur ? cur.lang : '' } };
 }
 
-function _pushSave_(role, memberId, sub, label) {
+function _pushSave_(role, memberId, sub, label, lang) {
   if (!_pushOn_()) throw new Error('Notifikasi belum diaktifkan oleh admin.');
   var s = _pushCleanSub_(sub);
   var id = _pushSubId_(s.endpoint);
@@ -137,13 +137,15 @@ function _pushSave_(role, memberId, sub, label) {
       // Perangkat yang sama, mungkin akun lain yang masuk: ikut akun yang sekarang. Pilihan grup dipertahankan bila akun sama.
       var keepOff = (same.role === role && same.memberId === memberId) ? same.offRaw.join(',') : '';
       sheet.getRange(same.rowNum, 2, 1, 10).setValues([[role, memberId, s.endpoint, s.p256dh, s.auth, name || same.label, same.created || now, now, keepOff, 0]]);
+      if (lang !== undefined) { _pushEnsureSubCols_(sheet); sheet.getRange(same.rowNum, 12).setValue(_pushLangOf_(lang)); }
       return;
     }
     // Penuh: hapus yang paling lama tidak terlihat (dari bawah ke atas supaya nomor baris tetap benar).
     var mine = all.filter(function(x) { return x.role === role && x.memberId === memberId; }).sort(function(a, b) { return a.seen - b.seen; });
     var drop = mine.slice(0, Math.max(0, mine.length - cap + 1)).map(function(x) { return x.rowNum; }).sort(function(a, b) { return b - a; });
     drop.forEach(function(n) { sheet.deleteRow(n); });
-    _appendRow_(sheet, [id, role, memberId, s.endpoint, s.p256dh, s.auth, name, now, now, '', 0]);
+    if (_pushLangOf_(lang)) { _pushEnsureSubCols_(sheet); _appendRow_(sheet, [id, role, memberId, s.endpoint, s.p256dh, s.auth, name, now, now, '', 0, 'en']); }
+    else _appendRow_(sheet, [id, role, memberId, s.endpoint, s.p256dh, s.auth, name, now, now, '', 0]);
   });
   return _pushStatus_(role, memberId, s.endpoint);
 }
@@ -176,14 +178,14 @@ function _pushPrefs_(role, memberId, endpoint, off) {
 // ---- fungsi publik: klien (member dari token) ---------------------------------
 
 function getMyPushStatus(memberToken, endpoint) { var m = requireMember_(memberToken); return _pushStatus_('member', String(m.row[0]).trim(), endpoint); }
-function saveMyPush(memberToken, sub, label) { var m = requireMember_(memberToken); return _pushSave_('member', String(m.row[0]).trim(), sub, label); }
+function saveMyPush(memberToken, sub, label, lang) { var m = requireMember_(memberToken); return _pushSave_('member', String(m.row[0]).trim(), sub, label, lang); }
 function removeMyPush(memberToken, endpoint) { var m = requireMember_(memberToken); return _pushRemove_('member', String(m.row[0]).trim(), endpoint); }
 function setMyPushPrefs(memberToken, endpoint, off) { var m = requireMember_(memberToken); return _pushPrefs_('member', String(m.row[0]).trim(), endpoint, off); }
 
 // ---- fungsi publik: coach (admin) --------------------------------------------
 
 function getAdminPushStatus(token, endpoint) { requireAdmin_(token); return _pushStatus_('admin', 'admin', endpoint); }
-function saveAdminPush(token, sub, label) { requireAdmin_(token); return _pushSave_('admin', 'admin', sub, label); }
+function saveAdminPush(token, sub, label, lang) { requireAdmin_(token); return _pushSave_('admin', 'admin', sub, label, lang); }
 function removeAdminPush(token, endpoint) { requireAdmin_(token); return _pushRemove_('admin', 'admin', endpoint); }
 function setAdminPushPrefs(token, endpoint, off) { requireAdmin_(token); return _pushPrefs_('admin', 'admin', endpoint, off); }
 
@@ -330,7 +332,8 @@ function _pushEnqueue_(msgs, subs) {
       var key = m.kind + '|' + m.slot + '|' + s.id;
       if (have[key]) return;
       have[key] = true;
-      rows.push(['PO-' + now + '-' + (n + rows.length), key, now, s.id, m.kind, m.title, m.body, String(m.url || '/'), 'baru', 0, 0, after || '', String(m.tag || '')]);
+      var en = s.lang === 'en';   // Fase AM: perangkat berbahasa Inggris
+      rows.push(['PO-' + now + '-' + (n + rows.length), key, now, s.id, m.kind, en ? _teksEn_(m.title) : m.title, en ? _teksEn_(m.body) : m.body, String(m.url || '/'), 'baru', 0, 0, after || '', String(m.tag || '')]);
     });
   });
   if (!rows.length) return 0;
@@ -572,6 +575,13 @@ function _pushDeclarative_(p, sub) {
 function _pushBornAt_(r) { return Math.max(Number(r[2]) || 0, Number(r[11]) || 0); }
 
 /** Kolom L–M (Kirim Setelah, Tag) untuk sheet PushOutbox lama: tulis judulnya sekali. */
+/** Kolom Bahasa (12) di PushSubs lama: tambah judulnya sekali (kolom ditambah di belakang, tidak pernah diurutkan ulang). */
+function _pushEnsureSubCols_(sheet) {
+  if (sheet.getLastColumn() >= PUSH_SUBS_HEADERS.length) return;
+  var head = sheet.getRange(1, 12);
+  if (String(head.getValue()) === '') { head.setValue(PUSH_SUBS_HEADERS[11]); head.setFontWeight('bold'); }
+}
+
 function _pushEnsureOutCols_(sheet) {
   if (sheet.getLastColumn() >= PUSH_OUT_HEADERS.length) return;
   var head = sheet.getRange(1, 12, 1, 2);
