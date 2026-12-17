@@ -229,7 +229,7 @@ function _pushSesiMessages_(schedules, members, mode, parts, now, slotHour) {
     if (mode === 'hari-ini' && d.getTime() < now.getTime()) return;   // sudah lewat: tak perlu diingatkan
     var key = String(s.memberId).trim() || ('tel:' + s.phone);
     if (!groups[key]) { groups[key] = { id: String(s.memberId).trim(), title: s.title, coach: s.coachName || '', times: [] }; order.push(key); }
-    groups[key].times.push({ t: d.getTime(), label: Utilities.formatDate(d, REMINDER_TZ, 'HH:mm') });
+    groups[key].times.push({ t: d.getTime(), label: Utilities.formatDate(d, _tz_(), 'HH:mm') });
     if (!groups[key].coach && s.coachName) groups[key].coach = s.coachName;
   });
   var out = [], all = [];

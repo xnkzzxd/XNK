@@ -511,9 +511,9 @@ function _dueJobs_(parts, jobs, hourOverride, tolerance) {
 }
 
 function _wibParts_(now) {
-  var d = Utilities.formatDate(now, REMINDER_TZ, 'yyyy-MM-dd');
-  var h = parseInt(Utilities.formatDate(now, REMINDER_TZ, 'H'), 10);
-  var u = parseInt(Utilities.formatDate(now, REMINDER_TZ, 'u'), 10); // 1=Senin..7=Minggu
+  var d = Utilities.formatDate(now, _tz_(), 'yyyy-MM-dd');
+  var h = parseInt(Utilities.formatDate(now, _tz_(), 'H'), 10);
+  var u = parseInt(Utilities.formatDate(now, _tz_(), 'u'), 10); // 1=Senin..7=Minggu
   return { date: d, hour: h, day: u % 7 };
 }
 
@@ -1113,7 +1113,7 @@ function sendSesiBesokDigest_(ctx) {
     if (isNaN(d.getTime()) || _wibParts_(d).date !== tomorrow) return;
     var key = String(s.memberId).trim() || ('tel:' + s.phone);
     if (!groups[key]) { groups[key] = { key: key, title: s.title, phone: s.phone, coach: s.coachName || '', times: [], t0: d.getTime() }; order.push(key); }
-    groups[key].times.push({ t: d.getTime(), label: Utilities.formatDate(d, REMINDER_TZ, 'HH:mm') });
+    groups[key].times.push({ t: d.getTime(), label: Utilities.formatDate(d, _tz_(), 'HH:mm') });
     if (!groups[key].coach && s.coachName) groups[key].coach = s.coachName;
   });
   if (!order.length) { Logger.log('Sesi besok: tidak ada sesi besok.'); return true; }
@@ -1218,7 +1218,7 @@ function sendRekapBulananDigest_(ctx) {
     if (String(sc.status || '').toLowerCase() !== 'completed') return;
     var d = new Date(sc.start);
     if (isNaN(d.getTime())) return;
-    var day = Utilities.formatDate(d, REMINDER_TZ, 'yyyy-MM-dd');
+    var day = Utilities.formatDate(d, _tz_(), 'yyyy-MM-dd');
     if (day < range.from || day > range.to) return;
     var id = String(sc.memberId).trim();
     sessions[id] = (sessions[id] || 0) + 1;
@@ -1296,7 +1296,7 @@ function sendMilestoneDigest_(ctx) {
       if (String(sc.memberId).trim() !== id || String(sc.status || '').toLowerCase() !== 'completed') return;
       var d = new Date(sc.start);
       if (isNaN(d.getTime())) return;
-      var day = Utilities.formatDate(d, REMINDER_TZ, 'yyyy-MM-dd');
+      var day = Utilities.formatDate(d, _tz_(), 'yyyy-MM-dd');
       if (day > lastDay) lastDay = day;
     });
     if (!lastDay || lastDay < since) return;                      // lama tidak berlatih: tandai diam-diam
@@ -1471,7 +1471,7 @@ function _nearestFreeSlots_(schedules, now, n, dayHours, lookaheadDays, avail) {
   days.forEach(function(day) {
     day.hours.forEach(function(x) {
       if (out.length >= n || x.free <= 0) return;
-      var at = Date.parse(day.date + 'T' + ('0' + x.hour).slice(-2) + ':00:00+07:00');
+      var at = _tzAt_(day.date, ('0' + x.hour).slice(-2) + ':00:00');
       if (at > end) return;
       var dm = day.date.split('-');
       out.push({

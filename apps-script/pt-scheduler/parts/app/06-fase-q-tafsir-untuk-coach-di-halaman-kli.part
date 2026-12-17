@@ -179,7 +179,7 @@
   window.ccSyncHtml = function (key) {
     const st = cc.sync[String(key)], cur = cc.at[String(key)];
     if (!st) return '';
-    const when = cur && cur.at ? new Date(cur.at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    const when = cur && cur.at ? new Date(cur.at).toLocaleString('id-ID', { timeZone: coachTz(), day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
     if (st === 'loading') return '<p class="li-sub" role="status">' + icon('refresh-cw', 'class="ic-inline"') + ' Memperbarui data' + (when ? ' (salinan ' + h(when) + ')' : '') + '…</p>';
     return '<div class="card-flat row-between" role="alert" style="gap:8px"><span class="li-sub">Data belum terbaru' + (when ? ' (salinan ' + h(when) + ')' : '') + '. ' + h(st.error) + '</span>' +
       '<button type="button" class="btn btn-secondary btn-sm" onclick="window.loadClientBundle(\'' + h(key) + '\', { force: true })">' + icon('refresh-cw') + 'Coba lagi</button></div>';

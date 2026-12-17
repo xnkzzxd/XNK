@@ -176,7 +176,7 @@ function _bustFin_() {
 function _finForget_(name) { if (_readMemo_) delete _readMemo_['fin:' + name]; }
 
 function _finDate_(v) {
-  if (v instanceof Date) return Utilities.formatDate(v, REMINDER_TZ, 'yyyy-MM-dd');
+  if (v instanceof Date) return Utilities.formatDate(v, _tz_(), 'yyyy-MM-dd');
   const s = String(v == null ? '' : v).trim();
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
   const p = s.split('/');
@@ -837,7 +837,7 @@ const FIN_RECUR_MAX = 30;
 const FIN_RECUR_CATCHUP = 3;   // paling banyak 3 bulan ke belakang dikejar (aturan lama yang baru dinyalakan tidak membanjiri)
 
 function _finMonthCell_(v) {
-  if (v instanceof Date) return Utilities.formatDate(v, REMINDER_TZ, 'yyyy-MM');
+  if (v instanceof Date) return Utilities.formatDate(v, _tz_(), 'yyyy-MM');
   const s = String(v == null ? '' : v).trim();
   return /^\d{4}-\d{2}/.test(s) ? s.slice(0, 7) : '';
 }

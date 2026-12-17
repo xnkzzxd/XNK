@@ -125,7 +125,7 @@ function _hevyParse_(text) {
   }
   const days = Object.keys(byDay).sort().map(function(t) {
     const d = byDay[t];
-    const toIso = function(jam) { return jam ? t + 'T' + jam + ':00+07:00' : ''; };
+    const toIso = function(jam) { return jam ? _tzIso_(t, jam + ':00') : ''; };
     return {
       tanggal: t, judul: d.judul.join(' + ').slice(0, WORKOUT_LIMITS.hari), mulai: toIso(d.mulai), selesai: toIso(d.selesai), cid: 'hevy-' + t.replace(/-/g, ''),
       entries: d.order.map(function(k) { return d.ex[k]; }).filter(function(e) { return e.sets.length; })

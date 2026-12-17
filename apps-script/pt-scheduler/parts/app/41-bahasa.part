@@ -38,19 +38,59 @@
     ['CAD', 'Canadian dollar (C$)'], ['NZD', 'New Zealand dollar (NZ$)'], ['SGD', 'Singapore dollar (S$)'], ['MYR', 'Ringgit (RM)'],
     ['PHP', 'Philippine peso (₱)'], ['THB', 'Thai baht (฿)'], ['AED', 'UAE dirham (AED)'], ['SAR', 'Saudi riyal (SAR)'], ['JPY', 'Japanese yen (¥)']];
   window.curCardHtml = function () {
-    if (!langOn() && curIdr()) return '';
+    if (!langOn() && curIdr() && coachTz() === 'Asia/Jakarta') return '';
     if (window.isCoachRole && window.isCoachRole()) return '';
     const cur = curCode();
     return '<div class="card-flat stack"><label class="label" for="set-cur">Mata uang</label><select class="select" id="set-cur" onchange="window.setCurSel(this)">' +
       CUR_NAMES.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + h(o[1]) + '</option>'; }).join('') +
-      '</select><p class="hint">Pilih sebelum mencatat tagihan. Setelah ada catatan keuangan, mata uang tidak bisa diganti. Harga paket tidak dikonversi.</p></div>';
+      '</select><p class="hint">Pilih sebelum mencatat tagihan. Setelah ada catatan keuangan, mata uang tidak bisa diganti. Harga paket tidak dikonversi.</p>' +
+      '<label class="label" for="set-tz">Zona waktu</label><select class="select" id="set-tz" onchange="window.setTzSel(this)">' +
+      TZ_LIST.map(function (z) { return '<option value="' + z + '"' + (z === coachTz() ? ' selected' : '') + '>' + h(tzName(z)) + '</option>'; }).join('') +
+      '</select><p class="hint">Jam kerja, booking dan pengingat mengikuti zona ini. Sesi yang sudah ada tetap pada saat yang sama.</p></div>';
+  };
+  // Fase AM (Gelombang 4b): sama dengan COACH_TZ_LIST di src/Lokal.gs.
+  const TZ_LIST = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura', 'Asia/Singapore', 'Asia/Kuala_Lumpur', 'Asia/Manila',
+    'Asia/Bangkok', 'Asia/Ho_Chi_Minh', 'Asia/Hong_Kong', 'Asia/Tokyo', 'Asia/Seoul', 'Asia/Kolkata', 'Asia/Dubai', 'Asia/Riyadh',
+    'Australia/Perth', 'Australia/Adelaide', 'Australia/Brisbane', 'Australia/Sydney', 'Australia/Melbourne', 'Pacific/Auckland',
+    'Europe/London', 'Europe/Dublin', 'Europe/Lisbon', 'Europe/Amsterdam', 'Europe/Berlin', 'Europe/Paris', 'Europe/Madrid',
+    'Europe/Rome', 'Europe/Stockholm', 'Europe/Athens', 'Europe/Istanbul', 'Africa/Johannesburg', 'Africa/Lagos', 'Africa/Cairo',
+    'America/New_York', 'America/Toronto', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles',
+    'America/Vancouver', 'America/Anchorage', 'Pacific/Honolulu', 'America/Mexico_City', 'America/Bogota', 'America/Lima',
+    'America/Sao_Paulo', 'America/Argentina/Buenos_Aires', 'America/Santiago', 'UTC'];
+  // "Jakarta (WIB, UTC+7)", "New York (UTC−5)": kota + selisih saat ini.
+  function tzName(z) {
+    const special = { 'Asia/Jakarta': 'WIB, ', 'Asia/Makassar': 'WITA, ', 'Asia/Jayapura': 'WIT, ' };
+    let off = 0;
+    try {
+      const p = {}, t = Math.floor(Date.now() / 60000) * 60000;
+      new Intl.DateTimeFormat('en-US', { timeZone: z, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
+        .formatToParts(new Date(t)).forEach(function (x) { p[x.type] = x.value; });
+      off = Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) - t) / 60000);
+    } catch (e) {}
+    const a = Math.abs(off), hh = Math.floor(a / 60), mm = a % 60;
+    const utc = 'UTC' + (off === 0 ? '' : (off < 0 ? '−' : '+') + hh + (mm ? ':' + String(mm).padStart(2, '0') : ''));
+    const city = z === 'UTC' ? 'UTC' : z.split('/').pop().replace(/_/g, ' ');
+    return z === 'UTC' ? 'UTC' : city + ' (' + (special[z] || '') + utc + ')';
+  }
+  window.setTzSel = function (el) {
+    const want = el.value, was = coachTz();
+    el.disabled = true;
+    adminCall('setCoachTimeZone', want).then(function (r) {
+      el.disabled = false;
+      setCurFrom({ cur: curCode(), tz: r && r.tz ? r.tz : want });
+      window.showToast('Zona waktu disimpan.');
+      if (window.updateUI) window.updateUI();
+    }).catch(function (err) {
+      el.disabled = false; el.value = was;
+      window.showToast(waitErr(err));
+    });
   };
   window.setCurSel = function (el) {
     const want = el.value, was = curCode();
     el.disabled = true;
     adminCall('setCoachCurrency', want).then(function (r) {
       el.disabled = false;
-      setCurFrom(r && r.cur && r.cur !== 'IDR' ? { cur: r.cur } : null);
+      setCurFrom({ cur: r && r.cur ? r.cur : 'IDR', tz: coachTz() });
       window.showToast('Mata uang disimpan.');
       if (window.updateUI) window.updateUI();
     }).catch(function (err) {

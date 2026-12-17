@@ -62,8 +62,9 @@
   const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   const hm = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
   // Portal klien: semua jam dibaca & ditulis dalam WIB (UTC+7), apa pun zona waktu HP.
-  const wibAt = (date, time) => new Date(date + 'T' + time + ':00+07:00');
-  const wibParts = d => { const w = new Date(d.getTime() + 7 * 3600000); return { date: w.getUTCFullYear() + '-' + pad(w.getUTCMonth() + 1) + '-' + pad(w.getUTCDate()), hour: w.getUTCHours(), min: w.getUTCMinutes() }; };
+  // Fase AM: "WIB" = zona coach (tzAt / tzOffMs di Scripts.html); bawaan tetap +07:00.
+  const wibAt = (date, time) => tzAt(date, time);
+  const wibParts = d => { const w = new Date(d.getTime() + tzOffMs(d.getTime())); return { date: w.getUTCFullYear() + '-' + pad(w.getUTCMonth() + 1) + '-' + pad(w.getUTCDate()), hour: w.getUTCHours(), min: w.getUTCMinutes() }; };
   const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   const fmtTime = d => pad(d.getHours()) + '.' + pad(d.getMinutes());
   const fmtDate = (d, o) => d.toLocaleDateString('id-ID', o || { weekday: 'long', day: 'numeric', month: 'long' });
@@ -1523,7 +1524,7 @@
         const hr = job.hour === '' ? '' : String(job.hour).padStart(2, '0') + ':00';
         html += '<div class="card-flat stack">' + setToggleCard('job-' + j.id + '-enabled', j.title, j.sub, job.enabled !== false).replace('<label class="toggle">', '<span class="rmd-hour num">' + h(hr) + '</span><label class="toggle">') +
           '<details class="rmd-acc" id="rmd-acc-' + j.id + '"' + (rmdOpen[j.id] ? ' open' : '') + ' ontoggle="window.rmdAccT(\'' + j.id + '\',this.open)"><summary>' + icon('chevron-down') + '<span>Atur</span><span class="rmd-acc-hint">' + h(job.hour === '' ? '' : String(job.hour).padStart(2, '0') + ':00') + '</span></summary><div class="rmd-acc-body">' +
-          setField('Jam kirim (WIB, 0–23)', '<div class="input-affix"><input class="input" type="number" inputmode="numeric" min="0" max="23" id="set-job-' + j.id + '-hour" data-k="job-' + j.id + '-hour" value="' + h(job.hour === job.defaultHour ? '' : job.hour) + '" placeholder="Bawaan ' + h(job.defaultHour) + ':00">' +
+          setField('Jam kirim (' + (tzLabel().trim() || 'jam') + ', 0–23)', '<div class="input-affix"><input class="input" type="number" inputmode="numeric" min="0" max="23" id="set-job-' + j.id + '-hour" data-k="job-' + j.id + '-hour" value="' + h(job.hour === job.defaultHour ? '' : job.hour) + '" placeholder="Bawaan ' + h(job.defaultHour) + ':00">' +
             '<button type="button" class="link-btn reset-link" onclick="window.settingsReset(\'job-' + j.id + '-hour\')">Bawaan</button></div>', 'job-' + j.id + '-hour', '') +
           rmdTemplateHtml(j, job) + '</div></details></div>';
       });
@@ -3368,7 +3369,7 @@
     const s = schedById(id);
     if (!s) return;
     const d = new Date(s.start);
-    window.waToClient(s, 'Halo ' + s.title + ', ini Coach XNK. Mengingatkan jadwal latihan kita ' + fmtDate(d) + ' jam ' + fmtTime(d) + ' WIB. Sampai ketemu!');
+    window.waToClient(s, 'Halo ' + s.title + ', ini Coach XNK. Mengingatkan jadwal latihan kita ' + fmtDate(d) + ' jam ' + fmtTime(d) + tzLabel() + '. Sampai ketemu!');
   };
   window.quickEdit = function (id) { window.selectedScheduleDetailId = id; window.openEditScheduleDetailModal(); };
   window.quickComplete = function (id) { window.selectedScheduleDetailId = id; window.markSessionCompleted(); };
@@ -3869,7 +3870,7 @@
       const overlapping = list.filter(s => {
         if (!isBooked(s)) return false;
         // Sama dengan server: sesi dihitung dari jam bulat awalnya selama durasinya.
-        const bs = Math.floor(new Date(s.start).getTime() / 3600000) * 3600000, be = Math.max(bs + (new Date(s.end || s.start) - new Date(s.start)), new Date(s.end || s.start).getTime());
+        const bs = tzHourFloor(new Date(s.start).getTime()), be = Math.max(bs + (new Date(s.end || s.start) - new Date(s.start)), new Date(s.end || s.start).getTime());
         return bs < s1.getTime() && be > s0.getTime();
       });
       const isMine = me && overlapping.some(s => String(s.memberId) === String(me.id));
@@ -4052,7 +4053,7 @@
     const c = window.coaches.find(x => String(x.id) === String(s.coachId));
     if (!c) return;
     const d = new Date(s.start);
-    window.sendToParentWA(c.phone, 'Halo ' + window.coachLabel(c.name) + ', kamu ditugaskan untuk sesi bersama ' + s.title + ' pada ' + fmtDate(d) + ' jam ' + fmtTime(d) + ' WIB.');
+    window.sendToParentWA(c.phone, 'Halo ' + window.coachLabel(c.name) + ', kamu ditugaskan untuk sesi bersama ' + s.title + ' pada ' + fmtDate(d) + ' jam ' + fmtTime(d) + tzLabel() + '.');
   };
 
   window.markSessionCompleted = function () {
@@ -4580,8 +4581,9 @@
     if (!map || !at || Date.now() - at > 120000) return false;
     const s = Date.parse(start), e = Date.parse(end);
     if (!(e > s)) return false;
-    for (let t = Math.floor(s / 3600000) * 3600000; t < e; t += 3600000) {
-      const w = new Date(t + 7 * 3600000), day = map[w.toISOString().slice(0, 10)];
+    const r0 = tzOffMs(s) % 3600000;
+    for (let t = Math.floor((s + r0) / 3600000) * 3600000 - r0; t < e; t += 3600000) {
+      const w = new Date(t + tzOffMs(t)), day = map[w.toISOString().slice(0, 10)];
       if (!day || !(Number(day[w.getUTCHours()]) > 0)) return false;
     }
     return true;
@@ -4947,7 +4949,7 @@
       if (sort === 'perhatian') return flagsOf(m).length ? 'Perlu perhatian' : 'Tanpa tanda perhatian';
       if (sort === 'nama') { const c = String(m.name || '').trim().charAt(0).toUpperCase(); return 'Nama · ' + (/[A-Z]/.test(c) ? c : '#'); }
       if (sort === 'lama') {
-        const g = sigOf(m), d = g && g.lastDone ? Math.floor((Date.now() - new Date(g.lastDone + 'T00:00:00+07:00')) / 86400000) : -1;
+        const g = sigOf(m), d = g && g.lastDone ? Math.floor((Date.now() - tzAt(g.lastDone, '00:00')) / 86400000) : -1;
         return 'Terakhir latihan · ' + (d < 0 ? 'Belum pernah' : d > 30 ? 'Lebih dari 30 hari' : d > 14 ? '15–30 hari' : d > 7 ? '8–14 hari' : '7 hari terakhir');
       }
       return (e.date.getTime() > 0 ? 'Terakhir aktif · ' + month() : 'Terakhir aktif · Belum ada');
@@ -4971,7 +4973,7 @@
   }
 
   // Tanda perhatian (teks) dan PR terbuka/telat: satu baris kecil, hanya bila ada.
-  const FLAG_TEXT = { inaktif: (m, g) => (g && g.lastDone ? Math.max(1, Math.round((Date.now() - new Date(g.lastDone + 'T00:00:00+07:00')) / 86400000)) + ' hari tidak latihan' : 'Belum pernah latihan'), 'pr-telat': (m) => 'PR telat ' + (((window.taskSummary || {})[String(m.id)] || {}).overdue || ''), perpanjang: () => 'Minta perpanjang', 'rating-rendah': () => 'Rating rendah' };
+  const FLAG_TEXT = { inaktif: (m, g) => (g && g.lastDone ? Math.max(1, Math.round((Date.now() - tzAt(g.lastDone, '00:00')) / 86400000)) + ' hari tidak latihan' : 'Belum pernah latihan'), 'pr-telat': (m) => 'PR telat ' + (((window.taskSummary || {})[String(m.id)] || {}).overdue || ''), perpanjang: () => 'Minta perpanjang', 'rating-rendah': () => 'Rating rendah' };
   function clientFlagsHtml(m, x) {
     const g = sigOf(m);
     const fl = (g ? g.flags : []).slice();
@@ -5257,7 +5259,7 @@
   window.ccSyncHtml = function (key) {
     const st = cc.sync[String(key)], cur = cc.at[String(key)];
     if (!st) return '';
-    const when = cur && cur.at ? new Date(cur.at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    const when = cur && cur.at ? new Date(cur.at).toLocaleString('id-ID', { timeZone: coachTz(), day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
     if (st === 'loading') return '<p class="li-sub" role="status">' + icon('refresh-cw', 'class="ic-inline"') + ' Memperbarui data' + (when ? ' (salinan ' + h(when) + ')' : '') + '…</p>';
     return '<div class="card-flat row-between" role="alert" style="gap:8px"><span class="li-sub">Data belum terbaru' + (when ? ' (salinan ' + h(when) + ')' : '') + '. ' + h(st.error) + '</span>' +
       '<button type="button" class="btn btn-secondary btn-sm" onclick="window.loadClientBundle(\'' + h(key) + '\', { force: true })">' + icon('refresh-cw') + 'Coba lagi</button></div>';
@@ -6687,7 +6689,7 @@
   }
   window.wlLastOf = wlLastOf;
   function wkInfo(id) { return exLib && id ? exLib.items.find(x => x.id === id) : null; }
-  function wkIsoOf(iso) { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date(iso)); } catch (e) { return pgToday(); } }
+  function wkIsoOf(iso) { try { return new Intl.DateTimeFormat('en-CA', { timeZone: coachTz() }).format(new Date(iso)); } catch (e) { return pgToday(); } }
   function wkToday() { return wkIsoOf(Date.now()); }
   function wkAddDays(iso, n) { const p = iso.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); }
 
@@ -9280,7 +9282,7 @@
       .filter(s => new Date(s.start) > new Date()).sort((x, y) => new Date(x.start) - new Date(y.start));
     if (!calItems.length) { window.showToast('Tidak ada sesi mendatang untuk disimpan.'); return; }
     $('cal-title').textContent = headline || 'Tambah ke kalender';
-    $('cal-sum').textContent = calItems.length === 1 ? whenLabel(calItems[0].start) + ' WIB' : calItems.length + ' sesi, mulai ' + whenLabel(calItems[0].start) + ' WIB';
+    $('cal-sum').textContent = calItems.length === 1 ? whenLabel(calItems[0].start) + tzLabel() : calItems.length + ' sesi, mulai ' + whenLabel(calItems[0].start) + tzLabel();
     const g = $('cal-google');
     g.classList.toggle('hide', calItems.length !== 1);
     if (calItems.length === 1) g.setAttribute('href', googleCalUrl(calItems[0]));
@@ -11730,7 +11732,7 @@
   function finMonthLabel() { return MONTHS[fin.month - 1] + ' ' + fin.year; }
   function finToday() { return ymd(new Date()); }
   const finMk = function (y, m) { return y + '-' + ('0' + m).slice(-2); };
-  const finWibDay = function () { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }); };
+  const finWibDay = function () { return tzDay(); };
 
   // ── Salinan di perangkat ──────────────────────────────────────────────────
   function finCacheRead() {
@@ -13557,7 +13559,7 @@
   function dnQuietNow(q, now) {
     const m = /^(\d+)-(\d+)$/.exec(String(q || ''));
     if (!m) return false;
-    const hr = new Date((now || Date.now()) + 7 * 3600e3).getUTCHours(), a = +m[1], b = +m[2];
+    const hr = tzHour(now || Date.now()), a = +m[1], b = +m[2];
     return a > b ? (hr >= a || hr < b) : (hr >= a && hr < b);
   }
   // Murni: pemberitahuan yang perlu dimunculkan sejak `since` (ISO). Data = jawaban getNotifCenter.
@@ -15168,11 +15170,11 @@
     const el = document.getElementById('mv-band');
     if (!el) return;
     if (!p || !p.at || p.frozen) { el.classList.add('hide'); el.innerHTML = ''; return; }   // saat beku, pita baca saja yang tampil
-    const tz = { timeZone: 'Asia/Jakarta' };
+    const tz = { timeZone: coachTz() };
     const at = new Date(p.at), until = new Date(p.until);
     const day = at.toLocaleDateString('id-ID', Object.assign({ weekday: 'long', day: 'numeric', month: 'short' }, tz));
     const hm = function (d) { return d.toLocaleTimeString('id-ID', Object.assign({ hour: '2-digit', minute: '2-digit', hour12: false }, tz)).replace(':', '.'); };
-    const when = day + ', ' + hm(at) + '–' + hm(until) + ' WIB';
+    const when = day + ', ' + hm(at) + '–' + hm(until) + (coachTz() === 'Asia/Jakarta' ? ' WIB' : '');
     const host = String(p.to || '').replace(/^https:\/\//, '').replace(/\/$/, '');
     const admin = mode === 'admin';
     const title = admin ? 'Pindah ke sistem baru' : 'Aplikasi pindah ke alamat baru';
@@ -17059,7 +17061,7 @@
     if (!p || window.isCoachRole()) return '';
     const off = PLAN_FEATS.filter(function (f) { return (p.on || []).indexOf(f) === -1; });
     const cl = p.clients || {}, co = p.coaches || {};
-    const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+    const today = tzDay();
     const warn = !p.enforced && p.enforceFrom && p.enforceFrom > today;
     const fmt = function (d) { try { return new Date(d + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d; } };
     const over = cl.max && cl.used > cl.max;
@@ -19532,7 +19534,7 @@
   // Hanya pemilik akun coach hub; disembunyikan saat baca saja (pita itu punya tombol Bayar sendiri) dan saat bukti bayar
   // sedang menunggu konfirmasi. Tutup = sembunyi sampai besok (pita berakhir: sampai ada keadaan baru). Tanpa panggilan.
   const PB_TRIAL_DAYS = 3, PB_DUE_DAYS = 7;
-  function pbToday() { return new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); }
+  function pbToday() { return tzDay(); }
   function pbDays(d) { return Math.round((Date.parse(String(d).slice(0, 10) + 'T00:00:00Z') - Date.parse(pbToday() + 'T00:00:00Z')) / 864e5); }
   function pbWhen(n) { return n === 0 ? 'hari ini' : n === 1 ? 'besok' : n + ' hari lagi'; }
   function pbState() {
@@ -19893,7 +19895,7 @@
     nb.info = { unread: d.items.filter(function (x) { return x.fresh; }).length, todo: nbTodo() };
     if (window.checkUnreadBookings) window.checkUnreadBookings();
   }
-  function nbToday() { return new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); }
+  function nbToday() { return tzDay(); }
   function nbTodo() {
     const d = nb.data, t = nbToday();
     return d ? d.pengingat.filter(function (p) { return p.date === t; }).reduce(function (s, p) { return s + p.items.filter(function (x) { return !x.sent; }).length; }, 0) : 0;
@@ -20200,7 +20202,7 @@
 
       // Kaki
       hr(FD_H - FD_M - 30);
-      text(fdBrand() + ' · dibuat ' + fdDay(new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)), FD_M, FD_H - FD_M + 10, F(600, 22), MUT, 'left', W - 300);
+      text(fdBrand() + ' · dibuat ' + fdDay(tzDay()), FD_M, FD_H - FD_M + 10, F(600, 22), MUT, 'left', W - 300);
       text('Terima kasih', R, FD_H - FD_M + 10, F(800, 22), INK, 'right');
       return new Promise(function (res, rej) {
         cv.toBlob(function (b) {
@@ -20629,19 +20631,59 @@
     ['CAD', 'Canadian dollar (C$)'], ['NZD', 'New Zealand dollar (NZ$)'], ['SGD', 'Singapore dollar (S$)'], ['MYR', 'Ringgit (RM)'],
     ['PHP', 'Philippine peso (₱)'], ['THB', 'Thai baht (฿)'], ['AED', 'UAE dirham (AED)'], ['SAR', 'Saudi riyal (SAR)'], ['JPY', 'Japanese yen (¥)']];
   window.curCardHtml = function () {
-    if (!langOn() && curIdr()) return '';
+    if (!langOn() && curIdr() && coachTz() === 'Asia/Jakarta') return '';
     if (window.isCoachRole && window.isCoachRole()) return '';
     const cur = curCode();
     return '<div class="card-flat stack"><label class="label" for="set-cur">Mata uang</label><select class="select" id="set-cur" onchange="window.setCurSel(this)">' +
       CUR_NAMES.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + h(o[1]) + '</option>'; }).join('') +
-      '</select><p class="hint">Pilih sebelum mencatat tagihan. Setelah ada catatan keuangan, mata uang tidak bisa diganti. Harga paket tidak dikonversi.</p></div>';
+      '</select><p class="hint">Pilih sebelum mencatat tagihan. Setelah ada catatan keuangan, mata uang tidak bisa diganti. Harga paket tidak dikonversi.</p>' +
+      '<label class="label" for="set-tz">Zona waktu</label><select class="select" id="set-tz" onchange="window.setTzSel(this)">' +
+      TZ_LIST.map(function (z) { return '<option value="' + z + '"' + (z === coachTz() ? ' selected' : '') + '>' + h(tzName(z)) + '</option>'; }).join('') +
+      '</select><p class="hint">Jam kerja, booking dan pengingat mengikuti zona ini. Sesi yang sudah ada tetap pada saat yang sama.</p></div>';
+  };
+  // Fase AM (Gelombang 4b): sama dengan COACH_TZ_LIST di src/Lokal.gs.
+  const TZ_LIST = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura', 'Asia/Singapore', 'Asia/Kuala_Lumpur', 'Asia/Manila',
+    'Asia/Bangkok', 'Asia/Ho_Chi_Minh', 'Asia/Hong_Kong', 'Asia/Tokyo', 'Asia/Seoul', 'Asia/Kolkata', 'Asia/Dubai', 'Asia/Riyadh',
+    'Australia/Perth', 'Australia/Adelaide', 'Australia/Brisbane', 'Australia/Sydney', 'Australia/Melbourne', 'Pacific/Auckland',
+    'Europe/London', 'Europe/Dublin', 'Europe/Lisbon', 'Europe/Amsterdam', 'Europe/Berlin', 'Europe/Paris', 'Europe/Madrid',
+    'Europe/Rome', 'Europe/Stockholm', 'Europe/Athens', 'Europe/Istanbul', 'Africa/Johannesburg', 'Africa/Lagos', 'Africa/Cairo',
+    'America/New_York', 'America/Toronto', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles',
+    'America/Vancouver', 'America/Anchorage', 'Pacific/Honolulu', 'America/Mexico_City', 'America/Bogota', 'America/Lima',
+    'America/Sao_Paulo', 'America/Argentina/Buenos_Aires', 'America/Santiago', 'UTC'];
+  // "Jakarta (WIB, UTC+7)", "New York (UTC−5)": kota + selisih saat ini.
+  function tzName(z) {
+    const special = { 'Asia/Jakarta': 'WIB, ', 'Asia/Makassar': 'WITA, ', 'Asia/Jayapura': 'WIT, ' };
+    let off = 0;
+    try {
+      const p = {}, t = Math.floor(Date.now() / 60000) * 60000;
+      new Intl.DateTimeFormat('en-US', { timeZone: z, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
+        .formatToParts(new Date(t)).forEach(function (x) { p[x.type] = x.value; });
+      off = Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) - t) / 60000);
+    } catch (e) {}
+    const a = Math.abs(off), hh = Math.floor(a / 60), mm = a % 60;
+    const utc = 'UTC' + (off === 0 ? '' : (off < 0 ? '−' : '+') + hh + (mm ? ':' + String(mm).padStart(2, '0') : ''));
+    const city = z === 'UTC' ? 'UTC' : z.split('/').pop().replace(/_/g, ' ');
+    return z === 'UTC' ? 'UTC' : city + ' (' + (special[z] || '') + utc + ')';
+  }
+  window.setTzSel = function (el) {
+    const want = el.value, was = coachTz();
+    el.disabled = true;
+    adminCall('setCoachTimeZone', want).then(function (r) {
+      el.disabled = false;
+      setCurFrom({ cur: curCode(), tz: r && r.tz ? r.tz : want });
+      window.showToast('Zona waktu disimpan.');
+      if (window.updateUI) window.updateUI();
+    }).catch(function (err) {
+      el.disabled = false; el.value = was;
+      window.showToast(waitErr(err));
+    });
   };
   window.setCurSel = function (el) {
     const want = el.value, was = curCode();
     el.disabled = true;
     adminCall('setCoachCurrency', want).then(function (r) {
       el.disabled = false;
-      setCurFrom(r && r.cur && r.cur !== 'IDR' ? { cur: r.cur } : null);
+      setCurFrom({ cur: r && r.cur ? r.cur : 'IDR', tz: coachTz() });
       window.showToast('Mata uang disimpan.');
       if (window.updateUI) window.updateUI();
     }).catch(function (err) {

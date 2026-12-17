@@ -266,10 +266,10 @@ function _rmdSesiCtx_(schedules, iso) {
     if (st === 'cancelled') return;
     var d = new Date(s.start);
     if (isNaN(d.getTime())) return;
-    var id = String(s.memberId).trim(), day = Utilities.formatDate(d, REMINDER_TZ, 'yyyy-MM-dd');
+    var id = String(s.memberId).trim(), day = Utilities.formatDate(d, _tz_(), 'yyyy-MM-dd');
     if (!id || (day !== iso && !(day === kemarin && st === 'completed'))) return;
     var o = out[id] || (out[id] = { today: '', doneYesterday: false });
-    if (day === iso) { var jam = Utilities.formatDate(d, REMINDER_TZ, 'HH:mm'); if (!o.today || jam < o.today) o.today = jam; }
+    if (day === iso) { var jam = Utilities.formatDate(d, _tz_(), 'HH:mm'); if (!o.today || jam < o.today) o.today = jam; }
     else o.doneYesterday = true;
   });
   return out;
@@ -277,7 +277,7 @@ function _rmdSesiCtx_(schedules, iso) {
 
 /** Murni: tanggal gabung (Date, 'yyyy-MM-dd…' atau 'd/m/yyyy') → 'yyyy-MM-dd', '' bila tak terbaca. */
 function _rmdJoinIso_(v) {
-  if (Object.prototype.toString.call(v) === '[object Date]') return isNaN(v.getTime()) ? '' : Utilities.formatDate(v, REMINDER_TZ, 'yyyy-MM-dd');
+  if (Object.prototype.toString.call(v) === '[object Date]') return isNaN(v.getTime()) ? '' : Utilities.formatDate(v, _tz_(), 'yyyy-MM-dd');
   var t = String(v == null ? '' : v).trim(), m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
   if (m) return m[1] + '-' + m[2] + '-' + m[3];
   m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t);
@@ -308,7 +308,7 @@ function _rmdActivity_(schedules) {
     if (String(s.status || '').toLowerCase() !== 'completed') return;
     var d = new Date(s.completedAt || s.start);
     if (isNaN(d.getTime())) return;
-    var id = String(s.memberId).trim(), iso = Utilities.formatDate(d, REMINDER_TZ, 'yyyy-MM-dd');
+    var id = String(s.memberId).trim(), iso = Utilities.formatDate(d, _tz_(), 'yyyy-MM-dd');
     var o = out[id] || (out[id] = { last: '', weeks: {} });
     if (iso > o.last) o.last = iso;
     o.weeks[_weekStart_(iso)] = true;

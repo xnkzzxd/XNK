@@ -729,7 +729,7 @@
   }
   window.wlLastOf = wlLastOf;
   function wkInfo(id) { return exLib && id ? exLib.items.find(x => x.id === id) : null; }
-  function wkIsoOf(iso) { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date(iso)); } catch (e) { return pgToday(); } }
+  function wkIsoOf(iso) { try { return new Intl.DateTimeFormat('en-CA', { timeZone: coachTz() }).format(new Date(iso)); } catch (e) { return pgToday(); } }
   function wkToday() { return wkIsoOf(Date.now()); }
   function wkAddDays(iso, n) { const p = iso.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); }
 

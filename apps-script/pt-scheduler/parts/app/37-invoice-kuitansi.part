@@ -147,7 +147,7 @@
 
       // Kaki
       hr(FD_H - FD_M - 30);
-      text(fdBrand() + ' · dibuat ' + fdDay(new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)), FD_M, FD_H - FD_M + 10, F(600, 22), MUT, 'left', W - 300);
+      text(fdBrand() + ' · dibuat ' + fdDay(tzDay()), FD_M, FD_H - FD_M + 10, F(600, 22), MUT, 'left', W - 300);
       text('Terima kasih', R, FD_H - FD_M + 10, F(800, 22), INK, 'right');
       return new Promise(function (res, rej) {
         cv.toBlob(function (b) {

@@ -466,8 +466,9 @@
     if (!map || !at || Date.now() - at > 120000) return false;
     const s = Date.parse(start), e = Date.parse(end);
     if (!(e > s)) return false;
-    for (let t = Math.floor(s / 3600000) * 3600000; t < e; t += 3600000) {
-      const w = new Date(t + 7 * 3600000), day = map[w.toISOString().slice(0, 10)];
+    const r0 = tzOffMs(s) % 3600000;
+    for (let t = Math.floor((s + r0) / 3600000) * 3600000 - r0; t < e; t += 3600000) {
+      const w = new Date(t + tzOffMs(t)), day = map[w.toISOString().slice(0, 10)];
       if (!day || !(Number(day[w.getUTCHours()]) > 0)) return false;
     }
     return true;
@@ -833,7 +834,7 @@
       if (sort === 'perhatian') return flagsOf(m).length ? 'Perlu perhatian' : 'Tanpa tanda perhatian';
       if (sort === 'nama') { const c = String(m.name || '').trim().charAt(0).toUpperCase(); return 'Nama · ' + (/[A-Z]/.test(c) ? c : '#'); }
       if (sort === 'lama') {
-        const g = sigOf(m), d = g && g.lastDone ? Math.floor((Date.now() - new Date(g.lastDone + 'T00:00:00+07:00')) / 86400000) : -1;
+        const g = sigOf(m), d = g && g.lastDone ? Math.floor((Date.now() - tzAt(g.lastDone, '00:00')) / 86400000) : -1;
         return 'Terakhir latihan · ' + (d < 0 ? 'Belum pernah' : d > 30 ? 'Lebih dari 30 hari' : d > 14 ? '15–30 hari' : d > 7 ? '8–14 hari' : '7 hari terakhir');
       }
       return (e.date.getTime() > 0 ? 'Terakhir aktif · ' + month() : 'Terakhir aktif · Belum ada');
@@ -857,7 +858,7 @@
   }
 
   // Tanda perhatian (teks) dan PR terbuka/telat: satu baris kecil, hanya bila ada.
-  const FLAG_TEXT = { inaktif: (m, g) => (g && g.lastDone ? Math.max(1, Math.round((Date.now() - new Date(g.lastDone + 'T00:00:00+07:00')) / 86400000)) + ' hari tidak latihan' : 'Belum pernah latihan'), 'pr-telat': (m) => 'PR telat ' + (((window.taskSummary || {})[String(m.id)] || {}).overdue || ''), perpanjang: () => 'Minta perpanjang', 'rating-rendah': () => 'Rating rendah' };
+  const FLAG_TEXT = { inaktif: (m, g) => (g && g.lastDone ? Math.max(1, Math.round((Date.now() - tzAt(g.lastDone, '00:00')) / 86400000)) + ' hari tidak latihan' : 'Belum pernah latihan'), 'pr-telat': (m) => 'PR telat ' + (((window.taskSummary || {})[String(m.id)] || {}).overdue || ''), perpanjang: () => 'Minta perpanjang', 'rating-rendah': () => 'Rating rendah' };
   function clientFlagsHtml(m, x) {
     const g = sigOf(m);
     const fl = (g ? g.flags : []).slice();

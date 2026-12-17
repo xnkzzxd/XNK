@@ -91,11 +91,22 @@ string into `t('key')` calls would touch thousands of lines and risk the Indones
   subject, title, date, no-number line, footer). The Telegram digest is not used abroad and stays Indonesian.
 
 ### Money, time, units, phones
-- **Currency** (W4): coach setting `COACH_CURRENCY` (ISO code, default `IDR`). One formatter `fmtMoney(n)` built on
-  `Intl.NumberFormat` replaces `formatRp` / `finRp*`; IDR keeps today's exact output. How cents are stored for USD /
-  EUR / GBP (decimals in the sheet vs. whole cents) is decided at the start of Wave 4 with Zan.
-- **Time zone** (W4): coach setting `COACH_TZ` (IANA name, default `Asia/Jakarta`). Every place that assumes WIB
-  (`REMINDER_TZ`, `_wibParts_`, `_todayWib_`, `+07:00` in the browser, quiet hours) reads one helper instead.
+- **Currency** (W4, built in PR 358): coach setting `COACH_CURRENCY` (ISO code, default `IDR`), admin
+  `setCoachCurrency` (refused once finance rows exist), list in `CURRENCIES` (`src/Lokal.gs`). **Zan 2026-12-17:
+  USD / EUR / … are stored as whole cents** (1250 = $12.50); IDR stays whole rupiah, so no data changes. Server text
+  goes through `_money_(n, idrText)` (IDR returns the old text), the browser through `fmtCur` / `fmtCurShort` /
+  `moneyIn` / `moneyEdit` (`src/Scripts.html`); bootstraps carry `loc` (null for IDR + Jakarta). Pengaturan →
+  Tampilan shows the **Mata uang** select only when English is on or the coach already left IDR. Demo `?usd`.
+- **Time zone** (W4, Wave 4b): coach setting `COACH_TZ` (IANA name from `COACH_TZ_LIST`, default `Asia/Jakarta`),
+  admin `setCoachTimeZone`. On the engine the coach gets a Date in that zone (daylight saving included;
+  `makeLocalDate(Base, zone)` / `zoneOffsetFn` in `platform/adapters/google.js`), `Session.getScriptTimeZone()`
+  returns it and `cron.js` runs "at hour" triggers on the coach's clock. Server code that counted WIB itself now
+  uses `_tz_()`, `_tzOffMs_(t)`, `_tzAt_(date, time)`, `_tzDay_(t)`, `_tzIso_`, `_hourFloor_` (`src/Lokal.gs`); the
+  browser uses `coachTz()`, `tzAt`, `tzDay`, `tzHour`, `tzHourFloor`, `tzLabel()` (' WIB' only in Jakarta) from
+  `loc.tz` (`localStorage xnk_tz`). Jakarta keeps the exact old +07:00 path. Known limit: times shown with the
+  device's own clock (session cards, the Jadwal calendar) follow the phone's zone, as they did before for a Jakarta
+  coach abroad; booking hours, "today", reminders and quiet hours follow the coach zone. Demo `?ny` (with a browser
+  in New York time). Tests: `pt-scheduler/tests/timezone.test.js`, `platform/tests/timezone.test.js`.
 - **Units** (W7): data stays metric. Each person's choice (`kg|lb`, `cm|in`; coach setting, client profile) only
   changes display and input through `fmtW` / `fmtLen` / `parseW`.
 - **Phones** (W5, W17): `sanitizePhone` keeps today's `0…` / `8…` → `62…` only when the coach's country is

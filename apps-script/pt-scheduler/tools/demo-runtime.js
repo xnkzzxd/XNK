@@ -221,7 +221,7 @@
     Session: {
       getActiveUser: function () { return { getEmail: function () { return ''; } }; },
       getEffectiveUser: function () { return { getEmail: function () { return 'demo@xnk.my.id'; } }; },
-      getScriptTimeZone: function () { return 'Asia/Jakarta'; }
+      getScriptTimeZone: function () { return props.COACH_TZ || 'Asia/Jakarta'; }   // Fase AM: ?ny (pakai HP di zona yang sama)
     },
     // Nothing leaves the browser: no mail, Telegram or WhatsApp in the demo.
     MailApp: { sendEmail: function () {}, getRemainingDailyQuota: function () { return 100; } },
@@ -407,6 +407,7 @@
   });
   // Fase AM: ?usd = akun coach memakai dolar AS (harga contoh dibagi 100 di atas).
   if (/[?&]usd\b/.test(location.search)) props.COACH_CURRENCY = 'USD';
+  if (/[?&]ny\b/.test(location.search)) props.COACH_TZ = 'America/New_York';
   // Keuangan Gelombang 1: ?keuangan = Keuangan menyala dengan tagihan terbuka (telat, DP, jatuh tempo), pembayaran dan
   // pengeluaran 6 bulan, info bayar terisi; ?keuangandasar = sama, paket coach Free (Keuangan dasar saja).
   if (/[?&]keuangan(dasar)?\b/.test(location.search)) {

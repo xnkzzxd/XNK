@@ -105,6 +105,7 @@
  "50 sesi": "50 sessions",
  "8 minggu berturut-turut": "8 weeks in a row",
  "Ada {} kali PIN salah berturut-turut, jadi login panel dikunci {} menit (sampai sekitar {} WIB).\n\nKalau itu Anda, tunggu sebentar lalu masuk lagi. Kalau bukan, ganti PIN di Pengaturan → Keamanan setelah masuk. Data tetap aman; tidak ada yang bisa masuk selama dikunci.": "",
+ "Ada {} kali PIN salah berturut-turut, jadi login panel dikunci {} menit (sampai sekitar {}).\n\nKalau itu Anda, tunggu sebentar lalu masuk lagi. Kalau bukan, ganti PIN di Pengaturan → Keamanan setelah masuk. Data tetap aman; tidak ada yang bisa masuk selama dikunci.": "The PIN was wrong {} times in a row, so panel login is locked for {} minutes (until about {}).\n\nIf that was you, wait a moment and sign in again. If not, change your PIN in Settings → Security after you sign in. Your data is safe; nobody can sign in while it is locked.",
  "Ada masa {}; streak tidak putus karenanya.": "There was a {} period; it doesn't break the streak.",
  "Ada sesi hari ini": "Session today",
  "Add reps until every set reaches {}.": "",
@@ -1214,5 +1215,6 @@
  "XNK_MemberPhotos": "",
  "XNK: {}": "XNK: {}",
  "Yang dilatih": "Trained",
- "You were unsure about your form: keep the load and ask your coach.": ""
+ "You were unsure about your form: keep the load and ask your coach.": "",
+ "Zona waktu tidak dikenal.": "Unknown time zone."
 }

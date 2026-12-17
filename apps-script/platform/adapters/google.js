@@ -119,7 +119,34 @@
   // new Date(y, m, d) …) as Jakarta time. Supabase runs in UTC, so the engine hands the code this Date instead.
   // Jakarta has been a fixed UTC+07:00 with no daylight saving since 1964, so a fixed offset is exact for every
   // date the app handles. Base: the Date to extend (tests pass their vm context's, so instanceof keeps working).
+  // Phase AM (Wave 4b): a coach may pick another zone (Script Property COACH_TZ, IANA name). A zone with daylight
+  // saving has no fixed offset, so offAt(utcMs) asks Intl for the offset at that instant (cached per hour).
+  // Asia/Jakarta and a plain number keep the old fixed-offset path, byte for byte.
+  function zoneOffsetFn(zone) {
+    let fmt;
+    try { fmt = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }); } catch (e) { return null; }
+    const memo = new Map();
+    return function offAt(ms) {
+      const k = Math.floor(ms / 3600000);
+      if (memo.has(k)) return memo.get(k);
+      const p = {};
+      fmt.formatToParts(new Date(k * 3600000)).forEach(x => { p[x.type] = x.value; });
+      const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second);
+      const v = asUtc - k * 3600000;
+      if (memo.size > 5000) memo.clear();
+      memo.set(k, v);
+      return v;
+    };
+  }
   function makeLocalDate(Base, offsetMin) {
+    if (typeof offsetMin === 'string') {
+      if (offsetMin === 'Asia/Jakarta') offsetMin = 420;
+      else {
+        const f = zoneOffsetFn(offsetMin);
+        if (!f) offsetMin = 420;
+        else return makeZoneDate(Base, f, offsetMin);
+      }
+    }
     const off = (offsetMin == null ? 420 : offsetMin) * 60000;
     const ISO_LOCAL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;   // ES: date-time without a zone = local time
     const parse = str => {
@@ -167,6 +194,66 @@
       toString() { return isNaN(this.getTime()) ? 'Invalid Date' : this.toDateString() + ' ' + this.toTimeString(); }
     }
     return LocalDate;
+  }
+
+  // Same surface as makeLocalDate's class, but the offset depends on the instant (daylight saving).
+  function makeZoneDate(Base, offAt, zone) {
+    const ISO_LOCAL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
+    // wall clock (as UTC ms) → instant, like a JS Date: in an overlap the earlier instant, in a gap the hour moves forward
+    const fromLocal = wall => {
+      const o1 = offAt(wall - 43200000), o2 = offAt(wall + 43200000);
+      if (o1 === o2) return wall - o1;
+      const a = wall - o1, b = wall - o2;
+      if (offAt(a) === o1) return a;
+      if (offAt(b) === o2) return b;
+      return a;
+    };
+    const parse = str => {
+      const t = Base.parse(str);
+      if (isNaN(t)) return t;
+      const machine = Base.prototype.getTimezoneOffset.call(new Base(t)) * 60000;
+      if (ISO_LOCAL.test(str)) return fromLocal(t - machine);
+      if (!/\d{4}-\d{2}-\d{2}$/.test(str) && !/(Z|GMT|UTC|[+-]\d{2}:?\d{2})/i.test(str)) return fromLocal(t - machine);
+      return t;
+    };
+    class ZoneDate extends Base {
+      constructor(...a) {
+        if (a.length === 0) super();
+        else if (a.length === 1) super(typeof a[0] === 'string' ? parse(a[0]) : (a[0] instanceof Base || Object.prototype.toString.call(a[0]) === '[object Date]' ? a[0].getTime() : a[0]));
+        else super(fromLocal(Base.UTC(a[0], a[1], a[2] === undefined ? 1 : a[2], a[3] || 0, a[4] || 0, a[5] || 0, a[6] || 0)));
+      }
+      static parse(str) { return parse(String(str)); }
+      _s() { const t = this.getTime(); return new Base(t + offAt(t)); }
+      getFullYear() { return this._s().getUTCFullYear(); }
+      getMonth() { return this._s().getUTCMonth(); }
+      getDate() { return this._s().getUTCDate(); }
+      getDay() { return this._s().getUTCDay(); }
+      getHours() { return this._s().getUTCHours(); }
+      getMinutes() { return this._s().getUTCMinutes(); }
+      getSeconds() { return this._s().getUTCSeconds(); }
+      getMilliseconds() { return this._s().getUTCMilliseconds(); }
+      getYear() { return this.getFullYear() - 1900; }
+      getTimezoneOffset() { return -offAt(this.getTime()) / 60000; }
+      _set(fn, args) { const d = this._s(); Base.prototype[fn].apply(d, args); return this.setTime(fromLocal(d.getTime())); }
+      setFullYear(...a) { return this._set('setUTCFullYear', a); }
+      setMonth(...a) { return this._set('setUTCMonth', a); }
+      setDate(...a) { return this._set('setUTCDate', a); }
+      setHours(...a) { return this._set('setUTCHours', a); }
+      setMinutes(...a) { return this._set('setUTCMinutes', a); }
+      setSeconds(...a) { return this._set('setUTCSeconds', a); }
+      setMilliseconds(...a) { return this._set('setUTCMilliseconds', a); }
+      toLocaleString(l, o) { return Base.prototype.toLocaleString.call(this, l, Object.assign({ timeZone: zone }, o)); }
+      toLocaleDateString(l, o) { return Base.prototype.toLocaleDateString.call(this, l, Object.assign({ timeZone: zone }, o)); }
+      toLocaleTimeString(l, o) { return Base.prototype.toLocaleTimeString.call(this, l, Object.assign({ timeZone: zone }, o)); }
+      toDateString() { return isNaN(this.getTime()) ? 'Invalid Date' : this._s().toUTCString().replace(/^(\w+), (\d+) (\w+) (\d+).*$/, '$1 $3 $2 $4'); }
+      toTimeString() {
+        if (isNaN(this.getTime())) return 'Invalid Date';
+        const p = n => String(n).padStart(2, '0'), d = this._s(), h = -this.getTimezoneOffset();
+        return p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds()) + ' GMT' + (h >= 0 ? '+' : '-') + p(Math.floor(Math.abs(h) / 60)) + p(Math.abs(h) % 60) + ' (' + zone + ')';
+      }
+      toString() { return isNaN(this.getTime()) ? 'Invalid Date' : this.toDateString() + ' ' + this.toTimeString(); }
+    }
+    return ZoneDate;
   }
 
   // ── Spreadsheet model (copy-on-write over the loaded rows) ──────────────────────────────────────────────
@@ -484,5 +571,5 @@
     return { services, diff, ss };
   }
 
-  return { EXT_PREFIX, makeServices, makeLocalDate, encodeCell, decodeCell, encodeRow, decodeRow, padRows, trimRow, fnv, sha256, hmac, Sheet, Range, Spreadsheet };
+  return { EXT_PREFIX, makeServices, makeLocalDate, zoneOffsetFn, encodeCell, decodeCell, encodeRow, decodeRow, padRows, trimRow, fnv, sha256, hmac, Sheet, Range, Spreadsheet };
 });

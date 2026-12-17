@@ -146,7 +146,7 @@ function _holdRequestMax_() { return Math.max(7, Math.min(180, Math.floor(_numPr
 /** Tanggal WIB 'YYYY-MM-DD' dari waktu mulai sesi. */
 function _holdSessIso_(start) {
   const d = new Date(start);
-  return isNaN(d.getTime()) ? '' : Utilities.formatDate(d, 'Asia/Jakarta', 'yyyy-MM-dd');
+  return isNaN(d.getTime()) ? '' : Utilities.formatDate(d, _tz_(), 'yyyy-MM-dd');
 }
 /** Sesi klien yang belum selesai, belum lewat, di dalam [mulai, sampai] (sampai kosong = tanpa akhir). */
 function _holdSessionsIn_(memberId, mulai, sampai, schedules) {

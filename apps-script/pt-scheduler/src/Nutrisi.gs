@@ -175,7 +175,7 @@ const NUT_STALE_DAYS = 28;
 /** Murni: sesi selesai 28 hari terakhir dibagi 4 minggu. schedules = [{memberId, status, start}], today = 'yyyy-MM-dd'. */
 function _nutSessionsPerWeek_(schedules, memberId, today) {
   const id = String(memberId).trim();
-  const end = new Date(today + 'T23:59:59+07:00').getTime();
+  const end = _tzAt_(today, '23:59:59');
   const from = end - 28 * 86400000;
   let n = 0;
   (schedules || []).forEach(function(sc) {
@@ -870,8 +870,8 @@ function _nutSessionHour_(memberId, today) {
     const st = String(sc.status || '').toLowerCase();
     if (String(sc.memberId).trim() !== id || st === 'cancelled' || st === 'available') return;
     const d = new Date(sc.start);
-    if (isNaN(d.getTime()) || Utilities.formatDate(d, 'Asia/Jakarta', 'yyyy-MM-dd') !== today) return;
-    if (hour == null) hour = Number(Utilities.formatDate(d, 'Asia/Jakarta', 'H'));
+    if (isNaN(d.getTime()) || Utilities.formatDate(d, _tz_(), 'yyyy-MM-dd') !== today) return;
+    if (hour == null) hour = Number(Utilities.formatDate(d, _tz_(), 'H'));
   });
   return hour;
 }
