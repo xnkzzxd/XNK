@@ -37,5 +37,13 @@
     if (!langOn()) return '';
     return '<div class="ds-row ds-static"><b class="grow">Bahasa</b><div class="seg" id="lang-seg-3" role="radiogroup" aria-label="Bahasa"></div></div>';
   };
+// Server text inside a whole answer (PDF report pages), English copy only; a new object, the answer itself is untouched.
+window.trDeep = function trDeep(v) {
+  if (!window.XNK_TR) return v;
+  if (typeof v === 'string') return window.XNK_TR(v);
+  if (Array.isArray(v)) return v.map(trDeep);
+  if (v && Object.getPrototypeOf(v) === Object.prototype) { const o = {}; for (const k in v) o[k] = trDeep(v[k]); return o; }
+  return v;
+};
 })();
 </script>

@@ -108,13 +108,16 @@ function runtime(t) {
   return '/* Phase AM: English for server text (tools/i18n-server.js); generated, do not edit. */\n' +
     '(function(){var E=' + JSON.stringify(t.exact).replace(/</g, '\\u003c') + ',T=' + JSON.stringify(t.tpl).replace(/</g, '\\u003c') + ';\n' +
     'for(var i=0;i<T.length;i++)T[i][1]=new RegExp(T[i][1]);\n' +
-    'function tr(s){if(typeof s!=="string"||s.length<2||s.length>600)return s;' +
-    'var m=/^(\\s*)([\\s\\S]*?)(\\s*)$/.exec(s),c=m[2];' +
-    'if(Object.prototype.hasOwnProperty.call(E,c))return m[1]+E[c]+m[3];' +
+    'function one(c,d){if(Object.prototype.hasOwnProperty.call(E,c))return E[c];' +
     'for(var i=0;i<T.length;i++){var t=T[i];if(c.lastIndexOf(t[0],0)!==0)continue;var r=t[1].exec(c);if(!r)continue;' +
-    'var n=0,v=r.slice(1).map(function(x){return Object.prototype.hasOwnProperty.call(E,x)?E[x]:x;});' +
-    'return m[1]+t[2].replace(/\\{(\\d*)\\}/g,function(_,d){return v[d?d-1:n++]||"";})+m[3];}' +
-    'return s;}\nwindow.XNK_TR=tr;})();\n';
+    'var n=0,v=r.slice(1).map(function(x){return d<2?tr(x,d+1):x;});' +
+    'return t[2].replace(/\\{(\\d*)\\}/g,function(_,k){return v[k?k-1:n++]||"";}).replace(/(^|[^\\d.,])1 (day|week|session|month|workout|set|rep|meal|record|minute|hour|client|badge)s\\b/g,"$11 $2");}return null;}\n' +
+    // Sentences the server joined with a space ("A. B.") are translated one by one.
+    'function tr(s,d){if(typeof s!=="string"||s.length<2||s.length>2000)return s;d=d||0;' +
+    'var m=/^(\\s*)([\\s\\S]*?)(\\s*)$/.exec(s),c=m[2],r=one(c,d);if(r!=null)return m[1]+r+m[3];' +
+    'var p=c.replace(/([.!?])\\s+(?=[A-Z\\u00C0-\\u024F"(])/g,"$1\\u0001").split("\\u0001");if(p.length<2)return s;var ch=0;' +
+    'p=p.map(function(x){var y=one(x,d);if(y!=null){ch=1;return y;}return x;});return ch?m[1]+p.join(" ")+m[3]:s;}\n' +
+    'window.XNK_TR=function(s){return tr(s,0);};})();\n';
 }
 
 module.exports = { segments, table, runtime, readable };

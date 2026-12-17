@@ -69,7 +69,7 @@
     const p = rp.mode === 'admin' ? adminCall('getMemberReport', rp.memberId, req) : memberCall('getMyReport', req);
     p.then(function (d) {
       rp.data = d;
-      return rpRender(d, rp.mode === 'admin' ? $('rp-msg').value.trim().slice(0, 600) : '');
+      return rpRender(window.trDeep ? window.trDeep(d) : d, rp.mode === 'admin' ? $('rp-msg').value.trim().slice(0, 600) : '');
     }).then(function (pages) {
       rp.blob = pdfFromJpegs(pages);
       setHTML('rp-preview', '<p class="li-sub">' + pages.length + ' halaman · ' + Math.max(1, Math.round(rp.blob.size / 1024)) + ' KB</p><div class="rp-pages">' +
