@@ -56,7 +56,7 @@ test('rules: free access, custom plan and nonaktif decide what the coach gets', 
   // Custom plan: base tier by coach count, own features and limits, its own price on the bill.
   const custom = { name: 'Gym Andi', clients: 50, coaches: 3, price: 500000, features: ['finance', 'financeBasic', 'classes'] };
   const cw = R.planOverride(ctx({ plan: { custom }, sub: { tier: 'lain', cycle: 'bulanan', plan: 'bulanan', price: 500000, due: '2027-01-01', ro: 'auto', pay: [] } }));
-  assert.deepEqual(cw, { tier: 'studio', features: ['finance', 'financeBasic', 'classes'], limits: { clients: 50, coaches: 3 }, bill: { cycle: 'bulanan', due: '2027-01-01', price: 500000 } });
+  assert.deepEqual(cw, { tier: 'studio', features: ['finance', 'financeBasic', 'classes'], limits: { clients: 50, coaches: 3 }, custom: { name: 'Gym Andi' }, bill: { cycle: 'bulanan', due: '2027-01-01', price: 500000 } });
   const lapsed = R.planOverride(ctx({ plan: { custom }, sub: { tier: 'lain', cycle: 'bulanan', plan: 'bulanan', price: 500000, due: '2026-11-01', ro: 'auto', pay: [] } }));
   assert.equal(lapsed.tier, 'free', 'past grace = Free, like every plan');
   assert.deepEqual(R.roOverride(ctx({ inactive: true })), { on: true, note: INACTIVE_NOTE, left: false, panel: true });

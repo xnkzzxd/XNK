@@ -2,10 +2,11 @@
   // Server menolak semua fungsi tulis (gerbang di doPost); di sini hanya pita tenang di atas halaman. Panel coach melihat
   // alasan dan catatan pengelola; klien hanya "data hanya bisa dilihat" (tanpa cerita langganan).
   window.setReadonly = function (ro, mode) {
+    window.roLast = [ro, mode];   // paket coach bisa datang sesudahnya: setAdminPlan menggambar ulang (tombol Bayar)
     window.isReadonly = !!(ro && ro.on);
     const el = document.getElementById('ro-band');
     if (!el) return;
-    if (!window.isReadonly) { el.classList.add('hide'); el.innerHTML = ''; return; }
+    if (!window.isReadonly) { el.classList.add('hide'); el.innerHTML = ''; if (window.planBandDraw) window.planBandDraw(); return; }
     const admin = mode === 'admin';
     const txt = ro.move
       ? 'Sedang pindah ke sistem baru. Semua data aman dan bisa dilihat, tetapi belum bisa diubah sampai pindah selesai.'
@@ -13,9 +14,14 @@
       ? 'Langganan aplikasi perlu diperpanjang. Semua data aman dan tetap bisa dilihat, tetapi belum bisa diubah.'
       : 'Untuk sementara data hanya bisa dilihat. Booking dan catatan baru belum bisa disimpan.';
     const note = admin && ro.note ? '<span class="ro-note">' + h(ro.note) + '</span>' : '';
-    el.innerHTML = '<span class="ro-ic" aria-hidden="true">' + icon('lock') + '</span><div class="ro-tx"><b>Mode baca saja</b><span>' + h(txt) + '</span>' + note + '</div>';
+    // Langganan lewat: tombol Bayar membuka lembar bayar paket (part 34), hanya untuk pemilik akun coach hub.
+    const pay = admin && !ro.move && window.adminPlan && window.ppOpen && !(window.isCoachRole && window.isCoachRole());
+    el.innerHTML = '<span class="ro-ic" aria-hidden="true">' + icon('lock') + '</span><div class="ro-tx"><b>Mode baca saja</b><span>' + h(txt) + '</span>' + note + '</div>' +
+      (pay ? '<button type="button" class="btn btn-primary btn-sm pb-act" onclick="window.ppOpen()">Bayar</button>' : '');
+    el.classList.toggle('pb-band', !!pay);
     el.classList.remove('hide');
     paintIcons();
+    if (window.planBandDraw) window.planBandDraw();
   };
   // T-3133: pemberitahuan malam pindah (server: _movePauseInfo_ di bootstrap). Pita tenang yang sama dengan baca saja.
   // Jam ditulis dalam WIB dari waktu server; alamat baru hanya bila server mengirimnya.

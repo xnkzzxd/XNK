@@ -308,6 +308,28 @@ else {
     assert.deepEqual(N.helper.at(-2), ['backup', 'fani']);
   });
 
+  test('hq: trial coach gets one email H-3 and one H-1 before the trial ends (Zan 2026-12-17)', async () => {
+    const N = network();
+    let t = Date.UTC(2026, 11, 13, 22, 30);   // 05:30 WIB, 14 Dec (the copy day: no daily check yet)
+    const props = seedProps();
+    const { hq, mails } = await fresh(N, props, { now: () => t });
+    await sql`update hq_subs set tier = 'free', price = 0, due = '', trial = '2026-12-17' where slug = 'vinna'`;   // a sign-up trial
+    await hq.tick();
+    t = Date.UTC(2026, 11, 13, 23, 5);    // 06:05 WIB
+    await hq.tick();
+    const trial = () => mails.filter(m => /masa coba/.test(m.subject));
+    assert.equal(trial().length, 1, 'H-3');
+    assert.match(trial()[0].subject, /selesai 3 hari lagi/);
+    assert.match(trial()[0].text, /Bayar/);
+    t += 864e5; await hq.tick();
+    assert.equal(trial().length, 1, 'H-2: nothing');
+    t += 864e5; await hq.tick();
+    assert.equal(trial().length, 2);
+    assert.match(trial()[1].subject, /selesai besok/);
+    t += 864e5; await hq.tick();
+    assert.equal(trial().length, 2, 'once per step');
+  });
+
   test('hq: nothing runs before the copy; unknown functions and bad input are refused', async () => {
     await applySql(sql, HQ_SQL); await sql`delete from hq_settings`; await sql`delete from hq_coaches`;
     const hq = createHq({ sql, pure: P, fetch: network().fetch });

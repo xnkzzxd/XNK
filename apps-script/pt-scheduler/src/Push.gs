@@ -410,8 +410,17 @@ function _pushTickRun_(now) {
   now = now instanceof Date ? now : new Date(now);
   var res = { skipped: '', ready: 0, kicked: false };
   if (!_pushOn_()) { res.skipped = 'nonaktif'; return res; }
+  var wp = _wibParts_(now), h = wp.hour;
+  // Pengingat bayar paket coach (Plan.gs): sekali sehari mulai 09:00 WIB, juga tanpa PUSH_GH_TOKEN (mesin Supabase
+  // mengirim PushOutbox sendiri) dan tanpa RMD_ENABLED. Dedupe lewat ReminderLog.
+  if (h >= 9 && h <= PUSH_TICK_TO && _throttle_('paket-ingat', 3600)) {
+    var pl = LockService.getScriptLock();
+    if (pl.tryLock(5000)) {
+      try { var pk = runPlanRemindJob_(wp.date); if (pk) res.plan = pk; } catch (e) { Logger.log('Pengingat paket gagal: ' + e); }
+      finally { pl.releaseLock(); }
+    }
+  }
   if (!_pushProp_('PUSH_GH_TOKEN')) { res.skipped = 'tanpa-token'; return res; }
-  var h = _wibParts_(now).hour;
   if (h < PUSH_TICK_FROM || h > PUSH_TICK_TO) { res.skipped = 'malam'; return res; }
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) { res.skipped = 'sibuk'; return res; }

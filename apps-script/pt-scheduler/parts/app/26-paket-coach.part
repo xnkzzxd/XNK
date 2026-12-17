@@ -14,6 +14,8 @@
     if (window.adminPlan) _lsSet('xnk_admin_plan', JSON.stringify(window.adminPlan)); else _lsSet('xnk_admin_plan', null);
     if (was !== JSON.stringify(window.adminPlan) && ui.mode === 'admin') buildChrome();
     if (window.adminPlan && window.hqBannerLoad) window.hqBannerLoad();
+    if (window.isReadonly && window.roLast && window.setReadonly) window.setReadonly(window.roLast[0], window.roLast[1]);
+    else if (window.planBandDraw) window.planBandDraw();
   };
   /** true bila fitur ini terkunci dan sudah ditegakkan. */
   window.planLocked = function (f) {

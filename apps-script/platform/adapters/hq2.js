@@ -79,6 +79,7 @@ function rules(P) {
       const st = P.subStatus_(s, ctx.today);
       if (st.state === 'turun') return extra({ tier: 'free' }, ctx);
       const w = extra(customWant(plan.custom), ctx);
+      w.custom = { name: String(plan.custom.name || 'Custom').slice(0, 40) };   // the panel can renew this plan (Zan 2026-12-17)
       if (s.plan === 'bulanan' && s.due) w.bill = { cycle: s.cycle, due: s.due, price: s.price };
       else if (s.plan === 'sekali') w.bill = { cycle: 'lifetime', due: '', price: s.price };
       return w;
@@ -693,6 +694,11 @@ function createHq2(o) {
         catch (e) { codeErr = codeErr || errMsg(e); q = await quote(slug, tier, cycle, '', X); }
         out.quotes[tier][cycle] = { normal: q.normal, price: q.price, months: q.months || 0, code: !!code && (q.months > 0 || q.parts.some(x => x.from === 'code')) };
       }
+    }
+    if (c.sub.tier === 'lain' && c.plan.custom) {   // custom plan: only its own cycle, at its own price (code applies)
+      let q;
+      try { q = await quote(slug, 'custom', c.sub.cycle, code, X); } catch (e) { q = await quote(slug, 'custom', c.sub.cycle, '', X); }
+      out.quotes.custom = { [c.sub.cycle]: { normal: q.normal, price: q.price, months: q.months || 0, code: !!code && (q.months > 0 || q.parts.some(x => x.from === 'code')) } };
     }
     if (code) out.code = codeInfo ? Object.assign({ ok: true }, codeInfo) : { ok: false, code, msg: codeErr || 'Kode promo tidak dikenal.' };
     const f = R.freeOf(ctxOf(c));

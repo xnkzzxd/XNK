@@ -673,12 +673,36 @@ function createHq(o) {
     subPut(S, slug, s);
     return to;
   }
+  // Masa coba (sign-up): email ke coach H-3 dan H-1 sebelum masa coba Pro selesai (Zan 2026-12-17: pita + push + email).
+  const TRIAL_REMIND = [3, 1];
+  async function trialRemind(S, slug) {
+    if (S.coaches[slug].out) return '';
+    const s = sub(S, slug);
+    if (s.tier !== 'free' || !P.validDate_(s.trial)) return '';
+    const days = P.dayDiff_(today(), s.trial);
+    if (days < 0) return '';
+    const kind = days <= TRIAL_REMIND[1] ? TRIAL_REMIND[1] : days <= TRIAL_REMIND[0] ? TRIAL_REMIND[0] : 0;
+    if (!kind) return '';
+    const key = s.trial + '|coba' + kind;
+    if (s.sent[key] || (kind === TRIAL_REMIND[0] && s.sent[s.trial + '|coba' + TRIAL_REMIND[1]])) return '';
+    const to = s.email || ownerTo(S);
+    const name = String(((await hubCoaches(S)).filter(x => x && x.slug === slug)[0] || {}).name || slug);
+    const when = days === 0 ? 'hari ini' : days === 1 ? 'besok' : days + ' hari lagi';
+    const body = 'Halo ' + name + ',\n\nMasa coba Pro XNK Coach Anda selesai ' + when + ' (' + s.trial + ').\n\n' +
+      'Setelah itu akun pindah ke paket Free: semua data tetap aman dan tidak pernah dihapus, fitur Pro disembunyikan, dan klien aktif dibatasi 3. ' +
+      'Untuk tetap memakai Pro, buka panel lalu tekan Bayar di pita atas (atau Pengaturan → Akun → Paket Anda).\n\nTerima kasih.\nXNK';
+    await sendMail(to, 'XNK: masa coba ' + name + ' selesai ' + when, body);
+    s.sent[key] = iso();
+    subPut(S, slug, s);
+    return to;
+  }
   async function subDaily(S) {
     const out = {};
     for (const slug of Object.keys(S.coaches).sort()) {
       const probs = [], o = S.coaches[slug].out;
       if (o && o.done) continue;
       try { await subRemind(S, slug); } catch (e) { probs.push('Email pengingat langganan gagal (' + errMsg(e).slice(0, 100) + ').'); }
+      try { await trialRemind(S, slug); } catch (e) { probs.push('Email pengingat masa coba gagal (' + errMsg(e).slice(0, 100) + ').'); }
       const r = await subSync(S, slug, true);
       if (r && r.error) probs.push('Mode baca saja belum diterima coach: ' + r.error);
       const pr = await planSync(S, slug, true);
@@ -888,16 +912,18 @@ function createHq(o) {
     if (ok !== true && !note) throw new Error('Tulis alasan penolakan untuk coach.');
     let notice = '';
     if (ok === true) {
-      if (!P.PUSAT_PLAN_TIER[r.tier] || r.tier === 'free') throw new Error('Paket di permintaan tidak dikenal.');
+      // Custom plan (Zan 2026-12-17): the coach renews their own custom plan; it stays custom ('lain') at its own price.
+      const custom = r.tier === 'custom' ? (plan(S, slug).custom || null) : null;
+      if (r.tier === 'custom' ? !custom : (!P.PUSAT_PLAN_TIER[r.tier] || r.tier === 'free')) throw new Error('Paket di permintaan tidak dikenal.');
       if (['bulanan', 'tahunan', 'lifetime'].indexOf(r.cycle) === -1) throw new Error('Cara bayar di permintaan tidak dikenal.');
-      const s = sub(S, slug);
-      s.tier = r.tier; s.cycle = r.cycle; s.plan = P.planOf_(r.tier, r.cycle); s.trial = '';
-      const price = tierPrice(S, slug, r.tier, r.cycle);
+      const s = sub(S, slug), key = custom ? 'lain' : r.tier;
+      s.tier = key; s.cycle = r.cycle; s.plan = P.planOf_(key, r.cycle); s.trial = '';
+      const price = custom ? Math.max(0, Math.floor(Number(custom.price) || 0)) || undefined : tierPrice(S, slug, r.tier, r.cycle);
       s.price = price != null ? price : Math.max(0, Math.floor(Number(r.amount) || 0));
       if (s.plan === 'bulanan' && (!s.due || s.due < today())) s.due = today();   // trial / Free / lapsed: the paid period starts today
       if (s.plan !== 'bulanan') s.due = '';
       subPut(S, slug, s);
-      const pl = plan(S, slug); delete pl.features; planPut(S, slug, pl);
+      const pl = plan(S, slug); if (!custom) delete pl.features; planPut(S, slug, pl);
       notice = await subPay(S, slug, { kind: s.plan === 'bulanan' ? 'langganan' : 'lifetime', amount: String(Math.max(1, Number(r.amount) || 0)), note: 'Bukti dari panel' });
     }
     try {
@@ -1602,6 +1628,7 @@ function rules(P) {
       const st = P.subStatus_(s, ctx.today);
       if (st.state === 'turun') return extra({ tier: 'free' }, ctx);
       const w = extra(customWant(plan.custom), ctx);
+      w.custom = { name: String(plan.custom.name || 'Custom').slice(0, 40) };   // the panel can renew this plan (Zan 2026-12-17)
       if (s.plan === 'bulanan' && s.due) w.bill = { cycle: s.cycle, due: s.due, price: s.price };
       else if (s.plan === 'sekali') w.bill = { cycle: 'lifetime', due: '', price: s.price };
       return w;
@@ -2216,6 +2243,11 @@ function createHq2(o) {
         catch (e) { codeErr = codeErr || errMsg(e); q = await quote(slug, tier, cycle, '', X); }
         out.quotes[tier][cycle] = { normal: q.normal, price: q.price, months: q.months || 0, code: !!code && (q.months > 0 || q.parts.some(x => x.from === 'code')) };
       }
+    }
+    if (c.sub.tier === 'lain' && c.plan.custom) {   // custom plan: only its own cycle, at its own price (code applies)
+      let q;
+      try { q = await quote(slug, 'custom', c.sub.cycle, code, X); } catch (e) { q = await quote(slug, 'custom', c.sub.cycle, '', X); }
+      out.quotes.custom = { [c.sub.cycle]: { normal: q.normal, price: q.price, months: q.months || 0, code: !!code && (q.months > 0 || q.parts.some(x => x.from === 'code')) } };
     }
     if (code) out.code = codeInfo ? Object.assign({ ok: true }, codeInfo) : { ok: false, code, msg: codeErr || 'Kode promo tidak dikenal.' };
     const f = R.freeOf(ctxOf(c));
