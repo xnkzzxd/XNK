@@ -2854,7 +2854,7 @@
       return true;
     } catch (e) { return false; }
   }
-  function clearAdminCache() { _lsSet('xnk_admin_me', null); window.adminMe = null; _lsSet('xnk_admin_plan', null); window.adminPlan = null; window.offlineClear(); window.aqForget(); window.clientInsight = {}; _lsSet(ADMIN_CACHE_KEY, null); _lsSet('xnk_settings_cache', null); if (window.clearClientCache) window.clearClientCache(); if (window.clearFinCache) window.clearFinCache(); if (window.clearCareCache) window.clearCareCache(); if (window.clearNutCache) window.clearNutCache(); if (window.wlForget) window.wlForget('admin'); if (window.obForget) window.obForget('admin'); if (window.liveStop) window.liveStop(); }
+  function clearAdminCache() { _lsSet('xnk_admin_me', null); window.adminMe = null; _lsSet('xnk_admin_plan', null); window.adminPlan = null; window.offlineClear(); window.aqForget(); window.clientInsight = {}; _lsSet(ADMIN_CACHE_KEY, null); _lsSet('xnk_settings_cache', null); if (window.clearClientCache) window.clearClientCache(); if (window.clearFinCache) window.clearFinCache(); if (window.clearCareCache) window.clearCareCache(); if (window.clearNutCache) window.clearNutCache(); if (window.wlForget) window.wlForget('admin'); if (window.obForget) window.obForget('admin'); if (window.liveStop) window.liveStop(); if (window.planBandDraw) window.planBandDraw(); }
 
   // Bagian utama dimuat dulu; riwayat transaksi, PR, perpanjangan, pengaturan
   // dan omzet menyusul setelah layar tampil.
@@ -13697,6 +13697,7 @@
         if (w.what === 'sesi' && w.id && window.schedById && window.schedById(w.id)) { window.navigate('calendar'); window.openScheduleDetail(w.id); }
         else if (w.what === 'pengingat' && window.nbOpenRmd) window.nbOpenRmd(w.id);
         else if (w.what === 'keuangan' && window.finGo) window.finGo();
+        else if (w.what === 'paket' && window.ppOpen && window.adminPlan) window.ppOpen();   // pengingat bayar paket
         else if (w.what === 'klien' && w.id && window.members.some(function (m) { return String(m.id) === w.id; })) { window.navigate('clients'); window.openProfile(w.id); }
         else window.navigate('dashboard');
       } catch (e) {}
@@ -15007,10 +15008,11 @@
   // Server menolak semua fungsi tulis (gerbang di doPost); di sini hanya pita tenang di atas halaman. Panel coach melihat
   // alasan dan catatan pengelola; klien hanya "data hanya bisa dilihat" (tanpa cerita langganan).
   window.setReadonly = function (ro, mode) {
+    window.roLast = [ro, mode];   // paket coach bisa datang sesudahnya: setAdminPlan menggambar ulang (tombol Bayar)
     window.isReadonly = !!(ro && ro.on);
     const el = document.getElementById('ro-band');
     if (!el) return;
-    if (!window.isReadonly) { el.classList.add('hide'); el.innerHTML = ''; return; }
+    if (!window.isReadonly) { el.classList.add('hide'); el.innerHTML = ''; if (window.planBandDraw) window.planBandDraw(); return; }
     const admin = mode === 'admin';
     const txt = ro.move
       ? 'Sedang pindah ke sistem baru. Semua data aman dan bisa dilihat, tetapi belum bisa diubah sampai pindah selesai.'
@@ -15018,9 +15020,14 @@
       ? 'Langganan aplikasi perlu diperpanjang. Semua data aman dan tetap bisa dilihat, tetapi belum bisa diubah.'
       : 'Untuk sementara data hanya bisa dilihat. Booking dan catatan baru belum bisa disimpan.';
     const note = admin && ro.note ? '<span class="ro-note">' + h(ro.note) + '</span>' : '';
-    el.innerHTML = '<span class="ro-ic" aria-hidden="true">' + icon('lock') + '</span><div class="ro-tx"><b>Mode baca saja</b><span>' + h(txt) + '</span>' + note + '</div>';
+    // Langganan lewat: tombol Bayar membuka lembar bayar paket (part 34), hanya untuk pemilik akun coach hub.
+    const pay = admin && !ro.move && window.adminPlan && window.ppOpen && !(window.isCoachRole && window.isCoachRole());
+    el.innerHTML = '<span class="ro-ic" aria-hidden="true">' + icon('lock') + '</span><div class="ro-tx"><b>Mode baca saja</b><span>' + h(txt) + '</span>' + note + '</div>' +
+      (pay ? '<button type="button" class="btn btn-primary btn-sm pb-act" onclick="window.ppOpen()">Bayar</button>' : '');
+    el.classList.toggle('pb-band', !!pay);
     el.classList.remove('hide');
     paintIcons();
+    if (window.planBandDraw) window.planBandDraw();
   };
   // T-3133: pemberitahuan malam pindah (server: _movePauseInfo_ di bootstrap). Pita tenang yang sama dengan baca saja.
   // Jam ditulis dalam WIB dari waktu server; alamat baru hanya bila server mengirimnya.
@@ -16877,6 +16884,8 @@
     if (window.adminPlan) _lsSet('xnk_admin_plan', JSON.stringify(window.adminPlan)); else _lsSet('xnk_admin_plan', null);
     if (was !== JSON.stringify(window.adminPlan) && ui.mode === 'admin') buildChrome();
     if (window.adminPlan && window.hqBannerLoad) window.hqBannerLoad();
+    if (window.isReadonly && window.roLast && window.setReadonly) window.setReadonly(window.roLast[0], window.roLast[1]);
+    else if (window.planBandDraw) window.planBandDraw();
   };
   /** true bila fitur ini terkunci dan sudah ditegakkan. */
   window.planLocked = function (f) {
@@ -19152,14 +19161,14 @@
     const s = String(d || '').slice(0, 10);
     try { return new Date(s + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return s; }
   };
-  const ppTierName = function (k) { const t = PP_TIERS.filter(function (x) { return x[0] === k; })[0]; return t ? t[1] : k; };
+  const ppTierName = function (k) { if (k === 'custom') return ((pp.data && pp.data.custom) || {}).name || 'Custom'; const t = PP_TIERS.filter(function (x) { return x[0] === k; })[0]; return t ? t[1] : k; };
   const ppCycleName = function (k) { const c = PP_CYCLES.filter(function (x) { return x[0] === k; })[0]; return c ? c[1] : k; };
 
   window.ppLoad = function (force) {
     if (!force && pp.data && Date.now() - pp.at < 5 * 60e3) return Promise.resolve(pp.data);
     if (pp.loading) return pp.loading;
     pp.loading = adminCall('getPlanPay').then(function (d) {
-      pp.data = d || { on: false }; pp.at = Date.now(); pp.loading = null; ppStatusDraw(); return pp.data;
+      pp.data = d || { on: false }; pp.at = Date.now(); pp.loading = null; ppStatusDrawAll(); return pp.data;
     }, function (e) { pp.loading = null; throw e; });
     return pp.loading;
   };
@@ -19172,7 +19181,8 @@
     }, function () { pp.codeBusy = false; return pp.info; });
   }
   function ppQuote(tier, cycle) {
-    const list = ((pp.data && pp.data.prices) || {})[tier];
+    const cu = tier === 'custom' && pp.data && pp.data.custom;   // paket custom: harga dari tagihan HQ
+    const list = cu ? { [cu.cycle]: cu.price } : ((pp.data && pp.data.prices) || {})[tier];
     const q = pp.info && pp.info.quotes && pp.info.quotes[tier] && pp.info.quotes[tier][cycle];
     const normal = list ? list[cycle] : 0;
     return q ? { normal: q.normal, price: q.price, months: q.months || 0, code: !!q.code } : { normal: normal, price: normal, months: 0, code: false };
@@ -19204,6 +19214,7 @@
     setHTML(el, ppRows());
     paintIcons();
   }
+  function ppStatusDrawAll() { ppStatusDraw(); window.planBandDraw(); }
   /** Dipanggil kartu "Paket Anda" (part 26). link = WhatsApp ke pengelola (boleh kosong). */
   window.ppCardHtml = function (link) {
     setTimeout(function () { window.ppLoad().catch(function () {}); }, 0);
@@ -19215,8 +19226,9 @@
   window.ppOpen = function () {
     const p = window.adminPlan || {};
     pp.b64 = ''; pp.busy = false;
-    pp.cycle = 'bulanan';
-    pp.tier = p.tier && p.tier !== 'free' && !p.trialUntil ? p.tier : '';
+    const cu = p.custom && pp.data && pp.data.custom;
+    pp.cycle = cu ? cu.cycle : 'bulanan';
+    pp.tier = cu ? 'custom' : p.tier && p.tier !== 'free' && !p.trialUntil ? p.tier : '';
     pp.step = pp.data && pp.data.req && pp.data.req.status === 'menunggu' ? 'status' : 'pilih';
     pp.code = ''; pp.codeBusy = false;
     ppDraw();
@@ -19224,6 +19236,8 @@
     ppInfoLoad('').then(function () { if (pp.step === 'pilih') ppDraw(); });
     window.ppLoad(true).then(function () {
       if (pp.step === 'pilih' && pp.data.req && pp.data.req.status === 'menunggu') pp.step = 'status';
+      const cu = (window.adminPlan || {}).custom && pp.data.custom;
+      if (cu && pp.step === 'pilih' && !pp.tier) { pp.tier = 'custom'; pp.cycle = cu.cycle; }
       ppDraw();
     }, function (err) { if (!pp.data) { setHTML($('pp-body'), '<p class="li-sub">' + h(waitErr(err)) + '</p>'); setHTML($('pp-foot'), ''); } });
   };
@@ -19287,10 +19301,12 @@
       const on = c[0] === pp.cycle;
       return '<button type="button" role="radio" aria-checked="' + on + '" class="' + (on ? 'active' : '') + '" onclick="window.ppPick(\'cycle\',\'' + c[0] + '\')">' + h(c[1]) + '</button>';
     }).join('') + '</div>';
-    const rows = PP_TIERS.map(function (t) {
+    const cu = d.custom && d.custom.cycle === pp.cycle ? [['custom', d.custom.name, 'Paket khusus Anda']] : [];
+    if (pp.tier === 'custom' && !cu.length) pp.tier = '';
+    const rows = cu.concat(PP_TIERS).map(function (t) {
       const on = t[0] === pp.tier, q = ppQuote(t[0], pp.cycle);
       return '<button type="button" class="pp-tier" aria-pressed="' + on + '" onclick="window.ppPick(\'tier\',\'' + t[0] + '\')">' +
-        '<span class="pp-tier-main"><b>' + h(t[1]) + (t[0] === cur && !trial ? ' <small>· sekarang</small>' : '') + '</b><span>' + h(t[2]) + '</span></span>' +
+        '<span class="pp-tier-main"><b>' + h(t[1]) + ((t[0] === 'custom' || (t[0] === cur && !(window.adminPlan || {}).custom)) && !trial ? ' <small>· sekarang</small>' : '') + '</b><span>' + h(t[2]) + '</span></span>' +
         '<span class="pp-tier-price"><b>' + ppMoney(q) + '</b><span>' + h(q.months ? '+' + q.months + ' bulan gratis' : PP_PER[pp.cycle]) + '</span></span>' +
         icon(on ? 'circle-check' : 'circle', 'class="pp-tick"') + '</button>';
     }).join('');
@@ -19364,7 +19380,7 @@
     adminCall('requestPlanPay', { tier: pp.tier, cycle: pp.cycle, base64: pp.b64, mime: 'image/jpeg', code: ppCodeOk() ? ppCodeOk().code : '' }).then(function (res) {
       pp.busy = false; pp.b64 = '';
       pp.data.req = res.req; pp.at = Date.now();
-      pp.step = 'status'; ppDraw(); ppStatusDraw();
+      pp.step = 'status'; ppDraw(); ppStatusDrawAll();
       window.showToast('Bukti terkirim');
     }, function (err) { pp.busy = false; ppDraw(); window.showToast(waitErr(err, 'Gagal: ')); });
   };
@@ -19372,10 +19388,59 @@
     if (pp.busy) return;
     pp.busy = true; ppDraw();
     adminCall('cancelPlanPay').then(function (res) {
-      pp.busy = false; pp.data.req = res.req; pp.step = 'pilih'; ppDraw(); ppStatusDraw();
+      pp.busy = false; pp.data.req = res.req; pp.step = 'pilih'; ppDraw(); ppStatusDrawAll();
       window.showToast('Permintaan dibatalkan');
     }, function (err) { pp.busy = false; ppDraw(); window.showToast(waitErr(err, 'Gagal: ')); });
   };
+  // ── Pengingat bayar paket (pita di atas panel) ───────────────────────────────────────────────────────────────────
+  // Dari window.adminPlan (getAdminBootstrap.plan, src/Plan.gs _planInfo_): masa coba yang hampir selesai (≤ 3 hari),
+  // jatuh tempo paket berbayar (≤ 7 hari, juga saat tenggang) dan paket yang baru turun ke Free (`ended`, ≤ 30 hari).
+  // Hanya pemilik akun coach hub; disembunyikan saat baca saja (pita itu punya tombol Bayar sendiri) dan saat bukti bayar
+  // sedang menunggu konfirmasi. Tutup = sembunyi sampai besok (pita berakhir: sampai ada keadaan baru). Tanpa panggilan.
+  const PB_TRIAL_DAYS = 3, PB_DUE_DAYS = 7;
+  function pbToday() { return new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); }
+  function pbDays(d) { return Math.round((Date.parse(String(d).slice(0, 10) + 'T00:00:00Z') - Date.parse(pbToday() + 'T00:00:00Z')) / 864e5); }
+  function pbWhen(n) { return n === 0 ? 'hari ini' : n === 1 ? 'besok' : n + ' hari lagi'; }
+  function pbState() {
+    const p = window.adminPlan;
+    if (!p) return null;
+    const name = p.name || 'Anda';
+    if (p.trialUntil) {
+      const n = pbDays(p.trialUntil);
+      if (!(n >= 0 && n <= PB_TRIAL_DAYS)) return null;
+      return { key: 'trial|' + p.trialUntil, daily: true, ic: 'hourglass', t: 'Masa coba selesai ' + pbWhen(n),
+        s: 'Setelah ' + ppDay(p.trialUntil) + ' paket pindah ke Free. Bayar supaya fitur ' + name + ' tetap ada.' };
+    }
+    if (p.due) {
+      const n = pbDays(p.due);
+      if (n > PB_DUE_DAYS) return null;
+      if (n >= 0) return { key: 'due|' + p.due, daily: true, ic: 'calendar', t: 'Jatuh tempo ' + pbWhen(n),
+        s: 'Aktif sampai ' + ppDay(p.due) + '. Bayar sekarang supaya tidak terputus.' };
+      return { key: 'late|' + p.due, daily: true, ic: 'circle-alert', t: 'Paket lewat jatuh tempo',
+        s: 'Jatuh tempo ' + ppDay(p.due) + '. Bayar supaya tidak pindah ke paket Free.' };
+    }
+    if (p.ended && p.ended.at) {
+      return p.ended.kind === 'trial'
+        ? { key: 'ended|' + p.ended.at, ic: 'hourglass', t: 'Masa coba selesai · paket Free', s: 'Paket sekarang Free. Fitur Pro disembunyikan, data tetap aman.' }
+        : { key: 'ended|' + p.ended.at, ic: 'circle-alert', t: 'Paket sekarang Free', s: 'Langganan lewat jatuh tempo ' + ppDay(p.ended.at) + '. Fitur berbayar disembunyikan, data tetap aman.' };
+    }
+    return null;
+  }
+  function pbClosedKey(st) { return st.key + (st.daily ? '|' + pbToday() : ''); }
+  window.planBandDraw = function () {
+    const el = $('pb-band');
+    if (!el) return;
+    const st = ui.mode === 'admin' && !window.isReadonly && !(window.isCoachRole && window.isCoachRole()) ? pbState() : null;
+    const waiting = pp.data && pp.data.req && pp.data.req.status === 'menunggu';
+    if (!st || waiting || _lsGet('xnk_pb_x') === pbClosedKey(st)) { el.classList.add('hide'); setHTML(el, ''); return; }
+    if (!pp.data && !pp.loading) setTimeout(function () { window.ppLoad().catch(function () {}); }, 0);   // bukti menunggu? lalu gambar ulang
+    setHTML(el, '<span class="ro-ic" aria-hidden="true">' + icon(st.ic) + '</span><b class="pb-t" title="' + h(st.s) + '">' + h(st.t) + '</b>' +
+      '<button type="button" class="btn btn-primary btn-sm pb-act" id="pb-pay" onclick="window.ppOpen()">Bayar</button>' +
+      '<button type="button" class="icon-btn plain" aria-label="Tutup" onclick="window.planBandClose()">' + icon('x') + '</button>');
+    el.classList.remove('hide');
+    paintIcons();
+  };
+  window.planBandClose = function () { const st = pbState(); if (st) _lsSet('xnk_pb_x', pbClosedKey(st)); window.planBandDraw(); };
   // Banner dari XNK HQ di atas panel (hanya pemilik akun; satu pesan; bisa ditutup per pesan). Dimuat setelah paket coach
   // diketahui, paling sering tiap 10 menit; jawabannya kecil dan disimpan server 2 menit.
   const hqBn = { at: 0, busy: false };
