@@ -19,6 +19,12 @@ function segments() {
   for (const site of ['app', 'landing']) {
     for (const [k, n] of I18N.extract(STATIC.build({ site, exec: 'https://example.test/exec' }))) all.set(k, (all.get(k) || 0) + n);
   }
+  // The Library build (hub and signed-up coaches) adds its own texts through TEXT_SWAPS; the brand is the coach's own name.
+  const BRAND = 'Coach Contoh';
+  const T = require(path.join(__dirname, '..', '..', 'xnk-library', 'tools', 'build-tenant.js'));
+  for (const [k, n] of I18N.extract(T.build({ exec: 'https://example.supabase.co/functions/v1/xnk-engine/contoh', brand: BRAND }, { engine: true }).files)) {
+    if (!k.includes(BRAND)) all.set(k, (all.get(k) || 0) + n);
+  }
   return all;
 }
 

@@ -1,0 +1,41 @@
+  // ── Bahasa (Fase AM, docs/world) ───────────────────────────────────────────────────────────────────────────────────────
+  // Versi Inggris adalah salinan halaman yang sama di folder en/ (dibuat build-app.js dari berkas Indonesia lewat
+  // tools/i18n.js). XNK_CONFIG.langs ada hanya bila salinan itu dibangun untuk coach ini; tanpa itu pilihan bahasa tidak
+  // tampil sama sekali. Pilihan disimpan di perangkat (`xnk_lang`, per coach lewat awalan penyimpanan) dan dibaca oleh
+  // skrip kecil di <head> kedua salinan, yang membuka salinan yang dipilih sebelum aplikasi tampil.
+  const LANG_CFG = window.XNK_CONFIG || {};
+  const LANG_CUR = LANG_CFG.lang === 'en' ? 'en' : 'id';
+  function langOn() { return Array.isArray(LANG_CFG.langs) && LANG_CFG.langs.indexOf('en') !== -1; }
+  window.langOn = langOn;
+  window.setLang = function (l) {
+    if (l !== 'en' && l !== 'id') return;
+    try { localStorage.setItem('xnk_lang', l); } catch (e) {}
+    if (l === LANG_CUR) { window.renderLangSeg(); return; }
+    location.replace((l === 'en' ? 'en/' : '../') + location.search);
+  };
+  window.renderLangSeg = function () {
+    const wrap = document.getElementById('lang-wrap');
+    if (wrap) wrap.classList.toggle('hide', !langOn());
+    if (!langOn()) return;
+    ['lang-seg', 'lang-seg-2', 'lang-seg-3'].forEach(function (id) {
+      const seg = document.getElementById(id);
+      if (!seg) return;
+      seg.innerHTML = '<span class="seg-thumb"></span>' + [['id', 'Indonesia'], ['en', 'English']].map(function (o) {
+        return '<button type="button" role="radio" aria-checked="' + (o[0] === LANG_CUR) + '" class="' + (o[0] === LANG_CUR ? 'active' : '') + '" lang="' + o[0] + '" onclick="window.setLang(\'' + o[0] + '\')">' + o[1] + '</button>';
+      }).join('');
+      moveSegThumb(seg);
+    });
+  };
+  // Pengaturan → Tampilan (panel), di bawah tema.
+  window.langCardHtml = function () {
+    if (!langOn()) return '';
+    return '<div class="card-flat stack"><span class="label">Bahasa</span><div class="seg" id="lang-seg-2" role="radiogroup" aria-label="Bahasa"></div>' +
+      '<p class="hint">Tersimpan di perangkat ini saja.</p></div>';
+  };
+  // Portal di layar lebar (Saya → Tampilan).
+  window.langDeskRow = function () {
+    if (!langOn()) return '';
+    return '<div class="ds-row ds-static"><b class="grow">Bahasa</b><div class="seg" id="lang-seg-3" role="radiogroup" aria-label="Bahasa"></div></div>';
+  };
+})();
+</script>

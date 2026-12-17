@@ -62,6 +62,22 @@ function defaultExec() {
   return 'https://script.google.com/macros/s/' + (process.env.PT_DEPLOYMENT_ID || DEFAULT_DEPLOYMENT) + '/exec';
 }
 
+/** Phase AM (docs/world): the English copy of finished Indonesian files (tools/i18n.js). Also used by
+ * platform/tools/build-app.js for the Library builds. config.js keeps its keys; only `lang` is added. */
+function toEnglish(files, opts) {
+  opts = opts || {};
+  const I18N = require('./i18n.js');
+  const rd = f => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'i18n', f), 'utf8')); } catch (e) { return null; } };
+  const out = I18N.translate(files, opts.catalog || rd('en.json') || {}, new Set(opts.keep || rd('keep.json') || []), opts.words || rd('words.json') || {}).files;
+  out['index.html'] = out['index.html'].replace(/<html lang="id">/, '<html lang="en">');
+  if (typeof out['config.js'] === 'string') {
+    const m = /^window\.XNK_CONFIG = (\{[\s\S]*\});\s*$/.exec(out['config.js']);
+    if (!m) throw new Error('config.js tidak dikenali');
+    out['config.js'] = 'window.XNK_CONFIG = ' + JSON.stringify(Object.assign(JSON.parse(m[1]), { lang: 'en' })) + ';\n';
+  }
+  return out;
+}
+
 /** Returns { 'index.html': text, 'config.js': text, 'theme.<hash>.css': text, ... } for one site. */
 function build(opts) {
   opts = opts || {};
@@ -122,17 +138,12 @@ function build(opts) {
     html = html.slice(0, at2) + extra2.map(l => '  ' + l + '\n').join('') + html.slice(at2);
     config.sw = 'sw-app.js';
   }
-  if (opts.lang === 'en') config.lang = 'en';
   files['config.js'] = `window.XNK_CONFIG = ${JSON.stringify(config)};\n`;
   files['index.html'] = html;
   if (opts.lang === 'en') {
-    // Phase AM (docs/world): the English copy is made from the finished Indonesian files; see tools/i18n.js.
-    const I18N = require('./i18n.js');
-    const rd = f => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'i18n', f), 'utf8')); } catch (e) { return null; } };
-    const tr = I18N.translate(files, opts.catalog || rd('en.json') || {}, new Set(opts.keep || rd('keep.json') || []), opts.words || rd('words.json') || {});
+    const tr = toEnglish(files, opts);
     for (const k of Object.keys(files)) delete files[k];
-    Object.assign(files, tr.files);
-    files['index.html'] = files['index.html'].replace(/<html lang="id">/, '<html lang="en">');
+    Object.assign(files, tr);
   } else if (opts.lang && opts.lang !== 'id') throw new Error('lang must be id or en');
   if (def.local) {
     // Service worker for this folder: precache the page, every hashed file and config.js; the cache name changes with the content.
@@ -149,7 +160,7 @@ function write(outDir, files) {
   for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(outDir, name), text);
 }
 
-module.exports = { build, write, SITES, defaultExec, DEFAULT_DEPLOYMENT };
+module.exports = { build, toEnglish, write, SITES, defaultExec, DEFAULT_DEPLOYMENT };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

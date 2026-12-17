@@ -105,5 +105,3 @@
     if (!lv.ws) lvOpen();
   });
   window.addEventListener('online', function () { if (!lv.ws) { lv.retry = 0; clearTimeout(lv.rt); lv.rt = 0; lvOpen(); } });
-})();
-</script>

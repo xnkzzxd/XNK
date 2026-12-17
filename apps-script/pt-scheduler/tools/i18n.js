@@ -199,7 +199,7 @@ function htmlMap(html, onText, onScript) {
 
 // ── Files ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const isJs = n => /\.js$/.test(n) && !/^(config|sw-app)\.js$/.test(n) && !/^(host-local|offline)\./.test(n);
+const isJs = n => /\.js$/.test(n) && !/(^|\/)(config|sw-app)\.js$/.test(n);
 const isHtml = n => /\.html$/.test(n);
 
 // W18: dates and numbers follow the phone in the English build: the 'id-ID' locale argument becomes undefined.
