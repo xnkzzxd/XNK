@@ -211,6 +211,30 @@ function _planPushOk_(kind) {
   return true;
 }
 
+var PLAN_ENDED_DAYS = 30;   // pita "Paket sekarang Free" tampil sampai sekian hari setelah paket berakhir
+
+/** Murni: selisih hari a → b (yyyy-MM-dd). Tanggal rusak = 9999. */
+function _planDayDiff_(a, b) {
+  var ok = /^\d{4}-\d{2}-\d{2}$/;
+  if (!ok.test(String(a)) || !ok.test(String(b))) return 9999;
+  return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+}
+
+/**
+ * Murni: paket baru dari HQ turun ke Free (masa coba lewat atau langganan lewat tenggang). HQ hanya mengirim
+ * {tier:'free'}; tanggal berakhirnya diambil dari paket lama di sini, supaya panel bisa memberi tahu coach.
+ * @return {{kind:'trial'|'bill', at:string}|null}
+ */
+function _planEndedOf_(old, clean, today) {
+  if (!clean || clean.tier !== 'free' || clean.trialUntil) return null;
+  if (!old) return null;
+  if (old.tier === 'free' && !old.trialUntil) return old.ended || null;   // masih Free: tanda lama tetap
+  if (old.trialUntil && String(old.trialUntil) < today) return { kind: 'trial', at: String(old.trialUntil) };
+  if (old.trialUntil) return null;   // masa coba diakhiri lebih awal oleh pengelola: tanpa pita
+  if (old.bill && old.bill.due && old.bill.cycle !== 'lifetime' && String(old.bill.due) < today) return { kind: 'bill', at: String(old.bill.due) };
+  return null;
+}
+
 /** Untuk bootstrap panel dan portal: null = tanpa batas. */
 function _planInfo_(withUsage) {
   var p = _plan_();
@@ -219,6 +243,10 @@ function _planInfo_(withUsage) {
     enforceFrom: String(p.enforceFrom || ''), upgradeWa: String(p.upgradeWa || '') };
   if (p.trialUntil) out.trialUntil = String(p.trialUntil);   // T-3180: masih masa coba sampai tanggal ini
   if (p.trialEnded) out.trialEnded = String(p.trialEnded);   // masa coba selesai, sekarang paket `tier`
+  // Pengingat bayar di panel: jatuh tempo paket berbayar, dan paket yang baru saja berakhir (≤ PLAN_ENDED_DAYS hari).
+  if (!p.trialUntil && p.tier !== 'free' && p.bill && p.bill.due && p.bill.cycle !== 'lifetime') out.due = String(p.bill.due);
+  var ended = p.ended || (p.trialEnded ? { kind: 'trial', at: String(p.trialEnded) } : null);
+  if (ended && p.tier === 'free' && _planDayDiff_(ended.at, _todayWib_()) <= PLAN_ENDED_DAYS) out.ended = { kind: ended.kind, at: String(ended.at) };
   if (withUsage) {
     out.clients = { used: _planActiveCount_(), max: _planLimit_(p, 'clients') };
     out.coaches = { used: _activeCoaches_().length, max: _planLimit_(p, 'coaches') };
@@ -270,6 +298,10 @@ function hubPlan(secret, plan) {
   var pay = _planPayClean_(plan.pay), bill = _planBillClean_(plan.bill);   // T-3176: info bayar dan tagihan untuk panel
   if (pay) clean.pay = pay;
   if (bill) clean.bill = bill;
+  var old = null;
+  try { old = JSON.parse(props.getProperty('XNK_PLAN') || 'null'); } catch (e) { old = null; }
+  var ended = _planEndedOf_(old, clean, _todayWib_());
+  if (ended) clean.ended = ended;
   props.setProperty('XNK_PLAN', JSON.stringify(clean));
   _planMemo_ = null;
   _bumpMember_('*');

@@ -3843,6 +3843,13 @@ button.quote-card > .li-sub { margin: 0; }
 .hq-band .ro-tx { flex: 1; }
 .hq-band .icon-btn { flex: none; margin: -8px -8px -8px 0; }
 
+/* Pengingat bayar paket + tombol Bayar di pita baca saja. Tombol kotak (bukan pil), 44 px. */
+.pb-band { align-items: center; }
+.pb-band .ro-tx { flex: 1; }
+.pb-band .pb-act { flex: none; min-width: 76px; }
+.pb-band .icon-btn { flex: none; margin: -8px -8px -8px -4px; }
+@media (max-width: 420px) { .pb-band { flex-wrap: wrap; } .pb-band .ro-tx { flex: 1 1 calc(100% - 80px); } .pb-band .icon-btn { order: 2; } .pb-band .pb-act { order: 3; flex: 1 1 auto; margin-left: 30px; } }
+@media (min-width: 768px) { .pb-band { padding-right: 64px; } }
 /* Pengaturan ala macOS System Settings (2026-12-13, pilihan pemilik): grup baris, ubin ikon hitam, (i) untuk bantuan, cari. */
 .settings-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .settings-layout[data-open="0"] .settings-side { display: flex; }
