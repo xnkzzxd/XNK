@@ -19160,7 +19160,7 @@
     const s = String(d || '').slice(0, 10);
     try { return new Date(s + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return s; }
   };
-  const ppTierName = function (k) { const t = PP_TIERS.filter(function (x) { return x[0] === k; })[0]; return t ? t[1] : k; };
+  const ppTierName = function (k) { if (k === 'custom') return ((pp.data && pp.data.custom) || {}).name || 'Custom'; const t = PP_TIERS.filter(function (x) { return x[0] === k; })[0]; return t ? t[1] : k; };
   const ppCycleName = function (k) { const c = PP_CYCLES.filter(function (x) { return x[0] === k; })[0]; return c ? c[1] : k; };
 
   window.ppLoad = function (force) {
@@ -19180,7 +19180,8 @@
     }, function () { pp.codeBusy = false; return pp.info; });
   }
   function ppQuote(tier, cycle) {
-    const list = ((pp.data && pp.data.prices) || {})[tier];
+    const cu = tier === 'custom' && pp.data && pp.data.custom;   // paket custom: harga dari tagihan HQ
+    const list = cu ? { [cu.cycle]: cu.price } : ((pp.data && pp.data.prices) || {})[tier];
     const q = pp.info && pp.info.quotes && pp.info.quotes[tier] && pp.info.quotes[tier][cycle];
     const normal = list ? list[cycle] : 0;
     return q ? { normal: q.normal, price: q.price, months: q.months || 0, code: !!q.code } : { normal: normal, price: normal, months: 0, code: false };
@@ -19224,8 +19225,9 @@
   window.ppOpen = function () {
     const p = window.adminPlan || {};
     pp.b64 = ''; pp.busy = false;
-    pp.cycle = 'bulanan';
-    pp.tier = p.tier && p.tier !== 'free' && !p.trialUntil ? p.tier : '';
+    const cu = p.custom && pp.data && pp.data.custom;
+    pp.cycle = cu ? cu.cycle : 'bulanan';
+    pp.tier = cu ? 'custom' : p.tier && p.tier !== 'free' && !p.trialUntil ? p.tier : '';
     pp.step = pp.data && pp.data.req && pp.data.req.status === 'menunggu' ? 'status' : 'pilih';
     pp.code = ''; pp.codeBusy = false;
     ppDraw();
@@ -19233,6 +19235,8 @@
     ppInfoLoad('').then(function () { if (pp.step === 'pilih') ppDraw(); });
     window.ppLoad(true).then(function () {
       if (pp.step === 'pilih' && pp.data.req && pp.data.req.status === 'menunggu') pp.step = 'status';
+      const cu = (window.adminPlan || {}).custom && pp.data.custom;
+      if (cu && pp.step === 'pilih' && !pp.tier) { pp.tier = 'custom'; pp.cycle = cu.cycle; }
       ppDraw();
     }, function (err) { if (!pp.data) { setHTML($('pp-body'), '<p class="li-sub">' + h(waitErr(err)) + '</p>'); setHTML($('pp-foot'), ''); } });
   };
@@ -19296,10 +19300,12 @@
       const on = c[0] === pp.cycle;
       return '<button type="button" role="radio" aria-checked="' + on + '" class="' + (on ? 'active' : '') + '" onclick="window.ppPick(\'cycle\',\'' + c[0] + '\')">' + h(c[1]) + '</button>';
     }).join('') + '</div>';
-    const rows = PP_TIERS.map(function (t) {
+    const cu = d.custom && d.custom.cycle === pp.cycle ? [['custom', d.custom.name, 'Paket khusus Anda']] : [];
+    if (pp.tier === 'custom' && !cu.length) pp.tier = '';
+    const rows = cu.concat(PP_TIERS).map(function (t) {
       const on = t[0] === pp.tier, q = ppQuote(t[0], pp.cycle);
       return '<button type="button" class="pp-tier" aria-pressed="' + on + '" onclick="window.ppPick(\'tier\',\'' + t[0] + '\')">' +
-        '<span class="pp-tier-main"><b>' + h(t[1]) + (t[0] === cur && !trial ? ' <small>· sekarang</small>' : '') + '</b><span>' + h(t[2]) + '</span></span>' +
+        '<span class="pp-tier-main"><b>' + h(t[1]) + ((t[0] === 'custom' || (t[0] === cur && !(window.adminPlan || {}).custom)) && !trial ? ' <small>· sekarang</small>' : '') + '</b><span>' + h(t[2]) + '</span></span>' +
         '<span class="pp-tier-price"><b>' + ppMoney(q) + '</b><span>' + h(q.months ? '+' + q.months + ' bulan gratis' : PP_PER[pp.cycle]) + '</span></span>' +
         icon(on ? 'circle-check' : 'circle', 'class="pp-tick"') + '</button>';
     }).join('');
@@ -19401,20 +19407,20 @@
     if (p.trialUntil) {
       const n = pbDays(p.trialUntil);
       if (!(n >= 0 && n <= PB_TRIAL_DAYS)) return null;
-      return { key: 'trial|' + p.trialUntil, daily: true, ic: 'hourglass', t: 'Masa coba ' + name + ' selesai ' + pbWhen(n),
+      return { key: 'trial|' + p.trialUntil, daily: true, ic: 'hourglass', t: 'Masa coba selesai ' + pbWhen(n),
         s: 'Setelah ' + ppDay(p.trialUntil) + ' paket pindah ke Free. Bayar supaya fitur ' + name + ' tetap ada.' };
     }
     if (p.due) {
       const n = pbDays(p.due);
       if (n > PB_DUE_DAYS) return null;
-      if (n >= 0) return { key: 'due|' + p.due, daily: true, ic: 'calendar', t: 'Paket ' + name + ' jatuh tempo ' + pbWhen(n),
+      if (n >= 0) return { key: 'due|' + p.due, daily: true, ic: 'calendar', t: 'Jatuh tempo ' + pbWhen(n),
         s: 'Aktif sampai ' + ppDay(p.due) + '. Bayar sekarang supaya tidak terputus.' };
-      return { key: 'late|' + p.due, daily: true, ic: 'circle-alert', t: 'Paket ' + name + ' lewat jatuh tempo',
+      return { key: 'late|' + p.due, daily: true, ic: 'circle-alert', t: 'Paket lewat jatuh tempo',
         s: 'Jatuh tempo ' + ppDay(p.due) + '. Bayar supaya tidak pindah ke paket Free.' };
     }
     if (p.ended && p.ended.at) {
       return p.ended.kind === 'trial'
-        ? { key: 'ended|' + p.ended.at, ic: 'hourglass', t: 'Masa coba sudah selesai', s: 'Paket sekarang Free. Fitur Pro disembunyikan, data tetap aman.' }
+        ? { key: 'ended|' + p.ended.at, ic: 'hourglass', t: 'Masa coba selesai · paket Free', s: 'Paket sekarang Free. Fitur Pro disembunyikan, data tetap aman.' }
         : { key: 'ended|' + p.ended.at, ic: 'circle-alert', t: 'Paket sekarang Free', s: 'Langganan lewat jatuh tempo ' + ppDay(p.ended.at) + '. Fitur berbayar disembunyikan, data tetap aman.' };
     }
     return null;
@@ -19427,7 +19433,7 @@
     const waiting = pp.data && pp.data.req && pp.data.req.status === 'menunggu';
     if (!st || waiting || _lsGet('xnk_pb_x') === pbClosedKey(st)) { el.classList.add('hide'); setHTML(el, ''); return; }
     if (!pp.data && !pp.loading) setTimeout(function () { window.ppLoad().catch(function () {}); }, 0);   // bukti menunggu? lalu gambar ulang
-    setHTML(el, '<span class="ro-ic" aria-hidden="true">' + icon(st.ic) + '</span><div class="ro-tx"><b>' + h(st.t) + '</b><span>' + h(st.s) + '</span></div>' +
+    setHTML(el, '<span class="ro-ic" aria-hidden="true">' + icon(st.ic) + '</span><b class="pb-t" title="' + h(st.s) + '">' + h(st.t) + '</b>' +
       '<button type="button" class="btn btn-primary btn-sm pb-act" id="pb-pay" onclick="window.ppOpen()">Bayar</button>' +
       '<button type="button" class="icon-btn plain" aria-label="Tutup" onclick="window.planBandClose()">' + icon('x') + '</button>');
     el.classList.remove('hide');

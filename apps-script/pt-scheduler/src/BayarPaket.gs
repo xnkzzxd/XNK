@@ -34,9 +34,17 @@ function _planPayReq_() {
 }
 
 /** Permintaan tanpa ID berkas: untuk panel dan untuk hubStatus. */
+/** Paket custom yang bisa dibayar dari panel: {name, cycle, price} dari XNK_PLAN (custom + tagihan HQ), atau null. */
+function _planCustomPay_() {
+  var raw = _planPayRaw_(), b = raw.bill;
+  if (!raw.custom || !raw.custom.name || !b || PLAN_PAY_CYCLES.indexOf(String(b.cycle)) === -1 || !(Number(b.price) > 0)) return null;
+  return { name: String(raw.custom.name), cycle: String(b.cycle), price: Math.floor(Number(b.price)) };
+}
+
 function _planPayView_(r) {
   if (!r) return null;
-  return { id: String(r.id), at: String(r.at || ''), tier: String(r.tier || ''), name: (PLAN_TIERS[r.tier] || {}).name || String(r.tier || ''),
+  var cname = r.tier === 'custom' ? ((_planPayRaw_().custom || {}).name || 'Custom') : '';
+  return { id: String(r.id), at: String(r.at || ''), tier: String(r.tier || ''), name: cname || (PLAN_TIERS[r.tier] || {}).name || String(r.tier || ''),
     cycle: String(r.cycle || ''), amount: Number(r.amount) || 0, status: String(r.status || 'menunggu'),
     note: String(r.note || ''), decidedAt: String(r.decidedAt || ''), code: String(r.code || '') };
 }
@@ -77,7 +85,7 @@ function getPlanPay(token) {
   var pay = raw.pay && typeof raw.pay === 'object' ? raw.pay : null;
   return {
     on: true, plan: _planInfo_(true), prices: PLAN_PRICES, cycles: PLAN_PAY_CYCLES,
-    pay: pay, bill: raw.bill && typeof raw.bill === 'object' ? raw.bill : null,
+    pay: pay, bill: raw.bill && typeof raw.bill === 'object' ? raw.bill : null, custom: _planCustomPay_(),
     req: _planPayView_(_planPayReq_()),
   };
 }
@@ -92,8 +100,9 @@ function requestPlanPay(token, req) {
   if (_hubLeft_()) throw new Error('Akun ini sudah ditutup.');
   req = req && typeof req === 'object' ? req : {};
   var tier = String(req.tier || ''), cycle = String(req.cycle || '');
-  if (!PLAN_PRICES[tier]) throw new Error('Pilih paket Starter, Pro 30, Pro Unlimited atau Studio.');
-  if (PLAN_PAY_CYCLES.indexOf(cycle) === -1) throw new Error('Pilih bulanan, tahunan atau lifetime.');
+  var custom = tier === 'custom' ? _planCustomPay_() : null;   // paket custom: hanya siklus dan harga dari tagihan HQ
+  if (tier === 'custom' ? !custom : !PLAN_PRICES[tier]) throw new Error('Pilih paket Starter, Pro 30, Pro Unlimited atau Studio.');
+  if (PLAN_PAY_CYCLES.indexOf(cycle) === -1 || (custom && cycle !== custom.cycle)) throw new Error('Pilih bulanan, tahunan atau lifetime.');
   var code = req.code ? _planCodeClean_(req.code) : '';
   if (req.code && !code) throw new Error('Kode promo tidak valid.');
   var mime = String(req.mime || '');
@@ -108,7 +117,7 @@ function requestPlanPay(token, req) {
     var id = 'pp' + Date.now().toString(36) + Utilities.getUuid().replace(/-/g, '').slice(0, 6);
     var file = _planPayFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime, 'BAYAR_' + id + '.' + ext));   // privat
     // Jumlah dengan diskon dihitung XNK HQ (worker menimpa req.quoted); nilai dari browser tidak pernah dipercaya di sini.
-    var list = PLAN_PRICES[tier][cycle], quoted = req.quoted == null ? list : Math.max(0, Math.min(list, Math.floor(Number(req.quoted) || 0)));
+    var list = custom ? custom.price : PLAN_PRICES[tier][cycle], quoted = req.quoted == null ? list : Math.max(0, Math.min(list, Math.floor(Number(req.quoted) || 0)));
     var r = { id: id, at: new Date().toISOString(), tier: tier, cycle: cycle, amount: quoted, file: file.getId(), status: 'menunggu' };
     if (code) r.code = code;
     props.setProperty('PLAN_PAY_REQ', JSON.stringify(r));
