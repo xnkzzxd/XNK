@@ -505,6 +505,7 @@
   window.showToast = function (msg, iconName) {
     const el = $('toast'), txt = $('toast-msg');
     if (!el || !txt) return;
+    if (window.XNK_TR) msg = window.XNK_TR(String(msg));   // Fase AM: pesan server dalam bahasa Inggris (salinan en/)
     txt.textContent = msg;
     const ic = el.querySelector('svg, i');
     if (ic) ic.outerHTML = icon(iconName || (/gagal|error|tidak|habis|salah/i.test(msg) ? 'alert-circle' : 'check-circle-2'));

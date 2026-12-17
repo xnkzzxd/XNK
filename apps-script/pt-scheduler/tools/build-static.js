@@ -70,6 +70,14 @@ function toEnglish(files, opts) {
   const rd = f => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'i18n', f), 'utf8')); } catch (e) { return null; } };
   const out = I18N.translate(files, opts.catalog || rd('en.json') || {}, new Set(opts.keep || rd('keep.json') || []), opts.words || rd('words.json') || {}).files;
   out['index.html'] = out['index.html'].replace(/<html lang="id">/, '<html lang="en">');
+  // Wave 3: the table that turns server text into English on screen (tools/i18n-server.js), loaded right after config.js.
+  const SRV = require('./i18n-server.js');
+  const srvJs = SRV.runtime(SRV.table(opts.serverCatalog || rd('server-en.json') || {}));
+  const srvName = 'srv-en.' + hash(srvJs) + '.js';
+  if (out['index.html'].includes('<script src="config.js"></script>\n')) {
+    out[srvName] = srvJs;
+    out['index.html'] = out['index.html'].replace('<script src="config.js"></script>\n', m => m + '  <script src="' + srvName + '"></script>\n');
+  }
   if (typeof out['config.js'] === 'string') {
     const m = /^window\.XNK_CONFIG = (\{[\s\S]*\});\s*$/.exec(out['config.js']);
     if (!m) throw new Error('config.js tidak dikenali');

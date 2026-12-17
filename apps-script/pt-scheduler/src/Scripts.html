@@ -19,6 +19,7 @@
 
     function escapeHtml(str) {
       if (str === null || str === undefined) return '';
+      if (window.XNK_TR) str = window.XNK_TR(String(str));   // Fase AM: teks server dalam bahasa Inggris (hanya salinan en/)
       return String(str)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')

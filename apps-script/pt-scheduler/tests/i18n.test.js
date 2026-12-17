@@ -70,3 +70,39 @@ test('catalog file is valid: object of strings, keep list is an array', () => {
   for (const [k, v] of Object.entries(cat)) assert.strictEqual(typeof v, 'string', k);
   assert.ok(Array.isArray(JSON.parse(fs.readFileSync(path.join(dir, 'keep.json'), 'utf8'))));
 });
+
+test('wave 3: server text table turns exact and joined server strings into English, values untouched', () => {
+  const S = require('../tools/i18n-server.js');
+  const vm = require('vm');
+  const t = S.table({ 'Klien tidak ditemukan.': 'Client not found.', 'Sisa {} dari {} sesi': 'Left {} of {} sessions',
+    'Berat {} ke {}': 'Weight {2} from {1}', 'Rabu': 'Wednesday', '{} sesi': '{} sessions', 'Kosong': '' });
+  const box = { window: {} };
+  vm.runInNewContext(S.runtime(t), box);
+  const tr = box.window.XNK_TR;
+  assert.strictEqual(tr('Klien tidak ditemukan.'), 'Client not found.');
+  assert.strictEqual(tr('  Klien tidak ditemukan. '), '  Client not found. ');
+  assert.strictEqual(tr('Sisa 3 dari 10 sesi'), 'Left 3 of 10 sessions', 'longer template first');
+  assert.strictEqual(tr('5 sesi'), '5 sessions');
+  assert.strictEqual(tr('Berat 70 ke 68'), 'Weight 68 from 70', 'values may be reordered');
+  assert.strictEqual(tr('Sisa Rabu dari 2 sesi'), 'Left Wednesday of 2 sessions', 'a value that is itself server text');
+  assert.strictEqual(tr('Kosong'), 'Kosong', 'untranslated stays');
+  assert.strictEqual(tr('m123'), 'm123');
+  assert.strictEqual(tr(42), 42);
+  const seg = S.segments();
+  assert.ok(seg.exact.has('Klien tidak ditemukan.'));
+  assert.ok(seg.tpl.has('Sisa {} sesi'));
+  assert.ok(![...seg.exact.keys()].some(k => /^(MemberData|WorkoutLog|ProgramItems)$/.test(k)), 'sheet names are not text');
+  const cat = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'i18n', 'server-en.json'), 'utf8'));
+  for (const [k, v] of Object.entries(cat)) if (v) assert.strictEqual(k.split('{}').length, v.replace(/\{\d+\}/g, '{}').split('{}').length, 'same number of values: ' + k);
+});
+
+test('wave 3: only the English build loads the server table, right after config.js', () => {
+  const S = require('../tools/build-static.js');
+  const exec = 'https://example.supabase.co/functions/v1/xnk-engine/x';
+  const id = S.build({ site: 'app', exec }), en = S.build({ site: 'app', exec, lang: 'en' });
+  assert.ok(!Object.keys(id).some(n => /^srv-en\./.test(n)));
+  const name = Object.keys(en).find(n => /^srv-en\.[0-9a-f]{10}\.js$/.test(n));
+  assert.ok(name && en['index.html'].includes('<script src="config.js"></script>\n  <script src="' + name + '"></script>'));
+  const sw = en['sw-app.js'];
+  assert.ok(sw.includes(name), 'offline copy includes the table');
+});
