@@ -4034,9 +4034,10 @@ async function contrastReport(page) {
     check((await page.locator('#coach-profile-page .btn-row .btn').evaluateAll(els => els.every(e => e.getBoundingClientRect().height >= 44))), 'portal coach page: buttons are 44 px or taller');
     await shot(page, 'portal-mobile-coach-premium');
     await page.locator('#coach-profile-page .btn-inverse').first().click();
-    const waTo = await page.evaluate(() => window.coachWa('6281112223334'));   // xnk.my.id: owner's number (#221); hub: the coach's
-    check(waTo === '6288221254305', "xnk.my.id: client WhatsApp to a coach goes to the owner's number");
-    check((await page.evaluate(() => window.__opened.map(w => w.location.href))).some(u => u.startsWith('https://wa.me/' + waTo)), '"Chat WA" on the coach page opens WhatsApp to the owner\'s contact number');
+    check(await page.evaluate(() => window.coachWa('6281112223334')) === '6281112223334', "client WhatsApp to a coach goes to that coach's own number (owner 2026-12-17)");
+    check(await page.evaluate(() => window.coachWa('')) === '6288221254305', "xnk.my.id: a coach without a number falls back to the owner's number");
+    const waTo = await page.evaluate(() => window.coachPhoneById((window.coaches[0] || {}).id));
+    check((await page.evaluate(() => window.__opened.map(w => w.location.href))).some(u => u.startsWith('https://wa.me/' + waTo)), '"Chat WA" on the coach page opens WhatsApp to the coach\'s number');
     await shot(page, 'portal-mobile-coaches');
     await page.evaluate(() => window.navigate('public-catalog'));
     await page.waitForTimeout(400);
