@@ -826,6 +826,7 @@ function _rmdDigestMessage_(title, dateLabel, items, noPhoneNames) {
  */
 function _rmdSendDigest_(title, dateLabel, items, noPhoneNames) {
   if (!items.length) { Logger.log(title + ': tidak ada penerima, tidak ada yang dikirim.'); return true; }
+  items = _rmdEnItems_(_rmdCurJob_ && _rmdCurJob_.jenis, items);   // Fase AM: klien 'en' mendapat teks Inggris (W13)
   var m = _rmdDigestMessage_(title, dateLabel, items, noPhoneNames);
   // Fase AL Wave 3: daftar ini juga disimpan untuk "Kirim pengingat" di panel (+ push ke coach).
   var saved = false;
@@ -969,8 +970,9 @@ function _rmdAttr_(v) {
  * Hanya tombol https://wa.me/… yang dipakai (sama dengan yang dibawa Telegram).
  * @returns {{subject: string, html: string}}
  */
-function _rmdEmailFromDigest_(teks, buttons, title, count) {
+function _rmdEmailFromDigest_(teks, buttons, title, count, lang) {
   var t = String(title == null ? '' : title).replace(/[\r\n]+/g, ' ').replace(/\d{6,}/g, '').trim();
+  if (lang === 'en') return _rmdEmailEn_(teks, buttons, t, count);   // Fase AM: pemilik akun memilih English
   var subject = 'Pengingat: ' + t.toLowerCase() + ' (' + (Number(count) || 0) + ' klien)';
   var btns = _cleanButtons_(buttons).filter(function(b) { return /^https:\/\/wa\.me\//i.test(b.url); });
   var html = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">' +
@@ -994,7 +996,9 @@ function kirimEmailTombol_(teks, buttons, jenis, count) {
   var to = '';
   try { to = String(_notifEmailRecipient_() || '').trim(); } catch (e) { to = ''; }
   if (!to) { res.skipped = 'tanpa-email'; return res; }
-  var mail = _rmdEmailFromDigest_(teks, buttons, jenis, count == null ? _cleanButtons_(buttons).length : count);
+  var lang = '';
+  try { lang = _coachLang_(); } catch (e) { lang = ''; }
+  var mail = _rmdEmailFromDigest_(teks, buttons, jenis, count == null ? _cleanButtons_(buttons).length : count, lang);
   try {
     if (_mailSend_({ to: to, subject: mail.subject, htmlBody: mail.html })) res.sent = 1;
     else res.skipped = 'kuota';
@@ -1128,7 +1132,7 @@ function sendSesiBesokDigest_(ctx) {
     g.times.sort(function(a, b) { return a.t - b.t; });
     var jam = g.times.map(function(x) { return x.label; }).join(' dan ');
     items.push({
-      name: name, phone: phone, fact: g.times[0].label,
+      name: name, phone: phone, fact: g.times[0].label, enV: { jam: jam.split(' dan ').join(' and ') },
       text: _rmdClientText_(pool, 'sesi-besok', tomorrow, { id: g.key, name: name, phone: phone, remaining: m ? m.remaining : 0 },
         { jam: jam, coach: g.coach ? 'dengan ' + _coachLabel_(g.coach) : '', tidur: sleep ? '\n\n😴 ' + sleep : '' }, act, { banyak: g.times.length > 1, noKangen: true })
     });
@@ -1230,7 +1234,7 @@ function sendRekapBulananDigest_(ctx) {
     var db = _monthChange_(entries, 'berat', range.from, range.to), dp = _monthChange_(entries, 'pinggang', range.from, range.to);
     var streak = _streak_(_completedWeeks_(schedules, m.id).weeks, today);
     items.push({
-      name: m.name, phone: m.phone, fact: n + ' sesi',
+      name: m.name, phone: m.phone, fact: n + ' sesi', enV: { bulan: _enMonthLabel_(range.label), sesi: n },
       text: _rmdFill_(tpl, {
         nama: m.name, bulan: range.label, sesi: n,
         berat: db === null ? '' : '\n⚖️ Berat ' + (db === 0 ? 'tetap' : _rmdSigned_(db) + ' kg'),
@@ -1396,7 +1400,7 @@ function sendTagihanDigest_(ctx) {
     if (v.remaining <= 0 || v.lateDays <= 0 || !v.phone) return;
     var c = idx[v.memberId];
     if (c && (c.hold || (c.off || []).indexOf('tagihan') !== -1)) return;
-    items.push({ name: String(v.name).split(' ')[0], phone: v.phone, fact: 'sisa Rp' + v.remaining, text: _rmdFill_(tpl, { nama: String(v.name).split(' ')[0], paket: v.packageName, sisa: String(v.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.') }) });
+    items.push({ name: String(v.name).split(' ')[0], phone: v.phone, fact: 'sisa Rp' + v.remaining, enV: { paket: v.packageName, sisa: String(v.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, ',') }, text: _rmdFill_(tpl, { nama: String(v.name).split(' ')[0], paket: v.packageName, sisa: String(v.remaining).replace(/\B(?=(\d{3})+(?!\d))/g, '.') }) });
   });
   return _rmdSendDigest_('Tagihan', _rmdDateLabel_(today), items, []);
 }
@@ -1500,7 +1504,7 @@ function sendBookingMingguDigest_(ctx) {
   clients.forEach(function(c) {
     var habis = c.remaining <= 0;
     var text = _rmdClientText_(pool, 'booking-minggu', iso, c, { slot: slotText }, act, { habis: habis });
-    if (text) items.push({ name: c.name, phone: c.phone, fact: habis ? 'paket habis' : 'sisa ' + c.slots, text: text });
+    if (text) items.push({ name: c.name, phone: c.phone, fact: habis ? 'paket habis' : 'sisa ' + c.slots, enJ: habis ? 'booking-habis' : '', text: text });
   });
   return _rmdSendDigest_('Booking minggu', _rmdDateLabel_(iso), items, pools.skippedNames);
 }
@@ -1595,7 +1599,7 @@ function sendPrDigest_(ctx) {
   var pool = _rmdVariantPool_(), act = _rmdActivity_(_getSchedulesAll_()), iso = _wibParts_(now).date;
   var items = list.map(function(e) {
     var n = e.late.length + e.today.length + e.tomorrow.length;
-    return { name: e.client.name, phone: e.client.phone, fact: _prFact_(e), text: _rmdClientText_(pool, 'pr', iso, e.client, { pr: _prItemsText_(e) }, act, { banyak: n > 1 }) };
+    return { name: e.client.name, phone: e.client.phone, fact: _prFact_(e), enV: { n: n }, text: _rmdClientText_(pool, 'pr', iso, e.client, { pr: _prItemsText_(e) }, act, { banyak: n > 1 }) };
   });
   return _rmdSendDigest_('PR', _rmdDateLabel_(_wibParts_(now).date), items, pools.skippedNames);
 }

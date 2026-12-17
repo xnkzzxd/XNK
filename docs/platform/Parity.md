@@ -13,7 +13,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `fetch` | `UrlFetchApp` is not available on the engine: each function that reaches it has its own verdict below. |
 | `library` | Hub coaches run the **Library build**, where `xnk-library/tools/build-lib.js` rewrites 57 places in `src` (their brand instead of "XNK", their own site address, no owner WhatsApp number or Form reviews, `LOCK_DEFAULT_ON = true`, "Didukung XNK"). T-3188: the engine runs that same build for a coach with prop `XNK_BUILD=lib` (`out/worker-lib.js`, loaded on that coach's first call), so a moved hub coach keeps every Library answer; CI runs the whole suite on it (`check-compat.js` with `XNK_ENGINE=1`). The page-side swaps come with their static build (T-3171). |
 
-**322 functions: 293 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
+**324 functions: 295 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
 
 | Function | Kind | Reaches | Verdict | Note |
 | --- | --- | --- | --- | --- |
@@ -285,6 +285,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `sendReminderTest` | admin | fetch, mail, telegram | ok | Telegram-only test (skips on the engine); static analysis reaches `_pushEvent_` through the digest, which saves nothing without a running tick job. |
 | `sendTelegramTest` | admin | fetch | dropped | Telegram is dropped after the move (D13); on the engine it answers an error. The Pengaturan Telegram card should be hidden for moved coaches (follow-up in Wave 8). |
 | `sendWeeklyReportEmail` | trigger | mail, telegram | ok | Email through Resend. Alerts by email / push. |
+| `setAdminLanguage` | admin |  | ok |  |
 | `setAdminPushPrefs` | admin |  | ok |  |
 | `setClientHold` | admin | telegram | ok | Alerts by email / push. |
 | `setClientProgramAuto` | admin |  | ok |  |
@@ -300,6 +301,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `setMemberMealReminder` | admin |  | ok |  |
 | `setMemberReminderPrefs` | admin |  | ok |  |
 | `setMovePause` | public |  | changed | Old Apps Script only: the move night freezes the old system with it (T-3133). |
+| `setMyLanguage` | member |  | ok |  |
 | `setMyMenuStyle` | member |  | ok |  |
 | `setMyProgramAuto` | member |  | ok |  |
 | `setMyPushPrefs` | member |  | ok |  |
