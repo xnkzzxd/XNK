@@ -77,8 +77,18 @@ string into `t('key')` calls would touch thousands of lines and risk the Indones
   templates and `i18n/push-en.json`; never edited by hand), then day and month names. Unknown text stays Indonesian.
   **A new push title or body needs an English line** (`tests/push-en.test.js` lists what is missing). Client push texts
   follow W13 ("Hi {name}, …").
-- Still to do: coach email digests and the WhatsApp texts a coach sends from the reminder list (W13 English set), which
-  need the coach's own language on the server (`COACH_LANG`, set from the picker).
+- Account language on the server (`src/PesanEn.gs`): the picker sends it once per account and language after the data
+  loads (part 41, marker `xnk_lang_sent`): a client through member `setMyLanguage` (MemberData column 53 `Bahasa`,
+  `en` or empty; the column is made only when someone picks English), the account owner through admin
+  `setAdminLanguage` (Script Property `COACH_LANG`; coaches with their own PIN don't send it). Nothing is sent while
+  the picker is hidden, so Indonesian coaches see no change.
+- WhatsApp texts (W13): `_rmdSendDigest_` swaps the text of each item whose phone belongs to an English client for the
+  fixed polite English set `RMD_EN_` (coaches can't edit it; same tone rules: first name, 2–3 short lines, at most one
+  emoji). Items carry `enV` (values such as the session time) and `enJ` (another English key, e.g. `booking-habis`).
+  Without English clients the items are untouched. **A new client reminder type needs an `RMD_EN_` line**
+  (`tests/wa-en.test.js`).
+- Reminder email: when `COACH_LANG` is `en`, `_rmdEmailFromDigest_` builds the English email (`_rmdEmailEn_`:
+  subject, title, date, no-number line, footer). The Telegram digest is not used abroad and stays Indonesian.
 
 ### Money, time, units, phones
 - **Currency** (W4): coach setting `COACH_CURRENCY` (ISO code, default `IDR`). One formatter `fmtMoney(n)` built on

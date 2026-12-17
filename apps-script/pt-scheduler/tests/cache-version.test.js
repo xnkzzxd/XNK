@@ -11,6 +11,7 @@ const boot = (env, key) => j(env.call('getPortalBootstrap', env.memberToken(key)
 // Fungsi baca (get*, preview*, export*, check*) tidak perlu didaftar. Fungsi baru yang menulis data klien harus memanggil
 // _bumpMember_ / _bumpAfter_; kalau tidak, daftarkan di sini dengan alasan.
 const NO_MEMBER_DATA = [
+  'setMyLanguage', 'setAdminLanguage' /* bahasa akun, tidak ada di getPortalMore / getClientBundle */,
   'setNotifQuiet', 'sendAdminTestPush', 'sendMyTestPush', 'markNotifCenterSeen', 'markReminderSent',   // Fase AL: Script Property / antrean push, bukan data klien
   'setCoachEmail', 'setCoachPin',   // Fase AE: Script Property saja, tidak ada data klien
   'requestPlanPay', 'cancelPlanPay', 'hubPayProof', 'hubPayDecide', 'hubNotify',   // T-3176: Script Property + bukti di Drive, bukan data klien

@@ -37,7 +37,8 @@ function _apiTable_() {
     hubPayDecide: hubPayDecide,
     hubNotify: hubNotify,
     getCoachReviews: getCoachReviews,
-    // admin: admin token (190)
+    // admin: admin token (191)
+    setAdminLanguage: setAdminLanguage,
     checkAdminSession: checkAdminSession,
     changeAdminPin: changeAdminPin,
     getAdminBootstrap: getAdminBootstrap,
@@ -228,7 +229,8 @@ function _apiTable_() {
     getRecurringExpenses: getRecurringExpenses,
     saveRecurringExpense: saveRecurringExpense,
     deleteRecurringExpense: deleteRecurringExpense,
-    // member: member token (79)
+    // member: member token (80)
+    setMyLanguage: setMyLanguage,
     getMemberProfile: getMemberProfile,
     getMemberSessions: getMemberSessions,
     getMyPushStatus: getMyPushStatus,
@@ -314,6 +316,7 @@ function _apiTable_() {
 // Fungsi panel (admin token). Saat coach dinonaktifkan XNK HQ (XNK_READONLY_SCOPE=panel) hanya ini yang ditolak.
 function _apiAdmin_() {
   return {
+    setAdminLanguage: 1,
     checkAdminSession: 1,
     changeAdminPin: 1,
     getAdminBootstrap: 1,
@@ -510,6 +513,8 @@ function _apiAdmin_() {
 // T-2251: fungsi tulis (tests/api-lists.js WRITE). Ditolak _readonlyGate_ saat mode baca saja menyala.
 function _apiWrites_() {
   return {
+    setAdminLanguage: 1,
+    setMyLanguage: 1,
     setCoachPin: 1,
     setCoachEmail: 1,
     setMemberCoach: 1,

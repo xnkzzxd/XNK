@@ -20503,6 +20503,29 @@
     if (!langOn()) return '';
     return '<div class="ds-row ds-static"><b class="grow">Bahasa</b><div class="seg" id="lang-seg-3" role="radiogroup" aria-label="Bahasa"></div></div>';
   };
+  // Bahasa akun di server (Fase AM gelombang 3): pesan WhatsApp klien dan email ringkasan coach mengikuti pilihan ini.
+  // Dikirim sekali per akun dan bahasa (penanda `xnk_lang_sent`), setelah data terbuka; coach (bukan pemilik) tidak mengirim.
+  function langSync() {
+    if (!langOn()) return;
+    const adm = ui.mode === 'admin';
+    if (adm && window.isCoachRole && window.isCoachRole()) return;
+    const t = _lsGet(adm ? ADMIN_TOKEN_KEY : MEMBER_TOKEN_KEY);
+    if (!t) return;
+    const mark = (adm ? 'a:' : 'm:') + tokenSig(t) + ':' + LANG_CUR;
+    if (_lsGet('xnk_lang_sent') === mark) return;
+    (adm ? adminCall('setAdminLanguage', LANG_CUR) : memberCall('setMyLanguage', LANG_CUR))
+      .then(function () { try { localStorage.setItem('xnk_lang_sent', mark); } catch (e) {} })
+      .catch(function () {});
+  }
+  ['loadAllData', 'loadPublicData'].forEach(function (fn) {
+    const orig = window[fn];
+    if (typeof orig !== 'function') return;
+    window[fn] = function () {
+      const r = orig.apply(this, arguments);
+      Promise.resolve(r).then(function () { setTimeout(langSync, 1500); }, function () {});
+      return r;
+    };
+  });
 // Server text inside a whole answer (PDF report pages), English copy only; a new object, the answer itself is untouched.
 window.trDeep = function trDeep(v) {
   if (!window.XNK_TR) return v;

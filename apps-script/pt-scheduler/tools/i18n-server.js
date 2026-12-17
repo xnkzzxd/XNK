@@ -20,7 +20,7 @@ const I18N = require('./i18n.js');
 
 const SRC = path.join(__dirname, '..', 'src');
 // Files whose text never reaches the screen (data, door list, owner-only logs) or has its own English set (W13).
-const SKIP_FILE = /^(Api|Idem|TeksEn|Kuota|Rapikan|Unduh|HubStatus|Update No WA|ReminderTeks.*|.*Data)\.gs$/;
+const SKIP_FILE = /^(Api|Idem|TeksEn|PesanEn|Kuota|Rapikan|Unduh|HubStatus|Update No WA|ReminderTeks.*|.*Data)\.gs$/;
 // Calls whose string arguments are keys, sheet names, logs or owner-only Telegram, not screen text.
 const CODE_CALLS = new Set(['getOrCreateSheet_', 'getSheetByName', 'insertSheet', 'getRange', 'getProperty', 'setProperty',
   'deleteProperty', '_numProp_', 'log', 'warn', 'info', 'error', 'kirimNotifTelegram_', 'kirimTelegramTombol_', '_colIdx_',
