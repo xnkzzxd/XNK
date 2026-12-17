@@ -37,6 +37,7 @@
  "? Klien aktif lagi mulai hari ini.": "? The client is active again from today.",
  "? Pengingat dan booking jalan lagi mulai hari ini.": "? Reminders and booking start again from today.",
  "? Rekor dan grafik dihitung ulang.": "? Records and charts are recalculated.",
+ ". Bisa diubah di Pengaturan.": ". You can change it in Settings.",
  "· 1 menit": "· 1 minute",
  "· bar": "· bar",
  "· batas": "· limit",
@@ -1036,6 +1037,7 @@
  "di XNK Personal Training! 💪": "at XNK Personal Training! 💪",
  "Diarsipkan. Pulihkan lewat filter Arsip.": "Archived. Restore it from the Archive filter.",
  "Diarsipkan. Pulihkan lewat tagihannya.": "Archived. Restore it from its bill.",
+ "Diatur otomatis dari perangkat ini.": "Set automatically from this device.",
  "Dibanding": "Compared with",
  "Dibantu": "Assisted",
  "Dibatalkan.": "Cancelled.",
@@ -3996,5 +3998,6 @@
  "Yang dilatih": "Trained",
  "Yang diminta": "Requested",
  "Zona waktu": "Time zone",
+ "Zona waktu diatur otomatis:": "Time zone set automatically:",
  "Zona waktu disimpan.": "Time zone saved."
 }

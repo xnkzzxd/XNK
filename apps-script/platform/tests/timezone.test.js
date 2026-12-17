@@ -52,6 +52,15 @@ test('engine: open hours, bootstrap loc and setCoachTimeZone per coach', async (
   await seed(store, 'jkt');
   await seed(store, 'ny', { COACH_TZ: 'America/New_York' });
   const now = Date.UTC(2026, 11, 17, 13, 5);   // 08:05 New York, 20:05 Jakarta
+  // The engine's Date classes read the real clock, so pin it while the engine is made and used (this test failed
+  // whenever it ran after 9:00 New York time).
+  const RealDate = global.Date;
+  class FixedDate extends RealDate {
+    constructor(...a) { if (a.length) super(...a); else super(now); }
+    static now() { return now; }
+  }
+  global.Date = FixedDate;
+  try {
   const eng = createEngine(gsSource(), { store, now: () => now });
   const post = (t, fn, args) => eng.handle(t, JSON.stringify({ fn, args: args || [] })).then(r => JSON.parse(r.text));
 
@@ -72,7 +81,8 @@ test('engine: open hours, bootstrap loc and setCoachTimeZone per coach', async (
   assert.equal(bad.ok, false);
   assert.equal((await post('jkt', 'setCoachTimeZone', [tJ, 'Europe/London'])).ok, true);
   assert.equal((await store.load('jkt')).props.COACH_TZ, 'Europe/London');
-  assert.deepEqual((await post('jkt', 'getAdminBootstrap', [tJ])).data.loc, { cur: 'IDR', tz: 'Europe/London' });
+  assert.deepEqual((await post('jkt', 'getAdminBootstrap', [tJ])).data.loc, { cur: 'IDR', tz: 'Europe/London', tzSet: 'manual' });
   assert.equal((await post('jkt', 'setCoachTimeZone', [tJ, 'Asia/Jakarta'])).ok, true);
   assert.equal((await store.load('jkt')).props.COACH_TZ, undefined);
+  } finally { global.Date = RealDate; }
 });

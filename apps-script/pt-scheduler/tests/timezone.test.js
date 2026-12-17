@@ -68,3 +68,37 @@ test('browser: Jakarta stays +07:00; New York follows daylight saving; bootstrap
   n.setCurFrom({ cur: 'USD', tz: 'Europe/London' });
   assert.equal(ny.store.xnk_tz, 'Europe/London');
 });
+
+test('server: automatic zone only once, never an Indonesian zone, a hand choice always wins', () => {
+  const env = seededEnv();
+  const token = env.adminToken();
+  for (const z of ['Asia/Jakarta', 'Asia/Makassar', 'UTC']) {
+    assert.equal(env.call('setCoachTimeZone', token, z, { auto: true }).skipped, true, z);
+  }
+  assert.equal(env.props.COACH_TZ_SET, undefined);
+  assert.equal(env.call('_locInfo_'), null);
+  const r = env.call('setCoachTimeZone', token, 'America/New_York', { auto: true });
+  assert.equal(r.tzSet, 'auto');
+  assert.equal(env.props.COACH_TZ, 'America/New_York');
+  assert.equal(env.call('setCoachTimeZone', token, 'Europe/London', { auto: true }).skipped, true);
+  env.call('setCoachTimeZone', token, 'Asia/Jakarta');
+  assert.equal(env.props.COACH_TZ, undefined);
+  assert.equal(env.props.COACH_TZ_SET, 'manual');
+  assert.equal(env.call('_locInfo_').tzSet, 'manual');
+  assert.equal(env.call('setCoachTimeZone', token, 'America/Chicago', { auto: true }).skipped, true);
+});
+
+test('browser: device zone guess (list, same-offset city, Indonesia and UTC skipped)', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'parts/app/41-bahasa.part'), 'utf8');
+  const list = src.slice(src.indexOf('const TZ_LIST'), src.indexOf("'UTC'];") + 7);
+  const fn = src.slice(src.indexOf('function tzOffAt'), src.indexOf('let tzAutoDone'));
+  const ctx = { window: {}, Intl, Date };
+  vm.runInNewContext(list + '\n' + fn, ctx);
+  const g = ctx.window.tzGuess;
+  assert.equal(g('America/New_York'), 'America/New_York');
+  assert.equal(g('Europe/Warsaw'), 'Europe/Amsterdam');   // same offsets, same continent
+  assert.equal(g('America/Detroit'), 'America/New_York');
+  for (const z of ['Asia/Jakarta', 'Asia/Pontianak', 'Asia/Makassar', 'Asia/Jayapura', 'UTC', 'Etc/GMT', '', 'Antarctica/Troll']) {
+    assert.equal(g(z), '', z);
+  }
+});
