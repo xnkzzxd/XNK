@@ -4595,6 +4595,17 @@ div.nb-row { cursor: default; }
     latihan: (s, k, p) => buildLatihan(s, k, p, false), exercises: (s, k, p) => buildLatihan(s, k, p, true), record: buildRecord, progres: buildProgres,
     ukuran: buildUkuran, gizi: buildGizi, rekap: buildRekap, badges: buildBadges, badge: buildBadge, konsistensi: buildKonsistensi, foto: buildFoto, atlet: buildAtlet, perjalanan: buildPerjalanan
   };
+  // Fase AM: on the English copy, server text inside a card (badge names, workout days, insight lines) is drawn in English.
+  // Only the card's own model is changed; data from the server stays as it is.
+  if (window.XNK_TR) {
+    const trDeep = function (v) {
+      if (typeof v === 'string') return window.XNK_TR(v);
+      if (Array.isArray(v)) return v.map(trDeep);
+      if (v && Object.getPrototypeOf(v) === Object.prototype) { const o = {}; for (const k in v) o[k] = k === 'fname' ? v[k] : trDeep(v[k]); return o; }
+      return v;
+    };
+    Object.keys(BUILD).forEach(function (k) { const f = BUILD[k]; BUILD[k] = function () { return trDeep(f.apply(this, arguments)); }; });
+  }
   const KIND_NAME = { atlet: 'Atlet', perjalanan: 'Sebelum–sesudah', latihan: 'Latihan', exercises: 'Gerakan', record: 'Rekor', progres: 'Progres', ukuran: 'Ukuran tubuh', konsistensi: 'Konsistensi', badges: 'Koleksi badge', gizi: 'Gizi', rekap: 'Rekap bulan', foto: 'Foto progres', badge: 'Badge baru' };
   const KIND_ICON = { atlet: 'shield', perjalanan: 'arrow-right-left', latihan: 'dumbbell', exercises: 'list', record: 'trophy', progres: 'trending-up', ukuran: 'ruler', konsistensi: 'calendar-check', badges: 'award', gizi: 'apple', rekap: 'calendar', foto: 'image', badge: 'medal' };
   const GRAPH_NAME = { radar: 'Radar', bodymap: 'Peta otot', partbars: 'Bagian tubuh', list: 'Daftar', line: '1RM', lifts: 'Top 3 gerakan', badges: 'Badge', bodyline: 'Grafik tubuh', lines: 'Grafik per ukuran', pairs: 'Sebelum–sesudah', macro: 'Cincin makro', kcalbars: 'Kalori harian', weekbars: 'Batang mingguan', heat: 'Kalender', emblem: 'Lambang', photos: 'Foto', none: 'Tanpa grafik' };

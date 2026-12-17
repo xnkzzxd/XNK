@@ -60,8 +60,13 @@ string into `t('key')` calls would touch thousands of lines and risk the Indones
   week start follow the phone (W18).
 
 ### Server text
-- Error messages thrown by the server stay Indonesian on the wire; the English build turns them into English with the
-  same catalog (exact match, then patterns with numbers such as `Sisa {n} sesi.`).
+- **Built (wave 3, part 1):** the server keeps answering in Indonesian (one engine for every coach; data, keys and
+  comparisons stay the same). The English copy loads `srv-en.<hash>.js` right after config.js and turns server text into
+  English at the last moment: in `escapeHtml` / `h()` (every dynamic string passes through it) and in `showToast`. Values in
+  memory never change. The table comes from `src/*.gs` (`tools/i18n-server.js`): string literals match exactly, joined
+  strings become templates with `{}` per value (`Sisa {} sesi` → `{} sessions left`, `{2}` reorders). Catalog
+  `i18n/server-en.json`, kept by `tools/i18n-extract.js`; an empty value = not translated (sheet names, Telegram,
+  WhatsApp templates and texts already in English stay empty on purpose).
 - Text the server writes for people (insights, push and email, reminders, PDF report, nutrition and program
   explanations) gets a language: `_lang_()` reads the member's `Bahasa` column or the coach's setting, and English
   text comes from a generated `src/TeksEn.gs` (built from the catalog, never edited by hand). Client texts in English

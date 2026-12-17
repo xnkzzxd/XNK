@@ -10,6 +10,7 @@ const STATIC = require('./build-static.js');
 const I18N = require('./i18n.js');
 
 const FILE = path.join(__dirname, '..', 'i18n', 'en.json');
+const SFILE = path.join(__dirname, '..', 'i18n', 'server-en.json');   // wave 3: server text (tools/i18n-server.js)
 const KEEP = path.join(__dirname, '..', 'i18n', 'keep.json');
 
 function load(f, dflt) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return dflt; } }
@@ -45,6 +46,14 @@ if (require.main === module) {
   const unused = Object.keys(cat).filter(k => !segs.has(k)).length;
   console.log(`segments in the app: ${segs.size} · new: ${added} · untranslated: ${todo} · in the catalog but unused: ${unused}`);
   if (!report) fs.writeFileSync(FILE, JSON.stringify(sorted(cat), null, 1) + '\n');
+  const srv = require('./i18n-server.js').segments();
+  const scat = load(SFILE, {});
+  let sAdded = 0;
+  for (const m of [srv.exact, srv.tpl]) for (const k of m.keys()) if (!keep.has(k) && !(k in scat)) { scat[k] = ''; sAdded++; }
+  const sAll = new Set([...srv.exact.keys(), ...srv.tpl.keys()]);
+  const sTodo = Object.keys(scat).filter(k => sAll.has(k) && !scat[k]).length;
+  console.log(`server text: ${sAll.size} · new: ${sAdded} · untranslated: ${sTodo} · unused: ${Object.keys(scat).filter(k => !sAll.has(k)).length}`);
+  if (!report) fs.writeFileSync(SFILE, JSON.stringify(sorted(scat), null, 1) + '\n');
 }
 
-module.exports = { segments, load, FILE, KEEP };
+module.exports = { segments, load, FILE, SFILE, KEEP };
