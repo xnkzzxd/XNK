@@ -37,6 +37,7 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | AJ | Workout sync coach ↔ client: read-only workout view, session shows the logged workout instead of "Catat latihan", latest save wins, 60 s version check, share card follows edits | [sinkron/](sinkron/TODO.md) | T-3000+ | built (2026-12-05) |
 | AK | Client ratings on the coach profile (★ average, star bars, aspects, consented comments, all-reviews sheet, hide), chips, hub info page, landing; coach tab Ulasan with report, warnings, push, poster template | [rating/](rating/README.md) | T-3200+ | built (2026-12-06), waiting for the owner's screenshot approval |
 | AL | Notifications on Supabase: coach alert types and switches, clean push text, deep links, quiet hours; then rich push, bell list, Android TWA + FCM, bill push | [notif/](notif/README.md) | T-3300+ | in progress (2026-12-13) |
+| AM | XNK for coaches worldwide: English build, coach currency and time zone, units per person, international phones, USD plans, GDPR legal pages, xnkcoach.id/en | [world/](world/README.md) | T-3400+ | in progress (2026-12-17) |
 | — | Reminder texts: tone rules and sources of the science tips | [reminder/Sumber.md](reminder/Sumber.md) | — | built (2026-11) |
 
 Notes
