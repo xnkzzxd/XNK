@@ -50,3 +50,17 @@ test('Windows app keeps running in the tray so alerts still arrive', () => {
   const yml = fs.readFileSync(path.join(__dirname, '../../../.github/workflows/apps.yml'), 'utf8');
   assert.match(yml, /pake-cli@[\d.]+ .*--hide-on-close true --show-system-tray/);
 });
+
+test('alerts go straight to the Tauri notification plugin, Pake command and web Notification as fallbacks', async () => {
+  const a = src.indexOf('  function dnInvoke('), b = src.indexOf('\n  function dnTick(');
+  const calls = [];
+  const make = (fail) => new Function('window', 'Notification', src.slice(a, b) + '\nreturn dnShow;')(
+    { __TAURI__: { core: { invoke: (cmd, args) => { calls.push([cmd, args]); return fail.includes(cmd) ? Promise.reject(new Error(cmd + ' failed')) : Promise.resolve(); } } } },
+    function () { calls.push(['web']); });
+  await make([])('Booking baru', 'Sari');
+  assert.deepStrictEqual(calls[0], ['plugin:notification|notify', { options: { title: 'Booking baru', body: 'Sari' } }]);
+  calls.length = 0;
+  await make(['plugin:notification|notify'])('T', '');
+  assert.deepStrictEqual(calls.map(c => c[0]), ['plugin:notification|notify', 'send_notification']);
+  await assert.rejects(make(['plugin:notification|notify', 'send_notification'])('T', ''), /notify failed \/ send_notification failed/);
+});

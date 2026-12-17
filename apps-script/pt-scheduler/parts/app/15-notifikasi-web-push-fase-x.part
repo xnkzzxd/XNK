@@ -89,7 +89,22 @@
     return out.sort(function (x, y) { return x.at < y.at ? -1 : 1; });
   }
   window.dnPick = dnPick; window.dnQuietNow = dnQuietNow;
-  function dnShow(title, body) { try { new Notification(title, { body: body || '' }); } catch (e) {} }
+  // Langsung ke plugin notifikasi Tauri (2026-12-17: lewat `new Notification` Pake di Windows tidak muncul apa-apa; ikon
+  // kosong yang ia kirim kemungkinan membuat toast Windows gagal diam-diam). Cadangan: perintah Pake, lalu Notification biasa.
+  function dnInvoke() {
+    const T = window.__TAURI__, I = window.__TAURI_INTERNALS__;
+    return (T && T.core && typeof T.core.invoke === 'function') ? T.core.invoke : (I && typeof I.invoke === 'function' ? I.invoke.bind(I) : null);
+  }
+  function dnShow(title, body) {
+    const inv = dnInvoke(), b = body || '';
+    const web = function () { return new Promise(function (ok, no) { try { new Notification(title, { body: b }); ok(); } catch (e) { no(e); } }); };
+    if (!inv) return web();
+    return Promise.resolve().then(function () { return inv('plugin:notification|notify', { options: { title: title, body: b } }); })
+      .catch(function (e1) {
+        return Promise.resolve().then(function () { return inv('send_notification', { params: { title: title, body: b, icon: '' } }); })
+          .catch(function (e2) { const e = new Error(String((e1 && e1.message) || e1) + ' / ' + String((e2 && e2.message) || e2)); throw e; });
+      });
+  }
   function dnNewest(d) {
     let at = '';
     ((d && d.items) || []).concat((d && d.pengingat) || []).forEach(function (x) { if (x.at > at) at = x.at; });
@@ -109,8 +124,8 @@
       if (newest > since) _lsSet(DN_AT, newest);
       if (!since || dnQuietNow(p.quiet)) return;   // pertama kali: hanya titik awal, tanpa notifikasi lama
       const list = dnPick(d, since, p);
-      if (list.length > 3) { dnShow(list.length + ' pemberitahuan baru', list.slice(-3).map(function (x) { return x.title; }).join(' · ')); return; }
-      list.forEach(function (x) { dnShow(x.title, x.body); });
+      if (list.length > 3) { dnShow(list.length + ' pemberitahuan baru', list.slice(-3).map(function (x) { return x.title; }).join(' · ')).catch(function () {}); return; }
+      list.forEach(function (x) { dnShow(x.title, x.body).catch(function () {}); });
     }, function () { dn.busy = false; });
   }
   function dnStart() { if (!dn.t) dn.t = setTimeout(dnTick, 3000); }
@@ -147,7 +162,10 @@
     const p = dnPrefs(); p.off = p.off.filter(function (x) { return x !== k; }); if (!on) p.off.push(k); dnSave(p);
   };
   window.dnQuiet = function (v) { const p = dnPrefs(); p.quiet = v; dnSave(p); };
-  window.dnTest = function () { dnShow('Tes notifikasi', 'Notifikasi di aplikasi ini sudah jalan.'); };
+  window.dnTest = function () {
+    dnShow('Tes notifikasi', 'Notifikasi di aplikasi ini sudah jalan.')
+      .catch(function (e) { window.showToast('Notifikasi gagal: ' + String((e && e.message) || e || 'tidak diketahui').slice(0, 160)); });
+  };
   // Aplikasi dibuka lagi (atau login): lanjutkan pemeriksaan tanpa menunggu Pengaturan dibuka.
   setTimeout(function () { if (pxShell() && dnPrefs().on) dnStart(); }, 5000);
   function pxNeedsHome() { return !pxNative() && !!(host.ios && !host.standalone); }
