@@ -7,7 +7,7 @@ const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
 
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'parts', 'app', '40-langsung.part'), 'utf8').replace(/\}\)\(\);\s*<\/script>\s*$/, '');
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'parts', 'app', '40-langsung.part'), 'utf8').replace(/(\}\)\(\);\s*)?(<\/script>\s*)?$/, '');
 
 function makeWorld(mode) {
   const sockets = [], timers = [], listeners = {};

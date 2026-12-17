@@ -204,6 +204,41 @@ function isolate(files, slug, kind, salt) {
   return files;
 }
 
+// Phase AM (docs/world/README.md): an English copy of a page folder at <folder>en/, only for coaches in opts.en (off by
+// default). Both copies share the coach's storage prefix (one login) and ONE service worker: the Indonesian folder's worker
+// also serves en/ (PAGES, extra ASSETS), so a device never holds two push subscriptions. A tiny script right after the
+// storage shim opens the copy picked in localStorage `xnk_lang` (part 41 sets it) before the app starts.
+const ID_GUARD = "try{if(localStorage.getItem('xnk_lang')==='en'){document.documentElement.style.visibility='hidden';location.replace('en/'+location.search+location.hash);}}catch(e){}";
+const EN_GUARD = "try{var l=localStorage.getItem('xnk_lang');if(l==='id'){document.documentElement.style.visibility='hidden';location.replace('../'+location.search+location.hash);}else if(l!=='en')localStorage.setItem('xnk_lang','en');}catch(e){}";
+function patchConfig(text, fn) {
+  const m = /^window\.XNK_CONFIG = (\{[\s\S]*\});\s*$/.exec(String(text || ''));
+  if (!m) throw new Error('build-app: config.js tidak dikenali');
+  const c = JSON.parse(m[1]);
+  fn(c);
+  return 'window.XNK_CONFIG = ' + JSON.stringify(c) + ';\n';
+}
+/** idOut: an isolated Indonesian folder (names relative to it); enRaw: the same folder translated (STATIC.toEnglish).
+ * Returns the English files (names relative to en/) and changes idOut in place. */
+function addEnglish(idOut, enRaw, slug, kind) {
+  const shim = '<script>' + shimFor(slug, kind) + '</script>\n';
+  if (!idOut['index.html'].includes(shim)) throw new Error('build-app: shim tidak ditemukan di ' + slug + '/' + kind);
+  const en = {};
+  for (const [n, v] of Object.entries(enRaw)) if (n !== 'sw-app.js') en[n] = v;
+  en['index.html'] = en['index.html'].replace('<head>\n', () => '<head>\n' + shim + '<script>' + EN_GUARD + '</script>\n');
+  if (!en['index.html'].includes(EN_GUARD)) throw new Error('build-app: <head> tidak ditemukan di salinan en');
+  en['config.js'] = patchConfig(en['config.js'], c => { if (c.sw) c.sw = '../sw-app.js'; c.langs = ['id', 'en']; });
+  idOut['index.html'] = idOut['index.html'].replace(shim, () => shim + '<script>' + ID_GUARD + '</script>\n');
+  idOut['config.js'] = patchConfig(idOut['config.js'], c => { c.langs = ['id', 'en']; });
+  let sw = idOut['sw-app.js'], n = 0;
+  sw = sw.replace(/^var PAGES = \[\];/m, () => { n++; return 'var PAGES = ["en/"];'; });
+  sw = sw.replace(/^var ASSETS = (\[.*\]);/m, (m, list) => { n++; return 'var ASSETS = ' + JSON.stringify(JSON.parse(list).concat(Object.keys(en).filter(k => k !== 'index.html').sort().map(k => 'en/' + k))) + ';'; });
+  const enHash = sha(Object.keys(en).sort().map(k => k + en[k]).join('\n'));
+  sw = sw.replace(/^var HASH = "([0-9a-f]+)";$/m, (m, h) => { n++; return 'var HASH = "' + sha(h + enHash) + '";'; });
+  if (n !== 3) throw new Error('build-app: sw-app.js tidak bisa diberi salinan en (' + slug + '/' + kind + ')');
+  idOut['sw-app.js'] = sw;
+  return en;
+}
+
 function manifest(start, name, icons) {
   const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   return JSON.stringify(Object.assign(m, { id: start, start_url: start, scope: start }, name ? { name, short_name: name.slice(0, 12) } : {}, icons ? { icons } : {}), null, 2) + '\n';
@@ -216,6 +251,7 @@ function build(opts) {
   if (!/^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/xnk-engine\/$/.test(engine)) throw new Error('build-app: alamat engine tidak valid: ' + engine);
   const coaches = readCoaches(opts.coaches, opts.signups);
   const files = {}, coachFiles = {};
+  const wantEn = slug => opts.en === true || (Array.isArray(opts.en) && opts.en.includes(slug));
   for (const c of coaches) {
     const exec = engine + c.slug;
     // Owner 2026-12-16: the panel lives on coach.xnkcoach.id/<slug>/ (coachFiles), the client portal stays on
@@ -230,7 +266,10 @@ function build(opts) {
           if (n === 'lib-latest.json' || n === '.nojekyll') continue;
           if (dir ? n.startsWith(dir) : !n.startsWith('klien/')) part[dir ? n.slice(dir.length) : n] = v;
         }
-        for (const [n, v] of Object.entries(isolate(part, c.slug, kind))) out[c.slug + '/' + dir + n] = v;
+        const raw = wantEn(c.slug) ? STATIC.toEnglish(Object.assign({}, part)) : null;
+        const idOut = isolate(part, c.slug, kind);
+        if (raw) for (const [n, v] of Object.entries(addEnglish(idOut, raw, c.slug, kind))) out[c.slug + '/' + dir + 'en/' + n] = v;
+        for (const [n, v] of Object.entries(idOut)) out[c.slug + '/' + dir + n] = v;
       }
       // The portal points at ../icon.svg (the panel folder on the Library's own sites): keep a copy on this site.
       if (t['icon.svg']) files[c.slug + '/icon.svg'] = t['icon.svg'];
@@ -240,7 +279,9 @@ function build(opts) {
       const base = '/' + c.slug + '/' + dir;
       const built = STATIC.build({ site, exec, manifest: base + 'manifest.webmanifest' });
       if (kind === 'panel') built['index.html'] = panelHead(built['index.html']);
+      const raw = wantEn(c.slug) ? STATIC.toEnglish(Object.assign({}, built)) : null;
       const out = isolate(built, c.slug, kind, kind === 'panel' ? 'coach-icon-2' : '');
+      if (raw) for (const [n, t] of Object.entries(addEnglish(out, raw, c.slug, kind))) dest[c.slug + '/' + dir + 'en/' + n] = t;
       out['manifest.webmanifest'] = kind === 'panel' ? manifest(base, PANEL_NAME, PANEL_ICONS) : manifest(base, CLIENT_NAME);
       for (const [n, t] of Object.entries(out)) dest[c.slug + '/' + dir + n] = t;
     }
@@ -307,7 +348,7 @@ function write(outDir, files) {
   }
 }
 
-module.exports = { build, buildDomains, write, readCoaches, isolate, assetLinks, RESERVED, ENGINE, APP_ORIGIN, COACH_ORIGIN };
+module.exports = { build, buildDomains, write, readCoaches, isolate, addEnglish, assetLinks, RESERVED, ENGINE, APP_ORIGIN, COACH_ORIGIN };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -319,8 +360,11 @@ if (require.main === module) {
   const coachOut = path.resolve(ci >= 0 ? args.splice(ci, 2)[1] : path.join(ROOT, 'dist', 'xnkcoach-coach'));
   const di = args.indexOf('--domains');
   const domDir = di >= 0 ? path.resolve(args.splice(di, 2)[1]) : undefined;
+  const ni = args.indexOf('--en');   // Phase AM: English copies, `all` or slugs a,b (also env XNK_EN); off by default
+  const enArg = ni >= 0 ? args.splice(ni, 2)[1] : (process.env.XNK_EN || '');
+  const en = enArg === 'all' ? true : enArg ? enArg.split(',').map(x => x.trim()).filter(Boolean) : undefined;
   const out = path.resolve(args[0] || path.join(ROOT, 'dist', 'xnkcoach-app'));
-  const r = build({ engine, signups });
+  const r = build({ engine, signups, en });
   write(out, r.files);
   write(coachOut, r.coachFiles);
   if (domDir) {

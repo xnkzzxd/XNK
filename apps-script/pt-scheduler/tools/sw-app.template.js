@@ -12,6 +12,7 @@ var HASH = '__HASH__';
 var PREFIX = 'xnk-page-' + (new URL(self.registration.scope).pathname.replace(/^\/|\/$/g, '').replace(/[^a-z0-9]+/gi, '-') || 'root') + '-';
 var CACHE = PREFIX + HASH;
 var ASSETS = __ASSETS__;   // alamat relatif terhadap berkas ini
+var PAGES = [];   // Fase AM: folder halaman lain yang juga dilayani worker ini (salinan bahasa 'en/'), diisi build-app.js
 var LIBS = ['https://xnk.my.id/exercises/exercises.min.json', 'https://xnk.my.id/foods/foods.min.json',
   'https://xnk.my.id/figure/figure.min.json', 'https://xnk.my.id/figure/rig.min.json'];
 var GIF_BASE = 'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/videos/', GIF_CACHE = 'xnk-gif-v1', GIF_MAX = 300;
@@ -21,11 +22,12 @@ var MEDIA_BASE = 'https://xnk.my.id/exercises/media/', HOWTO = 'https://xnk.my.i
 var SCOPE = self.registration.scope;                       // mis. https://xnk.my.id/next/
 function abs(u) { return new URL(u, SCOPE).href; }
 var ASSET_URLS = ASSETS.map(abs);
+var PAGE_URLS = [SCOPE].concat(PAGES.map(abs));
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
     // Satu berkas gagal tidak menggagalkan pemasangan.
-    return Promise.all([SCOPE].concat(ASSET_URLS, LIBS).map(function (u) { return c.add(u).catch(function () {}); }));
+    return Promise.all(PAGE_URLS.concat(ASSET_URLS, LIBS).map(function (u) { return c.add(u).catch(function () {}); }));
   }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
@@ -46,11 +48,12 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(req.url);
   var page = url.origin + url.pathname;
   // Halaman: jaringan dulu (selalu versi terbaru), tanpa sinyal pakai salinan (parameter ?view=... tidak membedakan salinan).
-  if (req.mode === 'navigate' && url.origin === self.location.origin && (page === SCOPE || page === SCOPE + 'index.html')) {
+  var home = /\/index\.html$/.test(page) ? page.slice(0, -10) : page;
+  if (req.mode === 'navigate' && url.origin === self.location.origin && PAGE_URLS.indexOf(home) !== -1) {
     e.respondWith(fetch(req).then(function (res) {
-      if (res.ok) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(SCOPE, copy); }); }
+      if (res.ok) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(home, copy); }); }
       return res;
-    }).catch(function () { return caches.match(SCOPE); }));
+    }).catch(function () { return caches.match(home); }));
     return;
   }
   if (ASSET_URLS.indexOf(page) !== -1) {

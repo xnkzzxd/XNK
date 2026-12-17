@@ -849,6 +849,7 @@
   };
   function renderThemeSeg() {
     ['theme-seg', 'theme-seg-2', 'theme-seg-3'].forEach(renderOneThemeSeg);
+    if (window.renderLangSeg) window.renderLangSeg();   // Fase AM: pilihan bahasa di sebelah tema (part 41)
   }
   function renderOneThemeSeg(segId) {
     const seg = $(segId);

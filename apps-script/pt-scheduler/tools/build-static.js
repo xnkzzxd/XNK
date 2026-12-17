@@ -2,7 +2,7 @@
 // Builds the static pages for GitHub Pages (Phase AAA, T-1711): the same Apps Script templates
 // (src/Index.html, src/Landing.html) with their <?!= include() ?> tags resolved into separate,
 // content-hashed files, plus config.js (where the Apps Script /exec address lives).
-//   node apps-script/pt-scheduler/tools/build-static.js app|client|landing [outDir] [--exec URL]
+//   node apps-script/pt-scheduler/tools/build-static.js app|client|landing [outDir] [--exec URL] [--lang en]
 // Node built-ins only. Sources stay in src/*.html; the Apps Script pages keep working from them.
 const fs = require('fs');
 const path = require('path');
@@ -60,6 +60,22 @@ function blockOf(file, kind) {
 function defaultExec() {
   if (process.env.XNK_EXEC) return process.env.XNK_EXEC;
   return 'https://script.google.com/macros/s/' + (process.env.PT_DEPLOYMENT_ID || DEFAULT_DEPLOYMENT) + '/exec';
+}
+
+/** Phase AM (docs/world): the English copy of finished Indonesian files (tools/i18n.js). Also used by
+ * platform/tools/build-app.js for the Library builds. config.js keeps its keys; only `lang` is added. */
+function toEnglish(files, opts) {
+  opts = opts || {};
+  const I18N = require('./i18n.js');
+  const rd = f => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'i18n', f), 'utf8')); } catch (e) { return null; } };
+  const out = I18N.translate(files, opts.catalog || rd('en.json') || {}, new Set(opts.keep || rd('keep.json') || []), opts.words || rd('words.json') || {}).files;
+  out['index.html'] = out['index.html'].replace(/<html lang="id">/, '<html lang="en">');
+  if (typeof out['config.js'] === 'string') {
+    const m = /^window\.XNK_CONFIG = (\{[\s\S]*\});\s*$/.exec(out['config.js']);
+    if (!m) throw new Error('config.js tidak dikenali');
+    out['config.js'] = 'window.XNK_CONFIG = ' + JSON.stringify(Object.assign(JSON.parse(m[1]), { lang: 'en' })) + ';\n';
+  }
+  return out;
 }
 
 /** Returns { 'index.html': text, 'config.js': text, 'theme.<hash>.css': text, ... } for one site. */
@@ -124,6 +140,11 @@ function build(opts) {
   }
   files['config.js'] = `window.XNK_CONFIG = ${JSON.stringify(config)};\n`;
   files['index.html'] = html;
+  if (opts.lang === 'en') {
+    const tr = toEnglish(files, opts);
+    for (const k of Object.keys(files)) delete files[k];
+    Object.assign(files, tr);
+  } else if (opts.lang && opts.lang !== 'id') throw new Error('lang must be id or en');
   if (def.local) {
     // Service worker for this folder: precache the page, every hashed file and config.js; the cache name changes with the content.
     const assets = Object.keys(files).filter(n => n !== 'index.html').sort();
@@ -139,16 +160,18 @@ function write(outDir, files) {
   for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(outDir, name), text);
 }
 
-module.exports = { build, write, SITES, defaultExec, DEFAULT_DEPLOYMENT };
+module.exports = { build, toEnglish, write, SITES, defaultExec, DEFAULT_DEPLOYMENT };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
   const ei = args.indexOf('--exec');
   const exec = ei >= 0 ? args.splice(ei, 2)[1] : undefined;
+  const li = args.indexOf('--lang');
+  const lang = li >= 0 ? args.splice(li, 2)[1] : undefined;
   const [site, out] = args;
   if (!SITES[site]) { console.error('usage: build-static.js app|client|landing [outDir] [--exec URL]'); process.exit(1); }
   const dir = out || path.join(__dirname, '..', '..', '..', 'dist', site);
-  const files = build({ site, exec });
+  const files = build({ site, exec, lang });
   write(dir, files);
   console.log('wrote ' + Object.keys(files).length + ' files to ' + path.relative(process.cwd(), dir));
   for (const [n, t] of Object.entries(files)) console.log('  ' + n + '  ' + Buffer.byteLength(t) + ' B');

@@ -246,3 +246,34 @@ test('old panel address carries login, save queues and workout drafts to coach.x
   const d = JSON.parse(Buffer.from(went.split('handoff=')[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
   assert.deepStrictEqual(d, { xnk_admin_token: 'tok', 'xnk_wl_adm:PT-1': '{"v":1,"entries":[]}', xnk_wl_queue: '[1]' });
 });
+
+test('Phase AM: English copies at <folder>en/ only when asked, one service worker and one login for both', () => {
+  const plain = A.build({});
+  assert.ok(!Object.keys(plain.coachFiles).some(n => /\/en\//.test(n)) && !Object.keys(plain.files).some(n => /\/en\//.test(n)), 'off by default');
+  assert.ok(!plain.coachFiles['xnk/config.js'].includes('langs'), 'no picker without copies');
+  const { files, coachFiles } = A.build({ en: ['xnk', 'claudia'] });
+  assert.ok(!Object.keys(coachFiles).some(n => n.startsWith('vinna/en/')), 'only listed coaches');
+  const vm = require('vm');
+  for (const [out, dir, kind] of [[coachFiles, 'xnk/', 'panel'], [files, 'xnk/klien/', 'klien'], [coachFiles, 'claudia/', 'panel'], [files, 'claudia/klien/', 'klien']]) {
+    const id = out[dir + 'index.html'], en = out[dir + 'en/index.html'];
+    assert.ok(en && /<html lang="en"/.test(en), dir + ' English page');
+    assert.ok(!out[dir + 'en/sw-app.js'], dir + ' no second worker');
+    const shim = /<head>\n<script>([\s\S]*?)<\/script>\n/.exec(id)[1];
+    assert.ok(en.includes('<head>\n<script>' + shim + '</script>\n<script>try{var l=localStorage'), dir + ' same storage prefix, guard after it');
+    assert.ok(id.includes(shim + "</script>\n<script>try{if(localStorage.getItem('xnk_lang')==='en')"), dir + ' Indonesian page opens en/ when picked');
+    const cfgOf = t => { const c = {}; vm.runInNewContext(t, { window: c }); return JSON.parse(JSON.stringify(c.XNK_CONFIG)); };
+    const ci = cfgOf(out[dir + 'config.js']), ce = cfgOf(out[dir + 'en/config.js']);
+    assert.deepStrictEqual(ci.langs, ['id', 'en']);
+    assert.deepStrictEqual(ce.langs, ['id', 'en']);
+    assert.strictEqual(ce.lang, 'en');
+    assert.strictEqual(ci.lang, undefined);
+    assert.strictEqual(ce.exec, ci.exec, dir + ' same engine');
+    if (ci.sw) assert.strictEqual(ce.sw, '../' + ci.sw, dir + ' English page registers the Indonesian worker');
+    const sw = out[dir + 'sw-app.js'];
+    assert.ok(/^var PAGES = \["en\/"\];/m.test(sw), dir + ' worker serves en/');
+    const assets = JSON.parse(/^var ASSETS = (\[.*\]);/m.exec(sw)[1]);
+    for (const n of Object.keys(out).filter(k => k.startsWith(dir + 'en/') && !k.endsWith('index.html'))) assert.ok(assets.includes(n.slice(dir.length)), dir + ' precaches ' + n);
+    for (const a of assets) assert.ok(out[dir + a] !== undefined, dir + ' asset exists: ' + a);
+    assert.notStrictEqual(/^var HASH = "(\w+)"/m.exec(sw)[1], /^var HASH = "(\w+)"/m.exec(plain[kind === 'panel' ? 'coachFiles' : 'files'][dir + 'sw-app.js'])[1], dir + ' worker updates');
+  }
+});

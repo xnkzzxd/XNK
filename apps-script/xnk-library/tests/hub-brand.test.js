@@ -137,7 +137,9 @@ test('halaman info per coach: data dari /exec coach itu, CSP ketat bersidik, tan
   assert.ok(!files['polos/info/index.html'].includes('og:image'));
   assert.ok(files['claudia/info/index.html'].includes('<meta name="description" content="Claudia Fit: personal trainer.'));
   // Halaman info di luar jangkauan service worker panel: worker hanya menjawab navigasi ke scope-nya sendiri.
-  assert.match(files['claudia/sw-app.js'], /page === SCOPE \|\| page === SCOPE \+ 'index\.html'/);
+  // (Fase AM: PAGE_URLS = SCOPE plus folders in PAGES, empty on the hub.)
+  assert.match(files['claudia/sw-app.js'], /PAGE_URLS\.indexOf\(home\) !== -1/);
+  assert.match(files['claudia/sw-app.js'], /^var PAGES = \[\];/m);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

@@ -1,0 +1,105 @@
+# Phase AM — XNK for coaches worldwide (T-3400+)
+
+Status: **in progress** (started 2026-12-17). Owner: Zan ("enough, start building", 2026-12-17 08:51 WIB).
+
+Goal: a coach outside Indonesia can sign up on xnkcoach.id/en, pay in USD, and run their whole business in
+English (or Indonesian), in their own currency, time zone and units, with clients anywhere.
+
+**Hard rule:** existing Indonesian coaches and clients see **no change** unless they switch language or settings.
+The Indonesian build stays byte for byte the same (tested), and every new setting defaults to today's value
+(IDR, Asia/Jakarta, kg/cm, Indonesian).
+
+## Owner decisions (interview 2026-12-17)
+
+| # | Decision |
+| --- | --- |
+| W1 | First target: foreign coaches running their own business on XNK. |
+| W2 | Languages: English + Indonesian. Each coach and each client picks their own. |
+| W3 | Foreign coaches pay XNK plans manually in USD (PayPal / Wise); Zan confirms by hand like today. |
+| W4 | Each coach sets currency and time zone once in Pengaturan; all money and times (quiet hours, reminders) follow. |
+| W5 | Client messaging: wa.me with any country code (country picker), plus SMS and email buttons. Still no gateway or API. |
+| W6 | GDPR-ready from day one: English Terms and Privacy written for GDPR, plus a data processing agreement (DPA) for coaches. |
+| W7 | Units: each person (coach and each client) picks kg/lb and cm/in. Stored once in metric, shown converted. |
+| W8 | Front door: the same site xnkcoach.id with an EN/ID switch (`/en`, USD prices). No new domain. |
+| W9 | USD prices: Free $0, Starter $15, Pro 30 $39, Pro Unlimited $69, Studio $129 a month (Zan 2026-12-17); yearly 10×, lifetime 36×. [Prices.md](Prices.md). |
+| W10 | Support abroad: English help pages + a support email, answered within a day. |
+| W11 | One Supabase region now; a second region later. |
+| W12 | Go-live: open publicly at once when built (no pilot). |
+| W13 | Client-facing texts: one built-in polite English set; coaches can't edit it (for now). |
+| W14 | Nutrition: an open global food database beside the Indonesian list. |
+| W15 | No tax handling on invoices. |
+| W16 | Clients pay foreign coaches through free-text pay info (bank / PayPal / Revolut …), same proof upload + Terima/Tolak. |
+| W17 | Client login stays number-only (any country code). Accepted risk; the English Privacy says so plainly. |
+| W18 | Date / time formats and week start follow each phone's own settings (English build). |
+| W19 | Coach search: country + city/name, plus an "Online" filter (dropdown, not chips). |
+| W20 | Claude writes all English text, including the legal pages; no outside reviewer. |
+| W21 | Exercise notes, cues and program templates are translated to English. |
+| W22 | XNK Coach on the Play Store in all countries with an English listing. |
+
+## How it works (design)
+
+### Language: two builds, one code base
+The app is ~1.5 MB of browser code and ~1.8 MB of server code with Indonesian text written inline. Rewriting every
+string into `t('key')` calls would touch thousands of lines and risk the Indonesian screens. Instead:
+
+- **Catalog** `apps-script/pt-scheduler/i18n/en.json`: Indonesian text → English text, keyed by the exact
+  Indonesian string. `tools/i18n-extract.js` finds the visible strings (JavaScript string and template literals
+  through the TypeScript parser, HTML text nodes and `placeholder` / `title` / `aria-label` / `alt` attributes) and
+  adds missing ones with an empty English value; `--check` reports what is still untranslated.
+- **English build** `tools/i18n-build.js`: takes the built page (Index.html with App.html, Theme.html, Scripts.html,
+  Bagikan.html inlined) and replaces **only** string tokens and HTML text whose exact value is in the catalog.
+  Code (identifiers, class names, ids, keys) is never touched because only tokens listed in the catalog change, and
+  strings the code compares against (statuses, error matching) are listed in `i18n/keep.json` and never replaced.
+- **Indonesian build unchanged**: the extract and build never write to the Indonesian output; a test compares its
+  hash before and after.
+- **Picking the language**: the static sites get a second copy at `…/en/` (panel `/<slug>/en/`, portal
+  `/<slug>/klien/en/`). The chosen language is stored on the device (`xnk_lang`) and in the account (coach: own
+  setting; client: MemberData column `Bahasa`), so it follows the person to a new phone. The Indonesian page jumps to
+  `en/` only when `xnk_lang = en`, before anything draws.
+- **Dates and numbers** in the English build use the phone's own locale (`Intl` with `undefined`), so formats and
+  week start follow the phone (W18).
+
+### Server text
+- Error messages thrown by the server stay Indonesian on the wire; the English build turns them into English with the
+  same catalog (exact match, then patterns with numbers such as `Sisa {n} sesi.`).
+- Text the server writes for people (insights, push and email, reminders, PDF report, nutrition and program
+  explanations) gets a language: `_lang_()` reads the member's `Bahasa` column or the coach's setting, and English
+  text comes from a generated `src/TeksEn.gs` (built from the catalog, never edited by hand). Client texts in English
+  are one fixed polite set (W13).
+
+### Money, time, units, phones
+- **Currency** (W4): coach setting `COACH_CURRENCY` (ISO code, default `IDR`). One formatter `fmtMoney(n)` built on
+  `Intl.NumberFormat` replaces `formatRp` / `finRp*`; IDR keeps today's exact output. How cents are stored for USD /
+  EUR / GBP (decimals in the sheet vs. whole cents) is decided at the start of Wave 4 with Zan.
+- **Time zone** (W4): coach setting `COACH_TZ` (IANA name, default `Asia/Jakarta`). Every place that assumes WIB
+  (`REMINDER_TZ`, `_wibParts_`, `_todayWib_`, `+07:00` in the browser, quiet hours) reads one helper instead.
+- **Units** (W7): data stays metric. Each person's choice (`kg|lb`, `cm|in`; coach setting, client profile) only
+  changes display and input through `fmtW` / `fmtLen` / `parseW`.
+- **Phones** (W5, W17): `sanitizePhone` keeps today's `0…` / `8…` → `62…` only when the coach's country is
+  Indonesia; otherwise numbers carry their own country code from a country picker. Client rows get an optional
+  email. Each client gets WhatsApp, SMS (`sms:`) and email (`mailto:`) buttons.
+
+### Front door, money, legal
+- xnkcoach.id/en: English landing, USD prices, sign-up (country, language, currency, time zone), coach search by
+  country + city/name with an "Online" filter (dropdown).
+- XNK HQ: USD plans; manual PayPal / Wise payment confirmed by Zan like today's bank transfer.
+- English Terms, Privacy (GDPR: roles, legal bases, rights, processors, transfers, retention, number-only login
+  stated plainly) and a DPA for coaches; English help pages; support email.
+- Food: USDA FoodData Central (public domain) generic foods as a second offline list beside TKPI.
+
+## Waves and tasks
+
+- [x] **T-3400** Wave 0: this plan, USD prices chosen ([Prices.md](Prices.md)).
+- [ ] **T-3401** Wave 1: language foundation — catalog, extractor, English build, `xnk_lang` switch, `Bahasa`
+  column, phone-locale dates. Indonesian build byte-identical (test). No visible change for anyone.
+- [ ] **T-3402** Wave 2: translate the coach panel and client portal (catalog filled), browser check on the English
+  build, screenshots for Zan.
+- [ ] **T-3403** Wave 3: server text in English (errors, insights, push, email, reminders, PDF report).
+- [ ] **T-3404** Wave 4: coach currency + time zone, units per person, international phones + SMS / email buttons.
+- [ ] **T-3405** Wave 5: content — exercise notes, cues, templates in English; USDA food list.
+- [ ] **T-3406** Wave 6: xnkcoach.id/en, English sign-up, coach search, USD plans in HQ, legal pages + DPA, help
+  pages, support email, Play Store listing.
+- [ ] **T-3407** Wave 7: go live publicly (W12).
+
+Every wave that changes a screen ships with before/after screenshots (phone + desktop, light + dark) and waits for
+Zan's OK before merge. Database changes on xnk-prod wait for Zan's go.
