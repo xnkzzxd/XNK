@@ -307,13 +307,15 @@
       pay: { bank: 'BCA', account: '123 456 7890', holder: 'XNK Coach' } });
   }
   // Pengingat bayar paket: ?tempo = Pro jatuh tempo 3 hari lagi; ?telat = lewat jatuh tempo (tenggang); ?cobaselesai =
-  // masa coba selesai besok; ?turun = langganan lewat, sekarang Free; ?bacasaja = mode baca saja (tombol Bayar di pita).
-  var PB = (location.search.match(/[?&](tempo|telat|cobaselesai|turun|bacasaja)\b/) || [])[1];
+  // masa coba selesai besok; ?turun = langganan lewat, sekarang Free; ?bacasaja = mode baca saja (tombol Bayar di pita);
+  // ?custom = paket custom jatuh tempo 3 hari lagi (perpanjang paket sendiri di lembar Bayar).
+  var PB = (location.search.match(/[?&](tempo|telat|cobaselesai|turun|bacasaja|custom)\b/) || [])[1];
   if (PB) {
     var pbPay = { bank: 'BCA', account: '123 456 7890', holder: 'XNK Coach' };
     props.HUB_SECRET = 'd'.repeat(40);
     props.XNK_PLAN = JSON.stringify(PB === 'cobaselesai' ? { tier: 'pro', trialUntil: wibDay(1), after: 'free', upgradeWa: '6281200000000', pay: pbPay }
       : PB === 'turun' ? { tier: 'free', upgradeWa: '6281200000000', pay: pbPay, ended: { kind: 'bill', at: wibDay(-9) } }
+      : PB === 'custom' ? { tier: 'studio', features: ['finance', 'financeBasic', 'classes'], limits: { clients: 50, coaches: 3 }, custom: { name: 'Paket Gym Andi' }, upgradeWa: '6281200000000', pay: pbPay, bill: { cycle: 'bulanan', due: wibDay(3), price: 500000 } }
       : { tier: 'pro', upgradeWa: '6281200000000', pay: pbPay, bill: { cycle: 'bulanan', due: wibDay(PB === 'tempo' ? 3 : PB === 'telat' ? -2 : 20), price: 399000 } });
     if (PB === 'bacasaja') { props.XNK_READONLY = 'true'; props.XNK_READONLY_NOTE = 'Langganan lewat jatuh tempo.'; }
   }
