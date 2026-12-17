@@ -35,6 +35,7 @@ const hash = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 1
 
 /** Is this trimmed piece of text something a person reads? */
 function isText(core) {
+  if (core) core = core.replace(/&(amp|lt|gt|quot|nbsp|#39);/g, ' ');
   if (!core || !/[A-Za-zÀ-ÿ]{2,}/.test(core)) return false;
   if (/^[a-z0-9_\-.#:\[\]=>~+*() ,'"]*$/.test(core) && !/[a-z]{2,} [a-z]{2,}/.test(core)) return false;   // ids, classes, selectors, keys
   if (/[{};]|=>|\bfunction\b|\$\{|^\.|^#[\w-]+$|^https?:|^\/|^data:|var\(--|\bpx\b|^[\w-]+:\s*[^ ]+;?$/.test(core)) return false;
@@ -52,7 +53,11 @@ function pieces(s) {
   // A string that starts inside a tag ("… aria-label="X"><span>") or ends inside one ("<label for="po-").
   const firstGt = s.indexOf('>'), firstLt = s.indexOf('<');
   if (firstGt >= 0 && (firstLt < 0 || firstGt < firstLt) && /^[^<>]*\s[\w-]+=|^\s*["'\/]|^[^<>]*"/.test(s.slice(0, firstGt + 1))) {
-    out.push({ text: s.slice(0, firstGt + 1), tag: true });
+    const head = s.slice(0, firstGt + 1);
+    // "' sudah lewat">": the end of an attribute value that started in the previous piece of a concatenation.
+    const vt = /^([^"'<>=]*[A-Za-z][^"'<>=]*)(["'][\s\S]*)$/.exec(head);
+    if (vt && isText(vt[1].trim()) && !/^[\w-]+$/.test(vt[1].trim())) { out.push({ text: vt[1], tr: true }); out.push({ text: vt[2], tag: true }); }
+    else out.push({ text: head, tag: true });
     i = firstGt + 1;
   }
   const rest = s.slice(i);
@@ -64,10 +69,18 @@ function pieces(s) {
     last = m.index + m[0].length;
   }
   let tail = rest.slice(last);
+  if (!out.length && i === 0) {
+    // No tag at all, but the piece may hold the start of an attribute value: '\')" aria-label="Booking jam '.
+    const av = /^([\s\S]*\s(?:placeholder|title|aria-label|alt|data-tip)=["'])([^"'<>]*)$/.exec(tail);
+    if (av && av[2].trim()) return [{ text: av[1], tag: true }, { text: av[2], tr: true }];
+  }
   const open = tail.lastIndexOf('<');
   if (open >= 0 && /^<\/?[a-zA-Z]/.test(tail.slice(open)) && tail.indexOf('>', open) < 0) {
     if (open > 0) out.push({ text: tail.slice(0, open), tr: true });
-    out.push({ text: tail.slice(open), tag: true });
+    // '<b aria-label="Booking jam ': the start of an attribute value that goes on in the next piece.
+    const av = /^([\s\S]*\s(?:placeholder|title|aria-label|alt|data-tip)=["'])([^"'<>]*)$/.exec(tail.slice(open));
+    if (av && av[2].trim()) { out.push({ text: av[1], tag: true }); out.push({ text: av[2], tr: true }); }
+    else out.push({ text: tail.slice(open), tag: true });
   } else if (tail) out.push({ text: tail, tr: true });
   return out;
 }
@@ -86,7 +99,7 @@ function mapSegments(s, fn) {
 function segment(text, fn) {
   const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(text);
   const core = m[2];
-  if (!isText(core)) return text;
+  if (!isText(core) && !(fn.words && fn.words[core])) return text;   // fn.words: see jsTranslate
   const r = fn(core);
   return r == null ? text : m[1] + r + m[3];
 }
@@ -100,10 +113,10 @@ function jsLiterals(src) {
   (function walk(node, parent, key) {
     if (!node || typeof node.type !== 'string') return;
     if (node.type === 'Literal' && typeof node.value === 'string') {
-      if (!codeContext(node, parent, key)) found.push({ node, kind: 'str' });
+      if (!codeContext(node, parent, key)) found.push({ node, kind: 'str', concat: !!(parent && parent.type === 'BinaryExpression' && parent.operator === '+') });
     } else if (node.type === 'TemplateLiteral') {
       if (!(parent && parent.type === 'TaggedTemplateExpression') && !codeContext(node, parent, key)) {
-        for (const q of node.quasis) found.push({ node: q, kind: 'tpl' });
+        for (const q of node.quasis) found.push({ node: q, kind: 'tpl', concat: node.quasis.length > 1 });
       }
     }
     for (const k of Object.keys(node)) {
@@ -144,9 +157,13 @@ function encodeStr(v, quote) {
 }
 const encodeTpl = v => v.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
 
-function jsTranslate(src, look) {
+function jsTranslate(src, look0) {
   const edits = [];
-  for (const { node, kind } of jsLiterals(src)) {
+  // Words (lowercase pieces such as ' jam ') only inside concatenations / templates with values: elsewhere the same
+  // word is often a key ('jam' is also a settings section id).
+  const plain = Object.assign(core => look0(core), { words: null });
+  for (const { node, kind, concat } of jsLiterals(src)) {
+    const look = concat ? look0 : plain;
     if (kind === 'str') {
       const v2 = mapSegments(node.value, look);
       if (v2 !== node.value) edits.push([node.start, node.end, encodeStr(v2, src[node.start] === '"' ? '"' : "'")]);
@@ -185,6 +202,9 @@ function htmlMap(html, onText, onScript) {
 const isJs = n => /\.js$/.test(n) && !/^(config|sw-app)\.js$/.test(n) && !/^(host-local|offline)\./.test(n);
 const isHtml = n => /\.html$/.test(n);
 
+// W18: dates and numbers follow the phone in the English build: the 'id-ID' locale argument becomes undefined.
+const locale = src => src.replace(/(toLocale(?:Date|Time)?String\(|Intl\.(?:NumberFormat|DateTimeFormat)\()'id-ID'/g, '$1undefined');
+
 function extract(files) {
   const seen = new Map();
   const add = core => seen.set(core, (seen.get(core) || 0) + 1);
@@ -197,24 +217,28 @@ function extract(files) {
 
 /**
  * catalog: { segment: english } (empty English = not translated yet). keep: Set of segments never replaced.
+ * words: { word: english } for short pieces the text test skips (lowercase single words such as ' jam ' in
+ * composed strings); only words listed here are touched, so keep the list to words that are never data.
  * Returns translated files; hashed names (`base.<10 hex>.js`) of changed files get a new hash and every reference in
  * the other files is renamed.
  */
-function translate(files, catalog, keep) {
+function translate(files, catalog, keep, words) {
   const used = new Set();
+  words = words || {};
   const look = core => {
     if (keep && keep.has(core)) return null;
-    const en = catalog[core];
+    const en = isText(core) ? catalog[core] : words[core];
     if (typeof en !== 'string' || !en) return null;
     used.add(core);
     return en;
   };
+  look.words = words;
   const out = {};
   const rename = {};
   for (const [n, t] of Object.entries(files)) {
     let t2 = t;
-    if (isJs(n)) t2 = jsTranslate(t, look);
-    else if (isHtml(n)) t2 = htmlMap(t, look, s => jsTranslate(s, look));
+    if (isJs(n)) t2 = locale(jsTranslate(t, look));
+    else if (isHtml(n)) t2 = htmlMap(t, look, s => locale(jsTranslate(s, look)));
     const hm = /^(.+)\.([0-9a-f]{10})\.(js|css)$/.exec(n);
     if (hm && t2 !== t) rename[n] = `${hm[1]}.${hash(t2)}.${hm[3]}`;
     out[n] = t2;

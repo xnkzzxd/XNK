@@ -129,7 +129,7 @@ function build(opts) {
     // Phase AM (docs/world): the English copy is made from the finished Indonesian files; see tools/i18n.js.
     const I18N = require('./i18n.js');
     const rd = f => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'i18n', f), 'utf8')); } catch (e) { return null; } };
-    const tr = I18N.translate(files, opts.catalog || rd('en.json') || {}, new Set(opts.keep || rd('keep.json') || []));
+    const tr = I18N.translate(files, opts.catalog || rd('en.json') || {}, new Set(opts.keep || rd('keep.json') || []), opts.words || rd('words.json') || {});
     for (const k of Object.keys(files)) delete files[k];
     Object.assign(files, tr.files);
     files['index.html'] = files['index.html'].replace(/<html lang="id">/, '<html lang="en">');
