@@ -50,6 +50,106 @@
       try { window.XNKPush.ask(location.origin + location.pathname); } catch (e) { clearTimeout(t); no(e); }
     });
   }
+  // Aplikasi desktop .msi / .dmg (Pake = Tauri): Windows memakai WebView2, yang tidak punya layanan Web Push (subscribe gagal
+  // "Registration failed - permission denied"). Tombolnya diganti petunjuk memasang panel dari browser (Edge / Chrome / Safari).
+  function pxShell() {
+    try { if (window.chrome && window.chrome.webview) return true; } catch (e) {}
+    return !!(window.__TAURI__ || window.__TAURI_INTERNALS__ || /Pake|Tauri/i.test(navigator.userAgent || ''));
+  }
+  window.pxShell = pxShell;
+  // Panel coach di aplikasi desktop: notifikasi Windows / Mac sendiri (pemilik 2026-12-17). Aplikasi tetap jalan di tray setelah
+  // jendela ditutup (Pake --hide-on-close, apps.yml). Selama nyala, isi lonceng (getNotifCenter lewat nbLoad) diperiksa tiap
+  // 60 detik; yang lebih baru dari pemeriksaan terakhir muncul lewat `new Notification` (Pake meneruskannya ke notifikasi sistem).
+  // Pilihan hanya di perangkat ini (localStorage xnk_dn = {on, off[], quiet}); mati bawaan sampai coach menyalakannya.
+  const DN_KEY = 'xnk_dn', DN_AT = 'xnk_dn_at', DN_EVERY = 60000;
+  const DN_KINDS = ['booking', 'batal', 'klien', 'perpanjangan', 'cuti', 'ulasan', 'bayar', 'paket', 'kesehatan', 'data', 'keamanan', 'pengingat', 'aktivitas'];
+  const dn = { t: 0, busy: false };
+  function dnPrefs() {
+    let o = null;
+    try { o = JSON.parse(_lsGet(DN_KEY) || 'null'); } catch (e) {}
+    o = o && typeof o === 'object' ? o : {};
+    return { on: !!o.on, off: Array.isArray(o.off) ? o.off : ['aktivitas'], quiet: o.quiet || '21-6' };
+  }
+  function dnSave(p) { _lsSet(DN_KEY, JSON.stringify(p)); }
+  function dnAdmin() { return ui.mode === 'admin' && !window.isPublicView; }
+  // Murni: jam tenang dalam WIB ('21-6' = 21:00–06:00, 'off' = mati).
+  function dnQuietNow(q, now) {
+    const m = /^(\d+)-(\d+)$/.exec(String(q || ''));
+    if (!m) return false;
+    const hr = new Date((now || Date.now()) + 7 * 3600e3).getUTCHours(), a = +m[1], b = +m[2];
+    return a > b ? (hr >= a || hr < b) : (hr >= a && hr < b);
+  }
+  // Murni: pemberitahuan yang perlu dimunculkan sejak `since` (ISO). Data = jawaban getNotifCenter.
+  function dnPick(data, since, prefs) {
+    const out = [];
+    ((data && data.items) || []).forEach(function (x) { if (x.at > since && prefs.off.indexOf(x.g) === -1) out.push({ at: x.at, g: x.g, title: x.title, body: x.body }); });
+    ((data && data.pengingat) || []).forEach(function (p) {
+      if (p.at > since && prefs.off.indexOf('pengingat') === -1) out.push({ at: p.at, g: 'pengingat', title: 'Kirim pengingat', body: p.title + ' · ' + p.items.length + ' klien' });
+    });
+    return out.sort(function (x, y) { return x.at < y.at ? -1 : 1; });
+  }
+  window.dnPick = dnPick; window.dnQuietNow = dnQuietNow;
+  function dnShow(title, body) { try { new Notification(title, { body: body || '' }); } catch (e) {} }
+  function dnNewest(d) {
+    let at = '';
+    ((d && d.items) || []).concat((d && d.pengingat) || []).forEach(function (x) { if (x.at > at) at = x.at; });
+    return at;
+  }
+  function dnTick() {
+    clearTimeout(dn.t); dn.t = 0;
+    const p = dnPrefs();
+    if (!p.on || !pxShell()) return;
+    dn.t = setTimeout(dnTick, DN_EVERY);
+    if (!dnAdmin() || !window.nbLoad || dn.busy || navigator.onLine === false || !_lsGet(ADMIN_TOKEN_KEY)) return;
+    dn.busy = true;
+    window.nbLoad(true).then(function (d) {
+      dn.busy = false;
+      if (!d || d.off) return;
+      const since = _lsGet(DN_AT) || '', newest = dnNewest(d);
+      if (newest > since) _lsSet(DN_AT, newest);
+      if (!since || dnQuietNow(p.quiet)) return;   // pertama kali: hanya titik awal, tanpa notifikasi lama
+      const list = dnPick(d, since, p);
+      if (list.length > 3) { dnShow(list.length + ' pemberitahuan baru', list.slice(-3).map(function (x) { return x.title; }).join(' · ')); return; }
+      list.forEach(function (x) { dnShow(x.title, x.body); });
+    }, function () { dn.busy = false; });
+  }
+  function dnStart() { if (!dn.t) dn.t = setTimeout(dnTick, 3000); }
+  function pxShellHtml() {
+    if (!dnAdmin()) {
+      const mac = /Mac/i.test(navigator.userAgent || '');
+      return '<div class="card-flat stack px-card"><div><p class="li-title">Notifikasi di perangkat ini</p>' +
+        '<p class="li-sub">Aplikasi ini belum bisa menerima notifikasi. Buka ' + h(location.host + location.pathname) + ' di ' + (mac ? 'Safari atau Chrome' : 'Edge atau Chrome') +
+        ', pasang sebagai aplikasi (' + (mac ? 'Safari: File → Tambahkan ke Dock' : 'menu ⋯ → Aplikasi → Instal situs ini sebagai aplikasi') + '), lalu nyalakan notifikasi di sana.</p></div></div>';
+    }
+    const p = dnPrefs();
+    if (p.on) dnStart();
+    let out = '<div class="card-flat stack px-card"><div class="row-between"><div><p class="li-title">Notifikasi di aplikasi ini</p>' +
+      '<p class="li-sub">Muncul selama aplikasi jalan, juga saat jendelanya ditutup ke tray.</p></div>' +
+      '<label class="toggle"><input type="checkbox" aria-label="Notifikasi di aplikasi ini" onchange="window.dnToggle(this.checked)"' + (p.on ? ' checked' : '') + '><span></span></label></div>';
+    if (p.on) {
+      out += '<div class="px-list">' + DN_KINDS.map(function (k) {
+        return '<div class="row-between px-row"><p class="li-title">' + h(PUSH_KINDS[k][0]) + '</p>' +
+          '<label class="toggle"><input type="checkbox" aria-label="' + h(PUSH_KINDS[k][0]) + '" onchange="window.dnPref(\'' + k + '\', this.checked)"' + (p.off.indexOf(k) === -1 ? ' checked' : '') + '><span></span></label></div>';
+      }).join('') +
+        '<div class="row-between px-row"><p class="li-title">Jam tenang</p><select class="field px-quiet" aria-label="Jam tenang" onchange="window.dnQuiet(this.value)">' +
+        PX_QUIET.map(function (q) { return '<option value="' + q[0] + '"' + (p.quiet === q[0] ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select></div></div>' +
+        '<button type="button" class="btn btn-secondary px-test" onclick="window.dnTest()">' + icon('bell') + ' Kirim tes</button>';
+    }
+    return out + '</div>';
+  }
+  window.dnToggle = function (on) {
+    const p = dnPrefs(); p.on = !!on; dnSave(p);
+    if (on) { _lsSet(DN_AT, ''); dnStart(); window.showToast('Notifikasi aktif.', 'bell'); }
+    else { clearTimeout(dn.t); dn.t = 0; window.showToast('Notifikasi dimatikan.'); }
+    pxPaint();
+  };
+  window.dnPref = function (k, on) {
+    const p = dnPrefs(); p.off = p.off.filter(function (x) { return x !== k; }); if (!on) p.off.push(k); dnSave(p);
+  };
+  window.dnQuiet = function (v) { const p = dnPrefs(); p.quiet = v; dnSave(p); };
+  window.dnTest = function () { dnShow('Tes notifikasi', 'Notifikasi di aplikasi ini sudah jalan.'); };
+  // Aplikasi dibuka lagi (atau login): lanjutkan pemeriksaan tanpa menunggu Pengaturan dibuka.
+  setTimeout(function () { if (pxShell() && dnPrefs().on) dnStart(); }, 5000);
   function pxNeedsHome() { return !pxNative() && !!(host.ios && !host.standalone); }
   function pxB64(s) {
     const b = (s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/'), r = atob(b), o = new Uint8Array(r.length);
@@ -85,6 +185,7 @@
       PX_QUIET.map(function (q) { return '<option value="' + q[0] + '"' + (px.st.quiet === q[0] ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select></div>';
   }
   function pxInner() {
+    if (!pxNative() && pxShell()) return pxShellHtml();
     if (!pxSupported() || !px.key) return '';
     const perm = pxPerm(), on = !!px.sub && perm === 'granted';
     let sub = '', dis = false;
@@ -105,7 +206,7 @@
     if (px.ready || px.initing) return;
     px.initing = true;
     const finish = function () { px.ready = true; px.initing = false; pxPaint(); };
-    if (!pxSupported()) { finish(); return; }
+    if (!pxSupported() || (!pxNative() && pxShell())) { finish(); return; }
     (pxNative() ? Promise.resolve(pxNativeTok() ? { native: true, endpoint: 'fcm:' + pxNativeTok() } : null)
       : pxReg().then(function (r) { return r.pushManager.getSubscription(); }))
       .then(function (sub) { px.sub = sub; px.ep = sub ? sub.endpoint : ''; })
