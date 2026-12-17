@@ -10,7 +10,9 @@ const STATIC = require('./build-static.js');
 const I18N = require('./i18n.js');
 
 const FILE = path.join(__dirname, '..', 'i18n', 'en.json');
-const SFILE = path.join(__dirname, '..', 'i18n', 'server-en.json');   // wave 3: server text (tools/i18n-server.js)
+const SFILE = path.join(__dirname, '..', 'i18n', 'server-en.json');
+const PFILE = path.join(__dirname, '..', 'i18n', 'push-en.json');   // push-only English (src/TeksEn.gs)
+const GSDATA = path.join(__dirname, '..', 'src', 'TeksEnData.gs');   // wave 3: server text (tools/i18n-server.js)
 const KEEP = path.join(__dirname, '..', 'i18n', 'keep.json');
 
 function load(f, dflt) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return dflt; } }
@@ -54,6 +56,8 @@ if (require.main === module) {
   const sTodo = Object.keys(scat).filter(k => sAll.has(k) && !scat[k]).length;
   console.log(`server text: ${sAll.size} · new: ${sAdded} · untranslated: ${sTodo} · unused: ${Object.keys(scat).filter(k => !sAll.has(k)).length}`);
   if (!report) fs.writeFileSync(SFILE, JSON.stringify(sorted(scat), null, 1) + '\n');
+  // Push in English (src/TeksEn.gs): server text + push-only entries.
+  if (!report) fs.writeFileSync(GSDATA, require('./i18n-server.js').gsData(scat, load(PFILE, {})));
 }
 
-module.exports = { segments, load, FILE, SFILE, KEEP };
+module.exports = { segments, load, FILE, SFILE, PFILE, GSDATA, KEEP };

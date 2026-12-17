@@ -25,10 +25,12 @@
   };
   const px = { key: '', ep: '', sub: null, ready: false, initing: false, st: null, open: false, busy: false };
 
+  // Fase AM: bahasa push perangkat ini = bahasa halaman. Hanya dikirim bila pilihan bahasa ada (XNK_CONFIG.langs).
+  function pxLang() { const c = window.XNK_CONFIG || {}; return c.langs ? (c.lang === 'en' ? 'en' : '') : null; }
   function pxApi(op, a, b) {
     const adm = ui.mode === 'admin';
     if (op === 'status') return adm ? adminCall('getAdminPushStatus', a) : memberCall('getMyPushStatus', a);
-    if (op === 'save') return adm ? adminCall('saveAdminPush', a, b) : memberCall('saveMyPush', a, b);
+    if (op === 'save') { const l = pxLang(); return l == null ? (adm ? adminCall('saveAdminPush', a, b) : memberCall('saveMyPush', a, b)) : (adm ? adminCall('saveAdminPush', a, b, l) : memberCall('saveMyPush', a, b, l)); }
     if (op === 'remove') return adm ? adminCall('removeAdminPush', a) : memberCall('removeMyPush', a);
     return adm ? adminCall('setAdminPushPrefs', a, b) : memberCall('setMyPushPrefs', a, b);
   }
@@ -110,7 +112,14 @@
       .catch(function () {})
       .then(function () {
         if (ui.mode === 'admin' ? false : (!px.key || !px.ep)) return null;   // klien: kunci dari bootstrap; pilihan hanya bila berlangganan
-        return pxApi('status', px.ep).then(function (st) { if (ui.mode === 'admin') px.key = st && st.on ? st.key : ''; px.st = st; }).catch(function () {});
+        return pxApi('status', px.ep).then(function (st) {
+          if (ui.mode === 'admin') px.key = st && st.on ? st.key : ''; px.st = st;
+          // Bahasa halaman berganti (Indonesia ↔ English): perangkat yang berlangganan ikut, tanpa tombol.
+          const l = pxLang(), cur = st && st.current;
+          if (l != null && cur && cur.subscribed && String(cur.lang || '') !== l && px.sub) {
+            pxApi('save', px.sub.native ? { fcm: px.ep.slice(4) } : px.sub.toJSON(), pxLabel()).then(function (s2) { px.st = s2; pxPaint(); }).catch(function () {});
+          }
+        }).catch(function () {});
       })
       .then(finish);
   }
