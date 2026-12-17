@@ -248,6 +248,9 @@ function readHub(cfg, opts) {
 }
 
 const VAPID_RE = /^B[A-Za-z0-9_-]{86}$/;
+/** New address of a moved coach's page (sub '' = panel, 'klien/' = portal); hub-verify.js checks against the same rule.
+ * Owner 2026-12-16: panels on app.xnkcoach.id moved to coach.xnkcoach.id; the portal stays on app.xnkcoach.id. */
+const movedTo = (c, sub) => sub ? c.moved.app + sub : c.moved.app.replace(/^https:\/\/app\.xnkcoach\.id\//, 'https://coach.xnkcoach.id/');
 const MOVED_EXEC_RE = /^https:\/\/[a-z0-9]{20}\.supabase\.co\/functions\/v1\/xnk-engine\/[a-z0-9-]{2,40}$/;
 
 /**
@@ -262,8 +265,7 @@ function movedFiles(c) {
   const out = {};
   const tpl = fs.readFileSync(path.join(SITE, 'inactive-sw.js'), 'utf8');
   for (const [sub, kind] of [['', 'panel'], ['klien/', 'klien']]) {
-    // Owner 2026-12-16: panels on app.xnkcoach.id moved to coach.xnkcoach.id; the portal stays on app.xnkcoach.id.
-    const to = sub ? c.moved.app + sub : c.moved.app.replace(/^https:\/\/app\.xnkcoach\.id\//, 'https://coach.xnkcoach.id/');
+    const to = movedTo(c, sub);
     const page = R.redirectPage({ to, prefix: c.storageSlug + ':', scope: '/' + c.slug + '/', caches: 'xnk-page-' + c.storageSlug + '~', brand: c.brand })
       .replace('<head>', '<head>\n');
     out[`${c.slug}/${sub}index.html`] = cspStatic(page);
@@ -1049,7 +1051,7 @@ function write(outDir, files) {
   }
 }
 
-module.exports = { citySlug, build, write, readHub, IG_RE, WA_RE, slugError, readLogo, cleanPlace, PLACE_MAX, imageKind, imageSize, RESERVED, SLUG_RE, SECRET_RE, CSP_APP, ACCENTS, ACCENT_NAMES, LOGO_MAX, VAPID_RE, pushPage, aliasFiles, inactiveFiles, landingFiles, coachPageFiles, infoPage };
+module.exports = { citySlug, build, write, readHub, movedTo, IG_RE, WA_RE, slugError, readLogo, cleanPlace, PLACE_MAX, imageKind, imageSize, RESERVED, SLUG_RE, SECRET_RE, CSP_APP, ACCENTS, ACCENT_NAMES, LOGO_MAX, VAPID_RE, pushPage, aliasFiles, inactiveFiles, landingFiles, coachPageFiles, infoPage };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

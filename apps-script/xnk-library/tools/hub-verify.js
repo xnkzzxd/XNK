@@ -8,7 +8,7 @@
 // keluar dengan kode 1, dan workflow berhenti sebelum mengunggah (situs lama tetap tayang).
 const fs = require('fs');
 const path = require('path');
-const { readHub } = require('./build-hub');
+const { readHub, movedTo } = require('./build-hub');
 
 const PROD_DEPLOYMENT = 'AKfycbyVOm1Csc7UmCxPe3buHUkZkIaskguIRgT8dvTJw_aaTAX5UYY_-irjDi1X6vOD1BgJ';
 
@@ -58,7 +58,7 @@ function verifySite(dir, cfg, opts) {
         const f = `${c.slug}/${sub}index.html`;
         if (!has(f)) { problems.push(`${c.slug} (pindah): /${c.slug}/${sub} tidak ada.`); continue; }
         const t = read(f);
-        if (!t.includes(JSON.stringify(c.moved.app + sub)) || !t.includes(JSON.stringify(st + ':') + ' + k')) problems.push(`${f}: bukan pengalih ke ${c.moved.app + sub} dengan login coach ini.`);
+        if (!t.includes(JSON.stringify(movedTo(c, sub))) || !t.includes(JSON.stringify(st + ':') + ' + k')) problems.push(`${f}: bukan pengalih ke ${movedTo(c, sub)} dengan login coach ini.`);
         if (!t.includes('http-equiv="Content-Security-Policy"') || /script-src[^;]*unsafe-inline/.test(t) || !t.includes('name="robots" content="noindex"')) problems.push(`${f}: tanpa CSP ketat atau noindex.`);
         const w = `${c.slug}/${sub}sw-app.js`;
         if (!has(w) || !read(w).includes(`var PREFIX = ${JSON.stringify('xnk-page-' + st + '~' + kind + '~')};`)) problems.push(`${c.slug} (pindah): worker pembersih /${w} tidak ada atau salah awalan.`);
