@@ -83,6 +83,12 @@ function buildSite(opts) {
     // T-3133: after the move the landing (xnkbooking.my.id) stays and talks to the new engine (owner, 2026-12-07).
     const ex = mv && site === 'landing' && /^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9\/_-]+$/.test(String(mv.landingExec || '')) ? mv.landingExec : opts.exec;
     const files = build({ site, exec: ex });
+    // The landing's booking buttons go straight to the new portal (one hop; login + picked hour carried in #handoff).
+    if (mv && site === 'landing' && /^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9\/_-]*$/.test(String(mv.client || ''))) {
+      const m = /^window\.XNK_CONFIG = (\{[\s\S]*\});\s*$/.exec(files['config.js'] || '');
+      if (!m) throw new Error('landing config.js not recognised');
+      files['config.js'] = 'window.XNK_CONFIG = ' + JSON.stringify(Object.assign(JSON.parse(m[1]), { booking: mv.client })) + ';\n';
+    }
     if (mv && site === 'client') { files['index.html'] = redirectPage({ to: mv.client }); files['sw-app.js'] = killWorker(); }
     write(path.join(out, dir), files);
     const list = {};

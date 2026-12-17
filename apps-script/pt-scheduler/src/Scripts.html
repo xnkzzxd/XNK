@@ -28,8 +28,8 @@
         .replace(/'/g, '&#39;');
     }
 
-    // Token sesi di perangkat ini. book.xnkbooking.my.id & xnkbooking.my.id berbagi
-    // penyimpanan, jadi login dari Landing langsung terbawa ke portal klien.
+    // Token sesi di perangkat ini. Situs lain tidak berbagi penyimpanan, jadi Landing (xnkbooking.my.id) membawa
+    // login dan jam yang dipilih ke portal klien lewat #handoff=… (LandingScript.html bookingHref).
     const ADMIN_TOKEN_KEY = 'xnk_admin_token';
     const MEMBER_TOKEN_KEY = 'xnk_member_token';
     function _lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -43,7 +43,7 @@
       if (!m) return;
       try {
         var d = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))));
-        var ok = /^xnk_(admin_token|member_token|admin_me|sync|wl_queue|food_queue|adm_queue|wl_adm:[A-Za-z0-9_-]+)$/;
+        var ok = /^xnk_(admin_token|member_token|admin_me|sync|wl_queue|food_queue|adm_queue|pending_slot|wl_adm:[A-Za-z0-9_-]+)$/;
         Object.keys(d || {}).forEach(function (k) {
           if (ok.test(k) && typeof d[k] === 'string' && d[k].length < 2000000 && !_lsGet(k)) _lsSet(k, d[k]);
         });

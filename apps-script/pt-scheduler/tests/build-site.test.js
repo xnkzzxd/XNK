@@ -123,6 +123,9 @@ test('moved: the pages and the portal folder become redirect pages, workers remo
     assert.equal(man.files['index.html'], require('crypto').createHash('sha256').update(rd('client/index.html')).digest('hex'));
     assert.ok(fs.existsSync(path.join(dir, 'landing-pub', 'index.html')));
     assert.doesNotMatch(rd('landing-pub/index.html'), /handoff/, 'the landing is not redirected by this switch');
+    const lc = rd('landing-pub/config.js');
+    assert.match(lc, /"booking":"https:\/\/xnkcoach\.id\/xnk\/klien\/"/, 'landing booking buttons go straight to the new portal');
+    assert.match(lc, /"exec":"https:\/\/engine\.test\/functions\/v1\/xnk-engine\/xnk"/);
     assert.ok(rd('landing-pub/config.js').includes('engine.test/functions/v1/xnk-engine/xnk'), 'T-3133: the landing talks to the new engine');
     assert.ok(!rd('landing-pub/config.js').includes('script.test/exec'));
     assert.ok(rd('client/config.js').includes('script.test/exec'), 'the portal folder keeps its build (its index is the redirect)');

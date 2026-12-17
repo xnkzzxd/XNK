@@ -9,7 +9,10 @@
   'use strict';
 
   var IMG_BASE = 'https://xnkbooking.my.id/img/';
-  var BOOKING_URL = 'https://book.xnkbooking.my.id';
+  // Phase V: after the move the portal lives on another site (XNK_CONFIG.booking, set by tools/build-site.js from
+  // apps-script/platform/moved.json). Other sites never share this page's storage, so the login and the picked hour
+  // go along in #handoff=… (read by Scripts.html, never sent to a server).
+  var BOOKING_URL = (window.XNK_CONFIG && /^https:\/\//.test(String(window.XNK_CONFIG.booking || ''))) ? window.XNK_CONFIG.booking : 'https://book.xnkbooking.my.id';
   var DESK_Q = '(min-width: 1024px)';
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -79,11 +82,21 @@
   // ===========================================================================
   // Navigasi keluar: halaman booking (portal klien)
   // ===========================================================================
-  function redirectToBooking() {
+  function bookingHref() {
+    var data = {}, n = 0;
+    [MEMBER_TOKEN_KEY, PENDING_SLOT_KEY].forEach(function (k) { var v = _lsGet(k); if (v) { data[k] = v; n++; } });
+    if (!n) return BOOKING_URL;
     try {
-      if (window.top && window.top !== window.self) { window.top.location.href = BOOKING_URL; return; }
+      var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      return BOOKING_URL + '#handoff=' + b64;
+    } catch (e) { return BOOKING_URL; }
+  }
+  function redirectToBooking() {
+    var url = bookingHref();
+    try {
+      if (window.top && window.top !== window.self) { window.top.location.href = url; return; }
     } catch (e) { /* lintas domain: pakai fallback */ }
-    window.location.href = BOOKING_URL;
+    window.location.href = url;
   }
   window.redirectToBooking = redirectToBooking;
 
