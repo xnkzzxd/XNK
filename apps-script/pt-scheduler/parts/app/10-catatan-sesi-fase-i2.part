@@ -591,7 +591,7 @@
       .filter(s => new Date(s.start) > new Date()).sort((x, y) => new Date(x.start) - new Date(y.start));
     if (!calItems.length) { window.showToast('Tidak ada sesi mendatang untuk disimpan.'); return; }
     $('cal-title').textContent = headline || 'Tambah ke kalender';
-    $('cal-sum').textContent = calItems.length === 1 ? whenLabel(calItems[0].start) + ' WIB' : calItems.length + ' sesi, mulai ' + whenLabel(calItems[0].start) + ' WIB';
+    $('cal-sum').textContent = calItems.length === 1 ? whenLabel(calItems[0].start) + tzLabel() : calItems.length + ' sesi, mulai ' + whenLabel(calItems[0].start) + tzLabel();
     const g = $('cal-google');
     g.classList.toggle('hide', calItems.length !== 1);
     if (calItems.length === 1) g.setAttribute('href', googleCalUrl(calItems[0]));

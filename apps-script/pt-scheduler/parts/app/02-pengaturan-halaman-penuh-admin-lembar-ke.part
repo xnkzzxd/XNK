@@ -158,7 +158,7 @@
         const hr = job.hour === '' ? '' : String(job.hour).padStart(2, '0') + ':00';
         html += '<div class="card-flat stack">' + setToggleCard('job-' + j.id + '-enabled', j.title, j.sub, job.enabled !== false).replace('<label class="toggle">', '<span class="rmd-hour num">' + h(hr) + '</span><label class="toggle">') +
           '<details class="rmd-acc" id="rmd-acc-' + j.id + '"' + (rmdOpen[j.id] ? ' open' : '') + ' ontoggle="window.rmdAccT(\'' + j.id + '\',this.open)"><summary>' + icon('chevron-down') + '<span>Atur</span><span class="rmd-acc-hint">' + h(job.hour === '' ? '' : String(job.hour).padStart(2, '0') + ':00') + '</span></summary><div class="rmd-acc-body">' +
-          setField('Jam kirim (WIB, 0–23)', '<div class="input-affix"><input class="input" type="number" inputmode="numeric" min="0" max="23" id="set-job-' + j.id + '-hour" data-k="job-' + j.id + '-hour" value="' + h(job.hour === job.defaultHour ? '' : job.hour) + '" placeholder="Bawaan ' + h(job.defaultHour) + ':00">' +
+          setField('Jam kirim (' + (tzLabel().trim() || 'jam') + ', 0–23)', '<div class="input-affix"><input class="input" type="number" inputmode="numeric" min="0" max="23" id="set-job-' + j.id + '-hour" data-k="job-' + j.id + '-hour" value="' + h(job.hour === job.defaultHour ? '' : job.hour) + '" placeholder="Bawaan ' + h(job.defaultHour) + ':00">' +
             '<button type="button" class="link-btn reset-link" onclick="window.settingsReset(\'job-' + j.id + '-hour\')">Bawaan</button></div>', 'job-' + j.id + '-hour', '') +
           rmdTemplateHtml(j, job) + '</div></details></div>';
       });

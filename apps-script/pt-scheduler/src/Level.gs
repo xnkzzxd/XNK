@@ -153,7 +153,7 @@ function _notifCalc_(ctx) {
   const items = [];
   const dated = function(o) { if (String(o.at).slice(0, 10) < freshFrom) return; o.fresh = String(o.at) > seen; items.push(o); };
   // Hari terakhir dibuka dihitung dalam WIB (UTC+7, tanpa musim panas) karena `today` juga tanggal WIB; seenAt disimpan dalam UTC.
-  const seenT = seen ? Date.parse(seen) : NaN, seenDay = isFinite(seenT) ? new Date(seenT + 7 * 3600000).toISOString().slice(0, 10) : '';
+  const seenT = seen ? Date.parse(seen) : NaN, seenDay = isFinite(seenT) ? _tzDay_(seenT) : '';
   const todo = function(o) { o.at = ''; o.fresh = seenDay < today; items.push(o); };   // pengingat: dianggap baru sekali sehari
   (ctx.content || []).forEach(function(c) {
     dated({ id: 'info:' + c.id, kind: 'info', title: c.judul, sub: c.tipe === 'pengumuman' ? 'Pengumuman' : (c.tipe === 'video' ? 'Video' : 'Tips'), act: 'Buka', at: String(c.dibuat || '') });

@@ -17,14 +17,28 @@ function keyOf(t) {
   const s = specOf(t);
   return s.h + '@' + (s.at == null ? '' : s.at) + (s.day || '') + (s.every || '');
 }
-function wib(ms) {
+// zone (Phase AM, Wave 4b): the coach's own IANA zone (COACH_TZ); empty = Jakarta, the old fixed +07:00 path.
+const ZFMT = {};
+function wib(ms, zone) {
+  if (zone) {
+    let f = ZFMT[zone];
+    if (f === undefined) {
+      try { f = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', weekday: 'long' }); } catch (e) { f = null; }
+      ZFMT[zone] = f;
+    }
+    if (f) {
+      const p = {};
+      f.formatToParts(new Date(ms)).forEach(x => { p[x.type] = x.value; });
+      return { day: p.year + '-' + p.month + '-' + p.day, hour: Number(p.hour) % 24, weekday: String(p.weekday).toUpperCase() };
+    }
+  }
   const d = new Date(ms + WIB_MS);
   return { day: d.toISOString().slice(0, 10), hour: d.getUTCHours(), weekday: DAYS[d.getUTCDay()] };
 }
 
 /** The triggers to run now: [{ key, h }]. A handler name alone (older saves) counts as every 60 minutes. */
-function due(triggers, last, now) {
-  const L = last || {}, w = wib(now), out = [], seen = {};
+function due(triggers, last, now, zone) {
+  const L = last || {}, w = wib(now, zone), out = [], seen = {};
   (triggers || []).forEach(t => {
     const s = specOf(t);
     if (!s.h || !/^[A-Za-z_$][\w$]*$/.test(s.h)) return;
@@ -35,7 +49,7 @@ function due(triggers, last, now) {
     if (s.at != null) {
       if (s.day && s.day !== w.weekday) return;
       if (w.hour < s.at || w.hour >= s.at + AT_WINDOW_H) return;
-      if (prev && wib(prev).day === w.day && wib(prev).hour >= s.at) return;   // already ran in today's window
+      if (prev && wib(prev, zone).day === w.day && wib(prev, zone).hour >= s.at) return;   // already ran in today's window
       out.push({ key, h: s.h });
       return;
     }

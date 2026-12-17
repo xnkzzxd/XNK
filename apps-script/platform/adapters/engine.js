@@ -69,6 +69,18 @@
     }
     let writes = null;
     const LocalDate = G.makeLocalDate(Date, o.tzOffsetMin == null ? 420 : o.tzOffsetMin);
+    // Phase AM (Wave 4b): a coach's own zone (Script Property COACH_TZ, IANA). Unset, unknown or Asia/Jakarta = the
+    // engine's default above, unchanged. One Date class per zone, kept for the engine's life.
+    const zoneDates = {};
+    const zoneOf = props => {
+      const z = String((props || {}).COACH_TZ || '').trim();
+      return z && z !== (o.tz || 'Asia/Jakarta') && G.zoneOffsetFn(z) ? z : '';
+    };
+    const dateFor = props => {
+      const z = zoneOf(props);
+      if (!z) return LocalDate;
+      return zoneDates[z] || (zoneDates[z] = G.makeLocalDate(Date, z));
+    };
 
     // Session.getEffectiveUser(): Apps Script ran as the coach's Google account, so emails "to the owner" (reminder
     // lists, daily email, session alerts) went there. o.effectiveUser is that address, or a function (tenant, props).
@@ -77,13 +89,14 @@
       return u ? String(u) : '';
     }
     function instance(snap) {
+      const D = dateFor(snap.props), z = zoneOf(snap.props);
       const g = G.makeServices({
-        tenant: snap.tenant, tz: o.tz, sheets: snap.sheets, props: snap.props, cache: snap.cache, triggers: snap.triggers,
+        tenant: snap.tenant, tz: z || o.tz, sheets: snap.sheets, props: snap.props, cache: snap.cache, triggers: snap.triggers,
         files: snap.files, filesPublicBase: snap.tenant ? files.publicBase(snap.tenant) : '',
-        Date: LocalDate, now: o.now, execUrl: o.execUrl, effectiveUser: userOf(snap), fetch: o.fetch, mail: o.mail, log: o.log,
+        Date: D, now: o.now, execUrl: o.execUrl, effectiveUser: userOf(snap), fetch: o.fetch, mail: o.mail, log: o.log,
         mailQuota: mailLeft(snap.mailSent),
       });
-      const lookup = factoryOf(snap.props).apply(null, SERVICE_NAMES.map(n => (n === 'Date' ? LocalDate : g.services[n])));
+      const lookup = factoryOf(snap.props).apply(null, SERVICE_NAMES.map(n => (n === 'Date' ? D : g.services[n])));
       return { lookup, diff: g.diff };
     }
     // Email quota: Resend has no "remaining today" like MailApp, so the engine counts what it sent per coach and WIB day.
@@ -275,7 +288,7 @@
     async function tick(tenant) {
       const now = (o.now || Date.now)();
       const snap = await store.load(tenant);
-      const list = C.due(snap.triggers, snap.triggerLast, now);
+      const list = C.due(snap.triggers, snap.triggerLast, now, zoneOf(snap.props));
       const ran = [];
       for (const t of list) {
         const t0 = Date.now();

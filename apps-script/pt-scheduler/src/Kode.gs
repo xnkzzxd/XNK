@@ -454,12 +454,12 @@ function _pinLockMail_(maxFails, lockSeconds) {
     const to = String(_notifEmailRecipient_() || '').trim();
     if (!to) return false;
     const menit = Math.max(1, Math.round(lockSeconds / 60));
-    const sampai = Utilities.formatDate(new Date(Date.now() + lockSeconds * 1000), 'Asia/Jakarta', 'HH:mm');
+    const sampai = Utilities.formatDate(new Date(Date.now() + lockSeconds * 1000), _tz_(), 'HH:mm');
     return _mailSend_({
       to: to,
       subject: 'Login panel dikunci ' + menit + ' menit',
       body: 'Ada ' + maxFails + ' kali PIN salah berturut-turut, jadi login panel dikunci ' + menit + ' menit (sampai sekitar ' +
-        sampai + ' WIB).\n\nKalau itu Anda, tunggu sebentar lalu masuk lagi. Kalau bukan, ganti PIN di Pengaturan → Keamanan ' +
+        sampai + (_tz_() === 'Asia/Jakarta' ? ' WIB' : '') + ').\n\nKalau itu Anda, tunggu sebentar lalu masuk lagi. Kalau bukan, ganti PIN di Pengaturan → Keamanan ' +
         'setelah masuk. Data tetap aman; tidak ada yang bisa masuk selama dikunci.'
     });
   } catch (e) { Logger.log('Email kunci PIN gagal: ' + e); return false; }
@@ -3020,7 +3020,7 @@ function _addRecurringInternal_(baseScheduleData, recurrenceRule, status, opts) 
     let plan = [];
     // Selalu WIB (sama dengan portal & mesin slot), tidak bergantung zona waktu server.
     const two = function(n) { return ('0' + n).slice(-2); };
-    let cursor = new Date(Date.parse(startY + '-' + two(startM) + '-' + two(startD) + 'T' + two(hh) + ':' + two(mm) + ':00+07:00'));
+    let cursor = new Date(_tzAt_(startY + '-' + two(startM) + '-' + two(startD), two(hh) + ':' + two(mm) + ':00'));
     let safetyCounter = 0; // jaga-jaga supaya tidak infinite loop kalau weekdays kosong/aneh
     while (plan.length < occurrences && safetyCounter < 400) {
       safetyCounter++;
@@ -3399,7 +3399,7 @@ function updateScheduleCoach(token, scheduleId, coachId) {
 function _snapSlot_(start, end) {
   const s = new Date(start), e = new Date(end);
   if (isNaN(s.getTime()) || isNaN(e.getTime())) return { start: start, end: end };
-  const a = Math.floor(s.getTime() / 3600000) * 3600000;
+  const a = _hourFloor_(s.getTime());
   return { start: new Date(a).toISOString(), end: new Date(a + (e.getTime() - s.getTime())).toISOString() };
 }
 
@@ -3412,7 +3412,7 @@ function _ownOverlap_(memberId, start, end, excludeId, all) {
   return (all || _getSchedulesAll_()).find(function(x) {
     const st = String(x.status || '').toLowerCase();
     if (st === 'available' || st === 'cancelled' || String(x.memberId).trim() !== String(memberId).trim() || String(x.id) === String(excludeId || '')) return false;
-    const bs = Math.floor(new Date(x.start).getTime() / 3600000) * 3600000, be = Math.max(bs + (new Date(x.end || x.start).getTime() - new Date(x.start).getTime()), new Date(x.end || x.start).getTime());
+    const bs = _hourFloor_(new Date(x.start).getTime()), be = Math.max(bs + (new Date(x.end || x.start).getTime() - new Date(x.start).getTime()), new Date(x.end || x.start).getTime());
     return bs < e && be > s;
   }) || null;
 }
@@ -4350,7 +4350,7 @@ function _validatePackage_(data, existing) {
 }
 
 function _newPackageId_(taken) {
-  const day = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyyMMdd');
+  const day = Utilities.formatDate(new Date(), _tz_(), 'yyyyMMdd');
   for (let n = 0; n < 50; n++) {
     const id = 'PKG-' + day + '-' + (Math.random().toString(36) + '0000').slice(2, 6).toUpperCase();
     if (!taken[id]) return id;
@@ -4524,7 +4524,7 @@ function _progressPhotosSheet_() {
   return sheet;
 }
 
-function _todayWib_(now) { return Utilities.formatDate(now || new Date(), 'Asia/Jakarta', 'yyyy-MM-dd'); }
+function _todayWib_(now) { return Utilities.formatDate(now || new Date(), _tz_(), 'yyyy-MM-dd'); }
 function _addDaysIso_(iso, days) {
   const p = String(iso).split('-');
   const d = new Date(Date.UTC(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10) + days));
@@ -4679,7 +4679,7 @@ function _completedWeeks_(schedules, memberId) {
     if (String(sc.memberId).trim() !== id || String(sc.status || '').toLowerCase() !== 'completed') return;
     const d = new Date(sc.start);
     if (isNaN(d.getTime())) return;
-    weeks[_weekStart_(Utilities.formatDate(d, 'Asia/Jakarta', 'yyyy-MM-dd'))] = true;
+    weeks[_weekStart_(Utilities.formatDate(d, _tz_(), 'yyyy-MM-dd'))] = true;
     completed++;
   });
   return { weeks: weeks, completed: completed };
@@ -4736,7 +4736,7 @@ function _challengeDone_(schedules, memberId, month) {
   return (schedules || []).filter(function(s) {
     if (String(s.memberId).trim() !== id || String(s.status || '').toLowerCase() !== 'completed') return false;
     const t = new Date(s.completedAt || s.start);
-    return !isNaN(t.getTime()) && Utilities.formatDate(t, REMINDER_TZ, 'yyyy-MM') === month;
+    return !isNaN(t.getTime()) && Utilities.formatDate(t, _tz_(), 'yyyy-MM') === month;
   }).length;
 }
 
@@ -6080,7 +6080,7 @@ function _coachRules_() {
 
 /** Sel tanggal cuti sebagai 'YYYY-MM-DD' (WIB), juga kalau Sheets mengubahnya jadi tanggal sungguhan. */
 function _isoDateCell_(v) {
-  if (Object.prototype.toString.call(v) === '[object Date]') return isNaN(v.getTime()) ? '' : Utilities.formatDate(v, REMINDER_TZ, 'yyyy-MM-dd');
+  if (Object.prototype.toString.call(v) === '[object Date]') return isNaN(v.getTime()) ? '' : Utilities.formatDate(v, _tz_(), 'yyyy-MM-dd');
   return String(v == null ? '' : v).trim().slice(0, 10);
 }
 
@@ -6123,11 +6123,11 @@ function _freeSlots_(o) {
   coaches.forEach(function(c) { if (c.id) known[c.id] = true; });
   // Hanya booking yang menyentuh rentang ini (riwayat lama dilewati), jam dibaca sekali per booking.
   // Booking dihitung dari jam penuh awalnya selama durasinya (07.15–08.15 → 07.00–08.00).
-  const rangeA = Date.parse(o.from + 'T00:00:00+07:00'), rangeB = rangeA + o.days * 86400000;
+  const rangeA = _tzAt_(o.from, '00:00:00'), rangeB = rangeA + o.days * 86400000;
   const books = [];
   (o.bookings || []).forEach(function(bk) {
     const s = new Date(bk.start).getTime();
-    const bs = Math.floor(s / 3600000) * 3600000;
+    const bs = _hourFloor_(s);
     // Akhir sesungguhnya ikut dihitung: jadwal admin 10.30–11.30 juga menutup jam 11 (sesi klien selalu jam bulat, tak berubah).
     const be = Math.max(bs + (new Date(bk.end || bk.start).getTime() - s), new Date(bk.end || bk.start).getTime());
     if (bs < rangeB && be > rangeA) books.push({ bs: bs, be: be, coachId: bk.coachId, classKey: bk.classKey });
@@ -6141,7 +6141,7 @@ function _freeSlots_(o) {
     const hours = [];
     if (range) {
       for (let h = range[0]; h < range[1]; h++) {
-        const a = Date.parse(date + 'T' + ('0' + h).slice(-2) + ':00:00+07:00'), b = a + 3600000;
+        const a = _tzAt_(date, ('0' + h).slice(-2) + ':00:00'), b = a + 3600000;
         let free = 0, off = false;
         const past = a <= o.now.getTime();
         if (!past) {
@@ -6300,7 +6300,7 @@ function _anyCoachAvailable_(coaches, rules, timeOff, start, end) {
   const list = (coaches && coaches.length) ? coaches : [];
   if (!list.length) return true;
   return list.some(function(c) {
-    for (let t = Math.floor(s.getTime() / 3600000) * 3600000; t < e.getTime(); t += 3600000) {
+    for (let t = _hourFloor_(s.getTime()); t < e.getTime(); t += 3600000) {
       const w = _wibParts_(new Date(t));
       if (!_coachAvailableAt_(c.id, rules, timeOff, w.date, w.hour, w.day)) return false;
     }
@@ -6326,7 +6326,7 @@ function _slotProblem_(start, end, excludeId, allowPast, joinClassKey, all, coac
     return st !== 'available' && st !== 'cancelled' && String(x.id) !== String(excludeId || '') && !(joinClassKey && _classKey_(x) === joinClassKey);
   }).map(function(x) { return { start: x.start, end: x.end, coachId: String(x.coachId || ''), classKey: _classKey_(x) }; });
   const cache = {};
-  for (let t = Math.floor(s.getTime() / 3600000) * 3600000; t < e.getTime(); t += 3600000) {
+  for (let t = _hourFloor_(s.getTime()); t < e.getTime(); t += 3600000) {
     const w = _wibParts_(new Date(t));
     const range = bh[w.day];
     if (!range || w.hour < range[0] || w.hour >= range[1]) return { code: 'closed', message: 'Jam ini di luar jam operasional.' };
@@ -6366,7 +6366,7 @@ function _slotAlternatives_(days, req, o) {
   (o.own || []).forEach(function(b) {
     const s = new Date(b.start).getTime(), e = new Date(b.end || b.start).getTime();
     if (isNaN(s) || isNaN(e)) return;
-    const bs = Math.floor(s / 3600000) * 3600000;   // sama dengan server: dari jam bulat, sampai akhir sesungguhnya
+    const bs = _hourFloor_(s);   // sama dengan server: dari jam bulat, sampai akhir sesungguhnya
     own.push({ s: bs, e: Math.max(bs + (e - s), e) });
   });
   const avoid = {};
@@ -6380,7 +6380,7 @@ function _slotAlternatives_(days, req, o) {
         const y = byHour[x.hour + k];
         if (!y || !(y.free > 0) || y.off || y.past) return;
       }
-      const s = Date.parse(d.date + 'T' + ('0' + x.hour).slice(-2) + ':00:00+07:00'), e = s + dur;
+      const s = _tzAt_(d.date, ('0' + x.hour).slice(-2) + ':00:00'), e = s + dur;
       if (s === rs || avoid[s]) return;
       if (own.some(function(b) { return b.s < e && b.e > s; })) return;
       pool.push({ s: s, e: e, date: d.date, hour: x.hour });
@@ -6621,7 +6621,7 @@ function _targetPace_(goal, actual, day, daysInMonth) {
  */
 function _wibDate_(d) {
   const t = d instanceof Date ? d.getTime() : new Date(d).getTime();
-  return isNaN(t) ? '' : new Date(t + 25200000).toISOString().slice(0, 10);
+  return isNaN(t) ? '' : _tzDay_(t);
 }
 function _coachHub_(now, tr) {
   const scopeC = _scopeCoach_();   // Fase AE: coach yang login = "saya", hanya kliennya
@@ -6958,7 +6958,7 @@ function _coachTodoFor_(row, pre) {
 function _careCell_(v) {
   if (v instanceof Date) {
     if (isNaN(v.getTime())) return '';
-    return Utilities.formatDate(v, 'Asia/Jakarta', v.getFullYear() < 1900 ? 'HH.mm' : 'yyyy-MM-dd');
+    return Utilities.formatDate(v, _tz_(), v.getFullYear() < 1900 ? 'HH.mm' : 'yyyy-MM-dd');
   }
   return v === undefined || v === null ? '' : v;
 }
@@ -8353,7 +8353,7 @@ function getWorkoutSummaryMessage(token, memberId, date) {
   const prs = _workoutEvents_(rows).prs.filter(function(p) { return p.tanggal === tanggal; });
   const text = _rmdFill_(_rmdTemplate_('ringkasan-latihan'), {
     nama: String(m.row[1] || '').trim().split(/\s+/)[0],
-    tanggal: Utilities.formatDate(new Date(tanggal + 'T12:00:00+07:00'), REMINDER_TZ, 'd MMM'),
+    tanggal: Utilities.formatDate(new Date(_tzAt_(tanggal, '12:00:00')), _tz_(), 'd MMM'),
     ringkas: ringkas,
     rekor: prs.length ? '\n🏆 Rekor baru: ' + prs.map(function(p) { return p.gerakan + ' (est. 1RM ' + fmt(p.e1rm) + ' kg)'; }).join(', ') : '',
     volume: Math.round(volume).toLocaleString('id-ID')
@@ -8466,7 +8466,7 @@ function rateSession(memberToken, scheduleId, stars, comment, consent) {
     let found = 0;
     for (let i = 1; i < rows.length; i++) if (String(rows[i][1]) === String(sched.id)) { found = i + 1; break; }
     if (found) { sheet.getRange(found, 5, 1, 3).setValues([vals]); sheet.getRange(found, 8).setValue(now); }
-    else _appendRow_(sheet, ['RTG-' + new Date().getTime() + '-' + Math.floor(Math.random() * 1000), String(sched.id), memberId, Utilities.formatDate(new Date(sched.start), REMINDER_TZ, 'yyyy-MM-dd'), n, text, consent ? 'ya' : '', now]);
+    else _appendRow_(sheet, ['RTG-' + new Date().getTime() + '-' + Math.floor(Math.random() * 1000), String(sched.id), memberId, Utilities.formatDate(new Date(sched.start), _tz_(), 'yyyy-MM-dd'), n, text, consent ? 'ya' : '', now]);
   } finally {
     lock.releaseLock();
   }
@@ -8648,7 +8648,7 @@ function saveSessionNote(token, scheduleId, data) {
     const sheet = _sessionNotesSheet_();
     const rows = sheet.getDataRange().getValues();
     const now = new Date().toISOString();
-    const tanggal = Utilities.formatDate(new Date(sched.start), REMINDER_TZ, 'yyyy-MM-dd');
+    const tanggal = Utilities.formatDate(new Date(sched.start), _tz_(), 'yyyy-MM-dd');
     let found = 0;
     for (let i = 1; i < rows.length; i++) if (String(rows[i][1]) === String(sched.id)) { found = i + 1; break; }
     if (!dilatih && !fokus && rpe === '' && !pribadi) {
@@ -8690,7 +8690,7 @@ function getSessionBriefing(token, scheduleId) {
     lastNote: prev ? { tanggal: prev.tanggal, dilatih: prev.dilatih, fokus: prev.fokus, rpe: prev.rpe } : null,
     // Sinkron (T-3001): latihan hari sesi ini (klien + tanggal WIB; catatan klien sendiri tidak membawa Schedule ID) dan catatan sesi ini.
     note: own ? { dilatih: own.dilatih, fokus: own.fokus, rpe: own.rpe } : null,
-    workout: _sessionWorkout_(id, Utilities.formatDate(new Date(s.start), REMINDER_TZ, 'yyyy-MM-dd'))
+    workout: _sessionWorkout_(id, Utilities.formatDate(new Date(s.start), _tz_(), 'yyyy-MM-dd'))
   };
 }
 

@@ -145,7 +145,7 @@ function _portalXFor_(row, pre) {
   };
 
   const tasksRaw = ok(pre.tasks) || [];
-  const isoDue = function(d) { const x = _parseTanggalDMY_(d); return x ? Utilities.formatDate(x, REMINDER_TZ, 'yyyy-MM-dd') : ''; };
+  const isoDue = function(d) { const x = _parseTanggalDMY_(d); return x ? Utilities.formatDate(x, _tz_(), 'yyyy-MM-dd') : ''; };
   const bills = ok(pre.bills) || [];
   const billsRemaining = bills.reduce(function(s, b) { return s + (Number(b.remaining) > 0 ? Number(b.remaining) : 0); }, 0);
   const renewal = pre.renewal && !pre.renewal.error ? pre.renewal : null;

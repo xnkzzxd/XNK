@@ -77,7 +77,7 @@
     const s = schedById(id);
     if (!s) return;
     const d = new Date(s.start);
-    window.waToClient(s, 'Halo ' + s.title + ', ini Coach XNK. Mengingatkan jadwal latihan kita ' + fmtDate(d) + ' jam ' + fmtTime(d) + ' WIB. Sampai ketemu!');
+    window.waToClient(s, 'Halo ' + s.title + ', ini Coach XNK. Mengingatkan jadwal latihan kita ' + fmtDate(d) + ' jam ' + fmtTime(d) + tzLabel() + '. Sampai ketemu!');
   };
   window.quickEdit = function (id) { window.selectedScheduleDetailId = id; window.openEditScheduleDetailModal(); };
   window.quickComplete = function (id) { window.selectedScheduleDetailId = id; window.markSessionCompleted(); };
@@ -578,7 +578,7 @@
       const overlapping = list.filter(s => {
         if (!isBooked(s)) return false;
         // Sama dengan server: sesi dihitung dari jam bulat awalnya selama durasinya.
-        const bs = Math.floor(new Date(s.start).getTime() / 3600000) * 3600000, be = Math.max(bs + (new Date(s.end || s.start) - new Date(s.start)), new Date(s.end || s.start).getTime());
+        const bs = tzHourFloor(new Date(s.start).getTime()), be = Math.max(bs + (new Date(s.end || s.start) - new Date(s.start)), new Date(s.end || s.start).getTime());
         return bs < s1.getTime() && be > s0.getTime();
       });
       const isMine = me && overlapping.some(s => String(s.memberId) === String(me.id));
@@ -761,7 +761,7 @@
     const c = window.coaches.find(x => String(x.id) === String(s.coachId));
     if (!c) return;
     const d = new Date(s.start);
-    window.sendToParentWA(c.phone, 'Halo ' + window.coachLabel(c.name) + ', kamu ditugaskan untuk sesi bersama ' + s.title + ' pada ' + fmtDate(d) + ' jam ' + fmtTime(d) + ' WIB.');
+    window.sendToParentWA(c.phone, 'Halo ' + window.coachLabel(c.name) + ', kamu ditugaskan untuk sesi bersama ' + s.title + ' pada ' + fmtDate(d) + ' jam ' + fmtTime(d) + tzLabel() + '.');
   };
 
   window.markSessionCompleted = function () {

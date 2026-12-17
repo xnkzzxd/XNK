@@ -66,7 +66,7 @@ function _notifQuietOf_(prop) {
 /** Murni: ms waktu paling awal pesan boleh dikirim. 0 = sekarang. nowMs dalam UTC; jam dihitung di WIB (UTC+7). */
 function _notifQuietUntil_(nowMs, quiet) {
   if (!quiet) return 0;
-  var W = 7 * 3600000, d = new Date(nowMs + W), h = d.getUTCHours();
+  var W = _tzOffMs_(nowMs), d = new Date(nowMs + W), h = d.getUTCHours();
   var inQuiet = quiet.from < quiet.to ? (h >= quiet.from && h < quiet.to) : (h >= quiet.from || h < quiet.to);
   if (!inQuiet) return 0;
   var day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
@@ -85,7 +85,7 @@ function _notifSendAfter_(nowMs, msg) {
 function _notifWhen_(d) {
   d = d instanceof Date ? d : new Date(d);
   if (isNaN(d.getTime())) return '';
-  var W = new Date(d.getTime() + 7 * 3600000);
+  var W = new Date(d.getTime() + _tzOffMs_(d.getTime()));
   var hari = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'][W.getUTCDay()];
   var bln = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'][W.getUTCMonth()];
   return hari + ' ' + W.getUTCDate() + ' ' + bln + ' ' + ('0' + W.getUTCHours()).slice(-2) + ':' + ('0' + W.getUTCMinutes()).slice(-2);

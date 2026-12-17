@@ -56,7 +56,7 @@
     if (!p || window.isCoachRole()) return '';
     const off = PLAN_FEATS.filter(function (f) { return (p.on || []).indexOf(f) === -1; });
     const cl = p.clients || {}, co = p.coaches || {};
-    const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+    const today = tzDay();
     const warn = !p.enforced && p.enforceFrom && p.enforceFrom > today;
     const fmt = function (d) { try { return new Date(d + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d; } };
     const over = cl.max && cl.used > cl.max;

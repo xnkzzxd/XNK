@@ -52,7 +52,7 @@
   function finMonthLabel() { return MONTHS[fin.month - 1] + ' ' + fin.year; }
   function finToday() { return ymd(new Date()); }
   const finMk = function (y, m) { return y + '-' + ('0' + m).slice(-2); };
-  const finWibDay = function () { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }); };
+  const finWibDay = function () { return tzDay(); };
 
   // ── Salinan di perangkat ──────────────────────────────────────────────────
   function finCacheRead() {

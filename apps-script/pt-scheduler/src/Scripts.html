@@ -66,7 +66,58 @@
       });
     }
     // Dari jawaban bootstrap: loc = {cur} atau null (= IDR).
+    // Fase AM (Gelombang 4b): zona waktu coach. Jam booking, "hari ini" dan pengingat dihitung di zona ini, apa pun
+    // zona HP. Bawaan Asia/Jakarta = jalur lama (+07:00 tetap).
+    function coachTz() {
+      if (!window.XNK_TZ) { try { window.XNK_TZ = localStorage.getItem('xnk_tz') || 'Asia/Jakarta'; } catch (e) { window.XNK_TZ = 'Asia/Jakarta'; } }
+      return window.XNK_TZ;
+    }
+    const tzMemo = {};
+    function tzOffMs(t) {
+      const z = coachTz();
+      if (z === 'Asia/Jakarta') return 25200000;
+      const ms = typeof t === 'number' ? t : Date.now(), k = z + '|' + Math.floor(ms / 3600000);
+      if (tzMemo[k] != null) return tzMemo[k];
+      let v = 25200000;
+      try {
+        const p = {};
+        new Intl.DateTimeFormat('en-US', { timeZone: z, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
+          .formatToParts(new Date(Math.floor(ms / 3600000) * 3600000)).forEach(x => { p[x.type] = x.value; });
+        v = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) - Math.floor(ms / 3600000) * 3600000;
+      } catch (e) {}
+      tzMemo[k] = v;
+      return v;
+    }
+    // Saat dari tanggal 'yyyy-MM-dd' + jam 'HH:mm[:ss]' di zona coach.
+    function tzAt(date, time) {
+      const tm = String(time || '00:00'), full = tm.length === 5 ? tm + ':00' : tm;
+      if (coachTz() === 'Asia/Jakarta') return new Date(date + 'T' + full + '+07:00');
+      const wall = Date.parse(date + 'T' + full + 'Z');
+      if (isNaN(wall)) return new Date(NaN);
+      const o1 = tzOffMs(wall - 43200000), o2 = tzOffMs(wall + 43200000);
+      if (o1 === o2) return new Date(wall - o1);
+      const a = wall - o1, b = wall - o2;
+      return new Date(tzOffMs(a) === o1 ? a : tzOffMs(b) === o2 ? b : a);
+    }
+    // 'yyyy-MM-dd' di zona coach (saat t ms, bawaan sekarang).
+    function tzDay(t) {
+      const ms = t == null ? Date.now() : (t instanceof Date ? t.getTime() : Number(t));
+      return isNaN(ms) ? '' : new Date(ms + tzOffMs(ms)).toISOString().slice(0, 10);
+    }
+    // ' WIB' untuk coach di Jakarta; zona lain tanpa label (jam sudah jam coach).
+    function tzLabel() { return coachTz() === 'Asia/Jakarta' ? ' WIB' : ''; }
+    function tzHourFloor(t) { const r = tzOffMs(t) % 3600000; return Math.floor((t + r) / 3600000) * 3600000 - r; }
+    function tzHour(t) {
+      const ms = t == null ? Date.now() : (t instanceof Date ? t.getTime() : Number(t));
+      return new Date(ms + tzOffMs(ms)).getUTCHours();
+    }
+
     function setCurFrom(loc) {
+      const z = loc && loc.tz ? String(loc.tz) : 'Asia/Jakarta';
+      if (z !== coachTz()) {
+        window.XNK_TZ = z;
+        try { if (z === 'Asia/Jakarta') localStorage.removeItem('xnk_tz'); else localStorage.setItem('xnk_tz', z); } catch (e) {}
+      }
       const c = loc && loc.cur ? String(loc.cur) : 'IDR';
       if (c === curCode()) { curPaint(); return; }
       window.XNK_CUR = c;

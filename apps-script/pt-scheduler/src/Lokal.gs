@@ -38,8 +38,11 @@ function _money_(n, idrText) {
 
 /** Untuk bootstrap: {cur} hanya bila bukan IDR (jawaban coach Indonesia tidak berubah). */
 function _locInfo_() {
-  var cur = _coachCur_();
-  return cur === 'IDR' ? null : { cur: cur };
+  var cur = _coachCur_(), tz = _tz_();
+  if (cur === 'IDR' && tz === 'Asia/Jakarta') return null;
+  var o = { cur: cur };
+  if (tz !== 'Asia/Jakarta') o.tz = tz;
+  return o;
 }
 
 /** Ada catatan keuangan (tagihan, pembayaran, pengeluaran)? Lembar belum ada = belum. */
@@ -67,4 +70,66 @@ function setCoachCurrency(token, code) {
   _bustShared_();
   _bumpMember_('*');
   return { status: 'success', cur: c };
+}
+
+// ── Zona waktu coach (Fase AM, Gelombang 4b) ────────────────────────────────────────────────────────────────
+// Mesin (Supabase) memberi tiap coach zonanya sendiri lewat Script Property COACH_TZ (nama IANA): Session.getScriptTimeZone()
+// dan Date (getHours, new Date(y, m, d) …) mengikuti zona itu. Kode yang dulu menghitung WIB sendiri (+07:00, 25200000)
+// memakai pembantu di bawah. Asia/Jakarta (bawaan, juga di Apps Script dan tes) tetap jalur lama yang sama persis.
+var COACH_TZ_LIST = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura', 'Asia/Singapore', 'Asia/Kuala_Lumpur', 'Asia/Manila',
+  'Asia/Bangkok', 'Asia/Ho_Chi_Minh', 'Asia/Hong_Kong', 'Asia/Tokyo', 'Asia/Seoul', 'Asia/Kolkata', 'Asia/Dubai', 'Asia/Riyadh',
+  'Australia/Perth', 'Australia/Adelaide', 'Australia/Brisbane', 'Australia/Sydney', 'Australia/Melbourne', 'Pacific/Auckland',
+  'Europe/London', 'Europe/Dublin', 'Europe/Lisbon', 'Europe/Amsterdam', 'Europe/Berlin', 'Europe/Paris', 'Europe/Madrid',
+  'Europe/Rome', 'Europe/Stockholm', 'Europe/Athens', 'Europe/Istanbul', 'Africa/Johannesburg', 'Africa/Lagos', 'Africa/Cairo',
+  'America/New_York', 'America/Toronto', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles',
+  'America/Vancouver', 'America/Anchorage', 'Pacific/Honolulu', 'America/Mexico_City', 'America/Bogota', 'America/Lima',
+  'America/Sao_Paulo', 'America/Argentina/Buenos_Aires', 'America/Santiago', 'UTC'];
+
+/** Zona coach: zona skrip (mesin: COACH_TZ). */
+function _tz_() {
+  try { return String(Session.getScriptTimeZone() || '') || 'Asia/Jakarta'; } catch (e) { return 'Asia/Jakarta'; }
+}
+/** ms selisih zona coach terhadap UTC pada saat t (musim panas ikut). WIB = 25200000. */
+function _tzOffMs_(t) {
+  if (_tz_() === 'Asia/Jakarta') return 25200000;
+  const d = new Date(typeof t === 'number' ? t : Date.now());
+  return isNaN(d.getTime()) ? 25200000 : -d.getTimezoneOffset() * 60000;
+}
+/** Saat (ms UTC) dari tanggal 'yyyy-MM-dd' + jam 'HH:mm[:ss]' di zona coach. NaN bila tak terbaca. */
+function _tzAt_(date, time) {
+  const tm = String(time || '00:00');
+  if (_tz_() === 'Asia/Jakarta') return Date.parse(date + 'T' + (tm.length === 5 ? tm + ':00' : tm) + '+07:00');
+  const p = String(date).split('-'), q = tm.split(':');
+  if (p.length !== 3) return NaN;
+  return new Date(+p[0], +p[1] - 1, +p[2], +q[0] || 0, +q[1] || 0, +q[2] || 0).getTime();
+}
+/** 'yyyy-MM-dd' di zona coach untuk saat t (ms) — cepat untuk loop besar. */
+function _tzDay_(t) {
+  return isNaN(t) ? '' : new Date(t + _tzOffMs_(t)).toISOString().slice(0, 10);
+}
+/** Teks ISO dengan selisih zona coach, mis. '2026-12-17T09:00:00+07:00'. */
+function _tzIso_(date, time) {
+  const t = _tzAt_(date, time);
+  if (isNaN(t)) return '';
+  const off = _tzOffMs_(t) / 60000, a = Math.abs(off), two = function(n) { return ('0' + n).slice(-2); };
+  const tm = String(time || '00:00');
+  return date + 'T' + (tm.length === 5 ? tm + ':00' : tm) + (off < 0 ? '-' : '+') + two(Math.floor(a / 60)) + ':' + two(a % 60);
+}
+
+/** Admin: zona waktu coach. Kosong / Asia/Jakarta = bawaan (dihapus). */
+function setCoachTimeZone(token, zone) {
+  requireAdmin_(token);
+  const z = String(zone || '').trim();
+  if (z && COACH_TZ_LIST.indexOf(z) < 0) throw new Error('Zona waktu tidak dikenal.');
+  const P = PropertiesService.getScriptProperties();
+  if (!z || z === 'Asia/Jakarta') P.deleteProperty('COACH_TZ'); else P.setProperty('COACH_TZ', z);
+  _bustShared_();
+  _bustSlots_();
+  _bumpMember_('*');
+  return { status: 'success', tz: z || 'Asia/Jakarta' };
+}
+/** Awal jam (ms) di zona coach; sama dengan pembulatan UTC kecuali zona setengah jam (India, Adelaide …). */
+function _hourFloor_(t) {
+  const r = _tzOffMs_(t) % 3600000;
+  return Math.floor((t + r) / 3600000) * 3600000 - r;
 }

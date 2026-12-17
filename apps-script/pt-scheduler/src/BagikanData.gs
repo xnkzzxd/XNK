@@ -91,7 +91,7 @@ function _shareDoneDates_(schedules, memberId) {
   (schedules || []).forEach(function(sc) {
     if (String(sc.memberId).trim() !== id || String(sc.status || '').toLowerCase() !== 'completed') return;
     const d = new Date(sc.start);
-    if (!isNaN(d.getTime())) out.push(Utilities.formatDate(d, 'Asia/Jakarta', 'yyyy-MM-dd'));
+    if (!isNaN(d.getTime())) out.push(Utilities.formatDate(d, _tz_(), 'yyyy-MM-dd'));
   });
   return out.sort();
 }

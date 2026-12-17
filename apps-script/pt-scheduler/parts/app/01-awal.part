@@ -62,8 +62,9 @@
   const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   const hm = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
   // Portal klien: semua jam dibaca & ditulis dalam WIB (UTC+7), apa pun zona waktu HP.
-  const wibAt = (date, time) => new Date(date + 'T' + time + ':00+07:00');
-  const wibParts = d => { const w = new Date(d.getTime() + 7 * 3600000); return { date: w.getUTCFullYear() + '-' + pad(w.getUTCMonth() + 1) + '-' + pad(w.getUTCDate()), hour: w.getUTCHours(), min: w.getUTCMinutes() }; };
+  // Fase AM: "WIB" = zona coach (tzAt / tzOffMs di Scripts.html); bawaan tetap +07:00.
+  const wibAt = (date, time) => tzAt(date, time);
+  const wibParts = d => { const w = new Date(d.getTime() + tzOffMs(d.getTime())); return { date: w.getUTCFullYear() + '-' + pad(w.getUTCMonth() + 1) + '-' + pad(w.getUTCDate()), hour: w.getUTCHours(), min: w.getUTCMinutes() }; };
   const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   const fmtTime = d => pad(d.getHours()) + '.' + pad(d.getMinutes());
   const fmtDate = (d, o) => d.toLocaleDateString('id-ID', o || { weekday: 'long', day: 'numeric', month: 'long' });

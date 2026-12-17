@@ -250,7 +250,7 @@
   // Hanya pemilik akun coach hub; disembunyikan saat baca saja (pita itu punya tombol Bayar sendiri) dan saat bukti bayar
   // sedang menunggu konfirmasi. Tutup = sembunyi sampai besok (pita berakhir: sampai ada keadaan baru). Tanpa panggilan.
   const PB_TRIAL_DAYS = 3, PB_DUE_DAYS = 7;
-  function pbToday() { return new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); }
+  function pbToday() { return tzDay(); }
   function pbDays(d) { return Math.round((Date.parse(String(d).slice(0, 10) + 'T00:00:00Z') - Date.parse(pbToday() + 'T00:00:00Z')) / 864e5); }
   function pbWhen(n) { return n === 0 ? 'hari ini' : n === 1 ? 'besok' : n + ' hari lagi'; }
   function pbState() {

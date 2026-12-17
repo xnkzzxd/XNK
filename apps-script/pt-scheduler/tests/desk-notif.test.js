@@ -9,7 +9,9 @@ function fn(name) {
   const a = src.indexOf('  function ' + name + '(');
   assert.ok(a >= 0, name);
   const b = src.indexOf('\n  }\n', a);
-  return new Function(src.slice(a, b + 4) + '\nreturn ' + name + ';')();
+  // tzHour (Scripts.html, Fase AM): jam di zona coach; bawaan Jakarta = UTC+7.
+  const tzHour = t => new Date(t + 7 * 3600e3).getUTCHours();
+  return new Function('tzHour', src.slice(a, b + 4) + '\nreturn ' + name + ';')(tzHour);
 }
 const dnPick = fn('dnPick'), dnQuietNow = fn('dnQuietNow');
 const prefs = { on: true, off: ['aktivitas'], quiet: '21-6' };

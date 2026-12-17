@@ -13,7 +13,7 @@ let _quotaHold_ = 0;      // > 0 = sedang di dalam tick; tulis di akhir
 
 /** 'yyyyMMdd' WIB untuk waktu ini (atau `now`). */
 function _quotaDay_(now) {
-  return Utilities.formatDate(now || new Date(), REMINDER_TZ, 'yyyyMMdd');
+  return Utilities.formatDate(now || new Date(), _tz_(), 'yyyyMMdd');
 }
 
 function _quotaRead_(day) {

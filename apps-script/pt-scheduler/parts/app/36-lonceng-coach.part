@@ -21,7 +21,7 @@
     nb.info = { unread: d.items.filter(function (x) { return x.fresh; }).length, todo: nbTodo() };
     if (window.checkUnreadBookings) window.checkUnreadBookings();
   }
-  function nbToday() { return new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); }
+  function nbToday() { return tzDay(); }
   function nbTodo() {
     const d = nb.data, t = nbToday();
     return d ? d.pengingat.filter(function (p) { return p.date === t; }).reduce(function (s, p) { return s + p.items.filter(function (x) { return !x.sent; }).length; }, 0) : 0;
