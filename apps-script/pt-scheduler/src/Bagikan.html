@@ -1712,7 +1712,7 @@
     return new Promise(function (res, rej) { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(blob); });
   }
   // An older Android app (WebView without XNKFiles) can neither share nor download: say so instead of failing silently.
-  const UPDATE_APP = 'Perbarui aplikasi XNK dulu supaya bisa bagikan dan simpan kartu.';
+  const UPDATE_APP = 'Perbarui aplikasinya dulu supaya bisa bagikan dan simpan kartu.';
   const oldShell = () => /XNKAndroid/.test(navigator.userAgent) && !window.XNKFiles;
   async function nativeShare(files) {
     const nf = nativeFiles(); if (!nf) return false;
