@@ -2942,6 +2942,7 @@
       if (b && Array.isArray(b.holds) && !window.wqStale(snap)) window.holds = b.holds;   // Fase AD1
       if (b && 'dataRequests' in b && !window.wqStale(snap)) window.dataReqs = b.dataRequests;   // T-3187 (tidak disimpan di salinan admin)
       if (b && 'bell' in b && window.nbSetInfo) window.nbSetInfo(b.bell);   // Fase AL Wave 3: angka lonceng
+      if (b && 'pageUrl' in b) window.pageUrl = b.pageUrl || '';   // 2026-12-18: halaman publik coach (Coach → Profil → Bagikan halaman saya)
       if (b) window.lockOn = b.lockOn === true;   // Fase AH: saklar utama (tanpa field = Library lama = mati)
       if (b && 'loc' in b) setCurFrom(b.loc);   // Fase AM: mata uang akun
       if (b && 'loc' in b && window.tzAuto) window.tzAuto(b.loc);   // Fase AM: zona otomatis dari perangkat (sekali)
@@ -5830,6 +5831,8 @@
     if (window.coaches.length) {
       html += '<button type="button" class="card-flat list-item interactive" style="width:100%;margin-bottom:16px;text-align:left" onclick="window.openHoursPage()">' + icon('calendar-clock') + '<span class="grow"><span class="li-title" style="display:block">Jam kerja &amp; cuti</span><span class="li-sub">Atur jam tersedia dan hari libur</span></span>' + icon('chevron-right') + '</button>';
     }
+    // 2026-12-18 (Zan): halaman publik coach (profil, tempat, paket, jam kosong) untuk dibagikan ke calon klien.
+    if (window.pageUrl) html += '<button type="button" class="card-flat list-item interactive" id="coach-page" style="width:100%;margin-bottom:16px;text-align:left" onclick="window.pageShareOpen()">' + icon('share-2') + '<span class="grow"><span class="li-title" style="display:block">Bagikan halaman saya</span><span class="li-sub truncate" style="display:block">' + h(String(window.pageUrl).replace(/^https:\/\//, '').replace(/\/$/, '')) + '</span></span>' + icon('chevron-right') + '</button>';
     if (window.posterOn !== false) html += '<button type="button" class="card-flat list-item interactive" id="coach-poster" style="width:100%;margin-bottom:16px;text-align:left" onclick="window.posterOpen()">' + icon('image') + '<span class="grow"><span class="li-title" style="display:block">Buat poster</span><span class="li-sub">Promo paket, slot kosong, profil, testimoni, hasil coaching</span></span>' + icon('chevron-right') + '</button>';   // Fase AG
     if (!list.length) {
       html += emptyState('dumbbell', 'Belum ada coach', 'Tambahkan coach untuk mulai membagi sesi.');
@@ -5850,6 +5853,32 @@
     loadHub();
     if (ctab === 'ulasan' && window.rvReport) window.rvReport();
   }
+  // Bagikan halaman saya: lembar kecil dengan Bagikan (bila HP punya lembar bagikan), WhatsApp, Salin link, Buka halaman.
+  // Pesan WhatsApp dikirim coach sendiri lewat wa.me (tanpa API).
+  window.pageShareOpen = function () {
+    const url = String(window.pageUrl || ''); if (!url) return;
+    const text = 'Lihat profil, paket, dan jam kosong saya, lalu booking di sini:';
+    const row = (ic, title, sub, attr) => '<' + (attr.indexOf('href=') === 0 ? 'a ' : 'button type="button" ') + attr + ' class="card-flat list-item interactive" style="width:100%;text-align:left;text-decoration:none;color:inherit">' + icon(ic) +
+      '<span class="grow"><span class="li-title" style="display:block">' + title + '</span>' + (sub ? '<span class="li-sub truncate" style="display:block">' + sub + '</span>' : '') + '</span></' + (attr.indexOf('href=') === 0 ? 'a' : 'button') + '>';
+    let body = '<div class="stack" style="gap:8px">';
+    if (navigator.share) body += row('share-2', 'Bagikan…', 'Instagram, WhatsApp, dan aplikasi lain', 'onclick="window.pageShareGo()"');
+    else body += row('message-circle', 'Kirim lewat WhatsApp', 'Pilih kontak atau grup', 'href="https://wa.me/?text=' + h(encodeURIComponent(text + ' ' + url)) + '" target="_blank" rel="noopener"');
+    body += row('copy', 'Salin link', h(url.replace(/^https:\/\//, '').replace(/\/$/, '')), 'onclick="window.pageCopy()"');
+    body += row('external-link', 'Buka halaman', 'Lihat seperti calon klien', 'href="' + h(url) + '" target="_blank" rel="noopener"');
+    body += '</div><p class="hint" style="margin-top:12px">Calon klien melihat profil, tempat, paket, dan jam kosong, lalu daftar dan booking sendiri.</p>';
+    $('cpm-title').textContent = 'Halaman saya';
+    setHTML('cpm-body', body);
+    openSheet('sheet-cp-more');
+  };
+  window.pageShareGo = function () {
+    const url = String(window.pageUrl || '');
+    navigator.share({ title: document.title, text: 'Lihat profil, paket, dan jam kosong saya, lalu booking di sini:', url: url }).catch(function () {});
+  };
+  window.pageCopy = function () {
+    const url = String(window.pageUrl || '');
+    const done = function () { window.closeModal(); window.showToast('Link disalin.'); };
+    try { navigator.clipboard.writeText(url).then(done, function () { window.showToast(url); }); } catch (e) { window.showToast(url); }
+  };
   window.coachTab = function (k) {
     window.ui = window.ui || {}; window.ui.coachTab = k;
     ['klien', 'coach', 'ulasan'].forEach(function (t) { const x = $('ct-' + t); if (x) x.classList.toggle('hide', k !== t); });

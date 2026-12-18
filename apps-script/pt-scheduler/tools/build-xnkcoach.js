@@ -40,25 +40,47 @@ function movedDest(cfg) {
   return dest;
 }
 
-// T-3173: coaches who signed up (engine GET _coaches, saved by xnkcoach.yml) get a card in the landing's Masuk list,
-// opening their portal on app.xnkcoach.id and their panel on coach.xnkcoach.id (they have no page at xnkcoach.id/<slug>/ yet, T-3174). Blocked ones are
-// never in that list. A bad row is skipped, never a failed build.
+// T-3173: coaches who signed up (engine GET _coaches, saved by xnkcoach.yml). Since 2026-12-18 (Zan) they are page
+// coaches like the moved hub coaches: a public page at xnkcoach.id/<slug>/ (the hub's info page, data from the engine
+// under their slug), a card in the Masuk search, city pages, sitemap and llms.txt; their portal is app.xnkcoach.id/<slug>/klien/
+// and their panel coach.xnkcoach.id/<slug>/. Blocked and hidden coaches are never in that list. A bad row is skipped, never a failed build.
 const APP_ORIGIN = 'https://app.xnkcoach.id';
 const COACH_ORIGIN = 'https://coach.xnkcoach.id';
-function signupCards(file) {
+const ENGINE = 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/';   // xnk-prod (same default as build-signup.js)
+
+// "depok" → "Depok", "Kota Yogyakarta" → "Yogyakarta", so one city gets one city page.
+function cityName(s) {
+  let c = String(s || '').replace(/\s+/g, ' ').trim().replace(/^(kota|kabupaten|kab\.?)\s+/i, '').slice(0, 40);
+  if (c && c === c.toLowerCase()) c = c.replace(/(^|[\s-])\S/g, m => m.toUpperCase());
+  return c;
+}
+
+function signupCoaches(file, engine) {
   if (!file) return [];
   let j = null;
   try { j = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return []; }
+  const base = String(engine || ENGINE).replace(/\/?$/, '/');
+  const RESERVED = require(path.join(ROOT, 'apps-script', 'platform', 'adapters', 'signup.js')).RESERVED;
+  const execRe = require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'build-hub.js')).MOVED_EXEC_RE;
   const out = [];
   for (const c of (j && j.coaches) || []) {
     const slug = String(c && c.slug || '');
-    if (!/^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/.test(slug) || /--/.test(slug) || OWN_DIRS.includes(slug)) continue;
-    const brand = String(c.brand || '').trim().slice(0, 60) || slug;
-    const pl = c.place || {}, city = String(pl.city || '').trim().slice(0, 40);
-    out.push({ slug, brand, place: city ? { name: String(pl.name || '').trim().slice(0, 60), city } : null,
-      infoUrl: APP_ORIGIN + '/' + slug + '/klien/', url: APP_ORIGIN + '/' + slug + '/', aliases: [] });
+    if (!/^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/.test(slug) || /--/.test(slug) || OWN_DIRS.includes(slug) || RESERVED.includes(slug)) continue;
+    const brand = String(c.brand || '').replace(/\s+/g, ' ').trim().slice(0, 60) || slug;
+    const pl = c.place || {}, city = cityName(pl.city);
+    const exec = base + slug;
+    if (!execRe.test(exec)) continue;
+    out.push({ slug, brand, storageSlug: slug, aliases: [], signup: true,
+      place: city ? { name: String(pl.name || '').replace(/\s+/g, ' ').trim().slice(0, 60), city } : null,
+      moved: { app: APP_ORIGIN + '/' + slug + '/', exec } });
   }
   return out;
+}
+
+// The hub's coaches plus the sign-up coaches (a hub coach with the same slug wins).
+function withSignups(hub, signed) {
+  const have = new Set(hub.coaches.map(c => c.slug));
+  return Object.assign({}, hub, { coaches: hub.coaches.concat(signed.filter(c => !have.has(c.slug))) });
 }
 
 // The owner's apps left xnkcoach.id/xnk/ when moved.json points elsewhere (opts.moved: a config, or null = stay here).
@@ -104,17 +126,17 @@ function buildXnkcoach(opts) {
   if (opts.hub) {
     const hubBuild = require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'build-hub.js'));
     const cfg = JSON.parse(fs.readFileSync(path.join(opts.hub, 'hub.json'), 'utf8'));
-    const hub = hubBuild.readHub(cfg, { baseDir: opts.hub });
+    const signed = signupCoaches(opts.signups, opts.engine);
+    const hub = withSignups(hubBuild.readHub(cfg, { baseDir: opts.hub }), signed);
     const dest = movedDest(cfg);
-    const signed = signupCards(opts.signups);
     // Masuk with a typed name, a stored login or "Lanjutkan" opens a signed-up coach's app too (panel on coach.xnkcoach.id).
-    for (const c of signed) if (!dest[c.slug]) dest[c.slug] = { panel: coachPanel(c.url), klien: c.infoUrl };
+    for (const c of signed) if (!dest[c.slug]) dest[c.slug] = { panel: coachPanel(c.moved.app), klien: c.moved.app + 'klien/' };
     // Wave 8: the coach pages and the coach search live here. Each active coach's public page is xnkcoach.id/<slug>/
     // (the hub's info page, same look; data from that coach's own backend), and the landing's coach cards, city pages,
     // sitemap and llms.txt point at it. Booking buttons open the coach's portal: the new app for moved coaches, the hub
     // for the rest.
     const klienOf = c => (dest[c.slug] && dest[c.slug].klien) || c.klienUrl || c.url || HUB_ORIGIN + '/' + c.slug + '/klien/';
-    const files = Object.assign(hubBuild.landingFiles(hub, { base: HUB_ORIGIN, origin: ORIGIN, dest, demo: DEMO, pages: true, extra: signed, signup: '/daftar/' }),
+    const files = Object.assign(hubBuild.landingFiles(hub, { base: HUB_ORIGIN, origin: ORIGIN, dest, demo: DEMO, pages: true, signup: '/daftar/' }),
       hubBuild.coachPageFiles(hub, { origin: ORIGIN, klienOf }));
     for (const n of Object.keys(files)) {
       const top = n.split('/')[0];
@@ -156,7 +178,7 @@ function buildXnkcoach(opts) {
   // and city images start as the front image; xnk-library/tools/build-og.js draws them from og-jobs.json (workflow).
   if (opts.hub) {
     const hubBuild = require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'build-hub.js'));
-    const hub = hubBuild.readHub(hubCfg, { baseDir: opts.hub });
+    const hub = withSignups(hubBuild.readHub(hubCfg, { baseDir: opts.hub }), signupCoaches(opts.signups, opts.engine));
     require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'seo-xnkcoach.js')).seoXnkcoach(out, {
       origin: ORIGIN, hub, harga: require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'hub-harga.js')) });
   }
@@ -173,7 +195,7 @@ function buildXnkcoach(opts) {
   return out;
 }
 
-module.exports = { buildXnkcoach, movedDest, BASE, CLIENT, ORIGIN };
+module.exports = { buildXnkcoach, movedDest, signupCoaches, cityName, BASE, CLIENT, ORIGIN };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

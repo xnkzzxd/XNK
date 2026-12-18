@@ -2600,7 +2600,8 @@ function getAdminBootstrap(token) {
     loc: _locInfo_(),             // Fase AM: mata uang akun (null = IDR)
     holds: _holdsForAdmin_(),     // Fase AD1: cuti/sakit/nonaktif yang aktif, direncanakan, atau diminta (tanpa catatan)
     dataRequests: _dataReqForAdmin_(),  // T-3187: hapus akun / perbaikan data yang menunggu (null = fitur mati)
-    bell: _notifBellInfo_()       // Fase AL Wave 3: {unread, todo} untuk lonceng (angka saja)
+    bell: _notifBellInfo_(),      // Fase AL Wave 3: {unread, todo} untuk lonceng (angka saja)
+    pageUrl: _publicPageUrl_()    // 2026-12-18: halaman publik coach (tombol Bagikan halaman saya)
   };
 }
 

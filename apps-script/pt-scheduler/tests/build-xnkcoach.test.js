@@ -118,28 +118,43 @@ test('Wave 8: each coach page lives at xnkcoach.id/<slug>/ with the hub page loo
   assert.equal(html.includes('Coach Keluar'), false);
 });
 
-test('T-3173: coaches who signed up get a card in Masuk that opens their portal on app.xnkcoach.id; bad rows are skipped', () => {
+test('T-3173 / 2026-12-18: coaches who signed up get a public page at xnkcoach.id/<slug>/, a Masuk card, city page, sitemap and llms.txt; bad rows are skipped', () => {
   const hub = fs.mkdtempSync(path.join(os.tmpdir(), 'xnkhub-'));
   fs.writeFileSync(path.join(hub, 'hub.json'), JSON.stringify({ coaches: [
     { slug: 'contoh', brand: 'Coach Contoh', exec: 'https://script.google.com/macros/s/AKfycbContoh123456789/exec', place: { name: 'Gym Contoh', city: 'Bandung' } }] }));
   const su = path.join(hub, 'signups.json');
   fs.writeFileSync(su, JSON.stringify({ coaches: [
-    { slug: 'budi-fit', build: 'lib', brand: 'Budi <Fit>', place: { name: '', city: 'Bandung' } },
-    { slug: 'contoh', build: 'lib', brand: 'Tabrakan' }, { slug: 'xnk', brand: 'Folder situs' }, { slug: 'Bad Slug', brand: 'x' }] }));
+    { slug: 'budi-fit', build: 'lib', brand: 'Budi <Fit>', place: { name: '', city: 'kota bandung' } },
+    { slug: 'sari', build: 'lib', brand: 'Sari', place: { name: 'Gym Sari', city: 'depok' } },
+    { slug: 'contoh', build: 'lib', brand: 'Tabrakan' }, { slug: 'xnk', brand: 'Folder situs' }, { slug: 'daftar', brand: 'Kata cadangan' }, { slug: 'Bad Slug', brand: 'x' }] }));
   const out = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), hub, signups: su });
-  const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
-  assert.match(html, /<a class="card coach" href="https:\/\/app\.xnkcoach\.id\/budi-fit\/klien\/" data-city="bandung"/);
-  assert.match(html, /<b>Budi &lt;Fit&gt;<\/b><span class="pl">[\s\S]*?<span>Bandung<\/span><\/span><span>app\.xnkcoach\.id\/budi-fit<\/span>/);
-  assert.equal(html.includes('Tabrakan'), false);
-  assert.equal(html.includes('Folder situs'), false);
-  assert.equal(html.includes('Bad Slug'), false);
-  assert.match(html, /Semua kota \(2\)/);
+  const rd = f => fs.readFileSync(path.join(out, f), 'utf8');
+  const html = rd('index.html');
+  assert.match(html, /<a class="card coach" href="\/budi-fit\/" data-city="bandung"/);   // "kota bandung" = Bandung (one city page)
+  assert.match(html, /<b>Budi &lt;Fit&gt;<\/b><span class="pl">[\s\S]*?<span>Bandung<\/span><\/span><span>xnkcoach\.id\/budi-fit<\/span>/);
+  for (const bad of ['Tabrakan', 'Folder situs', 'Kata cadangan', 'Bad Slug']) assert.equal(html.includes(bad), false, bad);
+  assert.match(html, /Semua kota \(3\)/);
   assert.match(html, /"budi-fit":\{"panel":"https:\/\/coach\.xnkcoach\.id\/budi-fit\/","klien":"https:\/\/app\.xnkcoach\.id\/budi-fit\/klien\/"\}/);   // typed name opens the app
-  assert.equal(fs.existsSync(path.join(out, 'budi-fit')), false);   // no page at xnkcoach.id/<slug>/ yet (T-3174)
+  // The page: the hub's info page, data from the engine under the coach's slug, booking in the coach's portal.
+  const page = rd('budi-fit/index.html');
+  assert.match(page, /"exec":"https:\/\/fzxwcdlhxylzffmgfesu\.supabase\.co\/functions\/v1\/xnk-engine\/budi-fit"/);
+  assert.match(page, /"klien":"https:\/\/app\.xnkcoach\.id\/budi-fit\/klien\/"/);
+  assert.match(page, /<link rel="canonical" href="https:\/\/xnkcoach\.id\/budi-fit\/">/);
+  assert.match(page, /connect-src 'self' https:\/\/fzxwcdlhxylzffmgfesu\.supabase\.co/);
+  assert.match(page, /"@type":\["LocalBusiness"/);
+  assert.match(page, /<span>Bandung<\/span>/);   // no place name: the city alone, never ", Bandung"
+  assert.equal(/, Bandung|Bandung \(\)/.test(page), false);
+  assert.match(rd('sari/index.html'), /Gym Sari · Depok/);
+  assert.match(rd('sitemap.xml'), /<loc>https:\/\/xnkcoach\.id\/budi-fit\/<\/loc>/);
+  assert.match(rd('personal-trainer/bandung/index.html'), /href="\/budi-fit\/"><b>Budi &lt;Fit&gt;<\/b><span>Personal trainer · Bandung<\/span>/);
+  assert.match(rd('personal-trainer/depok/index.html'), /Personal trainer · Gym Sari, Depok/);
+  assert.match(rd('llms.txt'), /\[Budi <Fit>\]\(https:\/\/xnkcoach\.id\/budi-fit\/\): personal trainer — Bandung;/);
+  assert.equal(fs.existsSync(path.join(out, 'contoh', 'index.html')) && rd('contoh/index.html').includes('Tabrakan'), false);   // the hub coach wins
   // Without the file (or with an unreadable one) the build is as before.
   fs.writeFileSync(su, 'not json');
   const out2 = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), hub, signups: su });
-  assert.equal(fs.readFileSync(path.join(out2, 'index.html'), 'utf8').includes('app.xnkcoach.id/budi-fit'), false);
+  assert.equal(fs.readFileSync(path.join(out2, 'index.html'), 'utf8').includes('budi-fit'), false);
+  assert.equal(fs.existsSync(path.join(out2, 'budi-fit')), false);
 });
 
 test('the landing on xnkcoach.id sends coaches to self sign-up (Pro 14 days free) and tells what shipped; the WhatsApp form is gone', () => {

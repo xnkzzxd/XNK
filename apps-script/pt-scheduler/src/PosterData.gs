@@ -16,10 +16,36 @@ function _posterEnabled_() {
   return PropertiesService.getScriptProperties().getProperty('POSTER_ENABLED') !== 'false';
 }
 
-/** Alamat QR poster: halaman info coach di hub (SITE_URL/info/), kalau tidak ada alamat QR kartu bagikan. */
+/** Alamat QR poster: halaman publik coach (_publicPageUrl_), kalau tidak ada SITE_URL alamat QR kartu bagikan. */
 function _posterQrUrl_() {
   const site = String(PropertiesService.getScriptProperties().getProperty('SITE_URL') || '').trim();
-  return site ? site.replace(/\/+$/, '') + '/info/' : _shareQrUrl_();
+  return site ? _publicPageUrl_() : _shareQrUrl_();
+}
+
+/**
+ * Halaman publik coach (profil, tempat, paket, jam kosong) untuk tombol "Bagikan halaman saya" dan QR poster
+ * (2026-12-18, Zan). PUBLIC_URL (Script Property, https) menang; lalu dari SITE_URL: app.xnkcoach.id/<slug> →
+ * xnkcoach.id/<slug>/ (pemilik xnk: xnkbooking.my.id), xnk.web.id/<slug> → /<slug>/info/, domain sendiri → /klien/.
+ * Tanpa SITE_URL (produksi pemilik) = SHARE_QR_DEFAULT.
+ */
+function _publicPageUrl_() {
+  const props = PropertiesService.getScriptProperties();
+  const own = String(props.getProperty('PUBLIC_URL') || '').trim();
+  if (/^https:\/\/[^\s"'<>]+$/.test(own) && own.length <= 200) return own;
+  return _publicPageFrom_(props.getProperty('SITE_URL'));
+}
+
+/** Murni: alamat halaman publik dari SITE_URL. */
+function _publicPageFrom_(site) {
+  const home = String(SHARE_QR_DEFAULT || '').replace(/\/?$/, '/');   // pemilik (Library: alamat situs spreadsheet itu)
+  const s = String(site || '').trim().replace(/\/+$/, '');
+  let m = s.match(/^https:\/\/(?:app|coach)\.xnkcoach\.id\/([a-z0-9-]+)$/);
+  if (m) return m[1] === 'xnk' ? home : 'https://xnkcoach.id/' + m[1] + '/';
+  m = s.match(/^https:\/\/(?:www\.)?xnkcoach\.id\/([a-z0-9-]+)$/);
+  if (m) return m[1] === 'xnk' ? home : 'https://xnkcoach.id/' + m[1] + '/';
+  if (/^https:\/\/xnk\.web\.id\/[a-z0-9-]+$/.test(s)) return s + '/info/';
+  if (/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}$/i.test(s)) return s + '/klien/';
+  return home;
 }
 
 /** Murni: rentang tanggal WIB untuk periode hasil coaching. */
