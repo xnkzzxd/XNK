@@ -107,6 +107,12 @@ string into `t('key')` calls would touch thousands of lines and risk the Indones
   device's own clock (session cards, the Jadwal calendar) follow the phone's zone, as they did before for a Jakarta
   coach abroad; booking hours, "today", reminders and quiet hours follow the coach zone. Demo `?ny` (with a browser
   in New York time). Tests: `pt-scheduler/tests/timezone.test.js`, `platform/tests/timezone.test.js`.
+  **Automatic (Zan 2026-12-17: "automatic too but changeable"):** the account owner's panel reads the device zone
+  once (`window.tzAuto` / `tzGuess`, part 41) and calls `setCoachTimeZone(token, zone, {auto:true})` only while
+  `COACH_TZ_SET` is empty. Indonesian zones, `UTC` and `Etc/*` are skipped (Indonesian coaches and test machines
+  never change); a zone outside the list maps to a city on the same continent with the same January and July offset.
+  Any save sets `COACH_TZ_SET` (`auto` / `manual`), so it happens once and the select always wins; `loc.tzSet` tells
+  the browser, and the hint says "Diatur otomatis dari perangkat ini."
 - **Units** (W7): data stays metric. Each person's choice (`kg|lb`, `cm|in`; coach setting, client profile) only
   changes display and input through `fmtW` / `fmtLen` / `parseW`.
 - **Phones** (W5, W17): `sanitizePhone` keeps today's `0…` / `8…` → `62…` only when the coach's country is

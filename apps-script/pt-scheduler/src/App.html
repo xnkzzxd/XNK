@@ -2942,6 +2942,7 @@
       if (b && 'bell' in b && window.nbSetInfo) window.nbSetInfo(b.bell);   // Fase AL Wave 3: angka lonceng
       if (b) window.lockOn = b.lockOn === true;   // Fase AH: saklar utama (tanpa field = Library lama = mati)
       if (b && 'loc' in b) setCurFrom(b.loc);   // Fase AM: mata uang akun
+      if (b && 'loc' in b && window.tzAuto) window.tzAuto(b.loc);   // Fase AM: zona otomatis dari perangkat (sekali)
       if (b && window.liveSet) window.liveSet(b.live || null, 'admin');   // T-3184: sinyal langsung (hanya di mesin Supabase)
       ui.dataReady = true;
       window.hideGlobalLoader();
@@ -20639,7 +20640,8 @@
       '</select><p class="hint">Pilih sebelum mencatat tagihan. Setelah ada catatan keuangan, mata uang tidak bisa diganti. Harga paket tidak dikonversi.</p>' +
       '<label class="label" for="set-tz">Zona waktu</label><select class="select" id="set-tz" onchange="window.setTzSel(this)">' +
       TZ_LIST.map(function (z) { return '<option value="' + z + '"' + (z === coachTz() ? ' selected' : '') + '>' + h(tzName(z)) + '</option>'; }).join('') +
-      '</select><p class="hint">Jam kerja, booking dan pengingat mengikuti zona ini. Sesi yang sudah ada tetap pada saat yang sama.</p></div>';
+      '</select><p class="hint">' + (window.XNK_TZSET === 'auto' ? 'Diatur otomatis dari perangkat ini. ' : '') +
+      'Jam kerja, booking dan pengingat mengikuti zona ini. Sesi yang sudah ada tetap pada saat yang sama.</p></div>';
   };
   // Fase AM (Gelombang 4b): sama dengan COACH_TZ_LIST di src/Lokal.gs.
   const TZ_LIST = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura', 'Asia/Singapore', 'Asia/Kuala_Lumpur', 'Asia/Manila',
@@ -20670,6 +20672,7 @@
     el.disabled = true;
     adminCall('setCoachTimeZone', want).then(function (r) {
       el.disabled = false;
+      window.XNK_TZSET = 'manual';
       setCurFrom({ cur: curCode(), tz: r && r.tz ? r.tz : want });
       window.showToast('Zona waktu disimpan.');
       if (window.updateUI) window.updateUI();
@@ -20677,6 +20680,50 @@
       el.disabled = false; el.value = was;
       window.showToast(waitErr(err));
     });
+  };
+  // Zona otomatis (Zan 17 Des): sekali, dari zona perangkat pemilik akun, bila zona belum pernah diatur.
+  // Zona Indonesia, UTC dan Etc/* (server, mesin uji) dilewati, jadi coach Indonesia tidak berubah.
+  // Zona di luar daftar dicocokkan ke kota di benua yang sama dengan selisih Januari dan Juli yang sama.
+  function tzOffAt(z, ms) {
+    try {
+      const p = {};
+      new Intl.DateTimeFormat('en-US', { timeZone: z, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
+        .formatToParts(new Date(ms)).forEach(function (x) { p[x.type] = x.value; });
+      return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) - ms) / 60000);
+    } catch (e) { return null; }
+  }
+  window.tzGuess = function (dz) {
+    dz = String(dz || '');
+    if (!dz || dz === 'UTC' || /^Etc\//.test(dz) || dz.indexOf('/') < 0) return '';
+    if (/^Asia\/(Jakarta|Pontianak|Makassar|Jayapura)$/.test(dz)) return '';
+    if (TZ_LIST.indexOf(dz) >= 0) return dz;
+    const y = new Date().getUTCFullYear(), jan = Date.UTC(y, 0, 15), jul = Date.UTC(y, 6, 15);
+    const a = tzOffAt(dz, jan), b = tzOffAt(dz, jul), cont = dz.split('/')[0];
+    if (a == null) return '';
+    for (let i = 0; i < TZ_LIST.length; i++) {
+      const z = TZ_LIST[i];
+      if (z.split('/')[0] !== cont || /^Asia\/(Jakarta|Makassar|Jayapura)$/.test(z)) continue;
+      if (tzOffAt(z, jan) === a && tzOffAt(z, jul) === b) return z;
+    }
+    return '';
+  };
+  let tzAutoDone = false;
+  window.tzAuto = function (loc) {
+    window.XNK_TZSET = loc && loc.tzSet ? String(loc.tzSet) : '';
+    if (tzAutoDone || window.XNK_TZSET) return;
+    if (window.isCoachRole && window.isCoachRole()) return;
+    let dz = '';
+    try { dz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+    const z = window.tzGuess(dz);
+    if (!z || z === coachTz()) return;
+    tzAutoDone = true;
+    adminCall('setCoachTimeZone', z, { auto: true }).then(function (r) {
+      if (!r || r.skipped) return;
+      window.XNK_TZSET = 'auto';
+      setCurFrom({ cur: curCode(), tz: r.tz || z });
+      window.showToast('Zona waktu diatur otomatis: ' + tzName(r.tz || z) + '. Bisa diubah di Pengaturan.');
+      if (window.updateUI) window.updateUI();
+    }).catch(function () {});
   };
   window.setCurSel = function (el) {
     const want = el.value, was = curCode();

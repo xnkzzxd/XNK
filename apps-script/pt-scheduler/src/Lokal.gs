@@ -39,9 +39,11 @@ function _money_(n, idrText) {
 /** Untuk bootstrap: {cur} hanya bila bukan IDR (jawaban coach Indonesia tidak berubah). */
 function _locInfo_() {
   var cur = _coachCur_(), tz = _tz_();
-  if (cur === 'IDR' && tz === 'Asia/Jakarta') return null;
+  var set = String(PropertiesService.getScriptProperties().getProperty('COACH_TZ_SET') || '');
+  if (cur === 'IDR' && tz === 'Asia/Jakarta' && !set) return null;
   var o = { cur: cur };
   if (tz !== 'Asia/Jakarta') o.tz = tz;
+  if (set) o.tzSet = set;   // 'auto' | 'manual': zona sudah pernah diatur, peramban tidak menebak lagi
   return o;
 }
 
@@ -117,17 +119,26 @@ function _tzIso_(date, time) {
 }
 
 /** Admin: zona waktu coach. Kosong / Asia/Jakarta = bawaan (dihapus). */
-function setCoachTimeZone(token, zone) {
+function setCoachTimeZone(token, zone, opts) {
   requireAdmin_(token);
   const z = String(zone || '').trim();
   if (z && COACH_TZ_LIST.indexOf(z) < 0) throw new Error('Zona waktu tidak dikenal.');
   const P = PropertiesService.getScriptProperties();
+  // Otomatis (Zan 17 Des): sekali saja, dari zona perangkat coach, hanya bila belum pernah diatur dan
+  // bukan zona Indonesia, jadi coach Indonesia tidak berubah. Pilihan tangan selalu menang.
+  if (opts && opts.auto) {
+    if (P.getProperty('COACH_TZ_SET') || !z || TZ_INDONESIA.indexOf(z) >= 0 || z === 'UTC') {
+      return { status: 'success', tz: _tz_(), skipped: true };
+    }
+  }
   if (!z || z === 'Asia/Jakarta') P.deleteProperty('COACH_TZ'); else P.setProperty('COACH_TZ', z);
+  P.setProperty('COACH_TZ_SET', opts && opts.auto ? 'auto' : 'manual');
   _bustShared_();
   _bustSlots_();
   _bumpMember_('*');
-  return { status: 'success', tz: z || 'Asia/Jakarta' };
+  return { status: 'success', tz: z || 'Asia/Jakarta', tzSet: opts && opts.auto ? 'auto' : 'manual' };
 }
+var TZ_INDONESIA = ['Asia/Jakarta', 'Asia/Pontianak', 'Asia/Makassar', 'Asia/Jayapura'];
 /** Awal jam (ms) di zona coach; sama dengan pembulatan UTC kecuali zona setengah jam (India, Adelaide …). */
 function _hourFloor_(t) {
   const r = _tzOffMs_(t) % 3600000;
