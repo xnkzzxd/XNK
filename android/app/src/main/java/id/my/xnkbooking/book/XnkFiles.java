@@ -24,6 +24,7 @@ import java.util.ArrayList;
 // Share cards in the WebView shell (2026-12-18, Zan: "the share button on app doesnt work"). Android's WebView has no
 // navigator.share and cannot download blob: links, so the page (Bagikan.html) hands the finished image or video to
 // window.XNKFiles as base64. share() opens Android's share sheet, save() writes to Pictures/XNK (Movies/XNK for video).
+// Since 2026-12-18 save() also takes PDF / Excel / CSV (any <a download> of a blob in the page, see part 42).
 // Only answers while the top page is on xnkcoach.id, like XNKPush.
 final class XnkFiles {
     private final Activity act;
@@ -32,12 +33,15 @@ final class XnkFiles {
 
     private static String safeName(String name, String mime) {
         String n = name == null ? "" : name.replaceAll("[^A-Za-z0-9._-]", "-");
-        if (n.isEmpty() || n.length() > 80) n = "xnk-" + System.currentTimeMillis() + (mime != null && mime.startsWith("video") ? ".webm" : ".png");
+        if (n.isEmpty() || n.length() > 80) n = "xnk-" + System.currentTimeMillis() + (mime != null && mime.startsWith("video") ? ".webm" : mime != null && mime.equals("application/pdf") ? ".pdf" : ".png");
         return n;
     }
 
     private static String mimeOf(String mime) {
-        return mime != null && mime.matches("(image|video)/[a-z0-9.+-]+") ? mime : "image/png";
+        if (mime == null) return "image/png";
+        if (mime.matches("(image|video)/[a-z0-9.+-]+") || mime.equals("application/pdf") || mime.equals("text/csv")
+            || mime.equals("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) return mime;
+        return "image/png";
     }
 
     @JavascriptInterface
@@ -97,7 +101,7 @@ final class XnkFiles {
     public String save(String data, String name, String mime) {
         if (!WebActivity.pageOurs || data == null) return "";
         String type = mimeOf(mime);
-        boolean video = type.startsWith("video");
+        boolean video = type.startsWith("video"), image = type.startsWith("image");
         String file = safeName(name, type);
         try {
             byte[] bytes = Base64.decode(data, Base64.DEFAULT);
@@ -105,15 +109,16 @@ final class XnkFiles {
                 ContentValues v = new ContentValues();
                 v.put(MediaStore.MediaColumns.DISPLAY_NAME, file);
                 v.put(MediaStore.MediaColumns.MIME_TYPE, type);
-                v.put(MediaStore.MediaColumns.RELATIVE_PATH, (video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/XNK");
-                Uri base = video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                // Images → Pictures/XNK, video → Movies/XNK, documents (PDF report, invoice, Excel) → Download/XNK.
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, (video ? Environment.DIRECTORY_MOVIES : image ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_DOWNLOADS) + "/XNK");
+                Uri base = video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : image ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI : MediaStore.Downloads.EXTERNAL_CONTENT_URI;
                 Uri uri = act.getContentResolver().insert(base, v);
                 if (uri == null) return "";
                 try (OutputStream out = act.getContentResolver().openOutputStream(uri)) {
                     if (out == null) return "";
                     out.write(bytes);
                 }
-                act.runOnUiThread(() -> Toast.makeText(act, "Tersimpan di Galeri (XNK).", Toast.LENGTH_SHORT).show());
+                act.runOnUiThread(() -> Toast.makeText(act, image || video ? "Tersimpan di Galeri (XNK)." : "Tersimpan di Download (XNK).", Toast.LENGTH_SHORT).show());
                 return "1";
             }
             // Android 7–9 need a storage permission to write to Pictures: open the share sheet instead.

@@ -219,5 +219,3 @@ window.trDeep = function trDeep(v) {
   if (v && Object.getPrototypeOf(v) === Object.prototype) { const o = {}; for (const k in v) o[k] = trDeep(v[k]); return o; }
   return v;
 };
-})();
-</script>

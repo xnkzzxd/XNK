@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Share cards written by XnkFiles (cache/share only). -->
+<!-- Share cards written by XnkFiles (cache/share), app updates downloaded by XnkUpdate (cache/update). -->
 <paths>
     <cache-path name="share" path="share/" />
+    <cache-path name="update" path="update/" />
 </paths>
