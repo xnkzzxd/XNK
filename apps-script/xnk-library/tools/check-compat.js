@@ -28,6 +28,8 @@ const EXPECTED = {
   "getAppSettings returns today's defaults until the admin changes something": 'alamat QR per spreadsheet',
   'updateAppSettings saves every field, and getAppSettings reflects it back': 'alamat QR per spreadsheet',
   'QR address: https only, empty falls back to the default': 'alamat QR per spreadsheet',
+  // 2026-12-18: halaman publik pemilik (xnkbooking.my.id) hanya di produksi; di Library bawaannya alamat situs spreadsheet itu.
+  '2026-12-18: the coach public page address (Bagikan halaman saya, poster QR) follows SITE_URL; PUBLIC_URL wins': 'halaman publik pemilik hanya di produksi',
   // Fase AG: poster "XNK Coach" (menjual XNK ke coach lain) hanya untuk pemilik di xnk.my.id.
   'owner on xnk.my.id gets the XNK Coach poster; prices equal the hub landing': 'poster XNK Coach hanya di produksi',
   // Judul dan ikon halaman Apps Script = nama usaha spreadsheet itu; landing pemilik tidak ikut.

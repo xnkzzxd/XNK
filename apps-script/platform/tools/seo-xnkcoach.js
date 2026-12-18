@@ -72,7 +72,7 @@ function llms(O, hub, harga, coaches, cities) {
     `- [Syarat Layanan](${O}/syarat/)`);
   if (coaches.length) {
     L.push('', '## Coach di XNK Coach', '');
-    for (const c of coaches) L.push(`- [${c.brand}](${c.infoUrl || `${O}/${c.slug}/`}): personal trainer${c.place ? ` — ${c.place.name}, ${c.place.city}` : ''}; paket, harga, jam kosong, daftar online`);
+    for (const c of coaches) L.push(`- [${c.brand}](${c.infoUrl || `${O}/${c.slug}/`}): personal trainer${c.place ? ` — ${c.place.name ? c.place.name + ', ' : ''}${c.place.city}` : ''}; paket, harga, jam kosong, daftar online`);
   }
   if (cities.length) {
     L.push('', '## Personal trainer per kota', '');

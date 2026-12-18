@@ -525,15 +525,15 @@ function infoPage(c, o) {
   const O = (o && o.origin) || HUB_ORIGIN;
   const url = o ? `${O}/${c.slug}/` : `${HUB_ORIGIN}/${c.slug}/info/`;
   const pl = c.place || null;
-  const desc = pl ? `${c.brand}, personal trainer di ${pl.city} (${pl.name}). Latihan privat, program dan gizi pribadi. Lihat paket, harga, dan jam kosong, lalu daftar online.`
+  const desc = pl ? `${c.brand}, personal trainer di ${pl.city}${pl.name ? ` (${pl.name})` : ''}. Latihan privat, program dan gizi pribadi. Lihat paket, harga, dan jam kosong, lalu daftar online.`
     : `${c.brand}: personal trainer. Lihat paket, harga, dan jam kosong, lalu daftar online.`;
   const ptTitle = pl ? `${c.brand} · Personal Trainer ${pl.city}` : `${c.brand} · Personal trainer`;
   // T-2258: tempat latihan dari hub.json langsung di HTML (tampil sebelum data coach dimuat). Tanpa tempat = bagian
   // tersembunyi yang diisi skrip dari kolom Lokasi profil coach, bila ada.
-  const maps = pl ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(pl.name + ', ' + pl.city) : '#';
-  const where = `<p class="where" id="where"${pl ? '' : ' hidden'}><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span>${pl ? esc(pl.name + ' · ' + pl.city) : ''}</span></p>`;
+  const maps = pl ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(plText(pl, ', ')) : '#';
+  const where = `<p class="where" id="where"${pl ? '' : ' hidden'}><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span>${pl ? esc(plText(pl, ' · ')) : ''}</span></p>`;
   const placeSec = `<section id="tempat" aria-labelledby="h-tempat"${pl ? '' : ' hidden'}>\n      <p class="kicker">Tempat</p>\n      <h2 id="h-tempat">Tempat latihan</h2>\n` +
-    `      <div class="card place"><span class="pin" aria-hidden="true"><svg class="i"><use href="#i-pin"/></svg></span><div style="min-width:0"><b>${pl ? esc(pl.name) : ''}</b><span>${pl ? esc(pl.city) : ''}</span></div>` +
+    `      <div class="card place"><span class="pin" aria-hidden="true"><svg class="i"><use href="#i-pin"/></svg></span><div style="min-width:0"><b>${pl ? esc(pl.name || pl.city) : ''}</b><span>${pl && pl.name ? esc(pl.city) : ''}</span></div>` +
     `<a class="btn ghost" href="${esc(maps)}" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="#i-map"/></svg>Buka di Maps</a></div>\n    </section>`;
   const logo = c.logoFile ? `/${c.slug}/logo.${c.logoFile.ext}` : '';
   const ini = esc((c.brand.match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase());
@@ -901,6 +901,9 @@ function landingLd(landing, origin) {
   return landing.replace('</head>', () => ld.map(o => '<script type="application/ld+json">' + JSON.stringify(o).replace(/</g, '\\u003c') + '</script>\n').join('') + '</head>');
 }
 
+/** Tempat sebagai teks: "nama<sep>kota", atau kota saja bila nama tempat kosong (coach yang daftar sendiri). */
+function plText(pl, sep) { return pl.name ? pl.name + sep + pl.city : pl.city; }
+
 /** Kota → bagian alamat: huruf kecil, tanpa aksen, tanda hubung. */
 function citySlug(city) {
   return String(city).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'kota';
@@ -952,7 +955,7 @@ function cityPages(hub, base, origin, pages) {
     const url = `${O}/personal-trainer/${k}/`;
     const title = `Personal Trainer ${city} · ${coaches.length} coach`;
     const desc = `Cari personal trainer di ${city}: ${coaches.map(c => c.brand).join(', ')}. Lihat tempat latihan, paket, harga, dan jam kosong, lalu daftar online.`;
-    const items = coaches.map(c => `<li><a href="${esc(c.infoUrl || rel(c))}"><b>${esc(c.brand)}</b><span>Personal trainer · ${esc(c.place.name)}, ${esc(city)}</span></a></li>`).join('\n');
+    const items = coaches.map(c => `<li><a href="${esc(c.infoUrl || rel(c))}"><b>${esc(c.brand)}</b><span>Personal trainer · ${esc(plText(c.place, ', '))}</span></a></li>`).join('\n');
     const body = `<nav class="crumb" aria-label="Remah roti"><a href="/">Beranda</a> › <a href="/personal-trainer/">Personal trainer</a> › ${esc(city)}</nav>\n` +
       `<h1>Personal Trainer di ${esc(city)}</h1>\n<p class="lead">${coaches.length} personal trainer di ${esc(city)}. Pilih coach untuk melihat tempat latihan, paket, harga, dan jam kosong.</p>\n<ul class="list">\n${items}\n</ul>`;
     const ld = [{ '@context': 'https://schema.org', '@type': 'ItemList', name: 'Personal Trainer ' + city, url,
@@ -978,7 +981,7 @@ function infoLd(c, url, desc, logo, ptTitle) {
   const biz = { '@context': 'https://schema.org', '@type': ['LocalBusiness', 'HealthAndBeautyBusiness'], '@id': url + '#coach',
     name: c.brand, url, description: desc, inLanguage: 'id', image: logo ? HUB_ORIGIN + logo : HUB_ORIGIN + '/img/og.jpg',
     knowsAbout: ['Personal training', 'Latihan beban', 'Gizi', 'Penurunan berat badan'], isPartOf: { '@id': HUB_ORIGIN + '/#website' } };
-  if (pl) biz.address = { '@type': 'PostalAddress', addressLocality: pl.city, addressCountry: 'ID', name: pl.name };
+  if (pl) biz.address = Object.assign({ '@type': 'PostalAddress', addressLocality: pl.city, addressCountry: 'ID' }, pl.name ? { name: pl.name } : {});
   if (pl) biz.areaServed = { '@type': 'City', name: pl.city };
   if (c.contactUrl) biz.sameAs = [c.contactUrl].concat(c.instagramUrl ? [c.instagramUrl] : []);
   else if (c.instagramUrl) biz.sameAs = [c.instagramUrl];
@@ -1005,7 +1008,7 @@ function llmsTxt(hub, desc, origin, pages) {
   if (active.length) {
     L.push('', '## Coach di XNK', '');
     for (const c of active) {
-      const pl = c.place ? ` — ${c.place.name}, ${c.place.city}` : '';
+      const pl = c.place ? ` — ${plText(c.place, ', ')}` : '';
       L.push(`- [${c.brand}](${c.infoUrl || (pages ? `${O}/${c.slug}/` : `${HUB_ORIGIN}/${c.slug}/info/`)}): personal trainer${pl}; paket, harga, jam kosong, daftar online`);
     }
   }
@@ -1051,7 +1054,7 @@ function write(outDir, files) {
   }
 }
 
-module.exports = { citySlug, build, write, readHub, movedTo, IG_RE, WA_RE, slugError, readLogo, cleanPlace, PLACE_MAX, imageKind, imageSize, RESERVED, SLUG_RE, SECRET_RE, CSP_APP, ACCENTS, ACCENT_NAMES, LOGO_MAX, VAPID_RE, pushPage, aliasFiles, inactiveFiles, landingFiles, coachPageFiles, infoPage };
+module.exports = { citySlug, plText, MOVED_EXEC_RE, build, write, readHub, movedTo, IG_RE, WA_RE, slugError, readLogo, cleanPlace, PLACE_MAX, imageKind, imageSize, RESERVED, SLUG_RE, SECRET_RE, CSP_APP, ACCENTS, ACCENT_NAMES, LOGO_MAX, VAPID_RE, pushPage, aliasFiles, inactiveFiles, landingFiles, coachPageFiles, infoPage };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

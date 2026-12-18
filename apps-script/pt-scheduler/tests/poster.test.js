@@ -137,3 +137,22 @@ test('POSTER_ENABLED=false turns the poster off', () => {
   assert.throws(() => env.call('getPosterData', admin, {}), /dimatikan/);
   assert.equal(env.call('getAppSettings', admin).posterEnabled, false);
 });
+
+test('2026-12-18: the coach public page address (Bagikan halaman saya, poster QR) follows SITE_URL; PUBLIC_URL wins', () => {
+  const env = seededEnv();
+  const from = s => env.call('_publicPageFrom_', s);
+  assert.equal(from('https://app.xnkcoach.id/relita'), 'https://xnkcoach.id/relita/');
+  assert.equal(from('https://coach.xnkcoach.id/relita/'), 'https://xnkcoach.id/relita/');
+  assert.equal(from('https://app.xnkcoach.id/xnk'), 'https://xnkbooking.my.id/');   // the owner's page
+  assert.equal(from('https://xnk.web.id/vinna'), 'https://xnk.web.id/vinna/info/');
+  assert.equal(from('https://coachvin.my.id'), 'https://coachvin.my.id/klien/');
+  assert.equal(from(''), 'https://xnkbooking.my.id/');
+  env.props.SITE_URL = 'https://app.xnkcoach.id/relita';
+  assert.equal(env.call('_publicPageUrl_'), 'https://xnkcoach.id/relita/');
+  assert.equal(env.call('_posterQrUrl_'), 'https://xnkcoach.id/relita/');   // was app.xnkcoach.id/relita/info/ (no page there)
+  env.props.PUBLIC_URL = 'https://xnkcoach.id/vinna/';
+  assert.equal(env.call('_publicPageUrl_'), 'https://xnkcoach.id/vinna/');
+  env.props.PUBLIC_URL = 'javascript:alert(1)';
+  assert.equal(env.call('_publicPageUrl_'), 'https://xnkcoach.id/relita/');
+  assert.equal(env.call('getAdminBootstrap', env.adminToken()).pageUrl, 'https://xnkcoach.id/relita/');
+});
