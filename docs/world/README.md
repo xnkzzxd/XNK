@@ -135,6 +135,7 @@ string into `t('key')` calls would touch thousands of lines and risk the Indones
   (`mailto:`) buttons per client.
 
 ### Front door, money, legal
+- **Client email + SMS / email buttons (Wave 4d part 2, built):** MemberData column 54 `Email` (optional, `_emailClean_`, made once by `_memberEmailWrite_`), set in Add client / Ubah data and returned only in the coach's `getMembers` (never in the client's own profile, Telegram, push or public answers). The field shows only for accounts outside Indonesia (`window.worldOn()`: English on, non-IDR currency or country ≠ ID) or when the client already has an email. Client ⋯ → **Hubungi**: *Kirim SMS* (`sms:+<number>`, outside Indonesia) and *Kirim email* (`mailto:`, when there is an email), opened by the phone's own apps; no gateway.
 - xnkcoach.id/en: English landing, USD prices, sign-up (country, language, currency, time zone), coach search by
   country + city/name with an "Online" filter (dropdown).
 - XNK HQ: USD plans; manual PayPal / Wise payment confirmed by Zan like today's bank transfer.

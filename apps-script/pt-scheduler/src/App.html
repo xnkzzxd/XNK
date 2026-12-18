@@ -5611,6 +5611,7 @@
     if (!m) return;
     $('edit-member-name').value = m.name || '';
     $('edit-member-phone').value = m.phone || '';
+    if (window.emailField) window.emailField('edit-member-email', m.email);   // Fase AM
     $('edit-member-goal').value = m.goal || '';
     $('edit-member-total').value = m.totalSessions || 10;
     $('edit-member-used').value = m.usedSessions || 0;
@@ -5631,6 +5632,7 @@
       packageId: $('edit-member-package').value || '',
       coachId: $('edit-member-coach').value || ''
     };
+    if (!$('edit-member-email-f').classList.contains('hide')) data.email = String($('edit-member-email').value || '').trim().toLowerCase();   // Fase AM
     const pkg = window.priceListData.find(p => String(p.id) === String(data.packageId));
     data.packageName = pkg ? pkg.namaPaket : '';
     const coach = window.coaches.find(c => String(c.id) === String(data.coachId));
@@ -5732,6 +5734,7 @@
     $('member-submit').textContent = renew ? 'Perpanjang' : 'Simpan klien';
     $('member-phone').readOnly = !!renew;
     $('member-phone-hint').classList.toggle('hide', !!renew);
+    if (window.emailField) window.emailField('member-email', '', !!renew);   // Fase AM: email klien opsional
   }
   window.openAddMemberModal = function () {
     memberSheetMode(false);
@@ -5766,6 +5769,7 @@
       packageId: $('member-package').value || '',
       coachId: $('member-coach').value || ''
     };
+    if (!$('member-email-f').classList.contains('hide') && $('member-email').value.trim()) data.email = $('member-email').value.trim().toLowerCase();   // Fase AM
     const done = busy(e.target.querySelector('button[type=submit]'), 'Menyimpan…');
     adminCall('addMember', data).then(function (res) {
       done();
@@ -15579,9 +15583,12 @@
     const send = (wd && wd.days && wd.days.length ? row('wa-latihan', 'message-circle', 'Ringkasan latihan', 'Latihan terakhir yang dicatat') : '') +
       (c && !c.error && (c.tests || []).length ? row('wa-tes', 'message-circle', 'Hasil tes', 'Hasil tes kebugaran terakhir') : '') +
       (c && !c.error && !c.health ? row('wa-form', 'message-circle', 'Pengingat form kesehatan', 'Minta klien mengisi form') : '');
+    const mm = (window.members || []).find(x => String(x.id) === cpmMember) || {};
+    const reach = (window.worldOn && window.worldOn() && mm.phone ? row('sms', 'message-square', 'Kirim SMS', '') : '') +
+      (mm.email ? row('email', 'mail', 'Kirim email', mm.email) : '');   // Fase AM: hanya di luar Indonesia / bila ada email
     $('cpm-title').textContent = 'Menu klien';
     setHTML('cpm-body', group('Tambah', row('pr', 'list-plus', 'PR baru', '') + row('tes', 'timer', 'Tes kebugaran', '') + row('lewat', 'calendar-check', 'Latihan yang lewat', 'Catat latihan hari sebelumnya') + row('hevy', 'upload', 'Impor dari Hevy', 'File CSV dari aplikasi Hevy') + row('catatan', 'notebook-pen', 'Catatan privat', '')) +
-      group('Kirim lewat WhatsApp', send) +
+      group('Kirim lewat WhatsApp', send) + group('Hubungi', reach) +
       group('Klien', row('ubah', 'pencil', 'Ubah data', 'Nama, nomor, paket, sisa sesi') + row('laporan', 'file-text', 'Laporan PDF', 'Rangkuman progres untuk klien') + (window.posterOn !== false ? row('poster', 'image', 'Poster kisah klien', 'Butuh izin klien di portal') : '') +
         (window.lockMoreRow && (window.members || []).some(x => String(x.id) === cpmMember && Array.isArray(x.locks)) ? window.lockMoreRow() : '') + row('tahan', 'pause', 'Tahan klien', 'Cuti, sakit, atau berhenti') + row('hapus', 'trash-2', 'Hapus klien', '', true)));   // Fase AD: laporan, tahan
     openSheet('sheet-cp-more');
@@ -15590,6 +15597,7 @@
     const id = cpmMember;
     const go = {
       pr: () => window.addTaskFor(id), tes: () => window.openCareTests(id), lewat: () => window.workoutOpenAdmin(id, '', '', true), hevy: () => window.hviOpen(id), catatan: () => window.openCareNotes(id),
+      sms: () => window.contactClient(id, 'sms'), email: () => window.contactClient(id, 'email'),
       'wa-latihan': () => window.workoutSummaryWA(id), 'wa-tes': () => window.sendTestResult(id), 'wa-form': () => window.cpHealthRemind(id),
       ubah: () => window.openEditProfileModal(), hapus: () => window.openDeleteConfirmModal(),
       laporan: () => window.reportOpen('admin', id), poster: () => window.posterOpen('kisah', id), tahan: () => window.openHoldSheet(id), kunci: () => window.lockJump()   // Fase AD
@@ -20663,6 +20671,25 @@
   const LANG_CUR = LANG_CFG.lang === 'en' ? 'en' : 'id';
   function langOn() { return Array.isArray(LANG_CFG.langs) && LANG_CFG.langs.indexOf('en') !== -1; }
   window.langOn = langOn;
+  // Fase AM Wave 4d: akun di luar Indonesia (bahasa Inggris, mata uang lain, atau negara lain).
+  window.worldOn = function () { return langOn() || (window.XNK_CUR || 'IDR') !== 'IDR' || (window.XNK_CC || 'ID') !== 'ID'; };
+  // Kolom email klien: tampil untuk akun di luar Indonesia, atau bila klien sudah punya email.
+  window.emailField = function (id, val, hide) {
+    const f = $(id + '-f'); if (!f) return false;
+    const on = !hide && (window.worldOn() || !!val);
+    f.classList.toggle('hide', !on);
+    $(id).value = val || '';
+    return on;
+  };
+  // Tombol SMS / email ke klien: dibuka oleh aplikasi ponsel sendiri, tanpa gerbang pengirim.
+  window.contactClient = function (id, how) {
+    const m = (window.members || []).find(x => String(x.id) === String(id));
+    if (!m) return;
+    const d = String(m.phone || '').replace(/\D/g, '');
+    const href = how === 'email' ? (m.email ? 'mailto:' + encodeURIComponent(m.email).replace(/%40/g, '@') : '') : (d ? 'sms:+' + d : '');
+    if (!href) { window.showToast(how === 'email' ? 'Klien belum punya email.' : 'Nomor klien kosong.'); return; }
+    const a = document.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+  };
   window.setLang = function (l) {
     if (l !== 'en' && l !== 'id') return;
     try { localStorage.setItem('xnk_lang', l); } catch (e) {}

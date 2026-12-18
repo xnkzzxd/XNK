@@ -7,6 +7,25 @@
   const LANG_CUR = LANG_CFG.lang === 'en' ? 'en' : 'id';
   function langOn() { return Array.isArray(LANG_CFG.langs) && LANG_CFG.langs.indexOf('en') !== -1; }
   window.langOn = langOn;
+  // Fase AM Wave 4d: akun di luar Indonesia (bahasa Inggris, mata uang lain, atau negara lain).
+  window.worldOn = function () { return langOn() || (window.XNK_CUR || 'IDR') !== 'IDR' || (window.XNK_CC || 'ID') !== 'ID'; };
+  // Kolom email klien: tampil untuk akun di luar Indonesia, atau bila klien sudah punya email.
+  window.emailField = function (id, val, hide) {
+    const f = $(id + '-f'); if (!f) return false;
+    const on = !hide && (window.worldOn() || !!val);
+    f.classList.toggle('hide', !on);
+    $(id).value = val || '';
+    return on;
+  };
+  // Tombol SMS / email ke klien: dibuka oleh aplikasi ponsel sendiri, tanpa gerbang pengirim.
+  window.contactClient = function (id, how) {
+    const m = (window.members || []).find(x => String(x.id) === String(id));
+    if (!m) return;
+    const d = String(m.phone || '').replace(/\D/g, '');
+    const href = how === 'email' ? (m.email ? 'mailto:' + encodeURIComponent(m.email).replace(/%40/g, '@') : '') : (d ? 'sms:+' + d : '');
+    if (!href) { window.showToast(how === 'email' ? 'Klien belum punya email.' : 'Nomor klien kosong.'); return; }
+    const a = document.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+  };
   window.setLang = function (l) {
     if (l !== 'en' && l !== 'id') return;
     try { localStorage.setItem('xnk_lang', l); } catch (e) {}

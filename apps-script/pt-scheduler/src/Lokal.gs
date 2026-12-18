@@ -187,3 +187,28 @@ function setCoachCountry(token, cc, opts) {
   _bustShared_();
   return { status: 'success', cc: c || 'ID', dial: PHONE_DIAL[c || 'ID'], ccSet: opts && opts.auto ? 'auto' : 'manual' };
 }
+
+// ---- Email klien (Fase AM Wave 4d) -------------------------------------------
+// Kolom 54 "Email" di MemberData, opsional. Hanya untuk coach (getMembers); tidak pernah ke portal
+// orang lain, Telegram, push atau jawaban publik. Dipakai tombol "Kirim email" (mailto:) di panel.
+var MEMBER_EMAIL_COL = 54;
+
+/** '' = kosong; null = tidak valid. */
+function _emailClean_(v) {
+  var s = String(v == null ? '' : v).trim().toLowerCase();
+  if (!s) return '';
+  if (s.length > 120 || !/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/.test(s)) return null;
+  return s;
+}
+
+/** Tulis email klien di baris rowNum (dipanggil di dalam kunci). Kolom dibuat sekali. */
+function _memberEmailWrite_(sheet, rowNum, email) {
+  if (sheet.getLastColumn() < MEMBER_EMAIL_COL) {
+    if (!email) return;
+    var head = sheet.getRange(1, MEMBER_EMAIL_COL);
+    if (head.getValue() === '') { head.setValue('Email'); head.setFontWeight('bold'); }
+  }
+  sheet.getRange(rowNum, MEMBER_EMAIL_COL).setValue(email);
+}
+
+function _memberEmailOf_(row) { var v = _emailClean_(row && row[MEMBER_EMAIL_COL - 1]); return v || ''; }
