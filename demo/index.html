@@ -28447,7 +28447,9 @@ window.trDeep = function trDeep(v) {
   const isDesk = () => window.innerWidth >= 768;
   const chip = (grp, val, label, cur, extra) => '<button type="button" class="chip' + (String(cur) === String(val) ? ' active' : '') + '" role="radio" aria-checked="' + (String(cur) === String(val)) + '" onclick="window.shareSet(\'' + grp + '\',\'' + val + '\')"' + (extra || '') + '>' + label + '</button>';
   const toggle = (id, label, on, grp) => '<label class="row-between sh-toggle"><span>' + label + '</span><span class="toggle"><input type="checkbox"' + (on ? ' checked' : '') + ' onchange="window.shareSet(\'' + grp + '\',this.checked)" aria-label="' + esc(label) + '"><span></span></span></label>';
-  const ic = n => (window.icon ? window.icon(n) : '');
+  // App.html keeps icon() inside its own scope, so window.icon is unset there: draw a lucide <i> (painted by
+  // scheduleIconUpdate). The standalone app shim (app/share.html) sets window.icon to plain characters.
+  const ic = n => (window.icon ? window.icon(n) : '<i data-lucide="' + n + '"></i>');
 
   function ensureShell() {
     const sh = $('sheet-share');
@@ -28915,14 +28917,37 @@ window.trDeep = function trDeep(v) {
       if (t < total + .8) st.playRaf = requestAnimationFrame(tick); else { stopPlay(); renderControls(); }
     })();
   };
+  // Android WebView shell (android/ XnkFiles): no navigator.share and no blob downloads, so files go to the app.
+  const nativeFiles = () => { try { return window.XNKFiles && window.XNKFiles.ok() === '1' ? window.XNKFiles : null; } catch (e) { return null; } };
+  function b64(blob) {
+    return new Promise(function (res, rej) { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(blob); });
+  }
+  // An older Android app (WebView without XNKFiles) can neither share nor download: say so instead of failing silently.
+  const UPDATE_APP = 'Perbarui aplikasi XNK dulu supaya bisa bagikan dan simpan kartu.';
+  const oldShell = () => /XNKAndroid/.test(navigator.userAgent) && !window.XNKFiles;
+  async function nativeShare(files) {
+    const nf = nativeFiles(); if (!nf) return false;
+    try {
+      const list = await Promise.all(files.map(async f => ({ d: await b64(f.blob), n: f.name, m: f.blob.type || 'image/png' })));
+      return nf.share(JSON.stringify(list)) === '1';
+    } catch (e) { return false; }
+  }
+  async function nativeSave(blob, name) {
+    const nf = nativeFiles(); if (!nf) return false;
+    try { return nf.save(await b64(blob), name, blob.type || 'image/png') === '1'; } catch (e) { return false; }
+  }
   function download(blob, name) {
+    if (nativeFiles()) { nativeSave(blob, name).then(ok => { if (!ok) window.showToast('Gagal menyimpan. Coba lagi.'); }); return; }
     const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
   }
   window.shareSave = async function () {
+    if (st.tray.length && oldShell()) { window.showToast(UPDATE_APP); return; }
     if (st.tray.length) { st.tray.forEach(t => download(t.blob, t.name)); window.showToast(st.tray.length + ' gambar disimpan.'); return; }
     const out = await renderOut(); if (!out || !out.blob) return;
+    if (oldShell()) { window.showToast(UPDATE_APP); return; }
     download(out.blob, out.name);
+    if (nativeFiles()) return; // the app shows its own "Tersimpan" note
     window.showToast(/video/.test(out.blob.type) ? 'Video disimpan.' : 'Gambar disimpan. Di iPhone: tekan lama gambar → Simpan ke Foto.');
   };
   window.shareGo = async function () {
@@ -28943,9 +28968,19 @@ window.trDeep = function trDeep(v) {
     shareInFrame(files);
   }
   function shareInFrame(files) {
+    if (oldShell()) { window.showToast(UPDATE_APP); return; }
+    if (nativeFiles()) { nativeShare(files).then(ok => { if (!ok) window.showToast('Gagal membuka Bagikan. Pakai Simpan.'); }); return; }
     const fl = files.map(f => new File([f.blob], f.name, { type: f.blob.type }));
-    if (navigator.canShare && navigator.canShare({ files: fl })) navigator.share({ files: fl }).catch(function () {});
-    else files.forEach(f => download(f.blob, f.name));
+    if (navigator.canShare && navigator.canShare({ files: fl })) {
+      navigator.share({ files: fl }).catch(function (e) {
+        if (e && e.name === 'AbortError') return; // closed by the person
+        files.forEach(f => download(f.blob, f.name));
+        window.showToast('Bagikan tidak bisa dibuka. Gambar disimpan.');
+      });
+    } else {
+      files.forEach(f => download(f.blob, f.name));
+      window.showToast(files.length > 1 ? files.length + ' gambar disimpan. Bagikan dari Galeri.' : 'Bagikan tidak didukung di sini. Gambar disimpan.');
+    }
   }
   window.shareCopy = async function () { copyBlob(await ensureBlob()); };
   function copyBlob(blob) {
