@@ -1024,15 +1024,15 @@ function _foodLogEntry_(e) {
   const waktu = String(e.waktu || '');
   if (NUT_MEALS.indexOf(waktu) === -1) throw new Error('Pilih waktu makan.');
   if (e.id && !e.custom) {
-    const f = NUT_FOODS[String(e.id)];
+    const f = NUT_FOODS[String(e.id)] || (typeof NUT_FOODS_WORLD !== 'undefined' ? NUT_FOODS_WORLD[String(e.id)] : null);   // Fase AM: daftar dunia (USDA)
     if (!f) throw new Error('Makanan tidak dikenal.');
     let gram = Number(e.gram);
     if (!(gram > 0) && Number(e.porsi) > 0) gram = Number(e.porsi) * f.por[0][1];
     if (!(gram > 0 && gram <= FOODLOG_LIMITS.gramMax)) throw new Error('Porsi harus antara 1 dan ' + FOODLOG_LIMITS.gramMax + ' gram.');
     gram = Math.round(gram * 10) / 10;
     const x = gram / 100, por = gram / f.por[0][1];
-    return { waktu: waktu, foodId: String(e.id), nama: f.n, gram: gram, porsi: _nutR1_(por) + ' ' + f.por[0][0].replace(/^1 /, ''),
-      kal: Math.round(f.kal * x), p: _nutR1_(f.p * x), l: _nutR1_(f.l * x), k: _nutR1_(f.k * x), sumber: f.e ? 'perkiraan' : f.b ? 'resep' : 'tkpi' };
+    return { waktu: waktu, foodId: String(e.id), nama: f.n, gram: gram, porsi: f.u && !/^1 /.test(f.por[0][0]) ? _nutR1_(gram) + ' g' : _nutR1_(por) + ' ' + f.por[0][0].replace(/^1 /, ''),
+      kal: Math.round(f.kal * x), p: _nutR1_(f.p * x), l: _nutR1_(f.l * x), k: _nutR1_(f.k * x), sumber: f.u ? 'usda' : f.e ? 'perkiraan' : f.b ? 'resep' : 'tkpi' };
   }
   const c = e.custom || {};
   const nama = String(c.nama == null ? '' : c.nama).trim();
