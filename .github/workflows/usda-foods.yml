@@ -1,0 +1,32 @@
+# Phase AM Wave 5: download the USDA FoodData Central SR Legacy CSV (public domain) and commit the compact
+# extract to the branch that changed the extractor. Zan chose this route on 2026-12-18.
+name: USDA foods
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['apps-script/pt-scheduler/tools/usda-extract.js', '.github/workflows/usda-foods.yml']
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Download SR Legacy
+        run: |
+          mkdir -p /tmp/usda && cd /tmp/usda
+          curl -fsSL -o sr.zip https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip
+          unzip -q -j sr.zip '*.csv'
+          ls -la
+      - name: Extract
+        run: node apps-script/pt-scheduler/tools/usda-extract.js /tmp/usda apps-script/pt-scheduler/tools/vendor/usda/sr-legacy.json
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps-script/pt-scheduler/tools/vendor/usda/sr-legacy.json
+          git diff --cached --quiet && { echo "no change"; exit 0; }
+          git commit -qm "USDA SR Legacy extract (public domain)"
+          git push origin HEAD:${GITHUB_REF_NAME}
