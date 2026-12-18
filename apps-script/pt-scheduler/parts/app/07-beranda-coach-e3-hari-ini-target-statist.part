@@ -749,6 +749,11 @@
   const wlRt = { data: null, timer: null, wake: null, audio: null, pad: null, flushing: false, retry: null, resumeTimer: null, lastW: 0 };
 
   const wlNum = v => (v === '' || v == null ? '' : String(Math.round(Number(v) * 10) / 10).replace('.', ','));
+  // Fase AM (W7): berat kg dari data → angka dan satuan orang ini (kg atau lb).
+  const wlW = v => wlNum(wOut(v));
+  const wlWU = v => wlW(v) + ' ' + wU();
+  // Piringan per sisi dalam lb (bar 45 lb) bila orang ini memakai lb.
+  const WL_PLATES_LB = [45, 35, 25, 10, 5, 2.5];
   const wlClock = s => { s = Math.max(0, Math.round(s)); const hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60; return (hh ? hh + ':' + ('0' + mm).slice(-2) : mm) + ':' + ('0' + ss).slice(-2); };
   const wlBuzz = p => { try { if (navigator.vibrate && wlPrefs().buzz) navigator.vibrate(p); } catch (e) {} };
   function wlScopeOf(mode, memberId) { if (mode === 'admin') return 'adm:' + memberId; const t = _lsGet(MEMBER_TOKEN_KEY); return t ? 'm:' + tokenSig(t) : ''; }

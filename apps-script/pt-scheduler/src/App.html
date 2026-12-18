@@ -6710,6 +6710,11 @@
   const wlRt = { data: null, timer: null, wake: null, audio: null, pad: null, flushing: false, retry: null, resumeTimer: null, lastW: 0 };
 
   const wlNum = v => (v === '' || v == null ? '' : String(Math.round(Number(v) * 10) / 10).replace('.', ','));
+  // Fase AM (W7): berat kg dari data → angka dan satuan orang ini (kg atau lb).
+  const wlW = v => wlNum(wOut(v));
+  const wlWU = v => wlW(v) + ' ' + wU();
+  // Piringan per sisi dalam lb (bar 45 lb) bila orang ini memakai lb.
+  const WL_PLATES_LB = [45, 35, 25, 10, 5, 2.5];
   const wlClock = s => { s = Math.max(0, Math.round(s)); const hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60; return (hh ? hh + ':' + ('0' + mm).slice(-2) : mm) + ':' + ('0' + ss).slice(-2); };
   const wlBuzz = p => { try { if (navigator.vibrate && wlPrefs().buzz) navigator.vibrate(p); } catch (e) {} };
   function wlScopeOf(mode, memberId) { if (mode === 'admin') return 'adm:' + memberId; const t = _lsGet(MEMBER_TOKEN_KEY); return t ? 'm:' + tokenSig(t) : ''; }
@@ -6928,13 +6933,13 @@
     const p = e.plan; if (!p) return '';
     const u = e.kind === 'waktu' ? ' dtk' : (e.kind === 'jarak' ? ' m' : '');
     let t = p.set + ' × ' + (p.repMin === '' || p.repMin == null ? '?' : p.repMin) + (p.repMax !== '' && p.repMax != null ? '–' + p.repMax : '') + u;
-    if (e.kind === 'beban' && p.kg !== '' && p.kg != null) t += ' · ' + wlNum(p.kg) + ' kg';
+    if (e.kind === 'beban' && p.kg !== '' && p.kg != null) t += ' · ' + wlWU(p.kg);
     return t;
   }
   function wlSetText(e, s) {
     if (e.kind === 'waktu') return wlClock(s.durasi || 0);
     if (e.kind === 'jarak') return wlNum(s.jarak) + ' m';
-    return (e.kind === 'beban' && s.berat !== '' ? wlNum(s.berat) + '×' : '') + (s.rep === '' ? '?' : s.rep);
+    return (e.kind === 'beban' && s.berat !== '' ? wlW(s.berat) + '×' : '') + (s.rep === '' ? '?' : s.rep);
   }
 
   function wlSsLabel(i) {
@@ -6952,6 +6957,7 @@
   // ── Tabel set (Fase O, ala Hevy): SET | SEBELUMNYA | KG | REP | ✓ ───────────────
   // Angka yang belum diketik tampil abu-abu (isi bawaan dari catatan terakhir / saran / target); ✓ langsung memakainya.
   const WL_COL = { berat: 'KG', rep: 'REP', durasi: 'DETIK', jarak: 'METER', rpe: 'RPE' };
+  const wlColName = f => (f === 'berat' && wU() === 'lb' ? 'LB' : WL_COL[f]);
   function wlCols(e) {
     const c = e.kind === 'beban' ? ['berat', 'rep'] : (e.kind === 'badan' ? ['rep'] : (e.kind === 'waktu' ? ['durasi'] : ['jarak']));
     return e.rpeOn ? c.concat('rpe') : c;
@@ -6984,7 +6990,7 @@
     if (!s) return '–';
     if (e.kind === 'waktu') return s.durasi === '' || s.durasi == null ? '–' : wlClock(s.durasi);
     if (e.kind === 'jarak') return s.jarak === '' || s.jarak == null ? '–' : wlNum(s.jarak) + ' m';
-    if (s.berat !== '' && s.berat != null && e.kind === 'beban') return wlNum(s.berat) + ' kg × ' + (s.rep === '' ? '?' : s.rep);
+    if (s.berat !== '' && s.berat != null && e.kind === 'beban') return wlWU(s.berat) + ' × ' + (s.rep === '' ? '?' : s.rep);
     return s.rep === '' || s.rep == null ? '–' : s.rep + ' rep';
   }
   function wlLastText(e) {
@@ -7002,7 +7008,7 @@
       return '<button type="button" class="wl-watch run" onclick="window.wlWatch(' + i + ',' + j + ')" aria-label="Hentikan stopwatch set ' + (j + 1) + '">' + icon('square') + '<b class="num" id="wl-dur-' + i + '-' + j + '">' + wlClock((Date.now() - wl.watch.at) / 1000) + '</b></button>';
     }
     const input = '<input class="wl-in num" data-i="' + i + '" data-j="' + j + '" data-f="' + f + '" inputmode="' + (f === 'berat' ? 'decimal' : 'numeric') + '" autocomplete="off" enterkeyhint="done"' +
-      ' value="' + (shown && v !== '' && v != null ? h(wlNum(v)) : '') + '" placeholder="' + (v !== '' && v != null ? h(wlNum(v)) : '–') + '" aria-label="Set ' + (j + 1) + ' ' + WL_UNIT[f] + '">';
+      ' value="' + (shown && v !== '' && v != null ? h(f === 'berat' ? wlW(v) : wlNum(v)) : '') + '" placeholder="' + (v !== '' && v != null ? h(f === 'berat' ? wlW(v) : wlNum(v)) : '–') + '" aria-label="Set ' + (j + 1) + ' ' + (f === 'berat' ? wU() : WL_UNIT[f]) + '">';
     if (f === 'durasi' && wl.live && !s.done) return '<span class="wl-dur">' + input + '<button type="button" class="wl-play" onclick="window.wlWatch(' + i + ',' + j + ')" aria-label="Mulai stopwatch set ' + (j + 1) + '">' + icon('play') + '</button></span>';
     return input;
   }
@@ -7021,12 +7027,12 @@
     const pr = wlPrefs();
     if (!pr.plate || e.kind !== 'beban' || e.skipped || !wlIsBarbell(e)) return '';
     const s = e.sets.find(x => !x.done) || e.sets[e.sets.length - 1];
-    const kg = s ? Number(s.berat) : 0, bar = Number(pr.bar) || 20;
+    const lb = wU() === 'lb', kg = s ? Number(wOut(s.berat)) : 0, bar = lb ? (Number(pr.barLb) || 45) : (Number(pr.bar) || 20), u = ' ' + wU();
     if (!(kg > bar)) return '';
     let side = Math.round((kg - bar) / 2 * 100) / 100;
     const out = [];
-    WL_PLATES.forEach(p => { while (side >= p - 1e-9) { out.push(p); side = Math.round((side - p) * 100) / 100; } });
-    return 'Piringan per sisi untuk ' + wlNum(kg) + ' kg: ' + out.map(wlNum).join(' + ') + (side > 0 ? ' (+' + wlNum(side) + ' kg)' : '') + ' · bar ' + wlNum(bar) + ' kg';
+    (lb ? WL_PLATES_LB : WL_PLATES).forEach(p => { while (side >= p - 1e-9) { out.push(p); side = Math.round((side - p) * 100) / 100; } });
+    return 'Piringan per sisi untuk ' + wlNum(kg) + u + ': ' + out.map(wlNum).join(' + ') + (side > 0 ? ' (+' + wlNum(side) + u + ')' : '') + ' · bar ' + wlNum(bar) + u;
   }
   function wlThumb(e, cls) { return exThumb(Object.assign({ sex: figSexOf(wl.mode, wl.memberId) }, e), cls, wkInfo(e.exId)); }
   function wlExHtml(i) {
@@ -7039,14 +7045,14 @@
     html += wlNoteLine(e);   // Fase AD3: setelan alat & cue dari coach (klien baca saja)
     if (e.skipped) return html + '<p class="wl-ex-sub">Dilewati · buka ⋯ untuk membatalkan</p></section>';
     if (wl.live) html += '<button type="button" class="wl-rest-link" onclick="window.wlRestPick(' + i + ')">' + icon('timer') + 'Istirahat: ' + h(wlRestText(wlRestOf(e))) + '</button>';
-    if (e.sug && !e.had) html += '<p class="wl-ex-sub"><b>Naik ke ' + h(wlNum(e.sug.kg)) + ' kg</b> · ' + h(e.sug.why) + (wl.mode === 'admin' && e.sets.some(s => !s.done && s.jenis !== 'w' && Number(s.berat) !== Number(e.sug.kg)) ? ' <button type="button" class="link-btn wl-sug-apply" onclick="window.wlApplySug(' + i + ')">Pakai</button>' : '') + '</p>';
+    if (e.sug && !e.had) html += '<p class="wl-ex-sub"><b>Naik ke ' + h(wlWU(e.sug.kg)) + '</b> · ' + h(e.sug.why) + (wl.mode === 'admin' && e.sets.some(s => !s.done && s.jenis !== 'w' && Number(s.berat) !== Number(e.sug.kg)) ? ' <button type="button" class="link-btn wl-sug-apply" onclick="window.wlApplySug(' + i + ')">Pakai</button>' : '') + '</p>';
     else if (e.prog && e.prog.why && !e.had) html += '<p class="wl-ex-sub">' + h(e.prog.why) + '</p>';
     else if (!e.last && e.plan) html += '<p class="wl-ex-sub">Target ' + h(wlPlanText(e)) + '</p>';
     const plate = wlPlateText(e);
     if (plate) html += '<p class="wl-ex-sub wl-plate">' + h(plate) + '</p>';
     const cols = wlCols(e);
     html += '<div class="wl-tbl c' + cols.length + ' k-' + e.kind + '" role="table" aria-label="Set ' + h(exNm(e)) + '"><div class="wl-tr wl-th" role="row"><span role="columnheader">SET</span><span role="columnheader">SEBELUMNYA</span>' +
-      cols.map(f => '<span role="columnheader">' + WL_COL[f] + '</span>').join('') + '<span role="columnheader">' + icon('check') + '</span></div>' +
+      cols.map(f => '<span role="columnheader">' + wlColName(f) + '</span>').join('') + '<span role="columnheader">' + icon('check') + '</span></div>' +
       e.sets.map((s, j) => wlRowHtml(i, j)).join('') + '</div>';
     if (!wl.live && e.sets.some(s => !s.done)) html += '<button type="button" class="btn btn-ghost btn-block wl-addset" onclick="window.wlTickAll(' + i + ')">' + icon('check-check') + 'Centang semua</button>';
     if (e.sets.length < 20) html += '<button type="button" class="btn btn-secondary btn-block wl-addset" onclick="window.wlAddSet(' + i + ')">' + icon('plus') + 'Tambah set</button>';
@@ -7068,8 +7074,8 @@
     const rows = (d.days || []).filter(x => x.tanggal !== skipDate).map(x => ({ tanggal: x.tanggal, it: x.items.find(it => it.key === key) })).filter(x => x.it).slice(0, 5);
     const ex = d.stats && d.stats.exercises ? d.stats.exercises.find(x => x.key === key) : null;
     const k = { kind: kind || (rows[0] ? wlKindGuess(null, rows[0].it.sets) : 'beban') };
-    let html = ex && ex.pr ? '<p class="li-sub"><b>Rekor:</b> ' + h(wlNum(ex.pr.berat)) + ' kg × ' + ex.pr.rep + ' · est. 1RM ' + h(wlNum(ex.pr.e1rm)) + ' kg (' + h(pgLabel(ex.pr.tanggal)) + ')</p>' : '';
-    if (ex && ex.points && ex.points.length > 1) html += pgChartSvg(ex.points.map(p => ({ tanggal: p.tanggal, v: p.e1rm || p.top })), 'v', 'kg');
+    let html = ex && ex.pr ? '<p class="li-sub"><b>Rekor:</b> ' + h(wlWU(ex.pr.berat)) + ' × ' + ex.pr.rep + ' · est. 1RM ' + h(wlWU(ex.pr.e1rm)) + ' (' + h(pgLabel(ex.pr.tanggal)) + ')</p>' : '';
+    if (ex && ex.points && ex.points.length > 1) html += pgChartSvg(ex.points.map(p => ({ tanggal: p.tanggal, v: wOut(p.e1rm || p.top) })), 'v', wU());
     html += rows.length ? '<div class="stack" style="gap:6px">' + rows.map(x => '<div class="wl-hist"><span class="li-title">' + h(pgLabel(x.tanggal)) + '</span><span class="li-sub">' + x.it.sets.map(s => (s.jenis === 'w' ? 'W ' : '') + h(wlSetText(k, s))).join(' · ') + '</span></div>').join('') + '</div>'
       : '<p class="li-sub">Belum ada catatan sebelumnya untuk gerakan ini (90 hari terakhir).</p>';
     return html;
@@ -7366,7 +7372,7 @@
     if (!rigSync()) rigEnsure().then(function (r) { if (r && wl) wlRender(); });
     const dur = wl.live && wl.startedAt ? wlClock((Date.now() - wl.startedAt) / 1000) : '–';
     return '<div class="wl-st"><span>Durasi</span><b class="num wl-st-dur" id="wl-st-dur">' + dur + '</b></div>' +
-      '<div class="wl-st"><span>Volume</span><b class="num">' + h(wkKg(vol)) + ' kg</b></div>' +
+      '<div class="wl-st"><span>Volume</span><b class="num">' + h(wkKg(vol)) + ' ' + wU() + '</b></div>' +
       '<div class="wl-st"><span>Set</span><b class="num">' + sets + '</b></div>' +
       wlMuscleSvg(parts, names.length ? 'Otot dilatih: ' + names.join(', ') : 'Belum ada otot yang dilatih', mmLevels(tg), figSexOf(wl.mode, wl.memberId));
   }
@@ -7474,7 +7480,8 @@
     if (raw === '') return;
     let v = Number(raw);
     if (!isFinite(v) || v < 0) return;
-    v = Math.min(WL_MAX[f], f === 'berat' ? Math.round(v * 2) / 2 : Math.round(v));
+    // Fase AM (W7): lb diketik per 0,5 lb lalu disimpan sebagai kg 2 desimal; kg seperti dulu (0,5 kg).
+    v = Math.min(WL_MAX[f], f === 'berat' ? (wU() === 'lb' ? wIn(Math.round(v * 2) / 2) : Math.round(v * 2) / 2) : Math.round(v));
     if (f === 'rpe' && v < 1) return;
     s[f] = v; s.t = true;
     if (f !== 'rpe') for (let k = j + 1; k < e.sets.length; k++) {
@@ -7763,7 +7770,9 @@
     if (!sch || e.kind !== 'beban' || e.had || e.sets.some(s => s.jenis === 'w' || s.done)) return;
     const w = Number((e.sets.find(s => s.berat !== '' && s.berat != null) || {}).berat);
     if (!(w >= 20)) return;
-    e.sets = sch.map(x => Object.assign(wlBlank(), { jenis: 'w', berat: Math.max(2.5, Math.round(w * x[0] / 2.5) * 2.5), rep: x[1] })).concat(e.sets).slice(0, 20);
+    // lb: dibulatkan 5 lb (lalu disimpan kg 2 desimal).
+    const st = wU() === 'lb' ? 5 : 2.5, wu = Number(wOut(w));
+    e.sets = sch.map(x => Object.assign(wlBlank(), { jenis: 'w', berat: wIn(Math.max(st, Math.round(wu * x[0] / st) * st)), rep: x[1] })).concat(e.sets).slice(0, 20);
   }
 
   // ── Pengaturan latihan (lembar; disimpan di perangkat ini) ─────────────────────
@@ -7779,12 +7788,12 @@
       sel('warm', 'Kalkulator pemanasan', 'Set W otomatis sebelum set kerja.', [['', 'Mati'], ['40-60-80', '40 · 60 · 80 %'], ['50-75', '50 · 75 %']]) +
       tg('wake', 'Tetap menyala selama latihan', 'Layar tidak tidur saat latihan berjalan.') +
       tg('plate', 'Kalkulator piringan', 'Gerakan barbell menampilkan piringan per sisi.') +
-      sel('bar', 'Berat bar', '', [[20, '20 kg'], [15, '15 kg'], [10, '10 kg']]) +
+      (wU() === 'lb' ? sel('barLb', 'Berat bar', '', [[45, '45 lb'], [35, '35 lb'], [25, '25 lb']]) : sel('bar', 'Berat bar', '', [[20, '20 kg'], [15, '15 kg'], [10, '10 kg']])) +
       tg('rpe', 'Catat RPE', 'Kolom RPE (1–10) untuk gerakan baru.') +
       (window.shareOn !== false && wl && wl.mode !== 'admin' ? tg('shareNudge', 'Ajakan bagikan', 'Sesudah rekor, ukur badan, atau target kalori: tawarkan kartu (maks sekali sehari).') : '') + '</div>');
   };
   window.wlPref = function (k, v) {
-    wlPrefSet(k, k === 'rest' || k === 'bar' ? Number(v) : v);
+    wlPrefSet(k, k === 'rest' || k === 'bar' || k === 'barLb' ? Number(v) : v);
     if (k === 'wake' && wl) wlWake(!!v);
     if (wl && ui.wlOn) { wlSave(); wlRender(); }
   };
@@ -7924,8 +7933,8 @@
     const vol = it.entries.reduce((v, e) => v + e.sets.filter(s => s.jenis !== 'w').reduce((a, s) => a + (Number(s.berat) || 0) * (Number(s.rep) || 0), 0), 0);
     const sets = it.entries.reduce((n, e) => n + e.sets.length, 0);
     let body = '<div class="stack" style="align-items:center;text-align:center;gap:6px"><span class="pg-trophy" aria-hidden="true">' + icon(prs.length ? 'trophy' : 'check') + '</span>' +
-      '<p class="li-title">' + h(it.hari || 'Latihan') + ' · ' + h(it.date === wkToday() ? 'hari ini' : pgLabel(it.date)) + '</p><p class="li-sub">' + sets + ' set' + (vol ? ' · ' + h(wkKg(vol)) + ' kg volume' : '') + '</p></div>';
-    if (prs.length) body += '<ul class="pg-badge-list">' + prs.map(p => '<li>' + h(exNm(p)) + ' · est. 1RM ' + h(wkKg(p.e1rm)) + ' kg</li>').join('') + '</ul>';
+      '<p class="li-title">' + h(it.hari || 'Latihan') + ' · ' + h(it.date === wkToday() ? 'hari ini' : pgLabel(it.date)) + '</p><p class="li-sub">' + sets + ' set' + (vol ? ' · ' + h(wkKg(vol)) + ' ' + wU() + ' volume' : '') + '</p></div>';
+    if (prs.length) body += '<ul class="pg-badge-list">' + prs.map(p => '<li>' + h(exNm(p)) + ' · est. 1RM ' + h(wkKg(p.e1rm)) + ' ' + wU() + '</li>').join('') + '</ul>';
     const foot = it.mode === 'admin'
       ? '<div class="btn-row"><button type="button" class="btn btn-secondary btn-lg" onclick="window.closeModal()">Tutup</button><button type="button" class="btn btn-primary btn-lg" onclick="window.workoutSummaryWA(\'' + h(it.memberId) + '\',\'' + h(it.date) + '\')">' + icon('message-circle') + 'Kirim ringkasan WA</button></div>'
       : '<div class="btn-row"><button type="button" class="btn btn-secondary btn-lg" onclick="window.closeModal()">Tutup</button><button type="button" class="btn btn-primary btn-lg" onclick="window.wlShareCoach()">' + icon('message-circle') + 'Kirim ke coach</button></div>';
@@ -7946,7 +7955,7 @@
     const face = it.session && it.session.rasa ? ' ' + WL_FACES[it.session.rasa - 1][0] : '';
     const lines = it.entries.filter(e => e.sets.length).map(function (e) {
       const k = wlKindGuess(wkInfo(e.exId), e.sets);
-      return '• ' + e.gerakan + ': ' + e.sets.map(s => (s.jenis === 'w' ? 'W ' : '') + wlSetText({ kind: k }, s).replace('×', ' kg × ')).join(', ');
+      return '• ' + e.gerakan + ': ' + e.sets.map(s => (s.jenis === 'w' ? 'W ' : '') + wlSetText({ kind: k }, s).replace('×', ' ' + wU() + ' × ')).join(', ');
     });
     const text = 'Halo Coach, saya ' + (me.name || '') + '. Latihan ' + (it.hari || 'hari ini') + ' selesai' + face + '\n' + lines.join('\n') + (it.session && it.session.catatan ? '\nCatatan: ' + it.session.catatan : '');
     const coach = (window.coaches || []).find(c => String(c.id) === String(me.preferredCoachId));
@@ -8114,7 +8123,8 @@
   // Semua angka dihitung server (stats); browser hanya menggambar. Pilihan gerakan diingat per kartu (scope).
   const wkPick = {};
   const WK_PART = { 'waist': 'Perut', 'upper legs': 'Paha', 'back': 'Punggung', 'lower legs': 'Betis', 'chest': 'Dada', 'upper arms': 'Lengan atas', 'cardio': 'Kardio', 'shoulders': 'Bahu', 'lower arms': 'Lengan bawah', 'neck': 'Leher', 'lain': 'Lainnya' };
-  const wkKg = v => Number(v).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+  // Fase AM (W7): angka kg dari data, tampil di satuan orang ini (kg / lb). Selalu pasangkan dengan wU().
+  const wkKg = v => Number(wOut(v)).toLocaleString('id-ID', { maximumFractionDigits: 1 });
   function wkWeeksSvg(weeks) {
     const W = 300, H = 110, padX = 10, top = 14, bottom = 22, n = weeks.length;
     const max = Math.max.apply(null, weeks.map(w => w.volume).concat([1]));
@@ -8122,7 +8132,7 @@
     const bars = weeks.map(function (w, i) {
       const hh = w.volume ? Math.max(3, (w.volume / max) * (H - top - bottom)) : 0, x = padX + i * bw + bw * 0.18, ww = bw * 0.64;
       const cur = i === n - 1;
-      return '<g><rect x="' + x.toFixed(1) + '" y="' + (H - bottom - hh).toFixed(1) + '" width="' + ww.toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="3" class="wk-bar' + (cur ? ' cur' : '') + '"><title>' + h(pgLabel(w.start) + ': ' + wkKg(w.volume) + ' kg') + '</title></rect>' +
+      return '<g><rect x="' + x.toFixed(1) + '" y="' + (H - bottom - hh).toFixed(1) + '" width="' + ww.toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="3" class="wk-bar' + (cur ? ' cur' : '') + '"><title>' + h(pgLabel(w.start) + ': ' + wkKg(w.volume) + ' ' + wU()) + '</title></rect>' +
         (w.volume && (cur || w.volume === max) ? '<text x="' + (x + ww / 2).toFixed(1) + '" y="' + (H - bottom - hh - 4).toFixed(1) + '" text-anchor="middle" class="pg-lbl">' + h(wkKg(w.volume)) + '</text>' : '') + '</g>';
     }).join('');
     return '<svg class="pg-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Volume angkat per minggu"><line x1="' + padX + '" y1="' + (H - bottom) + '" x2="' + (W - padX) + '" y2="' + (H - bottom) + '" class="pg-axis"/>' + bars +
@@ -8148,18 +8158,18 @@
     if (!st || !st.sessions || !st.sessions.length) return '<div class="section-head"><h3 class="section-title">Grafik latihan</h3></div>' + emptyState('bar-chart-3', 'Belum ada catatan angkatan', 'Mulai latihan dari tab Latihan, grafik kekuatan dan volume muncul di sini.', '');
     let html = '<div class="section-head"><h3 class="section-title">Grafik latihan</h3><span class="li-sub">90 hari terakhir</span></div>';
     const last = st.sessions[0];
-    html += '<div class="wk-sum"><div><span class="num wk-big">' + last.exercises + '</span><span class="li-sub">gerakan</span></div><div><span class="num wk-big">' + last.sets + '</span><span class="li-sub">set</span></div><div><span class="num wk-big">' + h(wkKg(last.volume)) + '</span><span class="li-sub">kg volume</span></div>' +
+    html += '<div class="wk-sum"><div><span class="num wk-big">' + last.exercises + '</span><span class="li-sub">gerakan</span></div><div><span class="num wk-big">' + last.sets + '</span><span class="li-sub">set</span></div><div><span class="num wk-big">' + h(wkKg(last.volume)) + '</span><span class="li-sub">' + wU() + ' volume</span></div>' +
       (last.durasi ? '<div><span class="num wk-big">' + Math.round(last.durasi / 60) + '</span><span class="li-sub">menit tahan</span></div>' : '') + '</div><p class="li-sub">Sesi terakhir: ' + h(pgLabel(last.tanggal)) + '</p>';
     if (st.exercises.length) {
       const pick = st.exercises.find(e => e.key === wkPick[scope]) || st.exercises[0];
-      const pts = pick.points.map(p => ({ tanggal: p.tanggal, v: p.e1rm || p.top }));
+      const pts = pick.points.map(p => ({ tanggal: p.tanggal, v: wOut(p.e1rm || p.top) }));
       html += '<div class="wk-block"><div class="field"><label class="label" for="wk-ex-' + scope + '">Kekuatan per gerakan</label><select class="select" id="wk-ex-' + scope + '" onchange="window.wkChartPick(\'' + scope + '\',this.value)">' +
         st.exercises.map(e => '<option value="' + h(e.key) + '"' + (e.key === pick.key ? ' selected' : '') + '>' + h(exNm(e)) + '</option>').join('') + '</select></div>' +
-        (pick.pr ? '<p class="li-sub"><b>PR:</b> ' + h(wkKg(pick.pr.berat)) + ' kg × ' + pick.pr.rep + ' · estimasi 1RM ' + h(wkKg(pick.pr.e1rm)) + ' kg (' + h(pgLabel(pick.pr.tanggal)) + ')</p>' : '') +
-        (pts.length > 1 ? pgChartSvg(pts, 'v', 'kg') : '<p class="li-sub">Catat lagi di sesi berikutnya untuk melihat tren.</p>') + '<p class="li-sub">Garis: estimasi 1RM tertinggi per sesi (rumus Epley, set sampai 12 rep).</p>' +
+        (pick.pr ? '<p class="li-sub"><b>PR:</b> ' + h(wkKg(pick.pr.berat)) + ' ' + wU() + ' × ' + pick.pr.rep + ' · estimasi 1RM ' + h(wkKg(pick.pr.e1rm)) + ' ' + wU() + ' (' + h(pgLabel(pick.pr.tanggal)) + ')</p>' : '') +
+        (pts.length > 1 ? pgChartSvg(pts, 'v', wU()) : '<p class="li-sub">Catat lagi di sesi berikutnya untuk melihat tren.</p>') + '<p class="li-sub">Garis: estimasi 1RM tertinggi per sesi (rumus Epley, set sampai 12 rep).</p>' +
         (scope === 'adm' ? '<button type="button" class="btn btn-ghost btn-sm" id="wk-ex-full" onclick="window.wkExFull(\'' + h(memberId || '') + '\')">' + icon('table') + 'Riwayat lengkap gerakan ini</button>' : '') + '</div>';   // Fase AD3
     }
-    html += '<div class="wk-block"><p class="label">Volume per minggu (kg × rep)</p>' + wkWeeksSvg(st.weeks) + '</div>';
+    html += '<div class="wk-block"><p class="label">Volume per minggu (' + wU() + ' × rep)</p>' + wkWeeksSvg(st.weeks) + '</div>';
     if (st.topParts.length) {
       const mx = st.topParts[0].volume;
       html += '<div class="wk-block"><p class="label">Volume per otot · 4 minggu</p><div class="stack" style="gap:6px">' + st.topParts.slice(0, 6).map(p =>
@@ -8429,7 +8439,7 @@
     let side = '<div class="px-sec cp-sec"><h3>Data &amp; dasar</h3><button type="button" class="cp-link" onclick="window.openNutEdit(\'' + id + '\')">Ubah data gizi</button></div><div class="card cp-card-pad cp-nut-data">' +
       '<div class="cp-nums">' + num('BMI', d.bmi ? nutNum(d.bmi.value, 1) : '–', d.bmi ? NUT_BMI_LABEL[d.bmi.kategori] || '' : '') + num('Pinggang / tinggi', d.whtr ? nutNum(d.whtr.value, 2) : '–', d.whtr ? NUT_WHTR_LABEL[d.whtr.kategori] || '' : '') +
       num('BMR', t.ok ? nutNum(t.bmr) : '–', 'kkal istirahat') + num('TDEE', t.ok ? nutNum(t.tdee) : '–', 'kkal dengan aktivitas') + '</div>' +
-      '<p class="li-sub">Berat ' + (i.kg != null ? h(nutNum(i.kg, 1)) + ' kg (' + h(pgLabel(i.kgDate)) + ')' : 'belum ada') + ' · pinggang ' + (i.waist != null ? h(nutNum(i.waist, 1)) + ' cm' : '–') + ' · ' + h(nutNum(i.sessionsPerWeek, 1)) + ' sesi/minggu' +
+      '<p class="li-sub">Berat ' + (i.kg != null ? h(nutNum(wOut(i.kg), 1)) + ' ' + wU() + ' (' + h(pgLabel(i.kgDate)) + ')' : 'belum ada') + ' · pinggang ' + (i.waist != null ? h(nutNum(lOut(i.waist), 1)) + ' ' + lU() : '–') + ' · ' + h(nutNum(i.sessionsPerWeek, 1)) + ' sesi/minggu' +
       (t.ok ? '<br>Serat ≥ ' + h(nutNum(t.serat)) + ' g · natrium &lt; ' + h(nutNum(t.natrium)) + ' mg · air ± ' + h(nutNum(t.air)) + ' ml' + (t.adjust ? ' · penyesuaian aktif ' + h(nutDeltaText(t.adjust)) : '') : '') + '</p>' +
       (t.warnings || []).map(w => '<p class="flag nut-flag">' + h(NUT_WARN_LABEL[w] || w) + '</p>').join('') +
       '<p class="cpm-h cp-nut-h">Input coach</p><div class="cp-kvl">' + [

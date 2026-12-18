@@ -125,6 +125,50 @@
       curPaint();
     }
 
+    // Fase AM (Gelombang 4c, W7): satuan per orang. Data selalu kg dan cm; hanya tampilan dan isian yang dikonversi.
+    // Pilihan di perangkat (xnk_uw = 'lb', xnk_ul = 'in'); tanpa pilihan = kg / cm, jalur lama persis sama.
+    // Pon disimpan sebagai kg 2 desimal (Zan 18 Des), jadi 135 lb kembali tampil 135 lb.
+    const LB = 2.20462262185, IN = 2.54;
+    function unitW() {
+      if (!window.XNK_UW) { try { window.XNK_UW = localStorage.getItem('xnk_uw') === 'lb' ? 'lb' : 'kg'; } catch (e) { window.XNK_UW = 'kg'; } }
+      return window.XNK_UW;
+    }
+    function unitL() {
+      if (!window.XNK_UL) { try { window.XNK_UL = localStorage.getItem('xnk_ul') === 'in' ? 'in' : 'cm'; } catch (e) { window.XNK_UL = 'cm'; } }
+      return window.XNK_UL;
+    }
+    function setUnits(w, l) {
+      window.XNK_UW = w === 'lb' ? 'lb' : 'kg'; window.XNK_UL = l === 'in' ? 'in' : 'cm';
+      try {
+        if (window.XNK_UW === 'lb') localStorage.setItem('xnk_uw', 'lb'); else localStorage.removeItem('xnk_uw');
+        if (window.XNK_UL === 'in') localStorage.setItem('xnk_ul', 'in'); else localStorage.removeItem('xnk_ul');
+      } catch (e) {}
+    }
+    // Berat: kg → angka di satuan orang ini (lb dibulatkan 0,1) dan sebaliknya (lb → kg 2 desimal).
+    function wOut(kg) {
+      if (kg === '' || kg == null || isNaN(Number(kg))) return kg;
+      return unitW() === 'lb' ? Math.round(Number(kg) * LB * 10) / 10 : Number(kg);
+    }
+    function wIn(v) {
+      if (v === '' || v == null || isNaN(Number(v))) return v;
+      return unitW() === 'lb' ? Math.round(Number(v) / LB * 100) / 100 : Number(v);
+    }
+    function wU() { return unitW(); }
+    // Panjang: cm ↔ in (in dibulatkan 0,1; cm 1 desimal).
+    function lOut(cm) {
+      if (cm === '' || cm == null || isNaN(Number(cm))) return cm;
+      return unitL() === 'in' ? Math.round(Number(cm) / IN * 10) / 10 : Number(cm);
+    }
+    function lIn(v) {
+      if (v === '' || v == null || isNaN(Number(v))) return v;
+      return unitL() === 'in' ? Math.round(Number(v) * IN * 10) / 10 : Number(v);
+    }
+    function lU() { return unitL(); }
+    // Satuan sebuah ukuran tubuh ('kg' / 'cm') di satuan orang ini, dan konversinya.
+    function mU(u) { return u === 'kg' ? wU() : (u === 'cm' ? lU() : u); }
+    function mOut(v, u) { return u === 'kg' ? wOut(v) : (u === 'cm' ? lOut(v) : v); }
+    function mIn(v, u) { return u === 'kg' ? wIn(v) : (u === 'cm' ? lIn(v) : v); }
+
     // Nomor WA Indonesia ke format 62xxxxxxxxxx (digit saja).
     function sanitizePhone(phone) {
       let p = String(phone == null ? '' : phone).replace(/\D/g, '');
