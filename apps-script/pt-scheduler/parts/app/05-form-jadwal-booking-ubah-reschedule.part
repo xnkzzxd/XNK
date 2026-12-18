@@ -874,7 +874,7 @@
     if (!g) return '';
     const mx = Math.max.apply(null, g.weeks.concat([1]));
     return '<div class="cc-trend" title="Sesi 4 minggu terakhir"><span class="cc-bars" aria-hidden="true">' + g.weeks.map(n => '<i style="height:' + Math.max(12, Math.round(n / mx * 100)) + '%"' + (n ? '' : ' class="z"') + '></i>').join('') + '</span>' +
-      (g.weightDelta != null && g.weightDelta !== 0 ? '<span class="cc-wd num">' + (g.weightDelta < 0 ? '↓' : '↑') + ' ' + String(Math.abs(g.weightDelta)).replace('.', ',') + ' kg</span>' : '') + '</div>';
+      (g.weightDelta != null && g.weightDelta !== 0 ? '<span class="cc-wd num">' + (g.weightDelta < 0 ? '↓' : '↑') + ' ' + String(Math.abs(wOut(g.weightDelta))).replace('.', ',') + ' ' + wU() + '</span>' : '') + '</div>';
   }
   // Kartu PC: coach (kalau lebih dari satu) dan terakhir aktif. Disembunyikan di HP dan di daftar ringkas.
   let lastFmt = null;

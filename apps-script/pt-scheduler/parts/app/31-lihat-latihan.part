@@ -30,10 +30,10 @@
 
   function wkdSetText(s) {
     const p = [];
-    if (s.berat !== '' && s.berat != null) p.push(wkKg(s.berat) + ' kg');
+    if (s.berat !== '' && s.berat != null) p.push(wkKg(s.berat) + ' ' + wU());
     if (s.rep !== '' && s.rep != null) p.push((p.length ? '× ' : '') + s.rep + (p.length ? '' : ' rep'));
     if (s.durasi !== '' && s.durasi != null) p.push(s.durasi >= 60 ? Math.floor(s.durasi / 60) + ':' + String(s.durasi % 60).padStart(2, '0') + ' mnt' : s.durasi + ' dtk');
-    if (s.jarak !== '' && s.jarak != null) p.push(wkKg(s.jarak) + ' m');
+    if (s.jarak !== '' && s.jarak != null) p.push(wkN(s.jarak) + ' m');
     return (s.jenis === 'w' ? 'W · ' : '') + (p.join(' ') || '–');
   }
   // Set terbaik untuk ringkasan: beban terbesar (lalu rep terbanyak) di antara set kerja.

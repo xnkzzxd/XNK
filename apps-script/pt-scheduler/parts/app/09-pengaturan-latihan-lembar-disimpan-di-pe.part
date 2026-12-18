@@ -40,7 +40,7 @@
     });
     const mins = wl.live && wl.startedAt ? Math.round((Date.now() - wl.startedAt) / 60000) : 0;
     let body = '<div class="wk-sum">' + (mins ? '<div><span class="num wk-big">' + mins + '</span><span class="li-sub">menit</span></div>' : '') +
-      '<div><span class="num wk-big">' + done + '</span><span class="li-sub">set</span></div>' + (vol ? '<div><span class="num wk-big">' + h(wkKg(vol)) + '</span><span class="li-sub">kg volume</span></div>' : '') + '</div>';
+      '<div><span class="num wk-big">' + done + '</span><span class="li-sub">set</span></div>' + (vol ? '<div><span class="num wk-big">' + h(wkKg(vol)) + '</span><span class="li-sub">' + wU() + ' volume</span></div>' : '') + '</div>';
     if (prs.length) body += '<p class="wl-prs">🏆 Rekor baru: ' + h(prs.join(', ')) + '</p>';
     body += '<div class="stack" style="gap:6px">' + rows.join('') + '</div>';
     if (open) body += '<p class="hint">' + open + ' set belum dicentang tidak ikut disimpan.</p>';
@@ -64,7 +64,7 @@
         durasi: e.kind === 'waktu' ? s.durasi : '', jarak: e.kind === 'jarak' ? s.jarak : '', rpe: e.rpeOn ? s.rpe : '', jenis: s.jenis || '' }));
       if (!sets.length && !e.had) return;
       const info = wkInfo(e.exId);
-      out.push({ n: e.n, hari: e.hari, exId: e.exId, gerakan: e.gerakan, bodyPart: e.bodyPart || (info ? info.b : ''), target: e.target || (info ? info.t : ''), catatan: sets.length ? e.catatan : '', form: sets.length && (e.form === 'ok' || e.form === 'ragu') ? e.form : '', sets: sets });
+      out.push(Object.assign({ n: e.n, hari: e.hari, exId: e.exId, gerakan: e.gerakan, bodyPart: e.bodyPart || (info ? info.b : ''), target: e.target || (info ? info.t : ''), catatan: sets.length ? e.catatan : '', form: sets.length && (e.form === 'ok' || e.form === 'ragu') ? e.form : '', sets: sets }, wU() === 'lb' ? { u: 'lb' } : {}));
     });
     return out;
   }
@@ -348,6 +348,7 @@
   const WK_PART = { 'waist': 'Perut', 'upper legs': 'Paha', 'back': 'Punggung', 'lower legs': 'Betis', 'chest': 'Dada', 'upper arms': 'Lengan atas', 'cardio': 'Kardio', 'shoulders': 'Bahu', 'lower arms': 'Lengan bawah', 'neck': 'Leher', 'lain': 'Lainnya' };
   // Fase AM (W7): angka kg dari data, tampil di satuan orang ini (kg / lb). Selalu pasangkan dengan wU().
   const wkKg = v => Number(wOut(v)).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+  const wkN = v => Number(v).toLocaleString('id-ID', { maximumFractionDigits: 1 });   // angka biasa (bukan berat)
   function wkWeeksSvg(weeks) {
     const W = 300, H = 110, padX = 10, top = 14, bottom = 22, n = weeks.length;
     const max = Math.max.apply(null, weeks.map(w => w.volume).concat([1]));
@@ -668,7 +669,7 @@
       '<p class="cpm-h cp-nut-h">Input coach</p><div class="cp-kvl">' + [
         ['Goal', NUT_GOAL_LABEL[p.goal] || '–'],
         ['Umur', d.age != null ? d.age + ' tahun' + (p.birthDate ? '' : p.umur !== '' && p.umur != null ? ' (manual)' : '') : '–'],
-        ['Tinggi', p.tinggi === '' || p.tinggi == null ? '–' : nutNum(p.tinggi, 1) + ' cm'],
+        ['Tinggi', p.tinggi === '' || p.tinggi == null ? '–' : nutNum(lOut(p.tinggi), 1) + ' ' + lU()],
         ['Jenis kelamin', p.jk === 'L' ? 'Laki-laki' : p.jk === 'P' ? 'Perempuan' : '–'],
         ['Anggaran', p.anggaran || 'standar'],
         ['Pantangan', (p.pantangan || []).map(x => NUT_TAG_LABEL[x] || x).join(', ') || '–'],
@@ -723,7 +724,8 @@
   const nutPicked = id => Array.prototype.map.call($(id).querySelectorAll('input:checked'), x => x.value);
   window.openNutEdit = function (id) {
     nutMember = id; const d = nut[id] || {}, p = d.profile || {}, o = d.options || {};
-    $('nut-tinggi').value = p.tinggi === '' || p.tinggi == null ? '' : String(p.tinggi).replace('.', ',');
+    $('nut-tinggi').value = p.tinggi === '' || p.tinggi == null ? '' : String(lOut(p.tinggi)).replace('.', ',');
+    pgUnitLabels('#modal-nut-edit');
     $('nut-umur').value = p.umur === '' || p.umur == null ? '' : String(p.umur);
     $('nut-umur-hint').textContent = p.birthDate ? 'Tanggal lahir sudah diisi (' + p.birthDate + '); umur dihitung dari situ.' : 'Dipakai bila tanggal lahir belum diisi. Bertambah sendiri setiap tahun.';
     $('nut-jk').value = p.jk || ''; $('nut-goal').value = p.goal || ''; $('nut-anggaran').value = p.anggaran || 'standar';
@@ -736,7 +738,7 @@
     e.preventDefault();
     // Antrean simpan: lembar tertutup sekarang; target kalori & makro dihitung server lalu dimuat ulang. Ditolak = lencana (Ubah membuka lembar ini lagi).
     const id = nutMember;
-    optimistic({ q: { mode: 'admin', fn: 'saveClientNutrition', args: [id, { tinggi: $('nut-tinggi').value.trim().replace(',', '.'), umur: $('nut-umur').value.trim(), jk: $('nut-jk').value, goal: $('nut-goal').value, anggaran: $('nut-anggaran').value,
+    optimistic({ q: { mode: 'admin', fn: 'saveClientNutrition', args: [id, { tinggi: (function (v) { return v && !isNaN(Number(v)) ? String(lIn(Number(v))) : v; })($('nut-tinggi').value.trim().replace(',', '.')), umur: $('nut-umur').value.trim(), jk: $('nut-jk').value, goal: $('nut-goal').value, anggaran: $('nut-anggaran').value,
       pantangan: nutPicked('nut-tags'), kondisi: nutPicked('nut-kondisi'), aktif: $('nut-aktif').checked }] },
       sheet: true, ok: 'Data gizi disimpan.', label: 'Data gizi', then: function (res) { nutFromWrite(id, res); } });
   };

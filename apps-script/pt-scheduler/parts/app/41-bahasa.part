@@ -14,6 +14,7 @@
     location.replace((l === 'en' ? 'en/' : '../') + location.search);
   };
   window.renderLangSeg = function () {
+    if (window.renderUnitSeg) window.renderUnitSeg();
     const wrap = document.getElementById('lang-wrap');
     if (wrap) wrap.classList.toggle('hide', !langOn());
     if (!langOn()) return;
@@ -25,6 +26,44 @@
       }).join('');
       moveSegThumb(seg);
     });
+  };
+  // Satuan (Fase AM gelombang 4c, W7): kg / lb dan cm / in per orang, disimpan di perangkat. Tampil bila pilihan bahasa
+  // ada atau satuan sudah bukan kg / cm, jadi coach dan klien Indonesia tidak melihat apa pun yang baru.
+  function unitOn() { return langOn() || wU() !== 'kg' || lU() !== 'cm'; }
+  window.unitOn = unitOn;
+  window.setUnit = function (k, v) {
+    const w = k === 'w' ? v : wU(), l = k === 'l' ? v : lU();
+    if (w === wU() && l === lU()) return;
+    setUnits(w, l);
+    // Semua angka berat dan ukuran digambar ulang dari awal: paling aman lewat muat ulang (pilihan ini jarang diubah).
+    location.reload();
+  };
+  function unitSegHtml(k) {
+    const opts = k === 'w' ? [['kg', 'kg'], ['lb', 'lb']] : [['cm', 'cm'], ['in', 'in']], cur = k === 'w' ? wU() : lU();
+    return '<span class="seg-thumb"></span>' + opts.map(function (o) {
+      return '<button type="button" role="radio" aria-checked="' + (o[0] === cur) + '" class="' + (o[0] === cur ? 'active' : '') + '" onclick="window.setUnit(\'' + k + '\',\'' + o[0] + '\')">' + o[1] + '</button>';
+    }).join('');
+  }
+  window.renderUnitSeg = function () {
+    const wrap = document.getElementById('unit-wrap');
+    if (wrap) wrap.classList.toggle('hide', !unitOn());
+    if (!unitOn()) return;
+    [['unit-w', 'w'], ['unit-l', 'l'], ['unit-w-2', 'w'], ['unit-l-2', 'l'], ['unit-w-3', 'w'], ['unit-l-3', 'l']].forEach(function (x) {
+      const seg = document.getElementById(x[0]);
+      if (!seg) return;
+      seg.innerHTML = unitSegHtml(x[1]);
+      moveSegThumb(seg);
+    });
+  };
+  window.unitCardHtml = function () {
+    if (!unitOn()) return '';
+    return '<div class="card-flat stack"><span class="label">Satuan</span><div class="seg" id="unit-w-2" role="radiogroup" aria-label="Satuan berat"></div>' +
+      '<div class="seg" id="unit-l-2" role="radiogroup" aria-label="Satuan panjang"></div><p class="hint">Tersimpan di perangkat ini saja. Data tetap disimpan dalam kg dan cm.</p></div>';
+  };
+  window.unitDeskRow = function () {
+    if (!unitOn()) return '';
+    return '<div class="ds-row ds-static"><b class="grow">Berat</b><div class="seg" id="unit-w-3" role="radiogroup" aria-label="Satuan berat"></div></div>' +
+      '<div class="ds-row ds-static"><b class="grow">Panjang</b><div class="seg" id="unit-l-3" role="radiogroup" aria-label="Satuan panjang"></div></div>';
   };
   // Pengaturan → Tampilan (panel), di bawah tema.
   window.langCardHtml = function () {

@@ -144,24 +144,25 @@
         if (window.XNK_UL === 'in') localStorage.setItem('xnk_ul', 'in'); else localStorage.removeItem('xnk_ul');
       } catch (e) {}
     }
-    // Berat: kg → angka di satuan orang ini (lb dibulatkan 0,1) dan sebaliknya (lb → kg 2 desimal).
+    // Berat: kg → angka di satuan orang ini (lb dibulatkan 0,1) dan sebaliknya (lb → kg 2 desimal). Di kg nilai
+    // dikembalikan apa adanya (tipe pun sama), jadi jalur lama tidak berubah sedikit pun.
     function wOut(kg) {
       if (kg === '' || kg == null || isNaN(Number(kg))) return kg;
-      return unitW() === 'lb' ? Math.round(Number(kg) * LB * 10) / 10 : Number(kg);
+      return unitW() === 'lb' ? Math.round(Number(kg) * LB * 10) / 10 : kg;
     }
     function wIn(v) {
       if (v === '' || v == null || isNaN(Number(v))) return v;
-      return unitW() === 'lb' ? Math.round(Number(v) / LB * 100) / 100 : Number(v);
+      return unitW() === 'lb' ? Math.round(Number(v) / LB * 100) / 100 : v;
     }
     function wU() { return unitW(); }
     // Panjang: cm ↔ in (in dibulatkan 0,1; cm 1 desimal).
     function lOut(cm) {
       if (cm === '' || cm == null || isNaN(Number(cm))) return cm;
-      return unitL() === 'in' ? Math.round(Number(cm) / IN * 10) / 10 : Number(cm);
+      return unitL() === 'in' ? Math.round(Number(cm) / IN * 10) / 10 : cm;
     }
     function lIn(v) {
       if (v === '' || v == null || isNaN(Number(v))) return v;
-      return unitL() === 'in' ? Math.round(Number(v) * IN * 10) / 10 : Number(v);
+      return unitL() === 'in' ? Math.round(Number(v) * IN * 10) / 10 : v;
     }
     function lU() { return unitL(); }
     // Satuan sebuah ukuran tubuh ('kg' / 'cm') di satuan orang ini, dan konversinya.

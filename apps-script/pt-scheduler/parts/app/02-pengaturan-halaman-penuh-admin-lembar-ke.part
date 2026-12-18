@@ -85,6 +85,7 @@
       return '<div class="card-flat stack"><span class="label">Tema tampilan</span><div class="seg" id="theme-seg-2" role="radiogroup" aria-label="Tema"></div>' +
         '<p class="hint">Tersimpan di perangkat ini saja.</p></div>' +
         (window.langCardHtml ? window.langCardHtml() : '') +   // Fase AM
+        (window.unitCardHtml ? window.unitCardHtml() : '') +   // Fase AM: satuan
         (window.curCardHtml ? window.curCardHtml() : '') +   // Fase AM: mata uang
         (window.lockSettingsCard ? window.lockSettingsCard(setState.data) : '') +   // Fase AH: saklar utama kunci fitur klien, dekat bagian atas
         '<div class="card-flat stack"><div class="row-between"><div><p class="li-title">Panduan klien baru</p><p class="li-sub">Layar gelap yang menunjukkan tombol yang perlu diklik di portal, untuk klien yang baru daftar.</p></div>' +

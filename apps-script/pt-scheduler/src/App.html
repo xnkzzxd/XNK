@@ -1451,6 +1451,7 @@
       return '<div class="card-flat stack"><span class="label">Tema tampilan</span><div class="seg" id="theme-seg-2" role="radiogroup" aria-label="Tema"></div>' +
         '<p class="hint">Tersimpan di perangkat ini saja.</p></div>' +
         (window.langCardHtml ? window.langCardHtml() : '') +   // Fase AM
+        (window.unitCardHtml ? window.unitCardHtml() : '') +   // Fase AM: satuan
         (window.curCardHtml ? window.curCardHtml() : '') +   // Fase AM: mata uang
         (window.lockSettingsCard ? window.lockSettingsCard(setState.data) : '') +   // Fase AH: saklar utama kunci fitur klien, dekat bagian atas
         '<div class="card-flat stack"><div class="row-between"><div><p class="li-title">Panduan klien baru</p><p class="li-sub">Layar gelap yang menunjukkan tombol yang perlu diklik di portal, untuk klien yang baru daftar.</p></div>' +
@@ -4990,7 +4991,7 @@
     if (!g) return '';
     const mx = Math.max.apply(null, g.weeks.concat([1]));
     return '<div class="cc-trend" title="Sesi 4 minggu terakhir"><span class="cc-bars" aria-hidden="true">' + g.weeks.map(n => '<i style="height:' + Math.max(12, Math.round(n / mx * 100)) + '%"' + (n ? '' : ' class="z"') + '></i>').join('') + '</span>' +
-      (g.weightDelta != null && g.weightDelta !== 0 ? '<span class="cc-wd num">' + (g.weightDelta < 0 ? '↓' : '↑') + ' ' + String(Math.abs(g.weightDelta)).replace('.', ',') + ' kg</span>' : '') + '</div>';
+      (g.weightDelta != null && g.weightDelta !== 0 ? '<span class="cc-wd num">' + (g.weightDelta < 0 ? '↓' : '↑') + ' ' + String(Math.abs(wOut(g.weightDelta))).replace('.', ',') + ' ' + wU() + '</span>' : '') + '</div>';
   }
   // Kartu PC: coach (kalau lebih dari satu) dan terakhir aktif. Disembunyikan di HP dan di daftar ringkas.
   let lastFmt = null;
@@ -6259,8 +6260,8 @@
   function pfLoad(days) {
     pf.days = (days || []).map(d => ({ hari: d.hari, items: d.items.map((it, i) => ({
       gerakan: it.gerakan, exId: it.exId || '', set: it.set || 3, jenis: it.jenis || 'beban', repMin: it.repMin === undefined ? '' : it.repMin, repMax: it.repMax === undefined ? '' : it.repMax,
-      kg: it.kg === undefined ? '' : it.kg, rest: it.rest === undefined ? '' : it.rest, join: !!(i && it.ss && d.items[i - 1].ss === it.ss),
-      skemaOn: !!(it.skema && it.skema.length), skema: (it.skema || []).map(x => ({ rep: x.rep, kg: x.kg, w: !!x.w })), catatan: it.catatan || '', video: it.video || '' })) }));
+      kg: it.kg === undefined ? '' : wOut(it.kg), rest: it.rest === undefined ? '' : it.rest, join: !!(i && it.ss && d.items[i - 1].ss === it.ss),
+      skemaOn: !!(it.skema && it.skema.length), skema: (it.skema || []).map(x => ({ rep: x.rep, kg: wOut(x.kg), w: !!x.w })), catatan: it.catatan || '', video: it.video || '' })) }));
     pf.open = ''; pf.more = {}; pf.addTo = Math.max(0, pf.days.length - 1);
     pfRender();
   }
@@ -6276,8 +6277,8 @@
         if (it.join && i) ss = prevSs;
         else if (nextJoins) ss = String.fromCharCode(letter = letter >= 90 ? 65 : letter + 1);
         prevSs = ss;
-        return { gerakan: it.gerakan, exId: it.exId, set: it.set, jenis: it.jenis, repMin: it.repMin, repMax: it.jenis === 'beban' || it.jenis === 'badan' ? it.repMax : '', kg: it.jenis === 'beban' ? it.kg : '', rest: it.rest, ss: ss,
-          skema: it.skemaOn ? it.skema.map(x => ({ rep: x.rep, kg: it.jenis === 'beban' ? x.kg : '', w: x.w ? 1 : 0 })) : [], catatan: it.catatan, video: it.video };
+        return { gerakan: it.gerakan, exId: it.exId, set: it.set, jenis: it.jenis, repMin: it.repMin, repMax: it.jenis === 'beban' || it.jenis === 'badan' ? it.repMax : '', kg: it.jenis === 'beban' ? wIn(it.kg) : '', rest: it.rest, ss: ss,
+          skema: it.skemaOn ? it.skema.map(x => ({ rep: x.rep, kg: it.jenis === 'beban' ? wIn(x.kg) : '', w: x.w ? 1 : 0 })) : [], catatan: it.catatan, video: it.video, u: wU() === 'lb' ? 'lb' : undefined };
       });
       return { hari: d.hari, items: items };
     });
@@ -6287,7 +6288,7 @@
     let t;
     if (it.skemaOn && it.skema.length) t = it.skema.length + ' set · ' + it.skema.map(x => (x.w ? 'W' : '') + (x.rep || '?')).join('/') + (u === 'rep' ? '' : ' ' + u);
     else t = (it.set || '?') + ' × ' + (it.repMin || '?') + (it.repMax !== '' && it.repMax != null && (it.jenis === 'beban' || it.jenis === 'badan') ? '–' + it.repMax : '') + (u === 'rep' ? '' : ' ' + u);
-    if (it.jenis === 'beban' && it.kg !== '' && !it.skemaOn) t += ' · ' + String(it.kg).replace('.', ',') + ' kg';
+    if (it.jenis === 'beban' && it.kg !== '' && !it.skemaOn) t += ' · ' + String(it.kg).replace('.', ',') + ' ' + wU();
     if (it.rest !== '' && it.rest != null) t += ' · istirahat ' + it.rest + ' dtk';
     return t;
   }
@@ -6313,12 +6314,12 @@
         html += '<div class="pf-grid">' + pfNum(p + '.set', it.set, 'numeric', 'Set', '3') +
           pfNum(p + '.repMin', it.repMin, 'numeric', u === 'rep' ? 'Rep min' : (u === 'dtk' ? 'Detik' : 'Meter'), u === 'rep' ? '8' : '') +
           (u === 'rep' ? pfNum(p + '.repMax', it.repMax, 'numeric', 'Rep maks', '12') : '') +
-          (it.jenis === 'beban' ? pfNum(p + '.kg', it.kg, 'decimal', 'Kg', '') : '') +
+          (it.jenis === 'beban' ? pfNum(p + '.kg', it.kg, 'decimal', wU() === 'lb' ? 'Lb' : 'Kg', '') : '') +
           pfNum(p + '.rest', it.rest, 'numeric', 'Istirahat', '90') + '</div>';
       } else {
-        html += '<div class="pf-skema"><div class="pf-sk-head' + (it.jenis === 'beban' ? '' : ' nokg') + '"><span>Set</span><span>' + (u === 'rep' ? 'Rep' : u) + '</span>' + (it.jenis === 'beban' ? '<span>Kg</span>' : '') + '<span>W</span><span></span></div>' +
+        html += '<div class="pf-skema"><div class="pf-sk-head' + (it.jenis === 'beban' ? '' : ' nokg') + '"><span>Set</span><span>' + (u === 'rep' ? 'Rep' : u) + '</span>' + (it.jenis === 'beban' ? '<span>' + (wU() === 'lb' ? 'Lb' : 'Kg') + '</span>' : '') + '<span>W</span><span></span></div>' +
           it.skema.map((x, j) => '<div class="pf-sk-row' + (it.jenis === 'beban' ? '' : ' nokg') + '"><span class="num">' + (j + 1) + '</span><input class="input num" data-pf="' + p + '.skema.' + j + '.rep" inputmode="numeric" aria-label="Set ' + (j + 1) + ' ' + u + '" value="' + h(x.rep) + '">' +
-            (it.jenis === 'beban' ? '<input class="input num" data-pf="' + p + '.skema.' + j + '.kg" inputmode="decimal" aria-label="Set ' + (j + 1) + ' kg" value="' + h(x.kg === '' || x.kg == null ? '' : String(x.kg).replace('.', ',')) + '">' : '') +
+            (it.jenis === 'beban' ? '<input class="input num" data-pf="' + p + '.skema.' + j + '.kg" inputmode="decimal" aria-label="Set ' + (j + 1) + ' ' + wU() + '" value="' + h(x.kg === '' || x.kg == null ? '' : String(x.kg).replace('.', ',')) + '">' : '') +
             '<label class="pf-w"><input type="checkbox" data-pf="' + p + '.skema.' + j + '.w"' + (x.w ? ' checked' : '') + ' aria-label="Set ' + (j + 1) + ' pemanasan"></label>' +
             '<button type="button" class="icon-btn plain" aria-label="Hapus set ' + (j + 1) + '" onclick="window.pfSkema(' + d + ',' + i + ',' + j + ')">' + icon('x') + '</button></div>').join('') +
           '<div class="pf-sk-foot">' + (it.skema.length < 20 ? '<button type="button" class="btn btn-ghost btn-sm" onclick="window.pfSkema(' + d + ',' + i + ',-1)">' + icon('plus') + 'Set</button>' : '') +
@@ -7817,7 +7818,7 @@
     });
     const mins = wl.live && wl.startedAt ? Math.round((Date.now() - wl.startedAt) / 60000) : 0;
     let body = '<div class="wk-sum">' + (mins ? '<div><span class="num wk-big">' + mins + '</span><span class="li-sub">menit</span></div>' : '') +
-      '<div><span class="num wk-big">' + done + '</span><span class="li-sub">set</span></div>' + (vol ? '<div><span class="num wk-big">' + h(wkKg(vol)) + '</span><span class="li-sub">kg volume</span></div>' : '') + '</div>';
+      '<div><span class="num wk-big">' + done + '</span><span class="li-sub">set</span></div>' + (vol ? '<div><span class="num wk-big">' + h(wkKg(vol)) + '</span><span class="li-sub">' + wU() + ' volume</span></div>' : '') + '</div>';
     if (prs.length) body += '<p class="wl-prs">🏆 Rekor baru: ' + h(prs.join(', ')) + '</p>';
     body += '<div class="stack" style="gap:6px">' + rows.join('') + '</div>';
     if (open) body += '<p class="hint">' + open + ' set belum dicentang tidak ikut disimpan.</p>';
@@ -7841,7 +7842,7 @@
         durasi: e.kind === 'waktu' ? s.durasi : '', jarak: e.kind === 'jarak' ? s.jarak : '', rpe: e.rpeOn ? s.rpe : '', jenis: s.jenis || '' }));
       if (!sets.length && !e.had) return;
       const info = wkInfo(e.exId);
-      out.push({ n: e.n, hari: e.hari, exId: e.exId, gerakan: e.gerakan, bodyPart: e.bodyPart || (info ? info.b : ''), target: e.target || (info ? info.t : ''), catatan: sets.length ? e.catatan : '', form: sets.length && (e.form === 'ok' || e.form === 'ragu') ? e.form : '', sets: sets });
+      out.push(Object.assign({ n: e.n, hari: e.hari, exId: e.exId, gerakan: e.gerakan, bodyPart: e.bodyPart || (info ? info.b : ''), target: e.target || (info ? info.t : ''), catatan: sets.length ? e.catatan : '', form: sets.length && (e.form === 'ok' || e.form === 'ragu') ? e.form : '', sets: sets }, wU() === 'lb' ? { u: 'lb' } : {}));
     });
     return out;
   }
@@ -8125,6 +8126,7 @@
   const WK_PART = { 'waist': 'Perut', 'upper legs': 'Paha', 'back': 'Punggung', 'lower legs': 'Betis', 'chest': 'Dada', 'upper arms': 'Lengan atas', 'cardio': 'Kardio', 'shoulders': 'Bahu', 'lower arms': 'Lengan bawah', 'neck': 'Leher', 'lain': 'Lainnya' };
   // Fase AM (W7): angka kg dari data, tampil di satuan orang ini (kg / lb). Selalu pasangkan dengan wU().
   const wkKg = v => Number(wOut(v)).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+  const wkN = v => Number(v).toLocaleString('id-ID', { maximumFractionDigits: 1 });   // angka biasa (bukan berat)
   function wkWeeksSvg(weeks) {
     const W = 300, H = 110, padX = 10, top = 14, bottom = 22, n = weeks.length;
     const max = Math.max.apply(null, weeks.map(w => w.volume).concat([1]));
@@ -8445,7 +8447,7 @@
       '<p class="cpm-h cp-nut-h">Input coach</p><div class="cp-kvl">' + [
         ['Goal', NUT_GOAL_LABEL[p.goal] || '–'],
         ['Umur', d.age != null ? d.age + ' tahun' + (p.birthDate ? '' : p.umur !== '' && p.umur != null ? ' (manual)' : '') : '–'],
-        ['Tinggi', p.tinggi === '' || p.tinggi == null ? '–' : nutNum(p.tinggi, 1) + ' cm'],
+        ['Tinggi', p.tinggi === '' || p.tinggi == null ? '–' : nutNum(lOut(p.tinggi), 1) + ' ' + lU()],
         ['Jenis kelamin', p.jk === 'L' ? 'Laki-laki' : p.jk === 'P' ? 'Perempuan' : '–'],
         ['Anggaran', p.anggaran || 'standar'],
         ['Pantangan', (p.pantangan || []).map(x => NUT_TAG_LABEL[x] || x).join(', ') || '–'],
@@ -8500,7 +8502,8 @@
   const nutPicked = id => Array.prototype.map.call($(id).querySelectorAll('input:checked'), x => x.value);
   window.openNutEdit = function (id) {
     nutMember = id; const d = nut[id] || {}, p = d.profile || {}, o = d.options || {};
-    $('nut-tinggi').value = p.tinggi === '' || p.tinggi == null ? '' : String(p.tinggi).replace('.', ',');
+    $('nut-tinggi').value = p.tinggi === '' || p.tinggi == null ? '' : String(lOut(p.tinggi)).replace('.', ',');
+    pgUnitLabels('#modal-nut-edit');
     $('nut-umur').value = p.umur === '' || p.umur == null ? '' : String(p.umur);
     $('nut-umur-hint').textContent = p.birthDate ? 'Tanggal lahir sudah diisi (' + p.birthDate + '); umur dihitung dari situ.' : 'Dipakai bila tanggal lahir belum diisi. Bertambah sendiri setiap tahun.';
     $('nut-jk').value = p.jk || ''; $('nut-goal').value = p.goal || ''; $('nut-anggaran').value = p.anggaran || 'standar';
@@ -8513,7 +8516,7 @@
     e.preventDefault();
     // Antrean simpan: lembar tertutup sekarang; target kalori & makro dihitung server lalu dimuat ulang. Ditolak = lencana (Ubah membuka lembar ini lagi).
     const id = nutMember;
-    optimistic({ q: { mode: 'admin', fn: 'saveClientNutrition', args: [id, { tinggi: $('nut-tinggi').value.trim().replace(',', '.'), umur: $('nut-umur').value.trim(), jk: $('nut-jk').value, goal: $('nut-goal').value, anggaran: $('nut-anggaran').value,
+    optimistic({ q: { mode: 'admin', fn: 'saveClientNutrition', args: [id, { tinggi: (function (v) { return v && !isNaN(Number(v)) ? String(lIn(Number(v))) : v; })($('nut-tinggi').value.trim().replace(',', '.')), umur: $('nut-umur').value.trim(), jk: $('nut-jk').value, goal: $('nut-goal').value, anggaran: $('nut-anggaran').value,
       pantangan: nutPicked('nut-tags'), kondisi: nutPicked('nut-kondisi'), aktif: $('nut-aktif').checked }] },
       sheet: true, ok: 'Data gizi disimpan.', label: 'Data gizi', then: function (res) { nutFromWrite(id, res); } });
   };
@@ -9220,7 +9223,7 @@
   function pgChangeText(sum, unit) {
     if (!sum || sum.count < 2) return 'Catatan pertama. Catat lagi nanti untuk melihat perubahan.';
     const c = sum.change;
-    return (c === 0 ? 'Tidak berubah' : (c < 0 ? '−' : '+') + pgNum(Math.abs(c)) + ' ' + unit) + ' sejak ' + pgLabel(sum.first.tanggal);
+    return (c === 0 ? 'Tidak berubah' : (c < 0 ? '−' : '+') + pgNum(Math.abs(mOut(c, unit))) + ' ' + mU(unit)) + ' sejak ' + pgLabel(sum.first.tanggal);
   }
 
   // Grafik garis SVG tanpa pustaka. Titik bisa disentuh untuk melihat nilainya.
@@ -9229,7 +9232,9 @@
     if (!pts.length) return '';
     const W = 300, H = 128, padX = 14, top = 16, bottom = 24;
     const ts = pts.map(p => pgDate(p.tanggal).getTime());
-    const vs = pts.map(p => p[key]);
+    // Fase AM (W7): 'kg' / 'cm' tampil di satuan orang ini (lb / in); satuan lain tetap.
+    const vs = pts.map(p => Number(mOut(p[key], unit)));
+    unit = mU(unit);
     const t0 = Math.min.apply(null, ts), t1 = Math.max.apply(null, ts);
     let v0 = Math.min.apply(null, vs), v1 = Math.max.apply(null, vs);
     const pad = Math.max((v1 - v0) * 0.2, 0.5);
@@ -9248,7 +9253,7 @@
   function pgBlockHtml(d, m) {
     const sum = d.summary && d.summary[m[0]];
     if (!sum) return '';
-    return '<div class="pg-block"><div class="row-between"><span class="label">' + m[1] + '</span><span class="pg-now num">' + h(pgNum(sum.last.nilai)) + ' <small>' + m[2] + '</small></span></div>' +
+    return '<div class="pg-block"><div class="row-between"><span class="label">' + m[1] + '</span><span class="pg-now num">' + h(pgNum(mOut(sum.last.nilai, m[2]))) + ' <small>' + mU(m[2]) + '</small></span></div>' +
       '<p class="li-sub">' + h(pgChangeText(sum, m[2])) + '</p>' + pgChartSvg(d.entries, m[0], m[2]) + '</div>';
   }
   function pgBlocksHtml(d) {
@@ -9368,7 +9373,7 @@
       const ch = (v, u) => (v > 0 ? '+' : v < 0 ? '−' : '') + String(Math.abs(v)).replace('.', ',') + ' ' + u;
       let html = '<div class="card-ink"><p class="eyebrow">' + h(d.packageName || 'Paketmu') + '</p><p class="num" style="font-size:var(--fs-4xl);font-weight:800">' + d.sessions + ' sesi</p><p class="muted">selesai' + (d.bestStreak ? ' · streak terbaik ' + d.bestStreak + ' minggu' : '') + '</p></div>';
       if (d.measures.length || d.tests.length) {
-        html += '<div class="card-flat stack" style="gap:6px"><p class="eyebrow">Kemajuanmu</p>' + d.measures.map(m => '<div class="row-between"><span>' + h(m.label) + '</span><span class="num" style="font-weight:700">' + h(pgNum(m.first)) + ' → ' + h(pgNum(m.last)) + ' ' + h(m.unit) + ' <span class="li-sub">(' + h(ch(m.change, m.unit)) + ')</span></span></div>').join('') +
+        html += '<div class="card-flat stack" style="gap:6px"><p class="eyebrow">Kemajuanmu</p>' + d.measures.map(m => '<div class="row-between"><span>' + h(m.label) + '</span><span class="num" style="font-weight:700">' + h(pgNum(mOut(m.first, m.unit))) + ' → ' + h(pgNum(mOut(m.last, m.unit))) + ' ' + h(mU(m.unit)) + ' <span class="li-sub">(' + h(ch(mOut(m.change, m.unit), mU(m.unit))) + ')</span></span></div>').join('') +
           d.tests.map(t => '<div class="row-between"><span>' + h(t.label) + '</span><span class="num" style="font-weight:700">' + h(pgNum(t.first)) + ' → ' + h(pgNum(t.latest)) + ' ' + h(t.unit) + (t.improved ? ' 🎉' : '') + '</span></div>').join('') + '</div>';
       }
       html += '<p class="eyebrow" style="margin-top:6px">Bagaimana pengalamanmu?</p>' + d.aspects.map(a => '<div class="row-between" style="gap:8px;flex-wrap:wrap"><span>' + h(a.label) + '</span><span id="pe-st-' + h(a.key) + '">' + starsHtml(a.label, 0, 'window.peStar.bind(null,\'' + h(a.key) + '\')') + '</span></div>').join('') +
@@ -9690,9 +9695,20 @@
   window.pgStep = function (by) {
     const el = $('pg-berat'), lw = pgLastWeight(pg.mode, pg.memberId);
     const cur = parseFloat(String(el.value).replace(',', '.'));
-    const base = isFinite(cur) ? cur : (lw ? Number(lw.nilai) : 60);
-    el.value = String(Math.max(20, Math.round((base + (isFinite(cur) || !lw ? by : 0)) * 10) / 10)).replace('.', ',');
+    const base = isFinite(cur) ? cur : (lw ? Number(wOut(lw.nilai)) : (wU() === 'lb' ? 130 : 60));
+    el.value = String(Math.max(wU() === 'lb' ? 44 : 20, Math.round((base + (isFinite(cur) || !lw ? by : 0)) * 10) / 10)).replace('.', ',');
   };
+  // Label satuan di lembar Catat (Index.html menulis "(kg)" / "(cm)" dan "0,1 kg").
+  function pgUnitLabels(root) {
+    if (wU() === 'kg' && lU() === 'cm') return;
+    root = root || '#sheet-progress';
+    document.querySelectorAll(root + ' label, ' + root + ' [aria-label]').forEach(function (el) {
+      if (el.hasAttribute('aria-label')) el.setAttribute('aria-label', el.getAttribute('aria-label').replace(/0,1 kg/, '0,1 ' + wU()));
+      el.childNodes.forEach(function (n) {
+        if (n.nodeType === 3) n.nodeValue = n.nodeValue.replace(/\(kg\)/g, '(' + wU() + ')').replace(/\(cm\)/g, '(' + lU() + ')');
+      });
+    });
+  }
   window.pgOpenEntry = function (mode, memberId) {
     pg.mode = mode; pg.memberId = memberId || null;
     PG_MEASURES.forEach(function (m) { $('pg-' + m[0]).value = ''; });
@@ -9703,8 +9719,9 @@
     $('pg-entry-title').textContent = mode === 'admin' ? 'Catat progres klien' : 'Catat hari ini';
     // Fase X: berat dulu. Tombol −/＋ mulai dari berat terakhir, jadi biasanya cukup beberapa ketukan.
     const lw = pgLastWeight(mode, memberId);
-    $('pg-berat').placeholder = lw ? String(lw.nilai).replace('.', ',') : '72,4';
-    $('pg-last').textContent = lw ? 'Terakhir ' + String(lw.nilai).replace('.', ',') + ' kg · ' + pgLabel(lw.tanggal) : '';
+    $('pg-berat').placeholder = lw ? String(wOut(lw.nilai)).replace('.', ',') : (wU() === 'lb' ? '160' : '72,4');
+    $('pg-last').textContent = lw ? 'Terakhir ' + String(wOut(lw.nilai)).replace('.', ',') + ' ' + wU() + ' · ' + pgLabel(lw.tanggal) : '';
+    pgUnitLabels();
     openSheet('sheet-progress');
   };
   window.pgSaveEntry = function (e) {
@@ -9713,11 +9730,13 @@
     const data = {};
     let any = false, bad = '';
     PG_MEASURES.forEach(function (m) {
-      const v = $('pg-' + m[0]).value.trim().replace(',', '.');
+      const raw = $('pg-' + m[0]).value.trim().replace(',', '.');
+      // Fase AM (W7): diketik dalam lb / in, disimpan kg / cm. Batas dicek di kg / cm, pesan dalam satuan orang ini.
+      const v = raw && !isNaN(Number(raw)) ? String(mIn(Number(raw), m[2])) : raw;
       data[m[0]] = v;
       if (!v) return;
       any = true;
-      if (!bad && (isNaN(Number(v)) || Number(v) < m[3] || Number(v) > m[4])) bad = m[1] + ' harus antara ' + m[3] + ' dan ' + m[4] + ' ' + m[2] + '.';
+      if (!bad && (isNaN(Number(v)) || Number(v) < m[3] || Number(v) > m[4])) bad = m[1] + ' harus antara ' + pgNum(mOut(m[3], m[2])) + ' dan ' + pgNum(mOut(m[4], m[2])) + ' ' + mU(m[2]) + '.';
     });
     if (!any) return fail('Isi minimal satu ukuran (berat atau lingkar badan).');
     if (bad) { if (/Lengan|Perut|Paha|Dada|Pinggul/.test(bad)) $('pg-more').open = true; return fail(bad); }
@@ -9902,7 +9921,8 @@
   let insOverride = null;   // panel: tafsir klien yang sedang dibuka (versi coach); portal memakai window.myInsight
   function insD() { if (insOverride) return insOverride; const m = window.myInsight; return m && !m.error ? m : null; }
   function insWith(d, fn) { const prev = insOverride; insOverride = d && !d.error ? d : null; try { return fn(); } finally { insOverride = prev; } }
-  function insSigned(v, unit) { v = Number(v) || 0; return (v > 0 ? '+' : v < 0 ? '−' : '') + String(Math.abs(Math.round(v * 10) / 10)).replace('.', ',') + (unit ? ' ' + unit : ''); }
+  // Fase AM (W7): satuan 'kg' / 'cm' dikonversi ke satuan orang ini.
+  function insSigned(v, unit) { v = Number(mOut(Number(v) || 0, unit)); unit = mU(unit); return (v > 0 ? '+' : v < 0 ? '−' : '') + String(Math.abs(Math.round(v * 10) / 10)).replace('.', ',') + (unit ? ' ' + unit : ''); }
   function insNum(v) { return String(Math.round(v * 10) / 10).replace('.', ','); }
   function insSkel(eyebrow) { return '<section class="card-ink insight-hero"><div class="ih-head"><span class="ih-eyebrow">' + h(eyebrow) + '</span></div><div class="skel skel-line" style="width:60%"></div><div class="skel skel-line" style="width:85%"></div></section>'; }
   function insErr(eyebrow) { return '<section class="card-ink insight-hero"><div class="ih-head"><span class="ih-eyebrow">' + h(eyebrow) + '</span></div><p class="ih-empty">Ringkasan belum bisa dimuat. Tarik layar ke bawah untuk menyegarkan.</p></section>'; }
@@ -9914,9 +9934,9 @@
     const b = d.body, r = b.ranges[insRange.v], m = r.measures;
     if (b.sedikit) return insightHeroHtml({ eyebrow: 'Rapor tubuh', empty: 'Catat berat badanmu dua kali atau lebih, lalu lihat tren dan kesimpulannya di sini.', emptyAction: insStartBtn('Catat berat', admin ? "window.pgOpenEntry('admin','" + admin + "')" : "window.pgOpenEntry('member')") });
     const stats = [];
-    if (m.berat) stats.push({ v: insSigned(m.berat.delta), d: 'kg', l: 'Berat' });
-    if (m.pinggang) stats.push({ v: insSigned(m.pinggang.delta), d: 'cm', l: 'Pinggang' });
-    if (m.berat && m.berat.perWeek != null) stats.push({ v: insSigned(m.berat.perWeek), d: 'kg', l: 'per minggu' });
+    if (m.berat) stats.push({ v: insSigned(mOut(m.berat.delta, 'kg')), d: wU(), l: 'Berat' });
+    if (m.pinggang) stats.push({ v: insSigned(mOut(m.pinggang.delta, 'cm')), d: lU(), l: 'Pinggang' });
+    if (m.berat && m.berat.perWeek != null) stats.push({ v: insSigned(mOut(m.berat.perWeek, 'kg')), d: wU(), l: 'per minggu' });
     const ch = !admin && pg.data && !pg.data.error ? pg.data.challenge : null;
     if (ch) stats.push({ v: Math.min(ch.done, ch.target) + '/' + ch.target, l: 'Sesi bulan ini' });
     return insightHeroHtml({ eyebrow: 'Rapor tubuh', range: { key: insRange.v, options: INS_RANGE_OPTS, onPick: "window.setInsRange('%k')" }, stats: stats.slice(0, 4), spark: b.spark.map(p => p.v), text: r.text, actions: insStartBtn(admin ? 'Catat' : 'Catat hari ini', admin ? "window.pgOpenEntry('admin','" + admin + "')" : "window.pgOpenEntry('member')") + shareBtns(admin, ['progres', 'ukuran', 'all']) });
@@ -9952,7 +9972,7 @@
     Object.keys(d.body.labels || {}).forEach(function (k) {
       const pm = d.body.labels[k];
       if (k === 'berat' || k === 'pinggang' || !r[k]) return;
-      rows.push(insRow(pm.short, insNum(r[k].to) + ' ' + pm.unit, insSigned(r[k].delta, pm.unit)));
+      rows.push(insRow(pm.short, insNum(mOut(r[k].to, pm.unit)) + ' ' + mU(pm.unit), insSigned(r[k].delta, pm.unit)));
     });
     (d.fitness.symmetry || []).forEach(function (s) { rows.push(insRow('Simetri ' + s.label.toLowerCase(), 'selisih ' + insNum(Math.abs(s.diff)) + ' cm', s.flag ? 'kanan–kiri belum seimbang' : 'seimbang', s.flag)); });
     return rows.length ? '<div class="ins-list">' + rows.join('') + '</div>' : '';
@@ -9971,7 +9991,7 @@
     Object.keys(d.body.labels || {}).forEach(function (k) {
       const pm = d.body.labels[k];
       if (k === 'berat' || k === 'pinggang' || !r[k]) return;
-      rows.push(insRow(pm.short, insNum(r[k].to) + ' ' + pm.unit, insSigned(r[k].delta, pm.unit)));
+      rows.push(insRow(pm.short, insNum(mOut(r[k].to, pm.unit)) + ' ' + mU(pm.unit), insSigned(r[k].delta, pm.unit)));
     });
     (d.fitness.symmetry || []).forEach(function (s) { rows.push(insRow('Simetri ' + s.label.toLowerCase(), 'selisih ' + insNum(Math.abs(s.diff)) + ' cm', s.flag ? 'kanan–kiri belum seimbang' : 'seimbang', s.flag)); });
     return rows.length ? insCard('Lingkar badan', INS_RANGE_OPTS.filter(o => o[0] === insRange.v)[0][1], '<div class="ins-list">' + rows.join('') + '</div>') : '';
@@ -10035,7 +10055,7 @@
     const rows = d.training.strength.map(function (s) {
       const note = (s.perBw != null ? insNum(s.perBw) + '× berat badan' : '') + (s.stalled ? (s.perBw != null ? ' · ' : '') + 'mandek, coba +1 rep atau +2,5 kg' : '');
       return '<div class="ins-ex"><div class="ins-ex-h"><b>' + h(exNm(s)) + '</b><span class="' + (s.pct < 0 ? 'ins-n warn' : 'ins-n') + '">' + (s.pct == null ? '' : (s.pct > 0 ? '↑ ' : s.pct < 0 ? '↓ ' : '') + Math.abs(s.pct) + '%') + '</span></div>' +
-        '<div class="ins-ex-b"><span class="li-sub">Est. 1RM ' + insNum(s.e1rm) + ' kg' + (note ? ' · ' + h(note) : '') + '</span>' + sparkHtml(s.spark, 'ins-spark') + '</div></div>';
+        '<div class="ins-ex-b"><span class="li-sub">Est. 1RM ' + insNum(wOut(s.e1rm)) + ' ' + wU() + (note ? ' · ' + h(note) : '') + '</span>' + sparkHtml(s.spark, 'ins-spark') + '</div></div>';
     }).join('');
     return insCard('Kekuatan', 'perkiraan 1RM', '<div class="stack" style="gap:12px">' + rows + '</div>');
   }
@@ -10200,7 +10220,7 @@
     if (!hist.length) return '<p class="li-sub rt-nochart">' + icon('bar-chart-3') + ' Grafik muncul setelah rutinitas ini dicatat.</p>';
     const m = rt.metric, val = p => (m === 'durasi' ? Math.round((p.durasi || 0) / 60) : p[m]);
     const pts = hist.map(p => ({ tanggal: p.tanggal, v: val(p) })), last = pts[pts.length - 1];
-    return '<div class="rt-chart"><p class="rt-big"><b class="num">' + h(wkKg(last.v)) + ' ' + RT_METRIC[m][1] + '</b> <span>' + h(pgLabel(last.tanggal)) + '</span></p>' +
+    return '<div class="rt-chart"><p class="rt-big"><b class="num">' + h(m === 'volume' ? wkKg(last.v) : wkN(last.v)) + ' ' + (m === 'volume' ? wU() : RT_METRIC[m][1]) + '</b> <span>' + h(pgLabel(last.tanggal)) + '</span></p>' +
       pgChartSvg(pts, 'v', RT_METRIC[m][1]) +
       '<div class="chips" role="radiogroup" aria-label="Ukuran grafik">' + Object.keys(RT_METRIC).map(k => '<button type="button" role="radio" class="chip chip-lg' + (k === m ? ' active' : '') + '" aria-checked="' + (k === m) + '" data-hari="' + h(hari) + '" onclick="window.rtMetric(\'' + k + '\',this.dataset.hari)">' + RT_METRIC[k][0] + '</button>').join('') + '</div></div>';
   }
@@ -10216,8 +10236,8 @@
     return '<div class="rt-ex"><div class="rt-ex-head">' + exThumbBtn(it, 'wl-thumb', x) +
       '<b>' + h(exNm(it)) + '</b>' + tk + '</div>' + (it.catatan ? '<p class="li-sub">' + h(it.catatan) + '</p>' : '') +
       (it.rest !== '' && it.rest != null ? '<p class="rt-rest">' + icon('timer') + 'Istirahat ' + h(wlRestText(it.rest)) + '</p>' : '') +
-      '<div class="rt-tbl' + (kg ? ' kg' : '') + '"><div class="rt-tr rt-th"><span>SET</span>' + (kg ? '<span>KG</span>' : '') + '<span>' + unit + '</span></div>' +
-      rows.map(r => '<div class="rt-tr"><span>' + (r.w ? 'W' : ++n) + '</span>' + (kg ? '<span class="num">' + (r.kg === '' || r.kg == null ? '–' : h(wlNum(r.kg))) + '</span>' : '') + '<span class="num">' + h(r.rep === '' || r.rep == null ? '–' : r.rep) + '</span></div>').join('') + '</div>' +
+      '<div class="rt-tbl' + (kg ? ' kg' : '') + '"><div class="rt-tr rt-th"><span>SET</span>' + (kg ? '<span>' + wU().toUpperCase() + '</span>' : '') + '<span>' + unit + '</span></div>' +
+      rows.map(r => '<div class="rt-tr"><span>' + (r.w ? 'W' : ++n) + '</span>' + (kg ? '<span class="num">' + (r.kg === '' || r.kg == null ? '–' : h(wlW(r.kg))) + '</span>' : '') + '<span class="num">' + h(r.rep === '' || r.rep == null ? '–' : r.rep) + '</span></div>').join('') + '</div>' +
       (safeHttps(it.video) ? '<a class="btn btn-ghost btn-sm" style="min-height:44px;align-self:flex-start" href="' + h(it.video) + '" target="_blank" rel="noopener noreferrer">' + icon('circle-play') + 'Video contoh</a>' : '') + '</div>';
   }
   window.rtOpen = function (src, hari) {
@@ -10709,7 +10729,7 @@
   let onb = null;
   window.openNutOnb = function () {
     const n = window.myNutrition || {}, p = n.profile || {};
-    onb = { step: 1, needKg: !(n.inputs && n.inputs.kg) || !!(n.inputs && n.inputs.stale), berat: '', tinggi: p.tinggi === '' || p.tinggi == null ? '' : String(p.tinggi).replace('.', ','), jk: p.jk || '', birth: p.birthDate || '', hadBirth: !!p.birthDate || (p.umur !== '' && p.umur != null), umur: '', goal: p.goal || '', pantangan: (p.pantangan || []).slice(), anggaran: p.anggaran || 'standar' };
+    onb = { step: 1, needKg: !(n.inputs && n.inputs.kg) || !!(n.inputs && n.inputs.stale), berat: '', tinggi: p.tinggi === '' || p.tinggi == null ? '' : String(lOut(p.tinggi)).replace('.', ','), jk: p.jk || '', birth: p.birthDate || '', hadBirth: !!p.birthDate || (p.umur !== '' && p.umur != null), umur: '', goal: p.goal || '', pantangan: (p.pantangan || []).slice(), anggaran: p.anggaran || 'standar' };
     nutOnbDraw(); openSheet('modal-nut-onb');
   };
   function nutOnbDraw() {
@@ -10717,9 +10737,9 @@
     $('nut-onb-title').textContent = 'Langkah ' + o.step + ' dari 3';
     let html = '';
     if (o.step === 1) {
-      html = '<div class="field"><label class="label" for="nut-o-tinggi">Tinggi badan (cm)</label><input class="input" id="nut-o-tinggi" type="text" inputmode="decimal" placeholder="170" value="' + h(o.tinggi) + '" oninput="window.nutOnbSet(\'tinggi\', this.value)"></div>' +
+      html = '<div class="field"><label class="label" for="nut-o-tinggi">Tinggi badan (' + lU() + ')</label><input class="input" id="nut-o-tinggi" type="text" inputmode="decimal" placeholder="' + (lU() === 'in' ? '67' : '170') + '" value="' + h(o.tinggi) + '" oninput="window.nutOnbSet(\'tinggi\', this.value)"></div>' +
         '<div class="field"><p class="label">Jenis kelamin</p><div class="seg" style="display:grid;grid-template-columns:1fr 1fr"><button type="button" class="' + (o.jk === 'L' ? 'active' : '') + '" onclick="window.nutOnbSet(\'jk\',\'L\',true)">Laki-laki</button><button type="button" class="' + (o.jk === 'P' ? 'active' : '') + '" onclick="window.nutOnbSet(\'jk\',\'P\',true)">Perempuan</button></div></div>' +
-        (o.needKg ? '<div class="field"><label class="label" for="nut-o-berat">Berat badan sekarang (kg)</label><input class="input" id="nut-o-berat" type="text" inputmode="decimal" placeholder="70" value="' + h(o.berat) + '" oninput="window.nutOnbSet(\'berat\', this.value)"></div>' : '') +
+        (o.needKg ? '<div class="field"><label class="label" for="nut-o-berat">Berat badan sekarang (' + wU() + ')</label><input class="input" id="nut-o-berat" type="text" inputmode="decimal" placeholder="' + (wU() === 'lb' ? '155' : '70') + '" value="' + h(o.berat) + '" oninput="window.nutOnbSet(\'berat\', this.value)"></div>' : '') +
         (o.hadBirth ? '' : '<div class="field"><label class="label" for="nut-o-birth">Tanggal lahir</label><input class="input" id="nut-o-birth" type="date" value="' + h(o.birth) + '" onchange="window.nutOnbSet(\'birth\', this.value)"></div>' +
           '<div class="field"><label class="label" for="nut-o-umur">Atau isi umur saja (tahun)</label><input class="input" id="nut-o-umur" type="text" inputmode="numeric" placeholder="27" value="' + h(o.umur) + '" oninput="window.nutOnbSet(\'umur\', this.value)"></div>');
     } else if (o.step === 2) {
@@ -10744,17 +10764,18 @@
   window.nutOnbGo = function (d) {
     const o = onb;
     if (d > 0 && o.step === 1) {
-      const t = Number(String(o.tinggi).replace(',', '.'));
-      if (!(t >= 100 && t <= 230)) { window.showToast('Tinggi badan harus antara 100 dan 230 cm.'); return; }
+      // Fase AM (W7): diketik dalam in / lb, dicek dan disimpan dalam cm / kg.
+      const t = Number(lIn(Number(String(o.tinggi).replace(',', '.'))));
+      if (!(t >= 100 && t <= 230)) { window.showToast('Tinggi badan harus antara ' + lOut(100) + ' dan ' + lOut(230) + ' ' + lU() + '.'); return; }
       if (!o.jk) { window.showToast('Pilih jenis kelamin.'); return; }
-      if (o.needKg) { const b = Number(String(o.berat).replace(',', '.')); if (!(b >= 20 && b <= 300)) { window.showToast('Isi berat badan antara 20 dan 300 kg.'); return; } }
+      if (o.needKg) { const b = Number(wIn(Number(String(o.berat).replace(',', '.')))); if (!(b >= 20 && b <= 300)) { window.showToast('Isi berat badan antara ' + wOut(20) + ' dan ' + wOut(300) + ' ' + wU() + '.'); return; } }
       if (!o.hadBirth && !o.birth && !String(o.umur).trim()) { window.showToast('Isi tanggal lahir atau umur.'); return; }
     }
     if (d > 0 && o.step === 2 && !o.goal) { window.showToast('Pilih tujuanmu.'); return; }
     if (d > 0 && o.step === 3) {
       const done = busy($('nut-onb-next'), 'Menyimpan…');
-      const weigh = o.needKg ? memberCall('saveMyMeasurement', { berat: String(o.berat).replace(',', '.') }) : Promise.resolve();
-      weigh.then(function () { return memberCall('saveMyNutritionProfile', { tinggi: String(o.tinggi).replace(',', '.'), jk: o.jk, goal: o.goal, pantangan: o.pantangan, anggaran: o.anggaran, birthDate: o.hadBirth ? '' : o.birth, umur: o.hadBirth ? '' : String(o.umur).trim() }); })
+      const weigh = o.needKg ? memberCall('saveMyMeasurement', { berat: String(wIn(Number(String(o.berat).replace(',', '.')))) }) : Promise.resolve();
+      weigh.then(function () { return memberCall('saveMyNutritionProfile', { tinggi: String(lIn(Number(String(o.tinggi).replace(',', '.')))), jk: o.jk, goal: o.goal, pantangan: o.pantangan, anggaran: o.anggaran, birthDate: o.hadBirth ? '' : o.birth, umur: o.hadBirth ? '' : String(o.umur).trim() }); })
         .then(function (r) { done(); window.myNutrition = r; window.patchPortalMore('nutrition', r); window.closeModal(); renderMakan(); window.showToast('Data disimpan.'); window.refreshPortalMore(true); })
         .catch(function (err) { done(); window.showToast(waitErr(err)); });
       return;
@@ -14035,7 +14056,7 @@
     const go = v => 'window.navigate(\'' + v + '\')';
     const next = window.schedules.filter(s => String(s.memberId) === String(me.id) && !isDone(s) && new Date(s.end || s.start) > new Date()).sort(byStart)[0];
     let tiles = '';
-    if (nutTabOn()) tiles += tile(go('public-progress'), 'trending-up', 'Progres', w ? String(w.last.nilai).replace('.', ',') + ' kg' : 'Berat, ukuran, tes');
+    if (nutTabOn()) tiles += tile(go('public-progress'), 'trending-up', 'Progres', w ? String(wOut(w.last.nilai)).replace('.', ',') + ' ' + wU() : 'Berat, ukuran, tes');
     tiles += tile(go('public-pack'), 'package', 'Paket saya', total ? 'Sisa ' + rem + ' dari ' + total + ' sesi' : (me.packageName || 'Lihat paket'), total && rem <= 2 ? 'warn' : '');
     tiles += tile(go('calendar'), 'calendar-days', 'Jadwal', next ? fmtDate(new Date(next.start), { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + fmtTime(new Date(next.start)) : 'Belum ada jadwal');
     tiles += tile(go('public-coaches'), 'dumbbell', 'Coach', 'Profil, jam, chat');
@@ -14908,6 +14929,7 @@
     const p = X().profile;
     c2 += '<div class="ds-group"><p class="ds-gt">Tampilan</p><div class="ds-list"><div class="ds-row ds-static"><b class="grow">Tema</b><div class="seg" id="theme-seg-3" role="radiogroup" aria-label="Tema"></div></div>' +
       (window.langDeskRow ? window.langDeskRow() : '') +   // Fase AM
+      (window.unitDeskRow ? window.unitDeskRow() : '') +   // Fase AM: satuan
       (p ? '<div class="ds-row ds-static"><b class="grow">Warna aksen</b>' + accentSwatches(window.effAccent(p), 'window.setAccent') + '</div>' : '') + '</div></div>';
     const badges = (pg.data && pg.data.badges) || [], got = badges.filter(b => b.earned).length;
     let c3 = '<section class="card ds-card"><div class="row-between"><b>Koleksi badge</b><span class="li-sub">' + got + ' dari ' + badges.length + '</span></div><div class="ds-badges">' +
@@ -15401,7 +15423,7 @@
   // Riwayat catatan ukur: baris ringkas; ketuk = lembar dengan semua angka + Hapus (dulu ikon hapus di tiap baris).
   function cpPgVals(e) {
     const out = [];
-    PG_MEASURES.forEach(function (m) { if (e[m[0]] !== '' && e[m[0]] != null) out.push([m[1], pgNum(e[m[0]]) + ' ' + m[2]]); });
+    PG_MEASURES.forEach(function (m) { if (e[m[0]] !== '' && e[m[0]] != null) out.push([m[1], pgNum(mOut(e[m[0]], m[2])) + ' ' + mU(m[2])]); });
     return out;
   }
   function cpPgHistHtml(memberId) {
@@ -15477,7 +15499,7 @@
       const chg = s.pct == null ? '' : (s.pct > 0 ? '↑ ' : s.pct < 0 ? '↓ ' : '') + Math.abs(s.pct) + '%';
       return '<details class="cp-str"><summary class="cp-row"><span class="grow cp-str-t"><b class="truncate">' + h(exNm(s)) + '</b><span class="li-sub">' + insNum(s.e1rm) + ' kg' + (note ? ' · ' + h(note) : '') + (s.stalled ? ' · <span class="cp-warn">mandek</span>' : '') + '</span></span>' +
         sparkHtml(s.spark, 'ins-spark') + '<span class="cp-str-p' + (s.pct < 0 ? ' cp-warn' : '') + '">' + h(chg) + '</span>' + icon('chevron-down') + '</summary><div class="cp-str-b">' +
-        (full && full.pr ? '<p class="li-sub"><b>PR:</b> ' + h(wkKg(full.pr.berat)) + ' kg × ' + full.pr.rep + ' · estimasi 1RM ' + h(wkKg(full.pr.e1rm)) + ' kg (' + h(pgLabel(full.pr.tanggal)) + ')</p>' : '') +
+        (full && full.pr ? '<p class="li-sub"><b>PR:</b> ' + h(wkKg(full.pr.berat)) + ' ' + wU() + ' × ' + full.pr.rep + ' · estimasi 1RM ' + h(wkKg(full.pr.e1rm)) + ' ' + wU() + ' (' + h(pgLabel(full.pr.tanggal)) + ')</p>' : '') +
         (s.stalled ? '<p class="li-sub cp-warn">Tidak naik 3 minggu: coba +1 rep atau +2,5 kg.</p>' : '') +
         (pts.length > 1 ? pgChartSvg(pts, 'v', 'kg') : '') + '</div></details>';
     }).join('');
@@ -16108,7 +16130,7 @@
       const days = (r && r.days) || [];
       setHTML('wkx-body', days.length ? '<div class="wkx-tbl" role="table" aria-label="Riwayat ' + h(name) + '"><div class="wkx-tr wkx-th" role="row"><span role="columnheader">Tanggal</span><span role="columnheader">Set</span><span role="columnheader">1RM</span></div>' +
         days.map(d => '<div class="wkx-tr" role="row"><span role="cell">' + h(pgLabel(d.tanggal)) + (d.oleh === 'klien' ? ' <span class="pill soft">klien</span>' : '') + '</span><span role="cell" class="li-sub">' +
-          d.sets.map(s => (s.jenis === 'w' ? 'W ' : '') + (s.berat !== '' ? h(wkKg(s.berat)) + ' kg' : '') + (s.rep !== '' ? ' × ' + s.rep : '') + (s.durasi !== '' ? s.durasi + ' dtk' : '') + (s.jarak !== '' ? s.jarak + ' m' : '')).join(', ') +
+          d.sets.map(s => (s.jenis === 'w' ? 'W ' : '') + (s.berat !== '' ? h(wkKg(s.berat)) + ' ' + wU() : '') + (s.rep !== '' ? ' × ' + s.rep : '') + (s.durasi !== '' ? s.durasi + ' dtk' : '') + (s.jarak !== '' ? s.jarak + ' m' : '')).join(', ') +
           '</span><span role="cell" class="num">' + (d.top ? h(wkKg(d.top)) : '–') + '</span></div>').join('') + '</div><p class="hint">365 hari terakhir, terbaru di atas. 1RM = estimasi tertinggi hari itu (Epley).</p>'
         : '<p class="li-sub">Belum ada catatan gerakan ini.</p>');
     }).catch(function (err) { setHTML('wkx-body', '<p class="li-sub">' + h(waitErr(err)) + '</p>'); });
@@ -18491,10 +18513,10 @@
 
   function wkdSetText(s) {
     const p = [];
-    if (s.berat !== '' && s.berat != null) p.push(wkKg(s.berat) + ' kg');
+    if (s.berat !== '' && s.berat != null) p.push(wkKg(s.berat) + ' ' + wU());
     if (s.rep !== '' && s.rep != null) p.push((p.length ? '× ' : '') + s.rep + (p.length ? '' : ' rep'));
     if (s.durasi !== '' && s.durasi != null) p.push(s.durasi >= 60 ? Math.floor(s.durasi / 60) + ':' + String(s.durasi % 60).padStart(2, '0') + ' mnt' : s.durasi + ' dtk');
-    if (s.jarak !== '' && s.jarak != null) p.push(wkKg(s.jarak) + ' m');
+    if (s.jarak !== '' && s.jarak != null) p.push(wkN(s.jarak) + ' m');
     return (s.jenis === 'w' ? 'W · ' : '') + (p.join(' ') || '–');
   }
   // Set terbaik untuk ringkasan: beban terbesar (lalu rep terbanyak) di antara set kerja.
@@ -20618,6 +20640,7 @@
     location.replace((l === 'en' ? 'en/' : '../') + location.search);
   };
   window.renderLangSeg = function () {
+    if (window.renderUnitSeg) window.renderUnitSeg();
     const wrap = document.getElementById('lang-wrap');
     if (wrap) wrap.classList.toggle('hide', !langOn());
     if (!langOn()) return;
@@ -20629,6 +20652,44 @@
       }).join('');
       moveSegThumb(seg);
     });
+  };
+  // Satuan (Fase AM gelombang 4c, W7): kg / lb dan cm / in per orang, disimpan di perangkat. Tampil bila pilihan bahasa
+  // ada atau satuan sudah bukan kg / cm, jadi coach dan klien Indonesia tidak melihat apa pun yang baru.
+  function unitOn() { return langOn() || wU() !== 'kg' || lU() !== 'cm'; }
+  window.unitOn = unitOn;
+  window.setUnit = function (k, v) {
+    const w = k === 'w' ? v : wU(), l = k === 'l' ? v : lU();
+    if (w === wU() && l === lU()) return;
+    setUnits(w, l);
+    // Semua angka berat dan ukuran digambar ulang dari awal: paling aman lewat muat ulang (pilihan ini jarang diubah).
+    location.reload();
+  };
+  function unitSegHtml(k) {
+    const opts = k === 'w' ? [['kg', 'kg'], ['lb', 'lb']] : [['cm', 'cm'], ['in', 'in']], cur = k === 'w' ? wU() : lU();
+    return '<span class="seg-thumb"></span>' + opts.map(function (o) {
+      return '<button type="button" role="radio" aria-checked="' + (o[0] === cur) + '" class="' + (o[0] === cur ? 'active' : '') + '" onclick="window.setUnit(\'' + k + '\',\'' + o[0] + '\')">' + o[1] + '</button>';
+    }).join('');
+  }
+  window.renderUnitSeg = function () {
+    const wrap = document.getElementById('unit-wrap');
+    if (wrap) wrap.classList.toggle('hide', !unitOn());
+    if (!unitOn()) return;
+    [['unit-w', 'w'], ['unit-l', 'l'], ['unit-w-2', 'w'], ['unit-l-2', 'l'], ['unit-w-3', 'w'], ['unit-l-3', 'l']].forEach(function (x) {
+      const seg = document.getElementById(x[0]);
+      if (!seg) return;
+      seg.innerHTML = unitSegHtml(x[1]);
+      moveSegThumb(seg);
+    });
+  };
+  window.unitCardHtml = function () {
+    if (!unitOn()) return '';
+    return '<div class="card-flat stack"><span class="label">Satuan</span><div class="seg" id="unit-w-2" role="radiogroup" aria-label="Satuan berat"></div>' +
+      '<div class="seg" id="unit-l-2" role="radiogroup" aria-label="Satuan panjang"></div><p class="hint">Tersimpan di perangkat ini saja. Data tetap disimpan dalam kg dan cm.</p></div>';
+  };
+  window.unitDeskRow = function () {
+    if (!unitOn()) return '';
+    return '<div class="ds-row ds-static"><b class="grow">Berat</b><div class="seg" id="unit-w-3" role="radiogroup" aria-label="Satuan berat"></div></div>' +
+      '<div class="ds-row ds-static"><b class="grow">Panjang</b><div class="seg" id="unit-l-3" role="radiogroup" aria-label="Satuan panjang"></div></div>';
   };
   // Pengaturan → Tampilan (panel), di bawah tema.
   window.langCardHtml = function () {

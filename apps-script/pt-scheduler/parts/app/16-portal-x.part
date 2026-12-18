@@ -148,7 +148,7 @@
     const go = v => 'window.navigate(\'' + v + '\')';
     const next = window.schedules.filter(s => String(s.memberId) === String(me.id) && !isDone(s) && new Date(s.end || s.start) > new Date()).sort(byStart)[0];
     let tiles = '';
-    if (nutTabOn()) tiles += tile(go('public-progress'), 'trending-up', 'Progres', w ? String(w.last.nilai).replace('.', ',') + ' kg' : 'Berat, ukuran, tes');
+    if (nutTabOn()) tiles += tile(go('public-progress'), 'trending-up', 'Progres', w ? String(wOut(w.last.nilai)).replace('.', ',') + ' ' + wU() : 'Berat, ukuran, tes');
     tiles += tile(go('public-pack'), 'package', 'Paket saya', total ? 'Sisa ' + rem + ' dari ' + total + ' sesi' : (me.packageName || 'Lihat paket'), total && rem <= 2 ? 'warn' : '');
     tiles += tile(go('calendar'), 'calendar-days', 'Jadwal', next ? fmtDate(new Date(next.start), { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + fmtTime(new Date(next.start)) : 'Belum ada jadwal');
     tiles += tile(go('public-coaches'), 'dumbbell', 'Coach', 'Profil, jam, chat');

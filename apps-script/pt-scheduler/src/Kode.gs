@@ -7411,11 +7411,12 @@ function _parseProgramDays_(input) {
     if (typeof v === 'boolean' || !isFinite(n) || Math.floor(n) !== n || n < min || n > max) throw new Error(label + ' harus bilangan bulat ' + min + ' sampai ' + max + '.');
     return n;
   };
-  const kg = function(v, label) {
+  // Fase AM (W7): gerakan yang diketik dalam lb (u = 'lb') disimpan kg 2 desimal (Zan 18 Des); lainnya 0,5 kg seperti dulu.
+  const kg = function(v, label, lb) {
     if (v === '' || v == null) return '';
     const n = Number(String(v).replace(',', '.'));
     if (typeof v === 'boolean' || !isFinite(n) || n < 0 || n > 500) throw new Error(label + ' harus 0 sampai 500 kg.');
-    return Math.round(n * 2) / 2;
+    return lb ? Math.round(n * 100) / 100 : Math.round(n * 2) / 2;
   };
   const days = input.map(function(d, di) {
     d = d || {};
@@ -7442,7 +7443,7 @@ function _parseProgramDays_(input) {
         x = x || {};
         const r = int(x.rep, 1, rmax, lbl + 'set ' + (si + 1) + ' ' + unit);
         if (r === '') throw new Error(lbl + 'isi ' + unit + ' untuk set ' + (si + 1) + '.');
-        return { rep: r, kg: jenis === 'beban' ? kg(x.kg, lbl + 'set ' + (si + 1) + ' beban') : '', w: x.w ? 1 : 0 };
+        return { rep: r, kg: jenis === 'beban' ? kg(x.kg, lbl + 'set ' + (si + 1) + ' beban', it.u === 'lb') : '', w: x.w ? 1 : 0 };
       });
       const set = skema.length || int(it.set, 1, 20, lbl + 'jumlah set');
       if (set === '') throw new Error(lbl + 'isi jumlah set.');
@@ -7460,7 +7461,7 @@ function _parseProgramDays_(input) {
       if (catatan.length > L.note) throw new Error(lbl + 'catatan maksimal ' + L.note + ' karakter.');
       const item = {
         gerakan: gerakan, exId: exId, set: set, jenis: jenis, repMin: repMin, repMax: repMax,
-        kg: jenis === 'beban' ? kg(it.kg, lbl + 'target beban') : '', rest: int(it.rest, 0, 600, lbl + 'istirahat (detik)'),
+        kg: jenis === 'beban' ? kg(it.kg, lbl + 'target beban', it.u === 'lb') : '', rest: int(it.rest, 0, 600, lbl + 'istirahat (detik)'),
         ss: ss, skema: skema, catatan: catatan, video: video
       };
       item.rep = _programRepText_(item);
@@ -7918,7 +7919,7 @@ function _parseWorkoutEntries_(entries) {
         s = s || {};
         const lbl = gerakan + ' set ' + (i + 1) + ': ';
         let berat = _parseMeasure_(s.berat, 0, L.berat, lbl + 'berat');
-        if (berat !== '') berat = Math.round(berat * 2) / 2;
+        if (berat !== '') berat = e.u === 'lb' ? Math.round(berat * 100) / 100 : Math.round(berat * 2) / 2;   // Fase AM (W7): lb = kg 2 desimal
         const out = {
           berat: berat,
           rep: _workoutInt_(s.rep, 0, L.rep, lbl + 'rep'),
