@@ -528,7 +528,7 @@
       const f = foodLib && foodLib.items.find(x => x.id === e.id);
       if (!f) return null;
       const gram = Math.round(Number(e.gram) * 10) / 10, x = gram / 100, por = gram / f.por[0][1];
-      return { waktu: e.waktu, foodId: e.id, nama: f.n, gram: gram, porsi: r1(por) + ' ' + f.por[0][0].replace(/^1 /, ''), kal: Math.round(f.kal * x), p: r1(f.p * x), l: r1(f.l * x), k: r1(f.k * x), sumber: f.e ? 'perkiraan' : f.r ? 'resep' : 'tkpi' };
+      return { waktu: e.waktu, foodId: e.id, nama: f.n, gram: gram, porsi: f.u && !/^1 /.test(f.por[0][0]) ? r1(gram) + ' g' : r1(por) + ' ' + f.por[0][0].replace(/^1 /, ''), kal: Math.round(f.kal * x), p: r1(f.p * x), l: r1(f.l * x), k: r1(f.k * x), sumber: f.u ? 'usda' : f.e ? 'perkiraan' : f.r ? 'resep' : 'tkpi' };
     }
     const c = e.custom || {}, num = v => Number(String(v == null || v === '' ? 0 : v).replace(',', '.')) || 0;
     const n = Math.max(0.1, Math.min(20, num(e.jumlah) || 1));
@@ -623,14 +623,28 @@
   try { localStorage.removeItem('xnk_foods_v2'); } catch (e) {}   // daftar lama (sebelum resep dan paket menu)
   let foodLib = null;
   const add = { waktu: 'sarapan', q: '', g: '', pick: null, own: false, sel: {} };
-  function foodEnsure() {
-    if (foodLib) return Promise.resolve(foodLib);
-    try { const c = localStorage.getItem(FOOD_KEY); if (c) { foodLib = JSON.parse(c); return Promise.resolve(foodLib); } } catch (e) {}
-    return fetch(FOOD_URL).then(function (r) { if (!r.ok) throw new Error('x'); return r.json(); }).then(function (d) {
+  // Fase AM Wave 5: akun di luar Indonesia (window.worldOn) juga memuat daftar dunia (USDA, ±1.500 makanan umum)
+  // dan menggabungkannya di belakang TKPI. Akun Indonesia tidak pernah mengunduhnya.
+  const WORLD_URL = 'https://xnk.my.id/foods/foods-world.min.json', WORLD_KEY = 'xnk_foods_world_v1';
+  let foodBase = null, foodWorld = null;
+  function libGet(url, key, okV) {
+    try { const c = localStorage.getItem(key); if (c) return Promise.resolve(JSON.parse(c)); } catch (e) {}
+    return fetch(url).then(function (r) { if (!r.ok) throw new Error('x'); return r.json(); }).then(function (d) {
       // Service worker bisa memberi salinan lama dulu (diperbarui di belakang): versi lama dipakai sesi ini saja, tidak disimpan.
-      foodLib = d; if ((d && d.v) >= 3) { try { localStorage.setItem(FOOD_KEY, JSON.stringify(d)); } catch (e) {} } return d;
+      if ((d && d.v) >= okV) { try { localStorage.setItem(key, JSON.stringify(d)); } catch (e) {} } return d;
     });
   }
+  function foodEnsure() {
+    const world = !!(window.worldOn && window.worldOn());
+    if (foodLib && (!world || foodWorld)) return Promise.resolve(foodLib);
+    return Promise.all([foodBase ? foodBase : libGet(FOOD_URL, FOOD_KEY, 3),
+      world ? (foodWorld ? foodWorld : libGet(WORLD_URL, WORLD_KEY, 1).catch(function () { return null; })) : null]).then(function (r) {
+      foodBase = r[0]; foodWorld = r[1];
+      foodLib = foodWorld && foodWorld.items ? Object.assign({}, foodBase, { items: foodBase.items.concat(foodWorld.items) }) : foodBase;
+      return foodLib;
+    });
+  }
+  window.foodLibItem = function (id) { return foodLib ? foodLib.items.find(function (f) { return f.id === id; }) : null; };
   window.openNutAdd = function (waktu) {
     add.waktu = waktu || add.waktu || 'siang'; add.q = ''; add.g = ''; add.pick = null; add.own = false; add.sel = {};
     waktu = add.waktu;
@@ -641,10 +655,15 @@
   function foodMatch(f) {
     const q = add.q.trim().toLowerCase();
     if (add.g && f.g !== add.g) return false;
-    return !q || f.n.toLowerCase().indexOf(q) !== -1;
+    return !q || foodQ(f, q);
+  }
+  // Daftar dunia: setiap kata cocok, urutan bebas ("chicken breast" → "Chicken, broilers or fryers, breast"). TKPI tetap seperti dulu.
+  function foodQ(f, q) {
+    const nm = f.n.toLowerCase();
+    return f.u ? q.split(/\s+/).every(function (w) { return nm.indexOf(w) !== -1; }) : nm.indexOf(q) !== -1;
   }
   function nutPackRow(x, i, kind) {
-    return '<button type="button" class="list-item interactive" style="min-height:52px;text-align:left" onclick="window.nutAddPick(\'' + kind + '\',' + i + ')"><span class="grow" style="min-width:0"><b class="truncate" style="display:block">' + h(x.n || x.nama) + '</b><span class="li-sub">' + h(x.sub) + '</span></span></button>';
+    return '<button type="button" class="list-item interactive" style="min-height:52px;text-align:left" onclick="window.nutAddPick(\'' + kind + '\',' + i + ')"><span class="grow" style="min-width:0"><b class="' + (x.wrap ? '' : 'truncate') + '" style="display:block">' + h(x.n || x.nama) + '</b><span class="li-sub">' + h(x.sub) + '</span></span></button>';
   }
   function nutAddDraw() {
     const el = $('nut-add-body'), n = window.myNutrition || {};
@@ -694,7 +713,7 @@
     else {
       const res = foodLib.items.filter(foodMatch).slice(0, 30);
       html += res.length ? '<div class="stack" style="gap:0" id="nut-add-res">' + res.map(function (f, i) {
-        const q = f.por[0]; return nutPackRow({ n: f.n + (f.e ? ' (perkiraan)' : ''), sub: q[0] + ' (' + q[1] + ' g) · ' + NUT_N(f.kal * q[1] / 100) + ' kkal' }, i, 'db');
+        const q = f.por[0]; return nutPackRow({ wrap: !!f.u, n: f.n + (f.e ? ' (perkiraan)' : ''), sub: q[0] + ' (' + q[1] + ' g) · ' + NUT_N(f.kal * q[1] / 100) + ' kkal' }, i, 'db');
       }).join('') + '</div>' : '<p class="li-sub">Tidak ada yang cocok.</p>';
     }
     html += '<button type="button" class="btn btn-outline btn-lg btn-block" onclick="window.nutAddOwn(true)">' + icon('square-pen') + 'Buat makanan sendiri</button>';

@@ -141,7 +141,16 @@ string into `t('key')` calls would touch thousands of lines and risk the Indones
 - XNK HQ: USD plans; manual PayPal / Wise payment confirmed by Zan like today's bank transfer.
 - English Terms, Privacy (GDPR: roles, legal bases, rights, processors, transfers, retention, number-only login
   stated plainly) and a DPA for coaches; English help pages; support email.
-- Food: USDA FoodData Central (public domain) generic foods as a second offline list beside TKPI.
+- Food (Wave 5, built; Zan 2026-12-18: about 1,500 common foods, fetched by a GitHub workflow): workflow
+  `usda-foods.yml` downloads the public-domain USDA FoodData Central SR Legacy CSV and commits
+  `tools/vendor/usda/sr-legacy.json` (`tools/usda-extract.js`; it runs when the extractor or the workflow changes on a
+  `claude/**` branch). `tools/build-foods-usda.js` picks ~1,530 plain foods (no brands, staples first, caps per USDA
+  category) and writes `foods/foods-world.min.json` (browser, ids `U<fdc_id>`, `u: 1`) and `src/NutrisiDunia.gs`
+  (`NUT_FOODS_WORLD`, server copy for `_foodLogEntry_`, source `usda`); never edit those two by hand,
+  `tests/foods-world.test.js` fails when stale. The app loads the world list only when `window.worldOn()` (stored in
+  localStorage `xnk_foods_world_v1`, merged after TKPI); world foods match every typed word in any order and show their
+  long names on two lines. Indonesian accounts never download it.
+- Exercise notes, cues and XNK templates were already English (Phase AI), so Wave 5 needed no change there.
 
 ## Waves and tasks
 
@@ -152,7 +161,7 @@ string into `t('key')` calls would touch thousands of lines and risk the Indones
   build, screenshots for Zan.
 - [ ] **T-3403** Wave 3: server text in English (errors, insights, push, email, reminders, PDF report).
 - [ ] **T-3404** Wave 4: coach currency + time zone, units per person, international phones + SMS / email buttons.
-- [ ] **T-3405** Wave 5: content — exercise notes, cues, templates in English; USDA food list.
+- [x] **T-3405** Wave 5: content — exercise notes, cues, templates in English; USDA food list.
 - [ ] **T-3406** Wave 6: xnkcoach.id/en, English sign-up, coach search, USD plans in HQ, legal pages + DPA, help
   pages, support email, Play Store listing.
 - [ ] **T-3407** Wave 7: go live publicly (W12).
