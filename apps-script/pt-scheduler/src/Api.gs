@@ -37,10 +37,11 @@ function _apiTable_() {
     hubPayDecide: hubPayDecide,
     hubNotify: hubNotify,
     getCoachReviews: getCoachReviews,
-    // admin: admin token (193)
+    // admin: admin token (194)
     setAdminLanguage: setAdminLanguage,
     setCoachCurrency: setCoachCurrency,
     setCoachTimeZone: setCoachTimeZone,
+    setCoachCountry: setCoachCountry,
     checkAdminSession: checkAdminSession,
     changeAdminPin: changeAdminPin,
     getAdminBootstrap: getAdminBootstrap,
@@ -321,6 +322,7 @@ function _apiAdmin_() {
     setAdminLanguage: 1,
     setCoachCurrency: 1,
     setCoachTimeZone: 1,
+    setCoachCountry: 1,
     checkAdminSession: 1,
     changeAdminPin: 1,
     getAdminBootstrap: 1,
@@ -519,6 +521,7 @@ function _apiWrites_() {
   return {
     setCoachCurrency: 1,
     setCoachTimeZone: 1,
+    setCoachCountry: 1,
     setAdminLanguage: 1,
     setMyLanguage: 1,
     setCoachPin: 1,

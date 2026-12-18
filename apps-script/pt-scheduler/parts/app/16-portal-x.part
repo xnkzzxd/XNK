@@ -667,7 +667,7 @@
   const regx = { step: 0, phone: '', name: '', goal: '', pkg: '', coach: '', resume: 0 };
   const REG_T = ['', 'Nama', 'Paket & coach', 'Jadwal pertama', 'Tubuh & tujuan', 'Form kesehatan'];
   window.regOpen = function (phone) {
-    Object.assign(regx, { step: 1, phone: sanitizePhone(phone || window._pendingPhone || ''), name: '', goal: '', pkg: '', coach: '', resume: 0 });
+    Object.assign(regx, { step: 1, phone: phoneIn(phone || window._pendingPhone || ''), name: '', goal: '', pkg: '', coach: '', resume: 0 });
     if (!regx.phone) { window.navigate('public-login'); return; }
     regDraw();
     openSheet('sheet-reg');

@@ -118,6 +118,10 @@
         window.XNK_TZ = z;
         try { if (z === 'Asia/Jakarta') localStorage.removeItem('xnk_tz'); else localStorage.setItem('xnk_tz', z); } catch (e) {}
       }
+      window.XNK_DIAL = loc && loc.dial ? String(loc.dial) : '62';   // Fase AM (4d): kode telepon negara akun
+      window.XNK_CC = loc && loc.cc ? String(loc.cc) : 'ID';
+      window.XNK_CCSET = loc && loc.ccSet ? String(loc.ccSet) : '';
+      if (window.phoneFieldsFix) window.phoneFieldsFix();
       const c = loc && loc.cur ? String(loc.cur) : 'IDR';
       if (c === curCode()) { curPaint(); return; }
       window.XNK_CUR = c;
@@ -202,11 +206,41 @@
     }
 
     // Nomor WA Indonesia ke format 62xxxxxxxxxx (digit saja).
+    // Fase AM (4d): + / 00 di depan = nomor internasional; akun di luar Indonesia (loc.dial) memberi nomor lokal
+    // kode negaranya, sama dengan _normalizePhone_ di server. Akun Indonesia: aturan lama persis.
     function sanitizePhone(phone) {
-      let p = String(phone == null ? '' : phone).replace(/\D/g, '');
-      if (p.startsWith('0')) p = '62' + p.substring(1);
-      else if (p.startsWith('8')) p = '62' + p;
-      return p;
+      const s = String(phone == null ? '' : phone).trim();
+      let p = s.replace(/\D/g, '');
+      if (s.charAt(0) === '+') return p;
+      if (p.startsWith('00')) return p.substring(2);
+      const dial = window.XNK_DIAL || '62';
+      if (dial === '62') {
+        if (p.startsWith('0')) p = '62' + p.substring(1);
+        else if (p.startsWith('8')) p = '62' + p;
+        return p;
+      }
+      if (!p) return '';
+      if (p.startsWith('0')) return dial + p.substring(1);
+      if (p.startsWith(dial) && p.length >= dial.length + 8) return p;
+      return dial + p;
+    }
+    // Nomor yang diketik, untuk dikirim ke server: + tetap di depan (nomor internasional), selain itu sama
+    // dengan sanitizePhone. Server menormalkan lagi dengan negara akun.
+    function phoneIn(phone) {
+      // Kolom dengan kode negara pilihan (data-dial, Fase AM 4d): nomor lokal diberi kode itu.
+      if (phone && typeof phone === 'object' && 'value' in phone) {
+        const el = phone, v = String(el.value || '').trim(), d = el.dataset && el.dataset.dial;
+        if (d && v.charAt(0) !== '+' && !v.replace(/\D/g, '').startsWith('00')) {
+          let p = v.replace(/\D/g, '');
+          if (p.startsWith('0')) p = p.substring(1);
+          else if (p.startsWith(d) && p.length >= d.length + 8) p = p.substring(d.length);
+          return p ? '+' + d + p : '';
+        }
+        phone = v;
+      }
+      const s = String(phone == null ? '' : phone).trim();
+      if (s.charAt(0) === '+' || s.replace(/\D/g, '').startsWith('00')) return '+' + sanitizePhone(s);
+      return sanitizePhone(s);
     }
 
     function escapeHtml(str) {

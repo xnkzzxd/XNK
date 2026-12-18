@@ -540,7 +540,7 @@
     const data = {
       id: window.selectedMemberId,
       name: $('edit-member-name').value,
-      phone: sanitizePhone($('edit-member-phone').value),
+      phone: phoneIn($('edit-member-phone').value),
       goal: $('edit-member-goal').value,
       totalSessions: parseInt($('edit-member-total').value, 10),
       usedSessions: parseInt($('edit-member-used').value, 10),
@@ -675,7 +675,7 @@
     e.preventDefault();
     const data = {
       name: $('member-name').value,
-      phone: sanitizePhone($('member-phone').value),
+      phone: phoneIn($('member-phone')),
       goal: $('member-goal').value,
       totalSessions: parseInt($('member-total-sessions').value, 10),
       usedSessions: parseInt($('member-used-sessions').value, 10),

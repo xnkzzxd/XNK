@@ -188,6 +188,8 @@ function _pruneReminderLog_(now) {
 
 /** Nomor WA Indonesia -> "628xxxxxxxxx" (digit saja), atau null kalau tidak valid. */
 function _rmdNormalizePhone_(phone) {
+  // Fase AM (4d): nomor dengan + / 00 atau akun di luar Indonesia: digit internasional 8–15 angka.
+  if (_phoneIntl_(phone) || _dial_() !== '62') { var q = _normalizePhone_(phone); return /^[1-9]\d{7,14}$/.test(q) ? q : null; }
   var p = String(phone == null ? '' : phone).replace(/\D/g, '');
   if (p.indexOf('620') === 0) p = '62' + p.slice(3);        // "6208…" salah ketik
   else if (p.indexOf('62') === 0) { /* sudah internasional */ }
