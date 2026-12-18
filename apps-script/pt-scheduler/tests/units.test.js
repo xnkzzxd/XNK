@@ -83,6 +83,8 @@ test('browser: sentences in kg / cm read in lb / in; without a choice the text i
   assert.equal(u.unitText('Volume 1.500 kg'), 'Volume 3.307 lb');
   assert.equal(u.unitText('Bench 60kg x 8'), 'Bench 132,3lb x 8');
   assert.equal(u.unitText('Sembunyikan beban (kg)'), 'Sembunyikan beban (kg)');
+  assert.equal(u.unitText('Naik dari 40 ke 66,8 kg.'), 'Naik dari 88,2 ke 147,3 lb.');
+  assert.equal(u.unitText('60–70 kg'), '132,3–154,3 lb');
   assert.equal(u.escapeHtml('Rekor baru: Squat 55 kg'), 'Rekor baru: Squat 121,3 lb');
   const w = browser({ xnk_uw: 'lb' }).api;
   assert.equal(w.unitText('80 kg, 90 cm'), '176,4 lb, 90 cm');
