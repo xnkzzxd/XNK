@@ -789,7 +789,7 @@ function _memberPublicProfile_(row, lockOn) {
  */
 function memberLoginByPhone(phone) {
   const target = _normalizePhone_(phone);
-  if (!/^62\d{8,13}$/.test(target)) throw new Error('Nomor WhatsApp tidak valid.');
+  if (!_phoneOk_(phone)) throw new Error('Nomor WhatsApp tidak valid.');
   const cache = CacheService.getScriptCache();
   const memberLoginMaxFails = _numProp_('MEMBER_LOGIN_MAX_FAILS', MEMBER_LOGIN_MAX_FAILS);
   const loginLockSeconds = _numProp_('LOGIN_LOCK_SECONDS', LOGIN_LOCK_SECONDS);
@@ -1030,12 +1030,23 @@ function _escHtml_(text) {
   return escapeHtmlTelegram(text).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-// Normalisasi nomor WA Indonesia ke "62xxxxxxxxxx" (digit saja).
+// Normalisasi nomor WA ke digit internasional ("62xxxxxxxxxx"). Fase AM (4d): + / 00 di depan = nomor internasional;
+// akun di luar Indonesia (COACH_COUNTRY) memberi nomor lokal kode negaranya. Akun Indonesia: aturan lama.
 function _normalizePhone_(raw) {
-  let d = String(raw == null ? '' : raw).replace(/\D/g, '');
-  if (d.indexOf('0') === 0) d = '62' + d.slice(1);
-  else if (d.indexOf('8') === 0) d = '62' + d;
-  return d;
+  const s = String(raw == null ? '' : raw).trim();
+  let d = s.replace(/\D/g, '');
+  if (/^\+/.test(s)) return d;
+  if (d.indexOf('00') === 0) return d.slice(2);
+  const dial = _dial_();
+  if (dial === '62') {
+    if (d.indexOf('0') === 0) d = '62' + d.slice(1);
+    else if (d.indexOf('8') === 0) d = '62' + d;
+    return d;
+  }
+  if (!d) return '';
+  if (d.charAt(0) === '0') return dial + d.slice(1);
+  if (d.indexOf(dial) === 0 && d.length >= dial.length + 8) return d;
+  return dial + d;
 }
 
 // Fungsi untuk menulis log ke Spreadsheet
@@ -1192,8 +1203,9 @@ function _validateCoach_(d) {
   const maxLen = function(v, n, label) { if (v.length > n) throw new Error(label + ' maksimal ' + n + ' karakter.'); return v; };
   const name = str(d.name);
   if (!name || name.length > 60) throw new Error('Nama coach wajib diisi, maksimal 60 karakter.');
-  const phone = _normalizePhone_(d.phone);
-  if (phone.length < 10 || phone.length > 15) throw new Error('Nomor WhatsApp coach harus 10-15 angka.');
+  const phone = _phoneStore_(d.phone);
+  const phoneD = _normalizePhone_(d.phone);
+  if (phoneD.length < 10 || phoneD.length > 15) throw new Error('Nomor WhatsApp coach harus 10-15 angka.');
   const specialty = maxLen(str(d.specialty), 200, 'Spesialisasi');
   if (_coachList_(specialty).length > 8 || _coachList_(specialty).some(function(x) { return x.length > 40; })) {
     throw new Error('Spesialisasi maksimal 8 item, masing-masing 40 karakter.');
@@ -1919,7 +1931,7 @@ function _addMemberInternal_(memberData, options) {
       // ── KLIEN BARU: baris baru di MemberData + log "Baru" di Members ──
       id = 'PT-' + new Date().getTime();
       const newRow = [
-        id, memberData.name, memberData.phone.toString(), memberData.goal, dateStr,
+        id, memberData.name, _phoneStore_(memberData.phone), memberData.goal, dateStr,
         "", paketId, paketNama, totalSessions, usedSessions, coachId, coachNama, dateStr
       ];
       if (keyColumnReady) {
@@ -1998,7 +2010,7 @@ function _updateMemberProfile_(memberData) {
   for (let i = 1; i < data.length; i++) {
     if (String(data[i][0]).trim() === targetId) {
       sheet.getRange(i + 1, 2).setValue(memberData.name);
-      sheet.getRange(i + 1, 3).setValue(memberData.phone.toString());
+      sheet.getRange(i + 1, 3).setValue(_phoneStore_(memberData.phone));
       sheet.getRange(i + 1, 4).setValue(memberData.goal);
       sheet.getRange(i + 1, 9).setValue(memberData.totalSessions);
       sheet.getRange(i + 1, 10).setValue(memberData.usedSessions);
@@ -2057,7 +2069,7 @@ function registerNewClient(data) {
   const phone = _normalizePhone_(data.phone);
   const goal = String(data.goal || '').trim().slice(0, 200);
   if (!name) throw new Error('Nama wajib diisi.');
-  if (!/^62\d{8,13}$/.test(phone)) throw new Error('Nomor WhatsApp tidak valid.');
+  if (!_phoneOk_(data.phone)) throw new Error('Nomor WhatsApp tidak valid.');
 
   const pkg = getPriceList().find(function(p) { return String(p.id) === String(data.packageId); });
   if (!pkg) throw new Error('Paket tidak ditemukan. Muat ulang halaman lalu pilih paket lagi.');
@@ -2078,7 +2090,7 @@ function registerNewClient(data) {
   try {
   result = _addMemberInternal_({
     name: name,
-    phone: phone,
+    phone: _phoneStore_(data.phone),
     goal: goal + ' | [' + pkg.namaPaket + ' - ' + sessions + ' Sesi]',
     packageId: pkg.id,
     totalSessions: sessions,
@@ -3853,7 +3865,7 @@ function sendDailyReminderEmail() {
         const title = _escHtml_(sch.title);
 
         const jam = Utilities.formatDate(schDate, timeZone, "HH:mm");
-        const noWa = sch.phone ? sch.phone.toString().replace(/^0/, '62').replace(/\D/g, '') : '';
+        const noWa = sch.phone ? _normalizePhone_(sch.phone) : '';
         const rawMessage = `Halo ${sch.title}, ini Coach. Mengingatkan jadwal latihan kita besok jam ${jam} WIB${notes}. Tolong konfirmasi ya!`;
         const textWA = encodeURIComponent(rawMessage);
         const linkWA = `https://wa.me/${noWa}?text=${textWA}`;

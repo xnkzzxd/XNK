@@ -250,7 +250,7 @@
     const editId = $('coach-edit-id').value;
     const old = editId ? coachList().find(c => String(c.id) === String(editId)) : null;
     const data = {
-      name: $('coach-name').value, phone: sanitizePhone($('coach-phone').value), specialty: $('coach-specialty').value,
+      name: $('coach-name').value, phone: phoneIn($('coach-phone').value), specialty: $('coach-specialty').value,
       bio: $('coach-bio').value, experience: $('coach-experience').value, headline: $('coach-headline').value,
       certifications: $('coach-certs').value, achievements: $('coach-achievements').value,
       location: $('coach-location').value, instagram: $('coach-instagram').value,
@@ -341,6 +341,7 @@
       '<button type="button" class="btn btn-outline btn-block" onclick="window.navigate(\'public-catalog\')">' + icon('package') + 'Lihat paket latihan</button></div>' +
       '</form><div class="auth-art" aria-hidden="true"><div class="art-grid"></div><div class="art-orb o3"></div><div class="art-orb o2"></div><div class="art-orb o1"></div>' +
       '<span class="logo-mark art-logo"></span><div class="art-caption"><b>XNK Personal Training</b><span>Booking latihan tanpa ribet.</span></div></div></div>');
+    if (window.phoneFieldsFix) window.phoneFieldsFix(el);   // Fase AM (4d): awalan kode negara akun
   }
 
   window.showMemberLinkMessage = function (message) {
@@ -354,7 +355,7 @@
   window.handlePublicLogin = function (e) {
     if (e) e.preventDefault();
     const input = $('login-phone');
-    const phone = sanitizePhone(input ? input.value : '');
+    const phone = phoneIn(input ? input.value : '');
     if (!phone) { if (input) input.focus(); return; }
     window.showMemberLinkMessage('');
     if (!hasServer()) { window.showMemberLinkMessage('Mode pratinjau: login tidak tersedia.'); return; }

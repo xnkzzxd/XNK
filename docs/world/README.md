@@ -123,9 +123,15 @@ string into `t('key')` calls would touch thousands of lines and risk the Indones
   The PDF report (part 24) follows too (`rpVol` / `rpVolD`: tonnes become thousand lb; `wrap` runs `unitText`). Not
   converted on purpose: `offline.js` and `app/app.js`, which serve only the old xnk.my.id / hub pages, not
   app.xnkcoach.id.
-- **Phones** (W5, W17): `sanitizePhone` keeps today's `0…` / `8…` → `62…` only when the coach's country is
-  Indonesia; otherwise numbers carry their own country code from a country picker. Client rows get an optional
-  email. Each client gets WhatsApp, SMS (`sms:`) and email (`mailto:`) buttons.
+- **Phones** (W5, W17; numbers built in Wave 4d): one country per coach account, Script Property `COACH_COUNTRY`
+  (ISO code, empty = ID; set once automatically from the owner's device time zone via zone.tab, a hand choice wins,
+  `COACH_COUNTRY_SET`), Pengaturan → Tampilan "Negara (kode telepon)" under Zona waktu. `_normalizePhone_` /
+  `sanitizePhone`: a number typed with `+` or `00` is international; local numbers get the account's calling code
+  (`PHONE_DIAL` / `CC_DIAL`, from libphonenumber); Indonesian accounts keep `0…` / `8…` → `62…`. Non-62 numbers are
+  stored with `+` (`_phoneStore_`) so they are never re-read as local; `_phoneOk_` accepts them only with `+` or on a
+  non-Indonesian account. The `+62` affix on phone fields shows the account's code (`phoneFieldsFix`). Browser saves
+  send `phoneIn()` (keeps `+`). Demo `?gb`. Still to do: an optional client email and SMS (`sms:`) / email
+  (`mailto:`) buttons per client.
 
 ### Front door, money, legal
 - xnkcoach.id/en: English landing, USD prices, sign-up (country, language, currency, time zone), coach search by

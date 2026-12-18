@@ -408,6 +408,7 @@
   // Fase AM: ?usd = akun coach memakai dolar AS (harga contoh dibagi 100 di atas).
   if (/[?&]usd\b/.test(location.search)) props.COACH_CURRENCY = 'USD';
   if (/[?&]ny\b/.test(location.search)) props.COACH_TZ = 'America/New_York';
+  if (/[?&]gb\b/.test(location.search)) { props.COACH_COUNTRY = 'GB'; props.COACH_COUNTRY_SET = 'manual'; }   // Fase AM 4d: akun Inggris (+44)
   // Keuangan Gelombang 1: ?keuangan = Keuangan menyala dengan tagihan terbuka (telat, DP, jatuh tempo), pembayaran dan
   // pengeluaran 6 bulan, info bayar terisi; ?keuangandasar = sama, paket coach Free (Keuangan dasar saja).
   if (/[?&]keuangan(dasar)?\b/.test(location.search)) {
