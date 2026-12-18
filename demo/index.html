@@ -7749,7 +7749,7 @@ div.nb-row { cursor: default; }
   // [id, ikon, judul, kelompok, kata cari]. Kelompok = jarak di daftar (ala macOS), tanpa judul kelompok.
   const SET_SECTIONS = [
     ['tampilan', 'sun-moon', 'Tampilan', 0, 'tema gelap terang fitur klien bahasa mata uang'],
-    ['akun', 'user-round', 'Akun', 0, 'keluar unduh data langganan paket coach aplikasi pasang'],
+    ['akun', 'user-round', 'Akun', 0, 'keluar unduh data langganan paket coach aplikasi pasang perbarui android versi'],
     ['keamanan', 'lock', 'Keamanan', 0, 'pin sandi login sesi kunci'],
     ['paket', 'package', 'Paket & Harga', 1, 'harga kategori urutan'],
     ['jam', 'calendar-clock', 'Jam Operasional', 1, 'jam buka tutup hari'],
@@ -7883,7 +7883,7 @@ div.nb-row { cursor: default; }
     keuangan: function () { return finSettingsHtml(); },
     latihan: function () { return exAliasHtml(); },
     akun: function () {
-      return (window.planCardHtml ? window.planCardHtml() : '') + (window.pasangCardHtml ? window.pasangCardHtml() : '') + (window.unduhCardHtml ? window.unduhCardHtml() : '') + '<div class="card-flat"><div class="row-between"><p class="li-title">Keluar dari perangkat ini</p>' +
+      return (window.planCardHtml ? window.planCardHtml() : '') + (window.pasangCardHtml ? window.pasangCardHtml() : '') + (window.appUpdHtml ? window.appUpdHtml() : '') + (window.unduhCardHtml ? window.unduhCardHtml() : '') + '<div class="card-flat"><div class="row-between"><p class="li-title">Keluar dari perangkat ini</p>' +
         '<button type="button" class="btn btn-outline btn-sm" onclick="window.logoutCurrent()">' + icon('log-out') + ' Keluar</button></div></div>';
     },
     paket: function () { return '<div class="stack" id="pkg-root">' + pkgHtml() + '</div>'; },
@@ -20456,7 +20456,7 @@ div.nb-row { cursor: default; }
     tiles += tile('window.openSettings()', 'sun-moon', 'Tampilan', 'Tema dan warna aksen');
     tiles += tile('window.openMyProfile()', 'user-round', 'Data akun', 'Nama, email, foto');
     setHTML(el, '<div class="px-wrap px-stack px-2col px-saya">' + pxHead('Saya', '') + '<div class="px-band gfx-kontur"></div><div class="px-col px-sticky">' + athleteCardHtml({ hang: true }) + '</div>' +
-      '<div class="px-col">' + (window.pushWrapHtml ? window.pushWrapHtml() : '') + '<div class="px-tiles">' + tiles + '</div>' + (window.posterConsentHtml ? window.posterConsentHtml(false) : '') + (window.dqGroupHtml ? window.dqGroupHtml() : '') +
+      '<div class="px-col">' + (window.pushWrapHtml ? window.pushWrapHtml() : '') + '<div class="px-tiles">' + tiles + '</div>' + (window.posterConsentHtml ? window.posterConsentHtml(false) : '') + (window.dqGroupHtml ? window.dqGroupHtml() : '') + (window.appUpdHtml ? window.appUpdHtml() : '') +
       '<button type="button" class="btn btn-ghost btn-block" onclick="window.logoutCurrent()">' + icon('log-out') + 'Keluar</button></div></div>');
   }
 
@@ -27339,6 +27339,106 @@ window.trDeep = function trDeep(v) {
   if (v && Object.getPrototypeOf(v) === Object.prototype) { const o = {}; for (const k in v) o[k] = trDeep(v[k]); return o; }
   return v;
 };
+  // ── Aplikasi Android: perbarui dari dalam aplikasi + unduhan berkas (2026-12-18, Zan) ─────────────────────────────────
+  // WebView (android/ WebActivity) memberi window.XNKApp (XnkUpdate: cek release app-latest, unduh APK, buka pemasang)
+  // dan window.XNKFiles (XnkFiles: bagikan / simpan). Tanpa jembatan itu (browser, TWA, aplikasi lama) kartu tidak tampil,
+  // kecuali di TWA klien: tautan unduh APK terbaru. Panel: Pengaturan → Akun; portal: Saya (di atas Keluar).
+  var APK_BASE = 'https://github.com/xnkzzxd/' + ['X', 'NK'].join('') + '/releases/download/app-latest/';
+  var au = { info: null, latest: 0, checked: 0, pct: -1, err: '', perm: false, install: false };
+  function auBridge() { try { return window.XNKApp && window.XNKApp.info && window.XNKApp.info() ? window.XNKApp : null; } catch (e) { return null; } }
+  function auInfo() {
+    if (au.info) return au.info;
+    var b = auBridge(); if (!b) return null;
+    try { au.info = JSON.parse(b.info()); } catch (e) { au.info = null; }
+    return au.info;
+  }
+  // TWA (aplikasi klien di Chrome): perujuk halaman pertama android-app://<paket>/. Hanya aplikasi hub klien ada di release.
+  var twaPkg = (function () {
+    try {
+      var m = /^android-app:\/\/([a-z0-9_.]+)/i.exec(document.referrer || '');
+      if (m) sessionStorage.setItem('xnk_twa', m[1]);
+      return sessionStorage.getItem('xnk_twa') || '';
+    } catch (e) { return ''; }
+  })();
+  var TWA_APK = { 'id.web.xnk.app': ['X', 'NK'].join('') + '-Android.apk' };
+
+  function auRedraw() {
+    var el = $('au-card'); if (el) el.outerHTML = window.appUpdHtml();
+    paintIcons();
+  }
+  window.xnkAppCb = function (o) {
+    o = o || {};
+    if (o.latest != null) { au.latest = Number(o.latest) || 0; au.checked = Date.now(); au.err = ''; }
+    if (o.pct != null) { au.pct = o.pct; au.err = ''; }
+    if (o.perm) { au.perm = true; au.pct = -1; }
+    if (o.install) { au.install = true; au.pct = -1; }
+    if (o.error) { au.err = o.pct != null || au.pct >= 0 ? 'Unduhan terputus. Coba lagi.' : 'Belum bisa cek versi. Coba lagi nanti.'; au.pct = -1; }
+    auRedraw();
+  };
+  function auCheck(force) {
+    var b = auBridge(); if (!b) return;
+    if (!force && au.checked && Date.now() - au.checked < 10 * 60000) return;
+    au.checked = Date.now();
+    try { b.check(); } catch (e) {}
+  }
+  window.appUpdGo = function () {
+    var b = auBridge(); if (!b || au.pct >= 0) return;
+    au.err = ''; au.install = false;
+    if (!au.perm) au.pct = 0;
+    au.perm = false;
+    try { b.update(); } catch (e) { au.pct = -1; au.err = 'Unduhan gagal. Coba lagi.'; }
+    auRedraw();
+  };
+
+  /** Kartu "Aplikasi Android". '' di luar aplikasi Android. */
+  window.appUpdHtml = function () {
+    var i = auInfo();
+    if (!i) {
+      var apk = TWA_APK[twaPkg];
+      if (!apk) return '';
+      return '<div class="card-flat" id="au-card" data-tidy-skip><div class="row-between"><div><p class="li-title">Aplikasi Android</p>' +
+        '<p class="li-sub">Unduh versi terbaru, lalu buka berkasnya untuk memasang.</p></div>' +
+        '<a class="btn btn-outline btn-sm" href="' + APK_BASE + apk + '" rel="noopener">' + icon('download') + ' Unduh</a></div></div>';
+    }
+    if (!i.apk) return '';
+    setTimeout(function () { auCheck(false); }, 0);
+    var newer = au.latest > (Number(i.code) || 0), sub, btn = '';
+    if (au.pct >= 0) sub = 'Mengunduh… ' + au.pct + '%';
+    else if (au.perm) sub = 'Izinkan "Pasang aplikasi tak dikenal" untuk aplikasi ini, lalu kembali dan ketuk Perbarui.';
+    else if (au.install) sub = 'Ketuk Perbarui / Pasang di layar Android.';
+    else if (au.err) sub = au.err;
+    else if (!au.latest) sub = 'Versi ' + (i.name || i.code) + ' · memeriksa…';
+    else sub = 'Versi ' + (i.name || i.code) + (newer ? ' · versi baru tersedia' : ' · sudah terbaru');
+    if (au.pct >= 0) btn = '<button type="button" class="btn btn-outline btn-sm" disabled><span class="spin" aria-hidden="true"></span> ' + au.pct + '%</button>';
+    else if (newer || au.perm || au.install || (au.err && au.latest)) btn = '<button type="button" class="btn ' + (newer ? 'btn-primary' : 'btn-outline') + ' btn-sm" onclick="window.appUpdGo()">' + icon('download') + ' Perbarui</button>';
+    else btn = '<button type="button" class="btn btn-outline btn-sm" onclick="window.appUpdCheck()">' + icon('refresh-cw') + ' Cek</button>';
+    return '<div class="card-flat" id="au-card" data-tidy-skip><div class="row-between"><div><p class="li-title">Aplikasi Android</p>' +
+      '<p class="li-sub" role="status" aria-live="polite">' + h(sub) + '</p></div>' + btn + '</div></div>';
+  };
+  window.appUpdCheck = function () { au.err = ''; au.latest = 0; auCheck(true); auRedraw(); };
+  // Kembali dari layar izin Android: cek lagi supaya tombol siap.
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && au.perm && $('au-card')) auRedraw(); });
+
+  // ── Unduhan berkas di WebView: <a download href="blob:…"> tidak berbuat apa-apa di sana (laporan PDF, invoice,
+  // Excel, poster…). Dengan XNKFiles, klik seperti itu dikirim ke aplikasi, yang menyimpannya di Download / Galeri.
+  (function () {
+    var nf = function () { try { return window.XNKFiles && window.XNKFiles.ok() === '1' ? window.XNKFiles : null; } catch (e) { return null; } };
+    if (!nf()) return;
+    var MIME = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webm: 'video/webm', mp4: 'video/mp4', csv: 'text/csv', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+    var click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      var href = this.href || '', name = this.getAttribute('download');
+      if (name == null || !/^(blob|data):/.test(href) || !nf()) return click.apply(this, arguments);
+      name = name || 'berkas';
+      fetch(href).then(function (r) { return r.blob(); }).then(function (blob) {
+        return new Promise(function (ok, no) { var fr = new FileReader(); fr.onload = function () { ok({ blob: blob, d: String(fr.result).split(',')[1] || '' }); }; fr.onerror = no; fr.readAsDataURL(blob); });
+      }).then(function (x) {
+        var ext = (/\.([a-z0-9]+)$/i.exec(name) || [])[1] || '';
+        var type = MIME[ext.toLowerCase()] || x.blob.type || 'application/octet-stream';
+        if (nf().save(x.d, name, type) !== '1' && window.showToast) window.showToast('Gagal menyimpan berkas. Coba lagi.');
+      }).catch(function () { if (window.showToast) window.showToast('Gagal menyimpan berkas. Coba lagi.'); });
+    };
+  })();
 })();
 </script>
 
