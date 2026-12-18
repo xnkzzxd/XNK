@@ -120,7 +120,9 @@ string into `t('key')` calls would touch thousands of lines and risk the Indones
   (Zan 2026-12-18: 135 lb → 61.23 kg → shows 135 lb) only when the save carries `u:'lb'` (workout entry, program
   item, measurement); kg saves keep the old 0.5 / 0.1 rounding. Server sentences ("Turun 3,6 kg", moments, insight,
   toasts) are converted in the browser by `unitText` inside `escapeHtml` / `showToast`. Logger plates use 45 lb bars.
-  Not yet converted: the PDF report (part 24), `offline.js` and `app/app.js` (Wave 4c part 2).
+  The PDF report (part 24) follows too (`rpVol` / `rpVolD`: tonnes become thousand lb; `wrap` runs `unitText`). Not
+  converted on purpose: `offline.js` and `app/app.js`, which serve only the old xnk.my.id / hub pages, not
+  app.xnkcoach.id.
 - **Phones** (W5, W17): `sanitizePhone` keeps today's `0…` / `8…` → `62…` only when the coach's country is
   Indonesia; otherwise numbers carry their own country code from a country picker. Client rows get an optional
   email. Each client gets WhatsApp, SMS (`sms:`) and email (`mailto:`) buttons.

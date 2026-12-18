@@ -187,7 +187,13 @@
     function unitText(str) {
       const lb = unitW() === 'lb', inch = unitL() === 'in';
       if (!lb && !inch) return str;
-      return String(str).replace(/(\d+(?:[.,]\d+)*)(\s?)(kg|cm)\b/g, function (all, num, sp, u) {
+      const conv = function (num, u) { const n = unitNum(num); return isFinite(n) ? unitFmt(u === 'kg' ? n * LB : n / IN, num) : num; };
+      // "dari 40 ke 66,8 kg", "40 → 66,8 kg", "60–70 kg": angka pertama ikut satuan di belakang.
+      str = String(str).replace(/(\d+(?:[.,]\d+)*)(\s*(?:ke|to|→|–|-)\s*)(\d+(?:[.,]\d+)*)(\s?)(kg|cm)\b/g, function (all, a, mid, b, sp, u) {
+        if (u === 'kg' ? !lb : !inch) return all;
+        return conv(a, u) + mid + conv(b, u) + sp + (u === 'kg' ? 'lb' : 'in');
+      });
+      return str.replace(/(\d+(?:[.,]\d+)*)(\s?)(kg|cm)\b/g, function (all, num, sp, u) {
         if (u === 'kg' ? !lb : !inch) return all;
         const n = unitNum(num);
         if (!isFinite(n)) return all;

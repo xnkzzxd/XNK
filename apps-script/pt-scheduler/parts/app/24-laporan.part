@@ -209,10 +209,23 @@
         pages.push(cv); x = RP_M; y = RP_M;
       }
       function need(hh) { if (y + hh > bottom) newPage(); }
+      // Fase AM: volume dalam satuan pilihan (kg → t / lb → ribu lb). Data tetap kg.
+      const RP_LB = 2.20462262185;
+      function rpVol(v, long, big) {
+        big = big || 10000;
+        if (wU() !== 'lb') return v >= big ? rpN(v / 1000, 1) + (long ? ' ton' : ' t') : rpN(v, 0) + ' kg';
+        const p = v * RP_LB;
+        return p >= big ? rpN(p / 1000, 1) + 'k lb' : rpN(p, 0) + ' lb';
+      }
+      function rpVolD(v) {
+        if (wU() !== 'lb') return Math.abs(v) >= 1000 ? rpDelta(Math.round(v / 100) / 10) + ' t' : rpDelta(v) + ' kg';
+        const p = v * RP_LB;
+        return Math.abs(p) >= 1000 ? rpDelta(Math.round(p / 100) / 10) + 'k lb' : rpDelta(Math.round(p)) + ' lb';
+      }
       function wrap(text, font, maxW) {
         c.font = font;
         const out = [];
-        String(text || '').split('\n').forEach(function (para) {
+        unitText(String(text || '')).split('\n').forEach(function (para) {
           let line = '';
           para.split(/\s+/).forEach(function (w) {
             const t = line ? line + ' ' + w : w;
@@ -264,8 +277,8 @@
         points.forEach(function (p, i) { if (i) c.lineTo(px(i), py(Number(p.v))); else c.moveTo(px(i), py(Number(p.v))); }); c.stroke();
         c.fillStyle = A; [0, points.length - 1].forEach(function (i) { c.beginPath(); c.arc(px(i), py(Number(points[i].v)), 10, 0, Math.PI * 2); c.fill(); });
         c.font = RPF(700, 24); c.fillStyle = INK;
-        c.textAlign = 'left'; c.fillText(rpN(points[0].v) + ' ' + unit, x, y + 24);
-        c.textAlign = 'right'; c.fillText(rpN(points[points.length - 1].v) + ' ' + unit, x + contentW, y + 24);
+        c.textAlign = 'left'; c.fillText(rpN(mOut(points[0].v, unit)) + ' ' + mU(unit), x, y + 24);
+        c.textAlign = 'right'; c.fillText(rpN(mOut(points[points.length - 1].v, unit)) + ' ' + mU(unit), x + contentW, y + 24);
         c.font = RPF(500, 20); c.fillStyle = MUT; c.fillText(pgLabel(points[points.length - 1].tanggal), x + contentW, y + hh - 10);
         c.textAlign = 'left'; c.fillText(pgLabel(points[0].tanggal) + (label ? ' · ' + label : ''), x, y + hh - 10);
         y += hh + 20;
@@ -365,7 +378,7 @@
           c.font = RPF(800, 240, 'big'); track(-12); c.fillStyle = '#f1f0ee'; c.textAlign = 'right'; c.fillText(String(k + 1), tx + tw + 6, y + th + 40); c.textAlign = 'left'; track(0);
           c.restore();
           if (!chip('menang', tx + 20, y + 18, 46, SOFT)) { c.fillStyle = A; c.fillRect(tx + 24, y + 26, 46, 8); }
-          c.font = RPF(800, 54, 'big'); track(-1.5); c.fillStyle = INK; c.fillText(String(w.angka), tx + 24, y + 104); track(0);
+          c.font = RPF(800, 54, 'big'); track(-1.5); c.fillStyle = INK; c.fillText(unitText(String(w.angka)), tx + 24, y + 104); track(0);
           c.font = RPF(800, 24); c.fillText(String(w.judul).slice(0, 26), tx + 24, y + 144);
           c.font = RPF(500, 21); c.fillStyle = MUT; wrap(w.kalimat, RPF(500, 21), tw - 48).slice(0, 2).forEach((ln, li) => c.fillText(ln, tx + 24, y + 180 + li * 28));
         });
@@ -384,8 +397,8 @@
           c.fillStyle = '#ffffff'; c.strokeStyle = MUT; c.lineWidth = 4; c.beginPath(); c.arc(px(a0), y + 26, 11, 0, Math.PI * 2); c.fill(); c.stroke();
           c.fillStyle = A; c.beginPath(); c.arc(px(a1), y + 26, 13, 0, Math.PI * 2); c.fill();
           c.font = RPF(500, 20); c.fillStyle = MUT; c.textAlign = 'center';
-          c.fillText(rpN(a0), px(a0), y + 70); if (a0 !== a1) { c.fillStyle = INK; c.fillText(rpN(a1), px(a1), y + 70); }
-          c.textAlign = 'right'; c.font = RPF(800, 28); c.fillStyle = INK; c.fillText(u.ubah ? rpDelta(u.ubah) + ' ' + u.unit : 'tetap', x + contentW, y + 38); c.textAlign = 'left';
+          c.fillText(rpN(mOut(a0, u.unit)), px(a0), y + 70); if (a0 !== a1) { c.fillStyle = INK; c.fillText(rpN(mOut(a1, u.unit)), px(a1), y + 70); }
+          c.textAlign = 'right'; c.font = RPF(800, 28); c.fillStyle = INK; c.fillText(u.ubah ? rpDelta(mOut(u.ubah, u.unit)) + ' ' + mU(u.unit) : 'tetap', x + contentW, y + 38); c.textAlign = 'left';
           y += 92;
         });
         text('Titik putih = awal periode · titik penuh = terakhir', 20, 500, MUT); gap(8);
@@ -478,10 +491,10 @@
       text('Tiap bagian: satu kalimat inti, satu grafik, lalu "Artinya" untuk membacanya.', 26, 500, MUT); gap(16);
       section('Angka utama');
       tiles((d.headline || []).map(function (t) {
-        const unit = t.unit ? ' ' + t.unit : '';
-        const val = t.key === 'volume' ? (t.value >= 10000 ? rpN(t.value / 1000, 1) + ' t' : rpN(t.value, 0) + ' kg') : t.of ? t.value + '/' + t.of : rpN(t.value) + (t.change ? unit : '');
-        const dl = t.key === 'volume' && t.delta ? (Math.abs(t.delta) >= 1000 ? rpDelta(Math.round(t.delta / 100) / 10) + ' t' : rpDelta(t.delta) + ' kg') : rpDelta(t.delta);
-        const sub = t.change ? (t.delta ? rpDelta(t.delta) + unit + ' sejak awal' : 'tetap') : (t.prev != null ? (t.delta ? dl + ' dari periode lalu' : 'sama dgn periode lalu') : '');
+        const unit = t.unit ? ' ' + mU(t.unit) : '', cv = v => (t.unit && t.key !== 'volume' ? mOut(v, t.unit) : v);
+        const val = t.key === 'volume' ? rpVol(t.value) : t.of ? t.value + '/' + t.of : rpN(cv(t.value)) + (t.change ? unit : '');
+        const dl = t.key === 'volume' && t.delta ? rpVolD(t.delta) : rpDelta(cv(t.delta));
+        const sub = t.change ? (t.delta ? rpDelta(cv(t.delta)) + unit + ' sejak awal' : 'tetap') : (t.prev != null ? (t.delta ? dl + ' dari periode lalu' : 'sama dgn periode lalu') : '');
         return { label: t.label, value: val, sub: sub };
       }));
       if (rp.sec.kehadiran) {
@@ -542,7 +555,7 @@
         const up = all.filter(a => a.kali >= 2 && a.pct > 0).length;
         lead(all.length ? up + ' dari ' + all.length + ' gerakan makin kuat' + ((L.rekor || []).length ? ' · ' + L.rekor.length + ' rekor pribadi.' : '.') : 'Belum ada latihan beban yang dicatat.');
         if (all.length) {
-          table([['Gerakan', 'Set terbaik', 'Perkiraan maks.', 'Perubahan']].concat(all.map(a => [String(a.gerakan).slice(0, 26), a.terbaik ? rpN(a.terbaik.berat) + ' kg × ' + a.terbaik.rep : '–', rpN(a.akhir) + ' kg', a.kali >= 2 ? (a.pct > 0 ? '+' : '') + a.pct + '% ' + (a.pct > 0 ? '↑' : a.pct < 0 ? '↓' : '→') : 'baru 1×'])), [0.4, 0.2, 0.2, 0.2]);
+          table([['Gerakan', 'Set terbaik', 'Perkiraan maks.', 'Perubahan']].concat(all.map(a => [String(a.gerakan).slice(0, 26), a.terbaik ? rpN(wOut(a.terbaik.berat)) + ' ' + wU() + ' × ' + a.terbaik.rep : '–', rpN(wOut(a.akhir)) + ' ' + wU(), a.kali >= 2 ? (a.pct > 0 ? '+' : '') + a.pct + '% ' + (a.pct > 0 ? '↑' : a.pct < 0 ? '↓' : '→') : 'baru 1×'])), [0.4, 0.2, 0.2, 0.2]);
           const ch = all.filter(a => a.titik && a.titik.length > 1).slice(0, 3);
           if (ch.length) {
             const gw = 24, tw = (contentW - gw * (ch.length - 1)) / ch.length, th = 230; need(th + 20);
@@ -551,8 +564,8 @@
               card(tx, y, tw, th);
               c.font = RPF(700, 22); c.fillStyle = INK; c.fillText(String(a.gerakan).slice(0, 22), tx + 20, y + 40);
               spark(a.titik, tx + 24, y + 70, tw - 48, 100);
-              c.font = RPF(600, 20); c.fillStyle = MUT; c.fillText(rpN(a.awal) + ' kg', tx + 20, y + 206);
-              c.textAlign = 'right'; c.fillStyle = INK; c.fillText(rpN(a.akhir) + ' kg', tx + tw - 20, y + 206); c.textAlign = 'left';
+              c.font = RPF(600, 20); c.fillStyle = MUT; c.fillText(rpN(wOut(a.awal)) + ' ' + wU(), tx + 20, y + 206);
+              c.textAlign = 'right'; c.fillStyle = INK; c.fillText(rpN(wOut(a.akhir)) + ' ' + wU(), tx + tw - 20, y + 206); c.textAlign = 'left';
             });
             y += th + 20;
           }
@@ -562,9 +575,9 @@
         const V = AN.volume || {};
         if (L.hari) {
           block('Volume & keseimbangan', 560);
-          lead(L.hari + ' hari latihan · ' + rpN(L.set, 0) + ' set · ' + (L.volume >= 10000 ? rpN(L.volume / 1000, 1) + ' ton' : rpN(L.volume, 0) + ' kg') + ' total' + (L.volumePrev ? ' (periode lalu ' + (L.volumePrev >= 10000 ? rpN(L.volumePrev / 1000, 1) + ' ton' : rpN(L.volumePrev, 0) + ' kg') + ').' : '.'));
-          const kt = v => v >= 10000 ? rpN(v / 1000, 1) + 't' : rpN(v / 1000, 1) + 't';
-          vbars((V.mingguan || []).map(w => ({ l: pgLabel(w.minggu), v: w.v, t: kt(w.v), dim: w.cuti })), V.rataPrev, 'Volume per minggu (ton). Garis putus = rata-rata per minggu periode sebelumnya.');
+          lead(L.hari + ' hari latihan · ' + rpN(L.set, 0) + ' set · ' + rpVol(L.volume, true) + ' total' + (L.volumePrev ? ' (periode lalu ' + rpVol(L.volumePrev, true) + ').' : '.'));
+          const kt = v => (wU() === 'lb' ? rpN(v * RP_LB / 1000, 1) + 'k' : rpN(v / 1000, 1) + 't');
+          vbars((V.mingguan || []).map(w => ({ l: pgLabel(w.minggu), v: w.v, t: kt(w.v), dim: w.cuti })), V.rataPrev, wU() === 'lb' ? 'Volume per minggu (ribu lb). Garis putus = rata-rata per minggu periode sebelumnya.' : 'Volume per minggu (ton). Garis putus = rata-rata per minggu periode sebelumnya.');
           if (AS.fig) {   // figur tubuh: depan + belakang, otot utama penuh, pendukung pudar
             const fh = 560; need(fh + 60); card(x, y, contentW, fh + 20);
             c.drawImage(AS.fig, x + 30, y + 10, fh, fh);
@@ -578,7 +591,7 @@
             wrap('Depan (kiri) dan belakang (kanan). Dihitung dari gerakan yang dicatat di periode ini.', RPF(500, 22), contentW - fh - 100).forEach(function (ln) { c.fillText(ln, lx0, ly); ly += 32; });
             y += fh + 44;
           }
-          if ((V.otot || []).length) { text('Per bagian tubuh', 26, 800, INK); gap(6); hbars(V.otot, v => (v >= 1000 ? rpN(v / 1000, 1) + ' t' : rpN(v, 0) + ' kg')); }
+          if ((V.otot || []).length) { text('Per bagian tubuh', 26, 800, INK); gap(6); hbars(V.otot, v => rpVol(v, false, 1000)); }
           callout(V.tafsir);
         }
       }
@@ -586,7 +599,7 @@
         const T = AN.tubuh || {};
         block('Tubuh', 520);
         const lb = (T.laju || []).find(l => l.key === 'berat');
-        lead((d.tubuh.ukuran || []).length ? (lb ? 'Berat ' + rpDelta(lb.perMinggu) + ' kg per minggu.' : 'Ukuran tubuh periode ini.') : 'Belum ada ukuran tubuh di periode ini.');
+        lead((d.tubuh.ukuran || []).length ? (lb ? 'Berat ' + rpDelta(mOut(lb.perMinggu, 'kg')) + ' ' + wU() + ' per minggu.' : 'Ukuran tubuh periode ini.') : 'Belum ada ukuran tubuh di periode ini.');
         line(d.tubuh.berat, 'berat badan', 'kg');
         deltas(d.tubuh.ukuran || []);
         if ((d.tes || []).length) { gap(6); text('Tes kebugaran', 28, 800, INK); gap(6); table([['Tes', 'Sebelumnya', 'Terakhir', 'Hasil']].concat(d.tes.map(t => [t.label, t.awal == null ? '–' : rpN(t.awal), rpN(t.akhir) + ' ' + String(t.unit).split(' ')[0], t.ubah == null ? 'tes pertama' : t.membaik ? 'membaik ' + rpDelta(t.ubah) : t.ubah === 0 ? 'tetap' : 'turun ' + rpDelta(t.ubah)])), [0.4, 0.2, 0.2, 0.2]); }
