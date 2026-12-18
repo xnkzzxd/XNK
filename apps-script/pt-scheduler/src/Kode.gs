@@ -1804,7 +1804,12 @@ function _getMembersAll_() {
   if (data.length <= 1) return [];
   // Kunci sesi (kolom N) TIDAK ikut dikirim.
   const lockOn = _lockEnabled_();
-  const list = data.slice(1).filter(function(row) { return row[0]; }).map(function(row) { return _memberPublicProfile_(row, lockOn); });
+  const list = data.slice(1).filter(function(row) { return row[0]; }).map(function(row) {
+    const p = _memberPublicProfile_(row, lockOn);
+    const email = _memberEmailOf_(row);   // Fase AM: hanya untuk coach
+    if (email) p.email = email;
+    return p;
+  });
 
   // Urutkan berdasarkan tanggal aktivitas terakhir (lama -> baru) supaya pengelompokan
   // bulan di tab Klien rapi: klien yang baru perpanjang otomatis pindah ke bawah/bulan terbaru.
@@ -1828,7 +1833,15 @@ function _getMembersAll_() {
 /** Admin: tambah klien baru, atau perpanjang kalau No WA sudah terdaftar. */
 function addMember(token, memberData) {
   requireAdmin_(token);
-  return _bumpAfter_('*', _addMemberInternal_(memberData));   // klien baru atau perpanjang lewat nomor yang sama
+  memberData = memberData || {};
+  const email = _emailClean_(memberData.email);
+  if (email === null) throw new Error('Email tidak valid.');
+  const res = _addMemberInternal_(memberData);   // klien baru atau perpanjang lewat nomor yang sama
+  if (email && res && res.id) _locked_(function() {   // Fase AM: email opsional
+    const f = _findMemberRow_(function(row) { return String(row[0]).trim() === String(res.id); });
+    if (f) _memberEmailWrite_(f.sheet, f.rowNum, email);
+  });
+  return _bumpAfter_('*', res);
 }
 
 function _findMemberRowIndexByPhone_(data, phone) {
@@ -2003,6 +2016,8 @@ function updateMemberProfile(token, memberData) {
 }
 
 function _updateMemberProfile_(memberData) {
+  const email = typeof memberData.email === 'undefined' ? undefined : _emailClean_(memberData.email);
+  if (email === null) throw new Error('Email tidak valid.');
   const sheet = _getMemberDataSheet_();
   const data = sheet.getDataRange().getValues();
   const targetId = String(memberData.id).trim();
@@ -2014,6 +2029,7 @@ function _updateMemberProfile_(memberData) {
       sheet.getRange(i + 1, 4).setValue(memberData.goal);
       sheet.getRange(i + 1, 9).setValue(memberData.totalSessions);
       sheet.getRange(i + 1, 10).setValue(memberData.usedSessions);
+      if (typeof email !== 'undefined') _memberEmailWrite_(sheet, i + 1, email);   // Fase AM: email opsional
 
       if (memberData.packageId) {
         const allPackages = getPriceList();

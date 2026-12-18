@@ -527,6 +527,7 @@
     if (!m) return;
     $('edit-member-name').value = m.name || '';
     $('edit-member-phone').value = m.phone || '';
+    if (window.emailField) window.emailField('edit-member-email', m.email);   // Fase AM
     $('edit-member-goal').value = m.goal || '';
     $('edit-member-total').value = m.totalSessions || 10;
     $('edit-member-used').value = m.usedSessions || 0;
@@ -547,6 +548,7 @@
       packageId: $('edit-member-package').value || '',
       coachId: $('edit-member-coach').value || ''
     };
+    if (!$('edit-member-email-f').classList.contains('hide')) data.email = String($('edit-member-email').value || '').trim().toLowerCase();   // Fase AM
     const pkg = window.priceListData.find(p => String(p.id) === String(data.packageId));
     data.packageName = pkg ? pkg.namaPaket : '';
     const coach = window.coaches.find(c => String(c.id) === String(data.coachId));
@@ -648,6 +650,7 @@
     $('member-submit').textContent = renew ? 'Perpanjang' : 'Simpan klien';
     $('member-phone').readOnly = !!renew;
     $('member-phone-hint').classList.toggle('hide', !!renew);
+    if (window.emailField) window.emailField('member-email', '', !!renew);   // Fase AM: email klien opsional
   }
   window.openAddMemberModal = function () {
     memberSheetMode(false);
@@ -682,6 +685,7 @@
       packageId: $('member-package').value || '',
       coachId: $('member-coach').value || ''
     };
+    if (!$('member-email-f').classList.contains('hide') && $('member-email').value.trim()) data.email = $('member-email').value.trim().toLowerCase();   // Fase AM
     const done = busy(e.target.querySelector('button[type=submit]'), 'Menyimpan…');
     adminCall('addMember', data).then(function (res) {
       done();
