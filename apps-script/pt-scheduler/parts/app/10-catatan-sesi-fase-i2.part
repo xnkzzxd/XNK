@@ -355,7 +355,7 @@
   window.handlePublicLogin = function (e) {
     if (e) e.preventDefault();
     const input = $('login-phone');
-    const phone = phoneIn(input ? input.value : '');
+    const phone = phoneIn(input || '');
     if (!phone) { if (input) input.focus(); return; }
     window.showMemberLinkMessage('');
     if (!hasServer()) { window.showMemberLinkMessage('Mode pratinjau: login tidak tersedia.'); return; }

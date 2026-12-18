@@ -1721,6 +1721,9 @@ button.cn-card:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px
 .input-affix:focus-within { border-color: var(--fg); background: var(--surface); box-shadow: 0 0 0 4px color-mix(in srgb, var(--fg) 8%, transparent); }
 .input-affix .affix { display: flex; align-items: center; padding: 0 4px 0 14px; font-weight: 700; color: var(--fg-muted); }
 .input-affix .input { border: 0; background: transparent; box-shadow: none; }
+.input-affix .affix-cc { position: relative; min-width: 44px; gap: 4px; padding-right: 8px; }
+.input-affix .affix-cc::after { content: ''; width: 0; height: 0; border: 5px solid transparent; border-top-color: currentColor; border-bottom: 0; margin-top: 2px; }
+.input-affix .affix-sel { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
 .input-search { position: relative; }
 .input-search svg.lucide { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--fg-muted); pointer-events: none; }
 .input-search .input { padding-left: 42px; background: var(--surface); }
@@ -6248,6 +6251,17 @@ div.nb-row { cursor: default; }
     // Nomor yang diketik, untuk dikirim ke server: + tetap di depan (nomor internasional), selain itu sama
     // dengan sanitizePhone. Server menormalkan lagi dengan negara akun.
     function phoneIn(phone) {
+      // Kolom dengan kode negara pilihan (data-dial, Fase AM 4d): nomor lokal diberi kode itu.
+      if (phone && typeof phone === 'object' && 'value' in phone) {
+        const el = phone, v = String(el.value || '').trim(), d = el.dataset && el.dataset.dial;
+        if (d && v.charAt(0) !== '+' && !v.replace(/\D/g, '').startsWith('00')) {
+          let p = v.replace(/\D/g, '');
+          if (p.startsWith('0')) p = p.substring(1);
+          else if (p.startsWith(d) && p.length >= d.length + 8) p = p.substring(d.length);
+          return p ? '+' + d + p : '';
+        }
+        phone = v;
+      }
       const s = String(phone == null ? '' : phone).trim();
       if (s.charAt(0) === '+' || s.replace(/\D/g, '').startsWith('00')) return '+' + sanitizePhone(s);
       return sanitizePhone(s);
@@ -12116,7 +12130,7 @@ div.nb-row { cursor: default; }
     e.preventDefault();
     const data = {
       name: $('member-name').value,
-      phone: phoneIn($('member-phone').value),
+      phone: phoneIn($('member-phone')),
       goal: $('member-goal').value,
       totalSessions: parseInt($('member-total-sessions').value, 10),
       usedSessions: parseInt($('member-used-sessions').value, 10),
@@ -15423,7 +15437,7 @@ div.nb-row { cursor: default; }
   window.handlePublicLogin = function (e) {
     if (e) e.preventDefault();
     const input = $('login-phone');
-    const phone = phoneIn(input ? input.value : '');
+    const phone = phoneIn(input || '');
     if (!phone) { if (input) input.focus(); return; }
     window.showMemberLinkMessage('');
     if (!hasServer()) { window.showMemberLinkMessage('Mode pratinjau: login tidak tersedia.'); return; }
@@ -17893,7 +17907,7 @@ div.nb-row { cursor: default; }
 
   window.submitRegistration = function (e) {
     e.preventDefault();
-    const data = { name: $('reg-name').value, phone: phoneIn($('reg-phone').value), goal: $('reg-goal').value, packageId: $('reg-data-package-id').value };
+    const data = { name: $('reg-name').value, phone: phoneIn($('reg-phone')), goal: $('reg-goal').value, packageId: $('reg-data-package-id').value };
     if (!$('reg-coach-field').classList.contains('hide')) {
       data.coachId = $('reg-coach').value;
       if (!data.coachId) { window.showToast('Pilih coach dulu.'); $('reg-coach').focus(); return; }
@@ -27250,18 +27264,45 @@ div.nb-row { cursor: default; }
     }).catch(function () {});
   };
   window.ccDial = function (cc) { return CC_DIAL[cc] || ''; };
-  // Kolom nomor WA dengan awalan "+62": di akun luar Indonesia awalannya kode negara akun dan papan ketik boleh "+".
+  // Kolom nomor WA dengan awalan "+62": awalannya kode negara akun, dan bisa diketuk untuk memilih negara lain
+  // (Zan 18 Des). Pilihan per kolom disimpan di input.dataset.dial; phoneIn(input) memakainya.
   window.phoneFieldsFix = function (root) {
     const dl = window.XNK_DIAL || '62';
     (root || document).querySelectorAll('.input-affix').forEach(function (w) {
       const a = w.querySelector('.affix'), inp = w.querySelector('input[type=tel]');
-      if (!a || !inp || !/^\+\d+$/.test(a.textContent.trim())) return;
+      if (!a || !inp) return;
+      if (!a.querySelector('.affix-t')) {
+        if (!/^\+\d+$/.test(a.textContent.trim())) return;
+        a.classList.add('affix-cc');
+        a.innerHTML = '<span class="affix-t"></span><select class="affix-sel" aria-label="Kode negara"></select>';
+        const sel = a.querySelector('.affix-sel');
+        const fill = function () {
+          if (sel.options.length) return;
+          sel.innerHTML = ccOptions().map(function (o) { return '<option value="' + o[0] + '">' + h(o[1]) + '</option>'; }).join('');
+          const cur = inp.dataset.cc || window.XNK_CC || 'ID';
+          sel.value = cur;
+        };
+        sel.addEventListener('pointerdown', fill);
+        sel.addEventListener('focus', fill);
+        sel.addEventListener('change', function () {
+          const d = CC_DIAL[sel.value] || dl;
+          inp.dataset.cc = sel.value;
+          if (d === (window.XNK_DIAL || '62')) { delete inp.dataset.dial; delete inp.dataset.cc; } else inp.dataset.dial = d;
+          phoneAffixPaint(w);
+          inp.focus();
+        });
+      }
       if (!inp.dataset.ph0) inp.dataset.ph0 = inp.placeholder || '';
-      a.textContent = '+' + dl;
-      inp.setAttribute('inputmode', dl === '62' ? 'numeric' : 'tel');
-      inp.placeholder = dl === '62' ? inp.dataset.ph0 : '';
+      phoneAffixPaint(w);
     });
   };
+  function phoneAffixPaint(w) {
+    const dl = window.XNK_DIAL || '62', inp = w.querySelector('input[type=tel]'), t = w.querySelector('.affix-t');
+    const d = inp.dataset.dial || dl;
+    t.textContent = '+' + d;
+    inp.setAttribute('inputmode', d === '62' && dl === '62' ? 'numeric' : 'tel');
+    inp.placeholder = d === '62' ? inp.dataset.ph0 : '';
+  }
   // Portal di layar lebar (Saya → Tampilan).
   window.langDeskRow = function () {
     if (!langOn()) return '';

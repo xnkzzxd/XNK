@@ -129,7 +129,8 @@ string into `t('key')` calls would touch thousands of lines and risk the Indones
   `sanitizePhone`: a number typed with `+` or `00` is international; local numbers get the account's calling code
   (`PHONE_DIAL` / `CC_DIAL`, from libphonenumber); Indonesian accounts keep `0…` / `8…` → `62…`. Non-62 numbers are
   stored with `+` (`_phoneStore_`) so they are never re-read as local; `_phoneOk_` accepts them only with `+` or on a
-  non-Indonesian account. The `+62` affix on phone fields shows the account's code (`phoneFieldsFix`). Browser saves
+  non-Indonesian account. The `+62` affix on phone fields shows the account's code and can be tapped to pick another
+  country for that number (Zan 18 Dec; `phoneFieldsFix`, `input.dataset.dial`). Browser saves
   send `phoneIn()` (keeps `+`). Demo `?gb`. Still to do: an optional client email and SMS (`sms:`) / email
   (`mailto:`) buttons per client.
 

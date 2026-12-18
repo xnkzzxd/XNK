@@ -345,7 +345,7 @@
 
   window.submitRegistration = function (e) {
     e.preventDefault();
-    const data = { name: $('reg-name').value, phone: phoneIn($('reg-phone').value), goal: $('reg-goal').value, packageId: $('reg-data-package-id').value };
+    const data = { name: $('reg-name').value, phone: phoneIn($('reg-phone')), goal: $('reg-goal').value, packageId: $('reg-data-package-id').value };
     if (!$('reg-coach-field').classList.contains('hide')) {
       data.coachId = $('reg-coach').value;
       if (!data.coachId) { window.showToast('Pilih coach dulu.'); $('reg-coach').focus(); return; }

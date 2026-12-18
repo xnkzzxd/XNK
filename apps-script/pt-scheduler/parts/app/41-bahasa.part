@@ -237,18 +237,45 @@
     }).catch(function () {});
   };
   window.ccDial = function (cc) { return CC_DIAL[cc] || ''; };
-  // Kolom nomor WA dengan awalan "+62": di akun luar Indonesia awalannya kode negara akun dan papan ketik boleh "+".
+  // Kolom nomor WA dengan awalan "+62": awalannya kode negara akun, dan bisa diketuk untuk memilih negara lain
+  // (Zan 18 Des). Pilihan per kolom disimpan di input.dataset.dial; phoneIn(input) memakainya.
   window.phoneFieldsFix = function (root) {
     const dl = window.XNK_DIAL || '62';
     (root || document).querySelectorAll('.input-affix').forEach(function (w) {
       const a = w.querySelector('.affix'), inp = w.querySelector('input[type=tel]');
-      if (!a || !inp || !/^\+\d+$/.test(a.textContent.trim())) return;
+      if (!a || !inp) return;
+      if (!a.querySelector('.affix-t')) {
+        if (!/^\+\d+$/.test(a.textContent.trim())) return;
+        a.classList.add('affix-cc');
+        a.innerHTML = '<span class="affix-t"></span><select class="affix-sel" aria-label="Kode negara"></select>';
+        const sel = a.querySelector('.affix-sel');
+        const fill = function () {
+          if (sel.options.length) return;
+          sel.innerHTML = ccOptions().map(function (o) { return '<option value="' + o[0] + '">' + h(o[1]) + '</option>'; }).join('');
+          const cur = inp.dataset.cc || window.XNK_CC || 'ID';
+          sel.value = cur;
+        };
+        sel.addEventListener('pointerdown', fill);
+        sel.addEventListener('focus', fill);
+        sel.addEventListener('change', function () {
+          const d = CC_DIAL[sel.value] || dl;
+          inp.dataset.cc = sel.value;
+          if (d === (window.XNK_DIAL || '62')) { delete inp.dataset.dial; delete inp.dataset.cc; } else inp.dataset.dial = d;
+          phoneAffixPaint(w);
+          inp.focus();
+        });
+      }
       if (!inp.dataset.ph0) inp.dataset.ph0 = inp.placeholder || '';
-      a.textContent = '+' + dl;
-      inp.setAttribute('inputmode', dl === '62' ? 'numeric' : 'tel');
-      inp.placeholder = dl === '62' ? inp.dataset.ph0 : '';
+      phoneAffixPaint(w);
     });
   };
+  function phoneAffixPaint(w) {
+    const dl = window.XNK_DIAL || '62', inp = w.querySelector('input[type=tel]'), t = w.querySelector('.affix-t');
+    const d = inp.dataset.dial || dl;
+    t.textContent = '+' + d;
+    inp.setAttribute('inputmode', d === '62' && dl === '62' ? 'numeric' : 'tel');
+    inp.placeholder = d === '62' ? inp.dataset.ph0 : '';
+  }
   // Portal di layar lebar (Saya → Tampilan).
   window.langDeskRow = function () {
     if (!langOn()) return '';

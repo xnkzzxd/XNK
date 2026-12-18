@@ -73,6 +73,11 @@ test('browser: sanitizePhone and phoneIn follow the account country', () => {
   assert.equal(sanitizePhone('+819012345678'), '819012345678');
   assert.equal(phoneIn('081234567890'), '6281234567890');
   assert.equal(phoneIn('+44 7911 123456'), '+447911123456');
+  // A field whose country box was changed (data-dial) gives local numbers that code.
+  assert.equal(phoneIn({ value: '07911 123456', dataset: { dial: '44' } }), '+447911123456');
+  assert.equal(phoneIn({ value: '447911123456', dataset: { dial: '44' } }), '+447911123456');
+  assert.equal(phoneIn({ value: '+1 415 555 1234', dataset: { dial: '44' } }), '+14155551234');
+  assert.equal(phoneIn({ value: '081234567890', dataset: {} }), '6281234567890');
   ctx.window.XNK_DIAL = '1';
   assert.equal(sanitizePhone('415 555 1234'), '14155551234');
   assert.equal(sanitizePhone('14155551234'), '14155551234');

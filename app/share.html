@@ -1171,6 +1171,9 @@ button.cn-card:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px
 .input-affix:focus-within { border-color: var(--fg); background: var(--surface); box-shadow: 0 0 0 4px color-mix(in srgb, var(--fg) 8%, transparent); }
 .input-affix .affix { display: flex; align-items: center; padding: 0 4px 0 14px; font-weight: 700; color: var(--fg-muted); }
 .input-affix .input { border: 0; background: transparent; box-shadow: none; }
+.input-affix .affix-cc { position: relative; min-width: 44px; gap: 4px; padding-right: 8px; }
+.input-affix .affix-cc::after { content: ''; width: 0; height: 0; border: 5px solid transparent; border-top-color: currentColor; border-bottom: 0; margin-top: 2px; }
+.input-affix .affix-sel { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
 .input-search { position: relative; }
 .input-search svg.lucide { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--fg-muted); pointer-events: none; }
 .input-search .input { padding-left: 42px; background: var(--surface); }

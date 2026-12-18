@@ -675,7 +675,7 @@
     e.preventDefault();
     const data = {
       name: $('member-name').value,
-      phone: phoneIn($('member-phone').value),
+      phone: phoneIn($('member-phone')),
       goal: $('member-goal').value,
       totalSessions: parseInt($('member-total-sessions').value, 10),
       usedSessions: parseInt($('member-used-sessions').value, 10),
