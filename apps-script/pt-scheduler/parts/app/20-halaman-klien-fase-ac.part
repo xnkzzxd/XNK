@@ -201,7 +201,7 @@
   // Riwayat catatan ukur: baris ringkas; ketuk = lembar dengan semua angka + Hapus (dulu ikon hapus di tiap baris).
   function cpPgVals(e) {
     const out = [];
-    PG_MEASURES.forEach(function (m) { if (e[m[0]] !== '' && e[m[0]] != null) out.push([m[1], pgNum(e[m[0]]) + ' ' + m[2]]); });
+    PG_MEASURES.forEach(function (m) { if (e[m[0]] !== '' && e[m[0]] != null) out.push([m[1], pgNum(mOut(e[m[0]], m[2])) + ' ' + mU(m[2])]); });
     return out;
   }
   function cpPgHistHtml(memberId) {
@@ -277,7 +277,7 @@
       const chg = s.pct == null ? '' : (s.pct > 0 ? '↑ ' : s.pct < 0 ? '↓ ' : '') + Math.abs(s.pct) + '%';
       return '<details class="cp-str"><summary class="cp-row"><span class="grow cp-str-t"><b class="truncate">' + h(exNm(s)) + '</b><span class="li-sub">' + insNum(s.e1rm) + ' kg' + (note ? ' · ' + h(note) : '') + (s.stalled ? ' · <span class="cp-warn">mandek</span>' : '') + '</span></span>' +
         sparkHtml(s.spark, 'ins-spark') + '<span class="cp-str-p' + (s.pct < 0 ? ' cp-warn' : '') + '">' + h(chg) + '</span>' + icon('chevron-down') + '</summary><div class="cp-str-b">' +
-        (full && full.pr ? '<p class="li-sub"><b>PR:</b> ' + h(wkKg(full.pr.berat)) + ' kg × ' + full.pr.rep + ' · estimasi 1RM ' + h(wkKg(full.pr.e1rm)) + ' kg (' + h(pgLabel(full.pr.tanggal)) + ')</p>' : '') +
+        (full && full.pr ? '<p class="li-sub"><b>PR:</b> ' + h(wkKg(full.pr.berat)) + ' ' + wU() + ' × ' + full.pr.rep + ' · estimasi 1RM ' + h(wkKg(full.pr.e1rm)) + ' ' + wU() + ' (' + h(pgLabel(full.pr.tanggal)) + ')</p>' : '') +
         (s.stalled ? '<p class="li-sub cp-warn">Tidak naik 3 minggu: coba +1 rep atau +2,5 kg.</p>' : '') +
         (pts.length > 1 ? pgChartSvg(pts, 'v', 'kg') : '') + '</div></details>';
     }).join('');

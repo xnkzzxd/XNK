@@ -113,8 +113,14 @@ string into `t('key')` calls would touch thousands of lines and risk the Indones
   never change); a zone outside the list maps to a city on the same continent with the same January and July offset.
   Any save sets `COACH_TZ_SET` (`auto` / `manual`), so it happens once and the select always wins; `loc.tzSet` tells
   the browser, and the hint says "Diatur otomatis dari perangkat ini."
-- **Units** (W7): data stays metric. Each person's choice (`kg|lb`, `cm|in`; coach setting, client profile) only
-  changes display and input through `fmtW` / `fmtLen` / `parseW`.
+- **Units** (W7, built in Wave 4c): data stays metric. Each person picks `kg|lb` and `cm|in` on their own device
+  (Pengaturan → Tampilan → Satuan, portal Saya; localStorage `xnk_uw` / `xnk_ul`; the card shows only when English is
+  on or a non-default unit is set, so Indonesian coaches see no change). Helpers in `Scripts.html`: `wOut` / `wIn` /
+  `wU`, `lOut` / `lIn` / `lU`, `mOut` / `mIn` / `mU` (identity in kg / cm). Pounds are saved as **kg with 2 decimals**
+  (Zan 2026-12-18: 135 lb → 61.23 kg → shows 135 lb) only when the save carries `u:'lb'` (workout entry, program
+  item, measurement); kg saves keep the old 0.5 / 0.1 rounding. Server sentences ("Turun 3,6 kg", moments, insight,
+  toasts) are converted in the browser by `unitText` inside `escapeHtml` / `showToast`. Logger plates use 45 lb bars.
+  Not yet converted: the PDF report (part 24), `offline.js` and `app/app.js` (Wave 4c part 2).
 - **Phones** (W5, W17): `sanitizePhone` keeps today's `0…` / `8…` → `62…` only when the coach's country is
   Indonesia; otherwise numbers carry their own country code from a country picker. Client rows get an optional
   email. Each client gets WhatsApp, SMS (`sms:`) and email (`mailto:`) buttons.

@@ -518,7 +518,7 @@
   function pgChangeText(sum, unit) {
     if (!sum || sum.count < 2) return 'Catatan pertama. Catat lagi nanti untuk melihat perubahan.';
     const c = sum.change;
-    return (c === 0 ? 'Tidak berubah' : (c < 0 ? '−' : '+') + pgNum(Math.abs(c)) + ' ' + unit) + ' sejak ' + pgLabel(sum.first.tanggal);
+    return (c === 0 ? 'Tidak berubah' : (c < 0 ? '−' : '+') + pgNum(Math.abs(mOut(c, unit))) + ' ' + mU(unit)) + ' sejak ' + pgLabel(sum.first.tanggal);
   }
 
   // Grafik garis SVG tanpa pustaka. Titik bisa disentuh untuk melihat nilainya.
@@ -527,7 +527,9 @@
     if (!pts.length) return '';
     const W = 300, H = 128, padX = 14, top = 16, bottom = 24;
     const ts = pts.map(p => pgDate(p.tanggal).getTime());
-    const vs = pts.map(p => p[key]);
+    // Fase AM (W7): 'kg' / 'cm' tampil di satuan orang ini (lb / in); satuan lain tetap.
+    const vs = pts.map(p => Number(mOut(p[key], unit)));
+    unit = mU(unit);
     const t0 = Math.min.apply(null, ts), t1 = Math.max.apply(null, ts);
     let v0 = Math.min.apply(null, vs), v1 = Math.max.apply(null, vs);
     const pad = Math.max((v1 - v0) * 0.2, 0.5);
@@ -546,7 +548,7 @@
   function pgBlockHtml(d, m) {
     const sum = d.summary && d.summary[m[0]];
     if (!sum) return '';
-    return '<div class="pg-block"><div class="row-between"><span class="label">' + m[1] + '</span><span class="pg-now num">' + h(pgNum(sum.last.nilai)) + ' <small>' + m[2] + '</small></span></div>' +
+    return '<div class="pg-block"><div class="row-between"><span class="label">' + m[1] + '</span><span class="pg-now num">' + h(pgNum(mOut(sum.last.nilai, m[2]))) + ' <small>' + mU(m[2]) + '</small></span></div>' +
       '<p class="li-sub">' + h(pgChangeText(sum, m[2])) + '</p>' + pgChartSvg(d.entries, m[0], m[2]) + '</div>';
   }
   function pgBlocksHtml(d) {
@@ -666,7 +668,7 @@
       const ch = (v, u) => (v > 0 ? '+' : v < 0 ? '−' : '') + String(Math.abs(v)).replace('.', ',') + ' ' + u;
       let html = '<div class="card-ink"><p class="eyebrow">' + h(d.packageName || 'Paketmu') + '</p><p class="num" style="font-size:var(--fs-4xl);font-weight:800">' + d.sessions + ' sesi</p><p class="muted">selesai' + (d.bestStreak ? ' · streak terbaik ' + d.bestStreak + ' minggu' : '') + '</p></div>';
       if (d.measures.length || d.tests.length) {
-        html += '<div class="card-flat stack" style="gap:6px"><p class="eyebrow">Kemajuanmu</p>' + d.measures.map(m => '<div class="row-between"><span>' + h(m.label) + '</span><span class="num" style="font-weight:700">' + h(pgNum(m.first)) + ' → ' + h(pgNum(m.last)) + ' ' + h(m.unit) + ' <span class="li-sub">(' + h(ch(m.change, m.unit)) + ')</span></span></div>').join('') +
+        html += '<div class="card-flat stack" style="gap:6px"><p class="eyebrow">Kemajuanmu</p>' + d.measures.map(m => '<div class="row-between"><span>' + h(m.label) + '</span><span class="num" style="font-weight:700">' + h(pgNum(mOut(m.first, m.unit))) + ' → ' + h(pgNum(mOut(m.last, m.unit))) + ' ' + h(mU(m.unit)) + ' <span class="li-sub">(' + h(ch(mOut(m.change, m.unit), mU(m.unit))) + ')</span></span></div>').join('') +
           d.tests.map(t => '<div class="row-between"><span>' + h(t.label) + '</span><span class="num" style="font-weight:700">' + h(pgNum(t.first)) + ' → ' + h(pgNum(t.latest)) + ' ' + h(t.unit) + (t.improved ? ' 🎉' : '') + '</span></div>').join('') + '</div>';
       }
       html += '<p class="eyebrow" style="margin-top:6px">Bagaimana pengalamanmu?</p>' + d.aspects.map(a => '<div class="row-between" style="gap:8px;flex-wrap:wrap"><span>' + h(a.label) + '</span><span id="pe-st-' + h(a.key) + '">' + starsHtml(a.label, 0, 'window.peStar.bind(null,\'' + h(a.key) + '\')') + '</span></div>').join('') +

@@ -4322,6 +4322,11 @@ div.nb-row { cursor: default; }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = (v, d) => Number(v || 0).toLocaleString(P && P.lang === 'id' ? 'id-ID' : 'en-US', { maximumFractionDigits: d || 0 });
   const kg = v => num(Math.round(Number(v) * 10) / 10, 1);
+  // Fase AM (W7): angka kg / cm dari data → satuan orang ini (lb / in). Tanpa pembantu (kartu mandiri) = kg / cm.
+  const MO = (v, u) => (typeof mOut === 'function' ? mOut(v, u) : v);
+  const MU = u => (typeof mU === 'function' ? mU(u) : u);
+  const KG = v => kg(MO(v, 'kg'));
+  const WU = () => MU('kg');
   const iso = d => String(d || '').slice(0, 10);
   const sign = v => (v > 0 ? '+' : v < 0 ? '−' : '±');
   function fmtDate(s) {
@@ -4364,7 +4369,7 @@ div.nb-row { cursor: default; }
   function setText(s, hideKg) {
     if (!s) return '';
     const w = Number(s.berat) || 0, r = Number(s.rep) || 0;
-    if (w > 0 && r > 0) return hideKg ? '× ' + r : kg(w) + ' kg × ' + r;
+    if (w > 0 && r > 0) return hideKg ? '× ' + r : KG(w) + ' ' + WU() + ' × ' + r;
     if (r > 0) return r + ' ' + T.reps.toLowerCase();
     if (Number(s.durasi) > 0) return fmtDur(s.durasi) || s.durasi + 's';
     return '';
@@ -4381,8 +4386,8 @@ div.nb-row { cursor: default; }
   // Perbandingan: {prev:[sekarang, sebelumnya], pct:true} | start: teks | target: angka
   const cmpPrev = (cur, prev, pct, unit) => (prev == null || prev === '' || !isFinite(prev) ? null : { cur: Number(cur) || 0, prev: Number(prev) || 0, pct: !!pct, unit: unit || '' });
   function bodyText(m, ch, val, unit) {
-    if (val != null && ch == null) return kg(val) + ' ' + unit;
-    return sign(ch) + kg(Math.abs(ch)) + ' ' + unit;
+    if (val != null && ch == null) return kg(MO(val, unit)) + ' ' + MU(unit);
+    return sign(ch) + kg(Math.abs(MO(ch, unit))) + ' ' + MU(unit);
   }
   function measureUnit(k) { return k === 'berat' ? 'kg' : 'cm'; }
   function bodyStats(src, k, per) {
@@ -4392,20 +4397,21 @@ div.nb-row { cursor: default; }
       const unit = measureUnit(m);
       if (per && per.body && per.body[m]) {
         const b = per.body[m];
-        if (k.bodyVal && b.last != null) out.push(stat('m:' + m, T.m[m], kg(b.last) + ' ' + unit, { cmp: { start: b.start && b.start.change != null ? bodyText(m, b.start.change, null, unit) : '' } }));
+        if (k.bodyVal && b.last != null) out.push(stat('m:' + m, T.m[m], kg(MO(b.last, unit)) + ' ' + MU(unit), { cmp: { start: b.start && b.start.change != null ? bodyText(m, b.start.change, null, unit) : '' } }));
         else if (b.change != null) out.push(stat('m:' + m, T.m[m], bodyText(m, b.change, null, unit), { cmp: { start: b.start && b.start.change != null ? bodyText(m, b.start.change, null, unit) : '' } }));
         return;
       }
       const s = (prog.summary || {})[m];
       if (!s) return;
-      if (k.bodyVal) out.push(stat('m:' + m, T.m[m], kg(s.last.nilai) + ' ' + unit, { cmp: { start: s.count >= 2 ? bodyText(m, s.change, null, unit) : '' } }));
+      if (k.bodyVal) out.push(stat('m:' + m, T.m[m], kg(MO(s.last.nilai, unit)) + ' ' + MU(unit), { cmp: { start: s.count >= 2 ? bodyText(m, s.change, null, unit) : '' } }));
       else if (s.count >= 2) out.push(stat('m:' + m, T.m[m], bodyText(m, s.change, null, unit)));
     });
     return out;
   }
   function measureSeries(src, m, per) {
-    if (per && per.body && per.body[m]) return per.body[m].pts.map(p => p.v);
-    return ((src.progress || {}).entries || []).map(e => Number(e[m])).filter(v => v > 0);
+    const u = measureUnit(m);
+    if (per && per.body && per.body[m]) return per.body[m].pts.map(p => Number(MO(p.v, u)));
+    return ((src.progress || {}).entries || []).map(e => Number(e[m])).filter(v => v > 0).map(v => Number(MO(v, u)));
   }
   function measuresWithData(src) {
     const s = (src.progress || {}).summary || {};
@@ -4422,7 +4428,7 @@ div.nb-row { cursor: default; }
       const stats = [
         stat('workouts', T.workouts, String(w.workoutDays), { cmp: { prev: cmpPrev(w.workoutDays, pv.workoutDays) } }),
         stat('duration', T.duration, fmtDur(w.durasi) || '–', { cmp: { prev: w.durasi ? cmpPrev(Math.round(w.durasi / 60), Math.round((pv.durasi || 0) / 60), true) : null } }),
-        stat('volume', T.volume, num(w.volume) + ' kg', { kg: true, cmp: { prev: cmpPrev(w.volume, pv.volume, true) } }),
+        stat('volume', T.volume, num(MO(w.volume, 'kg')) + ' ' + WU(), { kg: true, cmp: { prev: cmpPrev(w.volume, pv.volume, true) } }),
         stat('sets', T.sets, String(w.sets), { cmp: { prev: cmpPrev(w.sets, pv.sets) } }),
         stat('reps', T.reps, num(w.reps), { cmp: { prev: cmpPrev(w.reps, pv.reps, true) } }),
         stat('records', T.records, String(w.prs || 0), { medal: true, cmp: { prev: cmpPrev(w.prs, pv.prs) } }),
@@ -4446,7 +4452,7 @@ div.nb-row { cursor: default; }
     const dur = Number(ses.durasi) || t.dur;
     const stats = [
       stat('duration', T.duration, fmtDur(dur) || '–', { cmp: { prev: prev && prev.durasi && dur ? cmpPrev(Math.round(dur / 60), Math.round(prev.durasi / 60), true) : null } }),
-      stat('volume', T.volume, num(ses.volume || t.vol) + ' kg', { kg: true, cmp: { prev: prev ? cmpPrev(ses.volume || t.vol, prev.volume, true) : null } }),
+      stat('volume', T.volume, num(MO(ses.volume || t.vol, 'kg')) + ' ' + WU(), { kg: true, cmp: { prev: prev ? cmpPrev(ses.volume || t.vol, prev.volume, true) : null } }),
       stat('sets', T.sets, String(ses.sets || t.sets), { cmp: { prev: prev ? cmpPrev(ses.sets || t.sets, prev.sets) : null } }),
       stat('records', T.records, String(ses.prs || 0), { medal: true }),
       stat('exercises', T.exercises, String(day.items.length), { cmp: { prev: prev ? cmpPrev(day.items.length, prev.exercises) : null } }),
@@ -4482,12 +4488,12 @@ div.nb-row { cursor: default; }
       s.push(stat('best', T.bestSet, '× ' + pr.rep, { medal: true }));
       if (first.e1rm > 0 && pts.length > 1) s.push(stat('impr', T.improvement, sign(last.e1rm - first.e1rm) + Math.round(Math.abs(last.e1rm - first.e1rm) / first.e1rm * 100) + '%'));
     } else {
-      s.push(stat('best', T.bestSet, kg(pr.berat) + ' kg × ' + pr.rep, { medal: true }), stat('e1rm', T.e1rm, kg(pr.e1rm) + ' kg', { kg: true }));
-      if (prev && last) s.push(stat('vsprev', T.vsPrev, sign(last.e1rm - prev) + kg(Math.abs(last.e1rm - prev)) + ' kg', { kg: true }));
+      s.push(stat('best', T.bestSet, KG(pr.berat) + ' ' + WU() + ' × ' + pr.rep, { medal: true }), stat('e1rm', T.e1rm, KG(pr.e1rm) + ' ' + WU(), { kg: true }));
+      if (prev && last) s.push(stat('vsprev', T.vsPrev, sign(last.e1rm - prev) + KG(Math.abs(last.e1rm - prev)) + ' ' + WU(), { kg: true }));
       if (pts.length > 2) s.push(stat('impr', T.improvement, sign(last.e1rm - first.e1rm) + Math.round(Math.abs(last.e1rm - first.e1rm) / first.e1rm * 100) + '%'));
     }
     const lifts = exs.filter(e => (e.points || []).filter(p => p.e1rm > 0).length >= 2).sort((a, b) => b.points.length - a.points.length).slice(0, 3)
-      .map(e => ({ n: e.gerakan, pts: e.points.filter(p => p.e1rm > 0).map(p => p.e1rm), last: k.hideKg ? '' : kg(e.points[e.points.length - 1].e1rm) + ' kg' }));
+      .map(e => ({ n: e.gerakan, pts: e.points.filter(p => p.e1rm > 0).map(p => MO(p.e1rm, 'kg')), last: k.hideKg ? '' : KG(e.points[e.points.length - 1].e1rm) + ' ' + WU() }));
     const g = { line: { type: 'line', pts: pts.map(p => p.e1rm) } };
     if (lifts.length) g.lifts = { type: 'lines', series: lifts };
     return { kind: 'record', title: ex.gerakan, date: fmtDate(pr.tanggal), stats: s, graphs: g, fname: 'record-' + pr.tanggal };
@@ -4516,9 +4522,9 @@ div.nb-row { cursor: default; }
     const stats = bodyStats(src, kk, per);
     const series = kk.measures.map(m => ({ n: T.m[m], pts: measureSeries(src, m, per), last: '' })).filter(s => s.pts.length >= 2);
     const pairs = kk.measures.map(function (m) {
-      if (per && per.body && per.body[m]) { const b = per.body[m]; return b.first != null && b.last != null ? { n: T.m[m], a: b.first, b: b.last, unit: measureUnit(m) } : null; }
+      if (per && per.body && per.body[m]) { const b = per.body[m]; return b.first != null && b.last != null ? { n: T.m[m], a: Number(MO(b.first, measureUnit(m))), b: Number(MO(b.last, measureUnit(m))), unit: MU(measureUnit(m)) } : null; }
       const s = ((src.progress || {}).summary || {})[m];
-      return s && s.count >= 2 ? { n: T.m[m], a: s.first.nilai, b: s.last.nilai, unit: measureUnit(m) } : null;
+      return s && s.count >= 2 ? { n: T.m[m], a: Number(MO(s.first.nilai, measureUnit(m))), b: Number(MO(s.last.nilai, measureUnit(m))), unit: MU(measureUnit(m)) } : null;
     }).filter(Boolean);
     const g = {};
     if (series.length) g.lines = { type: 'lines', series: series, noVals: !kk.bodyVal };
@@ -4558,7 +4564,7 @@ div.nb-row { cursor: default; }
     if (weeks.some(v => v > 0)) g.weekbars = { type: 'bars', vals: weeks, cap: T.weeklyVolume };
     return { kind: 'rekap', title: T.monLong[p[1] - 1] + ' ' + p[0], date: T.monthlyRecap, fname: 'recap-' + m.label, vsKey: 'month', graphs: g,
       stats: [stat('sessions', T.sessions, m.sessions + (m.target ? '/' + m.target : ''), { cmp: { prev: cmpPrev(m.sessions, pm.sessions), target: m.target } }), stat('workouts', T.workouts, String(m.workoutDays), { cmp: { prev: cmpPrev(m.workoutDays, pm.workoutDays) } }),
-        stat('volume', T.volume, num(m.volume) + ' kg', { kg: true, cmp: { prev: cmpPrev(m.volume, pm.volume, true) } }), stat('records', T.records, String(m.prs), { medal: true, cmp: { prev: cmpPrev(m.prs, pm.prs) } }), stat('meals', T.mealDays, m.foodDays + ' ' + T.days)] };
+        stat('volume', T.volume, num(MO(m.volume, 'kg')) + ' ' + WU(), { kg: true, cmp: { prev: cmpPrev(m.volume, pm.volume, true) } }), stat('records', T.records, String(m.prs), { medal: true, cmp: { prev: cmpPrev(m.prs, pm.prs) } }), stat('meals', T.mealDays, m.foodDays + ' ' + T.days)] };
   }
   function buildBadges(src) {
     const p = src.progress || {}, list = p.badges || [];
