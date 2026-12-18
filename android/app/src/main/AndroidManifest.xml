@@ -27,6 +27,16 @@
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Share cards from the WebView shell (XnkFiles): cache/share only, read access granted per share. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/xnk_files" />
+        </provider>
         <!-- The browser hands web notifications to the app (they show under the app's name and icon). -->
         <service
             android:name="com.google.androidbrowserhelper.trusted.DelegationService"

@@ -45,6 +45,7 @@ public class WebActivity extends Activity {
             push = new XnkPush.Bridge(this, web);
             web.addJavascriptInterface(push, "XNKPush");
         }
+        web.addJavascriptInterface(new XnkFiles(this), "XNKFiles"); // share cards: share sheet + save (2026-12-18)
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap icon) {
