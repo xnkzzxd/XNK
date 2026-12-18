@@ -21,7 +21,9 @@ jobs:
           unzip -q -j sr.zip '*.csv'
           ls -la
       - name: Extract
-        run: node apps-script/pt-scheduler/tools/usda-extract.js /tmp/usda apps-script/pt-scheduler/tools/vendor/usda/sr-legacy.json
+        run: |
+          mkdir -p apps-script/pt-scheduler/tools/vendor/usda
+          node apps-script/pt-scheduler/tools/usda-extract.js /tmp/usda apps-script/pt-scheduler/tools/vendor/usda/sr-legacy.json
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
