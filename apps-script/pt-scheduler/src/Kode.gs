@@ -4515,7 +4515,7 @@ function _ensureProgressColumns_(sheet) {
 /** Murni: { key: nilai } dari data browser → { key: angka | '' } sudah divalidasi (lempar error Indonesia di luar batas). */
 function _parseMeasures_(data) {
   const out = {};
-  PROGRESS_MEASURES.forEach(function(m) { out[m.key] = _parseMeasure_(data ? data[m.key] : '', m.min, m.max, m.label); });
+  PROGRESS_MEASURES.forEach(function(m) { out[m.key] = _parseMeasure_(data ? data[m.key] : '', m.min, m.max, m.label, data && data.u === 'lb' && m.unit === 'kg' ? 2 : 1); });
   return out;
 }
 function _progressPhotosSheet_() {
@@ -4532,11 +4532,12 @@ function _addDaysIso_(iso, days) {
 }
 
 /** Murni: nilai ukur → angka 1 desimal, '' kalau kosong; lempar error Indonesia kalau di luar batas. */
-function _parseMeasure_(v, min, max, label) {
+function _parseMeasure_(v, min, max, label, dec) {
   if (v === '' || v == null) return '';
   const n = Number(String(v).replace(',', '.'));
   if (typeof v === 'boolean' || !isFinite(n) || n < min || n > max) throw new Error(label + ' harus angka antara ' + min + ' dan ' + max + '.');
-  return Math.round(n * 10) / 10;
+  // Fase AM (W7): dec = 2 untuk berat yang diketik dalam lb (disimpan kg), supaya kembali tampil sama; lainnya 0,1.
+  return dec === 2 ? Math.round(n * 100) / 100 : Math.round(n * 10) / 10;
 }
 
 /** Murni: tanggal 'YYYY-MM-DD' valid dan tidak di masa depan; batasan mundur (hari) opsional. */
@@ -7918,7 +7919,7 @@ function _parseWorkoutEntries_(entries) {
       sets: sets.map(function(s, i) {
         s = s || {};
         const lbl = gerakan + ' set ' + (i + 1) + ': ';
-        let berat = _parseMeasure_(s.berat, 0, L.berat, lbl + 'berat');
+        let berat = _parseMeasure_(s.berat, 0, L.berat, lbl + 'berat', e.u === 'lb' ? 2 : 1);
         if (berat !== '') berat = e.u === 'lb' ? Math.round(berat * 100) / 100 : Math.round(berat * 2) / 2;   // Fase AM (W7): lb = kg 2 desimal
         const out = {
           berat: berat,

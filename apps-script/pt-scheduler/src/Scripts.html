@@ -170,6 +170,31 @@
     function mOut(v, u) { return u === 'kg' ? wOut(v) : (u === 'cm' ? lOut(v) : v); }
     function mIn(v, u) { return u === 'kg' ? wIn(v) : (u === 'cm' ? lIn(v) : v); }
 
+    // Fase AM: angka "N kg" / "N cm" di teks (kalimat server, catatan) ke satuan pilihan. Tanpa lb/in: teks tidak berubah.
+    function unitNum(s) {
+      s = String(s);
+      if (s.indexOf(',') >= 0) return Number(s.replace(/\./g, '').replace(',', '.'));
+      if (/^\d{1,3}(\.\d{3})+$/.test(s)) return Number(s.replace(/\./g, ''));
+      return Number(s);
+    }
+    function unitFmt(n, like) {
+      const comma = like.indexOf(',') >= 0 || (/^\d{1,3}(\.\d{3})+$/.test(like)) || like.indexOf('.') < 0;
+      const big = Math.abs(n) >= 1000, v = big ? Math.round(n) : Math.round(n * 10) / 10;
+      let t = String(Math.abs(v));
+      if (comma) { t = t.replace('.', ','); if (big) t = t.replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+      return t;
+    }
+    function unitText(str) {
+      const lb = unitW() === 'lb', inch = unitL() === 'in';
+      if (!lb && !inch) return str;
+      return String(str).replace(/(\d+(?:[.,]\d+)*)(\s?)(kg|cm)\b/g, function (all, num, sp, u) {
+        if (u === 'kg' ? !lb : !inch) return all;
+        const n = unitNum(num);
+        if (!isFinite(n)) return all;
+        return unitFmt(u === 'kg' ? n * LB : n / IN, num) + sp + (u === 'kg' ? 'lb' : 'in');
+      });
+    }
+
     // Nomor WA Indonesia ke format 62xxxxxxxxxx (digit saja).
     function sanitizePhone(phone) {
       let p = String(phone == null ? '' : phone).replace(/\D/g, '');
@@ -181,6 +206,7 @@
     function escapeHtml(str) {
       if (str === null || str === undefined) return '';
       if (window.XNK_TR) str = window.XNK_TR(String(str));   // Fase AM: teks server dalam bahasa Inggris (hanya salinan en/)
+      str = unitText(str);   // Fase AM: "N kg" / "N cm" ke lb / in bila dipilih (tanpa pilihan: tetap)
       return String(str)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')

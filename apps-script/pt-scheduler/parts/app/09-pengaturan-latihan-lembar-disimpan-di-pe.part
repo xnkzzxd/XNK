@@ -764,15 +764,19 @@
     $('as-goal').value = a.goal || ''; $('as-history').value = a.history || ''; $('as-pref').value = a.schedulePref || ''; $('as-motivation').value = a.motivation || ''; $('as-coach-notes').value = a.coachNotes || '';
     ['as-weight', 'as-waist'].concat(PG_MEASURES.slice(2).map(m => 'as-' + m[0])).forEach(k => { $(k).value = ''; });
     $('as-fat').value = a.bodyFat === '' || a.bodyFat == null ? '' : a.bodyFat;   // pinggul kosong seperti ukuran lain (Fase AD: masuk Progres)
+    pgUnitLabels('#modal-care-assess');
     openSheet('modal-care-assess');
   };
   window.submitAssessment = function (e) {
     e.preventDefault();
     const v = k => $(k).value.trim().replace(',', '.');
+    // Fase AM (W7): berat dan lingkar diketik dalam lb / in, dikirim dalam kg / cm.
+    const vm = (k, u) => { const x = v(k); return x && !isNaN(Number(x)) ? String(mIn(Number(x), u)) : x; };
     // Antrean simpan: isian assessment tampil sekarang; ukuran & ringkasan progres dari server menyusul.
     const id = careMember, at = Date.now();
-    const data = { goal: v('as-goal'), history: $('as-history').value, schedulePref: v('as-pref'), motivation: v('as-motivation'), coachNotes: $('as-coach-notes').value, weight: v('as-weight'), waist: v('as-waist'), bodyFat: v('as-fat'),
-      lenganKanan: v('as-lenganKanan'), lenganKiri: v('as-lenganKiri'), perut: v('as-perut'), pahaKanan: v('as-pahaKanan'), pahaKiri: v('as-pahaKiri'), dada: v('as-dada'), pinggul: v('as-pinggul') };
+    const data = { goal: v('as-goal'), history: $('as-history').value, schedulePref: v('as-pref'), motivation: v('as-motivation'), coachNotes: $('as-coach-notes').value, weight: vm('as-weight', 'kg'), waist: vm('as-waist', 'cm'), bodyFat: v('as-fat'),
+      lenganKanan: vm('as-lenganKanan', 'cm'), lenganKiri: vm('as-lenganKiri', 'cm'), perut: vm('as-perut', 'cm'), pahaKanan: vm('as-pahaKanan', 'cm'), pahaKiri: vm('as-pahaKiri', 'cm'), dada: vm('as-dada', 'cm'), pinggul: vm('as-pinggul', 'cm') };
+    if (wU() === 'lb') data.u = 'lb';
     const old = care[id];
     const first = !((old || {}).tests || []).length;
     if (old && !old.error) window.careSet(id, Object.assign({}, old, { assessment: Object.assign({}, old.assessment || {}, { goal: data.goal, history: data.history, schedulePref: data.schedulePref, motivation: data.motivation, coachNotes: data.coachNotes, bodyFat: data.bodyFat, hip: data.pinggul !== '' ? data.pinggul : (old.assessment || {}).hip }) }));

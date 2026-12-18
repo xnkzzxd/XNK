@@ -449,7 +449,7 @@
     if (d > 0 && o.step === 2 && !o.goal) { window.showToast('Pilih tujuanmu.'); return; }
     if (d > 0 && o.step === 3) {
       const done = busy($('nut-onb-next'), 'Menyimpan…');
-      const weigh = o.needKg ? memberCall('saveMyMeasurement', { berat: String(wIn(Number(String(o.berat).replace(',', '.')))) }) : Promise.resolve();
+      const weigh = o.needKg ? memberCall('saveMyMeasurement', Object.assign({ berat: String(wIn(Number(String(o.berat).replace(',', '.')))) }, wU() === 'lb' ? { u: 'lb' } : {})) : Promise.resolve();
       weigh.then(function () { return memberCall('saveMyNutritionProfile', { tinggi: String(lIn(Number(String(o.tinggi).replace(',', '.')))), jk: o.jk, goal: o.goal, pantangan: o.pantangan, anggaran: o.anggaran, birthDate: o.hadBirth ? '' : o.birth, umur: o.hadBirth ? '' : String(o.umur).trim() }); })
         .then(function (r) { done(); window.myNutrition = r; window.patchPortalMore('nutrition', r); window.closeModal(); renderMakan(); window.showToast('Data disimpan.'); window.refreshPortalMore(true); })
         .catch(function (err) { done(); window.showToast(waitErr(err)); });

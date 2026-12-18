@@ -508,6 +508,7 @@
     const el = $('toast'), txt = $('toast-msg');
     if (!el || !txt) return;
     if (window.XNK_TR) msg = window.XNK_TR(String(msg));   // Fase AM: pesan server dalam bahasa Inggris (salinan en/)
+    if (typeof unitText === 'function') msg = unitText(msg);
     txt.textContent = msg;
     const ic = el.querySelector('svg, i');
     if (ic) ic.outerHTML = icon(iconName || (/gagal|error|tidak|habis|salah/i.test(msg) ? 'alert-circle' : 'check-circle-2'));
@@ -8542,15 +8543,19 @@
     $('as-goal').value = a.goal || ''; $('as-history').value = a.history || ''; $('as-pref').value = a.schedulePref || ''; $('as-motivation').value = a.motivation || ''; $('as-coach-notes').value = a.coachNotes || '';
     ['as-weight', 'as-waist'].concat(PG_MEASURES.slice(2).map(m => 'as-' + m[0])).forEach(k => { $(k).value = ''; });
     $('as-fat').value = a.bodyFat === '' || a.bodyFat == null ? '' : a.bodyFat;   // pinggul kosong seperti ukuran lain (Fase AD: masuk Progres)
+    pgUnitLabels('#modal-care-assess');
     openSheet('modal-care-assess');
   };
   window.submitAssessment = function (e) {
     e.preventDefault();
     const v = k => $(k).value.trim().replace(',', '.');
+    // Fase AM (W7): berat dan lingkar diketik dalam lb / in, dikirim dalam kg / cm.
+    const vm = (k, u) => { const x = v(k); return x && !isNaN(Number(x)) ? String(mIn(Number(x), u)) : x; };
     // Antrean simpan: isian assessment tampil sekarang; ukuran & ringkasan progres dari server menyusul.
     const id = careMember, at = Date.now();
-    const data = { goal: v('as-goal'), history: $('as-history').value, schedulePref: v('as-pref'), motivation: v('as-motivation'), coachNotes: $('as-coach-notes').value, weight: v('as-weight'), waist: v('as-waist'), bodyFat: v('as-fat'),
-      lenganKanan: v('as-lenganKanan'), lenganKiri: v('as-lenganKiri'), perut: v('as-perut'), pahaKanan: v('as-pahaKanan'), pahaKiri: v('as-pahaKiri'), dada: v('as-dada'), pinggul: v('as-pinggul') };
+    const data = { goal: v('as-goal'), history: $('as-history').value, schedulePref: v('as-pref'), motivation: v('as-motivation'), coachNotes: $('as-coach-notes').value, weight: vm('as-weight', 'kg'), waist: vm('as-waist', 'cm'), bodyFat: v('as-fat'),
+      lenganKanan: vm('as-lenganKanan', 'cm'), lenganKiri: vm('as-lenganKiri', 'cm'), perut: vm('as-perut', 'cm'), pahaKanan: vm('as-pahaKanan', 'cm'), pahaKiri: vm('as-pahaKiri', 'cm'), dada: vm('as-dada', 'cm'), pinggul: vm('as-pinggul', 'cm') };
+    if (wU() === 'lb') data.u = 'lb';
     const old = care[id];
     const first = !((old || {}).tests || []).length;
     if (old && !old.error) window.careSet(id, Object.assign({}, old, { assessment: Object.assign({}, old.assessment || {}, { goal: data.goal, history: data.history, schedulePref: data.schedulePref, motivation: data.motivation, coachNotes: data.coachNotes, bodyFat: data.bodyFat, hip: data.pinggul !== '' ? data.pinggul : (old.assessment || {}).hip }) }));
@@ -9705,7 +9710,15 @@
     document.querySelectorAll(root + ' label, ' + root + ' [aria-label]').forEach(function (el) {
       if (el.hasAttribute('aria-label')) el.setAttribute('aria-label', el.getAttribute('aria-label').replace(/0,1 kg/, '0,1 ' + wU()));
       el.childNodes.forEach(function (n) {
-        if (n.nodeType === 3) n.nodeValue = n.nodeValue.replace(/\(kg\)/g, '(' + wU() + ')').replace(/\(cm\)/g, '(' + lU() + ')');
+        if (n.nodeType !== 3) return;
+        const u = /\(kg\)/.test(n.nodeValue) ? 'kg' : (/\(cm\)/.test(n.nodeValue) ? 'cm' : '');
+        n.nodeValue = n.nodeValue.replace(/\(kg\)/g, '(' + wU() + ')').replace(/\(cm\)/g, '(' + lU() + ')');
+        // Contoh angka di kotak isian ikut satuannya (sekali saja).
+        const inp = u && el.htmlFor ? document.getElementById(el.htmlFor) : null;
+        if (inp && inp.placeholder && /^[\d,.]+$/.test(inp.placeholder) && !inp.dataset.uc) {
+          inp.dataset.uc = '1';
+          inp.placeholder = String(Math.round(mOut(Number(inp.placeholder.replace(',', '.')), u))).replace('.', ',');
+        }
       });
     });
   }
@@ -9719,6 +9732,7 @@
     $('pg-entry-title').textContent = mode === 'admin' ? 'Catat progres klien' : 'Catat hari ini';
     // Fase X: berat dulu. Tombol −/＋ mulai dari berat terakhir, jadi biasanya cukup beberapa ketukan.
     const lw = pgLastWeight(mode, memberId);
+    $('pg-berat').dataset.uc = '1';   // contoh berat di bawah sudah dalam satuan pilihan
     $('pg-berat').placeholder = lw ? String(wOut(lw.nilai)).replace('.', ',') : (wU() === 'lb' ? '160' : '72,4');
     $('pg-last').textContent = lw ? 'Terakhir ' + String(wOut(lw.nilai)).replace('.', ',') + ' ' + wU() + ' · ' + pgLabel(lw.tanggal) : '';
     pgUnitLabels();
@@ -9739,6 +9753,7 @@
       if (!bad && (isNaN(Number(v)) || Number(v) < m[3] || Number(v) > m[4])) bad = m[1] + ' harus antara ' + pgNum(mOut(m[3], m[2])) + ' dan ' + pgNum(mOut(m[4], m[2])) + ' ' + mU(m[2]) + '.';
     });
     if (!any) return fail('Isi minimal satu ukuran (berat atau lingkar badan).');
+    if (wU() === 'lb') data.u = 'lb';   // Fase AM (W7): berat dari lb disimpan kg 2 desimal
     if (bad) { if (/Lengan|Perut|Paha|Dada|Pinggul/.test(bad)) $('pg-more').open = true; return fail(bad); }
     fail('');
     const mode = pg.mode, mid = pg.memberId, tgl = $('pg-tanggal').value;
@@ -10774,7 +10789,7 @@
     if (d > 0 && o.step === 2 && !o.goal) { window.showToast('Pilih tujuanmu.'); return; }
     if (d > 0 && o.step === 3) {
       const done = busy($('nut-onb-next'), 'Menyimpan…');
-      const weigh = o.needKg ? memberCall('saveMyMeasurement', { berat: String(wIn(Number(String(o.berat).replace(',', '.')))) }) : Promise.resolve();
+      const weigh = o.needKg ? memberCall('saveMyMeasurement', Object.assign({ berat: String(wIn(Number(String(o.berat).replace(',', '.')))) }, wU() === 'lb' ? { u: 'lb' } : {})) : Promise.resolve();
       weigh.then(function () { return memberCall('saveMyNutritionProfile', { tinggi: String(lIn(Number(String(o.tinggi).replace(',', '.')))), jk: o.jk, goal: o.goal, pantangan: o.pantangan, anggaran: o.anggaran, birthDate: o.hadBirth ? '' : o.birth, umur: o.hadBirth ? '' : String(o.umur).trim() }); })
         .then(function (r) { done(); window.myNutrition = r; window.patchPortalMore('nutrition', r); window.closeModal(); renderMakan(); window.showToast('Data disimpan.'); window.refreshPortalMore(true); })
         .catch(function (err) { done(); window.showToast(waitErr(err)); });
@@ -14214,9 +14229,9 @@
   function journeyHeroHtml() {
     const j = X().journey;
     if (!j) return '<section class="card-ink px-hang">' + skel(2, true) + '</section>';
-    let html = '<section class="card-ink gfx-tipo px-hang" id="pub-journey-card" aria-label="Perjalanan" data-tipo="' + h((j.tiles && j.tiles.length ? j.tiles[j.tiles.length - 1].v : '').split(' ')[0]) + '">' +
+    let html = '<section class="card-ink gfx-tipo px-hang" id="pub-journey-card" aria-label="Perjalanan" data-tipo="' + h(unitText(j.tiles && j.tiles.length ? j.tiles[j.tiles.length - 1].v : '').split(' ')[0]) + '">' +
       '<span class="ih-eyebrow">' + h(j.eyebrow || 'Perjalanan') + '</span><p class="px-hero-t" style="font-size:var(--fs-3xl)">' + h(j.headline) + '</p>' + (j.sub ? '<p class="li-sub" style="margin-top:8px">' + h(j.sub) + '</p>' : '');
-    if (j.tiles && j.tiles.length) html += '<div class="ath-stats" style="margin-top:16px">' + j.tiles.map(t => '<div class="ath-stat"><b class="num">' + h(t.v) + '</b><span>' + h(t.l) + '</span></div>').join('') + '</div>';
+    if (j.tiles && j.tiles.length) html += '<div class="ath-stats" style="margin-top:16px">' + j.tiles.map(t => '<div class="ath-stat"><b class="num">' + h(/^(Awal|Sekarang)$/.test(t.l) && unitW() === 'lb' ? unitText(t.v + ' kg').replace(/ lb$/, '') : t.v) + '</b><span>' + h(t.l) + '</span></div>').join('') + '</div>';
     html += '<div class="nx-actions"><button type="button" class="btn btn-on-ink" id="journey-add" onclick="window.pgOpenEntry(\'member\')">' + icon('plus') + 'Catat ukuran</button>' +
       (window.shareOn !== false && window.shareOpen && j.tiles && j.tiles.length ? '<button type="button" class="btn btn-on-ink-ghost" id="journey-share" onclick="window.shareJourney()">' + icon('share-2') + 'Bagikan</button>' : '') + '</div></section>';
     return html;

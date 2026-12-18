@@ -306,9 +306,9 @@
   function journeyHeroHtml() {
     const j = X().journey;
     if (!j) return '<section class="card-ink px-hang">' + skel(2, true) + '</section>';
-    let html = '<section class="card-ink gfx-tipo px-hang" id="pub-journey-card" aria-label="Perjalanan" data-tipo="' + h((j.tiles && j.tiles.length ? j.tiles[j.tiles.length - 1].v : '').split(' ')[0]) + '">' +
+    let html = '<section class="card-ink gfx-tipo px-hang" id="pub-journey-card" aria-label="Perjalanan" data-tipo="' + h(unitText(j.tiles && j.tiles.length ? j.tiles[j.tiles.length - 1].v : '').split(' ')[0]) + '">' +
       '<span class="ih-eyebrow">' + h(j.eyebrow || 'Perjalanan') + '</span><p class="px-hero-t" style="font-size:var(--fs-3xl)">' + h(j.headline) + '</p>' + (j.sub ? '<p class="li-sub" style="margin-top:8px">' + h(j.sub) + '</p>' : '');
-    if (j.tiles && j.tiles.length) html += '<div class="ath-stats" style="margin-top:16px">' + j.tiles.map(t => '<div class="ath-stat"><b class="num">' + h(t.v) + '</b><span>' + h(t.l) + '</span></div>').join('') + '</div>';
+    if (j.tiles && j.tiles.length) html += '<div class="ath-stats" style="margin-top:16px">' + j.tiles.map(t => '<div class="ath-stat"><b class="num">' + h(/^(Awal|Sekarang)$/.test(t.l) && unitW() === 'lb' ? unitText(t.v + ' kg').replace(/ lb$/, '') : t.v) + '</b><span>' + h(t.l) + '</span></div>').join('') + '</div>';
     html += '<div class="nx-actions"><button type="button" class="btn btn-on-ink" id="journey-add" onclick="window.pgOpenEntry(\'member\')">' + icon('plus') + 'Catat ukuran</button>' +
       (window.shareOn !== false && window.shareOpen && j.tiles && j.tiles.length ? '<button type="button" class="btn btn-on-ink-ghost" id="journey-share" onclick="window.shareJourney()">' + icon('share-2') + 'Bagikan</button>' : '') + '</div></section>';
     return html;
