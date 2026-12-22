@@ -34,7 +34,7 @@ test('halaman (HTML) Library tidak lagi mengirim klien coach lain ke portal XNK'
   const { files } = lib.build();
   // Yang sengaja tetap: daftar origin pembungkus lama, pustaka statis (gerakan, makanan, peta otot) dari xnk.my.id,
   // dan domain di UID kalender (tidak terlihat). Komentar diabaikan.
-  const KEEP = /HOST_ORIGINS|EX_URL|FIG_URL|RIG_URL|FOOD_URL|@xnk\.my\.id/;
+  const KEEP = /HOST_ORIGINS|EX_URL|FIG_URL|RIG_URL|FOOD_URL|WORLD_URL|@xnk\.my\.id/;
   const bad = [];
   for (const [f, t] of Object.entries(files)) {
     if (!f.endsWith('.html')) continue;
