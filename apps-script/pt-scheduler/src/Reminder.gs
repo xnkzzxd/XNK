@@ -1464,7 +1464,7 @@ function _nearestFreeSlots_(schedules, now, n, dayHours, lookaheadDays, avail) {
   }).map(function(s) { return { start: s.start, end: s.end, coachId: String(s.coachId || '') }; });
   var days = _freeSlots_({
     businessHours: dayHours,
-    coaches: ((avail && avail.coaches) || []).map(function(c) { return { id: c.id }; }),
+    coaches: ((avail && avail.coaches) || []).map(_slotCoach_),
     rules: (avail && avail.rules) || [], timeOff: (avail && avail.timeOff) || [],
     bookings: bookings, from: _wibParts_(now).date, days: lookaheadDays + 1, now: now
   });
@@ -1473,12 +1473,12 @@ function _nearestFreeSlots_(schedules, now, n, dayHours, lookaheadDays, avail) {
   days.forEach(function(day) {
     day.hours.forEach(function(x) {
       if (out.length >= n || x.free <= 0) return;
-      var at = _tzAt_(day.date, ('0' + x.hour).slice(-2) + ':00:00');
+      var at = _tzAt_(day.date, _slotTime_(x) + ':00');
       if (at > end) return;
       var dm = day.date.split('-');
       out.push({
         date: day.date, hour: x.hour, day: day.dow,
-        label: BOOKING_DAY_NAMES[day.dow] + ' ' + parseInt(dm[2], 10) + '/' + parseInt(dm[1], 10) + ' ' + ('0' + x.hour).slice(-2) + ':00'
+        label: BOOKING_DAY_NAMES[day.dow] + ' ' + parseInt(dm[2], 10) + '/' + parseInt(dm[1], 10) + ' ' + _slotTime_(x)
       });
     });
   });

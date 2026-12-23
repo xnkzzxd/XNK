@@ -33,10 +33,29 @@ Portal, landing (`LandingScript.html:871`), `getPortalBootstrap`, `_nearestFreeS
 
 ## Done when
 
-- [ ] Golden test: for every existing fixture, `getOpenSlots` and booking answers are identical to `main` when no coach has a length set.
-- [ ] New tests: 45/0, 45/15, 90/0, split ranges, off-grid panel session, class at the same start, two coaches with different lengths,
+- [x] Golden test: for every existing fixture, `getOpenSlots` and booking answers are identical to `main` when no coach has a length set.
+- [x] New tests: 45/0, 45/15, 90/0, split ranges, off-grid panel session, class at the same start, two coaches with different lengths,
       time-off, coach time zone with a half-hour offset, two clients racing for overlapping starts (one wins).
 - [ ] Whole suite green on the new engine too (CI job "platform").
+
+## As built (what T-3504 and T-3505 can rely on)
+
+Code: `src/DurasiSesi.gs` (pure functions and the grid engine `_freeSteps_`); `_freeSlots_` picks it only when the coach in question has a
+length or break of their own, otherwise the old hourly code runs untouched (`_freeHours_`).
+
+- **Save:** `saveCoachAvailability(token, coachId, week, { dur, gap })`. Without the 4th argument the setting is left alone. With it the answer
+  adds `sesi: { dur, gap }` and `offGrid` (upcoming sessions whose start or length does not fit the new grid; none is moved).
+- **Read:** `getCoachAvailability().sesi = { dur, gap }`. The panel's coach objects carry `dur` and `gap`; the public ones do not (slots carry `dur`).
+- **Slots:** `{ hour, free, off, past, leave?, t: "08:45", dur: 45 }` on a day with `step: true`. Only real start times are listed, so hours outside
+  the work range do not appear, and a day without a work range is `closed: true` with no hours. Combined answer: one entry per start time;
+  `free` = coaches who can start then, `dur` = the shortest among them.
+- **Booking:** send the exact start. The end is ignored for a grid coach. A start that is not on the grid is **not moved**: it answers
+  `conflict` / `unavailable` with free times (point 5 said "snap"; moving 09.00 to 08.45 silently would be the wrong booking point 7 forbids).
+  Hourly coaches still round down to the hour. Rescheduling gives the session the coach's current length.
+- **Alternatives** carry `t` and `dur` for a grid coach.
+- **Class sessions** that already exist can be joined at their own start and length, also off the grid.
+- **Panel sessions** may start at any minute. The warning looks at real overlap and work hours, not at the grid or the break.
+- **Poster:** a step day has `times: ["08:00", "08:45"]`; `hours` keeps only the whole-hour starts, so the current poster never prints a wrong hour.
 
 ## Start prompt
 

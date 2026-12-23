@@ -1,0 +1,3849 @@
+{
+ "solo": {
+  "open": {
+   "sha": "6a8abcbdf701342be45a382c",
+   "show": "(slots)"
+  },
+  "openCoach": {
+   "sha": "6a8abcbdf701342be45a382c",
+   "show": "(slots)"
+  },
+  "boot": {
+   "sha": "87abdd4baea4b075dba19823",
+   "show": {}
+  },
+  "status": {
+   "sha": "0a2e5579809918828537af2c",
+   "show": {
+    "state": "tersedia",
+    "next": "10:00"
+   }
+  },
+  "publicAvailability": {
+   "sha": "4f53cda18c2baa0c0354bb5f",
+   "show": []
+  },
+  "taken": {
+   "sha": "e07039f42dd770df4553be68",
+   "show": {
+    "status": "conflict",
+    "code": "taken",
+    "message": "Jam ini sudah dibooking. Pilih jam lain.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-08T03:00:00.000Z",
+     "end": "2030-01-08T04:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-08T04:00:00.000Z",
+      "end": "2030-01-08T05:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 11,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T02:00:00.000Z",
+      "end": "2030-01-08T03:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 9,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-09T03:00:00.000Z",
+      "end": "2030-01-09T04:00:00.000Z",
+      "date": "2030-01-09",
+      "hour": 10,
+      "group": "hour"
+     }
+    ]
+   }
+  },
+  "takenHard": {
+   "sha": "683c78a48d8d34d86a0465dc",
+   "show": {
+    "threw": "Jam ini sudah dibooking. Pilih jam lain."
+   }
+  },
+  "offHourTaken": {
+   "sha": "a133e65f4dfd37c79f0cd4de",
+   "show": {
+    "status": "conflict",
+    "code": "taken",
+    "message": "Jam ini sudah dibooking. Pilih jam lain.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-08T07:00:00.000Z",
+     "end": "2030-01-08T08:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-08T08:00:00.000Z",
+      "end": "2030-01-08T09:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 15,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T09:00:00.000Z",
+      "end": "2030-01-08T10:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 16,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-09T07:00:00.000Z",
+      "end": "2030-01-09T08:00:00.000Z",
+      "date": "2030-01-09",
+      "hour": 14,
+      "group": "hour"
+     }
+    ]
+   }
+  },
+  "past": {
+   "sha": "c3b91f509d8aec802f533abd",
+   "show": {
+    "status": "conflict",
+    "code": "past",
+    "message": "Jam ini sudah lewat.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-07T02:00:00.000Z",
+     "end": "2030-01-07T03:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-07T03:00:00.000Z",
+      "end": "2030-01-07T04:00:00.000Z",
+      "date": "2030-01-07",
+      "hour": 10,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-07T04:00:00.000Z",
+      "end": "2030-01-07T05:00:00.000Z",
+      "date": "2030-01-07",
+      "hour": 11,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T02:00:00.000Z",
+      "end": "2030-01-08T03:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 9,
+      "group": "hour"
+     }
+    ]
+   }
+  },
+  "closed": {
+   "sha": "e05562e6177429322432fc7e",
+   "show": {
+    "status": "conflict",
+    "code": "closed",
+    "message": "Jam ini di luar jam operasional.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-08T15:00:00.000Z",
+     "end": "2030-01-08T16:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-08T13:00:00.000Z",
+      "end": "2030-01-08T14:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 20,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T12:00:00.000Z",
+      "end": "2030-01-08T13:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 19,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T11:00:00.000Z",
+      "end": "2030-01-08T12:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 18,
+      "group": "near"
+     }
+    ]
+   }
+  },
+  "mine": {
+   "sha": "b8b02ea8bc7eb64d20bf2e6b",
+   "show": {
+    "status": "conflict",
+    "code": "mine",
+    "message": "Kamu sudah punya sesi di jam itu.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-08T03:00:00.000Z",
+     "end": "2030-01-08T04:30:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-08T04:00:00.000Z",
+      "end": "2030-01-08T05:30:00.000Z",
+      "date": "2030-01-08",
+      "hour": 11,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T01:00:00.000Z",
+      "end": "2030-01-08T02:30:00.000Z",
+      "date": "2030-01-08",
+      "hour": 8,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-09T03:00:00.000Z",
+      "end": "2030-01-09T04:30:00.000Z",
+      "date": "2030-01-09",
+      "hour": 10,
+      "group": "hour"
+     }
+    ]
+   }
+  },
+  "snapped": {
+   "sha": "9cadb401a25d4114e43fcce6",
+   "show": {
+    "status": "success",
+    "id": "SCH-1893982800000-3",
+    "coachId": "C-1",
+    "coachName": "Coach C-1",
+    "schedule": {
+     "id": "SCH-1893982800000-3",
+     "memberId": "PT-A",
+     "title": "Ani Anggraini",
+     "start": "2030-01-10T03:00:00.000Z",
+     "end": "2030-01-10T04:00:00.000Z",
+     "notes": "x",
+     "status": "unread",
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "completedAt": "",
+     "recurringGroupId": "",
+     "classId": ""
+    }
+   }
+  },
+  "duplicate": {
+   "sha": "b08b6e7c3c62b63cea2c457a",
+   "show": {
+    "status": "success",
+    "duplicate": true,
+    "id": "SCH-1893982800000-3",
+    "coachId": "C-1",
+    "coachName": "Coach C-1",
+    "schedule": {
+     "id": "SCH-1893982800000-3",
+     "memberId": "PT-A",
+     "title": "Ani Anggraini",
+     "start": "2030-01-10T03:00:00.000Z",
+     "end": "2030-01-10T04:00:00.000Z",
+     "notes": "x",
+     "status": "unread",
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "completedAt": "",
+     "recurringGroupId": "",
+     "classId": ""
+    }
+   }
+  },
+  "ninety": {
+   "sha": "783389fe8531872d6d4bbfb6",
+   "show": {
+    "status": "success",
+    "id": "SCH-1893982800000-9",
+    "coachId": "C-1",
+    "coachName": "Coach C-1",
+    "schedule": {
+     "id": "SCH-1893982800000-9",
+     "memberId": "PT-B",
+     "title": "Budi",
+     "start": "2030-01-10T05:00:00.000Z",
+     "end": "2030-01-10T06:30:00.000Z",
+     "notes": "x",
+     "status": "unread",
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "completedAt": "",
+     "recurringGroupId": "",
+     "classId": ""
+    }
+   }
+  },
+  "beside90": {
+   "sha": "f3e08ee49f3892496de06122",
+   "show": {
+    "status": "conflict",
+    "code": "taken",
+    "message": "Jam ini sudah dibooking. Pilih jam lain.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-10T06:00:00.000Z",
+     "end": "2030-01-10T07:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-10T07:00:00.000Z",
+      "end": "2030-01-10T08:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 14,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-10T08:00:00.000Z",
+      "end": "2030-01-10T09:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 15,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-11T06:00:00.000Z",
+      "end": "2030-01-11T07:00:00.000Z",
+      "date": "2030-01-11",
+      "hour": 13,
+      "group": "hour"
+     }
+    ]
+   }
+  },
+  "move": {
+   "sha": "6b93a444ffd9dfa467003b98",
+   "show": {
+    "status": "success",
+    "oldStart": "2030-01-08T03:00:00.000Z",
+    "newStart": "2030-01-10T09:00:00.000Z",
+    "newEnd": "2030-01-10T10:00:00.000Z"
+   }
+  },
+  "moveTaken": {
+   "sha": "4e778d318b3eb536c8d45ac3",
+   "show": {
+    "status": "conflict",
+    "code": "taken",
+    "message": "Jam ini sudah dibooking. Pilih jam lain.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-10T05:00:00.000Z",
+     "end": "2030-01-10T06:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-10T04:00:00.000Z",
+      "end": "2030-01-10T05:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 11,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-10T07:00:00.000Z",
+      "end": "2030-01-10T08:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 14,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-11T05:00:00.000Z",
+      "end": "2030-01-11T06:00:00.000Z",
+      "date": "2030-01-11",
+      "hour": 12,
+      "group": "hour"
+     }
+    ],
+    "oldStart": "2030-01-10T09:00:00.000Z"
+   }
+  },
+  "series": {
+   "sha": "60bebb0acf7c6844f3b17699",
+   "show": {
+    "status": "conflict",
+    "code": "series",
+    "conflicts": [
+     {
+      "start": "2030-01-10T03:00:00.000Z",
+      "code": "taken"
+     }
+    ],
+    "bookable": 2,
+    "total": 3
+   }
+  },
+  "seriesSkip": {
+   "sha": "9f2fc8faeb12fd72a084e306",
+   "show": {
+    "status": "success",
+    "groupId": "RGRP-1893982800000",
+    "count": 2,
+    "ids": [
+     "SCH-1893982800000-24",
+     "SCH-1893982800000-25"
+    ],
+    "dates": [
+     "Sel, 8 Jan 10:30",
+     "Rab, 9 Jan 10:30"
+    ],
+    "items": [
+     {
+      "id": "SCH-1893982800000-24",
+      "memberId": "PT-B",
+      "title": "Budi",
+      "start": "2030-01-08T03:00:00.000Z",
+      "end": "2030-01-08T04:00:00.000Z",
+      "notes": "",
+      "status": "unread",
+      "coachId": "C-1",
+      "coachName": "Coach C-1",
+      "completedAt": "",
+      "recurringGroupId": "RGRP-1893982800000",
+      "classId": ""
+     },
+     {
+      "id": "SCH-1893982800000-25",
+      "memberId": "PT-B",
+      "title": "Budi",
+      "start": "2030-01-09T03:00:00.000Z",
+      "end": "2030-01-09T04:00:00.000Z",
+      "notes": "",
+      "status": "unread",
+      "coachId": "C-1",
+      "coachName": "Coach C-1",
+      "completedAt": "",
+      "recurringGroupId": "RGRP-1893982800000",
+      "classId": ""
+     }
+    ],
+    "skipped": 1
+   }
+  },
+  "panelWarn": {
+   "sha": "b4f0376848b452082e3944ca",
+   "show": {
+    "status": "success",
+    "id": "SCH-1893982800000-31",
+    "coachId": "C-1",
+    "coachName": "Coach C-1",
+    "warnings": [
+     "Jam ini sudah ada booking."
+    ]
+   }
+  },
+  "panelSeries": {
+   "sha": "bdc9e9c8a51e622d2ac223b4",
+   "show": {
+    "status": "success",
+    "groupId": "RGRP-1893982800000",
+    "count": 2,
+    "ids": [
+     "SCH-1893982800000-37",
+     "SCH-1893982800000-38"
+    ],
+    "dates": [
+     "Rab, 9 Jan 18:15",
+     "Rab, 16 Jan 18:15"
+    ],
+    "items": [
+     {
+      "id": "SCH-1893982800000-37",
+      "memberId": "PT-C",
+      "title": "Citra",
+      "start": "2030-01-09T11:15:00.000Z",
+      "end": "2030-01-09T12:00:00.000Z",
+      "notes": "",
+      "status": "read",
+      "coachId": "C-1",
+      "coachName": "Coach C-1",
+      "completedAt": "",
+      "recurringGroupId": "RGRP-1893982800000",
+      "classId": ""
+     },
+     {
+      "id": "SCH-1893982800000-38",
+      "memberId": "PT-C",
+      "title": "Citra",
+      "start": "2030-01-16T11:15:00.000Z",
+      "end": "2030-01-16T12:00:00.000Z",
+      "notes": "",
+      "status": "read",
+      "coachId": "C-1",
+      "coachName": "Coach C-1",
+      "completedAt": "",
+      "recurringGroupId": "RGRP-1893982800000",
+      "classId": ""
+     }
+    ]
+   }
+  },
+  "timeOff": {
+   "sha": "b0983e2da8138287ce7103ea",
+   "show": {
+    "status": "success",
+    "id": "OFF-1893982800000-44",
+    "clashes": [
+     {
+      "scheduleId": "SCH-1893982800000-3",
+      "memberId": "PT-A",
+      "memberName": "Ani Anggraini",
+      "phone": "6281111111111",
+      "start": "2030-01-10T03:00:00.000Z",
+      "end": "2030-01-10T04:00:00.000Z"
+     },
+     {
+      "scheduleId": "SCH-1893982800000-9",
+      "memberId": "PT-B",
+      "memberName": "Budi",
+      "phone": "6281222222222",
+      "start": "2030-01-10T05:00:00.000Z",
+      "end": "2030-01-10T06:30:00.000Z"
+     }
+    ]
+   }
+  },
+  "hours": {
+   "sha": "426b695c3d773a0647609b07",
+   "show": {
+    "status": "success",
+    "count": 5
+   }
+  },
+  "openAfter": {
+   "sha": "cf6f78747b8df7b5c6ede364",
+   "show": "(slots)"
+  },
+  "openCoachAfter": {
+   "sha": "cf6f78747b8df7b5c6ede364",
+   "show": "(slots)"
+  },
+  "publicAfter": {
+   "sha": "d43d79744ace13390d64def4",
+   "show": [
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-07",
+     "availableSlots": [
+      "10:00",
+      "16:00",
+      "17:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-08",
+     "availableSlots": [
+      "08:00",
+      "09:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-09",
+     "availableSlots": [
+      "11:00",
+      "12:00",
+      "13:00",
+      "14:00",
+      "16:00",
+      "17:00",
+      "19:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-10",
+     "availableSlots": [
+      "08:00",
+      "09:00",
+      "14:00",
+      "15:00",
+      "17:00",
+      "18:00",
+      "19:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-14",
+     "availableSlots": [
+      "08:00",
+      "09:00",
+      "10:00",
+      "16:00",
+      "17:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-15",
+     "availableSlots": [
+      "08:00",
+      "09:00",
+      "10:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-16",
+     "availableSlots": [
+      "08:00",
+      "09:00",
+      "10:00",
+      "11:00",
+      "12:00",
+      "13:00",
+      "14:00",
+      "15:00",
+      "16:00",
+      "17:00",
+      "19:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-17",
+     "availableSlots": [
+      "08:00",
+      "09:00",
+      "10:00",
+      "11:00",
+      "12:00",
+      "13:00",
+      "14:00",
+      "15:00",
+      "16:00",
+      "17:00",
+      "18:00",
+      "19:00"
+     ]
+    }
+   ]
+  },
+  "poster": {
+   "sha": "02eb71aa3a04a85f2584ac8a",
+   "show": [
+    {
+     "date": "2030-01-07",
+     "dow": 1,
+     "closed": false,
+     "hours": [
+      10,
+      16,
+      17
+     ]
+    },
+    {
+     "date": "2030-01-08",
+     "dow": 2,
+     "closed": false,
+     "hours": [
+      8,
+      9
+     ]
+    },
+    {
+     "date": "2030-01-09",
+     "dow": 3,
+     "closed": false,
+     "hours": [
+      11,
+      12,
+      13,
+      14,
+      16,
+      17,
+      19
+     ]
+    },
+    {
+     "date": "2030-01-10",
+     "dow": 4,
+     "closed": false,
+     "hours": [
+      8,
+      9,
+      14,
+      15,
+      17,
+      18,
+      19
+     ]
+    },
+    {
+     "date": "2030-01-11",
+     "dow": 5,
+     "closed": false,
+     "hours": []
+    },
+    {
+     "date": "2030-01-12",
+     "dow": 6,
+     "closed": false,
+     "hours": []
+    },
+    {
+     "date": "2030-01-13",
+     "dow": 0,
+     "closed": false,
+     "hours": []
+    }
+   ]
+  },
+  "digestSlots": {
+   "sha": "cc2d475ecdcbe912f89810f0",
+   "show": [
+    {
+     "date": "2030-01-07",
+     "hour": 10,
+     "day": 1,
+     "label": "Senin 7/1 10:00"
+    },
+    {
+     "date": "2030-01-07",
+     "hour": 16,
+     "day": 1,
+     "label": "Senin 7/1 16:00"
+    },
+    {
+     "date": "2030-01-07",
+     "hour": 17,
+     "day": 1,
+     "label": "Senin 7/1 17:00"
+    },
+    {
+     "date": "2030-01-08",
+     "hour": 8,
+     "day": 2,
+     "label": "Selasa 8/1 08:00"
+    },
+    {
+     "date": "2030-01-08",
+     "hour": 9,
+     "day": 2,
+     "label": "Selasa 8/1 09:00"
+    }
+   ]
+  },
+  "rows": {
+   "sha": "b14650771717aa018c734cac",
+   "show": [
+    [
+     "ID",
+     "Member ID",
+     "Nama Member",
+     "No WA",
+     "Waktu Mulai",
+     "Waktu Selesai",
+     "Catatan",
+     "Status",
+     "Coach ID",
+     "Nama Coach",
+     "Completed At",
+     "Recurring Group ID",
+     "Kelas ID"
+    ],
+    [
+     "S-1",
+     "PT-A",
+     "Ani",
+     "6281",
+     "2030-01-10T09:00:00.000Z",
+     "2030-01-10T10:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "S-2",
+     "PT-B",
+     "Budi",
+     "6282",
+     "2030-01-08T06:30:00.000Z",
+     "2030-01-08T07:30:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "S-3",
+     "PT-B",
+     "Budi",
+     "6282",
+     "2030-01-09T01:00:00.000Z",
+     "2030-01-09T02:30:00.000Z",
+     "",
+     "read",
+     "",
+     "",
+     "",
+     "",
+     ""
+    ],
+    [
+     "S-4",
+     "PT-C",
+     "Citra",
+     "6283",
+     "2030-01-09T08:00:00.000Z",
+     "2030-01-09T09:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     "KLS-1"
+    ],
+    [
+     "S-5",
+     "PT-B",
+     "Budi",
+     "6282",
+     "2030-01-09T08:00:00.000Z",
+     "2030-01-09T09:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     "KLS-1"
+    ],
+    [
+     "S-6",
+     "PT-B",
+     "Budi",
+     "6282",
+     "2030-01-10T00:00:00.000Z",
+     "2030-01-10T01:00:00.000Z",
+     "",
+     "cancelled",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "SCH-1893982800000-3",
+     "PT-A",
+     "Ani Anggraini",
+     "6281111111111",
+     "2030-01-10T03:00:00.000Z",
+     "2030-01-10T04:00:00.000Z",
+     "x",
+     "unread",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "SCH-1893982800000-9",
+     "PT-B",
+     "Budi",
+     "6281222222222",
+     "2030-01-10T05:00:00.000Z",
+     "2030-01-10T06:30:00.000Z",
+     "x",
+     "unread",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "SCH-1893982800000-24",
+     "PT-B",
+     "Budi",
+     "081222222222",
+     "2030-01-08T03:00:00.000Z",
+     "2030-01-08T04:00:00.000Z",
+     "",
+     "unread",
+     "C-1",
+     "Coach C-1",
+     "",
+     "RGRP-1893982800000",
+     ""
+    ],
+    [
+     "SCH-1893982800000-25",
+     "PT-B",
+     "Budi",
+     "081222222222",
+     "2030-01-09T03:00:00.000Z",
+     "2030-01-09T04:00:00.000Z",
+     "",
+     "unread",
+     "C-1",
+     "Coach C-1",
+     "",
+     "RGRP-1893982800000",
+     ""
+    ],
+    [
+     "SCH-1893982800000-31",
+     "PT-C",
+     "Citra",
+     "6283",
+     "2030-01-08T06:00:00.000Z",
+     "2030-01-08T07:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "SCH-1893982800000-37",
+     "PT-C",
+     "Citra",
+     "6283",
+     "2030-01-09T11:15:00.000Z",
+     "2030-01-09T12:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "RGRP-1893982800000",
+     ""
+    ],
+    [
+     "SCH-1893982800000-38",
+     "PT-C",
+     "Citra",
+     "6283",
+     "2030-01-16T11:15:00.000Z",
+     "2030-01-16T12:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "RGRP-1893982800000",
+     ""
+    ]
+   ]
+  }
+ },
+ "noCoach": {
+  "open": {
+   "sha": "6a8abcbdf701342be45a382c",
+   "show": "(slots)"
+  },
+  "openCoach": {
+   "sha": "4f53cda18c2baa0c0354bb5f",
+   "show": []
+  },
+  "boot": {
+   "sha": "87abdd4baea4b075dba19823",
+   "show": {}
+  },
+  "status": {
+   "sha": "19ed236bc2f2cba3a3273a95",
+   "show": {
+    "state": "tutup"
+   }
+  },
+  "publicAvailability": {
+   "sha": "4f53cda18c2baa0c0354bb5f",
+   "show": []
+  },
+  "taken": {
+   "sha": "e07039f42dd770df4553be68",
+   "show": {
+    "status": "conflict",
+    "code": "taken",
+    "message": "Jam ini sudah dibooking. Pilih jam lain.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-08T03:00:00.000Z",
+     "end": "2030-01-08T04:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-08T04:00:00.000Z",
+      "end": "2030-01-08T05:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 11,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T02:00:00.000Z",
+      "end": "2030-01-08T03:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 9,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-09T03:00:00.000Z",
+      "end": "2030-01-09T04:00:00.000Z",
+      "date": "2030-01-09",
+      "hour": 10,
+      "group": "hour"
+     }
+    ]
+   }
+  },
+  "takenHard": {
+   "sha": "683c78a48d8d34d86a0465dc",
+   "show": {
+    "threw": "Jam ini sudah dibooking. Pilih jam lain."
+   }
+  },
+  "offHourTaken": {
+   "sha": "a133e65f4dfd37c79f0cd4de",
+   "show": {
+    "status": "conflict",
+    "code": "taken",
+    "message": "Jam ini sudah dibooking. Pilih jam lain.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-08T07:00:00.000Z",
+     "end": "2030-01-08T08:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-08T08:00:00.000Z",
+      "end": "2030-01-08T09:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 15,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T09:00:00.000Z",
+      "end": "2030-01-08T10:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 16,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-09T07:00:00.000Z",
+      "end": "2030-01-09T08:00:00.000Z",
+      "date": "2030-01-09",
+      "hour": 14,
+      "group": "hour"
+     }
+    ]
+   }
+  },
+  "past": {
+   "sha": "c3b91f509d8aec802f533abd",
+   "show": {
+    "status": "conflict",
+    "code": "past",
+    "message": "Jam ini sudah lewat.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-07T02:00:00.000Z",
+     "end": "2030-01-07T03:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-07T03:00:00.000Z",
+      "end": "2030-01-07T04:00:00.000Z",
+      "date": "2030-01-07",
+      "hour": 10,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-07T04:00:00.000Z",
+      "end": "2030-01-07T05:00:00.000Z",
+      "date": "2030-01-07",
+      "hour": 11,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T02:00:00.000Z",
+      "end": "2030-01-08T03:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 9,
+      "group": "hour"
+     }
+    ]
+   }
+  },
+  "closed": {
+   "sha": "e05562e6177429322432fc7e",
+   "show": {
+    "status": "conflict",
+    "code": "closed",
+    "message": "Jam ini di luar jam operasional.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-08T15:00:00.000Z",
+     "end": "2030-01-08T16:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-08T13:00:00.000Z",
+      "end": "2030-01-08T14:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 20,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T12:00:00.000Z",
+      "end": "2030-01-08T13:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 19,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T11:00:00.000Z",
+      "end": "2030-01-08T12:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 18,
+      "group": "near"
+     }
+    ]
+   }
+  },
+  "mine": {
+   "sha": "b8b02ea8bc7eb64d20bf2e6b",
+   "show": {
+    "status": "conflict",
+    "code": "mine",
+    "message": "Kamu sudah punya sesi di jam itu.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-08T03:00:00.000Z",
+     "end": "2030-01-08T04:30:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-08T04:00:00.000Z",
+      "end": "2030-01-08T05:30:00.000Z",
+      "date": "2030-01-08",
+      "hour": 11,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T01:00:00.000Z",
+      "end": "2030-01-08T02:30:00.000Z",
+      "date": "2030-01-08",
+      "hour": 8,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-09T03:00:00.000Z",
+      "end": "2030-01-09T04:30:00.000Z",
+      "date": "2030-01-09",
+      "hour": 10,
+      "group": "hour"
+     }
+    ]
+   }
+  },
+  "snapped": {
+   "sha": "11d58d1bbab4cefb4dcfdbe9",
+   "show": {
+    "status": "success",
+    "id": "SCH-1893982800000-3",
+    "coachId": "",
+    "coachName": "",
+    "schedule": {
+     "id": "SCH-1893982800000-3",
+     "memberId": "PT-A",
+     "title": "Ani Anggraini",
+     "start": "2030-01-10T03:00:00.000Z",
+     "end": "2030-01-10T04:00:00.000Z",
+     "notes": "x",
+     "status": "unread",
+     "coachId": "",
+     "coachName": "",
+     "completedAt": "",
+     "recurringGroupId": "",
+     "classId": ""
+    }
+   }
+  },
+  "duplicate": {
+   "sha": "ccec9d64a6c7162c162f4668",
+   "show": {
+    "status": "success",
+    "duplicate": true,
+    "id": "SCH-1893982800000-3",
+    "coachId": "",
+    "coachName": "",
+    "schedule": {
+     "id": "SCH-1893982800000-3",
+     "memberId": "PT-A",
+     "title": "Ani Anggraini",
+     "start": "2030-01-10T03:00:00.000Z",
+     "end": "2030-01-10T04:00:00.000Z",
+     "notes": "x",
+     "status": "unread",
+     "coachId": "",
+     "coachName": "",
+     "completedAt": "",
+     "recurringGroupId": "",
+     "classId": ""
+    }
+   }
+  },
+  "ninety": {
+   "sha": "f3d515eeab81f859bfcaef32",
+   "show": {
+    "status": "success",
+    "id": "SCH-1893982800000-9",
+    "coachId": "",
+    "coachName": "",
+    "schedule": {
+     "id": "SCH-1893982800000-9",
+     "memberId": "PT-B",
+     "title": "Budi",
+     "start": "2030-01-10T05:00:00.000Z",
+     "end": "2030-01-10T06:30:00.000Z",
+     "notes": "x",
+     "status": "unread",
+     "coachId": "",
+     "coachName": "",
+     "completedAt": "",
+     "recurringGroupId": "",
+     "classId": ""
+    }
+   }
+  },
+  "beside90": {
+   "sha": "f3e08ee49f3892496de06122",
+   "show": {
+    "status": "conflict",
+    "code": "taken",
+    "message": "Jam ini sudah dibooking. Pilih jam lain.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-10T06:00:00.000Z",
+     "end": "2030-01-10T07:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-10T07:00:00.000Z",
+      "end": "2030-01-10T08:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 14,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-10T08:00:00.000Z",
+      "end": "2030-01-10T09:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 15,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-11T06:00:00.000Z",
+      "end": "2030-01-11T07:00:00.000Z",
+      "date": "2030-01-11",
+      "hour": 13,
+      "group": "hour"
+     }
+    ]
+   }
+  },
+  "move": {
+   "sha": "6b93a444ffd9dfa467003b98",
+   "show": {
+    "status": "success",
+    "oldStart": "2030-01-08T03:00:00.000Z",
+    "newStart": "2030-01-10T09:00:00.000Z",
+    "newEnd": "2030-01-10T10:00:00.000Z"
+   }
+  },
+  "moveTaken": {
+   "sha": "4e778d318b3eb536c8d45ac3",
+   "show": {
+    "status": "conflict",
+    "code": "taken",
+    "message": "Jam ini sudah dibooking. Pilih jam lain.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-10T05:00:00.000Z",
+     "end": "2030-01-10T06:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-10T04:00:00.000Z",
+      "end": "2030-01-10T05:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 11,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-10T07:00:00.000Z",
+      "end": "2030-01-10T08:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 14,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-11T05:00:00.000Z",
+      "end": "2030-01-11T06:00:00.000Z",
+      "date": "2030-01-11",
+      "hour": 12,
+      "group": "hour"
+     }
+    ],
+    "oldStart": "2030-01-10T09:00:00.000Z"
+   }
+  },
+  "series": {
+   "sha": "60bebb0acf7c6844f3b17699",
+   "show": {
+    "status": "conflict",
+    "code": "series",
+    "conflicts": [
+     {
+      "start": "2030-01-10T03:00:00.000Z",
+      "code": "taken"
+     }
+    ],
+    "bookable": 2,
+    "total": 3
+   }
+  },
+  "seriesSkip": {
+   "sha": "019c7a58717ec89e069cfbfb",
+   "show": {
+    "status": "success",
+    "groupId": "RGRP-1893982800000",
+    "count": 2,
+    "ids": [
+     "SCH-1893982800000-24",
+     "SCH-1893982800000-25"
+    ],
+    "dates": [
+     "Sel, 8 Jan 10:30",
+     "Rab, 9 Jan 10:30"
+    ],
+    "items": [
+     {
+      "id": "SCH-1893982800000-24",
+      "memberId": "PT-B",
+      "title": "Budi",
+      "start": "2030-01-08T03:00:00.000Z",
+      "end": "2030-01-08T04:00:00.000Z",
+      "notes": "",
+      "status": "unread",
+      "coachId": "",
+      "coachName": "",
+      "completedAt": "",
+      "recurringGroupId": "RGRP-1893982800000",
+      "classId": ""
+     },
+     {
+      "id": "SCH-1893982800000-25",
+      "memberId": "PT-B",
+      "title": "Budi",
+      "start": "2030-01-09T03:00:00.000Z",
+      "end": "2030-01-09T04:00:00.000Z",
+      "notes": "",
+      "status": "unread",
+      "coachId": "",
+      "coachName": "",
+      "completedAt": "",
+      "recurringGroupId": "RGRP-1893982800000",
+      "classId": ""
+     }
+    ],
+    "skipped": 1
+   }
+  },
+  "panelWarn": {
+   "sha": "a4e85fc9d7791626aee1f4c3",
+   "show": {
+    "status": "success",
+    "id": "SCH-1893982800000-31",
+    "coachId": "",
+    "coachName": "",
+    "warnings": [
+     "Jam ini sudah ada booking."
+    ]
+   }
+  },
+  "panelSeries": {
+   "sha": "5fdfac8cfc1319cceea8e0b5",
+   "show": {
+    "status": "success",
+    "groupId": "RGRP-1893982800000",
+    "count": 2,
+    "ids": [
+     "SCH-1893982800000-37",
+     "SCH-1893982800000-38"
+    ],
+    "dates": [
+     "Rab, 9 Jan 18:15",
+     "Rab, 16 Jan 18:15"
+    ],
+    "items": [
+     {
+      "id": "SCH-1893982800000-37",
+      "memberId": "PT-C",
+      "title": "Citra",
+      "start": "2030-01-09T11:15:00.000Z",
+      "end": "2030-01-09T12:00:00.000Z",
+      "notes": "",
+      "status": "read",
+      "coachId": "",
+      "coachName": "",
+      "completedAt": "",
+      "recurringGroupId": "RGRP-1893982800000",
+      "classId": ""
+     },
+     {
+      "id": "SCH-1893982800000-38",
+      "memberId": "PT-C",
+      "title": "Citra",
+      "start": "2030-01-16T11:15:00.000Z",
+      "end": "2030-01-16T12:00:00.000Z",
+      "notes": "",
+      "status": "read",
+      "coachId": "",
+      "coachName": "",
+      "completedAt": "",
+      "recurringGroupId": "RGRP-1893982800000",
+      "classId": ""
+     }
+    ]
+   }
+  },
+  "timeOff": {
+   "sha": "73e8b193c9fdc3d3ecc74ad7",
+   "show": {
+    "threw": "Pilih coach yang aktif."
+   }
+  },
+  "hours": {
+   "sha": "73e8b193c9fdc3d3ecc74ad7",
+   "show": {
+    "threw": "Pilih coach yang aktif."
+   }
+  },
+  "openAfter": {
+   "sha": "ed7e137f00136030b64ec553",
+   "show": "(slots)"
+  },
+  "openCoachAfter": {
+   "sha": "4f53cda18c2baa0c0354bb5f",
+   "show": []
+  },
+  "publicAfter": {
+   "sha": "4f53cda18c2baa0c0354bb5f",
+   "show": []
+  },
+  "poster": {
+   "sha": "016406190bc2c7dce340cb8f",
+   "show": [
+    {
+     "date": "2030-01-07",
+     "dow": 1,
+     "closed": false,
+     "hours": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+     ]
+    },
+    {
+     "date": "2030-01-08",
+     "dow": 2,
+     "closed": false,
+     "hours": [
+      6,
+      7,
+      8,
+      9,
+      11,
+      12,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+     ]
+    },
+    {
+     "date": "2030-01-09",
+     "dow": 3,
+     "closed": false,
+     "hours": [
+      6,
+      7,
+      11,
+      12,
+      13,
+      14,
+      16,
+      17,
+      19,
+      20
+     ]
+    },
+    {
+     "date": "2030-01-10",
+     "dow": 4,
+     "closed": false,
+     "hours": [
+      6,
+      7,
+      8,
+      9,
+      11,
+      14,
+      15,
+      17,
+      18,
+      19,
+      20
+     ]
+    },
+    {
+     "date": "2030-01-11",
+     "dow": 5,
+     "closed": false,
+     "hours": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+     ]
+    },
+    {
+     "date": "2030-01-12",
+     "dow": 6,
+     "closed": false,
+     "hours": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+     ]
+    },
+    {
+     "date": "2030-01-13",
+     "dow": 0,
+     "closed": false,
+     "hours": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ]
+    }
+   ]
+  },
+  "digestSlots": {
+   "sha": "5d5410f71d8c678b8a351f9d",
+   "show": [
+    {
+     "date": "2030-01-07",
+     "hour": 10,
+     "day": 1,
+     "label": "Senin 7/1 10:00"
+    },
+    {
+     "date": "2030-01-07",
+     "hour": 11,
+     "day": 1,
+     "label": "Senin 7/1 11:00"
+    },
+    {
+     "date": "2030-01-07",
+     "hour": 12,
+     "day": 1,
+     "label": "Senin 7/1 12:00"
+    },
+    {
+     "date": "2030-01-07",
+     "hour": 13,
+     "day": 1,
+     "label": "Senin 7/1 13:00"
+    },
+    {
+     "date": "2030-01-07",
+     "hour": 14,
+     "day": 1,
+     "label": "Senin 7/1 14:00"
+    }
+   ]
+  },
+  "rows": {
+   "sha": "c5383598894eefae00332770",
+   "show": [
+    [
+     "ID",
+     "Member ID",
+     "Nama Member",
+     "No WA",
+     "Waktu Mulai",
+     "Waktu Selesai",
+     "Catatan",
+     "Status",
+     "Coach ID",
+     "Nama Coach",
+     "Completed At",
+     "Recurring Group ID",
+     "Kelas ID"
+    ],
+    [
+     "S-1",
+     "PT-A",
+     "Ani",
+     "6281",
+     "2030-01-10T09:00:00.000Z",
+     "2030-01-10T10:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "S-2",
+     "PT-B",
+     "Budi",
+     "6282",
+     "2030-01-08T06:30:00.000Z",
+     "2030-01-08T07:30:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "S-3",
+     "PT-B",
+     "Budi",
+     "6282",
+     "2030-01-09T01:00:00.000Z",
+     "2030-01-09T02:30:00.000Z",
+     "",
+     "read",
+     "",
+     "",
+     "",
+     "",
+     ""
+    ],
+    [
+     "S-4",
+     "PT-C",
+     "Citra",
+     "6283",
+     "2030-01-09T08:00:00.000Z",
+     "2030-01-09T09:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     "KLS-1"
+    ],
+    [
+     "S-5",
+     "PT-B",
+     "Budi",
+     "6282",
+     "2030-01-09T08:00:00.000Z",
+     "2030-01-09T09:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     "KLS-1"
+    ],
+    [
+     "S-6",
+     "PT-B",
+     "Budi",
+     "6282",
+     "2030-01-10T00:00:00.000Z",
+     "2030-01-10T01:00:00.000Z",
+     "",
+     "cancelled",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "SCH-1893982800000-3",
+     "PT-A",
+     "Ani Anggraini",
+     "6281111111111",
+     "2030-01-10T03:00:00.000Z",
+     "2030-01-10T04:00:00.000Z",
+     "x",
+     "unread",
+     "",
+     "",
+     "",
+     "",
+     ""
+    ],
+    [
+     "SCH-1893982800000-9",
+     "PT-B",
+     "Budi",
+     "6281222222222",
+     "2030-01-10T05:00:00.000Z",
+     "2030-01-10T06:30:00.000Z",
+     "x",
+     "unread",
+     "",
+     "",
+     "",
+     "",
+     ""
+    ],
+    [
+     "SCH-1893982800000-24",
+     "PT-B",
+     "Budi",
+     "081222222222",
+     "2030-01-08T03:00:00.000Z",
+     "2030-01-08T04:00:00.000Z",
+     "",
+     "unread",
+     "",
+     "",
+     "",
+     "RGRP-1893982800000",
+     ""
+    ],
+    [
+     "SCH-1893982800000-25",
+     "PT-B",
+     "Budi",
+     "081222222222",
+     "2030-01-09T03:00:00.000Z",
+     "2030-01-09T04:00:00.000Z",
+     "",
+     "unread",
+     "",
+     "",
+     "",
+     "RGRP-1893982800000",
+     ""
+    ],
+    [
+     "SCH-1893982800000-31",
+     "PT-C",
+     "Citra",
+     "6283",
+     "2030-01-08T06:00:00.000Z",
+     "2030-01-08T07:00:00.000Z",
+     "",
+     "read",
+     "",
+     "",
+     "",
+     "",
+     ""
+    ],
+    [
+     "SCH-1893982800000-37",
+     "PT-C",
+     "Citra",
+     "6283",
+     "2030-01-09T11:15:00.000Z",
+     "2030-01-09T12:00:00.000Z",
+     "",
+     "read",
+     "",
+     "",
+     "",
+     "RGRP-1893982800000",
+     ""
+    ],
+    [
+     "SCH-1893982800000-38",
+     "PT-C",
+     "Citra",
+     "6283",
+     "2030-01-16T11:15:00.000Z",
+     "2030-01-16T12:00:00.000Z",
+     "",
+     "read",
+     "",
+     "",
+     "",
+     "RGRP-1893982800000",
+     ""
+    ]
+   ]
+  }
+ },
+ "twoCoaches": {
+  "open": {
+   "sha": "e9e769f54f26fd4ea8bf92e8",
+   "show": "(slots)"
+  },
+  "openCoach": {
+   "sha": "b23178945b00ed17f611912d",
+   "show": "(slots)"
+  },
+  "boot": {
+   "sha": "7e916f0313227bc34f6f77f3",
+   "show": {}
+  },
+  "status": {
+   "sha": "0a2e5579809918828537af2c",
+   "show": {
+    "state": "tersedia",
+    "next": "10:00"
+   }
+  },
+  "publicAvailability": {
+   "sha": "4f53cda18c2baa0c0354bb5f",
+   "show": []
+  },
+  "taken": {
+   "sha": "303c6e5474bcb804a9102ced",
+   "show": {
+    "status": "conflict",
+    "code": "taken",
+    "message": "Jam ini sudah dibooking. Pilih jam lain.",
+    "coachId": "C-1",
+    "requested": {
+     "start": "2030-01-08T03:00:00.000Z",
+     "end": "2030-01-08T04:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-08T04:00:00.000Z",
+      "end": "2030-01-08T05:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 11,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T02:00:00.000Z",
+      "end": "2030-01-08T03:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 9,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-09T03:00:00.000Z",
+      "end": "2030-01-09T04:00:00.000Z",
+      "date": "2030-01-09",
+      "hour": 10,
+      "group": "hour"
+     }
+    ]
+   }
+  },
+  "takenHard": {
+   "sha": "683c78a48d8d34d86a0465dc",
+   "show": {
+    "threw": "Jam ini sudah dibooking. Pilih jam lain."
+   }
+  },
+  "offHourTaken": {
+   "sha": "968bb5b8dc9f87107a54d5c4",
+   "show": {
+    "status": "conflict",
+    "code": "taken",
+    "message": "Jam ini sudah dibooking. Pilih jam lain.",
+    "coachId": "C-1",
+    "requested": {
+     "start": "2030-01-08T07:00:00.000Z",
+     "end": "2030-01-08T08:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-08T08:00:00.000Z",
+      "end": "2030-01-08T09:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 15,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T09:00:00.000Z",
+      "end": "2030-01-08T10:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 16,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-09T07:00:00.000Z",
+      "end": "2030-01-09T08:00:00.000Z",
+      "date": "2030-01-09",
+      "hour": 14,
+      "group": "hour"
+     }
+    ]
+   }
+  },
+  "past": {
+   "sha": "396db1b5d9b6a8a1b7ad3341",
+   "show": {
+    "status": "conflict",
+    "code": "past",
+    "message": "Jam ini sudah lewat.",
+    "coachId": "C-1",
+    "requested": {
+     "start": "2030-01-07T02:00:00.000Z",
+     "end": "2030-01-07T03:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-07T03:00:00.000Z",
+      "end": "2030-01-07T04:00:00.000Z",
+      "date": "2030-01-07",
+      "hour": 10,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-07T04:00:00.000Z",
+      "end": "2030-01-07T05:00:00.000Z",
+      "date": "2030-01-07",
+      "hour": 11,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T02:00:00.000Z",
+      "end": "2030-01-08T03:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 9,
+      "group": "hour"
+     }
+    ]
+   }
+  },
+  "closed": {
+   "sha": "920f3d576908f770424edb2f",
+   "show": {
+    "status": "conflict",
+    "code": "closed",
+    "message": "Jam ini di luar jam operasional.",
+    "coachId": "C-1",
+    "requested": {
+     "start": "2030-01-08T15:00:00.000Z",
+     "end": "2030-01-08T16:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-08T13:00:00.000Z",
+      "end": "2030-01-08T14:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 20,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T12:00:00.000Z",
+      "end": "2030-01-08T13:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 19,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T11:00:00.000Z",
+      "end": "2030-01-08T12:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 18,
+      "group": "near"
+     }
+    ]
+   }
+  },
+  "mine": {
+   "sha": "f0b790b4745f6050753fe160",
+   "show": {
+    "status": "conflict",
+    "code": "mine",
+    "message": "Kamu sudah punya sesi di jam itu.",
+    "coachId": "C-1",
+    "requested": {
+     "start": "2030-01-08T03:00:00.000Z",
+     "end": "2030-01-08T04:30:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-08T04:00:00.000Z",
+      "end": "2030-01-08T05:30:00.000Z",
+      "date": "2030-01-08",
+      "hour": 11,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T01:00:00.000Z",
+      "end": "2030-01-08T02:30:00.000Z",
+      "date": "2030-01-08",
+      "hour": 8,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-09T03:00:00.000Z",
+      "end": "2030-01-09T04:30:00.000Z",
+      "date": "2030-01-09",
+      "hour": 10,
+      "group": "hour"
+     }
+    ]
+   }
+  },
+  "snapped": {
+   "sha": "975f22adf8eb4be25cdde8bc",
+   "show": {
+    "status": "success",
+    "id": "SCH-1893982800000-3",
+    "coachId": "C-1",
+    "coachName": "Coach C-1",
+    "schedule": {
+     "id": "SCH-1893982800000-3",
+     "memberId": "PT-A",
+     "title": "Ani Anggraini",
+     "start": "2030-01-10T03:00:00.000Z",
+     "end": "2030-01-10T04:00:00.000Z",
+     "notes": "x",
+     "status": "unread",
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "completedAt": "",
+     "recurringGroupId": "",
+     "classId": ""
+    }
+   }
+  },
+  "duplicate": {
+   "sha": "cae09a1c16b2c62367afb60f",
+   "show": {
+    "status": "success",
+    "duplicate": true,
+    "id": "SCH-1893982800000-3",
+    "coachId": "C-1",
+    "coachName": "Coach C-1",
+    "schedule": {
+     "id": "SCH-1893982800000-3",
+     "memberId": "PT-A",
+     "title": "Ani Anggraini",
+     "start": "2030-01-10T03:00:00.000Z",
+     "end": "2030-01-10T04:00:00.000Z",
+     "notes": "x",
+     "status": "unread",
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "completedAt": "",
+     "recurringGroupId": "",
+     "classId": ""
+    }
+   }
+  },
+  "ninety": {
+   "sha": "9bb6117fb2fd6cce0ecebfd8",
+   "show": {
+    "status": "success",
+    "id": "SCH-1893982800000-9",
+    "coachId": "C-1",
+    "coachName": "Coach C-1",
+    "schedule": {
+     "id": "SCH-1893982800000-9",
+     "memberId": "PT-B",
+     "title": "Budi",
+     "start": "2030-01-10T05:00:00.000Z",
+     "end": "2030-01-10T06:30:00.000Z",
+     "notes": "x",
+     "status": "unread",
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "completedAt": "",
+     "recurringGroupId": "",
+     "classId": ""
+    }
+   }
+  },
+  "beside90": {
+   "sha": "6ac8585d68497980ab407175",
+   "show": {
+    "status": "conflict",
+    "code": "taken",
+    "message": "Jam ini sudah dibooking. Pilih jam lain.",
+    "coachId": "C-1",
+    "requested": {
+     "start": "2030-01-10T06:00:00.000Z",
+     "end": "2030-01-10T07:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-10T07:00:00.000Z",
+      "end": "2030-01-10T08:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 14,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-10T08:00:00.000Z",
+      "end": "2030-01-10T09:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 15,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-11T06:00:00.000Z",
+      "end": "2030-01-11T07:00:00.000Z",
+      "date": "2030-01-11",
+      "hour": 13,
+      "group": "hour"
+     }
+    ]
+   }
+  },
+  "move": {
+   "sha": "41b4a0d7b2c4af0f77d09ea9",
+   "show": {
+    "status": "success",
+    "oldStart": "2030-01-08T03:00:00.000Z",
+    "newStart": "2030-01-10T09:00:00.000Z",
+    "newEnd": "2030-01-10T10:00:00.000Z"
+   }
+  },
+  "moveTaken": {
+   "sha": "f71f6568a90d6b49edf8f715",
+   "show": {
+    "status": "conflict",
+    "code": "taken",
+    "message": "Jam ini sudah dibooking. Pilih jam lain.",
+    "coachId": "C-1",
+    "requested": {
+     "start": "2030-01-10T05:00:00.000Z",
+     "end": "2030-01-10T06:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-10T04:00:00.000Z",
+      "end": "2030-01-10T05:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 11,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-10T07:00:00.000Z",
+      "end": "2030-01-10T08:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 14,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-11T05:00:00.000Z",
+      "end": "2030-01-11T06:00:00.000Z",
+      "date": "2030-01-11",
+      "hour": 12,
+      "group": "hour"
+     }
+    ],
+    "oldStart": "2030-01-10T09:00:00.000Z"
+   }
+  },
+  "series": {
+   "sha": "f5b08e2368302ebbfca40549",
+   "show": {
+    "status": "conflict",
+    "code": "series",
+    "conflicts": [
+     {
+      "start": "2030-01-10T03:00:00.000Z",
+      "code": "taken"
+     }
+    ],
+    "bookable": 2,
+    "total": 3
+   }
+  },
+  "seriesSkip": {
+   "sha": "35b81d91e69b3cae07bb1d00",
+   "show": {
+    "status": "success",
+    "groupId": "RGRP-1893982800000",
+    "count": 2,
+    "ids": [
+     "SCH-1893982800000-24",
+     "SCH-1893982800000-25"
+    ],
+    "dates": [
+     "Sel, 8 Jan 10:30",
+     "Rab, 9 Jan 10:30"
+    ],
+    "items": [
+     {
+      "id": "SCH-1893982800000-24",
+      "memberId": "PT-B",
+      "title": "Budi",
+      "start": "2030-01-08T03:00:00.000Z",
+      "end": "2030-01-08T04:00:00.000Z",
+      "notes": "",
+      "status": "unread",
+      "coachId": "C-1",
+      "coachName": "Coach C-1",
+      "completedAt": "",
+      "recurringGroupId": "RGRP-1893982800000",
+      "classId": ""
+     },
+     {
+      "id": "SCH-1893982800000-25",
+      "memberId": "PT-B",
+      "title": "Budi",
+      "start": "2030-01-09T03:00:00.000Z",
+      "end": "2030-01-09T04:00:00.000Z",
+      "notes": "",
+      "status": "unread",
+      "coachId": "C-1",
+      "coachName": "Coach C-1",
+      "completedAt": "",
+      "recurringGroupId": "RGRP-1893982800000",
+      "classId": ""
+     }
+    ],
+    "skipped": 1
+   }
+  },
+  "panelWarn": {
+   "sha": "b4f0376848b452082e3944ca",
+   "show": {
+    "status": "success",
+    "id": "SCH-1893982800000-31",
+    "coachId": "C-1",
+    "coachName": "Coach C-1",
+    "warnings": [
+     "Jam ini sudah ada booking."
+    ]
+   }
+  },
+  "panelSeries": {
+   "sha": "bdc9e9c8a51e622d2ac223b4",
+   "show": {
+    "status": "success",
+    "groupId": "RGRP-1893982800000",
+    "count": 2,
+    "ids": [
+     "SCH-1893982800000-37",
+     "SCH-1893982800000-38"
+    ],
+    "dates": [
+     "Rab, 9 Jan 18:15",
+     "Rab, 16 Jan 18:15"
+    ],
+    "items": [
+     {
+      "id": "SCH-1893982800000-37",
+      "memberId": "PT-C",
+      "title": "Citra",
+      "start": "2030-01-09T11:15:00.000Z",
+      "end": "2030-01-09T12:00:00.000Z",
+      "notes": "",
+      "status": "read",
+      "coachId": "C-1",
+      "coachName": "Coach C-1",
+      "completedAt": "",
+      "recurringGroupId": "RGRP-1893982800000",
+      "classId": ""
+     },
+     {
+      "id": "SCH-1893982800000-38",
+      "memberId": "PT-C",
+      "title": "Citra",
+      "start": "2030-01-16T11:15:00.000Z",
+      "end": "2030-01-16T12:00:00.000Z",
+      "notes": "",
+      "status": "read",
+      "coachId": "C-1",
+      "coachName": "Coach C-1",
+      "completedAt": "",
+      "recurringGroupId": "RGRP-1893982800000",
+      "classId": ""
+     }
+    ]
+   }
+  },
+  "timeOff": {
+   "sha": "b0983e2da8138287ce7103ea",
+   "show": {
+    "status": "success",
+    "id": "OFF-1893982800000-44",
+    "clashes": [
+     {
+      "scheduleId": "SCH-1893982800000-3",
+      "memberId": "PT-A",
+      "memberName": "Ani Anggraini",
+      "phone": "6281111111111",
+      "start": "2030-01-10T03:00:00.000Z",
+      "end": "2030-01-10T04:00:00.000Z"
+     },
+     {
+      "scheduleId": "SCH-1893982800000-9",
+      "memberId": "PT-B",
+      "memberName": "Budi",
+      "phone": "6281222222222",
+      "start": "2030-01-10T05:00:00.000Z",
+      "end": "2030-01-10T06:30:00.000Z"
+     }
+    ]
+   }
+  },
+  "hours": {
+   "sha": "426b695c3d773a0647609b07",
+   "show": {
+    "status": "success",
+    "count": 5
+   }
+  },
+  "openAfter": {
+   "sha": "6af77955ec04cb420682b833",
+   "show": "(slots)"
+  },
+  "openCoachAfter": {
+   "sha": "d43acd2e87c92a6d39b652a8",
+   "show": "(slots)"
+  },
+  "publicAfter": {
+   "sha": "d43d79744ace13390d64def4",
+   "show": [
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-07",
+     "availableSlots": [
+      "10:00",
+      "16:00",
+      "17:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-08",
+     "availableSlots": [
+      "08:00",
+      "09:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-09",
+     "availableSlots": [
+      "11:00",
+      "12:00",
+      "13:00",
+      "14:00",
+      "16:00",
+      "17:00",
+      "19:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-10",
+     "availableSlots": [
+      "08:00",
+      "09:00",
+      "14:00",
+      "15:00",
+      "17:00",
+      "18:00",
+      "19:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-14",
+     "availableSlots": [
+      "08:00",
+      "09:00",
+      "10:00",
+      "16:00",
+      "17:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-15",
+     "availableSlots": [
+      "08:00",
+      "09:00",
+      "10:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-16",
+     "availableSlots": [
+      "08:00",
+      "09:00",
+      "10:00",
+      "11:00",
+      "12:00",
+      "13:00",
+      "14:00",
+      "15:00",
+      "16:00",
+      "17:00",
+      "19:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-17",
+     "availableSlots": [
+      "08:00",
+      "09:00",
+      "10:00",
+      "11:00",
+      "12:00",
+      "13:00",
+      "14:00",
+      "15:00",
+      "16:00",
+      "17:00",
+      "18:00",
+      "19:00"
+     ]
+    }
+   ]
+  },
+  "poster": {
+   "sha": "16d81b1ae406cc56ee32892c",
+   "show": [
+    {
+     "date": "2030-01-07",
+     "dow": 1,
+     "closed": false,
+     "hours": [
+      10,
+      16,
+      17
+     ]
+    },
+    {
+     "date": "2030-01-08",
+     "dow": 2,
+     "closed": false,
+     "hours": [
+      8,
+      9
+     ]
+    },
+    {
+     "date": "2030-01-09",
+     "dow": 3,
+     "closed": false,
+     "hours": [
+      8,
+      9,
+      11,
+      12,
+      13,
+      14,
+      16,
+      17,
+      19
+     ]
+    },
+    {
+     "date": "2030-01-10",
+     "dow": 4,
+     "closed": false,
+     "hours": [
+      8,
+      9,
+      14,
+      15,
+      17,
+      18,
+      19
+     ]
+    },
+    {
+     "date": "2030-01-11",
+     "dow": 5,
+     "closed": false,
+     "hours": []
+    },
+    {
+     "date": "2030-01-12",
+     "dow": 6,
+     "closed": false,
+     "hours": []
+    },
+    {
+     "date": "2030-01-13",
+     "dow": 0,
+     "closed": false,
+     "hours": []
+    }
+   ]
+  },
+  "digestSlots": {
+   "sha": "5d5410f71d8c678b8a351f9d",
+   "show": [
+    {
+     "date": "2030-01-07",
+     "hour": 10,
+     "day": 1,
+     "label": "Senin 7/1 10:00"
+    },
+    {
+     "date": "2030-01-07",
+     "hour": 11,
+     "day": 1,
+     "label": "Senin 7/1 11:00"
+    },
+    {
+     "date": "2030-01-07",
+     "hour": 12,
+     "day": 1,
+     "label": "Senin 7/1 12:00"
+    },
+    {
+     "date": "2030-01-07",
+     "hour": 13,
+     "day": 1,
+     "label": "Senin 7/1 13:00"
+    },
+    {
+     "date": "2030-01-07",
+     "hour": 14,
+     "day": 1,
+     "label": "Senin 7/1 14:00"
+    }
+   ]
+  },
+  "rows": {
+   "sha": "b14650771717aa018c734cac",
+   "show": [
+    [
+     "ID",
+     "Member ID",
+     "Nama Member",
+     "No WA",
+     "Waktu Mulai",
+     "Waktu Selesai",
+     "Catatan",
+     "Status",
+     "Coach ID",
+     "Nama Coach",
+     "Completed At",
+     "Recurring Group ID",
+     "Kelas ID"
+    ],
+    [
+     "S-1",
+     "PT-A",
+     "Ani",
+     "6281",
+     "2030-01-10T09:00:00.000Z",
+     "2030-01-10T10:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "S-2",
+     "PT-B",
+     "Budi",
+     "6282",
+     "2030-01-08T06:30:00.000Z",
+     "2030-01-08T07:30:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "S-3",
+     "PT-B",
+     "Budi",
+     "6282",
+     "2030-01-09T01:00:00.000Z",
+     "2030-01-09T02:30:00.000Z",
+     "",
+     "read",
+     "",
+     "",
+     "",
+     "",
+     ""
+    ],
+    [
+     "S-4",
+     "PT-C",
+     "Citra",
+     "6283",
+     "2030-01-09T08:00:00.000Z",
+     "2030-01-09T09:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     "KLS-1"
+    ],
+    [
+     "S-5",
+     "PT-B",
+     "Budi",
+     "6282",
+     "2030-01-09T08:00:00.000Z",
+     "2030-01-09T09:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     "KLS-1"
+    ],
+    [
+     "S-6",
+     "PT-B",
+     "Budi",
+     "6282",
+     "2030-01-10T00:00:00.000Z",
+     "2030-01-10T01:00:00.000Z",
+     "",
+     "cancelled",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "SCH-1893982800000-3",
+     "PT-A",
+     "Ani Anggraini",
+     "6281111111111",
+     "2030-01-10T03:00:00.000Z",
+     "2030-01-10T04:00:00.000Z",
+     "x",
+     "unread",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "SCH-1893982800000-9",
+     "PT-B",
+     "Budi",
+     "6281222222222",
+     "2030-01-10T05:00:00.000Z",
+     "2030-01-10T06:30:00.000Z",
+     "x",
+     "unread",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "SCH-1893982800000-24",
+     "PT-B",
+     "Budi",
+     "081222222222",
+     "2030-01-08T03:00:00.000Z",
+     "2030-01-08T04:00:00.000Z",
+     "",
+     "unread",
+     "C-1",
+     "Coach C-1",
+     "",
+     "RGRP-1893982800000",
+     ""
+    ],
+    [
+     "SCH-1893982800000-25",
+     "PT-B",
+     "Budi",
+     "081222222222",
+     "2030-01-09T03:00:00.000Z",
+     "2030-01-09T04:00:00.000Z",
+     "",
+     "unread",
+     "C-1",
+     "Coach C-1",
+     "",
+     "RGRP-1893982800000",
+     ""
+    ],
+    [
+     "SCH-1893982800000-31",
+     "PT-C",
+     "Citra",
+     "6283",
+     "2030-01-08T06:00:00.000Z",
+     "2030-01-08T07:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "SCH-1893982800000-37",
+     "PT-C",
+     "Citra",
+     "6283",
+     "2030-01-09T11:15:00.000Z",
+     "2030-01-09T12:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "RGRP-1893982800000",
+     ""
+    ],
+    [
+     "SCH-1893982800000-38",
+     "PT-C",
+     "Citra",
+     "6283",
+     "2030-01-16T11:15:00.000Z",
+     "2030-01-16T12:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "RGRP-1893982800000",
+     ""
+    ]
+   ]
+  }
+ },
+ "soloWithHours": {
+  "open": {
+   "sha": "0fbb7a38f1648428d812d509",
+   "show": "(slots)"
+  },
+  "openCoach": {
+   "sha": "0fbb7a38f1648428d812d509",
+   "show": "(slots)"
+  },
+  "boot": {
+   "sha": "f64ff9fd926cba614f936171",
+   "show": {}
+  },
+  "status": {
+   "sha": "c8415ffccd7b4ccc5ab674b9",
+   "show": {
+    "state": "libur"
+   }
+  },
+  "publicAvailability": {
+   "sha": "bed1f999bba8f96b8e334b54",
+   "show": [
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-08",
+     "availableSlots": [
+      "06:00",
+      "07:00",
+      "08:00",
+      "09:00",
+      "11:00",
+      "15:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-09",
+     "availableSlots": [
+      "10:00",
+      "11:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-10",
+     "availableSlots": [
+      "06:00",
+      "07:00",
+      "08:00",
+      "09:00",
+      "10:00",
+      "11:00",
+      "12:00",
+      "13:00",
+      "14:00",
+      "15:00",
+      "16:00",
+      "17:00",
+      "18:00",
+      "19:00",
+      "20:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-15",
+     "availableSlots": [
+      "06:00",
+      "07:00",
+      "08:00",
+      "09:00",
+      "10:00",
+      "11:00",
+      "13:00",
+      "14:00",
+      "15:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-16",
+     "availableSlots": [
+      "08:00",
+      "09:00",
+      "10:00",
+      "11:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-17",
+     "availableSlots": [
+      "06:00",
+      "07:00",
+      "08:00",
+      "09:00",
+      "10:00",
+      "11:00",
+      "12:00",
+      "13:00",
+      "14:00",
+      "15:00",
+      "16:00",
+      "17:00",
+      "18:00",
+      "19:00",
+      "20:00"
+     ]
+    }
+   ]
+  },
+  "taken": {
+   "sha": "243757db90a482c987b4f941",
+   "show": {
+    "status": "conflict",
+    "code": "taken",
+    "message": "Jam ini sudah dibooking. Pilih jam lain.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-08T03:00:00.000Z",
+     "end": "2030-01-08T04:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-08T04:00:00.000Z",
+      "end": "2030-01-08T05:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 11,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T02:00:00.000Z",
+      "end": "2030-01-08T03:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 9,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-09T03:00:00.000Z",
+      "end": "2030-01-09T04:00:00.000Z",
+      "date": "2030-01-09",
+      "hour": 10,
+      "group": "hour"
+     }
+    ]
+   }
+  },
+  "takenHard": {
+   "sha": "683c78a48d8d34d86a0465dc",
+   "show": {
+    "threw": "Jam ini sudah dibooking. Pilih jam lain."
+   }
+  },
+  "offHourTaken": {
+   "sha": "3acb93ab854afdff28748a97",
+   "show": {
+    "status": "conflict",
+    "code": "taken",
+    "message": "Jam ini sudah dibooking. Pilih jam lain.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-08T07:00:00.000Z",
+     "end": "2030-01-08T08:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-08T08:00:00.000Z",
+      "end": "2030-01-08T09:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 15,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T04:00:00.000Z",
+      "end": "2030-01-08T05:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 11,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-10T07:00:00.000Z",
+      "end": "2030-01-10T08:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 14,
+      "group": "hour"
+     }
+    ]
+   }
+  },
+  "past": {
+   "sha": "7eef94e0f939cd2dbc411156",
+   "show": {
+    "status": "conflict",
+    "code": "past",
+    "message": "Jam ini sudah lewat.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-07T02:00:00.000Z",
+     "end": "2030-01-07T03:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-08T02:00:00.000Z",
+      "end": "2030-01-08T03:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 9,
+      "group": "hour"
+     },
+     {
+      "start": "2030-01-10T02:00:00.000Z",
+      "end": "2030-01-10T03:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 9,
+      "group": "hour"
+     },
+     {
+      "start": "2030-01-07T23:00:00.000Z",
+      "end": "2030-01-08T00:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 6,
+      "group": "near"
+     }
+    ]
+   }
+  },
+  "closed": {
+   "sha": "3c475c1d08ab2243efb55a06",
+   "show": {
+    "status": "conflict",
+    "code": "closed",
+    "message": "Jam ini di luar jam operasional.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-08T15:00:00.000Z",
+     "end": "2030-01-08T16:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-08T08:00:00.000Z",
+      "end": "2030-01-08T09:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 15,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T04:00:00.000Z",
+      "end": "2030-01-08T05:00:00.000Z",
+      "date": "2030-01-08",
+      "hour": 11,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-09T03:00:00.000Z",
+      "end": "2030-01-09T04:00:00.000Z",
+      "date": "2030-01-09",
+      "hour": 10,
+      "group": "near"
+     }
+    ]
+   }
+  },
+  "mine": {
+   "sha": "26a570c6eba22c6853c31339",
+   "show": {
+    "status": "conflict",
+    "code": "mine",
+    "message": "Kamu sudah punya sesi di jam itu.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-08T03:00:00.000Z",
+     "end": "2030-01-08T04:30:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-08T01:00:00.000Z",
+      "end": "2030-01-08T02:30:00.000Z",
+      "date": "2030-01-08",
+      "hour": 8,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-08T00:00:00.000Z",
+      "end": "2030-01-08T01:30:00.000Z",
+      "date": "2030-01-08",
+      "hour": 7,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-09T03:00:00.000Z",
+      "end": "2030-01-09T04:30:00.000Z",
+      "date": "2030-01-09",
+      "hour": 10,
+      "group": "hour"
+     }
+    ]
+   }
+  },
+  "snapped": {
+   "sha": "a78565bc5d8d417e6b9d7d17",
+   "show": {
+    "status": "success",
+    "id": "SCH-1893982800000-7",
+    "coachId": "C-1",
+    "coachName": "Coach C-1",
+    "schedule": {
+     "id": "SCH-1893982800000-7",
+     "memberId": "PT-A",
+     "title": "Ani Anggraini",
+     "start": "2030-01-10T03:00:00.000Z",
+     "end": "2030-01-10T04:00:00.000Z",
+     "notes": "x",
+     "status": "unread",
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "completedAt": "",
+     "recurringGroupId": "",
+     "classId": ""
+    }
+   }
+  },
+  "duplicate": {
+   "sha": "2fcca31d34dfab7f90918339",
+   "show": {
+    "status": "success",
+    "duplicate": true,
+    "id": "SCH-1893982800000-7",
+    "coachId": "C-1",
+    "coachName": "Coach C-1",
+    "schedule": {
+     "id": "SCH-1893982800000-7",
+     "memberId": "PT-A",
+     "title": "Ani Anggraini",
+     "start": "2030-01-10T03:00:00.000Z",
+     "end": "2030-01-10T04:00:00.000Z",
+     "notes": "x",
+     "status": "unread",
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "completedAt": "",
+     "recurringGroupId": "",
+     "classId": ""
+    }
+   }
+  },
+  "ninety": {
+   "sha": "4e8418c2a4918d5cab4311ce",
+   "show": {
+    "status": "success",
+    "id": "SCH-1893982800000-13",
+    "coachId": "C-1",
+    "coachName": "Coach C-1",
+    "schedule": {
+     "id": "SCH-1893982800000-13",
+     "memberId": "PT-B",
+     "title": "Budi",
+     "start": "2030-01-10T05:00:00.000Z",
+     "end": "2030-01-10T06:30:00.000Z",
+     "notes": "x",
+     "status": "unread",
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "completedAt": "",
+     "recurringGroupId": "",
+     "classId": ""
+    }
+   }
+  },
+  "beside90": {
+   "sha": "4be8865d747bb69681e26798",
+   "show": {
+    "status": "conflict",
+    "code": "taken",
+    "message": "Jam ini sudah dibooking. Pilih jam lain.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-10T06:00:00.000Z",
+     "end": "2030-01-10T07:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-10T07:00:00.000Z",
+      "end": "2030-01-10T08:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 14,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-10T08:00:00.000Z",
+      "end": "2030-01-10T09:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 15,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-10T04:00:00.000Z",
+      "end": "2030-01-10T05:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 11,
+      "group": "near"
+     }
+    ]
+   }
+  },
+  "move": {
+   "sha": "3e85f74230eccd9c48214771",
+   "show": {
+    "status": "success",
+    "oldStart": "2030-01-08T03:00:00.000Z",
+    "newStart": "2030-01-10T09:00:00.000Z",
+    "newEnd": "2030-01-10T10:00:00.000Z"
+   }
+  },
+  "moveTaken": {
+   "sha": "4e5c4ce3f33be6cdb49bd465",
+   "show": {
+    "status": "conflict",
+    "code": "taken",
+    "message": "Jam ini sudah dibooking. Pilih jam lain.",
+    "coachId": "",
+    "requested": {
+     "start": "2030-01-10T05:00:00.000Z",
+     "end": "2030-01-10T06:00:00.000Z"
+    },
+    "alternatives": [
+     {
+      "start": "2030-01-10T04:00:00.000Z",
+      "end": "2030-01-10T05:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 11,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-10T07:00:00.000Z",
+      "end": "2030-01-10T08:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 14,
+      "group": "day"
+     },
+     {
+      "start": "2030-01-10T08:00:00.000Z",
+      "end": "2030-01-10T09:00:00.000Z",
+      "date": "2030-01-10",
+      "hour": 15,
+      "group": "near"
+     }
+    ],
+    "oldStart": "2030-01-10T09:00:00.000Z"
+   }
+  },
+  "series": {
+   "sha": "89c5f36b9bd36fdef3444008",
+   "show": {
+    "status": "conflict",
+    "code": "series",
+    "conflicts": [
+     {
+      "start": "2030-01-10T03:00:00.000Z",
+      "code": "taken"
+     }
+    ],
+    "bookable": 2,
+    "total": 3
+   }
+  },
+  "seriesSkip": {
+   "sha": "449389d44738d996a4d28b5d",
+   "show": {
+    "status": "success",
+    "groupId": "RGRP-1893982800000",
+    "count": 2,
+    "ids": [
+     "SCH-1893982800000-28",
+     "SCH-1893982800000-29"
+    ],
+    "dates": [
+     "Sel, 8 Jan 10:30",
+     "Rab, 9 Jan 10:30"
+    ],
+    "items": [
+     {
+      "id": "SCH-1893982800000-28",
+      "memberId": "PT-B",
+      "title": "Budi",
+      "start": "2030-01-08T03:00:00.000Z",
+      "end": "2030-01-08T04:00:00.000Z",
+      "notes": "",
+      "status": "unread",
+      "coachId": "C-1",
+      "coachName": "Coach C-1",
+      "completedAt": "",
+      "recurringGroupId": "RGRP-1893982800000",
+      "classId": ""
+     },
+     {
+      "id": "SCH-1893982800000-29",
+      "memberId": "PT-B",
+      "title": "Budi",
+      "start": "2030-01-09T03:00:00.000Z",
+      "end": "2030-01-09T04:00:00.000Z",
+      "notes": "",
+      "status": "unread",
+      "coachId": "C-1",
+      "coachName": "Coach C-1",
+      "completedAt": "",
+      "recurringGroupId": "RGRP-1893982800000",
+      "classId": ""
+     }
+    ],
+    "skipped": 1
+   }
+  },
+  "panelWarn": {
+   "sha": "432975a15f8b49381b9bf436",
+   "show": {
+    "status": "success",
+    "id": "SCH-1893982800000-35",
+    "coachId": "C-1",
+    "coachName": "Coach C-1",
+    "warnings": [
+     "Jam ini sudah ada booking."
+    ]
+   }
+  },
+  "panelSeries": {
+   "sha": "81bad2da310ec7abaabec066",
+   "show": {
+    "status": "success",
+    "groupId": "RGRP-1893982800000",
+    "count": 2,
+    "ids": [
+     "SCH-1893982800000-41",
+     "SCH-1893982800000-42"
+    ],
+    "dates": [
+     "Rab, 9 Jan 18:15",
+     "Rab, 16 Jan 18:15"
+    ],
+    "items": [
+     {
+      "id": "SCH-1893982800000-41",
+      "memberId": "PT-C",
+      "title": "Citra",
+      "start": "2030-01-09T11:15:00.000Z",
+      "end": "2030-01-09T12:00:00.000Z",
+      "notes": "",
+      "status": "read",
+      "coachId": "",
+      "coachName": "",
+      "completedAt": "",
+      "recurringGroupId": "RGRP-1893982800000",
+      "classId": ""
+     },
+     {
+      "id": "SCH-1893982800000-42",
+      "memberId": "PT-C",
+      "title": "Citra",
+      "start": "2030-01-16T11:15:00.000Z",
+      "end": "2030-01-16T12:00:00.000Z",
+      "notes": "",
+      "status": "read",
+      "coachId": "",
+      "coachName": "",
+      "completedAt": "",
+      "recurringGroupId": "RGRP-1893982800000",
+      "classId": ""
+     }
+    ]
+   }
+  },
+  "timeOff": {
+   "sha": "e1aaf904f2a0c26516c198de",
+   "show": {
+    "status": "success",
+    "id": "OFF-1893982800000-48",
+    "clashes": [
+     {
+      "scheduleId": "SCH-1893982800000-7",
+      "memberId": "PT-A",
+      "memberName": "Ani Anggraini",
+      "phone": "6281111111111",
+      "start": "2030-01-10T03:00:00.000Z",
+      "end": "2030-01-10T04:00:00.000Z"
+     },
+     {
+      "scheduleId": "SCH-1893982800000-13",
+      "memberId": "PT-B",
+      "memberName": "Budi",
+      "phone": "6281222222222",
+      "start": "2030-01-10T05:00:00.000Z",
+      "end": "2030-01-10T06:30:00.000Z"
+     }
+    ]
+   }
+  },
+  "hours": {
+   "sha": "426b695c3d773a0647609b07",
+   "show": {
+    "status": "success",
+    "count": 5
+   }
+  },
+  "openAfter": {
+   "sha": "cf6f78747b8df7b5c6ede364",
+   "show": "(slots)"
+  },
+  "openCoachAfter": {
+   "sha": "cf6f78747b8df7b5c6ede364",
+   "show": "(slots)"
+  },
+  "publicAfter": {
+   "sha": "d43d79744ace13390d64def4",
+   "show": [
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-07",
+     "availableSlots": [
+      "10:00",
+      "16:00",
+      "17:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-08",
+     "availableSlots": [
+      "08:00",
+      "09:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-09",
+     "availableSlots": [
+      "11:00",
+      "12:00",
+      "13:00",
+      "14:00",
+      "16:00",
+      "17:00",
+      "19:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-10",
+     "availableSlots": [
+      "08:00",
+      "09:00",
+      "14:00",
+      "15:00",
+      "17:00",
+      "18:00",
+      "19:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-14",
+     "availableSlots": [
+      "08:00",
+      "09:00",
+      "10:00",
+      "16:00",
+      "17:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-15",
+     "availableSlots": [
+      "08:00",
+      "09:00",
+      "10:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-16",
+     "availableSlots": [
+      "08:00",
+      "09:00",
+      "10:00",
+      "11:00",
+      "12:00",
+      "13:00",
+      "14:00",
+      "15:00",
+      "16:00",
+      "17:00",
+      "19:00"
+     ]
+    },
+    {
+     "coachId": "C-1",
+     "coachName": "Coach C-1",
+     "date": "2030-01-17",
+     "availableSlots": [
+      "08:00",
+      "09:00",
+      "10:00",
+      "11:00",
+      "12:00",
+      "13:00",
+      "14:00",
+      "15:00",
+      "16:00",
+      "17:00",
+      "18:00",
+      "19:00"
+     ]
+    }
+   ]
+  },
+  "poster": {
+   "sha": "02eb71aa3a04a85f2584ac8a",
+   "show": [
+    {
+     "date": "2030-01-07",
+     "dow": 1,
+     "closed": false,
+     "hours": [
+      10,
+      16,
+      17
+     ]
+    },
+    {
+     "date": "2030-01-08",
+     "dow": 2,
+     "closed": false,
+     "hours": [
+      8,
+      9
+     ]
+    },
+    {
+     "date": "2030-01-09",
+     "dow": 3,
+     "closed": false,
+     "hours": [
+      11,
+      12,
+      13,
+      14,
+      16,
+      17,
+      19
+     ]
+    },
+    {
+     "date": "2030-01-10",
+     "dow": 4,
+     "closed": false,
+     "hours": [
+      8,
+      9,
+      14,
+      15,
+      17,
+      18,
+      19
+     ]
+    },
+    {
+     "date": "2030-01-11",
+     "dow": 5,
+     "closed": false,
+     "hours": []
+    },
+    {
+     "date": "2030-01-12",
+     "dow": 6,
+     "closed": false,
+     "hours": []
+    },
+    {
+     "date": "2030-01-13",
+     "dow": 0,
+     "closed": false,
+     "hours": []
+    }
+   ]
+  },
+  "digestSlots": {
+   "sha": "cc2d475ecdcbe912f89810f0",
+   "show": [
+    {
+     "date": "2030-01-07",
+     "hour": 10,
+     "day": 1,
+     "label": "Senin 7/1 10:00"
+    },
+    {
+     "date": "2030-01-07",
+     "hour": 16,
+     "day": 1,
+     "label": "Senin 7/1 16:00"
+    },
+    {
+     "date": "2030-01-07",
+     "hour": 17,
+     "day": 1,
+     "label": "Senin 7/1 17:00"
+    },
+    {
+     "date": "2030-01-08",
+     "hour": 8,
+     "day": 2,
+     "label": "Selasa 8/1 08:00"
+    },
+    {
+     "date": "2030-01-08",
+     "hour": 9,
+     "day": 2,
+     "label": "Selasa 8/1 09:00"
+    }
+   ]
+  },
+  "rows": {
+   "sha": "45c8342ac1f8ee3aa87f6f7b",
+   "show": [
+    [
+     "ID",
+     "Member ID",
+     "Nama Member",
+     "No WA",
+     "Waktu Mulai",
+     "Waktu Selesai",
+     "Catatan",
+     "Status",
+     "Coach ID",
+     "Nama Coach",
+     "Completed At",
+     "Recurring Group ID",
+     "Kelas ID"
+    ],
+    [
+     "S-1",
+     "PT-A",
+     "Ani",
+     "6281",
+     "2030-01-10T09:00:00.000Z",
+     "2030-01-10T10:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "S-2",
+     "PT-B",
+     "Budi",
+     "6282",
+     "2030-01-08T06:30:00.000Z",
+     "2030-01-08T07:30:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "S-3",
+     "PT-B",
+     "Budi",
+     "6282",
+     "2030-01-09T01:00:00.000Z",
+     "2030-01-09T02:30:00.000Z",
+     "",
+     "read",
+     "",
+     "",
+     "",
+     "",
+     ""
+    ],
+    [
+     "S-4",
+     "PT-C",
+     "Citra",
+     "6283",
+     "2030-01-09T08:00:00.000Z",
+     "2030-01-09T09:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     "KLS-1"
+    ],
+    [
+     "S-5",
+     "PT-B",
+     "Budi",
+     "6282",
+     "2030-01-09T08:00:00.000Z",
+     "2030-01-09T09:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     "KLS-1"
+    ],
+    [
+     "S-6",
+     "PT-B",
+     "Budi",
+     "6282",
+     "2030-01-10T00:00:00.000Z",
+     "2030-01-10T01:00:00.000Z",
+     "",
+     "cancelled",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "SCH-1893982800000-7",
+     "PT-A",
+     "Ani Anggraini",
+     "6281111111111",
+     "2030-01-10T03:00:00.000Z",
+     "2030-01-10T04:00:00.000Z",
+     "x",
+     "unread",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "SCH-1893982800000-13",
+     "PT-B",
+     "Budi",
+     "6281222222222",
+     "2030-01-10T05:00:00.000Z",
+     "2030-01-10T06:30:00.000Z",
+     "x",
+     "unread",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "SCH-1893982800000-28",
+     "PT-B",
+     "Budi",
+     "081222222222",
+     "2030-01-08T03:00:00.000Z",
+     "2030-01-08T04:00:00.000Z",
+     "",
+     "unread",
+     "C-1",
+     "Coach C-1",
+     "",
+     "RGRP-1893982800000",
+     ""
+    ],
+    [
+     "SCH-1893982800000-29",
+     "PT-B",
+     "Budi",
+     "081222222222",
+     "2030-01-09T03:00:00.000Z",
+     "2030-01-09T04:00:00.000Z",
+     "",
+     "unread",
+     "C-1",
+     "Coach C-1",
+     "",
+     "RGRP-1893982800000",
+     ""
+    ],
+    [
+     "SCH-1893982800000-35",
+     "PT-C",
+     "Citra",
+     "6283",
+     "2030-01-08T06:00:00.000Z",
+     "2030-01-08T07:00:00.000Z",
+     "",
+     "read",
+     "C-1",
+     "Coach C-1",
+     "",
+     "",
+     ""
+    ],
+    [
+     "SCH-1893982800000-41",
+     "PT-C",
+     "Citra",
+     "6283",
+     "2030-01-09T11:15:00.000Z",
+     "2030-01-09T12:00:00.000Z",
+     "",
+     "read",
+     "",
+     "",
+     "",
+     "RGRP-1893982800000",
+     ""
+    ],
+    [
+     "SCH-1893982800000-42",
+     "PT-C",
+     "Citra",
+     "6283",
+     "2030-01-16T11:15:00.000Z",
+     "2030-01-16T12:00:00.000Z",
+     "",
+     "read",
+     "",
+     "",
+     "",
+     "RGRP-1893982800000",
+     ""
+    ]
+   ]
+  }
+ }
+}
