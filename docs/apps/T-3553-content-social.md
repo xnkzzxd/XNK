@@ -4,7 +4,7 @@
 
 ## Build
 
-1. **Own page** next to HQ, on its own address **konten.xnkcoach.id** (Zan, 2026-12-23), same engine, own login role. It never loads HQ data.
+1. **Own page** next to HQ, on its own address (**konten.xnkcoach.id**, Zan 2026-12-23; see the note), same engine, own login role. It never loads HQ data.
 2. **Calendar** (month and list): post, date and time, network, status Ide → Draf → Siap → Terbit.
 3. **Post editor:** caption with a character count per network, hashtags, notes, images. Texts follow the voice and pillars in
    [brand/README.md](../brand/README.md).
@@ -23,6 +23,10 @@ Networks (Zan, 2026-12-23): Instagram, TikTok, Threads. First entries: the week 
 - [x] Tests: a helper token is refused by every HQ function and by content approval; the owner can do everything.
 - [x] Phone and laptop pass, light and dark. The reminder arrives once, at the planned time in Zan's time zone.
 
+> **Note (found 2026-12-23):** konten.xnkcoach.id already serves Zan's earlier XNK Konten (private repo `xnk-konten`, 16–17 Dec: AI carousel writer,
+> AI keys, screenshot gallery; data in schema `konten` on xnk-test; its calendar and insights were not built). The new build claims **no domain**
+> until Zan chooses how the two become one. Never deploy over that address, and never touch that schema or the function `konten-ai`.
+
 ## As built (2026-12-23, not live)
 
 | Part | Where |
@@ -40,7 +44,7 @@ Networks (Zan, 2026-12-23): Instagram, TikTok, Threads. First entries: the week 
 - **Reminder:** `kontenTick()` on the engine's 5-minute tick, once per post, WIB. Web Push, or FCM inside the Android app.
 - **Poster helpers** come from `27-poster.part` at build time (the block between `// ── warna:` and `// ── isi tiap jenis ──`): keep those two headings.
 
-**Going live, after Zan's yes:** run `konten.sql` on xnk-prod, deploy the engine from main, set `KONTEN_PAGE` = `1`, run the xnkcoach workflow, add the first posts.
+**Going live, after Zan's yes:** run `konten.sql` on xnk-prod, deploy the engine from main, settle the address, set `KONTEN_PAGE` = `1`, run the xnkcoach workflow, add the first posts.
 
 ## Start prompt
 

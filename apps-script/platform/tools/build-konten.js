@@ -1,8 +1,9 @@
 'use strict';
-// XNK Konten (docs/apps/T-3553-content-social.md): the page at konten.xnkcoach.id, built from apps-script/platform/konten/
+// XNK Konten (docs/apps/T-3553-content-social.md): the owner's Content Manager, built from apps-script/platform/konten/
 // into static files with relative addresses. The look is hq/hq.css (one source) plus konten.css; the script is rules.js
 // (shared with the server) + poster.js + konten.js. poster.js gets the canvas text helpers of the coach posters
 // (pt-scheduler/parts/app/27-poster.part) and the prices of hub-harga.js, so neither exists twice.
+// No domain in the build on purpose: konten.xnkcoach.id already serves the owner's earlier app (repo xnk-konten).
 // Calls only <engine>konten. Deployed by xnkcoach.yml as its own Worker (xnkcoach-konten), only with the repo variable
 // KONTEN_PAGE, so nothing is public before Zan's yes.
 //   node apps-script/platform/tools/build-konten.js [outDir] [--engine https://<ref>.supabase.co/functions/v1/xnk-engine/]
@@ -53,7 +54,7 @@ function kontenFiles(opts) {
     icons: [['icon-192.png', '192x192', 'any'], ['icon-512.png', '512x512', 'any'], ['icon-maskable-512.png', '512x512', 'maskable']].map(i => ({ src: i[0], sizes: i[1], type: 'image/png', purpose: i[2] })) };
   const files = { 'index.html': html, 'konten.css': css, 'konten.js': js, 'sw.js': read('sw.js'), 'manifest.webmanifest': JSON.stringify(manifest, null, 2) + '\n',
     'wrangler.jsonc': JSON.stringify({ name: 'xnkcoach-konten', compatibility_date: '2026-12-01',
-      assets: { directory: '.', not_found_handling: 'single-page-application' }, routes: [{ pattern: 'konten.xnkcoach.id', custom_domain: true }] }, null, 2) + '\n',
+      assets: { directory: '.', not_found_handling: 'single-page-application' }}, null, 2) + '\n',
     '.assetsignore': 'wrangler.jsonc\n.assetsignore\n.git\n',
     'robots.txt': 'User-agent: *\nDisallow: /\n',
     '_headers': '/*\n  X-Robots-Tag: noindex, nofollow\n  X-Frame-Options: DENY\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n/index.html\n  Cache-Control: no-cache\n/sw.js\n  Cache-Control: no-cache\n' };

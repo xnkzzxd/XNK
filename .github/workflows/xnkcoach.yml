@@ -143,7 +143,8 @@ jobs:
           sleep 20
           curl -fsS --max-time 30 https://app.xnkcoach.id/.well-known/assetlinks.json | grep -q id.my.xnk.panel \
             || echo "::warning title=assetlinks::https://app.xnkcoach.id/.well-known/assetlinks.json is not served; the Android apps fall back to showing the address bar."
-      # T-3553: XNK Konten at konten.xnkcoach.id (Worker xnkcoach-konten; its wrangler.jsonc asks for the custom domain).
+      # T-3553: the new XNK Konten (Worker xnkcoach-konten). It claims no domain: konten.xnkcoach.id serves the owner's
+      # earlier app (repo xnk-konten) until the owner decides.
       # Off until the repo variable KONTEN_PAGE is 1 (Zan's yes for the apps phase); the engine needs konten.sql first.
       - name: Deploy XNK Konten to Cloudflare (Worker xnkcoach-konten)
         if: ${{ vars.KONTEN_PAGE == '1' }}
@@ -154,7 +155,7 @@ jobs:
         run: |
           node apps-script/platform/tools/build-konten.js dist/xnkcoach-konten --engine "$XNKCOACH_ENGINE"
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "No Cloudflare secrets; konten.xnkcoach.id not deployed."; exit 0
+            echo "No Cloudflare secrets; XNK Konten not deployed."; exit 0
           fi
           cd dist/xnkcoach-konten
           npx --yes wrangler@4 deploy

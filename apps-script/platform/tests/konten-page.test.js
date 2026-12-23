@@ -11,7 +11,7 @@ const R = require('../konten/rules');
 const SRC = path.join(__dirname, '..', 'konten');
 const read = n => fs.readFileSync(path.join(SRC, n), 'utf8');
 
-test('build: no leftover markers, strict CSP, engine meta, own Worker, not in search', () => {
+test('build: no leftover markers, strict CSP, engine meta, own Worker without a domain, not in search', () => {
   const { files } = kontenFiles({ engine: 'https://abc.supabase.co/functions/v1/xnk-engine/' });
   const html = files['index.html'];
   assert.match(html, /content="https:\/\/abc\.supabase\.co\/functions\/v1\/xnk-engine\/konten"/);
@@ -21,7 +21,8 @@ test('build: no leftover markers, strict CSP, engine meta, own Worker, not in se
   for (const n of ['index.html', 'konten.js']) assert.ok(!/__(CSP|ENGINE|V|PRICES)__|__POSTER_HELPERS__/.test(files[n]), n);
   new vm.Script(files['konten.js']);
   const w = JSON.parse(files['wrangler.jsonc']);
-  assert.deepStrictEqual([w.name, w.routes], ['xnkcoach-konten', [{ pattern: 'konten.xnkcoach.id', custom_domain: true }]]);
+  // konten.xnkcoach.id serves the owner's earlier app (repo xnk-konten): the build must not claim it before the owner decides.
+  assert.deepStrictEqual([w.name, w.routes], ['xnkcoach-konten', undefined]);
   assert.match(files['robots.txt'], /Disallow: \//);
   assert.throws(() => kontenFiles({ engine: 'https://evil.example.com/functions/v1/xnk-engine/' }));
 });
