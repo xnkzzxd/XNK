@@ -1,0 +1,216 @@
+'use strict';
+// T-3551: the download page (xnkcoach.id/aplikasi/, English copy /en/aplikasi/, and Vinna's coachvin.my.id/aplikasi/).
+// One static page: it finds the device and shows the one right button first, the other files below, short pictured
+// first-open help, and three pictured steps for iPhone (Home Screen web app, no App Store). The files come from
+// android/apps.json; sizes and the version come from version.json of release app-latest (workflow apps.yml), never typed.
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..', '..', '..');
+const SITE = path.join(__dirname, '..', 'site');
+const DL = 'https://github.com/xnkzzxd/XNK/releases/download/app-latest/';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const TEXT = {
+  id: {
+    title: 'Pasang aplikasi', desc: 'Unduh aplikasi untuk Android, Windows, dan Mac, atau pasang di iPhone dari Safari.', h1: 'Pasang aplikasi',
+    who: 'Aplikasi untuk', get: 'Unduh untuk', download: 'Unduh', others: 'Perangkat lain', version: 'Versi', open: 'Buka', browser: 'Buka di browser',
+    help: 'Cara pasang', soon: 'Belum tersedia.',
+    android: ['Buka berkasnya', 'Izinkan dari sumber ini', 'Pasang'],
+    windows: ['Buka berkas .msi', 'More info (Info selengkapnya)', 'Run anyway (Tetap jalankan)'],
+    mac: ['Buka aplikasinya, tutup peringatan', 'System Settings → Privacy & Security', 'Open Anyway'],
+    ios: ['Di Safari, ketuk Bagikan', 'Tambah ke Layar Utama', 'Ketuk Tambah'],
+    pic: { open: 'Buka', allow: 'Izinkan', install: 'Pasang', more: 'More info', run: 'Run anyway', done: 'Done', privacy: 'Privacy', anyway: 'Open Anyway', share: 'Bagikan', addHome: 'Layar Utama', add: 'Tambah' },
+    notes: { android: 'Android 7 ke atas.', windows: 'Windows 10 dan 11. Diblokir tanpa tombol? Pakai dari browser.', mac: 'Mac dengan chip Apple (M1 ke atas).', ios: 'Tidak ada tombol Bagikan? Ketuk ⋯ dulu.' },
+    notif: 'Notifikasi hanya jalan dari ikon di Layar Utama.',
+    iosTitle: 'iPhone & iPad',
+    other: 'Perangkat ini',
+  },
+  en: {
+    title: 'Get the app', desc: 'Download the app for Android, Windows and Mac, or add it to your iPhone from Safari.', h1: 'Get the app',
+    who: 'App for', get: 'Download for', download: 'Download', others: 'Other devices', version: 'Version', open: 'Open', browser: 'Open in browser',
+    help: 'How to install', soon: 'Not available yet.',
+    android: ['Open the file', 'Allow from this source', 'Install'],
+    windows: ['Open the .msi file', 'More info', 'Run anyway'],
+    mac: ['Open the app, close the warning', 'System Settings → Privacy & Security', 'Open Anyway'],
+    ios: ['In Safari, tap Share', 'Add to Home Screen', 'Tap Add'],
+    pic: { open: 'Open', allow: 'Allow', install: 'Install', more: 'More info', run: 'Run anyway', done: 'Done', privacy: 'Privacy', anyway: 'Open Anyway', share: 'Share', addHome: 'Home Screen', add: 'Add' },
+    notes: { android: 'Android 7 or newer.', windows: 'Windows 10 and 11. Blocked with no button? Use the browser.', mac: 'Macs with an Apple chip (M1 or newer).', ios: 'No Share button? Tap ⋯ first.' },
+    notif: 'Notifications only work from the Home Screen icon.',
+    iosTitle: 'iPhone & iPad',
+    other: 'This device',
+  },
+};
+
+/** Which device the visitor has. iPadOS says "Macintosh" but has a touch screen. */
+function detect(ua, touch) {
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch > 1)) return 'ios';
+  if (/Android/.test(ua)) return 'android';
+  if (/Windows/.test(ua)) return 'windows';
+  if (/Macintosh|Mac OS X/.test(ua)) return 'mac';
+  return 'other';
+}
+
+/** "2,1 MB" (id) / "2.1 MB" (en); '' when unknown. */
+function mb(bytes, lang) {
+  if (!(bytes > 0)) return '';
+  const s = (bytes / 1048576).toFixed(1);
+  return (lang === 'id' ? s.replace('.', ',') : s) + ' MB';
+}
+
+/**
+ * The apps a page offers. keys = [[role, key in apps.json]]; release = version.json ({code, files:{name:bytes}}).
+ * A held app is left out. With a file list, a file not in the release is left out too.
+ */
+function appData(keys, release, cfg) {
+  const apps = (cfg || require(path.join(ROOT, 'android', 'apps.json'))).apps;
+  const files = release && release.files && typeof release.files === 'object' ? release.files : null;
+  const one = name => (!name || (files && !(name in files)) ? null : { url: DL + name, size: (files && files[name]) || 0 });
+  return {
+    version: (release && Number(release.code)) || 0,
+    apps: keys.map(([role, key]) => {
+      const a = apps.find(x => x.key === key);
+      if (!a || a.hold) throw new Error('build-aplikasi: aplikasi "' + key + '" tidak dirilis.');
+      return { role, name: a.name, home: a.home, android: one(a.apk), windows: one(a.desktop && a.desktop.msi), mac: one(a.desktop && a.desktop.dmg) };
+    }),
+  };
+}
+
+// Small drawings of what each system shows; the highlighted box is the button to press.
+function picture(kind, label) {
+  const btn = (y, t) => `<rect x="14" y="${y}" width="92" height="24" rx="6" fill="var(--ink)"/><text x="60" y="${y + 16}" text-anchor="middle" fill="var(--on-ink)">${esc(t)}</text>`;
+  const bar = y => `<rect x="14" y="${y}" width="92" height="7" rx="3" fill="var(--line)"/>`;
+  const frame = `<rect x="8" y="8" width="104" height="80" rx="8" fill="var(--card)" stroke="var(--line)"/>`;
+  const file = '<path d="M46 20h20l10 10v24H46z" fill="none" stroke="var(--fg)" stroke-width="2.5"/><path d="M66 20v10h10" fill="none" stroke="var(--fg)" stroke-width="2.5"/>';
+  const share = '<path d="M60 18v30M50 28l10-10 10 10M46 40h-6v20h40V40h-6" fill="none" stroke="var(--fg)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+  const plus = '<rect x="44" y="20" width="32" height="32" rx="7" fill="none" stroke="var(--fg)" stroke-width="2.5"/><path d="M60 28v16M52 36h16" stroke="var(--fg)" stroke-width="3" stroke-linecap="round"/>';
+  const body = {
+    file: file + btn(60, label),
+    dialog: bar(20) + bar(34) + btn(58, label),
+    share: share + btn(64, label),
+    plus: plus + btn(62, label),
+    toggle: bar(24) + '<rect x="74" y="38" width="30" height="16" rx="8" fill="var(--ink)"/><circle cx="96" cy="46" r="6" fill="var(--on-ink)"/>' + bar(42).replace('width="92"', 'width="52"') + btn(62, label),
+  }[kind];
+  return `<svg viewBox="0 0 120 96" aria-hidden="true">${frame}${body}</svg>`;
+}
+
+const STEPS = {
+  android: [['file', 'open'], ['toggle', 'allow'], ['dialog', 'install']],
+  windows: [['file', 'open'], ['dialog', 'more'], ['dialog', 'run']],
+  mac: [['dialog', 'done'], ['dialog', 'privacy'], ['dialog', 'anyway']],
+  ios: [['share', 'share'], ['plus', 'addHome'], ['dialog', 'add']],
+};
+
+function stepsHtml(os, lang) {
+  const t = TEXT[lang];
+  return '<ol class="steps">' + STEPS[os].map((s, i) => '<li>' + picture(s[0], t.pic[s[1]]) + '<span>' + (i + 1) + '. ' + esc(t[os][i]) + '</span></li>').join('') + '</ol>';
+}
+
+// Runs in the browser. D = XNK_APPS (data + ready-made texts and pictures).
+function pageScript(D) {
+  var T = D.t, os = detect(navigator.userAgent, navigator.maxTouchPoints || 0);
+  var NAMES = { android: 'Android', windows: 'Windows', mac: 'Mac', ios: T.iosTitle };
+  var q = /[?&]untuk=([a-z]+)/.exec(location.search);
+  var role = q ? q[1] : D.apps[0].role, openHelp = '';
+  if (location.hash === '#iphone') os = 'ios';
+  function $(id) { return document.getElementById(id); }
+  function e(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function app() { for (var i = 0; i < D.apps.length; i++) if (D.apps[i].role === role) return D.apps[i]; return D.apps[0]; }
+  function meta(f) { return [mb(f.size, D.lang), D.version ? T.version + ' ' + D.version : ''].filter(Boolean).join(' · '); }
+  function note(o) { return '<p class="note">' + e(T.notes[o]) + '</p>'; }
+  function draw() {
+    var a = app(), main = '';
+    if (os === 'ios') {
+      main = '<div class="head"><h2>' + e(T.iosTitle) + '</h2></div>' + D.steps.ios +
+        '<a class="btn big wide" href="' + e(a.home) + '">' + e(T.open + ' ' + a.name) + '</a><p class="note">' + e(T.notif) + '</p>' + note('ios');
+    } else if (os === 'other') {
+      main = '<div class="head"><h2>' + e(T.other) + '</h2></div><a class="btn big wide" href="' + e(a.home) + '">' + e(T.browser) + '</a>';
+    } else {
+      var f = a[os];
+      main = '<div class="head"><h2>' + e(NAMES[os]) + '</h2><span class="meta">' + (f ? e(meta(f)) : '') + '</span></div>' +
+        (f ? '<a class="btn big wide" href="' + e(f.url) + '">' + e(T.get + ' ' + NAMES[os]) + '</a>' + D.steps[os] + note(os)
+          : '<p class="note">' + e(T.soon) + '</p><a class="btn big wide" href="' + e(a.home) + '">' + e(T.browser) + '</a>');
+    }
+    $('main').innerHTML = main;
+    var rows = '';
+    ['android', 'windows', 'mac', 'ios'].forEach(function (o) {
+      if (o === os) return;
+      var f = o === 'ios' ? null : a[o];
+      if (o !== 'ios' && !f) return;
+      var open = openHelp === o;
+      rows += '<div class="item"><div class="line"><div class="grow"><b>' + e(NAMES[o]) + '</b>' + (f ? '<span class="meta">' + e(mb(f.size, D.lang)) + '</span>' : '') + '</div>' +
+        '<button type="button" class="q" data-help="' + o + '" aria-expanded="' + open + '" aria-label="' + e(T.help + ' ' + NAMES[o]) + '">?</button>' +
+        (f ? '<a class="btn ghost" href="' + e(f.url) + '">' + e(T.download) + '</a>' : '') + '</div>' +
+        (open ? '<div class="help">' + D.steps[o] + note(o) + (o === 'ios' ? '<p class="note">' + e(T.notif) + '</p>' : '') + '</div>' : '') + '</div>';
+    });
+    if (os !== 'other') rows += '<div class="item"><div class="line"><div class="grow"><b>' + e(T.browser) + '</b></div><a class="btn ghost" href="' + e(a.home) + '">' + e(T.open) + '</a></div></div>';
+    $('others').innerHTML = '<h2>' + e(T.others) + '</h2>' + rows;
+    var bs = document.querySelectorAll('[data-role]');
+    for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', String(bs[i].getAttribute('data-role') === a.role));
+  }
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest && ev.target.closest('[data-role],[data-help]');
+    if (!t) return;
+    if (t.hasAttribute('data-role')) { role = t.getAttribute('data-role'); try { history.replaceState(null, '', '?untuk=' + role + location.hash); } catch (x) {} }
+    else openHelp = openHelp === t.getAttribute('data-help') ? '' : t.getAttribute('data-help');
+    draw();
+  });
+  draw();
+}
+
+function fill(html, map) {
+  for (const [k, v] of Object.entries(map)) html = html.split(k).join(v);
+  const left = html.match(/__[A-Z_]+__/);
+  if (left) throw new Error('build-aplikasi: ' + left[0] + ' tidak terisi.');
+  return html;
+}
+
+const ROLES = { coach: 'Coach', klien: 'Klien' };
+
+/**
+ * One page. o: lang ('id'|'en'), keys ([[role, app key]], first = default), release (version.json or null), url (this page),
+ * alt ({ lang, url } for the other language, or null), brand, logo.
+ */
+function page(o) {
+  const lang = o.lang === 'en' ? 'en' : 'id', t = TEXT[lang], data = appData(o.keys, o.release);
+  const roleName = r => (lang === 'en' && r === 'klien' ? 'Client' : ROLES[r] || r);
+  const steps = {};
+  for (const os of Object.keys(STEPS)) steps[os] = stepsHtml(os, lang);
+  const payload = Object.assign({ lang, steps, t: Object.assign({}, t) }, data);
+  const script = [detect, mb, pageScript].map(String).join('\n') + '\npageScript(XNK_APPS);';
+  const alt = o.alt;
+  return fill(fs.readFileSync(path.join(SITE, 'aplikasi.html'), 'utf8'), {
+    __BASE_CSS__: fs.readFileSync(path.join(SITE, 'base.css'), 'utf8').trim(),
+    __LANG__: lang,
+    __TITLE__: esc(t.title + ' · ' + o.brand),
+    __DESC__: esc(t.desc),
+    __CANONICAL__: esc(o.url),
+    __ALTERNATE__: alt ? `<link rel="alternate" hreflang="${alt.lang}" href="${esc(alt.url)}">\n<link rel="alternate" hreflang="${lang}" href="${esc(o.url)}">\n` : '',
+    __LOGO__: esc(o.logo),
+    __BRAND__: esc(o.brand),
+    __SWITCH__: alt ? `<a class="btn ghost" href="${esc(new URL(alt.url).pathname)}" hreflang="${alt.lang}">${alt.lang.toUpperCase()}</a>` : '',
+    __H1__: esc(t.h1),
+    __WHO__: esc(t.who),
+    __SEG__: data.apps.map(a => `<button type="button" data-role="${a.role}" aria-pressed="false">${esc(roleName(a.role))}</button>`).join(''),
+    __NOSCRIPT__: data.apps.map(a => ['android', 'windows', 'mac'].filter(k => a[k]).map(k => `<a href="${a[k].url}">${esc(a.name)} · ${k}</a>`).join('<br>')).join('<br>'),
+    __DATA__: JSON.stringify(payload).replace(/</g, '\\u003c'),
+    __SCRIPT__: script,
+  });
+}
+
+/** xnkcoach.id: /aplikasi/ and /en/aplikasi/. */
+function aplikasiFiles(o) {
+  const origin = (o && o.origin) || 'https://xnkcoach.id';
+  const keys = [['coach', 'coach'], ['klien', 'xnk']];
+  const url = { id: origin + '/aplikasi/', en: origin + '/en/aplikasi/' };
+  const make = (lang, other) => page({ lang, keys, release: o && o.release, url: url[lang], alt: { lang: other, url: url[other] }, brand: 'XNK Coach', logo: '/img/logo-64.png' });
+  return { 'aplikasi/index.html': make('id', 'en'), 'en/aplikasi/index.html': make('en', 'id') };
+}
+
+/** version.json saved by the workflow; a missing or broken file = no sizes, not a failed build. */
+function readRelease(file) {
+  if (!file) return null;
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return null; }
+}
+
+module.exports = { page, aplikasiFiles, appData, readRelease, detect, mb, TEXT, DL };

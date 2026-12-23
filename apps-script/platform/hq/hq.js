@@ -7,6 +7,7 @@
   'use strict';
   var ENGINE = (document.querySelector('meta[name="hq-engine"]') || {}).content || '';
   var PLANS = __PLANS__;   // {tiers, order, features, labels, limits}: from Pusat.gs at build time
+  var APPS = __APPS__;     // T-3551: the owner's apps (android/apps.json), at build time
   var KEY = 'xnkhq:token';
   var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -409,6 +410,11 @@
       '<svg class="chart" width="100%" height="64" viewBox="0 0 320 60" preserveAspectRatio="none" role="img" aria-label="Permintaan per hari, 7 hari">' + bars + '</svg>' +
       '<div class="split">' + meters(h.capacity) + '</div></div>';
   }
+  function appsCard() {
+    return '<div class="card kv">' + APPS.map(function (a) {
+      return line(a.name, '<span class="dl">' + a.files.map(function (f) { return '<a href="' + esc(f[1]) + '" rel="noopener">' + f[0] + '</a>'; }).join('') + '</span>');
+    }).join('') + '</div>';
+  }
   function viewHealth() {
     var h = S.health;
     if (!h) return S.err.health ? errBox('health') : skel(4, true);
@@ -428,7 +434,7 @@
     return '<div class="cols"><div class="col">' + healthHero(h) + '<div class="h2">Kesalahan 7 hari</div><div class="card kv">' + errs + '</div>' +
       '<div class="h2">Cadangan</div><div class="card kv">' + backups + '</div><div class="h2">Notifikasi</div>' + push + '</div>' +
       '<div class="col"><div class="h2 first">Tugas otomatis</div><div class="card kv">' + clock + '</div><div class="h2">Versi</div>' + versionCard(h.versions) +
-      '<div class="h2">Pakai</div>' + useCard(h) + '<div class="h2">Peringatan</div>' + alert + '</div></div>';
+      '<div class="h2">Pakai</div>' + useCard(h) + '<div class="h2">Peringatan</div>' + alert + '<div class="h2">Aplikasi saya</div>' + appsCard() + '</div></div>';
   }
 
   // ── Render ─────────────────────────────────────────────────────────────────────────────────────────────────────

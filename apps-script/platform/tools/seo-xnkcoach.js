@@ -68,6 +68,7 @@ function llms(O, hub, harga, coaches, cities) {
     '## Halaman utama', '',
     `- [XNK Coach](${O}/): fitur, harga, tanya jawab, demo`,
     `- [Daftar sebagai coach](${O}/daftar/): buat akun, Pro 14 hari gratis`,
+    `- [Pasang aplikasi](${O}/aplikasi/): Android, Windows, Mac, iPhone ([English](${O}/en/aplikasi/))`,
     `- [Kebijakan Privasi](${O}/privasi/): data apa yang disimpan dan hak pengguna`,
     `- [Syarat Layanan](${O}/syarat/)`);
   if (coaches.length) {
@@ -176,6 +177,7 @@ function seoXnkcoach(out, opts) {
 
   // Sign-up and legal pages: share tags + WebPage data.
   const pages = [['daftar', 'Daftar sebagai coach', '/img/og/daftar.jpg', 'Daftar XNK Coach: Pro 14 hari gratis'],
+    ['aplikasi', 'Pasang aplikasi', '/img/og/xnkcoach.jpg', 'XNK Coach'], ['en/aplikasi', 'Get the app', '/img/og/xnkcoach.jpg', 'XNK Coach'],
     ['privasi', 'Kebijakan Privasi', '/img/og/xnkcoach.jpg', 'XNK Coach'], ['syarat', 'Syarat Layanan', '/img/og/xnkcoach.jpg', 'XNK Coach']];
   for (const [slug, name, img, alt] of pages) {
     const f = slug + '/index.html';
@@ -185,10 +187,10 @@ function seoXnkcoach(out, opts) {
     const desc = (h.match(/<meta name="description" content="([^"]*)">/) || [])[1] || '';
     const url = `${O}/${slug}/`;
     h = putAfter(h, /<link rel="canonical" href="[^"]*">/, ['<meta property="og:type" content="website">', '<meta property="og:site_name" content="XNK Coach">',
-      '<meta property="og:locale" content="id_ID">', `<meta property="og:title" content="${title}">`, `<meta property="og:description" content="${desc}">`,
+      `<meta property="og:locale" content="${slug.startsWith('en/') ? 'en_US' : 'id_ID'}">`, `<meta property="og:title" content="${title}">`, `<meta property="og:description" content="${desc}">`,
       `<meta property="og:url" content="${url}">`, ogMeta(O, img, alt), `<meta name="twitter:title" content="${title}">`,
       `<meta name="twitter:description" content="${desc}">`].join('\n'));
-    const data = [{ '@context': 'https://schema.org', '@type': 'WebPage', '@id': url, url, name, inLanguage: 'id',
+    const data = [{ '@context': 'https://schema.org', '@type': 'WebPage', '@id': url, url, name, inLanguage: slug.startsWith('en/') ? 'en' : 'id',
       isPartOf: { '@id': O + '/#website' }, about: { '@id': O + '/#app' }, primaryImageOfPage: O + img },
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Beranda', item: O + '/' }, { '@type': 'ListItem', position: 2, name, item: url }] }];
@@ -198,7 +200,7 @@ function seoXnkcoach(out, opts) {
 
   // Sitemap: + sign-up and legal pages; robots: answer engines get the same rules by name.
   if (has('sitemap.xml')) {
-    const extra = ['daftar', 'privasi', 'syarat'].filter(s => has(s + '/index.html')).map(s => `  <url><loc>${O}/${s}/</loc></url>`);
+    const extra = ['daftar', 'aplikasi', 'en/aplikasi', 'privasi', 'syarat'].filter(s => has(s + '/index.html')).map(s => `  <url><loc>${O}/${s}/</loc></url>`);
     wr('sitemap.xml', rd('sitemap.xml').replace(`  <url><loc>${O}/</loc></url>\n`, m => m + extra.join('\n') + (extra.length ? '\n' : '')));
   }
   const rules = PRIVATE.map(p => 'Disallow: ' + p);

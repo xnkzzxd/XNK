@@ -1001,6 +1001,16 @@
     if (el) el.classList.add('hide');
   };
 
+  // T-3551: tiga langkah memasang di iPhone / iPad. Lembar ini ada di halaman yang sama dengan yang dipasang (halaman
+  // unduhan terpisah akan membuat orang memasang halaman itu). Baris "Pasang di iPhone" di Pengaturan dan Saya.
+  window.iosCanInstall = function () { return !!host.ios && !host.standalone; };
+  window.iosInstall = function () {
+    const row = (ic, t) => '<div class="nb-row"><span class="nb-ic" aria-hidden="true">' + icon(ic) + '</span><span class="nb-txt grow"><span class="li-title">' + h(t) + '</span></span></div>';
+    wlSheet('Pasang di iPhone', '<div class="nb-group" style="margin-top:6px">' + row('share', '1. Di Safari, ketuk Bagikan') + row('square-plus', '2. Tambah ke Layar Utama') + row('check', '3. Ketuk Tambah') + '</div>' +
+      '<p class="li-sub">Notifikasi hanya jalan dari ikon di Layar Utama.</p><p class="li-sub">Tidak ada tombol Bagikan? Ketuk ⋯ dulu.</p>');
+    paintIcons();
+  };
+
   // ── Lapisan sheet / modal ───────────────────────────────────────────────────
   function openSheet(id) {
     const layer = $('sheet-layer'), sheet = $(id);

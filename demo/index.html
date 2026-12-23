@@ -5118,11 +5118,11 @@ div.nb-row { cursor: default; }
   <div class="a2hs hide" id="a2hs" role="region" aria-label="Pasang di Layar Utama">
     <div class="a2hs-row">
       <span class="a2hs-ico"><i data-lucide="square-plus"></i></span>
-      <p>Pasang XNK di Layar Utama supaya terbuka penuh tanpa bar Safari: ketuk <i data-lucide="share" class="share-ico"></i> <b>Bagikan</b>, lalu <b>Tambahkan ke Layar Utama</b>.</p>
+      <p>Pasang XNK di Layar Utama.</p>
     </div>
     <div class="a2hs-actions">
       <button type="button" class="btn btn-on-ink-ghost btn-sm" onclick="window.a2hsClose(false)">Nanti</button>
-      <button type="button" class="btn btn-on-ink btn-sm" onclick="window.a2hsClose(true)">Mengerti</button>
+      <button type="button" class="btn btn-on-ink btn-sm" onclick="window.a2hsClose(true); window.iosInstall()">Cara pasang</button>
     </div>
   </div>
 
@@ -7650,6 +7650,16 @@ div.nb-row { cursor: default; }
     if (el) el.classList.add('hide');
   };
 
+  // T-3551: tiga langkah memasang di iPhone / iPad. Lembar ini ada di halaman yang sama dengan yang dipasang (halaman
+  // unduhan terpisah akan membuat orang memasang halaman itu). Baris "Pasang di iPhone" di Pengaturan dan Saya.
+  window.iosCanInstall = function () { return !!host.ios && !host.standalone; };
+  window.iosInstall = function () {
+    const row = (ic, t) => '<div class="nb-row"><span class="nb-ic" aria-hidden="true">' + icon(ic) + '</span><span class="nb-txt grow"><span class="li-title">' + h(t) + '</span></span></div>';
+    wlSheet('Pasang di iPhone', '<div class="nb-group" style="margin-top:6px">' + row('share', '1. Di Safari, ketuk Bagikan') + row('square-plus', '2. Tambah ke Layar Utama') + row('check', '3. Ketuk Tambah') + '</div>' +
+      '<p class="li-sub">Notifikasi hanya jalan dari ikon di Layar Utama.</p><p class="li-sub">Tidak ada tombol Bagikan? Ketuk ⋯ dulu.</p>');
+    paintIcons();
+  };
+
   // ── Lapisan sheet / modal ───────────────────────────────────────────────────
   function openSheet(id) {
     const layer = $('sheet-layer'), sheet = $(id);
@@ -8164,7 +8174,8 @@ div.nb-row { cursor: default; }
     keuangan: function () { return finSettingsHtml(); },
     latihan: function () { return exAliasHtml(); },
     akun: function () {
-      return (window.planCardHtml ? window.planCardHtml() : '') + (window.pasangCardHtml ? window.pasangCardHtml() : '') + (window.appUpdHtml ? window.appUpdHtml() : '') + (window.unduhCardHtml ? window.unduhCardHtml() : '') + '<div class="card-flat"><div class="row-between"><p class="li-title">Keluar dari perangkat ini</p>' +
+      return (window.planCardHtml ? window.planCardHtml() : '') + (window.pasangCardHtml ? window.pasangCardHtml() : '') + (window.appUpdHtml ? window.appUpdHtml() : '') +
+        (window.iosCanInstall() ? '<div class="card-flat" data-tidy-skip><div class="row-between"><p class="li-title">Pasang di iPhone</p><button type="button" class="btn btn-outline btn-sm" onclick="window.iosInstall()">' + icon('square-plus') + ' Cara pasang</button></div></div>' : '') + (window.unduhCardHtml ? window.unduhCardHtml() : '') + '<div class="card-flat"><div class="row-between"><p class="li-title">Keluar dari perangkat ini</p>' +
         '<button type="button" class="btn btn-outline btn-sm" onclick="window.logoutCurrent()">' + icon('log-out') + ' Keluar</button></div></div>';
     },
     paket: function () { return '<div class="stack" id="pkg-root">' + pkgHtml() + '</div>'; },
@@ -20708,6 +20719,7 @@ div.nb-row { cursor: default; }
     tiles += tile('window.cutiOpen()', 'plane', 'Cuti / izin', 'Ajukan cuti atau izin sakit');   // Fase AD1
     tiles += tile('window.openSettings()', 'sun-moon', 'Tampilan', 'Tema dan warna aksen');
     tiles += tile('window.openMyProfile()', 'user-round', 'Data akun', 'Nama, email, foto');
+    if (window.iosCanInstall()) tiles += tile('window.iosInstall()', 'square-plus', 'Pasang di iPhone', 'Layar Utama');   // T-3551
     setHTML(el, '<div class="px-wrap px-stack px-2col px-saya">' + pxHead('Saya', '') + '<div class="px-band gfx-kontur"></div><div class="px-col px-sticky">' + athleteCardHtml({ hang: true }) + '</div>' +
       '<div class="px-col">' + (window.pushWrapHtml ? window.pushWrapHtml() : '') + '<div class="px-tiles">' + tiles + '</div>' + (window.posterConsentHtml ? window.posterConsentHtml(false) : '') + (window.dqGroupHtml ? window.dqGroupHtml() : '') + (window.appUpdHtml ? window.appUpdHtml() : '') +
       '<button type="button" class="btn btn-ghost btn-block" onclick="window.logoutCurrent()">' + icon('log-out') + 'Keluar</button></div></div>');
@@ -21568,7 +21580,7 @@ div.nb-row { cursor: default; }
     const next = (window.schedules || []).filter(s => String(s.memberId) === String(me.id) && !isDone(s) && new Date(s.end || s.start) > new Date()).sort(byStart)[0];
     const coach = (window.coaches || []).find(c => String(c.id) === String(me.preferredCoachId)) || (window.coaches || [])[0];
     const w = pg.data && pg.data.summary && pg.data.summary.berat;
-    let c1 = group('Profil', row('window.openProfileEdit()', 'pencil', 'Ubah kartu atlet', 'Nama, motto, warna, statistik') + row('window.openMyProfile()', 'user-round', 'Data akun', 'Nama, email, foto') + row(go('public-progress'), 'trending-up', 'Progres', w ? String(w.last.nilai).replace('.', ',') + ' kg' : 'Berat, ukuran, tes'));
+    let c1 = group('Profil', row('window.openProfileEdit()', 'pencil', 'Ubah kartu atlet', 'Nama, motto, warna, statistik') + row('window.openMyProfile()', 'user-round', 'Data akun', 'Nama, email, foto') + (window.iosCanInstall() ? row('window.iosInstall()', 'square-plus', 'Pasang di iPhone', 'Layar Utama') : '') + row(go('public-progress'), 'trending-up', 'Progres', w ? String(w.last.nilai).replace('.', ',') + ' kg' : 'Berat, ukuran, tes'));
     c1 += group('Makan & berbagi', (nutTabOn() ? row(go('public-plan'), 'utensils', 'Rencana makan', 'Menu, belanja, angka tubuh') : '') + (window.shareOn !== false ? row(go('public-share'), 'layout-grid', 'Kartu saya', 'Bagikan latihan dan progres') : '') + row(go('public-info'), 'megaphone', 'Info & Tips', 'Dari coach', infoHasNew()) + (window.posterConsentHtml ? window.posterConsentHtml(true) : ''));   // Fase AG: izin poster
     let c2 = group('Paket & coach', row(go('public-pack'), 'package', 'Paket saya', total ? 'Sisa ' + rem + ' dari ' + total + ' sesi' : (me.packageName || 'Lihat paket')) + row(go('public-coaches'), 'dumbbell', 'Coach', coach ? coach.name : 'Profil, jam, chat') + row(go('calendar'), 'calendar-days', 'Jadwal', next ? fmtDate(new Date(next.start), { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + fmtTime(new Date(next.start)) : 'Belum ada jadwal') + row('window.chatCoach()', 'message-circle', 'Chat coach', 'Lewat WhatsApp') + row('window.cutiOpen()', 'plane', 'Cuti / izin', 'Ajukan cuti atau izin sakit') + row("window.reportOpen('client')", 'file-text', 'Laporan PDF', 'Rangkuman progres untuk dibaca'));   // Fase AD1, AD4
     if (window.dqDeskGroupHtml) c1 += window.dqDeskGroupHtml(row);   // T-3187: Data & privasi
@@ -21632,11 +21644,10 @@ div.nb-row { cursor: default; }
     var list = [['android', 'Android.apk', 'Android (.apk)'], ['win', 'Windows.msi', 'Windows (.msi)'], ['mac', 'macOS.dmg', 'Mac (.dmg)']];
     list.sort(function (a, b) { return (b[0] === os) - (a[0] === os); });
     var body = list.map(function (x) { return btn(x[1], x[2], x[0] === os); }).join('');
-    var ios = os === 'ios' ? '<p class="li-sub">iPhone/iPad: buka ' + h(host) + ' di Safari → Bagikan → <b>Tambah ke Layar Utama</b>.</p>' : '';
     var pwa = pwaPrompt ? '<button type="button" class="btn btn-outline btn-block" onclick="window.pasangPwa()">' + icon('smartphone') + ' Pasang dari browser ini</button>' : '';
     return '<div class="card-flat stack"><div><p class="li-title">Pasang aplikasi</p>' +
       '<p class="li-sub">Panel sebagai aplikasi, dengan notifikasi. Android: izinkan "pasang dari sumber ini" bila ditanya.</p></div>' +
-      ios + body + pwa + '</div>';
+      body + pwa + '</div>';
   };
 
   window.unduhCardHtml = function () {
