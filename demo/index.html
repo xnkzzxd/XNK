@@ -515,6 +515,7 @@
   // Fase AM (W7): ?lb = satuan lb dan in di perangkat demo.
   if (/[?&]lb\b/.test(location.search)) { localStorage.setItem('xnk_uw', 'lb'); localStorage.setItem('xnk_ul', 'in'); }
   if (MODE === 'admin') localStorage.setItem('xnk_admin_token', token);
+  if (!/[?&]baru\b/.test(location.search)) localStorage.setItem('xnk_baru', '99999999');   // T-3506: ?baru = lembar "Yang baru"
 
   // Pill at the top: which view this is, and a switch to the other (a reload, so data starts fresh).
   document.addEventListener('DOMContentLoaded', function () {
@@ -5474,6 +5475,13 @@ div.nb-row { cursor: default; }
       </div>
     </div>
 
+    <!-- Yang baru (T-3506): sekali per perangkat sesudah pembaruan, isi di part 44 -->
+    <div class="sheet sm hide" id="sheet-baru" role="dialog" aria-modal="true" aria-labelledby="baru-title">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="baru-title">Yang baru</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <div class="sheet-body" id="baru-body" style="padding-top:12px"></div>
+    </div>
+
     <!-- Fase AL Wave 3: satu daftar pengingat WhatsApp (Kirim pengingat) -->
     <div class="sheet sm hide" id="sheet-nbr" role="dialog" aria-modal="true" aria-labelledby="nbr-title">
       <div class="sheet-handle"></div>
@@ -9539,6 +9547,7 @@ div.nb-row { cursor: default; }
       window.offlineSync();
       loadAdminExtras();
       if (!window.currentView || window.isPublicView) window.navigate('dashboard'); else window.updateUI();
+      if (b && window.baruMaybe) window.baruMaybe();   // T-3506: "Yang baru", sekali per perangkat
     });
   };
 
@@ -28673,6 +28682,51 @@ window.trDeep = function trDeep(v) {
         undo: function () { progTemplates = before; pbTplDraw(); } });
     }, { title: 'Hapus template?', confirmText: 'Hapus', variant: 'danger' });
   };
+  // ── "Yang baru" (T-3506): lembar kecil sekali per perangkat sesudah pembaruan, hanya panel coach ─────────────────────
+  // Rilis berikutnya: ganti v (tanggal rilis, angka) dan items saja. go = tombol Lihat; when = kapan barisnya tampil.
+  const BARU = {
+    v: 20261223,
+    items: [
+      { ic: 'users', t: 'Daftar dan halaman klien lebih rapi', s: 'Klien aktif dan hampir habis jadi satu daftar. Halaman tiap klien lebih ringkas.',
+        go: function () { window.navigate('clients'); } },
+      { ic: 'dumbbell', t: 'Susun program sekali jalan', s: 'Semua hari di satu layar. Pilih banyak gerakan, salin hari atau program klien lain. Ada di halaman klien, tab Latihan.',
+        when: function () { return !!baruClient(); },
+        go: function () { window.navigate('clients'); window.openProfile(baruClient()); window.cpTab('latihan'); } },
+      { ic: 'timer', t: 'Lama sesi dan jeda sendiri', s: 'Misalnya 45 menit. Ada di menu Coach, Jam kerja & cuti.',
+        when: function () { return window.coaches.length > 0; },
+        go: function () { window.navigate('coaches'); window.openHoursPage(); } },
+      { ic: 'image', t: 'Poster slot kosong per hari, minggu, atau bulan', s: 'Bulan depan juga bisa. Desain, warna, foto, dan logo bisa diatur. Ada di menu Coach, Buat poster.',
+        when: function () { return window.posterOn !== false; },
+        go: function () { window.navigate('coaches'); window.posterOpen('slot'); } }
+    ]
+  };
+  /** Klien untuk contoh "Susun program": yang masih punya sisa sesi, kalau tidak ada klien pertama. */
+  function baruClient() {
+    const m = window.members.find(x => remainingOf(x) > 0) || window.members[0];
+    return m ? String(m.id) : '';
+  }
+  let baruTimer = 0;
+  /** Dipanggil sesudah data panel datang. Tidak pernah menutupi lembar, halaman klien, atau latihan yang sedang terbuka. */
+  window.baruMaybe = function () {
+    if (ui.mode !== 'admin' || Number(_lsGet('xnk_baru')) >= BARU.v) return;
+    if (!window.members.length) { _lsSet('xnk_baru', String(BARU.v)); return; }   // akun baru: semuanya memang baru
+    clearTimeout(baruTimer);
+    baruTimer = setTimeout(function () {
+      if (ui.mode !== 'admin' || !_lsGet(ADMIN_TOKEN_KEY) || ui.sheetOn || ui.detail || ui.wlOn || window.currentView !== 'dashboard') return;
+      window.baruOpen();
+    }, 1500);
+  };
+  window.baruOpen = function () {
+    _lsSet('xnk_baru', String(BARU.v));
+    setHTML('baru-body', '<div class="nb-group">' + BARU.items.map(function (x, i) {
+      if (x.when && !x.when()) return '';
+      return '<div class="nb-row"><span class="nb-ic" aria-hidden="true">' + icon(x.ic) + '</span><span class="nb-txt grow"><span class="li-title">' + h(x.t) + '</span><span class="li-sub">' + h(x.s) + '</span></span>' +
+        '<button type="button" class="btn btn-outline btn-sm" style="flex-shrink:0;min-height:44px" onclick="window.baruGo(' + i + ')" aria-label="Lihat: ' + h(x.t) + '">Lihat</button></div>';
+    }).join('') + '</div>');
+    openSheet('sheet-baru');
+    paintIcons();
+  };
+  window.baruGo = function (i) { window.closeModal(); setTimeout(function () { BARU.items[i].go(); }, 120); };
 })();
 </script>
 

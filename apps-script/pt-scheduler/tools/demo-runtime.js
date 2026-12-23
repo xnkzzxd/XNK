@@ -510,6 +510,7 @@
   // Fase AM (W7): ?lb = satuan lb dan in di perangkat demo.
   if (/[?&]lb\b/.test(location.search)) { localStorage.setItem('xnk_uw', 'lb'); localStorage.setItem('xnk_ul', 'in'); }
   if (MODE === 'admin') localStorage.setItem('xnk_admin_token', token);
+  if (!/[?&]baru\b/.test(location.search)) localStorage.setItem('xnk_baru', '99999999');   // T-3506: ?baru = lembar "Yang baru"
 
   // Pill at the top: which view this is, and a switch to the other (a reload, so data starts fresh).
   document.addEventListener('DOMContentLoaded', function () {

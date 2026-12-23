@@ -164,6 +164,8 @@ async function openPage(browser, env, pagePath, calls, storage, opts) {
     hasTouch: !!opts.touch, isMobile: !!opts.touch, timezoneId: opts.timezoneId,
     recordVideo: opts.video ? { dir: opts.video, size: opts.viewport || MOBILE } : undefined,
   });
+  // The one-time "Yang baru" sheet stays away from every section except its own (opts.baru).
+  if (!opts.baru) storage = Object.assign({ xnk_baru: '99999999' }, storage);
   if (storage) await context.addInitScript(s => { for (const k in s) localStorage.setItem(k, s[k]); }, storage);
   if (RPC_MODE === 'gas') {
     await context.exposeFunction('__gasCall', async (name, argsJson) => {
@@ -1175,6 +1177,50 @@ async function contrastReport(page) {
       check(o.errors.length === 0, 'program builder ' + label + ': no page errors (' + o.errors.join(' | ') + ')');
       await o.context.close();
     }));
+  })().catch(sectionCrash);
+
+  // ── T-3506: lembar "Yang baru", sekali per perangkat, hanya panel coach ───────────────────────
+  console.log('Yang baru (sekali per perangkat)');
+  await (async () => {
+    const env = richEnv();
+    const store = { xnk_admin_token: env.adminToken() };
+    // One layer at a time, like a person: the back stack moves asynchronously.
+    const home = async page => {
+      for (const step of ["if (!document.getElementById('sheet-layer').classList.contains('hide')) window.closeModal()", 'window.closeDetail()', "window.navigate('dashboard')"]) {
+        await page.evaluate(step); await page.waitForTimeout(700);
+      }
+    };
+    for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
+      const o = await openPage(browser, env, '/Index', [], store, { viewport: vp, wait: 1500, baru: true }), page = o.page;
+      await page.waitForSelector('#sheet-baru:not(.hide)', { timeout: 8000 });
+      await page.waitForTimeout(500);
+      const st = await page.evaluate(() => ({ rows: document.querySelectorAll('#baru-body .nb-row').length, seen: Number(localStorage.getItem('xnk_baru')),
+        low: [...document.querySelectorAll('#baru-body .btn')].filter(b => b.getBoundingClientRect().height < 44).length,
+        wide: document.getElementById('baru-body').scrollWidth > document.getElementById('baru-body').clientWidth }));
+      check(st.rows === 4 && st.seen > 0 && !st.low && !st.wide, label + ': "Yang baru" opens by itself with four items, 44 px buttons, no sideways scroll (' + JSON.stringify(st) + ')');
+      await shot(page, 'yang-baru-' + label);
+      const where = [];
+      for (let i = 0; i < 4; i++) {
+        if (i) { await home(page); await page.evaluate(() => window.baruOpen()); }
+        await page.waitForTimeout(500);
+        await page.click('#baru-body .nb-row:nth-child(' + (i + 1) + ') .btn');
+        await page.waitForTimeout(900);
+        where.push(await page.evaluate(() => [window.currentView, document.getElementById('detail-panel').classList.contains('open') ? document.getElementById('detail-panel').getAttribute('data-kind') : '',
+          (document.querySelector('#detail-body [data-cptab].active') || { getAttribute: () => '' }).getAttribute('data-cptab'), !document.getElementById('sheet-poster').classList.contains('hide') && !document.getElementById('sheet-layer').classList.contains('hide')].join('|')));
+      }
+      check(where[0].startsWith('clients||') && where[1].startsWith('clients|client|latihan') && where[2].startsWith('coaches|hours') && where[3].startsWith('coaches|') && where[3].endsWith('|true'),
+        label + ': each Lihat opens its own screen (' + where.join('  ') + ')');
+      await home(page);
+      check(page.url().startsWith(ORIGIN), label + ': closing everything stays inside the app');
+      await page.evaluate(() => window.baruMaybe());
+      await page.waitForTimeout(2200);
+      check(await page.evaluate(() => document.getElementById('sheet-layer').classList.contains('hide') || document.getElementById('sheet-baru').classList.contains('hide')), label + ': it does not come back on this device');
+      noErrors(o.errors);
+      await o.context.close();
+    }
+    const pub = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: env.memberToken(KEY_A) }, { viewport: MOBILE, wait: 4000, baru: true });
+    check(await pub.page.evaluate(() => { const e = document.getElementById('sheet-baru'); return !!window.publicLoggedMember && (!e || e.classList.contains('hide')); }), 'a client never sees it');
+    await pub.context.close();
   })().catch(sectionCrash);
 
   // ── Fase AK: rating klien di profil coach, lembar semua ulasan, sembunyikan, tab Ulasan ───────

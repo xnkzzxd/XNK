@@ -685,5 +685,3 @@
         undo: function () { progTemplates = before; pbTplDraw(); } });
     }, { title: 'Hapus template?', confirmText: 'Hapus', variant: 'danger' });
   };
-})();
-</script>

@@ -64,7 +64,7 @@ const quiet = console.log; console.log = (...a) => { if (!/^speed /.test(String(
 async function shoot(browser, backend, token, screen, size, scheme) {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: SIZES[size], colorScheme: scheme, reducedMotion: 'reduce', deviceScaleFactor: 1 });
   const key = screen.who === 'admin' ? 'xnk_admin_token' : 'xnk_member_token';
-  await ctx.addInitScript(([k, v, exec]) => { localStorage.setItem(k, v); window.XNK_CONFIG = Object.assign(window.XNK_CONFIG || {}, { exec }); }, [key, token, EXEC]);
+  await ctx.addInitScript(([k, v, exec]) => { localStorage.setItem(k, v); localStorage.setItem('xnk_baru', '99999999'); window.XNK_CONFIG = Object.assign(window.XNK_CONFIG || {}, { exec }); }, [key, token, EXEC]);
   await ctx.route('**/*', async route => {
     const req = route.request(), url = req.url();
     if (url.startsWith(EXEC) && req.method() === 'POST') {
