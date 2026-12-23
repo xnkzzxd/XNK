@@ -121,8 +121,14 @@ function logcat(app) {
     fs.writeFileSync(path.join(shotDir, app.key + '-logcat.txt'), log);
     const about = new RegExp('FATAL|AndroidRuntime|lowmemorykiller|ANR in|(am_kill|am_proc_died|Killing|died).*' + app.id.replace(/\./g, '\\.'));
     console.log(log.split('\n').filter(l => about.test(l)).slice(-25).join('\n'));
-  } catch (e) { console.log('  (no system log: ' + e.message + ')'); }
+    return log;
+  } catch (e) { console.log('  (no system log: ' + e.message + ')'); return ''; }
 }
+
+/** A fresh emulator sometimes restarts Google Play services, and Android then closes every app that is using one of
+ *  its providers (WebView apps use its font provider). Not a fault of the app under test. */
+const closedByPlayServices = (log, app) => log.split('\n').some(l =>
+  l.includes(':' + app.id + '/') && /Killing .*depends on provider com\.google\.android\.gms\//.test(l));
 
 async function launcher(app) {
   sh('am force-stop com.android.chrome');
@@ -193,21 +199,31 @@ async function webview(app, code) {
   await updates();
   for (const app of released) {
     const file = path.join(apkDir, app.apk.replace(/\.apk$/, '-debug.apk'));
-    try {
+    for (let tries = 1; ; tries++) {
+      const done = rows.length, failures = failed;
+      let again = false;
+      try {
+        uninstall(app.id);
+        install(file);
+        adb('logcat', '-c');
+        sh('pm grant ' + app.id + ' android.permission.POST_NOTIFICATIONS');
+        const code = Number((sh('dumpsys package ' + app.id + ' | grep -m1 versionCode').match(/versionCode=(\d+)/) || [])[1]);
+        await launcher(app);
+        await webview(app, code);
+      } catch (e) {
+        again = tries === 1 && closedByPlayServices(logcat(app), app);
+        if (again) {
+          rows.length = done; failed = failures;
+          console.log('  (Google Play services restarted and Android closed ' + app.name + '; testing it once more)');
+        } else {
+          check(app.name, 'test run', false, String(e.stderr || e.message).slice(0, 300));
+          try { shot(app.key + '-error'); } catch (x) { /* no screen */ }
+        }
+      }
+      sh('am force-stop ' + app.id);
       uninstall(app.id);
-      install(file);
-      adb('logcat', '-c');
-      sh('pm grant ' + app.id + ' android.permission.POST_NOTIFICATIONS');
-      const code = Number((sh('dumpsys package ' + app.id + ' | grep -m1 versionCode').match(/versionCode=(\d+)/) || [])[1]);
-      await launcher(app);
-      await webview(app, code);
-    } catch (e) {
-      check(app.name, 'test run', false, String(e.stderr || e.message).slice(0, 300));
-      try { shot(app.key + '-error'); } catch (x) { /* no screen */ }
-      logcat(app);
+      if (!again) break;
     }
-    sh('am force-stop ' + app.id);
-    uninstall(app.id);
   }
   const table = '| App | Check | Result | Detail |\n| --- | --- | --- | --- |\n' +
     rows.map(r => '| ' + r.map(c => String(c).replace(/\|/g, '/').replace(/\n/g, ' ')).join(' | ') + ' |').join('\n') + '\n';
