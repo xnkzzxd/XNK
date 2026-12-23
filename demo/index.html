@@ -27971,8 +27971,8 @@ window.trDeep = function trDeep(v) {
 };
   // ── Aplikasi Android: perbarui dari dalam aplikasi + unduhan berkas (2026-12-18, Zan) ─────────────────────────────────
   // WebView (android/ WebActivity) memberi window.XNKApp (XnkUpdate: cek release app-latest, unduh APK, buka pemasang)
-  // dan window.XNKFiles (XnkFiles: bagikan / simpan). Tanpa jembatan itu (browser, TWA, aplikasi lama) kartu tidak tampil,
-  // kecuali di TWA klien: tautan unduh APK terbaru. Panel: Pengaturan → Akun; portal: Saya (di atas Keluar).
+  // dan window.XNKFiles (XnkFiles: bagikan / simpan). Tanpa jembatan itu (browser) kartu tidak tampil; di TWA klien dan
+  // aplikasi lama: tautan unduh APK terbaru. Panel: Pengaturan → Akun; portal: Saya (di atas Keluar).
   var APK_BASE = 'https://github.com/xnkzzxd/' + ['X', 'NK'].join('') + '/releases/download/app-latest/';
   var au = { info: null, latest: 0, checked: 0, pct: -1, err: '', perm: false, install: false };
   function auBridge() { try { return window.XNKApp && window.XNKApp.info && window.XNKApp.info() ? window.XNKApp : null; } catch (e) { return null; } }
@@ -27991,6 +27991,12 @@ window.trDeep = function trDeep(v) {
     } catch (e) { return ''; }
   })();
   var TWA_APK = { 'id.web.xnk.app': ['X', 'NK'].join('') + '-Android.apk', 'id.my.coachvin.klien': 'Vinna-Android.apk' };
+  // Aplikasi yang dipasang sebelum 18 Des 2026 belum punya XNKApp: cukup unduh sekali yang baru, pilih menurut alamat.
+  function oldShellApk() {
+    if (!/XNKAndroid/.test(navigator.userAgent) || window.XNKApp) return '';
+    var coach = location.hostname.indexOf('coach.') === 0;
+    return ['X', 'NK'].join('') + (!coach ? '-Android.apk' : location.pathname.indexOf('/xnk/') === 0 ? '-Panel-Android.apk' : '-Coach-Android.apk');
+  }
 
   function auRedraw() {
     var el = $('au-card'); if (el) el.outerHTML = window.appUpdHtml();
@@ -28024,7 +28030,7 @@ window.trDeep = function trDeep(v) {
   window.appUpdHtml = function () {
     var i = auInfo();
     if (!i) {
-      var apk = TWA_APK[twaPkg];
+      var apk = TWA_APK[twaPkg] || oldShellApk();
       if (!apk) return '';
       return '<div class="card-flat" id="au-card" data-tidy-skip><div class="row-between"><div><p class="li-title">Aplikasi Android</p>' +
         '<p class="li-sub">Unduh versi terbaru, lalu buka berkasnya untuk memasang.</p></div>' +

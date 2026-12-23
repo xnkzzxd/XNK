@@ -156,9 +156,11 @@ jobs:
           NAME: ${{ matrix.name }}
           ICO: ${{ matrix.icon }}
           OUT: ${{ matrix.out }}
+          # A higher number each build, so a newer installer upgrades the installed app (Windows keeps an equal version).
+          VERSION: 1.0.${{ github.run_number }}
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then ICON="$ICO"; else ICON=xnk.icns; fi
-          npx -y pake-cli@3.17.2 "$URL" --name "$NAME" --icon "$ICON" --width 1280 --height 840 --hide-on-close true --show-system-tray
+          npx -y pake-cli@3.17.2 "$URL" --name "$NAME" --icon "$ICON" --app-version "$VERSION" --width 1280 --height 840 --hide-on-close true --show-system-tray
           f=$(find . -maxdepth 1 \( -name "$NAME*.msi" -o -name "$NAME*.dmg" \) | head -1)
           [ -n "$f" ] || { echo "::error::Pake tidak menghasilkan berkas"; ls -la; exit 1; }
           mv "$f" "$OUT"

@@ -1,6 +1,7 @@
 package id.my.xnkbooking.book;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -58,20 +59,50 @@ final class XnkUpdate {
         } catch (Exception e) { return ""; }
     }
 
+    /** The version code of the newest build in the release. */
+    static int latest() throws Exception {
+        HttpURLConnection c = open(BASE + "version.json?t=" + System.currentTimeMillis());
+        if (c.getResponseCode() != 200) throw new Exception("http " + c.getResponseCode());
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        try (InputStream in = c.getInputStream()) {
+            byte[] buf = new byte[4096]; int n;
+            while ((n = in.read(buf)) > 0 && b.size() < 4096) b.write(buf, 0, n);
+        }
+        return new JSONObject(b.toString("UTF-8")).optInt("code", 0);
+    }
+
+    interface Progress { void at(int pct); }
+
+    /** Download this app's newest APK; returns the intent that opens Android's installer for it. */
+    static Intent download(Context ctx, Progress progress) throws Exception {
+        File dir = new File(ctx.getCacheDir(), "update");
+        if (!dir.exists() && !dir.mkdirs()) throw new Exception("disk");
+        File apk = new File(dir, "xnk.apk");
+        HttpURLConnection c = open(BASE + BuildConfig.APK_NAME);
+        if (c.getResponseCode() != 200) throw new Exception("http " + c.getResponseCode());
+        long total = c.getContentLengthLong();
+        long got = 0; int last = -1;
+        try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(apk)) {
+            byte[] buf = new byte[65536]; int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                got += n;
+                int pct = total > 0 ? (int) (got * 100 / total) : 0;
+                if (pct >= last + 5) { last = pct; progress.at(pct); }
+            }
+        }
+        if (total > 0 && got != total) throw new Exception("net");
+        Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".files", apk);
+        return new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
     @JavascriptInterface
     public void check() {
         if (!WebActivity.pageOurs) return;
         new Thread(() -> {
             try {
-                HttpURLConnection c = open(BASE + "version.json?t=" + System.currentTimeMillis());
-                if (c.getResponseCode() != 200) { fail("http " + c.getResponseCode()); return; }
-                ByteArrayOutputStream b = new ByteArrayOutputStream();
-                try (InputStream in = c.getInputStream()) {
-                    byte[] buf = new byte[4096]; int n;
-                    while ((n = in.read(buf)) > 0 && b.size() < 4096) b.write(buf, 0, n);
-                }
-                int latest = new JSONObject(b.toString("UTF-8")).optInt("code", 0);
-                answer(new JSONObject().put("latest", latest));
+                answer(new JSONObject().put("latest", latest()));
             } catch (Exception e) { fail("net"); }
         }).start();
     }
@@ -93,26 +124,9 @@ final class XnkUpdate {
         busy = true;
         new Thread(() -> {
             try {
-                File dir = new File(act.getCacheDir(), "update");
-                if (!dir.exists() && !dir.mkdirs()) { fail("disk"); return; }
-                File apk = new File(dir, "xnk.apk");
-                HttpURLConnection c = open(BASE + BuildConfig.APK_NAME);
-                if (c.getResponseCode() != 200) { fail("http " + c.getResponseCode()); return; }
-                long total = c.getContentLengthLong();
-                long got = 0; int last = -1;
-                try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(apk)) {
-                    byte[] buf = new byte[65536]; int n;
-                    while ((n = in.read(buf)) > 0) {
-                        out.write(buf, 0, n);
-                        got += n;
-                        int pct = total > 0 ? (int) (got * 100 / total) : 0;
-                        if (pct >= last + 5) { last = pct; answer(new JSONObject().put("pct", pct)); }
-                    }
-                }
-                if (total > 0 && got != total) { fail("net"); return; }
-                Uri uri = FileProvider.getUriForFile(act, act.getPackageName() + ".files", apk);
-                final Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                final Intent i = download(act, pct -> {
+                    try { answer(new JSONObject().put("pct", pct)); } catch (Exception ignored) { }
+                });
                 act.runOnUiThread(() -> { try { act.startActivity(i); } catch (Exception ignored) { } });
                 answer(new JSONObject().put("install", true));
             } catch (Exception e) {

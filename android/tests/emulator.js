@@ -4,6 +4,7 @@
 // 1. The apps already installed (XNK, XNK Coach, XNK Panel) update in place from the release app-latest.
 // 2. Every released app: launcher opens its address; in the WebView shell: the XNK bridges answer, a file saves to
 //    Download/XNK, the update check answers, a WhatsApp link leaves the app, the back button goes back.
+// 3. With a newer version out, every app asks on opening; "Nanti" opens it, "Perbarui" reaches Android's installer.
 // The pages are the live ones; nothing is logged in and nothing is written to them.
 const { execFileSync } = require('child_process');
 const fs = require('fs');
@@ -187,6 +188,59 @@ async function webview(app, code) {
   }
 }
 
+/** "Versi baru tersedia" on opening (XnkUpdatePrompt): make the app believe a newer build is out. "Nanti" opens the app
+ *  and keeps quiet; for one app, "Perbarui" goes on to Android's permission and install screens. */
+// The old dump is removed first: a dump that fails (screen never idle) must not read the one before it.
+const screen = () => { sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml'); return sh('cat /sdcard/ui.xml'); };
+function tap(xml, label) {
+  const m = xml.match(new RegExp('text="' + label + '"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"', 'i'));
+  if (m) sh('input tap ' + ((Number(m[1]) + Number(m[3])) >> 1) + ' ' + ((Number(m[2]) + Number(m[4])) >> 1));
+  return !!m;
+}
+async function openBehind(app) {
+  sh('am force-stop com.android.chrome');
+  sh('am force-stop ' + app.id);
+  const now = Number(sh('date +%s')) * 1000;
+  execFileSync('adb', ['shell', 'run-as ' + app.id + ' sh -c "mkdir -p shared_prefs && cat > shared_prefs/xnk.xml"'], {
+    input: '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n<int name="updLatest" value="999999" />\n' +
+      '<long name="updAt" value="' + now + '" />\n<boolean name="notifAsked" value="true" />\n</map>\n',
+  });
+  sh('am start -W -n ' + app.id + '/' + NS + '.MainActivity');
+  return until(() => { const x = screen(); return /Versi baru tersedia/.test(x) && x; }, 30000);
+}
+const inFront = app => (app.twa ? topPkg() === 'com.android.chrome' : /WebActivity/.test(top()));
+
+async function updatePrompt(app) {
+  let xml = await openBehind(app);
+  check(app.name, 'asks to update when opened', !!xml, xml ? '' : 'front: ' + top());
+  if (!xml) return;
+  shot(app.key + '-update');
+  check(app.name, '"Nanti" opens the app', tap(xml, 'Nanti') && !!(await until(() => inFront(app), 30000)), top());
+  sh('am force-stop com.android.chrome');
+  sh('am force-stop ' + app.id);
+  sh('am start -W -n ' + app.id + '/' + NS + '.MainActivity');
+  await sleep(6000);
+  const again = await until(() => screen(), 20000);
+  check(app.name, 'stays quiet after "Nanti"', !/Versi baru tersedia/.test(again || ''));
+
+  if (app.key !== 'coach') return;
+  xml = await openBehind(app);
+  if (!xml || !tap(xml, 'Perbarui')) return check(app.name, '"Perbarui" installs', false, 'front: ' + top());
+  const perm = await until(() => topPkg() === 'com.android.settings', 30000);
+  check(app.name, '"Perbarui" first asks Android for permission', !!perm, top());
+  sh('appops set ' + app.id + ' REQUEST_INSTALL_PACKAGES allow');
+  sh('input keyevent KEYCODE_BACK');
+  const installer = await until(() => {
+    if (/packageinstaller/.test(topPkg())) return top();
+    const x = screen();                       // Android may restart an app whose permission changed: it asks again
+    if (/Versi baru tersedia/.test(x)) tap(x, 'Perbarui');
+    return null;
+  }, 120000);
+  check(app.name, '"Perbarui" downloads and opens the installer', !!installer, installer || top());
+  if (installer) shot(app.key + '-installer');
+  sh('am force-stop com.google.android.packageinstaller');
+}
+
 (async () => {
   fs.mkdirSync(shotDir, { recursive: true });
   adb('root');
@@ -210,6 +264,7 @@ async function webview(app, code) {
         const code = Number((sh('dumpsys package ' + app.id + ' | grep -m1 versionCode').match(/versionCode=(\d+)/) || [])[1]);
         await launcher(app);
         await webview(app, code);
+        await updatePrompt(app);
       } catch (e) {
         again = tries === 1 && closedByPlayServices(logcat(app), app);
         if (again) {

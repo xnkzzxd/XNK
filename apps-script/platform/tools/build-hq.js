@@ -37,12 +37,14 @@ function hqFiles(opts) {
   const css = read('hq.css');
   // The Android app's update card (T-3550) rides in front of the page script (CSP: one same-origin script).
   const card = fs.readFileSync(path.join(HERE, 'app', 'app-card.js'), 'utf8');
-  const js = card + '\n' + read('hq.js').split('__PLANS__').join(JSON.stringify(plans()));
+  // "Versi baru siap" for a page left open (same file as the panel and portal).
+  const newVersion = fs.readFileSync(path.join(HERE, '..', '..', 'new-version.js'), 'utf8');
+  const js = card + '\n' + newVersion + '\n' + read('hq.js').split('__PLANS__').join(JSON.stringify(plans()));
   if (/__[A-Z]+__/.test(js)) throw new Error('build-hq: penanda tersisa di hq.js.');
   const v = crypto.createHash('sha256').update(css + js).digest('hex').slice(0, 10);
   const origin = engine.replace(/^(https?:\/\/[^/]+).*$/, '$1');
   const csp = ["default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", 'font-src https://fonts.gstatic.com',
-    "img-src 'self' data:", 'connect-src ' + origin, "base-uri 'none'", "form-action 'none'", "manifest-src 'self'"].join('; ');
+    "img-src 'self' data:", "connect-src 'self' " + origin, "base-uri 'none'", "form-action 'none'", "manifest-src 'self'"].join('; ');
   let html = read('index.html');
   const map = { __CSP__: csp, __ENGINE__: engine + 'hq', __V__: v };
   for (const [k, val] of Object.entries(map)) html = html.split(k).join(val);

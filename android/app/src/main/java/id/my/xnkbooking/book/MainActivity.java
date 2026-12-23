@@ -29,16 +29,30 @@ public class MainActivity extends Activity {
     private TwaLauncher launcher;
     private boolean launched;
     private String pendingUrl;
+    private XnkUpdatePrompt update;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         String url = startUrl(getIntent());
+        update = new XnkUpdatePrompt(this, () -> open(url));
+        if (update.showIfDue()) return;   // "Versi baru tersedia": the page opens after the answer
+        open(url);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (update != null) update.onResume();
+    }
+
+    private void open(String url) {
         TwaProviderPicker.Action pick = TwaProviderPicker.pickProvider(getPackageManager());
         if (!BuildConfig.USE_TWA || pick.launchMode != TwaProviderPicker.LaunchMode.TRUSTED_WEB_ACTIVITY) {
-            openWebView(url);
+            openWebView(url);   // WebActivity looks for a newer version itself
             return;
         }
+        update.check(false);    // the Chrome window would cover a later question: remembered for the next opening
         // Owner 2026-12-17: pushes showed with the Chrome icon. The browser hands notifications to this app only when
         // the app itself may show them (Android 13+). A site that already had Chrome's permission never asks again, so
         // ask once here, before the site opens.

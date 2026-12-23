@@ -138,7 +138,7 @@ function build(opts) {
     // The wrapper's jobs, done in the page itself (see host-local.js); one source file each at the repo root.
     const rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
     const emit = (base, kind, body) => { const n = `${base}.${hash(body)}.${kind}`; files[n] = body; return n; };
-    const hl = emit('host-local', 'js', rd('host-local.js')), oc = emit('offline', 'css', rd('offline.css')), oj = emit('offline', 'js', rd('offline.js'));
+    const hl = emit('host-local', 'js', rd('host-local.js') + '\n' + rd('new-version.js')), oc = emit('offline', 'css', rd('offline.css')), oj = emit('offline', 'js', rd('offline.js'));
     // offline.js reads data-mode from its own tag: coach for the panel, client for the portal (?view=public / ?k=).
     const loader = `<script>document.write('<script src="${oj}" data-mode="' + (/[?&](view=public|k=)/.test(location.search) || (window.XNK_CONFIG && window.XNK_CONFIG.site === 'client') ? 'client' : 'coach') + '"><\\/script>');</script>`;
     const extra2 = [`<script src="${hl}"></script>`, `<link rel="stylesheet" href="${oc}">`, loader];

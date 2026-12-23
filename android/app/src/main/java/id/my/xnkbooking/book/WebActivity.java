@@ -26,6 +26,7 @@ public class WebActivity extends Activity {
     private XnkPush.Bridge push;
 
     private WebView web;
+    private XnkUpdatePrompt update;
     private ValueCallback<Uri[]> fileCallback;
 
     @Override
@@ -85,6 +86,14 @@ public class WebActivity extends Activity {
 
         if (state != null) web.restoreState(state);
         else web.loadUrl(startUrl(getIntent()));
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (update == null) update = new XnkUpdatePrompt(this, null);
+        update.onResume();
+        if (!update.showIfDue()) update.check(true);
     }
 
     // A notification or link may open a page of ours; anything else starts at HOME. An FCM notification tap (Wave 4b)
