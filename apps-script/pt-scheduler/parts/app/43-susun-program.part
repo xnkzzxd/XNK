@@ -548,7 +548,7 @@
     pfSync();
     const it = i === undefined ? null : pf.days[d].items[i], v = k => (it ? it[k] : ''), rep = !it || pfHasRep(it);
     const f = (id, lbl, val) => '<label class="pf-num"><span>' + lbl + '</span><input class="input num" id="' + id + '" inputmode="numeric" autocomplete="off" value="' + h(val == null ? '' : val) + '"></label>';
-    pbSheet('Samakan ' + (pf.mode === 'own' ? 'semua gerakan' : pbName(pf.days[d])), '<form onsubmit="event.preventDefault();window.pbSameGo(' + d + ')"><p class="pb-hint">Kolom kosong tidak diubah.</p><div class="pb-same">' +
+    pbSheet('Samakan ' + (pf.mode === 'own' ? 'semua gerakan' : pbName(pf.days[d])), '<form onsubmit="event.preventDefault();window.pbSameGo(' + d + ')"><div class="pb-same">' +
       f('pbs-set', 'Set', it && !it.skemaOn ? v('set') : '') + f('pbs-min', 'Rep min', rep && it && !it.skemaOn ? v('repMin') : '') + f('pbs-max', 'Rep maks', rep && it && !it.skemaOn ? v('repMax') : '') + f('pbs-rest', 'Istirahat', v('rest')) +
       '</div><p class="pb-err" id="pbs-err" role="alert"></p><button type="submit" class="btn btn-primary btn-lg btn-block">Terapkan ke ' + pf.days[d].items.length + ' gerakan</button></form>');
   };
@@ -664,7 +664,7 @@
   };
   window.pbTplForm = function () {
     pbSheet('Simpan sebagai template', '<form class="stack" onsubmit="event.preventDefault();window.programSaveTemplate()"><label><span class="label">Nama template</span><input class="input" id="prg-tpl-name" maxlength="60" placeholder="mis. Pemula 3 hari" value="' + h(pf.tplName) + '"></label>' +
-      '<label class="row pf-check"><input type="checkbox" id="prg-tpl-pub"' + (pf.tplPub ? ' checked' : '') + '><span>Tampilkan di Jelajahi klien (klien bisa menyalinnya jadi rutinitas sendiri)</span></label><p class="pb-hint">Nama yang sama menimpa template lama.</p>' +
+      '<label class="row pf-check"><input type="checkbox" id="prg-tpl-pub"' + (pf.tplPub ? ' checked' : '') + '><span>Tampilkan di Jelajahi klien</span></label><div class="lbl-help"><span class="label">Nama yang sama menimpa template lama</span>' + tipBtn('pb-tip-tpl', 'template') + '</div>' + tipText('pb-tip-tpl', 'Template di Jelajahi bisa disalin klien jadi rutinitas sendiri.') +
       '<p class="pb-err" id="pbs-err" role="alert"></p><button type="submit" class="btn btn-primary btn-lg btn-block" id="prg-tpl-save">Simpan template</button></form>');
   };
   window.programSaveTemplate = function () {

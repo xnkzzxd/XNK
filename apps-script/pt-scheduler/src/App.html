@@ -2509,7 +2509,7 @@
         return '<div class="ih-stat"><b>' + h(x.v) + d + '</b><span>' + h(x.l) + '</span></div>';
       }).join('') + '</div>' : '') +
         (cfg.spark ? sparkHtml(cfg.spark) : '') +
-        (cfg.text ? '<p class="ih-text">' + h(cfg.text) + '</p>' : '') +
+        (cfg.text ? '<p class="ih-text">' + h(cfg.text) + '</p>' : '') + (cfg.tip ? tipText(cfg.tipId, h(cfg.tip)) : '') +
         (cfg.actions ? '<div class="ih-actions">' + cfg.actions + '</div>' : '');
     }
     const r = cfg.range;
@@ -2522,7 +2522,7 @@
       return '<section class="card-ink insight-hero slim"><div class="ih-main"><span class="ih-eyebrow">' + h(cfg.eyebrow || '') + '</span>' + (cfg.text ? '<p class="ih-text">' + h(cfg.text) + '</p>' : '') + '</div>' + st +
         (cfg.actions ? '<div class="ih-actions">' + cfg.actions + '</div>' : '') + '</section>';
     }
-    return '<section class="card-ink insight-hero' + (cfg.empty ? ' is-empty' : '') + '"><div class="ih-head"><span class="ih-eyebrow">' + h(cfg.eyebrow || '') + '</span>' + range + '</div>' + body + '</section>';
+    return '<section class="card-ink insight-hero' + (cfg.empty ? ' is-empty' : '') + '"><div class="ih-head"><span class="ih-eyebrow">' + h(cfg.eyebrow || '') + '</span>' + (cfg.tip ? tipBtn(cfg.tipId, cfg.eyebrow || '') : '') + range + '</div>' + body + '</section>';
   }
   // Tile angka (label kecil, angka besar, catatan) dan bagian lipat (accordion).
   function mtileHtml(k, v, n, warn) {
@@ -6348,9 +6348,10 @@
       '<button type="button" class="cp-link" onclick="window.cpProgSheet(\'' + id + '\')">Atur program</button></span></div>';
     const p = g && g.profile && (g.profile.level || g.profile.hari) ? g.profile : null;
     const notes = [];
+    let gap = '';
     if (g && g.light) notes.push(icon('alert-triangle', 'class="ic-inline"') + ' Mode ringan: ' + h((g.reasons || []).map(function (r) { return PG_REASON_LBL[r] || r; }).join(', ')) + '.');
-    if (g && (g.gaps || []).length) notes.push('Belum ada alat untuk pola: ' + h(g.gaps.map(function (x) { return PG_POLA_LBL[x] || x; }).join(', ')) + '.');
-    if (p) html += '<p class="cp-prof">' + [PG_LVL_LBL[p.level], PG_GOAL_LBL[p.tujuan], p.hari ? p.hari + '× / minggu' : '', p.durasi ? p.durasi + ' menit' : ''].filter(Boolean).map(h).join(' · ') + '</p>';
+    if (g && (g.gaps || []).length) gap = 'Belum ada alat untuk pola: ' + h(g.gaps.map(function (x) { return PG_POLA_LBL[x] || x; }).join(', ')) + '.';
+    if (p || gap) html += '<div class="lbl-help"><p class="cp-prof">' + (p ? [PG_LVL_LBL[p.level], PG_GOAL_LBL[p.tujuan], p.hari ? p.hari + '× / minggu' : '', p.durasi ? p.durasi + ' menit' : ''].filter(Boolean).map(h).join(' · ') : 'Alat gym') + '</p>' + (gap ? tipBtn('cp-tip-alat', 'program') : '') + '</div>' + (gap ? tipText('cp-tip-alat', gap) : '');
     if (notes.length) html += notes.map(t => '<p class="li-sub" role="note">' + t + '</p>').join('');
     if (g && window.pgSaranHtml) html += window.pgSaranHtml(g, "window.pgAdminSaran('" + id + "',true)", "window.pgAdminSaran('" + id + "',false)");
     if (window.tkAdminHtml) html += window.tkAdminHtml(memberId);   // Fase AI (T-2953): tukar gerakan dari klien
@@ -6366,7 +6367,7 @@
       if (hasLog) foot.push('Terakhir dicatat ' + pgLabel(wd.days[0].tanggal) + ' · ' + wd.days[0].items.length + ' gerakan');
       if (d.last) foot.push('dicentang klien ' + pgLabel(d.last.tanggal) + ' · ' + d.last.hari);
       if (foot.length) html += '<p class="li-sub cp-foot">' + h(foot.join(' · ')) + '</p>';
-    } else html += '<p class="cp-empty">' + icon('dumbbell') + ' Belum ada program. Buat sendiri atau nyalakan program otomatis lewat Atur program.</p>';
+    } else html += '<p class="cp-empty">' + icon('dumbbell') + ' Belum ada program.</p>';
     return html;
   }
   // Lembar "Atur program": semua pengaturan program di satu tempat (dulu tombol Ubah + lipatan Lainnya).
@@ -6378,8 +6379,8 @@
     const row = (ic, label, sub, js) => '<button type="button" class="cpm-row" onclick="' + js + '">' + icon(ic) + '<span class="grow"><b>' + h(label) + '</b>' + (sub ? '<span>' + h(sub) + '</span>' : '') + '</span>' + icon('chevron-right') + '</button>';
     const sw = (label, sub, on, js, key) => '<div class="cpm-row cpm-sw"><span class="grow"><b>' + h(label) + '</b>' + (sub ? '<span>' + h(sub) + '</span>' : '') + '</span><label class="toggle"><input type="checkbox" data-cpp="' + h(key) + '" aria-label="' + h(label) + '"' + (on ? ' checked' : '') + ' onchange="' + js + '"><span></span></label></div>';
     const group = (title, rows, note) => '<div class="cpm-group"><p class="cpm-h">' + h(title) + '</p><div class="cpm-list">' + rows + '</div>' + (note ? '<p class="li-sub cpm-note">' + note + '</p>' : '') + '</div>';
-    let html = group('Program', row('pencil', n ? 'Ubah program' : 'Buat program', pbHasDraft(memberId) ? 'Ada draf yang belum disimpan' : 'Semua hari di satu layar', "window.cpProgEdit('" + id + "')") +
-      row('layout-grid', 'Pakai ' + window.xtLabel(), 'Program siap pakai per level, tujuan dan alat', "window.xtOpen('" + id + "')") +
+    let html = group('Program', row('pencil', n ? 'Ubah program' : 'Buat program', pbHasDraft(memberId) ? 'Ada draf yang belum disimpan' : '', "window.cpProgEdit('" + id + "')") +
+      row('layout-grid', 'Pakai ' + window.xtLabel(), '', "window.xtOpen('" + id + "')") +
       (g ? row('gauge', 'Tes level', 'Push-up, duduk-berdiri, plank, cek angkat', "window.lvtOpen('" + id + "')") : ''));
     if (g) {
       html += group('Otomatis', sw('Program otomatis', g.auto ? 'Disusun dan dinaikkan tiap minggu' : 'Mati: hanya berubah lewat coach', g.auto, "window.pgAdminAuto('" + id + "',this.checked)", 'auto') +
@@ -8435,6 +8436,7 @@
     nut[memberId] = d;
     if (d && !d.error) { const x = Object.assign({}, d); delete x.foodLog; window.ccPatch(memberId, { nutrition: x, foodLog: d.foodLog || null }); }
     const w = $('profile-nut-wrap'); if (w && w.getAttribute('data-member') === String(memberId)) w.innerHTML = nutInner(memberId);
+    const rd = $('cp-radar'); if (rd && rd.getAttribute('data-member') === String(memberId)) setHTML(rd, cpRadarHtml(memberId));   // acuan memakai tinggi dan jenis kelamin
     paintIcons();
   };
   window.loadClientNutrition = function (memberId) {
@@ -15274,7 +15276,7 @@
   function cpNextHtml(m) {
     const id = String(m.id), up = cpUpcoming(id), nx = up[0];
     const head = '<div class="px-sec cp-sec"><h3>Sesi berikutnya</h3><span>' + (up.length > 1 ? up.length + ' terjadwal' : '') + '</span></div>';
-    if (!nx) return head + '<div class="card cp-card-pad cp-next none"><p class="cp-next-when">Belum ada jadwal</p><p class="li-sub">Booking sesi berikutnya supaya klien tetap rutin.</p></div>';
+    if (!nx) return head + '<div class="card cp-card-pad cp-next none"><p class="cp-next-when">Belum ada jadwal</p></div>';
     const d = new Date(nx.start), today = ymd(d) === ymd(new Date());
     const wd = wkAdmin[id], plan = wd && wd.next ? wd.next : '';
     const notes = window.clientNotes[id] || [];
@@ -15400,45 +15402,69 @@
     const d = insD();
     if (!d) return insSkel('Rapor tubuh');
     const b = d.body, r = b.ranges[insRange.v], m = r.measures;
-    if (b.sedikit) return insightHeroHtml({ eyebrow: 'Rapor tubuh', empty: 'Catat berat badan dua kali atau lebih (tombol Catat ukuran di kartu atas) untuk melihat tren dan kesimpulannya.' });
+    if (b.sedikit) return insightHeroHtml({ eyebrow: 'Rapor tubuh', empty: 'Catat berat badan dua kali untuk melihat tren.' });
     const stats = [];
     if (m.berat) stats.push({ v: insSigned(m.berat.delta), d: 'kg', l: 'Berat' });
     if (m.pinggang) stats.push({ v: insSigned(m.pinggang.delta), d: 'cm', l: 'Pinggang' });
     if (m.berat && m.berat.perWeek != null) stats.push({ v: insSigned(m.berat.perWeek), d: 'kg', l: 'per minggu' });
-    return insightHeroHtml({ eyebrow: 'Rapor tubuh', range: { key: insRange.v, options: INS_RANGE_OPTS, onPick: "window.setInsRange('%k')" }, stats: stats.slice(0, 4), spark: b.spark.map(p => p.v), text: r.text });
+    return insightHeroHtml({ eyebrow: 'Rapor tubuh', range: { key: insRange.v, options: INS_RANGE_OPTS, onPick: "window.setInsRange('%k')" }, stats: stats.slice(0, 4), spark: b.spark.map(p => p.v) });
   }
-  // Perubahan tubuh: grafik jaring dari semua ukuran, catatan pertama (garis putus) dibanding terbaru (isi).
-  // Tiap sumbu = perubahan dalam persen dari catatan pertama, supaya kg dan cm bisa dibandingkan. Urutan: kanan dan kiri berhadapan.
-  const CP_RADAR = ['berat', 'dada', 'lenganKanan', 'perut', 'pahaKanan', 'pahaKiri', 'pinggul', 'lenganKiri', 'pinggang'];
+  // Grafik jaring tubuh: lingkar ÷ acuan setinggi klien. Rasio acuan (lingkar / tinggi) dihitung dari data mentah ANSUR II;
+  // sumber dan cara hitung: docs/coachkit/Sumber.md §Grafik jaring. Ubah angka dan tabel di sana bersamaan.
+  // Kunci searah jarum jam dari atas; kiri-kanan bercermin. [kunci, pasangan untuk perkiraan, rasio pria, rasio wanita]
+  const CP_RADAR = [['dada', '', .603, .582], ['lenganKanan', 'lenganKiri', .188, .173], ['perut', 'pinggang', .536, .529], ['pahaKanan', 'pahaKiri', .356, .379],
+    ['pinggul', '', .581, .627], ['pahaKiri', 'pahaKanan', .356, .379], ['pinggang', 'perut', .536, .529], ['lenganKiri', 'lenganKanan', .188, .173]];
+  const CP_RADAR_CM = { m: 175.6, f: 162.8 };   // rata-rata tinggi ANSUR II, dipakai bila tinggi klien kosong
+  /** Murni: titik per sumbu = lingkar ÷ acuan. Yang belum diukur diperkirakan (sisi pasangannya, lalu rata-rata sumbu lain), tidak pernah disimpan. */
+  function cpRadarCalc(summary, sex, cm) {
+    const tall = cm || CP_RADAR_CM[sex], ok = s => s && s.last && Number(s.last.nilai) > 0;
+    const ax = CP_RADAR.map(function (r) {
+      const s = summary && summary[r[0]], ref = tall * (sex === 'f' ? r[3] : r[2]), got = ok(s);
+      const b = got ? Number(s.last.nilai) : 0, two = got && s.count > 1 && s.first && Number(s.first.nilai) > 0, a = two ? Number(s.first.nilai) : b;
+      return { key: r[0], pair: r[1], est: !got, two: !!two, a: a, b: b, ra: a / ref, rb: b / ref };
+    });
+    const real = ax.filter(x => !x.est), avg = k => real.reduce((n, x) => n + x[k], 0) / real.length;
+    if (real.length) ax.filter(x => x.est).forEach(function (x) {
+      const p = real.find(y => y.key === x.pair);
+      x.ra = p ? p.ra : avg('ra'); x.rb = p ? p.rb : avg('rb');
+    });
+    return { ax: ax, real: real.length, two: real.some(x => x.two) };
+  }
   function cpRadarHtml(memberId) {
     const d = pg.admin[String(memberId)];
     if (!d || d.error || !d.entries || !d.entries.length) return '';
-    const ax = CP_RADAR.map(k => PG_MEASURES.find(m => m[0] === k)).map(function (m) {
-      const s = d.summary && d.summary[m[0]];
-      if (!s || s.count < 2 || !s.first || !s.last || !Number(s.first.nilai)) return null;
-      const a = Number(s.first.nilai), b = Number(s.last.nilai);
-      return { m: m, a: a, b: b, pct: Math.round((b - a) / a * 1000) / 10 };
-    }).filter(Boolean);
-    const head = '<div class="px-sec cp-sec"><h3>Perubahan tubuh</h3><span>sejak catatan pertama</span></div>';
-    if (ax.length < 3) return head + '<p class="cp-empty">' + icon('radar') + ' Catat minimal 3 ukuran, masing-masing dua kali, untuk melihat grafik jaring.</p>';
-    const top = Math.max.apply(null, ax.map(x => Math.abs(x.pct))), max = [2, 5, 10, 15, 20, 30, 50].find(v => v >= top) || Math.ceil(top / 50) * 50;
-    const W = 330, H = 278, cx = W / 2, cy = H / 2, R = 86, n = ax.length;
+    const prof = (nut[memberId] && nut[memberId].profile) || {}, cm = Number(prof.tinggi) || 0, sex = figSexOf('admin', memberId);
+    const c = cpRadarCalc(d.summary, sex, cm), ax = c.ax, est = ax.some(x => x.est);
+    const head = '<div class="px-sec cp-sec"><h3>Bentuk tubuh</h3>' + tipBtn('cp-rd-tip', 'bentuk tubuh') + '</div>' + tipText('cp-rd-tip',
+      'Garis Acuan = rata-rata lingkar badan ' + (sex === 'f' ? '1.986 wanita' : '4.082 pria') + ' dewasa di data ANSUR II (militer AS, 2012), disesuaikan dengan tinggi klien. Pembanding bentuk saja, bukan target atau penilaian kesehatan. Pinggang memakai acuan setinggi pusar.' +
+      (est ? ' Titik kosong = perkiraan dari ukuran lain, tidak disimpan.' : '') +
+      (cm ? '' : ' Tinggi badan belum diisi, jadi memakai tinggi rata-rata.') + (prof.jk ? '' : ' Jenis kelamin belum diisi, jadi memakai acuan pria.'));
+    if (c.real < 3) return head + '<p class="cp-empty">' + icon('radar') + ' Catat minimal 3 lingkar badan.</p>';
+    const all = ax.map(x => x.ra).concat(ax.map(x => x.rb), 1), lo = Math.min(.5, Math.min.apply(null, all) - .1), hi = Math.max(1.1, Math.max.apply(null, all));
+    const W = 330, H = 290, cx = W / 2, cy = H / 2, R = 92, n = ax.length;
     const at = (i, r) => { const t = Math.PI * 2 * i / n - Math.PI / 2; return [cx + Math.cos(t) * r, cy + Math.sin(t) * r]; };
-    const f = v => v.toFixed(1), rOf = p => R * (0.6 + 0.4 * p / max);
+    const f = v => v.toFixed(1), rOf = v => R * (v - lo) / (hi - lo);
     const poly = g => ax.map((x, i) => at(i, g(x)).map(f).join(',')).join(' ');
-    const pctT = p => p === 0 ? '0%' : (p < 0 ? '−' : '+') + pgNum(Math.abs(p)) + '%';
-    const dT = x => { const v = Math.round((mOut(x.b, x.m[2]) - mOut(x.a, x.m[2])) * 10) / 10; return (v < 0 ? '−' : v > 0 ? '+' : '') + pgNum(Math.abs(v)) + ' ' + mU(x.m[2]); };
+    const name = x => PG_MEASURES.find(m => m[0] === x.key), cmT = (v, m) => pgNum(Math.round(mOut(v, m[2]) * 10) / 10) + ' ' + mU(m[2]);
+    const val = function (x) {
+      const m = name(x);
+      if (x.est) return 'perkiraan';
+      if (!x.two) return cmT(x.b, m);
+      const v = Math.round((mOut(x.b, m[2]) - mOut(x.a, m[2])) * 10) / 10;
+      return (v < 0 ? '−' : v > 0 ? '+' : '') + pgNum(Math.abs(v)) + ' ' + mU(m[2]);
+    };
     const label = (x, i) => {
       const p = at(i, R + 13), dx = p[0] - cx, dy = p[1] - cy, anchor = Math.abs(dx) < 12 ? 'middle' : dx > 0 ? 'start' : 'end';
-      const lines = x.m[1].split(' ').concat([dT(x)]), y0 = p[1] + 4 - (lines.length - 1) * 7.5 * (1 - dy / (R + 13));
-      return '<text text-anchor="' + anchor + '">' + lines.map((t, j) => '<tspan x="' + f(p[0]) + '" y="' + f(y0 + j * 15) + '"' + (j === lines.length - 1 ? ' class="rd-p"' : '') + '>' + h(t) + '</tspan>').join('') + '</text>';
+      const lines = name(x)[1].split(' ').concat([val(x)]), y0 = p[1] + 4 - (lines.length - 1) * 7.5 * (1 - dy / (R + 13));
+      return '<text text-anchor="' + anchor + '">' + lines.map((t, j) => '<tspan x="' + f(p[0]) + '" y="' + f(y0 + j * 15) + '"' + (j === lines.length - 1 && !x.est ? ' class="rd-p"' : '') + '>' + h(t) + '</tspan>').join('') + '</text>';
     };
-    const svg = '<svg class="cp-rd" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Grafik jaring perubahan tubuh dari catatan pertama ke terbaru: ' + h(ax.map(x => x.m[1] + ' ' + dT(x) + ' (' + pctT(x.pct) + ')').join(', ')) + '">' +
+    const svg = '<svg class="cp-rd" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Grafik jaring lingkar badan dibanding acuan: ' + h(ax.map(x => name(x)[1] + ' ' + val(x)).join(', ')) + '">' +
       '<g class="rd-g">' + ax.map((x, i) => { const p = at(i, R); return '<line x1="' + f(cx) + '" y1="' + f(cy) + '" x2="' + f(p[0]) + '" y2="' + f(p[1]) + '"/>'; }).join('') +
-      '<polygon points="' + poly(() => R) + '"/><polygon points="' + poly(() => rOf(-max)) + '"/></g>' +
-      '<polygon class="rd-b" points="' + poly(x => rOf(x.pct)) + '"/><polygon class="rd-a" points="' + poly(() => rOf(0)) + '"/>' +
-      ax.map((x, i) => { const p = at(i, rOf(x.pct)); return '<circle class="rd-d" cx="' + f(p[0]) + '" cy="' + f(p[1]) + '" r="3.5"/>'; }).join('') + ax.map(label).join('') + '</svg>';
-    return head + '<div class="card cp-card-pad cp-rd-card">' + svg + '<p class="cp-rd-key"><span><i></i>Awal</span><span><i class="b"></i>Sekarang</span></p></div>';
+      [1 / 3, 2 / 3, 1].map(k => '<polygon points="' + poly(() => R * k) + '"/>').join('') + '</g>' +
+      '<polygon class="rd-b" points="' + poly(x => rOf(x.rb)) + '"/><polygon class="rd-r" points="' + poly(() => rOf(1)) + '"/>' +
+      (c.two ? '<polygon class="rd-a" points="' + poly(x => rOf(x.ra)) + '"/>' : '') +
+      ax.map((x, i) => { const p = at(i, rOf(x.rb)); return '<circle class="rd-d' + (x.est ? ' est' : '') + '" cx="' + f(p[0]) + '" cy="' + f(p[1]) + '" r="' + (x.est ? 4 : 3.5) + '"/>'; }).join('') + ax.map(label).join('') + '</svg>';
+    return head + '<div class="card cp-card-pad cp-rd-card">' + svg + '<p class="cp-rd-key">' + (c.two ? '<span><i></i>Awal</span>' : '') + '<span><i class="b"></i>Sekarang</span><span><i class="r"></i>Acuan</span></p></div>';
   }
   // Momen: kemenangan kecil klien (rekor, perubahan ukuran, sesi beruntun) dari bundle (athlete.moments), gaya daftar portal.
   const CP_MOM_IC = { pr: 'trophy', sesi: 'flag', ukur: 'ruler' };
@@ -15486,7 +15512,7 @@
     const earned = (d.badges || []).filter(b => b.earned);
     let html = '<div class="px-sec cp-sec"><h3>Foto progres</h3><span>' + (photos.length ? photos.length + ' foto' : '') + '</span></div>';
     html += photos.length ? '<div class="card cp-list-card">' + photos.map(p => '<button type="button" class="cp-row" onclick="window.cpPhotoView(\'' + id + '\',\'' + h(p.id) + '\')"><span class="cp-row-d"><b>' + h(pgLabel(p.tanggal)) + '</b><span>' + (p.sisi === 'samping' ? 'Samping' : 'Depan') + '</span></span><span class="grow cp-row-t">Ketuk untuk melihat</span>' + icon('chevron-right') + '</button>').join('') + '</div>'
-      : '<p class="cp-empty">' + icon('camera') + ' Belum ada foto. Klien mengunggah foto dari portalnya; foto hanya bisa dilihat klien dan coach.</p>';
+      : '<div class="lbl-help"><p class="cp-empty">' + icon('camera') + ' Belum ada foto.</p>' + tipBtn('cp-foto-tip', 'foto progres') + '</div>' + tipText('cp-foto-tip', 'Klien mengunggah foto dari portalnya. Hanya klien dan coach yang bisa melihat.');
     html += '<div class="px-sec cp-sec"><h3>Badge</h3><span>' + earned.length + ' diraih</span></div>' +
       (earned.length ? '<div class="pg-pills cp-badges">' + earned.map(b => '<span class="pill">' + h(pgShortBadge(b)) + '</span>').join('') + '</div>' : '<p class="cp-empty">Belum ada badge.</p>');
     return html;
@@ -15512,7 +15538,7 @@
     if (w.rpe != null) stats.push({ v: insNum(w.rpe), l: 'RPE rata-rata' });
     else if (w.rasa != null) stats.push({ v: insNum(w.rasa) + '/5', l: 'Rasa latihan' });
     else if (w.durasi.now) stats.push({ v: Math.round(w.durasi.now / 60) + '', d: 'mnt', l: 'Durasi' });
-    const hero = insightHeroHtml({ eyebrow: 'Minggu ini vs biasanya', stats: stats.slice(0, 4), text: t.text });
+    const hero = insightHeroHtml({ eyebrow: 'Minggu ini vs biasanya', stats: stats.slice(0, 4), tip: t.text, tipId: 'cp-tip-minggu' });
     if (!a) return hero;
     const adh = a.adherence && a.adherence.length ? a.adherence[a.adherence.length - 1] : null;
     return hero + '<div class="card cp-card-pad cp-act-card"><div class="cp-act-head"><b>Aktivitas</b><span class="li-sub">12 minggu</span></div>' + heatHtml(a.levels) +
@@ -15679,6 +15705,17 @@
     if (act && row.clientWidth) row.scrollLeft = Math.max(0, act.offsetLeft - row.offsetLeft - (row.clientWidth - act.offsetWidth) / 2);
   }
   window.ukurPick = function (k) { ukur.key = ukurDef(k)[0]; ukurRender(); };
+  /** Tombol ? + teks penjelasan yang tersembunyi sampai diketuk. id unik per layar. */
+  function tipBtn(id, label) {
+    return '<button type="button" class="help-btn" aria-expanded="false" aria-controls="' + id + '" aria-label="Penjelasan ' + h(label) + '" onclick="window.tipToggle(this)">' + icon('circle-help') + '</button>';
+  }
+  function tipText(id, html) { return '<p class="tip-text" id="' + id + '" hidden>' + html + '</p>'; }
+  window.tipToggle = function (b) {
+    const t = $(b.getAttribute('aria-controls'));
+    if (!t) return;
+    t.hidden = !t.hidden;
+    b.setAttribute('aria-expanded', String(!t.hidden));
+  };
   /** Buka panduan untuk satu ukuran. Lembar yang sedang terbuka (catat / assessment) kembali saat panduan ditutup. */
   window.ukurOpen = function (key) {
     const layer = $('sheet-layer');
@@ -16214,7 +16251,7 @@
     }
     const st = fl.stats;
     return '<div class="cfm" role="img" aria-label="Kalender makan 31 hari">' + ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(d => '<span class="cfm-h">' + d + '</span>').join('') + cells + '</div>' +
-      '<p class="hint">Hitam = sesuai target ±10 %, garis = tercatat, merah = jauh di atas target.</p>' +
+      '<div class="lbl-help"><span class="label">Arti warna</span>' + tipBtn('cf-tip', 'warna kalender') + '</div>' + tipText('cf-tip', 'Hitam = sesuai target ±10 %, garis = tercatat, merah = jauh di atas target.') +
       (st.minggu.length ? '<div class="kv">' + st.minggu.map(w => '<div><p class="k">Minggu ' + h(pgLabel(w.minggu)) + '</p><p class="v num">' + h(nutNum(w.kal)) + ' kkal · P ' + w.p + ' g</p><p class="li-sub">' + w.hari + ' hari</p></div>').join('') + '</div>' : '') +
       (st.top.length ? '<p class="li-sub"><b>Paling sering:</b> ' + st.top.map(x => h(x.nama) + ' (' + x.kali + '×)').join(', ') + '</p>' : '');
   }
@@ -17890,7 +17927,9 @@
       '<input type="file" id="po-file" accept="image/*" class="sr-only" onchange="window.posterFile(this)" aria-label="Pilih gambar">';
   }
   const optP = (grp, val, label, cur) => '<button type="button" class="po-opt' + (String(cur) === String(val) ? ' active' : '') + '" role="radio" aria-checked="' + (String(cur) === String(val)) + '" onclick="window.posterSet(\'' + grp + '\',\'' + h(String(val)) + '\')">' + label + '</button>';
-  const rowP = (label, inner) => '<div class="po-row"><span class="sh-lbl">' + label + '</span><div class="po-opts" role="radiogroup" aria-label="' + h(label) + '">' + inner + '</div></div>';
+  // Label dengan penjelasan di balik tombol ?
+  const lblP = (label, id, tip) => '<div class="po-lh"><p class="sh-lbl">' + label + '</p>' + tipBtn('po-tip-' + id, label) + '</div>' + tipText('po-tip-' + id, tip);
+  const rowP = (label, inner, id, tip) => '<div class="po-row">' + (tip ? lblP(label, id, tip) : '<span class="sh-lbl">' + label + '</span>') + '<div class="po-opts" role="radiogroup" aria-label="' + h(label) + '">' + inner + '</div></div>';
   const btnP = (onclick, ic, label) => '<button type="button" class="po-opt" onclick="' + onclick + '">' + icon(ic) + '<span>' + label + '</span></button>';
   const togP = (label, on, grp, val) => '<label class="row-between sh-toggle"><span>' + h(label) + '</span><span class="toggle"><input type="checkbox"' + (on ? ' checked' : '') + ' onchange="window.posterSet(\'' + grp + '\',\'' + (val || '') + '\',this.checked)" aria-label="' + h(label) + '"><span></span></span></label>';
   const noteP = t => '<p class="sh-note">' + t + '</p>';
@@ -17911,14 +17950,14 @@
           const past = d < today() || d > lastDay(), on = po.dates.indexOf(d) !== -1, full = !past && po.day[d] && !po.day[d].times.length;
           cells += '<button type="button" class="po-day' + (on ? ' active' : '') + (full ? ' full' : '') + '" aria-pressed="' + on + '" aria-label="' + h(dLong(d) + (full ? ', penuh' : '')) + '" onclick="window.posterSet(\'day\',\'' + d + '\')"' + (past ? ' disabled' : '') + '>' + Number(d.slice(8)) + '</button>';
         }
-        out += '<div class="po-cal">' + cells + '</div>' + noteP('Pilih sampai 3 tanggal. Tanggal tercoret sudah penuh.');
+        out += '<div class="po-cal">' + cells + '</div>';
       }
     }
     const rows = slotRows(true);
     if (!rows) return out + noteP('Memuat jam kosong…');
     const off = key => !!po.hide[key];
     const hideB = (key, label, cls) => '<button type="button" class="' + cls + (off(key) ? ' off' : '') + '" aria-pressed="' + !off(key) + '" onclick="window.posterSet(\'hide\',\'' + h(key) + '\')">' + h(label) + '</button>';
-    out += rows.length ? '<p class="sh-lbl">Ketuk untuk menyembunyikan</p>' + rows.map(r => '<div class="po-hide">' + hideB(r.key, r.name, 'po-hday') +
+    out += rows.length ? lblP('Jam di poster', 'jam', 'Ketuk hari atau jam untuk menyembunyikannya.' + (po.mode === 'hari' ? ' Pilih sampai 3 tanggal. Tanggal tercoret sudah penuh.' : '')) + rows.map(r => '<div class="po-hide">' + hideB(r.key, r.name, 'po-hday') +
       (r.items.length ? '<div class="po-hours">' + r.items.map(it => hideB(r.key + ' ' + it.t, it.t.replace(':', '.') + (it.some ? '*' : ''), 'po-hour')).join('') + '</div>' : '<p class="sh-note">' + (r.closed ? 'Libur' : 'Penuh') + '</p>') + '</div>').join('') : '';
     return out;
   }
@@ -17941,37 +17980,35 @@
     if (t === 'promo') {
       const all = d.packages || [], cur = pickedPkgs().map(p => String(p.id));
       if (!all.length) return noteP('Belum ada paket aktif. Tambahkan di Pengaturan → Paket &amp; Harga.');
-      return '<div class="sh-toggles">' + all.map(p => togP(p.nama + ' · ' + rpShort(p.harga), cur.indexOf(String(p.id)) !== -1, 'pkg', p.id)).join('') + '</div>' + noteP('Maksimal 3 paket. Paket pertama diberi warna.');
+      return lblP('Paket', 'paket', 'Maksimal 3 paket. Paket pertama diberi warna.') + '<div class="sh-toggles">' + all.map(p => togP(p.nama + ' · ' + rpShort(p.harga), cur.indexOf(String(p.id)) !== -1, 'pkg', p.id)).join('') + '</div>';
     }
     if (t === 'slot') return paneSlot();
-    if (t === 'profil') return '<div class="sh-toggles">' + PO_FACTS.map(f => togP(f[1], factsOn().indexOf(f[0]) !== -1, 'fact', f[0])).join('') + '</div>' + noteP('Isi profil diubah di Coach → Profil. Foto dari profil coach.');
+    if (t === 'profil') return lblP('Isi profil', 'profil', 'Diubah di Coach → Profil. Foto dari profil coach.') + '<div class="sh-toggles">' + PO_FACTS.map(f => togP(f[1], factsOn().indexOf(f[0]) !== -1, 'fact', f[0])).join('') + '</div>';
     if (t === 'testi') {
       const list = d.testimonials || [];
-      if (!list.length) return noteP('Belum ada testimoni. Testimoni muncul di sini bila klien memberi izin saat menilai sesi atau mengisi evaluasi paket.');
+      if (!list.length) return lblP('Belum ada testimoni', 'testi', 'Testimoni muncul di sini bila klien memberi izin saat menilai sesi atau mengisi evaluasi paket.');
       return '<div class="po-list" role="radiogroup" aria-label="Pilih testimoni">' + list.map((x, i) => '<button type="button" class="po-li' + (i === (k.testi || 0) ? ' active' : '') + '" role="radio" aria-checked="' + (i === (k.testi || 0)) + '" onclick="window.posterSet(\'testi\',\'' + i + '\')"><b>' + h(x.name) + ' · ' + '★'.repeat(Math.max(1, Math.min(5, x.stars || 5))) + '</b><span>' + h(x.text.slice(0, 90)) + (x.text.length > 90 ? '…' : '') + '</span></button>').join('') + '</div>';
     }
     if (t === 'hasil') {
       const r = curResults();
       return rowP('Periode', PO_PERIODS.map(p => optP('period', p[0], p[1], PP.period)).join('')) +
-        (r ? '<div class="sh-toggles">' + PO_STATS.filter(s2 => hasStats(r, s2[0])).map(s2 => togP(s2[1] + ' · ' + statVal(r, s2[0])[0], pickedStats().indexOf(s2[0]) !== -1, 'stat', s2[0])).join('') + '</div>' : noteP('Memuat angka…')) +
-        noteP('Jumlah saja, tanpa nama klien. Maksimal 6 angka.');
+        lblP('Angka', 'angka', 'Jumlah saja, tanpa nama klien. Maksimal 6 angka.') + (r ? '<div class="sh-toggles">' + PO_STATS.filter(s2 => hasStats(r, s2[0])).map(s2 => togP(s2[1] + ' · ' + statVal(r, s2[0])[0], pickedStats().indexOf(s2[0]) !== -1, 'stat', s2[0])).join('') + '</div>' : noteP('Memuat angka…'));
     }
     if (t === 'kisah') {
       const list = d.stories || [];
-      let out = list.length ? rowP('Klien', list.map(x => optP('story', x.id, h(x.first), po.storyId)).join('')) : noteP('Belum ada klien yang memberi izin. Klien menyalakan <b>Hasil saya untuk poster coach</b> di portal → Saya.');
+      let out = list.length ? rowP('Klien', list.map(x => optP('story', x.id, h(x.first), po.storyId)).join(''), 'kisah', 'Hanya nama depan dan angka. Foto klien dipilih di Gaya, hanya bila klien setuju.') : lblP('Belum ada klien yang memberi izin', 'kisah', 'Klien menyalakan <b>Hasil saya untuk poster coach</b> di portal → Saya.');
       if (po.story) out += '<div class="sh-toggles">' + PO_STORY.map(f => togP(f[1], storyOn().indexOf(f[0]) !== -1, 'storyf', f[0])).join('') + '</div>';
-      return out + noteP('Hanya nama depan dan angka. Foto klien dipilih di Gaya, hanya bila klien setuju.');
+      return out;
     }
-    if (t === 'xnk') return noteP('Harga dari daftar paket resmi. QR menuju halaman daftar.');
-    if (t === 'rating') return noteP(d.rating && d.rating.avg != null ? 'Rata-rata ' + h(pnum(d.rating.avg)) + ' dari ' + d.rating.count + ' ulasan. Komentar hanya yang diizinkan klien, nama disamarkan.' : 'Rating tampil sesudah minimal ' + ((d.rating && d.rating.min) || 3) + ' ulasan dari klien.');
+    if (t === 'rating') return d.rating && d.rating.avg != null ? lblP('Rata-rata ' + h(pnum(d.rating.avg)) + ' dari ' + d.rating.count + ' ulasan', 'rating', 'Komentar hanya yang diizinkan klien, nama disamarkan.') : noteP('Rating tampil sesudah minimal ' + ((d.rating && d.rating.min) || 3) + ' ulasan dari klien.');
     return '';
   }
   function paneTeks() {
     const t = po.type, k = pk(t), dd = defaults(t);
     const inp = (key, label, max) => '<div class="field"><label class="label" for="po-' + key + '">' + label + '</label><input class="input" id="po-' + key + '" maxlength="' + max + '" value="' + h(k[key] || '') + '" placeholder="' + h(dd[key] || '') + '" oninput="window.posterText(\'' + key + '\', this.value)"></div>';
-    let out = inp('head', 'Judul', 80) + inp('sub', t === 'testi' ? 'Baris di bawah nama' : 'Teks kecil', 120) + inp('cta', 'Ajakan', 60);
+    let out = lblP('Teks poster', 'teks', 'Kosong = teks bawaan (abu-abu). Tersimpan di perangkat ini.') + inp('head', 'Judul', 80) + inp('sub', t === 'testi' ? 'Baris di bawah nama' : 'Teks kecil', 120) + inp('cta', 'Ajakan', 60);
     out += rowP('Ukuran teks', optP('big', '0', 'Normal', k.big ? '1' : '0') + optP('big', '1', 'Besar', k.big ? '1' : '0'));
-    return out + noteP('Kosong = teks bawaan (abu-abu). Tersimpan di perangkat ini.');
+    return out;
   }
   function paneGaya() {
     const t = po.type, k = pk(t), design = designOf(t);
@@ -17985,7 +18022,7 @@
     const range = (key, label, min, max, step) => '<label class="po-range"><span>' + label + '</span><input type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + k[key] + '" oninput="window.posterSlide(\'' + key + '\', this.value)"></label>';
     if (t !== 'testi') {
       const kisah = t === 'kisah', has = ready(poImage(t));
-      out += '<p class="sh-lbl">Foto</p>' + (photoOn(t) ? '' : noteP('Foto disembunyikan. Nyalakan di Isi → Tampilkan.'));
+      out += lblP('Foto', 'foto', 'Foto dan logo dari HP tetap di perangkat ini dan tidak diunggah.') + (photoOn(t) ? '' : noteP('Foto disembunyikan. Nyalakan di Isi → Tampilkan.'));
       out += '<div class="po-opts">' + (kisah ? '' : optP('src', 'profil', 'Foto profil', k.src === 'hp' && po.photo ? 'hp' : 'profil')) +
         btnP('window.posterPick(\'photo\')', 'image', (kisah ? po.storyPhoto : po.photo) ? 'Ganti dari HP' : 'Pilih dari HP') +
         ((kisah ? po.storyPhoto : po.photo) ? btnP('window.posterSet(\'nophoto\',\'\')', 'x', 'Hapus') : '') + '</div>';
@@ -17994,9 +18031,9 @@
     }
     out += '<p class="sh-lbl">Logo</p><div class="po-opts">' + optP('logoSrc', 'bawaan', 'Bawaan', !k.logo ? 'none' : k.logoSrc === 'hp' && po.logoImg ? 'hp' : 'bawaan') +
       btnP('window.posterPick(\'logo\')', 'image', po.logoImg ? (k.logoSrc === 'hp' ? 'Ganti logo saya' : 'Logo saya') : 'Logo saya') + optP('logoSrc', 'none', 'Tanpa', !k.logo ? 'none' : '') + '</div>';
-    return out + noteP('Foto dan logo dari HP tetap di perangkat ini dan tidak diunggah.');
+    return out;
   }
-  function paneUkuran() { return rowP('Ukuran', optP('size', 'story', 'Story 9:16', PP.size) + optP('size', 'portrait', 'Feed 4:5', PP.size)) + noteP('9:16 untuk Story, Reels, dan Status WhatsApp. 4:5 untuk feed Instagram.'); }
+  function paneUkuran() { return rowP('Ukuran', optP('size', 'story', 'Story 9:16', PP.size) + optP('size', 'portrait', 'Feed 4:5', PP.size), 'ukuran', '9:16 untuk Story, Reels, dan Status WhatsApp. 4:5 untuk feed Instagram.'); }
   const PO_PANES = { jenis: paneJenis, isi: paneIsi, teks: paneTeks, gaya: paneGaya, ukuran: paneUkuran };
 
   function poControls() {
@@ -18372,15 +18409,14 @@
     return '<div class="kv"><div><p class="k">Paket</p><p class="v">' + h(m.packageName || '-') + '</p></div><div><p class="k">Kunci bawaan paket</p><p class="v">' + h(preset) + '</p></div></div>' +
       '<div class="list" id="profile-lock-list">' + LK_KEYS.map(function (k) {
         const open = st.indexOf(k) === -1;
-        return '<div class="list-item" style="min-height:60px"><div class="grow" style="min-width:0"><p class="li-title">' + h(LK[k].name) + '</p><p class="li-sub">' + h(open ? LK[k].sub : 'Terkunci · ' + LK[k].sub) + '</p></div>' +
+        return '<div class="list-item" style="min-height:60px"><div class="grow" style="min-width:0"><p class="li-title">' + h(LK[k].name) + '</p>' + (open ? '' : '<p class="li-sub">Terkunci</p>') + '</div>' +
           '<label class="toggle"><input type="checkbox" data-lock="' + k + '" aria-label="' + h(LK[k].name + ' terbuka') + '"' + (open ? ' checked' : '') + ' onchange="window.lockToggle(\'' + h(m.id) + '\', this)"><span></span></label></div>';
-      }).join('') + '</div>' +
-      '<p class="hint">Hidup = klien memakai fitur itu.</p>';
+      }).join('') + '</div>';
   }
   window.lockCardHtml = function (m) {
     if (window.lockOn !== true || !m || !Array.isArray(m.locks)) return '';
     const n = m.locks.length;
-    return '<div class="px-sec cp-sec" id="profile-lock-sec"><h3>Fitur klien</h3><span id="profile-lock-n">' + (n ? n + ' terkunci' : 'Semua terbuka') + '</span></div><div class="card cp-card-pad stack" id="profile-lock-wrap" style="gap:12px">' + lkRowsHtml(m) + '</div>';
+    return '<div class="px-sec cp-sec" id="profile-lock-sec"><h3>Fitur klien</h3><span id="profile-lock-n">' + (n ? n + ' terkunci' : 'Semua terbuka') + '</span>' + tipBtn('lk-tip', 'fitur klien') + '</div>' + tipText('lk-tip', 'Hidup = klien memakai fitur itu.<br>' + LK_KEYS.map(k => h(LK[k].name + ': ' + LK[k].sub.charAt(0).toLowerCase() + LK[k].sub.slice(1))).join('<br>')) + '<div class="card cp-card-pad stack" id="profile-lock-wrap" style="gap:12px">' + lkRowsHtml(m) + '</div>';
   };
   window.lockToggle = function (memberId, input) {
     const m = window.members.find(x => String(x.id) === String(memberId)); if (!m) return;
@@ -21966,7 +22002,7 @@ window.trDeep = function trDeep(v) {
     pfSync();
     const it = i === undefined ? null : pf.days[d].items[i], v = k => (it ? it[k] : ''), rep = !it || pfHasRep(it);
     const f = (id, lbl, val) => '<label class="pf-num"><span>' + lbl + '</span><input class="input num" id="' + id + '" inputmode="numeric" autocomplete="off" value="' + h(val == null ? '' : val) + '"></label>';
-    pbSheet('Samakan ' + (pf.mode === 'own' ? 'semua gerakan' : pbName(pf.days[d])), '<form onsubmit="event.preventDefault();window.pbSameGo(' + d + ')"><p class="pb-hint">Kolom kosong tidak diubah.</p><div class="pb-same">' +
+    pbSheet('Samakan ' + (pf.mode === 'own' ? 'semua gerakan' : pbName(pf.days[d])), '<form onsubmit="event.preventDefault();window.pbSameGo(' + d + ')"><div class="pb-same">' +
       f('pbs-set', 'Set', it && !it.skemaOn ? v('set') : '') + f('pbs-min', 'Rep min', rep && it && !it.skemaOn ? v('repMin') : '') + f('pbs-max', 'Rep maks', rep && it && !it.skemaOn ? v('repMax') : '') + f('pbs-rest', 'Istirahat', v('rest')) +
       '</div><p class="pb-err" id="pbs-err" role="alert"></p><button type="submit" class="btn btn-primary btn-lg btn-block">Terapkan ke ' + pf.days[d].items.length + ' gerakan</button></form>');
   };
@@ -22082,7 +22118,7 @@ window.trDeep = function trDeep(v) {
   };
   window.pbTplForm = function () {
     pbSheet('Simpan sebagai template', '<form class="stack" onsubmit="event.preventDefault();window.programSaveTemplate()"><label><span class="label">Nama template</span><input class="input" id="prg-tpl-name" maxlength="60" placeholder="mis. Pemula 3 hari" value="' + h(pf.tplName) + '"></label>' +
-      '<label class="row pf-check"><input type="checkbox" id="prg-tpl-pub"' + (pf.tplPub ? ' checked' : '') + '><span>Tampilkan di Jelajahi klien (klien bisa menyalinnya jadi rutinitas sendiri)</span></label><p class="pb-hint">Nama yang sama menimpa template lama.</p>' +
+      '<label class="row pf-check"><input type="checkbox" id="prg-tpl-pub"' + (pf.tplPub ? ' checked' : '') + '><span>Tampilkan di Jelajahi klien</span></label><div class="lbl-help"><span class="label">Nama yang sama menimpa template lama</span>' + tipBtn('pb-tip-tpl', 'template') + '</div>' + tipText('pb-tip-tpl', 'Template di Jelajahi bisa disalin klien jadi rutinitas sendiri.') +
       '<p class="pb-err" id="pbs-err" role="alert"></p><button type="submit" class="btn btn-primary btn-lg btn-block" id="prg-tpl-save">Simpan template</button></form>');
   };
   window.programSaveTemplate = function () {
@@ -22107,15 +22143,15 @@ window.trDeep = function trDeep(v) {
   const BARU = {
     v: 20261223,
     items: [
-      { ic: 'users', t: 'Klien jadi satu daftar', s: 'Yang sudah selesai ada di bawah.',
+      { ic: 'users', t: 'Klien jadi satu daftar',
         go: function () { window.navigate('clients'); } },
-      { ic: 'dumbbell', t: 'Susun program lebih cepat', s: 'Pilih banyak gerakan sekaligus, salin hari atau klien lain.',
+      { ic: 'dumbbell', t: 'Susun program lebih cepat',
         when: function () { return !!baruClient(); },
         go: function () { window.navigate('clients'); window.openProfile(baruClient()); window.cpTab('latihan'); } },
-      { ic: 'timer', t: 'Lama sesi sendiri', s: 'Misalnya 45 menit, dengan jeda.',
+      { ic: 'timer', t: 'Sesi 45 menit dan jeda',
         when: function () { return window.coaches.length > 0; },
         go: function () { window.navigate('coaches'); window.openHoursPage(); } },
-      { ic: 'image', t: 'Poster slot kosong', s: 'Pilih hari, minggu, atau bulan depan.',
+      { ic: 'image', t: 'Poster slot per hari, minggu, bulan',
         when: function () { return window.posterOn !== false; },
         go: function () { window.navigate('coaches'); window.posterOpen('slot'); } }
     ]
@@ -22140,7 +22176,7 @@ window.trDeep = function trDeep(v) {
     _lsSet('xnk_baru', String(BARU.v));
     setHTML('baru-body', '<div class="nb-group">' + BARU.items.map(function (x, i) {
       if (x.when && !x.when()) return '';
-      return '<div class="nb-row"><span class="nb-ic" aria-hidden="true">' + icon(x.ic) + '</span><span class="nb-txt grow"><span class="li-title">' + h(x.t) + '</span><span class="li-sub">' + h(x.s) + '</span></span>' +
+      return '<div class="nb-row"><span class="nb-ic" aria-hidden="true">' + icon(x.ic) + '</span><span class="nb-txt grow"><span class="li-title">' + h(x.t) + '</span></span>' +
         '<button type="button" class="btn btn-outline btn-sm" style="flex-shrink:0;min-height:44px" onclick="window.baruGo(' + i + ')" aria-label="Lihat: ' + h(x.t) + '">Lihat</button></div>';
     }).join('') + '</div>');
     openSheet('sheet-baru');

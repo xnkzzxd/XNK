@@ -6,6 +6,14 @@
 .help-btn svg { width: 18px; height: 18px; }
 @media (hover: hover) { .help-btn:hover { color: var(--fg); } }
 .help-btn:focus-visible { outline: 2px solid var(--fg); outline-offset: -8px; }
+.help-btn[aria-expanded="true"] { color: var(--fg); }
+.tip-text { margin: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--fg-muted); }
+.px-sec > .help-btn:last-child { margin-left: auto; }
+.px-sec > span:has(+ .help-btn) { margin-left: auto; }
+.px-sec > span + .help-btn:last-child { margin-left: 0; }
+.ih-head .help-btn { margin-right: auto; }
+.insight-hero > .tip-text { margin-top: 10px; }
+.tip-text[hidden] { display: none; }
 .uk-chips { margin: 0 0 14px; }
 .uk-wrap { display: grid; gap: 16px; }
 .uk-fig { display: flex; justify-content: center; }

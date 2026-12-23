@@ -646,6 +646,7 @@
     nut[memberId] = d;
     if (d && !d.error) { const x = Object.assign({}, d); delete x.foodLog; window.ccPatch(memberId, { nutrition: x, foodLog: d.foodLog || null }); }
     const w = $('profile-nut-wrap'); if (w && w.getAttribute('data-member') === String(memberId)) w.innerHTML = nutInner(memberId);
+    const rd = $('cp-radar'); if (rd && rd.getAttribute('data-member') === String(memberId)) setHTML(rd, cpRadarHtml(memberId));   // acuan memakai tinggi dan jenis kelamin
     paintIcons();
   };
   window.loadClientNutrition = function (memberId) {

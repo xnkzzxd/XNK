@@ -768,9 +768,9 @@
 
     <div class="sheet hide" id="modal-coach-hours" role="dialog" aria-modal="true" aria-labelledby="coach-hours-title">
       <div class="sheet-handle"></div>
-      <div class="sheet-head"><h2 class="sheet-title" id="coach-hours-title">Jam kerja</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="coach-hours-title">Jam kerja</h2><button type="button" class="help-btn" style="margin:0 auto 0 0" aria-expanded="false" aria-controls="coach-hours-tip" aria-label="Penjelasan jam kerja" onclick="window.tipToggle(this)"><i data-lucide="circle-help"></i></button><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
       <div class="sheet-body stack" style="gap:12px">
-        <p class="hint">Hari tanpa jam dianggap libur. Kosongkan semua hari untuk mengikuti jam operasional studio.</p>
+        <p class="tip-text" id="coach-hours-tip" hidden>Hari tanpa jam dianggap libur. Kosongkan semua hari untuk mengikuti jam operasional studio.</p>
         <div id="coach-sesi" class="stack" style="gap:8px">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end">
             <div class="field"><label class="label" for="coach-sesi-dur">Lama sesi</label><select class="select" id="coach-sesi-dur" onchange="window.hoursSesiEdit()"><option value="30">30 menit</option><option value="45">45 menit</option><option value="60">60 menit</option><option value="75">75 menit</option><option value="90">90 menit</option><option value="120">120 menit</option></select></div>

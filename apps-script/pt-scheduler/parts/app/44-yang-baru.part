@@ -3,15 +3,15 @@
   const BARU = {
     v: 20261223,
     items: [
-      { ic: 'users', t: 'Klien jadi satu daftar', s: 'Yang sudah selesai ada di bawah.',
+      { ic: 'users', t: 'Klien jadi satu daftar',
         go: function () { window.navigate('clients'); } },
-      { ic: 'dumbbell', t: 'Susun program lebih cepat', s: 'Pilih banyak gerakan sekaligus, salin hari atau klien lain.',
+      { ic: 'dumbbell', t: 'Susun program lebih cepat',
         when: function () { return !!baruClient(); },
         go: function () { window.navigate('clients'); window.openProfile(baruClient()); window.cpTab('latihan'); } },
-      { ic: 'timer', t: 'Lama sesi sendiri', s: 'Misalnya 45 menit, dengan jeda.',
+      { ic: 'timer', t: 'Sesi 45 menit dan jeda',
         when: function () { return window.coaches.length > 0; },
         go: function () { window.navigate('coaches'); window.openHoursPage(); } },
-      { ic: 'image', t: 'Poster slot kosong', s: 'Pilih hari, minggu, atau bulan depan.',
+      { ic: 'image', t: 'Poster slot per hari, minggu, bulan',
         when: function () { return window.posterOn !== false; },
         go: function () { window.navigate('coaches'); window.posterOpen('slot'); } }
     ]
@@ -36,7 +36,7 @@
     _lsSet('xnk_baru', String(BARU.v));
     setHTML('baru-body', '<div class="nb-group">' + BARU.items.map(function (x, i) {
       if (x.when && !x.when()) return '';
-      return '<div class="nb-row"><span class="nb-ic" aria-hidden="true">' + icon(x.ic) + '</span><span class="nb-txt grow"><span class="li-title">' + h(x.t) + '</span><span class="li-sub">' + h(x.s) + '</span></span>' +
+      return '<div class="nb-row"><span class="nb-ic" aria-hidden="true">' + icon(x.ic) + '</span><span class="nb-txt grow"><span class="li-title">' + h(x.t) + '</span></span>' +
         '<button type="button" class="btn btn-outline btn-sm" style="flex-shrink:0;min-height:44px" onclick="window.baruGo(' + i + ')" aria-label="Lihat: ' + h(x.t) + '">Lihat</button></div>';
     }).join('') + '</div>');
     openSheet('sheet-baru');

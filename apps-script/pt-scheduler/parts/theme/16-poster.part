@@ -16,6 +16,8 @@
 .poster-sheet .sh-kind { min-height: 44px; }
 .po-row .po-opt { border-radius: 999px; }
 .po-row { display: flex; flex-direction: column; gap: 6px; }
+.po-lh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.po-lh + .tip-text { margin: 0 0 4px; }
 .poster-sheet .sh-pane .sh-lbl { flex: none; margin: 0; }
 .po-opts, .po-seg { display: flex; flex-wrap: wrap; gap: 6px; }
 .po-seg > .po-opt { flex: 1; }

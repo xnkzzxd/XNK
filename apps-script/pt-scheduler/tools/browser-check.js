@@ -3349,14 +3349,15 @@ async function contrastReport(page) {
         const g = await page.evaluate(async () => {
           const see = s => { const e = document.querySelector('#detail-body ' + s); return !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().height > 8; }, out = {}, pts = s => (document.querySelector(s).getAttribute('points') || '').split(' ').length;
           window.cpTab('progres'); await new Promise(r => setTimeout(r, 200));
-          Object.assign(out, { radar: see('.cp-rd'), tiles: see('.mtile'), axes: pts('.cp-rd .rd-b') === 9 && pts('.cp-rd .rd-a') === 9 });
+          Object.assign(out, { radar: see('.cp-rd'), tiles: see('.mtile'), axes: pts('.cp-rd .rd-b') === 8 && pts('.cp-rd .rd-r') === 8 });
           const sv = document.querySelector('.cp-rd').getBoundingClientRect(); out.labels = Array.from(document.querySelectorAll('.cp-rd text')).every(x => { const r = x.getBoundingClientRect(); return r.left >= sv.left - 1 && r.right <= sv.right + 1 && r.top >= sv.top - 1 && r.bottom <= sv.bottom + 1; });
+          const tip = document.querySelector('#cp-radar .help-btn'), tr = tip.getBoundingClientRect(), txt = document.getElementById('cp-rd-tip'); out.help = tr.width >= 44 && tr.height >= 44 && txt.hidden; tip.click(); out.helpOpen = !txt.hidden && /ANSUR II/.test(txt.textContent); tip.click();
           window.cpPgSeg('ukuran'); await new Promise(r => setTimeout(r, 200)); out.chart = see('.pg-chart'); window.cpPgSeg('ringkasan');
           window.cpTab('latihan'); await new Promise(r => setTimeout(r, 200));
           out.latihan = see('[data-cppane="latihan"] .cp-day');
           return out;
         });
-        check(Object.values(g).every(Boolean), w + ' px ' + scheme + ': the graphics of the original page are there, nine-axis body radar with its labels inside ' + JSON.stringify(g));
+        check(Object.values(g).every(Boolean), w + ' px ' + scheme + ': the graphics of the original page are there, eight-axis body radar with its labels inside ' + JSON.stringify(g));
         const bad = [];
         for (const tab of ['ringkasan', 'progres', 'latihan', 'gizi', 'data']) {
           await page.evaluate(t => { window.cpTab(t); document.querySelectorAll('#detail-body details').forEach(d => { d.open = true; }); }, tab);
