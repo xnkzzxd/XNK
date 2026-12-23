@@ -66,7 +66,8 @@ function cdp(wsUrl) {
           if (m.error || m.result.exceptionDetails) return no(new Error(JSON.stringify(m.error || m.result.exceptionDetails).slice(0, 300)));
           ok(m.result.result.value);
         });
-        ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
+        // userGesture: counts as a tap. Without one the WebView marks the page as skippable and back closes the app.
+        ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true, userGesture: true } }));
       }),
     });
   });
