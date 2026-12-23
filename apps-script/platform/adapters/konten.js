@@ -442,16 +442,17 @@ function createKonten(o) {
     kontenAiModel: thenInfo((id, m) => engine().setModel(keyId(id), String(m || ''))), kontenAiStep: thenInfo(aiStep), kontenAiAuto: thenInfo(aiAuto), kontenStyleSave: styleSave,
     kontenPushSave: pushSave, kontenPushRemove: pushRemove, kontenPushTest: pushTest,
   };
+  if (o.app) Object.assign(API, o.app.API);   // tab Aplikasi (T-3554, konten-app.js): same login and role check
   async function handle(body) {
     try {
       const raw = String(body || '');
       if (!raw || raw.length > MAX_BODY) throw new Error(raw ? 'Gambar terlalu besar.' : 'Permintaan tidak valid.');
       const q = JSON.parse(raw), args = Array.isArray(q.args) ? q.args : [];
-      if (BIG.indexOf(q.fn) === -1 && raw.length > MAX_TEXT) throw new Error('Teksnya terlalu panjang.');
+      if (BIG.concat(o.app ? o.app.big : []).indexOf(q.fn) === -1 && raw.length > MAX_TEXT) throw new Error('Teksnya terlalu panjang.');
       if (q.fn === 'kontenLogin') return { ok: true, data: await login(args[0]) };
       if (typeof q.fn !== 'string' || !Object.prototype.hasOwnProperty.call(API, q.fn)) throw new Error('Permintaan tidak valid.');
       const role = await roleOf(args[0]);
-      if (role !== 'owner' && OWNER_ONLY.indexOf(q.fn) !== -1) throw new Error('Hanya pemilik yang bisa melakukan ini.');
+      if (role !== 'owner' && OWNER_ONLY.concat(o.app ? o.app.owner : []).indexOf(q.fn) !== -1) throw new Error('Hanya pemilik yang bisa melakukan ini.');
       return { ok: true, data: await API[q.fn](role, ...args.slice(1)) };
     } catch (e) {
       let msg = String(e && e.message ? e.message : e);

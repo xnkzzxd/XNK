@@ -34,6 +34,9 @@
     send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z', copy: 'M9 9h12v12H9zM5 15H3V3h12v2', down: 'M12 3v12M7 10l5 5 5-5M4 21h16', trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14', check: 'M5 12.5l4.5 4.5L19 7',
     bell: 'M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0', logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9', bulb: 'M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-.7.6-1 1.2-1 2H9c0-.8-.3-1.4-1-2',
     spark: 'M11 3l1.9 5.6L18.5 10.5l-5.6 1.9L11 18l-1.9-5.6L3.5 10.5l5.6-1.9zM19 15.5v5M16.5 18h5', key: 'M15.5 3.5a5 5 0 1 1-4 8L4 19v2h4v-3h2.5l2-2.5M16 8h.01', phone: 'M7 2.5h10v19H7zM11 18.5h2',
+    up: 'M12 19V5M6 11l6-6 6 6',
+    dn: 'M12 5v14M6 13l6 6 6-6',
+    dumb: 'M6.5 6v12M3.5 9v6M17.5 6v12M20.5 9v6M6.5 12h11',
     edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z', cloud: 'M17.5 19H7a5 5 0 1 1 1.2-9.8A6 6 0 0 1 20 11a4 4 0 0 1-2.5 8M12 11v4M12 17.5h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', upload: 'M12 15V3M7 8l5-5 5 5M4 21h16',
   };
   function icon(n, size, sw) { return '<svg width="' + (size || 18) + '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + IC[n] + '"/></svg>'; }
@@ -158,17 +161,18 @@
   }
 
   // ── Frame ──────────────────────────────────────────────────────────────────────────────────────────────────────
-  var TABS = [['home', 'Beranda', 'home'], ['cal', 'Kalender', 'cal'], ['poster', 'Poster', 'brush'], ['set', 'Setelan', 'gear']];
+  var TABS = [['home', 'Beranda', 'home'], ['cal', 'Kalender', 'cal'], ['poster', 'Poster', 'brush'], ['app', 'Aplikasi', 'phone'], ['set', 'Setelan', 'gear']];
   function frame() {
     var b = function (t) { return '<button type="button" data-act="tab" data-tab="' + t[0] + '"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '>'; };
     var pt = function (t) { return b(t) + icon(t[2], 22) + '<span>' + t[1] + '</span></button>'; };
-    $('tabbar').innerHTML = pt(TABS[0]) + pt(TABS[1]) + '<button type="button" class="fab" data-act="new" aria-label="Post baru">' + icon('plus', 24, 2.4) + '</button>' + pt(TABS[2]) + pt(TABS[3]);
+    $('tabbar').innerHTML = pt(TABS[0]) + pt(TABS[1]) + '<button type="button" class="fab" data-act="new" aria-label="' + (S.tab === 'app' ? KIND[AP.kind][1] : 'Post baru') + '">' + icon('plus', 24, 2.4) + '</button>' + pt(TABS[2]) + pt(TABS[3]);
     $('side-nav').innerHTML = TABS.map(function (t) { return b(t) + icon(t[2], 20) + t[1] + '</button>'; }).join('');
     var t = today(), name = TABS.filter(function (x) { return x[0] === S.tab; })[0][1];
     $('kicker').textContent = S.tab === 'home' ? dFull(t) : 'XNK Konten';
     $('title').textContent = S.tab === 'home' ? 'XNK Konten' : name;
     document.title = (S.tab === 'home' ? '' : name + ' · ') + 'XNK Konten';
-    $('plus-pc').innerHTML = icon('plus', 18, 2.4) + 'Post baru';
+    $('plus-pc').innerHTML = icon('plus', 18, 2.4) + (S.tab === 'app' ? KIND[AP.kind][1] : 'Post baru');
+    $('gear').innerHTML = icon('gear', 20); $('gear').hidden = S.tab === 'set';   // phone: Setelan sits in the header, the bar keeps five places
     syncBtn();
   }
   function show() { var on = !!tok(); $('login').classList.toggle('hide', on); $('app').classList.toggle('hide', !on); if (!on) { dropLayers(); setTimeout(function () { $('pin').focus(); }, 0); } }
@@ -300,6 +304,7 @@
     var v = $('view');
     if (S.tab === 'poster') { v.innerHTML = viewPoster(); drawTpls(v); return; }
     if (S.tab === 'set') { v.innerHTML = viewSet(); return; }
+    if (S.tab === 'app') { v.innerHTML = viewApp(); appLoad(); return; }
     v.innerHTML = !S.posts ? (S.err ? errBox() : skel(3)) : S.tab === 'cal' ? viewCal() : viewHome();
     if (S.tab === 'cal') wantMonth();
   }
@@ -744,9 +749,9 @@
     return navigator.serviceWorker.getRegistration().then(function (r) { return r ? r.pushManager.getSubscription() : null; }).then(function (s) { return s ? call('kontenPushRemove', s.toJSON()).then(function () { return s.unsubscribe(); }) : null; });
   }
   function logout() {
-    var n = Object.keys(Q).length;
+    var n = Object.keys(Q).length + Object.keys(AQ).length;
     if (n && !confirmed('logout')) { toast(n + ' perubahan belum tersimpan. Ketuk Keluar lagi untuk membuangnya.', 'bad'); return; }
-    (px.on ? pushOff().catch(function () {}) : Promise.resolve()).then(function () { px.on = false; Q = {}; qSave(); put(KEY, ''); put(KC, ''); IMG = {}; S.posts = null; S.role = ''; S.tab = 'home'; history.replaceState({ tab: 'home', d: 0 }, ''); show(); });
+    (px.on ? pushOff().catch(function () {}) : Promise.resolve()).then(function () { px.on = false; Q = {}; qSave(); put(KEY, ''); put(KC, ''); IMG = {}; AP.items = null; AP.kind = 'tip'; AP.at = 0; AQ = {}; aqSave(); S.posts = null; S.role = ''; S.tab = 'home'; history.replaceState({ tab: 'home', d: 0 }, ''); show(); });
   }
   var sure = { k: '', at: 0 };
   function confirmed(k) { var ok = sure.k === k && Date.now() - sure.at < 6000; sure = { k: k, at: Date.now() }; return ok; }
@@ -761,6 +766,7 @@
     var el = ev.target.closest('[data-act]');
     if (!el || el.disabled) return;
     var a = el.getAttribute('data-act'), val = el.getAttribute('data-v'), k = el.getAttribute('data-k'), t = top(), x = t && t.o.pic;
+    if (a.indexOf('ap-') === 0 && appClick(a, el, k, val)) return;
     switch (a) {
       case 'tab': go(el.getAttribute('data-tab')); break;
       case 'retry': S.err = ''; render(); load(); break;
@@ -768,7 +774,7 @@
       case 'toast': { var f = tFn; $('toast').className = 'toast'; tFn = null; if (f) f(); break; }
       case 'close': back(); break;
       case 'help': { var tip = (el.closest('.sheet') || $('view')).querySelector('[data-tip="' + k + '"]'); tip.hidden = !tip.hidden; el.setAttribute('aria-expanded', String(!tip.hidden)); break; }
-      case 'new': openPost(blank(el.hasAttribute('data-day') ? el.getAttribute('data-day') : S.tab === 'cal' && S.view === 'bulan' && S.day.slice(0, 7) === S.ym ? S.day : '')); break;
+      case 'new': if (S.tab === 'app') { appNew(); break; } openPost(blank(el.hasAttribute('data-day') ? el.getAttribute('data-day') : S.tab === 'cal' && S.view === 'bulan' && S.day.slice(0, 7) === S.ym ? S.day : '')); break;
       case 'post': openPost(byKey(k)); break;
       case 'go': if (E && E.p.key === k) { var ek = k; back(function () { if (byKey(ek)) openGo(byKey(ek)); else toast('Isi dulu postnya.', 'bad'); }); } else openGo(byKey(k)); break;
       case 'calview': S.view = val; render(); break;
@@ -869,6 +875,7 @@
     rpc0('kontenLogin', [pin]).then(function (d) { put(KEY, d.token); S.role = d.role; $('pin').value = ''; show(); render(); flush(); load().then(openWanted); }, function (e) { $('login-err').textContent = e.message; }).then(function () { b.disabled = false; b.textContent = 'Masuk'; });
   });
 
+/*__ISI__*/
   // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────────
   readBuka(location.href);
   history.replaceState({ tab: 'home', d: 0 }, '', location.pathname);

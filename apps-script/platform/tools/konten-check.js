@@ -201,5 +201,8 @@ async function run() {
   await browser.close();
   if (problems.length) { console.error([...new Set(problems)].join('\n')); process.exitCode = 1; } else console.log('konten-check: ok, shots in ' + path.relative(process.cwd(), OUT));
 }
-if (!process.env.XNK_PG_URL) { console.error('Set XNK_PG_URL (a local Postgres).'); process.exit(1); }
-run().catch((e) => { console.error(e); process.exit(1); });
+module.exports = { audit };
+if (require.main === module) {
+  if (!process.env.XNK_PG_URL) { console.error('Set XNK_PG_URL (a local Postgres).'); process.exit(1); }
+  run().catch((e) => { console.error(e); process.exit(1); });
+}

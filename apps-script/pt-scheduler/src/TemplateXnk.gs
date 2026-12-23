@@ -11,7 +11,9 @@ const TPL_EQUIP_PROP = 'TPL_XNK_EQUIP';
 const TPL_INTERVAL_NOTE = '3 min easy, then 6 × (1 min hard, 1 min easy). Hard = breathing fast, talking is difficult.';
 const TPL_STEADY_NOTE = 'Moderate pace: you can still talk.';
 
-function _tplList_() { return typeof TPL_XNK_ === 'undefined' ? [] : TPL_XNK_.templates; }
+// Fase AO (T-3554): template dari Content Manager di atas yang bawaan (LapisanXnk.gs). Dihitung sekali per eksekusi.
+let _tplListMemo_ = null;
+function _tplList_() { return _tplListMemo_ || (_tplListMemo_ = _xlTemplates_(typeof TPL_XNK_ === 'undefined' ? [] : TPL_XNK_.templates)); }
 function _tplById_(id) { return _tplList_().find(function(t) { return t.id === String(id || '').trim(); }) || null; }
 function _tplProfilesOf_(t) { return t.equip && t.equip.length ? t.equip.slice() : TPL_PROFILES.slice(); }
 function _tplRank_(level) { return PGEN_LEVEL_RANK[level] || 0; }
@@ -37,7 +39,7 @@ function _tplLibEx_(id, jenis, slot) {
  * (selain isolasi) pola kasar sama — seperti _pgenPick_. Profil lain: pilihan pertama yang levelnya boleh.
  */
 function _tplResolveSlot_(code, ctx, used) {
-  const s = TPL_XNK_.slots[code];
+  const s = _tplSlot_(code);
   if (!s) return null;
   // used = gerakan yang sudah ada di hari ini: pilihan berikutnya didahulukan (SQ + LP di rumah = dua gerakan, bukan satu).
   const pass = [true, false];
@@ -63,7 +65,7 @@ function _tplResolveSlotOnce_(s, ctx, used) {
   const list = s[ctx.prof] || [];
   for (let i = 0; i < list.length; i++) {
     const ch = list[i];
-    if (ch[1] > ctx.rank || !free(ch[0].indexOf('gym:') === 0 ? ch[0] : 'lib:' + ch[0])) continue;
+    if (ch[1] > ctx.rank || _exLibOff_(ch[0]) || !free(ch[0].indexOf('gym:') === 0 ? ch[0] : 'lib:' + ch[0])) continue;
     if (ch[0].indexOf('gym:') === 0) {
       const row = (ctx.all || []).find(function(x) { return x.id === ch[0]; });
       if (!row || (row.hindari || []).some(function(t) { return ctx.avoid.indexOf(t) !== -1; })) continue;
@@ -86,7 +88,7 @@ function _tplResolve_(t, ctx) {
   const days = t.d.map(function(day) {
     const items = [], used = {};
     day[1].forEach(function(sl) {
-      const code = sl[0], n = Number(sl[1]) || 1, s = TPL_XNK_.slots[code];
+      const code = sl[0], n = Number(sl[1]) || 1, s = _tplSlot_(code);
       const ex = _tplResolveSlot_(code, ctx, used);
       if (ex) used[ex.id] = true;
       if (!ex) { dropped.push({ hari: day[0], slot: code, pola: s ? s.c : '' }); return; }
@@ -168,7 +170,7 @@ function _tplPick_(c) {
     const nf = list.filter(function(t) { return !(t.focus || []).length; });
     if (nf.length) list = nf;
   }
-  const size = function(t) { return Math.max.apply(null, t.d.map(function(d) { return d[1].filter(function(s) { return TPL_XNK_.slots[s[0]].c !== 'kardio'; }).length; })); };
+  const size = function(t) { return Math.max.apply(null, t.d.map(function(d) { return d[1].filter(function(s) { return _tplSlot_(s[0]).c !== 'kardio'; }).length; })); };
   list.sort(function(a, b) { return size(a) - size(b); });
   return list[0] || null;
 }
@@ -186,7 +188,7 @@ function _tplWhy_(t, c) {
 /** Ringkasan satu template (tanpa hari) untuk daftar. */
 function _tplMeta_(t) {
   return { id: t.id, title: t.title, level: t.level, goal: t.goal, days: t.days, flags: t.flags || [], equip: _tplProfilesOf_(t), focus: t.focus || [],
-    src: t.src || [], note: t.note || '', check: !!t.check, exercises: t.d.reduce(function(a, d) { return Math.max(a, d[1].filter(function(s) { return TPL_XNK_.slots[s[0]].c !== 'kardio'; }).length); }, 0) };
+    src: t.src || [], note: t.note || '', check: !!t.check, exercises: t.d.reduce(function(a, d) { return Math.max(a, d[1].filter(function(s) { return _tplSlot_(s[0]).c !== 'kardio'; }).length); }, 0) };
 }
 
 /** Pratinjau satu template untuk satu profil alat: hari dengan dosis, set per otot, menit, yang tidak ada alatnya. */

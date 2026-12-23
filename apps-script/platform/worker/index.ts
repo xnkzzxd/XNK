@@ -121,7 +121,9 @@ async function boot() {
   const pub = Deno.env.get('XNK_LIVE_KEY') ?? Deno.env.get('SUPABASE_ANON_KEY') ?? '';
   const salt = Deno.env.get('XNK_LIVE_SALT') ?? (svc ? Array.from(W.G.sha256(new TextEncoder().encode('xnk-live|' + svc)) as Uint8Array).map((x) => x.toString(16).padStart(2, '0')).join('') : '');
   live = Deno.env.get('XNK_REALTIME') === 'off' || !svc || !pub ? null : { url: Deno.env.get('SUPABASE_URL') ?? '', key: pub, salt, serviceKey: svc };
-  engine = W.createEngine(W.GS, { store, files, push, mailer, mailCap, variants, live, tz: 'Asia/Jakarta', execUrl: EXEC_URL, skipTriggers: ['runWarmTick'],
+  // T-3554: tips, exercise fixes and templates published in XNK Konten (adapters/layer.js); none before its table exists.
+  const layer = W.createLayer(sql, { log: (s: string) => console.error('xnk-layer', s) });
+  engine = W.createEngine(W.GS, { layer, store, files, push, mailer, mailCap, variants, live, tz: 'Asia/Jakarta', execUrl: EXEC_URL, skipTriggers: ['runWarmTick'],
     // Who Apps Script ran as (Session.getEffectiveUser): a moved coach's prop XNK_OWNER_EMAIL; the platform owner's own
     // coach (XNK_OWNER_TENANT, default xnk) falls back to Vault xnk_owner_email. Without it no owner email had a recipient.
     effectiveUser: (t: string, p: Record<string, string>) => String(p.XNK_OWNER_EMAIL || '') || (t === OWNER_TENANT ? ownerMail : '') });
@@ -225,9 +227,21 @@ let konten: W = null;
 async function kontenGet() {
   if (konten) return konten;
   const X = await hqLoad();
-  return konten = X.createKonten({ sql, files: filesStore, rules: X.kontenRules, write: X.kontenWrite, pushKey: pushCfg.hubPublic,
+  // T-3554 (tab Aplikasi): checks run on the coach engine's own code without any coach's data; publishing tells every open app.
+  const app = X.createKontenApp({ sql, files: filesStore,
+    run: (fn: string, args: unknown[], layer: W) => engine.instance({ tenant: '_', sheets: {}, props: {}, cache: {}, layer }).lookup(fn)(...args),
+    coaches: async () => Number((await sql`select count(*)::int as n from tenants where not blocked and tenant_id not like 'demo%'`)[0].n),
+    changed: kontenChanged });
+  return konten = X.createKonten({ app, sql, files: filesStore, rules: X.kontenRules, write: X.kontenWrite, pushKey: pushCfg.hubPublic,
     ai: { makeEngine: X.kontenAi.makeEngine, names: X.kontenAi.aiName, fetch: (u: string, i: RequestInit) => fetch(u, i), encKey: Deno.env.get('KONTEN_ENC_KEY') ?? '' },
     send: (m: W) => W.push.send(m, { publicKey: pushCfg.hubPublic, privateKey: pushCfg.hubPrivate, subject: pushCfg.subject }, undefined, pushCfg.fcm) });
+}
+/** Something was published or taken back: every open coach panel and client portal gets the usual "changed" signal. */
+async function kontenChanged() {
+  if (!live) return;
+  const ids = (await sql`select tenant_id from tenants where not blocked`).map((r: W) => String(r.tenant_id));
+  const msgs = ids.flatMap((t: string) => ['a', 'all'].map((x) => ({ topic: W.live.topic(live.salt, t, x), event: 'c', payload: { s: '' } })));
+  for (let i = 0; i < msgs.length; i += 100) await W.live.send(live, msgs.slice(i, i + 100));
 }
 async function kontenRoute(req: Request) {
   if (req.method === 'GET') return new Response('XNK Konten', { headers: CORS });

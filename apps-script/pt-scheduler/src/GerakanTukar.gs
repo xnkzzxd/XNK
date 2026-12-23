@@ -94,7 +94,7 @@ function _exSubstitutes_(from, ctx) {
   const allow = TUKAR_PROFILE_EQUIP[ctx.prof] || TUKAR_PROFILE_EQUIP.full;
   Object.keys(meta).forEach(function(id) {
     const m = meta[id];
-    if (m.h || seen['ex:' + id] || !m.mu.length) return;
+    if (m.h || m.off || seen['ex:' + id] || !m.mu.length) return;
     if (TUKAR_SKIP_PATTERNS.indexOf(m.p) !== -1 || blockedPola[m.p]) return;
     if (allow && allow.indexOf(m.q) === -1) return;
     if (/\bstretch\b/i.test(m.n)) return;

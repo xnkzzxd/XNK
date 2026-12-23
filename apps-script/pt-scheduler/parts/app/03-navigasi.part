@@ -628,6 +628,7 @@
     window._morePending = adminCall('getAdminMore', mo, yr, freshMore).then(function (b) {
       if (!_lsGet(ADMIN_TOKEN_KEY) || !b) return;
       const ok = v => v && !v.error;
+      xlApply(b.lapis);   // T-3554: isi dari Content Manager
       if (ok(b.transactionLog)) window.memberArchive = b.transactionLog;
       if (ok(b.taskSummary)) window.taskSummary = b.taskSummary;
       if (ok(b.signals)) window.clientSignals = b.signals;   // data tubuh: hanya di memori, tidak masuk xnk_admin_cache
@@ -793,6 +794,7 @@
   function applyPortalMore(m, fromCache) {
     if (!m || typeof m !== 'object') return;
     portalMoreRaw = m;
+    xlApply(m.lapis);   // T-3554: perbaikan gerakan dari Content Manager, sebelum layar digambar
     if (Array.isArray(m.tasks)) window.myTasks = { list: m.tasks, state: 'ok' };
     else if (m.tasks && moreBad(m.tasks) && !(window.myTasks && window.myTasks.state === 'ok')) window.myTasks = { list: [], state: 'error', error: moreErr(m.tasks) };
     if (m.progress && !moreBad(m.progress)) pg.data = m.progress;

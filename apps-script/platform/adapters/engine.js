@@ -28,7 +28,7 @@
 
   // Date: local time = Jakarta (google.js makeLocalDate), as in Apps Script; the machine may be in UTC.
   const SERVICE_NAMES = ['Date', 'SpreadsheetApp', 'PropertiesService', 'CacheService', 'LockService', 'Utilities', 'Session', 'MailApp',
-    'UrlFetchApp', 'DriveApp', 'ScriptApp', 'HtmlService', 'ContentService', 'Logger'];
+    'UrlFetchApp', 'DriveApp', 'ScriptApp', 'HtmlService', 'ContentService', 'Logger', 'XnkLayer'];   // XnkLayer: not a Google service, see o.layer
 
   /**
    * gsSource: all src/*.gs joined (build-worker.js makes it).
@@ -37,7 +37,9 @@
    *         Firebase service account {projectId, clientEmail, privateKey} for Android app devices "fcm:<token>"),
    *         mailer: { send(msg) } (mail.js; without it email is skipped and the quota reads 0), mailCap (per coach per WIB day, default 100),
    *         variants: { name: source | async () => source } (other server builds, picked by prop XNK_BUILD; T-3188),
-   *         live: { url, key, salt } (T-3184, live.js: bootstraps get their Realtime topics, saved runs list stats.live) }.
+   *         live: { url, key, salt } (T-3184, live.js: bootstraps get their Realtime topics, saved runs list stats.live),
+   *         layer: async () => { v, data } | null (T-3554, layer.js: the published content of the Content Manager; the server code reads it
+   *         as XnkLayer, src/LapisanXnk.gs. Read before the coach's lock, so a waiting save never holds a second connection) }.
    */
   function createEngine(gsSource, opts) {
     const o = opts || {};
@@ -67,6 +69,7 @@
       if (!compiled[b]) throw new Error('Build ' + b + ' belum dimuat.');
       return compiled[b];
     }
+    const layerOf = async () => (o.layer ? o.layer() : null);
     let writes = null;
     const LocalDate = G.makeLocalDate(Date, o.tzOffsetMin == null ? 420 : o.tzOffsetMin);
     // Phase AM (Wave 4b): a coach's own zone (Script Property COACH_TZ, IANA). Unset, unknown or Asia/Jakarta = the
@@ -96,7 +99,7 @@
         Date: D, now: o.now, execUrl: o.execUrl, effectiveUser: userOf(snap), fetch: o.fetch, mail: o.mail, log: o.log,
         mailQuota: mailLeft(snap.mailSent),
       });
-      const lookup = factoryOf(snap.props).apply(null, SERVICE_NAMES.map(n => (n === 'Date' ? D : g.services[n])));
+      const lookup = factoryOf(snap.props).apply(null, SERVICE_NAMES.map(n => (n === 'Date' ? D : n === 'XnkLayer' ? snap.layer || undefined : g.services[n])));
       return { lookup, diff: g.diff };
     }
     // Email quota: Resend has no "remaining today" like MailApp, so the engine counts what it sent per coach and WIB day.
@@ -179,8 +182,9 @@
     // store.commit, which waits for the same coach lock, so calling it inside would wait on itself.
     async function runLocked(tenant, body, stats) {
       let sent = null;
+      const layer = await layerOf();
       const text = await store.locked(tenant, async tx => {
-        const snap = await tx.load(tenant);
+        const snap = Object.assign({ layer }, await tx.load(tenant));
         const r = await run(tenant, snap, body);
         if (r.passes > 1) stats.filePasses = r.passes;
         const cache = stripCache(r.diff);
@@ -204,7 +208,8 @@
         stats.write = stats.locked = true;
         return { text: await runLocked(tenant, body, stats), stats };
       }
-      const snap = await store.load(tenant);
+      const [rows, layer] = await Promise.all([store.load(tenant), layerOf()]);
+      const snap = Object.assign({ layer }, rows);
       const r = await run(tenant, snap, body);
       if (r.passes > 1) stats.filePasses = r.passes;
       const cache = stripCache(r.diff);
@@ -236,8 +241,9 @@
     /** Call a server function by name under the coach's lock and save what it changed. Returns { dirty, value }. */
     async function callLocked(tenant, name, args, key, unknownMsg) {
       let sent = null;
+      const layer = await layerOf();
       const res = await store.locked(tenant, async tx => {
-        const snap = await tx.load(tenant);
+        const snap = Object.assign({ layer }, await tx.load(tenant));
         const r = await pass(tenant, snap, inst => {
           const f = inst.lookup(name);
           if (typeof f !== 'function') throw new Error((unknownMsg || 'Fungsi tidak dikenal: ') + name);

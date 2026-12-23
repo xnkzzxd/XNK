@@ -41,12 +41,12 @@ function kontenFiles(opts) {
   const css = fs.readFileSync(path.join(HERE, 'hq', 'hq.css'), 'utf8') + '\n' + read('konten.css');
   const card = path.join(HERE, 'app', 'app-card.js');   // T-3550: "Aplikasi Android" card, empty outside the app
   const js = [read('rules.js'), read('poster.js').split('__PRICES__').join(JSON.stringify(prices())).split('/*__POSTER_HELPERS__*/').join(helpers()),
-    fs.existsSync(card) ? fs.readFileSync(card, 'utf8') : '', read('konten.js')].filter(Boolean).join('\n');
+    fs.existsSync(card) ? fs.readFileSync(card, 'utf8') : '', read('konten.js').split('/*__ISI__*/').join(read('isi.js'))].filter(Boolean).join('\n');
   if (/__[A-Z]+__/.test(js.replace('window.__TAURI__', ''))) throw new Error('build-konten: penanda tersisa di konten.js.');
   const v = crypto.createHash('sha256').update(css + js).digest('hex').slice(0, 10);
   const origin = engine.replace(/^(https?:\/\/[^/]+).*$/, '$1');
   const csp = ["default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' data: blob:", 'connect-src ' + origin, "worker-src 'self'", "manifest-src 'self'", "base-uri 'none'", "form-action 'none'"].join('; ');
+    "img-src 'self' data: blob: " + origin + ' https://xnk.my.id', "media-src 'self' blob: " + origin + ' https://xnk.my.id', 'connect-src ' + origin + ' https://xnk.my.id', "worker-src 'self'", "manifest-src 'self'", "base-uri 'none'", "form-action 'none'"].join('; ');
   let html = read('index.html');
   for (const [k, val] of Object.entries({ __CSP__: csp, __ENGINE__: engine + 'konten', __V__: v })) html = html.split(k).join(val);
   const left = html.match(/__[A-Z]+__/);

@@ -805,15 +805,16 @@
     renderTeasers();
   }
   function markInfoSeen() { if (window.infoLatest) { try { _lsSet(INFO_SEEN_KEY, window.infoLatest); } catch (e) {} } renderInfoDots(); }
-  function contentCardHtml(c) {
+  /** note: teks kecil di kanan atas (panel: untuk siapa tips XNK ini). */
+  function contentCardHtml(c, note) {
     const ink = c.tipe === 'pengumuman';
     const hasLink = /^https:\/\/[^\s"'<>]+$/.test(c.url || '');
     const link = hasLink ? '<a class="btn ' + (c.tipe === 'video' ? 'btn-primary' : 'btn-outline') + ' btn-sm" href="' + h(c.url) + '" target="_blank" rel="noopener noreferrer">' + icon(c.tipe === 'video' ? 'circle-play' : 'external-link') + (c.tipe === 'video' ? 'Tonton video' : 'Buka link') + '</a>' : '';
     const thumb = c.tipe === 'video' && hasLink ? '<a class="cn-video" href="' + h(c.url) + '" target="_blank" rel="noopener noreferrer" aria-label="Tonton video: ' + h(c.judul) + '">' + icon('circle-play') + '</a>' : '';
     return '<article class="cn-card' + (ink ? ' is-ink' : '') + '" data-tipe="' + h(c.tipe) + '">' + thumb +
       '<div class="cn-head"><span class="pill ' + (ink ? '' : 'soft') + '">' + icon(CN_ICON[c.tipe] || 'file-text') + h(CN_LABEL[c.tipe] || c.tipe) + '</span>' +
-      (c.kategori ? '<span class="pill soft">' + h(c.kategori) + '</span>' : '') + (c.sematkan ? '<span class="pill soft cn-end">' + icon('pin') + 'Disematkan</span>' : '') + '</div>' +
-      '<h3 class="cn-title">' + h(c.judul) + '</h3>' + (c.isi ? '<p class="cn-body">' + h(c.isi) + '</p>' : '') + link + '</article>';
+      (c.kategori ? '<span class="pill soft">' + h(c.kategori) + '</span>' : '') + (c.sematkan ? '<span class="pill soft cn-end">' + icon('pin') + 'Disematkan</span>' : '') + (c.xnk ? '<span class="xl-by">' + h(note || 'Dari XNK') + '</span>' : '') + '</div>' +
+      '<h3 class="cn-title">' + h(c.judul) + '</h3>' + (c.isi ? '<p class="cn-body">' + h(c.isi) + '</p>' : '') + (c.sumber ? '<p class="xl-src">Sumber: ' + h(c.sumber) + '</p>' : '') + link + '</article>';
   }
   function infoInner() {
     const c = window.myContent;
@@ -821,10 +822,11 @@
     if (c.state === 'error') return '<p class="li-sub">Gagal memuat: ' + h(c.error) + '</p><button type="button" class="btn btn-ghost btn-sm" onclick="window.loadMyContent(true)">Coba lagi</button>';
     if (!c.list.length) return emptyState('megaphone', 'Belum ada info', 'Pengumuman, tips, dan video dari coach muncul di sini.');
     const cats = c.list.map(x => x.kategori).filter((v, i, arr) => v && arr.indexOf(v) === i);
-    const chips = cats.length ? '<div class="chips" role="group" aria-label="Kategori"><button type="button" class="chip chip-lg' + (infoFilter ? '' : ' active') + '" onclick="window.infoSetFilter(\'\')">Semua</button>' +
-      cats.map(k => '<button type="button" class="chip chip-lg' + (infoFilter === k ? ' active' : '') + '" onclick="window.infoSetFilter(this.getAttribute(\'data-k\'))" data-k="' + h(k) + '">' + h(k) + '</button>').join('') + '</div>' : '';
+    if (infoFilter && cats.indexOf(infoFilter) === -1) infoFilter = '';
+    const pick = cats.length > 1 ? '<select class="select cn-filter" aria-label="Topik" onchange="window.infoSetFilter(this.value)"><option value="">Semua topik</option>' +
+      cats.map(k => '<option' + (infoFilter === k ? ' selected' : '') + '>' + h(k) + '</option>').join('') + '</select>' : '';
     const shown = c.list.filter(x => !infoFilter || x.kategori === infoFilter);
-    return chips + '<div class="cn-grid">' + shown.map(contentCardHtml).join('') + '</div>';
+    return pick + '<div class="cn-grid">' + shown.map(c => contentCardHtml(c)).join('') + '</div>';
   }
   window.infoSetFilter = function (k) { infoFilter = k || ''; const w = $('pub-info-wrap'); if (w) { setHTML(w, infoInner()); } };
   window.loadMyContent = function (force) {
