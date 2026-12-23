@@ -13,7 +13,9 @@
 6. After the yes: merge to `main`, deploy the engine pinned to that commit, check the live sites and the error table for 30 minutes.
 7. **Way back**, rehearsed in step 3: revert the pull request, pin the engine to the previous commit. Appended columns can stay.
 8. **Tell the coaches:** the note appears by itself. Prepare Zan's WhatsApp text ("Script C") for Coach 1 and Coach 2, each naming what they
-   asked for. Coach 2 also hears that split hours already work. **Zan sends them.** Zan's own Script C wording is used if they share it.
+   asked for. Coach 2 also hears that split hours already work. **Zan sends them**, only when it
+   is truly live. Zan's Script C, word for word, with the bracket filled in per coach:
+   > Coach, soal [masukan yang dia kasih] udah aku ubah. Mau coba lagi? Kalau masih ada yang kurang, kabarin ya.
 9. Update Agent.md §7, the docs index and project memory.
 
 ## Start prompt

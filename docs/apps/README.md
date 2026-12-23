@@ -52,8 +52,9 @@ Way of working, screen rules and approval: the same as in [coachfix/README.md](.
 
 | What | For | State |
 | --- | --- | --- |
-| Chrome open with the Claude extension, signed in to Firebase | Four new Android app IDs (T-3550) | needed when Phase AO starts |
+| Chrome signed in to Firebase | Four new Android app IDs (T-3550) | done 2026-12-23, Chrome is no longer needed |
 | Environment "XNK dan portal klien (cek situs hidup)" in Project settings | Checking live sites | asked |
-| Script C and Post 4 | T-3506, T-3553 | asked |
+| Script C and Post 4 (week 2 marketing kit) | T-3506, T-3553 | received 2026-12-23 |
+| Vinna logo | T-3550 | there is none; today's icons are used |
 | Yes to new `hq_content*` tables on production | T-3553 | asked with its screenshots |
 | GitHub, Supabase, Cloudflare, app signing key | everything else | in place |
