@@ -35,10 +35,11 @@
     coachFilter: 'ALL',
     bookCoach: '',   // klien: coach yang dipilih untuk booking (wajib kalau ada 2 coach aktif atau lebih)
     schedMode: 'month',
-    clientFilter: 'all',
+    clientFilter: 'aktif',   // T-3500: bawaan klien aktif
+    clientDoneOpen: false,  // baris "Selesai (N)" terbuka
     clientQuery: '',
-    clientSort: 'terbaru',   // terbaru | perhatian | nama | sisa | lama (disimpan di perangkat ini)
-    clientView: 'card',      // card | list (PC)
+    clientSort: 'berikut',   // berikut | terbaru | perhatian | nama | sisa | lama (disimpan di perangkat ini)
+    clientView: 'list',      // card | list (PC)
     statsMonth: null,
     detail: null,
     revenue: null,

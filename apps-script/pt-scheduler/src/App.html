@@ -35,10 +35,11 @@
     coachFilter: 'ALL',
     bookCoach: '',   // klien: coach yang dipilih untuk booking (wajib kalau ada 2 coach aktif atau lebih)
     schedMode: 'month',
-    clientFilter: 'all',
+    clientFilter: 'aktif',   // T-3500: bawaan klien aktif
+    clientDoneOpen: false,  // baris "Selesai (N)" terbuka
     clientQuery: '',
-    clientSort: 'terbaru',   // terbaru | perhatian | nama | sisa | lama (disimpan di perangkat ini)
-    clientView: 'card',      // card | list (PC)
+    clientSort: 'berikut',   // berikut | terbaru | perhatian | nama | sisa | lama (disimpan di perangkat ini)
+    clientView: 'list',      // card | list (PC)
     statsMonth: null,
     detail: null,
     revenue: null,
@@ -4834,7 +4835,33 @@
     if (total > 0 && rem <= 2) return 'low';
     return 'active';
   }
-  window.setClientFilter = function (f) { ui.clientFilter = f; if (window.currentView === 'clients') renderClientList(); };
+  // T-3500: aktif = masih ada sisa sesi, ada booking di depan, paket tanpa batas, atau sedang ditahan; selain itu selesai.
+  function clientGroup(m, hasUpcoming) {
+    const total = Number(m.totalSessions) || 0;
+    if (!total || hasUpcoming || remainingOf(m) > 0) return 'aktif';
+    return window.holdOn && window.holdOn(m.id) ? 'aktif' : 'selesai';
+  }
+  // Sesi berikutnya per klien (waktu mulai terdekat yang belum lewat), satu kali lewat data.
+  function nextSessions() {
+    const now = Date.now(), next = {};
+    window.schedules.forEach(function (s) {
+      if (!s.memberId || isAvailable(s) || isDone(s)) return;
+      const t = new Date(s.start).getTime(), end = new Date(s.end || s.start).getTime(), k = String(s.memberId);
+      if (end > now && (!next[k] || t < next[k])) next[k] = t;
+    });
+    return next;
+  }
+  // Pilihan filter lama (Aktif, Habis) tetap dikenali dari tempat lain.
+  let clFilterLoaded = false;
+  window.setClientFilter = function (f) { clFilterLoaded = true; ui.clientFilter = { active: 'aktif', empty: 'selesai' }[f] || f; if (window.currentView === 'clients') renderClientList(); };
+  // Pilihan coach dari daftar tarik-turun disimpan; lompatan dari Dashboard tidak.
+  window.pickClientFilter = function (f) { _lsSet('xnk_client_filter', f); window.setClientFilter(f); };
+  window.toggleClientDone = function () {
+    ui.clientDoneOpen = !ui.clientDoneOpen;
+    renderClientList();
+    const b = $('cl-done-toggle');
+    if (b) b.focus({ preventScroll: true });
+  };
 
   // Fokus di daftar/pencarian bertahan saat halaman Klien dirender ulang di latar (data baru datang).
   function focusedRowKey() {
@@ -4851,25 +4878,34 @@
   function sigOf(m) { const g = window.clientSignals; return g && !g.error && g.byId ? g.byId[String(m.id)] || null : null; }
   function flagsOf(m) { const x = sigOf(m); return x ? x.flags : []; }
   function loadClientPrefs() {
-    const so = _lsGet('xnk_client_sort'), vw = _lsGet('xnk_client_view');
-    if (['terbaru', 'perhatian', 'nama', 'sisa', 'lama'].indexOf(so) !== -1) ui.clientSort = so;
+    const so = _lsGet('xnk_client_sort'), vw = _lsGet('xnk_client_view2'), f = _lsGet('xnk_client_filter');
+    if (CL_SORTS.some(c => c[0] === so)) ui.clientSort = so;
     if (vw === 'list' || vw === 'card') ui.clientView = vw;
+    if (!clFilterLoaded && CL_FILTERS_ALL.some(c => c[0] === f)) ui.clientFilter = f;
+    clFilterLoaded = true;
   }
   window.setClientSort = function (v) { ui.clientSort = v; _lsSet('xnk_client_sort', v); renderClientList(); };
-  window.setClientView = function (v) { ui.clientView = v; _lsSet('xnk_client_view', v); document.querySelectorAll('#client-view-seg button').forEach(b => { const on = b.getAttribute('data-v') === v; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); }); renderClientList(); };
-  const CL_FILTERS_ALL = [['all', 'Semua'], ['perhatian', 'Perlu perhatian'], ['low', 'Hampir habis'], ['empty', 'Habis'], ['active', 'Aktif'], ['held', 'Ditahan'], ['nocoach', 'Tanpa coach'], ['archive', 'Riwayat paket']];   // Fase AD1: Ditahan; Fase AE: Tanpa coach
+  window.setClientView = function (v) { ui.clientView = v; _lsSet('xnk_client_view2', v); document.querySelectorAll('#client-view-seg button').forEach(b => { const on = b.getAttribute('data-v') === v; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); }); renderClientList(); };
+  const CL_FILTERS_ALL = [['aktif', 'Klien aktif'], ['low', 'Hampir habis'], ['perhatian', 'Perlu perhatian'], ['held', 'Ditahan'], ['selesai', 'Selesai'], ['all', 'Semua'], ['nocoach', 'Tanpa coach'], ['archive', 'Riwayat paket']];   // Fase AD1: Ditahan; Fase AE: Tanpa coach
   // "Tanpa coach" hanya untuk pemilik, dan hanya saat ada 2+ coach aktif atau memang ada klien tanpa coach.
   const clNoCoachOn = () => !window.isCoachRole() && (window.coaches || []).length > 1;
   let CL_FILTERS = CL_FILTERS_ALL;
-  const CL_SORTS = [['terbaru', 'Terbaru'], ['perhatian', 'Perlu perhatian'], ['nama', 'Nama'], ['sisa', 'Sisa sesi'], ['lama', 'Lama tidak latihan']];
+  const CL_SORTS = [['berikut', 'Sesi berikutnya'], ['terbaru', 'Terbaru'], ['perhatian', 'Perlu perhatian'], ['nama', 'Nama'], ['sisa', 'Sisa sesi'], ['lama', 'Lama tidak latihan']];
+  // "Perlu perhatian" dan "klien aktif" hanya menghitung kelompok aktif.
   function clientCounts() {
-    const counts = { all: window.members.length, active: 0, low: 0, empty: 0, held: 0, perhatian: 0, nocoach: 0, archive: (window.memberArchive || []).length };
-    window.members.forEach(m => { counts[clientState(m)]++; if (flagsOf(m).length) counts.perhatian++; if (!m.preferredCoachId) counts.nocoach++; });
+    const counts = { all: window.members.length, aktif: 0, selesai: 0, active: 0, low: 0, empty: 0, held: 0, perhatian: 0, nocoach: 0, archive: (window.memberArchive || []).length };
+    const next = nextSessions();
+    window.members.forEach(m => {
+      const group = clientGroup(m, !!next[String(m.id)]);
+      counts[group]++; counts[clientState(m)]++;
+      if (group === 'aktif' && flagsOf(m).length) counts.perhatian++;
+      if (!m.preferredCoachId) counts.nocoach++;
+    });
     return counts;
   }
   // Ringkasan di band: satu kalimat di HP, dua angka kecil di PC (dulu kartu hitam tersendiri).
   function clientHeadSub(counts) {
-    return counts.all + ' klien' + (counts.perhatian ? ' · ' + counts.perhatian + ' perlu perhatian' : ' · semua aman') + (counts.held ? ' · ' + counts.held + ' ditahan' : '');
+    return counts.aktif + ' klien aktif' + (counts.low ? ' · ' + counts.low + ' hampir habis' : '');
   }
   function clientHeadStats() {
     const g = window.clientSignals;
@@ -4885,12 +4921,12 @@
     loadClientPrefs();
     const counts = clientCounts();
     CL_FILTERS = clNoCoachOn() || counts.nocoach && !window.isCoachRole() && (window.coaches || []).length ? CL_FILTERS_ALL : CL_FILTERS_ALL.filter(c => c[0] !== 'nocoach');
-    if (ui.clientFilter === 'nocoach' && CL_FILTERS !== CL_FILTERS_ALL) ui.clientFilter = 'all';
+    if (ui.clientFilter === 'nocoach' && CL_FILTERS !== CL_FILTERS_ALL) ui.clientFilter = 'aktif';
     const opt = (o, cur, n) => '<option value="' + o[0] + '"' + (cur === o[0] ? ' selected' : '') + '>' + o[1] + (n != null ? ' (' + n + ')' : '') + '</option>';
     const html = '<div class="page-head cl-head"><div class="cl-head-t"><h2 class="page-title">Klien</h2><p class="page-sub" id="cl-sub">' + h(clientHeadSub(counts)) + '</p></div>' + clientHeadStats() +
       '<button type="button" class="btn btn-primary cl-new" onclick="window.openAddMemberModal()" aria-label="Klien baru">' + icon('user-plus') + '<span class="cl-new-t">Klien baru</span></button></div>' +
       '<div class="cl-bar" id="cl-bar"><div class="input-search">' + icon('search') + '<input class="input" type="search" id="search-client" placeholder="Cari klien…" value="' + h(ui.clientQuery) + '" oninput="window.filterClients()" autocomplete="off" aria-label="Cari klien"><kbd class="only-desktop">/</kbd></div>' +
-        '<select class="select cl-filter" id="filter-client" aria-label="Filter klien" onchange="window.setClientFilter(this.value)">' + CL_FILTERS.map(o => opt(o, ui.clientFilter, counts[o[0]])).join('') + '</select>' +
+        '<select class="select cl-filter" id="filter-client" aria-label="Filter klien" onchange="window.pickClientFilter(this.value)">' + CL_FILTERS.map(o => opt(o, ui.clientFilter, counts[o[0]])).join('') + '</select>' +
         '<select class="select cl-sort" id="sort-client" aria-label="Urutkan klien" onchange="window.setClientSort(this.value)">' + CL_SORTS.map(o => opt(o, ui.clientSort)).join('') + '</select>' +
         '<div class="seg only-desktop cl-view" id="client-view-seg" role="group" aria-label="Tampilan"><button type="button" data-v="card" class="' + (ui.clientView === 'card' ? 'active' : '') + '" aria-pressed="' + (ui.clientView === 'card') + '" onclick="window.setClientView(\'card\')">Kartu</button><button type="button" data-v="list" class="' + (ui.clientView === 'list' ? 'active' : '') + '" aria-pressed="' + (ui.clientView === 'list') + '" onclick="window.setClientView(\'list\')">Daftar</button></div></div>' +
       '<div id="client-list"></div>';
@@ -4919,39 +4955,50 @@
     const fs = $('filter-client'); if (fs && fs.value !== ui.clientFilter) fs.value = ui.clientFilter;
     const q = ui.clientQuery.trim().toLowerCase();
     const match = x => !q || String(x.name || '').toLowerCase().indexOf(q) !== -1 || String(x.phone || '').indexOf(q.replace(/\D/g, '') || '\u0000') !== -1;
-    let entries = [];
-    if (ui.clientFilter !== 'archive') {
-      window.members.filter(match).filter(m => ui.clientFilter === 'all' || (ui.clientFilter === 'perhatian' ? flagsOf(m).length > 0 : ui.clientFilter === 'nocoach' ? !m.preferredCoachId : clientState(m) === ui.clientFilter))
-        .forEach(m => entries.push({ type: 'live', data: m, date: window.parseFlexibleDate(m.lastActivityDate || m.joinDate) }));
-    }
-    if (ui.clientFilter === 'archive' || (ui.clientFilter === 'all' && q)) {
+    // Mencari selalu melihat semua klien (aktif dan selesai) serta riwayat paket, apa pun filternya.
+    const filter = q ? 'all' : ui.clientFilter;
+    const desk = !isPhone(), solo = (window.coaches || []).length < 2, nextBy = nextSessions(), renewBy = {};
+    (window.renewals || []).forEach(function (r) { if (r.status === 'menunggu') renewBy[String(r.memberId)] = true; });
+    const live = window.members.filter(match).map(function (m) {
+      return { type: 'live', data: m, group: clientGroup(m, !!nextBy[String(m.id)]), next: nextBy[String(m.id)] || 0, date: window.parseFlexibleDate(m.lastActivityDate || m.joinDate) };
+    });
+    const pick = {
+      all: () => true, aktif: e => e.group === 'aktif', selesai: e => e.group === 'selesai',
+      perhatian: e => e.group === 'aktif' && flagsOf(e.data).length > 0, nocoach: e => !e.data.preferredCoachId, archive: () => false,
+    }[filter] || (e => clientState(e.data) === filter);
+    let entries = live.filter(pick);
+    const done = filter === 'aktif' ? live.filter(e => e.group === 'selesai') : [];
+    if (filter === 'archive' || (filter === 'all' && q)) {
       (window.memberArchive || []).filter(match).forEach(a => entries.push({ type: 'archive', data: a, date: window.parseFlexibleDate(a.date) }));
     }
-    entries.sort(function (a, b) {
-      const live = a.type === 'live' && b.type === 'live';
-      if (live && ui.clientSort === 'perhatian') return flagsOf(b.data).length - flagsOf(a.data).length || b.date - a.date;
-      if (live && ui.clientSort === 'nama') return String(a.data.name || '').localeCompare(String(b.data.name || ''), 'id');
-      if (live && ui.clientSort === 'sisa') return remainingOf(a.data) - remainingOf(b.data) || b.date - a.date;
-      if (live && ui.clientSort === 'lama') { const x = sigOf(a.data), y = sigOf(b.data); return String((x && x.lastDone) || '0').localeCompare(String((y && y.lastDone) || '0')) || a.date - b.date; }
+    const left = m => (Number(m.totalSessions) || 0) ? remainingOf(m) : Infinity;
+    const order = function (a, b) {
+      if (a.type !== 'live' || b.type !== 'live') return a.type !== b.type ? (a.type === 'live' ? -1 : 1) : b.date - a.date;
+      if (ui.clientSort === 'berikut') {
+        if (a.group !== b.group) return a.group === 'aktif' ? -1 : 1;
+        if (a.next || b.next) return !a.next ? 1 : !b.next ? -1 : a.next - b.next;
+        return left(a.data) - left(b.data) || b.date - a.date;
+      }
+      if (ui.clientSort === 'perhatian') return flagsOf(b.data).length - flagsOf(a.data).length || b.date - a.date;
+      if (ui.clientSort === 'nama') return String(a.data.name || '').localeCompare(String(b.data.name || ''), 'id');
+      if (ui.clientSort === 'sisa') return remainingOf(a.data) - remainingOf(b.data) || b.date - a.date;
+      if (ui.clientSort === 'lama') { const x = sigOf(a.data), y = sigOf(b.data); return String((x && x.lastDone) || '0').localeCompare(String((y && y.lastDone) || '0')) || a.date - b.date; }
       return b.date - a.date;
-    });
-    if (!entries.length) {
-      setHTML(el, emptyState(q ? 'search-x' : 'users', q ? 'Tidak ditemukan' : 'Belum ada klien', q ? 'Coba kata kunci lain.' : 'Tambahkan klien pertama kamu.',
+    };
+    entries.sort(order);
+    done.sort(order);
+    if (!entries.length && !done.length) {
+      const none = q ? ['search-x', 'Tidak ditemukan', 'Coba kata kunci lain.'] : window.members.length ? ['users', 'Tidak ada klien di sini', 'Pilih filter lain.'] : ['users', 'Belum ada klien', 'Tambahkan klien pertama kamu.'];
+      setHTML(el, emptyState(none[0], none[1], none[2],
         q ? '' : '<button type="button" class="btn btn-secondary btn-sm" onclick="window.openAddMemberModal()">' + icon('user-plus') + 'Klien baru</button>'));
       return;
     }
-    // Sesi berikutnya dan permintaan perpanjang, satu kali lewat data.
-    const desk = !isPhone(), now = Date.now(), nextBy = {}, renewBy = {}, solo = window.isSoloCoach();
-    window.schedules.forEach(function (s) {
-      if (!s.memberId || isAvailable(s) || isDone(s)) return;
-      const t = new Date(s.start).getTime(), k = String(s.memberId);
-      if (t >= now && (!nextBy[k] || t < nextBy[k])) nextBy[k] = t;
-    });
-    (window.renewals || []).forEach(function (r) { if (r.status === 'menunggu') renewBy[String(r.memberId)] = true; });
-    // S8: judul grup menyebut dasar pengelompokan dan mengikuti urutan terpilih; tanpa pembagi bila hanya satu grup atau sedang mencari.
+    // S8: judul grup menyebut dasar pengelompokan dan mengikuti urutan terpilih; tanpa pembagi bila hanya satu grup, sedang mencari,
+    // atau urut sesi berikutnya (tanggalnya sudah ada di tiap baris).
     const groupOf = function (e) {
       const sort = ui.clientSort, m = e.data, month = () => MONTHS[e.date.getMonth()] + ' ' + e.date.getFullYear();
       if (e.type !== 'live') return 'Riwayat paket · ' + month();
+      if (sort === 'berikut') return '';
       if (sort === 'sisa') return 'Sisa sesi · ' + ({ empty: 'Habis', low: 'Hampir habis', active: 'Masih ada' }[clientState(m)] || 'Masih ada');
       if (sort === 'perhatian') return flagsOf(m).length ? 'Perlu perhatian' : 'Tanpa tanda perhatian';
       if (sort === 'nama') { const c = String(m.name || '').trim().charAt(0).toUpperCase(); return 'Nama · ' + (/[A-Z]/.test(c) ? c : '#'); }
@@ -4961,19 +5008,26 @@
       }
       return (e.date.getTime() > 0 ? 'Terakhir aktif · ' + month() : 'Terakhir aktif · Belum ada');
     };
+    const row = e => e.type === 'live' ? clientRow(e.data, { desk: desk, next: e.next, renew: !!renewBy[String(e.data.id)], solo: solo }) : archiveRow(e.data);
+    const listHtml = items => '<div class="list stagger' + (ui.clientView === 'list' ? ' cl-view-list' : '') + '">' + items + '</div>';
     const labels = q ? [] : entries.map(groupOf), many = labels.some(l => l !== labels[0]);
-    let html = '', group = '';
+    let top = '', rows = '', group = '';
     // Fase AE: semua klien tanpa coach sekaligus diberi coach (pemilik).
-    if (ui.clientFilter === 'nocoach' && !window.isCoachRole()) {
-      html += '<div class="card-flat row-between" style="gap:12px;margin-bottom:12px"><p class="li-sub" style="margin:0">' + entries.length + ' klien belum punya coach. Coach hanya melihat klien miliknya.</p>' +
+    if (filter === 'nocoach' && !window.isCoachRole()) {
+      top = '<div class="card-flat row-between" style="gap:12px;margin-bottom:12px"><p class="li-sub" style="margin:0">' + entries.length + ' klien belum punya coach. Coach hanya melihat klien miliknya.</p>' +
         '<button type="button" class="btn btn-primary btn-sm" onclick="window.mcoachOpen(null)">' + icon('user-check') + 'Tetapkan coach</button></div>';
     }
     entries.forEach(function (e, i) {
       const g = labels[i];
-      if (many && g !== group) { html += '<div class="group-label month-divider"><span>' + h(g) + '</span></div>'; group = g; }
-      html += e.type === 'live' ? clientRow(e.data, { desk: desk, date: e.date, next: nextBy[String(e.data.id)], renew: !!renewBy[String(e.data.id)], solo: solo }) : archiveRow(e.data);
+      if (many && g !== group) { rows += '<div class="group-label month-divider"><span>' + h(g) + '</span></div>'; group = g; }
+      rows += row(e);
     });
-    setHTML(el, '<div class="list stagger' + (ui.clientView === 'list' ? ' cl-view-list' : '') + '">' + html + '</div>');
+    let html = top + (entries.length ? listHtml(rows) : '<p class="cl-none">Tidak ada klien aktif.</p>');
+    if (done.length) {
+      html += '<button type="button" class="cl-done" id="cl-done-toggle" aria-expanded="' + ui.clientDoneOpen + '" onclick="window.toggleClientDone()"><span>Selesai (' + done.length + ')</span>' + icon(ui.clientDoneOpen ? 'chevron-up' : 'chevron-down') + '</button>' +
+        (ui.clientDoneOpen ? listHtml(done.map(row).join('')) : '');
+    }
+    setHTML(el, html);
     staggerIndex(el);
     highlightSelection();
     refocusRow(fKey);
@@ -4987,47 +5041,43 @@
     if (x.renew && fl.indexOf('perpanjang') === -1) fl.push('perpanjang');   // permintaan terbaru lebih cepat dari sinyal server
     let out = fl.filter(f => FLAG_TEXT[f]).map(f => flagHtml(FLAG_TEXT[f](m, g))).join('');
     const ts = (window.taskSummary || {})[String(m.id)] || {}, tOpen = Number(ts.open) || 0;
-    if (tOpen && fl.indexOf('pr-telat') === -1) out += '<span class="pill soft num cc-pr">PR ' + tOpen + '</span>';
-    return out ? '<div class="cc-flags">' + out + '</div>' : '';
+    if (tOpen && fl.indexOf('pr-telat') === -1) out += '<span class="cc-pr num">' + tOpen + ' PR</span>';
+    return out ? '<span class="cc-flags">' + out + '</span>' : '';
   }
-  // Batang 4 minggu + perubahan berat (kartu PC).
-  function clientTrendHtml(m) {
-    const g = sigOf(m);
-    if (!g) return '';
-    const mx = Math.max.apply(null, g.weeks.concat([1]));
-    return '<div class="cc-trend" title="Sesi 4 minggu terakhir"><span class="cc-bars" aria-hidden="true">' + g.weeks.map(n => '<i style="height:' + Math.max(12, Math.round(n / mx * 100)) + '%"' + (n ? '' : ' class="z"') + '></i>').join('') + '</span>' +
-      (g.weightDelta != null && g.weightDelta !== 0 ? '<span class="cc-wd num">' + (g.weightDelta < 0 ? '↓' : '↑') + ' ' + String(Math.abs(wOut(g.weightDelta))).replace('.', ',') + ' ' + wU() + '</span>' : '') + '</div>';
-  }
-  // Kartu PC: coach (kalau lebih dari satu) dan terakhir aktif. Disembunyikan di HP dan di daftar ringkas.
+  // Laptop: coach (nama depan, hanya bila ada 2+ coach) dan latihan terakhir (bila tandanya belum menyebutnya). Disembunyikan di HP.
   let lastFmt = null;
   function clientMeta(m, x) {
-    if (!lastFmt) lastFmt = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-    const last = x.date && x.date.getTime() > 0 ? lastFmt.format(x.date) : '-';
-    return '<div class="cc-meta">' + clientTrendHtml(m) +
-      (x.solo ? '' : '<p class="cc-line cc-coach">' + icon('dumbbell') + '<span class="truncate">' + h(m.preferredCoachName || 'Belum ada coach') + '</span></p>') +
-      '<p class="cc-line cc-last">' + icon('history') + '<span class="truncate">Aktif terakhir ' + h(last) + '</span></p></div>';
+    const g = sigOf(m);
+    let out = '';
+    if (!x.solo) {
+      const words = String(m.preferredCoachName || '').trim().split(/\s+/);
+      out += '<span class="cc-meta cc-coach">' + h((words[0] === 'Coach' ? words[1] : words[0]) || 'Tanpa coach') + '</span>';
+    }
+    if (g && g.flags.indexOf('inaktif') === -1) {
+      if (!lastFmt) lastFmt = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' });
+      out += '<span class="cc-meta cc-last">' + h(g.lastDone ? 'Latihan ' + lastFmt.format(new Date(tzAt(g.lastDone, '12:00'))) : 'Belum latihan') + '</span>';
+    }
+    return out;
   }
+  // Baris klien: nama, sesi berikutnya, sisa sesi dalam kata-kata. Kartu PC memuat isi yang sama dengan urutan yang sama.
   function clientRow(m, x) {
     x = x || {};
     const total = Number(m.totalSessions) || 0, rem = remainingOf(m), st = clientState(m);
     const nx = x.next ? new Date(x.next) : null;
     const nextTxt = nx ? fmtShort(nx) + ' · ' + fmtTime(nx) : 'Belum ada jadwal';
     const hp = st === 'held' && window.holdPillInfo ? window.holdPillInfo(m.id) : null;   // Fase AD1: "Cuti s/d 2 Des", "Sakit", "Nonaktif"
-    const stTxt = hp ? hp.label : st === 'empty' ? 'Habis' : st === 'low' ? 'Hampir habis' : '';
     return '<div class="list-item interactive client-card" role="button" tabindex="0" data-key="client:' + h(m.id) + '" onclick="window.openProfile(\'' + h(m.id) + '\')" onkeydown="if(event.key===\'Enter\')this.click()">' +
       avatar(m.photo, m.name) +
       '<div class="grow"><h4 class="li-title truncate">' + h(m.name) + '</h4>' +
-      '<p class="cc-sub"><span class="cc-next' + (nx ? '' : ' none') + '">' + h(nextTxt) + '</span>' + (m.packageName ? '<span class="cc-sep" aria-hidden="true"> · </span><span class="cc-pkg">' + h(m.packageName) + '</span>' : '') + '</p>' +
-      clientFlagsHtml(m, x) + (x.desk ? clientMeta(m, x) : '') + '</div>' +
-      '<div class="li-trail cc-trail"><p class="cc-count num"><b>' + rem + '</b><span>/' + total + '</span></p>' +
-      '<div class="meter cc-meter' + (st === 'low' ? ' low' : st === 'empty' ? ' m-empty' : '') + '" aria-hidden="true"><i style="width:' + (total ? Math.min(100, Math.round(rem / total * 100)) : 0) + '%"></i></div>' +
-      (stTxt ? '<p class="cc-st' + (st === 'empty' ? ' warn' : st === 'held' ? ' held' : ' low') + '">' + h(stTxt) + '</p>' : '') + '</div></div>';
+      '<p class="cc-next' + (nx ? '' : ' none') + '">' + h(nextTxt) + '</p>' +
+      '<div class="cc-info">' + (x.desk ? clientMeta(m, x) : '') + (hp ? '<span class="cc-st held">' + h(hp.label) + '</span>' : '') + clientFlagsHtml(m, x) + '</div></div>' +
+      '<p class="cc-left num' + (total && rem === 0 ? ' warn' : total && rem <= 2 ? ' low' : '') + '">' + h(total ? 'Sisa ' + rem + ' dari ' + total : 'Tanpa batas') + '</p></div>';
   }
 
   function archiveRow(a) {
     return '<div class="list-item interactive muted-item client-card" role="button" tabindex="0" data-key="client:' + h(a.id) + '" onclick="window.openProfile(\'' + h(a.id) + '\')" onkeydown="if(event.key===\'Enter\')this.click()">' +
-      avatar(a.photo, a.name) + '<div class="grow"><h4 class="li-title truncate">' + h(a.name) + '</h4><p class="cc-sub truncate">' + h(a.packageName || 'Paket') + ' · ' + (a.totalSessions || 0) + ' sesi · ' + h(a.date) + '</p></div>' +
-      '<div class="li-trail"><span class="pill soft cc-state">' + icon(a.jenis === 'Baru' ? 'user-plus' : 'history') + h(a.jenis || 'Riwayat') + '</span></div></div>';
+      avatar(a.photo, a.name) + '<div class="grow"><h4 class="li-title truncate">' + h(a.name) + '</h4><p class="cc-next none">' + h(a.packageName || 'Paket') + ' · ' + (a.totalSessions || 0) + ' sesi · ' + h(a.date) + '</p></div>' +
+      '<p class="cc-left cc-state">' + h(a.jenis || 'Riwayat') + '</p></div>';
   }
   window.updateMemberUI = function () { if (window.currentView === 'clients') renderClientList(); };
 
