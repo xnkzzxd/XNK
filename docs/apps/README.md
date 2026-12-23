@@ -26,7 +26,7 @@ All are thin shells around web pages, so a web release updates all of them. New 
 | Client "XNK" | app.xnkcoach.id | ready | ready | ready | Home Screen |
 | Coach "XNK Coach" | coach.xnkcoach.id | ready | + | + | Home Screen |
 | Owner "XNK HQ" | xnkcoach.id/adminxnk | + | + | + | Home Screen |
-| Content "XNK Konten" | xnkcoach.id/konten/ | + | + | + | Home Screen |
+| Content "XNK Konten" | konten.xnkcoach.id | + | + | + | Home Screen |
 | "Coach Vinna" (coach) | coachvin.my.id | + | + | + | Home Screen |
 | "Vinna" (client) | coachvin.my.id/klien/ | + | + | + | Home Screen |
 
