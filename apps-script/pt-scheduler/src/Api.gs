@@ -37,7 +37,7 @@ function _apiTable_() {
     hubPayDecide: hubPayDecide,
     hubNotify: hubNotify,
     getCoachReviews: getCoachReviews,
-    // admin: admin token (194)
+    // admin: admin token (195)
     setAdminLanguage: setAdminLanguage,
     setCoachCurrency: setCoachCurrency,
     setCoachTimeZone: setCoachTimeZone,
@@ -181,6 +181,7 @@ function _apiTable_() {
     getPosterData: getPosterData,
     getPosterResults: getPosterResults,
     getPosterStory: getPosterStory,
+    getPosterSlots: getPosterSlots,
     getRatingReport: getRatingReport,
     markReviewsSeen: markReviewsSeen,
     setReviewHidden: setReviewHidden,
@@ -462,6 +463,7 @@ function _apiAdmin_() {
     getPosterData: 1,
     getPosterResults: 1,
     getPosterStory: 1,
+    getPosterSlots: 1,
     getRatingReport: 1,
     markReviewsSeen: 1,
     setReviewHidden: 1,

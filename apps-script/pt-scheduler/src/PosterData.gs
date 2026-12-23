@@ -9,7 +9,7 @@
 const POSTER_XNK = { title: 'XNK Coach', url: 'https://xnk.web.id', tiers: [{key: 'free', name: 'Free', bulanan: 0, limit: '1 coach · sampai 3 klien aktif', fit: 'Untuk mencoba, atau PT dengan sedikit klien.'}, {key: 'starter', name: 'Starter', bulanan: 99000, limit: '1 coach · sampai 10 klien aktif', fit: 'Untuk PT yang baru mulai merapikan klien.'}, {key: 'pro30', name: 'Pro 30', bulanan: 249000, limit: '1 coach · sampai 30 klien aktif', fit: 'Untuk PT full-time yang ingin klien bertahan lama.', popular: true}, {key: 'pro', name: 'Pro Unlimited', bulanan: 399000, limit: '1 coach · klien tanpa batas', fit: 'Untuk PT dengan banyak klien.'}, {key: 'studio', name: 'Studio', bulanan: 699000, limit: '5 coach · klien tanpa batas', fit: 'Untuk tim kecil, studio, atau gym.'}] };
 
 const POSTER_PERIODS = ['bulan', 'bulanLalu', '3bulan', 'semua'];
-const POSTER_LIMITS = { testimonials: 20, text: 280, slotsDays: 7 };
+const POSTER_LIMITS = { testimonials: 20, text: 280, slotsDays: 7, rangeDays: 31, monthsAhead: 3 };
 
 /** Nyala bawaan (pilihan pemilik, seperti kartu bagikan); POSTER_ENABLED=false mematikannya. */
 function _posterEnabled_() {
@@ -46,6 +46,68 @@ function _publicPageFrom_(site) {
   if (/^https:\/\/xnk\.web\.id\/[a-z0-9-]+$/.test(s)) return s + '/info/';
   if (/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}$/i.test(s)) return s + '/klien/';
   return home;
+}
+
+/** Murni: hari terakhir poster slot = akhir bulan ketiga sesudah bulan ini. */
+function _posterLastDay_(today) {
+  return new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) + POSTER_LIMITS.monthsAhead, 0)).toISOString().slice(0, 10);
+}
+
+/** Murni: satu hari mesin slot → tanggal dan jam saja. times = masih kosong; past = jam yang sudah lewat (hari ini). */
+function _posterDay_(d) {
+  const at = function(h) { return h.t || ('0' + h.hour).slice(-2) + ':00'; };
+  return {
+    date: d.date, dow: d.dow, closed: d.closed,
+    times: d.hours.filter(function(h) { return h.free > 0 && !h.past && !h.off; }).map(at),
+    past: d.hours.filter(function(h) { return h.past; }).map(at)
+  };
+}
+
+/**
+ * Murni: pola mingguan poster bulanan, Senin dulu. Satu jam ikut sebuah hari bila kosong pada minimal satu tanggalnya;
+ * some = tidak kosong di semua tanggal yang tersisa (ditandai * di poster). Jam yang sudah lewat hari ini tidak dihitung.
+ */
+function _posterPattern_(days) {
+  return [1, 2, 3, 4, 5, 6, 0].map(function(dow) {
+    const list = (days || []).filter(function(d) { return d.dow === dow; });
+    if (!list.length) return null;
+    const seen = {};
+    list.forEach(function(d) { d.times.forEach(function(t) { seen[t] = true; }); });
+    const times = Object.keys(seen).sort().map(function(t) {
+      const left = list.filter(function(d) { return (d.past || []).indexOf(t) === -1; });
+      return { t: t, some: left.some(function(d) { return d.times.indexOf(t) === -1; }) };
+    });
+    return { dow: dow, closed: list.every(function(d) { return d.closed; }), times: times };
+  }).filter(Boolean);
+}
+
+/** Lama sesi dan jeda coach poster (menit), untuk menulis rentang "08.00–11.00". */
+function _posterSesi_(coach) { return { dur: (coach && coach.dur) || 60, gap: (coach && coach.gap) || 0 }; }
+
+/** Jam kosong coach poster untuk `days` hari mulai `from` (tanpa nama atau nomor siapa pun). */
+function _posterSlotDays_(coach, from, days) {
+  const multi = _activeCoaches_().length >= 2;
+  const ahead = Math.round((Date.parse(_posterLastDay_(_todayWib_())) - Date.parse(_todayWib_())) / 86400000);
+  return _openSlotsCached_({ from: from, days: days, coachId: multi && coach ? coach.id : '' }, new Date(), null, false, null, ahead);
+}
+
+/** Admin: jam kosong satu rentang (maksimal 31 hari, sampai akhir bulan ketiga) untuk poster hari / minggu / bulan. */
+function getPosterSlots(token, req) {
+  requireAdmin_(token);
+  if (!_posterEnabled_()) throw new Error('Poster sedang dimatikan.');
+  req = req || {};
+  const today = _todayWib_(), last = _posterLastDay_(today);
+  if (!_validDate_(req.from) || !_validDate_(req.to)) throw new Error('Tanggal tidak valid.');
+  const from = req.from < today ? today : String(req.from);
+  const to = req.to > last ? last : String(req.to);
+  const coach = _posterCoach_(req.coachId);
+  const n = from > to ? 0 : Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
+  if (n > POSTER_LIMITS.rangeDays) throw new Error('Rentang paling banyak ' + POSTER_LIMITS.rangeDays + ' hari.');
+  const days = n ? _posterSlotDays_(coach, from, n).map(_posterDay_) : [];
+  return {
+    from: from, to: to, sesi: _posterSesi_(coach), pattern: _posterPattern_(days),
+    days: days.map(function(d) { return { date: d.date, dow: d.dow, closed: d.closed, times: d.times }; })
+  };
 }
 
 /** Murni: rentang tanggal WIB untuk periode hasil coaching. */
@@ -201,7 +263,7 @@ function _posterData_(opts) {
     return { id: p.id, nama: p.namaPaket, kategori: p.kategori, harga: p.harga, sesi: p.jumlahSesi, durasi: p.durasi || '', benefit: (p.benefit || []).slice(0, 4), tipe: p.tipe || '' };
   });
 
-  const slotDays = _openSlotsCached_({ days: POSTER_LIMITS.slotsDays, coachId: multi && coach ? coach.id : '' }, new Date());
+  const slotDays = _posterSlotDays_(coach, today, POSTER_LIMITS.slotsDays);
   const slots = slotDays.map(function(d) {
     const open = d.hours.filter(function(h) { return h.free > 0 && !h.past && !h.off; });
     if (!d.step) return { date: d.date, dow: d.dow, closed: d.closed, hours: open.map(function(h) { return h.hour; }) };
@@ -222,6 +284,8 @@ function _posterData_(opts) {
     coaches: owner && multi ? active.map(function(c) { return { id: c.id, name: c.name }; }) : [],
     packages: packages,
     slots: slots,
+    sesi: _posterSesi_(coach),
+    last: _posterLastDay_(today),
     testimonials: _posterTestimonials_(ids, nameOf, owner && !multi),
     rating: coach && _coachRatingOn_() ? _coachRatingOf_(coach.id) : null,   // Fase AK: jenis poster "Rating klien"
     results: results,
