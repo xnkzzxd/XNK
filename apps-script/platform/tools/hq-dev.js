@@ -11,6 +11,8 @@ const { createHq, pure } = require(path.join(HERE, 'adapters', 'hq.js'));
 const { createHq2, rules } = require(path.join(HERE, 'adapters', 'hq2.js'));
 const { applySql } = require(path.join(HERE, 'tests', 'pg-schema.js'));
 const { hqFiles } = require(path.join(__dirname, 'build-hq.js'));
+const U = require(path.join(HERE, 'adapters', 'usage.js'));
+const { createHealth } = require(path.join(HERE, 'adapters', 'health.js'));
 
 const PIN = '123456';
 const SCH = 'hqdev';
@@ -24,7 +26,7 @@ const PROOF = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91Jp
 async function seed(sql, legacy, now) {
   await sql.unsafe('create schema if not exists ' + SCH);
   await applySql(sql, 'set search_path to ' + SCH + ';\n' + fs.readFileSync(path.join(HERE, 'adapters', 'schema.sql'), 'utf8') + '\n' + fs.readFileSync(path.join(HERE, 'adapters', 'hq.sql'), 'utf8'));
-  for (const t of ['hq_log', 'hq_banners', 'hq_referrals', 'hq_code_uses', 'hq_codes', 'hq_perks', 'hq_history', 'hq_payments', 'hq_plans', 'hq_subs', 'hq_coaches', 'hq_settings', 'props', 'tenant_state', 'tenants', 'sheet_meta']) {
+  for (const t of ['hq_log', 'hq_banners', 'hq_referrals', 'hq_code_uses', 'hq_codes', 'hq_perks', 'hq_history', 'hq_payments', 'hq_plans', 'hq_subs', 'hq_coaches', 'hq_settings', 'props', 'tenant_state', 'tenants', 'sheet_meta', 'sheet_rows', 'usage_daily', 'usage_errors', 'usage_state']) {
     await sql.unsafe('delete from ' + SCH + '.' + t);
   }
   const pin = await legacy.hashSecret(PIN);
@@ -77,6 +79,35 @@ async function seed(sql, legacy, now) {
   await sql`insert into props (tenant_id, key, value) values ('claudia', 'PLAN_PAY_REQ', ${JSON.stringify({ id: 'r1', status: 'menunggu', tier: 'pro30', cycle: 'bulanan', amount: 249000, at: new Date(now - 5 * 3600e3).toISOString() })})`;
 }
 
+// T-3552: sample data for Kesehatan. sick = a stopped clock, one old backup and a burst of errors.
+async function seedHealth(sql, now, sick) {
+  const ago = min => now - min * 60000;
+  await U.setState(sql, 'tick', { start: ago(sick ? 41 : 2) - 700, end: ago(sick ? 41 : 2) });
+  await U.setState(sql, 'usage', { day: wib(now) });
+  const slugs = ['xnk', 'claudia', 'vinna', 'sari', 'andi', 'rina', 'dimas'];
+  for (const [i, s] of slugs.entries()) {
+    const old = sick && s === 'vinna';
+    const at = ago((old ? 75 : 9) * 60 + i * 2);
+    if (i < 3 && s !== 'claudia') await U.setState(sql, 'export:' + s, { at, full: at });
+    else await U.setState(sql, 'backup:' + s, { at });
+  }
+  const err = (min, where, tenant) => sql`insert into usage_errors (at, where_, tenant) values (${new Date(ago(min))}, ${where}, ${tenant})`;
+  await err(26 * 60, 'fn:saveWorkoutLog', 'vinna'); await err(26 * 60 + 4, 'fn:saveWorkoutLog', 'vinna'); await err(3 * 24 * 60, 'tick', 'claudia');
+  if (sick) for (let i = 0; i < 14; i++) await err(3 + i * 3, 'fn:getPortalMore', 'sari');
+  for (let i = 0; i < 7; i++) await sql`insert into usage_daily (day, calls, bytes) values (${wib(now, -i)}, ${[1240, 2110, 1980, 2304, 1650, 890, 1020][i]}, 1000000)`;
+  const sub = (t, n, kind, who) => sql`insert into sheet_rows (tenant_id, sheet, row_no, cells) values (${t}, 'PushSubs', ${n}, ${sql.json(['s' + n, kind, who, 'https://push.example/' + n])})`;
+  await sub('xnk', 2, 'admin', 'owner'); await sub('xnk', 3, 'member', 'm1'); await sub('xnk', 4, 'member', 'm2'); await sub('vinna', 2, 'admin', 'c'); await sub('sari', 2, 'member', 'm9');
+  await U.setState(sql, 'push:xnk', { days: { [wib(now)]: [38, 1, 0], [wib(now, -2)]: [51, 0, 1] } });
+  await U.setState(sql, 'push:vinna', { days: { [wib(now, -1)]: [12, 0, 0] } });
+}
+const HEAD = 'b7e41c9d0a2f4e6b8c1d3f5a7b9c0d2e4f6a8b1c';
+const fakeVersions = async (url) => {
+  const j = String(url).includes('api.github.com') ? { ahead_by: 2, files: [{ filename: 'apps-script/platform/adapters/usage.js' }], commits: [{ sha: HEAD }] }
+    : String(url).includes('app-latest') ? { code: 34, at: new Date(Date.now() - 30 * 3600e3).toISOString() }
+      : { commit: HEAD, built: new Date(Date.now() - 2 * 3600e3).toISOString() };
+  return { ok: true, json: async () => j };
+};
+
 async function main() {
   const PG = process.env.XNK_PG_URL;
   if (!PG) throw new Error('Set XNK_PG_URL (a local Postgres).');
@@ -108,7 +139,10 @@ async function main() {
   const mail = { send: async (m) => { mails.push(m); console.log('mail →', m.to, m.subject); return 'ok'; } };
   const legacy = createHq({ sql, pure: P, fetch, mail, ownerEmail: 'pemilik@xnkcoach.id', rules: R });
   await seed(sql, legacy, Date.now());
-  const hq2 = createHq2({ sql, pure: P, legacy, mail,
+  await seedHealth(sql, Date.now(), process.env.HQ_DEV_SICK === '1');
+  const health = createHealth({ sql, usage: U, mail, ownerEmail: 'pemilik@xnkcoach.id', fetch: fakeVersions, engineSha: '01bb33d783da845d39d65d0a0df35d7a7a8942d0', repo: 'xnkzzxd/XNK',
+    sites: [{ key: 'klien', url: 'https://app.example/version.json' }, { key: 'coach', url: 'https://coach.example/version.json' }], androidUrl: 'https://example/app-latest/version.json' });
+  const hq2 = createHq2({ sql, pure: P, legacy, mail, health,
     addCoach: async (f) => {
       await sql`insert into hq_coaches (slug, exec, secret, source) values (${f.slug}, ${ENG(f.slug)}, ${SECRET(9)}, 'signup')`;
       await sql`insert into tenants (tenant_id, brand, email) values (${f.slug}, ${f.name}, ${f.email})`;
@@ -139,4 +173,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { seed, PIN };
+module.exports = { seed, seedHealth, PIN };

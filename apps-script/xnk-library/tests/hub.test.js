@@ -96,7 +96,14 @@ test('landing bisa dipasang: manifest, ikon, service worker hanya untuk halaman 
   for (const no of ['/claudia/', '/claudia/klien/', '/claudia/sw-app.js', '/claudia/klien/index.html', '/404.html']) assert.ok(!own.test(no), no);
   assert.ok(sw.includes("k.indexOf('xnk-hub-') === 0 && k !== CACHE"), 'hanya menghapus cache miliknya sendiri');
   assert.notEqual(hub.build({ coaches: [] }).files['sw.js'], sw, 'nama cache ikut isi landing');
-  for (const f of ['XNK-Android.apk', 'XNK-Windows.msi', 'XNK-macOS.dmg']) assert.ok(files['index.html'].includes('/releases/download/app-latest/' + f), f);
+  // One card per app, so coaches and clients never get each other's app.
+  for (const [role, title] of [['coach', 'Untuk coach'], ['klien', 'Untuk klien']]) {
+    const card = files['index.html'].split('id="app-' + role + '"')[1].split('</ul>')[0];
+    assert.ok(card.includes('<h3>' + title + '</h3>'), title);
+    assert.deepEqual([...card.matchAll(/href="([^"]+)"/g)].map(m => m[1]).filter(h => h[0] !== '#'),
+      ['android', 'iphone', 'windows', 'mac'].map(o => 'https://xnkcoach.id/aplikasi/?untuk=' + role + '#' + o));
+  }
+  assert.ok(!files['index.html'].includes('/releases/download/'), 'no direct file links');
 });
 
 test('build: penyimpanan per slug dipasang inline sebelum skrip apa pun, service worker punya awalan dan hash unik', () => {

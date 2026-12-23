@@ -53,6 +53,8 @@ jobs:
         run: node apps-script/pt-scheduler/tools/report-check.js
       - name: Poster check (Fase AG; every coach poster inside its margins, editor on phone and desktop)
         run: node apps-script/pt-scheduler/tools/poster-check.js
+      - name: Content from XNK check (T-3554; tips, exercises, templates in both apps, same calls as without)
+        run: node apps-script/pt-scheduler/tools/lapisan-check.js
       - name: Host check (the static page answers its own host messages, service worker, offline open)
         run: node apps-script/pt-scheduler/tools/host-check.js
       - name: Site check (/ is the static panel, /legacy/ the old wrapper, workers do not clash; rollback build)
@@ -146,7 +148,7 @@ jobs:
       - name: New engine tests (apps-script/platform/tests, Postgres included)
         env:
           XNK_PG_URL: postgres://postgres:postgres@localhost:5432/xnk_test
-        run: node --test apps-script/platform/tests/*.test.js
+        run: node --test --test-concurrency=1 apps-script/platform/tests/*.test.js   # one file at a time: they share one database (a parallel schema apply deadlocked a write)
       # T-3113: the whole pt-scheduler suite on the new engine's sheet model, with a database round trip after
       # every call. TZ = the script's zone, so the tests' own date helpers agree with the server code (the engine
       # itself brings Jakarta time on a UTC machine; tests/adapters.test.js checks that part).
@@ -169,7 +171,16 @@ jobs:
   browser-engine:
     name: browser check (new engine)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45   # takes 27–30 minutes; a slow browser download alone used to push it over 30
+    services:
+      postgres:   # only for the XNK Konten step
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: xnk_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -178,6 +189,14 @@ jobs:
       - uses: ./.github/actions/setup-playwright
         with:
           version: ${{ env.PLAYWRIGHT_VERSION }}
+      # T-3553: the Content Manager's own page on a real Postgres, three sizes, light and dark (about a minute).
+      - name: XNK Konten in the browser
+        env:
+          XNK_PG_URL: postgres://postgres:postgres@localhost:5432/xnk_test
+        run: |
+          npm ci --prefix apps-script/platform
+          node apps-script/platform/tools/konten-check.js
+          node apps-script/platform/tools/konten-isi-check.js
       - name: Browser check against the static build, answered by the new engine
         env:
           XNK_ENGINE: '1'

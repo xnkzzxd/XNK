@@ -25,7 +25,7 @@ import java.util.ArrayList;
 // navigator.share and cannot download blob: links, so the page (Bagikan.html) hands the finished image or video to
 // window.XNKFiles as base64. share() opens Android's share sheet, save() writes to Pictures/XNK (Movies/XNK for video).
 // Since 2026-12-18 save() also takes PDF / Excel / CSV (any <a download> of a blob in the page, see part 42).
-// Only answers while the top page is on xnkcoach.id, like XNKPush.
+// Only answers while the top page is on one of our app sites (WebActivity.pageOurs), like XNKPush.
 final class XnkFiles {
     private final Activity act;
 

@@ -124,7 +124,7 @@ test('app: the static page does the old wrapper\'s jobs itself (host-local, offl
   const oj = Object.keys(files).find(n => /^offline\.[0-9a-f]{10}\.js$/.test(n));
   const oc = Object.keys(files).find(n => /^offline\.[0-9a-f]{10}\.css$/.test(n));
   assert.ok(hl && oj && oc, 'host-local, offline.js and offline.css are in the build');
-  assert.equal(files[hl], root('host-local.js'));      // one source each, at the repo root
+  assert.equal(files[hl], root('host-local.js') + '\n' + root('new-version.js'));      // one source each, at the repo root
   assert.equal(files[oj], root('offline.js'));
   assert.equal(files[oc], root('offline.css'));
   // host-local runs before the app scripts; offline.js is written with the mode that fits the URL

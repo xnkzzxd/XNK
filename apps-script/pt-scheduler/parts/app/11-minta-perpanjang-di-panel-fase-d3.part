@@ -397,7 +397,7 @@
     return '<div class="section-head"><h3 class="section-title">Jelajahi</h3></div><div class="stack" style="gap:2px">' +
       teaserRow('public-program', 'activity', 'Latihan & PR', prSub) +
       teaserRow('public-progress', 'trending-up', 'Progres', chSub) +
-      teaserRow('public-info', 'megaphone', 'Info & Tips', infoHasNew() ? 'Ada info baru dari coach' : 'Pengumuman dan tips dari coach', infoHasNew()) + '</div>';
+      teaserRow('public-info', 'megaphone', 'Info & Tips', infoHasNew() ? 'Ada info baru' : 'Pengumuman dan tips', infoHasNew()) + '</div>';
   }
   function renderTeasers() { const el = $('pub-teasers'); if (el) setHTML(el, teasersInner()); }
 
@@ -600,7 +600,7 @@
     const c = window.myContent;
     if (!c || c.state !== 'ok') return insSkel('Info & Tips');
     const n = c.list.length;
-    return insightHeroHtml({ slim: true, eyebrow: 'Info & Tips', stats: [{ v: String(n), l: 'Info tayang' }, { v: String(c.list.filter(x => x.tipe === 'video').length), l: 'Video' }], text: infoHasNew() ? 'Ada info baru dari coach. Cek dulu ya.' : (n ? 'Kamu sudah membaca semua info terbaru.' : 'Belum ada info dari coach.') });
+    return insightHeroHtml({ slim: true, eyebrow: 'Info & Tips', stats: [{ v: String(n), l: 'Info tayang' }, { v: String(c.list.filter(x => x.tipe === 'video').length), l: 'Video' }], text: infoHasNew() ? 'Ada info baru. Cek dulu ya.' : (n ? 'Kamu sudah membaca semua info terbaru.' : 'Belum ada info dari coach.') });
   }
   function moreHeroHtml() {
     const q = insQuota(), w = window.myWeek && !window.myWeek.error ? window.myWeek : null;

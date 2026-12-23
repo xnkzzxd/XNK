@@ -118,11 +118,11 @@
   <div class="a2hs hide" id="a2hs" role="region" aria-label="Pasang di Layar Utama">
     <div class="a2hs-row">
       <span class="a2hs-ico"><i data-lucide="square-plus"></i></span>
-      <p>Pasang XNK di Layar Utama supaya terbuka penuh tanpa bar Safari: ketuk <i data-lucide="share" class="share-ico"></i> <b>Bagikan</b>, lalu <b>Tambahkan ke Layar Utama</b>.</p>
+      <p>Pasang XNK di Layar Utama.</p>
     </div>
     <div class="a2hs-actions">
       <button type="button" class="btn btn-on-ink-ghost btn-sm" onclick="window.a2hsClose(false)">Nanti</button>
-      <button type="button" class="btn btn-on-ink btn-sm" onclick="window.a2hsClose(true)">Mengerti</button>
+      <button type="button" class="btn btn-on-ink btn-sm" onclick="window.a2hsClose(true); window.iosInstall()">Cara pasang</button>
     </div>
   </div>
 
@@ -548,6 +548,13 @@
         <button type="button" class="btn btn-secondary" onclick="window.closeModal()">Nanti</button>
         <button type="button" class="btn btn-primary" onclick="window.markNotificationsRead()"><i data-lucide="check"></i> Tandai dibaca</button>
       </div>
+    </div>
+
+    <!-- Satu tips Dari XNK, dari lonceng coach (T-3554, part 45) -->
+    <div class="sheet sm hide" id="sheet-xnk" role="dialog" aria-modal="true" aria-labelledby="xnk-title">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="xnk-title">Info &amp; Tips</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <div class="sheet-body" id="xnk-body"></div>
     </div>
 
     <!-- Yang baru (T-3506): sekali per perangkat sesudah pembaruan, isi di part 44 -->

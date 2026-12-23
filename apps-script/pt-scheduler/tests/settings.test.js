@@ -24,6 +24,9 @@ test('getAppSettings returns today\'s defaults until the admin changes something
 
 test('updateAppSettings saves every field, and getAppSettings reflects it back', () => {
   const env = seededEnv();
+  // The seeded sessions sit at "now + 2 / 3 days"; on some days and hours they fall outside the new Sunday hours and the
+  // answer rightly gains hoursLeftOut (T-3507, tested in studio-breaks.test.js). Without sessions this test is the same at any time.
+  env.ss.getSheetByName('Schedules').deleteRows(2, 2);
   const token = env.adminToken();
   const hours = Object.assign({}, DEFAULT_HOURS, { 0: [8, 10] });
   const res = env.call('updateAppSettings', token, {

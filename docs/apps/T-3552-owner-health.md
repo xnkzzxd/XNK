@@ -21,8 +21,8 @@ A page **Kesehatan** in `/adminxnk`, one call `hqHealth(token)`, owner only.
 
 ## Done when
 
-- [ ] Tests in `platform/tests/hq2.test.js`: owner only, empty database, each red state. `hq-check.js` covers phone and laptop.
-- [ ] A stopped clock is noticed (tested with a fake time).
+- [x] Tests in `platform/tests/hq2.test.js`: owner only, empty database, each red state. `hq-check.js` covers phone and laptop.
+- [x] A stopped clock is noticed (tested with a fake time).
 
 ## Start prompt
 

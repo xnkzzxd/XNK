@@ -426,24 +426,21 @@
   @media (prefers-color-scheme: dark) { .laptop .base { background: linear-gradient(#3a3a38, #222221); } }
   .phone-s { position: absolute; right: 0; bottom: 0; width: 23%; padding: .3rem; border-radius: 1.3rem; background: #1f1f1e; border: 1px solid #333331; box-shadow: 0 20px 40px -16px rgba(0,0,0,.55); }
   .phone-s img { border-radius: 1.05rem; aspect-ratio: 390 / 844; object-fit: cover; object-position: top; width: 100%; }
-  .tile { display: flex; flex-direction: column; gap: .35rem; text-decoration: none; min-height: 11rem; }
-  .tile .ic { margin-bottom: .6rem; }
-  .tile > b { font-size: 1.15rem; }
-  .tile small { color: var(--mut); font-size: .9rem; }
-  .card.ink.tile small { color: var(--band-mut); }
-  .tile .get, .tile .btn { margin-top: auto; }
-  .tile .get { display: inline-flex; align-items: center; gap: .45rem; font-weight: 700; padding-top: 1rem; }
-  .tile .get svg { width: 1.1rem; height: 1.1rem; }
-  a.tile:hover { border-color: var(--fg); }
-  .tile .note { margin-top: auto; padding-top: 1rem; }
-  @media (max-width: 559px) {
-    .apps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-    .apps .ink, .apps a.tile:last-child { grid-column: 1 / -1; }
-    .tile { min-height: 0; padding: 1rem; }
-    .tile .ic { margin-bottom: .2rem; }
-    .tile .get { padding-top: .6rem; }
-  }
-  #inst-ios, #inst-done, #inst-menu, #inst-btn[hidden] { display: none; }
+  .app-card { display: flex; flex-direction: column; }
+  .app-top { display: flex; align-items: center; gap: .85rem; }
+  .app-top h3 { margin: 0; line-height: 1.2; }
+  .app-top small, .app-card > p { color: var(--mut); font-size: .95rem; }
+  .app-card > p { margin: .9rem 0 1rem; }
+  .app-ic { flex: none; width: 3.25rem; height: 3.25rem; border-radius: .9rem; box-shadow: 0 0 0 1px var(--line); }
+  .app-card.ink .app-ic { filter: invert(1); box-shadow: none; }   /* the coach app has the white icon */
+  .app-card.ink .app-top small, .app-card.ink > p { color: var(--band-mut); }
+  .app-card ul { list-style: none; margin: auto 0 0; padding: 0; }
+  .app-card li { border-top: 1px solid var(--line); }
+  .app-card.ink li { border-color: var(--band-line); }
+  .app-card li a { display: flex; align-items: center; gap: .7rem; min-height: 3rem; text-decoration: none; color: inherit; }
+  .app-card li b { flex: 1; }
+  .app-card li span { font-size: .92rem; font-weight: 650; text-decoration: underline; text-underline-offset: .2em; }
+  .app-card li svg { width: 1.2rem; height: 1.2rem; }
 
   .resume { display: none; background: var(--soft); border-bottom: 1px solid var(--line); }
   .resume .wrap { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; justify-content: space-between; padding-top: .7rem; padding-bottom: .7rem; }
@@ -873,28 +870,36 @@
     <div class="wrap">
       <p class="kicker">08 · Aplikasi</p>
       <h2 id="aplikasi-judul" data-split>Pasang di HP<br>atau komputer.</h2>
-      <p class="intro">Buka XNK Coach seperti aplikasi biasa, langsung dari layar utama atau desktop.</p>
+      <p class="intro">Ada dua aplikasi. Pilih yang untuk Anda.</p>
       <div class="apps-wrap">
       <div class="devices" aria-hidden="true">
         <div class="laptop"><div class="scr"><img src="img/klien-desktop.jpg" alt="" width="1920" height="1200" loading="lazy"></div><div class="base"></div></div>
         <div class="phone-s"><img src="img/klien-latihan.jpg" alt="" width="390" height="844" loading="lazy"></div>
       </div>
       <div class="apps">
-        <div class="card ink tile">
-          <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg></span>
-          <b>Pasang dari browser</b>
-          <small>Paling ringan, selalu versi terbaru. Chrome, Edge, Safari.</small>
-          <button class="btn" type="button" id="inst-btn" hidden>Pasang aplikasi XNK Coach</button>
-          <p class="note" id="inst-menu">Buka menu <b>⋮</b> lalu pilih <b>Instal aplikasi</b> atau <b>Tambahkan ke layar utama</b>.</p>
-          <p class="note" id="inst-ios">Ketuk <b>Bagikan</b> lalu <b>Tambah ke Layar Utama</b>.</p>
-          <p class="note" id="inst-done">XNK Coach sudah terpasang di perangkat ini.</p>
+        <div class="card ink app-card" id="app-coach">
+          <div class="app-top"><img class="app-ic" src="icon-192.png" alt="" width="192" height="192" loading="lazy"><div><h3>Untuk coach</h3><small>Aplikasi XNK Coach</small></div></div>
+          <p>Atur klien, jadwal, program, dan pembayaran.</p>
+          <ul aria-label="XNK Coach">
+            <li><a href="https://xnkcoach.id/aplikasi/?untuk=coach#android"><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg><b>Android</b><span>Unduh</span></a></li>
+            <li><a href="https://xnkcoach.id/aplikasi/?untuk=coach#iphone"><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg><b>iPhone</b><span>Cara pasang</span></a></li>
+            <li><a href="https://xnkcoach.id/aplikasi/?untuk=coach#windows"><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg><b>Windows</b><span>Unduh</span></a></li>
+            <li><a href="https://xnkcoach.id/aplikasi/?untuk=coach#mac"><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg><b>Mac</b><span>Unduh</span></a></li>
+          </ul>
         </div>
-        <a class="card tile" href="https://github.com/xnkzzxd/XNK/releases/download/app-latest/XNK-Android.apk" rel="noopener"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg></span><b>Android</b><small>APK · Android 7 ke atas</small><span class="get"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Unduh</span></a>
-        <a class="card tile" href="https://github.com/xnkzzxd/XNK/releases/download/app-latest/XNK-Windows.msi" rel="noopener"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg></span><b>Windows</b><small>Penginstal .msi · Windows 10 dan 11</small><span class="get"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Unduh</span></a>
-        <a class="card tile" href="https://github.com/xnkzzxd/XNK/releases/download/app-latest/XNK-macOS.dmg" rel="noopener"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg></span><b>macOS</b><small>.dmg · Mac Apple silicon</small><span class="get"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Unduh</span></a>
+        <div class="card app-card" id="app-klien">
+          <div class="app-top"><img class="app-ic" src="icon-192.png" alt="" width="192" height="192" loading="lazy"><div><h3>Untuk klien</h3><small>Aplikasi XNK</small></div></div>
+          <p>Booking sesi, catat latihan, dan lihat progres.</p>
+          <ul aria-label="XNK">
+            <li><a href="https://xnkcoach.id/aplikasi/?untuk=klien#android"><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg><b>Android</b><span>Unduh</span></a></li>
+            <li><a href="https://xnkcoach.id/aplikasi/?untuk=klien#iphone"><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg><b>iPhone</b><span>Cara pasang</span></a></li>
+            <li><a href="https://xnkcoach.id/aplikasi/?untuk=klien#windows"><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg><b>Windows</b><span>Unduh</span></a></li>
+            <li><a href="https://xnkcoach.id/aplikasi/?untuk=klien#mac"><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg><b>Mac</b><span>Unduh</span></a></li>
+          </ul>
+        </div>
       </div>
       </div>
-      <p class="note" style="max-width:60rem">Belum ada di Play Store atau App Store. Android akan meminta izin memasang dari sumber ini; Windows bisa menampilkan peringatan SmartScreen (pilih <b>Info selengkapnya</b> lalu <b>Tetap jalankan</b>); di Mac, klik kanan aplikasinya lalu <b>Buka</b>.</p>
+      <p class="note">Belum ada di Play Store atau App Store.</p>
     </div>
   </section>
 
@@ -1304,20 +1309,6 @@
     });
   }
 
-  // Pasang aplikasi (PWA). Tombol muncul hanya bila browser menawarkan pemasangan (Chrome, Edge, Android).
-  var btn = document.getElementById('inst-btn'), deferred = null;
-  function show2(id) { ['inst-menu', 'inst-ios', 'inst-done'].forEach(function (x) { document.getElementById(x).style.display = x === id ? 'block' : 'none'; }); }
-  var installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true || /XNKAndroid|XNKiOS|Pake/.test(navigator.userAgent);
-  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  show2(installed ? 'inst-done' : ios ? 'inst-ios' : 'inst-menu');
-  addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; btn.hidden = false; show2(''); });
-  addEventListener('appinstalled', function () { deferred = null; btn.hidden = true; show2('inst-done'); });
-  btn.addEventListener('click', function () {
-    if (!deferred) return;
-    var d = deferred; deferred = null;
-    d.prompt();
-    d.userChoice.then(function (c) { btn.hidden = true; show2(c.outcome === 'accepted' ? 'inst-done' : 'inst-menu'); });
-  });
   if ('serviceWorker' in navigator) addEventListener('load', function () { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {}); });
 })();
 </script>

@@ -245,8 +245,23 @@
     },
     HtmlService: { XFrameOptionsMode: { ALLOWALL: 'ALLOWALL' } },
     ContentService: { MimeType: { JSON: 'JSON' }, createTextOutput: function (t) { return { setMimeType: function () { return this; }, content: t }; } },
-    Logger: { log: function () {} }
+    Logger: { log: function () {} },
+    XnkLayer: /[?&]xnk\b/.test(location.search) ? xnkLayer() : undefined   // T-3554: ?xnk = isi dari Content Manager
   };
+  function xnkLayer() {
+    var ago = function (h) { return new Date(Date.now() - h * 3600000).toISOString(); };
+    var tip = function (id, h, o) { return Object.assign({ id: id, tipe: 'tips', untuk: 'semua', judul: '', isi: '', url: '', kategori: '', sumber: '', sampai: '', dibuat: ago(h) }, o); };
+    return { v: 1, data: {
+      tips: [
+        tip('demo1', 2, { judul: 'Protein cukup, otot lebih mudah terbentuk', isi: 'Usahakan sekitar 1,6 g protein per kg berat badan sehari. Bagi ke 3 sampai 4 kali makan.', kategori: 'Gizi', sumber: 'Morton dkk., British Journal of Sports Medicine, 2018 (meta-analisis)' }),
+        tip('demo2', 5, { tipe: 'pengumuman', untuk: 'coach', judul: 'Poster jam kosong bisa per bulan', isi: 'Buka Coach, Profil, lalu Poster. Pilih hari, minggu, atau bulan.', kategori: 'Aplikasi' }),
+        tip('demo3', 26, { tipe: 'video', untuk: 'klien', judul: 'Cara catat latihan sendiri', url: 'https://xnkcoach.id/', kategori: 'Aplikasi' })
+      ],
+      ex: { '0025': { n: 'Barbell Bench Press', c: ['Lie on the bench with your eyes under the bar.', 'Lower the bar to your mid chest.', 'Press back up until your arms are straight.'] }, '0251': { h: 1 } },
+      tpl: [{ id: 't-demo', title: 'XNK Strong Start 2-Day', level: 'pemula-banget', goal: 'otot', d: [['Day A', [['ex:0025', 3], ['SQ', 3]]], ['Day B', [['ex:0025', 2], ['SQ', 3]]]] }],
+      tplOff: ['fb2-starter']
+    } };
+  }
 
   // The server code runs in this function's scope; `server(name)` looks a function up by name.
   var server = new Function(Object.keys(services).join(','), '/*__GS__*/\nreturn function (n) { try { return eval(n); } catch (e) { return undefined; } };')

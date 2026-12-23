@@ -60,6 +60,15 @@ async function run() {
       await page.click('.sheet-head [data-act="close"]');
       await page.click('[data-act="tab"][data-tab="sys"] >> visible=true');
       await page.waitForSelector('.meter'); await shot('12-sistem');
+      await page.click('[data-act="health"] >> visible=true'); await page.waitForSelector('.hero .stats');
+      await page.waitForFunction(() => !document.querySelector('.skel'));
+      await shot('15-kesehatan');
+      // a window as tall as the content shows the whole page, with the tab bar at its end (PC scrolls inside .main)
+      const tall = await page.evaluate(() => Math.max(document.documentElement.scrollHeight, document.getElementById('main').scrollHeight));
+      await page.setViewportSize({ width: dev.w, height: Math.max(dev.h, tall) });
+      await page.screenshot({ path: path.join(OUT, tag + '-15-kesehatan-penuh.png'), fullPage: true });
+      await page.setViewportSize({ width: dev.w, height: dev.h });
+      await page.click('#back'); await page.waitForSelector('[data-act="payinfo"]');
       await page.click('[data-act="plus"] >> visible=true'); await shot('13-tambah');
       await page.click('[data-act="add"]'); await page.fill('#ad-name', 'Bima Fitness'); await page.fill('#ad-email', 'bima@contoh.id'); await shot('14-coach-baru');
       await page.click('.sheet-head [data-act="close"]');

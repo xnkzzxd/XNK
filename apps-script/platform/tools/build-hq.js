@@ -35,12 +35,20 @@ function hqFiles(opts) {
   if (!ENGINE_RE.test(engine)) throw new Error('build-hq: alamat engine tidak valid: ' + engine);
   const read = n => fs.readFileSync(path.join(SRC, n), 'utf8');
   const css = read('hq.css');
-  const js = read('hq.js').split('__PLANS__').join(JSON.stringify(plans()));
+  // The Android app's update card (T-3550) rides in front of the page script (CSP: one same-origin script).
+  const card = fs.readFileSync(path.join(HERE, 'app', 'app-card.js'), 'utf8');
+  // "Versi baru siap" for a page left open (same file as the panel and portal).
+  const newVersion = fs.readFileSync(path.join(HERE, '..', '..', 'new-version.js'), 'utf8');
+  // T-3551: the owner's own apps (not on the public download page). A held app is not listed.
+  const DL = require('./build-aplikasi.js').DL;
+  const mine = require(path.join(HERE, '..', '..', 'android', 'apps.json')).apps.filter(a => ['hq', 'konten'].includes(a.key) && !a.hold)
+    .map(a => ({ name: a.name, files: [['Android', a.apk], ['Windows', a.desktop && a.desktop.msi], ['Mac', a.desktop && a.desktop.dmg]].filter(x => x[1]).map(x => [x[0], DL + x[1]]) }));
+  const js = card + '\n' + newVersion + '\n' + read('hq.js').split('__PLANS__').join(JSON.stringify(plans())).split('__APPS__').join(JSON.stringify(mine));
   if (/__[A-Z]+__/.test(js)) throw new Error('build-hq: penanda tersisa di hq.js.');
   const v = crypto.createHash('sha256').update(css + js).digest('hex').slice(0, 10);
   const origin = engine.replace(/^(https?:\/\/[^/]+).*$/, '$1');
   const csp = ["default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", 'font-src https://fonts.gstatic.com',
-    "img-src 'self' data:", 'connect-src ' + origin, "base-uri 'none'", "form-action 'none'", "manifest-src 'self'"].join('; ');
+    "img-src 'self' data:", "connect-src 'self' " + origin, "base-uri 'none'", "form-action 'none'", "manifest-src 'self'"].join('; ');
   let html = read('index.html');
   const map = { __CSP__: csp, __ENGINE__: engine + 'hq', __V__: v };
   for (const [k, val] of Object.entries(map)) html = html.split(k).join(val);

@@ -4449,4 +4449,16 @@ div.nb-row { cursor: default; }
   .pb:not(.own) .pf-day { max-height: 100%; }
   .pb:not(.own) .pf-list { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 }
+
+/* Isi dari Content Manager (part 45, T-3554) */
+#xnk-body { padding-top: 14px; }
+.xl-by { margin-left: auto; font-size: var(--fs-sm); font-weight: 700; color: var(--fg); }
+.cn-card.is-ink .xl-by { color: inherit; }
+.xl-src { font-size: var(--fs-sm); color: var(--fg-muted); overflow-wrap: anywhere; }
+.cn-card.is-ink .xl-src { color: inherit; opacity: .85; }
+.xl-sec { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border-strong); }
+.xl-head { display: flex; align-items: center; gap: 4px; }
+#xnk-body .cn-card { border: 0; padding: 0; background: none; color: inherit; }
+#xnk-body .cn-card.is-ink .pill { border-color: var(--border); color: inherit; }
+@media (min-width: 768px) { .cn-filter { max-width: 320px; } }
 </style>

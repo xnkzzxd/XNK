@@ -60,6 +60,7 @@ let live: any = null;
 const cold = { fetchMs: 0, evalMs: 0, at: '' };
 const seeded = new Set<string>();
 let noDemo = false;
+let pushCfg: W = {};
 // Usage watch + grouped error alerts (T-3134): owner address only in Vault (xnk_owner_email), sent through Resend.
 let ownerMail = '';
 let alertMail: ((m: unknown) => Promise<unknown>) | null = null;
@@ -99,7 +100,7 @@ async function boot() {
   });
   const hub = await vaultMany(['xnk_owner_email', 'xnk_hub_vapid_public', 'xnk_hub_vapid_private', 'xnk_no_demo']);
   noDemo = !!hub.xnk_no_demo;   // production (T-3132): no demo tenant is ever made on request
-  const push = { subject: Deno.env.get('XNK_PUSH_SUBJECT') ?? 'https://xnk.web.id', hubPublic: hub.xnk_hub_vapid_public ?? '', hubPrivate: hub.xnk_hub_vapid_private ?? '', fcm: fcmAccount(),
+  const push = pushCfg = { subject: Deno.env.get('XNK_PUSH_SUBJECT') ?? 'https://xnk.web.id', hubPublic: hub.xnk_hub_vapid_public ?? '', hubPrivate: hub.xnk_hub_vapid_private ?? '', fcm: fcmAccount(),
     stats: (t: string, r: W) => W.usage.pushSeen(sql, t, r) };   // Fase AL Wave 5: delivery numbers for XNK HQ
   const resendKey = Deno.env.get('RESEND_API_KEY') ?? '';
   const mailer = resendKey ? W.createResendMail({ key: resendKey, from: Deno.env.get('XNK_MAIL_FROM') ?? undefined }) : undefined;
@@ -120,7 +121,9 @@ async function boot() {
   const pub = Deno.env.get('XNK_LIVE_KEY') ?? Deno.env.get('SUPABASE_ANON_KEY') ?? '';
   const salt = Deno.env.get('XNK_LIVE_SALT') ?? (svc ? Array.from(W.G.sha256(new TextEncoder().encode('xnk-live|' + svc)) as Uint8Array).map((x) => x.toString(16).padStart(2, '0')).join('') : '');
   live = Deno.env.get('XNK_REALTIME') === 'off' || !svc || !pub ? null : { url: Deno.env.get('SUPABASE_URL') ?? '', key: pub, salt, serviceKey: svc };
-  engine = W.createEngine(W.GS, { store, files, push, mailer, mailCap, variants, live, tz: 'Asia/Jakarta', execUrl: EXEC_URL, skipTriggers: ['runWarmTick'],
+  // T-3554: tips, exercise fixes and templates published in XNK Konten (adapters/layer.js); none before its table exists.
+  const layer = W.createLayer(sql, { log: (s: string) => console.error('xnk-layer', s) });
+  engine = W.createEngine(W.GS, { layer, store, files, push, mailer, mailCap, variants, live, tz: 'Asia/Jakarta', execUrl: EXEC_URL, skipTriggers: ['runWarmTick'],
     // Who Apps Script ran as (Session.getEffectiveUser): a moved coach's prop XNK_OWNER_EMAIL; the platform owner's own
     // coach (XNK_OWNER_TENANT, default xnk) falls back to Vault xnk_owner_email. Without it no owner email had a recipient.
     effectiveUser: (t: string, p: Record<string, string>) => String(p.XNK_OWNER_EMAIL || '') || (t === OWNER_TENANT ? ownerMail : '') });
@@ -128,13 +131,18 @@ async function boot() {
 }
 
 // ── XNK HQ (T-3177) ──
-let hq: W = null;
-async function hqGet() {
-  if (hq) return hq;
+let hqCode: W = null;
+async function hqLoad() {
+  if (hqCode) return hqCode;
   const js = await fetch(BASE + 'worker-hq.js').then((r) => { if (!r.ok) throw new Error('worker-hq.js ' + r.status); return r.text(); });
   (0, eval)(js);
   // deno-lint-ignore no-explicit-any
-  const X = (globalThis as any).XNK_WORKER_HQ;
+  return hqCode = (globalThis as any).XNK_WORKER_HQ;
+}
+let hq: W = null;
+async function hqGet() {
+  if (hq) return hq;
+  const X = await hqLoad();
   const resendKey = Deno.env.get('RESEND_API_KEY') ?? '';
   const mail = resendKey ? W.createResendMail({ key: resendKey, from: Deno.env.get('XNK_MAIL_FROM') ?? undefined }) : null;
   const P = X.pure(X.PUSAT);
@@ -159,8 +167,14 @@ async function hqGet() {
       later(appRebuild(r.slug).catch((e) => console.error('xnk-hq-add', r.slug, String((e as Error)?.message ?? e))));
       return r;
     },
-    measure: async () => W.usage.measure(sql, W.usage.wib(new Date()).month, true), limits: W.usage.LIMITS });
+    measure: async () => W.usage.measure(sql, W.usage.wib(new Date()).month, true), limits: W.usage.LIMITS,
+    // T-3552: the Kesehatan page and its email alert.
+    health: X.createHealth({ sql, usage: W.usage, mail, ownerEmail: ownerMail, fetch, engineSha: SHA, repo: 'xnkzzxd/XNK',
+      sites: [{ key: 'klien', url: 'https://app.xnkcoach.id/version.json' }, { key: 'coach', url: 'https://coach.xnkcoach.id/version.json' }],
+      androidUrl: 'https://github.com/xnkzzxd/XNK/releases/download/app-latest/version.json' }) });
+  const health = hq2.health;
   hq = {
+    health,
     handle: async (text: string) => {
       let fn = '';
       try { fn = JSON.parse(text).fn; } catch { /* the old handler answers */ }
@@ -169,6 +183,7 @@ async function hqGet() {
     tick: async () => {
       const t = await legacy.tick();
       try { const t2 = await hq2.tick(); if (t2 && Object.keys(t2).length && !t2.skipped) t.hq2 = t2; } catch (e) { console.error('xnk-hq2-tick', String((e as Error)?.message ?? e)); }
+      try { const a = await health.alertCheck(); if (a.sent && a.sent.length) t.alert = a.sent; } catch (e) { console.error('xnk-health-alert', String((e as Error)?.message ?? e)); }
       return t;
     },
     importProps: legacy.importProps,
@@ -177,6 +192,17 @@ async function hqGet() {
   };
   return hq;
 }
+// T-3552: a stopped clock cannot report itself, so ordinary requests look at it (at most every 5 minutes per instance).
+let watchedAt = 0;
+function watchClock() {
+  if (Date.now() - watchedAt < 300000 || !W) return;
+  watchedAt = Date.now();
+  later((async () => {
+    if (!W.usage.clockState(await W.usage.getState(sql, 'tick'), Date.now(), 20).stopped || !(await hqHere())) return;
+    await (await hqGet()).health.alertCheck();
+  })().catch((e) => console.error('xnk-watch', String((e as Error)?.message ?? e))));
+}
+
 /** HQ copied in on this project? (the tables exist and hold a session key) */
 async function hqHere() {
   try { return (await sql`select 1 from hq_settings where key = 'SESSION_SECRET'`).length > 0; } catch { return false; }
@@ -194,6 +220,49 @@ async function hqRoute(req: Request, sub: string) {
     failed('hq', 'hq');
     return json({ ok: false, error: 'Server sedang sibuk. Coba lagi sebentar.', auth: false });
   }
+}
+// XNK Konten (T-3553, docs/apps/T-3553-content-social.md): XNK's own social media plan at konten.xnkcoach.id.
+// Own login token and tables (adapters/konten.js, konten.sql); it never reads HQ, coach or client data.
+let konten: W = null;
+async function kontenGet() {
+  if (konten) return konten;
+  const X = await hqLoad();
+  // T-3554 (tab Aplikasi): checks run on the coach engine's own code without any coach's data; publishing tells every open app.
+  const app = X.createKontenApp({ sql, files: filesStore,
+    run: (fn: string, args: unknown[], layer: W) => engine.instance({ tenant: '_', sheets: {}, props: {}, cache: {}, layer }).lookup(fn)(...args),
+    coaches: async () => Number((await sql`select count(*)::int as n from tenants where not blocked and tenant_id not like 'demo%'`)[0].n),
+    changed: kontenChanged });
+  return konten = X.createKonten({ app, sql, files: filesStore, rules: X.kontenRules, write: X.kontenWrite, pushKey: pushCfg.hubPublic,
+    ai: { makeEngine: X.kontenAi.makeEngine, names: X.kontenAi.aiName, fetch: (u: string, i: RequestInit) => fetch(u, i), encKey: Deno.env.get('KONTEN_ENC_KEY') ?? '' },
+    send: (m: W) => W.push.send(m, { publicKey: pushCfg.hubPublic, privateKey: pushCfg.hubPrivate, subject: pushCfg.subject }, undefined, pushCfg.fcm) });
+}
+/** Something was published or taken back: every open coach panel and client portal gets the usual "changed" signal. */
+async function kontenChanged() {
+  if (!live) return;
+  const ids = (await sql`select tenant_id from tenants where not blocked`).map((r: W) => String(r.tenant_id));
+  const msgs = ids.flatMap((t: string) => ['a', 'all'].map((x) => ({ topic: W.live.topic(live.salt, t, x), event: 'c', payload: { s: '' } })));
+  for (let i = 0; i < msgs.length; i += 100) await W.live.send(live, msgs.slice(i, i + 100));
+}
+async function kontenRoute(req: Request) {
+  if (req.method === 'GET') return new Response('XNK Konten', { headers: CORS });
+  if (req.method !== 'POST') return json({ ok: false, error: 'Permintaan tidak valid.' });
+  try {
+    const r = await (await kontenGet()).handle(await req.text());
+    count(0);
+    return json(r);
+  } catch (e) {
+    console.error('xnk-konten', String((e as Error)?.message ?? e));
+    failed('konten', 'konten');
+    return json({ ok: false, error: 'Server sedang sibuk. Coba lagi sebentar.', auth: false });
+  }
+}
+/** "Waktunya posting": only where the tables exist (production gets them after the owner's yes). */
+async function kontenTick() {
+  try {
+    if (!(await sql`select to_regclass('hq_content') is not null as ok`)[0].ok) return;
+    const t = await (await kontenGet()).tick();
+    if (t.due) console.log('xnk-konten-tick', JSON.stringify(t));
+  } catch (e) { console.error('xnk-konten-tick', String((e as Error)?.message ?? e)); failed('konten-tick', 'konten'); }
 }
 async function hqImportRoute(req: Request) {
   if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
@@ -369,6 +438,7 @@ async function tickAllRoute(req: Request) {
       try { const t = await (await hqGet()).tick(); if (Object.keys(t).length) console.log('xnk-hq-tick', JSON.stringify(t)); }
       catch (e) { console.error('xnk-hq-tick', String((e as Error)?.message ?? e)); failed('hq-tick', 'hq'); }
     }
+    await kontenTick();
     count(0);
     return json({ ok: true, data: r });
   } catch (e) {
@@ -653,8 +723,9 @@ async function exportRoute(req: Request, tenant: string) {
     if (diff !== 0) return bad;
     const snap = await store.load(tenant);
     if (String((snap.props || {}).XNK_LIVE) !== 'true') return json({ ok: false, error: 'Coach ini belum pindah.' });
-    later(W.usage.exportSeen(sql, tenant).catch(() => {}));
-    return json({ ok: true, data: W.move.exportPage(snap, body.req) });
+    const page = W.move.exportPage(snap, body.req);
+    later(W.usage.exportSeen(sql, tenant, new Date(), W.move.exportDone(snap, body.req, page)).catch(() => {}));
+    return json({ ok: true, data: page });
   } catch (e) {
     console.error('xnk-export', tenant, String((e as Error)?.message ?? e));
     return json({ ok: false, error: 'Server sedang sibuk.' });
@@ -797,6 +868,7 @@ Deno.serve(async (req) => {
   if (parts[i + 1] === '_coaches') return coachesRoute();
   if (parts[i + 1] === '_drill') return drillRoute(req);
   if (parts[i + 1] === '_backup') return backupRoute(req, '');
+  if (parts[i + 1] === 'konten') return kontenRoute(req);   // T-3553: XNK Konten (not a coach)
   if (parts[i + 1] === 'hq') return hqRoute(req, parts[i + 2] || '');   // T-3177: XNK HQ (not a coach)
   if (parts[i + 1] === '_ping') {   // keep-awake (T-3132): one tiny database read, so a Free project never pauses
     await sql`select 1`;
@@ -813,9 +885,11 @@ Deno.serve(async (req) => {
   if (parts[i + 2] === '_files') return filesRoute(req, tenant);
   if (parts[i + 2] === '_cutover') return cutoverRoute(req, tenant);
   if (await isBlocked(tenant)) return json({ ok: false, error: 'Akun coach ini sudah ditutup.', auth: false, v: 0 });
+  let fnName = '';   // T-3552: the function name of a failed request, never its arguments
   try {
     await ensureSeed(tenant);
     const body = await req.text();
+    fnName = /^\s*\{\s*"fn"\s*:\s*"([A-Za-z0-9_]{1,32})"/.exec(body)?.[1] ?? '';
     const t1 = performance.now();
     const r = (await hqBridge(tenant, body)) ?? await engine.handle(tenant, body);
     const t2 = performance.now();
@@ -826,12 +900,13 @@ Deno.serve(async (req) => {
       later(engine.sendPush(tenant).catch((e: unknown) => console.error('xnk-push', tenant, String(e))));
     }
     count(r.text.length);
+    watchClock();
     const timing = `boot;dur=${(t1 - t0).toFixed(1)}, engine;dur=${(t2 - t1).toFixed(1)}`;
     return new Response(r.text, { headers: { ...CORS, 'content-type': 'application/json', 'server-timing': timing, 'x-xnk': JSON.stringify(r.stats) } });
   } catch (e) {
     const msg = String((e as Error)?.message ?? e);
     console.error('xnk-engine', tenant, msg);   // database detail stays in the function log, never in the answer
-    if (msg !== 'Coach belum dipindahkan.') failed('request', tenant);
+    if (msg !== 'Coach belum dipindahkan.') failed(fnName ? 'fn:' + fnName : 'request', tenant);
     return json({ ok: false, error: msg === 'Coach belum dipindahkan.' ? msg : 'Server sedang sibuk. Coba lagi sebentar.', auth: false, v: 0 });
   }
 });

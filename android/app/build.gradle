@@ -2,18 +2,16 @@ plugins {
     id 'com.android.application'
 }
 
-// Four apps from one shell (Phase V T-3142, D34; app IDs stay, so installed apps update in place). Since 2026-12-16
-// (owner: "so clients don't get confused") coaches use coach.xnkcoach.id and app.xnkcoach.id is for clients only:
-//   default            → app.xnkcoach.id/xnk/klien/ (the owner's client portal; was book.xnkbooking.my.id), id.my.xnkbooking.book
-//   -PxnkHub           → app.xnkcoach.id/ (client start page: pick a coach; was the xnk.web.id hub), id.web.xnk.app, "XNK"
-//   -PxnkCoach         → coach.xnkcoach.id/ (coach start page), id.xnkcoach.coach, "XNK Coach", white icon
-//   -PxnkPanel         → coach.xnkcoach.id/xnk/ (the owner's coach panel; was xnk.my.id), id.my.xnk.panel, white icon
-// Coach apps take their launcher icon from src/coach/res, client apps from src/client/res.
+// One shell, many apps (Phase V T-3142, D34; Phase AO T-3550). The list is android/apps.json: app id, name, home
+// address, icon set, TWA or not, Firebase id and release file. Pick one with -PxnkApp=<key> (default: book, the
+// owner's client portal). App ids never change, so installed apps update in place.
+// Coach-side apps (twa: false) use the WebView + FCM path; client apps may run as a Trusted Web Activity.
 // Release signing comes from env (XNK_KEYSTORE = path to a PKCS12 file, XNK_KEYSTORE_PASSWORD); without it the
 // release APK is unsigned and only the debug APK can be installed.
-def hub = project.hasProperty('xnkHub')
-def panel = project.hasProperty('xnkPanel')
-def coach = project.hasProperty('xnkCoach')
+def list = new groovy.json.JsonSlurper().parse(rootProject.file('apps.json'))
+def key = (project.findProperty('xnkApp') ?: 'book') as String
+def app = list.apps.find { it.key == key }
+if (app == null) throw new GradleException("apps.json has no app with key " + key)
 def ks = System.getenv('XNK_KEYSTORE')
 
 android {
@@ -21,28 +19,27 @@ android {
     compileSdk 34
 
     defaultConfig {
-        applicationId panel ? 'id.my.xnk.panel' : coach ? 'id.xnkcoach.coach' : hub ? 'id.web.xnk.app' : 'id.my.xnkbooking.book'
+        applicationId app.id
         minSdk 24
         targetSdk 34
         versionCode((System.getenv('XNK_VERSION_CODE') ?: '3') as int)
-        versionName '1.6'
-        resValue 'string', 'app_name', panel ? 'XNK Panel' : coach ? 'XNK Coach' : 'XNK'
+        versionName list.versionName
+        resValue 'string', 'app_name', app.name
         // Wave 4b: Firebase project xnk-coach-push (ids are public; the API key comes from CI secret XNK_FCM_API_KEY).
-        def fcmApp = coach ? '1:528264205813:android:43bb729940124377047cbc' : panel ? '1:528264205813:android:f71a39050b73de65047cbc' : hub ? '1:528264205813:android:d81cc6d43dddfb50047cbc' : '1:528264205813:android:0b52be9551009688047cbc'
-        buildConfigField 'String', 'FCM_APP_ID', '"' + fcmApp + '"'
+        buildConfigField 'String', 'FCM_APP_ID', '"' + app.fcm + '"'
         buildConfigField 'String', 'FCM_PROJECT', '"xnk-coach-push"'
         buildConfigField 'String', 'FCM_SENDER', '"528264205813"'
         buildConfigField 'String', 'FCM_API_KEY', '"' + ((System.getenv('XNK_FCM_API_KEY') ?: '').replaceAll('[^A-Za-z0-9_-]', '')) + '"'
-        // Owner 2026-12-17: coach apps never run as a Trusted Web Activity. Chrome kept showing their pushes with the
-        // Chrome icon; in the WebView shell pushes come through FCM and show as the app itself.
-        // Perbarui aplikasi (XnkUpdate): the release asset of this app in app-latest (apps.yml names them the same).
-        // The default build is not in that release, so it has none and the page hides the button.
-        buildConfigField 'String', 'APK_NAME', panel ? '"XNK-Panel-Android.apk"' : coach ? '"XNK-Coach-Android.apk"' : hub ? '"XNK-Android.apk"' : '""'
-        buildConfigField 'boolean', 'USE_TWA', (panel || coach) ? 'false' : 'true'
-        buildConfigField 'String', 'HOME', panel ? '"https://coach.xnkcoach.id/xnk/"' : coach ? '"https://coach.xnkcoach.id/"' : hub ? '"https://app.xnkcoach.id/"' : '"https://app.xnkcoach.id/xnk/klien/"'
+        // Perbarui aplikasi (XnkUpdate): the release asset of this app in app-latest. The default build (book) is not in
+        // that release, so it has none and the page hides the button.
+        buildConfigField 'String', 'APK_NAME', '"' + (app.apk ?: '') + '"'
+        // Owner 2026-12-17: coach-side apps never run as a Trusted Web Activity. Chrome kept showing their pushes with
+        // the Chrome icon; in the WebView shell pushes come through FCM and show as the app itself.
+        buildConfigField 'boolean', 'USE_TWA', app.twa ? 'true' : 'false'
+        buildConfigField 'String', 'HOME', '"' + app.home + '"'
     }
     buildFeatures { buildConfig true }
-    sourceSets { main { res.srcDirs += [(panel || coach) ? 'src/coach/res' : 'src/client/res'] } }
+    sourceSets { main { res.srcDirs += ['src/' + app.icon + '/res'] } }
     if (ks) {
         signingConfigs {
             release {

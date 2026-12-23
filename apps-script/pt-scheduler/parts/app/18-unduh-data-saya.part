@@ -43,11 +43,10 @@
     var list = [['android', 'Android.apk', 'Android (.apk)'], ['win', 'Windows.msi', 'Windows (.msi)'], ['mac', 'macOS.dmg', 'Mac (.dmg)']];
     list.sort(function (a, b) { return (b[0] === os) - (a[0] === os); });
     var body = list.map(function (x) { return btn(x[1], x[2], x[0] === os); }).join('');
-    var ios = os === 'ios' ? '<p class="li-sub">iPhone/iPad: buka ' + h(host) + ' di Safari → Bagikan → <b>Tambah ke Layar Utama</b>.</p>' : '';
     var pwa = pwaPrompt ? '<button type="button" class="btn btn-outline btn-block" onclick="window.pasangPwa()">' + icon('smartphone') + ' Pasang dari browser ini</button>' : '';
     return '<div class="card-flat stack"><div><p class="li-title">Pasang aplikasi</p>' +
       '<p class="li-sub">Panel sebagai aplikasi, dengan notifikasi. Android: izinkan "pasang dari sumber ini" bila ditanya.</p></div>' +
-      ios + body + pwa + '</div>';
+      body + pwa + '</div>';
   };
 
   window.unduhCardHtml = function () {
