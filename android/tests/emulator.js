@@ -105,15 +105,26 @@ async function updates() {
 }
 
 /** The emulator's own home screen sometimes shows "Pixel Launcher isn't responding". That dialog takes the back key
- *  and sits in the screenshots, so hide such dialogs and close one that is already open. */
-function noDialogs() {
+ *  and sits in the screenshots: hide such dialogs, and restart the home screen once to close one already open. Only
+ *  once, at the start: a home screen that is still starting can push the app under test into the background. */
+async function noDialogs() {
   sh('settings put global hide_error_dialogs 1');
   sh('am force-stop com.google.android.apps.nexuslauncher');
   sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS');
+  await sleep(10000);
+}
+
+/** Why an app closed or misbehaved: keep the system log beside the screenshots, print the lines about the app. */
+function logcat(app) {
+  try {
+    const log = adb('logcat', '-d', '-t', '4000');
+    fs.writeFileSync(path.join(shotDir, app.key + '-logcat.txt'), log);
+    const about = new RegExp('FATAL|AndroidRuntime|lowmemorykiller|ANR in|(am_kill|am_proc_died|Killing|died).*' + app.id.replace(/\./g, '\\.'));
+    console.log(log.split('\n').filter(l => about.test(l)).slice(-25).join('\n'));
+  } catch (e) { console.log('  (no system log: ' + e.message + ')'); }
 }
 
 async function launcher(app) {
-  noDialogs();
   sh('am force-stop com.android.chrome');
   sh('am start -W -n ' + app.id + '/' + NS + '.MainActivity');
   if (app.twa) {
@@ -159,12 +170,10 @@ async function webview(app, code) {
 
   await onPage(app, 'setTimeout(function () { var u = new URL(location.href); u.searchParams.set("uji", "1"); location.href = u.href; }, 100), 1');
   const moved = await until(async () => { const u = await here(app); return /[?&]uji=1/.test(u) && await onPage(app, 'document.readyState') === 'complete' && u; }, 60000);
-  noDialogs();
-  await sleep(2000);
   sh('input keyevent KEYCODE_BACK');
   const back = await until(async () => { const u = await here(app); return !/[?&]uji=1/.test(u) && u; }, 30000);
   check(app.name, 'back button goes back', !!moved && !!back && back.startsWith(app.home) && topPkg() === app.id, moved + ' → ' + back);
-  if (!back) shot(app.key + '-back');
+  if (!back) { shot(app.key + '-back'); logcat(app); }
 
   if (app.key === 'hq') {
     const gate = await onPage(app, 'var l = document.getElementById("login"); !!l && !l.classList.contains("hide") && !!document.getElementById("pin")');
@@ -180,12 +189,14 @@ async function webview(app, code) {
   // Chrome without its first-run screens, for the client apps that open in it.
   sh('echo "_ --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line');
   sh('am set-debug-app --persistent com.android.chrome');
+  await noDialogs();
   await updates();
   for (const app of released) {
     const file = path.join(apkDir, app.apk.replace(/\.apk$/, '-debug.apk'));
     try {
       uninstall(app.id);
       install(file);
+      adb('logcat', '-c');
       sh('pm grant ' + app.id + ' android.permission.POST_NOTIFICATIONS');
       const code = Number((sh('dumpsys package ' + app.id + ' | grep -m1 versionCode').match(/versionCode=(\d+)/) || [])[1]);
       await launcher(app);
@@ -193,6 +204,7 @@ async function webview(app, code) {
     } catch (e) {
       check(app.name, 'test run', false, String(e.stderr || e.message).slice(0, 300));
       try { shot(app.key + '-error'); } catch (x) { /* no screen */ }
+      logcat(app);
     }
     sh('am force-stop ' + app.id);
     uninstall(app.id);
