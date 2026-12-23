@@ -60,6 +60,7 @@ Phone:
 │      ● 14 hari tidak latihan    (only if flag)│
 └──────────────────────────────────────────────┘
 ```
+- **Replaced in part by Phase AN T-3500** ([coachfix](../coachfix/T-3500-klien-list.md), 2026-12-23): the rows, filters, default order and header counter of the Klien list are described there, not here.
 - No black summary card: its numbers are in the band subtitle (phones) and small band stats (PC). "Perlu perhatian" is the second chip, with a red dot when > 0.
 - Rows: name alone on its line; count + small meter on the right with the state as text under it ("Hampir habis", red "Habis"); flags on their own line only when present; no phone number.
 - PC without a profile: the card grid, same row structure plus `.cc-meta` and the 4-week bars.

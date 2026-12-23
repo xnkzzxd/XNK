@@ -413,7 +413,7 @@ async function contrastReport(page) {
       return { tiles: document.querySelectorAll('#view-clients .stat-tile, #view-clients .client-tiles').length, inkCards: document.querySelectorAll('#view-clients .insight-hero, #view-clients .card-ink').length,
         sub: (document.getElementById('cl-sub') || {}).textContent || '', oneRow: Math.abs(c.top - b.top) < 4 && a.bottom <= c.top, chip2: chips[1], noChips: document.querySelectorAll('#view-clients .chip').length === 0, firstTop: Math.round(f.top), firstBottom: Math.round(f.bottom), barTop: Math.round(bar.top) };
     });
-    check(s7.tiles === 0 && s7.inkCards === 0 && /\d+ klien/.test(s7.sub) && s7.oneRow && s7.chip2 === 'perhatian' && s7.noChips && s7.firstBottom <= s7.barTop, 'Klien (phone): no summary tiles and no black summary card (numbers in the band), search on its own row, filter (a select, no chips) and sort in one row below, "Perlu perhatian" second, first client fully on the first screen ' + JSON.stringify(s7));
+    check(s7.tiles === 0 && s7.inkCards === 0 && /\d+ klien/.test(s7.sub) && s7.oneRow && s7.chip2 === 'low' && s7.noChips && s7.firstBottom <= s7.barTop, 'Klien (phone): no summary tiles and no black summary card (numbers in the band), search on its own row, filter (a select, no chips) and sort in one row below, "Klien aktif" first and "Hampir habis" second, first client fully on the first screen ' + JSON.stringify(s7));
     const phoneList = await page.evaluate(() => {
       const l = document.querySelector('#client-list > .list'), cards = Array.from(document.querySelectorAll('#client-list .client-card:not(.muted-item)')), c = cards[0];
       const seen = n => cards.filter(x => (n = x.querySelector('.cc-next')) && n.getClientRects().length && n.scrollWidth <= n.clientWidth + 1).length;
@@ -421,7 +421,7 @@ async function contrastReport(page) {
         meta: Array.from(document.querySelectorAll('#client-list .cc-meta')).filter(e => e.getClientRects().length).length,
         dashed: cards.filter(x => Array.from(x.querySelectorAll('*')).some(e => getComputedStyle(e).borderStyle === 'dashed')).length };
     });
-    check(phoneList.list === 'flex/column' && phoneList.card === 'flex' && phoneList.nextWhole && phoneList.meta === 0 && phoneList.dashed === 0, 'phone: one-column list, the next session is never cut off, no desktop details, no stray dashed box (meter state class) ' + JSON.stringify(phoneList));
+    check(phoneList.list === 'flex/column' && phoneList.card === 'grid' && phoneList.nextWhole && phoneList.meta === 0 && phoneList.dashed === 0, 'phone: one-column list, the next session is never cut off, no desktop details, no stray dashed box (meter state class) ' + JSON.stringify(phoneList));
     await shot(page, 'admin-mobile-clients');
     await page.fill('#search-client', 'citra');
     await page.waitForTimeout(200);
@@ -1285,14 +1285,19 @@ async function contrastReport(page) {
     await page.waitForTimeout(600);
     const sideW = (await page.locator('#sidebar').boundingBox()).width;
     const cards0 = await page.evaluate(() => Array.from(document.querySelectorAll('#client-list .client-card')).map(c => { const r = c.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) }; }));
-    check((await gridTracks(page, '#client-list > .list')) >= 3 && cards0.length >= 3 && cards0[0].y === cards0[1].y && cards0[0].x !== cards0[1].x, 'Klien on PC: clients are a grid of cards, three or more per row');
+    check(cards0.length >= 3 && cards0[0].x === cards0[1].x && cards0[1].y > cards0[0].y, 'Klien on PC: opens on one-line rows');
+    await shot(page, 'admin-desktop-' + scheme + '-clients-rows');
+    await page.evaluate(() => window.setClientView('card'));
+    await page.waitForTimeout(300);
+    const cards1 = await page.evaluate(() => Array.from(document.querySelectorAll('#client-list .client-card')).map(c => { const r = c.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), h: Math.round(r.height) }; }));
+    check((await gridTracks(page, '#client-list > .list')) >= 3 && cards1.length >= 3 && cards1[0].y === cards1[1].y && cards1[0].x !== cards1[1].x && new Set(cards1.map(c => c.h)).size === 1, 'Klien on PC: the Kartu view is a grid of equal-height cards, three or more per row');
     const meta0 = await page.evaluate(() => ({
       shown: Array.from(document.querySelectorAll('#client-list .cc-meta')).filter(e => e.getClientRects().length).length,
       cards: document.querySelectorAll('#client-list .client-card[data-key]').length,
       times: Array.from(document.querySelectorAll('#client-list .cc-next')).filter(e => /\d{2}\.\d{2}/.test(e.textContent)).length,
       coach: document.querySelectorAll('#client-list .cc-coach').length, solo: window.isSoloCoach(),
     }));
-    check(meta0.shown === meta0.cards && meta0.times >= 1 && meta0.coach === (meta0.solo ? 0 : meta0.cards), 'Klien on PC: each card shows the next session, last activity (and coach only with 2+ coaches) ' + JSON.stringify(meta0));
+    check(meta0.times >= 1 && meta0.coach === (meta0.solo ? 0 : meta0.cards), 'Klien on PC: each card shows the next session (and coach only with 2+ coaches) ' + JSON.stringify(meta0));
     check((await elOverflow(page, '#client-list')) <= 1, 'Klien on PC: the card grid has no sideways overflow');
     await shot(page, 'admin-desktop-' + scheme + '-clients-grid');
 
@@ -1385,7 +1390,7 @@ async function contrastReport(page) {
     // Closing returns to the grid; a profile opened from another page keeps the normal 420 px panel.
     await page.click('.detail-head .icon-btn[aria-label="Tutup detail"]');
     await page.waitForTimeout(700);
-    check(!(await page.evaluate(() => document.getElementById('app').classList.contains('detail-wide'))) && (await gridTracks(page, '#client-list > .list')) >= 3, 'closing the client returns to the card grid');
+    check(!(await page.evaluate(() => document.getElementById('app').classList.contains('detail-wide'))) && (await gridTracks(page, '#client-list > .list')) >= 3, 'closing the client returns to the card grid the coach chose');
     await page.evaluate(() => window.navigate('dashboard'));
     await page.waitForTimeout(400);
     await page.evaluate(() => window.openProfile('PT-A'));
@@ -4547,6 +4552,63 @@ async function contrastReport(page) {
 
   // ── Notifikasi (Fase X): kartu di Lainnya (klien) dan Pengaturan → Notifikasi (coach) ──
   // Browser tanpa service worker di tes ini: tumpukan push dipalsukan di halaman (YANG diuji: kartu, saklar, panggilan ke server).
+  console.log('Klien · daftar klien (T-3500)');
+  await (async () => {
+    const many = () => {
+      const day = 86400000, M = [], S = [];
+      for (let i = 0; i < 30; i++) {
+        M.push({ id: 'PT-T' + i, name: (i === 25 ? 'Zulfa Lama' : 'Klien ' + String(100 + i)), phone: '62812000' + (1000 + i), totalSessions: 8, usedSessions: i < 14 ? 2 : 8, packageName: 'Regular 8', lastActivityDate: new Date(Date.now() - i * day).toISOString().slice(0, 10) });
+        if (i === 3 || i === 20) { const t = new Date(Date.now() + 2 * day); S.push({ id: 'S-T' + i, memberId: 'PT-T' + i, title: 'x', start: t.toISOString(), end: new Date(+t + 3600000).toISOString(), status: 'read' }); }
+      }
+      window.members = M; window.schedules = S; window.memberArchive = []; window.renewals = []; window.clientSignals = { byId: {}, totals: { sesiMinggu: 0, konsisten: 0 } };
+      window.updateUI();
+    };
+    for (const [vp, scheme, min] of [[MOBILE, 'light', 8], [MOBILE, 'dark', 8], [{ width: 1366, height: 768 }, 'light', 9], [{ width: 1366, height: 768 }, 'dark', 9]]) {
+      const env = seededEnv(), label = vp.width + ' ' + scheme;
+      const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: env.adminToken() }, { viewport: vp, colorScheme: scheme, touch: vp.width < 768, wait: 1500 });
+      await page.evaluate(() => window.navigate('clients'));
+      await page.waitForTimeout(500);
+      await page.evaluate(many);
+      await page.waitForTimeout(700);
+      const r = await page.evaluate(() => {
+        const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        const rgb = v => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = v; cv.fillRect(0, 0, 1, 1); return cv.getImageData(0, 0, 1, 1).data; };
+        const lum = v => { const k = Array.from(rgb(v)).slice(0, 3).map(x => x / 255).map(x => x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)); return 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2]; };
+        const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+        const rows = Array.from(document.querySelectorAll('#client-list .client-card')), bar = document.getElementById('tabbar');
+        const limit = bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : innerHeight;
+        const list = document.querySelector('#client-list > .list'), bg = getComputedStyle(rows[0]).backgroundColor;
+        const text = rows.slice(0, 6).flatMap(c => Array.from(c.querySelectorAll('.li-title, .cc-next, .cc-left, .cc-info span'))).filter(e => e.getClientRects().length && e.textContent.trim());
+        const next = rows.map(c => c.querySelector('.cc-next').textContent);
+        return { n: rows.length, fit: rows.filter(c => c.getBoundingClientRect().bottom <= limit + 0.5).length, h: Math.min(...rows.map(c => c.getBoundingClientRect().height)),
+          text: Math.min(...text.map(e => ratio(getComputedStyle(e).color, bg))), size: Math.min(...text.map(e => parseFloat(getComputedStyle(e).fontSize))),
+          edge: Math.min(ratio(getComputedStyle(list).borderTopColor, bg), ratio(getComputedStyle(rows[1]).borderTopColor, bg)), line: parseFloat(getComputedStyle(rows[1]).borderTopWidth),
+          sub: document.getElementById('cl-sub').textContent, done: (document.getElementById('cl-done-toggle') || {}).textContent, open: (document.getElementById('cl-done-toggle') || {}).getAttribute('aria-expanded'),
+          first: next[0] !== 'Belum ada jadwal', sisa: rows[0].querySelector('.cc-left').textContent, over: document.documentElement.scrollWidth - innerWidth };
+      });
+      check(r.n === 15 && r.done === 'Selesai (15)' && r.open === 'false' && r.sub === '15 klien aktif' && r.first && /^Sisa \d+ dari 8$/.test(r.sisa), label + ': opens on active and booked clients, soonest session first, "Selesai" closed below ' + JSON.stringify(r));
+      check(r.fit >= min && r.h >= 56 && r.over <= 0, label + ': at least ' + min + ' rows on the first screen, 56 px rows, no sideways scroll (' + r.fit + ')');
+      check(r.text >= 4.5 && r.size >= 13 && r.edge >= 3 && r.line >= 1, label + ': row text ' + r.text.toFixed(1) + ':1 at ' + r.size + ' px, edges ' + r.edge.toFixed(1) + ':1');
+      await page.click('#cl-done-toggle');
+      await page.waitForTimeout(200);
+      check((await page.locator('#client-list .client-card').count()) === 30, label + ': "Selesai" opens in place');
+      await page.click('#cl-done-toggle');
+      await page.fill('#search-client', 'zulfa');
+      await page.waitForTimeout(200);
+      check((await page.locator('#client-list .client-card').count()) === 1, label + ': search finds a finished client');
+      await page.fill('#search-client', '');
+      await page.evaluate(() => window.filterClients());
+      await page.selectOption('#filter-client', 'selesai');
+      await page.selectOption('#sort-client', 'nama');
+      await page.reload();
+      await page.waitForTimeout(1500);
+      await page.evaluate(() => window.navigate('clients'));
+      await page.waitForTimeout(500);
+      check((await page.inputValue('#filter-client')) === 'selesai' && (await page.inputValue('#sort-client')) === 'nama', label + ': filter and sort survive a reload');
+      check(errors.length === 0, label + ': no page errors ' + errors.join(' | '));
+      await context.close();
+    }
+  })().catch(sectionCrash);
   const pushStubs = () => {
     window.XNK_CONFIG = window.XNK_CONFIG || {};   // Apps Script mode (RPC_MODE=gas) has no XNK_CONFIG
     window.XNK_CONFIG.sw = 'sw-app.js';
