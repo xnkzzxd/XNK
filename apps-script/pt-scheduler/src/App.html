@@ -3002,6 +3002,7 @@
     window._morePending = adminCall('getAdminMore', mo, yr, freshMore).then(function (b) {
       if (!_lsGet(ADMIN_TOKEN_KEY) || !b) return;
       const ok = v => v && !v.error;
+      xlApply(b.lapis);   // T-3554: isi dari Content Manager
       if (ok(b.transactionLog)) window.memberArchive = b.transactionLog;
       if (ok(b.taskSummary)) window.taskSummary = b.taskSummary;
       if (ok(b.signals)) window.clientSignals = b.signals;   // data tubuh: hanya di memori, tidak masuk xnk_admin_cache
@@ -3167,6 +3168,7 @@
   function applyPortalMore(m, fromCache) {
     if (!m || typeof m !== 'object') return;
     portalMoreRaw = m;
+    xlApply(m.lapis);   // T-3554: perbaikan gerakan dari Content Manager, sebelum layar digambar
     if (Array.isArray(m.tasks)) window.myTasks = { list: m.tasks, state: 'ok' };
     else if (m.tasks && moreBad(m.tasks) && !(window.myTasks && window.myTasks.state === 'ok')) window.myTasks = { list: [], state: 'error', error: moreErr(m.tasks) };
     if (m.progress && !moreBad(m.progress)) pg.data = m.progress;
@@ -6284,7 +6286,7 @@
         '<div id="cn-results">' + cnResultsHtml() + '</div>';
     }
     setHTML(el, '<div class="page-head"><div><h1 class="page-title">Konten</h1><p class="page-sub">Pengumuman, tips, dan video untuk klien</p></div>' +
-      '<div class="btn-row"><button type="button" class="btn btn-primary btn-sm" onclick="window.openContentEditor(\'\')">' + icon('plus') + 'Tambah</button></div></div><div class="cn-wrap">' + body + '</div>');
+      '<div class="btn-row"><button type="button" class="btn btn-primary btn-sm" onclick="window.openContentEditor(\'\')">' + icon('plus') + 'Tambah</button></div></div><div class="cn-wrap">' + body + xlAdminHtml() + '</div>');
   }
   window.contentFilter = function (k) { cnt.f = k || ''; renderContentAdmin(); };
   window.contentSearch = function (v) { cnt.q = v || ''; const r = $('cn-results'); if (r && cnt.list) { setHTML(r, cnResultsHtml()); paintIcons(); } };
@@ -6477,6 +6479,7 @@
       const w = [x.a, pa[x.p]].filter(Boolean).join(', ');
       if (w) x.a = w;
     });
+    exLapis(d.items);   // T-3554: perbaikan dari Content Manager
     d.unpacked = true;
     return d;
   }
@@ -6568,13 +6571,14 @@
     if (!q && !part && !eq) {
       const seen = {}, recent = [];
       exRecent().concat(exs.extra).forEach(function (x) {
+        if ((exItem(x.id) || {}).off) return;
         const k = exsKey(x.id, x.n);
         if (!seen[k] && recent.length < 8) { seen[k] = true; recent.push(x); }
       });
       if (recent.length) html += '<p class="label exs-lbl">Gerakan terakhir</p>' + recent.map(function (r) { const x = r.id && exLib ? exLib.items.find(i => i.id === r.id) : null; return x ? exsRowLib(x) : exsRow(r.id || '', r.n, 'Gerakan sendiri', null); }).join('');
     }
     if (!exLib) { setHTML(box, html + '<p class="li-sub" style="padding:12px 0">Memuat pustaka gerakan…</p>'); return; }
-    if (!exs.sorted) exs.sorted = exLib.items.filter(x => !x.h).sort((a, b) => a.n.localeCompare(b.n));
+    if (!exs.sorted) exs.sorted = exLib.items.filter(x => !x.h && !x.off).sort((a, b) => a.n.localeCompare(b.n));
     const qw = q ? q.replace(/-/g, ' ').split(/\s+/).filter(Boolean) : [];   // tiap kata harus ada, urutan bebas ("pulldown cable")
     let hits = exs.sorted.filter(x => (!part || x.b === part) && (!eq || x.q === eq) && (!qw.length || (function (hay) { return qw.every(function (w) { return hay.indexOf(w) !== -1; }); })((x.n + ' ' + (x.r || '') + ' ' + (x.o || '') + ' ' + (x.k || '') + ' ' + x.t + ' ' + x.q + ' ' + (x.a || '')).toLowerCase().replace(/-/g, ' '))));
     // Cari: nama yang diawali kata itu dulu, lalu yang memuatnya di nama, lalu sisanya (otot/alat); nama pendek dulu.
@@ -7253,8 +7257,8 @@
   /** Gambar kecil gerakan: poster video milik kita (Rilis 2a, diam), lalu GIF pustaka (keputusan owner 2026-11-16), lalu figur
    *  sendiri (tanpa gambar / gagal dimuat), lalu ikon. Daftar hanya menampilkan gambar diam atau GIF, tidak pernah video. */
   function exGifUrl(x) { return x && x.g && exLib ? exLib.base + x.g : ''; }
-  function exPosterUrl(x) { return x && x.v ? EX_MEDIA + x.v + '.jpg' : ''; }
-  function exVideoUrl(x) { return x && x.v ? EX_MEDIA + x.v + '.mp4' : ''; }
+  function exPosterUrl(x) { return x && x.pu ? x.pu : x && x.v ? EX_MEDIA + x.v + '.jpg' : ''; }
+  function exVideoUrl(x) { return x && x.vu ? x.vu : x && x.v ? EX_MEDIA + x.v + '.mp4' : ''; }
   function exThumb(o, cls, x) {
     const p = rigPatOf(o), u = exPosterUrl(x) || exGifUrl(x);
     if (u) return '<img class="' + cls + ' ex-gif ex-load" loading="lazy" decoding="async" alt="" src="' + h(u) + '" data-cls="' + h(cls) + '" data-pat="' + h(p) + '" data-gif="' + h(exPosterUrl(x) ? exGifUrl(x) : '') + '" onload="this.classList.remove(\'ex-load\')" onerror="window.exImgFail(this)">';
@@ -7355,7 +7359,7 @@
       (x.a ? '<p class="li-sub ex-words">Kata cari: ' + h(x.a) + '</p>' : '') +
       (x.m ? '<p class="li-sub ex-src">Otot menurut studi EMG / MRI per pola gerakan.</p>' : '') +
       // Rilis 2a: video milik kita tanpa kredit (keputusan owner); GIF dataset tetap dengan kreditnya.
-      (/^x\d/.test(String(x.id)) ? '<p class="li-sub ex-credit">Gerakan tambahan tanpa GIF.</p>' : (!x.v && x.g && exLib && exLib.credit ? '<p class="li-sub ex-credit">' + h(exLib.credit) + '</p>' : '')));
+      (x.vu ? '' : /^x\d/.test(String(x.id)) ? '<p class="li-sub ex-credit">Gerakan tambahan tanpa GIF.</p>' : (!x.v && x.g && exLib && exLib.credit ? '<p class="li-sub ex-credit">' + h(exLib.credit) + '</p>' : '')));
     if (x.v && !(x.c && x.c.length)) exHowtoLoad().then(function (d) {
       const box = $('gerak-steps'), st = d && d[x.id];
       if (box && st && st.length && $('sheet-gerak-title').textContent === exNm(o)) box.outerHTML = exStepsHtml(st);
@@ -9874,7 +9878,7 @@
     return '<div class="section-head"><h3 class="section-title">Jelajahi</h3></div><div class="stack" style="gap:2px">' +
       teaserRow('public-program', 'activity', 'Latihan & PR', prSub) +
       teaserRow('public-progress', 'trending-up', 'Progres', chSub) +
-      teaserRow('public-info', 'megaphone', 'Info & Tips', infoHasNew() ? 'Ada info baru dari coach' : 'Pengumuman dan tips dari coach', infoHasNew()) + '</div>';
+      teaserRow('public-info', 'megaphone', 'Info & Tips', infoHasNew() ? 'Ada info baru' : 'Pengumuman dan tips', infoHasNew()) + '</div>';
   }
   function renderTeasers() { const el = $('pub-teasers'); if (el) setHTML(el, teasersInner()); }
 
@@ -10077,7 +10081,7 @@
     const c = window.myContent;
     if (!c || c.state !== 'ok') return insSkel('Info & Tips');
     const n = c.list.length;
-    return insightHeroHtml({ slim: true, eyebrow: 'Info & Tips', stats: [{ v: String(n), l: 'Info tayang' }, { v: String(c.list.filter(x => x.tipe === 'video').length), l: 'Video' }], text: infoHasNew() ? 'Ada info baru dari coach. Cek dulu ya.' : (n ? 'Kamu sudah membaca semua info terbaru.' : 'Belum ada info dari coach.') });
+    return insightHeroHtml({ slim: true, eyebrow: 'Info & Tips', stats: [{ v: String(n), l: 'Info tayang' }, { v: String(c.list.filter(x => x.tipe === 'video').length), l: 'Video' }], text: infoHasNew() ? 'Ada info baru. Cek dulu ya.' : (n ? 'Kamu sudah membaca semua info terbaru.' : 'Belum ada info dari coach.') });
   }
   function moreHeroHtml() {
     const q = insQuota(), w = window.myWeek && !window.myWeek.error ? window.myWeek : null;
@@ -11095,15 +11099,16 @@
     renderTeasers();
   }
   function markInfoSeen() { if (window.infoLatest) { try { _lsSet(INFO_SEEN_KEY, window.infoLatest); } catch (e) {} } renderInfoDots(); }
-  function contentCardHtml(c) {
+  /** note: teks kecil di kanan atas (panel: untuk siapa tips XNK ini). */
+  function contentCardHtml(c, note) {
     const ink = c.tipe === 'pengumuman';
     const hasLink = /^https:\/\/[^\s"'<>]+$/.test(c.url || '');
     const link = hasLink ? '<a class="btn ' + (c.tipe === 'video' ? 'btn-primary' : 'btn-outline') + ' btn-sm" href="' + h(c.url) + '" target="_blank" rel="noopener noreferrer">' + icon(c.tipe === 'video' ? 'circle-play' : 'external-link') + (c.tipe === 'video' ? 'Tonton video' : 'Buka link') + '</a>' : '';
     const thumb = c.tipe === 'video' && hasLink ? '<a class="cn-video" href="' + h(c.url) + '" target="_blank" rel="noopener noreferrer" aria-label="Tonton video: ' + h(c.judul) + '">' + icon('circle-play') + '</a>' : '';
     return '<article class="cn-card' + (ink ? ' is-ink' : '') + '" data-tipe="' + h(c.tipe) + '">' + thumb +
       '<div class="cn-head"><span class="pill ' + (ink ? '' : 'soft') + '">' + icon(CN_ICON[c.tipe] || 'file-text') + h(CN_LABEL[c.tipe] || c.tipe) + '</span>' +
-      (c.kategori ? '<span class="pill soft">' + h(c.kategori) + '</span>' : '') + (c.sematkan ? '<span class="pill soft cn-end">' + icon('pin') + 'Disematkan</span>' : '') + '</div>' +
-      '<h3 class="cn-title">' + h(c.judul) + '</h3>' + (c.isi ? '<p class="cn-body">' + h(c.isi) + '</p>' : '') + link + '</article>';
+      (c.kategori ? '<span class="pill soft">' + h(c.kategori) + '</span>' : '') + (c.sematkan ? '<span class="pill soft cn-end">' + icon('pin') + 'Disematkan</span>' : '') + (c.xnk ? '<span class="xl-by">' + h(note || 'Dari XNK') + '</span>' : '') + '</div>' +
+      '<h3 class="cn-title">' + h(c.judul) + '</h3>' + (c.isi ? '<p class="cn-body">' + h(c.isi) + '</p>' : '') + (c.sumber ? '<p class="xl-src">Sumber: ' + h(c.sumber) + '</p>' : '') + link + '</article>';
   }
   function infoInner() {
     const c = window.myContent;
@@ -11111,10 +11116,11 @@
     if (c.state === 'error') return '<p class="li-sub">Gagal memuat: ' + h(c.error) + '</p><button type="button" class="btn btn-ghost btn-sm" onclick="window.loadMyContent(true)">Coba lagi</button>';
     if (!c.list.length) return emptyState('megaphone', 'Belum ada info', 'Pengumuman, tips, dan video dari coach muncul di sini.');
     const cats = c.list.map(x => x.kategori).filter((v, i, arr) => v && arr.indexOf(v) === i);
-    const chips = cats.length ? '<div class="chips" role="group" aria-label="Kategori"><button type="button" class="chip chip-lg' + (infoFilter ? '' : ' active') + '" onclick="window.infoSetFilter(\'\')">Semua</button>' +
-      cats.map(k => '<button type="button" class="chip chip-lg' + (infoFilter === k ? ' active' : '') + '" onclick="window.infoSetFilter(this.getAttribute(\'data-k\'))" data-k="' + h(k) + '">' + h(k) + '</button>').join('') + '</div>' : '';
+    if (infoFilter && cats.indexOf(infoFilter) === -1) infoFilter = '';
+    const pick = cats.length > 1 ? '<select class="select cn-filter" aria-label="Topik" onchange="window.infoSetFilter(this.value)"><option value="">Semua topik</option>' +
+      cats.map(k => '<option' + (infoFilter === k ? ' selected' : '') + '>' + h(k) + '</option>').join('') + '</select>' : '';
     const shown = c.list.filter(x => !infoFilter || x.kategori === infoFilter);
-    return chips + '<div class="cn-grid">' + shown.map(contentCardHtml).join('') + '</div>';
+    return pick + '<div class="cn-grid">' + shown.map(c => contentCardHtml(c)).join('') + '</div>';
   }
   window.infoSetFilter = function (k) { infoFilter = k || ''; const w = $('pub-info-wrap'); if (w) { setHTML(w, infoInner()); } };
   window.loadMyContent = function (force) {
@@ -20309,7 +20315,7 @@
   // dibuka di #sheet-nbr (prefix nbr-): satu tombol utama "Kirim ke <nama>" membuka WhatsApp klien berikutnya dan
   // menandainya terkirim. Isi lonceng hanya di memori (tautan wa.me memuat nomor klien): tidak pernah di localStorage.
   const NB_ICON = { sesi: 'calendar-clock', booking: 'calendar-plus', batal: 'calendar-x', klien: 'user-plus', perpanjangan: 'repeat',
-    cuti: 'pause', ulasan: 'star', kesehatan: 'heart-pulse', data: 'file-lock', keamanan: 'shield-alert', aktivitas: 'activity', pengingat: 'send' };
+    cuti: 'pause', ulasan: 'star', kesehatan: 'heart-pulse', data: 'file-lock', keamanan: 'shield-alert', aktivitas: 'activity', pengingat: 'send', xnk: 'megaphone' };
   const nb = { info: null, data: null, at: 0, loading: null, rmdId: '' };
 
   window.nbSetInfo = function (info) {
@@ -20391,7 +20397,7 @@
       d.items.forEach(function (x) {
         const lab = nbDayLabel(x.at);
         if (lab !== day) { html += (day ? '</div>' : '') + '<p class="nb-head">' + h(lab) + '</p><div class="nb-group">'; day = lab; }
-        html += '<button type="button" class="nb-row' + (x.fresh ? ' fresh' : '') + '" data-url="' + h(x.url || '') + '" onclick="window.nbGo(this.dataset.url)">' + nbTile(NB_ICON[x.g] || 'bell') +
+        html += '<button type="button" class="nb-row' + (x.fresh ? ' fresh' : '') + '" data-url="' + h(x.tips ? x.id : x.url || '') + '" onclick="window.' + (x.tips ? 'xlOpen' : 'nbGo') + '(this.dataset.url)">' + nbTile(NB_ICON[x.g] || 'bell') +
           '<span class="grow nb-txt"><span class="li-title">' + h(x.title) + '</span>' + (x.body ? '<span class="li-sub">' + h(x.body) + '</span>' : '') + '</span>' +
           '<span class="nb-time">' + h(nbAgo(x.at)) + '</span>' + (x.fresh ? '<span class="nb-dot" aria-label="Baru"></span>' : '') + '</button>';
       });
@@ -22185,5 +22191,60 @@ window.trDeep = function trDeep(v) {
     paintIcons();
   };
   window.baruGo = function (i) { window.closeModal(); setTimeout(function () { BARU.items[i].go(); }, 120); };
+
+  // ── Isi dari Content Manager di atas isi bawaan (T-3554, docs/apps/T-3554-design.md) ─────────────────────────────
+  // Server: src/LapisanXnk.gs. Bagian `lapis` ikut di getPortalMore / getAdminMore, jadi tidak ada panggilan baru saat layar dibuka.
+  //   Gerakan: nama, langkah, video dan tanda sembunyi per Exercise ID, dipasang di atas pustaka di memori (exLapis, dipanggil
+  //   exUnpack). Salinan `xnk_ex_lapis` membuatnya langsung ada saat aplikasi dibuka; rusak atau kosong = isi bawaan.
+  //   Tips: di portal menyatu dengan konten coach (c.xnk); di panel lewat lonceng dan halaman Konten.
+  const XL_KEY = 'xnk_ex_lapis';
+  function xlStored() { try { const o = JSON.parse(localStorage.getItem(XL_KEY) || 'null'); return o && o.ex && typeof o.ex === 'object' ? o.ex : {}; } catch (e) { return {}; } }
+  /** Pasang (atau ganti) perbaikan gerakan pada pustaka yang sudah di memori. Isi bawaan disimpan di x._b, jadi bisa kembali. */
+  function exLapis(items) {
+    const ex = xlStored();
+    items.forEach(function (x) {
+      if (x._b) { Object.assign(x, x._b); delete x._b; }
+      const o = x.id ? ex[x.id] : null;
+      if (!o || typeof o !== 'object') return;
+      x._b = { n: x.n, o: x.o, c: x.c, off: x.off, vu: x.vu, pu: x.pu };
+      if (o.n) { x.n = String(o.n); x.o = [x._b.o, x._b.n].filter(Boolean).join(' '); }   // nama lama tetap ketemu saat dicari
+      if (Array.isArray(o.c) && o.c.length) x.c = o.c.map(String);
+      if (o.h) x.off = 1;
+      if (o.v && o.p) { x.vu = String(o.v); x.pu = String(o.p); }
+    });
+  }
+  /** Dari server: { v, ex, tips? }. undefined = server lama (biarkan), null = tidak ada lapisan. */
+  function xlApply(l) {
+    if (l === undefined || (l && l.error)) return;
+    window.xlTips = (l && Array.isArray(l.tips)) ? l.tips : [];
+    const s = l && l.ex && Object.keys(l.ex).length ? JSON.stringify({ v: l.v, ex: l.ex }) : '';
+    if ((_lsGet(XL_KEY) || '') !== s) {
+      try { if (s) localStorage.setItem(XL_KEY, s); else localStorage.removeItem(XL_KEY); } catch (e) {}
+      if (exLib) { exLapis(exLib.items); exs.sorted = null; }
+    }
+    if (window.currentView === 'content' && cnt.list) renderContentAdmin();
+  }
+  window.xlApply = xlApply;
+
+  // ── Tips dari XNK di panel coach ──
+  const XL_FOR = { semua: 'Coach & klien', coach: 'Coach', klien: 'Klien' };
+  /** Halaman Konten: yang juga dibaca klien (atau coach) dari XNK, di bawah konten coach sendiri. */
+  function xlAdminHtml() {
+    const l = window.xlTips || [];
+    return l.length ? '<section class="xl-sec"><div class="xl-head"><h2 class="h2">Dari XNK</h2>' + tipBtn('xl-tip', 'Dari XNK') + '</div>' +
+      tipText('xl-tip', 'Ditulis tim XNK untuk semua coach dan klien. Tampil di Info &amp; Tips di samping kontenmu. Matikan Info &amp; Tips untuk satu klien lewat Fitur klien.') +
+      '<div class="cn-grid cn-grid-admin">' + l.map(function (c) { return contentCardHtml(c, XL_FOR[c.untuk]); }).join('') + '</div></section>' : '';
+  }
+  /** Lonceng: buka satu tips. */
+  window.xlOpen = function (id) {
+    const x = nb.data && nb.data.items.find(function (i) { return i.id === id; });
+    if (!x || !x.tips) return;
+    window.closeModal();
+    setTimeout(function () {
+      setHTML($('xnk-body'), contentCardHtml(x.tips));
+      openSheet('sheet-xnk');
+      paintIcons();
+    }, 280);
+  };
 })();
 </script>

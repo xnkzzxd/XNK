@@ -308,19 +308,24 @@ function _notifCenterCalc_(rows, ctx) {
 
 function _notifCenter_() {
   var seen = String(PropertiesService.getScriptProperties().getProperty(_notifSeenKey_()) || '');
-  return _notifCenterCalc_(_notifLogRows_(), { seenAt: seen, coachId: _coachScope_ ? _coachScope_.id : '', today: _todayWib_() });
+  var c = _notifLogOn_() ? _notifCenterCalc_(_notifLogRows_(), { seenAt: seen, coachId: _coachScope_ ? _coachScope_.id : '', today: _todayWib_() })
+    : { items: [], pengingat: [], unread: 0, todo: 0, seenAt: seen, off: true };
+  var xnk = _xlBell_(seen, NOTIF_LOG_DAYS);   // T-3554: kabar dari Content Manager
+  if (!xnk.length) return c;
+  c.items = c.items.concat(xnk).sort(function(a, b) { return a.at < b.at ? 1 : (a.at > b.at ? -1 : 0); }).slice(0, NOTIF_LIST_MAX);
+  c.unread += xnk.filter(function(x) { return x.fresh; }).length;
+  return c;
 }
 
 /** Ringkas untuk getAdminBootstrap: hanya angka (tanpa tautan wa.me). */
 function _notifBellInfo_() {
-  if (!_notifLogOn_()) return null;
+  if (!_notifLogOn_() && !_xl_()) return null;
   try { var c = _notifCenter_(); return { unread: c.unread, todo: c.todo }; } catch (e) { return null; }
 }
 
 /** Admin / coach: isi lonceng (30 hari) + daftar pengingat WhatsApp hari ini dan kemarin (pemilik saja). */
 function getNotifCenter(token) {
   requireAdmin_(token);
-  if (!_notifLogOn_()) return { items: [], pengingat: [], unread: 0, todo: 0, off: true };
   return _notifCenter_();
 }
 

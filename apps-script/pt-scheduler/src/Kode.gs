@@ -2414,7 +2414,7 @@ function getPortalBootstrapImpl_(memberToken) {
     pushKey: _pushPublicKey_(),   // Fase X: kosong = notifikasi mati (kartu tersembunyi)
     pendingRating: found && feedbackOn ? _tp_(tr, 'pendingRating', function() { return _pendingRating_(memberId, all); }) : null,
     packageEval: { eligible: !!(found && feedbackOn && _tp_(tr, 'packageEval', function() { return _packageEvalEligible_(found.row, all); })) },
-    info: { latestAt: found && !_planPartOff_('content') && !lkOff('info') ? _tp_(tr, 'content', _contentLatestAt_) : '' },
+    info: { latestAt: found && !lkOff('info') ? _tp_(tr, 'content', _contentLatestAt_) : '' },
     openSlots: lkOff('booking') ? [] : _tp_(tr, 'openSlots', function() { return _openSlotsCached_({ days: horizon }, now, all, false, ver); }),
     openSlotsByCoach: lkOff('booking') ? {} : _tp_(tr, 'slotsByCoach', function() { return _openSlotsByCoach_(all, ver, horizon, now, false); }),
     horizonDays: horizon,
@@ -2490,7 +2490,7 @@ function getPortalMoreImpl_(row, tr) {
       return hit;
     }
   }
-  const part = function(name, fn) { if (_planPartOff_(name) || (!LOCK_PARTS_HIDE[name] && _lockPartOff_(name, lkKeys))) return name === 'nutrition' ? { enabled: false } : null; try { return _tp_(tr, name, fn); } catch (e) { return { error: String((e && e.message) || e) }; } };
+  const part = function(name, fn) { if ((_planPartOff_(name) && !(name === 'content' && _xl_())) || (!LOCK_PARTS_HIDE[name] && _lockPartOff_(name, lkKeys))) return name === 'nutrition' ? { enabled: false } : null; try { return _tp_(tr, name, fn); } catch (e) { return { error: String((e && e.message) || e) }; } };
   const result = _plainJson_(_withSchedulesMemo_(function() {
     const coachId = String(row[10] || '').trim();
     const spy = {};
@@ -2527,6 +2527,7 @@ function getPortalMoreImpl_(row, tr) {
       nutrition: nutrition,
       programGen: part('programGen', function() { return _programGenFor_(row, false); }),
       content: content,
+      lapis: part('lapis', _xlForApp_),   // T-3554: perbaikan gerakan dari Content Manager
       profile: pxp('profile'), level: pxp('level'), moments: pxp('moments'), journey: pxp('journey'), notif: pxp('notif'), todo: pxp('todo'),
       coachStatus: part('coachStatus', function() { return { coachId: coachId, status: getCoachStatus(coachId) }; }),
       share: part('share', function() { return _shareFor_(row, workout, progress); }),
@@ -2756,6 +2757,7 @@ function getAdminMore(token, month, year, fresh) {
       signals: part('signals', function () { return _clientSignals_(new Date()); }),
       memberVers: part('memberVers', _memberVersAll_),
       finVer: _finVer_(),   // versi data keuangan (salinan xnk_fin_cache di perangkat coach)
+      lapis: part('lapis', _xlForPanel_),   // T-3554
       ms: _traceEnd_(tr, 'getAdminMore')
     };
     });
@@ -7286,10 +7288,10 @@ function _contentAll_() {
   return sheet.getDataRange().getValues().slice(1).filter(function(r) { return r[0]; }).map(_contentFromRow_);
 }
 
-/** Klien (bootstrap): waktu pembuatan konten tayang terbaru, untuk titik "baru". Kosong bila tak ada. */
+/** Klien (bootstrap): waktu pembuatan konten tayang terbaru (coach + Dari XNK), untuk titik "baru". Kosong bila tak ada. */
 function _contentLatestAt_() {
   const today = _todayWib_();
-  return _contentAll_().filter(function(c) { return _contentVisible_(c, today); }).reduce(function(m, c) { return c.dibuat > m ? c.dibuat : m; }, '');
+  return _contentOwn_().concat(_xlTipsKlien_().map(function(t) { return Object.assign({ aktif: true }, t); })).filter(function(c) { return _contentVisible_(c, today); }).reduce(function(m, c) { return c.dibuat > m ? c.dibuat : m; }, '');
 }
 
 /** Murni: urutan klien: disematkan dulu, lalu terbaru. */
@@ -7370,11 +7372,15 @@ function getMyContent(memberToken) { requireMember_(memberToken); return _conten
 function _contentForClient_() {
   return _sharedCached_('content', _contentForClientImpl_);
 }
+/** Konten coach sendiri; kosong bila paket coach tidak memuat Konten (tips Dari XNK tetap tampil untuk semua, T-3554). */
+function _contentOwn_() { return _planPartOff_('content') ? [] : _contentAll_(); }
 function _contentForClientImpl_() {
   const today = _todayWib_();
-  return _contentSort_(_contentAll_().filter(function(c) { return _contentVisible_(c, today); })).map(function(c) {
+  const own = _contentSort_(_contentOwn_().filter(function(c) { return _contentVisible_(c, today); })).map(function(c) {
     return { id: c.id, tipe: c.tipe, judul: c.judul, isi: c.isi, url: c.url, kategori: c.kategori, sematkan: c.sematkan, dibuat: c.dibuat };
   });
+  const xnk = _xlTipsKlien_();
+  return xnk.length ? _contentSort_(own.concat(xnk)) : own;
 }
 
 // ── Program latihan (Fase J2) ────────────────────────────────────────────────
@@ -9115,7 +9121,7 @@ function getClassGroups(token) {
 // Data yang sama untuk semua klien (testimoni, paket publik, coach publik, konten tayang) disimpan sebentar di
 // CacheService. Penulisnya memanggil _bustShared_() SESUDAH menulis (lewat pembungkus di bawah); salah-basi paling lama TTL.
 function _sharedVersion_() {
-  try { return CacheService.getScriptCache().get('shared:ver') || '0'; } catch (e) { return '0'; }
+  try { return (CacheService.getScriptCache().get('shared:ver') || '0') + _xlVer_(); } catch (e) { return '0' + _xlVer_(); }   // T-3554: + versi lapisan Content Manager
 }
 function _bustShared_() {
   try { SpreadsheetApp.flush(); } catch (e) {}

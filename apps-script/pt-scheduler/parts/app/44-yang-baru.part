@@ -43,5 +43,3 @@
     paintIcons();
   };
   window.baruGo = function (i) { window.closeModal(); setTimeout(function () { BARU.items[i].go(); }, 120); };
-})();
-</script>

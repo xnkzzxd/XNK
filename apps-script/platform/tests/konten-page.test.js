@@ -15,10 +15,10 @@ test('build: no leftover markers, strict CSP, engine meta, own Worker without a 
   const { files } = kontenFiles({ engine: 'https://abc.supabase.co/functions/v1/xnk-engine/' });
   const html = files['index.html'];
   assert.match(html, /content="https:\/\/abc\.supabase\.co\/functions\/v1\/xnk-engine\/konten"/);
-  assert.match(html, /connect-src https:\/\/abc\.supabase\.co;/);
+  assert.match(html, /connect-src https:\/\/abc\.supabase\.co https:\/\/xnk\.my\.id;/);
   assert.match(html, /script-src 'self';/);
   assert.ok(!/<script>/.test(html), 'no inline script');
-  for (const n of ['index.html', 'konten.js']) assert.ok(!/__(CSP|ENGINE|V|PRICES)__|__POSTER_HELPERS__/.test(files[n]), n);
+  for (const n of ['index.html', 'konten.js']) assert.ok(!/__(CSP|ENGINE|V|PRICES)__|__POSTER_HELPERS__|__ISI__/.test(files[n]), n);
   new vm.Script(files['konten.js']);
   const w = JSON.parse(files['wrangler.jsonc']);
   // konten.xnkcoach.id serves the owner's earlier app (repo xnk-konten): the build must not claim it before the owner decides.

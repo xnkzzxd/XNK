@@ -5,7 +5,7 @@
   // dibuka di #sheet-nbr (prefix nbr-): satu tombol utama "Kirim ke <nama>" membuka WhatsApp klien berikutnya dan
   // menandainya terkirim. Isi lonceng hanya di memori (tautan wa.me memuat nomor klien): tidak pernah di localStorage.
   const NB_ICON = { sesi: 'calendar-clock', booking: 'calendar-plus', batal: 'calendar-x', klien: 'user-plus', perpanjangan: 'repeat',
-    cuti: 'pause', ulasan: 'star', kesehatan: 'heart-pulse', data: 'file-lock', keamanan: 'shield-alert', aktivitas: 'activity', pengingat: 'send' };
+    cuti: 'pause', ulasan: 'star', kesehatan: 'heart-pulse', data: 'file-lock', keamanan: 'shield-alert', aktivitas: 'activity', pengingat: 'send', xnk: 'megaphone' };
   const nb = { info: null, data: null, at: 0, loading: null, rmdId: '' };
 
   window.nbSetInfo = function (info) {
@@ -87,7 +87,7 @@
       d.items.forEach(function (x) {
         const lab = nbDayLabel(x.at);
         if (lab !== day) { html += (day ? '</div>' : '') + '<p class="nb-head">' + h(lab) + '</p><div class="nb-group">'; day = lab; }
-        html += '<button type="button" class="nb-row' + (x.fresh ? ' fresh' : '') + '" data-url="' + h(x.url || '') + '" onclick="window.nbGo(this.dataset.url)">' + nbTile(NB_ICON[x.g] || 'bell') +
+        html += '<button type="button" class="nb-row' + (x.fresh ? ' fresh' : '') + '" data-url="' + h(x.tips ? x.id : x.url || '') + '" onclick="window.' + (x.tips ? 'xlOpen' : 'nbGo') + '(this.dataset.url)">' + nbTile(NB_ICON[x.g] || 'bell') +
           '<span class="grow nb-txt"><span class="li-title">' + h(x.title) + '</span>' + (x.body ? '<span class="li-sub">' + h(x.body) + '</span>' : '') + '</span>' +
           '<span class="nb-time">' + h(nbAgo(x.at)) + '</span>' + (x.fresh ? '<span class="nb-dot" aria-label="Baru"></span>' : '') + '</button>';
       });

@@ -46,9 +46,11 @@ function _exLibIdx_() {
       if (byKey[k] === undefined) byKey[k] = x[0]; else if (byKey[k] !== x[0]) byKey[k] = null;
     });
   });
-  _exLibIndex_ = { byKey: byKey, meta: meta };
+  _exLibIndex_ = _xlApplyIdx_({ byKey: byKey, meta: meta });   // T-3554: nama baru / sembunyi dari Content Manager
   return _exLibIndex_;
 }
+/** Gerakan yang disembunyikan Content Manager: tidak ditawarkan lagi (cari, tukar, template); program dan riwayat tetap. */
+function _exLibOff_(id) { const m = _exLibIdx_().meta[id]; return !!(m && m.off); }
 
 // Tebakan otot dari kata kunci, urut dari yang paling spesifik. Diuji di tests/exercise-alias.test.js.
 const EX_GUESS_RULES = [
