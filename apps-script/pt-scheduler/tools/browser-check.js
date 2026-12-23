@@ -2029,7 +2029,7 @@ async function contrastReport(page) {
     await page.waitForTimeout(300);
     check((await page.textContent('#profile-program-wrap')).includes('Belum ada program') && (await page.locator('#profile-program-wrap .cp-link:has-text("Atur program")').count()) === 1, 'client page: the Latihan tab starts with an empty Program section and its "Atur program" link');
     // Fase AC (Wave 3): tidak ada tombol di bagian Program selain tautan "Atur program" (Mulai latihan di kartu klien, sisanya di lembar).
-    check((await page.locator('#profile-program-wrap button:not(.ex-th-btn)').count()) === 1, 'client page: the Program section has one link and no button rows (Mulai latihan is in the client card)');
+    check((await page.locator('#profile-program-wrap button:not(.ex-th-btn):not(.help-btn)').count()) === 1, 'client page: the Program section has one link, no button rows, at most a "?" (Mulai latihan is in the client card)');
     check(await page.evaluate(() => { const w = document.getElementById('profile-program-wrap'), c = document.getElementById('cp-ins-latihan'); return !!(w && c && (w.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)); }), 'client page: the Program card comes before the insight cards on the Latihan tab');
     await page.click('#profile-program-wrap .cp-link:has-text("Atur program")');
     await page.waitForTimeout(400);
