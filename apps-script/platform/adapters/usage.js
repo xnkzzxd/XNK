@@ -239,11 +239,17 @@ async function health(sql, o) {
 async function tickStart(sql, now) {
   const st = (await getState(sql, 'tick')) || {};
   if (st.start && !(st.end >= st.start)) await recordError(sql, 'tick-stopped', '', now);
-  await setState(sql, 'tick', { start: (now || new Date()).getTime() });
+  await setState(sql, 'tick', Object.assign({ start: (now || new Date()).getTime() }, st.end ? { end: st.end } : {}));   // the last finished one stays (T-3552)
 }
 async function tickEnd(sql, now) {
   const st = (await getState(sql, 'tick')) || {};
   await setState(sql, 'tick', { start: st.start || 0, end: (now || new Date()).getTime() });
+}
+
+/** T-3552: the clock as the tick left it: {last: ms of the last finished tick (or start), stopped}. */
+function clockState(st, nowMs, stopMin) {
+  const last = Number(st && (st.end || st.start)) || 0;
+  return { last, stopped: last > 0 && nowMs - last > stopMin * 60000 };
 }
 
 /** The helper took a signed-up coach's nightly backup (backupRoute, adapters/night.js): remember when. */
@@ -251,9 +257,12 @@ async function backupSeen(sql, tenant, now) {
   await setState(sql, 'backup:' + String(tenant).slice(0, 40), { at: (now || new Date()).getTime() });
 }
 
-/** The nightly copy back to the coach's Sheet asked for data (exportRoute): remember when. */
-async function exportSeen(sql, tenant, now) {
-  await setState(sql, 'export:' + String(tenant).slice(0, 40), { at: (now || new Date()).getTime() });
+/** The nightly copy back to the coach's Sheet asked for data (exportRoute): remember when.
+ *  full = this answer handed over the last part, so the whole store was pulled (T-3552). */
+async function exportSeen(sql, tenant, now, full) {
+  const key = 'export:' + String(tenant).slice(0, 40), t = (now || new Date()).getTime();
+  const st = (await getState(sql, key)) || {};
+  await setState(sql, key, Object.assign({ at: t }, full ? { full: t } : st.full ? { full: st.full } : {}));
 }
 
 // ── Fase AL Wave 5: push delivery per coach (numbers only) ─────────────────────────────────────────────────────
@@ -305,4 +314,4 @@ async function pushView(sql, now) {
   return out;
 }
 
-module.exports = { pushAdd, pushView, pushWeek, pushSeen, PUSH_KEEP_DAYS, getState, setState, HEALTH_HOUR, HEALTH_DAILY_DAYS, healthDue, healthMail, health, tickStart, tickEnd, exportSeen, backupSeen, LIMITS, LEVELS, WATCH_HOUR, ERROR_GAP_MS, wib, levels, toAlert, usageMail, errorMail, record, recordError, measure, watch };
+module.exports = { clockState, pushAdd, pushView, pushWeek, pushSeen, PUSH_KEEP_DAYS, getState, setState, HEALTH_HOUR, HEALTH_DAILY_DAYS, healthDue, healthMail, health, tickStart, tickEnd, exportSeen, backupSeen, LIMITS, LEVELS, WATCH_HOUR, ERROR_GAP_MS, wib, levels, toAlert, usageMail, errorMail, record, recordError, measure, watch };

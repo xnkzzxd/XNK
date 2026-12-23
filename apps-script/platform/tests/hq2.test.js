@@ -8,6 +8,9 @@ const fs = require('fs');
 const path = require('path');
 const { createHq, pure } = require('../adapters/hq.js');
 const { createHq2, rules, INACTIVE_NOTE } = require('../adapters/hq2.js');
+const { createHealth, errorsJumped, dailyLate, serverFile } = require('../adapters/health.js');
+const U = require('../adapters/usage.js');
+const { exportDone } = require('../adapters/move.js');
 const { applySql } = require('./pg-schema.js');
 
 const PUSAT = fs.readFileSync(path.join(__dirname, '..', '..', 'xnk-pusat', 'src', 'Pusat.gs'), 'utf8');
@@ -63,6 +66,27 @@ test('rules: free access, custom plan and nonaktif decide what the coach gets', 
   assert.equal(R.roOverride(ctx({})), null);
 });
 
+test('health rules: error jump, late daily job, stopped clock, what counts as a server change, last export part', () => {
+  assert.equal(errorsJumped(12, 12), true);
+  assert.equal(errorsJumped(9, 9), false, 'too few');
+  assert.equal(errorsJumped(12, 12 + 23 * 5), false, 'a steady 5 an hour is not a jump from 12');
+  assert.equal(dailyLate('2026-12-16', T0), false);
+  assert.equal(dailyLate('2026-12-15', T0), true, '10:00: today has not run');
+  assert.equal(dailyLate('2026-12-15', T0 - 5 * 3600e3), false, '05:00: not due yet');
+  assert.equal(dailyLate('', T0), false, 'never ran = nothing to compare');
+  assert.deepEqual(U.clockState({ start: T0 - 40 * 60e3, end: T0 - 21 * 60e3 }, T0, 20), { last: T0 - 21 * 60e3, stopped: true });
+  assert.equal(U.clockState({ end: T0 - 19 * 60e3 }, T0, 20).stopped, false);
+  assert.equal(U.clockState(null, T0, 20).stopped, false, 'a new database has no clock yet');
+  assert.equal(serverFile('apps-script/pt-scheduler/src/Kode.gs'), true);
+  assert.equal(serverFile('apps-script/platform/worker/index.ts'), true);
+  assert.equal(serverFile('docs/README.md'), false);
+  const snap = { sheets: { A: [[1]], B: [[1]], Kosong: [] } };
+  assert.equal(exportDone(snap, { sheet: 'B' }, { next: 0 }), true);
+  assert.equal(exportDone(snap, { sheet: 'B' }, { next: 500 }), false, 'more rows to come');
+  assert.equal(exportDone(snap, { sheet: 'A' }, { next: 0 }), false, 'more sheets to come');
+  assert.equal(exportDone(snap, null, null), false, 'only the list was asked');
+});
+
 // ── Server on Postgres ────────────────────────────────────────────────────────────────────────────────────────────
 
 const PG = process.env.XNK_PG_URL;
@@ -77,7 +101,7 @@ else {
     opts = opts || {};
     await sql.unsafe('create schema if not exists ' + SCH);
     await applySql(sql, 'set search_path to ' + SCH + ';\n' + SCHEMA + '\n' + HQ_SQL);
-    for (const t of ['hq_log', 'hq_banners', 'hq_referrals', 'hq_code_uses', 'hq_codes', 'hq_perks', 'hq_history', 'hq_payments', 'hq_plans', 'hq_subs', 'hq_coaches', 'hq_settings', 'props', 'tenant_state', 'tenants', 'sheet_meta']) {
+    for (const t of ['hq_log', 'hq_banners', 'hq_referrals', 'hq_code_uses', 'hq_codes', 'hq_perks', 'hq_history', 'hq_payments', 'hq_plans', 'hq_subs', 'hq_coaches', 'hq_settings', 'props', 'tenant_state', 'tenants', 'sheet_meta', 'sheet_rows', 'usage_daily', 'usage_errors', 'usage_state']) {
       await sql.unsafe('delete from ' + SCH + '.' + t);
     }
     let t = opts.now || T0;
@@ -118,7 +142,9 @@ else {
     await sql`insert into hq_subs (slug, tier, cycle, price, due, email, trial) values ('ani', 'free', 'bulanan', 0, '', 'ani@contoh.id', ${day(t, 5)})`;
     await sql`insert into hq_subs (slug, tier, cycle, price, due, email) values ('cici', 'pro30', 'bulanan', 249000, ${day(t, 5)}, 'cici@contoh.id')`;
     const added = [];
-    const hq2 = createHq2({ sql, pure: P, legacy, mail: { send }, now: clock.now,
+    const healthOf = (x) => createHealth(Object.assign({ sql, usage: U, mail: { send }, ownerEmail: 'pemilik@contoh.id', now: clock.now }, x));
+    const health = opts.health ? healthOf(opts.health) : null;
+    const hq2 = createHq2({ sql, pure: P, legacy, mail: { send }, now: clock.now, health,
       addCoach: async (f) => { added.push(f); await sql`insert into hq_coaches (slug, exec, secret, source) values (${f.slug}, ${ENG(f.slug)}, ${SECRET(9)}, 'signup')`;
         await sql`insert into hq_subs (slug, tier, email, trial) values (${f.slug}, 'free', ${f.email}, ${day(t, 14)})`; C.push(coach(f.slug, 9)); return { slug: f.slug, pin: '482915' }; },
       measure: async () => ({ nums: { db: 200 * 1024 * 1024, storage: 10, calls: 1000, egress: 5 }, coaches: [] }), limits: { db: 500 * 1024 * 1024, storage: 1024, calls: 500000, egress: 100 } });
@@ -129,7 +155,7 @@ else {
       if (!r.ok) throw new Error(r.error);
       return r.data;
     };
-    return { hq2, legacy, call, tok, mails, got, clock, added };
+    return { hq2, legacy, call, tok, mails, got, clock, added, health, healthOf };
   }
 
   test('hq2: list, detail, home, money and system read the tables; bad token and unknown functions are refused', async () => {
@@ -326,5 +352,145 @@ else {
     clock.set(Date.UTC(2026, 11, 15, 23, 5));   // 06:05 WIB
     assert.ok('ended' in (await hq2.tick()));
     assert.deepEqual(await hq2.tick(), {});
+  });
+
+  // ── T-3552: Kesehatan ──────────────────────────────────────────────────────────────────────────────────────────
+  const MIN = 60e3, H = 3600e3;
+  const tickAt = t => U.setState(sql, 'tick', { start: t, end: t + 1000 });
+  const backedUp = async (t) => { for (const s of ['budi', 'ani', 'cici']) await U.setState(sql, 'export:' + s, { at: t, full: t }); };
+
+  test('hq2 health: only the owner can read it or switch the alert', async () => {
+    const { hq2 } = await setup({ health: {} });
+    for (const q of [{ fn: 'hqHealth', args: ['bukan-token'] }, { fn: 'hqHealth', args: [] }, { fn: 'hqHealthAlert', args: ['bukan-token', true] }]) {
+      const r = await hq2.handle(JSON.stringify(q));
+      assert.equal(r.ok, false, q.fn);
+      assert.equal(r.data, undefined);
+    }
+    assert.equal((await sql`select 1 from hq_settings where key = 'HEALTH_ALERT'`).length, 0);
+  });
+
+  test('hq2 health: an empty database has no problems and no alert', async () => {
+    const { call, mails } = await setup({ health: {} });
+    for (const t of ['hq_subs', 'hq_coaches', 'tenant_state', 'tenants', 'sheet_meta', 'props']) await sql.unsafe('delete from ' + SCH + '.' + t);
+    const h = await call('hqHealth');
+    assert.deepEqual(h.clock, { last: 0, stopped: false, daily: [] });
+    assert.deepEqual([h.errors.h1, h.errors.d1, h.errors.d7, h.errors.jumped, h.errors.rows], [0, 0, 0, false, []]);
+    assert.deepEqual([h.backups, h.push.coaches, h.problems, h.versions], [[], [], [], null]);
+    assert.equal(h.requests.length, 7);
+    assert.ok(h.requests.every(d => d.calls === 0));
+    assert.deepEqual(h.alert, { on: false, to: 'pemilik@contoh.id' });
+    assert.equal(mails.length, 0);
+  });
+
+  test('hq2 health: each red state shows, with numbers, coach and function names only', async () => {
+    const { call } = await setup({ health: {} });
+    await tickAt(T0 - 41 * MIN);
+    await sql`insert into hq_settings (key, value) values ('DAILY_DAY', ${sql.json('2026-12-14')})`;
+    await U.setState(sql, 'export:budi', { at: T0 - H, full: T0 - 3 * H });
+    await U.setState(sql, 'backup:ani', { at: T0 - 60 * H });
+    for (const [id, at] of [['baru', T0 - H], ['demo-x', T0 - 900 * H], ['tutup', T0 - 900 * H]]) {
+      await sql`insert into tenants (tenant_id, brand, email, created_at, blocked) values (${id}, ${id}, ${id + '@contoh.id'}, ${new Date(at)}, ${id === 'tutup'})`;
+      await sql`insert into tenant_state (tenant_id, version, updated_at) values (${id}, 1, ${new Date(at)})`;
+    }
+    for (let i = 0; i < 12; i++) await U.recordError(sql, 'fn:getPortalMore', 'ani', new Date(T0 - 5 * MIN));
+    await U.recordError(sql, 'tick', 'budi', new Date(T0 - 50 * H));
+    await U.setState(sql, 'push:budi', { days: { [day(T0)]: [2, 12, 0] } });
+    await sql`insert into usage_daily (day, calls, bytes) values (${day(T0)}, 1240, 10)`;
+
+    const h = await call('hqHealth');
+    assert.deepEqual(h.problems.map(p => p.key), ['clock', 'daily:hq', 'errors', 'backup:cici', 'backup:ani', 'push:budi']);
+    assert.equal(h.clock.stopped, true);
+    assert.deepEqual([h.errors.h1, h.errors.d1, h.errors.d7, h.errors.jumped], [12, 12, 13, true]);
+    assert.deepEqual(h.errors.rows.map(r => [r.where, r.tenant, r.d1, r.d7]), [['fn:getPortalMore', 'ani', 12, 12], ['tick', 'budi', 0, 1]]);
+    assert.deepEqual(h.backups.map(b => [b.slug, b.bad, b.fresh]),
+      [['cici', true, false], ['ani', true, false], ['baru', false, true], ['budi', false, false]], 'blocked and demo copies are left out');
+    assert.equal(h.backups[3].at, T0 - 3 * H, 'the last complete pull counts, not a half one');
+    assert.deepEqual(h.push.total, { devices: 0, sent: 2, failed: 12, gone: 0 });
+    assert.equal(h.requests[6].calls, 1240);
+    const text = JSON.stringify(h);
+    for (const secret of [SECRET(1), SECRET(2), '111111', 'budi@contoh.id']) assert.equal(text.includes(secret), false);
+    // The same list reaches Beranda, first in "Perlu tindakan" (capacity comes from the same measure as the Sistem page).
+    const todo = (await call('hqHome')).todo[0];
+    assert.deepEqual([todo.kind, todo.n], ['sehat', 6]);
+  });
+
+  test('hq2 health: a full Free-plan limit is a problem', async () => {
+    const { health } = await setup({ health: {} });
+    await backedUp(T0);
+    const p = await health.problems([{ key: 'db', name: 'Database', pct: 93.4 }, { key: 'storage', name: 'Storage', pct: 50 }]);
+    assert.deepEqual(p.map(x => [x.key, x.text]), [['capacity:db', 'Database 93% dari batas']]);
+    assert.deepEqual(await health.problems({ error: 'x' }), []);
+  });
+
+  test('hq2 health alert: off until switched on; a stopped clock is mailed once, and again only after it recovered', async () => {
+    const { call, health, clock, mails } = await setup({ health: {} });
+    await backedUp(T0);
+    await tickAt(T0);
+    clock.set(T0 + 21 * MIN);
+    assert.deepEqual(await health.alertCheck(), { skipped: 'mati' });
+    assert.equal(mails.length, 0);
+    assert.deepEqual(await call('hqHealthAlert', true), { alert: { on: true, to: 'pemilik@contoh.id' } });
+    const two = await Promise.all([health.alertCheck(), health.alertCheck()]);   // two instances at once
+    assert.deepEqual(two.map(r => r.sent).sort((a, b) => b.length - a.length), [['clock'], []]);
+    assert.equal(mails.length, 1);
+    assert.equal(mails[0].to, 'pemilik@contoh.id');
+    assert.match(mails[0].subject, /^XNK: Server berhenti sejak 10:00 WIB \(21 menit\)$/);
+    clock.set(T0 + 2 * H);
+    assert.deepEqual((await health.alertCheck()).sent, [], 'still the same stop');
+    await tickAt(T0 + 7 * H);
+    clock.set(T0 + 7 * H + MIN);
+    assert.deepEqual((await health.alertCheck()).sent, [], 'running again');
+    clock.set(T0 + 7 * H + 30 * MIN);
+    assert.deepEqual((await health.alertCheck()).sent, ['clock']);
+    assert.equal(mails.length, 2);
+    await call('hqHealthAlert', false);
+    clock.set(T0 + 20 * H);
+    assert.deepEqual(await health.alertCheck(), { skipped: 'mati' });
+  });
+
+  test('hq2 health alert: a send that fails is tried again', async () => {
+    const x = await setup({ health: {} });
+    await tickAt(T0);
+    await sql`insert into hq_settings (key, value) values ('HEALTH_ALERT', ${sql.json('1')})`;
+    const broken = x.healthOf({ mail: { send: async () => { throw new Error('mail down'); } } });
+    await assert.rejects(broken.alertCheck(), /mail down/);   // three coaches never backed up
+    assert.deepEqual((await x.health.alertCheck()).sent.sort(), ['backup:ani', 'backup:budi', 'backup:cici']);
+    assert.equal(x.mails.length, 1);
+    assert.match(x.mails[0].subject, /3 hal perlu dilihat/);
+  });
+
+  test('hq2 health: versions say what waits to go live, and are reused for a while', async () => {
+    const asked = [];
+    let down = false;
+    const data = {
+      'https://api.github.com/repos/o/r/compare/aaaaaaa1111111...main': { ahead_by: 2, commits: [{ sha: 'b'.repeat(40) }, { sha: 'c'.repeat(40) }], files: [{ filename: 'apps-script/pt-scheduler/src/Kode.gs' }] },
+      'https://app.test/version.json': { commit: 'c'.repeat(40), built: '2026-12-16T01:00:00Z' },
+      'https://coach.test/version.json': { commit: 'b'.repeat(40), built: '2026-12-15T01:00:00Z' },
+      'https://apk.test/version.json': { code: 34, sha: 'x', at: '2026-12-15T02:00:00Z' },
+    };
+    const fetch = async (url) => { asked.push(url); if (down || !data[url]) return { ok: false, status: 404 }; return { ok: true, json: async () => data[url] }; };
+    const x = await setup({ health: { fetch, engineSha: 'aaaaaaa1111111', repo: 'o/r', androidUrl: 'https://apk.test/version.json',
+      sites: [{ key: 'klien', url: 'https://app.test/version.json' }, { key: 'coach', url: 'https://coach.test/version.json' }] } });
+    const v = (await x.call('hqHealth')).versions;
+    assert.deepEqual(v.server, { sha: 'aaaaaaa', waits: true });
+    assert.deepEqual(v.sites.map(s => [s.key, s.sha, s.waits]), [['klien', 'ccccccc', false], ['coach', 'bbbbbbb', true]]);
+    assert.deepEqual([v.android.code, v.ahead], [34, 2]);
+    await x.call('hqHealth');
+    assert.equal(asked.length, 4, 'reused');
+    down = true;
+    x.clock.set(T0 + 11 * MIN);
+    const off = (await x.call('hqHealth')).versions;
+    assert.deepEqual([off.server.waits, off.sites[0].sha, off.sites[0].waits, off.android], [null, '', null, null], 'unknown, not wrong');
+  });
+
+  test('hq2 health: the tick keeps the last finished time; a half export does not count as a backup', async () => {
+    await setup();
+    await U.tickStart(sql, new Date(T0));
+    await U.tickEnd(sql, new Date(T0 + 1000));
+    await U.tickStart(sql, new Date(T0 + 5 * MIN));
+    assert.equal((await U.getState(sql, 'tick')).end, T0 + 1000, 'a tick in progress does not reset the clock');
+    await U.exportSeen(sql, 'budi', new Date(T0), true);
+    await U.exportSeen(sql, 'budi', new Date(T0 + H), false);
+    assert.deepEqual(await U.getState(sql, 'export:budi'), { at: T0 + H, full: T0 });
   });
 }
