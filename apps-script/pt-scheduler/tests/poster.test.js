@@ -156,3 +156,71 @@ test('2026-12-18: the coach public page address (Bagikan halaman saya, poster QR
   assert.equal(env.call('_publicPageUrl_'), 'https://xnkcoach.id/relita/');
   assert.equal(env.call('getAdminBootstrap', env.adminToken()).pageUrl, 'https://xnkcoach.id/relita/');
 });
+
+// ── T-3505: slot kosong per hari / minggu / bulan ──
+test('last poster day = end of the third month ahead, across a year end and from the last day of a month', () => {
+  const { env } = setup();
+  assert.equal(env.call('_posterLastDay_', '2026-12-31'), '2027-03-31');
+  assert.equal(env.call('_posterLastDay_', '2026-11-30'), '2027-02-28');
+  assert.equal(env.call('_posterLastDay_', '2027-01-01'), '2027-04-30');
+});
+
+test('getPosterSlots: a month far beyond the 62-day booking window, dates and hours only, clamped to the poster range', () => {
+  const { env, admin } = setup();
+  const last = env.call('_posterLastDay_', today(env)), from = last.slice(0, 8) + '01';
+  const a = j(env.call('getPosterSlots', admin, { from: from, to: last }));
+  assert.equal(a.from, from, 'not moved back to today');
+  assert.equal(a.days[0].date, from);
+  assert.equal(a.days[a.days.length - 1].date, last);
+  assert.deepEqual(Object.keys(a.days[0]).sort(), ['closed', 'date', 'dow', 'times']);
+  assert.ok(a.days.some(d => d.times.length));
+  assert.deepEqual(a.pattern.map(p => p.dow), [1, 2, 3, 4, 5, 6, 0]);
+  const s = JSON.stringify(a);
+  for (const secret of ['Ani', 'Budi', 'PT-A', '6281111111111', '081222222222', 'Rahasia']) assert.ok(!s.includes(secret), secret);
+  const past = j(env.call('getPosterSlots', admin, { from: day(env, -10), to: day(env, -5) }));
+  assert.deepEqual(past.days, [], 'past days are left out');
+  assert.equal(j(env.call('getPosterSlots', admin, { from: day(env, -3), to: day(env, 2) })).from, today(env));
+  assert.deepEqual(j(env.call('getPosterSlots', admin, { from: day(env, 300), to: day(env, 310) })).days, []);
+  assert.throws(() => env.call('getPosterSlots', admin, { from: day(env, 1), to: day(env, 33) }), /31 hari/);
+  assert.throws(() => env.call('getPosterSlots', admin, { from: 'x', to: day(env, 1) }), /Tanggal/);
+  assert.throws(() => env.call('getPosterSlots', '', { from: from, to: last }), /admin|sesi|login/i);
+  env.props.POSTER_ENABLED = 'false';
+  assert.throws(() => env.call('getPosterSlots', admin, { from: from, to: last }), /dimatikan/);
+});
+
+test('getPosterSlots: a 45-minute coach gets the real start times', () => {
+  const { env, admin } = setup();
+  env.call('saveCoachAvailability', admin, 'C-1', { senin: [[8, 11]] }, { dur: 45, gap: 0 });
+  const a = j(env.call('getPosterSlots', admin, { from: day(env, 1), to: day(env, 14) }));
+  assert.deepEqual(a.sesi, { dur: 45, gap: 0 });
+  assert.deepEqual(a.days.find(d => d.dow === 1 && d.times.length).times, ['08:00', '08:45', '09:30', '10:15']);
+  assert.deepEqual(j(env.call('getPosterData', admin, {})).sesi, { dur: 45, gap: 0 });
+});
+
+test('weekly pattern (pure): free on only some dates is marked, past hours of today do not count, a closed weekday is Libur', () => {
+  const { env } = setup();
+  const d = (date, dow, times, extra) => Object.assign({ date, dow, closed: false, times, past: [] }, extra);
+  const p = j(env.call('_posterPattern_', [
+    d('2027-01-04', 1, ['08:00', '09:00']), d('2027-01-11', 1, ['08:00']),
+    d('2027-01-05', 2, ['16:00'], { past: ['08:00'] }), d('2027-01-12', 2, ['08:00', '16:00']),
+    d('2027-01-06', 3, [], { closed: true })]));
+  assert.deepEqual(p, [
+    { dow: 1, closed: false, times: [{ t: '08:00', some: false }, { t: '09:00', some: true }] },
+    { dow: 2, closed: false, times: [{ t: '08:00', some: false }, { t: '16:00', some: false }] },
+    { dow: 3, closed: true, times: [] }]);
+});
+
+test('getPosterSlots: a coach login only ever gets their own hours', () => {
+  const env = seededEnv();
+  env.sheet('Schedules').rows.length = 1;
+  const owner = env.adminToken();
+  const c2 = env.call('saveCoach', owner, { name: 'Dina', phone: '081234567891' }).id;
+  env.call('saveCoachAvailability', owner, 'C-1', { senin: [[8, 10]] });
+  env.call('saveCoachAvailability', owner, c2, { senin: [[16, 18]] });
+  env.call('setCoachPin', owner, c2, '222222');
+  const tok = post(env, 'adminLogin', ['222222']).data.token;
+  const req = { from: day(env, 1), to: day(env, 8), coachId: 'C-1' };
+  const mine = post(env, 'getPosterSlots', [tok, req]).data;
+  assert.deepEqual(mine.days.find(d => d.dow === 1).times, ['16:00', '17:00']);
+  assert.deepEqual(j(env.call('getPosterSlots', owner, req)).days.find(d => d.dow === 1).times, ['08:00', '09:00']);
+});

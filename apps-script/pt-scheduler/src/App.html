@@ -2862,7 +2862,7 @@
       return true;
     } catch (e) { return false; }
   }
-  function clearAdminCache() { _lsSet('xnk_admin_me', null); window.adminMe = null; _lsSet('xnk_admin_plan', null); window.adminPlan = null; window.offlineClear(); window.aqForget(); window.clientInsight = {}; _lsSet(ADMIN_CACHE_KEY, null); _lsSet('xnk_settings_cache', null); if (window.clearClientCache) window.clearClientCache(); if (window.clearFinCache) window.clearFinCache(); if (window.clearCareCache) window.clearCareCache(); if (window.clearNutCache) window.clearNutCache(); if (window.wlForget) window.wlForget('admin'); if (window.pbForget) window.pbForget(); if (window.obForget) window.obForget('admin'); if (window.liveStop) window.liveStop(); if (window.planBandDraw) window.planBandDraw(); }
+  function clearAdminCache() { _lsSet('xnk_admin_me', null); window.adminMe = null; _lsSet('xnk_admin_plan', null); window.adminPlan = null; window.offlineClear(); window.aqForget(); window.clientInsight = {}; _lsSet(ADMIN_CACHE_KEY, null); _lsSet('xnk_settings_cache', null); if (window.clearClientCache) window.clearClientCache(); if (window.clearFinCache) window.clearFinCache(); if (window.clearCareCache) window.clearCareCache(); if (window.clearNutCache) window.clearNutCache(); if (window.wlForget) window.wlForget('admin'); if (window.pbForget) window.pbForget(); if (window.obForget) window.obForget('admin'); if (window.liveStop) window.liveStop(); if (window.planBandDraw) window.planBandDraw(); if (window.posterForget) window.posterForget(); }
 
   // Bagian utama dimuat dulu; riwayat transaksi, PR, perpanjangan, pengaturan
   // dan omzet menyusul setelah layar tampil.
@@ -17009,26 +17009,38 @@
   // (xnk_poster_prefs). Warna: hitam-putih + --accent / --on-accent halaman (tidak ada warna merek di kode).
   // Merek: xnk.my.id = merek pemilik; Library mengganti poBrand dengan nama usaha coach, dan tanda kecil "Didukung"
   // datang dari shareKit.mark() (kosong di produksi), di pojok kanan bawah dalam pinggir 72 px.
+  // T-3505: slot kosong per hari / minggu / bulan (getPosterSlots), 6 desain, warna, foto, logo, dan tampil / sembunyi per
+  // jenis poster. Foto dan logo dari perangkat disimpan di perangkat saja; foto kisah klien tidak pernah disimpan.
   (function () {   // eigen bereik: nama di bawah tidak bentrok dengan bagian lain
   const poBrand = function () { return window.brandName ? window.brandName() : 'XNK'; };
-  const PO_W = 1080, PO_M = 72, PO_PREF = 'xnk_poster_prefs';
+  const PO_W = 1080, PO_M = 72, PO_PREF = 'xnk_poster_prefs', PO_PHOTO = 'xnk_poster_photo', PO_LOGO = 'xnk_poster_logo';
   const PO_SIZES = { story: 1920, portrait: 1350 };
   const PO_TYPES = ['promo', 'slot', 'profil', 'testi', 'rating', 'hasil', 'kisah', 'xnk'];   // Fase AK: rating
-  const PO_NAME = { promo: 'Promo paket', slot: 'Slot minggu ini', profil: 'Profil coach', testi: 'Testimoni', rating: 'Rating klien', hasil: 'Hasil coaching', kisah: 'Kisah klien', xnk: '' };
+  const PO_NAME = { promo: 'Promo paket', slot: 'Slot kosong', profil: 'Profil coach', testi: 'Testimoni', rating: 'Rating klien', hasil: 'Hasil coaching', kisah: 'Kisah klien', xnk: '' };
   const PO_ICON = { promo: 'tag', slot: 'calendar-clock', profil: 'id-card', testi: 'quote', rating: 'star', hasil: 'trophy', kisah: 'trending-up', xnk: 'rocket' };
   const PO_TOOLS = [['jenis', 'Jenis', 'layers'], ['isi', 'Isi', 'list-checks'], ['teks', 'Teks', 'type'], ['gaya', 'Gaya', 'palette'], ['ukuran', 'Ukuran', 'ratio']];
   const PO_STATS = [['sessions', 'Sesi selesai'], ['clients', 'Klien dilatih'], ['rating', 'Rating'], ['prs', 'Rekor baru'], ['kg', 'Berat turun'], ['cm', 'Pinggang turun'], ['total', 'Total klien']];
   const PO_PERIODS = [['bulan', 'Bulan ini'], ['bulanLalu', 'Bulan lalu'], ['3bulan', '3 bulan'], ['semua', 'Semua']];
   const PO_STORY = [['berat', 'Berat'], ['pinggang', 'Pinggang'], ['lift', 'Kekuatan'], ['sesi', 'Sesi & minggu']];
   const PO_FACTS = [['spec', 'Spesialisasi'], ['bio', 'Tentang saya'], ['exp', 'Pengalaman'], ['cert', 'Sertifikasi'], ['ach', 'Prestasi'], ['loc', 'Lokasi']];
-  const PO_KDEF = { head: '', sub: '', cta: '', qr: true, wa: true, ig: true, pkgs: [], testi: 0, stats: null, story: null, facts: null };
+  const PO_KDEF = { head: '', sub: '', cta: '', qr: true, wa: true, ig: true, pkgs: [], testi: 0, stats: null, story: null, facts: null,
+    design: '', color: '', big: false, price: true, place: false, button: true, photo: null, logo: true, src: 'profil', logoSrc: 'bawaan', zoom: 1, px: 50, py: 50 };
+  const PO_DESIGNS = [['gelap', 'Gelap'], ['terang', 'Terang'], ['garis', 'Garis'], ['blok', 'Blok'], ['warna', 'Warna'], ['foto', 'Foto']];
+  // Warna pilihan coach untuk poster (bukan warna merek aplikasi): sama dengan pilihan aksen portal.
+  const PO_COLORS = [['#1d4ed8', 'Biru'], ['#15803d', 'Hijau'], ['#0f766e', 'Toska'], ['#6d28d9', 'Ungu'], ['#be185d', 'Pink'], ['#c2410c', 'Oranye']];
+  const PO_MODES = [['hari', 'Hari'], ['minggu', 'Minggu'], ['bulan', 'Bulan']];
   const DOW_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'], MON_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-  const po = { data: null, at: 0, coachId: '', type: 'promo', tab: 'jenis', results: {}, story: null, storyId: '', photo: null, avatar: null, blob: null, url: '', token: 0, ratio: 1920 / 1080, busy: false, err: '' };
+  const DOW_FULL = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const MON_FULL = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const po = { data: null, at: 0, coachId: '', type: 'promo', tab: 'jenis', results: {}, story: null, storyId: '', photo: null, storyPhoto: null, logoImg: null, avatar: null, blob: null, url: '', token: 0, ratio: 1920 / 1080, busy: false, err: '',
+    mode: 'minggu', off: 0, month: 0, cal: 0, dates: [], hide: {}, day: {}, ranges: {}, slotWait: {} };
   let PP = null;
 
   function poPrefs() {
     let p = {}; try { p = JSON.parse(localStorage.getItem(PO_PREF) || '{}') || {}; } catch (e) {}
-    return { v: 1, size: PO_SIZES[p.size] ? p.size : 'story', style: ['gelap', 'terang', 'aksen', 'foto'].indexOf(p.style) !== -1 ? p.style : 'gelap', period: p.period || 'bulan', k: p.k && typeof p.k === 'object' ? p.k : {} };
+    // style = gaya lama (sebelum desain per jenis): jadi desain awal jenis yang belum memilih.
+    const old = p.style === 'aksen' ? 'warna' : p.style;
+    return { v: 2, size: PO_SIZES[p.size] ? p.size : 'story', style: PO_DESIGNS.some(d => d[0] === old) ? old : 'gelap', period: p.period || 'bulan', k: p.k && typeof p.k === 'object' ? p.k : {} };
   }
   function poSave() { try { localStorage.setItem(PO_PREF, JSON.stringify(PP)); } catch (e) {} }
   // Satu objek per jenis poster yang sama terus (dulu tiap panggilan membuat objek baru, sehingga pilihan paket, angka
@@ -17042,6 +17054,72 @@
   }
   const poName = t => (t === 'xnk' ? ((po.data && po.data.xnkCoach && po.data.xnkCoach.title) || '') : PO_NAME[t]);
   const kit = () => window.shareKit;
+  const designOf = t => { const d = pk(t).design; return PO_DESIGNS.some(x => x[0] === d) ? d : PP.style; };
+  // foto tampil bawaan hanya di profil dan kisah; jenis lain seperti dulu (tanpa foto)
+  const photoOn = t => { const k = pk(t); return k.photo == null ? (t || po.type) === 'profil' || (t || po.type) === 'kisah' : !!k.photo; };
+  function poImage(t) {
+    if ((t || po.type) === 'kisah') return po.storyPhoto;
+    return pk(t).src === 'hp' && po.photo ? po.photo : po.avatar;
+  }
+  const ready = im => !!(im && im.complete !== false && im.naturalWidth);
+  function poCover(ctx, im, x, y, w, h, k) {
+    const sc = Math.max(w / im.naturalWidth, h / im.naturalHeight) * (Number(k.zoom) || 1), dw = im.naturalWidth * sc, dh = im.naturalHeight * sc;
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    ctx.drawImage(im, x + (w - dw) * (k.px / 100), y + (h - dh) * (k.py / 100), dw, dh);
+    ctx.restore();
+  }
+
+  // ── tanggal (ISO, tanpa zona: hari kalender saja) ──
+  const isoAdd = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const isoDow = iso => new Date(iso + 'T00:00:00Z').getUTCDay();
+  const today = () => (po.data && po.data.today) || '';
+  const lastDay = () => (po.data && po.data.last) || isoAdd(today(), 62);
+  function monthAt(n) {
+    const y = Number(today().slice(0, 4)), m = Number(today().slice(5, 7)) - 1 + n;
+    const first0 = new Date(Date.UTC(y, m, 1)), lastD = new Date(Date.UTC(y, m + 1, 0));
+    return { first: first0.toISOString().slice(0, 10), last: lastD.toISOString().slice(0, 10), y: first0.getUTCFullYear(), m: first0.getUTCMonth() };
+  }
+  function weekAt(n) { const mon = isoAdd(today(), -((isoDow(today()) + 6) % 7) + 7 * n); return { from: mon, to: isoAdd(mon, 6) }; }
+  const clampRange = r => ({ from: r.from < today() ? today() : r.from, to: r.to > lastDay() ? lastDay() : r.to });
+  /** Rentang yang harus dimuat untuk pilihan sekarang. */
+  function slotRangeReq() {
+    if (po.mode === 'minggu') return clampRange(weekAt(po.off));
+    const mo = monthAt(po.mode === 'bulan' ? po.month : po.cal);
+    return clampRange({ from: mo.first, to: mo.last });
+  }
+  function daysOf(r) { const out = []; for (let d = r.from; d <= r.to; d = isoAdd(d, 1)) out.push(po.day[d]); return out; }
+  function slotReady() {
+    if (!po.data) return false;
+    const r = slotRangeReq();
+    if (po.mode === 'bulan') return !!po.ranges[r.from + '|' + r.to];
+    return daysOf(r).every(Boolean) && (po.mode !== 'hari' || po.dates.every(d => po.day[d]));
+  }
+  function seedSlots(d) {
+    po.day = {}; po.ranges = {}; po.slotWait = {};
+    (d.slots || []).forEach(function (x) {
+      po.day[x.date] = { date: x.date, dow: x.dow, closed: x.closed, times: x.times || (x.hours || []).map(hh => ('0' + hh).slice(-2) + ':00') };
+    });
+  }
+  function loadSlots() {
+    if (!po.data || slotReady()) return;
+    const r = slotRangeReq(), key = r.from + '|' + r.to;
+    if (po.slotWait[key]) return;
+    po.slotWait[key] = true;
+    const store = po.day, wait = po.slotWait;
+    adminCall('getPosterSlots', { from: r.from, to: r.to, coachId: po.coachId }).then(function (a) {
+      if (store !== po.day) return;   // coach sudah diganti
+      (a.days || []).forEach(x => { po.day[x.date] = x; });
+      po.ranges[key] = a;
+      delete wait[key];
+      autoDate(); poControls(); poRefresh();
+    }).catch(function (e) { delete wait[key]; window.showToast(waitErr(e)); });
+  }
+  // Mode Hari tanpa pilihan: tanggal pertama di bulan kalender itu yang masih punya jam kosong.
+  function autoDate() {
+    if (po.mode !== 'hari' || po.dates.length || !slotReady()) return;
+    const hit = daysOf(slotRangeReq()).find(d => d.times.length);
+    if (hit) po.dates = [hit.date];
+  }
 
   // ── angka & teks ──
   const pnum = (v, d) => Number(v || 0).toLocaleString('id-ID', { maximumFractionDigits: d == null ? 1 : d });
@@ -17080,11 +17158,29 @@
   const alpha = (c, a) => 'rgba(' + rgbOf(c).join(',') + ',' + a + ')';
   // Nilai sama dengan token Theme (--bg, --surface, --border, --band, --band-card, --on-band, --on-band-muted, --shadow-2).
   const HERO = { bg: '#1A1A19', ink: '#FFFFFF', muted: '#A7A7A4' };
-  function poColors(style) {
-    const acc = hasAccent() ? cssVar('--accent') : '', onAcc = hasAccent() ? cssVar('--on-accent') : '';
-    if (style === 'terang') return { light: true, bg: '#FAFAF9', ink: '#0B0B0B', muted: '#78716C', card: '#FFFFFF', line: '#E7E5E4', strong: HERO.bg, onStrong: '#FFFFFF', btn: '#0B0B0B', onBtn: '#FFFFFF', shadow: 'rgba(0,0,0,.08)' };
-    if (style === 'aksen' && acc) { const ink = onAcc || '#FFFFFF'; return { light: false, bg: acc, ink: ink, muted: alpha(ink, .7), card: alpha(ink, .1), line: alpha(ink, .2), strong: ink, onStrong: acc, btn: ink, onBtn: acc, shadow: 'rgba(0,0,0,.2)' }; }
-    return { light: false, bg: '#0B0B0B', ink: '#FFFFFF', muted: HERO.muted, card: HERO.bg, line: 'rgba(255,255,255,.10)', strong: '#FFFFFF', onStrong: '#0B0B0B', btn: '#FFFFFF', onBtn: '#0B0B0B', shadow: 'rgba(0,0,0,.4)' };
+  /** Hitam atau putih, mana yang lebih terbaca di atas warna ini (selalu ≥ 4,5 : 1). */
+  function readable(c) {
+    const l = rgbOf(c).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); });
+    const L = .2126 * l[0] + .7152 * l[1] + .0722 * l[2];
+    return (1.05 / (L + .05)) >= ((L + .05) / .05) ? '#FFFFFF' : '#000000';
+  }
+  /** style = desain, color = warna pilihan coach ('' = hitam putih). hero = warna kartu utama (null = kartu garis). */
+  function poColors(style, color) {
+    const acc = /^#[0-9a-f]{6}$/i.test(color || '') ? color : '';
+    const darkHero = { bg: HERO.bg, ink: HERO.ink, muted: HERO.muted };
+    const light = { light: true, bg: '#FAFAF9', ink: '#0B0B0B', muted: '#57534E', card: '#FFFFFF', line: '#D6D3D1', strong: HERO.bg, onStrong: '#FFFFFF', btn: '#0B0B0B', onBtn: '#FFFFFF', shadow: 'rgba(0,0,0,.08)', hero: darkHero };
+    const dark = { light: false, bg: '#0B0B0B', ink: '#FFFFFF', muted: HERO.muted, card: HERO.bg, line: 'rgba(255,255,255,.10)', strong: '#FFFFFF', onStrong: '#0B0B0B', btn: '#FFFFFF', onBtn: '#0B0B0B', shadow: 'rgba(0,0,0,.4)', hero: darkHero };
+    if (style === 'warna') {
+      const bg = acc || (hasAccent() && cssVar('--accent')) || PO_COLORS[0][0], ink = readable(bg);
+      return { light: false, bg: bg, ink: ink, muted: ink, card: alpha(ink, .08), line: alpha(ink, .28), strong: ink, onStrong: bg, btn: ink, onBtn: bg, shadow: 'rgba(0,0,0,.2)', hero: darkHero };
+    }
+    let c = dark;
+    if (style === 'terang') c = light;
+    else if (style === 'garis') c = Object.assign({}, light, { bg: '#FFFFFF', line: '#0B0B0B', shadow: 'rgba(0,0,0,0)', hero: null });
+    else if (style === 'blok') { const h = acc || '#0B0B0B', on = readable(h); c = Object.assign({}, light, { hero: { bg: h, ink: on, muted: on }, flat: true }); }
+    if (!acc) return c;
+    const on = readable(acc);
+    return Object.assign({}, c, { btn: acc, onBtn: on, strong: acc, onStrong: on });
   }
 
   // ── teks di kanvas: Inter seperti aplikasi (judul 800, jarak huruf rapat, huruf biasa, bukan kapital) ──
@@ -17137,26 +17233,34 @@
    * lembut (sama dengan .card-ink::before, diskalakan dari kartu 430 px). Mengembalikan warna di dalamnya.
    */
   function hero(ctx, x, y, w, h, c, s) {
-    const K = kit(), k = w / 430, r = 28 * k;
+    const K = kit(), k = w / 430, hc = c.hero, r = (c.flat ? 8 : 28) * k;
+    const inside = { light: false, ink: hc ? hc.ink : c.ink, muted: hc ? hc.muted : c.muted, card: 'rgba(255,255,255,.07)', line: 'rgba(255,255,255,.12)', strong: '#FFFFFF', onStrong: '#0B0B0B', shadow: 'rgba(0,0,0,0)' };
+    if (!hc) {   // desain Garis: kartu tanpa isi, garis tepi tegas
+      ctx.save(); K.rrect(ctx, x + 2, y + 2, w - 4, h - 4, 12 * k); ctx.fillStyle = c.card; ctx.fill(); ctx.strokeStyle = c.ink; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
+      ctx.fillStyle = c.ink;
+      return inside;
+    }
     ctx.save();
-    ctx.shadowColor = c.light ? 'rgba(0,0,0,.18)' : 'rgba(0,0,0,0)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 14;
-    K.rrect(ctx, x, y, w, h, r); ctx.fillStyle = HERO.bg; ctx.fill();
+    ctx.shadowColor = c.light && !c.flat ? 'rgba(0,0,0,.18)' : 'rgba(0,0,0,0)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 14;
+    K.rrect(ctx, x, y, w, h, r); ctx.fillStyle = hc.bg; ctx.fill();
     ctx.restore();
-    ctx.save(); K.rrect(ctx, x, y, w, h, r); ctx.clip();
-    const cx = x + w + 40 * k - 90 * k, cy = y - 40 * k + 90 * k, rr = 90 * k;
-    const ring = (r1, r2, a) => { ctx.beginPath(); ctx.arc(cx, cy, r2, 0, 7); ctx.arc(cx, cy, r1, 0, 7, true); ctx.fillStyle = 'rgba(255,255,255,' + a + ')'; ctx.fill(); };
-    ring(rr, rr + 28 * k, .04); ring(rr + 28 * k, rr + 56 * k, .03);
-    ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 7); ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = Math.max(2, k); ctx.stroke();
-    ctx.restore();
+    if (!c.flat) {
+      ctx.save(); K.rrect(ctx, x, y, w, h, r); ctx.clip();
+      const cx = x + w + 40 * k - 90 * k, cy = y - 40 * k + 90 * k, rr = 90 * k;
+      const ring = (r1, r2, a) => { ctx.beginPath(); ctx.arc(cx, cy, r2, 0, 7); ctx.arc(cx, cy, r1, 0, 7, true); ctx.fillStyle = 'rgba(255,255,255,' + a + ')'; ctx.fill(); };
+      ring(rr, rr + 28 * k, .04); ring(rr + 28 * k, rr + 56 * k, .03);
+      ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 7); ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = Math.max(2, k); ctx.stroke();
+      ctx.restore();
+    }
     if (!c.light && c.line) { ctx.save(); K.rrect(ctx, x + 1, y + 1, w - 2, h - 2, r - 1); ctx.strokeStyle = 'rgba(255,255,255,.10)'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); }
-    ctx.fillStyle = HERO.ink;
-    return { light: false, ink: HERO.ink, muted: HERO.muted, card: 'rgba(255,255,255,.07)', line: 'rgba(255,255,255,.12)', strong: '#FFFFFF', onStrong: '#0B0B0B', shadow: 'rgba(0,0,0,0)' };
+    ctx.fillStyle = hc.ink;
+    return inside;
   }
   /** Pil (.pill aplikasi). kind: 'line' bergaris, 'solid' terisi, 'soft' permukaan. */
   function pill(ctx, text, x, y, px, c, kind, al) {
     const K = kit(), w = TW(ctx, text, px, 700) + px * 1.5, hgt = px * 2;
     if (al === 'right') x -= w;
-    K.rrect(ctx, x, y, w, hgt, hgt / 2);
+    K.rrect(ctx, x, y, w, hgt, hgt * .26);
     if (kind === 'solid') { ctx.fillStyle = c.strong; ctx.fill(); } else if (kind === 'soft') { ctx.fillStyle = c.card; ctx.fill(); ctx.strokeStyle = c.line; ctx.lineWidth = 2; ctx.stroke(); } else { ctx.strokeStyle = c.ink; ctx.lineWidth = Math.max(2, px * .08); ctx.stroke(); }
     ctx.fillStyle = kind === 'solid' ? c.onStrong : c.ink; T(ctx, text, x + w / 2, y + hgt * .68, px, 700, 1, 'center'); ctx.fillStyle = c.ink;
     return w;
@@ -17182,7 +17286,7 @@
     const st = po.story || {};
     const map = {
       promo: { head: 'Latihan privat bareng ' + coachName(), sub: c.headline || 'Program personal, jadwal fleksibel, progres tercatat.', cta: 'Booking sekarang' },
-      slot: { head: 'Slot kosong minggu ini', sub: slotRange(), cta: 'Amankan jadwalmu' },
+      slot: { head: slotTitle(), sub: slotSub(), cta: 'Amankan jadwalmu' },
       profil: { head: c.name || '', sub: c.headline || c.specialty || 'Personal trainer', cta: 'Chat untuk jadwal latihan' },
       testi: { head: 'Kata klien', sub: '', cta: 'Mulai latihanmu' },
       rating: { head: 'Rating klien', sub: 'Dari penilaian sesi dan evaluasi paket ' + coachName(), cta: 'Booking sekarang' },
@@ -17192,10 +17296,54 @@
     };
     return map[t];
   }
-  function slotRange() {
-    const days = ((po.data && po.data.slots) || []).slice(0, 7), total = days.reduce((a, d) => a + d.hours.length, 0);
-    return days.length ? dShort(days[0].date) + ' – ' + dShort(days[days.length - 1].date) + ' · ' + total + ' jam kosong' : '';
+  const dRange = (a, b) => (a.slice(0, 7) === b.slice(0, 7) ? Number(a.slice(8)) + '–' + dShort(b) : dShort(a) + ' – ' + dShort(b));
+  const dLong = iso => DOW_FULL[isoDow(iso)] + ', ' + dShort(iso);
+  function slotTitle() {
+    if (!po.data) return 'Slot kosong';
+    if (po.mode === 'bulan') { const mo = monthAt(po.month); return 'Slot kosong ' + MON_FULL[mo.m] + ' ' + mo.y; }
+    if (po.mode === 'hari') return po.dates.length === 1 ? 'Slot kosong ' + dLong(po.dates[0]) : 'Slot kosong';
+    if (!po.off) return 'Slot kosong minggu ini';
+    const w = weekAt(po.off);
+    return 'Slot kosong ' + dRange(w.from, w.to);
   }
+  function slotSub() {
+    if (!po.data) return '';
+    if (po.mode === 'bulan') return monthAt(po.month).first < today() ? 'Jam kosong tiap minggu, mulai ' + dShort(today()) : 'Jam kosong tiap minggu';
+    if (po.mode === 'hari') return po.dates.length > 1 ? po.dates.slice().sort().map(dShort).join(' · ') : '';
+    const r = clampRange(weekAt(po.off));
+    return dRange(r.from, r.to);
+  }
+  const minOf = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  const hhmm = m => ('0' + Math.floor(m / 60)).slice(-2) + '.' + ('0' + (m % 60)).slice(-2);
+  /** Jam berurutan → "08.00–11.00" (ujung = akhir sesi terakhir). Jam bertanda * tidak digabung dengan yang tidak. */
+  function toRanges(items, sesi) {
+    const out = [];
+    items.forEach(function (it) {
+      const m = minOf(it.t), prev = out[out.length - 1];
+      if (prev && prev.some === it.some && m - prev.end === sesi.dur + sesi.gap) { prev.end = m; prev.n++; }
+      else out.push({ start: m, end: m, some: it.some, n: 1 });
+    });
+    return out.map(r => (r.n > 1 ? hhmm(r.start) + '–' + hhmm(r.end + sesi.dur) : hhmm(r.start)) + (r.some ? '*' : ''));
+  }
+  /**
+   * Baris poster slot untuk pilihan sekarang, sebelum dan sesudah disembunyikan coach. Kunci: "2027-01-04" (hari / tanggal)
+   * atau "2027-01-04 08:00"; bulan memakai "w1" dan "w1 08:00".
+   */
+  function slotRows(all) {
+    if (!slotReady()) return null;
+    let rows;
+    if (po.mode === 'bulan') {
+      const r = slotRangeReq(), a = po.ranges[r.from + '|' + r.to], mk = r.from.slice(0, 7) + ' ';
+      rows = a.pattern.map(p => ({ key: mk + 'w' + p.dow, label: DOW_ID[p.dow], name: DOW_FULL[p.dow], sub: '', closed: p.closed, items: p.times.map(x => ({ t: x.t, some: x.some })) }));
+    } else {
+      const list = po.mode === 'hari' ? po.dates.slice().sort().map(d => po.day[d]) : daysOf(slotRangeReq());
+      rows = list.map(d => ({ key: d.date, label: DOW_ID[d.dow], name: dLong(d.date), sub: dShort(d.date), closed: d.closed, items: d.times.map(t => ({ t: t, some: false })) }));
+    }
+    if (all) return rows;
+    return rows.filter(row => !po.hide[row.key]).map(row => Object.assign({}, row, { items: row.items.filter(it => !po.hide[row.key + ' ' + it.t]) }));
+  }
+  const slotSesi = () => { const r = po.data && slotRangeReq(), a = r && po.ranges[r.from + '|' + r.to]; return (a && a.sesi) || (po.data && po.data.sesi) || { dur: 60, gap: 0 }; };
+  const slotCount = rows => rows.reduce((a, r) => a + r.items.length, 0);
   const txt = (t, key) => { const k = pk(t), v = String(k[key] || '').trim(); return v || defaults(t)[key]; };
 
   function hasStats(r, key) {
@@ -17229,54 +17377,63 @@
     if (!poFontsP) poFontsP = Promise.all(['800 60px Inter', '700 40px Inter', '600 30px Inter', '500 30px Inter'].map(f => (document.fonts ? document.fonts.load(f) : Promise.resolve()).catch(() => null))).catch(() => null);
     return poFontsP;
   }
-  /** Gambar satu poster. o = { type, size, style, scale } */
+  /** Gambar satu poster. o = { type, size, style, color, scale } (style / color kosong = pilihan jenis itu) */
   async function poDraw(o, canvas) {
-    const K = kit(), H = PO_SIZES[o.size] || 1920, sc = o.scale || 1, c = poColors(o.style === 'foto' ? 'gelap' : o.style);
+    const K = kit(), H = PO_SIZES[o.size] || 1920, sc = o.scale || 1, k = pk(o.type);
+    const style = o.style || designOf(o.type), c = poColors(style, o.color == null ? k.color : o.color);
     canvas = canvas || document.createElement('canvas');
     canvas.width = PO_W * sc; canvas.height = H * sc;
     const ctx = canvas.getContext('2d');
     ctx.setTransform(sc, 0, 0, sc, 0, 0);
     await K.loadFonts(); await poFonts();
-    const img = await K.logo();
+    const own = k.logo && k.logoSrc === 'hp' && ready(po.logoImg) ? po.logoImg : null;
+    const img = k.logo && !own ? await K.logo() : null;
     const s = H === 1920 ? 1 : .86, W = PO_W, M = PO_M;
     ctx.fillStyle = c.bg; ctx.fillRect(0, 0, W, H);
-    if (o.style === 'foto' && po.photo) {
-      K.drawCover(ctx, po.photo, 0, 0, W, H);
-      const gp = ctx.createLinearGradient(0, 0, 0, H); gp.addColorStop(0, 'rgba(0,0,0,.55)'); gp.addColorStop(.35, 'rgba(0,0,0,.25)'); gp.addColorStop(1, 'rgba(0,0,0,.88)');
+    const bgIm = style === 'foto' && photoOn(o.type) ? poImage(o.type) : null;
+    if (ready(bgIm)) {
+      poCover(ctx, bgIm, 0, 0, W, H, k);
+      const gp = ctx.createLinearGradient(0, 0, 0, H); gp.addColorStop(0, 'rgba(0,0,0,.6)'); gp.addColorStop(.35, 'rgba(0,0,0,.3)'); gp.addColorStop(1, 'rgba(0,0,0,.9)');
       ctx.fillStyle = gp; ctx.fillRect(0, 0, W, H);
     }
     ctx.fillStyle = c.ink; ctx.textBaseline = 'alphabetic';
     // kepala: logo + merek seperti bilah aplikasi, pil bergaris di kanan
     const lh = 40 * s; let x0 = M;
-    if (img) { const lw = Math.round(lh * img.width / img.height); ctx.drawImage(K.tinted(img, lw, lh, c.ink), M, M); x0 += lw + 14 * s; }
+    if (own) {   // logo coach sendiri: warna asli, tidak diwarnai
+      const lw = Math.min(200 * s, lh * 1.4 * own.naturalWidth / own.naturalHeight), hh = lw * own.naturalHeight / own.naturalWidth;
+      ctx.drawImage(own, M, M + (lh - hh) / 2, lw, hh); x0 += lw + 14 * s;
+    } else if (img) { const lw = Math.round(lh * img.width / img.height); ctx.drawImage(K.tinted(img, lw, lh, c.ink), M, M); x0 += lw + 14 * s; }
     const brand = String(poBrand()).slice(0, 22);
-    T(ctx, brand, x0, M + lh * .84, fitP(ctx, brand, 40 * s, 800, W - 2 * M - 380 * s), 800, 1);
+    T(ctx, brand, x0, M + lh * .84, fitP(ctx, brand, 40 * s, 800, W - M - 340 * s - x0), 800, 1);
     pill(ctx, o.type === 'xnk' ? 'Untuk coach' : 'Personal training', W - M, M + lh / 2 - 22 * s, 22 * s, c, 'line', 'right');
     const top = M + lh + 64 * s;
-    // kaki kecil: tombol pil + kontak, QR kecil di kartu putih
-    const k = pk(o.type), d = po.data || {}, coach = d.coach || {};
+    // kaki kecil: tombol ajakan + kontak, QR kecil di kartu putih
+    const d = po.data || {}, coach = d.coach || {};
     const qrUrl = o.type === 'xnk' ? (d.xnkCoach && d.xnkCoach.url) : d.qrUrl;
     const qr = k.qr && qrUrl ? Math.round(128 * s) : 0, qp = Math.round(14 * s);
     const contact = (o.type === 'xnk' ? [] : [k.wa ? waText(coach.wa) : '', k.ig ? igText(coach.instagram) : '']).filter(Boolean).join('   ·   ');
-    const cta = txt(o.type, 'cta');
-    const btnH = cta ? 84 * s : 0, conH = contact ? 52 * s : 0;
-    const footH = Math.max(qr ? qr + 2 * qp : 0, btnH + conH);
+    const place = k.place && o.type !== 'xnk' && o.type !== 'profil' ? String(coach.location || '').trim() : '';
+    const cta = k.button ? txt(o.type, 'cta') : '';
+    const btnH = cta ? 84 * s : 0, conH = contact ? 52 * s : 0, plH = place ? 46 * s : 0;
+    const footH = Math.max(qr ? qr + 2 * qp : 0, btnH + conH + plH);
     const footTop = H - M - footH;
     const avail = W - 2 * M - (qr ? qr + 2 * qp + 32 * s : 0), center = !qr;
-    let fy = footTop + (footH - btnH - conH) / 2;
+    let fy = footTop + (footH - btnH - conH - plH) / 2;
     if (cta) {
       const bpx = fitP(ctx, cta, 30 * s, 700, avail - 80 * s);
       const bw = Math.min(avail, Math.max(320 * s, TW(ctx, cta, bpx, 700) + 104 * s)), bx = center ? (W - bw) / 2 : M;
-      K.rrect(ctx, bx, fy, bw, btnH, btnH / 2); ctx.fillStyle = c.btn; ctx.fill();
+      K.rrect(ctx, bx, fy, bw, btnH, 20 * s); ctx.fillStyle = c.btn; ctx.fill();
       ctx.fillStyle = c.onBtn; T(ctx, cta, bx + bw / 2, fy + btnH / 2 + bpx * .36, bpx, 700, 1, 'center'); ctx.fillStyle = c.ink;
       fy += btnH;
     }
-    if (contact) T(ctx, contact, center ? W / 2 : M, fy + 38 * s, fitP(ctx, contact, 26 * s, 500, avail), 500, .72, center ? 'center' : 'left');
+    if (contact) { T(ctx, contact, center ? W / 2 : M, fy + 38 * s, fitP(ctx, contact, 26 * s, 500, avail), 500, .85, center ? 'center' : 'left'); fy += conH; }
+    if (place) T(ctx, place, center ? W / 2 : M, fy + 34 * s, fitP(ctx, place, 26 * s, 500, avail), 500, .85, center ? 'center' : 'left');
     if (qr) {
       const qx = W - M - qr - 2 * qp, qy = footTop + (footH - qr - 2 * qp) / 2;
       ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.14)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 4;
       K.rrect(ctx, qx, qy, qr + 2 * qp, qr + 2 * qp, 24 * s); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.restore();
       if (!c.light) { ctx.save(); K.rrect(ctx, qx, qy, qr + 2 * qp, qr + 2 * qp, 24 * s); ctx.strokeStyle = c.line; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); }
+      else if (style === 'garis') { ctx.save(); K.rrect(ctx, qx, qy, qr + 2 * qp, qr + 2 * qp, 24 * s); ctx.strokeStyle = c.line; ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); }
       K.drawQr(ctx, qrUrl, qx + qp, qy + qp, qr, '#FFFFFF');
     }
     ctx.fillStyle = c.ink;
@@ -17284,14 +17441,22 @@
     const by = K.mark();
     if (by && !document.documentElement.hasAttribute('data-own-brand')) T(ctx, by, W - 72, H - 30, 24, 600, .6, 'right');
     const box = { x: M, y: top, w: W - 2 * M, h: footTop - 64 * s - top };
-    // isi digambar di lapisan sendiri, lalu digeser ke tengah ruang kosong (tidak ada celah besar di atas kaki)
+    // isi digambar di lapisan sendiri, lalu digeser ke tengah ruang kosong (tidak ada celah besar di atas kaki).
+    // Kalau isinya melewati ruang (teks besar, nama panjang), digambar lagi sedikit lebih kecil.
     const lay = document.createElement('canvas'); lay.width = canvas.width; lay.height = canvas.height;
-    const lc = lay.getContext('2d'); lc.setTransform(sc, 0, 0, sc, 0, 0); lc.textBaseline = 'alphabetic'; lc.fillStyle = c.ink;
-    const end = (DRAW[o.type] || DRAW.promo)(lc, box, c, s, o, !!po.photo);
+    const lc = lay.getContext('2d');
+    let f = k.big ? 1.15 : 1, end = 0;
+    for (;;) {
+      lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, lay.width, lay.height);
+      lc.setTransform(sc, 0, 0, sc, 0, 0); lc.textBaseline = 'alphabetic'; lc.fillStyle = c.ink;
+      end = (DRAW[o.type] || DRAW.promo)(lc, box, c, s * f, o);
+      if (end <= box.y + box.h + 1 || f <= .72) break;
+      f -= .07;
+    }
     const dy = end ? Math.max(0, Math.round((box.y + box.h - end) * .45)) : 0;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lay, 0, Math.round(dy * sc)); ctx.restore();
     ctx.globalAlpha = 1; ctx.fillStyle = c.ink;
-    canvas._po = { box: box, foot: { y: footTop, h: footH }, H: H, qr: qr };
+    canvas._po = { box: box, foot: { y: footTop, h: footH }, H: H, qr: qr, end: end };
     return canvas;
   }
 
@@ -17301,7 +17466,8 @@
    * Kembali: y di bawah kartu.
    */
   function heroBlock(ctx, b, c, s, h) {
-    const pad = 48 * s, iw = b.w - 2 * pad, hc = { ink: HERO.ink };
+    const pad = 48 * s, iw = b.w - 2 * pad, hink = c.hero ? c.hero.ink : c.ink, hmut = c.hero ? c.hero.muted : c.muted, hc = { ink: hink };
+    if (h.av && !ready(h.av.im) && h.av.photoOnly) h.av = null;
     const d = h.av ? (h.av.d || 132) * s : 0, tx = pad + (d ? d + 32 * s : 0), tw = b.w - tx - pad;
     const tpx0 = (h.titlePx || (d ? 60 : 88)) * s, tw8 = h.titleW || 800;
     let tl, tpx;
@@ -17321,20 +17487,20 @@
     const total = pad + 44 * s + 36 * s + mainH + pairsH + pad;
     const H2 = hero(ctx, b.x, b.y, b.w, total, c, s);
     // atas: label + pil status
-    eyebrow(ctx, h.label || '', b.x + pad, b.y + pad + 28 * s, 22 * s, HERO.muted, 'left', iw * .6);
-    if (h.status) pill(ctx, h.status, b.x + b.w - pad, b.y + pad, 22 * s, Object.assign({}, H2, { ink: HERO.ink }), 'line', 'right');
+    eyebrow(ctx, h.label || '', b.x + pad, b.y + pad + 28 * s, 22 * s, hmut, 'left', iw * .6);
+    if (h.status) pill(ctx, h.status, b.x + b.w - pad, b.y + pad, 22 * s, H2, 'line', 'right');
     let y = b.y + pad + 44 * s + 36 * s;
     if (d) avatarC(ctx, b.x + pad, y + (mainH - d) / 2, d, h.av.name, h.av.im, hc);
     let ty = y + (mainH - textH) / 2 + tpx * .86;
-    ctx.fillStyle = HERO.ink; lines(ctx, tl, b.x + tx, ty, tpx, tlh, tw8, 1);
+    ctx.fillStyle = hink; lines(ctx, tl, b.x + tx, ty, tpx, tlh, tw8, 1);
     ty += (tl.length - 1) * tlh;
-    if (sl.length) { ctx.fillStyle = HERO.muted; lines(ctx, sl, b.x + tx, ty + 14 * s + 34 * s, 28 * s, 38 * s, 500, 1); }
+    if (sl.length) { ctx.fillStyle = hmut; lines(ctx, sl, b.x + tx, ty + 14 * s + 34 * s, 28 * s, 38 * s, 500, 1); }
     y += mainH;
     pairs.forEach(function (p) {
       y += 40 * s;
-      eyebrow(ctx, p.l, b.x + pad, y + 18 * s, 22 * s, HERO.muted, 'left', iw);
+      eyebrow(ctx, p.l, b.x + pad, y + 18 * s, 22 * s, hmut, 'left', iw);
       y += 22 * s + 18 * s;
-      ctx.fillStyle = HERO.ink; lines(ctx, p.ls, b.x + pad, y + p.px * .86, p.px, p.lh, p.w, 1);
+      ctx.fillStyle = hink; lines(ctx, p.ls, b.x + pad, y + p.px * .86, p.px, p.lh, p.w, 1);
       y += p.ls.length * p.lh - (p.lh - p.px);
     });
     ctx.fillStyle = c.ink;
@@ -17347,7 +17513,7 @@
     ctx.fillStyle = c.ink;
     const pad = 36 * s, ry = y + hgt / 2;
     radio(ctx, x + pad + 16 * s, ry, 16 * s, c, on, c.ink);
-    const pw = TW(ctx, price, 42 * s, 800), tx = x + pad + 54 * s, tw = w - (tx - x) - pad - pw - 24 * s;
+    const pw = price ? TW(ctx, price, 42 * s, 800) : 0, tx = x + pad + 54 * s, tw = w - (tx - x) - pad - pw - 24 * s;
     T(ctx, name, tx, ry + (meta ? -4 * s : 12 * s), fitP(ctx, name, 34 * s, 700, tw), 700, 1);
     if (meta) { ctx.fillStyle = c.muted; T(ctx, meta, tx, ry + 32 * s, fitP(ctx, meta, 24 * s, 500, tw), 500, 1); ctx.fillStyle = c.ink; }
     T(ctx, price, x + w - pad, ry + (per ? -2 * s : 14 * s), 42 * s, 800, 1, 'right');
@@ -17355,10 +17521,12 @@
     if (badge) pill(ctx, badge, x + 28 * s, y - 20 * s, 20 * s, c, 'solid');
   }
   const muted = (ctx, c, fn) => { ctx.fillStyle = c.muted; fn(); ctx.fillStyle = c.ink; };
+  // Foto coach kecil di kartu utama, hanya bila dinyalakan (dan fotonya ada).
+  const coachAv = t => (photoOn(t) && designOf(t) !== 'foto' ? { name: ((po.data && po.data.coach) || {}).name, im: poImage(t), photoOnly: true } : null);
 
   const DRAW = {
     promo: function (ctx, b, c, s, o) {
-      let y = heroBlock(ctx, b, c, s, { label: 'Promo paket', status: coachName(), title: txt('promo', 'head'), sub: txt('promo', 'sub') }) + 44 * s;
+      let y = heroBlock(ctx, b, c, s, { label: 'Promo paket', status: coachName(), title: txt('promo', 'head'), sub: txt('promo', 'sub'), av: coachAv('promo') }) + 44 * s;
       const list = pickedPkgs();
       if (!list.length) { muted(ctx, c, () => T(ctx, 'Belum ada paket aktif', b.x, y + 20 * s, 30 * s, 500, 1)); return y + 40 * s; }
       eyebrow(ctx, 'Pilih paket', b.x + b.w / 2, y + 10 * s, 22 * s, c.muted, 'center'); y += 52 * s;
@@ -17367,7 +17535,7 @@
       const gap = 28 * s, rh = Math.min((o.size === 'story' ? 140 : 120) * s, (b.y + b.h - y - gap * (list.length - 1)) / list.length);
       list.forEach(function (p, i) {
         const meta = [p.sesi ? p.sesi + ' sesi' : '', p.durasi ? String(p.durasi) : ''].filter(Boolean).join(' · ');
-        planRow(ctx, b.x, y + i * (rh + gap), b.w, rh, c, s, i === 0, String(p.nama || ''), meta, rupiah(p.harga), per(p) ? rpShort(per(p)) + ' / sesi' : '', cheap === p && per(p) ? 'Paling hemat' : '');
+        planRow(ctx, b.x, y + i * (rh + gap), b.w, rh, c, s, i === 0, String(p.nama || ''), meta, pk('promo').price ? rupiah(p.harga) : '', pk('promo').price && per(p) ? rpShort(per(p)) + ' / sesi' : '', cheap === p && per(p) ? 'Paling hemat' : '');
       });
       y += list.length * (rh + gap) - gap;
       if (list.length === 1 && (list[0].benefit || []).length) {
@@ -17377,36 +17545,61 @@
       }
       return y;
     },
+    // Slot kosong: tiap baris satu hari (atau nama hari untuk pola bulanan), jam ditulis sebagai teks dalam grid.
+    // Tidak muat: huruf diperkecil sampai batas terbaca, lalu rentang "08.00–11.00", baru terakhir "+N".
     slot: function (ctx, b, c, s) {
-      const days = ((po.data && po.data.slots) || []).slice(0, 7);
-      const total = days.reduce((a, d) => a + d.hours.length, 0);
-      let y = heroBlock(ctx, b, c, s, { label: 'Slot minggu ini', status: total + ' jam kosong', title: txt('slot', 'head'), sub: txt('slot', 'sub'), maxLines: 2 }) + 28 * s;
-      if (!days.length || !total) { muted(ctx, c, () => T(ctx, 'Semua jam minggu ini sudah penuh', b.x, y + 30 * s, 30 * s, 500, 1)); return y + 50 * s; }
-      const pad = 32 * s, rowH = Math.min(104 * s, (b.y + b.h - y - 2 * pad) / days.length);
-      card(ctx, b.x, y, b.w, rowH * days.length + 2 * pad, 28 * s, c, false);
-      const lw = 150 * s, px = 24 * s, gap = 10 * s;
-      days.forEach(function (d, i) {
-        const ry = y + pad + i * rowH, mid = ry + rowH / 2;
+      const rows = slotRows(), month = po.mode === 'bulan';
+      const total = rows ? slotCount(rows) : 0;
+      let y = heroBlock(ctx, b, c, s, { label: 'Slot kosong', status: !rows || month ? '' : total + ' jam', title: txt('slot', 'head'), sub: txt('slot', 'sub'), maxLines: 2, av: coachAv('slot') }) + 28 * s;
+      const msg = t => { muted(ctx, c, () => T(ctx, t, b.x, y + 30 * s, 30 * s, 500, 1)); return y + 50 * s; };
+      if (!rows) return msg('Memuat jam kosong…');
+      if (po.mode === 'hari' && !po.dates.length) return msg('Pilih tanggal di Isi');
+      if (!rows.length) return msg('Semua baris disembunyikan');
+      if (!total && rows.every(r => !r.closed)) return msg('Semua jam sudah penuh');
+      const star = rows.some(r => r.items.some(it => it.some)), noteH = star ? 52 * s : 0;
+      const pad = 32 * s, lw = 140 * s, room = b.w - 2 * pad - lw, maxH = b.y + b.h - y - noteH - 2 * pad;
+      const sesi = slotSesi(), minPx = 24 * s;
+      const layout = function (ranges, px, cap) {
+        const texts = rows.map(r => ranges ? toRanges(r.items, sesi) : r.items.map(it => hhmm(minOf(it.t)) + (it.some ? '*' : '')));
+        const cellW = texts.reduce((m, l) => Math.max(m, l.reduce((a, t) => Math.max(a, TW(ctx, t, px, 700)), 0)), TW(ctx, '00.00', px, 700)) + px * .9;
+        const cols = Math.max(1, Math.floor((room + px * .9) / cellW)), lineH = px * 1.55;
+        const out = texts.map(function (l, i) {
+          if (cap && l.length > cap * cols) { const keep = cap * cols - 1; l = l.slice(0, keep).concat('+' + (l.length - keep)); }
+          const n = Math.max(1, Math.ceil(l.length / cols));
+          return { texts: l, h: Math.max((rows[i].sub ? 92 : 70) * s, n * lineH + 30 * s) };
+        });
+        return { rows: out, cols: cols, cellW: cellW, lineH: lineH, px: px, h: out.reduce((a, r) => a + r.h, 0) };
+      };
+      let L = null;
+      // sedikit baris (hari / tiga hari): jam ditulis besar supaya poster tidak kosong
+      [false, true].some(ranges => [52, 44, 38, 32, 29, 26, 24].some(p => { const l = layout(ranges, p * s); if (l.h <= maxH) { L = l; return true; } return false; }));
+      for (let cap = 6; !L && cap >= 1; cap--) { const l = layout(true, minPx, cap); if (l.h <= maxH || cap === 1) L = l; }
+      const extra = Math.max(0, Math.min(48 * s, (maxH - L.h) / rows.length));
+      L.rows.forEach(r => { r.h += extra; });
+      L.h += extra * rows.length;
+      card(ctx, b.x, y, b.w, L.h + 2 * pad, 28 * s, c, false);
+      let ry = y + pad;
+      rows.forEach(function (row, i) {
+        const R = L.rows[i];
         if (i) { ctx.fillStyle = c.line; ctx.fillRect(b.x + pad, ry, b.w - 2 * pad, 2); ctx.fillStyle = c.ink; }
-        eyebrow(ctx, DOW_ID[d.dow], b.x + pad, mid - 4 * s, 22 * s, c.ink);
-        muted(ctx, c, () => T(ctx, dShort(d.date), b.x + pad, mid + 26 * s, 22 * s, 500, 1));
-        let x = b.x + pad + lw;
-        const hrs = d.hours.map(hh => ('0' + hh).slice(-2) + '.00');
-        if (!hrs.length) { muted(ctx, c, () => T(ctx, d.closed ? 'Libur' : 'Penuh', x, mid + 10 * s, 26 * s, 500, 1)); return; }
-        const pw = TW(ctx, '00.00', px, 700) + px * 1.5, room = b.x + b.w - pad - x;
-        const fitN = Math.max(1, Math.floor((room + gap) / (pw + gap)));
-        const show = hrs.length > fitN ? hrs.slice(0, fitN - 1) : hrs;
-        show.forEach(function (t2) { x += pill(ctx, t2, x, mid - px, px, c, 'line') + gap; });
-        if (hrs.length > show.length) pill(ctx, '+' + (hrs.length - show.length), x, mid - px, px, c, 'solid');
+        const mid = ry + R.h / 2;
+        eyebrow(ctx, row.label, b.x + pad, mid + (row.sub ? -4 : 9) * s, 24 * s, c.ink);
+        if (row.sub) muted(ctx, c, () => T(ctx, row.sub, b.x + pad, mid + 28 * s, 24 * s, 500, 1));
+        const x = b.x + pad + lw, n = Math.max(1, Math.ceil(R.texts.length / L.cols)), top0 = mid - n * L.lineH / 2;
+        if (!R.texts.length) muted(ctx, c, () => T(ctx, row.closed ? 'Libur' : 'Penuh', x, mid + 10 * s, 26 * s, 500, 1));
+        R.texts.forEach(function (t, j) { T(ctx, t, x + (j % L.cols) * L.cellW, top0 + Math.floor(j / L.cols) * L.lineH + L.lineH / 2 + L.px * .36, L.px, 700, 1); });
+        ry += R.h;
       });
-      return y + rowH * days.length + 2 * pad;
+      y += L.h + 2 * pad;
+      if (star) { muted(ctx, c, () => T(ctx, '* tidak setiap minggu', b.x + pad, y + 40 * s, 24 * s, 500, 1)); y += noteH; }
+      return y;
     },
     profil: function (ctx, b, c, s) {
       const co = (po.data && po.data.coach) || {}, on = factsOn();
       const spec = String(co.specialty || '').split(/[,;/]/).map(x => x.trim()).filter(Boolean).slice(0, 3).join(' · ');
       let y = heroBlock(ctx, b, c, s, {
         label: 'Personal trainer', status: on.indexOf('exp') !== -1 && co.experience ? String(co.experience) : '',
-        av: { name: co.name, im: po.avatar, d: 168 }, title: txt('profil', 'head'), sub: txt('profil', 'sub'),
+        av: photoOn('profil') ? { name: co.name, im: poImage('profil'), d: 168 } : null, title: txt('profil', 'head'), sub: txt('profil', 'sub'),
         pairs: [[on.indexOf('spec') !== -1 ? 'Spesialisasi' : '', on.indexOf('spec') !== -1 ? spec : ''], [on.indexOf('loc') !== -1 ? 'Lokasi' : '', on.indexOf('loc') !== -1 ? co.location : '']]
       }) + 28 * s;
       const facts = [['bio', 'Tentang saya', co.bio], ['cert', 'Sertifikasi', (co.certifications || []).slice(0, 3).join(' · ')], ['ach', 'Prestasi', (co.achievements || []).slice(0, 2).join(' · ')]]
@@ -17433,7 +17626,7 @@
     rating: function (ctx, b, c, s) {
       const r = po.data && po.data.rating;
       if (!r || r.avg == null || !r.dist) { muted(ctx, c, () => T(ctx, 'Belum cukup ulasan (minimal ' + ((r && r.min) || 3) + ')', b.x, b.y + 40 * s, 30 * s, 500, 1)); return b.y + 60 * s; }
-      let y = heroBlock(ctx, b, c, s, { label: txt('rating', 'head'), status: r.count + ' ulasan', title: '★ ' + pnum(r.avg), sub: txt('rating', 'sub'), maxLines: 1 }) + 28 * s;
+      let y = heroBlock(ctx, b, c, s, { label: txt('rating', 'head'), status: r.count + ' ulasan', title: '★ ' + pnum(r.avg), sub: txt('rating', 'sub'), maxLines: 1, av: coachAv('rating') }) + 28 * s;
       const pad = 36 * s, rh = 56 * s, boxH = 5 * rh + 2 * pad;
       if (y + boxH <= b.y + b.h) {
         card(ctx, b.x, y, b.w, boxH, 28 * s, c, false);
@@ -17464,7 +17657,7 @@
     hasil: function (ctx, b, c, s) {
       const r = curResults(), on = pickedStats();
       const firstV = r && on.length ? statVal(r, on[0]) : null;
-      let y = heroBlock(ctx, b, c, s, { label: 'Hasil coaching', status: periodLabel(PP.period), title: txt('hasil', 'head'), sub: txt('hasil', 'sub'), maxLines: 2, pairs: firstV ? [[firstV[1], firstV[0], 'big']] : [] }) + 28 * s;
+      let y = heroBlock(ctx, b, c, s, { label: 'Hasil coaching', status: periodLabel(PP.period), title: txt('hasil', 'head'), sub: txt('hasil', 'sub'), maxLines: 2, av: coachAv('hasil'), pairs: firstV ? [[firstV[1], firstV[0], 'big']] : [] }) + 28 * s;
       if (!r) { muted(ctx, c, () => T(ctx, 'Memuat angka…', b.x, y + 20 * s, 30 * s, 500, 1)); return y + 40 * s; }
       if (!on.length) { muted(ctx, c, () => T(ctx, 'Belum ada angka untuk periode ini', b.x, y + 20 * s, 30 * s, 500, 1)); return y + 40 * s; }
       const rest = on.slice(1), cols = 2, rows = Math.ceil(rest.length / cols), gap = 20 * s;
@@ -17478,13 +17671,13 @@
       });
       return y + rows * (th + gap) - gap;
     },
-    kisah: function (ctx, b, c, s, o, hasPhoto) {
+    kisah: function (ctx, b, c, s, o) {
       const K = kit(), st = po.story;
       if (!st) { muted(ctx, c, () => T(ctx, (po.data && po.data.stories && po.data.stories.length) ? 'Pilih klien di Isi' : 'Belum ada klien yang memberi izin', b.x, b.y + 40 * s, 30 * s, 500, 1)); return b.y + 60 * s; }
       let y = b.y;
-      if (hasPhoto && o.style !== 'foto') {
+      if (ready(po.storyPhoto) && photoOn('kisah') && (o.style || designOf('kisah')) !== 'foto') {
         const ph = Math.round(b.h * (o.size === 'story' ? .34 : .28));
-        ctx.save(); K.rrect(ctx, b.x, y, b.w, ph, 28 * b.w / 430); ctx.clip(); K.drawCover(ctx, po.photo, b.x, y, b.w, ph, .3); ctx.restore();
+        ctx.save(); K.rrect(ctx, b.x, y, b.w, ph, 28 * b.w / 430); ctx.clip(); poCover(ctx, po.storyPhoto, b.x, y, b.w, ph, pk('kisah')); ctx.restore();
         y += ph + 24 * s;
       }
       y = heroBlock(ctx, { x: b.x, y: y, w: b.w, h: b.h }, c, s, { label: 'Kisah klien', status: st.weeks ? st.weeks + ' minggu' : '', av: { name: st.first }, title: st.first, sub: 'Bersama ' + coachName(), pairs: [['Hasil', txt('kisah', 'head'), 'big']] }) + 28 * s;
@@ -17509,7 +17702,7 @@
     },
     xnk: function (ctx, b, c, s, o) {
       const x = (po.data && po.data.xnkCoach) || { tiers: [] };
-      let y = heroBlock(ctx, b, c, s, { label: x.title || '', status: (x.tiers || []).length ? (x.tiers.some(t => !t.bulanan) ? 'Mulai gratis' : 'Mulai ' + rpShort(Math.min.apply(null, x.tiers.map(t => t.bulanan)))) : '', title: txt('xnk', 'head'), sub: txt('xnk', 'sub') }) + 44 * s;
+      let y = heroBlock(ctx, b, c, s, { av: coachAv('xnk'), label: x.title || '', status: (x.tiers || []).length ? (x.tiers.some(t => !t.bulanan) ? 'Mulai gratis' : 'Mulai ' + rpShort(Math.min.apply(null, x.tiers.map(t => t.bulanan)))) : '', title: txt('xnk', 'head'), sub: txt('xnk', 'sub') }) + 44 * s;
       const tiers = x.tiers || [];
       eyebrow(ctx, 'Pilih paket', b.x + b.w / 2, y + 10 * s, 22 * s, c.muted, 'center'); y += 52 * s;
       const gap = 28 * s, rh = Math.min((o.size === 'story' ? 140 : 120) * s, (b.y + b.h - y - gap * (tiers.length - 1)) / Math.max(1, tiers.length));
@@ -17529,32 +17722,68 @@
     if (!sh || $p('po-stage')) return;
     sh.classList.add('share-sheet', 'poster-sheet');
     sh.innerHTML = '<div class="sh-top"><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup">' + icon('x') + '</button>' +
-      '<h2 class="sh-title" id="po-title">Poster</h2><button type="button" class="btn btn-ghost btn-sm sh-reset" onclick="window.posterResetText()">Reset teks</button></div>' +
+      '<h2 class="sh-title" id="po-title">Poster</h2><button type="button" class="btn btn-ghost btn-sm sh-reset" onclick="window.posterResetType()">Kembali ke awal</button></div>' +
       '<div class="sh-main"><div class="sh-stage" id="po-stage"><div class="share-preview solid" id="po-box" role="img" aria-label="Pratinjau poster"><img id="po-img" alt="Pratinjau poster" draggable="false"><canvas id="po-cnv" class="sh-cnv hide" aria-hidden="true"></canvas><div class="sh-busy hide" id="po-busy"></div></div>' +
       '<p class="po-msg hide" id="po-msg" role="status"></p></div>' +
       '<div class="sh-side"><div class="sh-tools" id="po-tabs" role="tablist" aria-label="Alat poster"></div><div class="sh-body" id="po-body"></div></div></div>' +
       '<div class="sh-foot" id="po-foot"></div>' +
-      '<input type="file" id="po-file" accept="image/*" class="sr-only" onchange="window.posterFile(this)" aria-label="Pilih foto">';
+      '<input type="file" id="po-file" accept="image/*" class="sr-only" onchange="window.posterFile(this)" aria-label="Pilih gambar">';
   }
-  const chipP = (grp, val, label, cur) => '<button type="button" class="chip' + (String(cur) === String(val) ? ' active' : '') + '" role="radio" aria-checked="' + (String(cur) === String(val)) + '" onclick="window.posterSet(\'' + grp + '\',\'' + h(String(val)) + '\')">' + label + '</button>';
-  const rowP = (label, inner) => '<div class="sh-row"><span class="sh-lbl">' + label + '</span><div class="sh-chips" role="radiogroup" aria-label="' + h(label) + '">' + inner + '</div></div>';
+  const optP = (grp, val, label, cur) => '<button type="button" class="po-opt' + (String(cur) === String(val) ? ' active' : '') + '" role="radio" aria-checked="' + (String(cur) === String(val)) + '" onclick="window.posterSet(\'' + grp + '\',\'' + h(String(val)) + '\')">' + label + '</button>';
+  const rowP = (label, inner) => '<div class="po-row"><span class="sh-lbl">' + label + '</span><div class="po-opts" role="radiogroup" aria-label="' + h(label) + '">' + inner + '</div></div>';
+  const btnP = (onclick, ic, label) => '<button type="button" class="po-opt" onclick="' + onclick + '">' + icon(ic) + '<span>' + label + '</span></button>';
   const togP = (label, on, grp, val) => '<label class="row-between sh-toggle"><span>' + h(label) + '</span><span class="toggle"><input type="checkbox"' + (on ? ' checked' : '') + ' onchange="window.posterSet(\'' + grp + '\',\'' + (val || '') + '\',this.checked)" aria-label="' + h(label) + '"><span></span></span></label>';
   const noteP = t => '<p class="sh-note">' + t + '</p>';
+  const stepP = (label, prev, next) => '<div class="po-step"><button type="button" class="po-opt" onclick="window.posterSet(\'move\',\'-1\')"' + (prev ? '' : ' disabled') + ' aria-label="Sebelumnya">' + icon('chevron-left') + '</button><b>' + h(label) + '</b><button type="button" class="po-opt" onclick="window.posterSet(\'move\',\'1\')"' + (next ? '' : ' disabled') + ' aria-label="Berikutnya">' + icon('chevron-right') + '</button></div>';
 
+  function paneSlot() {
+    let out = '<div class="po-seg" role="radiogroup" aria-label="Periode">' + PO_MODES.map(m => optP('mode', m[0], m[1], po.mode)).join('') + '</div>';
+    if (po.mode === 'minggu') {
+      const w = weekAt(po.off);
+      out += stepP((po.off ? '' : 'Minggu ini · ') + dRange(w.from, w.to), po.off > 0, weekAt(po.off + 1).from <= lastDay());
+    } else {
+      const n = po.mode === 'bulan' ? po.month : po.cal, mo = monthAt(n);
+      out += stepP(MON_FULL[mo.m] + ' ' + mo.y, n > 0, monthAt(n + 1).first <= lastDay());
+      if (po.mode === 'hari') {
+        const lead = (isoDow(mo.first) + 6) % 7;
+        let cells = [1, 2, 3, 4, 5, 6, 0].map(d => '<span class="po-dow">' + DOW_ID[d] + '</span>').join('') + '<span></span>'.repeat(lead);
+        for (let d = mo.first; d <= mo.last; d = isoAdd(d, 1)) {
+          const past = d < today() || d > lastDay(), on = po.dates.indexOf(d) !== -1, full = !past && po.day[d] && !po.day[d].times.length;
+          cells += '<button type="button" class="po-day' + (on ? ' active' : '') + (full ? ' full' : '') + '" aria-pressed="' + on + '" aria-label="' + h(dLong(d) + (full ? ', penuh' : '')) + '" onclick="window.posterSet(\'day\',\'' + d + '\')"' + (past ? ' disabled' : '') + '>' + Number(d.slice(8)) + '</button>';
+        }
+        out += '<div class="po-cal">' + cells + '</div>' + noteP('Pilih sampai 3 tanggal. Tanggal tercoret sudah penuh.');
+      }
+    }
+    const rows = slotRows(true);
+    if (!rows) return out + noteP('Memuat jam kosong…');
+    const off = key => !!po.hide[key];
+    const hideB = (key, label, cls) => '<button type="button" class="' + cls + (off(key) ? ' off' : '') + '" aria-pressed="' + !off(key) + '" onclick="window.posterSet(\'hide\',\'' + h(key) + '\')">' + h(label) + '</button>';
+    out += rows.length ? '<p class="sh-lbl">Ketuk untuk menyembunyikan</p>' + rows.map(r => '<div class="po-hide">' + hideB(r.key, r.name, 'po-hday') +
+      (r.items.length ? '<div class="po-hours">' + r.items.map(it => hideB(r.key + ' ' + it.t, it.t.replace(':', '.') + (it.some ? '*' : ''), 'po-hour')).join('') + '</div>' : '<p class="sh-note">' + (r.closed ? 'Libur' : 'Penuh') + '</p>') + '</div>').join('') : '';
+    return out;
+  }
+  function showToggles() {
+    const t = po.type, k = pk(t);
+    const list = [t !== 'testi' ? togP('Foto', photoOn(t), 'photo') : '', togP('Logo', k.logo, 'logo'),
+      t === 'promo' ? togP('Harga', k.price, 'price') : '', t !== 'xnk' && t !== 'profil' ? togP('Lokasi', k.place, 'place') : '',
+      t !== 'xnk' ? togP('Nomor WhatsApp', k.wa, 'wa') + togP('Instagram', k.ig, 'ig') : '', togP('Kode QR', k.qr, 'qr'), togP('Tombol ajakan', k.button, 'button')];
+    return '<p class="sh-lbl">Tampilkan</p><div class="sh-toggles">' + list.join('') + '</div>';
+  }
   function paneJenis() {
     let out = '<div class="sh-kinds" role="radiogroup" aria-label="Jenis poster">' + availTypes().map(t => '<button type="button" class="sh-kind' + (t === po.type ? ' active' : '') + '" role="radio" aria-checked="' + (t === po.type) + '" onclick="window.posterSet(\'type\',\'' + t + '\')">' + icon(PO_ICON[t]) + '<span>' + h(poName(t)) + '</span></button>').join('') + '</div>';
     const cs = (po.data && po.data.coaches) || [];
-    if (cs.length) out += rowP('Coach', cs.map(cc => chipP('coach', cc.id, h(first(cc.name)), (po.data.coach || {}).id)).join(''));
+    if (cs.length) out += rowP('Coach', cs.map(cc => optP('coach', cc.id, h(first(cc.name)), (po.data.coach || {}).id)).join(''));
     return out;
   }
-  function paneIsi() {
+  function paneIsi() { return paneContent() + showToggles(); }
+  function paneContent() {
     const t = po.type, k = pk(t), d = po.data || {};
     if (t === 'promo') {
       const all = d.packages || [], cur = pickedPkgs().map(p => String(p.id));
       if (!all.length) return noteP('Belum ada paket aktif. Tambahkan di Pengaturan → Paket &amp; Harga.');
       return '<div class="sh-toggles">' + all.map(p => togP(p.nama + ' · ' + rpShort(p.harga), cur.indexOf(String(p.id)) !== -1, 'pkg', p.id)).join('') + '</div>' + noteP('Maksimal 3 paket. Paket pertama diberi warna.');
     }
-    if (t === 'slot') return noteP('Jam kosong 7 hari ke depan, dihitung dari jadwal dan jam kerja coach. Penuh atau libur tampil apa adanya.');
+    if (t === 'slot') return paneSlot();
     if (t === 'profil') return '<div class="sh-toggles">' + PO_FACTS.map(f => togP(f[1], factsOn().indexOf(f[0]) !== -1, 'fact', f[0])).join('') + '</div>' + noteP('Isi profil diubah di Coach → Profil. Foto dari profil coach.');
     if (t === 'testi') {
       const list = d.testimonials || [];
@@ -17563,16 +17792,15 @@
     }
     if (t === 'hasil') {
       const r = curResults();
-      return rowP('Periode', PO_PERIODS.map(p => chipP('period', p[0], p[1], PP.period)).join('')) +
+      return rowP('Periode', PO_PERIODS.map(p => optP('period', p[0], p[1], PP.period)).join('')) +
         (r ? '<div class="sh-toggles">' + PO_STATS.filter(s2 => hasStats(r, s2[0])).map(s2 => togP(s2[1] + ' · ' + statVal(r, s2[0])[0], pickedStats().indexOf(s2[0]) !== -1, 'stat', s2[0])).join('') + '</div>' : noteP('Memuat angka…')) +
         noteP('Jumlah saja, tanpa nama klien. Maksimal 6 angka.');
     }
     if (t === 'kisah') {
       const list = d.stories || [];
-      let out = list.length ? rowP('Klien', list.map(x => chipP('story', x.id, h(x.first), po.storyId)).join('')) : noteP('Belum ada klien yang memberi izin. Klien menyalakan <b>Hasil saya untuk poster coach</b> di portal → Saya.');
+      let out = list.length ? rowP('Klien', list.map(x => optP('story', x.id, h(x.first), po.storyId)).join('')) : noteP('Belum ada klien yang memberi izin. Klien menyalakan <b>Hasil saya untuk poster coach</b> di portal → Saya.');
       if (po.story) out += '<div class="sh-toggles">' + PO_STORY.map(f => togP(f[1], storyOn().indexOf(f[0]) !== -1, 'storyf', f[0])).join('') + '</div>';
-      out += rowP('Foto', '<button type="button" class="chip" onclick="window.posterPick()">' + icon('image') + (po.photo ? 'Ganti foto' : 'Pilih dari HP') + '</button>' + (po.photo ? '<button type="button" class="chip" onclick="window.posterSet(\'nophoto\',\'\')">' + icon('x') + 'Hapus</button>' : ''));
-      return out + noteP('Hanya nama depan dan angka. Pakai foto hanya bila klien setuju; foto tidak diunggah.');
+      return out + noteP('Hanya nama depan dan angka. Foto klien dipilih di Gaya, hanya bila klien setuju.');
     }
     if (t === 'xnk') return noteP('Harga dari daftar paket resmi. QR menuju halaman daftar.');
     if (t === 'rating') return noteP(d.rating && d.rating.avg != null ? 'Rata-rata ' + h(pnum(d.rating.avg)) + ' dari ' + d.rating.count + ' ulasan. Komentar hanya yang diizinkan klien, nama disamarkan.' : 'Rating tampil sesudah minimal ' + ((d.rating && d.rating.min) || 3) + ' ulasan dari klien.');
@@ -17582,16 +17810,33 @@
     const t = po.type, k = pk(t), dd = defaults(t);
     const inp = (key, label, max) => '<div class="field"><label class="label" for="po-' + key + '">' + label + '</label><input class="input" id="po-' + key + '" maxlength="' + max + '" value="' + h(k[key] || '') + '" placeholder="' + h(dd[key] || '') + '" oninput="window.posterText(\'' + key + '\', this.value)"></div>';
     let out = inp('head', 'Judul', 80) + inp('sub', t === 'testi' ? 'Baris di bawah nama' : 'Teks kecil', 120) + inp('cta', 'Ajakan', 60);
-    out += '<div class="sh-toggles">' + (t !== 'xnk' ? togP('Nomor WhatsApp', k.wa, 'wa') + togP('Instagram', k.ig, 'ig') : '') + togP('Kode QR', k.qr, 'qr') + '</div>';
+    out += rowP('Ukuran teks', optP('big', '0', 'Normal', k.big ? '1' : '0') + optP('big', '1', 'Besar', k.big ? '1' : '0'));
     return out + noteP('Kosong = teks bawaan (abu-abu). Tersimpan di perangkat ini.');
   }
   function paneGaya() {
-    const st = [['gelap', 'Gelap'], ['terang', 'Terang']].concat(hasAccent() ? [['aksen', 'Warna aksen']] : [], [['foto', 'Foto']]);
-    let out = rowP('Gaya', st.map(x => chipP('style', x[0], x[1], PP.style)).join(''));
-    if (PP.style === 'foto') out += rowP('Foto latar', '<button type="button" class="chip" onclick="window.posterPick()">' + icon('image') + (po.photo ? 'Ganti foto' : 'Pilih foto') + '</button>');
-    return out + noteP('Foto dipilih dari perangkat dan tidak diunggah.');
+    const t = po.type, k = pk(t), design = designOf(t);
+    let out = '<p class="sh-lbl">Desain</p><div class="po-designs" role="radiogroup" aria-label="Desain">' + PO_DESIGNS.map(d => '<button type="button" class="po-design' + (design === d[0] ? ' active' : '') + '" role="radio" aria-checked="' + (design === d[0]) + '" onclick="window.posterSet(\'design\',\'' + d[0] + '\')"><canvas data-design="' + d[0] + '" aria-hidden="true"></canvas><span>' + d[1] + '</span></button>').join('') + '</div>';
+    const sw = (val, name, css) => '<button type="button" class="po-sw' + ((k.color || '') === val ? ' active' : '') + '" role="radio" aria-checked="' + ((k.color || '') === val) + '" aria-label="' + name + '" title="' + name + '" style="--sw:' + css + '" onclick="window.posterSet(\'color\',\'' + val + '\')"></button>';
+    const custom = k.color && !PO_COLORS.some(c => c[0] === k.color);
+    const brandAcc = hasAccent() ? cssVar('--accent') : '';
+    out += '<p class="sh-lbl">Warna</p><div class="po-swatches" role="radiogroup" aria-label="Warna">' + sw('', 'Hitam putih', 'linear-gradient(135deg, #0B0B0B 50%, #FFFFFF 50%)') +
+      (/^#[0-9a-f]{6}$/i.test(brandAcc) && !PO_COLORS.some(c => c[0] === brandAcc) ? sw(brandAcc, 'Warna aksen', brandAcc) : '') + PO_COLORS.map(c => sw(c[0], c[1], c[0])).join('') +
+      '<label class="po-sw own' + (custom ? ' active' : '') + '" title="Warna sendiri" style="--sw:' + (custom ? h(k.color) : 'transparent') + '">' + icon('pipette') + '<input type="color" value="' + h(k.color || PO_COLORS[0][0]) + '" aria-label="Warna sendiri" onchange="window.posterSet(\'color\', this.value)"></label></div>';
+    const range = (key, label, min, max, step) => '<label class="po-range"><span>' + label + '</span><input type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + k[key] + '" oninput="window.posterSlide(\'' + key + '\', this.value)"></label>';
+    if (t !== 'testi') {
+      const kisah = t === 'kisah', has = ready(poImage(t));
+      out += '<p class="sh-lbl">Foto</p>' + (photoOn(t) ? '' : noteP('Foto disembunyikan. Nyalakan di Isi → Tampilkan.'));
+      out += '<div class="po-opts">' + (kisah ? '' : optP('src', 'profil', 'Foto profil', k.src === 'hp' && po.photo ? 'hp' : 'profil')) +
+        btnP('window.posterPick(\'photo\')', 'image', (kisah ? po.storyPhoto : po.photo) ? 'Ganti dari HP' : 'Pilih dari HP') +
+        ((kisah ? po.storyPhoto : po.photo) ? btnP('window.posterSet(\'nophoto\',\'\')', 'x', 'Hapus') : '') + '</div>';
+      if (has) out += range('zoom', 'Zoom', 1, 3, .05) + range('px', 'Geser ←→', 0, 100, 1) + range('py', 'Geser ↑↓', 0, 100, 1);
+      else if (!kisah) out += noteP('Belum ada foto profil. Pilih foto dari HP.');
+    }
+    out += '<p class="sh-lbl">Logo</p><div class="po-opts">' + optP('logoSrc', 'bawaan', 'Bawaan', !k.logo ? 'none' : k.logoSrc === 'hp' && po.logoImg ? 'hp' : 'bawaan') +
+      btnP('window.posterPick(\'logo\')', 'image', po.logoImg ? (k.logoSrc === 'hp' ? 'Ganti logo saya' : 'Logo saya') : 'Logo saya') + optP('logoSrc', 'none', 'Tanpa', !k.logo ? 'none' : '') + '</div>';
+    return out + noteP('Foto dan logo dari HP tetap di perangkat ini dan tidak diunggah.');
   }
-  function paneUkuran() { return rowP('Ukuran', chipP('size', 'story', 'Story 9:16', PP.size) + chipP('size', 'portrait', 'Feed 4:5', PP.size)) + noteP('9:16 untuk Story, Reels, dan Status WhatsApp. 4:5 untuk feed Instagram.'); }
+  function paneUkuran() { return rowP('Ukuran', optP('size', 'story', 'Story 9:16', PP.size) + optP('size', 'portrait', 'Feed 4:5', PP.size)) + noteP('9:16 untuk Story, Reels, dan Status WhatsApp. 4:5 untuk feed Instagram.'); }
   const PO_PANES = { jenis: paneJenis, isi: paneIsi, teks: paneTeks, gaya: paneGaya, ukuran: paneUkuran };
 
   function poControls() {
@@ -17602,6 +17847,8 @@
     const sc = body.scrollTop;
     body.innerHTML = po.tab && po.data ? '<section class="sh-pane on" data-pane="' + po.tab + '">' + PO_PANES[po.tab]() + '</section>' : '';
     body.scrollTop = sc;
+    if (po.type === 'slot') loadSlots();
+    drawThumbs();
     if (sh) sh.classList.toggle('tool-open', !!po.tab);
     $p('po-title').textContent = 'Poster · ' + (poName(po.type) || '').toLowerCase();
     $p('po-foot').innerHTML = '<div class="sh-btns"><button type="button" class="btn btn-outline sh-ic" onclick="window.posterSave()" aria-label="Simpan">' + icon('download') + '<span>Simpan</span></button>' +
@@ -17609,6 +17856,15 @@
       '<button type="button" class="btn btn-primary" id="po-go" onclick="window.posterGo()"' + (po.data ? '' : ' disabled') + '>' + icon('share-2') + 'Bagikan</button></div>';
     paintIcons();
     requestAnimationFrame(poFit);
+  }
+  // Contoh desain: poster coach sendiri, diperkecil.
+  let thumbRun = 0;
+  async function drawThumbs() {
+    const my = ++thumbRun, list = Array.from(document.querySelectorAll('#po-body canvas[data-design]'));
+    for (const cv of list) {
+      if (my !== thumbRun || !kit()) return;
+      await poDraw({ type: po.type, size: PP.size, style: cv.getAttribute('data-design'), scale: .16 }, cv);
+    }
   }
   function poMsg(t) { const m = $p('po-msg'); if (!m) return; m.textContent = t || ''; m.classList.toggle('hide', !t); }
   function poBusy(on) { const b = $p('po-busy'); if (b) b.classList.toggle('hide', !on); }
@@ -17634,7 +17890,7 @@
       const box = $p('po-box'), cv = $p('po-cnv');
       if (cv && box && box.clientWidth) {
         const sc = Math.max(.2, Math.min(1, box.clientWidth * Math.min(2, window.devicePixelRatio || 1) / PO_W));
-        await poDraw({ type: po.type, size: PP.size, style: PP.style, scale: sc }, cv);
+        await poDraw({ type: po.type, size: PP.size, scale: sc }, cv);
         if (my !== po.token) return;
         cv.classList.remove('hide');
         const im = $p('po-img'); if (im) im.style.visibility = 'hidden';
@@ -17645,7 +17901,7 @@
   async function poBlob(my) {
     if (!po.data || !kit()) return null;
     if (my == null) my = po.token;
-    const cnv = await poDraw({ type: po.type, size: PP.size, style: PP.style });
+    const cnv = await poDraw({ type: po.type, size: PP.size });
     const blob = await new Promise(r => cnv.toBlob(r, 'image/png'));
     if (my !== po.token || !blob) return null;
     po.blob = blob; po.blobOk = true; if (po.url) URL.revokeObjectURL(po.url); po.url = URL.createObjectURL(blob);
@@ -17672,8 +17928,9 @@
     adminCall('getPosterData', { coachId: coachId || '', period: PP.period }).then(function (d) {
       po.data = d; po.at = Date.now(); po.coachId = (d.coach && d.coach.id) || '';
       po.results = {}; if (d.results) po.results[d.results.period] = d.results;
+      seedSlots(d); po.off = po.month = po.cal = 0; po.dates = []; po.hide = {};
       po.avatar = null;
-      if (d.avatar) { const im = new Image(); im.onload = poRefresh; im.src = d.avatar; po.avatar = im; }
+      if (d.avatar) { const im = new Image(); im.onload = function () { poControls(); poRefresh(); }; im.src = d.avatar; po.avatar = im; }
       if (availTypes().indexOf(po.type) === -1) po.type = 'promo';
       if (po.type === 'kisah' && po.storyId && !(d.stories || []).some(x => x.id === po.storyId)) { po.story = null; po.storyId = ''; }
       if (!d.coach) poMsg('Belum ada coach aktif. Tambahkan coach dulu di menu Coach.');
@@ -17686,6 +17943,7 @@
     if (window.posterOn === false) { window.showToast('Poster sedang dimatikan di Pengaturan.'); return; }
     if (!kit()) { window.showToast('Poster belum siap. Muat ulang halaman.'); return; }
     PP = PP || poPrefs();
+    restoreImages();
     if (type && PO_TYPES.indexOf(type) !== -1) po.type = type;
     if (!isDeskP()) po.tab = '';
     ensurePoShell();
@@ -17697,12 +17955,41 @@
     po.pendingStory = memberId ? String(memberId) : '';
     loadData(po.coachId);
   };
+  function restoreImages() {
+    [['photo', PO_PHOTO], ['logoImg', PO_LOGO]].forEach(function (x) {
+      if (po[x[0]]) return;
+      let url = ''; try { url = localStorage.getItem(x[1]) || ''; } catch (e) {}
+      if (!url) return;
+      const im = new Image(); im.onload = function () { po[x[0]] = im; if ($p('po-stage')) { poControls(); poRefresh(); } }; im.src = url;
+    });
+  }
+  /** Keluar akun: foto dan logo poster dibuang dari perangkat. */
+  window.posterForget = function () {
+    po.photo = po.storyPhoto = po.logoImg = null; po.data = null;
+    try { localStorage.removeItem(PO_PHOTO); localStorage.removeItem(PO_LOGO); } catch (e) {}
+  };
   window.posterTab = function (t) { po.tab = po.tab === t && !isDeskP() ? '' : t; poControls(); };
   window.posterSet = function (grp, val, on) {
     const k = pk();
     if (grp === 'type') { po.type = val; if (val === 'hasil') loadResults(PP.period); }
     else if (grp === 'coach') { if (val !== po.coachId) { po.coachId = val; po.story = null; po.storyId = ''; loadData(val); } return; }
-    else if (grp === 'style') PP.style = val;
+    else if (grp === 'mode') { po.mode = val; autoDate(); }
+    else if (grp === 'move') {
+      const n = Number(val);
+      if (po.mode === 'minggu') po.off = Math.max(0, po.off + n);
+      else if (po.mode === 'bulan') po.month = Math.max(0, po.month + n);
+      else po.cal = Math.max(0, po.cal + n);
+    } else if (grp === 'day') {
+      const at = po.dates.indexOf(val);
+      if (at !== -1) po.dates.splice(at, 1);
+      else if (po.dates.length >= 3) { window.showToast('Maksimal 3 tanggal.'); return; }
+      else po.dates.push(val);
+    } else if (grp === 'hide') { if (po.hide[val]) delete po.hide[val]; else po.hide[val] = true; }
+    else if (grp === 'design') k.design = val;
+    else if (grp === 'color') k.color = /^#[0-9a-f]{6}$/i.test(val) ? val.toLowerCase() : '';
+    else if (grp === 'big') k.big = val === '1';
+    else if (grp === 'src') k.src = val;
+    else if (grp === 'logoSrc') { k.logo = val !== 'none'; if (val !== 'none') k.logoSrc = val; }
     else if (grp === 'size') PP.size = val;
     else if (grp === 'period') { PP.period = val; loadResults(val); }
     else if (grp === 'pkg') {
@@ -17718,18 +18005,39 @@
     else if (grp === 'storyf') { const cur = storyOn(); k.story = on ? cur.concat([val]) : cur.filter(x => x !== val); }
     else if (grp === 'story') { loadStory(val); return; }
     else if (grp === 'testi') k.testi = Number(val) || 0;
-    else if (grp === 'nophoto') po.photo = null;
-    else if (grp === 'wa' || grp === 'ig' || grp === 'qr') k[grp] = !!on;
+    else if (grp === 'nophoto') {
+      if (po.type === 'kisah') po.storyPhoto = null;
+      else { po.photo = null; k.src = 'profil'; try { localStorage.removeItem(PO_PHOTO); } catch (e) {} }
+    } else if (['wa', 'ig', 'qr', 'photo', 'logo', 'price', 'place', 'button'].indexOf(grp) !== -1) k[grp] = !!on;
     poSave(); poControls(); poRefresh();
   };
   window.posterText = function (key, v) { pk()[key] = String(v || '').slice(0, 120); poSave(); poRefresh(); };
-  window.posterResetText = function () { const k = pk(); k.head = k.sub = k.cta = ''; poSave(); poControls(); poRefresh(); };
-  window.posterPick = function () { const f = $p('po-file'); if (f) { f.value = ''; f.click(); } };
+  window.posterSlide = function (key, v) { pk()[key] = Number(v); poSave(); poRefresh(); };
+  window.posterResetType = function () { delete PP.k[po.type]; PP.style = 'gelap'; po.hide = {}; poSave(); poControls(); poRefresh(); };
+  let pickFor = 'photo';
+  window.posterPick = function (what) { pickFor = what || 'photo'; const f = $p('po-file'); if (f) { f.value = ''; f.click(); } };
   window.posterFile = function (inp) {
     const f = inp.files && inp.files[0]; if (!f) return;
-    const u = URL.createObjectURL(f), im = new Image();
-    im.onload = function () { po.photo = im; URL.revokeObjectURL(u); poControls(); poRefresh(); };
-    im.onerror = function () { URL.revokeObjectURL(u); window.showToast('Foto tidak bisa dibaca.'); };
+    const u = URL.createObjectURL(f), im = new Image(), what = pickFor, kisah = po.type === 'kisah';
+    im.onload = function () {
+      // diperkecil di perangkat supaya muat disimpan; foto kisah klien tidak disimpan sama sekali
+      const max = what === 'logo' ? 400 : 1600, sc = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+      const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.naturalWidth * sc)); cv.height = Math.max(1, Math.round(im.naturalHeight * sc));
+      cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(u);
+      const url = what === 'logo' ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', .86);
+      const out = new Image();
+      out.onload = function () {
+        const k = pk();
+        if (what === 'logo') { po.logoImg = out; k.logo = true; k.logoSrc = 'hp'; }
+        else if (kisah) { po.storyPhoto = out; k.photo = true; }
+        else { po.photo = out; k.src = 'hp'; k.photo = true; k.zoom = 1; k.px = k.py = 50; }
+        if (what === 'logo' || !kisah) { try { localStorage.setItem(what === 'logo' ? PO_LOGO : PO_PHOTO, url); } catch (e) {} }
+        poSave(); poControls(); poRefresh();
+      };
+      out.src = url;
+    };
+    im.onerror = function () { URL.revokeObjectURL(u); window.showToast('Gambar tidak bisa dibaca.'); };
     im.src = u;
   };
   function poFname() { return 'poster-' + po.type + '-' + (PP.size === 'story' ? '9x16' : '4x5') + '.png'; }
@@ -17754,11 +18062,16 @@
 
   // Untuk tools/poster-check.js: gambar poster tanpa lembar, ambil kotak tata letak.
   window.posterCheck = {
-    setData: function (d) { po.data = d; po.results = {}; if (d && d.results) po.results[d.results.period] = d.results; PP = PP || poPrefs(); },
+    setData: function (d) { po.dates = []; po.hide = {}; po.data = d; po.results = {}; if (d && d.results) po.results[d.results.period] = d.results; PP = PP || poPrefs(); if (d) seedSlots(d); },
+    set: function (grp, val, on) { window.posterSet(grp, val, on); },
+    opts: function (t, o) { PP = PP || poPrefs(); Object.assign(pk(t), o); },
+    slotReady: function () { return slotReady(); },
+    slotState: function () { return { mode: po.mode, dates: po.dates.slice(), rows: slotRows(), title: slotTitle() }; },
+    ranges: function (items, sesi) { return toRanges(items, sesi); },
     data: function () { return po.data; },
     setStory: function (s2) { po.story = s2; po.storyId = s2 ? 'x' : ''; },
     types: function () { return availTypes(); },
-    draw: async function (type, size, style) { PP = PP || poPrefs(); const c2 = await poDraw({ type: type, size: size, style: style }); return { url: c2.toDataURL('image/png'), box: c2._po.box, foot: c2._po.foot, H: c2._po.H }; },
+    draw: async function (type, size, style) { PP = PP || poPrefs(); const c2 = await poDraw({ type: type, size: size, style: style }); return { url: c2.toDataURL('image/png'), box: c2._po.box, foot: c2._po.foot, H: c2._po.H, end: c2._po.end }; },
     brand: function () { return poBrand(); }
   };
   })();
