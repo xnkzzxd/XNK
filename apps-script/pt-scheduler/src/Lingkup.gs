@@ -36,7 +36,7 @@ const COACH_FNS = {
   saveMemberMeasurement: ['m', 'x'],
   saveClientNotes: ['m', 'x'],
   getCoachAvailability: ['c'],
-  saveCoachAvailability: ['c', 'x'],
+  saveCoachAvailability: ['c', 'x', 'x'],
   getFinancePage: ['x', 'x', 'x'],
   getBills: ['x'],
   getBillDetail: ['x'],
