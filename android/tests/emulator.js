@@ -103,7 +103,16 @@ async function updates() {
   }
 }
 
+/** The emulator's own home screen sometimes shows "Pixel Launcher isn't responding". That dialog takes the back key
+ *  and sits in the screenshots, so hide such dialogs and close one that is already open. */
+function noDialogs() {
+  sh('settings put global hide_error_dialogs 1');
+  sh('am force-stop com.google.android.apps.nexuslauncher');
+  sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS');
+}
+
 async function launcher(app) {
+  noDialogs();
   sh('am force-stop com.android.chrome');
   sh('am start -W -n ' + app.id + '/' + NS + '.MainActivity');
   if (app.twa) {
@@ -149,9 +158,12 @@ async function webview(app, code) {
 
   await onPage(app, 'setTimeout(function () { var u = new URL(location.href); u.searchParams.set("uji", "1"); location.href = u.href; }, 100), 1');
   const moved = await until(async () => { const u = await here(app); return /[?&]uji=1/.test(u) && await onPage(app, 'document.readyState') === 'complete' && u; }, 60000);
+  noDialogs();
+  await sleep(2000);
   sh('input keyevent KEYCODE_BACK');
   const back = await until(async () => { const u = await here(app); return !/[?&]uji=1/.test(u) && u; }, 30000);
   check(app.name, 'back button goes back', !!moved && !!back && back.startsWith(app.home) && topPkg() === app.id, moved + ' → ' + back);
+  if (!back) shot(app.key + '-back');
 
   if (app.key === 'hq') {
     const gate = await onPage(app, 'var l = document.getElementById("login"); !!l && !l.classList.contains("hide") && !!document.getElementById("pin")');
