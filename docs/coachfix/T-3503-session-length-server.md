@@ -36,7 +36,7 @@ Portal, landing (`LandingScript.html:871`), `getPortalBootstrap`, `_nearestFreeS
 - [x] Golden test: for every existing fixture, `getOpenSlots` and booking answers are identical to `main` when no coach has a length set.
 - [x] New tests: 45/0, 45/15, 90/0, split ranges, off-grid panel session, class at the same start, two coaches with different lengths,
       time-off, coach time zone with a half-hour offset, two clients racing for overlapping starts (one wins).
-- [ ] Whole suite green on the new engine too (CI job "platform").
+- [x] Whole suite green on the new engine too (CI job "platform").
 
 ## As built (what T-3504 and T-3505 can rely on)
 
