@@ -5,7 +5,7 @@
 // xnk.my.id; --exec picks its backend (owner's choice until the move night: the rehearsal copy on Supabase).
 // Output: dist/xnkcoach (not committed). Workflow xnkcoach.yml pushes it to the branch site-xnkcoach, which Cloudflare
 // publishes as it is (no build on Cloudflare).
-//   node apps-script/pt-scheduler/tools/build-xnkcoach.js [outDir] [--exec URL] [--hub <hub repo dir>] [--engine URL] [--sitekey KEY] [--signups FILE]
+//   node apps-script/pt-scheduler/tools/build-xnkcoach.js [outDir] [--exec URL] [--hub <hub repo dir>] [--engine URL] [--sitekey KEY] [--signups FILE] [--release FILE]
 // Each address keeps its own logins and device copies (browser storage is per address), so people log in once there.
 const fs = require('fs');
 const path = require('path');
@@ -20,7 +20,7 @@ const CLIENT = BASE + 'klien/';   // the client portal (T-3131: book.xnkbooking.
 const ORIGIN = 'https://xnkcoach.id';   // this site's own address: canonical, share preview, llms.txt, sitemap
 const DEMO = '/demo/';
 // Folders of this site itself: never a coach page (the hub's RESERVED list already refuses them as slugs).
-const OWN_DIRS = ['xnk', 'demo', 'img', 'fonts', 'personal-trainer', 'cari', 'kota'];
+const OWN_DIRS = ['xnk', 'demo', 'aplikasi', 'en', 'img', 'fonts', 'personal-trainer', 'cari', 'kota'];
 
 // Coaches whose panel and portal no longer live on the hub: the owner's xnk (moved.json, live since 2026-12-09) and any
 // hub coach with its own panelUrl / klienUrl or "moved" (T-3140) in hub.json. Masuk and "Lanjutkan" on the landing open these directly.
@@ -164,6 +164,13 @@ function buildXnkcoach(opts) {
     fs.writeFileSync(path.join(out, n), body);
   }
   redirects += '/daftar /daftar/ 301\n/syarat /syarat/ 301\n/privasi /privasi/ 301\n';
+  // T-3551: the download page (and its English copy). Sizes and version come from the release's version.json (--release).
+  const aplikasi = require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'build-aplikasi.js'));
+  for (const [n, body] of Object.entries(aplikasi.aplikasiFiles({ origin: ORIGIN, release: aplikasi.readRelease(opts.release) }))) {
+    fs.mkdirSync(path.dirname(path.join(out, n)), { recursive: true });
+    fs.writeFileSync(path.join(out, n), body);
+  }
+  redirects += '/aplikasi /aplikasi/ 301\n/en/aplikasi /en/aplikasi/ 301\n';
   // New XNK HQ (docs/platform/HQ2.md, wave 2): the owner's page at /adminxnk/, only with --hq (repo variable HQ2_PAGE)
   // until the switch (wave 4); without it the site is unchanged.
   if (opts.hq) {
@@ -207,8 +214,9 @@ if (require.main === module) {
   const engine = flag('--engine');     // T-3173: engine base for the sign-up page (default xnk-prod)
   const sitekey = flag('--sitekey');   // Turnstile site key (default Cloudflare's test key)
   const signups = flag('--signups');   // engine's _coaches answer saved to a file (sign-up coaches in the Masuk list)
+  const release = flag('--release');   // T-3551: version.json of release app-latest (sizes on /aplikasi/)
   const hqi = args.indexOf('--hq');      // New XNK HQ at /adminxnk/ (wave 2; on from the switch)
   const hq = hqi >= 0 ? !!args.splice(hqi, 1) : false;
-  const out = buildXnkcoach({ outDir: args[0] ? path.resolve(args[0]) : undefined, exec, hub, engine, sitekey, signups: signups && path.resolve(signups), hq });
+  const out = buildXnkcoach({ outDir: args[0] ? path.resolve(args[0]) : undefined, exec, hub, engine, sitekey, signups: signups && path.resolve(signups), hq, release: release && path.resolve(release) });
   console.log('xnkcoach: ' + path.relative(process.cwd(), out));
 }

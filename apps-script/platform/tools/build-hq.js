@@ -39,7 +39,11 @@ function hqFiles(opts) {
   const card = fs.readFileSync(path.join(HERE, 'app', 'app-card.js'), 'utf8');
   // "Versi baru siap" for a page left open (same file as the panel and portal).
   const newVersion = fs.readFileSync(path.join(HERE, '..', '..', 'new-version.js'), 'utf8');
-  const js = card + '\n' + newVersion + '\n' + read('hq.js').split('__PLANS__').join(JSON.stringify(plans()));
+  // T-3551: the owner's own apps (not on the public download page). A held app is not listed.
+  const DL = require('./build-aplikasi.js').DL;
+  const mine = require(path.join(HERE, '..', '..', 'android', 'apps.json')).apps.filter(a => ['hq', 'konten'].includes(a.key) && !a.hold)
+    .map(a => ({ name: a.name, files: [['Android', a.apk], ['Windows', a.desktop && a.desktop.msi], ['Mac', a.desktop && a.desktop.dmg]].filter(x => x[1]).map(x => [x[0], DL + x[1]]) }));
+  const js = card + '\n' + newVersion + '\n' + read('hq.js').split('__PLANS__').join(JSON.stringify(plans())).split('__APPS__').join(JSON.stringify(mine));
   if (/__[A-Z]+__/.test(js)) throw new Error('build-hq: penanda tersisa di hq.js.');
   const v = crypto.createHash('sha256').update(css + js).digest('hex').slice(0, 10);
   const origin = engine.replace(/^(https?:\/\/[^/]+).*$/, '$1');

@@ -11,7 +11,7 @@
 // storage prefix (xnk-library/hub-site/storage-prefix.js, inline at the top of <head>) and its own service-worker cache
 // prefix xnk-page-<slug>~panel~ / ~klien~ (Phase AB). The coach list is app/coaches.json; a coach is added there on
 // their move night.
-//   node apps-script/platform/tools/build-app.js [outDir] [--coach <dir>] [--engine https://<ref>.supabase.co/functions/v1/xnk-engine/] [--signups <file>] [--domains <dir>]
+//   node apps-script/platform/tools/build-app.js [outDir] [--coach <dir>] [--engine https://<ref>.supabase.co/functions/v1/xnk-engine/] [--signups <file>] [--domains <dir>] [--release <file>]
 // A coach with "domain" in coaches.json (own domain) also gets <dir>/<domain>/: a third kind of Worker, see buildDomains.
 const fs = require('fs');
 const path = require('path');
@@ -25,7 +25,7 @@ const ENGINE = 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/;
 const DOMAIN_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
 // Folders of the Worker itself and words kept for later pages: never a coach address.
-const RESERVED = ['app', 'api', 'admin', 'adminxnk', 'konten', 'klien', 'daftar', 'masuk', 'cari', 'kota', 'demo', 'fonts', 'assets', 'static', 'sw', 'www'];
+const RESERVED = ['app', 'api', 'admin', 'adminxnk', 'konten', 'klien', 'aplikasi', 'daftar', 'masuk', 'cari', 'kota', 'demo', 'fonts', 'assets', 'static', 'sw', 'www'];
 const ROOT_FILES = ['favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png',
   'apple-touch-icon-coach.png', 'icon-coach-192.png', 'icon-coach-512.png', 'icon-coach-maskable-512.png'];
 // Owner 2026-12-16: the coach panel and the client app must look different on the Home Screen. The panel installs as
@@ -110,6 +110,15 @@ function buildDomains(opts) {
       const title = '<meta name="apple-mobile-web-app-title" content="' + c.brand.replace(/"/g, '&quot;') + '">';
       files[at] = files[at].replace(title, '<meta name="apple-mobile-web-app-title" content="' + (dir ? name : PANEL_NAME).replace(/"/g, '&quot;') + '">');
       files[dir + 'manifest.webmanifest'] = manifest('/' + dir, name, icons);
+    }
+    // T-3551: the coach's own download page (Vinna's apps, keys "<slug>-coach" and "<slug>" in android/apps.json).
+    const APL = require('./build-aplikasi.js');
+    const apps = require(path.join(ROOT, 'android', 'apps.json')).apps;
+    if (apps.some(a => a.key === c.slug) && apps.some(a => a.key === c.slug + '-coach')) {
+      const css = APL.themeFile();
+      files['aplikasi/' + css.name] = css.body;
+      files['aplikasi/index.html'] = APL.page({ lang: 'id', keys: [['coach', c.slug + '-coach'], ['klien', c.slug]],
+        release: APL.readRelease(opts.release), url: 'https://' + c.domain + '/aplikasi/', brand: c.brand, logo: '/icon-192.png', theme: '/aplikasi/' + css.name });
     }
     for (const f of ROOT_FILES) files[f] = fs.readFileSync(path.join(ROOT, f));
     files['.well-known/assetlinks.json'] = assetLinks();   // Phase AO: the coach's Android apps open it full screen
@@ -364,6 +373,8 @@ if (require.main === module) {
   const signups = si >= 0 ? path.resolve(args.splice(si, 2)[1]) : undefined;
   const ci = args.indexOf('--coach');
   const coachOut = path.resolve(ci >= 0 ? args.splice(ci, 2)[1] : path.join(ROOT, 'dist', 'xnkcoach-coach'));
+  const rl = args.indexOf('--release');   // T-3551: version.json of release app-latest (own-domain download page)
+  const release = rl >= 0 ? path.resolve(args.splice(rl, 2)[1]) : undefined;
   const di = args.indexOf('--domains');
   const domDir = di >= 0 ? path.resolve(args.splice(di, 2)[1]) : undefined;
   const ni = args.indexOf('--en');   // Phase AM: English copies, `all` or slugs a,b (also env XNK_EN); off by default
@@ -377,7 +388,7 @@ if (require.main === module) {
   write(coachOut, r.coachFiles);
   if (domDir) {
     fs.rmSync(domDir, { recursive: true, force: true });
-    for (const [d, x] of Object.entries(buildDomains({ engine, signups }))) {
+    for (const [d, x] of Object.entries(buildDomains({ engine, signups, release }))) {
       write(path.join(domDir, d), x.files);
       console.log(d + ': ' + Object.keys(x.files).length + ' files (' + x.slug + ')');
     }

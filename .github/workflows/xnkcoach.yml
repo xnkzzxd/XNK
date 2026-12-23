@@ -69,7 +69,9 @@ jobs:
           # A failed read keeps the build going without them.
           ENG="${XNKCOACH_ENGINE:-https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/}"
           curl -fsS --max-time 30 "${ENG%/}/_coaches" -o signups.json || echo '{"coaches":[]}' > signups.json
-          node apps-script/pt-scheduler/tools/build-xnkcoach.js --hub hub --exec "$XNKCOACH_EXEC" \
+          # T-3551: sizes and version on the download page come from the app release (empty = no sizes shown).
+          curl -fsSL --max-time 30 "https://github.com/${GITHUB_REPOSITORY}/releases/download/app-latest/version.json" -o appver.json || echo '{}' > appver.json
+          node apps-script/pt-scheduler/tools/build-xnkcoach.js --release appver.json --hub hub --exec "$XNKCOACH_EXEC" \
             ${XNKCOACH_ENGINE:+--engine "$XNKCOACH_ENGINE"} ${TURNSTILE_SITEKEY:+--sitekey "$TURNSTILE_SITEKEY"} --signups signups.json \
             $([ "$HQ2_PAGE" = "1" ] && echo --hq)
       # SEO (2026-12-14): draw each coach and city share image (build-og.js reads og-jobs.json). Pages already name
@@ -115,7 +117,7 @@ jobs:
         run: |
           # T-3173: coaches who signed up (public list: slug, name, place). A failed read keeps the build going without them.
           [ -s signups.json ] || curl -fsS --max-time 30 "${XNKCOACH_ENGINE%/}/_coaches" -o signups.json || echo '{"coaches":[]}' > signups.json
-          node apps-script/platform/tools/build-app.js dist/xnkcoach-app --coach dist/xnkcoach-coach --engine "$XNKCOACH_ENGINE" --signups signups.json --domains dist/xnkcoach-domains
+          node apps-script/platform/tools/build-app.js dist/xnkcoach-app --coach dist/xnkcoach-coach --engine "$XNKCOACH_ENGINE" --signups signups.json --domains dist/xnkcoach-domains --release appver.json
       - name: Deploy to Cloudflare (Worker xnkcoach-coach)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
