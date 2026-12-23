@@ -385,13 +385,13 @@
     for (let d = 0; d < 7; d++) {
       const k = wibParts(new Date(Date.now() + d * 86400000)).date, f = m[k] || {};
       if (window.myHoldBlocks && window.myHoldBlocks(k)) continue;
-      const hs = Object.keys(f).map(Number).filter(hh => f[hh] > 0).sort((a, b) => a - b);
+      const hs = Object.keys(f).filter(t => f[t] > 0).sort();
       hours += hs.length;
-      if (!first && hs.length) first = (d === 0 ? 'hari ini' : d === 1 ? 'besok' : bkDayLabel(k)) + ' ' + pad(hs[0]) + ':00';
+      if (!first && hs.length) first = (d === 0 ? 'hari ini' : d === 1 ? 'besok' : bkDayLabel(k)) + ' ' + hs[0];
     }
     return { hours: hours, first: first };
   }
-  function bkFreeHours(date) { if (window.myHoldBlocks && window.myHoldBlocks(date)) return []; const f = bkMap()[date] || {}; return Object.keys(f).map(Number).filter(hh => f[hh] > 0).sort((a, b) => a - b); }
+  function bkFreeHours(date) { if (window.myHoldBlocks && window.myHoldBlocks(date)) return []; const f = bkMap()[date] || {}; return Object.keys(f).filter(t => f[t] > 0).sort(); }
   const bkDayLabel = date => { const p = date.split('-').map(Number); return fmtDate(new Date(p[0], p[1] - 1, p[2])); };
   window.bkOpen = function (opts) {
     opts = opts || {};
@@ -466,19 +466,25 @@
       '<p class="li-sub" style="margin-top:10px">Angka abu-abu: sudah lewat, penuh, atau belum dibuka.</p></div>';
   }
   function bkHoursHtml() {
-    const f = bkMap()[bkx.date] || {}, hours = Object.keys(f).map(Number).sort((a, b) => a - b);
+    const f = bkMap()[bkx.date] || {}, times = Object.keys(f).sort();
     const groups = [['Pagi', 0, 11], ['Siang', 11, 15], ['Sore', 15, 18], ['Malam', 18, 24]];
     let html = '';
     groups.forEach(function (g) {
-      const hs = hours.filter(hh => hh >= g[1] && hh < g[2]);
+      const hs = times.filter(t => Number(t.slice(0, 2)) >= g[1] && Number(t.slice(0, 2)) < g[2]);
       if (!hs.length) return;
-      html += '<div><p class="px-eyebrow" style="margin-bottom:8px">' + g[0] + '</p><div class="bk-slots">' + hs.map(function (hh) {
-        const t = pad(hh) + ':00', label = pad(hh) + '.00';
-        return f[hh] > 0 ? '<button type="button" class="bk-slot' + (t === bkx.time ? ' on' : '') + '" aria-pressed="' + (t === bkx.time) + '" onclick="window.bkPick(\'jam\',\'' + t + '\')">' + label + '</button>'
+      html += '<div><p class="px-eyebrow" style="margin-bottom:8px">' + g[0] + '</p><div class="bk-slots">' + hs.map(function (t) {
+        const label = t.replace(':', '.');
+        return f[t] > 0 ? '<button type="button" class="bk-slot' + (t === bkx.time ? ' on' : '') + '" aria-pressed="' + (t === bkx.time) + '" onclick="window.bkPick(\'jam\',\'' + t + '\')">' + label + '</button>'
           : '<button type="button" class="bk-slot off" disabled aria-label="' + label + ' penuh">' + label + '</button>';
       }).join('') + '</div></div>';
     });
     return html || emptyState('calendar-x', 'Tidak ada jam kosong', 'Pilih hari lain.');
+  }
+  // T-3504: lama sesi pilihan sekarang (coach per jam = 60) dan rentangnya, mis. "08.45 – 09.30".
+  const bkStep = () => stepDur(bkMulti() ? bkx.coach : '', bkx.date, bkx.time);
+  function bkRange() {
+    const p = bkx.time.split(':').map(Number), end = p[0] * 60 + p[1] + (bkStep() || 60);
+    return bkx.time.replace(':', '.') + ' – ' + pad(Math.floor(end / 60) % 24) + '.' + pad(end % 60);
   }
   // Fase Y: di desktop booking jadi satu jendela dua panel (kalender | jam), ringkasan dan tombol di kaki.
   function bkDrawDesk() {
@@ -494,13 +500,13 @@
       '<span class="li-sub">' + (old ? 'Jadwal lama ' + h(fmtDate(new Date(old.start), { weekday: 'short', day: 'numeric', month: 'short' })) + ' · ' + fmtTime(new Date(old.start)) : (total ? 'Sisa ' + rem + ' sesi di paket' : '')) + '</span></div>' +
       (bkx.date ? bkHoursHtml() : emptyState('calendar-days', 'Pilih hari di kalender', 'Hari yang bisa dipilih berupa kotak abu.')) +
       (old ? '' : '<label class="bk-check"><input type="checkbox" id="bk-repeat"' + (bkx.repeat ? ' checked' : '') + ' onchange="window.bkPick(\'ulang\')"><span>Ulangi tiap minggu di jam yang sama</span></label>');
-    const hh = bkx.time ? Number(bkx.time.slice(0, 2)) : null, coach = bkx.coach ? window.coaches.find(c => String(c.id) === bkx.coach) : null;
-    const sum = bkx.date && bkx.time ? h(bkDayLabel(bkx.date)) + ' · ' + pad(hh) + '.00 – ' + pad((hh + 1) % 24) + '.00' : (bkx.date ? 'Pilih jam' : 'Pilih hari dan jam');
+    const coach = bkx.coach ? window.coaches.find(c => String(c.id) === bkx.coach) : null;
+    const sum = bkx.date && bkx.time ? h(bkDayLabel(bkx.date)) + ' · ' + bkRange() : (bkx.date ? 'Pilih jam' : 'Pilih hari dan jam');
     const cta = old ? 'Simpan jadwal baru' : (bkx.repeat ? 'Atur pengulangan' : 'Booking');
     setHTML('bk-screen', '<section class="bk-win" role="document"><header class="bk-whead"><h2 id="bk-title">' + (old ? 'Ubah jadwal' : 'Booking sesi') + '</h2>' +
       '<button type="button" class="icon-btn plain" id="bk-back" onclick="window.bkClose()" aria-label="Tutup">' + icon('x') + '</button></header>' +
       '<div class="bk-panes"><div class="bk-pane">' + left + '</div><div class="bk-pane">' + right + '</div></div>' +
-      '<footer class="bk-wfoot"><div class="grow"><b id="bk-sum">' + sum + '</b><span class="li-sub">' + h((coach ? coach.name + ' · ' : '') + '60 menit') + '</span></div>' +
+      '<footer class="bk-wfoot"><div class="grow"><b id="bk-sum">' + sum + '</b><span class="li-sub">' + h((coach ? coach.name + ' · ' : '') + (bkStep() || 60) + ' menit') + '</span></div>' +
       '<button type="button" class="btn btn-secondary" onclick="window.bkClose()">Batal</button><button type="button" class="btn btn-primary" id="bk-next" onclick="window.bkDeskGo()"' + (bkx.date && bkx.time ? '' : ' disabled') + '>' + cta + '</button></footer></section>');
     paintIcons();
   }
@@ -531,12 +537,11 @@
     } else if (st === 'jam') {
       body = '<div><h3 class="bk-q">Pilih jam</h3><p class="li-sub">' + h(bkDayLabel(bkx.date)) + '</p></div>' + bkHoursHtml();
     } else {
-      const hh = Number(bkx.time.slice(0, 2));
       const coach = bkx.coach ? window.coaches.find(c => String(c.id) === bkx.coach) : null;
       const kv = (k, v) => '<div class="bk-kv"><span>' + h(k) + '</span><b>' + h(v) + '</b></div>';
       body = '<h3 class="bk-q">' + (old ? 'Periksa jadwal baru' : 'Periksa lalu booking') + '</h3>' +
         '<section class="card-ink gfx-geo" id="bk-summary"><span class="ih-eyebrow">' + (old ? 'Jadwal baru' : 'Sesi latihan') + '</span>' +
-        '<p class="bk-big">' + h(bkDayLabel(bkx.date)) + '</p><p class="bk-big">' + pad(hh) + '.00 – ' + pad((hh + 1) % 24) + '.00</p></section>' +
+        '<p class="bk-big">' + h(bkDayLabel(bkx.date)) + '</p><p class="bk-big">' + bkRange() + '</p>' + (bkStep() ? '<p id="bk-len" style="margin-top:6px;font-weight:700">' + bkStep() + ' menit</p>' : '') + '</section>' +
         '<div class="card" style="padding:4px 16px">' + (old ? kv('Jadwal lama', fmtDate(new Date(old.start), { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + fmtTime(new Date(old.start))) : '') +
         (coach ? kv('Coach', coach.name) : '') + kv('Paket', me.packageName || 'Member XNK') + (total && !old ? kv('Sisa sesi', rem + ' dari ' + total) : '') + '</div>' +
         (old ? '' : '<label class="bk-check"><input type="checkbox" id="bk-repeat"' + (bkx.repeat ? ' checked' : '') + ' onchange="window.bkPick(\'ulang\')"><span>Ulangi tiap minggu di jam yang sama</span></label>') +

@@ -4331,7 +4331,7 @@ async function contrastReport(page) {
     check(small === 0, 'conflict: chips and buttons are at least 44 px');
     check((await overflowX(page)) <= 0, 'conflict: no sideways scroll');
     check(await page.evaluate(() => !document.getElementById('modal-edit-schedule').querySelector('input:disabled, select:disabled, textarea:disabled')), 'conflict: the form is usable again');
-    check(await page.evaluate(d => window.openSlotsByDate[d] && window.openSlotsByDate[d][10] === 0, day), 'conflict: the answer updates the hour grid (10.00 now full)');
+    check(await page.evaluate(d => window.openSlotsByDate[d] && window.openSlotsByDate[d]['10:00'] === 0, day), 'conflict: the answer updates the hour grid (10.00 now full)');
     await shot(page, 'portal-mobile-booking-conflict');
     await chips.first().click();
     await page.waitForTimeout(200);
@@ -4374,6 +4374,87 @@ async function contrastReport(page) {
     await page.waitForTimeout(600); await page.evaluate(() => { const s = document.getElementById('modal-add-cal'); if (s && !s.classList.contains('hide')) window.closeModal(); }); await page.waitForTimeout(350);   // booking offers "Tambah ke kalender" (I4)
     noErrors(errors);
     await context.close();
+  })().catch(sectionCrash);
+  // ── T-3504: coach dengan lama sesi 45 menit (panel + portal, HP) ──────────
+  console.log('Lama sesi 45 menit · panel dan portal · HP');
+  await (async () => {
+    const env = seededEnv();
+    const admin = env.adminToken();
+    const coachId = env.call('getCoachAvailability', admin).coachId;
+    const week = {}; ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu'].forEach(d => { week[d] = d === 'minggu' ? [] : [[8, 11], [16, 18]]; });
+    env.call('saveCoachAvailability', admin, coachId, week);
+    const adm = await openPage(browser, env, '/Index', [], { xnk_admin_token: admin }, { timezoneId: 'Asia/Jakarta', wait: 1500 });
+    await adm.page.evaluate(() => window.openHoursPage());
+    await adm.page.waitForTimeout(700);
+    await adm.page.evaluate(() => window.openHoursEditor());
+    await adm.page.waitForTimeout(400);
+    await adm.page.selectOption('#coach-sesi-dur', '45');
+    check(((await adm.page.textContent('#coach-sesi-line')) || '').includes('= 6 sesi: 08.00, 08.45, 09.30, 10.15, 16.00, 16.45'), '45/0: the editor lists the start times');
+    check((await overflowX(adm.page)) <= 0, '45/0: the hours editor has no sideways scroll');
+    await adm.page.click('#btn-save-hours');
+    await adm.page.waitForTimeout(1200);
+    check(env.call('getCoachAvailability', admin).sesi.dur === 45, '45/0: saved from the panel');
+    await adm.page.evaluate(() => { window.closeDetail(); window.openBookingSheet({}); });
+    await adm.page.waitForTimeout(400);
+    check((await adm.page.inputValue('#edit-sch-duration')) === '45', 'panel booking form starts on the coach\'s 45 minutes');
+    check((await adm.page.locator('#edit-sch-duration option').allTextContents()).join(',') === [30, 45, 60, 75, 90, 120].map(n => n + ' menit').join(','), 'panel offers 30–120 minutes');
+    await adm.context.close();
+
+    let day = '';
+    for (let n = 4; !day || new Date(day + 'T12:00:00+07:00').getUTCDay() === 0; n++) day = new Date(wibSlot(n).start).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+    const at = t => new Date(day + 'T' + t + ':00+07:00').getTime();
+    const calls = [];
+    const pub = await openPage(browser, env, '/Index?view=public', calls, { xnk_member_token: env.memberToken(KEY_A) }, { timezoneId: 'Asia/Jakarta', wait: 1500 });
+    const page = pub.page;
+    await page.evaluate(() => window.navigate('calendar'));
+    await page.waitForTimeout(400);
+    await page.evaluate(d => window.selectDate(d), day);
+    await page.waitForTimeout(400);
+    const grid = (await page.locator('#day-panel .slot-grid .slot').allTextContents()).map(x => x.trim());
+    check(grid.join(',') === '08.00,08.45,09.30,10.15,16.00,16.45', 'portal Jadwal shows the start times: ' + grid.join(','));
+    await page.locator('#day-panel .slot-grid .slot', { hasText: '08.45' }).click();
+    await page.waitForTimeout(500);
+    const sum = (await page.textContent('#bk-summary')) || '';
+    check(sum.includes('08.45 – 09.30') && sum.includes('45 menit'), 'the summary shows 08.45 – 09.30, 45 menit');
+    await page.click('#bk-next');
+    await page.waitForTimeout(1200);
+    const mine = () => env.sheet('Schedules').rows.find(r => r[1] === 'PT-A' && new Date(r[4]).getTime() === at('08:45'));
+    check(!!mine() && new Date(mine()[5]).getTime() === at('09:30'), 'booked 08.45–09.30');
+    const id = mine() && mine()[0];
+    await page.evaluate(() => { const s = document.getElementById('modal-add-cal'); if (s && !s.classList.contains('hide')) window.closeModal(); });
+    await page.waitForTimeout(400);
+    env.sheet('Schedules').rows.push(['SCH-X45', 'PT-B', 'Budi', '081222222222', new Date(at('10:15')).toISOString(), new Date(at('11:00')).toISOString(), '', 'unread', coachId, 'Rizky', '', '']);
+    await page.evaluate(i => window.openRescheduleModal(i, true), id);
+    await page.waitForTimeout(400);
+    await page.fill('#edit-sch-time', '10:15');
+    check((await page.inputValue('#edit-sch-duration')) === '45' && await page.isDisabled('#edit-sch-duration'), 'client: the length is the coach\'s, not a choice');
+    await page.click('#form-edit-schedule button[type="submit"]');
+    await page.waitForTimeout(1500);
+    check(((await page.textContent('.conflict-panel .li-title').catch(() => '')) || '').includes('Jam 10.15 baru saja terisi'), 'moving to a taken 10.15 gives a soft conflict');
+    check(((await page.textContent('.conflict-panel .li-sub').catch(() => '')) || '').includes('45 menit'), 'the choices keep 45 minutes');
+    const chips = (await page.locator('.conflict-panel .slot').allTextContents()).map(x => x.split('· ')[1]);
+    check(chips.length >= 1 && chips.every(c => ['08.00', '08.45', '09.30', '10.15', '16.00', '16.45'].includes(c)), 'choices are the coach\'s start times: ' + chips.join(','));
+    check(!!mine(), 'the old session is kept');
+    noErrors(pub.errors);
+    await pub.context.close();
+
+    const adm2 = await openPage(browser, env, '/Index', [], { xnk_admin_token: admin }, { timezoneId: 'Asia/Jakarta', wait: 1800 });
+    await adm2.page.evaluate(i => window.openScheduleDetail(i), id);
+    await adm2.page.waitForTimeout(500);
+    check(((await adm2.page.textContent('#detail-body')) || '').includes('08.45 – 09.30'), 'the panel shows the session at 08.45 – 09.30');
+    noErrors(adm2.errors);
+    await adm2.context.close();
+
+    const land = await openPage(browser, env, '/Landing', [], null, { timezoneId: 'Asia/Jakarta', wait: 2000 });
+    let times = [];
+    for (let i = 1; i < 7 && !times.length; i++) {
+      await land.page.locator('#slot-days .slot-day').nth(i).click();
+      await land.page.waitForTimeout(500);
+      times = (await land.page.locator('#slot-hours .slot-h').allTextContents()).map(x => x.trim());
+    }
+    check(times.length > 0 && times.every(t => ['08.00', '08.45', '09.30', '10.15', '16.00', '16.45'].includes(t)), 'landing shows the coach\'s start times: ' + times.join(','));
+    noErrors(land.errors);
+    await land.context.close();
   })().catch(sectionCrash);
   await (async () => {
     // Pindah jadwal ke jam yang terisi: tetap di sheet (tanpa "Lihat semua jam"), saran jam memindahkan sesi yang sama.
@@ -4834,10 +4915,10 @@ async function contrastReport(page) {
     const count = () => calls.filter(c => c === 'getOpenSlots').length;
     await page.click('#slot-days [data-day="1"]');
     await page.waitForTimeout(200);
-    const free = await page.locator('#slot-hours .slot-h:not(.taken):not(.past)').evaluateAll(els => els.map(e => Number(e.getAttribute('data-h'))));
+    const free = await page.locator('#slot-hours .slot-h:not(.taken):not(.past)').evaluateAll(els => els.map(e => Number(e.getAttribute('data-t').slice(0, 2))));
     check(free.length >= 3, 'Landing: tomorrow has free hours to pick (' + free.length + ')');
     const before = count();
-    await page.locator('#slot-hours .slot-h[data-h="' + free[0] + '"]').first().click();
+    await page.locator('#slot-hours .slot-h[data-t="' + String(free[0]).padStart(2, '0') + ':00"]').first().click();
     await page.waitForTimeout(200);
     check(count() === before && await visible(page, '#member-check-modal'), 'Landing: a pick within 2 minutes opens the member check with no server call');
     await page.keyboard.press('Escape');
@@ -4850,7 +4931,7 @@ async function contrastReport(page) {
     env.sheet('Schedules').rows.push(['SCH-LT', 'PT-B', 'Budi', '081222222222', st.toISOString(), new Date(st.getTime() + 3600000).toISOString(), '', 'read', 'C-1', 'Rizky', '', '']);
     for (const k of Object.keys(env.cache)) if (k.indexOf('openslots') === 0) delete env.cache[k];
     await page.clock.runFor(121000);
-    await page.locator('#slot-hours .slot-h[data-h="' + h + '"]').first().click();
+    await page.locator('#slot-hours .slot-h[data-t="' + String(h).padStart(2, '0') + ':00"]').first().click();
     await page.waitForTimeout(600);
     const msg = (await page.textContent('#slot-msg')) || '';
     check(count() === before + 1, 'Landing: a pick after 2 minutes reloads the hours once (' + before + ' → ' + count() + ')');
@@ -4868,9 +4949,9 @@ async function contrastReport(page) {
     await page.clock.runFor(121000);
     await page.click('#slot-days [data-day="1"]');
     await page.waitForTimeout(200);
-    await page.locator('#slot-hours .slot-h[data-h="' + h2 + '"]').first().click();
+    await page.locator('#slot-hours .slot-h[data-t="' + String(h2).padStart(2, '0') + ':00"]').first().click();
     await page.waitForTimeout(600);
-    const altH = Number(await page.locator('#slot-msg .slot-alt').first().getAttribute('data-h'));
+    const altH = Number((await page.locator('#slot-msg .slot-alt').first().getAttribute('data-t')).slice(0, 2));
     await page.locator('#slot-msg .slot-alt').first().click();
     await page.waitForTimeout(300);
     check(await visible(page, '#member-check-modal'), 'Landing: tapping an alternative hour opens the member check');
@@ -5039,12 +5120,12 @@ async function contrastReport(page) {
     await page.waitForSelector('#slot-days [data-day="4"]');
     await page.click('#slot-days [data-day="4"]');
     await page.waitForTimeout(300);
-    check(!(await page.locator('#slot-hours .slot-h[data-h="10"]').first().evaluate(el => el.disabled)),
+    check(!(await page.locator('#slot-hours .slot-h[data-t="10:00"]').first().evaluate(el => el.disabled)),
       'hari ke-4: jam 10 tetap kosong karena coach lain (C-2) masih bisa — bukan sekadar hitung kepala booking');
 
     await page.click('#slot-days [data-day="5"]');
     await page.waitForTimeout(300);
-    check(await page.locator('#slot-hours .slot-h[data-h="10"]').first().evaluate(el => el.disabled && el.classList.contains('taken')),
+    check(await page.locator('#slot-hours .slot-h[data-t="10:00"]').first().evaluate(el => el.disabled && el.classList.contains('taken')),
       'hari ke-5: jam 10 penuh — booking tanpa coach tetap makan satu kursi kapasitas');
     await shot(page, 'landing-desktop-slot-multicoach');
     noErrors(errors);
@@ -5063,7 +5144,7 @@ async function contrastReport(page) {
     const { page, context, errors } = await openPage(browser, env, '/Landing', [], null, { viewport: DESKTOP, wait: LANDING_WAIT });
     await page.click('#slot-days [data-day="1"]');
     await page.waitForTimeout(300);
-    const hours = await page.locator('#slot-hours .slot-h').evaluateAll(els => els.map(e => e.getAttribute('data-h')).sort());
+    const hours = await page.locator('#slot-hours .slot-h').evaluateAll(els => els.map(e => String(Number(e.getAttribute('data-t').slice(0, 2)))).sort());
     check(hours.length === 2 && hours.includes('8') && hours.includes('9'),
       'jam kerja asli coach (08–10, diisi admin di CoachAvailability) mempersempit jendela hari itu, bukan jam buka default (' + hours.join(',') + ')');
     await shot(page, 'landing-desktop-slot-envelope');
@@ -5077,7 +5158,7 @@ async function contrastReport(page) {
     const { page, context, errors } = await openPage(browser, env, '/Landing', [], null, { viewport: DESKTOP, wait: LANDING_WAIT });
     await page.click('#slot-days [data-day="1"]');
     await page.waitForTimeout(300);
-    const hours = await page.locator('#slot-hours .slot-h').evaluateAll(els => els.map(e => Number(e.getAttribute('data-h'))));
+    const hours = await page.locator('#slot-hours .slot-h').evaluateAll(els => els.map(e => Number(e.getAttribute('data-t').slice(0, 2))));
     const dow = new Date(new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }) + 'T12:00:00+07:00').getUTCDay();
     const expected = ({ 0: [6, 12], 1: [6, 21], 2: [6, 21], 3: [6, 21], 4: [6, 21], 5: [6, 21], 6: [6, 21] })[dow];
     check(hours.length === expected[1] - expected[0], 'no CoachAvailability rules → falls back to the default opening hours, no regression (' + hours.length + ' jam)');
@@ -5094,7 +5175,7 @@ async function contrastReport(page) {
     const { page, context, errors } = await openPage(browser, env, '/Landing', [], null, { viewport: DESKTOP, wait: LANDING_WAIT });
     await page.click('#slot-days [data-day="1"]');
     await page.waitForTimeout(300);
-    const hours = await page.locator('#slot-hours .slot-h').evaluateAll(els => els.map(e => Number(e.getAttribute('data-h'))).sort((a, b) => a - b));
+    const hours = await page.locator('#slot-hours .slot-h').evaluateAll(els => els.map(e => Number(e.getAttribute('data-t').slice(0, 2))).sort((a, b) => a - b));
     check(hours.length === 3 && hours[0] === 9 && hours[hours.length - 1] === 11,
       'jam operasional yang diatur admin lewat Pengaturan (09–12) dipakai Landing, bukan jam buka default (' + hours.join(',') + ')');
     noErrors(errors);

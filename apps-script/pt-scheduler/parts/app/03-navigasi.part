@@ -508,37 +508,55 @@
   window.openSlotsAt = 0;
   window.bookingHorizonDays = 21;
   window.rescheduleCutoffHours = null;
-  function applyOpenSlots(rows) {
-    if (!Array.isArray(rows)) return;
-    const map = {};
+  // T-3504: peta jam kosong dikunci per jam MULAI ('08:00', '08:45'). Coach dengan lama sesi sendiri (hari step) juga
+  // punya peta lama sesi per jam mulai di openSlotsStep; coach per jam tidak ada di peta itu.
+  window.openSlotsStep = {};
+  function slotMaps(rows) {
+    const free = {}, step = {};
     rows.forEach(function (d) {
       if (!d || !d.date) return;
-      const f = {};
-      (d.hours || []).forEach(function (x) { f[x.hour] = (x.off || x.past) ? 0 : (Number(x.free) || 0); });
-      map[d.date] = f;
+      const f = {}, s = {};
+      (d.hours || []).forEach(function (x) {
+        const t = x.t || pad(x.hour) + ':00';
+        f[t] = (x.off || x.past) ? 0 : (Number(x.free) || 0);
+        s[t] = Number(x.dur) || 60;
+      });
+      free[d.date] = f;
+      if (d.step) step[d.date] = s;
     });
-    window.openSlotsByDate = map;
+    return { free: free, step: step };
+  }
+  function applyOpenSlots(rows) {
+    if (!Array.isArray(rows)) return;
+    const m = slotMaps(rows);
+    window.openSlotsByDate = m.free;
+    window.openSlotsStep = m.step;
     window.openSlotsAt = Date.now();
   }
   // Dua coach aktif atau lebih: jam kosong per coach (klien pilih coach dulu, baru jam). Aturan sama dengan
   // applyOpenSlots (lewat / libur = 0); openSlotsAtByCoach = kapan data coach itu diterima (aturan 2 menit).
   window.openSlotsByCoachMap = {};
+  window.openSlotsStepByCoach = {};
   window.openSlotsAtByCoach = {};
   function applyOpenSlotsForCoach(coachId, rows) {
     if (!Array.isArray(rows)) return;
-    const m = {};
-    rows.forEach(function (d) {
-      if (!d || !d.date) return;
-      const f = {};
-      (d.hours || []).forEach(function (x) { f[x.hour] = (x.off || x.past) ? 0 : (Number(x.free) || 0); });
-      m[d.date] = f;
-    });
-    window.openSlotsByCoachMap[coachId] = m;
+    const m = slotMaps(rows);
+    window.openSlotsByCoachMap[coachId] = m.free;
+    window.openSlotsStepByCoach[coachId] = m.step;
     window.openSlotsAtByCoach[coachId] = Date.now();
   }
   function applyOpenSlotsByCoach(by) {
     if (!by) return;
     Object.keys(by).forEach(function (id) { applyOpenSlotsForCoach(id, by[id]); });
+  }
+  // Peta lama sesi coach ('' = solo / gabungan). Kosong = coach per jam.
+  const stepMap = coachId => (coachId ? window.openSlotsStepByCoach[coachId] : window.openSlotsStep) || {};
+  // Lama sesi (menit) coach dengan jam mulai sendiri; 0 = coach per jam (atau data belum ada).
+  function stepDur(coachId, date, t) {
+    const m = stepMap(coachId);
+    if (m[date] && m[date][t]) return m[date][t];
+    for (const d in m) for (const k in m[d]) return m[d][k];
+    return 0;
   }
   // Klien dengan 2 coach aktif atau lebih: coach yang dipilih untuk booking ('' = solo / belum dipilih).
   const slotCoach = () => (window.isPublicView && !window.isSoloCoach() && window.coaches.length > 1) ? String(ui.bookCoach || '') : '';

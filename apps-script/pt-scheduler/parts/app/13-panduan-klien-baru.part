@@ -100,7 +100,9 @@
     const now = new Date();
     const upcoming = mine.filter(x => !isDone(x) && new Date(x.end || x.start) > now).length;
     const monthDone = mine.filter(x => isDone(x) && new Date(x.completedAt || x.start).getMonth() === now.getMonth() && new Date(x.completedAt || x.start).getFullYear() === now.getFullYear()).length;
-    const todayFree = window.openSlotsByDate && window.openSlotsByDate[ymd(now)] ? Object.keys(window.openSlotsByDate[ymd(now)]).filter(hh => window.openSlotsByDate[ymd(now)][hh] > 0 && Number(hh) > now.getHours()).length : null;
+    const today = window.openSlotsByDate && window.openSlotsByDate[ymd(now)];
+    const cut = pad(now.getHours()) + ':' + (window.openSlotsStep[ymd(now)] ? pad(now.getMinutes()) : '59');   // coach per jam: mulai jam berikutnya
+    const todayFree = today ? Object.keys(today).filter(t => today[t] > 0 && t > cut).length : null;
     const next = mine.filter(x => !isDone(x) && new Date(x.end || x.start) > now).sort(byStart)[0];
     const stats = [{ v: String(upcoming), l: 'Mendatang' }, { v: String(monthDone), l: 'Selesai' }];
     if (todayFree !== null) stats.push({ v: String(todayFree), l: 'Jam kosong' });
@@ -417,13 +419,13 @@
     if (!opts.preview && coachSlots) {
       const now = new Date(), picks = [];
       Object.keys(coachSlots).sort().forEach(function (d) {
-        Object.keys(coachSlots[d]).sort((a, b) => a - b).forEach(function (hh) {
-          if (picks.length >= (window.deskIs && window.deskIs() ? 9 : 4) || coachSlots[d][hh] <= 0) return;
-          const t = new Date(d + 'T' + pad(hh) + ':00:00');
-          if (t > now) picks.push([d, hh, t]);
+        Object.keys(coachSlots[d]).sort().forEach(function (tm) {
+          if (picks.length >= (window.deskIs && window.deskIs() ? 9 : 4) || coachSlots[d][tm] <= 0) return;
+          const t = new Date(d + 'T' + tm + ':00');
+          if (t > now) picks.push([d, tm, t]);
         });
       });
-      if (picks.length) html += section('calendar-clock', 'Slot kosong terdekat', '<div class="coach-slots">' + picks.map(x => '<button type="button" class="slot" onclick="window.setBookCoach(\'' + h(String(c.id)) + '\');window.bookSlot(\'' + x[0] + '\',\'' + pad(x[1]) + ':00\')">' + h(fmtShort(x[2])) + ' · ' + pad(x[1]) + '.00</button>').join('') + '</div>');
+      if (picks.length) html += section('calendar-clock', 'Slot kosong terdekat', '<div class="coach-slots">' + picks.map(x => '<button type="button" class="slot" onclick="window.setBookCoach(\'' + h(String(c.id)) + '\');window.bookSlot(\'' + x[0] + '\',\'' + x[1] + '\')">' + h(fmtShort(x[2])) + ' · ' + x[1].replace(':', '.') + '</button>').join('') + '</div>');
     }
     if (rt && window.rvCardHtml) html += window.rvCardHtml(rt, c.id, { preview: !!opts.preview });   // Fase AK: sesudah Slot kosong
     // Tentang

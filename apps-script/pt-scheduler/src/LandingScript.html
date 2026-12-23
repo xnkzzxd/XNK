@@ -745,16 +745,17 @@
     var html = !d.hours.length ? '' : SLOT_BANDS.map(function (band) {
       var items = d.hours.filter(function (x) { return band.test(x.h); });
       if (!items.length) return '';
-      var lo = items[0].h, hi = items[items.length - 1].h + 1;
+      var last = items[items.length - 1], end = Number(last.t.slice(0, 2)) * 60 + Number(last.t.slice(3)) + last.dur;
+      var lo = dotTime(items[0].t), hi = pad2(Math.floor(end / 60)) + '.' + pad2(end % 60);
       var chips = items.map(function (x) {
         var past = hourPast(x, nowMs), open = x.open && !past;
-        var isPicked = open && picked && picked.date === ymd(d.date) && picked.time === pad2(x.h) + ':00';
+        var isPicked = open && picked && picked.date === ymd(d.date) && picked.time === x.t;
         var state = open ? (isPicked ? ' picked' : '') : (past ? ' past' : ' taken');
         var dis = open ? '' : ' disabled aria-disabled="true"';
         var what = open ? 'Pilih' : (past ? 'Sudah lewat' : 'Sudah dibooking');
-        return '<button type="button" class="slot-h' + state + '" data-h="' + x.h + '"' + dis + ' aria-label="' + what + ' ' + DOW_LONG[d.date.getDay()] + ' jam ' + pad2(x.h) + '.00">' + pad2(x.h) + '.00</button>';
+        return '<button type="button" class="slot-h' + state + '" data-t="' + x.t + '"' + dis + ' aria-label="' + what + ' ' + DOW_LONG[d.date.getDay()] + ' jam ' + dotTime(x.t) + '">' + dotTime(x.t) + '</button>';
       }).join('');
-      return '<div class="slot-band"><p class="slot-band-label">' + band.label + ' <span>' + pad2(lo) + '.00–' + pad2(hi) + '.00</span></p><div class="slot-band-row">' + chips + '</div></div>';
+      return '<div class="slot-band"><p class="slot-band-label">' + band.label + ' <span>' + lo + '–' + hi + '</span></p><div class="slot-band-row">' + chips + '</div></div>';
     }).join('');
     if (!html) {
       box.innerHTML = '<p class="slot-empty">Hari ini sudah penuh. Pilih hari lain atau <a href="https://wa.me/6288221254305" target="_blank" rel="noopener">chat coach</a> untuk jadwal khusus.</p>';
@@ -766,6 +767,7 @@
     scheduleHourTick();
   }
   // Jam yang sudah lewat dihitung saat menggambar (server memberi penanda, jam HP menambah yang baru lewat).
+  function dotTime(t) { return String(t).replace(':', '.'); }
   function hourPast(x, nowMs) { return !!x.past || (x.at && x.at <= (nowMs || Date.now())); }
   function hourOpen(x) { return x.open && !hourPast(x); }
   // Tepat di pergantian jam: gambar ulang supaya jam yang baru lewat jadi abu-abu. Tanpa panggilan server.
@@ -785,20 +787,21 @@
   function slotMsg(text, altHours, date) {
     var m = document.getElementById('slot-msg');
     if (!m) return;
-    var alts = (altHours || []).map(function (h) {
-      return '<button type="button" class="slot-alt" data-date="' + esc(date || '') + '" data-h="' + h + '" aria-label="Pilih jam ' + pad2(h) + '.00">' + pad2(h) + '.00</button>';
+    var alts = (altHours || []).map(function (t) {
+      return '<button type="button" class="slot-alt" data-date="' + esc(date || '') + '" data-t="' + t + '" aria-label="Pilih jam ' + dotTime(t) + '">' + dotTime(t) + '</button>';
     }).join('');
     m.innerHTML = text ? '<span>' + esc(text) + '</span>' + (alts ? '<span class="slot-alts">' + alts + '</span>' : '') : '';
     m.hidden = !text;
   }
   // Maks 2 jam kosong terdekat di hari yang sama (dari data server yang sudah ada di layar).
-  function nearestOpenHours(d, h) {
+  function nearestOpenHours(d, t) {
     if (!d) return [];
-    return d.hours.filter(function (x) { return x.h !== h && hourOpen(x); })
-      .sort(function (a, b) { return Math.abs(a.h - h) - Math.abs(b.h - h) || b.h - a.h; })
-      .slice(0, 2).map(function (x) { return x.h; }).sort(function (a, b) { return a - b; });
+    var min = function (s) { return Number(s.slice(0, 2)) * 60 + Number(s.slice(3)); };
+    return d.hours.filter(function (x) { return x.t !== t && hourOpen(x); })
+      .sort(function (a, b) { return Math.abs(min(a.t) - min(t)) - Math.abs(min(b.t) - min(t)) || min(b.t) - min(a.t); })
+      .slice(0, 2).map(function (x) { return x.t; }).sort();
   }
-  function pickSlot(dayIdx, h) {
+  function pickSlot(dayIdx, t) {
     var d = slots.days[dayIdx];
     if (!d || slotChecking) return;
     if (multiCoach() && !slotCoach) { slotMsg('Pilih coach dulu.'); return; }
@@ -806,21 +809,21 @@
     slotMsg('');
     var decide = function () {
       var nd = slots.days.filter(function (x) { return ymd(x.date) === date; })[0];
-      var hr = nd && nd.hours.filter(function (x) { return x.h === h; })[0];
+      var hr = nd && nd.hours.filter(function (x) { return x.t === t; })[0];
       if (!hr || !hourOpen(hr)) {
         renderSlotHours();
-        var alts = nearestOpenHours(nd, h);
-        slotMsg(alts.length ? 'Jam ' + pad2(h) + '.00 sudah terisi. Yang masih kosong:' : 'Jam ' + pad2(h) + '.00 sudah terisi. Pilih hari lain.', alts, date);
+        var alts = nearestOpenHours(nd, t);
+        slotMsg(alts.length ? 'Jam ' + dotTime(t) + ' sudah terisi. Yang masih kosong:' : 'Jam ' + dotTime(t) + ' sudah terisi. Pilih hari lain.', alts, date);
         return;
       }
-      _lsSet(PENDING_SLOT_KEY, JSON.stringify({ date: date, time: pad2(h) + ':00', coachId: multiCoach() ? slotCoach : '', at: Date.now() }));
+      _lsSet(PENDING_SLOT_KEY, JSON.stringify({ date: date, time: t, coachId: multiCoach() ? slotCoach : '', at: Date.now() }));
       renderSlotHours();
       openMemberCheck();
     };
     // Data dari server masih segar (< 2 menit): cek di layar saja, tanpa panggilan. Server tetap memeriksa saat booking.
     if (slotsFresh()) { decide(); return; }
     slotChecking = true;
-    slotCheck(true, 'Memeriksa jam ' + pad2(h) + '.00…');
+    slotCheck(true, 'Memeriksa jam ' + dotTime(t) + '…');
     loadSlots(true).then(function (ok) {
       slotChecking = false;
       slotCheck(false);
@@ -843,7 +846,7 @@
     if (hours) hours.addEventListener('click', function (e) {
       if (e.target.closest('.slot-retry')) { hours.innerHTML = '<p class="slot-empty">Memuat jadwal…</p>'; loadSlots(); return; }
       var b = e.target.closest('.slot-h');
-      if (b && !b.disabled && !slotChecking) pickSlot(slots.selected, Number(b.getAttribute('data-h')));
+      if (b && !b.disabled && !slotChecking) pickSlot(slots.selected, b.getAttribute('data-t'));
     });
     var msg = document.getElementById('slot-msg');
     if (msg) msg.addEventListener('click', function (e) {
@@ -854,7 +857,7 @@
       for (var i = 0; i < slots.days.length; i++) if (ymd(slots.days[i].date) === dt) { idx = i; break; }
       if (idx < 0) { slotMsg(''); return; }
       if (idx !== slots.selected) { slots.selected = idx; renderSlotDays(); }
-      pickSlot(idx, Number(b.getAttribute('data-h')));
+      pickSlot(idx, b.getAttribute('data-t'));
     });
   })();
 
@@ -868,8 +871,9 @@
       return {
         date: day,
         hours: r.hours.filter(function (x) { return !x.off || x.leave; }).map(function (x) {   // cuti coach: tampil penuh, bukan hilang
-          var at = Date.parse(r.date + 'T' + pad2(x.hour) + ':00:00+07:00');   // awal jam itu dalam WIB
-          return { h: x.hour, at: at, open: x.free > 0, past: x.past !== undefined ? !!x.past : at <= now.getTime() };   // server lama: tanpa penanda
+          var t = x.t || pad2(x.hour) + ':00';   // T-3504: jam mulai; coach dengan lama sesi sendiri mengirim t
+          var at = Date.parse(r.date + 'T' + t + ':00+07:00');   // awal sesi itu dalam WIB
+          return { h: x.hour, t: t, dur: x.dur || 60, at: at, open: x.free > 0, past: x.past !== undefined ? !!x.past : at <= now.getTime() };   // server lama: tanpa penanda
         })
       };
     });
@@ -943,7 +947,7 @@
         var ps = pendingSlot();
         if (ps) {
           var pd = slots.days.filter(function (x) { return ymd(x.date) === ps.date; })[0];
-          var ph = pd && pd.hours.filter(function (x) { return pad2(x.h) + ':00' === ps.time; })[0];
+          var ph = pd && pd.hours.filter(function (x) { return x.t === ps.time; })[0];
           if (!ph || !ph.open) { _lsSet(PENDING_SLOT_KEY, null); renderSlotHours(); }
         }
         setSlotsLive(true);

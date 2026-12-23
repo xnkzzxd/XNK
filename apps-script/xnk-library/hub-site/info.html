@@ -426,6 +426,8 @@
     }).catch(function () { fail('packages', packages); });
   }
 
+  // T-3504: jam mulai; coach dengan lama sesi sendiri mengirim t ('08:45').
+  function startText(h) { return h.t ? String(h.t).replace(':', '.') : ('0' + h.hour).slice(-2) + '.00'; }
   function slots() {
     call('getOpenSlots', [{ days: 7 }]).then(function (days) {
       days = Array.isArray(days) ? days : [];
@@ -437,7 +439,7 @@
       var total = info.reduce(function (n, x) { return n + x.free.length; }, 0);
       fact('jam', String(total), 'jam kosong 7 hari');
       var nx = info.filter(function (x) { return x.free.length; })[0];
-      $('hs-next').textContent = nx ? DOWL[nx.dt.getUTCDay()] + ', ' + nx.dt.getUTCDate() + ' ' + MON[nx.dt.getUTCMonth()] + ' · ' + ('0' + nx.free[0].hour).slice(-2) + '.00' : 'Belum ada minggu ini';
+      $('hs-next').textContent = nx ? DOWL[nx.dt.getUTCDay()] + ', ' + nx.dt.getUTCDate() + ' ' + MON[nx.dt.getUTCMonth()] + ' · ' + startText(nx.free[0]) : 'Belum ada minggu ini';
       var sel = 0;
       for (var i = 0; i < info.length; i++) if (info[i].free.length) { sel = i; break; }
       $('slots').innerHTML = '<div class="strip" role="group" aria-label="Pilih hari">' + info.map(function (x, i) {
@@ -451,7 +453,7 @@
         var x = info[i], when = DOWL[x.dt.getUTCDay()] + ', ' + x.dt.getUTCDate() + ' ' + MON[x.dt.getUTCMonth()];
         Array.prototype.forEach.call($('slots').querySelectorAll('.day'), function (b) { b.setAttribute('aria-pressed', String(+b.getAttribute('data-i') === i)); });
         $('pick').innerHTML = '<p class="dh">' + esc(when) + '</p>' + (x.free.length ? '<div class="hours">' + x.free.map(function (h) {
-          var hh = ('0' + h.hour).slice(-2) + '.00';
+          var hh = startText(h);
           return '<a class="hr" href="' + esc(CFG.klien) + '" aria-label="' + esc(when + ' jam ' + hh) + '">' + hh + '</a>';
         }).join('') + '</div>' : '<p class="none">' + (x.closed ? 'Tutup hari ini.' : 'Jam hari ini sudah penuh.') + '</p>');
       }

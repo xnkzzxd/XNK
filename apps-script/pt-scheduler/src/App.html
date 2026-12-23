@@ -2879,37 +2879,55 @@
   window.openSlotsAt = 0;
   window.bookingHorizonDays = 21;
   window.rescheduleCutoffHours = null;
-  function applyOpenSlots(rows) {
-    if (!Array.isArray(rows)) return;
-    const map = {};
+  // T-3504: peta jam kosong dikunci per jam MULAI ('08:00', '08:45'). Coach dengan lama sesi sendiri (hari step) juga
+  // punya peta lama sesi per jam mulai di openSlotsStep; coach per jam tidak ada di peta itu.
+  window.openSlotsStep = {};
+  function slotMaps(rows) {
+    const free = {}, step = {};
     rows.forEach(function (d) {
       if (!d || !d.date) return;
-      const f = {};
-      (d.hours || []).forEach(function (x) { f[x.hour] = (x.off || x.past) ? 0 : (Number(x.free) || 0); });
-      map[d.date] = f;
+      const f = {}, s = {};
+      (d.hours || []).forEach(function (x) {
+        const t = x.t || pad(x.hour) + ':00';
+        f[t] = (x.off || x.past) ? 0 : (Number(x.free) || 0);
+        s[t] = Number(x.dur) || 60;
+      });
+      free[d.date] = f;
+      if (d.step) step[d.date] = s;
     });
-    window.openSlotsByDate = map;
+    return { free: free, step: step };
+  }
+  function applyOpenSlots(rows) {
+    if (!Array.isArray(rows)) return;
+    const m = slotMaps(rows);
+    window.openSlotsByDate = m.free;
+    window.openSlotsStep = m.step;
     window.openSlotsAt = Date.now();
   }
   // Dua coach aktif atau lebih: jam kosong per coach (klien pilih coach dulu, baru jam). Aturan sama dengan
   // applyOpenSlots (lewat / libur = 0); openSlotsAtByCoach = kapan data coach itu diterima (aturan 2 menit).
   window.openSlotsByCoachMap = {};
+  window.openSlotsStepByCoach = {};
   window.openSlotsAtByCoach = {};
   function applyOpenSlotsForCoach(coachId, rows) {
     if (!Array.isArray(rows)) return;
-    const m = {};
-    rows.forEach(function (d) {
-      if (!d || !d.date) return;
-      const f = {};
-      (d.hours || []).forEach(function (x) { f[x.hour] = (x.off || x.past) ? 0 : (Number(x.free) || 0); });
-      m[d.date] = f;
-    });
-    window.openSlotsByCoachMap[coachId] = m;
+    const m = slotMaps(rows);
+    window.openSlotsByCoachMap[coachId] = m.free;
+    window.openSlotsStepByCoach[coachId] = m.step;
     window.openSlotsAtByCoach[coachId] = Date.now();
   }
   function applyOpenSlotsByCoach(by) {
     if (!by) return;
     Object.keys(by).forEach(function (id) { applyOpenSlotsForCoach(id, by[id]); });
+  }
+  // Peta lama sesi coach ('' = solo / gabungan). Kosong = coach per jam.
+  const stepMap = coachId => (coachId ? window.openSlotsStepByCoach[coachId] : window.openSlotsStep) || {};
+  // Lama sesi (menit) coach dengan jam mulai sendiri; 0 = coach per jam (atau data belum ada).
+  function stepDur(coachId, date, t) {
+    const m = stepMap(coachId);
+    if (m[date] && m[date][t]) return m[date][t];
+    for (const d in m) for (const k in m[d]) return m[d][k];
+    return 0;
   }
   // Klien dengan 2 coach aktif atau lebih: coach yang dipilih untuk booking ('' = solo / belum dipilih).
   const slotCoach = () => (window.isPublicView && !window.isSoloCoach() && window.coaches.length > 1) ? String(ui.bookCoach || '') : '';
@@ -3869,27 +3887,33 @@
     const now = new Date();
     let slots = '';
     let free = 0;
-    for (let hh = range[0]; hh < range[1]; hh++) {
-      const s0 = wibAt(ymd(day), pad(hh) + ':00');
-      const s1 = new Date(s0.getTime() + 3600000);
+    // T-3504: hari coach dengan lama sesi sendiri menampilkan jam mulainya (08.00, 08.45, …); coach per jam tetap jam bulat.
+    const engMap = multi && me ? byCoach : window.openSlotsByDate;
+    const eng = engMap && engMap[ymd(day)];
+    const stepDay = stepMap(multi && me ? String(ui.bookCoach) : '')[ymd(day)];
+    let times = [];
+    if (stepDay) times = Object.keys(stepDay).sort();
+    else for (let hh = range[0]; hh < range[1]; hh++) times.push(pad(hh) + ':00');
+    times.forEach(function (t) {
+      const s0 = wibAt(ymd(day), t);
+      const s1 = new Date(s0.getTime() + (stepDay ? stepDay[t] : 60) * 60000);
       const overlapping = list.filter(s => {
         if (!isBooked(s)) return false;
-        // Sama dengan server: sesi dihitung dari jam bulat awalnya selama durasinya.
-        const bs = tzHourFloor(new Date(s.start).getTime()), be = Math.max(bs + (new Date(s.end || s.start) - new Date(s.start)), new Date(s.end || s.start).getTime());
+        // Sama dengan server: coach per jam menghitung sesi dari jam bulat awalnya selama durasinya.
+        const a = new Date(s.start).getTime(), bs = stepDay ? a : tzHourFloor(a);
+        const be = Math.max(bs + (new Date(s.end || s.start) - new Date(s.start)), new Date(s.end || s.start).getTime());
         return bs < s1.getTime() && be > s0.getTime();
       });
       const isMine = me && overlapping.some(s => String(s.memberId) === String(me.id));
-      const slotMap = multi && me ? byCoach : window.openSlotsByDate;
-      const eng = slotMap && slotMap[ymd(day)];
       // Jam kosong dari server; hari di luar batas booking (tidak ada di peta) = penuh.
-      const taken = !isMine && (eng && eng[hh] !== undefined ? eng[hh] <= 0 : (slotMap ? true : overlapping.length >= coachCount));
+      const taken = !isMine && (eng && eng[t] !== undefined ? eng[t] <= 0 : (engMap ? true : overlapping.length >= coachCount));
       const past = s0 <= now;
-      const label = pad(hh) + '.00';
+      const label = t.replace(':', '.');
       if (isMine) slots += '<button type="button" class="slot mine" disabled>' + icon('check', 'style="width:14px;height:14px"') + label + '</button>';
       else if (past) slots += '<button type="button" class="slot past" disabled aria-label="' + label + ' sudah lewat">' + label + '</button>';
       else if (taken) slots += '<button type="button" class="slot taken" disabled aria-label="' + label + ' penuh">' + label + '</button>';
-      else { free++; slots += '<button type="button" class="slot" onclick="window.bookSlot(\'' + ymd(day) + '\',\'' + pad(hh) + ':00\')" aria-label="Booking jam ' + label + '">' + label + '</button>'; }
-    }
+      else { free++; slots += '<button type="button" class="slot" onclick="window.bookSlot(\'' + ymd(day) + '\',\'' + t + '\')" aria-label="Booking jam ' + label + '">' + label + '</button>'; }
+    });
     const at = slotsAtNow();
     const fresh = at ? ' · diperbarui ' + fmtTime(new Date(at)) : '';
     html += '<div class="row-between" style="margin:6px 0 10px;gap:10px"><p class="eyebrow">Pilih jam</p><span class="li-sub num" id="slots-meta">' + free + ' jam kosong' + fresh + '</span></div>' +
@@ -3938,7 +3962,7 @@
         id: s.id,
         title: (isAvailable(s) ? 'Tersedia' : s.title) + (s.coachName ? ' · ' + s.coachName : ''),
         start: s.start, end: s.end,
-        classNames: ['ev-' + (info.cls === 'confirmed' ? 'confirmed' : info.cls)],
+        classNames: ['ev-' + (info.cls === 'confirmed' ? 'confirmed' : info.cls)].concat(new Date(s.end) - new Date(s.start) < 3600000 ? ['ev-brief'] : []),
         extendedProps: { status: status(s), notes: s.notes, phone: s.phone, coachId: s.coachId }
       };
     });
@@ -4212,6 +4236,7 @@
       $('sch-coach').value = window.coaches.some(c => String(c.id) === String(ui.bookCoach)) ? String(ui.bookCoach) : '';
     }
     prefillDateTime(opts.date, opts.time);
+    syncDurField();
     updateTimeHint();
     openSheet('modal-edit-schedule');
     if (window.isPublicView && window.guideCheck) window.guideCheck();
@@ -4259,14 +4284,13 @@
     const wp = wibParts(d);
     $('edit-sch-date').value = window.isPublicView ? wp.date : ymd(d);
     $('edit-sch-time').value = window.isPublicView ? pad(wp.hour) + ':' + pad(wp.min) : hm(d);
-    const dur = $('edit-sch-duration');
-    dur.value = Array.prototype.some.call(dur.options, o => o.value === String(mins)) ? String(mins) : '60';
     $('edit-sch-notes').value = s.notes || '';
     $('modal-sch-title').textContent = title;
     $('sch-member-field').classList.add('hide');
     resetSchSheet();
     $('sch-coach-field').classList.add('hide');
     resetRecurring(false);
+    syncDurField(mins);
     updateTimeHint();
   }
 
@@ -4306,11 +4330,48 @@
 
   // ── Portal: kirim booking dengan satu panggilan, bentrok jadi saran jam di dalam sheet ──
   // Klien tetap boleh mengetik jam bebas (07.15); server mencatatnya dari jam penuh (_snapSlot_).
+  // T-3504: coach dengan lama sesi sendiri hanya menerima jam mulainya; petunjuknya menyebut jam itu.
   function updateTimeHint() {
     const el = $('edit-sch-time-hint');
     if (!el) return;
     const m = /^(\d{2}):(\d{2})/.exec($('edit-sch-time').value || '');
-    el.textContent = window.isPublicView && m && m[2] !== '00' ? 'Dicatat mulai ' + m[1] + '.00 (dihitung dari jam penuh).' : '';
+    let text = '';
+    if (window.isPublicView && m) {
+      const c = schCoach(), date = $('edit-sch-date').value;
+      const day = c === null ? null : stepMap(c)[date];
+      if (day) {
+        const starts = Object.keys(day).sort();
+        if (starts.length && starts.indexOf(m[1] + ':' + m[2]) === -1) text = 'Jam mulai: ' + starts.map(t => t.replace(':', '.')).join(', ') + '.';
+      } else if (m[2] !== '00' && !(c !== null && stepDur(c))) text = 'Dicatat mulai ' + m[1] + '.00 (dihitung dari jam penuh).';
+    }
+    el.textContent = text;
+  }
+  // Coach yang dituju form klien: '' = solo, null = belum dipilih (2+ coach).
+  function schCoach() {
+    if (window.isSoloCoach() || window.coaches.length < 2) return '';
+    if (window.isRescheduleMode) { const s = schedById(window.rescheduleScheduleId); return s && s.coachId ? String(s.coachId) : ''; }
+    return $('sch-coach').value || null;
+  }
+  // Pilihan "Durasi". Panel: semua lama sesi, mulai dari milik coach; nilai lama di luar daftar tetap muncul apa adanya.
+  // Klien: coach per jam seperti dulu; coach dengan lama sesi sendiri hanya punya lamanya (server yang menentukan).
+  const PANEL_DURS = [30, 45, 60, 75, 90, 120], PORTAL_DURS = [60, 90, 120];
+  function syncDurField(stored) {
+    const sel = $('edit-sch-duration');
+    let list = PANEL_DURS, value = stored, locked = false;
+    if (window.isPublicView) {
+      const c = schCoach(), own = c === null ? 0 : stepDur(c, $('edit-sch-date').value, $('edit-sch-time').value);
+      if (own) { list = [own]; value = own; locked = true; } else { list = PORTAL_DURS; value = stored || 60; }
+    } else if (!value) value = panelDur();
+    if (list.indexOf(value) === -1) list = list.concat(value).sort((a, b) => a - b);
+    sel.innerHTML = list.map(n => '<option value="' + n + '">' + n + ' menit</option>').join('');
+    sel.value = String(value);
+    sel.disabled = locked;
+  }
+  // Booking panel tanpa coach dipilih jatuh ke coach yang membuatnya (login coach, atau "Ini saya" pemilik).
+  function panelDur() {
+    const id = window.isCoachRole() ? window.adminMe.coachId : window.coachSelfId;
+    const c = window.coaches.find(x => String(x.id) === String(id)) || window.coaches[0];
+    return (c && c.dur) || 60;
   }
   // "Rab 8 Okt" dari tanggal WIB (YYYY-MM-DD), tanpa koma supaya enak dideretkan.
   function shortDay(date) {
@@ -4318,14 +4379,15 @@
     if (p.length !== 3 || !p[0]) return '';
     return DOW_SHORT[new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()] + ' ' + p[2] + ' ' + MONTHS[p[1] - 1].slice(0, 3);
   }
-  const slotChipLabel = (date, hour) => shortDay(date) + ' · ' + pad(hour) + '.00';
+  const slotStart = a => a.t || pad(Number(a.hour)) + ':00';   // jam mulai saran: t untuk coach dengan lama sesi sendiri
+  const slotChipLabel = a => shortDay(a.date) + ' · ' + slotStart(a).replace(':', '.');
   function whenLabel(iso) {
     const d = new Date(iso);
     if (isNaN(d)) return '';
     const p = wibParts(d);
     return shortDay(p.date) + ' · ' + pad(p.hour) + '.' + pad(p.min);
   }
-  function hourLabel(iso) { const d = new Date(iso); return isNaN(d) ? '' : pad(wibParts(d).hour) + '.00'; }
+  function hourLabel(iso, coachId) { const d = new Date(iso); if (isNaN(d)) return ''; const p = wibParts(d); return pad(p.hour) + '.' + (stepDur(coachId || '') ? pad(p.min) : '00'); }
   function schDefaultLabel() { return window.isRescheduleMode ? 'Simpan jadwal baru' : 'Kirim booking'; }
   function clearSchNotice(form) { const el = form && form.querySelector('.conflict-panel'); if (el) el.remove(); }
 
@@ -4346,6 +4408,7 @@
 
   // Tanggal, jam, durasi atau pola berulang diubah sendiri: saran jam yang dipilih tidak berlaku lagi.
   window.onSchFieldChange = function () {
+    if (window.isPublicView) { const d = $('edit-sch-duration'); syncDurField(d.disabled ? 60 : Number(d.value)); }
     updateTimeHint();
     if (!window.isPublicView) return;
     const form = $('form-edit-schedule');
@@ -4387,7 +4450,8 @@
     let reqStart = new Date(req.start || '');
     if (isNaN(reqStart)) reqStart = wibAt($('edit-sch-date').value, $('edit-sch-time').value);
     const rp = isNaN(reqStart) ? null : wibParts(reqStart);
-    const label = rp ? pad(rp.hour) + '.00' : 'itu';
+    const grid = (res.alternatives || []).some(a => a && a.t) || !!stepDur(schCoach() || '');
+    const label = rp ? pad(rp.hour) + '.' + (grid ? pad(rp.min) : '00') : 'itu';
     const reqMins = req.start && req.end ? Math.round((new Date(req.end) - new Date(req.start)) / 60000) : (parseInt($('edit-sch-duration').value, 10) || 60);
     const alts = (Array.isArray(res.alternatives) ? res.alternatives : [])
       .filter(a => a && /^\d{4}-\d{2}-\d{2}$/.test(String(a.date)) && isFinite(Number(a.hour))).slice(0, 3);
@@ -4405,7 +4469,7 @@
     el.innerHTML = '<div class="row" style="gap:10px;align-items:flex-start">' + icon('calendar-x') +
         '<div class="grow" style="min-width:0"><p class="li-title">' + h(conflictTitle(res, label)) + '</p><p class="li-sub">' + h(sub) + '</p>' + (old ? '<p class="li-sub">' + h(old) + '</p>' : '') + '</div></div>' +
       (alts.length ? '<div class="coach-slots">' + alts.map(function (a, i) {
-        return '<button type="button" class="slot" data-i="' + i + '" aria-pressed="false">' + h(slotChipLabel(a.date, Number(a.hour))) + '</button>';
+        return '<button type="button" class="slot" data-i="' + i + '" aria-pressed="false">' + h(slotChipLabel(a)) + '</button>';
       }).join('') + '</div>' : '') +
       // Saat pindah jadwal, tetap di sheet ini ("Ganti jam"): membuka kisi jam akan membatalkan mode pindah dan membuat booking baru.
       '<div class="btn-row">' + (resched
@@ -4418,7 +4482,7 @@
         const a = alts[Number(b.dataset.i)];
         if (!a) return;
         el.querySelectorAll('.slot[data-i]').forEach(function (x) { x.classList.toggle('active', x === b); x.setAttribute('aria-pressed', String(x === b)); });
-        const t = pad(Number(a.hour)) + ':00';
+        const t = slotStart(a);
         $('edit-sch-date').value = a.date;
         $('edit-sch-time').value = t;
         if (res.code === 'duration' && classMins > 0) {
@@ -4429,9 +4493,10 @@
           dur.value = String(classMins);
         }
         ui.schPick = { date: a.date, time: t };
+        if (res.code !== 'duration') { const d = $('edit-sch-duration'); syncDurField(Number(d.value)); }
         updateTimeHint();
         const sb = $('sch-submit-btn');
-        sb.textContent = (resched ? 'Pindah ke ' : 'Booking ') + slotChipLabel(a.date, Number(a.hour));
+        sb.textContent = (resched ? 'Pindah ke ' : 'Booking ') + slotChipLabel(a);
         try { sb.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
       });
     });
@@ -4586,10 +4651,15 @@
     if (!map || !at || Date.now() - at > 120000) return false;
     const s = Date.parse(start), e = Date.parse(end);
     if (!(e > s)) return false;
+    const at0 = new Date(s + tzOffMs(s)).toISOString(), step = stepMap(coachId)[at0.slice(0, 10)];
+    if (step) {   // jam mulai harus persis ada di peta dan lamanya sama dengan lama sesi coach
+      const t = at0.slice(11, 16), f = map[at0.slice(0, 10)];
+      return !!(f && f[t] > 0 && e - s === step[t] * 60000);
+    }
     const r0 = tzOffMs(s) % 3600000;
     for (let t = Math.floor((s + r0) / 3600000) * 3600000 - r0; t < e; t += 3600000) {
       const w = new Date(t + tzOffMs(t)), day = map[w.toISOString().slice(0, 10)];
-      if (!day || !(Number(day[w.getUTCHours()]) > 0)) return false;
+      if (!day || !(Number(day[pad(w.getUTCHours()) + ':00']) > 0)) return false;
     }
     return true;
   }
@@ -4626,7 +4696,7 @@
 
   function clientBookSingle(form, btn, data, member) {
     if (navigator.onLine !== false && localSlotFree(data.start, data.end, data.coachId)) { clientBookFast(form, data, member); return; }
-    const label = hourLabel(data.start);
+    const label = hourLabel(data.start, data.coachId);
     const doneText = res => res.duplicate ? 'Jam ini sudah jadi jadwalmu.' : 'Booking terkirim ke coach!';
     schRequest(form, btn, 'Memeriksa…', 'Memeriksa jam ' + label + '…',
       function () { return memberCall('clientBookSchedule', data, { soft: true }); },
@@ -4687,7 +4757,7 @@
     const own = schedById(id);
     if (navigator.onLine !== false && localSlotFree(data.start, data.end, own && own.coachId && window.openSlotsByCoachMap[own.coachId] ? String(own.coachId) : '') &&
         clientRescheduleFast(form, id, data, notes)) return;
-    const label = hourLabel(data.start);
+    const label = hourLabel(data.start, own && own.coachId && !window.isSoloCoach() ? String(own.coachId) : '');
     const apply = function (res) {
       const ns = res.newStart || data.start, ne = res.newEnd || data.end;
       const s = schedById(id);
@@ -5889,7 +5959,7 @@
 
   // ── Jam kerja & cuti (E2) ───────────────────────────────────────────────────
   const HOURS_DAYS = [['senin', 'Senin', 1], ['selasa', 'Selasa', 2], ['rabu', 'Rabu', 3], ['kamis', 'Kamis', 4], ['jumat', 'Jumat', 5], ['sabtu', 'Sabtu', 6], ['minggu', 'Minggu', 0]];
-  let hoursState = null, hoursStudio = null, hoursCoachId = '';
+  let hoursState = null, hoursStudio = null, hoursCoachId = '', hoursSesi = null;
   const p2 = n => ('0' + n).slice(-2);
 
   function hoursSummary(ranges) { return ranges.length ? ranges.map(r => p2(r[0]) + '–' + p2(r[1])).join(', ') : 'Libur'; }
@@ -5914,13 +5984,16 @@
   };
   function hoursDraw(a, calm) {
       hoursState = a.week; hoursStudio = a.businessHours; hoursCoachId = a.coachId;
+      const s = a.sesi, off0 = window._hoursOffGrid;   // T-3504: lama sesi + sesi lama di luar jam mulai baru (hanya sesudah simpan)
+      const sesiLine = (s && (s.dur !== 60 || s.gap) ? '<div class="row-between" style="min-height:44px"><span>Lama sesi</span><span class="li-sub num">' + s.dur + ' menit · jeda ' + s.gap + ' menit</span></div>' : '') +
+        (off0 && off0.coachId === a.coachId && off0.n ? '<div class="notice" role="status" id="hours-offgrid">' + icon('info') + '<div class="grow"><p class="li-title">' + off0.n + ' sesi yang sudah dibooking tetap di jam lama.</p></div></div>' : '');
       const rows = HOURS_DAYS.map(d => '<div class="row-between" style="min-height:44px"><span>' + d[1] + '</span><span class="li-sub num">' + (a.hasRules ? h(hoursSummary(a.week[d[0]])) : 'Ikut jam studio') + '</span></div>').join('');
       const off = a.timeOff.length ? a.timeOff.map(function (o) {
         const when = o.from === o.to ? o.from : o.from + ' → ' + o.to;
         return '<div class="row-between" style="min-height:48px;gap:8px"><div class="grow"><p class="li-title">' + h(when) + '</p><p class="li-sub">' + (o.hourFrom === null ? 'Seharian' : p2(o.hourFrom) + '–' + p2(o.hourTo)) + (o.note ? ' · ' + h(o.note) : '') + '</p></div>' +
           '<button type="button" class="icon-btn plain" aria-label="Hapus cuti" onclick="window.deleteTimeOff(\'' + h(o.id) + '\', this)">' + icon('trash-2') + '</button></div>';
       }).join('') : '<p class="li-sub">Belum ada cuti.</p>';
-      const body = '<div class="stack" style="gap:16px"><div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Jam kerja</p><button type="button" class="btn btn-secondary btn-sm" onclick="window.openHoursEditor()">Ubah</button></div>' + rows + '</div>' +
+      const body = '<div class="stack" style="gap:16px"><div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Jam kerja</p><button type="button" class="btn btn-secondary btn-sm" onclick="window.openHoursEditor()">Ubah</button></div>' + sesiLine + rows + '</div>' +
         '<div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Cuti</p><button type="button" class="btn btn-secondary btn-sm" onclick="window.openTimeOffSheet()">' + icon('plus') + 'Tambah</button></div>' + off + '</div></div>';
       const was = ui.refreshing;
       if (calm) ui.refreshing = true;   // isi diperbarui di tempat, tanpa animasi panel lagi
@@ -5936,12 +6009,35 @@
           '<button type="button" class="icon-btn plain" aria-label="Hapus rentang" onclick="window.hoursRemove(\'' + d[0] + '\',' + i + ')">' + icon('x') + '</button></div>';
       }).join('');
       return '<div class="card-flat" style="padding:10px 12px"><div class="row-between" style="min-height:44px"><strong>' + d[1] + '</strong>' +
-        (ranges.length < 3 ? '<button type="button" class="btn btn-secondary btn-sm" onclick="window.hoursAdd(\'' + d[0] + '\')">' + icon('plus') + 'Jam</button>' : '') + '</div>' +
+        (ranges.length < 3 ? '<button type="button" class="btn btn-secondary btn-sm" onclick="window.hoursAdd(\'' + d[0] + '\')">' + icon('plus') + 'Tambah rentang jam</button>' : '') + '</div>' +
         (inputs ? '<div class="stack" style="gap:6px">' + inputs + '</div>' : '<p class="li-sub">Libur</p>') + '</div>';
     }).join('');
+    hoursPreview();
   }
+  // Contoh jam mulai dari isian sekarang (aturan sama dengan _slotStarts_ di server).
+  function hoursPreview() {
+    const el = $('coach-sesi-line');
+    if (!el || !hoursSesi) return;
+    const own = HOURS_DAYS.find(d => hoursState[d[0]].length);
+    const day = own || HOURS_DAYS.find(d => hoursStudio[d[2]]);
+    const st = day && hoursStudio[day[2]];
+    if (!st) { el.textContent = ''; return; }
+    const ranges = (own ? hoursState[day[0]] : [st]).map(r => [Math.max(r[0], st[0]), Math.min(r[1], st[1])]).filter(r => r[0] < r[1]);
+    const starts = [];
+    ranges.forEach(function (r) {
+      for (let m = r[0] * 60; m + hoursSesi.dur <= r[1] * 60; m += hoursSesi.dur + hoursSesi.gap) if (starts.indexOf(m) === -1) starts.push(m);
+    });
+    starts.sort((a, b) => a - b);
+    const list = starts.slice(0, 8).map(m => p2(Math.floor(m / 60)) + '.' + p2(m % 60)).join(', ') + (starts.length > 8 ? ', …' : '');
+    el.textContent = day[1] + ' ' + ranges.map(r => p2(r[0]) + '.00–' + p2(r[1]) + '.00').join(', ') + (starts.length ? ' = ' + starts.length + ' sesi: ' + list : ': tidak ada sesi yang muat.');
+  }
+  window.hoursSesiEdit = function () { hoursSesi = { dur: Number($('coach-sesi-dur').value), gap: Number($('coach-sesi-gap').value) }; hoursPreview(); };
   window.openHoursEditor = function () {
     hoursState = JSON.parse(JSON.stringify(window._hoursAvail.week));
+    const s = window._hoursAvail.sesi;
+    hoursSesi = s ? { dur: s.dur, gap: s.gap } : null;   // server lama tanpa lama sesi: isiannya disembunyikan
+    $('coach-sesi').classList.toggle('hide', !s);
+    if (s) { $('coach-sesi-dur').value = String(s.dur); $('coach-sesi-gap').value = String(s.gap); }
     renderHoursRows();
     openSheet('modal-coach-hours');
   };
@@ -5951,14 +6047,23 @@
     renderHoursRows();
   };
   window.hoursRemove = function (day, i) { hoursState[day].splice(i, 1); renderHoursRows(); };
-  window.hoursEdit = function (day, i, k, v) { hoursState[day][i][k] = parseInt(v, 10); };
+  window.hoursEdit = function (day, i, k, v) { hoursState[day][i][k] = parseInt(v, 10); hoursPreview(); };
   window.hoursCopyStudio = function () {
     HOURS_DAYS.forEach(function (d) { const st = hoursStudio[d[2]]; hoursState[d[0]] = st ? [[st[0], st[1]]] : []; });
     renderHoursRows();
   };
   window.saveHours = function () {
-    optimistic({ q: { mode: 'admin', fn: 'saveCoachAvailability', args: [hoursCoachId, hoursState] }, sheet: true, ok: 'Jam kerja disimpan.', label: 'Jam kerja',
-      then: function () { window.openHoursPage({ fresh: true }); } });
+    const id = hoursCoachId, sesi = hoursSesi;
+    window._hoursOffGrid = null;
+    optimistic({ q: { mode: 'admin', fn: 'saveCoachAvailability', args: sesi ? [id, hoursState, sesi] : [id, hoursState] }, sheet: true, ok: 'Jam kerja disimpan.', label: 'Jam kerja',
+      then: function (res) {
+        if (res && res.sesi) {   // form booking panel langsung memakai lama sesi yang baru
+          (window.coachesAll || []).concat(window.coaches || []).forEach(function (c) { if (String(c.id) === String(id)) { c.dur = res.sesi.dur; c.gap = res.sesi.gap; } });
+          window._hoursOffGrid = { coachId: id, n: Number(res.offGrid) || 0 };
+          if (window._hoursOffGrid.n) window.showToast(window._hoursOffGrid.n + ' sesi yang sudah dibooking tetap di jam lama.', 'info');
+        }
+        window.openHoursPage({ fresh: true });
+      } });
   };
 
   window.toggleOffHours = function () { $('off-hours').classList.toggle('hide', $('off-allday').checked); };
@@ -11343,7 +11448,9 @@
     const now = new Date();
     const upcoming = mine.filter(x => !isDone(x) && new Date(x.end || x.start) > now).length;
     const monthDone = mine.filter(x => isDone(x) && new Date(x.completedAt || x.start).getMonth() === now.getMonth() && new Date(x.completedAt || x.start).getFullYear() === now.getFullYear()).length;
-    const todayFree = window.openSlotsByDate && window.openSlotsByDate[ymd(now)] ? Object.keys(window.openSlotsByDate[ymd(now)]).filter(hh => window.openSlotsByDate[ymd(now)][hh] > 0 && Number(hh) > now.getHours()).length : null;
+    const today = window.openSlotsByDate && window.openSlotsByDate[ymd(now)];
+    const cut = pad(now.getHours()) + ':' + (window.openSlotsStep[ymd(now)] ? pad(now.getMinutes()) : '59');   // coach per jam: mulai jam berikutnya
+    const todayFree = today ? Object.keys(today).filter(t => today[t] > 0 && t > cut).length : null;
     const next = mine.filter(x => !isDone(x) && new Date(x.end || x.start) > now).sort(byStart)[0];
     const stats = [{ v: String(upcoming), l: 'Mendatang' }, { v: String(monthDone), l: 'Selesai' }];
     if (todayFree !== null) stats.push({ v: String(todayFree), l: 'Jam kosong' });
@@ -11660,13 +11767,13 @@
     if (!opts.preview && coachSlots) {
       const now = new Date(), picks = [];
       Object.keys(coachSlots).sort().forEach(function (d) {
-        Object.keys(coachSlots[d]).sort((a, b) => a - b).forEach(function (hh) {
-          if (picks.length >= (window.deskIs && window.deskIs() ? 9 : 4) || coachSlots[d][hh] <= 0) return;
-          const t = new Date(d + 'T' + pad(hh) + ':00:00');
-          if (t > now) picks.push([d, hh, t]);
+        Object.keys(coachSlots[d]).sort().forEach(function (tm) {
+          if (picks.length >= (window.deskIs && window.deskIs() ? 9 : 4) || coachSlots[d][tm] <= 0) return;
+          const t = new Date(d + 'T' + tm + ':00');
+          if (t > now) picks.push([d, tm, t]);
         });
       });
-      if (picks.length) html += section('calendar-clock', 'Slot kosong terdekat', '<div class="coach-slots">' + picks.map(x => '<button type="button" class="slot" onclick="window.setBookCoach(\'' + h(String(c.id)) + '\');window.bookSlot(\'' + x[0] + '\',\'' + pad(x[1]) + ':00\')">' + h(fmtShort(x[2])) + ' · ' + pad(x[1]) + '.00</button>').join('') + '</div>');
+      if (picks.length) html += section('calendar-clock', 'Slot kosong terdekat', '<div class="coach-slots">' + picks.map(x => '<button type="button" class="slot" onclick="window.setBookCoach(\'' + h(String(c.id)) + '\');window.bookSlot(\'' + x[0] + '\',\'' + x[1] + '\')">' + h(fmtShort(x[2])) + ' · ' + x[1].replace(':', '.') + '</button>').join('') + '</div>');
     }
     if (rt && window.rvCardHtml) html += window.rvCardHtml(rt, c.id, { preview: !!opts.preview });   // Fase AK: sesudah Slot kosong
     // Tentang
@@ -14362,13 +14469,13 @@
     for (let d = 0; d < 7; d++) {
       const k = wibParts(new Date(Date.now() + d * 86400000)).date, f = m[k] || {};
       if (window.myHoldBlocks && window.myHoldBlocks(k)) continue;
-      const hs = Object.keys(f).map(Number).filter(hh => f[hh] > 0).sort((a, b) => a - b);
+      const hs = Object.keys(f).filter(t => f[t] > 0).sort();
       hours += hs.length;
-      if (!first && hs.length) first = (d === 0 ? 'hari ini' : d === 1 ? 'besok' : bkDayLabel(k)) + ' ' + pad(hs[0]) + ':00';
+      if (!first && hs.length) first = (d === 0 ? 'hari ini' : d === 1 ? 'besok' : bkDayLabel(k)) + ' ' + hs[0];
     }
     return { hours: hours, first: first };
   }
-  function bkFreeHours(date) { if (window.myHoldBlocks && window.myHoldBlocks(date)) return []; const f = bkMap()[date] || {}; return Object.keys(f).map(Number).filter(hh => f[hh] > 0).sort((a, b) => a - b); }
+  function bkFreeHours(date) { if (window.myHoldBlocks && window.myHoldBlocks(date)) return []; const f = bkMap()[date] || {}; return Object.keys(f).filter(t => f[t] > 0).sort(); }
   const bkDayLabel = date => { const p = date.split('-').map(Number); return fmtDate(new Date(p[0], p[1] - 1, p[2])); };
   window.bkOpen = function (opts) {
     opts = opts || {};
@@ -14443,19 +14550,25 @@
       '<p class="li-sub" style="margin-top:10px">Angka abu-abu: sudah lewat, penuh, atau belum dibuka.</p></div>';
   }
   function bkHoursHtml() {
-    const f = bkMap()[bkx.date] || {}, hours = Object.keys(f).map(Number).sort((a, b) => a - b);
+    const f = bkMap()[bkx.date] || {}, times = Object.keys(f).sort();
     const groups = [['Pagi', 0, 11], ['Siang', 11, 15], ['Sore', 15, 18], ['Malam', 18, 24]];
     let html = '';
     groups.forEach(function (g) {
-      const hs = hours.filter(hh => hh >= g[1] && hh < g[2]);
+      const hs = times.filter(t => Number(t.slice(0, 2)) >= g[1] && Number(t.slice(0, 2)) < g[2]);
       if (!hs.length) return;
-      html += '<div><p class="px-eyebrow" style="margin-bottom:8px">' + g[0] + '</p><div class="bk-slots">' + hs.map(function (hh) {
-        const t = pad(hh) + ':00', label = pad(hh) + '.00';
-        return f[hh] > 0 ? '<button type="button" class="bk-slot' + (t === bkx.time ? ' on' : '') + '" aria-pressed="' + (t === bkx.time) + '" onclick="window.bkPick(\'jam\',\'' + t + '\')">' + label + '</button>'
+      html += '<div><p class="px-eyebrow" style="margin-bottom:8px">' + g[0] + '</p><div class="bk-slots">' + hs.map(function (t) {
+        const label = t.replace(':', '.');
+        return f[t] > 0 ? '<button type="button" class="bk-slot' + (t === bkx.time ? ' on' : '') + '" aria-pressed="' + (t === bkx.time) + '" onclick="window.bkPick(\'jam\',\'' + t + '\')">' + label + '</button>'
           : '<button type="button" class="bk-slot off" disabled aria-label="' + label + ' penuh">' + label + '</button>';
       }).join('') + '</div></div>';
     });
     return html || emptyState('calendar-x', 'Tidak ada jam kosong', 'Pilih hari lain.');
+  }
+  // T-3504: lama sesi pilihan sekarang (coach per jam = 60) dan rentangnya, mis. "08.45 – 09.30".
+  const bkStep = () => stepDur(bkMulti() ? bkx.coach : '', bkx.date, bkx.time);
+  function bkRange() {
+    const p = bkx.time.split(':').map(Number), end = p[0] * 60 + p[1] + (bkStep() || 60);
+    return bkx.time.replace(':', '.') + ' – ' + pad(Math.floor(end / 60) % 24) + '.' + pad(end % 60);
   }
   // Fase Y: di desktop booking jadi satu jendela dua panel (kalender | jam), ringkasan dan tombol di kaki.
   function bkDrawDesk() {
@@ -14471,13 +14584,13 @@
       '<span class="li-sub">' + (old ? 'Jadwal lama ' + h(fmtDate(new Date(old.start), { weekday: 'short', day: 'numeric', month: 'short' })) + ' · ' + fmtTime(new Date(old.start)) : (total ? 'Sisa ' + rem + ' sesi di paket' : '')) + '</span></div>' +
       (bkx.date ? bkHoursHtml() : emptyState('calendar-days', 'Pilih hari di kalender', 'Hari yang bisa dipilih berupa kotak abu.')) +
       (old ? '' : '<label class="bk-check"><input type="checkbox" id="bk-repeat"' + (bkx.repeat ? ' checked' : '') + ' onchange="window.bkPick(\'ulang\')"><span>Ulangi tiap minggu di jam yang sama</span></label>');
-    const hh = bkx.time ? Number(bkx.time.slice(0, 2)) : null, coach = bkx.coach ? window.coaches.find(c => String(c.id) === bkx.coach) : null;
-    const sum = bkx.date && bkx.time ? h(bkDayLabel(bkx.date)) + ' · ' + pad(hh) + '.00 – ' + pad((hh + 1) % 24) + '.00' : (bkx.date ? 'Pilih jam' : 'Pilih hari dan jam');
+    const coach = bkx.coach ? window.coaches.find(c => String(c.id) === bkx.coach) : null;
+    const sum = bkx.date && bkx.time ? h(bkDayLabel(bkx.date)) + ' · ' + bkRange() : (bkx.date ? 'Pilih jam' : 'Pilih hari dan jam');
     const cta = old ? 'Simpan jadwal baru' : (bkx.repeat ? 'Atur pengulangan' : 'Booking');
     setHTML('bk-screen', '<section class="bk-win" role="document"><header class="bk-whead"><h2 id="bk-title">' + (old ? 'Ubah jadwal' : 'Booking sesi') + '</h2>' +
       '<button type="button" class="icon-btn plain" id="bk-back" onclick="window.bkClose()" aria-label="Tutup">' + icon('x') + '</button></header>' +
       '<div class="bk-panes"><div class="bk-pane">' + left + '</div><div class="bk-pane">' + right + '</div></div>' +
-      '<footer class="bk-wfoot"><div class="grow"><b id="bk-sum">' + sum + '</b><span class="li-sub">' + h((coach ? coach.name + ' · ' : '') + '60 menit') + '</span></div>' +
+      '<footer class="bk-wfoot"><div class="grow"><b id="bk-sum">' + sum + '</b><span class="li-sub">' + h((coach ? coach.name + ' · ' : '') + (bkStep() || 60) + ' menit') + '</span></div>' +
       '<button type="button" class="btn btn-secondary" onclick="window.bkClose()">Batal</button><button type="button" class="btn btn-primary" id="bk-next" onclick="window.bkDeskGo()"' + (bkx.date && bkx.time ? '' : ' disabled') + '>' + cta + '</button></footer></section>');
     paintIcons();
   }
@@ -14508,12 +14621,11 @@
     } else if (st === 'jam') {
       body = '<div><h3 class="bk-q">Pilih jam</h3><p class="li-sub">' + h(bkDayLabel(bkx.date)) + '</p></div>' + bkHoursHtml();
     } else {
-      const hh = Number(bkx.time.slice(0, 2));
       const coach = bkx.coach ? window.coaches.find(c => String(c.id) === bkx.coach) : null;
       const kv = (k, v) => '<div class="bk-kv"><span>' + h(k) + '</span><b>' + h(v) + '</b></div>';
       body = '<h3 class="bk-q">' + (old ? 'Periksa jadwal baru' : 'Periksa lalu booking') + '</h3>' +
         '<section class="card-ink gfx-geo" id="bk-summary"><span class="ih-eyebrow">' + (old ? 'Jadwal baru' : 'Sesi latihan') + '</span>' +
-        '<p class="bk-big">' + h(bkDayLabel(bkx.date)) + '</p><p class="bk-big">' + pad(hh) + '.00 – ' + pad((hh + 1) % 24) + '.00</p></section>' +
+        '<p class="bk-big">' + h(bkDayLabel(bkx.date)) + '</p><p class="bk-big">' + bkRange() + '</p>' + (bkStep() ? '<p id="bk-len" style="margin-top:6px;font-weight:700">' + bkStep() + ' menit</p>' : '') + '</section>' +
         '<div class="card" style="padding:4px 16px">' + (old ? kv('Jadwal lama', fmtDate(new Date(old.start), { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + fmtTime(new Date(old.start))) : '') +
         (coach ? kv('Coach', coach.name) : '') + kv('Paket', me.packageName || 'Member XNK') + (total && !old ? kv('Sisa sesi', rem + ' dari ' + total) : '') + '</div>' +
         (old ? '' : '<label class="bk-check"><input type="checkbox" id="bk-repeat"' + (bkx.repeat ? ' checked' : '') + ' onchange="window.bkPick(\'ulang\')"><span>Ulangi tiap minggu di jam yang sama</span></label>') +
