@@ -35,7 +35,9 @@ function hqFiles(opts) {
   if (!ENGINE_RE.test(engine)) throw new Error('build-hq: alamat engine tidak valid: ' + engine);
   const read = n => fs.readFileSync(path.join(SRC, n), 'utf8');
   const css = read('hq.css');
-  const js = read('hq.js').split('__PLANS__').join(JSON.stringify(plans()));
+  // The Android app's update card (T-3550) rides in front of the page script (CSP: one same-origin script).
+  const card = fs.readFileSync(path.join(HERE, 'app', 'app-card.js'), 'utf8');
+  const js = card + '\n' + read('hq.js').split('__PLANS__').join(JSON.stringify(plans()));
   if (/__[A-Z]+__/.test(js)) throw new Error('build-hq: penanda tersisa di hq.js.');
   const v = crypto.createHash('sha256').update(css + js).digest('hex').slice(0, 10);
   const origin = engine.replace(/^(https?:\/\/[^/]+).*$/, '$1');

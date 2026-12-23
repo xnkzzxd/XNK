@@ -2,6 +2,7 @@ package id.my.xnkbooking.book;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.CookieManager;
@@ -19,7 +20,7 @@ public class WebActivity extends Activity {
     private static final String HOME = BuildConfig.HOME;
     private static final int PICK_FILE = 1;
     static final int ASK_NOTIF = 2;
-    /** True while the top page is on xnkcoach.id: only then does window.XNKPush answer (Wave 4b). */
+    /** True while the top page is one of our app sites (isApp): only then do the window.XNK* bridges answer (Wave 4b). */
     static volatile boolean pageOurs;
 
     private XnkPush.Bridge push;
@@ -31,6 +32,8 @@ public class WebActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(0xFF0B0B0B);
+        // Debug builds only (CI's emulator pass, android/tests): lets the test drive the page.
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         web = new WebView(this);
         setContentView(web);
 
@@ -52,7 +55,7 @@ public class WebActivity extends Activity {
             public void onPageStarted(WebView view, String url, Bitmap icon) {
                 Uri u = Uri.parse(url);
                 String host = u.getHost();
-                pageOurs = "https".equals(u.getScheme()) && host != null && (host.equals("xnkcoach.id") || host.endsWith(".xnkcoach.id"));
+                pageOurs = "https".equals(u.getScheme()) && host != null && (site(host, "xnkcoach.id") || site(host, "coachvin.my.id"));
             }
 
             @Override
@@ -103,12 +106,17 @@ public class WebActivity extends Activity {
         if (req == ASK_NOTIF && push != null) push.afterPermission();
     }
 
+    /** host is the domain itself or a subdomain of it (never "evil" + domain). */
+    static boolean site(String host, String domain) {
+        return host.equals(domain) || host.endsWith("." + domain);
+    }
+
     static boolean isOurs(Uri uri) {
         String scheme = uri.getScheme(), host = uri.getHost();
         if (host == null || !("https".equals(scheme) || "http".equals(scheme))) return false;
-        return host.equals("xnkcoach.id") || host.endsWith(".xnkcoach.id")
-            || host.endsWith("xnkbooking.my.id") || host.endsWith("xnk.my.id") || host.equals("xnk.web.id")
-            || host.endsWith("google.com") || host.endsWith("googleusercontent.com");
+        return site(host, "xnkcoach.id") || site(host, "coachvin.my.id")
+            || site(host, "xnkbooking.my.id") || site(host, "xnk.my.id") || host.equals("xnk.web.id")
+            || site(host, "google.com") || site(host, "googleusercontent.com");
     }
 
     @Override

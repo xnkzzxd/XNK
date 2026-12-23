@@ -23,7 +23,7 @@ import java.net.URL;
 // window.XNKApp: info() → {code, name, apk}; check() and update() answer later through window.xnkAppCb(obj):
 //   check  → {latest: n} | {error}
 //   update → {pct: 0..100} while downloading, then {install: true} | {perm: true} (allow installs first) | {error}
-// Only answers while the top page is on xnkcoach.id, like XNKPush / XNKFiles.
+// Only answers while the top page is on one of our app sites (WebActivity.pageOurs), like XNKPush / XNKFiles.
 final class XnkUpdate {
     private static final String BASE = "https://github.com/xnkzzxd/XNK/releases/download/app-latest/";
     private final Activity act;

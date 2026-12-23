@@ -78,6 +78,10 @@ function readCoaches(file, signupsFile) {
     if (domain && c.build !== 'lib') throw new Error('coaches.json: "' + slug + '": domain sendiri hanya untuk build lib.');
     const out = { slug, build: c.build, brand, place };
     if (domain) out.domain = domain;
+    // Phase AO (T-3550): on an own domain the client app may carry its own name, so it and the coach panel don't both
+    // install as "Coach Vinna".
+    const clientName = String(c.clientName || '').trim().slice(0, 30);
+    if (clientName) out.clientName = clientName;
     return out;
   });
 }
@@ -99,14 +103,16 @@ function buildDomains(opts) {
     // Installable like the xnkcoach.id apps: the panel (/) as "XNK Coach" with the white icon, the portal (/klien/) with
     // the coach's brand and the black client icon. Only <head> links and new files; the app code is untouched.
     for (const [dir, name, icons, touch] of [['', PANEL_NAME, PANEL_ICONS, '/apple-touch-icon-coach.png'],
-      ['klien/', c.brand, null, '/apple-touch-icon.png']]) {
+      ['klien/', c.clientName || c.brand, null, '/apple-touch-icon.png']]) {
       const at = dir + 'index.html', icon = dir ? '<link rel="icon" href="../icon.svg" type="image/svg+xml">' : '<link rel="icon" href="icon.svg" type="image/svg+xml">';
       if (typeof files[at] !== 'string' || files[at].split(icon).length !== 2) throw new Error('build-app: ' + c.domain + '/' + at + ' tanpa ' + icon);
       files[at] = files[at].replace(icon, icon + '<link rel="manifest" href="/' + dir + 'manifest.webmanifest"><link rel="apple-touch-icon" href="' + touch + '">');
-      if (!dir) files[at] = files[at].replace('<meta name="apple-mobile-web-app-title" content="' + c.brand.replace(/"/g, '&quot;') + '">', '<meta name="apple-mobile-web-app-title" content="' + PANEL_NAME + '">');
+      const title = '<meta name="apple-mobile-web-app-title" content="' + c.brand.replace(/"/g, '&quot;') + '">';
+      files[at] = files[at].replace(title, '<meta name="apple-mobile-web-app-title" content="' + (dir ? name : PANEL_NAME).replace(/"/g, '&quot;') + '">');
       files[dir + 'manifest.webmanifest'] = manifest('/' + dir, name, icons);
     }
     for (const f of ROOT_FILES) files[f] = fs.readFileSync(path.join(ROOT, f));
+    files['.well-known/assetlinks.json'] = assetLinks();   // Phase AO: the coach's Android apps open it full screen
     files['robots.txt'] = 'User-agent: *\nDisallow: /\n';
     files['wrangler.jsonc'] = JSON.stringify({
       name: 'xnkcoach-d-' + c.slug, compatibility_date: '2026-12-01',

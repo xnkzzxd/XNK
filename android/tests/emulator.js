@@ -1,0 +1,193 @@
+'use strict';
+// Android emulator pass for the XNK apps (T-3550), run by .github/workflows/apps.yml inside an emulator with adb root:
+//   node android/tests/emulator.js <dir with release + debug APKs> <dir for screenshots>
+// 1. The apps already installed (XNK, XNK Coach, XNK Panel) update in place from the release app-latest.
+// 2. Every released app: launcher opens its address; in the WebView shell: the XNK bridges answer, a file saves to
+//    Download/XNK, the update check answers, a WhatsApp link leaves the app, the back button goes back.
+// The pages are the live ones; nothing is logged in and nothing is written to them.
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const { apps } = require('../apps.json');
+const [apkDir, shotDir] = process.argv.slice(2);
+const NS = 'id.my.xnkbooking.book';
+const RELEASE = 'https://github.com/xnkzzxd/XNK/releases/download/app-latest/';
+const released = apps.filter(a => a.apk);
+const INSTALLED = ['xnk', 'coach', 'panel'];
+
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim();
+const sh = cmd => adb('shell', cmd);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rows = [];
+let failed = 0;
+function check(app, what, ok, detail) {
+  rows.push([app, what, ok ? 'ok' : 'FAIL', detail || '']);
+  console.log((ok ? 'ok   ' : 'FAIL ') + app + ' · ' + what + (detail ? ' · ' + detail : ''));
+  if (!ok) failed++;
+}
+const top = () => (sh('dumpsys activity activities | grep -E "ResumedActivity" || true').split('\n')[0] || '').trim();
+const topPkg = () => { const m = top().match(/ ([a-zA-Z0-9._]+)\/[a-zA-Z0-9._$]+/); return m ? m[1] : ''; };
+const shot = name => {
+  const png = execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 });
+  fs.writeFileSync(path.join(shotDir, name + '.png'), png);
+};
+
+async function until(fn, ms) {
+  const end = Date.now() + ms;
+  let last;
+  for (;;) {
+    try { const v = await fn(); if (v) return v; } catch (e) { last = e; }
+    if (Date.now() > end) { if (last) console.log('  (' + last.message + ')'); return null; }
+    await sleep(2000);
+  }
+}
+
+/** DevTools over adb: the pages of a WebView (socket webview_devtools_remote_<pid>) or of Chrome. */
+async function pages(socket) {
+  adb('forward', 'tcp:9222', 'localabstract:' + socket);
+  const r = await fetch('http://127.0.0.1:9222/json/list');
+  return (await r.json()).filter(p => p.type === 'page');
+}
+function cdp(wsUrl) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(wsUrl);
+    const waiting = new Map();
+    let n = 0;
+    ws.onerror = () => reject(new Error('devtools socket'));
+    ws.onmessage = e => { const m = JSON.parse(e.data); const w = waiting.get(m.id); if (w) { waiting.delete(m.id); w(m); } };
+    ws.onopen = () => resolve({
+      close: () => ws.close(),
+      eval: expression => new Promise((ok, no) => {
+        const id = ++n;
+        const t = setTimeout(() => { waiting.delete(id); no(new Error('eval timeout')); }, 45000);
+        waiting.set(id, m => {
+          clearTimeout(t);
+          if (m.error || m.result.exceptionDetails) return no(new Error(JSON.stringify(m.error || m.result.exceptionDetails).slice(0, 300)));
+          ok(m.result.result.value);
+        });
+        ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
+      }),
+    });
+  });
+}
+
+/** Run one expression on the app's current page (a fresh connection each time, so a navigation never breaks it). */
+async function onPage(app, expression) {
+  const pid = sh('pidof ' + app.id);
+  const list = await pages('webview_devtools_remote_' + pid.split(' ')[0]);
+  const c = await cdp(list[0].webSocketDebuggerUrl);
+  try { return await c.eval(expression); } finally { c.close(); }
+}
+const here = app => onPage(app, 'location.href');
+const loaded = app => until(async () => (await onPage(app, 'document.readyState')) === 'complete' && (await here(app)).startsWith('https://') && await here(app), 120000);
+
+function install(file) { return adb('install', '-r', file); }
+function uninstall(id) { try { adb('uninstall', id); } catch (e) { /* not installed */ } }
+
+async function updates() {
+  for (const app of released.filter(a => INSTALLED.includes(a.key))) {
+    const old = path.join(apkDir, 'old-' + app.apk);
+    try {
+      execFileSync('curl', ['-fsSL', '-o', old, RELEASE + app.apk]);
+      uninstall(app.id);
+      install(old);
+      const before = Number((sh('dumpsys package ' + app.id + ' | grep -m1 versionCode').match(/versionCode=(\d+)/) || [])[1]);
+      const out = install(path.join(apkDir, app.apk));
+      const after = Number((sh('dumpsys package ' + app.id + ' | grep -m1 versionCode').match(/versionCode=(\d+)/) || [])[1]);
+      check(app.name, 'updates in place', /Success/.test(out) && after >= before, before + ' → ' + after);
+    } catch (e) {
+      check(app.name, 'updates in place', false, String(e.stderr || e.message).slice(0, 200));
+    }
+    uninstall(app.id);
+  }
+}
+
+async function launcher(app) {
+  sh('am force-stop com.android.chrome');
+  sh('am start -W -n ' + app.id + '/' + NS + '.MainActivity');
+  if (app.twa) {
+    const url = await until(async () => {
+      const list = await pages('chrome_devtools_remote');
+      const hit = list.find(p => p.url.startsWith(app.home));
+      return hit && hit.url;
+    }, 90000);
+    check(app.name, 'opens its address (in Chrome)', !!url, url || 'front: ' + top());
+    await sleep(4000);
+    shot(app.key + '-launch');
+    sh('am force-stop com.android.chrome');
+    sh('am force-stop ' + app.id);
+    sh('am start -W -n ' + app.id + '/' + NS + '.WebActivity');
+  }
+}
+
+async function webview(app, code) {
+  const url = await loaded(app);
+  check(app.name, 'opens its address', !!url && url.startsWith(app.home), url || 'front: ' + top());
+  if (!url) return;
+  await sleep(5000);
+  shot(app.key);
+
+  check(app.name, 'XNK bridges answer', await onPage(app, 'window.XNKFiles && XNKFiles.ok()') === '1');
+  const info = JSON.parse(await onPage(app, 'window.XNKApp ? XNKApp.info() : ""') || '{}');
+  check(app.name, 'update card data', info.apk === true && info.code === code, JSON.stringify(info));
+  const latest = await onPage(app, 'new Promise(function (res) { window.xnkAppCb = function (o) { res(JSON.stringify(o)); }; XNKApp.check(); })');
+  check(app.name, 'update check answers', /"latest":\d+/.test(latest), latest);
+
+  const file = 'uji-' + app.key + '.pdf';
+  const saved = await onPage(app, 'XNKFiles.save(btoa("%PDF-1.4 uji"), ' + JSON.stringify(file) + ', "application/pdf")');
+  check(app.name, 'file save', saved === '1' && sh('ls /sdcard/Download/XNK/').includes(file));
+
+  await onPage(app, 'setTimeout(function () { location.href = "https://wa.me/6281200000000?text=uji"; }, 100), 1');
+  const left = await until(async () => { const p = topPkg(); return p && p !== app.id && p; }, 30000);
+  check(app.name, 'WhatsApp link opens outside', !!left, left || top());
+  sh('am force-stop com.android.chrome');
+  sh('am start -W -n ' + app.id + '/' + NS + '.WebActivity');
+  await sleep(2000);
+  const still = await here(app);
+  check(app.name, 'page stays after WhatsApp', still.startsWith(app.home), still);
+
+  await onPage(app, 'setTimeout(function () { var u = new URL(location.href); u.searchParams.set("uji", "1"); location.href = u.href; }, 100), 1');
+  const moved = await until(async () => { const u = await here(app); return /[?&]uji=1/.test(u) && await onPage(app, 'document.readyState') === 'complete' && u; }, 60000);
+  sh('input keyevent KEYCODE_BACK');
+  const back = await until(async () => { const u = await here(app); return !/[?&]uji=1/.test(u) && u; }, 30000);
+  check(app.name, 'back button goes back', !!moved && !!back && back.startsWith(app.home) && topPkg() === app.id, moved + ' → ' + back);
+
+  if (app.key === 'hq') {
+    const gate = await onPage(app, 'var l = document.getElementById("login"); !!l && !l.classList.contains("hide") && !!document.getElementById("pin")');
+    check(app.name, 'asks for the PIN', gate === true);
+  }
+}
+
+(async () => {
+  fs.mkdirSync(shotDir, { recursive: true });
+  adb('root');
+  adb('wait-for-device');
+  await sleep(3000);
+  // Chrome without its first-run screens, for the client apps that open in it.
+  sh('echo "_ --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line');
+  sh('am set-debug-app --persistent com.android.chrome');
+  await updates();
+  for (const app of released) {
+    const file = path.join(apkDir, app.apk.replace(/\.apk$/, '-debug.apk'));
+    try {
+      uninstall(app.id);
+      install(file);
+      sh('pm grant ' + app.id + ' android.permission.POST_NOTIFICATIONS');
+      const code = Number((sh('dumpsys package ' + app.id + ' | grep -m1 versionCode').match(/versionCode=(\d+)/) || [])[1]);
+      await launcher(app);
+      await webview(app, code);
+    } catch (e) {
+      check(app.name, 'test run', false, String(e.stderr || e.message).slice(0, 300));
+      try { shot(app.key + '-error'); } catch (x) { /* no screen */ }
+    }
+    sh('am force-stop ' + app.id);
+    uninstall(app.id);
+  }
+  const table = '| App | Check | Result | Detail |\n| --- | --- | --- | --- |\n' +
+    rows.map(r => '| ' + r.map(c => String(c).replace(/\|/g, '/').replace(/\n/g, ' ')).join(' | ') + ' |').join('\n') + '\n';
+  fs.writeFileSync(path.join(shotDir, 'results.md'), table);
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, table);
+  console.log(rows.length + ' checks, ' + failed + ' failed');
+  process.exit(failed ? 1 : 0);
+})();
