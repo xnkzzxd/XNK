@@ -219,7 +219,7 @@ per bagian, tiap bagian punya tombol Simpan sendiri) bisa mengubah:
   pada jam yang sama memakai satu kursi coach (sheet `Schedules` kolom M "Kelas ID"; sheet `ClassGroups`
   baru). Booking untuk klien kelas dilakukan satu per satu (tidak berulang, tidak bisa dipindah sendiri).
   Kolom baru PriceList: "Tipe", "Kapasitas", "Jadwal Kelas", "Kelas Privat" (ditambah otomatis).
-- **Jam Operasional** per hari (`BUSINESS_HOURS_JSON`).
+- **Jam Operasional** per hari (`BUSINESS_HOURS_JSON`): jam buka dan tutup, istirahat (maksimal 2 per hari), atau tutup seharian.
 - **Keamanan**: ganti PIN, `LOGIN_MAX_FAILS`, `LOGIN_LOCK_SECONDS`, `MEMBER_LOGIN_MAX_FAILS`,
   `ADMIN_SESSION_DAYS`. Kolom angka yang dikosongkan kembali ke nilai bawaan ("Bawaan …").
   Saat login panel terkunci karena PIN salah berkali-kali, coach menerima satu email (ke `NOTIF_EMAIL` atau

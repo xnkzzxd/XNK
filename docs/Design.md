@@ -71,7 +71,7 @@ Each list row shows a one-line status: the number of active packages, the remind
 | Paket & Harga | Package list and editor (§2) | Pricelist functions, one call per action |
 | Pengingat Klien | Master switch, one card per type (on/off, hour, template with preview, test), trigger status, history | `updateAppSettings({reminder: …})`, `installReminderTrigger`, `getReminderLog` |
 | Notifikasi Admin | Telegram on/off, token, chat IDs, test, notification email | `updateAppSettings({telegram…, notifEmail})` |
-| Jam Operasional | 7 rows: open, close, Tutup (S-9, later) | `updateAppSettings({businessHours})` |
+| Jam Operasional | 7 rows: open switch, open, close, breaks (T-3507) | `updateAppSettings({businessHours})` |
 | Keamanan | PIN change (existing form); lockout and session numbers | `changeAdminPin`, `updateAppSettings({loginMaxFails, …})` |
 | Akun | Logout | existing `logoutCurrent()` |
 
@@ -291,7 +291,7 @@ The phone is the main device for both the owner and clients. Everything below is
 - **List:** full-width rows with an icon, a title, a status sub-line and a chevron. There is no save bar on the list.
 - **Section:** the page head shows ← and the section title, and the tab bar stays visible. Long sections (Pengingat Klien) show one compact row per type; tapping a row expands it in place, one open at a time.
 - **Save bar:** fixed at `bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom))` with full width, 56 px tall, "Belum disimpan" on the left, and Batal/Simpan on the right. The section gets matching bottom padding so the bar never covers the last field.
-- **Jam Operasional:** one row per day: the day name, then two number inputs (open, close) side by side, 72 px each, then the Tutup toggle (later, S-9). No grid wider than the screen.
+- **Jam Operasional:** one row per day: the day name, then two number inputs (open, close) side by side, then **+** for a break; the switch in front closes the day (T-3507, [coachfix](coachfix/T-3507-studio-breaks.md)). No grid wider than the screen.
 - **Keamanan:** the PIN form stays one field per row. The numeric limits are stacked (not `.two`) below 400 px.
 - **Tests:** "Kirim tes" buttons are full width, and show their result as a toast above the save bar.
 

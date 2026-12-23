@@ -1603,11 +1603,6 @@ button.avatar { border: 0; cursor: pointer; }
 .save-bar .sb-actions { display: flex; gap: 6px; }
 .settings-pane .btn-sm, .save-bar .btn-sm { min-height: 44px; }
 .settings-pane .seg button { height: 44px; }
-.hours-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) 16px minmax(0, 1fr); align-items: center; gap: 8px; }
-.hours-row .err-msg { grid-column: 1 / -1; }
-.hours-day { font-weight: 700; font-size: var(--fs-sm); }
-.hours-sep { text-align: center; color: var(--fg-muted); }
-.hours-row .input { text-align: center; padding-left: 8px; padding-right: 8px; }
 .field .hint:empty { display: none; }
 .err-msg { display: none; font-weight: 700; color: var(--fg); }
 .has-error .err-msg { display: block; }
@@ -4011,7 +4006,7 @@ button.quote-card > .li-sub { margin: 0; }
 #settings-body .set-group > .card-flat { border: 0; border-radius: 0; background: none; padding: 6px 16px; }
 #settings-body .set-group > .card-flat + .card-flat { border-top: 1px solid var(--border); }
 .set-i { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -14px -11px -14px -7px; padding: 0; border: 0; background: none; color: var(--fg-muted); vertical-align: middle; cursor: pointer; }
-.set-i svg { width: 16px; height: 16px; }
+.set-i svg { width: 18px; height: 18px; }
 .set-i[aria-expanded="true"] { color: var(--fg); }
 .set-tip { margin: 2px 0 6px; font-size: var(--fs-md); line-height: 1.45; color: var(--fg-muted); }
 .set-tip[hidden] { display: none; }
@@ -4028,11 +4023,29 @@ button.quote-card > .li-sub { margin: 0; }
 #settings-body .set-inline > .hint:empty { display: none; }
 #settings-body .set-inline .reset-link { display: none; }
 #settings-body .set-rows { gap: 0; padding-top: 4px; padding-bottom: 4px; }
-#settings-body .set-rows > .field, #settings-body .set-rows > .hours-row { padding: 6px 0; }
-#settings-body .set-rows > .field + .field, #settings-body .set-rows > .hours-row + .hours-row { border-top: 1px solid var(--border); }
-#settings-body .set-hours .hours-row { grid-template-columns: minmax(0, 1fr) 72px 14px 72px; }
-#settings-body .set-hours .hours-day { font-weight: 500; font-size: var(--fs-lg); }
-#settings-body .set-hours .input { min-height: 40px; }
+#settings-body .set-rows > .field { padding: 6px 0; }
+#settings-body .set-rows > .field + .field { border-top: 1px solid var(--border); }
+/* T-3507: daftar jam per hari (Jam Operasional dan Jam kerja): satu baris per hari, ketuk = dropdown. */
+.card-flat.jam-list { padding: 4px 16px; }
+.jam-day + .jam-day { border-top: 1px solid var(--border-strong); }
+.jam-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 6px 0; border: 0; background: none; color: var(--fg); font: inherit; text-align: left; }
+button.jam-head { cursor: pointer; }
+button.jam-head:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-sm); }
+.jam-name { font-weight: 600; font-size: var(--fs-lg); }
+.jam-sum { flex: 1; min-width: 0; text-align: right; font-size: var(--fs-lg); }
+.jam-head svg { flex: none; width: 18px; height: 18px; color: var(--fg-muted); transition: transform var(--t-fast) var(--ease); }
+.jam-head[aria-expanded="true"] svg { transform: rotate(180deg); }
+.jam-body { display: grid; gap: 8px; padding: 2px 0 14px; }
+.jam-line { display: grid; grid-template-columns: 82px minmax(0, 1fr) 10px minmax(0, 1fr); align-items: center; gap: 8px; max-width: 420px; }
+.jam-line .select { min-height: 44px; padding-left: 12px; padding-right: 30px; border-color: var(--border-strong); background-color: var(--surface); }
+.jam-line > .select:nth-child(2):last-child { grid-column: 2 / -1; }
+#coach-hours-rows .jam-line { grid-template-columns: 48px minmax(0, 1fr) 10px minmax(0, 1fr); }
+html.big-text .jam-line, html.big-text #coach-hours-rows .jam-line { grid-template-columns: minmax(0, 1fr) 10px minmax(0, 1fr); }
+html.big-text .jam-lbl, html.big-text .jam-line > .select:nth-child(2):last-child { grid-column: 1 / -1; }
+.jam-lbl { color: var(--fg-muted); font-size: var(--fs-md); }
+.jam-sep { text-align: center; color: var(--fg-muted); }
+.jam-note { color: var(--fg-muted); font-size: var(--fs-md); }
+@media (prefers-reduced-motion: reduce) { .jam-head svg { transition: none; } }
 #settings-body .set-jobs > .card-flat { gap: 0; padding-top: 4px; padding-bottom: 4px; }
 #settings-body .set-jobs .rmd-acc { border-top: 0; }
 #settings-body .set-jobs .rmd-acc > summary { min-height: 36px; font-weight: 500; font-size: var(--fs-md); color: var(--fg-muted); gap: 6px; }
