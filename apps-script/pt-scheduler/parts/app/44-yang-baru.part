@@ -3,15 +3,15 @@
   const BARU = {
     v: 20261223,
     items: [
-      { ic: 'users', t: 'Daftar dan halaman klien lebih rapi', s: 'Klien aktif dan hampir habis jadi satu daftar. Halaman tiap klien lebih ringkas.',
+      { ic: 'users', t: 'Klien jadi satu daftar', s: 'Yang sudah selesai ada di bawah.',
         go: function () { window.navigate('clients'); } },
-      { ic: 'dumbbell', t: 'Susun program sekali jalan', s: 'Semua hari di satu layar. Pilih banyak gerakan, salin hari atau program klien lain. Ada di halaman klien, tab Latihan.',
+      { ic: 'dumbbell', t: 'Susun program lebih cepat', s: 'Pilih banyak gerakan sekaligus, salin hari atau klien lain.',
         when: function () { return !!baruClient(); },
         go: function () { window.navigate('clients'); window.openProfile(baruClient()); window.cpTab('latihan'); } },
-      { ic: 'timer', t: 'Lama sesi dan jeda sendiri', s: 'Misalnya 45 menit. Ada di menu Coach, Jam kerja & cuti.',
+      { ic: 'timer', t: 'Lama sesi sendiri', s: 'Misalnya 45 menit, dengan jeda.',
         when: function () { return window.coaches.length > 0; },
         go: function () { window.navigate('coaches'); window.openHoursPage(); } },
-      { ic: 'image', t: 'Poster slot kosong per hari, minggu, atau bulan', s: 'Bulan depan juga bisa. Desain, warna, foto, dan logo bisa diatur. Ada di menu Coach, Buat poster.',
+      { ic: 'image', t: 'Poster slot kosong', s: 'Pilih hari, minggu, atau bulan depan.',
         when: function () { return window.posterOn !== false; },
         go: function () { window.navigate('coaches'); window.posterOpen('slot'); } }
     ]

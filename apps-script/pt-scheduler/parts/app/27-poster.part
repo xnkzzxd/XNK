@@ -257,7 +257,7 @@
   function pill(ctx, text, x, y, px, c, kind, al) {
     const K = kit(), w = TW(ctx, text, px, 700) + px * 1.5, hgt = px * 2;
     if (al === 'right') x -= w;
-    K.rrect(ctx, x, y, w, hgt, hgt * .26);
+    K.rrect(ctx, x, y, w, hgt, hgt / 2);
     if (kind === 'solid') { ctx.fillStyle = c.strong; ctx.fill(); } else if (kind === 'soft') { ctx.fillStyle = c.card; ctx.fill(); ctx.strokeStyle = c.line; ctx.lineWidth = 2; ctx.stroke(); } else { ctx.strokeStyle = c.ink; ctx.lineWidth = Math.max(2, px * .08); ctx.stroke(); }
     ctx.fillStyle = kind === 'solid' ? c.onStrong : c.ink; T(ctx, text, x + w / 2, y + hgt * .68, px, 700, 1, 'center'); ctx.fillStyle = c.ink;
     return w;
@@ -558,8 +558,8 @@
       const sesi = slotSesi(), minPx = 24 * s;
       const layout = function (ranges, px, cap) {
         const texts = rows.map(r => ranges ? toRanges(r.items, sesi) : r.items.map(it => hhmm(minOf(it.t)) + (it.some ? '*' : '')));
-        const cellW = texts.reduce((m, l) => Math.max(m, l.reduce((a, t) => Math.max(a, TW(ctx, t, px, 700)), 0)), TW(ctx, '00.00', px, 700)) + px * .9;
-        const cols = Math.max(1, Math.floor((room + px * .9) / cellW)), lineH = px * 1.55;
+        const cellW = texts.reduce((m, l) => Math.max(m, l.reduce((a, t) => Math.max(a, TW(ctx, t, px, 700)), 0)), TW(ctx, '00.00', px, 700)) + px * 1.9;
+        const cols = Math.max(1, Math.floor((room + px * .4) / cellW)), lineH = px * 2.35;
         const out = texts.map(function (l, i) {
           if (cap && l.length > cap * cols) { const keep = cap * cols - 1; l = l.slice(0, keep).concat('+' + (l.length - keep)); }
           const n = Math.max(1, Math.ceil(l.length / cols));
@@ -569,7 +569,7 @@
       };
       let L = null;
       // sedikit baris (hari / tiga hari): jam ditulis besar supaya poster tidak kosong
-      [false, true].some(ranges => [52, 44, 38, 32, 29, 26, 24].some(p => { const l = layout(ranges, p * s); if (l.h <= maxH) { L = l; return true; } return false; }));
+      [false, true].some(ranges => [40, 36, 32, 29, 26, 24].some(p => { const l = layout(ranges, p * s); if (l.h <= maxH) { L = l; return true; } return false; }));
       for (let cap = 6; !L && cap >= 1; cap--) { const l = layout(true, minPx, cap); if (l.h <= maxH || cap === 1) L = l; }
       const extra = Math.max(0, Math.min(48 * s, (maxH - L.h) / rows.length));
       L.rows.forEach(r => { r.h += extra; });
@@ -584,7 +584,7 @@
         if (row.sub) muted(ctx, c, () => T(ctx, row.sub, b.x + pad, mid + 28 * s, 24 * s, 500, 1));
         const x = b.x + pad + lw, n = Math.max(1, Math.ceil(R.texts.length / L.cols)), top0 = mid - n * L.lineH / 2;
         if (!R.texts.length) muted(ctx, c, () => T(ctx, row.closed ? 'Libur' : 'Penuh', x, mid + 10 * s, 26 * s, 500, 1));
-        R.texts.forEach(function (t, j) { T(ctx, t, x + (j % L.cols) * L.cellW, top0 + Math.floor(j / L.cols) * L.lineH + L.lineH / 2 + L.px * .36, L.px, 700, 1); });
+        R.texts.forEach(function (t, j) { pill(ctx, t, x + (j % L.cols) * L.cellW, top0 + Math.floor(j / L.cols) * L.lineH + L.lineH / 2 - L.px, L.px, c, t[0] === '+' ? 'solid' : 'line'); });
         ry += R.h;
       });
       y += L.h + 2 * pad;

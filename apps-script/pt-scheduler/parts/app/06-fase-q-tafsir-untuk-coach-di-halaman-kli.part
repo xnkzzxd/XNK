@@ -854,7 +854,7 @@
           '<button type="button" class="icon-btn plain" aria-label="Hapus rentang" onclick="window.hoursRemove(\'' + d[0] + '\',' + i + ')">' + icon('x') + '</button></div>';
       }).join('');
       return '<div class="card-flat" style="padding:10px 12px"><div class="row-between" style="min-height:44px"><strong>' + d[1] + '</strong>' +
-        (ranges.length < 3 ? '<button type="button" class="btn btn-secondary btn-sm" onclick="window.hoursAdd(\'' + d[0] + '\')">' + icon('plus') + 'Tambah rentang jam</button>' : '') + '</div>' +
+        (ranges.length < 3 ? '<button type="button" class="btn btn-secondary btn-sm" onclick="window.hoursAdd(\'' + d[0] + '\')">' + icon('plus') + 'Jam</button>' : '') + '</div>' +
         (inputs ? '<div class="stack" style="gap:6px">' + inputs + '</div>' : '<p class="li-sub">Libur</p>') + '</div>';
     }).join('');
     hoursPreview();
@@ -873,8 +873,8 @@
       for (let m = r[0] * 60; m + hoursSesi.dur <= r[1] * 60; m += hoursSesi.dur + hoursSesi.gap) if (starts.indexOf(m) === -1) starts.push(m);
     });
     starts.sort((a, b) => a - b);
-    const list = starts.slice(0, 8).map(m => p2(Math.floor(m / 60)) + '.' + p2(m % 60)).join(', ') + (starts.length > 8 ? ', …' : '');
-    el.textContent = day[1] + ' ' + ranges.map(r => p2(r[0]) + '.00–' + p2(r[1]) + '.00').join(', ') + (starts.length ? ' = ' + starts.length + ' sesi: ' + list : ': tidak ada sesi yang muat.');
+    const list = starts.slice(0, 5).map(m => p2(Math.floor(m / 60)) + '.' + p2(m % 60)).join(', ') + (starts.length > 5 ? ', …' : '');
+    el.textContent = starts.length ? 'Jam mulai ' + day[1] + ': ' + list : 'Tidak ada sesi yang muat di hari ' + day[1] + '.';
   }
   window.hoursSesiEdit = function () { hoursSesi = { dur: Number($('coach-sesi-dur').value), gap: Number($('coach-sesi-gap').value) }; hoursPreview(); };
   window.openHoursEditor = function () {
