@@ -2398,12 +2398,6 @@ button.avatar { border: 0; cursor: pointer; }
     #app.detail-wide .pg-grid > .pg-more { grid-column: 1 / -1; }
     #app.detail-wide .pg-grid > .pg-more > .stack { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); column-gap: 28px !important; }
   }
-  @container (min-width: 600px) {
-    #app.detail-wide #profile-care-wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px !important; align-items: start; }
-    #app.detail-wide #profile-care-wrap > .cp-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-    #app.detail-wide #profile-nut-wrap { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 20px !important; align-items: start; }
-    #app.detail-wide #profile-nut-wrap > .cp-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  }
   @container (min-width: 760px) {
     #app.detail-wide .pg-notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
@@ -3781,9 +3775,9 @@ html.desk .cn-wrap { max-width: none; }
 /* Tab terang yang menempel di atas isi */
 .cp-tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 2px; margin: 0 -16px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; background: var(--bg); border-bottom: 1px solid var(--border); }
 .cp-tabs::-webkit-scrollbar { display: none; }
-.cp-tab { flex: 1 0 auto; min-height: 48px; padding: 0 10px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--fg-muted); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
-.cp-tab.active { color: var(--fg); border-bottom-color: var(--fg); }
-.cp-tab:focus-visible { outline: 2px solid var(--fg); outline-offset: -4px; border-radius: 8px; }
+.cp-tab { flex: 1 0 auto; min-height: 44px; padding: 0 10px; margin: 3px 0; background: none; border: 0; border-radius: var(--r-md); color: var(--fg-muted); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
+.cp-tab.active { color: var(--bg); background: var(--fg); }
+.cp-tab:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 @media (min-width: 768px) { .cp-tabs { background: var(--surface); } }   /* panel (tablet & PC) berlatar --surface */
 
 /* Bagian: kepala ala portal, satu tautan di kanan */
@@ -3817,11 +3811,7 @@ html.desk .cn-wrap { max-width: none; }
 .cp-week-foot { margin-top: 12px; font-size: var(--fs-sm); color: var(--fg-muted); }
 .cp-week-foot b { color: var(--fg); }
 
-/* Sesi: segmen terang + baris ringkas */
-.cp-seg { margin-left: auto; background: var(--surface-3); }
-.cp-seg button { min-height: 40px; padding: 0 12px; color: var(--fg-muted); }
-.cp-seg button.active { background: var(--surface); color: var(--fg); box-shadow: var(--shadow-1); }
-.cp-seg button .num { font-weight: 600; color: var(--fg-muted); margin-left: 2px; }
+/* Sesi: baris ringkas */
 .cp-list-card { padding: 0; overflow: hidden; }
 .cp-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 16px; background: none; border: 0; border-top: 1px solid var(--border); color: inherit; text-align: left; }
 .cp-row:first-child { border-top: 0; }
@@ -3836,9 +3826,12 @@ html.desk .cn-wrap { max-width: none; }
 .cp-list-card > .cp-empty { padding: 16px; }
 @media (hover: hover) { .cp-row:hover { background: var(--surface-2); } }
 
-/* Data: hub ala "Saya" */
-.cp-tiles .px-tile { min-height: 7rem; }
-.cp-tiles .px-tile span { overflow-wrap: anywhere; }
+/* Data: enam kartu selebar panel (2 per baris, 3 mulai 560 px), sama tinggi, kata tidak dipotong di tengah. */
+#profile-care-wrap { container-type: inline-size; }
+.detail[data-kind="client"] #profile-care-wrap .cp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+.cp-tiles .px-tile { min-height: 7rem; min-width: 0; }
+.cp-tiles .px-tile span { overflow-wrap: break-word; }
+@container (min-width: 560px) { .detail[data-kind="client"] #profile-care-wrap .cp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* Menu ⋯ */
 .cpm-group + .cpm-group { margin-top: 16px; }
@@ -3874,40 +3867,31 @@ html.desk .cn-wrap { max-width: none; }
     #app.detail-wide .cp-act { flex: 0 0 auto; flex-direction: row; min-height: 44px; padding: 0 14px; gap: 8px; font-size: var(--fs-sm); }
     #app.detail-wide .cp-act svg.lucide { width: 18px; min-height: 18px; }
     #app.detail-wide .cp-act-main { background: var(--on-ink); color: var(--ink); border-color: transparent; }
-    #app.detail-wide .cp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   @container (min-width: 700px) {
     #app.detail-wide .cp-pane[data-cppane="ringkasan"] { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px 24px; align-items: start; }
     #app.detail-wide .cp-pane[data-cppane="ringkasan"] > .cp-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-    #app.detail-wide .cp-pane[data-cppane="latihan"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 24px; align-items: start; }
-    #app.detail-wide .cp-pane[data-cppane="latihan"] > .cp-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-    #app.detail-wide .cp-pane[data-cppane="latihan"] .cp-days { grid-template-columns: 1fr; }
-    /* Progres › Ukuran: grafik kiri, riwayat kanan (tanpa ruang kosong di samping grafik); lingkar & simetri selebar panel. */
-    #app.detail-wide [data-cppg="ukuran"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 24px; align-items: start; }
-    #app.detail-wide [data-cppg="ukuran"] > #profile-progress-wrap { grid-column: 1; grid-row: 1; }
-    #app.detail-wide [data-cppg="ukuran"] > #cp-pg-hist { grid-column: 2; grid-row: 1; }
-    #app.detail-wide [data-cppg="ukuran"] > #cp-ins-measures { grid-column: 1 / -1; grid-row: 2; }
-    #app.detail-wide [data-cppg="ukuran"] > :empty { display: none; }
-    #app.detail-wide [data-cppg="ukuran"] .pg-chart { max-width: none; }
+    #app.detail-wide .cp-pane[data-cppane="ringkasan"] > #cp-sess { grid-column: 1 / -1; min-width: 0; }
+    /* Progres: rapor dan grafik berdampingan; baris tertutup selebar panel. */
+    #app.detail-wide .cp-pane[data-cppane="progres"]:not(.hide) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 24px; align-items: start; }
+    #app.detail-wide .cp-pane[data-cppane="progres"] > * { grid-column: 1 / -1; min-width: 0; }
+    #app.detail-wide .cp-pane[data-cppane="progres"] > #cp-ph-progress:not(:empty) { grid-column: 1; }
+    #app.detail-wide .cp-pane[data-cppane="progres"] > #cp-ph-progress:not(:empty) + #profile-progress-wrap { grid-column: 2; }
+    #app.detail-wide .cp-pane[data-cppane="progres"] > :empty { display: none; }
   }
 }
 html.big-text .cp-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* HP: kartu tetap pendek — nomor ada di Data › Profil dan jadwal berikutnya tepat di bawah kartu. */
 @media (max-width: 767px) { .cp-card .cp-phone, .cp-card .cp-left-next { display: none; } .cp-card { padding: 14px 16px; gap: 10px; } .cp-act { min-height: 54px; padding: 6px 4px; } .cp-meter { margin-top: 6px; } }
-/* ── Progres (Wave 2): sub-tab, satu grafik dengan pilihan ukuran, momen, baris riwayat ── */
-.detail[data-kind="client"] .cp-pgseg { margin: 0; width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.detail[data-kind="client"] .cp-pgseg button { padding: 0 6px; }
-.cp-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
-.cp-pick .chip { min-height: 40px; }
-.cp-pick-more { width: auto; min-width: 9rem; min-height: 40px; flex: 0 1 auto; }
+/* ── Progres (Wave 2): satu grafik dengan pilihan ukuran, momen, baris riwayat ── */
 .cp-chart-card .pg-block { margin: 0; }
 .detail[data-kind="client"] .mom-ic { background: var(--surface-3); color: var(--fg); }
-.cp-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.cp-pick { width: 100%; min-height: 44px; margin-bottom: 14px; }
+.cp-badges { margin: 0 2px; font-size: var(--fs-sm); line-height: 1.7; }
 .cp-danger { color: var(--danger); }
 .cp-danger svg.lucide { color: var(--danger); }
 /* ── Latihan (Wave 3): program per hari, minggu ini, kekuatan (lipat), volume, riwayat ── */
 .cp-sec-r { display: inline-flex; align-items: center; gap: 10px; }
-.cp-sec-r .pill { font-size: var(--fs-xs); }
 #cp-ph-latihan .ih-stats { grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); row-gap: 12px; }
 .cp-prof { margin: -4px 2px 0; font-size: var(--fs-sm); color: var(--fg-muted); }
 .cp-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 12px; align-items: start; }
@@ -3931,12 +3915,6 @@ details.cp-day[open] .cp-day-names { display: none; }
 .cp-act-t p { margin: 0; display: flex; flex-direction: column; }
 .cp-act-t b { font-size: var(--fs-xl); font-weight: 800; line-height: 1.1; }
 .cp-act-t span { font-size: var(--fs-xs); color: var(--fg-muted); }
-/* HP: Program → Minggu ini → Kekuatan/Volume → Riwayat (kolom PC memakai display:contents di HP) */
-.cp-pane[data-cppane="latihan"] > .cp-col { display: contents; }
-.cp-pane[data-cppane="latihan"] #profile-program-wrap { order: 1; }
-.cp-pane[data-cppane="latihan"] #cp-ph-latihan { order: 2; }
-.cp-pane[data-cppane="latihan"] #cp-ins-latihan { order: 3; }
-.cp-pane[data-cppane="latihan"] #cp-wk-hist { order: 4; }
 .cp-str > summary { list-style: none; cursor: pointer; }
 .cp-str > summary::-webkit-details-marker { display: none; }
 .cp-str:first-child > summary { border-top: 0; }
@@ -3951,6 +3929,43 @@ details.cp-day[open] .cp-day-names { display: none; }
 .cp-vol .ins-notes { margin: 12px 0 0; }
 .cpm-sw, .cpm-text { cursor: default; }
 .cpm-sw .toggle { flex: none; }
+/* ── T-3501: kontras, tanpa pil, baris tertutup ─────────────────────────────
+   Teks kecil >= 13 px dan >= 7:1, tepi kartu dan baris >= 3:1 (terang dan gelap), seperti daftar Klien. */
+.detail[data-kind="client"] { --cp-edge: color-mix(in srgb, var(--fg) 46%, var(--surface)); --fs-2xs: .8125rem; --fs-xs: .8125rem; }
+.detail[data-kind="client"] .cp { --fg-muted: color-mix(in srgb, var(--fg) 74%, var(--surface)); --border: var(--cp-edge); --border-strong: var(--cp-edge); }
+.detail[data-kind="client"] .cp .pill, .detail[data-kind="client"] .cp .state-pill { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; font-size: var(--fs-xs); }
+.detail[data-kind="client"] .cp .pill { color: var(--fg-muted); }
+.detail[data-kind="client"] .cp .pill.solid { color: var(--fg); font-weight: 800; }
+.detail[data-kind="client"] .cp .pill.cp-row-st.warn { color: var(--danger); }
+.detail[data-kind="client"] .cp .cp-card .state-pill { color: var(--on-ink); text-transform: uppercase; letter-spacing: .06em; }
+.detail[data-kind="client"] .cp .cp-card .state-pill.habis { color: var(--danger); }
+.detail[data-kind="client"] .cp .ih-range, .detail[data-kind="client"] .cp .ih-range button { border-radius: var(--r-md); }
+.detail[data-kind="client"] .cp .ih-range button { min-height: 44px; }
+.detail[data-kind="client"] .cp .ih-range button::before { display: none; }
+.detail[data-kind="client"] .cp .cf-fb .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.detail[data-kind="client"] .cp .cf-fb .chip { justify-content: center; min-height: 44px; border-radius: var(--r-md); }
+.detail[data-kind="client"] .cp .nut-flag { padding: 0; background: none; border-radius: 0; }
+.cp details.cp-fold { min-width: 0; }
+.cp details.cp-fold > .fold-body { display: flex; flex-direction: column; gap: 12px; }
+.cp details.cp-fold > .fold-body > * { min-width: 0; }
+.cp details.cp-fold:not([open]) > .fold-body { display: none; }
+.detail[data-kind="client"] .cp-pane .cp-fold .card:not(.cp-day), .detail[data-kind="client"] .cp-pane .cp-fold .insight-hero { padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; }
+.detail[data-kind="client"] .cp-pane .cp-fold .insight-hero + .card { padding-top: 12px; border-top: 1px solid var(--border); }
+.cp-fold .fold-body > .cp-list-card { margin: 0 -14px; }
+.cp-fold .fold-body > .cp-list-card:first-child { margin-top: -12px; }
+.cp-fold .fold-body > .cp-list-card:last-child { margin-bottom: -14px; }
+.cp-fold[data-fold="tes"] #profile-tests-wrap > .cp-sec, .cp-fold[data-fold="foto"] #cp-pg-foto > .cp-sec:first-child, .cp-fold[data-fold="momen"] #cp-moments > .cp-sec { display: none; }
+.cp-fold #cp-ins-fitness:empty, .cp-fold #cp-ins-measures:empty, .cp-fold #cp-ins-progress:empty, .cp-fold #cp-moments:empty { display: none; }
+.detail[data-kind="client"] .cp .ih-range button { white-space: nowrap; }
+.cp details.cp-fold .fold-m { max-width: 68%; }
+.cp-list-card > .wd-hrow:first-child, .cp-list-card > :first-child > .wd-hrow { border-top: 0; }
+.detail[data-kind="client"] .cp .cp-chart-card .pg-chart { max-width: 560px; width: 100%; display: block; margin-left: auto; margin-right: auto; }
+.detail[data-kind="client"] .cp .cp-mac * { font-size: var(--fs-xs); }
+.detail[data-kind="client"] .cp .cp-mac b { font-size: var(--fs-sm); }
+.cp-fold-links { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px 16px; margin: -8px 0 -4px; }
+.cp-hint { margin: 0; }
+.cp-fold .fold-body > .cp-list-card + .cp-hint { margin-top: 4px; }
+.cp-note { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .cpm-note { margin: 6px 4px 0; }
 .cp-share-btn + .cp-more-btn { margin-left: 4px; }
 .cp-row > svg.lucide.lucide-pencil { color: var(--fg-muted); }
@@ -11720,27 +11735,24 @@ div.nb-row { cursor: default; }
     body += '<div class="cp-tabs" role="tablist" aria-label="Bagian profil klien" onkeydown="window.cpTabKey(event)">' + tabs.map(t => '<button type="button" role="tab" class="cp-tab' + (t[0] === tab0 ? ' active' : '') + '" data-cptab="' + t[0] + '" aria-selected="' + (t[0] === tab0) + '" tabindex="' + (t[0] === tab0 ? '0' : '-1') + '" onclick="window.cpTab(\'' + t[0] + '\')">' + t[1] + '</button>').join('') + '</div>';
     // Ringkasan (dua kolom bila panel cukup lebar; .cp-col = display:contents di HP)
     body += '<div class="cp-pane' + hid('ringkasan') + '" data-cppane="ringkasan"><div class="cp-col cp-col-main"><div id="cp-highlight" class="cp-stack">' + cpHighlightHtml(m) + '</div></div>' +
-      '<div class="cp-col cp-col-side"><div id="cp-week">' + cpWeekHtml(m) + '</div><div id="profile-tasks-wrap">' + taskSectionHtml(m.id) + '</div><div id="cp-sess">' + cpSessHtml(m) + '</div></div></div>';
-    // Progres (Fase AC, Wave 2): sub-tab Ringkasan · Ukuran · Tes · Foto (seperti Progres milik klien); ganti sub-tab tanpa panggilan.
-    const pgs = cpPgSegOf(m.id), pgHid = k => k === pgs ? '' : ' hide';
-    body += '<div class="cp-pane cp-stack' + hid('progres') + '" data-cppane="progres">' + cpPgSegHtml(pgs) +
-      '<div class="cp-stack' + pgHid('ringkasan') + '" data-cppg="ringkasan"><div id="cp-ph-progress">' + cpInsHtml(m.id, 'progresHero') + '</div>' +
-        '<div id="cp-ins-progress" class="cp-stack">' + cpInsHtml(m.id, 'progresCards') + '</div><div id="cp-moments">' + cpMomentsHtml(m.id) + '</div>' +
-        '<div id="cp-ins-folds">' + cpInsHtml(m.id, 'progresFolds') + '</div></div>' +
-      '<div class="cp-stack' + pgHid('ukuran') + '" data-cppg="ukuran"><div id="profile-progress-wrap" class="cp-stack" data-member="' + h(m.id) + '">' + pgAdminInner(m.id) + '</div>' +
-        '<div id="cp-ins-measures" class="cp-stack">' + cpInsHtml(m.id, 'progresMeasures') + '</div><div id="cp-pg-hist" data-member="' + h(m.id) + '">' + cpPgHistHtml(m.id) + '</div></div>' +
-      '<div class="cp-stack' + pgHid('tes') + '" data-cppg="tes"><div id="cp-ins-fitness">' + cpInsHtml(m.id, 'progresFitness') + '</div>' +
-        '<div id="profile-tests-wrap" class="cp-stack" data-member="' + h(m.id) + '">' + testsInner(m.id) + '</div></div>' +
-      '<div class="cp-stack' + pgHid('foto') + '" data-cppg="foto"><div id="cp-pg-foto" class="cp-stack" data-member="' + h(m.id) + '">' + cpFotoHtml(m.id) + '</div></div></div>';
-    // Latihan (Fase AC, Wave 3): Program (hari berikutnya ditandai) → Minggu ini → Kekuatan → Volume & keseimbangan → Riwayat.
-    // PC lebar: kiri Program + Riwayat (daftar), kanan Minggu ini + Kekuatan + Volume (angka). HP: urutan lewat `order`.
-    body += '<div class="cp-pane cp-stack' + hid('latihan') + '" data-cppane="latihan"><div class="cp-col cp-col-main">' +
+      '<div class="cp-col cp-col-side"><div id="cp-week">' + cpWeekHtml(m) + '</div><div id="profile-tasks-wrap">' + taskSectionHtml(m.id) + '</div></div><div id="cp-sess" class="cp-stack">' + cpSessHtml(m) + '</div></div>';
+    // Progres (T-3501): rapor dan satu grafik terbuka; semua ukuran, tes, foto dan momen satu baris tertutup.
+    const mid = String(m.id), fold = (key, title, html) => cpFold(key, title, cpMetaText(key, mid), html);
+    body += '<div class="cp-pane cp-stack' + hid('progres') + '" data-cppane="progres">' +
+      '<div id="cp-ph-progress">' + cpInsHtml(m.id, 'progresHero') + '</div>' +
+      '<div id="profile-progress-wrap" class="cp-stack" data-member="' + h(m.id) + '">' + pgAdminInner(m.id) + '</div>' +
+      fold('ukuran', 'Semua ukuran', '<div id="cp-ins-measures" class="cp-stack">' + cpInsHtml(m.id, 'progresMeasures') + '</div><div id="cp-pg-hist" data-member="' + h(m.id) + '">' + cpPgHistHtml(m.id) + '</div>') +
+      fold('tes', 'Tes kebugaran', '<div id="cp-ins-fitness">' + cpInsHtml(m.id, 'progresFitness') + '</div><div id="profile-tests-wrap" class="cp-stack" data-member="' + h(m.id) + '">' + testsInner(m.id) + '</div>') +
+      fold('foto', 'Foto progres', '<div id="cp-pg-foto" class="cp-stack" data-member="' + h(m.id) + '">' + cpFotoHtml(m.id) + '</div>') +
+      fold('momen', 'Momen', '<div id="cp-ins-progress" class="cp-stack">' + cpInsHtml(m.id, 'progresCards') + '</div><div id="cp-moments">' + cpMomentsHtml(m.id) + '</div>') +
+      '<div id="cp-ins-folds">' + cpInsHtml(m.id, 'progresFolds') + '</div></div>';
+    // Latihan (T-3501): program (hari berikutnya ditandai) dan latihan terakhir terbuka; sisanya satu baris tertutup.
+    body += '<div class="cp-pane cp-stack' + hid('latihan') + '" data-cppane="latihan">' +
       '<div id="profile-program-wrap" class="cp-stack cp-lat-prog" data-member="' + h(m.id) + '">' + programAdminInner(m.id) + '</div>' +
-      '<div id="cp-wk-hist" data-member="' + h(m.id) + '">' + cpWkHistHtml(m.id) + '</div></div><div class="cp-col cp-col-side">' +
-      '<div id="cp-ph-latihan" class="cp-stack">' + cpInsHtml(m.id, 'latihanHero') + '</div>' +
-      '<div class="cp-stack" id="cp-ins-latihan">' + cpInsHtml(m.id, 'latihanCards') + '</div></div></div>';
-    // Gizi (Wave 4 merombak tab ini)
-    // Gizi (Fase AC, Wave 4): saran → hari ini → 7 hari → buku harian | Data & dasar (kolom kanan di PC)
+      '<div id="cp-wk-hist" class="cp-stack" data-member="' + h(m.id) + '">' + cpWkHistHtml(m.id) + '</div>' +
+      '<div id="cp-ph-latihan">' + cpInsHtml(m.id, 'latihanHero') + '</div>' +
+      '<div class="cp-stack" id="cp-ins-latihan">' + cpInsHtml(m.id, 'latihanCards') + '</div></div>';
+    // Gizi (T-3501): saran dan hari ini terbuka; 7 hari, buku harian, data & dasar satu baris tertutup.
     body += '<div class="cp-pane cp-stack' + hid('gizi') + '" data-cppane="gizi"><div id="profile-nut-wrap" class="cp-stack" data-member="' + h(m.id) + '">' + nutInner(m.id) + '</div></div>';
     // Data: hub ala "Saya" di portal
     body += '<div class="cp-pane' + hid('data') + '" data-cppane="data"><div id="profile-care-wrap" data-member="' + h(m.id) + '">' + careInner(m.id) + '</div>' + (window.lockCardHtml ? window.lockCardHtml(m) : '') +   // Fase AH
@@ -11792,6 +11804,7 @@ div.nb-row { cursor: default; }
     if (!id || !$('cp-ph-progress')) return;
     [['cp-ph-progress', 'progresHero'], ['cp-ins-progress', 'progresCards'], ['cp-ins-folds', 'progresFolds'], ['cp-ins-measures', 'progresMeasures'], ['cp-ins-fitness', 'progresFitness'], ['cp-ph-latihan', 'latihanHero'], ['cp-ins-latihan', 'latihanCards']].forEach(function (p) { const el = $(p[0]); if (el) setHTML(el, cpInsHtml(id, p[1])); });
     cpRenderOverview(id);
+    cpMetaPaint(id);
     paintIcons();
   }
   // Ringkasan: "Sesi berikutnya" + "Tugas coach" (kolom kiri) dan "Minggu ini" (kanan) ikut data bundle yang baru datang.
@@ -11802,6 +11815,7 @@ div.nb-row { cursor: default; }
     const wk = $('cp-week'); if (wk) setHTML(wk, cpWeekHtml(m));
     const ss = $('cp-sess'); if (ss) setHTML(ss, cpSessHtml(m));
     const mo = $('cp-moments'); if (mo) setHTML(mo, cpMomentsHtml(id));
+    cpMetaPaint(id);
   }
   window.cpRenderOverview = cpRenderOverview;
 
@@ -14773,9 +14787,9 @@ div.nb-row { cursor: default; }
     if (!f || (!f.ratings.length && !f.evals.length)) return '';
     return '<div class="card-flat stack" style="gap:6px"><p class="eyebrow">Penilaian klien</p>' +
       f.evals.map(e => { const avg = Math.round((e.motivasi + e.keselamatan + e.kepuasan + e.komunikasi + e.profesionalisme) / 5 * 10) / 10;
-        return '<div class="stack" style="gap:2px"><p class="li-title">Evaluasi paket · ' + h(String(avg).replace('.', ',')) + ' / 5 <span class="li-sub">' + h(e.tanggal) + (e.izin ? ' · boleh testimoni' : '') + '</span></p>' +
+        return '<div class="stack" style="gap:2px"><p class="li-title">Evaluasi paket · ' + h(String(avg).replace('.', ',')) + ' / 5 <span class="li-sub">' + h(cpDate(e.tanggal)) + (e.izin ? ' · boleh testimoni' : '') + '</span></p>' +
           '<p class="li-sub">Motivasi ' + e.motivasi + ' · Keselamatan ' + e.keselamatan + ' · Kepuasan ' + e.kepuasan + ' · Komunikasi ' + e.komunikasi + ' · Profesional ' + e.profesionalisme + '</p>' + (e.komentar ? '<p>' + h(e.komentar) + '</p>' : '') + '</div>'; }).join('') +
-      f.ratings.slice(0, 6).map(r => '<div class="row-between" style="gap:8px;align-items:flex-start"><span style="min-width:0"><span class="li-sub">' + h(r.tanggal) + '</span>' + (r.komentar ? '<span style="display:block">' + h(r.komentar) + '</span>' : '') + '</span><span class="num" aria-label="' + r.bintang + ' bintang">' + starsText(r.bintang) + '</span></div>').join('') + '</div>';
+      f.ratings.slice(0, 6).map(r => '<div class="row-between" style="gap:8px;align-items:flex-start"><span style="min-width:0"><span class="li-sub">' + h(cpDate(r.tanggal)) + '</span>' + (r.komentar ? '<span style="display:block">' + h(r.komentar) + '</span>' : '') + '</span><span class="num" aria-label="' + r.bintang + ' bintang">' + starsText(r.bintang) + '</span></div>').join('') + '</div>';
   }
   // Fase AC: tab Data = hub ala "Saya" di portal. Tiap ubin menunjukkan statusnya dan membuka lembarnya sendiri.
   function careInner(memberId) {
@@ -14791,9 +14805,9 @@ div.nb-row { cursor: default; }
     const f = d.feedback || { ratings: [], evals: [] };
     const avg = f.ratings.length ? f.ratings.reduce((a, r) => a + (Number(r.bintang) || 0), 0) / f.ratings.length : 0;
     const remOn = REMIND_TYPES.filter(t => (m.reminderOff || []).indexOf(t[0]) === -1).length + (m.mealReminder !== false ? 1 : 0);
-    let tiles = tile('window.openEditProfileModal()', 'user-round', 'Profil', [m.joinDate ? 'Sejak ' + m.joinDate : '', d.birthDate ? 'lahir ' + d.birthDate : ''].filter(String).join(' · ') || 'Nama, nomor, tujuan');
+    let tiles = tile('window.openEditProfileModal()', 'user-round', 'Profil', [m.joinDate ? 'Sejak ' + cpDate(m.joinDate) : '', d.birthDate ? 'lahir ' + cpDate(d.birthDate) : ''].filter(String).join(' · ') || 'Nama, nomor, tujuan');
     tiles += tile(hl ? "window.openCareHealth('" + id + "')" : "window.cpHealthRemind('" + id + "')", 'heart-pulse', 'Kesehatan', hl ? healthSub : 'Belum mengisi · ketuk untuk mengingatkan', !!hl && !hl.reviewedAt);
-    tiles += tile("window.openAssessment('" + id + "')", 'clipboard-list', 'Assessment', d.assessment ? 'Diisi ' + (d.assessment.tanggal || '') : 'Belum diisi');
+    tiles += tile("window.openAssessment('" + id + "')", 'clipboard-list', 'Assessment', d.assessment ? 'Diisi ' + cpDate(d.assessment.tanggal) : 'Belum diisi');
     tiles += tile("window.openCareNotes('" + id + "')", 'notebook-pen', 'Catatan privat', d.flag ? d.flag : (d.notes ? 'Ada catatan' : 'Belum ada catatan'), !!d.flag);
     tiles += tile("window.cpFeedback('" + id + "')", 'star', 'Masukan klien', f.ratings.length ? '★ ' + String(Math.round(avg * 10) / 10).replace('.', ',') + ' · ' + f.ratings.length + ' rating' : (f.evals.length ? f.evals.length + ' evaluasi' : 'Belum ada'));
     tiles += tile("window.cpRemind('" + id + "')", 'bell-ring', 'Pengingat WhatsApp', remOn + ' aktif');
@@ -14828,6 +14842,7 @@ div.nb-row { cursor: default; }
   function careRender(memberId) {
     const w = $('profile-care-wrap'); if (w && w.getAttribute('data-member') === String(memberId)) w.innerHTML = careInner(memberId);
     const t = $('profile-tests-wrap'); if (t && t.getAttribute('data-member') === String(memberId)) t.innerHTML = testsInner(memberId);
+    cpMetaPaint(memberId);
     paintIcons();
   }
   window.careSet = function (memberId, d) {
@@ -14912,22 +14927,23 @@ div.nb-row { cursor: default; }
       const diff = avg != null ? avg - t.kal : null;
       const txt = i.stale ? 'Berat terakhir sudah lebih dari 4 minggu. Minta klien menimbang lagi supaya target akurat.' :
         avg == null ? 'Belum ada catatan makan minggu ini.' : Math.abs(diff) <= t.kal * 0.1 ? 'Asupan rata-rata dekat dengan target.' : 'Asupan rata-rata ' + (diff > 0 ? 'di atas' : 'di bawah') + ' target ' + nutNum(Math.abs(diff)) + ' kkal per hari.';
-      if (wk.length) main += '<div class="px-sec cp-sec"><h3>7 hari</h3><span>' + logged.length + '/7 hari tercatat' + (avg != null ? ' · rata-rata ' + h(nutNum(avg)) + ' kkal' : '') + '</span></div>' +
-        '<div class="card cp-card-pad cp-nut-week">' + kcalBarsHtml(wk, t.kal) + '<p class="cp-nut-t' + (i.stale ? ' cp-warn' : '') + '">' + h(txt) + '</p></div>';
+      if (wk.length) main += window.cpFold('nut7', '7 hari', logged.length + '/7 tercatat' + (avg != null ? ' · rata-rata ' + nutNum(avg) + ' kkal' : ''), kcalBarsHtml(wk, t.kal) + '<p class="cp-nut-t' + (i.stale ? ' cp-warn' : '') + '">' + h(txt) + '</p>');
+      if (i.stale) main += '<p class="li-sub cp-warn">' + h(txt) + '</p>';
     } else {
       main += '<div class="px-sec cp-sec"><h3>Lengkapi data</h3><button type="button" class="cp-link" onclick="window.openNutEdit(\'' + id + '\')">Isi data gizi</button></div>' +
         '<div class="card cp-card-pad"><p class="li-sub">Target kalori dihitung setelah data ini ada:</p>' + (t.missingLabels || []).map(x => '<p class="cp-miss">' + icon('circle-dashed', 'class="ic-inline"') + ' ' + h(x) + '</p>').join('') + '</div>';
     }
-    main += window.cfMonthSection(memberId, d);   // Fase AD3: 31 hari (kalender, rata-rata per minggu, makanan tersering)
+    const head = '<div class="cp-fold-links">' + window.cfHeadLinks(memberId) + '</div>' + window.cfMonthSection(memberId, d);   // Fase AD3: 31 hari
     if (logged.length) {
-      main += '<div class="px-sec cp-sec"><h3>Buku harian</h3>' + window.cfHeadLinks(memberId) + '</div><div class="card cp-list-card">' + logged.slice().reverse().map(function (x, n) {
+      const last = logged[logged.length - 1];
+      main += window.cpFold('buku', 'Buku harian', pgLabel(last.k) + ' · ' + nutNum(last.x.totals.kal) + ' kkal', head + '<div class="cp-list-card">' + logged.slice().reverse().map(function (x, n) {
         return '<details class="cp-str cp-diary"' + (n === 0 ? ' open' : '') + '><summary class="cp-row"><span class="cp-row-d"><b>' + h(pgLabel(x.k)) + '</b><span>' + x.x.items.length + ' makanan</span></span><span class="grow cp-row-t">' + h(nutNum(x.x.totals.kal)) + ' kkal · P ' + h(nutNum(x.x.totals.p, 1)) + ' g</span>' + icon('chevron-down') + '</summary><div class="cp-str-b">' + nutDiaryDay(x) + window.cfDayTools(memberId, x) + '</div></details>';
-      }).join('') + '</div>';
-    } else if (d.foodLog) main += '<div class="px-sec cp-sec"><h3>Buku harian</h3>' + window.cfHeadLinks(memberId) + '</div><p class="cp-empty">' + icon('utensils') + ' Klien belum mencatat makan dalam 7 hari terakhir.</p>';
+      }).join('') + '</div>');
+    } else if (d.foodLog) main += window.cpFold('buku', 'Buku harian', 'Belum ada catatan', head + '<p class="cp-empty">' + icon('utensils') + ' Klien belum mencatat makan dalam 7 hari terakhir.</p>');
     if (!av.pending && av.last) main += '<p class="li-sub cp-foot">Saran terakhir: ' + h(nutDeltaText(av.last.delta)) + ' · ' + (av.last.status === 'setuju' ? 'disetujui' : 'ditolak') + ' ' + h(av.last.diputuskan) + '</p>';
     // Data & dasar: angka dasar tanpa kotak, peringatan, input coach sebagai baris.
     const num = (k, v, sub) => '<div class="cp-num"><p class="k">' + h(k) + '</p><p class="v num">' + h(v) + '</p>' + (sub ? '<p class="s">' + h(sub) + '</p>' : '') + '</div>';
-    let side = '<div class="px-sec cp-sec"><h3>Data &amp; dasar</h3><button type="button" class="cp-link" onclick="window.openNutEdit(\'' + id + '\')">Ubah data gizi</button></div><div class="card cp-card-pad cp-nut-data">' +
+    const side = '<div class="cp-fold-links"><button type="button" class="cp-link" onclick="window.openNutEdit(\'' + id + '\')">Ubah data gizi</button></div><div class="cp-nut-data">' +
       '<div class="cp-nums">' + num('BMI', d.bmi ? nutNum(d.bmi.value, 1) : '–', d.bmi ? NUT_BMI_LABEL[d.bmi.kategori] || '' : '') + num('Pinggang / tinggi', d.whtr ? nutNum(d.whtr.value, 2) : '–', d.whtr ? NUT_WHTR_LABEL[d.whtr.kategori] || '' : '') +
       num('BMR', t.ok ? nutNum(t.bmr) : '–', 'kkal istirahat') + num('TDEE', t.ok ? nutNum(t.tdee) : '–', 'kkal dengan aktivitas') + '</div>' +
       '<p class="li-sub">Berat ' + (i.kg != null ? h(nutNum(wOut(i.kg), 1)) + ' ' + wU() + ' (' + h(pgLabel(i.kgDate)) + ')' : 'belum ada') + ' · pinggang ' + (i.waist != null ? h(nutNum(lOut(i.waist), 1)) + ' ' + lU() : '–') + ' · ' + h(nutNum(i.sessionsPerWeek, 1)) + ' sesi/minggu' +
@@ -14943,7 +14959,7 @@ div.nb-row { cursor: default; }
         ['Kondisi khusus', (p.kondisi || []).map(x => NUT_TAG_LABEL[x] || x).join(', ') || '–'],
         ['Gizi aktif', p.aktif ? 'Ya' : 'Tidak']
       ].map(r => '<div><span>' + h(r[0]) + '</span><b>' + h(r[1]) + '</b></div>').join('') + '</div></div>';
-    return '<div class="cp-col cp-col-main">' + main + '</div><div class="cp-col cp-col-side">' + side + '</div>';
+    return main + window.cpFold('dasar', 'Data & dasar', d.bmi ? 'BMI ' + nutNum(d.bmi.value, 1) + ((t.warnings || []).length ? ' · ada peringatan' : '') : 'Belum lengkap', side);
   }
 
 
@@ -16148,10 +16164,8 @@ div.nb-row { cursor: default; }
     const have = PG_MEASURES.filter(m => d.summary && d.summary[m[0]]);
     const want = window.cpPgMeasureOf ? window.cpPgMeasureOf(memberId) : 'berat';
     const cur = have.find(m => m[0] === want) || have[0] || PG_MEASURES[0];
-    const main = have.filter(m => m[0] === 'berat' || m[0] === 'pinggang'), more = have.filter(m => m[0] !== 'berat' && m[0] !== 'pinggang');
     const id = h(memberId);
-    const pick = '<div class="cp-pick" role="group" aria-label="Pilih ukuran">' + main.map(m => '<button type="button" class="chip' + (m === cur ? ' active' : '') + '" aria-pressed="' + (m === cur) + '" onclick="window.cpPgPick(\'' + id + '\',\'' + m[0] + '\')">' + m[1] + '</button>').join('') +
-      (more.length ? '<select class="select cp-pick-more" aria-label="Lingkar badan lainnya" onchange="window.cpPgPick(\'' + id + '\',this.value)"><option value="">' + (more.indexOf(cur) !== -1 ? h(cur[1]) : 'Lainnya…') + '</option>' + more.filter(m => m !== cur).map(m => '<option value="' + m[0] + '">' + m[1] + '</option>').join('') + '</select>' : '') + '</div>';
+    const pick = have.length > 1 ? '<select class="select cp-pick" aria-label="Pilih ukuran" onchange="window.cpPgPick(\'' + id + '\',this.value)">' + have.map(m => '<option value="' + m[0] + '"' + (m === cur ? ' selected' : '') + '>' + m[1] + '</option>').join('') + '</select>' : '';
     return '<div class="px-sec cp-sec"><h3>Grafik ukuran</h3><span>' + d.entries.length + ' catatan</span></div><div class="card cp-card-pad cp-chart-card">' + pick + pgBlockHtml(d, cur) + '</div>';
   }
 
@@ -21774,6 +21788,55 @@ div.nb-row { cursor: default; }
     return Math.max(1, mins) + ' menit lagi';
   }
 
+  // T-3501: satu bentuk tanggal di halaman ini ("16 Mar 1985"). Menerima ISO (2026-03-16…) atau 31/7/2026.
+  function cpDate(v) {
+    const s = String(v || ''), iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(s), dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
+    if (!iso && !dmy) return s;
+    const d = iso ? new Date(+iso[1], +iso[2] - 1, +iso[3], 12) : new Date(+dmy[3], +dmy[2] - 1, +dmy[1], 12);
+    return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  // T-3501: bagian tertutup = satu baris dengan angka kuncinya. Buka/tutup diingat per perangkat coach.
+  const CP_FOLDS = 'xnk_cp_folds';
+  function cpFoldState() { try { return JSON.parse(_lsGet(CP_FOLDS) || '{}') || {}; } catch (e) { return {}; } }
+  window.cpFoldT = function (el) {
+    const s = cpFoldState(), k = el.getAttribute('data-fold');
+    if (!!s[k] === el.open) return;
+    if (el.open) s[k] = 1; else delete s[k];
+    _lsSet(CP_FOLDS, JSON.stringify(s));
+  };
+  function cpFold(key, title, meta, body) {
+    return '<details class="fold cp-fold" data-fold="' + key + '"' + (cpFoldState()[key] ? ' open' : '') + ' ontoggle="window.cpFoldT(this)"><summary><span class="fold-t">' + h(title) + '</span><span class="fold-m" data-cpm="' + key + '">' + h(meta || '') + '</span>' +
+      '<span class="fold-chev" aria-hidden="true">' + icon('chevron-down') + '</span></summary><div class="fold-body">' + body + '</div></details>';
+  }
+  window.cpFold = cpFold;
+  window.cpFoldShow = function (key, scroll) {
+    const el = document.querySelector('#detail-body details[data-fold="' + key + '"]');
+    if (!el) return;
+    el.open = true;
+    if (scroll) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
+  // Angka kunci di baris tertutup, dari data di memori (tanpa panggilan).
+  function cpMetaText(key, id) {
+    const n = (x, unit) => x ? x + ' ' + unit : 'Belum ada';
+    if (key === 'past') return n(cpPast(id).length, 'sesi');
+    if (key === 'notes') return n((window.clientNotes[id] || []).filter(x => x.fokus || x.dilatih).length, 'catatan');
+    if (key === 'ukuran' || key === 'foto') {
+      const d = pg.admin[id];
+      if (!d || d.error) return '';
+      return key === 'foto' ? n((d.photos || []).length, 'foto') : n((d.entries || []).length, 'catatan');
+    }
+    if (key === 'tes') { const c = window.careOf ? window.careOf(id) : null; return !c || c.error ? '' : n((c.tests || []).length, 'tes'); }
+    if (key === 'momen') return n((window.clientMoments[id] || []).length, 'momen');
+    return null;
+  }
+  function cpMetaPaint(memberId) {
+    const id = String(memberId || window.selectedMemberId);
+    if (id !== String(window.selectedMemberId)) return;
+    document.querySelectorAll('#detail-body [data-cpm]').forEach(function (el) { const t = cpMetaText(el.getAttribute('data-cpm'), id); if (t !== null) textIf(el, t); });
+  }
+  window.cpMetaPaint = cpMetaPaint;
+
   // ── Kartu klien: satu-satunya kartu hitam; aksi utama selalu di sini (HP: empat ubin; PC: satu baris) ──
   function cpCardHtml(m) {
     const id = h(m.id), total = Number(m.totalSessions) || 0, rem = remainingOf(m);
@@ -21886,44 +21949,41 @@ div.nb-row { cursor: default; }
       (bits.length ? '<p class="cp-week-foot">' + bits.join('<span aria-hidden="true"> · </span>') + '</p>' : '') + '</div>';
   }
 
-  // ── Sesi: Mendatang | Riwayat, baris ringkas (ketuk = detail sesi) ──
-  const cps = { seg: 'up', all: false, member: '' };
+  // ── Sesi (T-3501): mendatang terbuka; sesi lalu dan catatan sesi satu baris tertutup ──
+  const cps = { upAll: false, pastAll: false, member: '' };
+  function cpPast(memberId) {
+    const now = Date.now();
+    return cpSessionsOf(memberId).filter(s => !(!isDone(s) && new Date(s.end || s.start).getTime() >= now)).sort((a, b) => new Date(b.start) - new Date(a.start));
+  }
+  function cpSessRow(s) {
+    const d = new Date(s.start);
+    const st = isDone(s) ? ['Selesai', ''] : new Date(s.end || s.start).getTime() < Date.now() ? ['Belum selesai', ' warn'] : String(s.status) === 'unread' ? ['Baru', ' solid'] : ['Terjadwal', ''];
+    return '<button type="button" class="cp-row" onclick="window.openScheduleDetail(\'' + h(s.id) + '\')"><span class="cp-row-d"><b>' + h(fmtShort(d)) + '</b><span class="num">' + fmtTime(d) + '</span></span>' +
+      '<span class="grow cp-row-t truncate">' + h(s.notes || 'Sesi latihan') + '</span><span class="pill cp-row-st' + st[1] + '">' + st[0] + '</span>' + icon('chevron-right') + '</button>';
+  }
+  function cpRows(list, all, key) {
+    const max = all ? list.length : 8;
+    return list.slice(0, max).map(cpSessRow).join('') +
+      (list.length > max ? '<button type="button" class="cp-row cp-row-more" onclick="window.cpSessAll(\'' + key + '\')">Tampilkan semua (' + list.length + ')</button>' : '');
+  }
   function cpSessHtml(m) {
-    if (cps.member !== String(m.id)) { cps.member = String(m.id); cps.seg = 'up'; cps.all = false; }   // klien lain: mulai dari Mendatang
-    const ss = cpSessionsOf(m.id), now = Date.now();
-    const up = ss.filter(s => !isDone(s) && new Date(s.end || s.start).getTime() >= now).sort(byStart);
-    const past = ss.filter(s => !(!isDone(s) && new Date(s.end || s.start).getTime() >= now)).sort((a, b) => new Date(b.start) - new Date(a.start));
-    const seg = cps.seg === 'past' ? 'past' : 'up', list = seg === 'past' ? past : up, max = cps.all ? list.length : 8;
-    const btn = (k, label, n) => '<button type="button" class="' + (seg === k ? 'active' : '') + '" aria-pressed="' + (seg === k) + '" onclick="window.cpSessSeg(\'' + k + '\')">' + label + ' <span class="num">' + n + '</span></button>';
-    const stOf = s => isDone(s) ? ['Selesai', ''] : new Date(s.end || s.start).getTime() < now ? ['Belum selesai', ' warn'] : String(s.status) === 'unread' ? ['Baru', ' solid'] : ['Terjadwal', ''];
-    const rows = list.slice(0, max).map(function (s) {
-      const d = new Date(s.start), st = stOf(s);
-      return '<button type="button" class="cp-row" onclick="window.openScheduleDetail(\'' + h(s.id) + '\')"><span class="cp-row-d"><b>' + h(fmtShort(d)) + '</b><span class="num">' + fmtTime(d) + '</span></span>' +
-        '<span class="grow cp-row-t truncate">' + h(s.notes || 'Sesi latihan') + '</span><span class="pill cp-row-st' + st[1] + '">' + st[0] + '</span>' + icon('chevron-right') + '</button>';
-    }).join('');
-    return '<div class="px-sec cp-sec"><h3>Sesi</h3><div class="seg cp-seg" role="group" aria-label="Sesi">' + btn('up', 'Mendatang', up.length) + btn('past', 'Riwayat', past.length) + '</div></div>' +
-      '<div class="card cp-list-card"' + (seg === 'past' ? ' id="profile-history"' : '') + '>' + (rows || '<p class="cp-empty">' + (seg === 'past' ? 'Belum ada riwayat latihan.' : 'Belum ada jadwal mendatang.') + '</p>') +
-      (list.length > max ? '<button type="button" class="cp-row cp-row-more" onclick="window.cpSessAll()">Tampilkan semua (' + list.length + ')</button>' : '') + '</div>';
+    if (cps.member !== String(m.id)) { cps.member = String(m.id); cps.upAll = false; cps.pastAll = false; }
+    const up = cpUpcoming(m.id), past = cpPast(m.id);
+    const notes = (window.clientNotes[String(m.id)] || []).filter(x => x.fokus || x.dilatih);
+    return '<div class="px-sec cp-sec"><h3>Jadwal</h3><span>' + (up.length ? up.length + ' mendatang' : '') + '</span></div>' +
+      '<div class="card cp-list-card">' + (cpRows(up, cps.upAll, 'up') || '<p class="cp-empty">Belum ada jadwal mendatang.</p>') + '</div>' +
+      cpFold('past', 'Sesi lalu', cpMetaText('past', String(m.id)), '<div class="cp-list-card" id="profile-history">' + (cpRows(past, cps.pastAll, 'past') || '<p class="cp-empty">Belum ada riwayat latihan.</p>') + '</div>') +
+      cpFold('notes', 'Catatan sesi', cpMetaText('notes', String(m.id)), '<div class="cp-list-card">' + (notes.map(n => '<div class="cp-row"><span class="cp-row-d"><b>' + h(pgLabel(n.tanggal)) + '</b></span><span class="grow cp-note">' +
+        (n.dilatih ? '<span>' + h(n.dilatih) + '</span>' : '') + (n.fokus ? '<span class="li-sub">Fokus: ' + h(n.fokus) + '</span>' : '') + '</span></div>').join('') || '<p class="cp-empty">Belum ada catatan sesi.</p>') + '</div>');
   }
   function cpSessPaint() { const el = $('cp-sess'), m = window.members.find(x => String(x.id) === String(window.selectedMemberId)); if (el && m) { setHTML(el, cpSessHtml(m)); paintIcons(); } }
-  window.cpSessSeg = function (k) { cps.seg = k; cps.all = false; cpSessPaint(); };
-  window.cpSessAll = function () { cps.all = true; cpSessPaint(); };
+  window.cpSessAll = function (k) { if (k === 'past') cps.pastAll = true; else cps.upAll = true; cpSessPaint(); };
 
   // ── Progres (Fase AC, Wave 2): sub-tab Ringkasan · Ukuran · Tes · Foto ──
-  // Pilihan sub-tab dan ukuran grafik per klien (klien lain = mulai dari Ringkasan / Berat); bertahan saat data diperbarui.
-  const cpg = { member: '', seg: 'ringkasan', measure: 'berat', all: false };
-  function cpPgState(memberId) { if (cpg.member !== String(memberId)) { cpg.member = String(memberId); cpg.seg = 'ringkasan'; cpg.measure = 'berat'; cpg.all = false; } return cpg; }
-  function cpPgSegOf(memberId) { return cpPgState(memberId).seg; }
+  // Ukuran grafik dipilih per klien (klien lain = mulai dari Berat); bertahan saat data diperbarui.
+  const cpg = { member: '', measure: 'berat', all: false };
+  function cpPgState(memberId) { if (cpg.member !== String(memberId)) { cpg.member = String(memberId); cpg.measure = 'berat'; cpg.all = false; } return cpg; }
   window.cpPgMeasureOf = function (memberId) { return cpPgState(memberId).measure; };
-  const CP_PG_SEGS = [['ringkasan', 'Ringkasan'], ['ukuran', 'Ukuran'], ['tes', 'Tes'], ['foto', 'Foto']];
-  function cpPgSegHtml(cur) {
-    return '<div class="seg cp-seg cp-pgseg" role="tablist" aria-label="Bagian progres">' + CP_PG_SEGS.map(x => '<button type="button" role="tab" data-cpseg="' + x[0] + '" class="' + (cur === x[0] ? 'active' : '') + '" aria-selected="' + (cur === x[0]) + '" onclick="window.cpPgSeg(\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '</div>';
-  }
-  window.cpPgSeg = function (k) {
-    cpPgState(window.selectedMemberId).seg = k;
-    document.querySelectorAll('#detail-body [data-cpseg]').forEach(b => { const on = b.getAttribute('data-cpseg') === k; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
-    document.querySelectorAll('#detail-body [data-cppg]').forEach(p => p.classList.toggle('hide', p.getAttribute('data-cppg') !== k));
-  };
   window.cpPgPick = function (memberId, key) {
     if (!key) return;
     cpPgState(memberId).measure = key;
@@ -21935,12 +21995,17 @@ div.nb-row { cursor: default; }
     const d = insD();
     if (!d) return insSkel('Rapor tubuh');
     const b = d.body, r = b.ranges[insRange.v], m = r.measures;
-    if (b.sedikit) return insightHeroHtml({ eyebrow: 'Rapor tubuh', empty: 'Catat berat badan dua kali atau lebih (tombol Catat ukuran di kartu atas) untuk melihat tren dan kesimpulannya.' });
+    if (b.sedikit) return '';   // kartu grafik di bawahnya sudah menjelaskan
+    const pd = pg.admin[String(window.selectedMemberId)], sum = (pd && !pd.error && pd.summary) || {};
     const stats = [];
-    if (m.berat) stats.push({ v: insSigned(m.berat.delta), d: 'kg', l: 'Berat' });
-    if (m.pinggang) stats.push({ v: insSigned(m.pinggang.delta), d: 'cm', l: 'Pinggang' });
+    PG_MEASURES.forEach(function (pm) {
+      if (pm[0] !== 'berat' && pm[0] !== 'pinggang') return;
+      const ch = m[pm[0]], last = sum[pm[0]] && sum[pm[0]].last;
+      if (last) stats.push({ v: pgNum(mOut(last.nilai, pm[2])), d: mU(pm[2]), l: pm[1] + (ch ? ' ' + insSigned(ch.delta) : '') });
+      else if (ch) stats.push({ v: insSigned(ch.delta), d: pm[2], l: pm[1] });
+    });
     if (m.berat && m.berat.perWeek != null) stats.push({ v: insSigned(m.berat.perWeek), d: 'kg', l: 'per minggu' });
-    return insightHeroHtml({ eyebrow: 'Rapor tubuh', range: { key: insRange.v, options: INS_RANGE_OPTS, onPick: "window.setInsRange('%k')" }, stats: stats.slice(0, 4), spark: b.spark.map(p => p.v), text: r.text });
+    return insightHeroHtml({ eyebrow: 'Rapor tubuh', range: { key: insRange.v, options: INS_RANGE_OPTS, onPick: "window.setInsRange('%k')" }, stats: stats, text: r.text });
   }
   // Momen: kemenangan kecil klien (rekor, perubahan ukuran, sesi beruntun) dari bundle (athlete.moments), gaya daftar portal.
   const CP_MOM_IC = { pr: 'trophy', sesi: 'flag', ukur: 'ruler' };
@@ -21990,7 +22055,7 @@ div.nb-row { cursor: default; }
     html += photos.length ? '<div class="card cp-list-card">' + photos.map(p => '<button type="button" class="cp-row" onclick="window.cpPhotoView(\'' + id + '\',\'' + h(p.id) + '\')"><span class="cp-row-d"><b>' + h(pgLabel(p.tanggal)) + '</b><span>' + (p.sisi === 'samping' ? 'Samping' : 'Depan') + '</span></span><span class="grow cp-row-t">Ketuk untuk melihat</span>' + icon('chevron-right') + '</button>').join('') + '</div>'
       : '<p class="cp-empty">' + icon('camera') + ' Belum ada foto. Klien mengunggah foto dari portalnya; foto hanya bisa dilihat klien dan coach.</p>';
     html += '<div class="px-sec cp-sec"><h3>Badge</h3><span>' + earned.length + ' diraih</span></div>' +
-      (earned.length ? '<div class="pg-pills cp-badges">' + earned.map(b => '<span class="pill">' + h(pgShortBadge(b)) + '</span>').join('') + '</div>' : '<p class="cp-empty">Belum ada badge.</p>');
+      (earned.length ? '<p class="cp-badges">' + earned.map(b => h(pgShortBadge(b))).join(' · ') + '</p>' : '<p class="cp-empty">Belum ada badge.</p>');
     return html;
   }
   window.cpPhotoView = function (memberId, photoId) { pg.mode = 'admin'; pg.memberId = String(memberId); window.pgViewPhoto(photoId); pg.fromTab = true; };
@@ -21998,6 +22063,7 @@ div.nb-row { cursor: default; }
     const key = String(memberId);
     const hh = $('cp-pg-hist'); if (hh && hh.getAttribute('data-member') === key) setHTML(hh, cpPgHistHtml(key));
     const f = $('cp-pg-foto'); if (f && f.getAttribute('data-member') === key) setHTML(f, cpFotoHtml(key));
+    cpMetaPaint(key);
     paintIcons();
   };
 
@@ -22007,17 +22073,18 @@ div.nb-row { cursor: default; }
     const d = insD();
     if (!d) return insSkel('Minggu ini');
     const t = d.training, w = t.week, a = d.activity;
-    if (!w.days.now && !w.days.avg && !t.strength.length) return insightHeroHtml({ eyebrow: 'Minggu ini', empty: 'Belum ada latihan tercatat. Mulai latihan dari kartu klien di atas.' });
+    const fold = body => cpFold('akt', 'Aktivitas', w.days.now + ' hari latihan minggu ini', body);
+    if (!w.days.now && !w.days.avg && !t.strength.length) return fold(insightHeroHtml({ eyebrow: 'Minggu ini', empty: 'Belum ada latihan tercatat. Mulai latihan dari kartu klien di atas.' }));
     const pct = x => x.pct == null ? '' : (x.pct > 0 ? '↑' : x.pct < 0 ? '↓' : '') + Math.abs(x.pct) + '%';
     const stats = [{ v: String(w.days.now), l: 'Hari latihan', d: w.baseline ? 'rata-rata ' + w.days.avg : '' }, { v: w.sets.now + '', l: 'Set kerja', d: pct(w.sets) }, { v: Math.round(w.volume.now / 100) / 10 + 'k', d: pct(w.volume), l: 'Volume (kg)' }];
     if (w.rpe != null) stats.push({ v: insNum(w.rpe), l: 'RPE rata-rata' });
     else if (w.rasa != null) stats.push({ v: insNum(w.rasa) + '/5', l: 'Rasa latihan' });
     else if (w.durasi.now) stats.push({ v: Math.round(w.durasi.now / 60) + '', d: 'mnt', l: 'Durasi' });
     const hero = insightHeroHtml({ eyebrow: 'Minggu ini vs biasanya', stats: stats.slice(0, 4), text: t.text });
-    if (!a) return hero;
+    if (!a) return fold(hero);
     const adh = a.adherence && a.adherence.length ? a.adherence[a.adherence.length - 1] : null;
-    return hero + '<div class="card cp-card-pad cp-act-card"><div class="cp-act-head"><b>Aktivitas</b><span class="li-sub">12 minggu · sesi, latihan, catat makan</span></div>' + heatHtml(a.levels) +
-      '<div class="cp-act-t"><p><b class="num">' + a.active + '</b><span>dari 84 hari aktif</span></p>' + (adh ? '<p><b class="num">' + adh.done + ' / ' + adh.planned + '</b><span>hari program minggu ini</span></p>' : '') + '</div></div>';
+    return fold(hero + '<div class="card cp-card-pad cp-act-card"><div class="cp-act-head"><b>Aktivitas</b><span class="li-sub">12 minggu · sesi, latihan, catat makan</span></div>' + heatHtml(a.levels) +
+      '<div class="cp-act-t"><p><b class="num">' + a.active + '</b><span>dari 84 hari aktif</span></p>' + (adh ? '<p><b class="num">' + adh.done + ' / ' + adh.planned + '</b><span>hari program minggu ini</span></p>' : '') + '</div></div>');
   }
   function cpStrengthHtml(memberId) {
     const d = insD(); if (!d || !d.training.strength.length) return '';
@@ -22033,7 +22100,7 @@ div.nb-row { cursor: default; }
         (s.stalled ? '<p class="li-sub cp-warn">Tidak naik 3 minggu: coba +1 rep atau +2,5 kg.</p>' : '') +
         (pts.length > 1 ? pgChartSvg(pts, 'v', 'kg') : '') + '</div></details>';
     }).join('');
-    return '<div class="px-sec cp-sec"><h3>Kekuatan</h3><span>perkiraan 1RM · ketuk untuk grafik</span></div><div class="card cp-list-card">' + rows + '</div>';
+    return cpFold('kuat', 'Kekuatan', d.training.strength.length + ' gerakan', '<div class="cp-list-card">' + rows + '</div><p class="li-sub cp-hint">Perkiraan 1RM. Ketuk gerakan untuk grafik.</p>');
   }
   function cpVolumeHtml(memberId) {
     const d = insD(), wd = wkAdmin[String(memberId)], st = wd && wd.stats;
@@ -22047,7 +22114,8 @@ div.nb-row { cursor: default; }
       if (bal.missed.length) notes.push('Belum dilatih 2 minggu: ' + bal.missed.join(', ') + '.');
       if (notes.length) body += '<ul class="ins-notes">' + notes.map(n => '<li>' + h(n) + '</li>').join('') + '</ul>';
     }
-    return '<div class="px-sec cp-sec"><h3>Volume &amp; keseimbangan</h3><span>90 hari</span></div><div class="card cp-card-pad cp-vol">' + body + '</div>';
+    const wks = st && st.weeks || [], lastW = wks.length ? wks[wks.length - 1] : null;
+    return cpFold('vol', 'Volume & keseimbangan', lastW && lastW.volume != null ? pgNum(Math.round(lastW.volume)) + ' kg minggu ini' : '90 hari', '<div class="cp-vol">' + body + '</div>');
   }
   // Riwayat latihan: baris ringkas; ketuk = ubah hari itu (90 hari terakhir). Yang masih di antrean tampil dengan statusnya.
   const cpw = { member: '', all: false };
@@ -22061,10 +22129,11 @@ div.nb-row { cursor: default; }
       '<button type="button" class="btn btn-secondary btn-sm" onclick="window.loadClientBundle(\'' + h(key) + '\', { force: true })">' + icon('refresh-cw') + 'Coba lagi</button></div>';
     if (!days.length && !pend.length) return wd ? '<div class="px-sec cp-sec"><h3>Riwayat latihan</h3></div><p class="cp-empty">' + icon('dumbbell') + ' Belum ada latihan tercatat.</p>' : '';
     const ses = {}; ((wd && wd.sessions) || []).forEach(x => { ses[x.tanggal] = x; });
-    const max = cpw.all ? days.length : 5, id = h(key);
-    const rows = pend.map(q => window.wkHistPend(q)).join('') + days.slice(0, max).map(d => window.wkHistRow('admin', key, d, ses[d.tanggal])).join('');
-    return '<div class="px-sec cp-sec"><h3>Riwayat latihan</h3><span>' + days.length + ' hari · ketuk untuk lihat</span></div><div class="card cp-list-card">' + rows +
-      (days.length > max ? '<button type="button" class="wd-hmore" onclick="window.cpWkAll(\'' + id + '\')">Tampilkan semua (' + days.length + ')</button>' : '') + '</div>';
+    const max = cpw.all ? days.length : 9, id = h(key);
+    const row = d => window.wkHistRow('admin', key, d, ses[d.tanggal]);
+    const older = days.slice(1, max).map(row).join('') + (days.length > max ? '<button type="button" class="wd-hmore" onclick="window.cpWkAll(\'' + id + '\')">Tampilkan semua (' + days.length + ')</button>' : '');
+    return '<div class="px-sec cp-sec"><h3>Latihan terakhir</h3><span>ketuk untuk lihat</span></div><div class="card cp-list-card">' + pend.map(q => window.wkHistPend(q)).join('') + (days.length ? row(days[0]) : '') + '</div>' +
+      (days.length > 1 ? cpFold('riwayat', 'Riwayat latihan', (days.length - 1) + ' hari sebelumnya', '<div class="cp-list-card">' + older + '</div>') : '');
   }
   window.cpWkAll = function (memberId) { cpw.all = true; window.cpLatRender(memberId); };
   window.cpLatRender = function (memberId) {
@@ -22078,7 +22147,7 @@ div.nb-row { cursor: default; }
   // ── Bagikan (ikon di kepala): kartu yang cocok dengan tab yang terbuka; editor kartu tetap bisa ganti kartu ──
   window.cpShare = function (memberId) {
     const t = ui.cpTab && String(ui.cpTab.id) === String(memberId) ? ui.cpTab.name : 'ringkasan';
-    const kind = t === 'progres' ? (cpg.seg === 'ukuran' ? 'ukuran' : 'progres') : t === 'latihan' ? 'latihan' : t === 'gizi' ? 'gizi' : 'rekap';
+    const kind = t === 'progres' ? (cpFoldState().ukuran ? 'ukuran' : 'progres') : t === 'latihan' ? 'latihan' : t === 'gizi' ? 'gizi' : 'rekap';
     window.shareCard(kind, String(memberId));
   };
 
@@ -24881,14 +24950,14 @@ div.nb-row { cursor: default; }
   window.lockCardHtml = function (m) {
     if (window.lockOn !== true || !m || !Array.isArray(m.locks)) return '';
     const n = m.locks.length;
-    return '<div class="px-sec cp-sec" id="profile-lock-sec"><h3>Fitur klien</h3><span id="profile-lock-n">' + (n ? n + ' terkunci' : 'Semua terbuka') + '</span></div><div class="card cp-card-pad stack" id="profile-lock-wrap" style="gap:12px">' + lkRowsHtml(m) + '</div>';
+    return window.cpFold('lock', 'Fitur klien', n ? n + ' terkunci' : 'Semua terbuka', '<div class="stack" id="profile-lock-wrap" style="gap:12px">' + lkRowsHtml(m) + '</div>');
   };
   window.lockToggle = function (memberId, input) {
     const m = window.members.find(x => String(x.id) === String(memberId)); if (!m) return;
     const was = m.locks;
     const next = LK_KEYS.filter(k => { const el = document.querySelector('#profile-lock-list input[data-lock="' + k + '"]'); return el && !el.checked; });
     m.locks = next;
-    const redraw = function () { const w = $('profile-lock-wrap'); if (w) w.innerHTML = lkRowsHtml(m); const n = $('profile-lock-n'); if (n) n.textContent = lkStored(m).length ? lkStored(m).length + ' terkunci' : 'Semua terbuka'; };
+    const redraw = function () { const w = $('profile-lock-wrap'); if (w) w.innerHTML = lkRowsHtml(m); const n = document.querySelector('#detail-body [data-cpm="lock"]'); if (n) n.textContent = lkStored(m).length ? lkStored(m).length + ' terkunci' : 'Semua terbuka'; };
     redraw();
     optimistic({ q: { mode: 'admin', fn: 'setMemberLocks', args: [memberId, next] }, ok: 'Kunci klien disimpan.', label: 'Kunci fitur klien',
       then: function (res) { if (res && Array.isArray(res.locks)) { m.locks = res.locks; redraw(); } },
@@ -24897,7 +24966,7 @@ div.nb-row { cursor: default; }
   // Menu ⋯ klien: lompat ke kartu.
   window.lockJump = function () {
     if (window.cpTab) window.cpTab('data');
-    setTimeout(function () { const el = $('profile-lock-sec'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80);
+    setTimeout(function () { window.cpFoldShow('lock', true); }, 80);
   };
   window.lockMoreRow = function () {
     return window.lockOn === true ? '<button type="button" class="cpm-row" onclick="window.cpMoreGo(\'kunci\')">' + icon('lock') + '<span class="grow"><b>Fitur klien</b><span>Kunci Makan, Latihan, dan lainnya</span></span>' + icon('chevron-right') + '</button>' : '';

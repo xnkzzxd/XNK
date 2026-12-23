@@ -722,6 +722,8 @@ async function contrastReport(page) {
       await page.waitForTimeout(800);
       await page.evaluate(() => window.cpTab('data'));
       await page.waitForTimeout(500);
+      check(!(await visible(page, '#profile-lock-wrap')), 'panel: "Fitur klien" starts as one closed line on the Data tab');
+      await page.evaluate(() => window.cpFoldShow('lock'));
       check(await visible(page, '#profile-lock-wrap') && await page.locator('#profile-lock-list input[data-lock]').count() === 5, 'panel: client Data tab has the "Fitur klien" card with five switches');
       check(await page.locator('#profile-lock-list input[data-lock="makan"]:not(:checked)').count() === 1 && await page.locator('#profile-lock-list input[data-lock="latihan"]:checked').count() === 1, 'panel: on = the client has the feature (Makan is locked, Latihan open)');
       await page.evaluate(() => document.querySelector('#profile-lock-list input[data-lock="latihan"]').click());   // the card sits under the tab bar: click the input itself
@@ -855,6 +857,7 @@ async function contrastReport(page) {
     await page.waitForTimeout(700);
     await page.evaluate(() => window.cpTab('gizi'));
     await page.waitForTimeout(1500);
+    await page.evaluate(() => window.cpFoldShow('buku'));
     check(await visible(page, '#cf-add'), 'Gizi tab: "Catat" for the coach');
     await page.click('#cf-add');
     await page.waitForTimeout(1200);
@@ -867,7 +870,7 @@ async function contrastReport(page) {
     const fl = env.sheet('FoodLog').rows.slice(1).filter(r => r[1] === 'PT-A' && /^coach-/.test(String(r[14] || '')));
     check(fl.length === 1, 'Gizi tab: the coach logs a food for the client (marked coach)');
     await page.waitForTimeout(500);
-    await page.evaluate(() => { document.querySelectorAll('#profile-nut-wrap details.cp-diary').forEach(f => { f.open = true; }); });
+    await page.evaluate(() => { window.cpFoldShow('buku'); document.querySelectorAll('#profile-nut-wrap details.cp-diary').forEach(f => { f.open = true; }); });
     const chip = page.locator('#profile-nut-wrap .cp-diary .cf-fb .chip').first();
     if (await chip.count()) {
       await chip.click();
@@ -1910,10 +1913,9 @@ async function contrastReport(page) {
     await shot(page, 'admin-client-tabs');
     await page.evaluate(() => window.cpTab('progres'));
     await page.waitForTimeout(300);
-    check(await visible(page, '#detail-body .cp-pgseg') && (await page.locator('#detail-body .cp-pgseg [data-cpseg]').count()) === 4 && await visible(page, '#cp-ph-progress'), 'client page: Progres opens on its Ringkasan sub-tab (Ringkasan, Ukuran, Tes, Foto)');
-    await page.evaluate(() => window.cpPgSeg('ukuran'));
-    await page.waitForTimeout(150);
-    check(await visible(page, '#profile-progress-wrap') && (await page.textContent('#profile-progress-wrap')).includes('Belum ada catatan'), 'client page: a Progres section is shown');
+    check((await page.locator('#detail-body [data-cppane="progres"] details.cp-fold[data-fold]').count()) >= 4 && (await page.locator('#detail-body [data-cppane="progres"] details.cp-fold[open]').count()) === 0, 'client page: Progres opens with all measures, tests, photos and moments closed to one line each');
+    check(await visible(page, '#profile-progress-wrap') && (await page.textContent('#profile-progress-wrap')).includes('Belum ada catatan'), 'client page: the chart section is open on Progres');
+    await page.evaluate(() => window.cpFoldShow('tes'));
     await page.waitForTimeout(500);
     check((await page.textContent('#profile-tests-wrap')).includes('Tes kebugaran'), 'client page: fitness tests are in the Progres tab (Fase AC)');
     await page.evaluate(() => window.cpTab('perawatan'));   // nama lama → tab Data
@@ -1922,8 +1924,8 @@ async function contrastReport(page) {
     check(await visible(page, '#profile-care-wrap') && ['Profil', 'Kesehatan', 'Assessment', 'Catatan privat', 'Masukan klien', 'Pengingat WhatsApp'].every(t => careTxt.includes(t)), 'client page: the Data tab (old name "perawatan") is a hub: profile, health, assessment, private notes, feedback, reminders');
     await page.evaluate(() => window.cpTab('gizi'));
     await page.waitForTimeout(400);
-    const gzCols = await page.evaluate(() => Array.from(document.querySelectorAll('#profile-nut-wrap > .cp-col')).map(c => { const r = c.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }));
-    check(gzCols.length === 2 && gzCols[1][0] > gzCols[0][0] && Math.abs(gzCols[1][1] - gzCols[0][1]) <= 2 && (await elOverflow(page, '#detail-body')) <= 1, 'wide client page: the Gizi tab has the numbers on the left and the coach inputs on the right ' + JSON.stringify(gzCols));
+    check((await page.locator('#profile-nut-wrap > details.cp-fold').count()) >= 1 && (await page.locator('#profile-nut-wrap details.cp-fold[open]').count()) === 0 && (await elOverflow(page, '#detail-body')) <= 1, 'wide client page: the Gizi tab shows today, the rest closed to one line each, no sideways scroll');
+    await page.evaluate(() => window.cpFoldShow('dasar'));
     // Fase AC (Wave 4): satu tautan "Ubah data gizi" di kepala Data & dasar; tanpa tombol bagikan atau deretan tombol di tab.
     const gzBtns = await page.evaluate(() => Array.from(document.querySelectorAll('#detail-body [data-cppane="gizi"] button')).filter(b => !b.classList.contains('cp-row') && !b.closest('summary') && b.getClientRects().length).map(b => b.textContent.trim()));
     check(gzBtns.length <= 4 && gzBtns.includes('Ubah data gizi') && (await page.locator('#detail-body [data-cppane="gizi"] [onclick*="shareCard"]').count()) === 0, 'Gizi tab: one "Ubah data gizi" link, no share buttons or button rows ' + JSON.stringify(gzBtns));
@@ -2172,10 +2174,10 @@ async function contrastReport(page) {
     await page.evaluate(() => window.closeModal());
     await page.waitForTimeout(500);
     check((await page.locator('#cp-ins-latihan svg.pg-chart').count()) >= 1 && (await overflowX(page)) <= 0, 'workout charts: the Latihan tab shows weekly volume without sideways scroll');
-    check((await page.textContent('#cp-wk-hist')).includes('Riwayat latihan') && (await page.locator('#cp-wk-hist button.wd-hrow[aria-label^="Detail latihan"]').count()) === 1, 'workout history: the logged day is a row that opens the view (Sinkron T-3005)');
+    check((await page.textContent('#cp-wk-hist')).includes('Latihan terakhir') && (await page.locator('#cp-wk-hist button.wd-hrow[aria-label^="Detail latihan"]').count()) === 1, 'workout history: the logged day is a row that opens the view (Sinkron T-3005)');
     check((await page.locator('#detail-body .cp-pane[data-cppane="latihan"] [onclick*="shareCard"]').count()) === 0, 'Latihan tab: no share buttons inside the tab (Bagikan is the header icon)');
-    const latCols = await page.evaluate(() => { const a = document.getElementById('profile-program-wrap').getBoundingClientRect(), b = document.getElementById('cp-ph-latihan').getBoundingClientRect(); return [Math.round(a.left), Math.round(a.top), Math.round(b.left), Math.round(b.top)]; });
-    check(latCols[0] < latCols[2] && Math.abs(latCols[1] - latCols[3]) <= 4, 'wide client page: Latihan splits into two columns, program and history left, numbers right ' + JSON.stringify(latCols));
+    const latCols = await page.evaluate(() => { const a = document.getElementById('profile-program-wrap').getBoundingClientRect(), b = document.getElementById('cp-wk-hist').getBoundingClientRect(); return [Math.round(a.left), Math.round(a.bottom), Math.round(b.left), Math.round(b.top), Math.round(a.width), Math.round(b.width)]; });
+    check(latCols[0] === latCols[2] && latCols[3] >= latCols[1] - 2 && Math.abs(latCols[4] - latCols[5]) <= 2, 'wide client page: Latihan is one full-width column, program first then the last workout ' + JSON.stringify(latCols));
     await page.click('#cp-wk-hist button.wd-hrow[aria-label^="Detail latihan"]');
     await page.waitForTimeout(600);
     check(await visible(page, '#sheet-wkday'), 'workout history: tapping a row opens the read-only view');
@@ -2184,19 +2186,19 @@ async function contrastReport(page) {
     check(await visible(page, '#wl-screen'), 'workout history: Edit in the view reopens that day in the logger');
     await page.evaluate(() => window.wlDiscard(true));
     await page.waitForTimeout(600);
-    await page.evaluate(() => { window.cpTab('progres'); window.cpPgSeg('ringkasan'); });
+    await page.evaluate(() => { window.cpTab('progres'); window.cpFoldShow('momen'); window.cpFoldShow('foto'); });
     await page.waitForTimeout(300);
     const pgPane = '#detail-body [data-cppane="progres"]';
     check((await page.textContent(pgPane)).includes('Sesi selesai') && (await page.textContent(pgPane)).includes('Minggu beruntun') && (await page.textContent('#cp-pg-foto')).includes('10 sesi'), 'client page: streak, completed sessions and earned badges are summarised');
     // Fase AC Wave 2: sub-tab tanpa panggilan; tombol per sub-tab sedikit (baris yang bisa diketuk tidak dihitung); tanpa tombol bagikan.
     const callsPg = calls.length, pgCtl = {};
-    for (const k of ['ukuran', 'tes', 'foto', 'ringkasan']) {
-      await page.evaluate(x => window.cpPgSeg(x), k);
+    for (const k of ['ukuran', 'tes', 'foto', 'momen']) {
+      await page.evaluate(x => { document.querySelectorAll('#detail-body details.cp-fold').forEach(d => { d.open = d.dataset.fold === x; }); }, k);
       await page.waitForTimeout(120);
       pgCtl[k] = await page.evaluate(() => Array.from(document.querySelectorAll('#detail-body [data-cppane="progres"] button, #detail-body [data-cppane="progres"] select, #detail-body [data-cppane="progres"] input')).filter(e => !e.closest('.cp-row') && !e.classList.contains('cp-row') && e.getClientRects().length && e.getBoundingClientRect().width > 0).length);
     }
-    check(calls.length === callsPg, 'progres: switching sub-tabs makes no server call (' + calls.slice(callsPg).join(',') + ')');
-    check(Object.values(pgCtl).every(n => n <= 8), 'progres: at most 8 controls per sub-tab, rows aside ' + JSON.stringify(pgCtl));
+    check(calls.length === callsPg, 'progres: opening folds makes no server call (' + calls.slice(callsPg).join(',') + ')');
+    check(Object.values(pgCtl).every(n => n <= 8), 'progres: at most 8 controls with one fold open, rows aside ' + JSON.stringify(pgCtl));
     check((await page.locator('#detail-body .cp-pane [onclick*="shareCard"]').count()) === 0, 'client page: no share buttons inside the tabs (Bagikan is the header icon)');
     await page.click('#detail-body .cp-card .cp-act:has-text("Catat ukuran")');
     await page.waitForTimeout(600);
@@ -2206,12 +2208,12 @@ async function contrastReport(page) {
     await page.waitForTimeout(800);
     const crow = env.sheet('Progress').rows.find(r => r[1] === 'PT-A' && r[5] === 'coach');
     check(!!crow && crow[3] === 73, 'client page: a coach entry is saved and marked "coach"');
-    await page.evaluate(() => window.cpPgSeg('ukuran'));
+    await page.evaluate(() => window.cpFoldShow('ukuran'));
     await page.waitForTimeout(200);
     check((await page.textContent('#cp-pg-hist')).includes('coach') && (await page.textContent('#cp-pg-hist')).includes('73'), 'client page: the entry and its author are listed');
     const chartW = await page.evaluate(() => { const c = document.querySelector('#profile-progress-wrap .pg-chart'); return c ? Math.round(c.getBoundingClientRect().width) : 0; });
-    check(chartW >= 200 && chartW <= 420, 'wide client page: the progress chart keeps a sensible size (' + chartW + ' px)');
-    check((await page.locator('#profile-progress-wrap .pg-chart').count()) === 1, 'progres: one chart at a time, picked with the measure chips');
+    check(chartW >= 200 && chartW <= 560, 'wide client page: the progress chart keeps a sensible size (' + chartW + ' px)');
+    check((await page.locator('#profile-progress-wrap .pg-chart').count()) === 1, 'progres: one chart at a time, picked with one select');
     await page.click('#cp-pg-hist .cp-row:has-text("coach")');
     await page.waitForTimeout(400);
     check(await visible(page, '#sheet-cp-row') && (await page.textContent('#cpr-body')).includes('73'), 'progres: tapping a measurement row opens its sheet with the values');
@@ -2224,7 +2226,7 @@ async function contrastReport(page) {
     env.call('uploadMyProgressPhoto', env.memberToken(KEY_A), 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'image/png', 'depan');
     await page.evaluate(() => window.loadClientBundle('PT-A', { force: true }));
     await page.waitForTimeout(900);
-    await page.evaluate(() => window.cpPgSeg('foto'));
+    await page.evaluate(() => window.cpFoldShow('foto'));
     await page.waitForTimeout(200);
     const callsF = calls.length;
     await page.click('#cp-pg-foto .cp-row');
@@ -2233,7 +2235,7 @@ async function contrastReport(page) {
     check(await page.evaluate(() => document.getElementById('pg-view-del').classList.contains('hide')), 'progres: the coach can view a photo but not delete it');
     await page.evaluate(() => window.pgClosePhotoView());
     await page.waitForTimeout(500);
-    check(!(await visible(page, '#sheet-photo-view')) && !(await visible(page, '#sheet-progress-photos')) && await visible(page, '#cp-pg-foto'), 'progres: closing the photo returns to the Foto sub-tab');
+    check(!(await visible(page, '#sheet-photo-view')) && !(await visible(page, '#sheet-progress-photos')) && await visible(page, '#cp-pg-foto'), 'progres: closing the photo returns to the open Foto section');
     await shot(page, 'admin-client-progres-foto');
     noErrors(errors);
     await context.close();
@@ -3270,6 +3272,56 @@ async function contrastReport(page) {
       await p.context.close();
     })().catch(sectionCrash);
   }
+
+  // ── T-3501: halaman klien — lima tab × tujuh lebar × dua tema, baris tertutup dan terbuka ──────────
+  console.log('Halaman klien (T-3501): lebar, tema, kontras');
+  await (async () => {
+    const audit = ()=>{
+    const body=document.getElementById('detail-body'),pane=[...body.querySelectorAll('[data-cppane]')].find(x=>!x.classList.contains('hide'));
+    const out=[];const seen=new Set();const add=m=>{if(!seen.has(m)){seen.add(m);out.push(m)}};
+    if(body.scrollWidth-body.clientWidth>1)add('sideways scroll '+(body.scrollWidth-body.clientWidth));
+    const rgb=c=>{const d=document.createElement('canvas');d.width=d.height=1;const g=d.getContext('2d',{willReadFrequently:true});g.fillStyle=c;g.fillRect(0,0,1,1);return g.getImageData(0,0,1,1).data};
+    const lum=c=>[0,1,2].map(i=>c[i]/255).map(x=>x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0);
+    const bgOf=e=>{for(;e;e=e.parentElement){const c=rgb(getComputedStyle(e).backgroundColor);if(c[3]>200)return c}return rgb(getComputedStyle(document.body).backgroundColor)};
+    for(const el of body.querySelector('.cp').querySelectorAll('*')){
+     if(el.closest('.hide,svg,.week-x i,.avatar')||!el.getClientRects().length)continue;
+     const tx=[...el.childNodes].filter(n=>n.nodeType===3&&n.textContent.trim()).map(n=>n.textContent.trim()).join(' ');if(!tx)continue;
+     const cs=getComputedStyle(el),rc=el.getBoundingClientRect();if(rc.width<2)continue;
+     const card=el.closest('.card,.card-ink,.px-tile,details.fold');
+     if(card&&!el.closest('.truncate,.fold-m')){const c=card.getBoundingClientRect();if(rc.right>c.right+1||rc.left<c.left-1)add('outside card: '+tx.slice(0,30))}
+     if(parseFloat(cs.fontSize)<12.9)add('small '+cs.fontSize+' '+el.className+': '+tx.slice(0,20));
+     const f=rgb(cs.color),g=bgOf(el),x=lum(f),y=lum(g),ratio=(Math.max(x,y)+.05)/(Math.min(x,y)+.05);
+     if(ratio<4.5)add('contrast '+ratio.toFixed(1)+' '+el.tagName+'.'+el.className+': '+tx.slice(0,20));
+    }
+    const cols=[...pane.children].filter(c=>c.getClientRects().length&&c.getBoundingClientRect().height>0);
+    if(getComputedStyle(pane).display==='grid'){const by={};cols.forEach(c=>{const r=c.getBoundingClientRect(),k=Math.round(r.left);if(r.width<pane.getBoundingClientRect().width*.7)by[k]=(by[k]||0)+r.height});const v=Object.values(by);if(v.length===2&&Math.min(...v)/Math.max(...v)<.4)add('unbalanced '+v.map(Math.round))}
+    return {h:body.scrollHeight,out};
+   };
+    const env = richEnv(), adminTok = env.adminToken();
+    env.call('saveMemberProgram', adminTok, 'PT-A', '# Hari A\nSquat | 3x10\nPlank | 3x30 detik\n\n# Hari B\nBench press | 4x8');
+    for (const [w, ht] of [[390, 844], [600, 800], [716, 767], [900, 800], [1200, 800], [1366, 768], [1920, 1080]]) {
+      for (const scheme of ['light', 'dark']) {
+        const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: adminTok }, { viewport: { width: w, height: ht }, colorScheme: scheme, reducedMotion: 'reduce', wait: 1500 });
+        await page.evaluate(() => window.navigate('clients'));
+        await page.evaluate(() => window.openProfile('PT-A'));
+        await page.waitForTimeout(1200);
+        const bad = [], tall = [];
+        for (const tab of ['ringkasan', 'progres', 'latihan', 'gizi', 'data']) {
+          for (const open of [false, true]) {
+            await page.evaluate(([t, o]) => { window.cpTab(t); document.querySelectorAll('#detail-body details.cp-fold').forEach(d => { d.open = o; }); }, [tab, open]);
+            await page.waitForTimeout(150);
+            const r = await page.evaluate(audit);
+            r.out.forEach(x => bad.push(tab + (open ? ' open: ' : ': ') + x));
+            if (w === 390 && !open && r.h > 2 * ht) tall.push(tab + ' ' + r.h);
+          }
+        }
+        check(!bad.length, w + ' px ' + scheme + ': no sideways scroll, no text outside its card, text >= 13 px and >= 4.5:1, columns balanced ' + bad.slice(0, 6).join(' | '));
+        if (w === 390) check(!tall.length, w + ' px ' + scheme + ': every tab is at most two screens with its folds closed ' + tall.join(', '));
+        noErrors(errors);
+        await context.close();
+      }
+    }
+  })().catch(sectionCrash);
 
   // ── Tema manual ───────────────────────────────────────────────────────────
   console.log('Tema manual');

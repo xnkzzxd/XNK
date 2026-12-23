@@ -128,9 +128,9 @@
 /* Tab terang yang menempel di atas isi */
 .cp-tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 2px; margin: 0 -16px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; background: var(--bg); border-bottom: 1px solid var(--border); }
 .cp-tabs::-webkit-scrollbar { display: none; }
-.cp-tab { flex: 1 0 auto; min-height: 48px; padding: 0 10px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--fg-muted); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
-.cp-tab.active { color: var(--fg); border-bottom-color: var(--fg); }
-.cp-tab:focus-visible { outline: 2px solid var(--fg); outline-offset: -4px; border-radius: 8px; }
+.cp-tab { flex: 1 0 auto; min-height: 44px; padding: 0 10px; margin: 3px 0; background: none; border: 0; border-radius: var(--r-md); color: var(--fg-muted); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
+.cp-tab.active { color: var(--bg); background: var(--fg); }
+.cp-tab:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 @media (min-width: 768px) { .cp-tabs { background: var(--surface); } }   /* panel (tablet & PC) berlatar --surface */
 
 /* Bagian: kepala ala portal, satu tautan di kanan */
@@ -164,11 +164,7 @@
 .cp-week-foot { margin-top: 12px; font-size: var(--fs-sm); color: var(--fg-muted); }
 .cp-week-foot b { color: var(--fg); }
 
-/* Sesi: segmen terang + baris ringkas */
-.cp-seg { margin-left: auto; background: var(--surface-3); }
-.cp-seg button { min-height: 40px; padding: 0 12px; color: var(--fg-muted); }
-.cp-seg button.active { background: var(--surface); color: var(--fg); box-shadow: var(--shadow-1); }
-.cp-seg button .num { font-weight: 600; color: var(--fg-muted); margin-left: 2px; }
+/* Sesi: baris ringkas */
 .cp-list-card { padding: 0; overflow: hidden; }
 .cp-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 16px; background: none; border: 0; border-top: 1px solid var(--border); color: inherit; text-align: left; }
 .cp-row:first-child { border-top: 0; }
@@ -183,9 +179,12 @@
 .cp-list-card > .cp-empty { padding: 16px; }
 @media (hover: hover) { .cp-row:hover { background: var(--surface-2); } }
 
-/* Data: hub ala "Saya" */
-.cp-tiles .px-tile { min-height: 7rem; }
-.cp-tiles .px-tile span { overflow-wrap: anywhere; }
+/* Data: enam kartu selebar panel (2 per baris, 3 mulai 560 px), sama tinggi, kata tidak dipotong di tengah. */
+#profile-care-wrap { container-type: inline-size; }
+.detail[data-kind="client"] #profile-care-wrap .cp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+.cp-tiles .px-tile { min-height: 7rem; min-width: 0; }
+.cp-tiles .px-tile span { overflow-wrap: break-word; }
+@container (min-width: 560px) { .detail[data-kind="client"] #profile-care-wrap .cp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* Menu ⋯ */
 .cpm-group + .cpm-group { margin-top: 16px; }
@@ -221,40 +220,31 @@
     #app.detail-wide .cp-act { flex: 0 0 auto; flex-direction: row; min-height: 44px; padding: 0 14px; gap: 8px; font-size: var(--fs-sm); }
     #app.detail-wide .cp-act svg.lucide { width: 18px; min-height: 18px; }
     #app.detail-wide .cp-act-main { background: var(--on-ink); color: var(--ink); border-color: transparent; }
-    #app.detail-wide .cp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   @container (min-width: 700px) {
     #app.detail-wide .cp-pane[data-cppane="ringkasan"] { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px 24px; align-items: start; }
     #app.detail-wide .cp-pane[data-cppane="ringkasan"] > .cp-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-    #app.detail-wide .cp-pane[data-cppane="latihan"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 24px; align-items: start; }
-    #app.detail-wide .cp-pane[data-cppane="latihan"] > .cp-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-    #app.detail-wide .cp-pane[data-cppane="latihan"] .cp-days { grid-template-columns: 1fr; }
-    /* Progres › Ukuran: grafik kiri, riwayat kanan (tanpa ruang kosong di samping grafik); lingkar & simetri selebar panel. */
-    #app.detail-wide [data-cppg="ukuran"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 24px; align-items: start; }
-    #app.detail-wide [data-cppg="ukuran"] > #profile-progress-wrap { grid-column: 1; grid-row: 1; }
-    #app.detail-wide [data-cppg="ukuran"] > #cp-pg-hist { grid-column: 2; grid-row: 1; }
-    #app.detail-wide [data-cppg="ukuran"] > #cp-ins-measures { grid-column: 1 / -1; grid-row: 2; }
-    #app.detail-wide [data-cppg="ukuran"] > :empty { display: none; }
-    #app.detail-wide [data-cppg="ukuran"] .pg-chart { max-width: none; }
+    #app.detail-wide .cp-pane[data-cppane="ringkasan"] > #cp-sess { grid-column: 1 / -1; min-width: 0; }
+    /* Progres: rapor dan grafik berdampingan; baris tertutup selebar panel. */
+    #app.detail-wide .cp-pane[data-cppane="progres"]:not(.hide) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 24px; align-items: start; }
+    #app.detail-wide .cp-pane[data-cppane="progres"] > * { grid-column: 1 / -1; min-width: 0; }
+    #app.detail-wide .cp-pane[data-cppane="progres"] > #cp-ph-progress:not(:empty) { grid-column: 1; }
+    #app.detail-wide .cp-pane[data-cppane="progres"] > #cp-ph-progress:not(:empty) + #profile-progress-wrap { grid-column: 2; }
+    #app.detail-wide .cp-pane[data-cppane="progres"] > :empty { display: none; }
   }
 }
 html.big-text .cp-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* HP: kartu tetap pendek — nomor ada di Data › Profil dan jadwal berikutnya tepat di bawah kartu. */
 @media (max-width: 767px) { .cp-card .cp-phone, .cp-card .cp-left-next { display: none; } .cp-card { padding: 14px 16px; gap: 10px; } .cp-act { min-height: 54px; padding: 6px 4px; } .cp-meter { margin-top: 6px; } }
-/* ── Progres (Wave 2): sub-tab, satu grafik dengan pilihan ukuran, momen, baris riwayat ── */
-.detail[data-kind="client"] .cp-pgseg { margin: 0; width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.detail[data-kind="client"] .cp-pgseg button { padding: 0 6px; }
-.cp-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
-.cp-pick .chip { min-height: 40px; }
-.cp-pick-more { width: auto; min-width: 9rem; min-height: 40px; flex: 0 1 auto; }
+/* ── Progres (Wave 2): satu grafik dengan pilihan ukuran, momen, baris riwayat ── */
 .cp-chart-card .pg-block { margin: 0; }
 .detail[data-kind="client"] .mom-ic { background: var(--surface-3); color: var(--fg); }
-.cp-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.cp-pick { width: 100%; min-height: 44px; margin-bottom: 14px; }
+.cp-badges { margin: 0 2px; font-size: var(--fs-sm); line-height: 1.7; }
 .cp-danger { color: var(--danger); }
 .cp-danger svg.lucide { color: var(--danger); }
 /* ── Latihan (Wave 3): program per hari, minggu ini, kekuatan (lipat), volume, riwayat ── */
 .cp-sec-r { display: inline-flex; align-items: center; gap: 10px; }
-.cp-sec-r .pill { font-size: var(--fs-xs); }
 #cp-ph-latihan .ih-stats { grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); row-gap: 12px; }
 .cp-prof { margin: -4px 2px 0; font-size: var(--fs-sm); color: var(--fg-muted); }
 .cp-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 12px; align-items: start; }
@@ -278,12 +268,6 @@ details.cp-day[open] .cp-day-names { display: none; }
 .cp-act-t p { margin: 0; display: flex; flex-direction: column; }
 .cp-act-t b { font-size: var(--fs-xl); font-weight: 800; line-height: 1.1; }
 .cp-act-t span { font-size: var(--fs-xs); color: var(--fg-muted); }
-/* HP: Program → Minggu ini → Kekuatan/Volume → Riwayat (kolom PC memakai display:contents di HP) */
-.cp-pane[data-cppane="latihan"] > .cp-col { display: contents; }
-.cp-pane[data-cppane="latihan"] #profile-program-wrap { order: 1; }
-.cp-pane[data-cppane="latihan"] #cp-ph-latihan { order: 2; }
-.cp-pane[data-cppane="latihan"] #cp-ins-latihan { order: 3; }
-.cp-pane[data-cppane="latihan"] #cp-wk-hist { order: 4; }
 .cp-str > summary { list-style: none; cursor: pointer; }
 .cp-str > summary::-webkit-details-marker { display: none; }
 .cp-str:first-child > summary { border-top: 0; }
@@ -298,6 +282,43 @@ details.cp-day[open] .cp-day-names { display: none; }
 .cp-vol .ins-notes { margin: 12px 0 0; }
 .cpm-sw, .cpm-text { cursor: default; }
 .cpm-sw .toggle { flex: none; }
+/* ── T-3501: kontras, tanpa pil, baris tertutup ─────────────────────────────
+   Teks kecil >= 13 px dan >= 7:1, tepi kartu dan baris >= 3:1 (terang dan gelap), seperti daftar Klien. */
+.detail[data-kind="client"] { --cp-edge: color-mix(in srgb, var(--fg) 46%, var(--surface)); --fs-2xs: .8125rem; --fs-xs: .8125rem; }
+.detail[data-kind="client"] .cp { --fg-muted: color-mix(in srgb, var(--fg) 74%, var(--surface)); --border: var(--cp-edge); --border-strong: var(--cp-edge); }
+.detail[data-kind="client"] .cp .pill, .detail[data-kind="client"] .cp .state-pill { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; font-size: var(--fs-xs); }
+.detail[data-kind="client"] .cp .pill { color: var(--fg-muted); }
+.detail[data-kind="client"] .cp .pill.solid { color: var(--fg); font-weight: 800; }
+.detail[data-kind="client"] .cp .pill.cp-row-st.warn { color: var(--danger); }
+.detail[data-kind="client"] .cp .cp-card .state-pill { color: var(--on-ink); text-transform: uppercase; letter-spacing: .06em; }
+.detail[data-kind="client"] .cp .cp-card .state-pill.habis { color: var(--danger); }
+.detail[data-kind="client"] .cp .ih-range, .detail[data-kind="client"] .cp .ih-range button { border-radius: var(--r-md); }
+.detail[data-kind="client"] .cp .ih-range button { min-height: 44px; }
+.detail[data-kind="client"] .cp .ih-range button::before { display: none; }
+.detail[data-kind="client"] .cp .cf-fb .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.detail[data-kind="client"] .cp .cf-fb .chip { justify-content: center; min-height: 44px; border-radius: var(--r-md); }
+.detail[data-kind="client"] .cp .nut-flag { padding: 0; background: none; border-radius: 0; }
+.cp details.cp-fold { min-width: 0; }
+.cp details.cp-fold > .fold-body { display: flex; flex-direction: column; gap: 12px; }
+.cp details.cp-fold > .fold-body > * { min-width: 0; }
+.cp details.cp-fold:not([open]) > .fold-body { display: none; }
+.detail[data-kind="client"] .cp-pane .cp-fold .card:not(.cp-day), .detail[data-kind="client"] .cp-pane .cp-fold .insight-hero { padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; }
+.detail[data-kind="client"] .cp-pane .cp-fold .insight-hero + .card { padding-top: 12px; border-top: 1px solid var(--border); }
+.cp-fold .fold-body > .cp-list-card { margin: 0 -14px; }
+.cp-fold .fold-body > .cp-list-card:first-child { margin-top: -12px; }
+.cp-fold .fold-body > .cp-list-card:last-child { margin-bottom: -14px; }
+.cp-fold[data-fold="tes"] #profile-tests-wrap > .cp-sec, .cp-fold[data-fold="foto"] #cp-pg-foto > .cp-sec:first-child, .cp-fold[data-fold="momen"] #cp-moments > .cp-sec { display: none; }
+.cp-fold #cp-ins-fitness:empty, .cp-fold #cp-ins-measures:empty, .cp-fold #cp-ins-progress:empty, .cp-fold #cp-moments:empty { display: none; }
+.detail[data-kind="client"] .cp .ih-range button { white-space: nowrap; }
+.cp details.cp-fold .fold-m { max-width: 68%; }
+.cp-list-card > .wd-hrow:first-child, .cp-list-card > :first-child > .wd-hrow { border-top: 0; }
+.detail[data-kind="client"] .cp .cp-chart-card .pg-chart { max-width: 560px; width: 100%; display: block; margin-left: auto; margin-right: auto; }
+.detail[data-kind="client"] .cp .cp-mac * { font-size: var(--fs-xs); }
+.detail[data-kind="client"] .cp .cp-mac b { font-size: var(--fs-sm); }
+.cp-fold-links { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px 16px; margin: -8px 0 -4px; }
+.cp-hint { margin: 0; }
+.cp-fold .fold-body > .cp-list-card + .cp-hint { margin-top: 4px; }
+.cp-note { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .cpm-note { margin: 6px 4px 0; }
 .cp-share-btn + .cp-more-btn { margin-left: 4px; }
 .cp-row > svg.lucide.lucide-pencil { color: var(--fg-muted); }
