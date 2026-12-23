@@ -218,7 +218,7 @@
     const row = (ic, label, sub, js) => '<button type="button" class="cpm-row" onclick="' + js + '">' + icon(ic) + '<span class="grow"><b>' + h(label) + '</b>' + (sub ? '<span>' + h(sub) + '</span>' : '') + '</span>' + icon('chevron-right') + '</button>';
     const sw = (label, sub, on, js, key) => '<div class="cpm-row cpm-sw"><span class="grow"><b>' + h(label) + '</b>' + (sub ? '<span>' + h(sub) + '</span>' : '') + '</span><label class="toggle"><input type="checkbox" data-cpp="' + h(key) + '" aria-label="' + h(label) + '"' + (on ? ' checked' : '') + ' onchange="' + js + '"><span></span></label></div>';
     const group = (title, rows, note) => '<div class="cpm-group"><p class="cpm-h">' + h(title) + '</p><div class="cpm-list">' + rows + '</div>' + (note ? '<p class="li-sub cpm-note">' + note + '</p>' : '') + '</div>';
-    let html = group('Program', row('pencil', n ? 'Ubah program' : 'Buat program', 'Hari, gerakan, set dan rep', "window.cpProgEdit('" + id + "')") +
+    let html = group('Program', row('pencil', n ? 'Ubah program' : 'Buat program', pbHasDraft(memberId) ? 'Ada draf yang belum disimpan' : 'Semua hari di satu layar', "window.cpProgEdit('" + id + "')") +
       row('layout-grid', 'Pakai ' + window.xtLabel(), 'Program siap pakai per level, tujuan dan alat', "window.xtOpen('" + id + "')") +
       (g ? row('gauge', 'Tes level', 'Push-up, duduk-berdiri, plank, cek angkat', "window.lvtOpen('" + id + "')") : ''));
     if (g) {
@@ -255,211 +255,7 @@
     return adminCall('getMemberProgram', memberId).then(function (d) { window.programSetAdmin(memberId, d); })
       .catch(function (err) { progAdmin[memberId] = { error: window.authMessage ? window.authMessage(err) : err.message }; renderProgramAdmin(memberId); });
   };
-  // Lembar yang sama dipakai dua cara: program coach (panel) dan rutinitas klien (portal). Bagian khusus coach disembunyikan untuk klien.
-  function pfMode(mode) {
-    pf.mode = mode; pf.oldName = '';
-    const own = mode === 'own';
-    $('prg-who').classList.toggle('hide', own);
-    $('prg-tpl').closest('.field').classList.toggle('hide', own);
-    document.querySelector('#form-program .pg-more').classList.toggle('hide', own);
-    $('prg-save').textContent = own ? 'Simpan rutinitas' : 'Simpan program';
-    $('prg-clear').textContent = own ? 'Hapus rutinitas' : 'Hapus program';
-    $('prg-title').textContent = own ? 'Rutinitas baru' : 'Program latihan';
-  }
-  window.openProgramEditor = function (memberId) {
-    pfMode('');
-    progMember = memberId;
-    const m = window.members.find(x => String(x.id) === String(memberId)) || {};
-    $('prg-who').textContent = m.name || '';
-    pfLoad((progAdmin[memberId] && progAdmin[memberId].days) || []);
-    $('prg-err').textContent = ''; $('prg-tpl-name').value = ''; $('prg-tpl-pub').checked = false;
-    const tplFill = function () { $('prg-tpl').innerHTML = '<option value="">Pilih template…</option>' + progTemplates.map(t => '<option value="' + h(t.name) + '">' + h(t.name) + ' (' + t.days + ' hari)</option>').join(''); };
-    tplFill(); $('prg-tpl-del').classList.add('hide');
-    $('prg-clear').classList.toggle('hide', !(progAdmin[memberId] && progAdmin[memberId].days && progAdmin[memberId].days.length));
-    openSheet('modal-program');
-    if (progTplAt && Date.now() - progTplAt < 300000) return;
-    adminCall('getProgramTemplates').then(function (list) {
-      progTemplates = list || []; progTplAt = Date.now();
-      if (!$('prg-tpl').value) tplFill();   // jangan ganti pilihan yang sudah dibuat coach
-    }).catch(function () {});
-  };
-  // ── Editor program berbentuk form (Fase M) ─────────────────────────────────────
-  // State pf.days = [{ hari, items:[{ gerakan, exId, set, jenis, repMin, repMax, kg, rest, join, skemaOn, skema:[{rep,kg,w}], catatan, video }] }].
-  // Ketikan memperbarui state tanpa menggambar ulang (fokus tetap); perubahan susunan menggambar ulang. Server memvalidasi semuanya.
-  const PF_KINDS = [['beban', 'Beban'], ['badan', 'Badan'], ['waktu', 'Waktu'], ['jarak', 'Jarak']];
-  // mode '' = program klien oleh coach (panel); 'own' = satu rutinitas buatan klien sendiri (portal, Fase O).
-  const pf = { days: [], open: '', addTo: 0, more: {}, mode: '', oldName: '' };
-  window.pfMoreT = function (key, open) { pf.more[key] = open; };
-  const pfUnit = k => (k === 'waktu' ? 'dtk' : (k === 'jarak' ? 'm' : 'rep'));
-  function pfNewItem(name, exId, jenis) {
-    const k = jenis || 'beban';
-    return { gerakan: name, exId: exId || '', set: 3, jenis: k, repMin: k === 'waktu' ? 30 : (k === 'jarak' ? 400 : (k === 'badan' ? 10 : 8)), repMax: k === 'beban' ? 12 : '', kg: '', rest: '', join: false, skemaOn: false, skema: [], catatan: '', video: '' };
-  }
-  function pfLoad(days) {
-    pf.days = (days || []).map(d => ({ hari: d.hari, items: d.items.map((it, i) => ({
-      gerakan: it.gerakan, exId: it.exId || '', set: it.set || 3, jenis: it.jenis || 'beban', repMin: it.repMin === undefined ? '' : it.repMin, repMax: it.repMax === undefined ? '' : it.repMax,
-      kg: it.kg === undefined ? '' : wOut(it.kg), rest: it.rest === undefined ? '' : it.rest, join: !!(i && it.ss && d.items[i - 1].ss === it.ss),
-      skemaOn: !!(it.skema && it.skema.length), skema: (it.skema || []).map(x => ({ rep: x.rep, kg: wOut(x.kg), w: !!x.w })), catatan: it.catatan || '', video: it.video || '' })) }));
-    pf.open = ''; pf.more = {}; pf.addTo = Math.max(0, pf.days.length - 1);
-    pfRender();
-  }
-  function pfCount() { return pf.days.reduce((n, d) => n + d.items.length, 0); }
-  function pfCollect() {
-    pfSync();
-    let letter = 64;
-    return pf.days.map(function (d) {
-      let prevSs = '';
-      const items = d.items.map(function (it, i) {
-        const nextJoins = d.items[i + 1] && d.items[i + 1].join;
-        let ss = '';
-        if (it.join && i) ss = prevSs;
-        else if (nextJoins) ss = String.fromCharCode(letter = letter >= 90 ? 65 : letter + 1);
-        prevSs = ss;
-        return { gerakan: it.gerakan, exId: it.exId, set: it.set, jenis: it.jenis, repMin: it.repMin, repMax: it.jenis === 'beban' || it.jenis === 'badan' ? it.repMax : '', kg: it.jenis === 'beban' ? wIn(it.kg) : '', rest: it.rest, ss: ss,
-          skema: it.skemaOn ? it.skema.map(x => ({ rep: x.rep, kg: it.jenis === 'beban' ? wIn(x.kg) : '', w: x.w ? 1 : 0 })) : [], catatan: it.catatan, video: it.video, u: wU() === 'lb' ? 'lb' : undefined };
-      });
-      return { hari: d.hari, items: items };
-    });
-  }
-  function pfSummary(it) {
-    const u = pfUnit(it.jenis);
-    let t;
-    if (it.skemaOn && it.skema.length) t = it.skema.length + ' set · ' + it.skema.map(x => (x.w ? 'W' : '') + (x.rep || '?')).join('/') + (u === 'rep' ? '' : ' ' + u);
-    else t = (it.set || '?') + ' × ' + (it.repMin || '?') + (it.repMax !== '' && it.repMax != null && (it.jenis === 'beban' || it.jenis === 'badan') ? '–' + it.repMax : '') + (u === 'rep' ? '' : ' ' + u);
-    if (it.jenis === 'beban' && it.kg !== '' && !it.skemaOn) t += ' · ' + String(it.kg).replace('.', ',') + ' ' + wU();
-    if (it.rest !== '' && it.rest != null) t += ' · istirahat ' + it.rest + ' dtk';
-    return t;
-  }
-  function pfNum(path, val, mode, label, ph) {
-    return '<label class="pf-num"><span>' + label + '</span><input class="input num" data-pf="' + path + '" inputmode="' + mode + '" autocomplete="off" value="' + h(val === undefined || val === null ? '' : String(val).replace('.', mode === 'decimal' ? ',' : '.')) + '" placeholder="' + h(ph || '') + '"></label>';
-  }
-  function pfItemHtml(d, i) {
-    const it = pf.days[d].items[i], key = d + '.' + i, open = pf.open === key, u = pfUnit(it.jenis);
-    const g = it.exId && exLib ? exLib.items.find(x => x.id === it.exId) : null;
-    let html = '<div class="pf-item' + (open ? ' open' : '') + (it.join ? ' joined' : '') + '" data-d="' + d + '" data-i="' + i + '">' +
-      '<div class="pf-row"><span class="drag-grip" aria-hidden="true">' + icon('grip-vertical') + '</span>' +
-      (g || rigPatOf(it) ? exThumb(it, 'pf-gif', g) : '') +
-      '<button type="button" class="pf-sum" aria-expanded="' + open + '" onclick="window.pfToggle(' + d + ',' + i + ')"><b>' + h(exNm(it)) + (it.join ? ' <span class="pill soft">superset</span>' : '') + '</b><span>' + h(pfSummary(it)) + '</span></button>' +
-      '<button type="button" class="icon-btn plain" aria-label="Naikkan ' + h(exNm(it)) + '"' + (i ? '' : ' disabled') + ' onclick="window.pfMove(' + d + ',' + i + ',-1)">' + icon('chevron-up') + '</button>' +
-      '<button type="button" class="icon-btn plain" aria-label="Turunkan ' + h(exNm(it)) + '"' + (i < pf.days[d].items.length - 1 ? '' : ' disabled') + ' onclick="window.pfMove(' + d + ',' + i + ',1)">' + icon('chevron-down') + '</button></div>';
-    if (open) {
-      const p = 'd' + d + 'i' + i;
-      const moreOn = pf.more[key] !== undefined ? pf.more[key] : !!(it.skemaOn || it.join || it.catatan || it.video);
-      html += '<div class="pf-edit"><div class="pf-line"><select class="select pf-kind" aria-label="Jenis gerakan" onchange="window.pfKind(' + d + ',' + i + ',this.value)">' +
-        PF_KINDS.map(k => '<option value="' + k[0] + '"' + (it.jenis === k[0] ? ' selected' : '') + '>' + k[1] + '</option>').join('') + '</select>' +
-        '<button type="button" class="icon-btn plain" aria-label="Hapus ' + h(exNm(it)) + '" onclick="window.pfDel(' + d + ',' + i + ')">' + icon('trash-2') + '</button></div>';
-      if (!it.skemaOn) {
-        html += '<div class="pf-grid">' + pfNum(p + '.set', it.set, 'numeric', 'Set', '3') +
-          pfNum(p + '.repMin', it.repMin, 'numeric', u === 'rep' ? 'Rep min' : (u === 'dtk' ? 'Detik' : 'Meter'), u === 'rep' ? '8' : '') +
-          (u === 'rep' ? pfNum(p + '.repMax', it.repMax, 'numeric', 'Rep maks', '12') : '') +
-          (it.jenis === 'beban' ? pfNum(p + '.kg', it.kg, 'decimal', wU() === 'lb' ? 'Lb' : 'Kg', '') : '') +
-          pfNum(p + '.rest', it.rest, 'numeric', 'Istirahat', '90') + '</div>';
-      } else {
-        html += '<div class="pf-skema"><div class="pf-sk-head' + (it.jenis === 'beban' ? '' : ' nokg') + '"><span>Set</span><span>' + (u === 'rep' ? 'Rep' : u) + '</span>' + (it.jenis === 'beban' ? '<span>' + (wU() === 'lb' ? 'Lb' : 'Kg') + '</span>' : '') + '<span>W</span><span></span></div>' +
-          it.skema.map((x, j) => '<div class="pf-sk-row' + (it.jenis === 'beban' ? '' : ' nokg') + '"><span class="num">' + (j + 1) + '</span><input class="input num" data-pf="' + p + '.skema.' + j + '.rep" inputmode="numeric" aria-label="Set ' + (j + 1) + ' ' + u + '" value="' + h(x.rep) + '">' +
-            (it.jenis === 'beban' ? '<input class="input num" data-pf="' + p + '.skema.' + j + '.kg" inputmode="decimal" aria-label="Set ' + (j + 1) + ' ' + wU() + '" value="' + h(x.kg === '' || x.kg == null ? '' : String(x.kg).replace('.', ',')) + '">' : '') +
-            '<label class="pf-w"><input type="checkbox" data-pf="' + p + '.skema.' + j + '.w"' + (x.w ? ' checked' : '') + ' aria-label="Set ' + (j + 1) + ' pemanasan"></label>' +
-            '<button type="button" class="icon-btn plain" aria-label="Hapus set ' + (j + 1) + '" onclick="window.pfSkema(' + d + ',' + i + ',' + j + ')">' + icon('x') + '</button></div>').join('') +
-          '<div class="pf-sk-foot">' + (it.skema.length < 20 ? '<button type="button" class="btn btn-ghost btn-sm" onclick="window.pfSkema(' + d + ',' + i + ',-1)">' + icon('plus') + 'Set</button>' : '') +
-          pfNum(p + '.rest', it.rest, 'numeric', 'Istirahat', '90') + '</div></div>';
-      }
-      html += '<details class="pf-more"' + (moreOn ? ' open' : '') + ' ontoggle="window.pfMoreT(\'' + key + '\',this.open)"><summary>Lainnya</summary><div class="pf-more-body">' +
-        '<label><span class="label">Nama gerakan</span><input class="input" data-pf="' + p + '.gerakan" maxlength="80" value="' + h(it.gerakan) + '"></label>' +
-        '<label class="row pf-check"><input type="checkbox" data-pf="' + p + '.skemaOn"' + (it.skemaOn ? ' checked' : '') + ' onchange="window.pfSkemaOn(' + d + ',' + i + ',this.checked)"><span>Atur tiap set (piramida, set pemanasan)</span></label>' +
-        (i ? '<label class="row pf-check"><input type="checkbox" data-pf="' + p + '.join"' + (it.join ? ' checked' : '') + ' onchange="window.pfRender()"><span>Superset dengan gerakan di atas</span></label>' : '') +
-        '<label><span class="label">Catatan</span><input class="input" data-pf="' + p + '.catatan" maxlength="200" value="' + h(it.catatan) + '" placeholder="Turun pelan, siku rapat"></label>' +
-        '<label><span class="label">Link video (https)</span><input class="input" type="url" data-pf="' + p + '.video" maxlength="300" value="' + h(it.video) + '" placeholder="https://youtu.be/…"></label></div></details></div>';
-    }
-    return html + '</div>';
-  }
-  function pfRender() {
-    const el = $('prg-form'); if (!el) return;
-    if (pf.mode === 'own') {
-      const day = pf.days[0] || { hari: '', items: [] };
-      if (!pf.days.length) pf.days.push(day);
-      setHTML(el, '<div class="field"><label class="label" for="pf-own-name">Nama rutinitas</label><input class="input pf-hari" id="pf-own-name" data-pf="d0.hari" maxlength="40" placeholder="mis. Upper body" value="' + h(day.hari) + '"></div>' +
-        '<div class="pf-list" data-d="0">' + day.items.map((it, i) => pfItemHtml(0, i)).join('') + '</div>' +
-        (day.items.length ? '' : '<p class="li-sub">Belum ada gerakan. Tambah dari pustaka, lalu atur set, rep, dan istirahat.</p>') +
-        (day.items.length < 12 ? '<button type="button" class="btn btn-outline btn-block" onclick="window.pfAddTo(0)">' + icon('plus') + 'Tambah gerakan</button>' : '<p class="li-sub">Maksimal 12 gerakan per rutinitas.</p>'));
-      const list = el.querySelector('.pf-list');
-      dragSort(list, '.pf-item', function (from, to) { pfSync(); const a = pf.days[0].items; a.splice(to, 0, a.splice(from, 1)[0]); pfFixJoin(0); pf.open = ''; pfRender(); });
-      return;
-    }
-    let html = pf.days.map(function (day, d) {
-      return '<div class="pf-day card-flat" data-d="' + d + '"><div class="pf-day-head"><input class="input pf-hari" data-pf="d' + d + '.hari" maxlength="40" aria-label="Nama hari ' + (d + 1) + '" value="' + h(day.hari) + '">' +
-        '<button type="button" class="icon-btn plain" aria-label="Hari naik"' + (d ? '' : ' disabled') + ' onclick="window.pfDayMove(' + d + ',-1)">' + icon('chevron-up') + '</button>' +
-        '<button type="button" class="icon-btn plain" aria-label="Hapus hari ' + h(day.hari) + '" onclick="window.pfDayDel(' + d + ')">' + icon('trash-2') + '</button></div>' +
-        '<div class="pf-list" data-d="' + d + '">' + day.items.map((it, i) => pfItemHtml(d, i)).join('') + '</div>' +
-        (day.items.length < 12 ? '<button type="button" class="btn btn-outline btn-block" onclick="window.pfAddTo(' + d + ')">' + icon('plus') + 'Gerakan</button>' : '<p class="li-sub">Maksimal 12 gerakan per hari.</p>') + '</div>';
-    }).join('');
-    if (!pf.days.length) html += '<p class="li-sub">Belum ada hari latihan. Tambah hari, lalu pilih gerakan dari pustaka.</p>';
-    if (pf.days.length < 7) html += '<button type="button" class="btn btn-secondary btn-block" onclick="window.pfDayAdd()">' + icon('calendar-plus') + 'Tambah hari</button>';
-    setHTML(el, html);
-    el.querySelectorAll('.pf-list').forEach(function (list) {
-      dragSort(list, '.pf-item', function (from, to) { const d = +list.getAttribute('data-d'); pfSync(); const a = pf.days[d].items; a.splice(to, 0, a.splice(from, 1)[0]); pfFixJoin(d); pf.open = ''; pfRender(); });
-    });
-  }
-  window.pfRender = function () { pfSync(); pfRender(); };
-  // Baca semua input form ke state (dipanggil sebelum perubahan susunan dan sebelum simpan).
-  function pfSync() {
-    document.querySelectorAll('#prg-form [data-pf]').forEach(function (el) {
-      const m = /^d(\d+)(?:i(\d+))?\.(.+)$/.exec(el.getAttribute('data-pf')); if (!m) return;
-      const day = pf.days[+m[1]]; if (!day) return;
-      if (m[2] === undefined) { day[m[3]] = el.value.trim(); return; }
-      const it = day.items[+m[2]]; if (!it) return;
-      const path = m[3].split('.');
-      const v = el.type === 'checkbox' ? el.checked : el.value.trim().replace(',', '.');
-      if (path[0] === 'skema') { const x = it.skema[+path[1]]; if (x) x[path[2]] = v; }
-      else it[path[0]] = path[0] === 'gerakan' || path[0] === 'catatan' || path[0] === 'video' ? el.value.trim() : v;
-    });
-  }
-  function pfFixJoin(d) { const a = pf.days[d].items; if (a[0]) a[0].join = false; }
-  window.pfToggle = function (d, i) { pfSync(); const k = d + '.' + i; pf.open = pf.open === k ? '' : k; pfRender(); };
-  window.pfMove = function (d, i, dir) { pfSync(); const a = pf.days[d].items, j = i + dir; if (j < 0 || j >= a.length) return; a.splice(j, 0, a.splice(i, 1)[0]); pfFixJoin(d); if (pf.open === d + '.' + i) pf.open = d + '.' + j; pfRender(); };
-  window.pfKind = function (d, i, k) { pfSync(); const it = pf.days[d].items[i]; if (it.jenis !== k) { const n = pfNewItem('', '', k); it.jenis = k; it.repMin = n.repMin; it.repMax = n.repMax; } pfRender(); };
-  window.pfSkemaOn = function (d, i, on) {
-    pfSync(); const it = pf.days[d].items[i]; it.skemaOn = on;
-    if (on && !it.skema.length) for (let j = 0; j < Math.max(1, Math.min(20, +it.set || 3)); j++) it.skema.push({ rep: it.repMin, kg: it.kg, w: false });
-    if (!on && it.skema.length) it.set = it.skema.length;
-    pfRender();
-  };
-  window.pfSkema = function (d, i, j) { pfSync(); const it = pf.days[d].items[i]; if (j < 0) { const l = it.skema[it.skema.length - 1] || { rep: it.repMin, kg: it.kg }; it.skema.push({ rep: l.rep, kg: l.kg, w: false }); } else it.skema.splice(j, 1); pfRender(); };
-  window.pfDel = function (d, i) { pfSync(); pf.days[d].items.splice(i, 1); pfFixJoin(d); pf.open = ''; pfRender(); };
-  window.pfDayAdd = function () {
-    pfSync();
-    const used = pf.days.map(x => x.hari.toLowerCase());
-    let n = pf.days.length, name;
-    do { name = 'Hari ' + String.fromCharCode(65 + (n % 26)); n++; } while (used.indexOf(name.toLowerCase()) !== -1);
-    pf.days.push({ hari: name, items: [] }); pf.addTo = pf.days.length - 1; pfRender();
-  };
-  window.pfDayDel = function (d) {
-    pfSync();
-    const go = function () { pf.days.splice(d, 1); pf.open = ''; pf.addTo = Math.max(0, Math.min(pf.addTo, pf.days.length - 1)); pfRender(); };
-    if (pf.days[d].items.length) window.showConfirmModal('Hari <b>' + h(pf.days[d].hari) + '</b> dan ' + pf.days[d].items.length + ' gerakannya dihapus dari form.', go, { title: 'Hapus hari?', confirmText: 'Hapus', variant: 'danger' });
-    else go();
-  };
-  window.pfDayMove = function (d, dir) { pfSync(); const j = d + dir; if (j < 0 || j >= pf.days.length) return; pf.days.splice(j, 0, pf.days.splice(d, 1)[0]); pf.open = ''; pfRender(); };
-  window.pfAddTo = function (d) {
-    pfSync(); pf.addTo = d;
-    const extra = [];
-    pf.days.forEach(x => x.items.forEach(it => extra.push({ id: it.exId || '', n: it.gerakan })));
-    exSearchOpen(function (item) {
-      pfAddItem(pfNewItem(item.n, item.id, item.kind || wlKindGuess(item.x, null)));
-      setTimeout(function () { const el = document.querySelector('#prg-form .pf-item.open'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 320);
-    }, { title: pf.mode === 'own' ? 'Tambah gerakan' : 'Tambah ke ' + (pf.days[d].hari || 'hari ini'), ret: 'modal-program', extra: extra,
-      data: pf.mode === 'own' ? (window.myWorkout && window.myWorkout.data) : wkAdmin[progMember] });
-  };
-  function pfAddItem(item) {
-    pfSync();
-    if (!pf.days.length) pf.days.push({ hari: 'Hari A', items: [] });
-    const d = Math.min(pf.addTo, pf.days.length - 1), day = pf.days[d];
-    if (day.items.length >= 12) { window.showToast('Maksimal 12 gerakan per ' + (pf.mode === 'own' ? 'rutinitas.' : 'hari.')); return; }
-    day.items.push(item); pf.open = d + '.' + (day.items.length - 1); pfRender();
-    window.showToast(pf.mode === 'own' ? 'Ditambahkan: ' + item.gerakan : 'Ditambahkan ke ' + day.hari + ': ' + item.gerakan);
-  }
-  // Enter di dalam form tidak langsung menyimpan program.
-  document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && e.target.closest && e.target.closest('#prg-form') && e.target.tagName === 'INPUT') e.preventDefault(); });
-
+  // Editor program (pf*, Fase AN T-3502) ada di part 43-susun-program.part.
   // Seret untuk mengurutkan (sentuh dan mouse) lewat pegangan .drag-grip; tombol ↑/↓ tetap ada sebagai cadangan.
   function dragSort(list, itemSel, onMove) {
     list.querySelectorAll('.drag-grip').forEach(function (grip) {
@@ -502,7 +298,7 @@
   // dihitung dari alamat pustaka supaya hub (/_lib/exercises/) dan demo memakai salinannya sendiri.
   const EX_MEDIA = EX_URL.replace(/[^/]+$/, 'media/'), EX_HOWTO = EX_URL.replace(/[^/]+$/, 'howto.min.json');
   let exLib = null;
-  const exs = { onPick: null, ret: '', limit: EX_SHOW, extra: [], sel: [], hist: '', data: null, creating: false };
+  const exs = { onPick: null, ret: '', limit: EX_SHOW, extra: [], sel: [], hist: '', data: null, creating: false, days: null, onAdd: null };
   const WK_EQUIP = { 'body weight': 'Berat badan', 'dumbbell': 'Dumbbell', 'cable': 'Kabel', 'barbell': 'Barbell', 'leverage machine': 'Mesin', 'band': 'Band', 'smith machine': 'Smith machine', 'kettlebell': 'Kettlebell',
     'weighted': 'Beban tambahan', 'stability ball': 'Bola stabilitas', 'ez barbell': 'EZ bar', 'assisted': 'Dibantu', 'sled machine': 'Sled', 'medicine ball': 'Medicine ball', 'rope': 'Tali', 'roller': 'Roller', 'resistance band': 'Resistance band', 'olympic barbell': 'Barbell olimpiade', 'trap bar': 'Trap bar', 'suspension': 'Suspension (TRX)' };
   const exCap = s => { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); };
@@ -563,10 +359,11 @@
     } catch (e) {}
   }
   // opts: { title, ret: id lembar untuk kembali (editor program), extra: [{id, n}] gerakan program saat ini, data: data workout untuk riwayat 📈 }
+  // days: { list: [{ n, full }], sel: [indeks] } = pilihan hari di bawah daftar; onAdd(items, hari terpilih) dipanggil sekali untuk semuanya (editor program).
   // onPick dipanggil sekali per gerakan yang dipilih: { id, n, x (item pustaka atau null), kind?, part? (gerakan buatan sendiri) }.
   function exSearchOpen(onPick, opts) {
     opts = opts || {};
-    Object.assign(exs, { onPick: onPick, ret: opts.ret || '', limit: EX_SHOW, extra: opts.extra || [], sel: [], hist: '', data: opts.data || null, creating: false });
+    Object.assign(exs, { onPick: onPick, ret: opts.ret || '', limit: EX_SHOW, extra: opts.extra || [], sel: [], hist: '', data: opts.data || null, creating: false, days: opts.days || null, onAdd: opts.onAdd || null });
     $('exs-title').textContent = opts.title || 'Tambah gerakan';
     $('exs-q').value = '';
     $('exs-part').value = ''; $('exs-equip').value = '';
@@ -626,10 +423,23 @@
   };
   window.exsMore = function () { exs.limit += EX_SHOW; window.exsFilter(true); };
   function exsFoot() {
-    const n = exs.sel.length;
+    const n = exs.sel.length, dy = exs.days;
     $('exs-foot').classList.toggle('hide', !n);
-    $('exs-add').textContent = n > 1 ? 'Tambah ' + n + ' gerakan' : 'Tambah gerakan';
+    const many = !!(dy && dy.list.length > 1);
+    $('exs-days').classList.toggle('hide', !many);
+    if (many) setHTML('exs-days', '<p class="label">Masuk ke hari</p><div class="exs-day-grid" role="group" aria-label="Masuk ke hari">' + dy.list.map(function (x, i) {
+      const on = dy.sel.indexOf(i) !== -1;
+      return '<button type="button" class="exs-day" aria-pressed="' + on + '"' + (x.full ? ' disabled' : '') + ' onclick="window.exsDay(' + i + ')">' + h(x.n) + (x.full ? ' (penuh)' : '') + '</button>';
+    }).join('') + '</div>');
+    const to = many ? (dy.sel.length > 2 ? dy.sel.length + ' hari' : dy.sel.map((i, k) => (k ? dy.list[i].n.replace(/^Hari (?=\S{1,3}$)/, '') : dy.list[i].n)).join(', ')) : '';
+    $('exs-add').textContent = to ? 'Tambah ' + n + ' ke ' + to : (n > 1 ? 'Tambah ' + n + ' gerakan' : 'Tambah gerakan');
   }
+  window.exsDay = function (i) {
+    const s = exs.days.sel, at = s.indexOf(i);
+    if (at === -1) s.push(i); else if (s.length > 1) s.splice(at, 1);
+    s.sort((a, b) => a - b);
+    exsFoot();
+  };
   function exsItem(id, name) {
     const x = id && exLib ? exLib.items.find(i => i.id === id) : null;
     if (x) return { id: x.id, n: exCap(x.n).replace(/[|\r\n]+/g, ' ').slice(0, 80), x: x };
@@ -644,14 +454,17 @@
     if (at === -1) exs.sel.push(item); else exs.sel.splice(at, 1);
     if (!id && at === -1) $('exs-q').value = '';
     exsFoot(); window.exsFilter(true);
+    // PC, editor program: kata cari terpilih lagi, jadi ketikan berikutnya langsung mencari gerakan lain.
+    if (id && exs.onAdd && !isPhone() && $('exs-q').value) { $('exs-q').focus(); $('exs-q').select(); }
   };
   window.exsHist = function (key) { exs.hist = exs.hist === key ? '' : key; window.exsFilter(true); };
   window.exsAdd = function () {
-    const items = exs.sel.slice(), fn = exs.onPick, ret = exs.ret;
+    const items = exs.sel.slice(), fn = exs.onPick, ret = exs.ret, all = exs.onAdd, days = exs.days ? exs.days.sel.slice() : [];
     if (!items.length) return;
     ui.sheetReturn = '';
-    exs.onPick = null; exs.sel = [];
+    exs.onPick = null; exs.onAdd = null; exs.sel = [];
     if (ret) openSheet(ret); else window.closeModal();
+    if (all) { items.forEach(exRecentAdd); all(items, days); return; }
     items.forEach(function (it) { exRecentAdd(it); if (fn) fn(it); });
   };
   // Buat gerakan sendiri: nama, jenis, otot (tanpa pustaka, tanpa gambar).
