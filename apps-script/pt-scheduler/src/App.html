@@ -1509,7 +1509,7 @@
           '<input type="hidden" data-k="h' + i + 'o" value="' + (open ? '1' : '0') + '"><input type="hidden" data-k="h' + i + 'b" value="' + h(hoursBreaksText((open && day[2]) || [])) + '">' +
           '<p class="hint err-msg" role="alert"></p></div>';
       }
-      return '<div class="card-flat stack set-rows set-hours"><p class="li-sub">Jam buka dan tutup (0–24). Matikan saklar untuk tutup seharian. Tekan + untuk menambah istirahat, misalnya 12–14: klien tidak bisa booking di jam itu.</p>' +
+      return '<div class="card-flat stack set-rows set-hours"><p class="li-sub">Matikan saklar untuk tutup seharian. Tekan + untuk istirahat: klien tidak bisa booking di jam itu.</p>' +
         rows + '</div>';
     },
     keamanan: function () {
@@ -2297,7 +2297,7 @@
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'set-i'; btn.setAttribute('aria-label', 'Info');
     btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', id);
-    btn.innerHTML = icon('info');
+    btn.innerHTML = icon('circle-help');
     owner.appendChild(btn);
     const row = owner.closest('.row-between') || (owner.classList.contains('pane-title') ? owner.parentNode : owner);
     row.parentNode.insertBefore(tip, row.nextSibling);
@@ -3985,8 +3985,7 @@
     if (stepDay) times = Object.keys(stepDay).sort();
     else studioRanges(DAY_HOURS[day.getDay()]).forEach(function (r) { for (let hh = r[0]; hh < r[1]; hh++) times.push(pad(hh) + ':00'); });
     if (!times.length) {
-      return html + '<div class="notice" role="status" style="margin-top:6px">' + icon('calendar-off') + '<div class="grow"><p class="li-title">Tutup di tanggal ini</p>' +
-        '<p class="li-sub">Pilih tanggal lain.</p></div></div>';
+      return html + '<div class="notice" role="status" style="margin-top:6px;align-items:center">' + icon('calendar-off') + '<div class="grow"><p class="li-title">Tutup di tanggal ini</p></div></div>';
     }
     times.forEach(function (t) {
       const s0 = wibAt(ymd(day), t);
