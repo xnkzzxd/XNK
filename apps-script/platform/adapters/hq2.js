@@ -112,6 +112,7 @@ function createHq2(o) {
   const measure = o.measure || null;          // async () → {nums:{db, storage, calls, egress}, coaches}
   const limits = o.limits || null;            // {db, storage, calls, egress}
   const rebuildApp = o.rebuildApp || null;
+  const health = o.health || null;            // adapters/health.js (T-3552)
   const appUrl = (o.appUrl || 'https://app.xnkcoach.id').replace(/\/+$/, '');
 
   const iso = t => new Date(t == null ? now() : t).toISOString();
@@ -331,10 +332,15 @@ function createHq2(o) {
     waiting.forEach(p => todo.push({ kind: 'bukti', slug: p.slug, id: p.id, tier: p.tier, cycle: p.cycle, amount: p.amount, at: p.at }));
     M.due.filter(d => d.days <= 7).forEach(d => todo.push(Object.assign({}, d, { kind: d.kind === 'tagihan' ? (d.days < 0 ? 'telat' : 'tempo') : d.kind })));
     rows.filter(r => r.tag === 'penuh').forEach(r => todo.push({ kind: 'penuh', slug: r.slug, name: r.name, used: r.clients.used, max: r.clients.max, plan: r.plan }));
+    const cap = await capacity();
+    if (health) {
+      const sick = await health.problems(cap);
+      if (sick.length) todo.unshift({ kind: 'sehat', n: sick.length, text: sick[0].text });
+    }
     return {
       today: today(), counts: { all: rows.filter(r => !r.out).length, bayar: count('bayar'), trial: count('trial'), free: count('free'), gratis: count('gratis'), diskon: count('diskon'), telat: count('telat'), nonaktif: count('nonaktif') },
       money: { month: M.month, in: M.monthIn, lastMonth: M.lastMonth, next30: M.next30, waiting: waiting.reduce((n, p) => n + (Number(p.amount) || 0), 0), waitingN: waiting.length },
-      todo, growth: growth(X), capacity: await capacity(), payments: M.payments.slice(0, 5), codes: (await codesAll()).slice(0, 5), banners: await bannersOn(),
+      todo, growth: growth(X), capacity: cap, payments: M.payments.slice(0, 5), codes: (await codesAll()).slice(0, 5), banners: await bannersOn(),
     };
   }
 
@@ -873,8 +879,21 @@ function createHq2(o) {
     await requireOwner(token);
     const set = {};
     for (const r of await sql`select key, value from hq_settings where key in ('PAY_INFO', 'PUSAT_EMAIL', 'PUSAT_WA', 'HQ2_DAY', 'DAILY_DAY')`) set[r.key] = r.value;
-    return { capacity: await capacity(), banners: await bannersOn(), payInfo: set.PAY_INFO || null, email: set.PUSAT_EMAIL || '', wa: set.PUSAT_WA || '',
+    const cap = await capacity();
+    return { capacity: cap, problems: health ? (await health.problems(cap)).length : null, banners: await bannersOn(), payInfo: set.PAY_INFO || null, email: set.PUSAT_EMAIL || '', wa: set.PUSAT_WA || '',
       daily: { hq: set.DAILY_DAY || '', perks: set.HQ2_DAY || '' } };
+  }
+
+  // ── Kesehatan (T-3552, adapters/health.js) ──────────────────────────────────────────────────────────────────
+  async function hqHealth(token) {
+    await requireOwner(token);
+    if (!health) throw bad('Halaman kesehatan belum tersedia.');
+    return health.report(await capacity());
+  }
+  async function hqHealthAlert(token, on) {
+    await requireOwner(token);
+    if (!health) throw bad('Halaman kesehatan belum tersedia.');
+    return { alert: await health.setAlert(on === true) };
   }
 
   // ── Daily tick (06:00 WIB, after the old HQ's check) ──────────────────────────────────────────────────────────
@@ -957,6 +976,7 @@ function createHq2(o) {
     hqPlanSave, hqFreeSave, hqFreeStop, hqDiscSave, hqDiscStop, hqTrialSave,
     hqPaySave, hqPayDelete, hqProof, hqProofDecide,
     hqCodeSave, hqCodeDelete, hqCodeApply, hqBannerSave, hqBannerStop,
+    hqHealth, hqHealthAlert,
   };
   const owns = fn => typeof fn === 'string' && Object.prototype.hasOwnProperty.call(API, fn);
 
@@ -975,7 +995,7 @@ function createHq2(o) {
     }
   }
 
-  return { handle, owns, tick, quote, coachInfo, live: async () => String(await setGet('HQ2_LIVE') || '') === '1', useCode: (slug, code) => useCode(slug, String(code || '').toUpperCase().trim(), 'coach'), bannerFor, refRecord };
+  return { health, handle, owns, tick, quote, coachInfo, live: async () => String(await setGet('HQ2_LIVE') || '') === '1', useCode: (slug, code) => useCode(slug, String(code || '').toUpperCase().trim(), 'coach'), bannerFor, refRecord };
 }
 
 module.exports = { createHq2, rules, INACTIVE_NOTE };
