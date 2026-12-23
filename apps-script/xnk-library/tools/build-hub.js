@@ -816,8 +816,6 @@ function landingSignup(landing, signup, origin) {
     ['<div class="card"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-wifioff"/></svg></span><b>Tetap jalan tanpa sinyal</b>',
       '<div class="card"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg></span><b>Cadangan tiap malam</b><p>Disalin tiap malam, diuji tiap bulan.</p></div>\n        ' +
       '<div class="card"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-wifioff"/></svg></span><b>Tetap jalan tanpa sinyal</b>'],
-    ['<p class="note" style="max-width:60rem">Belum ada di Play Store atau App Store.',
-      '<p class="note" style="max-width:60rem">Aplikasi membuka app.xnkcoach.id; pasang di atas versi lama. Belum ada di Play Store atau App Store.'],
     ['<div class="row"><span>xnk.web.id/</span><input id="slug"', `<div class="row"><span>${esc(host)}/</span><input id="slug"`],
     // SEO/GEO (2026-12-14): a description that names the offer, and two answer-first questions that AI answer engines and
     // the FAQ rich result can quote as they are (prices from hub-harga.js, never typed here).

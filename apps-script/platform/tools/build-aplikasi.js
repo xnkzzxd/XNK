@@ -9,6 +9,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..', '..');
 const SITE = path.join(__dirname, '..', 'site');
 const DL = 'https://github.com/xnkzzxd/XNK/releases/download/app-latest/';
+const OLD_FILES = ['XNK-Android.apk', 'XNK-Windows.msi', 'XNK-macOS.dmg', 'XNK-Coach-Android.apk', 'XNK-Panel-Android.apk', 'XNK-Panel-Windows.msi', 'XNK-Panel-macOS.dmg'];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const TEXT = {
@@ -112,7 +113,8 @@ function pageScript(D) {
   var NAMES = { android: 'Android', windows: 'Windows', mac: 'Mac', ios: T.iosTitle };
   var q = /[?&]untuk=([a-z]+)/.exec(location.search);
   var role = q ? q[1] : D.apps[0].role, openHelp = '';
-  if (location.hash === '#iphone') os = 'ios';
+  var want = { '#iphone': 'ios', '#android': 'android', '#windows': 'windows', '#mac': 'mac' }[location.hash];   // the landing's tiles
+  if (want) os = want;
   function $(id) { return document.getElementById(id); }
   function e(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function app() { for (var i = 0; i < D.apps.length; i++) if (D.apps[i].role === role) return D.apps[i]; return D.apps[0]; }
@@ -234,7 +236,12 @@ function aplikasiFiles(o) {
 /** version.json saved by the workflow; a missing or broken file = no sizes, not a failed build. */
 function readRelease(file) {
   if (!file) return null;
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return null; }
+  try {
+    const r = JSON.parse(fs.readFileSync(file, 'utf8'));
+    // A release from before T-3551 has no file list: offer only what it held, so no link leads to a missing file.
+    if (r && r.code && !r.files) r.files = Object.fromEntries(OLD_FILES.map(n => [n, 0]));
+    return r;
+  } catch (e) { return null; }
 }
 
 module.exports = { page, aplikasiFiles, appData, readRelease, themeFile, detect, mb, TEXT, DL };

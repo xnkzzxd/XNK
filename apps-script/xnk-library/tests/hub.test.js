@@ -96,7 +96,9 @@ test('landing bisa dipasang: manifest, ikon, service worker hanya untuk halaman 
   for (const no of ['/claudia/', '/claudia/klien/', '/claudia/sw-app.js', '/claudia/klien/index.html', '/404.html']) assert.ok(!own.test(no), no);
   assert.ok(sw.includes("k.indexOf('xnk-hub-') === 0 && k !== CACHE"), 'hanya menghapus cache miliknya sendiri');
   assert.notEqual(hub.build({ coaches: [] }).files['sw.js'], sw, 'nama cache ikut isi landing');
-  for (const f of ['XNK-Android.apk', 'XNK-Windows.msi', 'XNK-macOS.dmg']) assert.ok(files['index.html'].includes('/releases/download/app-latest/' + f), f);
+  // Coaches read this page: its download tiles lead to the coach app (they used to hand out the client app).
+  for (const o of ['android', 'windows', 'mac']) assert.ok(files['index.html'].includes('https://xnkcoach.id/aplikasi/?untuk=coach#' + o), o);
+  assert.ok(!files['index.html'].includes('/releases/download/'), 'no direct file links');
 });
 
 test('build: penyimpanan per slug dipasang inline sebelum skrip apa pun, service worker punya awalan dan hash unik', () => {

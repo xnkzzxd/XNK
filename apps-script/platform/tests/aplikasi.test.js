@@ -64,3 +64,13 @@ test('the one right button first, the others below, Vinna and both languages', (
   assert.ok(css && files[css[1]] === A.themeFile().body, 'the panel theme, like the login page');
   assert.match(id, /class="auth-form"/);
 });
+
+test('a release without a file list offers only the files it held', () => {
+  const f = require('path').join(require('os').tmpdir(), 'xnk-ver-' + process.pid + '.json');
+  require('fs').writeFileSync(f, '{"code":33}');
+  const r = require('../tools/build-aplikasi.js').readRelease(f);
+  require('fs').unlinkSync(f);
+  const [coach, klien] = require('../tools/build-aplikasi.js').appData([['coach', 'coach'], ['klien', 'xnk']], r).apps;
+  assert.ok(coach.android && !coach.windows && !coach.mac);
+  assert.ok(klien.android && klien.windows && klien.mac);
+});
