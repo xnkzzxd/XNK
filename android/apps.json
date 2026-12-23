@@ -1,0 +1,52 @@
+{
+  "_": "One list of every XNK app (Phase AO, T-3550). android/app/build.gradle (gradle -PxnkApp=<key>, default book), .github/workflows/apps.yml and apps-script/platform/tests read it. Never change an existing id or file name: installed apps update in place. icon = android/app/src/<icon>/res (launcher) or android/icons/<icon> (desktop). All ids are also in apps-script/platform/app/android.json; fcm = Firebase Android app id (public, project xnk-coach-push). twa: true = Trusted Web Activity when the phone can (client apps only). apk / desktop = files in release app-latest; an app without them is not released.",
+  "versionName": "1.7",
+  "apps": [
+    {
+      "key": "book", "id": "id.my.xnkbooking.book", "name": "XNK", "home": "https://app.xnkcoach.id/xnk/klien/",
+      "icon": "client", "twa": true, "fcm": "1:528264205813:android:0b52be9551009688047cbc"
+    },
+    {
+      "key": "xnk", "id": "id.web.xnk.app", "name": "XNK", "home": "https://app.xnkcoach.id/",
+      "icon": "client", "twa": true, "fcm": "1:528264205813:android:d81cc6d43dddfb50047cbc",
+      "apk": "XNK-Android.apk",
+      "desktop": { "name": "XNK", "msi": "XNK-Windows.msi", "dmg": "XNK-macOS.dmg", "ico": "apps-script/xnk-library/hub-site/desktop.ico", "png": "apps-script/xnk-library/hub-site/img/icon-512.png" }
+    },
+    {
+      "key": "coach", "id": "id.xnkcoach.coach", "name": "XNK Coach", "home": "https://coach.xnkcoach.id/",
+      "icon": "coach", "twa": false, "fcm": "1:528264205813:android:43bb729940124377047cbc",
+      "apk": "XNK-Coach-Android.apk",
+      "desktop": { "name": "XNK Coach", "msi": "XNK-Coach-Windows.msi", "dmg": "XNK-Coach-macOS.dmg", "ico": "android/icons/coach.ico", "png": "android/icons/coach.png" }
+    },
+    {
+      "key": "panel", "id": "id.my.xnk.panel", "name": "XNK Panel", "home": "https://coach.xnkcoach.id/xnk/",
+      "icon": "coach", "twa": false, "fcm": "1:528264205813:android:f71a39050b73de65047cbc",
+      "apk": "XNK-Panel-Android.apk",
+      "desktop": { "name": "XNKPanel", "msi": "XNK-Panel-Windows.msi", "dmg": "XNK-Panel-macOS.dmg", "ico": "apps-script/xnk-library/hub-site/desktop.ico", "png": "apps-script/xnk-library/hub-site/img/icon-512.png" }
+    },
+    {
+      "key": "hq", "id": "id.xnkcoach.hq", "name": "XNK HQ", "home": "https://xnkcoach.id/adminxnk/",
+      "icon": "hq", "twa": false, "fcm": "1:528264205813:android:736b0dccb8980989047cbc",
+      "apk": "XNK-HQ-Android.apk",
+      "desktop": { "name": "XNK HQ", "msi": "XNK-HQ-Windows.msi", "dmg": "XNK-HQ-macOS.dmg", "ico": "android/icons/hq.ico", "png": "android/icons/hq.png" }
+    },
+    {
+      "key": "konten", "hold": true, "id": "id.xnkcoach.konten", "name": "XNK Konten", "home": "https://konten.xnkcoach.id/",
+      "icon": "konten", "twa": false, "fcm": "1:528264205813:android:c144e545efc8965f047cbc",
+      "apk": "XNK-Konten-Android.apk",
+      "desktop": { "name": "XNK Konten", "msi": "XNK-Konten-Windows.msi", "dmg": "XNK-Konten-macOS.dmg", "ico": "android/icons/konten.ico", "png": "android/icons/konten.png" }
+    },
+    {
+      "key": "vinna-coach", "id": "id.my.coachvin.coach", "name": "Coach Vinna", "home": "https://coachvin.my.id/",
+      "icon": "coach", "twa": false, "fcm": "1:528264205813:android:6e8facbe6ccefece047cbc",
+      "apk": "Coach-Vinna-Android.apk",
+      "desktop": { "name": "Coach Vinna", "msi": "Coach-Vinna-Windows.msi", "dmg": "Coach-Vinna-macOS.dmg", "ico": "android/icons/coach.ico", "png": "android/icons/coach.png" }
+    },
+    {
+      "key": "vinna", "id": "id.my.coachvin.klien", "name": "Vinna", "home": "https://coachvin.my.id/klien/",
+      "icon": "client", "twa": true, "fcm": "1:528264205813:android:09ee8013db259f37047cbc",
+      "apk": "Vinna-Android.apk",
+      "desktop": { "name": "Vinna", "msi": "Vinna-Windows.msi", "dmg": "Vinna-macOS.dmg", "ico": "android/icons/client.ico", "png": "android/icons/client.png" }
+    }
+  ]
+}

@@ -81,6 +81,7 @@
 
   // Lucide-style line icons, drawn inline (no library on this page).
   var IC = {
+    download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
     home: 'M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
     users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
     wallet: 'M3 7h15a3 3 0 0 1 3 3v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l12-4v4M16 14h.01',
@@ -350,10 +351,14 @@
       '<div class="row">' + tile('history') + '<span class="grow t6">Cek harian</span><span class="val">' + esc(s.daily && s.daily.hq ? dShort(s.daily.hq) + ' · 06:00' : 'Belum jalan') + '</span></div>' +
       '<a class="row" href="https://xnk.web.id/adminxnk/" target="_blank" rel="noopener" style="text-decoration:none">' + tile('link') + '<span class="grow t6">HQ lama</span>' + chev() + '</a>' +
       '<button type="button" class="row" data-act="logout">' + tile('logout') + '<span class="grow t6">Keluar</span></button></div>';
+    // Inside the Android app only (T-3550): check for and install a newer APK.
+    var app = window.xnkAppCard ? window.xnkAppCard.html({ primary: 'btn primary', plain: 'btn ghost', wrap: function (title, sub, btn) {
+      return '<div class="card" style="margin-top:12px"><div class="row">' + tile('download') + '<span class="grow"><span class="t6">' + title + '</span><span class="sub" role="status">' + sub + '</span></span>' + btn + '</div></div>';
+    } }) : '';
     var sick = s.problems || 0;
     var entry = s.problems == null ? '' : '<div class="card health-go"><button type="button" class="row" data-act="health">' + tile('pulse', sick > 0) + '<span class="grow"><span class="t">Kesehatan</span><span class="sub' + (sick ? ' bad' : '') + '">' + (sick ? sick + ' perlu dilihat' : 'Semua beres') + '</span></span>' + chev() + '</button></div>';
     return '<div class="cols"><div class="col">' + entry + '<div class="card pad"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px"><span class="b" style="font-weight:800">Supabase Free</span><span class="sub">bulan ini</span></div>' + meters(s.capacity) + '</div></div>' +
-      '<div class="col"><div class="h2 first">Banner</div>' + banner + '<div class="h2">Pengaturan</div>' + set + '</div></div>';
+      '<div class="col"><div class="h2 first">Banner</div>' + banner + '<div class="h2">Pengaturan</div>' + set + app + '</div></div>';
   }
 
   // ── Kesehatan (docs/apps/T-3552) ───────────────────────────────────────────────────────────────────────────────

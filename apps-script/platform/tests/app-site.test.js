@@ -107,7 +107,8 @@ test('Fase AL Wave 4: assetlinks.json lets the Android apps open the sites as a 
   const { files } = A.build({});
   const a = JSON.parse(files['.well-known/assetlinks.json']);
   const cfg = require('../app/android.json');
-  assert.deepStrictEqual(a.map(x => x.target.package_name), ['id.my.xnkbooking.book', 'id.my.xnk.panel', 'id.web.xnk.app', 'id.xnkcoach.coach']);
+  assert.deepStrictEqual(a.map(x => x.target.package_name), ['id.my.xnkbooking.book', 'id.my.xnk.panel', 'id.web.xnk.app', 'id.xnkcoach.coach',
+    'id.xnkcoach.hq', 'id.xnkcoach.konten', 'id.my.coachvin.coach', 'id.my.coachvin.klien']);
   for (const x of a) {
     assert.deepStrictEqual(x.relation, ['delegate_permission/common.handle_all_urls']);
     assert.strictEqual(x.target.namespace, 'android_app');
@@ -203,10 +204,13 @@ test('own domain: Vinna is also served at the root of coachvin.my.id by its own 
   // Installable: panel as "XNK Coach" (white icon), portal with the coach's brand (black icon).
   const pm = JSON.parse(files['manifest.webmanifest']), km = JSON.parse(files['klien/manifest.webmanifest']);
   assert.strictEqual(pm.name, 'XNK Coach'); assert.strictEqual(pm.scope, '/'); assert.ok(/icon-coach/.test(pm.icons[0].src));
-  assert.strictEqual(km.name, 'Coach Vinna'); assert.strictEqual(km.scope, '/klien/'); assert.ok(!/coach/.test(km.icons[0].src));
+  assert.strictEqual(km.name, 'Vinna'); assert.strictEqual(km.scope, '/klien/'); assert.ok(!/coach/.test(km.icons[0].src));
   assert.ok(files['index.html'].includes('<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon-coach.png">'));
   assert.ok(files['klien/index.html'].includes('<link rel="manifest" href="/klien/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png">'));
   assert.ok(files['icon-coach-512.png'] && files['icon-512.png']);
+  // Phase AO: the client app is "Vinna" on the iPhone home screen too, and the domain serves the Android app links.
+  assert.ok(files['klien/index.html'].includes('<meta name="apple-mobile-web-app-title" content="Vinna">'));
+  assert.ok(JSON.parse(files['.well-known/assetlinks.json']).some(x => x.target.package_name === 'id.my.coachvin.klien'));
   // The same coach stays on app.xnkcoach.id/vinna/ (Zan: both addresses work).
   assert.ok(A.build({}).files['vinna/klien/index.html'].includes("var P = 'vinna:';"));
 });

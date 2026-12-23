@@ -148,7 +148,7 @@ jobs:
       - name: New engine tests (apps-script/platform/tests, Postgres included)
         env:
           XNK_PG_URL: postgres://postgres:postgres@localhost:5432/xnk_test
-        run: node --test apps-script/platform/tests/*.test.js
+        run: node --test --test-concurrency=1 apps-script/platform/tests/*.test.js   # one file at a time: they share one database (a parallel schema apply deadlocked a write)
       # T-3113: the whole pt-scheduler suite on the new engine's sheet model, with a database round trip after
       # every call. TZ = the script's zone, so the tests' own date helpers agree with the server code (the engine
       # itself brings Jakarta time on a UTC machine; tests/adapters.test.js checks that part).

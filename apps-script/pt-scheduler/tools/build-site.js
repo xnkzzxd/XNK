@@ -26,6 +26,7 @@ const NOT_PUBLISHED = [
   '.git', '.github', '.gitignore', '.nojekyll', 'CLAUDE.md', 'README.md', '_config.yml',
   'apple-touch-icon-coach.png', 'icon-coach-192.png', 'icon-coach-512.png', 'icon-coach-maskable-512.png',   // coach panel icons, app.xnkcoach.id only (platform/tools/build-app.js)
   'host-local.js',   // source of the static pages' local host; build-static.js ships it hashed under next/
+  'new-version.js',   // "Versi baru siap": build-static.js ships it inside host-local, build-hq.js inside hq.js
   'apps-script', 'docs', 'android', 'ios', 'capacitor', 'dist', 'node_modules', '.DS_Store', '.gitattributes',
   '.claude', 'promo', 'XNK.apk', 'XNK.ipa',   // local-only on the owner's machine (untracked or in .git/info/exclude)
 ];

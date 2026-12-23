@@ -32,7 +32,7 @@ All are thin shells around web pages, so a web release updates all of them. New 
 | "Vinna" (client) | coachvin.my.id/klien/ | + | + | + | Home Screen |
 
 "XNK Panel" (Zan's own coaching panel) keeps working as it is. The names in quotes are working names; Zan confirms them with the icons.
-Note: today the client page on coachvin.my.id installs as "Coach Vinna", so T-3550 must settle both names.
+Vinna's apps are "Coach Vinna" (coach) and "Vinna" (client; also its Home Screen name on coachvin.my.id). The list the builds use is `android/apps.json`.
 
 ## Tasks
 
@@ -44,7 +44,7 @@ Note: today the client page on coachvin.my.id installs as "Coach Vinna", so T-35
 | T-3553 Content Manager: social media | [T-3553-content-social.md](T-3553-content-social.md) | — | Opus 5.6 | high |
 | T-3554 Content Manager: content in the apps | [T-3554-content-in-app.md](T-3554-content-in-app.md) | T-3553 | Opus 5.6 | high |
 
-- [ ] T-3550 · [ ] T-3551 · [x] T-3552 · [x] T-3553 (built, not live) · [x] T-3554 (built, not live)
+- [x] T-3550 (built, not live) · [ ] T-3551 · [x] T-3552 · [x] T-3553 (built, not live) · [x] T-3554 (built, not live)
 
 Then T-3180 pick-who-stays ([platform/TODO.md](../platform/TODO.md)), then Phase AM Wave 6+ ([world/](../world/README.md)).
 Way of working, screen rules and approval: the same as in [coachfix/README.md](../coachfix/README.md), with the release branch `claude/six-apps`.

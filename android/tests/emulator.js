@@ -1,0 +1,289 @@
+'use strict';
+// Android emulator pass for the XNK apps (T-3550), run by .github/workflows/apps.yml inside an emulator with adb root:
+//   node android/tests/emulator.js <dir with release + debug APKs> <dir for screenshots>
+// 1. The apps already installed (XNK, XNK Coach, XNK Panel) update in place from the release app-latest.
+// 2. Every released app: launcher opens its address; in the WebView shell: the XNK bridges answer, a file saves to
+//    Download/XNK, the update check answers, a WhatsApp link leaves the app, the back button goes back.
+// 3. With a newer version out, every app asks on opening; "Nanti" opens it, "Perbarui" reaches Android's installer.
+// The pages are the live ones; nothing is logged in and nothing is written to them.
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const { apps } = require('../apps.json');
+const [apkDir, shotDir] = process.argv.slice(2);
+const NS = 'id.my.xnkbooking.book';
+const RELEASE = 'https://github.com/xnkzzxd/XNK/releases/download/app-latest/';
+const released = apps.filter(a => a.apk);
+const INSTALLED = ['xnk', 'coach', 'panel'];
+
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim();
+const sh = cmd => adb('shell', cmd);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rows = [];
+let failed = 0;
+function check(app, what, ok, detail) {
+  rows.push([app, what, ok ? 'ok' : 'FAIL', detail || '']);
+  console.log((ok ? 'ok   ' : 'FAIL ') + app + ' · ' + what + (detail ? ' · ' + detail : ''));
+  if (!ok) failed++;
+}
+const top = () => (sh('dumpsys activity activities | grep -E "ResumedActivity" || true').split('\n')[0] || '').trim();
+const topPkg = () => { const m = top().match(/ ([a-zA-Z0-9._]+)\/[a-zA-Z0-9._$]+/); return m ? m[1] : ''; };
+const shot = name => {
+  const png = execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 });
+  fs.writeFileSync(path.join(shotDir, name + '.png'), png);
+};
+
+async function until(fn, ms) {
+  const end = Date.now() + ms;
+  let last;
+  for (;;) {
+    try { const v = await fn(); if (v) return v; } catch (e) { last = e; }
+    if (Date.now() > end) { if (last) console.log('  (' + last.message + ')'); return null; }
+    await sleep(2000);
+  }
+}
+
+/** DevTools over adb: the pages of a WebView (socket webview_devtools_remote_<pid>) or of Chrome. */
+async function pages(socket) {
+  adb('forward', 'tcp:9222', 'localabstract:' + socket);
+  const r = await fetch('http://127.0.0.1:9222/json/list');
+  return (await r.json()).filter(p => p.type === 'page');
+}
+function cdp(wsUrl) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(wsUrl);
+    const waiting = new Map();
+    let n = 0;
+    ws.onerror = () => reject(new Error('devtools socket'));
+    ws.onmessage = e => { const m = JSON.parse(e.data); const w = waiting.get(m.id); if (w) { waiting.delete(m.id); w(m); } };
+    ws.onopen = () => resolve({
+      close: () => ws.close(),
+      eval: expression => new Promise((ok, no) => {
+        const id = ++n;
+        const t = setTimeout(() => { waiting.delete(id); no(new Error('eval timeout')); }, 45000);
+        waiting.set(id, m => {
+          clearTimeout(t);
+          if (m.error || m.result.exceptionDetails) return no(new Error(JSON.stringify(m.error || m.result.exceptionDetails).slice(0, 300)));
+          ok(m.result.result.value);
+        });
+        // userGesture: counts as a tap. Without one the WebView marks the page as skippable and back closes the app.
+        ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true, userGesture: true } }));
+      }),
+    });
+  });
+}
+
+/** Run one expression on the app's current page (a fresh connection each time, so a navigation never breaks it). */
+async function onPage(app, expression) {
+  const pid = sh('pidof ' + app.id);
+  const list = await pages('webview_devtools_remote_' + pid.split(' ')[0]);
+  const c = await cdp(list[0].webSocketDebuggerUrl);
+  try { return await c.eval(expression); } finally { c.close(); }
+}
+const here = app => onPage(app, 'location.href');
+const loaded = app => until(async () => (await onPage(app, 'document.readyState')) === 'complete' && (await here(app)).startsWith('https://') && await here(app), 120000);
+
+function install(file) { return adb('install', '-r', file); }
+function uninstall(id) { try { adb('uninstall', id); } catch (e) { /* not installed */ } }
+
+async function updates() {
+  for (const app of released.filter(a => INSTALLED.includes(a.key))) {
+    const old = path.join(apkDir, 'old-' + app.apk);
+    try {
+      execFileSync('curl', ['-fsSL', '-o', old, RELEASE + app.apk]);
+      uninstall(app.id);
+      install(old);
+      const before = Number((sh('dumpsys package ' + app.id + ' | grep -m1 versionCode').match(/versionCode=(\d+)/) || [])[1]);
+      const out = install(path.join(apkDir, app.apk));
+      const after = Number((sh('dumpsys package ' + app.id + ' | grep -m1 versionCode').match(/versionCode=(\d+)/) || [])[1]);
+      check(app.name, 'updates in place', /Success/.test(out) && after >= before, before + ' → ' + after);
+    } catch (e) {
+      check(app.name, 'updates in place', false, String(e.stderr || e.message).slice(0, 200));
+    }
+    uninstall(app.id);
+  }
+}
+
+/** The emulator's own home screen sometimes shows "Pixel Launcher isn't responding". That dialog takes the back key
+ *  and sits in the screenshots: hide such dialogs, and restart the home screen once to close one already open. Only
+ *  once, at the start: a home screen that is still starting can push the app under test into the background. */
+async function noDialogs() {
+  sh('settings put global hide_error_dialogs 1');
+  sh('am force-stop com.google.android.apps.nexuslauncher');
+  sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS');
+  await sleep(10000);
+}
+
+/** Why an app closed or misbehaved: keep the system log beside the screenshots, print the lines about the app. */
+function logcat(app) {
+  try {
+    const log = adb('logcat', '-d', '-t', '4000');
+    fs.writeFileSync(path.join(shotDir, app.key + '-logcat.txt'), log);
+    const about = new RegExp('FATAL|AndroidRuntime|lowmemorykiller|ANR in|(am_kill|am_proc_died|Killing|died).*' + app.id.replace(/\./g, '\\.'));
+    console.log(log.split('\n').filter(l => about.test(l)).slice(-25).join('\n'));
+    return log;
+  } catch (e) { console.log('  (no system log: ' + e.message + ')'); return ''; }
+}
+
+/** A fresh emulator sometimes restarts Google Play services, and Android then closes every app that is using one of
+ *  its providers (WebView apps use its font provider). Not a fault of the app under test. */
+const closedByPlayServices = (log, app) => log.split('\n').some(l =>
+  l.includes(':' + app.id + '/') && /Killing .*depends on provider com\.google\.android\.gms\//.test(l));
+
+async function launcher(app) {
+  sh('am force-stop com.android.chrome');
+  sh('am start -W -n ' + app.id + '/' + NS + '.MainActivity');
+  if (app.twa) {
+    const url = await until(async () => {
+      const list = await pages('chrome_devtools_remote');
+      const hit = list.find(p => p.url.startsWith(app.home));
+      return hit && hit.url;
+    }, 90000);
+    check(app.name, 'opens its address (in Chrome)', !!url, url || 'front: ' + top());
+    await sleep(4000);
+    shot(app.key + '-launch');
+    sh('am force-stop com.android.chrome');
+    sh('am force-stop ' + app.id);
+    sh('am start -W -n ' + app.id + '/' + NS + '.WebActivity');
+  }
+}
+
+async function webview(app, code) {
+  const url = await loaded(app);
+  check(app.name, 'opens its address', !!url && url.startsWith(app.home), url || 'front: ' + top());
+  if (!url) return;
+  await sleep(5000);
+  shot(app.key);
+
+  check(app.name, 'XNK bridges answer', await onPage(app, 'window.XNKFiles && XNKFiles.ok()') === '1');
+  const info = JSON.parse(await onPage(app, 'window.XNKApp ? XNKApp.info() : ""') || '{}');
+  check(app.name, 'update card data', info.apk === true && info.code === code, JSON.stringify(info));
+  const latest = await onPage(app, 'new Promise(function (res) { window.xnkAppCb = function (o) { res(JSON.stringify(o)); }; XNKApp.check(); })');
+  check(app.name, 'update check answers', /"latest":\d+/.test(latest), latest);
+
+  const file = 'uji-' + app.key + '.pdf';
+  const saved = await onPage(app, 'XNKFiles.save(btoa("%PDF-1.4 uji"), ' + JSON.stringify(file) + ', "application/pdf")');
+  check(app.name, 'file save', saved === '1' && sh('ls /sdcard/Download/XNK/').includes(file));
+
+  await onPage(app, 'setTimeout(function () { location.href = "https://wa.me/6281200000000?text=uji"; }, 100), 1');
+  const left = await until(async () => { const p = topPkg(); return p && p !== app.id && p; }, 30000);
+  check(app.name, 'WhatsApp link opens outside', !!left, left || top());
+  sh('am force-stop com.android.chrome');
+  sh('am start -W -n ' + app.id + '/' + NS + '.WebActivity');
+  await sleep(2000);
+  const still = await here(app);
+  check(app.name, 'page stays after WhatsApp', still.startsWith(app.home), still);
+
+  await onPage(app, 'setTimeout(function () { var u = new URL(location.href); u.searchParams.set("uji", "1"); location.href = u.href; }, 100), 1');
+  const moved = await until(async () => { const u = await here(app); return /[?&]uji=1/.test(u) && await onPage(app, 'document.readyState') === 'complete' && u; }, 60000);
+  sh('input keyevent KEYCODE_BACK');
+  const back = await until(async () => { const u = await here(app); return !/[?&]uji=1/.test(u) && u; }, 30000);
+  check(app.name, 'back button goes back', !!moved && !!back && back.startsWith(app.home) && topPkg() === app.id, moved + ' → ' + back);
+  if (!back) { shot(app.key + '-back'); logcat(app); }
+
+  if (app.key === 'hq') {
+    const gate = await onPage(app, 'var l = document.getElementById("login"); !!l && !l.classList.contains("hide") && !!document.getElementById("pin")');
+    check(app.name, 'asks for the PIN', gate === true);
+  }
+}
+
+/** "Versi baru tersedia" on opening (XnkUpdatePrompt): make the app believe a newer build is out. "Nanti" opens the app
+ *  and keeps quiet; for one app, "Perbarui" goes on to Android's permission and install screens. */
+// The old dump is removed first: a dump that fails (screen never idle) must not read the one before it.
+const screen = () => { sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml'); return sh('cat /sdcard/ui.xml'); };
+function tap(xml, label) {
+  const m = xml.match(new RegExp('text="' + label + '"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"', 'i'));
+  if (m) sh('input tap ' + ((Number(m[1]) + Number(m[3])) >> 1) + ' ' + ((Number(m[2]) + Number(m[4])) >> 1));
+  return !!m;
+}
+async function openBehind(app) {
+  sh('am force-stop com.android.chrome');
+  sh('am force-stop ' + app.id);
+  const now = Number(sh('date +%s')) * 1000;
+  execFileSync('adb', ['shell', 'run-as ' + app.id + ' sh -c "mkdir -p shared_prefs && cat > shared_prefs/xnk.xml"'], {
+    input: '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n<int name="updLatest" value="999999" />\n' +
+      '<long name="updAt" value="' + now + '" />\n<boolean name="notifAsked" value="true" />\n</map>\n',
+  });
+  sh('am start -W -n ' + app.id + '/' + NS + '.MainActivity');
+  return until(() => { const x = screen(); return /Versi baru tersedia/.test(x) && x; }, 30000);
+}
+const inFront = app => (app.twa ? topPkg() === 'com.android.chrome' : /WebActivity/.test(top()));
+
+async function updatePrompt(app) {
+  let xml = await openBehind(app);
+  check(app.name, 'asks to update when opened', !!xml, xml ? '' : 'front: ' + top());
+  if (!xml) return;
+  shot(app.key + '-update');
+  check(app.name, '"Nanti" opens the app', tap(xml, 'Nanti') && !!(await until(() => inFront(app), 30000)), top());
+  sh('am force-stop com.android.chrome');
+  sh('am force-stop ' + app.id);
+  sh('am start -W -n ' + app.id + '/' + NS + '.MainActivity');
+  await sleep(6000);
+  const again = await until(() => screen(), 20000);
+  check(app.name, 'stays quiet after "Nanti"', !/Versi baru tersedia/.test(again || ''));
+
+  if (app.key !== 'coach') return;
+  xml = await openBehind(app);
+  if (!xml || !tap(xml, 'Perbarui')) return check(app.name, '"Perbarui" installs', false, 'front: ' + top());
+  const perm = await until(() => topPkg() === 'com.android.settings', 30000);
+  check(app.name, '"Perbarui" first asks Android for permission', !!perm, top());
+  sh('appops set ' + app.id + ' REQUEST_INSTALL_PACKAGES allow');
+  sh('input keyevent KEYCODE_BACK');
+  const installer = await until(() => {
+    if (/packageinstaller/.test(topPkg())) return top();
+    const x = screen();                       // Android may restart an app whose permission changed: it asks again
+    if (/Versi baru tersedia/.test(x)) tap(x, 'Perbarui');
+    return null;
+  }, 120000);
+  check(app.name, '"Perbarui" downloads and opens the installer', !!installer, installer || top());
+  if (installer) shot(app.key + '-installer');
+  sh('am force-stop com.google.android.packageinstaller');
+}
+
+(async () => {
+  fs.mkdirSync(shotDir, { recursive: true });
+  adb('root');
+  adb('wait-for-device');
+  await sleep(3000);
+  // Chrome without its first-run screens, for the client apps that open in it.
+  sh('echo "_ --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line');
+  sh('am set-debug-app --persistent com.android.chrome');
+  await noDialogs();
+  await updates();
+  for (const app of released) {
+    const file = path.join(apkDir, app.apk.replace(/\.apk$/, '-debug.apk'));
+    for (let tries = 1; ; tries++) {
+      const done = rows.length, failures = failed;
+      let again = false;
+      try {
+        uninstall(app.id);
+        install(file);
+        adb('logcat', '-c');
+        sh('pm grant ' + app.id + ' android.permission.POST_NOTIFICATIONS');
+        const code = Number((sh('dumpsys package ' + app.id + ' | grep -m1 versionCode').match(/versionCode=(\d+)/) || [])[1]);
+        await launcher(app);
+        await webview(app, code);
+        await updatePrompt(app);
+      } catch (e) {
+        again = tries === 1 && closedByPlayServices(logcat(app), app);
+        if (again) {
+          rows.length = done; failed = failures;
+          console.log('  (Google Play services restarted and Android closed ' + app.name + '; testing it once more)');
+        } else {
+          check(app.name, 'test run', false, String(e.stderr || e.message).slice(0, 300));
+          try { shot(app.key + '-error'); } catch (x) { /* no screen */ }
+        }
+      }
+      sh('am force-stop ' + app.id);
+      uninstall(app.id);
+      if (!again) break;
+    }
+  }
+  const table = '| App | Check | Result | Detail |\n| --- | --- | --- | --- |\n' +
+    rows.map(r => '| ' + r.map(c => String(c).replace(/\|/g, '/').replace(/\n/g, ' ')).join(' | ') + ' |').join('\n') + '\n';
+  fs.writeFileSync(path.join(shotDir, 'results.md'), table);
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, table);
+  console.log(rows.length + ' checks, ' + failed + ' failed');
+  process.exit(failed ? 1 : 0);
+})();

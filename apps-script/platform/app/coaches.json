@@ -3,6 +3,6 @@
   "coaches": [
     { "slug": "xnk", "build": "own", "brand": "XNK Personal Training", "place": { "name": "Wellness Gym", "city": "Purwokerto" } },
     { "slug": "claudia", "build": "lib", "brand": "Claudia", "place": { "name": "Serpong", "city": "Tangerang Selatan" } },
-    { "slug": "vinna", "build": "lib", "domain": "coachvin.my.id", "brand": "Coach Vinna", "place": { "name": "Tanjung Pinang", "city": "Kepulauan Riau" } }
+    { "slug": "vinna", "build": "lib", "domain": "coachvin.my.id", "brand": "Coach Vinna", "clientName": "Vinna", "place": { "name": "Tanjung Pinang", "city": "Kepulauan Riau" } }
   ]
 }

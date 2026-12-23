@@ -16,7 +16,7 @@ test('build: three files, no leftover markers, strict CSP, engine meta', () => {
   assert.deepStrictEqual(Object.keys(files).sort(), ['adminxnk/hq.css', 'adminxnk/hq.js', 'adminxnk/index.html']);
   for (const [n, s] of Object.entries(files)) assert.ok(!/__[A-Z]+__/.test(s), 'marker left in ' + n);
   const html = files['adminxnk/index.html'];
-  assert.match(html, /connect-src https:\/\/abc\.supabase\.co;/);
+  assert.match(html, /connect-src 'self' https:\/\/abc\.supabase\.co;/);
   assert.match(html, /script-src 'self';/);
   assert.match(html, /content="https:\/\/abc\.supabase\.co\/functions\/v1\/xnk-engine\/hq"/);
   assert.ok(!/<script>/.test(html), 'no inline script');
