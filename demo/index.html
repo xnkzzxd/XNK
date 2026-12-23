@@ -4908,7 +4908,7 @@ div.nb-row { cursor: default; }
 .pb .pf-edit { container: pfedit / inline-size; border-top-color: color-mix(in srgb, var(--fg) 20%, transparent); }
 .pb .pf-edit :is(.input, .select), .pb-same .input { border-color: var(--pb-edge); }
 .pb .pf-line .select { flex: 1 1 0; min-width: 0; min-height: 44px; font-size: 1rem; }
-.pb .pf-line .btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 8px; }
+.pb .pf-line .btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 6px; font-size: var(--fs-sm); white-space: nowrap; }
 .pb .pf-line .icon-btn { flex: none; width: 44px; height: 44px; }
 .pb :is(.pf-num, .pf-sk-head), .pb-same .pf-num { font-size: var(--fs-sm); color: var(--fg-2); }
 .pb .pf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -24177,7 +24177,7 @@ div.nb-row { cursor: default; }
     if (cta) {
       const bpx = fitP(ctx, cta, 30 * s, 700, avail - 80 * s);
       const bw = Math.min(avail, Math.max(320 * s, TW(ctx, cta, bpx, 700) + 104 * s)), bx = center ? (W - bw) / 2 : M;
-      K.rrect(ctx, bx, fy, bw, btnH, 20 * s); ctx.fillStyle = c.btn; ctx.fill();
+      K.rrect(ctx, bx, fy, bw, btnH, btnH / 2); ctx.fillStyle = c.btn; ctx.fill();
       ctx.fillStyle = c.onBtn; T(ctx, cta, bx + bw / 2, fy + btnH / 2 + bpx * .36, bpx, 700, 1, 'center'); ctx.fillStyle = c.ink;
       fy += btnH;
     }

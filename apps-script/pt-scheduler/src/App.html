@@ -17582,7 +17582,7 @@
     if (cta) {
       const bpx = fitP(ctx, cta, 30 * s, 700, avail - 80 * s);
       const bw = Math.min(avail, Math.max(320 * s, TW(ctx, cta, bpx, 700) + 104 * s)), bx = center ? (W - bw) / 2 : M;
-      K.rrect(ctx, bx, fy, bw, btnH, 20 * s); ctx.fillStyle = c.btn; ctx.fill();
+      K.rrect(ctx, bx, fy, bw, btnH, btnH / 2); ctx.fillStyle = c.btn; ctx.fill();
       ctx.fillStyle = c.onBtn; T(ctx, cta, bx + bw / 2, fy + btnH / 2 + bpx * .36, bpx, 700, 1, 'center'); ctx.fillStyle = c.ink;
       fy += btnH;
     }
