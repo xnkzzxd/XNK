@@ -3955,9 +3955,22 @@ button.quote-card > .li-sub { margin: 0; }
 #settings-body .set-rows { gap: 0; padding-top: 4px; padding-bottom: 4px; }
 #settings-body .set-rows > .field, #settings-body .set-rows > .hours-row { padding: 6px 0; }
 #settings-body .set-rows > .field + .field, #settings-body .set-rows > .hours-row + .hours-row { border-top: 1px solid var(--border); }
-#settings-body .set-hours .hours-row { grid-template-columns: minmax(0, 1fr) 72px 14px 72px; }
-#settings-body .set-hours .hours-day { font-weight: 500; font-size: var(--fs-lg); }
-#settings-body .set-hours .input { min-height: 40px; }
+/* T-3507: jam studio — saklar buka, jam, + istirahat; istirahat = baris di bawahnya dengan kolom yang sama. */
+#settings-body .hours-day-box { padding: 4px 0; border-top: 1px solid var(--border); }
+#settings-body .set-hours .hours-head + .hours-day-box { border-top: 0; }
+#settings-body .set-hours .hours-row { grid-template-columns: 46px minmax(0, 1fr) 52px 10px 52px 44px; gap: 6px; min-height: 48px; }
+#settings-body .set-hours .hours-day { grid-column: 2; font-weight: 500; font-size: var(--fs-lg); }
+#settings-body .set-hours .input { min-height: 44px; padding-left: 4px; padding-right: 4px; border-color: var(--border-strong); -moz-appearance: textfield; appearance: textfield; }
+#settings-body .set-hours .input::-webkit-inner-spin-button, #settings-body .set-hours .input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+#settings-body .hours-break { margin-top: 4px; }
+#settings-body .set-hours .icon-btn { width: 44px; height: 44px; }
+#settings-body .hours-break .hours-day { font-weight: 400; font-size: var(--fs-md); color: var(--fg-muted); }
+#settings-body .hours-shut { display: none; grid-column: 3 / 6; text-align: right; padding-right: 4px; color: var(--fg-muted); }
+#settings-body .is-shut .hours-shut { display: block; }
+#settings-body .is-shut .hours-row > .input, #settings-body .is-shut .hours-sep, #settings-body .is-shut .icon-btn, #settings-body .is-shut .hours-breaks { display: none; }
+#settings-body .is-full [data-hb-add] { visibility: hidden; }
+#settings-body .hours-head { display: flex; justify-content: space-between; gap: 6px; padding: 6px 0 2px; font-size: var(--fs-sm); color: var(--fg-muted); }
+#settings-body .hours-head span:nth-child(2) { margin-left: auto; margin-right: 4px; }
 #settings-body .set-jobs > .card-flat { gap: 0; padding-top: 4px; padding-bottom: 4px; }
 #settings-body .set-jobs .rmd-acc { border-top: 0; }
 #settings-body .set-jobs .rmd-acc > summary { min-height: 36px; font-weight: 500; font-size: var(--fs-md); color: var(--fg-muted); gap: 6px; }

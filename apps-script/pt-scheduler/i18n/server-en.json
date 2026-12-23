@@ -477,6 +477,7 @@
  "Jam ini tidak tersedia.": "This time isn't available.",
  "Jam kerja {} harus di dalam jam operasional studio.": "Working hours {} must be within the studio's opening hours.",
  "Jam mulai harus lebih kecil dari jam selesai ({}).": "The start time must be before the end time ({}).",
+ "Jam operasional tidak valid: jam buka harus sebelum jam tutup (0–24), dan istirahat di antaranya.": "Invalid opening hours: opening time must be before closing time (0–24), with breaks in between.",
  "Jam pengingat harus bilangan bulat 0–23.": "The reminder hour must be a whole number 0–23.",
  "Jatuh tempo hari ini": "Due today",
  "jatuh tempo hari ini.": "due today.",

@@ -849,7 +849,10 @@
 
   function renderHoursRows() {
     $('coach-hours-rows').innerHTML = HOURS_DAYS.map(function (d) {
-      const ranges = hoursState[d[0]];
+      const ranges = hoursState[d[0]], studio = hoursStudio[d[2]];
+      // Hari studio tutup: jam coach yang tersimpan tidak dipakai dan tidak dihapus (T-3507).
+      if (!studioOpen(studio)) return '<div class="card-flat row-between" style="padding:10px 12px;min-height:44px"><strong>' + d[1] + '</strong><span class="li-sub">Studio tutup</span></div>';
+      const rest = (studio[2] || []).map(b => p2(b[0]) + '–' + p2(b[1])).join(', ');
       const inputs = ranges.map(function (r, i) {
         return '<div class="row" style="gap:6px;align-items:center"><input class="input num" style="width:64px;text-align:center" type="number" inputmode="numeric" min="0" max="24" value="' + r[0] + '" aria-label="' + d[1] + ' mulai" onchange="window.hoursEdit(\'' + d[0] + '\',' + i + ',0,this.value)">' +
           '<span>–</span><input class="input num" style="width:64px;text-align:center" type="number" inputmode="numeric" min="0" max="24" value="' + r[1] + '" aria-label="' + d[1] + ' selesai" onchange="window.hoursEdit(\'' + d[0] + '\',' + i + ',1,this.value)">' +
@@ -857,7 +860,7 @@
       }).join('');
       return '<div class="card-flat" style="padding:10px 12px"><div class="row-between" style="min-height:44px"><strong>' + d[1] + '</strong>' +
         (ranges.length < 3 ? '<button type="button" class="btn btn-secondary btn-sm" onclick="window.hoursAdd(\'' + d[0] + '\')">' + icon('plus') + 'Tambah rentang jam</button>' : '') + '</div>' +
-        (inputs ? '<div class="stack" style="gap:6px">' + inputs + '</div>' : '<p class="li-sub">Libur</p>') + '</div>';
+        (inputs ? '<div class="stack" style="gap:6px">' + inputs + '</div>' : '<p class="li-sub">Libur</p>') + (rest && inputs ? '<p class="li-sub num" style="margin-top:6px">Istirahat studio ' + rest + ' dipotong otomatis.</p>' : '') + '</div>';
     }).join('');
     hoursPreview();
   }
@@ -865,11 +868,14 @@
   function hoursPreview() {
     const el = $('coach-sesi-line');
     if (!el || !hoursSesi) return;
-    const own = HOURS_DAYS.find(d => hoursState[d[0]].length);
-    const day = own || HOURS_DAYS.find(d => hoursStudio[d[2]]);
-    const st = day && hoursStudio[day[2]];
-    if (!st) { el.textContent = ''; return; }
-    const ranges = (own ? hoursState[day[0]] : [st]).map(r => [Math.max(r[0], st[0]), Math.min(r[1], st[1])]).filter(r => r[0] < r[1]);
+    const openDays = HOURS_DAYS.filter(d => studioOpen(hoursStudio[d[2]]));
+    const own = openDays.find(d => hoursState[d[0]].length), day = own || openDays[0];
+    if (!day) { el.textContent = ''; return; }
+    const st = studioRanges(hoursStudio[day[2]]), ranges = [];
+    (own ? hoursState[day[0]].slice().sort((a, b) => a[0] - b[0]) : [[0, 24]]).forEach(r => st.forEach(function (s) {
+      const a = Math.max(r[0], s[0]), b = Math.min(r[1], s[1]);
+      if (a < b) ranges.push([a, b]);
+    }));
     const starts = [];
     ranges.forEach(function (r) {
       for (let m = r[0] * 60; m + hoursSesi.dur <= r[1] * 60; m += hoursSesi.dur + hoursSesi.gap) if (starts.indexOf(m) === -1) starts.push(m);
@@ -896,7 +902,7 @@
   window.hoursRemove = function (day, i) { hoursState[day].splice(i, 1); renderHoursRows(); };
   window.hoursEdit = function (day, i, k, v) { hoursState[day][i][k] = parseInt(v, 10); hoursPreview(); };
   window.hoursCopyStudio = function () {
-    HOURS_DAYS.forEach(function (d) { const st = hoursStudio[d[2]]; hoursState[d[0]] = st ? [[st[0], st[1]]] : []; });
+    HOURS_DAYS.forEach(function (d) { hoursState[d[0]] = studioRanges(hoursStudio[d[2]]); });
     renderHoursRows();
   };
   window.saveHours = function () {

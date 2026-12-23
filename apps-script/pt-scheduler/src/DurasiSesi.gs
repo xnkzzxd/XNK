@@ -44,14 +44,19 @@ function _slotStarts_(ranges, dur, gap) {
   return out.sort(function(a, b) { return a - b; });
 }
 
-/** Murni: rentang kerja coach di hari dow, dipotong jam operasional studio. Tanpa jam kerja sendiri = jam studio. */
+/** Murni: rentang kerja coach di hari dow, dipotong jam operasional dan istirahat studio. Tanpa jam kerja sendiri = jam studio. */
 function _coachRanges_(coachId, rules, studio, dow) {
-  if (!studio) return [];
+  const open = _studioRanges_(studio);
   const mine = (rules || []).filter(function(r) { return r.coachId === coachId; });
-  if (!mine.length) return [[studio[0], studio[1]]];
-  return mine.filter(function(r) { return r.hari === COACH_DAY_NAMES[dow]; })
-    .map(function(r) { return [Math.max(r.startHour, studio[0]), Math.min(r.endHour, studio[1])]; })
-    .filter(function(r) { return r[0] < r[1]; });
+  if (!mine.length) return open;
+  const out = [];
+  mine.filter(function(r) { return r.hari === COACH_DAY_NAMES[dow]; }).forEach(function(r) {
+    open.forEach(function(s) {
+      const a = Math.max(r.startHour, s[0]), b = Math.min(r.endHour, s[1]);
+      if (a < b) out.push([a, b]);
+    });
+  });
+  return out;
 }
 
 function _minText_(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }
@@ -179,8 +184,8 @@ function _stepProblem_(s, e, x) {
   const NA = { code: 'unavailable', message: 'Jam ini tidak tersedia.' }, TAKEN = { code: 'taken', message: 'Jam ini sudah dibooking. Pilih jam lain.' };
   const a = s.getTime(), b = e.getTime();
   for (let t = _hourFloor_(a); t < b; t += 3600000) {
-    const w = _wibParts_(new Date(t)), range = x.bh[w.day];
-    if (!range || w.hour < range[0] || w.hour >= range[1]) return { code: 'closed', message: 'Jam ini di luar jam operasional.' };
+    const w = _wibParts_(new Date(t));
+    if (!_studioOpenAt_(x.bh[w.day], w.hour)) return { code: 'closed', message: 'Jam ini di luar jam operasional.' };
   }
   const o = { businessHours: x.bh, coaches: x.coaches, onlyCoach: x.coachId, rules: x.rules, timeOff: x.off, bookings: x.bookings, from: _tzDay_(a), days: 1, now: new Date(0) };
   if (x.grid) {

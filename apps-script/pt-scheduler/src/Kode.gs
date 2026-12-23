@@ -513,12 +513,54 @@ function _validBusinessHours_(hours) {
   if (!hours || typeof hours !== 'object') return false;
   for (let d = 0; d < 7; d++) {
     const range = hours[d];
-    if (!Array.isArray(range) || range.length !== 2) return false;
-    const [start, end] = range;
+    if (!Array.isArray(range) || range.length < 2 || range.length > 3) return false;
+    const start = range[0], end = range[1], breaks = range[2] === undefined ? [] : range[2];
+    if (!Array.isArray(breaks) || breaks.length > STUDIO_BREAKS_MAX) return false;
+    if (start === 0 && end === 0 && !breaks.length) continue;   // tutup seharian
     if (!Number.isInteger(start) || !Number.isInteger(end)) return false;
     if (start < 0 || end > 24 || start >= end) return false;
+    let last = start;   // istirahat: berurutan, tidak bersentuhan, dan di dalam jam buka
+    for (let i = 0; i < breaks.length; i++) {
+      const b = breaks[i];
+      if (!Array.isArray(b) || b.length !== 2 || !Number.isInteger(b[0]) || !Number.isInteger(b[1])) return false;
+      if (b[0] <= last || b[0] >= b[1] || b[1] >= end) return false;
+      last = b[1];
+    }
   }
   return true;
+}
+
+// T-3507: satu hari jam studio = [buka, tutup] seperti dulu, [buka, tutup, [[mulai, selesai], …]] dengan istirahat, atau
+// [0, 0] = tutup seharian. Dua angka pertama tetap buka & tutup, jadi salinan app lama tidak rusak membacanya.
+const STUDIO_BREAKS_MAX = 2;
+
+/** Murni: rentang buka satu hari, istirahat sudah dipotong. [6, 21, [[12, 14]]] → [[6, 12], [14, 21]]; tutup = []. */
+function _studioRanges_(day) {
+  if (!day) return [];
+  const out = [];
+  let from = day[0];
+  (day[2] || []).forEach(function(b) { out.push([from, b[0]]); from = b[1]; });
+  out.push([from, day[1]]);
+  return out.filter(function(r) { return r[0] < r[1]; });
+}
+
+/** Murni: apakah studio buka di jam ini (0–23)? */
+function _studioOpenAt_(day, hour) {
+  return _studioRanges_(day).some(function(r) { return hour >= r[0] && hour < r[1]; });
+}
+
+/** Sesi mendatang yang dulu di dalam jam studio dan sekarang jatuh di luar (istirahat / tutup). Sesi tidak pernah dipindah. */
+function _studioLeftOut_(before, after) {
+  const now = Date.now();
+  return _getSchedulesAll_().filter(function(x) {
+    const st = String(x.status || '').toLowerCase(), s = new Date(x.start).getTime(), e = new Date(x.end || x.start).getTime();
+    if (st === 'available' || st === 'cancelled' || st === 'completed' || isNaN(s) || s <= now) return false;
+    for (let t = _hourFloor_(s); t < Math.max(e || 0, s + 1); t += 3600000) {
+      const w = _wibParts_(new Date(t));
+      if (_studioOpenAt_(before[w.day], w.hour) && !_studioOpenAt_(after[w.day], w.hour)) return true;
+    }
+    return false;
+  }).length;
 }
 
 /** Jam operasional per hari (0=Minggu..6=Sabtu), dipakai Landing & portal untuk slot kosong. */
@@ -589,7 +631,7 @@ function updateAppSettingsImpl_(token, payload) {
 
   if (Object.prototype.hasOwnProperty.call(payload, 'businessHours') && payload.businessHours != null) {
     if (!_validBusinessHours_(payload.businessHours)) {
-      throw new Error('Jam operasional tidak valid: tiap hari perlu jam buka < jam tutup, antara 0 dan 24.');
+      throw new Error('Jam operasional tidak valid: jam buka harus sebelum jam tutup (0–24), dan istirahat di antaranya.');
     }
   }
   Object.keys(SETTINGS_NUMERIC_BOUNDS).forEach(function (name) {
@@ -613,6 +655,7 @@ function updateAppSettingsImpl_(token, payload) {
   const rmdMap = _rmdValidate_(payload.reminder);   // T-40: validasi dulu, tulis belakangan
   const finMap = _finValidate_(payload.finance);    // Fase H
 
+  const hoursBefore = hasKey('businessHours') ? _businessHours_() : null;
   const setOrDelete = function (key, value) {
     if (value === '' || value == null) props.deleteProperty(key);
     else props.setProperty(key, String(value));
@@ -647,7 +690,10 @@ function updateAppSettingsImpl_(token, payload) {
   _finWrite_(finMap);   // Fase H
   _bustSlots_();   // sesudah menulis (jam operasional): buang cache jam kosong
 
-  return getAppSettings(token);
+  const out = getAppSettings(token);
+  const leftOut = hoursBefore ? _studioLeftOut_(hoursBefore, out.businessHours) : 0;
+  if (leftOut) out.hoursLeftOut = leftOut;   // T-3507: hanya di jawaban simpan ini
+  return out;
 }
 
 /** Tes token/Chat ID Telegram TANPA menyimpannya dulu (dari form Pengaturan). */
@@ -6201,6 +6247,7 @@ function _freeHours_(o) {
     const hours = [];
     if (range) {
       for (let h = range[0]; h < range[1]; h++) {
+        if (!_studioOpenAt_(range, h)) continue;   // istirahat studio
         const a = _tzAt_(date, ('0' + h).slice(-2) + ':00:00'), b = a + 3600000;
         let free = 0, off = false;
         const past = a <= o.now.getTime();
@@ -6397,8 +6444,7 @@ function _slotProblem_(start, end, excludeId, allowPast, joinClassKey, all, coac
   const cache = {};
   for (let t = _hourFloor_(s.getTime()); t < e.getTime(); t += 3600000) {
     const w = _wibParts_(new Date(t));
-    const range = bh[w.day];
-    if (!range || w.hour < range[0] || w.hour >= range[1]) return { code: 'closed', message: 'Jam ini di luar jam operasional.' };
+    if (!_studioOpenAt_(bh[w.day], w.hour)) return { code: 'closed', message: 'Jam ini di luar jam operasional.' };
     const day = cache[w.date] || (cache[w.date] = _freeSlots_({ businessHours: bh, coaches: coaches, onlyCoach: String(coachId || ''), rules: rules, timeOff: off, bookings: bookings, from: w.date, days: 1, now: new Date(0) })[0]);
     const hr = Array.from(day.hours).find(function(x) { return x.hour === w.hour; });
     if (!hr || hr.off) return { code: 'unavailable', message: 'Jam ini tidak tersedia.' };
@@ -6579,7 +6625,9 @@ function saveCoachAvailabilityImpl_(token, coachId, week, sesi) {
     if (ranges.length > 3) throw new Error('Maksimal 3 rentang jam per hari.');
     ranges.forEach(function(r, i) {
       if (!Number.isInteger(r[0]) || !Number.isInteger(r[1]) || r[0] >= r[1]) throw new Error('Jam mulai harus lebih kecil dari jam selesai (' + day + ').');
-      if (!bh[dow] || r[0] < bh[dow][0] || r[1] > bh[dow][1]) throw new Error('Jam kerja ' + day + ' harus di dalam jam operasional studio.');
+      // Istirahat studio dipotong sendiri oleh mesin slot, dan hari tutup tidak memakai jam ini: jam coach tetap tersimpan.
+      const lim = _studioRanges_(bh[dow]).length ? bh[dow] : [0, 24];
+      if (r[0] < lim[0] || r[1] > lim[1]) throw new Error('Jam kerja ' + day + ' harus di dalam jam operasional studio.');
       if (i > 0 && r[0] < ranges[i - 1][1]) throw new Error('Rentang jam ' + day + ' tidak boleh saling tumpang tindih.');
       rows.push([coachId, day, ('0' + r[0]).slice(-2) + ':00', ('0' + r[1]).slice(-2) + ':00']);
     });

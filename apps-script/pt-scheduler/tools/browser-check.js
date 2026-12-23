@@ -1779,6 +1779,23 @@ async function contrastReport(page) {
     await page.waitForTimeout(500);
     check(JSON.parse(env.props.BUSINESS_HOURS_JSON)['0'][0] === 8 && JSON.parse(env.props.BUSINESS_HOURS_JSON)['0'][1] === 11, 'business hours override is saved');
     check(env.props.NOTIF_EMAIL === 'gym-owner@example.com', 'saving Jam Operasional leaves other settings alone');
+    // T-3507: istirahat dan tutup seharian
+    await page.click('[data-hb-add="1"]');
+    check((await page.inputValue('[data-hb="1-0-0"]')) === '12' && (await page.inputValue('[data-hb="1-0-1"]')) === '13' && await visible(page, '#settings-savebar'), 'adding a break fills 12–13 and shows the save bar');
+    await page.fill('[data-hb="1-0-1"]', '22');
+    check(await page.locator('[data-fk="hours1"].has-error').count() === 1 && await page.isDisabled('#settings-save-btn'), 'a break past closing time shows an error and blocks saving');
+    await page.fill('[data-hb="1-0-1"]', '14');
+    await page.click('[data-hb-add="2"]');
+    check((await page.inputValue('[data-hb="2-0-1"]')) === '14', 'the next day starts with the same break');
+    await page.click('[data-day="2"] .hours-break button');
+    check(await page.locator('[data-day="2"] .hours-break').count() === 0, 'a break can be removed');
+    await page.click('[data-day="0"] .toggle input');
+    check(await visible(page, '[data-day="0"] .hours-shut') && !(await visible(page, '[data-k="h0s"]')), 'switching a day off shows Tutup and hides its hours');
+    check(JSON.parse(env.props.BUSINESS_HOURS_JSON)['0'][0] === 8, 'nothing is saved before Simpan');
+    await page.click('#settings-save-btn');
+    await page.waitForTimeout(500);
+    check(env.props.BUSINESS_HOURS_JSON === JSON.stringify({ 0: [0, 0], 1: [6, 21, [[12, 14]]], 2: [6, 21], 3: [6, 21], 4: [6, 21], 5: [6, 21], 6: [6, 21] }), 'the break and the closed day are saved ' + env.props.BUSINESS_HOURS_JSON);
+    check((await page.inputValue('[data-hb="1-0-1"]')) === '14' && !(await page.isChecked('[data-day="0"] .toggle input')) && (await page.textContent('.settings-nav-item[data-section="jam"]')).includes('6 hari'), 'the saved break and closed day show again, the list says 6 hari');
 
     // Keamanan
     await page.click('.settings-nav-item[data-section="keamanan"]');

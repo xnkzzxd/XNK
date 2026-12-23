@@ -339,10 +339,10 @@
     let html = '<div class="heat" style="grid-template-columns:34px repeat(' + hours.length + ',minmax(18px,1fr));min-width:420px">';
     html += '<span></span>' + hours.map(hh => '<span class="heat-lbl" style="justify-content:center">' + hh + '</span>').join('');
     order.forEach(function (dow) {
-      const range = DAY_HOURS[dow];
+      const open = studioRanges(DAY_HOURS[dow]);
       html += '<span class="heat-lbl">' + DOW_SHORT[dow] + '</span>';
       hours.forEach(function (hh) {
-        if (hh < range[0] || hh >= range[1]) { html += '<span class="heat-cell none"></span>'; return; }
+        if (!open.some(r => hh >= r[0] && hh < r[1])) { html += '<span class="heat-cell none"></span>'; return; }
         const c = counts[dow + '-' + hh] || 0;
         const lvl = c === 0 ? '' : ' l' + Math.max(1, Math.ceil(c / max * 4));
         html += '<span class="heat-cell' + lvl + '" data-tip="' + DOW_SHORT[dow] + ' ' + pad(hh) + '.00 · ' + c + ' booking"></span>';
@@ -561,7 +561,6 @@
       return html + '<div class="notice" role="status" style="margin-top:6px">' + icon('calendar-off') + '<div class="grow"><p class="li-title">Belum dibuka</p>' +
         '<p class="li-sub">Booking paling jauh ' + h(window.bookingHorizonDays) + ' hari ke depan.</p></div></div>';
     }
-    const range = DAY_HOURS[day.getDay()];
     const multi = !window.isSoloCoach() && window.coaches.length > 1;
     if (multi && me) {
       // Dua coach aktif atau lebih: pilih coach (dropdown di atas) dulu, baru jam. Jam kosong dihitung per coach di server.
@@ -578,7 +577,11 @@
     const stepDay = stepMap(multi && me ? String(ui.bookCoach) : '')[ymd(day)];
     let times = [];
     if (stepDay) times = Object.keys(stepDay).sort();
-    else for (let hh = range[0]; hh < range[1]; hh++) times.push(pad(hh) + ':00');
+    else studioRanges(DAY_HOURS[day.getDay()]).forEach(function (r) { for (let hh = r[0]; hh < r[1]; hh++) times.push(pad(hh) + ':00'); });
+    if (!times.length) {
+      return html + '<div class="notice" role="status" style="margin-top:6px">' + icon('calendar-off') + '<div class="grow"><p class="li-title">Tutup di tanggal ini</p>' +
+        '<p class="li-sub">Tidak ada jam latihan. Pilih tanggal lain.</p></div></div>';
+    }
     times.forEach(function (t) {
       const s0 = wibAt(ymd(day), t);
       const s1 = new Date(s0.getTime() + (stepDay ? stepDay[t] : 60) * 60000);

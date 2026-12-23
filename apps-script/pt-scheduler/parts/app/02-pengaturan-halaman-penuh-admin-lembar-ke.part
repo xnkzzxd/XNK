@@ -14,7 +14,7 @@
     ['akun', 'user-round', 'Akun', 0, 'keluar unduh data langganan paket coach aplikasi pasang perbarui android versi'],
     ['keamanan', 'lock', 'Keamanan', 0, 'pin sandi login sesi kunci'],
     ['paket', 'package', 'Paket & Harga', 1, 'harga kategori urutan'],
-    ['jam', 'calendar-clock', 'Jam Operasional', 1, 'jam buka tutup hari'],
+    ['jam', 'calendar-clock', 'Jam Operasional', 1, 'jam buka tutup hari istirahat libur'],
     ['keuangan', 'wallet', 'Keuangan', 1, 'tagihan pembayaran pengeluaran kategori bagi hasil'],
     ['latihan', 'dumbbell', 'Latihan & Alat', 1, 'alat gerakan katalog alias template'],
     ['pengingat', 'bell', 'Pengingat Klien', 2, 'whatsapp wa pesan jam trigger'],
@@ -120,18 +120,27 @@
           }).join('') + '</select>', 'emailRmd', 'Ringkasan pengingat dengan tombol WhatsApp per klien.') +
         '</div>' + coachEmailsHtml();
     },
+    // T-3507: satu baris per hari (saklar buka, jam, tambah istirahat); tiap istirahat satu baris di bawahnya.
+    // data-k 'h1o' (buka) dan 'h1b' (istirahat) diisi hoursSync dari saklar dan isian, supaya ikut bar Simpan.
     jam: function () {
       const d = setState.data;
       let rows = '';
       for (let i = 0; i < 7; i++) {
-        const r = (d.businessHours && d.businessHours[i]) || [0, 0];
-        rows += '<div class="hours-row" data-fk="hours' + i + '"><span class="hours-day">' + SET_DAYS[i] + '</span>' +
+        const day = (d.businessHours && d.businessHours[i]) || [0, 0], open = studioOpen(day);
+        const r = open ? day : (d.defaults && d.defaults.businessHours && d.defaults.businessHours[i]) || [6, 21];
+        rows += '<div class="hours-day-box" data-fk="hours' + i + '" data-day="' + i + '"><div class="hours-row">' +
+          '<label class="toggle"><input type="checkbox" data-hopen="' + i + '" onchange="window.hoursDayOpen(' + i + ')" aria-label="Buka hari ' + SET_DAYS[i] + '"' + (open ? ' checked' : '') + '><span></span></label>' +
+          '<span class="hours-day">' + SET_DAYS[i] + '</span><span class="hours-shut">Tutup seharian</span>' +
           '<input class="input num" type="number" inputmode="numeric" min="0" max="24" data-k="h' + i + 's" aria-label="' + SET_DAYS[i] + ' jam buka" value="' + h(r[0]) + '">' +
           '<span class="hours-sep" aria-hidden="true">–</span>' +
           '<input class="input num" type="number" inputmode="numeric" min="0" max="24" data-k="h' + i + 'e" aria-label="' + SET_DAYS[i] + ' jam tutup" value="' + h(r[1]) + '">' +
+          '<button type="button" class="icon-btn plain" data-hb-add="' + i + '" onclick="window.hoursBreakAdd(' + i + ')" aria-label="Tambah istirahat ' + SET_DAYS[i] + '">' + icon('plus') + '</button></div>' +
+          '<div class="hours-breaks">' + hoursBreaksHtml(i, (open && day[2]) || []) + '</div>' +
+          '<input type="hidden" data-k="h' + i + 'o" value="' + (open ? '1' : '0') + '"><input type="hidden" data-k="h' + i + 'b" value="' + h(hoursBreaksText((open && day[2]) || [])) + '">' +
           '<p class="hint err-msg" role="alert"></p></div>';
       }
-      return '<div class="card-flat stack set-rows set-hours"><p class="li-sub">Jam buka dan tutup (0–24). Dipakai halaman booking, portal klien, dan peta jam sibuk.</p>' + rows + '</div>';
+      return '<div class="card-flat stack set-rows set-hours"><p class="li-sub">Jam buka dan tutup (0–24). Matikan saklar untuk tutup seharian. Tekan + untuk menambah istirahat, misalnya 12–14: klien tidak bisa booking di jam itu.</p>' +
+        '<div class="hours-head" aria-hidden="true"><span>Hari</span><span>Buka – tutup</span><span>Istirahat</span></div>' + rows + '</div>';
     },
     keamanan: function () {
       return '<form class="card-flat stack" onsubmit="window.submitChangePin(event)"><p class="li-title">Ganti PIN</p>' +
@@ -251,6 +260,71 @@
     }).join('');
   }
 
+  // ── Jam studio (T-3507) ── satu hari = [buka, tutup], [buka, tutup, [[mulai, selesai], …]], atau [0, 0] = tutup.
+  function studioOpen(day) { return !!day && day[0] < day[1]; }
+  // Rentang buka satu hari, istirahat sudah dipotong (sama dengan _studioRanges_ di server).
+  function studioRanges(day) {
+    if (!studioOpen(day)) return [];
+    const out = [];
+    let from = day[0];
+    (day[2] || []).forEach(function (b) { out.push([from, b[0]]); from = b[1]; });
+    out.push([from, day[1]]);
+    return out;
+  }
+  const HOURS_BREAKS_MAX = 2;   // = STUDIO_BREAKS_MAX di Kode.gs
+  function hoursBreaksText(list) { return list.map(function (b) { return b[0] + '-' + b[1]; }).join(','); }
+  function hoursBreaksParse(text) {
+    return String(text || '').split(',').filter(Boolean).map(function (x) { return x.split('-').map(function (n) { return n === '' ? NaN : Number(n); }); });
+  }
+  function hoursBreaksHtml(i, list) {
+    return list.map(function (b, j) {
+      const f = function (k, label) {
+        return '<input class="input num" type="number" inputmode="numeric" min="0" max="24" data-hb="' + i + '-' + j + '-' + k + '" aria-label="' + SET_DAYS[i] + ' ' + label + '" value="' + h(isNaN(b[k]) ? '' : b[k]) + '">';
+      };
+      return '<div class="hours-row hours-break"><span class="hours-day">Istirahat</span>' + f(0, 'istirahat mulai') + '<span class="hours-sep" aria-hidden="true">–</span>' + f(1, 'istirahat selesai') +
+        '<button type="button" class="icon-btn plain" onclick="window.hoursBreakDel(' + i + ',' + j + ')" aria-label="Hapus istirahat ' + SET_DAYS[i] + '">' + icon('x') + '</button></div>';
+    }).join('');
+  }
+  const hoursBox = function (i) { return document.querySelector('#settings-body [data-day="' + i + '"]'); };
+  // Isian istirahat dan saklar → input tersembunyi data-k, plus kelas untuk tampilannya.
+  function hoursSync() {
+    document.querySelectorAll('#settings-body [data-day]').forEach(function (box) {
+      const i = box.getAttribute('data-day'), open = box.querySelector('[data-hopen]').checked, list = [];
+      box.querySelectorAll('.hours-break').forEach(function (r) { const v = r.querySelectorAll('input'); list.push(v[0].value.trim() + '-' + v[1].value.trim()); });
+      box.querySelector('[data-k="h' + i + 'o"]').value = open ? '1' : '0';
+      box.querySelector('[data-k="h' + i + 'b"]').value = list.join(',');
+      box.classList.toggle('is-shut', !open);
+      box.classList.toggle('is-full', list.length >= HOURS_BREAKS_MAX);
+    });
+  }
+  function hoursBreaksDraw(i, list) {
+    hoursBox(i).querySelector('.hours-breaks').innerHTML = hoursBreaksHtml(i, list);
+    paintIcons();
+    onSettingsEdit();
+  }
+  window.hoursDayOpen = function () { onSettingsEdit(); };
+  // Istirahat baru: jam yang sama dengan istirahat lain di formulir ini bila muat, kalau tidak satu jam kosong terdekat ke tengah hari.
+  window.hoursBreakAdd = function (i) {
+    hoursSync();
+    const vals = readSettingsForm(), s = Number(vals['h' + i + 's']), e = Number(vals['h' + i + 'e']), list = hoursBreaksParse(vals['h' + i + 'b']);
+    if (list.length >= HOURS_BREAKS_MAX) return;
+    const fits = function (b) { return b[0] > s && b[1] < e && b[0] < b[1] && list.every(function (x) { return b[1] < x[0] || b[0] > x[1]; }); };
+    const tries = [];
+    for (let d = 0; d < 7; d++) if (d !== i) tries.push.apply(tries, hoursBreaksParse(vals['h' + d + 'b']));
+    const hours = [];
+    for (let t = 1; t < 23; t++) hours.push([t, t + 1]);
+    hours.sort(function (a, b) { return Math.abs(a[0] - 12) - Math.abs(b[0] - 12); });
+    const pick = tries.concat(hours).find(fits);
+    if (!pick) { window.showToast('Jam buka hari ini terlalu pendek untuk istirahat.'); return; }
+    hoursBreaksDraw(i, list.concat([pick]).sort(function (a, b) { return a[0] - b[0]; }));
+  };
+  window.hoursBreakDel = function (i, j) {
+    hoursSync();
+    const list = hoursBreaksParse(readSettingsForm()['h' + i + 'b']);
+    list.splice(j, 1);
+    hoursBreaksDraw(i, list);
+  };
+
   function setSectionStatus(id) {
     const d = setState.data;
     if (!d) return '';
@@ -259,7 +333,7 @@
       case 'paket': return pkgState.data ? pkgState.data.packages.filter(function (p) { return p.aktif; }).length + ' paket aktif' : '';
       case 'pengingat': return d.reminder && d.reminder.enabled ? 'Aktif' : 'Mati';
       case 'notifikasi': return (d.notifEmailReminders || 'off') === 'off' ? 'Push' : 'Push + email';
-      case 'jam': return 'Buka ' + Object.keys(d.businessHours || {}).length + ' hari';
+      case 'jam': return 'Buka ' + Object.values(d.businessHours || {}).filter(studioOpen).length + ' hari';
       case 'keamanan': return 'Sesi ' + d.adminSessionDays + ' hari';
       case 'keuangan': return d.finance && d.finance.enabled ? 'Aktif' : 'Mati';
       default: return '';
@@ -705,6 +779,7 @@
 
   function readSettingsForm() {
     const out = {};
+    hoursSync();
     document.querySelectorAll('#settings-body [data-k]').forEach(function (el) {
       out[el.getAttribute('data-k')] = el.type === 'checkbox' ? el.checked : el.value;
     });
@@ -747,7 +822,17 @@
     for (let i = 0; i < 7; i++) {
       if (!(('h' + i + 's') in vals)) break;
       const s = Number(vals['h' + i + 's']), e = Number(vals['h' + i + 'e']);
+      if (vals['h' + i + 'o'] === '0') continue;
       if (vals['h' + i + 's'] === '' || vals['h' + i + 'e'] === '' || !Number.isInteger(s) || !Number.isInteger(e) || s < 0 || e > 24 || s >= e) errs['hours' + i] = 'Jam buka harus lebih kecil dari jam tutup (0–24).';
+      else {
+        let last = s;
+        const bad = hoursBreaksParse(vals['h' + i + 'b']).sort(function (a, b) { return a[0] - b[0]; }).some(function (b) {
+          const no = !Number.isInteger(b[0]) || !Number.isInteger(b[1]) || b[0] <= last || b[0] >= b[1] || b[1] >= e;
+          last = b[1];
+          return no;
+        });
+        if (bad) errs['hours' + i] = 'Istirahat harus di antara jam buka dan jam tutup.';
+      }
     }
     SET_RMD_JOBS.forEach(function (j) {
       const k = 'job-' + j.id + '-tpl';
@@ -785,7 +870,10 @@
       if (has('emailRmd')) p.notifEmailReminders = vals.emailRmd;
     } else if (id === 'jam') {
       const hours = {};
-      for (let i = 0; i < 7; i++) hours[i] = [Number(vals['h' + i + 's']), Number(vals['h' + i + 'e'])];
+      for (let i = 0; i < 7; i++) {
+        const br = hoursBreaksParse(vals['h' + i + 'b']).sort(function (a, b) { return a[0] - b[0]; });
+        hours[i] = vals['h' + i + 'o'] === '0' ? [0, 0] : [Number(vals['h' + i + 's']), Number(vals['h' + i + 'e'])].concat(br.length ? [br] : []);
+      }
       p.businessHours = hours;
     } else if (id === 'keamanan') {
       Object.keys(SET_NUM).forEach(function (n) { if (has(n)) p[n] = vals[n]; });
@@ -818,7 +906,7 @@
       setState.saving = false; done();
       setState.data = s;
       renderSettingsSection(id);
-      window.showToast('Pengaturan disimpan.');
+      window.showToast(s && s.hoursLeftOut ? 'Disimpan. ' + s.hoursLeftOut + ' sesi yang sudah dibooking tetap di jam lama.' : 'Pengaturan disimpan.');
     }).catch(function (err) {
       setState.saving = false; done();
       window.showToast(waitErr(err, 'Gagal: '));
