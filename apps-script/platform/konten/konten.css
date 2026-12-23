@@ -15,7 +15,7 @@
 .h2 { min-height: 32px; }
 .h2 .more { min-height: 44px; margin-top: -8px; margin-bottom: -8px; color: var(--fg); }
 .h2 .help { margin: -8px 0; }
-.help { width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
+.help { width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); border: 0; }
 .help i { width: 22px; height: 22px; border: 1.5px solid currentColor; border-radius: 50%; font: 700 .8125rem/19px var(--font); text-align: center; }
 .tip { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 12px 14px; font-size: .875rem; line-height: 1.5; margin: 0 0 12px; }
 .row .grow .t { overflow-wrap: anywhere; }
