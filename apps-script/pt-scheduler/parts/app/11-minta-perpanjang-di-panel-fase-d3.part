@@ -752,7 +752,7 @@
     const own = (rtData() || {}).own || [];
     if (own.length >= 10) { window.showToast('Maksimal 10 rutinitas. Hapus yang tidak dipakai dulu.'); return; }
     pfMode('own');
-    $('prg-err').textContent = ''; $('prg-clear').classList.add('hide');
+    $('prg-err').textContent = ''; pf.canClear = false;
     pfLoad([{ hari: '', items: [] }]);
     openSheet('modal-program');
     if (!exLib) exEnsure().then(function () { if (pf.mode === 'own') pfRender(); }).catch(function () {});
@@ -761,7 +761,7 @@
     const d = rtFind('own', hari); if (!d) return;
     pfMode('own'); pf.oldName = hari;
     $('prg-title').textContent = 'Ubah rutinitas';
-    $('prg-err').textContent = ''; $('prg-clear').classList.remove('hide');
+    $('prg-err').textContent = ''; pf.canClear = true;
     pfLoad([d]); pf.mode = 'own'; pf.oldName = hari;
     openSheet('modal-program');
     if (!exLib) exEnsure().then(function () { if (pf.mode === 'own') pfRender(); }).catch(function () {});

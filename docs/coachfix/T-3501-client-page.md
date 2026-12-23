@@ -1,5 +1,7 @@
 # T-3501 Client page: five tabs, each one shorter
 
+> **Changed 2026-12-23 (T-3506):** the owner rejected the new look this file describes and asked for the original UI with less text, clean dividers and more contrast. The functions stay; what is live is described in [Agent.md §7](../Agent.md).
+
 **Model:** Sonnet 5.6, high · **Server change:** none · Decisions N6, N7
 
 ## Problem
@@ -37,10 +39,19 @@
 
 ## Done when
 
-- [ ] Browser check walks five tabs × seven widths × two themes: no text outside its card, no sideways scroll, no column under 40 % filled
+- [x] Browser check walks five tabs × seven widths × two themes: no text outside its card, no sideways scroll, no column under 40 % filled
       next to a full one.
-- [ ] Each tab opens at most 2 phone screens tall (390 × 844) for the demo client, folds closed.
-- [ ] Every action from before is still reachable (list them in the pull request). Opening a client still makes one call.
+- [x] Each tab opens at most 2 phone screens tall (390 × 844) for the demo client, folds closed.
+- [x] Every action from before is still reachable (list them in the pull request). Opening a client still makes one call.
+
+Built 2026-12-23. Before/after screenshots: project files `coachfix/T-3501/` (approval at T-3506). Notes:
+
+- Progres has no sub-tabs any more: rapor and one chart are open; "Semua ukuran", "Tes kebugaran", "Foto progres" and "Momen" are closed lines.
+- Ringkasan keeps "Minggu ini", PR and the coming sessions open; past sessions and session notes are closed lines.
+- Latihan is one full-width column at every size (two columns left one side mostly empty once the folds are closed).
+- The full date ("16 Mar 1985") replaces the raw dates (join, birth, assessment, ratings). Short day labels such as "23 Des" or "Rab, 23 Des" stay.
+- The open/closed state is kept in `localStorage xnk_cp_folds` on the coach's device.
+- The 2-screen limit is checked on the demo and test clients; a client with many coming sessions or PRs can be longer on Ringkasan.
 
 ## Start prompt
 

@@ -1,5 +1,7 @@
 # T-3502 Program builder: the whole week on one screen
 
+> **Changed 2026-12-23 (T-3506):** the owner rejected the new look this file describes and asked for the original UI with less text, clean dividers and more contrast. The functions stay; what is live is described in [Agent.md §7](../Agent.md).
+
 **Model:** Opus 5.6, high · **Server change:** none expected (`saveMemberProgram` already takes all days at once) · Decision N2
 
 ## Problem
@@ -39,10 +41,11 @@ out of part 42), new theme part `31-susun-program.part`, `src/Index.html` (`#mod
 
 ## Done when
 
-- [ ] Browser check: a 4-day, 20-exercise program is built in **≤ 40 taps** (measure today's number first and report both).
-- [ ] Copy day, copy from client, undo, draft after reload, drag and keyboard move are covered.
-- [ ] A coach login cannot copy from another coach's client (test in `tests/coach-scope.test.js`).
-- [ ] An unchanged program saves back byte for byte the same rows.
+- [x] Browser check: a 4-day, 20-exercise program is built in **≤ 40 taps** (measure today's number first and report both). **Measured 23 Dec: old editor 79 taps
+  (39 without rest times), new builder 36.**
+- [x] Copy day, copy from client, undo, draft after reload, drag and keyboard move are covered.
+- [x] A coach login cannot copy from another coach's client (test in `tests/coach-scope.test.js`).
+- [x] An unchanged program saves back byte for byte the same rows.
 
 ## Start prompt
 

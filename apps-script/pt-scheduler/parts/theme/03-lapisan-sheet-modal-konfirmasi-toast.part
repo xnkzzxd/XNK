@@ -156,6 +156,10 @@
 .fc .fc-event.ev-done { background: var(--surface-3); color: var(--fg-muted); }
 .fc .fc-event.ev-available { background: transparent; color: var(--fg); border: 1.5px dashed var(--border-strong); }
 .fc .fc-event .fc-event-main { color: inherit; }
+/* T-3504: sesi 30/45 menit: jam dan nama dalam satu baris supaya tetap terbaca. */
+.fc .fc-timegrid-event.ev-brief { padding: 0 4px; border-radius: 6px; }
+.fc .ev-brief .fc-event-main-frame { flex-direction: row; gap: 4px; align-items: center; overflow: hidden; white-space: nowrap; }
+.fc .ev-brief .fc-event-time { flex: none; margin: 0; }
 .fc .fc-scrollgrid { border-radius: var(--r-md); overflow: hidden; }
 .week-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 14px; box-shadow: var(--shadow-1); }
 
@@ -492,8 +496,6 @@ button.avatar { border: 0; cursor: pointer; }
     #app.detail-wide .pg-grid > .pg-more > .stack { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); column-gap: 28px !important; }
   }
   @container (min-width: 600px) {
-    #app.detail-wide #profile-care-wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px !important; align-items: start; }
-    #app.detail-wide #profile-care-wrap > .cp-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
     #app.detail-wide #profile-nut-wrap { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 20px !important; align-items: start; }
     #app.detail-wide #profile-nut-wrap > .cp-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   }

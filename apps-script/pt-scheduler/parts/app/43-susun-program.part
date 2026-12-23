@@ -1,0 +1,686 @@
+  // ═══ Fase AN (T-3502): susun program — semua hari di satu layar ═══════════════════════════════════════════════
+  // Layar penuh #modal-program: PC = satu kolom per hari, HP = hari bertumpuk + bilah lompat hari. Dipakai dua cara:
+  // program klien oleh coach (panel) dan satu rutinitas buatan klien sendiri (portal, pf.mode = 'own').
+  // pf.days = [{ hari, items:[{ gerakan, exId, set, jenis, repMin, repMax, kg, rest, join, skemaOn, skema:[{rep,kg,w}], catatan, video, _o }] }].
+  // Ketikan memperbarui state tanpa menggambar ulang (fokus tetap); perubahan susunan lewat pbDo (langkah Urungkan + draf perangkat).
+  // Server (saveMemberProgram) memvalidasi semuanya. _o = nilai asli dari server, supaya gerakan yang tidak disentuh tersimpan persis sama.
+  const PF_KINDS = [['beban', 'Beban'], ['badan', 'Badan'], ['waktu', 'Waktu'], ['jarak', 'Jarak']];
+  const PF_DAYS = 7, PF_ITEMS = 12, PB_UNDO = 10, PB_DRAFT = 'xnk_prog_draft:';
+  const pf = { days: [], open: '', more: {}, mode: '', oldName: '', canClear: false, saved: '', savedAt: '', undo: [], typing: null, typeKey: '', timer: null, note: '', tplName: '', tplPub: false };
+  const pfUnit = k => (k === 'waktu' ? 'dtk' : (k === 'jarak' ? 'm' : 'rep'));
+  const pfHasRep = it => it.jenis === 'beban' || it.jenis === 'badan';
+  const pbCopy = x => JSON.parse(JSON.stringify(x));
+  // Angka dan teks angka dianggap sama (input selalu mengembalikan teks).
+  const pbSnap = () => JSON.stringify(pf.days, (k, v) => (typeof v === 'number' ? String(v) : v));
+  const pbMember = id => window.members.find(x => String(x.id) === String(id)) || {};
+  const pbFirst = id => String(pbMember(id).name || 'klien ini').split(/\s+/)[0];
+  const pbCount = days => days.reduce((n, d) => n + d.items.length, 0);
+  const pbSize = days => days.length + ' hari, ' + pbCount(days) + ' gerakan';
+
+  // ── Data: muat, kumpulkan, nilai awal ─────────────────────────────────────────
+  function pfItemFrom(it, prev) {
+    const x = { gerakan: it.gerakan, exId: it.exId || '', set: it.set || 3, jenis: it.jenis || 'beban', repMin: it.repMin == null ? '' : it.repMin, repMax: it.repMax == null ? '' : it.repMax,
+      kg: it.kg == null ? '' : wOut(it.kg), rest: it.rest == null ? '' : it.rest, join: !!(prev && it.ss && prev.ss === it.ss),
+      skemaOn: !!(it.skema && it.skema.length), skema: (it.skema || []).map(s => ({ rep: s.rep, kg: wOut(s.kg), w: !!s.w })), catatan: it.catatan || '', video: it.video || '' };
+    x._o = { ss: it.ss || '', kg: [String(x.kg), it.kg == null ? '' : it.kg], sk: x.skema.map((s, j) => [String(s.kg), it.skema[j].kg]) };
+    return x;
+  }
+  const pfFrom = days => (days || []).map(d => ({ hari: d.hari, items: d.items.map((it, i) => pfItemFrom(it, d.items[i - 1])) }));
+  function pfLoad(days) {
+    pf.days = pfFrom(days);
+    pf.open = ''; pf.more = {}; pf.undo = []; pf.typing = null; pf.note = '';
+    pf.saved = pbSnap();
+    pfRender();
+  }
+  // Huruf superset: kelompok lama memakai hurufnya sendiri, kelompok baru huruf berikutnya yang belum dipakai.
+  function pfSsLetters(days) {
+    const groups = [], used = {};
+    days.forEach(function (d) {
+      const own = {};
+      d.items.forEach(function (it, i) {
+        if (!it.join || !i) { if (d.items[i + 1] && d.items[i + 1].join) groups.push({ d: own, items: [it], ss: '' }); return; }
+        groups[groups.length - 1].items.push(it);
+      });
+    });
+    groups.forEach(function (g) {
+      const s = g.items[0]._o && g.items[0]._o.ss;
+      if (s && !g.d[s] && g.items.every(it => it._o && it._o.ss === s)) { g.ss = s; g.d[s] = used[s] = 1; }
+    });
+    groups.forEach(function (g) {
+      if (g.ss) return;
+      let n = 65; while (n < 90 && (used[String.fromCharCode(n)] || g.d[String.fromCharCode(n)])) n++;
+      if (used[String.fromCharCode(n)]) { n = 65; while (n < 90 && g.d[String.fromCharCode(n)]) n++; }
+      g.ss = String.fromCharCode(n); g.d[g.ss] = used[g.ss] = 1;
+    });
+    const map = new Map(); groups.forEach(g => g.items.forEach(it => map.set(it, g.ss)));
+    return it => map.get(it) || '';
+  }
+  function pfOut(days) {
+    const ss = pfSsLetters(days);
+    return days.map(function (d) {
+      return { hari: d.hari, items: d.items.map(function (it) {
+        const load = it.jenis === 'beban', o = it._o;
+        let fine = wU() === 'lb';
+        // Beban yang tidak diubah dikirim persis seperti di server (tanpa pembulatan kg ↔ lb).
+        const kg = function (v, was) { if (!load) return ''; if (was && String(v) === was[0]) { if (was[1] !== '' && Number(was[1]) * 2 % 1) fine = true; return was[1]; } return wIn(v); };
+        const r = { gerakan: it.gerakan, exId: it.exId, set: it.set, jenis: it.jenis, repMin: it.repMin, repMax: pfHasRep(it) ? it.repMax : '', kg: kg(it.kg, o && o.kg), rest: it.rest, ss: ss(it),
+          skema: it.skemaOn ? it.skema.map((x, j) => ({ rep: x.rep, kg: kg(x.kg, o && o.sk[j]), w: x.w ? 1 : 0 })) : [], catatan: it.catatan, video: it.video };
+        r.u = fine ? 'lb' : undefined;
+        return r;
+      }) };
+    });
+  }
+  function pfCollect() { pfSync(); return pfOut(pf.days); }
+  function pfNewItem(name, exId, jenis) {
+    const k = jenis || 'beban', own = pf.mode === 'own';
+    return { gerakan: name, exId: exId || '', set: 3, jenis: k, repMin: k === 'waktu' ? 30 : (k === 'jarak' ? 400 : (own && k === 'badan' ? 10 : 8)), repMax: k === 'beban' || (k === 'badan' && !own) ? 12 : '',
+      kg: '', rest: own ? '' : 90, join: false, skemaOn: false, skema: [], catatan: '', video: '' };
+  }
+  // Gerakan baru: set, rep dan istirahat terakhir gerakan itu untuk klien ini (form, program tersimpan, lalu catatan latihan).
+  function pfStart(name, exId, kind) {
+    const it = pfNewItem(name, exId, kind);
+    if (pf.mode === 'own') return it;
+    const key = wkKeyOf(it), p = progAdmin[progMember];
+    const from = l => { let hit = null; l.forEach(d => d.items.forEach(x => { if (wkKeyOf(x) === key) hit = x; })); return hit; };
+    const was = from(pf.days) || (p && p.days && from(pfFrom(p.days)));
+    if (was) {
+      ['set', 'jenis', 'repMin', 'repMax', 'rest', 'skemaOn'].forEach(k => { it[k] = was[k]; });
+      it.skema = was.skema.map(x => ({ rep: x.rep, kg: '', w: x.w }));
+      if (it.rest === '') it.rest = 90;
+      return it;
+    }
+    const log = wkAdmin[progMember] && !wkAdmin[progMember].error ? wlLastOf(it, wkAdmin[progMember], '') : null;
+    const sets = log ? log.sets.filter(s => s.jenis !== 'w') : [];
+    if (!sets.length) return it;
+    it.set = Math.min(20, sets.length);
+    if (!kind) it.jenis = wlKindGuess(wkInfo(exId), sets);
+    const f = { waktu: 'durasi', jarak: 'jarak' }[it.jenis] || 'rep', v = sets.map(s => Number(s[f])).filter(n => n > 0);
+    if (v.length) { it.repMin = Math.min.apply(null, v); it.repMax = pfHasRep(it) && Math.max.apply(null, v) > it.repMin ? Math.max.apply(null, v) : ''; }
+    return it;
+  }
+  // Ke klien lain: gerakan, set, rep, istirahat dan catatan ikut; beban tidak.
+  const pbNoLoad = days => days.map(d => ({ hari: d.hari, items: d.items.map(function (it) {
+    const x = pbCopy(it); delete x._o; x.kg = ''; x.skema.forEach(s => { s.kg = ''; }); return x;
+  }) }));
+  // Pola gerakan yang membebani sendi pantangan: sama dengan TUKAR_JOINT di src/GerakanTukar.gs (dijaga tests/program-builder.test.js).
+  const PB_JOINT = { lutut: ['squat', 'leg-press', 'lunge', 'knee-ext', 'jump'], 'punggung-bawah': ['hinge', 'deadlift', 'bent-row', 'back-ext', 'swing', 'olympic'],
+    bahu: ['v-press', 'lateral-raise', 'front-raise', 'upright-row', 'dip', 'h-press', 'incline-press', 'push-up'] };
+  const PB_JOINT_LBL = { lutut: 'lutut', 'punggung-bawah': 'punggung bawah', bahu: 'bahu' };
+  function pbAvoid(it, tags) {
+    const x = tags && tags.length ? exItem(it.exId) : null;
+    const t = x ? tags.find(k => (PB_JOINT[k] || []).indexOf(x.p) !== -1) : '';
+    return t ? PB_JOINT_LBL[t] : '';
+  }
+  const pbTags = id => { const g = pgAdminGen[id]; return g && !g.error ? g.pantangan || [] : []; };
+  function pbAvoidText(days, tags, reasons) {
+    const hit = {};
+    days.forEach(d => d.items.forEach(it => { const t = pbAvoid(it, tags); if (t) (hit[t] = hit[t] || []).push(exNm(it)); }));
+    const out = Object.keys(hit).map(t => 'Pantangan ' + t + ': ' + hit[t].filter((n, i, a) => a.indexOf(n) === i).join(', ') + '.');
+    if ((tags || []).concat(reasons || []).indexOf('hamil') !== -1) out.push('Klien ini hamil: periksa setiap gerakan.');
+    return out.join(' ');
+  }
+
+  // ── Draf di perangkat, langkah Urungkan ───────────────────────────────────────
+  function pbHasDraft(id) { return !!pbDraftGet(id); }
+  function pbDraftGet(id) { try { const d = JSON.parse(_lsGet(PB_DRAFT + id) || 'null'); return d && d.v === 1 && Array.isArray(d.days) ? d : null; } catch (e) { return null; } }
+  const pbDirty = () => pbSnap() !== pf.saved;
+  function pbKeep() {
+    clearTimeout(pf.timer); pf.timer = null;
+    if (pf.mode === 'own' || !progMember) return;
+    _lsSet(PB_DRAFT + progMember, pbDirty() ? JSON.stringify({ v: 1, at: Date.now(), base: pf.savedAt, days: pf.days }) : null);
+    pbState();
+  }
+  /** Keluar / sesi habis: semua draf program di perangkat dibuang. */
+  window.pbForget = function () {
+    clearTimeout(pf.timer); pf.timer = null; progMember = '';
+    const keys = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(PB_DRAFT) === 0) keys.push(k); } } catch (e) {}
+    keys.forEach(k => _lsSet(k, null));
+  };
+  function pbPush(label, days) { pf.undo.push({ label: label, days: days }); if (pf.undo.length > PB_UNDO) pf.undo.shift(); }
+  function pbDo(label, fn) {
+    pfSync();
+    const was = pbSnap(), before = pbCopy(pf.days);
+    fn();
+    if (pbSnap() !== was) { pbPush(label, before); pf.typeKey = ''; }
+    pf.typing = null;
+    pfRender(); pbKeep();
+  }
+  window.pbUndo = function () {
+    const u = pf.undo.pop(); if (!u) return;
+    pf.days = u.days; pf.open = ''; pf.typing = null; pf.typeKey = '';
+    pfRender(); pbKeep();
+    window.showToast('Diurungkan: ' + u.label + '.', 'undo-2');
+  };
+  function pbState() {
+    const el = $('prg-who'), n = pf.undo.length;
+    if (el && pf.mode !== 'own') textIf(el, (pbMember(progMember).name || '') + ' · ' + (pbDirty() ? 'Tersimpan di perangkat' : (pf.days.length ? pbSize(pf.days) : 'Belum ada program')));
+    document.querySelectorAll('#modal-program .pb-undo').forEach(function (b) { b.disabled = !n; b.title = n ? 'Urungkan: ' + pf.undo[n - 1].label : ''; });
+    $('prg-clear').classList.toggle('hide', !pf.canClear);
+    $('modal-program').style.setProperty('--pb-n', Math.max(1, pf.days.length));
+    const add = $('pb-day-add'); if (add) add.disabled = pf.days.length >= PF_DAYS;
+  }
+
+  // ── Buka, tutup, simpan ───────────────────────────────────────────────────────
+  function pfMode(mode) {
+    const own = mode === 'own';
+    Object.assign(pf, { mode: mode, oldName: '', canClear: false, tplName: '', tplPub: false });
+    $('modal-program').classList.toggle('own', own);
+    $('prg-who').classList.toggle('hide', own);
+    $('prg-title').textContent = own ? 'Rutinitas baru' : 'Program latihan';
+    $('prg-save').textContent = own ? 'Simpan rutinitas' : 'Simpan program';
+    $('prg-clear').textContent = own ? 'Hapus rutinitas' : 'Hapus program';
+    $('prg-err').textContent = '';
+  }
+  window.openProgramEditor = function (memberId) {
+    const id = String(memberId), have = progAdmin[id];
+    pfMode('');
+    progMember = id;
+    textIf($('prg-who'), pbMember(id).name || '');
+    const show = function (p) {
+      if (progMember !== id || pf.mode === 'own') return;
+      pf.savedAt = p.updatedAt || ''; pf.canClear = !!p.days.length;
+      pfLoad(p.days);
+      const d = pbDraftGet(id);
+      if (d) {
+        pf.days = d.days;
+        pf.note = 'Melanjutkan draf ' + pgLabel(wkIsoOf(d.at)) + ' ' + fmtTime(new Date(d.at)) + '.' + (d.base !== pf.savedAt ? ' Program tersimpan sudah berubah sejak draf ini dibuat.' : '');
+        pfRender();
+      }
+      pbState();
+    };
+    openSheet('modal-program');
+    if (!exLib) exEnsure().then(function () { if (progMember === id && ui.sheetOn && pf.mode !== 'own' && $('prg-form').querySelector('.pb-item')) window.pfRender(); }).catch(function () {});
+    if (have && have.days) { show(have); return; }
+    pf.days = []; pf.undo = []; setHTML('prg-form', '<div class="pb-load">' + skel(4, true) + '</div>');
+    adminCall('getMemberProgram', id).then(function (p) { progAdmin[id] = p; show(p); })
+      .catch(function (err) { setHTML('prg-form', '<p class="pb-load">' + h(waitErr(err, 'Gagal memuat: ')) + '</p>'); });
+  };
+  window.pbClose = function () {
+    pfSync(); pbKeep();
+    if (pf.mode !== 'own' && pbDirty()) window.showToast('Draf disimpan di perangkat ini.');
+    window.closeModal();
+  };
+  // programSetAdmin juga menulis ke salinan halaman klien (xnk_client_cache).
+  window.programSave = function (e) {
+    if (e) e.preventDefault();
+    if ($('prg-save').disabled) return;
+    $('prg-err').textContent = '';
+    const fail = function (err) { done(); $('prg-err').textContent = waitErr(err); };
+    const days = pfCollect(), done = busy($('prg-save'), 'Menyimpan…');
+    if (pf.mode === 'own') {
+      const r = days[0] || { hari: '', items: [] };
+      if (!r.hari) { done(); $('prg-err').textContent = 'Beri nama rutinitas dulu.'; return; }
+      memberCall('saveMyRoutine', pf.oldName, r).then(function (d) { done(); rtSaved(d, 'Rutinitas "' + r.hari + '" disimpan.'); window.closeModal(); }).catch(fail);
+      return;
+    }
+    pbKeep();
+    // Menunggu jawaban dengan sengaja: server merapikan hari & gerakan (tebakan rep, Exercise ID) sebelum program bisa digambar.
+    const id = progMember, sent = pbSnap();
+    adminCall('saveMemberProgram', id, days).then(function (d) {
+      done(); window.programSetAdmin(id, d);
+      const same = progMember === id && pbSnap() === sent;
+      if (same || progMember !== id) _lsSet(PB_DRAFT + id, null);
+      if (!same) return;
+      pf.saved = sent;
+      if (ui.sheetOn && !$('modal-program').classList.contains('hide')) { ui.sheetReturn = ''; window.closeModal(); }
+      window.showToast(d.days.length ? 'Program disimpan.' : 'Program dihapus.');
+    }).catch(fail);
+  };
+  window.programClear = function () {
+    if (pf.mode === 'own') { ui.sheetReturn = ''; window.closeModal(); window.rtDelete(pf.oldName); return; }
+    window.showConfirmModal('Program latihan ' + h(pbFirst(progMember)) + ' dihapus. Catatan latihannya tetap tersimpan.', function () {
+      // Antrean simpan: program kosong langsung tampil; ditolak = program lama kembali.
+      const id = progMember, old = progAdmin[id];
+      pf.saved = pbSnap(); _lsSet(PB_DRAFT + id, null);
+      ui.sheetReturn = ''; window.closeModal();
+      window.programSetAdmin(id, Object.assign({}, old && !old.error ? old : {}, { days: [], text: '' }));
+      optimistic({ q: { mode: 'admin', fn: 'saveMemberProgram', args: [id, []] }, ok: 'Program dihapus.', label: 'Hapus program',
+        then: function (d) { if (d && !d.error) window.programSetAdmin(id, d); },
+        undo: function () { window.programSetAdmin(id, old); } });
+    }, { title: 'Hapus program?', confirmText: 'Hapus', variant: 'danger' });
+  };
+
+  // ── Gambar ────────────────────────────────────────────────────────────────────
+  function pfSummary(it) {
+    const u = pfUnit(it.jenis), un = u === 'rep' ? '' : ' ' + u;
+    if (it.skemaOn && it.skema.length) return it.skema.length + ' set · ' + it.skema.map(x => (x.w ? 'W' : '') + (x.rep || '?')).join('/') + un;
+    return (it.set || '?') + ' × ' + (it.repMin || '?') + (it.repMax !== '' && it.repMax != null && pfHasRep(it) ? '–' + it.repMax : '') + un +
+      (it.jenis === 'beban' && it.kg !== '' ? ' · ' + String(it.kg).replace('.', ',') + ' ' + wU() : '');
+  }
+  function pfNum(path, val, mode, label, ph) {
+    return '<label class="pf-num"><span>' + label + '</span><input class="input num" data-pf="' + path + '" inputmode="' + mode + '" autocomplete="off" value="' + h(val == null ? '' : String(val).replace('.', mode === 'decimal' ? ',' : '.')) + '" placeholder="' + h(ph || '') + '"></label>';
+  }
+  function pfItemHtml(d, i, tags) {
+    const it = pf.days[d].items[i], key = d + '.' + i, open = pf.open === key, at = d + ',' + i;
+    const g = it.exId && exLib ? wkInfo(it.exId) : null, no = pbAvoid(it, tags);
+    return '<div class="pb-item pf-item' + (open ? ' open' : '') + (it.join ? ' joined' : '') + '" data-d="' + d + '" data-i="' + i + '">' +
+      '<div class="pf-row"><span class="drag-grip" aria-hidden="true">' + icon('grip-vertical') + '</span>' + (g || rigPatOf(it) ? exThumb(it, 'pf-gif', g) : '') +
+      '<button type="button" class="pf-sum" aria-expanded="' + open + '" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" onclick="window.pfToggle(' + at + ')"><b>' + h(exNm(it)) + '</b>' +
+      '<span class="pf-line-sub">' + (it.join ? 'Superset · ' : '') + '<span class="pf-sumtxt">' + h(pfSummary(it)) + '</span></span>' + (no ? '<span class="pb-warn">Pantangan ' + h(no) + '</span>' : '') + '</button>' +
+      '<button type="button" class="icon-btn plain" aria-label="Naikkan ' + h(exNm(it)) + '"' + (i ? '' : ' disabled') + ' onclick="window.pfMove(' + at + ',-1)">' + icon('chevron-up') + '</button>' +
+      '<button type="button" class="icon-btn plain" aria-label="Turunkan ' + h(exNm(it)) + '"' + (i < pf.days[d].items.length - 1 ? '' : ' disabled') + ' onclick="window.pfMove(' + at + ',1)">' + icon('chevron-down') + '</button></div>' +
+      (open ? pfEditHtml(it, d, i) : '') + '</div>';
+  }
+  function pfEditHtml(it, d, i) {
+    const p = 'd' + d + 'i' + i, key = d + '.' + i, at = d + ',' + i, u = pfUnit(it.jenis), load = it.jenis === 'beban', nm = h(exNm(it)), last = pf.days[d].items.length - 1;
+    const moreOn = !!pf.more[key], has = [it.skemaOn ? 'tiap set' : '', it.join ? 'superset' : '', it.catatan ? 'catatan' : '', it.video ? 'video' : ''].filter(Boolean).join(', ');
+    const lbl = wU() === 'lb' ? 'Lb' : 'Kg';
+    const others = pf.days.map((x, k) => (k === d ? '' : '<option value="' + k + '">' + h(x.hari || 'Hari ' + (k + 1)) + '</option>')).join('');
+    let html = '<div class="pf-edit"><div class="pf-line"><select class="select pf-kind" aria-label="Jenis gerakan" onchange="window.pfKind(' + at + ',this.value)">' + PF_KINDS.map(k => '<option value="' + k[0] + '"' + (it.jenis === k[0] ? ' selected' : '') + '>' + k[1] + '</option>').join('') + '</select>' +
+      '<button type="button" class="icon-btn plain" aria-label="Hapus ' + nm + '" onclick="window.pfDel(' + at + ')">' + icon('trash-2') + '</button></div>';
+    if (!it.skemaOn) {
+      html += '<div class="pf-grid' + (load ? '' : ' few') + '">' + pfNum(p + '.set', it.set, 'numeric', 'Set', '3') +
+        pfNum(p + '.repMin', it.repMin, 'numeric', u === 'rep' ? 'Rep min' : (u === 'dtk' ? 'Detik' : 'Meter'), u === 'rep' ? '8' : '') +
+        (u === 'rep' ? pfNum(p + '.repMax', it.repMax, 'numeric', 'Rep maks', '') : '') + (load ? pfNum(p + '.kg', it.kg, 'decimal', lbl, '') : '') +
+        pfNum(p + '.rest', it.rest, 'numeric', 'Istirahat', 'dtk') + '</div>';
+    } else {
+      const no = load ? '' : ' nokg';
+      html += '<div class="pf-skema"><div class="pf-sk-head' + no + '"><span>Set</span><span>' + (u === 'rep' ? 'Rep' : u) + '</span>' + (load ? '<span>' + lbl + '</span>' : '') + '<span>W</span><span></span></div>' +
+        it.skema.map((x, j) => '<div class="pf-sk-row' + no + '"><span class="num">' + (j + 1) + '</span><input class="input num" data-pf="' + p + '.skema.' + j + '.rep" inputmode="numeric" aria-label="Set ' + (j + 1) + ' ' + u + '" value="' + h(x.rep) + '">' +
+          (load ? '<input class="input num" data-pf="' + p + '.skema.' + j + '.kg" inputmode="decimal" aria-label="Set ' + (j + 1) + ' ' + wU() + '" value="' + h(x.kg == null ? '' : String(x.kg).replace('.', ',')) + '">' : '') +
+          '<label class="pf-w"><input type="checkbox" data-pf="' + p + '.skema.' + j + '.w"' + (x.w ? ' checked' : '') + ' aria-label="Set ' + (j + 1) + ' pemanasan"></label>' +
+          '<button type="button" class="icon-btn plain" aria-label="Hapus set ' + (j + 1) + '" onclick="window.pfSkema(' + at + ',' + j + ')">' + icon('x') + '</button></div>').join('') +
+        '<div class="pf-sk-foot">' + (it.skema.length < 20 ? '<button type="button" class="btn btn-outline btn-sm" onclick="window.pfSkema(' + at + ',-1)">' + icon('plus') + 'Set</button>' : '') +
+        pfNum(p + '.rest', it.rest, 'numeric', 'Istirahat', 'dtk') + '</div></div>';
+    }
+    if (others || last > 0) html += '<div class="pf-line">' + (others ? '<select class="select pf-to" aria-label="Pindah ' + nm + ' ke hari" onchange="window.pfMoveDay(' + at + ',+this.value)"><option value="">Pindah ke…</option>' + others + '</select>' : '') +
+      (last > 0 ? '<button type="button" class="btn btn-outline pf-all" onclick="window.pbSame(' + at + ')">Samakan semua</button>' : '') + '</div>';
+    html += '<details class="pf-more"' + (moreOn ? ' open' : '') + ' ontoggle="window.pfMoreT(\'' + key + '\',this.open)"><summary>Lainnya' + (has ? '<span>' + has + '</span>' : '') + '</summary><div class="pf-more-body">' +
+      '<label><span class="label">Nama gerakan</span><input class="input" data-pf="' + p + '.gerakan" maxlength="80" value="' + h(it.gerakan) + '"></label>' +
+      '<label class="row pf-check"><input type="checkbox"' + (it.skemaOn ? ' checked' : '') + ' onchange="window.pfSkemaOn(' + at + ',this.checked)"><span>Atur tiap set (piramida, set pemanasan)</span></label>' +
+      (i ? '<label class="row pf-check"><input type="checkbox" data-join="' + key + '"' + (it.join ? ' checked' : '') + ' onchange="window.pfJoin(' + at + ',this.checked)"><span>Superset dengan gerakan di atas</span></label>' : '') +
+      '<label><span class="label">Catatan</span><input class="input" data-pf="' + p + '.catatan" maxlength="200" value="' + h(it.catatan) + '" placeholder="Turun pelan, siku rapat"></label>' +
+      '<label><span class="label">Link video (https)</span><input class="input" type="url" data-pf="' + p + '.video" maxlength="300" value="' + h(it.video) + '" placeholder="https://youtu.be/…"></label></div></details></div>';
+    return html;
+  }
+  function pfRender() {
+    const el = $('prg-form'); if (!el) return;
+    const own = pf.mode === 'own', lists = Array.from(el.querySelectorAll('.pf-list')).map(x => x.scrollTop), top = el.scrollTop, left = el.scrollLeft;
+    if (own && !pf.days.length) pf.days.push({ hari: '', items: [] });
+    const tags = own ? [] : pbTags(progMember);
+    const note = [pf.note, own ? '' : pbAvoidText([], pf.days.length ? tags : [], pf.days.length && pgAdminGen[progMember] ? pgAdminGen[progMember].reasons : [])].filter(Boolean).join(' ');
+    setHTML('pb-note', note ? '<span>' + h(note) + '</span>' + (pf.note ? '<button type="button" class="btn btn-outline btn-sm" onclick="window.pbDrop()">Buang draf</button>' : '') : '');
+    $('pb-note').classList.toggle('hide', !note);
+    el.classList.toggle('is-empty', !pf.days.length);
+    setHTML(el, pf.days.length ? pf.days.map(function (day, d) {
+      const n = day.items.length;
+      return '<section class="pf-day card-flat" data-d="' + d + '" aria-label="' + h(day.hari) + '"><div class="pf-day-head"><input class="input pf-hari"' + (own ? ' id="pf-own-name" placeholder="Nama rutinitas, mis. Upper body" aria-label="Nama rutinitas"' : ' aria-label="Nama hari ' + (d + 1) + '"') + ' data-pf="d' + d + '.hari" maxlength="40" value="' + h(day.hari) + '">' +
+        (own ? '' : '<button type="button" class="icon-btn plain" aria-label="Menu ' + h(day.hari) + '" onclick="window.pbDayMenu(' + d + ')">' + icon('more-horizontal') + '</button>') + '</div>' +
+        '<div class="pf-list" data-d="' + d + '">' + day.items.map((it, i) => pfItemHtml(d, i, tags)).join('') + '</div>' +
+        (n < PF_ITEMS ? '<button type="button" class="btn btn-outline btn-block pb-add" onclick="window.pfAddTo(' + d + ')">' + icon('plus') + (own ? 'Tambah gerakan' : 'Gerakan') + '</button>' : '<p class="pb-full">Maksimal ' + PF_ITEMS + ' gerakan per ' + (own ? 'rutinitas' : 'hari') + '.</p>') + '</section>';
+    }).join('') + (own || pf.days.length >= PF_DAYS ? '' : '<button type="button" class="btn btn-secondary btn-block pb-day-more" onclick="window.pfDayAdd()">' + icon('calendar-plus') + 'Tambah hari</button>') : pbEmptyHtml());
+    el.querySelectorAll('.pf-list').forEach(function (x, k) { if (lists[k]) x.scrollTop = lists[k]; });
+    el.scrollTop = top; el.scrollLeft = left;
+    pbState();
+  }
+  function pbEmptyHtml() {
+    return '<div class="pb-start"><div><p class="label">Berapa hari seminggu?</p><div class="pb-nums">' + [1, 2, 3, 4, 5, 6, 7].map(n => '<button type="button" onclick="window.pbStart(' + n + ')" aria-label="' + n + ' hari">' + n + '</button>').join('') + '</div></div>' +
+      '<div><p class="label">Atau mulai dari</p>' + pbSourceRows() + '</div></div>';
+  }
+  window.pfRender = function () { pfSync(); pfRender(); };
+  window.pbJump = function (d) { const x = document.querySelector('#prg-form .pf-day[data-d="' + d + '"]'); if (x) x.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start', inline: 'start' }); };
+  function pbFocus(d, i) { const b = document.querySelector('#prg-form .pf-item[data-d="' + d + '"][data-i="' + i + '"] .pf-sum'); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }
+
+  // Baca semua input form ke state (dipanggil sebelum perubahan susunan dan sebelum simpan).
+  function pfSync() { document.querySelectorAll('#prg-form [data-pf]').forEach(pfSyncOne); }
+  function pfSyncOne(el) {
+    const m = /^d(\d+)(?:i(\d+))?\.(.+)$/.exec(el.getAttribute('data-pf')); if (!m) return;
+    const day = pf.days[+m[1]]; if (!day) return;
+    if (m[2] === undefined) { day[m[3]] = el.value.trim(); return; }
+    const it = day.items[+m[2]]; if (!it) return;
+    const path = m[3].split('.'), text = /^(gerakan|catatan|video)$/.test(path[0]);
+    const v = el.type === 'checkbox' ? el.checked : (text ? el.value.trim() : el.value.trim().replace(',', '.'));
+    if (path[0] === 'skema') { const x = it.skema[+path[1]]; if (x) x[path[2]] = v; } else it[path[0]] = v;
+  }
+  (function () {
+    const form = $('prg-form'); if (!form) return;
+    const isPf = e => e.target && e.target.getAttribute && e.target.getAttribute('data-pf');
+    form.addEventListener('focusin', function (e) { if (isPf(e)) { pfSync(); pf.typing = pbCopy(pf.days); } });
+    form.addEventListener('input', function (e) {
+      const k = isPf(e); if (!k) return;
+      pfSyncOne(e.target);
+      const row = e.target.closest('.pf-item'), m = /^d(\d+)i(\d+)/.exec(k);
+      if (row && m) textIf(row.querySelector('.pf-sumtxt'), pfSummary(pf.days[+m[1]].items[+m[2]]));
+      clearTimeout(pf.timer); pf.timer = setTimeout(pbKeep, 400);
+    });
+    // Satu langkah Urungkan per gerakan yang diketik, bukan per kolom.
+    form.addEventListener('change', function (e) {
+      const k = isPf(e); if (!k || !pf.typing) return;
+      pfSyncOne(e.target);
+      const key = k.split('.')[0];
+      if (JSON.stringify(pf.typing, (a, v) => (typeof v === 'number' ? String(v) : v)) === pbSnap()) return;
+      if (pf.typeKey !== key || !pf.undo.length) pbPush('ubah ' + (/i/.test(key) ? 'gerakan' : 'nama hari'), pf.typing);
+      pf.typeKey = key; pf.typing = pbCopy(pf.days);
+      pbKeep();
+    });
+    form.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); e.target.blur(); return; }   // Enter tidak menyimpan program
+      const row = e.altKey && /^Arrow/.test(e.key) && e.target.closest('.pf-sum') && e.target.closest('.pf-item'); if (!row) return;
+      e.preventDefault();
+      const d = +row.dataset.d, i = +row.dataset.i;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const j = i + (e.key === 'ArrowUp' ? -1 : 1); if (window.pfMove(d, i, j - i)) pbFocus(d, j); return; }
+      const to = d + (e.key === 'ArrowLeft' ? -1 : 1);
+      if (window.pfMoveDay(d, i, to)) pbFocus(to, pf.days[to].items.length - 1);
+    });
+    form.addEventListener('pointerdown', pbDrag);
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && String(e.key).toLowerCase() === 'z' && ui.sheetOn && !$('modal-program').classList.contains('hide') && !$('modal-program').classList.contains('under') && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); window.pbUndo(); }
+    });
+    window.addEventListener('pagehide', function () { if (pf.timer) pbKeep(); });
+  })();
+
+  // ── Ubah susunan ──────────────────────────────────────────────────────────────
+  const pbName = x => x.hari || 'Hari';
+  window.pfMoreT = function (key, open) { pf.more[key] = open; };
+  window.pfToggle = function (d, i) { pfSync(); const k = d + '.' + i; pf.open = pf.open === k ? '' : k; pf.typeKey = ''; pfRender(); if (pf.open) { const x = document.querySelector('#prg-form .pf-item.open'); if (x) x.scrollIntoView({ block: 'nearest' }); } };
+  // Ambil satu gerakan: anggota superset berikutnya tidak ikut menempel ke gerakan di atasnya.
+  function pbTake(d, i) { const a = pf.days[d].items, it = a.splice(i, 1)[0]; if (!it.join && a[i]) a[i].join = false; if (a[0]) a[0].join = false; return it; }
+  function pbPut(d, j, it) { const a = pf.days[d].items; it.join = !!(j && a[j] && a[j].join); a.splice(j, 0, it); }
+  window.pfMove = function (d, i, dir) {
+    const a = pf.days[d].items, j = i + dir; if (j < 0 || j >= a.length) return false;
+    pbDo('pindah gerakan', function () {
+      const l = pf.days[d].items, lo = Math.min(i, j), f = [l[lo].join, l[lo + 1].join];   // tanda superset tetap di posisinya
+      l.splice(j, 0, l.splice(i, 1)[0]); l[lo].join = f[0]; l[lo + 1].join = f[1];
+      if (pf.open === d + '.' + i) pf.open = d + '.' + j;
+    });
+    return true;
+  };
+  function pbRoom(d, n) { if (pf.days[d].items.length + n <= PF_ITEMS) return true; window.showToast(pbName(pf.days[d]) + ' tidak muat: maksimal ' + PF_ITEMS + ' gerakan.'); return false; }
+  window.pfMoveDay = function (d, i, to) {
+    if (!pf.days[to] || to === d || !pbRoom(to, 1)) { pfRender(); return false; }
+    pbDo('pindah gerakan', function () { const it = pbTake(d, i); it.join = false; pf.days[to].items.push(it); pf.open = ''; });
+    window.showToast('Dipindah ke ' + pbName(pf.days[to]) + '.');
+    return true;
+  };
+  window.pfKind = function (d, i, k) { pbDo('ubah jenis', function () { const it = pf.days[d].items[i]; if (it.jenis !== k) { const n = pfNewItem('', '', k); it.jenis = k; it.repMin = n.repMin; it.repMax = n.repMax; } }); };
+  window.pfJoin = function (d, i, on) { pbDo('superset', function () { pf.days[d].items[i].join = on; }); };
+  window.pfSkemaOn = function (d, i, on) {
+    pbDo('atur tiap set', function () {
+      const it = pf.days[d].items[i]; it.skemaOn = on;
+      if (on && !it.skema.length) for (let j = 0; j < Math.max(1, Math.min(20, +it.set || 3)); j++) it.skema.push({ rep: it.repMin, kg: it.kg, w: false });
+      if (!on && it.skema.length) it.set = it.skema.length;
+    });
+  };
+  window.pfSkema = function (d, i, j) {
+    pbDo(j < 0 ? 'tambah set' : 'hapus set', function () {
+      const it = pf.days[d].items[i]; if (it._o) it._o.sk = [];
+      if (j < 0) { const l = it.skema[it.skema.length - 1] || { rep: it.repMin, kg: it.kg }; it.skema.push({ rep: l.rep, kg: l.kg, w: false }); } else it.skema.splice(j, 1);
+      if (!it.skema.length) it.skemaOn = false;
+    });
+  };
+  window.pfDel = function (d, i) { const n = exNm(pf.days[d].items[i]); pbDo('hapus ' + n, function () { pbTake(d, i); pf.open = ''; }); window.showToast(n + ' dihapus. Bisa diurungkan.', 'trash-2'); };
+  function pbNewName(from) {
+    const used = pf.days.map(x => x.hari.toLowerCase());
+    let n = 0, name;
+    if (from && !/^hari [a-z]$/i.test(from)) { n = 2; do { name = from.slice(0, 35) + ' (' + n++ + ')'; } while (used.indexOf(name.toLowerCase()) !== -1); return name; }
+    n = pf.days.length; do { name = 'Hari ' + String.fromCharCode(65 + (n++ % 26)); } while (used.indexOf(name.toLowerCase()) !== -1);
+    return name;
+  }
+  window.pfDayAdd = function () { if (pf.days.length >= PF_DAYS) return; pbDo('tambah hari', function () { pf.days.push({ hari: pbNewName(), items: [] }); }); window.pbJump(pf.days.length - 1); };
+  window.pbStart = function (n) { pbDo('susunan hari', function () { pf.days = []; for (let i = 0; i < n; i++) pf.days.push({ hari: 'Hari ' + String.fromCharCode(65 + i), items: [] }); pf.open = ''; }); };
+  window.pfDayDel = function (d) { const n = pbName(pf.days[d]); pbBack(); pbDo('hapus ' + n, function () { pf.days.splice(d, 1); pf.open = ''; }); window.showToast(n + ' dihapus. Bisa diurungkan.', 'trash-2'); };
+  window.pfDayMove = function (d, dir) { const j = d + dir; if (j < 0 || j >= pf.days.length) return; pbBack(); pbDo('geser hari', function () { pf.days.splice(j, 0, pf.days.splice(d, 1)[0]); pf.open = ''; }); window.pbJump(j); };
+  window.pbDayDup = function (d) {
+    if (pf.days.length >= PF_DAYS) return;
+    pbBack(); pbDo('duplikat hari', function () { const x = pbCopy(pf.days[d]); x.hari = pbNewName(x.hari); pf.days.splice(d + 1, 0, x); pf.open = ''; });
+    window.showToast(pbName(pf.days[d + 1]) + ' dibuat.'); window.pbJump(d + 1);
+  };
+  window.pbDayCopy = function (d, to) {
+    pbBack(); pbDo('salin ke ' + pbName(pf.days[to]), function () { pf.days[to].items = pbCopy(pf.days[d].items); pf.open = ''; });
+    window.showToast(pbName(pf.days[d]) + ' disalin ke ' + pbName(pf.days[to]) + '.'); window.pbJump(to);
+  };
+  window.pbDrop = function () { pbBack(); pbDo('buang draf', function () { const p = progAdmin[progMember]; pf.days = pfFrom(p && p.days); pf.open = ''; pf.note = ''; }); };
+
+  // Tambah gerakan: beberapa sekaligus, ke satu atau beberapa hari; baris baru tetap tertutup.
+  window.pfAddTo = function (d) {
+    pfSync();
+    const own = pf.mode === 'own', extra = [];
+    pf.days.forEach(x => x.items.forEach(it => extra.push({ id: it.exId || '', n: it.gerakan })));
+    exSearchOpen(null, { title: own ? 'Tambah gerakan' : 'Tambah ke ' + pbName(pf.days[d]), ret: 'modal-program', extra: extra,
+      days: { list: pf.days.map(x => ({ n: pbName(x), full: x.items.length >= PF_ITEMS })), sel: [d] }, onAdd: pbAddMany, data: own ? (window.myWorkout && window.myWorkout.data) : wkAdmin[progMember] });
+  };
+  function pbAddMany(items, days) {
+    const cut = [], first = days[0], at = pf.days[first].items.length;
+    pbDo('tambah gerakan', function () {
+      const add = items.map(x => pfStart(x.n, x.id, x.kind || (x.x ? wlKindGuess(x.x, null) : '')));
+      days.forEach(function (d) {
+        const free = PF_ITEMS - pf.days[d].items.length;
+        if (free < add.length) cut.push(pbName(pf.days[d]) + ' penuh, ' + (add.length - free) + ' gerakan tidak masuk.');
+        add.slice(0, free).forEach(it => pf.days[d].items.push(pbCopy(it)));
+      });
+      pf.open = '';
+    });
+    window.showToast(cut.length ? cut.join(' ') : items.length + ' gerakan masuk ke ' + (pf.mode === 'own' ? 'rutinitas' : days.map(d => pbName(pf.days[d])).join(', ')) + '.');
+    setTimeout(function () { if (!$('modal-program').classList.contains('under')) pbFocus(first, at); }, 300);
+  }
+
+  // Seret lewat pegangan: di dalam hari atau ke hari lain. ↑/↓, Pindah ke… dan Alt+panah = cara tanpa seret.
+  function pbDrag(e) {
+    const grip = e.target.closest && e.target.closest('.drag-grip'), item = grip && grip.closest('.pf-item'); if (!item || e.button) return;
+    e.preventDefault();
+    const board = $('prg-form'), d = +item.dataset.d, i = +item.dataset.i, r = item.querySelector('.pf-row').getBoundingClientRect();
+    const ghost = item.querySelector('.pf-row').cloneNode(true), line = document.createElement('div');
+    let x = e.clientX, y = e.clientY, to = null, raf = 0;
+    const dx = x - r.left, dy = y - r.top;
+    ghost.className = 'pf-row pb-ghost'; ghost.style.width = r.width + 'px';
+    line.className = 'pb-drop';
+    $('modal-program').appendChild(ghost); item.classList.add('pb-moving');
+    try { grip.setPointerCapture(e.pointerId); } catch (err) {}
+    function place() {
+      const m = $('modal-program').getBoundingClientRect();
+      ghost.style.transform = 'translate(' + (x - dx - m.left) + 'px,' + (y - dy - m.top) + 'px)';
+      const days = Array.from(board.querySelectorAll('.pf-day')), wide = !isPhone();
+      const day = days.find(function (k) { const q = k.getBoundingClientRect(); return wide ? x >= q.left && x <= q.right : y >= q.top && y <= q.bottom; });
+      if (!day) { line.remove(); to = null; return; }
+      const list = day.querySelector('.pf-list'), rows = Array.from(list.querySelectorAll('.pf-item'));
+      let j = rows.findIndex(function (k) { const q = k.querySelector('.pf-row').getBoundingClientRect(); return y < q.top + q.height / 2; });
+      if (j === -1) j = rows.length;
+      if (!to || to.d !== +day.dataset.d || to.j !== j || !line.isConnected) { to = { d: +day.dataset.d, j: j }; list.insertBefore(line, rows[j] || null); }
+    }
+    // Dekat tepi: papan atau daftar ikut bergulir.
+    function edge() {
+      const b = board.getBoundingClientRect(), v = (p, a, z) => (p < a + 48 ? -8 : (p > z - 48 ? 8 : 0));
+      const sx = isPhone() ? 0 : v(x, b.left, b.right), sy = v(y, b.top, b.bottom), list = !isPhone() && line.parentNode;
+      if (sx) board.scrollLeft += sx;
+      if (sy) (list || board).scrollTop += sy;
+      if (sx || sy) place();
+      raf = requestAnimationFrame(edge);
+    }
+    function move(ev) { x = ev.clientX; y = ev.clientY; place(); }
+    function end(ok) {
+      cancelAnimationFrame(raf);
+      grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', cancel); document.removeEventListener('keydown', esc, true);
+      ghost.remove(); line.remove(); item.classList.remove('pb-moving');
+      if (!ok || !to || (to.d === d && (to.j === i || to.j === i + 1)) || (to.d !== d && !pbRoom(to.d, 1))) return;
+      const j = to.d === d && to.j > i ? to.j - 1 : to.j, day = to.d;
+      pbDo('pindah gerakan', function () { pbPut(day, j, pbTake(d, i)); pf.open = ''; });
+      try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) {}
+      pbFocus(day, j);
+    }
+    function up() { end(true); }
+    function cancel() { end(false); }
+    function esc(ev) { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); end(false); } }
+    grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', cancel); document.addEventListener('keydown', esc, true);
+    place(); raf = requestAnimationFrame(edge);
+  }
+
+  // ── Lembar menu (#sheet-prog): menu program, menu hari, terapkan ke semua, salin, template ────────────────────
+  function pbSheet(title, html) {
+    pfSync();
+    $('pbs-title').textContent = title;
+    setHTML('pbs-body', html);
+    if ($('sheet-prog').classList.contains('hide')) { ui.sheetReturn = 'modal-program'; openSheet('sheet-prog'); }
+  }
+  function pbBack() { if (!$('sheet-prog').classList.contains('hide')) window.closeModal(); }   // kembali ke papan
+  const pbRow = (ic, label, sub, js, cls) => '<button type="button" class="cpm-row' + (cls ? ' ' + cls : '') + '" onclick="' + js + '">' + icon(ic) + '<span class="grow"><b>' + h(label) + '</b>' + (sub ? '<span>' + h(sub) + '</span>' : '') + '</span></button>';
+  const pbList = rows => '<div class="cpm-list pb-rows">' + rows + '</div>';
+  const pbSourceRows = () => pbList(pbRow('users', 'Klien lain', 'Salin program tanpa bebannya', 'window.pbClients(false)') + pbRow('layout-grid', 'Template', 'Template saya dan ' + window.xtLabel(), 'window.pbTemplates()'));
+  window.pbSources = function () { pbSheet('Salin dari…', pbSourceRows()); };
+  window.pbMenu = function () {
+    pfSync();
+    const n = pbCount(pf.days), own = pf.mode === 'own';
+    let rows = '';
+    if (own) { if (n > 1) rows += pbRow('equal', 'Samakan set, rep, istirahat', '', 'window.pbSame(0)'); }
+    else {
+      rows += pbRow('copy', 'Salin dari…', 'Klien lain atau template', 'window.pbSources()');
+      if (n) rows += pbRow('send', 'Salin ke klien lain', 'Program di layar ini, tanpa beban', 'window.pbClients(true)');
+      if (n && !window.isCoachRole()) rows += pbRow('bookmark', 'Simpan sebagai template', '', 'window.pbTplForm()');
+      if (pbDirty()) rows += pbRow('rotate-ccw', 'Buang perubahan', 'Kembali ke program yang tersimpan', 'window.pbDrop()');
+    }
+    pbSheet(own ? 'Rutinitas' : 'Program ' + pbFirst(progMember), rows ? pbList(rows) : '<p class="pb-hint">Tambah gerakan dulu, lalu atur di sini.</p>');
+  };
+  window.pbDayMenu = function (d) {
+    pfSync();
+    const x = pf.days[d], n = x.items.length, room = pf.days.length < PF_DAYS;
+    pbSheet(pbName(x), pbList((n ? pbRow('equal', 'Samakan set, rep, istirahat', n + ' gerakan di hari ini', 'window.pbSame(' + d + ')') : '') +
+      (n && pf.days.length > 1 ? pbRow('copy', 'Salin ke hari lain', '', 'window.pbDayPick(' + d + ')') : '') +
+      (room ? pbRow('copy-plus', 'Duplikat hari', 'Jadi ' + pbNewName(x.hari), 'window.pbDayDup(' + d + ')') : '') +
+      (d ? pbRow('arrow-left', 'Majukan hari', 'Sebelum ' + pbName(pf.days[d - 1]), 'window.pfDayMove(' + d + ',-1)') : '') +
+      (d < pf.days.length - 1 ? pbRow('arrow-right', 'Mundurkan hari', 'Setelah ' + pbName(pf.days[d + 1]), 'window.pfDayMove(' + d + ',1)') : '') +
+      pbRow('trash-2', 'Hapus hari', n ? n + ' gerakan ikut terhapus' : '', 'window.pfDayDel(' + d + ')', 'danger')));
+  };
+  window.pbDayPick = function (d) {
+    pbSheet('Salin ' + pbName(pf.days[d]) + ' ke…', pbList(pf.days.map(function (x, k) { return k === d ? '' : pbRow('calendar', pbName(x), x.items.length ? 'Mengganti ' + x.items.length + ' gerakan' : 'Masih kosong', 'window.pbDayCopy(' + d + ',' + k + ')'); }).join('')));
+  };
+  // Samakan set / rep / istirahat dalam satu hari. Dari baris gerakan: terisi nilai gerakan itu.
+  window.pbSame = function (d, i) {
+    pfSync();
+    const it = i === undefined ? null : pf.days[d].items[i], v = k => (it ? it[k] : ''), rep = !it || pfHasRep(it);
+    const f = (id, lbl, val) => '<label class="pf-num"><span>' + lbl + '</span><input class="input num" id="' + id + '" inputmode="numeric" autocomplete="off" value="' + h(val == null ? '' : val) + '"></label>';
+    pbSheet('Samakan ' + (pf.mode === 'own' ? 'semua gerakan' : pbName(pf.days[d])), '<form onsubmit="event.preventDefault();window.pbSameGo(' + d + ')"><div class="pb-same">' +
+      f('pbs-set', 'Set', it && !it.skemaOn ? v('set') : '') + f('pbs-min', 'Rep min', rep && it && !it.skemaOn ? v('repMin') : '') + f('pbs-max', 'Rep maks', rep && it && !it.skemaOn ? v('repMax') : '') + f('pbs-rest', 'Istirahat', v('rest')) +
+      '</div><p class="pb-err" id="pbs-err" role="alert"></p><button type="submit" class="btn btn-primary btn-lg btn-block">Terapkan ke ' + pf.days[d].items.length + ' gerakan</button></form>');
+  };
+  window.pbSameGo = function (d) {
+    const g = id => $(id).value.trim(), v = { set: g('pbs-set'), min: g('pbs-min'), max: g('pbs-max'), rest: g('pbs-rest') };
+    const bad = (x, lo, hi) => x !== '' && !(/^\d+$/.test(x) && +x >= lo && +x <= hi);
+    const err = bad(v.set, 1, 20) ? 'Set 1 sampai 20.' : (bad(v.min, 1, 999) || bad(v.max, 1, 999) ? 'Rep 1 sampai 999.' : (v.min && v.max && +v.max < +v.min ? 'Rep maks harus lebih besar dari rep min.' : (bad(v.rest, 0, 600) ? 'Istirahat 0 sampai 600 detik.' : '')));
+    if (err) { $('pbs-err').textContent = err; return; }
+    if (!v.set && !v.min && !v.max && v.rest === '') { $('pbs-err').textContent = 'Isi minimal satu kolom.'; return; }
+    let special = 0;
+    pbBack();
+    pbDo('samakan ' + pbName(pf.days[d]), function () {
+      pf.days[d].items.forEach(function (it) {
+        if (v.rest !== '') it.rest = v.rest;
+        if (it.skemaOn) { if (v.set || v.min || v.max) special++; return; }
+        if (v.set) it.set = v.set;
+        if (!pfHasRep(it)) return;
+        if (v.min) { it.repMin = v.min; it.repMax = v.max; } else if (v.max && +v.max >= +it.repMin) it.repMax = v.max;
+      });
+    });
+    window.showToast(special ? special + ' gerakan dengan set sendiri tetap memakai set dan repnya.' : 'Semua gerakan disamakan.');
+  };
+
+  // Klien lain (server hanya memberi klien yang boleh dibuka login ini: gerbang coach getMemberProgram / saveMemberProgram).
+  let pbTo = false;
+  window.pbClients = function (to) {
+    pbTo = to;
+    pbSheet(to ? 'Salin ke klien lain' : 'Salin dari klien lain', '<input class="input" id="pbs-q" type="search" placeholder="Cari klien" aria-label="Cari klien" autocomplete="off" oninput="window.pbClientList()"><div id="pbs-list"></div>');
+    window.pbClientList();
+  };
+  window.pbClientList = function () {
+    const q = $('pbs-q').value.trim().toLowerCase();
+    const all = window.members.filter(m => String(m.id) !== progMember && (!q || String(m.name).toLowerCase().indexOf(q) !== -1)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    const rows = all.slice(0, 30).map(function (m) { const p = progAdmin[m.id]; return pbRow('user', m.name, p && p.days ? (p.days.length ? pbSize(p.days) : 'Belum ada program') : '', 'window.pbClient(\'' + h(m.id) + '\')'); }).join('');
+    setHTML('pbs-list', (rows ? pbList(rows) : '<p class="pb-hint">Tidak ada klien yang cocok.</p>') + (all.length > 30 ? '<p class="pb-hint">' + (all.length - 30) + ' klien lain. Ketik nama untuk mencari.</p>' : ''));
+  };
+  function pbReplace(label, days, msg) { pbBack(); pbDo(label, function () { pf.days = days; pf.open = ''; pf.note = ''; }); window.showToast(msg); }
+  window.pbClient = function (id) {
+    const me = progMember, name = pbFirst(id), to = pbTo;
+    setHTML('pbs-list', '<p class="pb-hint">Memuat program ' + h(name) + '…</p>');
+    const still = () => progMember === me && $('pbs-list') && !$('sheet-prog').classList.contains('hide');
+    const fail = err => { if (still()) setHTML('pbs-list', '<p class="pb-err">' + h(waitErr(err)) + '</p>'); };
+    const prog = adminCall('getMemberProgram', id).then(function (p) { progAdmin[id] = p; return p; });
+    if (!to) {
+      prog.then(function (p) {
+        if (!still()) return;
+        if (!p.days.length) { setHTML('pbs-list', '<p class="pb-hint">' + h(name) + ' belum punya program.</p>'); return; }
+        const days = pbNoLoad(pfFrom(p.days)), warn = pbAvoidText(days, pbTags(me));
+        pbReplace('salin dari ' + name, days, 'Program ' + name + ' disalin tanpa beban.' + (warn ? ' ' + warn : ''));
+      }).catch(fail);
+      return;
+    }
+    // Pantangan penerima: dari halaman klien bila sudah dimuat, selain itu ditanyakan ke server (bisa tidak termasuk di paket coach).
+    const gen = pgAdminGen[id] && !pgAdminGen[id].error ? Promise.resolve(pgAdminGen[id]) : adminCall('getProgramGenPreview', id).catch(() => null);
+    Promise.all([prog, gen]).then(function (a) {
+      if (!still()) return;
+      const days = pf.days.filter(d => d.items.length), n = a[0].days.length, warn = a[1] ? pbAvoidText(days, a[1].pantangan, a[1].reasons) : 'Pantangan ' + name + ' tidak bisa dicek. Periksa dulu sebelum mengirim.';
+      pbSheet('Salin ke ' + name, '<p class="pb-say">' + h(pbSize(days)) + ' masuk ke program ' + h(name) + ', tanpa beban.' + (n ? ' <b>Program ' + h(name) + ' sekarang (' + h(pbSize(a[0].days)) + ') diganti.</b>' : '') + '</p>' +
+        (warn ? '<p class="pb-warn">' + h(warn) + '</p>' : '') + '<p class="pb-err" id="pbs-err" role="alert"></p><button type="button" class="btn btn-primary btn-lg btn-block" id="pbs-go" onclick="window.pbSend(\'' + h(id) + '\')">' + (n ? 'Ganti program ' : 'Salin ke ') + h(name) + '</button>');
+    }).catch(fail);
+  };
+  window.pbSend = function (id) {
+    const done = busy($('pbs-go'), 'Menyimpan…');
+    // Menunggu: jawaban server adalah program klien penerima.
+    adminCall('saveMemberProgram', id, pfOut(pbNoLoad(pf.days))).then(function (d) {
+      done(); window.programSetAdmin(id, d); _lsSet(PB_DRAFT + id, null);
+      pbBack(); window.showToast('Program disalin ke ' + pbFirst(id) + '.');
+    }).catch(function (err) { done(); $('pbs-err').textContent = waitErr(err); });
+  };
+
+  // Template: milik sendiri dan bawaan (Template XNK), dimuat ke papan; tersimpan saat Simpan ditekan.
+  const pbt = { lv: '', eq: '', err: '' };
+  function pbTplLoad() {
+    if (progTplAt && Date.now() - progTplAt < 300000) return Promise.resolve();
+    return adminCall('getProgramTemplates').then(function (l) { progTemplates = l || []; progTplAt = Date.now(); pbt.err = ''; }).catch(function (e) { pbt.err = waitErr(e); });
+  }
+  window.pbTemplates = function () {
+    const g = pgAdminGen[progMember];
+    pbt.lv = g && g.profile && g.profile.level ? (g.light ? 'pemula-banget' : g.profile.level) : '';
+    pbSheet('Template', '<div id="pbs-tpl"><p class="pb-hint">Memuat template…</p></div>');
+    Promise.all([pbTplLoad(), xtLoad().catch(() => null)]).then(function (a) { if (a[1] && !pbt.eq) pbt.eq = a[1].equip; pbTplDraw(); });
+  };
+  function pbTplDraw() {
+    if (!$('pbs-tpl')) return;
+    const own = !window.isCoachRole(), d = xt.data;
+    let html = '<p class="cpm-h">Template saya</p>' + (progTemplates.length ? pbList(progTemplates.map((t, i) => '<div class="pb-tpl">' + pbRow('bookmark', t.name, t.days + ' hari, ' + t.items + ' gerakan', 'window.pbTplUse(' + i + ')') +
+      (own ? '<button type="button" class="icon-btn plain" aria-label="Hapus template ' + h(t.name) + '" onclick="window.programDeleteTemplate(' + i + ')">' + icon('trash-2') + '</button>' : '') + '</div>').join('')) : '<p class="pb-hint">' + h(pbt.err || 'Belum ada template sendiri.') + '</p>');
+    if (d) {
+      const opt = (o, sel) => Object.keys(o).map(k => '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + h(o[k]) + '</option>').join(''), eq = {};
+      d.profiles.forEach(p => { eq[p] = XT_EQ[p] || p; });
+      const list = d.templates.filter(t => (!pbt.lv || t.level === pbt.lv) && t.equip.indexOf(pbt.eq) !== -1);
+      html += '<p class="cpm-h pb-gap">' + h(window.xtLabel()) + '</p><div class="pb-two"><select class="select" aria-label="Level" onchange="window.pbTplSet(\'lv\',this.value)"><option value="">Semua level</option>' + opt(XT_LV, pbt.lv) + '</select>' +
+        '<select class="select" aria-label="Alat" onchange="window.pbTplSet(\'eq\',this.value)">' + opt(eq, pbt.eq) + '</select></div>' +
+        (list.length ? pbList(list.map(t => pbRow('layout-grid', t.title, xtMeta(t), 'window.pbXnkUse(\'' + h(t.id) + '\')')).join('')) : '<p class="pb-hint">Tidak ada template untuk pilihan ini.</p>');
+    }
+    setHTML('pbs-tpl', html);
+  }
+  window.pbTplSet = function (k, v) { pbt[k] = v; pbTplDraw(); };
+  window.pbTplUse = function (i) {
+    const t = progTemplates[i]; if (!t) return;
+    pf.tplName = t.name; pf.tplPub = !!t.jelajahi;
+    pbReplace('template ' + t.name, pfFrom(t.program), 'Template "' + t.name + '" dimuat.');
+  };
+  window.pbXnkUse = function (id) {
+    const me = progMember, t = xt.data.templates.find(x => x.id === id) || {};
+    setHTML('pbs-tpl', '<p class="pb-hint">Memuat ' + h(t.title) + '…</p>');
+    adminCall('getXnkTemplates', { id: id, equip: pbt.eq }).then(function (d) {
+      if (progMember !== me || !$('pbs-tpl') || $('sheet-prog').classList.contains('hide')) return;
+      const days = pfFrom(d.preview.days), warn = pbAvoidText(days, pbTags(me));
+      if (!days.length) { pbTplDraw(); window.showToast('Tidak ada alat untuk template ini.'); return; }
+      pbReplace('template ' + t.title, days, t.title + ' dimuat.' + (warn ? ' ' + warn : ''));
+    }).catch(function (err) { if ($('pbs-tpl')) setHTML('pbs-tpl', '<p class="pb-err">' + h(waitErr(err)) + '</p>'); });
+  };
+  window.pbTplForm = function () {
+    pbSheet('Simpan sebagai template', '<form class="stack" onsubmit="event.preventDefault();window.programSaveTemplate()"><label><span class="label">Nama template</span><input class="input" id="prg-tpl-name" maxlength="60" placeholder="mis. Pemula 3 hari" value="' + h(pf.tplName) + '"></label>' +
+      '<label class="row pf-check"><input type="checkbox" id="prg-tpl-pub"' + (pf.tplPub ? ' checked' : '') + '><span>Tampilkan di Jelajahi klien</span></label><div class="lbl-help"><span class="label">Nama yang sama menimpa template lama</span>' + tipBtn('pb-tip-tpl', 'template') + '</div>' + tipText('pb-tip-tpl', 'Template di Jelajahi bisa disalin klien jadi rutinitas sendiri.') +
+      '<p class="pb-err" id="pbs-err" role="alert"></p><button type="submit" class="btn btn-primary btn-lg btn-block" id="prg-tpl-save">Simpan template</button></form>');
+  };
+  window.programSaveTemplate = function () {
+    $('pbs-err').textContent = '';
+    const done = busy($('prg-tpl-save'), 'Menyimpan…');
+    // Menunggu: nama & jumlah hari dari server.
+    adminCall('saveProgramTemplate', $('prg-tpl-name').value, pfCollect(), { jelajahi: $('prg-tpl-pub').checked }).then(function (r) {
+      done(); progTplAt = 0; pf.tplName = r.name; pf.tplPub = r.jelajahi;
+      pbBack(); window.showToast('Template "' + r.name + '" disimpan.');
+    }).catch(function (err) { done(); $('pbs-err').textContent = waitErr(err); });
+  };
+  window.programDeleteTemplate = function (i) {
+    const t = progTemplates[i], before = progTemplates.slice(); if (!t) return;
+    window.showConfirmModal('Template <b>' + h(t.name) + '</b> dihapus. Program klien tidak berubah.', function () {
+      progTemplates = progTemplates.filter(x => x.name !== t.name); pbTplDraw();
+      optimistic({ q: { mode: 'admin', fn: 'deleteProgramTemplate', args: [t.name] }, ok: 'Template dihapus.', label: 'Hapus template program',
+        undo: function () { progTemplates = before; pbTplDraw(); } });
+    }, { title: 'Hapus template?', confirmText: 'Hapus', variant: 'danger' });
+  };

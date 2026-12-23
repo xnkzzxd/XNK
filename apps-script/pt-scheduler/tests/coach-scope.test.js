@@ -177,6 +177,8 @@ test('coach gelombang 2: PR, program, gizi, cuti hanya untuk klien sendiri', () 
   ok('getTasksForMember', ['PT-A']);
   no('getTasksForMember', ['PT-B']);
   ok('getMemberProgram', ['PT-A']);
+  no('getMemberProgram', ['PT-B']);   // T-3502: "Salin dari klien lain" hanya klien sendiri
+  no('getProgramGenPreview', ['PT-B']);
   no('saveMemberProgram', ['PT-B', []]);
   no('getClientNutrition', ['PT-B']);
   no('setClientHold', ['PT-B', { jenis: 'cuti', mulai: '2026-12-01' }, {}]);

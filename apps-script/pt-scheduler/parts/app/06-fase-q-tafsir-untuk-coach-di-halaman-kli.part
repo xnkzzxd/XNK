@@ -149,7 +149,7 @@
     let inner;
     if (!c || c.state === 'loading') inner = '<div class="card cp-card-pad">' + skel(2) + '</div>';
     else if (c.state === 'error') inner = '<div class="card cp-card-pad"><p class="li-sub">Gagal memuat PR: ' + h(c.error) + '</p><button type="button" class="btn btn-ghost btn-sm" onclick="window.loadMemberTasks(\'' + h(memberId) + '\',true)">Coba lagi</button></div>';
-    else if (!c.list.length) inner = '<p class="cp-empty">Belum ada PR. Beri tugas di luar gym, misalnya tidur atau jalan kaki.</p>';
+    else if (!c.list.length) inner = '<p class="cp-empty">Belum ada PR.</p>';
     else {
       const openL = c.list.filter(t => t.status === 'todo');
       const closedL = c.list.filter(t => t.status !== 'todo');
@@ -804,7 +804,7 @@
 
   // ── Jam kerja & cuti (E2) ───────────────────────────────────────────────────
   const HOURS_DAYS = [['senin', 'Senin', 1], ['selasa', 'Selasa', 2], ['rabu', 'Rabu', 3], ['kamis', 'Kamis', 4], ['jumat', 'Jumat', 5], ['sabtu', 'Sabtu', 6], ['minggu', 'Minggu', 0]];
-  let hoursState = null, hoursStudio = null, hoursCoachId = '';
+  let hoursState = null, hoursStudio = null, hoursCoachId = '', hoursSesi = null;
   const p2 = n => ('0' + n).slice(-2);
 
   function hoursSummary(ranges) { return ranges.length ? ranges.map(r => p2(r[0]) + '–' + p2(r[1])).join(', ') : 'Libur'; }
@@ -829,13 +829,16 @@
   };
   function hoursDraw(a, calm) {
       hoursState = a.week; hoursStudio = a.businessHours; hoursCoachId = a.coachId;
+      const s = a.sesi, off0 = window._hoursOffGrid;   // T-3504: lama sesi + sesi lama di luar jam mulai baru (hanya sesudah simpan)
+      const sesiLine = (s && (s.dur !== 60 || s.gap) ? '<div class="row-between" style="min-height:44px"><span>Lama sesi</span><span class="li-sub num">' + s.dur + ' menit · jeda ' + s.gap + ' menit</span></div>' : '') +
+        (off0 && off0.coachId === a.coachId && off0.n ? '<div class="notice" role="status" id="hours-offgrid">' + icon('info') + '<div class="grow"><p class="li-title">' + off0.n + ' sesi yang sudah dibooking tetap di jam lama.</p></div></div>' : '');
       const rows = HOURS_DAYS.map(d => '<div class="row-between" style="min-height:44px"><span>' + d[1] + '</span><span class="li-sub num">' + (a.hasRules ? h(hoursSummary(a.week[d[0]])) : 'Ikut jam studio') + '</span></div>').join('');
       const off = a.timeOff.length ? a.timeOff.map(function (o) {
         const when = o.from === o.to ? o.from : o.from + ' → ' + o.to;
         return '<div class="row-between" style="min-height:48px;gap:8px"><div class="grow"><p class="li-title">' + h(when) + '</p><p class="li-sub">' + (o.hourFrom === null ? 'Seharian' : p2(o.hourFrom) + '–' + p2(o.hourTo)) + (o.note ? ' · ' + h(o.note) : '') + '</p></div>' +
           '<button type="button" class="icon-btn plain" aria-label="Hapus cuti" onclick="window.deleteTimeOff(\'' + h(o.id) + '\', this)">' + icon('trash-2') + '</button></div>';
       }).join('') : '<p class="li-sub">Belum ada cuti.</p>';
-      const body = '<div class="stack" style="gap:16px"><div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Jam kerja</p><button type="button" class="btn btn-secondary btn-sm" onclick="window.openHoursEditor()">Ubah</button></div>' + rows + '</div>' +
+      const body = '<div class="stack" style="gap:16px"><div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Jam kerja</p><button type="button" class="btn btn-secondary btn-sm" onclick="window.openHoursEditor()">Ubah</button></div>' + sesiLine + rows + '</div>' +
         '<div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Cuti</p><button type="button" class="btn btn-secondary btn-sm" onclick="window.openTimeOffSheet()">' + icon('plus') + 'Tambah</button></div>' + off + '</div></div>';
       const was = ui.refreshing;
       if (calm) ui.refreshing = true;   // isi diperbarui di tempat, tanpa animasi panel lagi
@@ -854,9 +857,32 @@
         (ranges.length < 3 ? '<button type="button" class="btn btn-secondary btn-sm" onclick="window.hoursAdd(\'' + d[0] + '\')">' + icon('plus') + 'Jam</button>' : '') + '</div>' +
         (inputs ? '<div class="stack" style="gap:6px">' + inputs + '</div>' : '<p class="li-sub">Libur</p>') + '</div>';
     }).join('');
+    hoursPreview();
   }
+  // Contoh jam mulai dari isian sekarang (aturan sama dengan _slotStarts_ di server).
+  function hoursPreview() {
+    const el = $('coach-sesi-line');
+    if (!el || !hoursSesi) return;
+    const own = HOURS_DAYS.find(d => hoursState[d[0]].length);
+    const day = own || HOURS_DAYS.find(d => hoursStudio[d[2]]);
+    const st = day && hoursStudio[day[2]];
+    if (!st) { el.textContent = ''; return; }
+    const ranges = (own ? hoursState[day[0]] : [st]).map(r => [Math.max(r[0], st[0]), Math.min(r[1], st[1])]).filter(r => r[0] < r[1]);
+    const starts = [];
+    ranges.forEach(function (r) {
+      for (let m = r[0] * 60; m + hoursSesi.dur <= r[1] * 60; m += hoursSesi.dur + hoursSesi.gap) if (starts.indexOf(m) === -1) starts.push(m);
+    });
+    starts.sort((a, b) => a - b);
+    const list = starts.slice(0, 5).map(m => p2(Math.floor(m / 60)) + '.' + p2(m % 60)).join(', ') + (starts.length > 5 ? ', …' : '');
+    el.textContent = starts.length ? 'Jam mulai ' + day[1] + ': ' + list : 'Tidak ada sesi yang muat di hari ' + day[1] + '.';
+  }
+  window.hoursSesiEdit = function () { hoursSesi = { dur: Number($('coach-sesi-dur').value), gap: Number($('coach-sesi-gap').value) }; hoursPreview(); };
   window.openHoursEditor = function () {
     hoursState = JSON.parse(JSON.stringify(window._hoursAvail.week));
+    const s = window._hoursAvail.sesi;
+    hoursSesi = s ? { dur: s.dur, gap: s.gap } : null;   // server lama tanpa lama sesi: isiannya disembunyikan
+    $('coach-sesi').classList.toggle('hide', !s);
+    if (s) { $('coach-sesi-dur').value = String(s.dur); $('coach-sesi-gap').value = String(s.gap); }
     renderHoursRows();
     openSheet('modal-coach-hours');
   };
@@ -866,14 +892,23 @@
     renderHoursRows();
   };
   window.hoursRemove = function (day, i) { hoursState[day].splice(i, 1); renderHoursRows(); };
-  window.hoursEdit = function (day, i, k, v) { hoursState[day][i][k] = parseInt(v, 10); };
+  window.hoursEdit = function (day, i, k, v) { hoursState[day][i][k] = parseInt(v, 10); hoursPreview(); };
   window.hoursCopyStudio = function () {
     HOURS_DAYS.forEach(function (d) { const st = hoursStudio[d[2]]; hoursState[d[0]] = st ? [[st[0], st[1]]] : []; });
     renderHoursRows();
   };
   window.saveHours = function () {
-    optimistic({ q: { mode: 'admin', fn: 'saveCoachAvailability', args: [hoursCoachId, hoursState] }, sheet: true, ok: 'Jam kerja disimpan.', label: 'Jam kerja',
-      then: function () { window.openHoursPage({ fresh: true }); } });
+    const id = hoursCoachId, sesi = hoursSesi;
+    window._hoursOffGrid = null;
+    optimistic({ q: { mode: 'admin', fn: 'saveCoachAvailability', args: sesi ? [id, hoursState, sesi] : [id, hoursState] }, sheet: true, ok: 'Jam kerja disimpan.', label: 'Jam kerja',
+      then: function (res) {
+        if (res && res.sesi) {   // form booking panel langsung memakai lama sesi yang baru
+          (window.coachesAll || []).concat(window.coaches || []).forEach(function (c) { if (String(c.id) === String(id)) { c.dur = res.sesi.dur; c.gap = res.sesi.gap; } });
+          window._hoursOffGrid = { coachId: id, n: Number(res.offGrid) || 0 };
+          if (window._hoursOffGrid.n) window.showToast(window._hoursOffGrid.n + ' sesi yang sudah dibooking tetap di jam lama.', 'info');
+        }
+        window.openHoursPage({ fresh: true });
+      } });
   };
 
   window.toggleOffHours = function () { $('off-hours').classList.toggle('hide', $('off-allday').checked); };

@@ -22,6 +22,14 @@
     return Math.max(1, mins) + ' menit lagi';
   }
 
+  // T-3501: satu bentuk tanggal di halaman ini ("16 Mar 1985"). Menerima ISO (2026-03-16…) atau 31/7/2026.
+  function cpDate(v) {
+    const s = String(v || ''), iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(s), dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
+    if (!iso && !dmy) return s;
+    const d = iso ? new Date(+iso[1], +iso[2] - 1, +iso[3], 12) : new Date(+dmy[3], +dmy[2] - 1, +dmy[1], 12);
+    return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
   // ── Kartu klien: satu-satunya kartu hitam; aksi utama selalu di sini (HP: empat ubin; PC: satu baris) ──
   function cpCardHtml(m) {
     const id = h(m.id), total = Number(m.totalSessions) || 0, rem = remainingOf(m);
@@ -57,7 +65,7 @@
   function cpNextHtml(m) {
     const id = String(m.id), up = cpUpcoming(id), nx = up[0];
     const head = '<div class="px-sec cp-sec"><h3>Sesi berikutnya</h3><span>' + (up.length > 1 ? up.length + ' terjadwal' : '') + '</span></div>';
-    if (!nx) return head + '<div class="card cp-card-pad cp-next none"><p class="cp-next-when">Belum ada jadwal</p><p class="li-sub">Booking sesi berikutnya supaya klien tetap rutin.</p></div>';
+    if (!nx) return head + '<div class="card cp-card-pad cp-next none"><p class="cp-next-when">Belum ada jadwal</p></div>';
     const d = new Date(nx.start), today = ymd(d) === ymd(new Date());
     const wd = wkAdmin[id], plan = wd && wd.next ? wd.next : '';
     const notes = window.clientNotes[id] || [];
@@ -183,12 +191,69 @@
     const d = insD();
     if (!d) return insSkel('Rapor tubuh');
     const b = d.body, r = b.ranges[insRange.v], m = r.measures;
-    if (b.sedikit) return insightHeroHtml({ eyebrow: 'Rapor tubuh', empty: 'Catat berat badan dua kali atau lebih (tombol Catat ukuran di kartu atas) untuk melihat tren dan kesimpulannya.' });
+    if (b.sedikit) return insightHeroHtml({ eyebrow: 'Rapor tubuh', empty: 'Catat berat badan dua kali untuk melihat tren.' });
     const stats = [];
     if (m.berat) stats.push({ v: insSigned(m.berat.delta), d: 'kg', l: 'Berat' });
     if (m.pinggang) stats.push({ v: insSigned(m.pinggang.delta), d: 'cm', l: 'Pinggang' });
     if (m.berat && m.berat.perWeek != null) stats.push({ v: insSigned(m.berat.perWeek), d: 'kg', l: 'per minggu' });
-    return insightHeroHtml({ eyebrow: 'Rapor tubuh', range: { key: insRange.v, options: INS_RANGE_OPTS, onPick: "window.setInsRange('%k')" }, stats: stats.slice(0, 4), spark: b.spark.map(p => p.v), text: r.text });
+    return insightHeroHtml({ eyebrow: 'Rapor tubuh', range: { key: insRange.v, options: INS_RANGE_OPTS, onPick: "window.setInsRange('%k')" }, stats: stats.slice(0, 4), spark: b.spark.map(p => p.v) });
+  }
+  // Grafik jaring tubuh: lingkar ÷ acuan setinggi klien. Rasio acuan (lingkar / tinggi) dihitung dari data mentah ANSUR II;
+  // sumber dan cara hitung: docs/coachkit/Sumber.md §Grafik jaring. Ubah angka dan tabel di sana bersamaan.
+  // Kunci searah jarum jam dari atas; kiri-kanan bercermin. [kunci, pasangan untuk perkiraan, rasio pria, rasio wanita]
+  const CP_RADAR = [['dada', '', .603, .582], ['lenganKanan', 'lenganKiri', .188, .173], ['perut', 'pinggang', .536, .529], ['pahaKanan', 'pahaKiri', .356, .379],
+    ['pinggul', '', .581, .627], ['pahaKiri', 'pahaKanan', .356, .379], ['pinggang', 'perut', .536, .529], ['lenganKiri', 'lenganKanan', .188, .173]];
+  const CP_RADAR_CM = { m: 175.6, f: 162.8 };   // rata-rata tinggi ANSUR II, dipakai bila tinggi klien kosong
+  /** Murni: titik per sumbu = lingkar ÷ acuan. Yang belum diukur diperkirakan (sisi pasangannya, lalu rata-rata sumbu lain), tidak pernah disimpan. */
+  function cpRadarCalc(summary, sex, cm) {
+    const tall = cm || CP_RADAR_CM[sex], ok = s => s && s.last && Number(s.last.nilai) > 0;
+    const ax = CP_RADAR.map(function (r) {
+      const s = summary && summary[r[0]], ref = tall * (sex === 'f' ? r[3] : r[2]), got = ok(s);
+      const b = got ? Number(s.last.nilai) : 0, two = got && s.count > 1 && s.first && Number(s.first.nilai) > 0, a = two ? Number(s.first.nilai) : b;
+      return { key: r[0], pair: r[1], est: !got, two: !!two, a: a, b: b, ra: a / ref, rb: b / ref };
+    });
+    const real = ax.filter(x => !x.est), avg = k => real.reduce((n, x) => n + x[k], 0) / real.length;
+    if (real.length) ax.filter(x => x.est).forEach(function (x) {
+      const p = real.find(y => y.key === x.pair);
+      x.ra = p ? p.ra : avg('ra'); x.rb = p ? p.rb : avg('rb');
+    });
+    return { ax: ax, real: real.length, two: real.some(x => x.two) };
+  }
+  function cpRadarHtml(memberId) {
+    const d = pg.admin[String(memberId)];
+    if (!d || d.error || !d.entries || !d.entries.length) return '';
+    const prof = (nut[memberId] && nut[memberId].profile) || {}, cm = Number(prof.tinggi) || 0, sex = figSexOf('admin', memberId);
+    const c = cpRadarCalc(d.summary, sex, cm), ax = c.ax, est = ax.some(x => x.est);
+    const head = '<div class="px-sec cp-sec"><h3>Bentuk tubuh</h3>' + tipBtn('cp-rd-tip', 'bentuk tubuh') + '</div>' + tipText('cp-rd-tip',
+      'Garis Acuan = rata-rata lingkar badan ' + (sex === 'f' ? '1.986 wanita' : '4.082 pria') + ' dewasa di data ANSUR II (militer AS, 2012), disesuaikan dengan tinggi klien. Pembanding bentuk saja, bukan target atau penilaian kesehatan. Pinggang memakai acuan setinggi pusar.' +
+      (est ? ' Titik kosong = perkiraan dari ukuran lain, tidak disimpan.' : '') +
+      (cm ? '' : ' Tinggi badan belum diisi, jadi memakai tinggi rata-rata.') + (prof.jk ? '' : ' Jenis kelamin belum diisi, jadi memakai acuan pria.'));
+    if (c.real < 3) return head + '<p class="cp-empty">' + icon('radar') + ' Catat minimal 3 lingkar badan.</p>';
+    const all = ax.map(x => x.ra).concat(ax.map(x => x.rb), 1), lo = Math.min(.5, Math.min.apply(null, all) - .1), hi = Math.max(1.1, Math.max.apply(null, all));
+    const W = 330, H = 290, cx = W / 2, cy = H / 2, R = 92, n = ax.length;
+    const at = (i, r) => { const t = Math.PI * 2 * i / n - Math.PI / 2; return [cx + Math.cos(t) * r, cy + Math.sin(t) * r]; };
+    const f = v => v.toFixed(1), rOf = v => R * (v - lo) / (hi - lo);
+    const poly = g => ax.map((x, i) => at(i, g(x)).map(f).join(',')).join(' ');
+    const name = x => PG_MEASURES.find(m => m[0] === x.key), cmT = (v, m) => pgNum(Math.round(mOut(v, m[2]) * 10) / 10) + ' ' + mU(m[2]);
+    const val = function (x) {
+      const m = name(x);
+      if (x.est) return 'perkiraan';
+      if (!x.two) return cmT(x.b, m);
+      const v = Math.round((mOut(x.b, m[2]) - mOut(x.a, m[2])) * 10) / 10;
+      return (v < 0 ? '−' : v > 0 ? '+' : '') + pgNum(Math.abs(v)) + ' ' + mU(m[2]);
+    };
+    const label = (x, i) => {
+      const p = at(i, R + 13), dx = p[0] - cx, dy = p[1] - cy, anchor = Math.abs(dx) < 12 ? 'middle' : dx > 0 ? 'start' : 'end';
+      const lines = name(x)[1].split(' ').concat([val(x)]), y0 = p[1] + 4 - (lines.length - 1) * 7.5 * (1 - dy / (R + 13));
+      return '<text text-anchor="' + anchor + '">' + lines.map((t, j) => '<tspan x="' + f(p[0]) + '" y="' + f(y0 + j * 15) + '"' + (j === lines.length - 1 && !x.est ? ' class="rd-p"' : '') + '>' + h(t) + '</tspan>').join('') + '</text>';
+    };
+    const svg = '<svg class="cp-rd" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Grafik jaring lingkar badan dibanding acuan: ' + h(ax.map(x => name(x)[1] + ' ' + val(x)).join(', ')) + '">' +
+      '<g class="rd-g">' + ax.map((x, i) => { const p = at(i, R); return '<line x1="' + f(cx) + '" y1="' + f(cy) + '" x2="' + f(p[0]) + '" y2="' + f(p[1]) + '"/>'; }).join('') +
+      [1 / 3, 2 / 3, 1].map(k => '<polygon points="' + poly(() => R * k) + '"/>').join('') + '</g>' +
+      '<polygon class="rd-b" points="' + poly(x => rOf(x.rb)) + '"/><polygon class="rd-r" points="' + poly(() => rOf(1)) + '"/>' +
+      (c.two ? '<polygon class="rd-a" points="' + poly(x => rOf(x.ra)) + '"/>' : '') +
+      ax.map((x, i) => { const p = at(i, rOf(x.rb)); return '<circle class="rd-d' + (x.est ? ' est' : '') + '" cx="' + f(p[0]) + '" cy="' + f(p[1]) + '" r="' + (x.est ? 4 : 3.5) + '"/>'; }).join('') + ax.map(label).join('') + '</svg>';
+    return head + '<div class="card cp-card-pad cp-rd-card">' + svg + '<p class="cp-rd-key">' + (c.two ? '<span><i></i>Awal</span>' : '') + '<span><i class="b"></i>Sekarang</span><span><i class="r"></i>Acuan</span></p></div>';
   }
   // Momen: kemenangan kecil klien (rekor, perubahan ukuran, sesi beruntun) dari bundle (athlete.moments), gaya daftar portal.
   const CP_MOM_IC = { pr: 'trophy', sesi: 'flag', ukur: 'ruler' };
@@ -236,7 +301,7 @@
     const earned = (d.badges || []).filter(b => b.earned);
     let html = '<div class="px-sec cp-sec"><h3>Foto progres</h3><span>' + (photos.length ? photos.length + ' foto' : '') + '</span></div>';
     html += photos.length ? '<div class="card cp-list-card">' + photos.map(p => '<button type="button" class="cp-row" onclick="window.cpPhotoView(\'' + id + '\',\'' + h(p.id) + '\')"><span class="cp-row-d"><b>' + h(pgLabel(p.tanggal)) + '</b><span>' + (p.sisi === 'samping' ? 'Samping' : 'Depan') + '</span></span><span class="grow cp-row-t">Ketuk untuk melihat</span>' + icon('chevron-right') + '</button>').join('') + '</div>'
-      : '<p class="cp-empty">' + icon('camera') + ' Belum ada foto. Klien mengunggah foto dari portalnya; foto hanya bisa dilihat klien dan coach.</p>';
+      : '<div class="lbl-help"><p class="cp-empty">' + icon('camera') + ' Belum ada foto.</p>' + tipBtn('cp-foto-tip', 'foto progres') + '</div>' + tipText('cp-foto-tip', 'Klien mengunggah foto dari portalnya. Hanya klien dan coach yang bisa melihat.');
     html += '<div class="px-sec cp-sec"><h3>Badge</h3><span>' + earned.length + ' diraih</span></div>' +
       (earned.length ? '<div class="pg-pills cp-badges">' + earned.map(b => '<span class="pill">' + h(pgShortBadge(b)) + '</span>').join('') + '</div>' : '<p class="cp-empty">Belum ada badge.</p>');
     return html;
@@ -245,6 +310,7 @@
   window.cpPgRender = function (memberId) {
     const key = String(memberId);
     const hh = $('cp-pg-hist'); if (hh && hh.getAttribute('data-member') === key) setHTML(hh, cpPgHistHtml(key));
+    const rd = $('cp-radar'); if (rd && rd.getAttribute('data-member') === key) setHTML(rd, cpRadarHtml(key));
     const f = $('cp-pg-foto'); if (f && f.getAttribute('data-member') === key) setHTML(f, cpFotoHtml(key));
     paintIcons();
   };
@@ -261,10 +327,10 @@
     if (w.rpe != null) stats.push({ v: insNum(w.rpe), l: 'RPE rata-rata' });
     else if (w.rasa != null) stats.push({ v: insNum(w.rasa) + '/5', l: 'Rasa latihan' });
     else if (w.durasi.now) stats.push({ v: Math.round(w.durasi.now / 60) + '', d: 'mnt', l: 'Durasi' });
-    const hero = insightHeroHtml({ eyebrow: 'Minggu ini vs biasanya', stats: stats.slice(0, 4), text: t.text });
+    const hero = insightHeroHtml({ eyebrow: 'Minggu ini vs biasanya', stats: stats.slice(0, 4), tip: t.text, tipId: 'cp-tip-minggu' });
     if (!a) return hero;
     const adh = a.adherence && a.adherence.length ? a.adherence[a.adherence.length - 1] : null;
-    return hero + '<div class="card cp-card-pad cp-act-card"><div class="cp-act-head"><b>Aktivitas</b><span class="li-sub">12 minggu · sesi, latihan, catat makan</span></div>' + heatHtml(a.levels) +
+    return hero + '<div class="card cp-card-pad cp-act-card"><div class="cp-act-head"><b>Aktivitas</b><span class="li-sub">12 minggu</span></div>' + heatHtml(a.levels) +
       '<div class="cp-act-t"><p><b class="num">' + a.active + '</b><span>dari 84 hari aktif</span></p>' + (adh ? '<p><b class="num">' + adh.done + ' / ' + adh.planned + '</b><span>hari program minggu ini</span></p>' : '') + '</div></div>';
   }
   function cpStrengthHtml(memberId) {
@@ -273,7 +339,7 @@
     const rows = d.training.strength.map(function (s) {
       const full = ex.find(e => e.key === s.key);
       const pts = full ? full.points.map(p => ({ tanggal: p.tanggal, v: p.e1rm || p.top })) : [];
-      const note = (s.perBw != null ? insNum(s.perBw) + '× berat badan' : '');
+      const note = (s.perBw != null ? insNum(s.perBw) + '× BB' : '');
       const chg = s.pct == null ? '' : (s.pct > 0 ? '↑ ' : s.pct < 0 ? '↓ ' : '') + Math.abs(s.pct) + '%';
       return '<details class="cp-str"><summary class="cp-row"><span class="grow cp-str-t"><b class="truncate">' + h(exNm(s)) + '</b><span class="li-sub">' + insNum(s.e1rm) + ' kg' + (note ? ' · ' + h(note) : '') + (s.stalled ? ' · <span class="cp-warn">mandek</span>' : '') + '</span></span>' +
         sparkHtml(s.spark, 'ins-spark') + '<span class="cp-str-p' + (s.pct < 0 ? ' cp-warn' : '') + '">' + h(chg) + '</span>' + icon('chevron-down') + '</summary><div class="cp-str-b">' +
@@ -281,7 +347,7 @@
         (s.stalled ? '<p class="li-sub cp-warn">Tidak naik 3 minggu: coba +1 rep atau +2,5 kg.</p>' : '') +
         (pts.length > 1 ? pgChartSvg(pts, 'v', 'kg') : '') + '</div></details>';
     }).join('');
-    return '<div class="px-sec cp-sec"><h3>Kekuatan</h3><span>perkiraan 1RM · ketuk untuk grafik</span></div><div class="card cp-list-card">' + rows + '</div>';
+    return '<div class="px-sec cp-sec"><h3>Kekuatan</h3><span>perkiraan 1RM</span></div><div class="card cp-list-card">' + rows + '</div>';
   }
   function cpVolumeHtml(memberId) {
     const d = insD(), wd = wkAdmin[String(memberId)], st = wd && wd.stats;
@@ -311,7 +377,7 @@
     const ses = {}; ((wd && wd.sessions) || []).forEach(x => { ses[x.tanggal] = x; });
     const max = cpw.all ? days.length : 5, id = h(key);
     const rows = pend.map(q => window.wkHistPend(q)).join('') + days.slice(0, max).map(d => window.wkHistRow('admin', key, d, ses[d.tanggal])).join('');
-    return '<div class="px-sec cp-sec"><h3>Riwayat latihan</h3><span>' + days.length + ' hari · ketuk untuk lihat</span></div><div class="card cp-list-card">' + rows +
+    return '<div class="px-sec cp-sec"><h3>Riwayat latihan</h3><span>' + days.length + ' hari</span></div><div class="card cp-list-card">' + rows +
       (days.length > max ? '<button type="button" class="wd-hmore" onclick="window.cpWkAll(\'' + id + '\')">Tampilkan semua (' + days.length + ')</button>' : '') + '</div>';
   }
   window.cpWkAll = function (memberId) { cpw.all = true; window.cpLatRender(memberId); };

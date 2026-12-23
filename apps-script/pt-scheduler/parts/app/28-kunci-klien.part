@@ -135,15 +135,14 @@
     return '<div class="kv"><div><p class="k">Paket</p><p class="v">' + h(m.packageName || '-') + '</p></div><div><p class="k">Kunci bawaan paket</p><p class="v">' + h(preset) + '</p></div></div>' +
       '<div class="list" id="profile-lock-list">' + LK_KEYS.map(function (k) {
         const open = st.indexOf(k) === -1;
-        return '<div class="list-item" style="min-height:60px"><div class="grow" style="min-width:0"><p class="li-title">' + h(LK[k].name) + '</p><p class="li-sub">' + h(open ? LK[k].sub : 'Terkunci · ' + LK[k].sub) + '</p></div>' +
+        return '<div class="list-item" style="min-height:60px"><div class="grow" style="min-width:0"><p class="li-title">' + h(LK[k].name) + '</p>' + (open ? '' : '<p class="li-sub">Terkunci</p>') + '</div>' +
           '<label class="toggle"><input type="checkbox" data-lock="' + k + '" aria-label="' + h(LK[k].name + ' terbuka') + '"' + (open ? ' checked' : '') + ' onchange="window.lockToggle(\'' + h(m.id) + '\', this)"><span></span></label></div>';
-      }).join('') + '</div>' +
-      '<p class="hint">Hidup = klien memakai fitur itu. Kamu tetap melihat semuanya di halaman ini; klien melihat fitur yang terkunci abu-abu dengan gembok.</p>';
+      }).join('') + '</div>';
   }
   window.lockCardHtml = function (m) {
     if (window.lockOn !== true || !m || !Array.isArray(m.locks)) return '';
     const n = m.locks.length;
-    return '<div class="px-sec cp-sec" id="profile-lock-sec"><h3>Fitur klien</h3><span id="profile-lock-n">' + (n ? n + ' terkunci' : 'Semua terbuka') + '</span></div><div class="card cp-card-pad stack" id="profile-lock-wrap" style="gap:12px">' + lkRowsHtml(m) + '</div>';
+    return '<div class="px-sec cp-sec" id="profile-lock-sec"><h3>Fitur klien</h3><span id="profile-lock-n">' + (n ? n + ' terkunci' : 'Semua terbuka') + '</span>' + tipBtn('lk-tip', 'fitur klien') + '</div>' + tipText('lk-tip', 'Hidup = klien memakai fitur itu.<br>' + LK_KEYS.map(k => h(LK[k].name + ': ' + LK[k].sub.charAt(0).toLowerCase() + LK[k].sub.slice(1))).join('<br>')) + '<div class="card cp-card-pad stack" id="profile-lock-wrap" style="gap:12px">' + lkRowsHtml(m) + '</div>';
   };
   window.lockToggle = function (memberId, input) {
     const m = window.members.find(x => String(x.id) === String(memberId)); if (!m) return;

@@ -1,5 +1,7 @@
 # T-3505 Posters: more choice, and free slots for any day, week or month
 
+> **Changed 2026-12-23 (T-3506):** the owner rejected the new look this file describes and asked for the original UI with less text, clean dividers and more contrast. The functions stay; what is live is described in [Agent.md §7](../Agent.md).
+
 **Model:** Sonnet 5.6, high · **Depends on:** T-3503 (slot times) · Decisions N9, N10, N11
 
 ## Today
@@ -36,9 +38,9 @@ Photos and logos stay on the device and are never uploaded. The "Didukung XNK" c
 
 ## Done when
 
-- [ ] `poster-check` covers every type × design × 9:16 and 4:5, with the longest names, a full month and a 45-minute coach.
-- [ ] A next-month poster works on the last day of a month and across a year end.
-- [ ] No client name or number appears in `getPosterSlots` (test).
+- [x] `poster-check` covers every type × design × 9:16 and 4:5, with the longest names, a full month and a 45-minute coach.
+- [x] A next-month poster works on the last day of a month and across a year end.
+- [x] No client name or number appears in `getPosterSlots` (test).
 
 ## Start prompt
 

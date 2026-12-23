@@ -572,27 +572,33 @@
     const now = new Date();
     let slots = '';
     let free = 0;
-    for (let hh = range[0]; hh < range[1]; hh++) {
-      const s0 = wibAt(ymd(day), pad(hh) + ':00');
-      const s1 = new Date(s0.getTime() + 3600000);
+    // T-3504: hari coach dengan lama sesi sendiri menampilkan jam mulainya (08.00, 08.45, …); coach per jam tetap jam bulat.
+    const engMap = multi && me ? byCoach : window.openSlotsByDate;
+    const eng = engMap && engMap[ymd(day)];
+    const stepDay = stepMap(multi && me ? String(ui.bookCoach) : '')[ymd(day)];
+    let times = [];
+    if (stepDay) times = Object.keys(stepDay).sort();
+    else for (let hh = range[0]; hh < range[1]; hh++) times.push(pad(hh) + ':00');
+    times.forEach(function (t) {
+      const s0 = wibAt(ymd(day), t);
+      const s1 = new Date(s0.getTime() + (stepDay ? stepDay[t] : 60) * 60000);
       const overlapping = list.filter(s => {
         if (!isBooked(s)) return false;
-        // Sama dengan server: sesi dihitung dari jam bulat awalnya selama durasinya.
-        const bs = tzHourFloor(new Date(s.start).getTime()), be = Math.max(bs + (new Date(s.end || s.start) - new Date(s.start)), new Date(s.end || s.start).getTime());
+        // Sama dengan server: coach per jam menghitung sesi dari jam bulat awalnya selama durasinya.
+        const a = new Date(s.start).getTime(), bs = stepDay ? a : tzHourFloor(a);
+        const be = Math.max(bs + (new Date(s.end || s.start) - new Date(s.start)), new Date(s.end || s.start).getTime());
         return bs < s1.getTime() && be > s0.getTime();
       });
       const isMine = me && overlapping.some(s => String(s.memberId) === String(me.id));
-      const slotMap = multi && me ? byCoach : window.openSlotsByDate;
-      const eng = slotMap && slotMap[ymd(day)];
       // Jam kosong dari server; hari di luar batas booking (tidak ada di peta) = penuh.
-      const taken = !isMine && (eng && eng[hh] !== undefined ? eng[hh] <= 0 : (slotMap ? true : overlapping.length >= coachCount));
+      const taken = !isMine && (eng && eng[t] !== undefined ? eng[t] <= 0 : (engMap ? true : overlapping.length >= coachCount));
       const past = s0 <= now;
-      const label = pad(hh) + '.00';
+      const label = t.replace(':', '.');
       if (isMine) slots += '<button type="button" class="slot mine" disabled>' + icon('check', 'style="width:14px;height:14px"') + label + '</button>';
       else if (past) slots += '<button type="button" class="slot past" disabled aria-label="' + label + ' sudah lewat">' + label + '</button>';
       else if (taken) slots += '<button type="button" class="slot taken" disabled aria-label="' + label + ' penuh">' + label + '</button>';
-      else { free++; slots += '<button type="button" class="slot" onclick="window.bookSlot(\'' + ymd(day) + '\',\'' + pad(hh) + ':00\')" aria-label="Booking jam ' + label + '">' + label + '</button>'; }
-    }
+      else { free++; slots += '<button type="button" class="slot" onclick="window.bookSlot(\'' + ymd(day) + '\',\'' + t + '\')" aria-label="Booking jam ' + label + '">' + label + '</button>'; }
+    });
     const at = slotsAtNow();
     const fresh = at ? ' · diperbarui ' + fmtTime(new Date(at)) : '';
     html += '<div class="row-between" style="margin:6px 0 10px;gap:10px"><p class="eyebrow">Pilih jam</p><span class="li-sub num" id="slots-meta">' + free + ' jam kosong' + fresh + '</span></div>' +
@@ -641,7 +647,7 @@
         id: s.id,
         title: (isAvailable(s) ? 'Tersedia' : s.title) + (s.coachName ? ' · ' + s.coachName : ''),
         start: s.start, end: s.end,
-        classNames: ['ev-' + (info.cls === 'confirmed' ? 'confirmed' : info.cls)],
+        classNames: ['ev-' + (info.cls === 'confirmed' ? 'confirmed' : info.cls)].concat(new Date(s.end) - new Date(s.start) < 3600000 ? ['ev-brief'] : []),
         extendedProps: { status: status(s), notes: s.notes, phone: s.phone, coachId: s.coachId }
       };
     });

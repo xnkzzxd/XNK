@@ -164,6 +164,8 @@ async function openPage(browser, env, pagePath, calls, storage, opts) {
     hasTouch: !!opts.touch, isMobile: !!opts.touch, timezoneId: opts.timezoneId,
     recordVideo: opts.video ? { dir: opts.video, size: opts.viewport || MOBILE } : undefined,
   });
+  // The one-time "Yang baru" sheet stays away from every section except its own (opts.baru).
+  if (!opts.baru) storage = Object.assign({ xnk_baru: '99999999' }, storage);
   if (storage) await context.addInitScript(s => { for (const k in s) localStorage.setItem(k, s[k]); }, storage);
   if (RPC_MODE === 'gas') {
     await context.exposeFunction('__gasCall', async (name, argsJson) => {
@@ -413,7 +415,7 @@ async function contrastReport(page) {
       return { tiles: document.querySelectorAll('#view-clients .stat-tile, #view-clients .client-tiles').length, inkCards: document.querySelectorAll('#view-clients .insight-hero, #view-clients .card-ink').length,
         sub: (document.getElementById('cl-sub') || {}).textContent || '', oneRow: Math.abs(c.top - b.top) < 4 && a.bottom <= c.top, chip2: chips[1], noChips: document.querySelectorAll('#view-clients .chip').length === 0, firstTop: Math.round(f.top), firstBottom: Math.round(f.bottom), barTop: Math.round(bar.top) };
     });
-    check(s7.tiles === 0 && s7.inkCards === 0 && /\d+ klien/.test(s7.sub) && s7.oneRow && s7.chip2 === 'perhatian' && s7.noChips && s7.firstBottom <= s7.barTop, 'Klien (phone): no summary tiles and no black summary card (numbers in the band), search on its own row, filter (a select, no chips) and sort in one row below, "Perlu perhatian" second, first client fully on the first screen ' + JSON.stringify(s7));
+    check(s7.tiles === 0 && s7.inkCards === 0 && /\d+ klien/.test(s7.sub) && s7.oneRow && s7.chip2 === 'low' && s7.noChips && s7.firstBottom <= s7.barTop, 'Klien (phone): no summary tiles and no black summary card (numbers in the band), search on its own row, filter (a select, no chips) and sort in one row below, "Klien aktif" first and "Hampir habis" second, first client fully on the first screen ' + JSON.stringify(s7));
     const phoneList = await page.evaluate(() => {
       const l = document.querySelector('#client-list > .list'), cards = Array.from(document.querySelectorAll('#client-list .client-card:not(.muted-item)')), c = cards[0];
       const seen = n => cards.filter(x => (n = x.querySelector('.cc-next')) && n.getClientRects().length && n.scrollWidth <= n.clientWidth + 1).length;
@@ -1002,6 +1004,222 @@ async function contrastReport(page) {
     await pub.context.close();
   })().catch(sectionCrash);
 
+  // ── Fase AN (T-3502): susun program satu layar — jumlah ketukan, salin, urungkan, draf, seret, papan ketik, kontras ───────
+  console.log('Susun program (satu layar)');
+  await (async () => {
+    const PARTS = [['chest', 'h-press'], ['back', 'v-pull'], ['upper legs', 'squat'], ['shoulders', 'v-press']];
+    const LIB = { v: 5, base: 'data:image/gif;base64,', credit: 'test', pm: {}, pa: {}, items: PARTS.flatMap((x, a) => Array.from({ length: 6 }, (_, k) => ({ id: '9' + a + '0' + k, n: x[0] + ' lift ' + 'ABCDEF'[k], r: x[0] + ' ' + k, b: x[0], q: 'barbell', t: 'x', p: x[1], m: [['x'], []], g: 'R0lGODlhAQABAAAAACw=' }))) };
+    const lib = page => page.route('https://xnk.my.id/exercises/exercises.min.json', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(LIB) }));
+    const env = richEnv(), tok = env.adminToken();
+    const it = (n, x) => Object.assign({ gerakan: n, set: 4, jenis: 'beban', repMin: 6, repMax: 10, kg: 40, rest: 120 }, x);
+    env.call('saveMemberProgram', tok, 'PT-B', [
+      { hari: 'Push', items: [it('chest lift A', { exId: '9000', kg: 62.5, catatan: 'Siku rapat', ss: 'C' }), it('shoulders lift A', { exId: '9300', ss: 'C' }), it('Kursi dinding coach', { jenis: 'waktu', repMin: 45, repMax: '', kg: '' })] },
+      { hari: 'Legs', items: [it('upper legs lift A', { exId: '9200', skema: [{ rep: 10, kg: 40, w: 1 }, { rep: 5, kg: 80, w: 0 }] })] }]);
+    env.call('setClientProgramAuto', tok, 'PT-A', { auto: false, pantangan: ['lutut'] });
+    const rowsOf = id => env.sheet('ProgramItems').rows.slice(1).filter(r => r[1] === id && !r[19]).map(r => r.filter((x, k) => k !== 0 && k !== 10));
+    const S = '#modal-program ', item = (d, i) => S + '.pf-item[data-d="' + d + '"][data-i="' + i + '"]';
+    const names = page => page.evaluate(() => [...document.querySelectorAll('#prg-form .pf-day')].map(d => [...d.querySelectorAll('.pf-sum b')].map(b => b.textContent)));
+    const undo = async page => { await page.evaluate(() => window.pbUndo()); await page.waitForTimeout(150); };
+    const calls = [];
+    const { page, context, errors } = await openPage(browser, env, '/Index', calls, { xnk_admin_token: tok }, { viewport: { width: 1366, height: 768 }, wait: 1200, reducedMotion: 'reduce' });
+    await lib(page);
+    let taps = 0;
+    const tap = async sel => { taps++; await page.click(sel); await page.waitForTimeout(120); };
+    const openAt = async id => { await page.evaluate(x => { window.navigate('clients'); window.openProfile(x); window.cpTab('latihan'); }, id); await page.waitForTimeout(700); };
+    const editor = async () => { await tap('#profile-program-wrap .cp-link:has-text("Atur program")'); await page.waitForTimeout(250); await tap('#cpp-body .cpm-row >> nth=0'); await page.waitForTimeout(400); };
+    // 1. Program 4 hari, 20 gerakan.
+    await openAt('PT-A');
+    await editor();
+    await tap(S + '.pb-nums button >> nth=3');
+    for (let d = 0; d < 4; d++) {
+      await tap(S + '.pf-day[data-d="' + d + '"] .pb-add'); await page.waitForTimeout(250);
+      taps++; await page.selectOption('#exs-part', PARTS[d][0]); await page.waitForTimeout(150);
+      for (let i = 0; i < 5; i++) await tap('#exs-list .ex-pick >> nth=' + i);
+      if (!d) { const b = await page.locator('#ex-search').boundingBox(), lit = await brightness(page, b.x + 6, b.y + b.height / 2); check(lit > 230, 'program builder: the search sheet lies above the dim layer (brightness ' + Math.round(lit) + ')'); }
+      await tap('#exs-add'); await page.waitForTimeout(200);
+    }
+    const nm = await names(page);
+    const board = await page.evaluate(() => { const b = document.getElementById('prg-form').getBoundingClientRect(); return [...document.querySelectorAll('#prg-form .pf-day')].every(d => { const r = d.getBoundingClientRect(); return r.left >= b.left - 1 && r.right <= b.right + 1 && r.bottom <= b.bottom + 1; }); });
+    check(nm.length === 4 && nm.every(x => x.length === 5) && board, 'program builder: 4 days with 5 exercises each, all days in view on a laptop');
+    check((await page.locator(S + '.pf-item.open').count()) === 0 && (await page.textContent(item(0, 0))).includes('3 × 8–12'), 'program builder: new exercises stay closed lines with a start value');
+    check((await page.textContent(item(2, 0))).includes('Pantangan lutut') && !(await page.textContent(item(0, 0))).includes('Pantangan'), 'program builder: an exercise on the avoid list is marked on its line');
+    check((await page.textContent('#prg-who')).endsWith('Tersimpan di perangkat'), 'program builder: the line under the title says the draft is kept on the device');
+    // 2. Draf tetap ada setelah halaman dimuat ulang (belum disimpan ke server).
+    await page.waitForTimeout(100);
+    await page.reload(); await page.waitForTimeout(1200);
+    await openAt('PT-A');
+    check((await page.evaluate(() => { window.openProgramEditor('PT-A'); return 1; })) && (await page.waitForTimeout(500), JSON.stringify(await names(page)) === JSON.stringify(nm)) && rowsOf('PT-A').length === 0 && (await page.textContent('#pb-note')).includes('Melanjutkan draf'), 'program builder: the draft is back after a reload, nothing was sent yet');
+    await tap('#prg-save'); await page.waitForTimeout(500);
+    check(taps <= 40 && rowsOf('PT-A').length === 20 && rowsOf('PT-A').every(r => r[14] === 90 || r[13] === 90), 'program builder: 4 days and 20 exercises (sets, reps, rest) saved in ' + taps + ' taps (limit 40, old editor 79)');
+    check(!(await page.evaluate(() => localStorage.getItem('xnk_prog_draft:PT-A'))) && !(await visible(page, '#modal-program')), 'program builder: saving closes the screen and clears the draft');
+    // 3. Simpan tanpa mengubah apa pun = baris yang sama.
+    const same0 = JSON.stringify(rowsOf('PT-B'));
+    await page.evaluate(() => window.openProgramEditor('PT-B')); await page.waitForTimeout(500);
+    await page.click('#prg-save'); await page.waitForTimeout(500);
+    check(JSON.stringify(rowsOf('PT-B')) === same0 && rowsOf('PT-B').length === 4, 'program builder: an unchanged program is stored as the same rows (superset, set scheme, 62.5 kg, note)');
+    // 4. Salin hari, duplikat, urungkan.
+    await page.evaluate(() => window.openProgramEditor('PT-A')); await page.waitForTimeout(500);
+    const n0 = JSON.stringify(await names(page));
+    await page.click(S + 'button[aria-label="Menu Hari A"]'); await page.waitForTimeout(300);
+    await page.click('#sheet-prog .cpm-row:has-text("Salin ke hari lain")'); await page.waitForTimeout(150);
+    check((await page.textContent('#pbs-body')).includes('Mengganti 5 gerakan'), 'copy day: the list says what will be replaced');
+    await page.click('#sheet-prog .cpm-row:has-text("Hari C")'); await page.waitForTimeout(300);
+    let now = await names(page);
+    check(JSON.stringify(now[2]) === JSON.stringify(now[0]) && (await visible(page, '#modal-program')), 'copy day: Hari A is now also in Hari C');
+    await undo(page);
+    check(JSON.stringify(await names(page)) === n0, 'undo: Hari C is back');
+    await page.evaluate(() => window.pbDayDup(0)); await page.waitForTimeout(200);
+    now = await names(page);
+    check(now.length === 5 && JSON.stringify(now[1]) === JSON.stringify(now[0]) && (await page.locator(S + '.pf-hari').evaluateAll(l => l.map(x => x.value))).join() === 'Hari A,Hari E,Hari B,Hari C,Hari D', 'duplicate day: a new day with its own name next to the first');
+    await undo(page);
+    // 5. Hapus + urungkan sepuluh langkah, terapkan ke semua.
+    for (let k = 0; k < 11; k++) { const d = k < 5 ? 0 : (k < 10 ? 1 : 2); await page.evaluate(x => window.pfDel(x, 0), d); }
+    let u = 0; while (u < 20 && await page.evaluate(() => !document.querySelector('#modal-program .pb-undo').disabled)) { await page.evaluate(() => window.pbUndo()); u++; }
+    now = await names(page);
+    check(u === 10 && now[0].length === 4 && now[1].length === 5, 'undo: the last ten steps come back');
+    await page.evaluate(() => window.pbDrop()); await page.waitForTimeout(200);
+    check(JSON.stringify(await names(page)) === n0, 'discard: back to the saved program');
+    await page.click(item(0, 1) + ' .pf-sum'); await page.waitForTimeout(150);
+    await page.fill(S + '[data-pf="d0i1.set"]', '5'); await page.fill(S + '[data-pf="d0i1.rest"]', '75');
+    await page.click(item(0, 1) + ' button:has-text("Samakan semua")'); await page.waitForTimeout(300);
+    await page.click('#sheet-prog button[type=submit]'); await page.waitForTimeout(300);
+    check((await page.locator(S + '.pf-day[data-d="0"] .pf-sumtxt').allTextContents()).every(x => x === '5 × 8–12') && (await page.textContent(item(1, 0))).includes('3 ×'), 'apply to all: sets, reps and rest go to the whole day only');
+    // 6. Seret dan papan ketik.
+    const grip = async (d, i) => { const b = await page.locator(item(d, i) + ' .drag-grip').boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const drag = async (from, to, dy) => { const a = await grip(...from), b = await grip(...to); await page.mouse.move(a[0], a[1]); await page.mouse.down(); await page.mouse.move(a[0] + 5, a[1] + 5); await page.mouse.move(b[0], b[1] + dy, { steps: 6 }); await page.waitForTimeout(80); await page.mouse.up(); await page.waitForTimeout(150); };
+    if (await page.locator(S + '.pf-item.open').count()) { await page.click(S + '.pf-item.open .pf-sum'); await page.waitForTimeout(120); }
+    let b4 = await names(page);
+    await drag([0, 0], [0, 2], 12); now = await names(page);
+    check(now[0].join() === [b4[0][1], b4[0][2], b4[0][0], b4[0][3], b4[0][4]].join(), 'drag: an exercise moves inside its day');
+    b4 = now; await drag([0, 0], [1, 1], -12); now = await names(page);
+    check(now[0].length === 4 && now[1].length === 6 && now[1][1] === b4[0][0], 'drag: an exercise moves to another day at the dropped place');
+    b4 = now; await page.focus(item(1, 1) + ' .pf-sum');
+    await page.keyboard.press('Alt+ArrowUp'); await page.waitForTimeout(120);
+    await page.keyboard.press('Alt+ArrowRight'); await page.waitForTimeout(120); now = await names(page);
+    check(now[1].length === 5 && now[2][now[2].length - 1] === b4[1][1] && (await page.evaluate(() => document.activeElement.classList.contains('pf-sum') && document.activeElement.closest('.pf-item').dataset.d)) === '2', 'keyboard: Alt + arrows move an exercise up and to the next day, focus follows');
+    await page.click(item(2, 0) + ' .pf-sum'); await page.waitForTimeout(120);
+    await page.selectOption(item(2, 0) + ' select.pf-to', '3'); await page.waitForTimeout(150);
+    check((await names(page))[3].length === 6, 'select: "Pindah ke…" moves an exercise to another day');
+    // 7. Salin dari klien lain: tanpa beban, tanpa superset rusak, bisa diurungkan.
+    b4 = JSON.stringify(await names(page));
+    await page.click(S + '.pb-coach:has-text("Salin dari")'); await page.waitForTimeout(300);
+    await page.click('#sheet-prog .cpm-row:has-text("Klien lain")'); await page.waitForTimeout(150);
+    await page.fill('#pbs-q', 'bud'); await page.click('#pbs-list .cpm-row'); await page.waitForTimeout(500);
+    now = await names(page);
+    const txt = await page.textContent('#prg-form');
+    check(now.length === 2 && now[0].length === 3 && !/\d kg/.test(txt) && txt.includes('4 × 6–10') && txt.includes('Superset') && (await page.textContent('body')).includes('disalin tanpa beban'), 'copy from a client: days, sets, reps and superset, never the weights');
+    await undo(page);
+    check(JSON.stringify(await names(page)) === b4, 'copy from a client: one undo brings the old program back');
+    // 8. Salin ke klien lain: bertanya dulu bila programnya diganti.
+    await page.click(S + 'button[aria-label="Menu program"]'); await page.waitForTimeout(300);
+    await page.click('#sheet-prog .cpm-row:has-text("Salin ke klien lain")'); await page.waitForTimeout(150);
+    await page.fill('#pbs-q', 'bud'); await page.click('#pbs-list .cpm-row'); await page.waitForTimeout(500);
+    const ask = await page.textContent('#pbs-body'), kept = JSON.stringify(rowsOf('PT-B')) === same0;
+    await page.click('#pbs-go'); await page.waitForTimeout(500);
+    const sent = rowsOf('PT-B');
+    check(ask.includes('diganti') && kept && sent.length === 20 && sent.every(r => r[13] === '' || r[13] === 90 || r[13] === 75) && sent.every(r => r[12] === ''), 'copy to a client: says the program is replaced, writes only after the tap, without weights ' + JSON.stringify(sent[0]));
+    await page.evaluate(() => window.pbDrop());
+    // 9. Kontras, ukuran teks, target sentuh: PC dan HP, terang dan gelap, dengan satu gerakan terbuka.
+    const look = async (pg, label) => {
+      await pg.evaluate(() => window.pfToggle(0, 0)); await pg.waitForTimeout(200);
+      const r = await pg.evaluate(() => {
+        const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        const rgb = v => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = v; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+        const mix = (a, b) => [0, 1, 2].map(k => a[k] * a[3] + b[k] * (1 - a[3]));
+        const lum = c => { const k = c.slice(0, 3).map(x => x / 255).map(x => (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4))); return 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2]; };
+        const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+        const bgOf = el => { const st = []; for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c[3] > 0) st.push(c); if (c[3] > 0.98) break; } return st.reverse().reduce((b, c) => mix(c, b), [255, 255, 255]); };
+        const root = document.getElementById('modal-program'), out = { main: 99, small: 99, font: 99, edge: 99, touch: 99, bad: [], pill: 0 };
+        root.querySelectorAll('*').forEach(el => {
+          const b = el.getBoundingClientRect(), cs = getComputedStyle(el);
+          if (!b.width || !b.height || cs.visibility === 'hidden' || el.closest('svg') || el.disabled || el.tagName === 'OPTION') return;
+          const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || /^(INPUT|SELECT)$/.test(el.tagName);
+          if (own) {
+            const bg = bgOf(el), q = ratio(mix(rgb(cs.color), bg), bg), fs = parseFloat(cs.fontSize), small = fs < 14 || cs.color === 'rgb(255, 0, 0)' || el.classList.contains('pb-warn');
+            out.font = Math.min(out.font, fs); if (small) out.small = Math.min(out.small, q); else out.main = Math.min(out.main, q);
+            if (q < (small ? 4.5 : 7) || fs < 13) out.bad.push(el.tagName + '.' + el.className + ' ' + q.toFixed(1) + ' ' + fs);
+          }
+          if (el.matches('.pf-day, .pf-num .input, .pb-add, .pb-tools .btn, .pf-line .select')) { const q = ratio(rgb(cs.borderTopColor), bgOf(el.parentElement)); out.edge = Math.min(out.edge, q); if (q < 3) out.bad.push('edge ' + el.className + ' ' + q.toFixed(1)); }
+          if (el.tagName === 'BUTTON') { out.touch = Math.min(out.touch, b.height, b.width); if (Math.min(b.height, b.width) < 43.5) out.bad.push('touch ' + el.className); if (parseFloat(cs.borderTopLeftRadius) >= b.height / 2 && b.width > b.height * 1.3) { out.pill++; out.bad.push('pill ' + el.className); } }
+        });
+        return out;
+      });
+      check(!r.bad.length && (await overflowX(pg)) <= 0 && (await pg.evaluate(() => document.getElementById('modal-program').scrollWidth - document.getElementById('modal-program').clientWidth)) <= 0,
+        'program builder look, ' + label + ': text ' + r.main.toFixed(1) + ':1, small ' + r.small.toFixed(1) + ':1, smallest ' + r.font + ' px, edges ' + r.edge.toFixed(1) + ':1, touch ' + Math.round(r.touch) + ' px, no pills, no sideways scroll ' + r.bad.slice(0, 6).join(' | '));
+      await shot(pg, 'admin-program-builder-' + label.replace(/\W+/g, '-'));
+    };
+    await look(page, 'laptop light');
+    // 10. Keluar menghapus semua draf.
+    await page.evaluate(() => { window.pfDel(0, 0); window.pbClose(); }); await page.waitForTimeout(400);
+    const d1 = await page.evaluate(() => !!localStorage.getItem('xnk_prog_draft:PT-A'));
+    await page.evaluate(() => window.pbForget());
+    check(d1 && !(await page.evaluate(() => Object.keys(localStorage).some(k => k.indexOf('xnk_prog_draft:') === 0))), 'program builder: closing keeps the draft, logging out removes it');
+    check(errors.length === 0, 'program builder: no page errors (' + errors.join(' | ') + ')');
+    await context.close();
+    await Promise.all([['laptop dark', { width: 1366, height: 768 }, 'dark', false], ['phone light', MOBILE, 'light', true], ['phone dark', MOBILE, 'dark', true]].map(async ([label, viewport, colorScheme, touch]) => {
+      const o = await openPage(browser, env, '/Index', [], { xnk_admin_token: tok }, { viewport, colorScheme, touch, wait: 1200, reducedMotion: 'reduce' });
+      await lib(o.page);
+      await o.page.evaluate(() => { window.navigate('clients'); window.openProfile('PT-A'); window.cpTab('latihan'); }); await o.page.waitForTimeout(700);
+      await o.page.evaluate(() => window.openProgramEditor('PT-A')); await o.page.waitForTimeout(600);
+      await look(o.page, label);
+      if (touch && colorScheme === 'light') {
+        await o.page.evaluate(() => window.pbJump(3)); await o.page.waitForTimeout(300);
+        check(await o.page.evaluate(() => { const a = document.querySelector('.pf-day[data-d="3"]').getBoundingClientRect(), b = document.getElementById('prg-form').getBoundingClientRect(); return a.top < b.bottom - 80 && a.bottom > b.top; }), 'program builder phone: the days stack and every day can be reached');
+        await o.page.evaluate(() => window.pfAddTo(0)); await o.page.waitForTimeout(400);
+        await o.page.tap('#exs-list .ex-pick >> nth=0'); await o.page.tap('#exs-list .ex-pick >> nth=1'); await o.page.tap('.exs-day >> nth=2'); await o.page.waitForTimeout(100);
+        check(/2 .*Hari A, C/.test(await o.page.textContent('#exs-add')), 'add many: the button names the count and the days (' + (await o.page.textContent('#exs-add')) + ')');
+        const had = await names(o.page); await o.page.tap('#exs-add'); await o.page.waitForTimeout(400); const got = await names(o.page);
+        check(got[0].length === had[0].length + 2 && got[2].length === had[2].length + 2 && got[1].length === had[1].length, 'add many: two exercises land in both chosen days');
+      }
+      check(o.errors.length === 0, 'program builder ' + label + ': no page errors (' + o.errors.join(' | ') + ')');
+      await o.context.close();
+    }));
+  })().catch(sectionCrash);
+
+  // ── T-3506: lembar "Yang baru", sekali per perangkat, hanya panel coach ───────────────────────
+  console.log('Yang baru (sekali per perangkat)');
+  await (async () => {
+    const env = richEnv();
+    const store = { xnk_admin_token: env.adminToken() };
+    // One layer at a time, like a person: the back stack moves asynchronously.
+    const home = async page => {
+      for (const step of ["if (!document.getElementById('sheet-layer').classList.contains('hide')) window.closeModal()", 'window.closeDetail()', "window.navigate('dashboard')"]) {
+        await page.evaluate(step); await page.waitForTimeout(700);
+      }
+    };
+    for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
+      const o = await openPage(browser, env, '/Index', [], store, { viewport: vp, wait: 1500, baru: true }), page = o.page;
+      await page.waitForSelector('#sheet-baru:not(.hide)', { timeout: 8000 });
+      await page.waitForTimeout(500);
+      const st = await page.evaluate(() => ({ rows: document.querySelectorAll('#baru-body .nb-row').length, seen: Number(localStorage.getItem('xnk_baru')),
+        low: [...document.querySelectorAll('#baru-body .btn')].filter(b => b.getBoundingClientRect().height < 44).length,
+        wide: document.getElementById('baru-body').scrollWidth > document.getElementById('baru-body').clientWidth }));
+      check(st.rows === 4 && st.seen > 0 && !st.low && !st.wide, label + ': "Yang baru" opens by itself with four items, 44 px buttons, no sideways scroll (' + JSON.stringify(st) + ')');
+      await shot(page, 'yang-baru-' + label);
+      const where = [];
+      for (let i = 0; i < 4; i++) {
+        if (i) { await home(page); await page.evaluate(() => window.baruOpen()); }
+        await page.waitForTimeout(500);
+        await page.click('#baru-body .nb-row:nth-child(' + (i + 1) + ') .btn');
+        await page.waitForTimeout(900);
+        where.push(await page.evaluate(() => [window.currentView, document.getElementById('detail-panel').classList.contains('open') ? document.getElementById('detail-panel').getAttribute('data-kind') : '',
+          (document.querySelector('#detail-body [data-cptab].active') || { getAttribute: () => '' }).getAttribute('data-cptab'), !document.getElementById('sheet-poster').classList.contains('hide') && !document.getElementById('sheet-layer').classList.contains('hide')].join('|')));
+      }
+      check(where[0].startsWith('clients||') && where[1].startsWith('clients|client|latihan') && where[2].startsWith('coaches|hours') && where[3].startsWith('coaches|') && where[3].endsWith('|true'),
+        label + ': each Lihat opens its own screen (' + where.join('  ') + ')');
+      await home(page);
+      check(page.url().startsWith(ORIGIN), label + ': closing everything stays inside the app');
+      await page.evaluate(() => window.baruMaybe());
+      await page.waitForTimeout(2200);
+      check(await page.evaluate(() => document.getElementById('sheet-layer').classList.contains('hide') || document.getElementById('sheet-baru').classList.contains('hide')), label + ': it does not come back on this device');
+      noErrors(o.errors);
+      await o.context.close();
+    }
+    const pub = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: env.memberToken(KEY_A) }, { viewport: MOBILE, wait: 4000, baru: true });
+    check(await pub.page.evaluate(() => { const e = document.getElementById('sheet-baru'); return !!window.publicLoggedMember && (!e || e.classList.contains('hide')); }), 'a client never sees it');
+    await pub.context.close();
+  })().catch(sectionCrash);
+
   // ── Fase AK: rating klien di profil coach, lembar semua ulasan, sembunyikan, tab Ulasan ───────
   console.log('Rating coach (profil, ulasan, tab Ulasan)');
   await (async () => {
@@ -1311,7 +1529,7 @@ async function contrastReport(page) {
       const vis = q => Array.from(document.querySelectorAll(q)).filter(e => e.getClientRects().length).length;
       const head = document.querySelector('#view-clients .cl-head'), title = head.querySelector('.page-title').getBoundingClientRect(), nb = head.querySelector('.cl-new').getBoundingClientRect();
       const filt = document.getElementById('filter-client');
-      return { lefts: new Set(cards.map(c => Math.round(c.getBoundingClientRect().left))).size, meta: vis('#client-list .cc-meta, #client-list .cc-meter, #client-list .cc-pkg'),
+      return { lefts: new Set(cards.map(c => Math.round(c.getBoundingClientRect().left))).size, meta: vis('#client-list .cc-meta, #client-list .cc-pkg'),
         chips: vis('#view-clients .cl-chips'), filter: !!filt && filt.getClientRects().length > 0, search: Math.round(document.querySelector('.cl-bar .input-search').getBoundingClientRect().width),
         headOne: Math.abs(nb.top - title.top) < 30, selIn: sel.top >= sc.top && sel.bottom <= sc.bottom };
     });
@@ -1392,7 +1610,7 @@ async function contrastReport(page) {
     await page.waitForTimeout(900);
     const dPanel = await page.locator('#detail-panel').boundingBox();
     const dTabs = await page.evaluate(() => { const t = Array.from(document.querySelectorAll('#detail-body [data-cptab]')), bar = document.querySelector('#detail-body .cp-tabs');
-      return { n: t.length, rows: new Set(t.map(b => Math.round(b.getBoundingClientRect().top))).size, over: t.map(b => b.scrollWidth - b.clientWidth).filter(x => x > 1).length, scrolls: bar.scrollWidth > bar.clientWidth + 1 }; });
+      return { n: t.length, wide: t.length > 0 && t[0].parentElement.clientWidth >= 500, rows: new Set(t.map(b => Math.round(b.getBoundingClientRect().top))).size, over: t.map(b => b.scrollWidth - b.clientWidth).filter(x => x > 1).length, scrolls: bar.scrollWidth > bar.clientWidth + 1 }; });
     check(!(await page.evaluate(() => document.getElementById('app').classList.contains('detail-wide'))) && dPanel.width > 380 && dPanel.width < 460 && dTabs.n === 5 && dTabs.rows === 1 && dTabs.over === 0 && !dTabs.scrolls,
       'a client opened from the dashboard keeps the 420 px panel, five tabs on one row without scrolling ' + JSON.stringify(dTabs));
     await page.evaluate(() => window.closeDetail());
@@ -1811,7 +2029,7 @@ async function contrastReport(page) {
     await page.waitForTimeout(300);
     check((await page.textContent('#profile-program-wrap')).includes('Belum ada program') && (await page.locator('#profile-program-wrap .cp-link:has-text("Atur program")').count()) === 1, 'client page: the Latihan tab starts with an empty Program section and its "Atur program" link');
     // Fase AC (Wave 3): tidak ada tombol di bagian Program selain tautan "Atur program" (Mulai latihan di kartu klien, sisanya di lembar).
-    check((await page.locator('#profile-program-wrap button:not(.ex-th-btn)').count()) === 1, 'client page: the Program section has one link and no button rows (Mulai latihan is in the client card)');
+    check((await page.locator('#profile-program-wrap button:not(.ex-th-btn):not(.help-btn)').count()) === 1, 'client page: the Program section has one link, no button rows, at most a "?" (Mulai latihan is in the client card)');
     check(await page.evaluate(() => { const w = document.getElementById('profile-program-wrap'), c = document.getElementById('cp-ins-latihan'); return !!(w && c && (w.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)); }), 'client page: the Program card comes before the insight cards on the Latihan tab');
     await page.click('#profile-program-wrap .cp-link:has-text("Atur program")');
     await page.waitForTimeout(400);
@@ -1837,13 +2055,14 @@ async function contrastReport(page) {
     await page.click('#cpp-body button:has-text("Buat program")');
     await page.waitForTimeout(700);
     check(await visible(page, '#prg-form') && !(await page.locator('#prg-text').count()), 'program editor: opens as a form (the text box is gone)');
-    await page.click('#prg-form button:has-text("Tambah hari")');
+    check((await page.locator('#prg-form .pb-nums button').count()) === 7, 'program form: an empty program asks how many days a week');
+    await page.click('#prg-form .pb-nums button >> nth=0');
     await page.waitForTimeout(200);
-    check((await page.locator('#prg-form .pf-day').count()) === 1 && (await page.inputValue('#prg-form .pf-hari')) === 'Hari A', 'program form: "Tambah hari" adds Hari A');
+    check((await page.locator('#prg-form .pf-day').count()) === 1 && (await page.inputValue('#prg-form .pf-hari')) === 'Hari A', 'program form: "1 hari" adds Hari A');
     await page.route('https://xnk.my.id/exercises/exercises.min.json', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ v: 2, base: 'data:image/gif;base64,', credit: 'test', items: [{ id: '0025', n: 'Bench Press (Barbell)', r: 'barbell bench press', b: 'chest', q: 'barbell', t: 'pectorals', g: 'R0lGODlhAQABAAAAACw=' }, { id: '0026', n: 'Goblet Squat (Dumbbell)', r: 'goblet squat', b: 'upper legs', q: 'dumbbell', t: 'quads', g: 'R0lGODlhAQABAAAAACw=' }, { id: '0030', n: 'Push Up', r: 'push-up', b: 'chest', q: 'body weight', t: 'pectorals', g: 'R0lGODlhAQABAAAAACw=' }] }) }));
     await page.click('#prg-form .pf-day button:has-text("Gerakan")');
     await page.waitForTimeout(400);
-    check(await visible(page, '#ex-search') && (await page.textContent('#exs-title')).includes('Hari A') && (await page.locator('#exs-part').count()) === 1 && !(await visible(page, '#modal-program')), 'search: "+ Gerakan" opens its own search sheet with a body-part dropdown');
+    check(await visible(page, '#ex-search') && (await page.textContent('#exs-title')).includes('Hari A') && (await page.locator('#exs-part').count()) === 1 && (await page.locator('#modal-program.under[inert]').count()) === 1, 'search: "+ Gerakan" opens its own search sheet with a body-part dropdown, the program stays behind it (not reachable)');
     await page.fill('#exs-q', 'squat');
     await page.waitForTimeout(500);
     check((await page.locator('#exs-list .ex-li').count()) === 2 && (await page.locator('#exs-list img.ex-th, #exs-list .ex-th.rig-th').count()) === 1 && (await overflowX(page)) <= 0, 'search: filters the library, offers the typed name, shows the picture (our figure for Goblet Squat), no sideways scroll');
@@ -1854,8 +2073,11 @@ async function contrastReport(page) {
     await page.click('#exs-add');
     await page.waitForTimeout(300);
     check(await visible(page, '#modal-program') && !(await visible(page, '#ex-search')) && (await page.locator('#prg-form .pf-item').count()) === 1 && (await page.textContent('#prg-form .pf-item')).includes('Goblet Squat (Dumbbell)') && (await page.textContent('#prg-form .pf-item')).includes('3 × 8–12'), 'search: picking returns to the program sheet with a 3 × 8–12 row');
+    check(!(await page.locator('#prg-form .pf-item.open').count()), 'program form: a new exercise stays one closed line');
+    await page.click('#prg-form .pf-item .pf-sum');
+    await page.waitForTimeout(200);
     const pfFont = await page.locator('#prg-form .pf-edit input.input, #prg-form .pf-edit select').evaluateAll(els => els.filter(e => parseFloat(getComputedStyle(e).fontSize) < 16).length);
-    check(pfFont === 0 && (await page.locator('#prg-form .pf-edit select.pf-kind').count()) === 1 && (await gridTracks(page, '#prg-form .pf-grid')) === 5 && !(await page.locator('#prg-form .pf-more[open]').count()), 'program form: kind is a dropdown, numbers sit in one row on PC, "Lainnya" starts closed, 16 px fields');
+    check(pfFont === 0 && (await page.locator('#prg-form .pf-edit select.pf-kind').count()) === 1 && (await page.inputValue('#prg-form [data-pf="d0i0.rest"]')) === '90' && !(await page.locator('#prg-form .pf-more[open]').count()), 'program form: kind is a dropdown, "Lainnya" starts closed, rest starts at 90 s, 16 px fields');
     await page.fill('#prg-form [data-pf="d0i0.kg"]', '20');
     await page.fill('#prg-form [data-pf="d0i0.rest"]', '60');
     await page.click('#prg-form .pf-day button:has-text("Gerakan")');
@@ -1866,13 +2088,15 @@ async function contrastReport(page) {
     await page.click('#exs-list .ex-pick >> nth=0');
     await page.click('#exs-add');
     await page.waitForTimeout(300);
-    check((await page.locator('#prg-form .pf-item').count()) === 2 && (await page.textContent('#prg-form .pf-item >> nth=1')).includes('Bench press') && (await page.textContent('#prg-form .pf-item >> nth=0')).includes('20 kg · istirahat 60 dtk'), 'search: "Pakai nama" adds a free exercise and earlier fields are kept');
+    check((await page.locator('#prg-form .pf-item').count()) === 2 && (await page.textContent('#prg-form .pf-item >> nth=1')).includes('Bench press') && (await page.textContent('#prg-form .pf-item >> nth=0')).includes('20 kg'), 'search: "Pakai nama" adds a free exercise and earlier fields are kept');
+    await page.click('#prg-form .pf-item >> nth=1 >> .pf-sum');
+    await page.waitForTimeout(200);
     await page.fill('#prg-form [data-pf="d0i1.repMin"]', '');
     await page.click('#prg-save');
     await page.waitForTimeout(600);
     check((await page.textContent('#prg-err')).includes('Hari A, Bench press: isi rep'), 'program form: the server names the day and exercise of a bad field');
     await page.fill('#prg-form [data-pf="d0i1.repMin"]', '10');
-    await page.click('#prg-form button:has-text("Tambah hari")');
+    await page.click('#pb-day-add');
     await page.waitForTimeout(200);
     await page.click('#prg-form .pf-day >> nth=1 >> button:has-text("Gerakan")');
     await page.waitForTimeout(400);
@@ -1882,26 +2106,29 @@ async function contrastReport(page) {
     await page.click('#exs-list .ex-pick:has-text("Push Up")');
     await page.click('#exs-add');
     await page.waitForTimeout(300);
-    check((await page.textContent('#prg-form .pf-day >> nth=1')).includes('Push Up') && (await page.textContent('#prg-form .pf-day >> nth=1')).includes('3 × 10'), 'program form: a bodyweight exercise gets reps only');
+    check((await page.textContent('#prg-form .pf-day >> nth=1')).includes('Push Up') && (await page.textContent('#prg-form .pf-day >> nth=1')).includes('3 × 8–12') && !(await page.textContent('#prg-form .pf-day >> nth=1')).includes('kg'), 'program form: a bodyweight exercise gets reps only');
+    await page.click('#prg-form .pf-day >> nth=0 >> .pf-item >> nth=1 >> .pf-sum');
+    await page.waitForTimeout(200);
     await page.click('#prg-form .pf-day >> nth=0 >> .pf-item >> nth=1 >> button[aria-label^="Naikkan"]');
     await page.waitForTimeout(200);
     check((await page.textContent('#prg-form .pf-day >> nth=0 >> .pf-item >> nth=0')).includes('Bench press'), 'program form: ↑ moves an exercise up');
     await page.click('#prg-form .pf-day >> nth=0 >> .pf-item >> nth=0 >> button[aria-label^="Turunkan"]');
     await page.waitForTimeout(200);
-    await page.click('#prg-form .pf-day >> nth=0 >> .pf-item >> nth=1 >> .pf-sum');
-    await page.waitForTimeout(200);
     await page.click('#prg-form .pf-day >> nth=0 >> .pf-item >> nth=1 >> .pf-more > summary');
-    await page.check('#prg-form [data-pf="d0i1.join"]');
+    await page.check('#prg-form [data-join="0.1"]');
     await page.waitForTimeout(200);
     check((await page.locator('#prg-form .pf-item.joined').count()) === 1 && (await page.locator('#prg-form .pf-item.open .pf-more[open]').count()) === 1, 'program form: "Superset dengan gerakan di atas" (under Lainnya) joins the rows and Lainnya stays open');
     await shot(page, 'admin-program-form');
-    await page.click('#modal-program details.pg-more > summary');
+    await page.click('#modal-program button[aria-label="Menu program"]');
+    await page.waitForTimeout(400);
+    await page.click('#sheet-prog .cpm-row:has-text("Simpan sebagai template")');
+    await page.waitForTimeout(200);
     await page.fill('#prg-tpl-name', 'Pemula 2 hari');
     await page.check('#prg-tpl-pub');
     await page.click('#prg-tpl-save');
     await page.waitForTimeout(700);
     check(env.sheet('ProgramItems').rows.some(r => !r[1] && r[2] === 'Pemula 2 hari' && r[20] === 1), 'program editor: "Simpan template" stores a reusable template, shown in the clients\' Jelajahi when ticked');
-    const prgBad = await page.locator('#modal-program .sheet-foot .btn, #prg-form button:visible').evaluateAll(els => els.map(e => e.getBoundingClientRect()).filter(r => r.width && r.height < 43.5).length);
+    const prgBad = await page.locator('#modal-program button:visible').evaluateAll(els => els.map(e => e.getBoundingClientRect()).filter(r => r.width && r.height < 43.5).length);
     check(prgBad === 0 && (await overflowX(page)) <= 0, 'program editor: buttons are at least 44 px and nothing scrolls sideways');
     await page.click('#prg-save');
     await page.waitForTimeout(800);
@@ -3085,6 +3312,73 @@ async function contrastReport(page) {
     })().catch(sectionCrash);
   }
 
+  // ── T-3501: halaman klien — lima tab × tujuh lebar × dua tema, semua grafik terlihat ──────────
+  console.log('Halaman klien (T-3501): lebar, tema, kontras');
+  await (async () => {
+    const audit = ()=>{
+    const body=document.getElementById('detail-body'),pane=[...body.querySelectorAll('[data-cppane]')].find(x=>!x.classList.contains('hide'));
+    const out=[];const seen=new Set();const add=m=>{if(!seen.has(m)){seen.add(m);out.push(m)}};
+    if(body.scrollWidth-body.clientWidth>1)add('sideways scroll '+(body.scrollWidth-body.clientWidth));
+    const rgb=c=>{const d=document.createElement('canvas');d.width=d.height=1;const g=d.getContext('2d',{willReadFrequently:true});g.fillStyle=c;g.fillRect(0,0,1,1);return g.getImageData(0,0,1,1).data};
+    const lum=c=>[0,1,2].map(i=>c[i]/255).map(x=>x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0);
+    const bgOf=e=>{for(;e;e=e.parentElement){const c=rgb(getComputedStyle(e).backgroundColor);if(c[3]>200)return c}return rgb(getComputedStyle(document.body).backgroundColor)};
+    for(const el of body.querySelector('.cp').querySelectorAll('*')){
+     if(el.closest('.hide,svg,.week-x i,.avatar')||!el.getClientRects().length)continue;
+     const tx=[...el.childNodes].filter(n=>n.nodeType===3&&n.textContent.trim()).map(n=>n.textContent.trim()).join(' ');if(!tx)continue;
+     const cs=getComputedStyle(el),rc=el.getBoundingClientRect();if(rc.width<2)continue;
+     const card=el.closest('.card,.card-ink,.px-tile,details.fold');
+     if(card&&!el.closest('.truncate,.fold-m')){const c=card.getBoundingClientRect();if(rc.right>c.right+1||rc.left<c.left-1)add('outside card: '+tx.slice(0,30))}
+     if(parseFloat(cs.fontSize)<12.9)add('small '+cs.fontSize+' '+el.className+': '+tx.slice(0,20));
+     const f=rgb(cs.color),g=bgOf(el),x=lum(f),y=lum(g),ratio=(Math.max(x,y)+.05)/(Math.min(x,y)+.05);
+     if(ratio<4.5)add('contrast '+ratio.toFixed(1)+' '+el.tagName+'.'+el.className+': '+tx.slice(0,20));
+    }
+    const cols=[...pane.children].filter(c=>c.getClientRects().length&&c.getBoundingClientRect().height>0);
+    if(getComputedStyle(pane).display==='grid'){const by={};cols.forEach(c=>{const r=c.getBoundingClientRect(),k=Math.round(r.left);if(r.width<pane.getBoundingClientRect().width*.7)by[k]=(by[k]||0)+r.height});const v=Object.values(by);if(v.length===2&&Math.min(...v)/Math.max(...v)<.4)add('unbalanced '+v.map(Math.round))}
+    return {h:body.scrollHeight,out};
+   };
+    const env = richEnv(), adminTok = env.adminToken();
+    env.call('saveMyProgramProfile', env.memberToken(KEY_A), { level: 'pemula-banget', hari: 3, durasi: 45, tujuan: 'fatloss', fokus: [] });
+    env.call('saveMemberProgram', adminTok, 'PT-A', '# Hari A\nSquat | 3x10\nPlank | 3x30 detik\n\n# Hari B\nBench press | 4x8');
+    [[-40, 0], [0, 1]].forEach(([d, k]) => env.call('saveMemberMeasurement', adminTok, 'PT-A', { tanggal: new Date(Date.now() + 7 * 3600000 + d * 86400000).toISOString().slice(0, 10), berat: 78 - 4 * k, pinggang: 90 - 5 * k, perut: 94 - 6 * k, pinggul: 102 - 3 * k, dada: 94 - 2 * k, lenganKanan: 29 + 2 * k, lenganKiri: 28.5 + 2 * k, pahaKanan: 57 - 2 * k, pahaKiri: 56.5 - k }));
+    for (const [w, ht] of [[390, 844], [600, 800], [716, 767], [900, 800], [1200, 800], [1366, 768], [1920, 1080]]) {
+      for (const scheme of ['light', 'dark']) {
+        const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: adminTok }, { viewport: { width: w, height: ht }, colorScheme: scheme, reducedMotion: 'reduce', wait: 1500 });
+        await page.evaluate(() => window.navigate('clients'));
+        await page.evaluate(() => window.openProfile('PT-A'));
+        await page.waitForTimeout(1200);
+        // Pemilik 23 Des: level, tujuan, hari dan durasi di tab Latihan = ubin, bukan satu kalimat yang pecah baris.
+        const prof = await page.evaluate(async () => {
+          window.cpTab('latihan'); await new Promise(r => setTimeout(r, 200));
+          const sec = document.querySelector('#profile-program-wrap .cp-sec'), t = Array.from(document.querySelectorAll('.cp-prof .mtile'));
+          return { n: t.length, wide: t.length > 0 && t[0].parentElement.clientWidth >= 500, rows: new Set(t.map(x => x.offsetTop)).size, one: t.every(x => { const v = x.querySelector('.v'); return v.scrollWidth <= v.clientWidth && v.offsetHeight < 30; }), head: sec.scrollWidth <= sec.clientWidth };
+        });
+        check(prof.n === 4 && prof.rows === (prof.wide ? 1 : 2) && prof.one && prof.head, 'client page Latihan ' + w + ' ' + scheme + ': level, goal, days and minutes are four one-line tiles (' + JSON.stringify(prof) + ')');
+        // Pemilik 23 Des: grafik tidak boleh hilang dari halaman klien.
+        const g = await page.evaluate(async () => {
+          const see = s => { const e = document.querySelector('#detail-body ' + s); return !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().height > 8; }, out = {}, pts = s => (document.querySelector(s).getAttribute('points') || '').split(' ').length;
+          window.cpTab('progres'); await new Promise(r => setTimeout(r, 200));
+          Object.assign(out, { radar: see('.cp-rd'), tiles: see('.mtile'), axes: pts('.cp-rd .rd-b') === 8 && pts('.cp-rd .rd-r') === 8 });
+          const sv = document.querySelector('.cp-rd').getBoundingClientRect(); out.labels = Array.from(document.querySelectorAll('.cp-rd text')).every(x => { const r = x.getBoundingClientRect(); return r.left >= sv.left - 1 && r.right <= sv.right + 1 && r.top >= sv.top - 1 && r.bottom <= sv.bottom + 1; });
+          const tip = document.querySelector('#cp-radar .help-btn'), tr = tip.getBoundingClientRect(), txt = document.getElementById('cp-rd-tip'); out.help = tr.width >= 44 && tr.height >= 44 && txt.hidden; tip.click(); out.helpOpen = !txt.hidden && /ANSUR II/.test(txt.textContent); tip.click();
+          window.cpPgSeg('ukuran'); await new Promise(r => setTimeout(r, 200)); out.chart = see('.pg-chart'); window.cpPgSeg('ringkasan');
+          window.cpTab('latihan'); await new Promise(r => setTimeout(r, 200));
+          out.latihan = see('[data-cppane="latihan"] .cp-day');
+          return out;
+        });
+        check(Object.values(g).every(Boolean), w + ' px ' + scheme + ': the graphics of the original page are there, eight-axis body radar with its labels inside ' + JSON.stringify(g));
+        const bad = [];
+        for (const tab of ['ringkasan', 'progres', 'latihan', 'gizi', 'data']) {
+          await page.evaluate(t => { window.cpTab(t); document.querySelectorAll('#detail-body details').forEach(d => { d.open = true; }); }, tab);
+          await page.waitForTimeout(150);
+          (await page.evaluate(audit)).out.forEach(x => bad.push(tab + ': ' + x));
+        }
+        check(!bad.length, w + ' px ' + scheme + ': no sideways scroll, no text outside its card, text >= 13 px and >= 4.5:1, columns balanced ' + bad.slice(0, 6).join(' | '));
+        noErrors(errors);
+        await context.close();
+      }
+    }
+  })().catch(sectionCrash);
+
   // ── Tema manual ───────────────────────────────────────────────────────────
   console.log('Tema manual');
   await (async () => {
@@ -3642,7 +3936,7 @@ async function contrastReport(page) {
     // Rutinitas sendiri: buat dari lembar form (tanpa bagian khusus coach), lalu muncul di "Rutinitas saya".
     await page.click('#pub-program-wrap .rt-act:has-text("Buat rutinitas")');
     await page.waitForTimeout(500);
-    check(await visible(page, '#modal-program') && (await page.textContent('#prg-title')) === 'Rutinitas baru' && !(await visible(page, '#prg-tpl')) && !(await visible(page, '#prg-who')), 'own routine: the form opens without the coach-only template parts');
+    check(await visible(page, '#modal-program') && (await page.textContent('#prg-title')) === 'Rutinitas baru' && !(await visible(page, '#pb-day-add')) && !(await visible(page, '#prg-who')), 'own routine: the form opens without the coach-only parts');
     await page.fill('#pf-own-name', 'Cardio pagi');
     await page.click('#prg-form button:has-text("Tambah gerakan")');
     await page.waitForTimeout(400);
@@ -4331,7 +4625,7 @@ async function contrastReport(page) {
     check(small === 0, 'conflict: chips and buttons are at least 44 px');
     check((await overflowX(page)) <= 0, 'conflict: no sideways scroll');
     check(await page.evaluate(() => !document.getElementById('modal-edit-schedule').querySelector('input:disabled, select:disabled, textarea:disabled')), 'conflict: the form is usable again');
-    check(await page.evaluate(d => window.openSlotsByDate[d] && window.openSlotsByDate[d][10] === 0, day), 'conflict: the answer updates the hour grid (10.00 now full)');
+    check(await page.evaluate(d => window.openSlotsByDate[d] && window.openSlotsByDate[d]['10:00'] === 0, day), 'conflict: the answer updates the hour grid (10.00 now full)');
     await shot(page, 'portal-mobile-booking-conflict');
     await chips.first().click();
     await page.waitForTimeout(200);
@@ -4374,6 +4668,87 @@ async function contrastReport(page) {
     await page.waitForTimeout(600); await page.evaluate(() => { const s = document.getElementById('modal-add-cal'); if (s && !s.classList.contains('hide')) window.closeModal(); }); await page.waitForTimeout(350);   // booking offers "Tambah ke kalender" (I4)
     noErrors(errors);
     await context.close();
+  })().catch(sectionCrash);
+  // ── T-3504: coach dengan lama sesi 45 menit (panel + portal, HP) ──────────
+  console.log('Lama sesi 45 menit · panel dan portal · HP');
+  await (async () => {
+    const env = seededEnv();
+    const admin = env.adminToken();
+    const coachId = env.call('getCoachAvailability', admin).coachId;
+    const week = {}; ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu'].forEach(d => { week[d] = d === 'minggu' ? [] : [[8, 11], [16, 18]]; });
+    env.call('saveCoachAvailability', admin, coachId, week);
+    const adm = await openPage(browser, env, '/Index', [], { xnk_admin_token: admin }, { timezoneId: 'Asia/Jakarta', wait: 1500 });
+    await adm.page.evaluate(() => window.openHoursPage());
+    await adm.page.waitForTimeout(700);
+    await adm.page.evaluate(() => window.openHoursEditor());
+    await adm.page.waitForTimeout(400);
+    await adm.page.selectOption('#coach-sesi-dur', '45');
+    check(((await adm.page.textContent('#coach-sesi-line')) || '').includes(': 08.00, 08.45, 09.30, 10.15, 16.00, …'), '45/0: the editor lists the start times');
+    check((await overflowX(adm.page)) <= 0, '45/0: the hours editor has no sideways scroll');
+    await adm.page.click('#btn-save-hours');
+    await adm.page.waitForTimeout(1200);
+    check(env.call('getCoachAvailability', admin).sesi.dur === 45, '45/0: saved from the panel');
+    await adm.page.evaluate(() => { window.closeDetail(); window.openBookingSheet({}); });
+    await adm.page.waitForTimeout(400);
+    check((await adm.page.inputValue('#edit-sch-duration')) === '45', 'panel booking form starts on the coach\'s 45 minutes');
+    check((await adm.page.locator('#edit-sch-duration option').allTextContents()).join(',') === [30, 45, 60, 75, 90, 120].map(n => n + ' menit').join(','), 'panel offers 30–120 minutes');
+    await adm.context.close();
+
+    let day = '';
+    for (let n = 4; !day || new Date(day + 'T12:00:00+07:00').getUTCDay() === 0; n++) day = new Date(wibSlot(n).start).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+    const at = t => new Date(day + 'T' + t + ':00+07:00').getTime();
+    const calls = [];
+    const pub = await openPage(browser, env, '/Index?view=public', calls, { xnk_member_token: env.memberToken(KEY_A) }, { timezoneId: 'Asia/Jakarta', wait: 1500 });
+    const page = pub.page;
+    await page.evaluate(() => window.navigate('calendar'));
+    await page.waitForTimeout(400);
+    await page.evaluate(d => window.selectDate(d), day);
+    await page.waitForTimeout(400);
+    const grid = (await page.locator('#day-panel .slot-grid .slot').allTextContents()).map(x => x.trim());
+    check(grid.join(',') === '08.00,08.45,09.30,10.15,16.00,16.45', 'portal Jadwal shows the start times: ' + grid.join(','));
+    await page.locator('#day-panel .slot-grid .slot', { hasText: '08.45' }).click();
+    await page.waitForTimeout(500);
+    const sum = (await page.textContent('#bk-summary')) || '';
+    check(sum.includes('08.45 – 09.30') && sum.includes('45 menit'), 'the summary shows 08.45 – 09.30, 45 menit');
+    await page.click('#bk-next');
+    await page.waitForTimeout(1200);
+    const mine = () => env.sheet('Schedules').rows.find(r => r[1] === 'PT-A' && new Date(r[4]).getTime() === at('08:45'));
+    check(!!mine() && new Date(mine()[5]).getTime() === at('09:30'), 'booked 08.45–09.30');
+    const id = mine() && mine()[0];
+    await page.evaluate(() => { const s = document.getElementById('modal-add-cal'); if (s && !s.classList.contains('hide')) window.closeModal(); });
+    await page.waitForTimeout(400);
+    env.sheet('Schedules').rows.push(['SCH-X45', 'PT-B', 'Budi', '081222222222', new Date(at('10:15')).toISOString(), new Date(at('11:00')).toISOString(), '', 'unread', coachId, 'Rizky', '', '']);
+    await page.evaluate(i => window.openRescheduleModal(i, true), id);
+    await page.waitForTimeout(400);
+    await page.fill('#edit-sch-time', '10:15');
+    check((await page.inputValue('#edit-sch-duration')) === '45' && await page.isDisabled('#edit-sch-duration'), 'client: the length is the coach\'s, not a choice');
+    await page.click('#form-edit-schedule button[type="submit"]');
+    await page.waitForTimeout(1500);
+    check(((await page.textContent('.conflict-panel .li-title').catch(() => '')) || '').includes('Jam 10.15 baru saja terisi'), 'moving to a taken 10.15 gives a soft conflict');
+    check(((await page.textContent('.conflict-panel .li-sub').catch(() => '')) || '').includes('45 menit'), 'the choices keep 45 minutes');
+    const chips = (await page.locator('.conflict-panel .slot').allTextContents()).map(x => x.split('· ')[1]);
+    check(chips.length >= 1 && chips.every(c => ['08.00', '08.45', '09.30', '10.15', '16.00', '16.45'].includes(c)), 'choices are the coach\'s start times: ' + chips.join(','));
+    check(!!mine(), 'the old session is kept');
+    noErrors(pub.errors);
+    await pub.context.close();
+
+    const adm2 = await openPage(browser, env, '/Index', [], { xnk_admin_token: admin }, { timezoneId: 'Asia/Jakarta', wait: 1800 });
+    await adm2.page.evaluate(i => window.openScheduleDetail(i), id);
+    await adm2.page.waitForTimeout(500);
+    check(((await adm2.page.textContent('#detail-body')) || '').includes('08.45 – 09.30'), 'the panel shows the session at 08.45 – 09.30');
+    noErrors(adm2.errors);
+    await adm2.context.close();
+
+    const land = await openPage(browser, env, '/Landing', [], null, { timezoneId: 'Asia/Jakarta', wait: 2000 });
+    let times = [];
+    for (let i = 1; i < 7 && !times.length; i++) {
+      await land.page.locator('#slot-days .slot-day').nth(i).click();
+      await land.page.waitForTimeout(500);
+      times = (await land.page.locator('#slot-hours .slot-h').allTextContents()).map(x => x.trim());
+    }
+    check(times.length > 0 && times.every(t => ['08.00', '08.45', '09.30', '10.15', '16.00', '16.45'].includes(t)), 'landing shows the coach\'s start times: ' + times.join(','));
+    noErrors(land.errors);
+    await land.context.close();
   })().catch(sectionCrash);
   await (async () => {
     // Pindah jadwal ke jam yang terisi: tetap di sheet (tanpa "Lihat semua jam"), saran jam memindahkan sesi yang sama.
@@ -4547,6 +4922,63 @@ async function contrastReport(page) {
 
   // ── Notifikasi (Fase X): kartu di Lainnya (klien) dan Pengaturan → Notifikasi (coach) ──
   // Browser tanpa service worker di tes ini: tumpukan push dipalsukan di halaman (YANG diuji: kartu, saklar, panggilan ke server).
+  console.log('Klien · daftar klien (T-3500)');
+  await (async () => {
+    const many = () => {
+      const day = 86400000, M = [], S = [];
+      for (let i = 0; i < 30; i++) {
+        M.push({ id: 'PT-T' + i, name: (i === 25 ? 'Zulfa Lama' : 'Klien ' + String(100 + i)), phone: '62812000' + (1000 + i), totalSessions: 8, usedSessions: i < 14 ? 2 : 8, packageName: 'Regular 8', lastActivityDate: new Date(Date.now() - i * day).toISOString().slice(0, 10) });
+        if (i === 3 || i === 20) { const t = new Date(Date.now() + 2 * day); S.push({ id: 'S-T' + i, memberId: 'PT-T' + i, title: 'x', start: t.toISOString(), end: new Date(+t + 3600000).toISOString(), status: 'read' }); }
+      }
+      window.members = M; window.schedules = S; window.memberArchive = []; window.renewals = []; window.clientSignals = { byId: {}, totals: { sesiMinggu: 0, konsisten: 0 } };
+      window.updateUI();
+    };
+    for (const [vp, scheme, min] of [[MOBILE, 'light', 5], [MOBILE, 'dark', 5], [{ width: 1366, height: 768 }, 'light', 9], [{ width: 1366, height: 768 }, 'dark', 9]]) {
+      const env = seededEnv(), label = vp.width + ' ' + scheme;
+      const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: env.adminToken() }, { viewport: vp, colorScheme: scheme, touch: vp.width < 768, wait: 1500 });
+      await page.evaluate(() => window.navigate('clients'));
+      await page.waitForTimeout(500);
+      await page.evaluate(many);
+      await page.waitForTimeout(700);
+      const r = await page.evaluate(() => {
+        const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        const rgb = v => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = v; cv.fillRect(0, 0, 1, 1); return cv.getImageData(0, 0, 1, 1).data; };
+        const lum = v => { const k = Array.from(rgb(v)).slice(0, 3).map(x => x / 255).map(x => x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)); return 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2]; };
+        const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+        const rows = Array.from(document.querySelectorAll('#client-list .client-card')), bar = document.getElementById('tabbar');
+        const limit = bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : innerHeight;
+        const view = document.querySelector('#client-list > .list').classList.contains('cl-view-list') ? 'list' : 'card', bg = getComputedStyle(rows[0]).backgroundColor;
+        const text = rows.slice(0, 6).flatMap(c => Array.from(c.querySelectorAll('.li-title, .cc-next, .cc-pkg, .cc-count b, .cc-count span, .cc-st, .cc-line span, .cc-wd, .flag, .cc-pr'))).filter(e => e.getClientRects().length && e.textContent.trim());
+        const next = rows.map(c => c.querySelector('.cc-next').textContent);
+        return { n: rows.length, fit: rows.filter(c => c.getBoundingClientRect().bottom <= limit + 0.5).length, h: Math.min(...rows.map(c => c.getBoundingClientRect().height)),
+          text: Math.min(...text.map(e => ratio(getComputedStyle(e).color, bg))), size: Math.min(...text.map(e => parseFloat(getComputedStyle(e).fontSize))),
+          view, edge: ratio(getComputedStyle(rows[1]).borderTopColor, bg), line: parseFloat(getComputedStyle(rows[1]).borderTopWidth),
+          sub: document.getElementById('cl-sub').textContent, done: (document.getElementById('cl-done-toggle') || {}).textContent, open: (document.getElementById('cl-done-toggle') || {}).getAttribute('aria-expanded'),
+          first: next[0] !== 'Belum ada jadwal', sisa: rows[0].querySelector('.cc-count').textContent, bar: ratio(getComputedStyle(rows[0].querySelector('.cc-meter > i')).backgroundColor, bg), barW: rows[0].querySelector('.cc-meter > i').style.width, over: document.documentElement.scrollWidth - innerWidth };
+      });
+      check(r.view === 'card' && r.n === 15 && r.done === 'Selesai (15)' && r.open === 'false' && r.sub === '15 klien aktif' && r.first && r.sisa === '6/8' && r.barW === '75%' && r.bar >= 4.5, label + ': opens on cards, active and booked clients, soonest session first, "Selesai" closed below ' + JSON.stringify(r));
+      check(r.fit >= min && r.h >= 56 && r.over <= 0, label + ': at least ' + min + ' cards on the first screen, 56 px or taller, no sideways scroll (' + r.fit + ')');
+      check(r.text >= 4.5 && r.size >= 13 && r.edge >= 3 && r.line >= 1, label + ': card text ' + r.text.toFixed(1) + ':1 at ' + r.size + ' px, edges ' + r.edge.toFixed(1) + ':1');
+      await page.click('#cl-done-toggle');
+      await page.waitForTimeout(200);
+      check((await page.locator('#client-list .client-card').count()) === 30, label + ': "Selesai" opens in place');
+      await page.click('#cl-done-toggle');
+      await page.fill('#search-client', 'zulfa');
+      await page.waitForTimeout(200);
+      check((await page.locator('#client-list .client-card').count()) === 1, label + ': search finds a finished client');
+      await page.fill('#search-client', '');
+      await page.evaluate(() => window.filterClients());
+      await page.selectOption('#filter-client', 'selesai');
+      await page.selectOption('#sort-client', 'nama');
+      await page.reload();
+      await page.waitForTimeout(1500);
+      await page.evaluate(() => window.navigate('clients'));
+      await page.waitForTimeout(500);
+      check((await page.inputValue('#filter-client')) === 'selesai' && (await page.inputValue('#sort-client')) === 'nama', label + ': filter and sort survive a reload');
+      check(errors.length === 0, label + ': no page errors ' + errors.join(' | '));
+      await context.close();
+    }
+  })().catch(sectionCrash);
   const pushStubs = () => {
     window.XNK_CONFIG = window.XNK_CONFIG || {};   // Apps Script mode (RPC_MODE=gas) has no XNK_CONFIG
     window.XNK_CONFIG.sw = 'sw-app.js';
@@ -4834,10 +5266,10 @@ async function contrastReport(page) {
     const count = () => calls.filter(c => c === 'getOpenSlots').length;
     await page.click('#slot-days [data-day="1"]');
     await page.waitForTimeout(200);
-    const free = await page.locator('#slot-hours .slot-h:not(.taken):not(.past)').evaluateAll(els => els.map(e => Number(e.getAttribute('data-h'))));
+    const free = await page.locator('#slot-hours .slot-h:not(.taken):not(.past)').evaluateAll(els => els.map(e => Number(e.getAttribute('data-t').slice(0, 2))));
     check(free.length >= 3, 'Landing: tomorrow has free hours to pick (' + free.length + ')');
     const before = count();
-    await page.locator('#slot-hours .slot-h[data-h="' + free[0] + '"]').first().click();
+    await page.locator('#slot-hours .slot-h[data-t="' + String(free[0]).padStart(2, '0') + ':00"]').first().click();
     await page.waitForTimeout(200);
     check(count() === before && await visible(page, '#member-check-modal'), 'Landing: a pick within 2 minutes opens the member check with no server call');
     await page.keyboard.press('Escape');
@@ -4850,7 +5282,7 @@ async function contrastReport(page) {
     env.sheet('Schedules').rows.push(['SCH-LT', 'PT-B', 'Budi', '081222222222', st.toISOString(), new Date(st.getTime() + 3600000).toISOString(), '', 'read', 'C-1', 'Rizky', '', '']);
     for (const k of Object.keys(env.cache)) if (k.indexOf('openslots') === 0) delete env.cache[k];
     await page.clock.runFor(121000);
-    await page.locator('#slot-hours .slot-h[data-h="' + h + '"]').first().click();
+    await page.locator('#slot-hours .slot-h[data-t="' + String(h).padStart(2, '0') + ':00"]').first().click();
     await page.waitForTimeout(600);
     const msg = (await page.textContent('#slot-msg')) || '';
     check(count() === before + 1, 'Landing: a pick after 2 minutes reloads the hours once (' + before + ' → ' + count() + ')');
@@ -4868,9 +5300,9 @@ async function contrastReport(page) {
     await page.clock.runFor(121000);
     await page.click('#slot-days [data-day="1"]');
     await page.waitForTimeout(200);
-    await page.locator('#slot-hours .slot-h[data-h="' + h2 + '"]').first().click();
+    await page.locator('#slot-hours .slot-h[data-t="' + String(h2).padStart(2, '0') + ':00"]').first().click();
     await page.waitForTimeout(600);
-    const altH = Number(await page.locator('#slot-msg .slot-alt').first().getAttribute('data-h'));
+    const altH = Number((await page.locator('#slot-msg .slot-alt').first().getAttribute('data-t')).slice(0, 2));
     await page.locator('#slot-msg .slot-alt').first().click();
     await page.waitForTimeout(300);
     check(await visible(page, '#member-check-modal'), 'Landing: tapping an alternative hour opens the member check');
@@ -5039,12 +5471,12 @@ async function contrastReport(page) {
     await page.waitForSelector('#slot-days [data-day="4"]');
     await page.click('#slot-days [data-day="4"]');
     await page.waitForTimeout(300);
-    check(!(await page.locator('#slot-hours .slot-h[data-h="10"]').first().evaluate(el => el.disabled)),
+    check(!(await page.locator('#slot-hours .slot-h[data-t="10:00"]').first().evaluate(el => el.disabled)),
       'hari ke-4: jam 10 tetap kosong karena coach lain (C-2) masih bisa — bukan sekadar hitung kepala booking');
 
     await page.click('#slot-days [data-day="5"]');
     await page.waitForTimeout(300);
-    check(await page.locator('#slot-hours .slot-h[data-h="10"]').first().evaluate(el => el.disabled && el.classList.contains('taken')),
+    check(await page.locator('#slot-hours .slot-h[data-t="10:00"]').first().evaluate(el => el.disabled && el.classList.contains('taken')),
       'hari ke-5: jam 10 penuh — booking tanpa coach tetap makan satu kursi kapasitas');
     await shot(page, 'landing-desktop-slot-multicoach');
     noErrors(errors);
@@ -5063,7 +5495,7 @@ async function contrastReport(page) {
     const { page, context, errors } = await openPage(browser, env, '/Landing', [], null, { viewport: DESKTOP, wait: LANDING_WAIT });
     await page.click('#slot-days [data-day="1"]');
     await page.waitForTimeout(300);
-    const hours = await page.locator('#slot-hours .slot-h').evaluateAll(els => els.map(e => e.getAttribute('data-h')).sort());
+    const hours = await page.locator('#slot-hours .slot-h').evaluateAll(els => els.map(e => String(Number(e.getAttribute('data-t').slice(0, 2)))).sort());
     check(hours.length === 2 && hours.includes('8') && hours.includes('9'),
       'jam kerja asli coach (08–10, diisi admin di CoachAvailability) mempersempit jendela hari itu, bukan jam buka default (' + hours.join(',') + ')');
     await shot(page, 'landing-desktop-slot-envelope');
@@ -5077,7 +5509,7 @@ async function contrastReport(page) {
     const { page, context, errors } = await openPage(browser, env, '/Landing', [], null, { viewport: DESKTOP, wait: LANDING_WAIT });
     await page.click('#slot-days [data-day="1"]');
     await page.waitForTimeout(300);
-    const hours = await page.locator('#slot-hours .slot-h').evaluateAll(els => els.map(e => Number(e.getAttribute('data-h'))));
+    const hours = await page.locator('#slot-hours .slot-h').evaluateAll(els => els.map(e => Number(e.getAttribute('data-t').slice(0, 2))));
     const dow = new Date(new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }) + 'T12:00:00+07:00').getUTCDay();
     const expected = ({ 0: [6, 12], 1: [6, 21], 2: [6, 21], 3: [6, 21], 4: [6, 21], 5: [6, 21], 6: [6, 21] })[dow];
     check(hours.length === expected[1] - expected[0], 'no CoachAvailability rules → falls back to the default opening hours, no regression (' + hours.length + ' jam)');
@@ -5094,7 +5526,7 @@ async function contrastReport(page) {
     const { page, context, errors } = await openPage(browser, env, '/Landing', [], null, { viewport: DESKTOP, wait: LANDING_WAIT });
     await page.click('#slot-days [data-day="1"]');
     await page.waitForTimeout(300);
-    const hours = await page.locator('#slot-hours .slot-h').evaluateAll(els => els.map(e => Number(e.getAttribute('data-h'))).sort((a, b) => a - b));
+    const hours = await page.locator('#slot-hours .slot-h').evaluateAll(els => els.map(e => Number(e.getAttribute('data-t').slice(0, 2))).sort((a, b) => a - b));
     check(hours.length === 3 && hours[0] === 9 && hours[hours.length - 1] === 11,
       'jam operasional yang diatur admin lewat Pengaturan (09–12) dipakai Landing, bukan jam buka default (' + hours.join(',') + ')');
     noErrors(errors);

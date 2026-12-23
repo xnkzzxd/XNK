@@ -92,6 +92,7 @@
       $('sch-coach').value = window.coaches.some(c => String(c.id) === String(ui.bookCoach)) ? String(ui.bookCoach) : '';
     }
     prefillDateTime(opts.date, opts.time);
+    syncDurField();
     updateTimeHint();
     openSheet('modal-edit-schedule');
     if (window.isPublicView && window.guideCheck) window.guideCheck();
@@ -139,14 +140,13 @@
     const wp = wibParts(d);
     $('edit-sch-date').value = window.isPublicView ? wp.date : ymd(d);
     $('edit-sch-time').value = window.isPublicView ? pad(wp.hour) + ':' + pad(wp.min) : hm(d);
-    const dur = $('edit-sch-duration');
-    dur.value = Array.prototype.some.call(dur.options, o => o.value === String(mins)) ? String(mins) : '60';
     $('edit-sch-notes').value = s.notes || '';
     $('modal-sch-title').textContent = title;
     $('sch-member-field').classList.add('hide');
     resetSchSheet();
     $('sch-coach-field').classList.add('hide');
     resetRecurring(false);
+    syncDurField(mins);
     updateTimeHint();
   }
 
@@ -186,11 +186,48 @@
 
   // ── Portal: kirim booking dengan satu panggilan, bentrok jadi saran jam di dalam sheet ──
   // Klien tetap boleh mengetik jam bebas (07.15); server mencatatnya dari jam penuh (_snapSlot_).
+  // T-3504: coach dengan lama sesi sendiri hanya menerima jam mulainya; petunjuknya menyebut jam itu.
   function updateTimeHint() {
     const el = $('edit-sch-time-hint');
     if (!el) return;
     const m = /^(\d{2}):(\d{2})/.exec($('edit-sch-time').value || '');
-    el.textContent = window.isPublicView && m && m[2] !== '00' ? 'Dicatat mulai ' + m[1] + '.00 (dihitung dari jam penuh).' : '';
+    let text = '';
+    if (window.isPublicView && m) {
+      const c = schCoach(), date = $('edit-sch-date').value;
+      const day = c === null ? null : stepMap(c)[date];
+      if (day) {
+        const starts = Object.keys(day).sort();
+        if (starts.length && starts.indexOf(m[1] + ':' + m[2]) === -1) text = 'Jam mulai: ' + starts.map(t => t.replace(':', '.')).join(', ') + '.';
+      } else if (m[2] !== '00' && !(c !== null && stepDur(c))) text = 'Dicatat mulai ' + m[1] + '.00 (dihitung dari jam penuh).';
+    }
+    el.textContent = text;
+  }
+  // Coach yang dituju form klien: '' = solo, null = belum dipilih (2+ coach).
+  function schCoach() {
+    if (window.isSoloCoach() || window.coaches.length < 2) return '';
+    if (window.isRescheduleMode) { const s = schedById(window.rescheduleScheduleId); return s && s.coachId ? String(s.coachId) : ''; }
+    return $('sch-coach').value || null;
+  }
+  // Pilihan "Durasi". Panel: semua lama sesi, mulai dari milik coach; nilai lama di luar daftar tetap muncul apa adanya.
+  // Klien: coach per jam seperti dulu; coach dengan lama sesi sendiri hanya punya lamanya (server yang menentukan).
+  const PANEL_DURS = [30, 45, 60, 75, 90, 120], PORTAL_DURS = [60, 90, 120];
+  function syncDurField(stored) {
+    const sel = $('edit-sch-duration');
+    let list = PANEL_DURS, value = stored, locked = false;
+    if (window.isPublicView) {
+      const c = schCoach(), own = c === null ? 0 : stepDur(c, $('edit-sch-date').value, $('edit-sch-time').value);
+      if (own) { list = [own]; value = own; locked = true; } else { list = PORTAL_DURS; value = stored || 60; }
+    } else if (!value) value = panelDur();
+    if (list.indexOf(value) === -1) list = list.concat(value).sort((a, b) => a - b);
+    sel.innerHTML = list.map(n => '<option value="' + n + '">' + n + ' menit</option>').join('');
+    sel.value = String(value);
+    sel.disabled = locked;
+  }
+  // Booking panel tanpa coach dipilih jatuh ke coach yang membuatnya (login coach, atau "Ini saya" pemilik).
+  function panelDur() {
+    const id = window.isCoachRole() ? window.adminMe.coachId : window.coachSelfId;
+    const c = window.coaches.find(x => String(x.id) === String(id)) || window.coaches[0];
+    return (c && c.dur) || 60;
   }
   // "Rab 8 Okt" dari tanggal WIB (YYYY-MM-DD), tanpa koma supaya enak dideretkan.
   function shortDay(date) {
@@ -198,14 +235,15 @@
     if (p.length !== 3 || !p[0]) return '';
     return DOW_SHORT[new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()] + ' ' + p[2] + ' ' + MONTHS[p[1] - 1].slice(0, 3);
   }
-  const slotChipLabel = (date, hour) => shortDay(date) + ' · ' + pad(hour) + '.00';
+  const slotStart = a => a.t || pad(Number(a.hour)) + ':00';   // jam mulai saran: t untuk coach dengan lama sesi sendiri
+  const slotChipLabel = a => shortDay(a.date) + ' · ' + slotStart(a).replace(':', '.');
   function whenLabel(iso) {
     const d = new Date(iso);
     if (isNaN(d)) return '';
     const p = wibParts(d);
     return shortDay(p.date) + ' · ' + pad(p.hour) + '.' + pad(p.min);
   }
-  function hourLabel(iso) { const d = new Date(iso); return isNaN(d) ? '' : pad(wibParts(d).hour) + '.00'; }
+  function hourLabel(iso, coachId) { const d = new Date(iso); if (isNaN(d)) return ''; const p = wibParts(d); return pad(p.hour) + '.' + (stepDur(coachId || '') ? pad(p.min) : '00'); }
   function schDefaultLabel() { return window.isRescheduleMode ? 'Simpan jadwal baru' : 'Kirim booking'; }
   function clearSchNotice(form) { const el = form && form.querySelector('.conflict-panel'); if (el) el.remove(); }
 
@@ -226,6 +264,7 @@
 
   // Tanggal, jam, durasi atau pola berulang diubah sendiri: saran jam yang dipilih tidak berlaku lagi.
   window.onSchFieldChange = function () {
+    if (window.isPublicView) { const d = $('edit-sch-duration'); syncDurField(d.disabled ? 60 : Number(d.value)); }
     updateTimeHint();
     if (!window.isPublicView) return;
     const form = $('form-edit-schedule');
@@ -267,7 +306,8 @@
     let reqStart = new Date(req.start || '');
     if (isNaN(reqStart)) reqStart = wibAt($('edit-sch-date').value, $('edit-sch-time').value);
     const rp = isNaN(reqStart) ? null : wibParts(reqStart);
-    const label = rp ? pad(rp.hour) + '.00' : 'itu';
+    const grid = (res.alternatives || []).some(a => a && a.t) || !!stepDur(schCoach() || '');
+    const label = rp ? pad(rp.hour) + '.' + (grid ? pad(rp.min) : '00') : 'itu';
     const reqMins = req.start && req.end ? Math.round((new Date(req.end) - new Date(req.start)) / 60000) : (parseInt($('edit-sch-duration').value, 10) || 60);
     const alts = (Array.isArray(res.alternatives) ? res.alternatives : [])
       .filter(a => a && /^\d{4}-\d{2}-\d{2}$/.test(String(a.date)) && isFinite(Number(a.hour))).slice(0, 3);
@@ -285,7 +325,7 @@
     el.innerHTML = '<div class="row" style="gap:10px;align-items:flex-start">' + icon('calendar-x') +
         '<div class="grow" style="min-width:0"><p class="li-title">' + h(conflictTitle(res, label)) + '</p><p class="li-sub">' + h(sub) + '</p>' + (old ? '<p class="li-sub">' + h(old) + '</p>' : '') + '</div></div>' +
       (alts.length ? '<div class="coach-slots">' + alts.map(function (a, i) {
-        return '<button type="button" class="slot" data-i="' + i + '" aria-pressed="false">' + h(slotChipLabel(a.date, Number(a.hour))) + '</button>';
+        return '<button type="button" class="slot" data-i="' + i + '" aria-pressed="false">' + h(slotChipLabel(a)) + '</button>';
       }).join('') + '</div>' : '') +
       // Saat pindah jadwal, tetap di sheet ini ("Ganti jam"): membuka kisi jam akan membatalkan mode pindah dan membuat booking baru.
       '<div class="btn-row">' + (resched
@@ -298,7 +338,7 @@
         const a = alts[Number(b.dataset.i)];
         if (!a) return;
         el.querySelectorAll('.slot[data-i]').forEach(function (x) { x.classList.toggle('active', x === b); x.setAttribute('aria-pressed', String(x === b)); });
-        const t = pad(Number(a.hour)) + ':00';
+        const t = slotStart(a);
         $('edit-sch-date').value = a.date;
         $('edit-sch-time').value = t;
         if (res.code === 'duration' && classMins > 0) {
@@ -309,9 +349,10 @@
           dur.value = String(classMins);
         }
         ui.schPick = { date: a.date, time: t };
+        if (res.code !== 'duration') { const d = $('edit-sch-duration'); syncDurField(Number(d.value)); }
         updateTimeHint();
         const sb = $('sch-submit-btn');
-        sb.textContent = (resched ? 'Pindah ke ' : 'Booking ') + slotChipLabel(a.date, Number(a.hour));
+        sb.textContent = (resched ? 'Pindah ke ' : 'Booking ') + slotChipLabel(a);
         try { sb.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
       });
     });
@@ -466,10 +507,15 @@
     if (!map || !at || Date.now() - at > 120000) return false;
     const s = Date.parse(start), e = Date.parse(end);
     if (!(e > s)) return false;
+    const at0 = new Date(s + tzOffMs(s)).toISOString(), step = stepMap(coachId)[at0.slice(0, 10)];
+    if (step) {   // jam mulai harus persis ada di peta dan lamanya sama dengan lama sesi coach
+      const t = at0.slice(11, 16), f = map[at0.slice(0, 10)];
+      return !!(f && f[t] > 0 && e - s === step[t] * 60000);
+    }
     const r0 = tzOffMs(s) % 3600000;
     for (let t = Math.floor((s + r0) / 3600000) * 3600000 - r0; t < e; t += 3600000) {
       const w = new Date(t + tzOffMs(t)), day = map[w.toISOString().slice(0, 10)];
-      if (!day || !(Number(day[w.getUTCHours()]) > 0)) return false;
+      if (!day || !(Number(day[pad(w.getUTCHours()) + ':00']) > 0)) return false;
     }
     return true;
   }
@@ -506,7 +552,7 @@
 
   function clientBookSingle(form, btn, data, member) {
     if (navigator.onLine !== false && localSlotFree(data.start, data.end, data.coachId)) { clientBookFast(form, data, member); return; }
-    const label = hourLabel(data.start);
+    const label = hourLabel(data.start, data.coachId);
     const doneText = res => res.duplicate ? 'Jam ini sudah jadi jadwalmu.' : 'Booking terkirim ke coach!';
     schRequest(form, btn, 'Memeriksa…', 'Memeriksa jam ' + label + '…',
       function () { return memberCall('clientBookSchedule', data, { soft: true }); },
@@ -567,7 +613,7 @@
     const own = schedById(id);
     if (navigator.onLine !== false && localSlotFree(data.start, data.end, own && own.coachId && window.openSlotsByCoachMap[own.coachId] ? String(own.coachId) : '') &&
         clientRescheduleFast(form, id, data, notes)) return;
-    const label = hourLabel(data.start);
+    const label = hourLabel(data.start, own && own.coachId && !window.isSoloCoach() ? String(own.coachId) : '');
     const apply = function (res) {
       const ns = res.newStart || data.start, ne = res.newEnd || data.end;
       const s = schedById(id);
@@ -712,7 +758,33 @@
     if (total > 0 && rem <= 2) return 'low';
     return 'active';
   }
-  window.setClientFilter = function (f) { ui.clientFilter = f; if (window.currentView === 'clients') renderClientList(); };
+  // T-3500: aktif = masih ada sisa sesi, ada booking di depan, paket tanpa batas, atau sedang ditahan; selain itu selesai.
+  function clientGroup(m, hasUpcoming) {
+    const total = Number(m.totalSessions) || 0;
+    if (!total || hasUpcoming || remainingOf(m) > 0) return 'aktif';
+    return window.holdOn && window.holdOn(m.id) ? 'aktif' : 'selesai';
+  }
+  // Sesi berikutnya per klien (waktu mulai terdekat yang belum lewat), satu kali lewat data.
+  function nextSessions() {
+    const now = Date.now(), next = {};
+    window.schedules.forEach(function (s) {
+      if (!s.memberId || isAvailable(s) || isDone(s)) return;
+      const t = new Date(s.start).getTime(), end = new Date(s.end || s.start).getTime(), k = String(s.memberId);
+      if (end > now && (!next[k] || t < next[k])) next[k] = t;
+    });
+    return next;
+  }
+  // Pilihan filter lama (Aktif, Habis) tetap dikenali dari tempat lain.
+  let clFilterLoaded = false;
+  window.setClientFilter = function (f) { clFilterLoaded = true; ui.clientFilter = { active: 'aktif', empty: 'selesai' }[f] || f; if (window.currentView === 'clients') renderClientList(); };
+  // Pilihan coach dari daftar tarik-turun disimpan; lompatan dari Dashboard tidak.
+  window.pickClientFilter = function (f) { _lsSet('xnk_client_filter', f); window.setClientFilter(f); };
+  window.toggleClientDone = function () {
+    ui.clientDoneOpen = !ui.clientDoneOpen;
+    renderClientList();
+    const b = $('cl-done-toggle');
+    if (b) b.focus({ preventScroll: true });
+  };
 
   // Fokus di daftar/pencarian bertahan saat halaman Klien dirender ulang di latar (data baru datang).
   function focusedRowKey() {
@@ -729,25 +801,34 @@
   function sigOf(m) { const g = window.clientSignals; return g && !g.error && g.byId ? g.byId[String(m.id)] || null : null; }
   function flagsOf(m) { const x = sigOf(m); return x ? x.flags : []; }
   function loadClientPrefs() {
-    const so = _lsGet('xnk_client_sort'), vw = _lsGet('xnk_client_view');
-    if (['terbaru', 'perhatian', 'nama', 'sisa', 'lama'].indexOf(so) !== -1) ui.clientSort = so;
+    const so = _lsGet('xnk_client_sort'), vw = _lsGet('xnk_client_view'), f = _lsGet('xnk_client_filter');
+    if (CL_SORTS.some(c => c[0] === so)) ui.clientSort = so;
     if (vw === 'list' || vw === 'card') ui.clientView = vw;
+    if (!clFilterLoaded && CL_FILTERS_ALL.some(c => c[0] === f)) ui.clientFilter = f;
+    clFilterLoaded = true;
   }
   window.setClientSort = function (v) { ui.clientSort = v; _lsSet('xnk_client_sort', v); renderClientList(); };
   window.setClientView = function (v) { ui.clientView = v; _lsSet('xnk_client_view', v); document.querySelectorAll('#client-view-seg button').forEach(b => { const on = b.getAttribute('data-v') === v; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); }); renderClientList(); };
-  const CL_FILTERS_ALL = [['all', 'Semua'], ['perhatian', 'Perlu perhatian'], ['low', 'Hampir habis'], ['empty', 'Habis'], ['active', 'Aktif'], ['held', 'Ditahan'], ['nocoach', 'Tanpa coach'], ['archive', 'Riwayat paket']];   // Fase AD1: Ditahan; Fase AE: Tanpa coach
+  const CL_FILTERS_ALL = [['aktif', 'Klien aktif'], ['low', 'Hampir habis'], ['perhatian', 'Perlu perhatian'], ['held', 'Ditahan'], ['selesai', 'Selesai'], ['all', 'Semua'], ['nocoach', 'Tanpa coach'], ['archive', 'Riwayat paket']];   // Fase AD1: Ditahan; Fase AE: Tanpa coach
   // "Tanpa coach" hanya untuk pemilik, dan hanya saat ada 2+ coach aktif atau memang ada klien tanpa coach.
   const clNoCoachOn = () => !window.isCoachRole() && (window.coaches || []).length > 1;
   let CL_FILTERS = CL_FILTERS_ALL;
-  const CL_SORTS = [['terbaru', 'Terbaru'], ['perhatian', 'Perlu perhatian'], ['nama', 'Nama'], ['sisa', 'Sisa sesi'], ['lama', 'Lama tidak latihan']];
+  const CL_SORTS = [['berikut', 'Sesi berikutnya'], ['terbaru', 'Terbaru'], ['perhatian', 'Perlu perhatian'], ['nama', 'Nama'], ['sisa', 'Sisa sesi'], ['lama', 'Lama tidak latihan']];
+  // "Perlu perhatian" dan "klien aktif" hanya menghitung kelompok aktif.
   function clientCounts() {
-    const counts = { all: window.members.length, active: 0, low: 0, empty: 0, held: 0, perhatian: 0, nocoach: 0, archive: (window.memberArchive || []).length };
-    window.members.forEach(m => { counts[clientState(m)]++; if (flagsOf(m).length) counts.perhatian++; if (!m.preferredCoachId) counts.nocoach++; });
+    const counts = { all: window.members.length, aktif: 0, selesai: 0, active: 0, low: 0, empty: 0, held: 0, perhatian: 0, nocoach: 0, archive: (window.memberArchive || []).length };
+    const next = nextSessions();
+    window.members.forEach(m => {
+      const group = clientGroup(m, !!next[String(m.id)]);
+      counts[group]++; counts[clientState(m)]++;
+      if (group === 'aktif' && flagsOf(m).length) counts.perhatian++;
+      if (!m.preferredCoachId) counts.nocoach++;
+    });
     return counts;
   }
   // Ringkasan di band: satu kalimat di HP, dua angka kecil di PC (dulu kartu hitam tersendiri).
   function clientHeadSub(counts) {
-    return counts.all + ' klien' + (counts.perhatian ? ' · ' + counts.perhatian + ' perlu perhatian' : ' · semua aman') + (counts.held ? ' · ' + counts.held + ' ditahan' : '');
+    return counts.aktif + ' klien aktif' + (counts.low ? ' · ' + counts.low + ' hampir habis' : '');
   }
   function clientHeadStats() {
     const g = window.clientSignals;
@@ -763,12 +844,12 @@
     loadClientPrefs();
     const counts = clientCounts();
     CL_FILTERS = clNoCoachOn() || counts.nocoach && !window.isCoachRole() && (window.coaches || []).length ? CL_FILTERS_ALL : CL_FILTERS_ALL.filter(c => c[0] !== 'nocoach');
-    if (ui.clientFilter === 'nocoach' && CL_FILTERS !== CL_FILTERS_ALL) ui.clientFilter = 'all';
+    if (ui.clientFilter === 'nocoach' && CL_FILTERS !== CL_FILTERS_ALL) ui.clientFilter = 'aktif';
     const opt = (o, cur, n) => '<option value="' + o[0] + '"' + (cur === o[0] ? ' selected' : '') + '>' + o[1] + (n != null ? ' (' + n + ')' : '') + '</option>';
     const html = '<div class="page-head cl-head"><div class="cl-head-t"><h2 class="page-title">Klien</h2><p class="page-sub" id="cl-sub">' + h(clientHeadSub(counts)) + '</p></div>' + clientHeadStats() +
       '<button type="button" class="btn btn-primary cl-new" onclick="window.openAddMemberModal()" aria-label="Klien baru">' + icon('user-plus') + '<span class="cl-new-t">Klien baru</span></button></div>' +
       '<div class="cl-bar" id="cl-bar"><div class="input-search">' + icon('search') + '<input class="input" type="search" id="search-client" placeholder="Cari klien…" value="' + h(ui.clientQuery) + '" oninput="window.filterClients()" autocomplete="off" aria-label="Cari klien"><kbd class="only-desktop">/</kbd></div>' +
-        '<select class="select cl-filter" id="filter-client" aria-label="Filter klien" onchange="window.setClientFilter(this.value)">' + CL_FILTERS.map(o => opt(o, ui.clientFilter, counts[o[0]])).join('') + '</select>' +
+        '<select class="select cl-filter" id="filter-client" aria-label="Filter klien" onchange="window.pickClientFilter(this.value)">' + CL_FILTERS.map(o => opt(o, ui.clientFilter, counts[o[0]])).join('') + '</select>' +
         '<select class="select cl-sort" id="sort-client" aria-label="Urutkan klien" onchange="window.setClientSort(this.value)">' + CL_SORTS.map(o => opt(o, ui.clientSort)).join('') + '</select>' +
         '<div class="seg only-desktop cl-view" id="client-view-seg" role="group" aria-label="Tampilan"><button type="button" data-v="card" class="' + (ui.clientView === 'card' ? 'active' : '') + '" aria-pressed="' + (ui.clientView === 'card') + '" onclick="window.setClientView(\'card\')">Kartu</button><button type="button" data-v="list" class="' + (ui.clientView === 'list' ? 'active' : '') + '" aria-pressed="' + (ui.clientView === 'list') + '" onclick="window.setClientView(\'list\')">Daftar</button></div></div>' +
       '<div id="client-list"></div>';
@@ -797,39 +878,50 @@
     const fs = $('filter-client'); if (fs && fs.value !== ui.clientFilter) fs.value = ui.clientFilter;
     const q = ui.clientQuery.trim().toLowerCase();
     const match = x => !q || String(x.name || '').toLowerCase().indexOf(q) !== -1 || String(x.phone || '').indexOf(q.replace(/\D/g, '') || '\u0000') !== -1;
-    let entries = [];
-    if (ui.clientFilter !== 'archive') {
-      window.members.filter(match).filter(m => ui.clientFilter === 'all' || (ui.clientFilter === 'perhatian' ? flagsOf(m).length > 0 : ui.clientFilter === 'nocoach' ? !m.preferredCoachId : clientState(m) === ui.clientFilter))
-        .forEach(m => entries.push({ type: 'live', data: m, date: window.parseFlexibleDate(m.lastActivityDate || m.joinDate) }));
-    }
-    if (ui.clientFilter === 'archive' || (ui.clientFilter === 'all' && q)) {
+    // Mencari selalu melihat semua klien (aktif dan selesai) serta riwayat paket, apa pun filternya.
+    const filter = q ? 'all' : ui.clientFilter;
+    const desk = !isPhone(), solo = (window.coaches || []).length < 2, nextBy = nextSessions(), renewBy = {};
+    (window.renewals || []).forEach(function (r) { if (r.status === 'menunggu') renewBy[String(r.memberId)] = true; });
+    const live = window.members.filter(match).map(function (m) {
+      return { type: 'live', data: m, group: clientGroup(m, !!nextBy[String(m.id)]), next: nextBy[String(m.id)] || 0, date: window.parseFlexibleDate(m.lastActivityDate || m.joinDate) };
+    });
+    const pick = {
+      all: () => true, aktif: e => e.group === 'aktif', selesai: e => e.group === 'selesai',
+      perhatian: e => e.group === 'aktif' && flagsOf(e.data).length > 0, nocoach: e => !e.data.preferredCoachId, archive: () => false,
+    }[filter] || (e => clientState(e.data) === filter);
+    let entries = live.filter(pick);
+    const done = filter === 'aktif' ? live.filter(e => e.group === 'selesai') : [];
+    if (filter === 'archive' || (filter === 'all' && q)) {
       (window.memberArchive || []).filter(match).forEach(a => entries.push({ type: 'archive', data: a, date: window.parseFlexibleDate(a.date) }));
     }
-    entries.sort(function (a, b) {
-      const live = a.type === 'live' && b.type === 'live';
-      if (live && ui.clientSort === 'perhatian') return flagsOf(b.data).length - flagsOf(a.data).length || b.date - a.date;
-      if (live && ui.clientSort === 'nama') return String(a.data.name || '').localeCompare(String(b.data.name || ''), 'id');
-      if (live && ui.clientSort === 'sisa') return remainingOf(a.data) - remainingOf(b.data) || b.date - a.date;
-      if (live && ui.clientSort === 'lama') { const x = sigOf(a.data), y = sigOf(b.data); return String((x && x.lastDone) || '0').localeCompare(String((y && y.lastDone) || '0')) || a.date - b.date; }
+    const left = m => (Number(m.totalSessions) || 0) ? remainingOf(m) : Infinity;
+    const order = function (a, b) {
+      if (a.type !== 'live' || b.type !== 'live') return a.type !== b.type ? (a.type === 'live' ? -1 : 1) : b.date - a.date;
+      if (ui.clientSort === 'berikut') {
+        if (a.group !== b.group) return a.group === 'aktif' ? -1 : 1;
+        if (a.next || b.next) return !a.next ? 1 : !b.next ? -1 : a.next - b.next;
+        return left(a.data) - left(b.data) || b.date - a.date;
+      }
+      if (ui.clientSort === 'perhatian') return flagsOf(b.data).length - flagsOf(a.data).length || b.date - a.date;
+      if (ui.clientSort === 'nama') return String(a.data.name || '').localeCompare(String(b.data.name || ''), 'id');
+      if (ui.clientSort === 'sisa') return remainingOf(a.data) - remainingOf(b.data) || b.date - a.date;
+      if (ui.clientSort === 'lama') { const x = sigOf(a.data), y = sigOf(b.data); return String((x && x.lastDone) || '0').localeCompare(String((y && y.lastDone) || '0')) || a.date - b.date; }
       return b.date - a.date;
-    });
-    if (!entries.length) {
-      setHTML(el, emptyState(q ? 'search-x' : 'users', q ? 'Tidak ditemukan' : 'Belum ada klien', q ? 'Coba kata kunci lain.' : 'Tambahkan klien pertama kamu.',
+    };
+    entries.sort(order);
+    done.sort(order);
+    if (!entries.length && !done.length) {
+      const none = q ? ['search-x', 'Tidak ditemukan', 'Coba kata kunci lain.'] : window.members.length ? ['users', 'Tidak ada klien di sini', 'Pilih filter lain.'] : ['users', 'Belum ada klien', 'Tambahkan klien pertama kamu.'];
+      setHTML(el, emptyState(none[0], none[1], none[2],
         q ? '' : '<button type="button" class="btn btn-secondary btn-sm" onclick="window.openAddMemberModal()">' + icon('user-plus') + 'Klien baru</button>'));
       return;
     }
-    // Sesi berikutnya dan permintaan perpanjang, satu kali lewat data.
-    const desk = !isPhone(), now = Date.now(), nextBy = {}, renewBy = {}, solo = window.isSoloCoach();
-    window.schedules.forEach(function (s) {
-      if (!s.memberId || isAvailable(s) || isDone(s)) return;
-      const t = new Date(s.start).getTime(), k = String(s.memberId);
-      if (t >= now && (!nextBy[k] || t < nextBy[k])) nextBy[k] = t;
-    });
-    (window.renewals || []).forEach(function (r) { if (r.status === 'menunggu') renewBy[String(r.memberId)] = true; });
-    // S8: judul grup menyebut dasar pengelompokan dan mengikuti urutan terpilih; tanpa pembagi bila hanya satu grup atau sedang mencari.
+    // S8: judul grup menyebut dasar pengelompokan dan mengikuti urutan terpilih; tanpa pembagi bila hanya satu grup, sedang mencari,
+    // atau urut sesi berikutnya (tanggalnya sudah ada di tiap baris).
     const groupOf = function (e) {
       const sort = ui.clientSort, m = e.data, month = () => MONTHS[e.date.getMonth()] + ' ' + e.date.getFullYear();
       if (e.type !== 'live') return 'Riwayat paket · ' + month();
+      if (sort === 'berikut') return '';
       if (sort === 'sisa') return 'Sisa sesi · ' + ({ empty: 'Habis', low: 'Hampir habis', active: 'Masih ada' }[clientState(m)] || 'Masih ada');
       if (sort === 'perhatian') return flagsOf(m).length ? 'Perlu perhatian' : 'Tanpa tanda perhatian';
       if (sort === 'nama') { const c = String(m.name || '').trim().charAt(0).toUpperCase(); return 'Nama · ' + (/[A-Z]/.test(c) ? c : '#'); }
@@ -839,19 +931,26 @@
       }
       return (e.date.getTime() > 0 ? 'Terakhir aktif · ' + month() : 'Terakhir aktif · Belum ada');
     };
+    const row = e => e.type === 'live' ? clientRow(e.data, { desk: desk, date: e.date, next: e.next, renew: !!renewBy[String(e.data.id)], solo: solo }) : archiveRow(e.data);
+    const listHtml = items => '<div class="list stagger' + (ui.clientView === 'list' ? ' cl-view-list' : '') + '">' + items + '</div>';
     const labels = q ? [] : entries.map(groupOf), many = labels.some(l => l !== labels[0]);
-    let html = '', group = '';
+    let top = '', rows = '', group = '';
     // Fase AE: semua klien tanpa coach sekaligus diberi coach (pemilik).
-    if (ui.clientFilter === 'nocoach' && !window.isCoachRole()) {
-      html += '<div class="card-flat row-between" style="gap:12px;margin-bottom:12px"><p class="li-sub" style="margin:0">' + entries.length + ' klien belum punya coach. Coach hanya melihat klien miliknya.</p>' +
+    if (filter === 'nocoach' && !window.isCoachRole()) {
+      top = '<div class="card-flat row-between" style="gap:12px;margin-bottom:12px"><p class="li-sub" style="margin:0">' + entries.length + ' klien belum punya coach. Coach hanya melihat klien miliknya.</p>' +
         '<button type="button" class="btn btn-primary btn-sm" onclick="window.mcoachOpen(null)">' + icon('user-check') + 'Tetapkan coach</button></div>';
     }
     entries.forEach(function (e, i) {
       const g = labels[i];
-      if (many && g !== group) { html += '<div class="group-label month-divider"><span>' + h(g) + '</span></div>'; group = g; }
-      html += e.type === 'live' ? clientRow(e.data, { desk: desk, date: e.date, next: nextBy[String(e.data.id)], renew: !!renewBy[String(e.data.id)], solo: solo }) : archiveRow(e.data);
+      if (many && g !== group) { rows += '<div class="group-label month-divider"><span>' + h(g) + '</span></div>'; group = g; }
+      rows += row(e);
     });
-    setHTML(el, '<div class="list stagger' + (ui.clientView === 'list' ? ' cl-view-list' : '') + '">' + html + '</div>');
+    let html = top + (entries.length ? listHtml(rows) : '<p class="cl-none">Tidak ada klien aktif.</p>');
+    if (done.length) {
+      html += '<button type="button" class="cl-done" id="cl-done-toggle" aria-expanded="' + ui.clientDoneOpen + '" onclick="window.toggleClientDone()"><span>Selesai (' + done.length + ')</span>' + icon(ui.clientDoneOpen ? 'chevron-up' : 'chevron-down') + '</button>' +
+        (ui.clientDoneOpen ? listHtml(done.map(row).join('')) : '');
+    }
+    setHTML(el, html);
     staggerIndex(el);
     highlightSelection();
     refocusRow(fKey);
@@ -887,7 +986,7 @@
   }
   function clientRow(m, x) {
     x = x || {};
-    const total = Number(m.totalSessions) || 0, rem = remainingOf(m), st = clientState(m);
+    const total = Number(m.totalSessions) || 0, rem = remainingOf(m), st = clientState(m), low = total > 0 && rem <= 2;
     const nx = x.next ? new Date(x.next) : null;
     const nextTxt = nx ? fmtShort(nx) + ' · ' + fmtTime(nx) : 'Belum ada jadwal';
     const hp = st === 'held' && window.holdPillInfo ? window.holdPillInfo(m.id) : null;   // Fase AD1: "Cuti s/d 2 Des", "Sakit", "Nonaktif"
@@ -897,8 +996,8 @@
       '<div class="grow"><h4 class="li-title truncate">' + h(m.name) + '</h4>' +
       '<p class="cc-sub"><span class="cc-next' + (nx ? '' : ' none') + '">' + h(nextTxt) + '</span>' + (m.packageName ? '<span class="cc-sep" aria-hidden="true"> · </span><span class="cc-pkg">' + h(m.packageName) + '</span>' : '') + '</p>' +
       clientFlagsHtml(m, x) + (x.desk ? clientMeta(m, x) : '') + '</div>' +
-      '<div class="li-trail cc-trail"><p class="cc-count num"><b>' + rem + '</b><span>/' + total + '</span></p>' +
-      '<div class="meter cc-meter' + (st === 'low' ? ' low' : st === 'empty' ? ' m-empty' : '') + '" aria-hidden="true"><i style="width:' + (total ? Math.min(100, Math.round(rem / total * 100)) : 0) + '%"></i></div>' +
+      '<div class="li-trail cc-trail">' + (total ? '<p class="cc-count num"><b>' + rem + '</b><span>/' + total + '</span></p>' +
+      '<div class="meter cc-meter' + (rem === 0 ? ' m-empty' : low ? ' low' : '') + '" role="img" aria-label="Sisa sesi ' + rem + '/' + total + '"><i style="width:' + Math.min(100, Math.round(rem / total * 100)) + '%"></i></div>' : '<p class="cc-st">Tanpa batas</p>') +
       (stTxt ? '<p class="cc-st' + (st === 'empty' ? ' warn' : st === 'held' ? ' held' : ' low') + '">' + h(stTxt) + '</p>' : '') + '</div></div>';
   }
 
@@ -934,6 +1033,7 @@
     const pgs = cpPgSegOf(m.id), pgHid = k => k === pgs ? '' : ' hide';
     body += '<div class="cp-pane cp-stack' + hid('progres') + '" data-cppane="progres">' + cpPgSegHtml(pgs) +
       '<div class="cp-stack' + pgHid('ringkasan') + '" data-cppg="ringkasan"><div id="cp-ph-progress">' + cpInsHtml(m.id, 'progresHero') + '</div>' +
+        '<div id="cp-radar" class="cp-stack" data-member="' + h(m.id) + '">' + cpRadarHtml(m.id) + '</div>' +
         '<div id="cp-ins-progress" class="cp-stack">' + cpInsHtml(m.id, 'progresCards') + '</div><div id="cp-moments">' + cpMomentsHtml(m.id) + '</div>' +
         '<div id="cp-ins-folds">' + cpInsHtml(m.id, 'progresFolds') + '</div></div>' +
       '<div class="cp-stack' + pgHid('ukuran') + '" data-cppg="ukuran"><div id="profile-progress-wrap" class="cp-stack" data-member="' + h(m.id) + '">' + pgAdminInner(m.id) + '</div>' +
