@@ -15,7 +15,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const TEXT = {
   id: {
     title: 'Pasang aplikasi', desc: 'Unduh aplikasi untuk Android, Windows, dan Mac, atau pasang di iPhone dari Safari.', h1: 'Pasang aplikasi',
-    who: 'Aplikasi untuk', caption: 'Jadwal, latihan, dan progres di satu aplikasi.', get: 'Unduh untuk', download: 'Unduh', others: 'Perangkat lain', version: 'Versi', open: 'Buka', browser: 'Buka di browser',
+    who: 'Pilih aplikasi', me: { coach: 'Saya coach', klien: 'Saya klien' }, caption: 'Jadwal, latihan, dan progres di satu aplikasi.', get: 'Unduh {app} untuk {os}', download: 'Unduh', others: 'Perangkat lain', version: 'Versi', open: 'Buka', browser: 'Buka di browser',
     help: 'Cara pasang', soon: 'Belum tersedia.',
     android: ['Buka berkasnya', 'Izinkan dari sumber ini', 'Pasang'],
     windows: ['Buka berkas .msi', 'More info (Info selengkapnya)', 'Run anyway (Tetap jalankan)'],
@@ -29,7 +29,7 @@ const TEXT = {
   },
   en: {
     title: 'Get the app', desc: 'Download the app for Android, Windows and Mac, or add it to your iPhone from Safari.', h1: 'Get the app',
-    who: 'App for', caption: 'Schedule, workouts and progress in one app.', get: 'Download for', download: 'Download', others: 'Other devices', version: 'Version', open: 'Open', browser: 'Open in browser',
+    who: 'Choose your app', me: { coach: "I'm a coach", klien: "I'm a client" }, caption: 'Schedule, workouts and progress in one app.', get: 'Download {app} for {os}', download: 'Download', others: 'Other devices', version: 'Version', open: 'Open', browser: 'Open in browser',
     help: 'How to install', soon: 'Not available yet.',
     android: ['Open the file', 'Allow from this source', 'Install'],
     windows: ['Open the .msi file', 'More info', 'Run anyway'],
@@ -112,12 +112,13 @@ function pageScript(D) {
   var T = D.t, os = detect(navigator.userAgent, navigator.maxTouchPoints || 0);
   var NAMES = { android: 'Android', windows: 'Windows', mac: 'Mac', ios: T.iosTitle };
   var q = /[?&]untuk=([a-z]+)/.exec(location.search);
-  var role = q ? q[1] : D.apps[0].role, openHelp = '';
+  // No ?untuk= = nobody chosen yet: show only the choice, so a client never gets the coach app by default (Zan, 24 Dec).
+  var role = q && D.apps.some(function (a) { return a.role === q[1]; }) ? q[1] : '', openHelp = '';
   var want = { '#iphone': 'ios', '#android': 'android', '#windows': 'windows', '#mac': 'mac' }[location.hash];   // the landing's tiles
   if (want) os = want;
   function $(id) { return document.getElementById(id); }
   function e(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function app() { for (var i = 0; i < D.apps.length; i++) if (D.apps[i].role === role) return D.apps[i]; return D.apps[0]; }
+  function app() { return D.apps.filter(function (a) { return a.role === role; })[0]; }
   function meta(f) { return [mb(f.size, D.lang), D.version ? T.version + ' ' + D.version : ''].filter(Boolean).join(' · '); }
   function hint(s) { return '<p class="hint">' + e(s) + '</p>'; }
   function note(o) { return hint(T.notes[o]); }
@@ -125,6 +126,8 @@ function pageScript(D) {
   var BIG = 'btn btn-primary btn-lg';
   function draw() {
     var a = app(), main = '';
+    $('main').hidden = $('others').hidden = !a;
+    if (!a) return;
     if (os === 'ios') {
       main = label(T.iosTitle) + D.steps.ios +
         '<a class="' + BIG + '" href="' + e(a.home) + '">' + e(T.open + ' ' + a.name) + '</a>' + hint(T.notif) + note('ios');
@@ -132,7 +135,7 @@ function pageScript(D) {
       main = label(T.other) + '<a class="' + BIG + '" href="' + e(a.home) + '">' + e(T.browser) + '</a>';
     } else {
       var f = a[os];
-      main = f ? '<a class="' + BIG + '" href="' + e(f.url) + '">' + e(T.get + ' ' + NAMES[os]) + '</a>' + (meta(f) ? '<span class="meta">' + e(meta(f)) + '</span>' : '') + D.steps[os] + note(os)
+      main = f ? '<a class="' + BIG + '" href="' + e(f.url) + '">' + e(T.get.replace('{app}', a.name).replace('{os}', NAMES[os])) + '</a>' + (meta(f) ? '<span class="meta">' + e(meta(f)) + '</span>' : '') + D.steps[os] + note(os)
         : hint(T.soon) + '<a class="' + BIG + '" href="' + e(a.home) + '">' + e(T.browser) + '</a>';
     }
     $('main').innerHTML = main;
@@ -175,8 +178,6 @@ function fill(html, map) {
   return html;
 }
 
-const ROLES = { coach: 'Coach', klien: 'Klien' };
-
 let theme;
 /** The coach panel's theme file ({ name, body }), the same one its login page loads. */
 function themeFile() {
@@ -190,12 +191,11 @@ function themeFile() {
 }
 
 /**
- * One page. o: lang ('id'|'en'), keys ([[role, app key]], first = default), release (version.json or null), url (this page),
+ * One page. o: lang ('id'|'en'), keys ([[role, app key]]), release (version.json or null), url (this page),
  * alt ({ lang, url } for the other language, or null), brand, logo (empty = the XNK mark), theme (address of the panel theme file).
  */
 function page(o) {
   const lang = o.lang === 'en' ? 'en' : 'id', t = TEXT[lang], data = appData(o.keys, o.release);
-  const roleName = r => (lang === 'en' && r === 'klien' ? 'Client' : ROLES[r] || r);
   const steps = {};
   for (const os of Object.keys(STEPS)) steps[os] = stepsHtml(os, lang);
   const xnk = !o.logo;
@@ -216,7 +216,7 @@ function page(o) {
     __SWITCH__: alt ? `<p class="hint dl-foot"><a href="${esc(new URL(alt.url).pathname)}" hreflang="${alt.lang}">${alt.lang === 'en' ? 'English' : 'Bahasa Indonesia'}</a></p>` : '',
     __H1__: esc(t.h1),
     __WHO__: esc(t.who),
-    __SEG__: data.apps.map(a => `<button type="button" data-role="${a.role}" aria-pressed="false">${esc(roleName(a.role))}</button>`).join(''),
+    __SEG__: data.apps.map(a => `<button type="button" data-role="${a.role}" aria-pressed="false">${xnk ? `<span class="dl-ic ${a.role}"><span class="logo-mark"></span></span>` : ''}<b>${esc(t.me[a.role])}</b><span>${esc(a.name)}</span></button>`).join(''),
     __NOSCRIPT__: data.apps.map(a => ['android', 'windows', 'mac'].filter(k => a[k]).map(k => `<a href="${a[k].url}">${esc(a.name)} · ${k}</a>`).join('<br>')).join('<br>'),
     __DATA__: JSON.stringify(payload).replace(/</g, '\\u003c'),
     __SCRIPT__: script,

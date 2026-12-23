@@ -32,3 +32,8 @@
   that is open, so a link would have installed the download page.
 - XNK HQ → Kesehatan → "Aplikasi saya" has the owner's own apps (XNK Konten appears when its hold is lifted).
 - Not checked on real devices: the Windows, Mac, Android and iOS 26 wording.
+
+## Coach or client first (24 Dec 2026, Zan asked for clearer downloads)
+
+- xnkcoach.id section 08 has one card per app, "Untuk coach" (XNK Coach) and "Untuk klien" (XNK), each with Android, iPhone, Windows and Mac links to `/aplikasi/?untuk=<coach|klien>#<android|iphone|windows|mac>`. The "Pasang dari browser" card is gone.
+- `/aplikasi/` without `?untuk=` shows only the choice "Saya coach" / "Saya klien"; nothing can be downloaded before it is made. The big button names the app.

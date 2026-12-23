@@ -46,19 +46,25 @@ test('the one right button first, the others below, Vinna and both languages', (
   assert.match(id, /hreflang="en" href="https:\/\/xnkcoach\.id\/en\/aplikasi\/"/);
   assert.match(en, /<html lang="en">/);
   const a = run(id, 'Android', '?untuk=klien');
-  assert.match(a.main.innerHTML, /Unduh untuk Android/);
+  assert.match(a.main.innerHTML, /Unduh XNK untuk Android/);
   assert.match(a.main.innerHTML, /href="[^"]*\/XNK-Android\.apk"/);
   assert.match(a.main.innerHTML, /2,0 MB · Versi 34/);
   assert.match(a.others.innerHTML, /XNK-Windows\.msi/);
-  const c = run(id, 'Android');
-  assert.match(c.main.innerHTML, /XNK-Coach-Android\.apk/, 'coach is the default on xnkcoach.id');
-  const i = run(en, 'iPhone');
+  const c = run(id, 'Android', '?untuk=coach');
+  assert.match(c.main.innerHTML, /Unduh XNK Coach untuk Android/);
+  assert.match(c.main.innerHTML, /XNK-Coach-Android\.apk/);
+  for (const q of ['', '?untuk=lain']) {
+    const none = run(id, 'Android', q);
+    assert.ok(none.main.hidden && none.others.hidden && !none.main.innerHTML, 'no app before coach or client is chosen');
+  }
+  assert.match(id, /<b>Saya coach<\/b><span>XNK Coach<\/span>[\s\S]*<b>Saya klien<\/b><span>XNK<\/span>/);
+  const i = run(en, 'iPhone', '?untuk=klien');
   assert.match(i.main.innerHTML, /Add to Home Screen/);
   assert.match(i.main.innerHTML, /Notifications only work/);
   assert.ok(!/\.apk/.test(i.main.innerHTML));
-  assert.match(run(id, 'Windows', '', '#iphone').main.innerHTML, /Tambah ke Layar Utama/);
+  assert.match(run(id, 'Windows', '?untuk=coach', '#iphone').main.innerHTML, /Tambah ke Layar Utama/);
   const v = A.page({ lang: 'id', keys: [['coach', 'vinna-coach'], ['klien', 'vinna']], release: null, url: 'https://coachvin.my.id/aplikasi/', brand: 'Coach Vinna', logo: '/icon-192.png', theme: '/aplikasi/theme.x.css' });
-  assert.match(run(v, 'Windows').main.innerHTML, /Coach-Vinna-Windows\.msi/);
+  assert.match(run(v, 'Windows', '?untuk=coach').main.innerHTML, /Coach-Vinna-Windows\.msi/);
   assert.ok(!/border-radius:\s*999px/.test(id), 'no pill buttons');
   const css = /href="\/(aplikasi\/theme\.[0-9a-f]+\.css)"/.exec(id);
   assert.ok(css && files[css[1]] === A.themeFile().body, 'the panel theme, like the login page');
