@@ -1,6 +1,6 @@
 # Phase AN: coach fixes (T-3500…T-3506)
 
-Status: **planned** (2026-12-23). Nothing is built until Zan approves this plan. After it comes [Phase AO, the apps](../apps/README.md).
+Status: **built and live** (2026-12-23 19:23 WIB, PR 377, engine pinned to `01bb33d`). Way back: revert PR 377 and pin the engine to `e064b88`; the appended columns can stay. Next: [Phase AO, the apps](../apps/README.md).
 
 Two coaches gave feedback, and Zan added three points of their own. Everything here ships together, on one day, to every coach.
 
@@ -23,6 +23,8 @@ Two coaches gave feedback, and Zan added three points of their own. Everything h
 | N13 | Release to every coach at once, on by default. |
 | N14 | Coaches get a one-time "Yang baru" note in the app. Zan sends a prepared WhatsApp text to the two feedback coaches. |
 | N15 | The Dashboard does not change (Claude's reading of Zan's screenshot, told to Zan). |
+
+**Changed while reviewing the screens (Zan, 2026-12-23), these win over the table:** N5's slim rows were rejected, the Klien list keeps the original cards; every screen keeps the original look (less text, clean dividers, more contrast, no new layout) and all its graphics; explanations sit behind a "?"; body progress is a spider chart; the program profile on the Latihan tab is four small tiles.
 
 Coach 1 also said the schedule and the remaining sessions help most: keep both easy to see on every screen touched here.
 
@@ -52,7 +54,7 @@ problem twice.
    "after" set in `/mnt/project-files/coachfix/<task>/`. They are **not** sent to Zan one by one (N12); T-3506 sends one set.
 6. Tick the task here in the same commit.
 
-- [x] T-3500 · [x] T-3501 · [x] T-3502 · [x] T-3503 · [x] T-3504 · [x] T-3505 · [ ] T-3506
+- [x] T-3500 · [x] T-3501 · [x] T-3502 · [x] T-3503 · [x] T-3504 · [x] T-3505 · [x] T-3506
 
 ## Rules for every screen here
 
