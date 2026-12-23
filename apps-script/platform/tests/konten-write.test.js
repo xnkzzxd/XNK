@@ -23,6 +23,11 @@ test('carousel: layouts fixed, last slide is the end, screens matched by name', 
   assert.equal(r.slides[1].screen, '');
 });
 
+test('carousel: a number slide without a number becomes a title slide', () => {
+  const r = parseCarousel('{"slides":[{"layout":"number","headline":"7 chat"},{"layout":"number","headline":"Sering dihujani chat?"},{"layout":"end","headline":"C"}]}', []);
+  assert.deepEqual(r.slides.map((s) => s.layout), ['number', 'title', 'end']);
+});
+
 test('carousel: no gallery means no phone slides; junk is refused', () => {
   const r = parseCarousel('{"slides":[{"layout":"phone","headline":"A"},{"layout":"phone","headline":"B"}]}', []);
   assert.deepEqual(r.slides.map((s) => s.layout), ['title', 'end']);

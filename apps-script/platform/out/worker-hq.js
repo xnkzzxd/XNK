@@ -3873,6 +3873,7 @@ function parseCarousel(text, screens) {
     let layout = last ? 'end' : LAYOUTS.indexOf(x.layout) === -1 || x.layout === 'end' ? 'title' : x.layout;
     const screen = byName.get(clip(x.screen, 200).toLowerCase()) || '';
     if (layout === 'phone' && !screens.length) layout = 'title';
+    if (layout === 'number' && !/\d/.test(clip(x.headline, 90))) layout = 'title'; // a number slide without a number
     return { layout, headline: clip(x.headline, 90), hand: clip(x.hand, 40), screen: layout === 'phone' ? screen : '' };
   });
   return { title: clip(j && j.title, 60), slides };
