@@ -1,0 +1,205 @@
+'use strict';
+// XNK Konten in a real browser (T-3553): the page of tools/konten-dev.js on a phone, half a window and a laptop, light and
+// dark. Checks what a person does (write, plan, pictures, poster, posting, reminder link, no signal, helper) and the look
+// rules: no sideways scroll, small text ≥ 13 px and ≥ 7:1 (≥ 4.5:1 when secondary), touch targets ≥ 44 px, no errors.
+//   XNK_PG_URL=postgres://… node apps-script/platform/tools/konten-check.js [outDir]      (DPR=2 for screenshots to show)
+const path = require('path');
+const fs = require('fs');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { start, day, KEYS } = require('./konten-dev.js');
+const OUT = path.resolve(process.argv[2] || 'dist/konten-shots');
+const PNG = (w, h, rgb) => { // a flat picture, made without a library
+  const zlib = require('zlib'), row = Buffer.alloc(1 + w * 3); for (let i = 0; i < w; i++) { row[1 + i * 3] = rgb[0]; row[2 + i * 3] = rgb[1] + (i * 60 / w | 0); row[3 + i * 3] = rgb[2]; }
+  const raw = zlib.deflateSync(Buffer.concat(Array(h).fill(row)));
+  const chunk = (t, d) => { const b = Buffer.concat([Buffer.from(t), d]), c = Buffer.alloc(4), l = Buffer.alloc(4); l.writeUInt32BE(d.length); c.writeUInt32BE(zlib.crc32 ? zlib.crc32(b) : crc(b)); return Buffer.concat([l, b, c]); };
+  const crc = (b) => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = c & 1 ? c >>> 1 ^ 0xEDB88320 : c >>> 1; } return ~c >>> 0; };
+  const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', raw), chunk('IEND', Buffer.alloc(0))]);
+};
+/** In the page: contrast, size and target rules for what is on screen. */
+function audit() {
+  const out = [], lum = c => { const f = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+  const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const rgba = s => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+  const band = document.querySelector('.band');
+  const bgOf = (e) => { const r = e.getBoundingClientRect(), b = band && band.getBoundingClientRect(); if (b && e.closest('#view > *') && !e.closest('.card, .hero, .seg') && r.bottom <= b.bottom + 2) return rgba(getComputedStyle(band).backgroundColor); for (; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c[3] > .95) return c; } return [255, 255, 255, 1]; };
+  const root = document.querySelector('#layers > .sheet:last-child .sheet-card') || (document.querySelector('#app.hide') ? document.querySelector('#login') : document.querySelector('#app'));
+  const seen = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && !e.closest('[hidden], .sr, .hide'); };
+  root.querySelectorAll('*').forEach((e) => {
+    if (!seen(e)) return;
+    const own = [].some.call(e.childNodes, n => n.nodeType === 3 && n.textContent.trim());
+    if (own && !e.closest('svg, option')) {
+      const s = getComputedStyle(e), px = parseFloat(s.fontSize), f = rgba(s.color), b = bgOf(e), a = lum(f) + .05, z = lum(b) + .05, k = a > z ? a / z : z / a;
+      const nav = e.closest('.tabbar'), min = e.matches('.sub, .soft, .lbl, .kicker, .tag.mut, .wordsub, .val, .legend *, .dow, .seg button, .help i, .fld > span, .empty, .err, .ev, .cnt') || nav || e.closest('button[disabled]') ? 4.5 : 7;
+      if (k < min) out.push('kontras ' + k.toFixed(1) + ': ' + e.textContent.trim().slice(0, 30));
+      if (px < (nav ? 12 : 13)) out.push('huruf ' + px + ' px: ' + e.textContent.trim().slice(0, 30));
+    }
+    if (e.matches('button, a, input:not([type=file]):not([type=range]), select, textarea') && !e.matches('.sheet-scrim, .ev, .sw')) { const r = e.getBoundingClientRect(); if (r.height < 43.5) out.push('sasaran ' + Math.round(r.height) + ' px: ' + (e.textContent.trim() || e.id || e.getAttribute('aria-label') || '').slice(0, 30)); }
+    if (e.matches('button, .tag') && parseFloat(getComputedStyle(e).borderRadius) * 2 >= e.getBoundingClientRect().height && !e.matches('.sw, .day, .help')) out.push('pil: ' + e.textContent.trim().slice(0, 30));
+  });
+  if (document.documentElement.scrollWidth > innerWidth + 1 || root.scrollWidth > root.clientWidth + 1) out.push('geser ke samping');
+  return [...new Set(out)];
+}
+
+async function run() {
+  fs.mkdirSync(OUT, { recursive: true });
+  const problems = [], browser = await chromium.launch(), screen = PNG(390, 844, [40, 90, 120]), photo = PNG(900, 1200, [150, 110, 90]);
+  const SIZES = [{ n: 'hp', w: 390, h: 844 }, { n: 'setengah', w: 716, h: 767 }, { n: 'laptop', w: 1366, h: 768 }];
+  const one = async (dev, scheme, port) => {
+    const D = await start(port), phone = dev.n === 'hp', tag = dev.n + (scheme === 'dark' ? '-gelap' : '-terang');
+    const ctx = await browser.newContext({ viewport: { width: dev.w, height: dev.h }, deviceScaleFactor: Number(process.env.DPR || 1), colorScheme: scheme, hasTouch: phone, isMobile: phone, locale: 'id-ID', permissions: ['clipboard-read', 'clipboard-write'], acceptDownloads: true });
+    await ctx.addInitScript(() => { if (matchMedia('(pointer: coarse)').matches) { navigator.canShare = () => true; navigator.share = (o) => { window.__shared = o.files.map(f => f.name + ' ' + f.type + ' ' + f.size); return Promise.resolve(); }; } });
+    const page = await ctx.newPage(), calls = [];
+    let quiet = false;
+    page.on('pageerror', e => problems.push(tag + ': ' + e.message));
+    page.on('console', m => { if (m.type() === 'error' && !quiet && !/fonts\.g|ERR_CERT|ERR_NAME|ERR_CONN/.test(m.text())) problems.push(tag + ': ' + m.text()); });
+    page.on('request', (r) => { if (r.method() === 'POST') calls.push(JSON.parse(r.postData()).fn); });
+    const vis = s => page.locator(s + ':visible').last(), tap = s => vis(s).click(), sheet = s => page.locator('#layers > .sheet').last().locator(s);
+    const idle = () => page.waitForFunction(() => !localStorage.getItem('xnkkonten:queue') && !document.querySelector('.pics .up'));
+    const shot = async (name) => { await page.waitForTimeout(300); for (const x of await page.evaluate(audit)) problems.push(tag + ' ' + name + ': ' + x); await page.screenshot({ path: path.join(OUT, tag + '-' + name + '.png') }); };
+    try {
+      await page.goto(D.url); await shot('0-masuk');
+      await page.fill('#pin', '1'); await tap('#login-go'); await page.waitForFunction(() => /PIN salah/.test(document.getElementById('login-err').textContent));
+      await page.fill('#pin', '123456'); await tap('#login-go'); await page.waitForSelector('.next-t');
+      assert.deepEqual(calls.filter(c => c !== 'kontenLogin'), ['kontenBoot'], 'one call opens the page');
+      await page.waitForTimeout(400); await shot('1-beranda');
+
+      // A new post from the calendar: written, pictures uploaded, a poster made, planned, saved by closing.
+      await tap('[data-tab="cal"]'); await shot('2-kalender');
+      await tap('[data-act="day"][data-day="' + day(1).slice(0, 7) + '-' + day(1).slice(8) + '"]').catch(() => {});
+      await tap('[data-act="new"]'); await sheet('#e-title').fill('Post dari tes');
+      await sheet('#e-day').fill(day(1)); await sheet('#e-time').selectOption('19:00');
+      await sheet('[data-act="status"][data-v="siap"]').click();
+      assert.match(await page.textContent('#toast'), /caption atau gambar/, 'Siap waits for text or a picture');
+      await sheet('#e-caption').fill('Halo coach.\n\nIni caption dari tes.'); await sheet('#e-hashtags').fill('#satu #dua #tiga #empat #lima #enam');
+      assert.match(await sheet('#e-nets').textContent(), /6 hashtag, maks\. 5/);
+      await sheet('#e-hashtags').fill('#satu #dua');
+      await sheet('#e-file').setInputFiles([{ name: 'a.png', mimeType: 'image/png', buffer: photo }, { name: 'b.png', mimeType: 'image/png', buffer: PNG(1200, 900, [60, 80, 120]) }]);
+      await page.waitForFunction(() => document.querySelectorAll('.pics [data-act="pic"]').length === 2);
+      await sheet('[data-act="maker"]').click(); await page.waitForTimeout(500); await shot('3-pilih-poster');
+      await sheet('[data-v="foto"]').click(); await sheet('[data-kf="title"]').fill('Judul poster dari tes'); await sheet('#k-file').setInputFiles({ name: 'c.png', mimeType: 'image/png', buffer: photo });
+      await page.waitForFunction(() => document.getElementById('k-ph').textContent === 'Ganti foto');
+      const cv = await sheet('#k-cv').boundingBox(), hash = () => page.evaluate(() => { const c = document.getElementById('k-cv'), d = c.getContext('2d').getImageData(200, 100, 600, 400).data; let h = 0; for (let i = 0; i < d.length; i += 97) h = (h * 31 + d[i]) | 0; return h; });
+      await sheet('#k-zoom').fill('1.8'); await page.waitForTimeout(150); const h1 = await hash();
+      await page.mouse.move(cv.x + cv.width / 2, cv.y + 60); await page.mouse.down(); await page.mouse.move(cv.x + cv.width / 2 - 60, cv.y + 40, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(150);
+      assert.notEqual(await hash(), h1, 'dragging moves the photo');
+      await shot('4-poster');
+      await sheet('[data-act="k-save"]').click();
+      await page.waitForFunction(() => document.querySelectorAll('.pics [data-act="pic"]').length === 3 && !document.querySelector('.pics .up'));
+      await sheet('[data-act="status"][data-v="siap"]').click(); await page.evaluate(() => { document.querySelector('#layers .sheet:last-child .sheet-body').scrollTop = 0; }); await shot('5-post');
+      // The poster opens again with its texts; a copy becomes the next slide.
+      await sheet('[data-act="pic"]').nth(2).click(); await page.waitForTimeout(200); await shot('6-gambar');
+      await sheet('[data-act="pic-copy"]').click(); await page.waitForSelector('#k-cv'); assert.equal(await sheet('[data-kf="title"]').inputValue(), 'Judul poster dari tes');
+      await sheet('[data-kf="title"]').fill('Slide kedua'); await sheet('[data-act="k-save"]').click();
+      await page.waitForFunction(() => document.querySelectorAll('.pics [data-act="pic"]').length === 4 && !document.querySelector('.pics .up'));
+      await sheet('[data-act="pic"]').nth(3).click(); await sheet('[data-act="pic-left"]').click(); await page.waitForFunction(() => document.querySelectorAll('#layers .sheet').length === 1);
+      await sheet('.foot [data-act="close"]').click(); await idle();
+      let p = (await D.ask(D.tok, 'kontenBoot')).posts.filter(x => x.title === 'Post dari tes')[0];
+      assert.deepEqual([p.status, p.day, p.time, p.nMedia, p.approved, p.networks.join()], ['siap', day(1), '19:00', 4, true, 'instagram,tiktok']);
+      assert.deepEqual(p.media.map(m => m.poster), [false, false, true, true]);
+
+      // Undo, list view, reload from the device copy.
+      await page.reload(); await page.waitForSelector('.next-t'); await tap('[data-tab="cal"]'); await tap('[data-act="calview"][data-v="daftar"]');
+      if (day(1).slice(0, 7) !== day(0).slice(0, 7)) await tap('[data-act="mon"][data-n="1"]');
+      await shot('7-daftar');
+      await page.locator('#view [data-act="post"]', { hasText: 'Post dari tes' }).click(); await sheet('#e-title').fill('Judul baru'); await page.keyboard.press('Escape');
+      await page.waitForFunction(() => /Disimpan/.test(document.getElementById('toast').textContent)); await tap('#toast button'); await idle(); await page.waitForTimeout(100);
+      assert.ok((await D.ask(D.tok, 'kontenBoot')).posts.some(x => x.title === 'Post dari tes'), 'undo');
+
+      // On the day: one tap copies the caption and hands over the pictures; then Terbit.
+      await page.goto(D.url + '?buka=' + p.id); await page.waitForSelector('#g-share:not([disabled])'); await page.waitForTimeout(200); await shot('8-posting');
+      const down = phone ? null : page.waitForEvent('download');
+      await tap('#g-share'); await page.waitForFunction(() => /Caption tersalin/.test(document.getElementById('toast').textContent));
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'Halo coach.\n\nIni caption dari tes.\n\n#satu #dua');
+      if (phone) { const s = await page.evaluate(() => window.__shared); assert.equal(s.length, 4); assert.match(s[0], /^xnk-.*-01\.jpg image\/jpeg/); } else assert.match((await down).suggestedFilename(), /^xnk-.*-01\.jpg$/);
+      await tap('[data-act="g-done"]'); await idle();
+      assert.equal((await D.ask(D.tok, 'kontenBoot')).posts.filter(x => x.id === p.id)[0].status, 'terbit');
+
+      // No signal: the change is on screen, kept on the device, sent later once.
+      quiet = true; D.st.down = true; await tap('[data-tab="home"]'); await tap('[data-act="new"]'); await sheet('#e-title').fill('Ide tanpa sinyal'); await sheet('.foot [data-act="close"]').click();
+      await page.waitForFunction(() => /Belum tersambung/.test(document.getElementById('toast').textContent)); assert.ok(await page.locator('#view', { hasText: 'Ide tanpa sinyal' }).count());
+      await page.reload(); await page.waitForSelector('.next-t'); assert.ok(await page.locator('#view', { hasText: 'Ide tanpa sinyal' }).count(), 'still there after a reload');
+      D.st.down = false; await page.waitForSelector('#sync:not([hidden])'); await tap('#sync'); await idle(); quiet = false;
+      assert.equal((await D.ask(D.tok, 'kontenBoot')).posts.filter(x => x.title === 'Ide tanpa sinyal').length, 1);
+
+      // Poster tab: save into a new post. Every template on every size and tone draws inside its canvas.
+      await tap('[data-tab="poster"]'); await page.waitForTimeout(500); await shot('9-poster');
+      await tap('[data-v="harga"]'); await page.waitForTimeout(300); await shot('10-harga');
+      await sheet('[data-act="k-save"]').click(); await shot('11-simpan-ke'); await sheet('[data-act="k-to"][data-k=""]').click();
+      await page.waitForFunction(() => document.querySelectorAll('.pics [data-act="pic"]').length === 1 && !document.querySelector('.pics .up')); await sheet('.foot [data-act="close"]').click(); await idle();
+      await tap('[data-tab="set"]'); await tap('[data-act="help"]'); await shot('12-setelan');
+      assert.equal(await page.evaluate(() => history.state.d), 0);
+
+      // AI keys: pasted, tested and set up by the server; the key itself never comes back.
+      await tap('[data-act="ai-keys"]'); await page.waitForSelector('#i-key'); await shot('14-kunci-kosong');
+      for (const x of KEYS.slice(0, 2)) { const n = await page.locator('[data-act="i-one"]').count(); await sheet('#i-key').fill(x); await sheet('[data-act="i-add"]').click(); await page.waitForFunction(c => document.querySelectorAll('[data-act="i-one"]').length === c + 1, n); }
+      assert.ok(!(await page.content()).includes(KEYS[0])); await page.waitForTimeout(200); await shot('15-kunci');
+      const main = sheet('[data-step="caption"][data-side="main"]'), keyOf = await main.evaluate(e => [...e.options].filter(x => x.value && !x.selected)[0].value);
+      await sheet('[data-step="caption"][data-side="backup"]').selectOption(''); await page.waitForFunction(() => /Langkah diganti/.test(document.getElementById('toast').textContent)); await main.selectOption(keyOf); await page.waitForTimeout(400);
+      assert.equal((await D.ask(D.tok, 'kontenAiInfo')).steps.filter(x => x.id === 'caption')[0].main, keyOf);
+      await sheet('[data-act="i-one"]').first().click(); await page.waitForTimeout(200); await shot('16-satu-kunci'); await page.keyboard.press('Escape'); await page.waitForTimeout(200); await page.keyboard.press('Escape'); await page.waitForSelector('#layers .sheet', { state: 'detached' });
+      await tap('[data-act="ai-style"]'); await page.waitForSelector('#y-suara'); await sheet('#y-suara').fill('aku, santai, jujur'); await sheet('#y-larangan').fill('gila, wajib'); await sheet('#y-cta').fill('Coba gratis di xnkcoach.id/daftar'); await shot('17-gaya');
+      await sheet('.foot [data-act="close"]').click(); await page.waitForFunction(() => /Gaya disimpan/.test(document.getElementById('toast').textContent));
+      await tap('[data-act="screens"]'); await page.waitForSelector('[data-act="s-add"]'); await sheet('#s-file').setInputFiles([{ name: 'Jadwal klien.png', mimeType: 'image/png', buffer: screen }, { name: 'Beranda coach.png', mimeType: 'image/png', buffer: photo }]);
+      await page.waitForFunction(() => document.querySelectorAll('[data-act="s-one"]').length === 2); await shot('18-layar');
+      await sheet('[data-act="s-one"]').first().click(); await sheet('#s-name').fill('Beranda coach 2'); await sheet('[data-act="s-save"]').click(); await page.waitForFunction(() => /Beranda coach 2/.test(document.getElementById('s-list').textContent)); await sheet('[data-act="s-one"]').first().click(); await sheet('#s-name').fill('Beranda coach'); await sheet('[data-act="s-save"]').click(); await page.waitForFunction(() => !/coach 2/.test(document.getElementById('s-list').textContent)); await page.keyboard.press('Escape'); await page.waitForSelector('#layers .sheet', { state: 'detached' });
+
+      // The AI writes a carousel, its caption and the Threads text into a new post; slides stay editable.
+      const slidesIn = () => page.waitForFunction(() => !document.querySelector('#a-go') && !document.querySelector('.pics .up'), null, { timeout: 60000 });
+      await tap('[data-tab="home"]'); await tap('[data-act="new"]'); await sheet('[data-act="net"][data-v="threads"]').click(); await sheet('[data-act="ai"]').click();
+      await sheet('#a-idea').fill('Klien booking sendiri, coach tidak perlu chat'); await sheet('[data-act="help"]').click(); await shot('19-ai'); await sheet('#a-go').click(); await slidesIn();
+      assert.equal(await sheet('.pics [data-act="pic"]').count(), 6); assert.equal(await sheet('#e-title').inputValue(), 'Booking tanpa chat');
+      assert.match(await sheet('#e-caption').inputValue(), /tujuh chat/); assert.equal(await sheet('#e-hashtags').inputValue(), '#personaltrainer #coachpt #ptindonesia'); assert.match(await sheet('#e-threads').inputValue(), /lewat chat/);
+      await page.evaluate(() => { document.querySelector('#layers .sheet:last-child .sheet-body').scrollTop = 0; }); await page.waitForTimeout(400); await shot('20-carousel');
+      await sheet('[data-act="cek"]').click(); await sheet('.issue').first().waitFor(); await sheet('#e-cek').scrollIntoViewIfNeeded(); await shot('21-cek-gaya'); assert.match(await sheet('#e-cek').textContent(), /agak kaku/);
+      await sheet('[data-act="pic"]').nth(0).click(); await sheet('[data-act="pic-edit"]').click(); await page.waitForSelector('#k-lay'); await page.waitForTimeout(400); await shot('22-slide');
+      await sheet('#k-hint').fill('lebih pendek'); await sheet('[data-act="k-again"]').click(); await page.waitForFunction(() => document.querySelector('[data-kf="title"]').value === 'Klien pilih jam sendiri');
+      await sheet('#k-lay').selectOption('s-title'); assert.equal(await sheet('[data-act="k-screen"]').count(), 0); await sheet('#k-lay').selectOption('s-phone'); await sheet('[data-act="k-screen"]').click(); await page.waitForSelector('[data-act="s-one"]'); await shot('23-pilih-layar'); await sheet('[data-act="s-one"]').first().click(); await page.waitForFunction(() => document.querySelectorAll('[data-act="s-one"]').length === 0);
+      await sheet('[data-act="k-save"]').click(); await page.waitForFunction(() => !document.querySelector('#k-cv') && document.querySelectorAll('.pics [data-act="pic"]').length === 6 && !document.querySelector('.pics .up'));
+      // Again with fewer slides: asks once, replaces the old ones, leaves the caption alone.
+      await sheet('#e-caption').fill('Caption tulisan sendiri'); await sheet('[data-act="ai"]').click(); await sheet('#a-n').selectOption('4'); await sheet('#a-go').click(); assert.match(await page.textContent('#toast'), /6 slide lama/); await sheet('#a-go').click(); await slidesIn();
+      await page.waitForFunction(() => document.querySelectorAll('.pics [data-act="pic"]').length === 4); assert.equal(await sheet('#e-caption').inputValue(), 'Caption tulisan sendiri');
+      await sheet('[data-act="ai"]').click(); await sheet('[data-act="ai-what"][data-v="caption"]').click(); await sheet('#a-go').click(); await slidesIn(); await page.waitForFunction(() => /tujuh chat/.test(document.getElementById('e-caption').value));
+      await tap('#toast button'); assert.equal(await sheet('#e-caption').inputValue(), 'Caption tulisan sendiri', 'undo');
+      await sheet('.foot [data-act="close"]').click(); await idle();
+      let c = (await D.ask(D.tok, 'kontenBoot')).posts.filter(x => x.title === 'Booking tanpa chat')[0];
+      assert.deepEqual(c.media.map(m => m.tpl), ['s-phone', 's-number', 's-title', 's-end']); assert.match(c.threads, /lewat chat/); assert.match(c.idea, /Klien booking/);
+      const pic1 = await D.ask(D.tok, 'kontenMediaGet', c.media[0].id); assert.match(pic1.data, /^data:image\/png/);
+      if (phone && scheme === 'light') { fs.mkdirSync(path.join(OUT, 'slide'), { recursive: true }); for (const [i, m] of c.media.entries()) fs.writeFileSync(path.join(OUT, 'slide', (i + 1) + '.png'), Buffer.from((await D.ask(D.tok, 'kontenMediaGet', m.id)).data.split(',')[1], 'base64')); }
+      // A slide moved in as text only is drawn when the post opens. Threads has its own copy button.
+      await D.sql`insert into hq_content_media (id, content_id, pos, type, design) values ('tunda1', ${c.id}, 9, '', ${D.sql.json({ tpl: 's-title', f: { title: 'Belum digambar', hand: 'pindahan' } })})`;
+      await page.reload(); await page.waitForSelector('.next-t'); await page.goto(D.url + '?buka=' + c.id); await page.waitForSelector('#g-share:not([disabled])'); await page.waitForTimeout(500); await shot('24-posting-threads');
+      await sheet('[data-act="g-copy"][data-v="threads"]').click(); await page.waitForTimeout(100); assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^Kalian masih atur/);
+      c = (await D.ask(D.tok, 'kontenBoot')).posts.filter(x => x.id === c.id)[0]; assert.equal(c.media.length, 5); assert.match((await D.ask(D.tok, 'kontenMediaGet', c.media[4].id)).data, /^data:image\/png/);
+      await page.keyboard.press('Escape'); await page.waitForSelector('#layers .sheet', { state: 'detached' });
+
+      // Delete asks first; then log out clears the device.
+      await tap('[data-tab="home"]'); await page.locator('#view [data-act="post"]', { hasText: 'Ide tanpa sinyal' }).click(); await sheet('[data-act="del"]').click(); await shot('13-hapus'); await sheet('[data-act="del-go"]').click();
+      await page.waitForFunction(() => !/Ide tanpa sinyal/.test(document.getElementById('view').textContent) && !document.querySelector('#layers .sheet'));
+      await tap('[data-tab="set"]'); await tap('[data-act="logout"]'); await page.waitForSelector('#login:not(.hide)');
+      assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), []);
+
+      // Helper: no Terbit, no Setujui, no reminder, no delete; the owner sees "Perlu cek".
+      await page.fill('#pin', '654321'); await tap('#login-go'); await page.waitForSelector('.next-t');
+      await page.locator('#view [data-act="post"]', { hasText: 'Takut ribet' }).first().click();
+      assert.equal(await sheet('[data-act="status"][data-v="terbit"], [data-act="del"], [data-act="approve"]').count(), 0);
+      await sheet('[data-act="status"][data-v="siap"]').click(); await sheet('.foot [data-act="close"]').click(); await idle();
+      await tap('[data-tab="set"]'); assert.equal(await page.locator('[data-act="push"], [data-act="ai-keys"], [data-act="ai-style"]').count(), 0); await tap('[data-act="logout"]');
+      await page.fill('#pin', '123456'); await tap('#login-go'); await page.waitForSelector('.next-t'); await page.waitForFunction(() => /Perlu cek/.test(document.getElementById('view').textContent));
+      await page.locator('#view [data-act="post"]', { hasText: 'Takut ribet' }).first().click(); await sheet('[data-act="approve"]').click(); await page.waitForFunction(() => /Disetujui/.test(document.getElementById('toast').textContent));
+    } catch (e) { problems.push(tag + ': ' + (e.stack || e).toString().split('\n').slice(0, 6).join(' | ')); await page.screenshot({ path: path.join(OUT, tag + '-GAGAL.png') }).catch(() => {}); }
+    if (dev === SIZES[0] && scheme === 'light') {   // every template × size × tone, for the eye
+      const sheets = await page.evaluate(async () => { await POSTER.fonts(); const out = []; for (const t of POSTER.ORDER.concat(POSTER.SLIDES)) for (const s of POSTER.TPL[t].slide ? ['feed'] : Object.keys(POSTER.SIZES)) { const c = document.createElement('canvas'), d = POSTER.fresh(t); d.size = s; d.tone = s === 'kotak' ? 'putih' : d.tone; POSTER.draw(c, d, null, { scale: .5 }); out.push([t + '-' + s, c.toDataURL('image/png')]); } return out; });
+      fs.mkdirSync(path.join(OUT, 'poster'), { recursive: true });
+      for (const [n, u] of sheets) fs.writeFileSync(path.join(OUT, 'poster', n + '.png'), Buffer.from(u.split(',')[1], 'base64'));
+    }
+    await ctx.close(); await D.stop();
+  };
+  const jobs = SIZES.flatMap(d => ['light', 'dark'].map(c => [d, c])).map((j, i) => () => one(j[0], j[1], 8792 + i));
+  await Promise.all([0, 1, 2].map(async () => { while (jobs.length) await jobs.shift()(); }));   // three at a time
+  await browser.close();
+  if (problems.length) { console.error([...new Set(problems)].join('\n')); process.exitCode = 1; } else console.log('konten-check: ok, shots in ' + path.relative(process.cwd(), OUT));
+}
+if (!process.env.XNK_PG_URL) { console.error('Set XNK_PG_URL (a local Postgres).'); process.exit(1); }
+run().catch((e) => { console.error(e); process.exit(1); });

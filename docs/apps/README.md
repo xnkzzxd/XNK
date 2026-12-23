@@ -15,6 +15,7 @@ Status: **planned** (2026-12-23). Starts after [Phase AN, the coach fixes](../co
 | O7 | Content Manager = XNK's own social media **and** the content inside the apps. |
 | O8 | Zan uses it now, a helper later. The helper must never see coach, client or money data. |
 | O9 | The app prepares a post and reminds; Zan posts by hand. No social account is connected. |
+| O11 | Content Manager: konten.xnkcoach.id; networks Instagram, TikTok and Threads. |
 | O10 | Tips Zan publishes show at once to **all coaches and all clients**, also clients of other coaches. |
 
 ## The apps
@@ -26,7 +27,7 @@ All are thin shells around web pages, so a web release updates all of them. New 
 | Client "XNK" | app.xnkcoach.id | ready | ready | ready | Home Screen |
 | Coach "XNK Coach" | coach.xnkcoach.id | ready | + | + | Home Screen |
 | Owner "XNK HQ" | xnkcoach.id/adminxnk | + | + | + | Home Screen |
-| Content "XNK Konten" | to choose in T-3553 | + | + | + | Home Screen |
+| Content "XNK Konten" | konten.xnkcoach.id | + | + | + | Home Screen |
 | "Coach Vinna" (coach) | coachvin.my.id | + | + | + | Home Screen |
 | "Vinna" (client) | coachvin.my.id/klien/ | + | + | + | Home Screen |
 
@@ -43,7 +44,7 @@ Note: today the client page on coachvin.my.id installs as "Coach Vinna", so T-35
 | T-3553 Content Manager: social media | [T-3553-content-social.md](T-3553-content-social.md) | — | Opus 5.6 | high |
 | T-3554 Content Manager: content in the apps | [T-3554-content-in-app.md](T-3554-content-in-app.md) | T-3553 | Opus 5.6 | high |
 
-- [ ] T-3550 · [ ] T-3551 · [x] T-3552 · [ ] T-3553 · [ ] T-3554
+- [ ] T-3550 · [ ] T-3551 · [x] T-3552 · [x] T-3553 (built, not live) · [ ] T-3554
 
 Then T-3180 pick-who-stays ([platform/TODO.md](../platform/TODO.md)), then Phase AM Wave 6+ ([world/](../world/README.md)).
 Way of working, screen rules and approval: the same as in [coachfix/README.md](../coachfix/README.md), with the release branch `claude/six-apps`.

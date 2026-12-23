@@ -1,0 +1,75 @@
+'use strict';
+// What the AI writer of XNK Konten asks and reads back (adapters/konten-write.js). Pure.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { parseJson, parseCarousel, parseSlide, parseCaption, parseThreads, parseStyle, styleCheck, styleText, cleanStyle, carouselPrompt } = require('../adapters/konten-write.js');
+
+const style = { suara: 'aku, santai', cta: 'Coba gratis di xnkcoach.id/daftar', larangan: ['gila', 'wajib', 'coach PT'], hindari: ['hitung mundur', 'harga promo', 'nama pemilik'], emoji: 'satu' };
+
+test('JSON is found inside fences and chatter', () => {
+  assert.deepEqual(parseJson('Ini:\n```json\n{"a":1}\n```'), { a: 1 });
+  assert.deepEqual(parseJson('[1,2]'), [1, 2]);
+  assert.equal(parseJson('tidak ada'), null);
+  assert.equal(parseJson('{rusak'), null);
+});
+
+test('carousel: layouts fixed, last slide is the end, screens matched by name', () => {
+  const screens = [{ id: 's1', name: 'Booking · pilih jam' }];
+  const r = parseCarousel('{"title":"Booking tanpa chat","slides":[{"layout":"phone","headline":"Satu","hand":"a","screen":"booking · PILIH jam"},{"layout":"aneh","headline":"Dua","screen":"x"},{"layout":"end","headline":"COBA GRATIS"},{"layout":"title","headline":"Tiga"}]}', screens);
+  assert.equal(r.title, 'Booking tanpa chat');
+  assert.equal(r.slides.length, 4);
+  assert.deepEqual(r.slides.map((s) => s.layout), ['phone', 'title', 'title', 'end']);
+  assert.equal(r.slides[0].screen, 's1');
+  assert.equal(r.slides[1].screen, '');
+});
+
+test('carousel: a number slide without a number becomes a title slide', () => {
+  const r = parseCarousel('{"slides":[{"layout":"number","headline":"7 chat"},{"layout":"number","headline":"Sering dihujani chat?"},{"layout":"end","headline":"C"}]}', []);
+  assert.deepEqual(r.slides.map((s) => s.layout), ['number', 'title', 'end']);
+});
+
+test('carousel: no gallery means no phone slides; junk is refused', () => {
+  const r = parseCarousel('{"slides":[{"layout":"phone","headline":"A"},{"layout":"phone","headline":"B"}]}', []);
+  assert.deepEqual(r.slides.map((s) => s.layout), ['title', 'end']);
+  assert.equal(parseCarousel('{"slides":[]}', []), null);
+  assert.equal(parseCarousel('halo', []), null);
+});
+
+test('long text is clipped', () => {
+  const r = parseSlide(JSON.stringify({ headline: 'x'.repeat(300), hand: 'y'.repeat(300) }));
+  assert.equal(r.headline.length, 90);
+  assert.equal(r.hand.length, 40);
+  assert.equal(parseSlide('{"headline":" "}'), null);
+});
+
+test('caption and style answers', () => {
+  assert.deepEqual(parseCaption('{"caption":" Halo ","hashtags":["a","#B","b"]}'), { caption: 'Halo', hashtags: '#a #B' });
+  assert.deepEqual(parseCaption(JSON.stringify({ caption: 'Halo\n\n#a #b #c #d #e #f' })), { caption: 'Halo', hashtags: '#a #b #c #d #e' }, 'tags at the end move out, five at most');
+  assert.deepEqual(parseThreads('{"threads":" Halo "}'), { threads: 'Halo' });
+  assert.equal(parseThreads('halo'), null);
+  assert.equal(parseCaption('{"caption":""}'), null);
+  assert.deepEqual(parseStyle('{"ok":false,"issues":["Kaku"]}'), { issues: ['Kaku'] });
+  assert.equal(parseStyle('tidak'), null);
+});
+
+test('prompt carries the style text and the screen names', () => {
+  const p = carouselPrompt({ idea: 'booking', pillar: 'tool', count: 6, style: 'Suara: aku.', screens: [{ id: 's1', name: 'Jadwal' }] });
+  assert.match(p.system, /^Suara: aku\./);
+  assert.match(p.prompt, /"Jadwal"/);
+  assert.match(p.prompt, /Jumlah slide: 6/);
+  assert.equal(p.json, true);
+});
+
+test('style check without AI: only what breaks the rules', () => {
+  assert.deepEqual(styleCheck(style, { slides: [{ headline: 'Klien pilih jam sendiri', hand: 'jam kosong' }], caption: 'Dulu aku capek chat bolak-balik.\nCoba gratis di xnkcoach.id/daftar' }), []);
+  const bad = styleCheck(style, { slides: [{ headline: 'Ini gila', hand: '' }], caption: 'Kamu wajib coba, cuma Rp 50.000 🔥🔥' });
+  assert.deepEqual(bad, ['Kata terlarang: "gila", "wajib"', 'Ada harga atau promo', 'Belum pakai suara "aku"', 'CTA xnkcoach.id/daftar belum ada di caption', 'Emoji terlalu banyak (2)']);
+  assert.deepEqual(styleCheck(style, { slides: [{ headline: 'Bergilas' }] }), [], 'whole words only');
+  assert.deepEqual(styleCheck({}, { slides: [{ headline: 'Tinggal 3 hari lagi' }] }), ['Ada hitung mundur']);
+});
+
+test('style fields: cleaned, and turned into text for the AI', () => {
+  const s = cleanStyle({ suara: ' aku ', larangan: 'gila, wajib\nmurah', emoji: 'x', panjang: 'sedang', evil: 1 });
+  assert.deepEqual([s.suara, s.larangan, s.emoji, s.evil], ['aku', ['gila', 'wajib', 'murah'], 'satu', undefined]);
+  assert.match(styleText(s), /^Suara: aku\.\nKata terlarang: "gila", "wajib", "murah"\.\nMaksimal 1 emoji\.\nCaption sedang/);
+});
