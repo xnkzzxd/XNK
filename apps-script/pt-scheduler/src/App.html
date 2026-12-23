@@ -5130,7 +5130,15 @@
     }
     return out;
   }
-  // Baris klien: nama, sesi berikutnya, sisa sesi dalam kata-kata. Kartu PC memuat isi yang sama dengan urutan yang sama.
+  // Sisa sesi: angka + garis (pemilik 23 Des: angka dan garis, bukan kalimat).
+  function clientLeftHtml(total, rem) {
+    if (!total) return '<p class="cc-left">Tanpa batas</p>';
+    const cls = rem === 0 ? ' warn' : rem <= 2 ? ' low' : '';
+    return '<div class="cc-left' + cls + '"><p class="cc-count num"><b>' + rem + '</b><span>/' + total + '</span></p>' +
+      '<div class="meter cc-meter' + (rem === 0 ? ' m-empty' : '') + '" role="img" aria-label="Sisa sesi ' + rem + '/' + total + '"><i style="width:' + Math.min(100, Math.round(rem / total * 100)) + '%"></i></div>' +
+      (cls ? '<p class="cc-lbl">' + (rem === 0 ? 'Habis' : 'Hampir habis') + '</p>' : '') + '</div>';
+  }
+  // Baris klien: nama, sesi berikutnya, sisa sesi. Kartu PC memuat isi yang sama.
   function clientRow(m, x) {
     x = x || {};
     const total = Number(m.totalSessions) || 0, rem = remainingOf(m), st = clientState(m);
@@ -5142,7 +5150,7 @@
       '<div class="grow"><h4 class="li-title truncate">' + h(m.name) + '</h4>' +
       '<p class="cc-next' + (nx ? '' : ' none') + '">' + h(nextTxt) + '</p>' +
       '<div class="cc-info">' + (x.desk ? clientMeta(m, x) : '') + (hp ? '<span class="cc-st held">' + h(hp.label) + '</span>' : '') + clientFlagsHtml(m, x) + '</div></div>' +
-      '<p class="cc-left num' + (total && rem === 0 ? ' warn' : total && rem <= 2 ? ' low' : '') + '">' + h(total ? 'Sisa ' + rem + ' dari ' + total : 'Tanpa batas') + '</p></div>';
+      clientLeftHtml(total, rem) + '</div>';
   }
 
   function archiveRow(a) {

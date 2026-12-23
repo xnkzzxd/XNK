@@ -4938,15 +4938,15 @@ async function contrastReport(page) {
         const rows = Array.from(document.querySelectorAll('#client-list .client-card')), bar = document.getElementById('tabbar');
         const limit = bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : innerHeight;
         const list = document.querySelector('#client-list > .list'), bg = getComputedStyle(rows[0]).backgroundColor;
-        const text = rows.slice(0, 6).flatMap(c => Array.from(c.querySelectorAll('.li-title, .cc-next, .cc-left, .cc-info span'))).filter(e => e.getClientRects().length && e.textContent.trim());
+        const text = rows.slice(0, 6).flatMap(c => Array.from(c.querySelectorAll('.li-title, .cc-next, .cc-count b, .cc-count span, .cc-lbl, .cc-info span'))).filter(e => e.getClientRects().length && e.textContent.trim());
         const next = rows.map(c => c.querySelector('.cc-next').textContent);
         return { n: rows.length, fit: rows.filter(c => c.getBoundingClientRect().bottom <= limit + 0.5).length, h: Math.min(...rows.map(c => c.getBoundingClientRect().height)),
           text: Math.min(...text.map(e => ratio(getComputedStyle(e).color, bg))), size: Math.min(...text.map(e => parseFloat(getComputedStyle(e).fontSize))),
           edge: Math.min(ratio(getComputedStyle(list).borderTopColor, bg), ratio(getComputedStyle(rows[1]).borderTopColor, bg)), line: parseFloat(getComputedStyle(rows[1]).borderTopWidth),
           sub: document.getElementById('cl-sub').textContent, done: (document.getElementById('cl-done-toggle') || {}).textContent, open: (document.getElementById('cl-done-toggle') || {}).getAttribute('aria-expanded'),
-          first: next[0] !== 'Belum ada jadwal', sisa: rows[0].querySelector('.cc-left').textContent, over: document.documentElement.scrollWidth - innerWidth };
+          first: next[0] !== 'Belum ada jadwal', sisa: rows[0].querySelector('.cc-count').textContent, bar: ratio(getComputedStyle(rows[0].querySelector('.cc-meter > i')).backgroundColor, bg), barW: rows[0].querySelector('.cc-meter > i').style.width, over: document.documentElement.scrollWidth - innerWidth };
       });
-      check(r.n === 15 && r.done === 'Selesai (15)' && r.open === 'false' && r.sub === '15 klien aktif' && r.first && /^Sisa \d+ dari 8$/.test(r.sisa), label + ': opens on active and booked clients, soonest session first, "Selesai" closed below ' + JSON.stringify(r));
+      check(r.n === 15 && r.done === 'Selesai (15)' && r.open === 'false' && r.sub === '15 klien aktif' && r.first && r.sisa === '6/8' && r.barW === '75%' && r.bar >= 4.5, label + ': opens on active and booked clients, soonest session first, "Selesai" closed below ' + JSON.stringify(r));
       check(r.fit >= min && r.h >= 56 && r.over <= 0, label + ': at least ' + min + ' rows on the first screen, 56 px rows, no sideways scroll (' + r.fit + ')');
       check(r.text >= 4.5 && r.size >= 13 && r.edge >= 3 && r.line >= 1, label + ': row text ' + r.text.toFixed(1) + ':1 at ' + r.size + ' px, edges ' + r.edge.toFixed(1) + ':1');
       await page.click('#cl-done-toggle');

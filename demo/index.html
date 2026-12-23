@@ -3675,11 +3675,11 @@ html.desk .cn-wrap { max-width: none; }
 #client-list > .list > .group-label { margin: 0; padding: 10px 12px 4px; border-bottom: 1px solid var(--cl-edge); }
 #client-list > .list > .group-label span { font-size: var(--fs-sm); }
 #client-list > .list > .group-label::after { display: none; }
-#client-list .client-card { display: grid; grid-template-columns: 40px auto minmax(0, 1fr) auto; grid-template-areas: "av title title left" "av next info info"; align-content: center; align-items: center; column-gap: 10px; row-gap: 0; min-height: 56px; padding: 7px 12px; background: var(--surface); border: 0; border-radius: 0; box-shadow: none; }
+#client-list .client-card { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "av title left" "av next left" "av info info"; align-content: center; align-items: center; column-gap: 10px; row-gap: 0; min-height: 56px; padding: 7px 12px; background: var(--surface); border: 0; border-radius: 0; box-shadow: none; }
 #client-list .client-card + .client-card { border-top: 1px solid var(--cl-edge); }
 #client-list .client-card:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 #client-list .client-card.selected { background: var(--surface-3); box-shadow: inset 4px 0 0 var(--fg); }
-#client-list .client-card.muted-item { background: var(--surface-2); border-style: solid; grid-template-areas: "av title title left" "av next next next"; }
+#client-list .client-card.muted-item { background: var(--surface-2); border-style: solid; grid-template-areas: "av title left" "av next next"; }
 #client-list .client-card > .grow { display: contents; }
 #client-list .client-card > .avatar { grid-area: av; width: 40px; height: 40px; }
 #client-list .client-card .li-title { grid-area: title; min-width: 0; line-height: 1.3; }
@@ -3691,9 +3691,17 @@ html.desk .cn-wrap { max-width: none; }
 #client-list .client-card .flag { display: block; min-width: 0; min-height: 0; overflow: hidden; text-overflow: ellipsis; padding: 0; background: none; border-radius: 0; font-size: var(--fs-sm); white-space: nowrap; }
 #client-list .client-card .flag::before { display: inline-block; margin-right: 6px; vertical-align: 1px; }
 .cc-pr, .cc-st.held { color: var(--cl-mut); white-space: nowrap; }
+#client-list .client-card .cc-info:empty { display: none; }
 #client-list .client-card > .cc-left { grid-area: left; margin: 0; justify-self: end; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
-#client-list .client-card > .cc-left.low { font-weight: 800; }
-#client-list .client-card > .cc-left.warn { color: var(--danger); font-weight: 800; }
+/* Sisa sesi: angka + garis. Jalur garis bertepi supaya sisa yang kosong juga terbaca. */
+#client-list .client-card > div.cc-left { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 72px; }
+#client-list .cc-count { margin: 0; line-height: 1.15; }
+#client-list .cc-count b { font-size: var(--fs-xl); letter-spacing: -0.02em; font-weight: 800; }
+#client-list .cc-count span { font-size: var(--fs-sm); font-weight: 600; color: var(--cl-mut); }
+#client-list .cc-meter { width: 72px; height: 8px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--cl-edge); }
+#client-list .cc-lbl { margin: 0; font-size: var(--fs-sm); line-height: 1.2; font-weight: 700; color: var(--fg); }
+#client-list .cc-left.warn .cc-count b, #client-list .cc-left.warn .cc-lbl { color: var(--danger); }
+#client-list .cc-left.warn .cc-meter { box-shadow: inset 0 0 0 1px var(--danger); }
 #client-list .client-card > .cc-left.cc-state { color: var(--cl-mut); }
 .cl-done { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; margin: 10px 0; padding: 0 12px; background: var(--surface); border: 1px solid var(--cl-edge); border-radius: var(--r-md); color: var(--fg); font: inherit; font-weight: 700; cursor: pointer; }
 .cl-done svg { width: 18px; height: 18px; }
@@ -3716,9 +3724,8 @@ html.desk .cn-wrap { max-width: none; }
   /* Tampilan Kartu: isi dan urutan sama dengan baris, tinggi seragam. */
   #app:not(.detail-wide) #client-list > .list:not(.cl-view-list) { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); grid-auto-rows: 1fr; gap: 10px; background: none; border: 0; border-radius: 0; overflow: visible; }
   #app:not(.detail-wide) #client-list > .list:not(.cl-view-list) > .group-label { grid-column: 1 / -1; align-self: end; border-bottom: 0; padding: 8px 2px 0; }
-  #app:not(.detail-wide) #client-list > .list:not(.cl-view-list) .client-card { grid-template-columns: 40px minmax(0, 1fr); grid-template-areas: "av title" "av next" "av left" "av info"; row-gap: 2px; padding: 12px; border: 1px solid var(--cl-edge); border-radius: var(--r-md); }
+  #app:not(.detail-wide) #client-list > .list:not(.cl-view-list) .client-card { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "av title left" "av next left" "av info info"; row-gap: 2px; padding: 12px; border: 1px solid var(--cl-edge); border-radius: var(--r-md); }
   #app:not(.detail-wide) #client-list > .list:not(.cl-view-list) .client-card > .avatar { align-self: start; }
-  #app:not(.detail-wide) #client-list > .list:not(.cl-view-list) .client-card > .cc-left { justify-self: start; line-height: 1.45; }
   #app:not(.detail-wide) #client-list > .list:not(.cl-view-list) .cc-info { min-height: 1.45em; }
 }
 
@@ -11702,7 +11709,15 @@ div.nb-row { cursor: default; }
     }
     return out;
   }
-  // Baris klien: nama, sesi berikutnya, sisa sesi dalam kata-kata. Kartu PC memuat isi yang sama dengan urutan yang sama.
+  // Sisa sesi: angka + garis (pemilik 23 Des: angka dan garis, bukan kalimat).
+  function clientLeftHtml(total, rem) {
+    if (!total) return '<p class="cc-left">Tanpa batas</p>';
+    const cls = rem === 0 ? ' warn' : rem <= 2 ? ' low' : '';
+    return '<div class="cc-left' + cls + '"><p class="cc-count num"><b>' + rem + '</b><span>/' + total + '</span></p>' +
+      '<div class="meter cc-meter' + (rem === 0 ? ' m-empty' : '') + '" role="img" aria-label="Sisa sesi ' + rem + '/' + total + '"><i style="width:' + Math.min(100, Math.round(rem / total * 100)) + '%"></i></div>' +
+      (cls ? '<p class="cc-lbl">' + (rem === 0 ? 'Habis' : 'Hampir habis') + '</p>' : '') + '</div>';
+  }
+  // Baris klien: nama, sesi berikutnya, sisa sesi. Kartu PC memuat isi yang sama.
   function clientRow(m, x) {
     x = x || {};
     const total = Number(m.totalSessions) || 0, rem = remainingOf(m), st = clientState(m);
@@ -11714,7 +11729,7 @@ div.nb-row { cursor: default; }
       '<div class="grow"><h4 class="li-title truncate">' + h(m.name) + '</h4>' +
       '<p class="cc-next' + (nx ? '' : ' none') + '">' + h(nextTxt) + '</p>' +
       '<div class="cc-info">' + (x.desk ? clientMeta(m, x) : '') + (hp ? '<span class="cc-st held">' + h(hp.label) + '</span>' : '') + clientFlagsHtml(m, x) + '</div></div>' +
-      '<p class="cc-left num' + (total && rem === 0 ? ' warn' : total && rem <= 2 ? ' low' : '') + '">' + h(total ? 'Sisa ' + rem + ' dari ' + total : 'Tanpa batas') + '</p></div>';
+      clientLeftHtml(total, rem) + '</div>';
   }
 
   function archiveRow(a) {
