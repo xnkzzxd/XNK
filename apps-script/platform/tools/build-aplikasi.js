@@ -14,7 +14,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const TEXT = {
   id: {
     title: 'Pasang aplikasi', desc: 'Unduh aplikasi untuk Android, Windows, dan Mac, atau pasang di iPhone dari Safari.', h1: 'Pasang aplikasi',
-    who: 'Aplikasi untuk', get: 'Unduh untuk', download: 'Unduh', others: 'Perangkat lain', version: 'Versi', open: 'Buka', browser: 'Buka di browser',
+    who: 'Aplikasi untuk', caption: 'Jadwal, latihan, dan progres di satu aplikasi.', get: 'Unduh untuk', download: 'Unduh', others: 'Perangkat lain', version: 'Versi', open: 'Buka', browser: 'Buka di browser',
     help: 'Cara pasang', soon: 'Belum tersedia.',
     android: ['Buka berkasnya', 'Izinkan dari sumber ini', 'Pasang'],
     windows: ['Buka berkas .msi', 'More info (Info selengkapnya)', 'Run anyway (Tetap jalankan)'],
@@ -28,7 +28,7 @@ const TEXT = {
   },
   en: {
     title: 'Get the app', desc: 'Download the app for Android, Windows and Mac, or add it to your iPhone from Safari.', h1: 'Get the app',
-    who: 'App for', get: 'Download for', download: 'Download', others: 'Other devices', version: 'Version', open: 'Open', browser: 'Open in browser',
+    who: 'App for', caption: 'Schedule, workouts and progress in one app.', get: 'Download for', download: 'Download', others: 'Other devices', version: 'Version', open: 'Open', browser: 'Open in browser',
     help: 'How to install', soon: 'Not available yet.',
     android: ['Open the file', 'Allow from this source', 'Install'],
     windows: ['Open the .msi file', 'More info', 'Run anyway'],
@@ -79,8 +79,8 @@ function appData(keys, release, cfg) {
 // Small drawings of what each system shows; the highlighted box is the button to press.
 function picture(kind, label) {
   const btn = (y, t) => `<rect x="14" y="${y}" width="92" height="24" rx="6" fill="var(--ink)"/><text x="60" y="${y + 16}" text-anchor="middle" fill="var(--on-ink)">${esc(t)}</text>`;
-  const bar = y => `<rect x="14" y="${y}" width="92" height="7" rx="3" fill="var(--line)"/>`;
-  const frame = `<rect x="8" y="8" width="104" height="80" rx="8" fill="var(--card)" stroke="var(--line)"/>`;
+  const bar = y => `<rect x="14" y="${y}" width="92" height="7" rx="3" fill="var(--border-strong)"/>`;
+  const frame = `<rect x="8" y="8" width="104" height="80" rx="8" fill="var(--surface)" stroke="var(--border)"/>`;
   const file = '<path d="M46 20h20l10 10v24H46z" fill="none" stroke="var(--fg)" stroke-width="2.5"/><path d="M66 20v10h10" fill="none" stroke="var(--fg)" stroke-width="2.5"/>';
   const share = '<path d="M60 18v30M50 28l10-10 10 10M46 40h-6v20h40V40h-6" fill="none" stroke="var(--fg)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
   const plus = '<rect x="44" y="20" width="32" height="32" rx="7" fill="none" stroke="var(--fg)" stroke-width="2.5"/><path d="M60 28v16M52 36h16" stroke="var(--fg)" stroke-width="3" stroke-linecap="round"/>';
@@ -117,19 +117,21 @@ function pageScript(D) {
   function e(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function app() { for (var i = 0; i < D.apps.length; i++) if (D.apps[i].role === role) return D.apps[i]; return D.apps[0]; }
   function meta(f) { return [mb(f.size, D.lang), D.version ? T.version + ' ' + D.version : ''].filter(Boolean).join(' · '); }
-  function note(o) { return '<p class="note">' + e(T.notes[o]) + '</p>'; }
+  function hint(s) { return '<p class="hint">' + e(s) + '</p>'; }
+  function note(o) { return hint(T.notes[o]); }
+  function label(s) { return '<span class="label">' + e(s) + '</span>'; }
+  var BIG = 'btn btn-primary btn-lg';
   function draw() {
     var a = app(), main = '';
     if (os === 'ios') {
-      main = '<div class="head"><h2>' + e(T.iosTitle) + '</h2></div>' + D.steps.ios +
-        '<a class="btn big wide" href="' + e(a.home) + '">' + e(T.open + ' ' + a.name) + '</a><p class="note">' + e(T.notif) + '</p>' + note('ios');
+      main = label(T.iosTitle) + D.steps.ios +
+        '<a class="' + BIG + '" href="' + e(a.home) + '">' + e(T.open + ' ' + a.name) + '</a>' + hint(T.notif) + note('ios');
     } else if (os === 'other') {
-      main = '<div class="head"><h2>' + e(T.other) + '</h2></div><a class="btn big wide" href="' + e(a.home) + '">' + e(T.browser) + '</a>';
+      main = label(T.other) + '<a class="' + BIG + '" href="' + e(a.home) + '">' + e(T.browser) + '</a>';
     } else {
       var f = a[os];
-      main = '<div class="head"><h2>' + e(NAMES[os]) + '</h2><span class="meta">' + (f ? e(meta(f)) : '') + '</span></div>' +
-        (f ? '<a class="btn big wide" href="' + e(f.url) + '">' + e(T.get + ' ' + NAMES[os]) + '</a>' + D.steps[os] + note(os)
-          : '<p class="note">' + e(T.soon) + '</p><a class="btn big wide" href="' + e(a.home) + '">' + e(T.browser) + '</a>');
+      main = f ? '<a class="' + BIG + '" href="' + e(f.url) + '">' + e(T.get + ' ' + NAMES[os]) + '</a>' + (meta(f) ? '<span class="meta">' + e(meta(f)) + '</span>' : '') + D.steps[os] + note(os)
+        : hint(T.soon) + '<a class="' + BIG + '" href="' + e(a.home) + '">' + e(T.browser) + '</a>';
     }
     $('main').innerHTML = main;
     var rows = '';
@@ -138,15 +140,21 @@ function pageScript(D) {
       var f = o === 'ios' ? null : a[o];
       if (o !== 'ios' && !f) return;
       var open = openHelp === o;
-      rows += '<div class="item"><div class="line"><div class="grow"><b>' + e(NAMES[o]) + '</b>' + (f ? '<span class="meta">' + e(mb(f.size, D.lang)) + '</span>' : '') + '</div>' +
+      rows += '<div class="dl-item"><div class="dl-row"><div><b>' + e(NAMES[o]) + '</b>' + (f ? '<span class="meta">' + e(mb(f.size, D.lang)) + '</span>' : '') + '</div>' +
         '<button type="button" class="q" data-help="' + o + '" aria-expanded="' + open + '" aria-label="' + e(T.help + ' ' + NAMES[o]) + '">?</button>' +
-        (f ? '<a class="btn ghost" href="' + e(f.url) + '">' + e(T.download) + '</a>' : '') + '</div>' +
-        (open ? '<div class="help">' + D.steps[o] + note(o) + (o === 'ios' ? '<p class="note">' + e(T.notif) + '</p>' : '') + '</div>' : '') + '</div>';
+        (f ? '<a class="btn btn-outline btn-sm" href="' + e(f.url) + '">' + e(T.download) + '</a>' : '') + '</div>' +
+        (open ? '<div class="help">' + D.steps[o] + note(o) + (o === 'ios' ? hint(T.notif) : '') + '</div>' : '') + '</div>';
     });
-    if (os !== 'other') rows += '<div class="item"><div class="line"><div class="grow"><b>' + e(T.browser) + '</b></div><a class="btn ghost" href="' + e(a.home) + '">' + e(T.open) + '</a></div></div>';
-    $('others').innerHTML = '<h2>' + e(T.others) + '</h2>' + rows;
+    if (os !== 'other') rows += '<div class="dl-item"><div class="dl-row"><div><b>' + e(T.browser) + '</b></div><a class="btn btn-outline btn-sm" href="' + e(a.home) + '">' + e(T.open) + '</a></div></div>';
+    $('others').innerHTML = '<span class="label">' + e(T.others) + '</span><div class="dl-list">' + rows + '</div>';
     var bs = document.querySelectorAll('[data-role]');
-    for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', String(bs[i].getAttribute('data-role') === a.role));
+    for (var i = 0; i < bs.length; i++) {
+      var on = bs[i].getAttribute('data-role') === a.role;
+      bs[i].setAttribute('aria-pressed', String(on));
+      bs[i].className = on ? 'active' : '';
+    }
+    // The coach apps have the white icon, the client apps the black one (same as their login pages).
+    if (D.xnk) $('logo').style.cssText = a.role === 'coach' ? 'background:#eeeeee;color:#0b0b0b' : '';
   }
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest && ev.target.closest('[data-role],[data-help]');
@@ -167,28 +175,43 @@ function fill(html, map) {
 
 const ROLES = { coach: 'Coach', klien: 'Klien' };
 
+let theme;
+/** The coach panel's theme file ({ name, body }), the same one its login page loads. */
+function themeFile() {
+  if (!theme) {
+    const files = require(path.join(ROOT, 'apps-script', 'pt-scheduler', 'tools', 'build-static.js')).build({ site: 'app', exec: 'https://xnkcoach.id/' });
+    const name = Object.keys(files).find(n => /^theme\.[0-9a-f]+\.css$/.test(n));
+    if (!name) throw new Error('build-aplikasi: theme.<hash>.css tidak ada di build panel.');
+    theme = { name, body: files[name] };
+  }
+  return theme;
+}
+
 /**
  * One page. o: lang ('id'|'en'), keys ([[role, app key]], first = default), release (version.json or null), url (this page),
- * alt ({ lang, url } for the other language, or null), brand, logo.
+ * alt ({ lang, url } for the other language, or null), brand, logo (empty = the XNK mark), theme (address of the panel theme file).
  */
 function page(o) {
   const lang = o.lang === 'en' ? 'en' : 'id', t = TEXT[lang], data = appData(o.keys, o.release);
   const roleName = r => (lang === 'en' && r === 'klien' ? 'Client' : ROLES[r] || r);
   const steps = {};
   for (const os of Object.keys(STEPS)) steps[os] = stepsHtml(os, lang);
-  const payload = Object.assign({ lang, steps, t: Object.assign({}, t) }, data);
+  const xnk = !o.logo;
+  const payload = Object.assign({ lang, xnk, steps, t: Object.assign({}, t) }, data);
   const script = [detect, mb, pageScript].map(String).join('\n') + '\npageScript(XNK_APPS);';
   const alt = o.alt;
   return fill(fs.readFileSync(path.join(SITE, 'aplikasi.html'), 'utf8'), {
-    __BASE_CSS__: fs.readFileSync(path.join(SITE, 'base.css'), 'utf8').trim(),
+    __THEME__: esc(o.theme),
+    __MARK__: xnk ? '<span class="logo-mark"></span>' : `<img src="${esc(o.logo)}" alt="" width="56" height="56" style="border-radius:18px">`,
+    __ART__: xnk ? '<span class="logo-mark art-logo"></span>' : `<img class="art-logo" src="${esc(o.logo)}" alt="">`,
+    __CAPTION__: esc(t.caption),
     __LANG__: lang,
     __TITLE__: esc(t.title + ' · ' + o.brand),
     __DESC__: esc(t.desc),
     __CANONICAL__: esc(o.url),
     __ALTERNATE__: alt ? `<link rel="alternate" hreflang="${alt.lang}" href="${esc(alt.url)}">\n<link rel="alternate" hreflang="${lang}" href="${esc(o.url)}">\n` : '',
-    __LOGO__: esc(o.logo),
     __BRAND__: esc(o.brand),
-    __SWITCH__: alt ? `<a class="btn ghost" href="${esc(new URL(alt.url).pathname)}" hreflang="${alt.lang}">${alt.lang.toUpperCase()}</a>` : '',
+    __SWITCH__: alt ? `<p class="hint dl-foot"><a href="${esc(new URL(alt.url).pathname)}" hreflang="${alt.lang}">${alt.lang === 'en' ? 'English' : 'Bahasa Indonesia'}</a></p>` : '',
     __H1__: esc(t.h1),
     __WHO__: esc(t.who),
     __SEG__: data.apps.map(a => `<button type="button" data-role="${a.role}" aria-pressed="false">${esc(roleName(a.role))}</button>`).join(''),
@@ -203,8 +226,9 @@ function aplikasiFiles(o) {
   const origin = (o && o.origin) || 'https://xnkcoach.id';
   const keys = [['coach', 'coach'], ['klien', 'xnk']];
   const url = { id: origin + '/aplikasi/', en: origin + '/en/aplikasi/' };
-  const make = (lang, other) => page({ lang, keys, release: o && o.release, url: url[lang], alt: { lang: other, url: url[other] }, brand: 'XNK Coach', logo: '/img/logo-64.png' });
-  return { 'aplikasi/index.html': make('id', 'en'), 'en/aplikasi/index.html': make('en', 'id') };
+  const css = themeFile();
+  const make = (lang, other) => page({ lang, keys, release: o && o.release, url: url[lang], alt: { lang: other, url: url[other] }, brand: 'XNK Coach', theme: '/aplikasi/' + css.name });
+  return { ['aplikasi/' + css.name]: css.body, 'aplikasi/index.html': make('id', 'en'), 'en/aplikasi/index.html': make('en', 'id') };
 }
 
 /** version.json saved by the workflow; a missing or broken file = no sizes, not a failed build. */
@@ -213,4 +237,4 @@ function readRelease(file) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return null; }
 }
 
-module.exports = { page, aplikasiFiles, appData, readRelease, detect, mb, TEXT, DL };
+module.exports = { page, aplikasiFiles, appData, readRelease, themeFile, detect, mb, TEXT, DL };

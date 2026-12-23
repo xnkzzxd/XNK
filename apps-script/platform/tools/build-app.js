@@ -115,8 +115,10 @@ function buildDomains(opts) {
     const APL = require('./build-aplikasi.js');
     const apps = require(path.join(ROOT, 'android', 'apps.json')).apps;
     if (apps.some(a => a.key === c.slug) && apps.some(a => a.key === c.slug + '-coach')) {
+      const css = APL.themeFile();
+      files['aplikasi/' + css.name] = css.body;
       files['aplikasi/index.html'] = APL.page({ lang: 'id', keys: [['coach', c.slug + '-coach'], ['klien', c.slug]],
-        release: APL.readRelease(opts.release), url: 'https://' + c.domain + '/aplikasi/', brand: c.brand, logo: '/icon-192.png' });
+        release: APL.readRelease(opts.release), url: 'https://' + c.domain + '/aplikasi/', brand: c.brand, logo: '/icon-192.png', theme: '/aplikasi/' + css.name });
     }
     for (const f of ROOT_FILES) files[f] = fs.readFileSync(path.join(ROOT, f));
     files['.well-known/assetlinks.json'] = assetLinks();   // Phase AO: the coach's Android apps open it full screen

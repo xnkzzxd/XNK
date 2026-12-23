@@ -25,6 +25,8 @@
 
 - Page: `apps-script/platform/tools/build-aplikasi.js` + `site/aplikasi.html`; `/aplikasi/`, `/en/aplikasi/`, and `coachvin.my.id/aplikasi/`.
   Coach is shown first on xnkcoach.id; `?untuk=klien` picks the client app.
+- Look (Zan, 24 Dec: the first version did not match our UI): the page is the coach panel's login screen. It loads the panel's own
+  theme file, with the same logo, segmented control, buttons, cards and the black art panel on wide screens. No top bar.
 - Sizes and version: `apps.yml` writes `files` into `version.json` and then re-runs `xnkcoach.yml`, which passes it with `--release`.
 - In the app, "Cara pasang" opens a sheet on the same page instead of linking to the download page: Add to Home Screen saves the page
   that is open, so a link would have installed the download page.
