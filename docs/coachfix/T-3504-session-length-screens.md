@@ -22,8 +22,16 @@
 
 ## Done when
 
-- [ ] Browser check: set 45/0, book 08.45 as a client, see it in the panel, move it to 10.15, get a soft conflict with 45-minute choices.
-- [ ] An hourly coach's portal, panel and landing look the same as before (pixel comparison).
+- [x] Browser check: set 45/0, book 08.45 as a client, see it in the panel, move it to 10.15, get a soft conflict with 45-minute choices.
+- [x] An hourly coach's portal, panel and landing look the same as before (pixel comparison).
+
+## As built (2026-12-23)
+
+- Slot maps are keyed by start time (`"08:45"`, hourly `"08:00"`); a step day also keeps its length (`window.openSlotsStep`, `openSlotsStepByCoach`, helpers `stepMap` / `stepDur` in part 03).
+- Coach editor: **Lama sesi** / **Jeda antar sesi** with the live start-time line; the card shows a "Lama sesi" row only when it is not 60 / 0. The button is now **Tambah rentang jam**.
+- Panel booking offers 30–120 minutes and starts on the coach's length; the client of a step coach sees one fixed length.
+- Landing, portal and the hub info page show `t`.
+- Pixel comparison (demo, hourly coach, phone / half / laptop, light and dark, same moment): the only real change is the hours editor (the two new selects and the button label). Screenshots are in the project folder `coachfix/T-3504/` (`before-`, `after-`, `after45-`).
 
 ## Start prompt
 

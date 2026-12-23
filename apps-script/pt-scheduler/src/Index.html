@@ -670,11 +670,11 @@
         </div>
         <div class="field hide" id="sch-coach-field">
           <label class="label" for="sch-coach">Coach</label>
-          <select class="select" id="sch-coach"></select>
+          <select class="select" id="sch-coach" onchange="window.onSchFieldChange()"></select>
         </div>
         <div class="two">
           <div class="field"><label class="label" for="edit-sch-date">Tanggal</label><input class="input" type="date" id="edit-sch-date" required onchange="window.onSchFieldChange()"></div>
-          <div class="field"><label class="label" for="edit-sch-time">Jam</label><input class="input" type="time" id="edit-sch-time" required step="900" oninput="window.onSchFieldChange()" onchange="window.onSchFieldChange()" aria-describedby="edit-sch-time-hint"><p class="hint" id="edit-sch-time-hint" aria-live="polite"></p></div>
+          <div class="field"><label class="label" for="edit-sch-time">Jam</label><input class="input" type="time" id="edit-sch-time" required step="300" oninput="window.onSchFieldChange()" onchange="window.onSchFieldChange()" aria-describedby="edit-sch-time-hint"><p class="hint" id="edit-sch-time-hint" aria-live="polite"></p></div>
         </div>
         <div class="field"><label class="label" for="edit-sch-duration">Durasi</label>
           <select class="select" id="edit-sch-duration" onchange="window.onSchFieldChange()">
@@ -764,6 +764,13 @@
       <div class="sheet-head"><h2 class="sheet-title" id="coach-hours-title">Jam kerja</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
       <div class="sheet-body stack" style="gap:12px">
         <p class="hint">Hari tanpa jam dianggap libur. Kosongkan semua hari untuk mengikuti jam operasional studio.</p>
+        <div id="coach-sesi" class="stack" style="gap:8px">
+          <div class="two">
+            <div class="field"><label class="label" for="coach-sesi-dur">Lama sesi</label><select class="select" id="coach-sesi-dur" onchange="window.hoursSesiEdit()"><option value="30">30 menit</option><option value="45">45 menit</option><option value="60">60 menit</option><option value="75">75 menit</option><option value="90">90 menit</option><option value="120">120 menit</option></select></div>
+            <div class="field"><label class="label" for="coach-sesi-gap">Jeda antar sesi</label><select class="select" id="coach-sesi-gap" onchange="window.hoursSesiEdit()"><option value="0">0 menit</option><option value="5">5 menit</option><option value="10">10 menit</option><option value="15">15 menit</option><option value="30">30 menit</option></select></div>
+          </div>
+          <p class="li-title num" id="coach-sesi-line" aria-live="polite" style="font-size:var(--fs-sm)"></p>
+        </div>
         <button type="button" class="btn btn-outline btn-block" onclick="window.hoursCopyStudio()">Salin jam operasional</button>
         <div id="coach-hours-rows" class="stack" style="gap:10px"></div>
         <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-save-hours" onclick="window.saveHours()">Simpan jam kerja</button>
