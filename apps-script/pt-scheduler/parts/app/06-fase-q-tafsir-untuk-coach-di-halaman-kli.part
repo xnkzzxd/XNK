@@ -860,7 +860,7 @@
       }).join('');
       return '<div class="card-flat" style="padding:10px 12px"><div class="row-between" style="min-height:44px"><strong>' + d[1] + '</strong>' +
         (ranges.length < 3 ? '<button type="button" class="btn btn-secondary btn-sm" onclick="window.hoursAdd(\'' + d[0] + '\')">' + icon('plus') + 'Tambah rentang jam</button>' : '') + '</div>' +
-        (inputs ? '<div class="stack" style="gap:6px">' + inputs + '</div>' : '<p class="li-sub">Libur</p>') + (rest && inputs ? '<p class="li-sub num" style="margin-top:6px">Istirahat studio ' + rest + ' dipotong otomatis.</p>' : '') + '</div>';
+        (inputs ? '<div class="stack" style="gap:6px">' + inputs + '</div>' : '<p class="li-sub">Libur</p>') + (rest && inputs ? '<p class="li-sub num" style="margin-top:6px">Istirahat studio ' + rest + '</p>' : '') + '</div>';
     }).join('');
     hoursPreview();
   }

@@ -14,6 +14,9 @@ screenshot approval.
   opens again. Opening and closing hour stay the outer limit.
 - Sessions already booked are never moved. Saving says how many now fall outside the opening hours.
 
+**Look (Zan, 2026-12-23: keep the original UI):** same card, row height and boxes as the original Jam Operasional; only the switch, **+** and
+the break rows are new. No column headings or extra sentences; the help stays behind the (i). Day dividers and boxes use `--border-strong`.
+
 ## Data
 
 `BUSINESS_HOURS_JSON`, one entry per day (0 = Minggu):

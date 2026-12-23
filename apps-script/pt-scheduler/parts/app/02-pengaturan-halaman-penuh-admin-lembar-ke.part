@@ -134,13 +134,13 @@
           '<input class="input num" type="number" inputmode="numeric" min="0" max="24" data-k="h' + i + 's" aria-label="' + SET_DAYS[i] + ' jam buka" value="' + h(r[0]) + '">' +
           '<span class="hours-sep" aria-hidden="true">–</span>' +
           '<input class="input num" type="number" inputmode="numeric" min="0" max="24" data-k="h' + i + 'e" aria-label="' + SET_DAYS[i] + ' jam tutup" value="' + h(r[1]) + '">' +
-          '<button type="button" class="icon-btn plain" data-hb-add="' + i + '" onclick="window.hoursBreakAdd(' + i + ')" aria-label="Tambah istirahat ' + SET_DAYS[i] + '">' + icon('plus') + '</button></div>' +
+          '<button type="button" class="icon-btn plain" data-hb-add="' + i + '" onclick="window.hoursBreakAdd(' + i + ')" title="Tambah istirahat" aria-label="Tambah istirahat ' + SET_DAYS[i] + '">' + icon('plus') + '</button></div>' +
           '<div class="hours-breaks">' + hoursBreaksHtml(i, (open && day[2]) || []) + '</div>' +
           '<input type="hidden" data-k="h' + i + 'o" value="' + (open ? '1' : '0') + '"><input type="hidden" data-k="h' + i + 'b" value="' + h(hoursBreaksText((open && day[2]) || [])) + '">' +
           '<p class="hint err-msg" role="alert"></p></div>';
       }
       return '<div class="card-flat stack set-rows set-hours"><p class="li-sub">Jam buka dan tutup (0–24). Matikan saklar untuk tutup seharian. Tekan + untuk menambah istirahat, misalnya 12–14: klien tidak bisa booking di jam itu.</p>' +
-        '<div class="hours-head" aria-hidden="true"><span>Hari</span><span>Buka – tutup</span><span>Istirahat</span></div>' + rows + '</div>';
+        rows + '</div>';
     },
     keamanan: function () {
       return '<form class="card-flat stack" onsubmit="window.submitChangePin(event)"><p class="li-title">Ganti PIN</p>' +
