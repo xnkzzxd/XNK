@@ -35,10 +35,11 @@
     coachFilter: 'ALL',
     bookCoach: '',   // klien: coach yang dipilih untuk booking (wajib kalau ada 2 coach aktif atau lebih)
     schedMode: 'month',
-    clientFilter: 'all',
+    clientFilter: 'aktif',   // T-3500: bawaan klien aktif
+    clientDoneOpen: false,  // baris "Selesai (N)" terbuka
     clientQuery: '',
-    clientSort: 'terbaru',   // terbaru | perhatian | nama | sisa | lama (disimpan di perangkat ini)
-    clientView: 'card',      // card | list (PC)
+    clientSort: 'berikut',   // berikut | terbaru | perhatian | nama | sisa | lama (disimpan di perangkat ini)
+    clientView: 'list',      // card | list (PC)
     statsMonth: null,
     detail: null,
     revenue: null,
@@ -1006,7 +1007,9 @@
     if (!layer || !sheet) return;
     clearTimeout(ui.closeTimer);
     if (layer.classList.contains('hide')) ui.lastFocus = document.activeElement;
-    layer.querySelectorAll(':scope > .sheet').forEach(function (s) { s.classList.add('hide'); s.style.transform = ''; });
+    // Editor program (layar penuh) tetap terlihat di belakang lembar cari gerakan dan lembar menunya.
+    const under = ui.sheetReturn === 'modal-program' && (id === 'ex-search' || id === 'sheet-prog') ? $('modal-program') : null;
+    layer.querySelectorAll(':scope > .sheet').forEach(function (s) { s.classList.toggle('hide', s !== under); s.classList.toggle('under', s === under); s.inert = s === under; s.style.transform = ''; });
     sheet.classList.remove('hide');
     layer.classList.remove('hide');
     requestAnimationFrame(function () { requestAnimationFrame(function () { layer.classList.add('open'); }); });
@@ -1024,7 +1027,7 @@
     const layer = $('sheet-layer');
     if (!layer || layer.classList.contains('hide')) return;
     // Lembar cari gerakan dari editor program: tutup/back kembali ke lembar program (isi form tetap).
-    if (ui.sheetReturn && ui.sheetOn && ['ex-search', 'sheet-ukur', 'sheet-reviews', 'sheet-rv-item'].some(function (k) { const x = $(k); return x && !x.classList.contains('hide'); })) { const r = ui.sheetReturn; ui.sheetReturn = ''; openSheet(r); return; }
+    if (ui.sheetReturn && ui.sheetOn && ['ex-search', 'sheet-prog', 'sheet-ukur', 'sheet-reviews', 'sheet-rv-item'].some(function (k) { const x = $(k); return x && !x.classList.contains('hide'); })) { const r = ui.sheetReturn; ui.sheetReturn = ''; openSheet(r); return; }
     ui.sheetReturn = '';
     layer.classList.remove('open');
     ui.sheetOn = false;

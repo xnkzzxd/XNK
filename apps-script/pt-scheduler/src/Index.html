@@ -986,18 +986,29 @@
       <div class="sheet-foot"><div class="btn-row"><button type="button" class="btn btn-ghost btn-lg hide" id="cn-del" onclick="window.contentDelete()">Hapus</button><button type="submit" form="form-content" class="btn btn-primary btn-lg" id="cn-save">Simpan</button></div></div>
     </div>
 
-    <!-- Program latihan klien (Fase J2), panel -->
-    <div class="sheet hide" id="modal-program" role="dialog" aria-modal="true" aria-labelledby="prg-title">
-      <div class="sheet-handle"></div>
-      <div class="sheet-head"><h2 class="sheet-title" id="prg-title">Program latihan</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
-      <form class="sheet-body form-grid" id="form-program" onsubmit="window.programSave(event)">
-        <p class="li-sub" id="prg-who"></p>
-        <div class="field"><label class="label" for="prg-tpl">Muat dari template</label><select class="select" id="prg-tpl" onchange="window.programLoadTemplate()"><option value="">Pilih template…</option></select></div>
-        <div class="stack" id="prg-form" style="gap:12px"></div>
-        <details class="pg-more"><summary>Simpan sebagai template</summary><div class="stack" style="gap:8px"><input class="input" id="prg-tpl-name" type="text" maxlength="60" placeholder="Nama template, mis. Pemula 3 hari"><label class="row pf-check"><input type="checkbox" id="prg-tpl-pub"><span>Tampilkan di Jelajahi klien (klien bisa menyalinnya jadi rutinitas sendiri)</span></label><button type="button" class="btn btn-outline btn-block" id="prg-tpl-save" onclick="window.programSaveTemplate()">Simpan template</button><button type="button" class="btn btn-ghost btn-block hide" id="prg-tpl-del" onclick="window.programDeleteTemplate()">Hapus template yang dipilih</button></div></details>
-        <p class="hint err-msg" id="prg-err" role="alert" style="display:block"></p>
+    <!-- Editor program (Fase AN, T-3502): layar penuh, semua hari sekaligus. Juga rutinitas buatan klien (satu hari). -->
+    <div class="sheet pb hide" id="modal-program" role="dialog" aria-modal="true" aria-labelledby="prg-title">
+      <form class="pb-form" id="form-program" onsubmit="window.programSave(event)">
+        <header class="pb-top">
+          <button type="button" class="icon-btn plain" onclick="window.pbClose()" aria-label="Tutup"><i data-lucide="x"></i></button>
+          <div class="pb-head"><h2 class="pb-title truncate" id="prg-title">Program latihan</h2><p class="pb-state truncate" id="prg-who" aria-live="polite"></p></div>
+          <button type="button" class="btn btn-outline pb-wide pb-undo" aria-label="Urungkan" onclick="window.pbUndo()" disabled><i data-lucide="undo-2"></i>Urungkan</button>
+          <button type="button" class="btn btn-outline pb-wide pb-coach" onclick="window.pbSources()"><i data-lucide="copy"></i>Salin dari…</button>
+          <button type="button" class="btn btn-outline pb-wide pb-coach" id="pb-day-add" onclick="window.pfDayAdd()"><i data-lucide="plus"></i>Hari</button>
+          <button type="button" class="icon-btn plain" onclick="window.pbMenu()" aria-label="Menu program"><i data-lucide="more-horizontal"></i></button>
+          <button type="submit" class="btn btn-primary" id="prg-save">Simpan</button>
+        </header>
+        <div class="pb-bar" id="pb-bar"></div>
+        <p class="pb-err" id="prg-err" role="alert"></p>
+        <div class="pb-note hide" id="pb-note"></div>
+        <div class="pb-board" id="prg-form"></div>
       </form>
-      <div class="sheet-foot"><div class="btn-row"><button type="button" class="btn btn-ghost btn-lg" id="prg-clear" onclick="window.programClear()">Hapus program</button><button type="submit" form="form-program" class="btn btn-primary btn-lg" id="prg-save">Simpan program</button></div></div>
+    </div>
+    <!-- Lembar menu editor program: menu program, menu hari, salin, template (isi dari part 43) -->
+    <div class="sheet hide" id="sheet-prog" role="dialog" aria-modal="true" aria-labelledby="pbs-title">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="pbs-title"></h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <div class="sheet-body" id="pbs-body"></div>
     </div>
 
     <!-- Tambah gerakan (Fase O, ala Hevy): editor program, rutinitas klien, dan mode latihan. Bisa pilih banyak. -->
@@ -1012,7 +1023,7 @@
         </div>
       </div>
       <div class="sheet-body stack" id="exs-list" style="gap:0"></div>
-      <div class="sheet-foot hide" id="exs-foot"><button type="button" class="btn btn-primary btn-lg btn-block" id="exs-add" onclick="window.exsAdd()">Tambah</button></div>
+      <div class="sheet-foot hide" id="exs-foot"><div class="exs-days hide" id="exs-days"></div><button type="button" class="btn btn-primary btn-lg btn-block" id="exs-add" onclick="window.exsAdd()">Tambah</button></div>
       <p class="hint exs-credit" id="exs-credit"></p>
     </div>
 

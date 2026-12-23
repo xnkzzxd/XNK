@@ -52,7 +52,7 @@ problem twice.
    "after" set in `/mnt/project-files/coachfix/<task>/`. They are **not** sent to Zan one by one (N12); T-3506 sends one set.
 6. Tick the task here in the same commit.
 
-- [ ] T-3500 · [ ] T-3501 · [ ] T-3502 · [x] T-3503 · [x] T-3504 · [ ] T-3505 · [ ] T-3506
+- [x] T-3500 · [ ] T-3501 · [x] T-3502 · [x] T-3503 · [x] T-3504 · [ ] T-3505 · [ ] T-3506
 
 ## Rules for every screen here
 
