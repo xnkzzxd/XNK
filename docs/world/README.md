@@ -34,7 +34,7 @@ The Indonesian build stays byte for byte the same (tested), and every new settin
 | W19 | Coach search: country + city/name, plus an "Online" filter (dropdown, not chips). |
 | W20 | Claude writes all English text, including the legal pages; no outside reviewer. |
 | W21 | Exercise notes, cues and program templates are translated to English. |
-| W22 | XNK Coach on the Play Store in all countries with an English listing. |
+| W22 | ~~XNK Coach on the Play Store in all countries.~~ Dropped by Zan 2026-12-23: direct downloads only ([apps/](../apps/README.md) O3). |
 
 ## How it works (design)
 
@@ -163,7 +163,7 @@ string into `t('key')` calls would touch thousands of lines and risk the Indones
 - [ ] **T-3404** Wave 4: coach currency + time zone, units per person, international phones + SMS / email buttons.
 - [x] **T-3405** Wave 5: content — exercise notes, cues, templates in English; USDA food list.
 - [ ] **T-3406** Wave 6: xnkcoach.id/en, English sign-up, coach search, USD plans in HQ, legal pages + DPA, help
-  pages, support email, Play Store listing.
+  pages, support email (no Play Store listing, W22).
 - [ ] **T-3407** Wave 7: go live publicly (W12).
 
 Every wave that changes a screen ships with before/after screenshots (phone + desktop, light + dark) and waits for
