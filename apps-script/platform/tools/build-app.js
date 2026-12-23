@@ -371,6 +371,8 @@ if (require.main === module) {
   const en = enArg === 'all' ? true : enArg ? enArg.split(',').map(x => x.trim()).filter(Boolean) : undefined;
   const out = path.resolve(args[0] || path.join(ROOT, 'dist', 'xnkcoach-app'));
   const r = build({ engine, signups, en });
+  // T-3552: the build stamp XNK HQ → Kesehatan reads (which commit each site is on).
+  r.files['version.json'] = r.coachFiles['version.json'] = JSON.stringify({ commit: process.env.GITHUB_SHA || '', built: new Date().toISOString() }) + '\n';
   write(out, r.files);
   write(coachOut, r.coachFiles);
   if (domDir) {

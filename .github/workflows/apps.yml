@@ -185,7 +185,7 @@ jobs:
           HELD: ${{ needs.list.outputs.held }}
         run: |
           # Perbarui aplikasi (android/ XnkUpdate): the apps compare their versionCode (= this run number) with this file.
-          echo '{"code":${{ github.run_number }}}' > out/version.json
+          echo '{"code":${{ github.run_number }},"sha":"${{ github.sha }}","at":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'"}' > out/version.json
           for f in $HELD; do rm -f "out/$f"; done
           ls -la out
           echo "$NOTES" | base64 -d > notes.md

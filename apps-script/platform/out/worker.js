@@ -1317,6 +1317,14 @@ function exportPage(snap, req, lim) {
   return { rows: out, last: rows.length, next: next > rows.length ? 0 : next };
 }
 
+/** T-3552: does this export answer complete the copy? True for the last page of the last sheet that has rows. */
+function exportDone(snap, req, page) {
+  if (!req || !req.sheet || !page || page.next !== 0) return false;
+  const sheets = snap.sheets || {};
+  const names = Object.keys(sheets).filter(n => n.indexOf(G.EXT_PREFIX) !== 0 && sheets[n].length > 0);
+  return names.length > 0 && names[names.length - 1] === req.sheet;
+}
+
 /**
  * Files (T-3125b): copy every Drive file the coach's data refers to into the engine's file store, under the same id,
  * so DriveApp.getFileById keeps working unchanged. call(req) = one moveFiles call (src/Pindah.gs): req null = the list.
@@ -1372,7 +1380,7 @@ function backupDump(snap, tenant, now) {
   return { v: 1, coach: String(tenant || ''), at: new Date(now == null ? Date.now() : now).toISOString(), order, sheets, props, triggers, counts, sums, rows };
 }
 
-module.exports = { hubProps, TRIGGER_SPECS, triggersFor, checksum, pull, stagedCall, load, verify, exportPage, PUSHBACK_SKIP, copyFiles, backupDump };
+module.exports = { hubProps, TRIGGER_SPECS, triggersFor, checksum, pull, stagedCall, load, verify, exportPage, exportDone, PUSHBACK_SKIP, copyFiles, backupDump };
 
   },
   "./usage.js": function (module, exports, require) {
@@ -1617,11 +1625,17 @@ async function health(sql, o) {
 async function tickStart(sql, now) {
   const st = (await getState(sql, 'tick')) || {};
   if (st.start && !(st.end >= st.start)) await recordError(sql, 'tick-stopped', '', now);
-  await setState(sql, 'tick', { start: (now || new Date()).getTime() });
+  await setState(sql, 'tick', Object.assign({ start: (now || new Date()).getTime() }, st.end ? { end: st.end } : {}));   // the last finished one stays (T-3552)
 }
 async function tickEnd(sql, now) {
   const st = (await getState(sql, 'tick')) || {};
   await setState(sql, 'tick', { start: st.start || 0, end: (now || new Date()).getTime() });
+}
+
+/** T-3552: the clock as the tick left it: {last: ms of the last finished tick (or start), stopped}. */
+function clockState(st, nowMs, stopMin) {
+  const last = Number(st && (st.end || st.start)) || 0;
+  return { last, stopped: last > 0 && nowMs - last > stopMin * 60000 };
 }
 
 /** The helper took a signed-up coach's nightly backup (backupRoute, adapters/night.js): remember when. */
@@ -1629,9 +1643,12 @@ async function backupSeen(sql, tenant, now) {
   await setState(sql, 'backup:' + String(tenant).slice(0, 40), { at: (now || new Date()).getTime() });
 }
 
-/** The nightly copy back to the coach's Sheet asked for data (exportRoute): remember when. */
-async function exportSeen(sql, tenant, now) {
-  await setState(sql, 'export:' + String(tenant).slice(0, 40), { at: (now || new Date()).getTime() });
+/** The nightly copy back to the coach's Sheet asked for data (exportRoute): remember when.
+ *  full = this answer handed over the last part, so the whole store was pulled (T-3552). */
+async function exportSeen(sql, tenant, now, full) {
+  const key = 'export:' + String(tenant).slice(0, 40), t = (now || new Date()).getTime();
+  const st = (await getState(sql, key)) || {};
+  await setState(sql, key, Object.assign({ at: t }, full ? { full: t } : st.full ? { full: st.full } : {}));
 }
 
 // ── Fase AL Wave 5: push delivery per coach (numbers only) ─────────────────────────────────────────────────────
@@ -1683,7 +1700,7 @@ async function pushView(sql, now) {
   return out;
 }
 
-module.exports = { pushAdd, pushView, pushWeek, pushSeen, PUSH_KEEP_DAYS, getState, setState, HEALTH_HOUR, HEALTH_DAILY_DAYS, healthDue, healthMail, health, tickStart, tickEnd, exportSeen, backupSeen, LIMITS, LEVELS, WATCH_HOUR, ERROR_GAP_MS, wib, levels, toAlert, usageMail, errorMail, record, recordError, measure, watch };
+module.exports = { clockState, pushAdd, pushView, pushWeek, pushSeen, PUSH_KEEP_DAYS, getState, setState, HEALTH_HOUR, HEALTH_DAILY_DAYS, healthDue, healthMail, health, tickStart, tickEnd, exportSeen, backupSeen, LIMITS, LEVELS, WATCH_HOUR, ERROR_GAP_MS, wib, levels, toAlert, usageMail, errorMail, record, recordError, measure, watch };
 
   },
   "./drill.js": function (module, exports, require) {

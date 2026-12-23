@@ -16,7 +16,7 @@
   var METHOD = { transfer: 'Transfer', qris: 'QRIS', tunai: 'Tunai' };
   var KIND = { langganan: 'Langganan', setup: 'Biaya setup', lifetime: 'Lifetime', putus: 'Sekali bayar' };
 
-  var S = { tab: 'home', coach: '', seg: 'wait', q: '', filter: 'all', sort: 'new', home: null, coaches: null, detail: {}, money: null, sys: null, err: {} };
+  var S = { tab: 'home', coach: '', page: '', seg: 'wait', q: '', filter: 'all', sort: 'new', home: null, coaches: null, detail: {}, money: null, sys: null, health: null, err: {} };
 
   // ── Small helpers ──────────────────────────────────────────────────────────────────────────────────────────────
   function $(id) { return document.getElementById(id); }
@@ -66,6 +66,12 @@
     if (c.tier === 'free' || c.tier === 'gratis' || !c.due) return '–';
     return dShort(c.due) + ' · ' + rpShort(c.bill);
   }
+  function ageTxt(ms) {
+    var m = Math.max(0, Math.round((Date.now() - ms) / 60000));
+    return m < 60 ? m + ' mnt' : m < 2880 ? Math.floor(m / 60) + ' jam' : Math.floor(m / 1440) + ' hari';
+  }
+  function agoTxt(ms) { return ms ? rel(new Date(ms).toISOString()) : 'Belum pernah'; }
+  function dayOf(ms) { return dShort(new Date(ms + 7 * 3600e3).toISOString().slice(0, 10)); }
   function daysTag(days) {
     if (days == null) return '';
     if (days < 0) return '<span class="tag bad">Telat ' + (-days) + ' hr</span>';
@@ -96,6 +102,7 @@
     bank: 'M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-6 10 6z', mail: 'M3 5h18v14H3zM3 6l9 7 9-7',
     logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9', userPlus: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M16 11h6',
     link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7', history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',
+    pulse: 'M22 12h-4l-3 9L9 3l-3 9H2',
   };
   function icon(n, size, sw) { return '<svg width="' + (size || 18) + '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + IC[n] + '"/></svg>'; }
   var RING = '<svg class="ring" width="220" height="220" viewBox="0 0 220 220" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="110" cy="110" r="40"/><circle cx="110" cy="110" r="64"/><circle cx="110" cy="110" r="88"/><circle cx="110" cy="110" r="108"/></svg>';
@@ -128,6 +135,7 @@
     else if (what === 'coaches') p = call('hqCoaches').then(function (d) { S.coaches = d.coaches || []; });
     else if (what === 'money') p = call('hqMoney').then(function (d) { S.money = d; });
     else if (what === 'sys') p = call('hqSystem').then(function (d) { S.sys = d; });
+    else if (what === 'health') p = call('hqHealth').then(function (d) { S.health = d; });
     else if (what.indexOf('coach:') === 0) { var slug = what.slice(6); p = call('hqCoach', slug).then(function (d) { S.detail[slug] = d; }); }
     p = p.then(function () { delete S.err[what]; }, function (e) { S.err[what] = e.message; if (!quiet) toast(e.message, 'bad'); })
       .then(function () { delete inflight[what]; render(); });
@@ -135,7 +143,7 @@
     return p;
   }
   /** After a save: everything the change may touch is read again in the background (the screen already shows it). */
-  function refreshAll() { ['home', 'coaches', 'money'].forEach(function (k) { load(k, true); }); if (S.sys) load('sys', true); }
+  function refreshAll() { ['home', 'coaches', 'money'].forEach(function (k) { load(k, true); }); if (S.sys) load('sys', true); if (S.health) load('health', true); }
 
   // ── Frame ──────────────────────────────────────────────────────────────────────────────────────────────────────
   var TABS = [['home', 'Beranda', 'home'], ['coach', 'Coach', 'users'], ['money', 'Uang', 'wallet'], ['sys', 'Sistem', 'server']];
@@ -152,10 +160,11 @@
     else if (S.tab === 'coach' && S.coach) { k = 'Coach'; t = cur ? cur.name : S.coach; }
     else if (S.tab === 'coach') { k = S.coaches ? S.coaches.filter(function (c) { return !c.out; }).length + ' coach' : 'Coach'; t = 'Coach'; }
     else if (S.tab === 'money') { k = BULAN[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); t = 'Uang'; }
+    else if (S.page === 'health') { k = 'Sistem'; t = 'Kesehatan'; }
     else { k = 'Supabase · email'; t = 'Sistem'; }
     $('kicker').textContent = k; $('title').textContent = t;
     document.title = (t === 'XNK HQ' ? '' : t + ' · ') + 'XNK HQ';
-    $('back').hidden = !(S.tab === 'coach' && S.coach);
+    $('back').hidden = !((S.tab === 'coach' && S.coach) || (S.tab === 'sys' && S.page));
     $('back').innerHTML = icon('back', 24, 2.2);
     $('bell').innerHTML = icon('bell', 20) + (todoN() ? '<span class="dot"></span>' : '');
     $('plus-pc').innerHTML = icon('plus', 18, 2.4) + 'Tambah';
@@ -174,6 +183,7 @@
       '<div class="stats" style="--n:4">' + [['Bayar', c.bayar], ['Trial', c.trial], ['Free', c.free], ['Gratis', c.gratis]].map(function (x) { return '<div><div class="lbl">' + x[0] + '</div><div class="big num">' + (x[1] || 0) + '</div></div>'; }).join('') + '</div></div>';
   }
   function todoRow(t) {
+    if (t.kind === 'sehat') return '<button type="button" class="row" data-act="health">' + tile('pulse', true) + '<span class="grow"><span class="t">Kesehatan</span><span class="sub">' + esc(t.text) + '</span></span>' + (t.n > 1 ? '<span class="tag bad">' + t.n + '</span>' : chev()) + '</button>';
     var name = t.name || nameOf(t.slug);
     if (t.kind === 'bukti') return '<button type="button" class="row" data-act="proof" data-slug="' + esc(t.slug) + '" data-id="' + esc(t.id) + '">' + tile('receipt') + '<span class="grow"><span class="t">Bukti bayar</span><span class="sub">' + esc(name + ' · ' + tierName(t.tier) + ' · ' + rp(t.amount)) + '</span></span><span class="tag">Cek</span></button>';
     if (t.kind === 'penuh') return '<button type="button" class="row" data-act="coach" data-slug="' + esc(t.slug) + '">' + tile('alert', true) + '<span class="grow"><span class="t">Klien penuh</span><span class="sub">' + esc(name + ' · ' + t.plan + ' ' + t.used + '/' + t.max) + '</span></span>' + chev() + '</button>';
@@ -345,8 +355,80 @@
     var app = window.xnkAppCard ? window.xnkAppCard.html({ primary: 'btn primary', plain: 'btn ghost', wrap: function (title, sub, btn) {
       return '<div class="card" style="margin-top:12px"><div class="row">' + tile('download') + '<span class="grow"><span class="t6">' + title + '</span><span class="sub" role="status">' + sub + '</span></span>' + btn + '</div></div>';
     } }) : '';
-    return '<div class="cols"><div class="col"><div class="card pad"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px"><span class="b" style="font-weight:800">Supabase Free</span><span class="sub">bulan ini</span></div>' + meters(s.capacity) + '</div></div>' +
+    var sick = s.problems || 0;
+    var entry = s.problems == null ? '' : '<div class="card health-go"><button type="button" class="row" data-act="health">' + tile('pulse', sick > 0) + '<span class="grow"><span class="t">Kesehatan</span><span class="sub' + (sick ? ' bad' : '') + '">' + (sick ? sick + ' perlu dilihat' : 'Semua beres') + '</span></span>' + chev() + '</button></div>';
+    return '<div class="cols"><div class="col">' + entry + '<div class="card pad"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px"><span class="b" style="font-weight:800">Supabase Free</span><span class="sub">bulan ini</span></div>' + meters(s.capacity) + '</div></div>' +
       '<div class="col"><div class="h2 first">Banner</div>' + banner + '<div class="h2">Pengaturan</div>' + set + app + '</div></div>';
+  }
+
+  // ── Kesehatan (docs/apps/T-3552) ───────────────────────────────────────────────────────────────────────────────
+  var PLACE = { request: 'Permintaan', tick: 'Tugas 5 menit', 'tick-stopped': 'Tugas terputus', 'tick-all': 'Tugas 5 menit', backup: 'Cadangan', signup: 'Daftar', hq: 'HQ', 'hq-tick': 'Cek HQ', files: 'Salin berkas', 'import': 'Salin data', cutover: 'Pindah', drill: 'Latihan pulihkan' };
+  function placeTxt(w) { return String(w).indexOf('fn:') === 0 ? String(w).slice(3) : PLACE[w] || w; }
+  function coachTxt(slug) { return !slug || slug === 'hq' ? 'Server' : nameOf(slug); }
+  function help(tip) { return '<button type="button" class="help" data-act="help" data-tip="' + esc(tip) + '" aria-label="Penjelasan">?</button>'; }
+  function line(label, value, small) { return '<div class="row"><span class="grow"><span class="t6">' + esc(label) + '</span>' + (small ? '<span class="sub">' + esc(small) + '</span>' : '') + '</span>' + value + '</div>'; }
+  function val(t) { return '<span class="val num">' + esc(t) + '</span>'; }
+  function tag(t, cls) { return '<span class="tag' + (cls ? ' ' + cls : '') + '">' + esc(t) + '</span>'; }
+  function healthHero(h) {
+    var sick = h.problems.length;
+    var oldest = h.backups.filter(function (b) { return !b.fresh; }).reduce(function (m, b) { return Math.min(m, b.at); }, Infinity);
+    var bad = h.backups.some(function (b) { return b.bad; });
+    var v = h.versions, waits = v ? waiting(v) : null;
+    var stat = function (label, value, red) { return '<div><div class="lbl">' + label + '</div><div class="big num' + (red ? ' red-on-hero' : '') + '">' + esc(value) + '</div></div>'; };
+    return '<div class="hero">' + RING + '<div class="lbl">Status</div><div class="big plan' + (sick ? ' red-on-hero' : '') + '">' + (sick ? sick + ' perlu dilihat' : 'Semua beres') + '</div>' +
+      (sick ? '<ul class="issues">' + h.problems.map(function (p) { return '<li>' + esc(p.text) + '</li>'; }).join('') + '</ul>' : '') +
+      '<div class="stats" style="--n:4">' + stat('Detak', h.clock.last ? ageTxt(h.clock.last) : '–', h.clock.stopped) +
+      stat('Cadangan', oldest === Infinity || !oldest ? '–' : ageTxt(oldest), bad) +
+      stat('Salah 24j', h.errors.d1, h.errors.jumped) +
+      stat('Tunggu', waits == null ? '–' : waits.length, false) + '</div></div>';
+  }
+  /** What main has that is not live yet; null when it could not be checked. */
+  function waiting(v) {
+    if (v.server.waits == null && v.sites.every(function (s) { return s.waits == null; })) return null;
+    var out = [];
+    if (v.server.waits) out.push('Server');
+    v.sites.forEach(function (s) { if (s.waits) out.push('Situs ' + s.key); });
+    return out;
+  }
+  function versionCard(v) {
+    if (!v) return '<div class="card"><div class="empty">Tidak bisa dicek.</div></div>';
+    var state = function (w) { return w == null ? tag('?', 'mut') : w ? tag('Belum tayang') : tag('Terbaru', 'mut'); };
+    var w = waiting(v);
+    return '<div class="card kv">' + line('Server', state(v.server.waits), v.server.sha || 'tidak diketahui') +
+      v.sites.map(function (s) { return line('Situs ' + s.key, state(s.waits), s.sha ? s.sha + ' · ' + agoTxt(s.at) : 'belum ada stempel'); }).join('') +
+      line('Aplikasi Android', v.android ? val('build ' + v.android.code) : tag('?', 'mut'), v.android && v.android.at ? dayOf(v.android.at) : '') +
+      line('Menunggu tayang', val(w == null ? 'tidak bisa dicek' : w.length ? w.join(', ') : 'Tidak ada')) + '</div>';
+  }
+  function useCard(h) {
+    var days = h.requests, max = Math.max(1, Math.max.apply(null, days.map(function (d) { return d.calls; })));
+    var bars = days.map(function (d, i) {
+      var y = Math.max(3, Math.round(d.calls / max * 56));
+      return '<rect x="' + (4 + i * 46) + '" y="' + (60 - y) + '" width="36" height="' + y + '" rx="3"' + (i === days.length - 1 ? ' class="now"' : '') + '><title>' + esc(dShort(d.day) + ': ' + d.calls) + '</title></rect>';
+    }).join('');
+    return '<div class="card pad"><div class="mh2"><span class="b">Permintaan hari ini</span><span class="big num">' + esc(days[days.length - 1].calls.toLocaleString('id-ID')) + '</span></div>' +
+      '<svg class="chart" width="100%" height="64" viewBox="0 0 320 60" preserveAspectRatio="none" role="img" aria-label="Permintaan per hari, 7 hari">' + bars + '</svg>' +
+      '<div class="split">' + meters(h.capacity) + '</div></div>';
+  }
+  function viewHealth() {
+    var h = S.health;
+    if (!h) return S.err.health ? errBox('health') : skel(4, true);
+    var errs = h.errors.rows.length ? h.errors.rows.map(function (r) {
+      return line(placeTxt(r.where), '<span class="big num count">' + r.d7 + '</span>', coachTxt(r.tenant) + ' · ' + agoTxt(r.last));
+    }).join('') : '<div class="empty">Tidak ada kesalahan.</div>';
+    var backups = h.backups.length ? h.backups.map(function (b) {
+      return line(coachTxt(b.slug), b.fresh ? val('Baru daftar') : b.bad ? tag(b.at ? ageTxt(b.at) : 'Belum ada', 'bad') : val(agoTxt(b.at)));
+    }).join('') : '<div class="empty">Belum ada coach.</div>';
+    var clock = line('Tugas 5 menit', h.clock.stopped ? tag('Berhenti', 'bad') : val(agoTxt(h.clock.last))) +
+      h.clock.daily.map(function (d) { return line(d.name, d.late ? tag(dShort(d.day), 'bad') : val(dShort(d.day))); }).join('');
+    var p = h.push;
+    var push = '<div class="card"><div class="cells c3">' + [[p.total.devices, 'Perangkat'], [p.total.sent, 'Terkirim 7 hr'], [p.total.failed, 'Gagal 7 hr']].map(function (x) { return '<div><div class="big num">' + x[0] + '</div><div class="sub">' + x[1] + '</div></div>'; }).join('') + '</div>' +
+      p.coaches.map(function (c) { return line(coachTxt(c.slug), c.bad ? tag(c.failed + ' gagal', 'bad') : val(c.sent + ' terkirim' + (c.failed ? ' · ' + c.failed + ' gagal' : '')), c.devices + ' perangkat'); }).join('') + '</div>';
+    var alert = '<div class="card"><div class="row">' + tile('mail') + '<span class="grow"><span class="t6">Email peringatan</span><span class="sub ell" style="display:block">' + esc(h.alert.to || 'Email belum diisi') + '</span></span>' +
+      help('Satu email bila server berhenti 20 menit, cadangan lebih dari 48 jam, atau kesalahan melonjak.') + sw(h.alert.on, 'health-alert', 'Email peringatan') + '</div></div>';
+    return '<div class="cols"><div class="col">' + healthHero(h) + '<div class="h2">Kesalahan 7 hari</div><div class="card kv">' + errs + '</div>' +
+      '<div class="h2">Cadangan</div><div class="card kv">' + backups + '</div><div class="h2">Notifikasi</div>' + push + '</div>' +
+      '<div class="col"><div class="h2 first">Tugas otomatis</div><div class="card kv">' + clock + '</div><div class="h2">Versi</div>' + versionCard(h.versions) +
+      '<div class="h2">Pakai</div>' + useCard(h) + '<div class="h2">Peringatan</div>' + alert + '</div></div>';
   }
 
   // ── Render ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -355,8 +437,8 @@
     if (!tok()) return;
     var active = document.activeElement, aid = active && active.id, caret = aid === 'q' ? active.selectionStart : null;
     frame();
-    var html = S.tab === 'home' ? viewHome() : S.tab === 'coach' ? (S.coach ? viewCoach() : viewCoaches()) : S.tab === 'money' ? viewMoney() : viewSys();
-    var key = S.tab + '|' + S.coach;
+    var html = S.tab === 'home' ? viewHome() : S.tab === 'coach' ? (S.coach ? viewCoach() : viewCoaches()) : S.tab === 'money' ? viewMoney() : S.page === 'health' ? viewHealth() : viewSys();
+    var key = S.tab + '|' + S.coach + '|' + S.page;
     $('view').innerHTML = html;
     if (key !== lastKey) { $('main').scrollTop = 0; window.scrollTo(0, 0); lastKey = key; }
     if (aid === 'q' && $('q')) { $('q').focus(); try { $('q').setSelectionRange(caret, caret); } catch (e) { /* type=search */ } }
@@ -364,12 +446,12 @@
   function show() {
     var on = !!tok();
     $('login').classList.toggle('hide', on); $('app').classList.toggle('hide', !on);
-    if (!on) { closeSheet(true); S.home = S.coaches = S.money = S.sys = null; S.detail = {}; setTimeout(function () { $('pin').focus(); }, 0); return; }
+    if (!on) { closeSheet(true); S.home = S.coaches = S.money = S.sys = S.health = null; S.detail = {}; setTimeout(function () { $('pin').focus(); }, 0); return; }
     render();
   }
-  function go(tab, coach, replace) {
-    S.tab = tab; S.coach = coach || '';
-    var st = { hq: 1, tab: S.tab, coach: S.coach };
+  function go(tab, coach, replace, page) {
+    S.tab = tab; S.coach = coach || ''; S.page = page || '';
+    var st = { hq: 1, tab: S.tab, coach: S.coach, page: S.page };
     try { if (replace) history.replaceState(st, ''); else history.pushState(st, ''); } catch (e) { /* file:// */ }
     render(); want();
   }
@@ -378,6 +460,7 @@
     if (S.tab === 'home') { load('home', !!S.home); if (!S.coaches) load('coaches', true); }
     else if (S.tab === 'coach') { if (S.coach) load('coach:' + S.coach, !!S.detail[S.coach]); load('coaches', !!S.coaches); }
     else if (S.tab === 'money') { load('money', !!S.money); if (!S.coaches) load('coaches', true); }
+    else if (S.page === 'health') { load('health', !!S.health); if (!S.coaches) load('coaches', true); }
     else load('sys', !!S.sys);
   }
 
@@ -396,7 +479,7 @@
     $('sheet-title').textContent = title;
     $('sheet-body').innerHTML = body;
     $('sheet').classList.remove('hide');
-    if (!sheetOpen) { sheetOpen = true; try { history.pushState({ hq: 1, tab: S.tab, coach: S.coach, sheet: 1 }, ''); sheetPushed = true; } catch (e) { sheetPushed = false; } }
+    if (!sheetOpen) { sheetOpen = true; try { history.pushState({ hq: 1, tab: S.tab, coach: S.coach, page: S.page, sheet: 1 }, ''); sheetPushed = true; } catch (e) { sheetPushed = false; } }
     if (after) after();
     var f = $('sheet-body').querySelector('input:not([type=hidden]):not([disabled]), select, textarea');
     if (f && window.matchMedia('(min-width: 900px)').matches) f.focus();
@@ -408,7 +491,7 @@
     sheetPushed = false;
   }
   /** A refused save opens the same sheet again with what was typed (the DOM was only hidden). */
-  function reopenSheet() { if (sheetOpen) return; $('sheet').classList.remove('hide'); sheetOpen = true; try { history.pushState({ hq: 1, tab: S.tab, coach: S.coach, sheet: 1 }, ''); sheetPushed = true; } catch (e) { /* ignore */ } }
+  function reopenSheet() { if (sheetOpen) return; $('sheet').classList.remove('hide'); sheetOpen = true; try { history.pushState({ hq: 1, tab: S.tab, coach: S.coach, page: S.page, sheet: 1 }, ''); sheetPushed = true; } catch (e) { /* ignore */ } }
   function v(id) { var el = $(id); return el ? el.value.trim() : ''; }
   function on(id) { var el = $(id); return !!el && el.getAttribute('aria-checked') === 'true'; }
   function notifyRow() { return '<div class="card"><div class="row"><span class="grow t6">Beri tahu coach</span>' + sw(true, 'toggle', 'Beri tahu coach', ' id="f-notify"') + '</div></div>'; }
@@ -417,7 +500,7 @@
   /** Optimistic save: patch the screen, close the sheet, send; the answer replaces the patch, a refusal undoes it. */
   function save(fn, args, o) {
     o = o || {};
-    var snap = { home: S.home, coaches: S.coaches && S.coaches.map(function (c) { return Object.assign({}, c); }), detail: Object.assign({}, S.detail), money: S.money, sys: S.sys };
+    var snap = { home: S.home, coaches: S.coaches && S.coaches.map(function (c) { return Object.assign({}, c); }), detail: Object.assign({}, S.detail), money: S.money, sys: S.sys, health: S.health };
     var fromSheet = sheetOpen;
     if (o.patch) { try { o.patch(); } catch (e) { /* the server answer fixes it */ } }
     if (fromSheet) closeSheet();
@@ -433,7 +516,7 @@
       refreshAll();
       return d;
     }, function (e) {
-      S.home = snap.home; S.coaches = snap.coaches; S.detail = snap.detail; S.money = snap.money; S.sys = snap.sys;
+      S.home = snap.home; S.coaches = snap.coaches; S.detail = snap.detail; S.money = snap.money; S.sys = snap.sys; S.health = snap.health;
       render();
       if (fromSheet) reopenSheet();
       toast(e.message, 'bad');
@@ -778,6 +861,13 @@
       case 'close-go': save('hqClose', [c.slug, v('cl-confirm')], { busy: 'Menutup akun…', patch: function () { patchCoach(c.slug, { out: true, tag: 'keluar' }); }, ok: 'Akun ditutup. Data dihapus hari ke-30.' }); break;
       case 'payinfo': sheetPayInfo(); break;
       case 'payinfo-save': payInfoSave(); break;
+      case 'health': closeSheet(true); go('sys', '', false, 'health'); break;
+      case 'help': toast(el.getAttribute('data-tip'), '', 7000); break;
+      case 'health-alert': {
+        var al = el.getAttribute('aria-checked') !== 'true';
+        save('hqHealthAlert', [al], { patch: function () { if (S.health) S.health = Object.assign({}, S.health, { alert: Object.assign({}, S.health.alert, { on: al }) }); }, ok: al ? 'Peringatan email menyala.' : 'Peringatan email mati.' });
+        break;
+      }
     }
   });
   document.addEventListener('input', function (ev) {
@@ -804,7 +894,7 @@
   window.addEventListener('popstate', function (ev) {
     if (sheetOpen) { sheetPushed = false; closeSheet(true); return; }
     var st = ev.state || {};
-    S.tab = st.tab || 'home'; S.coach = st.coach || '';
+    S.tab = st.tab || 'home'; S.coach = st.coach || ''; S.page = st.page || '';
     render(); want();
   });
   window.addEventListener('pageshow', function () { if (tok() && S.home) refreshAll(); });
@@ -822,7 +912,7 @@
 
   // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────────
   var st0 = history.state || {};
-  if (st0.hq) { S.tab = st0.tab || 'home'; S.coach = st0.coach || ''; }
+  if (st0.hq) { S.tab = st0.tab || 'home'; S.coach = st0.coach || ''; S.page = st0.page || ''; }
   show();
-  if (tok()) { try { history.replaceState({ hq: 1, tab: S.tab, coach: S.coach }, ''); } catch (e) { /* ignore */ } want(); }
+  if (tok()) { try { history.replaceState({ hq: 1, tab: S.tab, coach: S.coach, page: S.page }, ''); } catch (e) { /* ignore */ } want(); }
 })();

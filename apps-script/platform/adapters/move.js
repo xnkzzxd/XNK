@@ -194,6 +194,14 @@ function exportPage(snap, req, lim) {
   return { rows: out, last: rows.length, next: next > rows.length ? 0 : next };
 }
 
+/** T-3552: does this export answer complete the copy? True for the last page of the last sheet that has rows. */
+function exportDone(snap, req, page) {
+  if (!req || !req.sheet || !page || page.next !== 0) return false;
+  const sheets = snap.sheets || {};
+  const names = Object.keys(sheets).filter(n => n.indexOf(G.EXT_PREFIX) !== 0 && sheets[n].length > 0);
+  return names.length > 0 && names[names.length - 1] === req.sheet;
+}
+
 /**
  * Files (T-3125b): copy every Drive file the coach's data refers to into the engine's file store, under the same id,
  * so DriveApp.getFileById keeps working unchanged. call(req) = one moveFiles call (src/Pindah.gs): req null = the list.
@@ -249,4 +257,4 @@ function backupDump(snap, tenant, now) {
   return { v: 1, coach: String(tenant || ''), at: new Date(now == null ? Date.now() : now).toISOString(), order, sheets, props, triggers, counts, sums, rows };
 }
 
-module.exports = { hubProps, TRIGGER_SPECS, triggersFor, checksum, pull, stagedCall, load, verify, exportPage, PUSHBACK_SKIP, copyFiles, backupDump };
+module.exports = { hubProps, TRIGGER_SPECS, triggersFor, checksum, pull, stagedCall, load, verify, exportPage, exportDone, PUSHBACK_SKIP, copyFiles, backupDump };
