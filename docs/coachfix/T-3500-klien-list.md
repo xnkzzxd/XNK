@@ -1,5 +1,7 @@
 # T-3500 Klien list
 
+> **Changed 2026-12-23 (T-3506):** the owner rejected the new look this file describes and asked for the original UI with less text, clean dividers and more contrast. The functions stay; what is live is described in [Agent.md §7](../Agent.md).
+
 **Model:** Sonnet 5.6, high · **Server change:** none · Decisions N3, N4, N5, N7
 
 ## Problem (Zan's screenshot, 2026-12-23, 68 clients)

@@ -1843,6 +1843,10 @@ button.avatar { border: 0; cursor: pointer; }
     #app.detail-wide .pg-grid > .pg-more { grid-column: 1 / -1; }
     #app.detail-wide .pg-grid > .pg-more > .stack { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); column-gap: 28px !important; }
   }
+  @container (min-width: 600px) {
+    #app.detail-wide #profile-nut-wrap { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 20px !important; align-items: start; }
+    #app.detail-wide #profile-nut-wrap > .cp-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  }
   @container (min-width: 760px) {
     #app.detail-wide .pg-notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
@@ -4317,7 +4321,7 @@ div.nb-row { cursor: default; }
 .sheet.pb.under { position: absolute; visibility: hidden; }
 .pb-hbtns { display: flex; gap: 8px; }
 .pb-form { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 4px 20px 0; }
-.pb-who { margin: 0; color: var(--fg-2); }
+.pb-who { margin: 0; color: var(--fg-2); font-size: var(--fs-md); }
 .pb-tools { flex: none; display: flex; flex-wrap: wrap; gap: 8px; }
 .pb-tools .btn { min-height: 44px; padding: 0 14px; border-color: var(--pb-edge); }
 .pb-tools .btn svg.lucide { width: 18px; min-height: 18px; }
