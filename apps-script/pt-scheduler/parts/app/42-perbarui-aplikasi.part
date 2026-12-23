@@ -98,5 +98,3 @@
       }).catch(function () { if (window.showToast) window.showToast('Gagal menyimpan berkas. Coba lagi.'); });
     };
   })();
-})();
-</script>
