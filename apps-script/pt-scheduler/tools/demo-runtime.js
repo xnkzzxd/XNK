@@ -314,6 +314,11 @@
   // T-3187: ?datareq = Hapus akun / perbaikan data menyala, dengan dua permintaan menunggu (Dewi minta perbaikan, Raka minta hapus).
   var DATAREQ = /[?&]datareq\b/.test(location.search);
   if (DATAREQ) props.DATA_REQUESTS_ENABLED = 'true';
+  // T-3507: ?istirahat = jam studio dengan istirahat 12–14 (Senin–Jumat) dan Minggu tutup.
+  if (/[?&]istirahat\b/.test(location.search)) {
+    var kerja = [6, 21, [[12, 14]]];
+    props.BUSINESS_HOURS_JSON = JSON.stringify({ 0: [0, 0], 1: kerja, 2: kerja, 3: kerja, 4: kerja, 5: kerja, 6: [6, 21] });
+  }
   // T-3176: ?bayar = coach hub dalam masa coba Pro dengan info rekening (Pengaturan → Akun → Bayar / naik paket);
   // ?bayartunggu = bukti sudah terkirim dan menunggu konfirmasi.
   if (/[?&]bayar(tunggu|hq)?\b/.test(location.search)) {

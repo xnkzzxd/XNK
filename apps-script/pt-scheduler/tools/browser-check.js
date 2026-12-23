@@ -1810,13 +1810,38 @@ async function contrastReport(page) {
     check((await page.inputValue('#set-email')) === 'gym-owner@example.com', 'Batal on the save bar restores the saved value');
     await page.click('.settings-nav-item[data-section="jam"]');
     check((await page.inputValue('[data-k="h1s"]')) === '6' && (await page.inputValue('[data-k="h1e"]')) === '21', 'Settings pre-fills today\'s business hours (Senin 06–21)');
-    await page.fill('[data-k="h0s"]', '12'); await page.fill('[data-k="h0e"]', '11');
-    check(await page.locator('[data-fk="hours0"].has-error').count() === 1 && await page.isDisabled('#settings-save-btn'), 'open ≥ close shows an error and blocks saving');
-    await page.fill('[data-k="h0s"]', '8');
+    const jam = (day, line, side, v) => page.selectOption('[data-jam="s|' + day + '|' + line + '|' + side + '"]', v);
+    await page.click('[data-jamhead="s|0"]');
+    await jam(0, 0, 0, '12');
+    check((await page.inputValue('[data-k="h0e"]')) === '13' && (await page.locator('[data-jam="s|0|0|1"] option[value="12"]').count()) === 0, 'closing time always stays after opening time');
+    await jam(0, 0, 0, '8'); await jam(0, 0, 1, '11');
     await page.click('#settings-save-btn');
     await page.waitForTimeout(500);
     check(JSON.parse(env.props.BUSINESS_HOURS_JSON)['0'][0] === 8 && JSON.parse(env.props.BUSINESS_HOURS_JSON)['0'][1] === 11, 'business hours override is saved');
     check(env.props.NOTIF_EMAIL === 'gym-owner@example.com', 'saving Jam Operasional leaves other settings alone');
+    // T-3507: istirahat dan tutup seharian
+    await page.click('[data-jamhead="s|1"]');
+    check(await page.locator('[data-jam="s|0|0|0"]').count() === 0 && await page.locator('[data-jam="s|1|2|0"]').count() === 0, 'one day is open at a time, a second break row waits for the first');
+    const box = await page.locator('[data-jam="s|1|1|0"]').boundingBox();
+    check(!!box && box.height >= 44, 'hour dropdowns are 44 px tap targets');
+    await jam(1, 1, 0, '12');
+    check((await page.inputValue('[data-jam="s|1|1|1"]')) === '13' && await visible(page, '#settings-savebar'), 'picking a break start fills 12–13 and shows the save bar');
+    check((await page.locator('[data-jam="s|1|1|1"] option[value="21"]').count()) === 0, 'a break cannot reach closing time');
+    await jam(1, 1, 1, '14');
+    check((await page.textContent('[data-jamhead="s|1"]')).includes('06–12, 14–21'), 'the day row shows the open hours around the break');
+    await page.click('[data-jamhead="s|2"]');
+    await jam(2, 1, 0, '12');
+    check((await page.inputValue('[data-jam="s|2|1|1"]')) === '14', 'the next day ends the break at the same hour');
+    await jam(2, 1, 0, '');
+    check((await page.inputValue('[data-k="h2b"]')) === '' && (await page.textContent('[data-jamhead="s|2"]')).includes('06–21'), 'Tidak ada removes the break');
+    await page.click('[data-jamhead="s|0"]');
+    await jam(0, 0, 0, '');
+    check((await page.textContent('[data-jamhead="s|0"]')).includes('Tutup seharian') && await page.locator('[data-jam="s|0|0|1"]').count() === 0, 'Tutup seharian closes the day and hides its hours');
+    check(JSON.parse(env.props.BUSINESS_HOURS_JSON)['0'][0] === 8, 'nothing is saved before Simpan');
+    await page.click('#settings-save-btn');
+    await page.waitForTimeout(500);
+    check(env.props.BUSINESS_HOURS_JSON === JSON.stringify({ 0: [0, 0], 1: [6, 21, [[12, 14]]], 2: [6, 21], 3: [6, 21], 4: [6, 21], 5: [6, 21], 6: [6, 21] }), 'the break and the closed day are saved ' + env.props.BUSINESS_HOURS_JSON);
+    check((await page.textContent('[data-jamhead="s|1"]')).includes('06–12, 14–21') && (await page.textContent('[data-jamhead="s|0"]')).includes('Tutup seharian') && (await page.textContent('.settings-nav-item[data-section="jam"]')).includes('6 hari'), 'the saved break and closed day show again, the list says 6 hari');
 
     // Keamanan
     await page.click('.settings-nav-item[data-section="keamanan"]');
@@ -2691,7 +2716,15 @@ async function contrastReport(page) {
 
     // Keyboards
     await page.click('.settings-nav-item[data-section="jam"]');
-    check((await page.getAttribute('[data-k="h0s"]', 'inputmode')) === 'numeric', 'phone: hour fields open the numeric keypad');
+    const jamBox = await page.evaluate(() => {
+      document.querySelector('[data-jamhead="s|1"]').click();
+      const c = document.createElement('canvas').getContext('2d');
+      return Array.from(document.querySelectorAll('[data-jam^="s|1|"]')).map(e => {
+        const st = getComputedStyle(e); c.font = st.fontWeight + ' ' + st.fontSize + ' ' + st.fontFamily;
+        return { h: e.getBoundingClientRect().height, f: parseFloat(st.fontSize), fit: e.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - c.measureText(e.selectedOptions[0].text).width };
+      });
+    });
+    check(jamBox.length >= 3 && jamBox.every(b => b.h >= 44 && b.f >= 16 && b.fit >= 0), 'phone: hour dropdowns are ≥ 44 px, 16 px text, nothing cut off' + (jamBox.every(b => b.fit >= 0) ? '' : ' — ' + JSON.stringify(jamBox)));
     await page.goBack(); await page.waitForTimeout(300);
     await page.click('.settings-nav-item[data-section="notifikasi"]');
     check((await page.getAttribute('#set-email', 'type')) === 'email', 'phone: email field opens the email keyboard');
@@ -4685,6 +4718,12 @@ async function contrastReport(page) {
     await adm.page.selectOption('#coach-sesi-dur', '45');
     check(((await adm.page.textContent('#coach-sesi-line')) || '').includes(': 08.00, 08.45, 09.30, 10.15, 16.00, …'), '45/0: the editor lists the start times');
     check((await overflowX(adm.page)) <= 0, '45/0: the hours editor has no sideways scroll');
+    await adm.page.click('[data-jamhead="c|senin"]');
+    check((await adm.page.inputValue('[data-jam="c|senin|1|0"]')) === '16' && (await adm.page.locator('[data-jam="c|senin|2|0"]').count()) === 1, 'Jam kerja: both ranges are dropdowns, with an empty row for a third');
+    await adm.page.selectOption('[data-jam="c|senin|2|0"]', '19');
+    check((await adm.page.textContent('[data-jamhead="c|senin"]')).includes('08–11, 16–18, 19–21'), 'Jam kerja: a new range runs to closing time');
+    await adm.page.selectOption('[data-jam="c|senin|2|0"]', '');
+    check((await adm.page.textContent('[data-jamhead="c|senin"]')).includes('08–11, 16–18') && (await overflowX(adm.page)) <= 0, 'Jam kerja: Tidak ada removes the range');
     await adm.page.click('#btn-save-hours');
     await adm.page.waitForTimeout(1200);
     check(env.call('getCoachAvailability', admin).sesi.dur === 45, '45/0: saved from the panel');

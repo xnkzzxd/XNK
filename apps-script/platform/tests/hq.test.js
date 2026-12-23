@@ -171,6 +171,16 @@ else {
     assert.ok(!JSON.stringify(s).includes('kode-daftar-9'));
   });
 
+  test('hq: five wrong PINs close the login for 15 minutes; other changes of a failed call are not kept', async () => {
+    let clock = Date.now();
+    const { call, tok } = await fresh(network(), seedProps(), { now: () => clock });
+    for (let i = 0; i < 5; i++) assert.equal((await call('pusatLogin', 'salah')).error, 'PIN salah.');
+    assert.match((await call('pusatLogin', 'pin-rahasia-1')).error, /Terlalu banyak percobaan/);
+    assert.equal((await call('pusatOverview', tok)).ok, true, 'an open session keeps working');
+    clock += 15 * 60 * 1000 + 1;
+    assert.equal((await call('pusatLogin', 'pin-rahasia-1')).ok, true);
+  });
+
   test('hq: check, payment, plan, read-only and place act like the old HQ (same coach calls, same answers)', async () => {
     const props = seedProps();
     const N = network(), { call, tok } = await fresh(N, props);
