@@ -36,9 +36,9 @@ Photos and logos stay on the device and are never uploaded. The "Didukung XNK" c
 
 ## Done when
 
-- [ ] `poster-check` covers every type × design × 9:16 and 4:5, with the longest names, a full month and a 45-minute coach.
-- [ ] A next-month poster works on the last day of a month and across a year end.
-- [ ] No client name or number appears in `getPosterSlots` (test).
+- [x] `poster-check` covers every type × design × 9:16 and 4:5, with the longest names, a full month and a 45-minute coach.
+- [x] A next-month poster works on the last day of a month and across a year end.
+- [x] No client name or number appears in `getPosterSlots` (test).
 
 ## Start prompt
 

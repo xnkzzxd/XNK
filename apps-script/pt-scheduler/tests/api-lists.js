@@ -37,7 +37,7 @@ const ADMIN = [
   'getRenewalRequests', 'decideRenewal',
   'setClientHold', 'endClientHold', 'deleteClientHold', 'decideHoldRequest',
   'previewMemberDeletion', 'confirmMemberDeletion', 'closeDataRequest',   // T-3187 hapus akun / perbaikan data
-  'saveExerciseNote', 'deleteWorkoutEntries', 'importHevyWorkouts', 'getWorkoutExerciseHistory', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback', 'getMemberReport', 'getPosterData', 'getPosterResults', 'getPosterStory',
+  'saveExerciseNote', 'deleteWorkoutEntries', 'importHevyWorkouts', 'getWorkoutExerciseHistory', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback', 'getMemberReport', 'getPosterData', 'getPosterResults', 'getPosterStory', 'getPosterSlots',
   'getRatingReport', 'markReviewsSeen', 'setReviewHidden',   // Fase AK
   'getPlanPay', 'getHqInfo', 'requestPlanPay', 'cancelPlanPay',   // T-3176 (+ getHqInfo: XNK HQ Wave 3) bayar paket dari panel
   'getMemberProgress', 'saveMemberMeasurement', 'deleteMemberMeasurement', 'getMemberProgressPhoto', 'getMemberShareData',
@@ -124,7 +124,7 @@ const READ_OK = [
   'getMyContent', 'getMyProgram', 'getMyProgramProfile', 'getMySwapOptions', 'getMyWorkout', 'getMyDataVer', 'getMyPackageEval', 'getMyHealthForm',
   'getMyAssessment', 'getMyProgress', 'markBadgesSeen', 'getMyRenewal', 'getMyProgressPhoto', 'getMyShareData',
   'getMyClassGroup', 'getMyBills', 'markGuideSeen', 'markNotifSeen', 'getWorkoutExerciseHistory', 'getMyReport', 'getMemberReport', 'previewMemberDeletion',
-  'getPosterData', 'getPosterResults', 'getPosterStory',
+  'getPosterData', 'getPosterResults', 'getPosterStory', 'getPosterSlots',
   'getCoachReviews', 'getRatingReport', 'markReviewsSeen',   // Fase AK
   'getNotifCenter', 'markNotifCenterSeen',   // Fase AL Wave 3
 ];

@@ -6269,14 +6269,15 @@ const SLOTS_CACHE_SECONDS = 120;   // bawaan; Script Property SLOTS_CACHE_SECOND
  * days: 1..62) supaya kunci tidak bisa dibuat sembarangan.
  * all = isi Schedules yang sudah dibaca pemanggil (tidak dibaca lagi). ver = versi yang dibaca SEBELUM sheet
  * dibaca; tanpa ver, versi dibaca di sini lebih dulu. refresh = hitung ulang lalu simpan (write-through).
+ * ahead = batas `from` dalam hari (bawaan 62); hanya poster (T-3505) yang meminta lebih jauh.
  */
-function _openSlotsCached_(opts, now, all, refresh, ver) {
+function _openSlotsCached_(opts, now, all, refresh, ver, ahead) {
   opts = opts || {};
   now = now || new Date();
   ver = ver || _slotsVersion_();
   const today = _wibParts_(now);
   let from = String(opts.from || '');
-  if (!_validDate_(from) || from < today.date || from > _addDaysIso_(today.date, 62)) from = today.date;
+  if (!_validDate_(from) || from < today.date || from > _addDaysIso_(today.date, ahead || 62)) from = today.date;
   const days = Math.max(1, Math.min(62, parseInt(opts.days, 10) || 7));
   // coachId: jam kosong satu coach (dua coach aktif atau lebih). Coach tidak aktif: tidak ada jam.
   const coaches = _activeCoaches_().map(_slotCoach_);

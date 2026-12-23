@@ -118,6 +118,7 @@ const COACH_FNS = {
   getPosterData: ['x'],
   getPosterResults: ['x', 'x'],
   getPosterStory: ['m'],
+  getPosterSlots: ['x', 'x'],
   // Perpanjangan: klien sendiri, atau klien yang memilih coach ini.
   getRenewalRequests: ['x'],
   decideRenewal: ['rr', 'x'],

@@ -3554,6 +3554,41 @@ details.cp-day[open] .cp-day-names { display: none; }
 .poster-sheet .field { display: flex; flex-direction: column; gap: 4px; }
 .poster-sheet .label { color: var(--fg-muted); }
 .po-consent { gap: 12px; margin-bottom: 12px; }
+/* T-3505: pilihan bersudut (tanpa pil), periode, kalender, sembunyikan jam, desain, warna. */
+.poster-sheet .sh-kind { border-radius: 10px; min-height: 44px; }
+.po-row { display: flex; flex-direction: column; gap: 6px; }
+.poster-sheet .sh-pane .sh-lbl { flex: none; margin: 0; }
+.po-opts, .po-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.po-seg > .po-opt { flex: 1; }
+.po-opt { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--fg); font-size: var(--fs-sm); font-weight: 700; }
+.po-opt svg { width: 16px; height: 16px; }
+.po-opt.active { background: var(--fg); color: var(--on-ink); border-color: var(--fg); }
+.po-opt:disabled { opacity: .35; }
+.po-step { display: flex; align-items: center; gap: 8px; }
+.po-step b { flex: 1; text-align: center; font-size: var(--fs-sm); }
+.po-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.po-dow { text-align: center; font-size: var(--fs-2xs); font-weight: 700; color: var(--fg-muted); }
+.po-day { min-height: 44px; padding: 0; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-3); color: var(--fg); font-size: var(--fs-sm); font-weight: 700; }
+.po-day.full { background: transparent; color: var(--fg-muted); text-decoration: line-through; }
+.po-day.active { background: var(--fg); color: var(--on-ink); border-color: var(--fg); }
+.po-day:disabled { background: transparent; border-color: transparent; opacity: .35; }
+.po-hide { display: flex; flex-direction: column; gap: 6px; }
+.po-hday, .po-hour { min-height: 44px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--fg); font-weight: 700; font-size: var(--fs-sm); }
+.po-hday { padding: 0 12px; text-align: left; }
+.po-hours { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.9rem, 1fr)); gap: 6px; }
+.po-hday.off, .po-hour.off { background: transparent; color: var(--fg-muted); text-decoration: line-through; }
+.po-designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr)); gap: 8px; }
+.po-design { display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 10px; border: 2px solid transparent; background: transparent; color: var(--fg); font-size: var(--fs-xs); font-weight: 700; align-items: center; }
+.po-design canvas { width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--border); }
+.po-design.active { border-color: var(--fg); }
+.po-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.po-sw { position: relative; width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--border); background: var(--sw); color: var(--fg); display: inline-flex; align-items: center; justify-content: center; }
+.po-sw.active { outline: 3px solid var(--fg); outline-offset: 2px; }
+.po-sw input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
+.po-range { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: var(--fs-xs); font-weight: 700; color: var(--fg-muted); }
+.po-range span { flex: 0 0 5rem; }
+.po-range input { flex: 1; min-width: 0; min-height: 44px; accent-color: var(--fg); }
+@media (hover: hover) { .po-opt:hover:not(.active):not(:disabled), .po-day:hover:not(.active):not(:disabled), .po-hour:hover, .po-hday:hover { border-color: var(--fg-muted); } }
 @media (hover: hover) { .po-li:hover:not(.active) { background: var(--surface-3); } }
 /* ── Fase AH: kunci fitur klien. Abu + gembok; merah (--danger) hanya untuk "Tidak termasuk" dan "Paket habis". ── */
 .is-locked { opacity: .55; }
