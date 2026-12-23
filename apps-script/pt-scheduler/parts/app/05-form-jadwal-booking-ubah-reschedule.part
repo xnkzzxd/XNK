@@ -801,14 +801,14 @@
   function sigOf(m) { const g = window.clientSignals; return g && !g.error && g.byId ? g.byId[String(m.id)] || null : null; }
   function flagsOf(m) { const x = sigOf(m); return x ? x.flags : []; }
   function loadClientPrefs() {
-    const so = _lsGet('xnk_client_sort'), vw = _lsGet('xnk_client_view2'), f = _lsGet('xnk_client_filter');
+    const so = _lsGet('xnk_client_sort'), vw = _lsGet('xnk_client_view'), f = _lsGet('xnk_client_filter');
     if (CL_SORTS.some(c => c[0] === so)) ui.clientSort = so;
     if (vw === 'list' || vw === 'card') ui.clientView = vw;
     if (!clFilterLoaded && CL_FILTERS_ALL.some(c => c[0] === f)) ui.clientFilter = f;
     clFilterLoaded = true;
   }
   window.setClientSort = function (v) { ui.clientSort = v; _lsSet('xnk_client_sort', v); renderClientList(); };
-  window.setClientView = function (v) { ui.clientView = v; _lsSet('xnk_client_view2', v); document.querySelectorAll('#client-view-seg button').forEach(b => { const on = b.getAttribute('data-v') === v; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); }); renderClientList(); };
+  window.setClientView = function (v) { ui.clientView = v; _lsSet('xnk_client_view', v); document.querySelectorAll('#client-view-seg button').forEach(b => { const on = b.getAttribute('data-v') === v; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); }); renderClientList(); };
   const CL_FILTERS_ALL = [['aktif', 'Klien aktif'], ['low', 'Hampir habis'], ['perhatian', 'Perlu perhatian'], ['held', 'Ditahan'], ['selesai', 'Selesai'], ['all', 'Semua'], ['nocoach', 'Tanpa coach'], ['archive', 'Riwayat paket']];   // Fase AD1: Ditahan; Fase AE: Tanpa coach
   // "Tanpa coach" hanya untuk pemilik, dan hanya saat ada 2+ coach aktif atau memang ada klien tanpa coach.
   const clNoCoachOn = () => !window.isCoachRole() && (window.coaches || []).length > 1;
@@ -931,7 +931,7 @@
       }
       return (e.date.getTime() > 0 ? 'Terakhir aktif · ' + month() : 'Terakhir aktif · Belum ada');
     };
-    const row = e => e.type === 'live' ? clientRow(e.data, { desk: desk, next: e.next, renew: !!renewBy[String(e.data.id)], solo: solo }) : archiveRow(e.data);
+    const row = e => e.type === 'live' ? clientRow(e.data, { desk: desk, date: e.date, next: e.next, renew: !!renewBy[String(e.data.id)], solo: solo }) : archiveRow(e.data);
     const listHtml = items => '<div class="list stagger' + (ui.clientView === 'list' ? ' cl-view-list' : '') + '">' + items + '</div>';
     const labels = q ? [] : entries.map(groupOf), many = labels.some(l => l !== labels[0]);
     let top = '', rows = '', group = '';
@@ -964,51 +964,47 @@
     if (x.renew && fl.indexOf('perpanjang') === -1) fl.push('perpanjang');   // permintaan terbaru lebih cepat dari sinyal server
     let out = fl.filter(f => FLAG_TEXT[f]).map(f => flagHtml(FLAG_TEXT[f](m, g))).join('');
     const ts = (window.taskSummary || {})[String(m.id)] || {}, tOpen = Number(ts.open) || 0;
-    if (tOpen && fl.indexOf('pr-telat') === -1) out += '<span class="cc-pr num">' + tOpen + ' PR</span>';
-    return out ? '<span class="cc-flags">' + out + '</span>' : '';
+    if (tOpen && fl.indexOf('pr-telat') === -1) out += '<span class="pill soft num cc-pr">PR ' + tOpen + '</span>';
+    return out ? '<div class="cc-flags">' + out + '</div>' : '';
   }
-  // Laptop: coach (nama depan, hanya bila ada 2+ coach) dan latihan terakhir (bila tandanya belum menyebutnya). Disembunyikan di HP.
+  // Batang 4 minggu + perubahan berat (kartu PC).
+  function clientTrendHtml(m) {
+    const g = sigOf(m);
+    if (!g) return '';
+    const mx = Math.max.apply(null, g.weeks.concat([1]));
+    return '<div class="cc-trend" title="Sesi 4 minggu terakhir"><span class="cc-bars" aria-hidden="true">' + g.weeks.map(n => '<i style="height:' + Math.max(12, Math.round(n / mx * 100)) + '%"' + (n ? '' : ' class="z"') + '></i>').join('') + '</span>' +
+      (g.weightDelta != null && g.weightDelta !== 0 ? '<span class="cc-wd num">' + (g.weightDelta < 0 ? '↓' : '↑') + ' ' + String(Math.abs(wOut(g.weightDelta))).replace('.', ',') + ' ' + wU() + '</span>' : '') + '</div>';
+  }
+  // Kartu PC: coach (kalau lebih dari satu) dan terakhir aktif. Disembunyikan di HP dan di daftar ringkas.
   let lastFmt = null;
   function clientMeta(m, x) {
-    const g = sigOf(m);
-    let out = '';
-    if (!x.solo) {
-      const words = String(m.preferredCoachName || '').trim().split(/\s+/);
-      out += '<span class="cc-meta cc-coach">' + h((words[0] === 'Coach' ? words[1] : words[0]) || 'Tanpa coach') + '</span>';
-    }
-    if (g && g.flags.indexOf('inaktif') === -1) {
-      if (!lastFmt) lastFmt = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' });
-      out += '<span class="cc-meta cc-last">' + h(g.lastDone ? 'Latihan ' + lastFmt.format(new Date(tzAt(g.lastDone, '12:00'))) : 'Belum latihan') + '</span>';
-    }
-    return out;
+    if (!lastFmt) lastFmt = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    const last = x.date && x.date.getTime() > 0 ? lastFmt.format(x.date) : '-';
+    return '<div class="cc-meta">' + clientTrendHtml(m) +
+      (x.solo ? '' : '<p class="cc-line cc-coach">' + icon('dumbbell') + '<span class="truncate">' + h(m.preferredCoachName || 'Belum ada coach') + '</span></p>') +
+      '<p class="cc-line cc-last">' + icon('history') + '<span class="truncate">Aktif terakhir ' + h(last) + '</span></p></div>';
   }
-  // Sisa sesi: angka + garis (pemilik 23 Des: angka dan garis, bukan kalimat).
-  function clientLeftHtml(total, rem) {
-    if (!total) return '<p class="cc-left">Tanpa batas</p>';
-    const cls = rem === 0 ? ' warn' : rem <= 2 ? ' low' : '';
-    return '<div class="cc-left' + cls + '"><p class="cc-count num"><b>' + rem + '</b><span>/' + total + '</span></p>' +
-      '<div class="meter cc-meter' + (rem === 0 ? ' m-empty' : '') + '" role="img" aria-label="Sisa sesi ' + rem + '/' + total + '"><i style="width:' + Math.min(100, Math.round(rem / total * 100)) + '%"></i></div>' +
-      (cls ? '<p class="cc-lbl">' + (rem === 0 ? 'Habis' : 'Hampir habis') + '</p>' : '') + '</div>';
-  }
-  // Baris klien: nama, sesi berikutnya, sisa sesi. Kartu PC memuat isi yang sama.
   function clientRow(m, x) {
     x = x || {};
-    const total = Number(m.totalSessions) || 0, rem = remainingOf(m), st = clientState(m);
+    const total = Number(m.totalSessions) || 0, rem = remainingOf(m), st = clientState(m), low = total > 0 && rem <= 2;
     const nx = x.next ? new Date(x.next) : null;
     const nextTxt = nx ? fmtShort(nx) + ' · ' + fmtTime(nx) : 'Belum ada jadwal';
     const hp = st === 'held' && window.holdPillInfo ? window.holdPillInfo(m.id) : null;   // Fase AD1: "Cuti s/d 2 Des", "Sakit", "Nonaktif"
+    const stTxt = hp ? hp.label : st === 'empty' ? 'Habis' : st === 'low' ? 'Hampir habis' : '';
     return '<div class="list-item interactive client-card" role="button" tabindex="0" data-key="client:' + h(m.id) + '" onclick="window.openProfile(\'' + h(m.id) + '\')" onkeydown="if(event.key===\'Enter\')this.click()">' +
       avatar(m.photo, m.name) +
       '<div class="grow"><h4 class="li-title truncate">' + h(m.name) + '</h4>' +
-      '<p class="cc-next' + (nx ? '' : ' none') + '">' + h(nextTxt) + '</p>' +
-      '<div class="cc-info">' + (x.desk ? clientMeta(m, x) : '') + (hp ? '<span class="cc-st held">' + h(hp.label) + '</span>' : '') + clientFlagsHtml(m, x) + '</div></div>' +
-      clientLeftHtml(total, rem) + '</div>';
+      '<p class="cc-sub"><span class="cc-next' + (nx ? '' : ' none') + '">' + h(nextTxt) + '</span>' + (m.packageName ? '<span class="cc-sep" aria-hidden="true"> · </span><span class="cc-pkg">' + h(m.packageName) + '</span>' : '') + '</p>' +
+      clientFlagsHtml(m, x) + (x.desk ? clientMeta(m, x) : '') + '</div>' +
+      '<div class="li-trail cc-trail">' + (total ? '<p class="cc-count num"><b>' + rem + '</b><span>/' + total + '</span></p>' +
+      '<div class="meter cc-meter' + (rem === 0 ? ' m-empty' : low ? ' low' : '') + '" role="img" aria-label="Sisa sesi ' + rem + '/' + total + '"><i style="width:' + Math.min(100, Math.round(rem / total * 100)) + '%"></i></div>' : '<p class="cc-st">Tanpa batas</p>') +
+      (stTxt ? '<p class="cc-st' + (st === 'empty' ? ' warn' : st === 'held' ? ' held' : ' low') + '">' + h(stTxt) + '</p>' : '') + '</div></div>';
   }
 
   function archiveRow(a) {
     return '<div class="list-item interactive muted-item client-card" role="button" tabindex="0" data-key="client:' + h(a.id) + '" onclick="window.openProfile(\'' + h(a.id) + '\')" onkeydown="if(event.key===\'Enter\')this.click()">' +
-      avatar(a.photo, a.name) + '<div class="grow"><h4 class="li-title truncate">' + h(a.name) + '</h4><p class="cc-next none">' + h(a.packageName || 'Paket') + ' · ' + (a.totalSessions || 0) + ' sesi · ' + h(a.date) + '</p></div>' +
-      '<p class="cc-left cc-state">' + h(a.jenis || 'Riwayat') + '</p></div>';
+      avatar(a.photo, a.name) + '<div class="grow"><h4 class="li-title truncate">' + h(a.name) + '</h4><p class="cc-sub truncate">' + h(a.packageName || 'Paket') + ' · ' + (a.totalSessions || 0) + ' sesi · ' + h(a.date) + '</p></div>' +
+      '<div class="li-trail"><span class="pill soft cc-state">' + icon(a.jenis === 'Baru' ? 'user-plus' : 'history') + h(a.jenis || 'Riwayat') + '</span></div></div>';
   }
   window.updateMemberUI = function () { if (window.currentView === 'clients') renderClientList(); };
 
@@ -1032,24 +1028,28 @@
     body += '<div class="cp-tabs" role="tablist" aria-label="Bagian profil klien" onkeydown="window.cpTabKey(event)">' + tabs.map(t => '<button type="button" role="tab" class="cp-tab' + (t[0] === tab0 ? ' active' : '') + '" data-cptab="' + t[0] + '" aria-selected="' + (t[0] === tab0) + '" tabindex="' + (t[0] === tab0 ? '0' : '-1') + '" onclick="window.cpTab(\'' + t[0] + '\')">' + t[1] + '</button>').join('') + '</div>';
     // Ringkasan (dua kolom bila panel cukup lebar; .cp-col = display:contents di HP)
     body += '<div class="cp-pane' + hid('ringkasan') + '" data-cppane="ringkasan"><div class="cp-col cp-col-main"><div id="cp-highlight" class="cp-stack">' + cpHighlightHtml(m) + '</div></div>' +
-      '<div class="cp-col cp-col-side"><div id="cp-week">' + cpWeekHtml(m) + '</div><div id="profile-tasks-wrap">' + taskSectionHtml(m.id) + '</div></div><div id="cp-sess" class="cp-stack">' + cpSessHtml(m) + '</div></div>';
-    // Progres (T-3501): rapor dan satu grafik terbuka; semua ukuran, tes, foto dan momen satu baris tertutup.
-    const mid = String(m.id), fold = (key, title, html) => cpFold(key, title, cpMetaText(key, mid), html);
-    body += '<div class="cp-pane cp-stack' + hid('progres') + '" data-cppane="progres">' +
-      '<div id="cp-ph-progress">' + cpInsHtml(m.id, 'progresHero') + '</div>' +
-      '<div id="profile-progress-wrap" class="cp-stack" data-member="' + h(m.id) + '">' + pgAdminInner(m.id) + '</div>' +
-      fold('ukuran', 'Semua ukuran', '<div id="cp-ins-measures" class="cp-stack">' + cpInsHtml(m.id, 'progresMeasures') + '</div><div id="cp-pg-hist" data-member="' + h(m.id) + '">' + cpPgHistHtml(m.id) + '</div>') +
-      fold('tes', 'Tes kebugaran', '<div id="cp-ins-fitness">' + cpInsHtml(m.id, 'progresFitness') + '</div><div id="profile-tests-wrap" class="cp-stack" data-member="' + h(m.id) + '">' + testsInner(m.id) + '</div>') +
-      fold('foto', 'Foto progres', '<div id="cp-pg-foto" class="cp-stack" data-member="' + h(m.id) + '">' + cpFotoHtml(m.id) + '</div>') +
-      fold('momen', 'Momen', '<div id="cp-ins-progress" class="cp-stack">' + cpInsHtml(m.id, 'progresCards') + '</div><div id="cp-moments">' + cpMomentsHtml(m.id) + '</div>') +
-      '<div id="cp-ins-folds">' + cpInsHtml(m.id, 'progresFolds') + '</div></div>';
-    // Latihan (T-3501): program (hari berikutnya ditandai) dan latihan terakhir terbuka; sisanya satu baris tertutup.
-    body += '<div class="cp-pane cp-stack' + hid('latihan') + '" data-cppane="latihan">' +
+      '<div class="cp-col cp-col-side"><div id="cp-week">' + cpWeekHtml(m) + '</div><div id="profile-tasks-wrap">' + taskSectionHtml(m.id) + '</div><div id="cp-sess">' + cpSessHtml(m) + '</div></div></div>';
+    // Progres (Fase AC, Wave 2): sub-tab Ringkasan · Ukuran · Tes · Foto (seperti Progres milik klien); ganti sub-tab tanpa panggilan.
+    const pgs = cpPgSegOf(m.id), pgHid = k => k === pgs ? '' : ' hide';
+    body += '<div class="cp-pane cp-stack' + hid('progres') + '" data-cppane="progres">' + cpPgSegHtml(pgs) +
+      '<div class="cp-stack' + pgHid('ringkasan') + '" data-cppg="ringkasan"><div id="cp-ph-progress">' + cpInsHtml(m.id, 'progresHero') + '</div>' +
+        '<div id="cp-radar" class="cp-stack" data-member="' + h(m.id) + '">' + cpRadarHtml(m.id) + '</div>' +
+        '<div id="cp-ins-progress" class="cp-stack">' + cpInsHtml(m.id, 'progresCards') + '</div><div id="cp-moments">' + cpMomentsHtml(m.id) + '</div>' +
+        '<div id="cp-ins-folds">' + cpInsHtml(m.id, 'progresFolds') + '</div></div>' +
+      '<div class="cp-stack' + pgHid('ukuran') + '" data-cppg="ukuran"><div id="profile-progress-wrap" class="cp-stack" data-member="' + h(m.id) + '">' + pgAdminInner(m.id) + '</div>' +
+        '<div id="cp-ins-measures" class="cp-stack">' + cpInsHtml(m.id, 'progresMeasures') + '</div><div id="cp-pg-hist" data-member="' + h(m.id) + '">' + cpPgHistHtml(m.id) + '</div></div>' +
+      '<div class="cp-stack' + pgHid('tes') + '" data-cppg="tes"><div id="cp-ins-fitness">' + cpInsHtml(m.id, 'progresFitness') + '</div>' +
+        '<div id="profile-tests-wrap" class="cp-stack" data-member="' + h(m.id) + '">' + testsInner(m.id) + '</div></div>' +
+      '<div class="cp-stack' + pgHid('foto') + '" data-cppg="foto"><div id="cp-pg-foto" class="cp-stack" data-member="' + h(m.id) + '">' + cpFotoHtml(m.id) + '</div></div></div>';
+    // Latihan (Fase AC, Wave 3): Program (hari berikutnya ditandai) → Minggu ini → Kekuatan → Volume & keseimbangan → Riwayat.
+    // PC lebar: kiri Program + Riwayat (daftar), kanan Minggu ini + Kekuatan + Volume (angka). HP: urutan lewat `order`.
+    body += '<div class="cp-pane cp-stack' + hid('latihan') + '" data-cppane="latihan"><div class="cp-col cp-col-main">' +
       '<div id="profile-program-wrap" class="cp-stack cp-lat-prog" data-member="' + h(m.id) + '">' + programAdminInner(m.id) + '</div>' +
-      '<div id="cp-wk-hist" class="cp-stack" data-member="' + h(m.id) + '">' + cpWkHistHtml(m.id) + '</div>' +
-      '<div id="cp-ph-latihan">' + cpInsHtml(m.id, 'latihanHero') + '</div>' +
-      '<div class="cp-stack" id="cp-ins-latihan">' + cpInsHtml(m.id, 'latihanCards') + '</div></div>';
-    // Gizi (T-3501): saran dan hari ini terbuka; 7 hari, buku harian, data & dasar satu baris tertutup.
+      '<div id="cp-wk-hist" data-member="' + h(m.id) + '">' + cpWkHistHtml(m.id) + '</div></div><div class="cp-col cp-col-side">' +
+      '<div id="cp-ph-latihan" class="cp-stack">' + cpInsHtml(m.id, 'latihanHero') + '</div>' +
+      '<div class="cp-stack" id="cp-ins-latihan">' + cpInsHtml(m.id, 'latihanCards') + '</div></div></div>';
+    // Gizi (Wave 4 merombak tab ini)
+    // Gizi (Fase AC, Wave 4): saran → hari ini → 7 hari → buku harian | Data & dasar (kolom kanan di PC)
     body += '<div class="cp-pane cp-stack' + hid('gizi') + '" data-cppane="gizi"><div id="profile-nut-wrap" class="cp-stack" data-member="' + h(m.id) + '">' + nutInner(m.id) + '</div></div>';
     // Data: hub ala "Saya" di portal
     body += '<div class="cp-pane' + hid('data') + '" data-cppane="data"><div id="profile-care-wrap" data-member="' + h(m.id) + '">' + careInner(m.id) + '</div>' + (window.lockCardHtml ? window.lockCardHtml(m) : '') +   // Fase AH

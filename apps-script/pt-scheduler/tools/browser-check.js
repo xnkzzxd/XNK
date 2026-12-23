@@ -1959,7 +1959,7 @@ async function contrastReport(page) {
     await shot(page, 'admin-client-tabs');
     await page.evaluate(() => window.cpTab('progres'));
     await page.waitForTimeout(300);
-    check((await page.locator('#detail-body [data-cppane="progres"] details.cp-fold[data-fold]').count()) >= 4 && (await page.locator('#detail-body [data-cppane="progres"] details.cp-fold[open]').count()) === 0, 'client page: Progres opens with all measures, tests, photos and moments closed to one line each');
+    check((await page.locator('#detail-body [data-cppane="progres"] details.cp-fold[data-fold]').count()) >= 4 && (await page.locator('#detail-body [data-cppane="progres"] details.cp-fold[open]').evaluateAll(x => x.map(d => d.dataset.fold).join())) === 'momen', 'client page: Progres opens with the graphics visible; measures, tests without results and photos are one line each');
     check(await visible(page, '#profile-progress-wrap') && (await page.textContent('#profile-progress-wrap')).includes('Belum ada catatan'), 'client page: the chart section is open on Progres');
     await page.evaluate(() => window.cpFoldShow('tes'));
     await page.waitForTimeout(500);
@@ -1970,7 +1970,7 @@ async function contrastReport(page) {
     check(await visible(page, '#profile-care-wrap') && ['Profil', 'Kesehatan', 'Assessment', 'Catatan privat', 'Masukan klien', 'Pengingat WhatsApp'].every(t => careTxt.includes(t)), 'client page: the Data tab (old name "perawatan") is a hub: profile, health, assessment, private notes, feedback, reminders');
     await page.evaluate(() => window.cpTab('gizi'));
     await page.waitForTimeout(400);
-    check((await page.locator('#profile-nut-wrap > details.cp-fold').count()) >= 1 && (await page.locator('#profile-nut-wrap details.cp-fold[open]').count()) === 0 && (await elOverflow(page, '#detail-body')) <= 1, 'wide client page: the Gizi tab shows today, the rest closed to one line each, no sideways scroll');
+    check((await page.locator('#profile-nut-wrap > details.cp-fold').count()) >= 1 && (await page.locator('#profile-nut-wrap details.cp-fold[open]:not([data-fold="nut7"])').count()) === 0 && (await elOverflow(page, '#detail-body')) <= 1, 'wide client page: the Gizi tab shows today and the 7-day chart, the rest closed to one line each, no sideways scroll');
     await page.evaluate(() => window.cpFoldShow('dasar'));
     // Fase AC (Wave 4): satu tautan "Ubah data gizi" di kepala Data & dasar; tanpa tombol bagikan atau deretan tombol di tab.
     const gzBtns = await page.evaluate(() => Array.from(document.querySelectorAll('#detail-body [data-cppane="gizi"] button')).filter(b => !b.classList.contains('cp-row') && !b.closest('summary') && b.getClientRects().length).map(b => b.textContent.trim()));
@@ -3345,12 +3345,25 @@ async function contrastReport(page) {
    };
     const env = richEnv(), adminTok = env.adminToken();
     env.call('saveMemberProgram', adminTok, 'PT-A', '# Hari A\nSquat | 3x10\nPlank | 3x30 detik\n\n# Hari B\nBench press | 4x8');
+    [[-40, 0], [0, 1]].forEach(([d, k]) => env.call('saveMemberMeasurement', adminTok, 'PT-A', { tanggal: new Date(Date.now() + 7 * 3600000 + d * 86400000).toISOString().slice(0, 10), berat: 78 - 4 * k, pinggang: 90 - 5 * k, perut: 94 - 6 * k, pinggul: 102 - 3 * k, dada: 94 - 2 * k, lenganKanan: 29 + 2 * k, lenganKiri: 28.5 + 2 * k, pahaKanan: 57 - 2 * k, pahaKiri: 56.5 - k }));
     for (const [w, ht] of [[390, 844], [600, 800], [716, 767], [900, 800], [1200, 800], [1366, 768], [1920, 1080]]) {
       for (const scheme of ['light', 'dark']) {
         const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: adminTok }, { viewport: { width: w, height: ht }, colorScheme: scheme, reducedMotion: 'reduce', wait: 1500 });
         await page.evaluate(() => window.navigate('clients'));
         await page.evaluate(() => window.openProfile('PT-A'));
         await page.waitForTimeout(1200);
+        // Pemilik 23 Des: grafik tidak boleh hilang dari halaman klien.
+        const g = await page.evaluate(async () => {
+          const see = s => { const e = document.querySelector('#detail-body ' + s); return !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().height > 8; }, out = {}, pts = s => (document.querySelector(s).getAttribute('points') || '').split(' ').length;
+          window.cpTab('progres'); await new Promise(r => setTimeout(r, 200));
+          Object.assign(out, { chart: see('.pg-chart'), radar: see('.cp-rd'), tiles: see('.mtile'), axes: pts('.cp-rd .rd-b') === 9 && pts('.cp-rd .rd-a') === 9 });
+          const sv = document.querySelector('.cp-rd').getBoundingClientRect(); out.labels = Array.from(document.querySelectorAll('.cp-rd text')).every(x => { const r = x.getBoundingClientRect(); return r.left >= sv.left - 1 && r.right <= sv.right + 1 && r.top >= sv.top - 1 && r.bottom <= sv.bottom + 1; });
+          const mo = document.querySelector('[data-fold="momen"]'); out.moments = !!mo && mo.open;
+          window.cpTab('latihan'); await new Promise(r => setTimeout(r, 200));
+          out.latihan = Array.from(document.querySelectorAll('#detail-body [data-cppane="latihan"] details.cp-fold')).filter(d => d.dataset.fold !== 'riwayat').every(d => d.open);
+          return out;
+        });
+        check(Object.values(g).every(Boolean), w + ' px ' + scheme + ': every graphic shows without a tap, nine-axis body radar with its labels inside ' + JSON.stringify(g));
         const bad = [], tall = [];
         for (const tab of ['ringkasan', 'progres', 'latihan', 'gizi', 'data']) {
           for (const open of [false, true]) {
@@ -3358,11 +3371,11 @@ async function contrastReport(page) {
             await page.waitForTimeout(150);
             const r = await page.evaluate(audit);
             r.out.forEach(x => bad.push(tab + (open ? ' open: ' : ': ') + x));
-            if (w === 390 && !open && r.h > 2 * ht) tall.push(tab + ' ' + r.h);
+            if (w === 390 && !open && tab !== 'progres' && r.h > 2 * ht) tall.push(tab + ' ' + r.h);
           }
         }
         check(!bad.length, w + ' px ' + scheme + ': no sideways scroll, no text outside its card, text >= 13 px and >= 4.5:1, columns balanced ' + bad.slice(0, 6).join(' | '));
-        if (w === 390) check(!tall.length, w + ' px ' + scheme + ': every tab is at most two screens with its folds closed ' + tall.join(', '));
+        if (w === 390) check(!tall.length, w + ' px ' + scheme + ': every tab but Progres (its charts always show) is at most two screens with its folds closed ' + tall.join(', '));
         noErrors(errors);
         await context.close();
       }
@@ -4923,7 +4936,7 @@ async function contrastReport(page) {
       window.members = M; window.schedules = S; window.memberArchive = []; window.renewals = []; window.clientSignals = { byId: {}, totals: { sesiMinggu: 0, konsisten: 0 } };
       window.updateUI();
     };
-    for (const [vp, scheme, min] of [[MOBILE, 'light', 8], [MOBILE, 'dark', 8], [{ width: 1366, height: 768 }, 'light', 9], [{ width: 1366, height: 768 }, 'dark', 9]]) {
+    for (const [vp, scheme, min] of [[MOBILE, 'light', 5], [MOBILE, 'dark', 5], [{ width: 1366, height: 768 }, 'light', 9], [{ width: 1366, height: 768 }, 'dark', 9]]) {
       const env = seededEnv(), label = vp.width + ' ' + scheme;
       const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: env.adminToken() }, { viewport: vp, colorScheme: scheme, touch: vp.width < 768, wait: 1500 });
       await page.evaluate(() => window.navigate('clients'));
@@ -4937,18 +4950,18 @@ async function contrastReport(page) {
         const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
         const rows = Array.from(document.querySelectorAll('#client-list .client-card')), bar = document.getElementById('tabbar');
         const limit = bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : innerHeight;
-        const list = document.querySelector('#client-list > .list'), bg = getComputedStyle(rows[0]).backgroundColor;
-        const text = rows.slice(0, 6).flatMap(c => Array.from(c.querySelectorAll('.li-title, .cc-next, .cc-count b, .cc-count span, .cc-lbl, .cc-info span'))).filter(e => e.getClientRects().length && e.textContent.trim());
+        const view = document.querySelector('#client-list > .list').classList.contains('cl-view-list') ? 'list' : 'card', bg = getComputedStyle(rows[0]).backgroundColor;
+        const text = rows.slice(0, 6).flatMap(c => Array.from(c.querySelectorAll('.li-title, .cc-next, .cc-pkg, .cc-count b, .cc-count span, .cc-st, .cc-line span, .cc-wd, .flag, .cc-pr'))).filter(e => e.getClientRects().length && e.textContent.trim());
         const next = rows.map(c => c.querySelector('.cc-next').textContent);
         return { n: rows.length, fit: rows.filter(c => c.getBoundingClientRect().bottom <= limit + 0.5).length, h: Math.min(...rows.map(c => c.getBoundingClientRect().height)),
           text: Math.min(...text.map(e => ratio(getComputedStyle(e).color, bg))), size: Math.min(...text.map(e => parseFloat(getComputedStyle(e).fontSize))),
-          edge: Math.min(ratio(getComputedStyle(list).borderTopColor, bg), ratio(getComputedStyle(rows[1]).borderTopColor, bg)), line: parseFloat(getComputedStyle(rows[1]).borderTopWidth),
+          view, edge: ratio(getComputedStyle(rows[1]).borderTopColor, bg), line: parseFloat(getComputedStyle(rows[1]).borderTopWidth),
           sub: document.getElementById('cl-sub').textContent, done: (document.getElementById('cl-done-toggle') || {}).textContent, open: (document.getElementById('cl-done-toggle') || {}).getAttribute('aria-expanded'),
           first: next[0] !== 'Belum ada jadwal', sisa: rows[0].querySelector('.cc-count').textContent, bar: ratio(getComputedStyle(rows[0].querySelector('.cc-meter > i')).backgroundColor, bg), barW: rows[0].querySelector('.cc-meter > i').style.width, over: document.documentElement.scrollWidth - innerWidth };
       });
-      check(r.n === 15 && r.done === 'Selesai (15)' && r.open === 'false' && r.sub === '15 klien aktif' && r.first && r.sisa === '6/8' && r.barW === '75%' && r.bar >= 4.5, label + ': opens on active and booked clients, soonest session first, "Selesai" closed below ' + JSON.stringify(r));
-      check(r.fit >= min && r.h >= 56 && r.over <= 0, label + ': at least ' + min + ' rows on the first screen, 56 px rows, no sideways scroll (' + r.fit + ')');
-      check(r.text >= 4.5 && r.size >= 13 && r.edge >= 3 && r.line >= 1, label + ': row text ' + r.text.toFixed(1) + ':1 at ' + r.size + ' px, edges ' + r.edge.toFixed(1) + ':1');
+      check(r.view === 'card' && r.n === 15 && r.done === 'Selesai (15)' && r.open === 'false' && r.sub === '15 klien aktif' && r.first && r.sisa === '6/8' && r.barW === '75%' && r.bar >= 4.5, label + ': opens on cards, active and booked clients, soonest session first, "Selesai" closed below ' + JSON.stringify(r));
+      check(r.fit >= min && r.h >= 56 && r.over <= 0, label + ': at least ' + min + ' cards on the first screen, 56 px or taller, no sideways scroll (' + r.fit + ')');
+      check(r.text >= 4.5 && r.size >= 13 && r.edge >= 3 && r.line >= 1, label + ': card text ' + r.text.toFixed(1) + ':1 at ' + r.size + ' px, edges ' + r.edge.toFixed(1) + ':1');
       await page.click('#cl-done-toggle');
       await page.waitForTimeout(200);
       check((await page.locator('#client-list .client-card').count()) === 30, label + ': "Selesai" opens in place');
