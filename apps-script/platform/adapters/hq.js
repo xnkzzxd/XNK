@@ -154,18 +154,26 @@ function createHq(o) {
     }
   }
 
-  /** Run fn(S) under the HQ lock; state is written back even when fn throws after a change (like Script Properties). */
+  /** Run fn(S) under the HQ lock. A call that throws changes nothing, except the count of wrong PINs / codes (guard). */
   async function withState(fn) {
-    return sql.begin(async (tx) => {
+    let refused = null;
+    const done = await sql.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(${LOCK})`;
       const S = await load(tx);
       S.renamed = [];
       let out, err = null;
       try { out = await fn(S); } catch (e) { err = e; }
+      if (err) {   // nothing of a failed call is kept, except the count of wrong PINs / codes
+        if (!S.failed) throw err;
+        await tx`insert into hq_settings (key, value) values (${S.failed}, ${tx.json(S.set[S.failed])}) on conflict (key) do update set value = excluded.value`;
+        refused = err;
+        return null;
+      }
       await save(tx, S, S.renamed);
-      if (err) throw err;
       return out;
     });
+    if (refused) throw refused;
+    return done;
   }
 
   const setting = (S, k, d) => { const v = S.set[k]; return v == null || v === '' ? (d == null ? '' : d) : String(v); };
@@ -295,7 +303,7 @@ function createHq(o) {
     const k = 'FAIL_' + key, g = S.set[k];
     const n = g && g.until > now() ? g.n : 0;
     if (n >= 5) throw new Error('Terlalu banyak percobaan. Coba lagi 15 menit lagi.');
-    return () => setSet(S, k, { n: n + 1, until: now() + 15 * 60 * 1000 });
+    return () => { S.failed = k; setSet(S, k, { n: n + 1, until: now() + 15 * 60 * 1000 }); };
   }
 
   async function pusatLogin(S, pin) {

@@ -60,6 +60,7 @@ let live: any = null;
 const cold = { fetchMs: 0, evalMs: 0, at: '' };
 const seeded = new Set<string>();
 let noDemo = false;
+let pushCfg: W = {};
 // Usage watch + grouped error alerts (T-3134): owner address only in Vault (xnk_owner_email), sent through Resend.
 let ownerMail = '';
 let alertMail: ((m: unknown) => Promise<unknown>) | null = null;
@@ -99,7 +100,7 @@ async function boot() {
   });
   const hub = await vaultMany(['xnk_owner_email', 'xnk_hub_vapid_public', 'xnk_hub_vapid_private', 'xnk_no_demo']);
   noDemo = !!hub.xnk_no_demo;   // production (T-3132): no demo tenant is ever made on request
-  const push = { subject: Deno.env.get('XNK_PUSH_SUBJECT') ?? 'https://xnk.web.id', hubPublic: hub.xnk_hub_vapid_public ?? '', hubPrivate: hub.xnk_hub_vapid_private ?? '', fcm: fcmAccount(),
+  const push = pushCfg = { subject: Deno.env.get('XNK_PUSH_SUBJECT') ?? 'https://xnk.web.id', hubPublic: hub.xnk_hub_vapid_public ?? '', hubPrivate: hub.xnk_hub_vapid_private ?? '', fcm: fcmAccount(),
     stats: (t: string, r: W) => W.usage.pushSeen(sql, t, r) };   // Fase AL Wave 5: delivery numbers for XNK HQ
   const resendKey = Deno.env.get('RESEND_API_KEY') ?? '';
   const mailer = resendKey ? W.createResendMail({ key: resendKey, from: Deno.env.get('XNK_MAIL_FROM') ?? undefined }) : undefined;
@@ -128,13 +129,18 @@ async function boot() {
 }
 
 // ── XNK HQ (T-3177) ──
-let hq: W = null;
-async function hqGet() {
-  if (hq) return hq;
+let hqCode: W = null;
+async function hqLoad() {
+  if (hqCode) return hqCode;
   const js = await fetch(BASE + 'worker-hq.js').then((r) => { if (!r.ok) throw new Error('worker-hq.js ' + r.status); return r.text(); });
   (0, eval)(js);
   // deno-lint-ignore no-explicit-any
-  const X = (globalThis as any).XNK_WORKER_HQ;
+  return hqCode = (globalThis as any).XNK_WORKER_HQ;
+}
+let hq: W = null;
+async function hqGet() {
+  if (hq) return hq;
+  const X = await hqLoad();
   const resendKey = Deno.env.get('RESEND_API_KEY') ?? '';
   const mail = resendKey ? W.createResendMail({ key: resendKey, from: Deno.env.get('XNK_MAIL_FROM') ?? undefined }) : null;
   const P = X.pure(X.PUSAT);
@@ -194,6 +200,36 @@ async function hqRoute(req: Request, sub: string) {
     failed('hq', 'hq');
     return json({ ok: false, error: 'Server sedang sibuk. Coba lagi sebentar.', auth: false });
   }
+}
+// XNK Konten (T-3553, docs/apps/T-3553-content-social.md): XNK's own social media plan behind xnkcoach.id/konten/.
+// Own login token and tables (adapters/konten.js, konten.sql); it never reads HQ, coach or client data.
+let konten: W = null;
+async function kontenGet() {
+  if (konten) return konten;
+  const X = await hqLoad();
+  return konten = X.createKonten({ sql, files: filesStore, rules: X.kontenRules, pushKey: pushCfg.hubPublic,
+    send: (m: W) => W.push.send(m, { publicKey: pushCfg.hubPublic, privateKey: pushCfg.hubPrivate, subject: pushCfg.subject }, undefined, pushCfg.fcm) });
+}
+async function kontenRoute(req: Request) {
+  if (req.method === 'GET') return new Response('XNK Konten', { headers: CORS });
+  if (req.method !== 'POST') return json({ ok: false, error: 'Permintaan tidak valid.' });
+  try {
+    const r = await (await kontenGet()).handle(await req.text());
+    count(0);
+    return json(r);
+  } catch (e) {
+    console.error('xnk-konten', String((e as Error)?.message ?? e));
+    failed('konten', 'konten');
+    return json({ ok: false, error: 'Server sedang sibuk. Coba lagi sebentar.', auth: false });
+  }
+}
+/** "Waktunya posting": only where the tables exist (production gets them after the owner's yes). */
+async function kontenTick() {
+  try {
+    if (!(await sql`select to_regclass('hq_content') is not null as ok`)[0].ok) return;
+    const t = await (await kontenGet()).tick();
+    if (t.due) console.log('xnk-konten-tick', JSON.stringify(t));
+  } catch (e) { console.error('xnk-konten-tick', String((e as Error)?.message ?? e)); failed('konten-tick', 'konten'); }
 }
 async function hqImportRoute(req: Request) {
   if (req.method !== 'POST' || !(await cronOk(req))) return json({ ok: false, error: 'Permintaan tidak valid.' });
@@ -369,6 +405,7 @@ async function tickAllRoute(req: Request) {
       try { const t = await (await hqGet()).tick(); if (Object.keys(t).length) console.log('xnk-hq-tick', JSON.stringify(t)); }
       catch (e) { console.error('xnk-hq-tick', String((e as Error)?.message ?? e)); failed('hq-tick', 'hq'); }
     }
+    await kontenTick();
     count(0);
     return json({ ok: true, data: r });
   } catch (e) {
@@ -797,6 +834,7 @@ Deno.serve(async (req) => {
   if (parts[i + 1] === '_coaches') return coachesRoute();
   if (parts[i + 1] === '_drill') return drillRoute(req);
   if (parts[i + 1] === '_backup') return backupRoute(req, '');
+  if (parts[i + 1] === 'konten') return kontenRoute(req);   // T-3553: XNK Konten (not a coach)
   if (parts[i + 1] === 'hq') return hqRoute(req, parts[i + 2] || '');   // T-3177: XNK HQ (not a coach)
   if (parts[i + 1] === '_ping') {   // keep-awake (T-3132): one tiny database read, so a Free project never pauses
     await sql`select 1`;

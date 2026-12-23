@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="__CSP__">
+<meta name="konten-engine" content="__ENGINE__">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-title" content="XNK Konten">
+<title>XNK Konten</title>
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&amp;family=Inter:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="konten.css?v=__V__">
+</head>
+<body>
+<!-- XNK Konten (docs/apps/T-3553-content-social.md): XNK's own social media plan. Same look as XNK HQ (platform/hq/).
+     Everything below the shell is drawn by konten.js. -->
+<div id="login" class="login hide">
+  <form id="login-form" class="login-box" novalidate>
+    <div class="wordmark">XNK</div>
+    <div class="wordsub">KONTEN · XNK COACH</div>
+    <label class="fld"><span>PIN</span><input id="pin" class="in" type="password" inputmode="numeric" autocomplete="current-password" maxlength="40" required></label>
+    <button class="btn primary wide" type="submit" id="login-go">Masuk</button>
+    <p id="login-err" class="err" role="alert"></p>
+  </form>
+</div>
+
+<div id="app" class="app hide">
+  <aside class="side" aria-label="Menu">
+    <div class="side-brand"><div class="wordmark">XNK</div><div class="wordsub">KONTEN · XNK COACH</div></div>
+    <nav id="side-nav" class="side-nav"></nav>
+  </aside>
+  <main class="main" id="main">
+    <header class="band">
+      <div class="band-t"><div class="kicker" id="kicker"></div><h1 id="title">XNK Konten</h1></div>
+      <button type="button" class="btn light only-pc" data-act="new" id="plus-pc"></button>
+      <button type="button" class="icon-btn dark" data-act="sync" id="sync" aria-label="Belum tersimpan" hidden></button>
+    </header>
+    <div class="wrap" id="view"></div>
+  </main>
+  <nav class="tabbar" id="tabbar" aria-label="Menu"></nav>
+</div>
+
+<div id="layers"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="konten.js?v=__V__"></script>
+</body>
+</html>

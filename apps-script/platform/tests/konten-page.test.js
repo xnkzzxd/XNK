@@ -1,0 +1,60 @@
+'use strict';
+// XNK Konten, the page (apps-script/platform/konten/, tools/build-konten.js). The server is in konten.test.js, the browser in tools/konten-check.js.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { kontenFiles, prices } = require('../tools/build-konten');
+const R = require('../konten/rules');
+
+const SRC = path.join(__dirname, '..', 'konten');
+const read = n => fs.readFileSync(path.join(SRC, n), 'utf8');
+
+test('build: no leftover markers, strict CSP, engine meta, own Worker, not in search', () => {
+  const { files } = kontenFiles({ engine: 'https://abc.supabase.co/functions/v1/xnk-engine/' });
+  const html = files['index.html'];
+  assert.match(html, /content="https:\/\/abc\.supabase\.co\/functions\/v1\/xnk-engine\/konten"/);
+  assert.match(html, /connect-src https:\/\/abc\.supabase\.co;/);
+  assert.match(html, /script-src 'self';/);
+  assert.ok(!/<script>/.test(html), 'no inline script');
+  for (const n of ['index.html', 'konten.js']) assert.ok(!/__(CSP|ENGINE|V|PRICES)__|__POSTER_HELPERS__/.test(files[n]), n);
+  new vm.Script(files['konten.js']);
+  const w = JSON.parse(files['wrangler.jsonc']);
+  assert.deepStrictEqual([w.name, w.routes], ['xnkcoach-konten', [{ pattern: 'konten.xnkcoach.id', custom_domain: true }]]);
+  assert.match(files['robots.txt'], /Disallow: \//);
+  assert.throws(() => kontenFiles({ engine: 'https://evil.example.com/functions/v1/xnk-engine/' }));
+});
+
+test('every icon and file the page and the worker name is in the build', () => {
+  const { files } = kontenFiles();
+  const named = [...(files['index.html'].match(/(?:href|src)="([^":]+)"/g) || [])].map(s => s.replace(/^.*?"|"$/g, '').split('?')[0]).filter(n => n && !n.startsWith('#'))
+    .concat((files['sw.js'].match(/[\w-]+\.png/g) || []), JSON.parse(files['manifest.webmanifest']).icons.map(i => i.src));
+  assert.ok(named.length > 5);
+  for (const n of named) assert.ok(files[n], n + ' is missing from the build');
+});
+
+test('the page calls only functions of the konten route, never XNK HQ', () => {
+  const js = read('konten.js'), api = fs.readFileSync(path.join(__dirname, '..', 'adapters', 'konten.js'), 'utf8');
+  const names = [...new Set((js.match(/'konten[A-Z][A-Za-z]*'/g) || []).map(s => s.slice(1, -1)))];
+  assert.ok(names.length >= 10);
+  for (const n of names) assert.ok(new RegExp('\\b' + n + '\\b').test(api), n + ' is not on the route');
+  assert.ok(!/'(hq|pusat)[A-Z]/.test(js));
+});
+
+test('prices on posters are the prices of hub-harga.js, typed nowhere', () => {
+  const { TIERS } = require('../../xnk-library/tools/hub-harga');
+  assert.deepStrictEqual(prices().map(p => [p.key, p.bulanan, p.tahunan]), TIERS.map(t => [t.key, t.bulanan, t.tahunan]));
+  assert.ok(kontenFiles().files['konten.js'].includes(JSON.stringify(prices())));
+  assert.ok(!/\b(99|249|399|699)\.?000\b/.test(read('poster.js') + read('konten.js')));
+});
+
+test('owner UI rules: no pill or chip classes, no endless animation', () => {
+  const all = (read('konten.css') + read('konten.js') + read('index.html')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  assert.ok(!/class="[^"]*\b(pill|chip)s?\b/i.test(all));
+  assert.ok(!/infinite/.test(read('konten.css')));
+});
+
+test('rules: networks are the three the owner picked', () => {
+  assert.deepStrictEqual(R.ORDER, ['instagram', 'tiktok', 'threads']);
+});

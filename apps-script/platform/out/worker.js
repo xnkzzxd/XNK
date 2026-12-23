@@ -1978,7 +1978,7 @@ module.exports = { STEPS, fresh, run, summary };
 
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/;
 // Addresses the sites use themselves, on xnkcoach.id and app.xnkcoach.id (build-app.js RESERVED, build-hub.js RESERVED).
-const RESERVED = ['_hub', '_lib', '_app', 'adminxnk', 'admin', 'api', 'app', 'klien', 'demo', 'login', 'daftar', 'masuk', 'assets',
+const RESERVED = ['_hub', '_lib', '_app', 'adminxnk', 'konten', 'admin', 'api', 'app', 'klien', 'demo', 'login', 'daftar', 'masuk', 'assets',
   'static', 'www', 'xnk', 'hub', 'index', '404', 'cname', 'img', 'fonts', 'coach', 'coaches', 'support', 'help', 'bantuan', 'legacy',
   'next', 'personal-trainer', 'cari', 'kota', 'sw', 'syarat', 'privasi', 'harga', 'info', 'blog', 'tentang', 'kontak', 'akun',
   'paket', 'xnkcoach', 'hq', 'official', 'resmi', 'cs', 'mail', 'email', 'root', 'test', 'tes'];
