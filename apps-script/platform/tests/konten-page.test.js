@@ -31,7 +31,8 @@ test('every icon and file the page and the worker name is in the build', () => {
   const { files } = kontenFiles();
   const named = [...(files['index.html'].match(/(?:href|src)="([^":]+)"/g) || [])].map(s => s.replace(/^.*?"|"$/g, '').split('?')[0]).filter(n => n && !n.startsWith('#'))
     .concat((files['sw.js'].match(/[\w-]+\.png/g) || []), JSON.parse(files['manifest.webmanifest']).icons.map(i => i.src));
-  assert.ok(named.length > 5);
+  named.push(...files['konten.css'].match(/fonts\/[\w-]+\.woff2/g));
+  assert.ok(named.length > 8);
   for (const n of named) assert.ok(files[n], n + ' is missing from the build');
 });
 

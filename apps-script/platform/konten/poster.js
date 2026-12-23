@@ -1,5 +1,6 @@
 /* XNK Konten: the poster maker's drawing (docs/apps/T-3553-content-social.md). Templates F1–F4 of docs/brand/moodboard
-   (social-templates), a plain text slide for carousels and a price list. The canvas text helpers are the ones of the
+   (social-templates), a plain text slide for carousels, a price list, and the four carousel slides the AI writes for (the
+   look of the owner's week 1 carousels: white page, heavy headline, handwritten line, a phone with a real app screen). The canvas text helpers are the ones of the
    coach posters: build-konten.js puts that block of pt-scheduler/parts/app/27-poster.part where the marker below is, so
    there is one copy. Prices come from hub-harga.js at build time and are never typed here. */
 var POSTER = (function () {
@@ -27,21 +28,26 @@ var POSTER = (function () {
     kamus: { name: 'Kamus XNK', size: 'feed', tone: 'putih', fields: [['label', 'Label', 'text', 'KAMUS XNK', 40], ['nomor', 'Nomor slide', 'text', '2/3', 7], ['huruf', 'Huruf', 'text', 'N', 2], ['title', 'Kata', 'text', 'PROCESS', 24], ['baris', 'Tiga baris', 'area', 'Naik.\nTurun.\nNaik lagi.', 90], ['sub', 'Kalimat', 'area', 'Progres tidak pernah lurus. Ada minggu yang turun, tapi garisnya selesai di atas.', 220], ['kanan', 'Kanan bawah', 'text', 'Geser untuk X dan K →', 40]] },
     produk: { name: 'Aplikasi', size: 'feed', tone: 'hitam', photo: true, fields: [['label', 'Label', 'text', 'XNK COACH', 40], ['title', 'Judul besar', 'area', 'BUILT BY A COACH, FOR COACHES.', 60], ['sub', 'Kalimat', 'area', 'Kamu melatih. Sisanya beres.', 120], ['link', 'Ajakan', 'text', 'Coba gratis 14 hari · xnkcoach.id/daftar', 80]] },
     harga: { name: 'Harga', size: 'feed', tone: 'hitam', price: true, fields: [['label', 'Label', 'text', 'XNK COACH', 40], ['title', 'Judul besar', 'area', 'MULAI GRATIS.', 60], ['link', 'Ajakan', 'text', 'Coba Pro 14 hari · xnkcoach.id/daftar', 80]] },
+    's-phone': { name: 'Layar HP', size: 'feed', tone: 'putih', slide: true, screen: true, fields: [['title', 'Judul', 'area', 'Klien pilih jam sendiri', 90], ['hand', 'Tulisan tangan', 'text', 'tanpa chat', 40]] },
+    's-title': { name: 'Judul', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Judul', 'area', 'Satu slide, satu pesan.', 90], ['hand', 'Tulisan tangan', 'text', 'geser ya', 40]] },
+    's-number': { name: 'Angka', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Angka', 'text', '7 chat', 90], ['hand', 'Tulisan tangan', 'text', 'untuk satu jadwal', 40]] },
+    's-end': { name: 'Penutup', size: 'feed', tone: 'hitam', slide: true, fields: [['title', 'Judul', 'area', 'COBA GRATIS', 90], ['hand', 'Tulisan tangan', 'text', '14 hari', 40]] },
   };
-  var ORDER = ['teks', 'foto', 'cerita', 'kamus', 'produk', 'harga'];
+  var ORDER = ['teks', 'foto', 'cerita', 'kamus', 'produk', 'harga'], SLIDES = ['s-phone', 's-title', 's-number', 's-end'];
 
   function fresh(tpl) {
     var t = TPL[tpl], f = {};
     t.fields.forEach(function (x) { f[x[0]] = x[3]; });
-    return { v: 1, tpl: tpl, size: t.size, tone: t.tone, f: f, zoom: 1, px: 50, py: 50, plan: '', per: 'bulanan' };
+    return { v: 1, tpl: tpl, size: t.size, tone: t.tone, f: f, zoom: 1, px: 50, py: 50, plan: '', per: 'bulanan', screen: '' };
   }
   /** A stored design may be older than this page: unknown values fall back, texts stay. */
   function tidy(d) {
     if (!d || !TPL[d.tpl]) return null;
     var o = fresh(d.tpl);
     Object.keys(o.f).forEach(function (k) { if (d.f && typeof d.f[k] === 'string') o.f[k] = d.f[k]; });
-    if (SIZES[d.size]) o.size = d.size;
-    if (TONES[d.tone]) o.tone = d.tone;
+    if (SIZES[d.size] && !TPL[d.tpl].slide) o.size = d.size;
+    if (TONES[d.tone] && !TPL[d.tpl].slide) o.tone = d.tone;
+    o.screen = String(d.screen || '').slice(0, 40);
     if (d.per === 'tahunan') o.per = 'tahunan';
     if (PRICES.some(function (p) { return p.key === d.plan; })) o.plan = d.plan;
     o.zoom = Math.max(1, Math.min(3, Number(d.zoom) || 1));
@@ -106,6 +112,49 @@ var POSTER = (function () {
     } else { ctx.fillStyle = c.bg === '#000000' ? '#2A2A28' : '#E4E0D5'; ctx.fillRect(x, y, w, h); ctx.fillStyle = c.muted; T(ctx, 'Foto', x + w / 2, y + h / 2 + 14, 40, 700, 1, 'center'); }
     ctx.restore();
     o.at = { x: x, y: y, w: w, h: h };
+  }
+
+  // ── Carousel slides: centred, Montserrat 900, Kalam for the handwriting. Text sits on its top edge here. ──
+  var SANS = '"Montserrat", "Inter", system-ui, sans-serif', HAND = '"Kalam", "Comic Sans MS", cursive', URL_END = 'xnkcoach.id/daftar', SW = W - 152;
+  /** Largest size (down to min) where the text fits SW × maxH; a word that is too long shrinks instead of breaking. */
+  function fitSlide(ctx, s, font, size, min, maxH, lh) {
+    for (;; size -= 2) {
+      ctx.font = font(size);
+      var ls = [];
+      s.split('\n').forEach(function (par) {
+        var cur = '';
+        par.split(/\s+/).filter(Boolean).forEach(function (w) { var t = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t).width > SW) { ls.push(cur); cur = w; } else cur = t; });
+        if (cur) ls.push(cur);
+      });
+      var h = ls.length * size * lh;
+      if (size <= min || (h <= maxH && ls.every(function (l) { return ctx.measureText(l).width <= SW; }))) return { ls: ls, h: h, at: function (y) { ctx.font = font(size); ls.forEach(function (l, i) { ctx.fillText(l, W / 2, y + i * size * lh); }); } };
+    }
+  }
+  function roundTop(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r); ctx.lineTo(x + w, y + h); ctx.closePath(); }
+  /** Black frame, the screen cropped from its top, cut by the slide's bottom edge. Without a screen: a calm wireframe. */
+  function phone(ctx, x, y, w, h, im) {
+    ctx.fillStyle = '#000'; roundTop(ctx, x, y, w, h, 70); ctx.fill();
+    var ix = x + 26, iy = y + 26, iw = w - 52, ih = h - 26;
+    ctx.save(); roundTop(ctx, ix, iy, iw, ih, 44); ctx.clip();
+    if (im) { var k = iw / im.naturalWidth; ctx.fillStyle = '#fff'; ctx.fillRect(ix, iy, iw, ih); ctx.drawImage(im, 0, 0, im.naturalWidth, Math.min(im.naturalHeight, ih / k), ix, iy, iw, Math.min(im.naturalHeight * k, ih)); } else {
+      ctx.fillStyle = '#F5F5F4'; ctx.fillRect(ix, iy, iw, ih); ctx.fillStyle = '#000'; ctx.fillRect(ix, iy, iw, ih * .13); ctx.fillStyle = '#DADAD5';
+      [[.22, 1], [.33, 1], [.44, 1], [.55, .6]].forEach(function (b) { KIT.rrect(ctx, ix + iw * .1, iy + ih * b[0], iw * .8 * b[1], ih * .06, 6); ctx.fill(); });
+    }
+    ctx.restore();
+  }
+  // size, smallest, highest block, handwriting size, room kept for it, its gap, lifted by, headline font
+  var SL = { 's-phone': [93, 56, 330, 50, 82, 12, 0], 's-title': [124, 64, 700, 56, 110, 28, 0], 's-number': [420, 120, 560, 60, 100, 24, 0], 's-end': [112, 64, 560, 54, 110, 30, 40] };
+  function slide(ctx, H, d, im, c) {
+    var v = SL[d.tpl], num = d.tpl === 's-number', hand = String(d.f.hand || '').trim(), ph = d.tpl === 's-phone';
+    if (hasLS(ctx)) ctx.letterSpacing = '0px';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = c.ink;
+    var t = fitSlide(ctx, String(d.f.title || '').trim(), function (px) { return num ? '400 ' + px + 'px Anton, Impact, sans-serif' : '900 ' + px + 'px ' + SANS; }, v[0], v[1], v[2], num ? 1 : 1.08);
+    var y = ph ? 119 : (H - t.h - (hand ? v[4] : 0)) / 2 - v[6];
+    t.at(y); y += t.h;
+    if (hand) { ctx.font = '700 ' + v[3] + 'px ' + HAND; ctx.fillText(hand, W / 2, y + v[5]); if (ph) y += v[4]; }
+    if (ph) phone(ctx, (W - 540) / 2, y + 76, 540, H - y - 76, im);
+    if (d.tpl === 's-end') { ctx.font = '800 54px ' + SANS; ctx.fillText(URL_END, W / 2, H - 140); }
+    ctx.textBaseline = 'alphabetic';
   }
 
   // ── Templates: draw(ctx, H, d, im, c, o). o.edit = show the empty photo place; o.at = where the photo was drawn. ──
@@ -196,9 +245,11 @@ var POSTER = (function () {
     },
   };
 
+  SLIDES.forEach(function (k) { DRAW[k] = slide; });
+
   var fontsP = null;
   function fonts() {
-    if (!fontsP) fontsP = Promise.all(['400 60px Anton', '400 40px Inter', '500 40px Inter', '600 40px Inter', '700 40px Inter', '800 60px Inter', '900 40px Inter'].map(function (f) { return document.fonts ? document.fonts.load(f).catch(function () {}) : null; }));
+    if (!fontsP) fontsP = Promise.all(['400 60px Anton', '400 40px Inter', '500 40px Inter', '600 40px Inter', '700 40px Inter', '800 60px Inter', '900 40px Inter', '900 60px Montserrat', '800 40px Montserrat', '700 40px Kalam'].map(function (f) { return document.fonts ? document.fonts.load(f).catch(function () {}) : null; }));
     return fontsP;
   }
   /** Draw design d on a canvas, 1080 px wide × scale. Returns {photo: box or null}. Call fonts() first. */
@@ -212,5 +263,5 @@ var POSTER = (function () {
     DRAW[d.tpl](ctx, H, d, im && (im.naturalWidth || im.width) ? im : null, c, oo);
     return { photo: oo.at || null };
   }
-  return { TPL: TPL, ORDER: ORDER, SIZES: SIZES, TONES: TONES, PRICES: PRICES, fresh: fresh, tidy: tidy, fonts: fonts, draw: draw, W: W };
+  return { TPL: TPL, ORDER: ORDER, SLIDES: SLIDES, SIZES: SIZES, TONES: TONES, PRICES: PRICES, fresh: fresh, tidy: tidy, fonts: fonts, draw: draw, W: W };
 })();

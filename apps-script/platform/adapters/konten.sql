@@ -1,5 +1,6 @@
 -- XNK Konten (T-3553, docs/apps/T-3553-content-social.md): XNK's own social media plan, read through the engine route
--- …/xnk-engine/konten. Posts, their pictures and the devices that get the reminder. No coach, client or money data.
+-- …/xnk-engine/konten. Posts, their pictures, the devices that get the reminder, the app
+-- screens and the AI keys of the writer. No coach, client or money data.
 -- Only the engine (service role) touches them: RLS on, no policies, no grants for anon / authenticated.
 -- Needs adapters/hq.sql (login key and PIN live in hq_settings). Idempotent: safe to run again.
 
@@ -15,6 +16,8 @@ create table if not exists hq_content (
   caption     text not null default '',
   hashtags    text not null default '',
   notes       text not null default '',
+  threads     text not null default '',            -- own text for Threads; empty = the caption
+  idea        text not null default '',            -- what the AI was asked to write about
   approved_at timestamptz,                         -- owner only; a helper's change clears it
   posted_at   timestamptz,                         -- set when marked Terbit
   reminded    text not null default '',            -- '<day> <time>' the reminder was sent for (once per planned time)
@@ -28,7 +31,7 @@ create table if not exists hq_content_media (
   id         text primary key,                     -- file id in private storage, folder "konten"
   content_id bigint not null references hq_content (id) on delete cascade,
   pos        int not null default 0,
-  type       text not null,
+  type       text not null,                        -- '' = not drawn yet: the page draws it from design when the post opens
   w          int not null default 0,
   h          int not null default 0,
   thumb      text not null default '',             -- small JPEG data URL for the lists
@@ -47,13 +50,77 @@ create table if not exists hq_content_subs (
   ok_at      timestamptz                           -- last push that arrived at the push service
 );
 
+-- App screenshots for the phone slides, small JPEG data URLs (thumb 160 px, data 900 px).
+create table if not exists hq_content_screens (
+  id         text primary key,
+  name       text not null,
+  thumb      text not null default '',
+  data       text not null default '',
+  created_at timestamptz not null default now()
+);
+
+-- AI keys (adapters/konten-ai.js). key_enc is encrypted by the engine and never leaves the server.
+create table if not exists hq_content_ai_keys (
+  id           uuid primary key default gen_random_uuid(),
+  label        text not null unique,                -- G1, Q2 …
+  provider     text not null check (provider in ('gemini', 'groq', 'openai', 'anthropic', 'openrouter')),
+  last4        text not null default '',
+  key_hash     text not null unique,                -- sha256: blocks the same key twice
+  key_enc      text not null,
+  model        text not null default '',
+  models       jsonb not null default '[]',
+  model_manual boolean not null default false,      -- true = the owner picked the model
+  tier         text not null default 'unknown' check (tier in ('paid', 'free', 'unknown')),
+  status       text not null default 'checking' check (status in ('checking', 'ready', 'paused', 'error')),
+  note         text not null default '',
+  checked_at   timestamptz,
+  created_at   timestamptz not null default now()
+);
+create unique index if not exists hq_content_ai_one_free on hq_content_ai_keys (provider) where tier = 'free' and status = 'ready';
+
+create table if not exists hq_content_ai_steps (
+  id         text primary key,
+  name       text not null,
+  pos        int not null,
+  main_key   uuid references hq_content_ai_keys (id) on delete set null,
+  backup_key uuid references hq_content_ai_keys (id) on delete set null,
+  manual     boolean not null default false,        -- true = the owner picked; automatic assignment leaves it alone
+  check (main_key is null or backup_key is null or main_key <> backup_key)
+);
+insert into hq_content_ai_steps (id, name, pos) values ('carousel', 'Tulis slide', 1), ('caption', 'Caption', 2), ('threads', 'Teks Threads', 3), ('style', 'Cek gaya', 4)
+  on conflict (id) do nothing;
+
+create table if not exists hq_content_ai_usage (
+  id         bigserial primary key,
+  key_id     uuid references hq_content_ai_keys (id) on delete set null,
+  step_id    text not null default '',
+  at         timestamptz not null default now(),
+  ok         boolean not null,
+  backup     boolean not null default false,
+  tokens_in  int not null default 0,
+  tokens_out int not null default 0,
+  ms         int not null default 0,
+  error      text not null default ''
+);
+create index if not exists hq_content_ai_usage_at on hq_content_ai_usage (at);
+
+create table if not exists hq_content_settings (
+  key   text primary key,                           -- 'style' (the owner's writing style) | 'auto' (steps assigned by themselves)
+  value jsonb not null
+);
+
 alter table hq_content       enable row level security;
 alter table hq_content_media enable row level security;
 alter table hq_content_subs  enable row level security;
+alter table hq_content_screens enable row level security;
+alter table hq_content_ai_keys enable row level security;
+alter table hq_content_ai_steps enable row level security;
+alter table hq_content_ai_usage enable row level security;
+alter table hq_content_settings enable row level security;
 
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    revoke all on hq_content, hq_content_media, hq_content_subs from anon, authenticated;
-    revoke all on sequence hq_content_id_seq from anon, authenticated;
+    revoke all on hq_content, hq_content_media, hq_content_subs, hq_content_screens, hq_content_ai_keys, hq_content_ai_steps, hq_content_ai_usage, hq_content_settings from anon, authenticated;
+    revoke all on sequence hq_content_id_seq, hq_content_ai_usage_id_seq from anon, authenticated;
   end if;
 end $$;

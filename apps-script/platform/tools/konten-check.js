@@ -7,7 +7,7 @@ const path = require('path');
 const fs = require('fs');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { start, day } = require('./konten-dev.js');
+const { start, day, KEYS } = require('./konten-dev.js');
 const OUT = path.resolve(process.argv[2] || 'dist/konten-shots');
 const PNG = (w, h, rgb) => { // a flat picture, made without a library
   const zlib = require('zlib'), row = Buffer.alloc(1 + w * 3); for (let i = 0; i < w; i++) { row[1 + i * 3] = rgb[0]; row[2 + i * 3] = rgb[1] + (i * 60 / w | 0); row[3 + i * 3] = rgb[2]; }
@@ -44,7 +44,7 @@ function audit() {
 
 async function run() {
   fs.mkdirSync(OUT, { recursive: true });
-  const problems = [], browser = await chromium.launch(), photo = PNG(900, 1200, [150, 110, 90]);
+  const problems = [], browser = await chromium.launch(), screen = PNG(390, 844, [40, 90, 120]), photo = PNG(900, 1200, [150, 110, 90]);
   const SIZES = [{ n: 'hp', w: 390, h: 844 }, { n: 'setengah', w: 716, h: 767 }, { n: 'laptop', w: 1366, h: 768 }];
   const one = async (dev, scheme, port) => {
     const D = await start(port), phone = dev.n === 'hp', tag = dev.n + (scheme === 'dark' ? '-gelap' : '-terang');
@@ -131,6 +131,49 @@ async function run() {
       await tap('[data-tab="set"]'); await tap('[data-act="help"]'); await shot('12-setelan');
       assert.equal(await page.evaluate(() => history.state.d), 0);
 
+      // AI keys: pasted, tested and set up by the server; the key itself never comes back.
+      await tap('[data-act="ai-keys"]'); await page.waitForSelector('#i-key'); await shot('14-kunci-kosong');
+      for (const x of KEYS.slice(0, 2)) { const n = await page.locator('[data-act="i-one"]').count(); await sheet('#i-key').fill(x); await sheet('[data-act="i-add"]').click(); await page.waitForFunction(c => document.querySelectorAll('[data-act="i-one"]').length === c + 1, n); }
+      assert.ok(!(await page.content()).includes(KEYS[0])); await page.waitForTimeout(200); await shot('15-kunci');
+      const main = sheet('[data-step="caption"][data-side="main"]'), keyOf = await main.evaluate(e => [...e.options].filter(x => x.value && !x.selected)[0].value);
+      await sheet('[data-step="caption"][data-side="backup"]').selectOption(''); await page.waitForFunction(() => /Langkah diganti/.test(document.getElementById('toast').textContent)); await main.selectOption(keyOf); await page.waitForTimeout(400);
+      assert.equal((await D.ask(D.tok, 'kontenAiInfo')).steps.filter(x => x.id === 'caption')[0].main, keyOf);
+      await sheet('[data-act="i-one"]').first().click(); await page.waitForTimeout(200); await shot('16-satu-kunci'); await page.keyboard.press('Escape'); await page.waitForTimeout(200); await page.keyboard.press('Escape'); await page.waitForSelector('#layers .sheet', { state: 'detached' });
+      await tap('[data-act="ai-style"]'); await page.waitForSelector('#y-suara'); await sheet('#y-suara').fill('aku, santai, jujur'); await sheet('#y-larangan').fill('gila, wajib'); await sheet('#y-cta').fill('Coba gratis di xnkcoach.id/daftar'); await shot('17-gaya');
+      await sheet('.foot [data-act="close"]').click(); await page.waitForFunction(() => /Gaya disimpan/.test(document.getElementById('toast').textContent));
+      await tap('[data-act="screens"]'); await page.waitForSelector('[data-act="s-add"]'); await sheet('#s-file').setInputFiles([{ name: 'Jadwal klien.png', mimeType: 'image/png', buffer: screen }, { name: 'Beranda coach.png', mimeType: 'image/png', buffer: photo }]);
+      await page.waitForFunction(() => document.querySelectorAll('[data-act="s-one"]').length === 2); await shot('18-layar');
+      await sheet('[data-act="s-one"]').first().click(); await sheet('#s-name').fill('Beranda coach 2'); await sheet('[data-act="s-save"]').click(); await page.waitForFunction(() => /Beranda coach 2/.test(document.getElementById('s-list').textContent)); await sheet('[data-act="s-one"]').first().click(); await sheet('#s-name').fill('Beranda coach'); await sheet('[data-act="s-save"]').click(); await page.waitForFunction(() => !/coach 2/.test(document.getElementById('s-list').textContent)); await page.keyboard.press('Escape'); await page.waitForSelector('#layers .sheet', { state: 'detached' });
+
+      // The AI writes a carousel, its caption and the Threads text into a new post; slides stay editable.
+      const slidesIn = () => page.waitForFunction(() => !document.querySelector('#a-go') && !document.querySelector('.pics .up'), null, { timeout: 60000 });
+      await tap('[data-tab="home"]'); await tap('[data-act="new"]'); await sheet('[data-act="net"][data-v="threads"]').click(); await sheet('[data-act="ai"]').click();
+      await sheet('#a-idea').fill('Klien booking sendiri, coach tidak perlu chat'); await sheet('[data-act="help"]').click(); await shot('19-ai'); await sheet('#a-go').click(); await slidesIn();
+      assert.equal(await sheet('.pics [data-act="pic"]').count(), 6); assert.equal(await sheet('#e-title').inputValue(), 'Booking tanpa chat');
+      assert.match(await sheet('#e-caption').inputValue(), /tujuh chat/); assert.equal(await sheet('#e-hashtags').inputValue(), '#personaltrainer #coachpt #ptindonesia'); assert.match(await sheet('#e-threads').inputValue(), /lewat chat/);
+      await page.evaluate(() => { document.querySelector('#layers .sheet:last-child .sheet-body').scrollTop = 0; }); await page.waitForTimeout(400); await shot('20-carousel');
+      await sheet('[data-act="cek"]').click(); await sheet('.issue').first().waitFor(); await sheet('#e-cek').scrollIntoViewIfNeeded(); await shot('21-cek-gaya'); assert.match(await sheet('#e-cek').textContent(), /agak kaku/);
+      await sheet('[data-act="pic"]').nth(0).click(); await sheet('[data-act="pic-edit"]').click(); await page.waitForSelector('#k-lay'); await page.waitForTimeout(400); await shot('22-slide');
+      await sheet('#k-hint').fill('lebih pendek'); await sheet('[data-act="k-again"]').click(); await page.waitForFunction(() => document.querySelector('[data-kf="title"]').value === 'Klien pilih jam sendiri');
+      await sheet('#k-lay').selectOption('s-title'); assert.equal(await sheet('[data-act="k-screen"]').count(), 0); await sheet('#k-lay').selectOption('s-phone'); await sheet('[data-act="k-screen"]').click(); await page.waitForSelector('[data-act="s-one"]'); await shot('23-pilih-layar'); await sheet('[data-act="s-one"]').first().click(); await page.waitForFunction(() => document.querySelectorAll('[data-act="s-one"]').length === 0);
+      await sheet('[data-act="k-save"]').click(); await page.waitForFunction(() => !document.querySelector('#k-cv') && document.querySelectorAll('.pics [data-act="pic"]').length === 6 && !document.querySelector('.pics .up'));
+      // Again with fewer slides: asks once, replaces the old ones, leaves the caption alone.
+      await sheet('#e-caption').fill('Caption tulisan sendiri'); await sheet('[data-act="ai"]').click(); await sheet('#a-n').selectOption('4'); await sheet('#a-go').click(); assert.match(await page.textContent('#toast'), /6 slide lama/); await sheet('#a-go').click(); await slidesIn();
+      await page.waitForFunction(() => document.querySelectorAll('.pics [data-act="pic"]').length === 4); assert.equal(await sheet('#e-caption').inputValue(), 'Caption tulisan sendiri');
+      await sheet('[data-act="ai"]').click(); await sheet('[data-act="ai-what"][data-v="caption"]').click(); await sheet('#a-go').click(); await slidesIn(); await page.waitForFunction(() => /tujuh chat/.test(document.getElementById('e-caption').value));
+      await tap('#toast button'); assert.equal(await sheet('#e-caption').inputValue(), 'Caption tulisan sendiri', 'undo');
+      await sheet('.foot [data-act="close"]').click(); await idle();
+      let c = (await D.ask(D.tok, 'kontenBoot')).posts.filter(x => x.title === 'Booking tanpa chat')[0];
+      assert.deepEqual(c.media.map(m => m.tpl), ['s-phone', 's-number', 's-title', 's-end']); assert.match(c.threads, /lewat chat/); assert.match(c.idea, /Klien booking/);
+      const pic1 = await D.ask(D.tok, 'kontenMediaGet', c.media[0].id); assert.match(pic1.data, /^data:image\/png/);
+      if (phone && scheme === 'light') { fs.mkdirSync(path.join(OUT, 'slide'), { recursive: true }); for (const [i, m] of c.media.entries()) fs.writeFileSync(path.join(OUT, 'slide', (i + 1) + '.png'), Buffer.from((await D.ask(D.tok, 'kontenMediaGet', m.id)).data.split(',')[1], 'base64')); }
+      // A slide moved in as text only is drawn when the post opens. Threads has its own copy button.
+      await D.sql`insert into hq_content_media (id, content_id, pos, type, design) values ('tunda1', ${c.id}, 9, '', ${D.sql.json({ tpl: 's-title', f: { title: 'Belum digambar', hand: 'pindahan' } })})`;
+      await page.reload(); await page.waitForSelector('.next-t'); await page.goto(D.url + '?buka=' + c.id); await page.waitForSelector('#g-share:not([disabled])'); await page.waitForTimeout(500); await shot('24-posting-threads');
+      await sheet('[data-act="g-copy"][data-v="threads"]').click(); await page.waitForTimeout(100); assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^Kalian masih atur/);
+      c = (await D.ask(D.tok, 'kontenBoot')).posts.filter(x => x.id === c.id)[0]; assert.equal(c.media.length, 5); assert.match((await D.ask(D.tok, 'kontenMediaGet', c.media[4].id)).data, /^data:image\/png/);
+      await page.keyboard.press('Escape'); await page.waitForSelector('#layers .sheet', { state: 'detached' });
+
       // Delete asks first; then log out clears the device.
       await tap('[data-tab="home"]'); await page.locator('#view [data-act="post"]', { hasText: 'Ide tanpa sinyal' }).click(); await sheet('[data-act="del"]').click(); await shot('13-hapus'); await sheet('[data-act="del-go"]').click();
       await page.waitForFunction(() => !/Ide tanpa sinyal/.test(document.getElementById('view').textContent) && !document.querySelector('#layers .sheet'));
@@ -142,12 +185,12 @@ async function run() {
       await page.locator('#view [data-act="post"]', { hasText: 'Takut ribet' }).first().click();
       assert.equal(await sheet('[data-act="status"][data-v="terbit"], [data-act="del"], [data-act="approve"]').count(), 0);
       await sheet('[data-act="status"][data-v="siap"]').click(); await sheet('.foot [data-act="close"]').click(); await idle();
-      await tap('[data-tab="set"]'); assert.equal(await page.locator('[data-act="push"]').count(), 0); await tap('[data-act="logout"]');
+      await tap('[data-tab="set"]'); assert.equal(await page.locator('[data-act="push"], [data-act="ai-keys"], [data-act="ai-style"]').count(), 0); await tap('[data-act="logout"]');
       await page.fill('#pin', '123456'); await tap('#login-go'); await page.waitForSelector('.next-t'); await page.waitForFunction(() => /Perlu cek/.test(document.getElementById('view').textContent));
       await page.locator('#view [data-act="post"]', { hasText: 'Takut ribet' }).first().click(); await sheet('[data-act="approve"]').click(); await page.waitForFunction(() => /Disetujui/.test(document.getElementById('toast').textContent));
     } catch (e) { problems.push(tag + ': ' + (e.stack || e).toString().split('\n').slice(0, 6).join(' | ')); await page.screenshot({ path: path.join(OUT, tag + '-GAGAL.png') }).catch(() => {}); }
     if (dev === SIZES[0] && scheme === 'light') {   // every template × size × tone, for the eye
-      const sheets = await page.evaluate(async () => { await POSTER.fonts(); const out = []; for (const t of POSTER.ORDER) for (const s of Object.keys(POSTER.SIZES)) { const c = document.createElement('canvas'), d = POSTER.fresh(t); d.size = s; d.tone = s === 'kotak' ? 'putih' : d.tone; POSTER.draw(c, d, null, { scale: .5 }); out.push([t + '-' + s, c.toDataURL('image/png')]); } return out; });
+      const sheets = await page.evaluate(async () => { await POSTER.fonts(); const out = []; for (const t of POSTER.ORDER.concat(POSTER.SLIDES)) for (const s of POSTER.TPL[t].slide ? ['feed'] : Object.keys(POSTER.SIZES)) { const c = document.createElement('canvas'), d = POSTER.fresh(t); d.size = s; d.tone = s === 'kotak' ? 'putih' : d.tone; POSTER.draw(c, d, null, { scale: .5 }); out.push([t + '-' + s, c.toDataURL('image/png')]); } return out; });
       fs.mkdirSync(path.join(OUT, 'poster'), { recursive: true });
       for (const [n, u] of sheets) fs.writeFileSync(path.join(OUT, 'poster', n + '.png'), Buffer.from(u.split(',')[1], 'base64'));
     }

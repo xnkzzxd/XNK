@@ -207,7 +207,8 @@ let konten: W = null;
 async function kontenGet() {
   if (konten) return konten;
   const X = await hqLoad();
-  return konten = X.createKonten({ sql, files: filesStore, rules: X.kontenRules, pushKey: pushCfg.hubPublic,
+  return konten = X.createKonten({ sql, files: filesStore, rules: X.kontenRules, write: X.kontenWrite, pushKey: pushCfg.hubPublic,
+    ai: { makeEngine: X.kontenAi.makeEngine, names: X.kontenAi.aiName, fetch: (u: string, i: RequestInit) => fetch(u, i), encKey: Deno.env.get('KONTEN_ENC_KEY') ?? '' },
     send: (m: W) => W.push.send(m, { publicKey: pushCfg.hubPublic, privateKey: pushCfg.hubPrivate, subject: pushCfg.subject }, undefined, pushCfg.fcm) });
 }
 async function kontenRoute(req: Request) {

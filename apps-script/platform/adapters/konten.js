@@ -5,9 +5,11 @@
 // Login is its own: the owner uses the XNK HQ PIN, but gets a content token that carries a role and that XNK HQ refuses
 // (four parts instead of two, and signed for another purpose); an XNK HQ token is refused here. Roles:
 //   owner   everything
-//   helper  plan, write, pictures, up to Siap. Never approves, never marks Terbit, never deletes a post, no reminder
-//           devices. No helper PIN exists yet (hq_settings CONTENT_HELPER_HASH); every function below checks the role.
+//   helper  plan, write (with the AI too), pictures, up to Siap. Never approves, never marks Terbit, never deletes a post, no reminder
+//           devices, no AI keys or writing style. No helper PIN exists yet (hq_settings CONTENT_HELPER_HASH); every function below checks the role.
 // Nothing here reads coaches, clients or money: only the hq_content* tables and two login keys in hq_settings.
+// The AI writer (konten-ai.js calls the AIs, konten-write.js holds what they are asked) works in steps, one call each, so
+// no request runs longer than the engine allows. The page draws the slides it gets back and stores them as pictures.
 // Zan posts by hand (O9): no social account is connected, the page prepares text and pictures and the push reminds.
 const WIB = 7 * 3600e3;
 const LOCK = 7177;                      // same advisory lock as adapters/hq.js: wrong PINs are counted together
@@ -15,13 +17,17 @@ const SESSION_MS = 30 * 864e5;
 const FOLDER = 'konten';                // private storage folder; the name is reserved, no coach can have it
 const MAX_BODY = 9000000, MAX_FILE = 4 * 1024 * 1024, MAX_TEXT = 40000;
 const LATE_MS = 3 * 3600e3;             // a reminder that could not be sent on time still goes out within 3 hours
-const OWNER_ONLY = ['kontenApprove', 'kontenDelete', 'kontenPushSave', 'kontenPushRemove', 'kontenPushTest'];
+const OWNER_ONLY = ['kontenApprove', 'kontenDelete', 'kontenPushSave', 'kontenPushRemove', 'kontenPushTest', 'kontenScreenRemove',
+  'kontenAiInfo', 'kontenAiAdd', 'kontenAiCheck', 'kontenAiRemove', 'kontenAiModel', 'kontenAiStep', 'kontenAiAuto', 'kontenStyleSave'];
+const BIG = ['kontenMediaAdd', 'kontenScreenAdd'];   // calls that carry a picture
+const MAX_SCREENS = 120, AI_PER_HOUR = 150;
 const HOST_OK = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
 
 function createKonten(o) {
   const sql = o.sql, files = o.files, R = o.rules;
   const now = o.now || (() => Date.now());
   const send = o.send || null;          // async ({endpoint, p256dh, auth, payload}) => 'ok' | 'gone' | 'fail'
+  const Wr = o.write;                    // konten-write.js
   const pushKey = o.pushKey || '';      // VAPID public key for the page
 
   // ── Login ──
@@ -80,10 +86,10 @@ function createKonten(o) {
   const iso = d => (d ? new Date(d).toISOString() : '');
   const need = id => { const n = Number(id); if (!Number.isSafeInteger(n) || n < 1) throw new Error('Post tidak ditemukan.'); return n; };
   const post = r => ({ id: Number(r.id), title: r.title, day: r.day, time: r.time, networks: r.networks ? r.networks.split(',') : [], status: r.status, pillar: r.pillar,
-    caption: r.caption, hashtags: r.hashtags, notes: r.notes, approved: !!r.approved_at, postedAt: iso(r.posted_at), by: r.by_role, updatedAt: iso(r.updated_at),
-    nMedia: (r.media || []).length, media: (r.media || []).map(m => ({ id: m.id, type: m.type, w: m.w, h: m.h, thumb: m.thumb || '', poster: !!m.poster })) });
+    caption: r.caption, hashtags: r.hashtags, notes: r.notes, threads: r.threads, idea: r.idea, approved: !!r.approved_at, postedAt: iso(r.posted_at), by: r.by_role, updatedAt: iso(r.updated_at),
+    nMedia: (r.media || []).length, media: (r.media || []).map(m => ({ id: m.id, type: m.type, w: m.w, h: m.h, thumb: m.thumb || '', poster: !!m.tpl, tpl: m.tpl || '' })) });
   // Lists carry the small picture of the first image only; the editor gets the others with the images themselves.
-  const cols = tx => tx`c.*, (select coalesce(json_agg(json_build_object('id', m.id, 'type', m.type, 'w', m.w, 'h', m.h, 'poster', m.design is not null,
+  const cols = tx => tx`c.*, (select coalesce(json_agg(json_build_object('id', m.id, 'type', m.type, 'w', m.w, 'h', m.h, 'tpl', coalesce(m.design->>'tpl', ''),
     'thumb', case when m.rn = 1 then m.thumb else '' end) order by m.rn), '[]'::json)
     from (select *, row_number() over (order by pos, created_at) as rn from hq_content_media where content_id = c.id) m) as media`;
   async function one(tx, id) {
@@ -101,7 +107,7 @@ function createKonten(o) {
   function clean(p) {
     p = p && typeof p === 'object' ? p : {};
     const c = { title: clip(p.title, 120).replace(/\n+/g, ' '), day: clip(p.day, 10), time: clip(p.time, 5), pillar: clip(p.pillar, 20), status: clip(p.status, 10) || 'ide',
-      caption: clip(p.caption, 6000), hashtags: clip(p.hashtags, 600).replace(/\s+/g, ' '), notes: clip(p.notes, 4000),
+      caption: clip(p.caption, 6000), hashtags: clip(p.hashtags, 600).replace(/\s+/g, ' '), notes: clip(p.notes, 4000), threads: clip(p.threads, 2000), idea: clip(p.idea, 600),
       networks: R.ORDER.filter(k => Array.isArray(p.networks) && p.networks.indexOf(k) !== -1) };
     if (c.day && (!/^\d{4}-\d\d-\d\d$/.test(c.day) || isNaN(Date.parse(c.day)) || new Date(c.day).toISOString().slice(0, 10) !== c.day)) throw new Error('Tanggal tidak valid.');
     if (c.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time)) throw new Error('Jam tidak valid.');
@@ -130,7 +136,7 @@ function createKonten(o) {
       const at = new Date(now()), ready = c.status === 'siap' || c.status === 'terbit';
       const approved = own && ready ? (old && old.approved_at) || at : null;
       const posted = c.status === 'terbit' ? (old && old.posted_at) || at : null;
-      const row = { title: c.title, day: c.day, time: c.time, networks: c.networks.join(','), status: c.status, pillar: c.pillar, caption: c.caption, hashtags: c.hashtags, notes: c.notes,
+      const row = { title: c.title, day: c.day, time: c.time, networks: c.networks.join(','), status: c.status, pillar: c.pillar, caption: c.caption, hashtags: c.hashtags, notes: c.notes, threads: c.threads, idea: c.idea,
         approved_at: approved, posted_at: posted, by_role: role, updated_at: at };
       const id = old ? (await tx`update hq_content set ${tx(row)} where id = ${old.id} returning id`)[0].id
         : (await tx`insert into hq_content ${tx(Object.assign({ cid }, row))} returning id`)[0].id;
@@ -168,7 +174,13 @@ function createKonten(o) {
   async function boot(role) {
     const from = wib(now() - 62 * 864e5).slice(0, 8) + '01';
     const rows = await sql`select ${cols(sql)} from hq_content c where day = '' or day >= ${from} order by day, time, id`;
-    return { role, now: wib(now()), from, posts: rows.map(post), pushKey: role === 'owner' ? pushKey : '' };
+    const ai = await readySteps();
+    return { role, now: wib(now()), from, posts: rows.map(post), pushKey: role === 'owner' ? pushKey : '', ai };
+  }
+  /** Steps with a key that works: what the page may offer. */
+  async function readySteps() {
+    if (!o.ai || !o.ai.encKey) return [];
+    return (await sql`select s.id from hq_content_ai_steps s join hq_content_ai_keys k on k.id in (s.main_key, s.backup_key) where k.status = 'ready' group by s.id`).map(x => x.id);
   }
   async function month(role, ym) {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(ym || ''))) throw new Error('Bulan tidak valid.');
@@ -222,7 +234,9 @@ function createKonten(o) {
   const dataUrl = (f) => { let s = ''; for (let i = 0; i < f.bytes.length; i += 32768) s += String.fromCharCode.apply(null, f.bytes.subarray(i, i + 32768)); return 'data:' + f.type.split(';')[0] + ';base64,' + btoa(s); };
   /** One picture; want = 'poster' also gives the poster's settings and its photo. */
   async function mediaGet(role, mid, want) {
-    const r = await mediaRow(mid), f = await files.get(FOLDER, r.id);
+    const r = await mediaRow(mid);
+    if (!r.type) return { id: r.id, data: '', design: r.design, photo: '' };   // not drawn yet
+    const f = await files.get(FOLDER, r.id);
     if (!f) throw new Error('Gambar tidak ditemukan.');
     const out = { id: r.id, data: dataUrl(Object.assign({}, f, { type: r.type })) };
     if (want === 'poster' && r.design) {
@@ -251,6 +265,110 @@ function createKonten(o) {
       await touch(tx, role, r);
       return one(tx, r.id);
     });
+  }
+
+  // ── App screens for the phone slides ──
+  const screens = () => sql`select id, name, thumb from hq_content_screens order by created_at desc, name`;
+  async function screenGet(role, id) {
+    const r = (await sql`select data from hq_content_screens where id = ${String(id || '')}`)[0];
+    if (!r) throw new Error('Layar tidak ditemukan.');
+    return { data: r.data };
+  }
+  async function screenAdd(role, m) {
+    m = m && typeof m === 'object' ? m : {};
+    const jpg = (v, max) => { if (bytesOf(v).type !== 'image/jpeg' || v.length > max) throw new Error('Gambar terlalu besar.'); return v; };
+    const data = jpg(m.data, 1400000), thumb = jpg(m.thumb, 40000), name = clip(m.name, 60).replace(/\n+/g, ' ') || 'Layar';
+    if (Number((await sql`select count(*)::int as n from hq_content_screens`)[0].n) >= MAX_SCREENS) throw new Error('Galeri penuh (' + MAX_SCREENS + ' layar).');
+    await sql`insert into hq_content_screens (id, name, thumb, data, created_at) values (${newId()}, ${name}, ${thumb}, ${data}, ${new Date(now())})`;
+    return screens();
+  }
+  async function screenName(role, id, name) {
+    name = clip(name, 60).replace(/\n+/g, ' ');
+    if (!name) throw new Error('Isi nama layarnya.');
+    await sql`update hq_content_screens set name = ${name} where id = ${String(id || '')}`;
+    return screens();
+  }
+  async function screenRemove(role, id) { await sql`delete from hq_content_screens where id = ${String(id || '')}`; return screens(); }
+
+  // ── AI writer ──
+  const setting = async (k) => { const r = (await sql`select value from hq_content_settings where key = ${k}`)[0]; return r ? r.value : null; };
+  const setSetting = (k, v) => sql`insert into hq_content_settings (key, value) values (${k}, ${sql.json(v)}) on conflict (key) do update set value = excluded.value`;
+  const KEY_COLS = ['id', 'label', 'provider', 'last4', 'key_hash', 'model', 'models', 'model_manual', 'tier', 'status', 'note', 'checked_at', 'created_at'];
+  const isId = v => /^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(String(v || ''));
+  const forDb = p => Object.assign({}, p, p.models ? { models: sql.json(p.models) } : null);
+  const store = {
+    listKeys: () => sql`select ${sql(KEY_COLS)} from hq_content_ai_keys order by label`,
+    getSecret: async (id) => ((await sql`select key_enc from hq_content_ai_keys where id = ${id}`)[0] || {}).key_enc,
+    insertKey: async (row, enc) => (await sql`insert into hq_content_ai_keys ${sql(Object.assign(forDb(row), { key_enc: enc, created_at: new Date(now()) }))} returning ${sql(KEY_COLS)}`)[0],
+    updateKey: (id, patch) => sql`update hq_content_ai_keys set ${sql(forDb(patch))} where id = ${id}`,
+    deleteKey: (id) => sql`delete from hq_content_ai_keys where id = ${id}`,
+    listSteps: () => sql`select * from hq_content_ai_steps order by pos`,
+    updateStep: (id, patch) => sql`update hq_content_ai_steps set ${sql(patch)} where id = ${id}`,
+    getSettings: async () => ({ auto_assign: (await setting('auto')) !== false }),
+    logUsage: (r) => sql`insert into hq_content_ai_usage ${sql(Object.assign({ at: new Date(now()) }, r))}`,
+  };
+  function engine() {
+    if (!o.ai || !o.ai.encKey) throw new Error('AI belum disiapkan di server.');
+    return o.ai.makeEngine({ fetch: o.ai.fetch, encKey: o.ai.encKey, store, now: () => new Date(now()) });
+  }
+  /** Keys without their secret or hash, steps and style, for Setelan. */
+  async function aiInfo() {
+    const [on, ks, steps, use, style, auto] = await Promise.all([readySteps(), store.listKeys(), store.listSteps(),
+      sql`select key_id, count(*)::int as n from hq_content_ai_usage where key_id is not null and at >= ${new Date(Date.parse(wib(now()).slice(0, 8) + '01T00:00:00Z') - WIB)} group by key_id`, setting('style'), setting('auto')]);
+    const n = {}; use.forEach(u => { n[u.key_id] = u.n; });
+    return { ready: !!(o.ai && o.ai.encKey), on, auto: auto !== false, style: Wr.cleanStyle(style),
+      keys: ks.map(k => ({ id: k.id, label: k.label, ai: o.ai && o.ai.names ? o.ai.names(k.provider) : k.provider, last4: k.last4, model: k.model, models: k.models, tier: k.tier, status: k.status, note: k.note, calls: n[k.id] || 0 })),
+      steps: steps.map(s => ({ id: s.id, name: s.name, main: s.main_key || '', backup: s.backup_key || '' })) };
+  }
+  const thenInfo = fn => async (role, ...a) => { const r = await fn(...a); return Object.assign(await aiInfo(), { done: r && r.label ? r : null }); };
+  const keyId = (id) => { if (!isId(id)) throw new Error('Kunci tidak ditemukan.'); return String(id); };
+  async function aiStep(id, main, backup) {
+    const m = main ? keyId(main) : null, b = backup ? keyId(backup) : null;
+    if (m && m === b) throw new Error('Kunci utama dan cadangan harus berbeda.');
+    const known = (await store.listKeys()).map(k => k.id);
+    if ((m && known.indexOf(m) === -1) || (b && known.indexOf(b) === -1)) throw new Error('Kunci tidak ditemukan.');
+    if (!(await sql`update hq_content_ai_steps set main_key = ${m}, backup_key = ${b}, manual = true where id = ${String(id || '')} returning id`).length) throw new Error('Langkah tidak dikenal.');
+  }
+  async function aiAuto(on) { await setSetting('auto', on !== false); if (on !== false) await engine().resetSteps(); }
+  async function styleSave(role, g) { const style = Wr.cleanStyle(g); await setSetting('style', style); return { style }; }
+
+  /** What the slides of a post say, from their designs. */
+  const slidesOf = async id => (await sql`select design from hq_content_media where content_id = ${need(id)} and design->>'tpl' like 's-%' order by pos, created_at`)
+    .map(r => ({ layout: r.design.tpl.slice(2), headline: String((r.design.f || {}).title || ''), hand: String((r.design.f || {}).hand || '') }));
+  /**
+   * One step of writing. p = {id, title, idea, pillar, caption, threads, count, slides, index, hint}.
+   *   carousel → {title, slides} · slide → {headline, hand} · caption → {caption, hashtags} · threads → {threads} · style → {issues}
+   */
+  async function aiWrite(role, step, p) {
+    p = p && typeof p === 'object' ? p : {};
+    const t0 = Date.now(), style = Wr.cleanStyle(await setting('style'));
+    const q = { title: clip(p.title, 120), idea: clip(p.idea, 600), pillar: (R.PILLARS[p.pillar] || [''])[0], caption: clip(p.caption, 6000), threads: clip(p.threads, 2000), hint: clip(p.hint, 200), count: p.count, index: Number(p.index) || 0, style: Wr.styleText(style) };
+    q.slides = Array.isArray(p.slides) ? p.slides.slice(0, R.MAX_MEDIA).map(s => ({ layout: clip(s && s.layout, 10), headline: clip(s && s.headline, 120), hand: clip(s && s.hand, 60) })) : p.id ? await slidesOf(p.id) : [];
+    if (step === 'style') {   // the owner's rules are checked without AI; the AI only adds what it noticed
+      const own = Wr.styleCheck(style, q);
+      const r = await ask('style', Wr.stylePrompt(q), Wr.parseStyle).catch(() => null);
+      return { issues: own.concat(r ? r.issues : []) };
+    }
+    if (step === 'slide') {
+      if (!q.slides[q.index]) throw new Error('Slide tidak ditemukan.');
+      return ask('carousel', Wr.slidePrompt(q), Wr.parseSlide);
+    }
+    if (!q.idea && !q.title) throw new Error('Tulis dulu idenya.');
+    if (step === 'caption') return ask('caption', Wr.captionPrompt(q), Wr.parseCaption);
+    if (step === 'threads') return ask('threads', Wr.threadsPrompt(q), Wr.parseThreads);
+    if (step !== 'carousel') throw new Error('Permintaan tidak valid.');
+    q.screens = await sql`select id, name from hq_content_screens order by created_at desc, name`;
+    return ask('carousel', Wr.carouselPrompt(q), t => Wr.parseCarousel(t, q.screens));
+
+    async function ask(id, prompt, parse) {
+      if (Number((await sql`select count(*)::int as n from hq_content_ai_usage where at > ${new Date(now() - 3600e3)}`)[0].n) >= AI_PER_HOUR) throw new Error('AI sudah dipakai banyak sekali. Coba lagi satu jam lagi.');
+      for (let i = 0; i < 2; i++) {
+        const out = parse((await engine().run(id, prompt)).text);
+        if (out) return out;
+        if (Date.now() - t0 > 40000) break;   // no second try when the first was slow: a request must stay under 150 s
+      }
+      throw new Error('Jawaban AI tidak rapi. Coba lagi.');
+    }
   }
 
   // ── Reminder ("Waktunya posting"), owner's devices ──
@@ -310,6 +428,7 @@ function createKonten(o) {
       out.ok += n.ok;
       if (!n.ok && n.fail) await sql`update hq_content set reminded = '' where id = ${p.id} and reminded = ${p.reminded}`;   // nothing arrived: next tick
     }
+    if (o.ai && o.ai.encKey) await engine().recheckAll({ limit: 1 }).catch(e => console.error('xnk-konten-ai', String(e && e.message)));   // each AI key about once a day
     const w = new Date(t + WIB);
     if (w.getUTCHours() === 3 && w.getUTCMinutes() < 5) out.purged = await files.purgeTrash(FOLDER, 30, t);
     return out;
@@ -318,6 +437,9 @@ function createKonten(o) {
   const API = {
     kontenBoot: boot, kontenMonth: month, kontenSave: save, kontenStatus: setStatus, kontenApprove: approve, kontenDelete: remove,
     kontenMediaAdd: mediaAdd, kontenMediaGet: mediaGet, kontenMediaRemove: mediaRemove, kontenMediaOrder: mediaOrder,
+    kontenScreens: screens, kontenScreenGet: screenGet, kontenScreenAdd: screenAdd, kontenScreenName: screenName, kontenScreenRemove: screenRemove,
+    kontenAiWrite: aiWrite, kontenAiInfo: aiInfo, kontenAiAdd: thenInfo(k => engine().add(k)), kontenAiCheck: thenInfo(id => engine().recheck(keyId(id))), kontenAiRemove: thenInfo(id => engine().remove(keyId(id))),
+    kontenAiModel: thenInfo((id, m) => engine().setModel(keyId(id), String(m || ''))), kontenAiStep: thenInfo(aiStep), kontenAiAuto: thenInfo(aiAuto), kontenStyleSave: styleSave,
     kontenPushSave: pushSave, kontenPushRemove: pushRemove, kontenPushTest: pushTest,
   };
   async function handle(body) {
@@ -325,7 +447,7 @@ function createKonten(o) {
       const raw = String(body || '');
       if (!raw || raw.length > MAX_BODY) throw new Error(raw ? 'Gambar terlalu besar.' : 'Permintaan tidak valid.');
       const q = JSON.parse(raw), args = Array.isArray(q.args) ? q.args : [];
-      if (q.fn !== 'kontenMediaAdd' && raw.length > MAX_TEXT) throw new Error('Teksnya terlalu panjang.');
+      if (BIG.indexOf(q.fn) === -1 && raw.length > MAX_TEXT) throw new Error('Teksnya terlalu panjang.');
       if (q.fn === 'kontenLogin') return { ok: true, data: await login(args[0]) };
       if (typeof q.fn !== 'string' || !Object.prototype.hasOwnProperty.call(API, q.fn)) throw new Error('Permintaan tidak valid.');
       const role = await roleOf(args[0]);

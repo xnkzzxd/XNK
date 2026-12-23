@@ -17,6 +17,7 @@ const SRC = path.join(HERE, 'konten');
 const ENGINE = 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/';
 const ENGINE_RE = /^(https:\/\/[a-z0-9]+\.supabase\.co|http:\/\/(?:localhost|127\.0\.0\.1):\d+)\/functions\/v1\/xnk-engine\/$/;
 const ICONS = ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'badge-96.png'];
+const FONTS = ['montserrat-latin-800-normal.woff2', 'montserrat-latin-900-normal.woff2', 'kalam-latin-700-normal.woff2'];   // carousel slides (SIL Open Font License)
 const FROM = '// ── warna:', TO = '// ── isi tiap jenis ──';
 
 /** The drawing helpers of the coach posters: the block between two headings, taken as it is. */
@@ -44,7 +45,7 @@ function kontenFiles(opts) {
   if (/__[A-Z]+__/.test(js.replace('window.__TAURI__', ''))) throw new Error('build-konten: penanda tersisa di konten.js.');
   const v = crypto.createHash('sha256').update(css + js).digest('hex').slice(0, 10);
   const origin = engine.replace(/^(https?:\/\/[^/]+).*$/, '$1');
-  const csp = ["default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", 'font-src https://fonts.gstatic.com',
+  const csp = ["default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob:", 'connect-src ' + origin, "worker-src 'self'", "manifest-src 'self'", "base-uri 'none'", "form-action 'none'"].join('; ');
   let html = read('index.html');
   for (const [k, val] of Object.entries({ __CSP__: csp, __ENGINE__: engine + 'konten', __V__: v })) html = html.split(k).join(val);
@@ -59,6 +60,7 @@ function kontenFiles(opts) {
     'robots.txt': 'User-agent: *\nDisallow: /\n',
     '_headers': '/*\n  X-Robots-Tag: noindex, nofollow\n  X-Frame-Options: DENY\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n/index.html\n  Cache-Control: no-cache\n/sw.js\n  Cache-Control: no-cache\n' };
   for (const n of ICONS) files[n] = fs.readFileSync(path.join(ROOT, n));
+  for (const n of FONTS) files['fonts/' + n] = fs.readFileSync(path.join(SRC, 'fonts', n));
   return { files, version: v };
 }
 
@@ -71,6 +73,6 @@ if (require.main === module) {
   const out = path.resolve(args[0] || path.join(ROOT, 'dist', 'konten'));
   const { files } = kontenFiles({ engine });
   fs.mkdirSync(out, { recursive: true });
-  for (const [n, body] of Object.entries(files)) fs.writeFileSync(path.join(out, n), body);
+  for (const [n, body] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(out, n)), { recursive: true }); fs.writeFileSync(path.join(out, n), body); }
   console.log('konten: ' + path.relative(process.cwd(), out));
 }
