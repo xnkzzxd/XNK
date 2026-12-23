@@ -2,7 +2,7 @@
  * "Versi baru siap" (T-3550). A page that stays open (desktop app in the tray, Home Screen app, Android app in the
  * background) keeps its old code until it is reloaded. When the person comes back to it, download this page again and
  * compare (at most every 10 minutes, about 20 KB; the live sites send no ETag, so the content is compared) and offer to
- * reload. Panel and portal: build-static.js ships it with host-local.js; XNK HQ: build-hq.js.
+ * reload. Panel and portal: build-static.js ships it with host-local.js; XNK HQ: build-hq.js; XNK Konten: build-konten.js.
  */
 (function () {
   'use strict';

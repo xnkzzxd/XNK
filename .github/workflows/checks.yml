@@ -169,7 +169,16 @@ jobs:
   browser-engine:
     name: browser check (new engine)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45   # takes 27–30 minutes; a slow browser download alone used to push it over 30
+    services:
+      postgres:   # only for the XNK Konten step
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: xnk_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -178,6 +187,13 @@ jobs:
       - uses: ./.github/actions/setup-playwright
         with:
           version: ${{ env.PLAYWRIGHT_VERSION }}
+      # T-3553: the Content Manager's own page on a real Postgres, three sizes, light and dark (about a minute).
+      - name: XNK Konten in the browser
+        env:
+          XNK_PG_URL: postgres://postgres:postgres@localhost:5432/xnk_test
+        run: |
+          npm ci --prefix apps-script/platform
+          node apps-script/platform/tools/konten-check.js
       - name: Browser check against the static build, answered by the new engine
         env:
           XNK_ENGINE: '1'
