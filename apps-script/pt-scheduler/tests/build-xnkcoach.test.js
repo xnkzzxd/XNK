@@ -175,7 +175,7 @@ test('the landing on xnkcoach.id sends coaches to self sign-up (Pro 14 days free
     assert.match(html, /Bagaimana cara bayar paket\?/);
     assert.match(html, /<b>Cadangan tiap malam<\/b>/);
     assert.match(html, /<span>xnkcoach\.id\/<\/span><input id="slug"/);
-    assert.match(html, /Aplikasi membuka app\.xnkcoach\.id/);
+    assert.match(html, /aplikasi\/\?untuk=coach#android/);
   }
 });
 
