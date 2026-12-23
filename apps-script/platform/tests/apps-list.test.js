@@ -72,10 +72,10 @@ test('the in-app update card knows the client apps that run as a Trusted Web Act
   }
 });
 
-test('an app on hold is built but never uploaded to the release', () => {
+test('every app is released since konten.xnkcoach.id serves the new XNK Konten; the hold still works for a next app', () => {
   const m = require('../../../android/tests/matrix.js');
-  assert.deepStrictEqual(m.held, ['XNK-Konten-Android.apk', 'XNK-Konten-Windows.msi', 'XNK-Konten-macOS.dmg']);
-  assert.ok(!m.notes.includes('XNK-Konten'));
+  assert.deepStrictEqual(m.held, []);
+  assert.ok(m.notes.includes('XNK-Konten'));
   const yml = read('.github/workflows/apps.yml');
   assert.match(yml, /HELD: \$\{\{ needs\.list\.outputs\.held \}\}/);
   assert.ok(yml.indexOf('rm -f "out/$f"') < yml.indexOf('gh release upload'));

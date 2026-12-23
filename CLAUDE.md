@@ -35,7 +35,7 @@ Phase AK (client ratings on the coach profile + coach rating report, tab Ulasan;
 Phase AM (XNK for coaches worldwide: English build from a catalog, currency, time zone, units, USD plans, GDPR; in progress): docs/world/ (tasks T-3400+).
 Phase AL (notifications on Supabase: alert types, quiet hours, rich push, bell list, Android TWA + FCM; in progress): docs/notif/ (tasks T-3300+).
 Phase AN (coach fixes from feedback: Klien list, client page, program builder, session length per coach, posters; built, live 2026-12-23): docs/coachfix/ (tasks T-3500+; one file, one model and one start prompt per task).
-Phase AO (six apps: Coach, Client, Owner, Content Manager, Coach Vinna, Vinna Client; **planned**, after AN): docs/apps/ (tasks T-3550+).
+Phase AO (six apps: Coach, Client, Owner, Content Manager, Coach Vinna, Vinna Client; live 2026-12-24): docs/apps/ (tasks T-3550+).
 
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, audiences, Kamus XNK, voice, content pillars, colours, type, logo rules, social bios): docs/brand/README.md.
 

@@ -28,7 +28,7 @@ Start with a one-page design note for points 2 and 3 (size, cache, offline) befo
 - [x] Tests: unpublished content never reaches a coach or client; a broken layer falls back; a coach's own content is untouched.
 - [x] Opening the portal and the panel makes the same number of calls as before.
 
-## As built (2026-12-23, not live)
+## As built (2026-12-23, live 2026-12-24)
 
 | Part | Where |
 | --- | --- |

@@ -39,7 +39,7 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | AL | Notifications on Supabase: coach alert types and switches, clean push text, deep links, quiet hours; then rich push, bell list, Android TWA + FCM, bill push | [notif/](notif/README.md) | T-3300+ | in progress (2026-12-13) |
 | AM | XNK for coaches worldwide: English build, coach currency and time zone, units per person, international phones, USD plans, GDPR legal pages, xnkcoach.id/en | [world/](world/README.md) | T-3400+ | in progress (2026-12-17) |
 | AN | Coach fixes from feedback: Klien list, client page, whole-week program builder, session length per coach, posters for any day / week / month | [coachfix/](coachfix/README.md) | T-3500+ | built, live 2026-12-23 |
-| AO | Six apps: missing Android / Windows / Mac builds, iPhone guide, system health in XNK HQ, Content Manager | [apps/](apps/README.md) | T-3550+ | planned (2026-12-23) |
+| AO | Six apps: missing Android / Windows / Mac builds, iPhone guide, system health in XNK HQ, Content Manager | [apps/](apps/README.md) | T-3550+ | live (2026-12-24) |
 | — | Reminder texts: tone rules and sources of the science tips | [reminder/Sumber.md](reminder/Sumber.md) | — | built (2026-11) |
 
 Notes

@@ -21,8 +21,8 @@ test('build: no leftover markers, strict CSP, engine meta, own Worker without a 
   for (const n of ['index.html', 'konten.js']) assert.ok(!/__(CSP|ENGINE|V|PRICES)__|__POSTER_HELPERS__|__ISI__/.test(files[n]), n);
   new vm.Script(files['konten.js']);
   const w = JSON.parse(files['wrangler.jsonc']);
-  // konten.xnkcoach.id serves the owner's earlier app (repo xnk-konten): the build must not claim it before the owner decides.
-  assert.deepStrictEqual([w.name, w.routes], ['xnkcoach-konten', undefined]);
+  // The owner's yes, 2026-12-24: the new app has the address; the earlier one (repo xnk-konten) stays on its Pages project.
+  assert.deepStrictEqual([w.name, w.routes], ['xnkcoach-konten', [{ pattern: 'konten.xnkcoach.id', custom_domain: true }]]);
   assert.match(files['robots.txt'], /Disallow: \//);
   assert.throws(() => kontenFiles({ engine: 'https://evil.example.com/functions/v1/xnk-engine/' }));
 });

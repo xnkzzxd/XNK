@@ -232,8 +232,10 @@ async function kontenGet() {
     run: (fn: string, args: unknown[], layer: W) => engine.instance({ tenant: '_', sheets: {}, props: {}, cache: {}, layer }).lookup(fn)(...args),
     coaches: async () => Number((await sql`select count(*)::int as n from tenants where not blocked and tenant_id not like 'demo%'`)[0].n),
     changed: kontenChanged });
+  // The AI keys' own secret: a function secret, or Vault (production, made inside the database so nobody ever saw it).
+  const encKey = Deno.env.get('KONTEN_ENC_KEY') || (await vaultMany(['xnk_konten_enc_key'])).xnk_konten_enc_key || '';
   return konten = X.createKonten({ app, sql, files: filesStore, rules: X.kontenRules, write: X.kontenWrite, pushKey: pushCfg.hubPublic,
-    ai: { makeEngine: X.kontenAi.makeEngine, names: X.kontenAi.aiName, fetch: (u: string, i: RequestInit) => fetch(u, i), encKey: Deno.env.get('KONTEN_ENC_KEY') ?? '' },
+    ai: { makeEngine: X.kontenAi.makeEngine, names: X.kontenAi.aiName, fetch: (u: string, i: RequestInit) => fetch(u, i), encKey },
     send: (m: W) => W.push.send(m, { publicKey: pushCfg.hubPublic, privateKey: pushCfg.hubPrivate, subject: pushCfg.subject }, undefined, pushCfg.fcm) });
 }
 /** Something was published or taken back: every open coach panel and client portal gets the usual "changed" signal. */
