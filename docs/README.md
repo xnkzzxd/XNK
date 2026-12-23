@@ -3,7 +3,7 @@
 One line per phase: letter, topic, folder, task range, status. Status: **built** · **pending** (paused by the owner) · **redo** (plan being rewritten in another session) · **backlog** (not built, not scheduled).
 Task status in every `TODO.md`: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` deferred or dropped by the owner.
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, voice, content pillars, visual rules): [brand/](brand/README.md).
-Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AM**; the next free range is **T-3400**.
+Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AP**; the next free range is **T-3600**.
 
 | Phase | Topic | Folder | Tasks | Status |
 | --- | --- | --- | --- | --- |
@@ -38,6 +38,8 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | AK | Client ratings on the coach profile (★ average, star bars, aspects, consented comments, all-reviews sheet, hide), chips, hub info page, landing; coach tab Ulasan with report, warnings, push, poster template | [rating/](rating/README.md) | T-3200+ | built (2026-12-06), waiting for the owner's screenshot approval |
 | AL | Notifications on Supabase: coach alert types and switches, clean push text, deep links, quiet hours; then rich push, bell list, Android TWA + FCM, bill push | [notif/](notif/README.md) | T-3300+ | in progress (2026-12-13) |
 | AM | XNK for coaches worldwide: English build, coach currency and time zone, units per person, international phones, USD plans, GDPR legal pages, xnkcoach.id/en | [world/](world/README.md) | T-3400+ | in progress (2026-12-17) |
+| AN | Coach fixes from feedback: Klien list, client page, whole-week program builder, session length per coach, posters for any day / week / month | [coachfix/](coachfix/README.md) | T-3500+ | planned (2026-12-23) |
+| AO | Six apps: missing Android / Windows / Mac builds, iPhone guide, system health in XNK HQ, Content Manager | [apps/](apps/README.md) | T-3550+ | planned (2026-12-23) |
 | — | Reminder texts: tone rules and sources of the science tips | [reminder/Sumber.md](reminder/Sumber.md) | — | built (2026-11) |
 
 Notes
