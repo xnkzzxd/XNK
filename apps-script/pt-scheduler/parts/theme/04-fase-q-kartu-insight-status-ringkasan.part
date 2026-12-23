@@ -76,11 +76,6 @@ details.fold > .fold-body { padding: 0 14px 14px; }
 .stat-tile span { display: block; overflow-wrap: anywhere; }
 .stat-tile.active { border-color: var(--fg); box-shadow: 0 0 0 1px var(--fg); }
 .cc-flags { display: flex; flex-wrap: wrap; gap: 6px; }
-.cc-trend { display: flex; align-items: center; gap: 10px; }
-.cc-bars { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; }
-.cc-bars i { width: 6px; height: 100%; background: var(--fg); border-radius: 2px; }
-.cc-bars i.z { background: var(--surface-3); }
-.cc-wd { font-size: var(--fs-xs); font-weight: 700; color: var(--fg-2); }
 
 details.fold > summary > span:first-child { font-weight: 700; }
 details.fold[open] > summary { border-bottom: 1px solid var(--border); margin-bottom: 12px; border-radius: var(--r-md) var(--r-md) 0 0; }

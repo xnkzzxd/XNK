@@ -33,11 +33,17 @@ Then `node apps-script/pt-scheduler/tools/build-parts.js`.
 
 ## Done when
 
-- [ ] Unit tests for `clientGroup`: 0 left + booking, unlimited, on hold, brand-new, expired.
-- [ ] Browser check: opens on rows, closed "Selesai", search finds a finished client, filter and sort survive a reload.
-- [ ] At 1366 × 768 at least 9 rows fit without scrolling; at 390 × 844 at least 8.
-- [ ] Contrast rules measured in both themes. Keyboard ↑/↓ between clients still works, and so does the side panel at ≥ 1200 px.
-- [ ] The Dashboard tiles still open the right filter, and the Dashboard itself is unchanged pixel by pixel.
+- [x] Unit tests for `clientGroup`: 0 left + booking, unlimited, on hold, brand-new, expired.
+- [x] Browser check: opens on rows, closed "Selesai", search finds a finished client, filter and sort survive a reload.
+- [x] At 1366 × 768 at least 9 rows fit without scrolling; at 390 × 844 at least 8.
+- [x] Contrast rules measured in both themes. Keyboard ↑/↓ between clients still works, and so does the side panel at ≥ 1200 px.
+- [x] The Dashboard tiles still open the right filter, and the Dashboard itself is unchanged pixel by pixel.
+
+Built 2026-12-23. Before/after screenshots: project files `coachfix/T-3500/` (approval at T-3506). Notes:
+
+- Flags (days without training, late PR, renewal request, low rating) stay on the row as plain text, so "Perlu perhatian" still says why.
+- A dashboard jump (`setClientFilter`) is not saved; only the coach's own choice in the dropdown is.
+- The Dashboard "Klien aktif" tile still counts clients with sessions left, so it can differ a little from the Klien header.
 
 ## Start prompt
 
