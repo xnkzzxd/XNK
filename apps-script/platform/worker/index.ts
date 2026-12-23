@@ -165,8 +165,14 @@ async function hqGet() {
       later(appRebuild(r.slug).catch((e) => console.error('xnk-hq-add', r.slug, String((e as Error)?.message ?? e))));
       return r;
     },
-    measure: async () => W.usage.measure(sql, W.usage.wib(new Date()).month, true), limits: W.usage.LIMITS });
+    measure: async () => W.usage.measure(sql, W.usage.wib(new Date()).month, true), limits: W.usage.LIMITS,
+    // T-3552: the Kesehatan page and its email alert.
+    health: X.createHealth({ sql, usage: W.usage, mail, ownerEmail: ownerMail, fetch, engineSha: SHA, repo: 'xnkzzxd/XNK',
+      sites: [{ key: 'klien', url: 'https://app.xnkcoach.id/version.json' }, { key: 'coach', url: 'https://coach.xnkcoach.id/version.json' }],
+      androidUrl: 'https://github.com/xnkzzxd/XNK/releases/download/app-latest/version.json' }) });
+  const health = hq2.health;
   hq = {
+    health,
     handle: async (text: string) => {
       let fn = '';
       try { fn = JSON.parse(text).fn; } catch { /* the old handler answers */ }
@@ -175,6 +181,7 @@ async function hqGet() {
     tick: async () => {
       const t = await legacy.tick();
       try { const t2 = await hq2.tick(); if (t2 && Object.keys(t2).length && !t2.skipped) t.hq2 = t2; } catch (e) { console.error('xnk-hq2-tick', String((e as Error)?.message ?? e)); }
+      try { const a = await health.alertCheck(); if (a.sent && a.sent.length) t.alert = a.sent; } catch (e) { console.error('xnk-health-alert', String((e as Error)?.message ?? e)); }
       return t;
     },
     importProps: legacy.importProps,
@@ -183,6 +190,17 @@ async function hqGet() {
   };
   return hq;
 }
+// T-3552: a stopped clock cannot report itself, so ordinary requests look at it (at most every 5 minutes per instance).
+let watchedAt = 0;
+function watchClock() {
+  if (Date.now() - watchedAt < 300000 || !W) return;
+  watchedAt = Date.now();
+  later((async () => {
+    if (!W.usage.clockState(await W.usage.getState(sql, 'tick'), Date.now(), 20).stopped || !(await hqHere())) return;
+    await (await hqGet()).health.alertCheck();
+  })().catch((e) => console.error('xnk-watch', String((e as Error)?.message ?? e))));
+}
+
 /** HQ copied in on this project? (the tables exist and hold a session key) */
 async function hqHere() {
   try { return (await sql`select 1 from hq_settings where key = 'SESSION_SECRET'`).length > 0; } catch { return false; }
@@ -201,7 +219,7 @@ async function hqRoute(req: Request, sub: string) {
     return json({ ok: false, error: 'Server sedang sibuk. Coba lagi sebentar.', auth: false });
   }
 }
-// XNK Konten (T-3553, docs/apps/T-3553-content-social.md): XNK's own social media plan behind xnkcoach.id/konten/.
+// XNK Konten (T-3553, docs/apps/T-3553-content-social.md): XNK's own social media plan at konten.xnkcoach.id.
 // Own login token and tables (adapters/konten.js, konten.sql); it never reads HQ, coach or client data.
 let konten: W = null;
 async function kontenGet() {
@@ -691,8 +709,9 @@ async function exportRoute(req: Request, tenant: string) {
     if (diff !== 0) return bad;
     const snap = await store.load(tenant);
     if (String((snap.props || {}).XNK_LIVE) !== 'true') return json({ ok: false, error: 'Coach ini belum pindah.' });
-    later(W.usage.exportSeen(sql, tenant).catch(() => {}));
-    return json({ ok: true, data: W.move.exportPage(snap, body.req) });
+    const page = W.move.exportPage(snap, body.req);
+    later(W.usage.exportSeen(sql, tenant, new Date(), W.move.exportDone(snap, body.req, page)).catch(() => {}));
+    return json({ ok: true, data: page });
   } catch (e) {
     console.error('xnk-export', tenant, String((e as Error)?.message ?? e));
     return json({ ok: false, error: 'Server sedang sibuk.' });
@@ -852,9 +871,11 @@ Deno.serve(async (req) => {
   if (parts[i + 2] === '_files') return filesRoute(req, tenant);
   if (parts[i + 2] === '_cutover') return cutoverRoute(req, tenant);
   if (await isBlocked(tenant)) return json({ ok: false, error: 'Akun coach ini sudah ditutup.', auth: false, v: 0 });
+  let fnName = '';   // T-3552: the function name of a failed request, never its arguments
   try {
     await ensureSeed(tenant);
     const body = await req.text();
+    fnName = /^\s*\{\s*"fn"\s*:\s*"([A-Za-z0-9_]{1,32})"/.exec(body)?.[1] ?? '';
     const t1 = performance.now();
     const r = (await hqBridge(tenant, body)) ?? await engine.handle(tenant, body);
     const t2 = performance.now();
@@ -865,12 +886,13 @@ Deno.serve(async (req) => {
       later(engine.sendPush(tenant).catch((e: unknown) => console.error('xnk-push', tenant, String(e))));
     }
     count(r.text.length);
+    watchClock();
     const timing = `boot;dur=${(t1 - t0).toFixed(1)}, engine;dur=${(t2 - t1).toFixed(1)}`;
     return new Response(r.text, { headers: { ...CORS, 'content-type': 'application/json', 'server-timing': timing, 'x-xnk': JSON.stringify(r.stats) } });
   } catch (e) {
     const msg = String((e as Error)?.message ?? e);
     console.error('xnk-engine', tenant, msg);   // database detail stays in the function log, never in the answer
-    if (msg !== 'Coach belum dipindahkan.') failed('request', tenant);
+    if (msg !== 'Coach belum dipindahkan.') failed(fnName ? 'fn:' + fnName : 'request', tenant);
     return json({ ok: false, error: msg === 'Coach belum dipindahkan.' ? msg : 'Server sedang sibuk. Coba lagi sebentar.', auth: false, v: 0 });
   }
 });

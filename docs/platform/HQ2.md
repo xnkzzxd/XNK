@@ -92,3 +92,28 @@ sheet and shows the reason. Token in `sessionStorage` (`xnkhq:token`). Rekening 
 | Demo | `demo/?bayarhq`: fake HQ answer (20 % coach discount, code `HEMAT50`, a banner, invite link) |
 
 Nothing is deployed in wave 3.
+
+## Kesehatan (T-3552)
+
+Sistem → **Kesehatan** (also first in Beranda "Perlu tindakan" when something is wrong). Code: `adapters/health.js`;
+calls `hqHealth(token)` (one call for the whole page) and `hqHealthAlert(token, on)`, both owner only. Numbers, coach
+names and function names only.
+
+| Card | Source |
+| --- | --- |
+| Kesalahan | `usage_errors` (kept 7 days): server crashes, by function and coach. A request the app refuses with a message is not counted |
+| Cadangan | when each coach's data last left the engine: `usage_state` `export:<t>` (`full` = last complete pull) or `backup:<t>`. The Drive copy itself is checked by the job that makes it (it emails when it fails) |
+| Tugas otomatis | the 5-minute tick's own record (`usage_state` `tick`), `DAILY_DAY`, `HQ2_DAY`, the usage check |
+| Versi | engine `XNK_SHA` against `main` (GitHub compare), `version.json` of both sites (`build-app.js`) and of release `app-latest` (`apps.yml`); cached 10 minutes |
+| Pakai | `capacity()` and `usage_daily` |
+| Notifikasi | `pushView` |
+
+Thresholds are in `HEALTH` in `health.js`: tick stopped 20 minutes, backup older than 48 hours, 10+ errors in an hour
+(and 3× the usual), 90 % of a Free limit, 10+ failed pushes (more than were sent).
+
+**Email peringatan** is off until the owner turns it on (`hq_settings` `HEALTH_ALERT`). It covers a stopped tick, an old
+backup and an error jump: one email per incident to `PUSAT_EMAIL`. A stopped tick is noticed by ordinary requests. If the
+whole server or database is down, nothing inside it can send an email.
+
+Going live needs the engine redeployed (rebuilt `out/` bundles) and the xnkcoach site rebuilt. No database change.
+Local: `HQ_DEV_SICK=1` seeds a problem state for `tools/hq-dev.js`.

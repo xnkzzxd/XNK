@@ -104,6 +104,7 @@ function demoSeed() {
 function hqBundle() {
   const hq = fs.readFileSync(path.join(ROOT, 'adapters', 'hq.js'), 'utf8');
   const hq2 = fs.readFileSync(path.join(ROOT, 'adapters', 'hq2.js'), 'utf8');   // new HQ, wave 1 (docs/platform/HQ2.md)
+  const health = fs.readFileSync(path.join(ROOT, 'adapters', 'health.js'), 'utf8');   // T-3552
   const pusat = fs.readFileSync(path.join(ROOT, '..', 'xnk-pusat', 'src', 'Pusat.gs'), 'utf8');
   const konten = fs.readFileSync(path.join(ROOT, 'adapters', 'konten.js'), 'utf8');   // T-3553: XNK Konten, own login and tables
   const rules = fs.readFileSync(path.join(ROOT, 'konten', 'rules.js'), 'utf8');
@@ -115,7 +116,8 @@ function hqBundle() {
     '  var m4 = { exports: {} };\n  (function (module, exports) {\n' + rules + '\n  })(m4, m4.exports);\n' +
     '  var m5 = { exports: {} };\n  (function (module, exports) {\n' + kAi + '\n  })(m5, m5.exports);\n' +
     '  var m6 = { exports: {} };\n  (function (module, exports) {\n' + kWrite + '\n  })(m6, m6.exports);\n' +
-    '  globalThis.XNK_WORKER_HQ = { createHq: module.exports.createHq, pure: module.exports.pure, createHq2: m2.exports.createHq2, rules: m2.exports.rules, createKonten: m3.exports.createKonten, kontenRules: m4.exports, kontenAi: m5.exports, kontenWrite: m6.exports, PUSAT: ' + JSON.stringify(pusat) + ' };\n})();\n';
+    '  var m7 = { exports: {} };\n  (function (module, exports) {\n' + health + '\n  })(m7, m7.exports);\n' +
+    '  globalThis.XNK_WORKER_HQ = { createHq: module.exports.createHq, pure: module.exports.pure, createHq2: m2.exports.createHq2, rules: m2.exports.rules, createHealth: m7.exports.createHealth, createKonten: m3.exports.createKonten, kontenRules: m4.exports, kontenAi: m5.exports, kontenWrite: m6.exports, PUSAT: ' + JSON.stringify(pusat) + ' };\n})();\n';
 }
 
 module.exports = { bundle, demoSeed, libSource, libBundle, hqBundle };

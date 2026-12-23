@@ -147,7 +147,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           # Perbarui aplikasi (android/ XnkUpdate): the apps compare their versionCode (= this run number) with this file.
-          echo '{"code":${{ github.run_number }}}' > out/version.json
+          echo '{"code":${{ github.run_number }},"sha":"${{ github.sha }}","at":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'"}' > out/version.json
           ls -la out
           gh release view app-latest >/dev/null 2>&1 || gh release create app-latest --title "Aplikasi XNK" \
             --notes "Aplikasi XNK untuk Android, Windows, dan macOS. XNK-* membuka https://app.xnkcoach.id/ (klien), XNK-Coach-Android membuka https://coach.xnkcoach.id/, XNK-Panel-* membuka https://coach.xnkcoach.id/xnk/. Diperbarui otomatis oleh workflow apps."
