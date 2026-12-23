@@ -30,6 +30,7 @@ jobs:
       android: ${{ steps.m.outputs.android }}
       desktop: ${{ steps.m.outputs.desktop }}
       notes: ${{ steps.m.outputs.notes }}
+      held: ${{ steps.m.outputs.held }}
     steps:
       - uses: actions/checkout@v4
       - id: m
@@ -181,9 +182,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           NOTES: ${{ needs.list.outputs.notes }}
+          HELD: ${{ needs.list.outputs.held }}
         run: |
           # Perbarui aplikasi (android/ XnkUpdate): the apps compare their versionCode (= this run number) with this file.
           echo '{"code":${{ github.run_number }}}' > out/version.json
+          for f in $HELD; do rm -f "out/$f"; done
           ls -la out
           echo "$NOTES" | base64 -d > notes.md
           gh release view app-latest >/dev/null 2>&1 || gh release create app-latest --title "Aplikasi XNK" --notes-file notes.md

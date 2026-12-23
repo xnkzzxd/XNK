@@ -31,7 +31,7 @@
       "desktop": { "name": "XNK HQ", "msi": "XNK-HQ-Windows.msi", "dmg": "XNK-HQ-macOS.dmg", "ico": "android/icons/hq.ico", "png": "android/icons/hq.png" }
     },
     {
-      "key": "konten", "id": "id.xnkcoach.konten", "name": "XNK Konten", "home": "https://konten.xnkcoach.id/",
+      "key": "konten", "hold": true, "id": "id.xnkcoach.konten", "name": "XNK Konten", "home": "https://konten.xnkcoach.id/",
       "icon": "konten", "twa": false, "fcm": "1:528264205813:android:c144e545efc8965f047cbc",
       "apk": "XNK-Konten-Android.apk",
       "desktop": { "name": "XNK Konten", "msi": "XNK-Konten-Windows.msi", "dmg": "XNK-Konten-macOS.dmg", "ico": "android/icons/konten.ico", "png": "android/icons/konten.png" }

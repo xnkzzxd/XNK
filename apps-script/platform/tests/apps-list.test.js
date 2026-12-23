@@ -55,7 +55,7 @@ test('the shells hold no secret: a plain https address the shell keeps inside, n
   const known = ['_', 'versionName', 'apps'];
   assert.deepStrictEqual(Object.keys(list).filter(k => !known.includes(k)), []);
   for (const a of list.apps) {
-    assert.deepStrictEqual(Object.keys(a).filter(k => !['key', 'id', 'name', 'home', 'icon', 'twa', 'fcm', 'apk', 'desktop'].includes(k)), [], a.key);
+    assert.deepStrictEqual(Object.keys(a).filter(k => !['key', 'id', 'name', 'home', 'icon', 'twa', 'fcm', 'apk', 'desktop', 'hold'].includes(k)), [], a.key);
     const u = new URL(a.home);
     assert.strictEqual(u.protocol, 'https:', a.key);
     assert.ok(!u.username && !u.password && !u.search && !u.hash, a.key + ': ' + a.home);
@@ -70,4 +70,13 @@ test('the in-app update card knows the client apps that run as a Trusted Web Act
   for (const a of list.apps.filter(x => x.twa && x.apk)) {
     assert.ok(part.includes("'" + a.id + "': "), a.id);
   }
+});
+
+test('an app on hold is built but never uploaded to the release', () => {
+  const m = require('../../../android/tests/matrix.js');
+  assert.deepStrictEqual(m.held, ['XNK-Konten-Android.apk', 'XNK-Konten-Windows.msi', 'XNK-Konten-macOS.dmg']);
+  assert.ok(!m.notes.includes('XNK-Konten'));
+  const yml = read('.github/workflows/apps.yml');
+  assert.match(yml, /HELD: \$\{\{ needs\.list\.outputs\.held \}\}/);
+  assert.ok(yml.indexOf('rm -f "out/$f"') < yml.indexOf('gh release upload'));
 });
