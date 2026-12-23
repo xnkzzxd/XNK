@@ -1,5 +1,7 @@
 # T-3501 Client page: five tabs, each one shorter
 
+> **Changed 2026-12-23 (T-3506):** the owner rejected the new look this file describes and asked for the original UI with less text, clean dividers and more contrast. The functions stay; what is live is described in [Agent.md §7](../Agent.md).
+
 **Model:** Sonnet 5.6, high · **Server change:** none · Decisions N6, N7
 
 ## Problem

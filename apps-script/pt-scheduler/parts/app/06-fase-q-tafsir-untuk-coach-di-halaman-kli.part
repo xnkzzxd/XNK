@@ -36,7 +36,6 @@
     if (!id || !$('cp-ph-progress')) return;
     [['cp-ph-progress', 'progresHero'], ['cp-ins-progress', 'progresCards'], ['cp-ins-folds', 'progresFolds'], ['cp-ins-measures', 'progresMeasures'], ['cp-ins-fitness', 'progresFitness'], ['cp-ph-latihan', 'latihanHero'], ['cp-ins-latihan', 'latihanCards']].forEach(function (p) { const el = $(p[0]); if (el) setHTML(el, cpInsHtml(id, p[1])); });
     cpRenderOverview(id);
-    cpMetaPaint(id);
     paintIcons();
   }
   // Ringkasan: "Sesi berikutnya" + "Tugas coach" (kolom kiri) dan "Minggu ini" (kanan) ikut data bundle yang baru datang.
@@ -47,7 +46,6 @@
     const wk = $('cp-week'); if (wk) setHTML(wk, cpWeekHtml(m));
     const ss = $('cp-sess'); if (ss) setHTML(ss, cpSessHtml(m));
     const mo = $('cp-moments'); if (mo) setHTML(mo, cpMomentsHtml(id));
-    cpMetaPaint(id);
   }
   window.cpRenderOverview = cpRenderOverview;
 
@@ -151,7 +149,7 @@
     let inner;
     if (!c || c.state === 'loading') inner = '<div class="card cp-card-pad">' + skel(2) + '</div>';
     else if (c.state === 'error') inner = '<div class="card cp-card-pad"><p class="li-sub">Gagal memuat PR: ' + h(c.error) + '</p><button type="button" class="btn btn-ghost btn-sm" onclick="window.loadMemberTasks(\'' + h(memberId) + '\',true)">Coba lagi</button></div>';
-    else if (!c.list.length) inner = '<p class="cp-empty">Belum ada PR. Beri tugas di luar gym, misalnya tidur atau jalan kaki.</p>';
+    else if (!c.list.length) inner = '<p class="cp-empty">Belum ada PR.</p>';
     else {
       const openL = c.list.filter(t => t.status === 'todo');
       const closedL = c.list.filter(t => t.status !== 'todo');
@@ -883,8 +881,8 @@
       for (let m = r[0] * 60; m + hoursSesi.dur <= r[1] * 60; m += hoursSesi.dur + hoursSesi.gap) if (starts.indexOf(m) === -1) starts.push(m);
     });
     starts.sort((a, b) => a - b);
-    const list = starts.slice(0, 8).map(m => p2(Math.floor(m / 60)) + '.' + p2(m % 60)).join(', ') + (starts.length > 8 ? ', …' : '');
-    el.textContent = day[1] + ' ' + ranges.map(r => p2(r[0]) + '.00–' + p2(r[1]) + '.00').join(', ') + (starts.length ? ' = ' + starts.length + ' sesi: ' + list : ': tidak ada sesi yang muat.');
+    const list = starts.slice(0, 5).map(m => p2(Math.floor(m / 60)) + '.' + p2(m % 60)).join(', ') + (starts.length > 5 ? ', …' : '');
+    el.textContent = starts.length ? 'Jam mulai ' + day[1] + ': ' + list : 'Tidak ada sesi yang muat di hari ' + day[1] + '.';
   }
   window.hoursSesiEdit = function () { hoursSesi = { dur: Number($('coach-sesi-dur').value), gap: Number($('coach-sesi-gap').value) }; hoursPreview(); };
   window.openHoursEditor = function () {

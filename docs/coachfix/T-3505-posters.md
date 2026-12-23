@@ -1,5 +1,7 @@
 # T-3505 Posters: more choice, and free slots for any day, week or month
 
+> **Changed 2026-12-23 (T-3506):** the owner rejected the new look this file describes and asked for the original UI with less text, clean dividers and more contrast. The functions stay; what is live is described in [Agent.md §7](../Agent.md).
+
 **Model:** Sonnet 5.6, high · **Depends on:** T-3503 (slot times) · Decisions N9, N10, N11
 
 ## Today

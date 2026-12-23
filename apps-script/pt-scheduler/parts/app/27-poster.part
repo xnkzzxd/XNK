@@ -257,7 +257,7 @@
   function pill(ctx, text, x, y, px, c, kind, al) {
     const K = kit(), w = TW(ctx, text, px, 700) + px * 1.5, hgt = px * 2;
     if (al === 'right') x -= w;
-    K.rrect(ctx, x, y, w, hgt, hgt * .26);
+    K.rrect(ctx, x, y, w, hgt, hgt / 2);
     if (kind === 'solid') { ctx.fillStyle = c.strong; ctx.fill(); } else if (kind === 'soft') { ctx.fillStyle = c.card; ctx.fill(); ctx.strokeStyle = c.line; ctx.lineWidth = 2; ctx.stroke(); } else { ctx.strokeStyle = c.ink; ctx.lineWidth = Math.max(2, px * .08); ctx.stroke(); }
     ctx.fillStyle = kind === 'solid' ? c.onStrong : c.ink; T(ctx, text, x + w / 2, y + hgt * .68, px, 700, 1, 'center'); ctx.fillStyle = c.ink;
     return w;
@@ -419,7 +419,7 @@
     if (cta) {
       const bpx = fitP(ctx, cta, 30 * s, 700, avail - 80 * s);
       const bw = Math.min(avail, Math.max(320 * s, TW(ctx, cta, bpx, 700) + 104 * s)), bx = center ? (W - bw) / 2 : M;
-      K.rrect(ctx, bx, fy, bw, btnH, 20 * s); ctx.fillStyle = c.btn; ctx.fill();
+      K.rrect(ctx, bx, fy, bw, btnH, btnH / 2); ctx.fillStyle = c.btn; ctx.fill();
       ctx.fillStyle = c.onBtn; T(ctx, cta, bx + bw / 2, fy + btnH / 2 + bpx * .36, bpx, 700, 1, 'center'); ctx.fillStyle = c.ink;
       fy += btnH;
     }
@@ -558,8 +558,8 @@
       const sesi = slotSesi(), minPx = 24 * s;
       const layout = function (ranges, px, cap) {
         const texts = rows.map(r => ranges ? toRanges(r.items, sesi) : r.items.map(it => hhmm(minOf(it.t)) + (it.some ? '*' : '')));
-        const cellW = texts.reduce((m, l) => Math.max(m, l.reduce((a, t) => Math.max(a, TW(ctx, t, px, 700)), 0)), TW(ctx, '00.00', px, 700)) + px * .9;
-        const cols = Math.max(1, Math.floor((room + px * .9) / cellW)), lineH = px * 1.55;
+        const cellW = texts.reduce((m, l) => Math.max(m, l.reduce((a, t) => Math.max(a, TW(ctx, t, px, 700)), 0)), TW(ctx, '00.00', px, 700)) + px * 1.9;
+        const cols = Math.max(1, Math.floor((room + px * .4) / cellW)), lineH = px * 2.35;
         const out = texts.map(function (l, i) {
           if (cap && l.length > cap * cols) { const keep = cap * cols - 1; l = l.slice(0, keep).concat('+' + (l.length - keep)); }
           const n = Math.max(1, Math.ceil(l.length / cols));
@@ -569,7 +569,7 @@
       };
       let L = null;
       // sedikit baris (hari / tiga hari): jam ditulis besar supaya poster tidak kosong
-      [false, true].some(ranges => [52, 44, 38, 32, 29, 26, 24].some(p => { const l = layout(ranges, p * s); if (l.h <= maxH) { L = l; return true; } return false; }));
+      [false, true].some(ranges => [40, 36, 32, 29, 26, 24].some(p => { const l = layout(ranges, p * s); if (l.h <= maxH) { L = l; return true; } return false; }));
       for (let cap = 6; !L && cap >= 1; cap--) { const l = layout(true, minPx, cap); if (l.h <= maxH || cap === 1) L = l; }
       const extra = Math.max(0, Math.min(48 * s, (maxH - L.h) / rows.length));
       L.rows.forEach(r => { r.h += extra; });
@@ -584,7 +584,7 @@
         if (row.sub) muted(ctx, c, () => T(ctx, row.sub, b.x + pad, mid + 28 * s, 24 * s, 500, 1));
         const x = b.x + pad + lw, n = Math.max(1, Math.ceil(R.texts.length / L.cols)), top0 = mid - n * L.lineH / 2;
         if (!R.texts.length) muted(ctx, c, () => T(ctx, row.closed ? 'Libur' : 'Penuh', x, mid + 10 * s, 26 * s, 500, 1));
-        R.texts.forEach(function (t, j) { T(ctx, t, x + (j % L.cols) * L.cellW, top0 + Math.floor(j / L.cols) * L.lineH + L.lineH / 2 + L.px * .36, L.px, 700, 1); });
+        R.texts.forEach(function (t, j) { pill(ctx, t, x + (j % L.cols) * L.cellW, top0 + Math.floor(j / L.cols) * L.lineH + L.lineH / 2 - L.px, L.px, c, t[0] === '+' ? 'solid' : 'line'); });
         ry += R.h;
       });
       y += L.h + 2 * pad;
@@ -727,7 +727,9 @@
       '<input type="file" id="po-file" accept="image/*" class="sr-only" onchange="window.posterFile(this)" aria-label="Pilih gambar">';
   }
   const optP = (grp, val, label, cur) => '<button type="button" class="po-opt' + (String(cur) === String(val) ? ' active' : '') + '" role="radio" aria-checked="' + (String(cur) === String(val)) + '" onclick="window.posterSet(\'' + grp + '\',\'' + h(String(val)) + '\')">' + label + '</button>';
-  const rowP = (label, inner) => '<div class="po-row"><span class="sh-lbl">' + label + '</span><div class="po-opts" role="radiogroup" aria-label="' + h(label) + '">' + inner + '</div></div>';
+  // Label dengan penjelasan di balik tombol ?
+  const lblP = (label, id, tip) => '<div class="po-lh"><p class="sh-lbl">' + label + '</p>' + tipBtn('po-tip-' + id, label) + '</div>' + tipText('po-tip-' + id, tip);
+  const rowP = (label, inner, id, tip) => '<div class="po-row">' + (tip ? lblP(label, id, tip) : '<span class="sh-lbl">' + label + '</span>') + '<div class="po-opts" role="radiogroup" aria-label="' + h(label) + '">' + inner + '</div></div>';
   const btnP = (onclick, ic, label) => '<button type="button" class="po-opt" onclick="' + onclick + '">' + icon(ic) + '<span>' + label + '</span></button>';
   const togP = (label, on, grp, val) => '<label class="row-between sh-toggle"><span>' + h(label) + '</span><span class="toggle"><input type="checkbox"' + (on ? ' checked' : '') + ' onchange="window.posterSet(\'' + grp + '\',\'' + (val || '') + '\',this.checked)" aria-label="' + h(label) + '"><span></span></span></label>';
   const noteP = t => '<p class="sh-note">' + t + '</p>';
@@ -748,14 +750,14 @@
           const past = d < today() || d > lastDay(), on = po.dates.indexOf(d) !== -1, full = !past && po.day[d] && !po.day[d].times.length;
           cells += '<button type="button" class="po-day' + (on ? ' active' : '') + (full ? ' full' : '') + '" aria-pressed="' + on + '" aria-label="' + h(dLong(d) + (full ? ', penuh' : '')) + '" onclick="window.posterSet(\'day\',\'' + d + '\')"' + (past ? ' disabled' : '') + '>' + Number(d.slice(8)) + '</button>';
         }
-        out += '<div class="po-cal">' + cells + '</div>' + noteP('Pilih sampai 3 tanggal. Tanggal tercoret sudah penuh.');
+        out += '<div class="po-cal">' + cells + '</div>';
       }
     }
     const rows = slotRows(true);
     if (!rows) return out + noteP('Memuat jam kosong…');
     const off = key => !!po.hide[key];
     const hideB = (key, label, cls) => '<button type="button" class="' + cls + (off(key) ? ' off' : '') + '" aria-pressed="' + !off(key) + '" onclick="window.posterSet(\'hide\',\'' + h(key) + '\')">' + h(label) + '</button>';
-    out += rows.length ? '<p class="sh-lbl">Ketuk untuk menyembunyikan</p>' + rows.map(r => '<div class="po-hide">' + hideB(r.key, r.name, 'po-hday') +
+    out += rows.length ? lblP('Jam di poster', 'jam', 'Ketuk hari atau jam untuk menyembunyikannya.' + (po.mode === 'hari' ? ' Pilih sampai 3 tanggal. Tanggal tercoret sudah penuh.' : '')) + rows.map(r => '<div class="po-hide">' + hideB(r.key, r.name, 'po-hday') +
       (r.items.length ? '<div class="po-hours">' + r.items.map(it => hideB(r.key + ' ' + it.t, it.t.replace(':', '.') + (it.some ? '*' : ''), 'po-hour')).join('') + '</div>' : '<p class="sh-note">' + (r.closed ? 'Libur' : 'Penuh') + '</p>') + '</div>').join('') : '';
     return out;
   }
@@ -778,37 +780,35 @@
     if (t === 'promo') {
       const all = d.packages || [], cur = pickedPkgs().map(p => String(p.id));
       if (!all.length) return noteP('Belum ada paket aktif. Tambahkan di Pengaturan → Paket &amp; Harga.');
-      return '<div class="sh-toggles">' + all.map(p => togP(p.nama + ' · ' + rpShort(p.harga), cur.indexOf(String(p.id)) !== -1, 'pkg', p.id)).join('') + '</div>' + noteP('Maksimal 3 paket. Paket pertama diberi warna.');
+      return lblP('Paket', 'paket', 'Maksimal 3 paket. Paket pertama diberi warna.') + '<div class="sh-toggles">' + all.map(p => togP(p.nama + ' · ' + rpShort(p.harga), cur.indexOf(String(p.id)) !== -1, 'pkg', p.id)).join('') + '</div>';
     }
     if (t === 'slot') return paneSlot();
-    if (t === 'profil') return '<div class="sh-toggles">' + PO_FACTS.map(f => togP(f[1], factsOn().indexOf(f[0]) !== -1, 'fact', f[0])).join('') + '</div>' + noteP('Isi profil diubah di Coach → Profil. Foto dari profil coach.');
+    if (t === 'profil') return lblP('Isi profil', 'profil', 'Diubah di Coach → Profil. Foto dari profil coach.') + '<div class="sh-toggles">' + PO_FACTS.map(f => togP(f[1], factsOn().indexOf(f[0]) !== -1, 'fact', f[0])).join('') + '</div>';
     if (t === 'testi') {
       const list = d.testimonials || [];
-      if (!list.length) return noteP('Belum ada testimoni. Testimoni muncul di sini bila klien memberi izin saat menilai sesi atau mengisi evaluasi paket.');
+      if (!list.length) return lblP('Belum ada testimoni', 'testi', 'Testimoni muncul di sini bila klien memberi izin saat menilai sesi atau mengisi evaluasi paket.');
       return '<div class="po-list" role="radiogroup" aria-label="Pilih testimoni">' + list.map((x, i) => '<button type="button" class="po-li' + (i === (k.testi || 0) ? ' active' : '') + '" role="radio" aria-checked="' + (i === (k.testi || 0)) + '" onclick="window.posterSet(\'testi\',\'' + i + '\')"><b>' + h(x.name) + ' · ' + '★'.repeat(Math.max(1, Math.min(5, x.stars || 5))) + '</b><span>' + h(x.text.slice(0, 90)) + (x.text.length > 90 ? '…' : '') + '</span></button>').join('') + '</div>';
     }
     if (t === 'hasil') {
       const r = curResults();
       return rowP('Periode', PO_PERIODS.map(p => optP('period', p[0], p[1], PP.period)).join('')) +
-        (r ? '<div class="sh-toggles">' + PO_STATS.filter(s2 => hasStats(r, s2[0])).map(s2 => togP(s2[1] + ' · ' + statVal(r, s2[0])[0], pickedStats().indexOf(s2[0]) !== -1, 'stat', s2[0])).join('') + '</div>' : noteP('Memuat angka…')) +
-        noteP('Jumlah saja, tanpa nama klien. Maksimal 6 angka.');
+        lblP('Angka', 'angka', 'Jumlah saja, tanpa nama klien. Maksimal 6 angka.') + (r ? '<div class="sh-toggles">' + PO_STATS.filter(s2 => hasStats(r, s2[0])).map(s2 => togP(s2[1] + ' · ' + statVal(r, s2[0])[0], pickedStats().indexOf(s2[0]) !== -1, 'stat', s2[0])).join('') + '</div>' : noteP('Memuat angka…'));
     }
     if (t === 'kisah') {
       const list = d.stories || [];
-      let out = list.length ? rowP('Klien', list.map(x => optP('story', x.id, h(x.first), po.storyId)).join('')) : noteP('Belum ada klien yang memberi izin. Klien menyalakan <b>Hasil saya untuk poster coach</b> di portal → Saya.');
+      let out = list.length ? rowP('Klien', list.map(x => optP('story', x.id, h(x.first), po.storyId)).join(''), 'kisah', 'Hanya nama depan dan angka. Foto klien dipilih di Gaya, hanya bila klien setuju.') : lblP('Belum ada klien yang memberi izin', 'kisah', 'Klien menyalakan <b>Hasil saya untuk poster coach</b> di portal → Saya.');
       if (po.story) out += '<div class="sh-toggles">' + PO_STORY.map(f => togP(f[1], storyOn().indexOf(f[0]) !== -1, 'storyf', f[0])).join('') + '</div>';
-      return out + noteP('Hanya nama depan dan angka. Foto klien dipilih di Gaya, hanya bila klien setuju.');
+      return out;
     }
-    if (t === 'xnk') return noteP('Harga dari daftar paket resmi. QR menuju halaman daftar.');
-    if (t === 'rating') return noteP(d.rating && d.rating.avg != null ? 'Rata-rata ' + h(pnum(d.rating.avg)) + ' dari ' + d.rating.count + ' ulasan. Komentar hanya yang diizinkan klien, nama disamarkan.' : 'Rating tampil sesudah minimal ' + ((d.rating && d.rating.min) || 3) + ' ulasan dari klien.');
+    if (t === 'rating') return d.rating && d.rating.avg != null ? lblP('Rata-rata ' + h(pnum(d.rating.avg)) + ' dari ' + d.rating.count + ' ulasan', 'rating', 'Komentar hanya yang diizinkan klien, nama disamarkan.') : noteP('Rating tampil sesudah minimal ' + ((d.rating && d.rating.min) || 3) + ' ulasan dari klien.');
     return '';
   }
   function paneTeks() {
     const t = po.type, k = pk(t), dd = defaults(t);
     const inp = (key, label, max) => '<div class="field"><label class="label" for="po-' + key + '">' + label + '</label><input class="input" id="po-' + key + '" maxlength="' + max + '" value="' + h(k[key] || '') + '" placeholder="' + h(dd[key] || '') + '" oninput="window.posterText(\'' + key + '\', this.value)"></div>';
-    let out = inp('head', 'Judul', 80) + inp('sub', t === 'testi' ? 'Baris di bawah nama' : 'Teks kecil', 120) + inp('cta', 'Ajakan', 60);
+    let out = lblP('Teks poster', 'teks', 'Kosong = teks bawaan (abu-abu). Tersimpan di perangkat ini.') + inp('head', 'Judul', 80) + inp('sub', t === 'testi' ? 'Baris di bawah nama' : 'Teks kecil', 120) + inp('cta', 'Ajakan', 60);
     out += rowP('Ukuran teks', optP('big', '0', 'Normal', k.big ? '1' : '0') + optP('big', '1', 'Besar', k.big ? '1' : '0'));
-    return out + noteP('Kosong = teks bawaan (abu-abu). Tersimpan di perangkat ini.');
+    return out;
   }
   function paneGaya() {
     const t = po.type, k = pk(t), design = designOf(t);
@@ -822,7 +822,7 @@
     const range = (key, label, min, max, step) => '<label class="po-range"><span>' + label + '</span><input type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + k[key] + '" oninput="window.posterSlide(\'' + key + '\', this.value)"></label>';
     if (t !== 'testi') {
       const kisah = t === 'kisah', has = ready(poImage(t));
-      out += '<p class="sh-lbl">Foto</p>' + (photoOn(t) ? '' : noteP('Foto disembunyikan. Nyalakan di Isi → Tampilkan.'));
+      out += lblP('Foto', 'foto', 'Foto dan logo dari HP tetap di perangkat ini dan tidak diunggah.') + (photoOn(t) ? '' : noteP('Foto disembunyikan. Nyalakan di Isi → Tampilkan.'));
       out += '<div class="po-opts">' + (kisah ? '' : optP('src', 'profil', 'Foto profil', k.src === 'hp' && po.photo ? 'hp' : 'profil')) +
         btnP('window.posterPick(\'photo\')', 'image', (kisah ? po.storyPhoto : po.photo) ? 'Ganti dari HP' : 'Pilih dari HP') +
         ((kisah ? po.storyPhoto : po.photo) ? btnP('window.posterSet(\'nophoto\',\'\')', 'x', 'Hapus') : '') + '</div>';
@@ -831,9 +831,9 @@
     }
     out += '<p class="sh-lbl">Logo</p><div class="po-opts">' + optP('logoSrc', 'bawaan', 'Bawaan', !k.logo ? 'none' : k.logoSrc === 'hp' && po.logoImg ? 'hp' : 'bawaan') +
       btnP('window.posterPick(\'logo\')', 'image', po.logoImg ? (k.logoSrc === 'hp' ? 'Ganti logo saya' : 'Logo saya') : 'Logo saya') + optP('logoSrc', 'none', 'Tanpa', !k.logo ? 'none' : '') + '</div>';
-    return out + noteP('Foto dan logo dari HP tetap di perangkat ini dan tidak diunggah.');
+    return out;
   }
-  function paneUkuran() { return rowP('Ukuran', optP('size', 'story', 'Story 9:16', PP.size) + optP('size', 'portrait', 'Feed 4:5', PP.size)) + noteP('9:16 untuk Story, Reels, dan Status WhatsApp. 4:5 untuk feed Instagram.'); }
+  function paneUkuran() { return rowP('Ukuran', optP('size', 'story', 'Story 9:16', PP.size) + optP('size', 'portrait', 'Feed 4:5', PP.size), 'ukuran', '9:16 untuk Story, Reels, dan Status WhatsApp. 4:5 untuk feed Instagram.'); }
   const PO_PANES = { jenis: paneJenis, isi: paneIsi, teks: paneTeks, gaya: paneGaya, ukuran: paneUkuran };
 
   function poControls() {

@@ -39,7 +39,7 @@
     clientDoneOpen: false,  // baris "Selesai (N)" terbuka
     clientQuery: '',
     clientSort: 'berikut',   // berikut | terbaru | perhatian | nama | sisa | lama (disimpan di perangkat ini)
-    clientView: 'list',      // card | list (PC)
+    clientView: 'card',      // card | list (PC)
     statsMonth: null,
     detail: null,
     revenue: null,

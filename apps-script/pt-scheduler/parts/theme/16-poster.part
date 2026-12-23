@@ -12,8 +12,12 @@
 .poster-sheet .label { color: var(--fg-muted); }
 .po-consent { gap: 12px; margin-bottom: 12px; }
 /* T-3505: pilihan bersudut (tanpa pil), periode, kalender, sembunyikan jam, desain, warna. */
-.poster-sheet .sh-kind { border-radius: 10px; min-height: 44px; }
+.poster-sheet { --border: color-mix(in srgb, var(--fg) 30%, transparent); }
+.poster-sheet .sh-kind { min-height: 44px; }
+.po-row .po-opt { border-radius: 999px; }
 .po-row { display: flex; flex-direction: column; gap: 6px; }
+.po-lh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.po-lh + .tip-text { margin: 0 0 4px; }
 .poster-sheet .sh-pane .sh-lbl { flex: none; margin: 0; }
 .po-opts, .po-seg { display: flex; flex-wrap: wrap; gap: 6px; }
 .po-seg > .po-opt { flex: 1; }

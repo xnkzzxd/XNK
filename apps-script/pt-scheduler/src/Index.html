@@ -550,6 +550,13 @@
       </div>
     </div>
 
+    <!-- Yang baru (T-3506): sekali per perangkat sesudah pembaruan, isi di part 44 -->
+    <div class="sheet sm hide" id="sheet-baru" role="dialog" aria-modal="true" aria-labelledby="baru-title">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="baru-title">Yang baru</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <div class="sheet-body" id="baru-body" style="padding-top:12px"></div>
+    </div>
+
     <!-- Fase AL Wave 3: satu daftar pengingat WhatsApp (Kirim pengingat) -->
     <div class="sheet sm hide" id="sheet-nbr" role="dialog" aria-modal="true" aria-labelledby="nbr-title">
       <div class="sheet-handle"></div>
@@ -761,15 +768,15 @@
 
     <div class="sheet hide" id="modal-coach-hours" role="dialog" aria-modal="true" aria-labelledby="coach-hours-title">
       <div class="sheet-handle"></div>
-      <div class="sheet-head"><h2 class="sheet-title" id="coach-hours-title">Jam kerja</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="coach-hours-title">Jam kerja</h2><button type="button" class="help-btn" style="margin:0 auto 0 0" aria-expanded="false" aria-controls="coach-hours-tip" aria-label="Penjelasan jam kerja" onclick="window.tipToggle(this)"><i data-lucide="circle-help"></i></button><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
       <div class="sheet-body stack" style="gap:12px">
-        <p class="hint">Hari tanpa jam dianggap libur. Kosongkan semua hari untuk mengikuti jam operasional studio.</p>
+        <p class="tip-text" id="coach-hours-tip" hidden>Hari tanpa jam dianggap libur. Kosongkan semua hari untuk mengikuti jam operasional studio.</p>
         <div id="coach-sesi" class="stack" style="gap:8px">
-          <div class="two">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end">
             <div class="field"><label class="label" for="coach-sesi-dur">Lama sesi</label><select class="select" id="coach-sesi-dur" onchange="window.hoursSesiEdit()"><option value="30">30 menit</option><option value="45">45 menit</option><option value="60">60 menit</option><option value="75">75 menit</option><option value="90">90 menit</option><option value="120">120 menit</option></select></div>
             <div class="field"><label class="label" for="coach-sesi-gap">Jeda antar sesi</label><select class="select" id="coach-sesi-gap" onchange="window.hoursSesiEdit()"><option value="0">0 menit</option><option value="5">5 menit</option><option value="10">10 menit</option><option value="15">15 menit</option><option value="30">30 menit</option></select></div>
           </div>
-          <p class="li-title num" id="coach-sesi-line" aria-live="polite" style="font-size:var(--fs-sm)"></p>
+          <p class="hint num" id="coach-sesi-line" aria-live="polite"></p>
         </div>
         <button type="button" class="btn btn-outline btn-block" onclick="window.hoursCopyStudio()">Salin jam operasional</button>
         <div id="coach-hours-rows" class="stack" style="gap:10px"></div>
@@ -988,21 +995,16 @@
 
     <!-- Editor program (Fase AN, T-3502): layar penuh, semua hari sekaligus. Juga rutinitas buatan klien (satu hari). -->
     <div class="sheet pb hide" id="modal-program" role="dialog" aria-modal="true" aria-labelledby="prg-title">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="prg-title">Program latihan</h2><div class="pb-hbtns"><button type="button" class="icon-btn plain" onclick="window.pbMenu()" aria-label="Menu program"><i data-lucide="more-horizontal"></i></button><button type="button" class="icon-btn plain" onclick="window.pbClose()" aria-label="Tutup"><i data-lucide="x"></i></button></div></div>
       <form class="pb-form" id="form-program" onsubmit="window.programSave(event)">
-        <header class="pb-top">
-          <button type="button" class="icon-btn plain" onclick="window.pbClose()" aria-label="Tutup"><i data-lucide="x"></i></button>
-          <div class="pb-head"><h2 class="pb-title truncate" id="prg-title">Program latihan</h2><p class="pb-state truncate" id="prg-who" aria-live="polite"></p></div>
-          <button type="button" class="btn btn-outline pb-wide pb-undo" aria-label="Urungkan" onclick="window.pbUndo()" disabled><i data-lucide="undo-2"></i>Urungkan</button>
-          <button type="button" class="btn btn-outline pb-wide pb-coach" onclick="window.pbSources()"><i data-lucide="copy"></i>Salin dari…</button>
-          <button type="button" class="btn btn-outline pb-wide pb-coach" id="pb-day-add" onclick="window.pfDayAdd()"><i data-lucide="plus"></i>Hari</button>
-          <button type="button" class="icon-btn plain" onclick="window.pbMenu()" aria-label="Menu program"><i data-lucide="more-horizontal"></i></button>
-          <button type="submit" class="btn btn-primary" id="prg-save">Simpan</button>
-        </header>
-        <div class="pb-bar" id="pb-bar"></div>
-        <p class="pb-err" id="prg-err" role="alert"></p>
+        <p class="li-sub pb-who" id="prg-who" aria-live="polite"></p>
+        <div class="pb-tools"><button type="button" class="btn btn-secondary pb-coach" onclick="window.pbSources()"><i data-lucide="copy"></i>Salin dari…</button><button type="button" class="btn btn-secondary pb-coach pb-wide" id="pb-day-add" onclick="window.pfDayAdd()"><i data-lucide="calendar-plus"></i>Tambah hari</button><button type="button" class="btn btn-secondary pb-undo" onclick="window.pbUndo()" disabled><i data-lucide="undo-2"></i>Urungkan</button></div>
         <div class="pb-note hide" id="pb-note"></div>
         <div class="pb-board" id="prg-form"></div>
+        <p class="pb-err" id="prg-err" role="alert"></p>
       </form>
+      <div class="sheet-foot"><div class="btn-row"><button type="button" class="btn btn-ghost btn-lg" id="prg-clear" onclick="window.programClear()">Hapus program</button><button type="submit" form="form-program" class="btn btn-primary btn-lg" id="prg-save">Simpan program</button></div></div>
     </div>
     <!-- Lembar menu editor program: menu program, menu hari, salin, template (isi dari part 43) -->
     <div class="sheet hide" id="sheet-prog" role="dialog" aria-modal="true" aria-labelledby="pbs-title">

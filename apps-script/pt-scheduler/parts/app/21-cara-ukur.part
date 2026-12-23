@@ -64,6 +64,17 @@
     if (act && row.clientWidth) row.scrollLeft = Math.max(0, act.offsetLeft - row.offsetLeft - (row.clientWidth - act.offsetWidth) / 2);
   }
   window.ukurPick = function (k) { ukur.key = ukurDef(k)[0]; ukurRender(); };
+  /** Tombol ? + teks penjelasan yang tersembunyi sampai diketuk. id unik per layar. */
+  function tipBtn(id, label) {
+    return '<button type="button" class="help-btn" aria-expanded="false" aria-controls="' + id + '" aria-label="Penjelasan ' + h(label) + '" onclick="window.tipToggle(this)">' + icon('circle-help') + '</button>';
+  }
+  function tipText(id, html) { return '<p class="tip-text" id="' + id + '" hidden>' + html + '</p>'; }
+  window.tipToggle = function (b) {
+    const t = $(b.getAttribute('aria-controls'));
+    if (!t) return;
+    t.hidden = !t.hidden;
+    b.setAttribute('aria-expanded', String(!t.hidden));
+  };
   /** Buka panduan untuk satu ukuran. Lembar yang sedang terbuka (catat / assessment) kembali saat panduan ditutup. */
   window.ukurOpen = function (key) {
     const layer = $('sheet-layer');

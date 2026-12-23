@@ -135,7 +135,7 @@
         return '<div class="ih-stat"><b>' + h(x.v) + d + '</b><span>' + h(x.l) + '</span></div>';
       }).join('') + '</div>' : '') +
         (cfg.spark ? sparkHtml(cfg.spark) : '') +
-        (cfg.text ? '<p class="ih-text">' + h(cfg.text) + '</p>' : '') +
+        (cfg.text ? '<p class="ih-text">' + h(cfg.text) + '</p>' : '') + (cfg.tip ? tipText(cfg.tipId, h(cfg.tip)) : '') +
         (cfg.actions ? '<div class="ih-actions">' + cfg.actions + '</div>' : '');
     }
     const r = cfg.range;
@@ -148,7 +148,7 @@
       return '<section class="card-ink insight-hero slim"><div class="ih-main"><span class="ih-eyebrow">' + h(cfg.eyebrow || '') + '</span>' + (cfg.text ? '<p class="ih-text">' + h(cfg.text) + '</p>' : '') + '</div>' + st +
         (cfg.actions ? '<div class="ih-actions">' + cfg.actions + '</div>' : '') + '</section>';
     }
-    return '<section class="card-ink insight-hero' + (cfg.empty ? ' is-empty' : '') + '"><div class="ih-head"><span class="ih-eyebrow">' + h(cfg.eyebrow || '') + '</span>' + range + '</div>' + body + '</section>';
+    return '<section class="card-ink insight-hero' + (cfg.empty ? ' is-empty' : '') + '"><div class="ih-head"><span class="ih-eyebrow">' + h(cfg.eyebrow || '') + '</span>' + (cfg.tip ? tipBtn(cfg.tipId, cfg.eyebrow || '') : '') + range + '</div>' + body + '</section>';
   }
   // Tile angka (label kecil, angka besar, catatan) dan bagian lipat (accordion).
   function mtileHtml(k, v, n, warn) {
@@ -601,6 +601,7 @@
       window.offlineSync();
       loadAdminExtras();
       if (!window.currentView || window.isPublicView) window.navigate('dashboard'); else window.updateUI();
+      if (b && window.baruMaybe) window.baruMaybe();   // T-3506: "Yang baru", sekali per perangkat
     });
   };
 

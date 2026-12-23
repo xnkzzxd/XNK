@@ -164,6 +164,8 @@ async function openPage(browser, env, pagePath, calls, storage, opts) {
     hasTouch: !!opts.touch, isMobile: !!opts.touch, timezoneId: opts.timezoneId,
     recordVideo: opts.video ? { dir: opts.video, size: opts.viewport || MOBILE } : undefined,
   });
+  // The one-time "Yang baru" sheet stays away from every section except its own (opts.baru).
+  if (!opts.baru) storage = Object.assign({ xnk_baru: '99999999' }, storage);
   if (storage) await context.addInitScript(s => { for (const k in s) localStorage.setItem(k, s[k]); }, storage);
   if (RPC_MODE === 'gas') {
     await context.exposeFunction('__gasCall', async (name, argsJson) => {
@@ -421,7 +423,7 @@ async function contrastReport(page) {
         meta: Array.from(document.querySelectorAll('#client-list .cc-meta')).filter(e => e.getClientRects().length).length,
         dashed: cards.filter(x => Array.from(x.querySelectorAll('*')).some(e => getComputedStyle(e).borderStyle === 'dashed')).length };
     });
-    check(phoneList.list === 'flex/column' && phoneList.card === 'grid' && phoneList.nextWhole && phoneList.meta === 0 && phoneList.dashed === 0, 'phone: one-column list, the next session is never cut off, no desktop details, no stray dashed box (meter state class) ' + JSON.stringify(phoneList));
+    check(phoneList.list === 'flex/column' && phoneList.card === 'flex' && phoneList.nextWhole && phoneList.meta === 0 && phoneList.dashed === 0, 'phone: one-column list, the next session is never cut off, no desktop details, no stray dashed box (meter state class) ' + JSON.stringify(phoneList));
     await shot(page, 'admin-mobile-clients');
     await page.fill('#search-client', 'citra');
     await page.waitForTimeout(200);
@@ -722,8 +724,6 @@ async function contrastReport(page) {
       await page.waitForTimeout(800);
       await page.evaluate(() => window.cpTab('data'));
       await page.waitForTimeout(500);
-      check(!(await visible(page, '#profile-lock-wrap')), 'panel: "Fitur klien" starts as one closed line on the Data tab');
-      await page.evaluate(() => window.cpFoldShow('lock'));
       check(await visible(page, '#profile-lock-wrap') && await page.locator('#profile-lock-list input[data-lock]').count() === 5, 'panel: client Data tab has the "Fitur klien" card with five switches');
       check(await page.locator('#profile-lock-list input[data-lock="makan"]:not(:checked)').count() === 1 && await page.locator('#profile-lock-list input[data-lock="latihan"]:checked').count() === 1, 'panel: on = the client has the feature (Makan is locked, Latihan open)');
       await page.evaluate(() => document.querySelector('#profile-lock-list input[data-lock="latihan"]').click());   // the card sits under the tab bar: click the input itself
@@ -857,7 +857,6 @@ async function contrastReport(page) {
     await page.waitForTimeout(700);
     await page.evaluate(() => window.cpTab('gizi'));
     await page.waitForTimeout(1500);
-    await page.evaluate(() => window.cpFoldShow('buku'));
     check(await visible(page, '#cf-add'), 'Gizi tab: "Catat" for the coach');
     await page.click('#cf-add');
     await page.waitForTimeout(1200);
@@ -870,7 +869,7 @@ async function contrastReport(page) {
     const fl = env.sheet('FoodLog').rows.slice(1).filter(r => r[1] === 'PT-A' && /^coach-/.test(String(r[14] || '')));
     check(fl.length === 1, 'Gizi tab: the coach logs a food for the client (marked coach)');
     await page.waitForTimeout(500);
-    await page.evaluate(() => { window.cpFoldShow('buku'); document.querySelectorAll('#profile-nut-wrap details.cp-diary').forEach(f => { f.open = true; }); });
+    await page.evaluate(() => { document.querySelectorAll('#profile-nut-wrap details.cp-diary').forEach(f => { f.open = true; }); });
     const chip = page.locator('#profile-nut-wrap .cp-diary .cf-fb .chip').first();
     if (await chip.count()) {
       await chip.click();
@@ -1044,7 +1043,7 @@ async function contrastReport(page) {
     check(nm.length === 4 && nm.every(x => x.length === 5) && board, 'program builder: 4 days with 5 exercises each, all days in view on a laptop');
     check((await page.locator(S + '.pf-item.open').count()) === 0 && (await page.textContent(item(0, 0))).includes('3 × 8–12'), 'program builder: new exercises stay closed lines with a start value');
     check((await page.textContent(item(2, 0))).includes('Pantangan lutut') && !(await page.textContent(item(0, 0))).includes('Pantangan'), 'program builder: an exercise on the avoid list is marked on its line');
-    check((await page.textContent('#prg-who')) === 'Tersimpan di perangkat', 'program builder: the top bar says the draft is kept on the device');
+    check((await page.textContent('#prg-who')).endsWith('Tersimpan di perangkat'), 'program builder: the line under the title says the draft is kept on the device');
     // 2. Draf tetap ada setelah halaman dimuat ulang (belum disimpan ke server).
     await page.waitForTimeout(100);
     await page.reload(); await page.waitForTimeout(1200);
@@ -1082,7 +1081,7 @@ async function contrastReport(page) {
     check(JSON.stringify(await names(page)) === n0, 'discard: back to the saved program');
     await page.click(item(0, 1) + ' .pf-sum'); await page.waitForTimeout(150);
     await page.fill(S + '[data-pf="d0i1.set"]', '5'); await page.fill(S + '[data-pf="d0i1.rest"]', '75');
-    await page.click(item(0, 1) + ' button:has-text("Terapkan ke semua gerakan")'); await page.waitForTimeout(300);
+    await page.click(item(0, 1) + ' button:has-text("Samakan semua")'); await page.waitForTimeout(300);
     await page.click('#sheet-prog button[type=submit]'); await page.waitForTimeout(300);
     check((await page.locator(S + '.pf-day[data-d="0"] .pf-sumtxt').allTextContents()).every(x => x === '5 × 8–12') && (await page.textContent(item(1, 0))).includes('3 ×'), 'apply to all: sets, reps and rest go to the whole day only');
     // 6. Seret dan papan ketik.
@@ -1099,7 +1098,7 @@ async function contrastReport(page) {
     await page.keyboard.press('Alt+ArrowRight'); await page.waitForTimeout(120); now = await names(page);
     check(now[1].length === 5 && now[2][now[2].length - 1] === b4[1][1] && (await page.evaluate(() => document.activeElement.classList.contains('pf-sum') && document.activeElement.closest('.pf-item').dataset.d)) === '2', 'keyboard: Alt + arrows move an exercise up and to the next day, focus follows');
     await page.click(item(2, 0) + ' .pf-sum'); await page.waitForTimeout(120);
-    await page.selectOption(item(2, 0) + ' .pb-acts select', '3'); await page.waitForTimeout(150);
+    await page.selectOption(item(2, 0) + ' select.pf-to', '3'); await page.waitForTimeout(150);
     check((await names(page))[3].length === 6, 'select: "Pindah ke…" moves an exercise to another day');
     // 7. Salin dari klien lain: tanpa beban, tanpa superset rusak, bisa diurungkan.
     b4 = JSON.stringify(await names(page));
@@ -1140,7 +1139,7 @@ async function contrastReport(page) {
             out.font = Math.min(out.font, fs); if (small) out.small = Math.min(out.small, q); else out.main = Math.min(out.main, q);
             if (q < (small ? 4.5 : 7) || fs < 13) out.bad.push(el.tagName + '.' + el.className + ' ' + q.toFixed(1) + ' ' + fs);
           }
-          if (el.matches('.pf-day, .pf-num .input, .pb-add, .pb-jump button, .pb-acts .icon-btn')) { const q = ratio(rgb(cs.borderTopColor), bgOf(el.parentElement)); out.edge = Math.min(out.edge, q); if (q < 3) out.bad.push('edge ' + el.className + ' ' + q.toFixed(1)); }
+          if (el.matches('.pf-day, .pf-num .input, .pb-add, .pb-tools .btn, .pf-line .select')) { const q = ratio(rgb(cs.borderTopColor), bgOf(el.parentElement)); out.edge = Math.min(out.edge, q); if (q < 3) out.bad.push('edge ' + el.className + ' ' + q.toFixed(1)); }
           if (el.tagName === 'BUTTON') { out.touch = Math.min(out.touch, b.height, b.width); if (Math.min(b.height, b.width) < 43.5) out.bad.push('touch ' + el.className); if (parseFloat(cs.borderTopLeftRadius) >= b.height / 2 && b.width > b.height * 1.3) { out.pill++; out.bad.push('pill ' + el.className); } }
         });
         return out;
@@ -1164,8 +1163,8 @@ async function contrastReport(page) {
       await o.page.evaluate(() => window.openProgramEditor('PT-A')); await o.page.waitForTimeout(600);
       await look(o.page, label);
       if (touch && colorScheme === 'light') {
-        await o.page.tap('.pb-jump button >> nth=3'); await o.page.waitForTimeout(300);
-        check(await o.page.evaluate(() => { const a = document.querySelector('.pf-day[data-d="3"]').getBoundingClientRect(), b = document.getElementById('prg-form').getBoundingClientRect(); return a.top < b.bottom - 80 && a.bottom > b.top; }), 'program builder phone: the A·B·C·D bar jumps to a day');
+        await o.page.evaluate(() => window.pbJump(3)); await o.page.waitForTimeout(300);
+        check(await o.page.evaluate(() => { const a = document.querySelector('.pf-day[data-d="3"]').getBoundingClientRect(), b = document.getElementById('prg-form').getBoundingClientRect(); return a.top < b.bottom - 80 && a.bottom > b.top; }), 'program builder phone: the days stack and every day can be reached');
         await o.page.evaluate(() => window.pfAddTo(0)); await o.page.waitForTimeout(400);
         await o.page.tap('#exs-list .ex-pick >> nth=0'); await o.page.tap('#exs-list .ex-pick >> nth=1'); await o.page.tap('.exs-day >> nth=2'); await o.page.waitForTimeout(100);
         check(/2 .*Hari A, C/.test(await o.page.textContent('#exs-add')), 'add many: the button names the count and the days (' + (await o.page.textContent('#exs-add')) + ')');
@@ -1175,6 +1174,50 @@ async function contrastReport(page) {
       check(o.errors.length === 0, 'program builder ' + label + ': no page errors (' + o.errors.join(' | ') + ')');
       await o.context.close();
     }));
+  })().catch(sectionCrash);
+
+  // ── T-3506: lembar "Yang baru", sekali per perangkat, hanya panel coach ───────────────────────
+  console.log('Yang baru (sekali per perangkat)');
+  await (async () => {
+    const env = richEnv();
+    const store = { xnk_admin_token: env.adminToken() };
+    // One layer at a time, like a person: the back stack moves asynchronously.
+    const home = async page => {
+      for (const step of ["if (!document.getElementById('sheet-layer').classList.contains('hide')) window.closeModal()", 'window.closeDetail()', "window.navigate('dashboard')"]) {
+        await page.evaluate(step); await page.waitForTimeout(700);
+      }
+    };
+    for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
+      const o = await openPage(browser, env, '/Index', [], store, { viewport: vp, wait: 1500, baru: true }), page = o.page;
+      await page.waitForSelector('#sheet-baru:not(.hide)', { timeout: 8000 });
+      await page.waitForTimeout(500);
+      const st = await page.evaluate(() => ({ rows: document.querySelectorAll('#baru-body .nb-row').length, seen: Number(localStorage.getItem('xnk_baru')),
+        low: [...document.querySelectorAll('#baru-body .btn')].filter(b => b.getBoundingClientRect().height < 44).length,
+        wide: document.getElementById('baru-body').scrollWidth > document.getElementById('baru-body').clientWidth }));
+      check(st.rows === 4 && st.seen > 0 && !st.low && !st.wide, label + ': "Yang baru" opens by itself with four items, 44 px buttons, no sideways scroll (' + JSON.stringify(st) + ')');
+      await shot(page, 'yang-baru-' + label);
+      const where = [];
+      for (let i = 0; i < 4; i++) {
+        if (i) { await home(page); await page.evaluate(() => window.baruOpen()); }
+        await page.waitForTimeout(500);
+        await page.click('#baru-body .nb-row:nth-child(' + (i + 1) + ') .btn');
+        await page.waitForTimeout(900);
+        where.push(await page.evaluate(() => [window.currentView, document.getElementById('detail-panel').classList.contains('open') ? document.getElementById('detail-panel').getAttribute('data-kind') : '',
+          (document.querySelector('#detail-body [data-cptab].active') || { getAttribute: () => '' }).getAttribute('data-cptab'), !document.getElementById('sheet-poster').classList.contains('hide') && !document.getElementById('sheet-layer').classList.contains('hide')].join('|')));
+      }
+      check(where[0].startsWith('clients||') && where[1].startsWith('clients|client|latihan') && where[2].startsWith('coaches|hours') && where[3].startsWith('coaches|') && where[3].endsWith('|true'),
+        label + ': each Lihat opens its own screen (' + where.join('  ') + ')');
+      await home(page);
+      check(page.url().startsWith(ORIGIN), label + ': closing everything stays inside the app');
+      await page.evaluate(() => window.baruMaybe());
+      await page.waitForTimeout(2200);
+      check(await page.evaluate(() => document.getElementById('sheet-layer').classList.contains('hide') || document.getElementById('sheet-baru').classList.contains('hide')), label + ': it does not come back on this device');
+      noErrors(o.errors);
+      await o.context.close();
+    }
+    const pub = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: env.memberToken(KEY_A) }, { viewport: MOBILE, wait: 4000, baru: true });
+    check(await pub.page.evaluate(() => { const e = document.getElementById('sheet-baru'); return !!window.publicLoggedMember && (!e || e.classList.contains('hide')); }), 'a client never sees it');
+    await pub.context.close();
   })().catch(sectionCrash);
 
   // ── Fase AK: rating klien di profil coach, lembar semua ulasan, sembunyikan, tab Ulasan ───────
@@ -1460,19 +1503,14 @@ async function contrastReport(page) {
     await page.waitForTimeout(600);
     const sideW = (await page.locator('#sidebar').boundingBox()).width;
     const cards0 = await page.evaluate(() => Array.from(document.querySelectorAll('#client-list .client-card')).map(c => { const r = c.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) }; }));
-    check(cards0.length >= 3 && cards0[0].x === cards0[1].x && cards0[1].y > cards0[0].y, 'Klien on PC: opens on one-line rows');
-    await shot(page, 'admin-desktop-' + scheme + '-clients-rows');
-    await page.evaluate(() => window.setClientView('card'));
-    await page.waitForTimeout(300);
-    const cards1 = await page.evaluate(() => Array.from(document.querySelectorAll('#client-list .client-card')).map(c => { const r = c.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), h: Math.round(r.height) }; }));
-    check((await gridTracks(page, '#client-list > .list')) >= 3 && cards1.length >= 3 && cards1[0].y === cards1[1].y && cards1[0].x !== cards1[1].x && new Set(cards1.map(c => c.h)).size === 1, 'Klien on PC: the Kartu view is a grid of equal-height cards, three or more per row');
+    check((await gridTracks(page, '#client-list > .list')) >= 3 && cards0.length >= 3 && cards0[0].y === cards0[1].y && cards0[0].x !== cards0[1].x, 'Klien on PC: clients are a grid of cards, three or more per row');
     const meta0 = await page.evaluate(() => ({
       shown: Array.from(document.querySelectorAll('#client-list .cc-meta')).filter(e => e.getClientRects().length).length,
       cards: document.querySelectorAll('#client-list .client-card[data-key]').length,
       times: Array.from(document.querySelectorAll('#client-list .cc-next')).filter(e => /\d{2}\.\d{2}/.test(e.textContent)).length,
       coach: document.querySelectorAll('#client-list .cc-coach').length, solo: window.isSoloCoach(),
     }));
-    check(meta0.times >= 1 && meta0.coach === (meta0.solo ? 0 : meta0.cards), 'Klien on PC: each card shows the next session (and coach only with 2+ coaches) ' + JSON.stringify(meta0));
+    check(meta0.shown === meta0.cards && meta0.times >= 1 && meta0.coach === (meta0.solo ? 0 : meta0.cards), 'Klien on PC: each card shows the next session, last activity (and coach only with 2+ coaches) ' + JSON.stringify(meta0));
     check((await elOverflow(page, '#client-list')) <= 1, 'Klien on PC: the card grid has no sideways overflow');
     await shot(page, 'admin-desktop-' + scheme + '-clients-grid');
 
@@ -1491,7 +1529,7 @@ async function contrastReport(page) {
       const vis = q => Array.from(document.querySelectorAll(q)).filter(e => e.getClientRects().length).length;
       const head = document.querySelector('#view-clients .cl-head'), title = head.querySelector('.page-title').getBoundingClientRect(), nb = head.querySelector('.cl-new').getBoundingClientRect();
       const filt = document.getElementById('filter-client');
-      return { lefts: new Set(cards.map(c => Math.round(c.getBoundingClientRect().left))).size, meta: vis('#client-list .cc-meta, #client-list .cc-meter, #client-list .cc-pkg'),
+      return { lefts: new Set(cards.map(c => Math.round(c.getBoundingClientRect().left))).size, meta: vis('#client-list .cc-meta, #client-list .cc-pkg'),
         chips: vis('#view-clients .cl-chips'), filter: !!filt && filt.getClientRects().length > 0, search: Math.round(document.querySelector('.cl-bar .input-search').getBoundingClientRect().width),
         headOne: Math.abs(nb.top - title.top) < 30, selIn: sel.top >= sc.top && sel.bottom <= sc.bottom };
     });
@@ -1565,14 +1603,14 @@ async function contrastReport(page) {
     // Closing returns to the grid; a profile opened from another page keeps the normal 420 px panel.
     await page.click('.detail-head .icon-btn[aria-label="Tutup detail"]');
     await page.waitForTimeout(700);
-    check(!(await page.evaluate(() => document.getElementById('app').classList.contains('detail-wide'))) && (await gridTracks(page, '#client-list > .list')) >= 3, 'closing the client returns to the card grid the coach chose');
+    check(!(await page.evaluate(() => document.getElementById('app').classList.contains('detail-wide'))) && (await gridTracks(page, '#client-list > .list')) >= 3, 'closing the client returns to the card grid');
     await page.evaluate(() => window.navigate('dashboard'));
     await page.waitForTimeout(400);
     await page.evaluate(() => window.openProfile('PT-A'));
     await page.waitForTimeout(900);
     const dPanel = await page.locator('#detail-panel').boundingBox();
     const dTabs = await page.evaluate(() => { const t = Array.from(document.querySelectorAll('#detail-body [data-cptab]')), bar = document.querySelector('#detail-body .cp-tabs');
-      return { n: t.length, rows: new Set(t.map(b => Math.round(b.getBoundingClientRect().top))).size, over: t.map(b => b.scrollWidth - b.clientWidth).filter(x => x > 1).length, scrolls: bar.scrollWidth > bar.clientWidth + 1 }; });
+      return { n: t.length, wide: t.length > 0 && t[0].parentElement.clientWidth >= 500, rows: new Set(t.map(b => Math.round(b.getBoundingClientRect().top))).size, over: t.map(b => b.scrollWidth - b.clientWidth).filter(x => x > 1).length, scrolls: bar.scrollWidth > bar.clientWidth + 1 }; });
     check(!(await page.evaluate(() => document.getElementById('app').classList.contains('detail-wide'))) && dPanel.width > 380 && dPanel.width < 460 && dTabs.n === 5 && dTabs.rows === 1 && dTabs.over === 0 && !dTabs.scrolls,
       'a client opened from the dashboard keeps the 420 px panel, five tabs on one row without scrolling ' + JSON.stringify(dTabs));
     await page.evaluate(() => window.closeDetail());
@@ -1938,9 +1976,10 @@ async function contrastReport(page) {
     await shot(page, 'admin-client-tabs');
     await page.evaluate(() => window.cpTab('progres'));
     await page.waitForTimeout(300);
-    check((await page.locator('#detail-body [data-cppane="progres"] details.cp-fold[data-fold]').count()) >= 4 && (await page.locator('#detail-body [data-cppane="progres"] details.cp-fold[open]').count()) === 0, 'client page: Progres opens with all measures, tests, photos and moments closed to one line each');
-    check(await visible(page, '#profile-progress-wrap') && (await page.textContent('#profile-progress-wrap')).includes('Belum ada catatan'), 'client page: the chart section is open on Progres');
-    await page.evaluate(() => window.cpFoldShow('tes'));
+    check(await visible(page, '#detail-body .cp-pgseg') && (await page.locator('#detail-body .cp-pgseg [data-cpseg]').count()) === 4 && await visible(page, '#cp-ph-progress'), 'client page: Progres opens on its Ringkasan sub-tab (Ringkasan, Ukuran, Tes, Foto)');
+    await page.evaluate(() => window.cpPgSeg('ukuran'));
+    await page.waitForTimeout(150);
+    check(await visible(page, '#profile-progress-wrap') && (await page.textContent('#profile-progress-wrap')).includes('Belum ada catatan'), 'client page: a Progres section is shown');
     await page.waitForTimeout(500);
     check((await page.textContent('#profile-tests-wrap')).includes('Tes kebugaran'), 'client page: fitness tests are in the Progres tab (Fase AC)');
     await page.evaluate(() => window.cpTab('perawatan'));   // nama lama → tab Data
@@ -1949,8 +1988,8 @@ async function contrastReport(page) {
     check(await visible(page, '#profile-care-wrap') && ['Profil', 'Kesehatan', 'Assessment', 'Catatan privat', 'Masukan klien', 'Pengingat WhatsApp'].every(t => careTxt.includes(t)), 'client page: the Data tab (old name "perawatan") is a hub: profile, health, assessment, private notes, feedback, reminders');
     await page.evaluate(() => window.cpTab('gizi'));
     await page.waitForTimeout(400);
-    check((await page.locator('#profile-nut-wrap > details.cp-fold').count()) >= 1 && (await page.locator('#profile-nut-wrap details.cp-fold[open]').count()) === 0 && (await elOverflow(page, '#detail-body')) <= 1, 'wide client page: the Gizi tab shows today, the rest closed to one line each, no sideways scroll');
-    await page.evaluate(() => window.cpFoldShow('dasar'));
+    const gzCols = await page.evaluate(() => Array.from(document.querySelectorAll('#profile-nut-wrap > .cp-col')).map(c => { const r = c.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }));
+    check(gzCols.length === 2 && gzCols[1][0] > gzCols[0][0] && Math.abs(gzCols[1][1] - gzCols[0][1]) <= 2 && (await elOverflow(page, '#detail-body')) <= 1, 'wide client page: the Gizi tab has the numbers on the left and the coach inputs on the right ' + JSON.stringify(gzCols));
     // Fase AC (Wave 4): satu tautan "Ubah data gizi" di kepala Data & dasar; tanpa tombol bagikan atau deretan tombol di tab.
     const gzBtns = await page.evaluate(() => Array.from(document.querySelectorAll('#detail-body [data-cppane="gizi"] button')).filter(b => !b.classList.contains('cp-row') && !b.closest('summary') && b.getClientRects().length).map(b => b.textContent.trim()));
     check(gzBtns.length <= 4 && gzBtns.includes('Ubah data gizi') && (await page.locator('#detail-body [data-cppane="gizi"] [onclick*="shareCard"]').count()) === 0, 'Gizi tab: one "Ubah data gizi" link, no share buttons or button rows ' + JSON.stringify(gzBtns));
@@ -2015,7 +2054,7 @@ async function contrastReport(page) {
     await page.waitForTimeout(300);
     check((await page.textContent('#profile-program-wrap')).includes('Belum ada program') && (await page.locator('#profile-program-wrap .cp-link:has-text("Atur program")').count()) === 1, 'client page: the Latihan tab starts with an empty Program section and its "Atur program" link');
     // Fase AC (Wave 3): tidak ada tombol di bagian Program selain tautan "Atur program" (Mulai latihan di kartu klien, sisanya di lembar).
-    check((await page.locator('#profile-program-wrap button:not(.ex-th-btn)').count()) === 1, 'client page: the Program section has one link and no button rows (Mulai latihan is in the client card)');
+    check((await page.locator('#profile-program-wrap button:not(.ex-th-btn):not(.help-btn)').count()) === 1, 'client page: the Program section has one link, no button rows, at most a "?" (Mulai latihan is in the client card)');
     check(await page.evaluate(() => { const w = document.getElementById('profile-program-wrap'), c = document.getElementById('cp-ins-latihan'); return !!(w && c && (w.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)); }), 'client page: the Program card comes before the insight cards on the Latihan tab');
     await page.click('#profile-program-wrap .cp-link:has-text("Atur program")');
     await page.waitForTimeout(400);
@@ -2063,7 +2102,7 @@ async function contrastReport(page) {
     await page.click('#prg-form .pf-item .pf-sum');
     await page.waitForTimeout(200);
     const pfFont = await page.locator('#prg-form .pf-edit input.input, #prg-form .pf-edit select').evaluateAll(els => els.filter(e => parseFloat(getComputedStyle(e).fontSize) < 16).length);
-    check(pfFont === 0 && (await page.locator('#prg-form .pf-edit select.pf-kind').count()) === 1 && (await page.inputValue('#prg-form [data-pf="d0i0.rest"]')) === '90' && !(await page.locator('#prg-form .pf-more[open]').count()), 'program form: kind is a dropdown under "Lainnya" (starts closed), rest starts at 90 s, 16 px fields');
+    check(pfFont === 0 && (await page.locator('#prg-form .pf-edit select.pf-kind').count()) === 1 && (await page.inputValue('#prg-form [data-pf="d0i0.rest"]')) === '90' && !(await page.locator('#prg-form .pf-more[open]').count()), 'program form: kind is a dropdown, "Lainnya" starts closed, rest starts at 90 s, 16 px fields');
     await page.fill('#prg-form [data-pf="d0i0.kg"]', '20');
     await page.fill('#prg-form [data-pf="d0i0.rest"]', '60');
     await page.click('#prg-form .pf-day button:has-text("Gerakan")');
@@ -2199,10 +2238,10 @@ async function contrastReport(page) {
     await page.evaluate(() => window.closeModal());
     await page.waitForTimeout(500);
     check((await page.locator('#cp-ins-latihan svg.pg-chart').count()) >= 1 && (await overflowX(page)) <= 0, 'workout charts: the Latihan tab shows weekly volume without sideways scroll');
-    check((await page.textContent('#cp-wk-hist')).includes('Latihan terakhir') && (await page.locator('#cp-wk-hist button.wd-hrow[aria-label^="Detail latihan"]').count()) === 1, 'workout history: the logged day is a row that opens the view (Sinkron T-3005)');
+    check((await page.textContent('#cp-wk-hist')).includes('Riwayat latihan') && (await page.locator('#cp-wk-hist button.wd-hrow[aria-label^="Detail latihan"]').count()) === 1, 'workout history: the logged day is a row that opens the view (Sinkron T-3005)');
     check((await page.locator('#detail-body .cp-pane[data-cppane="latihan"] [onclick*="shareCard"]').count()) === 0, 'Latihan tab: no share buttons inside the tab (Bagikan is the header icon)');
-    const latCols = await page.evaluate(() => { const a = document.getElementById('profile-program-wrap').getBoundingClientRect(), b = document.getElementById('cp-wk-hist').getBoundingClientRect(); return [Math.round(a.left), Math.round(a.bottom), Math.round(b.left), Math.round(b.top), Math.round(a.width), Math.round(b.width)]; });
-    check(latCols[0] === latCols[2] && latCols[3] >= latCols[1] - 2 && Math.abs(latCols[4] - latCols[5]) <= 2, 'wide client page: Latihan is one full-width column, program first then the last workout ' + JSON.stringify(latCols));
+    const latCols = await page.evaluate(() => { const a = document.getElementById('profile-program-wrap').getBoundingClientRect(), b = document.getElementById('cp-ph-latihan').getBoundingClientRect(); return [Math.round(a.left), Math.round(a.top), Math.round(b.left), Math.round(b.top)]; });
+    check(latCols[0] < latCols[2] && Math.abs(latCols[1] - latCols[3]) <= 4, 'wide client page: Latihan splits into two columns, program and history left, numbers right ' + JSON.stringify(latCols));
     await page.click('#cp-wk-hist button.wd-hrow[aria-label^="Detail latihan"]');
     await page.waitForTimeout(600);
     check(await visible(page, '#sheet-wkday'), 'workout history: tapping a row opens the read-only view');
@@ -2211,19 +2250,19 @@ async function contrastReport(page) {
     check(await visible(page, '#wl-screen'), 'workout history: Edit in the view reopens that day in the logger');
     await page.evaluate(() => window.wlDiscard(true));
     await page.waitForTimeout(600);
-    await page.evaluate(() => { window.cpTab('progres'); window.cpFoldShow('momen'); window.cpFoldShow('foto'); });
+    await page.evaluate(() => { window.cpTab('progres'); window.cpPgSeg('ringkasan'); });
     await page.waitForTimeout(300);
     const pgPane = '#detail-body [data-cppane="progres"]';
     check((await page.textContent(pgPane)).includes('Sesi selesai') && (await page.textContent(pgPane)).includes('Minggu beruntun') && (await page.textContent('#cp-pg-foto')).includes('10 sesi'), 'client page: streak, completed sessions and earned badges are summarised');
     // Fase AC Wave 2: sub-tab tanpa panggilan; tombol per sub-tab sedikit (baris yang bisa diketuk tidak dihitung); tanpa tombol bagikan.
     const callsPg = calls.length, pgCtl = {};
-    for (const k of ['ukuran', 'tes', 'foto', 'momen']) {
-      await page.evaluate(x => { document.querySelectorAll('#detail-body details.cp-fold').forEach(d => { d.open = d.dataset.fold === x; }); }, k);
+    for (const k of ['ukuran', 'tes', 'foto', 'ringkasan']) {
+      await page.evaluate(x => window.cpPgSeg(x), k);
       await page.waitForTimeout(120);
       pgCtl[k] = await page.evaluate(() => Array.from(document.querySelectorAll('#detail-body [data-cppane="progres"] button, #detail-body [data-cppane="progres"] select, #detail-body [data-cppane="progres"] input')).filter(e => !e.closest('.cp-row') && !e.classList.contains('cp-row') && e.getClientRects().length && e.getBoundingClientRect().width > 0).length);
     }
-    check(calls.length === callsPg, 'progres: opening folds makes no server call (' + calls.slice(callsPg).join(',') + ')');
-    check(Object.values(pgCtl).every(n => n <= 8), 'progres: at most 8 controls with one fold open, rows aside ' + JSON.stringify(pgCtl));
+    check(calls.length === callsPg, 'progres: switching sub-tabs makes no server call (' + calls.slice(callsPg).join(',') + ')');
+    check(Object.values(pgCtl).every(n => n <= 8), 'progres: at most 8 controls per sub-tab, rows aside ' + JSON.stringify(pgCtl));
     check((await page.locator('#detail-body .cp-pane [onclick*="shareCard"]').count()) === 0, 'client page: no share buttons inside the tabs (Bagikan is the header icon)');
     await page.click('#detail-body .cp-card .cp-act:has-text("Catat ukuran")');
     await page.waitForTimeout(600);
@@ -2233,12 +2272,12 @@ async function contrastReport(page) {
     await page.waitForTimeout(800);
     const crow = env.sheet('Progress').rows.find(r => r[1] === 'PT-A' && r[5] === 'coach');
     check(!!crow && crow[3] === 73, 'client page: a coach entry is saved and marked "coach"');
-    await page.evaluate(() => window.cpFoldShow('ukuran'));
+    await page.evaluate(() => window.cpPgSeg('ukuran'));
     await page.waitForTimeout(200);
     check((await page.textContent('#cp-pg-hist')).includes('coach') && (await page.textContent('#cp-pg-hist')).includes('73'), 'client page: the entry and its author are listed');
     const chartW = await page.evaluate(() => { const c = document.querySelector('#profile-progress-wrap .pg-chart'); return c ? Math.round(c.getBoundingClientRect().width) : 0; });
-    check(chartW >= 200 && chartW <= 560, 'wide client page: the progress chart keeps a sensible size (' + chartW + ' px)');
-    check((await page.locator('#profile-progress-wrap .pg-chart').count()) === 1, 'progres: one chart at a time, picked with one select');
+    check(chartW >= 200 && chartW <= 420, 'wide client page: the progress chart keeps a sensible size (' + chartW + ' px)');
+    check((await page.locator('#profile-progress-wrap .pg-chart').count()) === 1, 'progres: one chart at a time, picked with the measure chips');
     await page.click('#cp-pg-hist .cp-row:has-text("coach")');
     await page.waitForTimeout(400);
     check(await visible(page, '#sheet-cp-row') && (await page.textContent('#cpr-body')).includes('73'), 'progres: tapping a measurement row opens its sheet with the values');
@@ -2251,7 +2290,7 @@ async function contrastReport(page) {
     env.call('uploadMyProgressPhoto', env.memberToken(KEY_A), 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'image/png', 'depan');
     await page.evaluate(() => window.loadClientBundle('PT-A', { force: true }));
     await page.waitForTimeout(900);
-    await page.evaluate(() => window.cpFoldShow('foto'));
+    await page.evaluate(() => window.cpPgSeg('foto'));
     await page.waitForTimeout(200);
     const callsF = calls.length;
     await page.click('#cp-pg-foto .cp-row');
@@ -2260,7 +2299,7 @@ async function contrastReport(page) {
     check(await page.evaluate(() => document.getElementById('pg-view-del').classList.contains('hide')), 'progres: the coach can view a photo but not delete it');
     await page.evaluate(() => window.pgClosePhotoView());
     await page.waitForTimeout(500);
-    check(!(await visible(page, '#sheet-photo-view')) && !(await visible(page, '#sheet-progress-photos')) && await visible(page, '#cp-pg-foto'), 'progres: closing the photo returns to the open Foto section');
+    check(!(await visible(page, '#sheet-photo-view')) && !(await visible(page, '#sheet-progress-photos')) && await visible(page, '#cp-pg-foto'), 'progres: closing the photo returns to the Foto sub-tab');
     await shot(page, 'admin-client-progres-foto');
     noErrors(errors);
     await context.close();
@@ -3306,7 +3345,7 @@ async function contrastReport(page) {
     })().catch(sectionCrash);
   }
 
-  // ── T-3501: halaman klien — lima tab × tujuh lebar × dua tema, baris tertutup dan terbuka ──────────
+  // ── T-3501: halaman klien — lima tab × tujuh lebar × dua tema, semua grafik terlihat ──────────
   console.log('Halaman klien (T-3501): lebar, tema, kontras');
   await (async () => {
     const audit = ()=>{
@@ -3331,25 +3370,42 @@ async function contrastReport(page) {
     return {h:body.scrollHeight,out};
    };
     const env = richEnv(), adminTok = env.adminToken();
+    env.call('saveMyProgramProfile', env.memberToken(KEY_A), { level: 'pemula-banget', hari: 3, durasi: 45, tujuan: 'fatloss', fokus: [] });
     env.call('saveMemberProgram', adminTok, 'PT-A', '# Hari A\nSquat | 3x10\nPlank | 3x30 detik\n\n# Hari B\nBench press | 4x8');
+    [[-40, 0], [0, 1]].forEach(([d, k]) => env.call('saveMemberMeasurement', adminTok, 'PT-A', { tanggal: new Date(Date.now() + 7 * 3600000 + d * 86400000).toISOString().slice(0, 10), berat: 78 - 4 * k, pinggang: 90 - 5 * k, perut: 94 - 6 * k, pinggul: 102 - 3 * k, dada: 94 - 2 * k, lenganKanan: 29 + 2 * k, lenganKiri: 28.5 + 2 * k, pahaKanan: 57 - 2 * k, pahaKiri: 56.5 - k }));
     for (const [w, ht] of [[390, 844], [600, 800], [716, 767], [900, 800], [1200, 800], [1366, 768], [1920, 1080]]) {
       for (const scheme of ['light', 'dark']) {
         const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: adminTok }, { viewport: { width: w, height: ht }, colorScheme: scheme, reducedMotion: 'reduce', wait: 1500 });
         await page.evaluate(() => window.navigate('clients'));
         await page.evaluate(() => window.openProfile('PT-A'));
         await page.waitForTimeout(1200);
-        const bad = [], tall = [];
+        // Pemilik 23 Des: level, tujuan, hari dan durasi di tab Latihan = ubin, bukan satu kalimat yang pecah baris.
+        const prof = await page.evaluate(async () => {
+          window.cpTab('latihan'); await new Promise(r => setTimeout(r, 200));
+          const sec = document.querySelector('#profile-program-wrap .cp-sec'), t = Array.from(document.querySelectorAll('.cp-prof .mtile'));
+          return { n: t.length, wide: t.length > 0 && t[0].parentElement.clientWidth >= 500, rows: new Set(t.map(x => x.offsetTop)).size, one: t.every(x => { const v = x.querySelector('.v'); return v.scrollWidth <= v.clientWidth && v.offsetHeight < 30; }), head: sec.scrollWidth <= sec.clientWidth };
+        });
+        check(prof.n === 4 && prof.rows === (prof.wide ? 1 : 2) && prof.one && prof.head, 'client page Latihan ' + w + ' ' + scheme + ': level, goal, days and minutes are four one-line tiles (' + JSON.stringify(prof) + ')');
+        // Pemilik 23 Des: grafik tidak boleh hilang dari halaman klien.
+        const g = await page.evaluate(async () => {
+          const see = s => { const e = document.querySelector('#detail-body ' + s); return !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().height > 8; }, out = {}, pts = s => (document.querySelector(s).getAttribute('points') || '').split(' ').length;
+          window.cpTab('progres'); await new Promise(r => setTimeout(r, 200));
+          Object.assign(out, { radar: see('.cp-rd'), tiles: see('.mtile'), axes: pts('.cp-rd .rd-b') === 8 && pts('.cp-rd .rd-r') === 8 });
+          const sv = document.querySelector('.cp-rd').getBoundingClientRect(); out.labels = Array.from(document.querySelectorAll('.cp-rd text')).every(x => { const r = x.getBoundingClientRect(); return r.left >= sv.left - 1 && r.right <= sv.right + 1 && r.top >= sv.top - 1 && r.bottom <= sv.bottom + 1; });
+          const tip = document.querySelector('#cp-radar .help-btn'), tr = tip.getBoundingClientRect(), txt = document.getElementById('cp-rd-tip'); out.help = tr.width >= 44 && tr.height >= 44 && txt.hidden; tip.click(); out.helpOpen = !txt.hidden && /ANSUR II/.test(txt.textContent); tip.click();
+          window.cpPgSeg('ukuran'); await new Promise(r => setTimeout(r, 200)); out.chart = see('.pg-chart'); window.cpPgSeg('ringkasan');
+          window.cpTab('latihan'); await new Promise(r => setTimeout(r, 200));
+          out.latihan = see('[data-cppane="latihan"] .cp-day');
+          return out;
+        });
+        check(Object.values(g).every(Boolean), w + ' px ' + scheme + ': the graphics of the original page are there, eight-axis body radar with its labels inside ' + JSON.stringify(g));
+        const bad = [];
         for (const tab of ['ringkasan', 'progres', 'latihan', 'gizi', 'data']) {
-          for (const open of [false, true]) {
-            await page.evaluate(([t, o]) => { window.cpTab(t); document.querySelectorAll('#detail-body details.cp-fold').forEach(d => { d.open = o; }); }, [tab, open]);
-            await page.waitForTimeout(150);
-            const r = await page.evaluate(audit);
-            r.out.forEach(x => bad.push(tab + (open ? ' open: ' : ': ') + x));
-            if (w === 390 && !open && r.h > 2 * ht) tall.push(tab + ' ' + r.h);
-          }
+          await page.evaluate(t => { window.cpTab(t); document.querySelectorAll('#detail-body details').forEach(d => { d.open = true; }); }, tab);
+          await page.waitForTimeout(150);
+          (await page.evaluate(audit)).out.forEach(x => bad.push(tab + ': ' + x));
         }
         check(!bad.length, w + ' px ' + scheme + ': no sideways scroll, no text outside its card, text >= 13 px and >= 4.5:1, columns balanced ' + bad.slice(0, 6).join(' | '));
-        if (w === 390) check(!tall.length, w + ' px ' + scheme + ': every tab is at most two screens with its folds closed ' + tall.join(', '));
         noErrors(errors);
         await context.close();
       }
@@ -4660,7 +4716,7 @@ async function contrastReport(page) {
     await adm.page.evaluate(() => window.openHoursEditor());
     await adm.page.waitForTimeout(400);
     await adm.page.selectOption('#coach-sesi-dur', '45');
-    check(((await adm.page.textContent('#coach-sesi-line')) || '').includes('= 6 sesi: 08.00, 08.45, 09.30, 10.15, 16.00, 16.45'), '45/0: the editor lists the start times');
+    check(((await adm.page.textContent('#coach-sesi-line')) || '').includes(': 08.00, 08.45, 09.30, 10.15, 16.00, …'), '45/0: the editor lists the start times');
     check((await overflowX(adm.page)) <= 0, '45/0: the hours editor has no sideways scroll');
     await adm.page.click('[data-jamhead="c|senin"]');
     check((await adm.page.inputValue('[data-jam="c|senin|1|0"]')) === '16' && (await adm.page.locator('[data-jam="c|senin|2|0"]').count()) === 1, 'Jam kerja: both ranges are dropdowns, with an empty row for a third');
@@ -4916,7 +4972,7 @@ async function contrastReport(page) {
       window.members = M; window.schedules = S; window.memberArchive = []; window.renewals = []; window.clientSignals = { byId: {}, totals: { sesiMinggu: 0, konsisten: 0 } };
       window.updateUI();
     };
-    for (const [vp, scheme, min] of [[MOBILE, 'light', 8], [MOBILE, 'dark', 8], [{ width: 1366, height: 768 }, 'light', 9], [{ width: 1366, height: 768 }, 'dark', 9]]) {
+    for (const [vp, scheme, min] of [[MOBILE, 'light', 5], [MOBILE, 'dark', 5], [{ width: 1366, height: 768 }, 'light', 9], [{ width: 1366, height: 768 }, 'dark', 9]]) {
       const env = seededEnv(), label = vp.width + ' ' + scheme;
       const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: env.adminToken() }, { viewport: vp, colorScheme: scheme, touch: vp.width < 768, wait: 1500 });
       await page.evaluate(() => window.navigate('clients'));
@@ -4930,18 +4986,18 @@ async function contrastReport(page) {
         const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
         const rows = Array.from(document.querySelectorAll('#client-list .client-card')), bar = document.getElementById('tabbar');
         const limit = bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : innerHeight;
-        const list = document.querySelector('#client-list > .list'), bg = getComputedStyle(rows[0]).backgroundColor;
-        const text = rows.slice(0, 6).flatMap(c => Array.from(c.querySelectorAll('.li-title, .cc-next, .cc-left, .cc-info span'))).filter(e => e.getClientRects().length && e.textContent.trim());
+        const view = document.querySelector('#client-list > .list').classList.contains('cl-view-list') ? 'list' : 'card', bg = getComputedStyle(rows[0]).backgroundColor;
+        const text = rows.slice(0, 6).flatMap(c => Array.from(c.querySelectorAll('.li-title, .cc-next, .cc-pkg, .cc-count b, .cc-count span, .cc-st, .cc-line span, .cc-wd, .flag, .cc-pr'))).filter(e => e.getClientRects().length && e.textContent.trim());
         const next = rows.map(c => c.querySelector('.cc-next').textContent);
         return { n: rows.length, fit: rows.filter(c => c.getBoundingClientRect().bottom <= limit + 0.5).length, h: Math.min(...rows.map(c => c.getBoundingClientRect().height)),
           text: Math.min(...text.map(e => ratio(getComputedStyle(e).color, bg))), size: Math.min(...text.map(e => parseFloat(getComputedStyle(e).fontSize))),
-          edge: Math.min(ratio(getComputedStyle(list).borderTopColor, bg), ratio(getComputedStyle(rows[1]).borderTopColor, bg)), line: parseFloat(getComputedStyle(rows[1]).borderTopWidth),
+          view, edge: ratio(getComputedStyle(rows[1]).borderTopColor, bg), line: parseFloat(getComputedStyle(rows[1]).borderTopWidth),
           sub: document.getElementById('cl-sub').textContent, done: (document.getElementById('cl-done-toggle') || {}).textContent, open: (document.getElementById('cl-done-toggle') || {}).getAttribute('aria-expanded'),
-          first: next[0] !== 'Belum ada jadwal', sisa: rows[0].querySelector('.cc-left').textContent, over: document.documentElement.scrollWidth - innerWidth };
+          first: next[0] !== 'Belum ada jadwal', sisa: rows[0].querySelector('.cc-count').textContent, bar: ratio(getComputedStyle(rows[0].querySelector('.cc-meter > i')).backgroundColor, bg), barW: rows[0].querySelector('.cc-meter > i').style.width, over: document.documentElement.scrollWidth - innerWidth };
       });
-      check(r.n === 15 && r.done === 'Selesai (15)' && r.open === 'false' && r.sub === '15 klien aktif' && r.first && /^Sisa \d+ dari 8$/.test(r.sisa), label + ': opens on active and booked clients, soonest session first, "Selesai" closed below ' + JSON.stringify(r));
-      check(r.fit >= min && r.h >= 56 && r.over <= 0, label + ': at least ' + min + ' rows on the first screen, 56 px rows, no sideways scroll (' + r.fit + ')');
-      check(r.text >= 4.5 && r.size >= 13 && r.edge >= 3 && r.line >= 1, label + ': row text ' + r.text.toFixed(1) + ':1 at ' + r.size + ' px, edges ' + r.edge.toFixed(1) + ':1');
+      check(r.view === 'card' && r.n === 15 && r.done === 'Selesai (15)' && r.open === 'false' && r.sub === '15 klien aktif' && r.first && r.sisa === '6/8' && r.barW === '75%' && r.bar >= 4.5, label + ': opens on cards, active and booked clients, soonest session first, "Selesai" closed below ' + JSON.stringify(r));
+      check(r.fit >= min && r.h >= 56 && r.over <= 0, label + ': at least ' + min + ' cards on the first screen, 56 px or taller, no sideways scroll (' + r.fit + ')');
+      check(r.text >= 4.5 && r.size >= 13 && r.edge >= 3 && r.line >= 1, label + ': card text ' + r.text.toFixed(1) + ':1 at ' + r.size + ' px, edges ' + r.edge.toFixed(1) + ':1');
       await page.click('#cl-done-toggle');
       await page.waitForTimeout(200);
       check((await page.locator('#client-list .client-card').count()) === 30, label + ': "Selesai" opens in place');

@@ -396,7 +396,9 @@
   // Measurements, workouts and session notes for the first clients, spread over the last weeks.
   clients.slice(0, 4).forEach(function (c, i) {
     var w0 = [78, 70, 62, 82][i];
-    for (var k = 8; k >= 0; k--) seed('saveMemberMeasurement', token, c[0], { tanggal: wibDay(-k * 7), berat: Math.round((w0 - (8 - k) * (i === 1 ? -0.3 : 0.45)) * 10) / 10, pinggang: Math.round(90 - i * 4 - (8 - k) * 0.6) });
+    for (var k = 8; k >= 0; k--) seed('saveMemberMeasurement', token, c[0], { tanggal: wibDay(-k * 7), berat: Math.round((w0 - (8 - k) * (i === 1 ? -0.3 : 0.45)) * 10) / 10, pinggang: Math.round(90 - i * 4 - (8 - k) * 0.6),
+      perut: Math.round(94 - i * 4 - (8 - k) * 0.7), pinggul: Math.round(102 - i * 3 - (8 - k) * 0.4), dada: Math.round(94 - i * 2 - (8 - k) * 0.2),
+      lenganKanan: 29 + i + (8 - k) * 0.25, lenganKiri: 28.5 + i + (8 - k) * 0.25, pahaKanan: 57 + i - (8 - k) * 0.25, pahaKiri: 56.5 + i - (8 - k) * 0.2 });
     for (k = 9; k >= 1; k--) {
       var lower = k % 2;
       var base = (i === 1 ? 60 : 35) + (9 - k) * 2.5;
@@ -515,6 +517,7 @@
   // Fase AM (W7): ?lb = satuan lb dan in di perangkat demo.
   if (/[?&]lb\b/.test(location.search)) { localStorage.setItem('xnk_uw', 'lb'); localStorage.setItem('xnk_ul', 'in'); }
   if (MODE === 'admin') localStorage.setItem('xnk_admin_token', token);
+  if (!/[?&]baru\b/.test(location.search)) localStorage.setItem('xnk_baru', '99999999');   // T-3506: ?baru = lembar "Yang baru"
 
   // Pill at the top: which view this is, and a switch to the other (a reload, so data starts fresh).
   document.addEventListener('DOMContentLoaded', function () {

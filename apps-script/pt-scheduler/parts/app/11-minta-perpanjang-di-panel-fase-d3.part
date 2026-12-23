@@ -132,8 +132,10 @@
     const have = PG_MEASURES.filter(m => d.summary && d.summary[m[0]]);
     const want = window.cpPgMeasureOf ? window.cpPgMeasureOf(memberId) : 'berat';
     const cur = have.find(m => m[0] === want) || have[0] || PG_MEASURES[0];
+    const main = have.filter(m => m[0] === 'berat' || m[0] === 'pinggang'), more = have.filter(m => m[0] !== 'berat' && m[0] !== 'pinggang');
     const id = h(memberId);
-    const pick = have.length > 1 ? '<select class="select cp-pick" aria-label="Pilih ukuran" onchange="window.cpPgPick(\'' + id + '\',this.value)">' + have.map(m => '<option value="' + m[0] + '"' + (m === cur ? ' selected' : '') + '>' + m[1] + '</option>').join('') + '</select>' : '';
+    const pick = '<div class="cp-pick" role="group" aria-label="Pilih ukuran">' + main.map(m => '<button type="button" class="chip' + (m === cur ? ' active' : '') + '" aria-pressed="' + (m === cur) + '" onclick="window.cpPgPick(\'' + id + '\',\'' + m[0] + '\')">' + m[1] + '</button>').join('') +
+      (more.length ? '<select class="select cp-pick-more" aria-label="Lingkar badan lainnya" onchange="window.cpPgPick(\'' + id + '\',this.value)"><option value="">' + (more.indexOf(cur) !== -1 ? h(cur[1]) : 'Lainnya…') + '</option>' + more.filter(m => m !== cur).map(m => '<option value="' + m[0] + '">' + m[1] + '</option>').join('') + '</select>' : '') + '</div>';
     return '<div class="px-sec cp-sec"><h3>Grafik ukuran</h3><span>' + d.entries.length + ' catatan</span></div><div class="card cp-card-pad cp-chart-card">' + pick + pgBlockHtml(d, cur) + '</div>';
   }
 

@@ -1,0 +1,47 @@
+  // ── "Yang baru" (T-3506): lembar kecil sekali per perangkat sesudah pembaruan, hanya panel coach ─────────────────────
+  // Rilis berikutnya: ganti v (tanggal rilis, angka) dan items saja. go = tombol Lihat; when = kapan barisnya tampil.
+  const BARU = {
+    v: 20261223,
+    items: [
+      { ic: 'users', t: 'Klien jadi satu daftar',
+        go: function () { window.navigate('clients'); } },
+      { ic: 'dumbbell', t: 'Susun program lebih cepat',
+        when: function () { return !!baruClient(); },
+        go: function () { window.navigate('clients'); window.openProfile(baruClient()); window.cpTab('latihan'); } },
+      { ic: 'timer', t: 'Sesi 45 menit dan jeda',
+        when: function () { return window.coaches.length > 0; },
+        go: function () { window.navigate('coaches'); window.openHoursPage(); } },
+      { ic: 'image', t: 'Poster slot per hari, minggu, bulan',
+        when: function () { return window.posterOn !== false; },
+        go: function () { window.navigate('coaches'); window.posterOpen('slot'); } }
+    ]
+  };
+  /** Klien untuk contoh "Susun program": yang masih punya sisa sesi, kalau tidak ada klien pertama. */
+  function baruClient() {
+    const m = window.members.find(x => remainingOf(x) > 0) || window.members[0];
+    return m ? String(m.id) : '';
+  }
+  let baruTimer = 0;
+  /** Dipanggil sesudah data panel datang. Tidak pernah menutupi lembar, halaman klien, atau latihan yang sedang terbuka. */
+  window.baruMaybe = function () {
+    if (ui.mode !== 'admin' || Number(_lsGet('xnk_baru')) >= BARU.v) return;
+    if (!window.members.length) { _lsSet('xnk_baru', String(BARU.v)); return; }   // akun baru: semuanya memang baru
+    clearTimeout(baruTimer);
+    baruTimer = setTimeout(function () {
+      if (ui.mode !== 'admin' || !_lsGet(ADMIN_TOKEN_KEY) || ui.sheetOn || ui.detail || ui.wlOn || window.currentView !== 'dashboard') return;
+      window.baruOpen();
+    }, 1500);
+  };
+  window.baruOpen = function () {
+    _lsSet('xnk_baru', String(BARU.v));
+    setHTML('baru-body', '<div class="nb-group">' + BARU.items.map(function (x, i) {
+      if (x.when && !x.when()) return '';
+      return '<div class="nb-row"><span class="nb-ic" aria-hidden="true">' + icon(x.ic) + '</span><span class="nb-txt grow"><span class="li-title">' + h(x.t) + '</span></span>' +
+        '<button type="button" class="btn btn-outline btn-sm" style="flex-shrink:0;min-height:44px" onclick="window.baruGo(' + i + ')" aria-label="Lihat: ' + h(x.t) + '">Lihat</button></div>';
+    }).join('') + '</div>');
+    openSheet('sheet-baru');
+    paintIcons();
+  };
+  window.baruGo = function (i) { window.closeModal(); setTimeout(function () { BARU.items[i].go(); }, 120); };
+})();
+</script>
