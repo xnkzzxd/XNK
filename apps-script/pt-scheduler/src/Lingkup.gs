@@ -313,7 +313,8 @@ function _adminMoreForCoach_(token) {
         hub: part(function () { return _coachHub_(new Date(), null); }),
         signals: _scopeByMember_(part(function () { return _clientSignals_(new Date()); }), ids),
         memberVers: _scopeByMember_(part(_memberVersAll_), ids),
-        finVer: _finVer_()
+        finVer: _finVer_(),
+        lapis: part(_xlForPanel_)   // T-3554
       };
     });
   });

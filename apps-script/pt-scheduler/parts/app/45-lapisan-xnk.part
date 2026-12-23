@@ -1,0 +1,57 @@
+
+  // ── Isi dari Content Manager di atas isi bawaan (T-3554, docs/apps/T-3554-design.md) ─────────────────────────────
+  // Server: src/LapisanXnk.gs. Bagian `lapis` ikut di getPortalMore / getAdminMore, jadi tidak ada panggilan baru saat layar dibuka.
+  //   Gerakan: nama, langkah, video dan tanda sembunyi per Exercise ID, dipasang di atas pustaka di memori (exLapis, dipanggil
+  //   exUnpack). Salinan `xnk_ex_lapis` membuatnya langsung ada saat aplikasi dibuka; rusak atau kosong = isi bawaan.
+  //   Tips: di portal menyatu dengan konten coach (c.xnk); di panel lewat lonceng dan halaman Konten.
+  const XL_KEY = 'xnk_ex_lapis';
+  function xlStored() { try { const o = JSON.parse(localStorage.getItem(XL_KEY) || 'null'); return o && o.ex && typeof o.ex === 'object' ? o.ex : {}; } catch (e) { return {}; } }
+  /** Pasang (atau ganti) perbaikan gerakan pada pustaka yang sudah di memori. Isi bawaan disimpan di x._b, jadi bisa kembali. */
+  function exLapis(items) {
+    const ex = xlStored();
+    items.forEach(function (x) {
+      if (x._b) { Object.assign(x, x._b); delete x._b; }
+      const o = x.id ? ex[x.id] : null;
+      if (!o || typeof o !== 'object') return;
+      x._b = { n: x.n, o: x.o, c: x.c, off: x.off, vu: x.vu, pu: x.pu };
+      if (o.n) { x.n = String(o.n); x.o = [x._b.o, x._b.n].filter(Boolean).join(' '); }   // nama lama tetap ketemu saat dicari
+      if (Array.isArray(o.c) && o.c.length) x.c = o.c.map(String);
+      if (o.h) x.off = 1;
+      if (o.v && o.p) { x.vu = String(o.v); x.pu = String(o.p); }
+    });
+  }
+  /** Dari server: { v, ex, tips? }. undefined = server lama (biarkan), null = tidak ada lapisan. */
+  function xlApply(l) {
+    if (l === undefined || (l && l.error)) return;
+    window.xlTips = (l && Array.isArray(l.tips)) ? l.tips : [];
+    const s = l && l.ex && Object.keys(l.ex).length ? JSON.stringify({ v: l.v, ex: l.ex }) : '';
+    if ((_lsGet(XL_KEY) || '') !== s) {
+      try { if (s) localStorage.setItem(XL_KEY, s); else localStorage.removeItem(XL_KEY); } catch (e) {}
+      if (exLib) { exLapis(exLib.items); exs.sorted = null; }
+    }
+    if (window.currentView === 'content' && cnt.list) renderContentAdmin();
+  }
+  window.xlApply = xlApply;
+
+  // ── Tips dari XNK di panel coach ──
+  const XL_FOR = { semua: 'Coach & klien', coach: 'Coach', klien: 'Klien' };
+  /** Halaman Konten: yang juga dibaca klien (atau coach) dari XNK, di bawah konten coach sendiri. */
+  function xlAdminHtml() {
+    const l = window.xlTips || [];
+    return l.length ? '<section class="xl-sec"><div class="xl-head"><h2 class="h2">Dari XNK</h2>' + tipBtn('xl-tip', 'Dari XNK') + '</div>' +
+      tipText('xl-tip', 'Ditulis tim XNK untuk semua coach dan klien. Tampil di Info &amp; Tips di samping kontenmu. Matikan Info &amp; Tips untuk satu klien lewat Fitur klien.') +
+      '<div class="cn-grid cn-grid-admin">' + l.map(function (c) { return contentCardHtml(c, XL_FOR[c.untuk]); }).join('') + '</div></section>' : '';
+  }
+  /** Lonceng: buka satu tips. */
+  window.xlOpen = function (id) {
+    const x = nb.data && nb.data.items.find(function (i) { return i.id === id; });
+    if (!x || !x.tips) return;
+    window.closeModal();
+    setTimeout(function () {
+      setHTML($('xnk-body'), contentCardHtml(x.tips));
+      openSheet('sheet-xnk');
+      paintIcons();
+    }, 280);
+  };
+})();
+</script>

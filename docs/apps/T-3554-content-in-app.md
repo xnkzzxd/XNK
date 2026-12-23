@@ -25,8 +25,32 @@ Start with a one-page design note for points 2 and 3 (size, cache, offline) befo
 
 ## Done when
 
-- [ ] Tests: unpublished content never reaches a coach or client; a broken layer falls back; a coach's own content is untouched.
-- [ ] Opening the portal and the panel makes the same number of calls as before.
+- [x] Tests: unpublished content never reaches a coach or client; a broken layer falls back; a coach's own content is untouched.
+- [x] Opening the portal and the panel makes the same number of calls as before.
+
+## As built (2026-12-23, not live)
+
+| Part | Where |
+| --- | --- |
+| Design note (exercises, templates) | [T-3554-design.md](T-3554-design.md) |
+| Content Manager, tab **Aplikasi** | `apps-script/platform/konten/isi.js` (built into konten.js by `tools/build-konten.js`) |
+| Content Manager server | `adapters/konten-app.js`, tables in `adapters/konten-app.sql` |
+| Engine: the live layer | `adapters/layer.js` → `XnkLayer` in `adapters/engine.js` |
+| Rules and merging, one place | `pt-scheduler/src/LapisanXnk.gs` |
+| Coach and client apps | `parts/app/45-lapisan-xnk.part`, `parts/theme/32-lapisan-xnk.part` |
+| Tests | `pt-scheduler/tests/lapisan-xnk.test.js`, `platform/tests/konten-app.test.js` |
+| Browser checks (in CI) | `platform/tools/konten-isi-check.js`, `pt-scheduler/tools/lapisan-check.js` |
+| Try it | demo `?xnk` (add `&klien` for the client); `konten-dev.js` for the Content Manager |
+
+- **Coaches** see a tip in the bell and on their Konten page; **clients** in Info & Tips. Topics there are now one dropdown, not a row of chips.
+- **On a phone** Setelan moved from the tab bar to the gear at the top, because Aplikasi took its place. The laptop sidebar shows all five.
+- **Own exercises in a template** are picked by name. Built-in rows show the first choice of their slot; the preview shows what each kind of equipment gets.
+- **Not proven yet:** turning a real clip into the library format needs a browser with an H.264 encoder (Chrome, Edge, Safari). The test browser has
+  none, so that one step is faked in the check. Try one clip on xnk-test before going live.
+
+**Going live, after Zan's yes (together with T-3553):** run `konten-app.sql` and the changed bucket lines of `storage.sql` (public folder also takes
+MP4) on xnk-prod, deploy the engine with the rebuilt `out/` bundles, let the sites rebuild from main, build the Content Manager page. Without the
+tables the engine simply has no layer. **Way back:** `update hq_content_live set v = v + 1, data = '{}'` empties the layer at once for every app.
 
 ## Start prompt
 

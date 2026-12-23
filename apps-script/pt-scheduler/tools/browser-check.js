@@ -3651,8 +3651,8 @@ async function contrastReport(page) {
     check((await page.locator('#pub-info-wrap .cn-card').first().getAttribute('data-tipe')) === 'pengumuman', 'info: the pinned announcement comes first');
     const vrel = await page.getAttribute('#pub-info-wrap a[href="https://youtu.be/squat"]', 'rel');
     check(!!vrel && vrel.includes('noopener') && (await page.textContent('#pub-info-wrap')).includes('Tonton video'), 'info: the video opens outside with rel=noopener');
-    await page.click('#pub-info-wrap .chip[data-k="Nutrisi"]');
-    check((await page.locator('#pub-info-wrap .cn-card').count()) === 1, 'info: a category chip filters the list');
+    await page.selectOption('#pub-info-wrap .cn-filter', 'Nutrisi');
+    check((await page.locator('#pub-info-wrap .cn-card').count()) === 1, 'info: the topic dropdown filters the list');
     check((await overflowX(page)) <= 0, 'info: no sideways scroll');
     check(!(await visible(page, '#tab-more-new')), 'info: the dot is gone after reading');
     await page.evaluate(() => window.navigate('public-dashboard'));
