@@ -1610,7 +1610,7 @@ async function contrastReport(page) {
     await page.waitForTimeout(900);
     const dPanel = await page.locator('#detail-panel').boundingBox();
     const dTabs = await page.evaluate(() => { const t = Array.from(document.querySelectorAll('#detail-body [data-cptab]')), bar = document.querySelector('#detail-body .cp-tabs');
-      return { n: t.length, rows: new Set(t.map(b => Math.round(b.getBoundingClientRect().top))).size, over: t.map(b => b.scrollWidth - b.clientWidth).filter(x => x > 1).length, scrolls: bar.scrollWidth > bar.clientWidth + 1 }; });
+      return { n: t.length, wide: t.length > 0 && t[0].parentElement.clientWidth >= 500, rows: new Set(t.map(b => Math.round(b.getBoundingClientRect().top))).size, over: t.map(b => b.scrollWidth - b.clientWidth).filter(x => x > 1).length, scrolls: bar.scrollWidth > bar.clientWidth + 1 }; });
     check(!(await page.evaluate(() => document.getElementById('app').classList.contains('detail-wide'))) && dPanel.width > 380 && dPanel.width < 460 && dTabs.n === 5 && dTabs.rows === 1 && dTabs.over === 0 && !dTabs.scrolls,
       'a client opened from the dashboard keeps the 420 px panel, five tabs on one row without scrolling ' + JSON.stringify(dTabs));
     await page.evaluate(() => window.closeDetail());
@@ -3337,6 +3337,7 @@ async function contrastReport(page) {
     return {h:body.scrollHeight,out};
    };
     const env = richEnv(), adminTok = env.adminToken();
+    env.call('saveMyProgramProfile', env.memberToken(KEY_A), { level: 'pemula-banget', hari: 3, durasi: 45, tujuan: 'fatloss', fokus: [] });
     env.call('saveMemberProgram', adminTok, 'PT-A', '# Hari A\nSquat | 3x10\nPlank | 3x30 detik\n\n# Hari B\nBench press | 4x8');
     [[-40, 0], [0, 1]].forEach(([d, k]) => env.call('saveMemberMeasurement', adminTok, 'PT-A', { tanggal: new Date(Date.now() + 7 * 3600000 + d * 86400000).toISOString().slice(0, 10), berat: 78 - 4 * k, pinggang: 90 - 5 * k, perut: 94 - 6 * k, pinggul: 102 - 3 * k, dada: 94 - 2 * k, lenganKanan: 29 + 2 * k, lenganKiri: 28.5 + 2 * k, pahaKanan: 57 - 2 * k, pahaKiri: 56.5 - k }));
     for (const [w, ht] of [[390, 844], [600, 800], [716, 767], [900, 800], [1200, 800], [1366, 768], [1920, 1080]]) {
@@ -3345,6 +3346,13 @@ async function contrastReport(page) {
         await page.evaluate(() => window.navigate('clients'));
         await page.evaluate(() => window.openProfile('PT-A'));
         await page.waitForTimeout(1200);
+        // Pemilik 23 Des: level, tujuan, hari dan durasi di tab Latihan = ubin, bukan satu kalimat yang pecah baris.
+        const prof = await page.evaluate(async () => {
+          window.cpTab('latihan'); await new Promise(r => setTimeout(r, 200));
+          const sec = document.querySelector('#profile-program-wrap .cp-sec'), t = Array.from(document.querySelectorAll('.cp-prof .mtile'));
+          return { n: t.length, wide: t.length > 0 && t[0].parentElement.clientWidth >= 500, rows: new Set(t.map(x => x.offsetTop)).size, one: t.every(x => { const v = x.querySelector('.v'); return v.scrollWidth <= v.clientWidth && v.offsetHeight < 30; }), head: sec.scrollWidth <= sec.clientWidth };
+        });
+        check(prof.n === 4 && prof.rows === (prof.wide ? 1 : 2) && prof.one && prof.head, 'client page Latihan ' + w + ' ' + scheme + ': level, goal, days and minutes are four one-line tiles (' + JSON.stringify(prof) + ')');
         // Pemilik 23 Des: grafik tidak boleh hilang dari halaman klien.
         const g = await page.evaluate(async () => {
           const see = s => { const e = document.querySelector('#detail-body ' + s); return !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().height > 8; }, out = {}, pts = s => (document.querySelector(s).getAttribute('points') || '').split(' ').length;

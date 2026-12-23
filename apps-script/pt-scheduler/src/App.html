@@ -6344,14 +6344,16 @@
     const hasLog = !!(wd && wd.days && wd.days.length);
     const status = g && g.isAuto ? 'Otomatis · blok ' + (g.block || 1) : (g && !g.auto ? 'Otomatis mati' : (n ? 'Program coach' : 'Belum ada'));
     const next = n ? ((wd && wd.next && d.days.some(x => x.hari === wd.next)) ? wd.next : d.days[0].hari) : '';
-    let html = '<div class="px-sec cp-sec"><h3>Program</h3><span class="cp-sec-r"><span class="pill' + (g && g.isAuto ? ' solid' : ' soft') + '">' + h(status) + '</span>' +
-      '<button type="button" class="cp-link" onclick="window.cpProgSheet(\'' + id + '\')">Atur program</button></span></div>';
     const p = g && g.profile && (g.profile.level || g.profile.hari) ? g.profile : null;
     const notes = [];
     let gap = '';
     if (g && g.light) notes.push(icon('alert-triangle', 'class="ic-inline"') + ' Mode ringan: ' + h((g.reasons || []).map(function (r) { return PG_REASON_LBL[r] || r; }).join(', ')) + '.');
     if (g && (g.gaps || []).length) gap = 'Belum ada alat untuk pola: ' + h(g.gaps.map(function (x) { return PG_POLA_LBL[x] || x; }).join(', ')) + '.';
-    if (p || gap) html += '<div class="lbl-help"><p class="cp-prof">' + (p ? [PG_LVL_LBL[p.level], PG_GOAL_LBL[p.tujuan], p.hari ? p.hari + '× / minggu' : '', p.durasi ? p.durasi + ' menit' : ''].filter(Boolean).map(h).join(' · ') : 'Alat gym') + '</p>' + (gap ? tipBtn('cp-tip-alat', 'program') : '') + '</div>' + (gap ? tipText('cp-tip-alat', gap) : '');
+    let html = '<div class="px-sec cp-sec"><h3>Program</h3>' + (gap ? tipBtn('cp-tip-alat', 'program') : '') + '<span class="cp-sec-r"><span class="pill' + (g && g.isAuto ? ' solid' : ' soft') + '">' + h(status) + '</span>' +
+      '<button type="button" class="cp-link" onclick="window.cpProgSheet(\'' + id + '\')">Atur program</button></span></div>';
+    if (gap) html += tipText('cp-tip-alat', gap);
+    // Profil program: satu ubin per data (label kecil, nilai tebal), dua atau empat kolom; nilainya tidak pernah pecah baris.
+    if (p) html += '<div class="mtiles cp-prof">' + [['Level', PG_LVL_LBL[p.level]], ['Tujuan', PG_GOAL_LBL[p.tujuan]], ['Hari', p.hari ? p.hari + '× / minggu' : ''], ['Durasi', p.durasi ? p.durasi + ' menit' : '']].filter(x => x[1]).map(x => mtileHtml(x[0], x[1])).join('') + '</div>';
     if (notes.length) html += notes.map(t => '<p class="li-sub" role="note">' + t + '</p>').join('');
     if (g && window.pgSaranHtml) html += window.pgSaranHtml(g, "window.pgAdminSaran('" + id + "',true)", "window.pgAdminSaran('" + id + "',false)");
     if (window.tkAdminHtml) html += window.tkAdminHtml(memberId);   // Fase AI (T-2953): tukar gerakan dari klien

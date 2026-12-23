@@ -3389,8 +3389,15 @@ html.big-text .cp-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* ── Latihan (Wave 3): program per hari, minggu ini, kekuatan (lipat), volume, riwayat ── */
 .cp-sec-r { display: inline-flex; align-items: center; gap: 10px; }
 .cp-sec-r .pill { font-size: var(--fs-xs); }
+.cp-sec-r .cp-link { white-space: nowrap; }
+.help-btn + .cp-sec-r { min-width: 0; }
+.help-btn + .cp-sec-r .pill { min-width: 0; overflow: hidden; white-space: nowrap; }
+@media (max-width: 400px) { .cp-sec:has(> .help-btn + .cp-sec-r) { gap: 2px; } .cp-sec > .help-btn { margin-inline: -12px; } .help-btn + .cp-sec-r { gap: 6px; } .help-btn + .cp-sec-r .pill { padding-inline: 8px; } }
 #cp-ph-latihan .ih-stats { grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); row-gap: 12px; }
-.cp-prof { margin: -4px 2px 0; font-size: var(--fs-sm); color: var(--fg-muted); }
+/* Empat kolom sejajar mulai 500 px, di bawah itu dua kolom (tidak pernah tiga). */
+.mtiles.cp-prof { grid-template-columns: repeat(auto-fit, minmax(max(calc(25% - 6px), min(calc(50% - 4px), calc((500px - 100%) * 999))), 1fr)); gap: 8px; }
+.cp-prof .mtile { padding: 10px 12px; }
+.cp-prof .mtile .v { font-size: var(--fs-md); font-weight: 700; white-space: nowrap; }
 .cp-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 12px; align-items: start; }
 .cp-day { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
 .cp-day.is-next { border-color: var(--fg); }
