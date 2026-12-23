@@ -847,22 +847,24 @@
       try { openDetail('hours', 'Jam kerja & cuti', '', body); } finally { ui.refreshing = was; }
   }
 
+  // Satu baris per hari, dropdown yang sama dengan Jam Operasional (jamBoxHtml, T-3507).
   function renderHoursRows() {
-    $('coach-hours-rows').innerHTML = HOURS_DAYS.map(function (d) {
-      const ranges = hoursState[d[0]], studio = hoursStudio[d[2]];
-      // Hari studio tutup: jam coach yang tersimpan tidak dipakai dan tidak dihapus (T-3507).
-      if (!studioOpen(studio)) return '<div class="card-flat row-between" style="padding:10px 12px;min-height:44px"><strong>' + d[1] + '</strong><span class="li-sub">Studio tutup</span></div>';
-      const rest = (studio[2] || []).map(b => p2(b[0]) + '–' + p2(b[1])).join(', ');
-      const inputs = ranges.map(function (r, i) {
-        return '<div class="row" style="gap:6px;align-items:center"><input class="input num" style="width:64px;text-align:center" type="number" inputmode="numeric" min="0" max="24" value="' + r[0] + '" aria-label="' + d[1] + ' mulai" onchange="window.hoursEdit(\'' + d[0] + '\',' + i + ',0,this.value)">' +
-          '<span>–</span><input class="input num" style="width:64px;text-align:center" type="number" inputmode="numeric" min="0" max="24" value="' + r[1] + '" aria-label="' + d[1] + ' selesai" onchange="window.hoursEdit(\'' + d[0] + '\',' + i + ',1,this.value)">' +
-          '<button type="button" class="icon-btn plain" aria-label="Hapus rentang" onclick="window.hoursRemove(\'' + d[0] + '\',' + i + ')">' + icon('x') + '</button></div>';
-      }).join('');
-      return '<div class="card-flat" style="padding:10px 12px"><div class="row-between" style="min-height:44px"><strong>' + d[1] + '</strong>' +
-        (ranges.length < 3 ? '<button type="button" class="btn btn-secondary btn-sm" onclick="window.hoursAdd(\'' + d[0] + '\')">' + icon('plus') + 'Tambah rentang jam</button>' : '') + '</div>' +
-        (inputs ? '<div class="stack" style="gap:6px">' + inputs + '</div>' : '<p class="li-sub">Libur</p>') + (rest && inputs ? '<p class="li-sub num" style="margin-top:6px">Istirahat studio ' + rest + '</p>' : '') + '</div>';
-    }).join('');
+    $('coach-hours-rows').innerHTML = '<div class="card-flat jam-list">' + HOURS_DAYS.map(function (d) {
+      const list = hoursState[d[0]], studio = hoursStudio[d[2]];
+      // Hari studio tutup: jam coach yang tersimpan tidak dipakai dan tidak dihapus.
+      if (!studioOpen(studio)) return '<div class="jam-day"><div class="jam-head"><span class="jam-name">' + d[1] + '</span><span class="jam-sum">Studio tutup</span></div></div>';
+      const rest = jamRangesText((studio[2] || []).filter(b => list.some(r => r[0] < b[1] && r[1] > b[0])));
+      return '<div class="jam-day">' + jamBoxHtml('c', d[0], d[1], hoursSummary(list),
+        jamLinesHtml('c', d[0], d[1], list, 3, studio[0], studio[1], function (i) { return 'Jam ' + (i + 1); }, function (i) { return i || list.length > 1 ? 'Tidak ada' : 'Libur'; }, 0) +
+        (rest ? '<p class="jam-note num">Istirahat studio ' + rest + '</p>' : '')) + '</div>';
+    }).join('') + '</div>';
+    paintIcons();
     hoursPreview();
+  }
+  function coachPick(day, j, side, v) {
+    const st = hoursStudio[HOURS_DAYS.find(x => x[0] === day)[2]];
+    jamEdit(hoursState[day], j, side, v, st[1], function () { return st[1]; });
+    renderHoursRows();
   }
   // Contoh jam mulai dari isian sekarang (aturan sama dengan _slotStarts_ di server).
   function hoursPreview() {
@@ -887,6 +889,8 @@
   window.hoursSesiEdit = function () { hoursSesi = { dur: Number($('coach-sesi-dur').value), gap: Number($('coach-sesi-gap').value) }; hoursPreview(); };
   window.openHoursEditor = function () {
     hoursState = JSON.parse(JSON.stringify(window._hoursAvail.week));
+    HOURS_DAYS.forEach(function (d) { hoursState[d[0]].sort((a, b) => a[0] - b[0]); });
+    jamOpen.c = '';
     const s = window._hoursAvail.sesi;
     hoursSesi = s ? { dur: s.dur, gap: s.gap } : null;   // server lama tanpa lama sesi: isiannya disembunyikan
     $('coach-sesi').classList.toggle('hide', !s);
@@ -894,13 +898,6 @@
     renderHoursRows();
     openSheet('modal-coach-hours');
   };
-  window.hoursAdd = function (day) {
-    const d = HOURS_DAYS.find(x => x[0] === day), st = hoursStudio[d[2]] || [6, 21];
-    hoursState[day].push([st[0], st[1]]);
-    renderHoursRows();
-  };
-  window.hoursRemove = function (day, i) { hoursState[day].splice(i, 1); renderHoursRows(); };
-  window.hoursEdit = function (day, i, k, v) { hoursState[day][i][k] = parseInt(v, 10); hoursPreview(); };
   window.hoursCopyStudio = function () {
     HOURS_DAYS.forEach(function (d) { hoursState[d[0]] = studioRanges(hoursStudio[d[2]]); });
     renderHoursRows();

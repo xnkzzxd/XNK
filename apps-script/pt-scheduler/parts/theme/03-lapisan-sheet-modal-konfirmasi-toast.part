@@ -250,11 +250,6 @@ button.avatar { border: 0; cursor: pointer; }
 .save-bar .sb-actions { display: flex; gap: 6px; }
 .settings-pane .btn-sm, .save-bar .btn-sm { min-height: 44px; }
 .settings-pane .seg button { height: 44px; }
-.hours-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) 16px minmax(0, 1fr); align-items: center; gap: 8px; }
-.hours-row .err-msg { grid-column: 1 / -1; }
-.hours-day { font-weight: 700; font-size: var(--fs-sm); }
-.hours-sep { text-align: center; color: var(--fg-muted); }
-.hours-row .input { text-align: center; padding-left: 8px; padding-right: 8px; }
 .field .hint:empty { display: none; }
 .err-msg { display: none; font-weight: 700; color: var(--fg); }
 .has-error .err-msg { display: block; }

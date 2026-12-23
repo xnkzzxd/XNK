@@ -5,17 +5,19 @@ screenshot approval.
 
 ## What it does
 
-- **Pengaturan → Jam Operasional:** each day has an open switch (off = tutup seharian), its opening and closing hour, and **+** for a break
-  (whole hours, up to 2 a day). A new break starts with the same hours as the other breaks in the form.
+- **Pengaturan → Jam Operasional:** one row per day (`06–12, 14–21`); tapping it opens dropdowns for the opening hours ("Tutup seharian" is one
+  of the choices) and up to 2 breaks ("Tidak ada" removes one). Only hours that still fit are offered. A new break ends at the same hour as
+  another day's break with the same start.
 - Break hours and closed days are not offered anywhere: portal, landing, coach info page, posters, reminder texts, suggested hours.
   A client booking that touches a break is refused. The panel can still book there and shows the usual warning.
 - **Session lengths** (T-3503) restart after the break: 45 minutes with a 12–14 break gives … 11.15, 14.00, 14.45.
+- **Coach → Jam kerja** uses the same rows and dropdowns (`jamBoxHtml` in app part 02, `jamPick` / `jamToggle`), up to 3 ranges a day.
 - **Jam kerja** may run across a studio break; the break is taken out. Hours saved for a day the studio closes are kept, unused, until it
   opens again. Opening and closing hour stay the outer limit.
 - Sessions already booked are never moved. Saving says how many now fall outside the opening hours.
 
-**Look (Zan, 2026-12-23: keep the original UI):** same card, row height and boxes as the original Jam Operasional; only the switch, **+** and
-the break rows are new. No column headings or extra sentences; the help sits behind the **?** next to the title (every Pengaturan section now shows ? instead of (i)). Day dividers and boxes use `--border-strong`.
+**Look (Zan, 2026-12-23):** no typed hour boxes and no + buttons, everything is a dropdown. No extra sentences; the help sits behind the **?**
+next to the title (every Pengaturan section now shows ? instead of (i)). Day dividers use `--border-strong`.
 
 ## Data
 
