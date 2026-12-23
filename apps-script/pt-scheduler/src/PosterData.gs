@@ -203,7 +203,10 @@ function _posterData_(opts) {
 
   const slotDays = _openSlotsCached_({ days: POSTER_LIMITS.slotsDays, coachId: multi && coach ? coach.id : '' }, new Date());
   const slots = slotDays.map(function(d) {
-    return { date: d.date, dow: d.dow, closed: d.closed, hours: d.hours.filter(function(h) { return h.free > 0 && !h.past && !h.off; }).map(function(h) { return h.hour; }) };
+    const open = d.hours.filter(function(h) { return h.free > 0 && !h.past && !h.off; });
+    if (!d.step) return { date: d.date, dow: d.dow, closed: d.closed, hours: open.map(function(h) { return h.hour; }) };
+    // T-3503: times = jam mulai sebenarnya. hours (dibaca poster lama) hanya yang tepat di jam bulat, supaya tidak pernah salah jam.
+    return { date: d.date, dow: d.dow, closed: d.closed, hours: open.filter(function(h) { return /:00$/.test(h.t); }).map(function(h) { return h.hour; }), times: open.map(function(h) { return h.t; }), step: true };
   });
 
   const results = _posterResultsFor_(coach, rows, ids, opts.period, today);

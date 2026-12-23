@@ -1077,8 +1077,8 @@ function logToSheet_(pesan, status = "INFO") {
 
 // ── 📂 CRUD ──────────────────────────────────────────────────────────────────
 
-const COACH_HEADERS = ["ID", "Nama Coach", "No WA", "Spesialisasi", "Foto URL", "Bio", "Pengalaman", "Status Aktif", "Headline", "Sertifikasi", "Prestasi", "Lokasi", "Instagram", "Foto File ID", "Bagi Hasil Tipe", "Bagi Hasil Nilai"];
-const COACH_KEYS = ['id', 'name', 'phone', 'specialty', 'photo', 'bio', 'experience', 'aktif', 'headline', 'certifications', 'achievements', 'location', 'instagram', 'photoFileId', 'shareType', 'shareValue'];
+const COACH_HEADERS = ["ID", "Nama Coach", "No WA", "Spesialisasi", "Foto URL", "Bio", "Pengalaman", "Status Aktif", "Headline", "Sertifikasi", "Prestasi", "Lokasi", "Instagram", "Foto File ID", "Bagi Hasil Tipe", "Bagi Hasil Nilai", "Durasi Sesi", "Jeda"];
+const COACH_KEYS = ['id', 'name', 'phone', 'specialty', 'photo', 'bio', 'experience', 'aktif', 'headline', 'certifications', 'achievements', 'location', 'instagram', 'photoFileId', 'shareType', 'shareValue', 'dur', 'gap'];
 const COACH_PUBLIC_KEYS = ['id', 'name', 'phone', 'specialty', 'photo', 'bio', 'experience', 'headline', 'certifications', 'achievements', 'location', 'instagram'];
 const COACH_LIST_KEYS = ['certifications', 'achievements'];
 const COACH_UNASSIGNED_TEXT = 'Belum Ditugaskan';   // teks lama; tidak pernah ditulis lagi (T-200)
@@ -1127,6 +1127,7 @@ function _coachesAll_() {
   for (let i = 1; i < data.length; i++) {
     const row = data[i];
     if (cell(row, 'id') === '') continue;
+    const sesi = _sesiCell_(cell(row, 'dur'), cell(row, 'gap'));   // T-3503: kosong = 60 menit tanpa jeda
     out.push({
       id: String(cell(row, 'id')), name: String(cell(row, 'name')), phone: String(cell(row, 'phone')),
       specialty: String(cell(row, 'specialty')), photo: String(cell(row, 'photo')), bio: String(cell(row, 'bio')),
@@ -1135,7 +1136,7 @@ function _coachesAll_() {
       headline: String(cell(row, 'headline')), certifications: _coachList_(cell(row, 'certifications')),
       achievements: _coachList_(cell(row, 'achievements')), location: String(cell(row, 'location')),
       instagram: String(cell(row, 'instagram')), photoFileId: String(cell(row, 'photoFileId')),
-      shareType: String(cell(row, 'shareType')), shareValue: cell(row, 'shareValue'), _row: i + 1
+      shareType: String(cell(row, 'shareType')), shareValue: cell(row, 'shareValue'), dur: sesi.dur, gap: sesi.gap, _row: i + 1
     });
   }
   return _coachSort_(out, PropertiesService.getScriptProperties().getProperty('COACH_ORDER'));
@@ -3039,7 +3040,9 @@ function _addRecurringInternal_(baseScheduleData, recurrenceRule, status, opts) 
     const groupId = 'RGRP-' + new Date().getTime();
     const [startY, startM, startD] = baseScheduleData.startDate.split('-').map(Number);
     const [hh, mm0] = baseScheduleData.time.split(':').map(Number);
-    const mm = status === 'unread' ? 0 : mm0;   // klien: sesi mulai di jam bulat
+    // Klien: sesi mulai di jam bulat, kecuali coach punya lama sesi sendiri (T-3503: jam di grid coach, lama dari server).
+    const grid = status === 'unread' && !!_stepCoachesFor_(baseScheduleData.coachId);
+    const mm = status === 'unread' && !grid ? 0 : mm0;
     const durationMin = parseInt(baseScheduleData.duration, 10) || 60;
 
     const weekdaySet = {};
@@ -3054,8 +3057,9 @@ function _addRecurringInternal_(baseScheduleData, recurrenceRule, status, opts) 
     while (plan.length < occurrences && safetyCounter < 400) {
       safetyCounter++;
       if (weekdaySet[_wibParts_(cursor).day]) {
-        const sessionStart = new Date(cursor);
-        const sessionEnd = new Date(sessionStart.getTime() + durationMin * 60000);
+        const span = grid ? _bookSpan_(new Date(_tzAt_(_wibParts_(cursor).date, two(hh) + ':' + two(mm) + ':00')).toISOString(), '', baseScheduleData.coachId) : null;
+        const sessionStart = span ? new Date(span.start) : new Date(cursor);
+        const sessionEnd = span ? new Date(span.end) : new Date(sessionStart.getTime() + durationMin * 60000);
         plan.push({
           start: sessionStart.toISOString(), end: sessionEnd.toISOString(),
           label: sessionStart.toLocaleDateString('id-ID', {weekday:'short', day:'numeric', month:'short'}) + ' ' + baseScheduleData.time
@@ -3093,7 +3097,7 @@ function _addRecurringInternal_(baseScheduleData, recurrenceRule, status, opts) 
       const clashes = [];
       plan.forEach(function(item) {
         _assertBookingHorizon_(item.start);
-        const p = _ownOverlap_(baseScheduleData.memberId, item.start, item.end, '', rows)
+        const p = _ownOverlap_(baseScheduleData.memberId, item.start, item.end, '', rows, grid)
           ? { code: 'mine', message: 'Kamu sudah punya sesi di jam itu.' }
           : _slotProblem_(item.start, item.end, '', false, '', rows, String(baseScheduleData.coachId || ''));
         if (!p) return;
@@ -3315,9 +3319,11 @@ function clientRescheduleSchedule(memberToken, scheduleId, newStart, newEnd, opt
 
 function _clientReschedule_(memberId, scheduleId, newStart, newEnd, soft) {
   try {
-    const snapped = _snapSlot_(newStart, newEnd);
-    newStart = snapped.start; newEnd = snapped.end;
-    _validateSlot_(newStart, newEnd);
+    const rawStart = newStart, rawEnd = newEnd, anyGrid = !!_stepCoachesFor_('');
+    if (!anyGrid) {
+      const hourly = _snapSlot_(rawStart, rawEnd);
+      _validateSlot_(hourly.start, hourly.end);
+    }
     const ver = _slotsVersion_();   // versi dulu, baru sheet (lihat _bustSlots_)
     const all = _getSchedulesAll_();
     const id = String(scheduleId == null ? '' : scheduleId);
@@ -3343,6 +3349,11 @@ function _clientReschedule_(memberId, scheduleId, newStart, newEnd, soft) {
       throw new Error('Reschedule mandiri sudah lewat batas waktu (minimal ' + _rescheduleCutoff_() + ' jam sebelum jadwal). Silakan hubungi Coach langsung via WhatsApp.');
     }
 
+    const keepCoach = _activeCoaches_().length > 1 ? String(row.coachId || '') : '';   // pindah jadwal: coach tetap sama
+    const snapped = _bookSpan_(rawStart, rawEnd, keepCoach);   // T-3503: grid dan lama sesi coach ini (bawaan: jam bulat)
+    newStart = snapped.start; newEnd = snapped.end;
+    if (anyGrid) _validateSlot_(newStart, newEnd);   // lama sesi dari server, jadi baru bisa dicek sesudah coach-nya diketahui
+
     // 4. Waktu BARU harus boleh dibooking; jadwal ini sendiri tidak dihitung.
     _assertBookingHorizon_(newStart);
     const holdMsg = _holdBookBlock_(memberId, newStart);   // Fase AD1
@@ -3352,8 +3363,7 @@ function _clientReschedule_(memberId, scheduleId, newStart, newEnd, soft) {
       ho.alternatives = []; ho.oldStart = row.start;
       return ho;
     }
-    const keepCoach = _activeCoaches_().length > 1 ? String(row.coachId || '') : '';   // pindah jadwal: coach tetap sama
-    const p = _ownOverlap_(memberId, newStart, newEnd, id, all)
+    const p = _ownOverlap_(memberId, newStart, newEnd, id, all, snapped.step)
       ? { code: 'mine', message: 'Kamu sudah punya sesi di jam itu.' }
       : _slotProblem_(newStart, newEnd, id, false, '', all, keepCoach);
     if (p) {
@@ -3434,13 +3444,15 @@ function _snapSlot_(start, end) {
 
 /**
  * Sesi klien sendiri yang bertumpuk dengan [start,end) (mis. dua coach), atau null. excludeId = jadwal yang sedang
- * dipindah. all = isi Schedules yang sudah dibaca pemanggil (opsional).
+ * dipindah. all = isi Schedules yang sudah dibaca pemanggil (opsional). exact = waktu sungguhan, tanpa pembulatan ke
+ * jam (T-3503: booking di grid coach; 08.45 tidak bentrok dengan 08.00–08.45).
  */
-function _ownOverlap_(memberId, start, end, excludeId, all) {
+function _ownOverlap_(memberId, start, end, excludeId, all, exact) {
   const s = new Date(start).getTime(), e = new Date(end).getTime();
   return (all || _getSchedulesAll_()).find(function(x) {
     const st = String(x.status || '').toLowerCase();
     if (st === 'available' || st === 'cancelled' || String(x.memberId).trim() !== String(memberId).trim() || String(x.id) === String(excludeId || '')) return false;
+    if (exact) return new Date(x.start).getTime() < e && new Date(x.end || x.start).getTime() > s;
     const bs = _hourFloor_(new Date(x.start).getTime()), be = Math.max(bs + (new Date(x.end || x.start).getTime() - new Date(x.start).getTime()), new Date(x.end || x.start).getTime());
     return bs < e && be > s;
   }) || null;
@@ -3476,7 +3488,8 @@ function clientBookSchedule(memberToken, scheduleData, opts) {
   const soft = !!(opts && opts.soft);
   scheduleData = scheduleData || {};
   const pickedCoachId = _requireClientCoach_(scheduleData.coachId);   // dua coach aktif atau lebih: wajib pilih coach
-  const snapped = _snapSlot_(scheduleData.start, scheduleData.end);
+  const rawStart = scheduleData.start;
+  const snapped = _bookSpan_(rawStart, scheduleData.end, pickedCoachId);   // T-3503: grid dan lama sesi coach (bawaan: jam bulat)
   scheduleData = { start: snapped.start, end: snapped.end, notes: scheduleData.notes };
   _validateSlot_(scheduleData.start, scheduleData.end);
 
@@ -3484,9 +3497,10 @@ function clientBookSchedule(memberToken, scheduleData, opts) {
   const memberName = String(member.row[1]);
   const phone = _normalizePhone_(member.row[2]);
   const notes = String(scheduleData.notes || '').slice(0, 500);
-  const duration = Math.round((new Date(scheduleData.end) - new Date(scheduleData.start)) / 60000);
+  let duration = Math.round((new Date(scheduleData.end) - new Date(scheduleData.start)) / 60000);
   const req = { start: scheduleData.start, end: scheduleData.end };
-  const sMs = new Date(req.start).getTime(), eMs = new Date(req.end).getTime();
+  const sMs = new Date(req.start).getTime();
+  let eMs = new Date(req.end).getTime();
 
   // Cek + tulis dalam satu lock supaya dua klien tidak bisa mengambil jam yang sama bersamaan.
   const lock = LockService.getScriptLock();
@@ -3496,6 +3510,18 @@ function clientBookSchedule(memberToken, scheduleData, opts) {
     const ver = _slotsVersion_();   // versi dulu, baru sheet (lihat _bustSlots_)
     const all = _getSchedulesAll_();   // satu kali baca untuk semua pengecekan di bawah
     const horizon = _portalHorizonDays_();
+    const cls = _memberClassContext_(member.row);
+    if (snapped.step && cls) {   // ikut sesi kelas yang sudah ada: lamanya mengikuti kelas itu, bukan bawaan coach
+      const joined = all.find(function(x) {
+        const st = String(x.status || '').toLowerCase();
+        return st !== 'available' && st !== 'cancelled' && _classKey_(x) === String(cls.classId) + '|' + sMs;
+      });
+      if (joined) {
+        eMs = new Date(joined.end).getTime();
+        req.end = scheduleData.end = new Date(eMs).toISOString();
+        duration = Math.round((eMs - sMs) / 60000);
+      }
+    }
     const conflict = function(code, message, alternatives) {
       const c = _bookConflict_(code, message, req, all, ver, _ownActiveRows_(memberId, all, ''), '', [], pickedCoachId);
       if (alternatives) c.alternatives = alternatives;
@@ -3520,7 +3546,6 @@ function clientBookSchedule(memberToken, scheduleData, opts) {
 
     // Klien di paket kelas: sesinya memakai Kelas ID (kelas, atau grup privat). Jam yang sudah dipakai kelas yang sama
     // tetap bisa diikuti selama Kapasitas belum penuh; jam baru memakai aturan slot biasa.
-    const cls = _memberClassContext_(member.row);
     let classKey = '';
     if (cls) {
       classKey = String(cls.classId) + '|' + sMs;
@@ -3546,7 +3571,7 @@ function clientBookSchedule(memberToken, scheduleData, opts) {
     }
     _assertQuota_(member.row, 1, all);
     _assertBookingHorizon_(req.start);
-    if (_ownOverlap_(memberId, req.start, req.end, '', all)) {
+    if (_ownOverlap_(memberId, req.start, req.end, '', all, snapped.step)) {
       const msg = 'Kamu sudah punya sesi di jam itu.';
       if (!soft) throw new Error(msg);
       return conflict('mine', msg);
@@ -6141,11 +6166,16 @@ function _coachAvailableAt_(coachId, rules, timeOff, date, hour, dow) {
   });
 }
 
+/** Murni: jam kosong. Coach per jam (bawaan) lewat _freeHours_; ada coach dengan lama sesi / jeda sendiri: _freeSteps_ (DurasiSesi.gs). */
+function _freeSlots_(o) {
+  return _stepCoaches_(o.coaches || [], o.onlyCoach) ? _freeSteps_(o) : _freeHours_(o);
+}
+
 /**
  * Murni. in: { businessHours, coaches:[{id}], rules, timeOff, bookings:[{start,end,coachId}], from:'YYYY-MM-DD', days, now:Date }
  * out: [{ date, dow, closed, hours:[{hour, free}] }] — hanya jam di dalam jam operasional studio.
  */
-function _freeSlots_(o) {
+function _freeHours_(o) {
   let coaches = (o.coaches && o.coaches.length) ? o.coaches : [{ id: '' }];
   // onlyCoach: jam kosong SATU coach (klien memilih coach dulu). Kursinya terpakai oleh booking coach itu; booking
   // yang belum ditugaskan mengambil kursi coach lain yang masih kosong, dan baru menutup jam ini kalau tidak ada lagi.
@@ -6249,10 +6279,10 @@ function _openSlotsCached_(opts, now, all, refresh, ver) {
   if (!_validDate_(from) || from < today.date || from > _addDaysIso_(today.date, 62)) from = today.date;
   const days = Math.max(1, Math.min(62, parseInt(opts.days, 10) || 7));
   // coachId: jam kosong satu coach (dua coach aktif atau lebih). Coach tidak aktif: tidak ada jam.
-  const coaches = _activeCoaches_().map(function(c) { return { id: c.id }; });
+  const coaches = _activeCoaches_().map(_slotCoach_);
   const only = String(opts.coachId || '').trim();
   if (only && !coaches.some(function(c) { return c.id === only; })) return [];
-  const key = 'openslots:' + ver + ':' + today.date + 'T' + today.hour + ':' + from + ':' + days + ':' + only;
+  const key = 'openslots:' + ver + ':' + today.date + 'T' + today.hour + ':' + from + ':' + days + ':' + only + _slotsKeyExtra_(_stepCoaches_(coaches, only), now);
   let cache = null;
   try { cache = CacheService.getScriptCache(); } catch (e) {}
   if (cache && !refresh) {
@@ -6301,9 +6331,9 @@ function getCoachStatus(coachId) {
   if (busy) return { state: 'sesi' };
   const mine = rules.filter(function(r) { return r.coachId === self.id; });
   if (mine.length && !mine.some(function(r) { return r.hari === COACH_DAY_NAMES[wib.day]; })) return { state: 'libur' };
-  const day = _freeSlots_({ businessHours: _businessHours_(), coaches: [{ id: self.id }], rules: rules, timeOff: timeOff, bookings: _slotBookings_(), from: wib.date, days: 1, now: now })[0];
+  const day = _freeSlots_({ businessHours: _businessHours_(), coaches: [_slotCoach_(self)], rules: rules, timeOff: timeOff, bookings: _slotBookings_(), from: wib.date, days: 1, now: now })[0];
   const next = day.hours.find(function(x) { return x.free > 0; });
-  return next ? { state: 'tersedia', next: ('0' + next.hour).slice(-2) + ':00' } : { state: 'tutup' };
+  return next ? { state: 'tersedia', next: _slotTime_(next) } : { state: 'tutup' };
 }
 
 /** Publik (adapter lama): bentuk keluaran getPublicAvailability dari mesin slot, 14 hari, per coach. */
@@ -6314,8 +6344,8 @@ function _availabilityAdapter_() {
   const results = [];
   coaches.forEach(function(c) {
     if (!rules.some(function(r) { return r.coachId === c.id; })) return;   // tanpa aturan: perilaku lama = tidak ada baris
-    _freeSlots_({ businessHours: _businessHours_(), coaches: [{ id: c.id }], rules: rules, timeOff: timeOff, bookings: bookings, from: _wibParts_(now).date, days: 14, now: now }).forEach(function(day) {
-      const slots = day.hours.filter(function(x) { return x.free > 0; }).map(function(x) { return ('0' + x.hour).slice(-2) + ':00'; });
+    _freeSlots_({ businessHours: _businessHours_(), coaches: [_slotCoach_(c)], rules: rules, timeOff: timeOff, bookings: bookings, from: _wibParts_(now).date, days: 14, now: now }).forEach(function(day) {
+      const slots = day.hours.filter(function(x) { return x.free > 0; }).map(_slotTime_);
       if (slots.length) results.push({ coachId: c.id, coachName: c.name, date: day.date, availableSlots: slots });
     });
   });
@@ -6349,12 +6379,20 @@ function _slotProblem_(start, end, excludeId, allowPast, joinClassKey, all, coac
   if (isNaN(s.getTime()) || isNaN(e.getTime()) || e <= s) return { code: 'closed', message: 'Waktu jadwal tidak valid.' };
   if (!allowPast && s.getTime() <= Date.now()) return { code: 'past', message: 'Jam ini sudah lewat.' };
   const bh = _businessHours_();
-  const coaches = _activeCoaches_().map(function(c) { return { id: c.id }; });
+  const coaches = _activeCoaches_().map(_slotCoach_);
   const rules = _coachRules_(), off = _coachTimeOff_(false);
   const bookings = (all || _getSchedulesAll_()).filter(function(x) {
     const st = String(x.status || '').toLowerCase();
     return st !== 'available' && st !== 'cancelled' && String(x.id) !== String(excludeId || '') && !(joinClassKey && _classKey_(x) === joinClassKey);
   }).map(function(x) { return { start: x.start, end: x.end, coachId: String(x.coachId || ''), classKey: _classKey_(x) }; });
+  const list = _stepCoaches_(coaches, String(coachId || ''));
+  if (list) {   // T-3503: coach dengan lama sesi / jeda sendiri. Klien: tepat di grid; panel & ikut kelas: rentangnya saja
+    const joining = !!joinClassKey && (all || _getSchedulesAll_()).some(function(x) {
+      const st = String(x.status || '').toLowerCase();
+      return st !== 'available' && st !== 'cancelled' && _classKey_(x) === joinClassKey;
+    });
+    return _stepProblem_(s, e, { list: list, coaches: coaches, bh: bh, rules: rules, off: off, bookings: bookings, coachId: String(coachId || ''), grid: !allowPast && !joining });
+  }
   const cache = {};
   for (let t = _hourFloor_(s.getTime()); t < e.getTime(); t += 3600000) {
     const w = _wibParts_(new Date(t));
@@ -6383,6 +6421,7 @@ function _slotWarnings_(start, end, excludeId, coachId) {
  * Jam h cocok kalau jam h .. h+ceil(durasi/60)-1 di hari itu semuanya kosong (free>0, bukan off, bukan past).
  * Urutan: 'day' = hari yang sama, paling dekat ke jam diminta (jam yang lebih siang menang kalau seri), maks 2;
  * 'hour' = jam yang sama 1–7 hari berikutnya; 'near' = sisanya, paling dekat ke waktu diminta. Total maks n.
+ * Hari dengan step (T-3503): tiap jam mulai dicek sendiri, lamanya dari slot itu, dan hasilnya juga membawa t dan dur.
  * → [{ start, end, date, hour, group }]
  */
 function _slotAlternatives_(days, req, o) {
@@ -6392,10 +6431,11 @@ function _slotAlternatives_(days, req, o) {
   if (isNaN(rs) || isNaN(re) || re <= rs) return [];
   const dur = re - rs, need = Math.max(1, Math.ceil(dur / 3600000));
   const rw = _wibParts_(new Date(rs));
-  const own = [];
+  const own = [], ownReal = [];
   (o.own || []).forEach(function(b) {
     const s = new Date(b.start).getTime(), e = new Date(b.end || b.start).getTime();
     if (isNaN(s) || isNaN(e)) return;
+    ownReal.push({ s: s, e: e });
     const bs = _hourFloor_(s);   // sama dengan server: dari jam bulat, sampai akhir sesungguhnya
     own.push({ s: bs, e: Math.max(bs + (e - s), e) });
   });
@@ -6403,6 +6443,16 @@ function _slotAlternatives_(days, req, o) {
   (o.avoid || []).forEach(function(a) { const t = new Date(a).getTime(); if (!isNaN(t)) avoid[t] = true; });
   const pool = [];
   (days || []).forEach(function(d) {
+    if (d.step) {
+      Array.from(d.hours || []).forEach(function(x) {
+        if (!(x.free > 0) || x.off || x.past) return;
+        const s = _tzAt_(d.date, x.t + ':00'), e = s + x.dur * 60000;
+        if (s === rs || avoid[s] || ownReal.some(function(b) { return b.s < e && b.e > s; })) return;
+        const p = x.t.split(':');
+        pool.push({ s: s, e: e, date: d.date, hour: x.hour, at: Number(p[0]) + Number(p[1]) / 60, t: x.t, dur: x.dur });
+      });
+      return;
+    }
     const byHour = {};
     Array.from(d.hours || []).forEach(function(x) { byHour[x.hour] = x; });
     Array.from(d.hours || []).forEach(function(x) {
@@ -6413,20 +6463,23 @@ function _slotAlternatives_(days, req, o) {
       const s = _tzAt_(d.date, ('0' + x.hour).slice(-2) + ':00:00'), e = s + dur;
       if (s === rs || avoid[s]) return;
       if (own.some(function(b) { return b.s < e && b.e > s; })) return;
-      pool.push({ s: s, e: e, date: d.date, hour: x.hour });
+      pool.push({ s: s, e: e, date: d.date, hour: x.hour, at: x.hour });
     });
   });
   const dayGap = function(date) { return Math.round((Date.parse(date + 'T00:00:00Z') - Date.parse(rw.date + 'T00:00:00Z')) / 86400000); };
+  const rt = _tzTime_(rs).split(':'), want = (days || []).some(function(d) { return d.step; }) ? Number(rt[0]) + Number(rt[1]) / 60 : rw.hour;
   const picked = [], seen = {};
   const take = function(c, group) {
     if (picked.length >= n || seen[c.s]) return;
     seen[c.s] = true;
-    picked.push({ start: new Date(c.s).toISOString(), end: new Date(c.e).toISOString(), date: c.date, hour: c.hour, group: group });
+    const alt = { start: new Date(c.s).toISOString(), end: new Date(c.e).toISOString(), date: c.date, hour: c.hour, group: group };
+    if (c.t) { alt.t = c.t; alt.dur = c.dur; }
+    picked.push(alt);
   };
   pool.filter(function(c) { return c.date === rw.date; })
-    .sort(function(a, b) { return Math.abs(a.hour - rw.hour) - Math.abs(b.hour - rw.hour) || b.hour - a.hour; })
+    .sort(function(a, b) { return Math.abs(a.at - want) - Math.abs(b.at - want) || b.at - a.at; })
     .slice(0, 2).forEach(function(c) { take(c, 'day'); });
-  pool.filter(function(c) { const g = dayGap(c.date); return c.hour === rw.hour && g >= 1 && g <= 7; })
+  pool.filter(function(c) { const g = dayGap(c.date); return c.at === want && g >= 1 && g <= 7; })
     .sort(function(a, b) { return a.s - b.s; })
     .forEach(function(c) { take(c, 'hour'); });
   pool.slice().sort(function(a, b) { return Math.abs(a.s - rs) - Math.abs(b.s - rs) || b.s - a.s; })
@@ -6450,7 +6503,7 @@ function _bookConflict_(code, message, req, all, ver, own, excludeId, avoid, coa
   if (excludeId) {
     const rest = all.filter(function(x) { return String(x.id) !== String(excludeId); });
     days = _freeSlots_({
-      businessHours: _businessHours_(), coaches: _activeCoaches_().map(function(c) { return { id: c.id }; }), onlyCoach: coachId,
+      businessHours: _businessHours_(), coaches: _activeCoaches_().map(_slotCoach_), onlyCoach: coachId,
       rules: _coachRules_(), timeOff: _coachTimeOff_(false), bookings: _slotBookings_(rest), from: _wibParts_(now).date, days: horizon, now: now
     });
   }
@@ -6499,16 +6552,25 @@ function getCoachAvailability(token, coachId) {
   return {
     coachId: id, week: week, hasRules: _coachRules_().some(function(r) { return r.coachId === id; }),
     timeOff: _coachTimeOff_(true).filter(function(o) { return o.coachId === id && o.to >= cutoff; }),
-    businessHours: _businessHours_()
+    businessHours: _businessHours_(),
+    sesi: _coachSesi_(id)   // T-3503: {dur, gap} dalam menit; bawaan 60 / 0
   };
 }
 
-/** week = { senin: [[6,10],[16,20]], ... }. Menggantikan semua aturan coach itu. week kosong = ikut jam operasional. */
-function saveCoachAvailabilityImpl_(token, coachId, week) {
+function _coachSesi_(coachId) {
+  const c = _activeCoaches_().find(function(x) { return x.id === coachId; });
+  return { dur: c ? c.dur : 60, gap: c ? c.gap : 0 };
+}
+
+/** week = { senin: [[6,10],[16,20]], ... }. Menggantikan semua aturan coach itu. week kosong = ikut jam operasional.
+ *  sesi = {dur, gap} (menit, opsional; tanpa itu lama sesi & jeda tidak disentuh). Sesi yang sudah dibooking tidak pernah
+ *  dipindah: jawabannya membawa offGrid = jumlah sesi mendatang yang tidak pas dengan jam baru. */
+function saveCoachAvailabilityImpl_(token, coachId, week, sesi) {
   requireAdmin_(token);
   coachId = String(coachId || '');
   if (!_activeCoaches_().some(function(c) { return c.id === coachId; })) throw new Error('Pilih coach yang aktif.');
   week = week || {};
+  const setSesi = sesi && typeof sesi === 'object' ? _sesiValidate_(sesi) : null;
   const bh = _businessHours_();
   const rows = [];
   COACH_DAY_NAMES.forEach(function(day, dow) {
@@ -6529,15 +6591,25 @@ function saveCoachAvailabilityImpl_(token, coachId, week) {
     const data = sheet.getDataRange().getValues();
     for (let i = data.length - 1; i >= 1; i--) if (String(data[i][0]).trim() === coachId) sheet.deleteRow(i + 1);
     rows.forEach(function(r) { _appendRow_(sheet, r); });
+    if (setSesi) {
+      const ctx = _ensureCoachSchema_(), row = _coachesAll_().find(function(c) { return c.id === coachId; })._row;
+      ctx.sheet.getRange(row, ctx.idx.dur + 1).setValue(setSesi.dur === 60 ? '' : setSesi.dur);   // bawaan = kosong
+      ctx.sheet.getRange(row, ctx.idx.gap + 1).setValue(setSesi.gap || '');
+    }
     _bustSlots_();   // sesudah menulis: buang cache jam kosong
-    return { status: 'success', count: rows.length };
+    const out = { status: 'success', count: rows.length };
+    if (setSesi) {
+      out.sesi = setSesi;
+      out.offGrid = _offGridCount_(coachId, setSesi, rows.map(function(r) { return { coachId: r[0], hari: r[1], startHour: _hourCell_(r[2]), endHour: _hourCell_(r[3]) }; }));
+    }
+    return out;
   } finally {
     lock.releaseLock();
   }
 }
 
 function _timeOffClashes_(coachId, o) {
-  const out = [];
+  const out = [], step = _isStep_(_coachSesi_(coachId));
   _getSchedulesAll_().forEach(function(s) {
     const st = String(s.status || '').toLowerCase();
     if (st === 'completed' || st === 'cancelled' || st === 'available') return;
@@ -6546,7 +6618,10 @@ function _timeOffClashes_(coachId, o) {
     if (isNaN(d.getTime())) return;
     const w = _wibParts_(d);
     if (w.date < o.from || w.date > o.to) return;
-    if (o.hourFrom !== null && !(w.hour >= o.hourFrom && w.hour < o.hourTo)) return;
+    if (o.hourFrom !== null && !(w.hour >= o.hourFrom && w.hour < o.hourTo)) {
+      // T-3503: sesi 09.30–10.15 juga bentrok dengan cuti mulai jam 10.
+      if (!step || w.hour >= o.hourTo || new Date(s.end || s.start).getTime() <= _tzAt_(w.date, ('0' + o.hourFrom).slice(-2) + ':00:00')) return;
+    }
     out.push({ scheduleId: s.id, memberId: s.memberId, memberName: s.title, phone: s.phone, start: s.start, end: s.end });
   });
   return out;
@@ -9077,9 +9152,9 @@ function setCoachOrder(token, ids) {
   try { return setCoachOrderImpl_(token, ids); } finally { _bustShared_(); }
 }
 
-function saveCoachAvailability(token, coachId, week) {
+function saveCoachAvailability(token, coachId, week, sesi) {
   requireAdmin_(token);
-  try { return saveCoachAvailabilityImpl_(token, coachId, week); } finally { _bustShared_(); }
+  try { return saveCoachAvailabilityImpl_(token, coachId, week, sesi); } finally { _bustShared_(); }
 }
 
 function savePackage(token, data) {
