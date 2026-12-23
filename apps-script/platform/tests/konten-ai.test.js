@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomBytes, randomUUID } = require('node:crypto');
-const { makeEngine, assign, settleStatus, nextLabel, encrypt, decrypt, detectProvider, chatModels, candidates, classify, modelClass } = require('../adapters/konten-ai.js');
+const { generate, makeEngine, assign, settleStatus, nextLabel, encrypt, decrypt, detectProvider, chatModels, candidates, classify, modelClass } = require('../adapters/konten-ai.js');
 const { fakeAi, GEM, GROQ } = require('./fake-ai.js');
 
 const ENC = randomBytes(32).toString('base64');
@@ -300,4 +300,11 @@ test('Gemini per-minute 429 is a rate limit, not an empty balance', async () => 
   assert.equal(e.kind, 'quota');
   assert.equal(e.wait, 12);
   assert.equal(classify('gemini', 429, body.replace('limit: 10', 'limit: 0')).kind, 'billing');
+});
+
+test('an overloaded AI gets one second try; a second refusal is passed on', async () => {
+  let n = 0;
+  const busy = (times) => async () => (++n <= times ? new Response('{"error":{"message":"overloaded"}}', { status: 503 }) : new Response(JSON.stringify({ choices: [{ message: { content: 'Siap' } }] }), { status: 200 }));
+  assert.equal((await generate(busy(1), { provider: 'groq', key: GROQ(1), model: 'llama-3.3-70b-versatile', prompt: 'x' })).text, 'Siap'); assert.equal(n, 2);
+  n = 0; await assert.rejects(generate(busy(9), { provider: 'groq', key: GROQ(1), model: 'llama-3.3-70b-versatile', prompt: 'x' }), /gangguan/); assert.equal(n, 2);
 });

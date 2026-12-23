@@ -306,11 +306,13 @@ function geminiThink(model = '') {
  */
 async function generate(fetchFn, input) {
   let r;
+  const t0 = Date.now();
   try { r = await generateOnce(fetchFn, input); }
   catch (e) {
-    // a short per-minute limit: wait once, then try again
-    if (e.kind !== 'quota' || !e.wait || e.wait > 15) throw e;
-    await new Promise((ok) => setTimeout(ok, e.wait * 1000 + 300));
+    // a short per-minute limit, or an AI that said at once it is overloaded (5xx): wait once, then try again
+    const wait = e.kind === 'quota' ? e.wait : e.status >= 500 && Date.now() - t0 < 15000 ? 2 : 0;
+    if (!wait || wait > 15) throw e;
+    await new Promise((ok) => setTimeout(ok, wait * 1000 + 300));
     r = await generateOnce(fetchFn, input);
   }
   if (!String(r.text || '').trim()) throw new AiError('Jawaban kosong dari AI.', { kind: 'other' });
