@@ -88,8 +88,8 @@ test('checkout Windows (akhiran CRLF) menghasilkan Library yang sama persis', ()
 test('tidak ada teks "XNK" yang tampil ke coach atau klien di kode Library (nama usaha dipakai)', () => {
   const { files } = lib.build();
   const own = new Set(fs.readdirSync(path.join(__dirname, '..', 'lib-extra')).concat(['LibTabel.gs', 'LibVersi.gs']));
-  // Sengaja tetap: pengenal teknis, PRODID kalender, nama folder Drive di akun coach sendiri.
-  const KEEP = /PRODID:-\/\/XNK\/\/|createFolder\('XNK |'XNK Backup'|XNK_[A-Z]|XNKOffline|XNKHostLocal|XNKAndroid|XNKiOS|xnk_|^\s*XNK Personal Training —|<title>XNK Personal Training<\/title>|>XNK<\/a>|poweredBy: '(Powered by|Didukung) XNK'|Dari XNK|Ditulis tim XNK/g;   // Dari XNK: tips dari Content Manager (T-3554), sengaja bernama XNK
+  // Sengaja tetap: pengenal teknis, PRODID kalender, nama folder Drive di akun coach sendiri, ajakan coach ke coach lain (D77).
+  const KEEP = /'Saya pakai XNK Coach untuk |PRODID:-\/\/XNK\/\/|createFolder\('XNK |'XNK Backup'|XNK_[A-Z]|XNKOffline|XNKHostLocal|XNKAndroid|XNKiOS|xnk_|^\s*XNK Personal Training —|<title>XNK Personal Training<\/title>|>XNK<\/a>|poweredBy: '(Powered by|Didukung) XNK'|Dari XNK|Ditulis tim XNK/g;   // Dari XNK: tips dari Content Manager (T-3554), sengaja bernama XNK
   const bad = [];
   for (const [f, t] of Object.entries(files)) {
     if (own.has(f) || !/\.(gs|html)$/.test(f)) continue;

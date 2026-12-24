@@ -276,9 +276,10 @@
         q[t][c] = { normal: n, price: p, months: 0, code: code === 'HEMAT50' ? 'HEMAT50' : '' };
       });
     });
-    var out = { on: true, banner: { id: 1, text: 'Diskon 20% untuk coach sampai akhir bulan.' }, invite: 'https://xnkcoach.id/daftar?ajak=demo' };
+    var out = { on: true, banner: { id: 1, text: 'Diskon 20% untuk coach sampai akhir bulan.' }, 
+      invite: { link: 'https://xnkcoach.id/daftar?ajak=demo', invited: 3, paid: 1, free: 1, reward: /[?&]ajakpro\b/.test(location.search) ? 'pro' : 'bill' } };
     if (req.quotes) {
-      out.quotes = q; out.discount = { pct: 20, note: 'Diskon coach 20%' };
+      out.quotes = q; out.discount = { kind: 'pct', value: 20 };
       if (code) out.code = code === 'HEMAT50' ? { ok: true, code: code, kind: 'pct', value: 50, months: 0 } : { ok: false, msg: 'Kode tidak ditemukan.' };
     }
     return out;

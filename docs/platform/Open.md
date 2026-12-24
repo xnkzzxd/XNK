@@ -133,7 +133,7 @@ Rule #1 (screens stay the same) holds for the move itself. These come after it a
 | D74 | Trial or plan ends with more clients than the new limit | **The coach picks which clients stay active** (3 on Free); the others go on hold (data kept, no booking) until the coach upgrades. |
 | D75 | Client with two coaches | **Separate login per coach** (as today); each coach's data stays apart. |
 | D76 | Verified badge | **None for now**; ratings and reviews are the trust signal. |
-| D77 | Referral | Each coach gets an invite link; **one free month for the inviter per invited coach who pays** their first month; tracked in XNK HQ. |
+| D77 | Referral | Each coach gets an invite link; **one free month for the inviter per invited coach who pays** their first month; tracked in XNK HQ. Without a paid plan: one month of Pro (Zan, 24 Dec 2026). |
 | D78 | Owner's landing xnkbooking.my.id | **Redirects to xnkcoach.id/xnk** once coach pages exist (Wave 8); the owner's page becomes the same template as other coaches. |
 | D79 | What a Free coach's clients see | **The same portal with paid parts hidden**; no locked items, no XNK ads. |
 | D80 | Coach onboarding | **A guided tour** after sign-up, like the client guide (dark screen, one step at a time). |
