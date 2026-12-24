@@ -2071,7 +2071,7 @@ function createHq2(o) {
       });
     }
     const X = await snapshot();
-    const told = await tell(X, slug, 'akun XNK Coach Anda sudah dibuat', 'Akun coach Anda sudah siap.\nAlamat: ' + appUrl + '/' + slug + '/\nPIN masuk: ' + made.pin + '\n\nGanti PIN setelah masuk (Pengaturan → Akun).');
+    const told = await tell(X, slug, 'akun XNK Coach Anda sudah dibuat', 'Akun coach Anda sudah siap.\nAlamat: ' + appUrl + '/' + slug + '/\nPIN masuk: ' + made.pin + '\n\nGanti PIN setelah masuk (Pengaturan → Keamanan).');
     await log(slug, 'Coach dibuat (' + (start === 'trial' ? 'Pro trial 14 hari' : tierName(start)) + ')', 'owner', told);
     if (start !== 'trial') await sync(slug, true);
     const out = { coach: coachView(await snapshot(), slug, await logOf(slug)), notified: told };
@@ -2145,7 +2145,7 @@ function createHq2(o) {
       await tx`update tenant_state set version = version + 1, updated_at = now() where tenant_id = ${slug}`;
     });
     const X = await snapshot();
-    const told = await tell(X, slug, 'PIN baru panel coach', 'PIN masuk panel coach Anda diganti oleh XNK.\nPIN baru: ' + pin + '\n\nGanti PIN setelah masuk (Pengaturan → Akun).');
+    const told = await tell(X, slug, 'PIN baru panel coach', 'PIN masuk panel coach Anda diganti oleh XNK.\nPIN baru: ' + pin + '\n\nGanti PIN setelah masuk (Pengaturan → Keamanan).');
     await log(slug, 'PIN direset', 'owner', told);
     const out = { coach: coachView(X, slug, await logOf(slug)), notified: told };
     if (!told) { out.notice = 'Email ke coach belum bisa dikirim. PIN baru: ' + pin; out.pin = pin; }
