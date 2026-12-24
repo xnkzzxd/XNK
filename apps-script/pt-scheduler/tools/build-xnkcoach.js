@@ -204,7 +204,12 @@ function buildXnkcoach(opts) {
       const sm = fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8');
       if (!sm.includes(`<loc>${ORIGIN}/en/</loc>`)) fs.writeFileSync(path.join(out, 'sitemap.xml'), sm.replace(`  <url><loc>${ORIGIN}/</loc></url>\n`, m => m + `  <url><loc>${ORIGIN}/en/</loc></url>\n`));
     }
-    redirects += '/en /en/ 301\n';
+    // The English sign-up page (same five steps, country list, every call in English).
+    const su = en.enSignup(fs.readFileSync(path.join(out, 'daftar', 'index.html'), 'utf8'), { origin: ORIGIN });
+    if (su.missing.length) throw new Error('build-xnkcoach: English sign-up text missing in i18n/site-en.json: ' + su.missing.slice(0, 5).join(' | '));
+    fs.mkdirSync(path.join(out, 'en', 'signup'), { recursive: true });
+    fs.writeFileSync(path.join(out, 'en', 'signup', 'index.html'), su.html);
+    redirects += '/en /en/ 301\n/en/signup /en/signup/ 301\n';
   }
   // The market's planned addresses (Open.md §2) lead to the existing search: the coach list in the landing's Masuk sheet (#masuk opens it) and the city pages.
   if (opts.hub) redirects += '/cari /#masuk 301\n/cari/ /#masuk 301\n/kota/:city /personal-trainer/:city/ 301\n/kota/:city/ /personal-trainer/:city/ 301\n';

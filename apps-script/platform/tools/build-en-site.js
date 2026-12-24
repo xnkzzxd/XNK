@@ -147,4 +147,65 @@ function idWithEn(idHtml, origin) {
     .replace(/(<footer[\s\S]*?<nav class="links"[^>]*>[\s\S]*?)(<\/nav>)/, '$1<a href="/en/" hreflang="en">English</a>$2');
 }
 
-module.exports = { enLanding, idWithEn, LINKS, CATALOG, KEEP };
+// ── The English sign-up page /en/signup/ (from the built /daftar/ page) ─────────────────────────────────────────
+// Same five steps. Step 1 gets a country list (phone numbers are read as local numbers of that country, + for any
+// other); every call to the engine carries lang 'en', so errors, emails and the new account are English. The country
+// starts from the browser's region and can be changed (Zan's rule for automatic settings).
+function countryOptions() {
+  const { DIAL } = require(path.join(__dirname, '..', 'adapters', 'countries.js'));
+  const names = new Intl.DisplayNames(['en'], { type: 'region' });
+  return Object.keys(DIAL).map(c => { let n = ''; try { n = names.of(c); } catch (e) { /* unknown code */ } return [c, n]; })
+    .filter(([c, n]) => n && n !== c && c !== 'ID')
+    .sort((a, b) => a[1].localeCompare(b[1], 'en'))
+    .map(([c, n]) => `<option value="${c}" data-dial="${DIAL[c]}">${n.replace(/&/g, '&amp;')}</option>`).join('');
+}
+const SIGNUP_SWAPS = [
+  // Step 1: country before the number, a neutral number example.
+  ['<label for="f-wa">WhatsApp</label>', '<label for="f-country">Country</label>\n      <div class="row"><select id="f-country" autocomplete="country" required><option value="">Choose your country</option>__COUNTRIES__<option value="ID" data-dial="62">Indonesia</option></select></div>\n      <label for="f-wa">WhatsApp</label>'],
+  ['placeholder="0812 3456 7890"', 'placeholder="Phone number"'],
+  ['<em>(opsional)</em>', '<em>(optional)</em>'],
+  ['</a> dan <a', '</a> and <a'],
+  ['placeholder="Purwokerto"', 'placeholder="London"'],
+  ['placeholder="Contoh: Coach Budi"', 'placeholder="For example: Coach Sam"'],
+  // Script: the number check, the language of every call, the Turnstile language, dates, the address after the link.
+  ["  function waOk(v) { var d = String(v).replace(/\\D/g, ''); if (d[0] === '0') d = '62' + d.slice(1); else if (d[0] === '8') d = '62' + d; return /^62\\d{8,13}$/.test(d); }",
+   "  function waOk(v) { var raw = String(v).trim(), d = raw.replace(/\\D/g, ''), o = $('f-country').selectedOptions[0];\n    if (/^\\+/.test(raw)) { } else if (/^00/.test(d)) d = d.slice(2); else { if (!o || !o.value) return false; d = o.dataset.dial + d.replace(/^0+/, ''); }\n    return /^62/.test(d) ? /^62\\d{8,13}$/.test(d) : /^[1-9]\\d{7,14}$/.test(d); }\n  (function () { var r = ((navigator.languages && navigator.languages[0]) || navigator.language || '').split('-')[1], s = $('f-country');\n    if (r && s.querySelector('option[value=\"' + r.toUpperCase() + '\"]')) s.value = r.toUpperCase(); })();"],
+  ["body: JSON.stringify(body) })", "body: JSON.stringify(Object.assign({ lang: 'en' }, body)) })"],
+  ["    if (!waOk(wa)) return errOf(1,", "    if (!$('f-country').value) return errOf(1, 'Choose your country.');\n    if (!waOk(wa)) return errOf(1,"],
+  ["form.name = name; form.wa = wa; form.email = email;", "form.name = name; form.wa = wa; form.email = email; form.country = $('f-country').value;"],
+  ["language: 'id'", "language: 'en'"],
+  ["var m = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']", "var m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']"],
+  ["history.replaceState(null, '', '/daftar/')", "history.replaceState(null, '', '/en/signup/')"],
+  ["$('d-page').textContent = 'coach.xnkcoach.id/' + d.slug;", "$('d-page').textContent = String(d.panel || '').replace(/^https:\\/\\//, '');"],
+];
+const SIGNUP_CSS = '.row select { flex: 1; min-width: 0; width: 100%; border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 1rem; padding: .8rem; outline: 0; min-height: 2.9rem; }\n.row select:focus-visible { outline: 0; }\n</style>';
+
+function enSignup(idHtml, opts) {
+  const o = opts || {};
+  const origin = o.origin || 'https://xnkcoach.id';
+  const catalog = o.catalog || load(CATALOG);
+  const keep = new Set(o.keep || load(KEEP));
+  let h = idHtml;
+  for (const [a, b] of SIGNUP_SWAPS) {
+    if (!h.includes(a)) throw new Error('build-en-site: sign-up page changed, not found: ' + a.slice(0, 60));
+    h = h.split(a).join(b.split('__COUNTRIES__').join(countryOptions()));
+  }
+  h = h.replace('</style>', SIGNUP_CSS);
+  const before = i18n.extract({ 'index.html': h });
+  const missing = [...before.keys()].filter(k => !keep.has(k) && !catalog[k] && !COUNTRY_NAMES().has(k));
+  h = i18n.translate({ 'index.html': h }, catalog, keep).files['index.html'];
+  h = metas(h, lookup(catalog, keep));
+  h = h.replace(/<title>([^<]*)<\/title>/, (m, t) => '<title>' + (lookup(catalog, keep)(t) || t) + '</title>');
+  for (const [a, b] of LINKS) h = h.split(`href="${a}`).join(`href="${b}`);
+  h = h.split('href="/#masuk"').join('href="/en/#masuk"').split('href="/"').join('href="/en/"');
+  h = h.replace('<html lang="id">', '<html lang="en">')
+    .replace(`<link rel="canonical" href="${origin}/daftar/">`, `<link rel="canonical" href="${origin}/en/signup/">\n<link rel="alternate" hreflang="id" href="${origin}/daftar/">\n<link rel="alternate" hreflang="en" href="${origin}/en/signup/">`);
+  return { html: h, missing };
+}
+let countryNames = null;
+function COUNTRY_NAMES() {
+  if (!countryNames) countryNames = new Set([...countryOptions().matchAll(/>([^<]+)<\/option>/g)].map(m => m[1]).concat(['Indonesia']));
+  return countryNames;
+}
+
+module.exports = { enLanding, idWithEn, enSignup, LINKS, CATALOG, KEEP };

@@ -46,6 +46,8 @@ test('with the flag only the Indonesian head, footer link and sitemap change', (
   assert.equal((b.match(/hreflang="en">English</g) || []).length, 1);
   assert.ok(read(on, 'sitemap.xml').includes('<loc>https://xnkcoach.id/en/</loc>'));
   assert.ok(read(on, '_redirects').includes('/en /en/ 301'));
+  assert.ok(fs.existsSync(path.join(on, 'en', 'signup', 'index.html')));
+  assert.ok(!fs.existsSync(path.join(off, 'en', 'signup', 'index.html')));
 });
 
 test('the English page is in English, in US dollars, with English links', () => {

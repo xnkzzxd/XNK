@@ -164,6 +164,7 @@ string into `t('key')` calls would touch thousands of lines and risk the Indones
 - [x] **T-3405** Wave 5: content — exercise notes, cues, templates in English; USDA food list.
 - [~] **T-3406** Wave 6: xnkcoach.id/en, English sign-up, coach search, USD plans in HQ, legal pages + DPA, help
   - 6a (built): `xnkcoach.id/en/` from the Indonesian page (`platform/tools/build-en-site.js`, texts in `pt-scheduler/i18n/site-en.json` + `site-keep.json`, USD prices from `hub-harga.js` `render({en:true})`). Only with `build-xnkcoach.js --en-site` / repo variable `XNK_EN_SITE=true`; off until go-live. A new landing text needs a site-en line (`tests/en-site.test.js`).
+  - 6b (built): `xnkcoach.id/en/signup/` (`enSignup` in build-en-site.js): country list (starts from the browser's region), every engine call carries `lang: 'en'` → English errors (`signup.js` `EN_MSG` / `enMsg`), English code and ready emails (`readyMail`), numbers read with `waIntl` (`adapters/countries.js` = Lokal.gs PHONE_DIAL), new account gets `COACH_LANG=en`, `COACH_COUNTRY`, `COACH_CURRENCY=USD` (Zan 24 Dec: always US dollars) and English panel / portal links; `_coaches` answers `lang` / `country` from props and build-app builds the English copies for those coaches. Server part goes live only with the next `out/` rebuild + engine deploy (Wave 7).
   pages, support email (no Play Store listing, W22).
 - [ ] **T-3407** Wave 7: go live publicly (W12).
 

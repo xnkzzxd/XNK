@@ -55,7 +55,8 @@ function readCoaches(file, signupsFile) {
     for (const c of (extra && extra.coaches) || []) {
       if (!c || have.has(String(c.slug)) || c.build !== 'lib') continue;
       if (!SLUG_RE.test(String(c.slug)) || RESERVED.includes(String(c.slug))) continue;   // never break the build for one row
-      list.push({ slug: String(c.slug), build: 'lib', brand: String(c.brand || '').trim().slice(0, 60) || String(c.slug), place: c.place || {} });
+      list.push(Object.assign({ slug: String(c.slug), build: 'lib', brand: String(c.brand || '').trim().slice(0, 60) || String(c.slug), place: c.place || {} },
+        c.lang === 'en' ? { lang: 'en' } : {}));   // Phase AM: an English sign-up also gets the English copies
       have.add(String(c.slug));
     }
   }
@@ -82,6 +83,7 @@ function readCoaches(file, signupsFile) {
     // install as "Coach Vinna".
     const clientName = String(c.clientName || '').trim().slice(0, 30);
     if (clientName) out.clientName = clientName;
+    if (c.lang === 'en') out.lang = 'en';
     return out;
   });
 }
@@ -266,7 +268,8 @@ function build(opts) {
   if (!/^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/xnk-engine\/$/.test(engine)) throw new Error('build-app: alamat engine tidak valid: ' + engine);
   const coaches = readCoaches(opts.coaches, opts.signups);
   const files = {}, coachFiles = {};
-  const wantEn = slug => opts.en === true || (Array.isArray(opts.en) && opts.en.includes(slug));
+  const enOwn = new Set(coaches.filter(c => c.lang === 'en').map(c => c.slug));
+  const wantEn = slug => opts.en === true || (Array.isArray(opts.en) && opts.en.includes(slug)) || enOwn.has(slug);
   for (const c of coaches) {
     const exec = engine + c.slug;
     // Owner 2026-12-16: the panel lives on coach.xnkcoach.id/<slug>/ (coachFiles), the client portal stays on
