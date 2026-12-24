@@ -318,6 +318,10 @@ Sebelum deploy pertama fase ini, salin spreadsheet (File → Buat salinan). Shee
 - Klien → filter **Tanpa coach** → **Tetapkan coach** memberi coach ke semua klien yang belum punya sekaligus. Klien tanpa coach hanya terlihat oleh Anda.
 - Di portal, klien selalu memilih coach dulu. Kartu tiap coach menampilkan jumlah jam kosong 7 hari ke depan, lalu klien memilih hari dan jam coach itu.
 
+## Panduan langkah pertama (coach baru)
+
+Coach yang baru daftar dipandu tiga langkah di panel: **Tambah klien pertama**, **Atur jam kerja**, **Bagikan halaman**. Layar digelapkan dan hanya tombol aslinya yang terang. **Lewati** = langkah berikutnya, **×** = selesai; bisa dibuka lagi dari **Pengaturan → Akun**. Akun lama tidak melihatnya. Mati sampai pemilik menyalakannya (Vault `xnk_tour_on` = `on`), dan hanya berlaku untuk pendaftaran sesudahnya. Coba di `xnk.my.id/demo/?mulai`.
+
 ## Panduan klien baru (portal)
 
 Klien yang **mendaftar sendiri** (dari landing atau katalog portal) mendapat panduan langkah demi langkah di portal: layar digelapkan dan hanya tombol yang perlu diklik yang terang, dengan teks singkat dan tombol **Lanjut** / **Lewati**. Panduan muncul sekali per halaman (Beranda, form Booking, Jadwal, Paket, Coach). Klien lama yang masuk dengan nomor WA, klien yang perpanjang, dan klien yang kamu tambahkan sendiri **tidak** melihat panduan.
