@@ -57,6 +57,7 @@ test('a carousel: slides next to each other never have the same look', () => {
   }
   assert.notStrictEqual(S.plan([{ layout: 'number', headline: '1,6 g' }], 0)[0], 'a');
   assert.notDeepStrictEqual(S.plan(l, 0), S.plan(l, 1), 'the next post starts differently');
+  [0, 1, 2, 3, 4, 5].forEach(seed => { const l = [{ layout: 'title', headline: 'Hemat waktu' }, { layout: 'end', headline: 'Coba gratis' }]; assert.notStrictEqual(S.plan(l, seed).join(''), 'ab', 'the big sign on black never comes twice in a row'); });
 });
 
 test('story: the first slide as a card, text only between 270 px from the top and 384 px from the bottom', () => {

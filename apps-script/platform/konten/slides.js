@@ -32,15 +32,15 @@ var SLIDES = (function () {
 
   /** Looks for a whole carousel. slides = [{layout, headline}]; seed = the post's number, so posts start differently. */
   function plan(slides, seed) {
-    var used = {}, last = '', out = [];
-    slides.forEach(function (x, i) {
+    var used = {}, last = '', before = '', out = [];
+    slides.forEach(function (x, i) {   // a black closing slide with the big sign never follows a title with the same sign
       var k = LOOKS[x.layout] ? x.layout : 'title', l = LOOKS[k], best = null, most = 1e9, n = counted(x.headline);
       if (k === 'number' && (n < 4 || n > 120)) l = l.slice(1); else if (k === 'number' && !used.numbera) l = l.slice(0, 1);   // squares only for what can be counted, and then first
       l.forEach(function (x, j) {
-        var cost = (used[k + x[0]] || 0) * 4 + (x[2] === last && last !== 'm' ? 3 : 0) + ((j + (seed || 0) + i) % l.length) * .5;
+        var cost = (used[k + x[0]] || 0) * 4 + (x[2] === last && last !== 'm' ? 3 : 0) + (k + x[0] === 'endb' && before === 'titlea' ? 3 : 0) + ((j + (seed || 0) + i) % l.length) * .5;
         if (cost < most) { most = cost; best = x; }
       });
-      used[k + best[0]] = (used[k + best[0]] || 0) + 1; last = best[2]; out.push(best[0]);
+      used[k + best[0]] = (used[k + best[0]] || 0) + 1; last = best[2]; before = k + best[0]; out.push(best[0]);
     });
     return out;
   }
@@ -214,8 +214,9 @@ var SLIDES = (function () {
     c: function (g, d, im, o, t) {   // the figure stands on the black floor
       var cut = 800, q = figure(g, d, MW, 660), u = under(t, MW), s = t('source', RULES.source, MW, 'body');
       rect(g, 0, 0, W, cut, RULES.mist); rect(g, 0, cut, W, H - cut, K);
-      digits(g, q.n, M, cut - q.n.px * .88 + 2, K, RULES.mist, o);
-      var y = cut + 36; if (q.side) put(g, q.unit, M + q.n.w + 28, cut - q.unit.h - 12, K, RULES.mist, o); else if (q.unit) y = put(g, q.unit, M, cut + 44, P, K, o);
+      var tail = /,/.test(q.n.ls[0]) ? Math.round(q.n.px * .19) : 0;   // a comma hangs below the line: it stands on the floor, the digits above it
+      digits(g, q.n, M, cut - tail - q.n.px * .88 + 2, K, RULES.mist, o);
+      var y = cut + 36; if (q.side) put(g, q.unit, M + q.n.w + 28, cut - tail - q.unit.h - 12, K, RULES.mist, o); else if (q.unit) y = put(g, q.unit, M, cut + 44, P, K, o);
       put(g, u.body, M, y + 20, P, K, o); scribble(g, u.hand, M, y + 32, P, K, o); put(g, s, M, FLOOR - (s ? s.h : 0), RULES.mutDark, K, o);
       foot(g, d, P, RULES.mutDark, K, o);
     },
@@ -242,7 +243,7 @@ var SLIDES = (function () {
   /** Two halves: "Mitos: …" crossed out, "Fakta: …" ticked. */
   function versus(first, second) {
     return function (g, d, im, o, t) {
-      var cut = 660, l = points(d.f).slice(0, 2).map(function (x) { var m = /^([^:]{1,16}):\s*(.+)$/.exec(x); return m ? [m[1], m[2]] : ['', x]; });
+      var cut = 660, l = points(d.f).slice(0, 2).map(function (x) { var m = /^([^:]{1,16}):\s*(.+)$/.exec(x); return m ? [m[1], m[2][0].toUpperCase() + m[2].slice(1)] : ['', x]; });
       [[0, cut, first, second], [cut, H - cut, second, first]].forEach(function (h, i) {
         var bg = h[2], ink = h[3], x = l[i], yes = i === 1; rect(g, 0, h[0], W, h[1], bg);
         var top = h[0] + (yes ? 72 : M);
