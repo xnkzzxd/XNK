@@ -661,6 +661,7 @@
   window.openRenewMember = function (id) {
     const m = window.members.find(x => String(x.id) === String(id));
     if (!m) { window.showToast('Data klien tidak ditemukan.'); return; }
+    if (window.pkHeldStop && window.pkHeldStop(m.id)) return;
     memberSheetMode(true);
     $('member-name').value = m.name || '';
     $('member-phone').value = String(m.phone || '').replace(/\D/g, '').replace(/^62/, '');

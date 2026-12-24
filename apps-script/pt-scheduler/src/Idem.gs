@@ -30,7 +30,7 @@ var IDEM_DURABLE = { requestMyDataFix: 1, addSchedule: 1, addRecurringSchedule: 
   requestRenewal: 1, copyRoutineToMine: 1, createClassGroup: 1, acceptAutoProgram: 1,
   applyXnkTemplate: 1, copyXnkTemplate: 1, swapMyExercise: 1,   // Fase AI: kiriman ulang tidak boleh menjawab "sudah punya program" / membuat "(2)"
   // Fase AD1: kiriman ulang tidak boleh membuat cuti kedua atau menjawab "sudah diputuskan".
-  setClientHold: 1, decideHoldRequest: 1, requestMyHold: 1,
+  savePlanPick: 1, setClientHold: 1, decideHoldRequest: 1, requestMyHold: 1,
   // Fase AD3: catatan makan oleh coach (cid diteruskan; satu baris walau dikirim ulang).
   logClientFood: 1 };
 

@@ -37,7 +37,7 @@ function _apiTable_() {
     hubPayDecide: hubPayDecide,
     hubNotify: hubNotify,
     getCoachReviews: getCoachReviews,
-    // admin: admin token (195)
+    // admin: admin token (196)
     setAdminLanguage: setAdminLanguage,
     setCoachCurrency: setCoachCurrency,
     setCoachTimeZone: setCoachTimeZone,
@@ -167,6 +167,7 @@ function _apiTable_() {
     endClientHold: endClientHold,
     deleteClientHold: deleteClientHold,
     decideHoldRequest: decideHoldRequest,
+    savePlanPick: savePlanPick,
     previewMemberDeletion: previewMemberDeletion,
     confirmMemberDeletion: confirmMemberDeletion,
     closeDataRequest: closeDataRequest,
@@ -449,6 +450,7 @@ function _apiAdmin_() {
     endClientHold: 1,
     deleteClientHold: 1,
     decideHoldRequest: 1,
+    savePlanPick: 1,
     previewMemberDeletion: 1,
     confirmMemberDeletion: 1,
     closeDataRequest: 1,
@@ -604,6 +606,7 @@ function _apiWrites_() {
     endClientHold: 1,
     deleteClientHold: 1,
     decideHoldRequest: 1,
+    savePlanPick: 1,
     saveExerciseNote: 1,
     deleteWorkoutEntries: 1,
     importHevyWorkouts: 1,

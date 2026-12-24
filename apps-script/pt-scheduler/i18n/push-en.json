@@ -68,5 +68,11 @@
  "Kak {}, sisa {} {}, lewat {} hari. Bayar di aplikasi.": "Hi {}, {}: {} left, {} days overdue. Pay in the app.",
  "{} tercatat. Lunas, terima kasih.": "{} recorded. Paid in full, thank you.",
  "{} tercatat. Sisa {}.": "{} recorded. {} left.",
- " tercatat. Sisa {}.": " recorded. {} left."
+ " tercatat. Sisa {}.": " recorded. {} left.",
+ "Hari ini terakhir.": "Today is the last day.",
+ "Pilih {} klien yang tetap aktif": "Pick the {} clients who stay active",
+ "{} Sesudah itu dipilih otomatis.": "{} After that they are picked automatically.",
+ "Sampai {}.": "Until {}.",
+ "{} klien tetap aktif": "{} clients stay active",
+ "{} klien ditahan karena batas paket. Data tetap aman.": "{} clients are on hold because of the plan limit. Their data is safe."
 }

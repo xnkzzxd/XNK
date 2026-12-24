@@ -339,6 +339,12 @@
       : { tier: 'pro', upgradeWa: '6281200000000', pay: pbPay, bill: { cycle: 'bulanan', due: wibDay(PB === 'tempo' ? 3 : PB === 'telat' ? -2 : 20), price: 399000 } });
     if (PB === 'bacasaja') { props.XNK_READONLY = 'true'; props.XNK_READONLY_NOTE = 'Langganan lewat jatuh tempo.'; }
   }
+  // T-3180: ?pilih = masa coba selesai kemarin, coach memilih 3 klien; ?ditahan = sudah dipilih, sisanya ditahan.
+  var PILIH = (location.search.match(/[?&](pilih|ditahan)\b/) || [])[1];
+  if (PILIH) {
+    props.HUB_SECRET = 'd'.repeat(40);
+    props.XNK_PLAN = JSON.stringify({ tier: 'pro', trialUntil: wibDay(-1), after: 'free', upgradeWa: '6281200000000', pay: { bank: 'BCA', account: '123 456 7890', holder: 'XNK Coach' } });
+  }
   if (/[?&]bayartunggu\b/.test(location.search)) {
     props.PLAN_PAY_REQ = JSON.stringify({ id: 'ppdemo', at: new Date(Date.now() - 3600e3).toISOString(), tier: 'pro30', cycle: 'bulanan', amount: 249000, status: 'menunggu' });
   }
@@ -508,6 +514,7 @@
   // Fase U: Sari sudah isi form kesehatan + profil latihan; karena ada program coach, portal menawarkan program otomatis.
   seed('submitMyHealthForm', sari, { q: ['tidak', 'tidak', 'tidak', 'tidak', 'tidak', 'tidak', 'tidak'], injuries: '', medication: '', other: '', consent: 'ya' });
   seed('saveMyProgramProfile', sari, { level: 'pemula-banget', tujuan: 'fatloss', hari: 3, durasi: 45, fokus: ['glutes'] });
+  if (PILIH === 'ditahan') seed('savePlanPick', token, ['PT-2', 'PT-3', 'PT-5']);   // Sari dan Fajar ditahan
 
   // ── server calls for the app: rpc() (Scripts.html) uses this instead of google.script.run ──
   // ?view / ?k come from the address like on the static pages, so the app reads URLSearchParams.

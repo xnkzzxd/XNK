@@ -8,7 +8,7 @@
 
 const HOLD_HEADERS = ['ID', 'Member ID', 'Jenis', 'Mulai', 'Sampai', 'Catatan', 'Status', 'Dibuat Oleh', 'Dibuat Pada', 'Diputuskan Pada', 'Diakhiri Pada', 'Sesi Dibatalkan'];
 const HOLD_TYPES = ['cuti', 'sakit', 'berhenti'];
-const HOLD_TYPE_LABEL = { cuti: 'Cuti', sakit: 'Sakit', berhenti: 'Nonaktif' };
+const HOLD_TYPE_LABEL = { cuti: 'Cuti', sakit: 'Sakit', berhenti: 'Nonaktif', paket: 'Ditahan' };   // paket = batas paket coach (PilihKlien.gs), bukan pilihan coach
 // Status baris: minta (klien mengajukan) · ok (berlaku; direncanakan, aktif, atau lewat menurut tanggal) · tolak · batal.
 const HOLD = { weekDays: 4, coachBackDays: 30, aheadDays: 365, noteMax: 200, requestMaxDefault: 60, throttleSec: 10 };
 // Jenis pengingat yang tetap terkirim ke klien yang ditahan: ucapan ulang tahun (keputusan pemilik 2026-11-26) dan
@@ -100,6 +100,7 @@ function _holdState_(h, today) {
 /** Murni: label pendek untuk pil dan pita. */
 function _holdLabel_(h, today) {
   const t = HOLD_TYPE_LABEL[h.jenis] || 'Ditahan', st = _holdState_(h, today);
+  if (h.jenis === 'paket') return t;
   if (h.jenis === 'berhenti') return st === 'rencana' ? 'Nonaktif mulai ' + _holdDay_(h.mulai) : 'Nonaktif';
   if (st === 'rencana') return t + ' mulai ' + _holdDay_(h.mulai);
   if (st === 'minta') return 'Minta ' + t.toLowerCase() + ' ' + _holdDay_(h.mulai) + (h.sampai ? ' – ' + _holdDay_(h.sampai) : '');
@@ -192,14 +193,16 @@ function _holdEndRow_(sheet, rowNum, h, today) {
 
 // ── Booking ─────────────────────────────────────────────────────────────────
 
+/** Tanpa tanggal kembali: dinonaktifkan coach, atau ditahan karena batas paket coach. */
+function _holdIsOff_(h) { return h.jenis === 'berhenti' || h.jenis === 'paket'; }
 /** Kalimat penolakan bila klien tidak bisa booking di waktu `start` karena ditahan; '' bila boleh. forCoach = kalimat peringatan coach. */
 function _holdBookBlock_(memberId, start, forCoach) {
   const holds = _holdRows_(), today = _todayWib_(), iso = _holdSessIso_(start) || today;
   const off = _holdActiveOn_(holds, memberId, today);
-  if (off && off.jenis === 'berhenti') return forCoach ? 'Klien ini sedang nonaktif.' : 'Akun sedang nonaktif. Hubungi coach untuk aktif lagi.';
+  if (off && _holdIsOff_(off)) return forCoach ? 'Klien ini sedang nonaktif.' : 'Akun sedang nonaktif. Hubungi coach untuk aktif lagi.';
   const h = _holdActiveOn_(holds, memberId, iso);
   if (!h) return '';
-  if (h.jenis === 'berhenti') return forCoach ? 'Klien ini nonaktif mulai ' + _holdDay_(h.mulai) + '.' : 'Akun nonaktif mulai ' + _holdDay_(h.mulai) + '. Hubungi coach.';
+  if (_holdIsOff_(h)) return forCoach ? 'Klien ini nonaktif mulai ' + _holdDay_(h.mulai) + '.' : 'Akun nonaktif mulai ' + _holdDay_(h.mulai) + '. Hubungi coach.';
   const t = h.jenis === 'sakit' ? 'izin sakit' : 'cuti', until = h.sampai ? ' sampai ' + _holdDay_(h.sampai) : '';
   return forCoach ? 'Klien sedang ' + t + until + '.' : 'Tanggal itu termasuk masa ' + t + until + '. Pilih tanggal sesudahnya.';
 }
@@ -210,9 +213,9 @@ function _holdSeriesBlock_(memberId, startDate, rule) {
   const last = _addDaysIso_(first, Math.ceil(occ / days) * 7 + 6);
   const holds = _holdRows_();
   const off = _holdActiveOn_(holds, memberId, _todayWib_());
-  if (off && off.jenis === 'berhenti') throw new Error('Akun sedang nonaktif. Hubungi coach untuk aktif lagi.');
+  if (off && _holdIsOff_(off)) throw new Error('Akun sedang nonaktif. Hubungi coach untuk aktif lagi.');
   const hit = holds.find(function(h) { return h.memberId === String(memberId).trim() && h.status === 'ok' && h.mulai <= last && first <= (h.sampai || '9999-12-31'); });
-  if (hit) throw new Error('Jadwal berulang ini kena masa ' + (hit.jenis === 'sakit' ? 'izin sakit' : hit.jenis === 'berhenti' ? 'nonaktif' : 'cuti') + ' (' + _holdLabel_(hit, _todayWib_()) + '). Pilih tanggal mulai sesudahnya atau booking satu per satu.');
+  if (hit) throw new Error('Jadwal berulang ini kena masa ' + (hit.jenis === 'sakit' ? 'izin sakit' : _holdIsOff_(hit) ? 'nonaktif' : 'cuti') + ' (' + _holdLabel_(hit, _todayWib_()) + '). Pilih tanggal mulai sesudahnya atau booking satu per satu.');
 }
 
 // ── Admin ─────────────────────────────────────────────────────────────────────
@@ -236,6 +239,7 @@ function setClientHold(token, memberId, data, opts) {
     if (editId) {
       const f = _holdFind_(sheet, editId);
       if (f.h.memberId !== id || f.h.status !== 'ok') throw new Error('Data cuti tidak ditemukan.');
+      if (v.jenis !== 'berhenti' || f.h.jenis === 'paket') _pickAssertEnd_(f.h);
       sheet.getRange(f.rowNum, 3, 1, 4).setNumberFormat('@').setValues([[v.jenis, v.mulai, v.sampai, v.note]]);
       if (cancelled.length) sheet.getRange(f.rowNum, 12).setValue(f.h.cancelled ? f.h.cancelled + ',' + cancelled.join(',') : cancelled.join(','));
     } else {
@@ -257,6 +261,7 @@ function endClientHold(token, holdId) {
   const memberId = _locked_(function() {
     const sheet = _holdSheet_(), f = _holdFind_(sheet, holdId);
     if (f.h.status !== 'ok') throw new Error('Cuti ini sudah tidak berlaku.');
+    _pickAssertEnd_(f.h);
     if (f.h.sampai && f.h.sampai < today) return f.h.memberId;   // sudah lewat: tidak ada yang diubah
     _holdEndRow_(sheet, f.rowNum, f.h, today);
     return f.h.memberId;
@@ -270,6 +275,7 @@ function deleteClientHold(token, holdId) {
   requireAdmin_(token);
   const memberId = _locked_(function() {
     const sheet = _holdSheet_(), f = _holdFind_(sheet, holdId);
+    if (f.h.status === 'ok') _pickAssertEnd_(f.h);
     if (f.h.status !== 'batal') sheet.getRange(f.rowNum, 7).setValue('batal');
     return f.h.memberId;
   });
@@ -321,7 +327,9 @@ function _holdHubList_(members) {
 /** Bootstrap portal: hold sendiri (aktif/rencana), permintaan yang menunggu, dan keputusan 7 hari terakhir. */
 function _holdForMember_(memberId) {
   const id = String(memberId).trim(), today = _todayWib_(), weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
-  const mine = _holdRows_().filter(function(h) { return h.memberId === id; });
+  // Ditahan karena paket coach: klien melihatnya sebagai akun nonaktif, tanpa menyebut paket coach (D79).
+  const mine = _holdRows_().filter(function(h) { return h.memberId === id; })
+    .map(function(h) { return h.jenis === 'paket' ? Object.assign({}, h, { jenis: 'berhenti' }) : h; });
   const cur = mine.find(function(h) { const st = _holdState_(h, today); return st === 'aktif'; }) ||
     mine.filter(function(h) { return _holdState_(h, today) === 'rencana'; }).sort(function(a, b) { return a.mulai < b.mulai ? -1 : 1; })[0] || null;
   const req = mine.find(function(h) { return h.status === 'minta'; }) || null;
@@ -386,7 +394,7 @@ function endMyHold(memberToken) {
     for (let i = 1; i < data.length; i++) {
       const h = _holdParse_([data[i]])[0];
       if (!h || h.memberId !== id || !_holdCovers_(h, today)) continue;
-      if (h.jenis === 'berhenti') throw new Error('Hubungi coach untuk aktif lagi.');
+      if (h.jenis === 'berhenti' || h.jenis === 'paket') throw new Error('Hubungi coach untuk aktif lagi.');
       _holdEndRow_(sheet, i + 1, h, today);
       return true;
     }

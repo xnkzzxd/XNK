@@ -29,3 +29,13 @@ test('the generated files still have exactly one <script> / <style> block (build
   assert.equal((theme.match(/<style>/g) || []).length, 1);
   assert.equal((theme.match(/<\/style>/g) || []).length, 1);
 });
+
+test('no two parts declare a top-level function with the same name (the later one silently wins)', () => {
+  // 2026-12-24: pbState in part 43 replaced pbState in part 34, so the plan payment band never showed.
+  const seen = {}, twice = [];
+  for (const f of partFiles(TARGETS.app || Object.values(TARGETS)[0])) {
+    const own = new Set((fs.readFileSync(path.join(ROOT, 'parts/app', f), 'utf8').match(/^  function \w+/gm) || []).map(x => x.slice(11)));
+    for (const n of own) { if (seen[n]) twice.push(`${n}: ${seen[n]} and ${f}`); seen[n] = f; }
+  }
+  assert.deepEqual(twice, []);
+});

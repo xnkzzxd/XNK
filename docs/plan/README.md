@@ -6,7 +6,8 @@ This phase makes each coach's server enforce the tier the owner picks in XNK HQ.
 ## Decisions (owner, 2026-11-28)
 
 - **Control:** XNK HQ (`/adminxnk`) picks tier + per-coach overrides and sends them with `hubPlan(HUB_SECRET, plan)` (Script Property `XNK_PLAN`). The daily 06:00 check resends; a Save also tries at once. Production (no `HUB_SECRET`) is never limited.
-- **Over the client limit:** block new only (new client, renewing an inactive one, self-registration). Existing clients keep working.
+- **Over the client limit:** block new only (new client, renewing an inactive one, self-registration). Existing clients keep working for 3 days, then see the next point.
+- **Pick who stays** (T-3180, D74, Zan 2026-12-24; `src/PilihKlien.gs`): when the client limit drops below the active clients, the coach has `PICK_DAYS` = 3 days to pick who stays (`savePlanPick`, owner of the account only, exactly the limit). No pick = the most recently active stay (`_pickOrder_`). The others get a `ClientHolds` row of type `paket`: data kept, booked sessions still happen, no new booking or renewal by client or coach. **No swaps**: only a plan with a higher limit ends these holds (`_pickRelease_` in `hubPlan`), and if there are still too many a new 3-day round starts. Clients already on leave are part of the pick; nothing is held while a payment proof waits. Push on day 1, on the last day and after an automatic pick. The client only sees "Akun sedang nonaktif" (D79). Demo: `?pilih`, `?ditahan`.
 - **Active client** = sessions left > 0, unlimited package, or an upcoming booking; held clients don't count.
 - **Feature off:** hidden, data kept (still in Unduh data saya, back on upgrade); its reminders and push stop.
 - **Self-registration when full:** "Coach sedang penuh. Hubungi coach lewat WhatsApp" — no account; the coach gets a Telegram note.
