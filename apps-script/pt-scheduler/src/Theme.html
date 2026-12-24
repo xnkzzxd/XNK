@@ -1998,7 +1998,6 @@ details.fold > .fold-body { padding: 0 14px 14px; }
 @media (max-width: 767.98px) { .page-intro { display: none; } }
 .ins-list { display: grid; }
 .ins-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--border); align-items: baseline; }
-.ins-row:first-child { border-top: 0; padding-top: 0; }
 .ins-l { color: var(--fg-2); }
 .ins-v { font-size: var(--fs-lg); font-weight: 800; text-align: right; }
 .ins-n { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--fg-muted); }
@@ -2081,8 +2080,32 @@ html.big-text .wl-tbl.k-waktu .wl-tr { grid-template-columns: 40px minmax(0, 1fr
 .kv.flat > div { background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; padding: 10px 0; }
 .kv .wide { grid-column: 1 / -1; }
 .kv { grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); }
-.ins-list { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0 16px; }
-.ins-row { align-content: start; }
+/* Rows side by side start at the same height: every row keeps its line and padding, the lines of the first row are cut off
+   at the top edge (:first-child would lift only the first column). */
+.ins-list { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 28px; overflow: hidden; margin: -10px 0; }
+.ins-row { align-content: start; margin-top: -1px; }
+/* Lingkar & simetri: pasangan kiri | kanan dengan angka besar, lalu ukuran tunggal dalam satu kartu selebar halaman. */
+.sy { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: 12px; }
+#pub-ins-measures .px-sec { margin-bottom: 12px; }
+.sy-c { padding: 16px; min-width: 0; }
+.sy-one { grid-column: 1 / -1; }
+.sy-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; margin-bottom: 12px; }
+.sy-h b { font-size: var(--fs-md); font-weight: 700; }
+.sy-h span { font-size: var(--fs-sm); font-weight: 600; color: var(--fg-2); }
+.sy-h .warn { color: var(--danger); }
+.sy-n { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; text-align: center; }
+.sy-n > div { margin-left: -1px; border-left: 1px solid var(--border); min-width: 0; }
+.sy-n small, .sy-n b, .sy-n i { display: block; }
+.sy-n small, .sy-n i { font-size: var(--fs-sm); font-style: normal; color: var(--fg-2); }
+.sy-n i { font-weight: 600; }
+.sy-n b { font-size: 2rem; line-height: 1.15; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sy-b { position: relative; height: 16px; margin: 14px 8px 0; }
+.sy-b::before { content: ""; position: absolute; inset: 6px 0; border-radius: 2px; background: color-mix(in srgb, var(--fg) 22%, transparent); }
+.sy-b::after { content: ""; position: absolute; left: calc(50% - 1px); top: 0; width: 2px; height: 16px; background: var(--fg-2); }
+.sy-b i { position: absolute; z-index: 1; top: 1px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--fg); }
+.sy-b i.warn { background: var(--danger); }
+.sy-one .sy-n { grid-template-columns: repeat(auto-fit, minmax(5.25rem, 1fr)); gap: 14px 0; }
+.sy-one .sy-n b { font-size: 1.5rem; line-height: 1.25; }
 .pg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 12px; }
 .sheet-handle { background: var(--band); border-radius: 0; }
 .sheet-handle::before { background: color-mix(in srgb, var(--on-band) 35%, transparent); }

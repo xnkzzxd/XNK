@@ -5377,7 +5377,7 @@
           return t ? '<div class="px-sec cp-sec"><h3>Indikator</h3><span>perkiraan, bukan diagnosis</span></div>' + t : '';
         }
         case 'progresFolds': { const lb = insLinksBody(); return lb ? foldHtml('Yang berkaitan dengan hasil', '12 minggu', lb, false) : ''; }
-        case 'progresMeasures': { const mb = insMeasuresBody(); return mb ? '<div class="px-sec cp-sec"><h3>Lingkar &amp; simetri</h3><span>' + h(INS_RANGE_OPTS.filter(o => o[0] === insRange.v)[0][1]) + '</span></div><div class="card cp-card-pad">' + mb + '</div>' : ''; }
+        case 'progresMeasures': return insMeasuresCard().replace('px-sec"', 'px-sec cp-sec"');
         case 'progresFitness': return insFitnessCard() || '';
         // Fase AC (Wave 3): Latihan panel punya penyaji sendiri (tanpa tombol bagikan; satu daftar kekuatan, satu kartu volume).
         case 'latihanHero': return cpLatWeekHtml();
@@ -10084,16 +10084,21 @@
     (extra || []).forEach(x => t.push(x));
     return t.length ? '<div class="mtiles">' + t.join('') + '</div>' : '';
   }
+  // Lingkar & simetri (pemilik 24 Des): kartu angka besar kiri | kanan per pasangan, garis imbang
+  // (titik ke sisi yang lebih besar, ujung garis = beda 3 cm), lalu satu kartu ukuran tunggal.
   function insMeasuresBody() {
     const d = insD(); if (!d) return '';
-    const r = d.body.ranges[insRange.v].measures, rows = [];
-    Object.keys(d.body.labels || {}).forEach(function (k) {
-      const pm = d.body.labels[k];
-      if (k === 'berat' || k === 'pinggang' || !r[k]) return;
-      rows.push(insRow(pm.short, insNum(mOut(r[k].to, pm.unit)) + ' ' + mU(pm.unit), insSigned(r[k].delta, pm.unit)));
+    const r = d.body.ranges[insRange.v].measures, labels = d.body.labels || {}, seen = {}, num = v => insNum(mOut(v, 'cm'));
+    const pairs = (d.fitness.symmetry || []).map(function (s) {
+      const k = s.label.toLowerCase(); seen[k + 'Kanan'] = seen[k + 'Kiri'] = 1;
+      return '<div class="card sy-c"><div class="sy-h"><b>' + h(s.label) + '</b><span' + (s.flag ? ' class="warn"' : '') + '>' + (s.flag ? 'Beda ' + h(num(Math.abs(s.diff)) + ' ' + mU('cm')) : 'Seimbang') + '</span></div>' +
+        '<div class="sy-n"><div><small>Kiri</small><b>' + h(num(s.kiri)) + '</b></div><div><small>Kanan</small><b>' + h(num(s.kanan)) + '</b></div></div>' +
+        '<div class="sy-b" aria-hidden="true"><i' + (s.flag ? ' class="warn"' : '') + ' style="left:' + Math.round(50 + Math.max(-3, Math.min(3, s.diff)) / 3 * 50) + '%"></i></div></div>';
     });
-    (d.fitness.symmetry || []).forEach(function (s) { rows.push(insRow('Simetri ' + s.label.toLowerCase(), 'selisih ' + insNum(Math.abs(s.diff)) + ' cm', s.flag ? 'kanan–kiri belum seimbang' : 'seimbang', s.flag)); });
-    return rows.length ? '<div class="ins-list">' + rows.join('') + '</div>' : '';
+    const one = Object.keys(labels).filter(k => k !== 'berat' && k !== 'pinggang' && r[k] && !seen[k]).map(k =>
+      '<div><small>' + h(labels[k].short) + '</small><b>' + h(num(r[k].to)) + '</b><i>' + h(insSigned(r[k].delta, 'cm')) + '</i></div>');
+    if (!pairs.length && !one.length) return '';
+    return '<div class="sy">' + pairs.join('') + (one.length ? '<div class="card sy-c sy-one"><div class="sy-n">' + one.join('') + '</div></div>' : '') + '</div>';
   }
   function insLinksBody() {
     const d = insD(); if (!d || !d.links.enough) return '';
@@ -10104,15 +10109,8 @@
     }).join('') + '</ul><p class="li-sub">Berkaitan bukan berarti penyebab; ini pola dari data sendiri.</p>';
   }
   function insMeasuresCard() {
-    const d = insD(); if (!d) return '';
-    const r = d.body.ranges[insRange.v].measures, rows = [];
-    Object.keys(d.body.labels || {}).forEach(function (k) {
-      const pm = d.body.labels[k];
-      if (k === 'berat' || k === 'pinggang' || !r[k]) return;
-      rows.push(insRow(pm.short, insNum(mOut(r[k].to, pm.unit)) + ' ' + mU(pm.unit), insSigned(r[k].delta, pm.unit)));
-    });
-    (d.fitness.symmetry || []).forEach(function (s) { rows.push(insRow('Simetri ' + s.label.toLowerCase(), 'selisih ' + insNum(Math.abs(s.diff)) + ' cm', s.flag ? 'kanan–kiri belum seimbang' : 'seimbang', s.flag)); });
-    return rows.length ? insCard('Lingkar badan', INS_RANGE_OPTS.filter(o => o[0] === insRange.v)[0][1], '<div class="ins-list">' + rows.join('') + '</div>') : '';
+    const b = insMeasuresBody();
+    return b ? '<div class="px-sec"><h3>Lingkar &amp; simetri</h3><span>' + h(INS_RANGE_OPTS.filter(o => o[0] === insRange.v)[0][1]) + '</span></div>' + b : '';
   }
   function insFitnessCard() {
     const d = insD(); if (!d || !d.fitness.tests.length) return '';
