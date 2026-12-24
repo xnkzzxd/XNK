@@ -340,6 +340,51 @@ else {
     assert.equal(trial().length, 2, 'once per step');
   });
 
+  test('hq: a deletion request still open on day 28 is emailed to the platform owner once, without the client name (Zan 2026-12-24)', async () => {
+    const gs = fs.readFileSync(path.join(__dirname, '..', '..', 'pt-scheduler', 'src', 'HapusAkun.gs'), 'utf8');
+    assert.match(gs, /ownerDay: 28,/);
+    assert.match(gs, /DATAREQ_HEADERS = \['ID', 'Member ID', 'Jenis', 'Status', 'Isi', 'Diminta Pada'/);
+    let t = Date.UTC(2026, 11, 13, 22, 30);   // 05:30 WIB: the copy, before the daily check
+    let fail = false;
+    const mails = [];
+    const { hq } = await fresh(network(), seedProps(), { now: () => t, mail: { send: async (m) => { if (fail && /hapus akun/.test(m.subject)) throw new Error('mati'); mails.push(m); } } });
+    await applySql(sql, fs.readFileSync(path.join(__dirname, '..', 'adapters', 'schema.sql'), 'utf8'));
+    t = Date.UTC(2026, 11, 13, 23, 5);       // 06:05 WIB, 14 Dec
+    const ids = ['dq-a', 'dq-b', 'dq-c'];
+    const clean = async () => { for (const tb of ['sheet_rows', 'props']) await sql`delete from ${sql(tb)} where tenant_id = any(${ids})`; await sql`delete from sheet_rows where tenant_id = 'xnk' and sheet = 'DataRequests'`; };
+    const ago = d => new Date(t - d * 864e5 - 1000).toISOString();
+    const put = (tn, n, id, jenis, status, at) => sql`insert into sheet_rows (tenant_id, sheet, row_no, cells) values (${tn}, 'DataRequests', ${n}, ${sql.json([id, 'M1', jenis, status, 'Budi Rahasia', at, '', '', '', '', '', ''])})`;
+    const got = () => mails.filter(m => /hapus akun/.test(m.subject));
+    await clean();
+    try {
+      await put('dq-a', 1, 'ID', 'Jenis', 'Status', 'Diminta Pada');
+      await put('dq-a', 2, 'R-OLD', 'hapus', 'minta', ago(28));
+      await put('dq-a', 3, 'R-NEW', 'hapus', 'minta', ago(26));
+      await put('dq-a', 4, 'R-FIX', 'perbaiki', 'minta', ago(40));
+      await put('dq-a', 5, 'R-DONE', 'hapus', 'selesai', ago(40));
+      await put('dq-b', 2, 'R-OK', 'hapus', 'siap', ago(29));
+      await sql`insert into props (tenant_id, key, value) values ('dq-b', 'HAPUS_AKUN_LIVE', 'true'), ('dq-c', 'XNK_REHEARSAL', 'true')`;
+      await put('dq-c', 2, 'R-GLADI', 'hapus', 'minta', ago(29));
+      await put('xnk', 2, 'R-OWN', 'hapus', 'minta', ago(29));
+      fail = true; await hq.tick();
+      assert.equal(got().length, 0);
+      assert.ok(mails.some(m => /Email permintaan hapus akun gagal/.test(m.text)), 'a failed email is reported');
+      fail = false; t += 864e5; await hq.tick();   // tried again the next day
+      assert.equal(got().length, 1);
+      const m = got()[0];
+      assert.equal(m.to, 'pemilik@contoh.id');
+      assert.match(m.text, /Coach dq-a: .*hari ke-29.*belum mengonfirmasi.*BELUM akan dihapus.*R-OLD/);
+      assert.match(m.text, /Coach dq-b: .*sudah setuju.*dihapus otomatis.*R-OK/);
+      assert.ok(!/R-NEW|R-FIX|R-DONE|R-GLADI|R-OWN|Rahasia/.test(m.text));
+      t += 864e5; await hq.tick();                 // the newer one reaches day 28; the first two are not repeated
+      assert.equal(got().length, 2);
+      assert.match(got()[1].text, /R-NEW/);
+      assert.ok(!/R-OLD|R-OK/.test(got()[1].text));
+      t += 864e5; await hq.tick();
+      assert.equal(got().length, 2);
+    } finally { await clean(); }
+  });
+
   test('hq: nothing runs before the copy; unknown functions and bad input are refused', async () => {
     await applySql(sql, HQ_SQL); await sql`delete from hq_settings`; await sql`delete from hq_coaches`;
     const hq = createHq({ sql, pure: P, fetch: network().fetch });
