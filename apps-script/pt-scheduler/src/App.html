@@ -22489,22 +22489,14 @@ window.trDeep = function trDeep(v) {
   // ── "Yang baru" (T-3506): lembar kecil sekali per perangkat sesudah pembaruan, hanya panel coach ─────────────────────
   // Rilis berikutnya: ganti v (tanggal rilis, angka) dan items saja. go = tombol Lihat; when = kapan barisnya tampil.
   const BARU = {
-    v: 20261223,
+    v: 20261224,
     items: [
-      { ic: 'users', t: 'Klien jadi satu daftar',
-        go: function () { window.navigate('clients'); } },
-      { ic: 'dumbbell', t: 'Susun program lebih cepat',
-        when: function () { return !!baruClient(); },
-        go: function () { window.navigate('clients'); window.openProfile(baruClient()); window.cpTab('latihan'); } },
-      { ic: 'timer', t: 'Sesi 45 menit dan jeda',
-        when: function () { return window.coaches.length > 0; },
-        go: function () { window.navigate('coaches'); window.openHoursPage(); } },
-      { ic: 'image', t: 'Poster slot per hari, minggu, bulan',
-        when: function () { return window.posterOn !== false; },
-        go: function () { window.navigate('coaches'); window.posterOpen('slot'); } }
+      { ic: 'send', t: 'Kirim program ke klien (PDF atau gambar)',
+        when: function () { return !!baruClient() && !window.planLocked('report'); },
+        go: function () { window.navigate('clients'); window.openProfile(baruClient()); window.cpTab('latihan'); } }
     ]
   };
-  /** Klien untuk contoh "Susun program": yang masih punya sisa sesi, kalau tidak ada klien pertama. */
+  /** Klien untuk contoh "Kirim program": yang masih punya sisa sesi, kalau tidak ada klien pertama. */
   function baruClient() {
     const m = window.members.find(x => remainingOf(x) > 0) || window.members[0];
     return m ? String(m.id) : '';
@@ -22514,6 +22506,7 @@ window.trDeep = function trDeep(v) {
   window.baruMaybe = function () {
     if (ui.mode !== 'admin' || Number(_lsGet('xnk_baru')) >= BARU.v) return;
     if (!window.members.length) { _lsSet('xnk_baru', String(BARU.v)); return; }   // akun baru: semuanya memang baru
+    if (!BARU.items.some(function (x) { return !x.when || x.when(); })) return;   // tak ada baris untuk paket ini: lembar kosong tidak dibuka
     clearTimeout(baruTimer);
     baruTimer = setTimeout(function () {
       if (ui.mode !== 'admin' || !_lsGet(ADMIN_TOKEN_KEY) || ui.sheetOn || ui.detail || ui.wlOn || window.currentView !== 'dashboard') return;

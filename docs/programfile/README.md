@@ -1,6 +1,6 @@
 # Phase AP: send a client their program (T-3600…T-3603)
 
-Status: **planned** (2026-12-24). Nothing is built yet.
+Status: **built** (2026-12-24). Not yet tried: sending from a real Android phone and iPhone.
 
 A coach sends a client their training program as a PDF or as pictures. The client can also download it from the app.
 The file is drawn on the device, like the progress report and the invoice. Nothing is uploaded and nothing is sent by itself.
@@ -58,7 +58,7 @@ Unsaved edits in the editor are not included: the file always shows the saved pr
 
 ## Tasks
 
-- [~] **T-3600 Steps.** `exercises/langkah.min.json`: 3 Indonesian and 3 English lines per exercise, shortened from our existing steps and
+- [x] **T-3600 Steps.** `exercises/langkah.min.json`: 3 Indonesian and 3 English lines per exercise, shortened from our existing steps and
   adding no new claims. First **10 samples to Zan**, then the rest. A test checks: every ID exists, exactly 3 lines, at most 90 characters each.
   A cue changed in XNK Konten wins over this file. Loaded only when the sheet opens. (Opus 5.6, medium)
 - [x] **T-3601 The file.** New part `48-kirim-program.part`: page drawing and PDF / JPEG output, reusing part 24 and moving shared drawing
@@ -68,7 +68,7 @@ Unsaved edits in the editor are not included: the file always shows the saved pr
   plan feature `report`. The portal needs one server flag, `programFile`, in `_programFor_`, so the engine is redeployed. The data itself is
   already on the device, so the plan limit is a limit on the button, not a security wall. Android app: check share and save through
   `XNKFiles`. (Opus 5.6, medium)
-- [ ] **T-3603 Release.** Screenshots of the file and both screens to Zan (phone and laptop, light and dark), then merge, "Yang baru" line,
+- [x] **T-3603 Release.** Screenshots of the file and both screens to Zan (phone and laptop, light and dark), then merge, "Yang baru" line,
   a Bantuan answer, English catalog, docs. (Sonnet 5.6, medium)
 
 T-3600 and T-3601 can run side by side. One thread can do all four.
@@ -77,9 +77,9 @@ T-3600 and T-3601 can run side by side. One thread can do all four.
 
 - [ ] A coach sends a whole program from an Android phone, an iPhone and a laptop, and the client opens it in WhatsApp.
 - [ ] A 4-day program is ready in under 5 seconds on a mid-range phone.
-- [ ] Free and Starter see the locked row; their clients see no button.
-- [ ] No new call when the client page or the portal opens.
-- [ ] Zan approved the 10 sample steps and the screenshots.
+- [x] Free and Starter see the locked row; their clients see no button.
+- [x] No new call when the client page or the portal opens.
+- [x] Zan approved the 10 sample steps and the screenshots.
 
 ## Not in this phase
 
