@@ -5,7 +5,7 @@
 // xnk.my.id; --exec picks its backend (owner's choice until the move night: the rehearsal copy on Supabase).
 // Output: dist/xnkcoach (not committed). Workflow xnkcoach.yml pushes it to the branch site-xnkcoach, which Cloudflare
 // publishes as it is (no build on Cloudflare).
-//   node apps-script/pt-scheduler/tools/build-xnkcoach.js [outDir] [--exec URL] [--hub <hub repo dir>] [--engine URL] [--sitekey KEY] [--signups FILE] [--release FILE]
+//   node apps-script/pt-scheduler/tools/build-xnkcoach.js [outDir] [--exec URL] [--hub <hub repo dir>] [--engine URL] [--sitekey KEY] [--signups FILE] [--release FILE] [--en-site]
 // Each address keeps its own logins and device copies (browser storage is per address), so people log in once there.
 const fs = require('fs');
 const path = require('path');
@@ -189,6 +189,23 @@ function buildXnkcoach(opts) {
     require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'seo-xnkcoach.js')).seoXnkcoach(out, {
       origin: ORIGIN, hub, harga: require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'hub-harga.js')) });
   }
+  // Phase AM Wave 6 (T-3406): the English front page at /en/, made from the finished Indonesian one (prices in USD,
+  // text from i18n/site-en.json). Only with --en-site (repo variable XNK_EN_SITE) until Zan opens it; without it
+  // both pages stay exactly as before.
+  if (opts.hub && opts.enSite) {
+    const en = require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'build-en-site.js'));
+    const idHtml = en.idWithEn(fs.readFileSync(path.join(out, 'index.html'), 'utf8'), ORIGIN);
+    const r = en.enLanding(idHtml, { origin: ORIGIN, harga: require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'hub-harga.js')) });
+    if (r.missing.length) throw new Error('build-xnkcoach: English text missing in i18n/site-en.json: ' + r.missing.slice(0, 5).join(' | '));
+    fs.writeFileSync(path.join(out, 'index.html'), idHtml);
+    fs.mkdirSync(path.join(out, 'en'), { recursive: true });
+    fs.writeFileSync(path.join(out, 'en', 'index.html'), r.html);
+    if (fs.existsSync(path.join(out, 'sitemap.xml'))) {
+      const sm = fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8');
+      if (!sm.includes(`<loc>${ORIGIN}/en/</loc>`)) fs.writeFileSync(path.join(out, 'sitemap.xml'), sm.replace(`  <url><loc>${ORIGIN}/</loc></url>\n`, m => m + `  <url><loc>${ORIGIN}/en/</loc></url>\n`));
+    }
+    redirects += '/en /en/ 301\n';
+  }
   // The market's planned addresses (Open.md §2) lead to the existing search: the coach list in the landing's Masuk sheet (#masuk opens it) and the city pages.
   if (opts.hub) redirects += '/cari /#masuk 301\n/cari/ /#masuk 301\n/kota/:city /personal-trainer/:city/ 301\n/kota/:city/ /personal-trainer/:city/ 301\n';
   fs.writeFileSync(path.join(out, '_redirects'), redirects);
@@ -217,6 +234,8 @@ if (require.main === module) {
   const release = flag('--release');   // T-3551: version.json of release app-latest (sizes on /aplikasi/)
   const hqi = args.indexOf('--hq');      // New XNK HQ at /adminxnk/ (wave 2; on from the switch)
   const hq = hqi >= 0 ? !!args.splice(hqi, 1) : false;
-  const out = buildXnkcoach({ outDir: args[0] ? path.resolve(args[0]) : undefined, exec, hub, engine, sitekey, signups: signups && path.resolve(signups), hq, release: release && path.resolve(release) });
+  const eni = args.indexOf('--en-site');  // T-3406: English front page at /en/ (off until Zan opens it)
+  const enSite = eni >= 0 ? !!args.splice(eni, 1) : process.env.XNK_EN_SITE === 'true';
+  const out = buildXnkcoach({ outDir: args[0] ? path.resolve(args[0]) : undefined, exec, hub, engine, sitekey, signups: signups && path.resolve(signups), hq, enSite, release: release && path.resolve(release) });
   console.log('xnkcoach: ' + path.relative(process.cwd(), out));
 }

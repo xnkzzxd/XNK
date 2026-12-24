@@ -162,7 +162,8 @@ string into `t('key')` calls would touch thousands of lines and risk the Indones
 - [ ] **T-3403** Wave 3: server text in English (errors, insights, push, email, reminders, PDF report).
 - [ ] **T-3404** Wave 4: coach currency + time zone, units per person, international phones + SMS / email buttons.
 - [x] **T-3405** Wave 5: content — exercise notes, cues, templates in English; USDA food list.
-- [ ] **T-3406** Wave 6: xnkcoach.id/en, English sign-up, coach search, USD plans in HQ, legal pages + DPA, help
+- [~] **T-3406** Wave 6: xnkcoach.id/en, English sign-up, coach search, USD plans in HQ, legal pages + DPA, help
+  - 6a (built): `xnkcoach.id/en/` from the Indonesian page (`platform/tools/build-en-site.js`, texts in `pt-scheduler/i18n/site-en.json` + `site-keep.json`, USD prices from `hub-harga.js` `render({en:true})`). Only with `build-xnkcoach.js --en-site` / repo variable `XNK_EN_SITE=true`; off until go-live. A new landing text needs a site-en line (`tests/en-site.test.js`).
   pages, support email (no Play Store listing, W22).
 - [ ] **T-3407** Wave 7: go live publicly (W12).
 
