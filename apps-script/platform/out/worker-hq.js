@@ -4216,6 +4216,7 @@ Aturan slide:
 - hand: tulisan tangan kecil, maksimal 5 kata, huruf kecil, celetukan yang bikin senyum ("ternyata ada batasnya"). Isi di minimal 2 slide "photo", "pic", "phone", "title", atau "end" yang body-nya kosong.
 - layout: ${lay}.
 - paper: nomor Riset yang dipakai slide itu, 0 kalau tidak ada.
+- Sebelum menjawab, baca ulang tiap kalimat keras-keras: setiap kata harus masuk akal untuk topiknya (protein dihitung dalam gram, bukan gelas atau durasi) dan terdengar wajar.
 - Slide terakhir wajib "end": ${isCoach(p) ? 'pertanyaan ke pembaca atau ajakan simpan. Bukan jualan.' : 'ajakan coba gratis. URL ditambah otomatis, jangan tulis URL atau "link di bio".'}
 
 Balas: {"title":"judul post 2-5 kata","slides":[{"layout":"title","headline":"...","body":"...","hand":"","points":[],"paper":0,"screen":"","pic":""}]}` };
