@@ -222,12 +222,15 @@ function buildXnkcoach(opts) {
     // English Terms, Privacy Policy and DPA (support email from the build, never from code).
     const legal = require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'build-signup.js')).legalEnFiles({ support: opts.support, contact: hubCfg && hubCfg.contactUrl });
     for (const [f, body] of Object.entries(legal)) { fs.mkdirSync(path.dirname(path.join(out, f)), { recursive: true }); fs.writeFileSync(path.join(out, f), body); }
+    // The English help page: the `en` block of the same Bantuan builder (lost PIN → the support email).
+    const help = require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'build-bantuan.js')).helpEnFiles({ origin: ORIGIN, support: opts.support, contact: hubCfg && hubCfg.contactUrl });
+    for (const [f, body] of Object.entries(help)) { fs.mkdirSync(path.dirname(path.join(out, f)), { recursive: true }); fs.writeFileSync(path.join(out, f), body); }
     if (fs.existsSync(path.join(out, 'sitemap.xml'))) {
       const sm = fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8');
-      const add = ['/en/terms/', '/en/privacy/', '/en/dpa/'].filter(u => !sm.includes(`<loc>${ORIGIN}${u}</loc>`)).map(u => `  <url><loc>${ORIGIN}${u}</loc></url>\n`).join('');
+      const add = ['/en/terms/', '/en/privacy/', '/en/dpa/', '/en/help/'].filter(u => !sm.includes(`<loc>${ORIGIN}${u}</loc>`)).map(u => `  <url><loc>${ORIGIN}${u}</loc></url>\n`).join('');
       if (add) fs.writeFileSync(path.join(out, 'sitemap.xml'), sm.replace('</urlset>', add + '</urlset>'));
     }
-    redirects += '/en /en/ 301\n/en/signup /en/signup/ 301\n/en/terms /en/terms/ 301\n/en/privacy /en/privacy/ 301\n/en/dpa /en/dpa/ 301\n';
+    redirects += '/en /en/ 301\n/en/signup /en/signup/ 301\n/en/terms /en/terms/ 301\n/en/privacy /en/privacy/ 301\n/en/dpa /en/dpa/ 301\n/en/help /en/help/ 301\n';
   }
   // The market's planned addresses (Open.md §2) lead to the existing search: the coach list in the landing's Masuk sheet (#masuk opens it) and the city pages.
   if (opts.hub) redirects += '/cari /#masuk 301\n/cari/ /#masuk 301\n/kota/:city /personal-trainer/:city/ 301\n/kota/:city/ /personal-trainer/:city/ 301\n';

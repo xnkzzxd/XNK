@@ -65,6 +65,58 @@ const TEXT = {
       ]],
     ],
   },
+  en: {
+    title: 'Help for coaches', desc: 'Short answers for coaches who use XNK Coach: clients, schedule, programs, notifications, plans and data.',
+    h1: 'Help', sub: 'Short answers for coaches.', toc: 'Contents', home: '/en/', login: 'https://coach.xnkcoach.id/', loginLabel: 'Log in',
+    pinLink: 'Contact XNK Coach', pinText: 'Hi XNK Coach, I forgot my panel PIN. My coach name: ', pinFallback: '/en/terms/#t14',
+    chatT: 'Still stuck?', chat: 'During the trial and on paid plans, chat with us from the panel: **Settings → Account → Chat with XNK**.',
+    foot: [['/en/help/', 'Help'], ['/en/terms/', 'Terms of Service'], ['/en/privacy/', 'Privacy Policy'], ['/en/signup/', 'Sign up'], ['/en/', 'Home']],
+    sections: [
+      ['mulai', 'Getting started', [
+        ['langkah-pertama', 'My account is ready. Where do I start?', [
+          'Add your first client: **Clients → New client**.',
+          'Set your hours: **Coach → Profile → Working hours & breaks → Edit**.',
+          'Share your page: **Coach → Profile → Share my page**.']],
+        ['masuk', 'Where do I log in?', 'Coaches: [coach.xnkcoach.id](https://coach.xnkcoach.id/), pick your business name, then your PIN. Clients: [app.xnkcoach.id](https://app.xnkcoach.id/).'],
+        ['lupa-pin', 'I forgot my PIN.', '{pin} from the WhatsApp number you signed up with. A new PIN is sent to your account email.'],
+        ['terkunci', 'My login is locked.', 'Too many wrong PINs. Wait 10 minutes, then try again.'],
+        ['pasang', 'How do I install the app?', 'Open the [download page](/en/aplikasi/?untuk=coach) on your phone or laptop. For Android, iPhone, Windows and Mac.'],
+      ]],
+      ['klien', 'Clients', [
+        ['klien-masuk', 'How do clients log in?', 'With the phone number you saved for them, no password. After you save a client, send them the link with the WhatsApp button that appears.'],
+        ['klien-daftar', 'Can clients sign up themselves?', 'Yes, from your page. Add your packages first in **Settings → Packages & Prices** so clients can pick one.'],
+        ['perpanjang', "A client's package is used up. How do I renew it?", 'Open that client and tap **Renew**. Clients can also ask for it from their app.'],
+        ['tahan', 'A client is ill or away.', "Open that client, tap **⋯ → Hold client**. Their data stays, and a client on hold doesn't count toward your plan limit."],
+        ['klien-bayar', 'Can clients send proof of payment?', 'Yes. Turn on **Settings → Finance → Finance features**, then fill in your payment details. Proofs from clients arrive in **Finance**.'],
+      ]],
+      ['jadwal', 'Schedule', [
+        ['lama-sesi', 'Changing session length and break', '**Coach → Profile → Working hours & breaks → Edit**. Sessions 30–120 minutes, breaks up to 30 minutes.'],
+        ['libur', 'I want time off.', "**Coach → Profile → Working hours & breaks**, then tap **Add** in the Break part. Clients can't book those hours."],
+        ['tidak-bisa-booking', "A client can't book.", 'Check their sessions left, your working hours, and whether the client is on hold. Clients can book up to 60 days ahead.'],
+        ['pindah-jadwal', 'How late can a client reschedule?', 'Up to 2 hours before the session. Change it in **Settings → Security → Reschedule limit (hours)**.'],
+      ]],
+      ['latihan', 'Training', [
+        ['program', "Building a client's program", 'Open that client, tab **Training → Set up program**.'],
+        ['catat-latihan', 'Logging a workout', 'Open that client, then **Start workout**. Clients can log too, and the result shows in both apps.'],
+        ['hevy', 'Moving logs from Hevy', 'Export the CSV file from Hevy, then open that client: **⋯ → Import from Hevy**.'],
+        ['tanpa-sinyal', 'No signal at the gym.', "Keep logging. Data is kept on the phone and sent when the signal is back. Don't log out before it is sent."],
+      ]],
+      ['pesan', 'Messages & notifications', [
+        ['pesan-otomatis', 'Does the app send WhatsApp messages to clients?', 'Not by itself. The app prepares the message and you send it from the bell at the top. Turn it on in **Settings → Client Reminders** (from the Starter plan).'],
+        ['notifikasi', 'Turning on notifications', '**Settings → Notifications**, then turn on **Notifications on this device**. Repeat on each phone or laptop.'],
+        ['notifikasi-iphone', "Notifications don't show on iPhone.", 'Open the panel in Safari, tap Share → **Add to Home Screen**. Open it from that icon, then turn on notifications.'],
+      ]],
+      ['paket', 'XNK plans', [
+        ['masa-coba', 'What happens after the 14-day trial?', 'Your account moves to Free: 3 active clients and the core features. No data is deleted. See [all plans](/en/#harga).'],
+        ['bayar', 'How do I pay for a plan?', '**Settings → Account → Pay / upgrade**. Pay by PayPal or Wise, then upload the proof. It is usually checked within 24 hours.'],
+        ['klien-lebih', 'I have more clients than my plan allows.', 'You have 3 days to pick the clients who stay active. The others are put on hold, their data is safe, and they come back when you upgrade.'],
+      ]],
+      ['data', 'Data', [
+        ['unduh', 'Downloading all data', '**Settings → Account → Download my data**. You get one Excel file. Progress photos are not included.'],
+        ['siapa-lihat', "Who can see my clients' data?", 'No coach outside your business can. More in the [Privacy Policy](/en/privacy/).'],
+      ]],
+    ],
+  },
 };
 
 /** Text with **bold**, [label](address) and {pin} → HTML; everything else is escaped. */
@@ -89,7 +141,7 @@ function bantuanPage(o) {
   const lang = o.lang || 'id', t = TEXT[lang];
   if (!t) throw new Error('build-bantuan: bahasa "' + lang + '" belum ada.');
   const contact = String(o.contact || '');
-  let href = '/syarat/#s14';
+  let href = t.pinFallback || '/syarat/#s14';
   if (/^https:\/\/wa\.me\/\d+$/.test(contact)) href = contact + '?text=' + encodeURIComponent(t.pinText);
   else if (/^(https:\/\/|mailto:)[^\s"<>]+$/.test(contact)) href = contact;
   const pin = `<a href="${esc(href)}" rel="noopener">${esc(t.pinLink)}</a>`;
@@ -114,4 +166,11 @@ function bantuanFiles(o) {
   return { 'bantuan/index.html': bantuanPage({ lang: 'id', url: origin + '/bantuan/', contact: o && o.contact }) };
 }
 
-module.exports = { bantuanPage, bantuanFiles, TEXT, rich };
+/** Phase AM: the English page /en/help/ (only with the English site). A lost PIN goes to the support email when the build has one. */
+function helpEnFiles(o) {
+  const origin = (o && o.origin) || ORIGIN, mail = String((o && o.support) || '').trim();
+  const contact = /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(mail) ? 'mailto:' + mail : o && o.contact;
+  return { 'en/help/index.html': bantuanPage({ lang: 'en', url: origin + '/en/help/', contact }) };
+}
+
+module.exports = { bantuanPage, bantuanFiles, helpEnFiles, TEXT, rich };
