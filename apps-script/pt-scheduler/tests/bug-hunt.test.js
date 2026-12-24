@@ -9,6 +9,13 @@ const { seededEnv, inDays } = require('./fixtures');
 const SRC = path.join(__dirname, '..', 'src');
 const twice = names => names.filter((n, i) => names.indexOf(n) !== i);
 
+test('App.html has no two top-level functions with the same name (the later one wins without a warning)', () => {
+  // wlSetText was "text of a set" and, further down, "write text into an element": past sets came out empty.
+  const names = (fs.readFileSync(path.join(SRC, 'App.html'), 'utf8').match(/^  (?:async )?function \w+/gm) || []).map(x => x.trim().split(/\s+/).pop());
+  assert.ok(names.length > 500);
+  assert.deepEqual(twice(names), []);
+});
+
 test('the server files have no two functions with the same name', () => {
   const names = fs.readdirSync(SRC).filter(f => f.endsWith('.gs')).flatMap(f => fs.readFileSync(path.join(SRC, f), 'utf8').match(/^function \w+/gm) || []);
   assert.deepEqual(twice(names), []);

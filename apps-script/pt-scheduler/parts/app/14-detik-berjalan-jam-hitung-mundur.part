@@ -186,6 +186,8 @@
   function finSecLocked(t) { return (t === 'exps' || t === 'report') && !finFull(); }
   const finPhone = function () { return !(window.matchMedia && window.matchMedia('(min-width: 768px)').matches); };
   const finDay = function (d) { try { return new Date(d + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }); } catch (e) { return d; } };
+  // Tanggal lama (tahun lain) memakai tahunnya, supaya riwayat 12 bulan tidak rancu.
+  const finDayY = d => finDay(d) + (String(d || '').slice(0, 4) !== wkToday().slice(0, 4) && /^\d{4}-/.test(d) ? ' ' + String(d).slice(0, 4) : '');
   window.finTab = function (t) {
     if (finSecLocked(t)) { window.planLockedOpen('finance'); return; }
     if (t === fin.tab && (t === 'home' || !finPhone())) return;
@@ -434,7 +436,7 @@
     }
     const right = b.archived ? '<button type="button" class="btn btn-outline btn-sm" onclick="event.stopPropagation();window.finRestore(\'bill\',\'' + h(b.id) + '\')">Pulihkan</button>'
       : '<b class="num fin-bill-amt">' + h(finRp(b.remaining > 0 ? b.remaining : b.paid || 0)) + '</b>';
-    const when = b.archived ? h(b.date) : !(b.remaining > 0) ? 'Lunas' + (b.lastPaid ? ' ' + h(finDay(b.lastPaid)) : '')
+    const when = b.archived ? h(finDayY(b.date)) : !(b.remaining > 0) ? 'Lunas' + (b.lastPaid ? ' ' + h(finDay(b.lastPaid)) : '')
       : b.lateDays > 0 ? '<span class="fin-late">Telat ' + b.lateDays + ' hari</span>' : b.due ? 'Jatuh tempo ' + h(finDay(b.due)) : h(b.status);
     const pay = !b.archived && b.remaining > 0 ? '<button type="button" class="btn btn-outline btn-sm fin-row-pay" onclick="event.stopPropagation();window.finLunas(\'' + h(b.id) + '\')">' + icon('check') + 'Lunasi</button>' : '';
     const row = '<div class="list-item fin-bill" data-key="bill:' + h(b.id) + '" role="button" tabindex="0" onclick="window.finOpenBill(\'' + h(b.id) + '\')">' +
@@ -493,7 +495,7 @@
   })();
   function finExpRow(e) {
     return '<div class="list-item" role="button" tabindex="0" onclick="window.finOpenExpense(\'' + h(e.id) + '\')" style="min-height:56px">' +
-      '<div style="min-width:0"><p class="li-title truncate">' + h(e.category) + (e.note ? ' · ' + h(e.note) : '') + '</p><p class="li-sub">' + h(e.date) + ' · ' + h(e.method) + (e.recurId ? ' · Rutin' : '') + (e.hasProof ? ' · 📎' : '') + '</p></div>' +
+      '<div style="min-width:0"><p class="li-title truncate">' + h(e.category) + (e.note ? ' · ' + h(e.note) : '') + '</p><p class="li-sub">' + h(finDayY(e.date)) + ' · ' + h(e.method) + (e.recurId ? ' · Rutin' : '') + (e.hasProof ? ' · 📎' : '') + '</p></div>' +
       '<span class="li-trail">' + (e.archived ? '<button type="button" class="btn btn-outline btn-sm" onclick="event.stopPropagation();window.finRestore(\'expense\',\'' + h(e.id) + '\')">Pulihkan</button>' : '<b class="num">' + h(finRp(e.amount)) + '</b>') + '</span></div>';
   }
   // Laporan (2026-11): dibanding bulan lalu, metode bayar, dan rata-rata hari sampai lunas. Semua dihitung di browser dari data
@@ -685,7 +687,7 @@
       ? '<div class="skel-wrap" aria-hidden="true"><div class="skel skel-line" style="width:60%"></div><div class="skel skel-line" style="width:85%"></div></div>'
       : payments.map(function (p) {
         const pending = window.isTmpId(p.id);
-        return '<div class="card-flat fin-pay"><div class="fin-pay-top"><b class="num">' + h(finRp(p.amount)) + '</b><span class="li-sub">' + h(p.date) + '</span></div>' +
+        return '<div class="card-flat fin-pay"><div class="fin-pay-top"><b class="num">' + h(finRp(p.amount)) + '</b><span class="li-sub">' + h(finDayY(p.date)) + '</span></div>' +
           '<p class="li-sub">' + h(p.method) + (p.note ? ' · ' + h(p.note) : '') + (p.hasProof ? ' · 📎' : '') + (p.archived ? ' · diarsipkan' : '') + (pending ? ' · menyimpan…' : '') + '</p>' +
           (pending ? '' : '<div class="btn-row">' + (p.archived ? '<button type="button" class="btn btn-outline btn-sm" onclick="window.finRestore(\'payment\',\'' + h(p.id) + '\')">Pulihkan</button>' : '<button type="button" class="btn btn-outline btn-sm" onclick="window.finOpenPayment(\'' + h(p.id) + '\')">Ubah</button>') + '</div>') + '</div>';
       }).join('');
@@ -703,7 +705,7 @@
       (ready && window.fdBillHtml ? window.fdBillHtml(id) : '') +   // Gelombang 4: invoice / kuitansi
       '<div class="group-label"><span>Pembayaran</span></div>' + (payments === null || pays ? '<div class="fin-pays">' + pays + '</div>' : '<p class="li-sub">Belum ada pembayaran.</p>') +
       finHistoryHtml(b) +
-      (ready ? '<div class="btn-row" style="position:sticky;bottom:0;background:var(--bg);padding:8px 0">' + wa +
+      (ready ? '<div class="btn-row fin-bill-bar">' + wa +
       (b.remaining && !b.archived ? '<button type="button" class="btn btn-outline fin-lunas-btn" onclick="window.finLunas(\'' + h(id) + '\')">' + icon('check') + 'Lunasi</button>' : '') +
       '<button type="button" class="btn btn-primary" onclick="window.finOpenPayment(null,\'' + h(id) + '\')">' + icon('plus') + 'Bayar</button></div>' : '') + '</div>');
   }
@@ -714,7 +716,7 @@
     const others = mine.filter(function (x) { return x.id !== b.id; });
     const paid = mine.reduce(function (s, x) { return s + (x.paid || 0); }, 0), open = mine.reduce(function (s, x) { return s + (x.remaining || 0); }, 0);
     const rows = others.map(function (x) {
-      return '<div class="list-item fin-hist" role="button" tabindex="0" onclick="window.finOpenBill(\'' + h(x.id) + '\')"><div style="min-width:0"><p class="li-title truncate">' + h(x.packageName || 'Paket') + '</p><p class="li-sub">' + h(x.date) + '</p></div>' +
+      return '<div class="list-item fin-hist" role="button" tabindex="0" onclick="window.finOpenBill(\'' + h(x.id) + '\')"><div style="min-width:0"><p class="li-title truncate">' + h(x.packageName || 'Paket') + '</p><p class="li-sub">' + h(finDayY(x.date)) + '</p></div>' +
         '<span class="li-trail"><span class="li-sub">' + h(x.status) + '</span>' + (x.remaining ? '<b class="num">' + h(finRp(x.remaining)) + '</b>' : '') + '</span></div>';
     }).join('');
     const go = window.members && window.members.some(function (m) { return String(m.id) === b.memberId; })

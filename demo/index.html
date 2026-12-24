@@ -1252,7 +1252,7 @@ html.kb-open .main-col::after { display: none; }
   min-height: 118px;
   box-shadow: var(--shadow-1);
 }
-.kpi .kpi-icon { width: 36px; height: 36px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; }
+.kpi .kpi-icon { flex: 0 1 36px; min-width: 26px; aspect-ratio: 1; align-self: flex-start; border-radius: min(12px, 33%); background: var(--surface-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; }
 .kpi .kpi-label { font-size: var(--fs-xs); font-weight: 600; color: var(--fg-muted); }
 .kpi .kpi-value { font-size: var(--fs-3xl); font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
 .kpi .kpi-note { font-size: var(--fs-2xs); color: var(--fg-muted); font-weight: 600; }
@@ -1353,13 +1353,14 @@ html.wl-on, html.wl-on body { overflow: hidden; }
 .wl-rest-link svg { width: 16px; height: 16px; }
 .wl-plate { font-variant-numeric: tabular-nums; }
 .wl-tbl { display: flex; flex-direction: column; margin-left: 8px; }
+.wl-form { margin-left: 12px; }
 .wl-tr { display: grid; grid-template-columns: 40px minmax(0, 1fr) 68px 56px 48px; gap: 6px; align-items: center; min-height: 52px; padding: 4px; border-radius: 10px; }
 .wl-tbl.c1 .wl-tr { grid-template-columns: 40px minmax(0, 1fr) 96px 48px; }
 .wl-tbl.c3 .wl-tr { grid-template-columns: 34px minmax(0, 1fr) 60px 48px 44px 48px; }
 .wl-tbl.k-waktu .wl-tr { grid-template-columns: 40px minmax(0, 1fr) 124px 48px; }
 .wl-tbl.k-waktu.c2 .wl-tr { grid-template-columns: 36px minmax(0, 1fr) 118px 44px 48px; }
 .wl-th { min-height: 28px; font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .04em; color: var(--fg-muted); text-align: center; }
-.wl-th span:nth-child(2) { text-align: left; }
+.wl-th span:nth-child(2) { text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .wl-th svg { width: 14px; height: 14px; }
 .wl-tr:nth-child(odd):not(.wl-th):not(.done) { background: var(--surface-2); }
 .wl-tr.done { background: color-mix(in srgb, var(--fg) 12%, transparent); }
@@ -1368,6 +1369,11 @@ html.wl-on, html.wl-on body { overflow: hidden; }
 .wl-tr.warm .wl-setno { font-style: italic; }
 .wl-prev { min-height: 44px; min-width: 0; padding: 0 4px; border: 0; background: none; color: var(--fg-muted); font-size: var(--fs-sm); font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .wl-prev:disabled { cursor: default; }
+@media (max-width: 380px) {
+  .wl-tbl:not(.c1):not(.c3):not(.k-waktu) .wl-tr { grid-template-columns: 32px minmax(0, 1fr) 60px 48px 48px; gap: 4px; }
+  .wl-prev { padding: 0 2px; }
+  .wl-th span:nth-child(2) { font-size: .5625rem; letter-spacing: 0; }
+}
 .wl-td { position: relative; display: flex; justify-content: center; min-width: 0; }
 .wl-in { width: 100%; min-width: 0; min-height: 44px; padding: 0 4px; border: 1.5px solid transparent; border-radius: 10px; background: var(--surface-3); color: var(--fg); font: inherit; font-size: 1rem; font-weight: 800; text-align: center; }
 .wl-in::placeholder { color: var(--fg-muted); font-weight: 700; opacity: .8; }
@@ -1803,8 +1809,9 @@ kbd { font-family: var(--font); font-size: .6875rem; font-weight: 700; color: va
 
 /* ── Segmented control ──────────────────────────────────────────────────── */
 .seg { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 4px; border-radius: 14px; background: var(--surface-3); isolation: isolate; }
-.seg button { position: relative; z-index: 1; min-height: 44px; padding: 0 16px; border-radius: 10px; font-weight: 700; font-size: var(--fs-sm); color: var(--fg-muted); transition: color var(--t-base) var(--ease); }
+.seg button { position: relative; z-index: 1; min-height: 44px; padding: 0 16px; white-space: nowrap; border-radius: 10px; font-weight: 700; font-size: var(--fs-sm); color: var(--fg-muted); transition: color var(--t-base) var(--ease); }
 .seg button.active { color: var(--fg); }
+@media (max-width: 380px) { .seg button { padding: 0 6px; } }
 .seg .seg-thumb { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 4px; border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-1); transition: transform var(--t-base) var(--ease-out), width var(--t-base) var(--ease-out); }
 .seg.ink { background: var(--ink); }
 .seg.ink button { color: var(--on-ink-muted); }
@@ -1976,6 +1983,7 @@ kbd { font-family: var(--font); font-size: .6875rem; font-weight: 700; color: va
 .sheet-body { flex: 1; overflow-y: auto; padding: 4px 20px 20px; }
 .sheet-foot { flex-shrink: 0; display: flex; gap: 10px; padding: 12px 20px 20px; border-top: 1px solid var(--border); background: var(--surface); }
 .sheet-foot .btn { flex: 1; }
+.sheet-foot > .btn-row { flex: 1; min-width: 0; flex-wrap: nowrap; }
 @media (min-width: 768px) {
   .layer { align-items: center; padding: 24px; }
   .sheet { width: min(560px, 100%); border-radius: var(--r-xl); max-height: calc(100dvh - 48px); transform: translateY(16px) scale(0.97); opacity: 0; transition: transform var(--t-base) var(--ease-out), opacity var(--t-base) var(--ease); }
@@ -3264,7 +3272,7 @@ html.kb-open .bk-foot { display: none; }
 .nut-sel { flex: none; width: 44px; min-height: 44px; border-radius: 12px; border: 2px solid var(--border-strong); background: var(--surface); color: transparent; display: flex; align-items: center; justify-content: center; align-self: center; }
 .nut-sel svg.lucide { width: 18px; min-height: 18px; stroke-width: 3; }
 .nut-sel.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.nut-sel-bar { position: sticky; bottom: 0; z-index: 2; padding: 14px 0 6px; margin-bottom: -6px; background: linear-gradient(to bottom, transparent, var(--surface) 35%); }
+.nut-sel-bar { position: sticky; bottom: 0; z-index: 2; padding: 14px 0 6px; margin-bottom: -6px; background: linear-gradient(to bottom, transparent, var(--surface) 35%); box-shadow: 0 30px 0 var(--surface); }   /* bayangan = tutup sela di bawah bar, isi tidak mengintip */
 /* Ubah profil: contoh warna, gaya kartu, daftar statistik dan badge */
 .sw-row { display: grid; grid-template-columns: repeat(7, minmax(0, 44px)); gap: 8px; justify-content: space-between; }
 .sw { width: 100%; aspect-ratio: 1; border-radius: 50%; border: 3px solid var(--surface); box-shadow: 0 0 0 2px var(--border-strong); background: var(--ink); }
@@ -3434,6 +3442,9 @@ html.desk .sheet .sheet-head { position: relative; justify-content: center; min-
 html.desk .sheet .sheet-title { font-size: 0.95rem; font-weight: 650; letter-spacing: 0; text-align: center; }
 html.desk .sheet .sheet-head .icon-btn, html.desk .sheet .sheet-head .icon-btn.plain { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; min-width: 28px; border-radius: 6px; background: transparent; color: var(--fg-muted); }
 @media (pointer: coarse) { html.desk .sheet .sheet-head .icon-btn, html.desk .sheet .sheet-head .icon-btn.plain { width: 44px; height: 44px; } }
+html.desk .sheet .sheet-head .pb-hbtns .icon-btn.plain:first-child { right: 41px; }   /* dua tombol di kepala: menu di kiri tombol tutup */
+@media (pointer: coarse) { html.desk .sheet .sheet-head .pb-hbtns .icon-btn.plain:first-child { right: 57px; } }
+html.desk .ch-acts .btn { white-space: nowrap; padding-left: 12px; padding-right: 12px; }
 
 /* Tombol ringkas di perangkat dengan mouse; layar sentuh tetap 44 px */
 @media (pointer: fine) {
@@ -3570,12 +3581,13 @@ html.desk .seg button.active { color: var(--fg); }
 html.desk .seg .seg-thumb { background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.16), 0 0 0 0.5px rgba(0,0,0,.06); top: 3px; bottom: 3px; border-radius: 7px; }
 @media (pointer: coarse) { html.desk .seg button { min-height: 44px; } }
 /* Saya: perbaikan */
-.ds-static .seg { flex: none; width: 300px; min-width: 0; }
+.ds-static .seg { flex: 0 1 300px; width: auto; min-width: 0; grid-auto-columns: auto; justify-content: stretch; }
 .ds-static > b { min-width: max-content; }
 html.desk .ath-wide > .ath-stats { grid-template-columns: repeat(3, 96px); }
 .ds-badge .shield.on text { fill: var(--surface); }
 html.desk .ath-wide .ath-ribbon { display: none; }   /* level sudah tertulis di kartu */
-.ds-static .seg button { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 10px; }
+html.desk .ds-static .seg button { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 6px; }
+.ds-card:has(> .push-wrap:empty) { display: none; }
 .ds-pt { grid-template-columns: 9rem minmax(0, 1fr) 2.5rem; }
 /* Jadwal: kalender dulu; kartu ringkasan hitam tidak perlu di desktop (bilah judul punya Booking) */
 html.desk #pub-sched-hero { display: none; }
@@ -4355,10 +4367,10 @@ details.cp-day[open] .cp-day-names { display: none; }
 .wd-tag { font-size: var(--fs-xs); font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--on-ink) 30%, transparent); color: var(--on-ink); }
 .wd-htitle { margin: 0; font-size: var(--fs-3xl); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; overflow-wrap: anywhere; }
 .wd-feel { margin: -4px 0 0; color: var(--on-ink-muted); font-weight: 600; }
-.wd-hstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr)); gap: 0; border-top: 1px solid color-mix(in srgb, var(--on-ink) 16%, transparent); padding-top: 12px; }
-.wd-hstats > div { min-width: 0; padding: 0 8px; border-left: 1px solid color-mix(in srgb, var(--on-ink) 16%, transparent); }
+.wd-hstats { display: flex; flex-wrap: wrap; gap: 10px 0; border-top: 1px solid color-mix(in srgb, var(--on-ink) 16%, transparent); padding-top: 12px; }
+.wd-hstats > div { flex: 1 1 auto; min-width: 0; padding: 0 8px; border-left: 1px solid color-mix(in srgb, var(--on-ink) 16%, transparent); }
 .wd-hstats > div:first-child { padding-left: 0; border-left: 0; }
-.wd-hstats b { display: block; font-size: var(--fs-2xl); font-weight: 800; line-height: 1.1; white-space: nowrap; }
+.wd-hstats b { display: block; font-size: var(--fs-xl); font-weight: 800; line-height: 1.1; white-space: nowrap; }
 .wd-hstats b small { font-size: var(--fs-sm); font-weight: 700; margin-left: 2px; color: var(--on-ink-muted); }
 .wd-hstats span { display: block; margin-top: 2px; font-size: var(--fs-xs); color: var(--on-ink-muted); }
 .wd-hmus { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--on-ink) 7%, transparent); --fg: var(--on-ink); }
@@ -4817,6 +4829,8 @@ html.big-text .jam-lbl, html.big-text .jam-line > .select:nth-child(2):last-chil
 .fin-check svg { width: 16px; height: 16px; stroke-width: 3; }
 .fin-pick.is-on .fin-check { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 .fin-pick.is-on { background: color-mix(in srgb, var(--fg) 5%, var(--surface)) !important; }
+.fin-bill-bar { --bar-bg: var(--bg); position: sticky; bottom: 0; z-index: 2; background: var(--bar-bg); padding: 8px 0; box-shadow: 0 60px 0 var(--bar-bg), 0 110px 0 var(--bar-bg); }   /* bayangan = tutup sela sampai tab bar */
+@media (min-width: 768px) { .fin-bill-bar { --bar-bg: var(--surface); } }
 #fin-bulk { position: sticky; bottom: 0; z-index: 30; }   /* #main-scroll-area keeps room for the tab bar in its padding */
 .fin-bulk-bar { display: flex; align-items: center; gap: 4px; min-height: 64px; padding: 6px 8px 6px 4px; border-radius: 18px; background: var(--ink); color: var(--on-ink); box-shadow: var(--shadow-3); }
 .fin-bulk-x { color: var(--on-ink); }
@@ -11557,6 +11571,13 @@ div.nb-row { cursor: default; }
     }
     return true;
   }
+  // Kuota paket yang sudah dibooking penuh (hitungan sama dengan _memberQuotaLeft_ di server): jangan bilang "terkirim" dulu, server yang menjawab.
+  function localQuotaFull(member) {
+    const total = parseInt(member.totalSessions, 10);
+    if (!(total > 0)) return false;
+    const now = Date.now(), up = (window.schedules || []).filter(x => String(x.memberId) === String(member.id) && !/^(completed|cancelled|available)$/i.test(x.status || '') && new Date(x.start).getTime() > now).length;
+    return total - (parseInt(member.usedSessions, 10) || 0) - up <= 0;
+  }
   // Optimistic: sesi langsung masuk Jadwalku; ditolak server = sesi dihapus lagi, lembar dibuka dengan pesan/alternatif jam.
   function clientBookFast(form, data, member) {
     clearSchNotice(form);   // panel bentrok/galat lama tidak boleh tertinggal di lembar yang ditutup
@@ -11589,7 +11610,7 @@ div.nb-row { cursor: default; }
   }
 
   function clientBookSingle(form, btn, data, member) {
-    if (navigator.onLine !== false && localSlotFree(data.start, data.end, data.coachId)) { clientBookFast(form, data, member); return; }
+    if (navigator.onLine !== false && !localQuotaFull(member) && localSlotFree(data.start, data.end, data.coachId)) { clientBookFast(form, data, member); return; }
     const label = hourLabel(data.start, data.coachId);
     const doneText = res => res.duplicate ? 'Jam ini sudah jadi jadwalmu.' : 'Booking terkirim ke coach!';
     schRequest(form, btn, 'Memeriksa…', 'Memeriksa jam ' + label + '…',
@@ -12940,7 +12961,7 @@ div.nb-row { cursor: default; }
         (off0 && off0.coachId === a.coachId && off0.n ? '<div class="notice" role="status" id="hours-offgrid">' + icon('info') + '<div class="grow"><p class="li-title">' + off0.n + ' sesi yang sudah dibooking tetap di jam lama.</p></div></div>' : '');
       const rows = HOURS_DAYS.map(d => '<div class="row-between" style="min-height:44px"><span>' + d[1] + '</span><span class="li-sub num">' + (a.hasRules ? h(hoursSummary(a.week[d[0]])) : 'Ikut jam studio') + '</span></div>').join('');
       const off = a.timeOff.length ? a.timeOff.map(function (o) {
-        const when = o.from === o.to ? o.from : o.from + ' → ' + o.to;
+        const when = finDayY(o.from) + (o.from === o.to ? '' : ' → ' + finDayY(o.to));
         return '<div class="row-between" style="min-height:48px;gap:8px"><div class="grow"><p class="li-title">' + h(when) + '</p><p class="li-sub">' + (o.hourFrom === null ? 'Seharian' : p2(o.hourFrom) + '–' + p2(o.hourTo)) + (o.note ? ' · ' + h(o.note) : '') + '</p></div>' +
           '<button type="button" class="icon-btn plain" aria-label="Hapus cuti" onclick="window.deleteTimeOff(\'' + h(o.id) + '\', this)">' + icon('trash-2') + '</button></div>';
       }).join('') : '<p class="li-sub">Belum ada cuti.</p>';
@@ -14315,13 +14336,13 @@ div.nb-row { cursor: default; }
     wlRenderRest();
   }
   // Teks yang dipanggil timer 4× per detik: tulis hanya bila berubah (textIf, bagian 01).
-  function wlSetText(el, s) { textIf(el, s); }
+  function wlPutText(el, s) { textIf(el, s); }
   function wlRenderSub() {
     if (!wl) return;
     const sub = $('wl-sub'), st = wl.loading || wl.live ? '' : 'Catat ' + (wl.date === wkToday() ? 'hari ini' : pgLabel(wl.date));
-    wlSetText(sub, st);
+    wlPutText(sub, st);
     sub.classList.toggle('hide', !st);
-    const d = $('wl-st-dur'); if (d && wl.live && wl.startedAt) wlSetText(d, wlClock((Date.now() - wl.startedAt) / 1000));
+    const d = $('wl-st-dur'); if (d && wl.live && wl.startedAt) wlPutText(d, wlClock((Date.now() - wl.startedAt) / 1000));
   }
   function wlScrollToOpen() {
     setTimeout(function () {
@@ -14506,7 +14527,7 @@ div.nb-row { cursor: default; }
   function wlRestTick() {
     if (!wl || !wl.restUntil) return;
     const left = (wl.restUntil - Date.now()) / 1000, t = $('wl-rest-t'), f = $('wl-rest-fill');
-    wlSetText(t, left > 0 ? wlClock(Math.ceil(left)) : '0:00');
+    wlPutText(t, left > 0 ? wlClock(Math.ceil(left)) : '0:00');
     if (f) f.style.transform = 'scaleX(' + Math.max(0, Math.min(1, left / (wl.restTotal || 1))).toFixed(3) + ')';
     if (left <= 0 && !wlRt.restEnded) {
       wlRt.restEnded = true;
@@ -14520,7 +14541,7 @@ div.nb-row { cursor: default; }
     wlRt.timer = setInterval(function () {
       if (!wl || !ui.wlOn) { clearInterval(wlRt.timer); wlRt.timer = null; return; }
       wlRenderSub(); wlRestTick();
-      if (wl.watch) wlSetText($('wl-dur-' + wl.watch.i + '-' + wl.watch.j), wlClock((Date.now() - wl.watch.at) / 1000));
+      if (wl.watch) wlPutText($('wl-dur-' + wl.watch.i + '-' + wl.watch.j), wlClock((Date.now() - wl.watch.at) / 1000));
     }, 250);
   }
   function wlAudioPrime() { try { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; if (!wlRt.audio) wlRt.audio = new C(); if (wlRt.audio.state === 'suspended') wlRt.audio.resume(); } catch (e) {} }
@@ -18786,6 +18807,8 @@ div.nb-row { cursor: default; }
   function finSecLocked(t) { return (t === 'exps' || t === 'report') && !finFull(); }
   const finPhone = function () { return !(window.matchMedia && window.matchMedia('(min-width: 768px)').matches); };
   const finDay = function (d) { try { return new Date(d + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }); } catch (e) { return d; } };
+  // Tanggal lama (tahun lain) memakai tahunnya, supaya riwayat 12 bulan tidak rancu.
+  const finDayY = d => finDay(d) + (String(d || '').slice(0, 4) !== wkToday().slice(0, 4) && /^\d{4}-/.test(d) ? ' ' + String(d).slice(0, 4) : '');
   window.finTab = function (t) {
     if (finSecLocked(t)) { window.planLockedOpen('finance'); return; }
     if (t === fin.tab && (t === 'home' || !finPhone())) return;
@@ -19034,7 +19057,7 @@ div.nb-row { cursor: default; }
     }
     const right = b.archived ? '<button type="button" class="btn btn-outline btn-sm" onclick="event.stopPropagation();window.finRestore(\'bill\',\'' + h(b.id) + '\')">Pulihkan</button>'
       : '<b class="num fin-bill-amt">' + h(finRp(b.remaining > 0 ? b.remaining : b.paid || 0)) + '</b>';
-    const when = b.archived ? h(b.date) : !(b.remaining > 0) ? 'Lunas' + (b.lastPaid ? ' ' + h(finDay(b.lastPaid)) : '')
+    const when = b.archived ? h(finDayY(b.date)) : !(b.remaining > 0) ? 'Lunas' + (b.lastPaid ? ' ' + h(finDay(b.lastPaid)) : '')
       : b.lateDays > 0 ? '<span class="fin-late">Telat ' + b.lateDays + ' hari</span>' : b.due ? 'Jatuh tempo ' + h(finDay(b.due)) : h(b.status);
     const pay = !b.archived && b.remaining > 0 ? '<button type="button" class="btn btn-outline btn-sm fin-row-pay" onclick="event.stopPropagation();window.finLunas(\'' + h(b.id) + '\')">' + icon('check') + 'Lunasi</button>' : '';
     const row = '<div class="list-item fin-bill" data-key="bill:' + h(b.id) + '" role="button" tabindex="0" onclick="window.finOpenBill(\'' + h(b.id) + '\')">' +
@@ -19093,7 +19116,7 @@ div.nb-row { cursor: default; }
   })();
   function finExpRow(e) {
     return '<div class="list-item" role="button" tabindex="0" onclick="window.finOpenExpense(\'' + h(e.id) + '\')" style="min-height:56px">' +
-      '<div style="min-width:0"><p class="li-title truncate">' + h(e.category) + (e.note ? ' · ' + h(e.note) : '') + '</p><p class="li-sub">' + h(e.date) + ' · ' + h(e.method) + (e.recurId ? ' · Rutin' : '') + (e.hasProof ? ' · 📎' : '') + '</p></div>' +
+      '<div style="min-width:0"><p class="li-title truncate">' + h(e.category) + (e.note ? ' · ' + h(e.note) : '') + '</p><p class="li-sub">' + h(finDayY(e.date)) + ' · ' + h(e.method) + (e.recurId ? ' · Rutin' : '') + (e.hasProof ? ' · 📎' : '') + '</p></div>' +
       '<span class="li-trail">' + (e.archived ? '<button type="button" class="btn btn-outline btn-sm" onclick="event.stopPropagation();window.finRestore(\'expense\',\'' + h(e.id) + '\')">Pulihkan</button>' : '<b class="num">' + h(finRp(e.amount)) + '</b>') + '</span></div>';
   }
   // Laporan (2026-11): dibanding bulan lalu, metode bayar, dan rata-rata hari sampai lunas. Semua dihitung di browser dari data
@@ -19285,7 +19308,7 @@ div.nb-row { cursor: default; }
       ? '<div class="skel-wrap" aria-hidden="true"><div class="skel skel-line" style="width:60%"></div><div class="skel skel-line" style="width:85%"></div></div>'
       : payments.map(function (p) {
         const pending = window.isTmpId(p.id);
-        return '<div class="card-flat fin-pay"><div class="fin-pay-top"><b class="num">' + h(finRp(p.amount)) + '</b><span class="li-sub">' + h(p.date) + '</span></div>' +
+        return '<div class="card-flat fin-pay"><div class="fin-pay-top"><b class="num">' + h(finRp(p.amount)) + '</b><span class="li-sub">' + h(finDayY(p.date)) + '</span></div>' +
           '<p class="li-sub">' + h(p.method) + (p.note ? ' · ' + h(p.note) : '') + (p.hasProof ? ' · 📎' : '') + (p.archived ? ' · diarsipkan' : '') + (pending ? ' · menyimpan…' : '') + '</p>' +
           (pending ? '' : '<div class="btn-row">' + (p.archived ? '<button type="button" class="btn btn-outline btn-sm" onclick="window.finRestore(\'payment\',\'' + h(p.id) + '\')">Pulihkan</button>' : '<button type="button" class="btn btn-outline btn-sm" onclick="window.finOpenPayment(\'' + h(p.id) + '\')">Ubah</button>') + '</div>') + '</div>';
       }).join('');
@@ -19303,7 +19326,7 @@ div.nb-row { cursor: default; }
       (ready && window.fdBillHtml ? window.fdBillHtml(id) : '') +   // Gelombang 4: invoice / kuitansi
       '<div class="group-label"><span>Pembayaran</span></div>' + (payments === null || pays ? '<div class="fin-pays">' + pays + '</div>' : '<p class="li-sub">Belum ada pembayaran.</p>') +
       finHistoryHtml(b) +
-      (ready ? '<div class="btn-row" style="position:sticky;bottom:0;background:var(--bg);padding:8px 0">' + wa +
+      (ready ? '<div class="btn-row fin-bill-bar">' + wa +
       (b.remaining && !b.archived ? '<button type="button" class="btn btn-outline fin-lunas-btn" onclick="window.finLunas(\'' + h(id) + '\')">' + icon('check') + 'Lunasi</button>' : '') +
       '<button type="button" class="btn btn-primary" onclick="window.finOpenPayment(null,\'' + h(id) + '\')">' + icon('plus') + 'Bayar</button></div>' : '') + '</div>');
   }
@@ -19314,7 +19337,7 @@ div.nb-row { cursor: default; }
     const others = mine.filter(function (x) { return x.id !== b.id; });
     const paid = mine.reduce(function (s, x) { return s + (x.paid || 0); }, 0), open = mine.reduce(function (s, x) { return s + (x.remaining || 0); }, 0);
     const rows = others.map(function (x) {
-      return '<div class="list-item fin-hist" role="button" tabindex="0" onclick="window.finOpenBill(\'' + h(x.id) + '\')"><div style="min-width:0"><p class="li-title truncate">' + h(x.packageName || 'Paket') + '</p><p class="li-sub">' + h(x.date) + '</p></div>' +
+      return '<div class="list-item fin-hist" role="button" tabindex="0" onclick="window.finOpenBill(\'' + h(x.id) + '\')"><div style="min-width:0"><p class="li-title truncate">' + h(x.packageName || 'Paket') + '</p><p class="li-sub">' + h(finDayY(x.date)) + '</p></div>' +
         '<span class="li-trail"><span class="li-sub">' + h(x.status) + '</span>' + (x.remaining ? '<b class="num">' + h(finRp(x.remaining)) + '</b>' : '') + '</span></div>';
     }).join('');
     const go = window.members && window.members.some(function (m) { return String(m.id) === b.memberId; })
