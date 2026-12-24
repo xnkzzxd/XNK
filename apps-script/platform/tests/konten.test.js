@@ -289,8 +289,10 @@ else {
     assert.equal((await helper('kontenSource', p.id, [])).sources[0].pick, false);
     assert.equal((await helper('kontenAiWrite', 'caption', { id: p.id, kind: 'coach', idea: 'protein' })).caption, 'Segini cukup. Punyamu berapa?', 'a made-up source line is cut even without papers');
     found = [];
+    ai.calls.length = 0;
     p = await owner('kontenRiset', { id: p.id, idea: 'berapa protein' });
     assert.deepEqual([p.found, p.sources], [0, []]);
+    const asked = ai.calls.filter(x => /mencari riset/.test(x.body)); assert.deepEqual([asked.length, /hampir tidak menemukan/.test(asked[0].body), /hampir tidak menemukan/.test(asked[1].body)], [2, false, true], 'almost nothing found: one more try with other words');
     assert.equal((await owner('kontenStyleSave', { nama: 'jiz.dan', suara: 'aku' }, 'coach')).style.nama, '@jiz.dan');
     assert.equal((await helper('kontenBoot')).nama, '@jiz.dan');
     const i = await owner('kontenAiInfo'); assert.deepEqual([i.style.suara, i.styleCoach.suara], ['', 'aku']);

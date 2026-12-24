@@ -434,7 +434,11 @@ function createKonten(o) {
     const t0 = Date.now(), id = need(p.id), q = { title: clip(p.title, 120), idea: clip(p.idea, 600) };
     if (!q.idea && !q.title) throw new Error('Tulis dulu idenya.');
     const words = await ask('carousel', Wr.searchPrompt(q), Wr.parseSearch, t0);
-    const found = words.length ? await Rs.search(o.ai.fetch, words) : [];
+    let found = words.length ? await Rs.search(o.ai.fetch, words) : [];
+    if (words.length && found.length < 3) {   // everyday words instead of the researchers' words: one more try with others
+      const more = await ask('carousel', Wr.searchPrompt(q, words), Wr.parseSearch, t0).then(w => (w.length ? Rs.search(o.ai.fetch, w) : [])).catch(() => []);
+      found = found.concat(more.filter(x => !found.some(y => y.id === x.id))).slice(0, 12);
+    }
     const picks = found.length ? await ask('carousel', Wr.pickPrompt(q, found), Wr.parsePick, t0) : [], list = Rs.check(found, picks);
     return Object.assign(await sources(role, id, () => list), { found: found.length, proposed: picks.length, topic: words.length > 0 });
   }

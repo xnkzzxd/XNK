@@ -67,13 +67,14 @@ const half = s => /^([^:]{1,16}):\s*(.+)$/.exec(s) || [s, '', s];   // "Mitos: W
 const slideText = s => s.headline + (s.hand ? ' (' + s.hand + ')' : '') + (s.body ? ': ' + s.body : '') + ((s.points || []).length ? (s.headline ? ': ' : '') + s.points.join('; ') : '');
 const slideList = slides => (slides || []).map((s, i) => (i + 1) + '. ' + slideText(s)).join('\n');
 
-/** The idea → words to search papers with. Europe PMC is in English. */
-function searchPrompt(p) {
+/** The idea → words to search papers with. Europe PMC is in English. tried = searches that found almost nothing. */
+function searchPrompt(p, tried) {
   return { system: 'Kamu mencari riset untuk konten latihan dan gizi. ' + JSON_ONLY, json: true, maxTokens: 700, prompt: 'Judul: ' + (p.title || '-') + '\nIde: ' + (p.idea || p.title) + `
 
 Tulis istilah pencarian bahasa Inggris untuk mencari meta-analisis dan panduan tentang pertanyaan utamanya.
 Satu pencarian = 2 atau 3 kelompok. Kelompok = 2–4 istilah yang artinya sama (1–3 kata per istilah). Buat 2 pencarian: yang tepat dan yang lebih umum.
-Kalau idenya bukan tentang latihan, gizi, tidur, atau kesehatan, balas {"searches":[]}.
+Pakai istilah yang dipakai peneliti di judul riset, bukan terjemahan kata sehari-hari, termasuk sebutan untuk kebalikannya: sarapan sebelum latihan = "fasted training", "fasted exercise", "overnight fast", "pre-exercise meal"; pegal habis latihan = "muscle soreness", "DOMS".
+${tried ? 'Pencarian ini hampir tidak menemukan apa-apa, jadi ganti dengan istilah lain yang lebih umum: ' + JSON.stringify(tried) + '\n' : ''}Kalau idenya bukan tentang latihan, gizi, tidur, atau kesehatan, balas {"searches":[]}.
 Balas: {"searches":[[["protein intake","dietary protein"],["resistance training","strength training"],["muscle mass","hypertrophy"]],[["protein"],["resistance training"]]]}` };
 }
 function pickPrompt(p, found) {
