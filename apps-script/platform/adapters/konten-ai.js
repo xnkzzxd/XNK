@@ -250,6 +250,13 @@ function candidates(provider, models, cls, free) {
   return out;
 }
 
+/** A free key's other model for when the first is slow, full or down: free models have their own limits. '' = none. */
+function spareModel(k) {
+  if (k.tier !== 'free' || (k.provider !== 'gemini' && k.provider !== 'groq')) return '';
+  const l = candidates(k.provider, k.models || [], 'fast', true).filter((id) => id !== k.model);
+  return l.find((id) => /-lite$/.test(id)) || l[0] || '';
+}
+
 // ── paid or free ────────────────────────────────────────────────────────────
 
 // Groq free plan allows at most 14,400 requests a day per model; paid plans go far above.
@@ -638,10 +645,10 @@ function makeEngine({ fetch: fetchFn, store, encKey, now = () => new Date() }) {
     autoAssign,
 
     /**
-     * Run a step: main key, then only that step's backup key.
-     * input: { system, prompt, images, json, maxTokens } → { text, key, model, backup }
+     * Run a step: main key (a free one also with its spare model), then only that step's backup key.
+     * input: { system, prompt, images, json, maxTokens, until } (until = ms; every try ends before it) → { text, key, model, backup }
      */
-    async run(stepId, input) {
+    async run(stepId, { until = Infinity, ...input }) {
       const [steps, keys] = await Promise.all([store.listSteps(), store.listKeys()]);
       const step = steps.find((s) => s.id === stepId);
       if (!step) throw new AiError('Langkah tidak dikenal.', { kind: 'other' });
@@ -657,20 +664,27 @@ function makeEngine({ fetch: fetchFn, store, encKey, now = () => new Date() }) {
           await store.logUsage({ key_id: k?.id || null, step_id: stepId, ok: false, backup, error: why });
           continue;
         }
-        try {
-          const r = await generate(fetchFn, { provider: k.provider, key: await secretOf(k.id), model: k.model, ...input });
-          await store.logUsage({ key_id: k.id, step_id: stepId, ok: true, backup, tokens_in: r.tokensIn, tokens_out: r.tokensOut, ms: Date.now() - t0 });
-          return { text: r.text, key: k.label, model: k.model, backup };
-        } catch (e) {
-          errors.push(k.label + ': ' + e.message);
-          await store.logUsage({ key_id: k.id, step_id: stepId, ok: false, backup, ms: Date.now() - t0, error: e.message.slice(0, 300) });
-          if (e.kind === 'invalid') await store.updateKey(k.id, { status: 'error', note: e.message });
-          if (e.kind === 'billing') { try { await check(k, await secretOf(k.id)); await autoAssign(); } catch { /* next daily check */ } }
+        const spare = spareModel(k);
+        for (const model of [k.model, spare].filter(Boolean)) {
+          const t1 = Date.now(), left = until - t1;
+          if (left < 5000) break;
+          try {
+            const r = await generate(fetchFn, { provider: k.provider, key: await secretOf(k.id), model, timeoutMs: Math.min(left, spare && model !== spare ? 30000 : 60000), ...input });
+            await store.logUsage({ key_id: k.id, step_id: stepId, ok: true, backup, tokens_in: r.tokensIn, tokens_out: r.tokensOut, ms: Date.now() - t1 });
+            return { text: r.text, key: k.label, model, backup };
+          } catch (e) {
+            const again = model !== spare && spare && (e.kind === 'net' || e.kind === 'quota' || e.status >= 500);
+            if (!again) errors.push(k.label + ': ' + e.message);
+            await store.logUsage({ key_id: k.id, step_id: stepId, ok: false, backup, ms: Date.now() - t1, error: (model === k.model ? '' : model + ': ') + e.message.slice(0, 260) });
+            if (e.kind === 'invalid') await store.updateKey(k.id, { status: 'error', note: e.message });
+            if (e.kind === 'billing') { try { await check(k, await secretOf(k.id)); await autoAssign(); } catch { /* next daily check */ } }
+            if (!again) break;
+          }
         }
       }
-      throw new AiError(errors.join(' · '), { kind: 'other' });
+      throw new AiError(errors.join(' · ') || 'AI terlalu lama. Coba lagi.', { kind: 'other' });
     },
   };
 }
 
-module.exports = { makeEngine, aiName, PROVIDERS, AiError, detectProvider, cleanKey, listModels, chatModels, candidates, detectTier, modelClass, hasVision, freeOk, classify, generate, geminiThink, encrypt, decrypt, sha256, nextLabel, settleStatus, classNeeded, assign };
+module.exports = { makeEngine, aiName, PROVIDERS, AiError, detectProvider, cleanKey, listModels, chatModels, candidates, spareModel, detectTier, modelClass, hasVision, freeOk, classify, generate, geminiThink, encrypt, decrypt, sha256, nextLabel, settleStatus, classNeeded, assign };

@@ -378,7 +378,7 @@ function createKonten(o) {
   async function ask(id, prompt, parse, t0) {
     if (Number((await sql`select count(*)::int as n from hq_content_ai_usage where at > ${new Date(now() - 3600e3)}`)[0].n) >= AI_PER_HOUR) throw new Error('AI sudah dipakai banyak sekali. Coba lagi satu jam lagi.');
     for (let i = 0; i < 2; i++) {
-      const out = parse((await engine().run(id, prompt)).text);
+      const out = parse((await engine().run(id, Object.assign({ until: t0 + 130000 }, prompt))).text);
       if (out) return out;
       if (Date.now() - t0 > 40000) break;   // no second try when the first was slow: a request must stay under 150 s
     }
