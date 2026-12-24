@@ -170,7 +170,7 @@ string into `t('key')` calls would touch thousands of lines and risk the Indones
   - 6e (built): USD plan prices. A coach whose currency is not rupiah pays in US cents (`PLAN_PRICES_USD` in src/BayarPaket.gs = hub-harga.js `usd`, tested): Bayar paket shows $, hides the promo box and HQ quotes (they are rupiah) and shows PayPal / Wise from HQ (setting `PAY_INFO_USD`, Sistem → Rekening & QRIS). HQ keeps dollar money apart (Zan 24 Dec: no conversion): `hq_subs.cur` / `hq_payments.cur` (hq.sql; only dollar coaches write them, so rupiah coaches work before the column exists), a "Dolar:" line on Beranda and Uang, `$` in the proof email. The new columns need the hq.sql migration on xnk-prod at go-live (Zan's go).
   - 6f (built): English help page `/en/help/` = the `en` block of `platform/tools/build-bantuan.js` (same question ids, bold names checked against `i18n/en.json`), built only with `XNK_EN_SITE`; a lost PIN goes to `XNK_SUPPORT_EMAIL`. The English panel copy (`XNK_CONFIG.lang = 'en'`) opens it from Settings → Account → Help.
   pages, support email (no Play Store listing, W22).
-- [ ] **T-3407** Wave 7: go live publicly (W12).
+- [x] **T-3407** Wave 7: go live publicly (W12). Zan said go 24 Dec 21:06 WIB: `hq_subs.cur` / `hq_payments.cur` added on xnk-prod, `out/` rebuilt, engine pinned, `XNK_EN_SITE` defaults to on in xnkcoach.yml (a repo variable `false` turns it off). Left: repo variable `XNK_SUPPORT_EMAIL` (until set, the English pages link the WhatsApp contact), real PayPal / Wise in HQ.
 
 Every wave that changes a screen ships with before/after screenshots (phone + desktop, light + dark) and waits for
 Zan's OK before merge. Database changes on xnk-prod wait for Zan's go.
