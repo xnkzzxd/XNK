@@ -3092,8 +3092,8 @@ function createKonten(o) {
     if (!q.idea && !q.title) throw new Error('Tulis dulu idenya.');
     const words = await ask('carousel', Wr.searchPrompt(q), Wr.parseSearch, t0);
     const found = words.length ? await Rs.search(o.ai.fetch, words) : [];
-    const list = found.length ? Rs.check(found, await ask('carousel', Wr.pickPrompt(q, found), Wr.parsePick, t0)) : [];
-    return Object.assign(await sources(role, id, () => list), { found: found.length, topic: words.length > 0 });
+    const picks = found.length ? await ask('carousel', Wr.pickPrompt(q, found), Wr.parsePick, t0) : [], list = Rs.check(found, picks);
+    return Object.assign(await sources(role, id, () => list), { found: found.length, proposed: picks.length, topic: words.length > 0 });
   }
   async function sources(role, id, change) {
     return sql.begin(async (tx) => {
@@ -3993,13 +3993,15 @@ function paper(r) {
 /** Up to MAX_FOUND papers for one or two searches. Each runs twice, best match and most cited, taken in turn: new reviews and
  *  the landmark ones. First come the papers with the first two groups in their title: those are about the question itself. */
 async function search(fetchFn, list) {
-  const qs = (list || []).map(queryOf).filter(Boolean).slice(0, 2);
+  const qs = (list || []).map(g => queryOf(g)).filter(Boolean).slice(0, 2);
   const own = queryOf((Array.isArray(list && list[0]) ? list[0] : []).slice(0, 2), 'TITLE');
-  const all = await Promise.all((own ? [[own, 'CITED desc']] : []).concat(qs.flatMap(q => [[q, ''], [q, 'CITED desc']])).map(async ([q, sort]) => {
+  const got = await Promise.allSettled((own ? [[own, 'CITED desc']] : []).concat(qs.flatMap(q => [[q, ''], [q, 'CITED desc']])).map(async ([q, sort]) => {
     const r = await fetchFn(API + new URLSearchParams(Object.assign({ query: q, format: 'json', resultType: 'core', pageSize: '10' }, sort ? { sort } : null)), { signal: AbortSignal.timeout(20000) });
-    if (!r.ok) throw new Error('Pencarian riset sedang sibuk. Coba lagi sebentar.');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
     return (((await r.json()).resultList || {}).result || []).map(paper).filter(Boolean);
   }));
+  const all = got.filter(x => x.status === 'fulfilled').map(x => x.value);   // one slow search doesn't spoil the others
+  if (got.length && !all.length) throw new Error('Pencarian riset sedang sibuk. Coba lagi sebentar.');
   const out = [], seen = {};
   for (let i = 0; i < 10 && out.length < MAX_FOUND; i++) for (const l of all) if (l[i] && !seen[l[i].id] && out.length < MAX_FOUND) { seen[l[i].id] = 1; out.push(l[i]); }
   return out;
@@ -4007,11 +4009,25 @@ async function search(fetchFn, list) {
 
 /** Is this sentence really in the abstract? Spaces, quotes and dashes don't count; every word and number does. */
 function inAbstract(abs, q) { const s = flat(q).replace(/[.…]+$/, ''); return s.length >= 25 && flat(abs).indexOf(s) !== -1; }
+/** The abstract's own sentence the AI meant: the quote itself, or the one sentence with nearly all of its words, every
+ *  number and the same "no" or "not" (AIs drop a bracket or a heading). '' when there is none, so what is stored is always the abstract's text. */
+function realQuote(abs, q) {
+  if (inAbstract(abs, q)) return plain(q);
+  const w = s => flat(s).match(/[a-z0-9.%-]*[a-z0-9%]/g) || [], mine = w(q), nums = numbers(flat(q), 'en'), NO = /\b(?:no|not|nor|neither|without|cannot)\b/;
+  if (mine.length < 6) return '';
+  let best = '', most = .8;
+  plain(abs).split(/(?<=[.;])\s+(?=[A-Z(])/).forEach(s => {
+    const own = w(s), has = new Set(own), n = mine.filter(x => has.has(x)).length / Math.max(mine.length, own.length * .7), sn = numbers(flat(s), 'en');
+    if (n >= most && s.length >= 25 && nums.every(x => sn.indexOf(x) !== -1) && NO.test(flat(s)) === NO.test(flat(q))) { most = n; best = s; }
+  });
+  return best;
+}
 /** How many studies: only believed when that sentence is in the abstract and holds the number. */
 function countOf(p, n, sentence) {
   n = Math.round(Number(n) || 0);
-  if (n < 1 || !inAbstract(p.abs, sentence)) return 0;
-  const s = flat(sentence), w = Object.keys(WORDS).filter(k => WORDS[k] === n)[0];
+  const real = n < 1 ? '' : realQuote(p.abs, plain(sentence).slice(0, 600));
+  if (!real) return 0;
+  const s = flat(real), w = Object.keys(WORDS).filter(k => WORDS[k] === n)[0];
   return numbers(s, 'en').indexOf(n) !== -1 || (w && new RegExp('\\b' + w + '\\b').test(s)) ? n : 0;
 }
 function strength(p, studies) {
@@ -4025,7 +4041,7 @@ function check(found, picks) {
   const out = (Array.isArray(picks) ? picks : []).map(x => {
     const p = x && found[Math.round(Number(x.n)) - 1];
     if (!p || used[p.id]) return null;
-    const quotes = (Array.isArray(x.quotes) ? x.quotes : []).map(q => plain(q).slice(0, 600)).filter(q => inAbstract(p.abs, q)).slice(0, 4);
+    const quotes = (Array.isArray(x.quotes) ? x.quotes : []).map(q => realQuote(p.abs, plain(q).slice(0, 600))).filter((q, i, l) => q && l.indexOf(q) === i).slice(0, 4);
     if (!quotes.length) return null;
     used[p.id] = 1;
     const studies = countOf(p, x.studies, x.studiesQuote), { abs, ...keep } = p;
@@ -4064,7 +4080,7 @@ const short = p => [p.by, p.year].filter(Boolean).join(' ') + (p.journal ? ', ' 
 const full = p => p.by + ' (' + p.year + '). ' + p.title + '. ' + p.journal + '. ' + p.url;                                                             // in the caption
 const refs = list => (list && list.length ? 'Sumber:\n' + list.map(full).join('\n') : '');
 
-module.exports = { TYPES, queryOf, paper, search, inAbstract, countOf, strength, check, numbers, unsupported, short, full, refs, MAX_PICK };
+module.exports = { TYPES, queryOf, paper, search, inAbstract, realQuote, countOf, strength, check, numbers, unsupported, short, full, refs, MAX_PICK };
 
   })(m9, m9.exports);
   var m6 = { exports: {} };

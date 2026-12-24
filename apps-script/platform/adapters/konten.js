@@ -435,8 +435,8 @@ function createKonten(o) {
     if (!q.idea && !q.title) throw new Error('Tulis dulu idenya.');
     const words = await ask('carousel', Wr.searchPrompt(q), Wr.parseSearch, t0);
     const found = words.length ? await Rs.search(o.ai.fetch, words) : [];
-    const list = found.length ? Rs.check(found, await ask('carousel', Wr.pickPrompt(q, found), Wr.parsePick, t0)) : [];
-    return Object.assign(await sources(role, id, () => list), { found: found.length, topic: words.length > 0 });
+    const picks = found.length ? await ask('carousel', Wr.pickPrompt(q, found), Wr.parsePick, t0) : [], list = Rs.check(found, picks);
+    return Object.assign(await sources(role, id, () => list), { found: found.length, proposed: picks.length, topic: words.length > 0 });
   }
   async function sources(role, id, change) {
     return sql.begin(async (tx) => {

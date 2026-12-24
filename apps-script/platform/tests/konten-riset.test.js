@@ -34,6 +34,8 @@ test('search: best match and most cited, each paper once; a busy service is said
   assert.match(urls[0].searchParams.get('query'), /^\(TITLE:"protein"\)/, 'papers with the subject in their title come first');
   assert.ok(urls.length === 3 && urls.every(u => u.hostname === 'www.ebi.ac.uk'));
   assert.deepEqual(await Rs.search(f, []), []);
+  urls.length = 0; await Rs.search(f, [[['protein']], [['creatine']]]); assert.ok(urls.every(u => /^\(TITLE(?:_ABS)?:"/.test(u.searchParams.get('query'))), 'every search names its field');
+  let n = 0; assert.deepEqual((await Rs.search(async u => (n++ ? f(u) : new Response('', { status: 500 })), [[['protein']]])).map(p => p.id), ['10.1/b', '10.1/a', '10.1/c'], 'one failed search does not spoil the rest');
   await assert.rejects(Rs.search(async () => new Response('', { status: 503 }), [[['protein']]]), /sedang sibuk/);
 });
 
@@ -76,4 +78,13 @@ test('facts a machine can see: a story nobody told, a number nobody gave', () =>
   assert.deepEqual(W.factCheck({ kind: 'xnk', caption: 'Coba 14 hari, gratis untuk 3 klien. 7 chat untuk satu jadwal.' }), []);
   assert.deepEqual(W.parseAsk('{"questions":["Kapan?","Siapa?","Tiga"]}'), { questions: ['Kapan?', 'Siapa?'] }); assert.equal(W.parseAsk('{}'), null);
   assert.equal(W.cleanStyle({ nama: ' jiz.dan ' }).nama, '@jiz.dan'); assert.equal(W.cleanStyle({}).nama, '');
+});
+
+test('quote: a sentence the AI copied almost right becomes the real one; a changed number or meaning does not', () => {
+  const abs = 'BACKGROUND: Protein matters. Data from 49 studies with 1863 participants showed that protein supplementation significantly (all p < 0.05) increased changes in strength. Intakes beyond 1.62 g/kg/day resulted in no further gains in fat-free mass.';
+  assert.equal(Rs.realQuote(abs, 'Data from 49 studies with 1863 participants showed that protein supplementation significantly increased changes in strength'), 'Data from 49 studies with 1863 participants showed that protein supplementation significantly (all p < 0.05) increased changes in strength.');
+  assert.equal(Rs.realQuote(abs, 'Data from 94 studies with 1863 participants showed that protein supplementation significantly increased changes in strength'), '');
+  assert.equal(Rs.realQuote(abs, 'Intakes beyond 2.2 g/kg/day resulted in no further gains in fat-free mass.'), '');
+  assert.equal(Rs.realQuote(abs, 'Intakes beyond 1.62 g/kg/day resulted in further gains in fat-free mass.'), '');
+  assert.equal(Rs.realQuote(abs, 'Protein makes muscles grow twice as fast in everybody who trains.'), '');
 });
