@@ -1,5 +1,7 @@
 # XNK Catat (app klien mandiri)
 
+**Pensiun sejak 2026-12-24.** xnk.my.id/app/ sekarang mengirim catatan yang masih tertinggal di perangkat ke mesin baru, lalu membuka portal klien (`apps-script/pt-scheduler/tools/build-site.js`). Kode di folder ini masih memanggil sistem lama yang hanya bisa dibaca. Catatan di bawah adalah arsip.
+
 PWA statis, jalan tanpa sinyal. Dilayani GitHub Pages di `xnk.my.id/app/`.
 
 - Data lokal di `localStorage`: token, salinan `getPortalMore`, antrian, draf latihan.
