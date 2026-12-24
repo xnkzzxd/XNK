@@ -3401,6 +3401,27 @@ async function contrastReport(page) {
     await context.close();
   })().catch(sectionCrash);
 
+  // ── T-3180 (D77): ajak coach — baris di Coach → Profil, lembar bagikan, tanpa janji bila tidak ada hadiah ──────────
+  console.log('Ajak coach');
+  await (async () => {
+    const env = seededEnv(), adminTok = env.adminToken();
+    const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: adminTok }, { viewport: MOBILE, wait: 1500 });
+    await page.evaluate(() => { window.navigate('coaches'); window.coachTab('coach'); });
+    check(!(await page.$('#coach-invite')), 'no answer from XNK HQ = no row');
+    const show = v => page.evaluate(x => { window.hqInvite = x; window.updateCoachUI(); }, Object.assign({ link: 'https://xnkcoach.id/daftar?ajak=budi', invited: 2, paid: 1, free: 1 }, v));
+    await show({ reward: '' });
+    check(!/gratis/.test(await page.textContent('#coach-invite')), 'lifetime coach: no free month promised');
+    await show({ reward: 'pro' });
+    check(/1 bulan Pro gratis/.test(await page.textContent('#coach-invite')), 'coach without a paid plan: a month of Pro');
+    await page.click('#coach-invite');
+    await page.waitForTimeout(400);
+    const s = await page.evaluate(() => ({ t: document.getElementById('cpm-body').textContent, wide: document.documentElement.scrollWidth - innerWidth, small: [...document.querySelectorAll('#cpm-body button, #cpm-body a')].filter(e => e.getBoundingClientRect().height < 43.5).length }));
+    check(/2Diajak1Bayar1Bulan gratis/.test(s.t) && /daftar\?ajak=budi/.test(s.t), 'sheet: counts and the coach\'s own link');
+    check(s.wide <= 1 && !s.small, 'sheet: no sideways scroll, rows at least 44 px');
+    noErrors(errors);
+    await context.close();
+  })().catch(sectionCrash);
+
   // ── T-3501: halaman klien — lima tab × tujuh lebar × dua tema, semua grafik terlihat ──────────
   console.log('Halaman klien (T-3501): lebar, tema, kontras');
   await (async () => {
@@ -3449,7 +3470,14 @@ async function contrastReport(page) {
           Object.assign(out, { radar: see('.cp-rd'), tiles: see('.mtile'), axes: pts('.cp-rd .rd-b') === 8 && pts('.cp-rd .rd-r') === 8 });
           const sv = document.querySelector('.cp-rd').getBoundingClientRect(); out.labels = Array.from(document.querySelectorAll('.cp-rd text')).every(x => { const r = x.getBoundingClientRect(); return r.left >= sv.left - 1 && r.right <= sv.right + 1 && r.top >= sv.top - 1 && r.bottom <= sv.bottom + 1; });
           const tip = document.querySelector('#cp-radar .help-btn'), tr = tip.getBoundingClientRect(), txt = document.getElementById('cp-rd-tip'); out.help = tr.width >= 44 && tr.height >= 44 && txt.hidden; tip.click(); out.helpOpen = !txt.hidden && /ANSUR II/.test(txt.textContent); tip.click();
-          window.cpPgSeg('ukuran'); await new Promise(r => setTimeout(r, 200)); out.chart = see('.pg-chart'); window.cpPgSeg('ringkasan');
+          window.cpPgSeg('ukuran'); await new Promise(r => setTimeout(r, 200)); out.chart = see('.pg-chart');
+          // Pemilik 24 Des: Lingkar & simetri = kartu kiri | kanan dengan angka besar yang sejajar, ukuran tunggal selebar halaman.
+          window.setInsRange('all');
+          { const R = e => e.getBoundingClientRect(), sy = document.querySelector('#cp-ins-measures .sy'), nums = Array.from(sy.querySelectorAll('.sy-c:not(.sy-one) .sy-n'));
+            out.simetri = nums.length === 2 && nums.every(n => { const b = Array.from(n.querySelectorAll('b')); return b.length === 2 && Math.abs(R(b[0]).top - R(b[1]).top) <= 1 && b.every(x => parseFloat(getComputedStyle(x).fontSize) >= 28 && x.scrollWidth <= x.clientWidth); }) && Math.abs(R(sy.querySelector('.sy-one')).width - R(sy).width) <= 1 &&
+              Array.from(sy.querySelectorAll('.sy-c:not(.sy-one)')).every(c => { const b = Array.from(c.querySelectorAll('.sy-n b')).map(x => parseFloat(x.textContent.replace(',', '.'))), t = R(c.querySelector('.sy-b')), i = R(c.querySelector('.sy-b i')), off = (i.left + i.right) / 2 - (t.left + t.right) / 2; return Math.sign(b[1] - b[0]) * off >= 0 && (b[0] === b[1] || Math.abs(off) >= 1); }); }
+          window.setInsRange('w4');
+          window.cpPgSeg('ringkasan');
           window.cpTab('latihan'); await new Promise(r => setTimeout(r, 200));
           out.latihan = see('[data-cppane="latihan"] .cp-day');
           return out;
