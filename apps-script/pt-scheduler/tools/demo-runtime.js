@@ -179,7 +179,7 @@
     return fmt.replace(/yyyy|MMM|MM|dd|HH|mm|ss|H|d|u/g, function (t) { return map[t]; });
   }
 
-  var ss = new Spreadsheet('DEMO'), props = {}, cache = {}, files = [], triggers = [];
+  var ss = new Spreadsheet('DEMO'), evalSs = new Spreadsheet('EVAL'), props = {}, cache = {}, files = [], triggers = [];
   var folder = function (id, name) {
     return {
       getId: function () { return id; }, getName: function () { return name; }, setTrashed: function () { return this; },
@@ -192,7 +192,7 @@
     };
   };
   var services = {
-    SpreadsheetApp: { getActiveSpreadsheet: function () { return ss; }, openById: function () { return ss; }, flush: function () {} },
+    SpreadsheetApp: { getActiveSpreadsheet: function () { return ss; }, openById: function () { return evalSs; }, flush: function () {} },
     PropertiesService: { getScriptProperties: function () { return {
       getProperty: function (k) { return Object.prototype.hasOwnProperty.call(props, k) ? props[k] : null; },
       setProperty: function (k, v) { props[k] = String(v); return this; },
@@ -365,6 +365,9 @@
   if (/[?&]keuangan\b/.test(location.search)) clients[4][6] = 3;   // Keuangan Gelombang 5: Nadia sisa 1 sesi (uang perpanjangan)
   var lockCell = { 'PT-1': KUNCI_SARI ? 'k1,makan,latihan' : 'k1', 'PT-3': 'k1,makan', 'PT-4': 'k1' };
   var pkgName = { P1: 'Regular 8', P2: 'Intensif 12', P3: 'Coba 4' };
+  // Form ulasan lama (_readEvaluasiRows_ membaca lembar pertama): spreadsheet sendiri, bukan MemberData.
+  evalSs.seed('Form', [['Timestamp', 'Email', 'Nama Lengkap', 'Jumlah Sesi', 'Motivasi', 'Keselamatan', 'Kepuasan', 'Komunikasi', 'Profesionalisme'],
+    [at(-40, 12), '', 'Sari Wulandari', 8, 5, 5, 5, 5, 5], [at(-25, 12), '', 'Bima Pratama', 12, 5, 5, 4, 5, 5], [at(-12, 12), '', 'Nadia Putri', 4, 4, 5, 5, 5, 5]]);
   ss.seed('MemberData', [['ID', 'Nama', 'No WA', 'Tujuan (Goal)', 'Tanggal Gabung', 'Foto URL', 'Paket ID Aktif', 'Nama Paket Aktif', 'Total Sesi', 'Sesi Terpakai', 'Coach ID', 'Nama Coach', 'Tanggal Update Terakhir', 'Kunci Link']]
     .concat(clients.map(function (c) { return [c[0], c[1], c[2], c[3], dmy(-c[8]), '', c[4], pkgName[c[4]], c[5], c[6], 'C-1', 'Coach Demo', dmy(-1), c[7]]; })));
   if (KUNCI) {   // kolom 49 "Fitur Terkunci" (klien lama = sel kosong)

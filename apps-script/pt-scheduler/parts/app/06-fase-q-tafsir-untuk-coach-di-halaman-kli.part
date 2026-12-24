@@ -846,7 +846,7 @@
         (off0 && off0.coachId === a.coachId && off0.n ? '<div class="notice" role="status" id="hours-offgrid">' + icon('info') + '<div class="grow"><p class="li-title">' + off0.n + ' sesi yang sudah dibooking tetap di jam lama.</p></div></div>' : '');
       const rows = HOURS_DAYS.map(d => '<div class="row-between" style="min-height:44px"><span>' + d[1] + '</span><span class="li-sub num">' + (a.hasRules ? h(hoursSummary(a.week[d[0]])) : 'Ikut jam studio') + '</span></div>').join('');
       const off = a.timeOff.length ? a.timeOff.map(function (o) {
-        const when = o.from === o.to ? o.from : o.from + ' → ' + o.to;
+        const when = finDayY(o.from) + (o.from === o.to ? '' : ' → ' + finDayY(o.to));
         return '<div class="row-between" style="min-height:48px;gap:8px"><div class="grow"><p class="li-title">' + h(when) + '</p><p class="li-sub">' + (o.hourFrom === null ? 'Seharian' : p2(o.hourFrom) + '–' + p2(o.hourTo)) + (o.note ? ' · ' + h(o.note) : '') + '</p></div>' +
           '<button type="button" class="icon-btn plain" aria-label="Hapus cuti" onclick="window.deleteTimeOff(\'' + h(o.id) + '\', this)">' + icon('trash-2') + '</button></div>';
       }).join('') : '<p class="li-sub">Belum ada cuti.</p>';

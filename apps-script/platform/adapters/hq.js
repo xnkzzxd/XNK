@@ -19,6 +19,7 @@ const ENGINE_EXEC_RE = /^https:\/\/[a-z0-9]{20}\.supabase\.co\/functions\/v1\/xn
 const OLD_INFO_MS = 10 * 60 * 1000;
 const HUBJSON_MS = 10 * 60 * 1000;
 const DAILY_HOUR = 6;   // 06:00 WIB, like runPusatDaily
+const DELETE_OWNER_DAY = 28;   // same day as DATAREQ.ownerDay in HapusAkun.gs (tested)
 const SETTINGS_PLAIN = ['PUSAT_EMAIL', 'PUSAT_WA', 'HUB_URL', 'HUB_REPO', 'XNK_REPO', 'QUOTA_MAIL', 'QUOTA_FETCH', 'QUOTA_TRIGGER_MIN',
   'GITHUB_TOKEN', 'PUSAT_PUSH_SECRET', 'PUSAT_OLD_URL'];
 
@@ -42,6 +43,7 @@ function createHq(o) {
   const F = o.fetch || ((...a) => fetch(...a));
   const mail = o.mail || null;              // {send({to, subject, text})} (Resend) or null
   const ownerMail = o.ownerEmail || '';     // Vault xnk_owner_email
+  const ownerTenant = o.ownerTenant || 'xnk';   // the platform owner's own coach account
   let hubCache = null;                      // {at, json}
   // Sign-up coaches (no Google account, no hub.json row) live only on the engine: on "Hapus coach" the engine blocks
   // them and rebuilds xnkcoach.id + app.xnkcoach.id (rebuildApp), and on day 30 their files go (purgeFiles).
@@ -1425,6 +1427,38 @@ function createHq(o) {
     return { started: action, slug };
   }
 
+  /**
+   * Hapus akun (docs/platform/HapusAkun.md): a client's deletion request still open on day 28 is emailed to the platform
+   * owner too, once per request. The coach's own day-28 email goes through the coach's settings (none on Free), and real
+   * deletion waits for the owner. Coach, date and request ID only: no client name leaves the coach's account.
+   * The owner's own coach account is left out, its own email already reaches the owner.
+   */
+  async function deletionRemind(S) {
+    if (!(await sql`select to_regclass('sheet_rows') is not null as ok`)[0].ok) return 0;
+    // DataRequests columns (DATAREQ_HEADERS in HapusAkun.gs): 0 ID · 2 Jenis · 3 Status · 5 Diminta Pada
+    const rows = await sql`select r.tenant_id as slug, r.cells->>0 as id, r.cells->>3 as status, r.cells->>5 as at,
+        coalesce((select p.value from props p where p.tenant_id = r.tenant_id and p.key = 'HAPUS_AKUN_LIVE'), '') = 'true' as live
+      from sheet_rows r where r.sheet = 'DataRequests' and r.row_no > 1 and r.cells->>2 = 'hapus' and r.cells->>3 in ('minta', 'siap')
+        and r.tenant_id <> ${ownerTenant} and r.tenant_id not like 'demo%' and r.tenant_id <> 'restore-test'
+        and not exists (select 1 from props p where p.tenant_id = r.tenant_id and p.key = 'XNK_REHEARSAL' and p.value = 'true')
+      order by r.cells->>5`;
+    const due = rows.map(r => Object.assign({ key: r.slug + ':' + r.id, day: Math.floor((now() - Date.parse(r.at)) / 86400000) }, r))
+      .filter(r => r.day >= DELETE_OWNER_DAY);
+    const old = S.set.DELETE_SENT || {}, sent = {};
+    due.forEach((r) => { if (old[r.key]) sent[r.key] = old[r.key]; });   // closed requests drop out
+    const fresh = due.filter(r => !sent[r.key]);
+    if (fresh.length) {
+      const lines = fresh.map(r => '• Coach ' + r.slug + ': diminta ' + new Date(Date.parse(r.at) + WIB).toISOString().slice(0, 10) + ' (hari ke-' + r.day + '), ' +
+        (r.status === 'siap' ? 'coach sudah setuju' : 'coach belum mengonfirmasi') + '. ' +
+        (r.live ? 'Data dihapus otomatis pada hari ke-30.' : 'Data BELUM akan dihapus: penghapusan menunggu persetujuan Anda (HAPUS_AKUN_LIVE).') + ' ID ' + r.id);
+      await sendMail(ownerTo(S), 'XNK HQ: ' + fresh.length + ' permintaan hapus akun hampir 30 hari',
+        lines.join('\n') + '\n\nHalaman Privasi menjanjikan data klien dihapus paling lambat hari ke-30.');
+      fresh.forEach((r) => { sent[r.key] = today(); });
+    }
+    if (JSON.stringify(sent) !== JSON.stringify(old)) setSet(S, 'DELETE_SENT', sent);
+    return fresh.length;
+  }
+
   // ── Daily check (06:00 WIB) and the push kick (every 10 minutes) ─────────────────────────────────────────────
 
   async function daily(S) {
@@ -1441,6 +1475,7 @@ function createHq(o) {
     Object.keys(subP).forEach(s => add(s, subP[s]));
     const outP = await outDaily(S);
     Object.keys(outP).forEach(s => add(s, outP[s]));
+    try { await deletionRemind(S); } catch (e) { add('_hapus', 'Email permintaan hapus akun gagal (' + errMsg(e).slice(0, 100) + ').'); }
     const info = await oldInfo(S, true);
     if (info.error) add('_backup', 'Pembantu Google (backup) tidak menjawab: ' + info.error);
     Object.keys(S.coaches).forEach((s) => {

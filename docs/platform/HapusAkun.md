@@ -30,6 +30,8 @@ Per `HAPUS_PLAN`: the client's rows go from every client sheet (progress, photos
 
 Day 7 and day 25: coach reminder (Telegram). Day 28: email to the owner. Day 30: deleted automatically when `HAPUS_AKUN_LIVE` is on, otherwise an email to the owner.
 
+"The owner" above is the coach whose account it is, and a coach on Free gets no email. So since 2026-12-24 XNK HQ also emails the platform owner: its daily check (06:00 WIB, `deletionRemind` in `adapters/hq.js`) lists every coach's deletion requests that are still open on day 28, once per request, with the coach, the date and the request ID but no client name.
+
 ## Demo
 
 `xnk.my.id/demo/?datareq` (panel) and `?klien&datareq` (portal) turn the feature on with two waiting requests.

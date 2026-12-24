@@ -20,10 +20,10 @@
 .wd-tag { font-size: var(--fs-xs); font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--on-ink) 30%, transparent); color: var(--on-ink); }
 .wd-htitle { margin: 0; font-size: var(--fs-3xl); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; overflow-wrap: anywhere; }
 .wd-feel { margin: -4px 0 0; color: var(--on-ink-muted); font-weight: 600; }
-.wd-hstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr)); gap: 0; border-top: 1px solid color-mix(in srgb, var(--on-ink) 16%, transparent); padding-top: 12px; }
-.wd-hstats > div { min-width: 0; padding: 0 8px; border-left: 1px solid color-mix(in srgb, var(--on-ink) 16%, transparent); }
+.wd-hstats { display: flex; flex-wrap: wrap; gap: 10px 0; border-top: 1px solid color-mix(in srgb, var(--on-ink) 16%, transparent); padding-top: 12px; }
+.wd-hstats > div { flex: 1 1 auto; min-width: 0; padding: 0 8px; border-left: 1px solid color-mix(in srgb, var(--on-ink) 16%, transparent); }
 .wd-hstats > div:first-child { padding-left: 0; border-left: 0; }
-.wd-hstats b { display: block; font-size: var(--fs-2xl); font-weight: 800; line-height: 1.1; white-space: nowrap; }
+.wd-hstats b { display: block; font-size: var(--fs-xl); font-weight: 800; line-height: 1.1; white-space: nowrap; }
 .wd-hstats b small { font-size: var(--fs-sm); font-weight: 700; margin-left: 2px; color: var(--on-ink-muted); }
 .wd-hstats span { display: block; margin-top: 2px; font-size: var(--fs-xs); color: var(--on-ink-muted); }
 .wd-hmus { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--on-ink) 7%, transparent); --fg: var(--on-ink); }

@@ -218,7 +218,7 @@ html.kb-open .bk-foot { display: none; }
 .nut-sel { flex: none; width: 44px; min-height: 44px; border-radius: 12px; border: 2px solid var(--border-strong); background: var(--surface); color: transparent; display: flex; align-items: center; justify-content: center; align-self: center; }
 .nut-sel svg.lucide { width: 18px; min-height: 18px; stroke-width: 3; }
 .nut-sel.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.nut-sel-bar { position: sticky; bottom: 0; z-index: 2; padding: 14px 0 6px; margin-bottom: -6px; background: linear-gradient(to bottom, transparent, var(--surface) 35%); }
+.nut-sel-bar { position: sticky; bottom: 0; z-index: 2; padding: 14px 0 6px; margin-bottom: -6px; background: linear-gradient(to bottom, transparent, var(--surface) 35%); box-shadow: 0 30px 0 var(--surface); }   /* bayangan = tutup sela di bawah bar, isi tidak mengintip */
 /* Ubah profil: contoh warna, gaya kartu, daftar statistik dan badge */
 .sw-row { display: grid; grid-template-columns: repeat(7, minmax(0, 44px)); gap: 8px; justify-content: space-between; }
 .sw { width: 100%; aspect-ratio: 1; border-radius: 50%; border: 3px solid var(--surface); box-shadow: 0 0 0 2px var(--border-strong); background: var(--ink); }

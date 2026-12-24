@@ -69,6 +69,7 @@ function llms(O, hub, harga, coaches, cities) {
     `- [XNK Coach](${O}/): fitur, harga, tanya jawab, demo`,
     `- [Daftar sebagai coach](${O}/daftar/): buat akun, Pro 14 hari gratis`,
     `- [Pasang aplikasi](${O}/aplikasi/): Android, Windows, Mac, iPhone ([English](${O}/en/aplikasi/))`,
+    `- [Bantuan](${O}/bantuan/): jawaban singkat untuk coach (klien, jadwal, notifikasi, paket, data)`,
     `- [Kebijakan Privasi](${O}/privasi/): data apa yang disimpan dan hak pengguna`,
     `- [Syarat Layanan](${O}/syarat/)`);
   if (coaches.length) {
@@ -178,7 +179,7 @@ function seoXnkcoach(out, opts) {
   // Sign-up and legal pages: share tags + WebPage data.
   const pages = [['daftar', 'Daftar sebagai coach', '/img/og/daftar.jpg', 'Daftar XNK Coach: Pro 14 hari gratis'],
     ['aplikasi', 'Pasang aplikasi', '/img/og/xnkcoach.jpg', 'XNK Coach'], ['en/aplikasi', 'Get the app', '/img/og/xnkcoach.jpg', 'XNK Coach'],
-    ['privasi', 'Kebijakan Privasi', '/img/og/xnkcoach.jpg', 'XNK Coach'], ['syarat', 'Syarat Layanan', '/img/og/xnkcoach.jpg', 'XNK Coach']];
+    ['bantuan', 'Bantuan', '/img/og/xnkcoach.jpg', 'XNK Coach'], ['privasi', 'Kebijakan Privasi', '/img/og/xnkcoach.jpg', 'XNK Coach'], ['syarat', 'Syarat Layanan', '/img/og/xnkcoach.jpg', 'XNK Coach']];
   for (const [slug, name, img, alt] of pages) {
     const f = slug + '/index.html';
     if (!has(f)) continue;
@@ -200,7 +201,7 @@ function seoXnkcoach(out, opts) {
 
   // Sitemap: + sign-up and legal pages; robots: answer engines get the same rules by name.
   if (has('sitemap.xml')) {
-    const extra = ['daftar', 'aplikasi', 'en/aplikasi', 'privasi', 'syarat'].filter(s => has(s + '/index.html')).map(s => `  <url><loc>${O}/${s}/</loc></url>`);
+    const extra = ['daftar', 'aplikasi', 'en/aplikasi', 'bantuan', 'privasi', 'syarat'].filter(s => has(s + '/index.html')).map(s => `  <url><loc>${O}/${s}/</loc></url>`);
     wr('sitemap.xml', rd('sitemap.xml').replace(`  <url><loc>${O}/</loc></url>\n`, m => m + extra.join('\n') + (extra.length ? '\n' : '')));
   }
   const rules = PRIVATE.map(p => 'Disallow: ' + p);

@@ -19,7 +19,7 @@ const CATALOG = path.join(I18N, 'site-en.json');
 const KEEP = path.join(I18N, 'site-keep.json');
 
 // Indonesian page → English page. Anything not listed keeps its address (coach pages, demo, fonts, images).
-const LINKS = [['/daftar/', '/en/signup/'], ['/syarat/', '/en/terms/'], ['/privasi/', '/en/privacy/'], ['/aplikasi/', '/en/aplikasi/']];
+const LINKS = [['/daftar/', '/en/signup/'], ['/syarat/', '/en/terms/'], ['/privasi/', '/en/privacy/'], ['/aplikasi/', '/en/aplikasi/'], ['/bantuan/', '/en/help/']];
 
 const sha = s => "'sha256-" + crypto.createHash('sha256').update(s, 'utf8').digest('base64') + "'";
 const load = f => { try { return JSON.parse(require('fs').readFileSync(f, 'utf8')); } catch (e) { return f === KEEP ? [] : {}; } };

@@ -20,7 +20,7 @@ const CLIENT = BASE + 'klien/';   // the client portal (T-3131: book.xnkbooking.
 const ORIGIN = 'https://xnkcoach.id';   // this site's own address: canonical, share preview, llms.txt, sitemap
 const DEMO = '/demo/';
 // Folders of this site itself: never a coach page (the hub's RESERVED list already refuses them as slugs).
-const OWN_DIRS = ['xnk', 'demo', 'aplikasi', 'en', 'img', 'fonts', 'personal-trainer', 'cari', 'kota'];
+const OWN_DIRS = ['xnk', 'demo', 'aplikasi', 'bantuan', 'en', 'img', 'fonts', 'personal-trainer', 'cari', 'kota'];
 
 // Coaches whose panel and portal no longer live on the hub: the owner's xnk (moved.json, live since 2026-12-09) and any
 // hub coach with its own panelUrl / klienUrl or "moved" (T-3140) in hub.json. Masuk and "Lanjutkan" on the landing open these directly.
@@ -167,6 +167,13 @@ function buildXnkcoach(opts) {
     fs.writeFileSync(path.join(out, n), body);
   }
   redirects += '/daftar /daftar/ 301\n/syarat /syarat/ 301\n/privasi /privasi/ 301\n';
+  // T-3181 (D72): short answers for coaches at /bantuan/ (platform/tools/build-bantuan.js).
+  const bantuan = require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'build-bantuan.js'));
+  for (const [n, body] of Object.entries(bantuan.bantuanFiles({ origin: ORIGIN, contact: hubCfg && hubCfg.contactUrl }))) {
+    fs.mkdirSync(path.dirname(path.join(out, n)), { recursive: true });
+    fs.writeFileSync(path.join(out, n), body);
+  }
+  redirects += '/bantuan /bantuan/ 301\n';
   // T-3551: the download page (and its English copy). Sizes and version come from the release's version.json (--release).
   const aplikasi = require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'build-aplikasi.js'));
   for (const [n, body] of Object.entries(aplikasi.aplikasiFiles({ origin: ORIGIN, release: aplikasi.readRelease(opts.release) }))) {
