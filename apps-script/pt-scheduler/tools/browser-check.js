@@ -911,6 +911,13 @@ async function contrastReport(page) {
       check(prev.length === 2 && prev[0].length === 3 && prev[0].every(t => /15 kg × 12/.test(t)), 'logger ' + label + ': SEBELUMNYA shows the old record logged under another ID with the same name (' + JSON.stringify(prev[0] || []) + ')');
       check(prev[1] && prev[1].every(t => t === '–'), 'logger ' + label + ': an exercise without history stays "–"');
       check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'logger ' + label + ': no sideways scroll');
+      // Gerakan yang sudah ada di latihan tidak ditawarkan lagi: hilang dari "Gerakan terakhir", mati di daftar pustaka; yang dilewati boleh dipilih.
+      await page.evaluate(() => window.wlAddOpen()); await page.waitForTimeout(400);
+      const again = await page.evaluate(() => ({ recent: document.getElementById('exs-list').textContent.includes('Gerakan terakhir'), off: [...document.querySelectorAll('#exs-list .ex-pick')].filter(b => b.disabled && b.textContent.includes('Sudah di latihan ini')).length }));
+      check(!again.recent && again.off === 2, 'logger ' + label + ': exercises already in the workout cannot be picked again');
+      await page.evaluate(() => { window.closeModal(); window.wlSkip(1); }); await page.waitForTimeout(400);
+      await page.evaluate(() => { window.wlAddOpen(); window.exsToggle('0585'); window.exsAdd(); }); await page.waitForTimeout(400);
+      check((await page.locator('#wl-screen .wl-ex').count()) === 2 && !(await page.locator('#wl-screen .wl-ex.skipped').count()), 'logger ' + label + ': picking a skipped exercise brings it back');
       // Draf yang dilanjutkan tanpa catatan terakhir, dan muat riwayat pertama gagal: kolom terisi setelah dicoba lagi.
       const draft = await page.evaluate(() => { const k = Object.keys(localStorage).find(x => /^xnk_wl_adm:/.test(x)); const d = JSON.parse(localStorage.getItem(k)); d.entries.forEach(e => { e.last = null; }); return [k, JSON.stringify(d)]; });
       noErrors(adm.errors);
@@ -1155,6 +1162,14 @@ async function contrastReport(page) {
     await page.evaluate(() => window.pbForget());
     check(d1 && !(await page.evaluate(() => Object.keys(localStorage).some(k => k.indexOf('xnk_prog_draft:') === 0))), 'program builder: closing keeps the draft, logging out removes it');
     check(errors.length === 0, 'program builder: no page errors (' + errors.join(' | ') + ')');
+    // Program otomatis yang diubah coach: status di halaman klien langsung "Program coach".
+    env.call('regenerateProgram', tok, 'PT-B');
+    await page.reload(); await page.waitForTimeout(1200); await openAt('PT-B');
+    const pillOf = () => page.textContent('#profile-program-wrap .cp-sec-r .pill');
+    const pill0 = await pillOf();
+    await page.evaluate(() => window.openProgramEditor('PT-B')); await page.waitForTimeout(500);
+    await page.click('#prg-save'); await page.waitForTimeout(600);
+    check(pill0.startsWith('Otomatis') && (await pillOf()) === 'Program coach', 'program builder: an automatic program saved by the coach is shown as "Program coach" at once');
     await context.close();
     await Promise.all([['laptop dark', { width: 1366, height: 768 }, 'dark', false], ['phone light', MOBILE, 'light', true], ['phone dark', MOBILE, 'dark', true]].map(async ([label, viewport, colorScheme, touch]) => {
       const o = await openPage(browser, env, '/Index', [], { xnk_admin_token: tok }, { viewport, colorScheme, touch, wait: 1200, reducedMotion: 'reduce' });

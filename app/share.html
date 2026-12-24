@@ -855,6 +855,9 @@ html.wl-on, html.wl-on body { overflow: hidden; }
 .exs-lbl { margin: 14px 0 4px; }
 .ex-li { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--border); }
 .ex-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 8px 4px; background: none; border: 0; color: var(--fg); text-align: left; cursor: pointer; }
+.ex-pick:disabled { cursor: default; }
+.ex-pick:disabled .ex-th { opacity: .45; }
+.ex-pick:disabled .ex-t b { color: var(--fg-muted); }
 .ex-li.on .ex-pick { box-shadow: inset 4px 0 0 var(--fg); padding-left: 12px; }
 .ex-th { flex: none; width: 52px; height: 52px; border-radius: 50%; object-fit: cover; background: var(--surface-3); border: 1px solid var(--border); }
 .ex-th.ph svg { width: 22px; height: 22px; }
