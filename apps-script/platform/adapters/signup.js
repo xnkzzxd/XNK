@@ -31,6 +31,8 @@ const TRIAL_DAYS = 14;  // D68
 const APP = 'https://app.xnkcoach.id/';
 const COACH = 'https://coach.xnkcoach.id/';   // owner 2026-12-16: the panel has its own site, clients stay on APP
 
+const COUNTRIES = require('./countries.js');
+
 function err(msg, code) { const e = new Error(msg); e.code = code || 'bad'; return e; }
 
 function slugError(slug, taken) {
@@ -60,6 +62,17 @@ function waNorm(v) {
   return /^62\d{8,13}$/.test(d) ? d : '';
 }
 
+/** Phase AM (T-3406): a number for an English sign-up as "+<digits>" (Indonesian ones as 62… like waNorm), or ''.
+ * Typed with + or 00 = a full international number; otherwise a local number of country cc (leading 0 dropped). */
+function waIntl(v, cc) {
+  const raw = String(v || '').trim();
+  let d = raw.replace(/\D/g, '');
+  if (/^\+/.test(raw)) { /* full number */ } else if (/^00/.test(d)) d = d.slice(2);
+  else { const dial = COUNTRIES.DIAL[COUNTRIES.country(cc)]; if (!dial) return ''; d = dial + d.replace(/^0+/, ''); }
+  if (/^62/.test(d)) return /^62\d{8,13}$/.test(d) ? d : '';
+  return /^[1-9]\d{7,14}$/.test(d) ? '+' + d : '';
+}
+
 function pinError(pin) {
   const p = String(pin || '');
   if (!/^\d{6}$/.test(p)) return 'PIN harus 6 angka.';
@@ -74,8 +87,11 @@ function clean(input) {
   const name = String(f.name || '').trim().replace(/\s+/g, ' ');
   if (name.length < 2 || name.length > 60) throw err('Nama 2–60 huruf.');
   if (/[<>]/.test(name)) throw err('Nama tidak boleh berisi < atau >.');
-  const wa = waNorm(f.wa);
-  if (!wa) throw err('Nomor WhatsApp tidak valid. Contoh: 0812 3456 7890.');
+  const lang = f.lang === 'en' ? 'en' : 'id';
+  const country = lang === 'en' ? COUNTRIES.country(f.country) : '';
+  if (lang === 'en' && !country) throw err('Pilih negara Anda.');
+  const wa = lang === 'en' ? waIntl(f.wa, country) : waNorm(f.wa);
+  if (!wa) throw err(lang === 'en' ? 'Nomor WhatsApp tidak valid.' : 'Nomor WhatsApp tidak valid. Contoh: 0812 3456 7890.');
   const email = String(f.email || '').trim().toLowerCase();
   if (email.length > 200 || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/.test(email)) throw err('Alamat email tidak valid.');
   const slug = String(f.slug || '').trim().toLowerCase();
@@ -89,7 +105,70 @@ function clean(input) {
   if (pe) throw err(pe, 'pin');
   if (f.agree !== true) throw err('Setujui Syarat Layanan dan Kebijakan Privasi dulu.');
   const ajak = /^[a-z0-9-]{2,40}$/.test(String(f.ajak || '').trim().toLowerCase()) ? String(f.ajak).trim().toLowerCase() : '';   // invited by (Wave 3)
-  return { name, wa, email, slug, place, city, pin: String(f.pin), ajak };
+  const out = { name, wa, email, slug, place, city, pin: String(f.pin), ajak };
+  if (f.online === true) out.online = true;   // T-3406 (Zan 24 Dec): "I also coach online" tick → Online filter in coach search
+  if (lang === 'en') Object.assign(out, { lang, country, currency: 'USD' });   // Zan 24 Dec: every English account starts in US dollars
+  return out;
+}
+
+// Phase AM (T-3406): the same messages for an English sign-up (body.lang 'en'; worker/index.ts calls enMsg).
+const EN_MSG = {
+  'Alamat email tidak valid.': 'That email address is not valid.',
+  'Alamat ini baru saja dipakai orang lain. Isi formulir lagi dengan alamat lain.': 'Someone just took this address. Fill in the form again with another one.',
+  'Email ini sudah punya akun XNK Coach.': 'This email already has an XNK Coach account.',
+  'Email ini sudah punya akun XNK Coach. Masuk dari xnkcoach.id, atau pakai email lain.': 'This email already has an XNK Coach account. Log in at xnkcoach.id, or use another email.',
+  'Isi kota tempat Anda melatih.': 'Fill in the city where you coach.',
+  'Kode salah terlalu sering. Isi formulir lagi.': 'Too many wrong codes. Fill in the form again.',
+  'Kode sudah tidak berlaku. Isi formulir lagi.': 'This code has expired. Fill in the form again.',
+  'Link sudah diganti dengan yang lebih baru. Buka link di email terakhir.': 'A newer link was sent. Open the link in the latest email.',
+  'Link tidak valid. Isi formulir lagi.': 'This link is not valid. Fill in the form again.',
+  'Nama 2–60 huruf.': 'Name: 2–60 characters.',
+  'Nama tidak boleh berisi < atau >.': 'The name cannot contain < or >.',
+  'Nomor WhatsApp tidak valid.': 'That WhatsApp number is not valid.',
+  'Pemeriksaan keamanan gagal. Muat ulang halaman lalu coba lagi.': 'The security check failed. Reload the page and try again.',
+  'Pendaftaran belum dibuka.': 'Sign-up is not open yet.',
+  'Pendaftaran hari ini sudah penuh. Coba lagi besok.': 'Sign-up is full for today. Please try again tomorrow.',
+  'Pendaftaran ini sudah selesai. Buka panel Anda di coach.xnkcoach.id.': 'This sign-up is already done. Open your panel at coach.xnkcoach.id.',
+  'Pilih negara Anda.': 'Choose your country.',
+  'Setujui Syarat Layanan dan Kebijakan Privasi dulu.': 'Please agree to the Terms of Service and Privacy Policy first.',
+  'Tempat dan kota tidak boleh berisi < atau >.': 'Place and city cannot contain < or >.',
+  'Terlalu banyak percobaan. Coba lagi nanti.': 'Too many tries. Please try again later.',
+  'Tunggu sebentar sebelum minta kode baru.': 'Please wait a moment before asking for a new code.',
+  'Isi alamat halaman.': 'Fill in your page address.',
+  'Alamat 3–30 huruf.': 'Address: 3–30 characters.',
+  'Pakai huruf kecil, angka, dan tanda minus saja (tidak di awal atau akhir).': 'Use lowercase letters, numbers and hyphens only (not at the start or end).',
+  'Alamat ini dipakai sistem. Pilih yang lain.': 'This address is reserved. Choose another one.',
+  'Alamat ini tidak bisa dipakai. Pilih yang lain.': 'This address cannot be used. Choose another one.',
+  'Alamat ini sudah dipakai. Pilih yang lain.': 'This address is taken. Choose another one.',
+  'PIN harus 6 angka.': 'The PIN must be 6 digits.',
+  'PIN terlalu mudah ditebak (angka sama semua).': 'This PIN is too easy to guess (all the same digit).',
+  'PIN terlalu mudah ditebak (angka berurutan).': 'This PIN is too easy to guess (digits in a row).',
+  'Permintaan tidak valid.': 'Invalid request.',
+  'Server sedang sibuk. Coba lagi sebentar.': 'The server is busy. Please try again in a moment.',
+};
+function enMsg(msg) {
+  const m = String(msg || '');
+  if (EN_MSG[m]) return EN_MSG[m];
+  let x = /^Kode salah\. Sisa (\d+) kali\.$/.exec(m);
+  if (x) return 'Wrong code. ' + x[1] + ' tries left.';
+  x = /^Kode sudah dikirim (\d+) kali\. Isi formulir lagi nanti\.$/.exec(m);
+  if (x) return 'The code was sent ' + x[1] + ' times. Fill in the form again later.';
+  return m;
+}
+
+/** The "account ready" email (worker/index.ts afterSignup). props = the new coach's Script Properties. */
+function readyMail(p, r) {
+  const name = String(p.BRAND_NAME || '');
+  if (p.COACH_LANG === 'en') {
+    return { subject: 'Your XNK Coach account is ready',
+      text: 'Hi ' + name + ',\n\nYour XNK Coach account has been created.\n\nCoach panel (log in with your PIN): ' + r.panel +
+        '\nPortal for your clients: ' + r.klien + '\n\nYour app is ready to open in a few minutes. The Pro trial runs until ' + r.trialUntil +
+        ', then the account moves to the Free plan (3 active clients) by itself. Your data stays.\n\nXNK Coach' };
+  }
+  return { subject: 'Akun XNK Coach Anda siap',
+    text: 'Halo ' + name + ',\n\nAkun XNK Coach Anda sudah dibuat.\n\nPanel coach (masuk dengan PIN Anda): ' + r.panel +
+      '\nPortal untuk klien: ' + r.klien + '\n\nAplikasi Anda siap dibuka dalam beberapa menit. Masa coba Pro berlaku sampai ' + r.trialUntil +
+      ', lalu akun pindah ke paket Free (3 klien aktif) dengan sendirinya. Data Anda tetap.\n\nXNK Coach' };
 }
 
 const hex = buf => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
@@ -113,7 +192,7 @@ function wibDate(ms, days) { return new Date(ms + 7 * 3600e3 + (days || 0) * 864
 /** Script Properties of a new coach. The PIN is stored like every other coach's today (ADMIN_PIN). */
 function tenantProps(f, o) {
   const now = o.now;
-  return {
+  return Object.assign({
     ADMIN_PIN: f.pin,
     XNK_BUILD: 'lib',
     HUB_SECRET: randHex(24),                    // ≥ 32 characters: Plan.gs honours XNK_PLAN only with it
@@ -130,7 +209,15 @@ function tenantProps(f, o) {
     PUSH_RELAY_SECRET: randHex(16),
     ...(o.tour ? { COACH_TOUR: 'baru' } : {}),   // T-3181: first-steps guide (Vault xnk_tour_on)
     XNK_SIGNUP: JSON.stringify({ at: new Date(now).toISOString(), wa: f.wa, place: f.place, city: f.city }),
-  };
+  }, f.online === true ? { COACH_ONLINE: 'true' } : {}, f.lang === 'en' ? {
+    // Phase AM: an English account. Country and currency from the form (changeable in Pengaturan); the time zone is
+    // set by the panel from the coach's device on first open (COACH_TZ_SET auto), as for every coach.
+    COACH_LANG: 'en',
+    COACH_COUNTRY: f.country,
+    COACH_COUNTRY_SET: 'manual',
+    COACH_CURRENCY: f.currency,
+    PANEL_URL: COACH + f.slug + '/en/',
+  } : {});
 }
 const TRIGGERS = [{ h: 'runReminderTick', every: 60 }, { h: 'runPushTick', every: 10 }];
 
@@ -152,6 +239,13 @@ function createSignup(deps) {
   }
 
   async function mailCode(f, id, code, key) {
+    if (f.lang === 'en') {
+      const link = 'https://xnkcoach.id/en/signup/?k=' + id + '.' + key;
+      const text = 'Hi ' + f.name + ',\n\nYour XNK Coach sign-up code: ' + code + '\n\nOr open this link to finish signing up:\n' + link +
+        '\n\nThe code and link work for 30 minutes. Your page address: xnkcoach.id/' + f.slug +
+        '\n\nIf you did not sign up, ignore this email. No account is made without this code.\n\nXNK Coach';
+      return d.sendMail({ to: f.email, subject: 'XNK Coach sign-up code: ' + code, text });
+    }
     const link = 'https://xnkcoach.id/daftar/?k=' + id + '.' + key;
     const text = 'Halo ' + f.name + ',\n\nKode daftar XNK Coach Anda: ' + code + '\n\nAtau buka link ini untuk menyelesaikan pendaftaran:\n' + link +
       '\n\nKode dan link berlaku 30 menit. Alamat halaman Anda: xnkcoach.id/' + f.slug +
@@ -242,7 +336,8 @@ function createSignup(deps) {
       await call('saveCoach', [login.data.token, { name: f.name, phone: f.wa, location: [f.place, f.city].filter(Boolean).join(', ') }]);
     }
     const plan = JSON.parse(props.XNK_PLAN);
-    return { slug: f.slug, panel: COACH + f.slug + '/', klien: APP + f.slug + '/klien/', trialUntil: plan.trialUntil, coach: !!(login && login.ok) };
+    const en = f.lang === 'en' ? 'en/' : '';   // Phase AM: an English account opens the English copies
+    return { slug: f.slug, panel: COACH + f.slug + '/' + en, klien: APP + f.slug + '/klien/' + en, trialUntil: plan.trialUntil, coach: !!(login && login.ok) };
   }
 
   /**
@@ -345,9 +440,16 @@ function pgDb(sql) {
 
 /** Public list for the app build (app.xnkcoach.id/<slug>/): brand and place only, never email or WhatsApp. */
 async function publicCoaches(sql) {
-  const r = await sql`select t.tenant_id, t.brand, t.place, t.city from tenants t
-                      join tenant_state s on s.tenant_id = t.tenant_id where not t.blocked and not t.hidden order by t.created_at`;
-  return r.map(x => ({ slug: x.tenant_id, build: 'lib', brand: x.brand, place: { name: x.place || '', city: x.city || '' } }));
+  // Phase AM: language and country come from the coach's own settings (props), so a change in Pengaturan shows too.
+  const r = await sql`select t.tenant_id, t.brand, t.place, t.city, l.value as lang, c.value as country, o.value as online from tenants t
+                      join tenant_state s on s.tenant_id = t.tenant_id
+                      left join props l on l.tenant_id = t.tenant_id and l.key = 'COACH_LANG'
+                      left join props c on c.tenant_id = t.tenant_id and c.key = 'COACH_COUNTRY'
+                      left join props o on o.tenant_id = t.tenant_id and o.key = 'COACH_ONLINE'
+                      where not t.blocked and not t.hidden order by t.created_at`;
+  return r.map(x => Object.assign({ slug: x.tenant_id, build: 'lib', brand: x.brand, place: { name: x.place || '', city: x.city || '' } },
+    x.lang === 'en' ? { lang: 'en' } : {}, /^[A-Z]{2}$/.test(String(x.country || '')) && x.country !== 'ID' ? { country: x.country } : {},
+    String(x.online || '') === 'true' ? { online: true } : {}));
 }
 
 /** Cloudflare Turnstile siteverify. secret = Vault xnk_turnstile_secret (or Cloudflare's test secret off production). */
@@ -363,5 +465,5 @@ function turnstileWith(secret, fetchFn) {
 }
 const TURNSTILE_TEST_SECRET = '1x0000000000000000000000000000000AA';   // always passes (Cloudflare docs); never in production
 
-module.exports = { createSignup, memoryDb, pgDb, publicCoaches, turnstileWith, slugError, slugFrom, waNorm, pinError, clean,
+module.exports = { createSignup, enMsg, readyMail, waIntl, EN_MSG, memoryDb, pgDb, publicCoaches, turnstileWith, slugError, slugFrom, waNorm, pinError, clean,
   wibDate, tenantProps, RESERVED, SLUG_RE, LIMIT, TRIAL_DAYS, TRIGGERS, TURNSTILE_TEST_SECRET };

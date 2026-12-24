@@ -38,7 +38,7 @@ function isText(core) {
   if (core) core = core.replace(/&(amp|lt|gt|quot|nbsp|#39);/g, ' ');
   if (!core || !/[A-Za-zÀ-ÿ]{2,}/.test(core)) return false;
   if (/^[a-z0-9_\-.#:\[\]=>~+*() ,'"]*$/.test(core) && !/[a-z]{2,} [a-z]{2,}/.test(core) && !/^\d+ [a-z]{3,}$/.test(core)) return false;   // ids, classes, selectors, keys
-  if (/[{}]|;(?! [a-z])|=>|\bfunction\b|\$\{|^\.|^#[\w-]+$|^https?:|^\/|^data:|var\(--|\bpx\b|^[\w-]+:\s*[^ ]+;?$/.test(core)) return false;
+  if (/[{}]|;(?! [a-z])|=>|\bfunction\b|\$\{|^\.(?!\s+[A-Z][a-z])|^#[\w-]+$|^https?:|^\/|^data:|var\(--|\bpx\b|^[\w-]+:\s*[^ ]+;?$/.test(core)) return false;
   if (/^[A-Z_0-9]+$/.test(core)) return false;   // CONSTANT_NAMES
   if (/^[a-z_$][\w$]*[A-Z][\w$]*$/.test(core)) return false;   // camelCase names (function names, keys)
   if (/\bwindow\.|\bon[a-z]+=|=["']|\(['"]|['"]\)|^["']|\bthis\.|\bevent\b/.test(core)) return false;   // attribute / code fragments

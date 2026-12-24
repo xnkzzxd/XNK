@@ -62,4 +62,24 @@ function signupFiles(opts) {
   return { files };
 }
 
-module.exports = { signupFiles, ENGINE, TEST_SITEKEY, VERSI };
+// Phase AM Wave 6 (T-3406): the English Terms, Privacy Policy (GDPR) and Data Processing Agreement, written in English
+// (not translated from the Indonesian pages). opts.support = the support email (Zan 24 Dec: Zan's own; it comes from the
+// build, repo variable XNK_SUPPORT_EMAIL, never from code), else the hub contact link.
+const VERSI_EN = '24 December 2026 (draft for the owner to approve)';
+function legalEnFiles(opts) {
+  const o = opts || {};
+  const mail = String(o.support || '').trim();
+  const contact = String(o.contact || '');
+  const support = /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(mail)
+    ? `<a href="mailto:${esc(mail)}">${esc(mail)}</a>`
+    : /^https:\/\/[^\s"<>]+$/.test(contact) ? `<a href="${esc(contact)}" rel="noopener">contact XNK Coach</a>` : '<a href="/en/#faq">XNK Coach</a>';
+  const read = n => fs.readFileSync(path.join(SITE, n), 'utf8');
+  const map = { __BASE_CSS__: read('base.css').trim(), __DOC_CSS__: read('doc.css').trim(), __SUPPORT__: support, __VERSI__: esc(VERSI_EN) };
+  return {
+    'en/terms/index.html': fill(read('en-terms.html'), map),
+    'en/privacy/index.html': fill(read('en-privacy.html'), map),
+    'en/dpa/index.html': fill(read('en-dpa.html'), map),
+  };
+}
+
+module.exports = { signupFiles, legalEnFiles, ENGINE, TEST_SITEKEY, VERSI, VERSI_EN };

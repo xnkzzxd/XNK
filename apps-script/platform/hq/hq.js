@@ -22,8 +22,11 @@
   // ── Small helpers ──────────────────────────────────────────────────────────────────────────────────────────────
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function rp(n) { return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID'); }
-  function rpShort(n) {
+  // Phase AM (T-3406): a foreign coach pays in whole US cents (cur 'USD'); totals stay apart, nothing is converted.
+  function usd(n) { n = Math.round(Number(n) || 0); return '$' + (n % 100 ? (n / 100).toFixed(2) : String(n / 100).replace(/\B(?=(\d{3})+(?!\d))/g, ',')); }
+  function rp(n, cur) { return cur === 'USD' ? usd(n) : 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID'); }
+  function rpShort(n, cur) {
+    if (cur === 'USD') return usd(n);
     n = Math.round(Number(n) || 0);
     if (Math.abs(n) >= 1e6) return 'Rp ' + (Math.round(n / 1e5) / 10).toLocaleString('id-ID') + ' jt';
     if (Math.abs(n) >= 1e3) return 'Rp ' + Math.round(n / 1e3).toLocaleString('id-ID') + 'rb';
@@ -180,13 +183,18 @@
   function moneyHero(h) {
     var m = h.money, c = h.counts, mi = Number(String(m.month).slice(5, 7)) - 1;
     return '<div class="hero">' + RING + '<div class="lbl">Masuk ' + esc(BULAN[mi] || '') + '</div><div class="big amount num">' + esc(rpShort(m.in)) + '</div>' +
-      (m.waitingN ? '<div class="soft" style="margin-top:6px">+' + esc(rpShort(m.waiting)) + ' menunggu konfirmasi</div>' : '<div class="soft" style="margin-top:6px">Bulan lalu ' + esc(rpShort(m.lastMonth)) + '</div>') +
+      (m.waitingN ? '<div class="soft" style="margin-top:6px">+' + esc(m.waiting ? rpShort(m.waiting) : usd(m.usd && m.usd.waiting)) + ' menunggu konfirmasi</div>' : '<div class="soft" style="margin-top:6px">Bulan lalu ' + esc(rpShort(m.lastMonth)) + '</div>') + usdLine(m) +
       '<div class="stats" style="--n:4">' + [['Bayar', c.bayar], ['Trial', c.trial], ['Free', c.free], ['Gratis', c.gratis]].map(function (x) { return '<div><div class="lbl">' + x[0] + '</div><div class="big num">' + (x[1] || 0) + '</div></div>'; }).join('') + '</div></div>';
+  }
+  function usdLine(m) {
+    var u = m.usd;
+    if (!u || !(u.in || u.lastMonth || u.next30 || u.waiting)) return '';
+    return '<div class="soft num" style="margin-top:4px">Dolar: ' + esc(usd(u.in)) + ' masuk' + (u.lastMonth ? ' · bulan lalu ' + esc(usd(u.lastMonth)) : '') + (u.next30 ? ' · 30 hari ' + esc(usd(u.next30)) : '') + '</div>';
   }
   function todoRow(t) {
     if (t.kind === 'sehat') return '<button type="button" class="row" data-act="health">' + tile('pulse', true) + '<span class="grow"><span class="t">Kesehatan</span><span class="sub">' + esc(t.text) + '</span></span>' + (t.n > 1 ? '<span class="tag bad">' + t.n + '</span>' : chev()) + '</button>';
     var name = t.name || nameOf(t.slug);
-    if (t.kind === 'bukti') return '<button type="button" class="row" data-act="proof" data-slug="' + esc(t.slug) + '" data-id="' + esc(t.id) + '">' + tile('receipt') + '<span class="grow"><span class="t">Bukti bayar</span><span class="sub">' + esc(name + ' · ' + tierName(t.tier) + ' · ' + rp(t.amount)) + '</span></span><span class="tag">Cek</span></button>';
+    if (t.kind === 'bukti') return '<button type="button" class="row" data-act="proof" data-slug="' + esc(t.slug) + '" data-id="' + esc(t.id) + '">' + tile('receipt') + '<span class="grow"><span class="t">Bukti bayar</span><span class="sub">' + esc(name + ' · ' + tierName(t.tier) + ' · ' + rp(t.amount, t.cur)) + '</span></span><span class="tag">Cek</span></button>';
     if (t.kind === 'penuh') return '<button type="button" class="row" data-act="coach" data-slug="' + esc(t.slug) + '">' + tile('alert', true) + '<span class="grow"><span class="t">Klien penuh</span><span class="sub">' + esc(name + ' · ' + t.plan + ' ' + t.used + '/' + t.max) + '</span></span>' + chev() + '</button>';
     var label = t.kind === 'trial' ? 'Trial habis' : t.kind === 'gratis' ? 'Akses gratis habis' : t.kind === 'telat' ? 'Telat bayar' : 'Jatuh tempo';
     var sub = name + ' · ' + dShort(t.date) + (t.amount ? ' · ' + rpShort(t.amount) : '');
@@ -213,7 +221,7 @@
     if (!list || !list.length) return '<div class="empty">Belum ada pembayaran.</div>';
     return list.map(function (p) {
       var what = (KIND[p.kind] || p.kind) + (p.method ? ' · ' + (METHOD[p.method] || p.method) : '') + (p.code ? ' · ' + p.code : '');
-      return '<button type="button" class="row" data-act="pay-edit" data-slug="' + esc(p.slug || S.coach) + '" data-at="' + esc(p.at) + '"><span class="grow"><span class="t num">' + esc((withName ? (p.name || nameOf(p.slug)) + ' · ' : '') + rp(p.amount)) + '</span><span class="sub">' + esc(dShort(p.date) + ' · ' + what) + '</span></span>' + chev() + '</button>';
+      return '<button type="button" class="row" data-act="pay-edit" data-slug="' + esc(p.slug || S.coach) + '" data-at="' + esc(p.at) + '"><span class="grow"><span class="t num">' + esc((withName ? (p.name || nameOf(p.slug)) + ' · ' : '') + rp(p.amount, p.cur)) + '</span><span class="sub">' + esc(dShort(p.date) + ' · ' + what) + '</span></span>' + chev() + '</button>';
     }).join('');
   }
   function codeRows(list) {
@@ -321,7 +329,7 @@
     var body = '';
     if (S.seg === 'wait') {
       body = '<div class="h2">Bukti menunggu</div><div class="card">' + ((m.proofs || []).length ? m.proofs.map(function (p) {
-        return '<button type="button" class="row" data-act="proof" data-slug="' + esc(p.slug) + '" data-id="' + esc(p.id) + '"><span class="tile" style="background:var(--line);color:var(--muted)">' + icon('receipt') + '</span><span class="grow"><span class="t num">' + esc(nameOf(p.slug) + ' · ' + rp(p.amount)) + '</span><span class="sub">' + esc(p.name + ' ' + (CYCLE[p.cycle] || p.cycle).toLowerCase() + ' · ' + dShort(String(p.at).slice(0, 10))) + '</span></span><span class="tag">Cek</span></button>';
+        return '<button type="button" class="row" data-act="proof" data-slug="' + esc(p.slug) + '" data-id="' + esc(p.id) + '"><span class="tile" style="background:var(--line);color:var(--muted)">' + icon('receipt') + '</span><span class="grow"><span class="t num">' + esc(nameOf(p.slug) + ' · ' + rp(p.amount, p.cur)) + '</span><span class="sub">' + esc(p.name + ' ' + (CYCLE[p.cycle] || p.cycle).toLowerCase() + ' · ' + dShort(String(p.at).slice(0, 10))) + '</span></span><span class="tag">Cek</span></button>';
       }).join('') : '<div class="empty">Tidak ada yang menunggu.</div>') + '</div>';
     } else if (S.seg === 'paid') {
       var by = {}, order = [];
@@ -329,14 +337,14 @@
       body = order.length ? order.map(function (k) { return '<div class="h2">' + esc(BULAN[Number(k.slice(5, 7)) - 1] + ' ' + k.slice(0, 4)) + '</div><div class="card">' + payRows(by[k], true) + '</div>'; }).join('') : '<div class="h2">Lunas</div><div class="card"><div class="empty">Belum ada pembayaran.</div></div>';
     } else if (S.seg === 'due') {
       body = '<div class="h2">Jatuh tempo 30 hari</div><div class="card">' + ((m.due || []).length ? m.due.map(function (d) {
-        var t = d.kind === 'tagihan' ? d.name + ' · ' + rp(d.amount) : d.name + (d.kind === 'trial' ? ' · trial habis' : ' · gratis habis');
+        var t = d.kind === 'tagihan' ? d.name + ' · ' + rp(d.amount, d.cur) : d.name + (d.kind === 'trial' ? ' · trial habis' : ' · gratis habis');
         var s = d.kind === 'tagihan' ? d.plan + ' ' + (CYCLE[d.cycle] || '').toLowerCase() + ' · ' + dShort(d.date) : dShort(d.date);
         return '<button type="button" class="row" data-act="coach" data-slug="' + esc(d.slug) + '"><span class="grow"><span class="t num">' + esc(t) + '</span><span class="sub">' + esc(s) + '</span></span>' + daysTag(d.days) + '</button>';
       }).join('') : '<div class="empty">Tidak ada tagihan 30 hari ke depan.</div>') + '</div>';
     } else body = '<div class="h2">Kode promo</div><div class="card">' + codeRows(m.codes) + '</div>';
     var mi = Number(String(m.month).slice(5, 7)) - 1;
     var side = '<div class="hero">' + RING + '<div class="lbl">Masuk ' + esc(BULAN[mi] || '') + '</div><div class="big amount num" style="font-size:3rem">' + esc(rpShort(m.in)) + '</div>' +
-      '<div class="stats" style="--n:2"><div><div class="lbl">Bulan lalu</div><div class="big num" style="font-size:1.5rem">' + esc(rpShort(m.lastMonth)) + '</div></div><div><div class="lbl">30 hari ke depan</div><div class="big num" style="font-size:1.5rem">' + esc(rpShort(m.next30)) + '</div></div></div></div>';
+      '<div class="stats" style="--n:2"><div><div class="lbl">Bulan lalu</div><div class="big num" style="font-size:1.5rem">' + esc(rpShort(m.lastMonth)) + '</div></div><div><div class="lbl">30 hari ke depan</div><div class="big num" style="font-size:1.5rem">' + esc(rpShort(m.next30)) + '</div></div></div>' + usdLine(m) + '</div>';
     return '<div class="cols"><div class="col">' + bar + body + '</div><div class="col only-pc-b">' + side + '</div></div>';
   }
 
@@ -648,7 +656,7 @@
     if (!r) return toast('Bukti ini sudah diputus. Muat ulang.', 'bad');
     proofCur = r;
     var kv = function (k, val) { return '<div class="row"><span class="grow sub">' + esc(k) + '</span><b class="num">' + esc(val) + '</b></div>'; };
-    openSheet('proof', 'Bukti bayar', '<div id="pf-img"><div class="proof-ph">Memuat foto…</div></div><div class="card kv" style="margin-top:12px">' + kv('Coach', nameOf(r.slug)) + kv('Paket', (r.name || tierName(r.tier)) + ' · ' + (CYCLE[r.cycle] || r.cycle).toLowerCase()) + kv('Jumlah', rp(r.amount)) + kv('Dikirim', dLong(String(r.at).slice(0, 10))) + '</div>' +
+    openSheet('proof', 'Bukti bayar', '<div id="pf-img"><div class="proof-ph">Memuat foto…</div></div><div class="card kv" style="margin-top:12px">' + kv('Coach', nameOf(r.slug)) + kv('Paket', (r.name || tierName(r.tier)) + ' · ' + (CYCLE[r.cycle] || r.cycle).toLowerCase()) + kv('Jumlah', rp(r.amount, r.cur)) + kv('Dikirim', dLong(String(r.at).slice(0, 10))) + '</div>' +
       '<div class="form" style="margin-top:12px">' + fld('Alasan bila ditolak', '<input class="in" id="pf-note" maxlength="200" placeholder="Mis. nominal kurang">') + '</div>' +
       '<div class="btns"><button type="button" class="btn ghost" data-act="proof-no">Tolak</button><button type="button" class="btn primary" data-act="proof-ok">Konfirmasi</button></div>');
     call('hqProof', slug).then(function (p) {
@@ -800,13 +808,15 @@
       '<div class="btns"><button type="button" class="btn danger-fill" data-act="close-go" disabled id="cl-go">Tutup akun ' + esc(c.name) + '</button></div>');
   }
   function sheetPayInfo() {
-    var pi = (S.sys && S.sys.payInfo) || {};
+    var pi = (S.sys && S.sys.payInfo) || {}, pu = (S.sys && S.sys.payUsd) || {};
     openSheet('payinfo', 'Rekening & QRIS', '<div class="form"><div class="grid2">' + fld('Bank', '<input class="in" id="pi-bank" maxlength="40" value="' + esc(pi.bank || '') + '" placeholder="BRI">') + fld('Nomor rekening', '<input class="in num" id="pi-acc" inputmode="numeric" maxlength="40" value="' + esc(pi.account || '') + '">') + '</div>' +
-      fld('Atas nama', '<input class="in" id="pi-holder" maxlength="80" value="' + esc(pi.holder || '') + '">') + fld('Link gambar QRIS', '<input class="in" id="pi-qris" type="url" maxlength="400" value="' + esc(pi.qris || '') + '" placeholder="https://… (opsional)">') + '</div>' + acts(['payinfo-save', 'Simpan']));
+      fld('Atas nama', '<input class="in" id="pi-holder" maxlength="80" value="' + esc(pi.holder || '') + '">') + fld('Link gambar QRIS', '<input class="in" id="pi-qris" type="url" maxlength="400" value="' + esc(pi.qris || '') + '" placeholder="https://… (opsional)">') +
+      // Phase AM: coaches abroad pay in dollars to PayPal and/or Wise.
+      '<div class="grid2">' + fld('PayPal (coach luar negeri)', '<input class="in" id="pi-paypal" type="url" maxlength="200" value="' + esc(pu.paypal || '') + '" placeholder="https://paypal.me/…">') + fld('Wise', '<input class="in" id="pi-wise" maxlength="80" value="' + esc(pu.wise || '') + '" placeholder="Email atau @tag">') + '</div></div>' + acts(['payinfo-save', 'Simpan']));
   }
   function payInfoSave() {
-    var data = { bank: v('pi-bank'), account: v('pi-acc'), holder: v('pi-holder'), qris: v('pi-qris') };
-    save('pusatPayInfoSave', [data], { patch: function () { if (S.sys) S.sys = Object.assign({}, S.sys, { payInfo: data }); }, then: function () { load('sys', true); }, ok: 'Rekening disimpan dan dikirim ke coach.' });
+    var data = { bank: v('pi-bank'), account: v('pi-acc'), holder: v('pi-holder'), qris: v('pi-qris'), paypal: v('pi-paypal'), wise: v('pi-wise') };
+    save('pusatPayInfoSave', [data], { patch: function () { if (S.sys) S.sys = Object.assign({}, S.sys, { payInfo: data, payUsd: { paypal: data.paypal, wise: data.wise } }); }, then: function () { load('sys', true); }, ok: 'Rekening disimpan dan dikirim ke coach.' });
   }
 
   // ── Events ─────────────────────────────────────────────────────────────────────────────────────────────────────

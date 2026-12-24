@@ -977,11 +977,18 @@
 
   // T-2260: cari coach (nama, alamat, tempat, kota) dan saring per kota. Tidak ada yang disimpan.
   var q = document.getElementById('coach-q'), cities = document.getElementById('cities'), city = '';
+  // T-3406: negara (tanpa data-cc = Indonesia) dan "Online" (pilihan @online di daftar kota). Nama negara mengikuti bahasa halaman.
+  var countries = document.getElementById('countries'), cc = '';
+  if (countries) try {
+    var dn = new Intl.DisplayNames([document.documentElement.lang || 'id'], { type: 'region' });
+    Array.prototype.forEach.call(countries.querySelectorAll('option[data-cc]'), function (o) { o.textContent = o.textContent.replace(/^.*(?= \(\d+\)$)/, dn.of(o.value) || o.value); });
+  } catch (e) {}
   function filter() {
     var words = (q ? q.value : '').toLowerCase().split(/\s+/).filter(Boolean), shown = 0;
     Array.prototype.forEach.call(document.querySelectorAll('#coaches .coach'), function (a) {
       var hay = a.getAttribute('data-q') || '';
-      var ok = (!city || a.getAttribute('data-city') === city) && words.every(function (w) { return hay.indexOf(w) !== -1; });
+      var inCity = !city || (city === '@online' ? a.hasAttribute('data-online') : a.getAttribute('data-city') === city);
+      var ok = inCity && (!cc || (a.getAttribute('data-cc') || 'ID') === cc) && words.every(function (w) { return hay.indexOf(w) !== -1; });
       a.hidden = !ok;
       if (ok) shown++;
     });
@@ -989,6 +996,7 @@
   }
   if (q) q.addEventListener('input', filter);
   if (cities) cities.addEventListener('change', function () { city = cities.value; filter(); });
+  if (countries) countries.addEventListener('change', function () { cc = countries.value; filter(); });
 
   // T-2265: lembar Masuk. Semua tautan #masuk membukanya; tombol kembali HP menutupnya (riwayat #masuk);
   // dibuka langsung dari xnk.web.id/#masuk juga bisa (tautan lama).

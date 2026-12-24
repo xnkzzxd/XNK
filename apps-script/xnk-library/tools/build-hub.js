@@ -683,7 +683,7 @@ function landingFiles(hub, opts) {
     // T-2260: tempat latihan (nama · kota) di bawah nama; data-city / data-q untuk cari dan saring kota di halaman.
     const low = s => s.toLowerCase();
     landing = landing.replace('<!--COACHES-->', listed.map(c =>
-      `<a class="card coach" href="${esc(c.infoUrl || pageRel(c))}" data-city="${c.place ? esc(low(c.place.city)) : ''}" data-q="${esc(low([c.brand, c.slug].concat(c.aliases || [], c.place ? [c.place.name, c.place.city] : []).join(' ')))}">` +
+      `<a class="card coach" href="${esc(c.infoUrl || pageRel(c))}" data-city="${c.place ? esc(low(c.place.city)) : ''}" ${c.country ? `data-cc="${esc(c.country)}" ` : ''}${c.online ? 'data-online="1" ' : ''}data-q="${esc(low([c.brand, c.slug].concat(c.aliases || [], c.place ? [c.place.name, c.place.city] : []).join(' ')))}">` +
       `<span class="av${c.accent ? ' acc-' + c.accent : ''}${c.logoFile ? ' logo' : ''}" aria-hidden="true">` +
       (c.logoFile ? `<img src="${pages ? '' : base}/${c.slug}/logo.${c.logoFile.ext}" alt="" width="48" height="48">` : esc(c.brand.trim().charAt(0).toUpperCase() || '?')) + '</span>' +
       `<div><b>${esc(c.brand)}</b>` +
@@ -697,10 +697,21 @@ function landingFiles(hub, opts) {
       byCity.get(k).n++;
     }
     const withPlace = listed.filter(c => c.place).length;
+    // T-3406 (Phase AM): coaches who also coach online get an "Online" choice in the city list, and a country list
+    // shows once coaches come from two or more countries (no country = Indonesia). Neither appears before that.
+    const online = listed.filter(c => c.online).length;
+    const byCc = new Map();
+    for (const c of listed) { const k = c.country || 'ID'; byCc.set(k, (byCc.get(k) || 0) + 1); }
+    let ccName = k => k;
+    try { const dn = new Intl.DisplayNames(['id'], { type: 'region' }); ccName = k => dn.of(k) || k; } catch (e) {}
+    const ccRow = byCc.size >= 2 ? `<div class="row city-row"><select id="countries" aria-label="Saring per negara"><option value="">Semua negara (${listed.length})</option>` +
+      [...byCc.entries()].sort((a, b) => b[1] - a[1] || ccName(a[0]).localeCompare(ccName(b[0]), 'id')).map(([k, n]) =>
+        `<option value="${esc(k)}" data-cc>${esc(ccName(k))} (${n})</option>`).join('') + '</select></div>' : '';
     // Pilihan kota = satu dropdown seperti kolom isian lain (pemilik: tidak ada deret tombol pil).
-    const chips = withPlace >= 2 ? `<div class="row city-row"><select id="cities" aria-label="Saring per kota"><option value="">Semua kota (${listed.length})</option>` +
+    const chips = ccRow + (withPlace >= 2 || (online && listed.length >= 2) ? `<div class="row city-row"><select id="cities" aria-label="Saring per kota"><option value="">Semua kota (${listed.length})</option>` +
+      (online ? `<option value="@online">Online (${online})</option>` : '') +
       [...byCity.entries()].sort((a, b) => b[1].n - a[1].n || a[1].label.localeCompare(b[1].label, 'id')).map(([k, v]) =>
-        `<option value="${esc(k)}">${esc(v.label)} (${v.n})</option>`).join('') + '</select></div>' : '';
+        `<option value="${esc(k)}">${esc(v.label)} (${v.n})</option>`).join('') + '</select></div>' : '');
     const find = listed.length >= 2 ? '<div class="find"><label class="row" for="coach-q" style="margin:0;font-weight:400"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>' +
       '<input id="coach-q" type="search" autocomplete="off" placeholder="Cari nama coach, tempat, atau kota" aria-label="Cari coach"></label>' + chips + '</div>' : '';
     if (!landing.includes('<!--FIND-->')) throw new Error('build-hub: <!--FIND--> tidak ada di hub-site/index.html');

@@ -328,7 +328,7 @@
   if (/[?&]bayar(tunggu|hq)?\b/.test(location.search)) {
     props.HUB_SECRET = 'd'.repeat(40);
     props.XNK_PLAN = JSON.stringify({ tier: 'pro', trialUntil: wibDay(9), after: 'free', upgradeWa: '6281200000000',
-      pay: { bank: 'BCA', account: '123 456 7890', holder: 'XNK Coach' } });
+      pay: { bank: 'BCA', account: '123 456 7890', holder: 'XNK Coach', usd: { paypal: 'https://paypal.me/contoh', wise: 'pay@example.com' } } });
   }
   // Pengingat bayar paket: ?tempo = Pro jatuh tempo 3 hari lagi; ?telat = lewat jatuh tempo (tenggang); ?cobaselesai =
   // masa coba selesai besok; ?turun = langganan lewat, sekarang Free; ?bacasaja = mode baca saja (tombol Bayar di pita);

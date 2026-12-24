@@ -108,3 +108,33 @@ test('XNK HQ Wave 3: hubNotify mengantre push ke perangkat panel coach, hanya de
   assert.throws(() => env.call('hubNotify', SECRET, {}), /judul/);
   assert.deepEqual(JSON.parse(JSON.stringify(env.call('hubNotify', SECRET, { title: 'Paket diubah', body: 'Paket Anda sekarang Pro.' }))), { sent: 0 }, 'tanpa perangkat = 0');
 });
+
+test('bayar paket (Fase AM): akun bermata uang selain rupiah membayar dalam dolar AS (sen) = hub-harga.js', () => {
+  const U = seededEnv().context.PLAN_PRICES_USD;
+  harga.TIERS.filter(t => t.bulanan > 0).forEach(t => assert.deepEqual(JSON.parse(JSON.stringify(U[t.key])),
+    { bulanan: t.usd * 100, tahunan: t.usd * harga.USD.year * 100, lifetime: t.usd * harga.USD.life * 100 }, t.key));
+  const env = hubEnv();
+  const tok = env.adminToken();
+  assert.equal(env.call('getPlanPay', tok).cur, 'IDR');
+  env.props.COACH_CURRENCY = 'GBP';
+  const d = env.call('getPlanPay', tok);
+  assert.equal(d.cur, 'USD');
+  assert.equal(d.prices.pro30.bulanan, 3900);
+  const a = env.call('requestPlanPay', tok, { tier: 'pro30', cycle: 'bulanan', base64: IMG, mime: 'image/jpeg' });
+  assert.equal(a.req.amount, 3900);
+  assert.equal(a.req.cur, 'USD');
+  assert.equal(JSON.parse(env.props.PLAN_PAY_REQ).cur, 'USD');
+  // A rupiah quote from HQ can never raise or lower a dollar price past the list price.
+  assert.equal(env.call('requestPlanPay', tok, { tier: 'pro30', cycle: 'bulanan', base64: IMG, mime: 'image/jpeg', quoted: 199000 }).req.amount, 3900);
+});
+
+test('bayar paket (Fase AM): HQ mengirim info PayPal / Wise untuk coach dolar; link non-https dibuang', () => {
+  const env = hubEnv();
+  const tok = env.adminToken();
+  env.call('hubPlan', SECRET, { tier: 'free', pay: { usd: { paypal: 'https://paypal.me/contoh', wise: 'pay@example.com' } }, bill: { cycle: 'bulanan', due: '2027-01-10', price: 3900, cur: 'USD' } });
+  const d = env.call('getPlanPay', tok);
+  assert.deepEqual(JSON.parse(JSON.stringify(d.pay.usd)), { paypal: 'https://paypal.me/contoh', wise: 'pay@example.com' });
+  assert.equal(d.bill.cur, 'USD');
+  env.call('hubPlan', SECRET, { tier: 'free', pay: { usd: { paypal: 'javascript:alert(1)' } } });
+  assert.equal(env.call('getPlanPay', tok).pay, null);
+});

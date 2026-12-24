@@ -64,6 +64,9 @@ jobs:
           TURNSTILE_SITEKEY: ${{ vars.TURNSTILE_SITEKEY }}
           # New XNK HQ (docs/platform/HQ2.md): the owner's page at /adminxnk/ once the variable is 1 (wave 4, the switch).
           HQ2_PAGE: ${{ vars.HQ2_PAGE }}
+          # Phase AM (T-3406): English pages /en/ (off until true) and the support email shown on them (Zan's choice, not in code).
+          XNK_EN_SITE: ${{ vars.XNK_EN_SITE }}
+          XNK_SUPPORT_EMAIL: ${{ vars.XNK_SUPPORT_EMAIL }}
         run: |
           # T-3173: coaches who signed up get a card in the landing's Masuk list (same public list as app.xnkcoach.id below).
           # A failed read keeps the build going without them.

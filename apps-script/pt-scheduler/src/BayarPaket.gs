@@ -14,6 +14,17 @@ var PLAN_PRICES = {
   pro: { bulanan: 399000, tahunan: 3990000, lifetime: 14364000 },
   studio: { bulanan: 699000, tahunan: 6990000, lifetime: 25164000 },
 };
+// Fase AM (T-3406): coach luar negeri membayar paket dalam dolar AS, disimpan dalam sen (1500 = $15). Sama dengan
+// usd × USD.year / USD.life di hub-harga.js (tests/plan-pay.test.js). Zan 24 Des: total USD di HQ terpisah, tanpa kurs.
+var PLAN_PRICES_USD = {
+  starter: { bulanan: 1500, tahunan: 15000, lifetime: 54000 },
+  pro30: { bulanan: 3900, tahunan: 39000, lifetime: 140400 },
+  pro: { bulanan: 6900, tahunan: 69000, lifetime: 248400 },
+  studio: { bulanan: 12900, tahunan: 129000, lifetime: 464400 },
+};
+/** Mata uang paket akun ini: USD bila akun memakai mata uang selain rupiah (coach luar negeri), selain itu IDR. */
+function _planCur_() { return _coachCur_() === 'IDR' ? 'IDR' : 'USD'; }
+function _planPrices_() { return _planCur_() === 'USD' ? PLAN_PRICES_USD : PLAN_PRICES; }
 var PLAN_PAY_CYCLES = ['bulanan', 'tahunan', 'lifetime'];
 var PLAN_PAY_MAX_B64 = 3000000;   // ±2,2 MB gambar; browser sudah mengecilkan ke JPEG ±300 KB
 var PLAN_PAY_FNS = ['requestPlanPay', 'cancelPlanPay', 'getHqInfo'];   // tetap jalan saat baca saja (langganan lewat): justru untuk membayar
@@ -38,14 +49,16 @@ function _planPayReq_() {
 function _planCustomPay_() {
   var raw = _planPayRaw_(), b = raw.bill;
   if (!raw.custom || !raw.custom.name || !b || PLAN_PAY_CYCLES.indexOf(String(b.cycle)) === -1 || !(Number(b.price) > 0)) return null;
-  return { name: String(raw.custom.name), cycle: String(b.cycle), price: Math.floor(Number(b.price)) };
+  var out = { name: String(raw.custom.name), cycle: String(b.cycle), price: Math.floor(Number(b.price)) };
+  if (b.cur === 'USD') out.cur = 'USD';   // Fase AM: paket custom dalam sen dolar
+  return out;
 }
 
 function _planPayView_(r) {
   if (!r) return null;
   var cname = r.tier === 'custom' ? ((_planPayRaw_().custom || {}).name || 'Custom') : '';
   return { id: String(r.id), at: String(r.at || ''), tier: String(r.tier || ''), name: cname || (PLAN_TIERS[r.tier] || {}).name || String(r.tier || ''),
-    cycle: String(r.cycle || ''), amount: Number(r.amount) || 0, status: String(r.status || 'menunggu'),
+    cycle: String(r.cycle || ''), amount: Number(r.amount) || 0, cur: r.cur === 'USD' ? 'USD' : 'IDR', status: String(r.status || 'menunggu'),
     note: String(r.note || ''), decidedAt: String(r.decidedAt || ''), code: String(r.code || '') };
 }
 
@@ -84,7 +97,7 @@ function getPlanPay(token) {
   var raw = _planPayRaw_();
   var pay = raw.pay && typeof raw.pay === 'object' ? raw.pay : null;
   return {
-    on: true, plan: _planInfo_(true), prices: PLAN_PRICES, cycles: PLAN_PAY_CYCLES,
+    on: true, plan: _planInfo_(true), prices: _planPrices_(), cur: _planCur_(), cycles: PLAN_PAY_CYCLES,
     pay: pay, bill: raw.bill && typeof raw.bill === 'object' ? raw.bill : null, custom: _planCustomPay_(),
     req: _planPayView_(_planPayReq_()),
   };
@@ -101,7 +114,7 @@ function requestPlanPay(token, req) {
   req = req && typeof req === 'object' ? req : {};
   var tier = String(req.tier || ''), cycle = String(req.cycle || '');
   var custom = tier === 'custom' ? _planCustomPay_() : null;   // paket custom: hanya siklus dan harga dari tagihan HQ
-  if (tier === 'custom' ? !custom : !PLAN_PRICES[tier]) throw new Error('Pilih paket Starter, Pro 30, Pro Unlimited atau Studio.');
+  if (tier === 'custom' ? !custom : !_planPrices_()[tier]) throw new Error('Pilih paket Starter, Pro 30, Pro Unlimited atau Studio.');
   if (PLAN_PAY_CYCLES.indexOf(cycle) === -1 || (custom && cycle !== custom.cycle)) throw new Error('Pilih bulanan, tahunan atau lifetime.');
   var code = req.code ? _planCodeClean_(req.code) : '';
   if (req.code && !code) throw new Error('Kode promo tidak valid.');
@@ -117,8 +130,10 @@ function requestPlanPay(token, req) {
     var id = 'pp' + Date.now().toString(36) + Utilities.getUuid().replace(/-/g, '').slice(0, 6);
     var file = _planPayFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime, 'BAYAR_' + id + '.' + ext));   // privat
     // Jumlah dengan diskon dihitung XNK HQ (worker menimpa req.quoted); nilai dari browser tidak pernah dipercaya di sini.
-    var list = custom ? custom.price : PLAN_PRICES[tier][cycle], quoted = req.quoted == null ? list : Math.max(0, Math.min(list, Math.floor(Number(req.quoted) || 0)));
+    var cur = custom ? (custom.cur || 'IDR') : _planCur_();   // paket custom: harga dan mata uang dari tagihan HQ
+    var list = custom ? custom.price : _planPrices_()[tier][cycle], quoted = req.quoted == null || cur === 'USD' ? list : Math.max(0, Math.min(list, Math.floor(Number(req.quoted) || 0)));
     var r = { id: id, at: new Date().toISOString(), tier: tier, cycle: cycle, amount: quoted, file: file.getId(), status: 'menunggu' };
+    if (cur === 'USD') r.cur = 'USD';   // HQ quotes and promo codes are rupiah: a dollar request always pays the list price
     if (code) r.code = code;
     props.setProperty('PLAN_PAY_REQ', JSON.stringify(r));
     if (old && old.status === 'menunggu' && old.file) { try { DriveApp.getFileById(old.file).setTrashed(true); } catch (e) { /* sudah hilang */ } }
@@ -183,12 +198,23 @@ function _planPayClean_(pay) {
   var out = { bank: s(pay.bank, 40), account: s(pay.account, 40).replace(/[^\d\s-]/g, ''), holder: s(pay.holder, 60) };
   var q = s(pay.qris, 400);
   if (/^https:\/\/[^\s"'<>]+$/.test(q)) out.qris = q;
-  return out.account || out.qris ? out : null;
+  // Fase AM (T-3406): untuk coach yang membayar dalam dolar: link PayPal (https) dan/atau email / tag Wise.
+  var u = pay.usd && typeof pay.usd === 'object' ? pay.usd : null;
+  if (u) {
+    var pp = s(u.paypal, 200), wise = s(u.wise, 80);
+    var usd = {};
+    if (/^https:\/\/[^\s"'<>]+$/.test(pp)) usd.paypal = pp;
+    if (wise && !/[<>"']/.test(wise)) usd.wise = wise;
+    if (usd.paypal || usd.wise) out.usd = usd;
+  }
+  return out.account || out.qris || out.usd ? out : null;
 }
 function _planBillClean_(bill) {
   if (!bill || typeof bill !== 'object') return null;
   var cycle = PLAN_PAY_CYCLES.indexOf(String(bill.cycle)) !== -1 ? String(bill.cycle) : '';
   var due = /^\d{4}-\d{2}-\d{2}$/.test(String(bill.due || '')) ? String(bill.due) : '';
   var price = Math.max(0, Math.floor(Number(bill.price) || 0));
-  return cycle ? { cycle: cycle, due: due, price: price } : null;
+  var out = cycle ? { cycle: cycle, due: due, price: price } : null;
+  if (out && bill.cur === 'USD') out.cur = 'USD';   // Fase AM: harga tagihan dalam sen dolar
+  return out;
 }

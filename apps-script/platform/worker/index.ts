@@ -779,7 +779,11 @@ async function signupRoute(req: Request) {
   try {
     signup = await signupDeps();   // Vault read each time: the owner's open / close switch works at once
     count(0);
-    if (body.op === 'check') return json({ ok: true, data: await signup.check(body.slug) });
+    if (body.op === 'check') {
+      const c = await signup.check(body.slug);
+      if (body.lang === 'en' && c.why) c.why = W.signup.enMsg(c.why);
+      return json({ ok: true, data: c });
+    }
     if (body.op === 'start') return json({ ok: true, data: await signup.start(body.form, ip) });
     if (body.op === 'resend') return json({ ok: true, data: await signup.resend(body.id) });
     if (body.op === 'verify') {
@@ -792,10 +796,11 @@ async function signupRoute(req: Request) {
     return json({ ok: false, error: 'Permintaan tidak valid.' });
   } catch (e) {
     const code = (e as W)?.code;
-    if (code) return json({ ok: false, error: String((e as Error).message), code });
+    const tr = (m: string) => body.lang === 'en' ? W.signup.enMsg(m) : m;   // Phase AM: English sign-up page
+    if (code) return json({ ok: false, error: tr(String((e as Error).message)), code });
     console.error('xnk-signup', String((e as Error)?.message ?? e));
     failed('signup', '');
-    return json({ ok: false, error: 'Server sedang sibuk. Coba lagi sebentar.' });
+    return json({ ok: false, error: tr('Server sedang sibuk. Coba lagi sebentar.') });
   }
 }
 // After a new coach: rebuild app.xnkcoach.id so /<slug>/ exists, and send the coach their links.
@@ -814,10 +819,7 @@ async function afterSignup(r: { slug: string; panel: string; klien: string; tria
   try { await appRebuild(r.slug); } catch (e) { console.error('xnk-signup-dispatch', r.slug, String((e as Error)?.message ?? e)); }
   const p = (await store.load(r.slug)).props || {};
   if (alertMail && p.NOTIF_EMAIL) {
-    await alertMail({ to: String(p.NOTIF_EMAIL), subject: 'Akun XNK Coach Anda siap',
-      text: 'Halo ' + String(p.BRAND_NAME || '') + ',\n\nAkun XNK Coach Anda sudah dibuat.\n\nPanel coach (masuk dengan PIN Anda): ' + r.panel +
-        '\nPortal untuk klien: ' + r.klien + '\n\nAplikasi Anda siap dibuka dalam beberapa menit. Masa coba Pro berlaku sampai ' + r.trialUntil +
-        ', lalu akun pindah ke paket Free (3 klien aktif) dengan sendirinya. Data Anda tetap.\n\nXNK Coach' });
+    await alertMail(Object.assign({ to: String(p.NOTIF_EMAIL) }, W.signup.readyMail(p, r)));
   }
 }
 async function coachesRoute() {

@@ -18,7 +18,7 @@ const PUBLIC = [
   'sanitizeValue', 'escapeHtmlTelegram',
 ];
 const ADMIN = [
-  'setAdminLanguage', 'setCoachCurrency', 'setCoachTimeZone', 'setCoachCountry',
+  'setAdminLanguage', 'setCoachCurrency', 'setCoachTimeZone', 'setCoachCountry', 'setCoachOnline',
   'checkAdminSession', 'changeAdminPin', 'getAdminBootstrap', 'getAdminExtras', 'getAdminMore', 'getClientBundle', 'getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'getClientFoodLog',
   'getMembers', 'getMemberTransactionLog', 'getSchedules', 'exportMyData',
   'addCoach', 'updateCoach', 'deleteCoach', 'uploadCoachPhoto',
@@ -72,7 +72,7 @@ const API_FUNCTIONS = [...PUBLIC_API, ...ADMIN, ...MEMBER];
 // (tests/readonly.test.js). WRITE is refused while read-only is on (_readonlyGate_ via _apiWrites_ in Api.gs);
 // READ_OK keeps working: reads, login, PIN change, device push settings, "seen" markers, tests sends, Pusat/relay calls.
 const WRITE = [
-  'setCoachCurrency', 'setCoachTimeZone', 'setCoachCountry', 'setAdminLanguage', 'setMyLanguage',
+  'setCoachCurrency', 'setCoachTimeZone', 'setCoachCountry', 'setCoachOnline', 'setAdminLanguage', 'setMyLanguage',
   'setCoachPin', 'setCoachEmail', 'setMemberCoach', 'assignClientsToCoach',
   // public
   'registerNewClient',
