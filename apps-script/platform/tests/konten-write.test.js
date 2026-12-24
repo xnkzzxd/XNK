@@ -53,10 +53,12 @@ test('caption and style answers', () => {
 });
 
 test('prompt carries the style text and the screen names', () => {
-  const p = carouselPrompt({ idea: 'booking', pillar: 'tool', count: 6, style: 'Suara: aku.', screens: [{ id: 's1', name: 'Jadwal' }] });
+  const p = carouselPrompt({ idea: 'booking', pillar: 'built', notes: 'Dipakai 3 coach', count: 6, style: 'Suara: aku.', screens: [{ id: 's1', name: 'Jadwal' }] });
   assert.match(p.system, /^Suara: aku\./);
   assert.match(p.prompt, /"Jadwal"/);
   assert.match(p.prompt, /Jumlah slide: 6/);
+  assert.match(p.prompt, /Pilar: Built by a Coach: .+\nCatatan:\nDipakai 3 coach\n/);
+  assert.match(p.system, /Jangan mengarang pengalaman/);
   assert.equal(p.json, true);
 });
 
@@ -66,6 +68,19 @@ test('style check without AI: only what breaks the rules', () => {
   assert.deepEqual(bad, ['Kata terlarang: "gila", "wajib"', 'Ada harga atau promo', 'Belum pakai suara "aku"', 'CTA xnkcoach.id/daftar belum ada di caption', 'Emoji terlalu banyak (2)']);
   assert.deepEqual(styleCheck(style, { slides: [{ headline: 'Bergilas' }] }), [], 'whole words only');
   assert.deepEqual(styleCheck({}, { slides: [{ headline: 'Tinggal 3 hari lagi' }] }), ['Ada hitung mundur']);
+});
+
+test('a health claim asks for its source; talk about the app does not', () => {
+  const say = 'Klaim kesehatan perlu sumber (tulis "Sumber: ...")', has = (caption, slides) => styleCheck({ cta: 'xnkcoach.id/daftar' }, { caption: caption + '\nxnkcoach.id/daftar', slides }).includes(say);
+  assert.equal(has('', [{ headline: 'Kenapa sarapan sebelum gym itu penting?', hand: '' }]), true);
+  assert.equal(has('Nutrisi yang pas sebelum gym itu kunci performa mereka.'), true);
+  assert.equal(has('Protein cukup meningkatkan massa otot.\nSumber: Morton dkk., 2018'), false);
+  assert.equal(has('Catatan latihan klien ada di satu tempat. Klien pilih jam sendiri.'), false);
+});
+
+test('a list number is not a big number', () => {
+  const r = parseCarousel('{"slides":[{"layout":"number","headline":"1. Isi Bensin"},{"layout":"number","headline":"7 chat"},{"layout":"end","headline":"C"}]}', []);
+  assert.deepEqual(r.slides.map((s) => s.layout), ['title', 'number', 'end']);
 });
 
 test('style fields: cleaned, and turned into text for the AI', () => {

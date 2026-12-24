@@ -342,8 +342,13 @@ function createKonten(o) {
   async function aiWrite(role, step, p) {
     p = p && typeof p === 'object' ? p : {};
     const t0 = Date.now(), style = Wr.cleanStyle(await setting('style'));
-    const q = { title: clip(p.title, 120), idea: clip(p.idea, 600), pillar: (R.PILLARS[p.pillar] || [''])[0], caption: clip(p.caption, 6000), threads: clip(p.threads, 2000), hint: clip(p.hint, 200), count: p.count, index: Number(p.index) || 0, style: Wr.styleText(style) };
+    const q = { title: clip(p.title, 120), idea: clip(p.idea, 600), pillar: clip(p.pillar, 20), notes: '', caption: clip(p.caption, 6000), threads: clip(p.threads, 2000), hint: clip(p.hint, 200), count: p.count, index: Number(p.index) || 0, style: Wr.styleText(style) };
     q.slides = Array.isArray(p.slides) ? p.slides.slice(0, R.MAX_MEDIA).map(s => ({ layout: clip(s && s.layout, 10), headline: clip(s && s.headline, 120), hand: clip(s && s.hand, 60) })) : p.id ? await slidesOf(p.id) : [];
+    if (p.id) q.notes = clip(((await sql`select notes from hq_content where id = ${need(p.id)}`)[0] || {}).notes, 1500);   // facts the owner wrote down
+    if (step !== 'style' && !style.contoh) {   // the owner's own voice: the last posts they approved
+      const own = await sql`select caption, threads from hq_content where approved_at is not null and id <> ${Number(p.id) || 0} and (caption <> '' or threads <> '') order by approved_at desc limit 3`;
+      q.style = Wr.styleText(Object.assign({}, style, { contoh: own.map(r => clip(r.caption || r.threads, 900)).join('\n---\n') }));
+    }
     if (step === 'style') {   // the owner's rules are checked without AI; the AI only adds what it noticed
       const own = Wr.styleCheck(style, q);
       const r = await ask('style', Wr.stylePrompt(q), Wr.parseStyle).catch(() => null);
