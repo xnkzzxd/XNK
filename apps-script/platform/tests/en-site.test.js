@@ -123,3 +123,11 @@ test('English Terms, Privacy Policy and DPA: built with the flag, support email 
   // No email address in the page sources (it comes from the repo variable XNK_SUPPORT_EMAIL).
   for (const n of ['en-terms.html', 'en-privacy.html', 'en-dpa.html']) assert.ok(!/@[a-z0-9-]+\.[a-z]/i.test(fs.readFileSync(path.join(ROOT, 'apps-script', 'platform', 'site', n), 'utf8')), n);
 });
+
+test('the English help page comes only with the flag, in the sitemap, and the English footer links to it', () => {
+  assert.ok(!fs.existsSync(path.join(off, 'en', 'help', 'index.html')));
+  assert.match(read(on, 'en/help/index.html'), /<html lang="en">/);
+  assert.match(read(on, 'sitemap.xml'), /<loc>https:\/\/xnkcoach\.id\/en\/help\/<\/loc>/);
+  assert.match(read(on, 'en/index.html'), /<a href="\/en\/help\/">Help<\/a>/);
+  assert.match(read(on, '_redirects'), /^\/en\/help \/en\/help\/ 301$/m);
+});

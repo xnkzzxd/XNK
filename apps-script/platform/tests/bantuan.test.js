@@ -69,3 +69,26 @@ test('panel: "Chat XNK" only during the trial and on paid plans, never for a coa
   assert.ok(card({ tier: 'pro', ...wa }).includes('https://wa.me/628123?text=Halo%20XNK%2C%20saya%20Coach%20Ani'));
   assert.ok(!card({ tier: 'pro', ...wa }, true).includes('help-chat'));
 });
+
+test('English page (Phase AM): every name in bold is what the English app shows, links stay on the English site', () => {
+  const en = Object.values(require('../../pt-scheduler/i18n/en.json'));
+  for (const q of questions(TEXT.en).concat([['chat', '', TEXT.en.chat]])) {
+    for (const m of flat(q[2]).matchAll(/\*\*(.+?)\*\*/g)) for (const name of m[1].split(' → ')) {
+      if (name === '⋯') continue;
+      assert.ok(en.includes(name), q[0] + ': "' + name + '" is not a text of the English app');
+    }
+  }
+  const html = require('../tools/build-bantuan.js').helpEnFiles({ support: 'help@example.com' })['en/help/index.html'];
+  assert.match(html, /<html lang="en">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/xnkcoach\.id\/en\/help\/">/);
+  assert.match(html, /<details id="lupa-pin">.*href="mailto:help@example\.com"/);
+  assert.match(require('../tools/build-bantuan.js').helpEnFiles({})['en/help/index.html'], /<details id="lupa-pin">.*href="\/en\/terms\/#t14"/);
+  for (const m of html.matchAll(/<a href="(\/[^"]*)"/g)) assert.ok(m[1].startsWith('/en/'), 'English page links to ' + m[1]);
+});
+
+test('panel: the English copy opens the English help page', () => {
+  const part = fs.readFileSync(path.join(PT, 'parts', 'app', '47-bantuan.part'), 'utf8').replace(/\}\)\(\);\s*<\/script>\s*$/, '');
+  const window = { XNK_CONFIG: { lang: 'en' }, adminPlan: null, isCoachRole: () => false };
+  new Function('window', 'h', 'icon', part)(window, s => String(s), () => '');
+  assert.match(window.helpCardHtml(), /href="https:\/\/xnkcoach\.id\/en\/help\/"/);
+});
