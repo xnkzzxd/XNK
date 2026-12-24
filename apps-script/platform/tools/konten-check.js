@@ -46,6 +46,7 @@ async function run() {
   fs.mkdirSync(OUT, { recursive: true });
   const problems = [], browser = await chromium.launch(), screen = PNG(390, 844, [40, 90, 120]), photo = PNG(900, 1200, [150, 110, 90]);
   const SIZES = [{ n: 'hp', w: 390, h: 844 }, { n: 'setengah', w: 716, h: 767 }, { n: 'laptop', w: 1366, h: 768 }];
+  if (process.env.ONLY) SIZES.splice(0, 3, ...SIZES.filter(x => x.n === process.env.ONLY));
   const one = async (dev, scheme, port) => {
     const D = await start(port), phone = dev.n === 'hp', tag = dev.n + (scheme === 'dark' ? '-gelap' : '-terang');
     const ctx = await browser.newContext({ viewport: { width: dev.w, height: dev.h }, deviceScaleFactor: Number(process.env.DPR || 1), colorScheme: scheme, hasTouch: phone, isMobile: phone, locale: 'id-ID', permissions: ['clipboard-read', 'clipboard-write'], acceptDownloads: true });
@@ -147,8 +148,9 @@ async function run() {
 
       // The AI writes a carousel, its caption and the Threads text into a new post; slides stay editable.
       const slidesIn = () => page.waitForFunction(() => !document.querySelector('#a-go') && !document.querySelector('.pics .up'), null, { timeout: 60000 });
-      await tap('[data-tab="home"]'); await tap('[data-act="new"]'); await sheet('[data-act="net"][data-v="threads"]').click(); await sheet('[data-act="ai"]').click();
-      await sheet('#a-idea').fill('Klien booking sendiri, coach tidak perlu chat'); await sheet('[data-act="help"]').click(); await shot('19-ai'); await sheet('#a-go').click(); await slidesIn();
+      await tap('[data-tab="home"]'); await tap('[data-act="new"]'); await sheet('[data-act="kind"][data-v="xnk"]').click(); await sheet('[data-act="net"][data-v="threads"]').click(); await sheet('[data-act="ai"]').click();
+      await sheet('[data-act="help"]').click(); await shot('19-ai'); await sheet('#a-idea').fill('Klien booking sendiri, coach tidak perlu chat'); await sheet('#a-go').click();
+      await page.waitForSelector('[data-q]'); assert.match(await sheet('#a-box').textContent(), /tidak butuh riset/); await sheet('#a-go').click(); await slidesIn();
       assert.equal(await sheet('.pics [data-act="pic"]').count(), 6); assert.equal(await sheet('#e-title').inputValue(), 'Booking tanpa chat');
       assert.match(await sheet('#e-caption').inputValue(), /tujuh chat/); assert.equal(await sheet('#e-hashtags').inputValue(), '#personaltrainer #coachpt #ptindonesia'); assert.match(await sheet('#e-threads').inputValue(), /lewat chat/);
       await page.evaluate(() => { document.querySelector('#layers .sheet:last-child .sheet-body').scrollTop = 0; }); await page.waitForTimeout(400); await shot('20-carousel');
@@ -158,13 +160,14 @@ async function run() {
       await sheet('#k-lay').selectOption('s-title'); assert.equal(await sheet('[data-act="k-screen"]').count(), 0); await sheet('#k-lay').selectOption('s-phone'); await sheet('[data-act="k-screen"]').click(); await page.waitForSelector('[data-act="s-one"]'); await shot('23-pilih-layar'); await sheet('[data-act="s-one"]').first().click(); await page.waitForFunction(() => document.querySelectorAll('[data-act="s-one"]').length === 0);
       await sheet('[data-act="k-save"]').click(); await page.waitForFunction(() => !document.querySelector('#k-cv') && document.querySelectorAll('.pics [data-act="pic"]').length === 6 && !document.querySelector('.pics .up'));
       // Again with fewer slides: asks once, replaces the old ones, leaves the caption alone.
-      await sheet('#e-caption').fill('Caption tulisan sendiri'); await sheet('[data-act="ai"]').click(); await sheet('#a-n').selectOption('4'); await sheet('#a-go').click(); assert.match(await page.textContent('#toast'), /6 slide lama/); await sheet('#a-go').click(); await slidesIn();
+      await sheet('#e-caption').fill('Caption tulisan sendiri'); await sheet('[data-act="ai"]').click(); await sheet('#a-n').selectOption('4'); await sheet('#a-go').click(); await page.waitForSelector('#a-story, [data-q]'); await sheet('#a-go').click(); assert.match(await page.textContent('#toast'), /6 slide lama/); await sheet('#a-go').click(); await slidesIn();
       await page.waitForFunction(() => document.querySelectorAll('.pics [data-act="pic"]').length === 4); assert.equal(await sheet('#e-caption').inputValue(), 'Caption tulisan sendiri');
       await sheet('[data-act="ai"]').click(); await sheet('[data-act="ai-what"][data-v="caption"]').click(); await sheet('#a-go').click(); await slidesIn(); await page.waitForFunction(() => /tujuh chat/.test(document.getElementById('e-caption').value));
       await tap('#toast button'); assert.equal(await sheet('#e-caption').inputValue(), 'Caption tulisan sendiri', 'undo');
       await sheet('.foot [data-act="close"]').click(); await idle();
       let c = (await D.ask(D.tok, 'kontenBoot')).posts.filter(x => x.title === 'Booking tanpa chat')[0];
       assert.deepEqual(c.media.map(m => m.tpl), ['s-phone', 's-number', 's-title', 's-end']); assert.match(c.threads, /lewat chat/); assert.match(c.idea, /Klien booking/);
+      assert.deepEqual(c.media.map(m => m.mark), ['xnk||1/4', 'xnk||2/4', 'xnk||3/4', 'xnk||4/4'], 'each slide knows its number');
       const pic1 = await D.ask(D.tok, 'kontenMediaGet', c.media[0].id); assert.match(pic1.data, /^data:image\/png/);
       if (phone && scheme === 'light') { fs.mkdirSync(path.join(OUT, 'slide'), { recursive: true }); for (const [i, m] of c.media.entries()) fs.writeFileSync(path.join(OUT, 'slide', (i + 1) + '.png'), Buffer.from((await D.ask(D.tok, 'kontenMediaGet', m.id)).data.split(',')[1], 'base64')); }
       // A slide moved in as text only is drawn when the post opens. Threads has its own copy button.
@@ -172,6 +175,24 @@ async function run() {
       await page.reload(); await page.waitForSelector('.next-t'); await page.goto(D.url + '?buka=' + c.id); await page.waitForSelector('#g-share:not([disabled])'); await page.waitForTimeout(500); await shot('24-posting-threads');
       await sheet('[data-act="g-copy"][data-v="threads"]').click(); await page.waitForTimeout(100); assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^Kalian masih atur/);
       c = (await D.ask(D.tok, 'kontenBoot')).posts.filter(x => x.id === c.id)[0]; assert.equal(c.media.length, 5); assert.match((await D.ask(D.tok, 'kontenMediaGet', c.media[4].id)).data, /^data:image\/png/);
+      await page.keyboard.press('Escape'); await page.waitForSelector('#layers .sheet', { state: 'detached' });
+
+      // Photos and memes: a photo waits for the mark; then the AI uses both in a Coach post, with a paper and the owner's own story.
+      await tap('[data-tab="set"]'); await tap('[data-act="pics"]'); await sheet('#p-file').setInputFiles({ name: 'IMG_1.png', mimeType: 'image/png', buffer: photo });
+      await page.waitForSelector('#p-name'); await sheet('#p-name').fill('Membetulkan squat'); await sheet('#p-words').fill('squat, pemula'); await shot('25-foto'); await sheet('[data-act="p-save"]').click(); await page.waitForSelector('[data-act="p-one"].wait'); await page.waitForFunction(() => /Membetulkan/.test(document.getElementById('p-list').textContent)); await shot('26-galeri');
+      await sheet('[data-act="p-one"]').click(); await sheet('[data-act="p-ok"]').click(); await sheet('[data-act="p-save"]').click(); await page.waitForFunction(() => document.querySelector('[data-act="p-one"]') && !document.querySelector('[data-act="p-one"].wait'));
+      await sheet('[data-act="p-type"][data-v="meme"]').click(); await sheet('#p-file').setInputFiles({ name: 'Kucing kaget.png', mimeType: 'image/png', buffer: PNG(1000, 800, [90, 90, 60]) }); await page.waitForSelector('#p-name'); assert.equal(await sheet('#p-name').inputValue(), 'Kucing kaget'); await sheet('#p-words').fill('harga mahal'); await sheet('[data-act="p-save"]').click(); await page.waitForFunction(() => document.querySelectorAll('#layers .sheet').length === 1); await page.keyboard.press('Escape'); await page.waitForSelector('#layers .sheet', { state: 'detached' });
+      await tap('[data-act="ai-style"]'); await page.waitForSelector('#y-nama'); assert.equal(await sheet('#y-nama').inputValue(), '@jiz.dan'); await shot('27-gaya-coach'); await page.keyboard.press('Escape'); await page.waitForSelector('#layers .sheet', { state: 'detached' });
+      await tap('[data-tab="home"]'); await tap('[data-act="new"][data-kind="coach"]'); await sheet('[data-act="ai"]').click(); await sheet('#a-idea').fill('Berapa protein yang cukup sehari?'); await sheet('#a-go').click();
+      await page.waitForSelector('.paper'); assert.match(await sheet('.paper').textContent(), /Kuat · 49 studi · Morton dkk\. 2018/); assert.equal(await sheet('[data-act="ai-src"]').getAttribute('aria-checked'), 'true'); await sheet('[data-q]').first().fill('Sering, hampir tiap minggu.'); await shot('28-riset');
+      await sheet('#a-go').click(); await slidesIn(); await page.waitForTimeout(300); assert.match(await sheet('#e-caption').inputValue(), /Sumber:\nMorton dkk\. \(2018\)[\s\S]*doi\.org\/10\.1136/); await page.evaluate(() => { document.querySelector('#layers .sheet:last-child .sheet-body').scrollTop = 0; }); await shot('29-post-coach');
+      await sheet('[data-act="pic"]').nth(1).click(); await sheet('[data-act="pic-edit"]').click(); await page.waitForSelector('#k-zoomw:not([hidden])'); await page.waitForTimeout(300); await shot('30-slide-meme'); await sheet('#k-lay').selectOption('s-number'); assert.equal(await sheet('[data-act="k-pic"]').count(), 0); await sheet('#k-lay').selectOption('s-pic'); await page.waitForFunction(() => document.getElementById('k-ph').textContent === 'Ganti gambar'); await sheet('.sheet-head [data-act="close"]').click(); await page.waitForSelector('#k-cv', { state: 'detached' });
+      await sheet('[data-act="pic"]').nth(0).click(); await sheet('[data-act="pic-right"]').click(); await page.waitForFunction(() => document.querySelectorAll('#layers .sheet').length === 1); await sheet('.foot [data-act="close"]').click(); await idle();
+      await page.locator('#view [data-act="post"]', { hasText: 'Protein secukupnya' }).first().waitFor(); await shot('31-minggu');
+      let q = null; for (let i = 0; i < 100 && !(q && q.media.every((m, j) => m.mark === 'coach|@jiz.dan|' + (j + 1) + '/6')); i++) { await page.waitForTimeout(200); q = (await D.ask(D.tok, 'kontenBoot')).posts.filter(x => x.title === 'Protein secukupnya')[0]; }
+      assert.deepEqual(q.media.map(m => m.tpl + ' ' + m.mark.split('|')[2]), ['s-pic 1/6', 's-photo 2/6', 's-number 3/6', 's-number 4/6', 's-title 5/6', 's-end 6/6'], 'a moved slide is drawn again with its new number'); assert.deepEqual([q.kind, q.answers, q.sources[0].pick], ['coach', 'Pernah ada yang tanya kamu soal protein? Sering, hampir tiap minggu.', true]);
+      await page.goto(D.url + '?buka=' + q.id); await page.waitForSelector('#g-story:not([hidden])'); await page.waitForTimeout(200); await shot('32-posting-story');
+      if (phone && scheme === 'light') { fs.writeFileSync(path.join(OUT, 'slide', 'story.jpg'), Buffer.from((await page.getAttribute('#g-story img', 'src')).split(',')[1], 'base64')); for (const [i, m] of q.media.entries()) fs.writeFileSync(path.join(OUT, 'slide', 'coach-' + (i + 1) + '.png'), Buffer.from((await D.ask(D.tok, 'kontenMediaGet', m.id)).data.split(',')[1], 'base64')); }
       await page.keyboard.press('Escape'); await page.waitForSelector('#layers .sheet', { state: 'detached' });
 
       // Delete asks first; then log out clears the device.

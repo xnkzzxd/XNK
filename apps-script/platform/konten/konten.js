@@ -29,6 +29,7 @@
 
   // Lucide-style line icons, drawn inline (no library on this page).
   var IC = {
+    again: 'M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5',
     home: 'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z', cal: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4', plus: 'M12 5v14M5 12h14', brush: 'M4 4h16v16H4zM4 15l4-4 4 4 3-3 5 5M15.5 8.5h.01',
     gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4', x: 'M6 6l12 12M18 6 6 18', chev: 'M9 6l6 6-6 6', left: 'M15 6l-6 6 6 6', img: 'M4 4h16v16H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01',
     send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z', copy: 'M9 9h12v12H9zM5 15H3V3h12v2', down: 'M12 3v12M7 10l5 5 5-5M4 21h16', trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14', check: 'M5 12.5l4.5 4.5L19 7',
@@ -54,8 +55,12 @@
     ai: 'Carousel menulis slide, menggambarnya, lalu mengisi caption yang masih kosong. Slide AI yang lama diganti, gambar lain tetap.',
     kunci: 'Tempel kunci dari aistudio.google.com/apikey (Gemini), console.groq.com/keys (Groq), OpenAI, Anthropic atau OpenRouter. Paket, model dan langkahnya diatur sendiri. Satu kunci gratis aktif per AI.',
     langkah: 'Cadangan dipakai saat kunci utama gagal. Nyalakan "Atur otomatis" untuk mengembalikan pilihan ke otomatis.',
-    gaya: 'Dipakai di semua tulisan AI dan di Cek gaya. Pisahkan kata dengan koma.',
+    gaya: 'Dipakai di semua tulisan AI jenis ini dan di Cek gaya. Pisahkan kata dengan koma.',
     layar: 'Dipakai AI untuk slide Layar HP. Beri nama yang jelas, misalnya "Jadwal coach".',
+    riset: 'Hanya panduan resmi, tinjauan sistematis dan meta-analisis. Kuat = panduan resmi, Cochrane, atau 10 studi ke atas. Sedang = 5 sampai 9 studi. Lemah = kurang dari itu atau studinya kurang baik. Yang menyala dipakai AI, dan sumbernya ditulis di slide dan caption. Ketuk risetnya untuk membaca.',
+    cerita: 'AI hanya bercerita dari jawabanmu. Kosongkan kalau tidak ada. Jangan tulis nama klien.',
+    pics: 'AI memilih dari nama dan kata kuncinya. Gambarnya sendiri tidak pernah dikirim ke AI. Foto baru bisa dipakai setelah ditandai setuju.',
+    nama: 'Muncul di kiri bawah slide Coach, menggantikan logo XNK.',
     gambar: 'Urutan gambar = urutan slide. Ketuk gambar untuk mengubah atau memindahkannya. Maksimal 20.',
     terbit: 'Ketuk "Salin & bagikan": caption tersalin, gambar masuk ke lembar Bagikan. Pilih aplikasinya, tempel caption, lalu kembali dan tandai Terbit.',
   };
@@ -64,14 +69,16 @@
   function tipBox(k) { return '<div class="tip" data-tip="' + k + '" hidden>' + esc(HELP[k]) + '</div>'; }
 
   // ── State ──────────────────────────────────────────────────────────────────────────────────────────────────────
-  var S = { tab: 'home', role: '', posts: null, from: '', pushKey: '', ai: [], view: 'bulan', ym: today().slice(0, 7), day: today(), status: '', err: '', months: {} };
+  var S = { tab: 'home', role: '', posts: null, from: '', pushKey: '', ai: [], nama: '', view: 'bulan', ym: today().slice(0, 7), day: today(), status: '', err: '', months: {} };
   var IMG = {};            // media id → promise of a data URL (memory only)
   var seq = 0;
   function owner() { return S.role === 'owner'; }
   function newKey() { return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + (seq++); }
   function byKey(k) { return (S.posts || []).filter(function (p) { return p.key === k; })[0] || null; }
   function sorted() { return (S.posts || []).slice().sort(function (a, b) { var x = (a.day || '9') + a.time, y = (b.day || '9') + b.time; return x < y ? -1 : x > y ? 1 : (a.id || 9e9) - (b.id || 9e9); }); }
-  function blank(day) { return { key: '', id: 0, title: '', day: day || '', time: day ? '19:00' : '', networks: ['instagram', 'tiktok'], status: 'ide', pillar: '', caption: '', hashtags: '', notes: '', threads: '', idea: '', approved: false, nMedia: 0, media: [], up: [] }; }
+  function kindOf(p) { return R.KINDS[p.kind] ? p.kind : 'xnk'; }
+  function live(p) { return E && E.p === p ? E.d : p; }   // the text on screen while the post is open
+  function blank(day, kind) { return { key: '', id: 0, kind: kind || slotKind(day), answers: '', sources: [], title: '', day: day || '', time: day ? '19:00' : '', networks: ['instagram', 'tiktok'], status: 'ide', pillar: '', caption: '', hashtags: '', notes: '', threads: '', idea: '', approved: false, nMedia: 0, media: [], up: [] }; }
   /** Server rows replace ours; a post with a save still waiting keeps the text on this device. */
   function take(rows, all) {
     var had = {}; (S.posts || []).forEach(function (p) { if (p.id) had[p.id] = p; });
@@ -80,7 +87,7 @@
     var keep = (S.posts || []).filter(function (p) { return !ids[p.id] && (!p.id || !all || Q[p.key]); });
     S.posts = fresh.concat(keep);
   }
-  var TEXT = ['title', 'day', 'time', 'networks', 'status', 'pillar', 'caption', 'hashtags', 'notes', 'threads', 'idea'];
+  var TEXT = ['title', 'day', 'time', 'networks', 'status', 'pillar', 'caption', 'hashtags', 'notes', 'threads', 'idea', 'kind', 'answers'];
   function merge(p, r) {
     var wait = Q[p.key], thumbs = {};
     (p.media || []).forEach(function (m) { if (m.thumb) thumbs[m.id] = m.thumb; });
@@ -89,7 +96,7 @@
     if (!p.up) p.up = [];
     return p;
   }
-  function remember() { if (S.posts && S.role) put(KC, JSON.stringify({ role: S.role, from: S.from, pushKey: S.pushKey, ai: S.ai, posts: S.posts.filter(function (p) { return p.id; }).map(function (p) { return Object.assign({}, p, { up: [], busy: undefined }); }) })) || put(KC, ''); }
+  function remember() { if (S.posts && S.role) put(KC, JSON.stringify({ role: S.role, from: S.from, pushKey: S.pushKey, ai: S.ai, nama: S.nama, posts: S.posts.filter(function (p) { return p.id; }).map(function (p) { return Object.assign({}, p, { up: [], busy: undefined }); }) })) || put(KC, ''); }
 
   // ── Server ─────────────────────────────────────────────────────────────────────────────────────────────────────
   function tok() { return get(KEY); }
@@ -110,7 +117,7 @@
   function load() {
     if (loading) return loading;
     loading = call('kontenBoot').then(function (d) {
-      S.role = d.role; S.from = d.from; S.pushKey = d.pushKey; S.ai = d.ai || []; S.err = ''; S.months = {}; loadedAt = Date.now();
+      S.role = d.role; S.from = d.from; S.pushKey = d.pushKey; S.ai = d.ai || []; S.nama = d.nama || ''; S.err = ''; S.months = {}; loadedAt = Date.now();
       take(d.posts, true); remember();
     }, function (e) { S.err = e.message; if (S.posts) toast(e.message, 'bad'); }).then(function () { loading = null; render(); });
     return loading;
@@ -218,10 +225,14 @@
   // ── Rows ───────────────────────────────────────────────────────────────────────────────────────────────────────
   function late(p) { return p.day && p.time && p.status !== 'terbit' && p.status !== 'ide' && p.day + ' ' + p.time <= wib(); }
   function pic(p) { var m = p.media[0], t = (m && m.thumb) || (p.up[0] && p.up[0].thumb); return t ? '<img class="pic" alt="" src="' + esc(t) + '">' : '<span class="noimg">' + icon(p.status === 'ide' ? 'bulb' : 'img') + '</span>'; }
-  function tag(p) { return p.status === 'siap' && !p.approved ? '<span class="tag">Perlu cek</span>' : '<span class="tag' + (p.status === 'siap' ? ' fill' : p.status === 'terbit' ? ' mut' : '') + '">' + R.STATUS[p.status] + '</span>'; }
+  function tag(p) { return overdue(p) && p.day < today() ? '<span class="tag late">Terlambat</span>' : p.status === 'siap' && !p.approved ? '<span class="tag">Perlu cek</span>' : '<span class="tag' + (p.status === 'siap' ? ' fill' : p.status === 'terbit' ? ' mut' : '') + '">' + R.STATUS[p.status] + '</span>'; }
+  /** What a planned post still needs. */
+  function lacks(p) { return p.status === 'terbit' || !p.day || p.status === 'ide' ? '' : [p.nMedia || p.up.length || nets(p) === 'TH' ? '' : 'gambar', p.time ? '' : 'jam', R.text(p) || R.text(p, 'threads') ? '' : 'caption'].filter(Boolean).join(', '); }
+  function overdue(p) { return p.status !== 'terbit' && p.status !== 'ide' && !!p.day && (p.day < today() || late(p)); }
+  function miss(p) { var l = lacks(p); return l ? '<span class="miss">Belum ada ' + l + '</span>' : ''; }
   function row(p, noDay) {
-    var sub = [noDay ? (p.time ? tm(p.time) : '') : when(p), nets(p)].filter(Boolean).join(' · ');
-    return '<button type="button" class="row" data-act="post" data-k="' + esc(p.key) + '">' + pic(p) + '<span class="grow"><span class="t">' + esc(p.title || 'Post baru') + '</span><span class="sub">' + esc(sub) + '</span></span>' + tag(p) + '</button>';
+    var sub = [R.KINDS[kindOf(p)][0], noDay ? (p.time ? tm(p.time) : '') : when(p)].filter(Boolean).join(' · ');
+    return '<button type="button" class="row" data-act="post" data-k="' + esc(p.key) + '">' + pic(p) + '<span class="grow"><span class="t">' + esc(p.title || 'Post baru') + '</span><span class="sub">' + esc(sub) + '</span>' + miss(p) + '</span>' + tag(p) + '</button>';
   }
   function list(rows, empty) { return '<div class="card">' + (rows.length ? rows.map(function (p) { return row(p); }).join('') : '<div class="empty">' + esc(empty) + '</div>') + '</div>'; }
   function skel(n) { var h = '<div class="skel hero-s"></div>'; for (var i = 0; i < n; i++) h += '<div class="skel"></div>'; return h; }
@@ -229,22 +240,37 @@
 
   // ── Beranda ────────────────────────────────────────────────────────────────────────────────────────────────────
   function viewHome() {
-    var all = sorted(), t = today(), end = dayAdd(t, 7), open = all.filter(function (p) { return p.status !== 'terbit'; });
+    var all = sorted(), t = today(), open = all.filter(function (p) { return p.status !== 'terbit'; });
     var next = open.filter(function (p) { return p.day && p.status !== 'ide' && p.day >= dayAdd(t, -3); })[0];
     var n = function (s) { return all.filter(function (p) { return p.status === s && (s !== 'terbit' || p.day.slice(0, 7) === t.slice(0, 7)); }).length; };
     var hero = '<div class="hero">' + RING;
     if (next) {
       var isLate = late(next);
-      hero += '<div class="next"><div><div class="lbl">' + (isLate ? 'Waktunya posting' : 'Berikutnya') + '</div><div class="next-t">' + esc(next.title) + '</div><div class="soft">' + esc([when(next), nets(next, true)].filter(Boolean).join(' · ')) + '</div></div>' + (next.media[0] && next.media[0].thumb ? pic(next) : '') + '</div>' +
+      hero += '<div class="next"><div><div class="lbl">' + (isLate ? 'Waktunya posting' : 'Berikutnya') + '</div><div class="next-t">' + esc(next.title) + '</div><div class="soft">' + esc([when(next), nets(next, true)].filter(Boolean).join(' · ')) + '</div>' + miss(next) + '</div>' + (next.media[0] && next.media[0].thumb ? pic(next) : '') + '</div>' +
         '<div class="acts"><button type="button" class="btn light" data-act="go" data-k="' + esc(next.key) + '">Posting</button><button type="button" class="btn dim" data-act="post" data-k="' + esc(next.key) + '">Ubah</button></div>';
     } else hero += '<div class="lbl">Berikutnya</div><div class="next-t">Belum ada post terjadwal</div><div class="acts"><button type="button" class="btn light" data-act="new">Buat post</button></div>';
     hero += '<div class="stats" style="--n:4">' + [['Ide', n('ide')], ['Draf', n('draf')], ['Siap', n('siap')], ['Terbit', n('terbit')]].map(function (x) { return '<div><div class="lbl">' + x[0] + '</div><div class="big num">' + x[1] + '</div></div>'; }).join('') + '</div></div>';
     var check = owner() ? open.filter(function (p) { return p.status === 'siap' && !p.approved && p.id; }) : [];
-    var week = open.filter(function (p) { return p !== next && p.day && p.day < end && p.day >= dayAdd(t, -7); });
+    var mon = dayAdd(t, -((dow(t) + 6) % 7)), nextMon = dayAdd(mon, 7), end = dayAdd(mon, 14), old = open.filter(function (p) { return p !== next && overdue(p) && p.day < t; });
     var later = open.filter(function (p) { return p !== next && p.day && p.day >= end; }).slice(0, 6), ideas = open.filter(function (p) { return !p.day; });
     var done = all.filter(function (p) { return p.status === 'terbit'; }).reverse().slice(0, 4);
-    return '<div class="cols"><div class="col">' + hero + (check.length ? h2('Perlu cek') + list(check) : '') + h2('Minggu ini') + list(week, next ? 'Tidak ada post lain.' : 'Masih kosong.') + (later.length ? h2('Nanti') + list(later) : '') + '</div>' +
+    var remind = owner() && px.known && !px.on ? '<div class="card" style="margin-top:12px"><div class="row">' + tile('bell') + '<span class="grow t">Ingatkan saat waktunya posting</span>' + sw(px.on, 'push', 'Pengingat waktunya posting', px.busy ? ' disabled' : '') + '</div></div>' : '';
+    return '<div class="cols"><div class="col">' + hero + remind + (old.length ? h2('Terlambat') + list(old) : '') + (check.length ? h2('Perlu cek') + list(check) : '') + weekHtml('Minggu ini', all, mon, next, old) + weekHtml('Minggu depan', all, nextMon, next, old) + (later.length ? h2('Nanti') + list(later) : '') + '</div>' +
       '<div class="col">' + h2('Ide') + '<div class="card">' + ideas.map(function (p) { return row(p); }).join('') + '<button type="button" class="row" data-act="new" data-day="">' + tile('plus') + '<span class="grow t">Tulis ide</span></button></div>' + (done.length ? h2('Sudah terbit') + list(done) : '') + '</div></div>';
+  }
+  /** The owner's rhythm (rules.js KINDS): what a week still misses, and a good free day for it. */
+  function weekGap(all, mon) { var end = dayAdd(mon, 7), out = []; Object.keys(R.KINDS).forEach(function (k) { var n = R.KINDS[k][1] - all.filter(function (p) { return p.day >= mon && p.day < end && kindOf(p) === k; }).length; while (n-- > 0) out.push(k); }); return out; }
+  function slotDay(all, mon, skip) {
+    var free = [1, 3, 5, 0, 2, 4, 6].map(function (i) { return dayAdd(mon, i); }).filter(function (d) { return d > today() && !all.some(function (p) { return p.day === d; }); });
+    return free[skip || 0] || free[0] || (dayAdd(mon, 6) > today() ? dayAdd(mon, 6) : today());
+  }
+  function slotKind(day) { var d = day || today(); return weekGap(S.posts || [], dayAdd(d, -((dow(d) + 6) % 7)))[0] || 'coach'; }
+  function weekHtml(name, all, mon, next, old) {
+    var end = dayAdd(mon, 7), rows = all.filter(function (p) { return p.day >= mon && p.day < end && p !== next && old.indexOf(p) === -1; });
+    return h2(name) + '<div class="card">' + rows.map(function (p) { return row(p); }).join('') + weekGap(all, mon).map(function (k, i) {
+      var d = slotDay(all, mon, i);
+      return '<button type="button" class="row" data-act="new" data-day="' + d + '" data-kind="' + k + '">' + tile('plus') + '<span class="grow"><span class="t">Post ' + R.KINDS[k][0] + '</span><span class="sub">' + esc(dNice(d)) + '</span></span>' + chev() + '</button>';
+    }).join('') + (rows.length || weekGap(all, mon).length ? '' : '<div class="empty">Sudah lengkap.</div>') + '</div>';
   }
 
   // ── Kalender ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -282,7 +308,7 @@
   // ── Poster ─────────────────────────────────────────────────────────────────────────────────────────────────────
   function viewPoster() { return tplGrid(POSTER.ORDER) + h2('Slide carousel') + tplGrid(POSTER.SLIDES, ' s4'); }
   function tplGrid(keys, cls) { return '<div class="tpls' + (cls || '') + '">' + keys.map(function (k) { return '<button type="button" class="card tpl" data-act="tpl" data-v="' + k + '"><canvas data-tpl="' + k + '" width="200" height="250" aria-hidden="true"></canvas><b>' + esc(POSTER.TPL[k].name) + '</b></button>'; }).join('') + '</div>'; }
-  function drawTpls(root) { POSTER.fonts().then(function () { root.querySelectorAll('canvas[data-tpl]').forEach(function (c) { POSTER.draw(c, POSTER.fresh(c.getAttribute('data-tpl')), null, { scale: .45, edit: true }); }); }); }
+  function drawTpls(root) { POSTER.fonts().then(function () { root.querySelectorAll('canvas[data-tpl]').forEach(function (c) { POSTER.draw(c, POSTER.fresh(c.getAttribute('data-tpl'), { kind: 'coach', nama: S.nama }), null, { scale: .45, edit: true }); }); }); }
 
   // ── Setelan ────────────────────────────────────────────────────────────────────────────────────────────────────
   function viewSet() {
@@ -292,7 +318,7 @@
         (px.on ? '<button type="button" class="row" data-act="pushtest"><span class="grow t6">Kirim tes</span>' + chev() + '</button>' : '') + '</div>';
     }
     var link = function (act, ic, t) { return '<button type="button" class="row" data-act="' + act + '">' + tile(ic) + '<span class="grow t">' + t + '</span>' + chev() + '</button>'; };
-    h += '<div class="card"' + (owner() ? ' style="margin-top:12px"' : '') + '>' + (owner() ? link('ai-keys', 'key', 'Kunci AI') + link('ai-style', 'edit', 'Gaya tulisan') : '') + link('screens', 'phone', 'Layar aplikasi') + '</div>';
+    h += '<div class="card"' + (owner() ? ' style="margin-top:12px"' : '') + '>' + (owner() ? link('ai-keys', 'key', 'Kunci AI') + link('ai-style', 'edit', 'Gaya tulisan') : '') + link('pics', 'img', 'Foto dan meme') + link('screens', 'phone', 'Layar aplikasi') + '</div>';
     var app = '';
     try { app = window.xnkAppCard ? window.xnkAppCard.html({ wrap: function (t, s, b) { return '<div class="card pad" style="margin-top:12px"><b>' + t + '</b><div class="sub" style="margin:4px 0 12px">' + s + '</div>' + b + '</div>'; }, primary: 'btn primary wide', plain: 'btn ghost wide' }) : ''; } catch (e) { app = ''; }
     return h + app + '<div class="card" style="margin-top:12px"><button type="button" class="row" data-act="logout">' + tile('logout') + '<span class="grow t">Keluar</span></button></div></div></div>';
@@ -312,14 +338,14 @@
 
   // ── Post editor: closing saves ─────────────────────────────────────────────────────────────────────────────────
   var E = null;   // {p: post, d: text being edited, was: text at opening}
-  function textOf(p) { var o = {}; TEXT.forEach(function (k) { o[k] = k === 'networks' ? p[k].slice() : p[k]; }); return o; }
+  function textOf(p) { p.kind = kindOf(p); p.answers = p.answers || ''; var o = {}; TEXT.forEach(function (k) { o[k] = k === 'networks' ? p[k].slice() : p[k]; }); return o; }
   function times(cur) { var a = [['', 'Pilih jam']]; for (var m = 5 * 60; m < 24 * 60; m += 30) a.push(m); a = a.map(function (x) { if (typeof x !== 'number') return x; var s = String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); return [s, tm(s)]; }); if (cur && !a.some(function (x) { return x[0] === cur; })) a.push([cur, tm(cur)]); return a.sort(function (x, y) { return x[0] < y[0] ? -1 : 1; }); }
   function openPost(p) {
     if (!p.key) { p.key = newKey(); p.isNew = true; }
     E = { p: p, d: textOf(p), was: JSON.stringify(textOf(p)) };
     var d = E.d, lock = !owner() && p.status === 'terbit';
     var body = '<div class="sheet-body"><div class="two"><div>' +
-      '<div class="form">' + fld('Judul', '<input class="in" id="e-title" maxlength="120" autocomplete="off" value="' + esc(d.title) + '" placeholder="Hanya terlihat di sini">') +
+      seg('kind', Object.keys(R.KINDS).map(function (k) { return [k, R.KINDS[k][0]]; }), kindOf(d), 'Jenis post') + '<div class="form" style="margin-top:12px">' + fld('Judul', '<input class="in" id="e-title" maxlength="120" autocomplete="off" value="' + esc(d.title) + '" placeholder="Hanya terlihat di sini">') +
       '<div class="grid2">' + fld('Tanggal', '<input class="in" id="e-day" type="date" value="' + esc(d.day) + '">') + fld('Jam (WIB)', '<select class="in" id="e-time">' + opts(times(d.time), d.time) + '</select>') + '</div></div>' +
       (!lock && (S.ai.length || owner()) ? '<div class="card" style="margin-top:12px"><button type="button" class="row" data-act="ai">' + tile('spark') + '<span class="grow t">Tulis dengan AI</span>' + chev() + '</button></div>' : '') +
       h2('Gambar', 'gambar') + '<div class="card" id="e-pics"></div><input type="file" id="e-file" accept="image/*" multiple hidden>' +
@@ -366,14 +392,14 @@
   function closePost() {
     var e = E; E = null; if (!e) return;
     var p = e.p, d = e.d, had = p.isNew ? null : JSON.parse(e.was);
-    if (JSON.stringify(d) === e.was && !(p.isNew && p.id)) return;
+    if (JSON.stringify(d) === e.was && !(p.isNew && p.id)) { remark(p); return; }
     if (!String(d.title).trim()) d.title = String(d.caption).split('\n')[0].slice(0, 60).trim();
     if (!d.title && p.isNew && !p.id && !p.up.length) return;                // opened and left empty
     if (!d.title) d.title = 'Post baru';
     if (!d.day) d.time = '';
     var why = d.status === 'siap' ? R.notReady(Object.assign({}, d, { nMedia: p.media.length + p.up.length })) : '';
     if (why) d.status = 'draf';
-    put1(p, d);
+    put1(p, d); remark(p);
     toast(why ? 'Disimpan sebagai Draf. ' + why : 'Disimpan.', why ? 'bad' : '', had && !why ? { label: 'Urungkan', fn: function () { put1(p, had); toast('Dikembalikan.'); } } : null);
   }
   /** Text of a post changes: on screen now, on the server in the background. */
@@ -392,11 +418,31 @@
   function drawStored(id, design) {
     var p = (S.posts || []).filter(function (x) { return x.media.some(function (m) { return m.id === id; }); })[0], k = { d: POSTER.tidy(design), im: null, mid: id };
     if (!p || !k.d) throw new Error('Gambar tidak ditemukan.');
-    return Promise.all([screenImg(k.d.screen), POSTER.fonts()]).then(function (r) {
+    return Promise.all([designImg(k.d), POSTER.fonts()]).then(function (r) {
       k.im = r[0]; var m = asMedia(k);
       p.busy = (p.busy || Promise.resolve()).then(function () { return call('kontenMediaAdd', p.id, m); }).then(function (r2) { IMG[r2.added] = Promise.resolve(m.data); merge(p, r2); p.media.forEach(function (x) { if (x.id === r2.added) x.thumb = m.thumb; }); remember(); render(); refreshLayers(p.key); }, function () { delete IMG[id]; });
       return m.data;
     });
+  }
+  /** Slides carry their number and whose post it is. After moving, adding or changing the kind, those that say something else are drawn again. */
+  function wantMark(p, i) { return POSTER.mark(kindOf(live(p)), S.nama, p.media.length > 1 ? (i + 1) + '/' + p.media.length : ''); }
+  function remark(p) {
+    var skip = {};
+    var step = function () {
+      var i = -1; p.media.some(function (m, j) { if (m.mark && !skip[m.id] && m.mark !== wantMark(p, j)) { i = j; return true; } return false; });
+      if (i === -1 || !p.id || p.status === 'terbit') return null;
+      var m = p.media[i], to = wantMark(p, i); skip[m.id] = 1;
+      return call('kontenMediaGet', m.id, 'poster').then(function (r) {
+        var d = POSTER.tidy(r.design); if (!d || d.v !== 2) return null;
+        return Promise.all([designImg(d), POSTER.fonts()]).then(function (x) {
+          if ((d.pic || d.screen) && !x[0]) return null;   // its picture was deleted: the slide stays as it is
+          d.mark = to; var f = asMedia({ d: d, im: x[0], mid: m.id });
+          return call('kontenMediaAdd', p.id, f).then(function (r2) { IMG[r2.added] = Promise.resolve(f.data); merge(p, r2); p.media.forEach(function (y) { if (y.id === r2.added) y.thumb = f.thumb; }); });
+        });
+      }).then(step);
+    };
+    p.busy = (p.busy || Promise.resolve()).then(step).then(function () { remember(); render(); refreshLayers(p.key); }, function () {});   // no signal: tried again at the next save or posting
+    return p.busy;
   }
   function imgEl(src) { return new Promise(function (ok, no) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { no(new Error('Gambar tidak bisa dibuka.')); }; im.src = src; }); }
   function shrink(im, max, q) {
@@ -407,13 +453,17 @@
   }
   function small(u) { return imgEl(u).then(function (im) { return shrink(im, 260, .72).data; }); }
   function fileImg(f) { var u = URL.createObjectURL(f); return imgEl(u).then(function (im) { setTimeout(function () { URL.revokeObjectURL(u); }, 2000); return im; }); }
+  /** The number of an open post, which may not have been saved yet. */
+  function stored(p) {
+    if (E && E.p === p && !p.id) TEXT.forEach(function (k) { p[k] = k === 'networks' ? E.d[k].slice() : E.d[k]; });
+    if (!p.id && p.status !== 'ide') p.status = 'draf';     // Siap waits for the picture
+    return idOf(p);
+  }
   /** m = {data, w, h, thumb, design, photo, replace}. Shown at once; the post is saved first when it is new. */
   function addMedia(p, m) {
     p.up.push(m); if (!byKey(p.key)) S.posts = (S.posts || []).concat(p);
     p.busy = (p.busy || Promise.resolve()).then(function () {
-      if (E && E.p === p && !p.id) TEXT.forEach(function (k) { p[k] = k === 'networks' ? E.d[k].slice() : E.d[k]; });
-      if (!p.id && p.status !== 'ide') p.status = 'draf';     // Siap waits for the picture
-      return idOf(p);
+      return stored(p);
     }).then(function (id) { return call('kontenMediaAdd', id, m); }).then(function (r) {
       p.up.splice(p.up.indexOf(m), 1); IMG[r.added] = Promise.resolve(m.data);
       merge(p, r); p.media.forEach(function (x) { if (x.id === r.added) x.thumb = m.thumb; });
@@ -481,16 +531,26 @@
         (txt ? '<div class="card" style="margin-top:12px"><div class="capt">' + esc(txt) + '</div></div>' : '') +
         (th ? h2('Threads') + '<div class="card"><div class="capt">' + esc(th) + '</div><button type="button" class="row" data-act="g-copy" data-v="threads">' + icon('copy', 20) + '<span class="grow t6">Salin teks Threads</span></button></div>' : '') +
         (p.notes ? h2('Catatan') + '<div class="card"><div class="capt">' + esc(p.notes) + '</div></div>' : '') +
-        '<div class="card" style="margin-top:12px">' + (txt ? '<button type="button" class="row" data-act="g-copy">' + icon('copy', 20) + '<span class="grow t6">Salin caption saja</span></button>' : '') + (wait ? '<button type="button" class="row" data-act="g-save">' + icon('down', 20) + '<span class="grow t6">Simpan gambar</span></button>' : '') +
+        '<div class="card" style="margin-top:12px">' + (txt ? '<button type="button" class="row" data-act="g-copy">' + icon('copy', 20) + '<span class="grow t6">Salin caption saja</span></button>' : '') + (wait ? '<button type="button" class="row" data-act="g-save">' + icon('down', 20) + '<span class="grow t6">Simpan gambar</span></button><button type="button" class="row" data-act="g-story" id="g-story" hidden><img class="story-t" alt=""><span class="grow t6">Bagikan ke Story</span></button>' : '') +
         p.networks.map(function (k) { return '<a class="row" style="text-decoration:none" href="' + R.NETS[k].app + '" target="_blank" rel="noopener noreferrer">' + icon('open', 20) + '<span class="grow t6">Buka ' + R.NETS[k].name + '</span></a>'; }).join('') + '</div></div>',
       foot: (can ? '<button type="button" class="btn ghost" data-act="g-done">Tandai terbit</button>' : '') + '<button type="button" class="btn primary" data-act="g-share" id="g-share"' + (wait ? ' disabled' : '') + '>' + (wait ? 'Menyiapkan…' : 'Salin caption') + '</button>' });
     if (!wait) return;
     var name = fname(p), g = G;
-    Promise.all(p.media.map(function (m, i) { return image(m.id).then(function (u) { return { data: u, file: toFile(u, name + (p.media.length > 1 ? '-' + String(i + 1).padStart(2, '0') : '')) }; }); })).then(function (fs) {
+    remark(p).then(function () { return Promise.all(p.media.map(function (m, i) { return image(m.id).then(function (u) { return { data: u, file: toFile(u, name + (p.media.length > 1 ? '-' + String(i + 1).padStart(2, '0') : '')) }; }); })); }).then(function (fs) {
       if (G !== g) return;
+      storyOf(p).then(function (u) { if (G !== g || !$('g-story')) return; g.story = [{ data: u, file: toFile(u, name + '-story') }]; $('g-story').hidden = false; $('g-story').querySelector('img').src = u; }, function () {});
       g.files = fs; $('g-shots').innerHTML = fs.map(function (f, i) { return '<img alt="Gambar ' + (i + 1) + '" src="' + f.data + '">'; }).join('');
       var b = $('g-share'); b.disabled = false; b.textContent = txt ? 'Salin & bagikan' : 'Bagikan';
     }, function (e) { if (G === g) { $('g-share').textContent = 'Gambar gagal dibuka'; toast(e.message, 'bad'); } });
+  }
+  /** The Story picture of a post, from its first picture. */
+  function storyOf(p) {
+    return Promise.all([call('kontenMediaGet', p.media[0].id, 'poster'), POSTER.fonts()]).then(function (r) {
+      var d = POSTER.tidy(r[0].design), own = d && d.v === 2;
+      return (own ? designImg(d) : imgEl(r[0].data)).then(function (im) {
+        if (own && (d.pic || d.screen) && !im) { own = false; return imgEl(r[0].data); } return im;
+      }).then(function (im) { var c = document.createElement('canvas'); POSTER.story(c, own ? d : null, im, { kind: kindOf(p), nama: S.nama }); return c.toDataURL('image/jpeg', .94); });
+    });
   }
   function goShare() {
     var t = R.text(G.p, G.net), c = t ? copyText(t) : Promise.resolve(false);   // both start inside the same tap
@@ -506,6 +566,14 @@
   var K = null;   // {d: design, im: photo element, photo: data URL, p: post or null, mid: picture being changed, at: photo box}
   function pickTpl(p) { openLayer({ title: 'Buat poster', cls: 'wide', pickFor: p, body: '<div class="sheet-body">' + viewPoster() + '</div>', after: drawTpls }); }
   /** Another slide layout: the same sheet drawn again around the same texts. */
+  function who(p) { return { kind: p ? kindOf(live(p)) : 'xnk', nama: S.nama }; }
+  function reshape(tpl) {
+    var k = K, was = k.d, d = POSTER.fresh(tpl, who(k.p));
+    Object.keys(d.f).forEach(function (x) { if (x in was.f) d.f[x] = was.f[x]; });
+    d.screen = was.screen; d.pic = was.pic; if (was.mark) d.mark = was.mark;
+    k.d = d; k.im = null; relay();
+    designImg(d).then(function (im) { if (K === k && k.d === d) { k.im = im; drawMaker(); } }, function (e) { toast(e.message, 'bad'); });
+  }
   function relay() { var x = K, l = top(), n = makerBody(x); l.el.querySelector('.sheet-body').innerHTML = n; l.el.querySelector('.sheet-head h2').textContent = POSTER.TPL[x.d.tpl].name; $('k-lay').focus({ preventScroll: true }); drawMaker(); }
   function openMaker(k) {
     K = k; k.was = JSON.stringify(k.d) + (k.photo ? k.photo.length : '');
@@ -518,11 +586,12 @@
   function makerBody(k) {
     var t = POSTER.TPL[k.d.tpl], d = k.d;
     return '<div class="form">' +
-        (t.slide ? fld('Bentuk', '<select class="in" id="k-lay">' + opts(POSTER.SLIDES.map(function (x) { return [x, POSTER.TPL[x].name]; }), d.tpl) + '</select>') + (t.screen ? '<div class="card"><button type="button" class="row" data-act="k-screen">' + tile('phone') + '<span class="grow t">' + (d.screen && k.im ? 'Ganti layar' : 'Pilih layar') + '</span>' + chev() + '</button></div>' : '') :
+        (t.slide ? fld('Bentuk', '<select class="in" id="k-lay">' + opts(POSTER.SLIDES.map(function (x) { return [x, POSTER.TPL[x].name]; }), d.tpl) + '</select>') + (t.pic ? '<div class="card"><button type="button" class="row" data-act="k-pic">' + tile('img') + '<span class="grow t" id="k-ph"></span>' + chev() + '</button></div>' : t.screen ? '<div class="card"><button type="button" class="row" data-act="k-screen">' + tile('phone') + '<span class="grow t">' + (d.screen && k.im ? 'Ganti layar' : 'Pilih layar') + '</span>' + chev() + '</button></div>' : '') :
         seg('k-size', Object.keys(POSTER.SIZES).map(function (s) { return [s, POSTER.SIZES[s][0]]; }), d.size, 'Ukuran') + seg('k-tone', [['hitam', 'Hitam'], ['putih', 'Putih']], d.tone, 'Latar')) +
-        (t.photo ? '<div class="card"><button type="button" class="row" data-act="k-photo">' + tile('img') + '<span class="grow t" id="k-ph"></span></button></div><input type="file" id="k-file" accept="image/*" hidden><div id="k-zoomw">' + fld('Perbesar (geser foto di pratinjau)', '<input type="range" id="k-zoom" min="1" max="3" step="0.02" value="' + d.zoom + '">') + '</div>' : '') +
+        (t.photo ? '<div class="card"><button type="button" class="row" data-act="k-photo">' + tile('img') + '<span class="grow t" id="k-ph"></span></button></div><input type="file" id="k-file" accept="image/*" hidden>' : '') +
+        (t.photo || t.pic ? '<div id="k-zoomw">' + fld('Perbesar (geser foto di pratinjau)', '<input type="range" id="k-zoom" min="1" max="3" step="0.02" value="' + d.zoom + '">') + '</div>' : '') +
         (t.price ? '<div class="grid2">' + fld('Paket', '<select class="in" id="k-plan">' + opts([['', 'Semua']].concat(POSTER.PRICES.map(function (x) { return [x.key, x.name]; })), d.plan) + '</select>') + fld('Harga', '<select class="in" id="k-per">' + opts([['bulanan', 'Per bulan'], ['tahunan', 'Per tahun']], d.per) + '</select>') + '</div>' : '') +
-        t.fields.map(function (f) { return fld(f[1], f[2] === 'area' ? '<textarea class="in" rows="2" style="min-height:72px" data-kf="' + f[0] + '" maxlength="' + f[4] + '">' + esc(d.f[f[0]]) + '</textarea>' : '<input class="in" autocomplete="off" data-kf="' + f[0] + '" maxlength="' + f[4] + '" value="' + esc(d.f[f[0]]) + '">'); }).join('') +
+        t.fields.filter(function (f) { return f[0] in d.f; }).map(function (f) { return fld(f[1], f[2] === 'area' ? '<textarea class="in" rows="2" style="min-height:72px" data-kf="' + f[0] + '" maxlength="' + f[4] + '">' + esc(d.f[f[0]]) + '</textarea>' : '<input class="in" autocomplete="off" data-kf="' + f[0] + '" maxlength="' + f[4] + '" value="' + esc(d.f[f[0]]) + '">'); }).join('') +
         (t.slide && S.ai.indexOf('carousel') !== -1 ? '<div class="fld"><span>Tulis ulang dengan AI</span><div class="keyadd"><input class="in" id="k-hint" maxlength="200" autocomplete="off" aria-label="Arahan" placeholder="Lebih santai"><button type="button" class="btn ghost" data-act="k-again">Tulis</button></div></div>' : '') + '</div>';
   }
   var kRaf = 0;
@@ -531,7 +600,7 @@
     kRaf = requestAnimationFrame(function () { POSTER.fonts().then(function () {
       var c = $('k-cv'); if (!K || !c) return;
       K.at = POSTER.draw(c, K.d, K.im, { edit: true }).photo; c.classList.toggle('drag', !!K.im);
-      if ($('k-ph')) { $('k-ph').textContent = K.im ? 'Ganti foto' : 'Pilih foto'; $('k-zoomw').hidden = !K.im; }
+      if ($('k-ph')) { var w = POSTER.TPL[K.d.tpl].pic ? ' gambar' : ' foto'; $('k-ph').textContent = (K.im ? 'Ganti' : 'Pilih') + w; $('k-zoomw').hidden = !K.im; }
     }); });
   }
   function dragPhoto() {
@@ -572,7 +641,7 @@
   function editPoster(x, copy) {
     call('kontenMediaGet', x.m.id, 'poster').then(function (r) {
       var d = POSTER.tidy(r.design); if (!d) throw new Error('Desain poster ini tidak ditemukan.');
-      return (r.photo ? imgEl(r.photo) : screenImg(d.screen)).then(function (im) { back(function () { openMaker({ d: d, im: im, photo: r.photo || '', p: x.p, mid: copy ? '' : x.m.id }); }); });
+      return (r.photo ? imgEl(r.photo) : designImg(d)).then(function (im) { back(function () { openMaker({ d: d, im: im, photo: r.photo || '', p: x.p, mid: copy ? '' : x.m.id }); }); });
     }).catch(function (e) { toast(e.message, 'bad'); });
   }
 
@@ -607,27 +676,105 @@
   }
   function screenChange(p, said) { p.then(function (l) { SC = l; redrawScreens(); toast(said); }, function (e) { toast(e.message, 'bad'); }); back(); }
 
+  // ── Photos and memes (docs/konten/README.md): only marked photos can be used; no picture ever goes to an AI ──
+  var PL = null, PT = 'foto', PIM = {}, PTYPES = [['foto', 'Foto'], ['meme', 'Meme']];   // the list; the open tab; id → promise of the picture
+  function picImg(id) {
+    if (!id) return Promise.resolve(null);
+    if (!PIM[id]) PIM[id] = call('kontenPicGet', id).then(function (d) { return imgEl(d.data); }).catch(function (e) { delete PIM[id]; if (e.net || e.auth) throw e; return null; });
+    return PIM[id];
+  }
+  /** The picture a design needs: an app screen or one of the library. */
+  function designImg(d) { var t = POSTER.TPL[d.tpl]; return t.pic ? picImg(d.pic) : t.screen ? screenImg(d.screen) : Promise.resolve(null); }
+  function openPics(pick, type) {
+    if (type) PT = type;
+    openLayer({ title: pick ? 'Pilih gambar' : 'Foto dan meme', cls: 'wide', pick: pick, pics: true, body: '<div class="sheet-body">' + seg('p-type', PTYPES, PT, 'Jenis gambar') + '<div id="p-list" style="margin-top:12px"></div><input type="file" id="p-file" accept="image/*" multiple hidden></div>',
+      after: function (el) { drawPicsLib(el); call('kontenPics').then(function (l) { PL = l; drawPicsLib(el); }, function (e) { toast(e.message, 'bad'); }); } });
+  }
+  function drawPicsLib(el) {
+    var box = el.querySelector('#p-list'), l = PL && PL.filter(function (x) { return x.type === PT; }); if (!box) return;
+    box.innerHTML = (!l ? skel(1) : l.length ? '<div class="scrs sq">' + l.map(function (x) { return '<button type="button" data-act="p-one" data-k="' + esc(x.id) + '"' + (x.ok ? '' : ' class="wait"') + '><img alt="" src="' + esc(x.thumb) + '"><span>' + esc(x.name) + '</span>' + (x.ok ? '' : '<b>Belum setuju</b>') + '</button>'; }).join('') + '</div>' : '<div class="card"><div class="empty">' + (PT === 'meme' ? 'Belum ada meme.' : 'Belum ada foto.') + '</div></div>') +
+      '<div class="adds" style="padding:12px 0 0"><button type="button" class="add" data-act="p-add">' + icon('upload', 22) + 'Unggah</button></div>';
+  }
+  function gotPics(l) { PL = l; L.forEach(function (x) { if (x.o.pics) drawPicsLib(x.el); }); }
+  function addPics(files) {
+    var type = PT, last = '';
+    files.reduce(function (q, f) {
+      return q.then(function () { return fileImg(f); }).then(function (im) {
+        var a = shrink(im, 2160, .9), n = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+        return call('kontenPicAdd', { type: type, name: /^(img|dsc|pxl|image|photo|wa|whatsapp|screenshot|\d)/i.test(n) ? '' : n, words: '', ok: false, data: a.data, w: a.w, h: a.h, thumb: shrink(im, 240, .72).data });
+      }).then(function (r) { last = r.id; gotPics(r.pics); }).catch(function (e) { toast(e.message, 'bad'); });
+    }, Promise.resolve()).then(function () { if (files.length === 1 && last && top() && top().o.pics) openPicItem(last); else if (last) toast('Beri nama, supaya AI bisa memilih.'); });
+  }
+  function openPicItem(id) {
+    var x = (PL || []).filter(function (y) { return y.id === id; })[0]; if (!x) return;
+    openLayer({ title: x.type === 'meme' ? 'Meme' : 'Foto', item: x, body: '<div class="sheet-body"><img class="view-img" alt="" src="' + esc(x.thumb) + '">' + (owner() ? (x.type === 'foto' ? '<div class="card" style="margin-bottom:12px"><div class="row"><span class="grow t">Semua orang di foto ini setuju</span>' + sw(x.ok, 'p-ok', 'Semua orang di foto ini setuju') + '</div></div>' : '') +
+      '<div class="form">' + h2('Untuk AI', 'pics') + fld('Nama', '<input class="in" id="p-name" maxlength="60" autocomplete="off" value="' + esc(x.name) + '" placeholder="' + (x.type === 'meme' ? 'Kucing kaget' : 'Membetulkan posisi squat') + '">') + fld(x.type === 'meme' ? 'Cocok untuk' : 'Isi foto', '<input class="in" id="p-words" maxlength="160" autocomplete="off" value="' + esc(x.words) + '" placeholder="' + (x.type === 'meme' ? 'harga mahal, kaget, pura-pura' : 'squat, barbell, pemula') + '">') + '</div>' +
+      '<div class="card" style="margin-top:12px"><button type="button" class="row red" data-act="p-del">' + icon('trash', 20) + '<span class="grow t6">Hapus</span></button></div>' : '') + '</div>',
+      foot: owner() ? '<button type="button" class="btn primary" data-act="p-save">Simpan</button>' : '', after: function (el) { if (x.ok) picImg(x.id).then(function (im) { if (im) el.querySelector('.view-img').src = im.src; }, function () {}); } });
+  }
+  function picChange(p, said) { p.then(function (l) { gotPics(l); toast(said); }, function (e) { toast(e.message, 'bad'); }); back(); }
+
   // ── AI writer ──────────────────────────────────────────────────────────────────────────────────────────────────
   var W = null, WHAT = [['carousel', 'Carousel'], ['caption', 'Caption'], ['threads', 'Threads']];   // W = {p, run}
+  var ASKED = {};   // post key → the AI's questions, so closing the sheet does not lose them
+  /** Step 1: what to write and the idea. Step 2: the papers and the owner's own story. Then the AI writes. */
   function openAi(p) {
     var ok = S.ai.length;
-    openLayer({ title: 'Tulis dengan AI', key: '', ai: { what: 'carousel' }, body: '<div class="sheet-body">' + (ok ? '<div class="form"><div class="h2" style="margin:0">Yang ditulis' + helpBtn('ai', 'AI') + '</div>' + tipBox('ai') + '<div id="a-what">' + seg('ai-what', WHAT, 'carousel', 'Yang ditulis') + '</div>' + fld('Ide', '<textarea class="in" id="a-idea" rows="4" maxlength="600" placeholder="Klien booking sendiri, tanpa chat">' + esc(E.d.idea || E.d.title) + '</textarea>') +
-      '<div id="a-nw">' + fld('Jumlah slide', '<select class="in" id="a-n">' + opts([3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return [n, n]; }), 6) + '</select>') + '</div></div>' : '<div class="card"><div class="empty">Belum ada kunci AI yang siap.</div><button type="button" class="row" data-act="ai-keys">' + tile('key') + '<span class="grow t">Tambah kunci</span>' + chev() + '</button></div>') + '</div>',
-      foot: ok ? '<button type="button" class="btn primary" data-act="ai-go" id="a-go">Tulis</button>' : '', after: function () { if (W) aiSay(W.say); }, closed: function () { if (!W && E && ok && $('a-idea')) E.d.idea = $('a-idea').value; } });
+    openLayer({ title: 'Tulis dengan AI', key: '', cls: 'wide', ai: { what: 'carousel', step: 1, n: 6, idea: E.d.idea || E.d.title, fail: '' }, body: '<div class="sheet-body" id="a-box">' + (ok ? '' : '<div class="card"><div class="empty">Belum ada kunci AI yang siap.</div><button type="button" class="row" data-act="ai-keys">' + tile('key') + '<span class="grow t">Tambah kunci</span>' + chev() + '</button></div>') + '</div>',
+      foot: ok ? '<button type="button" class="btn ghost" data-act="ai-back" id="a-back">Kembali</button><button type="button" class="btn primary" data-act="ai-go" id="a-go">Tulis</button>' : '', after: function () { if (ok) drawAi(); }, closed: function () { if (E && ok) { readAi(this.ai); E.d.idea = this.ai.idea; } } });
   }
-  function aiSay(t) { if (W) W.say = t; var b = $('a-go'); if (b) { b.disabled = !!t; b.textContent = t || 'Tulis'; } }
+  function aiPrep(p, o) { return o.what === 'carousel' || !aiSlides(p).length; }   // a caption for slides that exist: they already hold the facts
+  function readAi(o) {
+    if ($('a-idea')) { o.idea = $('a-idea').value; o.n = Number(($('a-n') || {}).value) || o.n; }
+    if (!E) return;
+    if ($('a-story')) E.d.answers = $('a-story').value.trim();
+    var qs = [].slice.call(document.querySelectorAll('[data-q]')); if (qs.length) E.d.answers = qs.map(function (x) { return x.value.trim() ? x.getAttribute('data-q') + ' ' + x.value.trim() : ''; }).filter(Boolean).join('\n');
+  }
+  var STR = { kuat: 'Kuat', sedang: 'Sedang', lemah: 'Lemah' };
+  function drawAi() {
+    var l = L.filter(function (x) { return x.o.ai; })[0], box = $('a-box'); if (!l || !box || !E) return;
+    var o = l.o.ai, p = E.p;
+    if (o.step === 1) {
+      box.innerHTML = '<div class="form"><div class="h2" style="margin:0">Yang ditulis' + helpBtn('ai', 'AI') + '</div>' + tipBox('ai') + '<div id="a-what">' + seg('ai-what', WHAT, o.what, 'Yang ditulis') + '</div>' + fld('Ide', '<textarea class="in" id="a-idea" rows="4" maxlength="600" placeholder="' + (kindOf(E.d) === 'coach' ? 'Berapa protein yang cukup sehari?' : 'Klien booking sendiri, tanpa chat') + '">' + esc(o.idea) + '</textarea>') +
+        '<div id="a-nw"' + (o.what === 'carousel' ? '' : ' hidden') + '>' + fld('Jumlah slide', '<select class="in" id="a-n">' + opts([3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return [n, n]; }), o.n) + '</select>') + '</div></div>';
+    } else {
+      var src = p.sources || [], qs = ASKED[p.key];
+      box.innerHTML = '<div class="two"><div>' + h2('Riset', 'riset') + '<div class="card">' + src.map(function (x) {
+        return '<div class="row paper"><a class="grow" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer"><span class="t6">' + esc(x.answer || x.title) + '</span><span class="sub">' + esc([STR[x.strength], x.studies ? x.studies + ' studi' : '', x.by + ' ' + x.year].filter(Boolean).join(' · ')) + '</span></a>' + sw(x.pick, 'ai-src', 'Pakai ' + x.by + ' ' + x.year, ' data-v="' + esc(x.id) + '"') + '</div>';
+      }).join('') + (src.length ? '' : '<div class="empty">' + esc(o.fail || (o.topic === false ? 'Ide ini tidak butuh riset.' : 'Tidak ada riset yang kuat. AI tidak akan membuat klaim.')) + '</div>') + '<button type="button" class="row" data-act="ai-riset">' + icon('again', 20) + '<span class="grow t6">Cari riset lagi</span></button></div></div>' +
+        '<div>' + h2('Ceritamu', 'cerita') + '<div class="form">' + (qs && !E.d.answers ? qs.map(function (q) { return fld(esc(q), '<textarea class="in" rows="2" style="min-height:72px" maxlength="500" data-q="' + esc(q) + '"></textarea>'); }).join('') : fld('Cerita nyata untuk post ini', '<textarea class="in" id="a-story" rows="4" maxlength="1500">' + esc(E.d.answers) + '</textarea>')) + '</div></div></div>';
+    }
+    aiSay(W ? W.say : '');
+  }
+  function aiSay(t) {
+    if (W) W.say = t;
+    var b = $('a-go'), l = L.filter(function (x) { return x.o.ai; })[0]; if (!b || !l || !E) return;
+    var o = l.o.ai; b.disabled = !!t; b.textContent = t || (o.step === 1 && aiPrep(E.p, o) ? 'Lanjut' : 'Tulis'); $('a-back').hidden = o.step === 1 || !!t;
+  }
+  /** Papers and questions for the idea, side by side. again = search once more. */
+  function aiReady(o, again) {
+    var p = E.p, d = E.d, idea = o.idea.trim();
+    if (!again && ((p.sources || []).length || d.answers || (ASKED[p.key] && o.done === idea))) { o.step = 2; drawAi(); return; }
+    W = { p: p, say: '' }; aiSay('Mencari riset…'); o.fail = ''; o.topic = true;
+    var q = { title: d.title, idea: idea, kind: kindOf(d) };
+    stored(p).then(function (id) {
+      return Promise.all([call('kontenRiset', Object.assign({ id: id }, q)).then(function (r) { o.topic = r.topic; merge(p, r); }, function (e) { o.fail = e.message; }),
+        again ? null : call('kontenAiWrite', 'ask', q).then(function (r) { ASKED[p.key] = r.questions; }, function () { ASKED[p.key] = null; })]);
+    }).then(function () { W = null; o.done = idea; o.step = 2; drawAi(); }, function (e) { W = null; aiSay(''); toast(e.message, 'bad'); });
+  }
   /** New text for a post, in the open editor or straight into the plan. */
   function patch(p, o) {
     if (E && E.p === p) { Object.keys(o).forEach(function (k) { E.d[k] = o[k]; var i = $('e-' + k); if (i) i.value = o[k]; }); drawNets(); } else put1(p, Object.assign(textOf(p), o));
   }
   function aiSlides(p) { return p.media.filter(function (m) { return /^s-/.test(m.tpl || ''); }); }
   function aiGo() {
-    var p = E.p, what = top().o.ai.what, idea = $('a-idea').value.trim(), old = aiSlides(p), n = Number($('a-n').value);
-    if (W) return;
+    var o = top().o.ai, p = E.p; if (W) return;
+    readAi(o); var what = o.what, idea = o.idea.trim(), old = aiSlides(p), n = o.n, issues = [];
     if (!idea) { toast('Tulis dulu idenya.', 'bad'); return; }
     if (what === 'carousel' && p.media.length - old.length + n > R.MAX_MEDIA) { toast('Terlalu banyak gambar. Maksimal ' + R.MAX_MEDIA + '.', 'bad'); return; }
+    if (o.step === 1 && aiPrep(p, o)) { aiReady(o); return; }
     if (what === 'carousel' && old.length && !confirmed('ai')) { toast(old.length + ' slide lama akan diganti. Ketuk Tulis lagi.'); return; }
-    var now = function () { return E && E.p === p ? E.d : p; }, ask = function (step, more) { var d = now(); return call('kontenAiWrite', step, Object.assign({ id: p.id, title: d.title, idea: idea, pillar: d.pillar, caption: d.caption, threads: d.threads }, more)); };
+    var now = function () { return live(p); }, ask = function (step, more) { var d = now(); return call('kontenAiWrite', step, Object.assign({ id: p.id, kind: kindOf(d), answers: d.answers, title: d.title, idea: idea, pillar: d.pillar, caption: d.caption, threads: d.threads }, more)).then(function (r) { (r.issues || []).forEach(function (x) { if (issues.indexOf(x) === -1) issues.push(x); }); return r; }); };
     W = { p: p, say: '' }; E.d.idea = idea;
     var before = { caption: E.d.caption, hashtags: E.d.hashtags, threads: E.d.threads }, slides = null, wait;
     var caption = function () { aiSay('Menulis caption…'); return ask('caption', slides ? { slides: slides } : null).then(function (r) { patch(p, { caption: r.caption, hashtags: r.hashtags || now().hashtags }); }); };
@@ -637,37 +784,37 @@
       wait = ask('carousel', { count: n }).then(function (r) {
         slides = r.slides; if (r.title && !now().title) patch(p, { title: r.title });
         aiSay('Menggambar slide…');
-        return POSTER.fonts().then(function () { return Promise.all(slides.map(function (x) { return screenImg(x.screen); })); });
+        return POSTER.fonts().then(function () { return Promise.all(slides.map(function (x) { return x.pic ? picImg(x.pic) : screenImg(x.screen); })); });
       }).then(function (ims) {
         return slides.reduce(function (q, x, i) {
-          return q.then(function () { aiSay('Menggambar ' + (i + 1) + ' dari ' + slides.length + '…'); var d = POSTER.fresh('s-' + x.layout); d.f.title = x.headline; d.f.hand = x.hand; d.screen = x.screen; return addMedia(p, asMedia({ d: d, im: ims[i], mid: old[i] ? old[i].id : '' })); });
+          return q.then(function () { aiSay('Menggambar ' + (i + 1) + ' dari ' + slides.length + '…'); var d = POSTER.fresh('s-' + x.layout, who(p)); d.f.title = x.headline; d.f.hand = x.hand; if ('body' in d.f) { d.f.body = x.body; d.f.source = x.source; } d.screen = x.screen; d.pic = x.pic; if (p.media.length === old.length) d.mark = POSTER.mark(kindOf(now()), S.nama, (i + 1) + '/' + slides.length); return addMedia(p, asMedia({ d: d, im: ims[i], mid: old[i] ? old[i].id : '' })); });
         }, Promise.resolve());
       }).then(function () { return old.slice(slides.length).reduce(function (q, m) { return q.then(function () { return call('kontenMediaRemove', m.id).then(function (r) { merge(p, r); }); }); }, Promise.resolve()); })
         .then(function () { return String(now().caption).trim() || S.ai.indexOf('caption') === -1 ? null : caption(); })
         .then(function () { return now().networks.indexOf('threads') === -1 || String(now().threads).trim() || S.ai.indexOf('threads') === -1 ? null : threads(); });
     }
     wait.then(function () {
-      aiSay(''); W = null; remember(); render(); refreshLayers(p.key);
-      var undo = what === 'carousel' || !(what === 'threads' ? before.threads : before.caption) ? null : { label: 'Urungkan', fn: function () { patch(p, before); } }, say = function () { toast(what === 'carousel' ? 'Slide jadi. Cek dulu sebelum Siap.' : 'Sudah ditulis.', '', undo); };
+      aiSay(''); W = null; if (what === 'carousel') remark(p); if (E && E.p === p) showIssues(issues); remember(); render(); refreshLayers(p.key);
+      var undo = what === 'carousel' || !(what === 'threads' ? before.threads : before.caption) ? null : { label: 'Urungkan', fn: function () { patch(p, before); } }, say = function () { toast((what === 'carousel' ? 'Slide jadi. ' : 'Sudah ditulis. ') + (issues.length ? issues.length + ' hal perlu dicek di bawah.' : what === 'carousel' ? 'Cek dulu sebelum Siap.' : ''), '', undo); };
       if (top() && top().o.ai) back(say); else say();
     }, function (e) { aiSay(''); W = null; refreshLayers(p.key); toast(e.message, 'bad'); });
   }
   function cekGaya(b) {
     var e = E, box = $('e-cek'); b.disabled = true; b.querySelector('.t6').textContent = 'Memeriksa…';
-    call('kontenAiWrite', 'style', { id: e.p.id, title: e.d.title, caption: e.d.caption, threads: e.d.threads }).then(function (r) { return r.issues; }, function (x) { toast(x.message, 'bad'); return null; }).then(function (l) {
+    call('kontenAiWrite', 'style', { id: e.p.id, kind: kindOf(e.d), answers: e.d.answers, idea: e.d.idea, title: e.d.title, caption: e.d.caption, threads: e.d.threads }).then(function (r) { return r.issues; }, function (x) { toast(x.message, 'bad'); return null; }).then(function (l) {
       if (E !== e) return;
-      [].forEach.call(box.querySelectorAll('.issue'), function (x) { x.remove(); });
       b.disabled = false; b.querySelector('.t6').textContent = 'Cek gaya';
-      if (l) box.insertAdjacentHTML('beforeend', (l.length ? l : ['Sudah sesuai gaya.']).map(function (t) { return '<div class="issue">' + esc(t) + '</div>'; }).join(''));
+      showIssues(l ? (l.length ? l : ['Sudah sesuai gaya.']) : []);
     });
   }
+  function showIssues(l) { var box = $('e-cek'); if (!box) return; [].forEach.call(box.querySelectorAll('.issue'), function (x) { x.remove(); }); box.insertAdjacentHTML('beforeend', l.map(function (t) { return '<div class="issue">' + esc(t) + '</div>'; }).join('')); }
   function slideAgain(b) {
     var k = K, d = k.d, i = k.mid && k.p ? aiSlides(k.p).map(function (m) { return m.id; }).indexOf(k.mid) : -1;
-    var me = { layout: d.tpl.slice(2), headline: d.f.title, hand: d.f.hand }, post = k.p ? (E && E.p === k.p ? E.d : k.p) : { title: '' };
+    var me = { layout: d.tpl.slice(2), headline: d.f.title, hand: d.f.hand, body: d.f.body || '', source: d.f.source || '' }, post = k.p ? (E && E.p === k.p ? E.d : k.p) : { title: '' };
     b.disabled = true; b.textContent = 'Menulis…';
-    call('kontenAiWrite', 'slide', Object.assign({ title: post.title, hint: $('k-hint').value }, i === -1 ? { slides: [me], index: 0 } : { id: k.p.id, index: i })).then(function (r) {
+    call('kontenAiWrite', 'slide', Object.assign({ kind: kindOf(post), answers: post.answers || '', title: post.title, hint: $('k-hint').value }, i === -1 ? { slides: [me], index: 0 } : { id: k.p.id, index: i })).then(function (r) {
       if (K !== k) return;
-      d.f.title = r.headline; d.f.hand = r.hand; top().el.querySelectorAll('[data-kf]').forEach(function (x) { x.value = d.f[x.getAttribute('data-kf')]; }); drawMaker();
+      d.f.title = r.headline; d.f.hand = r.hand; if ('body' in d.f) d.f.body = r.body || ''; top().el.querySelectorAll('[data-kf]').forEach(function (x) { x.value = d.f[x.getAttribute('data-kf')]; }); drawMaker();
     }, function (e) { toast(e.message, 'bad'); }).then(function () { if (b.isConnected) { b.disabled = false; b.textContent = 'Tulis'; } });
   }
 
@@ -694,22 +841,28 @@
   function openKey(k) {
     openLayer({ title: k.label + ' · ' + k.ai, k: k, body: '<div class="sheet-body"><div class="form">' + (k.note ? '<div class="tip" style="margin:0">' + esc(k.note) + '</div>' : '') + fld('Model', '<select class="in" id="i-model">' + opts((k.models || []).map(function (m) { return [m, m]; }), k.model) + '</select>') + '</div><div class="card" style="margin-top:12px"><div class="row"><span class="grow t6">Berakhiran</span><span class="val num">' + esc(k.last4) + '</span></div><div class="row"><span class="grow t6">Dipakai bulan ini</span><span class="val num">' + k.calls + '×</span></div><button type="button" class="row" data-act="i-check">' + icon('check', 20) + '<span class="grow t6">Cek ulang</span></button><button type="button" class="row red" data-act="i-del">' + icon('trash', 20) + '<span class="grow t6">Hapus kunci</span></button></div></div>' });
   }
+  var SK = 'coach';   // whose rules are open
   function openStyle() {
-    openLayer({ title: 'Gaya tulisan', cls: 'wide tall', style: true, body: '<div class="sheet-body" id="y-box">' + skel(3) + '</div>', foot: '<button type="button" class="btn primary" data-act="close">Simpan</button>', after: function () { (AI ? Promise.resolve(AI) : loadAi()).then(drawStyle); }, closed: function () {
-      if (!AI || !$('y-suara')) return;
-      var o = readStyle(); if (JSON.stringify(o) === this.was) return;
-      call('kontenStyleSave', o).then(function (r) { AI.style = r.style; toast('Gaya disimpan.'); }, function (e) { toast('Gaya belum tersimpan. ' + e.message, 'bad'); });
-    } });
+    openLayer({ title: 'Gaya tulisan', cls: 'wide tall', style: true, body: '<div class="sheet-body" id="y-box">' + skel(3) + '</div>', foot: '<button type="button" class="btn primary" data-act="close">Simpan</button>', after: function () { (AI ? Promise.resolve(AI) : loadAi()).then(drawStyle); }, closed: function () { keepStyle(this); } });
   }
+  /** Saves the open rules when they changed; also before the other kind is shown. */
+  function keepStyle(o) {
+    if (!AI || !$('y-suara')) return;
+    var g = readStyle(), k = SK; if (JSON.stringify(g) === o.was) return;
+    AI[k === 'coach' ? 'styleCoach' : 'style'] = Object.assign({}, AI[k === 'coach' ? 'styleCoach' : 'style'], g, { larangan: words(g.larangan), hindari: words(g.hindari) });
+    call('kontenStyleSave', g, k).then(function (r) { AI[k === 'coach' ? 'styleCoach' : 'style'] = r.style; if (k === 'coach') { S.nama = r.style.nama; remember(); } toast('Gaya disimpan.'); }, function (e) { AI = null; toast('Gaya belum tersimpan. ' + e.message, 'bad'); });
+  }
+  function words(t) { return String(t || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
   function drawStyle() {
     var b = $('y-box'); if (!b || !AI) return;
-    var s = AI.style, inp = function (k, t, v) { return fld(t, '<input class="in" id="y-' + k + '" maxlength="300" autocomplete="off" value="' + esc(v) + '">'); }, area = function (k, t, v, r, m) { return fld(t, '<textarea class="in" id="y-' + k + '" rows="' + r + '" maxlength="' + m + '">' + esc(v) + '</textarea>'); };
-    b.innerHTML = h2('Aturan', 'gaya') + '<div class="two"><div class="form">' + inp('suara', 'Suara', s.suara) + inp('pembaca', 'Pembaca dipanggil', s.pembaca) + inp('cta', 'Ajakan di akhir', s.cta) + inp('hashtag', 'Hashtag tetap', s.hashtag) +
+    var s = SK === 'coach' ? AI.styleCoach : AI.style, inp = function (k, t, v) { return fld(t, '<input class="in" id="y-' + k + '" maxlength="300" autocomplete="off" value="' + esc(v) + '">'); }, area = function (k, t, v, r, m) { return fld(t, '<textarea class="in" id="y-' + k + '" rows="' + r + '" maxlength="' + m + '">' + esc(v) + '</textarea>'); };
+    b.innerHTML = seg('y-kind', Object.keys(R.KINDS).map(function (k) { return [k, R.KINDS[k][0]]; }), SK, 'Jenis post') + (SK === 'coach' ? h2('Nama di slide', 'nama') + '<input class="in" id="y-nama" maxlength="31" autocapitalize="none" autocomplete="off" spellcheck="false" aria-label="Nama di slide" placeholder="@namakamu" value="' + esc(s.nama || '') + '">' : '') +
+      h2('Aturan', 'gaya') + '<div class="two"><div class="form">' + inp('suara', 'Suara', s.suara) + inp('pembaca', 'Pembaca dipanggil', s.pembaca) + inp('cta', 'Ajakan di akhir', s.cta) + inp('hashtag', 'Hashtag tetap', s.hashtag) +
       '<div class="grid2">' + fld('Emoji', '<select class="in" id="y-emoji">' + opts([['tanpa', 'Tanpa'], ['satu', 'Maksimal 1'], ['bebas', 'Secukupnya']], s.emoji) + '</select>') + fld('Caption', '<select class="in" id="y-panjang">' + opts([['pendek', 'Pendek'], ['sedang', 'Sedang'], ['panjang', 'Panjang']], s.panjang) + '</select>') + '</div></div><div class="form">' +
       area('larangan', 'Kata terlarang', s.larangan.join(', '), 2, 1500) + area('hindari', 'Hindari', s.hindari.join(', '), 2, 1500) + area('catatan', 'Aturan lain', s.catatan, 3, 1500) + area('contoh', 'Contoh tulisan', s.contoh, 5, 3000) + '</div></div>';
     L.forEach(function (l) { if (l.o.style) l.o.was = JSON.stringify(readStyle()); });
   }
-  function readStyle() { var o = {}; ['suara', 'pembaca', 'cta', 'hashtag', 'emoji', 'panjang', 'larangan', 'hindari', 'catatan', 'contoh'].forEach(function (k) { o[k] = $('y-' + k).value; }); return o; }
+  function readStyle() { var o = {}; ['nama', 'suara', 'pembaca', 'cta', 'hashtag', 'emoji', 'panjang', 'larangan', 'hindari', 'catatan', 'contoh'].forEach(function (k) { if ($('y-' + k)) o[k] = $('y-' + k).value; }); return o; }
 
   // ── Reminder on this device ────────────────────────────────────────────────────────────────────────────────────
   var px = { on: false, busy: false };
@@ -751,7 +904,7 @@
   function logout() {
     var n = Object.keys(Q).length + Object.keys(AQ).length;
     if (n && !confirmed('logout')) { toast(n + ' perubahan belum tersimpan. Ketuk Keluar lagi untuk membuangnya.', 'bad'); return; }
-    (px.on ? pushOff().catch(function () {}) : Promise.resolve()).then(function () { px.on = false; Q = {}; qSave(); put(KEY, ''); put(KC, ''); IMG = {}; AP.items = null; AP.kind = 'tip'; AP.at = 0; AQ = {}; aqSave(); S.posts = null; S.role = ''; S.tab = 'home'; history.replaceState({ tab: 'home', d: 0 }, ''); show(); });
+    (px.on ? pushOff().catch(function () {}) : Promise.resolve()).then(function () { px.on = false; Q = {}; qSave(); put(KEY, ''); put(KC, ''); IMG = {}; PIM = {}; PL = null; AP.items = null; AP.kind = 'tip'; AP.at = 0; AQ = {}; aqSave(); S.posts = null; S.role = ''; S.tab = 'home'; history.replaceState({ tab: 'home', d: 0 }, ''); show(); });
   }
   var sure = { k: '', at: 0 };
   function confirmed(k) { var ok = sure.k === k && Date.now() - sure.at < 6000; sure = { k: k, at: Date.now() }; return ok; }
@@ -774,7 +927,7 @@
       case 'toast': { var f = tFn; $('toast').className = 'toast'; tFn = null; if (f) f(); break; }
       case 'close': back(); break;
       case 'help': { var tip = (el.closest('.sheet') || $('view')).querySelector('[data-tip="' + k + '"]'); tip.hidden = !tip.hidden; el.setAttribute('aria-expanded', String(!tip.hidden)); break; }
-      case 'new': if (S.tab === 'app') { appNew(); break; } openPost(blank(el.hasAttribute('data-day') ? el.getAttribute('data-day') : S.tab === 'cal' && S.view === 'bulan' && S.day.slice(0, 7) === S.ym ? S.day : '')); break;
+      case 'new': if (S.tab === 'app') { appNew(); break; } openPost(blank(el.hasAttribute('data-day') ? el.getAttribute('data-day') : S.tab === 'cal' && S.view === 'bulan' && S.day.slice(0, 7) === S.ym ? S.day : '', el.getAttribute('data-kind'))); break;
       case 'post': openPost(byKey(k)); break;
       case 'go': if (E && E.p.key === k) { var ek = k; back(function () { if (byKey(ek)) openGo(byKey(ek)); else toast('Isi dulu postnya.', 'bad'); }); } else openGo(byKey(k)); break;
       case 'calview': S.view = val; render(); break;
@@ -787,7 +940,7 @@
       case 'del-go': { var gp = t.o.post; E = null; delete Q[gp.key]; qSave(); S.posts = S.posts.filter(function (y) { return y !== gp; }); back(render, 2); if (gp.id) call('kontenDelete', gp.id).then(function () { remember(); toast('Post dihapus.'); }, function (e) { S.posts.push(gp); render(); toast(e.message, 'bad'); }); break; }
       case 'upload': $('e-file').click(); break;
       case 'maker': pickTpl(E.p); break;
-      case 'tpl': openMaker({ d: POSTER.fresh(val), im: null, photo: '', p: (t && t.o.pickFor) || null }); break;
+      case 'tpl': openMaker({ d: POSTER.fresh(val, who(t && t.o.pickFor)), im: null, photo: '', p: (t && t.o.pickFor) || null }); break;
       case 'pic': openPic(E.p, el.getAttribute('data-id')); break;
       case 'pic-edit': editPoster(x); break;
       case 'pic-copy': editPoster(x, true); break;
@@ -798,6 +951,7 @@
       case 'g-share': goShare(); break;
       case 'g-copy': copyText(R.text(G.p, val || G.net)).then(function (ok) { toast(ok ? (val ? 'Teks Threads tersalin.' : 'Caption tersalin.') : 'Belum tersalin.', ok ? '' : 'bad'); }); break;
       case 'g-save': if (G.files) { saveFiles(G.files); toast('Gambar disimpan.'); } break;
+      case 'g-story': if (G.story) shareFiles(G.story).then(function (r) { if (r === 'save') toast('Gambar Story disimpan.'); }); break;
       case 'g-done': { var p1 = G.p; back(function () { setStatus(p1, 'terbit'); }); break; }
       case 'k-size': K.d.size = val; press(el); drawMaker(); break;
       case 'k-tone': K.d.tone = val; press(el); drawMaker(); break;
@@ -806,18 +960,31 @@
       case 'k-save': makerSave(); break;
       case 'k-to': makerTo(k); break;
       case 'k-screen': openScreens(function (id) { var kk = K; kk.d.screen = id; screenImg(id).then(function (im) { kk.im = im; if (K === kk) drawMaker(); }, function (e) { toast(e.message, 'bad'); }); }); break;
+      case 'k-pic': openPics(function (id) { var kk = K; kk.d.pic = id; kk.d.zoom = 1; kk.d.px = kk.d.py = 50; picImg(id).then(function (im) { kk.im = im; if (K === kk) { $('k-zoom').value = 1; drawMaker(); } }, function (e) { toast(e.message, 'bad'); }); }, POSTER.TPL[K.d.tpl].pic); break;
       case 'k-again': slideAgain(el); break;
       case 'ai': openAi(E.p); break;
-      case 'ai-what': t.o.ai.what = val; press(el); $('a-nw').hidden = val !== 'carousel'; break;
+      case 'ai-what': t.o.ai.what = val; press(el); $('a-nw').hidden = val !== 'carousel'; aiSay(''); break;
+      case 'ai-back': readAi(t.o.ai); t.o.ai.step = 1; drawAi(); break;
+      case 'ai-riset': if (!W) { readAi(t.o.ai); aiReady(t.o.ai, true); } break;
+      case 'ai-src': { var sp = E.p, ids = []; sp.sources.forEach(function (y) { if (y.id === val) y.pick = !y.pick; if (y.pick) ids.push(y.id); }); el.setAttribute('aria-checked', String(ids.indexOf(val) !== -1)); sp.busy = (sp.busy || Promise.resolve()).then(function () { return call('kontenSource', sp.id, ids); }).then(function (r) { merge(sp, r); }, function (e) { toast(e.message, 'bad'); }); break; }
       case 'ai-go': aiGo(); break;
       case 'cek': cekGaya(el); break;
       case 'ai-keys': if (top()) back(openKeys); else openKeys(); break;
       case 'ai-style': openStyle(); break;
+      case 'y-kind': keepStyle(t.o); SK = val; drawStyle(); break;
       case 'i-add': { var ik = $('i-key').value.trim(); if (!ik) { toast('Tempel dulu kuncinya.', 'bad'); break; } el.disabled = true; el.textContent = 'Memeriksa…'; aiSet('Kunci ditambahkan.', 'kontenAiAdd', ik); break; }
       case 'i-one': openKey(AI.keys.filter(function (y) { return y.id === k; })[0]); break;
       case 'i-auto': AI.auto = !AI.auto; drawKeys(); aiSet(AI.auto ? 'Diatur otomatis.' : 'Otomatis mati.', 'kontenAiAuto', AI.auto); break;
       case 'i-check': toast('Memeriksa kunci…'); aiSet('Kunci sudah dicek.', 'kontenAiCheck', t.o.k.id); back(); break;
       case 'i-del': if (!confirmed('key' + t.o.k.id)) { toast('Ketuk lagi untuk menghapus kunci ini.'); break; } aiSet('Kunci dihapus.', 'kontenAiRemove', t.o.k.id); back(); break;
+      case 'pics': openPics(); break;
+      case 'p-type': PT = val; press(el); drawPicsLib(t.el); break;
+      case 'p-add': $('p-file').click(); break;
+      case 'p-one': { var pp = t.o.pick, one = PL.filter(function (y) { return y.id === k; })[0]; if (pp && one.ok) back(function () { pp(k); }); else openPicItem(k); break; }
+      case 'p-ok': el.setAttribute('aria-checked', String(el.getAttribute('aria-checked') !== 'true')); break;
+      case 'p-save': { var sok = t.el.querySelector('[data-act="p-ok"]'); picChange(call('kontenPicSave', t.o.item.id, { name: $('p-name').value, words: $('p-words').value, ok: !!sok && sok.getAttribute('aria-checked') === 'true' }), 'Disimpan.'); break; }
+      case 'p-del': if (!confirmed('pic' + t.o.item.id)) { toast('Ketuk lagi untuk menghapus gambar ini.'); break; } picChange(call('kontenPicRemove', t.o.item.id), 'Gambar dihapus.'); break;
+      case 'kind': E.d.kind = val; press(el); break;
       case 'screens': openScreens(); break;
       case 's-add': $('s-file').click(); break;
       case 's-one': { var pk = t.o.pick; if (pk) back(function () { pk(k); }); else openScreen(SC.filter(function (y) { return y.id === k; })[0]); break; }
@@ -840,10 +1007,11 @@
     if (id === 'f-status') { S.status = el.value; render(); }
     else if (id === 'e-file') { if (el.files.length) upload([].slice.call(el.files)); el.value = ''; }
     else if (id === 'k-file') { if (el.files[0]) makerPhoto(el.files[0]); el.value = ''; }
+    else if (id === 'p-file') { if (el.files.length) addPics([].slice.call(el.files)); el.value = ''; }
     else if (id === 's-file') { if (el.files.length) addScreens([].slice.call(el.files)); el.value = ''; }
     else if (id === 'i-model') { aiSet('Model diganti.', 'kontenAiModel', top().o.k.id, el.value); }
     else if (el.hasAttribute('data-step')) { var st = {}; $('i-box').querySelectorAll('[data-step="' + el.getAttribute('data-step') + '"]').forEach(function (y) { st[y.getAttribute('data-side')] = y.value; }); aiSet('Langkah diganti.', 'kontenAiStep', el.getAttribute('data-step'), st.main, st.backup); }
-    else if (id === 'k-lay') { K.d.tpl = el.value; K.d.tone = POSTER.TPL[el.value].tone; relay(); }
+    else if (id === 'k-lay') reshape(el.value);
     else if (id === 'k-plan') { K.d.plan = el.value; drawMaker(); }
     else if (id === 'k-per') { K.d.per = el.value; drawMaker(); }
   });
@@ -881,9 +1049,9 @@
   history.replaceState({ tab: 'home', d: 0 }, '', location.pathname);
   show();
   if (tok()) {
-    try { var c = JSON.parse(get(KC) || 'null'); if (c && c.role) { S.role = c.role; S.from = c.from; S.pushKey = c.pushKey; S.ai = c.ai || []; S.posts = c.posts; } } catch (e) { S.posts = null; }
+    try { var c = JSON.parse(get(KC) || 'null'); if (c && c.role) { S.role = c.role; S.from = c.from; S.pushKey = c.pushKey; S.ai = c.ai || []; S.nama = c.nama || ''; S.posts = c.posts; } } catch (e) { S.posts = null; }
     Object.keys(Q).forEach(function (k) { var o = Q[k], p = byKey(k); if (!p) { p = Object.assign(blank(), { key: k }); S.posts = (S.posts || []).concat(p); } TEXT.forEach(function (x) { p[x] = o[x]; }); });
     render(); flush(); load().then(openWanted);
   }
-  pushLook().then(function () { if (S.tab === 'set') render(); });
+  pushLook().then(function () { px.known = appPush() || webPush() || /iPhone|iPad/.test(navigator.userAgent); if (S.tab === 'set' || S.tab === 'home') render(); });
 })();

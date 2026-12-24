@@ -22,22 +22,36 @@ const hash = (pin) => { const salt = crypto.randomBytes(12).toString('hex'); ret
 /** Sample posts, all days counted from today. */
 const POSTS = [
   ['Dua coach coba, ini hasilnya', -6, '19:00', ['instagram', 'tiktok'], 'terbit', 'built', 'Dua coach sudah coba.\n\nIni yang mereka pakai tiap hari.', '#personaltrainer #coachpt'],
-  ['Satu porsi nasi itu berapa kalori?', -2, '12:00', ['instagram'], 'terbit', 'data', 'Kita hitung pakai makanan sehari-hari.', '#gizi #personaltrainer'],
+  ['Satu porsi nasi itu berapa kalori?', -2, '12:00', ['instagram'], 'terbit', 'data', 'Kita hitung pakai makanan sehari-hari.', '#gizi #personaltrainer', 'coach'],
   ['Masukan dari coach yang coba XNK Coach', 0, '05:00', ['instagram', 'tiktok'], 'siap', 'built', 'Masukan dari coach lain lebih berguna daripada tebakanku sendiri.\n\nIni sebagian isinya, dan semuanya aku kerjain.\n\nCoba gratis 14 hari di xnkcoach.id/daftar', '#personaltrainer #coachpt #ptindonesia'],
   ['Takut ribet pindah? Gampang kok', 2, '19:00', ['instagram', 'tiktok'], 'draf', 'built', 'Mikir "ribet ya pindah ke aplikasi baru?" Wajar banget.', '#personaltrainer'],
   ['Update minggu ini', 3, '08:00', ['threads'], 'draf', 'process', 'Minggu ini aku kerjain semua masukan coach.', ''],
   ['Kamus XNK: Process', 9, '19:00', ['instagram', 'threads'], 'ide', 'process', '', ''],
-  ['Kenapa 45 menit cukup?', null, '', ['instagram'], 'ide', 'data', '', ''],
+  ['Kenapa 45 menit cukup?', null, '', ['instagram'], 'ide', 'data', '', '', 'coach'],
 ];
 
+/** One real paper, as Europe PMC answers (doi 10.1136/bjsports-2017-097608; abstract shortened to the sentences used). */
+const PAPER = { doi: '10.1136/bjsports-2017-097608', title: 'A systematic review, meta-analysis and meta-regression of the effect of protein supplementation on resistance training-induced gains in muscle mass and strength in healthy adults.', authorString: 'Morton RW, Murphy KT, McKellar SR.', pubYear: '2018',
+  journalInfo: { journal: { medlineAbbreviation: 'Br J Sports Med' } }, pubTypeList: { pubType: ['Meta-Analysis', 'Systematic Review'] }, isOpenAccess: 'Y', citedByCount: 900,
+  abstractText: 'Data from 49 studies with 1863 participants showed that dietary protein supplementation significantly increased changes in strength and muscle size during prolonged resistance exercise training. Protein supplementation beyond total protein intakes of 1.62 g/kg/day resulted in no further gains in fat-free mass.' };
+const [Q1, Q2] = PAPER.abstractText.split(/(?<=training\.) /);
 /** What the fake AI writes, told apart by the prompt. */
 function reply(body) {
+  if (/mencari riset/.test(body)) return /booking|jadwal/i.test(body.split('Ide:')[1] || '') ? '{"searches":[]}' : '{"searches":[[["protein intake"],["resistance training"]]]}';
+  if (/membaca abstrak/.test(body)) return JSON.stringify({ papers: [{ n: 1, answer: 'Di atas 1,6 g per kg sehari, tambahan otot tidak makin besar.', quotes: [Q1, Q2], studies: 49, studiesQuote: Q1 }] });
+  if (/2 pertanyaan pendek/.test(body)) return '{"questions":["Pernah ada yang tanya kamu soal protein?","Dulu kamu sendiri makan protein berapa banyak?"]}';
+  if (/menulis carousel/.test(body) && /Jenis: Coach/.test(body)) {
+    const pic = t => ((body.split(t + ' yang ada')[1] || '').match(/\): \\"([^"\\]+)\\"/) || [])[1] || '';
+    return JSON.stringify({ title: 'Protein secukupnya', slides: [['photo', 'Makin banyak protein, makin besar?', 'ternyata ada batasnya', '', pic('Foto')], ['pic', 'Kamu, habis lihat harga whey', 'pura-pura nggak lihat', '', pic('Meme')], ['number', '49 studi', '', 'Digabung jadi satu hasil, isinya 1.863 orang yang latihan beban.'], ['number', '1,6 g', '', 'protein per kg berat badan sehari. Di atas itu, tambahan ototnya tidak makin besar.', '', 1], ['title', 'Berat 60 kg? Sekitar 96 g sehari', '', 'Cukup kalikan berat badanmu dengan 1,6.'], ['end', 'Punyamu berapa gram?', 'tulis di komentar']]
+      .map(x => ({ layout: x[0], headline: x[1], hand: x[2], body: x[3] || '', pic: x[4] || '', paper: x[5] || 0 })) });
+  }
   if (/menulis carousel/.test(body)) {
     const n = Number((/Jumlah slide: (\d+)/.exec(body) || [0, 6])[1]);
     const S = [['phone', 'Klien booking sendiri', 'tanpa chat', 'Jadwal klien'], ['number', '7 chat', 'untuk satu jadwal'], ['title', 'Jam kosong kelihatan, klien tinggal pilih', 'beres'], ['phone', 'Aku tinggal buka jadwal', 'semua ada di sini', 'Beranda coach'], ['title', 'Waktuku balik ke latihan', 'bukan ke chat'], ['title', 'Sesi pindah? Klien geser sendiri', ''], ['title', 'Satu aplikasi', ''], ['title', 'Semua coach bisa', ''], ['title', 'Coba dulu', '']];
     return JSON.stringify({ title: 'Booking tanpa chat', slides: S.slice(0, n - 1).concat([['end', 'COBA GRATIS 14 HARI', 'lalu gratis untuk 3 klien']]).map(x => ({ layout: x[0], headline: x[1], hand: x[2], screen: x[3] || '' })) });
   }
   if (/menulis ulang SATU/.test(body)) return '{"headline":"Klien pilih jam sendiri","hand":"aku tinggal latih"}';
+  if (/menulis caption/.test(body) && /Jenis: Coach/.test(body)) return JSON.stringify({ caption: 'Protein itu penting, tapi ada batasnya.\n\nSekitar 1,6 g per kg berat badan sehari sudah cukup buat kebanyakan orang yang latihan beban.\n\nPunyamu berapa gram?', hashtags: '#protein #latihanbeban #gym' });
   if (/menulis caption/.test(body)) return JSON.stringify({ caption: 'Dulu satu jadwal bisa tujuh chat.\n\nSekarang klienku pilih jam sendiri, aku tinggal datang.\n\nCoba gratis di xnkcoach.id/daftar', hashtags: '#personaltrainer #coachpt #ptindonesia' });
   if (/post Threads/.test(body)) return '{"threads":"Kalian masih atur jadwal klien lewat chat? Aku dulu juga. Berapa chat biasanya untuk satu sesi?"}';
   if (/editor gaya/.test(body)) return '{"ok":false,"issues":["Kalimat kedua agak kaku."]}';
@@ -69,12 +83,14 @@ async function start(port, o) {
   files.publicBase = t => 'http://localhost:' + port + '/storage/v1/object/public/xnk-public/' + t + '/d/';
   const eng = engine0();   // the coach engine's own checks and previews, without any coach's data (T-3554)
   const app = createKontenApp({ sql, files, coaches: async () => 12, run: (fn, args, layer) => eng.instance({ tenant: '_', sheets: {}, props: {}, cache: {}, layer }).lookup(fn)(...args) });
-  const K = createKonten({ app, sql, files, rules: require(path.join(HERE, 'konten', 'rules.js')), write: require(path.join(HERE, 'adapters', 'konten-write.js')),
-    ai: { makeEngine: Ai.makeEngine, names: Ai.aiName, encKey: crypto.randomBytes(32).toString('base64'), fetch: fakeAi({ [GEM(1)]: { tier: 'paid' }, [GEM(2)]: { tier: 'free' }, [GROQ(1)]: { tier: 'free' } }, reply) },
+  const ai = fakeAi({ [GEM(1)]: { tier: 'paid' }, [GEM(2)]: { tier: 'free' }, [GROQ(1)]: { tier: 'free' } }, reply);
+  const K = createKonten({ app, riset: require(path.join(HERE, 'adapters', 'konten-riset.js')), sql, files, rules: require(path.join(HERE, 'konten', 'rules.js')), write: require(path.join(HERE, 'adapters', 'konten-write.js')),
+    ai: { makeEngine: Ai.makeEngine, names: Ai.aiName, encKey: crypto.randomBytes(32).toString('base64'), fetch: (u, i) => (/ebi\.ac\.uk/.test(u) ? Promise.resolve(new Response(JSON.stringify({ resultList: { result: [PAPER] } }))) : ai(u, i)) },
     pushKey: 'B' + 'x'.repeat(86), send: async (m) => { pushes.push(m); console.log('push →', m.payload.title, m.payload.body); return 'ok'; } });
   const ask = async (tok, fn, ...a) => { const r = await K.handle(JSON.stringify({ fn, args: fn === 'kontenLogin' ? a : [tok].concat(a) })); if (!r.ok) throw new Error(fn + ': ' + r.error); return r.data; };
   const tok = (await ask('', 'kontenLogin', '123456')).token;
-  if (!(o && o.empty)) for (const [i, p] of POSTS.entries()) await ask(tok, 'kontenSave', { cid: 'dev' + i, title: p[0], day: p[1] === null ? '' : day(p[1]), time: p[2], networks: p[3], status: p[4], pillar: p[5], caption: p[6], hashtags: p[7], notes: '' });
+  if (!(o && o.empty)) for (const [i, p] of POSTS.entries()) await ask(tok, 'kontenSave', { cid: 'dev' + i, title: p[0], day: p[1] === null ? '' : day(p[1]), time: p[2], networks: p[3], status: p[4], pillar: p[5], caption: p[6], hashtags: p[7], notes: '', kind: p[8] || 'xnk' });
+  if (!(o && o.empty)) await ask(tok, 'kontenStyleSave', { nama: '@jiz.dan', suara: '"aku", santai, seperti teman di gym', pembaca: '"kamu"', emoji: 'satu', panjang: 'pendek' }, 'coach');
   if (!(o && o.empty)) await seedApp(ask, tok);
   const engine = 'http://localhost:' + port + '/functions/v1/xnk-engine/', st = { down: false, slow: Number(process.env.KONTEN_DEV_SLOW || 0) };
   const TYPE = { '.css': 'text/css', '.js': 'text/javascript', '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };

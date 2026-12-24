@@ -236,7 +236,7 @@ else {
     assert.deepEqual(c.slides.map(x => [x.layout, x.screen]), [['phone', sid], ['title', ''], ['end', '']]);
     const asked = ai.calls.length;
     assert.ok(asked > 0);
-    assert.deepEqual(await helper('kontenAiWrite', 'caption', { idea: 'x' }), { caption: 'Chat bolak-balik itu capek.', hashtags: '#coachpt #ptindonesia' });
+    assert.deepEqual(await helper('kontenAiWrite', 'caption', { idea: 'x' }), { caption: 'Chat bolak-balik itu capek.', hashtags: '#coachpt #ptindonesia', issues: [] });
     assert.deepEqual(await helper('kontenAiWrite', 'threads', { idea: 'x' }), { threads: 'Siapa yang masih booking lewat chat?' });
     assert.deepEqual(await helper('kontenAiWrite', 'slide', { index: 0, slides: [{ layout: 'title', headline: 'Lama' }] }), { headline: 'Baru', hand: 'nah', body: '' });
     assert.deepEqual(await helper('kontenAiWrite', 'style', { caption: 'Ini gila, aku coba di xnkcoach.id/daftar' }), { issues: ['Kata terlarang: "gila"', 'Agak kaku'] });
