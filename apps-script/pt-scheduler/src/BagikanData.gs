@@ -281,6 +281,7 @@ function _shareAvatar_(url, fileId) {
     let blob = null;
     try { blob = f.getThumbnail(); } catch (e) {}
     if (!blob || !blob.getBytes().length) blob = f.getBlob();
+    if (typeof f.isPublic_ === 'function' && !f.isPublic_()) return '';   // hanya foto profil
     const bytes = blob.getBytes();
     if (bytes.length > 1500000) return '';
     return 'data:' + (blob.getContentType() || 'image/png') + ';base64,' + Utilities.base64Encode(bytes);

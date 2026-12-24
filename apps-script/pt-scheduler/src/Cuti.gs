@@ -305,8 +305,9 @@ function decideHoldRequest(token, holdId, approve, opts) {
 
 /** Bootstrap panel: hold yang aktif, direncanakan, atau diminta, untuk semua klien. Tanpa catatan. */
 function _holdsForAdmin_() {
-  const today = _todayWib_();
+  const today = _todayWib_(), ids = _scopeCoach_() ? _scopeMemberIds_() : null;   // lingkup coach
   return _holdRows_().filter(function(h) {
+    if (ids && !ids[String(h.memberId)]) return false;
     const st = _holdState_(h, today);
     return st === 'aktif' || st === 'rencana' || st === 'minta';
   }).map(function(h) { return _holdOut_(h, today, false); });

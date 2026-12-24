@@ -121,3 +121,16 @@ test('a real Turnstile site key (CI) is not reported as missing English text', (
   assert.deepEqual(r.missing, []);
   assert.ok(r.html.includes('0x4AAAAAAGtDqY4KSdXl2Gab'));
 });
+
+test('the English sign-up page has an English meta description', () => {
+  const O = 'https://xnkcoach.id';
+  const seo = SIG.signupFiles({}).files['daftar/index.html'].replace('</head>', `<meta property="og:locale" content="id_ID">\n<meta property="og:url" content="${O}/daftar/">\n<meta property="og:image:alt" content="Daftar XNK Coach: Pro 14 hari gratis">\n` +
+    `<script type="application/ld+json">{"@type":"WebPage","url":"${O}/daftar/","name":"Daftar sebagai coach","inLanguage":"id"}</script>\n` +
+    `<script type="application/ld+json">{"@type":"BreadcrumbList","itemListElement":[{"name":"Beranda","item":"${O}/"},{"name":"Daftar sebagai coach","item":"${O}/daftar/"}]}</script>\n</head>`);
+  const r = EN.enSignup(seo);
+  assert.ok(!/daftar\/"|Beranda|Daftar sebagai|id_ID|hari gratis/.test(r.html.replace(/<link rel="alternate" hreflang="id"[^>]*>/, '')), 'Indonesian share data left');
+  const m = r.html.match(/<meta name="description" content="([^"]*)"/);
+  assert.ok(m && /^Create your XNK Coach account/.test(m[1]), m && m[1]);
+  assert.ok(!/Buat akun/.test(r.html));
+  assert.ok(r.html.includes('<meta property="og:url" content="https://xnkcoach.id/en/signup/"'));
+});

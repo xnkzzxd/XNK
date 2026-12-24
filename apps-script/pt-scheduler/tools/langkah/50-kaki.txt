@@ -1,0 +1,490 @@
+0024 Bench Front Squat (Barbell)
+- Berdiri di depan bangku, bar di bahu depan, lengan disilang menahan bar.
+- Sentuh bangku sebentar dengan bokong, turun pelan sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Stand in front of a bench, bar on the front of the shoulders, arms crossed over it.
+= Lower slowly until the glutes touch the bench as you breathe in.
+= Push through the heels to stand up as you breathe out.
+0026 Bench Squat (Barbell)
+- Berdiri di depan bangku, bar di punggung atas, kaki selebar bahu.
+- Sentuh bangku sebentar dengan bokong, turun pelan sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Stand in front of a bench, bar on the upper back, feet shoulder-width apart.
+= Lower slowly until the glutes touch the bench as you breathe in.
+= Push through the heels to stand up as you breathe out.
+0039 Front Chest Squat (Barbell)
+- Bar di bahu depan, siku mengarah ke depan, kaki selebar bahu.
+- Turun sampai paha sejajar lantai, punggung lurus, sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Bar on the front of the shoulders, elbows forward, feet shoulder-width apart.
+= Squat until the thighs are parallel to the floor, back straight, as you breathe in.
+= Push through the heels to stand up as you breathe out.
+1461 Full Squat (Barbell)
+- Bar di punggung atas, kaki selebar bahu, ujung kaki sedikit keluar.
+- Turun sedalam yang nyaman, lutut searah ujung kaki, sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Bar on the upper back, feet shoulder-width apart, toes slightly out.
+= Squat as low as is comfortable, knees in line with the toes, as you breathe in.
+= Push through the heels to stand up as you breathe out.
+1436 High Bar Squat (Barbell)
+- Letakkan bar tinggi di otot trapezius, kaki selebar bahu, dada tegak.
+- Turun sampai paha sejajar lantai, punggung lurus, sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Rest the bar high on the traps, feet shoulder-width apart, chest up.
+= Squat until the thighs are parallel to the floor, back straight, as you breathe in.
+= Push through the heels to stand up as you breathe out.
+0051 Jefferson Squat (Barbell)
+- Berdiri mengangkangi bar, satu tangan pegang di depan, satu di belakang badan.
+- Turun sampai paha sejajar lantai, punggung lurus, sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Straddle the bar, one hand holding it in front of you and one behind.
+= Squat until the thighs are parallel to the floor, back straight, as you breathe in.
+= Push through the heels to stand up as you breathe out.
+1435 Low Bar Squat (Barbell)
+- Letakkan bar sedikit di bawah trapezius, di atas bahu belakang, kaki selebar bahu.
+- Dorong pinggul ke belakang, turun sampai paha sejajar lantai sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Rest the bar just below the traps, on the rear delts, feet shoulder-width apart.
+= Push the hips back and squat to parallel as you breathe in.
+= Push through the heels to stand up as you breathe out.
+0063 Narrow Stance Squat (Barbell)
+- Bar di punggung atas, kaki lebih rapat dari lebar bahu.
+- Turun sampai paha sejajar lantai, punggung lurus, sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Bar on the upper back, feet closer than shoulder-width.
+= Squat until the thighs are parallel to the floor, back straight, as you breathe in.
+= Push through the heels to stand up as you breathe out.
+0101 Speed Squat (Barbell)
+- Bar ringan di punggung atas, kaki selebar bahu, perut kencang.
+- Turun sampai paha sejajar lantai, punggung lurus, sambil tarik napas.
+- Berdiri secepat mungkin dengan gerakan terkontrol sambil buang napas.
+= Light bar on the upper back, feet shoulder-width apart, abs tight.
+= Squat until the thighs are parallel to the floor, back straight, as you breathe in.
+= Stand up as fast as you can with control as you breathe out.
+0102 Squat - On Knees (Barbell)
+- Berlutut di alas empuk, bar di punggung atas, perut kencang.
+- Dorong pinggul ke belakang sampai bokong dekat ke tumit sambil tarik napas.
+- Dorong pinggul ke depan sampai badan tegak sambil buang napas.
+= Kneel on a soft pad with the bar on the upper back, abs tight.
+= Sit the hips back towards the heels as you breathe in.
+= Drive the hips forward until you are upright as you breathe out.
+0124 Wide Squat (Barbell)
+- Bar di punggung atas, kaki lebih lebar dari bahu, ujung kaki keluar.
+- Turun sampai paha sejajar lantai, punggung lurus, sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Bar on the upper back, feet wider than the shoulders, toes out.
+= Squat until the thighs are parallel to the floor, back straight, as you breathe in.
+= Push through the heels to stand up as you breathe out.
+0127 Zercher Squat (Barbell)
+- Pegang bar di lipatan siku, dekat badan, kaki selebar bahu.
+- Turun sampai paha sejajar lantai, punggung lurus, sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Hold the bar in the crooks of the elbows, close to the body, feet shoulder-width.
+= Squat until the thighs are parallel to the floor, back straight, as you breathe in.
+= Push through the heels to stand up as you breathe out.
+1644 Squatting Curl (Cable)
+- Katrol paling bawah, jongkok menghadap mesin, siku bertumpu di paha dalam.
+- Tetap jongkok, tekuk siku dan tarik gagang ke bahu sambil buang napas.
+- Luruskan lengan pelan sambil tarik napas.
+= Pulley at the bottom, squat facing the machine, elbows resting on the inner thighs.
+= Stay in the squat and curl the handle to the shoulders as you breathe out.
+= Straighten the arms slowly as you breathe in.
+3769 Curtsey Squat
+- Berdiri tegak, kedua tangan di depan dada.
+- Silangkan satu kaki ke belakang, tekuk kedua lutut sambil tarik napas.
+- Dorong kaki depan sampai berdiri sambil buang napas, lalu ganti kaki.
+= Stand tall with the hands in front of the chest.
+= Cross one leg behind the other and bend both knees as you breathe in.
+= Push up through the front foot as you breathe out, then switch legs.
+0291 Bench Squat (Dumbbell)
+- Berdiri di depan bangku, dumbbell di samping badan, kaki selebar bahu.
+- Sentuh bangku sebentar dengan bokong, turun pelan sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Stand in front of a bench, dumbbells at your sides, feet shoulder-width apart.
+= Lower slowly until the glutes touch the bench as you breathe in.
+= Push through the heels to stand up as you breathe out.
+1655 Bicep Curl Squat (Dumbbell)
+- Kaki selebar bahu, dumbbell di samping badan, turun ke posisi squat.
+- Berdiri sambil menekuk siku, angkat dumbbell ke bahu, buang napas.
+- Turunkan dumbbell, lalu turun lagi ke squat sambil tarik napas.
+= Feet shoulder-width apart, dumbbells at your sides, lower into a squat.
+= Stand up and curl the dumbbells to the shoulders as you breathe out.
+= Lower the dumbbells, then squat again as you breathe in.
+2803 Supported Squat (Dumbbell)
+- Kunci betis di bantalan alat, pegang dumbbell di depan dada.
+- Duduk ke belakang sampai paha sejajar lantai, badan tegak, sambil tarik napas.
+- Luruskan lutut sampai berdiri sambil buang napas.
+= Lock the lower legs into the pads and hold a dumbbell at the chest.
+= Sit back until the thighs are parallel to the floor, torso tall, as you breathe in.
+= Straighten the knees to stand up as you breathe out.
+3194 Frankenstein Squat (Barbell)
+- Bar di bahu depan, kedua lengan lurus ke depan tanpa memegang bar.
+- Turun dengan badan tetap tegak supaya bar tidak jatuh, sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Rest the bar on the front of the shoulders, arms straight ahead, hands off the bar.
+= Squat with the torso upright so the bar stays put, as you breathe in.
+= Push through the heels to stand up as you breathe out.
+0533 Front Squat (Kettlebell)
+- Pegang dua kettlebell di depan bahu, siku dekat badan, kaki selebar bahu.
+- Turun sampai paha sejajar lantai, punggung lurus, sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Hold two kettlebells at the front of the shoulders, elbows in, feet shoulder-width.
+= Squat until the thighs are parallel to the floor, back straight, as you breathe in.
+= Push through the heels to stand up as you breathe out.
+3119 Potty Squat
+- Berdiri dengan kaki selebar bahu, lengan lurus ke depan.
+- Dorong pinggul ke belakang seperti mau duduk sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Stand with the feet shoulder-width apart, arms straight ahead.
+= Push the hips back as if sitting down as you breathe in.
+= Push through the heels to stand up as you breathe out.
+3132 Potty Squat - Support
+- Berdiri menghadap sandaran bangku, pegang dengan dua tangan untuk keseimbangan.
+- Dorong pinggul ke belakang seperti mau duduk sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Face a bench backrest and hold it with both hands for balance.
+= Push the hips back as if sitting down as you breathe in.
+= Push through the heels to stand up as you breathe out.
+0741 Closer Hack Squat (Machine)
+- Punggung menempel di sandaran, bahu di bawah bantalan, kedua kaki rapat.
+- Tekuk lutut, turun pelan sambil tarik napas.
+- Dorong lewat tumit sampai kaki hampir lurus sambil buang napas.
+= Back against the pad, shoulders under the rests, feet close together.
+= Bend the knees and lower slowly as you breathe in.
+= Push through the heels until the legs are almost straight as you breathe out.
+0744 Lying Squat (Machine)
+- Berbaring telentang, bahu menempel di bantalan, kaki selebar bahu di papan.
+- Dorong papan sampai kaki hampir lurus sambil buang napas.
+- Tekuk lutut pelan sambil tarik napas.
+= Lie on your back, shoulders against the pads, feet shoulder-width on the plate.
+= Push until the legs are almost straight as you breathe out.
+= Bend the knees slowly as you breathe in.
+3281 Full Squat (Smith Machine)
+- Bar smith di punggung atas, kaki selebar bahu sedikit di depan bar.
+- Turun sedalam yang nyaman, dada tegak, sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Smith bar on the upper back, feet shoulder-width and slightly in front of the bar.
+= Squat as low as is comfortable, chest up, as you breathe in.
+= Push through the heels to stand up as you breathe out.
+0755 Hack Squat (Smith Machine)
+- Jongkok membelakangi bar smith, pegang bar di belakang kaki, dada tegak.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+- Turunkan bar pelan di belakang kaki sambil tarik napas.
+= Squat with the Smith bar behind the legs, grip it behind you, chest up.
+= Push through the heels to stand up as you breathe out.
+= Lower the bar slowly behind the legs as you breathe in.
+1434 Low Bar Squat (Smith Machine)
+- Bar smith sedikit di bawah trapezius, kaki selebar bahu.
+- Dorong pinggul ke belakang, turun sampai paha sejajar lantai sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Smith bar just below the traps, feet shoulder-width apart.
+= Push the hips back and squat to parallel as you breathe in.
+= Push through the heels to stand up as you breathe out.
+3142 Sumo Squat (Smith Machine)
+- Bar smith di punggung atas, kaki lebih lebar dari bahu, ujung kaki keluar.
+- Turun dengan lutut terbuka searah ujung kaki sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Smith bar on the upper back, feet wider than the shoulders, toes out.
+= Squat with the knees open in line with the toes as you breathe in.
+= Push through the heels to stand up as you breathe out.
+1705 Squat - Bosu Ball
+- Berdiri di sisi datar bosu, kaki selebar bahu, lengan lurus ke depan.
+- Turun pelan sambil menjaga keseimbangan dan tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Stand on the flat side of a Bosu ball, feet shoulder-width, arms straight ahead.
+= Squat slowly, keep your balance and breathe in.
+= Push through the heels to stand up as you breathe out.
+1685 Squat to Overhead Reach
+- Kaki selebar bahu, turun ke squat, lengan di antara kaki.
+- Berdiri sampai jinjit, kedua lengan lurus ke atas, sambil buang napas.
+- Turun lagi ke squat sambil tarik napas.
+= Feet shoulder-width apart, squat down with the arms between the legs.
+= Stand up onto the toes and reach both arms overhead as you breathe out.
+= Squat down again as you breathe in.
+1686 Squat to Overhead Reach - Twist
+- Kaki selebar bahu, turun ke squat, dada tegak.
+- Berdiri, angkat lengan ke atas dan putar badan ke satu sisi sambil buang napas.
+- Turun lagi ke squat sambil tarik napas, lalu putar ke sisi lain.
+= Feet shoulder-width apart, squat down with the chest up.
+= Stand up, reach overhead and turn to one side as you breathe out.
+= Squat again as you breathe in, then turn to the other side.
+3643 Cossack Squat (Weighted)
+- Kaki sangat lebar, pegang beban di depan dada.
+- Tekuk satu lutut ke samping, kaki lain tetap lurus, sambil tarik napas.
+- Dorong kaki yang ditekuk ke tengah sambil buang napas, lalu ganti sisi.
+= Take a very wide stance and hold a weight at the chest.
+= Bend one knee to the side, other leg straight, as you breathe in.
+= Push back to the middle as you breathe out, then switch sides.
+0852 Squat (Weighted)
+- Berdiri di dua bangku, beban tergantung dari sabuk di antara kaki.
+- Turun sampai paha sejajar lantai, punggung lurus, sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas.
+= Stand on two benches with a weight hanging from a belt between the legs.
+= Squat until the thighs are parallel to the floor, back straight, as you breathe in.
+= Push through the heels to stand up as you breathe out.
+0987 Split Squat - One Arm, Single Leg (Band)
+- Punggung kaki belakang di atas kotak, band di bawah kaki depan, pegang satu tangan.
+- Tekuk lutut depan, turun pelan dengan badan tegak sambil tarik napas.
+- Dorong lewat tumit kaki depan sambil buang napas. Selesaikan satu sisi, lalu ganti.
+= Back foot on a box, band under the front foot, held in one hand.
+= Bend the front knee and lower slowly, torso tall, as you breathe in.
+= Push up through the front heel as you breathe out. Finish one side, then switch.
+1001 Single Leg Split Squat (Band)
+- Punggung kaki belakang di atas kotak, band di bawah kaki depan, pegang dua ujungnya.
+- Tekuk lutut depan, turun pelan dengan badan tegak sambil tarik napas.
+- Dorong lewat tumit kaki depan sambil buang napas. Selesaikan satu sisi, lalu ganti.
+= Back foot on a box, band under the front foot, one end in each hand.
+= Bend the front knee and lower slowly, torso tall, as you breathe in.
+= Push up through the front heel as you breathe out. Finish one side, then switch.
+1008 Step Up (Band)
+- Injak band dengan satu kaki di atas kotak, pegang ujungnya di depan bahu.
+- Naik ke kotak lewat tumit kaki depan sambil buang napas.
+- Turun pelan sambil tarik napas. Selesaikan satu sisi, lalu ganti.
+= Stand on the band with one foot on a box, ends held at the shoulders.
+= Step up through the front heel as you breathe out.
+= Step down slowly as you breathe in. Finish one side, then switch.
+1410 Lateral Lunge (Barbell)
+- Bar di punggung atas, kaki selebar pinggul.
+- Langkah lebar ke samping, tekuk lutut itu, kaki lain lurus, sambil tarik napas.
+- Dorong kaki itu untuk kembali ke tengah sambil buang napas, lalu ganti sisi.
+= Bar on the upper back, feet hip-width apart.
+= Step wide to the side and bend that knee, other leg straight, as you breathe in.
+= Push off that foot back to the middle as you breathe out, then switch sides.
+0068 One Leg Squat (Barbell)
+- Bar di punggung atas, punggung kaki belakang bertumpu di bangku.
+- Tekuk lutut depan sampai paha sejajar lantai sambil tarik napas.
+- Dorong lewat tumit kaki depan sambil buang napas. Selesaikan satu sisi, lalu ganti.
+= Bar on the upper back, back foot resting on a bench.
+= Bend the front knee until the thigh is parallel to the floor as you breathe in.
+= Push up through the front heel as you breathe out. Finish one side, then switch.
+0077 Deficit Reverse Lunge (Barbell)
+- Berdiri di atas step, bar di punggung atas.
+- Langkahkan satu kaki ke belakang, tekuk kedua lutut sambil tarik napas.
+- Dorong kaki depan untuk kembali ke step sambil buang napas, lalu ganti kaki.
+= Stand on a step with the bar on the upper back.
+= Step one foot back to the floor and bend both knees as you breathe in.
+= Push through the front foot back onto the step as you breathe out, then switch.
+0098 Side Split Squat (Barbell)
+- Bar di punggung atas, kaki sangat lebar, ujung kaki keluar.
+- Tekuk satu lutut, pindahkan berat badan ke sisi itu sambil tarik napas.
+- Dorong kembali ke tengah sambil buang napas, lalu ganti sisi.
+= Bar on the upper back, very wide stance, toes out.
+= Bend one knee and shift your weight to that side as you breathe in.
+= Push back to the middle as you breathe out, then switch sides.
+2810 Split Squat (Barbell)
+- Satu kaki di depan bar, satu di belakang; pegang bar di antara kaki.
+- Tekuk kedua lutut sampai lutut belakang hampir menyentuh lantai sambil tarik napas.
+- Dorong lewat tumit kaki depan sambil buang napas. Selesaikan satu sisi, lalu ganti.
+= One foot in front of the bar and one behind, holding it between the legs.
+= Bend both knees until the back knee nearly touches the floor as you breathe in.
+= Push up through the front heel as you breathe out. Finish one side, then switch.
+0114 Step Up (Barbell)
+- Bar di punggung atas, satu kaki rata di atas bangku.
+- Naik lewat tumit sampai kaki lurus sambil buang napas.
+- Turun pelan sambil tarik napas, lalu ganti kaki.
+= Bar on the upper back, one whole foot on the bench.
+= Step up through the heel until the leg is straight as you breathe out.
+= Step down slowly as you breathe in, then switch legs.
+1651 Bicep Curl Lunge - Bowling Motion (Dumbbell)
+- Berdiri tegak, tahan dumbbell di depan bahu dengan siku ditekuk.
+- Langkah maju ke lunge sambil mengayun dumbbell turun ke samping, tarik napas.
+- Dorong kaki depan, angkat lagi dumbbell ke bahu sambil buang napas. Ganti kaki.
+= Stand tall with the dumbbells curled up at the shoulders.
+= Lunge forward and swing the dumbbells down by your sides as you breathe in.
+= Push back up and curl the dumbbells again as you breathe out. Switch legs.
+3635 Contralateral Forward Lunge (Dumbbell)
+- Pegang satu dumbbell di satu tangan, tangan lain di pinggang.
+- Langkahkan kaki di sisi berlawanan ke depan, tekuk kedua lutut, tarik napas.
+- Dorong lewat tumit kaki depan sambil buang napas. Selesaikan satu sisi, lalu ganti.
+= Hold one dumbbell in one hand, the other hand on the hip.
+= Lunge forward with the leg opposite the dumbbell as you breathe in.
+= Push up through the front heel as you breathe out. Finish one side, then switch.
+1732 Forward Lunge Triceps Extension (Dumbbell)
+- Berdiri, dumbbell di belakang kepala, siku mengarah ke atas.
+- Langkah maju ke lunge sambil meluruskan lengan ke atas, buang napas.
+- Tekuk siku dan kembali berdiri sambil tarik napas, lalu ganti kaki.
+= Stand with the dumbbells behind the head, elbows pointing up.
+= Lunge forward and straighten the arms overhead as you breathe out.
+= Bend the elbows and step back as you breathe in, then switch legs.
+1658 Lunge - Bicep Curl (Dumbbell)
+- Berdiri tegak, dumbbell di samping badan.
+- Langkah maju ke lunge sambil menekuk siku, angkat dumbbell ke bahu, buang napas.
+- Turunkan dumbbell dan kembali berdiri sambil tarik napas, lalu ganti kaki.
+= Stand tall with the dumbbells at your sides.
+= Lunge forward and curl the dumbbells to the shoulders as you breathe out.
+= Lower the dumbbells and step back as you breathe in, then switch legs.
+0411 Single Leg Squat (Dumbbell)
+- Berdiri satu kaki, kaki lain lurus ke depan, dumbbell di satu tangan.
+- Tekuk lutut, turun pelan sedalam yang terkontrol sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas. Ganti kaki.
+= Stand on one leg, other leg straight ahead, a dumbbell in one hand.
+= Bend the knee and lower as far as you can control as you breathe in.
+= Push through the heel to stand up as you breathe out. Switch legs.
+1684 Step Up Single Leg Balance - Bicep Curl (Dumbbell)
+- Satu kaki rata di atas bangku, dumbbell di samping badan.
+- Naik, angkat lutut lain dan tekuk siku ke bahu sambil buang napas.
+- Turunkan dumbbell dan kaki pelan sambil tarik napas, lalu ganti kaki.
+= One whole foot on the bench, dumbbells at your sides.
+= Step up, lift the other knee and curl the dumbbells as you breathe out.
+= Lower the dumbbells and step down as you breathe in, then switch legs.
+0431 Step Up (Dumbbell)
+- Satu kaki rata di atas bangku, dumbbell di samping badan.
+- Naik lewat tumit sampai berdiri di bangku sambil buang napas.
+- Turun pelan sambil tarik napas, lalu ganti kaki.
+= One whole foot on the bench, dumbbells at your sides.
+= Step up through the heel until you stand on the bench as you breathe out.
+= Step down slowly as you breathe in, then switch legs.
+2796 Step Up Lunge (Dumbbell)
+- Punggung kaki belakang di bangku belakang, dumbbell di samping badan.
+- Pindahkan kaki depan ke bangku depan dan dorong naik sambil buang napas.
+- Turunkan kaki depan ke lantai sambil tarik napas. Selesaikan satu sisi, lalu ganti.
+= Back foot on the bench behind you, dumbbells at your sides.
+= Step the front foot onto the front bench and push up as you breathe out.
+= Step the front foot down as you breathe in. Finish one side, then switch.
+2812 Step Up Split Squat (Dumbbell)
+- Punggung kaki belakang di bangku belakang, dumbbell di samping badan.
+- Tekuk lutut untuk split squat, lalu naikkan kaki depan ke bangku depan.
+- Dorong naik sambil buang napas, turun pelan. Selesaikan satu sisi, lalu ganti.
+= Back foot on the bench behind you, dumbbells at your sides.
+= Bend the knee into a split squat, then step the front foot onto the front bench.
+= Push up as you breathe out, step down slowly. Finish one side, then switch.
+3470 Forward Lunge
+- Berdiri tegak, kedua tangan di pinggang.
+- Langkah maju, tekuk kedua lutut sekitar 90 derajat sambil tarik napas.
+- Dorong kaki depan untuk kembali berdiri sambil buang napas, lalu ganti kaki.
+= Stand tall with the hands on the hips.
+= Step forward and bend both knees to about 90 degrees as you breathe in.
+= Push off the front foot to stand up as you breathe out, then switch legs.
+0536 Lunge Pass Through (Kettlebell)
+- Berdiri tegak, pegang kettlebell di satu tangan.
+- Langkah maju ke lunge, oper kettlebell lewat bawah paha depan, tarik napas.
+- Dorong kaki depan untuk kembali berdiri sambil buang napas, lalu ganti kaki.
+= Stand tall with a kettlebell in one hand.
+= Lunge forward and pass the kettlebell under the front thigh as you breathe in.
+= Push off the front foot to stand up as you breathe out, then switch legs.
+0544 Pistol Squat (Kettlebell)
+- Pegang kettlebell di depan dada, berdiri satu kaki, kaki lain lurus ke depan.
+- Turun pelan sedalam yang terkontrol, tumit menempel, sambil tarik napas.
+- Dorong lewat tumit sampai berdiri sambil buang napas. Ganti kaki.
+= Hold a kettlebell at the chest, stand on one leg, other leg straight ahead.
+= Squat as low as you can control, heel down, as you breathe in.
+= Push through the heel to stand up as you breathe out. Switch legs.
+1688 Lunge - Twist
+- Berdiri tegak, perut kencang.
+- Langkah maju ke lunge, putar badan ke arah kaki depan sambil tarik napas.
+- Dorong kaki depan untuk kembali berdiri sambil buang napas, lalu ganti kaki.
+= Stand tall with the abs tight.
+= Lunge forward and turn the torso towards the front leg as you breathe in.
+= Push off the front foot to stand up as you breathe out, then switch legs.
+1476 One Leg Squat
+- Punggung kaki belakang di atas kotak, tangan di pinggang.
+- Tekuk lutut depan sampai paha sejajar lantai sambil tarik napas.
+- Dorong lewat tumit kaki depan sambil buang napas. Selesaikan satu sisi, lalu ganti.
+= Back foot on a box, hands on the hips.
+= Bend the front knee until the thigh is parallel to the floor as you breathe in.
+= Push up through the front heel as you breathe out. Finish one side, then switch.
+0768 Single Leg Split Squat (Smith Machine)
+- Bar smith di punggung atas, punggung kaki belakang di bangku.
+- Tekuk lutut depan sampai paha sejajar lantai sambil tarik napas.
+- Dorong lewat tumit kaki depan sambil buang napas. Selesaikan satu sisi, lalu ganti.
+= Smith bar on the upper back, back foot on a bench.
+= Bend the front knee until the thigh is parallel to the floor as you breathe in.
+= Push up through the front heel as you breathe out. Finish one side, then switch.
+2368 Split Squat
+- Satu kaki jauh di depan, satu di belakang, badan tegak.
+- Tekuk kedua lutut sampai lutut belakang hampir menyentuh lantai sambil tarik napas.
+- Dorong lewat tumit kaki depan sambil buang napas. Selesaikan satu sisi, lalu ganti.
+= One foot well in front, one behind, torso tall.
+= Bend both knees until the back knee nearly touches the floor as you breathe in.
+= Push up through the front heel as you breathe out. Finish one side, then switch.
+0809 Suspended Split Squat
+- Masukkan punggung kaki belakang ke tali suspensi, berdiri di kaki depan.
+- Tekuk lutut depan, turun pelan dengan badan tegak sambil tarik napas.
+- Dorong lewat tumit kaki depan sambil buang napas. Selesaikan satu sisi, lalu ganti.
+= Put the back foot in the suspension strap and stand on the front leg.
+= Bend the front knee and lower slowly, torso tall, as you breathe in.
+= Push up through the front heel as you breathe out. Finish one side, then switch.
+2287 Alternate Leg Press (Machine)
+- Duduk, punggung menempel, telapak kaki rata di papan.
+- Dorong papan dengan satu kaki sampai hampir lurus sambil buang napas.
+- Tekuk lutut pelan sambil tarik napas, lalu ganti kaki.
+= Sit back against the pad with the feet flat on the platform.
+= Press with one leg until it is almost straight as you breathe out.
+= Bend the knee slowly as you breathe in, then switch legs.
+1425 Single Leg Press (45°)
+- Punggung menempel di sandaran, satu kaki rata di tengah papan.
+- Tekuk lutut, turunkan papan pelan sambil tarik napas.
+- Dorong sampai hampir lurus sambil buang napas. Selesaikan satu sisi, lalu ganti.
+= Back against the pad, one foot flat in the middle of the platform.
+= Bend the knee and lower the platform slowly as you breathe in.
+= Press until almost straight as you breathe out. Finish one side, then switch.
+0740 Leg Press - Wide Stance (45°)
+- Punggung menempel, kaki lebih lebar dari bahu, ujung kaki sedikit keluar.
+- Tekuk lutut, turunkan papan pelan sambil tarik napas.
+- Dorong papan sampai kaki hampir lurus sambil buang napas.
+= Back against the pad, feet wider than the shoulders, toes slightly out.
+= Bend the knees and lower the platform slowly as you breathe in.
+= Press until the legs are almost straight as you breathe out.
+0760 Leg Press (Smith Machine)
+- Berbaring telentang di bawah bar smith, telapak kaki di bar, kunci pengaman dipasang.
+- Tekuk lutut, turunkan bar pelan sambil tarik napas.
+- Dorong bar ke atas sampai kaki hampir lurus sambil buang napas.
+= Lie under the Smith bar, soles on the bar, with the safety stops set.
+= Bend the knees and lower the bar slowly as you breathe in.
+= Press the bar up until the legs are almost straight as you breathe out.
+3007 Leg Extension (Band)
+- Duduk di bangku, band melingkari kedua pergelangan kaki.
+- Luruskan satu lutut ke depan melawan band sambil buang napas.
+- Kembali pelan sambil tarik napas. Selesaikan satu sisi, lalu ganti.
+= Sit on a bench with a loop band around both ankles.
+= Straighten one knee against the band as you breathe out.
+= Return slowly as you breathe in. Finish one side, then switch.
+1489 Sissy Squat
+- Pegang sandaran untuk keseimbangan, angkat tumit.
+- Tekuk lutut ke depan, condongkan badan lurus ke belakang sambil tarik napas.
+- Luruskan lutut sampai tegak lagi sambil buang napas.
+= Hold a support for balance and rise onto the toes.
+= Bend the knees forward and lean back in a straight line as you breathe in.
+= Straighten the knees to come back up as you breathe out.
+0628 Monster Walk
+- Lutut sedikit ditekuk, tangan di pinggang, perut kencang.
+- Langkah lebar ke samping dengan pinggul tetap rata.
+- Susul pelan dengan kaki lain, napas teratur. Lanjutkan, lalu ganti arah.
+= Knees slightly bent, hands on the hips, abs tight.
+= Take a wide step to the side with the hips level.
+= Follow slowly with the other foot, breathing steadily. Go on, then change direction.
+3006 Seated Hip Abduction (Band)
+- Duduk tegak di bangku, band melingkari paha di atas lutut.
+- Dorong kedua lutut ke luar melawan band sambil buang napas.
+- Rapatkan lutut pelan sambil tarik napas.
+= Sit tall on a bench with a band around the thighs above the knees.
+= Push both knees out against the band as you breathe out.
+= Bring the knees back in slowly as you breathe in.
+0710 Side Hip Abduction
+- Berbaring menyamping, bertumpu di lengan bawah, tangan lain di lantai depan badan.
+- Angkat kaki atas lurus ke samping sambil buang napas.
+- Turunkan pelan sambil tarik napas. Selesaikan satu sisi, lalu ganti.
+= Lie on your side, propped on the forearm, other hand on the floor in front.
+= Raise the top leg straight up as you breathe out.
+= Lower slowly as you breathe in. Finish one side, then switch.
+1427 Straight Leg Outer Hip Abductor
+- Berdiri tegak, silangkan satu kaki di belakang kaki lain.
+- Dorong pinggul ke samping, condongkan badan sampai pinggul luar terasa tertarik.
+- Tahan sambil bernapas teratur, kembali tegak, lalu ganti sisi.
+= Stand tall and cross one leg behind the other.
+= Push the hip out and lean until you feel a stretch on the outer hip.
+= Hold and breathe steadily, come back up, then switch sides.
+3667 Side Lying Hip Adduction
+- Berbaring menyamping, kaki atas ditekuk dan ditapakkan di depan.
+- Angkat kaki bawah lurus ke atas sambil buang napas.
+- Turunkan pelan sambil tarik napas. Selesaikan satu sisi, lalu ganti.
+= Lie on your side with the top leg bent and its foot on the floor in front.
+= Raise the straight bottom leg as you breathe out.
+= Lower slowly as you breathe in. Finish one side, then switch.
+1775 Side Plank Hip Adduction
+- Side plank di lengan bawah, kaki atas bertumpu di bangku.
+- Angkat kaki bawah sampai menyentuh bangku sambil buang napas.
+- Turunkan pelan sambil tarik napas. Selesaikan satu sisi, lalu ganti.
+= Side plank on the forearm with the top foot resting on a bench.
+= Raise the bottom leg up to the bench as you breathe out.
+= Lower slowly as you breathe in. Finish one side, then switch.

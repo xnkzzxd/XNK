@@ -419,8 +419,7 @@ function adminLogin(pin) {
     throw new Error('Terlalu banyak percobaan PIN salah. Coba lagi dalam 10 menit.');
   }
   const coachHit = _safeEqual_(String(pin == null ? '' : pin).trim(), stored) ? null : _coachByPin_(String(pin == null ? '' : pin).trim());
-  if (coachHit) {   // Fase AE: PIN coach → token yang membawa ID coach
-    cache.remove('admin_login_fails');
+  if (coachHit) {   // Fase AE: PIN coach → token yang membawa ID coach.
     return {
       token: _issueToken_({ r: 'admin', c: String(coachHit.id), v: _coachPinVersion_(coachHit.id), exp: Date.now() + _numProp_('ADMIN_SESSION_DAYS', ADMIN_SESSION_DAYS) * 86400000 }),
       me: { role: 'coach', coachId: String(coachHit.id), name: coachHit.name }
@@ -7649,7 +7648,11 @@ function _parseProgramDays_(input) {
 function _programItemFromRow_(r) {
   const it = { n: Number(r[4]), gerakan: String(r[5]), set: Number(r[6]) || 0, rep: String(r[7]), catatan: String(r[8] || ''), video: String(r[9] || ''), exId: String(r[11] || '') };
   // Fase U: nama manual yang persis sama dengan pustaka (atau alias coach) memakai Exercise ID itu.
-  if (!it.exId && it.gerakan) it.exId = _exResolve_('', it.gerakan, '', '').exId;
+  if (!it.exId && it.gerakan) {
+    const rs = _exResolve_('', it.gerakan, '', '');
+    it.exId = rs.exId;
+    if (!rs.exId && rs.like) it.like = rs.like;   // Fase AP: gerakan termirip, hanya untuk peta otot di berkas program
+  }
   const num = function(v) { return v === '' || v == null || isNaN(Number(v)) ? '' : Number(v); };
   let skema = [];
   try { const p = r[18] ? JSON.parse(String(r[18])) : []; if (Array.isArray(p)) skema = p.map(function(x) { return { rep: num(x.rep), kg: num(x.kg), w: x.w ? 1 : 0 }; }); } catch (e) { skema = []; }
@@ -7848,7 +7851,8 @@ function _programFor_(row) {
   // Fase AI (T-2952): pilihan tukar dihitung di sini supaya logger bisa menukar tanpa sinyal.
   let swaps = null;
   try { swaps = _tukarOptionsFor_(row, p.days, own); } catch (e) { swaps = null; }
-  return { days: p.days, today: today, done: done, updatedAt: p.updatedAt, own: own, explore: _exploreTemplates_().concat(_tplExploreFor_(row)), swaps: swaps };
+  return { days: p.days, today: today, done: done, updatedAt: p.updatedAt, own: own, explore: _exploreTemplates_().concat(_tplExploreFor_(row)), swaps: swaps,
+    file: !_planFeatOff_('report') };   // Fase AP: klien boleh menyimpan programnya sebagai berkas
 }
 
 /** Template yang dibuka coach untuk Jelajahi: isi program saja (tanpa data klien). */
@@ -8734,9 +8738,9 @@ function _workoutHubList_() {
 }
 
 function _feedbackSummary_(nowMs) {
-  const names = {};
-  _getMembersAll_().forEach(function(m) { names[String(m.id).trim()] = m.name; });
-  const all = _readSheetRows_('SessionRatings', _ratingFromRow_, null).filter(function(r) { const t = new Date(r.dibuat).getTime(); return !isNaN(t) && nowMs - t <= 30 * 86400000; })
+  const names = {}, scoped = !!_scopeCoach_();
+  _scopeMembers_(_getMembersAll_()).forEach(function(m) { names[String(m.id).trim()] = m.name; });   // lingkup coach
+  const all = _readSheetRows_('SessionRatings', _ratingFromRow_, null).filter(function(r) { const t = new Date(r.dibuat).getTime(); return (!scoped || names[r.memberId] != null) && !isNaN(t) && nowMs - t <= 30 * 86400000; })
     .sort(function(a, b) { return a.dibuat < b.dibuat ? 1 : -1; });
   const avg = all.length ? Math.round(all.reduce(function(s, r) { return s + r.bintang; }, 0) / all.length * 10) / 10 : null;
   return { count: all.length, avg: avg, recent: all.slice(0, 5).map(function(r) { return { name: names[r.memberId] || r.memberId, tanggal: r.tanggal, bintang: r.bintang, komentar: r.komentar }; }) };

@@ -235,6 +235,7 @@ function buildXnkcoach(opts) {
   // The market's planned addresses (Open.md §2) lead to the existing search: the coach list in the landing's Masuk sheet (#masuk opens it) and the city pages.
   if (opts.hub) redirects += '/cari /#masuk 301\n/cari/ /#masuk 301\n/kota/:city /personal-trainer/:city/ 301\n/kota/:city/ /personal-trainer/:city/ 301\n';
   fs.writeFileSync(path.join(out, '_redirects'), redirects);
+  fs.writeFileSync(path.join(out, '_headers'), require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'build-app.js')).HEADERS);
   if (!opts.hub) fs.writeFileSync(path.join(out, 'robots.txt'), 'User-agent: *\nDisallow: /xnk/\nDisallow: /demo/\n');
   // Cloudflare may publish the branch as a Worker with static assets (what its "Create" screen makes by default) or as
   // Pages. This config makes "npx wrangler deploy" serve the files as they are, with no build step; Pages ignores it.
