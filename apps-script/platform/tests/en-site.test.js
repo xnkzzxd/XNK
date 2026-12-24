@@ -42,6 +42,8 @@ test('with the flag only the Indonesian head, footer link and sitemap change', (
   const a = read(off, 'index.html'), b = read(on, 'index.html');
   const strip = h => h.replace(/<link rel="alternate" hreflang="[^"]*" href="[^"]*">\n?/g, '').replace(/<a href="\/en\/" hreflang="en">English<\/a>/, '');
   assert.equal(strip(b), strip(a));
+  assert.ok(/<footer[\s\S]*<a href="\/en\/" hreflang="en">English<\/a><\/nav>/.test(b), 'English link in the footer');
+  assert.equal((b.match(/hreflang="en">English</g) || []).length, 1);
   assert.ok(read(on, 'sitemap.xml').includes('<loc>https://xnkcoach.id/en/</loc>'));
   assert.ok(read(on, '_redirects').includes('/en /en/ 301'));
 });
