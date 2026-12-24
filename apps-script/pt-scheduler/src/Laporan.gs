@@ -137,7 +137,7 @@ function _reportCalc_(src) {
   const bw = body.find(function(b) { return b.key === 'berat'; }), wa = body.find(function(b) { return b.key === 'pinggang'; });
   if (bw && bw.awalTgl !== bw.akhirTgl) ringkas.push('Berat ' + (bw.ubah === 0 ? 'tetap' : (bw.ubah < 0 ? 'turun ' : 'naik ') + _rpNum_(Math.abs(bw.ubah)) + ' kg') + (wa && wa.awalTgl !== wa.akhirTgl && wa.ubah !== 0 ? ', lingkar pinggang ' + (wa.ubah < 0 ? 'turun ' : 'naik ') + _rpNum_(Math.abs(wa.ubah)) + ' cm' : '') + '.');
   if (makan && makan.hari) ringkas.push('Makan tercatat ' + makan.hari + ' dari ' + R.days + ' hari, rata-rata ' + makan.kal.toLocaleString('id-ID') + ' kkal' + (makan.targetKal ? ' (target ' + Math.round(makan.targetKal).toLocaleString('id-ID') + ')' : '') + '.');
-  if (holds.length) ringkas.push('Ada masa ' + holds.map(function(h) { return (h.jenis === 'sakit' ? 'sakit' : h.jenis === 'berhenti' ? 'nonaktif' : 'cuti') + ' ' + _holdDay_(h.mulai) + (h.sampai !== h.mulai ? '\u2013' + _holdDay_(h.sampai) : ''); }).join(', ') + '; streak tidak putus karenanya.');
+  if (holds.length) ringkas.push('Ada masa ' + holds.map(function(h) { return (h.jenis === 'sakit' ? 'sakit' : _holdIsOff_(h) ? 'nonaktif' : 'cuti') + ' ' + _holdDay_(h.mulai) + (h.sampai !== h.mulai ? '\u2013' + _holdDay_(h.sampai) : ''); }).join(', ') + '; streak tidak putus karenanya.');
   if (!ringkas.length) ringkas.push('Belum ada catatan di periode ini. Laporan berikutnya akan terisi setelah sesi dan catatan pertama.');
   const lastFokus = notes.find(function(n) { return n.fokus; });
   if (lastFokus) lanjut.push('Fokus dari coach: ' + lastFokus.fokus);

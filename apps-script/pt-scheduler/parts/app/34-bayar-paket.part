@@ -253,9 +253,12 @@
   function pbToday() { return tzDay(); }
   function pbDays(d) { return Math.round((Date.parse(String(d).slice(0, 10) + 'T00:00:00Z') - Date.parse(pbToday() + 'T00:00:00Z')) / 864e5); }
   function pbWhen(n) { return n === 0 ? 'hari ini' : n === 1 ? 'besok' : n + ' hari lagi'; }
-  function pbState() {
+  function planBandState() {
     const p = window.adminPlan;
     if (!p) return null;
+    const k = pkState();
+    if (k) return { key: 'pilih|' + k.until, daily: true, ic: 'users', act: 'Pilih', go: 'window.pkOpen()', t: 'Pilih ' + k.max + ' klien · ' + pkLeft(k),
+      s: 'Paket ' + (p.name || p.tier) + ' untuk ' + k.max + ' klien aktif. Tidak memilih = dipilih otomatis.' };
     const name = p.name || 'Anda';
     if (p.trialUntil) {
       const n = pbDays(p.trialUntil);
@@ -282,17 +285,86 @@
   window.planBandDraw = function () {
     const el = $('pb-band');
     if (!el) return;
-    const st = ui.mode === 'admin' && !window.isReadonly && !(window.isCoachRole && window.isCoachRole()) ? pbState() : null;
+    const st = ui.mode === 'admin' && !window.isReadonly && !(window.isCoachRole && window.isCoachRole()) ? planBandState() : null;
     const waiting = pp.data && pp.data.req && pp.data.req.status === 'menunggu';
     if (!st || waiting || _lsGet('xnk_pb_x') === pbClosedKey(st)) { el.classList.add('hide'); setHTML(el, ''); return; }
     if (!pp.data && !pp.loading) setTimeout(function () { window.ppLoad().catch(function () {}); }, 0);   // bukti menunggu? lalu gambar ulang
     setHTML(el, '<span class="ro-ic" aria-hidden="true">' + icon(st.ic) + '</span><b class="pb-t" title="' + h(st.s) + '">' + h(st.t) + '</b>' +
-      '<button type="button" class="btn btn-primary btn-sm pb-act" id="pb-pay" onclick="window.ppOpen()">Bayar</button>' +
+      '<button type="button" class="btn btn-primary btn-sm pb-act" id="pb-pay" onclick="' + (st.go || 'window.ppOpen()') + '">' + (st.act || 'Bayar') + '</button>' +
       '<button type="button" class="icon-btn plain" aria-label="Tutup" onclick="window.planBandClose()">' + icon('x') + '</button>');
     el.classList.remove('hide');
     paintIcons();
   };
-  window.planBandClose = function () { const st = pbState(); if (st) _lsSet('xnk_pb_x', pbClosedKey(st)); window.planBandDraw(); };
+  window.planBandClose = function () { const st = planBandState(); if (st) _lsSet('xnk_pb_x', pbClosedKey(st)); window.planBandDraw(); };
+  // ── T-3180 (D74): pilih klien yang tetap aktif saat paket turun (server: src/PilihKlien.gs) ─────────────────────────
+  // window.adminPlan.pick = {max, until, list: [id, paling baru aktif dulu]}. Pita → #sheet-pk (prefix pk-). Pilihan final
+  // sampai paket naik; tidak memilih dalam 3 hari = server menyimpan urutan yang sama dengan yang sudah dicentang di sini.
+  const pk = { on: [] };
+  function pkState() {
+    const k = (window.adminPlan || {}).pick;
+    return k && k.max && Array.isArray(k.list) && k.list.length > k.max && !(window.isCoachRole && window.isCoachRole()) ? k : null;
+  }
+  function pkLeft(k) { const n = pbDays(k.until); return n > 0 ? 'sisa ' + (n + 1) + ' hari' : 'hari terakhir'; }
+  function pkMember(id) { return (window.members || []).find(function (m) { return String(m.id) === String(id); }) || { id: id, name: 'Klien' }; }
+  window.pkBtnHtml = function () {   // kartu "Paket Anda" (part 26)
+    const k = pkState();
+    return k ? '<button type="button" class="btn btn-secondary btn-block" id="pk-card" onclick="window.pkOpen()">' + icon('users') + ' Pilih ' + k.max + ' klien · ' + h(pkLeft(k)) + '</button>' : '';
+  };
+  window.pkOpen = function () {
+    const k = pkState();
+    if (!k) return;
+    pk.on = k.list.slice(0, k.max);
+    pkDraw();
+    window.openSheet('sheet-pk');
+  };
+  window.pkTap = function (id) {
+    const k = pkState(), i = pk.on.indexOf(id);
+    if (!k) return;
+    if (i === -1 && pk.on.length >= k.max) { window.showToast('Lepas satu klien dulu.'); return; }
+    if (i === -1) pk.on.push(id); else pk.on.splice(i, 1);
+    pkDraw();
+    const b = document.querySelector('#pk-body [data-pk="' + CSS.escape(id) + '"]');
+    if (b) b.focus({ preventScroll: true });
+  };
+  function pkDraw() {
+    const k = pkState(), body = $('pk-body');
+    if (!k || !body) return;
+    const next = nextSessions();
+    $('pk-title').textContent = 'Pilih ' + k.max + ' klien';
+    setHTML(body, '<div class="pk-top"><b class="num">' + pk.on.length + ' dari ' + k.max + ' dipilih</b><span>' + h(pkLeft(k)) + '</span>' + tipBtn('pk-tip', 'pilih klien') + '</div>' +
+      tipText('pk-tip', 'Klien lain ditahan: data dan sesi yang sudah terjadwal tetap ada, tanpa booking baru. Mereka aktif lagi saat paket naik. Lewat ' + h(ppDay(k.until)) + ', klien yang paling baru aktif dipilih otomatis.') +
+      '<div class="pp-tiers">' + k.list.map(function (id) {
+        const m = pkMember(id), on = pk.on.indexOf(id) !== -1, total = Number(m.totalSessions) || 0, nx = next[String(id)] ? new Date(next[String(id)]) : null;
+        return '<button type="button" class="pp-tier pk-row" data-pk="' + h(id) + '" aria-pressed="' + on + '" onclick="window.pkTap(this.getAttribute(\'data-pk\'))">' + avatar(m.photo, m.name) +
+          '<span class="pp-tier-main"><b class="truncate">' + h(m.name) + '</b><span>' + h(nx ? fmtShort(nx) + ' · ' + fmtTime(nx) : 'Belum ada jadwal') + '</span></span>' +
+          '<span class="pk-left num">' + (total ? remainingOf(m) + '/' + total : '∞') + '</span>' + icon(on ? 'circle-check' : 'circle', 'class="pp-tick"') + '</button>';
+      }).join('') + '</div>');
+    setHTML($('pk-foot'), '<div class="pp-foot2 pk-foot2"><button type="button" class="btn btn-secondary" onclick="window.ppOpen()">Naik paket</button>' +
+      '<button type="button" class="btn btn-primary" id="pk-save"' + (pk.on.length === k.max ? '' : ' disabled') + ' onclick="window.pkSave()">Simpan</button></div>');
+    paintIcons();
+  }
+  window.pkSave = function () {
+    const k = pkState();
+    if (!k || pk.on.length !== k.max) return;
+    const keep = pk.on.slice(), rest = k.list.filter(function (id) { return keep.indexOf(id) === -1; });
+    window.showConfirmModal('<b>' + keep.map(function (id) { return h(pkMember(id).name); }).join(', ') + '</b> tetap aktif. ' + rest.length + ' klien lain ditahan. Tidak bisa diubah sampai paket naik.', function () {
+      const was = { plan: window.adminPlan, holds: (window.holds || []).slice() }, t = wkToday();
+      const plan = Object.assign({}, was.plan, { clients: Object.assign({}, was.plan.clients, { used: keep.length }) });
+      delete plan.pick;
+      window.holds = was.holds.concat(rest.map(function (id) { return { id: 'paket-' + id, memberId: String(id), jenis: 'paket', mulai: t, sampai: '', status: 'ok', by: 'coach', state: 'aktif', label: 'Ditahan' }; }));
+      window.setAdminPlan(plan);
+      window.updateUI();
+      optimistic({ q: { mode: 'admin', fn: 'savePlanPick', args: [keep] }, sheet: true, label: 'Pilih klien', ok: 'Tersimpan.',
+        then: function () { window.loadAllData(); },
+        undo: function () { window.holds = was.holds; window.setAdminPlan(was.plan); window.updateUI(); } });
+    }, { title: 'Simpan pilihan?', confirmText: 'Simpan', icon: 'users' });
+  };
+  /** true (dan beri tahu) bila klien ini ditahan karena batas paket: tanpa booking baru dan tanpa perpanjang. */
+  window.pkHeldStop = function (id) {
+    if (!window.holdByPlan || !window.holdByPlan(id)) return false;
+    window.showToast('Klien ditahan. Naikkan paket dulu.');
+    return true;
+  };
   // Banner dari XNK HQ di atas panel (hanya pemilik akun; satu pesan; bisa ditutup per pesan). Dimuat setelah paket coach
   // diketahui, paling sering tiap 10 menit; jawabannya kecil dan disimpan server 2 menit.
   const hqBn = { at: 0, busy: false };

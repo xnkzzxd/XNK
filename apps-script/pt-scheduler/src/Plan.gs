@@ -86,6 +86,8 @@ function _planTrial_(p) {
   var after = PLAN_TIERS[p.after] ? p.after : 'free';
   var down = { tier: after, trialEnded: String(p.trialUntil) };
   if (p.upgradeWa) down.upgradeWa = p.upgradeWa;
+  var max = _planLimit_(down, 'clients');   // D74: mulai hari itu coach memilih klien yang tetap aktif (PilihKlien.gs)
+  if (max) down.drop = { at: _addDaysIso_(String(p.trialUntil), 1), max: max };
   return down;
 }
 
@@ -235,6 +237,20 @@ function _planEndedOf_(old, clean, today) {
   return null;
 }
 
+/** Murni: batas klien paket `next` lebih longgar daripada `now` (0 = tanpa batas)? */
+function _planWider_(now, next) { return now > 0 && (!next || next > now); }
+/**
+ * Batas klien turun → `drop` {at, max}: sejak kapan coach harus memilih (PilihKlien.gs). HQ mengirim paket yang sama
+ * berulang kali: tanda lama tetap. old = paket sebelumnya, sudah lewat _planTrial_.
+ */
+function _planDropOf_(old, clean, today) {
+  var max = _planLimit_(clean, 'clients'), was = _planLimit_(old, 'clients');
+  if (!max) return null;
+  if (old && old.drop && old.drop.max === max) return old.drop;
+  if (was && max >= was) return null;
+  return { at: clean.enforceFrom && clean.enforceFrom > today ? clean.enforceFrom : today, max: max };
+}
+
 /** Untuk bootstrap panel dan portal: null = tanpa batas. */
 function _planInfo_(withUsage) {
   var p = _plan_();
@@ -266,6 +282,7 @@ function hubPlan(secret, plan) {
   var props = PropertiesService.getScriptProperties();
   _planMemo_ = null;
   if (!plan || plan.tier === 'gratis' || !plan.tier) {
+    _pickRelease_();   // tanpa batas: klien yang ditahan karena paket aktif lagi
     props.deleteProperty('XNK_PLAN');
     _bumpMember_('*');   // portal dan halaman klien dihitung ulang dengan fitur baru
     return { plan: null };
@@ -308,6 +325,15 @@ function hubPlan(secret, plan) {
   try { old = JSON.parse(props.getProperty('XNK_PLAN') || 'null'); } catch (e) { old = null; }
   var ended = _planEndedOf_(old, clean, _todayWib_());
   if (ended) clean.ended = ended;
+  // D74: batas turun = coach memilih; batas naik = semua yang ditahan karena paket aktif lagi (masih lebih = pilih ulang).
+  // Dilepas sebelum paket disimpan: bila gagal di tengah, kiriman HQ berikutnya mengulang.
+  var today = _todayWib_(), eff = _planTrial_(old && PLAN_TIERS[old.tier] ? old : null), max = _planLimit_(clean, 'clients');
+  var drop = _planDropOf_(eff, clean, today);
+  if (_planWider_(_planLimit_(eff, 'clients'), max)) {
+    _pickRelease_();
+    drop = max ? { at: today, max: max } : null;
+  }
+  if (drop) clean.drop = drop;
   props.setProperty('XNK_PLAN', JSON.stringify(clean));
   _planMemo_ = null;
   _bumpMember_('*');
@@ -352,6 +378,8 @@ function runPlanRemindJob_(today) {
   if (!m) return '';
   var r = typeof _planPayReq_ === 'function' ? _planPayReq_() : null;
   if (r && r.status === 'menunggu') return '';
+  var pd = _pickDone_();
+  if (info.ended && (_pickInfo_() || (pd && pd.by !== 'cukup'))) return '';   // coach sudah diberi tahu lewat push pilih klien (PilihKlien.gs)
   if (_alreadySent_('paket-ingat', m.key, '*')) return '';
   _pushEvent_({ target: 'admin', kind: 'paket', slot: m.key, title: m.title, body: m.body, url: '/?buka=paket', at: 0, urgent: false, quiet: true, tag: 'paket-ingat' });
   _logReminder_('paket-ingat', m.key, '*', 'ok');

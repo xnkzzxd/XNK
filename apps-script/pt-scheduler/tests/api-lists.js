@@ -35,7 +35,7 @@ const ADMIN = [
   'getNotifCenter', 'markNotifCenterSeen', 'markReminderSent',   // Fase AL Wave 3
   'previewReminderText', 'setMemberReminderPrefs',
   'getRenewalRequests', 'decideRenewal',
-  'setClientHold', 'endClientHold', 'deleteClientHold', 'decideHoldRequest',
+  'setClientHold', 'endClientHold', 'deleteClientHold', 'decideHoldRequest', 'savePlanPick',
   'previewMemberDeletion', 'confirmMemberDeletion', 'closeDataRequest',   // T-3187 hapus akun / perbaikan data
   'saveExerciseNote', 'deleteWorkoutEntries', 'importHevyWorkouts', 'getWorkoutExerciseHistory', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback', 'getMemberReport', 'getPosterData', 'getPosterResults', 'getPosterStory', 'getPosterSlots',
   'getRatingReport', 'markReviewsSeen', 'setReviewHidden',   // Fase AK
@@ -87,7 +87,7 @@ const WRITE = [
   'addSchedule', 'addRecurringSchedule', 'deleteRecurringGroup', 'updateScheduleData', 'updateScheduleCoach', 'completeSession', 'deleteSchedule',
   'updateAppSettings', 'addTask', 'updateTask', 'deleteTask', 'deleteTaskGroup', 'saveTaskTemplate', 'deleteTaskTemplate',
   'setMemberMealReminder', 'setMemberLocks', 'applyPackageLocks', 'setMemberReminderPrefs', 'decideRenewal', 'saveMemberMeasurement', 'deleteMemberMeasurement',
-  'setClientHold', 'endClientHold', 'deleteClientHold', 'decideHoldRequest',
+  'setClientHold', 'endClientHold', 'deleteClientHold', 'decideHoldRequest', 'savePlanPick',
   'saveExerciseNote', 'deleteWorkoutEntries', 'importHevyWorkouts', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback', 'setReviewHidden',
   'savePackage', 'setPackageActive', 'deletePackage', 'reorderPackages',
   'syncFinanceTransactions', 'saveBillAdjust', 'savePayment', 'decidePayClaim', 'submitMyPayProof', 'saveExpense', 'saveFinanceCategory', 'deleteFinanceCategory',

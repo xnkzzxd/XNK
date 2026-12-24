@@ -3345,6 +3345,47 @@ async function contrastReport(page) {
     })().catch(sectionCrash);
   }
 
+  // ── T-3180: paket coach turun — pita, pilih klien yang tetap aktif, klien ditahan ──────────
+  console.log('Pilih klien (paket turun)');
+  for (const vp of [MOBILE, DESKTOP]) await (async () => {
+    const env = seededEnv(), adminTok = env.adminToken();
+    env.props.HUB_SECRET = 'h'.repeat(40);
+    for (const [id, name, n] of [['PT-D', 'Dodi', '4'], ['PT-E', 'Eka', '5']]) env.sheet('MemberData').rows.push([id, name, '628' + n.repeat(10), '', '1/1/2026', '', 'P1', 'Regular 8', 8, 1, '', '', '1/1/2026', n.repeat(32)]);
+    env.props.XNK_PLAN = JSON.stringify({ tier: 'pro', trialUntil: new Date(Date.now() + 7 * 3600000 - 86400000).toISOString().slice(0, 10), after: 'free' });
+    const calls = [];
+    const { page, context, errors } = await openPage(browser, env, '/Index', calls, { xnk_admin_token: adminTok }, { viewport: vp, wait: 2500 });
+    check(/Pilih 3 klien/.test(await page.textContent('#pb-band')) && await visible(page, '#pb-pay'), vp.width + ': the line on the dashboard asks for 3 clients');
+    await page.click('#pb-pay');
+    await page.waitForTimeout(500);
+    const on = () => page.locator('#sheet-pk .pk-row[aria-pressed="true"]').evaluateAll(els => els.map(e => e.getAttribute('data-pk')));
+    const first = await on();
+    check(await page.locator('#sheet-pk .pk-row').count() === 5 && first.length === 3, vp.width + ': five clients, three already ticked');
+    const off = await page.locator('#sheet-pk .pk-row[aria-pressed="false"]').first().getAttribute('data-pk');
+    await page.click('#sheet-pk [data-pk="' + off + '"]');
+    check((await on()).length === 3, vp.width + ': a fourth client is refused');
+    await page.click('#sheet-pk [data-pk="' + first[0] + '"]');
+    check(await page.isDisabled('#pk-save'), vp.width + ': two ticked = Simpan is off');
+    await page.click('#sheet-pk [data-pk="' + off + '"]');
+    const fit = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth, small: [...document.querySelectorAll('#sheet-pk button')].filter(e => e.getBoundingClientRect().height < 43.5).length }));
+    check(fit.wide <= 1 && !fit.small, vp.width + ': no sideways scroll, buttons at least 44 px');
+    await page.click('#pk-save');
+    await page.waitForTimeout(400);
+    await page.click('#btn-confirm-modal-yes');
+    await page.waitForTimeout(1500);
+    const held = env.sheet('ClientHolds').rows.slice(1).filter(r => r[2] === 'paket').map(r => r[1]);
+    check(held.length === 2 && held.includes(first[0]) && !held.includes(off), vp.width + ': the server holds the two clients not picked');
+    check(!(await visible(page, '#pb-pay')) || !/Pilih/.test(await page.textContent('#pb-band')), vp.width + ': the line no longer asks');
+    await page.evaluate(id => window.openProfile(id), first[0]);
+    await page.waitForTimeout(700);
+    check(await visible(page, '.hold-band[data-hold="paket"]'), vp.width + ': the client page says Ditahan');
+    const n = calls.length;
+    await page.evaluate(id => window.openRenewMember(id), first[0]);
+    await page.waitForTimeout(300);
+    check(!(await visible(page, '#modal-add-member')) && calls.length === n, vp.width + ': renewing a held client is stopped');
+    noErrors(errors);
+    await context.close();
+  })().catch(sectionCrash);
+
   // ── T-3501: halaman klien — lima tab × tujuh lebar × dua tema, semua grafik terlihat ──────────
   console.log('Halaman klien (T-3501): lebar, tema, kontras');
   await (async () => {

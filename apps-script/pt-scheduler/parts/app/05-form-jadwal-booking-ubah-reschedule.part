@@ -704,6 +704,7 @@
       member = window.members.find(m => String(m.id) === String(id));
     }
     if (!member) { window.showToast('Pilih klien dulu.'); if ($('sch-member')) $('sch-member').focus(); return; }
+    if (!window.isPublicView && window.pkHeldStop && window.pkHeldStop(member.id)) return;
     data.memberId = member.id; data.memberName = member.name; data.phone = member.phone;
     const isClient = window.isPublicView;
     if (isClient && !$('sch-coach-field').classList.contains('hide')) {
