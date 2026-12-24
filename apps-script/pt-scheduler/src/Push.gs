@@ -409,6 +409,7 @@ function runPushTick() {
 function _pushTickRun_(now) {
   now = now instanceof Date ? now : new Date(now);
   var res = { skipped: '', ready: 0, kicked: false };
+  if (_moveRetired_()) { res.skipped = 'pindah'; return res; }   // mesin baru yang mengirim
   // Pilih klien saat paket turun (PilihKlien.gs): juga berjalan bila push mati, karena sesudah 3 hari server yang memilih.
   var pickLock = LockService.getScriptLock();
   if (pickLock.tryLock(5000)) {

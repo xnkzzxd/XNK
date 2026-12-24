@@ -51,6 +51,8 @@ jobs:
         run: node apps-script/pt-scheduler/tools/demo-check.js
       - name: PDF report check (Fase AD4; valid A4 PDF built on the device, portal and panel)
         run: node apps-script/pt-scheduler/tools/report-check.js
+      - name: Program file check (Phase AP; a client's program as PDF or pictures, long names, 7 days)
+        run: node apps-script/pt-scheduler/tools/program-file-check.js
       - name: Poster check (Fase AG; every coach poster inside its margins, editor on phone and desktop)
         run: node apps-script/pt-scheduler/tools/poster-check.js
       - name: Content from XNK check (T-3554; tips, exercises, templates in both apps, same calls as without)

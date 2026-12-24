@@ -296,7 +296,7 @@ test('hub-verify (T-2221): build asli lolos; berkas yang rusak atau salah sambun
 
 test('pustaka sendiri (T-2222): gerakan, makanan, peta otot di /_lib/; halaman coach tidak memuatnya dari xnk.my.id', () => {
   const { files } = hub.build(CFG);
-  for (const f of ['_lib/exercises/exercises.min.json', '_lib/exercises/howto.min.json', '_lib/foods/foods.min.json', '_lib/figure/figure.min.json', '_lib/figure/rig.min.json', '_lib/figure/CREDITS.md']) assert.ok(f in files, f);
+  for (const f of ['_lib/exercises/exercises.min.json', '_lib/exercises/howto.min.json', '_lib/exercises/langkah.min.json', '_lib/foods/foods.min.json', '_lib/figure/figure.min.json', '_lib/figure/rig.min.json', '_lib/figure/CREDITS.md']) assert.ok(f in files, f);
   // Fase AI Rilis 2a: video + poster gerakan ikut ke /_lib/exercises/media/, dan worker hub menyimpan poster dari situ.
   assert.ok('_lib/exercises/media/0739.mp4' in files && '_lib/exercises/media/0739.jpg' in files, 'media gerakan');
   assert.match(files['claudia/sw-app.js'], /MEDIA_BASE = self\.location\.origin \+ '\/_lib\/exercises\/media\/'/);

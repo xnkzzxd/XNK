@@ -15,7 +15,7 @@ on real data **before** the move night.
 | Old address | moved.json | hub.json `"moved": {app, exec}`: redirect pages that carry this coach's login only (storage prefix `<slug>:`), remove only this coach's workers and caches |
 | Redirect step | dispatch to XNK (`xnk_gh_dispatch`) | dispatch to the hub repo (Vault `xnk_gh_dispatch_hub`), else Claude runs Hub XNK → `pindah` |
 | Way back | `movePushBack` by hand | called by the move script right after "live" |
-| Old reminders / push | (unchanged) | stop on the old project once it is frozen and copying back (`_moveRetired_`); Push XNK skips moved coaches |
+| Old reminders / push | stop the same way (since 2026-12-24) | stop on the old project once it is frozen and copying back (`_moveRetired_`); Push XNK skips moved coaches |
 | Backups | owner's Drive `XNK Backup/xnk/Malam` | the coach's Drive `XNK Backup/<slug>/Malam` (old project runs as the coach); HQ's weekly copy keeps working from the old Sheet |
 
 ## Before (once per coach)

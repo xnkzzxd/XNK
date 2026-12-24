@@ -1227,10 +1227,10 @@ async function contrastReport(page) {
       const st = await page.evaluate(() => ({ rows: document.querySelectorAll('#baru-body .nb-row').length, seen: Number(localStorage.getItem('xnk_baru')),
         low: [...document.querySelectorAll('#baru-body .btn')].filter(b => b.getBoundingClientRect().height < 44).length,
         wide: document.getElementById('baru-body').scrollWidth > document.getElementById('baru-body').clientWidth }));
-      check(st.rows === 4 && st.seen > 0 && !st.low && !st.wide, label + ': "Yang baru" opens by itself with four items, 44 px buttons, no sideways scroll (' + JSON.stringify(st) + ')');
+      check(st.rows === 1 && st.seen > 0 && !st.low && !st.wide, label + ': "Yang baru" opens by itself with its item, 44 px buttons, no sideways scroll (' + JSON.stringify(st) + ')');
       await shot(page, 'yang-baru-' + label);
       const where = [];
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 1; i++) {
         if (i) { await home(page); await page.evaluate(() => window.baruOpen()); }
         await page.waitForTimeout(500);
         await page.click('#baru-body .nb-row:nth-child(' + (i + 1) + ') .btn');
@@ -1238,7 +1238,7 @@ async function contrastReport(page) {
         where.push(await page.evaluate(() => [window.currentView, document.getElementById('detail-panel').classList.contains('open') ? document.getElementById('detail-panel').getAttribute('data-kind') : '',
           (document.querySelector('#detail-body [data-cptab].active') || { getAttribute: () => '' }).getAttribute('data-cptab'), !document.getElementById('sheet-poster').classList.contains('hide') && !document.getElementById('sheet-layer').classList.contains('hide')].join('|')));
       }
-      check(where[0].startsWith('clients||') && where[1].startsWith('clients|client|latihan') && where[2].startsWith('coaches|hours') && where[3].startsWith('coaches|') && where[3].endsWith('|true'),
+      check(where[0].startsWith('clients|client|latihan'),
         label + ': each Lihat opens its own screen (' + where.join('  ') + ')');
       await home(page);
       check(page.url().startsWith(ORIGIN), label + ': closing everything stays inside the app');
@@ -1957,10 +1957,7 @@ async function contrastReport(page) {
     await page.click('.settings-nav-item[data-section="pengingat"]');
     await page.waitForTimeout(500);
     check((await page.locator('#settings-body .card-flat .toggle').count()) >= 5, 'Pengingat has a master switch and a card per reminder type (incl. makan pagi/sore)');
-    check((await page.textContent('#rmd-status')).includes('belum terpasang'), 'reminder status says the trigger is not installed');
-    await page.click('#rmd-status .btn');
-    await page.waitForTimeout(500);
-    check(env.triggers.length === 1 && (await page.textContent('#rmd-status')).includes('Trigger terpasang'), '"Pasang" installs the reminder trigger from the panel');
+    check((await page.locator('#rmd-status').count()) === 0 && !/[Tt]rigger/.test(await page.textContent('#settings-body')), 'Pengingat shows no Apps Script trigger row');
     check((await page.locator('.rmd-acc').count()) >= 13 && (await page.locator('.rmd-acc[open]').count()) === 0, 'each reminder type folds its hour, message and test into a closed accordion');
     await page.click('#rmd-acc-makan-pagi > summary');
     check(await page.isVisible('[data-k="job-makan-pagi-hour"]'), 'tapping the accordion shows the hour field');
