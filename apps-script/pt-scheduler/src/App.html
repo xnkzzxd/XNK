@@ -22751,7 +22751,8 @@ window.trDeep = function trDeep(v) {
   // ── T-3181 (D72): Bantuan di Pengaturan → Akun ──────────────────────────────────────────────────────────────
   // Halaman bantuan untuk semua coach (xnkcoach.id/bantuan/, isinya di platform/tools/build-bantuan.js). "Chat XNK" (wa.me,
   // coach sendiri yang mengirim) hanya selama masa coba dan di paket berbayar (Zan 2026-12-24); nomornya dari XNK HQ.
-  const HELP_URL = 'https://xnkcoach.id/bantuan/';
+  // Phase AM: the English copy of the panel (XNK_CONFIG.lang 'en') opens the English page.
+  const HELP_URL = (window.XNK_CONFIG || {}).lang === 'en' ? 'https://xnkcoach.id/en/help/' : 'https://xnkcoach.id/bantuan/';
   /** Tautan chat, atau '' untuk Free, akun tanpa paket dan login coach. */
   function helpChatLink() {
     const p = window.adminPlan || {}, wa = String(p.upgradeWa || '').replace(/\D/g, '');
