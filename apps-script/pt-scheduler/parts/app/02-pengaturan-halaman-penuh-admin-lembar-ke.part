@@ -11,7 +11,7 @@
   // [id, ikon, judul, kelompok, kata cari]. Kelompok = jarak di daftar (ala macOS), tanpa judul kelompok.
   const SET_SECTIONS = [
     ['tampilan', 'sun-moon', 'Tampilan', 0, 'tema gelap terang fitur klien bahasa mata uang'],
-    ['akun', 'user-round', 'Akun', 0, 'keluar unduh data langganan paket coach aplikasi pasang perbarui android versi'],
+    ['akun', 'user-round', 'Akun', 0, 'keluar unduh data langganan paket coach aplikasi pasang perbarui android versi bantuan chat tanya'],
     ['keamanan', 'lock', 'Keamanan', 0, 'pin sandi login sesi kunci'],
     ['paket', 'package', 'Paket & Harga', 1, 'harga kategori urutan'],
     ['jam', 'calendar-clock', 'Jam Operasional', 1, 'jam buka tutup hari istirahat libur'],
@@ -146,7 +146,7 @@
     keuangan: function () { return finSettingsHtml(); },
     latihan: function () { return exAliasHtml(); },
     akun: function () {
-      return (window.planCardHtml ? window.planCardHtml() : '') + (window.pasangCardHtml ? window.pasangCardHtml() : '') + (window.appUpdHtml ? window.appUpdHtml() : '') +
+      return (window.planCardHtml ? window.planCardHtml() : '') + window.helpCardHtml() + (window.pasangCardHtml ? window.pasangCardHtml() : '') + (window.appUpdHtml ? window.appUpdHtml() : '') +
         (window.iosCanInstall() ? '<div class="card-flat" data-tidy-skip><div class="row-between"><p class="li-title">Pasang di iPhone</p><button type="button" class="btn btn-outline btn-sm" onclick="window.iosInstall()">' + icon('square-plus') + ' Cara pasang</button></div></div>' : '') + (window.unduhCardHtml ? window.unduhCardHtml() : '') + '<div class="card-flat"><div class="row-between"><p class="li-title">Keluar dari perangkat ini</p>' +
         '<button type="button" class="btn btn-outline btn-sm" onclick="window.logoutCurrent()">' + icon('log-out') + ' Keluar</button></div></div>';
     },

@@ -14,7 +14,7 @@ Do not plan new work from this folder. New work has its own phase, see the [docs
 | T-3150 | Rewrite busy reads in SQL | not built, waits for the owner: keep or drop |
 | T-3174, T-3175 (rest) | Page editor with sections, change of address and closing the account from the panel (`coach_public`) | not built, waits for the owner: keep or drop |
 | T-3178 | Freeze Free accounts after 90 days without a login | not built, waits for the owner: keep or drop |
-| T-3181 (rest) | Guided tour for coaches, switch for client self-registration, Bantuan page (Syarat and Privasi are live) | not built, waits for the owner: keep or drop |
+| T-3181 (rest) | Guided tour for coaches (own thread); switch for client self-registration dropped by the owner (2026-12-24) | in progress |
 | T-3182 | Coach name and logo on the installed client app, search order by rating, waitlist at 90 % of a Free limit | not built, waits for the owner: keep or drop |
 | T-3184 (rest) | Coach sees a client's sets while they train (D98) | not built, waits for the owner: keep or drop |
 

@@ -53,5 +53,3 @@
       paintIcons();
     }, 280);
   };
-})();
-</script>
