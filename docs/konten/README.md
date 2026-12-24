@@ -1,0 +1,88 @@
+# Phase AQ: Content Manager v2 (T-3650…T-3655)
+
+Status: **plan sent to Zan 2026-12-24**. The app itself (T-3553): [apps/T-3553-content-social.md](../apps/T-3553-content-social.md).
+Example slides made with the rules below: project file `konten-v2/contoh-slide.pdf` (drawing code: `konten-v2/contoh/gambar.html`).
+
+## Decisions (Zan, 2026-12-24)
+
+| # | Decision |
+| --- | --- |
+| K1 | Two kinds of post on the **same accounts**: XNK Coach (for coaches) and Coach (Zan as a coach). Every post has one kind. |
+| K2 | Goal of Coach posts: be known as an expert. For anyone who trains; research explained simply, little selling. |
+| K3 | Research = strong sources only: guidelines, position stands, systematic reviews and meta-analyses. No such paper = the AI says so and makes no claim. |
+| K4 | Zan's coaching photos show clients who agreed. Each photo carries an "agreed" mark; without it the photo cannot go into a post. |
+| K5 | Famous internet memes, uploaded by Zan, in every kind of post (the copyright risk was on the card). No meme picture is ever put in this repo or shipped with the app. |
+| K6 | Coach posts say "aku" and "kamu". |
+| K7 | One look for both. Coach posts carry **@jiz.dan** where XNK posts have the logo. |
+| K8 | Carousels, single pictures, Threads text, and a Story picture for each post. No video scripts. |
+| K9 | Three posts a week: two Coach, one XNK Coach. |
+| K10 | Personal stories: the AI asks one or two short questions first. Skipped = no personal story. |
+| K11 | Free AI keys only. |
+
+## Design rules (T-3650)
+
+One constant (`RULES` in `konten/slides.js`), used by the drawing code and by its tests; the page has no setting for them.
+
+| Rule | Value |
+| --- | --- |
+| Sizes | Feed 1080 × 1350, Story 1080 × 1920 |
+| Margin | 96 px on every side. Only full-bleed photos and the phone may cross it. Instagram's profile grid is 3:4 and cuts about 34 px left and right, so nothing is lost there. |
+| Story | Text between 270 px from the top and 384 px from the bottom (where Instagram puts its own buttons) |
+| Spacing | Multiples of 8 px |
+| Sizes of type | At most three per slide, plus the 30 px foot line. Sentences never below 40 px, source line never below 28 px |
+| Fonts | Montserrat 900 titles · Anton numbers · Inter sentences · Kalam one handwritten line. A slide has a handwritten line **or** a sentence, not both |
+| Line height | Titles 1.08, sentences 1.4 |
+| Words | One message per slide. Title ≤ 8 words, sentence ≤ 20, handwriting ≤ 5 |
+| Line breaks | Balanced lines; a number stays with its unit ("60 kg") |
+| Colour | Black, white, one grey. Text contrast ≥ 4.5 : 1 ([WCAG 1.4.3](https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum)) |
+| Text on a photo | At the bottom, on a dark fade ([NN/g](https://www.nngroup.com/articles/text-over-images/)); the crop is moved by hand so no face is covered |
+| Picture in a slide | Inside the margins, 24 px corners, title above (set-up), handwriting below (punchline) |
+| Order | Hook → meme or problem → facts → how to use it → invitation. White slides, black last slide |
+| Foot | @jiz.dan or the X logo left, "2/6" right |
+
+New slide kinds: `s-photo`, `s-pic` (meme or photo inside a frame). `s-title`, `s-number` get a sentence and a source line. Old designs keep drawing as they were stored (`v: 1`); new ones are `v: 2`.
+
+## Research (T-3651)
+
+Source: [Europe PMC](https://europepmc.org/RestfulWebService) (free, no key; PubMed, Cochrane, ACSM, ISSN, WHO). Checked 2026-12-24: 45 reviews on protein and resistance training, 22 with free full text; for the others only the abstract.
+
+1. The AI turns the idea into two or three English searches.
+2. The **server** searches: `PUB_TYPE` meta-analysis, systematic review or practice guideline, **or** "position stand" in the title (ACSM and ISSN file those as "Review"), never a retracted publication.
+3. The AI picks at most three that answer the question and copies the exact sentences it relies on.
+4. The **server** checks that each sentence is really in the abstract; anything else is dropped.
+5. Zan sees the papers with a strength and picks (the best one is already picked).
+6. The AI writes with those sentences only. The server checks every number on the slides against them (or against Zan's own idea and notes) and marks the ones without a source.
+7. The source is drawn small on the slide, and the full reference with its link goes in the caption.
+
+Strength shown to Zan (our own simple scale, not an official grade):
+
+| Label | Means |
+| --- | --- |
+| Kuat | Guideline, position stand or Cochrane review; or a review of 10 or more studies |
+| Sedang | A review of 5 to 9 studies |
+| Lemah | Fewer than 5 studies, a high risk of bias or low certainty named in the abstract, or the number of studies is unknown. Shown, never picked by itself |
+
+Why: the 2025 review on training before breakfast has four studies, three of them with a high risk of bias. "Is a meta-analysis" alone is not enough.
+
+## Privacy
+
+- Photos are stored in the private folder like the posts. **Photos and memes never go to an AI**; it only sees the name and the words Zan gives them.
+- Zan's answers to the story questions go to a free AI. The question says: no client names.
+- Search words are the only thing sent to Europe PMC.
+
+## Tasks
+
+| Task | What | Claude model | Effort |
+| --- | --- | --- | --- |
+| T-3650 | Slide drawing with the design rules, new slide kinds, Story for each post, tests that measure margins and sizes | Opus 5.6 | high |
+| T-3651 | Research: search, strength, quote check, number check, source on slide and in caption | Opus 5.6 | high |
+| T-3652 | Two kinds of post: reader, voice, name, link, own writing rules, two questions before writing | Opus 5.6 | high |
+| T-3653 | Picture library: photos (agreed mark) and memes (when it fits), used by the AI and by hand | Sonnet 5.6 | high |
+| T-3654 | Home screen: three slots a week, late posts and posts without a time stand out, reminder offered on the home screen | Sonnet 5.6 | medium |
+| T-3655 | Release: screenshots (phone and laptop, light and dark), Zan's yes, tables on production, live | Opus 5.6 | medium |
+
+- [ ] T-3650 · [ ] T-3651 · [ ] T-3652 · [ ] T-3653 · [ ] T-3654 · [ ] T-3655
+
+New on the database (test project first, production only with Zan's yes): `hq_content.kind`, `hq_content.story` (the answers), tables `hq_content_sources` and `hq_content_pictures`.
+Way back: the page and engine before this phase; the new columns and tables are only added to, so the old version keeps working with them.
+Everything ships from one branch and one pull request, after one set of screenshots.

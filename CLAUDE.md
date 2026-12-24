@@ -37,6 +37,7 @@ Phase AL (notifications on Supabase: alert types, quiet hours, rich push, bell l
 Phase AN (coach fixes from feedback: Klien list, client page, program builder, session length per coach, posters; built, live 2026-12-23): docs/coachfix/ (tasks T-3500+; one file, one model and one start prompt per task).
 Phase AO (six apps: Coach, Client, Owner, Content Manager, Coach Vinna, Vinna Client; live 2026-12-24): docs/apps/ (tasks T-3550+).
 Phase AP (send a client their program as PDF or pictures; planned, not built): docs/programfile/ (tasks T-3600+).
+Phase AQ (Content Manager v2: two kinds of post, research papers, photos and memes, design rules; planned): docs/konten/ (tasks T-3650+).
 
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, audiences, Kamus XNK, voice, content pillars, colours, type, logo rules, social bios): docs/brand/README.md.
 
