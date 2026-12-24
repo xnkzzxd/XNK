@@ -394,11 +394,10 @@ test('T-3140: moveExport names the account the project runs as; hubProps sets th
   assert.equal((await M.verify(store, T, hub)).ok, true);
 });
 
-test('T-3140: after a hub coach moved, its old project stops reminders, warm cache and push (the new engine sends them); copy back still runs', () => {
+test('T-3140: after a move the old project stops reminders, emails, warm cache and push (the new engine sends them); copy back still runs', () => {
   const { env } = oldSystem();
   delete env.props.MOVE_PUSHBACK_URL;
   env.props.RMD_ENABLED = 'true';
-  env.props.HUB_SECRET = 'h'.repeat(40);
   const tick = () => env.call('runReminderTick').skipped;
   assert.notEqual(tick(), 'pindah', 'not frozen yet: runs as before');
   env.call('setMovePause', SECRET, { at: '2026-12-20T16:00:00Z', min: 30, to: 'https://app.xnkcoach.id/claudia/klien/', freeze: true });
@@ -408,6 +407,13 @@ test('T-3140: after a hub coach moved, its old project stops reminders, warm cac
   env.props.WARM_ENABLED = 'true';
   assert.equal(env.call('runWarmTick').skipped, 'pindah');
   assert.equal(env.context._moveRetired_(), true);
-  delete env.props.HUB_SECRET;
-  assert.equal(env.context._moveRetired_(), false, 'the owner\'s own old project (no HUB_SECRET) is unchanged');
+  assert.equal(env.call('runPushTick').skipped, 'pindah');
+  const mails = env.mails.length;
+  env.call('sendDailyReminderEmail');
+  env.call('sendWeeklyReportEmail');
+  assert.equal(env.mails.length, mails, 'no daily or weekly email from the old project');
+  env.props.HUB_SECRET = 'h'.repeat(40);
+  assert.equal(env.context._moveRetired_(), true, 'the same for a hub coach');
+  env.call('setMovePause', SECRET, null);
+  assert.equal(env.context._moveRetired_(), false, 'way back: unfreezing starts it again');
 });

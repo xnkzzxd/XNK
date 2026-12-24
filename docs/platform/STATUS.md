@@ -32,7 +32,7 @@
 - Import: a coach with `HUB_SECRET` gets `XNK_BUILD=lib`, `XNK_OWNER_EMAIL` (the Google account `moveExport` runs as) and `SITE_URL` (move option `site`).
 - Move script: `dry` (xnk-test: no freeze, no triggers, nothing live), copy back switched on right after "live" (`movePushBack`), redirect dispatch to the hub repo (Vault `xnk_gh_dispatch_hub`). `adapters/move.sql` = the SQL-editor helper.
 - Hub: hub.json `"moved": {app, exec}` (Hub XNK aksi `pindah` / `batal-pindah`): redirect pages carry only this coach's login and unsent saves and remove only its workers and caches; info page reads the engine. Push XNK skips moved coaches.
-- Old project after the move (frozen + copying back + `HUB_SECRET`): `runReminderTick`, `runWarmTick`, `pushRelayPull` stop (`_moveRetired_`), so clients never get things twice. The owner's old project is unchanged.
+- Old project after the move (frozen + copying back): `runReminderTick`, `runWarmTick`, `runPushTick`, `pushRelayPull`, `sendDailyReminderEmail`, `sendWeeklyReportEmail` stop (`_moveRetired_`), so nothing arrives twice. Since 2026-12-24 this also covers the owner's old project (it kept emailing reminder lists from the night copy).
 
 
 ## 2026-12-12 · Plan payments from the panel (T-3176, same draft PR as sign-up)
