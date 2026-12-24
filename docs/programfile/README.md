@@ -25,7 +25,7 @@ The file is drawn on the device, like the progress report and the invoice. Nothi
 - A program can be copied to another client or saved as a template, only inside one coach's account. There is no way to send it out.
 - PDF writer (`pdfFromJpegs`) and page drawing: part 24. Share-sheet and WhatsApp fallback: `fdWa` / `fdShare` in part 37.
 - The program is already on the device: panel `progAdmin[id].days`, portal `window.myProgram.data.days`.
-- Library: 1,486 visible exercises. 439 have steps, all in English, about 6 lines each (433 in `exercises/howto.min.json`, 6 in the
+- Library: 1,486 visible exercises. 439 had steps before this phase, all in English, about 6 lines each (433 in `exercises/howto.min.json`, 6 in the
   library itself). 448 have our own picture. Of the 106 exercises used by the templates and the gym catalogue, 85 have steps and 80 a picture.
 
 ## The file
@@ -35,7 +35,7 @@ The file is drawn on the device, like the progress report and the invoice. Nothi
 - **Exercise row:** picture left; right the name, then sets × reps, weight and rest in large type, the coach's note, and 3 numbered steps.
   Empty values are left out, never shown as "0" or "–". Supersets carry a label; per-set schemes are one line ("12 × 20 kg · 10 × 25 kg"), warm-up sets on their own line.
 - **Missing picture:** our own figure if the exercise has one, otherwise the muscle map. The GIFs from the old dataset are never put in
-  the file, because we may only show those unmodified. **Missing steps:** name and numbers only.
+  the file, because we may only show those unmodified. **Steps:** every library exercise has them ([Langkah.md](Langkah.md)); a coach's own exercise without steps shows name and numbers only.
 - **Automatic program:** a small line "Bisa berubah tiap minggu. Versi terbaru ada di aplikasi."
 - **Never in the file:** phone number, health answers, movement restrictions, reasons behind an automatic program, private notes, RPE.
 - **Pictures:** the same pages as JPEG, one per page. Text is drawn at 26 px or larger on the 1240 px page.
@@ -61,6 +61,7 @@ Unsaved edits in the editor are not included: the file always shows the saved pr
 - [x] **T-3600 Steps.** `exercises/langkah.min.json`: 3 Indonesian and 3 English lines per exercise, shortened from our existing steps and
   adding no new claims. First **10 samples to Zan**, then the rest. A test checks: every ID exists, exactly 3 lines, at most 90 characters each.
   A cue changed in XNK Konten wins over this file. Loaded only when the sheet opens. (Opus 5.6, medium)
+  The other 1,048 were written from their animations on 2026-12-24 (PR 413), so all 1,486 have steps: [Langkah.md](Langkah.md).
 - [x] **T-3601 The file.** New part `48-kirim-program.part`: page drawing and PDF / JPEG output, reusing part 24 and moving shared drawing
   helpers there instead of copying them. `tools/program-file-check.js` in CI: long names, 7 days × 12 exercises, missing picture,
   superset, lb, English, no overlap and nothing cut off. (Opus 5.6, high)

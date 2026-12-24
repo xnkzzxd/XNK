@@ -1,7 +1,8 @@
 'use strict';
 // Phase AP (T-3600): how-to steps for the program file. tools/langkah/*.txt → exercises/langkah.min.json.
 // Text format per exercise: "<id> <name>" then three "- " lines (Indonesian) and three "= " lines (English).
-// The steps only shorten exercises/howto.min.json (or the library's own cues); never add a claim that is not there.
+// Files 01–08 shorten exercises/howto.min.json (or the library's own cues); 50–60 are written from each exercise's
+// animation. Sources: docs/programfile/Langkah.md; never add a claim without one.
 // Run: node apps-script/pt-scheduler/tools/build-langkah.js
 const fs = require('fs');
 const path = require('path');
