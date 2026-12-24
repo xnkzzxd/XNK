@@ -32,6 +32,11 @@ function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;'
 //   scope    only service workers whose scope starts with this path ('/claudia/') are removed
 //   caches   only caches whose name starts with this ('xnk-page-claudia~') are deleted; other coaches' stay
 //   brand    the coach's name instead of XNK (white label), no XNK logo, no web fonts (the hub's strict CSP)
+// xnk.my.id/app/ (T-3135, the old offline app "XNK Catat") — optional:
+//   catat    the new engine's address. The old app keeps its login and unsent entries in its own database (IndexedDB
+//            'xnk-catat', older versions localStorage x_…), so the page sends those entries to the engine before it
+//            leaves, and passes the login on as the portal's. An entry is removed from the device only after the engine
+//            accepted it; anything else (an unfinished workout too) stays there and is tried again on the next visit.
 function redirectPage(opts) {
   const to = String(opts && opts.to || '');
   if (!/^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9/_-]*$/.test(to)) throw new Error('redirect: bad target ' + to);
@@ -41,7 +46,76 @@ function redirectPage(opts) {
   if (scope && !/^\/[a-z0-9-]+\/$/.test(scope)) throw new Error('redirect: bad scope');
   if (cpre && !/^[a-z0-9~-]+$/.test(cpre)) throw new Error('redirect: bad cache prefix');
   if (brand.length > 60) throw new Error('redirect: brand too long');
-  return pageHtml(to, o.title || (brand ? brand + ' pindah ke alamat baru' : 'XNK pindah ke xnkcoach.id'), prefix, scope, cpre, brand);
+  const catat = String(o.catat || '');
+  if (catat && !/^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9/_-]+$/.test(catat)) throw new Error('redirect: bad engine address');
+  const html = pageHtml(to, o.title || (brand ? brand + ' pindah ke alamat baru' : 'XNK pindah ke xnkcoach.id'), prefix, scope, cpre, brand);
+  return catat ? withCatat(html, catat) : html;
+}
+
+/** Runs in the browser: sends the old app's entries, resolves with its login ('' when there is none). */
+function catatSend(EXEC, onStart) {
+  var KEYS = ['x_token', 'x_failed', 'x_queue'], got = {}, db = null;
+  function done(q) { return new Promise(function (res) { q.onsuccess = function () { res(q.result); }; q.onerror = function () { res(undefined); }; }); }
+  function put(k) {
+    var v = got[k];
+    if (!db) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} return Promise.resolve(); }
+    return new Promise(function (res) {
+      var t = db.transaction('kv', 'readwrite'); t.oncomplete = t.onerror = t.onabort = function () { res(); };
+      t.objectStore('kv').put(v, k);
+    });
+  }
+  function read() {
+    KEYS.forEach(function (k) { try { var v = localStorage.getItem(k); if (v) got[k] = JSON.parse(v); } catch (e) {} });
+    return new Promise(function (res) {
+      var r = indexedDB.open('xnk-catat', 1);
+      r.onupgradeneeded = function () { r.transaction.abort(); };   // never used on this device: do not create it
+      r.onerror = r.onblocked = function () { res(); };
+      r.onsuccess = function () {
+        db = r.result;
+        if (!db.objectStoreNames.contains('kv')) { db = null; return res(); }
+        var st = db.transaction('kv').objectStore('kv');
+        Promise.all(KEYS.map(function (k) { return done(st.get(k)); })).then(function (vs) {
+          vs.forEach(function (v, i) { if (v !== undefined) got[KEYS[i]] = v; }); res();
+        });
+      };
+    });
+  }
+  function send(list, i) {   // one by one, oldest first; no answer = stop, a refusal = keep it and go on
+    var arr = got[list] || [];
+    if (i >= arr.length) return Promise.resolve(true);
+    var q = arr[i];
+    return fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ fn: q.fn, args: [got.x_token].concat(q.args || []), cid: 'catat-' + q.id, re: 1 }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || j.auth) return false;
+        if (!j.ok) return send(list, i + 1);
+        arr.splice(i, 1);
+        return put(list).then(function () { return send(list, i); });
+      }, function () { return false; });
+  }
+  return read().then(function () {
+    var n = (got.x_failed || []).length + (got.x_queue || []).length;
+    if (!got.x_token || !n) return;
+    onStart();
+    return send('x_failed', 0).then(function (go) { return go && send('x_queue', 0); });
+  }).then(function () { return got.x_token || ''; }, function () { return got.x_token || ''; });
+}
+
+function withCatat(html, exec) {
+  const swap = (a, b) => { if (html.split(a).length !== 2) throw new Error('redirect: not found once ' + a.slice(0, 40)); html = html.replace(a, () => b); };
+  html = html.replace(/<meta http-equiv="refresh"[^>]*>/, m => '<noscript>' + m + '</noscript>');   // the timer would cut the sending off
+  swap(', KEYS = ' + JSON.stringify(HANDOFF_KEYS) + ';', ', KEYS = [];');   // this address also held the coach panel: its login never goes to the client app
+  swap('  var url = TO + location.search;\n  if (n) {', '  var url = TO;\n  function pack() {');
+  swap("    url += '#handoff=' + b64;", "    url = TO + '#handoff=' + b64;");
+  swap('    var jobs = [];', `    var say = function () { var c = document.getElementById('cap2'); if (c) c.textContent = 'Mengirim catatan…'; };
+    var jobs = [Promise.race([(${catatSend.toString().replace(/\n/g, '\n    ')})(${JSON.stringify(exec)}, function () { busy = true; say(); }), new Promise(function (res) { setTimeout(res, 20000); })]).then(function (t) {
+      if (t && !data.xnk_member_token) { data.xnk_member_token = t; n++; }
+      if (n) pack();
+    })];`);
+  swap('    setTimeout(go, Math.max(MIN, 1500));', '    setTimeout(function () { if (!busy) go(); }, Math.max(MIN, 4000));');
+  swap('left = false;', 'left = false, busy = false;');
+  swap('<span>Login ikut pindah</span>', '<span id="cap2">Login ikut pindah</span>');
+  return html;
 }
 
 function pageHtml(to, title, prefix, scope, cpre, brand) {
