@@ -1,0 +1,320 @@
+  // ═══ Fase AP (T-3601, T-3602): kirim program klien sebagai PDF atau gambar ═══════════════════════════════════════
+  // Digambar di perangkat dari program yang TERSIMPAN (panel progAdmin, portal myProgram), mesin gambar yang sama dengan
+  // laporan (part 24: rpRound, rpImg, rpLogoUrl, RPF, pdfFromJpegs). Tidak ada yang diunggah atau terkirim sendiri.
+  // Paket Pro 30 ke atas (fitur report): panel lewat planLocked, portal lewat myProgram.data.file dari server.
+  // Tidak pernah di berkas: nomor HP, kesehatan, pantangan, alasan program otomatis, catatan privat, RPE.
+  // Langkah: exercises/langkah.min.json (3 baris Indonesia + 3 baris Inggris per gerakan, sumber tools/langkah/*.txt).
+  const KP_STEPS = EX_URL.replace(/[^/]+$/, 'langkah.min.json');
+  const kr = { mode: 'admin', id: '', hari: '', fmt: 'pdf', pages: null, urls: [], run: 0, busy: false, err: '', steps: null };
+  const krEn = () => (window.XNK_CONFIG || {}).lang === 'en';
+  const krFirst = s => String(s || '').trim().split(/\s+/)[0] || 'Klien';
+  function krData() {
+    if (kr.mode === 'admin') {
+      const p = progAdmin[kr.id], m = (window.members || []).find(x => String(x.id) === kr.id) || {}, g = pgAdminGen[kr.id];
+      return { days: (p && p.days) || [], name: krFirst(m.name), phone: m.phone || '', coach: krCoach(m), auto: !!(g && g.isAuto) };
+    }
+    const c = window.myProgram, me = window.publicLoggedMember || {}, g = window.myProgramGen;
+    return { days: (c && c.state === 'ok' && c.data.days) || [], name: krFirst(me.name), phone: '', coach: krCoach(me), auto: !!(g && g.isAuto) };
+  }
+  function krCoach(m) {
+    const list = window.coaches || [], c = list.find(x => m.coachId && String(x.id) === String(m.coachId)) || (list.length === 1 ? list[0] : null);
+    return String((c && c.name) || m.coachName || m.coach || '').trim();
+  }
+  /** Panel: ada program tersimpan. Portal: juga harus diizinkan paket coach (server). */
+  window.kirimProgOk = function (memberId) {
+    if (memberId) { const p = progAdmin[memberId]; return !!(p && !p.error && (p.days || []).length); }
+    const c = window.myProgram;
+    return !!(c && c.state === 'ok' && c.data.file === true && (c.data.days || []).length);
+  };
+
+  // ── Isi satu gerakan ──
+  /** Angka satu gerakan untuk kotak: {rep, unit, kg}, atau {sets: [[label, nilai]]} bila tiap set berbeda. */
+  function krNums(it) {
+    const beban = it.jenis === 'beban', has = v => v !== '' && v != null, unit = it.jenis === 'waktu' ? 'Detik' : it.jenis === 'jarak' ? 'Meter' : 'Rep';
+    if (it.skema && it.skema.length) {
+      let n = 0;
+      return { sets: it.skema.map(s => [s.w ? 'Pemanasan' : 'Set ' + (++n), (has(s.rep) ? s.rep : '–') + (beban && has(s.kg) && Number(s.kg) > 0 ? ' × ' + wlWU(s.kg) : unit === 'Rep' ? '' : unit === 'Meter' ? ' m' : ' dtk')]) };
+    }
+    const r = has(it.repMin) ? (has(it.repMax) && it.repMax !== it.repMin ? it.repMin + '–' + it.repMax : String(it.repMin)) : String(it.rep || '');
+    return { rep: r, unit: unit, kg: beban && has(it.kg) && Number(it.kg) > 0 ? wlWU(it.kg) : '' };
+  }
+  function krStepsLoad() {
+    if (kr.steps) return Promise.resolve(kr.steps);
+    return fetch(KP_STEPS).then(r => { if (!r.ok) throw new Error('x'); return r.json(); }).then(d => { kr.steps = d || {}; return kr.steps; }).catch(() => ({}));
+  }
+  function krStepsOf(x, all) {
+    if (!x) return [];
+    if (x._b && x._b.c !== x.c && x.c && x.c.length) return x.c.slice(0, 5);   // petunjuk yang diterbitkan pemilik menang
+    const s = all[x.id];
+    return s ? s[krEn() ? 1 : 0] || [] : [];
+  }
+  /** Buang tepi putih foto, supaya orangnya sama besar di setiap gerakan. */
+  function krTrim(im, clear) {   // clear = latar transparan (peta otot)
+    const w = im.naturalWidth || im.width, hh = im.naturalHeight || im.height, t = document.createElement('canvas'); t.width = w; t.height = hh;
+    const g = t.getContext('2d'); if (!clear) { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, hh); } g.drawImage(im, 0, 0);
+    const px = g.getImageData(0, 0, w, hh), a = px.data; let x0 = w, y0 = hh, x1 = -1, y1 = -1;
+    for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (clear ? a[i + 3] > 8 : a[i] < 236 || a[i + 1] < 236 || a[i + 2] < 236) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } else if (!clear) a[i] = a[i + 1] = a[i + 2] = 255; }
+    g.putImageData(px, 0, 0);
+    if (x1 < x0) return im;
+    const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(t, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+    return o;
+  }
+  // Gambar lewat fetch → blob, supaya kanvas tetap boleh disimpan (gambar dari alamat lain mengunci kanvas).
+  function krPoster(u) {
+    return Promise.race([fetch(u).then(r => { if (!r.ok) throw new Error('x'); return r.blob(); }), new Promise((a, no) => setTimeout(() => no(new Error('lama')), 6000))])
+      .then(function (b) { const o = URL.createObjectURL(b); return rpImg(o).then(function (im) { URL.revokeObjectURL(o); return im && krTrim(im); }); }).catch(() => null);
+  }
+  function krAssets(items, days) {
+    const out = { pic: {}, fig: [] }, jobs = [], seen = {};
+    const lu = rpLogoUrl(); if (lu) jobs.push(rpImg(lu).then(im => { out.logo = im; }));
+    items.forEach(function (it) {
+      const k = it.exId || it.gerakan; if (seen[k]) return; seen[k] = 1;
+      const x = wkInfo(it.exId || it.like), u = it.exId ? exPosterUrl(x) : null;   // nama ketikan yang hanya mirip: peta otot saja, bukan foto variasi lain
+      const fig = function () {   // tanpa foto milik kita: peta otot (GIF dataset tidak boleh digambar ulang)
+        if (!x || !window.figEnsure) return null;
+        return window.figEnsure().then(function () {
+          const svg = rpFigSvg(window.mmLevels([{ exId: x.id, target: x.t, bodyPart: x.b }]), 'm', '#0b0b0b');
+          return svg ? rpImg(rpSvgUrl(svg)).then(im => { if (im) out.pic[k] = { im: im, fig: true }; }) : null;
+        }).catch(() => null);
+      };
+      jobs.push(u ? krPoster(u).then(im => { if (im) { out.pic[k] = { im: im }; return; } return fig(); }) : fig());
+    });
+    if (window.figEnsure) jobs.push(window.figEnsure().then(() => Promise.all(days.map(function (day, i) {   // peta otot per hari
+      const xs = day.items.map(it => wkInfo(it.exId || it.like)).filter(Boolean); if (!xs.length) return null;
+      const names = []; xs.forEach(x => { const t = String(x.t || ''); if (t && names.indexOf(t) < 0) names.push(t); });
+      const svg = rpFigSvg(window.mmLevels(xs.map(x => ({ exId: x.id, target: x.t, bodyPart: x.b }))), figSexOf(kr.mode, kr.id), '#0b0b0b');
+      return svg ? rpImg(rpSvgUrl(svg)).then(im => { out.fig[i] = { im: im && krTrim(im, true), names: names.map(t => t.charAt(0).toUpperCase() + t.slice(1)) }; }) : null;
+    }))).catch(() => null));
+    return Promise.all(jobs.filter(Boolean)).then(() => out);
+  }
+
+  // ── Menggambar halaman A4: tata letak 1240 × 1754, digambar 1,5× (1860 × 2631, ±225 dpi) supaya tajam dicetak dan di-zoom ──
+  // Tiap hari mulai di halaman baru dan mengisi halamannya: skala (S) dinaikkan selama jumlah halaman tidak bertambah,
+  // lalu sisa tinggi dibagi rata. Sisa yang masih besar di akhir hari diisi peta otot hari itu.
+  const KR_K = 1.5, KR_MIN = 0.92, KR_MAX = 1.24;
+  function krRender(d, days) {
+    const items = days.reduce((a, x) => a.concat(x.items), []);
+    return Promise.all([rpFontsReady(), exLib ? null : exEnsure().catch(() => null), krStepsLoad()]).then(r => krAssets(items, days).then(AS => [AS, r[2]])).then(function (R) {
+      const AS = R[0], STEPS = R[1], INK = '#0b0b0b', MUT = '#5f5f5b', LINE = '#dcdbd8', SOFT = '#f4f4f2', PALE = '#b9b9b5';
+      const M = 56, W = RP_W - 2 * M, HEAD = 316, BAR = 84, FOOT = 70, bottom = RP_H - FOOT - 14;
+      const boxes = [], cv = document.createElement('canvas');   // satu kanvas dipakai ulang: puluhan halaman tidak memenuhi memori HP
+      cv.width = RP_W * KR_K; cv.height = RP_H * KR_K;
+      const c = cv.getContext('2d'); let y = 0;
+      c.scale(KR_K, KR_K);
+      const track = px => { if ('letterSpacing' in c) c.letterSpacing = px + 'px'; };
+      const put = (t, x, yy) => { c.fillText(t, x, yy); boxes[boxes.length - 1].push([x + c.measureText(t).width, yy]); };
+      const caps = (t, x, yy, color, px) => { c.font = RPF(700, px || 19); track(2); c.fillStyle = color || MUT; c.fillText(String(t).toUpperCase(), x, yy); track(0); };
+      const fit = (t, w, px, w8) => { do { c.font = RPF(w8 || 800, px); px -= 2; } while (px > 14 && c.measureText(t).width > w); };
+      const wrap = function (t, font, w) {
+        c.font = font; const out = []; let line = '';
+        String(t).split(/\s+/).forEach(function (word) {
+          while (c.measureText(word).width > w && word.length > 1) {   // satu kata lebih panjang dari baris
+            let n = word.length; while (n > 1 && c.measureText(word.slice(0, n)).width > w) n--;
+            if (line) { out.push(line); line = ''; } out.push(word.slice(0, n)); word = word.slice(n);
+          }
+          const nx = line ? line + ' ' + word : word;
+          if (line && c.measureText(nx).width > w) { out.push(line); line = word; } else line = nx;
+        });
+        if (line) out.push(line);
+        return out;
+      };
+      const tint = function (im, w, color) {
+        const hh = Math.round(w * im.height / im.width), t = document.createElement('canvas'); t.width = w * 3; t.height = hh * 3;
+        const g = t.getContext('2d'); g.drawImage(im, 0, 0, t.width, t.height); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, t.width, t.height);
+        return { cv: t, w: w, h: hh };
+      };
+      const logo = (x, mid, w, color) => { if (!AS.logo) return 0; const l = tint(AS.logo, w, color); c.drawImage(l.cv, x, mid - l.h / 2, l.w, l.h); return w + Math.round(w * 0.3); };
+      const brand = fdBrand(), sets = list => list.reduce((a, it) => a + (it.skema && it.skema.length ? it.skema.filter(s => !s.w).length : Number(it.set) || 1), 0);
+      const made = pgLabel(wkToday()) + ' ' + wkToday().slice(0, 4);
+
+      // Halaman pertama: kepala hitam selebar kertas. Halaman berikutnya: pita tipis dengan isi yang sama.
+      const cover = function () {
+        c.fillStyle = INK; c.fillRect(0, 0, RP_W, HEAD);
+        c.save(); c.beginPath(); c.rect(0, 0, RP_W, HEAD); c.clip(); c.strokeStyle = 'rgba(255,255,255,0.09)'; c.lineWidth = 2;
+        for (let i = 0; i < 9; i++) { c.beginPath(); c.arc(RP_W - 90, HEAD + 60, 90 + i * 58, 0, Math.PI * 2); c.stroke(); }
+        c.restore();
+        const lx = logo(M, 74, 58, '#ffffff'); fit(brand, 520, 30); c.fillStyle = '#ffffff'; put(brand, M + lx, 85);
+        if (d.coach) { c.textAlign = 'right'; caps('Coach', RP_W - M, 62, PALE); fit(d.coach, 460, 32); c.fillStyle = '#ffffff'; c.fillText(d.coach, RP_W - M, 100); c.textAlign = 'left'; }
+        caps('Program latihan', M, 172, PALE, 21);
+        fit(d.name, W, 84); track(-2); c.fillStyle = '#ffffff'; put(d.name, M - 3, 246); track(0);
+        c.font = RPF(600, 24); c.fillStyle = PALE;
+        put((days.length > 1 ? days.length + ' hari · ' : '') + items.length + ' gerakan · ' + sets(items) + ' set', M, 286);
+      };
+      const slim = function () {
+        c.fillStyle = INK; c.fillRect(0, 0, RP_W, BAR);
+        const lx = logo(M, BAR / 2, 38, '#ffffff'); c.font = RPF(800, 26); c.fillStyle = '#ffffff'; put(d.name, M + lx, BAR / 2 + 9);
+        c.textAlign = 'right'; c.font = RPF(600, 22); c.fillStyle = PALE; c.fillText('Program latihan', RP_W - M, BAR / 2 + 8); c.textAlign = 'left';
+      };
+      const footer = function (i, total) {
+        const fy = RP_H - 34; c.strokeStyle = LINE; c.lineWidth = 2; c.beginPath(); c.moveTo(M, RP_H - FOOT); c.lineTo(RP_W - M, RP_H - FOOT); c.stroke();
+        c.font = RPF(600, 20); c.fillStyle = MUT; c.fillText('Dibuat ' + made + (d.auto ? ' · Bisa berubah tiap minggu, versi terbaru ada di aplikasi' : ''), M, fy + 4);
+        c.font = RPF(800, 22); c.fillStyle = INK; c.textAlign = 'right'; c.fillText((i + 1) + ' / ' + total, RP_W - M, fy + 4); c.textAlign = 'left';
+      };
+      const headLines = (day, cont) => wrap(day.hari + (cont ? ' · lanjutan' : ''), RPF(800, 46), W - 330);
+      const headH = (day, cont) => 26 + headLines(day, cont).length * 54 + 18;
+      const dayHead = function (day, cont) {
+        y += 26; headLines(day, cont).forEach(function (l, i) { c.font = RPF(800, 46); track(-1); c.fillStyle = INK; put(l, M, y + 42 + i * 54); track(0); });
+        c.textAlign = 'right'; c.font = RPF(700, 24); c.fillStyle = MUT; c.fillText(day.items.length + ' gerakan · ' + sets(day.items) + ' set', RP_W - M, y + 40); c.textAlign = 'left';
+        y += headLines(day, cont).length * 54 + 14; c.fillStyle = INK; c.fillRect(M, y, W, 4); y += 4;
+      };
+
+      // Satu gerakan: gambar kiri, nama, kotak angka (Set / Rep / Beban / Istirahat), catatan coach, langkah.
+      const cellsOf = function (it) {
+        const n = krNums(it), rest = it.rest !== '' && it.rest != null && Number(it.rest) > 0 ? [['Istirahat', wlRestText(it.rest)]] : [];
+        return (n.sets || [['Set', String(it.set || 1)]].concat(n.rep !== '' ? [[n.unit, n.rep]] : [], n.kg ? [['Beban', n.kg]] : [])).concat(rest);
+      };
+      const plan = function (it, no, S) {   // susun dulu (tinggi diketahui), baru gambar
+        const has = !!AS.pic[it.exId || it.gerakan], PIC = Math.round(262 * S), PH = has ? PIC : Math.round(118 * S), TX = M + Math.round(262 * S) + 30, TW = RP_W - M - TX;
+        const rows = [], x = wkInfo(it.exId), px = v => Math.round(v * S);
+        const add = (lines, w, p, lh, o) => lines.forEach((l, i) => rows.push(Object.assign({ t: l, w: w, px: px(p), lh: px(lh), dx: 0, color: INK }, o, { mark: i ? '' : (o || {}).mark || '' })));
+        if (it.ss) rows.push({ caps: 'Superset ' + it.ss, lh: px(30) });
+        add(wrap(exNm(it), RPF(800, px(34)), TW - px(56)), 800, 34, 42, { dx: px(56), badge: no });
+        rows.push({ lh: px(8) });
+        const cells = cellsOf(it), per = cells.length > 5 ? 4 : cells.length;
+        for (let i = 0; i < cells.length; i += per) rows.push({ cells: cells.slice(i, i + per), per: per, lh: px(84) + 6 });
+        if (it.catatan) { rows.push({ lh: px(6) }); add(wrap(it.catatan, RPF(700, px(25)), TW - px(20)), 700, 25, 34, { dx: px(20), bar: true }); }
+        const st = krStepsOf(x, STEPS); if (st.length) rows.push({ lh: px(8) });
+        st.forEach((s, i) => add(wrap(s, RPF(500, px(25)), TW - px(34)), 500, 25, 34, { color: '#33332f', dx: px(34), mark: (i + 1) + '.' }));
+        return { it: it, rows: rows, S: S, PIC: PIC, PH: PH, TX: TX, TW: TW, h: Math.max(PH, rows.reduce((a, r) => a + r.lh, 0)) + 2 * px(22) };
+      };
+      const draw = function (p, extra, last) {
+        const px = v => Math.round(v * p.S), top = y + px(22) + extra / 2, a = AS.pic[p.it.exId || p.it.gerakan], bx = p.TX - 30 - p.PIC;
+        c.fillStyle = SOFT; rpRound(c, bx, top, p.PIC, p.PH, 22); c.fill();
+        if (a) {
+          const pad = px(14), s = Math.min((p.PIC - 2 * pad) / a.im.width, (p.PIC - 2 * pad) / a.im.height), w = a.im.width * s, hh = a.im.height * s;
+          c.save(); c.globalCompositeOperation = 'multiply'; c.drawImage(a.im, bx + (p.PIC - w) / 2, top + (p.PIC - hh) / 2, w, hh); c.restore();
+        } else { c.font = RPF(800, px(52)); c.fillStyle = '#8f8e8a'; c.textAlign = 'center'; c.fillText(krFirst(exNm(p.it)).slice(0, 1).toUpperCase(), bx + p.PIC / 2, top + p.PH / 2 + px(18)); c.textAlign = 'left'; }
+        let ty = top, badge = false;
+        p.rows.forEach(function (r) {
+          if (r.caps) caps(r.caps, p.TX, ty + px(18), INK, px(19));
+          else if (r.cells) {
+            const cw = p.TW / r.per, h0 = r.lh - 6;
+            c.fillStyle = SOFT; rpRound(c, p.TX, ty, cw * r.cells.length, h0, 16); c.fill();
+            let vp = px(34); r.cells.forEach(k => { fit(k[1], cw - px(18) - 8, vp); vp = Math.min(vp, parseFloat(c.font.match(/([\d.]+)px/)[1])); });   // satu ukuran untuk satu baris
+            r.cells.forEach(function (k, i) {
+              const x = p.TX + i * cw, in0 = px(18); if (i) { c.fillStyle = '#d6d5d1'; c.fillRect(x, ty + px(16), 2, h0 - px(32)); }
+              c.font = RPF(700, px(18)); c.fillStyle = MUT; c.fillText(k[0], x + in0, ty + px(30));
+              c.font = RPF(800, vp); c.fillStyle = INK; put(k[1], x + in0, ty + px(66));
+            });
+          } else if (r.t) {
+            if (r.badge && !badge) { badge = true; c.fillStyle = INK; rpRound(c, p.TX, ty, px(42), px(42), 12); c.fill(); c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.font = RPF(800, px(24)); c.fillText(String(r.badge), p.TX + px(21), ty + px(30)); c.textAlign = 'left'; }
+            if (r.bar) { c.fillStyle = INK; c.fillRect(p.TX, ty + px(3), 5, r.lh - (p.S > 1 ? 0 : 1)); }
+            if (r.mark) { c.font = RPF(800, r.px); c.fillStyle = INK; c.fillText(r.mark, p.TX, ty + r.px); }
+            c.font = RPF(r.w, r.px); c.fillStyle = r.color; put(r.t, p.TX + r.dx, ty + r.px);
+          }
+          ty += r.lh;
+        });
+        y += p.h + extra; if (!last) { c.strokeStyle = LINE; c.lineWidth = 2; c.beginPath(); c.moveTo(M, y); c.lineTo(M + W, y); c.stroke(); }
+      };
+      const muscles = function (di, day, room) {   // akhir hari, halaman masih longgar
+        const f = AS.fig[di]; if (!f || !f.im) return;
+        const h0 = Math.min(room - 40, 520), top = y + 20, s = Math.min((h0 - 48) / f.im.height, 560 / f.im.width), w = f.im.width * s;
+        c.fillStyle = SOFT; rpRound(c, M, top, W, h0, 28); c.fill(); c.drawImage(f.im, M + 40, top + (h0 - f.im.height * s) / 2, w, f.im.height * s);
+        const tx = M + w + 90, tw = M + W - 40 - tx, list = f.names.slice(0, Math.max(1, Math.floor((h0 - 110) / 46)));
+        caps('Otot yang dilatih', tx, top + 62, MUT, 20);
+        list.forEach(function (n, i) { fit(n, tw, 34); c.fillStyle = INK; put(n, tx, top + 112 + i * 46); });
+      };
+
+      // Bagi ke halaman dulu (jumlah halaman harus diketahui untuk "1 / 5"), baru gambar satu per satu.
+      const pages = [];
+      const pack = function (list, room) {   // room(i) = tinggi isi halaman ke-i; null bila satu gerakan pun tidak muat
+        const out = [[]]; let used = 0;
+        list.forEach(function (p) { if (used + p.h > room(out.length - 1) && out[out.length - 1].length) { out.push([]); used = 0; } out[out.length - 1].push(p); used += p.h; });
+        return out;
+      };
+      days.forEach(function (day, di) {
+        const top = i => (!di && !i ? HEAD : BAR), room = i => bottom - top(i) - headH(day, i > 0), at = S => day.items.map((it, i) => plan(it, i + 1, S));
+        const least = pack(at(KR_MIN), room).length; let S = KR_MAX, list = at(S);
+        while (S > KR_MIN && (pack(list, room).length > least || list.some(p => p.h > room(1)))) { S = Math.max(KR_MIN, S - 0.04); list = at(S); }
+        let best = pack(list, room);
+        for (let f = 0.3; f < 1; f += 0.05) { const t = pack(list, i => room(i) * f); if (t.length <= least && t.every((g, i) => g.reduce((a, p) => a + p.h, 0) <= room(i))) { best = t; break; } }   // rata antar halaman
+        best.forEach((g, i) => pages.push({ day: day, di: di, cont: i > 0, last: i === best.length - 1, items: g, room: room(i) }));
+      });
+      const out = [];
+      const one = function (i) {
+        if (i === pages.length) { cv.width = cv.height = 0; return out; }
+        const pg = pages[i], free = pg.room - pg.items.reduce((a, p) => a + p.h, 0), panel = pg.last && AS.fig[pg.di] && AS.fig[pg.di].im && free >= 330;
+        const extra = panel ? 0 : Math.min(120, Math.max(0, free / pg.items.length));
+        c.fillStyle = '#ffffff'; c.fillRect(0, 0, RP_W, RP_H); c.textBaseline = 'alphabetic'; boxes.push([]);
+        if (!i) { cover(); y = HEAD; } else { slim(); y = BAR; }
+        dayHead(pg.day, pg.cont); pg.items.forEach((p, k) => draw(p, extra, k === pg.items.length - 1)); if (panel) muscles(pg.di, pg.day, bottom - y); footer(i, pages.length);
+        return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('Gagal menyusun halaman.')), 'image/jpeg', 0.88))
+          .then(b => b.arrayBuffer().then(ab => { out.push({ blob: b, bytes: new Uint8Array(ab), w: cv.width, h: cv.height }); return one(i + 1); }));
+      };
+      kr.check = { boxes: boxes, right: RP_W - M, bottom: bottom };   // untuk tools/program-file-check.js
+      return one(0);
+    });
+  }
+
+  // ── Lembar #sheet-kirim (prefix kr-) ──
+  const krName = ext => 'Program-' + (krData().name.replace(/[^\p{L}\p{N}]/gu, '') || 'Klien') + ext;
+  function krFiles() {
+    if (!kr.pages) return [];
+    if (kr.fmt === 'pdf') return [{ blob: pdfFromJpegs(kr.pages), name: krName('.pdf') }];
+    return kr.pages.map((p, i) => ({ blob: p.blob, name: krName(kr.pages.length > 1 ? '-' + (i + 1) + '.jpg' : '.jpg') }));
+  }
+  function krClear() { kr.urls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} }); kr.urls = []; kr.pages = null; }
+  function krDraw() {
+    const d = krData();
+    const opt = (v, t) => '<option value="' + h(v) + '"' + (kr.hari === v ? ' selected' : '') + '>' + h(t) + '</option>';
+    let top = d.days.length > 1 ? '<select class="select" id="kr-hari" aria-label="Hari" onchange="window.krHari(this.value)">' + opt('', 'Semua hari (' + d.days.length + ')') + d.days.map((x, i) => opt(String(i), x.hari)).join('') + '</select>' : '';
+    top += '<div class="seg fd-seg" role="radiogroup" aria-label="Bentuk berkas">' + [['pdf', 'PDF'], ['jpg', 'Gambar']].map(o => '<button type="button" role="radio" aria-checked="' + (kr.fmt === o[0]) + '" class="' + (kr.fmt === o[0] ? 'active' : '') + '" onclick="window.krFmt(\'' + o[0] + '\')">' + o[1] + '</button>').join('') + '</div>';
+    const body = kr.err ? '<div class="kr-err"><p class="li-sub" role="alert">' + h(kr.err) + '</p><button type="button" class="btn btn-secondary" onclick="window.krBuild()">Coba lagi</button></div>'
+      : kr.pages ? '<div class="rp-pages kr-pages">' + kr.urls.map((u, i) => '<img src="' + u + '" alt="Halaman ' + (i + 1) + '">').join('') + '</div>' : '<div class="fd-page fd-skel skel" aria-hidden="true"></div>';
+    setHTML('kr-body', '<div class="kr-top">' + top + '</div>' + body);
+    const dis = kr.pages ? '' : ' disabled';
+    setHTML('kr-foot', '<button type="button" class="btn btn-secondary btn-lg" id="kr-save"' + dis + ' onclick="window.krSave()">' + icon('download') + 'Simpan</button>' +
+      (kr.mode === 'admin' ? '<button type="button" class="btn btn-primary btn-lg" id="kr-send"' + dis + ' onclick="window.krSend()">' + icon('message-circle') + 'Kirim WA</button>'
+        : '<button type="button" class="btn btn-primary btn-lg" id="kr-send"' + dis + ' onclick="window.krSend()">' + icon('share-2') + 'Bagikan</button>'));
+    paintIcons();
+  }
+  window.krBuild = function () {
+    const run = ++kr.run, d = krData(), days = kr.hari === '' ? d.days : [d.days[Number(kr.hari)]].filter(Boolean);
+    d.total = d.days.length; krClear(); kr.err = ''; krDraw();
+    return krRender(d, days).then(function (pages) {
+      if (run !== kr.run) return;
+      kr.pages = pages; kr.urls = pages.map(p => URL.createObjectURL(p.blob)); krDraw();
+    }).catch(function (e) { if (run === kr.run) { console.warn('krBuild', e); kr.err = 'Berkas belum jadi. Coba lagi.'; krDraw(); } });
+  };
+  window.krHari = function (v) { kr.hari = v; window.krBuild(); };
+  window.krFmt = function (f) { if (f !== kr.fmt) { kr.fmt = f; krDraw(); } };
+  window.kirimProgOpen = function (memberId) {
+    if (memberId && window.planLocked('report')) { window.planLockedOpen('report'); return; }
+    if (!window.kirimProgOk(memberId)) return;
+    kr.mode = memberId ? 'admin' : 'client'; kr.id = String(memberId || ''); kr.hari = ''; kr.fmt = 'pdf';
+    $('kr-title').textContent = kr.mode === 'admin' ? 'Kirim program' : 'Program saya';
+    openSheet('sheet-kirim'); window.krBuild();
+  };
+  function krDownload() {
+    const f = krFiles();
+    f.forEach((x, i) => setTimeout(() => fdSave(x.blob, x.name), i * 350));   // unduhan beruntun: beri jeda supaya browser tidak membuangnya
+    return f.length;
+  }
+  window.krSave = function () { if (krDownload()) window.showToast(kr.fmt === 'pdf' ? 'PDF disimpan.' : 'Gambar disimpan.'); };
+  const krMsg = d => 'Halo Kak ' + d.name + ', ini program latihan dari saya. Silakan disimpan, ya. Kalau ada gerakan yang terasa kurang nyaman, kabari saya.';
+  // HP: lembar bagikan (WhatsApp ada di sana). Komputer: simpan berkas, buka wa.me berisi kalimatnya, coach melampirkan.
+  window.krSend = function () {
+    const f = krFiles(), d = krData(); if (!f.length) return;
+    let app = false; try { app = !!(window.XNKFiles && window.XNKFiles.ok() === '1'); } catch (e) {}
+    const fl = f.map(x => new File([x.blob], x.name, { type: x.blob.type }));
+    const touch = !window.matchMedia || window.matchMedia('(pointer: coarse)').matches;
+    if (app && window.shareKit) { window.shareKit.sendFiles(f, null); return; }
+    if (navigator.canShare && navigator.canShare({ files: fl }) && (touch || kr.mode === 'client')) {
+      navigator.share(kr.mode === 'admin' ? { files: fl, text: krMsg(d) } : { files: fl }).catch(function (e) { if (!e || e.name !== 'AbortError') window.krSave(); });
+      return;
+    }
+    krDownload();
+    if (kr.mode !== 'admin') { window.showToast('Berkas disimpan.'); return; }
+    const phone = String(d.phone).replace(/\D/g, '');
+    if (!phone) { window.showToast('Berkas disimpan. Nomor WA klien kosong.'); return; }
+    window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(krMsg(d)), '_blank');
+    window.showToast('Berkas disimpan. Lampirkan di WhatsApp.');
+  };
+  window.krState = () => ({ pages: kr.pages ? kr.pages.length : 0, check: kr.check, err: kr.err, files: krFiles() });   // untuk tools/program-file-check.js
+  // Hanya untuk tools/program-file-check.js: pasang program contoh di memori (tidak menyimpan apa pun).
+  window.krTest = function (memberId, days) {
+    if (memberId) progAdmin[memberId] = Object.assign({}, progAdmin[memberId], { days: days, error: '' });
+    else window.myProgram = { state: 'ok', data: Object.assign({}, window.myProgram && window.myProgram.data, { days: days, file: true }) };
+  };
+})();
+</script>

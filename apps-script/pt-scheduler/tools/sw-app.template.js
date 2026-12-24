@@ -18,7 +18,7 @@ var LIBS = ['https://xnk.my.id/exercises/exercises.min.json', 'https://xnk.my.id
 var GIF_BASE = 'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/videos/', GIF_CACHE = 'xnk-gif-v1', GIF_MAX = 300;
 // Fase AI Rilis 2a: poster gerakan milik kita (.jpg) ikut cache GIF; video (.mp4) tidak disimpan (permintaan Range / Safari),
 // tanpa sinyal aplikasi menampilkan posternya. Langkah cara gerak dimuat saat dibutuhkan lalu disimpan (bukan saat pasang).
-var MEDIA_BASE = 'https://xnk.my.id/exercises/media/', HOWTO = 'https://xnk.my.id/exercises/howto.min.json';
+var MEDIA_BASE = 'https://xnk.my.id/exercises/media/', HOWTO = 'https://xnk.my.id/exercises/howto.min.json', LANGKAH = 'https://xnk.my.id/exercises/langkah.min.json';
 var SCOPE = self.registration.scope;                       // mis. https://xnk.my.id/next/
 function abs(u) { return new URL(u, SCOPE).href; }
 var ASSET_URLS = ASSETS.map(abs);
@@ -62,7 +62,7 @@ self.addEventListener('fetch', function (e) {
     e.respondWith(caches.match(req, { ignoreSearch: true }).then(function (hit) { return hit || fetch(req); }));
     return;
   }
-  if (LIBS.indexOf(page) !== -1 || page === HOWTO) { e.respondWith(swr(req)); return; }
+  if (LIBS.indexOf(page) !== -1 || page === HOWTO || page === LANGKAH) { e.respondWith(swr(req)); return; }
   // GIF contoh gerakan (ditautkan dari dataset pustaka): disimpan saat pertama dilihat supaya tampil tanpa sinyal.
   // Cache sendiri ('xnk-gif-v1', tidak ikut terhapus saat versi halaman berganti), paling banyak GIF_MAX berkas.
   if (req.url.indexOf(GIF_BASE) === 0 || (req.url.indexOf(MEDIA_BASE) === 0 && /\.jpg$/.test(page))) {

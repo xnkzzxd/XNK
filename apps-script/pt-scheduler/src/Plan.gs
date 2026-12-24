@@ -199,7 +199,10 @@ var PLAN_PARTS = { nutrition: 'nutrition', foodLog: 'nutrition', bills: 'finance
 
 function _planPartOff_(name) {
   var f = PLAN_PARTS[name];
-  if (!f) return false;
+  return f ? _planFeatOff_(f) : false;
+}
+/** Fitur f terkunci di paket coach ini (dan sudah ditegakkan). */
+function _planFeatOff_(f) {
   var p = _plan_();
   return !!p && _planEnforced_(p) && _planOn_(p).indexOf(f) === -1;
 }

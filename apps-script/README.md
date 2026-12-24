@@ -560,6 +560,14 @@ Pengaturan → **Keuangan** (mati sampai Anda menyalakannya):
 - Katalog paket menampilkan **Tidak termasuk: …** bila paket mengunci sesuatu. Pengingat Makan dan PR tidak dikirim untuk fitur yang terkunci. Coach tetap melihat dan mengisi semua data klien.
 - Demo: kunci fitur klien menyala secara bawaan di `xnk.my.id/demo/` (panel: kartu "Fitur klien", Dewi tanpa Makan, Raka paket habis; portal Sari tetap lengkap). `?kunci` / `?habis` (portal: `?klien&kunci`, `?klien&habis`) menampilkan Sari terkunci / paket habis; `?semua` = demo tanpa kunci.
 
+## Kirim program ke klien (Fase AP, 2026-12)
+
+- Panel: halaman klien → **Latihan → Atur program → Kirim program**. Pilih semua hari atau satu hari, PDF atau gambar, lalu **Kirim WhatsApp**. Di HP file terkirim lewat menu bagikan; di laptop file diunduh dan WhatsApp terbuka, lampirkan filenya sendiri.
+- Klien: ikon unduh di samping **Dari coach** pada halaman Latihan.
+- Isi: gambar gerakan, set, rep, beban, istirahat, catatan coach, dan 3 langkah singkat. Tidak memuat nomor HP, data kesehatan, atau catatan pribadi. Dibuat di HP/laptop, tidak diunggah.
+- Mulai paket Pro 30. Rutinitas buatan klien sendiri tidak ikut.
+- Langkah gerakan: `pt-scheduler/tools/langkah/*.txt`, lalu `node pt-scheduler/tools/build-langkah.js`.
+
 ## Laporan PDF (Fase AD, 2026-11)
 
 - Tombol **Laporan PDF** ada di portal klien (halaman Progres dan Saya) dan di halaman klien panel (Ringkasan). Laporan **hanya dibuat saat tombol ditekan**, langsung di HP/laptop; tidak ada yang disimpan di server atau diunggah.
