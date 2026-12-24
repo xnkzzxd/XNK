@@ -119,6 +119,10 @@ test('moved: the pages and the portal folder become redirect pages, workers remo
     for (const f of ['index.html', 'next/index.html', 'legacy/index.html']) assert.match(rd(f), /"https:\/\/xnkcoach\.id\/xnk\/"/, f);
     assert.match(rd('client/index.html'), /"https:\/\/xnkcoach\.id\/xnk\/klien\/"/);
     for (const f of ['sw.js', 'sw-app.js', 'next/sw-app.js', 'client/sw-app.js']) assert.match(rd(f), /registration\.unregister\(\)/, f);
+    // T-3135: the old offline app's page sends its unsent entries to the engine, then opens the portal.
+    assert.match(rd('app/index.html'), /"https:\/\/xnkcoach\.id\/xnk\/klien\/"/);
+    assert.ok(rd('app/index.html').includes('"https://engine.test/functions/v1/xnk-engine/xnk"') && !rd('app/index.html').includes('xnk_admin_token'));
+    assert.match(rd('app/sw.js'), /registration\.unregister\(\)/);
     const man = JSON.parse(rd('client/manifest.json'));
     assert.equal(man.files['index.html'], require('crypto').createHash('sha256').update(rd('client/index.html')).digest('hex'));
     assert.ok(fs.existsSync(path.join(dir, 'landing-pub', 'index.html')));
@@ -142,6 +146,8 @@ test('redirect page: carries only the login and unsent-save keys, in the fragmen
   assert.throws(() => redirectPage({ to: 'http://xnkcoach.id/xnk/' }), /bad target/);
   assert.throws(() => redirectPage({ to: 'javascript:alert(1)' }), /bad target/);
   assert.match(killWorker(), /caches\.delete/);
+  assert.throws(() => redirectPage({ to: 'https://a.b/c/', catat: 'http://a.b/c' }), /engine/);
+  assert.doesNotMatch(html, /xnk-catat/, 'the default page is unchanged');
   // T-3140: a hub coach's page reads and clears only its own prefix, scope and caches; same default page otherwise.
   const hubPage = redirectPage({ to: 'https://app.xnkcoach.id/claudia/', prefix: 'claudia:', scope: '/claudia/', caches: 'xnk-page-claudia~', brand: 'Claudia' });
   assert.ok(hubPage.includes('localStorage.getItem("claudia:" + k)') && hubPage.includes("getItem('claudia:xnk_theme')"));
