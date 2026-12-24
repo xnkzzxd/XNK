@@ -187,6 +187,8 @@ const SIGNUP_SWAPS = [
 ];
 const SIGNUP_CSS = '.row select { flex: 1; min-width: 0; width: 100%; border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 1rem; padding: .8rem; outline: 0; min-height: 2.9rem; }\n.row select:focus-visible { outline: 0; }\n</style>';
 
+const SITEKEY_TEXT = /^[0-3]x[0-9A-Za-z_-]{16,}$/;
+
 function enSignup(idHtml, opts) {
   const o = opts || {};
   const origin = o.origin || 'https://xnkcoach.id';
@@ -199,7 +201,8 @@ function enSignup(idHtml, opts) {
   }
   h = h.replace('</style>', SIGNUP_CSS);
   const before = i18n.extract({ 'index.html': h });
-  const missing = [...before.keys()].filter(k => !keep.has(k) && !catalog[k] && !COUNTRY_NAMES().has(k));
+  // A Turnstile site key (CI sets the real one, 0x…; tests use the 1x… test key) is data, not text.
+  const missing = [...before.keys()].filter(k => !keep.has(k) && !catalog[k] && !COUNTRY_NAMES().has(k) && !SITEKEY_TEXT.test(k));
   h = i18n.translate({ 'index.html': h }, catalog, keep).files['index.html'];
   h = metas(h, lookup(catalog, keep));
   h = h.replace(/<title>([^<]*)<\/title>/, (m, t) => '<title>' + (lookup(catalog, keep)(t) || t) + '</title>');

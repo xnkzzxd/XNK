@@ -1397,7 +1397,7 @@
     ['jam', 'calendar-clock', 'Jam Operasional', 1, 'jam buka tutup hari istirahat libur'],
     ['keuangan', 'wallet', 'Keuangan', 1, 'tagihan pembayaran pengeluaran kategori bagi hasil'],
     ['latihan', 'dumbbell', 'Latihan & Alat', 1, 'alat gerakan katalog alias template'],
-    ['pengingat', 'bell', 'Pengingat Klien', 2, 'whatsapp wa pesan jam trigger'],
+    ['pengingat', 'bell', 'Pengingat Klien', 2, 'whatsapp wa pesan jam'],
     ['notifikasi', 'send', 'Notifikasi', 2, 'email push']
   ];
   const SET_DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -1533,8 +1533,7 @@
     paket: function () { return '<div class="stack" id="pkg-root">' + pkgHtml() + '</div>'; },
     pengingat: function () {
       const r = setState.data.reminder || { enabled: false, tplSleep: '', jobs: {} };
-      let html = '<div class="card-flat stack">' + setToggleCard('rmdEnabled', 'Pengingat otomatis', 'Ringkasan ke coach: booking, PR, makan, dan tidur', r.enabled) +
-        '<div class="stack" id="rmd-status">' + rmdStatusHtml() + '</div></div>';
+      let html = '<div class="card-flat stack">' + setToggleCard('rmdEnabled', 'Pengingat otomatis', 'Ringkasan ke coach: booking, PR, makan, dan tidur', r.enabled) + '</div>';
       html += '<div class="group-label"><span>Pesan ke klien</span></div><div class="set-group set-jobs">';
       SET_RMD_JOBS.forEach(function (j) {
         const job = (r.jobs && r.jobs[j.id]) || { enabled: false, hour: '', defaultHour: '' };
@@ -1614,15 +1613,6 @@
     rmdPreviewTimers[m[1]] = setTimeout(function () { rmdPreview(m[1]); }, 350);
   }
 
-  function rmdStatusHtml() {
-    const s = setState.status;
-    if (!s) return '<span class="li-sub">Memuat status…</span>';
-    const last = s.lastTickAt ? ' · tick terakhir ' + fmtShort(new Date(s.lastTickAt)) : '';
-    let html = '<div class="row-between"><span class="li-sub"><span class="status-dot ' + (s.triggerInstalled ? 'ok' : 'warn') + '"></span> ' +
-      h(s.triggerInstalled ? 'Trigger terpasang' + last : 'Trigger belum terpasang') + '</span>' +
-      '<button type="button" class="btn btn-outline btn-sm" onclick="window.settingsInstallTrigger(this)">' + (s.triggerInstalled ? 'Pasang ulang' : 'Pasang') + '</button></div>';
-    return html;
-  }
   function rmdLogHtml() {
     if (!setState.log) return '<span class="li-sub">Memuat riwayat…</span>';
     if (!setState.log.length) return '<span class="li-sub">Belum ada riwayat.</span>';
@@ -2063,7 +2053,6 @@
       if (!isPhone() && !setState.open) setState.open = SET_SECTIONS[0][0];
       refreshSettingsNav();
       if (setState.open && !editing) renderSettingsSection(setState.open);
-      pre.status.then(applyRmdStatus).catch(function () {});
       if (!pkgState.data) pre.pkg.then(function (d) { if (d && !pkgState.data) { pkgState.data = d; pkgState.at = Date.now(); pkgRefreshView(); } });
     }).catch(function (err) {
       setState.built = false;
@@ -2078,31 +2067,16 @@
     const pick = function (k) { return all.then(function (r) { const v = r && r[k]; if (!v || v.error) throw new Error((v && v.error) || 'Tidak ada jawaban.'); return v; }); };
     const p = {
       settings: pick('settings'),
-      status: pick('status'),
       pkg: pick('packages').catch(function (err) { window.showToast('Gagal memuat paket: ' + window.authMessage(err)); return null; })
     };
     p.settings.catch(function () {});   // kesalahan ditangani saat halaman dibuka
-    p.status.catch(function () {});
     setState.pre = p;
     return p;
   }
   window.settingsPrefetch = function () { if (window.isCoachRole()) return; if (!setState.built && !setState.pre) settingsPrefetch(); };
-  function applyRmdStatus(s) {
-    setState.status = s;
-    const el = $('rmd-status'); if (el) el.innerHTML = rmdStatusHtml();
-    refreshSettingsNav();
-  }
-
   function refreshSettingsNav() {
     const nav = $('settings-nav');
     if (nav && setState.data) { nav.innerHTML = settingsNavHtml(); paintIcons(); }
-  }
-  function loadRmdStatus() {
-    adminCall('getReminderStatus').then(function (s) {
-      setState.status = s;
-      const el = $('rmd-status'); if (el) el.innerHTML = rmdStatusHtml();
-      refreshSettingsNav();
-    }).catch(function () {});
   }
   window.settingsLoadLog = function () {
     const chk = $('rmd-log-failed');
@@ -2111,16 +2085,6 @@
       setState.log = rows;
       const el = $('rmd-log'); if (el) el.innerHTML = rmdLogHtml();
     }).catch(function (err) { window.showToast('Gagal memuat riwayat: ' + window.authMessage(err)); });
-  };
-  window.settingsInstallTrigger = function (btn) {
-    const done = busy(btn, 'Memasang…');
-    adminCall('installReminderTrigger').then(function (s) {
-      done();
-      setState.status = s;
-      const el = $('rmd-status'); if (el) el.innerHTML = rmdStatusHtml();
-      refreshSettingsNav();
-      window.showToast('Trigger pengingat terpasang.');
-    }).catch(function (err) { done(); window.showToast(waitErr(err, 'Gagal: ')); });
   };
 
   function renderSettingsSection(id) {
@@ -2141,7 +2105,7 @@
     if (id === 'paket' && (!pkgState.data || Date.now() - (pkgState.at || 0) > 300000)) pkgLoad();
     if (id === 'keuangan') finSettingsLoad();
     if (id === 'latihan') exAliasLoad();
-    if (id === 'pengingat') { window.settingsLoadLog(); if (!setState.status) loadRmdStatus(); rmdPreviewAll(); }
+    if (id === 'pengingat') { window.settingsLoadLog(); rmdPreviewAll(); }
     refreshSettingsNav();
     const sc = $('main-scroll-area'); if (sc) sc.scrollTo({ top: 0 });
   }
@@ -2337,7 +2301,7 @@
   // Teks bantuan (li-sub di baris saklar, p.hint, keterangan kartu) disembunyikan di balik tombol (i) di judulnya.
   // Satu lintasan idempoten atas #settings-body; bagian yang menggambar ulang sendiri (paket, keuangan, latihan)
   // ditangkap pengamat, yang mengabaikan perubahannya sendiri (takeRecords) supaya tidak berputar.
-  const SET_TIDY_SKIP = '#rmd-status, #rmd-log, [aria-live], [role="status"], .list-item, .list, .empty, .sheet, .modal, [data-tidy-skip]';
+  const SET_TIDY_SKIP = '#rmd-log, [aria-live], [role="status"], .list-item, .list, .empty, .sheet, .modal, [data-tidy-skip]';
   let setTipN = 0, setTidying = false, setObs = null, setTidyRaf = 0;
   function setTipFor(owner) {
     if (owner._tip) return owner._tip;
@@ -2469,7 +2433,7 @@
       d.innerHTML = html;
       const seen = {};
       d.querySelectorAll('.li-title, label.label, span.label').forEach(function (el) {
-        if (el.closest('.list-item, #rmd-log, #rmd-status')) return;
+        if (el.closest('.list-item, #rmd-log')) return;
         const t = el.textContent.replace(/\s+/g, ' ').trim();
         if (!t || t.length > 60 || seen[t]) return;
         seen[t] = 1;

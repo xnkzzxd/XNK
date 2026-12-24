@@ -3903,6 +3903,7 @@ function setupDailyTrigger() {
  * Berjalan di Google Apps Script backend.
  */
 function sendDailyReminderEmail() {
+  if (_moveRetired_()) return;   // sudah pindah: mesin baru yang mengirim (Pindah.gs)
   // Fungsi trigger ini bisa dipanggil dari browser juga; batasi supaya tidak bisa
   // dipakai untuk spam email/Telegram (trigger aslinya jalan 2x sehari).
   if (!_throttle_('daily_reminder', 3000)) return;
@@ -4044,6 +4045,7 @@ function setupWeeklyReportTrigger() {
  * (sesi selesai & member baru) dihitung terpisah dari rentang 7 hari terakhir yang sebenarnya.
  */
 function sendWeeklyReportEmail() {
+  if (_moveRetired_()) return;   // sudah pindah: mesin baru yang mengirim (Pindah.gs)
   if (!_throttle_('weekly_report', 21600)) return; // lihat catatan di sendDailyReminderEmail
   logToSheet_("Memulai fungsi sendWeeklyReportEmail", "INFO");
 

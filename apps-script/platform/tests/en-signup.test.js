@@ -114,3 +114,10 @@ test('build-app: an English sign-up gets the English copies of its panel and por
   assert.equal(list.find(c => c.slug === 'coach-sam').lang, 'en');
   assert.equal(list.find(c => c.slug === 'budi-fit').lang, undefined);
 });
+
+test('a real Turnstile site key (CI) is not reported as missing English text', () => {
+  const id = SIG.signupFiles({ sitekey: '0x4AAAAAAGtDqY4KSdXl2Gab' }).files['daftar/index.html'];
+  const r = EN.enSignup(id);
+  assert.deepEqual(r.missing, []);
+  assert.ok(r.html.includes('0x4AAAAAAGtDqY4KSdXl2Gab'));
+});

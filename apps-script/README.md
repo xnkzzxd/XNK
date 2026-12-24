@@ -85,7 +85,7 @@ Pengaturan lain **tidak perlu** diisi manual: panel PT → **Pengaturan** (halam
 per bagian, tiap bagian punya tombol Simpan sendiri) bisa mengubah:
 
 - **Pengingat Klien**: saklar utama, tiap jenis (Booking Minggu, PR, Makan pagi/sore) dengan jam
-  dan tombol tes, kalimat tidur, tombol **Pasang** trigger (tanpa membuka editor), dan riwayat
+  dan tombol tes, kalimat tidur, dan riwayat
   pengingat (nama klien, bukan nomor).
 - **Variasi pesan harian**: Hidup sehat, Makan pagi/sore, Sesi besok, PR dan Booking Minggu
   memakai banyak teks berbeda yang berganti tiap hari, dan tiap klien dapat teks yang berbeda.
