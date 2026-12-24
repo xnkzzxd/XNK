@@ -7846,7 +7846,8 @@ function _programFor_(row) {
   // Fase AI (T-2952): pilihan tukar dihitung di sini supaya logger bisa menukar tanpa sinyal.
   let swaps = null;
   try { swaps = _tukarOptionsFor_(row, p.days, own); } catch (e) { swaps = null; }
-  return { days: p.days, today: today, done: done, updatedAt: p.updatedAt, own: own, explore: _exploreTemplates_().concat(_tplExploreFor_(row)), swaps: swaps };
+  return { days: p.days, today: today, done: done, updatedAt: p.updatedAt, own: own, explore: _exploreTemplates_().concat(_tplExploreFor_(row)), swaps: swaps,
+    file: !_planFeatOff_('report') };   // Fase AP: klien boleh menyimpan programnya sebagai berkas
 }
 
 /** Template yang dibuka coach untuk Jelajahi: isi program saja (tanpa data klien). */

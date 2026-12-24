@@ -33,7 +33,7 @@ The file is drawn on the device, like the progress report and the invoice. Nothi
 - **Page:** A4, white, black band with the client's first name, the coach's name, "Program latihan" and the date it was made.
   The logo follows the report. Each day starts on a new page, titled with the day name and the number of exercises.
 - **Exercise row:** picture left; right the name, then sets × reps, weight and rest in large type, the coach's note, and 3 numbered steps.
-  Empty values are left out, never shown as "0" or "–". Supersets are bracketed; per-set schemes show one line per set.
+  Empty values are left out, never shown as "0" or "–". Supersets carry a label; per-set schemes are one line ("12 × 20 kg · 10 × 25 kg"), warm-up sets on their own line.
 - **Missing picture:** our own figure if the exercise has one, otherwise the muscle map. The GIFs from the old dataset are never put in
   the file, because we may only show those unmodified. **Missing steps:** name and numbers only.
 - **Automatic program:** a small line "Bisa berubah tiap minggu. Versi terbaru ada di aplikasi."
@@ -58,13 +58,13 @@ Unsaved edits in the editor are not included: the file always shows the saved pr
 
 ## Tasks
 
-- [ ] **T-3600 Steps.** `exercises/langkah.min.json`: 3 Indonesian and 3 English lines per exercise, shortened from our existing steps and
+- [~] **T-3600 Steps.** `exercises/langkah.min.json`: 3 Indonesian and 3 English lines per exercise, shortened from our existing steps and
   adding no new claims. First **10 samples to Zan**, then the rest. A test checks: every ID exists, exactly 3 lines, at most 90 characters each.
   A cue changed in XNK Konten wins over this file. Loaded only when the sheet opens. (Opus 5.6, medium)
-- [ ] **T-3601 The file.** New part `48-kirim-program.part`: page drawing and PDF / JPEG output, reusing part 24 and moving shared drawing
+- [x] **T-3601 The file.** New part `48-kirim-program.part`: page drawing and PDF / JPEG output, reusing part 24 and moving shared drawing
   helpers there instead of copying them. `tools/program-file-check.js` in CI: long names, 7 days × 12 exercises, missing picture,
   superset, lb, English, no overlap and nothing cut off. (Opus 5.6, high)
-- [ ] **T-3602 Screens and plan.** The sheet, both entry points, offline (saved program works; pictures that are not cached fall back),
+- [x] **T-3602 Screens and plan.** The sheet, both entry points, offline (saved program works; pictures that are not cached fall back),
   plan feature `report`. The portal needs one server flag, `programFile`, in `_programFor_`, so the engine is redeployed. The data itself is
   already on the device, so the plan limit is a limit on the button, not a security wall. Android app: check share and save through
   `XNKFiles`. (Opus 5.6, medium)

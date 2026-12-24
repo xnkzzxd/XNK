@@ -663,7 +663,9 @@
   }
   function rtGroupHtml(key, title, list, src, next) {
     const shut = !!rtFold()[key];
-    return '<div class="rt-group"><button type="button" class="rt-gbtn" aria-expanded="' + !shut + '" onclick="window.rtFoldT(\'' + key + '\')">' + icon(shut ? 'chevron-right' : 'chevron-down') + h(title) + ' (' + list.length + ')</button>' +
+    const fold = '<button type="button" class="rt-gbtn" aria-expanded="' + !shut + '" onclick="window.rtFoldT(\'' + key + '\')">' + icon(shut ? 'chevron-right' : 'chevron-down') + h(title) + ' (' + list.length + ')</button>';
+    const save = src === 'coach' && window.kirimProgOk();   // Fase AP: simpan program coach sebagai PDF / gambar
+    return '<div class="rt-group">' + (save ? '<div class="rt-gline">' + fold + '<button type="button" class="icon-btn plain" onclick="window.kirimProgOpen()" aria-label="Simpan program sebagai PDF atau gambar">' + icon('download') + '</button></div>' : fold) +
       (shut ? '' : '<div class="rt-grid">' + list.map(d => rtCardHtml(d, src, next === d.hari)).join('') + '</div>') + '</div>';
   }
   function programInner() {

@@ -6,4 +6,3 @@
 .tour-n { font-size: var(--fs-sm); font-weight: 700; color: var(--fg-2); }
 .tour-t { margin: 0 0 14px; font-size: var(--fs-xl); font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
 .tour-card .btn { min-height: 44px; }
-</style>

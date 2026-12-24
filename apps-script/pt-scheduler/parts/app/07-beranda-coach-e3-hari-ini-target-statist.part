@@ -222,6 +222,7 @@
     const sw = (label, sub, on, js, key) => '<div class="cpm-row cpm-sw"><span class="grow"><b>' + h(label) + '</b>' + (sub ? '<span>' + h(sub) + '</span>' : '') + '</span><label class="toggle"><input type="checkbox" data-cpp="' + h(key) + '" aria-label="' + h(label) + '"' + (on ? ' checked' : '') + ' onchange="' + js + '"><span></span></label></div>';
     const group = (title, rows, note) => '<div class="cpm-group"><p class="cpm-h">' + h(title) + '</p><div class="cpm-list">' + rows + '</div>' + (note ? '<p class="li-sub cpm-note">' + note + '</p>' : '') + '</div>';
     let html = group('Program', row('pencil', n ? 'Ubah program' : 'Buat program', pbHasDraft(memberId) ? 'Ada draf yang belum disimpan' : '', "window.cpProgEdit('" + id + "')") +
+      (n ? row('send', 'Kirim program', window.planLocked('report') ? 'Tersedia di ' + window.planNeed('report') : 'PDF atau gambar', "window.cpProgKirim('" + id + "')") : '') +
       row('layout-grid', 'Pakai ' + window.xtLabel(), '', "window.xtOpen('" + id + "')") +
       (g ? row('gauge', 'Tes level', 'Push-up, duduk-berdiri, plank, cek angkat', "window.lvtOpen('" + id + "')") : ''));
     if (g) {
@@ -242,6 +243,7 @@
     setHTML('cpp-body', cpProgSheetHtml(cppMember));
     openSheet('sheet-cp-prog');
   };
+  window.cpProgKirim = function (memberId) { window.closeModal(); setTimeout(function () { window.kirimProgOpen(memberId); }, 120); };   // Fase AP
   window.cpProgEdit = function (memberId) { window.closeModal(); setTimeout(function () { window.openProgramEditor(memberId); }, 120); };
   function cpProgSheetRefresh(memberId) {
     const sh = $('sheet-cp-prog');

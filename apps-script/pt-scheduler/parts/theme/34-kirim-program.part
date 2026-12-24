@@ -1,0 +1,10 @@
+/* ═══ Fase AP: kirim program (#sheet-kirim) ═══ */
+.kr-top { display: grid; gap: 10px; margin-bottom: 14px; }
+.kr-err { display: grid; gap: 12px; padding: 24px 0; text-align: center; justify-items: center; }
+.rt-gline { display: flex; align-items: center; gap: 4px; }
+.rt-gline .rt-gbtn { flex: 1; min-width: 0; }
+@media (min-width: 768px) {
+  .kr-top:has(.select) { grid-template-columns: minmax(0, 1fr) 240px; align-items: center; }
+  .kr-pages:has(img:only-child) { grid-template-columns: minmax(0, 560px); justify-content: center; }
+}
+</style>
