@@ -224,7 +224,7 @@
     // Menunggu jawaban dengan sengaja: server merapikan hari & gerakan (tebakan rep, Exercise ID) sebelum program bisa digambar.
     const id = progMember, sent = pbSnap();
     adminCall('saveMemberProgram', id, days).then(function (d) {
-      done(); pbCoachOwned(id, d.days.length); window.programSetAdmin(id, d);
+      done(); pbCoachOwned(id, d.days.length); wlPlanMoved(id, progAdmin[id], d); window.programSetAdmin(id, d);
       const same = progMember === id && pbSnap() === sent;
       if (same || progMember !== id) _lsSet(PB_DRAFT + id, null);
       if (!same) return;
@@ -620,7 +620,7 @@
     const done = busy($('pbs-go'), 'Menyimpan…');
     // Menunggu: jawaban server adalah program klien penerima.
     adminCall('saveMemberProgram', id, pfOut(pbNoLoad(pf.days))).then(function (d) {
-      done(); pbCoachOwned(id, d.days.length); window.programSetAdmin(id, d); _lsSet(PB_DRAFT + id, null);
+      done(); pbCoachOwned(id, d.days.length); wlPlanMoved(id, progAdmin[id], d); window.programSetAdmin(id, d); _lsSet(PB_DRAFT + id, null);
       pbBack(); window.showToast('Program disalin ke ' + pbFirst(id) + '.');
     }).catch(function (err) { done(); $('pbs-err').textContent = waitErr(err); });
   };
