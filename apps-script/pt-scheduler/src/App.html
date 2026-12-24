@@ -1391,7 +1391,7 @@
   // [id, ikon, judul, kelompok, kata cari]. Kelompok = jarak di daftar (ala macOS), tanpa judul kelompok.
   const SET_SECTIONS = [
     ['tampilan', 'sun-moon', 'Tampilan', 0, 'tema gelap terang fitur klien bahasa mata uang'],
-    ['akun', 'user-round', 'Akun', 0, 'keluar unduh data langganan paket coach aplikasi pasang perbarui android versi'],
+    ['akun', 'user-round', 'Akun', 0, 'keluar unduh data langganan paket coach aplikasi pasang perbarui android versi bantuan chat tanya'],
     ['keamanan', 'lock', 'Keamanan', 0, 'pin sandi login sesi kunci'],
     ['paket', 'package', 'Paket & Harga', 1, 'harga kategori urutan'],
     ['jam', 'calendar-clock', 'Jam Operasional', 1, 'jam buka tutup hari istirahat libur'],
@@ -1526,7 +1526,7 @@
     keuangan: function () { return finSettingsHtml(); },
     latihan: function () { return exAliasHtml(); },
     akun: function () {
-      return (window.planCardHtml ? window.planCardHtml() : '') + (window.pasangCardHtml ? window.pasangCardHtml() : '') + (window.appUpdHtml ? window.appUpdHtml() : '') +
+      return (window.planCardHtml ? window.planCardHtml() : '') + window.helpCardHtml() + (window.pasangCardHtml ? window.pasangCardHtml() : '') + (window.appUpdHtml ? window.appUpdHtml() : '') +
         (window.iosCanInstall() ? '<div class="card-flat" data-tidy-skip><div class="row-between"><p class="li-title">Pasang di iPhone</p><button type="button" class="btn btn-outline btn-sm" onclick="window.iosInstall()">' + icon('square-plus') + ' Cara pasang</button></div></div>' : '') + (window.unduhCardHtml ? window.unduhCardHtml() : '') + (window.tourCardHtml ? window.tourCardHtml() : '') + '<div class="card-flat"><div class="row-between"><p class="li-title">Keluar dari perangkat ini</p>' +
         '<button type="button" class="btn btn-outline btn-sm" onclick="window.logoutCurrent()">' + icon('log-out') + ' Keluar</button></div></div>';
     },
@@ -22687,5 +22687,24 @@ window.trDeep = function trDeep(v) {
       f[(f.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
     }
   }, true);
+
+  // ── T-3181 (D72): Bantuan di Pengaturan → Akun ──────────────────────────────────────────────────────────────
+  // Halaman bantuan untuk semua coach (xnkcoach.id/bantuan/, isinya di platform/tools/build-bantuan.js). "Chat XNK" (wa.me,
+  // coach sendiri yang mengirim) hanya selama masa coba dan di paket berbayar (Zan 2026-12-24); nomornya dari XNK HQ.
+  const HELP_URL = 'https://xnkcoach.id/bantuan/';
+  /** Tautan chat, atau '' untuk Free, akun tanpa paket dan login coach. */
+  function helpChatLink() {
+    const p = window.adminPlan || {}, wa = String(p.upgradeWa || '').replace(/\D/g, '');
+    if (!wa || window.isCoachRole() || !(p.trialUntil || p.tier !== 'free')) return '';
+    return 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Halo XNK' + (window.brandName ? ', saya ' + window.brandName() : '') + '. Saya mau tanya: ');
+  }
+  window.helpCardHtml = function () {
+    const chat = helpChatLink();
+    const row = function (id, title, url, ic, label) {
+      return '<div class="row-between"><p class="li-title">' + title + '</p><a class="btn btn-outline btn-sm" style="text-decoration:none" id="' + id + '" href="' + h(url) + '" target="_blank" rel="noopener">' + icon(ic) + ' ' + label + '</a></div>';
+    };
+    return '<div class="card-flat stack" data-tidy-skip>' + row('help-open', 'Bantuan', HELP_URL, 'circle-help', 'Buka') +
+      (chat ? row('help-chat', 'Chat XNK', chat, 'message-circle', 'Chat') : '') + '</div>';
+  };
 })();
 </script>
