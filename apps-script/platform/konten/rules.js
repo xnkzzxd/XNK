@@ -18,6 +18,8 @@ var KONTEN = (function () {
   // docs/brand/README.md, content pillars with their share of the feed.
   var PILLARS = { data: ['The Data', 30], process: ['The Process', 20], start: ['Start Here', 20], roots: ['The Roots', 15], built: ['Built by a Coach', 15] };
   var MAX_MEDIA = 20;   // Instagram carousel
+  // Phase AQ (docs/konten/README.md): two kinds of post on the same accounts, with the owner's rhythm per week.
+  var KINDS = { coach: ['Coach', 2], xnk: ['XNK Coach', 1] };
 
   /** The text that is pasted: caption, an empty line, hashtags. Threads gets its own text when there is one. */
   function text(p, net) {
@@ -53,6 +55,6 @@ var KONTEN = (function () {
     var over = counts(p).filter(function (c) { return c.over; })[0];
     return over ? 'Caption ' + over.name + ' kepanjangan: ' + over.n + ' dari ' + over.max + '.' : '';
   }
-  return { NETS: NETS, ORDER: ORDER, STATUS: STATUS, STEPS: STEPS, PILLARS: PILLARS, MAX_MEDIA: MAX_MEDIA, text: text, tags: tags, length: length, counts: counts, notReady: notReady };
+  return { NETS: NETS, ORDER: ORDER, STATUS: STATUS, STEPS: STEPS, PILLARS: PILLARS, KINDS: KINDS, MAX_MEDIA: MAX_MEDIA, text: text, tags: tags, length: length, counts: counts, notReady: notReady };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = KONTEN;

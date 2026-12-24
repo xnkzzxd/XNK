@@ -63,7 +63,7 @@ test('prompt carries the style text and the screen names', () => {
 });
 
 test('style check without AI: only what breaks the rules', () => {
-  assert.deepEqual(styleCheck(style, { slides: [{ headline: 'Klien pilih jam sendiri', hand: 'jam kosong' }], caption: 'Dulu aku capek chat bolak-balik.\nCoba gratis di xnkcoach.id/daftar' }), []);
+  assert.deepEqual(styleCheck(style, { slides: [{ headline: 'Klien pilih jam sendiri', hand: 'jam kosong' }], caption: 'Aku capek chat bolak-balik.\nCoba gratis di xnkcoach.id/daftar' }), []);
   const bad = styleCheck(style, { slides: [{ headline: 'Ini gila', hand: '' }], caption: 'Kamu wajib coba, cuma Rp 50.000 🔥🔥' });
   assert.deepEqual(bad, ['Kata terlarang: "gila", "wajib"', 'Ada harga atau promo', 'Belum pakai suara "aku"', 'CTA xnkcoach.id/daftar belum ada di caption', 'Emoji terlalu banyak (2)']);
   assert.deepEqual(styleCheck(style, { slides: [{ headline: 'Bergilas' }] }), [], 'whole words only');
@@ -71,7 +71,7 @@ test('style check without AI: only what breaks the rules', () => {
 });
 
 test('a health claim asks for its source; talk about the app does not', () => {
-  const say = 'Klaim kesehatan perlu sumber (tulis "Sumber: ...")', has = (caption, slides) => styleCheck({ cta: 'xnkcoach.id/daftar' }, { caption: caption + '\nxnkcoach.id/daftar', slides }).includes(say);
+  const say = 'Klaim kesehatan perlu sumber (cari riset dulu)', has = (caption, slides) => styleCheck({ cta: 'xnkcoach.id/daftar' }, { caption: caption + '\nxnkcoach.id/daftar', slides }).includes(say);
   assert.equal(has('', [{ headline: 'Kenapa sarapan sebelum gym itu penting?', hand: '' }]), true);
   assert.equal(has('Nutrisi yang pas sebelum gym itu kunci performa mereka.'), true);
   assert.equal(has('Protein cukup meningkatkan massa otot.\nSumber: Morton dkk., 2018'), false);

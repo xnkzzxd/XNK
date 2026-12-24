@@ -1,0 +1,78 @@
+'use strict';
+// Research for the AI writer (adapters/konten-riset.js + the new parts of konten-write.js, Phase AQ, T-3651). Pure; the search is a fake.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Rs = require('../adapters/konten-riset.js');
+const W = require('../adapters/konten-write.js');
+
+const ABS = '<h4>Results</h4>Data from 49 studies with 1863 participants showed that dietary protein supplementation significantly increased changes in FFM (MD 0.30 kg). Protein supplementation beyond total protein intakes of 1.62 g/kg/day resulted in no further RET-induced gains in FFM.';
+const row = o => Object.assign({ pmid: '1', doi: '10.1/a', title: 'Protein and training: a meta-analysis.', authorString: 'Morton RW, Murphy KT, McKellar SR.', pubYear: '2018', citedByCount: 823, isOpenAccess: 'Y',
+  journalInfo: { journal: { medlineAbbreviation: 'Br J Sports Med', title: 'British journal of sports medicine' } }, pubTypeList: { pubType: ['Meta-Analysis', 'Journal Article'] }, abstractText: ABS }, o);
+const SAY = 'Data from 49 studies with 1863 participants showed that dietary protein supplementation significantly increased changes in FFM', LIMIT = 'Protein supplementation beyond total protein intakes of 1.62 g/kg/day resulted in no further RET-induced gains in FFM.';
+const PICK = { n: 1, answer: 'Di atas 1,6 g per kg per hari, massa otot tidak bertambah lagi.', quotes: [LIMIT, SAY], studies: 49, studiesQuote: SAY };
+
+test('search words: only plain words reach the search, and only strong kinds of paper come back', () => {
+  const q = Rs.queryOf([['protein intake', 'x" OR *:*'], ['resistance training']]);
+  assert.match(q, /^\(TITLE_ABS:"protein intake" OR TITLE_ABS:"x or"\) AND \(TITLE_ABS:"resistance training"\) AND SRC:MED AND \(PUB_TYPE:"meta-analysis"/);
+  assert.match(q, /TITLE:"position stand"/); assert.match(q, /NOT PUB_TYPE:"retracted publication"$/);
+  assert.equal(Rs.queryOf([]), ''); assert.equal(Rs.queryOf('x'), '');
+});
+
+test('a paper: names, kind and link; protocols, retracted ones and rows without an abstract are left out', () => {
+  const p = Rs.paper(row());
+  assert.deepEqual([p.id, p.by, p.year, p.type, p.url, p.title], ['10.1/a', 'Morton dkk.', 2018, 'meta', 'https://doi.org/10.1/a', 'Protein and training: a meta-analysis']);
+  assert.equal(Rs.paper(row({ authorString: 'Iraki J, Fitschen P.' })).by, 'Iraki & Fitschen');
+  assert.equal(Rs.paper(row({ title: 'ACSM position stand. Progression', pubTypeList: { pubType: ['Review'] } })).type, 'panduan');
+  assert.equal(Rs.paper(row({ journalInfo: { journal: { title: 'Cochrane database of systematic reviews (Online)' } } })).type, 'cochrane');
+  assert.equal(Rs.paper(row({ doi: 'javascript:x', pmid: '77' })).url, 'https://pubmed.ncbi.nlm.nih.gov/77/');
+  for (const bad of [{ abstractText: '' }, { title: 'Protein: protocol for a systematic review' }, { title: 'Retracted: Protein' }, { pubTypeList: { pubType: ['Retracted Publication'] } }, { doi: '', pmid: '' }]) assert.equal(Rs.paper(row(bad)), null);
+});
+
+test('search: best match and most cited, each paper once; a busy service is said plainly', async () => {
+  const urls = [], f = async u => { urls.push(new URL(u)); return new Response(JSON.stringify({ resultList: { result: /CITED/.test(decodeURIComponent(u)) ? [row(), row({ doi: '10.1/c' })] : [row({ doi: '10.1/b' }), row()] } })); };
+  assert.deepEqual((await Rs.search(f, [[['protein']]])).map(p => p.id), ['10.1/b', '10.1/a', '10.1/c']);
+  assert.ok(urls.length === 2 && urls.every(u => u.hostname === 'www.ebi.ac.uk'));
+  assert.deepEqual(await Rs.search(f, []), []);
+  await assert.rejects(Rs.search(async () => new Response('', { status: 503 }), [[['protein']]]), /sedang sibuk/);
+});
+
+test('check: only sentences that are really in the abstract; strength from the kind and the number of studies', () => {
+  const found = [Rs.paper(row()), Rs.paper(row({ doi: '10.1/b', abstractText: ABS.replace('49 studies', 'four studies') + ' Three were at high risk of bias.' }))];
+  const l = Rs.check(found, [{ n: 2, answer: 'x', quotes: [LIMIT] }, PICK]);
+  assert.deepEqual(l.map(p => [p.id, p.strength, p.studies, p.pick]), [['10.1/a', 'kuat', 49, true], ['10.1/b', 'lemah', 0, false]]);
+  assert.equal(l[0].abs, undefined, 'the abstract is not kept');
+  assert.deepEqual(Rs.check(found, [{ n: 1, answer: 'x', quotes: ['Protein makes muscles grow twice as fast in everybody.'] }, { n: 9, quotes: [LIMIT] }]), []);
+  assert.equal(Rs.check(found, [Object.assign({}, PICK, { studies: 94 })])[0].strength, 'lemah', 'a count the sentence does not hold is not believed');
+  assert.equal(Rs.countOf(found[1], 4, 'Data from four studies with 1863 participants showed'), 4);
+  assert.equal(Rs.check(found, [{ n: 2, answer: '', quotes: [LIMIT] }])[0].pick, false, 'a weak paper is never picked by itself');
+});
+
+test('numbers: from a source, from the owner, or calculated from a source; anything else is named', () => {
+  const src = Rs.check([Rs.paper(row())], [PICK]);
+  assert.deepEqual(Rs.numbers('1.863 orang, 1,6 g', 'id'), [1863, 1.6]); assert.deepEqual(Rs.numbers('1,863 at 1.62', 'en'), [1863, 1.62]);
+  assert.deepEqual(Rs.unsupported('49 studi, 1.863 orang. 1,6 g per kg. Berat 60 kg? Sekitar 96 g.', src, ''), []);
+  assert.deepEqual(Rs.unsupported('Cukup 200 g. 3 porsi.', src, 'aku makan 3 porsi'), [200]);
+  assert.deepEqual(Rs.unsupported('Sumber: Morton 2018. https://doi.org/10.1/999', src, ''), []);
+  assert.match(Rs.refs(src), /^Sumber:\nMorton dkk\. \(2018\)\. Protein and training: a meta-analysis\. Br J Sports Med\. https:\/\/doi\.org\/10\.1\/a$/);
+});
+
+test('prompts: a coach post never sells the app; picked papers and answers reach the AI, others do not', () => {
+  const s = Rs.check([Rs.paper(row())], [PICK]), p = { kind: 'coach', idea: 'protein', answers: 'Pernah ditanya soal whey', sources: s.concat(Object.assign({}, s[0], { pick: false, answer: 'JANGAN' })), screens: [{ id: 's', name: 'Jadwal' }], pics: [{ id: 'p', type: 'foto', name: 'Squat' }, { id: 'm', type: 'meme', name: 'Kucing', words: 'kaget' }] };
+  const c = W.carouselPrompt(p), all = c.system + c.prompt;
+  assert.match(all, /1\.62 g\/kg\/day/); assert.match(all, /Pernah ditanya soal whey/); assert.match(all, /"Squat"/); assert.match(all, /"Kucing" \(kaget\)/);
+  assert.doesNotMatch(all, /JANGAN\b.*Intinya|xnkcoach\.id|XNK Coach: aplikasi|"Jadwal"/); assert.doesNotMatch(all, /Intinya: JANGAN/);
+  assert.match(W.carouselPrompt(Object.assign({}, p, { kind: 'xnk' })).prompt, /"Jadwal"/);
+  const r = W.parseCarousel('{"slides":[{"layout":"photo","headline":"A","pic":"squat"},{"layout":"photo","headline":"B","pic":"Kucing","hand":"kaget"},{"layout":"number","headline":"1,6 g","body":"per kg per hari","hand":"x","paper":1},{"layout":"pic","headline":"C","pic":"tidak ada"},{"layout":"end","headline":"D","paper":1}]}', [], p).slides;
+  assert.deepEqual(r.map(x => [x.layout, x.pic, x.source]), [['photo', 'p', ''], ['pic', 'm', ''], ['number', '', 'Morton dkk. 2018, Br J Sports Med (meta-analisis)'], ['title', '', ''], ['end', '', '']]);
+  assert.deepEqual([r[2].hand, r[2].body], ['', 'per kg per hari'], 'a sentence or handwriting, never both');
+});
+
+test('facts a machine can see: a story nobody told, a number nobody gave', () => {
+  const s = Rs.check([Rs.paper(row())], [PICK]);
+  assert.deepEqual(W.factCheck({ kind: 'coach', caption: 'Dulu aku pernah salah soal ini.' }), ['Cerita yang belum kamu tulis: "Dulu aku"']);
+  assert.deepEqual(W.factCheck({ kind: 'coach', caption: 'Dulu aku pernah salah soal ini.', answers: 'pernah salah hitung' }), []);
+  assert.deepEqual(W.factCheck({ kind: 'coach', sources: s, slides: [{ headline: '1,6 g', body: 'protein, dari 49 studi' }], caption: 'Minimal 250 g.' }), ['Angka tanpa sumber: 250']);
+  assert.deepEqual(W.factCheck({ kind: 'xnk', caption: 'Coba 14 hari, gratis untuk 3 klien. 7 chat untuk satu jadwal.' }), []);
+  assert.deepEqual(W.parseAsk('{"questions":["Kapan?","Siapa?","Tiga"]}'), { questions: ['Kapan?', 'Siapa?'] }); assert.equal(W.parseAsk('{}'), null);
+  assert.equal(W.cleanStyle({ nama: ' jiz.dan ' }).nama, '@jiz.dan'); assert.equal(W.cleanStyle({}).nama, '');
+});
