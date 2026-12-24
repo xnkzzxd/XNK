@@ -454,16 +454,24 @@
     (extra || []).forEach(x => t.push(x));
     return t.length ? '<div class="mtiles">' + t.join('') + '</div>' : '';
   }
+  // Lingkar & simetri: satu tabel dengan kolom tetap (pemilik 24 Des). Pasangan kiri–kanan dulu, lalu ukuran tunggal.
   function insMeasuresBody() {
     const d = insD(); if (!d) return '';
-    const r = d.body.ranges[insRange.v].measures, rows = [];
-    Object.keys(d.body.labels || {}).forEach(function (k) {
-      const pm = d.body.labels[k];
-      if (k === 'berat' || k === 'pinggang' || !r[k]) return;
-      rows.push(insRow(pm.short, insNum(mOut(r[k].to, pm.unit)) + ' ' + mU(pm.unit), insSigned(r[k].delta, pm.unit)));
+    const r = d.body.ranges[insRange.v].measures, labels = d.body.labels || {}, seen = {};
+    const num = v => insNum(mOut(v, 'cm')), chg = k => r[k] ? insSigned(r[k].delta, 'cm').replace(/\s*[a-z"]+$/, '') : '';
+    const cell = (v, note, flag) => '<td' + (flag ? ' class="warn"' : '') + '><b>' + h(v) + '</b>' + (note ? '<small>' + h(note) + '</small>' : '') + '</td>';
+    const head = (a, b, c, e) => '<thead><tr><th scope="col">' + h(a) + '</th><th scope="col">' + h(b) + '</th><th scope="col">' + h(c) + '</th><th scope="col">' + h(e) + '</th></tr></thead>';
+    const pairs = (d.fitness.symmetry || []).map(function (s) {
+      const kn = s.label.toLowerCase() + 'Kanan', kr = s.label.toLowerCase() + 'Kiri'; seen[kn] = seen[kr] = 1;
+      return '<tr><th scope="row">' + h(s.label) + '</th>' + cell(num(s.kiri), chg(kr)) + cell(num(s.kanan), chg(kn)) + cell(num(Math.abs(s.diff)), s.flag ? 'belum seimbang' : 'seimbang', s.flag) + '</tr>';
     });
-    (d.fitness.symmetry || []).forEach(function (s) { rows.push(insRow('Simetri ' + s.label.toLowerCase(), 'selisih ' + insNum(Math.abs(s.diff)) + ' cm', s.flag ? 'kanan–kiri belum seimbang' : 'seimbang', s.flag)); });
-    return rows.length ? '<div class="ins-list">' + rows.join('') + '</div>' : '';
+    const one = Object.keys(labels).filter(k => k !== 'berat' && k !== 'pinggang' && r[k] && !seen[k]).map(k =>
+      '<tr><th scope="row" colspan="2">' + h(labels[k].short) + '</th>' + cell(num(r[k].to)) + cell(chg(k) || '0') + '</tr>');
+    if (!pairs.length && !one.length) return '';
+    const unit = 'Dalam ' + mU('cm');
+    return '<table class="ins-tb"><colgroup><col><col><col><col></colgroup>' +
+      (pairs.length ? head(unit, 'Kiri', 'Kanan', 'Selisih') + '<tbody>' + pairs.join('') + '</tbody>' : '') +
+      (one.length ? '<tbody class="ins-tb2"><tr class="hd"><th scope="col" colspan="2">' + h(pairs.length ? '' : unit) + '</th><th scope="col">Sekarang</th><th scope="col">Perubahan</th></tr>' + one.join('') + '</tbody>' : '') + '</table>';
   }
   function insLinksBody() {
     const d = insD(); if (!d || !d.links.enough) return '';
@@ -474,15 +482,8 @@
     }).join('') + '</ul><p class="li-sub">Berkaitan bukan berarti penyebab; ini pola dari data sendiri.</p>';
   }
   function insMeasuresCard() {
-    const d = insD(); if (!d) return '';
-    const r = d.body.ranges[insRange.v].measures, rows = [];
-    Object.keys(d.body.labels || {}).forEach(function (k) {
-      const pm = d.body.labels[k];
-      if (k === 'berat' || k === 'pinggang' || !r[k]) return;
-      rows.push(insRow(pm.short, insNum(mOut(r[k].to, pm.unit)) + ' ' + mU(pm.unit), insSigned(r[k].delta, pm.unit)));
-    });
-    (d.fitness.symmetry || []).forEach(function (s) { rows.push(insRow('Simetri ' + s.label.toLowerCase(), 'selisih ' + insNum(Math.abs(s.diff)) + ' cm', s.flag ? 'kanan–kiri belum seimbang' : 'seimbang', s.flag)); });
-    return rows.length ? insCard('Lingkar badan', INS_RANGE_OPTS.filter(o => o[0] === insRange.v)[0][1], '<div class="ins-list">' + rows.join('') + '</div>') : '';
+    const b = insMeasuresBody();
+    return b ? insCard('Lingkar & simetri', INS_RANGE_OPTS.filter(o => o[0] === insRange.v)[0][1], b) : '';
   }
   function insFitnessCard() {
     const d = insD(); if (!d || !d.fitness.tests.length) return '';
