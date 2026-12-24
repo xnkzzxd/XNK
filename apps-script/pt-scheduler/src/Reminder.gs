@@ -1666,12 +1666,6 @@ function _rmdTestResolve_(jenis) {
   return j;
 }
 
-function _telegramReady_() {
-  var props = PropertiesService.getScriptProperties();
-  var ids = String(props.getProperty('TELEGRAM_CHAT_IDS') || '').split(',').map(function(x) { return x.trim(); }).filter(String);
-  return props.getProperty('TELEGRAM_ENABLED') !== 'false' && !!props.getProperty('TELEGRAM_BOT_TOKEN') && ids.length > 0;
-}
-
 function sendReminderTest(token, jenis) {
   requireAdmin_(token);
   var j = _rmdTestResolve_(jenis);

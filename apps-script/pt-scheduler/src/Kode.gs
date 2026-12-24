@@ -3311,7 +3311,7 @@ function updateScheduleData(token, scheduleData) {
         sheet.getRange(i + 1, 6).setValue(scheduleData.end);
 
         const currentNotes = data[i][6];
-        sheet.getRange(i + 1, 7).setValue(scheduleData.notes || currentNotes);
+        sheet.getRange(i + 1, 7).setValue(scheduleData.notes == null ? currentNotes : scheduleData.notes);   // '' = catatan dihapus
         _bustSlots_();   // sesudah menulis: buang cache jam kosong
         _bumpMember_(data[i][1]);
 
@@ -3319,7 +3319,7 @@ function updateScheduleData(token, scheduleData) {
           kirimNotifTelegram_("🔄 <b>JADWAL DIUBAH</b>\n\n" +
             "👤 <b>Klien:</b> " + escapeHtmlTelegram(data[i][2]) + "\n" +
             "⏰ <b>Waktu Baru:</b> " + scheduleData.start + " - " + scheduleData.end, { memberId: data[i][1], type: 'aktivitas',
-            url: _notifUrl_('sesi', scheduleId), push: { title: 'Jadwal diubah', body: _notifFirst_(data[i][2]) + ' · ' + _notifWhen_(scheduleData.start) } });
+            url: _notifUrl_('sesi', scheduleData.id), push: { title: 'Jadwal diubah', body: _notifFirst_(data[i][2]) + ' · ' + _notifWhen_(scheduleData.start) } });
         } catch(e) { Logger.log("Notif Telegram gagal: " + e); }
 
         return { status: 'success' };
