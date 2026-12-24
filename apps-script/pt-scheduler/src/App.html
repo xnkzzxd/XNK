@@ -6672,7 +6672,7 @@
   // onPick dipanggil sekali per gerakan yang dipilih: { id, n, x (item pustaka atau null), kind?, part? (gerakan buatan sendiri) }.
   function exSearchOpen(onPick, opts) {
     opts = opts || {};
-    Object.assign(exs, { onPick: onPick, ret: opts.ret || '', limit: EX_SHOW, extra: opts.extra || [], sel: [], hist: '', data: opts.data || null, creating: false, days: opts.days || null, onAdd: opts.onAdd || null });
+    Object.assign(exs, { onPick: onPick, ret: opts.ret || '', limit: EX_SHOW, extra: opts.extra || [], sel: [], hist: '', data: opts.data || null, creating: false, days: opts.days || null, onAdd: opts.onAdd || null, have: opts.have || {} });
     $('exs-title').textContent = opts.title || 'Tambah gerakan';
     $('exs-q').value = '';
     $('exs-part').value = ''; $('exs-equip').value = '';
@@ -6698,6 +6698,8 @@
   const exsKey = (id, n) => (id ? 'ex:' + exCanon(id) : 'nm:' + String(n || '').trim().toLowerCase());
   function exsHasHist(key) { return !!(exs.data && (exs.data.days || []).some(d => d.items.some(it => it.key === key))); }
   function exsRow(id, n, sub, x) {
+    // Gerakan yang sudah ada di latihan ini (exs.have, hanya dari logger): terlihat, tetapi tidak bisa dipilih lagi.
+    if (exs.have[exsKey(id, n)]) return '<div class="ex-li"><button type="button" class="ex-pick" disabled>' + exThumb({ exId: id, n: n }, 'ex-th', x) + '<span class="ex-t"><b>' + h(exCap(n)) + '</b><span>Sudah di latihan ini</span></span></button></div>';
     const key = exsKey(id, n), on = exs.sel.some(s => exsKey(s.id, s.n) === key), hist = exsHasHist(key);
     const th = exThumb({ exId: id, n: n }, 'ex-th', x);
     return '<div class="ex-li' + (on ? ' on' : '') + '"><button type="button" class="ex-pick" aria-pressed="' + on + '" data-id="' + h(id) + '" data-n="' + h(n) + '" onclick="window.exsToggle(this.dataset.id,this.dataset.n)">' + th +
@@ -6716,7 +6718,7 @@
       exRecent().concat(exs.extra).forEach(function (x) {
         if ((exItem(x.id) || {}).off) return;
         const k = exsKey(x.id, x.n);
-        if (!seen[k] && recent.length < 8) { seen[k] = true; recent.push(x); }
+        if (!seen[k] && !exs.have[k] && recent.length < 8) { seen[k] = true; recent.push(x); }
       });
       if (recent.length) html += '<p class="label exs-lbl">Gerakan terakhir</p>' + recent.map(function (r) { const x = r.id && exLib ? exLib.items.find(i => i.id === r.id) : null; return x ? exsRowLib(x) : exsRow(r.id || '', r.n, 'Gerakan sendiri', null); }).join('');
     }
@@ -7908,15 +7910,17 @@
       btn('trash-2', 'Buang latihan ini', 'Set yang dicentang tidak disimpan', 'window.closeModal();window.wlDiscard()', ' danger') + '</div>');
   };
   window.wlAddOpen = function () {
-    const extra = [];
+    const extra = [], have = {};
     wlProgramDays().forEach(d => d.items.forEach(it => extra.push({ id: it.exId || '', n: it.gerakan })));
-    exSearchOpen(function (item) { wlAddEntry(item.n, item.id, item.x, item.kind, item.part, item.target); }, { title: 'Tambah gerakan', extra: extra, data: wlRt.data });
+    wl.entries.forEach(e => { if (!e.skipped) have[exsKey(e.exId, e.gerakan)] = true; });   // yang dilewati boleh dipilih lagi
+    exSearchOpen(function (item) { wlAddEntry(item.n, item.id, item.x, item.kind, item.part, item.target); }, { title: 'Tambah gerakan', extra: extra, have: have, data: wlRt.data });
     if (!wlRt.data) wlEnsureData();
   };
   function wlAddEntry(name, exId, info, kind, part, target) {
     const e = { key: '', n: '', hari: '', exId: exId || '', gerakan: name, bodyPart: info ? info.b : (part || ''), target: info ? info.t : (target || ''), kind: kind || wlKindGuess(info, null), rest: '', ss: '', plan: null, last: null, sug: null, skipped: false, own: true, rpeOn: wlPrefs().rpe, catatan: '', had: false, sets: [] };
     e.key = wkKeyOf(e);
     const have = wl.entries.findIndex(x => x.key === e.key);
+    if (have !== -1 && wl.entries[have].skipped) { wl.entries[have].skipped = false; window.wlOpen(have); return; }
     if (have !== -1) { window.wlOpen(have); window.showToast('Gerakan itu sudah ada.'); return; }
     if (wl.entries.length >= 20) { window.showToast('Maksimal 20 gerakan sekali latihan.'); return; }
     const last = wlLastOf(e, wlRt.data, wl.date);
@@ -21812,6 +21816,12 @@ window.trDeep = function trDeep(v) {
     if (pf.mode !== 'own' && pbDirty()) window.showToast('Draf disimpan di perangkat ini.');
     window.closeModal();
   };
+  // Program yang disimpan coach tidak lagi otomatis (server mengosongkan Sumber): status di halaman klien ikut berubah.
+  function pbCoachOwned(id, n) {
+    const g = pgAdminGen[id]; if (!g || g.error) return;
+    pgAdminGen[id] = Object.assign({}, g, { isAuto: false, hasCoachProgram: n > 0 });
+    window.ccPatch(id, { programGen: pgAdminGen[id] });
+  }
   // programSetAdmin juga menulis ke salinan halaman klien (xnk_client_cache).
   window.programSave = function (e) {
     if (e) e.preventDefault();
@@ -21829,7 +21839,7 @@ window.trDeep = function trDeep(v) {
     // Menunggu jawaban dengan sengaja: server merapikan hari & gerakan (tebakan rep, Exercise ID) sebelum program bisa digambar.
     const id = progMember, sent = pbSnap();
     adminCall('saveMemberProgram', id, days).then(function (d) {
-      done(); window.programSetAdmin(id, d);
+      done(); pbCoachOwned(id, d.days.length); window.programSetAdmin(id, d);
       const same = progMember === id && pbSnap() === sent;
       if (same || progMember !== id) _lsSet(PB_DRAFT + id, null);
       if (!same) return;
@@ -21847,7 +21857,7 @@ window.trDeep = function trDeep(v) {
       ui.sheetReturn = ''; window.closeModal();
       window.programSetAdmin(id, Object.assign({}, old && !old.error ? old : {}, { days: [], text: '' }));
       optimistic({ q: { mode: 'admin', fn: 'saveMemberProgram', args: [id, []] }, ok: 'Program dihapus.', label: 'Hapus program',
-        then: function (d) { if (d && !d.error) window.programSetAdmin(id, d); },
+        then: function (d) { if (d && !d.error) { pbCoachOwned(id, 0); window.programSetAdmin(id, d); } },
         undo: function () { window.programSetAdmin(id, old); } });
     }, { title: 'Hapus program?', confirmText: 'Hapus', variant: 'danger' });
   };
@@ -22225,7 +22235,7 @@ window.trDeep = function trDeep(v) {
     const done = busy($('pbs-go'), 'Menyimpan…');
     // Menunggu: jawaban server adalah program klien penerima.
     adminCall('saveMemberProgram', id, pfOut(pbNoLoad(pf.days))).then(function (d) {
-      done(); window.programSetAdmin(id, d); _lsSet(PB_DRAFT + id, null);
+      done(); pbCoachOwned(id, d.days.length); window.programSetAdmin(id, d); _lsSet(PB_DRAFT + id, null);
       pbBack(); window.showToast('Program disalin ke ' + pbFirst(id) + '.');
     }).catch(function (err) { done(); $('pbs-err').textContent = waitErr(err); });
   };

@@ -909,15 +909,17 @@
       btn('trash-2', 'Buang latihan ini', 'Set yang dicentang tidak disimpan', 'window.closeModal();window.wlDiscard()', ' danger') + '</div>');
   };
   window.wlAddOpen = function () {
-    const extra = [];
+    const extra = [], have = {};
     wlProgramDays().forEach(d => d.items.forEach(it => extra.push({ id: it.exId || '', n: it.gerakan })));
-    exSearchOpen(function (item) { wlAddEntry(item.n, item.id, item.x, item.kind, item.part, item.target); }, { title: 'Tambah gerakan', extra: extra, data: wlRt.data });
+    wl.entries.forEach(e => { if (!e.skipped) have[exsKey(e.exId, e.gerakan)] = true; });   // yang dilewati boleh dipilih lagi
+    exSearchOpen(function (item) { wlAddEntry(item.n, item.id, item.x, item.kind, item.part, item.target); }, { title: 'Tambah gerakan', extra: extra, have: have, data: wlRt.data });
     if (!wlRt.data) wlEnsureData();
   };
   function wlAddEntry(name, exId, info, kind, part, target) {
     const e = { key: '', n: '', hari: '', exId: exId || '', gerakan: name, bodyPart: info ? info.b : (part || ''), target: info ? info.t : (target || ''), kind: kind || wlKindGuess(info, null), rest: '', ss: '', plan: null, last: null, sug: null, skipped: false, own: true, rpeOn: wlPrefs().rpe, catatan: '', had: false, sets: [] };
     e.key = wkKeyOf(e);
     const have = wl.entries.findIndex(x => x.key === e.key);
+    if (have !== -1 && wl.entries[have].skipped) { wl.entries[have].skipped = false; window.wlOpen(have); return; }
     if (have !== -1) { window.wlOpen(have); window.showToast('Gerakan itu sudah ada.'); return; }
     if (wl.entries.length >= 20) { window.showToast('Maksimal 20 gerakan sekali latihan.'); return; }
     const last = wlLastOf(e, wlRt.data, wl.date);
