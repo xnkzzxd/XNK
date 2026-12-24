@@ -18,7 +18,7 @@ function rig(opts) {
   const clock = { t: Date.parse('2026-12-12T03:00:00Z') };
   const db = o.db || S.memoryDb();
   const su = S.createSignup({
-    db, store, engine, now: () => clock.t, open: o.open !== false, vapidPublic: 'BPUB',
+    db, store, engine, now: () => clock.t, open: o.open !== false, tour: o.tour, vapidPublic: 'BPUB',
     turnstile: async (tok) => tok === 'ok',
     taken: async (slug) => ['claudia', 'vinna'].includes(slug),
     sendMail: async (m) => { mails.push(m); },
@@ -192,3 +192,12 @@ if (process.env.XNK_PG_URL) {
     }
   });
 }
+
+test('signup: the first-steps guide goes only to coaches who sign up while its switch is on (T-3181)', async () => {
+  for (const tour of [false, true]) {
+    const { su, store, mails } = rig({ tour });
+    const s = await su.start(FORM, '1.1.1.1');
+    await su.verify({ id: s.id, code: codeOf(mails[0]) });
+    assert.equal((await store.load('budi-fit')).props.COACH_TOUR, tour ? 'baru' : undefined);
+  }
+});

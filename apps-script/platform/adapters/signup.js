@@ -128,6 +128,7 @@ function tenantProps(f, o) {
     DATA_REQUESTS_ENABLED: 'true',              // the Privacy page promises Hapus akun, correction and download (Zan, 2026-12-24)
     PUSH_VAPID_PUBLIC: o.vapidPublic || '',     // the hub's key; the engine signs with the private one from Vault
     PUSH_RELAY_SECRET: randHex(16),
+    ...(o.tour ? { COACH_TOUR: 'baru' } : {}),   // T-3181: first-steps guide (Vault xnk_tour_on)
     XNK_SIGNUP: JSON.stringify({ at: new Date(now).toISOString(), wa: f.wa, place: f.place, city: f.city }),
   };
 }
@@ -135,7 +136,7 @@ const TRIGGERS = [{ h: 'runReminderTick', every: 60 }, { h: 'runPushTick', every
 
 /**
  * deps: { db, sendMail({to, subject, text, html}), turnstile(token, ip) → bool, store, engine, taken(slug) → bool,
- *         vapidPublic, open: bool, now() }
+ *         vapidPublic, open: bool, tour: bool (new coaches get the first-steps guide), now() }
  */
 function createSignup(deps) {
   const d = Object.assign({ now: () => Date.now(), taken: async () => false, open: true }, deps);
@@ -223,7 +224,7 @@ function createSignup(deps) {
     // Checked again here: another form could have taken the address or the email meanwhile.
     if (await d.db.emailTaken(f.email)) throw err('Email ini sudah punya akun XNK Coach.', 'email');
     if (await d.taken(f.slug) || await d.db.tenantExists(f.slug)) throw err('Alamat ini baru saja dipakai orang lain. Isi formulir lagi dengan alamat lain.', 'slug');
-    const props = tenantProps(f, { now, vapidPublic: d.vapidPublic });
+    const props = tenantProps(f, { now, vapidPublic: d.vapidPublic, tour: d.tour });
     await d.store.put(f.slug, { sheets: {}, props, triggers: TRIGGERS });
     await d.db.insertTenant({ slug: f.slug, brand: f.name, email: f.email, wa: f.wa, place: f.place, city: f.city, at: now });
     if (p.id) await d.db.deletePending(p.id);

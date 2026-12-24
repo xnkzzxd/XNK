@@ -9,7 +9,7 @@ Do not plan new work from this folder. New work has its own phase, see the [docs
 | Task | What is left | State |
 | --- | --- | --- |
 | T-3187 | Hapus akun: requests are on for every coach since 2026-12-24. Real deletion (`HAPUS_AKUN_LIVE`) stays off until the owner approves the first one; the Privacy text promises it on day 30 | open |
-| T-3181 (rest) | Guided tour for new coaches and the Bantuan page | the owner chose to build both (2026-12-24, own threads) |
+| T-3181 (rest) | Guided tour for new coaches (built 2026-12-24, off until Vault `xnk_tour_on` = `on`) and the Bantuan page | the owner chose to build both (2026-12-24, own threads) |
 
 **Dropped by the owner on 2026-12-24** (don't plan them again without asking): rewriting reads in SQL (T-3150), the coach page editor with change of address and closing the account from the panel (T-3174, rest of T-3175), freezing unused Free accounts (T-3178), the waitlist, coach search by rating and the coach's own name and logo on the installed client app (T-3182), the switch for client self-registration (T-3181), and watching a client's sets live (rest of T-3184, D98).
 

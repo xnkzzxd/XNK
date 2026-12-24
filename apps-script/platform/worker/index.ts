@@ -752,12 +752,13 @@ async function takenSlugs(): Promise<string[]> {
   return takenList;
 }
 async function signupDeps() {
-  const v = await vaultMany(['xnk_turnstile_secret', 'xnk_signup_open', 'xnk_hub_vapid_public']);
+  const v = await vaultMany(['xnk_turnstile_secret', 'xnk_signup_open', 'xnk_hub_vapid_public', 'xnk_tour_on']);
   const secret = v.xnk_turnstile_secret || (noDemo ? '' : W.signup.TURNSTILE_TEST_SECRET);
   return W.signup.createSignup({
     db: W.signup.pgDb(sql),
     store, engine,
     open: v.xnk_signup_open === 'on' || !noDemo,
+    tour: v.xnk_tour_on === 'on',   // T-3181: first-steps guide for new coaches, off until the owner turns it on
     vapidPublic: v.xnk_hub_vapid_public || '',
     execBase: (Deno.env.get('SUPABASE_URL') || '').replace(/\/+$/, '') + '/functions/v1/xnk-engine/',   // T-3176: XNK HQ reaches the new coach here
     turnstile: W.signup.turnstileWith(secret),

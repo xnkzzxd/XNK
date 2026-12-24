@@ -989,7 +989,7 @@
     if (v === 'ok' || (v && Date.now() < Number(v))) return;
     clearTimeout(a2hsTimer);
     a2hsTimer = setTimeout(function () {
-      if (ui.a2hsShown || ui.guideOn || ui.sheetOn || ui.wlOn) return;
+      if (ui.a2hsShown || ui.guideOn || ui.tourOn || ui.sheetOn || ui.wlOn) return;
       ui.a2hsShown = true;
       const el = $('a2hs');
       if (el) { el.classList.remove('hide'); paintIcons(); }
