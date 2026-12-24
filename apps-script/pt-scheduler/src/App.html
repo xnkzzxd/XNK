@@ -7039,7 +7039,7 @@
       const loggedDay = ((wlRt.data.days || []).find(d => d.tanggal === wl.date) || { items: [] }).items.find(i => i.hari);
       wl.hari = opts.hari !== undefined ? opts.hari : (loggedDay ? loggedDay.hari : (wl.date === today && wlRt.data.next ? wlRt.data.next : (days[0] ? days[0].hari : '')));
       if (wl.hari && !days.some(d => d.hari === wl.hari)) wl.hari = days[0] ? days[0].hari : '';
-      wl.entries = wlBuild(wlRt.data, days, wl.hari, wl.date);
+      wl.entries = wlBuild(wlRt.data, days, wl.hari, wl.date); wl.plan = wlPlanKeys(days, wl.hari);
       wl.entries.forEach(wlWarmApply);
       wl.open = wlFirstOpen(wl.entries);
       wl.loading = false;
@@ -7057,11 +7057,42 @@
     const scope = wl.scope, n = tries || 0;
     wlData(wl.mode, wl.memberId).then(function (r) {
       if (!wl || wl.scope !== scope) return;
-      wlRt.data = r[0] || {}; wlFillLastAll(); wlSave(); wlRender();
+      wlRt.data = r[0] || {}; wlFillLastAll(); wlPlanSync(((r[1] && r[1].days) || []).concat((r[1] && r[1].own) || [])); wlSave(); wlRender();
       if (exs.onPick && !exs.data) { exs.data = wlRt.data; window.exsFilter(true); }
     }).catch(function () {
       if (n < 4) setTimeout(function () { if (wl && wl.scope === scope && ui.wlOn) wlEnsureData(n + 1); }, 4000 * (n + 1));
     });
+  }
+  // Program diubah di tengah latihan (logger dikecilkan, gerakan ditambah di editor program): gerakan baru di hari itu
+  // ikut masuk saat latihan dilanjutkan. wl.plan = gerakan program yang sudah pernah masuk, supaya yang dihapus dari
+  // latihan tidak muncul lagi. Set, urutan dan gerakan lain di latihan tidak disentuh.
+  function wlPlanKeys(days, hari) { const d = (days || []).find(x => x.hari === hari); return d ? d.items.map(wkKeyOf) : []; }
+  function wlPlanSync(days) {
+    const day = wl && wl.date === wkToday() ? (days || []).find(d => d.hari === wl.hari) : null;
+    if (!day) return;
+    const seen = {}, add = [];
+    (wl.plan || []).concat(wl.entries.map(e => e.key)).forEach(k => { seen[k] = true; });
+    day.items.forEach(function (it) {
+      const k = wkKeyOf(it);
+      if (seen[k] || wl.entries.length + add.length >= 20) return;
+      seen[k] = true; add.push(wlFromPlan(it, day.hari, wlRt.data));
+    });
+    wl.plan = wlPlanKeys(days, wl.hari).concat(wl.plan || []).filter((k, i, a) => a.indexOf(k) === i);
+    if (!add.length) return;
+    add.forEach(wlWarmApply);
+    const fresh = wl.entries.length;
+    wl.entries = wl.entries.concat(add);
+    if (!wl.entries[wl.open] || wl.entries[wl.open].sets.every(s => s.done)) wl.open = fresh;
+    window.showToast(add.length === 1 ? '1 gerakan baru dari program ditambahkan.' : add.length + ' gerakan baru dari program ditambahkan.');
+  }
+  // Nama hari ikut diganti saat program disimpan: latihan yang belum selesai mengikuti hari di urutan yang sama.
+  function wlPlanMoved(memberId, old, now) {
+    const k = wlScopeOf('admin', memberId), d = wlLoadDraft(k), was = (old && old.days) || [], days = (now && now.days) || [];
+    if (!d || !d.hari || days.some(x => x.hari === d.hari)) return;
+    const to = days[was.findIndex(x => x.hari === d.hari)];
+    if (!to) return;
+    d.hari = to.hari; _lsSet(wlKey(k), JSON.stringify(d));
+    if (wl && wl.scope === k) wl.hari = to.hari;
   }
   function wlProgramDays() {
     if (!wl) return [];
@@ -7874,7 +7905,7 @@
       wl.live = date === today && (wl.live || !wl.startedAt);
       if (!wl.live) { wl.startedAt = 0; wl.restUntil = 0; wl.watch = null; } else if (!wl.startedAt) wl.startedAt = Date.now();
       const keep = wl.entries.filter(e => e.own && !e.had);
-      wl.entries = wlRt.data ? wlBuild(wlRt.data, wlProgramDays(), hari, date) : [];
+      wl.entries = wlRt.data ? wlBuild(wlRt.data, wlProgramDays(), hari, date) : []; wl.plan = wlPlanKeys(wlProgramDays(), hari);
       wl.entries.forEach(wlWarmApply);
       keep.forEach(e => { if (!wl.entries.some(x => x.key === e.key)) wl.entries.push(e); });
       wl.open = wlFirstOpen(wl.entries);
@@ -21965,7 +21996,7 @@ window.trDeep = function trDeep(v) {
     // Menunggu jawaban dengan sengaja: server merapikan hari & gerakan (tebakan rep, Exercise ID) sebelum program bisa digambar.
     const id = progMember, sent = pbSnap();
     adminCall('saveMemberProgram', id, days).then(function (d) {
-      done(); pbCoachOwned(id, d.days.length); window.programSetAdmin(id, d);
+      done(); pbCoachOwned(id, d.days.length); wlPlanMoved(id, progAdmin[id], d); window.programSetAdmin(id, d);
       const same = progMember === id && pbSnap() === sent;
       if (same || progMember !== id) _lsSet(PB_DRAFT + id, null);
       if (!same) return;
@@ -22361,7 +22392,7 @@ window.trDeep = function trDeep(v) {
     const done = busy($('pbs-go'), 'Menyimpan…');
     // Menunggu: jawaban server adalah program klien penerima.
     adminCall('saveMemberProgram', id, pfOut(pbNoLoad(pf.days))).then(function (d) {
-      done(); pbCoachOwned(id, d.days.length); window.programSetAdmin(id, d); _lsSet(PB_DRAFT + id, null);
+      done(); pbCoachOwned(id, d.days.length); wlPlanMoved(id, progAdmin[id], d); window.programSetAdmin(id, d); _lsSet(PB_DRAFT + id, null);
       pbBack(); window.showToast('Program disalin ke ' + pbFirst(id) + '.');
     }).catch(function (err) { done(); $('pbs-err').textContent = waitErr(err); });
   };

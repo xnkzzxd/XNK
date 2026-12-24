@@ -918,6 +918,24 @@ async function contrastReport(page) {
       await page.evaluate(() => { window.closeModal(); window.wlSkip(1); }); await page.waitForTimeout(400);
       await page.evaluate(() => { window.wlAddOpen(); window.exsToggle('0585'); window.exsAdd(); }); await page.waitForTimeout(400);
       check((await page.locator('#wl-screen .wl-ex').count()) === 2 && !(await page.locator('#wl-screen .wl-ex.skipped').count()), 'logger ' + label + ': picking a skipped exercise brings it back');
+      // Program diubah di tengah latihan: dikecilkan, gerakan ditambah di editor program, dilanjutkan → gerakan baru ikut masuk.
+      const mid = await page.evaluate(async () => {
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        const k = Object.keys(localStorage).find(x => /^xnk_wl_adm:/.test(x)), keep = localStorage.getItem(k);
+        const it = (id, n) => ({ exId: id, gerakan: n, set: 3, repMin: 8, repMax: 12, kg: '', rest: '', ss: '', jenis: 'beban', skema: [], catatan: '', video: '' });
+        window.programSetAdmin('PT-A', { days: [{ hari: 'Uji', items: [it('0085', 'Romanian Deadlift (Barbell)')] }], text: '' });
+        window.wlStart({ mode: 'admin', memberId: 'PT-A', hari: 'Uji', fresh: true }); await wait(900);
+        const n = () => document.querySelectorAll('#wl-screen .wl-ex').length, one = n();
+        window.wlClose(); await wait(400);
+        window.programSetAdmin('PT-A', { days: [{ hari: 'Uji', items: [it('0085', 'Romanian Deadlift (Barbell)'), it('0585', 'Leg Extension (Machine)')] }], text: '' });
+        window.wlStart({ mode: 'admin', memberId: 'PT-A' }); await wait(900);
+        const two = n();
+        window.wlClose(); await wait(400); window.wlStart({ mode: 'admin', memberId: 'PT-A' }); await wait(900);
+        const again = n();
+        window.wlClose(); await wait(400); localStorage.setItem(k, keep); window.wlStart({ mode: 'admin', memberId: 'PT-A' }); await wait(700);
+        return [one, two, again];
+      });
+      check(mid.join() === '1,2,2', 'logger ' + label + ': an exercise added to the program during the workout joins it once (' + mid.join() + ')');
       // Draf yang dilanjutkan tanpa catatan terakhir, dan muat riwayat pertama gagal: kolom terisi setelah dicoba lagi.
       const draft = await page.evaluate(() => { const k = Object.keys(localStorage).find(x => /^xnk_wl_adm:/.test(x)); const d = JSON.parse(localStorage.getItem(k)); d.entries.forEach(e => { e.last = null; }); return [k, JSON.stringify(d)]; });
       noErrors(adm.errors);
