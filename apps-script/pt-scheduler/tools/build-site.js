@@ -56,6 +56,12 @@ function applyMoved(out, mv) {
   fs.writeFileSync(path.join(out, 'index.html'), page(mv.panel));
   for (const d of ['next', 'legacy']) fs.writeFileSync(path.join(out, d, 'index.html'), page(mv.panel));
   for (const f of ['sw.js', 'sw-app.js', path.join('next', 'sw-app.js')]) fs.writeFileSync(path.join(out, f), killWorker());
+  // T-3135: the old offline app (app/, "XNK Catat") saved to the old system, read-only since the move. Its source stays in
+  // the repo; only its page and worker are replaced on the site.
+  if (mv.client && mv.landingExec) {
+    fs.writeFileSync(path.join(out, 'app', 'index.html'), redirectPage({ to: mv.client, catat: mv.landingExec }));
+    fs.writeFileSync(path.join(out, 'app', 'sw.js'), killWorker());
+  }
 }
 
 function buildSite(opts) {
