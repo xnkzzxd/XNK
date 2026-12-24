@@ -1995,7 +1995,6 @@ details.fold > .fold-body { padding: 0 14px 14px; }
 @media (max-width: 767.98px) { .page-intro { display: none; } }
 .ins-list { display: grid; }
 .ins-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--border); align-items: baseline; }
-.ins-row:first-child { border-top: 0; padding-top: 0; }
 .ins-l { color: var(--fg-2); }
 .ins-v { font-size: var(--fs-lg); font-weight: 800; text-align: right; }
 .ins-n { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--fg-muted); }
@@ -2078,8 +2077,10 @@ html.big-text .wl-tbl.k-waktu .wl-tr { grid-template-columns: 40px minmax(0, 1fr
 .kv.flat > div { background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; padding: 10px 0; }
 .kv .wide { grid-column: 1 / -1; }
 .kv { grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); }
-.ins-list { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0 16px; }
-.ins-row { align-content: start; }
+/* Rows side by side start at the same height: every row keeps its line and padding, the lines of the first row are cut off
+   at the top edge (:first-child would lift only the first column). */
+.ins-list { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 28px; overflow: hidden; margin: -10px 0; }
+.ins-row { align-content: start; margin-top: -1px; }
 .pg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 12px; }
 .sheet-handle { background: var(--band); border-radius: 0; }
 .sheet-handle::before { background: color-mix(in srgb, var(--on-band) 35%, transparent); }

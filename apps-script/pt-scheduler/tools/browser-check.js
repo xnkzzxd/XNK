@@ -3393,7 +3393,10 @@ async function contrastReport(page) {
           Object.assign(out, { radar: see('.cp-rd'), tiles: see('.mtile'), axes: pts('.cp-rd .rd-b') === 8 && pts('.cp-rd .rd-r') === 8 });
           const sv = document.querySelector('.cp-rd').getBoundingClientRect(); out.labels = Array.from(document.querySelectorAll('.cp-rd text')).every(x => { const r = x.getBoundingClientRect(); return r.left >= sv.left - 1 && r.right <= sv.right + 1 && r.top >= sv.top - 1 && r.bottom <= sv.bottom + 1; });
           const tip = document.querySelector('#cp-radar .help-btn'), tr = tip.getBoundingClientRect(), txt = document.getElementById('cp-rd-tip'); out.help = tr.width >= 44 && tr.height >= 44 && txt.hidden; tip.click(); out.helpOpen = !txt.hidden && /ANSUR II/.test(txt.textContent); tip.click();
-          window.cpPgSeg('ukuran'); await new Promise(r => setTimeout(r, 200)); out.chart = see('.pg-chart'); window.cpPgSeg('ringkasan');
+          window.cpPgSeg('ukuran'); await new Promise(r => setTimeout(r, 200)); out.chart = see('.pg-chart');
+          // Pemilik 24 Des: baris Lingkar & simetri yang bersebelahan sejajar, kolom kedua tidak turun.
+          { const by = {}; document.querySelectorAll('#cp-ins-measures .ins-row').forEach(x => { const k = Math.round(x.getBoundingClientRect().top); (by[k] = by[k] || []).push(Math.round(x.querySelector('.ins-l').getBoundingClientRect().top)); }); out.simetri = Object.keys(by).length > 0 && Object.values(by).every(v => Math.max(...v) - Math.min(...v) <= 1); }
+          window.cpPgSeg('ringkasan');
           window.cpTab('latihan'); await new Promise(r => setTimeout(r, 200));
           out.latihan = see('[data-cppane="latihan"] .cp-day');
           return out;
