@@ -234,7 +234,8 @@
       + (ui.sheetOn ? 1 : 0)
       + (ui.wlOn ? 1 : 0)
       + (ui.bkOn ? 1 : 0)
-      + (ui.guideOn ? 1 : 0);
+      + (ui.guideOn ? 1 : 0)
+      + (ui.tourOn ? 1 : 0);
   }
   function syncBack() {
     if (bk.hold || !isPhone() || !window.history || !history.pushState) return;
@@ -256,7 +257,8 @@
   window.syncBack = syncBack;
   function bkCloseTop() {
     const panel = $('detail-panel');
-    if (ui.guideOn) window.guideClose();
+    if (ui.tourOn) window.tourPause();
+    else if (ui.guideOn) window.guideClose();
     else if (ui.sheetOn) window.closeModal();
     else if (ui.bkOn) window.bkBack();
     else if (ui.wlOn) window.wlClose();
@@ -601,6 +603,7 @@
       window.offlineSync();
       loadAdminExtras();
       if (!window.currentView || window.isPublicView) window.navigate('dashboard'); else window.updateUI();
+      if (b && window.tourMaybe) window.tourMaybe(b.tour);   // T-3181: langkah pertama coach baru
       if (b && window.baruMaybe) window.baruMaybe();   // T-3506: "Yang baru", sekali per perangkat
     });
   };

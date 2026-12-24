@@ -2650,6 +2650,7 @@ function getAdminBootstrap(token) {
     holds: _holdsForAdmin_(),     // Fase AD1: cuti/sakit/nonaktif yang aktif, direncanakan, atau diminta (tanpa catatan)
     dataRequests: _dataReqForAdmin_(),  // T-3187: hapus akun / perbaikan data yang menunggu (null = fitur mati)
     bell: _notifBellInfo_(),      // Fase AL Wave 3: {unread, todo} untuk lonceng (angka saja)
+    tour: _tourInfo_(),           // T-3181: panduan coach baru (null = akun tanpa panduan)
     pageUrl: _publicPageUrl_()    // 2026-12-18: halaman publik coach (tombol Bagikan halaman saya)
   };
 }

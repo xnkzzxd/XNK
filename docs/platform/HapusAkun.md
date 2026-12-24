@@ -6,7 +6,7 @@ Decisions: D107, D116, D117, D118 in [Open.md](Open.md). Server: `apps-script/pt
 
 | Property | Default | Effect |
 | --- | --- | --- |
-| `DATA_REQUESTS_ENABLED` | off | The whole feature. Off = no "Data & privasi" group in Saya, no Dashboard card, every function answers "Fitur ini belum dinyalakan." |
+| `DATA_REQUESTS_ENABLED` | off in the code; **on for every coach on the engine since 2026-12-24**, new sign-ups included | The whole feature. Off = no "Data & privasi" group in Saya, no Dashboard card, every function answers "Fitur ini belum dinyalakan." |
 | `HAPUS_AKUN_LIVE` | off | Real deletion. Off = a coach's confirmation marks the request `siap` and day 30 only emails the owner; nothing is deleted. The owner turns it on after approving the first real deletion (D107). |
 
 ## Client (portal → Saya → Data & privasi)
