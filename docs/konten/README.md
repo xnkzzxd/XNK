@@ -56,7 +56,7 @@ Each kind has two or three looks (`LOOKS` in `konten/slides.js`, stored as `desi
 | Layar HP | Tilted phone · phone from above |
 | Penutup | Speech bubble · big sign |
 
-The AI is told the 6 words. A longer title goes back to it once to be shortened; if it is still too long, the post names it under "Cek gaya". The Story shows the first slide as a card.
+The AI is told the 6 words. A longer title goes back to it once to be shortened; if it is still too long, the post names it under "Cek gaya". Coach posts (slides, caption, Threads) then go past an editor: every line that states a fact needs words copied from a chosen paper, and the server checks that those words are really there. A line without proof is rewritten, or named under "Cek gaya". The Story shows the first slide as a card.
 
 New slide kinds: `s-photo`, `s-pic` (meme or photo inside a frame). `s-title`, `s-number` get a sentence and a source line. Old designs keep drawing as they were stored (`v: 1`); new ones are `v: 2`.
 

@@ -71,6 +71,8 @@ function realQuote(abs, q) {
   });
   return best;
 }
+/** Are these few words really in the sentence? The proof an AI gives for one line. */
+function holds(sentence, words) { const w = flat(words).replace(/^[.…]+|[.…]+$/g, '').trim(); return w.length >= 12 && flat(sentence).indexOf(w) !== -1; }
 /** How many studies: only believed when that sentence is in the abstract and holds the number. */
 function countOf(p, n, sentence) {
   n = Math.round(Number(n) || 0);
@@ -129,4 +131,4 @@ const short = p => [p.by, p.year].filter(Boolean).join(' ') + (p.journal ? ', ' 
 const full = p => p.by + ' (' + p.year + '). ' + p.title + '. ' + p.journal + '. ' + p.url;                                                             // in the caption
 const refs = list => (list && list.length ? 'Sumber:\n' + list.map(full).join('\n') : '');
 
-module.exports = { TYPES, queryOf, paper, search, inAbstract, realQuote, countOf, strength, check, numbers, unsupported, short, full, refs, MAX_PICK };
+module.exports = { TYPES, queryOf, paper, search, inAbstract, holds, realQuote, countOf, strength, check, numbers, unsupported, short, full, refs, MAX_PICK };

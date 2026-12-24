@@ -141,30 +141,70 @@ function longTitles(slides) {
   });
   return out;
 }
-/** The editor: a second look at the finished slides, against the papers' own sentences. Only the slides that need it come back. */
-function editPrompt(p, slides) {
-  const l = picked(p);
-  return { system: sys(p, 'Kamu editor yang teliti. Kamu memeriksa slide carousel ' + who(p) + ' sebelum terbit.'), json: true, maxTokens: 2000, prompt: `${extra(p)}Slide:
-${slideList(slides)}
-
-Periksa tiap slide, satu per satu:
-1. Klaim soal tubuh, latihan, atau gizi: ${l.length ? 'harus benar-benar dikatakan di Kutipan riset di atas. Akibat, alasan, atau saran yang tidak ada di sana = salah, walaupun terdengar masuk akal' : 'tidak ada riset, jadi tidak boleh ada klaim. Tulis sebagai pertanyaan atau pengalaman yang bisa dicoba sendiri'}. Artinya juga harus sama: "tidak menambah otot lagi" bukan "batas maksimal yang boleh dimakan".
-2. Kata yang salah pasang, janggal, atau tidak nyambung dengan slide sebelumnya.
-3. Judul (atau sisi setelah titik dua) lebih dari ${TITLE_WORDS} kata: pendekkan.
-Slide yang sudah benar tidak usah disebut. Yang salah, tulis ulang dengan bentuk yang sama: headline 2–${TITLE_WORDS} kata, body maksimal 20 kata, jumlah points tetap. Semuanya benar: fixes kosong.
-Balas: {"fixes":[{"n":4,"headline":"...","body":"...","points":[]}]}` };
+function shortPrompt(p, long) {
+  return { system: sys(p, 'Kamu memendekkan judul slide carousel ' + who(p) + '.'), json: true, maxTokens: 500,
+    prompt: 'Pendekkan tiap judul ini jadi 2–6 kata, tidak pernah lebih. Artinya tetap, angkanya tetap, bahasanya tetap wajar.\n' + long.map((x, n) => (n + 1) + '. ' + x.text).join('\n') + '\nBalas: {"titles":["...","..."]}' };
 }
-function parseFixes(text) { const j = parseJson(text); return j && Array.isArray(j.fixes) ? j.fixes : null; }
-/** Puts the editor's slides in place, in the same shape; a fix that is unusable or has a longer title than allowed is left out. Changes slides. */
-function applyFixes(slides, fixes) {
-  fixes.forEach(f => {
-    const old = f && slides[Math.round(Number(f.n)) - 1]; if (!old) return;
-    const x = parseSlide(JSON.stringify({ headline: f.headline || old.headline, hand: old.hand, body: old.body && (f.body || old.body), points: Array.isArray(f.points) && f.points.length ? f.points : old.points }), old.layout);
-    if (!x || (old.points.length && x.points.length !== old.points.length) || longTitles([Object.assign({}, old, x)]).length) return;
-    if (old.layout === 'number' && (!/\d/.test(x.headline) || x.headline.length > 16)) x.headline = old.headline;
-    Object.assign(old, x);
+/** Puts the shorter titles in place; one that is still too long keeps the old text. Changes slides. */
+function shorten(slides, long, titles) {
+  long.forEach((x, n) => {
+    const t = calm(clip(titles[n], 90)); if (!t || wordsIn(t) > TITLE_WORDS) return;
+    if (x.k < 0) slides[x.i].headline = t; else { const h = half(slides[x.i].points[x.k]); slides[x.i].points[x.k] = h[1] ? h[1] + ': ' + t : t; }
   });
   return slides;
+}
+/** The editor: every line judged on its own, with its proof copied from the paper. konten.js asks, judge() checks the proof. */
+function editPrompt(p, texts) {
+  const l = picked(p);
+  return { system: 'Kamu pemeriksa fakta dan editor bahasa Indonesia yang teliti. ' + JSON_ONLY, json: true, maxTokens: 3000, prompt: `Topik: ${p.title || p.idea}
+${l.length ? 'Kutipan riset:\n' + l.map(x => x.quotes.map(q => '- ' + q).join('\n')).join('\n') : 'Riset: tidak ada.'}
+${p.answers ? 'Cerita nyata dari coach:\n' + p.answers + '\n' : ''}
+Baris:
+${texts.map((t, i) => (i + 1) + '. ' + t).join('\n')}
+
+Nilai SEMUA baris, satu per satu:
+- klaim: true kalau baris itu menyatakan sesuatu soal tubuh, otot, latihan, makanan, atau kesehatan sebagai fakta (juga akibat dan alasan, misal "sisanya jadi lemak"). Pertanyaan, ajakan, cara menghitung, dan cerita: false.
+- bukti: untuk klaim, salin persis 4–12 kata dari Kutipan riset yang mengatakan hal YANG SAMA. Tidak ada yang mengatakannya: "".
+- janggal: true kalau ada kata yang salah pasang atau kalimatnya tidak wajar.
+- ganti: hanya kalau klaim tanpa bukti atau janggal: tulis ulang barisnya, sama pendeknya, tanpa klaim baru. Selain itu "".
+Balas: {"baris":[{"n":1,"klaim":false,"bukti":"","janggal":false,"ganti":""}]}` };
+}
+function parseEdit(text) { const j = parseJson(text), l = Array.isArray(j) ? j : j && j.baris; return Array.isArray(l) && l.length ? l : null; }
+/** The editor's answers per line, checked: [{ bad: no paper says this, to: the better line or '' }]. */
+function judge(p, texts, answers) {
+  const quotes = picked(p).reduce((l, x) => l.concat(x.quotes), []);
+  return texts.map((t, i) => {
+    const a = (answers || []).filter(x => x && Math.round(Number(x.n)) === i + 1)[0] || {}, bad = a.klaim === true && !quotes.some(q => Rs.holds(q, a.bukti)), to = clip(a.ganti, 300);
+    return { bad, to: (bad || a.janggal === true) && to && to !== t && to.length <= Math.max(60, t.length * 1.8) ? to : '' };
+  });
+}
+/** The texts of a carousel that can be judged and replaced one by one. */
+function slideLines(slides) {
+  const out = [];
+  slides.forEach((s, i) => {
+    if (s.headline && s.layout !== 'number') out.push({ i, f: 'headline', text: s.headline });
+    if (s.body) out.push({ i, f: 'body', text: s.body });
+    (s.points || []).forEach((x, k) => out.push({ i, f: k, text: x }));
+  });
+  return out;
+}
+/** Puts the better lines in place when they fit the drawing. → what the owner must look at. Changes slides. */
+function editSlides(slides, lines, found) {
+  const left = [];
+  lines.forEach((l, n) => {
+    const s = slides[l.i], r = found[n]; let to = r.to;
+    if (to && l.f === 'headline') to = calm(clip(to, 90)); else if (to && l.f !== 'body') { const side = half(l.text)[1]; to = clip(side && !half(to)[1] ? side + ': ' + to : to, 60); if (side && half(to)[1] !== side) to = ''; }
+    if (to && l.f !== 'body' && wordsIn(half(to)[2]) > TITLE_WORDS) to = '';
+    if (to) { if (typeof l.f === 'number') s.points[l.f] = to; else s[l.f] = to; } else if (r.bad) left.push('Slide ' + (l.i + 1) + ': "' + l.text + '" tidak ada di riset yang dipilih');
+  });
+  return left;
+}
+/** Sentences of a caption or a Threads post, and the same text with the better ones in place. */
+const sentences = t => (String(t || '').match(/[^\n.!?]+(?:[.!?](?=\S)[^\n.!?]*)*[.!?]*/g) || []).map(x => x.trim()).filter(x => x.length > 12).slice(0, 20);
+function editText(text, lines, found) {
+  const left = [];
+  lines.forEach((l, n) => { if (found[n].to) text = text.split(l).join(found[n].to); else if (found[n].bad) left.push('"' + clip(l, 90) + '" tidak ada di riset yang dipilih'); });
+  return { text, left };
 }
 function stylePrompt(p) {
   return { system: 'Kamu editor gaya tulisan XNK. Periksa teks terhadap aturan ini:\n' + (p.style || '(belum ada aturan)') + '\n' + JSON_ONLY, json: true, maxTokens: 500,
@@ -218,6 +258,7 @@ function parseSlide(text, layout) {
   if (!headline || (layout === 'list' && points.length < 2)) return null;
   return layout === 'list' ? { headline, hand: '', body: '', points } : { headline, hand: clip(j.body, 180) ? '' : clip(j.hand, 40), body: clip(j.body, 180), points: [] };
 }
+function parseTitles(text) { const j = parseJson(text); return j && Array.isArray(j.titles) ? j.titles : null; }
 function parseSearch(text) { const j = parseJson(text); return j && Array.isArray(j.searches) ? j.searches.filter(Array.isArray).slice(0, 2) : null; }
 function parsePick(text) { const j = parseJson(text); return j && Array.isArray(j.papers) ? j.papers.slice(0, 5) : null; }
 function parseAsk(text) { const j = parseJson(text), l = j && Array.isArray(j.questions) ? j.questions.map(x => clip(x, 120)).filter(Boolean).slice(0, 2) : []; return l.length ? { questions: l } : null; }
@@ -277,4 +318,4 @@ function styleCheck(style, p) {
   return factCheck(p).concat(out);
 }
 
-module.exports = { TITLE_WORDS, longTitles, editPrompt, parseFixes, applyFixes, PILLAR, LAYOUTS, KIND, COACH_STYLE, searchPrompt, pickPrompt, askPrompt, parseSearch, parsePick, parseAsk, factCheck, EMOJI, PANJANG, cleanStyle, styleText, listOf, carouselPrompt, captionPrompt, threadsPrompt, slidePrompt, stylePrompt, parseJson, parseCarousel, parseSlide, parseCaption, parseThreads, parseStyle, styleCheck };
+module.exports = { TITLE_WORDS, longTitles, shortPrompt, shorten, parseTitles, editPrompt, parseEdit, judge, slideLines, editSlides, sentences, editText, PILLAR, LAYOUTS, KIND, COACH_STYLE, searchPrompt, pickPrompt, askPrompt, parseSearch, parsePick, parseAsk, factCheck, EMOJI, PANJANG, cleanStyle, styleText, listOf, carouselPrompt, captionPrompt, threadsPrompt, slidePrompt, stylePrompt, parseJson, parseCarousel, parseSlide, parseCaption, parseThreads, parseStyle, styleCheck };

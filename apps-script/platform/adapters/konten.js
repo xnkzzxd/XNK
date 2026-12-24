@@ -413,14 +413,20 @@ function createKonten(o) {
     }
     if (!q.idea && !q.title) throw new Error('Tulis dulu idenya.');
     if (step === 'ask') return ask('caption', Wr.askPrompt(q), Wr.parseAsk, t0);
-    if (step === 'caption') { const c = await ask('caption', Wr.captionPrompt(q), Wr.parseCaption, t0); return Object.assign(c, { caption: withRefs(c.caption, q.sources), issues: Wr.factCheck(Object.assign({}, q, { slides: [], threads: '', caption: c.caption })) }); }
-    if (step === 'threads') { const c = await ask('threads', Wr.threadsPrompt(q), Wr.parseThreads, t0); return Object.assign(c, { issues: Wr.factCheck(Object.assign({}, q, { slides: [], caption: '', threads: c.threads })) }); }
+    if (step === 'caption') { const c = await ask('caption', Wr.captionPrompt(q), Wr.parseCaption, t0), l = Wr.sentences(withRefs(c.caption, [])), e = Wr.editText(c.caption, l, await editor(q, l, t0)); c.caption = e.text; return Object.assign(c, { caption: withRefs(c.caption, q.sources), issues: e.left.concat(Wr.factCheck(Object.assign({}, q, { slides: [], threads: '', caption: c.caption }))) }); }
+    if (step === 'threads') { const c = await ask('threads', Wr.threadsPrompt(q), Wr.parseThreads, t0), l = Wr.sentences(c.threads), e = Wr.editText(c.threads, l, await editor(q, l, t0)); c.threads = e.text; return Object.assign(c, { issues: e.left.concat(Wr.factCheck(Object.assign({}, q, { slides: [], caption: '', threads: c.threads }))) }); }
     if (step !== 'carousel') throw new Error('Permintaan tidak valid.');
     [q.screens, q.pics] = await Promise.all([sql`select id, name from hq_content_screens order by created_at desc, name`, usable()]);
     const c = await ask('carousel', Wr.carouselPrompt(q), t => Wr.parseCarousel(t, q.screens, q), t0);
-    // The editor's look: claims the papers don't make, odd words, titles too long to be drawn big. Without it the slides stay as written; what is left is named below.
-    Wr.applyFixes(c.slides, await ask('carousel', Wr.editPrompt(q, c.slides), Wr.parseFixes, t0).catch(() => []));
-    return Object.assign(c, { issues: Wr.factCheck(Object.assign({}, q, { slides: c.slides, caption: '', threads: '' })) });
+    const lines = Wr.slideLines(c.slides), claims = Wr.editSlides(c.slides, lines, await editor(q, lines.map(l => l.text), t0));
+    const long = Wr.longTitles(c.slides);   // one more try for titles that are too long to be drawn big; what is left is named below
+    if (long.length) { const t = await ask('carousel', Wr.shortPrompt(q, long), Wr.parseTitles, t0).catch(() => null); if (t) Wr.shorten(c.slides, long, t); }
+    return Object.assign(c, { issues: claims.concat(Wr.factCheck(Object.assign({}, q, { slides: c.slides, caption: '', threads: '' }))) });
+  }
+  /** Coach posts: each line against the papers' own sentences. Without an answer the text stays as it was written. */
+  async function editor(q, texts, t0) {
+    const a = q.kind === 'coach' && texts.length ? await ask('carousel', Wr.editPrompt(q, texts), Wr.parseEdit, t0).catch(() => null) : null;
+    return Wr.judge(q, texts, a);
   }
   /** The full references go in the caption by themselves (never written by the AI). */
   function withRefs(caption, sources) {
