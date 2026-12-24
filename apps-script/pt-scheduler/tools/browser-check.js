@@ -3394,10 +3394,10 @@ async function contrastReport(page) {
           const sv = document.querySelector('.cp-rd').getBoundingClientRect(); out.labels = Array.from(document.querySelectorAll('.cp-rd text')).every(x => { const r = x.getBoundingClientRect(); return r.left >= sv.left - 1 && r.right <= sv.right + 1 && r.top >= sv.top - 1 && r.bottom <= sv.bottom + 1; });
           const tip = document.querySelector('#cp-radar .help-btn'), tr = tip.getBoundingClientRect(), txt = document.getElementById('cp-rd-tip'); out.help = tr.width >= 44 && tr.height >= 44 && txt.hidden; tip.click(); out.helpOpen = !txt.hidden && /ANSUR II/.test(txt.textContent); tip.click();
           window.cpPgSeg('ukuran'); await new Promise(r => setTimeout(r, 200)); out.chart = see('.pg-chart');
-          // Pemilik 24 Des: Lingkar & simetri = satu tabel, angka tiap kolom rata kanan, tidak ada yang keluar kartu.
-          { const tb = document.querySelector('#cp-ins-measures .ins-tb'), at = {}, R = e => e.getBoundingClientRect();
-            tb.querySelectorAll('tr').forEach(tr => Array.from(tr.cells).slice(1).reverse().forEach((c, k) => { const g = document.createRange(); g.selectNodeContents(c); if (c.textContent) (at[k] = at[k] || []).push(Math.round(R(g).right)); }));
-            out.simetri = Object.keys(at).length === 3 && Object.values(at).every(v => Math.max(...v) - Math.min(...v) <= 1) && tb.scrollWidth <= tb.clientWidth && Array.from(tb.querySelectorAll('small')).every(x => R(x).height < 24); }
+          // Pemilik 24 Des: Lingkar & simetri = kartu kiri | kanan dengan angka besar yang sejajar, ukuran tunggal selebar halaman.
+          { const R = e => e.getBoundingClientRect(), sy = document.querySelector('#cp-ins-measures .sy'), nums = Array.from(sy.querySelectorAll('.sy-c:not(.sy-one) .sy-n'));
+            out.simetri = nums.length === 2 && nums.every(n => { const b = Array.from(n.querySelectorAll('b')); return b.length === 2 && Math.abs(R(b[0]).top - R(b[1]).top) <= 1 && b.every(x => parseFloat(getComputedStyle(x).fontSize) >= 28 && x.scrollWidth <= x.clientWidth); }) && Math.abs(R(sy.querySelector('.sy-one')).width - R(sy).width) <= 1 &&
+              Array.from(sy.querySelectorAll('.sy-c:not(.sy-one)')).every(c => { const b = Array.from(c.querySelectorAll('.sy-n b')).map(x => parseFloat(x.textContent.replace(',', '.'))), t = R(c.querySelector('.sy-b')), i = R(c.querySelector('.sy-b i')), off = (i.left + i.right) / 2 - (t.left + t.right) / 2; return Math.sign(b[1] - b[0]) * off >= 0 && (b[0] === b[1] || Math.abs(off) >= 1); }); }
           window.cpPgSeg('ringkasan');
           window.cpTab('latihan'); await new Promise(r => setTimeout(r, 200));
           out.latihan = see('[data-cppane="latihan"] .cp-day');

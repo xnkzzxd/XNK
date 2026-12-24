@@ -2086,20 +2086,28 @@ html.big-text .wl-tbl.k-waktu .wl-tr { grid-template-columns: 40px minmax(0, 1fr
    at the top edge (:first-child would lift only the first column). */
 .ins-list { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 28px; overflow: hidden; margin: -10px 0; }
 .ins-row { align-content: start; margin-top: -1px; }
-/* Tabel Lingkar & simetri: empat kolom tetap, angka rata kanan, garis satu lebar kartu. */
-.ins-tb { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.ins-tb col { width: 21%; } .ins-tb col:first-child { width: auto; } .ins-tb col:last-child { width: 32%; }
-.ins-tb th, .ins-tb td { padding: 10px 0; text-align: right; vertical-align: top; border-top: 1px solid var(--border); }
-.ins-tb th:first-child { text-align: left; }
-.ins-tb thead th { border-top: 0; padding-top: 0; }
-.ins-tb thead th, .ins-tb .hd th { font-size: var(--fs-xs); font-weight: 600; color: var(--fg-muted); }
-.ins-tb .hd th { padding-top: 22px; }
-.ins-tb tbody th[scope="row"] { font-weight: 500; color: var(--fg-2); }
-.ins-tb tr:last-child > * { padding-bottom: 0; } .ins-tb thead tr > *, .ins-tb .hd > * { padding-bottom: 8px !important; }
-.ins-tb tbody:not(:last-child) tr:last-child > * { padding-bottom: 10px; }
-.ins-tb b { display: block; font-size: var(--fs-md); font-weight: 800; }
-.ins-tb small { display: block; margin-top: 2px; font-size: var(--fs-xs); color: var(--fg-muted); overflow-wrap: break-word; }
-.ins-tb .warn b, .ins-tb .warn small { color: var(--danger); }
+/* Lingkar & simetri: pasangan kiri | kanan dengan angka besar, lalu ukuran tunggal dalam satu kartu selebar halaman. */
+.sy { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: 12px; }
+#pub-ins-measures .px-sec { margin-bottom: 12px; }
+.sy-c { padding: 16px; min-width: 0; }
+.sy-one { grid-column: 1 / -1; }
+.sy-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; margin-bottom: 12px; }
+.sy-h b { font-size: var(--fs-md); font-weight: 700; }
+.sy-h span { font-size: var(--fs-sm); font-weight: 600; color: var(--fg-2); }
+.sy-h .warn { color: var(--danger); }
+.sy-n { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; text-align: center; }
+.sy-n > div { margin-left: -1px; border-left: 1px solid var(--border); min-width: 0; }
+.sy-n small, .sy-n b, .sy-n i { display: block; }
+.sy-n small, .sy-n i { font-size: var(--fs-sm); font-style: normal; color: var(--fg-2); }
+.sy-n i { font-weight: 600; }
+.sy-n b { font-size: 2rem; line-height: 1.15; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sy-b { position: relative; height: 16px; margin: 14px 8px 0; }
+.sy-b::before { content: ""; position: absolute; inset: 6px 0; border-radius: 2px; background: color-mix(in srgb, var(--fg) 22%, transparent); }
+.sy-b::after { content: ""; position: absolute; left: calc(50% - 1px); top: 0; width: 2px; height: 16px; background: var(--fg-2); }
+.sy-b i { position: absolute; z-index: 1; top: 1px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--fg); }
+.sy-b i.warn { background: var(--danger); }
+.sy-one .sy-n { grid-template-columns: repeat(auto-fit, minmax(5.25rem, 1fr)); gap: 14px 0; }
+.sy-one .sy-n b { font-size: 1.5rem; line-height: 1.25; }
 .pg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 12px; }
 .sheet-handle { background: var(--band); border-radius: 0; }
 .sheet-handle::before { background: color-mix(in srgb, var(--on-band) 35%, transparent); }
