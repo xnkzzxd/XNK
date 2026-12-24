@@ -23,7 +23,7 @@ test('sizes come from version.json; a file missing from the release is not offer
   assert.equal(d.apps[0].windows, null, 'not in the release yet');
   assert.equal(d.apps[1].mac.url, A.DL + 'XNK-macOS.dmg');
   assert.ok(A.appData([['klien', 'xnk']], null).apps[0].windows, 'no version.json = every file, without sizes');
-  assert.throws(() => A.appData([['x', 'konten']], null), /tidak dirilis/);
+  assert.throws(() => A.appData([['x', 'baru']], null, { apps: [{ key: 'baru', name: 'Baru', hold: true }] }), /tidak dirilis/);
   assert.equal(A.mb(2134181, 'id'), '2,0 MB');
   assert.equal(A.mb(2134181, 'en'), '2.0 MB');
   assert.equal(A.mb(0, 'id'), '');

@@ -1,6 +1,6 @@
 # Phase AO: six apps (T-3550…T-3554)
 
-Status: **planned** (2026-12-23). Starts after [Phase AN, the coach fixes](../coachfix/README.md), so every app opens the improved screens.
+Status: **live** (2026-12-24, PR 386; release steps and way back: [Release.md](Release.md)). Built after [Phase AN, the coach fixes](../coachfix/README.md), so every app opens the improved screens.
 
 ## Decisions (Zan, 2026-12-23)
 
@@ -44,7 +44,7 @@ Vinna's apps are "Coach Vinna" (coach) and "Vinna" (client; also its Home Screen
 | T-3553 Content Manager: social media | [T-3553-content-social.md](T-3553-content-social.md) | — | Opus 5.6 | high |
 | T-3554 Content Manager: content in the apps | [T-3554-content-in-app.md](T-3554-content-in-app.md) | T-3553 | Opus 5.6 | high |
 
-- [x] T-3550 (built, not live) · [x] T-3551 (built, not live) · [x] T-3552 · [x] T-3553 (built, not live) · [x] T-3554 (built, not live)
+- [x] T-3550 (live 2026-12-24) · [x] T-3551 (live 2026-12-24) · [x] T-3552 (live 2026-12-24) · [x] T-3553 (live 2026-12-24) · [x] T-3554 (live 2026-12-24)
 
 Then T-3180 pick-who-stays ([platform/TODO.md](../platform/TODO.md)), then Phase AM Wave 6+ ([world/](../world/README.md)).
 Way of working, screen rules and approval: the same as in [coachfix/README.md](../coachfix/README.md), with the release branch `claude/six-apps`.

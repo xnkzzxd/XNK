@@ -3,9 +3,8 @@
 // into static files with relative addresses. The look is hq/hq.css (one source) plus konten.css; the script is rules.js
 // (shared with the server) + poster.js + konten.js. poster.js gets the canvas text helpers of the coach posters
 // (pt-scheduler/parts/app/27-poster.part) and the prices of hub-harga.js, so neither exists twice.
-// No domain in the build on purpose: konten.xnkcoach.id already serves the owner's earlier app (repo xnk-konten).
-// Calls only <engine>konten. Deployed by xnkcoach.yml as its own Worker (xnkcoach-konten), only with the repo variable
-// KONTEN_PAGE, so nothing is public before Zan's yes.
+// Calls only <engine>konten. Deployed by xnkcoach.yml as its own Worker (xnkcoach-konten) on konten.xnkcoach.id
+// (Zan's yes 2026-12-24). The earlier app (repo xnk-konten) stays on its Cloudflare Pages project as the way back.
 //   node apps-script/platform/tools/build-konten.js [outDir] [--engine https://<ref>.supabase.co/functions/v1/xnk-engine/]
 const fs = require('fs');
 const path = require('path');
@@ -56,6 +55,7 @@ function kontenFiles(opts) {
     icons: [['icon-192.png', '192x192', 'any'], ['icon-512.png', '512x512', 'any'], ['icon-maskable-512.png', '512x512', 'maskable']].map(i => ({ src: i[0], sizes: i[1], type: 'image/png', purpose: i[2] })) };
   const files = { 'index.html': html, 'konten.css': css, 'konten.js': js, 'sw.js': read('sw.js'), 'manifest.webmanifest': JSON.stringify(manifest, null, 2) + '\n',
     'wrangler.jsonc': JSON.stringify({ name: 'xnkcoach-konten', compatibility_date: '2026-12-01',
+      routes: [{ pattern: 'konten.xnkcoach.id', custom_domain: true }],
       assets: { directory: '.', not_found_handling: 'single-page-application' }}, null, 2) + '\n',
     '.assetsignore': 'wrangler.jsonc\n.assetsignore\n.git\n',
     'robots.txt': 'User-agent: *\nDisallow: /\n',

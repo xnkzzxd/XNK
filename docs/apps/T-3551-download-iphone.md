@@ -21,7 +21,7 @@
 
 > Build T-3551 from docs/apps/T-3551-download-iphone.md on a branch from `claude/six-apps`, after T-3550. Read docs/apps/README.md first.
 
-## Built (2026-12-23, not live)
+## Built (2026-12-23, live 2026-12-24)
 
 - Page: `apps-script/platform/tools/build-aplikasi.js` + `site/aplikasi.html`; `/aplikasi/`, `/en/aplikasi/`, and `coachvin.my.id/aplikasi/`.
   Coach is shown first on xnkcoach.id; `?untuk=klien` picks the client app.
