@@ -44,7 +44,8 @@ function audit() {
 
 async function run() {
   fs.mkdirSync(OUT, { recursive: true });
-  const problems = [], browser = await chromium.launch(), screen = PNG(390, 844, [40, 90, 120]), photo = PNG(900, 1200, [150, 110, 90]);
+  const problems = [], browser = await chromium.launch(), own = (n, png) => (process.env[n] ? fs.readFileSync(process.env[n]) : png);   // real pictures for screenshots to show: SHOW_SCREEN, SHOW_PHOTO, SHOW_MEME
+  const screen = own('SHOW_SCREEN', PNG(390, 844, [40, 90, 120])), photo = own('SHOW_PHOTO', PNG(900, 1200, [150, 110, 90])), meme = own('SHOW_MEME', PNG(1000, 800, [90, 90, 60]));
   const SIZES = [{ n: 'hp', w: 390, h: 844 }, { n: 'setengah', w: 716, h: 767 }, { n: 'laptop', w: 1366, h: 768 }];
   if (process.env.ONLY) SIZES.splice(0, 3, ...SIZES.filter(x => x.n === process.env.ONLY));
   const one = async (dev, scheme, port) => {
@@ -181,7 +182,7 @@ async function run() {
       await tap('[data-tab="set"]'); await tap('[data-act="pics"]'); await sheet('#p-file').setInputFiles({ name: 'IMG_1.png', mimeType: 'image/png', buffer: photo });
       await page.waitForSelector('#p-name'); await sheet('#p-name').fill('Membetulkan squat'); await sheet('#p-words').fill('squat, pemula'); await shot('25-foto'); await sheet('[data-act="p-save"]').click(); await page.waitForSelector('[data-act="p-one"].wait'); await page.waitForFunction(() => /Membetulkan/.test(document.getElementById('p-list').textContent)); await shot('26-galeri');
       await sheet('[data-act="p-one"]').click(); await sheet('[data-act="p-ok"]').click(); await sheet('[data-act="p-save"]').click(); await page.waitForFunction(() => document.querySelector('[data-act="p-one"]') && !document.querySelector('[data-act="p-one"].wait'));
-      await sheet('[data-act="p-type"][data-v="meme"]').click(); await sheet('#p-file').setInputFiles({ name: 'Kucing kaget.png', mimeType: 'image/png', buffer: PNG(1000, 800, [90, 90, 60]) }); await page.waitForSelector('#p-name'); assert.equal(await sheet('#p-name').inputValue(), 'Kucing kaget'); await sheet('#p-words').fill('harga mahal'); await sheet('[data-act="p-save"]').click(); await page.waitForFunction(() => document.querySelectorAll('#layers .sheet').length === 1); await page.keyboard.press('Escape'); await page.waitForSelector('#layers .sheet', { state: 'detached' });
+      await sheet('[data-act="p-type"][data-v="meme"]').click(); await sheet('#p-file').setInputFiles({ name: 'Kucing kaget.png', mimeType: 'image/png', buffer: meme }); await page.waitForSelector('#p-name'); assert.equal(await sheet('#p-name').inputValue(), 'Kucing kaget'); await sheet('#p-words').fill('harga mahal'); await sheet('[data-act="p-save"]').click(); await page.waitForFunction(() => document.querySelectorAll('#layers .sheet').length === 1); await page.keyboard.press('Escape'); await page.waitForSelector('#layers .sheet', { state: 'detached' });
       await tap('[data-act="ai-style"]'); await page.waitForSelector('#y-nama'); assert.equal(await sheet('#y-nama').inputValue(), '@jiz.dan'); await shot('27-gaya-coach'); await page.keyboard.press('Escape'); await page.waitForSelector('#layers .sheet', { state: 'detached' });
       await tap('[data-tab="home"]'); await tap('[data-act="new"][data-kind="coach"]'); await sheet('[data-act="ai"]').click(); await sheet('#a-idea').fill('Berapa protein yang cukup sehari?'); await sheet('#a-go').click();
       await page.waitForSelector('.paper'); assert.match(await sheet('.paper').textContent(), /Kuat · 49 studi · Morton dkk\. 2018/); assert.equal(await sheet('[data-act="ai-src"]').getAttribute('aria-checked'), 'true'); await sheet('[data-q]').first().fill('Sering, hampir tiap minggu.'); await shot('28-riset');

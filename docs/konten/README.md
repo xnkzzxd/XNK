@@ -1,6 +1,6 @@
 # Phase AQ: Content Manager v2 (T-3650…T-3655)
 
-Status: **plan sent to Zan 2026-12-24**. The app itself (T-3553): [apps/T-3553-content-social.md](../apps/T-3553-content-social.md).
+Status: **built and tested 2026-12-24, waiting for Zan's yes on the screens** (not live). The app itself (T-3553): [apps/T-3553-content-social.md](../apps/T-3553-content-social.md).
 Example slides made with the rules below: project file `konten-v2/contoh-slide.pdf` (drawing code: `konten-v2/contoh/gambar.html`).
 
 ## Decisions (Zan, 2026-12-24)
@@ -70,6 +70,14 @@ Why: the 2025 review on training before breakfast has four studies, three of the
 - Zan's answers to the story questions go to a free AI. The question says: no client names.
 - Search words are the only thing sent to Europe PMC.
 
+## In the app
+
+- **Tulis dengan AI** has two steps: the idea, then the papers (switch on or off, tap to read) and the questions. A caption for slides that already exist skips the second step.
+- A slide remembers whose post it is and its number (`design.mark`). After moving, adding or changing the kind, the page draws the slides again (`remark` in `konten.js`). A slide whose library picture was deleted stays as it was.
+- The Story picture is made on the posting sheet from the first slide; it is not stored.
+- Setelan: **Foto dan meme** (library), **Gaya tulisan** with its own rules and name per kind.
+- Beranda: this week and next week show the posts still missing (`R.KINDS` in `rules.js` holds the rhythm); late posts have their own section.
+
 ## Tasks
 
 | Task | What | Claude model | Effort |
@@ -81,8 +89,8 @@ Why: the 2025 review on training before breakfast has four studies, three of the
 | T-3654 | Home screen: three slots a week, late posts and posts without a time stand out, reminder offered on the home screen | Sonnet 5.6 | medium |
 | T-3655 | Release: screenshots (phone and laptop, light and dark), Zan's yes, tables on production, live | Opus 5.6 | medium |
 
-- [ ] T-3650 · [ ] T-3651 · [ ] T-3652 · [ ] T-3653 · [ ] T-3654 · [ ] T-3655
+- [x] T-3650 · [x] T-3651 · [x] T-3652 · [x] T-3653 · [x] T-3654 · [ ] T-3655
 
-New on the database (test project first, production only with Zan's yes): `hq_content.kind`, `hq_content.story` (the answers), tables `hq_content_sources` and `hq_content_pictures`.
+New on the database (test project first, production only with Zan's yes): columns `kind`, `answers`, `sources` on `hq_content` and the table `hq_content_pictures` (`adapters/konten.sql`).
 Way back: the page and engine before this phase; the new columns and tables are only added to, so the old version keeps working with them.
 Everything ships from one branch and one pull request, after one set of screenshots.
