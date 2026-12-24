@@ -208,6 +208,12 @@ function enSignup(idHtml, opts) {
   h = h.replace(/<title>([^<]*)<\/title>/, (m, t) => '<title>' + (lookup(catalog, keep)(t) || t) + '</title>');
   for (const [a, b] of LINKS) h = h.split(`href="${a}`).join(`href="${b}`);
   h = h.split('href="/#masuk"').join('href="/en/#masuk"').split('href="/"').join('href="/en/"');
+  // Share tags and page data that seo-xnkcoach.js put on /daftar/ (the build runs it before this copy).
+  h = h.split(`<meta property="og:url" content="${origin}/daftar/"`).join(`<meta property="og:url" content="${origin}/en/signup/"`)
+    .split('<meta property="og:locale" content="id_ID">').join('<meta property="og:locale" content="en_US">');
+  h = h.replace(/(<script type="application\/ld\+json">)([\s\S]*?)(<\/script>)/g, (m, a, body, b) => a + body
+    .split(`"${origin}/daftar/"`).join(`"${origin}/en/signup/"`).split('"inLanguage":"id"').join('"inLanguage":"en"')
+    .split('"Daftar sebagai coach"').join('"Sign up as a coach"').split('"name":"Beranda","item":"' + origin + '/"').join('"name":"Home","item":"' + origin + '/en/"') + b);
   h = h.replace('<html lang="id">', '<html lang="en">')
     .replace(`<link rel="canonical" href="${origin}/daftar/">`, `<link rel="canonical" href="${origin}/en/signup/">\n<link rel="alternate" hreflang="id" href="${origin}/daftar/">\n<link rel="alternate" hreflang="en" href="${origin}/en/signup/">`);
   return { html: h, missing };
