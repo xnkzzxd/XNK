@@ -320,6 +320,9 @@
     var kerja = [6, 21, [[12, 14]]];
     props.BUSINESS_HOURS_JSON = JSON.stringify({ 0: [0, 0], 1: kerja, 2: kerja, 3: kerja, 4: kerja, 5: kerja, 6: [6, 21] });
   }
+  // T-3181: ?mulai = akun coach yang baru daftar (tanpa klien dan paket) dengan panduan langkah pertama.
+  var MULAI = /[?&]mulai\b/.test(location.search);
+  if (MULAI) { props.COACH_TOUR = 'baru'; props.PUBLIC_URL = 'https://xnkcoach.id/coach-demo/'; }
   // T-3176: ?bayar = coach hub dalam masa coba Pro dengan info rekening (Pengaturan → Akun → Bayar / naik paket);
   // ?bayartunggu = bukti sudah terkirim dan menunggu konfirmasi.
   if (/[?&]bayar(tunggu|hq)?\b/.test(location.search)) {
@@ -515,6 +518,12 @@
   // Fase U: Sari sudah isi form kesehatan + profil latihan; karena ada program coach, portal menawarkan program otomatis.
   seed('submitMyHealthForm', sari, { q: ['tidak', 'tidak', 'tidak', 'tidak', 'tidak', 'tidak', 'tidak'], injuries: '', medication: '', other: '', consent: 'ya' });
   seed('saveMyProgramProfile', sari, { level: 'pemula-banget', tujuan: 'fatloss', hari: 3, durasi: 45, fokus: ['glutes'] });
+  if (MULAI) {
+    ['MemberData', 'Schedules', 'PriceList', 'Members', 'MembersLog', 'Tasks', 'WorkoutLog', 'WorkoutSessions', 'SessionRatings', 'RenewalRequests', 'Notifikasi'].forEach(function (n) {
+      var t = ss.getSheetByName(n); if (t && t.getLastRow() > 1) ss.seed(n, t.getDataRange().getValues().slice(0, 1));
+    });
+    ['_bustSlots_', '_bustShared_'].forEach(function (f) { seed(f); });
+  }
   if (PILIH === 'ditahan') seed('savePlanPick', token, ['PT-2', 'PT-3', 'PT-5']);   // Sari dan Fajar ditahan
 
   // ── server calls for the app: rpc() (Scripts.html) uses this instead of google.script.run ──

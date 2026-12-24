@@ -53,7 +53,7 @@ test('the numbers in the answers are the app\'s own', () => {
 });
 
 test('panel: "Chat XNK" only during the trial and on paid plans, never for a coach login', () => {
-  const part = fs.readFileSync(path.join(PT, 'parts', 'app', '46-bantuan.part'), 'utf8').replace(/\}\)\(\);\s*<\/script>\s*$/, '');
+  const part = fs.readFileSync(path.join(PT, 'parts', 'app', '47-bantuan.part'), 'utf8').replace(/\}\)\(\);\s*<\/script>\s*$/, '');
   const card = (plan, coach) => {
     const window = { adminPlan: plan, isCoachRole: () => !!coach, brandName: () => 'Coach Ani' };
     new Function('window', 'h', 'icon', part)(window, s => String(s).replace(/&/g, '&amp;'), () => '');

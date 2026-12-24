@@ -1235,6 +1235,71 @@ async function contrastReport(page) {
     await pub.context.close();
   })().catch(sectionCrash);
 
+  // ── T-3181: panduan langkah pertama coach baru (klien, jam kerja, bagikan halaman) ───────────────────────────
+  console.log('Panduan coach baru');
+  await (async () => {
+    const shown = page => page.waitForSelector('#tour-layer:not(.hide)', { timeout: 12000 });
+    const hidden = page => page.evaluate(() => document.getElementById('tour-layer').classList.contains('hide'));
+    const state = page => page.evaluate(() => { const c = document.getElementById('tour-card').getBoundingClientRect(), s = document.getElementById('tour-spot').getBoundingClientRect();
+      return { t: document.getElementById('tour-title').textContent, n: document.querySelector('.tour-n').textContent, low: [...document.querySelectorAll('#tour-card button')].filter(b => b.getBoundingClientRect().height < 44).length,
+        fits: c.left >= 0 && c.right <= innerWidth && c.top >= 0 && c.bottom <= innerHeight, over: !(c.top >= s.bottom || c.bottom <= s.top), wide: document.documentElement.scrollWidth > innerWidth }; });
+    const good = (st, t, n) => st.t === t && st.n === n && !st.low && st.fits && !st.over && !st.wide;
+    for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
+      const env = richEnv(); env.props.COACH_TOUR = 'baru'; env.props.PUBLIC_URL = 'https://xnkcoach.id/uji/';
+      const store = { xnk_admin_token: env.adminToken() };
+      const o = await openPage(browser, env, '/Index', [], store, { viewport: vp, wait: 1500 }), page = o.page;
+      await shown(page);
+      let st = await state(page);
+      check(good(st, 'Tambah klien pertama', '1/3'), label + ': the guide starts with the first client (' + JSON.stringify(st) + ')');
+      await shot(page, 'panduan-coach-1-' + label);
+      await page.click('#tour-spot'); await page.waitForTimeout(600);
+      check(await visible(page, '#modal-add-member') && await hidden(page), label + ': the lit button opens the real form and the guide steps aside');
+      await page.evaluate(() => window.closeModal()); await shown(page);
+      check((await state(page)).n === '1/3', label + ': closing the form without saving keeps the same step');
+      await page.click('#tour-spot'); await page.waitForTimeout(600);
+      await page.fill('#member-name', 'Rina Uji'); await page.fill('#member-phone', '81299990001'); await page.click('#member-submit');
+      await page.waitForTimeout(1200);
+      if (await page.locator('#wa-prompt').count()) { check(await hidden(page), label + ': the guide waits while the WhatsApp offer is open'); await page.click('#wa-prompt button'); }
+      await shown(page); st = await state(page);
+      check(good(st, 'Atur jam kerja', '2/3') && /^baru\|klien$/.test(env.props.COACH_TOUR), label + ': next is the working hours, and the server knows the step (' + JSON.stringify(st) + ')');
+      await page.click('#tour-spot');
+      await page.waitForFunction(() => document.getElementById('detail-panel').classList.contains('open') && !document.getElementById('tour-layer').classList.contains('hide'), null, { timeout: 8000 });
+      await page.click('#tour-go'); await page.waitForTimeout(600);
+      check(await visible(page, '#modal-coach-hours'), label + ': Ubah opens the hours editor');
+      await page.evaluate(() => window.saveHours());
+      await page.waitForFunction(() => document.getElementById('tour-title') && document.getElementById('tour-title').textContent === 'Bagikan halaman' && !document.getElementById('tour-layer').classList.contains('hide'), null, { timeout: 12000 });
+      st = await state(page);
+      check(good(st, 'Bagikan halaman', '3/3'), label + ': last is sharing the page (' + JSON.stringify(st) + ')');
+      await page.click('#tour-spot'); await page.waitForTimeout(600);
+      check(await visible(page, '#sheet-cp-more'), label + ': it opens Halaman saya');
+      await page.evaluate(() => window.closeModal()); await page.waitForTimeout(1800);
+      check(await hidden(page) && env.props.COACH_TOUR === 'selesai' && await page.evaluate(() => window.currentView) === 'dashboard', label + ': the guide ends on the Dashboard and is stored as finished');
+      check(page.url().startsWith(ORIGIN), label + ': the back stack stays inside the app');
+      await page.evaluate(() => window.loadAllData()); await page.waitForTimeout(2000);
+      check(await hidden(page) && await page.evaluate(() => window.tourCardHtml().includes('tour-replay')), label + ': it does not start again, and Pengaturan → Akun can open it');
+      noErrors(o.errors); await o.context.close();
+    }
+    // Esc = later, x = done for good, Lewati = next step; accounts without the guide see nothing.
+    const env = richEnv(); env.props.COACH_TOUR = 'baru'; env.props.PUBLIC_URL = 'https://xnkcoach.id/uji/';
+    const store = { xnk_admin_token: env.adminToken() };
+    let o = await openPage(browser, env, '/Index', [], store, { viewport: MOBILE, wait: 1500 });
+    await shown(o.page); await o.page.click('#tour-card .btn-outline'); await o.page.waitForTimeout(900); await shown(o.page);
+    check((await state(o.page)).n === '2/3', 'Lewati goes to the next step');
+    await o.page.keyboard.press('Escape'); await o.page.waitForTimeout(1200);
+    check(await hidden(o.page) && env.props.COACH_TOUR === 'baru|klien', 'Esc hides it for now, nothing more is stored');
+    await o.context.close();
+    o = await openPage(browser, env, '/Index', [], store, { viewport: MOBILE, wait: 1500 });
+    await shown(o.page);
+    check((await state(o.page)).n === '2/3', 'the next visit goes on where it stopped');
+    await o.page.click('#tour-card .icon-btn'); await o.page.waitForTimeout(1200);
+    check(await hidden(o.page) && env.props.COACH_TOUR === 'selesai', 'x closes it for good');
+    noErrors(o.errors); await o.context.close();
+    delete env.props.COACH_TOUR;
+    o = await openPage(browser, env, '/Index', [], store, { viewport: MOBILE, wait: 3500 });
+    check(await hidden(o.page) && await o.page.evaluate(() => window.tourCardHtml() === '' && window.currentView === 'dashboard'), 'an account without the guide sees nothing of it');
+    await o.context.close();
+  })().catch(sectionCrash);
+
   // ── Fase AK: rating klien di profil coach, lembar semua ulasan, sembunyikan, tab Ulasan ───────
   console.log('Rating coach (profil, ulasan, tab Ulasan)');
   await (async () => {

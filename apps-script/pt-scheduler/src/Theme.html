@@ -4501,4 +4501,12 @@ div.nb-row { cursor: default; }
 #xnk-body .cn-card { border: 0; padding: 0; background: none; color: inherit; }
 #xnk-body .cn-card.is-ink .pill { border-color: var(--border); color: inherit; }
 @media (min-width: 768px) { .cn-filter { max-width: 320px; } }
+/* ── Langkah pertama coach baru (T-3181): gelap di luar tombol yang disorot, satu kartu kecil ── */
+.tour-layer { position: fixed; inset: 0; z-index: 100; overflow: hidden; touch-action: none; }
+.tour-spot { position: absolute; padding: 0; border: 0; background: transparent; cursor: pointer; box-shadow: 0 0 0 2px var(--guide-ring), 0 0 0 200vmax var(--guide-scrim); }
+.tour-card { position: absolute; width: min(320px, calc(100vw - 32px)); padding: 8px 16px 16px; border-radius: var(--r-lg); background: var(--surface); color: var(--fg); border: 1px solid var(--border-strong); }
+.tour-card .icon-btn { margin-right: -10px; }
+.tour-n { font-size: var(--fs-sm); font-weight: 700; color: var(--fg-2); }
+.tour-t { margin: 0 0 14px; font-size: var(--fs-xl); font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+.tour-card .btn { min-height: 44px; }
 </style>
