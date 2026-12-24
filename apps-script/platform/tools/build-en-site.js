@@ -83,7 +83,10 @@ const RAW = [
   ['</span></span></span> aplikasi.</span>', '</span></span></span> apps.</span>'],
   ['<b>1:30</b>istirahat</span>', '<b>1:30</b>rest</span>'],
   ['<br>ditanyakan.', '<br>asked questions.'],
+  ['placeholder="namacoach"', 'placeholder="coachname"'],
 ];
+
+function enRegion(cc) { try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(cc) || cc; } catch (e) { return cc; } }
 
 function enLanding(idHtml, opts) {
   const o = opts || {};
@@ -114,6 +117,9 @@ function enLanding(idHtml, opts) {
   for (const [from, to] of RAW) h = h.split(from).join(to);
   h = metas(h, look);
   h = h.replace(/(<select id="cities"[^>]*>)([\s\S]*?)(<\/select>)/, (m, x, body, y) => x + body.replace(/>Semua kota \((\d+)\)</, '>All cities ($1)<') + y);
+  // T-3406: the country list (names are redrawn in English by the page script from the option values).
+  h = h.replace(/(<select id="countries"[^>]*>)([\s\S]*?)(<\/select>)/, (m, x, body, y) => x.replace('Saring per negara', 'Filter by country') + body.replace(/>Semua negara \((\d+)\)</, '>All countries ($1)<')
+    .replace(/<option value="([A-Z]{2})" data-cc>[^<]*? \((\d+)\)</g, (o, cc, n) => `<option value="${cc}" data-cc>${enRegion(cc)} (${n})<`) + y);
   // The FAQ price answer and the share image text carry rupiah amounts: written again in dollars.
   const t = k => harga.TIERS.find(x => x.key === k);
   h = h.replace(/(<summary>How much is XNK Coach\?<\/summary><p>)[^<]*(<\/p>)/, (m, a, b) =>
@@ -163,6 +169,7 @@ const SIGNUP_SWAPS = [
   // Step 1: country before the number, a neutral number example.
   ['<label for="f-wa">WhatsApp</label>', '<label for="f-country">Country</label>\n      <div class="row"><select id="f-country" autocomplete="country" required><option value="">Choose your country</option>__COUNTRIES__<option value="ID" data-dial="62">Indonesia</option></select></div>\n      <label for="f-wa">WhatsApp</label>'],
   ['placeholder="0812 3456 7890"', 'placeholder="Phone number"'],
+  ['placeholder="nama-anda"', 'placeholder="your-name"'],   // a lowercase word: tools/i18n.js does not count it as text
   ['<em>(opsional)</em>', '<em>(optional)</em>'],
   ['</a> dan <a', '</a> and <a'],
   ['placeholder="Purwokerto"', 'placeholder="London"'],

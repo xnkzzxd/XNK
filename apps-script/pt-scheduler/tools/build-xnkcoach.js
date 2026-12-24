@@ -70,9 +70,12 @@ function signupCoaches(file, engine) {
     const pl = c.place || {}, city = cityName(pl.city);
     const exec = base + slug;
     if (!execRe.test(exec)) continue;
-    out.push({ slug, brand, storageSlug: slug, aliases: [], signup: true,
+    out.push(Object.assign({ slug, brand, storageSlug: slug, aliases: [], signup: true,
       place: city ? { name: String(pl.name || '').replace(/\s+/g, ' ').trim().slice(0, 60), city } : null,
-      moved: { app: APP_ORIGIN + '/' + slug + '/', exec } });
+      moved: { app: APP_ORIGIN + '/' + slug + '/', exec } },
+      // T-3406: country (non-Indonesian only) and the "I also coach online" switch feed the coach search filters.
+      /^[A-Z]{2}$/.test(String(c.country || '')) && c.country !== 'ID' ? { country: c.country } : {},
+      c.online === true ? { online: true } : {}));
   }
   return out;
 }

@@ -748,6 +748,10 @@
     }
     // 2026-12-18 (Zan): halaman publik coach (profil, tempat, paket, jam kosong) untuk dibagikan ke calon klien.
     if (window.pageUrl) html += '<button type="button" class="card-flat list-item interactive" id="coach-page" style="width:100%;margin-bottom:16px;text-align:left" onclick="window.pageShareOpen()">' + icon('share-2') + '<span class="grow"><span class="li-title" style="display:block">Bagikan halaman saya</span><span class="li-sub truncate" style="display:block">' + h(String(window.pageUrl).replace(/^https:\/\//, '').replace(/\/$/, '')) + '</span></span>' + icon('chevron-right') + '</button>';
+    // T-3406 (Zan 24 Des): "Saya juga melatih online" = muncul di filter Online pencarian coach. Hanya untuk akun dunia
+    // (worldOn) atau yang sudah menyalakannya, jadi coach Indonesia tidak melihat perubahan.
+    if (!window.isCoachRole() && (window.XNK_ONLINE || (window.worldOn && window.worldOn()))) html += '<div class="card-flat list-item" id="coach-online" style="margin-bottom:16px">' + icon('globe') + '<span class="grow"><span class="li-title" style="display:block">Saya juga melatih online</span><span class="li-sub">Tampil di filter Online pencarian coach</span></span>' +
+      '<label class="toggle"><input type="checkbox" aria-label="Saya juga melatih online"' + (window.XNK_ONLINE ? ' checked' : '') + ' onchange="window.coachOnlineSet(this)"><span></span></label></div>';
     if (window.posterOn !== false) html += '<button type="button" class="card-flat list-item interactive" id="coach-poster" style="width:100%;margin-bottom:16px;text-align:left" onclick="window.posterOpen()">' + icon('image') + '<span class="grow"><span class="li-title" style="display:block">Buat poster</span><span class="li-sub">Promo paket, slot kosong, profil, testimoni, hasil coaching</span></span>' + icon('chevron-right') + '</button>';   // Fase AG
     if (!list.length) {
       html += emptyState('dumbbell', 'Belum ada coach', 'Tambahkan coach untuk mulai membagi sesi.');
@@ -770,6 +774,12 @@
   }
   // Bagikan halaman saya: lembar kecil dengan Bagikan (bila HP punya lembar bagikan), WhatsApp, Salin link, Buka halaman.
   // Pesan WhatsApp dikirim coach sendiri lewat wa.me (tanpa API).
+  window.coachOnlineSet = function (el) {
+    const v = !!el.checked, was = !!window.XNK_ONLINE;
+    window.XNK_ONLINE = v;
+    optimistic({ q: { mode: 'admin', fn: 'setCoachOnline', args: [v] }, ok: 'Tersimpan.', label: 'Melatih online',
+      undo: function () { window.XNK_ONLINE = was; if (el.isConnected) el.checked = was; } });
+  };
   window.pageShareOpen = function () {
     const url = String(window.pageUrl || ''); if (!url) return;
     const text = 'Lihat profil, paket, dan jam kosong saya, lalu booking di sini:';

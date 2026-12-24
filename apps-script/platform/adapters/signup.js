@@ -106,6 +106,7 @@ function clean(input) {
   if (f.agree !== true) throw err('Setujui Syarat Layanan dan Kebijakan Privasi dulu.');
   const ajak = /^[a-z0-9-]{2,40}$/.test(String(f.ajak || '').trim().toLowerCase()) ? String(f.ajak).trim().toLowerCase() : '';   // invited by (Wave 3)
   const out = { name, wa, email, slug, place, city, pin: String(f.pin), ajak };
+  if (f.online === true) out.online = true;   // T-3406 (Zan 24 Dec): "I also coach online" tick → Online filter in coach search
   if (lang === 'en') Object.assign(out, { lang, country, currency: 'USD' });   // Zan 24 Dec: every English account starts in US dollars
   return out;
 }
@@ -206,7 +207,7 @@ function tenantProps(f, o) {
     PUSH_VAPID_PUBLIC: o.vapidPublic || '',     // the hub's key; the engine signs with the private one from Vault
     PUSH_RELAY_SECRET: randHex(16),
     XNK_SIGNUP: JSON.stringify({ at: new Date(now).toISOString(), wa: f.wa, place: f.place, city: f.city }),
-  }, f.lang === 'en' ? {
+  }, f.online === true ? { COACH_ONLINE: 'true' } : {}, f.lang === 'en' ? {
     // Phase AM: an English account. Country and currency from the form (changeable in Pengaturan); the time zone is
     // set by the panel from the coach's device on first open (COACH_TZ_SET auto), as for every coach.
     COACH_LANG: 'en',
@@ -438,13 +439,15 @@ function pgDb(sql) {
 /** Public list for the app build (app.xnkcoach.id/<slug>/): brand and place only, never email or WhatsApp. */
 async function publicCoaches(sql) {
   // Phase AM: language and country come from the coach's own settings (props), so a change in Pengaturan shows too.
-  const r = await sql`select t.tenant_id, t.brand, t.place, t.city, l.value as lang, c.value as country from tenants t
+  const r = await sql`select t.tenant_id, t.brand, t.place, t.city, l.value as lang, c.value as country, o.value as online from tenants t
                       join tenant_state s on s.tenant_id = t.tenant_id
                       left join props l on l.tenant_id = t.tenant_id and l.key = 'COACH_LANG'
                       left join props c on c.tenant_id = t.tenant_id and c.key = 'COACH_COUNTRY'
+                      left join props o on o.tenant_id = t.tenant_id and o.key = 'COACH_ONLINE'
                       where not t.blocked and not t.hidden order by t.created_at`;
   return r.map(x => Object.assign({ slug: x.tenant_id, build: 'lib', brand: x.brand, place: { name: x.place || '', city: x.city || '' } },
-    x.lang === 'en' ? { lang: 'en' } : {}, /^[A-Z]{2}$/.test(String(x.country || '')) && x.country !== 'ID' ? { country: x.country } : {}));
+    x.lang === 'en' ? { lang: 'en' } : {}, /^[A-Z]{2}$/.test(String(x.country || '')) && x.country !== 'ID' ? { country: x.country } : {},
+    String(x.online || '') === 'true' ? { online: true } : {}));
 }
 
 /** Cloudflare Turnstile siteverify. secret = Vault xnk_turnstile_secret (or Cloudflare's test secret off production). */

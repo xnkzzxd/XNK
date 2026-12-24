@@ -92,3 +92,14 @@ test('country lists: browser and server use the same calling codes', () => {
   assert.match(a, /(^|,)ID:62(,|$)/);
   assert.match(a, /(^|,)GB:44(,|$)/);
 });
+
+test('melatih online (T-3406): setCoachOnline menyimpan COACH_ONLINE dan loc.online ikut di bootstrap', () => {
+  const env = seededEnv();
+  const tok = env.adminToken();
+  env.call('setCoachOnline', tok, true);
+  assert.equal(env.props.COACH_ONLINE, 'true');
+  assert.equal(env.call('_locInfo_').online, true);
+  env.call('setCoachOnline', tok, false);
+  assert.ok(!('COACH_ONLINE' in env.props));
+  assert.equal(env.call('_locInfo_'), null);
+});

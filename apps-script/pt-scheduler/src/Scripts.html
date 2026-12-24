@@ -120,6 +120,7 @@
       }
       window.XNK_DIAL = loc && loc.dial ? String(loc.dial) : '62';   // Fase AM (4d): kode telepon negara akun
       window.XNK_CC = loc && loc.cc ? String(loc.cc) : 'ID';
+      window.XNK_ONLINE = !!(loc && loc.online);   // T-3406: muncul di filter Online pencarian coach
       window.XNK_CCSET = loc && loc.ccSet ? String(loc.ccSet) : '';
       if (window.phoneFieldsFix) window.phoneFieldsFix();
       const c = loc && loc.cur ? String(loc.cur) : 'IDR';

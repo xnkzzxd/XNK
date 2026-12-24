@@ -40,8 +40,10 @@ function _money_(n, idrText) {
 function _locInfo_() {
   var cur = _coachCur_(), tz = _tz_(), P = PropertiesService.getScriptProperties();
   var set = String(P.getProperty('COACH_TZ_SET') || ''), cc = _coachCountry_(), ccSet = String(P.getProperty('COACH_COUNTRY_SET') || '');
-  if (cur === 'IDR' && tz === 'Asia/Jakarta' && !set && cc === 'ID' && !ccSet) return null;
+  var online = _coachOnline_();
+  if (cur === 'IDR' && tz === 'Asia/Jakarta' && !set && cc === 'ID' && !ccSet && !online) return null;
   var o = { cur: cur };
+  if (online) o.online = true;   // T-3406: tampil di filter Online pencarian coach
   if (tz !== 'Asia/Jakarta') o.tz = tz;
   if (set) o.tzSet = set;   // 'auto' | 'manual': zona sudah pernah diatur, peramban tidak menebak lagi
   if (cc !== 'ID') { o.cc = cc; o.dial = PHONE_DIAL[cc]; }
@@ -186,6 +188,19 @@ function setCoachCountry(token, cc, opts) {
   P.setProperty('COACH_COUNTRY_SET', opts && opts.auto ? 'auto' : 'manual');
   _bustShared_();
   return { status: 'success', cc: c || 'ID', dial: PHONE_DIAL[c || 'ID'], ccSet: opts && opts.auto ? 'auto' : 'manual' };
+}
+
+// ---- Melatih online (Fase AM Wave 6, T-3406) --------------------------------
+// COACH_ONLINE = 'true': akun ini muncul di filter "Online" pencarian coach xnkcoach.id (Zan 24 Des: centang di
+// formulir daftar + saklar di Coach → Profil, bawaan mati). Hanya angka/benar-salah, dibaca daftar coach mesin.
+function _coachOnline_() { return String(PropertiesService.getScriptProperties().getProperty('COACH_ONLINE') || '') === 'true'; }
+/** Pemilik akun: nyalakan / matikan "Saya juga melatih online". */
+function setCoachOnline(token, on) {
+  requireAdmin_(token);
+  var P = PropertiesService.getScriptProperties();
+  if (on === true) P.setProperty('COACH_ONLINE', 'true'); else P.deleteProperty('COACH_ONLINE');
+  _bustShared_();
+  return { status: 'success', online: on === true };
 }
 
 // ---- Email klien (Fase AM Wave 4d) -------------------------------------------
