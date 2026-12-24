@@ -144,7 +144,7 @@ function enLanding(idHtml, opts) {
 function idWithEn(idHtml, origin) {
   return idHtml
     .replace(`<link rel="canonical" href="${origin}/">`, m => `${m}\n<link rel="alternate" hreflang="id" href="${origin}/">\n<link rel="alternate" hreflang="en" href="${origin}/en/">\n<link rel="alternate" hreflang="x-default" href="${origin}/">`)
-    .replace(/(<a href="\/privasi\/">[^<]*<\/a>)/, '$1<a href="/en/" hreflang="en">English</a>');
+    .replace(/(<footer[\s\S]*?<nav class="links"[^>]*>[\s\S]*?)(<\/nav>)/, '$1<a href="/en/" hreflang="en">English</a>$2');
 }
 
 module.exports = { enLanding, idWithEn, LINKS, CATALOG, KEEP };
