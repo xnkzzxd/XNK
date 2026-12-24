@@ -66,7 +66,7 @@ jobs:
           HQ2_PAGE: ${{ vars.HQ2_PAGE }}
           # Phase AM (T-3406): English pages /en/ (off until true) and the support email shown on them (Zan's choice, not in code).
           XNK_EN_SITE: ${{ vars.XNK_EN_SITE || 'true' }}   # Zan 24 Dec 21:06 WIB: go live
-          XNK_SUPPORT_EMAIL: ${{ vars.XNK_SUPPORT_EMAIL }}
+          XNK_SUPPORT_EMAIL: ${{ vars.XNK_SUPPORT_EMAIL || 'xnkzzxd@gmail.com' }}   # Zan 25 Dec 06:16 WIB: support address, OK to be in this public file
         run: |
           # T-3173: coaches who signed up get a card in the landing's Masuk list (same public list as app.xnkcoach.id below).
           # A failed read keeps the build going without them.
