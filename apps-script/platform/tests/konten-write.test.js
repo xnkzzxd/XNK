@@ -88,3 +88,18 @@ test('style fields: cleaned, and turned into text for the AI', () => {
   assert.deepEqual([s.suara, s.larangan, s.emoji, s.evil], ['aku', ['gila', 'wajib', 'murah'], 'satu', undefined]);
   assert.match(styleText(s), /^Suara: aku\.\nKata terlarang: "gila", "wajib", "murah"\.\nMaksimal 1 emoji\.\nCaption sedang/);
 });
+
+test('list and two sides: their lines are read, unusable ones become a plain title', () => {
+  const r = parseCarousel(JSON.stringify({ slides: [{ layout: 'list', headline: 'Mulai dari sini', points: ['1. Protein di tiap makan', 'Catat tiga hari', '', 'Baru whey', 'Empat', 'Lima'], hand: 'x' }, { layout: 'vs', points: ['Mitos: Whey itu wajib', 'Fakta: Makanan biasa juga cukup'], paper: 1 }, { layout: 'vs', headline: 'Kurang satu', points: ['Mitos: A'] }, { layout: 'end', headline: 'Punyamu?' }] }), []).slides;
+  assert.deepEqual(r.map(x => [x.layout, x.headline, x.points]), [['list', 'Mulai dari sini', ['Protein di tiap makan', 'Catat tiga hari', 'Baru whey', 'Empat']], ['vs', '', ['Mitos: Whey itu wajib', 'Fakta: Makanan biasa juga cukup']], ['title', 'Kurang satu', []], ['end', 'Punyamu?', []]]);
+  const W = require('../adapters/konten-write.js');
+  assert.deepEqual(W.parseSlide('{"points":["Dulu: A","Sekarang: B"]}', 'vs').points, ['Dulu: A', 'Sekarang: B']); assert.equal(W.parseSlide('{"headline":"A","points":["satu"]}', 'list'), null);
+});
+test('titles: at most 6 words; longer ones are shortened, or named when that fails', () => {
+  const W = require('../adapters/konten-write.js');
+  const s = [{ layout: 'title', headline: 'Satu dua tiga empat lima enam', points: [] }, { layout: 'title', headline: 'Satu dua tiga empat lima enam tujuh', points: [] }, { layout: 'vs', headline: '', points: ['Mitos: satu dua tiga empat lima enam tujuh', 'Fakta: pendek'] }];
+  const long = W.longTitles(s); assert.deepEqual(long.map(x => [x.i, x.k]), [[1, -1], [2, 0]]);
+  W.shorten(s, long, ['Satu dua tiga empat lima enam tujuh delapan', 'Whey itu wajib']);
+  assert.deepEqual([s[1].headline, s[2].points[0]], ['Satu dua tiga empat lima enam tujuh', 'Mitos: Whey itu wajib']);
+  assert.match(W.factCheck({ slides: s, idea: 'x' })[0], /Judul slide 2 lebih dari 6 kata/);
+});

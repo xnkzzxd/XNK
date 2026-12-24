@@ -31,14 +31,32 @@ One constant (`RULES` in `konten/slides.js`), used by the drawing code and by it
 | Spacing | Multiples of 8 px |
 | Sizes of type | At most three per slide, plus the 30 px foot line. Sentences never below 40 px, source line never below 28 px |
 | Fonts | Montserrat 900 titles · Anton numbers · Inter sentences · Kalam one handwritten line. A slide has a handwritten line **or** a sentence, not both |
-| Line height | Titles 1.08, sentences 1.4 |
-| Words | One message per slide. Title ≤ 8 words, sentence ≤ 20, handwriting ≤ 5 |
-| Line breaks | Balanced lines; a number stays with its unit ("60 kg") |
+| Line height | Titles 1.06, sentences 1.38 |
+| Words | One message per slide. **Title ≤ 6 words and never more than 2 lines** (Zan, 25 Dec), sentence ≤ 20, handwriting ≤ 5, list line ≤ 4 |
+| Alignment | From the left edge, never centred (Zan, 25 Dec) |
+| Line breaks | A title breaks after its comma when it has one, else into two even lines; a number stays with its unit ("60 kg") |
 | Colour | Black, white, one grey. Text contrast ≥ 4.5 : 1 ([WCAG 1.4.3](https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum)) |
 | Text on a photo | At the bottom, on a dark fade ([NN/g](https://www.nngroup.com/articles/text-over-images/)); the crop is moved by hand so no face is covered |
-| Picture in a slide | Inside the margins, 24 px corners, title above (set-up), handwriting below (punchline) |
-| Order | Hook → meme or problem → facts → how to use it → invitation. White slides, black last slide |
+| Picture in a slide | Framed, full width or as a polaroid; title = set-up, handwriting = punchline |
+| Order | Hook → meme or problem → facts → how to use it → invitation. Two slides next to each other never have the same look; light and dark take turns |
 | Foot | @jiz.dan or the X logo left, "2/6" right |
+
+### Looks
+
+Each kind has two or three looks (`LOOKS` in `konten/slides.js`, stored as `design.look`). `SLIDES.plan` picks them for a whole carousel; in the editor Zan taps another one.
+
+| Kind | Looks |
+| --- | --- |
+| Judul | Two halves · big quiet sign (question mark, weight plate or X) with the last line on black · arrow |
+| Angka | One small square per counted thing (4 to 120) · giant figure on black · figure standing on a black floor |
+| Daftar (`s-list`) | Numbers · ticked boxes |
+| Dua sisi (`s-vs`) | "Mitos: …" crossed out, "Fakta: …" ticked; white or black first |
+| Foto | Text on the photo · text below · text on paper strips |
+| Meme | Frame · full width · polaroid |
+| Layar HP | Tilted phone · phone from above |
+| Penutup | Speech bubble · big sign |
+
+The AI is told the 6 words. A longer title goes back to it once to be shortened; if it is still too long, the post names it under "Cek gaya". The Story shows the first slide as a card.
 
 New slide kinds: `s-photo`, `s-pic` (meme or photo inside a frame). `s-title`, `s-number` get a sentence and a source line. Old designs keep drawing as they were stored (`v: 1`); new ones are `v: 2`.
 

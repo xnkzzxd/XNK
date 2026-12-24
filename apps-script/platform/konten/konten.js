@@ -568,8 +568,8 @@
   /** Another slide layout: the same sheet drawn again around the same texts. */
   function who(p) { return { kind: p ? kindOf(live(p)) : 'xnk', nama: S.nama }; }
   function reshape(tpl) {
-    var k = K, was = k.d, d = POSTER.fresh(tpl, who(k.p));
-    Object.keys(d.f).forEach(function (x) { if (x in was.f) d.f[x] = was.f[x]; });
+    var k = K, was = k.d, d = POSTER.fresh(tpl, who(k.p)); k.f = Object.assign(k.f || {}, was.f);   // texts this kind doesn't show stay for the next one
+    Object.keys(d.f).forEach(function (x) { if (x in k.f) d.f[x] = k.f[x]; });
     d.screen = was.screen; d.pic = was.pic; if (was.mark) d.mark = was.mark;
     k.d = d; k.im = null; relay();
     designImg(d).then(function (im) { if (K === k && k.d === d) { k.im = im; drawMaker(); } }, function (e) { toast(e.message, 'bad'); });
@@ -586,12 +586,12 @@
   function makerBody(k) {
     var t = POSTER.TPL[k.d.tpl], d = k.d;
     return '<div class="form">' +
-        (t.slide ? fld('Bentuk', '<select class="in" id="k-lay">' + opts(POSTER.SLIDES.map(function (x) { return [x, POSTER.TPL[x].name]; }), d.tpl) + '</select>') + (t.pic ? '<div class="card"><button type="button" class="row" data-act="k-pic">' + tile('img') + '<span class="grow t" id="k-ph"></span>' + chev() + '</button></div>' : t.screen ? '<div class="card"><button type="button" class="row" data-act="k-screen">' + tile('phone') + '<span class="grow t">' + (d.screen && k.im ? 'Ganti layar' : 'Pilih layar') + '</span>' + chev() + '</button></div>' : '') :
+        (t.slide ? fld('Bentuk', '<select class="in" id="k-lay">' + opts(POSTER.SLIDES.map(function (x) { return [x, POSTER.TPL[x].name]; }), d.tpl) + '</select>') + (d.v === 2 ? '<div class="looks" role="group" aria-label="Tata letak">' + POSTER.LOOKS[d.tpl.slice(2)].map(function (l) { return '<button type="button" data-act="k-look" data-v="' + l[0] + '" aria-pressed="' + (d.look === l[0]) + '" aria-label="' + l[1] + '"><canvas width="162" height="203"></canvas></button>'; }).join('') + '</div>' : '') + (t.pic ? '<div class="card"><button type="button" class="row" data-act="k-pic">' + tile('img') + '<span class="grow t" id="k-ph"></span>' + chev() + '</button></div>' : t.screen ? '<div class="card"><button type="button" class="row" data-act="k-screen">' + tile('phone') + '<span class="grow t">' + (d.screen && k.im ? 'Ganti layar' : 'Pilih layar') + '</span>' + chev() + '</button></div>' : '') :
         seg('k-size', Object.keys(POSTER.SIZES).map(function (s) { return [s, POSTER.SIZES[s][0]]; }), d.size, 'Ukuran') + seg('k-tone', [['hitam', 'Hitam'], ['putih', 'Putih']], d.tone, 'Latar')) +
         (t.photo ? '<div class="card"><button type="button" class="row" data-act="k-photo">' + tile('img') + '<span class="grow t" id="k-ph"></span></button></div><input type="file" id="k-file" accept="image/*" hidden>' : '') +
         (t.photo || t.pic ? '<div id="k-zoomw">' + fld('Perbesar (geser foto di pratinjau)', '<input type="range" id="k-zoom" min="1" max="3" step="0.02" value="' + d.zoom + '">') + '</div>' : '') +
         (t.price ? '<div class="grid2">' + fld('Paket', '<select class="in" id="k-plan">' + opts([['', 'Semua']].concat(POSTER.PRICES.map(function (x) { return [x.key, x.name]; })), d.plan) + '</select>') + fld('Harga', '<select class="in" id="k-per">' + opts([['bulanan', 'Per bulan'], ['tahunan', 'Per tahun']], d.per) + '</select>') + '</div>' : '') +
-        t.fields.filter(function (f) { return f[0] in d.f; }).map(function (f) { return fld(f[1], f[2] === 'area' ? '<textarea class="in" rows="2" style="min-height:72px" data-kf="' + f[0] + '" maxlength="' + f[4] + '">' + esc(d.f[f[0]]) + '</textarea>' : '<input class="in" autocomplete="off" data-kf="' + f[0] + '" maxlength="' + f[4] + '" value="' + esc(d.f[f[0]]) + '">'); }).join('') +
+        t.fields.filter(function (f) { return f[0] in d.f; }).map(function (f) { return fld(f[1], f[2] === 'area' ? '<textarea class="in" rows="' + (f[0] === 'points' ? 4 : 2) + '" style="min-height:72px" data-kf="' + f[0] + '" maxlength="' + f[4] + '">' + esc(d.f[f[0]]) + '</textarea>' + (t.slide && f[0] !== 'body' ? '<small class="hint" id="k-n-' + f[0] + '" role="status"></small>' : '') : '<input class="in" autocomplete="off" data-kf="' + f[0] + '" maxlength="' + f[4] + '" value="' + esc(d.f[f[0]]) + '">'); }).join('') +
         (t.slide && S.ai.indexOf('carousel') !== -1 ? '<div class="fld"><span>Tulis ulang dengan AI</span><div class="keyadd"><input class="in" id="k-hint" maxlength="200" autocomplete="off" aria-label="Arahan" placeholder="Lebih santai"><button type="button" class="btn ghost" data-act="k-again">Tulis</button></div></div>' : '') + '</div>';
   }
   var kRaf = 0;
@@ -600,8 +600,16 @@
     kRaf = requestAnimationFrame(function () { POSTER.fonts().then(function () {
       var c = $('k-cv'); if (!K || !c) return;
       K.at = POSTER.draw(c, K.d, K.im, { edit: true }).photo; c.classList.toggle('drag', !!K.im);
+      [].forEach.call(document.querySelectorAll('.looks button'), function (b) { POSTER.draw(b.firstChild, Object.assign({}, K.d, { look: b.getAttribute('data-v') }), K.im, { scale: .15 }); });
+      tooLong(K.d);
       if ($('k-ph')) { var w = POSTER.TPL[K.d.tpl].pic ? ' gambar' : ' foto'; $('k-ph').textContent = (K.im ? 'Ganti' : 'Pilih') + w; $('k-zoomw').hidden = !K.im; }
     }); });
+  }
+  /** Says it when a title is longer than looks good; the picture still fits it on two lines. */
+  function tooLong(d) {
+    var n = $('k-n-title'), m = $('k-n-points'), long = function (s) { return POSTER.words(s) > POSTER.WORDS; };
+    if (n) n.textContent = long(d.f.title) ? POSTER.words(d.f.title) + ' kata. Paling enak dibaca sampai ' + POSTER.WORDS + '.' : '';
+    if (m) m.textContent = POSTER.points(d.f).some(function (s) { return long(s.replace(/^[^:]{1,16}:/, '')); }) ? 'Ada baris yang lebih dari ' + POSTER.WORDS + ' kata.' : '';
   }
   function dragPhoto() {
     var c = $('k-cv'), from = null;
@@ -786,8 +794,9 @@
         aiSay('Menggambar slide…');
         return POSTER.fonts().then(function () { return Promise.all(slides.map(function (x) { return x.pic ? picImg(x.pic) : screenImg(x.screen); })); });
       }).then(function (ims) {
+        var looks = POSTER.plan(slides, Number(p.id) || 0);
         return slides.reduce(function (q, x, i) {
-          return q.then(function () { aiSay('Menggambar ' + (i + 1) + ' dari ' + slides.length + '…'); var d = POSTER.fresh('s-' + x.layout, who(p)); d.f.title = x.headline; d.f.hand = x.hand; if ('body' in d.f) { d.f.body = x.body; d.f.source = x.source; } d.screen = x.screen; d.pic = x.pic; if (p.media.length === old.length) d.mark = POSTER.mark(kindOf(now()), S.nama, (i + 1) + '/' + slides.length); return addMedia(p, asMedia({ d: d, im: ims[i], mid: old[i] ? old[i].id : '' })); });
+          return q.then(function () { aiSay('Menggambar ' + (i + 1) + ' dari ' + slides.length + '…'); var d = POSTER.fresh('s-' + x.layout, who(p)); d.look = looks[i]; fillSlide(d, x); d.screen = x.screen; d.pic = x.pic; if (p.media.length === old.length) d.mark = POSTER.mark(kindOf(now()), S.nama, (i + 1) + '/' + slides.length); return addMedia(p, asMedia({ d: d, im: ims[i], mid: old[i] ? old[i].id : '' })); });
         }, Promise.resolve());
       }).then(function () { return old.slice(slides.length).reduce(function (q, m) { return q.then(function () { return call('kontenMediaRemove', m.id).then(function (r) { merge(p, r); }); }); }, Promise.resolve()); })
         .then(function () { return String(now().caption).trim() || S.ai.indexOf('caption') === -1 ? null : caption(); })
@@ -808,13 +817,15 @@
     });
   }
   function showIssues(l) { var box = $('e-cek'); if (!box) return; [].forEach.call(box.querySelectorAll('.issue'), function (x) { x.remove(); }); box.insertAdjacentHTML('beforeend', l.map(function (t) { return '<div class="issue">' + esc(t) + '</div>'; }).join('')); }
+  /** What the AI wrote into the texts this kind of slide has. */
+  function fillSlide(d, x) { [['title', x.headline], ['hand', x.hand], ['body', x.body], ['points', (x.points || []).join('\n')], ['source', x.source]].forEach(function (f) { if (f[0] in d.f && f[1] != null) d.f[f[0]] = f[1]; }); }
   function slideAgain(b) {
     var k = K, d = k.d, i = k.mid && k.p ? aiSlides(k.p).map(function (m) { return m.id; }).indexOf(k.mid) : -1;
-    var me = { layout: d.tpl.slice(2), headline: d.f.title, hand: d.f.hand, body: d.f.body || '', source: d.f.source || '' }, post = k.p ? (E && E.p === k.p ? E.d : k.p) : { title: '' };
+    var me = { layout: d.tpl.slice(2), headline: d.f.title || '', hand: d.f.hand || '', body: d.f.body || '', points: POSTER.points(d.f), source: d.f.source || '' }, post = k.p ? (E && E.p === k.p ? E.d : k.p) : { title: '' };
     b.disabled = true; b.textContent = 'Menulis…';
     call('kontenAiWrite', 'slide', Object.assign({ kind: kindOf(post), answers: post.answers || '', title: post.title, hint: $('k-hint').value }, i === -1 ? { slides: [me], index: 0 } : { id: k.p.id, index: i })).then(function (r) {
       if (K !== k) return;
-      d.f.title = r.headline; d.f.hand = r.hand; if ('body' in d.f) d.f.body = r.body || ''; top().el.querySelectorAll('[data-kf]').forEach(function (x) { x.value = d.f[x.getAttribute('data-kf')]; }); drawMaker();
+      fillSlide(d, r); top().el.querySelectorAll('[data-kf]').forEach(function (x) { x.value = d.f[x.getAttribute('data-kf')]; }); drawMaker();
     }, function (e) { toast(e.message, 'bad'); }).then(function () { if (b.isConnected) { b.disabled = false; b.textContent = 'Tulis'; } });
   }
 
@@ -940,7 +951,7 @@
       case 'del-go': { var gp = t.o.post; E = null; delete Q[gp.key]; qSave(); S.posts = S.posts.filter(function (y) { return y !== gp; }); back(render, 2); if (gp.id) call('kontenDelete', gp.id).then(function () { remember(); toast('Post dihapus.'); }, function (e) { S.posts.push(gp); render(); toast(e.message, 'bad'); }); break; }
       case 'upload': $('e-file').click(); break;
       case 'maker': pickTpl(E.p); break;
-      case 'tpl': openMaker({ d: POSTER.fresh(val, who(t && t.o.pickFor)), im: null, photo: '', p: (t && t.o.pickFor) || null }); break;
+      case 'tpl': var nd = POSTER.fresh(val, who(t && t.o.pickFor)); if (nd.v === 2 && t && t.o.pickFor) { var ls = POSTER.LOOKS[val.slice(2)]; nd.look = ls[(t.o.pickFor.media || []).length % ls.length][0]; } openMaker({ d: nd, im: null, photo: '', p: (t && t.o.pickFor) || null }); break;
       case 'pic': openPic(E.p, el.getAttribute('data-id')); break;
       case 'pic-edit': editPoster(x); break;
       case 'pic-copy': editPoster(x, true); break;
@@ -962,6 +973,7 @@
       case 'k-screen': openScreens(function (id) { var kk = K; kk.d.screen = id; screenImg(id).then(function (im) { kk.im = im; if (K === kk) drawMaker(); }, function (e) { toast(e.message, 'bad'); }); }); break;
       case 'k-pic': openPics(function (id) { var kk = K; kk.d.pic = id; kk.d.zoom = 1; kk.d.px = kk.d.py = 50; picImg(id).then(function (im) { kk.im = im; if (K === kk) { $('k-zoom').value = 1; drawMaker(); } }, function (e) { toast(e.message, 'bad'); }); }, POSTER.TPL[K.d.tpl].pic); break;
       case 'k-again': slideAgain(el); break;
+      case 'k-look': K.d.look = el.getAttribute('data-v'); el.parentNode.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b === el); }); drawMaker(); break;
       case 'ai': openAi(E.p); break;
       case 'ai-what': t.o.ai.what = val; press(el); $('a-nw').hidden = val !== 'carousel'; aiSay(''); break;
       case 'ai-back': readAi(t.o.ai); t.o.ai.step = 1; drawAi(); break;

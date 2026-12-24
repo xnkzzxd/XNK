@@ -16,11 +16,11 @@ const plain = s => String(s == null ? '' : s).replace(/<\/h\d>/gi, ': ').replace
 const flat = s => plain(s).toLowerCase().replace(/[‐-―−]/g, '-').replace(/[“”"'’‘]/g, '').replace(/·|⋅/g, '.').replace(/\s*([<>=≥≤~])\s*/g, '$1');
 
 /** The AI's words → one search: [["protein intake", "dietary protein"], ["resistance training"]] = (a OR b) AND (c). '' when unusable. */
-function queryOf(groups) {
+function queryOf(groups, where) {
   const g = (Array.isArray(groups) ? groups : []).slice(0, 3).map(x => (Array.isArray(x) ? x : [x])
     .map(w => String(w == null ? '' : w).toLowerCase().replace(/[^a-z0-9 -]+/g, ' ').replace(/\s+/g, ' ').trim()).filter(w => w.length > 2 && w.split(' ').length < 6).slice(0, 5)).filter(x => x.length);
   if (!g.length) return '';
-  return g.map(x => '(' + x.map(w => 'TITLE_ABS:"' + w + '"').join(' OR ') + ')').join(' AND ') + ' AND ' + STRONG;
+  return g.map(x => '(' + x.map(w => (where || 'TITLE_ABS') + ':"' + w + '"').join(' OR ') + ')').join(' AND ') + ' AND ' + STRONG;
 }
 function typeOf(r) {
   const t = ((r.pubTypeList || {}).pubType || []).map(x => String(x).toLowerCase()), title = String(r.title || '');
@@ -39,10 +39,12 @@ function paper(r) {
   return { id: doi || 'pmid' + pmid, title, by: a.length > 2 ? first + ' dkk.' : a.map(x => x.replace(/ [A-Z]{1,4}$/, '')).join(' & ') || String(j.title || ''), year: Number(r.pubYear) || 0,
     journal: String(j.medlineAbbreviation || j.isoabbreviation || j.title || '').slice(0, 80), type: typeOf(r), url: doi ? 'https://doi.org/' + doi : 'https://pubmed.ncbi.nlm.nih.gov/' + pmid + '/', open: r.isOpenAccess === 'Y', cited: Number(r.citedByCount) || 0, abs };
 }
-/** Up to MAX_FOUND papers for one or two searches. Each runs twice, best match and most cited, taken in turn: new reviews and the landmark ones. */
+/** Up to MAX_FOUND papers for one or two searches. Each runs twice, best match and most cited, taken in turn: new reviews and
+ *  the landmark ones. First come the papers with the first two groups in their title: those are about the question itself. */
 async function search(fetchFn, list) {
   const qs = (list || []).map(queryOf).filter(Boolean).slice(0, 2);
-  const all = await Promise.all(qs.flatMap(q => [[q, ''], [q, 'CITED desc']]).map(async ([q, sort]) => {
+  const own = queryOf((Array.isArray(list && list[0]) ? list[0] : []).slice(0, 2), 'TITLE');
+  const all = await Promise.all((own ? [[own, 'CITED desc']] : []).concat(qs.flatMap(q => [[q, ''], [q, 'CITED desc']])).map(async ([q, sort]) => {
     const r = await fetchFn(API + new URLSearchParams(Object.assign({ query: q, format: 'json', resultType: 'core', pageSize: '10' }, sort ? { sort } : null)), { signal: AbortSignal.timeout(20000) });
     if (!r.ok) throw new Error('Pencarian riset sedang sibuk. Coba lagi sebentar.');
     return (((await r.json()).resultList || {}).result || []).map(paper).filter(Boolean);

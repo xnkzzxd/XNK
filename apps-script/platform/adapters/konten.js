@@ -373,7 +373,7 @@ function createKonten(o) {
 
   /** What the slides of a post say, from their designs. */
   const slidesOf = async id => (await sql`select design from hq_content_media where content_id = ${need(id)} and design->>'tpl' like 's-%' order by pos, created_at`)
-    .map(r => ({ layout: r.design.tpl.slice(2), headline: String((r.design.f || {}).title || ''), hand: String((r.design.f || {}).hand || ''), body: String((r.design.f || {}).body || ''), source: String((r.design.f || {}).source || '') }));
+    .map(r => ({ layout: r.design.tpl.slice(2), headline: String((r.design.f || {}).title || ''), hand: String((r.design.f || {}).hand || ''), body: String((r.design.f || {}).body || ''), source: String((r.design.f || {}).source || ''), points: String((r.design.f || {}).points || '').split('\n').map(x => clip(x, 60)).filter(Boolean).slice(0, 4) }));
   /** One AI call through a step's keys, read by `parse`; asked once more when the answer can't be read. t0 = when the request began. */
   async function ask(id, prompt, parse, t0) {
     if (Number((await sql`select count(*)::int as n from hq_content_ai_usage where at > ${new Date(now() - 3600e3)}`)[0].n) >= AI_PER_HOUR) throw new Error('AI sudah dipakai banyak sekali. Coba lagi satu jam lagi.');
@@ -386,14 +386,14 @@ function createKonten(o) {
   }
   /**
    * One step of writing. p = {id, kind, title, idea, pillar, caption, threads, answers, count, slides, index, hint}.
-   *   ask → {questions} · carousel → {title, slides} · slide → {headline, hand, body} · caption → {caption, hashtags} · threads → {threads} · style → {issues}
+   *   ask → {questions} · carousel → {title, slides} · slide → {headline, hand, body, points} · caption → {caption, hashtags} · threads → {threads} · style → {issues}
    */
   async function aiWrite(role, step, p) {
     p = p && typeof p === 'object' ? p : {};
     const t0 = Date.now(), kind = R.KINDS[p.kind] ? p.kind : 'xnk';
     const style = Wr.cleanStyle(await setting(kind === 'coach' ? 'style_coach' : 'style') || (kind === 'coach' ? Wr.COACH_STYLE : null));
     const q = { kind, title: clip(p.title, 120), idea: clip(p.idea, 600), pillar: clip(p.pillar, 20), notes: '', answers: clip(p.answers, 1500), sources: [], caption: clip(p.caption, 6000), threads: clip(p.threads, 2000), hint: clip(p.hint, 200), count: p.count, index: Number(p.index) || 0, style: Wr.styleText(style) };
-    q.slides = Array.isArray(p.slides) ? p.slides.slice(0, R.MAX_MEDIA).map(s => ({ layout: clip(s && s.layout, 10), headline: clip(s && s.headline, 120), hand: clip(s && s.hand, 60), body: clip(s && s.body, 200), source: clip(s && s.source, 160) })) : p.id ? await slidesOf(p.id) : [];
+    q.slides = Array.isArray(p.slides) ? p.slides.slice(0, R.MAX_MEDIA).map(s => ({ layout: clip(s && s.layout, 10), headline: clip(s && s.headline, 120), hand: clip(s && s.hand, 60), body: clip(s && s.body, 200), source: clip(s && s.source, 160), points: (s && Array.isArray(s.points) ? s.points : []).map(x => clip(x, 60)).filter(Boolean).slice(0, 4) })) : p.id ? await slidesOf(p.id) : [];
     if (p.id) {   // facts the owner wrote down, and the checked papers: read here, the page's own copy is ignored
       const r = (await sql`select notes, sources from hq_content where id = ${need(p.id)}`)[0] || {};
       q.notes = clip(r.notes, 1500); q.sources = r.sources || [];
@@ -409,7 +409,7 @@ function createKonten(o) {
     }
     if (step === 'slide') {
       if (!q.slides[q.index]) throw new Error('Slide tidak ditemukan.');
-      return ask('carousel', Wr.slidePrompt(q), Wr.parseSlide, t0);
+      return ask('carousel', Wr.slidePrompt(q), t => Wr.parseSlide(t, q.slides[q.index].layout), t0);
     }
     if (!q.idea && !q.title) throw new Error('Tulis dulu idenya.');
     if (step === 'ask') return ask('caption', Wr.askPrompt(q), Wr.parseAsk, t0);
@@ -418,6 +418,8 @@ function createKonten(o) {
     if (step !== 'carousel') throw new Error('Permintaan tidak valid.');
     [q.screens, q.pics] = await Promise.all([sql`select id, name from hq_content_screens order by created_at desc, name`, usable()]);
     const c = await ask('carousel', Wr.carouselPrompt(q), t => Wr.parseCarousel(t, q.screens, q), t0);
+    const long = Wr.longTitles(c.slides);   // one more try for titles that are too long to be drawn big; what is left is named below
+    if (long.length) { const t = await ask('carousel', Wr.shortPrompt(q, long), Wr.parseTitles, t0).catch(() => null); if (t) Wr.shorten(c.slides, long, t); }
     return Object.assign(c, { issues: Wr.factCheck(Object.assign({}, q, { slides: c.slides, caption: '', threads: '' })) });
   }
   /** The full references go in the caption by themselves (never written by the AI). */

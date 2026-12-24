@@ -238,7 +238,7 @@ else {
     assert.ok(asked > 0);
     assert.deepEqual(await helper('kontenAiWrite', 'caption', { idea: 'x' }), { caption: 'Chat bolak-balik itu capek.', hashtags: '#coachpt #ptindonesia', issues: [] });
     assert.deepEqual(await helper('kontenAiWrite', 'threads', { idea: 'x' }), { threads: 'Siapa yang masih booking lewat chat?', issues: [] });
-    assert.deepEqual(await helper('kontenAiWrite', 'slide', { index: 0, slides: [{ layout: 'title', headline: 'Lama' }] }), { headline: 'Baru', hand: 'nah', body: '' });
+    assert.deepEqual(await helper('kontenAiWrite', 'slide', { index: 0, slides: [{ layout: 'title', headline: 'Lama' }] }), { headline: 'Baru', hand: 'nah', body: '', points: [] });
     assert.deepEqual(await helper('kontenAiWrite', 'style', { caption: 'Ini gila, aku coba di xnkcoach.id/daftar' }), { issues: ['Kata terlarang: "gila"', 'Agak kaku'] });
     await assert.rejects(helper('kontenAiWrite', 'carousel', {}), /idenya/);
     await assert.rejects(helper('kontenAiWrite', 'lain', { idea: 'x' }), /tidak valid/);

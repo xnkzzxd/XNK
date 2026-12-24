@@ -30,8 +30,9 @@ test('a paper: names, kind and link; protocols, retracted ones and rows without 
 
 test('search: best match and most cited, each paper once; a busy service is said plainly', async () => {
   const urls = [], f = async u => { urls.push(new URL(u)); return new Response(JSON.stringify({ resultList: { result: /CITED/.test(decodeURIComponent(u)) ? [row(), row({ doi: '10.1/c' })] : [row({ doi: '10.1/b' }), row()] } })); };
-  assert.deepEqual((await Rs.search(f, [[['protein']]])).map(p => p.id), ['10.1/b', '10.1/a', '10.1/c']);
-  assert.ok(urls.length === 2 && urls.every(u => u.hostname === 'www.ebi.ac.uk'));
+  assert.deepEqual((await Rs.search(f, [[['protein']]])).map(p => p.id), ['10.1/a', '10.1/b', '10.1/c']);
+  assert.match(urls[0].searchParams.get('query'), /^\(TITLE:"protein"\)/, 'papers with the subject in their title come first');
+  assert.ok(urls.length === 3 && urls.every(u => u.hostname === 'www.ebi.ac.uk'));
   assert.deepEqual(await Rs.search(f, []), []);
   await assert.rejects(Rs.search(async () => new Response('', { status: 503 }), [[['protein']]]), /sedang sibuk/);
 });
