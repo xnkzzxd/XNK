@@ -10,7 +10,7 @@
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/;
 // Addresses the sites use themselves, on xnkcoach.id and app.xnkcoach.id (build-app.js RESERVED, build-hub.js RESERVED).
 const RESERVED = ['_hub', '_lib', '_app', 'adminxnk', 'konten', 'admin', 'api', 'app', 'klien', 'demo', 'login', 'daftar', 'masuk', 'assets',
-  'static', 'www', 'xnk', 'hub', 'index', '404', 'cname', 'img', 'fonts', 'coach', 'coaches', 'support', 'help', 'bantuan', 'legacy',
+  'constructor', 'static', 'www', 'xnk', 'hub', 'index', '404', 'cname', 'img', 'fonts', 'coach', 'coaches', 'support', 'help', 'bantuan', 'legacy',
   'next', 'personal-trainer', 'cari', 'kota', 'sw', 'syarat', 'privasi', 'harga', 'info', 'blog', 'tentang', 'kontak', 'akun',
   'paket', 'xnkcoach', 'aplikasi', 'hq', 'official', 'resmi', 'cs', 'mail', 'email', 'root', 'test', 'tes'];
 // Words a public address must not contain (Indonesian and English); matched inside the slug without dashes.
@@ -303,11 +303,12 @@ function createSignup(deps) {
       return create(p);
     }
     const p = await pendingOf(id);
-    if (p.tries >= LIMIT.tries) throw err('Kode salah terlalu sering. Isi formulir lagi.', 'expired');
+    // One database step counts the try.
+    const n = await d.db.bumpTries(p.id);
+    if (n > LIMIT.tries) throw err('Kode salah terlalu sering. Isi formulir lagi.', 'expired');
     ok = /^\d{6}$/.test(String(r.code || '')) && same(await sha(p.id + ':' + r.code), p.codeHash);
     if (!ok) {
-      await d.db.bumpTries(p.id);
-      const left = LIMIT.tries - p.tries - 1;
+      const left = LIMIT.tries - n;
       throw err(left > 0 ? 'Kode salah. Sisa ' + left + ' kali.' : 'Kode salah terlalu sering. Isi formulir lagi.', left > 0 ? 'code' : 'expired');
     }
     return create(p);
@@ -381,7 +382,7 @@ function memoryDb() {
     async savePending(p) { pend[p.id] = Object.assign({ tries: 0, sends: 1, sentAt: p.at }, p); },
     async getPending(id) { return pend[id] ? Object.assign({}, pend[id]) : null; },
     async updateCode(id, codeHash, keyHash, now) { Object.assign(pend[id], { codeHash, keyHash, sentAt: now, tries: 0 }); pend[id].sends++; },
-    async bumpTries(id) { pend[id].tries++; },
+    async bumpTries(id) { return ++pend[id].tries; },
     async deletePending(id) { delete pend[id]; },
     async insertTenant(t) { tenants[t.slug] = t; },
     async registerHq(h) { this._hq = (this._hq || []).concat([h]); return true; },
@@ -418,7 +419,7 @@ function pgDb(sql) {
     async updateCode(id, codeHash, keyHash) {
       await sql`update signups set code_hash = ${codeHash}, key_hash = ${keyHash}, sent_at = now(), tries = 0, sends = sends + 1 where id = ${id}`;
     },
-    async bumpTries(id) { await sql`update signups set tries = tries + 1 where id = ${id}`; },
+    async bumpTries(id) { const r = await sql`update signups set tries = tries + 1 where id = ${id} returning tries`; return r.length ? Number(r[0].tries) : Infinity; },
     // The form (PIN included) is kept only until the account exists; the row stays as a count for the limits.
     async deletePending(id) { await sql`update signups set data = '{}'::jsonb, code_hash = '', key_hash = '' where id = ${id}`; },
     async insertTenant(t) {

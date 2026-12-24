@@ -185,13 +185,14 @@ test('a read that writes reruns under the lock when another save came first', as
     commit: (t, d, v) => { if (first && v != null) { first = false; return Promise.resolve(false); } return store.commit(t, d, v); },
   });
   const eng = createEngine(GS, { store: racy });
-  // adminLogin is not a write function but stores the session: the first save "loses", the request runs again.
-  const r = await post(eng, T, 'adminLogin', [ADMIN_PIN]);
+  const tok = (await post(eng, T, 'adminLogin', [ADMIN_PIN])).res.data.token;   // logins run under the lock (LOGIN_FNS)
+  assert.equal(first, true);
+  // getAdminMore is not a write function but runs one-time migrations: the first save "loses", the request runs again.
+  const r = await post(eng, T, 'getAdminMore', [tok]);
   assert.equal(r.res.ok, true);
   assert.equal(first, false, 'the optimistic save was tried');
   assert.equal(r.stats.reran, true);
   assert.equal(r.stats.saved, true);
-  const tok = r.res.data.token;
   assert.equal((await post(eng, T, 'getAdminBootstrap', [tok])).res.ok, true);
 });
 

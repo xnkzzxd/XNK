@@ -9,7 +9,7 @@
 //
 // Aturan per argumen: 'm' = ID klien milik coach ini, 's' = ID jadwal milik coach ini, 'c' = ID coach ini sendiri,
 // 'sl' = daftar ID jadwal (yang bukan miliknya dibuang), 'so' = objek jadwal {id?, memberId} (memberId harus miliknya,
-// coachId dipaksa ke coach ini), 'x' = bebas (fungsinya sendiri sudah menyaring lewat lingkup).
+// coachId dipaksa ke coach ini), 'mo' / 'mi' = objek klien (memberId / id harus miliknya, coachId dipaksa), 'x' = bebas (fungsinya sendiri sudah menyaring lewat lingkup).
 
 let _coachScope_ = null;   // null = pemilik / belum login; {id, name} = coach yang sedang memanggil (sekali per eksekusi)
 let _coachGateFn_ = null;  // nama fungsi yang sudah lolos gerbang pada eksekusi ini
@@ -49,7 +49,7 @@ const COACH_FNS = {
   // ── Gelombang 2 (T-2510+) ──
   // Klien: tambah / perpanjang (coach dipaksa ke coach ini; nomor klien coach lain ditolak), ubah profil.
   addMember: ['mnew'],
-  updateMemberProfile: ['mo'],
+  updateMemberProfile: ['mi'],
   setMemberMealReminder: ['m', 'x'],
   setMemberReminderPrefs: ['m', 'x'],
   setMemberLocks: ['m', 'x'],   // Fase AH: kunci fitur klien sendiri (pemilik saja untuk applyPackageLocks)
@@ -212,10 +212,11 @@ function _coachGate_(fn, args) {
     else if (rule === 'c') { if (String(a) !== cid) throw _ownerOnlyError_(); }
     else if (rule === 'sl') { args[i + 1] = (Array.isArray(a) ? a : []).filter(function(id) { return _coachOwnsSchedule_(cid, id); }); }
     else if (Array.isArray(rule)) { _coachRowRule_(cid, rule, a); }
-    else if (rule === 'mo') {
+    else if (rule === 'mo' || rule === 'mi') {
+      // 'mo' memakai memberId, 'mi' memakai id.
       const o = a && typeof a === 'object' ? a : {};
-      const mid = o.memberId != null ? o.memberId : o.id;
-      if (!_coachOwnsMember_(cid, mid)) throw new Error('Klien tidak ditemukan.');
+      const main = rule === 'mi' ? o.id : o.memberId, other = rule === 'mi' ? o.memberId : null;
+      if (!_coachOwnsMember_(cid, main) || (other != null && !_coachOwnsMember_(cid, other))) throw new Error('Klien tidak ditemukan.');
       const coach = _coachById_(cid);
       // Coach tidak bisa memindahkan klien ke coach lain (pindah coach = pemilik, setMemberCoach).
       args[i + 1] = Object.assign({}, o, o.coachId !== undefined ? { coachId: cid, coachName: coach ? coach.name : '' } : {});

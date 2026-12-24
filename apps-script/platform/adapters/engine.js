@@ -7,7 +7,7 @@
 //   saveCache(tenant, cacheDiff)         → cache changes are saved even for reads (no version check)
 // Files (T-3120, files.js): new files are saved before the rows, trash and sharing after. When the code reads a file
 // that is not loaded yet, the engine loads it and runs the request again (at most MAX_FILE_PASSES times).
-// Concurrency: write functions (_apiWrites_()) take the coach's lock before loading, so they run one at a time,
+// Concurrency: write functions (_apiWrites_()) and logins (LOGIN_FNS) take the coach's lock before loading, so they run one at a time,
 // like Apps Script's script lock. A read that still writes something (a migration, a memo in Script Properties)
 // is saved optimistically; when another request saved first, it runs again under the lock.
 // Runs in Node and Deno (no Node or Deno APIs).
@@ -25,6 +25,9 @@
   const L = node ? require('./live.js') : root.XNK_LIVE;
   const PUSH_ROUNDS = 5, PUSH_POOL = 6, PUSH_PULL_LIMIT = 60;
   const MAX_FILE_PASSES = 4;
+  // Logins write to the cache, so they run one at a time too. They stay out of _apiWrites_(): read-only mode must
+  // keep letting people in.
+  const LOGIN_FNS = ['adminLogin', 'memberLoginByPhone', 'memberLoginByKey'];
 
   // Date: local time = Jakarta (google.js makeLocalDate), as in Apps Script; the machine may be in UTC.
   const SERVICE_NAMES = ['Date', 'SpreadsheetApp', 'PropertiesService', 'CacheService', 'LockService', 'Utilities', 'Session', 'MailApp',
@@ -206,6 +209,10 @@
       const stats = { fn, write: false, locked: false, reran: false, saved: false };
       if (fn && Object.prototype.hasOwnProperty.call(writeSet(), fn)) {
         stats.write = stats.locked = true;
+        return { text: await runLocked(tenant, body, stats), stats };
+      }
+      if (LOGIN_FNS.includes(fn)) {
+        stats.locked = true;
         return { text: await runLocked(tenant, body, stats), stats };
       }
       const [rows, layer] = await Promise.all([store.load(tenant), layerOf()]);
