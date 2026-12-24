@@ -134,15 +134,14 @@ function _moveOwner_() {
 }
 
 /**
- * T-3140: proyek lama coach hub yang sudah pindah (dibekukan + salinan balik menyala + HUB_SECRET). Mesin baru yang
- * mengirim pengingat, push dan email; proyek lama hanya menyalin balik tiap malam, jadi runReminderTick, runWarmTick dan
- * pushRelayPull berhenti di sini (tanpa ini klien mendapat semuanya dua kali). Produksi xnk.my.id (tanpa HUB_SECRET)
- * tidak berubah. Di mesin baru selalu false: MOVE_* tidak pernah ikut disalin.
+ * T-3140: proyek lama yang sudah pindah (dibekukan + salinan balik menyala), milik coach hub maupun pemilik. Mesin baru
+ * yang mengirim pengingat, push dan email; proyek lama hanya menyalin balik tiap malam, jadi semua pemicu lain
+ * (runReminderTick, runWarmTick, runPushTick, sendDailyReminderEmail, sendWeeklyReportEmail) dan pushRelayPull berhenti
+ * di sini. Tanpa ini semuanya datang dua kali, yang kedua dari salinan semalam dengan jam yang bisa sudah berubah.
+ * Di mesin baru selalu false: MOVE_* tidak pernah ikut disalin.
  */
 function _moveRetired_() {
-  var props = PropertiesService.getScriptProperties();
-  if (!_moveFrozen_() || !props.getProperty('MOVE_PUSHBACK_URL')) return false;
-  return String(props.getProperty('HUB_SECRET') || '').length >= 32;
+  return _moveFrozen_() && !!PropertiesService.getScriptProperties().getProperty('MOVE_PUSHBACK_URL');
 }
 
 // ── Fase V (T-3126): salinan balik tiap malam ─────────────────────────────────────────────────────────────────────

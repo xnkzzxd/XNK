@@ -281,12 +281,12 @@ else {
     assert.notEqual(pin, '111111');
     assert.equal(Number((await sql`select version from tenant_state where tenant_id = 'budi'`)[0].version), 6);
     assert.equal(rp.pin, undefined);
-    assert.ok(mails.some(m => m.to === 'budi@contoh.id' && m.text.includes(pin)));
+    assert.ok(mails.some(m => m.to === 'budi@contoh.id' && m.text.includes(pin) && m.text.includes('Pengaturan → Keamanan')));
     // Add a coach: account through the sign-up code, then the chosen plan; PIN emailed.
     const a = await call('hqCoachAdd', { name: 'Dodi Fit', slug: 'dodi', email: 'dodi@contoh.id', start: 'starter' });
     assert.deepEqual(added, [{ slug: 'dodi', name: 'Dodi Fit', email: 'dodi@contoh.id' }]);
     assert.deepEqual([a.coach.tier, a.coach.price, a.notified], ['starter', 99000, true]);
-    assert.ok(mails.some(m => m.to === 'dodi@contoh.id' && m.text.includes('482915')));
+    assert.ok(mails.some(m => m.to === 'dodi@contoh.id' && m.text.includes('482915') && m.text.includes('Pengaturan → Keamanan')));
     await assert.rejects(call('hqCoachAdd', { name: 'X', slug: 'Bad Slug', email: 'x@contoh.id' }), /huruf kecil/);
   });
 
