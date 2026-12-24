@@ -69,7 +69,7 @@ Each list row shows a one-line status: the number of active packages, the remind
 | --- | --- | --- |
 | Tampilan | Theme segment (existing `#theme-seg`) | Local only, instant, no save bar |
 | Paket & Harga | Package list and editor (§2) | Pricelist functions, one call per action |
-| Pengingat Klien | Master switch, one card per type (on/off, hour, template with preview, test), trigger status, history | `updateAppSettings({reminder: …})`, `installReminderTrigger`, `getReminderLog` |
+| Pengingat Klien | Master switch, one card per type (on/off, hour, template with preview, test), history | `updateAppSettings({reminder: …})`, `getReminderLog` |
 | Notifikasi Admin | Telegram on/off, token, chat IDs, test, notification email | `updateAppSettings({telegram…, notifEmail})` |
 | Jam Operasional | 7 rows: open switch, open, close, breaks (T-3507) | `updateAppSettings({businessHours})` |
 | Keamanan | PIN change (existing form); lockout and session numbers | `changeAdminPin`, `updateAppSettings({loginMaxFails, …})` |
