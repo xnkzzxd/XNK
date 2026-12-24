@@ -104,6 +104,7 @@ test('the editor: a claim needs proof that is really in the paper; better lines 
   assert.deepEqual(W.editSlides(s, l, W.judge(q, t, a)), ['Slide 3: "Bikin ginjal rusak" tidak ada di riset yang dipilih'], 'proof from a paper that is not chosen does not count');
   assert.deepEqual([s[0].headline, s[1].body, s[2].points, s[3].points], ['Proteinmu sudah pas?', 'Di atas ini ototnya tidak bertambah lagi.', ['Otot tidak bertambah lagi', 'Secukupnya saja', 'Bikin ginjal rusak'], ['Mitos: Makin banyak makin bagus', 'Fakta: Ada batasnya']]);
   assert.deepEqual(W.judge(q, ['a'], null), [{ bad: false, to: '' }], 'no answer changes nothing');
+  assert.deepEqual(W.judge(q, ['Mitos: makin banyak makin bagus'], [{ n: 1, klaim: true, bukti: '' }]), [{ bad: false, to: '' }], 'a myth is there to be denied');
   assert.match(W.editPrompt(q, t).prompt, /no further gains/); assert.doesNotMatch(W.editPrompt(q, t).prompt, /stored as calories/); assert.match(W.editPrompt({ kind: 'coach' }, t).prompt, /Riset: tidak ada/);
   const cap = 'Sekitar 1,62 gram per kg sudah cukup.\n\nLebih dari itu jadi lemak semua! Punyamu berapa? 💪', cl = W.sentences(cap);
   assert.deepEqual(cl.slice(0, 3), ['Sekitar 1,62 gram per kg sudah cukup.', 'Lebih dari itu jadi lemak semua!', 'Punyamu berapa?']);

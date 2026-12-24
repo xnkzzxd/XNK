@@ -4276,18 +4276,18 @@ Baris:
 ${texts.map((t, i) => (i + 1) + '. ' + t).join('\n')}
 
 Nilai SEMUA baris, satu per satu:
-- klaim: true kalau baris itu menyatakan sesuatu soal tubuh, otot, latihan, makanan, atau kesehatan sebagai fakta (juga akibat dan alasan, misal "sisanya jadi lemak"). Pertanyaan, ajakan, cara menghitung, dan cerita: false.
+- klaim: true kalau baris itu menyatakan sesuatu soal tubuh, otot, latihan, makanan, atau kesehatan sebagai fakta (juga akibat dan alasan, misal "sisanya jadi lemak"). Pertanyaan, ajakan, langkah menghitung, cerita, dan baris "Mitos: …" (memang dibantah): false.
 - bukti: untuk klaim, salin persis 4–12 kata dari Kutipan riset yang mengatakan hal YANG SAMA. Tidak ada yang mengatakannya: "".
 - janggal: true kalau ada kata yang salah pasang atau kalimatnya tidak wajar.
 - ganti: hanya kalau klaim tanpa bukti atau janggal: tulis ulang barisnya, sama pendeknya, tanpa klaim baru. Selain itu "".
 Balas: {"baris":[{"n":1,"klaim":false,"bukti":"","janggal":false,"ganti":""}]}` };
 }
 function parseEdit(text) { const j = parseJson(text), l = Array.isArray(j) ? j : j && j.baris; return Array.isArray(l) && l.length ? l : null; }
-/** The editor's answers per line, checked: [{ bad: no paper says this, to: the better line or '' }]. */
+/** The editor's answers per line, checked: [{ bad: no paper says this, to: the better line or '' }]. A myth is there to be denied, so it needs no proof. */
 function judge(p, texts, answers) {
   const quotes = picked(p).reduce((l, x) => l.concat(x.quotes), []);
   return texts.map((t, i) => {
-    const a = (answers || []).filter(x => x && Math.round(Number(x.n)) === i + 1)[0] || {}, bad = a.klaim === true && !quotes.some(q => Rs.holds(q, a.bukti)), to = clip(a.ganti, 300);
+    const a = (answers || []).filter(x => x && Math.round(Number(x.n)) === i + 1)[0] || {}, bad = a.klaim === true && !/^\s*mitos\b/i.test(t) && !quotes.some(q => Rs.holds(q, a.bukti)), to = clip(a.ganti, 300);
     return { bad, to: (bad || a.janggal === true) && to && to !== t && to.length <= Math.max(60, t.length * 1.8) ? to : '' };
   });
 }
