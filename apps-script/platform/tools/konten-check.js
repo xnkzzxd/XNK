@@ -196,6 +196,20 @@ async function run() {
       if (phone && scheme === 'light') { fs.writeFileSync(path.join(OUT, 'slide', 'story.jpg'), Buffer.from((await page.getAttribute('#g-story img', 'src')).split(',')[1], 'base64')); for (const [i, m] of q.media.entries()) fs.writeFileSync(path.join(OUT, 'slide', 'coach-' + (i + 1) + '.png'), Buffer.from((await D.ask(D.tok, 'kontenMediaGet', m.id)).data.split(',')[1], 'base64')); }
       await page.keyboard.press('Escape'); await page.waitForSelector('#layers .sheet', { state: 'detached' });
 
+      // Riset (T-3656): one call opens it, search on the device, a paper added by its link, a post made from a paper.
+      const n0 = calls.length; if (phone || dev.n === 'setengah') await tap('#book'); else await tap('[data-tab="riset"]');
+      await page.waitForSelector('.rs-list .row'); assert.deepEqual(calls.slice(n0), ['kontenPapers']); await shot('33-riset');
+      await page.locator('#view .help').click(); await shot('34-riset-bantuan'); await page.locator('#view .help').click();
+      await page.fill('[data-rs="q"]', 'kreatin ginjal'); assert.equal(await page.locator('.rs-res .row').count(), 1); await page.fill('[data-rs="q"]', 'zumba air'); await shot('35-riset-kosong');
+      await page.fill('[data-rs="q"]', ''); await page.selectOption('[data-rs="topic"]', 'pulih'); assert.ok(await page.locator('.rs-res .row').count() > 5); await shot('36-riset-topik'); await page.selectOption('[data-rs="topic"]', '');
+      await tap('[data-act="new"]'); await sheet('#rs-new').fill('https://doi.org/10.1024/0300-9831/a000543'); await shot('37-tambah-riset'); await sheet('[data-act="rs-save"]').click(); await page.waitForSelector('#layers .sheet', { state: 'detached' });
+      await page.locator('.rs-list .card').first().locator('.row').click(); assert.match(await sheet('.sheet-body').textContent(), /BCAA[\s\S]*Sedang[\s\S]*Fedewa/); await shot('38-satu-riset');
+      await sheet('[data-act="rs-del"]').click(); await sheet('[data-act="rs-del"]').click(); await page.waitForSelector('#layers .sheet', { state: 'detached' }); await page.waitForFunction(() => !/BCAA setelah/.test(document.getElementById('view').textContent));
+      await page.fill('[data-rs="q"]', 'gagal'); await page.locator('.rs-res .row').first().click(); await sheet('[data-act="rs-use"]').click(); await page.waitForSelector('[data-q]'); assert.equal(await sheet('[data-act="ai-src"][aria-checked="true"]').count(), 1); await shot('39-post-dari-riset');
+      await sheet('[data-act="ai-pick"]').click(); await page.waitForSelector('#layers .sheet:last-child .rs-list .row'); await sheet('[data-rs="q"]').fill('istirahat antar set'); await shot('40-pilih-riset'); await sheet('.rs-res .row').first().click(); await sheet('[data-act="rs-use"]').click();
+      await page.waitForFunction(() => document.querySelectorAll('#layers .sheet').length === 2 && document.querySelectorAll('[data-act="ai-src"][aria-checked="true"]').length === 2);
+      await sheet('.sheet-head [data-act="close"]').click(); await page.waitForSelector('#a-box', { state: 'detached' }); await sheet('.foot [data-act="close"]').click(); await idle(); await page.fill('[data-rs="q"]', '');
+
       // Delete asks first; then log out clears the device.
       await tap('[data-tab="home"]'); await page.locator('#view [data-act="post"]', { hasText: 'Ide tanpa sinyal' }).click(); await sheet('[data-act="del"]').click(); await shot('13-hapus'); await sheet('[data-act="del-go"]').click();
       await page.waitForFunction(() => !/Ide tanpa sinyal/.test(document.getElementById('view').textContent) && !document.querySelector('#layers .sheet'));

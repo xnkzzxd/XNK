@@ -1,4 +1,4 @@
-# Phase AQ: Content Manager v2 (T-3650…T-3655)
+# Phase AQ: Content Manager v2 (T-3650…T-3656)
 
 Status: **built and tested 2026-12-24, waiting for Zan's yes on the screens** (not live). The app itself (T-3553): [apps/T-3553-content-social.md](../apps/T-3553-content-social.md).
 Example slides made with the rules below: project file `konten-v2/contoh-slide.pdf` (drawing code: `konten-v2/contoh/gambar.html`).
@@ -82,6 +82,17 @@ Strength shown to Zan (our own simple scale, not an official grade):
 
 Why: the 2025 review on training before breakfast has four studies, three of them with a high risk of bias. "Is a meta-analysis" alone is not enough.
 
+
+## Paper database (T-3656)
+
+Zan, 25 Dec 2026: "Lets make journal and article database too"; only for Zan's own content, not for coaches.
+
+- **Table** `hq_content_papers` (adapters/konten.sql): one row per paper with our Indonesian summary, the exact sentences behind it, number of studies, strength and topic (`TOPICS` in konten/rules.js). `gone` = removed by the owner; the starter set and the AI never bring it back, the owner's own link does.
+- **Starter set**: `tools/konten-papers-src.txt` → `node tools/konten-papers.js` → `adapters/konten-papers.js` (never edit by hand). The tool reads every abstract at Europe PMC and refuses a sentence or a study count that is not in it. A new version updates only rows with origin `awal`. Put in by the first call that reads the database, no network needed.
+- **The AI** looks in the database first (`match` in adapters/konten-riset.js), then at Europe PMC. Papers that come out `kuat` or `sedang` are saved (origin `ai`). When Europe PMC is busy, the database still answers.
+- **Adding** (`kontenPaperNew`): a DOI or PubMed link adds that paper, whatever its kind (a plain review or a single study is always `lemah`); anything else is a question for the search, and only strong papers are saved. Only the link or the search words go out.
+- **Page** `konten/riset.js`: tab Riset (phone: the book button in the header), search and topic, paper sheet with **Buat post**; in the AI writer **Pilih dari database**. A post holds at most 6 papers, the table 600.
+
 ## Privacy
 
 - Photos are stored in the private folder like the posts. **Photos and memes never go to an AI**; it only sees the name and the words Zan gives them.
@@ -106,8 +117,9 @@ Why: the 2025 review on training before breakfast has four studies, three of the
 | T-3653 | Picture library: photos (agreed mark) and memes (when it fits), used by the AI and by hand | Sonnet 5.6 | high |
 | T-3654 | Home screen: three slots a week, late posts and posts without a time stand out, reminder offered on the home screen | Sonnet 5.6 | medium |
 | T-3655 | Release: screenshots (phone and laptop, light and dark), Zan's yes, tables on production, live | Opus 5.6 | medium |
+| T-3656 | Paper database: Riset page, starter set of strong papers, own papers first when the AI writes, add by link or question | Opus 5.6 | high |
 
-- [x] T-3650 · [x] T-3651 · [x] T-3652 · [x] T-3653 · [x] T-3654 · [ ] T-3655
+- [x] T-3650 · [x] T-3651 · [x] T-3652 · [x] T-3653 · [x] T-3654 · [ ] T-3655 · [ ] T-3656 (built, waits for Zan's OK on the screens)
 
 New on the database (test project first, production only with Zan's yes): columns `kind`, `answers`, `sources` on `hq_content` and the table `hq_content_pictures` (`adapters/konten.sql`).
 Way back: the page and engine before this phase; the new columns and tables are only added to, so the old version keeps working with them.

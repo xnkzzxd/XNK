@@ -1,0 +1,354 @@
+# XNK Konten: the starter papers of the database (T-3656). One paper = DOI | topic | number of studies (0 = not said), then:
+#   = our own summary in Indonesian (max 240 characters, never more than the quotes say)
+#   > a sentence copied exactly from the abstract (1 or 2)
+#   # the words of the abstract that hold the number of studies
+# After a change: node tools/konten-papers.js (reads every abstract at Europe PMC and writes adapters/konten-papers.js).
+
+10.1249/mss.0000000000003897 | otot | 137
+= Latihan beban menaikkan kekuatan dan ukuran otot. Untuk ukuran otot, volume minimal 10 set seminggu membantu; untuk kekuatan, beban berat (80% 1RM ke atas) dan latihan minimal 2 kali seminggu.
+> Muscle hypertrophy was enhanced by higher volumes (≥10 sets/wk) and eccentric overload.
+> However, voluntary strength was enhanced by lifting heavier loads (≥80% one-repetition maximum), through a complete range of motion, for 2-3 sets, at the beginning of training sessions, and ≥2 sessions/wk.
+# We synthesized data from 137 systematic reviews
+
+10.1007/s40279-025-02344-w | otot | 67
+= Makin banyak set per minggu, makin besar hasil otot dan kekuatan, tapi tambahannya makin lama makin kecil.
+> However, both best-fit models suggest diminishing returns, with the diminishing returns for strength being considerably more pronounced.
+# utilizing 67 total studies of 2058 participants
+
+10.1080/02640414.2016.1210197 | otot | 15
+= Volume latihan mingguan yang lebih banyak memberi pertumbuhan otot yang lebih besar.
+> findings indicate a graded dose-response relationship whereby increases in RT volume produce greater gains in muscle hypertrophy.
+# The final analysis comprised 34 treatment groups from 15 studies.
+
+10.1007/s40279-016-0543-8 | otot | 10
+= Melatih tiap otot 2 kali seminggu memberi hasil otot lebih baik daripada 1 kali. Apakah 3 kali lebih baik lagi, belum jelas.
+> It can therefore be inferred that the major muscle groups should be trained at least twice a week to maximize muscle growth; whether training a muscle group three times per week is superior to a twice-per-week protocol remains to be determined.
+# A total of ten studies were identified that investigated RT frequency
+
+10.1007/s40279-018-0872-x | otot | 22
+= Latihan lebih sering menaikkan kekuatan, tapi terutama karena total setnya jadi lebih banyak. Kalau total setnya sama, seringnya latihan tidak membuat beda.
+> However, these effects seem to be primarily driven by training volume because when the volume is equated, there was no significant effect of RT frequency on muscular strength gains.
+# A total of 22 studies were found to meet the inclusion criteria.
+
+10.1519/jsc.0000000000002200 | otot | 21
+= Otot bisa tumbuh sama baiknya dengan beban ringan maupun berat (setnya sampai gagal), tapi kekuatan maksimal paling naik dengan beban berat.
+> findings indicate that maximal strength benefits are obtained from the use of heavy loads while muscle hypertrophy can be equally achieved across a spectrum of loading ranges.
+# A total of 21 studies were ultimately included for analysis.
+
+10.1016/j.jshs.2021.01.007 | otot | 15
+= Latihan sampai gagal tidak wajib untuk menaikkan kekuatan dan ukuran otot, dan juga tidak terlihat merugikan.
+> Training to muscle failure does not seem to be required for gains in strength and muscle size.
+> However, training in this manner does not seem to have detrimental effects on these adaptations, either.
+# Fifteen studies were included in the review.
+
+10.1007/s40279-022-01784-y | otot | 15
+= Tidak ada bukti bahwa set sampai benar-benar gagal lebih baik untuk pertumbuhan otot daripada berhenti sebelum gagal.
+> there is no evidence to support that resistance training performed to momentary muscular failure is superior to non-failure resistance training for muscle hypertrophy
+# identified a total of 15 studies that measured muscle hypertrophy
+
+10.3389/fspor.2024.1429789 | otot | 9
+= Istirahat antar set lebih dari 60 detik mungkin sedikit lebih baik untuk otot. Lebih dari 90 detik tidak terlihat menambah hasil.
+> results suggest a small hypertrophic benefit to employing inter-set rest interval durations >60 s, perhaps mediated by reductions in volume load.
+> However, our analysis did not detect appreciable differences in hypertrophy when resting >90 s
+# from 9 studies meeting inclusion criteria
+
+10.1111/sms.14006 | otot | 16
+= Gerakan penuh lebih efektif daripada setengah gerakan untuk kekuatan dan untuk otot kaki.
+> Full ROM resistance training is more effective than partial ROM to maximize muscle strength and lower-limb muscle hypertrophy.
+# Sixteen studies were finally included
+
+10.1186/s13102-023-00713-4 | otot | 13
+= Beban bebas dan mesin memberi hasil otot dan kekuatan yang setara. Pilih sesuai selera dan tujuan.
+> No differences were detected in the direct comparison of strength, jump performance and muscle hypertrophy.
+> strength changes are specific to the training modality, and the choice between free-weights and machines are down to individual preferences and goals.
+# Thirteen studies (outcomes: maximal strength
+
+10.1007/s40279-015-0304-0 | otot | 8
+= Tempo 0,5 sampai 8 detik per repetisi memberi hasil otot yang mirip. Sengaja sangat lambat (lebih dari 10 detik) tampaknya kurang baik.
+> Results indicate that hypertrophic outcomes are similar when training with repetition durations ranging from 0.5 to 8 s.
+> Findings suggest that training at volitionally very slow durations (>10s per repetition) is inferior from a hypertrophy standpoint
+# A total of eight studies were identified
+
+10.1519/jsc.0000000000003521 | otot | 10
+= Perempuan dan laki-laki membangun otot dengan laju yang mirip. Untuk kekuatan tubuh atas, kenaikan relatif perempuan malah lebih besar.
+> We found that males and females adapted to resistance training with similar effect sizes for hypertrophy and lower-body strength, but females had a larger effect for relative upper-body strength.
+# comprised 12 outcomes from 10 studies
+
+10.1007/s40279-020-01319-3 | otot | 78
+= Performa mungkin turun sangat sedikit di awal menstruasi, tapi bedanya kecil dan tiap orang berbeda. Aturan umum untuk semua orang belum bisa dibuat.
+> exercise performance might be trivially reduced during the early follicular phase of the MC, compared to all other phases.
+> general guidelines on exercise performance across the MC cannot be formed
+# Of the 78 included studies
+
+10.1007/s40279-021-01587-7 | otot | 43
+= Menggabungkan kardio dan latihan beban tidak menghambat ukuran otot dan kekuatan maksimal. Tenaga ledak bisa sedikit terganggu, terutama kalau dilakukan dalam sesi yang sama.
+> Concurrent aerobic and strength training does not compromise muscle hypertrophy and maximal strength development.
+> However, explosive strength gains may be attenuated, especially when aerobic and strength training are performed in the same session.
+# A total of 43 studies were included.
+
+10.1139/apnm-2015-0235 | otot | 0
+= Peregangan statis 60 detik ke atas per otot tepat sebelum latihan menurunkan performa sesaat (sekitar 4,6%). Di bawah 60 detik, efeknya kecil (sekitar 1,1%).
+> A dose-response relationship illustrated greater performance deficits with ≥60 s (-4.6%) than with <60 s (-1.1%) SS per muscle group.
+
+10.3390/healthcare9040427 | otot | 11
+= Latihan beban menambah kelenturan sama baiknya dengan peregangan, walau studinya masih beragam.
+> ST and stretching were not different in their effects on ROM, but the studies were highly heterogeneous in terms of design, protocols and populations, and so further research is warranted.
+# Eleven articles ( n = 452 participants) were included.
+
+10.1136/bjsports-2017-097608 | protein | 49
+= Protein tambahan membantu menaikkan otot dan kekuatan. Di atas sekitar 1,6 g per kg berat badan sehari, tambahan ototnya tidak makin besar.
+> With protein supplementation, protein intakes at amounts greater than ~1.6 g/kg/day do not further contribute RET-induced gains in FFM.
+> Dietary protein supplementation significantly enhanced changes in muscle strength and size during prolonged RET in healthy adults.
+# Data from 49 studies with 1863 participants
+
+10.1186/s12970-017-0177-8 | protein | 0
+= Untuk kebanyakan orang yang latihan, 1,4 sampai 2,0 g protein per kg berat badan sehari sudah cukup untuk membangun dan menjaga otot.
+> an overall daily protein intake in the range of 1.4-2.0 g protein/kg body weight/day (g/kg/d) is sufficient for most exercising individuals
+> General recommendations are 0.25 g of a high-quality protein per kg of body weight, or an absolute dose of 20-40 g.
+
+10.1002/jcsm.12922 | protein | 74
+= Menambah protein harian sambil latihan beban sedikit menambah massa otot; pada orang di bawah 65 tahun terlihat di 1,6 g per kg sehari ke atas.
+> The effect on LBM was significant in subjects ≥65 years old ingesting 1.2-1.59 g of protein/kg/day and for younger subjects (<65 years old) ingesting ≥1.6 g of protein/kg/day submitted to RE.
+# were conducted on data from 74 RCT
+
+10.1093/nutrit/nuaa104 | protein | 105
+= Menambah protein sedikit demi sedikit bisa menaikkan atau menjaga massa tanpa lemak. Tambahannya lebih kecil setelah lewat 1,3 g per kg sehari.
+> slightly increasing current protein intake for several months by 0.1 g/kg/d in a dose-dependent manner over a range of doses from 0.5 to 3.5 g/kg/d may increase or maintain lean body mass.
+# A total of 5402 study participants from 105 articles were included.
+
+10.1186/1550-2783-10-53 | protein | 23
+= Total protein sehari lebih penting daripada minum protein tepat sebelum atau sesudah latihan.
+> These results refute the commonly held belief that the timing of protein intake in and around a training session is critical to muscular adaptations
+> With respect to hypertrophy, total protein intake was the strongest predictor of ES magnitude.
+# nested with 47 treatment or control groups and 23 studies
+
+10.3390/nu13020661 | protein | 16
+= Protein hewani dan nabati memberi hasil kekuatan yang sama. Untuk massa otot, protein hewani sedikit lebih unggul, terutama di bawah 50 tahun.
+> Results from the meta-analyses demonstrated that protein source did not affect changes in absolute lean mass or muscle strength.
+> Collectively, animal protein tends to be more beneficial for lean mass than plant protein, especially in younger adults.
+# of which, 16 were used for meta-analysis
+
+10.1093/jn/nxy197 | protein | 28
+= Pada orang dewasa sehat, asupan protein tinggi tidak berdampak buruk pada fungsi ginjal (diukur dari GFR).
+> Our analysis indicates that HP intakes do not adversely influence kidney function on GFR in healthy adults.
+# 28 of these were analyzed and included data from 1358 participants
+
+10.1016/j.jbmt.2025.08.003 | protein | 4
+= Latihan beban dengan perut kosong dan setelah makan tampaknya memberi hasil otot dan kekuatan yang mirip. Studinya baru sedikit dan sebagian besar lemah.
+> Resistance training performed in fasted and fed states appears to have similar effects on body composition, muscle hypertrophy and strength, particularly when sessions follow an overnight fast.
+# Four studies were included, three of which were assessed as having high risk of bias.
+
+10.1016/s0140-6736(18)31809-9 | protein | 185
+= Orang yang makan serat paling banyak punya risiko penyakit jantung, diabetes tipe 2, dan kanker usus yang lebih rendah. Manfaat terbesar terlihat di 25 sampai 29 g serat sehari.
+> Risk reduction associated with a range of critical outcomes was greatest when daily intake of dietary fibre was between 25 g and 29 g.
+# data from 185 prospective studies and 58 clinical trials
+
+10.1186/s12970-017-0173-z | suplemen | 0
+= Kreatin membantu performa latihan intensitas tinggi dan aman untuk orang sehat, juga dalam pemakaian jangka panjang.
+> Studies have consistently shown that creatine supplementation increases intramuscular creatine concentrations which may help explain the observed improvements in high intensity exercise performance leading to greater training adaptations.
+> These studies show that short and long-term supplementation (up to 30 g/day for 5 years) is safe and well-tolerated in healthy individuals and in a number of patient populations ranging from infants to the elderly.
+
+10.3390/nu15092116 | suplemen | 10
+= Kreatin ditambah latihan beban menambah ukuran otot, tapi tambahannya kecil.
+> providing evidence for a very small effect favoring creatine supplementation when combined with RT compared to RT and a placebo.
+# A total of 44 outcomes were analyzed across 10 studies
+
+10.1007/s40279-016-0571-4 | suplemen | 53
+= Kreatin efektif menaikkan kekuatan tubuh atas pada gerakan yang lamanya kurang dari 3 menit.
+> Creatine supplementation is effective in upper limb strength performance for exercise with a duration of less than 3 min, independent of population characteristics, training protocols, and supplementary doses or duration.
+# We included 53 studies (563 individuals in the creatine supplementation group
+
+10.1186/s12882-025-04558-6 | suplemen | 21
+= Kreatin sedikit menaikkan kreatinin darah, tapi laju saring ginjal (GFR) tidak berubah bermakna.
+> Creatine supplementation is associated with a modest, transient increase in serum creatinine levels, likely due to metabolic turnover rather than renal impairment.
+> No significant changes were observed in GFR, suggesting preserved kidney function.
+# Twenty-one studies were included in the systematic review
+
+10.1186/s12970-020-00383-4 | suplemen | 0
+= Kafein 3 sampai 6 mg per kg berat badan membantu performa, biasanya diminum 60 menit sebelum latihan. Dosis 9 mg per kg sering memberi efek samping dan tidak perlu.
+> Caffeine has consistently been shown to improve exercise performance when consumed in doses of 3-6 mg/kg body mass.
+> The most commonly used timing of caffeine supplementation is 60 min pre-exercise.
+
+10.1186/s12970-018-0216-0 | suplemen | 10
+= Kafein sedikit menaikkan kekuatan maksimal tubuh atas dan tenaga ledak.
+> The meta-analyses showed significant ergogenic effects of caffeine ingestion on maximal muscle strength of upper body and muscle power.
+# Ten studies on the strength outcome
+
+10.1186/s12970-015-0090-y | suplemen | 0
+= Beta-alanin 4 sampai 6 g sehari selama 2 sampai 4 minggu membantu usaha keras yang lamanya 1 sampai 4 menit. Kesemutan adalah efek samping yang dilaporkan.
+> Daily supplementation with 4 to 6 g of beta-alanine for at least 2 to 4 weeks has been shown to improve exercise performance, with more pronounced effects in open end-point tasks/time trials lasting 1 to 4 min in duration
+
+10.1186/s40798-024-00686-9 | suplemen | 18
+= BCAA bisa sedikit mengurangi pegal dan penanda kerusakan otot setelah latihan berat.
+> The overall effects of BCAA supplementation could be considered useful for lowering CK and DOMS after EIMD, but not LDH.
+# Of the 18 studies included in this meta-analysis
+
+10.1186/s12970-017-0174-y | lemak | 0
+= Turun lemak terjadi karena defisit kalori yang konsisten. Banyak pola makan, dari rendah lemak sampai rendah karbo, bisa sama efektifnya.
+> Diets primarily focused on fat loss are driven by a sustained caloric deficit.
+> A wide range of dietary approaches (low-fat to low-carbohydrate/ketogenic, and all points between) can be similarly effective for improving body composition.
+
+10.1136/bmj.m696 | lemak | 121
+= Diet rendah karbo dan rendah lemak menurunkan berat badan hampir sama banyak dalam 6 bulan. Setelah 12 bulan, penurunannya mengecil di semua pola.
+> Compared with usual diet, low carbohydrate and low fat diets had a similar effect at six months on weight loss (4.63 v 4.37 kg, both moderate certainty)
+> Overall, weight loss diminished at 12 months among all macronutrient patterns
+# 121 eligible trials with 21 942 patients were included
+
+10.1186/s12967-018-1748-4 | lemak | 11
+= Puasa berselang (seperti pola 5:2) menurunkan berat badan sama banyaknya dengan diet kalori biasa.
+> Both intermittent and continuous energy restriction achieved a comparable effect in promoting weight-loss and metabolic improvements.
+# Eleven trials were included
+
+10.1007/s40279-021-01562-2 | lemak | 58
+= Latihan beban saja, minimal 4 minggu, menurunkan persentase lemak tubuh rata-rata 1,46% dibanding tidak latihan.
+> Compared to the control, resistance training reduced body fat percentage by - 1.46%
+# we included 58 studies in the review
+
+10.1111/sms.14075 | lemak | 0
+= Defisit kalori menghambat penambahan otot, tapi kekuatan tetap bisa naik. Untuk menjaga otot saat turun berat badan, hindari defisit lebih dari 500 kkal sehari.
+> individuals performing RT to preserve LM during weight loss should avoid energy deficits >500 kcal day -1
+> but strength gains were comparable between conditions
+
+10.3945/ajcn.112.044321 | lemak | 24
+= Saat defisit kalori, protein yang lebih tinggi membantu turun lemak sedikit lebih banyak dan lebih menjaga massa otot.
+> an isocalorically prescribed HP diet provides modest benefits for reductions in body weight, FM, and triglycerides and for mitigating reductions in FFM and REE.
+# Twenty-four trials that included 1063 individuals
+
+10.1111/obr.12532 | lemak | 13
+= HIIT dan kardio santai sama efektifnya untuk komposisi tubuh. HIIT bisa lebih hemat waktu.
+> HIIT and MICT show similar effectiveness across all body composition measures suggesting that HIIT may be a time-efficient component of weight management programs.
+# From 1,334 articles initially screened, 13 were included.
+
+10.1007/s40618-025-02654-w | lemak | 19
+= Mengganti gula dengan pemanis tanpa kalori sedikit menurunkan berat badan, terutama dalam 18 minggu pertama.
+> the experimental group that replaced daily caloric sugars with NNS showed significant weight change
+# 19 met the eligibility criteria for inclusion in the meta-analysis
+
+10.1136/bjsports-2020-102955 | kardio | 0
+= WHO: orang dewasa sebaiknya bergerak 150 sampai 300 menit seminggu dengan intensitas sedang, atau 75 sampai 150 menit intensitas berat, ditambah latihan penguatan otot secara rutin.
+> All adults should undertake 150-300 min of moderate-intensity, or 75-150 min of vigorous-intensity physical activity, or some equivalent combination of moderate-intensity and vigorous-intensity aerobic physical activity, per week.
+> The guidelines recommend regular muscle-strengthening activity for all age groups.
+
+10.1016/s2468-2667(21)00302-9 | kardio | 15
+= Makin banyak langkah, makin rendah risiko kematian, sampai sekitar 8.000 sampai 10.000 langkah sehari (di bawah 60 tahun) atau 6.000 sampai 8.000 (60 tahun ke atas).
+> progressively decreasing risk of mortality among adults aged 60 years and older with increasing number of steps per day until 6000-8000 steps per day and among adults younger than 60 years until 8000-10 000 steps per day.
+# We identified 15 studies, of which seven were published
+
+10.1007/s40279-015-0365-0 | kardio | 28
+= HIIT dan kardio biasa sama-sama menaikkan kebugaran jantung-paru (VO2max). HIIT mungkin sedikit lebih unggul.
+> When compared with endurance training, there was a possibly small beneficial effect for HIT
+# Twenty-eight studies met the inclusion criteria
+
+10.1016/s0140-6736(16)30370-1 | kardio | 16
+= Bergerak sekitar 60 sampai 75 menit sehari tampaknya menghapus tambahan risiko kematian akibat banyak duduk.
+> High levels of moderate intensity physical activity (ie, about 60-75 min per day) seem to eliminate the increased risk of death associated with high sitting time.
+# Of the 16 studies included in the meta-analysis
+
+10.1007/s40279-022-01706-y | pulih | 69
+= Kurang tidur menurunkan performa latihan, rata-rata sekitar 7,6%. Kalau terpaksa kurang tidur, latihan pagi lebih aman daripada sore atau malam.
+> Results indicated a negative impact of sleep loss on the percentage change (% Δ ) in exercise performance
+> prioritise morning exercise in an effort to maintain performance.
+# derived from 69 publications were included
+
+10.1016/j.smrv.2017.07.002 | pulih | 13
+= Latihan beban rutin memperbaiki tidur, terutama kualitasnya.
+> Chronic resistance exercise improves all aspects of sleep, with the greatest benefit for sleep quality.
+# Thirteen studies were included.
+
+10.1007/s40279-018-1015-0 | pulih | 23
+= Olahraga malam tidak merusak tidur, kecuali mungkin latihan berat yang selesai kurang dari 1 jam sebelum tidur.
+> the studies reviewed here do not support the hypothesis that evening exercise negatively affects sleep, in fact rather the opposite.
+> However, sleep-onset latency, total sleep time, and SE might be impaired after vigorous exercise ending ≤ 1 h before bedtime.
+# of which 23 were included
+
+10.1002/14651858.cd004577.pub3 | pulih | 12
+= Peregangan sebelum atau sesudah latihan hampir tidak mengurangi pegal di hari berikutnya.
+> muscle stretching, whether conducted before, after, or before and after exercise, does not produce clinically important reductions in delayed-onset muscle soreness in healthy adults.
+# Twelve studies were included in the review.
+
+10.3389/fphys.2018.00403 | pulih | 99
+= Pijat tampaknya cara paling efektif untuk mengurangi pegal dan rasa lelah setelah latihan.
+> Massage seems to be the most effective method for reducing DOMS and perceived fatigue.
+# Overall, 99 studies were included.
+
+10.1136/bmjsem-2019-000614 | pulih | 29
+= Pijat olahraga sedikit mengurangi pegal dan menambah kelenturan, tapi tidak menaikkan kekuatan atau performa.
+> We found no evidence that massage improves measures of strength, jump, sprint, endurance or fatigue, but massage was associated with small but statistically significant improvements in flexibility and DOMS.
+# We identified 29 eligible studies
+
+10.3389/fphys.2019.00376 | pulih | 21
+= Foam rolling sebelum latihan sedikit menambah kelenturan, dan sesudah latihan sedikit mengurangi nyeri otot. Efeknya ke kekuatan sangat kecil.
+> It also reduced muscle pain perception (+6.0%, g = 0.47), whereas its effect on jump performance (-0.2%, g = 0.06) was trivial.
+> flexibility (+4.0%, g = 0.34), whereas the effect on jump (-1.9%, g = 0.09) and strength performance (+1.8%, g = 0.12) was negligible.
+# Twenty-one studies were located
+
+10.1080/17461391.2022.2033851 | pulih | 10
+= Berendam air dingin sehabis latihan beban bisa mengurangi kenaikan kekuatan. Pada berendam seluruh badan, bedanya tidak jelas.
+> this meta-analysis found that the use of CWI following resistance exercise sessions attenuates muscular strength gains in males.
+> However, when CWI was applied to the whole body, there was no significant difference between CWI and control for muscular strength.
+# Ten studies ( n = 170; 92% males)
+
+10.1002/14651858.cd008262.pub2 | pulih | 17
+= Berendam air dingin setelah latihan bisa mengurangi pegal dibanding istirahat saja, tapi studinya kecil dan mutunya rendah.
+> Pooled results for muscle soreness showed statistically significant effects in favour of cold-water immersion after exercise at 24 hour
+# Seventeen small trials were included
+
+10.1136/bjsports-2013-092538 | cedera | 25
+= Latihan kekuatan menurunkan cedera olahraga sampai kurang dari sepertiganya. Peregangan tidak terbukti mencegah cedera.
+> Strength training reduced sports injuries to less than 1/3 and overuse injuries could be almost halved.
+> consistently favourable estimates were obtained for all injury prevention measures except for stretching.
+# 25 trials, including 26 610 participants
+
+10.1136/bjsports-2018-099078 | cedera | 6
+= Makin banyak latihan kekuatan, makin rendah risiko cedera: volume naik 10%, risikonya turun lebih dari 4 poin persen.
+> A 10% increase in strength training volume reduced the risk of injury by more than four percentage points.
+# Six studies analysed five different interventions
+
+10.1002/14651858.cd009790.pub2 | cedera | 249
+= Olahraga membantu mengurangi nyeri punggung bawah yang sudah lama (lebih dari 12 minggu) dibanding tidak diobati atau perawatan biasa.
+> exercise treatment is more effective for treatment of chronic low back pain compared to no treatment, usual care or placebo comparisons for pain outcomes at earliest follow-up
+# We included 249 trials of exercise treatment
+
+10.2519/jospt.2020.9218 | cedera | 0
+= Belum ada bukti kuat bahwa punggung yang membungkuk saat mengangkat menyebabkan nyeri punggung bawah. Mutu studinya rendah.
+> There was low-quality evidence that greater lumbar spine flexion during lifting was not a risk factor for LBP onset/persistence or a differentiator of people with and without LBP.
+
+10.1002/14651858.cd004376.pub3 | cedera | 54
+= Olahraga mengurangi nyeri lutut akibat pengapuran (osteoartritis) dan memperbaiki fungsi lutut.
+> High-quality evidence from 44 trials (3537 participants) indicates that exercise reduced pain
+> Moderate-quality evidence from 44 trials (3913 participants) showed that exercise improved physical function
+# In total, we extracted data from 54 studies.
+
+10.1136/bjsports-2021-105061 | sehat | 16
+= Latihan penguatan otot berkaitan dengan risiko kematian, penyakit jantung, kanker, dan diabetes yang 10 sampai 17% lebih rendah, paling jelas di sekitar 30 sampai 60 menit seminggu.
+> Muscle-strengthening activities were associated with a 10-17% lower risk of all-cause mortality, cardiovascular disease (CVD), total cancer, diabetes and lung cancer.
+# Sixteen studies met the eligibility criteria.
+
+10.1161/jaha.112.004473 | sehat | 93
+= Latihan daya tahan dan latihan beban sama-sama menurunkan tekanan darah.
+> Endurance, dynamic resistance, and isometric resistance training lower SBP and DBP, whereas combined training lowers only DBP.
+# We included 93 trials, involving 105 endurance, 29 dynamic resistance
+
+10.1001/jama.2011.576 | sehat | 47
+= Olahraga terstruktur menurunkan HbA1c pada orang dengan diabetes tipe 2, rata-rata 0,67 poin persen.
+> structured exercise training (23 studies) was associated with a decline in HbA(1c) level (-0.67%; 95% confidence interval [CI], -0.84% to -0.49%; I(2), 91.3%) compared with control participants.
+# 47 RCTs (8538 patients) were included
+
+10.1136/bmj-2023-075847 | sehat | 218
+= Jalan kaki atau joging, yoga, dan latihan beban membantu mengurangi gejala depresi. Keyakinan buktinya masih rendah, dan ini bukan pengganti bantuan ahli.
+> Exercise is an effective treatment for depression, with walking or jogging, yoga, and strength training more effective than other exercises, particularly when intense.
+> These forms of exercise could be considered alongside psychotherapy and antidepressants as core treatments for depression.
+# 218 unique studies with a total of 495 arms
+
+10.1002/14651858.cd012424.pub2 | sehat | 108
+= Olahraga menurunkan kejadian jatuh pada orang usia 60 tahun ke atas sekitar 23%.
+> Exercise reduces the rate of falls by 23%
+# We included 108 RCTs with 23,407 participants
+
+10.1519/jsc.0000000000003230 | sehat | 0
+= Untuk lansia, latihan beban adalah cara ampuh melawan hilangnya otot dan kekuatan karena usia.
+> countering muscle disuse through resistance training is a powerful intervention to combat the loss of muscle strength and muscle mass
+
+10.1136/bjsports-2018-100056 | sehat | 0
+= Panduan Kanada: aktivitas fisik saat hamil bermanfaat sedang dan tidak ditemukan bahayanya. Tetap minta izin dokter atau bidan dulu.
+> The benefits of prenatal physical activity are moderate and no harms were identified

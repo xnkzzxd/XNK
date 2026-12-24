@@ -41,7 +41,7 @@ test('rules: what each network counts, and when a post can be Siap', () => {
 test('the server reads only its own tables and the login keys', () => {
   const js = read('adapters', 'konten.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   const tables = [...new Set((js.match(/\b(?:from|into|update|join)\s+([a-z_]+)/g) || []).map(s => s.split(/\s+/)[1]))].filter(t => t !== 'set').sort();
-  assert.deepEqual(tables, ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_pictures', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs', 'hq_settings']);
+  assert.deepEqual(tables, ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_papers', 'hq_content_pictures', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs', 'hq_settings']);
   assert.ok(!/select \* from hq_settings|select key, value from hq_settings`/.test(js), 'only named keys');
   const idx = read('worker', 'index.ts');
   assert.match(idx, /=== 'konten'\) return kontenRoute\(req\)/);
@@ -72,14 +72,14 @@ else {
     await sql.unsafe('create schema if not exists ' + SCH);
     await applySql(sql, 'set search_path to ' + SCH + ';\n' + [read('adapters', 'schema.sql'), read('adapters', 'hq.sql'), read('adapters', 'konten.sql'), read('adapters', 'konten.sql')].join('\n'));
     await sql.unsafe('update ' + SCH + '.hq_content_ai_steps set main_key = null, backup_key = null, manual = false');
-    for (const t of ['hq_content_ai_usage', 'hq_content_ai_keys', 'hq_content_screens', 'hq_content_pictures', 'hq_content_settings', 'hq_content_media', 'hq_content', 'hq_content_subs', 'hq_settings']) await sql.unsafe('delete from ' + SCH + '.' + t);
+    for (const t of ['hq_content_ai_usage', 'hq_content_ai_keys', 'hq_content_screens', 'hq_content_pictures', 'hq_content_papers', 'hq_content_settings', 'hq_content_media', 'hq_content', 'hq_content_subs', 'hq_settings']) await sql.unsafe('delete from ' + SCH + '.' + t);
     let t = at('2026-12-23', '10:00'), answer = 'ok';
     const clock = { set: (x) => { t = x; } }, sent = [], files = createMemoryFiles({ now: () => t });
     const P = pure(fs.readFileSync(path.join(__dirname, '..', '..', 'xnk-pusat', 'src', 'Pusat.gs'), 'utf8'));
     const legacy = createHq({ sql, pure: P, now: () => t, rules: rules(P), fetch: async () => { throw new Error('no network'); } });
     const hq2 = createHq2({ sql, pure: P, legacy, now: () => t });
     await sql`insert into hq_settings (key, value) values ('SESSION_SECRET', ${sql.json('s'.repeat(64))}), ('PIN_HASH', ${sql.json(await legacy.hashSecret('pin-pemilik'))}), ('CONTENT_HELPER_HASH', ${sql.json(await legacy.hashSecret('pin-pembantu'))})`;
-    const srv = createKonten({ sql, files, rules: K, write: require('../adapters/konten-write.js'), riset: require('../adapters/konten-riset.js'), ai: { makeEngine: Ai.makeEngine, names: Ai.aiName, fetch: o.ai || (async () => { throw new Error('no network'); }), encKey: o.noSecret ? '' : ENC }, now: () => t, pushKey: 'PUB', send: async (m) => { sent.push(m); return typeof answer === 'function' ? answer(m) : answer; } });
+    const srv = createKonten({ sql, files, rules: K, write: require('../adapters/konten-write.js'), riset: require('../adapters/konten-riset.js'), papers: o.papers, ai: { makeEngine: Ai.makeEngine, names: Ai.aiName, fetch: o.ai || (async () => { throw new Error('no network'); }), encKey: o.noSecret ? '' : ENC }, now: () => t, pushKey: 'PUB', send: async (m) => { sent.push(m); return typeof answer === 'function' ? answer(m) : answer; } });
     const raw = (fn, ...args) => srv.handle(JSON.stringify({ fn, args }));
     const login = async pin => { const r = await raw('kontenLogin', pin); if (!r.ok) throw new Error(r.error); return r.data.token; };
     const as = async (pin) => { let tok = await login(pin); const f = async (fn, ...a) => { const r = await raw(fn, tok, ...a); if (!r.ok) throw new Error(r.error); return r.data; }; f.tok = tok; return f; };
@@ -289,6 +289,8 @@ else {
     assert.equal((await helper('kontenSource', p.id, [])).sources[0].pick, false);
     assert.equal((await helper('kontenAiWrite', 'caption', { id: p.id, kind: 'coach', idea: 'protein' })).caption, 'Segini cukup. Punyamu berapa?', 'a made-up source line is cut even without papers');
     found = [];
+    const kept = (await helper('kontenPapers')).papers; assert.deepEqual(kept.map(x => [x.id, x.origin, x.topic, x.abs]), [['10.1/a', 'ai', 'lain', undefined]], 'a strong paper stays in the database');
+    await owner('kontenPaperRemove', '10.1/a');
     ai.calls.length = 0;
     p = await owner('kontenRiset', { id: p.id, idea: 'berapa protein' });
     assert.deepEqual([p.found, p.sources], [0, []]);
@@ -296,6 +298,50 @@ else {
     assert.equal((await owner('kontenStyleSave', { nama: 'jiz.dan', suara: 'aku' }, 'coach')).style.nama, '@jiz.dan');
     assert.equal((await helper('kontenBoot')).nama, '@jiz.dan');
     const i = await owner('kontenAiInfo'); assert.deepEqual([i.style.suara, i.styleCoach.suara], ['', 'aku']);
+  });
+
+  test('the paper database: starter set, own papers first, add by link or question, use in a post', async () => {
+    const START = require('../adapters/konten-papers.js'), words = '{"searches":[[["protein"],["muscle","lean mass"]]]}';
+    const ABS = 'We included 12 trials with adults who lifted weights three times a week for ten weeks, with the same coach, the same exercises and the same meals. Creatine users gained more lean mass than the placebo group did.', Q = 'Creatine users gained more lean mass than the placebo group did.';
+    const row = o => Object.assign({ doi: '10.5555/New', title: 'Creatine: a meta-analysis', authorString: 'Baru A, B C, D E', pubYear: '2025', journalInfo: { journal: { medlineAbbreviation: 'JX' } }, pubTypeList: { pubType: ['Meta-Analysis'] }, abstractText: ABS }, o);
+    let net = 'busy', found = [row()];
+    const say = () => JSON.stringify({ papers: [{ n: 1, topic: 'suplemen', answer: 'Kreatin menambah massa tanpa lemak.', quotes: [Q], studies: 12, studiesQuote: 'We included 12 trials with adults who lifted weights' }] });
+    let pick = say; const seen = [];
+    const ai = fakeAi({ [GEM(1)]: { tier: 'paid' } }, b => { if (/membaca abstrak/.test(b)) seen.push(b); return /mencari riset/.test(b) ? words : /membaca abstrak/.test(b) ? pick() : null; });
+    const f = async (u, i) => (/ebi\.ac\.uk/.test(u) ? (net === 'busy' ? new Response('', { status: 503 }) : new Response(JSON.stringify({ resultList: { result: found } }))) : ai(u, i));
+    const { owner, helper } = await setup({ ai: f, papers: START });
+    await owner('kontenAiAdd', GEM(1));
+    const first = (await helper('kontenPapers')).papers;
+    assert.equal(first.length, START.LIST.length); assert.ok(first.every(x => K.TOPICS[x.topic] && x.answer && x.quotes.length && x.origin === 'awal'));
+    assert.deepEqual(first.map(x => x.strength), first.map(x => x.strength).sort((a, b) => ['kuat', 'sedang', 'lemah'].indexOf(a) - ['kuat', 'sedang', 'lemah'].indexOf(b)), 'strongest first');
+    // Europe PMC busy: the database still answers, with its own checked sentences.
+    const m = START.LIST.filter(x => x.id === '10.1136/bjsports-2017-097608')[0]; pick = () => { const b = seen.at(-1), n = Number(new RegExp('(\\d+)[.)\\]] ' + m.title.slice(0, 40)).exec(b)[1]); return JSON.stringify({ papers: [{ n, answer: 'Protein membantu.', quotes: m.quotes, studies: 0 }] }); };
+    let p = await helper('kontenSave', { cid: 'd1', title: 'Protein', kind: 'coach', idea: 'protein buat otot' });
+    p = await helper('kontenRiset', { id: p.id, idea: 'protein buat otot' });
+    assert.deepEqual([p.sources.length, p.sources[0].id, p.sources[0].studies, p.sources[0].strength, p.sources[0].pick], [1, m.id, 49, 'kuat', true]);
+    await assert.rejects(helper('kontenPaperNew', 'https://doi.org/10.5555/new'), /sedang sibuk/);
+    // Add by link: read once, then it is there.
+    net = 'ok'; pick = say;
+    let r = await helper('kontenPaperNew', 'https://doi.org/10.5555/New'); assert.deepEqual([r.ids, r.had, r.papers.length], [['10.5555/new'], false, first.length + 1]);
+    const n = r.papers.filter(x => x.id === '10.5555/new')[0]; assert.deepEqual([n.topic, n.studies, n.strength, n.origin, n.quotes], ['suplemen', 12, 'kuat', 'sendiri', [Q]]);
+    const calls = seen.length; assert.equal((await helper('kontenPaperNew', '10.5555/NEW')).had, true); assert.equal(seen.length, calls, 'no AI for a paper that is there');
+    await assert.rejects(helper('kontenPaperNew', 'https://blog.contoh.id/protein'), /DOI/); await assert.rejects(helper('kontenPaperNew', ' '), /Tempel/);
+    found = []; await assert.rejects(helper('kontenPaperNew', '10.5555/kosong'), /tidak ditemukan/);
+    // In a post: on, no duplicates, at most six.
+    p = await helper('kontenPaperUse', p.id, '10.5555/new'); assert.deepEqual(p.sources.map(x => [x.id, x.pick]), [[m.id, true], ['10.5555/new', true]]);
+    assert.equal((await helper('kontenPaperUse', p.id, '10.5555/new')).sources.length, 2);
+    for (const x of first.slice(5, 9)) p = await helper('kontenPaperUse', p.id, x.id);
+    assert.equal(p.sources.length, 6); await assert.rejects(helper('kontenPaperUse', p.id, first[12].id), /Maksimal 6/); await assert.rejects(helper('kontenPaperUse', p.id, 'palsu'), /tidak ditemukan/);
+    // Removed by the owner: the starter set never brings it back; the owner's own link does.
+    await assert.rejects(helper('kontenPaperRemove', '10.5555/new'), /Hanya pemilik/);
+    assert.equal((await owner('kontenPaperRemove', '10.5555/new')).papers.length, first.length);
+    await owner('kontenPaperRemove', first[0].id); await sql`update hq_content_settings set value = ${sql.json('lama')} where key = 'papers'`;
+    assert.equal((await owner('kontenPapers')).papers.length, first.length - 1);
+    found = [row()]; assert.deepEqual((await owner('kontenPaperNew', '10.5555/new')).ids, ['10.5555/new']);
+    // A question: strong papers join, weak ones do not.
+    found = [row({ doi: '10.5555/lain' }), row({ doi: '10.5555/lemah', abstractText: ABS + ' The quality of evidence was low.' })];
+    pick = () => { const b = seen.at(-1); return JSON.stringify({ papers: [...b.matchAll(/(\d+)[.)\]] Creatine: a meta-analysis/g)].map(x => ({ n: Number(x[1]), topic: 'suplemen', answer: 'Kreatin menambah.', quotes: [Q], studies: 12, studiesQuote: 'We included 12 trials with adults who lifted weights' })) }); };
+    r = await helper('kontenPaperNew', 'apakah kreatin aman?'); assert.ok(r.ids.indexOf('10.5555/lain') !== -1 && r.ids.indexOf('10.5555/lemah') === -1);
   });
 
   test('photos and memes: private, only marked photos can be used; the AI sees names, never a picture', async () => {
@@ -360,6 +406,6 @@ else {
   test('tables: row level security on, nothing granted to anon', async () => {
     await setup();
     const r = await sql`select relname, relrowsecurity from pg_class where relname like 'hq_content%' and relkind = 'r' and relnamespace = ${SCH}::regnamespace order by relname`;
-    assert.deepEqual(r.map(x => [x.relname, x.relrowsecurity]), ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_pictures', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs'].map(t => [t, true]));
+    assert.deepEqual(r.map(x => [x.relname, x.relrowsecurity]), ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_papers', 'hq_content_pictures', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs'].map(t => [t, true]));
   });
 }

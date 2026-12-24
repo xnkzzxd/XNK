@@ -18,9 +18,9 @@ const FOLDER = 'konten';                // private storage folder; the name is r
 const MAX_BODY = 9000000, MAX_FILE = 4 * 1024 * 1024, MAX_TEXT = 40000;
 const LATE_MS = 3 * 3600e3;             // a reminder that could not be sent on time still goes out within 3 hours
 const OWNER_ONLY = ['kontenApprove', 'kontenDelete', 'kontenPushSave', 'kontenPushRemove', 'kontenPushTest', 'kontenScreenRemove',
-  'kontenAiInfo', 'kontenAiAdd', 'kontenAiCheck', 'kontenAiRemove', 'kontenAiModel', 'kontenAiStep', 'kontenAiAuto', 'kontenStyleSave', 'kontenPicRemove', 'kontenPicSave'];
+  'kontenAiInfo', 'kontenAiAdd', 'kontenAiCheck', 'kontenAiRemove', 'kontenAiModel', 'kontenAiStep', 'kontenAiAuto', 'kontenStyleSave', 'kontenPicRemove', 'kontenPicSave', 'kontenPaperRemove'];
 const BIG = ['kontenMediaAdd', 'kontenScreenAdd', 'kontenPicAdd'];   // calls that carry a picture
-const MAX_SCREENS = 120, MAX_PICS = 200, AI_PER_HOUR = 150;
+const MAX_SCREENS = 120, MAX_PICS = 200, MAX_PAPERS = 600, MAX_SOURCES = 6, AI_PER_HOUR = 150;
 const HOST_OK = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
 
 function createKonten(o) {
@@ -29,6 +29,7 @@ function createKonten(o) {
   const send = o.send || null;          // async ({endpoint, p256dh, auth, payload}) => 'ok' | 'gone' | 'fail'
   const Wr = o.write;                    // konten-write.js
   const Rs = o.riset;                    // konten-riset.js: papers (Phase AQ)
+  const START = o.papers || { VERSION: '', LIST: [] };   // konten-papers.js: the starter set of the paper database (T-3656)
   const pushKey = o.pushKey || '';      // VAPID public key for the page
 
   // ── Login ──
@@ -437,16 +438,82 @@ function createKonten(o) {
   // ── Research (Phase AQ): the AI proposes, konten-riset.js checks. Saved on the post. ──
   async function riset(role, p) {
     p = p && typeof p === 'object' ? p : {};
-    const t0 = Date.now(), id = need(p.id), q = { title: clip(p.title, 120), idea: clip(p.idea, 600) };
+    const id = need(p.id), h = await hunt({ title: clip(p.title, 120), idea: clip(p.idea, 600) }, Date.now());
+    return Object.assign(await sources(role, id, () => h.list), { found: h.found, proposed: h.proposed, topic: h.topic });
+  }
+  /** A question → checked papers: our own database first, then Europe PMC. Strong ones stay in the database. */
+  async function hunt(q, t0) {
     if (!q.idea && !q.title) throw new Error('Tulis dulu idenya.');
     const words = await ask('carousel', Wr.searchPrompt(q), Wr.parseSearch, t0);
-    let found = words.length ? await Rs.search(o.ai.fetch, words) : [];
-    if (words.length && found.length < 3) {   // everyday words instead of the researchers' words: one more try with others
+    if (!words.length) return { list: [], found: 0, proposed: 0, topic: false };
+    const own = Rs.match(await library(true), words).slice(0, 6), plus = (a, b) => a.concat(b.filter(x => !a.some(y => key(y) === key(x))));
+    let found = await Rs.search(o.ai.fetch, words).catch(e => { if (own.length) return []; throw e; });
+    if (found.length < 3 && own.length < 3) {   // everyday words instead of the researchers' words: one more try with others
       const more = await ask('carousel', Wr.searchPrompt(q, words), Wr.parseSearch, t0).then(w => (w.length ? Rs.search(o.ai.fetch, w) : [])).catch(() => []);
-      found = found.concat(more.filter(x => !found.some(y => y.id === x.id))).slice(0, 12);
+      found = plus(found, more);
     }
+    found = plus(own.map(x => { const f = !x.abs && found.filter(y => key(y) === x.id)[0]; return f ? Object.assign({}, x, { abs: f.abs }) : x; }), found).slice(0, 12);
     const picks = found.length ? await ask('carousel', Wr.pickPrompt(q, found), Wr.parsePick, t0) : [], list = Rs.check(found, picks);
-    return Object.assign(await sources(role, id, () => list), { found: found.length, proposed: picks.length, topic: words.length > 0 });
+    await keep(list.filter(x => x.strength !== 'lemah').map(x => Object.assign({}, x, { abs: found.filter(y => y.id === x.id)[0].abs })), 'ai');
+    return { list, found: found.length, proposed: picks.length, topic: true };
+  }
+
+  // ── The paper database (T-3656) ──
+  const key = x => String(x.id).toLowerCase(), PAPER = ['id', 'topic', 'title', 'by', 'year', 'journal', 'type', 'url', 'open', 'answer', 'quotes', 'studies', 'strength'];
+  const paperRow = (x, origin) => ({ id: key(x), topic: R.TOPICS[x.topic] ? x.topic : 'lain', title: x.title, by: x.by, year: x.year, journal: x.journal, type: x.type, url: x.url, open: !!x.open, answer: x.answer, quotes: sql.json(x.quotes), studies: x.studies || 0, strength: x.strength, abs: x.abs || '', origin });
+  /** Every paper, strongest and newest first; the starter set is put in once per version. abs = with the abstracts, for the AI. */
+  async function library(abs) {
+    if (START.VERSION && await setting('papers') !== START.VERSION) {
+      for (let i = 0; i < START.LIST.length; i += 50) {
+        await sql`insert into hq_content_papers ${sql(START.LIST.slice(i, i + 50).map(x => paperRow(x, 'awal')))}
+          on conflict (id) do update set (topic, answer, quotes, studies, strength) = (excluded.topic, excluded.answer, excluded.quotes, excluded.studies, excluded.strength) where hq_content_papers.origin = 'awal'`;
+      }
+      await setSetting('papers', START.VERSION);
+    }
+    return sql`select ${sql(PAPER.concat('origin', abs ? 'abs' : []))} from hq_content_papers where not gone order by array_position(array['kuat', 'sedang', 'lemah'], strength), type <> 'panduan', year desc, id`;
+  }
+  /** Save checked papers. What is there stays as it is; the owner's own choice also brings back a removed one. */
+  async function keep(list, origin) {
+    if (!list.length) return;
+    const n = Number((await sql`select count(*)::int as n from hq_content_papers where not gone`)[0].n);
+    if (n + list.length > MAX_PAPERS) { if (origin === 'sendiri') throw new Error('Database riset sudah penuh. Hapus dulu yang tidak dipakai.'); return; }
+    await sql`insert into hq_content_papers ${sql(list.map(x => paperRow(x, origin)))}
+      on conflict (id) do update set gone = hq_content_papers.gone and ${origin !== 'sendiri'}, abs = case when hq_content_papers.abs = '' then excluded.abs else hq_content_papers.abs end`;
+  }
+  const papers = async () => ({ papers: await library(false) });
+  /** What the owner typed: a DOI or PubMed link adds that paper, anything else is a question for the search. → {papers, ids, found} */
+  async function paperNew(role, text) {
+    const t0 = Date.now(), s = clip(text, 400), id = Rs.idIn(s);
+    if (!s) throw new Error('Tempel link atau tulis pertanyaan.');
+    let list;
+    if (id) {
+      const have = (await library(true)).filter(x => x.id === (/^\d+$/.test(id) ? 'pmid' + id : id.toLowerCase()))[0];
+      if (have) return Object.assign(await papers(), { ids: [have.id], had: true });
+      const p = (await Rs.byId(o.ai.fetch, [id]))[0];
+      if (!p) throw new Error('Riset ini tidak ditemukan, tidak punya ringkasan, atau sudah ditarik.');
+      list = Rs.check([p], await ask('carousel', Wr.readPrompt(p), Wr.parsePick, t0)).filter(x => x.answer);
+      if (!list.length) throw new Error('AI belum bisa meringkas riset ini. Coba lagi.');
+      await keep([Object.assign({}, list[0], { abs: p.abs })], 'sendiri');
+    } else if (/^https?:|^www\./i.test(s)) throw new Error('Link ini tidak berisi DOI. Tempel link doi.org atau PubMed.');
+    else list = (await hunt({ title: '', idea: s }, t0)).list.filter(x => x.strength !== 'lemah');
+    const all = await papers();
+    return Object.assign(all, { ids: list.map(key).filter(i => all.papers.some(x => x.id === i)), had: false });
+  }
+  async function paperRemove(role, id) {
+    await sql`update hq_content_papers set gone = true where id = ${String(id || '')}`;
+    return papers();
+  }
+  /** Papers from the database for one post, switched on for the AI. */
+  async function paperUse(role, postId, id) {
+    const r = (await sql`select ${sql(PAPER)} from hq_content_papers where id = ${String(id || '')} and not gone`)[0];
+    if (!r) throw new Error('Riset tidak ditemukan.');
+    return sources(role, need(postId), l => {
+      const same = l.filter(x => key(x) === r.id)[0];
+      if (same) return l.map(x => (x === same ? Object.assign({}, x, { pick: true }) : x));
+      if (l.length >= MAX_SOURCES) l = l.filter(x => x.pick);
+      if (l.length >= MAX_SOURCES) throw new Error('Maksimal ' + MAX_SOURCES + ' riset per post.');
+      return l.concat(Object.assign({}, r, { pick: true }));
+    });
   }
   async function sources(role, id, change) {
     return sql.begin(async (tx) => {
@@ -527,6 +594,7 @@ function createKonten(o) {
     kontenMediaAdd: mediaAdd, kontenMediaGet: mediaGet, kontenMediaRemove: mediaRemove, kontenMediaOrder: mediaOrder,
     kontenScreens: screens, kontenScreenGet: screenGet, kontenScreenAdd: screenAdd, kontenScreenName: screenName, kontenScreenRemove: screenRemove,
     kontenPics: pics, kontenPicGet: picGet, kontenPicAdd: picAdd, kontenPicSave: picSave, kontenPicRemove: picRemove, kontenRiset: riset, kontenSource: sourcePick,
+    kontenPapers: papers, kontenPaperNew: paperNew, kontenPaperRemove: paperRemove, kontenPaperUse: paperUse,
     kontenAiWrite: aiWrite, kontenAiInfo: aiInfo, kontenAiAdd: thenInfo(k => engine().add(k)), kontenAiCheck: thenInfo(id => engine().recheck(keyId(id))), kontenAiRemove: thenInfo(id => engine().remove(keyId(id))),
     kontenAiModel: thenInfo((id, m) => engine().setModel(keyId(id), String(m || ''))), kontenAiStep: thenInfo(aiStep), kontenAiAuto: thenInfo(aiAuto), kontenStyleSave: styleSave,
     kontenPushSave: pushSave, kontenPushRemove: pushRemove, kontenPushTest: pushTest,

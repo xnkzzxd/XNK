@@ -29,6 +29,7 @@
 
   // Lucide-style line icons, drawn inline (no library on this page).
   var IC = {
+    book: 'M12 7v14M3 4h6a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H3zM21 4h-6a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h7z',
     again: 'M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5',
     home: 'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z', cal: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4', plus: 'M12 5v14M5 12h14', brush: 'M4 4h16v16H4zM4 15l4-4 4 4 3-3 5 5M15.5 8.5h.01',
     gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4', x: 'M6 6l12 12M18 6 6 18', chev: 'M9 6l6 6-6 6', left: 'M15 6l-6 6 6 6', img: 'M4 4h16v16H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01',
@@ -168,17 +169,19 @@
   }
 
   // ── Frame ──────────────────────────────────────────────────────────────────────────────────────────────────────
-  var TABS = [['home', 'Beranda', 'home'], ['cal', 'Kalender', 'cal'], ['poster', 'Poster', 'brush'], ['app', 'Aplikasi', 'phone'], ['set', 'Setelan', 'gear']];
+  var TABS = [['home', 'Beranda', 'home'], ['cal', 'Kalender', 'cal'], ['poster', 'Poster', 'brush'], ['app', 'Aplikasi', 'phone'], ['riset', 'Riset', 'book'], ['set', 'Setelan', 'gear']];
+  function plusName() { return S.tab === 'app' ? KIND[AP.kind][1] : S.tab === 'riset' ? 'Tambah riset' : 'Post baru'; }
   function frame() {
     var b = function (t) { return '<button type="button" data-act="tab" data-tab="' + t[0] + '"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '>'; };
     var pt = function (t) { return b(t) + icon(t[2], 22) + '<span>' + t[1] + '</span></button>'; };
-    $('tabbar').innerHTML = pt(TABS[0]) + pt(TABS[1]) + '<button type="button" class="fab" data-act="new" aria-label="' + (S.tab === 'app' ? KIND[AP.kind][1] : 'Post baru') + '">' + icon('plus', 24, 2.4) + '</button>' + pt(TABS[2]) + pt(TABS[3]);
+    $('tabbar').innerHTML = pt(TABS[0]) + pt(TABS[1]) + '<button type="button" class="fab" data-act="new" aria-label="' + plusName() + '">' + icon('plus', 24, 2.4) + '</button>' + pt(TABS[2]) + pt(TABS[3]);
     $('side-nav').innerHTML = TABS.map(function (t) { return b(t) + icon(t[2], 20) + t[1] + '</button>'; }).join('');
     var t = today(), name = TABS.filter(function (x) { return x[0] === S.tab; })[0][1];
     $('kicker').textContent = S.tab === 'home' ? dFull(t) : 'XNK Konten';
     $('title').textContent = S.tab === 'home' ? 'XNK Konten' : name;
     document.title = (S.tab === 'home' ? '' : name + ' · ') + 'XNK Konten';
-    $('plus-pc').innerHTML = icon('plus', 18, 2.4) + (S.tab === 'app' ? KIND[AP.kind][1] : 'Post baru');
+    $('plus-pc').innerHTML = icon('plus', 18, 2.4) + plusName();
+    $('book').innerHTML = icon('book', 20); $('book').hidden = S.tab === 'riset';
     $('gear').innerHTML = icon('gear', 20); $('gear').hidden = S.tab === 'set';   // phone: Setelan sits in the header, the bar keeps five places
     syncBtn();
   }
@@ -331,6 +334,7 @@
     if (S.tab === 'poster') { v.innerHTML = viewPoster(); drawTpls(v); return; }
     if (S.tab === 'set') { v.innerHTML = viewSet(); return; }
     if (S.tab === 'app') { v.innerHTML = viewApp(); appLoad(); return; }
+    if (S.tab === 'riset') { v.innerHTML = viewRiset(); rsBind(v, RS.st); return; }
     v.innerHTML = !S.posts ? (S.err ? errBox() : skel(3)) : S.tab === 'cal' ? viewCal() : viewHome();
     if (S.tab === 'cal') wantMonth();
   }
@@ -726,10 +730,11 @@
   var W = null, WHAT = [['carousel', 'Carousel'], ['caption', 'Caption'], ['threads', 'Threads']];   // W = {p, run}
   var ASKED = {};   // post key → the AI's questions, so closing the sheet does not lose them
   /** Step 1: what to write and the idea. Step 2: the papers and the owner's own story. Then the AI writes. */
-  function openAi(p) {
+  /** story = the papers are chosen already: go on with the story questions. */
+  function openAi(p, story) {
     var ok = S.ai.length;
     openLayer({ title: 'Tulis dengan AI', key: '', cls: 'wide', ai: { what: 'carousel', step: 1, n: 6, idea: E.d.idea || E.d.title, fail: '' }, body: '<div class="sheet-body" id="a-box">' + (ok ? '' : '<div class="card"><div class="empty">Belum ada kunci AI yang siap.</div><button type="button" class="row" data-act="ai-keys">' + tile('key') + '<span class="grow t">Tambah kunci</span>' + chev() + '</button></div>') + '</div>',
-      foot: ok ? '<button type="button" class="btn ghost" data-act="ai-back" id="a-back">Kembali</button><button type="button" class="btn primary" data-act="ai-go" id="a-go">Tulis</button>' : '', after: function () { if (ok) drawAi(); }, closed: function () { if (E && ok) { readAi(this.ai); E.d.idea = this.ai.idea; } } });
+      foot: ok ? '<button type="button" class="btn ghost" data-act="ai-back" id="a-back">Kembali</button><button type="button" class="btn primary" data-act="ai-go" id="a-go">Tulis</button>' : '', after: function () { if (ok) drawAi(); if (ok && story) aiReady(this.ai, false, true); }, closed: function () { if (E && ok) { readAi(this.ai); E.d.idea = this.ai.idea; } } });
   }
   function aiPrep(p, o) { return o.what === 'carousel' || !aiSlides(p).length; }   // a caption for slides that exist: they already hold the facts
   function readAi(o) {
@@ -749,7 +754,7 @@
       var src = p.sources || [], qs = ASKED[p.key];
       box.innerHTML = '<div class="two"><div>' + h2('Riset', 'riset') + '<div class="card">' + src.map(function (x) {
         return '<div class="row paper"><a class="grow" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer"><span class="t6">' + esc(x.answer || x.title) + '</span><span class="sub">' + esc([STR[x.strength], x.studies ? x.studies + ' studi' : '', x.by + ' ' + x.year].filter(Boolean).join(' · ')) + '</span></a>' + sw(x.pick, 'ai-src', 'Pakai ' + x.by + ' ' + x.year, ' data-v="' + esc(x.id) + '"') + '</div>';
-      }).join('') + (src.length ? '' : '<div class="empty">' + esc(o.fail || (o.topic === false ? 'Ide ini tidak butuh riset.' : 'Tidak ada riset yang kuat. AI tidak akan membuat klaim.')) + '</div>') + '<button type="button" class="row" data-act="ai-riset">' + icon('again', 20) + '<span class="grow t6">Cari riset lagi</span></button></div></div>' +
+      }).join('') + (src.length ? '' : '<div class="empty">' + esc(o.fail || (o.topic === false ? 'Ide ini tidak butuh riset.' : 'Tidak ada riset yang kuat. AI tidak akan membuat klaim.')) + '</div>') + '<button type="button" class="row" data-act="ai-riset">' + icon('again', 20) + '<span class="grow t6">Cari riset lagi</span></button><button type="button" class="row" data-act="ai-pick">' + icon('book', 20) + '<span class="grow t6">Pilih dari database</span>' + chev() + '</button></div></div>' +
         '<div>' + h2('Ceritamu', 'cerita') + '<div class="form">' + (qs && !E.d.answers ? qs.map(function (q) { return fld(esc(q), '<textarea class="in" rows="2" style="min-height:72px" maxlength="500" data-q="' + esc(q) + '"></textarea>'); }).join('') : fld('Cerita nyata untuk post ini', '<textarea class="in" id="a-story" rows="4" maxlength="1500">' + esc(E.d.answers) + '</textarea>')) + '</div></div></div>';
     }
     aiSay(W ? W.say : '');
@@ -760,13 +765,13 @@
     var o = l.o.ai; b.disabled = !!t; b.textContent = t || (o.step === 1 && aiPrep(E.p, o) ? 'Lanjut' : 'Tulis'); $('a-back').hidden = o.step === 1 || !!t;
   }
   /** Papers and questions for the idea, side by side. again = search once more. */
-  function aiReady(o, again) {
+  function aiReady(o, again, story) {
     var p = E.p, d = E.d, idea = o.idea.trim();
-    if (!again && ((p.sources || []).length || d.answers || (ASKED[p.key] && o.done === idea))) { o.step = 2; drawAi(); return; }
-    W = { p: p, say: '' }; aiSay('Mencari riset…'); o.fail = ''; o.topic = true;
+    if (!again && !story && ((p.sources || []).length || d.answers || (ASKED[p.key] && o.done === idea))) { o.step = 2; drawAi(); return; }
+    W = { p: p, say: '' }; aiSay(story ? 'Menyiapkan…' : 'Mencari riset…'); o.fail = ''; o.topic = true;
     var q = { title: d.title, idea: idea, kind: kindOf(d) };
     stored(p).then(function (id) {
-      return Promise.all([call('kontenRiset', Object.assign({ id: id }, q)).then(function (r) { o.topic = r.topic; merge(p, r); }, function (e) { o.fail = e.message; }),
+      return Promise.all([story ? null : call('kontenRiset', Object.assign({ id: id }, q)).then(function (r) { o.topic = r.topic; merge(p, r); }, function (e) { o.fail = e.message; }),
         again ? null : call('kontenAiWrite', 'ask', q).then(function (r) { ASKED[p.key] = r.questions; }, function () { ASKED[p.key] = null; })]);
     }).then(function () { W = null; o.done = idea; o.step = 2; drawAi(); }, function (e) { W = null; aiSay(''); toast(e.message, 'bad'); });
   }
@@ -915,7 +920,7 @@
   function logout() {
     var n = Object.keys(Q).length + Object.keys(AQ).length;
     if (n && !confirmed('logout')) { toast(n + ' perubahan belum tersimpan. Ketuk Keluar lagi untuk membuangnya.', 'bad'); return; }
-    (px.on ? pushOff().catch(function () {}) : Promise.resolve()).then(function () { px.on = false; Q = {}; qSave(); put(KEY, ''); put(KC, ''); IMG = {}; PIM = {}; PL = null; AP.items = null; AP.kind = 'tip'; AP.at = 0; AQ = {}; aqSave(); S.posts = null; S.role = ''; S.tab = 'home'; history.replaceState({ tab: 'home', d: 0 }, ''); show(); });
+    (px.on ? pushOff().catch(function () {}) : Promise.resolve()).then(function () { px.on = false; Q = {}; qSave(); put(KEY, ''); put(KC, ''); IMG = {}; PIM = {}; PL = null; RS.list = null; RS.hits = null; RS.st = { q: '', topic: '' }; AP.items = null; AP.kind = 'tip'; AP.at = 0; AQ = {}; aqSave(); S.posts = null; S.role = ''; S.tab = 'home'; history.replaceState({ tab: 'home', d: 0 }, ''); show(); });
   }
   var sure = { k: '', at: 0 };
   function confirmed(k) { var ok = sure.k === k && Date.now() - sure.at < 6000; sure = { k: k, at: Date.now() }; return ok; }
@@ -931,6 +936,7 @@
     if (!el || el.disabled) return;
     var a = el.getAttribute('data-act'), val = el.getAttribute('data-v'), k = el.getAttribute('data-k'), t = top(), x = t && t.o.pic;
     if (a.indexOf('ap-') === 0 && appClick(a, el, k, val)) return;
+    if (a.indexOf('rs-') === 0 && rsClick(a, el, k, val)) return;
     switch (a) {
       case 'tab': go(el.getAttribute('data-tab')); break;
       case 'retry': S.err = ''; render(); load(); break;
@@ -938,7 +944,7 @@
       case 'toast': { var f = tFn; $('toast').className = 'toast'; tFn = null; if (f) f(); break; }
       case 'close': back(); break;
       case 'help': { var tip = (el.closest('.sheet') || $('view')).querySelector('[data-tip="' + k + '"]'); tip.hidden = !tip.hidden; el.setAttribute('aria-expanded', String(!tip.hidden)); break; }
-      case 'new': if (S.tab === 'app') { appNew(); break; } openPost(blank(el.hasAttribute('data-day') ? el.getAttribute('data-day') : S.tab === 'cal' && S.view === 'bulan' && S.day.slice(0, 7) === S.ym ? S.day : '', el.getAttribute('data-kind'))); break;
+      case 'new': if (S.tab === 'app') { appNew(); break; } if (S.tab === 'riset' && !el.hasAttribute('data-kind')) { rsNew(); break; } openPost(blank(el.hasAttribute('data-day') ? el.getAttribute('data-day') : S.tab === 'cal' && S.view === 'bulan' && S.day.slice(0, 7) === S.ym ? S.day : '', el.getAttribute('data-kind'))); break;
       case 'post': openPost(byKey(k)); break;
       case 'go': if (E && E.p.key === k) { var ek = k; back(function () { if (byKey(ek)) openGo(byKey(ek)); else toast('Isi dulu postnya.', 'bad'); }); } else openGo(byKey(k)); break;
       case 'calview': S.view = val; render(); break;
@@ -978,6 +984,7 @@
       case 'ai-what': t.o.ai.what = val; press(el); $('a-nw').hidden = val !== 'carousel'; aiSay(''); break;
       case 'ai-back': readAi(t.o.ai); t.o.ai.step = 1; drawAi(); break;
       case 'ai-riset': if (!W) { readAi(t.o.ai); aiReady(t.o.ai, true); } break;
+      case 'ai-pick': if (!W) { readAi(t.o.ai); rsPick(); } break;
       case 'ai-src': { var sp = E.p, ids = []; sp.sources.forEach(function (y) { if (y.id === val) y.pick = !y.pick; if (y.pick) ids.push(y.id); }); el.setAttribute('aria-checked', String(ids.indexOf(val) !== -1)); sp.busy = (sp.busy || Promise.resolve()).then(function () { return call('kontenSource', sp.id, ids); }).then(function (r) { merge(sp, r); }, function (e) { toast(e.message, 'bad'); }); break; }
       case 'ai-go': aiGo(); break;
       case 'cek': cekGaya(el); break;
@@ -1056,6 +1063,7 @@
   });
 
 /*__ISI__*/
+/*__RISET__*/
   // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────────
   readBuka(location.href);
   history.replaceState({ tab: 'home', d: 0 }, '', location.pathname);

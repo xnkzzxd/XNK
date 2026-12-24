@@ -77,14 +77,27 @@ Pakai istilah yang dipakai peneliti di judul riset, bukan terjemahan kata sehari
 ${tried ? 'Pencarian ini hampir tidak menemukan apa-apa, jadi ganti dengan istilah lain yang lebih umum: ' + JSON.stringify(tried) + '\n' : ''}Kalau idenya bukan tentang latihan, gizi, tidur, atau kesehatan, balas {"searches":[]}.
 Balas: {"searches":[[["protein intake","dietary protein"],["resistance training","strength training"],["muscle mass","hypertrophy"]],[["protein"],["resistance training"]]]}` };
 }
+const TOPIC_ASK = '- topic: satu dari otot (latihan beban), protein (protein dan gizi), suplemen, lemak (turun lemak), kardio, pulih (tidur dan pemulihan), cedera (nyeri dan cedera), sehat (penyakit dan kesehatan), lain.';
+/** One paper the owner added by its link: what did it find? */
+function readPrompt(x) {
+  return { system: 'Kamu membaca abstrak riset dengan teliti dan jujur. ' + JSON_ONLY, json: true, maxTokens: 1500, prompt: x.title + ' (' + x.year + ', ' + Rs.TYPES[x.type] + ')\n' + x.abs.slice(0, 5000) + `
+
+Ringkas hasil utamanya.
+- quotes: 1–3 kalimat hasil, disalin PERSIS dari abstrak (bahasa Inggris, jangan diubah satu kata pun).
+- studies: jumlah studi yang digabung (0 kalau tidak disebut), studiesQuote: kalimat tempat angka itu, disalin persis.
+- answer: satu kalimat bahasa Indonesia sederhana, maksimal 25 kata, isinya sama dengan quotes, tidak dilebihkan.
+${TOPIC_ASK}
+Balas: {"papers":[{"n":1,"topic":"protein","answer":"...","quotes":["..."],"studies":0,"studiesQuote":""}]}` };
+}
 function pickPrompt(p, found) {
-  return { system: 'Kamu membaca abstrak riset dengan teliti dan jujur. ' + JSON_ONLY, json: true, maxTokens: 2500, prompt: 'Pertanyaan: ' + [p.title, p.idea].filter(Boolean).join('. ') + '\n\n' + found.map((x, i) => '[' + (i + 1) + '] ' + x.title + ' (' + x.year + ', ' + Rs.TYPES[x.type] + ')\n' + x.abs.slice(0, 2600)).join('\n\n') + `
+  return { system: 'Kamu membaca abstrak riset dengan teliti dan jujur. ' + JSON_ONLY, json: true, maxTokens: 2500, prompt: 'Pertanyaan: ' + [p.title, p.idea].filter(Boolean).join('. ') + '\n\n' + found.map((x, i) => '[' + (i + 1) + '] ' + x.title + ' (' + x.year + ', ' + Rs.TYPES[x.type] + ')\n' + (x.abs || x.quotes.join(' ')).slice(0, 2600)).join('\n\n') + `
 
 Pilih paling banyak 3 yang BENAR-BENAR menjawab pertanyaan itu untuk orang dewasa sehat, yang paling kuat dulu. Tidak ada yang cocok: papers kosong.
 - quotes: 1–3 kalimat hasil, disalin PERSIS dari abstrak (bahasa Inggris, jangan diubah satu kata pun).
 - studies: jumlah studi yang digabung (0 kalau tidak disebut), studiesQuote: kalimat tempat angka itu, disalin persis.
 - answer: satu kalimat bahasa Indonesia sederhana, maksimal 25 kata, isinya sama dengan quotes, tidak dilebihkan.
-Balas: {"papers":[{"n":1,"answer":"...","quotes":["..."],"studies":49,"studiesQuote":"..."}]}` };
+${TOPIC_ASK}
+Balas: {"papers":[{"n":1,"topic":"protein","answer":"...","quotes":["..."],"studies":49,"studiesQuote":"..."}]}` };
 }
 /** One or two short questions, so a personal story is the owner's own (K10). */
 function askPrompt(p) {
@@ -318,4 +331,4 @@ function styleCheck(style, p) {
   return factCheck(p).concat(out);
 }
 
-module.exports = { TITLE_WORDS, longTitles, shortPrompt, shorten, parseTitles, editPrompt, parseEdit, judge, slideLines, editSlides, sentences, editText, PILLAR, LAYOUTS, KIND, COACH_STYLE, searchPrompt, pickPrompt, askPrompt, parseSearch, parsePick, parseAsk, factCheck, EMOJI, PANJANG, cleanStyle, styleText, listOf, carouselPrompt, captionPrompt, threadsPrompt, slidePrompt, stylePrompt, parseJson, parseCarousel, parseSlide, parseCaption, parseThreads, parseStyle, styleCheck };
+module.exports = { TITLE_WORDS, longTitles, shortPrompt, shorten, parseTitles, editPrompt, parseEdit, judge, slideLines, editSlides, sentences, editText, PILLAR, LAYOUTS, KIND, COACH_STYLE, searchPrompt, pickPrompt, readPrompt, askPrompt, parseSearch, parsePick, parseAsk, factCheck, EMOJI, PANJANG, cleanStyle, styleText, listOf, carouselPrompt, captionPrompt, threadsPrompt, slidePrompt, stylePrompt, parseJson, parseCarousel, parseSlide, parseCaption, parseThreads, parseStyle, styleCheck };

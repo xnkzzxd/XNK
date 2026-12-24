@@ -34,11 +34,20 @@ const POSTS = [
 const PAPER = { doi: '10.1136/bjsports-2017-097608', title: 'A systematic review, meta-analysis and meta-regression of the effect of protein supplementation on resistance training-induced gains in muscle mass and strength in healthy adults.', authorString: 'Morton RW, Murphy KT, McKellar SR.', pubYear: '2018',
   journalInfo: { journal: { medlineAbbreviation: 'Br J Sports Med' } }, pubTypeList: { pubType: ['Meta-Analysis', 'Systematic Review'] }, isOpenAccess: 'Y', citedByCount: 900,
   abstractText: 'Data from 49 studies with 1863 participants showed that dietary protein supplementation significantly increased changes in strength and muscle size during prolonged resistance exercise training. Protein supplementation beyond total protein intakes of 1.62 g/kg/day resulted in no further gains in fat-free mass.' };
+/** Another real one (doi 10.1024/0300-9831/a000543), not in the starter set: the paper that gets added by its link. */
+const PAPER2 = { doi: '10.1024/0300-9831/a000543', title: 'Effect of branched-Chain Amino Acid Supplementation on Muscle Soreness following Exercise: A Meta-Analysis.', authorString: 'Fedewa MV, Spencer SO, Williams TD.', pubYear: '2019',
+  journalInfo: { journal: { medlineAbbreviation: 'Int J Vitam Nutr Res' } }, pubTypeList: { pubType: ['Meta-Analysis'] }, isOpenAccess: 'N', citedByCount: 40,
+  abstractText: 'The cumulative results of 37 effects gathered from 8 studies published between 2007 and 2017 indicated that BCAA supplementation reduced DOMS following exercise training. A large decrease in DOMS occurs following BCAA supplementation after exercise compared to a placebo supplement.' };
+const [B1, B2] = PAPER2.abstractText.split(/(?<=training\.) /);
 const [Q1, Q2] = PAPER.abstractText.split(/(?<=training\.) /);
 /** What the fake AI writes, told apart by the prompt. */
 function reply(body) {
   if (/mencari riset/.test(body)) return /booking|jadwal/i.test(body.split('Ide:')[1] || '') ? '{"searches":[]}' : '{"searches":[[["protein intake"],["resistance training"]]]}';
-  if (/membaca abstrak/.test(body)) return JSON.stringify({ papers: [{ n: 1, answer: 'Di atas 1,6 g per kg sehari, tambahan otot tidak makin besar.', quotes: [Q1, Q2], studies: 49, studiesQuote: Q1 }] });
+  if (/membaca abstrak/.test(body)) {
+    if (/branched-Chain/.test(body) && !/\[2\]/.test(body)) return JSON.stringify({ papers: [{ n: 1, topic: 'suplemen', answer: 'BCAA setelah latihan mengurangi pegal dibanding plasebo, dari gabungan 8 studi.', quotes: [B1, B2], studies: 8, studiesQuote: B1 }] });
+    const n = Number((/\[(\d+)\] A systematic review, meta-analysis and meta-regression of the effect of protein/.exec(body) || [0, 1])[1]);
+    return JSON.stringify({ papers: [{ n, topic: 'protein', answer: 'Di atas 1,6 g per kg sehari, tambahan otot tidak makin besar.', quotes: [Q1, Q2], studies: 49, studiesQuote: Q1 }] });
+  }
   if (/2 pertanyaan pendek/.test(body)) return '{"questions":["Pernah ada yang tanya kamu soal protein?","Dulu kamu sendiri makan protein berapa banyak?"]}';
   if (/menulis carousel/.test(body) && /Jenis: Coach/.test(body)) {
     const pic = t => ((body.split(t + ' yang ada')[1] || '').match(/\): \\"([^"\\]+)\\"/) || [])[1] || '';
@@ -86,8 +95,8 @@ async function start(port, o) {
   const eng = engine0();   // the coach engine's own checks and previews, without any coach's data (T-3554)
   const app = createKontenApp({ sql, files, coaches: async () => 12, run: (fn, args, layer) => eng.instance({ tenant: '_', sheets: {}, props: {}, cache: {}, layer }).lookup(fn)(...args) });
   const ai = fakeAi({ [GEM(1)]: { tier: 'paid' }, [GEM(2)]: { tier: 'free' }, [GROQ(1)]: { tier: 'free' } }, reply);
-  const K = createKonten({ app, riset: require(path.join(HERE, 'adapters', 'konten-riset.js')), sql, files, rules: require(path.join(HERE, 'konten', 'rules.js')), write: require(path.join(HERE, 'adapters', 'konten-write.js')),
-    ai: { makeEngine: Ai.makeEngine, names: Ai.aiName, encKey: crypto.randomBytes(32).toString('base64'), fetch: (u, i) => (/ebi\.ac\.uk/.test(u) ? Promise.resolve(new Response(JSON.stringify({ resultList: { result: [PAPER] } }))) : ai(u, i)) },
+  const K = createKonten({ app, riset: require(path.join(HERE, 'adapters', 'konten-riset.js')), papers: require(path.join(HERE, 'adapters', 'konten-papers.js')), sql, files, rules: require(path.join(HERE, 'konten', 'rules.js')), write: require(path.join(HERE, 'adapters', 'konten-write.js')),
+    ai: { makeEngine: Ai.makeEngine, names: Ai.aiName, encKey: crypto.randomBytes(32).toString('base64'), fetch: (u, i) => (/ebi\.ac\.uk/.test(u) ? Promise.resolve(new Response(JSON.stringify({ resultList: { result: [/query=DOI/.test(u) ? PAPER2 : PAPER] } }))) : ai(u, i)) },
     pushKey: 'B' + 'x'.repeat(86), send: async (m) => { pushes.push(m); console.log('push →', m.payload.title, m.payload.body); return 'ok'; } });
   const ask = async (tok, fn, ...a) => { const r = await K.handle(JSON.stringify({ fn, args: fn === 'kontenLogin' ? a : [tok].concat(a) })); if (!r.ok) throw new Error(fn + ': ' + r.error); return r.data; };
   const tok = (await ask('', 'kontenLogin', '123456')).token;

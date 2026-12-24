@@ -19,6 +19,8 @@ var KONTEN = (function () {
   var PILLARS = { data: ['The Data', 30], process: ['The Process', 20], start: ['Start Here', 20], roots: ['The Roots', 15], built: ['Built by a Coach', 15] };
   var MAX_MEDIA = 20;   // Instagram carousel
   // Phase AQ (docs/konten/README.md): two kinds of post on the same accounts, with the owner's rhythm per week.
+  /** The paper database (T-3656): subjects, in the order the page shows them. */
+  var TOPICS = { otot: 'Otot dan kekuatan', protein: 'Protein dan gizi', suplemen: 'Suplemen', lemak: 'Turun lemak', kardio: 'Kardio dan langkah', pulih: 'Tidur dan pemulihan', cedera: 'Nyeri dan cedera', sehat: 'Kesehatan', lain: 'Lainnya' };
   var KINDS = { coach: ['Coach', 2], xnk: ['XNK Coach', 1] };
 
   /** The text that is pasted: caption, an empty line, hashtags. Threads gets its own text when there is one. */
@@ -55,6 +57,6 @@ var KONTEN = (function () {
     var over = counts(p).filter(function (c) { return c.over; })[0];
     return over ? 'Caption ' + over.name + ' kepanjangan: ' + over.n + ' dari ' + over.max + '.' : '';
   }
-  return { NETS: NETS, ORDER: ORDER, STATUS: STATUS, STEPS: STEPS, PILLARS: PILLARS, KINDS: KINDS, MAX_MEDIA: MAX_MEDIA, text: text, tags: tags, length: length, counts: counts, notReady: notReady };
+  return { NETS: NETS, ORDER: ORDER, STATUS: STATUS, STEPS: STEPS, PILLARS: PILLARS, KINDS: KINDS, TOPICS: TOPICS, MAX_MEDIA: MAX_MEDIA, text: text, tags: tags, length: length, counts: counts, notReady: notReady };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = KONTEN;

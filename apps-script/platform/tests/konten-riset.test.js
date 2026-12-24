@@ -88,3 +88,32 @@ test('quote: a sentence the AI copied almost right becomes the real one; a chang
   assert.equal(Rs.realQuote(abs, 'Intakes beyond 1.62 g/kg/day resulted in further gains in fat-free mass.'), '');
   assert.equal(Rs.realQuote(abs, 'Protein makes muscles grow twice as fast in everybody who trains.'), '');
 });
+
+test('kinds: every spelling of Cochrane; a plain review or one study is never strong', () => {
+  const kind = o => Rs.paper(row(o)).type, j = title => ({ journalInfo: { journal: { title } } });
+  assert.equal(kind(j('The Cochrane database of systematic reviews')), 'cochrane');
+  assert.equal(kind({ title: 'Stretching: a systematic review', pubTypeList: { pubType: ['Review'] } }), 'tinjauan');
+  assert.equal(kind({ title: 'Protein and you', pubTypeList: { pubType: ['Review'] } }), 'ulasan'); assert.equal(kind({ title: 'Protein in 12 men', pubTypeList: { pubType: ['Journal Article'] } }), 'studi');
+  const s = (type, abs, n) => Rs.strength({ type, abs }, n);
+  assert.deepEqual([s('ulasan', '', 40), s('studi', '', 40), s('meta', 'Most evidence was of low quality.', 40), s('meta', 'Low certainty for A, moderate-certainty evidence for B.', 40), s('cochrane', 'High-certainty evidence for falls, low-certainty for fractures.', 40)], ['lemah', 'lemah', 'lemah', 'sedang', 'kuat']);
+  assert.deepEqual([Rs.countOf({ abs: 'Twenty-one studies were located and pooled.' }, 21, 'Twenty-one studies were located and pooled.'), Rs.countOf({ abs: 'Twenty-one studies were located and pooled.' }, 20, 'Twenty-one studies were located and pooled.')], [21, 0]);
+});
+
+test('a pasted link: DOI, PubMed, a number; anything else is a question', async () => {
+  for (const [t, id] of [['https://doi.org/10.1136/bjsports-2017-097608', '10.1136/bjsports-2017-097608'], ['doi:10.1016/s0140-6736(18)31809-9.', '10.1016/s0140-6736(18)31809-9'], ['https://pubmed.ncbi.nlm.nih.gov/28698222/', '28698222'], ['PMID: 28698222', '28698222'], ['berapa protein sehari?', ''], ['1,6 g', ''], ['', '']]) assert.equal(Rs.idIn(t), id, t);
+  let url; const f = async u => { url = new URL(u); return new Response(JSON.stringify({ resultList: { result: [row()] } })); };
+  assert.equal((await Rs.byId(f, ['10.1/a"x', '77']))[0].id, '10.1/a'); assert.equal(url.searchParams.get('query'), 'DOI:"10.1/ax" OR (EXT_ID:77 AND SRC:MED)');
+  await assert.rejects(Rs.byId(async () => { throw new Error('x'); }, ['1']), /sedang sibuk/);
+});
+
+test('starter papers: the built file fits its source, and a search finds the right ones', () => {
+  const P = require('../adapters/konten-papers.js'), T = require('../konten/rules.js').TOPICS;
+  assert.equal(new Set(P.LIST.map(x => x.id)).size, P.LIST.length); assert.ok(P.LIST.length >= 60);
+  for (const x of P.LIST) { assert.ok(T[x.topic] && Rs.TYPES[x.type] && x.answer.length <= 240 && x.quotes.length && /^https:\/\//.test(x.url) && x.id === x.id.toLowerCase(), x.id); assert.doesNotMatch(x.answer, /[—–]/, x.id); }
+  for (const t of Object.keys(T).filter(k => k !== 'lain')) assert.ok(P.LIST.some(x => x.topic === t && x.strength === 'kuat'), t);
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'tools', 'konten-papers-src.txt'), 'utf8').split('\n').filter(l => /^10\./.test(l)).map(l => l.split('|')[0].trim().toLowerCase());
+  assert.deepEqual(P.LIST.map(x => x.id).sort(), src.sort(), 'run tools/konten-papers.js after changing the source');
+  const top = s => Rs.match(P.LIST, s).slice(0, 3).map(x => x.topic);
+  assert.ok(top([[['protein supplementation'], ['muscle mass']]]).every(t => t === 'protein')); assert.ok(top([[['creatine'], ['strength']]]).every(t => t === 'suplemen'));
+  assert.deepEqual(Rs.match(P.LIST, [[['zumba'], ['blood']]]), []); assert.deepEqual(Rs.match(null, [[['protein']]]), []);
+});

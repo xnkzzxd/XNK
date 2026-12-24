@@ -121,8 +121,29 @@ create table if not exists hq_content_ai_usage (
 );
 create index if not exists hq_content_ai_usage_at on hq_content_ai_usage (at);
 
+-- The paper database (T-3656): guidelines, reviews and meta-analyses with our own short summary. Starter set: adapters/konten-papers.js.
+create table if not exists hq_content_papers (
+  id         text primary key,                      -- DOI in small letters, or 'pmid<number>'
+  topic      text not null default 'lain',          -- konten/rules.js TOPICS
+  title      text not null,
+  by         text not null default '',
+  year       int  not null default 0,
+  journal    text not null default '',
+  type       text not null,                         -- konten-riset.js TYPES
+  url        text not null,
+  open       boolean not null default false,        -- the whole article is free
+  answer     text not null,                         -- what it found, in Indonesian
+  quotes     jsonb not null default '[]',           -- the sentences behind it, really in the abstract
+  studies    int  not null default 0,
+  strength   text not null check (strength in ('kuat', 'sedang', 'lemah')),
+  abs        text not null default '',              -- the abstract, for the AI to read again ('' = starter set: its sentences are enough)
+  origin     text not null check (origin in ('awal', 'ai', 'sendiri')),
+  gone       boolean not null default false,        -- removed by the owner: the starter set and the AI never bring it back
+  created_at timestamptz not null default now()
+);
+
 create table if not exists hq_content_settings (
-  key   text primary key,                           -- 'style' (the owner's writing style) | 'auto' (steps assigned by themselves)
+  key   text primary key,                           -- 'papers' (version of the starter set) | 'style' (the owner's writing style) | 'auto' (steps assigned by themselves)
   value jsonb not null
 );
 
@@ -134,11 +155,12 @@ alter table hq_content_pictures enable row level security;
 alter table hq_content_ai_keys enable row level security;
 alter table hq_content_ai_steps enable row level security;
 alter table hq_content_ai_usage enable row level security;
+alter table hq_content_papers enable row level security;
 alter table hq_content_settings enable row level security;
 
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    revoke all on hq_content, hq_content_media, hq_content_subs, hq_content_screens, hq_content_pictures, hq_content_ai_keys, hq_content_ai_steps, hq_content_ai_usage, hq_content_settings from anon, authenticated;
+    revoke all on hq_content, hq_content_media, hq_content_subs, hq_content_screens, hq_content_pictures, hq_content_papers, hq_content_ai_keys, hq_content_ai_steps, hq_content_ai_usage, hq_content_settings from anon, authenticated;
     revoke all on sequence hq_content_id_seq, hq_content_ai_usage_id_seq from anon, authenticated;
   end if;
 end $$;
