@@ -681,7 +681,7 @@
       id: event.id,
       start: event.start.toISOString(),
       end: event.end ? event.end.toISOString() : new Date(event.start.getTime() + 3600000).toISOString(),
-      notes: (s && s.notes) || ''
+      notes: s ? s.notes || '' : undefined
     };
     const old = s ? { start: s.start, end: s.end } : null;
     if (s) { s.start = data.start; s.end = data.end; }

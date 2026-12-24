@@ -819,6 +819,9 @@ function landingSignup(landing, signup, origin) {
     ['<div class="row"><span>xnk.web.id/</span><input id="slug"', `<div class="row"><span>${esc(host)}/</span><input id="slug"`],
     // SEO/GEO (2026-12-14): a description that names the offer, and two answer-first questions that AI answer engines and
     // the FAQ rich result can quote as they are (prices from hub-harga.js, never typed here).
+    // T-3181: the coach help page exists only on xnkcoach.id.
+    ['<a href="#masuk">Masuk</a><a href="#tanya">Tanya jawab</a><a href="#aplikasi">Aplikasi</a>',
+      '<a href="#masuk">Masuk</a><a href="#tanya">Tanya jawab</a><a href="/bantuan/">Bantuan</a><a href="#aplikasi">Aplikasi</a>'],
     [LANDING_DESC_OLD, LANDING_DESC_NEW],
     ['<div class="faq">\n', '<div class="faq">\n' + faqPrepend()],
   ];

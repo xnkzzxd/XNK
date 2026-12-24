@@ -100,6 +100,8 @@
 .fin-check svg { width: 16px; height: 16px; stroke-width: 3; }
 .fin-pick.is-on .fin-check { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 .fin-pick.is-on { background: color-mix(in srgb, var(--fg) 5%, var(--surface)) !important; }
+.fin-bill-bar { --bar-bg: var(--bg); position: sticky; bottom: 0; z-index: 2; background: var(--bar-bg); padding: 8px 0; box-shadow: 0 60px 0 var(--bar-bg), 0 110px 0 var(--bar-bg); }   /* bayangan = tutup sela sampai tab bar */
+@media (min-width: 768px) { .fin-bill-bar { --bar-bg: var(--surface); } }
 #fin-bulk { position: sticky; bottom: 0; z-index: 30; }   /* #main-scroll-area keeps room for the tab bar in its padding */
 .fin-bulk-bar { display: flex; align-items: center; gap: 4px; min-height: 64px; padding: 6px 8px 6px 4px; border-radius: 18px; background: var(--ink); color: var(--on-ink); box-shadow: var(--shadow-3); }
 .fin-bulk-x { color: var(--on-ink); }

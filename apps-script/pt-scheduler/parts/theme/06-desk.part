@@ -82,6 +82,9 @@ html.desk .sheet .sheet-head { position: relative; justify-content: center; min-
 html.desk .sheet .sheet-title { font-size: 0.95rem; font-weight: 650; letter-spacing: 0; text-align: center; }
 html.desk .sheet .sheet-head .icon-btn, html.desk .sheet .sheet-head .icon-btn.plain { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; min-width: 28px; border-radius: 6px; background: transparent; color: var(--fg-muted); }
 @media (pointer: coarse) { html.desk .sheet .sheet-head .icon-btn, html.desk .sheet .sheet-head .icon-btn.plain { width: 44px; height: 44px; } }
+html.desk .sheet .sheet-head .pb-hbtns .icon-btn.plain:first-child { right: 41px; }   /* dua tombol di kepala: menu di kiri tombol tutup */
+@media (pointer: coarse) { html.desk .sheet .sheet-head .pb-hbtns .icon-btn.plain:first-child { right: 57px; } }
+html.desk .ch-acts .btn { white-space: nowrap; padding-left: 12px; padding-right: 12px; }
 
 /* Tombol ringkas di perangkat dengan mouse; layar sentuh tetap 44 px */
 @media (pointer: fine) {
@@ -218,12 +221,13 @@ html.desk .seg button.active { color: var(--fg); }
 html.desk .seg .seg-thumb { background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.16), 0 0 0 0.5px rgba(0,0,0,.06); top: 3px; bottom: 3px; border-radius: 7px; }
 @media (pointer: coarse) { html.desk .seg button { min-height: 44px; } }
 /* Saya: perbaikan */
-.ds-static .seg { flex: none; width: 300px; min-width: 0; }
+.ds-static .seg { flex: 0 1 300px; width: auto; min-width: 0; grid-auto-columns: auto; justify-content: stretch; }
 .ds-static > b { min-width: max-content; }
 html.desk .ath-wide > .ath-stats { grid-template-columns: repeat(3, 96px); }
 .ds-badge .shield.on text { fill: var(--surface); }
 html.desk .ath-wide .ath-ribbon { display: none; }   /* level sudah tertulis di kartu */
-.ds-static .seg button { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 10px; }
+html.desk .ds-static .seg button { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 6px; }
+.ds-card:has(> .push-wrap:empty) { display: none; }
 .ds-pt { grid-template-columns: 9rem minmax(0, 1fr) 2.5rem; }
 /* Jadwal: kalender dulu; kartu ringkasan hitam tidak perlu di desktop (bilah judul punya Booking) */
 html.desk #pub-sched-hero { display: none; }
