@@ -4183,7 +4183,7 @@ function pickPrompt(p, found) {
 Pilih paling banyak 3 yang BENAR-BENAR menjawab pertanyaan itu untuk orang dewasa sehat, yang paling kuat dulu. Tidak ada yang cocok: papers kosong.
 - quotes: 1–3 kalimat hasil, disalin PERSIS dari abstrak (bahasa Inggris, jangan diubah satu kata pun).
 - studies: jumlah studi yang digabung (0 kalau tidak disebut), studiesQuote: kalimat tempat angka itu, disalin persis.
-- answer: satu kalimat bahasa Indonesia sederhana, isinya sama dengan quotes, tidak dilebihkan.
+- answer: satu kalimat bahasa Indonesia sederhana, maksimal 25 kata, isinya sama dengan quotes, tidak dilebihkan.
 Balas: {"papers":[{"n":1,"answer":"...","quotes":["..."],"studies":49,"studiesQuote":"..."}]}` };
 }
 /** One or two short questions, so a personal story is the owner's own (K10). */
@@ -4205,10 +4205,10 @@ ${extra(p)}Jumlah slide: ${n} (slide terakhir = penutup).
 ${foto.length ? 'Foto yang ada (nama persis, untuk "photo" atau "pic"): ' + names(foto) + '.\n' : ''}${meme.length ? 'Meme yang ada (nama persis, untuk "pic"; pakai paling banyak 1, hanya kalau lucunya pas): ' + names(meme) + '.\n' : ''}${screens.length ? 'Layar aplikasi yang ada (nama persis, hanya untuk "phone"): ' + screens.map(s => '"' + s.name + '"').join(', ') + '.\n' : ''}
 Aturan slide:
 - Urutan: pertanyaan yang bikin berhenti scroll, masalah yang dikenal pembaca, fakta, cara memakainya, penutup. Satu cerita dari awal sampai akhir, satu pesan per slide.
-- headline: 2–6 kata, tidak pernah lebih. Ditulis sangat besar, jadi pilih kata pendek. Detailnya pindah ke body.
+- headline: 2–6 kata, tidak pernah lebih. Ditulis sangat besar, jadi pilih kata pendek; detailnya pindah ke body. Tulis seperti orang ngomong, bukan judul makalah, huruf besar hanya di awal: "Makin banyak, makin besar?", "Whey itu wajib?", "Hitung punyamu dulu". Jangan: "Tambahan Berlebih Tidak Berpengaruh", "Fokus Pada Angka Cukup".
 - Pakai layout yang berbeda-beda: jangan memakai layout yang sama dua kali berurutan, dan pakai "list" atau "vs" kalau isinya cocok.
 - body: satu atau dua kalimat, maksimal 20 kata, hanya di "title" dan "number". Boleh kosong.
-- hand: tulisan tangan kecil, maksimal 5 kata, huruf kecil. Kosongkan kalau slide itu punya body.
+- hand: tulisan tangan kecil, maksimal 5 kata, huruf kecil, celetukan yang bikin senyum ("ternyata ada batasnya"). Isi di minimal 2 slide "photo", "pic", "phone", "title", atau "end" yang body-nya kosong.
 - layout: ${lay}.
 - paper: nomor Riset yang dipakai slide itu, 0 kalau tidak ada.
 - Slide terakhir wajib "end": ${isCoach(p) ? 'pertanyaan ke pembaca atau ajakan simpan. Bukan jualan.' : 'ajakan coba gratis. URL ditambah otomatis, jangan tulis URL atau "link di bio".'}
@@ -4247,7 +4247,7 @@ function shortPrompt(p, long) {
 /** Puts the shorter titles in place; one that is still too long keeps the old text. Changes slides. */
 function shorten(slides, long, titles) {
   long.forEach((x, n) => {
-    const t = clip(titles[n], 90); if (!t || wordsIn(t) > TITLE_WORDS) return;
+    const t = calm(clip(titles[n], 90)); if (!t || wordsIn(t) > TITLE_WORDS) return;
     if (x.k < 0) slides[x.i].headline = t; else { const h = half(slides[x.i].points[x.k]); slides[x.i].points[x.k] = h[1] ? h[1] + ': ' + t : t; }
   });
   return slides;
@@ -4284,16 +4284,22 @@ function parseCarousel(text, screens, o) {
     if (layout === 'number' && (!/\d/.test(clip(x.headline, 90)) || /^\s*\d+[.)]\s/.test(x.headline) || clip(x.headline, 90).length > 16)) layout = 'title'; // no number, a list number ("1. ...") or a whole sentence
     const points = layout === 'list' ? pointsOf(x, 4) : layout === 'vs' ? pointsOf(x, 2) : [];
     if ((layout === 'list' && points.length < 2) || (layout === 'vs' && points.length < 2)) { layout = 'title'; points.length = 0; }
-    const headline = layout === 'vs' ? '' : clip(x.headline, 90) || clip(pointsOf(x, 1)[0], 90), plainHand = layout === 'list' || layout === 'vs';
+    const headline = layout === 'vs' ? '' : calm(clip(x.headline, 90)) || clip(pointsOf(x, 1)[0], 90), plainHand = layout === 'list' || layout === 'vs';
     const body = layout === 'title' || layout === 'number' ? clip(x.body, 180) : '';
     return { layout, headline, hand: body || plainHand ? '' : clip(x.hand, 40), body, points, screen: layout === 'phone' && screen ? screen.id : '', pic: (layout === 'photo' || layout === 'pic') ? pic.id : '', source: paper && layout !== 'end' && layout !== 'vs' ? Rs.short(paper) : '' };
   });
   return { title: clip(j && j.title, 60), slides };
 }
+/** "Fokus Pada Angka Cukup" → "Fokus pada angka cukup": some AIs write titles the English way. Names in capitals (XNK) stay. */
+function calm(s) {
+  const w = s.split(' ');
+  if (w.length < 3 || !w.every(x => /^[^a-z]/.test(x))) return s;
+  return w.map((x, i) => (i && /^\p{Lu}\p{Ll}/u.test(x) && !/[.?!:]$/.test(w[i - 1]) ? x[0].toLowerCase() + x.slice(1) : x)).join(' ').replace(/\bXNK coach\b/g, 'XNK Coach');
+}
 const pointsOf = (x, n) => (Array.isArray(x.points) ? x.points : []).map(t => clip(t, 60).replace(/^\d+[.)]\s+/, '')).filter(Boolean).slice(0, n);
 /** layout = the kind of the slide that is written again: a list needs its lines, "vs" its two sides, the others a headline. */
 function parseSlide(text, layout) {
-  const j = parseJson(text), headline = j && typeof j.headline === 'string' ? clip(j.headline, 90) : '', points = j ? pointsOf(j, layout === 'vs' ? 2 : 4) : [];
+  const j = parseJson(text), headline = j && typeof j.headline === 'string' ? calm(clip(j.headline, 90)) : '', points = j ? pointsOf(j, layout === 'vs' ? 2 : 4) : [];
   if (layout === 'vs') return points.length === 2 ? { headline: '', hand: '', body: '', points } : null;
   if (!headline || (layout === 'list' && points.length < 2)) return null;
   return layout === 'list' ? { headline, hand: '', body: '', points } : { headline, hand: clip(j.body, 180) ? '' : clip(j.hand, 40), body: clip(j.body, 180), points: [] };

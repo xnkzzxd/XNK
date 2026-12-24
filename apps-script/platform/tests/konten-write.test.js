@@ -101,5 +101,6 @@ test('titles: at most 6 words; longer ones are shortened, or named when that fai
   const long = W.longTitles(s); assert.deepEqual(long.map(x => [x.i, x.k]), [[1, -1], [2, 0]]);
   W.shorten(s, long, ['Satu dua tiga empat lima enam tujuh delapan', 'Whey itu wajib']);
   assert.deepEqual([s[1].headline, s[2].points[0]], ['Satu dua tiga empat lima enam tujuh', 'Mitos: Whey itu wajib']);
+  assert.deepEqual(['Fokus Pada Angka Cukup', 'Coba XNK Coach Gratis', 'COBA GRATIS 14 HARI', 'Protein itu Cukup', 'Kapan? Coba Hari Ini'].map(h => W.parseSlide(JSON.stringify({ headline: h }), 'title').headline), ['Fokus pada angka cukup', 'Coba XNK Coach gratis', 'COBA GRATIS 14 HARI', 'Protein itu Cukup', 'Kapan? Coba hari ini']);
   assert.match(W.factCheck({ slides: s, idea: 'x' })[0], /Judul slide 2 lebih dari 6 kata/);
 });
