@@ -2745,9 +2745,9 @@ function createKonten(o) {
   const need = id => { const n = Number(id); if (!Number.isSafeInteger(n) || n < 1) throw new Error('Post tidak ditemukan.'); return n; };
   const post = r => ({ id: Number(r.id), title: r.title, day: r.day, time: r.time, networks: r.networks ? r.networks.split(',') : [], status: r.status, pillar: r.pillar,
     caption: r.caption, hashtags: r.hashtags, notes: r.notes, threads: r.threads, idea: r.idea, kind: r.kind, answers: r.answers, sources: r.sources || [], approved: !!r.approved_at, postedAt: iso(r.posted_at), by: r.by_role, updatedAt: iso(r.updated_at),
-    nMedia: (r.media || []).length, media: (r.media || []).map(m => ({ id: m.id, type: m.type, w: m.w, h: m.h, thumb: m.thumb || '', poster: !!m.tpl, tpl: m.tpl || '' })) });
+    nMedia: (r.media || []).length, media: (r.media || []).map(m => ({ id: m.id, type: m.type, w: m.w, h: m.h, thumb: m.thumb || '', poster: !!m.tpl, tpl: m.tpl || '', mark: m.mark || '' })) });
   // Lists carry the small picture of the first image only; the editor gets the others with the images themselves.
-  const cols = tx => tx`c.*, (select coalesce(json_agg(json_build_object('id', m.id, 'type', m.type, 'w', m.w, 'h', m.h, 'tpl', coalesce(m.design->>'tpl', ''),
+  const cols = tx => tx`c.*, (select coalesce(json_agg(json_build_object('id', m.id, 'type', m.type, 'w', m.w, 'h', m.h, 'tpl', coalesce(m.design->>'tpl', ''), 'mark', coalesce(m.design->>'mark', ''),
     'thumb', case when m.rn = 1 then m.thumb else '' end) order by m.rn), '[]'::json)
     from (select *, row_number() over (order by pos, created_at) as rn from hq_content_media where content_id = c.id) m) as media`;
   async function one(tx, id) {
@@ -3070,11 +3070,12 @@ function createKonten(o) {
     }
     if (!q.idea && !q.title) throw new Error('Tulis dulu idenya.');
     if (step === 'ask') return ask('caption', Wr.askPrompt(q), Wr.parseAsk, t0);
-    if (step === 'caption') { const c = await ask('caption', Wr.captionPrompt(q), Wr.parseCaption, t0); return Object.assign(c, { caption: withRefs(c.caption, q.sources) }); }
-    if (step === 'threads') return ask('threads', Wr.threadsPrompt(q), Wr.parseThreads, t0);
+    if (step === 'caption') { const c = await ask('caption', Wr.captionPrompt(q), Wr.parseCaption, t0); return Object.assign(c, { caption: withRefs(c.caption, q.sources), issues: Wr.factCheck(Object.assign({}, q, { slides: [], threads: '', caption: c.caption })) }); }
+    if (step === 'threads') { const c = await ask('threads', Wr.threadsPrompt(q), Wr.parseThreads, t0); return Object.assign(c, { issues: Wr.factCheck(Object.assign({}, q, { slides: [], caption: '', threads: c.threads })) }); }
     if (step !== 'carousel') throw new Error('Permintaan tidak valid.');
     [q.screens, q.pics] = await Promise.all([sql`select id, name from hq_content_screens order by created_at desc, name`, usable()]);
-    return ask('carousel', Wr.carouselPrompt(q), t => Wr.parseCarousel(t, q.screens, q), t0);
+    const c = await ask('carousel', Wr.carouselPrompt(q), t => Wr.parseCarousel(t, q.screens, q), t0);
+    return Object.assign(c, { issues: Wr.factCheck(Object.assign({}, q, { slides: c.slides, caption: '', threads: '' })) });
   }
   /** The full references go in the caption by themselves (never written by the AI). */
   function withRefs(caption, sources) {
