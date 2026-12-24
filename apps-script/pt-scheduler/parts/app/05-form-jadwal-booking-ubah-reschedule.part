@@ -519,6 +519,13 @@
     }
     return true;
   }
+  // Kuota paket yang sudah dibooking penuh (hitungan sama dengan _memberQuotaLeft_ di server): jangan bilang "terkirim" dulu, server yang menjawab.
+  function localQuotaFull(member) {
+    const total = parseInt(member.totalSessions, 10);
+    if (!(total > 0)) return false;
+    const now = Date.now(), up = (window.schedules || []).filter(x => String(x.memberId) === String(member.id) && !/^(completed|cancelled|available)$/i.test(x.status || '') && new Date(x.start).getTime() > now).length;
+    return total - (parseInt(member.usedSessions, 10) || 0) - up <= 0;
+  }
   // Optimistic: sesi langsung masuk Jadwalku; ditolak server = sesi dihapus lagi, lembar dibuka dengan pesan/alternatif jam.
   function clientBookFast(form, data, member) {
     clearSchNotice(form);   // panel bentrok/galat lama tidak boleh tertinggal di lembar yang ditutup
@@ -551,7 +558,7 @@
   }
 
   function clientBookSingle(form, btn, data, member) {
-    if (navigator.onLine !== false && localSlotFree(data.start, data.end, data.coachId)) { clientBookFast(form, data, member); return; }
+    if (navigator.onLine !== false && !localQuotaFull(member) && localSlotFree(data.start, data.end, data.coachId)) { clientBookFast(form, data, member); return; }
     const label = hourLabel(data.start, data.coachId);
     const doneText = res => res.duplicate ? 'Jam ini sudah jadi jadwalmu.' : 'Booking terkirim ke coach!';
     schRequest(form, btn, 'Memeriksa…', 'Memeriksa jam ' + label + '…',

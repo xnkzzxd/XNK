@@ -12,7 +12,7 @@
   min-height: 118px;
   box-shadow: var(--shadow-1);
 }
-.kpi .kpi-icon { width: 36px; height: 36px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; }
+.kpi .kpi-icon { flex: 0 1 36px; min-width: 26px; aspect-ratio: 1; align-self: flex-start; border-radius: min(12px, 33%); background: var(--surface-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; }
 .kpi .kpi-label { font-size: var(--fs-xs); font-weight: 600; color: var(--fg-muted); }
 .kpi .kpi-value { font-size: var(--fs-3xl); font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
 .kpi .kpi-note { font-size: var(--fs-2xs); color: var(--fg-muted); font-weight: 600; }
@@ -113,13 +113,14 @@ html.wl-on, html.wl-on body { overflow: hidden; }
 .wl-rest-link svg { width: 16px; height: 16px; }
 .wl-plate { font-variant-numeric: tabular-nums; }
 .wl-tbl { display: flex; flex-direction: column; margin-left: 8px; }
+.wl-form { margin-left: 12px; }
 .wl-tr { display: grid; grid-template-columns: 40px minmax(0, 1fr) 68px 56px 48px; gap: 6px; align-items: center; min-height: 52px; padding: 4px; border-radius: 10px; }
 .wl-tbl.c1 .wl-tr { grid-template-columns: 40px minmax(0, 1fr) 96px 48px; }
 .wl-tbl.c3 .wl-tr { grid-template-columns: 34px minmax(0, 1fr) 60px 48px 44px 48px; }
 .wl-tbl.k-waktu .wl-tr { grid-template-columns: 40px minmax(0, 1fr) 124px 48px; }
 .wl-tbl.k-waktu.c2 .wl-tr { grid-template-columns: 36px minmax(0, 1fr) 118px 44px 48px; }
 .wl-th { min-height: 28px; font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .04em; color: var(--fg-muted); text-align: center; }
-.wl-th span:nth-child(2) { text-align: left; }
+.wl-th span:nth-child(2) { text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .wl-th svg { width: 14px; height: 14px; }
 .wl-tr:nth-child(odd):not(.wl-th):not(.done) { background: var(--surface-2); }
 .wl-tr.done { background: color-mix(in srgb, var(--fg) 12%, transparent); }
@@ -128,6 +129,11 @@ html.wl-on, html.wl-on body { overflow: hidden; }
 .wl-tr.warm .wl-setno { font-style: italic; }
 .wl-prev { min-height: 44px; min-width: 0; padding: 0 4px; border: 0; background: none; color: var(--fg-muted); font-size: var(--fs-sm); font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .wl-prev:disabled { cursor: default; }
+@media (max-width: 380px) {
+  .wl-tbl:not(.c1):not(.c3):not(.k-waktu) .wl-tr { grid-template-columns: 32px minmax(0, 1fr) 60px 48px 48px; gap: 4px; }
+  .wl-prev { padding: 0 2px; }
+  .wl-th span:nth-child(2) { font-size: .5625rem; letter-spacing: 0; }
+}
 .wl-td { position: relative; display: flex; justify-content: center; min-width: 0; }
 .wl-in { width: 100%; min-width: 0; min-height: 44px; padding: 0 4px; border: 1.5px solid transparent; border-radius: 10px; background: var(--surface-3); color: var(--fg); font: inherit; font-size: 1rem; font-weight: 800; text-align: center; }
 .wl-in::placeholder { color: var(--fg-muted); font-weight: 700; opacity: .8; }
@@ -563,8 +569,9 @@ kbd { font-family: var(--font); font-size: .6875rem; font-weight: 700; color: va
 
 /* ── Segmented control ──────────────────────────────────────────────────── */
 .seg { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 4px; border-radius: 14px; background: var(--surface-3); isolation: isolate; }
-.seg button { position: relative; z-index: 1; min-height: 44px; padding: 0 16px; border-radius: 10px; font-weight: 700; font-size: var(--fs-sm); color: var(--fg-muted); transition: color var(--t-base) var(--ease); }
+.seg button { position: relative; z-index: 1; min-height: 44px; padding: 0 16px; white-space: nowrap; border-radius: 10px; font-weight: 700; font-size: var(--fs-sm); color: var(--fg-muted); transition: color var(--t-base) var(--ease); }
 .seg button.active { color: var(--fg); }
+@media (max-width: 380px) { .seg button { padding: 0 6px; } }
 .seg .seg-thumb { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 4px; border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-1); transition: transform var(--t-base) var(--ease-out), width var(--t-base) var(--ease-out); }
 .seg.ink { background: var(--ink); }
 .seg.ink button { color: var(--on-ink-muted); }
