@@ -418,8 +418,8 @@ function createKonten(o) {
     if (step !== 'carousel') throw new Error('Permintaan tidak valid.');
     [q.screens, q.pics] = await Promise.all([sql`select id, name from hq_content_screens order by created_at desc, name`, usable()]);
     const c = await ask('carousel', Wr.carouselPrompt(q), t => Wr.parseCarousel(t, q.screens, q), t0);
-    const long = Wr.longTitles(c.slides);   // one more try for titles that are too long to be drawn big; what is left is named below
-    if (long.length) { const t = await ask('carousel', Wr.shortPrompt(q, long), Wr.parseTitles, t0).catch(() => null); if (t) Wr.shorten(c.slides, long, t); }
+    // The editor's look: claims the papers don't make, odd words, titles too long to be drawn big. Without it the slides stay as written; what is left is named below.
+    Wr.applyFixes(c.slides, await ask('carousel', Wr.editPrompt(q, c.slides), Wr.parseFixes, t0).catch(() => []));
     return Object.assign(c, { issues: Wr.factCheck(Object.assign({}, q, { slides: c.slides, caption: '', threads: '' })) });
   }
   /** The full references go in the caption by themselves (never written by the AI). */

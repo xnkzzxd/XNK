@@ -95,11 +95,16 @@ test('list and two sides: their lines are read, unusable ones become a plain tit
   const W = require('../adapters/konten-write.js');
   assert.deepEqual(W.parseSlide('{"points":["Dulu: A","Sekarang: B"]}', 'vs').points, ['Dulu: A', 'Sekarang: B']); assert.equal(W.parseSlide('{"headline":"A","points":["satu"]}', 'list'), null);
 });
-test('titles: at most 6 words; longer ones are shortened, or named when that fails', () => {
+test('the editor: long titles and wrong claims are replaced in the same shape, unusable fixes are left out', () => {
   const W = require('../adapters/konten-write.js');
   const s = [{ layout: 'title', headline: 'Satu dua tiga empat lima enam', points: [] }, { layout: 'title', headline: 'Satu dua tiga empat lima enam tujuh', points: [] }, { layout: 'vs', headline: '', points: ['Mitos: satu dua tiga empat lima enam tujuh', 'Fakta: pendek'] }];
   const long = W.longTitles(s); assert.deepEqual(long.map(x => [x.i, x.k]), [[1, -1], [2, 0]]);
-  W.shorten(s, long, ['Satu dua tiga empat lima enam tujuh delapan', 'Whey itu wajib']);
+  W.applyFixes(s, [{ n: 2, headline: 'Satu dua tiga empat lima enam tujuh delapan' }, { n: 3, points: ['Mitos: Whey itu wajib', 'Fakta: pendek'] }, { n: 9, headline: 'x' }, null]);
+  const t = [{ layout: 'list', headline: 'Lewat dari itu?', hand: '', body: '', points: ['Tidak tambah otot', 'Hanya jadi kalori'], source: 'Morton' }, { layout: 'number', headline: '1,62 g', hand: '', body: 'Batas maksimalnya.', points: [], source: 'Morton' }, { layout: 'title', headline: 'Udah pas?', hand: 'ingat ya', body: '', points: [], source: '' }];
+  W.applyFixes(t, [{ n: 1, points: ['Otot tidak bertambah lagi', 'Cukup itu cukup'] }, { n: 2, headline: 'Segini cukup', body: 'Di atas ini ototnya tidak bertambah lagi.' }, { n: 3, headline: 'Punyamu sudah pas?', body: 'tambahan' }]);
+  assert.deepEqual(t.map(x => [x.headline, x.hand, x.body, x.points.join('; '), x.source]), [['Lewat dari itu?', '', '', 'Otot tidak bertambah lagi; Cukup itu cukup', 'Morton'], ['1,62 g', '', 'Di atas ini ototnya tidak bertambah lagi.', '', 'Morton'], ['Punyamu sudah pas?', 'ingat ya', '', '', '']]);
+  const src = [{ pick: true, by: 'Morton dkk.', year: 2018, journal: 'BJSM', type: 'meta', answer: 'Cukup', quotes: ['No further gains.'] }];
+  assert.match(W.editPrompt({ kind: 'coach', sources: src }, t).prompt, /No further gains[\s\S]*Kutipan riset/); assert.match(W.editPrompt({ kind: 'coach' }, t).prompt, /tidak ada riset/);
   assert.deepEqual([s[1].headline, s[2].points[0]], ['Satu dua tiga empat lima enam tujuh', 'Mitos: Whey itu wajib']);
   assert.deepEqual(['Fokus Pada Angka Cukup', 'Coba XNK Coach Gratis', 'COBA GRATIS 14 HARI', 'Protein itu Cukup', 'Kapan? Coba Hari Ini'].map(h => W.parseSlide(JSON.stringify({ headline: h }), 'title').headline), ['Fokus pada angka cukup', 'Coba XNK Coach gratis', 'COBA GRATIS 14 HARI', 'Protein itu Cukup', 'Kapan? Coba hari ini']);
   assert.match(W.factCheck({ slides: s, idea: 'x' })[0], /Judul slide 2 lebih dari 6 kata/);

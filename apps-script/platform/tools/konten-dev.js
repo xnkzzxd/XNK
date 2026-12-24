@@ -50,7 +50,7 @@ function reply(body) {
     const S = [['phone', 'Klien booking sendiri', 'tanpa chat', 'Jadwal klien'], ['number', '7 chat', 'untuk satu jadwal'], ['title', 'Jam kosong kelihatan sendiri, klien tinggal pilih', 'beres'], ['phone', 'Aku tinggal buka jadwal', 'semua ada di sini', 'Beranda coach'], ['title', 'Waktuku balik ke latihan', 'bukan ke chat'], ['title', 'Sesi pindah? Klien geser sendiri', ''], ['title', 'Satu aplikasi', ''], ['title', 'Semua coach bisa', ''], ['title', 'Coba dulu', '']];
     return JSON.stringify({ title: 'Booking tanpa chat', slides: S.slice(0, n - 1).concat([['end', 'COBA GRATIS 14 HARI', 'lalu gratis untuk 3 klien']]).map(x => ({ layout: x[0], headline: x[1], hand: x[2], screen: x[3] || '' })) });
   }
-  if (/memendekkan judul/.test(body)) return '{"titles":["Klien tinggal pilih jam"]}';
+  if (/memeriksa slide/.test(body)) return JSON.stringify({ fixes: /3\. Jam kosong kelihatan sendiri/.test(body) ? [{ n: 3, headline: 'Klien tinggal pilih jam' }] : [] });
   if (/menulis ulang SATU/.test(body)) return '{"headline":"Klien pilih jam sendiri","hand":"aku tinggal latih"}';
   if (/menulis caption/.test(body) && /Jenis: Coach/.test(body)) return JSON.stringify({ caption: 'Protein itu penting, tapi ada batasnya.\n\nSekitar 1,6 g per kg berat badan sehari sudah cukup buat kebanyakan orang yang latihan beban.\n\nPunyamu berapa gram?', hashtags: '#protein #latihanbeban #gym' });
   if (/menulis caption/.test(body)) return JSON.stringify({ caption: 'Dulu satu jadwal bisa tujuh chat.\n\nSekarang klienku pilih jam sendiri, aku tinggal datang.\n\nCoba gratis di xnkcoach.id/daftar', hashtags: '#personaltrainer #coachpt #ptindonesia' });
