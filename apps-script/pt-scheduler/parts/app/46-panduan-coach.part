@@ -1,0 +1,167 @@
+  // ── Langkah pertama coach baru (T-3181, D80): layar gelap, satu tombol disorot, tiga langkah ─────────────────────────
+  // Server mengirim `tour` di getAdminBootstrap hanya untuk akun yang mendapat panduan (PanduanCoach.gs). Tombol yang disorot
+  // adalah tombol aslinya: ditekan = layar aslinya terbuka, panduan menunggu sampai layar itu ditutup, lalu lanjut.
+  // sel = target berurutan: yang paling belakang dan terlihat yang disorot (halaman Jam kerja → tombol Ubah).
+  const TOUR = [
+    { k: 'klien', t: 'Tambah klien pertama', sel: ['.cl-new'],
+      go: function () { window.navigate('clients'); }, ok: function () { return window.members.length > tour.from; } },
+    { k: 'jam', t: 'Atur jam kerja', sel: ['#coach-hours', '#hours-edit'],
+      go: function () { window.navigate('coaches'); window.coachTab('coach'); }, ok: function () { return tour.saved && ((window._hoursAvailAt || 0) > tour.saved || Date.now() - tour.saved > 8000); } },   // tunggu halaman jam digambar ulang
+    { k: 'bagikan', t: 'Bagikan halaman', sel: ['#coach-page'], when: function () { return !!window.pageUrl; },
+      go: function () { window.navigate('coaches'); window.coachTab('coach'); }, ok: function () { return tour.opened; } }
+  ];
+  const tour = { info: null, run: false, replay: false, k: '', from: 0, saved: 0, opened: false, paused: false, hold: 0, seen: '', shown: '', box: '', tick: 0, el: null, start: 0 };
+  function tourLeft() { return TOUR.filter(x => tour.info.done.indexOf(x.k) === -1 && (!x.when || x.when())); }
+  function tourSteps() { return TOUR.filter(x => !x.when || x.when()); }
+  function tourSeen(el) { return !!el && el.getClientRects().length > 0 && el.getBoundingClientRect().width > 0; }
+  function tourTarget() {
+    const s = TOUR.find(x => x.k === tour.k), inHours = ui.detail === 'hours';
+    for (let i = s.sel.length - 1; i >= 0; i--) {
+      if (i === 0 && ui.detail) return null;                 // panel detail lain menutupi halaman
+      if (i > 0 && !inHours) continue;
+      const el = document.querySelector(s.sel[i]);
+      if (tourSeen(el)) return el;
+    }
+    return null;
+  }
+  /** Ada layar lain yang sedang dipakai: panduan menunggu di belakang. */
+  function tourBusy() { return ui.sheetOn || ui.wlOn || !!$('wa-prompt') || !$('admin-login').classList.contains('hide'); }
+
+  /** Dipanggil sesudah data panel datang. info: null = akun tanpa panduan, undefined = server lama. */
+  window.tourMaybe = function (info) {
+    if (tour.replay || !info) return;
+    if (tour.info) info.done = info.done.concat(tour.info.done);   // langkah yang simpanannya masih di jalan
+    if (TOUR.every(x => info.done.indexOf(x.k) !== -1)) info.end = true;
+    tour.info = info;
+    if (info.end || tour.run || tour.paused || !tourLeft().length) return;
+    clearTimeout(tour.start);
+    tour.start = setTimeout(function () {
+      if (tour.run || ui.mode !== 'admin' || !_lsGet(ADMIN_TOKEN_KEY) || tourBusy() || ui.detail || window.currentView !== 'dashboard') return;
+      tourNext();
+    }, 900);
+  };
+  function tourSave() {
+    if (tour.replay) return;
+    optimistic({ q: { mode: 'admin', fn: 'saveCoachTour', args: [tour.info.done.slice()] }, ok: false, label: 'Panduan' });
+  }
+  function tourNext() {
+    const s = tourLeft()[0];
+    if (!s) {
+      tourStop();
+      tour.info.end = true;
+      if (tour.info.done.length < TOUR.length) { tour.info.done = TOUR.map(x => x.k); tourSave(); }
+      window.navigate('dashboard');
+      window.showToast('Siap dipakai. Selamat melatih!');
+      return;
+    }
+    Object.assign(tour, { run: true, k: s.k, from: window.members.length, saved: 0, opened: false, hold: 0, shown: '' });
+    window.closeDetail();
+    s.go();
+    clearInterval(tour.tick);
+    tour.tick = setInterval(tourTick, 300);   // hanya selama panduan berjalan: target bisa digambar ulang, lembar bisa ditutup
+  }
+  function tourDone() {
+    tour.info.done.push(tour.k);
+    if (tour.info.done.length >= TOUR.length) tour.info.end = true;
+    tourSave();
+    tourHide();
+    tourNext();
+  }
+  function tourTick() {
+    if (!tour.run) return;
+    if (ui.mode !== 'admin' || !_lsGet(ADMIN_TOKEN_KEY)) { tourStop(); return; }
+    if (document.hidden) return;
+    if (tourBusy()) { tourHide(); return; }
+    if (TOUR.find(x => x.k === tour.k).ok()) { tourDone(); return; }
+    if (tour.saved || (Date.now() < tour.hold && ui.detail !== 'hours')) { tourHide(); return; }
+    const el = tourTarget();
+    if (!el) { tourHide(); return; }
+    const r = el.getBoundingClientRect(), at = [r.left, r.top].map(Math.round).join();
+    if (tour.el !== el && at !== tour.seen) { tour.seen = at; return; }   // panel masih bergeser: tunggu diam dulu
+    tourDraw(el);
+  }
+  function tourHide() {
+    if (!ui.tourOn) return;
+    ui.tourOn = false; tour.el = null; tour.box = '';
+    $('tour-layer').classList.add('hide');
+    syncBack();
+  }
+  function tourStop() { clearInterval(tour.tick); tour.run = false; tourHide(); tour.replay = false; }
+  function tourDraw(el) {
+    const layer = $('tour-layer');
+    if (!ui.tourOn || tour.el !== el) {
+      const list = tourSteps(), s = TOUR.find(x => x.k === tour.k), fresh = !ui.tourOn || tour.shown !== tour.k;
+      tour.el = el; tour.box = ''; tour.shown = tour.k;
+      ui.tourOn = true;
+      layer.classList.remove('hide');
+      if (fresh) {
+        setHTML(layer, '<button type="button" class="tour-spot" id="tour-spot" onclick="window.tourTap()" aria-label="' + h(s.t) + '"></button>' +
+          '<div class="tour-card" id="tour-card"><div class="row-between"><span class="tour-n num">' + (list.indexOf(s) + 1) + '/' + list.length + '</span>' +
+          '<button type="button" class="icon-btn plain" onclick="window.tourEnd()" aria-label="Tutup panduan">' + icon('x') + '</button></div>' +
+          '<h2 class="tour-t" id="tour-title">' + h(s.t) + '</h2>' +
+          '<div class="btn-row"><button type="button" class="btn btn-outline" onclick="window.tourSkip()">Lewati</button>' +
+          '<button type="button" class="btn btn-primary" id="tour-go" onclick="window.tourTap()">Buka</button></div></div>');
+        paintIcons();
+        try { $('tour-go').focus({ preventScroll: true }); } catch (e) {}
+      }
+      try { el.scrollIntoView({ block: 'center' }); } catch (e) {}
+      syncBack();
+    }
+    tourPlace(el);
+  }
+  /** Lubang di atas target; kartu di bawahnya, di atas bila tidak muat. Menulis gaya hanya bila letaknya berubah. */
+  function tourPlace(el) {
+    const r = el.getBoundingClientRect(), pad = 6, gap = 14, m = 16, vw = window.innerWidth, vh = window.innerHeight;
+    const card = $('tour-card'), cw = card.offsetWidth, ch = card.offsetHeight;
+    const box = [r.left, r.top, r.width, r.height, vw, vh, cw, ch].map(Math.round).join();
+    if (box === tour.box) return;
+    tour.box = box;
+    const top = Math.max(2, r.top - pad), left = Math.max(2, r.left - pad), right = Math.min(vw - 2, r.right + pad), bottom = Math.min(vh - 2, r.bottom + pad);
+    Object.assign($('tour-spot').style, { left: left + 'px', top: top + 'px', width: (right - left) + 'px', height: (bottom - top) + 'px',
+      borderRadius: ((parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0) + pad) + 'px' });
+    const below = bottom + gap + ch + m <= vh;
+    card.style.left = Math.max(m, Math.min(vw - cw - m, (left + right - cw) / 2)) + 'px';
+    card.style.top = (below ? bottom + gap : Math.max(m, top - gap - ch)) + 'px';
+  }
+  window.addEventListener('resize', function () { if (ui.tourOn && tourSeen(tour.el)) tourPlace(tour.el); });
+
+  window.tourTap = function () {
+    const el = tour.el;
+    if (!ui.tourOn || !el) return;
+    if (tour.k === 'bagikan') tour.opened = true;
+    tourHide();
+    tour.hold = Date.now() + 2500;   // halaman Jam kerja menunggu server sebentar
+    el.click();
+  };
+  window.tourSkip = function () { if (tour.run) tourDone(); };
+  /** Tombol ×: selesai, tidak muncul lagi (bisa dibuka lagi dari Pengaturan → Akun). */
+  window.tourEnd = function () {
+    if (!tour.run) return;
+    tour.info = { done: TOUR.map(x => x.k), end: true };
+    tourSave(); tourStop();
+  };
+  /** Back / Esc: disembunyikan sampai panel dibuka lagi. */
+  window.tourPause = function () { tour.paused = true; tourStop(); };
+  window.tourReplay = function () {
+    tourStop();
+    Object.assign(tour, { replay: true, info: { done: [], end: false } });
+    tourNext();
+  };
+  window.tourCardHtml = function () {
+    if (!tour.info || !tour.info.end) return '';
+    return '<div class="card-flat" data-tidy-skip><div class="row-between"><p class="li-title">Panduan langkah pertama</p>' +
+      '<button type="button" class="btn btn-outline btn-sm" id="tour-replay" onclick="window.tourReplay()">Buka</button></div></div>';
+  };
+  const saveHoursTour = window.saveHours;
+  window.saveHours = function () { if (tour.run) tour.saved = Date.now(); return saveHoursTour.apply(this, arguments); };
+  document.addEventListener('keydown', function (e) {
+    if (!ui.tourOn) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); window.tourPause(); }
+    else if (e.key === 'Tab') {
+      const f = Array.prototype.slice.call($('tour-card').querySelectorAll('button'));
+      e.preventDefault();
+      f[(f.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+    }
+  }, true);
+})();
+</script>
