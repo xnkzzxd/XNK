@@ -101,3 +101,25 @@ test('USD prices match docs/world/Prices.md', () => {
   assert.equal(harga.SETUP.custom.usd, 149);
   assert.equal(harga.EXTRA_COACH_USD, 15);
 });
+
+test('English Terms, Privacy Policy and DPA: built with the flag, support email from the build only', () => {
+  const s = require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'build-signup.js'));
+  const files = s.legalEnFiles({ support: 'help@example.com' });
+  assert.deepEqual(Object.keys(files).sort(), ['en/dpa/index.html', 'en/privacy/index.html', 'en/terms/index.html']);
+  for (const [f, h] of Object.entries(files)) {
+    assert.ok(h.includes('<html lang="en">'), f);
+    assert.ok(h.includes('<a href="mailto:help@example.com">help@example.com</a>'), f + ' support email');
+    assert.ok(!/__[A-Z_]+__/.test(h), f);
+  }
+  const p = files['en/privacy/index.html'];
+  assert.ok(/no password or code/.test(p), 'number-only client login stated plainly');
+  assert.ok(/Standard Contractual Clauses/.test(p) && /Singapore/.test(p));
+  assert.ok(/complain to a data protection authority/.test(p));
+  assert.ok(s.legalEnFiles({ contact: 'https://wa.me/620000000000' })['en/terms/index.html'].includes('contact XNK Coach'), 'no email = contact link');
+  for (const f of ['en/terms/index.html', 'en/privacy/index.html', 'en/dpa/index.html']) {
+    assert.ok(fs.existsSync(path.join(on, f)), f + ' in the build');
+    assert.ok(!fs.existsSync(path.join(off, f)), f + ' not without the flag');
+  }
+  // No email address in the page sources (it comes from the repo variable XNK_SUPPORT_EMAIL).
+  for (const n of ['en-terms.html', 'en-privacy.html', 'en-dpa.html']) assert.ok(!/@[a-z0-9-]+\.[a-z]/i.test(fs.readFileSync(path.join(ROOT, 'apps-script', 'platform', 'site', n), 'utf8')), n);
+});

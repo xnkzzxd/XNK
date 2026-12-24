@@ -212,7 +212,15 @@ function buildXnkcoach(opts) {
     if (su.missing.length) throw new Error('build-xnkcoach: English sign-up text missing in i18n/site-en.json: ' + su.missing.slice(0, 5).join(' | '));
     fs.mkdirSync(path.join(out, 'en', 'signup'), { recursive: true });
     fs.writeFileSync(path.join(out, 'en', 'signup', 'index.html'), su.html);
-    redirects += '/en /en/ 301\n/en/signup /en/signup/ 301\n';
+    // English Terms, Privacy Policy and DPA (support email from the build, never from code).
+    const legal = require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'build-signup.js')).legalEnFiles({ support: opts.support, contact: hubCfg && hubCfg.contactUrl });
+    for (const [f, body] of Object.entries(legal)) { fs.mkdirSync(path.dirname(path.join(out, f)), { recursive: true }); fs.writeFileSync(path.join(out, f), body); }
+    if (fs.existsSync(path.join(out, 'sitemap.xml'))) {
+      const sm = fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8');
+      const add = ['/en/terms/', '/en/privacy/', '/en/dpa/'].filter(u => !sm.includes(`<loc>${ORIGIN}${u}</loc>`)).map(u => `  <url><loc>${ORIGIN}${u}</loc></url>\n`).join('');
+      if (add) fs.writeFileSync(path.join(out, 'sitemap.xml'), sm.replace('</urlset>', add + '</urlset>'));
+    }
+    redirects += '/en /en/ 301\n/en/signup /en/signup/ 301\n/en/terms /en/terms/ 301\n/en/privacy /en/privacy/ 301\n/en/dpa /en/dpa/ 301\n';
   }
   // The market's planned addresses (Open.md §2) lead to the existing search: the coach list in the landing's Masuk sheet (#masuk opens it) and the city pages.
   if (opts.hub) redirects += '/cari /#masuk 301\n/cari/ /#masuk 301\n/kota/:city /personal-trainer/:city/ 301\n/kota/:city/ /personal-trainer/:city/ 301\n';
@@ -244,6 +252,7 @@ if (require.main === module) {
   const hq = hqi >= 0 ? !!args.splice(hqi, 1) : false;
   const eni = args.indexOf('--en-site');  // T-3406: English front page at /en/ (off until Zan opens it)
   const enSite = eni >= 0 ? !!args.splice(eni, 1) : process.env.XNK_EN_SITE === 'true';
-  const out = buildXnkcoach({ outDir: args[0] ? path.resolve(args[0]) : undefined, exec, hub, engine, sitekey, signups: signups && path.resolve(signups), hq, enSite, release: release && path.resolve(release) });
+  const support = process.env.XNK_SUPPORT_EMAIL || '';   // Zan 24 Dec: the support address on English pages
+  const out = buildXnkcoach({ outDir: args[0] ? path.resolve(args[0]) : undefined, exec, hub, engine, sitekey, signups: signups && path.resolve(signups), hq, enSite, support, release: release && path.resolve(release) });
   console.log('xnkcoach: ' + path.relative(process.cwd(), out));
 }
