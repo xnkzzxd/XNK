@@ -201,3 +201,14 @@ test('signup: the first-steps guide goes only to coaches who sign up while its s
     assert.equal((await store.load('budi-fit')).props.COACH_TOUR, tour ? 'baru' : undefined);
   }
 });
+
+test('signup: code count', async () => {
+  const { su, mails } = rig();
+  const s = await su.start(FORM, '1.1.1.1');
+  const right = codeOf(mails[0]);
+  const wrong = Array.from({ length: 30 }, (_, i) => String(100000 + i)).filter(c => c !== right);
+  const r = await Promise.all(wrong.map(code => su.verify({ id: s.id, code }).then(() => 'ok', e => e.message)));
+  assert.equal(r.filter(m => /Sisa \d kali/.test(m)).length, 4);
+  assert.equal(r.filter(m => m === 'ok').length, 0);
+  await assert.rejects(su.verify({ id: s.id, code: right }), /terlalu sering/);
+});

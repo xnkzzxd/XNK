@@ -110,7 +110,7 @@ function buildDomains(opts) {
       if (typeof files[at] !== 'string' || files[at].split(icon).length !== 2) throw new Error('build-app: ' + c.domain + '/' + at + ' tanpa ' + icon);
       files[at] = files[at].replace(icon, icon + '<link rel="manifest" href="/' + dir + 'manifest.webmanifest"><link rel="apple-touch-icon" href="' + touch + '">');
       const title = '<meta name="apple-mobile-web-app-title" content="' + c.brand.replace(/"/g, '&quot;') + '">';
-      files[at] = files[at].replace(title, '<meta name="apple-mobile-web-app-title" content="' + (dir ? name : PANEL_NAME).replace(/"/g, '&quot;') + '">');
+      files[at] = files[at].replace(title, () => '<meta name="apple-mobile-web-app-title" content="' + (dir ? name : PANEL_NAME).replace(/"/g, '&quot;') + '">');
       files[dir + 'manifest.webmanifest'] = manifest('/' + dir, name, icons);
     }
     // T-3551: the coach's own download page (Vinna's apps, keys "<slug>-coach" and "<slug>" in android/apps.json).
@@ -125,6 +125,7 @@ function buildDomains(opts) {
     for (const f of ROOT_FILES) files[f] = fs.readFileSync(path.join(ROOT, f));
     files['.well-known/assetlinks.json'] = assetLinks();   // Phase AO: the coach's Android apps open it full screen
     files['robots.txt'] = 'User-agent: *\nDisallow: /\n';
+    files['_headers'] = HEADERS;
     files['wrangler.jsonc'] = JSON.stringify({
       name: 'xnkcoach-d-' + c.slug, compatibility_date: '2026-12-01',
       assets: { directory: '.', not_found_handling: '404-page', html_handling: 'auto-trailing-slash' },
@@ -225,6 +226,8 @@ function isolate(files, slug, kind, salt) {
 // default). Both copies share the coach's storage prefix (one login) and ONE service worker: the Indonesian folder's worker
 // also serves en/ (PAGES, extra ASSETS), so a device never holds two push subscriptions. A tiny script right after the
 // storage shim opens the copy picked in localStorage `xnk_lang` (part 41 sets it) before the app starts.
+// Cloudflare sends these with every page: other sites cannot show ours inside a frame, and files keep their type.
+const HEADERS = '/*\n  X-Frame-Options: SAMEORIGIN\n  X-Content-Type-Options: nosniff\n';
 const ID_GUARD = "try{if(localStorage.getItem('xnk_lang')==='en'){document.documentElement.style.visibility='hidden';location.replace('en/'+location.search+location.hash);}}catch(e){}";
 const EN_GUARD = "try{var l=localStorage.getItem('xnk_lang');if(l==='id'){document.documentElement.style.visibility='hidden';location.replace('../'+location.search+location.hash);}else if(l!=='en')localStorage.setItem('xnk_lang','en');}catch(e){}";
 function patchConfig(text, fn) {
@@ -331,6 +334,7 @@ function build(opts) {
   coachFiles['manifest.webmanifest'] = manifest('/', PANEL_NAME, PANEL_ICONS);
   for (const [out, name, host] of [[files, 'xnkcoach-app', 'app.xnkcoach.id'], [coachFiles, 'xnkcoach-coach', 'coach.xnkcoach.id']]) {
     out['robots.txt'] = 'User-agent: *\nDisallow: /\n';
+    out['_headers'] = HEADERS;
     out['.well-known/assetlinks.json'] = assetLinks();   // the apps are for logged-in people; xnkcoach.id is the public site
     for (const f of ROOT_FILES) out[f] = fs.readFileSync(path.join(ROOT, f));
     out['wrangler.jsonc'] = JSON.stringify({
@@ -366,7 +370,7 @@ function write(outDir, files) {
   }
 }
 
-module.exports = { build, buildDomains, write, readCoaches, isolate, addEnglish, assetLinks, RESERVED, ENGINE, APP_ORIGIN, COACH_ORIGIN };
+module.exports = { HEADERS, build, buildDomains, write, readCoaches, isolate, addEnglish, assetLinks, RESERVED, ENGINE, APP_ORIGIN, COACH_ORIGIN };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

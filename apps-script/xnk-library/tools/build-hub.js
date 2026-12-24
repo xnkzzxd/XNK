@@ -506,7 +506,7 @@ function brandPage(files, dir, c, kind) {
       `.auth-logo:has(.logo-mark),.avatar:has(>.logo-mark){background:transparent!important;box-shadow:none!important}` +
       `.auth-logo>.logo-mark,.avatar>.logo-mark{width:100%!important;height:100%!important;border-radius:inherit}</style>`);
   }
-  if (/<\/head>/.test(html)) html = html.replace('</head>', head.join('\n') + '\n</head>');
+  if (/<\/head>/.test(html)) html = html.replace('</head>', () => head.join('\n') + '\n</head>');
   files[idx] = html;
   files[dir + 'manifest.webmanifest'] = manifestFor(c, dir.endsWith('klien/') ? `/${c.slug}/klien/` : `/${c.slug}/`, kind);
   // Logo ikut salinan offline service worker (baris ASSETS ada sejak Fase AAA; tidak ketemu = dilewati).
@@ -682,7 +682,7 @@ function landingFiles(hub, opts) {
     // T-2241/T-2242: kartu coach membuka halaman info; logo (bila ada) atau huruf pertama di atas warna aksen coach.
     // T-2260: tempat latihan (nama · kota) di bawah nama; data-city / data-q untuk cari dan saring kota di halaman.
     const low = s => s.toLowerCase();
-    landing = landing.replace('<!--COACHES-->', listed.map(c =>
+    landing = landing.replace('<!--COACHES-->', () => listed.map(c =>
       `<a class="card coach" href="${esc(c.infoUrl || pageRel(c))}" data-city="${c.place ? esc(low(c.place.city)) : ''}" ${c.country ? `data-cc="${esc(c.country)}" ` : ''}${c.online ? 'data-online="1" ' : ''}data-q="${esc(low([c.brand, c.slug].concat(c.aliases || [], c.place ? [c.place.name, c.place.city] : []).join(' ')))}">` +
       `<span class="av${c.accent ? ' acc-' + c.accent : ''}${c.logoFile ? ' logo' : ''}" aria-hidden="true">` +
       (c.logoFile ? `<img src="${pages ? '' : base}/${c.slug}/logo.${c.logoFile.ext}" alt="" width="48" height="48">` : esc(c.brand.trim().charAt(0).toUpperCase() || '?')) + '</span>' +
@@ -715,7 +715,7 @@ function landingFiles(hub, opts) {
     const find = listed.length >= 2 ? '<div class="find"><label class="row" for="coach-q" style="margin:0;font-weight:400"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>' +
       '<input id="coach-q" type="search" autocomplete="off" placeholder="Cari nama coach, tempat, atau kota" aria-label="Cari coach"></label>' + chips + '</div>' : '';
     if (!landing.includes('<!--FIND-->')) throw new Error('build-hub: <!--FIND--> tidak ada di hub-site/index.html');
-    landing = landing.replace('<!--FIND-->', find);
+    landing = landing.replace('<!--FIND-->', () => find);
   } else {
     landing = landing.replace(sec, '').split('<a href="#coach">Coach</a>').join('').replace('Bisa juga dicari lewat tombol Masuk, atau tanyakan', 'Bisa juga ditanyakan');
   }

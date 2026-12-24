@@ -279,3 +279,47 @@ test('coach keuangan gelombang 3: bukti bayar klien coach lain tidak terlihat da
   assert.equal(r.ok, true, r.error);
   assert.equal(env.call('getFinancePage', owner, mm, yy, true).claims.map(c => c.id).join(), 'BK-B');
 });
+
+test('coach: updateMemberProfile dan addTask memakai ID klien yang benar', () => {
+  const { env, tokA } = twoCoaches();
+  const before = env.memberRow('PT-B').slice();
+  const body = { name: 'Lain', phone: '6289999999999', goal: 'x', totalSessions: 1, usedSessions: 0, coachId: 'C-1' };
+  for (const ids of [{ memberId: 'PT-A', id: 'PT-B' }, { memberId: 'PT-B', id: 'PT-A' }, { id: 'PT-B' }, { memberId: 'PT-A' }]) {
+    const r = post(env, 'updateMemberProfile', [tokA, Object.assign({}, ids, body)]);
+    assert.equal(r.ok, false, JSON.stringify(ids));
+    assert.match(r.error, /Klien tidak ditemukan/);
+  }
+  assert.deepEqual(env.memberRow('PT-B').slice(), before);
+  assert.equal(post(env, 'updateMemberProfile', [tokA, Object.assign({ id: 'PT-A' }, body)]).ok, true);
+  assert.equal(post(env, 'addTask', [tokA, { id: 'PT-A', memberId: 'PT-B', title: 'x', category: 'lain' }]).ok, false);
+});
+
+test('coach: hitungan login', () => {
+  const { env } = twoCoaches();
+  let checked = 0;
+  for (let i = 0; i < 30; i++) {
+    const r = post(env, 'adminLogin', [String(500000 + i)]);
+    if (r.error === 'PIN salah.') checked++;
+    if (i % 5 === 4) post(env, 'adminLogin', ['111111']);
+  }
+  assert.equal(checked, 10);
+});
+
+test('coach: ulasan dan cuti di bootstrap, Beranda Coach dan getAdminMore', () => {
+  const { env, owner, tokA, tokB } = twoCoaches();
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+  env.ss.seed('SessionRatings', [
+    ['ID', 'Schedule ID', 'Member ID', 'Tanggal', 'Bintang', 'Komentar', 'Izin Testimoni', 'Dibuat Pada'],
+    ['RTG-1', 'SCH-B1', 'PT-B', today, 2, 'rahasia Budi', '', new Date().toISOString()],
+  ]);
+  const hold = post(env, 'setClientHold', [owner, 'PT-B', { jenis: 'cuti', mulai: inDays(20).slice(0, 10), sampai: inDays(28).slice(0, 10), catatan: '' }, {}]);
+  assert.equal(hold.ok, true, hold.error);
+  for (const fn of ['getAdminBootstrap', 'getCoachHub', 'getAdminMore']) {
+    const a = JSON.stringify(post(env, fn, [tokA]));
+    assert.ok(!/rahasia Budi|PT-B|Budi/.test(a), fn);
+  }
+  assert.equal(post(env, 'getCoachHub', [tokA]).data.feedback.count, 0);
+  assert.equal(post(env, 'getCoachHub', [tokB]).data.feedback.count, 1);
+  assert.equal(post(env, 'getCoachHub', [owner]).data.feedback.count, 1);
+  assert.equal(post(env, 'getAdminBootstrap', [tokB]).data.holds.length, 1);
+});

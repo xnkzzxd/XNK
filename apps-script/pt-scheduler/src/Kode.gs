@@ -419,8 +419,7 @@ function adminLogin(pin) {
     throw new Error('Terlalu banyak percobaan PIN salah. Coba lagi dalam 10 menit.');
   }
   const coachHit = _safeEqual_(String(pin == null ? '' : pin).trim(), stored) ? null : _coachByPin_(String(pin == null ? '' : pin).trim());
-  if (coachHit) {   // Fase AE: PIN coach → token yang membawa ID coach
-    cache.remove('admin_login_fails');
+  if (coachHit) {   // Fase AE: PIN coach → token yang membawa ID coach.
     return {
       token: _issueToken_({ r: 'admin', c: String(coachHit.id), v: _coachPinVersion_(coachHit.id), exp: Date.now() + _numProp_('ADMIN_SESSION_DAYS', ADMIN_SESSION_DAYS) * 86400000 }),
       me: { role: 'coach', coachId: String(coachHit.id), name: coachHit.name }
@@ -8739,9 +8738,9 @@ function _workoutHubList_() {
 }
 
 function _feedbackSummary_(nowMs) {
-  const names = {};
-  _getMembersAll_().forEach(function(m) { names[String(m.id).trim()] = m.name; });
-  const all = _readSheetRows_('SessionRatings', _ratingFromRow_, null).filter(function(r) { const t = new Date(r.dibuat).getTime(); return !isNaN(t) && nowMs - t <= 30 * 86400000; })
+  const names = {}, scoped = !!_scopeCoach_();
+  _scopeMembers_(_getMembersAll_()).forEach(function(m) { names[String(m.id).trim()] = m.name; });   // lingkup coach
+  const all = _readSheetRows_('SessionRatings', _ratingFromRow_, null).filter(function(r) { const t = new Date(r.dibuat).getTime(); return (!scoped || names[r.memberId] != null) && !isNaN(t) && nowMs - t <= 30 * 86400000; })
     .sort(function(a, b) { return a.dibuat < b.dibuat ? 1 : -1; });
   const avg = all.length ? Math.round(all.reduce(function(s, r) { return s + r.bintang; }, 0) / all.length * 10) / 10 : null;
   return { count: all.length, avg: avg, recent: all.slice(0, 5).map(function(r) { return { name: names[r.memberId] || r.memberId, tanggal: r.tanggal, bintang: r.bintang, komentar: r.komentar }; }) };

@@ -74,3 +74,16 @@ test('sign-up: the online tick is stored as COACH_ONLINE and read back by the pu
   assert.equal(list[0].country, 'GB');
   assert.ok(!('online' in list[1]));
 });
+
+test('a coach name with $ or quotes is shown as typed and never changes the page around it', () => {
+  const name = 'Fit $\' $` $& "x" onclick="a';
+  const h = read(build([{ slug: 'dolar', brand: name, place: { name, city: 'Depok $\'' } }]), 'index.html');
+  assert.equal(h.split('</html>').length, 2);
+  assert.equal(h.split('<!doctype html>').length + h.split('<!DOCTYPE html>').length, 3);
+  assert.ok(!/ onclick="a/.test(h));
+  assert.ok(h.includes('Fit $\' $` $&amp; &quot;x&quot; onclick=&quot;a'));
+});
+
+test('every site is sent with headers that keep other sites from framing it', () => {
+  assert.match(read(build(), '_headers'), /X-Frame-Options: SAMEORIGIN/);
+});
