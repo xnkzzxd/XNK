@@ -18,5 +18,3 @@
     return '<div class="card-flat stack" data-tidy-skip>' + row('help-open', 'Bantuan', HELP_URL, 'circle-help', 'Buka') +
       (chat ? row('help-chat', 'Chat XNK', chat, 'message-circle', 'Chat') : '') + '</div>';
   };
-})();
-</script>
