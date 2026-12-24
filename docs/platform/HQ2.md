@@ -29,7 +29,11 @@ The owner's new `/adminxnk` on xnkcoach.id, rebuilt clean on the `hq_*` tables. 
   `XNK_READONLY_SCOPE=panel`; `_readonlyGate_` then refuses only admin functions (`_apiAdmin_` in Api.gs).
 - **Tell the coach**: a switch on each save (`notify` argument). Email now; push through `o.notifyPush` (wave 3).
 - **Referral** (D77): `refRecord(invited, inviter)` (sign-up `?ajak=`, wave 3). When the invited coach pays the first
-  bill, the inviter gets 1 free month (due + 1 month) on the daily tick; waits while the inviter has no paid period.
+  bill, the inviter gets 1 free month on the daily tick (`rewardOf` in hq2.js):
+  - paid plan → due day + 1 month (a plan past its grace days: one month from today);
+  - no paid plan → one month of **Pro**, then Free again (Zan, 24 Dec 2026). A running trial or free access ends first; a second
+    paying invite adds a month. Stored as free access with reason `Bonus undangan`;
+  - lifetime, complimentary or free forever → nothing, and the panel does not promise it (`invite.reward = ''`).
 - **Change log**: every change in `hq_log` (when, coach, what, owner / sistem, told yes / no).
 
 ## One source for what the coach gets
@@ -85,8 +89,8 @@ sheet and shows the reason. Token in `sessionStorage` (`xnkhq:token`). Rekening 
 | --- | --- |
 | Bridge | `worker/index.ts` `hqBridge`: two coach calls are answered with HQ data. `getHqInfo` (new stub in `BayarPaket.gs`, only checks the admin token) and `requestPlanPay` (the browser's `quoted` is dropped and replaced by HQ's quote; a bad code answers "Kode promo tidak valid."). Apps Script never calls HQ |
 | Quote | `hq2.js` `coachInfo(slug, {quotes, code})`: per tier and cycle `{normal, price, months, code}`, the code check, the coach's free access / discount, the invite link, one banner. It never records a code use (that happens when the bill is paid). Discounts stack: coach discount first, then the code, never below Rp 0 |
-| Panel | `parts/app/34-bayar-paket.part`: promo code box, strike-through normal price, "Gratis sampai …", "Ajak coach" row (copies the invite link), banner `#hq-band` at the top (closable per message, `xnk_hq_bn`, checked at most every 10 min, owner only) |
-| Referral | `xnkcoach.id/daftar?ajak=<slug>` → `signup.js` `refer` → `hq2.refRecord`; the inviter gets one free month after the invited coach's first paid bill |
+| Panel | `parts/app/34-bayar-paket.part`: promo code box, strike-through normal price, "Gratis sampai …", "Ajak coach" row, also in Coach → Profil (opens a sheet: counts, WhatsApp / share, copy link; the light `getHqInfo` answer carries `invite`), banner `#hq-band` at the top (closable per message, `xnk_hq_bn`, checked at most every 10 min, owner only) |
+| Referral | `xnkcoach.id/daftar?ajak=<slug>` → `signup.js` `refer` → `hq2.refRecord`; the inviter's free month: see Rules above |
 | Notice | "Beri tahu coach": `hubNotify(HUB_SECRET, {title, body})` in `BayarPaket.gs` makes one coach push, group `paket` (on by default, quiet hours apply). Email is sent by the engine the same way as the other HQ mails |
 | Off | Everything is inert until `hq_settings.HQ2_LIVE = '1'` (wave 4); before that the panel shows the old price list and no banner |
 | Demo | `demo/?bayarhq`: fake HQ answer (20 % coach discount, code `HEMAT50`, a banner, invite link) |
