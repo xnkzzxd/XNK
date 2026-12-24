@@ -3386,6 +3386,27 @@ async function contrastReport(page) {
     await context.close();
   })().catch(sectionCrash);
 
+  // ── T-3180 (D77): ajak coach — baris di Coach → Profil, lembar bagikan, tanpa janji bila tidak ada hadiah ──────────
+  console.log('Ajak coach');
+  await (async () => {
+    const env = seededEnv(), adminTok = env.adminToken();
+    const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: adminTok }, { viewport: MOBILE, wait: 1500 });
+    await page.evaluate(() => { window.navigate('coaches'); window.coachTab('coach'); });
+    check(!(await page.$('#coach-invite')), 'no answer from XNK HQ = no row');
+    const show = v => page.evaluate(x => { window.hqInvite = x; window.updateCoachUI(); }, Object.assign({ link: 'https://xnkcoach.id/daftar?ajak=budi', invited: 2, paid: 1, free: 1 }, v));
+    await show({ reward: '' });
+    check(!/gratis/.test(await page.textContent('#coach-invite')), 'lifetime coach: no free month promised');
+    await show({ reward: 'pro' });
+    check(/1 bulan Pro gratis/.test(await page.textContent('#coach-invite')), 'coach without a paid plan: a month of Pro');
+    await page.click('#coach-invite');
+    await page.waitForTimeout(400);
+    const s = await page.evaluate(() => ({ t: document.getElementById('cpm-body').textContent, wide: document.documentElement.scrollWidth - innerWidth, small: [...document.querySelectorAll('#cpm-body button, #cpm-body a')].filter(e => e.getBoundingClientRect().height < 43.5).length }));
+    check(/2Diajak1Bayar1Bulan gratis/.test(s.t) && /daftar\?ajak=budi/.test(s.t), 'sheet: counts and the coach\'s own link');
+    check(s.wide <= 1 && !s.small, 'sheet: no sideways scroll, rows at least 44 px');
+    noErrors(errors);
+    await context.close();
+  })().catch(sectionCrash);
+
   // ── T-3501: halaman klien — lima tab × tujuh lebar × dua tema, semua grafik terlihat ──────────
   console.log('Halaman klien (T-3501): lebar, tema, kontras');
   await (async () => {

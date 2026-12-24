@@ -281,9 +281,10 @@
         q[t][c] = { normal: n, price: p, months: 0, code: code === 'HEMAT50' ? 'HEMAT50' : '' };
       });
     });
-    var out = { on: true, banner: { id: 1, text: 'Diskon 20% untuk coach sampai akhir bulan.' }, invite: 'https://xnkcoach.id/daftar?ajak=demo' };
+    var out = { on: true, banner: { id: 1, text: 'Diskon 20% untuk coach sampai akhir bulan.' }, 
+      invite: { link: 'https://xnkcoach.id/daftar?ajak=demo', invited: 3, paid: 1, free: 1, reward: /[?&]ajakpro\b/.test(location.search) ? 'pro' : 'bill' } };
     if (req.quotes) {
-      out.quotes = q; out.discount = { pct: 20, note: 'Diskon coach 20%' };
+      out.quotes = q; out.discount = { kind: 'pct', value: 20 };
       if (code) out.code = code === 'HEMAT50' ? { ok: true, code: code, kind: 'pct', value: 50, months: 0 } : { ok: false, msg: 'Kode tidak ditemukan.' };
     }
     return out;
@@ -4547,6 +4548,10 @@ button.quote-card > .li-sub { margin: 0; }
 .pp-invite > svg:last-child { color: var(--fg-muted); }
 .pp-invite > span { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .pp-invite > span > span { font-size: var(--fs-sm); color: var(--fg-muted); }
+.cells-inv { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; text-align: center; padding-bottom: 8px; }
+.cells-inv > div + div { border-left: 1px solid var(--border); }
+.cells-inv b { display: block; font-size: var(--fs-2xl); line-height: 1.2; }
+.cells-inv span { font-size: var(--fs-sm); color: var(--fg-2); }
 .hq-band { align-items: center; }
 .hq-band .ro-tx { flex: 1; }
 .hq-band .icon-btn { flex: none; margin: -8px -8px -8px 0; }
@@ -12795,6 +12800,7 @@ div.nb-row { cursor: default; }
     }
     // 2026-12-18 (Zan): halaman publik coach (profil, tempat, paket, jam kosong) untuk dibagikan ke calon klien.
     if (window.pageUrl) html += '<button type="button" class="card-flat list-item interactive" id="coach-page" style="width:100%;margin-bottom:16px;text-align:left" onclick="window.pageShareOpen()">' + icon('share-2') + '<span class="grow"><span class="li-title" style="display:block">Bagikan halaman saya</span><span class="li-sub truncate" style="display:block">' + h(String(window.pageUrl).replace(/^https:\/\//, '').replace(/\/$/, '')) + '</span></span>' + icon('chevron-right') + '</button>';
+    html += window.inviteRowHtml();   // D77: ajak coach lain
     if (window.posterOn !== false) html += '<button type="button" class="card-flat list-item interactive" id="coach-poster" style="width:100%;margin-bottom:16px;text-align:left" onclick="window.posterOpen()">' + icon('image') + '<span class="grow"><span class="li-title" style="display:block">Buat poster</span><span class="li-sub">Promo paket, slot kosong, profil, testimoni, hasil coaching</span></span>' + icon('chevron-right') + '</button>';   // Fase AG
     if (!list.length) {
       html += emptyState('dumbbell', 'Belum ada coach', 'Tambahkan coach untuk mulai membagi sesi.');
@@ -12815,18 +12821,18 @@ div.nb-row { cursor: default; }
     loadHub();
     if (ctab === 'ulasan' && window.rvReport) window.rvReport();
   }
+  const shareRow = (ic, title, sub, attr) => '<' + (attr.indexOf('href=') === 0 ? 'a ' : 'button type="button" ') + attr + ' class="card-flat list-item interactive" style="width:100%;text-align:left;text-decoration:none;color:inherit">' + icon(ic) +
+      '<span class="grow"><span class="li-title" style="display:block">' + title + '</span>' + (sub ? '<span class="li-sub truncate" style="display:block">' + sub + '</span>' : '') + '</span></' + (attr.indexOf('href=') === 0 ? 'a' : 'button') + '>';
   // Bagikan halaman saya: lembar kecil dengan Bagikan (bila HP punya lembar bagikan), WhatsApp, Salin link, Buka halaman.
   // Pesan WhatsApp dikirim coach sendiri lewat wa.me (tanpa API).
   window.pageShareOpen = function () {
     const url = String(window.pageUrl || ''); if (!url) return;
     const text = 'Lihat profil, paket, dan jam kosong saya, lalu booking di sini:';
-    const row = (ic, title, sub, attr) => '<' + (attr.indexOf('href=') === 0 ? 'a ' : 'button type="button" ') + attr + ' class="card-flat list-item interactive" style="width:100%;text-align:left;text-decoration:none;color:inherit">' + icon(ic) +
-      '<span class="grow"><span class="li-title" style="display:block">' + title + '</span>' + (sub ? '<span class="li-sub truncate" style="display:block">' + sub + '</span>' : '') + '</span></' + (attr.indexOf('href=') === 0 ? 'a' : 'button') + '>';
     let body = '<div class="stack" style="gap:8px">';
-    if (navigator.share) body += row('share-2', 'Bagikan…', 'Instagram, WhatsApp, dan aplikasi lain', 'onclick="window.pageShareGo()"');
-    else body += row('message-circle', 'Kirim lewat WhatsApp', 'Pilih kontak atau grup', 'href="https://wa.me/?text=' + h(encodeURIComponent(text + ' ' + url)) + '" target="_blank" rel="noopener"');
-    body += row('copy', 'Salin link', h(url.replace(/^https:\/\//, '').replace(/\/$/, '')), 'onclick="window.pageCopy()"');
-    body += row('external-link', 'Buka halaman', 'Lihat seperti calon klien', 'href="' + h(url) + '" target="_blank" rel="noopener"');
+    if (navigator.share) body += shareRow('share-2', 'Bagikan…', 'Instagram, WhatsApp, dan aplikasi lain', 'onclick="window.pageShareGo()"');
+    else body += shareRow('message-circle', 'Kirim lewat WhatsApp', 'Pilih kontak atau grup', 'href="https://wa.me/?text=' + h(encodeURIComponent(text + ' ' + url)) + '" target="_blank" rel="noopener"');
+    body += shareRow('copy', 'Salin link', h(url.replace(/^https:\/\//, '').replace(/\/$/, '')), 'onclick="window.pageCopy()"');
+    body += shareRow('external-link', 'Buka halaman', 'Lihat seperti calon klien', 'href="' + h(url) + '" target="_blank" rel="noopener"');
     body += '</div><p class="hint" style="margin-top:12px">Calon klien melihat profil, tempat, paket, dan jam kosong, lalu daftar dan booking sendiri.</p>';
     $('cpm-title').textContent = 'Halaman saya';
     setHTML('cpm-body', body);
@@ -26674,12 +26680,6 @@ div.nb-row { cursor: default; }
     ppInfoLoad(v).then(function () { ppDraw(); });
   };
   window.ppCodeClear = function () { pp.code = ''; pp.codeBusy = true; ppDraw(); ppInfoLoad('').then(function () { ppDraw(); }); };
-  window.ppInviteCopy = function () {
-    const l = pp.info && pp.info.invite && pp.info.invite.link;
-    if (!l) return;
-    try { navigator.clipboard.writeText(l).then(function () { window.showToast('Tautan disalin'); }, function () { window.showToast(l); }); } catch (e) { window.showToast(l); }
-  };
-
   function ppDraw() {
     const body = $('pp-body'), foot = $('pp-foot');
     if (!body) return;
@@ -26707,8 +26707,41 @@ div.nb-row { cursor: default; }
   function ppInviteHtml() {
     const v = pp.info && pp.info.invite;
     if (!v) return '';
-    return '<button type="button" class="pp-invite" onclick="window.ppInviteCopy()">' + icon('user-plus') + '<span><b>Ajak coach</b><span>Dapat 1 bulan gratis per coach yang bayar' + (v.invited ? ' · ' + v.invited + ' diajak' : '') + '</span></span>' + icon('copy') + '</button>';
+    window.hqInvite = v;
+    return '<button type="button" class="pp-invite" onclick="window.inviteOpen()">' + icon('user-plus') + '<span><b>Ajak coach</b><span>' + h(inviteSub(v)) + '</span></span>' + icon('chevron-right') + '</button>';
   }
+
+  // D77: ajak coach lain. window.hqInvite = {link, invited, paid, free, reward} dari getHqInfo; reward 'bill' = tagihan mundur
+  // sebulan, 'pro' = sebulan Pro (tanpa paket berbayar), '' = tidak ada hadiah (lifetime), jadi tidak dijanjikan.
+  function inviteSub(v) {
+    return v.reward === '' ? 'Bagikan link daftar' : v.reward === 'pro' ? '1 bulan Pro gratis per coach yang bayar' : '1 bulan gratis per coach yang bayar';
+  }
+  window.inviteRowHtml = function () {
+    const v = window.hqInvite;
+    if (!v || !v.link || (window.isCoachRole && window.isCoachRole())) return '';
+    return '<button type="button" class="card-flat list-item interactive" id="coach-invite" style="width:100%;margin-bottom:16px;text-align:left" onclick="window.inviteOpen()">' + icon('user-plus') + '<span class="grow"><span class="li-title" style="display:block">Ajak coach</span><span class="li-sub">' + h(inviteSub(v)) + '</span></span>' + icon('chevron-right') + '</button>';
+  };
+  const INVITE_TEXT = 'Saya pakai XNK Coach untuk jadwal, program, dan booking klien. Coba gratis 14 hari di sini:';
+  window.inviteOpen = function () {
+    const v = window.hqInvite;
+    if (!v || !v.link) return;
+    let body = '<div class="stack" style="gap:8px">';
+    if (v.invited) body += '<div class="cells-inv">' + [[v.invited, 'Diajak'], [v.paid, 'Bayar']].concat(v.reward === '' && !v.free ? [] : [[v.free, 'Bulan gratis']]).map(function (x) { return '<div><b class="num">' + (Number(x[0]) || 0) + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>';
+    if (navigator.share) body += shareRow('share-2', 'Bagikan…', 'Instagram, WhatsApp, dan aplikasi lain', 'onclick="window.inviteGo()"');
+    else body += shareRow('message-circle', 'Kirim lewat WhatsApp', 'Pilih kontak atau grup', 'href="https://wa.me/?text=' + h(encodeURIComponent(INVITE_TEXT + ' ' + v.link)) + '" target="_blank" rel="noopener"');
+    body += shareRow('copy', 'Salin link', h(v.link.replace(/^https:\/\//, '')), 'onclick="window.inviteCopy()"') + '</div>';
+    $('cpm-title').textContent = 'Ajak coach';
+    setHTML('cpm-body', body);
+    paintIcons();
+    openSheet('sheet-cp-more');
+  };
+  window.inviteGo = function () {
+    navigator.share({ title: 'Ajak coach', text: INVITE_TEXT, url: window.hqInvite.link }).catch(function () {});
+  };
+  window.inviteCopy = function () {
+    const l = window.hqInvite.link;
+    try { navigator.clipboard.writeText(l).then(function () { window.closeModal(); window.showToast('Link disalin.'); }, function () { window.showToast(l); }); } catch (e) { window.showToast(l); }
+  };
 
   function ppDrawPick(body, foot) {
     const d = pp.data, r = d.req, cur = (window.adminPlan || {}).tier;
@@ -26946,7 +26979,12 @@ div.nb-row { cursor: default; }
     if (hqBn.busy || Date.now() - hqBn.at < 10 * 60e3 || ui.mode !== 'admin') return;
     if (window.isCoachRole && window.isCoachRole()) return;
     hqBn.busy = true;
-    adminCall('getHqInfo', {}).then(function (i) { hqBn.busy = false; hqBn.at = Date.now(); hqBannerDraw(i && i.on ? i.banner : null); },
+    adminCall('getHqInfo', {}).then(function (i) { 
+      hqBn.busy = false; hqBn.at = Date.now(); hqBannerDraw(i && i.on ? i.banner : null);
+      const had = JSON.stringify(window.hqInvite || null);
+      window.hqInvite = (i && i.on && i.invite) || null;
+      if (had !== JSON.stringify(window.hqInvite) && window.updateCoachUI) window.updateCoachUI();
+    },
       function () { hqBn.busy = false; hqBn.at = Date.now(); });
   };
   // ── Keuangan Gelombang 3: klien bayar dari portal ────────────────────────────────────────────────────────────────

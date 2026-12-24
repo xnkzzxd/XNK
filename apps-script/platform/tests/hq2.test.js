@@ -321,6 +321,50 @@ else {
     assert.ok(log.some(l => /Banner dihentikan/.test(l.what)));
   });
 
+  test('hq2: referral for a coach without a paid plan = one month of Pro; trial first; lapsed plan from today; lifetime nothing', async () => {
+    const { call, hq2, clock } = await setup();
+    const refs = async () => (await hq2.tick({ force: true })).refs.map(r => r.invited);
+    const paid = async (slug, inviter) => {
+      await call('hqCoachAdd', { name: slug, slug, email: slug + '@contoh.id', start: 'starter' });
+      await hq2.refRecord(slug, inviter);
+      await call('hqPaySave', slug, {}, false);
+    };
+    const until = async s => (await call('hqCoach', s)).free;
+    // Free: Pro at once, ends by itself, back to Free.
+    await call('hqPlanSave', 'ani', { tier: 'free' }, false);
+    assert.equal((await hq2.coachInfo('ani', {})).invite.reward, 'pro');
+    await paid('satu', 'ani');
+    assert.deepEqual(await refs(), ['satu']);
+    const end = P.addDays_(P.addMonths_(day(T0), 1), -1);
+    let f = await until('ani');
+    assert.deepEqual([f.tier, f.until, f.after], ['pro', end, 'free']);
+    assert.deepEqual(await refs(), [], 'given once');
+    // A second paying invite adds a month to the same Pro period.
+    await paid('dua', 'ani');
+    assert.deepEqual(await refs(), ['dua']);
+    assert.equal((await until('ani')).until, P.addMonths_(end, 1));
+    // Trial: waits, then starts on the last trial day without a gap.
+    const last = day(T0, 3);
+    await call('hqPlanSave', 'budi', { tier: 'free' }, false);
+    await call('hqTrialSave', 'budi', { until: last }, false);
+    await paid('tiga', 'budi');
+    assert.deepEqual(await refs(), [], 'trial still running');
+    clock.set(T0 + 3 * 864e5);
+    assert.deepEqual(await refs(), ['tiga']);
+    f = await call('hqCoach', 'budi');
+    assert.deepEqual([f.free.tier, f.free.until, f.trial], ['pro', P.addMonths_(last, 1), '']);
+    // A plan past its grace days: the free month counts from today.
+    await call('hqPlanSave', 'satu', { tier: 'starter', cycle: 'bulanan', due: '2026-10-01' }, false);
+    await paid('empat', 'satu');
+    assert.deepEqual(await refs(), ['empat']);
+    assert.equal((await call('hqCoach', 'satu')).due, P.addMonths_(day(T0, 3), 1));
+    // Lifetime: no promise and nothing given.
+    await call('hqPlanSave', 'dua', { tier: 'pro', cycle: 'lifetime' }, false);
+    assert.equal((await hq2.coachInfo('dua', {})).invite.reward, '');
+    await paid('lima', 'dua');
+    assert.deepEqual(await refs(), []);
+  });
+
   test('hq2: coach panel info (wave 3): prices with the coach discount, a code in or out, banner, invite link', async () => {
     const { hq2, call } = await setup();
     await call('hqDiscSave', 'budi', { kind: 'pct', value: 20, bills: 2 }, false);
@@ -341,7 +385,8 @@ else {
     assert.deepEqual([c.code.ok, c.code.msg, c.quotes.pro.bulanan.price], [false, 'Kode promo tidak dikenal.', 319200]);
     // Nothing is recorded by looking: the code is still unused.
     assert.equal((await call('hqCodes')).codes.find(x => x.code === 'HEMAT50').uses, 0);
-    assert.deepEqual(await hq2.coachInfo('budi', {}), { on: true, banner: a.banner });
+    assert.deepEqual(await hq2.coachInfo('budi', {}), { on: true, banner: a.banner, invite: a.invite });
+    assert.deepEqual(a.invite, { link: 'https://xnkcoach.id/daftar?ajak=budi', invited: 0, paid: 0, free: 0, reward: 'bill' });
   });
 
   test('hq2: the daily tick waits for the switch (HQ2_LIVE) and 06:00 WIB, once a day', async () => {
