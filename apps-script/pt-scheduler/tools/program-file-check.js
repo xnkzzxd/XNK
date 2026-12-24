@@ -1,6 +1,6 @@
 'use strict';
 // Phase AP (T-3601): builds the program file (Kirim program) in a real browser on the demo build and checks it:
-//   - panel and portal open the sheet, the PDF holds one 1240 × 1754 JPEG per page, pictures are the same pages,
+//   - panel and portal open the sheet, the PDF holds one 1860 × 2631 JPEG per page, pictures are the same pages,
 //   - no text runs past the right edge or into the footer, also with very long names and 7 days × 12 exercises,
 //   - one day can be picked; the phone number is nowhere in the message; no JavaScript errors.
 // Rebuild the demo first (node apps-script/pt-scheduler/tools/build-demo.js).
@@ -74,8 +74,8 @@ const HUGE = Array.from({ length: 7 }, (_, d) => ({ hari: 'Hari ' + (d + 1) + ' 
     check(await page.locator('#sheet-kirim:not(.hide)').count() === 1, 'the sheet opens');
     let r = await build('mixed program');
     const s = (r.imgs[0] || Buffer.alloc(0)).toString('latin1');
-    check(s.startsWith('%PDF-1.4') && (s.match(/\/Type \/Page /g) || []).length === r.pages && (s.match(/\/Width 1240 \/Height 1754/g) || []).length === r.pages, 'PDF: one A4 picture per page, ' + Math.round(s.length / 1024) + ' KB');
-    check(s.length / Math.max(1, r.pages) < 500 * 1024, 'PDF stays small enough for WhatsApp');
+    check(s.startsWith('%PDF-1.4') && (s.match(/\/Type \/Page /g) || []).length === r.pages && (s.match(/\/Width 1860 \/Height 2631/g) || []).length === r.pages, 'PDF: one A4 picture per page, ' + Math.round(s.length / 1024) + ' KB');
+    check(s.length / Math.max(1, r.pages) < 700 * 1024, 'PDF stays small enough for WhatsApp');
     if (OUT && r.imgs[0]) fs.writeFileSync(path.join(OUT, mode + '-' + r.name[0]), r.imgs[0]);
     await page.evaluate(() => window.krFmt('jpg'));
     r = await build('pictures');

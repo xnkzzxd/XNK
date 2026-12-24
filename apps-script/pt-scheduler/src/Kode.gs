@@ -7647,7 +7647,11 @@ function _parseProgramDays_(input) {
 function _programItemFromRow_(r) {
   const it = { n: Number(r[4]), gerakan: String(r[5]), set: Number(r[6]) || 0, rep: String(r[7]), catatan: String(r[8] || ''), video: String(r[9] || ''), exId: String(r[11] || '') };
   // Fase U: nama manual yang persis sama dengan pustaka (atau alias coach) memakai Exercise ID itu.
-  if (!it.exId && it.gerakan) it.exId = _exResolve_('', it.gerakan, '', '').exId;
+  if (!it.exId && it.gerakan) {
+    const rs = _exResolve_('', it.gerakan, '', '');
+    it.exId = rs.exId;
+    if (!rs.exId && rs.like) it.like = rs.like;   // Fase AP: gerakan termirip, hanya untuk peta otot di berkas program
+  }
   const num = function(v) { return v === '' || v == null || isNaN(Number(v)) ? '' : Number(v); };
   let skema = [];
   try { const p = r[18] ? JSON.parse(String(r[18])) : []; if (Array.isArray(p)) skema = p.map(function(x) { return { rep: num(x.rep), kg: num(x.kg), w: x.w ? 1 : 0 }; }); } catch (e) { skema = []; }
