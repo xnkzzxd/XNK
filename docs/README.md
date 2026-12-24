@@ -19,7 +19,7 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | R | Big text, black bands | [ui/](ui/) | T-1200+ | built |
 | S | Admin panel UI/UX audit | [panel/](panel/) | S1–S18 | built |
 | T | Share cards | [share/](share/) | T-1300+ | built |
-| V | Move every coach to Supabase + Cloudflare, same UI (rewritten 2026-12-05; first plan in `platform/archive-2026-10/`, T-1400+) | [platform/](platform/) | T-3100+ | planned |
+| V | Move every coach to Supabase + Cloudflare, same UI (rewritten 2026-12-05; first plan in `platform/archive-2026-10/`, T-1400+) | [platform/](platform/) | T-3100+ | built: every coach moved by 2026-12-13; leftovers in [platform/README.md](platform/README.md) |
 | U | Automatic program, gym catalogue | [program/](program/) | T-1600+ | built |
 | AAA | Static frontend on GitHub Pages | [aaa/](aaa/) | T-1700+ | built |
 | W | Speed | [speed/](speed/) | T-1800+ | built (W2 deferred) |
