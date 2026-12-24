@@ -21,7 +21,7 @@
           return t ? '<div class="px-sec cp-sec"><h3>Indikator</h3><span>perkiraan, bukan diagnosis</span></div>' + t : '';
         }
         case 'progresFolds': { const lb = insLinksBody(); return lb ? foldHtml('Yang berkaitan dengan hasil', '12 minggu', lb, false) : ''; }
-        case 'progresMeasures': { const mb = insMeasuresBody(); return mb ? '<div class="px-sec cp-sec"><h3>Lingkar &amp; simetri</h3><span>' + h(INS_RANGE_OPTS.filter(o => o[0] === insRange.v)[0][1]) + '</span></div><div class="card cp-card-pad">' + mb + '</div>' : ''; }
+        case 'progresMeasures': return insMeasuresCard().replace('px-sec"', 'px-sec cp-sec"');
         case 'progresFitness': return insFitnessCard() || '';
         // Fase AC (Wave 3): Latihan panel punya penyaji sendiri (tanpa tombol bagikan; satu daftar kekuatan, satu kartu volume).
         case 'latihanHero': return cpLatWeekHtml();
@@ -661,6 +661,7 @@
   window.openRenewMember = function (id) {
     const m = window.members.find(x => String(x.id) === String(id));
     if (!m) { window.showToast('Data klien tidak ditemukan.'); return; }
+    if (window.pkHeldStop && window.pkHeldStop(m.id)) return;
     memberSheetMode(true);
     $('member-name').value = m.name || '';
     $('member-phone').value = String(m.phone || '').replace(/\D/g, '').replace(/^62/, '');
@@ -744,7 +745,7 @@
         '<button type="button" class="btn btn-secondary" onclick="window.assignUnassignedConfirm()">Tetapkan ke saya</button></div>';
     }
     if (window.coaches.length) {
-      html += '<button type="button" class="card-flat list-item interactive" style="width:100%;margin-bottom:16px;text-align:left" onclick="window.openHoursPage()">' + icon('calendar-clock') + '<span class="grow"><span class="li-title" style="display:block">Jam kerja &amp; cuti</span><span class="li-sub">Atur jam tersedia dan hari libur</span></span>' + icon('chevron-right') + '</button>';
+      html += '<button type="button" class="card-flat list-item interactive" id="coach-hours" style="width:100%;margin-bottom:16px;text-align:left" onclick="window.openHoursPage()">' + icon('calendar-clock') + '<span class="grow"><span class="li-title" style="display:block">Jam kerja &amp; cuti</span><span class="li-sub">Atur jam tersedia dan hari libur</span></span>' + icon('chevron-right') + '</button>';
     }
     // 2026-12-18 (Zan): halaman publik coach (profil, tempat, paket, jam kosong) untuk dibagikan ke calon klien.
     if (window.pageUrl) html += '<button type="button" class="card-flat list-item interactive" id="coach-page" style="width:100%;margin-bottom:16px;text-align:left" onclick="window.pageShareOpen()">' + icon('share-2') + '<span class="grow"><span class="li-title" style="display:block">Bagikan halaman saya</span><span class="li-sub truncate" style="display:block">' + h(String(window.pageUrl).replace(/^https:\/\//, '').replace(/\/$/, '')) + '</span></span>' + icon('chevron-right') + '</button>';
@@ -752,6 +753,7 @@
     // (worldOn) atau yang sudah menyalakannya, jadi coach Indonesia tidak melihat perubahan.
     if (!window.isCoachRole() && (window.XNK_ONLINE || (window.worldOn && window.worldOn()))) html += '<div class="card-flat list-item" id="coach-online" style="margin-bottom:16px">' + icon('globe') + '<span class="grow"><span class="li-title" style="display:block">Saya juga melatih online</span><span class="li-sub">Tampil di filter Online pencarian coach</span></span>' +
       '<label class="toggle"><input type="checkbox" aria-label="Saya juga melatih online"' + (window.XNK_ONLINE ? ' checked' : '') + ' onchange="window.coachOnlineSet(this)"><span></span></label></div>';
+    html += window.inviteRowHtml();   // D77: ajak coach lain
     if (window.posterOn !== false) html += '<button type="button" class="card-flat list-item interactive" id="coach-poster" style="width:100%;margin-bottom:16px;text-align:left" onclick="window.posterOpen()">' + icon('image') + '<span class="grow"><span class="li-title" style="display:block">Buat poster</span><span class="li-sub">Promo paket, slot kosong, profil, testimoni, hasil coaching</span></span>' + icon('chevron-right') + '</button>';   // Fase AG
     if (!list.length) {
       html += emptyState('dumbbell', 'Belum ada coach', 'Tambahkan coach untuk mulai membagi sesi.');
@@ -772,6 +774,8 @@
     loadHub();
     if (ctab === 'ulasan' && window.rvReport) window.rvReport();
   }
+  const shareRow = (ic, title, sub, attr) => '<' + (attr.indexOf('href=') === 0 ? 'a ' : 'button type="button" ') + attr + ' class="card-flat list-item interactive" style="width:100%;text-align:left;text-decoration:none;color:inherit">' + icon(ic) +
+      '<span class="grow"><span class="li-title" style="display:block">' + title + '</span>' + (sub ? '<span class="li-sub truncate" style="display:block">' + sub + '</span>' : '') + '</span></' + (attr.indexOf('href=') === 0 ? 'a' : 'button') + '>';
   // Bagikan halaman saya: lembar kecil dengan Bagikan (bila HP punya lembar bagikan), WhatsApp, Salin link, Buka halaman.
   // Pesan WhatsApp dikirim coach sendiri lewat wa.me (tanpa API).
   window.coachOnlineSet = function (el) {
@@ -783,13 +787,11 @@
   window.pageShareOpen = function () {
     const url = String(window.pageUrl || ''); if (!url) return;
     const text = 'Lihat profil, paket, dan jam kosong saya, lalu booking di sini:';
-    const row = (ic, title, sub, attr) => '<' + (attr.indexOf('href=') === 0 ? 'a ' : 'button type="button" ') + attr + ' class="card-flat list-item interactive" style="width:100%;text-align:left;text-decoration:none;color:inherit">' + icon(ic) +
-      '<span class="grow"><span class="li-title" style="display:block">' + title + '</span>' + (sub ? '<span class="li-sub truncate" style="display:block">' + sub + '</span>' : '') + '</span></' + (attr.indexOf('href=') === 0 ? 'a' : 'button') + '>';
     let body = '<div class="stack" style="gap:8px">';
-    if (navigator.share) body += row('share-2', 'Bagikan…', 'Instagram, WhatsApp, dan aplikasi lain', 'onclick="window.pageShareGo()"');
-    else body += row('message-circle', 'Kirim lewat WhatsApp', 'Pilih kontak atau grup', 'href="https://wa.me/?text=' + h(encodeURIComponent(text + ' ' + url)) + '" target="_blank" rel="noopener"');
-    body += row('copy', 'Salin link', h(url.replace(/^https:\/\//, '').replace(/\/$/, '')), 'onclick="window.pageCopy()"');
-    body += row('external-link', 'Buka halaman', 'Lihat seperti calon klien', 'href="' + h(url) + '" target="_blank" rel="noopener"');
+    if (navigator.share) body += shareRow('share-2', 'Bagikan…', 'Instagram, WhatsApp, dan aplikasi lain', 'onclick="window.pageShareGo()"');
+    else body += shareRow('message-circle', 'Kirim lewat WhatsApp', 'Pilih kontak atau grup', 'href="https://wa.me/?text=' + h(encodeURIComponent(text + ' ' + url)) + '" target="_blank" rel="noopener"');
+    body += shareRow('copy', 'Salin link', h(url.replace(/^https:\/\//, '').replace(/\/$/, '')), 'onclick="window.pageCopy()"');
+    body += shareRow('external-link', 'Buka halaman', 'Lihat seperti calon klien', 'href="' + h(url) + '" target="_blank" rel="noopener"');
     body += '</div><p class="hint" style="margin-top:12px">Calon klien melihat profil, tempat, paket, dan jam kosong, lalu daftar dan booking sendiri.</p>';
     $('cpm-title').textContent = 'Halaman saya';
     setHTML('cpm-body', body);
@@ -848,7 +850,7 @@
         return '<div class="row-between" style="min-height:48px;gap:8px"><div class="grow"><p class="li-title">' + h(when) + '</p><p class="li-sub">' + (o.hourFrom === null ? 'Seharian' : p2(o.hourFrom) + '–' + p2(o.hourTo)) + (o.note ? ' · ' + h(o.note) : '') + '</p></div>' +
           '<button type="button" class="icon-btn plain" aria-label="Hapus cuti" onclick="window.deleteTimeOff(\'' + h(o.id) + '\', this)">' + icon('trash-2') + '</button></div>';
       }).join('') : '<p class="li-sub">Belum ada cuti.</p>';
-      const body = '<div class="stack" style="gap:16px"><div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Jam kerja</p><button type="button" class="btn btn-secondary btn-sm" onclick="window.openHoursEditor()">Ubah</button></div>' + sesiLine + rows + '</div>' +
+      const body = '<div class="stack" style="gap:16px"><div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Jam kerja</p><button type="button" class="btn btn-secondary btn-sm" id="hours-edit" onclick="window.openHoursEditor()">Ubah</button></div>' + sesiLine + rows + '</div>' +
         '<div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Cuti</p><button type="button" class="btn btn-secondary btn-sm" onclick="window.openTimeOffSheet()">' + icon('plus') + 'Tambah</button></div>' + off + '</div></div>';
       const was = ui.refreshing;
       if (calm) ui.refreshing = true;   // isi diperbarui di tempat, tanpa animasi panel lagi

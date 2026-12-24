@@ -1919,6 +1919,7 @@ function _addMemberInternal_(memberData, options) {
     const existingRowIndex = _findMemberRowIndexByPhone_(data, memberData.phone); // index di `data` (0-based, termasuk header)
     const isPerpanjang = existingRowIndex !== -1;
     if (isPerpanjang && options.newOnly) return { status: 'exists' };
+    if (isPerpanjang) _pickAssertFree_(data[existingRowIndex][0]);   // ditahan karena paket: perpanjang tidak membukanya
     _planAssertClientRoom_(isPerpanjang ? data[existingRowIndex] : null);   // Fase AF: batas klien aktif paket coach
     const keyColumnReady = _memberKeyColumnReady_(sheet);
 
@@ -2643,12 +2644,13 @@ function getAdminBootstrap(token) {
     businessHours: _businessHours_(),
     pause: _movePauseInfo_(),     // T-3133: pemberitahuan malam pindah
     readonly: _readonlyInfo_(),   // T-2251: null = biasa; {on, note} = mode baca saja
-    plan: _planInfo_(true),       // Fase AF: null = tanpa batas; {tier, on, clients, coaches, …}
+    plan: (function() { const p = _planInfo_(true), k = p ? _pickInfo_() : null; if (k) p.pick = k; return p; })(),   // Fase AF: null = tanpa batas; {tier, on, clients, coaches, …}; pick = coach harus memilih (PilihKlien.gs)
     lockOn: _lockEnabled_(),      // Fase AH: saklar utama "Kunci fitur klien"
     loc: _locInfo_(),             // Fase AM: mata uang akun (null = IDR)
     holds: _holdsForAdmin_(),     // Fase AD1: cuti/sakit/nonaktif yang aktif, direncanakan, atau diminta (tanpa catatan)
     dataRequests: _dataReqForAdmin_(),  // T-3187: hapus akun / perbaikan data yang menunggu (null = fitur mati)
     bell: _notifBellInfo_(),      // Fase AL Wave 3: {unread, todo} untuk lonceng (angka saja)
+    tour: _tourInfo_(),           // T-3181: panduan coach baru (null = akun tanpa panduan)
     pageUrl: _publicPageUrl_()    // 2026-12-18: halaman publik coach (tombol Bagikan halaman saya)
   };
 }
@@ -2914,6 +2916,7 @@ function addSchedule(token, scheduleData) {
  *        (seri berulang: sekali di akhir; booking klien: supaya tahu versi barunya untuk write-through)
  */
 function _addScheduleInternal_(scheduleData, statusParam, silentNotif, deferBust) {
+  _pickAssertFree_(scheduleData && scheduleData.memberId);   // D74: ditahan karena paket = tanpa booking baru, juga dari panel
   try {
     const headers = ["ID", "Member ID", "Nama Member", "No WA", "Waktu Mulai", "Waktu Selesai", "Catatan", "Status", "Coach ID", "Nama Coach", "Completed At", "Recurring Group ID", "Kelas ID"];
     const sheet = getOrCreateSheet_('Schedules', headers);

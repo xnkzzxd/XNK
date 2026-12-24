@@ -911,6 +911,13 @@ async function contrastReport(page) {
       check(prev.length === 2 && prev[0].length === 3 && prev[0].every(t => /15 kg × 12/.test(t)), 'logger ' + label + ': SEBELUMNYA shows the old record logged under another ID with the same name (' + JSON.stringify(prev[0] || []) + ')');
       check(prev[1] && prev[1].every(t => t === '–'), 'logger ' + label + ': an exercise without history stays "–"');
       check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'logger ' + label + ': no sideways scroll');
+      // Gerakan yang sudah ada di latihan tidak ditawarkan lagi: hilang dari "Gerakan terakhir", mati di daftar pustaka; yang dilewati boleh dipilih.
+      await page.evaluate(() => window.wlAddOpen()); await page.waitForTimeout(400);
+      const again = await page.evaluate(() => ({ recent: document.getElementById('exs-list').textContent.includes('Gerakan terakhir'), off: [...document.querySelectorAll('#exs-list .ex-pick')].filter(b => b.disabled && b.textContent.includes('Sudah di latihan ini')).length }));
+      check(!again.recent && again.off === 2, 'logger ' + label + ': exercises already in the workout cannot be picked again');
+      await page.evaluate(() => { window.closeModal(); window.wlSkip(1); }); await page.waitForTimeout(400);
+      await page.evaluate(() => { window.wlAddOpen(); window.exsToggle('0585'); window.exsAdd(); }); await page.waitForTimeout(400);
+      check((await page.locator('#wl-screen .wl-ex').count()) === 2 && !(await page.locator('#wl-screen .wl-ex.skipped').count()), 'logger ' + label + ': picking a skipped exercise brings it back');
       // Draf yang dilanjutkan tanpa catatan terakhir, dan muat riwayat pertama gagal: kolom terisi setelah dicoba lagi.
       const draft = await page.evaluate(() => { const k = Object.keys(localStorage).find(x => /^xnk_wl_adm:/.test(x)); const d = JSON.parse(localStorage.getItem(k)); d.entries.forEach(e => { e.last = null; }); return [k, JSON.stringify(d)]; });
       noErrors(adm.errors);
@@ -1155,6 +1162,14 @@ async function contrastReport(page) {
     await page.evaluate(() => window.pbForget());
     check(d1 && !(await page.evaluate(() => Object.keys(localStorage).some(k => k.indexOf('xnk_prog_draft:') === 0))), 'program builder: closing keeps the draft, logging out removes it');
     check(errors.length === 0, 'program builder: no page errors (' + errors.join(' | ') + ')');
+    // Program otomatis yang diubah coach: status di halaman klien langsung "Program coach".
+    env.call('regenerateProgram', tok, 'PT-B');
+    await page.reload(); await page.waitForTimeout(1200); await openAt('PT-B');
+    const pillOf = () => page.textContent('#profile-program-wrap .cp-sec-r .pill');
+    const pill0 = await pillOf();
+    await page.evaluate(() => window.openProgramEditor('PT-B')); await page.waitForTimeout(500);
+    await page.click('#prg-save'); await page.waitForTimeout(600);
+    check(pill0.startsWith('Otomatis') && (await pillOf()) === 'Program coach', 'program builder: an automatic program saved by the coach is shown as "Program coach" at once');
     await context.close();
     await Promise.all([['laptop dark', { width: 1366, height: 768 }, 'dark', false], ['phone light', MOBILE, 'light', true], ['phone dark', MOBILE, 'dark', true]].map(async ([label, viewport, colorScheme, touch]) => {
       const o = await openPage(browser, env, '/Index', [], { xnk_admin_token: tok }, { viewport, colorScheme, touch, wait: 1200, reducedMotion: 'reduce' });
@@ -1218,6 +1233,71 @@ async function contrastReport(page) {
     const pub = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: env.memberToken(KEY_A) }, { viewport: MOBILE, wait: 4000, baru: true });
     check(await pub.page.evaluate(() => { const e = document.getElementById('sheet-baru'); return !!window.publicLoggedMember && (!e || e.classList.contains('hide')); }), 'a client never sees it');
     await pub.context.close();
+  })().catch(sectionCrash);
+
+  // ── T-3181: panduan langkah pertama coach baru (klien, jam kerja, bagikan halaman) ───────────────────────────
+  console.log('Panduan coach baru');
+  await (async () => {
+    const shown = page => page.waitForSelector('#tour-layer:not(.hide)', { timeout: 12000 });
+    const hidden = page => page.evaluate(() => document.getElementById('tour-layer').classList.contains('hide'));
+    const state = page => page.evaluate(() => { const c = document.getElementById('tour-card').getBoundingClientRect(), s = document.getElementById('tour-spot').getBoundingClientRect();
+      return { t: document.getElementById('tour-title').textContent, n: document.querySelector('.tour-n').textContent, low: [...document.querySelectorAll('#tour-card button')].filter(b => b.getBoundingClientRect().height < 44).length,
+        fits: c.left >= 0 && c.right <= innerWidth && c.top >= 0 && c.bottom <= innerHeight, over: !(c.top >= s.bottom || c.bottom <= s.top), wide: document.documentElement.scrollWidth > innerWidth }; });
+    const good = (st, t, n) => st.t === t && st.n === n && !st.low && st.fits && !st.over && !st.wide;
+    for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
+      const env = richEnv(); env.props.COACH_TOUR = 'baru'; env.props.PUBLIC_URL = 'https://xnkcoach.id/uji/';
+      const store = { xnk_admin_token: env.adminToken() };
+      const o = await openPage(browser, env, '/Index', [], store, { viewport: vp, wait: 1500 }), page = o.page;
+      await shown(page);
+      let st = await state(page);
+      check(good(st, 'Tambah klien pertama', '1/3'), label + ': the guide starts with the first client (' + JSON.stringify(st) + ')');
+      await shot(page, 'panduan-coach-1-' + label);
+      await page.click('#tour-spot'); await page.waitForTimeout(600);
+      check(await visible(page, '#modal-add-member') && await hidden(page), label + ': the lit button opens the real form and the guide steps aside');
+      await page.evaluate(() => window.closeModal()); await shown(page);
+      check((await state(page)).n === '1/3', label + ': closing the form without saving keeps the same step');
+      await page.click('#tour-spot'); await page.waitForTimeout(600);
+      await page.fill('#member-name', 'Rina Uji'); await page.fill('#member-phone', '81299990001'); await page.click('#member-submit');
+      await page.waitForTimeout(1200);
+      if (await page.locator('#wa-prompt').count()) { check(await hidden(page), label + ': the guide waits while the WhatsApp offer is open'); await page.click('#wa-prompt button'); }
+      await shown(page); st = await state(page);
+      check(good(st, 'Atur jam kerja', '2/3') && /^baru\|klien$/.test(env.props.COACH_TOUR), label + ': next is the working hours, and the server knows the step (' + JSON.stringify(st) + ')');
+      await page.click('#tour-spot');
+      await page.waitForFunction(() => document.getElementById('detail-panel').classList.contains('open') && !document.getElementById('tour-layer').classList.contains('hide'), null, { timeout: 8000 });
+      await page.click('#tour-go'); await page.waitForTimeout(600);
+      check(await visible(page, '#modal-coach-hours'), label + ': Ubah opens the hours editor');
+      await page.evaluate(() => window.saveHours());
+      await page.waitForFunction(() => document.getElementById('tour-title') && document.getElementById('tour-title').textContent === 'Bagikan halaman' && !document.getElementById('tour-layer').classList.contains('hide'), null, { timeout: 12000 });
+      st = await state(page);
+      check(good(st, 'Bagikan halaman', '3/3'), label + ': last is sharing the page (' + JSON.stringify(st) + ')');
+      await page.click('#tour-spot'); await page.waitForTimeout(600);
+      check(await visible(page, '#sheet-cp-more'), label + ': it opens Halaman saya');
+      await page.evaluate(() => window.closeModal()); await page.waitForTimeout(1800);
+      check(await hidden(page) && env.props.COACH_TOUR === 'selesai' && await page.evaluate(() => window.currentView) === 'dashboard', label + ': the guide ends on the Dashboard and is stored as finished');
+      check(page.url().startsWith(ORIGIN), label + ': the back stack stays inside the app');
+      await page.evaluate(() => window.loadAllData()); await page.waitForTimeout(2000);
+      check(await hidden(page) && await page.evaluate(() => window.tourCardHtml().includes('tour-replay')), label + ': it does not start again, and Pengaturan → Akun can open it');
+      noErrors(o.errors); await o.context.close();
+    }
+    // Esc = later, x = done for good, Lewati = next step; accounts without the guide see nothing.
+    const env = richEnv(); env.props.COACH_TOUR = 'baru'; env.props.PUBLIC_URL = 'https://xnkcoach.id/uji/';
+    const store = { xnk_admin_token: env.adminToken() };
+    let o = await openPage(browser, env, '/Index', [], store, { viewport: MOBILE, wait: 1500 });
+    await shown(o.page); await o.page.click('#tour-card .btn-outline'); await o.page.waitForTimeout(900); await shown(o.page);
+    check((await state(o.page)).n === '2/3', 'Lewati goes to the next step');
+    await o.page.keyboard.press('Escape'); await o.page.waitForTimeout(1200);
+    check(await hidden(o.page) && env.props.COACH_TOUR === 'baru|klien', 'Esc hides it for now, nothing more is stored');
+    await o.context.close();
+    o = await openPage(browser, env, '/Index', [], store, { viewport: MOBILE, wait: 1500 });
+    await shown(o.page);
+    check((await state(o.page)).n === '2/3', 'the next visit goes on where it stopped');
+    await o.page.click('#tour-card .icon-btn'); await o.page.waitForTimeout(1200);
+    check(await hidden(o.page) && env.props.COACH_TOUR === 'selesai', 'x closes it for good');
+    noErrors(o.errors); await o.context.close();
+    delete env.props.COACH_TOUR;
+    o = await openPage(browser, env, '/Index', [], store, { viewport: MOBILE, wait: 3500 });
+    check(await hidden(o.page) && await o.page.evaluate(() => window.tourCardHtml() === '' && window.currentView === 'dashboard'), 'an account without the guide sees nothing of it');
+    await o.context.close();
   })().catch(sectionCrash);
 
   // ── Fase AK: rating klien di profil coach, lembar semua ulasan, sembunyikan, tab Ulasan ───────
@@ -3345,6 +3425,68 @@ async function contrastReport(page) {
     })().catch(sectionCrash);
   }
 
+  // ── T-3180: paket coach turun — pita, pilih klien yang tetap aktif, klien ditahan ──────────
+  console.log('Pilih klien (paket turun)');
+  for (const vp of [MOBILE, DESKTOP]) await (async () => {
+    const env = seededEnv(), adminTok = env.adminToken();
+    env.props.HUB_SECRET = 'h'.repeat(40);
+    for (const [id, name, n] of [['PT-D', 'Dodi', '4'], ['PT-E', 'Eka', '5']]) env.sheet('MemberData').rows.push([id, name, '628' + n.repeat(10), '', '1/1/2026', '', 'P1', 'Regular 8', 8, 1, '', '', '1/1/2026', n.repeat(32)]);
+    env.props.XNK_PLAN = JSON.stringify({ tier: 'pro', trialUntil: new Date(Date.now() + 7 * 3600000 - 86400000).toISOString().slice(0, 10), after: 'free' });
+    const calls = [];
+    const { page, context, errors } = await openPage(browser, env, '/Index', calls, { xnk_admin_token: adminTok }, { viewport: vp, wait: 2500 });
+    check(/Pilih 3 klien/.test(await page.textContent('#pb-band')) && await visible(page, '#pb-pay'), vp.width + ': the line on the dashboard asks for 3 clients');
+    await page.click('#pb-pay');
+    await page.waitForTimeout(500);
+    const on = () => page.locator('#sheet-pk .pk-row[aria-pressed="true"]').evaluateAll(els => els.map(e => e.getAttribute('data-pk')));
+    const first = await on();
+    check(await page.locator('#sheet-pk .pk-row').count() === 5 && first.length === 3, vp.width + ': five clients, three already ticked');
+    const off = await page.locator('#sheet-pk .pk-row[aria-pressed="false"]').first().getAttribute('data-pk');
+    await page.click('#sheet-pk [data-pk="' + off + '"]');
+    check((await on()).length === 3, vp.width + ': a fourth client is refused');
+    await page.click('#sheet-pk [data-pk="' + first[0] + '"]');
+    check(await page.isDisabled('#pk-save'), vp.width + ': two ticked = Simpan is off');
+    await page.click('#sheet-pk [data-pk="' + off + '"]');
+    const fit = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth, small: [...document.querySelectorAll('#sheet-pk button')].filter(e => e.getBoundingClientRect().height < 43.5).length }));
+    check(fit.wide <= 1 && !fit.small, vp.width + ': no sideways scroll, buttons at least 44 px');
+    await page.click('#pk-save');
+    await page.waitForTimeout(400);
+    await page.click('#btn-confirm-modal-yes');
+    await page.waitForTimeout(1500);
+    const held = env.sheet('ClientHolds').rows.slice(1).filter(r => r[2] === 'paket').map(r => r[1]);
+    check(held.length === 2 && held.includes(first[0]) && !held.includes(off), vp.width + ': the server holds the two clients not picked');
+    check(!(await visible(page, '#pb-pay')) || !/Pilih/.test(await page.textContent('#pb-band')), vp.width + ': the line no longer asks');
+    await page.evaluate(id => window.openProfile(id), first[0]);
+    await page.waitForTimeout(700);
+    check(await visible(page, '.hold-band[data-hold="paket"]'), vp.width + ': the client page says Ditahan');
+    const n = calls.length;
+    await page.evaluate(id => window.openRenewMember(id), first[0]);
+    await page.waitForTimeout(300);
+    check(!(await visible(page, '#modal-add-member')) && calls.length === n, vp.width + ': renewing a held client is stopped');
+    noErrors(errors);
+    await context.close();
+  })().catch(sectionCrash);
+
+  // ── T-3180 (D77): ajak coach — baris di Coach → Profil, lembar bagikan, tanpa janji bila tidak ada hadiah ──────────
+  console.log('Ajak coach');
+  await (async () => {
+    const env = seededEnv(), adminTok = env.adminToken();
+    const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: adminTok }, { viewport: MOBILE, wait: 1500 });
+    await page.evaluate(() => { window.navigate('coaches'); window.coachTab('coach'); });
+    check(!(await page.$('#coach-invite')), 'no answer from XNK HQ = no row');
+    const show = v => page.evaluate(x => { window.hqInvite = x; window.updateCoachUI(); }, Object.assign({ link: 'https://xnkcoach.id/daftar?ajak=budi', invited: 2, paid: 1, free: 1 }, v));
+    await show({ reward: '' });
+    check(!/gratis/.test(await page.textContent('#coach-invite')), 'lifetime coach: no free month promised');
+    await show({ reward: 'pro' });
+    check(/1 bulan Pro gratis/.test(await page.textContent('#coach-invite')), 'coach without a paid plan: a month of Pro');
+    await page.click('#coach-invite');
+    await page.waitForTimeout(400);
+    const s = await page.evaluate(() => ({ t: document.getElementById('cpm-body').textContent, wide: document.documentElement.scrollWidth - innerWidth, small: [...document.querySelectorAll('#cpm-body button, #cpm-body a')].filter(e => e.getBoundingClientRect().height < 43.5).length }));
+    check(/2Diajak1Bayar1Bulan gratis/.test(s.t) && /daftar\?ajak=budi/.test(s.t), 'sheet: counts and the coach\'s own link');
+    check(s.wide <= 1 && !s.small, 'sheet: no sideways scroll, rows at least 44 px');
+    noErrors(errors);
+    await context.close();
+  })().catch(sectionCrash);
+
   // ── T-3501: halaman klien — lima tab × tujuh lebar × dua tema, semua grafik terlihat ──────────
   console.log('Halaman klien (T-3501): lebar, tema, kontras');
   await (async () => {
@@ -3393,7 +3535,14 @@ async function contrastReport(page) {
           Object.assign(out, { radar: see('.cp-rd'), tiles: see('.mtile'), axes: pts('.cp-rd .rd-b') === 8 && pts('.cp-rd .rd-r') === 8 });
           const sv = document.querySelector('.cp-rd').getBoundingClientRect(); out.labels = Array.from(document.querySelectorAll('.cp-rd text')).every(x => { const r = x.getBoundingClientRect(); return r.left >= sv.left - 1 && r.right <= sv.right + 1 && r.top >= sv.top - 1 && r.bottom <= sv.bottom + 1; });
           const tip = document.querySelector('#cp-radar .help-btn'), tr = tip.getBoundingClientRect(), txt = document.getElementById('cp-rd-tip'); out.help = tr.width >= 44 && tr.height >= 44 && txt.hidden; tip.click(); out.helpOpen = !txt.hidden && /ANSUR II/.test(txt.textContent); tip.click();
-          window.cpPgSeg('ukuran'); await new Promise(r => setTimeout(r, 200)); out.chart = see('.pg-chart'); window.cpPgSeg('ringkasan');
+          window.cpPgSeg('ukuran'); await new Promise(r => setTimeout(r, 200)); out.chart = see('.pg-chart');
+          // Pemilik 24 Des: Lingkar & simetri = kartu kiri | kanan dengan angka besar yang sejajar, ukuran tunggal selebar halaman.
+          window.setInsRange('all');
+          { const R = e => e.getBoundingClientRect(), sy = document.querySelector('#cp-ins-measures .sy'), nums = Array.from(sy.querySelectorAll('.sy-c:not(.sy-one) .sy-n'));
+            out.simetri = nums.length === 2 && nums.every(n => { const b = Array.from(n.querySelectorAll('b')); return b.length === 2 && Math.abs(R(b[0]).top - R(b[1]).top) <= 1 && b.every(x => parseFloat(getComputedStyle(x).fontSize) >= 28 && x.scrollWidth <= x.clientWidth); }) && Math.abs(R(sy.querySelector('.sy-one')).width - R(sy).width) <= 1 &&
+              Array.from(sy.querySelectorAll('.sy-c:not(.sy-one)')).every(c => { const b = Array.from(c.querySelectorAll('.sy-n b')).map(x => parseFloat(x.textContent.replace(',', '.'))), t = R(c.querySelector('.sy-b')), i = R(c.querySelector('.sy-b i')), off = (i.left + i.right) / 2 - (t.left + t.right) / 2; return Math.sign(b[1] - b[0]) * off >= 0 && (b[0] === b[1] || Math.abs(off) >= 1); }); }
+          window.setInsRange('w4');
+          window.cpPgSeg('ringkasan');
           window.cpTab('latihan'); await new Promise(r => setTimeout(r, 200));
           out.latihan = see('[data-cppane="latihan"] .cp-day');
           return out;

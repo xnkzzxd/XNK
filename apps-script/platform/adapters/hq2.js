@@ -17,6 +17,7 @@ const WIB = 7 * 3600 * 1000;
 const DAILY_HOUR = 6;
 const PAID = ['starter', 'pro30', 'pro', 'studio'];
 const TIERS_ALL = ['free', 'starter', 'pro30', 'pro', 'studio'];
+const INVITE_REASON = 'Bonus undangan';   // hq_perks.reason of a Pro month earned by an invite
 const METHODS = ['transfer', 'qris', 'tunai'];
 const CODE_RE = /^[A-Z0-9-]{3,20}$/;
 const INACTIVE_NOTE = 'Akun dinonaktifkan oleh XNK. Klien tetap bisa memakai aplikasi.';
@@ -200,6 +201,16 @@ function createHq2(o) {
     return row[cycle] + (lim > 5 ? (lim - 5) * P.PUSAT_EXTRA_COACH * P.PUSAT_CYCLE_X[cycle] : 0);
   }
   const trialOn = c => !!(c.sub.trial && today() <= c.sub.trial && c.sub.tier === 'free');
+  /** What a paying invite gives this coach (D77): 'bill' = a month on the paid period, 'pro' = a month of Pro (no paid
+   *  plan, Zan 24 Dec 2026), '' = nothing to give (lifetime, complimentary, free forever). */
+  function rewardOf(c) {
+    const f = R.freeOf(ctxOf(c));
+    if (c.out || (f && !f.until)) return '';
+    if (c.sub.plan === 'bulanan' && c.sub.due) return 'bill';
+    return c.sub.tier === 'free' ? 'pro' : '';
+  }
+  const inviteOf = c => ({ link: 'https://xnkcoach.id/daftar?ajak=' + c.slug, invited: c.refs.length, paid: c.refs.filter(x => x.paid).length,
+    free: c.refs.filter(x => x.rewarded).length, reward: rewardOf(c) });
 
   // ── Views ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -245,8 +256,7 @@ function createHq2(o) {
       billParts: b.parts.map(x => ({ from: x.from, code: x.code || '', kind: x.kind, value: x.value, cut: x.cut })),
       pays: c.pays.slice().reverse().slice(0, 20).map(p => ({ at: p.at, date: p.date, amount: p.amount, kind: p.kind, note: p.note, method: p.method, code: p.code })),
       codes: c.uses.map(u => ({ code: u.code, kind: u.kind, value: u.value, at: u.at, by: u.by, left: u.kind === 'months' || u.bills == null ? null : Math.max(0, u.bills - R.applied('code:' + u.id, c.pays)) })),
-      invite: { link: 'https://xnkcoach.id/daftar?ajak=' + slug, invited: c.refs.length, paid: c.refs.filter(x => x.paid).length, free: c.refs.filter(x => x.rewarded).length,
-        list: c.refs.map(x => ({ slug: x.invited, signed: x.signed, paid: x.paid, rewarded: x.rewarded })) },
+      invite: Object.assign(inviteOf(c), { list: c.refs.map(x => ({ slug: x.invited, signed: x.signed, paid: x.paid, rewarded: x.rewarded })) }),
       invitedBy: c.ref ? c.ref.inviter : '',
       synced: c.plan.pushed ? { at: c.plan.pushed.at || '', error: c.plan.pushed.error || '' } : null,
       log: logRows || [],
@@ -683,15 +693,16 @@ function createHq2(o) {
 
   /**
    * Wave 3, the coach's own panel (worker bridge, `getHqInfo`): banner, prices with the coach's discount (and an optional
-   * promo code) for every plan the Bayar screen lists, free access / discount in force, and the invite link.
+   * promo code) for every plan the Bayar screen lists, free access / discount in force. The invite link comes with every answer.
    * Never throws for a bad code: the answer says why (`code.ok === false`).
    */
   async function coachInfo(slug, req) {
     slug = String(slug || ''); req = req && typeof req === 'object' ? req : {};
-    const out = { on: true, banner: await bannerFor(slug) };
-    if (req.quotes !== true) return out;
     const X = await snapshot(), c = X.coaches[slug];
+    const out = { on: true, banner: await bannerFor(slug, X) };
     if (!c) return out;
+    out.invite = inviteOf(c);
+    if (req.quotes !== true) return out;
     const code = String(req.code || '').toUpperCase().trim();
     out.quotes = {}; out.code = null;
     let codeInfo = null, codeErr = '';
@@ -713,7 +724,6 @@ function createHq2(o) {
     const f = R.freeOf(ctxOf(c));
     out.free = f ? { until: f.until || '', tier: f.tier } : null;
     out.discount = c.perks && c.perks.discount ? { kind: c.perks.discount.discKind, value: c.perks.discount.discValue } : null;
-    out.invite = coachView(X, slug, []).invite;
     return out;
   }
 
@@ -848,8 +858,8 @@ function createHq2(o) {
     return { banners: await bannersOn() };
   }
   /** Banner for one coach panel (wave 3), or null. */
-  async function bannerFor(slug) {
-    const X = await snapshot(), c = X.coaches[slug];
+  async function bannerFor(slug, X) {
+    const c = (X || await snapshot()).coaches[slug];
     if (!c) return null;
     const kind = trialOn(c) ? 'trial' : c.sub.tier === 'free' || c.sub.tier === 'gratis' ? 'free' : 'paid';
     const b = (await bannersOn()).filter(x => x.target === 'all' || x.target === kind)[0];
@@ -937,8 +947,8 @@ function createHq2(o) {
           tells.push([slug, 'Trial selesai, lanjut paket Free', false, null]);
         }
       }
-      // Referral: the invited coach's first paid bill gives the inviter one free month (added to the paid period, or
-      // waiting until the inviter has one).
+      // Referral: the invited coach's first paid bill gives the inviter one free month: added to the paid period, or one
+      // month of Pro without a paid plan. A running trial or free access ends first; its last day starts the Pro month.
       for (const r of await tx`select * from hq_referrals where rewarded_at = '' order by signed_at`) {
         const inv = X.coaches[r.invited], who = X.coaches[r.inviter];
         if (!inv || !who) continue;
@@ -949,13 +959,37 @@ function createHq2(o) {
           paid = p.date || t;
           await tx`update hq_referrals set paid_at = ${paid} where invited = ${r.invited}`;
         }
-        if (who.out || who.sub.plan !== 'bulanan' || !who.sub.due) continue;
-        const due = P.addMonths_(who.sub.due, 1);
-        await tx`update hq_subs set due = ${due} where slug = ${r.inviter}`;
-        who.sub.due = due;
-        await tx`update hq_referrals set rewarded_at = ${t}, reward = '1 bulan' where invited = ${r.invited}`;
+        const kind = rewardOf(who);
+        if (!kind) continue;
+        const name = (inv.tenant && inv.tenant.brand) || r.invited;
+        let label, text;
+        if (kind === 'bill') {
+          // Past the grace days the plan has already dropped to Free: the free month starts today, not at the old due day.
+          const due = P.addMonths_(P.subStatus_(who.sub, t).state === 'turun' ? t : who.sub.due, 1);
+          await tx`update hq_subs set due = ${due} where slug = ${r.inviter}`;
+          who.sub.due = due;
+          label = '1 bulan gratis, jatuh tempo ' + due;
+          text = 'Anda dapat 1 bulan gratis; tagihan berikutnya ' + due + '.';
+        } else {
+          const f = R.freeOf(ctxOf(who)), again = f && f.reason === INVITE_REASON;
+          const busy = again ? '' : f ? f.until : trialOn(who) ? who.sub.trial : '';
+          if (busy > t) continue;
+          const until = again ? P.addMonths_(f.until, 1) : busy ? P.addMonths_(busy, 1) : P.addDays_(P.addMonths_(t, 1), -1);
+          if (again) await tx`update hq_perks set until = ${until} where id = ${f.id}`;
+          else {
+            if (f) await tx`update hq_perks set ended_at = ${t}, end_note = 'selesai' where id = ${f.id}`;
+            const n = await tx`insert into hq_perks (slug, kind, tier, until, after, reason, notify) values (${r.inviter}, 'free', 'pro', ${until}, 'free', ${INVITE_REASON}, true) returning *`;
+            who.perks.free = R.perkRow(n[0]);
+            await tx`update hq_subs set trial = '' where slug = ${r.inviter}`;
+            who.sub.trial = '';
+          }
+          if (again) f.until = until;
+          label = '1 bulan Pro sampai ' + until;
+          text = 'Anda dapat 1 bulan Pro gratis, sampai ' + until + '.';
+        }
+        await tx`update hq_referrals set rewarded_at = ${t}, reward = ${kind === 'bill' ? '1 bulan' : '1 bulan Pro'} where invited = ${r.invited}`;
         out.refs.push({ inviter: r.inviter, invited: r.invited }); touched.add(r.inviter);
-        tells.push([r.inviter, 'Bonus undangan ' + r.invited + ': 1 bulan gratis, jatuh tempo ' + due, true, ['bonus undangan', r.invited + ' yang Anda undang sudah berlangganan. Anda dapat 1 bulan gratis; tagihan berikutnya ' + due + '.']]);
+        tells.push([r.inviter, 'Bonus undangan ' + r.invited + ': ' + label, true, ['bonus undangan', name + ' yang Anda undang sudah berlangganan. ' + text]]);
       }
       out.codes = (await tx`update hq_codes set is_on = false where is_on and until <> '' and until < ${t} returning code`).length;
       out.banners = (await tx`update hq_banners set is_on = false where is_on and until <> '' and until < ${t} returning id`).length;

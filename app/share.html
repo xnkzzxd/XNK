@@ -855,6 +855,9 @@ html.wl-on, html.wl-on body { overflow: hidden; }
 .exs-lbl { margin: 14px 0 4px; }
 .ex-li { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--border); }
 .ex-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 8px 4px; background: none; border: 0; color: var(--fg); text-align: left; cursor: pointer; }
+.ex-pick:disabled { cursor: default; }
+.ex-pick:disabled .ex-th { opacity: .45; }
+.ex-pick:disabled .ex-t b { color: var(--fg-muted); }
 .ex-li.on .ex-pick { box-shadow: inset 4px 0 0 var(--fg); padding-left: 12px; }
 .ex-th { flex: none; width: 52px; height: 52px; border-radius: 50%; object-fit: cover; background: var(--surface-3); border: 1px solid var(--border); }
 .ex-th.ph svg { width: 22px; height: 22px; }
@@ -2000,7 +2003,6 @@ details.fold > .fold-body { padding: 0 14px 14px; }
 @media (max-width: 767.98px) { .page-intro { display: none; } }
 .ins-list { display: grid; }
 .ins-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--border); align-items: baseline; }
-.ins-row:first-child { border-top: 0; padding-top: 0; }
 .ins-l { color: var(--fg-2); }
 .ins-v { font-size: var(--fs-lg); font-weight: 800; text-align: right; }
 .ins-n { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--fg-muted); }
@@ -2083,8 +2085,32 @@ html.big-text .wl-tbl.k-waktu .wl-tr { grid-template-columns: 40px minmax(0, 1fr
 .kv.flat > div { background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; padding: 10px 0; }
 .kv .wide { grid-column: 1 / -1; }
 .kv { grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); }
-.ins-list { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0 16px; }
-.ins-row { align-content: start; }
+/* Rows side by side start at the same height: every row keeps its line and padding, the lines of the first row are cut off
+   at the top edge (:first-child would lift only the first column). */
+.ins-list { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 28px; overflow: hidden; margin: -10px 0; }
+.ins-row { align-content: start; margin-top: -1px; }
+/* Lingkar & simetri: pasangan kiri | kanan dengan angka besar, lalu ukuran tunggal dalam satu kartu selebar halaman. */
+.sy { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: 12px; }
+#pub-ins-measures .px-sec { margin-bottom: 12px; }
+.sy-c { padding: 16px; min-width: 0; }
+.sy-one { grid-column: 1 / -1; }
+.sy-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; margin-bottom: 12px; }
+.sy-h b { font-size: var(--fs-md); font-weight: 700; }
+.sy-h span { font-size: var(--fs-sm); font-weight: 600; color: var(--fg-2); }
+.sy-h .warn { color: var(--danger); }
+.sy-n { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; text-align: center; }
+.sy-n > div { margin-left: -1px; border-left: 1px solid var(--border); min-width: 0; }
+.sy-n small, .sy-n b, .sy-n i { display: block; }
+.sy-n small, .sy-n i { font-size: var(--fs-sm); font-style: normal; color: var(--fg-2); }
+.sy-n i { font-weight: 600; }
+.sy-n b { font-size: 2rem; line-height: 1.15; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sy-b { position: relative; height: 16px; margin: 14px 8px 0; }
+.sy-b::before { content: ""; position: absolute; inset: 6px 0; border-radius: 2px; background: color-mix(in srgb, var(--fg) 22%, transparent); }
+.sy-b::after { content: ""; position: absolute; left: calc(50% - 1px); top: 0; width: 2px; height: 16px; background: var(--fg-2); }
+.sy-b i { position: absolute; z-index: 1; top: 1px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--fg); }
+.sy-b i.warn { background: var(--danger); }
+.sy-one .sy-n { grid-template-columns: repeat(auto-fit, minmax(5.25rem, 1fr)); gap: 14px 0; }
+.sy-one .sy-n b { font-size: 1.5rem; line-height: 1.25; }
 .pg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 12px; }
 .sheet-handle { background: var(--band); border-radius: 0; }
 .sheet-handle::before { background: color-mix(in srgb, var(--on-band) 35%, transparent); }
@@ -3942,6 +3968,16 @@ button.quote-card > .li-sub { margin: 0; }
 .pp-wait b { font-size: 1.15rem; }
 .pp-wait span { font-size: var(--fs-sm); color: var(--fg-muted); max-width: 32ch; }
 @media (hover: hover) { .pp-tier:hover, .pp-upload:hover { background: color-mix(in srgb, var(--fg) 4%, transparent); } }
+/* T-3180: pilih klien yang tetap aktif (#sheet-pk). */
+#pk-body { display: grid; gap: 10px; align-content: start; }
+.pk-top { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.pk-top > span { margin-left: auto; font-size: var(--fs-sm); color: var(--fg-2); }
+.pk-top .help-btn { margin-right: -8px; }
+#pk-body .tip-text { margin: 0; }
+.pk-row .avatar { flex: none; }
+.pk-row .pp-tier-main b { display: block; }
+.pk-left { flex: none; font-weight: 700; }
+.pk-foot2 { grid-template-columns: 1fr 1fr; }
 /* XNK HQ Wave 3: kode promo, ajakan, banner. */
 .pp-tier-price b s { font-weight: 500; color: var(--fg-muted); margin-right: 4px; }
 .pp-total b s { font-size: var(--fs-md, 1rem); font-weight: 500; color: var(--fg-muted); margin-right: 6px; }
@@ -3957,6 +3993,10 @@ button.quote-card > .li-sub { margin: 0; }
 .pp-invite > svg:last-child { color: var(--fg-muted); }
 .pp-invite > span { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .pp-invite > span > span { font-size: var(--fs-sm); color: var(--fg-muted); }
+.cells-inv { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; text-align: center; padding-bottom: 8px; }
+.cells-inv > div + div { border-left: 1px solid var(--border); }
+.cells-inv b { display: block; font-size: var(--fs-2xl); line-height: 1.2; }
+.cells-inv span { font-size: var(--fs-sm); color: var(--fg-2); }
 .hq-band { align-items: center; }
 .hq-band .ro-tx { flex: 1; }
 .hq-band .icon-btn { flex: none; margin: -8px -8px -8px 0; }
@@ -4466,6 +4506,14 @@ div.nb-row { cursor: default; }
 #xnk-body .cn-card { border: 0; padding: 0; background: none; color: inherit; }
 #xnk-body .cn-card.is-ink .pill { border-color: var(--border); color: inherit; }
 @media (min-width: 768px) { .cn-filter { max-width: 320px; } }
+/* ── Langkah pertama coach baru (T-3181): gelap di luar tombol yang disorot, satu kartu kecil ── */
+.tour-layer { position: fixed; inset: 0; z-index: 100; overflow: hidden; touch-action: none; }
+.tour-spot { position: absolute; padding: 0; border: 0; background: transparent; cursor: pointer; box-shadow: 0 0 0 2px var(--guide-ring), 0 0 0 200vmax var(--guide-scrim); }
+.tour-card { position: absolute; width: min(320px, calc(100vw - 32px)); padding: 8px 16px 16px; border-radius: var(--r-lg); background: var(--surface); color: var(--fg); border: 1px solid var(--border-strong); }
+.tour-card .icon-btn { margin-right: -10px; }
+.tour-n { font-size: var(--fs-sm); font-weight: 700; color: var(--fg-2); }
+.tour-t { margin: 0 0 14px; font-size: var(--fs-xl); font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+.tour-card .btn { min-height: 44px; }
 </style>
 <style>html,body{height:100%;margin:0}.layer{position:fixed;inset:0}#share-toast{position:fixed;left:16px;right:16px;bottom:24px;background:#111;color:#fff;padding:12px;border-radius:10px;display:none;z-index:99;text-align:center}</style>
 </head><body>

@@ -10,4 +10,3 @@
 #xnk-body .cn-card { border: 0; padding: 0; background: none; color: inherit; }
 #xnk-body .cn-card.is-ink .pill { border-color: var(--border); color: inherit; }
 @media (min-width: 768px) { .cn-filter { max-width: 320px; } }
-</style>

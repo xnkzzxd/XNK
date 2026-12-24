@@ -409,6 +409,12 @@ function runPushTick() {
 function _pushTickRun_(now) {
   now = now instanceof Date ? now : new Date(now);
   var res = { skipped: '', ready: 0, kicked: false };
+  // Pilih klien saat paket turun (PilihKlien.gs): juga berjalan bila push mati, karena sesudah 3 hari server yang memilih.
+  var pickLock = LockService.getScriptLock();
+  if (pickLock.tryLock(5000)) {
+    try { var wq = _wibParts_(now), pq = runPlanPickJob_(wq.date, wq.hour); if (pq) res.pick = pq; } catch (e) { Logger.log('Pilih klien gagal: ' + e); }
+    finally { pickLock.releaseLock(); }
+  }
   if (!_pushOn_()) { res.skipped = 'nonaktif'; return res; }
   var wp = _wibParts_(now), h = wp.hour;
   // Pengingat bayar paket coach (Plan.gs): sekali sehari mulai 09:00 WIB, juga tanpa PUSH_GH_TOKEN (mesin Supabase

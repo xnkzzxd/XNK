@@ -201,6 +201,12 @@
     if (pf.mode !== 'own' && pbDirty()) window.showToast('Draf disimpan di perangkat ini.');
     window.closeModal();
   };
+  // Program yang disimpan coach tidak lagi otomatis (server mengosongkan Sumber): status di halaman klien ikut berubah.
+  function pbCoachOwned(id, n) {
+    const g = pgAdminGen[id]; if (!g || g.error) return;
+    pgAdminGen[id] = Object.assign({}, g, { isAuto: false, hasCoachProgram: n > 0 });
+    window.ccPatch(id, { programGen: pgAdminGen[id] });
+  }
   // programSetAdmin juga menulis ke salinan halaman klien (xnk_client_cache).
   window.programSave = function (e) {
     if (e) e.preventDefault();
@@ -218,7 +224,7 @@
     // Menunggu jawaban dengan sengaja: server merapikan hari & gerakan (tebakan rep, Exercise ID) sebelum program bisa digambar.
     const id = progMember, sent = pbSnap();
     adminCall('saveMemberProgram', id, days).then(function (d) {
-      done(); window.programSetAdmin(id, d);
+      done(); pbCoachOwned(id, d.days.length); window.programSetAdmin(id, d);
       const same = progMember === id && pbSnap() === sent;
       if (same || progMember !== id) _lsSet(PB_DRAFT + id, null);
       if (!same) return;
@@ -236,7 +242,7 @@
       ui.sheetReturn = ''; window.closeModal();
       window.programSetAdmin(id, Object.assign({}, old && !old.error ? old : {}, { days: [], text: '' }));
       optimistic({ q: { mode: 'admin', fn: 'saveMemberProgram', args: [id, []] }, ok: 'Program dihapus.', label: 'Hapus program',
-        then: function (d) { if (d && !d.error) window.programSetAdmin(id, d); },
+        then: function (d) { if (d && !d.error) { pbCoachOwned(id, 0); window.programSetAdmin(id, d); } },
         undo: function () { window.programSetAdmin(id, old); } });
     }, { title: 'Hapus program?', confirmText: 'Hapus', variant: 'danger' });
   };
@@ -614,7 +620,7 @@
     const done = busy($('pbs-go'), 'Menyimpan…');
     // Menunggu: jawaban server adalah program klien penerima.
     adminCall('saveMemberProgram', id, pfOut(pbNoLoad(pf.days))).then(function (d) {
-      done(); window.programSetAdmin(id, d); _lsSet(PB_DRAFT + id, null);
+      done(); pbCoachOwned(id, d.days.length); window.programSetAdmin(id, d); _lsSet(PB_DRAFT + id, null);
       pbBack(); window.showToast('Program disalin ke ' + pbFirst(id) + '.');
     }).catch(function (err) { done(); $('pbs-err').textContent = waitErr(err); });
   };

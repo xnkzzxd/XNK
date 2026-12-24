@@ -97,7 +97,7 @@ jobs:
   browser-static:
     name: browser check (static build)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45   # takes 23–24 minutes; a slow browser download (7 minutes on 2026-12-24) pushed it over 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -112,7 +112,7 @@ jobs:
   browser-gas:
     name: browser check (Apps Script fallback)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45   # same reason
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

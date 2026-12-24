@@ -13,6 +13,7 @@ const boot = (env, key) => j(env.call('getPortalBootstrap', env.memberToken(key)
 const NO_MEMBER_DATA = [
   'setMyLanguage', 'setAdminLanguage' /* bahasa akun, tidak ada di getPortalMore / getClientBundle */,
   'setCoachOnline' /* T-3406: melatih online, hanya di bootstrap (loc) dan daftar coach publik */,
+  'saveCoachTour' /* T-3181: Script Property, hanya di getAdminBootstrap */,
   'setCoachCountry' /* Fase AM 4d: negara akun, hanya di bootstrap (loc) */,
   'setNotifQuiet', 'sendAdminTestPush', 'sendMyTestPush', 'markNotifCenterSeen', 'markReminderSent',   // Fase AL: Script Property / antrean push, bukan data klien
   'setCoachEmail', 'setCoachPin',   // Fase AE: Script Property saja, tidak ada data klien

@@ -113,6 +113,8 @@
  "trailer\n<< /Size",
  "translateX(",
  "translateY(",
+ "pilih|",
+ "pilih|{}",
  "trial|",
  "trial|{}|{}",
  "use strict",

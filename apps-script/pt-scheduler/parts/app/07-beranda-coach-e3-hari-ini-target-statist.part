@@ -367,7 +367,7 @@
   // onPick dipanggil sekali per gerakan yang dipilih: { id, n, x (item pustaka atau null), kind?, part? (gerakan buatan sendiri) }.
   function exSearchOpen(onPick, opts) {
     opts = opts || {};
-    Object.assign(exs, { onPick: onPick, ret: opts.ret || '', limit: EX_SHOW, extra: opts.extra || [], sel: [], hist: '', data: opts.data || null, creating: false, days: opts.days || null, onAdd: opts.onAdd || null });
+    Object.assign(exs, { onPick: onPick, ret: opts.ret || '', limit: EX_SHOW, extra: opts.extra || [], sel: [], hist: '', data: opts.data || null, creating: false, days: opts.days || null, onAdd: opts.onAdd || null, have: opts.have || {} });
     $('exs-title').textContent = opts.title || 'Tambah gerakan';
     $('exs-q').value = '';
     $('exs-part').value = ''; $('exs-equip').value = '';
@@ -393,6 +393,8 @@
   const exsKey = (id, n) => (id ? 'ex:' + exCanon(id) : 'nm:' + String(n || '').trim().toLowerCase());
   function exsHasHist(key) { return !!(exs.data && (exs.data.days || []).some(d => d.items.some(it => it.key === key))); }
   function exsRow(id, n, sub, x) {
+    // Gerakan yang sudah ada di latihan ini (exs.have, hanya dari logger): terlihat, tetapi tidak bisa dipilih lagi.
+    if (exs.have[exsKey(id, n)]) return '<div class="ex-li"><button type="button" class="ex-pick" disabled>' + exThumb({ exId: id, n: n }, 'ex-th', x) + '<span class="ex-t"><b>' + h(exCap(n)) + '</b><span>Sudah di latihan ini</span></span></button></div>';
     const key = exsKey(id, n), on = exs.sel.some(s => exsKey(s.id, s.n) === key), hist = exsHasHist(key);
     const th = exThumb({ exId: id, n: n }, 'ex-th', x);
     return '<div class="ex-li' + (on ? ' on' : '') + '"><button type="button" class="ex-pick" aria-pressed="' + on + '" data-id="' + h(id) + '" data-n="' + h(n) + '" onclick="window.exsToggle(this.dataset.id,this.dataset.n)">' + th +
@@ -411,7 +413,7 @@
       exRecent().concat(exs.extra).forEach(function (x) {
         if ((exItem(x.id) || {}).off) return;
         const k = exsKey(x.id, x.n);
-        if (!seen[k] && recent.length < 8) { seen[k] = true; recent.push(x); }
+        if (!seen[k] && !exs.have[k] && recent.length < 8) { seen[k] = true; recent.push(x); }
       });
       if (recent.length) html += '<p class="label exs-lbl">Gerakan terakhir</p>' + recent.map(function (r) { const x = r.id && exLib ? exLib.items.find(i => i.id === r.id) : null; return x ? exsRowLib(x) : exsRow(r.id || '', r.n, 'Gerakan sendiri', null); }).join('');
     }

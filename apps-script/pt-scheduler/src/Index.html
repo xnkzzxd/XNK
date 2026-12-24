@@ -148,6 +148,9 @@
   <!-- Panduan klien baru (portal): layar gelap, satu tombol disorot -->
   <div class="guide-layer hide" id="guide-layer" role="dialog" aria-modal="true" aria-labelledby="guide-title"></div>
 
+  <!-- Langkah pertama coach baru (panel, T-3181) -->
+  <div class="tour-layer hide" id="tour-layer" role="dialog" aria-modal="true" aria-labelledby="tour-title"></div>
+
   <!-- Login PIN admin -->
   <div class="auth hide" id="admin-login" role="dialog" aria-modal="true" aria-labelledby="admin-login-title">
     <form class="auth-form" onsubmit="window.handleAdminLogin(event)" novalidate>
@@ -332,6 +335,12 @@
       <div class="sheet-head"><h2 class="sheet-title" id="pp-title">Pilih paket</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
       <div class="sheet-body" id="pp-body" style="padding-top:16px"></div>
       <div class="sheet-foot" id="pp-foot"></div>
+    </div>
+    <div class="sheet sm hide" id="sheet-pk" role="dialog" aria-modal="true" aria-labelledby="pk-title">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="pk-title">Pilih klien</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <div class="sheet-body" id="pk-body" style="padding-top:16px"></div>
+      <div class="sheet-foot" id="pk-foot"></div>
     </div>
     <div class="sheet sm hide" id="sheet-kp" role="dialog" aria-modal="true" aria-labelledby="kp-title">
       <div class="sheet-handle"></div>

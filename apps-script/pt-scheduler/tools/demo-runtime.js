@@ -276,9 +276,10 @@
         q[t][c] = { normal: n, price: p, months: 0, code: code === 'HEMAT50' ? 'HEMAT50' : '' };
       });
     });
-    var out = { on: true, banner: { id: 1, text: 'Diskon 20% untuk coach sampai akhir bulan.' }, invite: 'https://xnkcoach.id/daftar?ajak=demo' };
+    var out = { on: true, banner: { id: 1, text: 'Diskon 20% untuk coach sampai akhir bulan.' }, 
+      invite: { link: 'https://xnkcoach.id/daftar?ajak=demo', invited: 3, paid: 1, free: 1, reward: /[?&]ajakpro\b/.test(location.search) ? 'pro' : 'bill' } };
     if (req.quotes) {
-      out.quotes = q; out.discount = { pct: 20, note: 'Diskon coach 20%' };
+      out.quotes = q; out.discount = { kind: 'pct', value: 20 };
       if (code) out.code = code === 'HEMAT50' ? { ok: true, code: code, kind: 'pct', value: 50, months: 0 } : { ok: false, msg: 'Kode tidak ditemukan.' };
     }
     return out;
@@ -319,6 +320,9 @@
     var kerja = [6, 21, [[12, 14]]];
     props.BUSINESS_HOURS_JSON = JSON.stringify({ 0: [0, 0], 1: kerja, 2: kerja, 3: kerja, 4: kerja, 5: kerja, 6: [6, 21] });
   }
+  // T-3181: ?mulai = akun coach yang baru daftar (tanpa klien dan paket) dengan panduan langkah pertama.
+  var MULAI = /[?&]mulai\b/.test(location.search);
+  if (MULAI) { props.COACH_TOUR = 'baru'; props.PUBLIC_URL = 'https://xnkcoach.id/coach-demo/'; }
   // T-3176: ?bayar = coach hub dalam masa coba Pro dengan info rekening (Pengaturan → Akun → Bayar / naik paket);
   // ?bayartunggu = bukti sudah terkirim dan menunggu konfirmasi.
   if (/[?&]bayar(tunggu|hq)?\b/.test(location.search)) {
@@ -338,6 +342,12 @@
       : PB === 'custom' ? { tier: 'studio', features: ['finance', 'financeBasic', 'classes'], limits: { clients: 50, coaches: 3 }, custom: { name: 'Paket Gym Andi' }, upgradeWa: '6281200000000', pay: pbPay, bill: { cycle: 'bulanan', due: wibDay(3), price: 500000 } }
       : { tier: 'pro', upgradeWa: '6281200000000', pay: pbPay, bill: { cycle: 'bulanan', due: wibDay(PB === 'tempo' ? 3 : PB === 'telat' ? -2 : 20), price: 399000 } });
     if (PB === 'bacasaja') { props.XNK_READONLY = 'true'; props.XNK_READONLY_NOTE = 'Langganan lewat jatuh tempo.'; }
+  }
+  // T-3180: ?pilih = masa coba selesai kemarin, coach memilih 3 klien; ?ditahan = sudah dipilih, sisanya ditahan.
+  var PILIH = (location.search.match(/[?&](pilih|ditahan)\b/) || [])[1];
+  if (PILIH) {
+    props.HUB_SECRET = 'd'.repeat(40);
+    props.XNK_PLAN = JSON.stringify({ tier: 'pro', trialUntil: wibDay(-1), after: 'free', upgradeWa: '6281200000000', pay: { bank: 'BCA', account: '123 456 7890', holder: 'XNK Coach' } });
   }
   if (/[?&]bayartunggu\b/.test(location.search)) {
     props.PLAN_PAY_REQ = JSON.stringify({ id: 'ppdemo', at: new Date(Date.now() - 3600e3).toISOString(), tier: 'pro30', cycle: 'bulanan', amount: 249000, status: 'menunggu' });
@@ -508,6 +518,13 @@
   // Fase U: Sari sudah isi form kesehatan + profil latihan; karena ada program coach, portal menawarkan program otomatis.
   seed('submitMyHealthForm', sari, { q: ['tidak', 'tidak', 'tidak', 'tidak', 'tidak', 'tidak', 'tidak'], injuries: '', medication: '', other: '', consent: 'ya' });
   seed('saveMyProgramProfile', sari, { level: 'pemula-banget', tujuan: 'fatloss', hari: 3, durasi: 45, fokus: ['glutes'] });
+  if (MULAI) {
+    ['MemberData', 'Schedules', 'PriceList', 'Members', 'MembersLog', 'Tasks', 'WorkoutLog', 'WorkoutSessions', 'SessionRatings', 'RenewalRequests', 'Notifikasi'].forEach(function (n) {
+      var t = ss.getSheetByName(n); if (t && t.getLastRow() > 1) ss.seed(n, t.getDataRange().getValues().slice(0, 1));
+    });
+    ['_bustSlots_', '_bustShared_'].forEach(function (f) { seed(f); });
+  }
+  if (PILIH === 'ditahan') seed('savePlanPick', token, ['PT-2', 'PT-3', 'PT-5']);   // Sari dan Fajar ditahan
 
   // ── server calls for the app: rpc() (Scripts.html) uses this instead of google.script.run ──
   // ?view / ?k come from the address like on the static pages, so the app reads URLSearchParams.
