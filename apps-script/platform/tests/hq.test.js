@@ -411,6 +411,43 @@ else {
     await sql`delete from hq_coaches where slug = 'budi'`;
   });
 
+  test('hq: a foreign coach pays in dollars (Phase AM): cents kept, PayPal / Wise sent, dollar email, no rupiah discount', async () => {
+    const N = network(), props = seedProps();
+    const { hq, call, tok, mails } = await fresh(N, props);
+    await applySql(sql, fs.readFileSync(path.join(__dirname, '..', 'adapters', 'schema.sql'), 'utf8'));
+    const { pgDb } = require('../adapters/signup.js');
+    const ENG = 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/xnk-engine/ann';
+    await sql`delete from props where tenant_id = 'ann'`;
+    assert.equal(await pgDb(sql).registerHq({ slug: 'ann', exec: ENG, secret: SECRET(8), email: 'ann@example.com', trial: wib(10) }), true);
+    const req = { id: 'pu1', at: '2026-12-12T03:00:00.000Z', tier: 'pro30', cycle: 'bulanan', amount: 3900, cur: 'USD', status: 'menunggu', note: '', decidedAt: '' };
+    await sql`insert into props (tenant_id, key, value) values ('ann', 'PLAN_PAY_REQ', ${JSON.stringify(Object.assign({ file: 'f1' }, req))})`;
+    const got = { plan: null };
+    N.coaches[ENG] = { fn: (q) => {
+      if (q.args[0] !== SECRET(8)) return { ok: false, error: 'Permintaan tidak valid.' };
+      if (q.fn === 'hubPayProof') return { ok: true, data: { req, dataUrl: 'data:image/jpeg;base64,AAAA' } };
+      if (q.fn === 'hubPayDecide') { req.status = q.args[2] ? 'ok' : 'tolak'; return { ok: true, data: { req } }; }
+      if (q.fn === 'hubPlan') { got.plan = q.args[1]; return { ok: true, data: { plan: { clients: 1, coaches: 1 } } }; }
+      if (q.fn === 'hubReadonly') return { ok: true, data: { on: !!q.args[1] } };
+      return { ok: false, code: 'unknown_fn' };
+    } };
+    const saved = await call('pusatPayInfoSave', tok, { bank: 'BCA', account: '1234567', holder: 'XNK', paypal: 'https://paypal.me/contoh', wise: 'pay@example.com' });
+    assert.equal(saved.ok, true, saved.error);
+    assert.deepEqual(got.plan.pay.usd, { paypal: 'https://paypal.me/contoh', wise: 'pay@example.com' });
+    assert.equal((await call('pusatPayInfoSave', tok, { paypal: 'http://paypal.me/x' })).error, 'Link PayPal harus diawali https://.');
+    await hq.tick();
+    assert.ok(mails.some(m => /bukti bayar paket/.test(m.subject) && /\$39/.test(m.body || m.text || '')), 'owner email shows dollars');
+    const ok = await call('pusatPayDecide', tok, 'ann', 'pu1', true, '');
+    assert.equal(ok.ok, true, ok.error);
+    const a = ok.data.coaches.filter(c => c.slug === 'ann')[0];
+    assert.equal(a.sub.price, 3900, 'price stays in cents');
+    assert.equal(a.sub.pay.at(-1).amount, 3900);
+    assert.deepEqual(got.plan.bill, { cycle: 'bulanan', due: a.sub.due, price: 3900, cur: 'USD' });
+    assert.equal((await sql`select cur from hq_subs where slug = 'ann'`)[0].cur, 'USD');
+    assert.deepEqual((await sql`select amount, cur from hq_payments where slug = 'ann'`).map(r => [Number(r.amount), r.cur]), [[3900, 'USD']]);
+    await sql`delete from props where tenant_id = 'ann'`;
+    await sql`delete from hq_coaches where slug = 'ann'`;
+  });
+
   test('hq: Hapus coach for a sign-up coach (T-3173): blocked at once, undo until day 30, then data, files and HQ rows go', async () => {
     const N = network(), props = seedProps();
     let t = Date.UTC(2026, 11, 13, 3, 0);   // 10:00 WIB, 13 Dec

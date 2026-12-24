@@ -8,7 +8,12 @@
   const PP_CYCLES = [['bulanan', 'Bulanan'], ['tahunan', 'Tahunan'], ['lifetime', 'Lifetime']];
   const PP_PER = { bulanan: '/ bulan', tahunan: '/ tahun', lifetime: 'sekali bayar' };
   const pp = { data: null, at: 0, loading: null, step: 'pilih', tier: '', cycle: 'bulanan', b64: '', busy: false, info: null, code: '', codeBusy: false };
-  const ppRp = function (n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); };
+  // Fase AM (T-3406): akun luar negeri membayar paket dalam dolar AS, jumlah dalam sen (getPlanPay.cur / req.cur).
+  const ppUsd = function () { return !!(pp.data && pp.data.cur === 'USD'); };
+  const ppRp = function (n, cur) {
+    if ((cur || (ppUsd() ? 'USD' : 'IDR')) === 'USD') { const c = Math.round(Number(n || 0)); return '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100).replace(/\B(?=(\d{3})+(?!\d))/g, ',')); }
+    return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+  };
   const ppDay = function (d) {
     const s = String(d || '').slice(0, 10);
     try { return new Date(s + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return s; }
@@ -35,7 +40,7 @@
   function ppQuote(tier, cycle) {
     const cu = tier === 'custom' && pp.data && pp.data.custom;   // paket custom: harga dari tagihan HQ
     const list = cu ? { [cu.cycle]: cu.price } : ((pp.data && pp.data.prices) || {})[tier];
-    const q = pp.info && pp.info.quotes && pp.info.quotes[tier] && pp.info.quotes[tier][cycle];
+    const q = !ppUsd() && pp.info && pp.info.quotes && pp.info.quotes[tier] && pp.info.quotes[tier][cycle];   // HQ quotes are in rupiah
     const normal = list ? list[cycle] : 0;
     return q ? { normal: q.normal, price: q.price, months: q.months || 0, code: !!q.code } : { normal: normal, price: normal, months: 0, code: false };
   }
@@ -50,7 +55,7 @@
     const out = [];
     const hi = pp.info;
     if (hi && hi.free) out.push(row('gift', hi.free.until ? 'Gratis sampai <b>' + h(ppDay(hi.free.until)) + '</b>' : 'Akses gratis'));
-    if (hi && hi.discount) out.push(row('badge-percent', 'Diskon ' + h(hi.discount.kind === 'pct' ? hi.discount.value + '%' : ppRp(hi.discount.value)) + ' aktif'));
+    if (hi && hi.discount && !ppUsd()) out.push(row('badge-percent', 'Diskon ' + h(hi.discount.kind === 'pct' ? hi.discount.value + '%' : ppRp(hi.discount.value)) + ' aktif'));
     if (p.trialUntil) out.push(row('hourglass', 'Masa coba ' + h(p.name || 'Pro') + ' sampai <b>' + h(ppDay(p.trialUntil)) + '</b>'));
     else if (p.trialEnded) out.push(row('hourglass', 'Masa coba selesai ' + h(ppDay(p.trialEnded))));
     else if (b && b.cycle === 'lifetime') out.push(row('infinity', 'Lifetime · lunas'));
@@ -132,7 +137,7 @@
   }
 
   function ppCodeHtml() {
-    if (!pp.info) return '';
+    if (!pp.info || ppUsd()) return '';   // promo codes are rupiah amounts for now
     const c = ppCodeOk(), bad = pp.info.code && pp.info.code.ok === false ? pp.info.code : null;
     if (c) return '<div class="pp-code ok">' + icon('circle-check') + '<span><b>' + h(c.code) + '</b> ' + h(c.kind === 'months' ? c.value + ' bulan gratis' : c.kind === 'pct' ? 'diskon ' + c.value + '%' : 'diskon ' + ppRp(c.value)) +
       '</span><button type="button" class="icon-btn plain" aria-label="Hapus kode" onclick="window.ppCodeClear()">' + icon('x') + '</button></div>';
@@ -175,7 +180,12 @@
         (copy ? '<button type="button" class="icon-btn plain" aria-label="Salin ' + h(k) + '" onclick="window.ppCopy(\'' + h(String(v).replace(/[^\d]/g, '')) + '\')">' + icon('copy') + '</button>' : '') + '</div>';
     };
     let to;
-    if (pay && (pay.account || pay.qris)) {
+    const usd = ppUsd() && pay && pay.usd && (pay.usd.paypal || pay.usd.wise) ? pay.usd : null;
+    if (usd) {
+      to = '<p class="group-label">Bayar ke</p><div class="card-flat pp-acc">' +
+        (usd.paypal ? '<div class="pp-kv"><span>PayPal</span><b><a href="' + h(usd.paypal) + '" target="_blank" rel="noopener">' + h(String(usd.paypal).replace(/^https:\/\//, '')) + '</a></b></div>' : '') +
+        (usd.wise ? kv('Wise', usd.wise) : '') + '</div>';
+    } else if (pay && (pay.account || pay.qris) && !ppUsd()) {
       to = '<p class="group-label">Transfer ke</p><div class="card-flat pp-acc">' +
         (pay.account ? (pay.bank ? kv('Bank', pay.bank) : '') + kv('Rekening', pay.account, true) + (pay.holder ? kv('Atas nama', pay.holder) : '') : '') +
         (pay.qris ? '<div class="pp-qris"><img src="' + h(pay.qris) + '" alt="QRIS" loading="lazy"><span>Atau pindai QRIS</span></div>' : '') + '</div>';
@@ -198,7 +208,7 @@
     const r = pp.data.req;
     const kv = function (k, v) { return '<div class="pp-kv"><span>' + h(k) + '</span><b>' + h(v) + '</b></div>'; };
     setHTML(body, '<div class="pp-wait">' + icon('clock') + '<b>Menunggu konfirmasi</b><span>Bukti sedang dicek, biasanya dalam 1×24 jam. Paket berubah sendiri.</span></div>' +
-      '<div class="card-flat pp-acc">' + kv('Paket', r.name) + kv('Cara bayar', ppCycleName(r.cycle)) + kv('Jumlah', ppRp(r.amount)) + (r.code ? kv('Kode', r.code) : '') + kv('Dikirim', ppDay(r.at)) + '</div>');
+      '<div class="card-flat pp-acc">' + kv('Paket', r.name) + kv('Cara bayar', ppCycleName(r.cycle)) + kv('Jumlah', ppRp(r.amount, r.cur)) + (r.code ? kv('Kode', r.code) : '') + kv('Dikirim', ppDay(r.at)) + '</div>');
     setHTML(foot, '<div class="pp-foot2"><button type="button" class="btn btn-secondary" id="pp-cancel"' + (pp.busy ? ' disabled' : '') + ' onclick="window.ppCancel()">Batalkan</button>' +
       '<button type="button" class="btn btn-primary" onclick="window.ppRedo()">Kirim ulang</button></div>');
   }

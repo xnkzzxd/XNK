@@ -40,6 +40,8 @@ function pure(src) {
 function createHq(o) {
   const sql = o.sql;
   const P = o.pure || pure(o.pusatSrc);
+  /** Rp 39.000 or $39 (Phase AM: dollar amounts are whole cents). */
+  const money = (n, cur) => cur === 'USD' ? '$' + (Number(n) / 100).toFixed(Number(n) % 100 ? 2 : 0) : 'Rp ' + Number(n || 0).toLocaleString('id-ID');
   const now = o.now || (() => Date.now());
   const F = o.fetch || ((...a) => fetch(...a));
   const mail = o.mail || null;              // {send({to, subject, text})} (Resend) or null
@@ -69,6 +71,7 @@ function createHq(o) {
     }
     for (const r of await tx`select * from hq_subs`) {
       S.subs[r.slug] = { tier: r.tier, cycle: r.cycle, price: Number(r.price), due: r.due, email: r.email, ro: r.ro, setup: r.setup, sent: r.sent || {}, pushed: r.pushed || null, thanks: r.thanks || null, trial: r.trial || '', pay: [] };
+      if (r.cur === 'USD') S.subs[r.slug].cur = 'USD';   // column from hq.sql Phase AM; missing column = rupiah
     }
     for (const r of await tx`select * from hq_payments order by slug, id`) {
       const s = S.subs[r.slug];
@@ -77,6 +80,7 @@ function createHq(o) {
       if (r.method) pay.method = r.method;
       if (r.code) pay.code = r.code;
       if (r.disc_src) pay.disc = r.disc_src;
+      if (r.cur === 'USD') pay.cur = 'USD';
       if (r.kind === 'langganan' || r.due || r.next) { pay.due = r.due; pay.next = r.next; }   // same shape as the old SUB_.pay
       s.pay.push(pay);
     }
@@ -122,11 +126,16 @@ function createHq(o) {
             values (${slug}, ${s.tier}, ${s.cycle}, ${s.price}, ${s.due}, ${s.email}, ${s.ro}, ${tx.json(s.setup)}, ${tx.json(s.sent || {})}, ${s.pushed ? tx.json(s.pushed) : null}, ${s.thanks ? tx.json(s.thanks) : null}, ${s.trial || ''})
             on conflict (slug) do update set tier = excluded.tier, cycle = excluded.cycle, price = excluded.price, due = excluded.due, email = excluded.email,
               ro = excluded.ro, setup = excluded.setup, sent = excluded.sent, pushed = excluded.pushed, thanks = excluded.thanks, trial = excluded.trial`;
+          // Phase AM: only a dollar coach touches the new cur columns, so rupiah coaches work before the column exists.
+          if (s.cur === 'USD') await tx`update hq_subs set cur = 'USD' where slug = ${slug}`;
           await tx`delete from hq_payments where slug = ${slug}`;
           for (const p of (s.pay || []).slice(-P.PUSAT_PAY_KEEP)) {
             await tx`insert into hq_payments (slug, at, date, amount, kind, due, next, note, method, code, disc_src)
               values (${slug}, ${String(p.at || '')}, ${String(p.date || '')}, ${Number(p.amount) || 0}, ${String(p.kind || 'langganan')}, ${String(p.due || '')}, ${String(p.next || '')}, ${String(p.note || '')},
                 ${String(p.method || '')}, ${String(p.code || '')}, ${String(p.disc || '')})`;
+          }
+          if ((s.pay || []).some(p => p.cur === 'USD')) {
+            await tx`update hq_payments set cur = 'USD' where slug = ${slug} and at = any(${(s.pay || []).filter(p => p.cur === 'USD').map(p => String(p.at || ''))})`;
           }
         }
         const p = S.plans[slug];
@@ -592,10 +601,12 @@ function createHq(o) {
       pushed: s.pushed && typeof s.pushed === 'object' ? s.pushed : null,
       thanks: s.thanks && typeof s.thanks === 'object' ? s.thanks : null,
       trial: P.validDate_(s.trial) ? s.trial : '',   // T-3180: sign-up trial (Pro until this WIB date, then Free)
+      cur: s.cur === 'USD' ? 'USD' : 'IDR',   // Phase AM (T-3406): a foreign coach's plan price and payments are US cents
     };
   }
   function subPut(S, slug, s) {
     S.subs[slug] = { tier: s.tier, cycle: s.cycle, price: s.price, due: s.due || '', email: s.email || '', ro: s.ro, setup: s.setup, sent: s.sent || {}, pushed: s.pushed || null, thanks: s.thanks || null, trial: s.trial || '', pay: (s.pay || []).slice(-P.PUSAT_PAY_KEEP) };
+    if (s.cur === 'USD') S.subs[slug].cur = 'USD';
     touch(S, slug);
   }
   const plan = (S, slug) => S.plans[slug] || {};
@@ -815,13 +826,14 @@ function createHq(o) {
     if ((kind === 'lifetime' || kind === 'putus') && s.cycle !== kind) throw new Error('Cara bayar coach ini bukan ' + (kind === 'putus' ? 'beli putus' : 'lifetime') + '.');
     const raw = String(data.amount == null ? '' : data.amount).trim();
     // hq2: a subscription bill costs the price after the coach discount and the promo code (stacked, rules.bill).
-    const bill = RU && kind === 'langganan' ? RU.bill(rctx(S, slug, s), s.price) : null;
+    const bill = RU && kind === 'langganan' && s.cur !== 'USD' ? RU.bill(rctx(S, slug, s), s.price) : null;   // discounts and codes are rupiah
     const amount = raw ? Number(raw.replace(/[.\s]/g, '')) : kind === 'setup' ? s.setup.price : bill ? bill.price : s.price;
     if (!isFinite(amount) || amount < 0 || Math.floor(amount) !== amount || amount > 1000000000 || (amount === 0 && !(bill && bill.price === 0 && !raw))) throw new Error('Jumlah harus bilangan bulat Rp lebih dari 0.');
     const date = String(data.date || '').trim() || today();
     if (!P.validDate_(date) || P.dayDiff_(today(), date) > 1) throw new Error('Tanggal bayar tidak valid.');
     const note = String(data.note || '').replace(/\s+/g, ' ').trim().slice(0, 120);
     const entry = { at: iso(), date, amount, kind, note };
+    if (s.cur === 'USD') entry.cur = 'USD';
     if (['transfer', 'qris', 'tunai'].indexOf(data.method) !== -1) entry.method = data.method;
     if (/^[A-Z0-9-]{3,20}$/.test(String(data.code || ''))) entry.code = String(data.code);
     if (bill && bill.src) entry.disc = bill.src;
@@ -856,7 +868,9 @@ function createHq(o) {
     if (!v || typeof v !== 'object') return null;
     const out = { bank: String(v.bank || ''), account: String(v.account || ''), holder: String(v.holder || '') };
     if (/^https:\/\/[^\s"'<>]+$/.test(String(v.qris || ''))) out.qris = String(v.qris);
-    return out.account || out.qris ? out : null;
+    const u = S.set.PAY_INFO_USD;   // Phase AM (T-3406): PayPal link and/or Wise email for coaches who pay in dollars
+    if (u && typeof u === 'object' && (u.paypal || u.wise)) out.usd = { paypal: String(u.paypal || ''), wise: String(u.wise || '') };
+    return out.account || out.qris || out.usd ? out : null;
   }
   async function pusatPayInfoSave(S, token, info) {
     await requireOwner(S, token);
@@ -866,6 +880,12 @@ function createHq(o) {
     if (v.account && !/^[\d\s-]{4,40}$/.test(v.account)) throw new Error('Nomor rekening hanya angka.');
     if (v.qris && !/^https:\/\/[^\s"'<>]+$/.test(v.qris)) throw new Error('Link gambar QRIS harus diawali https://.');
     setSet(S, 'PAY_INFO', v.account || v.qris ? v : null);
+    if (info.paypal != null || info.wise != null) {
+      const u = { paypal: t(info.paypal, 200), wise: t(info.wise, 80) };
+      if (u.paypal && !/^https:\/\/[^\s"'<>]+$/.test(u.paypal)) throw new Error('Link PayPal harus diawali https://.');
+      if (u.wise && /[<>"']/.test(u.wise)) throw new Error('Isian Wise tidak valid.');
+      setSet(S, 'PAY_INFO_USD', u.paypal || u.wise ? u : null);
+    }
     for (const slug of Object.keys(S.coaches).sort()) { if (!S.coaches[slug].out) await planSync(S, slug, false); }
     return overview(S);
   }
@@ -892,7 +912,7 @@ function createHq(o) {
         try { v = JSON.parse(r.value); } catch (e) { v = null; }
         if (!v || v.status !== 'menunggu' || !v.id) continue;
         out.push({ slug: byTenant[r.tenant_id], id: String(v.id), at: String(v.at || ''), tier: String(v.tier || ''), name: (P.PUSAT_TIERS[v.tier] || {}).name || String(v.tier || ''),
-          cycle: String(v.cycle || ''), amount: Number(v.amount) || 0, status: 'menunggu' });
+          cycle: String(v.cycle || ''), amount: Number(v.amount) || 0, cur: v.cur === 'USD' ? 'USD' : 'IDR', status: 'menunggu' });
       }
     }
     return out.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
@@ -924,9 +944,11 @@ function createHq(o) {
       const custom = r.tier === 'custom' ? (plan(S, slug).custom || null) : null;
       if (r.tier === 'custom' ? !custom : (!P.PUSAT_PLAN_TIER[r.tier] || r.tier === 'free')) throw new Error('Paket di permintaan tidak dikenal.');
       if (['bulanan', 'tahunan', 'lifetime'].indexOf(r.cycle) === -1) throw new Error('Cara bayar di permintaan tidak dikenal.');
-      const s = sub(S, slug), key = custom ? 'lain' : r.tier;
+      const s = sub(S, slug), key = custom ? 'lain' : r.tier, usd = r.cur === 'USD';
+      s.cur = usd ? 'USD' : 'IDR';
       s.tier = key; s.cycle = r.cycle; s.plan = P.planOf_(key, r.cycle); s.trial = '';
-      const price = custom ? Math.max(0, Math.floor(Number(custom.price) || 0)) || undefined : tierPrice(S, slug, r.tier, r.cycle);
+      // A dollar request carries the coach's own list price in cents (src/BayarPaket.gs PLAN_PRICES_USD); HQ's tier table is rupiah.
+      const price = custom ? Math.max(0, Math.floor(Number(custom.price) || 0)) || undefined : usd ? Math.max(1, Math.floor(Number(r.amount) || 0)) : tierPrice(S, slug, r.tier, r.cycle);
       s.price = price != null ? price : Math.max(0, Math.floor(Number(r.amount) || 0));
       if (s.plan === 'bulanan' && (!s.due || s.due < today())) s.due = today();   // trial / Free / lapsed: the paid period starts today
       if (s.plan !== 'bulanan') s.due = '';
@@ -950,7 +972,7 @@ function createHq(o) {
     list.forEach((r) => { keep[r.id] = was[r.id] || iso(); });
     if (JSON.stringify(keep) !== JSON.stringify(was)) setSet(S, 'PAYQ_SENT', keep);
     if (!fresh.length) return { sent: 0 };
-    const lines = fresh.map(r => '• ' + r.slug + ': ' + r.name + ' ' + r.cycle + ', Rp ' + Number(r.amount).toLocaleString('id-ID'));
+    const lines = fresh.map(r => '• ' + r.slug + ': ' + r.name + ' ' + r.cycle + ', ' + money(r.amount, r.cur));
     try { await sendMail(ownerTo(S), 'XNK HQ: ' + fresh.length + ' bukti bayar paket menunggu', lines.join('\n') + '\n\nCek bukti dan konfirmasi: ' + hubUrl(S) + '/adminxnk/'); }
     catch (e) { fresh.forEach((r) => { delete keep[r.id]; }); setSet(S, 'PAYQ_SENT', keep); return { sent: 0, mail: errMsg(e) }; }
     return { sent: fresh.length };
@@ -1061,6 +1083,7 @@ function createHq(o) {
     if (pay) want.pay = pay;   // T-3176: bank / QRIS for "Bayar / naik paket" in the coach's panel
     if (s.plan === 'bulanan' && s.due) want.bill = { cycle: s.cycle, due: s.due, price: s.price };
     else if (s.plan === 'sekali') want.bill = { cycle: 'lifetime', due: '', price: s.price };
+    if (want.bill && s.cur === 'USD') want.bill.cur = 'USD';
     if (Array.isArray(p.features) && (s.cycle === 'lifetime' || s.cycle === 'putus')) want.features = p.features.slice();
     if (p.add && p.add.length) want.add = p.add.slice();
     if (p.off && p.off.length) want.off = p.off.slice();
@@ -1716,12 +1739,13 @@ function createHq2(o) {
     for (const r of await tx`select * from hq_subs`) {
       if (!C(r.slug)) continue;
       C(r.slug).sub = { tier: P.PUSAT_TIER_KEYS.indexOf(r.tier) !== -1 ? r.tier : 'gratis', cycle: P.PUSAT_CYCLES.indexOf(r.cycle) !== -1 ? r.cycle : 'bulanan',
-        price: Number(r.price) || 0, due: P.validDate_(r.due) ? r.due : '', email: r.email || '', ro: r.ro || 'auto', trial: P.validDate_(r.trial) ? r.trial : '', pay: [] };
+        price: Number(r.price) || 0, due: P.validDate_(r.due) ? r.due : '', email: r.email || '', ro: r.ro || 'auto', trial: P.validDate_(r.trial) ? r.trial : '', pay: [],
+        cur: r.cur === 'USD' ? 'USD' : 'IDR' };   // Phase AM: dollar coaches are counted apart (Zan 24 Dec: no conversion)
     }
     for (const r of await tx`select * from hq_plans`) if (C(r.slug)) C(r.slug).plan = { custom: r.custom || null, limits: r.limits || null, pushed: r.pushed || null, add: r.add_f || [], off: r.off_f || [] };
     for (const r of await tx`select * from hq_payments order by slug, id`) {
       if (!C(r.slug)) continue;
-      C(r.slug).pays.push({ at: r.at, date: r.date, amount: Number(r.amount) || 0, kind: r.kind, due: r.due, next: r.next, note: r.note, method: r.method || '', code: r.code || '', disc: r.disc_src || '' });
+      C(r.slug).pays.push({ at: r.at, date: r.date, amount: Number(r.amount) || 0, kind: r.kind, due: r.due, next: r.next, note: r.note, method: r.method || '', code: r.code || '', disc: r.disc_src || '', cur: r.cur === 'USD' ? 'USD' : 'IDR' });
     }
     for (const r of await tx`select * from hq_perks where ended_at = '' order by id`) if (C(r.slug)) C(r.slug).perks[r.kind] = R.perkRow(r);
     for (const r of await tx`select u.id, u.slug, u.at, u.code, u.by, c.kind, c.value, c.bills, c.plans from hq_code_uses u join hq_codes c on c.code = u.code order by u.id`) {
@@ -1838,20 +1862,21 @@ function createHq2(o) {
 
   function money(X) {
     const t = today(), month = t.slice(0, 7), last = P.addMonths_(month + '-01', -1).slice(0, 7);
-    const out = { month, monthIn: 0, lastMonth: 0, next30: 0, payments: [], due: [] };
+    const out = { month, monthIn: 0, lastMonth: 0, next30: 0, payments: [], due: [], usd: { monthIn: 0, lastMonth: 0, next30: 0 } };
     X.order.forEach((slug) => {
       const c = X.coaches[slug], name = (c.tenant && c.tenant.brand) || slug;
       c.pays.forEach((p) => {
         const d = P.validDate_(p.date) ? p.date : String(p.at).slice(0, 10);
-        if (d.slice(0, 7) === month) out.monthIn += p.amount;
-        if (d.slice(0, 7) === last) out.lastMonth += p.amount;
-        out.payments.push({ slug, name, at: p.at, date: d, amount: p.amount, kind: p.kind, method: p.method, note: p.note, code: p.code });
+        const T = p.cur === 'USD' ? out.usd : out;
+        if (d.slice(0, 7) === month) T.monthIn += p.amount;
+        if (d.slice(0, 7) === last) T.lastMonth += p.amount;
+        out.payments.push({ slug, name, at: p.at, date: d, amount: p.amount, kind: p.kind, method: p.method, note: p.note, code: p.code, cur: p.cur });
       });
       if (c.out || c.inactive) return;
       const s = c.sub, f = R.freeOf(ctxOf(c));
       if (s.plan === 'bulanan' && s.due && !(f && (!f.until || f.until >= s.due))) {
-        const days = P.dayDiff_(t, s.due), amount = R.bill(ctxOf(c), s.price).price;
-        if (days <= 30) { out.due.push({ slug, name, kind: 'tagihan', date: s.due, days, amount, plan: tierName(s.tier, c.plan.custom), cycle: s.cycle }); if (days >= 0) out.next30 += amount; }
+        const usd = s.cur === 'USD', days = P.dayDiff_(t, s.due), amount = usd ? s.price : R.bill(ctxOf(c), s.price).price;   // rupiah discounts only
+        if (days <= 30) { out.due.push({ slug, name, kind: 'tagihan', date: s.due, days, amount, cur: s.cur, plan: tierName(s.tier, c.plan.custom), cycle: s.cycle }); if (days >= 0) (usd ? out.usd : out).next30 += amount; }
       }
       if (trialOn(c)) out.due.push({ slug, name, kind: 'trial', date: s.trial, days: P.dayDiff_(t, s.trial), amount: 0 });
       if (f && f.until && P.dayDiff_(t, f.until) <= 30) out.due.push({ slug, name, kind: 'gratis', date: f.until, days: P.dayDiff_(t, f.until), amount: 0 });
@@ -1886,7 +1911,7 @@ function createHq2(o) {
     const X = await snapshot(), rows = X.order.map(s => row(X.coaches[s])), M = money(X), waiting = await proofs();
     const count = g => rows.filter(r => r.groups.indexOf(g) !== -1).length;
     const todo = [];
-    waiting.forEach(p => todo.push({ kind: 'bukti', slug: p.slug, id: p.id, tier: p.tier, cycle: p.cycle, amount: p.amount, at: p.at }));
+    waiting.forEach(p => todo.push({ kind: 'bukti', slug: p.slug, id: p.id, tier: p.tier, cycle: p.cycle, amount: p.amount, cur: p.cur, at: p.at }));
     M.due.filter(d => d.days <= 7).forEach(d => todo.push(Object.assign({}, d, { kind: d.kind === 'tagihan' ? (d.days < 0 ? 'telat' : 'tempo') : d.kind })));
     rows.filter(r => r.tag === 'penuh').forEach(r => todo.push({ kind: 'penuh', slug: r.slug, name: r.name, used: r.clients.used, max: r.clients.max, plan: r.plan }));
     const cap = await capacity();
@@ -1896,7 +1921,8 @@ function createHq2(o) {
     }
     return {
       today: today(), counts: { all: rows.filter(r => !r.out).length, bayar: count('bayar'), trial: count('trial'), free: count('free'), gratis: count('gratis'), diskon: count('diskon'), telat: count('telat'), nonaktif: count('nonaktif') },
-      money: { month: M.month, in: M.monthIn, lastMonth: M.lastMonth, next30: M.next30, waiting: waiting.reduce((n, p) => n + (Number(p.amount) || 0), 0), waitingN: waiting.length },
+      money: { month: M.month, in: M.monthIn, lastMonth: M.lastMonth, next30: M.next30, waiting: waiting.filter(p => p.cur !== 'USD').reduce((n, p) => n + (Number(p.amount) || 0), 0), waitingN: waiting.length,
+        usd: { in: M.usd.monthIn, lastMonth: M.usd.lastMonth, next30: M.usd.next30, waiting: waiting.filter(p => p.cur === 'USD').reduce((n, p) => n + (Number(p.amount) || 0), 0) } },
       todo, growth: growth(X), capacity: cap, payments: M.payments.slice(0, 5), codes: (await codesAll()).slice(0, 5), banners: await bannersOn(),
     };
   }
@@ -2430,14 +2456,14 @@ function createHq2(o) {
   async function hqMoney(token) {
     await requireOwner(token);
     const M = money(await snapshot());
-    return { month: M.month, in: M.monthIn, lastMonth: M.lastMonth, next30: M.next30, payments: M.payments, due: M.due, proofs: await proofs(), codes: await codesAll() };
+    return { month: M.month, in: M.monthIn, lastMonth: M.lastMonth, next30: M.next30, usd: { in: M.usd.monthIn, lastMonth: M.usd.lastMonth, next30: M.usd.next30 }, payments: M.payments, due: M.due, proofs: await proofs(), codes: await codesAll() };
   }
   async function hqSystem(token) {
     await requireOwner(token);
     const set = {};
-    for (const r of await sql`select key, value from hq_settings where key in ('PAY_INFO', 'PUSAT_EMAIL', 'PUSAT_WA', 'HQ2_DAY', 'DAILY_DAY')`) set[r.key] = r.value;
+    for (const r of await sql`select key, value from hq_settings where key in ('PAY_INFO', 'PAY_INFO_USD', 'PUSAT_EMAIL', 'PUSAT_WA', 'HQ2_DAY', 'DAILY_DAY')`) set[r.key] = r.value;
     const cap = await capacity();
-    return { capacity: cap, problems: health ? (await health.problems(cap)).length : null, banners: await bannersOn(), payInfo: set.PAY_INFO || null, email: set.PUSAT_EMAIL || '', wa: set.PUSAT_WA || '',
+    return { capacity: cap, problems: health ? (await health.problems(cap)).length : null, banners: await bannersOn(), payInfo: set.PAY_INFO || null, payUsd: set.PAY_INFO_USD || null, email: set.PUSAT_EMAIL || '', wa: set.PUSAT_WA || '',
       daily: { hq: set.DAILY_DAY || '', perks: set.HQ2_DAY || '' } };
   }
 

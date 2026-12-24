@@ -159,12 +159,13 @@ function createHq2(o) {
     for (const r of await tx`select * from hq_subs`) {
       if (!C(r.slug)) continue;
       C(r.slug).sub = { tier: P.PUSAT_TIER_KEYS.indexOf(r.tier) !== -1 ? r.tier : 'gratis', cycle: P.PUSAT_CYCLES.indexOf(r.cycle) !== -1 ? r.cycle : 'bulanan',
-        price: Number(r.price) || 0, due: P.validDate_(r.due) ? r.due : '', email: r.email || '', ro: r.ro || 'auto', trial: P.validDate_(r.trial) ? r.trial : '', pay: [] };
+        price: Number(r.price) || 0, due: P.validDate_(r.due) ? r.due : '', email: r.email || '', ro: r.ro || 'auto', trial: P.validDate_(r.trial) ? r.trial : '', pay: [],
+        cur: r.cur === 'USD' ? 'USD' : 'IDR' };   // Phase AM: dollar coaches are counted apart (Zan 24 Dec: no conversion)
     }
     for (const r of await tx`select * from hq_plans`) if (C(r.slug)) C(r.slug).plan = { custom: r.custom || null, limits: r.limits || null, pushed: r.pushed || null, add: r.add_f || [], off: r.off_f || [] };
     for (const r of await tx`select * from hq_payments order by slug, id`) {
       if (!C(r.slug)) continue;
-      C(r.slug).pays.push({ at: r.at, date: r.date, amount: Number(r.amount) || 0, kind: r.kind, due: r.due, next: r.next, note: r.note, method: r.method || '', code: r.code || '', disc: r.disc_src || '' });
+      C(r.slug).pays.push({ at: r.at, date: r.date, amount: Number(r.amount) || 0, kind: r.kind, due: r.due, next: r.next, note: r.note, method: r.method || '', code: r.code || '', disc: r.disc_src || '', cur: r.cur === 'USD' ? 'USD' : 'IDR' });
     }
     for (const r of await tx`select * from hq_perks where ended_at = '' order by id`) if (C(r.slug)) C(r.slug).perks[r.kind] = R.perkRow(r);
     for (const r of await tx`select u.id, u.slug, u.at, u.code, u.by, c.kind, c.value, c.bills, c.plans from hq_code_uses u join hq_codes c on c.code = u.code order by u.id`) {
@@ -281,20 +282,21 @@ function createHq2(o) {
 
   function money(X) {
     const t = today(), month = t.slice(0, 7), last = P.addMonths_(month + '-01', -1).slice(0, 7);
-    const out = { month, monthIn: 0, lastMonth: 0, next30: 0, payments: [], due: [] };
+    const out = { month, monthIn: 0, lastMonth: 0, next30: 0, payments: [], due: [], usd: { monthIn: 0, lastMonth: 0, next30: 0 } };
     X.order.forEach((slug) => {
       const c = X.coaches[slug], name = (c.tenant && c.tenant.brand) || slug;
       c.pays.forEach((p) => {
         const d = P.validDate_(p.date) ? p.date : String(p.at).slice(0, 10);
-        if (d.slice(0, 7) === month) out.monthIn += p.amount;
-        if (d.slice(0, 7) === last) out.lastMonth += p.amount;
-        out.payments.push({ slug, name, at: p.at, date: d, amount: p.amount, kind: p.kind, method: p.method, note: p.note, code: p.code });
+        const T = p.cur === 'USD' ? out.usd : out;
+        if (d.slice(0, 7) === month) T.monthIn += p.amount;
+        if (d.slice(0, 7) === last) T.lastMonth += p.amount;
+        out.payments.push({ slug, name, at: p.at, date: d, amount: p.amount, kind: p.kind, method: p.method, note: p.note, code: p.code, cur: p.cur });
       });
       if (c.out || c.inactive) return;
       const s = c.sub, f = R.freeOf(ctxOf(c));
       if (s.plan === 'bulanan' && s.due && !(f && (!f.until || f.until >= s.due))) {
-        const days = P.dayDiff_(t, s.due), amount = R.bill(ctxOf(c), s.price).price;
-        if (days <= 30) { out.due.push({ slug, name, kind: 'tagihan', date: s.due, days, amount, plan: tierName(s.tier, c.plan.custom), cycle: s.cycle }); if (days >= 0) out.next30 += amount; }
+        const usd = s.cur === 'USD', days = P.dayDiff_(t, s.due), amount = usd ? s.price : R.bill(ctxOf(c), s.price).price;   // rupiah discounts only
+        if (days <= 30) { out.due.push({ slug, name, kind: 'tagihan', date: s.due, days, amount, cur: s.cur, plan: tierName(s.tier, c.plan.custom), cycle: s.cycle }); if (days >= 0) (usd ? out.usd : out).next30 += amount; }
       }
       if (trialOn(c)) out.due.push({ slug, name, kind: 'trial', date: s.trial, days: P.dayDiff_(t, s.trial), amount: 0 });
       if (f && f.until && P.dayDiff_(t, f.until) <= 30) out.due.push({ slug, name, kind: 'gratis', date: f.until, days: P.dayDiff_(t, f.until), amount: 0 });
@@ -329,7 +331,7 @@ function createHq2(o) {
     const X = await snapshot(), rows = X.order.map(s => row(X.coaches[s])), M = money(X), waiting = await proofs();
     const count = g => rows.filter(r => r.groups.indexOf(g) !== -1).length;
     const todo = [];
-    waiting.forEach(p => todo.push({ kind: 'bukti', slug: p.slug, id: p.id, tier: p.tier, cycle: p.cycle, amount: p.amount, at: p.at }));
+    waiting.forEach(p => todo.push({ kind: 'bukti', slug: p.slug, id: p.id, tier: p.tier, cycle: p.cycle, amount: p.amount, cur: p.cur, at: p.at }));
     M.due.filter(d => d.days <= 7).forEach(d => todo.push(Object.assign({}, d, { kind: d.kind === 'tagihan' ? (d.days < 0 ? 'telat' : 'tempo') : d.kind })));
     rows.filter(r => r.tag === 'penuh').forEach(r => todo.push({ kind: 'penuh', slug: r.slug, name: r.name, used: r.clients.used, max: r.clients.max, plan: r.plan }));
     const cap = await capacity();
@@ -339,7 +341,8 @@ function createHq2(o) {
     }
     return {
       today: today(), counts: { all: rows.filter(r => !r.out).length, bayar: count('bayar'), trial: count('trial'), free: count('free'), gratis: count('gratis'), diskon: count('diskon'), telat: count('telat'), nonaktif: count('nonaktif') },
-      money: { month: M.month, in: M.monthIn, lastMonth: M.lastMonth, next30: M.next30, waiting: waiting.reduce((n, p) => n + (Number(p.amount) || 0), 0), waitingN: waiting.length },
+      money: { month: M.month, in: M.monthIn, lastMonth: M.lastMonth, next30: M.next30, waiting: waiting.filter(p => p.cur !== 'USD').reduce((n, p) => n + (Number(p.amount) || 0), 0), waitingN: waiting.length,
+        usd: { in: M.usd.monthIn, lastMonth: M.usd.lastMonth, next30: M.usd.next30, waiting: waiting.filter(p => p.cur === 'USD').reduce((n, p) => n + (Number(p.amount) || 0), 0) } },
       todo, growth: growth(X), capacity: cap, payments: M.payments.slice(0, 5), codes: (await codesAll()).slice(0, 5), banners: await bannersOn(),
     };
   }
@@ -873,14 +876,14 @@ function createHq2(o) {
   async function hqMoney(token) {
     await requireOwner(token);
     const M = money(await snapshot());
-    return { month: M.month, in: M.monthIn, lastMonth: M.lastMonth, next30: M.next30, payments: M.payments, due: M.due, proofs: await proofs(), codes: await codesAll() };
+    return { month: M.month, in: M.monthIn, lastMonth: M.lastMonth, next30: M.next30, usd: { in: M.usd.monthIn, lastMonth: M.usd.lastMonth, next30: M.usd.next30 }, payments: M.payments, due: M.due, proofs: await proofs(), codes: await codesAll() };
   }
   async function hqSystem(token) {
     await requireOwner(token);
     const set = {};
-    for (const r of await sql`select key, value from hq_settings where key in ('PAY_INFO', 'PUSAT_EMAIL', 'PUSAT_WA', 'HQ2_DAY', 'DAILY_DAY')`) set[r.key] = r.value;
+    for (const r of await sql`select key, value from hq_settings where key in ('PAY_INFO', 'PAY_INFO_USD', 'PUSAT_EMAIL', 'PUSAT_WA', 'HQ2_DAY', 'DAILY_DAY')`) set[r.key] = r.value;
     const cap = await capacity();
-    return { capacity: cap, problems: health ? (await health.problems(cap)).length : null, banners: await bannersOn(), payInfo: set.PAY_INFO || null, email: set.PUSAT_EMAIL || '', wa: set.PUSAT_WA || '',
+    return { capacity: cap, problems: health ? (await health.problems(cap)).length : null, banners: await bannersOn(), payInfo: set.PAY_INFO || null, payUsd: set.PAY_INFO_USD || null, email: set.PUSAT_EMAIL || '', wa: set.PUSAT_WA || '',
       daily: { hq: set.DAILY_DAY || '', perks: set.HQ2_DAY || '' } };
   }
 
