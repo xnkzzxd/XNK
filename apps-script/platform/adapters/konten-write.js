@@ -273,7 +273,8 @@ function parseSlide(text, layout) {
 }
 function parseTitles(text) { const j = parseJson(text); return j && Array.isArray(j.titles) ? j.titles : null; }
 function parseSearch(text) { const j = parseJson(text); return j && Array.isArray(j.searches) ? j.searches.filter(Array.isArray).slice(0, 2) : null; }
-function parsePick(text) { const j = parseJson(text); return j && Array.isArray(j.papers) ? j.papers.slice(0, 5) : null; }
+/** The list, also when the AI leaves "papers" out: a bare list, or one paper by itself. */
+function parsePick(text) { const j = parseJson(text), l = Array.isArray(j) ? j : j && (Array.isArray(j.papers) ? j.papers : j.quotes ? [j] : null); return l ? l.slice(0, 5) : null; }
 function parseAsk(text) { const j = parseJson(text), l = j && Array.isArray(j.questions) ? j.questions.map(x => clip(x, 120)).filter(Boolean).slice(0, 2) : []; return l.length ? { questions: l } : null; }
 /** Hashtags in their own field, 5 at most (Instagram); tags the AI left at the end of the caption move there too. */
 function parseCaption(text) {

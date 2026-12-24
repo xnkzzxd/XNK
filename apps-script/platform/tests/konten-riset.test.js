@@ -117,3 +117,9 @@ test('starter papers: the built file fits its source, and a search finds the rig
   assert.ok(top([[['protein supplementation'], ['muscle mass']]]).every(t => t === 'protein')); assert.ok(top([[['creatine'], ['strength']]]).every(t => t === 'suplemen'));
   assert.deepEqual(Rs.match(P.LIST, [[['zumba'], ['blood']]]), []); assert.deepEqual(Rs.match(null, [[['protein']]]), []);
 });
+
+test('the AI answer about papers: with or without its wrapper', () => {
+  const one = { n: 1, answer: 'x', quotes: ['y'] };
+  for (const t of [{ papers: [one] }, [one], one]) assert.deepEqual(W.parsePick(JSON.stringify(t)), [one]);
+  assert.deepEqual(W.parsePick(JSON.stringify([one, one])), [one, one]); assert.deepEqual(W.parsePick('{"papers":[]}'), []); assert.equal(W.parsePick('{"a":1}'), null); assert.equal(W.parsePick('maaf'), null);
+});
