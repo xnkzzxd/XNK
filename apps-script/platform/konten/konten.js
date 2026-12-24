@@ -377,6 +377,11 @@
   function picBox(m, i) { return '<button type="button" data-act="pic" data-id="' + esc(m.id) + '" aria-label="Gambar ' + (i + 1) + '"><img alt="" data-img="' + esc(m.id) + '"' + (m.thumb ? ' src="' + esc(m.thumb) + '"' : '') + '><span class="no">' + (i + 1) + '</span></button>'; }
   function drawPics() {
     var p = E.p, el = $('e-pics'); if (!el) return;
+    var box = el.querySelectorAll('[data-act="pic"]');
+    if (box.length && box.length === p.media.length && !p.up.length && !el.querySelector('.up')) {   // same number: the boxes stay, so a tap is never lost
+      p.media.forEach(function (m, i) { var im = box[i].querySelector('img'); box[i].setAttribute('data-id', m.id); im.setAttribute('data-img', m.id); if (m.thumb) im.src = m.thumb; else im.removeAttribute('src'); });
+      fillPics(el); return;
+    }
     el.innerHTML = (p.media.length + p.up.length ? '<div class="pics">' : '') + p.media.map(picBox).join('') + p.up.map(function (u) { return '<div class="up"><img alt="Sedang diunggah" src="' + esc(u.thumb) + '"></div>'; }).join('') + (p.media.length + p.up.length ? '</div>' : '') +
       (p.media.length + p.up.length < R.MAX_MEDIA ? '<div class="adds"><button type="button" class="add" data-act="upload">' + icon('upload', 22) + 'Unggah</button><button type="button" class="add" data-act="maker">' + icon('brush', 22) + 'Buat poster</button></div>' : '');
     fillPics(el);
@@ -385,7 +390,7 @@
   function fillPics(el) {
     el.querySelectorAll('img[data-img]:not([src])').forEach(function (im) {
       image(im.getAttribute('data-img')).then(function (u) { return small(u); }).then(function (t) {
-        im.src = t; (S.posts || []).forEach(function (p) { p.media.forEach(function (m) { if (m.id === im.getAttribute('data-img')) m.thumb = t; }); });
+        im.src = t; (S.posts || []).forEach(function (p) { p.media.forEach(function (m) { if (m.id === nowId(im.getAttribute('data-img'))) m.thumb = t; }); });
       }, function () {});
     });
   }
@@ -413,14 +418,23 @@
   }
 
   // ── Pictures ───────────────────────────────────────────────────────────────────────────────────────────────────
-  function image(id) { if (!IMG[id]) IMG[id] = call('kontenMediaGet', id).then(function (d) { return d.data || drawStored(id, d.design); }, function (e) { delete IMG[id]; throw e; }); return IMG[id]; }
+  /** A slide that is drawn again gets a new id on the server; whoever still holds the old one (a box on screen, an open sheet) finds it here. */
+  var NEWID = {};   // replaced picture id → its new id
+  function nowId(id) { while (NEWID[id]) id = NEWID[id]; return id; }
+  function mediaPut(p, m) {
+    m.replace = m.replace ? nowId(m.replace) : '';
+    return call('kontenMediaAdd', p.id, m).then(function (r) { if (m.replace) NEWID[m.replace] = r.added; return r; });
+  }
+  /** An open picture sheet, with the picture and its place as they are now. */
+  function nowPic(x) { x.p.media.some(function (m, i) { if (m.id !== nowId(x.m.id)) return false; x.m = m; x.i = i; return true; }); return x; }
+  function image(id) { id = nowId(id); if (!IMG[id]) IMG[id] = call('kontenMediaGet', id).then(function (d) { return d.data || drawStored(id, d.design); }, function (e) { delete IMG[id]; throw e; }); return IMG[id]; }
   /** A picture that has a design but no file yet (moved from the first XNK Konten): drawn here once and stored. */
   function drawStored(id, design) {
     var p = (S.posts || []).filter(function (x) { return x.media.some(function (m) { return m.id === id; }); })[0], k = { d: POSTER.tidy(design), im: null, mid: id };
     if (!p || !k.d) throw new Error('Gambar tidak ditemukan.');
     return Promise.all([designImg(k.d), POSTER.fonts()]).then(function (r) {
       k.im = r[0]; var m = asMedia(k);
-      p.busy = (p.busy || Promise.resolve()).then(function () { return call('kontenMediaAdd', p.id, m); }).then(function (r2) { IMG[r2.added] = Promise.resolve(m.data); merge(p, r2); p.media.forEach(function (x) { if (x.id === r2.added) x.thumb = m.thumb; }); remember(); render(); refreshLayers(p.key); }, function () { delete IMG[id]; });
+      p.busy = (p.busy || Promise.resolve()).then(function () { return mediaPut(p, m); }).then(function (r2) { IMG[r2.added] = Promise.resolve(m.data); merge(p, r2); p.media.forEach(function (x) { if (x.id === r2.added) x.thumb = m.thumb; }); remember(); render(); refreshLayers(p.key); }, function () { delete IMG[id]; });
       return m.data;
     });
   }
@@ -437,7 +451,7 @@
         return Promise.all([designImg(d), POSTER.fonts()]).then(function (x) {
           if ((d.pic || d.screen) && !x[0]) return null;   // its picture was deleted: the slide stays as it is
           d.mark = to; var f = asMedia({ d: d, im: x[0], mid: m.id });
-          return call('kontenMediaAdd', p.id, f).then(function (r2) { IMG[r2.added] = Promise.resolve(f.data); merge(p, r2); p.media.forEach(function (y) { if (y.id === r2.added) y.thumb = f.thumb; }); });
+          return mediaPut(p, f).then(function (r2) { IMG[r2.added] = Promise.resolve(f.data); merge(p, r2); p.media.forEach(function (y) { if (y.id === r2.added) y.thumb = f.thumb; }); });
         });
       }).then(step);
     };
@@ -464,7 +478,7 @@
     p.up.push(m); if (!byKey(p.key)) S.posts = (S.posts || []).concat(p);
     p.busy = (p.busy || Promise.resolve()).then(function () {
       return stored(p);
-    }).then(function (id) { return call('kontenMediaAdd', id, m); }).then(function (r) {
+    }).then(function () { return mediaPut(p, m); }).then(function (r) {
       p.up.splice(p.up.indexOf(m), 1); IMG[r.added] = Promise.resolve(m.data);
       merge(p, r); p.media.forEach(function (x) { if (x.id === r.added) x.thumb = m.thumb; });
     }, function (e) { p.up.splice(p.up.indexOf(m), 1); toast('Gambar belum tersimpan. ' + e.message, 'bad'); })
@@ -479,7 +493,7 @@
     }, Promise.resolve());
   }
   function openPic(p, id) {
-    var i = p.media.map(function (m) { return m.id; }).indexOf(id), m = p.media[i]; if (!m) return;
+    var i = p.media.map(function (m) { return m.id; }).indexOf(nowId(id)), m = p.media[i]; if (!m) return;
     var r = function (act, ic, t, off) { return off ? '' : '<button type="button" class="row" data-act="' + act + '">' + icon(ic, 20) + '<span class="grow t6">' + t + '</span></button>'; };
     openLayer({ title: 'Gambar ' + (i + 1), pic: { p: p, m: m, i: i }, body: '<div class="sheet-body"><img class="view-img" alt="" ' + (m.thumb ? 'src="' + esc(m.thumb) + '"' : '') + '><div class="card">' +
       r('pic-edit', 'edit', /^s-/.test(m.tpl) ? 'Ubah slide' : 'Ubah poster', !m.poster) + r('pic-copy', 'copy', 'Duplikat', !m.poster) + r('pic-left', 'left', 'Geser ke depan', i === 0) + r('pic-right', 'chev', 'Geser ke belakang', i === p.media.length - 1) + r('pic-save', 'down', 'Simpan ke perangkat') +
@@ -487,10 +501,11 @@
       after: function (el) { image(id).then(function (u) { var x = el.querySelector('.view-img'); if (x) x.src = u; }, function (e) { toast(e.message, 'bad'); }); } });
   }
   function moveOrDrop(x, n) {
+    nowPic(x);
     var p = x.p, old = p.media.slice(), a = p.media.slice(), m = a.splice(x.i, 1)[0];
     if (n) a.splice(x.i + n, 0, m);
     p.media = a; p.nMedia = a.length;
-    (n ? call('kontenMediaOrder', p.id, a.map(function (y) { return y.id; })) : call('kontenMediaRemove', x.m.id)).then(function (r) { merge(p, r); remember(); render(); refreshLayers(p.key); }, function (e) { p.media = old; p.nMedia = old.length; toast(e.message, 'bad'); render(); refreshLayers(p.key); });
+    p.busy = (p.busy || Promise.resolve()).then(function () { return n ? call('kontenMediaOrder', p.id, a.map(function (y) { return nowId(y.id); })) : call('kontenMediaRemove', nowId(m.id)); }).then(function (r) { merge(p, r); remember(); render(); refreshLayers(p.key); }, function (e) { p.media = old.map(function (y) { return Object.assign({}, y, { id: nowId(y.id) }); }); p.nMedia = old.length; toast(e.message, 'bad'); render(); refreshLayers(p.key); });
     back(function () { render(); refreshLayers(p.key); });
   }
 
@@ -636,7 +651,7 @@
     if (k.p) {
       var m = asMedia(k), n = 1; k.saved = true;
       for (var i = L.length - 2; i >= 0 && L[i].o.key !== k.p.key; i--) n++;       // back to the post, past the template sheet
-      back(function () { if (k.mid) k.p.media = k.p.media.filter(function (x) { return x.id !== k.mid; }); addMedia(k.p, m); }, n);
+      back(function () { if (k.mid) k.p.media = k.p.media.filter(function (x) { return x.id !== nowId(k.mid); }); addMedia(k.p, m); }, n);
       return;
     }
     var list1 = sorted().filter(function (p) { return p.status !== 'terbit' && p.media.length + p.up.length < R.MAX_MEDIA; }).slice(0, 8);
@@ -647,9 +662,10 @@
     back(function () { openPost(p); addMedia(p, m); }, 2);
   }
   function editPoster(x, copy) {
-    call('kontenMediaGet', x.m.id, 'poster').then(function (r) {
+    var id = nowId(x.m.id), get = function () { return call('kontenMediaGet', id, 'poster'); };
+    get().catch(function (e) { return (x.p.busy || Promise.resolve()).then(function () { if (nowId(id) === id) throw e; id = nowId(id); return get(); }); }).then(function (r) {   // drawn again just now: asked once more
       var d = POSTER.tidy(r.design); if (!d) throw new Error('Desain poster ini tidak ditemukan.');
-      return (r.photo ? imgEl(r.photo) : designImg(d)).then(function (im) { back(function () { openMaker({ d: d, im: im, photo: r.photo || '', p: x.p, mid: copy ? '' : x.m.id }); }); });
+      return (r.photo ? imgEl(r.photo) : designImg(d)).then(function (im) { back(function () { openMaker({ d: d, im: im, photo: r.photo || '', p: x.p, mid: copy ? '' : id }); }); });
     }).catch(function (e) { toast(e.message, 'bad'); });
   }
 
@@ -798,7 +814,7 @@
         return slides.reduce(function (q, x, i) {
           return q.then(function () { aiSay('Menggambar ' + (i + 1) + ' dari ' + slides.length + '…'); var d = POSTER.fresh('s-' + x.layout, who(p)); d.look = looks[i]; fillSlide(d, x); d.screen = x.screen; d.pic = x.pic; if (p.media.length === old.length) d.mark = POSTER.mark(kindOf(now()), S.nama, (i + 1) + '/' + slides.length); return addMedia(p, asMedia({ d: d, im: ims[i], mid: old[i] ? old[i].id : '' })); });
         }, Promise.resolve());
-      }).then(function () { return old.slice(slides.length).reduce(function (q, m) { return q.then(function () { return call('kontenMediaRemove', m.id).then(function (r) { merge(p, r); }); }); }, Promise.resolve()); })
+      }).then(function () { return old.slice(slides.length).reduce(function (q, m) { return q.then(function () { return call('kontenMediaRemove', nowId(m.id)).then(function (r) { merge(p, r); }); }); }, Promise.resolve()); })
         .then(function () { return String(now().caption).trim() || S.ai.indexOf('caption') === -1 ? null : caption(); })
         .then(function () { return now().networks.indexOf('threads') === -1 || String(now().threads).trim() || S.ai.indexOf('threads') === -1 ? null : threads(); });
     }
@@ -820,7 +836,7 @@
   /** What the AI wrote into the texts this kind of slide has. */
   function fillSlide(d, x) { [['title', x.headline], ['hand', x.hand], ['body', x.body], ['points', (x.points || []).join('\n')], ['source', x.source]].forEach(function (f) { if (f[0] in d.f && f[1] != null) d.f[f[0]] = f[1]; }); }
   function slideAgain(b) {
-    var k = K, d = k.d, i = k.mid && k.p ? aiSlides(k.p).map(function (m) { return m.id; }).indexOf(k.mid) : -1;
+    var k = K, d = k.d, i = k.mid && k.p ? aiSlides(k.p).map(function (m) { return m.id; }).indexOf(nowId(k.mid)) : -1;
     var me = { layout: d.tpl.slice(2), headline: d.f.title || '', hand: d.f.hand || '', body: d.f.body || '', points: POSTER.points(d.f), source: d.f.source || '' }, post = k.p ? (E && E.p === k.p ? E.d : k.p) : { title: '' };
     b.disabled = true; b.textContent = 'Menulis…';
     call('kontenAiWrite', 'slide', Object.assign({ kind: kindOf(post), answers: post.answers || '', title: post.title, hint: $('k-hint').value }, i === -1 ? { slides: [me], index: 0 } : { id: k.p.id, index: i })).then(function (r) {
@@ -958,7 +974,7 @@
       case 'pic-left': moveOrDrop(x, -1); break;
       case 'pic-right': moveOrDrop(x, 1); break;
       case 'pic-del': moveOrDrop(x, 0); break;
-      case 'pic-save': image(x.m.id).then(function (u) { saveFiles([{ data: u, file: toFile(u, fname(x.p) + '-' + (x.i + 1)) }]); toast('Gambar disimpan.'); }, function (e) { toast(e.message, 'bad'); }); break;
+      case 'pic-save': image(nowPic(x).m.id).then(function (u) { saveFiles([{ data: u, file: toFile(u, fname(x.p) + '-' + (x.i + 1)) }]); toast('Gambar disimpan.'); }, function (e) { toast(e.message, 'bad'); }); break;
       case 'g-share': goShare(); break;
       case 'g-copy': copyText(R.text(G.p, val || G.net)).then(function (ok) { toast(ok ? (val ? 'Teks Threads tersalin.' : 'Caption tersalin.') : 'Belum tersalin.', ok ? '' : 'bad'); }); break;
       case 'g-save': if (G.files) { saveFiles(G.files); toast('Gambar disimpan.'); } break;
