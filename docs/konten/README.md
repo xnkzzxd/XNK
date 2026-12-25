@@ -93,6 +93,20 @@ Strength shown to Zan (our own simple scale, not an official grade):
 Why: the 2025 review on training before breakfast has four studies, three of them with a high risk of bias. "Is a meta-analysis" alone is not enough.
 
 
+## App facts (T-3659)
+
+Zan, 25 Dec 2026: posts about the app were told to find a paper. Every claim still needs proof, but the right one:
+
+| Line | Proof |
+| --- | --- |
+| About the body, training results or food | Words of a chosen paper, as before |
+| About the app | A line of `adapters/konten-fakta.js`, or Zan's own **Catatan** |
+
+- **The list** holds each feature with its plan and the function or file that makes it true. `tests/konten-fakta.test.js` fails when a function is gone, a plan or a number changed. **A new or changed feature updates this list in the same PR**, or the AI can't write about it.
+- **XNK posts** now go past the editor too (writing and "Cek gaya"). "Cek gaya" only names a line, it never changes Zan's own text. Coach posts work as before.
+- The AI can't call a body claim an app line: `bodyClaim()` in `konten-write.js` decides ("Program latihan di XNK bikin otot klien tumbuh" needs a paper).
+- An idea about a feature skips the paper search.
+
 ## Paper database (T-3656)
 
 Zan, 25 Dec 2026: "Lets make journal and article database too"; only for Zan's own content, not for coaches.
@@ -130,8 +144,9 @@ Zan, 25 Dec 2026: "Lets make journal and article database too"; only for Zan's o
 | T-3655 | Release: screenshots (phone and laptop, light and dark), Zan's yes, tables on production, live | Opus 5.6 | medium |
 | T-3657 | Zan's own style: cut-out slides, side joke, figure with ranges, AI writer follows the content blueprint | Opus 5.6 | high |
 | T-3656 | Paper database: Riset page, starter set of strong papers, own papers first when the AI writes, add by link or question | Opus 5.6 | high |
+| T-3659 | App lines are proven by the list of real features, body lines by a paper | Opus 5.6 | medium |
 
-- [x] T-3650 · [x] T-3651 · [x] T-3652 · [x] T-3653 · [x] T-3654 · [x] T-3655 · [x] T-3656 · [~] T-3657
+- [x] T-3650 · [x] T-3651 · [x] T-3652 · [x] T-3653 · [x] T-3654 · [x] T-3655 · [x] T-3656 · [~] T-3657 · [~] T-3659
 
 New on the database: columns `kind`, `answers`, `sources` on `hq_content` and the tables `hq_content_pictures` and `hq_content_papers` (`adapters/konten.sql`).
 Way back: revert the merge on `main` and pin the engine to `d0bd12c2341292d9dea6bbed08270d52186595a4` (v45); the new columns and tables are only added to, so the old version keeps working with them.

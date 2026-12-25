@@ -447,8 +447,9 @@ function createKonten(o) {
     }
     if (step === 'style') {   // the owner's rules are checked without AI; the AI only adds what it noticed
       const own = Wr.styleCheck(style, q);
-      const r = await ask('style', Wr.stylePrompt(q), Wr.parseStyle, t0).catch(() => null);
-      return { issues: own.concat(r ? r.issues : []) };
+      const said = kind === 'xnk' ? Wr.slideLines(q.slides).map(l => l.text).concat(Wr.sentences(q.caption), Wr.sentences(q.threads)).filter((x, i, l) => !/\?$/.test(x) && l.indexOf(x) === i).slice(0, 40) : [];
+      const [r, found] = await Promise.all([ask('style', Wr.stylePrompt(q), Wr.parseStyle, t0).catch(() => null), editor(q, said, t0)]);
+      return { issues: own.concat(Wr.unproven(said, found), r ? r.issues : []) };
     }
     if (step === 'slide') {
       if (!q.slides[q.index]) throw new Error('Slide tidak ditemukan.');
@@ -466,9 +467,9 @@ function createKonten(o) {
     if (long.length) { const t = await ask('carousel', Wr.shortPrompt(q, long), Wr.parseTitles, t0).catch(() => null); if (t) Wr.shorten(c.slides, long, t); }
     return Object.assign(c, { issues: claims.concat(Wr.factCheck(Object.assign({}, q, { slides: c.slides, caption: '', threads: '' }))) });
   }
-  /** Coach posts: each line against the papers' own sentences. Without an answer the text stays as it was written. */
+  /** Each line against its proof: the papers' own sentences, or the list of what the app does (XNK posts). Without an answer the text stays as it was written. */
   async function editor(q, texts, t0) {
-    const a = q.kind === 'coach' && texts.length ? await ask('carousel', Wr.editPrompt(q, texts), Wr.parseEdit, t0).catch(() => null) : null;
+    const a = texts.length ? await ask('carousel', Wr.editPrompt(q, texts), Wr.parseEdit, t0).catch(() => null) : null;
     return Wr.judge(q, texts, a);
   }
   /** The full references go in the caption by themselves (never written by the AI). */
@@ -480,7 +481,7 @@ function createKonten(o) {
   // ── Research (Phase AQ): the AI proposes, konten-riset.js checks. Saved on the post. ──
   async function riset(role, p) {
     p = p && typeof p === 'object' ? p : {};
-    const id = need(p.id), h = await hunt({ title: clip(p.title, 120), idea: clip(p.idea, 600) }, Date.now());
+    const id = need(p.id), h = await hunt({ title: clip(p.title, 120), idea: clip(p.idea, 600), kind: R.KINDS[p.kind] ? p.kind : '' }, Date.now());
     return Object.assign(await sources(role, id, () => h.list), { found: h.found, proposed: h.proposed, topic: h.topic });
   }
   /** A question → checked papers: our own database first, then Europe PMC. Strong ones stay in the database. */
