@@ -137,4 +137,11 @@ test('bayar paket (Fase AM): HQ mengirim info PayPal / Wise untuk coach dolar; l
   assert.equal(d.bill.cur, 'USD');
   env.call('hubPlan', SECRET, { tier: 'free', pay: { usd: { paypal: 'javascript:alert(1)' } } });
   assert.equal(env.call('getPlanPay', tok).pay, null);
+  // Zan 25 Des: BRI + SWIFT; SWIFT tanpa rekening atau dengan bentuk salah dibuang.
+  env.call('hubPlan', SECRET, { tier: 'free', pay: { bank: 'BRI', account: '0123 4567', holder: 'Zan', usd: { swift: 'brinidja' } } });
+  assert.deepEqual(JSON.parse(JSON.stringify(env.call('getPlanPay', tok).pay.usd)), { swift: 'BRINIDJA' });
+  env.call('hubPlan', SECRET, { tier: 'free', pay: { usd: { swift: 'BRINIDJA' } } });
+  assert.equal(env.call('getPlanPay', tok).pay, null);
+  env.call('hubPlan', SECRET, { tier: 'free', pay: { account: '123456', usd: { swift: 'BRI<x>' } } });
+  assert.equal(env.call('getPlanPay', tok).pay.usd, undefined);
 });

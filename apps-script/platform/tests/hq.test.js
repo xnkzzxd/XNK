@@ -479,6 +479,10 @@ else {
     assert.equal(saved.ok, true, saved.error);
     assert.deepEqual(got.plan.pay.usd, { paypal: 'https://paypal.me/contoh', wise: 'pay@example.com' });
     assert.equal((await call('pusatPayInfoSave', tok, { paypal: 'http://paypal.me/x' })).error, 'Link PayPal harus diawali https://.');
+    assert.equal((await call('pusatPayInfoSave', tok, { account: '1234567', swift: 'BRI' })).error, 'Kode SWIFT harus 8 atau 11 huruf/angka, contoh BRINIDJA.');
+    const sw = await call('pusatPayInfoSave', tok, { bank: 'BRI', account: '1234567', holder: 'XNK', swift: 'brinidja' });   // Zan 25 Dec: BRI + SWIFT
+    assert.equal(sw.ok, true, sw.error);
+    assert.deepEqual(got.plan.pay.usd, { paypal: '', wise: '', swift: 'BRINIDJA' });
     await hq.tick();
     assert.ok(mails.some(m => /bukti bayar paket/.test(m.subject) && /\$39/.test(m.body || m.text || '')), 'owner email shows dollars');
     const ok = await call('pusatPayDecide', tok, 'ann', 'pu1', true, '');

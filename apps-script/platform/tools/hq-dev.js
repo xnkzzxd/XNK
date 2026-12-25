@@ -31,7 +31,7 @@ async function seed(sql, legacy, now) {
   }
   const pin = await legacy.hashSecret(PIN);
   await sql`insert into hq_settings (key, value) values ('SESSION_SECRET', ${sql.json('s'.repeat(64))}), ('PIN_HASH', ${sql.json(pin)}), ('LIVE', ${sql.json('1')}),
-    ('PAY_INFO', ${sql.json({ bank: 'BRI', account: '0123 4567 8901', holder: 'XNK Coach' })}), ('PUSAT_EMAIL', ${sql.json('laporan@xnkcoach.id')}), ('DAILY_DAY', ${sql.json(wib(now))})`;
+    ('PAY_INFO', ${sql.json({ bank: 'BRI', account: '0123 4567 8901', holder: 'XNK Coach' })}), ('PAY_INFO_USD', ${sql.json({ swift: 'BRINIDJA' })}), ('PUSAT_EMAIL', ${sql.json('laporan@xnkcoach.id')}), ('DAILY_DAY', ${sql.json(wib(now))})`;
   // [slug, brand, email, days since sign-up, MemberData rows, last active (days ago), source]
   const C = [
     ['xnk', 'XNK Personal Training', 'pemilik@xnkcoach.id', 330, 64, 0, ''],
