@@ -18,6 +18,7 @@ var NOTIF_TYPES = {
   'reschedule':   { g: 'booking' },
   'batal':        { g: 'batal' },
   'klien-baru':   { g: 'klien' },
+  'ganti-coach':  { g: 'klien' },   // GantiCoach.gs
   'kesehatan':    { g: 'kesehatan' },
   'data':         { g: 'data' },
   'keamanan':     { g: 'keamanan', urgent: true },

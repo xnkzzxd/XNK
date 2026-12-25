@@ -13,7 +13,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `fetch` | `UrlFetchApp` is not available on the engine: each function that reaches it has its own verdict below. |
 | `library` | Hub coaches run the **Library build**, where `xnk-library/tools/build-lib.js` rewrites 57 places in `src` (their brand instead of "XNK", their own site address, no owner WhatsApp number or Form reviews, `LOCK_DEFAULT_ON = true`, "Didukung XNK"). T-3188: the engine runs that same build for a coach with prop `XNK_BUILD=lib` (`out/worker-lib.js`, loaded on that coach's first call), so a moved hub coach keeps every Library answer; CI runs the whole suite on it (`check-compat.js` with `XNK_ENGINE=1`). The page-side swaps come with their static build (T-3171). |
 
-**331 functions: 302 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
+**334 functions: 305 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
 
 | Function | Kind | Reaches | Verdict | Note |
 | --- | --- | --- | --- | --- |
@@ -33,6 +33,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `assignClientsToCoach` | admin |  | ok |  |
 | `assignUnassignedToSelf` | admin |  | ok |  |
 | `bulkFinanceBills` | admin |  | ok |  |
+| `cancelMyCoachChange` | member |  | ok |  |
 | `cancelMyDeletion` | member | telegram | ok | Alerts by email / push. |
 | `cancelMyHoldRequest` | member |  | ok |  |
 | `cancelPlanPay` | admin | drive | ok | Files in Storage. |
@@ -230,10 +231,12 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `rateSession` | member | fetch, telegram | ok | As endMyHold: `_pushKick_` is a no-op on the engine. |
 | `regenerateProgram` | admin |  | ok |  |
 | `registerNewClient` | public | mail, telegram | ok | Email through Resend. Alerts by email / push. |
+| `rejectCoachChange` | admin |  | ok |  |
 | `removeAdminPush` | admin |  | ok |  |
 | `removeMyPush` | member |  | ok |  |
 | `reorderPackages` | admin |  | ok |  |
 | `repairDateCells` | owner |  | changed | Editor only; the automatic repair inside `getAdminMore` still runs on the engine (harmless: the store keeps text as text). |
+| `requestMyCoachChange` | member | telegram | ok | As endMyHold: `_pushKick_` is a no-op on the engine. |
 | `requestMyDataFix` | member | telegram | ok | Alerts by email / push. |
 | `requestMyDeletion` | member | telegram | ok | Alerts by email / push. |
 | `requestMyHold` | member | fetch, telegram | ok | As endMyHold: `_pushKick_` is a no-op on the engine. |

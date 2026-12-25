@@ -758,6 +758,96 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Fase AD1 (T-2408, T-2411): klien ditahan — panel (lembar, pil, filter, pita, akhiri) dan portal (ajukan, kartu) ───────
+  console.log('Ganti coach (portal + Dashboard pemilik)');
+  await (async () => {
+    for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
+      const env = seededEnv();
+      env.ss.seed('Coaches', [['ID', 'Nama Coach', 'No WA', 'Spesialisasi', 'Foto URL', 'Bio', 'Pengalaman'],
+        ['C-1', 'Rizky', '6281112223334', 'Strength', '', 'Bio', '3 Tahun'], ['C-2', 'Dina', '6281112223335', 'Cardio', '', 'Bio', '2 Tahun']]);
+      const md = id => env.sheet('MemberData').rows.find(r => r[0] === id);
+      md('PT-A')[10] = 'C-1'; md('PT-A')[11] = 'Rizky'; md('PT-B')[10] = '';
+      const book = async page => {
+        const next = page.locator('#bk-next');
+        const nextMonth = async () => { if (!(await page.locator('#bk-screen .bk-day:not(.off):not(.today)').count())) await page.click('#bk-screen [aria-label="Bulan berikutnya"]'); };
+        await nextMonth();
+        await page.locator('#bk-screen .bk-day:not(.off):not(.today)').first().click();
+        if (vp === MOBILE) await next.click();
+        await page.locator('#bk-screen .bk-slot:not(.off)').first().click();
+        if (vp === MOBILE) await next.click();
+        await next.click();
+        await page.waitForTimeout(1500);
+      };
+      const sess = id => env.sheet('Schedules').rows.filter(r => r[1] === id);
+      const pub = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: env.memberToken(KEY_A) }, { viewport: vp, wait: 1800 });
+      let page = pub.page;
+      await page.evaluate(() => window.navigate('calendar'));
+      await page.waitForTimeout(700);
+      check(await visible(page, '#view-calendar .gc-row') && !(await visible(page, '#calendar-coach-filter')) && (await page.textContent('#view-calendar .gc-row')).includes('Rizky'), 'portal ' + label + ': Jadwal shows the own coach, no coach picker');
+      await page.evaluate(() => window.bkOpen());
+      await page.waitForTimeout(700);
+      check(!(await page.textContent('#bk-screen')).includes('Dina') && (await visible(page, '#bk-screen .gc-row')), 'portal ' + label + ': booking offers only the own coach');
+      const before = sess('PT-A').length;
+      await book(page);
+      const mine = sess('PT-A');
+      check(mine.length === before + 1 && mine[mine.length - 1][8] === 'C-1', 'portal ' + label + ': the booking lands on the own coach');
+      await page.evaluate(() => { if (document.querySelector('#sheet-layer > .sheet:not(.hide)')) window.closeModal(); });
+      await page.waitForTimeout(500);
+      await page.evaluate(() => window.openRenewSheet());
+      await page.waitForTimeout(500);
+      check(!(await visible(page, '#renew-coach')), 'portal ' + label + ': renewal has no coach picker');
+      await page.evaluate(() => window.closeModal());
+      await page.waitForTimeout(500);
+      await page.evaluate(() => window.openCoachSheet('C-2'));
+      await page.waitForTimeout(900);
+      check(!/Booking/.test(await page.textContent('#coach-sheet-body .ch-acts')), 'portal ' + label + ': another coach\'s profile has no Booking button');
+      await page.click('#coach-sheet-body .ch-acts button:has-text("Minta ganti")');
+      await page.waitForTimeout(900);
+      check(await visible(page, '#sheet-gcoach') && (await page.locator('#gc-list .bk-opt.on').count()) === 1, 'portal ' + label + ': "Minta ganti" opens the request with that coach picked');
+      check(await page.evaluate(() => [...document.querySelectorAll('#sheet-gcoach button')].filter(b => b.offsetParent).every(b => b.getBoundingClientRect().height >= (matchMedia('(pointer: fine)').matches ? 28 : 44))), 'portal ' + label + ': touch targets');
+      await page.fill('#gc-why', 'Jam lebih cocok');
+      await page.click('#gc-send');
+      await page.waitForTimeout(1200);
+      const rq = () => (env.sheet('CoachRequests') ? env.sheet('CoachRequests').rows.slice(1) : []);
+      check(rq().length === 1 && rq()[0][3] === 'C-2' && rq()[0][5] === 'minta' && md('PT-A')[10] === 'C-1', 'portal ' + label + ': the request is saved, the coach has not changed');
+      await page.evaluate(() => window.navigate('calendar'));
+      await page.waitForTimeout(500);
+      check((await page.textContent('#view-calendar .gc-row')).includes('menunggu'), 'portal ' + label + ': the row says the request is waiting');
+      await page.click('#view-calendar .gc-row');
+      await page.waitForTimeout(500);
+      check(await visible(page, '#gc-cancel') && !(await visible(page, '#gc-send')), 'portal ' + label + ': only one request at a time');
+      check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'portal ' + label + ': no sideways scroll');
+      noErrors(pub.errors);
+      await pub.context.close();
+
+      const adm = await openPage(browser, env, '/Index', [], { xnk_admin_token: env.adminToken() }, { viewport: vp, wait: 1800 });
+      page = adm.page;
+      check(await visible(page, '#gcreq-card') && (await page.textContent('#gcreq-card')).includes('Rizky → Dina') && (await page.textContent('#gcreq-card')).includes('Jam lebih cocok'), 'panel ' + label + ': Dashboard shows the request');
+      check(!(await page.evaluate(() => localStorage.getItem('xnk_admin_cache') || '')).includes('Jam lebih cocok'), 'panel ' + label + ': the reason is not kept on the device');
+      await shot(page, 'ganti-coach-panel-' + label);
+      await page.click('#gcreq-card .btn-primary');
+      await page.waitForTimeout(600);
+      check((await page.textContent('#sheet-mcoach .bk-opt.on, #sheet-mcoach [aria-checked="true"]')).includes('Dina'), 'panel ' + label + ': Setujui opens Pindah coach with the asked coach picked');
+      await page.click('#sheet-mcoach .btn-primary:visible');
+      await page.waitForTimeout(1500);
+      check(md('PT-A')[10] === 'C-2' && rq()[0][5] === 'ok' && !(await visible(page, '#gcreq-card')), 'panel ' + label + ': saved, request closed, card gone');
+      noErrors(adm.errors);
+      await adm.context.close();
+
+      // Klien tanpa coach: memilih sekali saat booking pertama, sesudah itu tetap.
+      const nw = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: env.memberToken(KEY_B) }, { viewport: vp, wait: 1800 });
+      page = nw.page;
+      await page.evaluate(() => window.bkOpen());
+      await page.waitForTimeout(600);
+      await page.click('#bk-screen [data-id="C-2"]');
+      if (vp === MOBILE) await page.click('#bk-next');
+      await page.waitForTimeout(600);
+      await book(page);
+      check(md('PT-B')[10] === 'C-2' && (await page.evaluate(() => window.gcOwn())) === 'C-2', 'portal ' + label + ': the first booking sets the coach');
+      noErrors(nw.errors);
+      await nw.context.close();
+    }
+  })().catch(sectionCrash);
+
   console.log('Tahan klien (panel + portal)');
   await (async () => {
     for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {

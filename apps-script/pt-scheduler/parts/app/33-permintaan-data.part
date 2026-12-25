@@ -9,7 +9,7 @@
     MemberData: 'Profil', Progress: 'Ukuran tubuh', ProgressPhotos: 'Foto progres', WorkoutLog: 'Latihan (set)', WorkoutSessions: 'Sesi latihan',
     FoodLog: 'Catatan makan', FoodFeedback: 'Masukan makan', ExerciseNotes: 'Setelan alat', NutritionAdvice: 'Saran gizi', Assessments: 'Asesmen',
     FitnessTests: 'Tes kebugaran', HealthScreening: 'Formulir kesehatan', ProgramItems: 'Program', ProgramLog: 'Log program', Tasks: 'Tugas',
-    ClientHolds: 'Cuti', RenewalRequests: 'Perpanjangan', SessionNotes: 'Catatan sesi', SessionRatings: 'Rating sesi', PackageEvaluations: 'Evaluasi paket',
+    ClientHolds: 'Cuti', CoachRequests: 'Ganti coach', RenewalRequests: 'Perpanjangan', SessionNotes: 'Catatan sesi', SessionRatings: 'Rating sesi', PackageEvaluations: 'Evaluasi paket',
     Members: 'Riwayat paket', Tagihan: 'Tagihan', Pembayaran: 'Pembayaran', Schedules: 'Jadwal', DataRequests: 'Permintaan data'
   };
   const dqState = { mode: '', run: false, err: '', typed: '' };

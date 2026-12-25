@@ -42,6 +42,7 @@ var HAPUS_PLAN = [
   { s: 'ProgramLog', del: 'Member ID' },
   { s: 'Tasks', del: 'Member ID' },
   { s: 'ClientHolds', del: 'Member ID' },
+  { s: 'CoachRequests', del: 'Member ID' },
   { s: 'RenewalRequests', del: 'Member ID' },
   { s: 'SessionNotes', del: 'Member ID' },
   { s: 'PushSubs', del: 'Member ID', subs: true },

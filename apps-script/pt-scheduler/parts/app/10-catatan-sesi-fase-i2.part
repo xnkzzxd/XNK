@@ -771,6 +771,7 @@
   window.openRenewSheet = function (preId) {
     const me = window.publicLoggedMember || {};
     if (fillCoachSelect('renew-coach-field', 'renew-coach') && me.preferredCoachId) $('renew-coach').value = String(me.preferredCoachId);
+    if (window.gcOwn()) $('renew-coach-field').classList.add('hide');   // satu paket satu coach (GantiCoach.gs)
     const cur = String(me.packageId || '');
     const list = renewPkgs().slice().sort((a, b) => (String(b.id) === cur) - (String(a.id) === cur));
     const ok = id => list.some(p => String(p.id) === String(id) && !(classFull(p) && String(p.id) !== cur));
@@ -789,7 +790,7 @@
     const p = renewPkgs().find(x => String(x.id) === renewSel);
     if (!p) return;
     const needCoach = !$('renew-coach-field').classList.contains('hide');
-    const coachId = needCoach ? $('renew-coach').value : '';
+    const coachId = window.gcOwn() || (needCoach ? $('renew-coach').value : '');
     if (needCoach && !coachId) { window.showToast('Pilih coach dulu.'); $('renew-coach').focus(); return; }
     // Optimis: beranda langsung "Menunggu konfirmasi" dan tombol WhatsApp muncul; server menyusul.
     const prev = window.myRenewal;

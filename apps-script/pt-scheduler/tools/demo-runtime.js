@@ -320,6 +320,8 @@
     var kerja = [6, 21, [[12, 14]]];
     props.BUSINESS_HOURS_JSON = JSON.stringify({ 0: [0, 0], 1: kerja, 2: kerja, 3: kerja, 4: kerja, 5: kerja, 6: [6, 21] });
   }
+  // ?ganti = tiga coach aktif, Bima minta ganti coach (Dashboard); ?gantitunggu = Sari juga sudah meminta (GantiCoach.gs).
+  var GANTI = /[?&]ganti(tunggu)?\b/.test(location.search);
   // T-3181: ?mulai = akun coach yang baru daftar (tanpa klien dan paket) dengan panduan langkah pertama.
   var MULAI = /[?&]mulai\b/.test(location.search);
   if (MULAI) { props.COACH_TOUR = 'baru'; props.PUBLIC_URL = 'https://xnkcoach.id/coach-demo/'; }
@@ -384,7 +386,11 @@
     ['P3', 'Coba 4', 'regular', 650000 * USDF, 4, '2 Minggu', 'Paket coba untuk pemula.', 'Program latihan', true].concat(KUNCI ? [2, '', '', '', '', 'makan,latihan,progres'] : [])
   ]);
   ss.seed('Coaches', [['ID', 'Nama Coach', 'No WA', 'Spesialisasi', 'Foto URL', 'Bio', 'Pengalaman'],
-    ['C-1', 'Coach Demo', '6281200009999', 'Strength & fat loss', '', 'Coach contoh untuk demo XNK.', '5 Tahun']]);
+    ['C-1', 'Coach Demo', '6281200009999', 'Strength & fat loss', '', 'Coach contoh untuk demo XNK.', '5 Tahun']]
+    .concat(GANTI ? [['C-2', 'Dewi Lestari', '6281200008888', 'Yoga & mobility', '', 'Coach contoh kedua.', '4 Tahun'], ['C-3', 'Arif Nugroho', '6281200007777', 'Bodybuilding', '', 'Coach contoh ketiga.', '7 Tahun']] : []));
+  if (GANTI) ss.seed('CoachRequests', [['ID', 'Member ID', 'Coach Lama', 'Coach Baru', 'Alasan', 'Status', 'Dibuat Pada', 'Diputuskan Pada'],
+    ['GCR-1', 'PT-2', 'C-1', 'C-2', 'Ingin fokus ke mobilitas dulu.', 'minta', new Date(Date.now() - 3 * 3600000).toISOString(), '']]
+    .concat(/[?&]gantitunggu\b/.test(location.search) ? [['GCR-2', 'PT-1', 'C-1', 'C-3', '', 'minta', new Date(Date.now() - 3600000).toISOString(), '']] : []));
   var sched = [['ID', 'Member ID', 'Nama Member', 'No WA', 'Waktu Mulai', 'Waktu Selesai', 'Catatan', 'Status', 'Coach ID', 'Nama Coach', 'Completed At', 'Recurring Group ID']];
   var n = 0;
   var addS = function (c, d, h, status, note) {

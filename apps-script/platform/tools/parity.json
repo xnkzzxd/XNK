@@ -32,6 +32,10 @@
       "v": "ok",
       "note": "As endMyHold: `_pushKick_` is a no-op on the engine."
     },
+    "requestMyCoachChange": {
+      "v": "ok",
+      "note": "As endMyHold: `_pushKick_` is a no-op on the engine."
+    },
     "requestRenewal": {
       "v": "ok",
       "note": "As endMyHold: `_pushKick_` is a no-op on the engine."

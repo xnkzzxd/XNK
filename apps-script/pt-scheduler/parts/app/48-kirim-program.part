@@ -316,5 +316,3 @@
     if (memberId) progAdmin[memberId] = Object.assign({}, progAdmin[memberId], { days: days, error: '' });
     else window.myProgram = { state: 'ok', data: Object.assign({}, window.myProgram && window.myProgram.data, { days: days, file: true }) };
   };
-})();
-</script>

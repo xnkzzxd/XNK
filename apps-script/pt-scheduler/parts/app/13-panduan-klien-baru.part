@@ -410,13 +410,14 @@
       (kp.length || rvStat ? '<div class="ih-stats ch-stats">' + kp.map(k => '<div class="ih-stat"><b>' + h(String(k[0]).replace('.', ',')) + '</b><span>' + h(k[1]) + '</span></div>').join('') + rvStat + '</div>' : '');
     if (!opts.preview) {
       html += '<div class="btn-row ch-acts"><button type="button" class="btn btn-inverse" data-coach="' + h(c.id) + '" onclick="window.contactPublicCoach(this.getAttribute(\'data-coach\'))">' + icon('message-circle') + 'Chat WA</button>' +
-        '<button type="button" class="btn btn-ghost-ink" onclick="' + 'window.setBookCoach(\'' + h(String(c.id)) + '\');' + (opts.inSheet ? 'window.closeModal();setTimeout(window.handleFabClick,300)' : 'window.handleFabClick()') + '">' + icon('calendar-plus') + 'Booking</button></div>';
+        (window.gcOther(c.id) ? '<button type="button" class="btn btn-ghost-ink" data-coach="' + h(String(c.id)) + '" onclick="window.gcOpen(this.getAttribute(\'data-coach\'))">' + icon('repeat') + 'Minta ganti</button></div>' :
+        '<button type="button" class="btn btn-ghost-ink" onclick="' + 'window.setBookCoach(\'' + h(String(c.id)) + '\');' + (opts.inSheet ? 'window.closeModal();setTimeout(window.handleFabClick,300)' : 'window.handleFabClick()') + '">' + icon('calendar-plus') + 'Booking</button></div>');
     }
     html += '</div>';
     // Slot kosong
     // Dua coach aktif atau lebih: slot terdekat milik coach ini saja (bukan gabungan semua coach).
     const coachSlots = (!window.isSoloCoach() && window.openSlotsByCoachMap && window.openSlotsByCoachMap[String(c.id)]) || window.openSlotsByDate;
-    if (!opts.preview && coachSlots) {
+    if (!opts.preview && coachSlots && !window.gcOther(c.id)) {   // jam coach lain tidak bisa dibooking
       const now = new Date(), picks = [];
       Object.keys(coachSlots).sort().forEach(function (d) {
         Object.keys(coachSlots[d]).sort().forEach(function (tm) {

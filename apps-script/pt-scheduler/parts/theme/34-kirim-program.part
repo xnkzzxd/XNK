@@ -11,4 +11,3 @@
   #sheet-kirim .sheet-body { padding-left: 20px; padding-right: 20px; }
   .kr-pages:has(img:only-child) { grid-template-columns: minmax(0, 700px); justify-content: center; }
 }
-</style>

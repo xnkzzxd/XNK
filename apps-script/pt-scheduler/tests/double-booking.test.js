@@ -57,7 +57,9 @@ test('a client series is checked against the picked coach and cannot land on tha
   env.sheet('MemberData').rows.find(r => r[0] === 'PT-A')[10] = 'C-1';
   delete base.coachId;
   assert.equal(env.call('clientBookRecurring', env.memberToken(KEY_A), base, { weekdays: [0, 1, 2, 3, 4, 5, 6], occurrences: 3 }, { soft: true }).status, 'conflict');
-  // The other coach is free every day.
+  // Own coach set: another coach is refused (GantiCoach.gs). Without one, the other coach is free every day.
+  assert.throws(() => env.call('clientBookRecurring', env.memberToken(KEY_A), Object.assign({}, base, { coachId: env.dinaId }), { weekdays: [1], occurrences: 1 }, { soft: true }), /Satu paket untuk satu coach/);
+  env.sheet('MemberData').rows.find(r => r[0] === 'PT-A')[10] = '';
   base.coachId = env.dinaId;
   const ok = env.call('clientBookRecurring', env.memberToken(KEY_A), base, { weekdays: [0, 1, 2, 3, 4, 5, 6], occurrences: 3 }, { soft: true });
   assert.equal(ok.status, 'success');
