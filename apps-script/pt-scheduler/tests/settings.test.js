@@ -16,9 +16,9 @@ test('getAppSettings returns today\'s defaults until the admin changes something
   delete s.reminder; delete s.finance; // reminder settings are covered by their own defaults
   assert.deepEqual(s, {
     telegramEnabled: true, telegramBotToken: '', telegramBotTokenMask: '', telegramChatIds: '', notifEmail: '', notifEmailReminders: 'off', clientGuideEnabled: true, feedbackEnabled: true, coachRatingPublic: true, shareEnabled: true, posterEnabled: true, warmEnabled: false, shareQrUrl: '', shareQrDefault: 'https://xnkbooking.my.id', nutritionEnabled: true, clientLockEnabled: false,
-    defaults: { businessHours: DEFAULT_HOURS, loginMaxFails: 10, loginLockSeconds: 600, memberLoginMaxFails: 30, adminSessionDays: 30, rescheduleCutoffHours: 2 },
+    defaults: { businessHours: DEFAULT_HOURS, loginMaxFails: 10, loginLockSeconds: 600, memberLoginMaxFails: 30, adminSessionDays: 90, rescheduleCutoffHours: 2 },
     businessHours: DEFAULT_HOURS,
-    loginMaxFails: 10, loginLockSeconds: 600, memberLoginMaxFails: 30, adminSessionDays: 30, rescheduleCutoffHours: 2,
+    loginMaxFails: 10, loginLockSeconds: 600, memberLoginMaxFails: 30, adminSessionDays: 90, rescheduleCutoffHours: 2,
   });
 });
 
@@ -36,7 +36,7 @@ test('updateAppSettings saves every field, and getAppSettings reflects it back',
   });
   const expected = {
     telegramEnabled: false, telegramBotToken: '', telegramBotTokenMask: '••••', telegramChatIds: '1, 2',
-    defaults: { businessHours: DEFAULT_HOURS, loginMaxFails: 10, loginLockSeconds: 600, memberLoginMaxFails: 30, adminSessionDays: 30, rescheduleCutoffHours: 2 },
+    defaults: { businessHours: DEFAULT_HOURS, loginMaxFails: 10, loginLockSeconds: 600, memberLoginMaxFails: 30, adminSessionDays: 90, rescheduleCutoffHours: 2 },
     notifEmail: 'owner@gym.test', notifEmailReminders: 'auto', businessHours: hours, clientGuideEnabled: false, feedbackEnabled: false, coachRatingPublic: false, shareEnabled: false, posterEnabled: false, warmEnabled: false, shareQrUrl: 'https://xnk.my.id/promo', shareQrDefault: 'https://xnkbooking.my.id', nutritionEnabled: false, clientLockEnabled: false,
     loginMaxFails: 3, loginLockSeconds: 120, memberLoginMaxFails: 5, adminSessionDays: 7, rescheduleCutoffHours: 2,
   };

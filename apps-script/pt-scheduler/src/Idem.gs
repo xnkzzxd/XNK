@@ -38,7 +38,7 @@ function _idemCidOk_(cid) { return typeof cid === 'string' && /^[A-Za-z0-9_-]{6,
 
 function _idemKey_(cid, args) {
   var tok = args && typeof args[0] === 'string' ? args[0] : '';
-  return 'idem:' + cid + ':' + _sha256Hex_('idem|' + tok).slice(0, 16);
+  return 'idem:' + cid + ':' + _tokenDigest_(tok);
 }
 
 /**

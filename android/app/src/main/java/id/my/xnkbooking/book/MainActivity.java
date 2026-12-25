@@ -99,23 +99,10 @@ public class MainActivity extends Activity {
 
     private void openWebView(String url) {
         Intent i = new Intent(this, WebActivity.class);
-        i.setData(Uri.parse(url));
+        // Only a link or a tapped notification names a page. A plain launch brings the open page back as it was (T-3680).
+        if (!BuildConfig.HOME.equals(url)) i.setData(Uri.parse(url));
         startActivity(i);
         finish();
-    }
-
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        if (intent == null) return;
-        if (launcher == null) {   // WebView phone: hand the page to WebActivity (singleTask, so it reuses the open one)
-            if (intent.getData() != null || intent.getStringExtra("url") != null) openWebView(startUrl(intent));
-            return;
-        }
-        if (intent.getData() == null && intent.getStringExtra("url") == null) return;
-        try {
-            launcher.launch(new TrustedWebActivityIntentBuilder(Uri.parse(startUrl(intent))), null, null, null);
-        } catch (Exception ignored) { }
     }
 
     @Override

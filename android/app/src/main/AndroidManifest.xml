@@ -11,11 +11,12 @@
         android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <!-- Front door (Fase AL Wave 4): Trusted Web Activity when the phone can, else WebActivity. Same component
-             name as before, so home-screen icons stay. -->
+             name as before, so home-screen icons stay. Not singleTask: tapping the icon must bring the open page back,
+             singleTask would close the browser page above this activity (T-3680). -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTask"
+            android:alwaysRetainTaskState="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -26,6 +27,7 @@
             android:name=".WebActivity"
             android:exported="false"
             android:launchMode="singleTask"
+            android:alwaysRetainTaskState="true"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
             android:windowSoftInputMode="adjustResize" />
 

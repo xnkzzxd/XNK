@@ -59,3 +59,5 @@ Way of working, screen rules and approval: the same as in [coachfix/README.md](.
 | Vinna logo | T-3550 | there is none; today's icons are used |
 | Yes to new `hq_content*` tables on production | T-3553, T-3554 | asked with its screenshots |
 | GitHub, Supabase, Cloudflare, app signing key | everything else | in place |
+
+Later: [T-3680 reopen where you left, stay logged in](T-3680-reopen.md) (2026-12-25).

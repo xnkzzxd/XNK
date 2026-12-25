@@ -97,6 +97,7 @@
     lvSig(lvToken());
     lvOpen();
   };
+  window.liveResig = function () { if (lv.info) lvSig(lvToken()); };   // token diperpanjang: sidik simpanan sendiri ikut baru
   window.liveStop = function () { lv.key = ''; lv.info = null; lvClose(); };
   window.liveState = function () { return { on: !!lv.info, mode: lv.mode, open: !!(lv.ws && lv.ws.readyState === 1), joined: lv.joined, runs: lv.n }; };
   document.addEventListener('visibilitychange', function () {

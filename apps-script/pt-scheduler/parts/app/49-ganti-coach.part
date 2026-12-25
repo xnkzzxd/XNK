@@ -119,5 +119,3 @@
         undo: function () { window.coachReqs = prev; window.updateUI(); } });
     }, { title: 'Tolak permintaan?', confirmText: 'Tolak', variant: 'danger' });
   };
-})();
-</script>

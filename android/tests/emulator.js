@@ -3,7 +3,8 @@
 //   node android/tests/emulator.js <dir with release + debug APKs> <dir for screenshots>
 // 1. The apps already installed (XNK, XNK Coach, XNK Panel) update in place from the release app-latest.
 // 2. Every released app: launcher opens its address; in the WebView shell: the XNK bridges answer, a file saves to
-//    Download/XNK, the update check answers, a WhatsApp link leaves the app, the back button goes back.
+//    Download/XNK, the update check answers, a WhatsApp link leaves the app, the back button goes back; Home, the icon and back
+//    never load the open page again (T-3680).
 // 3. With a newer version out, every app asks on opening; "Nanti" opens it, "Perbarui" reaches Android's installer.
 // The pages are the live ones; nothing is logged in and nothing is written to them.
 const { execFileSync } = require('child_process');
@@ -131,6 +132,29 @@ function logcat(app) {
 const closedByPlayServices = (log, app) => log.split('\n').some(l =>
   l.includes(':' + app.id + '/') && /Killing .*depends on provider com\.google\.android\.gms\//.test(l));
 
+/** What a finger does: Home, then the icon (the launcher's own intent and flags). */
+async function homeAndIcon(app) {
+  sh('input keyevent KEYCODE_HOME');
+  await until(() => topPkg() !== app.id && topPkg() !== 'com.android.chrome', 15000);
+  await sleep(1500);
+  icon(app);
+  await sleep(4000);
+}
+const icon = app => sh('am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n ' + app.id + '/' + NS + '.MainActivity');
+
+/** T-3680: the open page is still the same one (a mark in the page is gone after any reload). */
+async function staysOpen(app) {
+  await onPage(app, 'window.__hidup = 1');
+  await homeAndIcon(app);
+  check(app.name, 'Home and icon: same page, not loaded again', topPkg() === app.id && await onPage(app, 'window.__hidup') === 1, top());
+  sh('input keyevent KEYCODE_BACK');
+  const hidden = await until(() => topPkg() !== app.id && topPkg(), 20000);
+  check(app.name, 'back on the first screen hides the app', !!hidden && !!sh('pidof ' + app.id + ' || true'), hidden || top());
+  icon(app);
+  await sleep(4000);
+  check(app.name, 'and it opens again without loading', topPkg() === app.id && await onPage(app, 'window.__hidup') === 1, top());
+}
+
 async function launcher(app) {
   sh('am force-stop com.android.chrome');
   sh('am start -W -n ' + app.id + '/' + NS + '.MainActivity');
@@ -143,6 +167,12 @@ async function launcher(app) {
     check(app.name, 'opens its address (in Chrome)', !!url, url || 'front: ' + top());
     await sleep(4000);
     shot(app.key + '-launch');
+    if (url) {
+      const mark = async js => { const hit = (await pages('chrome_devtools_remote')).find(p => p.url.startsWith(app.home)); if (!hit) return null; const c = await cdp(hit.webSocketDebuggerUrl); try { return await c.eval(js); } finally { c.close(); } };
+      await mark('window.__hidup = 1');
+      await homeAndIcon(app);
+      check(app.name, 'Home and icon: same page, not loaded again (in Chrome)', topPkg() === 'com.android.chrome' && await mark('window.__hidup') === 1, top());
+    }
     sh('am force-stop com.android.chrome');
     sh('am force-stop ' + app.id);
     sh('am start -W -n ' + app.id + '/' + NS + '.WebActivity');
@@ -155,6 +185,7 @@ async function webview(app, code) {
   if (!url) return;
   await sleep(5000);
   shot(app.key);
+  if (!app.twa) await staysOpen(app);
 
   check(app.name, 'XNK bridges answer', await onPage(app, 'window.XNKFiles && XNKFiles.ok()') === '1');
   const info = JSON.parse(await onPage(app, 'window.XNKApp ? XNKApp.info() : ""') || '{}');
