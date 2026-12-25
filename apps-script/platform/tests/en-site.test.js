@@ -62,7 +62,7 @@ test('the English page is in English, in US dollars, with English links', () => 
   assert.ok(!/Rp\s?\d/.test(visible), 'no rupiah on the English page');
   for (const w of ['Daftar', 'Masuk sebagai', 'Coba demo', 'bulan', 'Tanya jawab']) assert.ok(!visible.includes(w), 'Indonesian left: ' + w);
   // Relative images would point under /en/.
-  assert.ok(!/\ssrc="img\//.test(h));
+  assert.ok(!/\s(?:data-)?src="img\//.test(h));
   // JSON-LD: English, USD.
   for (const m of h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
     const s = m[1];

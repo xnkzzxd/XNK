@@ -25,7 +25,9 @@ const SHOTS = [
   // T-2265: halaman klien di panel coach dan laporan PDF progres (Fase AD).
   ['coach-klien', '/demo/', '', 0, 0, 'klien'],
   ['coach-laporan', '/demo/', '', 0, 0, 'laporan'],
-  ['coach-keuangan', '/demo/', '', 0, 0, 'keuangan'],
+  ['coach-keuangan', '/demo/?keuangan', '', 0, 0, 'keuangan'],
+  ['coach-program', '/demo/', '', 0, 0, 'program'],
+  ['coach-poster', '/demo/', '', 0, 0, 'poster'],
   // Tampilan desktop (portal klien ala Mac app) untuk gambar laptop di bagian Aplikasi.
   ['klien-desktop', '/demo/?klien', '', 1280, 800],
 ];
@@ -44,30 +46,25 @@ const ACTS = {
     await page.evaluate(() => document.querySelector('#rp-preview').scrollIntoView({ block: 'start' }));
     await page.waitForTimeout(800);
   },
-  // Keuangan contoh hanya di memori halaman demo ini (demo-nya sendiri tidak berubah): nyalakan keuangan, perpanjang
-  // tiga klien (tagihan otomatis), satu DP, satu lunas, satu pengeluaran; lalu buka halaman Keuangan.
-  keuangan: async page => {
-    await page.evaluate(async () => {
-      const t = localStorage.getItem('xnk_admin_token');
+  // Susun program satu layar (T-3502): program klien contoh, bagian atas lembarnya.
+  // Isinya satu template XNK (gerakan dari pustaka, jadi bergambar).
+  program: async page => {
+    await page.evaluate(`(async () => {
+      const t = localStorage.getItem('xnk_admin_token'), id = (${SAMPLE})();
       const call = (fn, ...a) => window.XNK_TRANSPORT(fn, [t].concat(a));
-      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
-      await call('updateAppSettings', { finance: { enabled: true } });
-      await call('syncFinanceTransactions');
-      const ms = window.members || [];
-      for (const id of ['PT-2', 'PT-3', 'PT-5', 'PT-6']) {
-        const m = ms.find(x => x.id === id);
-        if (m) await call('addMember', { name: m.name, phone: m.phone, packageId: m.packageId, goal: m.goal || '' });
-      }
-      const bills = ((await call('getBills', {})) || {}).bills || (await call('getBills', {})) || [];
-      const open = (Array.isArray(bills) ? bills : []).filter(b => b.remaining > 0);
-      if (open[0]) await call('savePayment', { billId: open[0].id, amount: Math.round(open[0].remaining / 2), date: today, method: 'Transfer bank' });
-      if (open[1]) await call('savePayment', { billId: open[1].id, amount: open[1].remaining, date: today, method: 'QRIS / e-wallet' });
-      await call('saveExpense', { amount: 350000, date: today, category: 'Sewa tempat', method: 'Transfer bank', note: 'Sewa studio' });
-      localStorage.setItem('xnk_fin_on', '1');   // salinan perangkat panel (part 14 finOn), biasanya diisi saat panel dimuat
-    });
-    await page.evaluate(() => window.navigate('finance'));
-    await page.waitForTimeout(3000);
+      await call('applyXnkTemplate', id, 'ul4-beginner', 'full', { replace: true });
+    })()`);
+    await page.evaluate(`window.openProfile((${SAMPLE})())`); await page.waitForTimeout(2500);
+    await page.evaluate(`window.openProgramEditor((${SAMPLE})())`); await page.waitForTimeout(3500);
   },
+  // Poster jam kosong (T-3505), minggu ini.
+  poster: async page => {
+    await page.evaluate(() => window.posterOpen('slot'));
+    await page.waitForFunction(() => window.posterCheck && window.posterCheck.slotReady(), null, { timeout: 20000 });
+    await page.waitForTimeout(1500);
+  },
+  // Data keuangan contoh datang dari demo ?keuangan (QRIS, bukti bayar yang menunggu, tagihan 12 bulan).
+  keuangan: async page => { await page.evaluate(() => window.navigate('finance')); await page.waitForTimeout(3000); },
 };
 
 (async () => {
@@ -84,9 +81,11 @@ const ACTS = {
   for (const [name, url, view, w, h, act] of SHOTS) {
     if (only.length && !only.includes(name)) continue;
     const desk = !!w;
-    const ctx = await browser.newContext(desk ? { viewport: { width: w, height: h }, deviceScaleFactor: 1.5, colorScheme: 'light' }
-      : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'light' });
+    const ctx = await browser.newContext(desk ? { viewport: { width: w, height: h }, deviceScaleFactor: 1.5, colorScheme: 'light', timezoneId: 'Asia/Jakarta' }
+      : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'light', timezoneId: 'Asia/Jakarta' });
     const page = await ctx.newPage();
+    // Jam contoh tetap (Senin pagi WIB), supaya sapaan dan sesi hari ini terlihat wajar.
+    await page.clock.install({ time: new Date(process.env.SHOT_TIME || '2026-12-28T01:20:00Z') });
     await page.goto(base + url);
     await page.waitForTimeout(4000);
     // Perayaan badge, petunjuk sekali pakai dan pil DEMO tidak ikut difoto.

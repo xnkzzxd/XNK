@@ -135,7 +135,7 @@ function enLanding(idHtml, opts) {
   // 3. Addresses and language.
   for (const [a, b] of LINKS) h = h.split(`href="${a}`).join(`href="${b}`).split(`href="${origin}${a}`).join(`href="${origin}${b}`);
   // Relative files (img/…, icon-192.png) would resolve under /en/: make them absolute.
-  h = h.replace(/(\s(?:src|href)=")(?!\/|#|https?:|data:|mailto:|tel:)([\w.-]+(?:\/[\w.-]+)*\.(?:png|jpe?g|webp|svg|ico|woff2))"/g, '$1/$2"');
+  h = h.replace(/(\s(?:src|data-src|href)=")(?!\/|#|https?:|data:|mailto:|tel:)([\w.-]+(?:\/[\w.-]+)*\.(?:png|jpe?g|webp|svg|ico|woff2))"/g, '$1/$2"');
   h = h.replace(/<link rel="alternate" hreflang="[^"]*" href="[^"]*">\n?/g, '');
   h = h.replace('<html lang="id">', '<html lang="en">')
     .replace(`<link rel="canonical" href="${origin}/">`, `<link rel="canonical" href="${origin}/en/">\n<link rel="alternate" hreflang="id" href="${origin}/">\n<link rel="alternate" hreflang="en" href="${origin}/en/">\n<link rel="alternate" hreflang="x-default" href="${origin}/">`)

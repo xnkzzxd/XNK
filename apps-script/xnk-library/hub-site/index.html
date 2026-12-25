@@ -271,7 +271,7 @@
   @media (min-width: 900px) {
     .show { grid-template-columns: minmax(0, 1fr) minmax(0, 23rem); grid-template-areas: "head dev" "seg dev" "tabs dev" "caps dev"; grid-template-rows: auto auto auto 1fr; gap: 1.5rem 4rem; }
     .tabs { flex-direction: column; overflow: visible; margin: 0; padding: 0; gap: .4rem; }
-    .tab { width: 100%; max-width: 30rem; padding: .85rem 1.1rem; font-size: 1.12rem; }
+    .tab { width: 100%; max-width: 30rem; padding: .5rem 1.1rem; font-size: 1.12rem; }
     .dev { width: min(22rem, 100%); align-self: center; margin: 0; }
   }
 
@@ -723,8 +723,10 @@
           <button type="button" role="tab" id="t-dash" data-k="dash" data-g="coach" aria-selected="true" aria-controls="show-panel" class="tab on"><span class="n">01</span>Dashboard<span class="bar"><i></i></span></button>
           <button type="button" role="tab" id="t-jadwal" data-k="jadwal" data-g="coach" aria-selected="false" aria-controls="show-panel" class="tab" tabindex="-1"><span class="n">02</span>Jadwal<span class="bar"><i></i></span></button>
           <button type="button" role="tab" id="t-klien" data-k="klien" data-g="coach" aria-selected="false" aria-controls="show-panel" class="tab" tabindex="-1"><span class="n">03</span>Profil klien<span class="bar"><i></i></span></button>
-          <button type="button" role="tab" id="t-uang" data-k="uang" data-g="coach" aria-selected="false" aria-controls="show-panel" class="tab" tabindex="-1"><span class="n">04</span>Keuangan<span class="bar"><i></i></span></button>
-          <button type="button" role="tab" id="t-lapor" data-k="lapor" data-g="coach" aria-selected="false" aria-controls="show-panel" class="tab" tabindex="-1"><span class="n">05</span>Laporan PDF<span class="bar"><i></i></span></button>
+          <button type="button" role="tab" id="t-program" data-k="program" data-g="coach" aria-selected="false" aria-controls="show-panel" class="tab" tabindex="-1"><span class="n">04</span>Program<span class="bar"><i></i></span></button>
+          <button type="button" role="tab" id="t-uang" data-k="uang" data-g="coach" aria-selected="false" aria-controls="show-panel" class="tab" tabindex="-1"><span class="n">05</span>Keuangan<span class="bar"><i></i></span></button>
+          <button type="button" role="tab" id="t-poster" data-k="poster" data-g="coach" aria-selected="false" aria-controls="show-panel" class="tab" tabindex="-1"><span class="n">06</span>Cari klien<span class="bar"><i></i></span></button>
+          <button type="button" role="tab" id="t-lapor" data-k="lapor" data-g="coach" aria-selected="false" aria-controls="show-panel" class="tab" tabindex="-1"><span class="n">07</span>Laporan PDF<span class="bar"><i></i></span></button>
           <button type="button" role="tab" id="t-hari" data-k="hari" data-g="klien" aria-selected="false" aria-controls="show-panel" class="tab" tabindex="-1"><span class="n">01</span>Hari ini<span class="bar"><i></i></span></button>
           <button type="button" role="tab" id="t-latihan" data-k="latihan" data-g="klien" aria-selected="false" aria-controls="show-panel" class="tab" tabindex="-1"><span class="n">02</span>Latihan<span class="bar"><i></i></span></button>
           <button type="button" role="tab" id="t-makan" data-k="makan" data-g="klien" aria-selected="false" aria-controls="show-panel" class="tab" tabindex="-1"><span class="n">03</span>Makan<span class="bar"><i></i></span></button>
@@ -735,22 +737,28 @@
             <img class="on" data-k="dash" src="img/coach-dashboard.jpg" alt="" width="390" height="844" loading="lazy">
             <img data-k="jadwal" data-src="img/coach-jadwal.jpg" alt="" width="390" height="844">
             <img data-k="klien" data-src="img/coach-klien.jpg" alt="" width="390" height="844">
+            <img data-k="program" data-src="img/coach-program.jpg" alt="" width="390" height="844">
             <img data-k="uang" data-src="img/coach-keuangan.jpg" alt="" width="390" height="844">
+            <img data-k="poster" data-src="img/coach-poster.jpg" alt="" width="390" height="844">
             <img data-k="lapor" data-src="img/coach-laporan.jpg" alt="" width="390" height="844">
             <img data-k="hari" data-src="img/klien-hari-ini.jpg" alt="" width="390" height="844">
             <img data-k="latihan" data-src="img/klien-latihan.jpg" alt="" width="390" height="844">
             <img data-k="makan" data-src="img/klien-makan.jpg" alt="" width="390" height="844">
             <img data-k="progres" data-src="img/klien-progres.jpg" alt="" width="390" height="844">
           </div></div>
-          <span class="chip on" data-k="dash" data-p="a"><i></i><b>10.00</b>Sari · sesi berikutnya</span>
+          <span class="chip on" data-k="dash" data-p="a"><i></i><b>17.00</b>Sari · sesi berikutnya</span>
           <span class="chip on" data-k="dash" data-p="b"><i></i><b>3</b>sesi hari ini</span>
           <span class="chip" data-k="jadwal" data-p="a"><i></i><b>Baru</b>booking Kamis 07.00</span>
           <span class="chip" data-k="jadwal" data-p="b"><i></i><b>✓</b>sesi selesai, sisa 5</span>
           <span class="chip" data-k="klien" data-p="a"><i></i><b>5/12</b>sesi tersisa</span>
           <span class="chip" data-k="klien" data-p="b"><i></i><b>Cuti</b>sampai 2 Des</span>
-          <span class="chip" data-k="uang" data-p="a"><i></i><b>Lunas</b>tagihan Dewi</span>
-          <span class="chip" data-k="uang" data-p="b"><i></i><b>DP</b>tagihan Bima</span>
-          <span class="chip" data-k="lapor" data-p="a"><i></i><b>PDF</b>4 halaman siap</span>
+          <span class="chip" data-k="program" data-p="a"><i></i><b>30</b>template siap pakai</span>
+          <span class="chip" data-k="program" data-p="b"><i></i><b>PDF</b>program untuk Sari</span>
+          <span class="chip" data-k="uang" data-p="a"><i></i><b>Bukti</b>bayar dari Bima</span>
+          <span class="chip" data-k="uang" data-p="b"><i></i><b>Invoice</b>siap dikirim</span>
+          <span class="chip" data-k="poster" data-p="a"><i></i><b>Poster</b>minggu ini siap</span>
+          <span class="chip" data-k="poster" data-p="b"><i></i><b>Halaman</b>siap dibagikan</span>
+          <span class="chip" data-k="lapor" data-p="a"><i></i><b>PDF</b>7 halaman siap</span>
           <span class="chip" data-k="lapor" data-p="b"><i></i><b>↗</b>dibagikan ke Sari</span>
           <span class="chip" data-k="hari" data-p="a"><i></i><b>07.00</b>sesi besok</span>
           <span class="chip" data-k="hari" data-p="b"><i></i><b>+</b>ke kalender HP</span>
@@ -765,7 +773,9 @@
           <div class="cap2 on" data-k="dash"><h3>Hari Anda dalam satu layar.</h3><p>Sesi berikutnya dan klien yang perlu perhatian, begitu panel dibuka.</p><ul class="ticks"><li>Sesi hari ini, minggu ini, dan tingkat selesai</li><li>Ingatkan klien lewat WhatsApp dengan satu ketuk</li><li>Permintaan perpanjang dan cuti langsung terlihat</li></ul></div>
           <div class="cap2" data-k="jadwal"><h3>Jadwal tanpa bentrok.</h3><p>Kalender bulanan dan sesi hari ini; sisa sesi berkurang sendiri saat sesi ditandai selesai.</p><ul class="ticks"><li>Klien booking sendiri di jam yang masih kosong</li><li>Catatan tiap sesi dan briefing sebelum sesi berikutnya</li><li>Jam operasional dan cuti coach</li></ul></div>
           <div class="cap2" data-k="klien"><h3>Semua tentang satu klien.</h3><p>Sisa sesi, progres, latihan, dan gizi tiap klien di satu halaman.</p><ul class="ticks"><li>Tugas coach: siapa yang perlu dihubungi hari ini</li><li>Tahan klien saat cuti atau sakit; sesi dan pengingat ikut berhenti</li><li>Ukuran tubuh dengan panduan cara mengukur</li></ul></div>
-          <div class="cap2" data-k="uang"><h3>Tagihan tidak terlewat.</h3><p>Tagihan dibuat saat klien membeli paket, dengan status belum bayar, DP, atau lunas.</p><ul class="ticks"><li>Lunasi satu ketuk, catat pengeluaran dengan foto bukti</li><li>Laporan enam bulan dan ekspor CSV</li><li>Bagi hasil coach untuk studio</li></ul></div>
+          <div class="cap2" data-k="program"><h3>Program di satu layar.</h3><p>Susun semua hari sekaligus, atau mulai dari template.</p><ul class="ticks"><li>Salin program dari klien lain</li><li>Lebih dari 1.400 gerakan, 400 di antaranya dengan video</li><li>Kirim ke klien sebagai PDF atau gambar</li></ul></div>
+          <div class="cap2" data-k="uang"><h3>Tagihan tidak terlewat.</h3><p>Klien mengirim bukti bayar dari aplikasinya, Anda tinggal ketuk Terima.</p><ul class="ticks"><li>Rekening dan QRIS Anda tampil di aplikasi klien</li><li>Invoice dan kuitansi langsung jadi</li><li>Pengeluaran, laba, dan bagi hasil coach</li></ul></div>
+          <div class="cap2" data-k="poster"><h3>Jam kosong siap dibagikan.</h3><p>Poster per hari, minggu, atau bulan, langsung dari jadwal Anda.</p><ul class="ticks"><li>Enam desain dengan warna, foto, dan logo Anda</li><li>Halaman Anda sendiri: paket, harga, dan jam kosong</li><li>Bagikan langsung dari HP</li></ul></div>
           <div class="cap2" data-k="lapor"><h3>Rapor yang siap dikirim.</h3><p>Laporan progres klien dalam PDF, dengan warna Anda.</p><ul class="ticks"><li>Sesi, ukuran tubuh, latihan, dan makan per periode</li><li>Pesan coach di halaman pertama</li><li>Bagikan langsung dari HP</li></ul></div>
           <div class="cap2" data-k="hari"><h3>Klien tahu harus apa hari ini.</h3><p>Sesi berikutnya, tugas hari ini, dan nilai untuk sesi terakhir.</p><ul class="ticks"><li>Booking dan pindah jadwal sendiri di jam kosong</li><li>Simpan sesi ke kalender HP</li><li>Masuk dengan nomor WhatsApp, tanpa kata sandi</li></ul></div>
           <div class="cap2" data-k="latihan"><h3>Latihan seperti aplikasi gym.</h3><p>Program dari coach, atau program otomatis yang naik bertahap.</p><ul class="ticks"><li>Centang set, timer istirahat, saran naik beban</li><li>Contoh gerakan dan peta otot</li><li>Tetap bisa dicatat tanpa sinyal</li></ul></div>

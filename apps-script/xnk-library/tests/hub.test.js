@@ -499,12 +499,16 @@ test('landing (T-2265, tampilan baru): masuk di lembar, fitur bertab, huruf send
   assert.ok(sheet, 'lembar Masuk ada');
   for (const id of ['id="f"', 'id="slug"', 'id="coaches"', 'href="/claudia/info/"', 'id="masuk-x"']) assert.ok(sheet[0].includes(id), 'di lembar Masuk: ' + id);
   assert.ok((html.match(/href="#masuk"/g) || []).length >= 3, 'beberapa tautan membuka Masuk');
-  // Fitur: 9 tab (5 coach, 4 klien), satu layar HP; semua gambar (src dan data-src) ikut dibangun.
+  // Fitur: 11 tab (7 coach, 4 klien), satu layar HP; semua gambar (src dan data-src) ikut dibangun.
   const tabs = html.match(/role="tab"[^>]*data-g="(coach|klien)"/g) || [];
-  assert.equal(tabs.length, 9);
-  assert.equal(tabs.filter(t => /data-g="coach"/.test(t)).length, 5);
+  assert.equal(tabs.length, 11);
+  assert.equal(tabs.filter(t => /data-g="coach"/.test(t)).length, 7);
   for (const m of html.matchAll(/(?:src|data-src)="(img\/[^"]+)"/g)) assert.ok(m[1] in files, m[1]);
-  assert.equal((html.match(/class="cap2[^"]*" data-k=/g) || []).length, 9, 'satu keterangan per tab');
+  assert.equal((html.match(/class="cap2[^"]*" data-k=/g) || []).length, 11, 'satu keterangan per tab');
+  // Angka di tab Program tidak boleh melebihi isi aplikasi.
+  const lib = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'exercises', 'exercises.min.json'), 'utf8')).items.filter(x => !x.h);
+  assert.ok(html.includes('Lebih dari 1.400 gerakan, 400 di antaranya dengan video') && lib.length > 1400 && lib.filter(x => x.v).length >= 400);
+  assert.ok(html.includes('<b>30</b>template') && (JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'pt-scheduler', 'tools', 'program-templates.json'), 'utf8')).templates || []).length === 30);
   // Huruf dari situs sendiri (tanpa Google Fonts), lisensi OFL ikut; slug "fonts" dipakai sistem.
   for (const f of ['fonts/inter-tight.woff2', 'fonts/jetbrains-mono.woff2', 'fonts/OFL-InterTight.txt', 'fonts/OFL-JetBrainsMono.txt']) assert.ok(f in files, f);
   assert.ok(!/fonts\.googleapis|fonts\.gstatic/.test(html), 'tanpa Google Fonts');

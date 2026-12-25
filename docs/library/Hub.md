@@ -169,7 +169,7 @@ Halaman depan adalah proposal coach yang selalu terbaru (proposal PDF 29 Okt 202
   lebar) berisi isian nama coach dan daftar coach (`data-coaches` tetap di dalamnya); semua `href="#masuk"` membukanya,
   `xnk.web.id/#masuk` membukanya saat dimuat, tombol kembali HP / Esc menutupnya. Bilah bawah HP (`#dock`, Coba demo +
   Daftar) hanya tampil di antara bagian, tidak di hero, harga, daftar, dan kaki. **Fitur** = satu layar HP dengan
-  `Untuk coach | Untuk klien` dan 9 tab (gambar dimuat saat dibutuhkan, `data-src`).
+  `Untuk coach | Untuk klien` dan 11 tab (7 coach, 4 klien) (gambar dimuat saat dibutuhkan, `data-src`).
 - **Gerak** (semua tanpa pustaka luar; hanya `transform` / `opacity`): judul per kata, HP hero terbang masuk + paralaks
   gulir + miring ke tetikus, pita merah berjalan, angka ringkasan menghitung, "5 aplikasi" menghitung turun ke 1 saat daftar
   alat digulir (judulnya menempel di atas pada HP) lalu "Capek." → "Beres.", layar fitur bergeser + lencana + geser jari,
@@ -178,7 +178,7 @@ Halaman depan adalah proposal coach yang selalu terbaru (proposal PDF 29 Okt 202
   (rAF hanya saat menggulir); pita dan tab fitur berhenti di luar layar; efek tetikus hanya `(hover: hover) and
   (pointer: fine)`; `prefers-reduced-motion: reduce` = diam total, keadaan akhir langsung tampil. `hub-check.js` memeriksa
   lembar Masuk (Esc, tombol kembali), tab fitur, 5 → 1, tidak ada animasi saat diam, dan mode kurangi gerakan.
-- **Gambar**: `tools/hub-shots.js` mengambil 9 layar HP (+ `coach-klien` = `openProfile`, `coach-laporan` = `reportOpen` +
+- **Gambar**: `tools/hub-shots.js` mengambil 11 layar HP (jam contoh tetap, WIB) (+ `coach-klien` = `openProfile`, `coach-program` = `openProgramEditor`, `coach-poster` = `posterOpen`, `coach-laporan` = `reportOpen` +
   `rpBuild`, `coach-keuangan` = keuangan contoh yang dibuat hanya di memori halaman demo saat difoto), satu layar desktop dan
   `og.jpg` dari demo; bangun ulang demo dulu. `ONLY=coach-keuangan,og` mengambil ulang sebagian saja.
 
