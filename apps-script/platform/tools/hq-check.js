@@ -65,6 +65,9 @@ async function run() {
       await page.click('.sheet-head [data-act="close"]');
       await page.click('[data-act="seg"][data-seg="due"]'); await shot('9-tempo');
       await page.click('[data-act="seg"][data-seg="code"]'); await shot('10-kode');
+      await page.click('[data-act="seg"][data-seg="stat"]'); await page.waitForSelector('.months'); await shot('21-grafik');
+      await page.locator('[data-act="mon"]').nth(10).click(); if (await page.locator('[data-act="mon"][aria-pressed="true"]').getAttribute('data-i') !== '10') problems.push(tag + ': month not picked');
+      await page.click('[data-act="seg"][data-seg="code"]');
       await page.click('[data-act="code"][data-code="FOUNDING20"]'); await page.waitForSelector('#cd-code'); await shot('11-kode-ubah');
       await page.click('.sheet-head [data-act="close"]');
       await page.click('[data-act="tab"][data-tab="sys"] >> visible=true');

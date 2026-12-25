@@ -68,7 +68,7 @@ async function seed(sql, legacy, now) {
   await sql`insert into hq_plans (slug, pushed) values ('claudia', ${sql.json({ at: new Date(now).toISOString(), usage: { clients: { used: 6, max: 30 } } })})`;
   const pay = (slug, d, amount, method, note) => sql`insert into hq_payments (slug, at, date, amount, kind, due, next, note, method) values (${slug}, ${new Date(now - d * DAY).toISOString()}, ${wib(now, -d)}, ${amount}, 'langganan', '', '', ${note || ''}, ${method})`;
   await pay('claudia', 34, 249000, 'transfer'); await pay('vinna', 27, 399000, 'qris'); await pay('claudia', 4, 249000, 'transfer');
-  await pay('sari', 50, 699000, 'transfer', 'Studio bulan pertama'); await pay('vinna', 57, 399000, 'transfer');
+  await pay('rina', 74, 149000, 'transfer'); await pay('rina', 44, 149000, 'transfer'); await pay('sari', 50, 699000, 'transfer', 'Studio bulan pertama'); await pay('vinna', 57, 399000, 'transfer');
   // Sari: free Studio for 2 months (then billed); Vinna: 20 % for 3 bills.
   await sql`insert into hq_perks (slug, kind, tier, until, after, reason, notify) values ('sari', 'free', 'studio', ${wib(now, 79)}, 'bill', 'Gym mitra', true)`;
   await sql`insert into hq_perks (slug, kind, disc_kind, disc_value, bills, notify) values ('vinna', 'discount', 'pct', 20, 3, true)`;

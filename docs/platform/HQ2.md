@@ -159,3 +159,10 @@ card **Catatan** on the coach page. The coach never sees them. "Perlu tindakan" 
 
 The last two rest for 7 days after a chat was opened, and while the coach has an open follow-up day. A trial shows from 3
 days before its end (was 7); bills stay at 7.
+
+## Uang → Grafik (T-3672)
+
+`hqMoney().stats` (`moneyStats` in `hq2.js`, read-only, no new tables): payments per month for 12 months (tap a bar for
+the amount), bills that fall in the next calendar month, monthly value per plan now (a yearly price counts a twelfth), and
+who stopped paying (paid before and now on Free, inactive or gone, or past the grace days). Late coaches count in none of
+the next-month and per-plan numbers. Dollars are shown apart, never converted.

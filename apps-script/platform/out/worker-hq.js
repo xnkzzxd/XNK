@@ -1998,6 +1998,42 @@ function createHq2(o) {
     return out;
   }
 
+  /**
+   * Uang → Grafik (T-3672): 12 months of payments, bills that fall in the next calendar month, monthly value per plan
+   * now, and who stopped paying. Dollars are kept apart. Late coaches are left out of next month and of the plans.
+   */
+  function moneyStats(X) {
+    const t = today(), first = t.slice(0, 8) + '01', next = P.addMonths_(first, 1).slice(0, 7);
+    const months = [], at = {};
+    for (let i = 11; i >= 0; i--) { const m = P.addMonths_(first, -i).slice(0, 7); at[m] = { m, in: 0, usd: 0 }; months.push(at[m]); }
+    const out = { months, next: { month: next, in: 0, usd: 0, n: 0 }, plans: [], stopped: [] }, plans = {};
+    X.order.forEach((slug) => {
+      const c = X.coaches[slug], s = c.sub, name = (c.tenant && c.tenant.brand) || slug;
+      const paid = c.pays.map(p => ({ d: P.validDate_(p.date) ? p.date : String(p.at).slice(0, 10), p }));
+      paid.forEach(({ d, p }) => { const M = at[d.slice(0, 7)]; if (M) M[p.cur === 'USD' ? 'usd' : 'in'] += p.amount; });
+      const subs = paid.filter(x => x.p.kind === 'langganan' && x.p.amount > 0).map(x => x.d).sort();
+      const gone = !!(c.out || c.inactive), f = R.freeOf(ctxOf(c)), usd = s.cur === 'USD';
+      const billed = s.plan === 'bulanan' && s.price > 0 && !!s.due, late = billed ? P.dayDiff_(s.due, t) : 0;
+      const free = d => !!f && (!f.until || f.until >= d);
+      if (free(t)) return;                                               // given free access: neither income nor lost
+      if (gone || (billed ? late > P.PUSAT_SUB_GRACE_DAYS : s.plan === 'gratis')) {
+        if (subs.length || (billed && !gone)) out.stopped.push({ slug, name, last: subs.length ? subs[subs.length - 1] : '', since: billed && !gone ? s.due : '', amount: s.price, cur: s.cur });
+        return;
+      }
+      if (!billed || late > 0) return;
+      const price = usd ? s.price : R.bill(ctxOf(c), s.price).price, step = s.cycle === 'tahunan' ? 12 : 1;
+      let d = s.due;
+      for (let i = 1; d.slice(0, 7) < next; i++) d = P.addMonths_(s.due, step * i);
+      if (d.slice(0, 7) === next && !free(d)) { out.next[usd ? 'usd' : 'in'] += price; out.next.n++; }
+      const label = tierName(s.tier, c.plan.custom), k = label + '|' + s.cur, g = plans[k] || (plans[k] = { name: label, cur: s.cur, n: 0, month: 0 });
+      g.n++; g.month += price / step;
+    });
+    out.plans = Object.keys(plans).map(k => Object.assign(plans[k], { month: Math.round(plans[k].month) }))
+      .sort((a, b) => (a.cur === b.cur ? b.month - a.month : a.cur === 'IDR' ? -1 : 1));
+    out.stopped.sort((a, b) => ((a.since || a.last) < (b.since || b.last) ? 1 : -1));
+    return out;
+  }
+
   async function proofs() {
     if (!legacy || !legacy.payReqs) return [];
     try { return await legacy.payReqs(); } catch (e) { return []; }
@@ -2648,8 +2684,8 @@ function createHq2(o) {
   async function hqHome(token) { await requireOwner(token); return home(); }
   async function hqMoney(token) {
     await requireOwner(token);
-    const M = money(await snapshot());
-    return { month: M.month, in: M.monthIn, lastMonth: M.lastMonth, next30: M.next30, usd: { in: M.usd.monthIn, lastMonth: M.usd.lastMonth, next30: M.usd.next30 }, payments: M.payments, due: M.due, proofs: await proofs(), codes: await codesAll() };
+    const X = await snapshot(), M = money(X);
+    return { stats: moneyStats(X), month: M.month, in: M.monthIn, lastMonth: M.lastMonth, next30: M.next30, usd: { in: M.usd.monthIn, lastMonth: M.usd.lastMonth, next30: M.usd.next30 }, payments: M.payments, due: M.due, proofs: await proofs(), codes: await codesAll() };
   }
   async function hqSystem(token) {
     await requireOwner(token);

@@ -328,14 +328,39 @@
     return '<div class="cols"><div class="col">' + hero + stats + '<div class="h2">Tindakan</div>' + acts + '</div><div class="col">' + right + '</div></div>';
   }
 
+  /** Uang → Grafik (T-3672): 12 months (tap a bar), next month, per plan, who stopped. */
+  function statsView(x) {
+    var cur = S.mon == null ? 11 : S.mon, max = Math.max.apply(null, x.months.map(function (m) { return m.in; }).concat(1));
+    var name = function (ym, y) { return BULAN[Number(ym.slice(5, 7)) - 1] + (y ? ' ' + ym.slice(0, 4) : ''); };
+    var both = function (a, u) { return a || !u ? rp(a) + (u ? ' + ' + usd(u) : '') : usd(u); }, s = x.months[cur];
+    var bars = x.months.map(function (m, i) {
+      return '<button type="button" data-act="mon" data-i="' + i + '" aria-pressed="' + (i === cur) + '" aria-label="' + esc(name(m.m, true) + ' ' + both(m.in, m.usd)) + '"><i style="height:' + Math.max(3, Math.round(m.in / max * 96)) + 'px"></i><span>' + esc(name(m.m).slice(0, 1)) + '</span></button>';
+    }).join('');
+    return '<div class="card pad" style="margin-top:12px"><div class="mh2" style="margin:0"><span class="t6">' + esc(name(s.m, true)) + '</span><span class="big num">' + esc(both(s.in, s.usd)) + '</span></div><div class="months">' + bars + '</div></div>' +
+      '<div class="card" style="margin-top:12px"><div class="row"><span class="grow"><span class="t">Perkiraan ' + esc(name(x.next.month)) + '</span><span class="sub">' + x.next.n + ' tagihan</span></span><span class="big num" style="font-size:1.25rem">' + esc(both(x.next.in, x.next.usd)) + '</span>' + help('Tagihan yang jatuh di bulan depan, kalau semua bayar. Yang sedang telat, trial, dan gratis tidak dihitung.') + '</div></div>' +
+      '<div class="only-phone">' + statsMore(x) + '</div>';
+  }
+  /** Under the chart on a phone, under the black card on a PC. */
+  function statsMore(x) {
+    var top = Math.max.apply(null, x.plans.map(function (p) { return p.cur === 'USD' ? 0 : p.month; }).concat(1));
+    return '<div class="h2">Per paket, per bulan</div><div class="card' + (x.plans.length ? ' pad' : '') + '">' + (x.plans.length ? x.plans.map(function (p) {
+        return '<div class="meter"><div class="mh"><span>' + esc(p.name + ' · ' + p.n + ' coach') + '</span><span class="num">' + esc(rp(p.month, p.cur)) + '</span></div>' + (p.cur === 'USD' ? '' : '<div class="bar"><i style="width:' + Math.max(1, Math.round(p.month / top * 100)) + '%"></i></div>') + '</div>';
+      }).join('') : '<div class="empty">Belum ada yang bayar.</div>') + '</div>' +
+      '<div class="h2">Berhenti bayar</div><div class="card">' + (x.stopped.length ? x.stopped.map(function (c) {
+        return withChat(c.slug, 'telat', '<button type="button" class="row" data-act="coach" data-slug="' + esc(c.slug) + '"><span class="grow"><span class="t">' + esc(c.name) + '</span><span class="sub">' + esc((c.last ? 'Terakhir bayar ' + dShort(c.last) : 'Belum pernah bayar') + (c.since ? ' · tempo ' + dShort(c.since) : '')) + '</span></span></button>');
+      }).join('') : '<div class="empty">Tidak ada.</div>') + '</div>';
+  }
+
   // ── Uang ───────────────────────────────────────────────────────────────────────────────────────────────────────
   function viewMoney() {
     var m = S.money;
     if (!m) return S.err.money ? errBox('money') : skel(4);
     var segs = [['wait', 'Tunggu' + ((m.proofs || []).length ? ' ' + m.proofs.length : '')], ['paid', 'Lunas'], ['due', 'Tempo'], ['code', 'Kode']];
+    if (m.stats) segs.push(['stat', 'Grafik']);
     var bar = '<div class="seg" role="tablist" aria-label="Uang">' + segs.map(function (s) { return '<button type="button" role="tab" data-act="seg" data-seg="' + s[0] + '" aria-selected="' + (S.seg === s[0]) + '">' + esc(s[1]) + '</button>'; }).join('') + '</div>';
     var body = '';
-    if (S.seg === 'wait') {
+    if (S.seg === 'stat' && m.stats) body = statsView(m.stats);
+    else if (S.seg === 'wait' || S.seg === 'stat') {
       body = '<div class="h2">Bukti menunggu</div><div class="card">' + ((m.proofs || []).length ? m.proofs.map(function (p) {
         return '<button type="button" class="row" data-act="proof" data-slug="' + esc(p.slug) + '" data-id="' + esc(p.id) + '"><span class="tile" style="background:var(--line);color:var(--muted)">' + icon('receipt') + '</span><span class="grow"><span class="t num">' + esc(nameOf(p.slug) + ' · ' + rp(p.amount, p.cur)) + '</span><span class="sub">' + esc(p.name + ' ' + (CYCLE[p.cycle] || p.cycle).toLowerCase() + ' · ' + dShort(String(p.at).slice(0, 10))) + '</span></span><span class="tag">Cek</span></button>';
       }).join('') : '<div class="empty">Tidak ada yang menunggu.</div>') + '</div>';
@@ -352,7 +377,7 @@
     } else body = '<div class="h2">Kode promo</div><div class="card">' + codeRows(m.codes) + '</div>';
     var mi = Number(String(m.month).slice(5, 7)) - 1;
     var side = '<div class="hero">' + RING + '<div class="lbl">Masuk ' + esc(BULAN[mi] || '') + '</div><div class="big amount num" style="font-size:3rem">' + esc(rpShort(m.in)) + '</div>' +
-      '<div class="stats" style="--n:2"><div><div class="lbl">Bulan lalu</div><div class="big num" style="font-size:1.5rem">' + esc(rpShort(m.lastMonth)) + '</div></div><div><div class="lbl">30 hari ke depan</div><div class="big num" style="font-size:1.5rem">' + esc(rpShort(m.next30)) + '</div></div></div>' + usdLine(m) + '</div>';
+      '<div class="stats" style="--n:2"><div><div class="lbl">Bulan lalu</div><div class="big num" style="font-size:1.5rem">' + esc(rpShort(m.lastMonth)) + '</div></div><div><div class="lbl">30 hari ke depan</div><div class="big num" style="font-size:1.5rem">' + esc(rpShort(m.next30)) + '</div></div></div>' + usdLine(m) + '</div>' + (S.seg === 'stat' && m.stats ? statsMore(m.stats) : '');
     return '<div class="cols"><div class="col">' + bar + body + '</div><div class="col only-pc-b">' + side + '</div></div>';
   }
 
@@ -985,6 +1010,7 @@
       case 'retry': load(el.getAttribute('data-what')); render(); break;
       case 'logout': setTok(''); show(); break;
       case 'coach': closeSheet(true); go('coach', slug); break;
+      case 'mon': S.mon = Number(el.getAttribute('data-i')); render(); break;
       case 'seg': S.seg = el.getAttribute('data-seg'); render(); break;
       case 'copy': (navigator.clipboard ? navigator.clipboard.writeText(el.getAttribute('data-text')) : Promise.reject()).then(function () { toast('Link disalin.'); }, function () { toast(el.getAttribute('data-text')); }); break;
       case 'toggle': el.setAttribute('aria-checked', el.getAttribute('aria-checked') === 'true' ? 'false' : 'true'); break;

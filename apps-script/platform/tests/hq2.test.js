@@ -335,6 +335,29 @@ else {
     await assert.rejects(call('hqFreeSave', 'budi', { tier: 'free' }), /Free sudah gratis/);
   });
 
+  test('hq2: Uang → Grafik: months, next month, per plan, who stopped', async () => {
+    const { call, clock } = await setup();
+    const t = day(T0), first = t.slice(0, 8) + '01', next = P.addMonths_(first, 1);
+    const pay = (slug, d, amount, cur) => sql`insert into hq_payments (slug, at, date, amount, kind, cur) values (${slug}, ${d + 'T03:00:00.000Z'}, ${d}, ${amount}, 'langganan', ${cur || 'IDR'})`;
+    await sql`delete from hq_payments`;
+    await pay('budi', first, 399000); await pay('budi', P.addMonths_(first, -1), 300000); await pay('budi', P.addMonths_(first, -12), 1);
+    await pay('ani', P.addMonths_(first, -2), 99000); await pay('ani', first, 1500, 'USD');
+    await sql`update hq_subs set due = ${next.slice(0, 8) + '10'}, cycle = 'tahunan', price = 1200000 where slug = 'budi'`;
+    await sql`update hq_subs set due = ${day(T0, 1)} where slug = 'cici'`;
+    let x = (await call('hqMoney')).stats;
+    assert.equal(x.months.length, 12);
+    assert.deepEqual(x.months.slice(-3).map(m => [m.in, m.usd]), [[99000, 0], [300000, 0], [399000, 1500]], 'the 13th month back is left out');
+    assert.deepEqual([x.next.month, x.next.in, x.next.n], [next.slice(0, 7), 1449000, 2], 'a monthly bill rolls into next month');
+    assert.deepEqual(x.plans.map(p => [p.n, p.month]), [[1, 249000], [1, 100000]], 'a yearly price counts a twelfth');
+    assert.deepEqual(x.stopped.map(c => c.slug), ['ani'], 'paid before, Free now');
+    clock.set(T0 + 5 * 864e5);
+    x = (await call('hqMoney')).stats;
+    assert.deepEqual([x.plans.length, x.stopped.map(c => c.slug).join()], [1, 'ani'], 'late but in the grace days: neither');
+    clock.set(T0 + 12 * 864e5);
+    x = (await call('hqMoney')).stats;
+    assert.ok(x.stopped.some(c => c.slug === 'cici' && c.since === day(T0, 1)), 'past the grace days');
+  });
+
   test('hq2: nonaktif = panel read-only only; trial edit; extend; hide; reset PIN; add coach', async () => {
     const { call, got, mails, added } = await setup();
     const off = await call('hqActive', 'budi', false, true);
