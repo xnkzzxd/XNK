@@ -782,7 +782,19 @@ async function contrastReport(page) {
       let page = pub.page;
       await page.evaluate(() => window.navigate('calendar'));
       await page.waitForTimeout(700);
-      check(await visible(page, '#view-calendar .gc-row') && !(await visible(page, '#calendar-coach-filter')) && (await page.textContent('#view-calendar .gc-row')).includes('Rizky'), 'portal ' + label + ': Jadwal shows the own coach, no coach picker');
+      check(await visible(page, '#view-calendar .gc-row') && !(await visible(page, '#calendar-coach-filter')) && (await page.textContent('#view-calendar .gc-row')).includes('Rizky'), 'portal ' + label + ': Jadwal shows the own coach');
+      // Jam coach lain bisa dilihat; mengetuk jamnya = permintaan, bukan booking.
+      await page.evaluate(() => { const d = new Date(Date.now() + 2 * 864e5); window.selectDate(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')); });
+      await page.selectOption('#gc-look', 'C-2');
+      await page.waitForTimeout(700);
+      check(await visible(page, '.gc-hint') && (await page.locator('#day-panel .slot-grid .slot:not([disabled])').count()) > 0, 'portal ' + label + ': another coach\'s free hours are shown');
+      await shot(page, 'ganti-coach-lihat-' + label);
+      const n0 = sess('PT-A').length;
+      await page.locator('#day-panel .slot-grid .slot:not([disabled])').first().click();
+      await page.waitForTimeout(700);
+      check(await visible(page, '#sheet-gcoach') && !(await visible(page, '#bk-screen')) && sess('PT-A').length === n0, 'portal ' + label + ': tapping such an hour opens the request, nothing is booked');
+      await page.evaluate(() => window.closeModal());
+      await page.waitForTimeout(500);
       await page.evaluate(() => window.bkOpen());
       await page.waitForTimeout(700);
       check(!(await page.textContent('#bk-screen')).includes('Dina') && (await visible(page, '#bk-screen .gc-row')), 'portal ' + label + ': booking offers only the own coach');
@@ -794,7 +806,8 @@ async function contrastReport(page) {
       await page.waitForTimeout(500);
       await page.evaluate(() => window.openRenewSheet());
       await page.waitForTimeout(500);
-      check(!(await visible(page, '#renew-coach')), 'portal ' + label + ': renewal has no coach picker');
+      check(await visible(page, '#renew-coach') && (await page.inputValue('#renew-coach')) === 'C-1', 'portal ' + label + ': renewal offers every coach, the own one picked');
+      await shot(page, 'ganti-coach-perpanjang-' + label);
       await page.evaluate(() => window.closeModal());
       await page.waitForTimeout(500);
       await page.evaluate(() => window.openCoachSheet('C-2'));
@@ -824,6 +837,8 @@ async function contrastReport(page) {
       check(await visible(page, '#gcreq-card') && (await page.textContent('#gcreq-card')).includes('Rizky → Dina') && (await page.textContent('#gcreq-card')).includes('Jam lebih cocok'), 'panel ' + label + ': Dashboard shows the request');
       check(!(await page.evaluate(() => localStorage.getItem('xnk_admin_cache') || '')).includes('Jam lebih cocok'), 'panel ' + label + ': the reason is not kept on the device');
       await shot(page, 'ganti-coach-panel-' + label);
+      await page.evaluate(() => { window.renewals = [{ id: 'REN-X', memberId: 'PT-A', name: 'Klien A', packageName: 'Paket', harga: 1000, status: 'menunggu', coachId: 'C-2', createdAt: new Date().toISOString() }]; window.renderDashboard(); });
+      check((await page.textContent('#renewals-card')).includes('Rizky → Dina'), 'panel ' + label + ': a renewal that changes the coach says so');
       await page.click('#gcreq-card .btn-primary');
       await page.waitForTimeout(600);
       check((await page.textContent('#sheet-mcoach .bk-opt.on, #sheet-mcoach [aria-checked="true"]')).includes('Dina'), 'panel ' + label + ': Setujui opens Pindah coach with the asked coach picked');

@@ -3037,7 +3037,7 @@
     return 0;
   }
   // Klien dengan 2 coach aktif atau lebih: coach yang dipilih untuk booking ('' = solo / belum dipilih).
-  const slotCoach = () => (window.isPublicView && !window.isSoloCoach() && window.coaches.length > 1) ? String(window.gcOwn() || ui.bookCoach || '') : '';
+  const slotCoach = () => (window.isPublicView && !window.isSoloCoach() && window.coaches.length > 1) ? String((window.currentView === 'calendar' && !ui.bkOn ? window.gcView() : window.gcOwn()) || ui.bookCoach || '') : '';
   const slotsAtNow = () => { const c = slotCoach(); return c ? (window.openSlotsAtByCoach[c] || 0) : window.openSlotsAt; };
   window.loadAllData = function () {
     setTimeout(function () { if (window.obFlush) window.obFlush(); }, 1500);
@@ -3412,7 +3412,8 @@
     if (slot.at && Date.now() - Number(slot.at) > 30 * 60000) return;   // pilihan lama dari Landing (> 30 menit)
     const p = slot.date.split('-').map(Number);
     if (!(wibAt(slot.date, slot.time) > new Date())) return;
-    const other = window.gcOwn() && slot.coachId && String(slot.coachId) !== window.gcOwn();   // jam coach lain: buka Jadwal coach sendiri saja
+    const other = window.gcOwn() && slot.coachId && String(slot.coachId) !== window.gcOwn();   // jam coach lain: Jadwal menampilkan jam coach itu, booking tetap lewat permintaan
+    if (other) window.gcLook(slot.coachId, true);
     if (slot.coachId && window.coaches.some(c => String(c.id) === String(slot.coachId))) ui.bookCoach = String(slot.coachId);
     ui.selectedDate = new Date(p[0], p[1] - 1, p[2]);
     ui.calMonth = new Date(p[0], p[1] - 1, 1);
@@ -3987,6 +3988,7 @@
     }
     scheduleHourRedraw();
     if (me && !window.openSlotsByDate) return html + '<div class="notice" role="status">' + icon('clock') + '<div class="grow"><p class="li-title">Memuat jam kosong…</p></div></div>' + skel(2, true);
+    html += window.gcLookHtml();
     const slotMap = window.openSlotsByDate;
     const slotDates = slotMap ? Object.keys(slotMap).sort() : [];
     // Lewat batas booking: belum ada jam yang dibuka, jadi tidak ada kisi jam.
@@ -3997,18 +3999,20 @@
     const multi = !window.isSoloCoach() && window.coaches.length > 1;
     if (multi && me) {
       // Dua coach aktif atau lebih: pilih coach (dropdown di atas) dulu, baru jam. Jam kosong dihitung per coach di server.
-      if (window.gcOwn()) ui.bookCoach = window.gcOwn();
+      if (window.gcOwn()) ui.bookCoach = window.gcOwn();   // booking tetap dengan coach sendiri; jam coach lain hanya dilihat (gcView)
       if (!ui.bookCoach) return html + '<div class="notice">' + icon('user-round') + '<div class="grow"><p class="li-title">Pilih coach dulu</p><p class="li-sub">Pilih coach di dropdown atas, lalu jam kosongnya akan muncul.</p></div></div>';
     }
+    const seen = multi && me ? window.gcView() || String(ui.bookCoach) : '';   // coach yang jamnya sedang ditampilkan
+    const look = !!seen && window.gcOther(seen);
     const coachCount = ui.coachFilter === 'ALL' ? Math.max(1, window.coaches.length) : 1;
-    const byCoach = multi && me ? window.openSlotsByCoachMap[ui.bookCoach] : null;
+    const byCoach = multi && me ? window.openSlotsByCoachMap[seen] : null;
     const now = new Date();
     let slots = '';
     let free = 0;
     // T-3504: hari coach dengan lama sesi sendiri menampilkan jam mulainya (08.00, 08.45, …); coach per jam tetap jam bulat.
     const engMap = multi && me ? byCoach : window.openSlotsByDate;
     const eng = engMap && engMap[ymd(day)];
-    const stepDay = stepMap(multi && me ? String(ui.bookCoach) : '')[ymd(day)];
+    const stepDay = stepMap(seen)[ymd(day)];
     let times = [];
     if (stepDay) times = Object.keys(stepDay).sort();
     else studioRanges(DAY_HOURS[day.getDay()]).forEach(function (r) { for (let hh = r[0]; hh < r[1]; hh++) times.push(pad(hh) + ':00'); });
@@ -4033,11 +4037,11 @@
       if (isMine) slots += '<button type="button" class="slot mine" disabled>' + icon('check', 'style="width:14px;height:14px"') + label + '</button>';
       else if (past) slots += '<button type="button" class="slot past" disabled aria-label="' + label + ' sudah lewat">' + label + '</button>';
       else if (taken) slots += '<button type="button" class="slot taken" disabled aria-label="' + label + ' penuh">' + label + '</button>';
-      else { free++; slots += '<button type="button" class="slot" onclick="window.bookSlot(\'' + ymd(day) + '\',\'' + t + '\')" aria-label="Booking jam ' + label + '">' + label + '</button>'; }
+      else { free++; slots += '<button type="button" class="slot" onclick="' + (look ? 'window.gcOpen(\'' + h(seen) + '\')' : 'window.bookSlot(\'' + ymd(day) + '\',\'' + t + '\')') + '" aria-label="' + (look ? 'Kosong jam ' : 'Booking jam ') + label + '">' + label + '</button>'; }
     });
     const at = slotsAtNow();
     const fresh = at ? ' · diperbarui ' + fmtTime(new Date(at)) : '';
-    html += '<div class="row-between" style="margin:6px 0 10px;gap:10px"><p class="eyebrow">Pilih jam</p><span class="li-sub num" id="slots-meta">' + free + ' jam kosong' + fresh + '</span></div>' +
+    html += '<div class="row-between" style="margin:6px 0 10px;gap:10px"><p class="eyebrow">' + (look ? 'Jam kosong' : 'Pilih jam') + '</p><span class="li-sub num" id="slots-meta">' + free + ' jam kosong' + fresh + '</span></div>' +
       '<div class="slot-grid stagger">' + slots + '</div>' +
       '<div class="row" style="gap:16px;margin-top:14px;flex-wrap:wrap" aria-hidden="true">' +
         '<span class="li-sub row" style="gap:6px"><span class="slot swatch"></span>Kosong</span>' +
@@ -9614,7 +9618,6 @@
   window.openRenewSheet = function (preId) {
     const me = window.publicLoggedMember || {};
     if (fillCoachSelect('renew-coach-field', 'renew-coach') && me.preferredCoachId) $('renew-coach').value = String(me.preferredCoachId);
-    if (window.gcOwn()) $('renew-coach-field').classList.add('hide');   // satu paket satu coach (GantiCoach.gs)
     const cur = String(me.packageId || '');
     const list = renewPkgs().slice().sort((a, b) => (String(b.id) === cur) - (String(a.id) === cur));
     const ok = id => list.some(p => String(p.id) === String(id) && !(classFull(p) && String(p.id) !== cur));
@@ -9633,7 +9636,7 @@
     const p = renewPkgs().find(x => String(x.id) === renewSel);
     if (!p) return;
     const needCoach = !$('renew-coach-field').classList.contains('hide');
-    const coachId = window.gcOwn() || (needCoach ? $('renew-coach').value : '');
+    const coachId = needCoach ? $('renew-coach').value : '';
     if (needCoach && !coachId) { window.showToast('Pilih coach dulu.'); $('renew-coach').focus(); return; }
     // Optimis: beranda langsung "Menunggu konfirmasi" dan tombol WhatsApp muncul; server menyusul.
     const prev = window.myRenewal;
@@ -9666,10 +9669,10 @@
     if (!list.length) return '';
     return '<div class="span-12 card" id="renewals-card"><div class="section-head"><h3 class="section-title">Minta perpanjang</h3><span class="pill num">' + list.length + '</span></div><div class="list">' +
       list.map(function (r) {
-        return '<div class="list-item" style="flex-wrap:wrap;gap:10px" data-renewal="' + h(r.id) + '"><div class="grow" style="min-width:0"><p class="li-title truncate">' + h(r.name) + '</p>' +
-          '<p class="li-sub">' + h(r.packageName) + ' · ' + h(formatRp(r.harga)) + ' · ' + h(fmtShort(new Date(r.createdAt))) + '</p></div>' +
-          '<div class="row" style="gap:8px"><button type="button" class="btn btn-outline" onclick="window.renewalDecide(\'' + h(r.id) + '\', false)">Tolak</button>' +
-          '<button type="button" class="btn btn-primary" onclick="window.renewalDecide(\'' + h(r.id) + '\', true)">' + icon('check') + 'Setujui</button></div></div>';
+        return '<div class="list-item" style="flex-wrap:wrap;gap:10px" data-renewal="' + h(r.id) + '"><div class="grow' + (window.gcRenewTo(r) ? ' gc-req' : '') + '" style="min-width:0"><p class="li-title truncate">' + h(r.name) + '</p>' +
+          '<p class="li-sub">' + h(r.packageName) + ' · ' + h(formatRp(r.harga)) + ' · ' + h(fmtShort(new Date(r.createdAt))) + '</p>' + window.gcRenewHtml(r) + '</div>' +
+          (window.gcRenewLocked(r) ? '<span class="li-sub">Menunggu pemilik</span></div>' : '<div class="row' + (window.gcRenewTo(r) ? ' gc-act' : '') + '" style="gap:8px"><button type="button" class="btn btn-outline" onclick="window.renewalDecide(\'' + h(r.id) + '\', false)">Tolak</button>' +
+          '<button type="button" class="btn btn-primary" onclick="window.renewalDecide(\'' + h(r.id) + '\', true)">' + icon('check') + 'Setujui</button></div></div>');
       }).join('') + '</div><p class="hint" style="margin-top:8px">Setujui setelah pembayaran diterima: sesi klien direset sesuai paket dan transaksi dicatat.</p></div>';
   }
   window.loadRenewals = function () {
@@ -9680,7 +9683,7 @@
     const r = (window.renewals || []).find(x => x.id === id);
     if (!r) return;
     const msg = approve
-      ? 'Setujui perpanjangan <b>' + h(r.name) + '</b> (' + h(r.packageName) + ')? Sesi klien direset ke paket baru dan transaksi dicatat. Pastikan pembayaran sudah diterima.'
+      ? 'Setujui perpanjangan <b>' + h(r.name) + '</b> (' + h(r.packageName) + ')? Sesi klien direset ke paket baru dan transaksi dicatat. Pastikan pembayaran sudah diterima.' + window.gcRenewHtml(r)
       : 'Tolak permintaan perpanjang <b>' + h(r.name) + '</b>? Data klien tidak berubah.';
     window.showConfirmModal(msg, function () {
       // Antrean simpan (nomor pesanan + catatan Idem): kartu hilang sekarang; sesi & transaksi baru dimuat setelah server selesai.
@@ -11762,7 +11765,7 @@
     // Slot kosong
     // Dua coach aktif atau lebih: slot terdekat milik coach ini saja (bukan gabungan semua coach).
     const coachSlots = (!window.isSoloCoach() && window.openSlotsByCoachMap && window.openSlotsByCoachMap[String(c.id)]) || window.openSlotsByDate;
-    if (!opts.preview && coachSlots && !window.gcOther(c.id)) {   // jam coach lain tidak bisa dibooking
+    if (!opts.preview && coachSlots) {
       const now = new Date(), picks = [];
       Object.keys(coachSlots).sort().forEach(function (d) {
         Object.keys(coachSlots[d]).sort().forEach(function (tm) {
@@ -11771,7 +11774,7 @@
           if (t > now) picks.push([d, tm, t]);
         });
       });
-      if (picks.length) html += section('calendar-clock', 'Slot kosong terdekat', '<div class="coach-slots">' + picks.map(x => '<button type="button" class="slot" onclick="window.setBookCoach(\'' + h(String(c.id)) + '\');window.bookSlot(\'' + x[0] + '\',\'' + x[1] + '\')">' + h(fmtShort(x[2])) + ' · ' + x[1].replace(':', '.') + '</button>').join('') + '</div>');
+      if (picks.length) html += section('calendar-clock', 'Slot kosong terdekat', '<div class="coach-slots">' + picks.map(x => '<button type="button" class="slot" onclick="' + (window.gcOther(c.id) ? 'window.gcOpen(\'' + h(String(c.id)) + '\')' : 'window.setBookCoach(\'' + h(String(c.id)) + '\');window.bookSlot(\'' + x[0] + '\',\'' + x[1] + '\')') + '">' + h(fmtShort(x[2])) + ' · ' + x[1].replace(':', '.') + '</button>').join('') + '</div>');
     }
     if (rt && window.rvCardHtml) html += window.rvCardHtml(rt, c.id, { preview: !!opts.preview });   // Fase AK: sesudah Slot kosong
     // Tentang
@@ -14477,6 +14480,7 @@
     }
     return { hours: hours, first: first };
   }
+  const bkWeekText = wk => wk.hours ? wk.hours + ' jam kosong dalam 7 hari' + (wk.first ? ', paling cepat ' + h(wk.first) : '') : 'Belum ada jam kosong 7 hari ini';
   function bkFreeHours(date) { if (window.myHoldBlocks && window.myHoldBlocks(date)) return []; const f = bkMap()[date] || {}; return Object.keys(f).filter(t => f[t] > 0).sort(); }
   const bkDayLabel = date => { const p = date.split('-').map(Number); return fmtDate(new Date(p[0], p[1] - 1, p[2])); };
   window.bkOpen = function (opts) {
@@ -14612,9 +14616,9 @@
     if (st === 'coach') {
       body = '<h3 class="bk-q">Pilih coach</h3><div class="px-stack" style="gap:10px">' + window.coaches.map(function (c) {
         const on = String(c.id) === bkx.coach;
-        const wk = bkCoachWeek(c.id);   // Fase AE: jam kosong tiap coach, 7 hari ke depan, sebelum memilih
+        const wk = bkWeekText(bkCoachWeek(c.id));   // Fase AE: jam kosong tiap coach, 7 hari ke depan, sebelum memilih
         return '<button type="button" class="bk-opt' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-id="' + h(String(c.id)) + '" onclick="window.bkPick(\'coach\',this.dataset.id)">' + avatar(c.photo, c.name, 'sm') +
-          '<span class="grow"><b>' + h(c.name) + '</b>' + (window.rvChip ? ' ' + window.rvChip(c) : '') + '<span class="li-sub" style="display:block">' + h(c.specialty || '') + (c.specialty ? ' · ' : '') + (wk.hours ? wk.hours + ' jam kosong dalam 7 hari' + (wk.first ? ', paling cepat ' + h(wk.first) : '') : 'Belum ada jam kosong 7 hari ini') + '</span></span></button>';
+          '<span class="grow"><b>' + h(c.name) + '</b>' + (window.rvChip ? ' ' + window.rvChip(c) : '') + '<span class="li-sub" style="display:block">' + h(c.specialty || '') + (c.specialty ? ' · ' : '') + wk + '</span></span></button>';
       }).join('') + '</div>';
     } else if (st === 'hari') {
       const free = bkx.date ? bkFreeHours(bkx.date).length : 0;
@@ -15516,9 +15520,9 @@
     const r = (window.renewals || []).find(x => String(x.id) === String(ref)) || (window.renewals || []).find(x => String(x.memberId) === String(memberId) && x.status === 'menunggu');
     if (!r) { window.showToast('Permintaan ini sudah diputuskan.'); window.cpTodoDrop(memberId, 'perpanjang'); return; }
     $('cpm-title').textContent = 'Minta perpanjang';
-    setHTML('cpm-body', '<div class="stack" style="gap:14px"><div class="card-flat stack" style="gap:2px"><p class="li-title">' + h(r.packageName || 'Paket') + '</p><p class="li-sub">' + h(formatRp(r.harga)) + ' · diminta ' + h(fmtShort(new Date(r.createdAt))) + '</p></div>' +
+    setHTML('cpm-body', '<div class="stack" style="gap:14px"><div class="card-flat stack" style="gap:2px"><p class="li-title">' + h(r.packageName || 'Paket') + '</p><p class="li-sub">' + h(formatRp(r.harga)) + ' · diminta ' + h(fmtShort(new Date(r.createdAt))) + '</p>' + window.gcRenewHtml(r) + '</div>' +
       '<p class="hint">Setujui setelah pembayaran diterima: sesi klien direset sesuai paket dan transaksi dicatat.</p>' +
-      '<div class="btn-row"><button type="button" class="btn btn-outline" onclick="window.cpRenewGo(\'' + h(r.id) + '\', false)">Tolak</button><button type="button" class="btn btn-primary" onclick="window.cpRenewGo(\'' + h(r.id) + '\', true)">' + icon('check') + 'Setujui</button></div></div>');
+      (window.gcRenewLocked(r) ? '<p class="li-sub">Menunggu pemilik</p></div>' : '<div class="btn-row"><button type="button" class="btn btn-outline" onclick="window.cpRenewGo(\'' + h(r.id) + '\', false)">Tolak</button><button type="button" class="btn btn-primary" onclick="window.cpRenewGo(\'' + h(r.id) + '\', true)">' + icon('check') + 'Setujui</button></div></div>'));
     openSheet('sheet-cp-more');
   }
   window.cpRenewGo = function (id, approve) { window.closeModal(); setTimeout(function () { window.renewalDecide(id, approve); }, 120); };
@@ -23062,12 +23066,12 @@ window.trDeep = function trDeep(v) {
     if (memberId) progAdmin[memberId] = Object.assign({}, progAdmin[memberId], { days: days, error: '' });
     else window.myProgram = { state: 'ok', data: Object.assign({}, window.myProgram && window.myProgram.data, { days: days, file: true }) };
   };
-  // ── Coach tetap klien (server: src/GantiCoach.gs). Dua coach aktif atau lebih: klien yang sudah punya coach hanya booking dan
-  // memperpanjang dengan coach itu; ganti coach = permintaan yang dijawab pemilik di Dashboard. Lembar #sheet-gcoach (prefix gc-).
+  // ── Coach tetap klien (server: src/GantiCoach.gs). Dua coach aktif atau lebih: klien yang sudah punya coach hanya booking dengan
+  // coach itu; jam coach lain bisa dilihat di Jadwal (gcView) dan perpanjang boleh dengan coach lain. Ganti coach = permintaan yang dijawab pemilik. Lembar #sheet-gcoach (prefix gc-).
   // window.myCoachReq = {id, status: 'minta'|'tolak', coachId} dari getPortalBootstrap; window.coachReqs (pemilik) hanya di memori.
   window.myCoachReq = window.myCoachReq || null;
   window.coachReqs = window.coachReqs || [];
-  const gc = { pick: '' };
+  const gc = { pick: '', look: '' };
   const gcCoach = id => (window.coaches || []).find(c => String(c.id) === String(id));
   /** ID coach tetap klien yang sedang masuk; '' = solo, belum masuk, belum punya coach, atau coachnya tidak aktif lagi. */
   window.gcOwn = function () {
@@ -23076,6 +23080,28 @@ window.trDeep = function trDeep(v) {
     return gcCoach(me.preferredCoachId) ? String(me.preferredCoachId) : '';
   };
   window.gcOther = function (id) { const own = window.gcOwn(); return !!own && own !== String(id); };
+  /** Coach yang jam kosongnya ditampilkan di Jadwal: coach tetap, atau coach lain yang sedang dilihat. '' = tidak punya coach tetap. */
+  window.gcView = function () { const own = window.gcOwn(); return own && gc.look && gcCoach(gc.look) ? gc.look : own; };
+  window.gcLook = function (id, quiet) {
+    gc.look = String(id || '');
+    if (quiet) return;
+    renderDayPanel();
+    window.refreshOpenSlots();
+  };
+  window.gcLookHtml = function () {
+    const own = window.gcOwn(), see = window.gcView();
+    if (!own) return '';
+    return '<div class="field gc-look"><label class="label" for="gc-look">Jam coach</label><select class="select" id="gc-look" onchange="window.gcLook(this.value)">' + window.coaches.map(c =>
+      '<option value="' + h(String(c.id)) + '"' + (String(c.id) === see ? ' selected' : '') + '>' + h(c.name) + (String(c.id) === own ? ' (coach tetap)' : '') + '</option>').join('') + '</select>' +
+      (see !== own ? '<div class="row-between gc-hint"><span class="li-sub">Booking tetap dengan ' + h(gcCoach(own).name) + '.</span><button type="button" class="btn btn-secondary" data-id="' + h(see) + '" onclick="window.gcOpen(this.dataset.id)">' + (gcWaiting() ? 'Lihat permintaan' : 'Minta ganti') + '</button></div>' : '') + '</div>';
+  };
+  /** Panel: permintaan perpanjang yang sekaligus mengganti coach klien → coach barunya, atau null. */
+  window.gcRenewTo = function (r) {
+    const m = (window.members || []).find(x => String(x.id) === String(r.memberId)), from = m && gcCoach(m.preferredCoachId), to = gcCoach(r.coachId);
+    return from && to && from !== to ? { from: from.name, to: to.name } : null;
+  };
+  window.gcRenewHtml = function (r) { const g = window.gcRenewTo(r); return g ? '<p class="li-sub gc-swap"><b>Ganti coach:</b> ' + h(g.from) + ' → ' + h(g.to) + '</p>' : ''; };
+  window.gcRenewLocked = r => window.isCoachRole() && (!!window.gcRenewTo(r) || !(window.members || []).some(x => String(x.id) === String(r.memberId)));   // klien coach lain atau ganti coach: hanya pemilik (server juga menolak)
   /** Booking pertama klien tanpa coach: server menyimpan coach itu, layar ikut. */
   window.gcKeep = function (id, name) {
     const me = window.publicLoggedMember;
@@ -23100,7 +23126,7 @@ window.trDeep = function trDeep(v) {
       setHTML('gc-list', window.coaches.filter(c => String(c.id) !== window.gcOwn()).map(function (c) {
         const on = String(c.id) === gc.pick;
         return '<button type="button" class="bk-opt' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-id="' + h(String(c.id)) + '" onclick="window.gcPick(this.dataset.id)">' + avatar(c.photo, c.name, 'sm') +
-          '<span class="grow"><b>' + h(c.name) + '</b>' + (c.specialty ? '<span class="li-sub" style="display:block">' + h(c.specialty) + '</span>' : '') + '</span>' + (on ? icon('check') : '') + '</button>';
+          '<span class="grow"><b>' + h(c.name) + '</b><span class="li-sub" style="display:block">' + bkWeekText(bkCoachWeek(c.id)) + '</span></span>' + (on ? icon('check') : '') + '</button>';
       }).join(''));
       $('gc-send').disabled = !gc.pick;
     }

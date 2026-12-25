@@ -417,7 +417,7 @@
     // Slot kosong
     // Dua coach aktif atau lebih: slot terdekat milik coach ini saja (bukan gabungan semua coach).
     const coachSlots = (!window.isSoloCoach() && window.openSlotsByCoachMap && window.openSlotsByCoachMap[String(c.id)]) || window.openSlotsByDate;
-    if (!opts.preview && coachSlots && !window.gcOther(c.id)) {   // jam coach lain tidak bisa dibooking
+    if (!opts.preview && coachSlots) {
       const now = new Date(), picks = [];
       Object.keys(coachSlots).sort().forEach(function (d) {
         Object.keys(coachSlots[d]).sort().forEach(function (tm) {
@@ -426,7 +426,7 @@
           if (t > now) picks.push([d, tm, t]);
         });
       });
-      if (picks.length) html += section('calendar-clock', 'Slot kosong terdekat', '<div class="coach-slots">' + picks.map(x => '<button type="button" class="slot" onclick="window.setBookCoach(\'' + h(String(c.id)) + '\');window.bookSlot(\'' + x[0] + '\',\'' + x[1] + '\')">' + h(fmtShort(x[2])) + ' · ' + x[1].replace(':', '.') + '</button>').join('') + '</div>');
+      if (picks.length) html += section('calendar-clock', 'Slot kosong terdekat', '<div class="coach-slots">' + picks.map(x => '<button type="button" class="slot" onclick="' + (window.gcOther(c.id) ? 'window.gcOpen(\'' + h(String(c.id)) + '\')' : 'window.setBookCoach(\'' + h(String(c.id)) + '\');window.bookSlot(\'' + x[0] + '\',\'' + x[1] + '\')') + '">' + h(fmtShort(x[2])) + ' · ' + x[1].replace(':', '.') + '</button>').join('') + '</div>');
     }
     if (rt && window.rvCardHtml) html += window.rvCardHtml(rt, c.id, { preview: !!opts.preview });   // Fase AK: sesudah Slot kosong
     // Tentang

@@ -561,7 +561,7 @@
     return 0;
   }
   // Klien dengan 2 coach aktif atau lebih: coach yang dipilih untuk booking ('' = solo / belum dipilih).
-  const slotCoach = () => (window.isPublicView && !window.isSoloCoach() && window.coaches.length > 1) ? String(window.gcOwn() || ui.bookCoach || '') : '';
+  const slotCoach = () => (window.isPublicView && !window.isSoloCoach() && window.coaches.length > 1) ? String((window.currentView === 'calendar' && !ui.bkOn ? window.gcView() : window.gcOwn()) || ui.bookCoach || '') : '';
   const slotsAtNow = () => { const c = slotCoach(); return c ? (window.openSlotsAtByCoach[c] || 0) : window.openSlotsAt; };
   window.loadAllData = function () {
     setTimeout(function () { if (window.obFlush) window.obFlush(); }, 1500);
@@ -936,7 +936,8 @@
     if (slot.at && Date.now() - Number(slot.at) > 30 * 60000) return;   // pilihan lama dari Landing (> 30 menit)
     const p = slot.date.split('-').map(Number);
     if (!(wibAt(slot.date, slot.time) > new Date())) return;
-    const other = window.gcOwn() && slot.coachId && String(slot.coachId) !== window.gcOwn();   // jam coach lain: buka Jadwal coach sendiri saja
+    const other = window.gcOwn() && slot.coachId && String(slot.coachId) !== window.gcOwn();   // jam coach lain: Jadwal menampilkan jam coach itu, booking tetap lewat permintaan
+    if (other) window.gcLook(slot.coachId, true);
     if (slot.coachId && window.coaches.some(c => String(c.id) === String(slot.coachId))) ui.bookCoach = String(slot.coachId);
     ui.selectedDate = new Date(p[0], p[1] - 1, p[2]);
     ui.calMonth = new Date(p[0], p[1] - 1, 1);
