@@ -33,6 +33,21 @@ const CHAT_TPL = [
   { key: 'penuh', name: 'Klien penuh', text: 'Halo Coach {nama}, saya Zan dari XNK.\nKlien aktifnya sudah {klien} dari {batas} di paket {paket}.\nSupaya klien baru bisa masuk, paketnya bisa dinaikkan di panel: Pengaturan → Akun.' },
   { key: 'kabar', name: 'Kabar aplikasi', text: 'Halo Coach {nama}, saya Zan dari XNK.\nAda yang baru di aplikasi: {kabar}\nSilakan dicoba, lalu kabari saya pendapatnya ya.' },
 ];
+// Features on the coach page and the panel calls that prove their use. Only calls a tap makes: pages the panel loads
+// ahead by itself (getFinancePage, getSettingsBundle, getClientBundle) prove nothing.
+const USE_FEATURES = [
+  ['Jadwal', ['addSchedule', 'addRecurringSchedule', 'updateScheduleData', 'completeSession']],
+  ['Catat latihan', ['saveWorkoutLog', 'importHevyWorkouts']],
+  ['Program', ['saveMemberProgram', 'applyProgramTemplate', 'applyXnkTemplate', 'regenerateProgram']],
+  ['Ukuran & tes', ['saveMemberMeasurement', 'saveAssessment', 'saveFitnessTests']],
+  ['Catatan sesi', ['saveSessionNote']],
+  ['Gizi', ['saveClientNutrition', 'logClientFood', 'saveFoodFeedback', 'decideNutritionAdvice']],
+  ['Keuangan', ['savePayment', 'saveManualBill', 'bulkFinanceBills', 'saveExpense', 'saveBillAdjust', 'getBillDetail', 'exportFinanceCsv', 'decidePayClaim']],
+  ['Laporan klien', ['getMemberReport']],
+  ['Poster', ['getPosterData', 'getPosterSlots']],
+  ['Info & tips', ['saveContent']],
+];
+
 // When a coach shows up in "Perlu tindakan" (Zan, 25 Dec 2026).
 const FOLLOW = { quietDays: 7, emptyDays: 3, trialDays: 3, restDays: 7 };
 const CHAT_FIELDS = ['nama', 'paket', 'tanggal', 'jumlah', 'klien', 'batas', 'alamat', 'kabar'];
@@ -600,11 +615,31 @@ function createHq2(o) {
     await sql`delete from hq_notes where id = ${Number(id) || 0} and slug = ${String(slug || '')}`;
     return { coach: await hqCoach(token, slug) };
   }
+  /**
+   * Pemakaian on the coach page (T-3673): numbers only, never a client's name or ID. Eight 7-day blocks ending today
+   * (WIB) from the coach's own sheets, and on how many of the last 30 days each feature was used (hq_use).
+   */
+  async function activity(slug) {
+    const t = today(), from = P.addDays_(t, -55);
+    const rows = await sql`with x as (
+        select cells->>1 as who, ((cells->>4)::timestamptz at time zone 'Asia/Jakarta')::date as d, 1 as ses from sheet_rows
+          where tenant_id = ${slug} and sheet = 'Schedules' and row_no > 1 and cells->>7 = 'completed' and cells->>4 ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$'
+        union all
+        select distinct cells->>1, (cells->>2)::date, 0 from sheet_rows
+          where tenant_id = ${slug} and sheet = 'WorkoutLog' and row_no > 1 and coalesce(cells->>0, '') <> '' and cells->>2 ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+      select (d - ${from}::date) / 7 as w, sum(ses)::int as ses, count(*) filter (where ses = 0)::int as lat, count(distinct who)::int as klien
+      from x where d between ${from}::date and ${t}::date group by 1`;
+    const weeks = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ from: P.addDays_(from, i * 7), ses: 0, lat: 0, klien: 0 }));
+    rows.forEach(r => Object.assign(weeks[Number(r.w)], { ses: r.ses, lat: r.lat, klien: r.klien }));
+    const use = await sql`select fn, day from hq_use where slug = ${slug} and day >= ${P.addDays_(t, -29)}`;
+    const since = (await sql`select min(day) as d from hq_use`)[0].d || '';
+    return { weeks, since: since > P.addDays_(t, -29) ? since : '', use: USE_FEATURES.map(([name, fns]) => ({ name, days: new Set(use.filter(u => fns.includes(u.fn)).map(u => u.day)).size })) };
+  }
   async function hqCoach(token, slug) {
     await requireOwner(token);
     const X = await snapshot();
     if (!X.coaches[slug]) throw bad('Coach tidak terdaftar.');
-    return coachView(X, slug, await logOf(slug));
+    return Object.assign(coachView(X, slug, await logOf(slug)), { act: await activity(slug) });
   }
 
   async function hqCoachAdd(token, data, notify) {
@@ -1207,4 +1242,4 @@ function createHq2(o) {
   return { health, handle, owns, tick, quote, coachInfo, live: async () => String(await setGet('HQ2_LIVE') || '') === '1', useCode: (slug, code) => useCode(slug, String(code || '').toUpperCase().trim(), 'coach'), bannerFor, refRecord };
 }
 
-module.exports = { createHq2, rules, INACTIVE_NOTE, CHAT_TPL, CHAT_FIELDS, waDigits, pickPerson };
+module.exports = { USE_FEATURES, createHq2, rules, INACTIVE_NOTE, CHAT_TPL, CHAT_FIELDS, waDigits, pickPerson };

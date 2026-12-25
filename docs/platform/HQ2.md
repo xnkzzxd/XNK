@@ -166,3 +166,11 @@ days before its end (was 7); bills stay at 7.
 the amount), bills that fall in the next calendar month, monthly value per plan now (a yearly price counts a twelfth), and
 who stopped paying (paid before and now on Free, inactive or gone, or past the grace days). Late coaches count in none of
 the next-month and per-plan numbers. Dollars are shown apart, never converted.
+
+## Pemakaian (T-3673)
+
+On the coach page, `hqCoach().act` (`activity` in `hq2.js`): completed sessions, workouts logged (one per client and day)
+and active clients for eight 7-day blocks ending today, counted in SQL from the coach's own `Schedules` and `WorkoutLog`;
+and on how many of the last 30 days each feature was used (`USE_FEATURES`, from `hq_use`). **Numbers only: no client name
+or ID leaves the query** (Zan, 25 Dec 2026; tested). A feature counts only calls that need a tap; pages the panel loads
+ahead by itself, such as `getFinancePage`, are not in the list. Until 30 days have been counted the heading says "sejak".
