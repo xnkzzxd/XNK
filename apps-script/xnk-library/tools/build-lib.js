@@ -114,8 +114,8 @@ const TEXT_SWAPS = [
   ['App.html', 'Ambil paketnya di https://book.xnkbooking.my.id lalu', 'Ambil paketnya di portal klien lalu', 1],
   // "Didukung XNK" (T-2257): tanda kecil di layar masuk panel dan portal, dan di pojok kartu bagikan. Hanya di Library
   // (situs coach / hub); xnk.my.id tidak berubah. Nama dan logo coach tetap yang utama.
-  ['Index.html', '<p class="hint" style="margin-top:18px;text-align:center">Tetap masuk di perangkat ini selama 30 hari.</p>\n',
-    '<p class="hint" style="margin-top:18px;text-align:center">Tetap masuk di perangkat ini selama 30 hari.</p>\n' +
+  ['Index.html', '<p class="hint" style="margin-top:18px;text-align:center">Tetap masuk selama aplikasi ini dipakai.</p>\n',
+    '<p class="hint" style="margin-top:18px;text-align:center">Tetap masuk selama aplikasi ini dipakai.</p>\n' +
     '      <p class="hint xnk-by" style="margin-top:8px;text-align:center;font-size:.75rem;opacity:.75">Didukung ' + XNK_BY_LINK + '</p>\n', 1],
   ['App.html', `'<p class="hint" style="margin-top:14px;text-align:center">HP ini mengingat akun selama 90 hari.</p>' +\n`,
     `'<p class="hint" style="margin-top:14px;text-align:center">HP ini mengingat akun selama 90 hari.</p>' +\n` +
