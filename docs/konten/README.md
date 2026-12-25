@@ -1,4 +1,4 @@
-# Phase AQ: Content Manager v2 (T-3650…T-3656)
+# Phase AQ: Content Manager v2 (T-3650…T-3658)
 
 Status: **live on konten.xnkcoach.id since 2026-12-25** (Zan's yes on the designs, the screens and the paper database). The app itself (T-3553): [apps/T-3553-content-social.md](../apps/T-3553-content-social.md).
 Example slides made with the rules below: project file `konten-v2/contoh-slide.pdf` (drawing code: `konten-v2/contoh/gambar.html`).
@@ -62,9 +62,20 @@ Each kind has two or three looks (`LOOKS` in `konten/slides.js`, stored as `desi
 Made from 25 of Zan's own old carousels ("that's for sure my type of content", 25 Dec). White page, title in capitals, one written line, a big cut-out picture **without a box**, a side joke of 1–4 words, name and source at the bottom.
 
 - `s-cut` fields: title (a figure such as "5–10 set" is drawn very big), sentence, `joke` ("a | b" = one joke on each side), `points` ("2 set × 2 hari = 4: otot mulai nambah"), `bar` ("4 10* 18 29" = a line of ranges, the marked one black), source.
-- The picture is the library's third type `lepas` (**Potongan**): a cut-out on white. `whiten()` in `konten.js` turns a plain or see-through background white at upload and refuses a busy one; the slide multiplies it with the page, so white disappears. It has no "agreed" mark, so **photos of clients belong under Foto, not here**.
+- The picture is the library's third type `lepas` (**Potongan**): a cut-out on white. `whiten()` in `konten.js` turns a plain or see-through background white at upload; any other background is removed (T-3658, below); the slide multiplies it with the page, so white disappears. It has no "agreed" mark, so **photos of clients belong under Foto, not here**.
 - It may be moved freely in the preview; size .4 to 3.
 - A carousel written by the AI uses `s-cut` for most slides when there are cut-outs, the capitals look for the photo and the upright phones. The joke is not a fact and is not checked against papers; the sentence is. An XNK post that ends on a cut-out always gets the sign-up address.
+
+### Background remover (T-3658)
+
+"Can we have background remover for the meme too?" (Zan, 25 Dec). **Lepas latar** on an open meme (or a photo marked as agreed) opens the subject on white in **Rapikan**; Simpan stores it as a new cut-out under Potongan and the original stays. A picture put straight into Potongan is cut without that step.
+
+- Free and on the device: `konten/latar.js` runs a small model (U²-Net small, 320 × 320, Apache 2.0) with onnxruntime-web (MIT) in the page. **No picture is sent anywhere for it**, so the rule "photos and memes never go to an AI" (= an outside service) holds. Files in `konten/latar-1/` (licences in `LISENSI.txt`), about 8 MB over the network, fetched at the first use and kept for a year: **new files = a new folder number**. The page's CSP has `'wasm-unsafe-eval'` for it.
+- Steps: cut off empty caption bars (`noBars`), try the plain-background way (`whiten`), else model → drop loose pieces under 1/12 of the largest → pull the edge to the picture (guided filter) → crop.
+- The model looks four times (also mirrored and with dark parts lifted) and the best guess per point counts. One look missed dark clothes.
+- **Rapikan** (Zan, 25 Dec: a cropped jacket, a loose hand): a brush, Hapus or Kembalikan, three sizes, Urungkan (12 steps). Near its rim the brush only takes what looks like its middle, so it can go over an edge. Crumbs and pinholes of a stroke are cleaned up.
+- Limits, tried on 16 pictures: a dark jacket in front of a dark wall and things that touch the subject still need the brush; crowded drawings (Batman slapping Robin) need a lot of it. A bigger model (44 MB) was not better on these.
+- Check: `tools/konten-check.js` (shots 46 to 50; `SHOW_BUSY=<picture>` uses a real one, `CUT_DO` brushes it).
 
 The AI is told the 6 words. A longer title goes back to it once to be shortened; if it is still too long, the post names it under "Cek gaya". Coach posts (slides, caption, Threads) then go past an editor: every line that states a fact needs words copied from a chosen paper, and the server checks that those words are really there. A line without proof is rewritten, or named under "Cek gaya". The Story shows the first slide as a card.
 
@@ -143,10 +154,11 @@ Zan, 25 Dec 2026: "Lets make journal and article database too"; only for Zan's o
 | T-3654 | Home screen: three slots a week, late posts and posts without a time stand out, reminder offered on the home screen | Sonnet 5.6 | medium |
 | T-3655 | Release: screenshots (phone and laptop, light and dark), Zan's yes, tables on production, live | Opus 5.6 | medium |
 | T-3657 | Zan's own style: cut-out slides, side joke, figure with ranges, AI writer follows the content blueprint | Opus 5.6 | high |
+| T-3658 | Background remover on the device: Lepas latar on a meme or agreed photo, automatic for uploads into Potongan | Opus 5.6 | medium |
 | T-3656 | Paper database: Riset page, starter set of strong papers, own papers first when the AI writes, add by link or question | Opus 5.6 | high |
 | T-3659 | App lines are proven by the list of real features, body lines by a paper | Opus 5.6 | medium |
 
-- [x] T-3650 · [x] T-3651 · [x] T-3652 · [x] T-3653 · [x] T-3654 · [x] T-3655 · [x] T-3656 · [~] T-3657 · [~] T-3659
+- [x] T-3650 · [x] T-3651 · [x] T-3652 · [x] T-3653 · [x] T-3654 · [x] T-3655 · [x] T-3656 · [x] T-3657 · [x] T-3658 · [x] T-3659
 
 New on the database: columns `kind`, `answers`, `sources` on `hq_content` and the tables `hq_content_pictures` and `hq_content_papers` (`adapters/konten.sql`).
 Way back: revert the merge on `main` and pin the engine to `d0bd12c2341292d9dea6bbed08270d52186595a4` (v45); the new columns and tables are only added to, so the old version keeps working with them.
