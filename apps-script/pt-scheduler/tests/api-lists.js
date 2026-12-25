@@ -42,7 +42,7 @@ const ADMIN = [
   'getPlanPay', 'getHqInfo', 'requestPlanPay', 'cancelPlanPay',   // T-3176 (+ getHqInfo: XNK HQ Wave 3) bayar paket dari panel
   'getMemberProgress', 'saveMemberMeasurement', 'deleteMemberMeasurement', 'getMemberProgressPhoto', 'getMemberShareData',
   'getPriceListAdmin', 'savePackage', 'setPackageActive', 'deletePackage', 'reorderPackages', 'getClassGroups',
-  'setCoachPin', 'setCoachEmail', 'setMemberCoach', 'assignClientsToCoach',
+  'setCoachPin', 'setCoachEmail', 'setMemberCoach', 'assignClientsToCoach', 'rejectCoachChange',
   'syncFinanceTransactions', 'getBills', 'getBillDetail', 'saveBillAdjust', 'savePayment', 'saveExpense', 'getExpenses', 'getFinanceCategories', 'saveFinanceCategory', 'deleteFinanceCategory', 'archiveFinanceItem', 'restoreFinanceItem', 'saveCoachShare', 'getFinanceOverview', 'getFinancePage', 'uploadFinanceProof', 'getFinanceProof', 'exportFinanceCsv', 'uploadPayQris', 'deletePayQris', 'getPayQris', 'getPayClaimProof', 'decidePayClaim',
   'saveManualBill', 'deleteBill', 'bulkFinanceBills', 'getRecurringExpenses', 'saveRecurringExpense', 'deleteRecurringExpense',
 ];
@@ -52,7 +52,7 @@ const MEMBER = [
   'clientRescheduleSchedule', 'uploadMemberPhoto', 'updateMemberPhoto',
   'getMyTasks', 'completeMyTask', 'getMyMealToday',
   'getMyCoach', 'getPortalMore', 'getMyNutrition', 'saveMyNutritionProfile', 'setMyMenuStyle', 'getMyShopping', 'swapMyMenuItem', 'swapMyMenuMeal', 'logMyFood', 'deleteMyFood', 'getMyFoodLog', 'copyMyFoodYesterday', 'getMyContent', 'getMyProgram', 'logMyProgramDay', 'getMyProgramProfile', 'saveMyProgramProfile', 'acceptAutoProgram', 'setMyProgramAuto', 'swapMyProgramExercise', 'getMySwapOptions', 'swapMyExercise', 'answerLevelSuggestion', 'saveMyLevelTest', 'saveMyRoutine', 'deleteMyRoutine', 'copyRoutineToMine', 'getMyWorkout', 'getMyDataVer', 'logMyWorkout', 'rateSession', 'getMyPackageEval', 'submitMyPackageEval', 'getMyHealthForm', 'submitMyHealthForm', 'getMyAssessment', 'getMyProgress', 'markBadgesSeen', 'requestRenewal', 'getMyRenewal', 'saveMyMeasurement', 'deleteMyMeasurement', 'uploadMyProgressPhoto', 'getMyProgressPhoto', 'deleteMyProgressPhoto', 'getMyShareData', 'createClassGroup', 'joinClassGroup', 'leaveClassGroup', 'getMyClassGroup', 'getMyBills', 'getMyPayInfo', 'submitMyPayProof', 'markGuideSeen', 'saveMyProfileCard', 'markNotifSeen',
-  'requestMyHold', 'cancelMyHoldRequest', 'endMyHold',
+  'requestMyHold', 'cancelMyHoldRequest', 'endMyHold', 'requestMyCoachChange', 'cancelMyCoachChange',
   'getMyReport',
   'requestMyDeletion', 'cancelMyDeletion', 'requestMyDataFix', 'exportMyOwnData',   // T-3187
 ];
@@ -73,7 +73,7 @@ const API_FUNCTIONS = [...PUBLIC_API, ...ADMIN, ...MEMBER];
 // READ_OK keeps working: reads, login, PIN change, device push settings, "seen" markers, tests sends, Pusat/relay calls.
 const WRITE = [
   'setCoachCurrency', 'setCoachTimeZone', 'setCoachCountry', 'setCoachOnline', 'setAdminLanguage', 'setMyLanguage',
-  'setCoachPin', 'setCoachEmail', 'setMemberCoach', 'assignClientsToCoach',
+  'setCoachPin', 'setCoachEmail', 'setMemberCoach', 'assignClientsToCoach', 'rejectCoachChange',
   // public
   'registerNewClient',
   // admin
@@ -99,7 +99,7 @@ const WRITE = [
   'logMyProgramDay', 'saveMyProgramProfile', 'acceptAutoProgram', 'setMyProgramAuto', 'swapMyProgramExercise', 'swapMyExercise', 'answerLevelSuggestion', 'saveMyLevelTest', 'saveMyRoutine',
   'deleteMyRoutine', 'copyRoutineToMine', 'logMyWorkout', 'rateSession', 'submitMyPackageEval', 'submitMyHealthForm', 'requestRenewal',
   'saveMyMeasurement', 'deleteMyMeasurement', 'uploadMyProgressPhoto', 'deleteMyProgressPhoto', 'createClassGroup', 'joinClassGroup',
-  'leaveClassGroup', 'saveMyProfileCard', 'requestMyHold', 'cancelMyHoldRequest', 'endMyHold',
+  'leaveClassGroup', 'saveMyProfileCard', 'requestMyHold', 'cancelMyHoldRequest', 'endMyHold', 'requestMyCoachChange', 'cancelMyCoachChange',
   'requestMyDeletion', 'cancelMyDeletion', 'requestMyDataFix', 'confirmMemberDeletion', 'closeDataRequest',   // T-3187
   'requestPlanPay', 'cancelPlanPay',   // T-3176 (Langganan.gs lets them through in read-only mode: PLAN_PAY_FNS)
 ];

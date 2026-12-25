@@ -441,6 +441,7 @@ function _setMembersCoach_(memberIds, coachId, opts) {
       changed.push(id);
     }
     if (!changed.length) throw new Error('Klien tidak ditemukan.');
+    _coachReqCloseRows_(want, 'ok');   // permintaan ganti coach klien ini terjawab
     const moved = [], kept = [];
     if (opts.moveSessions) {
       const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Schedules');

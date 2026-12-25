@@ -406,9 +406,9 @@
       const cutoff = window.rescheduleCutoffHours != null ? Number(window.rescheduleCutoffHours) : 2;
       if ((new Date(old.start) - new Date()) / 3600000 < cutoff) { window.showToast('Ubah jadwal paling lambat ' + cutoff + ' jam sebelum sesi. Hubungi coach lewat WhatsApp.', 'clock'); return; }
     }
-    const multi = bkMulti();
-    Object.assign(bkx, { steps: (multi && !old ? ['coach'] : []).concat(['hari', 'jam', 'cek']), i: 0, repeat: false, resched: old ? String(old.id) : '',
-      coach: multi ? String((old && old.coachId) || ui.bookCoach || '') : '', date: opts.date || '', time: opts.time || '' });
+    const multi = bkMulti(), own = multi ? window.gcOwn() : '';   // coach tetap: langkah Coach dilewati
+    Object.assign(bkx, { steps: (multi && !old && !own ? ['coach'] : []).concat(['hari', 'jam', 'cek']), i: 0, repeat: false, resched: old ? String(old.id) : '',
+      coach: multi ? String((old && old.coachId) || own || ui.bookCoach || '') : '', date: opts.date || '', time: opts.time || '' });
     if (bkx.date && bkx.time) bkx.i = bkx.steps.indexOf('cek');
     // Fase AE: langkah coach selalu tampil dulu (coach klien sudah terpilih), supaya jadwal semua coach terlihat.
     bkx.month = (bkx.date || wibParts(new Date()).date).slice(0, 7);
@@ -491,7 +491,7 @@
   function bkDrawDesk() {
     const me = window.publicLoggedMember, old = bkx.resched ? schedById(bkx.resched) : null;
     const total = Number(me.totalSessions) || 0, rem = Math.max(0, total - (Number(me.usedSessions) || 0));
-    const coaches = bkMulti() && !old ? '<div class="bk-coaches" role="radiogroup" aria-label="Coach">' + window.coaches.map(function (c) {
+    const coaches = bkMulti() && !old ? window.gcOwn() ? window.gcRowHtml() : '<div class="bk-coaches" role="radiogroup" aria-label="Coach">' + window.coaches.map(function (c) {
       const on = String(c.id) === bkx.coach;
       return '<button type="button" class="chip' + (on ? ' active' : '') + '" aria-pressed="' + on + '" data-id="' + h(String(c.id)) + '" onclick="window.bkPick(\'coach\',this.dataset.id)">' + h(c.name) + '</button>';
     }).join('') + '</div>' : '';
@@ -533,7 +533,7 @@
       }).join('') + '</div>';
     } else if (st === 'hari') {
       const free = bkx.date ? bkFreeHours(bkx.date).length : 0;
-      body = '<div><h3 class="bk-q">Pilih hari</h3><p class="li-sub">' + (old ? 'Jadwal lama: ' + h(fmtDate(new Date(old.start))) + ' · ' + fmtTime(new Date(old.start)) : (total ? 'Sisa ' + rem + ' sesi di paket ini.' : 'Pilih tanggal yang masih kosong.')) + '</p></div>' + bkCalHtml() +
+      body = '<div><h3 class="bk-q">Pilih hari</h3><p class="li-sub">' + (old ? 'Jadwal lama: ' + h(fmtDate(new Date(old.start))) + ' · ' + fmtTime(new Date(old.start)) : (total ? 'Sisa ' + rem + ' sesi di paket ini.' : 'Pilih tanggal yang masih kosong.')) + '</p></div>' + (bkMulti() && !old && window.gcOwn() ? window.gcRowHtml() : '') + bkCalHtml() +
         (bkx.date ? '<div class="card-flat" id="bk-day-note"><b>' + h(bkDayLabel(bkx.date)) + '</b><span class="li-sub"> · ' + free + ' jam kosong</span></div>' : '');
     } else if (st === 'jam') {
       body = '<div><h3 class="bk-q">Pilih jam</h3><p class="li-sub">' + h(bkDayLabel(bkx.date)) + '</p></div>' + bkHoursHtml();

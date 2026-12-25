@@ -2471,6 +2471,7 @@ function getPortalBootstrapImpl_(memberToken) {
     moreVer: moreVer,
     // Status coach bergantung jam, jadi selalu segar di sini (getPortalMore bisa dilewati dan tidak membawanya lagi saat cache kena).
     hold: found ? _tp_(tr, 'hold', function() { return _holdForMember_(memberId); }) : null,   // Fase AD1
+    coachReq: found ? _tp_(tr, 'coachReq', function() { return _coachReqForMember_(found.row); }) : null,   // GantiCoach.gs
     dataReq: found ? _tp_(tr, 'dataReq', function() { try { return _dataReqForMember_(memberId); } catch (e) { return null; } }) : null,   // T-3187
     plan: (function() { var i = _planInfo_(false); return i ? { tier: i.tier, on: i.on } : null; })(),   // Fase AF: fitur yang menyala
     lockOn: lockOn,   // Fase AH
@@ -2647,6 +2648,7 @@ function getAdminBootstrap(token) {
     lockOn: _lockEnabled_(),      // Fase AH: saklar utama "Kunci fitur klien"
     loc: _locInfo_(),             // Fase AM: mata uang akun (null = IDR)
     holds: _holdsForAdmin_(),     // Fase AD1: cuti/sakit/nonaktif yang aktif, direncanakan, atau diminta (tanpa catatan)
+    coachReqs: _coachReqForAdmin_(_getMembersAll_()),   // permintaan ganti coach (pemilik saja)
     dataRequests: _dataReqForAdmin_(),  // T-3187: hapus akun / perbaikan data yang menunggu (null = fitur mati)
     bell: _notifBellInfo_(),      // Fase AL Wave 3: {unread, todo} untuk lonceng (angka saja)
     tour: _tourInfo_(),           // T-3181: panduan coach baru (null = akun tanpa panduan)
@@ -3032,7 +3034,7 @@ function clientBookRecurring(memberToken, baseScheduleData, recurrenceRule, opts
     const ver = _slotsVersion_();   // versi dulu, baru sheet (lihat _bustSlots_)
     const all = _getSchedulesAll_();
     const coach = _seriesCoach_(member, base.coachId);
-    return _bumpAfter_(String(member.row[0]).trim(), _addRecurringInternal_({
+    const res = _addRecurringInternal_({
       memberId: String(member.row[0]).trim(),
       memberName: member.row[1],
       phone: String(member.row[2]),
@@ -3042,31 +3044,30 @@ function clientBookRecurring(memberToken, baseScheduleData, recurrenceRule, opts
       startDate: String(base.startDate || ''),
       time: String(base.time || ''),
       duration: base.duration
-    }, recurrenceRule, 'unread', { soft: soft, skipTaken: skipTaken, memberRow: member.row, all: all, ver: ver }));
+    }, recurrenceRule, 'unread', { soft: soft, skipTaken: skipTaken, memberRow: member.row, all: all, ver: ver });
+    if (res && res.status === 'success') _keepFirstCoach_(member, coach);
+    return _bumpAfter_(String(member.row[0]).trim(), res);
   } finally {
     lock.releaseLock();
   }
 }
 
 /**
- * Coach untuk seri klien (dua coach aktif atau lebih): coach yang dipilih di portal, kalau tidak ada coach favorit klien.
+ * Coach untuk seri klien (dua coach aktif atau lebih): coach tetap klien; belum punya = coach yang dipilih di portal.
  * Jam kosong seri dicek pada coach ini, jadi sesi seri tidak bisa masuk ke jam yang sudah dipakai coach itu. null = solo / tanpa coach.
  */
 function _seriesCoach_(member, pickedId) {
   const active = _activeCoaches_();
   if (active.length < 2) return null;
   const picked = String(pickedId == null ? '' : pickedId).trim();
+  const own = _ownCoach_(member.row);   // coach tetap: hanya dia (GantiCoach.gs)
+  if (own) { _memberCoachPick_(member.row, picked); return own; }
   if (picked) {
     const c = active.find(function(x) { return x.id === picked; });
     if (!c) throw new Error('Coach tidak ditemukan atau sedang tidak aktif. Pilih coach lain.');
     return c;
   }
-  let pref = '';
-  try {
-    const m = _getMembersAll_().find(function(x) { return String(x.id) === String(member.row[0]).trim(); });
-    pref = m && m.preferredCoachId ? String(m.preferredCoachId) : '';
-  } catch (e) {}
-  return pref ? (active.find(function(x) { return x.id === pref; }) || null) : null;
+  return null;
 }
 
 /**
@@ -3537,7 +3538,7 @@ function clientBookSchedule(memberToken, scheduleData, opts) {
   const member = requireMember_(memberToken);
   const soft = !!(opts && opts.soft);
   scheduleData = scheduleData || {};
-  const pickedCoachId = _requireClientCoach_(scheduleData.coachId);   // dua coach aktif atau lebih: wajib pilih coach
+  const pickedCoachId = _memberCoachPick_(member.row, scheduleData.coachId);   // dua coach aktif atau lebih: coach tetap klien (GantiCoach.gs)
   const rawStart = scheduleData.start;
   const snapped = _bookSpan_(rawStart, scheduleData.end, pickedCoachId);   // T-3503: grid dan lama sesi coach (bawaan: jam bulat)
   scheduleData = { start: snapped.start, end: snapped.end, notes: scheduleData.notes };
@@ -3646,6 +3647,7 @@ function clientBookSchedule(memberToken, scheduleData, opts) {
         notes: notes,
         classId: cls ? cls.classId : ''
       }, 'unread', false, true);
+      _keepFirstCoach_(member, pickedCoach);   // klien tanpa coach: pilihan pertamanya jadi coach tetap
     } finally {
       slotsVer = _bustSlots_();   // sesudah menulis (flush, lalu versi naik)
     }
@@ -5069,7 +5071,7 @@ function _renewalFromRow_(r) {
 /** Klien: minta perpanjang. Satu permintaan terbuka per klien (yang baru membatalkan yang lama). */
 function requestRenewal(memberToken, packageId, coachId) {
   const row = requireMember_(memberToken).row;
-  const pickedCoachId = _requireClientCoach_(coachId);   // dua coach aktif atau lebih: wajib pilih coach
+  const pickedCoachId = _memberCoachPick_(row, coachId);   // dua coach aktif atau lebih: coach tetap klien (GantiCoach.gs)
   const memberId = String(row[0]).trim();
   const pid = String(packageId == null ? '' : packageId).trim();
   const pkg = getPriceList().find(function(p) { return String(p.id) === pid; });
@@ -5191,7 +5193,7 @@ function decideRenewal(token, id, approve) {
     const row = found.row;
     const res = _addMemberInternal_({
       name: String(row[1] || ''), phone: String(row[2] || ''), goal: String(row[3] || ''),
-      packageId: req.packageId, usedSessions: 0, coachId: req.coachId || String(row[10] || '')
+      packageId: req.packageId, usedSessions: 0, coachId: (_ownCoach_(row) || {}).id || req.coachId || String(row[10] || '')
     }, { silent: true });
     _bumpMember_(req.memberId);
     // Fase AC: klien yang sudah diperbarui ikut dikirim, jadi panel langsung menampilkan paket barunya.
