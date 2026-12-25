@@ -1,7 +1,8 @@
 // =============================================================================
 // GantiCoach.gs — coach tetap klien (pemilik, 25 Des 2026: "clients cannot change coach whenever they like").
-// Dua coach aktif atau lebih: klien yang sudah punya coach (MemberData K, coach masih aktif) hanya bisa booking,
-// membuat seri, dan memperpanjang dengan coach itu. Klien tanpa coach memilih sekali; pilihan booking pertamanya
+// Dua coach aktif atau lebih: klien yang sudah punya coach (MemberData K, coach masih aktif) hanya bisa booking dan
+// membuat seri dengan coach itu. Jam kosong coach lain tetap terlihat. Perpanjang boleh dengan coach lain: coach baru
+// berlaku saat permintaan perpanjang disetujui, dan yang mengganti coach hanya bisa dijawab pemilik. Klien tanpa coach memilih sekali; pilihan booking pertamanya
 // menjadi coachnya. Ganti coach = permintaan (sheet CoachRequests) yang dijawab pemilik: menyetujui memakai lembar
 // "Pindah coach" (setMemberCoach menutup permintaannya), menolak lewat rejectCoachChange.
 // Alasan klien hanya untuk pemilik: tidak pernah ke push, Telegram, email, lonceng, atau login coach.
@@ -40,6 +41,29 @@ function _memberCoachPick_(row, coachId) {
     throw new Error('Satu paket untuk satu coach. Coach Kakak: ' + own.name + '. Untuk ganti coach, kirim permintaan dulu.');
   }
   return String(own.id);
+}
+
+/** Coach yang dipakai saat permintaan perpanjang disetujui: pilihan klien selama coachnya masih aktif, kalau tidak coach sekarang. */
+function _renewalCoachId_(req, row) {
+  const id = String(req.coachId || '').trim();
+  if (id && _activeCoaches_().some(function(c) { return String(c.id) === id; })) return id;
+  return String(row[10] || '').trim() || id;
+}
+/** true = menyetujui permintaan perpanjang ini akan mengganti coach tetap klien. */
+function _renewalSwaps_(req) {
+  const found = _findMemberRow_(function(r) { return String(r[0]).trim() === req.memberId; });
+  const own = found && _ownCoach_(found.row);
+  return !!own && _renewalCoachId_(req, found.row) !== String(own.id);
+}
+/** Pemilik memindahkan klien: permintaan perpanjang yang menunggu dengan coach lamanya ikut coach baru. Dipanggil di dalam lock. from = { memberId: coachLama }. */
+function _renewalFollowCoach_(from, coachId) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('RenewalRequests');
+  if (!sh || sh.getLastRow() < 2) return;
+  const data = sh.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    const old = from[String(data[i][1]).trim()], cur = String(data[i][7] == null ? '' : data[i][7]).trim();
+    if (String(data[i][3]) === 'menunggu' && old && cur === old) sh.getRange(i + 1, 8).setValue(coachId);
+  }
 }
 
 /** Klien tanpa coach (aktif) yang baru booking: coach pilihannya menjadi coach tetapnya. Dipanggil di dalam lock, sesudah sesi ditulis. */

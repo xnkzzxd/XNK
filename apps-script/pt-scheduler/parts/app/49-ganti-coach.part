@@ -1,9 +1,9 @@
-  // ── Coach tetap klien (server: src/GantiCoach.gs). Dua coach aktif atau lebih: klien yang sudah punya coach hanya booking dan
-  // memperpanjang dengan coach itu; ganti coach = permintaan yang dijawab pemilik di Dashboard. Lembar #sheet-gcoach (prefix gc-).
+  // ── Coach tetap klien (server: src/GantiCoach.gs). Dua coach aktif atau lebih: klien yang sudah punya coach hanya booking dengan
+  // coach itu; jam coach lain bisa dilihat di Jadwal (gcView) dan perpanjang boleh dengan coach lain. Ganti coach = permintaan yang dijawab pemilik. Lembar #sheet-gcoach (prefix gc-).
   // window.myCoachReq = {id, status: 'minta'|'tolak', coachId} dari getPortalBootstrap; window.coachReqs (pemilik) hanya di memori.
   window.myCoachReq = window.myCoachReq || null;
   window.coachReqs = window.coachReqs || [];
-  const gc = { pick: '' };
+  const gc = { pick: '', look: '' };
   const gcCoach = id => (window.coaches || []).find(c => String(c.id) === String(id));
   /** ID coach tetap klien yang sedang masuk; '' = solo, belum masuk, belum punya coach, atau coachnya tidak aktif lagi. */
   window.gcOwn = function () {
@@ -12,6 +12,28 @@
     return gcCoach(me.preferredCoachId) ? String(me.preferredCoachId) : '';
   };
   window.gcOther = function (id) { const own = window.gcOwn(); return !!own && own !== String(id); };
+  /** Coach yang jam kosongnya ditampilkan di Jadwal: coach tetap, atau coach lain yang sedang dilihat. '' = tidak punya coach tetap. */
+  window.gcView = function () { const own = window.gcOwn(); return own && gc.look && gcCoach(gc.look) ? gc.look : own; };
+  window.gcLook = function (id, quiet) {
+    gc.look = String(id || '');
+    if (quiet) return;
+    renderDayPanel();
+    window.refreshOpenSlots();
+  };
+  window.gcLookHtml = function () {
+    const own = window.gcOwn(), see = window.gcView();
+    if (!own) return '';
+    return '<div class="field gc-look"><label class="label" for="gc-look">Jam coach</label><select class="select" id="gc-look" onchange="window.gcLook(this.value)">' + window.coaches.map(c =>
+      '<option value="' + h(String(c.id)) + '"' + (String(c.id) === see ? ' selected' : '') + '>' + h(c.name) + (String(c.id) === own ? ' (coach tetap)' : '') + '</option>').join('') + '</select>' +
+      (see !== own ? '<div class="row-between gc-hint"><span class="li-sub">Booking tetap dengan ' + h(gcCoach(own).name) + '.</span><button type="button" class="btn btn-secondary" data-id="' + h(see) + '" onclick="window.gcOpen(this.dataset.id)">' + (gcWaiting() ? 'Lihat permintaan' : 'Minta ganti') + '</button></div>' : '') + '</div>';
+  };
+  /** Panel: permintaan perpanjang yang sekaligus mengganti coach klien → coach barunya, atau null. */
+  window.gcRenewTo = function (r) {
+    const m = (window.members || []).find(x => String(x.id) === String(r.memberId)), from = m && gcCoach(m.preferredCoachId), to = gcCoach(r.coachId);
+    return from && to && from !== to ? { from: from.name, to: to.name } : null;
+  };
+  window.gcRenewHtml = function (r) { const g = window.gcRenewTo(r); return g ? '<p class="li-sub gc-swap"><b>Ganti coach:</b> ' + h(g.from) + ' → ' + h(g.to) + '</p>' : ''; };
+  window.gcRenewLocked = r => window.isCoachRole() && (!!window.gcRenewTo(r) || !(window.members || []).some(x => String(x.id) === String(r.memberId)));   // klien coach lain atau ganti coach: hanya pemilik (server juga menolak)
   /** Booking pertama klien tanpa coach: server menyimpan coach itu, layar ikut. */
   window.gcKeep = function (id, name) {
     const me = window.publicLoggedMember;
@@ -36,7 +58,7 @@
       setHTML('gc-list', window.coaches.filter(c => String(c.id) !== window.gcOwn()).map(function (c) {
         const on = String(c.id) === gc.pick;
         return '<button type="button" class="bk-opt' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-id="' + h(String(c.id)) + '" onclick="window.gcPick(this.dataset.id)">' + avatar(c.photo, c.name, 'sm') +
-          '<span class="grow"><b>' + h(c.name) + '</b>' + (c.specialty ? '<span class="li-sub" style="display:block">' + h(c.specialty) + '</span>' : '') + '</span>' + (on ? icon('check') : '') + '</button>';
+          '<span class="grow"><b>' + h(c.name) + '</b><span class="li-sub" style="display:block">' + bkWeekText(bkCoachWeek(c.id)) + '</span></span>' + (on ? icon('check') : '') + '</button>';
       }).join(''));
       $('gc-send').disabled = !gc.pick;
     }

@@ -557,6 +557,7 @@
     }
     scheduleHourRedraw();
     if (me && !window.openSlotsByDate) return html + '<div class="notice" role="status">' + icon('clock') + '<div class="grow"><p class="li-title">Memuat jam kosong…</p></div></div>' + skel(2, true);
+    html += window.gcLookHtml();
     const slotMap = window.openSlotsByDate;
     const slotDates = slotMap ? Object.keys(slotMap).sort() : [];
     // Lewat batas booking: belum ada jam yang dibuka, jadi tidak ada kisi jam.
@@ -567,18 +568,20 @@
     const multi = !window.isSoloCoach() && window.coaches.length > 1;
     if (multi && me) {
       // Dua coach aktif atau lebih: pilih coach (dropdown di atas) dulu, baru jam. Jam kosong dihitung per coach di server.
-      if (window.gcOwn()) ui.bookCoach = window.gcOwn();
+      if (window.gcOwn()) ui.bookCoach = window.gcOwn();   // booking tetap dengan coach sendiri; jam coach lain hanya dilihat (gcView)
       if (!ui.bookCoach) return html + '<div class="notice">' + icon('user-round') + '<div class="grow"><p class="li-title">Pilih coach dulu</p><p class="li-sub">Pilih coach di dropdown atas, lalu jam kosongnya akan muncul.</p></div></div>';
     }
+    const seen = multi && me ? window.gcView() || String(ui.bookCoach) : '';   // coach yang jamnya sedang ditampilkan
+    const look = !!seen && window.gcOther(seen);
     const coachCount = ui.coachFilter === 'ALL' ? Math.max(1, window.coaches.length) : 1;
-    const byCoach = multi && me ? window.openSlotsByCoachMap[ui.bookCoach] : null;
+    const byCoach = multi && me ? window.openSlotsByCoachMap[seen] : null;
     const now = new Date();
     let slots = '';
     let free = 0;
     // T-3504: hari coach dengan lama sesi sendiri menampilkan jam mulainya (08.00, 08.45, …); coach per jam tetap jam bulat.
     const engMap = multi && me ? byCoach : window.openSlotsByDate;
     const eng = engMap && engMap[ymd(day)];
-    const stepDay = stepMap(multi && me ? String(ui.bookCoach) : '')[ymd(day)];
+    const stepDay = stepMap(seen)[ymd(day)];
     let times = [];
     if (stepDay) times = Object.keys(stepDay).sort();
     else studioRanges(DAY_HOURS[day.getDay()]).forEach(function (r) { for (let hh = r[0]; hh < r[1]; hh++) times.push(pad(hh) + ':00'); });
@@ -603,11 +606,11 @@
       if (isMine) slots += '<button type="button" class="slot mine" disabled>' + icon('check', 'style="width:14px;height:14px"') + label + '</button>';
       else if (past) slots += '<button type="button" class="slot past" disabled aria-label="' + label + ' sudah lewat">' + label + '</button>';
       else if (taken) slots += '<button type="button" class="slot taken" disabled aria-label="' + label + ' penuh">' + label + '</button>';
-      else { free++; slots += '<button type="button" class="slot" onclick="window.bookSlot(\'' + ymd(day) + '\',\'' + t + '\')" aria-label="Booking jam ' + label + '">' + label + '</button>'; }
+      else { free++; slots += '<button type="button" class="slot" onclick="' + (look ? 'window.gcOpen(\'' + h(seen) + '\')' : 'window.bookSlot(\'' + ymd(day) + '\',\'' + t + '\')') + '" aria-label="' + (look ? 'Kosong jam ' : 'Booking jam ') + label + '">' + label + '</button>'; }
     });
     const at = slotsAtNow();
     const fresh = at ? ' · diperbarui ' + fmtTime(new Date(at)) : '';
-    html += '<div class="row-between" style="margin:6px 0 10px;gap:10px"><p class="eyebrow">Pilih jam</p><span class="li-sub num" id="slots-meta">' + free + ' jam kosong' + fresh + '</span></div>' +
+    html += '<div class="row-between" style="margin:6px 0 10px;gap:10px"><p class="eyebrow">' + (look ? 'Jam kosong' : 'Pilih jam') + '</p><span class="li-sub num" id="slots-meta">' + free + ' jam kosong' + fresh + '</span></div>' +
       '<div class="slot-grid stagger">' + slots + '</div>' +
       '<div class="row" style="gap:16px;margin-top:14px;flex-wrap:wrap" aria-hidden="true">' +
         '<span class="li-sub row" style="gap:6px"><span class="slot swatch"></span>Kosong</span>' +

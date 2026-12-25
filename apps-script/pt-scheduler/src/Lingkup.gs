@@ -433,14 +433,16 @@ function _setMembersCoach_(memberIds, coachId, opts) {
   return _locked_(function() {
     const sheet = _getMemberDataSheet_();
     const data = sheet.getDataRange().getValues();
-    const changed = [];
+    const changed = [], from = {};
     for (let i = 1; i < data.length; i++) {
       const id = String(data[i][0]).trim();
       if (!want[id]) continue;
+      from[id] = String(data[i][10] == null ? '' : data[i][10]).trim();
       sheet.getRange(i + 1, 11, 1, 2).setValues([[coach.id, coach.name]]);
       changed.push(id);
     }
     if (!changed.length) throw new Error('Klien tidak ditemukan.');
+    _renewalFollowCoach_(from, coach.id);
     _coachReqCloseRows_(want, 'ok');   // permintaan ganti coach klien ini terjawab
     const moved = [], kept = [];
     if (opts.moveSessions) {

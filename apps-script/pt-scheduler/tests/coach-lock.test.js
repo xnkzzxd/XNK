@@ -1,5 +1,5 @@
 'use strict';
-// Coach tetap klien (src/GantiCoach.gs): booking, seri dan perpanjangan hanya dengan coach sendiri; ganti coach = permintaan ke pemilik.
+// Coach tetap klien (src/GantiCoach.gs): booking dan seri hanya dengan coach sendiri; perpanjang boleh dengan coach lain setelah disetujui; ganti coach = permintaan ke pemilik.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { seededEnv, wibSlot, KEY_A } = require('./fixtures');
@@ -47,10 +47,48 @@ test('one active coach: nothing changes', () => {
   assert.throws(() => env.call('requestMyCoachChange', m, 'C-1', ''), /Belum ada coach tetap/);
 });
 
-test('renewal: another coach is refused', () => {
-  const { env, m } = setup('C-1');
+test('renewal with another coach: allowed, the coach changes only when it is approved', () => {
+  const { env, m, row, owner, book } = setup('C-1');
   const pkg = env.sheet('PriceList').rows[1][0];
-  assert.throws(() => env.call('requestRenewal', m, pkg, 'C-2'), /Satu paket untuk satu coach/);
+  const id = env.call('requestRenewal', m, pkg, 'C-2').request.id;
+  assert.equal(row[10], 'C-1', 'nothing changes before the answer');
+  assert.throws(() => book('C-2'), /Satu paket/);
+  env.call('decideRenewal', owner, id, true);
+  assert.equal(row[10], 'C-2');
+  assert.equal(row[11], 'Dewi');
+  assert.throws(() => book('C-1'), /Satu paket/);
+});
+
+test('renewal: rejected or without a pick = the coach stays; an unknown coach is refused', () => {
+  const { env, m, row, owner } = setup('C-1');
+  const pkg = env.sheet('PriceList').rows[1][0];
+  assert.throws(() => env.call('requestRenewal', m, pkg, 'C-9'), /[Cc]oach/);
+  env.call('decideRenewal', owner, env.call('requestRenewal', m, pkg, 'C-2').request.id, false);
+  assert.equal(row[10], 'C-1');
+  env.cache.clear && env.cache.clear();
+  const rows = env.sheet('RenewalRequests').rows;
+  rows.push(['REN-1', 'PT-A', pkg, 'menunggu', new Date().toISOString(), '', 1000, '']);
+  env.call('decideRenewal', owner, 'REN-1', true);
+  assert.equal(row[10], 'C-1');
+});
+
+test('renewal: moved by the owner while waiting = the request follows, unless it asked for another coach', () => {
+  const { env, m, row, owner } = setup('C-1');
+  const id = env.call('requestRenewal', m, env.sheet('PriceList').rows[1][0], 'C-1').request.id;
+  env.call('setMemberCoach', owner, 'PT-A', 'C-2');
+  env.call('decideRenewal', owner, id, true);
+  assert.equal(row[10], 'C-2');
+});
+
+test('renewal that changes the coach: a coach login cannot approve it', () => {
+  const { env, m, row, owner } = setup('C-1');
+  const id = env.call('requestRenewal', m, env.sheet('PriceList').rows[1][0], 'C-2').request.id;
+  const post = (fn, args) => JSON.parse(env.call('doPost', { postData: { contents: JSON.stringify({ fn, args }) } }).content);
+  env.call('setCoachPin', owner, 'C-2', '222222');
+  const r = post('decideRenewal', [post('adminLogin', ['222222']).data.token, id, true]);
+  assert.equal(r.ok, false);
+  assert.match(JSON.stringify(r), /Hanya pemilik/);
+  assert.equal(row[10], 'C-1');
 });
 
 test('request → owner sees it → moving the client closes it', () => {

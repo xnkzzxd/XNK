@@ -5071,7 +5071,10 @@ function _renewalFromRow_(r) {
 /** Klien: minta perpanjang. Satu permintaan terbuka per klien (yang baru membatalkan yang lama). */
 function requestRenewal(memberToken, packageId, coachId) {
   const row = requireMember_(memberToken).row;
-  const pickedCoachId = _memberCoachPick_(row, coachId);   // dua coach aktif atau lebih: coach tetap klien (GantiCoach.gs)
+  // Perpanjang boleh dengan coach lain (pemilik, 25 Des 2026): coach baru berlaku saat permintaan disetujui. Kosong = coach sekarang.
+  const own = _ownCoach_(row);
+  const pickedCoachId = _requireClientCoach_(String(coachId == null ? '' : coachId).trim() || (own ? own.id : ''));
+  const swap = own && String(pickedCoachId) !== String(own.id) ? _coachById_(pickedCoachId) : null;
   const memberId = String(row[0]).trim();
   const pid = String(packageId == null ? '' : packageId).trim();
   const pkg = getPriceList().find(function(p) { return String(p.id) === pid; });
@@ -5098,10 +5101,11 @@ function requestRenewal(memberToken, packageId, coachId) {
   const name = String(row[1] || '').trim();
   try {
     kirimNotifTelegram_('🔁 <b>MINTA PERPANJANG PAKET</b>\n\n👤 <b>Klien:</b> ' + escapeHtmlTelegram(name) + '\n📦 <b>Paket:</b> ' + escapeHtmlTelegram(pkg.namaPaket) +
-      ' (' + _formatRupiah_(pkg.harga) + ')\n\nSetelah pembayaran diterima, setujui di panel: Dashboard → Minta perpanjang.', { memberId: memberId, type: 'perpanjangan' });
+      ' (' + _formatRupiah_(pkg.harga) + ')' + (swap ? '\n🏋️ ' + escapeHtmlTelegram(own.name + ' ke ' + swap.name) : '') + '\n\nSetelah pembayaran diterima, setujui di panel: Dashboard → Minta perpanjang.', { memberId: memberId, type: 'perpanjangan' });
   } catch (e) { Logger.log('Notif perpanjang gagal: ' + e); }
   _pushEvent_({ target: 'admin', kind: 'perpanjangan', slot: id, quiet: true, title: 'Minta perpanjang paket',
-    body: _pushClip_((_pushFirst_(name) || 'Klien') + ' minta perpanjang: ' + pkg.namaPaket + '.', 140) });   // Fase X
+    body: swap ? _pushClip_((_pushFirst_(name) || 'Klien') + ' minta perpanjang dengan ' + swap.name + ': ' + pkg.namaPaket + '.', 140)
+      : _pushClip_((_pushFirst_(name) || 'Klien') + ' minta perpanjang: ' + pkg.namaPaket + '.', 140) });   // Fase X
   _bumpMember_(memberId);
   return {
     request: { id: id, status: 'menunggu', packageId: pkg.id, packageName: pkg.namaPaket, harga: pkg.harga },
@@ -5177,6 +5181,7 @@ function decideRenewal(token, id, approve) {
     }
     if (!req) throw new Error('Permintaan tidak ditemukan.');
     if (req.status !== 'menunggu') throw new Error('Permintaan ini sudah diputuskan (' + req.status + ').');
+    if (_scopeCoach_() && _renewalSwaps_(req)) throw new Error('Perpanjangan ini sekaligus ganti coach. Hanya pemilik yang bisa menjawabnya.');
     sheet.getRange(rowNum, 4).setValue(approve ? 'disetujui' : 'ditolak');
     sheet.getRange(rowNum, 6).setValue(new Date().toISOString());
   } finally {
@@ -5193,7 +5198,7 @@ function decideRenewal(token, id, approve) {
     const row = found.row;
     const res = _addMemberInternal_({
       name: String(row[1] || ''), phone: String(row[2] || ''), goal: String(row[3] || ''),
-      packageId: req.packageId, usedSessions: 0, coachId: (_ownCoach_(row) || {}).id || req.coachId || String(row[10] || '')
+      packageId: req.packageId, usedSessions: 0, coachId: _renewalCoachId_(req, row)
     }, { silent: true });
     _bumpMember_(req.memberId);
     // Fase AC: klien yang sudah diperbarui ikut dikirim, jadi panel langsung menampilkan paket barunya.
