@@ -320,7 +320,7 @@
     if (!full) right = S.err['coach:' + S.coach] ? errBox('coach:' + S.coach) : skel(3);
     else {
       var inv = c.invite;
-      right = noteCard(c) + '<div class="h2">Undangan</div><div class="card"><div class="row"><span class="grow"><span class="t6">Link undangan</span><span class="sub ell" style="display:block">' + esc(inv.link.replace(/^https:\/\//, '')) + '</span></span><button type="button" class="btn" style="min-height:44px;padding:0 6px" data-act="copy" data-text="' + esc(inv.link) + '">Salin</button></div>' +
+      right = noteCard(c) + (c.act ? actCard(c.act) : '') + '<div class="h2">Undangan</div><div class="card"><div class="row"><span class="grow"><span class="t6">Link undangan</span><span class="sub ell" style="display:block">' + esc(inv.link.replace(/^https:\/\//, '')) + '</span></span><button type="button" class="btn" style="min-height:44px;padding:0 6px" data-act="copy" data-text="' + esc(inv.link) + '">Salin</button></div>' +
         '<div class="cells c3" style="border-top:1px solid var(--line)"><div><div class="big num">' + inv.invited + '</div><div class="sub">Diundang</div></div><div><div class="big num">' + inv.paid + '</div><div class="sub">Bayar</div></div><div><div class="big num">' + inv.free + '</div><div class="sub">Bln gratis</div></div></div>' +
         (c.invitedBy ? '<div class="row"><span class="grow sub">Diundang oleh</span><b>' + esc(nameOf(c.invitedBy)) + '</b></div>' : '') + '</div>' +
         '<div class="h2">Pembayaran</div><div class="card">' + payRows(c.pays.map(function (p) { return Object.assign({ slug: c.slug }, p); }), false) + '</div>' +
@@ -560,7 +560,7 @@
     render();
     if (o.busy) toast(o.busy);
     return call.apply(null, [fn].concat(args)).then(function (d) {
-      if (d && d.coach) { S.detail[d.coach.slug] = d.coach; mergeRow(d.coach); }
+      if (d && d.coach) { var was = S.detail[d.coach.slug]; if (was && was.act && !d.coach.act) d.coach.act = was.act; S.detail[d.coach.slug] = d.coach; mergeRow(d.coach); }
       if (d && d.codes && S.money) S.money.codes = d.codes;
       if (d && d.banners && S.sys) S.sys.banners = d.banners;
       if (o.then) o.then(d);
@@ -917,6 +917,20 @@
   }
 
   // Private notes (never shown to the coach); a note with a day comes back in "Perlu tindakan" on that day.
+  /** Pemakaian (T-3673): 8 weeks of one number, picked above; then the features. */
+  var ACT = [['ses', 'Sesi selesai'], ['lat', 'Latihan'], ['klien', 'Klien aktif']];
+  function actCard(a) {
+    var k = S.act || 'ses', max = Math.max.apply(null, a.weeks.map(function (w) { return w[k]; }).concat(1)), last = a.weeks[7];
+    var bars = a.weeks.map(function (w, i) {
+      return '<div' + (i === 7 ? ' class="now"' : '') + '><b class="num">' + w[k] + '</b><i style="height:' + Math.max(3, Math.round(w[k] / max * 72)) + 'px"></i><span>' + esc(dShort(w.from).split(' ')[0]) + '</span></div>';
+    }).join('');
+    return '<div class="h2">Pemakaian</div><div class="card"><div class="cells c3 pick" role="group" aria-label="Pemakaian 7 hari terakhir">' + ACT.map(function (x) {
+      return '<button type="button" data-act="act" data-k="' + x[0] + '" aria-pressed="' + (x[0] === k) + '"><span class="big num">' + last[x[0]] + '</span><span class="sub">' + x[1] + '</span></button>';
+    }).join('') + '</div><div class="weeks" aria-label="8 minggu">' + bars + '</div></div>' +
+      '<div class="h2">Fitur, ' + (a.since ? 'sejak ' + esc(dShort(a.since)) : '30 hari') + '</div><div class="card feats">' + a.use.map(function (u) {
+        return '<div><span>' + esc(u.name) + '</span><span class="' + (u.days ? 'num b' : 'sub') + '">' + (u.days ? u.days + ' hari' : 'Belum') + '</span></div>';
+      }).join('') + '</div>';
+  }
   function noteCard(c) {
     var t = todayWib();
     return '<div class="h2">Catatan</div><div class="card">' + (c.notes || []).map(function (n) {
@@ -1021,6 +1035,7 @@
       case 'logout-all': sheetLogoutAll(); break;
       case 'logout-all-go': el.disabled = true; call('hqLogoutAll').then(function () { setTok(''); show(); toast('Semua perangkat sudah keluar.'); }, function (e) { el.disabled = false; toast(e.message, 'bad'); }); break;
       case 'coach': closeSheet(true); go('coach', slug); break;
+      case 'act': S.act = el.getAttribute('data-k'); render(); break;
       case 'mon': S.mon = Number(el.getAttribute('data-i')); render(); break;
       case 'seg': S.seg = el.getAttribute('data-seg'); render(); break;
       case 'copy': (navigator.clipboard ? navigator.clipboard.writeText(el.getAttribute('data-text')) : Promise.reject()).then(function () { toast('Link disalin.'); }, function () { toast(el.getAttribute('data-text')); }); break;

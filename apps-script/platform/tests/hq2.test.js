@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { createHq, pure } = require('../adapters/hq.js');
-const { createHq2, rules, INACTIVE_NOTE } = require('../adapters/hq2.js');
+const { createHq2, rules, INACTIVE_NOTE, USE_FEATURES } = require('../adapters/hq2.js');
 const { createHealth, errorsJumped, dailyLate, serverFile } = require('../adapters/health.js');
 const U = require('../adapters/usage.js');
 const { exportDone } = require('../adapters/move.js');
@@ -375,6 +375,28 @@ else {
     clock.set(T0 + 12 * 864e5);
     x = (await call('hqMoney')).stats;
     assert.ok(x.stopped.some(c => c.slug === 'cici' && c.since === day(T0, 1)), 'past the grace days');
+  });
+
+  test('hq2: Pemakaian: weeks and features as numbers only', async () => {
+    const { call } = await setup(), t = day(T0);
+    const put = (sheet, n, cells) => sql`insert into sheet_rows (tenant_id, sheet, row_no, cells) values ('budi', ${sheet}, ${n}, ${sql.json(cells)})`;
+    const ses = (n, who, iso, st) => put('Schedules', n, ['s' + n, who, 'Rahasia Nama', '0812', iso, '', '', st]);
+    await put('Schedules', 1, ['ID', 'Member ID', 'Nama Member', 'No WA', 'Waktu Mulai', 'Waktu Selesai', 'Catatan', 'Status']);
+    await ses(2, 'm1', new Date(T0 - 36e5).toISOString(), 'completed'); await ses(3, 'm2', new Date(T0 - 36e5).toISOString(), 'read');
+    await ses(4, 'm1', day(T0, -8) + 'T18:00:00.000Z', 'completed');   // 01:00 WIB on day -7: the week before
+    await ses(5, 'm1', new Date(T0 - 60 * 864e5).toISOString(), 'completed'); await ses(6, 'm1', '', 'completed');
+    await put('WorkoutLog', 1, ['ID', 'Member ID', 'Tanggal']);
+    await put('WorkoutLog', 2, ['a', 'm3', t]); await put('WorkoutLog', 3, ['b', 'm3', t]); await put('WorkoutLog', 4, ['', 'm4', t]);
+    await sql`insert into hq_use (slug, day, fn, n) values ('budi', ${t}, 'saveWorkoutLog', 3), ('budi', ${day(T0, -1)}, 'saveWorkoutLog', 1), ('budi', ${t}, 'getFinancePage', 9)`;
+    const c = await call('hqCoach', 'budi'), a = c.act;
+    assert.deepEqual(a.weeks.slice(-2).map(w => [w.ses, w.lat, w.klien]), [[1, 0, 1], [1, 1, 2]]);
+    assert.equal(a.weeks.reduce((n, w) => n + w.ses, 0), 2);
+    assert.deepEqual([a.weeks[7].from, a.since], [day(T0, -6), day(T0, -1)]);
+    const days = n => a.use.find(u => u.name === n).days;
+    assert.deepEqual([days('Catat latihan'), days('Keuangan')], [2, 0], 'a page loaded ahead is not use');
+    assert.ok(!/Rahasia|0812|m1/.test(JSON.stringify(a)));
+    const admin = U.adminNames(require('fs').readFileSync(require('path').join(__dirname, '../../pt-scheduler/src/Api.gs'), 'utf8'));
+    USE_FEATURES.forEach(([n, fns]) => fns.forEach(f => assert.ok(admin.has(f), n + ': ' + f)));
   });
 
   test('hq2: nonaktif = panel read-only only; trial edit; extend; hide; reset PIN; add coach', async () => {
