@@ -80,7 +80,9 @@ Wave 1 changes no live behaviour until the engine is deployed (wave 4): the SQL 
 | Check | `tools/hq-check.js` (Playwright, phone 390 + PC 1440, light + dark, no sideways scroll, no errors; shots in `dist/hq-shots`, `DPR=2` for the owner); `tests/hq-page.test.js` |
 
 Saves are optimistic: the sheet closes and the screen changes at once; a refusal puts the old state back, reopens the
-sheet and shows the reason. Token in `sessionStorage` (`xnkhq:token`). Rekening & QRIS still saves through
+sheet and shows the reason. Token in `localStorage` (`xnkhq:token`): one login per device, 90 days from the last visit; the
+server sends a renewed token next to `data` at most once a day. Sistem → **Keluar di semua perangkat** (`hqLogoutAll`)
+replaces `SESSION_SECRET`, which ends every HQ and Konten login. Rekening & QRIS still saves through
 `pusatPayInfoSave`. The old page at xnk.web.id/adminxnk stays until wave 4.
 
 ## Wave 3: the coach side

@@ -106,9 +106,10 @@
     return fetch(ENGINE, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ fn: fn, args: args || [] }), credentials: 'omit' })
       .then(function (r) { return r.json(); }).catch(function () { throw net(); })
       .then(function (j) {
-        if (j && j.ok) return j.data;
+        var same = args && args[0] && args[0] === tok();   // a late answer must not undo a logout or a newer login
+        if (j && j.ok) { if (j.token && same) put(KEY, j.token); return j.data; }
         var m = (j && j.error) || 'Terjadi kesalahan.';
-        if (j && j.auth) { put(KEY, ''); show(); }
+        if (j && j.auth && (same || !tok())) { put(KEY, ''); show(); }
         if (/sibuk/.test(m)) throw net(m);
         var e = new Error(m); e.auth = !!(j && j.auth); throw e;
       });

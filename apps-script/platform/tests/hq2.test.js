@@ -158,6 +158,25 @@ else {
     return { hq2, legacy, call, tok, mails, got, clock, added, health, healthOf };
   }
 
+  test('hq2 login: 90 days from the last visit; "Keluar di semua perangkat" ends every login', async () => {
+    const { hq2, legacy, clock } = await setup();
+    const login = async () => (await legacy.handle(JSON.stringify({ fn: 'pusatLogin', args: ['pin-rahasia-1'] }))).data.token;
+    const ask = (fn, tok) => hq2.handle(JSON.stringify({ fn, args: [tok] }));
+    const t0 = clock.now(), a = await login();
+    assert.equal((await ask('hqHome', a)).token, undefined);
+    clock.set(t0 + 89 * 864e5);
+    const b = (await ask('hqHome', a)).token;
+    assert.ok(b && b !== a);
+    clock.set(t0 + 91 * 864e5);
+    const gone = await ask('hqHome', a); assert.deepEqual([gone.ok, gone.auth, gone.token], [false, true, undefined]);
+    assert.ok((await ask('hqHome', b)).ok);
+    assert.equal((await ask('hqLogoutAll', 'x')).auth, true);
+    assert.ok((await ask('hqHome', b)).ok, 'a bad token changes nothing');
+    const out = await ask('hqLogoutAll', b); assert.deepEqual([out.ok, out.token], [true, undefined]);
+    assert.equal((await ask('hqHome', b)).auth, true);
+    assert.ok((await ask('hqHome', await login())).ok, 'the PIN still opens it');
+  });
+
   test('hq2: list, detail, home, money and system read the tables; bad token and unknown functions are refused', async () => {
     const { hq2, call, tok } = await setup();
     const list = (await call('hqCoaches')).coaches;

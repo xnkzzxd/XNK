@@ -23,6 +23,8 @@ const ENGINE_EXEC_RE = /^https:\/\/[a-z0-9]{20}\.supabase\.co\/functions\/v1\/xn
 const OLD_INFO_MS = 10 * 60 * 1000;
 const HUBJSON_MS = 10 * 60 * 1000;
 const DAILY_HOUR = 6;   // 06:00 WIB, like runPusatDaily
+const SESSION_MS = 90 * 864e5;         // a login lasts 90 days from the last visit (Zan, 2026-12-25), same as adapters/konten.js
+const RENEW_MS = 864e5;                // renewed at most once a day
 const DELETE_OWNER_DAY = 28;   // same day as DATAREQ.ownerDay in HapusAkun.gs (tested)
 const SETTINGS_PLAIN = ['PUSAT_EMAIL', 'PUSAT_WA', 'HUB_URL', 'HUB_REPO', 'XNK_REPO', 'QUOTA_MAIL', 'QUOTA_FETCH', 'QUOTA_TRIGGER_MIN',
   'GITHUB_TOKEN', 'PUSAT_PUSH_SECRET', 'PUSAT_OLD_URL'];
@@ -32,7 +34,7 @@ function pure(src) {
   const names = ['PUSAT_TIERS', 'PUSAT_TIER_KEYS', 'PUSAT_CYCLES', 'PUSAT_SETUP', 'PUSAT_EXTRA_COACH', 'PUSAT_THANKS_MONTHS', 'PUSAT_CYCLE_X',
     'PUSAT_PAY_KINDS', 'PUSAT_PAY_KEEP', 'PUSAT_PLAN_FEATURES', 'PUSAT_PLAN_LABELS', 'PUSAT_PLAN_TIER', 'PUSAT_PLAN_WARN_DAYS', 'PUSAT_PLAN_OLD_LIB',
     'PUSAT_RESERVED', 'PUSAT_SLUG_RE', 'PUSAT_EXEC_RE', 'PUSAT_SUB_GRACE_DAYS', 'PUSAT_SUB_REMIND', 'PUSAT_OUT_DAYS', 'PUSAT_OUT_WARN', 'PUSAT_OUT_NOTE',
-    'PUSAT_HIST_DAYS', 'PUSAT_QUOTA_WARN', 'PUSAT_QUOTA_DEFAULTS', 'PUSAT_TICK_LATE_MS', 'PUSHKICK_EVERY_MIN', 'PUSHKICK_HOURS', 'PUSAT_SESSION_MS',
+    'PUSAT_HIST_DAYS', 'PUSAT_QUOTA_WARN', 'PUSAT_QUOTA_DEFAULTS', 'PUSAT_TICK_LATE_MS', 'PUSHKICK_EVERY_MIN', 'PUSHKICK_HOURS',
     'cleanPlace_', 'subStatus_', 'dayDiff_', 'addMonths_', 'addDays_', 'validDate_', 'planOf_', 'tierFromPrice_', 'subNote_', 'brandOk_'];
   // eslint-disable-next-line no-new-func
   return new Function(src + '\n;return {' + names.map(n => n + ': ' + n).join(', ') + '};')();
@@ -336,8 +338,16 @@ function createHq(o) {
     const fail = guard(S, 'pin');
     if (!S.set.PIN_HASH) throw new Error('PIN XNK HQ belum diatur.');
     if (!(await checkSecret(S.set.PIN_HASH, pin))) { fail(); throw new Error('PIN salah.'); }
-    const exp = String(now() + P.PUSAT_SESSION_MS);
+    return newToken(S);
+  }
+  async function newToken(S) {
+    const exp = String(now() + SESSION_MS);
     return { token: exp + '.' + (await sign(S, exp)), exp: Number(exp) };
+  }
+  /** Every visit makes the login last 90 days again: a new token for a valid one older than a day, else ''. */
+  async function renew(token) {
+    if (!(Number(String(token || '').split('.')[0]) < now() + SESSION_MS - RENEW_MS)) return '';
+    return withState(async (S) => { await requireOwner(S, token); return (await newToken(S)).token; });
   }
 
   // ── Coach registration (coach setup wizard) ────────────────────────────────────────────────────────────────
@@ -1619,7 +1629,7 @@ function createHq(o) {
       return { ro: ro ? ro.error || 'ok' : '', plan: pl ? pl.error || 'ok' : '' };
     });
   }
-  return { handle, tick, importProps, hashSecret, call, syncCoach, payReqs: () => withState(S => payReqs(S)), planWant: slug => withState(S => planWant(S, slug)) };
+  return { handle, tick, renew, importProps, hashSecret, call, syncCoach, payReqs: () => withState(S => payReqs(S)), planWant: slug => withState(S => planWant(S, slug)) };
 }
 
 module.exports = { createHq, pure };
@@ -1772,6 +1782,14 @@ function createHq2(o) {
     const key = r.length ? String(r[0].value) : '';
     const parts = String(token || '').split('.'), exp = Number(parts[0]);
     if (key.length < 32 || parts.length !== 2 || !exp || exp < now() || !eq(parts[1], await hmac(key, parts[0]))) throw new Error('AUTH: Sesi berakhir. Masuk lagi.');
+  }
+  /** Lost phone or laptop: a new signing key ends every login of XNK HQ and XNK Konten at once (both read it per call). */
+  async function hqLogoutAll(token) {
+    await requireOwner(token);
+    const a = new Uint8Array(32); crypto.getRandomValues(a);
+    await locked(async (tx) => { await tx`update hq_settings set value = ${tx.json(Array.from(a, x => x.toString(16).padStart(2, '0')).join(''))} where key = 'SESSION_SECRET'`; });
+    await log('', 'Keluar di semua perangkat');
+    return { out: true };
   }
   async function locked(fn) { return sql.begin(async (tx) => { await tx`select pg_advisory_xact_lock(${LOCK})`; return fn(tx); }); }
   const has = async (tx, t) => (await tx`select to_regclass(${t}) is not null as ok`)[0].ok;
@@ -2642,19 +2660,21 @@ function createHq2(o) {
     hqPlanSave, hqFreeSave, hqFreeStop, hqDiscSave, hqDiscStop, hqTrialSave,
     hqPaySave, hqPayDelete, hqProof, hqProofDecide,
     hqCodeSave, hqCodeDelete, hqCodeApply, hqBannerSave, hqBannerStop,
-    hqHealth, hqHealthAlert,
+    hqHealth, hqHealthAlert, hqLogoutAll,
   };
   const owns = fn => typeof fn === 'string' && Object.prototype.hasOwnProperty.call(API, fn);
 
-  /** body = '{"fn": "hq…", "args": […]}' → {ok, data} | {ok:false, error, auth}. */
+  /** body = '{"fn": "hq…", "args": […]}' → {ok, data, token?} | {ok:false, error, auth}. token = the renewed login. */
   async function handle(body) {
     try {
       const raw = String(body || '');
       if (!raw || raw.length > 20000) throw bad('Permintaan tidak valid.');
       const req = JSON.parse(raw);
       if (!owns(req.fn)) throw bad('Permintaan tidak valid.');
-      const data = await API[req.fn](...(Array.isArray(req.args) ? req.args : []));
-      return { ok: true, data };
+      const args = Array.isArray(req.args) ? req.args : [];
+      const data = await API[req.fn](...args);   // every function checks the token first
+      const token = await legacy.renew(args[0]).catch(() => '');
+      return token ? { ok: true, data, token } : { ok: true, data };
     } catch (err) {
       const msg = errMsg(err);
       return { ok: false, error: msg.replace(/^AUTH: /, ''), auth: msg.indexOf('AUTH: ') === 0 };
@@ -2684,7 +2704,8 @@ module.exports = { createHq2, rules, INACTIVE_NOTE };
 // Zan posts by hand (O9): no social account is connected, the page prepares text and pictures and the push reminds.
 const WIB = 7 * 3600e3;
 const LOCK = 7177;                      // same advisory lock as adapters/hq.js: wrong PINs are counted together
-const SESSION_MS = 30 * 864e5;
+const SESSION_MS = 90 * 864e5;          // 90 days after each visit (Zan, 2026-12-25), same as adapters/hq.js
+const RENEW_MS = 864e5;                 // renewed at most once a day
 const FOLDER = 'konten';                // private storage folder; the name is reserved, no coach can have it
 const MAX_BODY = 9000000, MAX_FILE = 4 * 1024 * 1024, MAX_TEXT = 40000;
 const LATE_MS = 3 * 3600e3;             // a reminder that could not be sent on time still goes out within 3 hours
@@ -2750,18 +2771,19 @@ function createKonten(o) {
         await tx`insert into hq_settings (key, value) values ('FAIL_pin', ${tx.json(v)}) on conflict (key) do update set value = excluded.value`;
         return { error: 'PIN salah.' };
       }
-      const exp = String(now() + SESSION_MS);
-      return { token: ['k1', role, exp, await sign(K, role, exp)].join('.'), role };
+      return { token: await newToken(K, role), role };
     });
     if (r.error) throw new Error(r.error);
     return r;
   }
-  async function roleOf(token) {
+  async function newToken(K, role) { const exp = String(now() + SESSION_MS); return ['k1', role, exp, await sign(K, role, exp)].join('.'); }
+  /** {role, token}: token = the renewed login when this one is older than a day, else ''. */
+  async function session(token) {
     const p = String(token || '').split('.'), bad = new Error('AUTH: Sesi berakhir. Masuk lagi.');
     if (p.length !== 4 || p[0] !== 'k1' || !(Number(p[2]) > now())) throw bad;
     const K = await keys(sql);
     if (!hashOf(K, p[1]) || !eq(p[3], await sign(K, p[1], p[2]))) throw bad;
-    return p[1];
+    return { role: p[1], token: Number(p[2]) < now() + SESSION_MS - RENEW_MS ? await newToken(K, p[1]) : '' };
   }
 
   // ── Posts ──
@@ -3321,9 +3343,10 @@ function createKonten(o) {
       if (BIG.concat(o.app ? o.app.big : []).indexOf(q.fn) === -1 && raw.length > MAX_TEXT) throw new Error('Teksnya terlalu panjang.');
       if (q.fn === 'kontenLogin') return { ok: true, data: await login(args[0]) };
       if (typeof q.fn !== 'string' || !Object.prototype.hasOwnProperty.call(API, q.fn)) throw new Error('Permintaan tidak valid.');
-      const role = await roleOf(args[0]);
+      const { role, token } = await session(args[0]);
       if (role !== 'owner' && OWNER_ONLY.concat(o.app ? o.app.owner : []).indexOf(q.fn) !== -1) throw new Error('Hanya pemilik yang bisa melakukan ini.');
-      return { ok: true, data: await API[q.fn](role, ...args.slice(1)) };
+      const data = await API[q.fn](role, ...args.slice(1));
+      return token ? { ok: true, data, token } : { ok: true, data };
     } catch (e) {
       let msg = String(e && e.message ? e.message : e);
       const auth = msg.indexOf('AUTH: ') === 0;
