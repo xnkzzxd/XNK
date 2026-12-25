@@ -1672,6 +1672,8 @@ const CHAT_TPL = [
   { key: 'penuh', name: 'Klien penuh', text: 'Halo Coach {nama}, saya Zan dari XNK.\nKlien aktifnya sudah {klien} dari {batas} di paket {paket}.\nSupaya klien baru bisa masuk, paketnya bisa dinaikkan di panel: Pengaturan → Akun.' },
   { key: 'kabar', name: 'Kabar aplikasi', text: 'Halo Coach {nama}, saya Zan dari XNK.\nAda yang baru di aplikasi: {kabar}\nSilakan dicoba, lalu kabari saya pendapatnya ya.' },
 ];
+// When a coach shows up in "Perlu tindakan" (Zan, 25 Dec 2026).
+const FOLLOW = { quietDays: 7, emptyDays: 3, trialDays: 3, restDays: 7 };
 const CHAT_FIELDS = ['nama', 'paket', 'tanggal', 'jumlah', 'klien', 'batas', 'alamat', 'kabar'];
 
 /** WhatsApp digits for wa.me, or '' when it is not a number. */
@@ -1826,7 +1828,7 @@ function createHq2(o) {
     const X = { coaches: {}, order: [] };
     for (const r of await tx`select * from hq_coaches order by registered_at, slug`) {
       X.coaches[r.slug] = { slug: r.slug, exec: r.exec, at: iso(r.registered_at), source: r.source || '', inactive: r.inactive === true, hidden: r.hidden === true,
-        out: r.out_state || null, status: r.status || null, sub: null, plan: {}, pays: [], perks: {}, uses: [], tenant: null, last: '', chat: null, rows: null, refs: [], ref: null };
+        out: r.out_state || null, status: r.status || null, sub: null, plan: {}, pays: [], perks: {}, uses: [], tenant: null, last: '', quiet: null, notes: [], chatAt: '', chat: null, rows: null, refs: [], ref: null };
       X.order.push(r.slug);
     }
     const C = s => X.coaches[s];
@@ -1858,6 +1860,16 @@ function createHq2(o) {
     // Last real use of the panel. Not tenant_state.updated_at: background jobs write there too, so everybody looked active.
     if (await has(tx, 'hq_use')) {
       for (const r of await tx`select slug, max(last_at) as at from hq_use where fn <> '~klien' group by slug`) if (C(r.slug)) C(r.slug).last = iso(r.at);
+      // Days without use. A coach never seen counts from the later of sign-up and the day counting started.
+      const from = (await tx`select min(day) as d from hq_use`)[0].d;
+      X.order.forEach((slug) => {
+        const c = C(slug), start = c.last || (from ? new Date(Math.max(Date.parse(from + 'T00:00:00+07:00'), Date.parse((c.tenant && c.tenant.at) || c.at) || 0)).toISOString() : '');
+        c.quiet = start ? Math.max(0, Math.floor((now() - Date.parse(start)) / 864e5)) : null;
+      });
+    }
+    if (await has(tx, 'hq_notes')) {
+      for (const r of await tx`select id, slug, text, follow, done, created_at from hq_notes order by id desc`) if (C(r.slug)) C(r.slug).notes.push({ id: Number(r.id), text: r.text, follow: r.follow, done: r.done, at: iso(r.created_at) });
+      for (const r of await tx`select slug, max(at) as at from hq_log where what like 'Chat WhatsApp:%' group by slug`) if (C(r.slug)) C(r.slug).chatAt = iso(r.at);
     }
     // The coach's own contact for the chat button: name and WhatsApp from their coach profile, and the panel address.
     if (await has(tx, 'sheet_rows')) {
@@ -1930,7 +1942,7 @@ function createHq2(o) {
       panel: appUrl + '/' + c.slug + '/', tier: s.tier, plan: tr ? 'Pro trial' : tierName(s.tier, c.plan.custom), cycle: s.cycle, price: s.price, bill: b.price,
       due: s.due, state: st.state, days: st.days, trial: tr ? s.trial : '', free: f ? { tier: f.tier, name: tierName(f.tier, c.plan.custom), until: f.until, after: f.after, afterTier: f.afterTier } : null,
       discount: d ? { kind: d.discKind, value: d.discValue, bills: d.bills, left: d.bills == null ? null : Math.max(0, d.bills - R.applied('perk:' + d.id, c.pays)) } : null,
-      clients, last: c.last, since: (c.tenant && c.tenant.at) || c.at, inactive: c.inactive, hidden: c.hidden, out: !!c.out, tag, groups,
+      clients, last: c.last, quiet: c.quiet, since: (c.tenant && c.tenant.at) || c.at, inactive: c.inactive, hidden: c.hidden, out: !!c.out, tag, groups,
       cur: s.cur || 'IDR', chat: c.chat,
     };
   }
@@ -1943,6 +1955,7 @@ function createHq2(o) {
       pays: c.pays.slice().reverse().slice(0, 20).map(p => ({ at: p.at, date: p.date, amount: p.amount, kind: p.kind, note: p.note, method: p.method, code: p.code })),
       codes: c.uses.map(u => ({ code: u.code, kind: u.kind, value: u.value, at: u.at, by: u.by, left: u.kind === 'months' || u.bills == null ? null : Math.max(0, u.bills - R.applied('code:' + u.id, c.pays)) })),
       invite: Object.assign(inviteOf(c), { list: c.refs.map(x => ({ slug: x.invited, signed: x.signed, paid: x.paid, rewarded: x.rewarded })) }),
+      notes: c.notes.slice(0, 30),
       invitedBy: c.ref ? c.ref.inviter : '',
       synced: c.plan.pushed ? { at: c.plan.pushed.at || '', error: c.plan.pushed.error || '' } : null,
       log: logRows || [],
@@ -2003,6 +2016,42 @@ function createHq2(o) {
     return out;
   }
 
+  /**
+   * Uang → Grafik (T-3672): 12 months of payments, bills that fall in the next calendar month, monthly value per plan
+   * now, and who stopped paying. Dollars are kept apart. Late coaches are left out of next month and of the plans.
+   */
+  function moneyStats(X) {
+    const t = today(), first = t.slice(0, 8) + '01', next = P.addMonths_(first, 1).slice(0, 7);
+    const months = [], at = {};
+    for (let i = 11; i >= 0; i--) { const m = P.addMonths_(first, -i).slice(0, 7); at[m] = { m, in: 0, usd: 0 }; months.push(at[m]); }
+    const out = { months, next: { month: next, in: 0, usd: 0, n: 0 }, plans: [], stopped: [] }, plans = {};
+    X.order.forEach((slug) => {
+      const c = X.coaches[slug], s = c.sub, name = (c.tenant && c.tenant.brand) || slug;
+      const paid = c.pays.map(p => ({ d: P.validDate_(p.date) ? p.date : String(p.at).slice(0, 10), p }));
+      paid.forEach(({ d, p }) => { const M = at[d.slice(0, 7)]; if (M) M[p.cur === 'USD' ? 'usd' : 'in'] += p.amount; });
+      const subs = paid.filter(x => x.p.kind === 'langganan' && x.p.amount > 0).map(x => x.d).sort();
+      const gone = !!(c.out || c.inactive), f = R.freeOf(ctxOf(c)), usd = s.cur === 'USD';
+      const billed = s.plan === 'bulanan' && s.price > 0 && !!s.due, late = billed ? P.dayDiff_(s.due, t) : 0;
+      const free = d => !!f && (!f.until || f.until >= d);
+      if (free(t)) return;                                               // given free access: neither income nor lost
+      if (gone || (billed ? late > P.PUSAT_SUB_GRACE_DAYS : s.plan === 'gratis')) {
+        if (subs.length || (billed && !gone)) out.stopped.push({ slug, name, last: subs.length ? subs[subs.length - 1] : '', since: billed && !gone ? s.due : '', amount: s.price, cur: s.cur });
+        return;
+      }
+      if (!billed || late > 0) return;
+      const price = usd ? s.price : R.bill(ctxOf(c), s.price).price, step = s.cycle === 'tahunan' ? 12 : 1;
+      let d = s.due;
+      for (let i = 1; d.slice(0, 7) < next; i++) d = P.addMonths_(s.due, step * i);
+      if (d.slice(0, 7) === next && !free(d)) { out.next[usd ? 'usd' : 'in'] += price; out.next.n++; }
+      const label = tierName(s.tier, c.plan.custom), k = label + '|' + s.cur, g = plans[k] || (plans[k] = { name: label, cur: s.cur, n: 0, month: 0 });
+      g.n++; g.month += price / step;
+    });
+    out.plans = Object.keys(plans).map(k => Object.assign(plans[k], { month: Math.round(plans[k].month) }))
+      .sort((a, b) => (a.cur === b.cur ? b.month - a.month : a.cur === 'IDR' ? -1 : 1));
+    out.stopped.sort((a, b) => ((a.since || a.last) < (b.since || b.last) ? 1 : -1));
+    return out;
+  }
+
   async function proofs() {
     if (!legacy || !legacy.payReqs) return [];
     try { return await legacy.payReqs(); } catch (e) { return []; }
@@ -2023,13 +2072,32 @@ function createHq2(o) {
     return { weeks, thisWeek: weeks[7], active, freeToPaid: paid, viaInvite: refs };
   }
 
+  /** Zan, 25 Dec 2026: the owner's own follow-up day, 7 days without use, no client 3 days after sign-up. The last two rest
+   *  for a week after a chat, and while a follow-up day is set, so a coach who was just contacted is not listed again. */
+  function followUps(X, rows) {
+    const out = [], t = today();
+    rows.forEach((r) => {
+      const c = X.coaches[r.slug];
+      if (r.out) return;
+      const open = c.notes.filter(n => n.follow && !n.done), due = open.filter(n => n.follow <= t);
+      due.forEach(n => out.push({ kind: 'ikuti', slug: r.slug, name: r.name, id: n.id, text: n.text, follow: n.follow, days: P.dayDiff_(t, n.follow) }));
+      if (r.inactive || open.length || (c.chatAt && now() - Date.parse(c.chatAt) < FOLLOW.restDays * 864e5)) return;
+      const age = Math.floor((now() - Date.parse(r.since)) / 864e5);
+      if (age >= FOLLOW.emptyDays && r.clients.used === 0) out.push({ kind: 'kosong', slug: r.slug, name: r.name, age });
+      else if (r.quiet != null && r.quiet >= FOLLOW.quietDays) out.push({ kind: 'sepi', slug: r.slug, name: r.name, quiet: r.quiet });
+    });
+    const rank = { ikuti: 0, kosong: 1, sepi: 2 };
+    return out.sort((a, b) => rank[a.kind] - rank[b.kind] || (b.quiet || b.age || 0) - (a.quiet || a.age || 0));
+  }
+
   async function home() {
     const X = await snapshot(), rows = X.order.map(s => row(X.coaches[s])), M = money(X), waiting = await proofs();
     const count = g => rows.filter(r => r.groups.indexOf(g) !== -1).length;
     const todo = [];
     waiting.forEach(p => todo.push({ kind: 'bukti', slug: p.slug, id: p.id, tier: p.tier, cycle: p.cycle, amount: p.amount, cur: p.cur, at: p.at }));
-    M.due.filter(d => d.days <= 7).forEach(d => todo.push(Object.assign({}, d, { kind: d.kind === 'tagihan' ? (d.days < 0 ? 'telat' : 'tempo') : d.kind })));
+    M.due.filter(d => d.days <= (d.kind === 'trial' ? FOLLOW.trialDays : 7)).forEach(d => todo.push(Object.assign({}, d, { kind: d.kind === 'tagihan' ? (d.days < 0 ? 'telat' : 'tempo') : d.kind })));
     rows.filter(r => r.tag === 'penuh').forEach(r => todo.push({ kind: 'penuh', slug: r.slug, name: r.name, used: r.clients.used, max: r.clients.max, plan: r.plan }));
+    todo.push(...followUps(X, rows));
     const cap = await capacity();
     if (health) {
       const sick = await health.problems(cap);
@@ -2154,6 +2222,30 @@ function createHq2(o) {
     slug = await need(sql, slug, true);
     await log(slug, 'Chat WhatsApp: ' + (txt(name, 40) || 'tulis sendiri'), 'owner', false);
     return { ok: true };
+  }
+  // ── Private notes per coach, with an optional follow-up day (never shown to the coach) ──────────────────────────
+  async function hqNoteSave(token, slug, data) {
+    await requireOwner(token);
+    slug = await need(sql, slug, true);
+    data = data && typeof data === 'object' ? data : {};
+    const text = String(data.text == null ? '' : data.text).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim(), follow = data.follow ? dateIn(data.follow, 'Tanggal') : '';
+    if (!text) throw bad('Isi catatan.');
+    if (text.length > 1000) throw bad('Catatan paling banyak 1.000 huruf.');
+    if (data.id) {
+      const r = await sql`update hq_notes set text = ${text}, follow = ${follow}, done = (done and follow = ${follow}) where id = ${Number(data.id) || 0} and slug = ${slug} returning id`;
+      if (!r.length) throw bad('Catatan tidak ditemukan.');
+    } else await sql`insert into hq_notes (slug, text, follow) values (${slug}, ${text}, ${follow})`;
+    return { coach: await hqCoach(token, slug) };
+  }
+  async function hqNoteDone(token, slug, id) {
+    await requireOwner(token);
+    await sql`update hq_notes set done = true where id = ${Number(id) || 0} and slug = ${String(slug || '')}`;
+    return { coach: await hqCoach(token, slug) };
+  }
+  async function hqNoteDelete(token, slug, id) {
+    await requireOwner(token);
+    await sql`delete from hq_notes where id = ${Number(id) || 0} and slug = ${String(slug || '')}`;
+    return { coach: await hqCoach(token, slug) };
   }
   async function hqCoach(token, slug) {
     await requireOwner(token);
@@ -2610,8 +2702,8 @@ function createHq2(o) {
   async function hqHome(token) { await requireOwner(token); return home(); }
   async function hqMoney(token) {
     await requireOwner(token);
-    const M = money(await snapshot());
-    return { month: M.month, in: M.monthIn, lastMonth: M.lastMonth, next30: M.next30, usd: { in: M.usd.monthIn, lastMonth: M.usd.lastMonth, next30: M.usd.next30 }, payments: M.payments, due: M.due, proofs: await proofs(), codes: await codesAll() };
+    const X = await snapshot(), M = money(X);
+    return { stats: moneyStats(X), month: M.month, in: M.monthIn, lastMonth: M.lastMonth, next30: M.next30, usd: { in: M.usd.monthIn, lastMonth: M.usd.lastMonth, next30: M.usd.next30 }, payments: M.payments, due: M.due, proofs: await proofs(), codes: await codesAll() };
   }
   async function hqSystem(token) {
     await requireOwner(token);
@@ -2740,6 +2832,7 @@ function createHq2(o) {
     hqCodeSave, hqCodeDelete, hqCodeApply, hqBannerSave, hqBannerStop,
     hqHealth, hqHealthAlert, hqLogoutAll,
     hqChatSave, hqChatDelete, hqChatLog,
+    hqNoteSave, hqNoteDone, hqNoteDelete,
   };
   const owns = fn => typeof fn === 'string' && Object.prototype.hasOwnProperty.call(API, fn);
 

@@ -228,6 +228,36 @@ else {
     assert.equal((await call('hqCoach', 'budi')).log[0].what, 'Chat WhatsApp: Jatuh tempo');
   });
 
+  test('follow-up: notes with a day, no client, quiet coaches, rest after a chat', async () => {
+    const { call, clock } = await setup();
+    const DAY = 864e5, kinds = async () => (await call('hqHome')).todo.filter(t => ['ikuti', 'sepi', 'kosong'].includes(t.kind)).map(t => t.kind + ':' + t.slug).sort();
+    assert.deepEqual(await kinds(), [], 'nothing counted yet: nobody is called quiet');
+    await U.useSeen(sql, 'budi', 'getAdminBootstrap', new Date(clock.now()));
+    await sql`update sheet_meta set n_rows = 1 where tenant_id = 'cici'`;
+    assert.deepEqual(await kinds(), ['kosong:cici']);
+
+    let c = (await call('hqNoteSave', 'budi', { text: 'Telepon lagi', follow: day(clock.now(), 1) })).coach;
+    assert.deepEqual([c.notes[0].text, c.notes[0].done], ['Telepon lagi', false]);
+    const id = c.notes[0].id;
+    assert.deepEqual(await kinds(), ['kosong:cici'], 'not yet');
+    await assert.rejects(call('hqNoteSave', 'budi', { text: ' ' }), /Isi catatan/);
+    await assert.rejects(call('hqNoteSave', 'budi', { text: 'x', follow: '2026-99-01' }), /tidak valid/);
+    await assert.rejects(call('hqNoteSave', 'ani', { id, text: 'x' }), /tidak ditemukan/);
+
+    clock.set(clock.now() + 2 * DAY);
+    assert.ok((await call('hqHome')).todo.some(t => t.kind === 'trial' && t.slug === 'ani'), 'trial: 3 days left');
+    clock.set(clock.now() + 6 * DAY);
+    assert.deepEqual(await kinds(), ['ikuti:budi', 'kosong:cici', 'sepi:ani'], 'an open follow-up stands for the quiet row');
+    await call('hqNoteDone', 'budi', id);
+    assert.deepEqual(await kinds(), ['kosong:cici', 'sepi:ani', 'sepi:budi']);
+    await sql`insert into hq_log (at, slug, what, by, notified) values (${new Date(clock.now())}, 'budi', 'Chat WhatsApp: Lama tidak aktif', 'owner', false)`;
+    assert.deepEqual(await kinds(), ['kosong:cici', 'sepi:ani'], 'just contacted: rests a week');
+    clock.set(clock.now() + 8 * DAY);
+    assert.ok((await kinds()).includes('sepi:budi'));
+    c = (await call('hqNoteDelete', 'budi', id)).coach;
+    assert.equal(c.notes.length, 0);
+  });
+
   test('hq2: list, detail, home, money and system read the tables; bad token and unknown functions are refused', async () => {
     const { hq2, call, tok } = await setup();
     const list = (await call('hqCoaches')).coaches;
@@ -236,7 +266,7 @@ else {
     assert.equal(list[0].name, 'Budi');
     const home = await call('hqHome');
     assert.deepEqual([home.counts.bayar, home.counts.trial, home.counts.all], [2, 1, 3]);
-    assert.deepEqual(home.todo.map(x => x.kind + ':' + x.slug).sort(), ['tempo:cici', 'trial:ani']);
+    assert.deepEqual(home.todo.map(x => x.kind + ':' + x.slug).sort(), ['tempo:cici'], 'a trial shows from 3 days before its end');
     assert.equal(home.money.next30, 399000 + 249000);
     assert.deepEqual(home.growth.weeks.reduce((a, b) => a + b, 0), 3);
     assert.equal(home.capacity[0].pct, 40);
@@ -322,6 +352,29 @@ else {
     const s = await call('hqFreeStop', 'cici', false);
     assert.deepEqual([s.coach.free, s.coach.due], [null, day(T0, 3)]);
     await assert.rejects(call('hqFreeSave', 'budi', { tier: 'free' }), /Free sudah gratis/);
+  });
+
+  test('hq2: Uang → Grafik: months, next month, per plan, who stopped', async () => {
+    const { call, clock } = await setup();
+    const t = day(T0), first = t.slice(0, 8) + '01', next = P.addMonths_(first, 1);
+    const pay = (slug, d, amount, cur) => sql`insert into hq_payments (slug, at, date, amount, kind, cur) values (${slug}, ${d + 'T03:00:00.000Z'}, ${d}, ${amount}, 'langganan', ${cur || 'IDR'})`;
+    await sql`delete from hq_payments`;
+    await pay('budi', first, 399000); await pay('budi', P.addMonths_(first, -1), 300000); await pay('budi', P.addMonths_(first, -12), 1);
+    await pay('ani', P.addMonths_(first, -2), 99000); await pay('ani', first, 1500, 'USD');
+    await sql`update hq_subs set due = ${next.slice(0, 8) + '10'}, cycle = 'tahunan', price = 1200000 where slug = 'budi'`;
+    await sql`update hq_subs set due = ${day(T0, 1)} where slug = 'cici'`;
+    let x = (await call('hqMoney')).stats;
+    assert.equal(x.months.length, 12);
+    assert.deepEqual(x.months.slice(-3).map(m => [m.in, m.usd]), [[99000, 0], [300000, 0], [399000, 1500]], 'the 13th month back is left out');
+    assert.deepEqual([x.next.month, x.next.in, x.next.n], [next.slice(0, 7), 1449000, 2], 'a monthly bill rolls into next month');
+    assert.deepEqual(x.plans.map(p => [p.n, p.month]), [[1, 249000], [1, 100000]], 'a yearly price counts a twelfth');
+    assert.deepEqual(x.stopped.map(c => c.slug), ['ani'], 'paid before, Free now');
+    clock.set(T0 + 5 * 864e5);
+    x = (await call('hqMoney')).stats;
+    assert.deepEqual([x.plans.length, x.stopped.map(c => c.slug).join()], [1, 'ani'], 'late but in the grace days: neither');
+    clock.set(T0 + 12 * 864e5);
+    x = (await call('hqMoney')).stats;
+    assert.ok(x.stopped.some(c => c.slug === 'cici' && c.since === day(T0, 1)), 'past the grace days');
   });
 
   test('hq2: nonaktif = panel read-only only; trial edit; extend; hide; reset PIN; add coach', async () => {

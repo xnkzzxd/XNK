@@ -169,6 +169,12 @@ a.row { text-decoration: none; }
 .chart rect.now { fill: var(--fg); }
 .chart text { fill: var(--muted); font: 600 9px var(--font); }
 
+.months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin: 12px -4px -8px; }
+.months button { min-height: 132px; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 6px; padding: 4px 3px; text-align: center; font-size: .75rem; font-weight: 600; color: var(--muted); }
+.months i { display: block; border-radius: 3px; background: var(--border-strong); }
+.months [aria-pressed="true"] { color: var(--fg); }
+.months [aria-pressed="true"] i { background: var(--fg); }
+
 /* ── Segmented bar (Uang) ── */
 .seg { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 4px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .seg button { min-height: 40px; border-radius: 10px; text-align: center; font-weight: 700; font-size: .875rem; color: var(--muted); }

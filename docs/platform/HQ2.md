@@ -145,6 +145,26 @@ tab; **the owner sends it in WhatsApp**. No WhatsApp API or gateway, nothing is 
 also change, so every coach looked active. Names and counts only, never arguments; client calls are one line `~klien`;
 rows older than 400 days are removed. It starts empty: "-" until a coach opens the panel.
 
-`hq_notes` (private notes, follow-up day) is created now and used by the next part.
-
 Going live, in this order: the bottom part of `hq.sql` on xnk-prod, the engine (rebuilt `out/`), then the page.
+
+## Follow-up (T-3671)
+
+Private notes per coach (`hq_notes`; functions `hqNoteSave(token, slug, {id, text, follow})`, `hqNoteDone`, `hqNoteDelete`),
+card **Catatan** on the coach page. The coach never sees them. "Perlu tindakan" gets three more rows (`followUps` in
+`hq2.js`, numbers in `FOLLOW`, Zan 25 Dec 2026):
+
+| Row | When |
+| --- | --- |
+| Tindak lanjut | the note's day has come; stays until **Selesai** or a new day |
+| Belum ada klien | 3 days after sign-up and still no client |
+| Lama tidak aktif | 7 days without opening the panel (`quiet`, from `hq_use`; a coach never seen counts from the day counting started) |
+
+The last two rest for 7 days after a chat was opened, and while the coach has an open follow-up day. A trial shows from 3
+days before its end (was 7); bills stay at 7.
+
+## Uang → Grafik (T-3672)
+
+`hqMoney().stats` (`moneyStats` in `hq2.js`, read-only, no new tables): payments per month for 12 months (tap a bar for
+the amount), bills that fall in the next calendar month, monthly value per plan now (a yearly price counts a twelfth), and
+who stopped paying (paid before and now on Free, inactive or gone, or past the grace days). Late coaches count in none of
+the next-month and per-plan numbers. Dollars are shown apart, never converted.
