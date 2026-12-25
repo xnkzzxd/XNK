@@ -239,9 +239,19 @@ function createHq(o) {
   async function hubCoaches(S) { return (await hubJson(S)).coaches || []; }
   async function hubExec(S, slug) {
     const hit = (await hubCoaches(S)).filter(x => x && x.slug === slug)[0];
+    // A coach who moved (T-3140) lives on the engine; the old Apps Script address is only a read-only backup.
+    const to = hit && hit.moved && String(hit.moved.exec || '');
+    if (to && ENGINE_EXEC_RE.test(to)) return to;
     return hit && isExec(hit.exec) ? String(hit.exec) : '';
   }
-  async function execOf(S, slug) { return (await hubExec(S, slug)) || S.coaches[slug].exec; }
+  /** The coach's live server. A known engine address stays, so a hub.json that can't be read never sends HQ back to the old system. */
+  async function execOf(S, slug) {
+    const c = S.coaches[slug];
+    if (ENGINE_EXEC_RE.test(c.exec)) return c.exec;
+    const exec = (await hubExec(S, slug)) || c.exec;
+    if (ENGINE_EXEC_RE.test(exec)) { c.exec = exec; touch(S, slug); }
+    return exec;
+  }
 
   async function hubDispatch(S, inputs) {
     const r = await http(S, 'https://api.github.com/repos/' + setting(S, 'HUB_REPO', 'xnkzzxd/xnk-template-site') + '/actions/workflows/hub.yml/dispatches',
@@ -898,7 +908,7 @@ function createHq(o) {
     for (const slug of Object.keys(S.coaches)) {
       const c = S.coaches[slug];
       if (c.out) continue;
-      const t = engineTenant(c.exec);
+      const t = engineTenant(await execOf(S, slug));
       if (t) byTenant[t] = slug;
       else {
         const r = c.status && c.status.data && c.status.data.payReq;
