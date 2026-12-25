@@ -28,7 +28,8 @@ var POSTER = (function () {
     kamus: { name: 'Kamus XNK', size: 'feed', tone: 'putih', fields: [['label', 'Label', 'text', 'KAMUS XNK', 40], ['nomor', 'Nomor slide', 'text', '2/3', 7], ['huruf', 'Huruf', 'text', 'N', 2], ['title', 'Kata', 'text', 'PROCESS', 24], ['baris', 'Tiga baris', 'area', 'Naik.\nTurun.\nNaik lagi.', 90], ['sub', 'Kalimat', 'area', 'Progres tidak pernah lurus. Ada minggu yang turun, tapi garisnya selesai di atas.', 220], ['kanan', 'Kanan bawah', 'text', 'Geser untuk X dan K →', 40]] },
     produk: { name: 'Aplikasi', size: 'feed', tone: 'hitam', photo: true, fields: [['label', 'Label', 'text', 'XNK COACH', 40], ['title', 'Judul besar', 'area', 'BUILT BY A COACH, FOR COACHES.', 60], ['sub', 'Kalimat', 'area', 'Kamu melatih. Sisanya beres.', 120], ['link', 'Ajakan', 'text', 'Coba gratis 14 hari · xnkcoach.id/daftar', 80]] },
     harga: { name: 'Harga', size: 'feed', tone: 'hitam', price: true, fields: [['label', 'Label', 'text', 'XNK COACH', 40], ['title', 'Judul besar', 'area', 'MULAI GRATIS.', 60], ['link', 'Ajakan', 'text', 'Coba Pro 14 hari · xnkcoach.id/daftar', 80]] },
-    's-phone': { name: 'Layar HP', size: 'feed', tone: 'putih', slide: true, screen: true, fields: [['title', 'Judul', 'area', 'Klien pilih jam sendiri', 90], ['hand', 'Tulisan tangan', 'text', 'tanpa chat', 40]] },
+    's-cut': { name: 'Meme potongan', size: 'feed', tone: 'putih', slide: true, pic: 'lepas', cut: true, fields: [['title', 'Judul atau angka', 'area', 'Ototmu nggak lihat kalender.', 90], ['body', 'Kalimat', 'area', '', 110], ['joke', 'Celetukan di samping', 'text', 'bodo amat', 60], ['points', 'Hitungan (satu per baris)', 'area', '', 160], ['bar', 'Garis angka (* = hitam)', 'text', '', 40], ['source', 'Sumber', 'text', '', 160]] },
+    's-phone': { name: 'Layar HP', size: 'feed', tone: 'putih', slide: true, screen: true, fields: [['title', 'Judul', 'area', 'Klien pilih jam sendiri', 90], ['hand', 'Tulisan tangan', 'text', 'tanpa chat', 40], ['joke', 'Celetukan di samping (HP kiri atau kanan)', 'text', '', 60]] },
     's-photo': { name: 'Foto penuh', size: 'feed', tone: 'putih', slide: true, pic: 'foto', fields: [['title', 'Judul', 'area', 'Makin banyak protein, makin besar?', 90], ['hand', 'Tulisan tangan', 'text', 'ternyata ada batasnya', 40]] },
     's-pic': { name: 'Meme', size: 'feed', tone: 'putih', slide: true, pic: 'meme', fields: [['title', 'Judul', 'area', 'Habis lihat harga whey', 90], ['hand', 'Tulisan tangan', 'text', 'pura-pura nggak lihat', 40]] },
     's-title': { name: 'Judul', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Judul', 'area', 'Satu slide, satu pesan.', 90], ['body', 'Kalimat', 'area', '', 180], ['hand', 'Tulisan tangan (tanpa kalimat)', 'text', 'geser ya', 40], ['source', 'Sumber', 'text', '', 160]] },
@@ -37,7 +38,7 @@ var POSTER = (function () {
     's-vs': { name: 'Dua sisi', size: 'feed', tone: 'putih', slide: true, fields: [['points', 'Dua baris', 'area', 'Mitos: Whey itu wajib\nFakta: Makanan biasa juga cukup', 160]] },
     's-end': { name: 'Penutup', size: 'feed', tone: 'hitam', slide: true, fields: [['title', 'Judul', 'area', 'Coba gratis', 90], ['hand', 'Tulisan tangan', 'text', '14 hari', 40], ['link', 'Tautan', 'text', 'xnkcoach.id/daftar', 40]] },
   };
-  var ORDER = ['teks', 'foto', 'cerita', 'kamus', 'produk', 'harga'], KINDS = ['s-photo', 's-pic', 's-phone', 's-title', 's-number', 's-list', 's-vs', 's-end'];
+  var ORDER = ['teks', 'foto', 'cerita', 'kamus', 'produk', 'harga'], KINDS = ['s-cut', 's-photo', 's-pic', 's-phone', 's-title', 's-number', 's-list', 's-vs', 's-end'];
 
   /** who = {kind, nama} for a slide: whose post it is. mark = kind, name and "2/6" as drawn, so a moved slide can be drawn again. */
   function fresh(tpl, who) {
@@ -62,7 +63,7 @@ var POSTER = (function () {
     o.screen = String(d.screen || '').slice(0, 40);
     if (d.per === 'tahunan') o.per = 'tahunan';
     if (PRICES.some(function (p) { return p.key === d.plan; })) o.plan = d.plan;
-    o.zoom = Math.max(1, Math.min(3, Number(d.zoom) || 1));
+    o.zoom = Math.max(TPL[d.tpl].cut ? .4 : 1, Math.min(3, Number(d.zoom) || 1));
     ['px', 'py'].forEach(function (k) { var n = Number(d[k]); o[k] = isFinite(n) && d[k] != null ? Math.max(0, Math.min(100, n)) : 50; });
     return o;
   }

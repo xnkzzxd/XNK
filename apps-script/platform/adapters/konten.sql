@@ -66,7 +66,7 @@ create table if not exists hq_content_screens (
 -- The owner's photos and memes (Phase AQ). The file is in private storage like the posts; only name and words ever reach an AI.
 create table if not exists hq_content_pictures (
   id         text primary key,                     -- file id in private storage, folder "konten"
-  type       text not null check (type in ('foto', 'meme')),
+  type       text not null,
   name       text not null,
   words      text not null default '',             -- what it shows, when it fits
   ok         boolean not null default false,       -- a photo: nobody else in it, or they agreed. Without it the picture is never given out
@@ -151,6 +151,8 @@ alter table hq_content       enable row level security;
 alter table hq_content_media enable row level security;
 alter table hq_content_subs  enable row level security;
 alter table hq_content_screens enable row level security;
+alter table hq_content_pictures drop constraint if exists hq_content_pictures_type_check;
+alter table hq_content_pictures add constraint hq_content_pictures_type_check check (type in ('foto', 'meme', 'lepas'));   -- lepas = a cut-out on white
 alter table hq_content_pictures enable row level security;
 alter table hq_content_ai_keys enable row level security;
 alter table hq_content_ai_steps enable row level security;

@@ -60,7 +60,7 @@
     else if (s === 'pics') addPics(list, top().o.item ? top().o.item.type : PT);
     else if (s === 'slide') {
       var t = POSTER.TPL[K.d.tpl].pic, k = K;
-      if (t === 'meme') addPic(list[0], t).then(function (r) { gotPics(r.pics); if (K === k) usePic(r.id); }).catch(function (e) { toast(e.message, 'bad'); });
+      if (t !== 'foto') addPic(list[0], t).then(function (r) { gotPics(r.pics); if (K === k) usePic(r.id); }).catch(function (e) { toast(e.message, 'bad'); });
       else { openPics(usePic, t); addPics(list, t); }   // a photo needs its mark first
     } else if (type) { openPics(null, type); addPics(list, type); }
     else openLayer({ title: 'Simpan sebagai', bring: list, body: '<div class="sheet-body"><div class="card">' + PTYPES.slice().reverse().map(function (x) { return '<button type="button" class="row" data-act="b-type" data-v="' + x[0] + '">' + tile(x[0] === 'meme' ? 'smile' : 'img') + '<span class="grow t">' + x[1] + '</span>' + chev() + '</button>'; }).join('') + '</div></div>' });

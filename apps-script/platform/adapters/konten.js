@@ -344,23 +344,24 @@ function createKonten(o) {
     }
     return { data: dataUrl({ type, bytes: new Uint8Array(await new Blob(parts).arrayBuffer()) }) };
   }
+  const PIC_TYPES = { foto: 'Foto', meme: 'Meme', lepas: 'Potongan' };   // lepas = a cut-out on white, for the slides without a box
   const picName = v => clip(v, 60).replace(/\n+/g, ' '), picWords = v => clip(v, 160).replace(/\n+/g, ' ');
   /** m = {type, name, words, ok, data, thumb, w, h}. A helper's photo waits for the owner's mark. */
   async function picAdd(role, m) {
     m = m && typeof m === 'object' ? m : {};
-    const f = bytesOf(m.data), id = newId(), type = m.type === 'meme' ? 'meme' : 'foto';
+    const f = bytesOf(m.data), id = newId(), type = PIC_TYPES[m.type] ? m.type : 'foto';
     const thumb = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(String(m.thumb || '')) && m.thumb.length < 40000 ? m.thumb : '';
     if (Number((await sql`select count(*)::int as n from hq_content_pictures`)[0].n) >= MAX_PICS) throw new Error('Galeri penuh (' + MAX_PICS + ' gambar).');
     await files.put(FOLDER, { id, bytes: f.bytes, type: f.type, name: id, public: false });
     try {
-      await sql`insert into hq_content_pictures (id, type, name, words, ok, thumb, w, h, created_at) values (${id}, ${type}, ${picName(m.name) || (type === 'meme' ? 'Meme' : 'Foto')}, ${picWords(m.words)}, ${type === 'meme' || (role === 'owner' && m.ok === true)}, ${thumb}, ${num(m.w)}, ${num(m.h)}, ${new Date(now())})`;
+      await sql`insert into hq_content_pictures (id, type, name, words, ok, thumb, w, h, created_at) values (${id}, ${type}, ${picName(m.name) || PIC_TYPES[type]}, ${picWords(m.words)}, ${type !== 'foto' || (role === 'owner' && m.ok === true)}, ${thumb}, ${num(m.w)}, ${num(m.h)}, ${new Date(now())})`;
     } catch (e) { await trash([{ id }]); throw e; }
     return { id, pics: await pics() };
   }
   async function picSave(role, id, m) {
     m = m && typeof m === 'object' ? m : {};
     if (!picName(m.name)) throw new Error('Isi nama gambarnya.');
-    const r = await sql`update hq_content_pictures set name = ${picName(m.name)}, words = ${picWords(m.words)}, ok = (type = 'meme' or ${m.ok === true}) where id = ${String(id || '')} returning id`;
+    const r = await sql`update hq_content_pictures set name = ${picName(m.name)}, words = ${picWords(m.words)}, ok = (type <> 'foto' or ${m.ok === true}) where id = ${String(id || '')} returning id`;
     if (!r.length) throw new Error('Gambar tidak ditemukan.');
     return pics();
   }
@@ -415,7 +416,7 @@ function createKonten(o) {
 
   /** What the slides of a post say, from their designs. */
   const slidesOf = async id => (await sql`select design from hq_content_media where content_id = ${need(id)} and design->>'tpl' like 's-%' order by pos, created_at`)
-    .map(r => ({ layout: r.design.tpl.slice(2), headline: String((r.design.f || {}).title || ''), hand: String((r.design.f || {}).hand || ''), body: String((r.design.f || {}).body || ''), source: String((r.design.f || {}).source || ''), points: String((r.design.f || {}).points || '').split('\n').map(x => clip(x, 60)).filter(Boolean).slice(0, 4) }));
+    .map(r => ({ layout: r.design.tpl.slice(2), headline: String((r.design.f || {}).title || ''), hand: String((r.design.f || {}).hand || ''), body: String((r.design.f || {}).body || ''), joke: String((r.design.f || {}).joke || ''), source: String((r.design.f || {}).source || ''), points: String((r.design.f || {}).points || '').split('\n').map(x => clip(x, 60)).filter(Boolean).slice(0, 4) }));
   /** One AI call through a step's keys, read by `parse`; asked once more when the answer can't be read. t0 = when the request began. */
   async function ask(id, prompt, parse, t0) {
     if (Number((await sql`select count(*)::int as n from hq_content_ai_usage where at > ${new Date(now() - 3600e3)}`)[0].n) >= AI_PER_HOUR) throw new Error('AI sudah dipakai banyak sekali. Coba lagi satu jam lagi.');
@@ -428,14 +429,14 @@ function createKonten(o) {
   }
   /**
    * One step of writing. p = {id, kind, title, idea, pillar, caption, threads, answers, count, slides, index, hint}.
-   *   ask → {questions} · carousel → {title, slides} · slide → {headline, hand, body, points} · caption → {caption, hashtags} · threads → {threads} · style → {issues}
+   *   ask → {questions} · carousel → {title, slides} · slide → {headline, hand, body, joke, points} · caption → {caption, hashtags} · threads → {threads} · style → {issues}
    */
   async function aiWrite(role, step, p) {
     p = p && typeof p === 'object' ? p : {};
     const t0 = Date.now(), kind = R.KINDS[p.kind] ? p.kind : 'xnk';
     const style = Wr.cleanStyle(await setting(kind === 'coach' ? 'style_coach' : 'style') || (kind === 'coach' ? Wr.COACH_STYLE : null));
     const q = { kind, title: clip(p.title, 120), idea: clip(p.idea, 600), pillar: clip(p.pillar, 20), notes: '', answers: clip(p.answers, 1500), sources: [], caption: clip(p.caption, 6000), threads: clip(p.threads, 2000), hint: clip(p.hint, 200), count: p.count, index: Number(p.index) || 0, style: Wr.styleText(style) };
-    q.slides = Array.isArray(p.slides) ? p.slides.slice(0, R.MAX_MEDIA).map(s => ({ layout: clip(s && s.layout, 10), headline: clip(s && s.headline, 120), hand: clip(s && s.hand, 60), body: clip(s && s.body, 200), source: clip(s && s.source, 160), points: (s && Array.isArray(s.points) ? s.points : []).map(x => clip(x, 60)).filter(Boolean).slice(0, 4) })) : p.id ? await slidesOf(p.id) : [];
+    q.slides = Array.isArray(p.slides) ? p.slides.slice(0, R.MAX_MEDIA).map(s => ({ layout: clip(s && s.layout, 10), headline: clip(s && s.headline, 120), hand: clip(s && s.hand, 60), body: clip(s && s.body, 200), joke: clip(s && s.joke, 60), source: clip(s && s.source, 160), points: (s && Array.isArray(s.points) ? s.points : []).map(x => clip(x, 60)).filter(Boolean).slice(0, 4) })) : p.id ? await slidesOf(p.id) : [];
     if (p.id) {   // facts the owner wrote down, and the checked papers: read here, the page's own copy is ignored
       const r = (await sql`select notes, sources from hq_content where id = ${need(p.id)}`)[0] || {};
       q.notes = clip(r.notes, 1500); q.sources = r.sources || [];
