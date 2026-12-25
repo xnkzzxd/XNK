@@ -9,9 +9,9 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const { start, day, KEYS } = require('./konten-dev.js');
 const OUT = path.resolve(process.argv[2] || 'dist/konten-shots');
-const PNG = (w, h, rgb) => { // a flat picture, made without a library
+const PNG = (w, h, rgb, figure) => { // a flat picture, made without a library; figure = a dark shape in the middle, for a cut-out
   const zlib = require('zlib'), row = Buffer.alloc(1 + w * 3); for (let i = 0; i < w; i++) { row[1 + i * 3] = rgb[0]; row[2 + i * 3] = rgb[1] + (i * 60 / w | 0); row[3 + i * 3] = rgb[2]; }
-  const raw = zlib.deflateSync(Buffer.concat(Array(h).fill(row)));
+  const raw = zlib.deflateSync(Buffer.concat(Array.from({ length: h }, (_, y) => { if (!figure || y < h / 5) return row; const f = Buffer.from(row); f.fill(40, 1 + (w / 4 | 0) * 3, 1 + (w * 3 / 4 | 0) * 3); return f; })));
   const chunk = (t, d) => { const b = Buffer.concat([Buffer.from(t), d]), c = Buffer.alloc(4), l = Buffer.alloc(4); l.writeUInt32BE(d.length); c.writeUInt32BE(zlib.crc32 ? zlib.crc32(b) : crc(b)); return Buffer.concat([l, b, c]); };
   const crc = (b) => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = c & 1 ? c >>> 1 ^ 0xEDB88320 : c >>> 1; } return ~c >>> 0; };
   const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 2;
@@ -45,7 +45,7 @@ function audit() {
 async function run() {
   fs.mkdirSync(OUT, { recursive: true });
   const problems = [], browser = await chromium.launch(), own = (n, png) => (process.env[n] ? fs.readFileSync(process.env[n]) : png);   // real pictures for screenshots to show: SHOW_SCREEN, SHOW_PHOTO, SHOW_MEME
-  const screen = own('SHOW_SCREEN', PNG(390, 844, [40, 90, 120])), photo = own('SHOW_PHOTO', PNG(900, 1200, [150, 110, 90])), meme = own('SHOW_MEME', PNG(1000, 800, [90, 90, 60])), lepas = own('SHOW_CUT', PNG(800, 900, [240, 180, 240]));
+  const screen = own('SHOW_SCREEN', PNG(390, 844, [40, 90, 120])), photo = own('SHOW_PHOTO', PNG(900, 1200, [150, 110, 90])), meme = own('SHOW_MEME', PNG(1000, 800, [90, 90, 60])), lepas = own('SHOW_CUT', PNG(800, 900, [240, 180, 240], true));
   const SIZES = [{ n: 'hp', w: 390, h: 844 }, { n: 'setengah', w: 716, h: 767 }, { n: 'laptop', w: 1366, h: 768 }];
   if (process.env.ONLY) SIZES.splice(0, 3, ...SIZES.filter(x => x.n === process.env.ONLY));
   const one = async (dev, scheme, port) => {
