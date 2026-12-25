@@ -199,3 +199,10 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); margin: 
   .rs-list > .cols > .col > .h2:first-child::before { background: var(--fg); }
 }
 @media (min-width: 600px) { #view > .rs > .rs-bar .help { color: #fff; } }   /* on the black band */
+
+/* Drop zones (seret.js): shown while a picture is dragged over the page. */
+#drop { position: fixed; inset: 0; z-index: 90; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; padding: 24px; background: var(--bg, var(--surface)); pointer-events: none; }
+#drop[hidden] { display: none; }
+#drop > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 2px dashed var(--border-strong); border-radius: var(--r-md); background: var(--surface); font-size: 1.25rem; }
+#drop > .on { background: var(--fg); color: var(--surface); border-style: solid; border-color: var(--fg); }
+@media (pointer: coarse), (max-width: 599px) { .no-hp { display: none; } }

@@ -79,7 +79,7 @@ else {
     const legacy = createHq({ sql, pure: P, now: () => t, rules: rules(P), fetch: async () => { throw new Error('no network'); } });
     const hq2 = createHq2({ sql, pure: P, legacy, now: () => t });
     await sql`insert into hq_settings (key, value) values ('SESSION_SECRET', ${sql.json('s'.repeat(64))}), ('PIN_HASH', ${sql.json(await legacy.hashSecret('pin-pemilik'))}), ('CONTENT_HELPER_HASH', ${sql.json(await legacy.hashSecret('pin-pembantu'))})`;
-    const srv = createKonten({ sql, files, rules: K, write: require('../adapters/konten-write.js'), riset: require('../adapters/konten-riset.js'), papers: o.papers, ai: { makeEngine: Ai.makeEngine, names: Ai.aiName, fetch: o.ai || (async () => { throw new Error('no network'); }), encKey: o.noSecret ? '' : ENC }, now: () => t, pushKey: 'PUB', send: async (m) => { sent.push(m); return typeof answer === 'function' ? answer(m) : answer; } });
+    const srv = createKonten({ sql, files, rules: K, write: require('../adapters/konten-write.js'), riset: require('../adapters/konten-riset.js'), papers: o.papers, web: o.web || (async () => { throw new Error('no network'); }), ai: { makeEngine: Ai.makeEngine, names: Ai.aiName, fetch: o.ai || (async () => { throw new Error('no network'); }), encKey: o.noSecret ? '' : ENC }, now: () => t, pushKey: 'PUB', send: async (m) => { sent.push(m); return typeof answer === 'function' ? answer(m) : answer; } });
     const raw = (fn, ...args) => srv.handle(JSON.stringify({ fn, args }));
     const login = async pin => { const r = await raw('kontenLogin', pin); if (!r.ok) throw new Error(r.error); return r.data.token; };
     const as = async (pin) => { let tok = await login(pin); const f = async (fn, ...a) => { const r = await raw(fn, tok, ...a); if (!r.ok) throw new Error(r.error); return r.data; }; f.tok = tok; return f; };
@@ -357,6 +357,23 @@ else {
     assert.equal((await owner('kontenPicSave', a.id, { name: 'Squat', ok: true })).filter(x => x.id === a.id)[0].ok, true);
     assert.equal((await owner('kontenPicRemove', m.id)).length, 3); assert.equal(await files.get('konten', m.id), null);
     await assert.rejects(owner('kontenPicAdd', { type: 'foto', name: 'x', data: 'data:image/svg+xml;base64,PHN2Zz4=' }), /JPG/);
+  });
+
+  test('a picture from another website: only public https addresses, redirects checked, only pictures', async () => {
+    const seen = [], bytes = Buffer.from(PNG.split(',')[1], 'base64'), pic = (h) => new Response(bytes, { headers: h || { 'content-type': 'image/png' } }), to = l => new Response(null, { status: 302, headers: { location: l } });
+    const world = { 'https://a.example/kucing.png': () => pic(), 'https://a.example/pindah': () => to('/kucing.png'), 'https://a.example/dalam': () => to('http://169.254.169.254/latest'), 'https://a.example/putar': () => to('/putar'),
+      'https://a.example/halaman': () => new Response('<html>', { headers: { 'content-type': 'text/html; charset=utf-8' } }), 'https://a.example/x.svg': () => pic({ 'content-type': 'image/svg+xml' }), 'https://a.example/hilang': () => new Response('', { status: 404 }),
+      'https://a.example/besar': () => new Response(new ReadableStream({ pull(c) { c.enqueue(new Uint8Array(1024 * 1024)); } }), { headers: { 'content-type': 'image/jpeg' } }) };
+    const { owner, helper, raw } = await setup({ web: async (u, i) => { seen.push([u, i]); return world[u] ? world[u]() : Promise.reject(new TypeError('dns')); } });
+    assert.equal((await owner('kontenPicUrl', 'https://a.example/kucing.png')).data, PNG); assert.equal((await helper('kontenPicUrl', 'http://a.example/pindah#x')).data, PNG);
+    assert.deepEqual(seen.map(x => x[0]), ['https://a.example/kucing.png', 'https://a.example/pindah', 'https://a.example/kucing.png']);
+    assert.ok(seen.every(x => x[1].redirect === 'manual' && Object.keys(x[1].headers).sort().join() === 'accept,user-agent' && !/xnk|zan/i.test(JSON.stringify(x[1].headers))));
+    seen.length = 0;
+    for (const u of ['dalam', 'putar', 'x.svg', 'hilang', 'tidak-ada']) await assert.rejects(owner('kontenPicUrl', 'https://a.example/' + u), /tidak bisa diambil/, u);
+    await assert.rejects(owner('kontenPicUrl', 'https://a.example/halaman'), /link halaman/); await assert.rejects(owner('kontenPicUrl', 'https://a.example/besar'), /terlalu besar/);
+    assert.ok(seen.every(x => x[0].startsWith('https://a.example/')), 'the inner address was never opened'); seen.length = 0;
+    for (const u of ['', 'ftp://a.example/x', 'file:///etc/passwd', 'https://127.0.0.1/', 'https://2130706433/', 'https://[::1]/', 'https://localhost/', 'https://db.internal/', 'https://a.example:8443/', 'https://u:p@a.example/', 'https://x.supabase.co/rest', 'https://satu/']) await assert.rejects(owner('kontenPicUrl', u), /tidak bisa diambil/, u);
+    assert.equal(seen.length, 0); assert.equal((await raw('kontenPicUrl', 'x', 'https://a.example/kucing.png')).auth, true);
   });
 
   test('AI keys: backup, own choice, model, automatic, daily check, no secret on the server', async () => {

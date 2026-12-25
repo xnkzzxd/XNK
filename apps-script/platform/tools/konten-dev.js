@@ -96,6 +96,7 @@ async function start(port, o) {
   const app = createKontenApp({ sql, files, coaches: async () => 12, run: (fn, args, layer) => eng.instance({ tenant: '_', sheets: {}, props: {}, cache: {}, layer }).lookup(fn)(...args) });
   const ai = fakeAi({ [GEM(1)]: { tier: 'paid' }, [GEM(2)]: { tier: 'free' }, [GROQ(1)]: { tier: 'free' } }, reply);
   const K = createKonten({ app, riset: require(path.join(HERE, 'adapters', 'konten-riset.js')), papers: require(path.join(HERE, 'adapters', 'konten-papers.js')), sql, files, rules: require(path.join(HERE, 'konten', 'rules.js')), write: require(path.join(HERE, 'adapters', 'konten-write.js')),
+    web: async (u) => { const x = (o && o.web || {})[u]; if (!x) throw new Error('no network'); return new Response(x, { headers: { 'content-type': 'image/png' } }); },
     ai: { makeEngine: Ai.makeEngine, names: Ai.aiName, encKey: crypto.randomBytes(32).toString('base64'), fetch: (u, i) => (/ebi\.ac\.uk/.test(u) ? Promise.resolve(new Response(JSON.stringify({ resultList: { result: [/query=DOI/.test(u) ? PAPER2 : PAPER] } }))) : ai(u, i)) },
     pushKey: 'B' + 'x'.repeat(86), send: async (m) => { pushes.push(m); console.log('push →', m.payload.title, m.payload.body); return 'ok'; } });
   const ask = async (tok, fn, ...a) => { const r = await K.handle(JSON.stringify({ fn, args: fn === 'kontenLogin' ? a : [tok].concat(a) })); if (!r.ok) throw new Error(fn + ': ' + r.error); return r.data; };
