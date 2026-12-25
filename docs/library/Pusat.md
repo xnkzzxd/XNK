@@ -75,7 +75,8 @@ terisi hari demi hari sejak versi ini terpasang.
 
 ## Yang dicek setiap pagi
 
-Server menjawab; versi Library = versi terbaru (tag `lib-v<N>`); trigger `runReminderTick` terpasang tepat satu;
+Server menjawab (versi Library tidak dicek lagi sejak 2026-12-25: semua coach di mesin baru; coach sign-up yang
+sedang dihapus dilewati sampai H-3); trigger `runReminderTick` terpasang tepat satu;
 bila pengingat menyala, tick terakhir < 3 jam; **kuota Google hari ini dan kemarin** (T-2253) di bawah 70 % untuk email
 (batas `QUOTA_MAIL`, bawaan 100), UrlFetch (`QUOTA_FETCH`, 20.000) dan menit trigger (`QUOTA_TRIGGER_MIN`, 90) —
 batas bisa ditimpa di Script Properties XNK HQ. Ada masalah = **satu email** ke pemilik dengan daftar coach dan

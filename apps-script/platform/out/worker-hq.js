@@ -259,10 +259,11 @@ function createHq(o) {
     try { await hubDispatch(S, { aksi, slug }); return 'ok'; } catch (e) { return errMsg(e).slice(0, 100) + '. ' + manual; }
   }
 
-  /** Newest Library tag lib-v<N> of the XNK repo: {version, commit, at}; kept 1 hour (1 minute when `fresh`). */
-  async function latestLib(S, fresh) {
+  /** Newest Library tag lib-v<N> of the XNK repo: {version, commit, at}; kept 1 hour. Shown on the dashboard only: every
+   *  coach runs on the engine, so an older Library is no longer a problem to report. */
+  async function latestLib(S) {
     const c = S.set.LATEST_LIB || null;
-    if (c && now() - c.at < (fresh ? 60 * 1000 : 3600 * 1000)) return c;
+    if (c && now() - c.at < 3600 * 1000) return c;
     try {
       const repo = setting(S, 'XNK_REPO', 'xnkzzxd/XNK');
       const r = await http(S, 'https://api.github.com/repos/' + repo + '/git/matching-refs/tags/lib-v', { headers: gh(S) });
@@ -353,9 +354,13 @@ function createHq(o) {
 
   // ── Checks ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-  async function checkOne(S, slug, latest) {
+  /** A sign-up coach closed by "Hapus coach": the engine refuses every call until day 30, so there is nothing to check. */
+  const closed = c => !!(c.out && c.out.kind === 'hapus');
+
+  async function checkOne(S, slug) {
     const c = S.coaches[slug];
     const st = { at: iso(), ok: false, problems: [], data: null };
+    if (closed(c)) { st.ok = true; return st; }
     try {
       const j = await ask(S, await execOf(S, slug), { fn: 'hubStatus', args: [c.secret] });
       if (!j || !j.ok) throw new Error(j && j.error ? j.error : 'tanpa jawaban');
@@ -370,11 +375,6 @@ function createHq(o) {
       st.ok = st.problems.length === 0;
       return st;
     }
-    if (latest && d.lib && d.lib.commit && d.lib.commit !== latest.commit) {
-      const fresh = await latestLib(S, true);
-      if (fresh) { latest.version = fresh.version; latest.commit = fresh.commit; }
-    }
-    if (latest && d.lib && d.lib.commit && d.lib.commit !== latest.commit) st.problems.push('Library tertinggal (terbaru v' + latest.version + ').');
     if (!d.triggers || d.triggers.runReminderTick !== 1) st.problems.push('Trigger pengingat ' + (d.triggers && d.triggers.runReminderTick ? 'terpasang ' + d.triggers.runReminderTick + ' kali' : 'tidak terpasang') + '.');
     if (d.reminders && d.reminders.enabled) {
       const last = new Date(d.reminders.lastTickAt || 0).getTime();
@@ -396,12 +396,12 @@ function createHq(o) {
   }
 
   async function checkAll(S, only) {
-    const latest = await latestLib(S), out = {};
+    const out = {};
     for (const slug of Object.keys(S.coaches).sort()) {
       if (only && slug !== only) continue;
       const c = S.coaches[slug];
       if (c.out && c.out.done) continue;
-      out[slug] = await checkOne(S, slug, latest);
+      out[slug] = await checkOne(S, slug);
       c.status = out[slug];
       touch(S, slug);
       histPush(S, slug, out[slug]);
@@ -721,7 +721,7 @@ function createHq(o) {
     const out = {};
     for (const slug of Object.keys(S.coaches).sort()) {
       const probs = [], o = S.coaches[slug].out;
-      if (o && o.done) continue;
+      if ((o && o.done) || closed(S.coaches[slug])) continue;
       try { await subRemind(S, slug); } catch (e) { probs.push('Email pengingat langganan gagal (' + errMsg(e).slice(0, 100) + ').'); }
       try { await trialRemind(S, slug); } catch (e) { probs.push('Email pengingat masa coba gagal (' + errMsg(e).slice(0, 100) + ').'); }
       const r = await subSync(S, slug, true);
