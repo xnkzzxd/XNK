@@ -106,9 +106,10 @@
     return fetch(ENGINE, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ fn: fn, args: args || [] }), credentials: 'omit' })
       .then(function (r) { return r.json(); }).catch(function () { throw net(); })
       .then(function (j) {
-        if (j && j.ok) return j.data;
+        var same = args && args[0] && args[0] === tok();   // a late answer must not undo a logout or a newer login
+        if (j && j.ok) { if (j.token && same) put(KEY, j.token); return j.data; }
         var m = (j && j.error) || 'Terjadi kesalahan.';
-        if (j && j.auth) { put(KEY, ''); show(); }
+        if (j && j.auth && (same || !tok())) { put(KEY, ''); show(); }
         if (/sibuk/.test(m)) throw net(m);
         var e = new Error(m); e.auth = !!(j && j.auth); throw e;
       });
@@ -794,7 +795,7 @@
       var src = p.sources || [], qs = ASKED[p.key];
       box.innerHTML = '<div class="two"><div>' + h2('Riset', 'riset') + '<div class="card">' + src.map(function (x) {
         return '<div class="row paper"><a class="grow" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer"><span class="t6">' + esc(x.answer || x.title) + '</span><span class="sub">' + esc([STR[x.strength], x.studies ? x.studies + ' studi' : '', x.by + ' ' + x.year].filter(Boolean).join(' · ')) + '</span></a>' + sw(x.pick, 'ai-src', 'Pakai ' + x.by + ' ' + x.year, ' data-v="' + esc(x.id) + '"') + '</div>';
-      }).join('') + (src.length ? '' : '<div class="empty">' + esc(o.fail || (o.topic === false ? 'Ide ini tidak butuh riset.' : 'Tidak ada riset yang kuat. AI tidak akan membuat klaim.')) + '</div>') + '<button type="button" class="row" data-act="ai-riset">' + icon('again', 20) + '<span class="grow t6">Cari riset lagi</span></button><button type="button" class="row" data-act="ai-pick">' + icon('book', 20) + '<span class="grow t6">Pilih dari database</span>' + chev() + '</button></div></div>' +
+      }).join('') + (src.length ? '' : '<div class="empty">' + esc(o.fail || (o.topic === false ? (kindOf(E.d) === 'xnk' ? 'Fitur aplikasi tidak butuh riset.' : 'Ide ini tidak butuh riset.') : 'Tidak ada riset yang kuat. AI tidak akan membuat klaim' + (kindOf(E.d) === 'xnk' ? ' soal tubuh.' : '.'))) + '</div>') + '<button type="button" class="row" data-act="ai-riset">' + icon('again', 20) + '<span class="grow t6">Cari riset lagi</span></button><button type="button" class="row" data-act="ai-pick">' + icon('book', 20) + '<span class="grow t6">Pilih dari database</span>' + chev() + '</button></div></div>' +
         '<div>' + h2('Ceritamu', 'cerita') + '<div class="form">' + (qs && !E.d.answers ? qs.map(function (q) { return fld(esc(q), '<textarea class="in" rows="2" style="min-height:72px" maxlength="500" data-q="' + esc(q) + '"></textarea>'); }).join('') : fld('Cerita nyata untuk post ini', '<textarea class="in" id="a-story" rows="4" maxlength="1500">' + esc(E.d.answers) + '</textarea>')) + '</div></div></div>';
     }
     aiSay(W ? W.say : '');

@@ -112,7 +112,7 @@ else {
   });
 
   test('login: roles, HQ tokens refused, wrong PINs counted together with HQ, a new PIN ends the sessions', async () => {
-    const { raw, legacy, owner, helper, clock } = await setup();
+    const { raw, legacy, hq2, owner, helper, clock } = await setup();
     const hqTok = (await legacy.handle(JSON.stringify({ fn: 'pusatLogin', args: ['pin-pemilik'] }))).data.token;
     for (const bad of ['', 'x', hqTok, owner.tok.replace('owner', 'helper'), helper.tok.replace('helper', 'owner'), helper.tok.replace(/\.(\d+)\./, (m, n) => '.' + (Number(n) + 1) + '.')]) {
       const r = await raw('kontenBoot', bad); assert.deepEqual([r.ok, r.auth], [false, true]);
@@ -126,8 +126,18 @@ else {
     await sql`delete from hq_settings where key = 'CONTENT_HELPER_HASH'`;   // helper removed
     assert.equal((await raw('kontenBoot', helper.tok)).auth, true);
     assert.match((await raw('kontenLogin', 'pin-pembantu')).error, /PIN salah/);
-    clock.set(at('2027-01-23', '10:00'));
-    assert.equal((await raw('kontenBoot', owner.tok)).auth, true, '30 days');
+    // 90 days from the last visit: a login older than a day is renewed, an unused one ends.
+    assert.equal((await raw('kontenBoot', owner.tok)).token, undefined, 'fresh login: nothing to renew');
+    clock.set(at('2027-03-20', '10:00'));
+    const kept = (await raw('kontenBoot', owner.tok)).token;
+    assert.ok(kept && kept !== owner.tok);
+    clock.set(at('2027-03-24', '10:00'));
+    const old = await raw('kontenBoot', owner.tok); assert.deepEqual([old.auth, old.token], [true, undefined], '90 days');
+    clock.set(at('2027-06-10', '10:00'));
+    assert.ok((await raw('kontenBoot', kept)).token);
+    const hqNow = (await legacy.handle(JSON.stringify({ fn: 'pusatLogin', args: ['pin-pemilik'] }))).data.token;
+    assert.ok((await hq2.handle(JSON.stringify({ fn: 'hqLogoutAll', args: [hqNow] }))).ok);
+    assert.equal((await raw('kontenBoot', kept)).auth, true, 'HQ "Keluar di semua perangkat" ends Konten too');
   });
 
   test('owner: write, plan, approve, publish, move and delete', async () => {
@@ -247,14 +257,15 @@ else {
     await owner('kontenMediaAdd', p.id, { data: PNG, design: { tpl: 's-title', f: { title: 'Dari desain' } } });
     ai.calls.length = 0;
     await helper('kontenAiWrite', 'caption', { idea: 'x', id: p.id });
-    assert.match(ai.calls.at(-1).body, /Dari desain/);
+    const asks = re => ai.calls.filter(x => re.test(x.body)).at(-1).body;   // what the writer was asked; the editor comes after it
+    assert.match(asks(/menulis caption/), /Dari desain/);
     // So are its notes; the texts the owner approved show the AI the owner's own voice (never a draft).
     const facts = await owner('kontenSave', Object.assign({}, POST, { cid: 'c2', status: 'draf', caption: 'Ini masih draf', notes: 'Dipakai 3 coach' }));
     await helper('kontenAiWrite', 'threads', { idea: 'x', id: facts.id });
-    assert.match(ai.calls.at(-1).body, /Dipakai 3 coach/);
+    assert.match(asks(/menulis post Threads/), /Dipakai 3 coach/); assert.match(asks(/pemeriksa fakta/), /Dipakai 3 coach/, 'the notes prove an app line');
     await owner('kontenSave', Object.assign({}, POST, { cid: 'c3', status: 'siap', caption: 'Tulisanku sendiri, apa adanya.' }));
     await helper('kontenAiWrite', 'threads', { idea: 'x' });
-    assert.match(ai.calls.at(-1).body, /Contoh tulisan:.*Tulisanku sendiri/); assert.doesNotMatch(ai.calls.at(-1).body, /Ini masih draf/);
+    assert.match(asks(/menulis post Threads/), /Contoh tulisan:.*Tulisanku sendiri/); assert.doesNotMatch(asks(/menulis post Threads/), /Ini masih draf/);
     // An answer that cannot be read is asked once more, then said plainly.
     answers.caption = 'bukan json';
     ai.calls.length = 0;

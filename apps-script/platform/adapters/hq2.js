@@ -187,6 +187,14 @@ function createHq2(o) {
     const parts = String(token || '').split('.'), exp = Number(parts[0]);
     if (key.length < 32 || parts.length !== 2 || !exp || exp < now() || !eq(parts[1], await hmac(key, parts[0]))) throw new Error('AUTH: Sesi berakhir. Masuk lagi.');
   }
+  /** Lost phone or laptop: a new signing key ends every login of XNK HQ and XNK Konten at once (both read it per call). */
+  async function hqLogoutAll(token) {
+    await requireOwner(token);
+    const a = new Uint8Array(32); crypto.getRandomValues(a);
+    await locked(async (tx) => { await tx`update hq_settings set value = ${tx.json(Array.from(a, x => x.toString(16).padStart(2, '0')).join(''))} where key = 'SESSION_SECRET'`; });
+    await log('', 'Keluar di semua perangkat');
+    return { out: true };
+  }
   async function locked(fn) { return sql.begin(async (tx) => { await tx`select pg_advisory_xact_lock(${LOCK})`; return fn(tx); }); }
   const has = async (tx, t) => (await tx`select to_regclass(${t}) is not null as ok`)[0].ok;
 
@@ -1218,21 +1226,23 @@ function createHq2(o) {
     hqPlanSave, hqFreeSave, hqFreeStop, hqDiscSave, hqDiscStop, hqTrialSave,
     hqPaySave, hqPayDelete, hqProof, hqProofDecide,
     hqCodeSave, hqCodeDelete, hqCodeApply, hqBannerSave, hqBannerStop,
-    hqHealth, hqHealthAlert,
+    hqHealth, hqHealthAlert, hqLogoutAll,
     hqChatSave, hqChatDelete, hqChatLog,
     hqNoteSave, hqNoteDone, hqNoteDelete,
   };
   const owns = fn => typeof fn === 'string' && Object.prototype.hasOwnProperty.call(API, fn);
 
-  /** body = '{"fn": "hq…", "args": […]}' → {ok, data} | {ok:false, error, auth}. */
+  /** body = '{"fn": "hq…", "args": […]}' → {ok, data, token?} | {ok:false, error, auth}. token = the renewed login. */
   async function handle(body) {
     try {
       const raw = String(body || '');
       if (!raw || raw.length > 20000) throw bad('Permintaan tidak valid.');
       const req = JSON.parse(raw);
       if (!owns(req.fn)) throw bad('Permintaan tidak valid.');
-      const data = await API[req.fn](...(Array.isArray(req.args) ? req.args : []));
-      return { ok: true, data };
+      const args = Array.isArray(req.args) ? req.args : [];
+      const data = await API[req.fn](...args);   // every function checks the token first
+      const token = await legacy.renew(args[0]).catch(() => '');
+      return token ? { ok: true, data, token } : { ok: true, data };
     } catch (err) {
       const msg = errMsg(err);
       return { ok: false, error: msg.replace(/^AUTH: /, ''), auth: msg.indexOf('AUTH: ') === 0 };

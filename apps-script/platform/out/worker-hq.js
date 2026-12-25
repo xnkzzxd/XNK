@@ -23,6 +23,8 @@ const ENGINE_EXEC_RE = /^https:\/\/[a-z0-9]{20}\.supabase\.co\/functions\/v1\/xn
 const OLD_INFO_MS = 10 * 60 * 1000;
 const HUBJSON_MS = 10 * 60 * 1000;
 const DAILY_HOUR = 6;   // 06:00 WIB, like runPusatDaily
+const SESSION_MS = 90 * 864e5;         // a login lasts 90 days from the last visit (Zan, 2026-12-25), same as adapters/konten.js
+const RENEW_MS = 864e5;                // renewed at most once a day
 const DELETE_OWNER_DAY = 28;   // same day as DATAREQ.ownerDay in HapusAkun.gs (tested)
 const SETTINGS_PLAIN = ['PUSAT_EMAIL', 'PUSAT_WA', 'HUB_URL', 'HUB_REPO', 'XNK_REPO', 'QUOTA_MAIL', 'QUOTA_FETCH', 'QUOTA_TRIGGER_MIN',
   'GITHUB_TOKEN', 'PUSAT_PUSH_SECRET', 'PUSAT_OLD_URL'];
@@ -32,7 +34,7 @@ function pure(src) {
   const names = ['PUSAT_TIERS', 'PUSAT_TIER_KEYS', 'PUSAT_CYCLES', 'PUSAT_SETUP', 'PUSAT_EXTRA_COACH', 'PUSAT_THANKS_MONTHS', 'PUSAT_CYCLE_X',
     'PUSAT_PAY_KINDS', 'PUSAT_PAY_KEEP', 'PUSAT_PLAN_FEATURES', 'PUSAT_PLAN_LABELS', 'PUSAT_PLAN_TIER', 'PUSAT_PLAN_WARN_DAYS', 'PUSAT_PLAN_OLD_LIB',
     'PUSAT_RESERVED', 'PUSAT_SLUG_RE', 'PUSAT_EXEC_RE', 'PUSAT_SUB_GRACE_DAYS', 'PUSAT_SUB_REMIND', 'PUSAT_OUT_DAYS', 'PUSAT_OUT_WARN', 'PUSAT_OUT_NOTE',
-    'PUSAT_HIST_DAYS', 'PUSAT_QUOTA_WARN', 'PUSAT_QUOTA_DEFAULTS', 'PUSAT_TICK_LATE_MS', 'PUSHKICK_EVERY_MIN', 'PUSHKICK_HOURS', 'PUSAT_SESSION_MS',
+    'PUSAT_HIST_DAYS', 'PUSAT_QUOTA_WARN', 'PUSAT_QUOTA_DEFAULTS', 'PUSAT_TICK_LATE_MS', 'PUSHKICK_EVERY_MIN', 'PUSHKICK_HOURS',
     'cleanPlace_', 'subStatus_', 'dayDiff_', 'addMonths_', 'addDays_', 'validDate_', 'planOf_', 'tierFromPrice_', 'subNote_', 'brandOk_'];
   // eslint-disable-next-line no-new-func
   return new Function(src + '\n;return {' + names.map(n => n + ': ' + n).join(', ') + '};')();
@@ -336,8 +338,16 @@ function createHq(o) {
     const fail = guard(S, 'pin');
     if (!S.set.PIN_HASH) throw new Error('PIN XNK HQ belum diatur.');
     if (!(await checkSecret(S.set.PIN_HASH, pin))) { fail(); throw new Error('PIN salah.'); }
-    const exp = String(now() + P.PUSAT_SESSION_MS);
+    return newToken(S);
+  }
+  async function newToken(S) {
+    const exp = String(now() + SESSION_MS);
     return { token: exp + '.' + (await sign(S, exp)), exp: Number(exp) };
+  }
+  /** Every visit makes the login last 90 days again: a new token for a valid one older than a day, else ''. */
+  async function renew(token) {
+    if (!(Number(String(token || '').split('.')[0]) < now() + SESSION_MS - RENEW_MS)) return '';
+    return withState(async (S) => { await requireOwner(S, token); return (await newToken(S)).token; });
   }
 
   // ── Coach registration (coach setup wizard) ────────────────────────────────────────────────────────────────
@@ -1619,7 +1629,7 @@ function createHq(o) {
       return { ro: ro ? ro.error || 'ok' : '', plan: pl ? pl.error || 'ok' : '' };
     });
   }
-  return { handle, tick, importProps, hashSecret, call, syncCoach, payReqs: () => withState(S => payReqs(S)), planWant: slug => withState(S => planWant(S, slug)) };
+  return { handle, tick, renew, importProps, hashSecret, call, syncCoach, payReqs: () => withState(S => payReqs(S)), planWant: slug => withState(S => planWant(S, slug)) };
 }
 
 module.exports = { createHq, pure };
@@ -1815,6 +1825,14 @@ function createHq2(o) {
     const key = r.length ? String(r[0].value) : '';
     const parts = String(token || '').split('.'), exp = Number(parts[0]);
     if (key.length < 32 || parts.length !== 2 || !exp || exp < now() || !eq(parts[1], await hmac(key, parts[0]))) throw new Error('AUTH: Sesi berakhir. Masuk lagi.');
+  }
+  /** Lost phone or laptop: a new signing key ends every login of XNK HQ and XNK Konten at once (both read it per call). */
+  async function hqLogoutAll(token) {
+    await requireOwner(token);
+    const a = new Uint8Array(32); crypto.getRandomValues(a);
+    await locked(async (tx) => { await tx`update hq_settings set value = ${tx.json(Array.from(a, x => x.toString(16).padStart(2, '0')).join(''))} where key = 'SESSION_SECRET'`; });
+    await log('', 'Keluar di semua perangkat');
+    return { out: true };
   }
   async function locked(fn) { return sql.begin(async (tx) => { await tx`select pg_advisory_xact_lock(${LOCK})`; return fn(tx); }); }
   const has = async (tx, t) => (await tx`select to_regclass(${t}) is not null as ok`)[0].ok;
@@ -2847,21 +2865,23 @@ function createHq2(o) {
     hqPlanSave, hqFreeSave, hqFreeStop, hqDiscSave, hqDiscStop, hqTrialSave,
     hqPaySave, hqPayDelete, hqProof, hqProofDecide,
     hqCodeSave, hqCodeDelete, hqCodeApply, hqBannerSave, hqBannerStop,
-    hqHealth, hqHealthAlert,
+    hqHealth, hqHealthAlert, hqLogoutAll,
     hqChatSave, hqChatDelete, hqChatLog,
     hqNoteSave, hqNoteDone, hqNoteDelete,
   };
   const owns = fn => typeof fn === 'string' && Object.prototype.hasOwnProperty.call(API, fn);
 
-  /** body = '{"fn": "hq…", "args": […]}' → {ok, data} | {ok:false, error, auth}. */
+  /** body = '{"fn": "hq…", "args": […]}' → {ok, data, token?} | {ok:false, error, auth}. token = the renewed login. */
   async function handle(body) {
     try {
       const raw = String(body || '');
       if (!raw || raw.length > 20000) throw bad('Permintaan tidak valid.');
       const req = JSON.parse(raw);
       if (!owns(req.fn)) throw bad('Permintaan tidak valid.');
-      const data = await API[req.fn](...(Array.isArray(req.args) ? req.args : []));
-      return { ok: true, data };
+      const args = Array.isArray(req.args) ? req.args : [];
+      const data = await API[req.fn](...args);   // every function checks the token first
+      const token = await legacy.renew(args[0]).catch(() => '');
+      return token ? { ok: true, data, token } : { ok: true, data };
     } catch (err) {
       const msg = errMsg(err);
       return { ok: false, error: msg.replace(/^AUTH: /, ''), auth: msg.indexOf('AUTH: ') === 0 };
@@ -2891,7 +2911,8 @@ module.exports = { USE_FEATURES, createHq2, rules, INACTIVE_NOTE, CHAT_TPL, CHAT
 // Zan posts by hand (O9): no social account is connected, the page prepares text and pictures and the push reminds.
 const WIB = 7 * 3600e3;
 const LOCK = 7177;                      // same advisory lock as adapters/hq.js: wrong PINs are counted together
-const SESSION_MS = 30 * 864e5;
+const SESSION_MS = 90 * 864e5;          // 90 days after each visit (Zan, 2026-12-25), same as adapters/hq.js
+const RENEW_MS = 864e5;                 // renewed at most once a day
 const FOLDER = 'konten';                // private storage folder; the name is reserved, no coach can have it
 const MAX_BODY = 9000000, MAX_FILE = 4 * 1024 * 1024, MAX_TEXT = 40000;
 const LATE_MS = 3 * 3600e3;             // a reminder that could not be sent on time still goes out within 3 hours
@@ -2957,18 +2978,19 @@ function createKonten(o) {
         await tx`insert into hq_settings (key, value) values ('FAIL_pin', ${tx.json(v)}) on conflict (key) do update set value = excluded.value`;
         return { error: 'PIN salah.' };
       }
-      const exp = String(now() + SESSION_MS);
-      return { token: ['k1', role, exp, await sign(K, role, exp)].join('.'), role };
+      return { token: await newToken(K, role), role };
     });
     if (r.error) throw new Error(r.error);
     return r;
   }
-  async function roleOf(token) {
+  async function newToken(K, role) { const exp = String(now() + SESSION_MS); return ['k1', role, exp, await sign(K, role, exp)].join('.'); }
+  /** {role, token}: token = the renewed login when this one is older than a day, else ''. */
+  async function session(token) {
     const p = String(token || '').split('.'), bad = new Error('AUTH: Sesi berakhir. Masuk lagi.');
     if (p.length !== 4 || p[0] !== 'k1' || !(Number(p[2]) > now())) throw bad;
     const K = await keys(sql);
     if (!hashOf(K, p[1]) || !eq(p[3], await sign(K, p[1], p[2]))) throw bad;
-    return p[1];
+    return { role: p[1], token: Number(p[2]) < now() + SESSION_MS - RENEW_MS ? await newToken(K, p[1]) : '' };
   }
 
   // ── Posts ──
@@ -3325,8 +3347,9 @@ function createKonten(o) {
     }
     if (step === 'style') {   // the owner's rules are checked without AI; the AI only adds what it noticed
       const own = Wr.styleCheck(style, q);
-      const r = await ask('style', Wr.stylePrompt(q), Wr.parseStyle, t0).catch(() => null);
-      return { issues: own.concat(r ? r.issues : []) };
+      const said = kind === 'xnk' ? Wr.slideLines(q.slides).map(l => l.text).concat(Wr.sentences(q.caption), Wr.sentences(q.threads)).filter((x, i, l) => !/\?$/.test(x) && l.indexOf(x) === i).slice(0, 40) : [];
+      const [r, found] = await Promise.all([ask('style', Wr.stylePrompt(q), Wr.parseStyle, t0).catch(() => null), editor(q, said, t0)]);
+      return { issues: own.concat(Wr.unproven(said, found), r ? r.issues : []) };
     }
     if (step === 'slide') {
       if (!q.slides[q.index]) throw new Error('Slide tidak ditemukan.');
@@ -3344,9 +3367,9 @@ function createKonten(o) {
     if (long.length) { const t = await ask('carousel', Wr.shortPrompt(q, long), Wr.parseTitles, t0).catch(() => null); if (t) Wr.shorten(c.slides, long, t); }
     return Object.assign(c, { issues: claims.concat(Wr.factCheck(Object.assign({}, q, { slides: c.slides, caption: '', threads: '' }))) });
   }
-  /** Coach posts: each line against the papers' own sentences. Without an answer the text stays as it was written. */
+  /** Each line against its proof: the papers' own sentences, or the list of what the app does (XNK posts). Without an answer the text stays as it was written. */
   async function editor(q, texts, t0) {
-    const a = q.kind === 'coach' && texts.length ? await ask('carousel', Wr.editPrompt(q, texts), Wr.parseEdit, t0).catch(() => null) : null;
+    const a = texts.length ? await ask('carousel', Wr.editPrompt(q, texts), Wr.parseEdit, t0).catch(() => null) : null;
     return Wr.judge(q, texts, a);
   }
   /** The full references go in the caption by themselves (never written by the AI). */
@@ -3358,7 +3381,7 @@ function createKonten(o) {
   // ── Research (Phase AQ): the AI proposes, konten-riset.js checks. Saved on the post. ──
   async function riset(role, p) {
     p = p && typeof p === 'object' ? p : {};
-    const id = need(p.id), h = await hunt({ title: clip(p.title, 120), idea: clip(p.idea, 600) }, Date.now());
+    const id = need(p.id), h = await hunt({ title: clip(p.title, 120), idea: clip(p.idea, 600), kind: R.KINDS[p.kind] ? p.kind : '' }, Date.now());
     return Object.assign(await sources(role, id, () => h.list), { found: h.found, proposed: h.proposed, topic: h.topic });
   }
   /** A question → checked papers: our own database first, then Europe PMC. Strong ones stay in the database. */
@@ -3528,9 +3551,10 @@ function createKonten(o) {
       if (BIG.concat(o.app ? o.app.big : []).indexOf(q.fn) === -1 && raw.length > MAX_TEXT) throw new Error('Teksnya terlalu panjang.');
       if (q.fn === 'kontenLogin') return { ok: true, data: await login(args[0]) };
       if (typeof q.fn !== 'string' || !Object.prototype.hasOwnProperty.call(API, q.fn)) throw new Error('Permintaan tidak valid.');
-      const role = await roleOf(args[0]);
+      const { role, token } = await session(args[0]);
       if (role !== 'owner' && OWNER_ONLY.concat(o.app ? o.app.owner : []).indexOf(q.fn) !== -1) throw new Error('Hanya pemilik yang bisa melakukan ini.');
-      return { ok: true, data: await API[q.fn](role, ...args.slice(1)) };
+      const data = await API[q.fn](role, ...args.slice(1));
+      return token ? { ok: true, data, token } : { ok: true, data };
     } catch (e) {
       let msg = String(e && e.message ? e.message : e);
       const auth = msg.indexOf('AUTH: ') === 0;
@@ -4549,6 +4573,77 @@ module.exports = { VERSION: '77594b89a4', LIST: [
 ] };
 
   })(m10, m10.exports);
+  var m11 = { exports: {} };
+  (function (module, exports) {
+'use strict';
+// XNK Konten: what the app really does (T-3659, docs/konten/README.md). A line about the app needs a line of this list, as a
+// line about the body needs a paper. The AI writer gets this list and may not add to it.
+//   [fact, plan, proof]   plan: '' = every plan, or the first plan that has it.
+//   proof = API functions of the coach app ('getOpenSlots clientBookSchedule'), or [file from the repo root, text in it].
+// tests/konten-fakta.test.js fails when a proof is gone from the app, a plan or a number is wrong. New feature = new line here.
+const PRO = 'Pro 30 ke atas', STUDIO = 'Studio';
+const PT = 'apps-script/pt-scheduler/';
+const LIST = [
+  ['XNK Coach adalah aplikasi untuk personal trainer, dibuat oleh seorang personal trainer.', '', ['docs/brand/README.md', 'personal trainer']],
+  // Booking and schedule
+  ['Klien booking sendiri di aplikasi tanpa chat: lihat jam kosong lalu pilih jam.', '', 'getOpenSlots clientBookSchedule'],
+  ['Klien bisa pindah jadwal sendiri.', '', 'clientRescheduleSchedule'],
+  ['Klien bisa booking jadwal rutin beberapa minggu sekaligus.', '', 'clientBookRecurring'],
+  ['Jadwal sesi klien bisa masuk ke Google Calendar atau kalender HP.', '', [PT + 'parts/app/10-catatan-sesi-fase-i2.part', 'buildIcs']],
+  ['Sistem menolak dua booking di jam yang sama, jadi jadwal tidak bentrok.', '', 'clientBookSchedule'],
+  ['Coach mengatur jam kerja, hari libur dan cuti sendiri.', '', 'saveCoachAvailability'],
+  ['Lama sesi bisa 30, 45, 60, 75, 90 atau 120 menit, jeda antar sesi 5, 10, 15 atau 30 menit.', '', [PT + 'src/DurasiSesi.gs', 'SESI_DURASI']],
+  ['Klien yang sakit atau pergi bisa ditahan dulu (cuti), klien juga bisa minta cuti sendiri.', '', 'setClientHold requestMyHold'],
+  ['Booking baru langsung jadi notifikasi di HP coach.', '', [PT + 'src/Notif.gs', 'booking']],
+  // Clients and sessions
+  ['Sisa sesi tiap klien terhitung otomatis dan langsung kelihatan di daftar klien.', '', 'completeSession'],
+  ['Klien minta perpanjang paket dari aplikasi, coach tinggal terima.', '', 'requestRenewal decideRenewal'],
+  ['Coach bisa mengunci fitur tertentu untuk klien tertentu.', '', 'setMemberLocks'],
+  ['Catatan sesi: apa yang dilatih dan fokus sesi berikutnya.', PRO, 'saveSessionNote'],
+  ['Klien memberi rating setelah sesi.', PRO, 'rateSession'],
+  // Training
+  ['Susun program latihan klien di satu layar, semua hari sekaligus, dan bisa salin dari klien lain.', '', 'saveMemberProgram'],
+  ['Library 1.486 gerakan latihan, lebih dari 400 di antaranya dengan video.', '', ['exercises/exercises.min.json', '"items"']],
+  ['Klien membuka program latihannya sendiri di HP dan mencatat set, kg dan rep.', '', 'getMyProgram logMyWorkout'],
+  ['Catatan latihan menampilkan angka latihan sebelumnya, timer istirahat dan rekor baru (PR).', '', 'getMyWorkout'],
+  ['Latihan bisa dicatat tanpa sinyal, terkirim sendiri saat sinyal kembali.', '', [PT + 'parts/app/01-awal.part', 'xnk_wl_queue']],
+  ['Coach dan klien melihat catatan latihan yang sama.', '', 'getMyDataVer getMemberDataVer'],
+  ['Klien bisa mengganti gerakan dengan pilihan yang mirip.', '', 'swapMyExercise'],
+  ['30 template program latihan siap pakai.', '', 'applyXnkTemplate'],
+  ['Coach menyimpan template programnya sendiri untuk dipakai ke klien lain.', PRO, 'saveProgramTemplate applyProgramTemplate'],
+  ['Program latihan otomatis yang bisa diubah coach.', PRO, 'regenerateProgram'],
+  ['Program klien bisa dikirim jadi PDF atau gambar, lengkap dengan cara tiap gerakan.', PRO, [PT + 'parts/app/48-kirim-program.part', 'pdfFromJpegs']],
+  ['Riwayat latihan dari Hevy bisa diimpor.', '', 'importHevyWorkouts'],
+  // Progress and food
+  ['Berat dan ukuran badan klien tercatat dan jadi grafik.', '', 'saveMemberMeasurement getMyProgress'],
+  ['Cara mengukur tiap bagian badan ada panduannya.', '', [PT + 'parts/app/21-cara-ukur.part', 'ukurOpen']],
+  ['Foto progres klien tersimpan privat.', PRO, 'uploadMyProgressPhoto'],
+  ['Asesmen dan tes kebugaran dengan grafik.', PRO, 'saveAssessment saveFitnessTests'],
+  ['Laporan progres klien jadi PDF.', PRO, 'getMemberReport'],
+  ['Rencana makan harian dengan target kalori dan protein, menu bisa ditukar, dan klien mencatat makannya.', PRO, 'getMyNutrition swapMyMenuItem logMyFood'],
+  ['Kartu latihan dan progres untuk dibagikan ke Instagram.', PRO, 'getMyShareData'],
+  // Money
+  ['Tagihan klien dan status bayarnya ada di satu tempat.', '', 'getBills savePayment'],
+  ['Klien mengirim bukti bayar di aplikasi, coach tinggal ketuk Terima.', '', 'submitMyPayProof decidePayClaim'],
+  ['Rekening dan QRIS coach tampil di aplikasi klien.', '', 'getMyPayInfo uploadPayQris'],
+  ['Invoice dan kuitansi langsung jadi, bisa dikirim ke klien.', PRO, [PT + 'parts/app/37-invoice-kuitansi.part', 'KW-']],
+  ['Pengeluaran, laba dan laporan keuangan coach.', PRO, 'saveExpense getFinanceOverview'],
+  // Getting clients
+  ['Jam kosong per hari, minggu atau bulan jadi poster siap bagikan.', '', 'getPosterSlots'],
+  ['Tiap coach punya halaman sendiri berisi paket, harga dan jam kosong untuk dibagikan.', '', 'getPriceListPublic getCoaches'],
+  ['Pengingat sesi untuk klien sudah tertulis, coach tinggal kirim lewat WhatsApp.', 'Starter ke atas', [PT + 'src/Plan.gs', "PLAN_BASIC_REMINDERS = ['sesi-besok'"]],
+  // Teams
+  ['Banyak coach dalam satu akun, tiap coach login sendiri.', STUDIO, 'setCoachPin'],
+  ['Kelas grup.', STUDIO, 'createClassGroup'],
+  ['Bagi hasil coach dihitung otomatis.', STUDIO, 'saveCoachShare'],
+  // Where and how much
+  ['Ada aplikasi Android, Windows dan Mac; di iPhone dipasang lewat Safari.', '', ['apps-script/platform/tools/build-aplikasi.js', 'Safari']],
+  ['Coach baru dapat 14 hari Pro gratis, lalu tetap gratis untuk 3 klien. Daftar di xnkcoach.id/daftar.', '', ['apps-script/platform/adapters/signup.js', 'TRIAL_DAYS']],
+];
+const text = x => x[0].replace(/\.$/, '') + (x[1] ? ' (paket ' + x[1] + ').' : '.');
+module.exports = { LIST, PRO, STUDIO, TEXTS: LIST.map(text) };
+
+  })(m11, m11.exports);
   var m6 = { exports: {} };
   (function (module, exports, require) {
 'use strict';
@@ -4557,8 +4652,9 @@ module.exports = { VERSION: '77594b89a4', LIST: [
 // fixed hashtags) is the owner's text in hq_content_settings, never typed here.
 
 const Rs = require('./konten-riset.js');   // build-worker.js hands it in on the engine
+const Fk = require('./konten-fakta.js');   // what the app really does: the proof for a line about the app (T-3659)
 const LAYOUTS = ['cut', 'photo', 'pic', 'phone', 'title', 'number', 'list', 'vs', 'end'];
-const PRODUCT = 'XNK Coach: aplikasi untuk personal trainer (jadwal, booking klien tanpa chat, sisa sesi, susun program latihan, catatan latihan, rencana makan, progres klien, poster jam kosong, keuangan, pengingat). Coach baru dapat 14 hari Pro gratis, lalu tetap gratis untuk 3 klien. Daftar di xnkcoach.id/daftar.';
+const PRODUCT = 'Daftar fitur XNK Coach (satu-satunya dasar klaim soal aplikasi, selain Catatan):\n' + Fk.TEXTS.map(x => '- ' + x).join('\n');
 // docs/brand/README.md, content pillars and "Bukti, bukan janji": what each pillar is about, and what may be claimed.
 const PILLAR = { data: 'The Data: ilmu latihan dan gizi dengan angka dan sumbernya', process: 'The Process: perjalanan klien, naik turunnya apa adanya', start: 'Start Here: untuk pemula, langkah pertama yang sederhana',
   roots: 'The Roots: cerita pribadi coach', built: 'Built by a Coach: di balik pembuatan aplikasi, kenapa sebuah fitur dibuat' };
@@ -4572,6 +4668,7 @@ const FACTS = `Aturan fakta (paling penting):
 - Pakai hanya fakta dari Ide, Catatan, Jawaban coach, Riset, dan daftar fitur (kalau ada). Jangan mengarang pengalaman, percakapan, angka, hasil klien, atau testimoni.
 - Cerita pribadi ("aku pernah", "dulu aku", "klienku") hanya boleh dari Jawaban coach. Kalau tidak ada Jawaban coach, jangan tulis cerita pribadi sama sekali; tulis situasi umum ("Kalau klien tanya sisa sesi...").
 - Klaim kesehatan, gizi, atau hasil latihan hanya dari Riset. Jangan melebihkan: kalau riset bilang "tidak menambah lagi", jangan tulis "percuma" atau "bahaya". Tanpa Riset: jangan sebut manfaat atau bahaya; ubah jadi pertanyaan.
+- Fitur aplikasi tidak butuh Riset, tapi hanya boleh dari daftar fitur atau Catatan: jangan menambah kemampuan atau angka lain, dan jangan bilang fitur aplikasi membuat badan berubah.
 - Angka dari Riset ditulis cara Indonesia (1.863 orang, 1,6 g). Jangan menulis daftar sumber: sumber ditambah otomatis.
 - Jangan menjanjikan hasil ("lebih cepat", "maksimal", "dijamin").
 - Kalimat pendek, satu ide. Bukan iklan: hindari "solusi", "kunci", "praktis", "Yuk", "sebagai personal trainer".`;
@@ -4622,7 +4719,7 @@ const slideList = slides => (slides || []).map((s, i) => (i + 1) + '. ' + slideT
 
 /** The idea → words to search papers with. Europe PMC is in English. tried = searches that found almost nothing. */
 function searchPrompt(p, tried) {
-  return { system: 'Kamu mencari riset untuk konten latihan dan gizi. ' + JSON_ONLY, json: true, maxTokens: 700, prompt: 'Judul: ' + (p.title || '-') + '\nIde: ' + (p.idea || p.title) + `
+  return { system: 'Kamu mencari riset untuk konten latihan dan gizi. ' + JSON_ONLY, json: true, maxTokens: 700, prompt: (p.kind === 'xnk' ? 'Post ini tentang XNK Coach, aplikasi untuk personal trainer. Fitur aplikasi, jadwal, booking, tagihan, menyusun program atau mencatat latihan di aplikasi, dan cara kerja coach tidak butuh riset: balas {"searches":[]}. Cari hanya kalau idenya bertanya apa yang terjadi pada tubuh.\n' : '') + 'Judul: ' + (p.title || '-') + '\nIde: ' + (p.idea || p.title) + `
 
 Tulis istilah pencarian bahasa Inggris untuk mencari meta-analisis dan panduan tentang pertanyaan utamanya.
 Satu pencarian = 2 atau 3 kelompok. Kelompok = 2–4 istilah yang artinya sama (1–3 kata per istilah). Buat 2 pencarian: yang tepat dan yang lebih umum.
@@ -4725,24 +4822,29 @@ function editPrompt(p, texts) {
   const l = picked(p);
   return { system: 'Kamu pemeriksa fakta dan editor bahasa Indonesia yang teliti. ' + JSON_ONLY, json: true, maxTokens: 3000, prompt: `Topik: ${p.title || p.idea}
 ${l.length ? 'Kutipan riset:\n' + l.map(x => x.quotes.map(q => '- ' + q).join('\n')).join('\n') : 'Riset: tidak ada.'}
-${p.answers ? 'Cerita nyata dari coach:\n' + p.answers + '\n' : ''}
+${isCoach(p) ? '' : PRODUCT + '\n'}${isCoach(p) || !p.notes ? '' : 'Catatan:\n' + p.notes + '\n'}${p.answers ? 'Cerita nyata dari coach:\n' + p.answers + '\n' : ''}
 Baris:
 ${texts.map((t, i) => (i + 1) + '. ' + t).join('\n')}
 
 Nilai SEMUA baris, satu per satu:
-- klaim: true kalau baris itu menyatakan sesuatu soal tubuh, otot, latihan, makanan, atau kesehatan sebagai fakta (juga akibat dan alasan, misal "sisanya jadi lemak"). Pertanyaan, ajakan, langkah menghitung, cerita, dan baris "Mitos: …" (memang dibantah): false.
-- bukti: untuk klaim, salin persis 4–12 kata dari Kutipan riset yang mengatakan hal YANG SAMA. Tidak ada yang mengatakannya: "".
+- klaim: true kalau baris itu menyatakan sesuatu soal tubuh, otot, latihan, makanan, atau kesehatan sebagai fakta (juga akibat dan alasan, misal "sisanya jadi lemak"). Pertanyaan, ajakan, langkah menghitung, cerita, dan baris "Mitos: …" (memang dibantah): false.${isCoach(p) ? '' : `
+- soal: "tubuh" untuk klaim di atas. "aplikasi" kalau baris itu menyatakan apa yang bisa dilakukan aplikasi XNK, angkanya, paketnya, atau harganya: klaim juga true. Selain itu "".`}
+- bukti: untuk klaim, salin persis 4–12 kata dari Kutipan riset yang mengatakan hal YANG SAMA. Tidak ada yang mengatakannya: "".${isCoach(p) ? '' : ' Untuk soal "aplikasi": salin 3–12 kata dari Daftar fitur atau Catatan, bukan dari riset.'}
 - janggal: true kalau ada kata yang salah pasang atau kalimatnya tidak wajar.
 - ganti: hanya kalau klaim tanpa bukti atau janggal: tulis ulang barisnya, sama pendeknya, tanpa klaim baru. Selain itu "".
-Balas: {"baris":[{"n":1,"klaim":false,"bukti":"","janggal":false,"ganti":""}]}` };
+Balas: {"baris":[{"n":1,"klaim":false,${isCoach(p) ? '' : '"soal":"",'}"bukti":"","janggal":false,"ganti":""}]}` };
 }
 function parseEdit(text) { const j = parseJson(text), l = Array.isArray(j) ? j : j && j.baris; return Array.isArray(l) && l.length ? l : null; }
-/** The editor's answers per line, checked: [{ bad: no paper says this, to: the better line or '' }]. A myth is there to be denied, so it needs no proof. */
+/**
+ * The editor's answers per line, checked: [{ bad: no proof, app: it is about the app, to: the better line or '' }]. A myth is there to be denied, so it needs no proof.
+ * Body: words of a chosen paper. App: words of the feature list or the owner's notes, and every number in them. The AI can't call a body claim an app line: bodyClaim() has the last word.
+ */
 function judge(p, texts, answers) {
-  const quotes = picked(p).reduce((l, x) => l.concat(x.quotes), []);
+  const quotes = picked(p).reduce((l, x) => l.concat(x.quotes), []), said = isCoach(p) ? [] : Fk.TEXTS.concat([p.notes, p.answers].filter(Boolean));
   return texts.map((t, i) => {
-    const a = (answers || []).filter(x => x && Math.round(Number(x.n)) === i + 1)[0] || {}, bad = a.klaim === true && !/^\s*mitos\b/i.test(t) && !quotes.some(q => Rs.holds(q, a.bukti)), to = clip(a.ganti, 300);
-    return { bad, to: (bad || a.janggal === true) && to && to !== t && to.length <= Math.max(60, t.length * 1.8) ? to : '' };
+    const a = (answers || []).filter(x => x && Math.round(Number(x.n)) === i + 1)[0] || {}, app = !isCoach(p) && a.soal === 'aplikasi' && !bodyClaim(t);
+    const bad = a.klaim === true && !/^\s*mitos\b/i.test(t) && !(app ? said.some(q => Rs.holds(q, a.bukti)) && !Rs.unsupported(t, [], said.join('\n')).length : quotes.some(q => Rs.holds(q, a.bukti))), to = clip(a.ganti, 300);
+    return Object.assign({ bad, to: (bad || a.janggal === true) && to && to !== t && to.length <= Math.max(60, t.length * 1.8) ? to : '' }, app ? { app } : null);
   });
 }
 /** The texts of a carousel that can be judged and replaced one by one. */
@@ -4755,6 +4857,7 @@ function slideLines(slides) {
   });
   return out;
 }
+const noProof = (text, r) => '"' + text + '" ' + (r.app ? 'belum ada di daftar fitur. Kalau benar, tulis di Catatan' : 'tidak ada di riset yang dipilih');
 /** Puts the better lines in place when they fit the drawing. → what the owner must look at. Changes slides. */
 function editSlides(slides, lines, found) {
   const left = [];
@@ -4762,7 +4865,7 @@ function editSlides(slides, lines, found) {
     const s = slides[l.i], r = found[n]; let to = r.to;
     if (to && l.f === 'headline') to = calm(clip(to, 90)); else if (to && l.f !== 'body') { const side = half(l.text)[1]; to = clip(side && !half(to)[1] ? side + ': ' + to : to, 60); if (side && half(to)[1] !== side) to = ''; }
     if (to && l.f !== 'body' && wordsIn(half(to)[2]) > TITLE_WORDS) to = '';
-    if (to) { if (typeof l.f === 'number') s.points[l.f] = to; else s[l.f] = to; } else if (r.bad) left.push('Slide ' + (l.i + 1) + ': "' + l.text + '" tidak ada di riset yang dipilih');
+    if (to) { if (typeof l.f === 'number') s.points[l.f] = to; else s[l.f] = to; } else if (r.bad) left.push('Slide ' + (l.i + 1) + ': ' + noProof(l.text, r));
   });
   return left;
 }
@@ -4770,13 +4873,15 @@ function editSlides(slides, lines, found) {
 const sentences = t => (String(t || '').match(/[^\n.!?]+(?:[.!?](?=\S)[^\n.!?]*)*[.!?]*/g) || []).map(x => x.trim()).filter(x => x.length > 12).slice(0, 20);
 function editText(text, lines, found) {
   const left = [];
-  lines.forEach((l, n) => { if (found[n].to) text = text.split(l).join(found[n].to); else if (found[n].bad) left.push('"' + clip(l, 90) + '" tidak ada di riset yang dipilih'); });
+  lines.forEach((l, n) => { if (found[n].to) text = text.split(l).join(found[n].to); else if (found[n].bad) left.push(noProof(clip(l, 90), found[n])); });
   return { text, left };
 }
+/** Lines the owner wrote that have no proof, named but never changed. */
+const unproven = (texts, found) => texts.map((t, i) => (found[i].bad ? noProof(clip(t, 90), found[i]) : '')).filter(Boolean).slice(0, 5);
 function stylePrompt(p) {
   return { system: 'Kamu editor gaya tulisan XNK. Periksa teks terhadap aturan ini:\n' + (p.style || '(belum ada aturan)') + '\n' + JSON_ONLY, json: true, maxTokens: 500,
     prompt: 'Slide:\n' + (slideList(p.slides) || '-') + '\n\nCaption:\n' + (p.caption || '-') + '\n\nThreads:\n' + (p.threads || '-') +
-      '\n\nCari yang melanggar aturan, klaim kesehatan tanpa sumber, cerita atau angka yang terdengar dikarang, atau kalimat yang kaku, hype, dan seperti iklan. Maksimal 3 catatan pendek.\nBalas: {"ok":true/false,"issues":["..."]}' };
+      '\n\nCari yang melanggar aturan, klaim soal tubuh atau kesehatan tanpa sumber, cerita atau angka yang terdengar dikarang, atau kalimat yang kaku, hype, dan seperti iklan. Maksimal 3 catatan pendek.' + (isCoach(p) ? '' : ' Fitur dan angka aplikasi XNK sudah dicek terpisah dan tidak butuh sumber: jangan dicatat.') + '\nBalas: {"ok":true/false,"issues":["..."]}' };
 }
 
 // ── Answers ──
@@ -4858,6 +4963,14 @@ const COUNTDOWN = /hitung mundur|tinggal \d+ (?:hari|jam)|hari terakhir|sisa \d+
 // A benefit or harm of food or training (docs/brand/README.md: "Klaim kesehatan selalu dengan sumber").
 const TOPIC = /\b(?:sarapan|makan|nutrisi|gizi|protein|kalori|karbo\w*|lemak|tidur|cardio|kardio|latihan|olahraga|gym|otot|suplemen|kreatin|puasa)\b/i;
 const CLAIM = /\b(?:penting|bikin|menyebabkan|mencegah|cegah|meningkatkan|menurunkan|mempercepat|membakar|bakar|terbukti|performa|lemes|lemas|cedera|sembuh|kunci)\b/i;
+// A line about the app: it names a part of the app and doesn't say that a body changes ("Bikin program latihan klien, tinggal salin").
+const APP = /\b(?:xnk|aplikasi\w*|fitur\w*|program\w*|jadwal\w*|booking|dicatat|catat\w*|mencatat|grafik\w*|poster\w*|pdf|invoice|kuitansi|tagihan|layar|library|template|rencana makan|notifikasi|pengingat|laporan|panel|salin|video(?:nya)?|gerakan)\b/i;
+const BODY = /\b(?:otot\w*|lemak|massa|kekuatan|kuat|badan|berat|tubuh|tulang|jantung|hormon|metabolisme|kalori|protein|karbo\w*|nutrisi|gizi|suplemen|kreatin|creatine|sarapan|puasa|tidur|cedera|sembuh|performa|stamina|lemes|lemas|pegal|nyeri|sehat|kesehatan|kurus|langsing|hasil(?:nya)?|progres(?:nya)?)\b/i;
+const EFFECT = /\b(?:nambah|bertambah|menambah|naik|naikin|menaikkan|turun|nurunin|tumbuh|hilang|gede|gedein|bagus|cepat|cepet|perlu|harus|wajib)\b/i;
+const MAKES = /\bbikin(?:in)?\s+(?=(?:program|jadwal|poster|grafik|invoice|kuitansi|tagihan|laporan|template|catatan|rencana|menu|target|kartu)\b)/gi;   // making a thing in the app, not an effect
+const bodyClaim = s => { const t = String(s).replace(MAKES, ''); return BODY.test(t) && (CLAIM.test(t) || EFFECT.test(t)); };
+const appLine = s => APP.test(s) && !bodyClaim(s);
+const lines = t => String(t || '').split(/\n|[.?!]+(?=\s|$)/).map(x => x.trim()).filter(Boolean);   // 1.486 stays one number
 const esc = w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const STORY = /\b(?:dulu aku|aku (?:dulu|pernah|sempat|sering|biasa)|klien ?ku|klien aku|muridku|pengalamanku|kemarin aku|waktu aku|pas aku)\b/i;
 /** What the facts rules forbid and a machine can see: a story nobody told, a number nobody gave. ([] = fine) p = {slides, caption, threads, answers, notes, idea, title, sources, kind}. */
@@ -4866,11 +4979,14 @@ function factCheck(p) {
   longTitles(p.slides).forEach(x => out.push('Judul slide ' + (x.i + 1) + ' lebih dari ' + TITLE_WORDS + ' kata: "' + x.text + '"'));
   const own = [p.answers, p.notes, p.idea, p.title].filter(Boolean).join('\n'), m = !String(p.answers || '').trim() && STORY.exec(text);
   if (m && !STORY.test(own)) out.push('Cerita yang belum kamu tulis: "' + m[0] + '"');
-  const src = picked(p);
-  if (src.length || text.split(/[\n.?!]+/).some(x => TOPIC.test(x) && /\d/.test(x))) {
-    const n = Rs.unsupported(text, src, own + (isCoach(p) ? '' : '\n' + PRODUCT));
-    if (n.length) out.push('Angka tanpa sumber: ' + n.slice(0, 4).map(x => String(x).replace('.', ',')).join(', '));
+  const src = picked(p), all = lines(text.replace(/^\s*sumber\s*:.*$/gim, '')), rest = all.filter(x => !appLine(x)), say = n => n.slice(0, 4).map(x => String(x).replace('.', ',')).join(', ');
+  if (src.length || rest.some(x => TOPIC.test(x) && /\d/.test(x))) {
+    let n = Rs.unsupported(rest.join('\n'), src, own);
+    if (n.length && !isCoach(p)) { const known = Rs.numbers(PRODUCT, 'id'), body = Rs.numbers(rest.filter(x => TOPIC.test(x) || BODY.test(x)).join('\n'), 'id'); n = n.filter(x => known.indexOf(x) === -1 || body.indexOf(x) !== -1); }   // "Gratis 14 hari" is on the list; "14 set per otot" isn't
+    if (n.length) out.push('Angka tanpa sumber: ' + say(n));
   }
+  const appNums = Rs.unsupported(all.filter(x => appLine(x) && TOPIC.test(x)).join('\n'), [], own + '\n' + PRODUCT);
+  if (appNums.length) out.push('Angka aplikasi yang belum ada di daftar fitur: ' + say(appNums) + '. Kalau benar, tulis di Catatan');
   return out;
 }
 function styleCheck(style, p) {
@@ -4886,13 +5002,13 @@ function styleCheck(style, p) {
   if (caption && caption.toLowerCase().indexOf(cta.toLowerCase()) === -1) out.push('CTA ' + cta + ' belum ada di caption');
   const max = style.emoji === 'tanpa' ? 0 : style.emoji === 'bebas' ? Infinity : 1, n = (all.match(/\p{Extended_Pictographic}/gu) || []).length;
   if (n > max) out.push('Emoji terlalu banyak (' + n + ')');
-  if (!/\bsumber\s*:/i.test(all) && !picked(p).length && all.split(/[\n.?!]+/).some(x => TOPIC.test(x) && CLAIM.test(x))) out.push('Klaim kesehatan perlu sumber (cari riset dulu)');
+  if (!/\bsumber\s*:/i.test(all) && !picked(p).length && all.split(/[\n.?!]+/).some(x => TOPIC.test(x) && CLAIM.test(x) && !appLine(x))) out.push('Klaim kesehatan perlu sumber (cari riset dulu)');
   return factCheck(p).concat(out);
 }
 
-module.exports = { TITLE_WORDS, longTitles, shortPrompt, shorten, parseTitles, editPrompt, parseEdit, judge, slideLines, editSlides, sentences, editText, PILLAR, LAYOUTS, KIND, COACH_STYLE, searchPrompt, pickPrompt, readPrompt, askPrompt, parseSearch, parsePick, parseAsk, factCheck, EMOJI, PANJANG, cleanStyle, styleText, listOf, carouselPrompt, captionPrompt, threadsPrompt, slidePrompt, stylePrompt, parseJson, parseCarousel, parseSlide, parseCaption, parseThreads, parseStyle, styleCheck };
+module.exports = { unproven, appLine, bodyClaim, TITLE_WORDS, longTitles, shortPrompt, shorten, parseTitles, editPrompt, parseEdit, judge, slideLines, editSlides, sentences, editText, PILLAR, LAYOUTS, KIND, COACH_STYLE, searchPrompt, pickPrompt, readPrompt, askPrompt, parseSearch, parsePick, parseAsk, factCheck, EMOJI, PANJANG, cleanStyle, styleText, listOf, carouselPrompt, captionPrompt, threadsPrompt, slidePrompt, stylePrompt, parseJson, parseCarousel, parseSlide, parseCaption, parseThreads, parseStyle, styleCheck };
 
-  })(m6, m6.exports, function () { return m9.exports; });
+  })(m6, m6.exports, function (f) { return /fakta/.test(f) ? m11.exports : m9.exports; });
   var m7 = { exports: {} };
   (function (module, exports) {
 // T-3552 (docs/apps/T-3552-owner-health.md): the Kesehatan page of XNK HQ and its email alert.
