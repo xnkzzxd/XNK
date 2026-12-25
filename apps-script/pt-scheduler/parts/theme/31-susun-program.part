@@ -72,6 +72,7 @@
 .pb-same { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
 .pb-same .input { min-height: 48px; }
 #pbs-err { margin-bottom: 10px; }
+.pb-tq { min-height: 48px; margin-bottom: 14px; border-color: var(--pb-edge); }
 .pb-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
 .pb-tpl { display: flex; align-items: center; border-top: 1px solid var(--pb-edge); }
 .pb-tpl:first-child { border-top: 0; }
@@ -91,11 +92,13 @@
 /* Jam kerja: lembar asli, garis dan teks kecil lebih tegas */
 #modal-coach-hours :is(.card-flat, .select, .btn-outline) { border-color: color-mix(in srgb, var(--fg) 46%, var(--surface)); }
 #modal-coach-hours :is(.hint, .li-sub, .label) { color: var(--fg-2); font-size: var(--fs-sm); }
-@media (max-width: 767px) { .pb-tools .pb-wide { display: none; } .pb-tools .btn { flex: 1; } .pb.own .pb-tools .btn { flex: none; } }
+@media (max-width: 767px) { .pb-tools .pb-wide { display: none; } .pb-tools .btn { flex: 1; } .pb.own .pb-tools .btn { flex: none; }
+  .pb:not(.own) .pb-tools .pb-undo { flex: none; width: 48px; padding: 0; } .pb:not(.own) .pb-undo span { display: none; } }
 @media (min-width: 768px) {
   .sheet.pb { width: min(100%, max(560px, calc(var(--pb-n, 1) * 332px + 48px))); height: auto; max-height: calc(100dvh - 48px - var(--kb)); }
   .sheet.pb.own { width: min(560px, 100%); }
   .pb-form { padding: 4px 24px 0; }
+  .pb-tools .btn { padding: 0 9px; }
   .pb:not(.own) .pb-day-more { display: none; }
   /* Satu kolom per hari; tiap hari punya gulirannya sendiri. */
   .pb:not(.own) .pb-board:not(.is-empty) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(296px, 1fr); grid-template-rows: minmax(0, 1fr); align-items: start; overflow-y: hidden; }

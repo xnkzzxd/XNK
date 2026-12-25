@@ -21,6 +21,7 @@ or reuse another client's program.
 5. **Good start values:** the coach's last sets, reps and rest for that exercise with this client, else 3 × 8–12, 90 s.
 6. **Copy:** a day to another day · a day duplicated · the whole program from another client of this coach · a program to another client
    (asks before replacing) · a template (own or Template XNK).
+   Since 2026-12-25 **Template** is its own button in the tool row, and the list has a search box (all levels and equipment).
 7. **Change several lines:** "Terapkan ke semua" for sets, reps or rest within a day.
 8. **Move** an exercise by drag inside or between days; ↑/↓ and "Pindah ke hari…" for touch and keyboard.
 9. **Undo** for delete, copy and replace (10 steps). A draft per client is kept on the device (`xnk_prog_draft:<id>`), cleared on save and logout.
