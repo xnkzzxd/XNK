@@ -231,6 +231,10 @@ async function webview(app, code) {
   await sleep(1000);
   sh('input tap 540 1200');
   const moved = await until(() => onPage(app, 'document.readyState === "complete" && !window.__lama && (window.__baru = 1)'), 60000);
+  // After a real tap the PIN field opens the keyboard, and the first back only closes that (as on every phone).
+  const keyboard = () => /mInputShown=true/.test(sh('dumpsys input_method | grep -m1 mInputShown || true'));
+  await sleep(4000);
+  if (keyboard()) { sh('input keyevent KEYCODE_BACK'); await until(() => !keyboard(), 10000); await sleep(1000); }
   sh('input keyevent KEYCODE_BACK');
   const back = await until(() => onPage(app, 'document.readyState === "complete" && !window.__baru && location.href'), 30000);
   check(app.name, 'back button goes back', !!moved && !!back && back.startsWith(app.home) && !/[?&]uji=1/.test(back) && topPkg() === app.id, (moved ? 'moved' : 'did not move') + ' → ' + back);
