@@ -1240,6 +1240,19 @@ async function contrastReport(page) {
     check(now.length === 2 && now[0].length === 3 && !/\d kg/.test(txt) && txt.includes('4 × 6–10') && txt.includes('Superset') && (await page.textContent('body')).includes('disalin tanpa beban'), 'copy from a client: days, sets, reps and superset, never the weights');
     await undo(page);
     check(JSON.stringify(await names(page)) === b4, 'copy from a client: one undo brings the old program back');
+    // 7b. Tombol Template + cari: menemukan template di semua level dan alat, dimuat ke papan.
+    await page.click('#pb-tpl-open'); await page.waitForSelector('#pbs-tpl .pb-two');
+    await page.selectOption('#pbs-tpl select[aria-label="Level"]', 'lanjutan');
+    await page.type('#pbs-tq', 'legs push'); await page.waitForTimeout(150);
+    const found = await page.locator('#pbs-tpl .pb-two ~ .cpm-list .cpm-row b').allTextContents();
+    check(found.length >= 2 && found.every(x => x.startsWith('Push Pull Legs')) && await page.evaluate(() => document.activeElement.id === 'pbs-tq' && document.querySelector('#pbs-tpl select').value === ''), 'templates: the search finds every level, words in any order, and keeps the keyboard open ' + JSON.stringify(found));
+    await page.fill('#pbs-tq', 'zzz'); check((await page.textContent('#pbs-tpl')).includes('Tidak ada template yang cocok.'), 'templates: a search without results says so');
+    await page.fill('#pbs-tq', 'di rumah'); await page.waitForTimeout(100);
+    const home = await page.textContent('#pbs-tpl .pb-two ~ .cpm-list .cpm-row');
+    await page.click('#pbs-tpl .pb-two ~ .cpm-list .cpm-row'); await page.waitForTimeout(500);
+    check(/Badan & band|Dumbbell di rumah/.test(home) && (await names(page)).length > 0 && JSON.stringify(await names(page)) !== b4 && !(await visible(page, '#sheet-prog')), 'templates: a home template shows its equipment and loads with it');
+    await undo(page);
+    check(JSON.stringify(await names(page)) === b4, 'templates: one undo brings the old program back');
     // 8. Salin ke klien lain: bertanya dulu bila programnya diganti.
     await page.click(S + 'button[aria-label="Menu program"]'); await page.waitForTimeout(300);
     await page.click('#sheet-prog .cpm-row:has-text("Salin ke klien lain")'); await page.waitForTimeout(150);
