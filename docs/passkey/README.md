@@ -37,6 +37,6 @@ A passkey belongs to one web address: one made on coachvin.my.id does not work o
 ## Release
 1. Merge after the owner's OK on the screenshots; new engine pin on xnk-prod ([apps/Release.md](../apps/Release.md)).
 2. Set `PASSKEY_ENABLED=true` for `xnk` only. The owner tries iPhone Home Screen, the Android app and the Windows app.
-3. After the owner's yes: every coach, and an answer on the Bantuan page.
+3. Done 2026-12-26: works on the owner's Android phone, then on for every coach (also new sign-ups, `adapters/signup.js`), with an answer on the Bantuan page. iPhone and the Windows app are not yet tried on a real device.
 
 Way back: remove `PASSKEY_ENABLED`; everyone uses the PIN again.

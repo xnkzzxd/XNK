@@ -205,6 +205,7 @@ function tenantProps(f, o) {
     NOTIF_EMAIL_REMINDERS: 'on',                // paid plans and the trial; Free sends none (Plan.gs _planMailOk_)
     NOTIF_PUSH_ALERTS: 'true',                  // no Telegram on the engine (Design.md, T-3123)
     DATA_REQUESTS_ENABLED: 'true',              // the Privacy page promises Hapus akun, correction and download (Zan, 2026-12-24)
+    PASSKEY_ENABLED: 'true',                    // T-3700: fingerprint / face login beside the PIN, on for every coach (Zan, 2026-12-26)
     PUSH_VAPID_PUBLIC: o.vapidPublic || '',     // the hub's key; the engine signs with the private one from Vault
     PUSH_RELAY_SECRET: randHex(16),
     ...(o.tour ? { COACH_TOUR: 'baru' } : {}),   // T-3181: first-steps guide (Vault xnk_tour_on)
