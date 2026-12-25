@@ -104,6 +104,7 @@
     ticket: 'M2 9a3 3 0 0 0 0 6v3a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3a3 3 0 0 0 0-6V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2zM13 5v2M13 17v2M13 11v2',
     megaphone: 'M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13',
     bank: 'M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-6 10 6z', mail: 'M3 5h18v14H3zM3 6l9 7 9-7',
+    phones: 'M2 5h14v4M2 5v11h9M1 19h10M14 11h8v11h-8zM17 19h2',
     logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9', userPlus: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M16 11h6',
     link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7', history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',
     chat: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z', check: 'M20 6L9 17l-5-5',
@@ -118,14 +119,17 @@
   function opts(list, cur) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
 
   // ── Server ─────────────────────────────────────────────────────────────────────────────────────────────────────
-  function tok() { try { return sessionStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
-  function setTok(v) { try { if (v) sessionStorage.setItem(KEY, v); else sessionStorage.removeItem(KEY); } catch (e) { /* private mode */ } }
+  // The login stays on this device: 90 days from the last visit, renewed by the server (Zan, 2026-12-25).
+  function tok() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+  function setTok(v) { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) { /* private mode */ } }
   function rpc0(fn, args) {
+    var used = args && args[0];
     return fetch(ENGINE, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ fn: fn, args: args || [] }), credentials: 'omit' })
       .then(function (r) { return r.json(); }, function () { throw new Error('Tidak tersambung. Coba lagi sebentar.'); })
       .then(function (j) {
-        if (j && j.ok) return j.data;
-        if (j && j.auth) { setTok(''); show(); }
+        var same = used && used === tok();   // a late answer must not undo a logout or a newer login
+        if (j && j.ok) { if (j.token && same) setTok(j.token); return j.data; }
+        if (j && j.auth && (same || !tok())) { setTok(''); show(); }
         throw new Error((j && j.error) || 'Terjadi kesalahan.');
       });
   }
@@ -365,7 +369,8 @@
       '<div class="row">' + tile('mail') + '<span class="grow t6">Email laporan</span><span class="val ell" style="max-width:55%">' + esc(s.email || '-') + '</span></div>' +
       '<div class="row">' + tile('history') + '<span class="grow t6">Cek harian</span><span class="val">' + esc(s.daily && s.daily.hq ? dShort(s.daily.hq) + ' · 06:00' : 'Belum jalan') + '</span></div>' +
       '<a class="row" href="https://xnk.web.id/adminxnk/" target="_blank" rel="noopener" style="text-decoration:none">' + tile('link') + '<span class="grow t6">HQ lama</span>' + chev() + '</a>' +
-      '<button type="button" class="row" data-act="logout">' + tile('logout') + '<span class="grow t6">Keluar</span></button></div>';
+      '<button type="button" class="row" data-act="logout">' + tile('logout') + '<span class="grow t6">Keluar</span></button>' +
+      '<button type="button" class="row red" data-act="logout-all">' + tile('phones', true) + '<span class="grow t6">Keluar di semua perangkat</span></button></div>';
     // Inside the Android app only (T-3550): check for and install a newer APK.
     var app = window.xnkAppCard ? window.xnkAppCard.html({ primary: 'btn primary', plain: 'btn ghost', wrap: function (title, sub, btn) {
       return '<div class="card" style="margin-top:12px"><div class="row">' + tile('download') + '<span class="grow"><span class="t6">' + title + '</span><span class="sub" role="status">' + sub + '</span></span>' + btn + '</div></div>';
@@ -808,6 +813,10 @@
     openSheet(kind, title, '<div class="card pad" style="font-size:.9375rem;line-height:1.5">' + esc(text) + '</div>' + (kind === 'pin' ? '' : '<div style="margin-top:12px">' + notifyRow() + '</div>') +
       '<div class="btns"><button type="button" class="btn ' + (danger ? 'danger-fill' : 'primary') + '" data-act="' + kind + '-go">' + esc(btn) + '</button></div>');
   }
+  function sheetLogoutAll() {
+    openSheet('logout-all', 'Keluar di semua perangkat', '<div class="card pad" style="font-size:.9375rem;line-height:1.5">HQ dan Konten keluar di semua HP dan laptop, termasuk perangkat ini. Masuk lagi dengan PIN.</div>' +
+      '<div class="btns"><button type="button" class="btn danger-fill" data-act="logout-all-go">Keluar semua</button></div>');
+  }
   function sheetClose() {
     var c = cur();
     openSheet('close-acc', 'Tutup akun', '<div class="card pad" style="font-size:.9375rem;line-height:1.5">Akun jadi baca saja, backup akhir dibuat. Data dihapus otomatis hari ke-30.</div>' +
@@ -947,6 +956,8 @@
       case 'close': closeSheet(); break;
       case 'retry': load(el.getAttribute('data-what')); render(); break;
       case 'logout': setTok(''); show(); break;
+      case 'logout-all': sheetLogoutAll(); break;
+      case 'logout-all-go': el.disabled = true; call('hqLogoutAll').then(function () { setTok(''); show(); toast('Semua perangkat sudah keluar.'); }, function (e) { el.disabled = false; toast(e.message, 'bad'); }); break;
       case 'coach': closeSheet(true); go('coach', slug); break;
       case 'seg': S.seg = el.getAttribute('data-seg'); render(); break;
       case 'copy': (navigator.clipboard ? navigator.clipboard.writeText(el.getAttribute('data-text')) : Promise.reject()).then(function () { toast('Link disalin.'); }, function () { toast(el.getAttribute('data-text')); }); break;

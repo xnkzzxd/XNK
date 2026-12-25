@@ -112,7 +112,7 @@ else {
   });
 
   test('login: roles, HQ tokens refused, wrong PINs counted together with HQ, a new PIN ends the sessions', async () => {
-    const { raw, legacy, owner, helper, clock } = await setup();
+    const { raw, legacy, hq2, owner, helper, clock } = await setup();
     const hqTok = (await legacy.handle(JSON.stringify({ fn: 'pusatLogin', args: ['pin-pemilik'] }))).data.token;
     for (const bad of ['', 'x', hqTok, owner.tok.replace('owner', 'helper'), helper.tok.replace('helper', 'owner'), helper.tok.replace(/\.(\d+)\./, (m, n) => '.' + (Number(n) + 1) + '.')]) {
       const r = await raw('kontenBoot', bad); assert.deepEqual([r.ok, r.auth], [false, true]);
@@ -126,8 +126,18 @@ else {
     await sql`delete from hq_settings where key = 'CONTENT_HELPER_HASH'`;   // helper removed
     assert.equal((await raw('kontenBoot', helper.tok)).auth, true);
     assert.match((await raw('kontenLogin', 'pin-pembantu')).error, /PIN salah/);
-    clock.set(at('2027-01-23', '10:00'));
-    assert.equal((await raw('kontenBoot', owner.tok)).auth, true, '30 days');
+    // 90 days from the last visit: a login older than a day is renewed, an unused one ends.
+    assert.equal((await raw('kontenBoot', owner.tok)).token, undefined, 'fresh login: nothing to renew');
+    clock.set(at('2027-03-20', '10:00'));
+    const kept = (await raw('kontenBoot', owner.tok)).token;
+    assert.ok(kept && kept !== owner.tok);
+    clock.set(at('2027-03-24', '10:00'));
+    const old = await raw('kontenBoot', owner.tok); assert.deepEqual([old.auth, old.token], [true, undefined], '90 days');
+    clock.set(at('2027-06-10', '10:00'));
+    assert.ok((await raw('kontenBoot', kept)).token);
+    const hqNow = (await legacy.handle(JSON.stringify({ fn: 'pusatLogin', args: ['pin-pemilik'] }))).data.token;
+    assert.ok((await hq2.handle(JSON.stringify({ fn: 'hqLogoutAll', args: [hqNow] }))).ok);
+    assert.equal((await raw('kontenBoot', kept)).auth, true, 'HQ "Keluar di semua perangkat" ends Konten too');
   });
 
   test('owner: write, plan, approve, publish, move and delete', async () => {
