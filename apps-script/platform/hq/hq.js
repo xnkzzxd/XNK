@@ -17,7 +17,7 @@
   var METHOD = { transfer: 'Transfer', qris: 'QRIS', tunai: 'Tunai' };
   var KIND = { langganan: 'Langganan', setup: 'Biaya setup', lifetime: 'Lifetime', putus: 'Sekali bayar' };
 
-  var S = { tab: 'home', coach: '', page: '', seg: 'wait', q: '', filter: 'all', sort: 'new', home: null, coaches: null, detail: {}, money: null, sys: null, health: null, err: {} };
+  var S = { tab: 'home', coach: '', page: '', seg: 'wait', q: '', filter: 'all', sort: 'new', home: null, coaches: null, chat: [], detail: {}, money: null, sys: null, health: null, err: {} };
 
   // ── Small helpers ──────────────────────────────────────────────────────────────────────────────────────────────
   function $(id) { return document.getElementById(id); }
@@ -106,6 +106,7 @@
     bank: 'M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-6 10 6z', mail: 'M3 5h18v14H3zM3 6l9 7 9-7',
     logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9', userPlus: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M16 11h6',
     link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7', history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',
+    chat: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z', check: 'M20 6L9 17l-5-5',
     pulse: 'M22 12h-4l-3 9L9 3l-3 9H2',
   };
   function icon(n, size, sw) { return '<svg width="' + (size || 18) + '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + IC[n] + '"/></svg>'; }
@@ -136,7 +137,7 @@
     if (inflight[what]) return inflight[what];
     var p;
     if (what === 'home') p = call('hqHome').then(function (d) { S.home = d; });
-    else if (what === 'coaches') p = call('hqCoaches').then(function (d) { S.coaches = d.coaches || []; });
+    else if (what === 'coaches') p = call('hqCoaches').then(function (d) { S.coaches = d.coaches || []; S.chat = d.chat || []; });
     else if (what === 'money') p = call('hqMoney').then(function (d) { S.money = d; });
     else if (what === 'sys') p = call('hqSystem').then(function (d) { S.sys = d; });
     else if (what === 'health') p = call('hqHealth').then(function (d) { S.health = d; });
@@ -195,10 +196,14 @@
     if (t.kind === 'sehat') return '<button type="button" class="row" data-act="health">' + tile('pulse', true) + '<span class="grow"><span class="t">Kesehatan</span><span class="sub">' + esc(t.text) + '</span></span>' + (t.n > 1 ? '<span class="tag bad">' + t.n + '</span>' : chev()) + '</button>';
     var name = t.name || nameOf(t.slug);
     if (t.kind === 'bukti') return '<button type="button" class="row" data-act="proof" data-slug="' + esc(t.slug) + '" data-id="' + esc(t.id) + '">' + tile('receipt') + '<span class="grow"><span class="t">Bukti bayar</span><span class="sub">' + esc(name + ' · ' + tierName(t.tier) + ' · ' + rp(t.amount, t.cur)) + '</span></span><span class="tag">Cek</span></button>';
-    if (t.kind === 'penuh') return '<button type="button" class="row" data-act="coach" data-slug="' + esc(t.slug) + '">' + tile('alert', true) + '<span class="grow"><span class="t">Klien penuh</span><span class="sub">' + esc(name + ' · ' + t.plan + ' ' + t.used + '/' + t.max) + '</span></span>' + chev() + '</button>';
+    if (t.kind === 'penuh') return withChat(t.slug, 'penuh', '<button type="button" class="row" data-act="coach" data-slug="' + esc(t.slug) + '">' + tile('alert', true) + '<span class="grow"><span class="t">Klien penuh</span><span class="sub">' + esc(name + ' · ' + t.plan + ' ' + t.used + '/' + t.max) + '</span></span></button>');
     var label = t.kind === 'trial' ? 'Trial habis' : t.kind === 'gratis' ? 'Akses gratis habis' : t.kind === 'telat' ? 'Telat bayar' : 'Jatuh tempo';
-    var sub = name + ' · ' + dShort(t.date) + (t.amount ? ' · ' + rpShort(t.amount) : '');
-    return '<button type="button" class="row" data-act="coach" data-slug="' + esc(t.slug) + '">' + tile(t.kind === 'trial' ? 'clock' : t.kind === 'gratis' ? 'gift' : 'calendar', t.kind === 'telat') + '<span class="grow"><span class="t">' + label + '</span><span class="sub">' + esc(sub) + '</span></span>' + daysTag(t.days) + '</button>';
+    var sub = name + ' · ' + dShort(t.date) + (t.amount ? ' · ' + rpShort(t.amount, t.cur) : '');
+    return withChat(t.slug, t.kind === 'gratis' ? 'trial' : t.kind, '<button type="button" class="row" data-act="coach" data-slug="' + esc(t.slug) + '">' + tile(t.kind === 'trial' ? 'clock' : t.kind === 'gratis' ? 'gift' : 'calendar', t.kind === 'telat') + '<span class="grow"><span class="t">' + label + '</span><span class="sub">' + esc(sub) + '</span></span>' + daysTag(t.days) + '</button>');
+  }
+  /** A to-do row with a chat button beside it (its own button, so the row still opens the coach). */
+  function withChat(slug, tpl, row) {
+    return '<div class="row-w">' + row + '<button type="button" class="icon-btn" data-act="chat" data-slug="' + esc(slug) + '" data-tpl="' + tpl + '" aria-label="Chat ' + esc(nameOf(slug)) + '">' + icon('chat', 20) + '</button></div>';
   }
   function growthCard(g) {
     var max = Math.max(1, Math.max.apply(null, g.weeks)), bars = g.weeks.map(function (v, i) {
@@ -286,7 +291,7 @@
     var hero = '<div class="hero">' + RING + '<div class="who"><span class="ava">' + esc(ini(c.name)) + '</span><span class="grow" style="flex:1;min-width:0"><span class="ell" style="display:block;font-weight:800;font-size:1.125rem">' + esc(c.name) + '</span><span class="soft ell" style="display:block">app.xnkcoach.id/' + esc(c.slug) + '</span></span>' + tagHtml(c.tag) + '</div>' +
       '<div class="lbl" style="margin-top:20px">Paket</div><div class="big plan">' + esc(c.plan) + '</div><div class="soft" style="margin-top:6px">' + esc(dueTxt(c)) + (c.bill != null && c.bill !== c.price && c.price ? ' · bayar ' + esc(rp(c.bill)) : '') + '</div>' +
       (perks.length ? '<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">' + perks.map(function (p) { return '<span class="tag">' + esc(p) + '</span>'; }).join('') + '</div>' : '') +
-      (c.out ? '' : '<div class="acts"><button type="button" class="btn light" data-act="pay-new" data-slug="' + esc(c.slug) + '">Catat bayar</button><button type="button" class="btn dim" data-act="plan">Ubah paket</button></div>') + '</div>';
+      (c.out ? '' : '<div class="acts"><button type="button" class="btn light go-chat" data-act="chat" data-slug="' + esc(c.slug) + '">Chat</button><button type="button" class="btn dim" data-act="pay-new" data-slug="' + esc(c.slug) + '">Catat bayar</button><button type="button" class="btn dim" data-act="plan">Ubah paket</button></div>') + '</div>';
     var stats = '<div class="card cells c4" style="margin-top:12px">' +
       '<div><div class="sub">Klien aktif</div><div class="big num">' + esc(clientsTxt(c)) + '</div></div>' +
       '<div><div class="sub">Terakhir aktif</div><div class="v">' + esc(rel(c.last)) + '</div></div>' +
@@ -356,6 +361,7 @@
     var banner = '<div class="card">' + (b ? '<div class="row"><span class="grow"><span class="t">' + esc(b.text) + '</span><span class="sub">' + esc((TG[b.target] || b.target) + (b.until ? ' · sampai ' + dShort(b.until) : '')) + '</span></span><button type="button" class="btn bad" style="min-height:44px;padding:0 6px" data-act="banner-stop" data-id="' + esc(b.id) + '">Hentikan</button></div>' : '') +
       '<button type="button" class="row" data-act="banner">' + tile('megaphone') + '<span class="grow t">' + (b ? 'Ganti banner' : 'Tulis banner') + '</span>' + chev() + '</button></div>';
     var set = '<div class="card"><button type="button" class="row" data-act="payinfo">' + tile('bank') + '<span class="grow t6">Rekening &amp; QRIS</span><span class="val">' + esc(pi.bank || 'Belum diisi') + '</span>' + chev() + '</button>' +
+      '<button type="button" class="row" data-act="tpls">' + tile('chat') + '<span class="grow t6">Template chat</span>' + chev() + '</button>' +
       '<div class="row">' + tile('mail') + '<span class="grow t6">Email laporan</span><span class="val ell" style="max-width:55%">' + esc(s.email || '-') + '</span></div>' +
       '<div class="row">' + tile('history') + '<span class="grow t6">Cek harian</span><span class="val">' + esc(s.daily && s.daily.hq ? dShort(s.daily.hq) + ' · 06:00' : 'Belum jalan') + '</span></div>' +
       '<a class="row" href="https://xnk.web.id/adminxnk/" target="_blank" rel="noopener" style="text-decoration:none">' + tile('link') + '<span class="grow t6">HQ lama</span>' + chev() + '</a>' +
@@ -475,7 +481,7 @@
     else if (S.tab === 'coach') { if (S.coach) load('coach:' + S.coach, !!S.detail[S.coach]); load('coaches', !!S.coaches); }
     else if (S.tab === 'money') { load('money', !!S.money); if (!S.coaches) load('coaches', true); }
     else if (S.page === 'health') { load('health', !!S.health); if (!S.coaches) load('coaches', true); }
-    else load('sys', !!S.sys);
+    else { load('sys', !!S.sys); if (!S.coaches) load('coaches', true); }
   }
 
   // ── Toast ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -540,7 +546,7 @@
   function mergeRow(c) {
     if (!S.coaches) return;
     var i = -1; S.coaches.forEach(function (r, j) { if (r.slug === c.slug) i = j; });
-    var keep = {}; ['slug', 'name', 'email', 'source', 'panel', 'tier', 'plan', 'cycle', 'price', 'bill', 'due', 'state', 'days', 'trial', 'free', 'discount', 'clients', 'last', 'since', 'inactive', 'hidden', 'out', 'tag', 'groups'].forEach(function (k) { keep[k] = c[k]; });
+    var keep = {}; ['slug', 'name', 'email', 'source', 'panel', 'tier', 'plan', 'cycle', 'price', 'bill', 'due', 'state', 'days', 'trial', 'free', 'discount', 'clients', 'last', 'since', 'inactive', 'hidden', 'out', 'tag', 'groups', 'cur', 'chat'].forEach(function (k) { keep[k] = c[k]; });
     if (i === -1) S.coaches.push(keep); else S.coaches[i] = keep;
   }
   function patchCoach(slug, fields) {
@@ -553,6 +559,7 @@
   function sheetPlus() {
     openSheet('plus', 'Tambah', '<div class="card">' +
       '<button type="button" class="row" data-act="add">' + tile('userPlus') + '<span class="grow t">Tambah coach</span>' + chev() + '</button>' +
+      '<button type="button" class="row" data-act="bulk">' + tile('chat') + '<span class="grow t">Chat banyak coach</span>' + chev() + '</button>' +
       '<button type="button" class="row" data-act="pay-new">' + tile('receipt') + '<span class="grow t">Catat bayar</span>' + chev() + '</button>' +
       '<button type="button" class="row" data-act="banner">' + tile('megaphone') + '<span class="grow t">Kirim banner</span>' + chev() + '</button>' +
       '<button type="button" class="row" data-act="code">' + tile('ticket') + '<span class="grow t">Buat kode promo</span>' + chev() + '</button></div>');
@@ -820,6 +827,113 @@
     save('pusatPayInfoSave', [data], { patch: function () { if (S.sys) S.sys = Object.assign({}, S.sys, { payInfo: data, payUsd: { paypal: data.paypal, wise: data.wise, swift: data.swift } }); }, then: function () { load('sys', true); }, ok: 'Rekening disimpan dan dikirim ke coach.' });
   }
 
+  // ── Chat with coaches (T-3670): the text is filled here, WhatsApp opens through a wa.me link, the owner sends it ─
+  var OWN = 'Halo Coach {nama}, saya Zan dari XNK.\n';
+  var DATA = [['nama', 'Nama coach'], ['paket', 'Paket'], ['tanggal', 'Tanggal habis / jatuh tempo'], ['jumlah', 'Jumlah tagihan'], ['klien', 'Klien aktif'], ['batas', 'Batas klien'], ['alamat', 'Alamat panel'], ['kabar', 'Kabar (diisi saat kirim)']];
+  function tplOf(key) { return S.chat.filter(function (t) { return t.key === key; })[0] || null; }
+  function tplOpts(sel) { return opts([['', 'Tulis sendiri']].concat(S.chat.map(function (t) { return [t.key, t.name]; })), sel); }
+  function quietDays(c) { return c.last ? Math.floor((Date.now() - new Date(c.last).getTime()) / 864e5) : null; }
+  function chatVals(c, key) {
+    var k = c.chat || {}, cl = c.clients || {}, first = String(k.name || c.name || '').replace(/^\s*coach\s+/i, '').trim().split(/\s+/)[0] || '';
+    var free = c.free ? c.free.until : c.trial, due = c.free || c.trial || !c.bill ? '' : c.due;
+    var date = key === 'trial' ? free : key === 'tempo' || key === 'telat' ? due : free || due;   // never call a bill date a trial end
+    return { nama: first, paket: String(c.plan || '').replace(/ trial$/i, ''), tanggal: date ? dShort(date) : '', jumlah: due ? rp(c.bill, c.cur) : '', klien: cl.used == null ? '' : String(cl.used), batas: cl.max ? String(cl.max) : '', alamat: k.url || '' };
+  }
+  /** Fills {…}; a line that needs a value this coach does not have is left out. {kabar} stays: it is typed by hand. */
+  function fillTpl(text, c, key) {
+    var val = chatVals(c, key);
+    return String(text).split('\n').map(function (line) {
+      var miss = false, out = line.replace(/\{([a-z]+)\}/g, function (m, f) { if (!(f in val)) return m; if (!val[f]) miss = true; return val[f]; });
+      return miss ? null : out;
+    }).filter(function (l) { return l !== null; }).join('\n').trim();
+  }
+  function waUrl(c, text) { return 'https://wa.me/' + c.chat.wa + '?text=' + encodeURIComponent(text); }
+  function gaps(text) { return /\{[^{}]*\}/.test(text); }
+  function pickTpl(c) {
+    var q = quietDays(c), age = (Date.now() - new Date(c.since).getTime()) / 864e5;
+    return c.tag === 'telat' ? 'telat' : c.tag === 'penuh' ? 'penuh' : age <= 3 ? 'halo' : c.trial ? 'trial' : c.due && c.days != null && c.days <= 7 ? 'tempo' : q != null && q >= 7 ? 'sepi' : '';
+  }
+  var chatSlug = '';
+  function sheetChat(slug, key) {
+    var c = rowOf(slug) || S.detail[slug];
+    if (!c || !S.coaches) return toast('Data coach belum siap. Coba lagi sebentar.', 'bad');
+    if (key == null) key = pickTpl(c);
+    chatSlug = slug;
+    var wa = c.chat && c.chat.wa;
+    openSheet('chat', 'Chat ' + c.name, '<div class="form">' + fld('Template', '<select class="in" id="ch-tpl">' + tplOpts(key) + '</select>') +
+      fld('Pesan', '<textarea class="in msg" id="ch-text" maxlength="1500"></textarea>') + '</div><p class="err" id="ch-err"></p>' +
+      '<div class="btns"><a class="btn primary" id="ch-go" data-act="chat-go" target="_blank" rel="noopener">' + icon('chat') + 'Buka WhatsApp</a></div>' + (wa ? '' : '<p class="err">Nomor WhatsApp coach ini belum ada.</p>'), chatFill);
+  }
+  function chatFill() {
+    var c = rowOf(chatSlug), t = tplOf(v('ch-tpl'));
+    $('ch-text').value = fillTpl(t ? t.text : OWN, c, t && t.key); chatSync();
+  }
+  function chatSync() {
+    var c = rowOf(chatSlug), text = $('ch-text').value, bad = gaps(text), ok = !!(c && c.chat && c.chat.wa && text.trim()) && !bad, a = $('ch-go');
+    $('ch-err').textContent = bad ? 'Isi dulu bagian ' + text.match(/\{[^{}]*\}/)[0] : '';
+    a.classList.toggle('off', !ok); a.setAttribute('aria-disabled', String(!ok));
+    if (ok) a.href = waUrl(c, text); else a.removeAttribute('href');
+  }
+  function logChat(slug, key) {
+    var t = tplOf(key);
+    call('hqChatLog', slug, t ? t.name : '').then(function () { if (S.detail[slug]) load('coach:' + slug, true); }, function () { /* the chat itself still opened */ });
+  }
+
+  // Many coaches: one tap per coach, because WhatsApp opens one chat at a time. The marks survive a reload of the tab.
+  var GROUPS = [['all', 'Semua coach'], ['bayar', 'Bayar'], ['trial', 'Trial'], ['free', 'Free'], ['gratis', 'Gratis'], ['telat', 'Telat bayar'], ['penuh', 'Klien penuh'], ['sepi', '7 hari tidak aktif']];
+  var TPL_GROUP = { trial: 'trial', telat: 'telat', penuh: 'penuh', sepi: 'sepi', tempo: 'bayar' };
+  var SENT = 'xnkhq:chat';
+  function inGroup(c, g) { if (c.out) return false; return g === 'all' || (g === 'penuh' ? c.tag === 'penuh' : g === 'sepi' ? quietDays(c) >= 7 : c.groups.indexOf(g) !== -1); }
+  function sentNow() { try { var o = JSON.parse(sessionStorage.getItem(SENT) || '{}'); return o.tpl === v('bk-tpl') ? o.list || [] : []; } catch (e) { return []; } }
+  function sentAdd(slug) { try { sessionStorage.setItem(SENT, JSON.stringify({ tpl: v('bk-tpl'), list: sentNow().concat([slug]) })); } catch (e) { /* private mode */ } }
+  function sheetBulk() {
+    if (!S.coaches) return toast('Data coach belum siap. Coba lagi sebentar.', 'bad');
+    openSheet('bulk', 'Chat banyak coach', '<div class="form"><div class="grid2">' + fld('Template', '<select class="in" id="bk-tpl">' + tplOpts('kabar') + '</select>') + fld('Kirim ke', '<select class="in" id="bk-group">' +
+      opts(GROUPS.map(function (g) { return [g[0], g[1] + ' (' + S.coaches.filter(function (c) { return inGroup(c, g[0]); }).length + ')']; }), 'all') + '</select>') + '</div>' +
+      '<label class="fld" id="bk-newsf"><span>Kabar</span><input class="in" id="bk-news" maxlength="300"></label>' +
+      fld('Pesan', '<textarea class="in msg" id="bk-text" maxlength="1500"></textarea>') + '</div><div class="card" style="margin-top:12px" id="bk-list"></div>', bulkFill);
+  }
+  function bulkFill() { var t = tplOf(v('bk-tpl')); $('bk-text').value = t ? t.text : OWN; bulkList(); }
+  function bulkText() { var n = v('bk-news'); return $('bk-text').value.replace(/\{kabar\}/g, function (m) { return n || m; }); }
+  function bulkList() {
+    var raw = $('bk-text').value, text = bulkText(), key = v('bk-tpl'), done = sentNow(), list = S.coaches.filter(function (c) { return inGroup(c, v('bk-group')); });
+    $('bk-newsf').hidden = raw.indexOf('{kabar}') === -1;
+    $('bk-list').innerHTML = list.length ? list.map(function (c) {
+      var msg = fillTpl(text, c, key), wa = c.chat && c.chat.wa, ok = wa && msg && !gaps(msg), was = done.indexOf(c.slug) !== -1;
+      var why = !wa ? 'Belum ada nomor' : was ? 'Sudah dibuka' : c.plan;
+      return '<a class="row' + (ok ? '' : ' off') + '" data-act="bulk-go" data-slug="' + esc(c.slug) + '" target="_blank" rel="noopener"' + (ok ? ' href="' + esc(waUrl(c, msg)) + '"' : ' aria-disabled="true"') + '><span class="ava">' + esc(ini(c.name)) + '</span><span class="grow"><span class="t ell">' + esc(c.name) + '</span><span class="sub">' + esc(why) + '</span></span><span class="' + (was ? 'chev' : '') + '">' + icon(was ? 'check' : 'chat', 20) + '</span></a>';
+    }).join('') : '<div class="empty">Tidak ada coach di grup ini.</div>';
+  }
+
+  // Templates: the built-in ones can be changed and put back, own ones added and deleted.
+  function sheetTpls() {
+    openSheet('tpls', 'Template chat', '<div class="card">' + S.chat.map(function (t) { return '<button type="button" class="row" data-act="tpl" data-key="' + esc(t.key) + '"><span class="grow t">' + esc(t.name) + '</span>' + (t.changed ? '<span class="val">Diubah</span>' : '') + chev() + '</button>'; }).join('') +
+      '<button type="button" class="row" data-act="tpl" data-key="">' + tile('plus') + '<span class="grow t">Buat template</span></button></div>');
+  }
+  function sheetTpl(key) {
+    var t = tplOf(key) || { key: '', name: '', text: OWN };
+    openSheet('tpl', t.key ? 'Ubah template' : 'Template baru', '<input type="hidden" id="tp-key" value="' + esc(t.key) + '"><div class="form">' + fld('Nama', '<input class="in" id="tp-name" maxlength="40" value="' + esc(t.name) + '">') +
+      fld('Pesan', '<textarea class="in msg" id="tp-text" maxlength="1000">' + esc(t.text) + '</textarea>') +
+      fld('Sisipkan data', '<select class="in" id="tp-ins">' + opts([['', 'Pilih data']].concat(DATA), '') + '</select>') + '</div><div class="preview msgp" id="tp-prev"></div>' +
+      acts(['tpl-save', 'Simpan'], t.own ? '<button type="button" class="btn danger" data-act="tpl-del">Hapus</button>' : t.changed ? '<button type="button" class="btn ghost" data-act="tpl-del">Teks awal</button>' : ''), function () { var el = $('tp-text'), n = el.value.length; el.setSelectionRange(n, n); tplPrev(); });
+  }
+  function tplPrev() {
+    var key = v('tp-key'), list = (S.coaches || []).filter(function (c) { return !c.out && c.chat; });
+    var c = list.filter(function (x) { return inGroup(x, TPL_GROUP[key] || 'all'); })[0] || list[0];
+    $('tp-prev').textContent = c ? fillTpl($('tp-text').value, c, key) : $('tp-text').value;
+  }
+  function tplInsert(f) {
+    var el = $('tp-text'), a = el.selectionStart, t = '{' + f + '}';
+    el.value = el.value.slice(0, a) + t + el.value.slice(el.selectionEnd); $('tp-ins').value = '';
+    el.focus(); el.setSelectionRange(a + t.length, a + t.length); tplPrev();
+  }
+  function tplSave() {
+    var d = { key: v('tp-key'), name: v('tp-name'), text: v('tp-text') };
+    if (!d.name || !d.text) return toast('Isi nama dan pesan.', 'bad');
+    save('hqChatSave', [d], { then: function (r) { S.chat = r.chat; }, ok: 'Template disimpan.' });
+  }
+  function tplDel() { save('hqChatDelete', [v('tp-key')], { then: function (r) { S.chat = r.chat; }, ok: 'Selesai.' }); }
+
   // ── Events ─────────────────────────────────────────────────────────────────────────────────────────────────────
   document.addEventListener('click', function (ev) {
     var el = ev.target.closest('[data-act]');
@@ -876,6 +990,15 @@
       case 'pin-go': save('hqResetPin', [c.slug], { busy: 'Membuat PIN baru…', ok: 'PIN baru dikirim ke email coach.' }); break;
       case 'close-acc': sheetClose(); break;
       case 'close-go': save('hqClose', [c.slug, v('cl-confirm')], { busy: 'Menutup akun…', patch: function () { patchCoach(c.slug, { out: true, tag: 'keluar' }); }, ok: 'Akun ditutup. Data dihapus hari ke-30.' }); break;
+      case 'chat': sheetChat(slug, el.getAttribute('data-tpl')); break;
+      case 'chat-go': if (el.getAttribute('href')) logChat(chatSlug, v('ch-tpl')); else toast(v('ch-text') && gaps(v('ch-text')) ? $('ch-err').textContent : 'Belum bisa dikirim.', 'bad'); break;
+      case 'bulk': sheetBulk(); break;
+      case 'bulk-go': if (!el.getAttribute('href')) { toast(gaps(bulkText()) ? 'Isi dulu bagian yang kosong.' : 'Belum ada nomor WhatsApp.', 'bad'); break; }
+        logChat(slug, v('bk-tpl')); setTimeout(function () { if ($('bk-list')) { sentAdd(slug); bulkList(); } }, 0); break;   // after the link opened
+      case 'tpls': sheetTpls(); break;
+      case 'tpl': sheetTpl(el.getAttribute('data-key')); break;
+      case 'tpl-save': tplSave(); break;
+      case 'tpl-del': tplDel(); break;
       case 'payinfo': sheetPayInfo(); break;
       case 'payinfo-save': payInfoSave(); break;
       case 'health': closeSheet(true); go('sys', '', false, 'health'); break;
@@ -891,6 +1014,9 @@
     var id = ev.target.id;
     if (id === 'q') { S.q = ev.target.value; render(); }
     else if (id === 'ds-value' || id === 'ds-kind') discSync();
+    else if (id === 'ch-text') chatSync();
+    else if (id === 'bk-text' || id === 'bk-news') bulkList();
+    else if (id === 'tp-text') tplPrev();
     else if (id === 'bn-text') { var p = $('bn-prev'); p.hidden = !ev.target.value.trim(); p.textContent = ev.target.value; }
     else if (id === 'ad-name' && !$('ad-slug').dataset.typed) $('ad-slug').value = slugify(ev.target.value);
     else if (id === 'ad-slug') { ev.target.dataset.typed = '1'; }
@@ -901,6 +1027,10 @@
     var id = ev.target.id;
     if (id === 'filter') { S.filter = ev.target.value; render(); }
     else if (id === 'sort') { S.sort = ev.target.value; render(); }
+    else if (id === 'ch-tpl') chatFill();
+    else if (id === 'bk-tpl') { $('bk-group').value = TPL_GROUP[v('bk-tpl')] || 'all'; bulkFill(); }
+    else if (id === 'bk-group') bulkList();
+    else if (id === 'tp-ins') { if (ev.target.value) tplInsert(ev.target.value); }
     else if (id === 'pl-cycle') planSync();
     else if (id === 'fr-months' || id === 'fr-after') freeSync();
     else if (id === 'ds-kind') discSync();

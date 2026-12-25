@@ -66,6 +66,7 @@ svg { display: block; flex: none; }
 .icon-btn .dot { position: absolute; top: 10px; right: 11px; width: 8px; height: 8px; border-radius: 50%; background: #e2463a; }
 .in { width: 100%; min-height: 48px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); padding: 0 14px; font: 16px var(--font); background: var(--surface); color: var(--fg); }
 select.in { padding-right: 34px; appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2378716c' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+.preview.msgp { white-space: pre-line; font-weight: 500; overflow-wrap: anywhere; }
 textarea.in { padding: 12px 14px; min-height: 96px; resize: vertical; line-height: 1.4; }
 .fld { display: block; }
 .fld > span { display: block; margin: 0 4px 6px; font-size: .8125rem; color: var(--muted); }
@@ -83,6 +84,10 @@ textarea.in { padding: 12px 14px; min-height: 96px; resize: vertical; line-heigh
 .sw[aria-checked="true"]::after { transform: translateX(20px); }
 @media (prefers-color-scheme: dark) { .sw[aria-checked="true"]::after { background: #0b0b0b; } }
 
+textarea.in.msg { min-height: 132px; field-sizing: content; }
+a.btn { text-decoration: none; }
+.form + .err:empty { display: none; }
+
 /* ── Cards and rows ── */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; }
 .pad { padding: 16px; }
@@ -97,6 +102,13 @@ textarea.in { padding: 12px 14px; min-height: 96px; resize: vertical; line-heigh
 .row .val { font-size: .8125rem; color: var(--muted); text-align: right; }
 .kv .row { min-height: 48px; }
 .kv .row b { text-align: right; }
+/* a to-do row with its chat button; links that cannot be opened yet */
+.row-w { display: flex; align-items: center; border-top: 1px solid var(--line); padding-right: 6px; }
+.row-w > .row { border-top: 0; flex: 1; min-width: 0; padding-right: 6px; }
+.card > .row-w:first-child { border-top: 0; }
+a.row { text-decoration: none; }
+@media (hover: hover) { a.row:hover, .row-w > .icon-btn:hover { background: var(--surface-2); } }
+.off { opacity: .45; }
 .tile { width: 36px; height: 36px; border-radius: 10px; background: var(--ink); color: var(--on-ink); display: flex; align-items: center; justify-content: center; flex: none; }
 .tile.red { background: var(--danger); color: #fff; }
 .ava { width: 40px; height: 40px; border-radius: 50%; background: var(--ink); color: var(--on-ink); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: .875rem; flex: none; }
@@ -130,6 +142,8 @@ textarea.in { padding: 12px 14px; min-height: 96px; resize: vertical; line-heigh
 .hero .tag.bad { color: #ff8478; }
 .hero .acts { display: flex; gap: 8px; margin-top: 18px; }
 .hero .acts .btn { flex: 1; min-height: 48px; font-weight: 700; }
+.hero .acts .btn { padding: 0 10px; white-space: nowrap; }
+.hero .acts .btn.go-chat { flex: 0 0 auto; padding: 0 16px; }
 .hero .acts .btn.light { background: #fff; color: #0b0b0b; }
 .hero .acts .btn.dim { background: var(--hero-2); color: #fff; }
 
@@ -274,6 +288,7 @@ textarea.in { padding: 12px 14px; min-height: 96px; resize: vertical; line-heigh
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (prefers-color-scheme: dark) { .sheet-card { border: 1px solid var(--border); } }
 @media (min-width: 900px) {
-  .cols > .col > .h2:first-child, .cols > .col > .h2.first { color: #fff; }
-  .cols > .col > .h2:first-child::before, .cols > .col > .h2.first::before { background: #fff; }
+  /* only the first row of columns starts on the black band */
+  .cols > .col:nth-child(-n+2) > .h2:first-child, .cols > .col > .h2.first { color: #fff; }
+  .cols > .col:nth-child(-n+2) > .h2:first-child::before, .cols > .col > .h2.first::before { background: #fff; }
 }

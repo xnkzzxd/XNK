@@ -41,6 +41,13 @@ async function run() {
       await page.waitForFunction(() => !document.querySelector('.skel'));
       await shot('3-detail');
       if (dev.n === 'hp') { await page.evaluate(() => document.getElementById('main').scrollIntoView()); await page.mouse.wheel(0, 900); await shot('3b-detail-bawah'); }
+      await page.evaluate(() => { document.getElementById('main').scrollTop = 0; window.scrollTo(0, 0); });
+      await page.click('.hero [data-act="chat"]'); await page.waitForSelector('#ch-text'); await shot('16-chat');
+      const href = await page.getAttribute('#ch-go', 'href');
+      if (!/^https:\/\/wa\.me\/62\d+\?text=Halo%20Coach%20Vinna/.test(href || '')) problems.push(tag + ' chat link: ' + href);
+      await page.selectOption('#ch-tpl', 'kabar');
+      if (await page.getAttribute('#ch-go', 'href')) problems.push(tag + ': a text with {kabar} left can be opened');
+      await page.click('.sheet-head [data-act="close"]');
       await page.click('[data-act="plan"]'); await page.waitForSelector('#pl-cycle');
       await shot('4-ubah-paket');
       await page.click('[data-act="pick-tier"][data-tier="custom"]'); await shot('4b-custom');
@@ -71,6 +78,15 @@ async function run() {
       await page.click('#back'); await page.waitForSelector('[data-act="payinfo"]');
       await page.click('[data-act="plus"] >> visible=true'); await shot('13-tambah');
       await page.click('[data-act="add"]'); await page.fill('#ad-name', 'Bima Fitness'); await page.fill('#ad-email', 'bima@contoh.id'); await shot('14-coach-baru');
+      await page.click('.sheet-head [data-act="close"]');
+      await page.click('[data-act="plus"] >> visible=true'); await page.click('[data-act="bulk"]'); await page.waitForSelector('#bk-list .row');
+      if (await page.$('#bk-list a[href]')) problems.push(tag + ' bulk: links open before the news is typed');
+      await page.fill('#bk-news', 'program bisa dikirim sebagai PDF'); await shot('17-chat-banyak');
+      if (await page.$$eval('#bk-list a[href]', a => a.length) !== 6) problems.push(tag + ' bulk: expected 6 links');
+      await page.$eval('#bk-list', e => e.scrollIntoView({ block: 'end' })); await shot('17b-chat-banyak-bawah');
+      await page.click('.sheet-head [data-act="close"]');
+      await page.click('[data-act="tpls"]'); await page.waitForSelector('[data-act="tpl"]'); await shot('18-template');
+      await page.click('[data-act="tpl"][data-key="tempo"]'); await page.waitForSelector('#tp-text'); await shot('19-template-ubah');
       await page.click('.sheet-head [data-act="close"]');
       await ctx.close();
     }
