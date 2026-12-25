@@ -8,22 +8,26 @@ var SLIDES = (function () {
     width: 1080, feed: 1350, story: 1920, margin: 96, storyTop: 270, storyBottom: 384, radius: 24, words: 6, lines: 2,
     // type: largest, smallest, most lines, line height. A title is never more than two lines.
     title: [136, 60, 2, 1.06], titleSide: [104, 56, 2, 1.06], strip: [92, 52, 2, 1.06], bar: [128, 60, 2, 1.24], number: [620, 120, 1, 1.02], unit: [84, 48, 1, 1.1],
-    hand: [66, 44, 1, 1.25], body: [50, 40, 4, 1.38], point: [60, 40, 2, 1.24], source: [30, 28, 2, 1.4], foot: 30, link: [54, 34, 1, 1.2],
+    hand: [66, 44, 1, 1.25], body: [50, 40, 4, 1.38], point: [60, 40, 2, 1.24], source: [30, 28, 2, 1.4], foot: 30,
+    // the owner's own style (docs/konten/README.md, "Potongan"): capitals, one written line, a cut-out picture, a side joke
+    loud: [92, 56, 2, 1.04], loudNumber: [250, 120, 1, .94], note: [50, 40, 3, 1.22], joke: [46, 34, 3, 1.14], jokeW: 270, sum: [64, 40, 1, 1.15], link: [54, 34, 1, 1.2],
     ink: '#111111', paper: '#FFFFFF', mist: '#ECECE8', mut: '#555551', mutDark: '#B5B5B0', ghost: '#E9E9E4', ghostDark: '#262624',
   };
   // The looks of each kind: key, name on screen, tone (l = light, d = dark, m = both on one slide).
   var LOOKS = {
+    cut: [['a', 'Teks kiri', 'l'], ['b', 'Teks kanan', 'l'], ['c', 'Tengah', 'l']],
     title: [['a', 'Dua warna', 'm'], ['b', 'Tanda besar', 'l'], ['c', 'Panah', 'd']],
     number: [['a', 'Kotak kecil', 'l'], ['b', 'Raksasa', 'd'], ['c', 'Berdiri', 'm']],
     list: [['a', 'Nomor', 'l'], ['b', 'Centang', 'd']],
     vs: [['a', 'Putih dulu', 'm'], ['b', 'Hitam dulu', 'm']],
-    photo: [['a', 'Teks di foto', 'd'], ['b', 'Teks di bawah', 'm'], ['c', 'Pita', 'd']],
+    photo: [['a', 'Teks di foto', 'd'], ['b', 'Teks di bawah', 'm'], ['c', 'Pita', 'd'], ['d', 'Huruf besar', 'd']],
     pic: [['a', 'Bingkai', 'l'], ['b', 'Selebar layar', 'd'], ['c', 'Polaroid', 'm']],
-    phone: [['a', 'Miring', 'l'], ['b', 'Dari atas', 'd']],
+    phone: [['a', 'Miring', 'l'], ['b', 'Dari atas', 'd'], ['c', 'HP kanan', 'l'], ['d', 'HP kiri', 'l']],
     end: [['a', 'Balon kata', 'd'], ['b', 'Tanda besar', 'd']],
   };
+  var LOUD = { photo: 'd', phone: 'cd' };   // a written carousel uses the owner's own looks; the others stay for choosing by hand
   var W = RULES.width, H = RULES.feed, M = RULES.margin, MW = W - 2 * M, FLOOR = H - M - 94;   // text never goes below FLOOR
-  var FONT = { title: ['900', '"Montserrat", "Inter", system-ui, sans-serif'], number: ['400', 'Anton, Impact, sans-serif'], hand: ['700', '"Kalam", "Comic Sans MS", cursive'], body: ['500', '"Inter", system-ui, sans-serif'], point: ['700', '"Inter", system-ui, sans-serif'], small: ['700', '"Inter", system-ui, sans-serif'] };
+  var FONT = { title: ['900', '"Montserrat", "Inter", system-ui, sans-serif'], number: ['400', 'Anton, Impact, sans-serif'], hand: ['700', '"Kalam", "Comic Sans MS", cursive'], note: ['700', '"Kalam", "Comic Sans MS", cursive'], joke: ['700', '"Kalam", "Comic Sans MS", cursive'], body: ['500', '"Inter", system-ui, sans-serif'], point: ['700', '"Inter", system-ui, sans-serif'], small: ['700', '"Inter", system-ui, sans-serif'] };
   var LOGO = ['487,417 540,417 740,660 687,660', '592,417 645,417 666,442 725,369 778,369 666,507', '793,417 846,417 747,540 846,660 793,660 692,540', '487,660 540,660 607.6,577.5 581.1,545.2', '552,709 607,709 661.3,642.8 633.8,609.3'];
   function font(k, px) { return FONT[k][0] + ' ' + px + 'px ' + FONT[k][1]; }
   /** A number stays with its unit: "60 kg" never breaks. */
@@ -34,7 +38,7 @@ var SLIDES = (function () {
   function plan(slides, seed) {
     var used = {}, last = '', before = '', out = [];
     slides.forEach(function (x, i) {   // a black closing slide with the big sign never follows a title with the same sign
-      var k = LOOKS[x.layout] ? x.layout : 'title', l = LOOKS[k], best = null, most = 1e9, n = counted(x.headline);
+      var k = LOOKS[x.layout] ? x.layout : 'title', l = LOOKS[k].filter(function (y) { return !LOUD[k] || (LOUD[k].indexOf(y[0]) !== -1) !== (k === 'photo' && before === 'photod'); }), best = null, most = 1e9, n = counted(x.headline);
       if (k === 'number' && (n < 4 || n > 120)) l = l.slice(1); else if (k === 'number' && !used.numbera) l = l.slice(0, 1);   // squares only for what can be counted, and then first
       l.forEach(function (x, j) {
         var cost = (used[k + x[0]] || 0) * 4 + (x[2] === last && last !== 'm' ? 3 : 0) + (k + x[0] === 'endb' && before === 'titlea' ? 3 : 0) + ((j + (seed || 0) + i) % l.length) * .5;
@@ -97,6 +101,18 @@ var SLIDES = (function () {
   function small(g, s, x, y, align, color, bg, px, o) {
     g.font = font('small', px); g.fillStyle = color; g.textAlign = align; g.textBaseline = 'alphabetic'; g.fillText(s, x, y);
     var w = g.measureText(s).width; box(o, 'foot', align === 'right' ? x - w : x, y - px * .75, w, px, { px: px, color: color, bg: bg, lines: 1 });
+  }
+
+  /** Text of the owner's style: from the left, from the right or centred; halo = a white edge, for text that may touch a picture. */
+  function say(g, b, align, x, y, color, bg, o, halo) {
+    if (!b) return y;
+    var left = align === 'right' ? x - b.w : align === 'center' ? x - b.w / 2 : x;
+    g.font = font(b.kind, b.px); g.textAlign = align; g.textBaseline = 'alphabetic';
+    var at = function (i) { return y + i * b.lh + b.lh / 2 + b.px * .35; };
+    if (halo) { g.strokeStyle = bg; g.lineWidth = 12; g.lineJoin = 'round'; b.ls.forEach(function (l, i) { g.strokeText(l, x, at(i)); }); }
+    g.fillStyle = color; b.ls.forEach(function (l, i) { g.fillText(l, x, at(i)); });
+    box(o, b.kind, left, y, b.w, b.h, { px: b.px, color: color, bg: bg, lines: b.ls.length });
+    return y + b.h;
   }
 
   // ── Shapes ──
@@ -301,6 +317,84 @@ var SLIDES = (function () {
       put(g, a, M, top, K, RULES.mist, o); foot(g, d, K, RULES.mut, RULES.mist, o);
     },
   };
+  // ── The owner's own style: white page, capitals, one written line, a cut-out without a box, a side joke ──
+  /** Name and source on one line, or the source above the name when both are too long. */
+  function signature(g, d, align, x, color, bg, o) {
+    var name = d.kind === 'coach' ? d.nama : /xnkcoach\.id/.test(d.f.body || '') ? '' : 'XNK Coach', src = String(d.f.source || '').trim(), px = 28, y = H - 60, gap = 48;
+    g.font = font('hand', px);
+    var a = g.measureText(name).width, r = src ? block(g, src, 'hand', [px, 28, 2, 1.3], MW) : null, one = r && r.ls.length === 1 && a + gap + r.w <= MW * .75;
+    var text = function (s, w, at, yy) { g.font = font('hand', px); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.strokeStyle = bg; g.lineWidth = 12; g.lineJoin = 'round'; if (bg === P) g.strokeText(s, at, yy); g.fillStyle = color; g.fillText(s, at, yy); };
+    var all = one ? a + gap + r.w : a, at = align === 'right' ? x - all : x;
+    if (name) text(name, a, at, y);
+    if (one) text(r.ls[0], r.w, at + a + gap, y); else if (r) r.ls.forEach(function (l, i) { var w = g.measureText(l).width; text(l, w, align === 'right' ? x - w : x, y - (r.ls.length - i) * 38); });
+    box(o, 'sign', Math.min(at, r && !one && align === 'right' ? x - r.w : at), y - 28 - (r && !one ? r.ls.length * 38 : 0), Math.max(all, r && !one ? r.w : 0), 28 + (r && !one ? r.ls.length * 38 : 0), { px: px, color: color, bg: bg, lines: 1 });
+  }
+  /** The side joke, a little askew. x = left or right edge, y = its middle. */
+  function aside(g, b, align, x, y, tilt, o) {
+    if (!b) return;
+    g.save(); g.translate(align === 'right' ? x - b.w / 2 : x + b.w / 2, y); g.rotate(tilt); say(g, b, 'center', 0, -b.h / 2, K, P, { boxes: [] }, true); g.restore();
+    box(o, 'joke', align === 'right' ? x - b.w : x, y - b.h / 2, b.w, b.h, { px: b.px, color: K, bg: P, lines: b.ls.length });
+  }
+  function joke(g, s, w) { return block(g, String(s || '').trim(), 'joke', RULES.joke, w); }
+  /** Capitals, and a figure as big as it can be: "5–10 set". Returns the bottom. */
+  function loud(g, d, align, x, y, color, bg, o) {
+    var s = glue(d.f.title).toUpperCase(), m = /^([\d.,]+(?:\s*[-–]\s*[\d.,]+)?\s*%?)[\s\u00a0]*(\p{L}{1,9})?$/u.exec(s);
+    if (!m) return say(g, block(g, s || ' ', 'title', RULES.loud, MW), align, x, y, color, bg, o);
+    y = say(g, block(g, m[1], 'title', RULES.loudNumber, MW), align, x, y - 24, color, bg, o);
+    return m[2] ? say(g, block(g, m[2], 'title', RULES.loud, MW), align, x, y, color, bg, o) : y;
+  }
+  /** "4 10* 18 29" → a line of ranges, the marked one black. Returns its height. */
+  function ranges(f) { var l = String(f.bar || '').split(/[\s|;]+/).map(function (x) { return { on: /\*/.test(x), n: parseFloat(x.replace(/\*/g, '').replace(',', '.')), t: x.replace(/\*/g, '') }; }).filter(function (x) { return x.n > 0; }).slice(0, 6); return l.length > 1 && l.every(function (x, i) { return !i || x.n > l[i - 1].n; }) ? l : []; }
+  function bar(g, l, y, o) {
+    var max = l[l.length - 1].n, from = 0;
+    l.forEach(function (x) {
+      var to = MW * x.n / max; rect(g, M + from + (from ? 10 : 0), y, to - from - (from ? 10 : 0), 20, x.on ? K : '#D9D9D5');
+      g.font = font('hand', 36); g.fillStyle = K; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; var w = g.measureText(x.t).width; g.fillText(x.t, Math.max(M + w / 2, Math.min(W - M - w / 2, M + to)), y + 62); from = to;
+    });
+    box(o, 'bar', M, y, MW, 72);
+  }
+  /** "2 set × 2 hari = 4: otot mulai nambah" → big sum, small words below. */
+  function sums(g, d, align, x, y, o) {
+    points(d.f).slice(0, 3).forEach(function (s) {
+      var m = /^([^:]{1,28}):\s*(.+)$/.exec(s) || [0, s, ''];
+      y = say(g, block(g, m[1], 'title', RULES.sum, MW), align, x, y + 36, K, P, o); y = say(g, block(g, m[2], 'note', [46, 36, 1, 1.2], MW), align, x, y, K, P, o);
+    });
+    return y;
+  }
+  /** Where the cut-out may stand, and how big: as large as fits, on the bottom edge; zoom, px and py move it from there. */
+  function cutout(g, im, d, side, top, floor, wide, o) {
+    var s = im ? size(im) : [900, 1000], k = Math.min(wide / s[0], (floor - top) / s[1]), w = s[0] * k, h = s[1] * k, x = side === 'right' ? W - w : side === 'left' ? 0 : (W - w) / 2;
+    var zw = w * d.zoom, zh = h * d.zoom, zx = (side === 'right' ? W - zw : side === 'left' ? 0 : x + (w - zw) / 2) + (d.px - 50) / 100 * W, zy = floor + (floor === H ? 6 : 0) - zh + (d.py - 50) / 100 * H;   // a little past the edge, so no line shows there
+    if (im) { g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(im, zx, zy, zw, zh); g.restore(); } else { rect(g, zx + 40, zy + 40, zw - 80, zh - 40, '#E4E4DF', 40); g.font = font('small', 40); g.fillStyle = '#6B6B66'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText('Gambar', zx + zw / 2, zy + zh / 2); }
+    box(o, 'cut', x, floor - h, w, h); o.at = { x: 0, y: 0, w: W, h: H, free: true };
+    return { x: x, y: floor - h, w: w, h: h };
+  }
+  function cut(side) {   // side = where the text stands
+    var align = side === 'center' ? 'center' : side, x = side === 'left' ? M : side === 'right' ? W - M : W / 2, away = side === 'left' ? 'right' : side === 'right' ? 'left' : 'center';
+    return function (g, d, im, o) {
+      var y = loud(g, d, align, x, M, K, P, o), l = ranges(d.f), two = String(d.f.joke || '').split('|');
+      y = say(g, block(g, d.f.body, 'note', RULES.note, MW), align, x, y + 20, K, P, o); y = sums(g, d, align, x, y, o);
+      var j = joke(g, two[0], two[1] ? 400 : RULES.jokeW), j2 = joke(g, two[1], 400), pair = j && j2, room = j && !pair ? (side === 'center' ? j.w + 40 : j.w + M + 30) : 0;
+      var p = cutout(g, im, d, away, y + 24 + (pair ? Math.max(j.h, j2.h) + 30 : 0), l.length ? H - 230 : H, W - room - (side === 'center' && room ? M : 0), o), mid = Math.max(p.y + p.h * .36, y + 40 + (j ? j.h / 2 : 0));
+      if (pair) { aside(g, j, 'left', M, y + 40 + j.h / 2, -.05, o); aside(g, j2, 'right', W - M, y + 40 + j2.h / 2, .05, o); } else if (side === 'left') aside(g, j, 'left', M, mid, -.07, o); else aside(g, j, 'right', W - M, mid, .07, o);
+      if (l.length) bar(g, l, H - 206, o);
+      var right = side === 'right' || pair; signature(g, d, right ? 'right' : 'left', right ? W - M : M, K, P, o);
+    };
+  }
+  DR.cut = { a: cut('left'), b: cut('right'), c: cut('center') };
+  DR.photo.d = function (g, d, im, o, t) {
+    cover(g, im, d, 0, 0, W, H, o); fade(g, H * .34, H, .94);
+    var a = block(g, String(d.f.title || '').toUpperCase(), 'title', RULES.loud, MW), h = t('hand', RULES.note, MW, 'note'), y = H - 130 - (h ? h.h + 20 : 0) - a.h;
+    y = say(g, a, 'left', M, y, P, K, o); say(g, h, 'left', M, y + 20, P, K, o); signature(g, d, 'left', M, P, K, o);
+  };
+  /** An upright phone that runs off the page, the joke next to it. */
+  function upright(side) {
+    return function (g, d, im, o, t) {
+      var x = side === 'left' ? M : W - M, y = loud(g, d, side, x, M, K, P, o), w = 600, px = side === 'left' ? W - M - w : M; y = say(g, t('hand', RULES.note, MW, 'note'), side, x, y + 20, K, P, o) + 48;
+      g.save(); g.translate(px, y); phone(g, im, w, 1400); g.restore(); box(o, 'phone', px, y, w, H - y);
+      aside(g, joke(g, d.f.joke, MW - w - 24), side, x, y + (H - y) * .5, side === 'left' ? -.07 : .07, o); signature(g, Object.assign({}, d, { f: {} }), side, x, K, P, o);
+    };
+  }
   DR.phone = {
     a: function (g, d, im, o, t) {
       rect(g, 0, 0, W, H, RULES.mist); g.save(); g.translate(430, 500); g.rotate(-.13); phone(g, im, 600, 1300); g.restore(); box(o, 'phone', 430, 430, 650, H - 430);
@@ -315,6 +409,7 @@ var SLIDES = (function () {
       put(g, a, M, top, P, K, o); if (h) scribble(g, h, M, FLOOR - h.h, P, K, o); foot(g, d, P, RULES.mutDark, K, o);
     },
   };
+  DR.phone.c = upright('left'); DR.phone.d = upright('right');
   DR.end = {
     a: function (g, d, im, o, t) {
       rect(g, 0, 0, W, H, K);

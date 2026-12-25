@@ -33,7 +33,7 @@ One constant (`RULES` in `konten/slides.js`), used by the drawing code and by it
 | Fonts | Montserrat 900 titles · Anton numbers · Inter sentences · Kalam one handwritten line. A slide has a handwritten line **or** a sentence, not both |
 | Line height | Titles 1.06, sentences 1.38 |
 | Words | One message per slide. **Title ≤ 6 words and never more than 2 lines** (Zan, 25 Dec), sentence ≤ 20, handwriting ≤ 5, list line ≤ 4 |
-| Alignment | From the left edge, never centred (Zan, 25 Dec) |
+| Alignment | From the left edge, never centred (Zan, 25 Dec). Only the cut-out slide may also stand right or centred (Zan's own old carousels) |
 | Line breaks | A title breaks after its comma when it has one, else into two even lines; a number stays with its unit ("60 kg") |
 | Colour | Black, white, one grey. Text contrast ≥ 4.5 : 1 ([WCAG 1.4.3](https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum)) |
 | Text on a photo | At the bottom, on a dark fade ([NN/g](https://www.nngroup.com/articles/text-over-images/)); the crop is moved by hand so no face is covered |
@@ -47,14 +47,24 @@ Each kind has two or three looks (`LOOKS` in `konten/slides.js`, stored as `desi
 
 | Kind | Looks |
 | --- | --- |
+| Potongan (`s-cut`) | Text left · text right · centred: the main look, see below |
 | Judul | Two halves · big quiet sign (question mark, weight plate or X) with the last line on black · arrow |
 | Angka | One small square per counted thing (4 to 120) · giant figure on black · figure standing on a black floor |
 | Daftar (`s-list`) | Numbers · ticked boxes |
 | Dua sisi (`s-vs`) | "Mitos: …" crossed out, "Fakta: …" ticked; white or black first |
-| Foto | Text on the photo · text below · text on paper strips |
+| Foto | Text on the photo · text below · text on paper strips · capitals |
 | Meme | Frame · full width · polaroid |
-| Layar HP | Tilted phone · phone from above |
+| Layar HP | Tilted phone · phone from above · upright, text left or right, with a side joke |
 | Penutup | Speech bubble · big sign |
+
+### Cut-out slides (T-3657)
+
+Made from 25 of Zan's own old carousels ("that's for sure my type of content", 25 Dec). White page, title in capitals, one written line, a big cut-out picture **without a box**, a side joke of 1–4 words, name and source at the bottom.
+
+- `s-cut` fields: title (a figure such as "5–10 set" is drawn very big), sentence, `joke` ("a | b" = one joke on each side), `points` ("2 set × 2 hari = 4: otot mulai nambah"), `bar` ("4 10* 18 29" = a line of ranges, the marked one black), source.
+- The picture is the library's third type `lepas` (**Potongan**): a cut-out on white. `whiten()` in `konten.js` turns a plain or see-through background white at upload and refuses a busy one; the slide multiplies it with the page, so white disappears. It has no "agreed" mark, so **photos of clients belong under Foto, not here**.
+- It may be moved freely in the preview; size .4 to 3.
+- A carousel written by the AI uses `s-cut` for most slides when there are cut-outs, the capitals look for the photo and the upright phones. The joke is not a fact and is not checked against papers; the sentence is. An XNK post that ends on a cut-out always gets the sign-up address.
 
 The AI is told the 6 words. A longer title goes back to it once to be shortened; if it is still too long, the post names it under "Cek gaya". Coach posts (slides, caption, Threads) then go past an editor: every line that states a fact needs words copied from a chosen paper, and the server checks that those words are really there. A line without proof is rewritten, or named under "Cek gaya". The Story shows the first slide as a card.
 
@@ -118,9 +128,10 @@ Zan, 25 Dec 2026: "Lets make journal and article database too"; only for Zan's o
 | T-3653 | Picture library: photos (agreed mark) and memes (when it fits), used by the AI and by hand | Sonnet 5.6 | high |
 | T-3654 | Home screen: three slots a week, late posts and posts without a time stand out, reminder offered on the home screen | Sonnet 5.6 | medium |
 | T-3655 | Release: screenshots (phone and laptop, light and dark), Zan's yes, tables on production, live | Opus 5.6 | medium |
+| T-3657 | Zan's own style: cut-out slides, side joke, figure with ranges, AI writer follows the content blueprint | Opus 5.6 | high |
 | T-3656 | Paper database: Riset page, starter set of strong papers, own papers first when the AI writes, add by link or question | Opus 5.6 | high |
 
-- [x] T-3650 · [x] T-3651 · [x] T-3652 · [x] T-3653 · [x] T-3654 · [x] T-3655 · [x] T-3656
+- [x] T-3650 · [x] T-3651 · [x] T-3652 · [x] T-3653 · [x] T-3654 · [x] T-3655 · [x] T-3656 · [~] T-3657
 
 New on the database: columns `kind`, `answers`, `sources` on `hq_content` and the tables `hq_content_pictures` and `hq_content_papers` (`adapters/konten.sql`).
 Way back: revert the merge on `main` and pin the engine to `d0bd12c2341292d9dea6bbed08270d52186595a4` (v45); the new columns and tables are only added to, so the old version keeps working with them.

@@ -609,7 +609,7 @@
         (t.slide ? fld('Bentuk', '<select class="in" id="k-lay">' + opts(POSTER.SLIDES.map(function (x) { return [x, POSTER.TPL[x].name]; }), d.tpl) + '</select>') + (d.v === 2 ? '<div class="looks" role="group" aria-label="Tata letak">' + POSTER.LOOKS[d.tpl.slice(2)].map(function (l) { return '<button type="button" data-act="k-look" data-v="' + l[0] + '" aria-pressed="' + (d.look === l[0]) + '" aria-label="' + l[1] + '"><canvas width="162" height="203"></canvas></button>'; }).join('') + '</div>' : '') + (t.pic ? '<div class="card"><button type="button" class="row" data-act="k-pic">' + tile('img') + '<span class="grow t" id="k-ph"></span>' + chev() + '</button></div>' : t.screen ? '<div class="card"><button type="button" class="row" data-act="k-screen">' + tile('phone') + '<span class="grow t">' + (d.screen && k.im ? 'Ganti layar' : 'Pilih layar') + '</span>' + chev() + '</button></div>' : '') :
         seg('k-size', Object.keys(POSTER.SIZES).map(function (s) { return [s, POSTER.SIZES[s][0]]; }), d.size, 'Ukuran') + seg('k-tone', [['hitam', 'Hitam'], ['putih', 'Putih']], d.tone, 'Latar')) +
         (t.photo ? '<div class="card"><button type="button" class="row" data-act="k-photo">' + tile('img') + '<span class="grow t" id="k-ph"></span></button></div><input type="file" id="k-file" accept="image/*" hidden>' : '') +
-        (t.photo || t.pic ? '<div id="k-zoomw">' + fld('Perbesar (geser foto di pratinjau)', '<input type="range" id="k-zoom" min="1" max="3" step="0.02" value="' + d.zoom + '">') + '</div>' : '') +
+        (t.photo || t.pic ? '<div id="k-zoomw">' + fld('Perbesar (geser foto di pratinjau)', '<input type="range" id="k-zoom" min="' + (t.cut ? .4 : 1) + '" max="3" step="0.02" value="' + d.zoom + '">') + '</div>' : '') +
         (t.price ? '<div class="grid2">' + fld('Paket', '<select class="in" id="k-plan">' + opts([['', 'Semua']].concat(POSTER.PRICES.map(function (x) { return [x.key, x.name]; })), d.plan) + '</select>') + fld('Harga', '<select class="in" id="k-per">' + opts([['bulanan', 'Per bulan'], ['tahunan', 'Per tahun']], d.per) + '</select>') + '</div>' : '') +
         t.fields.filter(function (f) { return f[0] in d.f; }).map(function (f) { return fld(f[1], f[2] === 'area' ? '<textarea class="in" rows="' + (f[0] === 'points' ? 4 : 2) + '" style="min-height:72px" data-kf="' + f[0] + '" maxlength="' + f[4] + '">' + esc(d.f[f[0]]) + '</textarea>' + (t.slide && f[0] !== 'body' ? '<small class="hint" id="k-n-' + f[0] + '" role="status"></small>' : '') : '<input class="in" autocomplete="off" data-kf="' + f[0] + '" maxlength="' + f[4] + '" value="' + esc(d.f[f[0]]) + '">'); }).join('') +
         (t.slide && S.ai.indexOf('carousel') !== -1 ? '<div class="fld"><span>Tulis ulang dengan AI</span><div class="keyadd"><input class="in" id="k-hint" maxlength="200" autocomplete="off" aria-label="Arahan" placeholder="Lebih santai"><button type="button" class="btn ghost" data-act="k-again">Tulis</button></div></div>' : '') + '</div>';
@@ -629,15 +629,16 @@
   function tooLong(d) {
     var n = $('k-n-title'), m = $('k-n-points'), long = function (s) { return POSTER.words(s) > POSTER.WORDS; };
     if (n) n.textContent = long(d.f.title) ? POSTER.words(d.f.title) + ' kata. Paling enak dibaca sampai ' + POSTER.WORDS + '.' : '';
-    if (m) m.textContent = POSTER.points(d.f).some(function (s) { return long(s.replace(/^[^:]{1,16}:/, '')); }) ? 'Ada baris yang lebih dari ' + POSTER.WORDS + ' kata.' : '';
+    if (m && !POSTER.TPL[d.tpl].cut) m.textContent = POSTER.points(d.f).some(function (s) { return long(s.replace(/^[^:]{1,16}:/, '')); }) ? 'Ada baris yang lebih dari ' + POSTER.WORDS + ' kata.' : '';
   }
   function dragPhoto() {
     var c = $('k-cv'), from = null;
     c.addEventListener('pointerdown', function (e) { if (!K.im || !K.at) return; from = { x: e.clientX, y: e.clientY, px: K.d.px, py: K.d.py }; c.setPointerCapture(e.pointerId); });
     c.addEventListener('pointermove', function (e) {
       if (!from || !K || !K.im) return;
-      var k = POSTER.W / c.getBoundingClientRect().width, a = K.at, s = Math.max(a.w / K.im.naturalWidth, a.h / K.im.naturalHeight) * K.d.zoom, ox = K.im.naturalWidth * s - a.w, oy = K.im.naturalHeight * s - a.h;
-      var lim = function (v) { return Math.max(0, Math.min(100, v)); };
+      var k = POSTER.W / c.getBoundingClientRect().width, a = K.at, lim = function (v) { return Math.max(0, Math.min(100, v)); };
+      if (a.free) { K.d.px = lim(from.px + (e.clientX - from.x) * k / a.w * 100); K.d.py = lim(from.py + (e.clientY - from.y) * k / a.h * 100); drawMaker(); return; }   // a cut-out moves freely
+      var s = Math.max(a.w / K.im.naturalWidth, a.h / K.im.naturalHeight) * K.d.zoom, ox = K.im.naturalWidth * s - a.w, oy = K.im.naturalHeight * s - a.h;
       if (ox > 1) K.d.px = lim(from.px - (e.clientX - from.x) * k / ox * 100);
       if (oy > 1) K.d.py = lim(from.py - (e.clientY - from.y) * k / oy * 100);
       drawMaker();
@@ -706,7 +707,7 @@
   function screenChange(p, said) { p.then(function (l) { SC = l; redrawScreens(); toast(said); }, function (e) { toast(e.message, 'bad'); }); back(); }
 
   // ── Photos and memes (docs/konten/README.md): only marked photos can be used; no picture ever goes to an AI ──
-  var PL = null, PT = 'foto', PIM = {}, PTYPES = [['foto', 'Foto'], ['meme', 'Meme']];   // the list; the open tab; id → promise of the picture
+  var PL = null, PT = 'foto', PIM = {}, PTYPES = [['foto', 'Foto'], ['meme', 'Meme'], ['lepas', 'Potongan']];   // the list; the open tab; id → promise of the picture
   function picImg(id) {
     if (!id) return Promise.resolve(null);
     if (!PIM[id]) PIM[id] = call('kontenPicGet', id).then(function (d) { return imgEl(d.data); }).catch(function (e) { delete PIM[id]; if (e.net || e.auth) throw e; return null; });
@@ -721,14 +722,30 @@
   }
   function drawPicsLib(el) {
     var box = el.querySelector('#p-list'), l = PL && PL.filter(function (x) { return x.type === PT; }); if (!box) return;
-    box.innerHTML = (!l ? skel(1) : l.length ? '<div class="scrs sq">' + l.map(function (x) { return '<button type="button" data-act="p-one" data-k="' + esc(x.id) + '"' + (x.ok ? '' : ' class="wait"') + '><img alt="" src="' + esc(x.thumb) + '"><span>' + esc(x.name) + '</span>' + (x.ok ? '' : '<b>Belum setuju</b>') + '</button>'; }).join('') + '</div>' : '<div class="card"><div class="empty">' + (PT === 'meme' ? 'Belum ada meme.' : 'Belum ada foto.') + '<span class="no-hp"> Seret ke sini, atau Ctrl+V.</span>' + '</div></div>') +
+    box.innerHTML = (!l ? skel(1) : l.length ? '<div class="scrs sq">' + l.map(function (x) { return '<button type="button" data-act="p-one" data-k="' + esc(x.id) + '"' + (x.ok ? '' : ' class="wait"') + '><img alt="" src="' + esc(x.thumb) + '"><span>' + esc(x.name) + '</span>' + (x.ok ? '' : '<b>Belum setuju</b>') + '</button>'; }).join('') + '</div>' : '<div class="card"><div class="empty">' + ({ meme: 'Belum ada meme.', lepas: 'Belum ada potongan. Pakai gambar dengan latar polos.' }[PT] || 'Belum ada foto.') + '<span class="no-hp"> Seret ke sini, atau Ctrl+V.</span>' + '</div></div>') +
       '<div class="adds" style="padding:12px 0 0"><button type="button" class="add" data-act="p-add">' + icon('upload', 22) + 'Unggah</button>' + (navigator.clipboard && navigator.clipboard.read ? '<button type="button" class="add" data-act="p-paste">' + icon('paste', 22) + 'Tempel</button>' : '') + '</div>';
   }
   function gotPics(l) { PL = l; L.forEach(function (x) { if (x.o.pics) drawPicsLib(x.el); }); }
+  /** A cut-out: the plain (or see-through) background around the picture becomes white, so it disappears on a white slide. null = no plain background. */
+  function whiten(im) {
+    var w = im.naturalWidth, h = im.naturalHeight, k = Math.min(1, 1600 / Math.max(w, h)), c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+    w = c.width = Math.max(1, Math.round(w * k)); h = c.height = Math.max(1, Math.round(h * k)); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, w, h);
+    var px = x.getImageData(0, 0, w, h), d = px.data, seen = new Uint8Array(w * h), go = [], edge = [], i;
+    for (i = 0; i < w; i++) edge.push(i); for (i = 0; i < h; i++) edge.push(i * w, i * w + w - 1);   // top and sides: the picture itself may stand on the bottom edge
+    var mid = [0, 1, 2].map(function (n) { var l = edge.map(function (p) { return d[p * 4 + n]; }).sort(function (a, b) { return a - b; }); return l[l.length >> 1]; });
+    var near = function (p) { p *= 4; return Math.abs(d[p] - mid[0]) + Math.abs(d[p + 1] - mid[1]) + Math.abs(d[p + 2] - mid[2]) < 60; };
+    var add = function (p) { if (!seen[p] && near(p)) { seen[p] = 1; go.push(p); } }, plain = edge.filter(near).length;
+    if (plain < edge.length * .6) return null;
+    edge.forEach(add);
+    while (go.length) { var p = go.pop(), at = p % w; if (at) add(p - 1); if (at < w - 1) add(p + 1); if (p >= w) add(p - w); if (p < w * (h - 1)) add(p + w); }
+    for (i = 0; i < seen.length; i++) if (seen[i]) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255;
+    x.putImageData(px, 0, 0); return c;
+  }
   /** One picture (a File, or one of seret.js) into the library. */
   function addPic(f, type) {
     return openAny(f).then(function (im) {
-      var a = shrink(im, 2160, .9); if (Math.max(im.naturalWidth, im.naturalHeight) < 500) toast('Gambarnya kecil, bisa terlihat buram.');
+      if (type === 'lepas') { im = whiten(im); if (!im) throw new Error('Latarnya ramai, jadi tidak bisa dilepas. Pakai gambar dengan latar polos.'); }
+      var a = shrink(im, 2160, .9); if (Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height) < 500) toast('Gambarnya kecil, bisa terlihat buram.');
       return call('kontenPicAdd', { type: type, name: f.tries ? f.name : niceName(f.name), words: '', ok: false, data: a.data, w: a.w, h: a.h, thumb: shrink(im, 240, .72).data });
     });
   }
@@ -739,8 +756,8 @@
   }
   function openPicItem(id) {
     var x = (PL || []).filter(function (y) { return y.id === id; })[0]; if (!x) return;
-    openLayer({ title: x.type === 'meme' ? 'Meme' : 'Foto', item: x, body: '<div class="sheet-body"><img class="view-img" alt="" src="' + esc(x.thumb) + '">' + (owner() ? (x.type === 'foto' ? '<div class="card" style="margin-bottom:12px"><div class="row"><span class="grow t">Semua orang di foto ini setuju</span>' + sw(x.ok, 'p-ok', 'Semua orang di foto ini setuju') + '</div></div>' : '') +
-      '<div class="form">' + h2('Untuk AI', 'pics') + fld('Nama', '<input class="in" id="p-name" maxlength="60" autocomplete="off" value="' + esc(x.name) + '" placeholder="' + (x.type === 'meme' ? 'Kucing kaget' : 'Membetulkan posisi squat') + '">') + fld(x.type === 'meme' ? 'Cocok untuk' : 'Isi foto', '<input class="in" id="p-words" maxlength="160" autocomplete="off" value="' + esc(x.words) + '" placeholder="' + (x.type === 'meme' ? 'harga mahal, kaget, pura-pura' : 'squat, barbell, pemula') + '">') + '</div>' +
+    openLayer({ title: { meme: 'Meme', lepas: 'Potongan' }[x.type] || 'Foto', item: x, body: '<div class="sheet-body"><img class="view-img" alt="" src="' + esc(x.thumb) + '">' + (owner() ? (x.type === 'foto' ? '<div class="card" style="margin-bottom:12px"><div class="row"><span class="grow t">Semua orang di foto ini setuju</span>' + sw(x.ok, 'p-ok', 'Semua orang di foto ini setuju') + '</div></div>' : '') +
+      '<div class="form">' + h2('Untuk AI', 'pics') + fld('Nama', '<input class="in" id="p-name" maxlength="60" autocomplete="off" value="' + esc(x.name) + '" placeholder="' + (x.type !== 'foto' ? 'Kucing kaget' : 'Membetulkan posisi squat') + '">') + fld(x.type !== 'foto' ? 'Cocok untuk' : 'Isi foto', '<input class="in" id="p-words" maxlength="160" autocomplete="off" value="' + esc(x.words) + '" placeholder="' + (x.type !== 'foto' ? 'harga mahal, kaget, pura-pura' : 'squat, barbell, pemula') + '">') + '</div>' +
       '<div class="card" style="margin-top:12px"><button type="button" class="row red" data-act="p-del">' + icon('trash', 20) + '<span class="grow t6">Hapus</span></button></div>' : '') + '</div>',
       foot: owner() ? '<button type="button" class="btn primary" data-act="p-save">Simpan</button>' : '', after: function (el) { if (x.ok) picImg(x.id).then(function (im) { if (im) el.querySelector('.view-img').src = im.src; }, function () {}); } });
   }
@@ -843,10 +860,10 @@
   }
   function showIssues(l) { var box = $('e-cek'); if (!box) return; [].forEach.call(box.querySelectorAll('.issue'), function (x) { x.remove(); }); box.insertAdjacentHTML('beforeend', l.map(function (t) { return '<div class="issue">' + esc(t) + '</div>'; }).join('')); }
   /** What the AI wrote into the texts this kind of slide has. */
-  function fillSlide(d, x) { [['title', x.headline], ['hand', x.hand], ['body', x.body], ['points', (x.points || []).join('\n')], ['source', x.source]].forEach(function (f) { if (f[0] in d.f && f[1] != null) d.f[f[0]] = f[1]; }); }
+  function fillSlide(d, x) { [['title', x.headline], ['hand', x.hand], ['body', x.body], ['joke', x.joke], ['points', x.points ? x.points.join('\n') : null], ['source', x.source]].forEach(function (f) { if (f[0] in d.f && f[1] != null) d.f[f[0]] = f[1]; }); }
   function slideAgain(b) {
     var k = K, d = k.d, i = k.mid && k.p ? aiSlides(k.p).map(function (m) { return m.id; }).indexOf(nowId(k.mid)) : -1;
-    var me = { layout: d.tpl.slice(2), headline: d.f.title || '', hand: d.f.hand || '', body: d.f.body || '', points: POSTER.points(d.f), source: d.f.source || '' }, post = k.p ? (E && E.p === k.p ? E.d : k.p) : { title: '' };
+    var me = { layout: d.tpl.slice(2), headline: d.f.title || '', hand: d.f.hand || '', body: d.f.body || '', joke: d.f.joke || '', points: POSTER.points(d.f), source: d.f.source || '' }, post = k.p ? (E && E.p === k.p ? E.d : k.p) : { title: '' };
     b.disabled = true; b.textContent = 'Menulis…';
     call('kontenAiWrite', 'slide', Object.assign({ kind: kindOf(post), answers: post.answers || '', title: post.title, hint: $('k-hint').value }, i === -1 ? { slides: [me], index: 0 } : { id: k.p.id, index: i })).then(function (r) {
       if (K !== k) return;

@@ -3015,23 +3015,24 @@ function createKonten(o) {
     }
     return { data: dataUrl({ type, bytes: new Uint8Array(await new Blob(parts).arrayBuffer()) }) };
   }
+  const PIC_TYPES = { foto: 'Foto', meme: 'Meme', lepas: 'Potongan' };   // lepas = a cut-out on white, for the slides without a box
   const picName = v => clip(v, 60).replace(/\n+/g, ' '), picWords = v => clip(v, 160).replace(/\n+/g, ' ');
   /** m = {type, name, words, ok, data, thumb, w, h}. A helper's photo waits for the owner's mark. */
   async function picAdd(role, m) {
     m = m && typeof m === 'object' ? m : {};
-    const f = bytesOf(m.data), id = newId(), type = m.type === 'meme' ? 'meme' : 'foto';
+    const f = bytesOf(m.data), id = newId(), type = PIC_TYPES[m.type] ? m.type : 'foto';
     const thumb = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(String(m.thumb || '')) && m.thumb.length < 40000 ? m.thumb : '';
     if (Number((await sql`select count(*)::int as n from hq_content_pictures`)[0].n) >= MAX_PICS) throw new Error('Galeri penuh (' + MAX_PICS + ' gambar).');
     await files.put(FOLDER, { id, bytes: f.bytes, type: f.type, name: id, public: false });
     try {
-      await sql`insert into hq_content_pictures (id, type, name, words, ok, thumb, w, h, created_at) values (${id}, ${type}, ${picName(m.name) || (type === 'meme' ? 'Meme' : 'Foto')}, ${picWords(m.words)}, ${type === 'meme' || (role === 'owner' && m.ok === true)}, ${thumb}, ${num(m.w)}, ${num(m.h)}, ${new Date(now())})`;
+      await sql`insert into hq_content_pictures (id, type, name, words, ok, thumb, w, h, created_at) values (${id}, ${type}, ${picName(m.name) || PIC_TYPES[type]}, ${picWords(m.words)}, ${type !== 'foto' || (role === 'owner' && m.ok === true)}, ${thumb}, ${num(m.w)}, ${num(m.h)}, ${new Date(now())})`;
     } catch (e) { await trash([{ id }]); throw e; }
     return { id, pics: await pics() };
   }
   async function picSave(role, id, m) {
     m = m && typeof m === 'object' ? m : {};
     if (!picName(m.name)) throw new Error('Isi nama gambarnya.');
-    const r = await sql`update hq_content_pictures set name = ${picName(m.name)}, words = ${picWords(m.words)}, ok = (type = 'meme' or ${m.ok === true}) where id = ${String(id || '')} returning id`;
+    const r = await sql`update hq_content_pictures set name = ${picName(m.name)}, words = ${picWords(m.words)}, ok = (type <> 'foto' or ${m.ok === true}) where id = ${String(id || '')} returning id`;
     if (!r.length) throw new Error('Gambar tidak ditemukan.');
     return pics();
   }
@@ -3086,7 +3087,7 @@ function createKonten(o) {
 
   /** What the slides of a post say, from their designs. */
   const slidesOf = async id => (await sql`select design from hq_content_media where content_id = ${need(id)} and design->>'tpl' like 's-%' order by pos, created_at`)
-    .map(r => ({ layout: r.design.tpl.slice(2), headline: String((r.design.f || {}).title || ''), hand: String((r.design.f || {}).hand || ''), body: String((r.design.f || {}).body || ''), source: String((r.design.f || {}).source || ''), points: String((r.design.f || {}).points || '').split('\n').map(x => clip(x, 60)).filter(Boolean).slice(0, 4) }));
+    .map(r => ({ layout: r.design.tpl.slice(2), headline: String((r.design.f || {}).title || ''), hand: String((r.design.f || {}).hand || ''), body: String((r.design.f || {}).body || ''), joke: String((r.design.f || {}).joke || ''), source: String((r.design.f || {}).source || ''), points: String((r.design.f || {}).points || '').split('\n').map(x => clip(x, 60)).filter(Boolean).slice(0, 4) }));
   /** One AI call through a step's keys, read by `parse`; asked once more when the answer can't be read. t0 = when the request began. */
   async function ask(id, prompt, parse, t0) {
     if (Number((await sql`select count(*)::int as n from hq_content_ai_usage where at > ${new Date(now() - 3600e3)}`)[0].n) >= AI_PER_HOUR) throw new Error('AI sudah dipakai banyak sekali. Coba lagi satu jam lagi.');
@@ -3099,14 +3100,14 @@ function createKonten(o) {
   }
   /**
    * One step of writing. p = {id, kind, title, idea, pillar, caption, threads, answers, count, slides, index, hint}.
-   *   ask → {questions} · carousel → {title, slides} · slide → {headline, hand, body, points} · caption → {caption, hashtags} · threads → {threads} · style → {issues}
+   *   ask → {questions} · carousel → {title, slides} · slide → {headline, hand, body, joke, points} · caption → {caption, hashtags} · threads → {threads} · style → {issues}
    */
   async function aiWrite(role, step, p) {
     p = p && typeof p === 'object' ? p : {};
     const t0 = Date.now(), kind = R.KINDS[p.kind] ? p.kind : 'xnk';
     const style = Wr.cleanStyle(await setting(kind === 'coach' ? 'style_coach' : 'style') || (kind === 'coach' ? Wr.COACH_STYLE : null));
     const q = { kind, title: clip(p.title, 120), idea: clip(p.idea, 600), pillar: clip(p.pillar, 20), notes: '', answers: clip(p.answers, 1500), sources: [], caption: clip(p.caption, 6000), threads: clip(p.threads, 2000), hint: clip(p.hint, 200), count: p.count, index: Number(p.index) || 0, style: Wr.styleText(style) };
-    q.slides = Array.isArray(p.slides) ? p.slides.slice(0, R.MAX_MEDIA).map(s => ({ layout: clip(s && s.layout, 10), headline: clip(s && s.headline, 120), hand: clip(s && s.hand, 60), body: clip(s && s.body, 200), source: clip(s && s.source, 160), points: (s && Array.isArray(s.points) ? s.points : []).map(x => clip(x, 60)).filter(Boolean).slice(0, 4) })) : p.id ? await slidesOf(p.id) : [];
+    q.slides = Array.isArray(p.slides) ? p.slides.slice(0, R.MAX_MEDIA).map(s => ({ layout: clip(s && s.layout, 10), headline: clip(s && s.headline, 120), hand: clip(s && s.hand, 60), body: clip(s && s.body, 200), joke: clip(s && s.joke, 60), source: clip(s && s.source, 160), points: (s && Array.isArray(s.points) ? s.points : []).map(x => clip(x, 60)).filter(Boolean).slice(0, 4) })) : p.id ? await slidesOf(p.id) : [];
     if (p.id) {   // facts the owner wrote down, and the checked papers: read here, the page's own copy is ignored
       const r = (await sql`select notes, sources from hq_content where id = ${need(p.id)}`)[0] || {};
       q.notes = clip(r.notes, 1500); q.sources = r.sources || [];
@@ -4349,7 +4350,7 @@ module.exports = { VERSION: '77594b89a4', LIST: [
 // fixed hashtags) is the owner's text in hq_content_settings, never typed here.
 
 const Rs = require('./konten-riset.js');   // build-worker.js hands it in on the engine
-const LAYOUTS = ['photo', 'pic', 'phone', 'title', 'number', 'list', 'vs', 'end'];
+const LAYOUTS = ['cut', 'photo', 'pic', 'phone', 'title', 'number', 'list', 'vs', 'end'];
 const PRODUCT = 'XNK Coach: aplikasi untuk personal trainer (jadwal, booking klien tanpa chat, sisa sesi, susun program latihan, catatan latihan, rencana makan, progres klien, poster jam kosong, keuangan, pengingat). Coach baru dapat 14 hari Pro gratis, lalu tetap gratis untuk 3 klien. Daftar di xnkcoach.id/daftar.';
 // docs/brand/README.md, content pillars and "Bukti, bukan janji": what each pillar is about, and what may be claimed.
 const PILLAR = { data: 'The Data: ilmu latihan dan gizi dengan angka dan sumbernya', process: 'The Process: perjalanan klien, naik turunnya apa adanya', start: 'Start Here: untuk pemula, langkah pertama yang sederhana',
@@ -4453,26 +4454,27 @@ Balas: {"questions":["...","..."]}` };
 }
 
 function carouselPrompt(p) {
-  const n = Math.min(Math.max(Number(p.count) || 6, 3), 10), screens = isCoach(p) ? [] : p.screens || [], pics = p.pics || [], foto = pics.filter(x => x.type === 'foto'), meme = pics.filter(x => x.type === 'meme');
+  const n = Math.min(Math.max(Number(p.count) || 6, 3), 10), screens = isCoach(p) ? [] : p.screens || [], pics = p.pics || [], foto = pics.filter(x => x.type === 'foto'), meme = pics.filter(x => x.type === 'meme'), cuts = pics.filter(x => x.type === 'lepas');
   const names = l => l.map(x => '"' + x.name + '"' + (x.words ? ' (' + x.words + ')' : '')).join(', ');
-  const lay = [foto.length ? '"photo" (foto penuh + judul; bagus untuk slide 1)' : '', pics.length ? '"pic" (judul di atas, gambar di tengah, hand = lucunya di bawah)' : '', screens.length ? '"phone" (judul + layar HP)' : '',
+  const lay = [cuts.length ? '"cut" (gaya utama coach: judul besar, body = satu kalimat pendek maksimal 12 kata, gambar potongan besar di sebelahnya, joke = celetukan; headline boleh angka saja, misal "4 set")' : '', foto.length ? '"photo" (foto penuh + judul; bagus untuk slide 1)' : '', foto.length + meme.length ? '"pic" (judul di atas, gambar di tengah, hand = lucunya di bawah)' : '', screens.length ? '"phone" (judul + layar HP, hand = satu kalimat kecil, joke = celetukan di samping HP)' : '',
     '"title" (judul + satu kalimat body)', '"number" (headline = satu angka dan satuannya dari Riset, Ide atau Catatan, misal "49 studi"; body menjelaskan angkanya; bukan nomor urut)',
     '"list" (headline + points: 3–4 langkah atau contoh, tiap baris maksimal 4 kata)', '"vs" (dua sisi, tanpa headline; points tepat 2 baris: "Mitos: ..." dan "Fakta: ...", atau "Dulu: ..." dan "Sekarang: ..."; tiap baris maksimal 5 kata setelah titik dua)', '"end" (penutup)'].filter(Boolean).join(', ');
   return { system: sys(p, 'Kamu menulis carousel Instagram untuk ' + who(p) + '.'), json: true, maxTokens: 3000, prompt: `Ide: ${p.idea}
 ${extra(p)}Jumlah slide: ${n} (slide terakhir = penutup).
-${foto.length ? 'Foto yang ada (nama persis, untuk "photo" atau "pic"): ' + names(foto) + '.\n' : ''}${meme.length ? 'Meme yang ada (nama persis, untuk "pic"; pakai paling banyak 1, hanya kalau lucunya pas): ' + names(meme) + '.\n' : ''}${screens.length ? 'Layar aplikasi yang ada (nama persis, hanya untuk "phone"): ' + screens.map(s => '"' + s.name + '"').join(', ') + '.\n' : ''}
+${foto.length ? 'Foto yang ada (nama persis, untuk "photo" atau "pic"): ' + names(foto) + '.\n' : ''}${meme.length ? 'Meme yang ada (nama persis, untuk "pic"; pakai paling banyak 1, hanya kalau lucunya pas): ' + names(meme) + '.\n' : ''}${cuts.length ? 'Gambar potongan yang ada (nama persis, hanya untuk "cut"; pakai "cut" di hampir semua slide, tiap slide gambar yang berbeda, pilih yang ekspresinya pas): ' + names(cuts) + '.\n' : ''}${screens.length ? 'Layar aplikasi yang ada (nama persis, hanya untuk "phone"): ' + screens.map(s => '"' + s.name + '"').join(', ') + '.\n' : ''}
 Aturan slide:
-- Urutan: pertanyaan yang bikin berhenti scroll, masalah yang dikenal pembaca, fakta, cara memakainya, penutup. Satu cerita dari awal sampai akhir, satu pesan per slide.
+- Urutan: slide 1 = pertanyaan yang memang ditanyakan pembaca sendiri ("Gym 2x seminggu, cukup nggak?"), slide 2 = jawabannya membalik dugaan ("Ototmu nggak lihat kalender."), lalu fakta, cara memakainya, dan slide terakhir = kalimat yang diingat ("Hari itu alat. Set itu target."). Satu cerita dari awal sampai akhir, satu pesan per slide. Istilah gym tetap bahasa Inggris (set, rep, squat).
 - headline: 2–6 kata, tidak pernah lebih. Ditulis sangat besar, jadi pilih kata pendek; detailnya pindah ke body. Tulis seperti orang ngomong, bukan judul makalah, huruf besar hanya di awal: "Makin banyak, makin besar?", "Whey itu wajib?", "Hitung punyamu dulu". Jangan: "Tambahan Berlebih Tidak Berpengaruh", "Fokus Pada Angka Cukup".
-- Pakai layout yang berbeda-beda: jangan memakai layout yang sama dua kali berurutan, dan pakai "list" atau "vs" kalau isinya cocok.
-- body: satu atau dua kalimat, maksimal 20 kata, hanya di "title" dan "number". Boleh kosong.
+- Pakai layout yang berbeda-beda: jangan memakai layout yang sama dua kali berurutan (kecuali "cut"), dan pakai "list" atau "vs" kalau isinya cocok.
+- body: satu atau dua kalimat, maksimal 20 kata, hanya di "cut", "title", dan "number". Boleh kosong.
+- joke: hanya di "cut" dan "phone": 1–4 kata huruf kecil, isi pikiran si gambar atau pembaca ("segini doang?", "bodo amat", "tolong pulangin aku"). Bukan fakta, bukan penjelasan.
 - hand: tulisan tangan kecil, maksimal 5 kata, huruf kecil, celetukan yang bikin senyum ("ternyata ada batasnya"). Isi di minimal 2 slide "photo", "pic", "phone", "title", atau "end" yang body-nya kosong.
 - layout: ${lay}.
 - paper: nomor Riset yang dipakai slide itu, 0 kalau tidak ada.
 - Sebelum menjawab, baca ulang tiap kalimat keras-keras: setiap kata harus masuk akal untuk topiknya (protein dihitung dalam gram, bukan gelas atau durasi) dan terdengar wajar.
-- Slide terakhir wajib "end": ${isCoach(p) ? 'pertanyaan ke pembaca atau ajakan simpan. Bukan jualan.' : 'ajakan coba gratis. URL ditambah otomatis, jangan tulis URL atau "link di bio".'}
+- Slide terakhir wajib ${cuts.length ? '"cut" atau "end"' : '"end"'}: ${isCoach(p) ? 'pertanyaan ke pembaca atau ajakan simpan. Bukan jualan.' : 'ajakan coba gratis. URL ditambah otomatis, jangan tulis URL atau "link di bio".'}
 
-Balas: {"title":"judul post 2-5 kata","slides":[{"layout":"title","headline":"...","body":"...","hand":"","points":[],"paper":0,"screen":"","pic":""}]}` };
+Balas: {"title":"judul post 2-5 kata","slides":[{"layout":"title","headline":"...","body":"...","hand":"","joke":"","points":[],"paper":0,"screen":"","pic":""}]}` };
 }
 const about = p => 'Judul: ' + (p.title || '-') + '\nIde: ' + (p.idea || p.title || '-') + '\n' + extra(p);
 function captionPrompt(p) {
@@ -4485,10 +4487,10 @@ function threadsPrompt(p) {
       '\nTulis satu post Threads: maksimal 450 karakter, satu ide, ditulis seperti ngobrol, tanpa hashtag, boleh berakhir dengan pertanyaan.\nBalas: {"threads":"..."}' };
 }
 function slidePrompt(p) {
-  const s = p.slides[p.index], list = s.layout === 'list', vs = s.layout === 'vs';
+  const s = p.slides[p.index], cut = s.layout === 'cut', side = cut || s.layout === 'phone', list = s.layout === 'list', vs = s.layout === 'vs';
   return { system: sys(p, 'Kamu menulis ulang SATU slide carousel ' + who(p) + '.'), json: true, maxTokens: 400,
     prompt: 'Judul post: ' + (p.title || '-') + '\n' + extra(p) + 'Slide:\n' + p.slides.map((x, i) => (i + 1) + '. [' + x.layout + '] ' + slideText(x) + (i === p.index ? '  ← tulis ulang ini' : '')).join('\n') +
-      (p.hint ? '\nArahan: ' + p.hint : '') + '\nLayout tetap "' + s.layout + '". ' + (vs ? 'headline kosong, points tepat 2 baris seperti sekarang ("Mitos: ...", "Fakta: ..."), maksimal 5 kata setelah titik dua' : 'headline 2–6 kata, ' + (list ? 'points 3–4 baris, maksimal 4 kata per baris' : 'body maksimal 20 kata, hand maksimal 5 kata; ' + (s.body ? 'hand kosong' : 'body kosong'))) + '. Beda dari versi sekarang, cocok dengan slide di sekitarnya.\nBalas: {"headline":"...","body":"...","hand":"...","points":[]}' };
+      (p.hint ? '\nArahan: ' + p.hint : '') + '\nLayout tetap "' + s.layout + '". ' + (vs ? 'headline kosong, points tepat 2 baris seperti sekarang ("Mitos: ...", "Fakta: ..."), maksimal 5 kata setelah titik dua' : 'headline 2–6 kata, ' + (list ? 'points 3–4 baris, maksimal 4 kata per baris' : cut ? 'body maksimal 12 kata, hand kosong' : 'body maksimal 20 kata, hand maksimal 5 kata; ' + (s.body ? 'hand kosong' : 'body kosong')) + (side ? ', joke 1–4 kata huruf kecil' : '')) + '. Beda dari versi sekarang, cocok dengan slide di sekitarnya.\nBalas: {"headline":"...","body":"...","hand":"...","joke":"...","points":[]}' };
 }
 /** The big texts that are too long: [{i: slide, k: point (-1 = headline), text}]. */
 function longTitles(slides) {
@@ -4589,16 +4591,19 @@ function parseCarousel(text, screens, o) {
   const find = (all, name) => { const n = clip(name, 200).toLowerCase(); return (n && all.filter(s => String(s.name).toLowerCase() === n)[0]) || null; };
   const slides = list.map((x, i) => {
     const last = i === list.length - 1, screen = find(screens, x.screen), pic = find(pics, x.pic), paper = src[Math.round(Number(x.paper)) - 1];
-    let layout = last ? 'end' : LAYOUTS.indexOf(x.layout) === -1 || x.layout === 'end' ? 'title' : x.layout;
+    let layout = last ? (x.layout === 'cut' ? 'cut' : 'end') : LAYOUTS.indexOf(x.layout) === -1 || x.layout === 'end' ? 'title' : x.layout;
     if (layout === 'phone' && !screens.length) layout = 'title';
+    if (layout === 'cut' && !(pic && pic.type === 'lepas')) layout = last ? 'end' : pic ? 'pic' : 'title';   // no cut-out by that name
+    else if (layout !== 'cut' && pic && pic.type === 'lepas') layout = last ? 'end' : layout === 'photo' || layout === 'pic' ? 'cut' : layout;
     if (layout === 'photo' && !(pic && pic.type === 'foto')) layout = pic ? 'pic' : 'title';   // a meme never fills the whole slide
     if (layout === 'pic' && !pic) layout = 'title';
     if (layout === 'number' && (!/\d/.test(clip(x.headline, 90)) || /^\s*\d+[.)]\s/.test(x.headline) || clip(x.headline, 90).length > 16)) layout = 'title'; // no number, a list number ("1. ...") or a whole sentence
     const points = layout === 'list' ? pointsOf(x, 4) : layout === 'vs' ? pointsOf(x, 2) : [];
     if ((layout === 'list' && points.length < 2) || (layout === 'vs' && points.length < 2)) { layout = 'title'; points.length = 0; }
     const headline = layout === 'vs' ? '' : calm(clip(x.headline, 90)) || clip(pointsOf(x, 1)[0], 90), plainHand = layout === 'list' || layout === 'vs';
-    const body = layout === 'title' || layout === 'number' ? clip(x.body, 180) : '';
-    return { layout, headline, hand: body || plainHand ? '' : clip(x.hand, 40), body, points, screen: layout === 'phone' && screen ? screen.id : '', pic: (layout === 'photo' || layout === 'pic') ? pic.id : '', source: paper && layout !== 'end' && layout !== 'vs' ? Rs.short(paper) : '' };
+    let body = layout === 'title' || layout === 'number' ? clip(x.body, 180) : layout === 'cut' ? clip(x.body, 110) || clip(x.hand, 40) : '';
+    if (last && layout === 'cut' && o && o.kind !== 'coach') body = clip(clip(body.replace(/\S*xnkcoach\.id\S*/gi, ''), 80) + ' ' + URL_END, 110);   // an XNK post always closes with the address
+    return { layout, headline, hand: body || plainHand ? '' : clip(x.hand, 40), body, joke: layout === 'cut' || layout === 'phone' ? jokeOf(x) : '', points, screen: layout === 'phone' && screen ? screen.id : '', pic: (layout === 'photo' || layout === 'pic' || layout === 'cut') ? pic.id : '', source: paper && layout !== 'end' && layout !== 'vs' ? Rs.short(paper) : '' };
   });
   return { title: clip(j && j.title, 60), slides };
 }
@@ -4608,13 +4613,14 @@ function calm(s) {
   if (w.length < 3 || !w.every(x => /^[^a-z]/.test(x))) return s;
   return w.map((x, i) => (i && /^\p{Lu}\p{Ll}/u.test(x) && !/[.?!:]$/.test(w[i - 1]) ? x[0].toLowerCase() + x.slice(1) : x)).join(' ').replace(/\bXNK coach\b/g, 'XNK Coach');
 }
+const jokeOf = x => clip(clip(x.joke, 60).split(' ').slice(0, 6).join(' '), 40);
 const pointsOf = (x, n) => (Array.isArray(x.points) ? x.points : []).map(t => clip(t, 60).replace(/^\d+[.)]\s+/, '')).filter(Boolean).slice(0, n);
 /** layout = the kind of the slide that is written again: a list needs its lines, "vs" its two sides, the others a headline. */
 function parseSlide(text, layout) {
   const j = parseJson(text), headline = j && typeof j.headline === 'string' ? calm(clip(j.headline, 90)) : '', points = j ? pointsOf(j, layout === 'vs' ? 2 : 4) : [];
   if (layout === 'vs') return points.length === 2 ? { headline: '', hand: '', body: '', points } : null;
   if (!headline || (layout === 'list' && points.length < 2)) return null;
-  return layout === 'list' ? { headline, hand: '', body: '', points } : { headline, hand: clip(j.body, 180) ? '' : clip(j.hand, 40), body: clip(j.body, 180), points: [] };
+  return layout === 'list' ? { headline, hand: '', body: '', points } : { headline, hand: clip(j.body, 180) ? '' : clip(j.hand, 40), body: clip(j.body, layout === 'cut' ? 110 : 180), joke: layout === 'cut' || layout === 'phone' ? jokeOf(j) : '', points: layout === 'cut' ? undefined : [] };   // the sums of a cut-out slide are the owner's: they stay
 }
 function parseTitles(text) { const j = parseJson(text); return j && Array.isArray(j.titles) ? j.titles : null; }
 function parseSearch(text) { const j = parseJson(text); return j && Array.isArray(j.searches) ? j.searches.filter(Array.isArray).slice(0, 2) : null; }
@@ -4662,7 +4668,7 @@ function factCheck(p) {
 }
 function styleCheck(style, p) {
   style = style || {}; p = p || {};
-  const caption = String(p.caption || ''), all = (p.slides || []).map(s => [s.headline, s.hand, s.body, (s.points || []).join('. '), s.source ? '\nSumber: ' + s.source : ''].filter(Boolean).join(' ')).concat(caption, String(p.threads || '')).join('\n'), out = [];
+  const caption = String(p.caption || ''), all = (p.slides || []).map(s => [s.headline, s.hand, s.body, s.joke, (s.points || []).join('. '), s.source ? '\nSumber: ' + s.source : ''].filter(Boolean).join(' ')).concat(caption, String(p.threads || '')).join('\n'), out = [];
   const hit = listOf(style.larangan).filter(w => new RegExp('(^|[^\\p{L}])' + esc(w) + '($|[^\\p{L}])', 'iu').test(all));
   if (hit.length) out.push('Kata terlarang: ' + hit.map(w => '"' + w + '"').join(', '));
   if (PROMO.test(all)) out.push('Ada harga atau promo'); else if (COUNTDOWN.test(all)) out.push('Ada hitung mundur');

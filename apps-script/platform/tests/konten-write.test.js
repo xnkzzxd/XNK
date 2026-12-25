@@ -119,3 +119,15 @@ test('titles: at most 6 words; longer ones are shortened, or named when that fai
   assert.deepEqual(['Fokus Pada Angka Cukup', 'Coba XNK Coach Gratis', 'COBA GRATIS 14 HARI', 'Protein itu Cukup', 'Kapan? Coba Hari Ini'].map(h => W.parseSlide(JSON.stringify({ headline: h }), 'title').headline), ['Fokus pada angka cukup', 'Coba XNK Coach gratis', 'COBA GRATIS 14 HARI', 'Protein itu Cukup', 'Kapan? Coba hari ini']);
   assert.match(W.factCheck({ slides: s, idea: 'x' })[0], /Judul slide 2 lebih dari 6 kata/);
 });
+
+test('cut-outs: only the ones in the library, a joke of a few words, and an XNK post closes with the address', () => {
+  const pics = [{ id: 'k', type: 'lepas', name: 'Kucing sinis' }, { id: 'm', type: 'meme', name: 'Homer' }], answer = JSON.stringify({ slides: [
+    { layout: 'cut', headline: '4 set', body: 'Per otot, per minggu.', joke: 'segini doang', pic: 'kucing sinis', paper: 1 }, { layout: 'cut', headline: 'A', pic: 'Homer', joke: 'x' }, { layout: 'cut', headline: 'B', pic: 'tidak ada' },
+    { layout: 'pic', headline: 'C', pic: 'Kucing sinis', hand: 'halo' }, { layout: 'cut', headline: 'Kamu ngelatih', body: 'Gratis 14 hari di xnkcoach.id/daftar', joke: 'satu dua tiga empat lima enam tujuh', pic: 'Kucing sinis' }] });
+  const of = kind => parseCarousel(answer, [], { kind, pics, sources: [] }).slides, x = of('xnk'), c = of('coach');
+  assert.deepEqual(x.map(s => s.layout), ['cut', 'pic', 'title', 'cut', 'cut']);
+  assert.deepEqual([x[0].pic, x[0].joke, x[1].joke, x[3].body], ['k', 'segini doang', '', 'halo']);
+  assert.equal(x[4].joke, 'satu dua tiga empat lima enam'); assert.equal(x[4].body, 'Gratis 14 hari di xnkcoach.id/daftar'); assert.equal(c[4].body, 'Gratis 14 hari di xnkcoach.id/daftar');
+  assert.equal(parseCarousel('{"slides":[{"layout":"title","headline":"A"},{"layout":"cut","headline":"B","pic":"x"}]}', [], { pics }).slides[1].layout, 'end');
+  assert.deepEqual(parseSlide('{"headline":"Baru","body":"b","joke":"lah"}', 'cut'), { headline: 'Baru', hand: '', body: 'b', joke: 'lah', points: undefined });
+});
