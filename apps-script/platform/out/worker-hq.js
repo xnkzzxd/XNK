@@ -2976,7 +2976,8 @@ function createKonten(o) {
 
   // ── The owner's photos and memes (Phase AQ) ──
   const pics = () => sql`select id, type, name, words, ok, thumb, w, h from hq_content_pictures order by created_at desc, name`;
-  const usable = () => sql`select id, type, name, words from hq_content_pictures where ok order by created_at desc, name limit 60`;
+  // The AI may pick from the whole library: names and words only, about 4,000 tokens for 150 pictures.
+  const usable = () => sql`select id, type, name, words from hq_content_pictures where ok order by created_at desc, name limit ${MAX_PICS}`;
   async function picGet(role, id) {
     const r = (await sql`select id, type, ok from hq_content_pictures where id = ${String(id || '')}`)[0];
     if (!r) throw new Error('Gambar tidak ditemukan.');

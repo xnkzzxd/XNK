@@ -354,6 +354,11 @@ else {
     ai.calls.length = 0;
     await helper('kontenAiWrite', 'carousel', { idea: 'x', kind: 'coach' });
     const sent = ai.calls.map(c => c.body).join(''); assert.match(sent, /Aku di gym/); assert.match(sent, /Kucing/); assert.doesNotMatch(sent, /Squat klien|Dari pembantu|iVBOR|inline_data|image_url/i);
+    // The AI is offered the whole library, not only the newest pictures.
+    await sql`insert into hq_content_pictures (id, type, name, words, ok, created_at) select 'banyak-' || n, 'meme', 'Meme nomor ' || n, '', true, now() + n * interval '1 second' from generate_series(1, 150) n`;
+    ai.calls.length = 0; await helper('kontenAiWrite', 'carousel', { idea: 'x', kind: 'coach' });
+    const all = ai.calls.map(c => c.body).join(''); assert.match(all, /Kucing/); assert.match(all, /Meme nomor 1\b/); assert.match(all, /Meme nomor 150/);
+    await sql`delete from hq_content_pictures where id like 'banyak-%'`;
     assert.equal((await owner('kontenPicSave', a.id, { name: 'Squat', ok: true })).filter(x => x.id === a.id)[0].ok, true);
     assert.equal((await owner('kontenPicRemove', m.id)).length, 3); assert.equal(await files.get('konten', m.id), null);
     await assert.rejects(owner('kontenPicAdd', { type: 'foto', name: 'x', data: 'data:image/svg+xml;base64,PHN2Zz4=' }), /JPG/);
