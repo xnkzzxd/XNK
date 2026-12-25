@@ -143,7 +143,7 @@ Zan, 25 Dec 2026: "Lets make journal and article database too"; only for Zan's o
 | T-3658 | Background remover on the device: Lepas latar on a meme or agreed photo, automatic for uploads into Potongan | Opus 5.6 | medium |
 | T-3656 | Paper database: Riset page, starter set of strong papers, own papers first when the AI writes, add by link or question | Opus 5.6 | high |
 
-- [x] T-3650 · [x] T-3651 · [x] T-3652 · [x] T-3653 · [x] T-3654 · [x] T-3655 · [x] T-3656 · [x] T-3657 · [~] T-3658
+- [x] T-3650 · [x] T-3651 · [x] T-3652 · [x] T-3653 · [x] T-3654 · [x] T-3655 · [x] T-3656 · [x] T-3657 · [x] T-3658
 
 New on the database: columns `kind`, `answers`, `sources` on `hq_content` and the tables `hq_content_pictures` and `hq_content_papers` (`adapters/konten.sql`).
 Way back: revert the merge on `main` and pin the engine to `d0bd12c2341292d9dea6bbed08270d52186595a4` (v45); the new columns and tables are only added to, so the old version keeps working with them.
