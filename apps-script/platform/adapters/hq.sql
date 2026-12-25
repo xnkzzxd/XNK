@@ -186,3 +186,43 @@ do $$ begin
     revoke all on hq_perks, hq_codes, hq_code_uses, hq_referrals, hq_banners, hq_log from anon, authenticated;
   end if;
 end $$;
+
+-- ── HQ upgrade (T-3670, docs/platform/HQ2.md "Chat"): templates, private notes, use counts ──────────────────────────
+-- WhatsApp templates the owner changed or added; the built-in texts live in adapters/hq2.js (CHAT_TPL).
+create table if not exists hq_chat_templates (
+  key        text primary key,                     -- a built-in key (changed text) or 'x…' (the owner's own)
+  name       text not null,
+  text       text not null,
+  updated_at timestamptz not null default now()
+);
+
+-- Private notes per coach, with an optional follow-up day.
+create table if not exists hq_notes (
+  id         bigserial primary key,
+  slug       text not null references hq_coaches (slug) on update cascade on delete cascade,
+  text       text not null default '',
+  follow     text not null default '',             -- YYYY-MM-DD (WIB) or ''
+  done       boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists hq_notes_slug on hq_notes (slug, id);
+
+-- How often a coach used the panel per day, by function name; all client calls together under fn '~klien'. Counts only.
+create table if not exists hq_use (
+  slug    text not null references hq_coaches (slug) on update cascade on delete cascade,
+  day     text not null,                           -- YYYY-MM-DD (WIB)
+  fn      text not null,
+  n       integer not null default 0,
+  last_at timestamptz not null default now(),
+  primary key (slug, day, fn)
+);
+
+alter table hq_chat_templates enable row level security;
+alter table hq_notes          enable row level security;
+alter table hq_use            enable row level security;
+
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on hq_chat_templates, hq_notes, hq_use from anon, authenticated;
+  end if;
+end $$;

@@ -121,3 +121,28 @@ whole server or database is down, nothing inside it can send an email.
 
 Going live needs the engine redeployed (rebuilt `out/` bundles) and the xnkcoach site rebuilt. No database change.
 Local: `HQ_DEV_SICK=1` seeds a problem state for `tools/hq-dev.js`.
+
+## Chat with coaches (T-3670)
+
+Zan, 25 Dec 2026: contact coaches from HQ with chat templates. HQ only fills the text and opens a `wa.me` link in a new
+tab; **the owner sends it in WhatsApp**. No WhatsApp API or gateway, nothing is sent by the server.
+
+- Where: **Chat** on the coach page, a chat button beside each "Perlu tindakan" row (matching template picked), and
+  **＋ → Chat banyak coach** (template, group, then one tap per coach, because WhatsApp opens one chat at a time).
+- Templates: seven built in (`CHAT_TPL` in `adapters/hq2.js`), changed or added in Sistem → Template chat
+  (`hq_chat_templates`; deleting a changed built-in one brings its first text back). Tone: "Coach" + "saya", friendly.
+- Placeholders: `CHAT_FIELDS`. The page fills them per coach (`fillTpl`); a line with a value the coach does not have is
+  left out, and a text that still has `{…}` cannot be opened. The date in "Trial atau gratis habis" is never a bill date.
+- Contact: name and number from the coach's own profile (sheet `Coaches`, "Ini saya" first), else the sign-up number.
+- Opening a chat writes "Chat WhatsApp: <template>" in the coach's Riwayat. It says opened, not sent.
+- Functions: `hqChatSave(token, {key, name, text})`, `hqChatDelete(token, key)`, `hqChatLog(token, slug, name)`;
+  `hqCoaches` also returns `chat` (templates) and each coach's `chat` (contact).
+
+**Terakhir aktif** now comes from `hq_use`: answered panel calls per coach, WIB day and function name (`useName`,
+`useSeen` in `adapters/usage.js`, called by the worker). Before, it read `tenant_state.updated_at`, which background jobs
+also change, so every coach looked active. Names and counts only, never arguments; client calls are one line `~klien`;
+rows older than 400 days are removed. It starts empty: "-" until a coach opens the panel.
+
+`hq_notes` (private notes, follow-up day) is created now and used by the next part.
+
+Going live, in this order: the bottom part of `hq.sql` on xnk-prod, the engine (rebuilt `out/`), then the page.

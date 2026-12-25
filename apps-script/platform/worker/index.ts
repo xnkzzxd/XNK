@@ -67,6 +67,14 @@ let alertMail: ((m: unknown) => Promise<unknown>) | null = null;
 // deno-lint-ignore no-explicit-any
 const later = (job: Promise<unknown>) => { const rt = (globalThis as any).EdgeRuntime; if (rt && rt.waitUntil) rt.waitUntil(job); };
 const count = (bytes: number) => { if (W) later(W.usage.record(sql, new Date(), bytes).catch(() => {})); };
+// T-3670: which panel functions a coach uses, per day (names and counts only, never arguments) for XNK HQ.
+let adminFns: Set<string> | null = null;
+const used = (tenant: string, fn: string, text: string) => {
+  if (!W || !fn || text.slice(0, 12).indexOf('"ok":true') === -1) return;
+  adminFns = adminFns ?? W.usage.adminNames(W.GS);
+  const name = W.usage.useName(fn, adminFns);
+  if (name) later(W.usage.useSeen(sql, tenant, name).catch(() => {}));
+};
 const failed = (where: string, tenant: string) => { if (W) later(W.usage.recordError(sql, where, tenant).catch(() => {})); };
 
 const CORS = {
@@ -905,6 +913,7 @@ Deno.serve(async (req) => {
       later(engine.sendPush(tenant).catch((e: unknown) => console.error('xnk-push', tenant, String(e))));
     }
     count(r.text.length);
+    used(tenant, fnName, r.text);
     watchClock();
     const timing = `boot;dur=${(t1 - t0).toFixed(1)}, engine;dur=${(t2 - t1).toFixed(1)}`;
     return new Response(r.text, { headers: { ...CORS, 'content-type': 'application/json', 'server-timing': timing, 'x-xnk': JSON.stringify(r.stats) } });
