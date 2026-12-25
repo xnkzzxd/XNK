@@ -39,7 +39,7 @@
     up: 'M12 19V5M6 11l6-6 6 6',
     dn: 'M12 5v14M6 13l6 6 6-6',
     dumb: 'M6.5 6v12M3.5 9v6M17.5 6v12M20.5 9v6M6.5 12h11',
-    edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z', cloud: 'M17.5 19H7a5 5 0 1 1 1.2-9.8A6 6 0 0 1 20 11a4 4 0 0 1-2.5 8M12 11v4M12 17.5h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', upload: 'M12 15V3M7 8l5-5 5 5M4 21h16',
+    edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z', cloud: 'M17.5 19H7a5 5 0 1 1 1.2-9.8A6 6 0 0 1 20 11a4 4 0 0 1-2.5 8M12 11v4M12 17.5h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', upload: 'M12 15V3M7 8l5-5 5 5M4 21h16', paste: 'M8 4H5v17h14V4h-3M9 2h6v4H9zM12 10v7M9 14l3 3 3-3', smile: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01',
   };
   function icon(n, size, sw) { return '<svg width="' + (size || 18) + '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + IC[n] + '"/></svg>'; }
   var RING = '<svg class="ring" width="220" height="220" viewBox="0 0 220 220" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="110" cy="110" r="40"/><circle cx="110" cy="110" r="64"/><circle cx="110" cy="110" r="88"/><circle cx="110" cy="110" r="108"/></svg>';
@@ -492,8 +492,9 @@
   }
   function upload(files) {
     var p = E.p, room = R.MAX_MEDIA - p.media.length - p.up.length;
+    if (files.length > room) toast('Maksimal ' + R.MAX_MEDIA + ' gambar per post.', 'bad');
     [].slice.call(files, 0, room).reduce(function (q, f) {
-      return q.then(function () { return fileImg(f); }).then(function (im) { var a = shrink(im, 1920, .92); addMedia(p, { data: a.data, w: a.w, h: a.h, thumb: shrink(im, 260, .72).data }); }, function (e) { toast(e.message, 'bad'); });
+      return q.then(function () { return openAny(f); }).then(function (im) { var a = shrink(im, 1920, .92); addMedia(p, { data: a.data, w: a.w, h: a.h, thumb: shrink(im, 260, .72).data }); }, function (e) { toast(e.message, 'bad'); });
     }, Promise.resolve());
   }
   function openPic(p, id) {
@@ -643,7 +644,7 @@
     });
     ['pointerup', 'pointercancel'].forEach(function (n) { c.addEventListener(n, function () { from = null; }); });
   }
-  function makerPhoto(f) { var k = K; fileImg(f).then(function (im) { var a = shrink(im, 1600, .88); k.photo = a.data; return imgEl(a.data); }).then(function (im) { k.im = im; k.d.zoom = 1; k.d.px = k.d.py = 50; if (K === k) { $('k-zoom').value = 1; drawMaker(); } }).catch(function (e) { toast(e.message, 'bad'); }); }
+  function makerPhoto(f) { var k = K; openAny(f).then(function (im) { var a = shrink(im, 1600, .88); k.photo = a.data; return imgEl(a.data); }).then(function (im) { k.im = im; k.d.zoom = 1; k.d.px = k.d.py = 50; if (K === k) { $('k-zoom').value = 1; drawMaker(); } }).catch(function (e) { toast(e.message, 'bad'); }); }
   function finished(k) {
     var c = document.createElement('canvas'), big = POSTER.TPL[k.d.tpl].slide, u;
     POSTER.draw(c, k.d, k.im, { scale: big ? 2 : 1 });
@@ -692,7 +693,7 @@
   function redrawScreens() { L.forEach(function (l) { if (l.o.screens) drawScreens(l.el); }); }
   function addScreens(files) {
     files.reduce(function (q, f) {
-      return q.then(function () { return fileImg(f); }).then(function (im) {
+      return q.then(function () { return openAny(f); }).then(function (im) {
         var fit = function (w, qy) { var iw = im.naturalWidth, k = Math.min(1, w / iw); return shrink(im, Math.max(iw, im.naturalHeight) * k, qy).data; };
         return call('kontenScreenAdd', { name: f.name.replace(/\.[^.]+$/, ''), data: fit(900, .84), thumb: fit(160, .7) });
       }).then(function (l) { SC = l; redrawScreens(); }).catch(function (e) { toast(e.message, 'bad'); });
@@ -720,18 +721,21 @@
   }
   function drawPicsLib(el) {
     var box = el.querySelector('#p-list'), l = PL && PL.filter(function (x) { return x.type === PT; }); if (!box) return;
-    box.innerHTML = (!l ? skel(1) : l.length ? '<div class="scrs sq">' + l.map(function (x) { return '<button type="button" data-act="p-one" data-k="' + esc(x.id) + '"' + (x.ok ? '' : ' class="wait"') + '><img alt="" src="' + esc(x.thumb) + '"><span>' + esc(x.name) + '</span>' + (x.ok ? '' : '<b>Belum setuju</b>') + '</button>'; }).join('') + '</div>' : '<div class="card"><div class="empty">' + (PT === 'meme' ? 'Belum ada meme.' : 'Belum ada foto.') + '</div></div>') +
-      '<div class="adds" style="padding:12px 0 0"><button type="button" class="add" data-act="p-add">' + icon('upload', 22) + 'Unggah</button></div>';
+    box.innerHTML = (!l ? skel(1) : l.length ? '<div class="scrs sq">' + l.map(function (x) { return '<button type="button" data-act="p-one" data-k="' + esc(x.id) + '"' + (x.ok ? '' : ' class="wait"') + '><img alt="" src="' + esc(x.thumb) + '"><span>' + esc(x.name) + '</span>' + (x.ok ? '' : '<b>Belum setuju</b>') + '</button>'; }).join('') + '</div>' : '<div class="card"><div class="empty">' + (PT === 'meme' ? 'Belum ada meme.' : 'Belum ada foto.') + '<span class="no-hp"> Seret ke sini, atau Ctrl+V.</span>' + '</div></div>') +
+      '<div class="adds" style="padding:12px 0 0"><button type="button" class="add" data-act="p-add">' + icon('upload', 22) + 'Unggah</button>' + (navigator.clipboard && navigator.clipboard.read ? '<button type="button" class="add" data-act="p-paste">' + icon('paste', 22) + 'Tempel</button>' : '') + '</div>';
   }
   function gotPics(l) { PL = l; L.forEach(function (x) { if (x.o.pics) drawPicsLib(x.el); }); }
-  function addPics(files) {
-    var type = PT, last = '';
-    files.reduce(function (q, f) {
-      return q.then(function () { return fileImg(f); }).then(function (im) {
-        var a = shrink(im, 2160, .9), n = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
-        return call('kontenPicAdd', { type: type, name: /^(img|dsc|pxl|image|photo|wa|whatsapp|screenshot|\d)/i.test(n) ? '' : n, words: '', ok: false, data: a.data, w: a.w, h: a.h, thumb: shrink(im, 240, .72).data });
-      }).then(function (r) { last = r.id; gotPics(r.pics); }).catch(function (e) { toast(e.message, 'bad'); });
-    }, Promise.resolve()).then(function () { if (files.length === 1 && last && top() && top().o.pics) openPicItem(last); else if (last) toast('Beri nama, supaya AI bisa memilih.'); });
+  /** One picture (a File, or one of seret.js) into the library. */
+  function addPic(f, type) {
+    return openAny(f).then(function (im) {
+      var a = shrink(im, 2160, .9); if (Math.max(im.naturalWidth, im.naturalHeight) < 500) toast('Gambarnya kecil, bisa terlihat buram.');
+      return call('kontenPicAdd', { type: type, name: f.tries ? f.name : niceName(f.name), words: '', ok: false, data: a.data, w: a.w, h: a.h, thumb: shrink(im, 240, .72).data });
+    });
+  }
+  function addPics(files, type) {
+    var last = ''; type = type || PT;
+    files.reduce(function (q, f) { return q.then(function () { return addPic(f, type); }).then(function (r) { last = r.id; gotPics(r.pics); }).catch(function (e) { toast(e.message, 'bad'); }); }, Promise.resolve())
+      .then(function () { if (files.length === 1 && last && top() && top().o.pics) openPicItem(last); else if (last) toast('Beri nama, supaya AI bisa memilih.'); });
   }
   function openPicItem(id) {
     var x = (PL || []).filter(function (y) { return y.id === id; })[0]; if (!x) return;
@@ -993,7 +997,7 @@
       case 'k-save': makerSave(); break;
       case 'k-to': makerTo(k); break;
       case 'k-screen': openScreens(function (id) { var kk = K; kk.d.screen = id; screenImg(id).then(function (im) { kk.im = im; if (K === kk) drawMaker(); }, function (e) { toast(e.message, 'bad'); }); }); break;
-      case 'k-pic': openPics(function (id) { var kk = K; kk.d.pic = id; kk.d.zoom = 1; kk.d.px = kk.d.py = 50; picImg(id).then(function (im) { kk.im = im; if (K === kk) { $('k-zoom').value = 1; drawMaker(); } }, function (e) { toast(e.message, 'bad'); }); }, POSTER.TPL[K.d.tpl].pic); break;
+      case 'k-pic': openPics(usePic, POSTER.TPL[K.d.tpl].pic); break;
       case 'k-again': slideAgain(el); break;
       case 'k-look': K.d.look = el.getAttribute('data-v'); el.parentNode.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b === el); }); drawMaker(); break;
       case 'ai': openAi(E.p); break;
@@ -1015,6 +1019,8 @@
       case 'pics': openPics(); break;
       case 'p-type': PT = val; press(el); drawPicsLib(t.el); break;
       case 'p-add': $('p-file').click(); break;
+      case 'p-paste': pasteBtn(); break;
+      case 'b-type': { var bl = t.o.bring; back(function () { bring(bl, val); }); break; }
       case 'p-one': { var pp = t.o.pick, one = PL.filter(function (y) { return y.id === k; })[0]; if (pp && one.ok) back(function () { pp(k); }); else openPicItem(k); break; }
       case 'p-ok': el.setAttribute('aria-checked', String(el.getAttribute('aria-checked') !== 'true')); break;
       case 'p-save': { var sok = t.el.querySelector('[data-act="p-ok"]'); picChange(call('kontenPicSave', t.o.item.id, { name: $('p-name').value, words: $('p-words').value, ok: !!sok && sok.getAttribute('aria-checked') === 'true' }), 'Disimpan.'); break; }
@@ -1080,6 +1086,7 @@
 
 /*__ISI__*/
 /*__RISET__*/
+/*__SERET__*/
   // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────────
   readBuka(location.href);
   history.replaceState({ tab: 'home', d: 0 }, '', location.pathname);

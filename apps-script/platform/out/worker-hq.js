@@ -2677,10 +2677,21 @@ const LATE_MS = 3 * 3600e3;             // a reminder that could not be sent on 
 const OWNER_ONLY = ['kontenApprove', 'kontenDelete', 'kontenPushSave', 'kontenPushRemove', 'kontenPushTest', 'kontenScreenRemove',
   'kontenAiInfo', 'kontenAiAdd', 'kontenAiCheck', 'kontenAiRemove', 'kontenAiModel', 'kontenAiStep', 'kontenAiAuto', 'kontenStyleSave', 'kontenPicRemove', 'kontenPicSave', 'kontenPaperRemove'];
 const BIG = ['kontenMediaAdd', 'kontenScreenAdd', 'kontenPicAdd'];   // calls that carry a picture
-const MAX_SCREENS = 120, MAX_PICS = 200, MAX_PAPERS = 600, MAX_SOURCES = 6, AI_PER_HOUR = 150;
+const MAX_SCREENS = 120, MAX_PICS = 200, MAX_PAPERS = 600, MAX_SOURCES = 6, AI_PER_HOUR = 150, MAX_WEB = 12 * 1024 * 1024;
 const HOST_OK = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
 
+/** A web address the server may open: https, a normal host name (no IP address, no inner name), the usual port. '' = no. */
+function publicUrl(s) {
+  let u; try { u = new URL(String(s).replace(/^http:/i, 'https:')); } catch { return ''; }
+  const h = u.hostname.toLowerCase().replace(/\.$/, '');
+  if (u.protocol !== 'https:' || u.port || u.username || u.password) return '';
+  if (!/^([a-z0-9_-]+\.)+[a-z][a-z0-9-]*$/.test(h) || /(^|\.)(local|localhost|internal|intranet|lan|home|corp|arpa|test|invalid|onion|supabase\.co|supabase\.in|supabase\.net)$/.test(h)) return '';
+  u.hash = '';
+  return u.href;
+}
+
 function createKonten(o) {
+  const web = o.web || ((u, i) => fetch(u, i));   // opens pictures of other websites (kontenPicUrl)
   const sql = o.sql, files = o.files, R = o.rules;
   const now = o.now || (() => Date.now());
   const send = o.send || null;          // async ({endpoint, p256dh, auth, payload}) => 'ok' | 'gone' | 'fail'
@@ -2959,6 +2970,35 @@ function createKonten(o) {
     const f = await files.get(FOLDER, r.id);
     if (!f) throw new Error('Gambar tidak ditemukan.');
     return { data: dataUrl(f) };
+  }
+  /** A picture that was dragged or pasted from another website: browsers don't let a page read it, so it is fetched here.
+      Only public https hosts, every redirect checked again, only pictures come back; nothing about the owner is sent along. */
+  async function picUrl(role, address) {
+    const NO = new Error('Gambar dari situs itu tidak bisa diambil. Simpan dulu, lalu seret file-nya.');
+    const signal = AbortSignal.timeout(20000);
+    let u = String(address || '').slice(0, 4000), r = null;
+    for (let hop = 0; hop < 5; hop++) {
+      const at = publicUrl(u);
+      if (!at) throw NO;
+      r = await web(at, { redirect: 'manual', signal, headers: { accept: 'image/webp,image/png,image/jpeg,image/*;q=0.8', 'user-agent': 'Mozilla/5.0 (compatible; image-fetch)' } }).catch(() => { throw NO; });
+      if (r.status < 300 || r.status > 399) break;
+      if (r.body) r.body.cancel().catch(() => {});
+      try { u = new URL(r.headers.get('location') || '', at).href; } catch { throw NO; }
+      r = null;
+    }
+    if (!r || !r.ok || !r.body) throw NO;
+    const type = String(r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (/^text\/html/.test(type)) throw new Error('Itu link halaman, bukan gambar.');
+    if (!/^image\/(jpeg|png|webp|gif|avif)$/.test(type)) throw NO;
+    const parts = [], rd = r.body.getReader();
+    for (let n = 0; ;) {
+      const x = await rd.read().catch(() => { throw NO; });
+      if (x.done) break;
+      n += x.value.length;
+      if (n > MAX_WEB) { rd.cancel().catch(() => {}); throw new Error('Gambar terlalu besar.'); }
+      parts.push(x.value);
+    }
+    return { data: dataUrl({ type, bytes: new Uint8Array(await new Blob(parts).arrayBuffer()) }) };
   }
   const picName = v => clip(v, 60).replace(/\n+/g, ' '), picWords = v => clip(v, 160).replace(/\n+/g, ' ');
   /** m = {type, name, words, ok, data, thumb, w, h}. A helper's photo waits for the owner's mark. */
@@ -3250,7 +3290,7 @@ function createKonten(o) {
     kontenBoot: boot, kontenMonth: month, kontenSave: save, kontenStatus: setStatus, kontenApprove: approve, kontenDelete: remove,
     kontenMediaAdd: mediaAdd, kontenMediaGet: mediaGet, kontenMediaRemove: mediaRemove, kontenMediaOrder: mediaOrder,
     kontenScreens: screens, kontenScreenGet: screenGet, kontenScreenAdd: screenAdd, kontenScreenName: screenName, kontenScreenRemove: screenRemove,
-    kontenPics: pics, kontenPicGet: picGet, kontenPicAdd: picAdd, kontenPicSave: picSave, kontenPicRemove: picRemove, kontenRiset: riset, kontenSource: sourcePick,
+    kontenPics: pics, kontenPicGet: picGet, kontenPicAdd: picAdd, kontenPicUrl: picUrl, kontenPicSave: picSave, kontenPicRemove: picRemove, kontenRiset: riset, kontenSource: sourcePick,
     kontenPapers: papers, kontenPaperNew: paperNew, kontenPaperRemove: paperRemove, kontenPaperUse: paperUse,
     kontenAiWrite: aiWrite, kontenAiInfo: aiInfo, kontenAiAdd: thenInfo(k => engine().add(k)), kontenAiCheck: thenInfo(id => engine().recheck(keyId(id))), kontenAiRemove: thenInfo(id => engine().remove(keyId(id))),
     kontenAiModel: thenInfo((id, m) => engine().setModel(keyId(id), String(m || ''))), kontenAiStep: thenInfo(aiStep), kontenAiAuto: thenInfo(aiAuto), kontenStyleSave: styleSave,
@@ -3278,7 +3318,7 @@ function createKonten(o) {
   return { handle, tick };
 }
 
-module.exports = { createKonten, FOLDER, OWNER_ONLY };
+module.exports = { createKonten, FOLDER, OWNER_ONLY, publicUrl };
 
   })(m3, m3.exports);
   var m4 = { exports: {} };

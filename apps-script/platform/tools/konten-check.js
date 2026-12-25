@@ -49,7 +49,7 @@ async function run() {
   const SIZES = [{ n: 'hp', w: 390, h: 844 }, { n: 'setengah', w: 716, h: 767 }, { n: 'laptop', w: 1366, h: 768 }];
   if (process.env.ONLY) SIZES.splice(0, 3, ...SIZES.filter(x => x.n === process.env.ONLY));
   const one = async (dev, scheme, port) => {
-    const D = await start(port), phone = dev.n === 'hp', tag = dev.n + (scheme === 'dark' ? '-gelap' : '-terang');
+    const D = await start(port, { web: { 'https://gambar.example/kucing-besar.png': meme } }), phone = dev.n === 'hp', tag = dev.n + (scheme === 'dark' ? '-gelap' : '-terang');
     const ctx = await browser.newContext({ viewport: { width: dev.w, height: dev.h }, deviceScaleFactor: Number(process.env.DPR || 1), colorScheme: scheme, hasTouch: phone, isMobile: phone, locale: 'id-ID', permissions: ['clipboard-read', 'clipboard-write'], acceptDownloads: true });
     await ctx.addInitScript(() => { if (matchMedia('(pointer: coarse)').matches) { navigator.canShare = () => true; navigator.share = (o) => { window.__shared = o.files.map(f => f.name + ' ' + f.type + ' ' + f.size); return Promise.resolve(); }; } });
     const page = await ctx.newPage(), calls = [];
@@ -216,6 +216,35 @@ async function run() {
       await sheet('[data-act="ai-pick"]').click(); await page.waitForSelector('#layers .sheet:last-child .rs-list .row'); await sheet('[data-rs="q"]').fill('istirahat antar set'); await shot('40-pilih-riset'); await sheet('.rs-res .row').first().click(); await sheet('[data-act="rs-use"]').click();
       await page.waitForFunction(() => document.querySelectorAll('#layers .sheet').length === 2 && document.querySelectorAll('[data-act="ai-src"][aria-checked="true"]').length === 2);
       await sheet('.sheet-head [data-act="close"]').click(); await page.waitForSelector('#a-box', { state: 'detached' }); await sheet('.foot [data-act="close"]').click(); await idle(); await page.fill('[data-rs="q"]', '');
+
+      // Drop and paste (seret.js): a file, a picture of another website, a copied picture; anywhere, in a slide and in a post.
+      const send = (type, o) => page.evaluate(({ type, o }) => {
+        const dt = new DataTransfer(); for (const [n, b] of o.files || []) dt.items.add(new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], n, { type: /png$/.test(n) ? 'image/png' : 'application/pdf' }));
+        if (o.html) dt.setData('text/html', o.html); if (o.uri) dt.setData('text/uri-list', o.uri); if (o.text) dt.setData('text/plain', o.text);
+        const el = (o.sel && document.querySelector(o.sel)) || document.elementFromPoint(o.x || 5, 200), at = { bubbles: true, cancelable: true, clientX: o.x || 5, clientY: 200 };
+        const ev = type === 'paste' ? new ClipboardEvent('paste', Object.assign({ clipboardData: dt }, at)) : new DragEvent(type, Object.assign({ dataTransfer: dt }, at)); el.dispatchEvent(ev); return ev.defaultPrevented;
+      }, { type, o });
+      const file = (n, b) => ({ files: [[n, (b || meme).toString('base64')]] }), lib = async type => (await D.ask(D.tok, 'kontenPics')).filter(x => x.type === type), said = re => page.waitForFunction(re => new RegExp(re).test(document.getElementById('toast').textContent), re), closed = n => page.waitForFunction(n => document.querySelectorAll('#layers .sheet').length === n, n), esc = async (n) => { await page.keyboard.press('Escape'); await closed(n); };
+      const right = dev.w - 60, m0 = (await lib('meme')).length, f0 = (await lib('foto')).length;
+      await tap('[data-tab="home"]'); assert.equal(await send('dragover', file('Kucing bingung.png')), true); await shot('41-seret'); await page.waitForSelector('#drop', { state: 'hidden' });   // goes away when the picture leaves the page
+      await send('dragover', file('Kucing bingung.png')); assert.equal(await page.locator('#drop > .on').textContent(), 'Meme'); await send('drop', file('Kucing bingung.png')); await page.waitForSelector('#p-name'); assert.equal(await sheet('#p-name').inputValue(), 'Kucing bingung'); assert.equal(await sheet('[data-act="p-ok"]').count(), 0);
+      await esc(1); await shot('42-galeri-meme'); assert.equal(await sheet('[data-act="p-paste"]').count(), 1);
+      // From another website: our server fetches it; the name comes from the address. A page address is refused.
+      await send('drop', { html: '<a href="https://situs.example/"><img src="https://gambar.example/kecil.png" srcset="https://gambar.example/kecil.png 1x, https://gambar.example/kucing-besar.png 3x"></a>', uri: 'https://situs.example/' }); await page.waitForSelector('#p-name'); assert.equal(await sheet('#p-name').inputValue(), 'kucing besar'); await esc(1);
+      quiet = true; await send('drop', { uri: 'https://situs.example/' }); await said('tidak bisa diambil'); await send('drop', file('a.pdf')); await said('bukan gambar'); quiet = false; assert.equal((await lib('meme')).length, m0 + 2); await esc(0);
+      // Dropped on "Foto": it waits for the mark.
+      await send('drop', Object.assign({ x: right }, file('Aku melatih.png', photo))); await page.waitForSelector('[data-act="p-ok"][aria-checked="false"]'); await esc(1); await esc(0); assert.equal((await lib('foto')).length, f0 + 1);
+      // A copied picture: Ctrl+V anywhere asks once what it is; the Tempel button does the same for phones. Text still goes into the box.
+      await page.evaluate(async (b) => navigator.clipboard.write([new ClipboardItem({ 'image/png': new Blob([Uint8Array.from(atob(b), c => c.charCodeAt(0))], { type: 'image/png' }) })]), meme.toString('base64'));
+      await page.keyboard.press('Control+v'); await page.waitForSelector('[data-act="b-type"]'); await shot('43-tempel'); await sheet('[data-act="b-type"][data-v="meme"]').click(); await page.waitForSelector('#p-name'); assert.equal(await sheet('#p-name').inputValue(), 'Meme'); await esc(1);
+      await sheet('[data-act="p-paste"]').click(); await page.waitForSelector('#p-name'); await esc(1); await esc(0); assert.equal((await lib('meme')).length, m0 + 4);
+      // In a post it joins the post, also with the cursor in the caption; copied text stays text.
+      await tap('[data-act="new"]'); await sheet('#e-title').fill('Post seret'); assert.equal(await send('paste', { sel: '#e-caption', text: 'halo' }), false); await sheet('#e-caption').focus(); await page.keyboard.press('Control+v'); await page.waitForFunction(() => document.querySelectorAll('.pics [data-act="pic"]').length === 1 && !document.querySelector('.pics .up'));
+      await send('dragover', file('b.png')); assert.equal(await page.locator('#drop').textContent(), 'Lepas di sini'); await send('drop', file('b.png')); await page.waitForFunction(() => document.querySelectorAll('.pics [data-act="pic"]').length === 2 && !document.querySelector('.pics .up')); assert.equal(await sheet('#e-caption').inputValue(), ''); await sheet('.foot [data-act="close"]').click(); await idle();
+      // In a slide with a meme it is used at once.
+      await page.locator('#view [data-act="post"]', { hasText: 'Protein secukupnya' }).first().click(); await sheet('[data-act="pic"]').nth(0).click(); await sheet('[data-act="pic-edit"]').click(); await page.waitForSelector('#k-zoomw:not([hidden])'); const c0 = calls.filter(x => x === 'kontenPicGet').length;
+      await send('drop', file('Kucing baru.png')); for (let i = 0; i < 50 && calls.filter(x => x === 'kontenPicGet').length === c0; i++) await page.waitForTimeout(100); assert.equal(calls.filter(x => x === 'kontenPicGet').length, c0 + 1); assert.equal((await lib('meme')).length, m0 + 5); await page.waitForTimeout(200);
+      await sheet('[data-act="k-save"]').click(); await page.waitForSelector('#k-cv', { state: 'detached' }); await page.waitForFunction(() => !document.querySelector('.pics .up')); await sheet('.foot [data-act="close"]').click(); await idle();
 
       // Delete asks first; then log out clears the device.
       await tap('[data-tab="home"]'); await page.locator('#view [data-act="post"]', { hasText: 'Ide tanpa sinyal' }).click(); await sheet('[data-act="del"]').click(); await shot('13-hapus'); await sheet('[data-act="del-go"]').click();
