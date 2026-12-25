@@ -324,6 +324,20 @@
       </form>
       <div class="sheet-foot"><button type="submit" form="form-cuti" class="btn btn-primary btn-lg btn-block">Kirim ke coach</button></div>
     </div>
+    <div class="sheet sm hide" id="sheet-gcoach" role="dialog" aria-modal="true" aria-labelledby="gc-title">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="gc-title">Minta ganti coach</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <div class="sheet-body stack" style="gap:14px">
+        <p class="li-sub">Satu paket untuk satu coach.</p>
+        <div class="stack" style="gap:14px" id="gc-form">
+          <p class="hint err-msg" id="gc-no" style="display:block"></p>
+          <div class="stack" style="gap:8px" id="gc-list" role="radiogroup" aria-label="Coach"></div>
+          <div class="field"><label class="label" for="gc-why">Alasan (opsional)</label><textarea class="textarea" id="gc-why" rows="2" maxlength="200"></textarea></div>
+        </div>
+        <div id="gc-wait"></div>
+      </div>
+      <div class="sheet-foot"><button type="button" class="btn btn-primary btn-lg btn-block" id="gc-send" onclick="window.gcSend()">Kirim permintaan</button><button type="button" class="btn btn-outline btn-lg btn-block" id="gc-cancel" onclick="window.gcCancel()">Batalkan permintaan</button></div>
+    </div>
     <div class="sheet sm hide" id="sheet-dq" role="dialog" aria-modal="true" aria-labelledby="dq-title">
       <div class="sheet-handle"></div>
       <div class="sheet-head"><h2 class="sheet-title" id="dq-title">Data saya</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>

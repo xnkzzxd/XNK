@@ -4541,6 +4541,16 @@ div.nb-row { cursor: default; }
   #sheet-kirim .sheet-body { padding-left: 20px; padding-right: 20px; }
   .kr-pages:has(img:only-child) { grid-template-columns: minmax(0, 700px); justify-content: center; }
 }
+/* Coach tetap klien (part 49): baris coach di booking dan Jadwal */
+.gc-row { width: 100%; }
+.gc-go { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: var(--fs-sm, .875rem); white-space: nowrap; }
+.gc-go svg { width: 16px; height: 16px; }
+.gc-req { min-width: 0; }
+.gc-act { gap: 8px; }
+@media (max-width: 767px) { .gc-req, .gc-act, .page-head > .row:has(> .gc-row) { flex: 1 1 100%; } .gc-act .btn { flex: 1; justify-content: center; } }
+.gc-why { overflow-wrap: anywhere; }
+#gc-no:empty { display: none !important; }
+@media (min-width: 768px) { .page-head .gc-row { width: auto; min-width: 300px; } }
 </style>
 <style>html,body{height:100%;margin:0}.layer{position:fixed;inset:0}#share-toast{position:fixed;left:16px;right:16px;bottom:24px;background:#111;color:#fff;padding:12px;border-radius:10px;display:none;z-index:99;text-align:center}</style>
 </head><body>

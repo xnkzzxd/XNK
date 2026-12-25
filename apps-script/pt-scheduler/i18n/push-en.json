@@ -74,5 +74,7 @@
  "{} Sesudah itu dipilih otomatis.": "{} After that they are picked automatically.",
  "Sampai {}.": "Until {}.",
  "{} klien tetap aktif": "{} clients stay active",
- "{} klien ditahan karena batas paket. Data tetap aman.": "{} clients are on hold because of the plan limit. Their data is safe."
+ "{} klien ditahan karena batas paket. Data tetap aman.": "{} clients are on hold because of the plan limit. Their data is safe.",
+ "Minta ganti coach": "Coach change request",
+ "{}: {} ke {}.": "{}: {} to {}."
 }

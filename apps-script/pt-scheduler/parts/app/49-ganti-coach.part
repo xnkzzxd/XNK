@@ -1,0 +1,101 @@
+  // ── Coach tetap klien (server: src/GantiCoach.gs). Dua coach aktif atau lebih: klien yang sudah punya coach hanya booking dan
+  // memperpanjang dengan coach itu; ganti coach = permintaan yang dijawab pemilik di Dashboard. Lembar #sheet-gcoach (prefix gc-).
+  // window.myCoachReq = {id, status: 'minta'|'tolak', coachId} dari getPortalBootstrap; window.coachReqs (pemilik) hanya di memori.
+  window.myCoachReq = window.myCoachReq || null;
+  window.coachReqs = window.coachReqs || [];
+  const gc = { pick: '' };
+  const gcCoach = id => (window.coaches || []).find(c => String(c.id) === String(id));
+  /** ID coach tetap klien yang sedang masuk; '' = solo, belum masuk, belum punya coach, atau coachnya tidak aktif lagi. */
+  window.gcOwn = function () {
+    const me = window.isPublicView && window.publicLoggedMember;
+    if (!me || window.isSoloCoach() || (window.coaches || []).length < 2 || !me.preferredCoachId) return '';
+    return gcCoach(me.preferredCoachId) ? String(me.preferredCoachId) : '';
+  };
+  window.gcOther = function (id) { const own = window.gcOwn(); return !!own && own !== String(id); };
+  /** Booking pertama klien tanpa coach: server menyimpan coach itu, layar ikut. */
+  window.gcKeep = function (id, name) {
+    const me = window.publicLoggedMember;
+    if (!me || !id || window.gcOwn() || !gcCoach(id) || window.isSoloCoach()) return;
+    me.preferredCoachId = String(id); me.preferredCoachName = name || gcCoach(id).name;
+  };
+  const gcWaiting = () => !!(window.myCoachReq && window.myCoachReq.status === 'minta');
+  window.gcRowHtml = function () {
+    const c = gcCoach(window.gcOwn());
+    if (!c) return '';
+    return '<button type="button" class="bk-opt gc-row" onclick="window.gcOpen()">' + avatar(c.photo, c.name, 'sm') + '<span class="grow"><b>' + h(c.name) + '</b>' +
+      '<span class="li-sub" style="display:block">' + (gcWaiting() ? 'Permintaan menunggu' : 'Coach tetap') + '</span></span><span class="gc-go">' + (gcWaiting() ? 'Lihat' : 'Minta ganti') + icon('chevron-right') + '</span></button>';
+  };
+  function gcDraw() {
+    const q = window.myCoachReq, wait = gcWaiting(), to = q ? gcCoach(q.coachId) : null;
+    $('gc-form').classList.toggle('hide', wait); $('gc-wait').classList.toggle('hide', !wait);
+    $('gc-send').classList.toggle('hide', wait); $('gc-cancel').classList.toggle('hide', !wait);
+    if (wait) {
+      setHTML('gc-wait', '<div class="bk-opt">' + (to ? avatar(to.photo, to.name, 'sm') : '') + '<span class="grow"><b>' + h(to ? to.name : 'Coach lain') + '</b><span class="li-sub" style="display:block">Menunggu jawaban</span></span></div>');
+    } else {
+      $('gc-no').textContent = q && q.status === 'tolak' && to ? 'Permintaan ke ' + to.name + ' belum disetujui.' : '';
+      setHTML('gc-list', window.coaches.filter(c => String(c.id) !== window.gcOwn()).map(function (c) {
+        const on = String(c.id) === gc.pick;
+        return '<button type="button" class="bk-opt' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-id="' + h(String(c.id)) + '" onclick="window.gcPick(this.dataset.id)">' + avatar(c.photo, c.name, 'sm') +
+          '<span class="grow"><b>' + h(c.name) + '</b>' + (c.specialty ? '<span class="li-sub" style="display:block">' + h(c.specialty) + '</span>' : '') + '</span>' + (on ? icon('check') : '') + '</button>';
+      }).join(''));
+      $('gc-send').disabled = !gc.pick;
+    }
+    paintIcons();
+  }
+  window.gcPick = function (id) { gc.pick = String(id); gcDraw(); };
+  window.gcOpen = function (id) {
+    if (!window.gcOwn()) return;
+    const show = function () {
+      gc.pick = window.gcOther(id) && gcCoach(id) ? String(id) : '';
+      $('gc-why').value = '';
+      gcDraw();
+      openSheet('sheet-gcoach');
+    };
+    if (ui.bkOn) { window.bkClose(); setTimeout(show, 300); }
+    else if (ui.sheetOn) { window.closeModal(); setTimeout(show, 300); }
+    else show();
+  };
+  function gcRefresh() { if (window.currentView === 'calendar') renderView('calendar', { animate: false }); savePortalCache(); }
+  window.gcSend = function () {
+    if (!gc.pick) return;
+    const prev = window.myCoachReq, to = gc.pick;
+    window.myCoachReq = { id: 'tmp', status: 'minta', coachId: to };
+    optimistic({ q: { mode: 'member', fn: 'requestMyCoachChange', args: [to, $('gc-why').value.trim().slice(0, 200)] }, sheet: true, label: 'Minta ganti coach', ok: 'Permintaan terkirim.',
+      then: function (r) { if (r && r.request) window.myCoachReq = r.request; gcRefresh(); },
+      undo: function () { window.myCoachReq = prev; gcRefresh(); } });
+    gcRefresh();
+  };
+  window.gcCancel = function () {
+    const prev = window.myCoachReq;
+    window.myCoachReq = null;
+    optimistic({ q: { mode: 'member', fn: 'cancelMyCoachChange', args: [] }, sheet: true, label: 'Batalkan ganti coach', ok: 'Permintaan dibatalkan.',
+      then: gcRefresh, undo: function () { window.myCoachReq = prev; gcRefresh(); } });
+    gcRefresh();
+  };
+
+  // ── Panel pemilik: kartu di Dashboard, hanya bila ada yang menunggu. Setujui = lembar Pindah coach dengan coach itu terpilih. ──
+  window.gcReqCardHtml = function () {
+    const list = window.isCoachRole() ? [] : (window.coachReqs || []).filter(q => (window.members || []).some(m => String(m.id) === String(q.memberId)));
+    if (!list.length) return '';
+    return '<div class="span-12 card" id="gcreq-card"><div class="section-head"><h3 class="section-title">Minta ganti coach</h3><span class="pill num">' + list.length + '</span></div><div class="list">' + list.map(function (q) {
+      const m = window.members.find(x => String(x.id) === String(q.memberId)), to = gcCoach(q.coachId);
+      return '<div class="list-item" style="flex-wrap:wrap;gap:10px" data-id="' + h(q.id) + '"><div class="grow gc-req"><p class="li-title truncate">' + h(m.name) + '</p>' +
+        '<p class="li-sub">' + h(m.preferredCoachName || 'Belum ada coach') + ' → ' + h(to ? to.name : 'coach tidak aktif') + '</p>' + (q.reason ? '<p class="li-sub gc-why">“' + h(q.reason) + '”</p>' : '') + '</div>' +
+        '<div class="row gc-act"><button type="button" class="btn btn-outline" onclick="window.gcReject(\'' + h(q.id) + '\')">Tolak</button>' +
+        '<button type="button" class="btn btn-primary" onclick="window.mcoachOpen(\'' + h(q.memberId) + '\',\'' + h(q.coachId) + '\')">' + icon('check') + 'Setujui</button></div></div>';
+    }).join('') + '</div></div>';
+  };
+  window.gcReject = function (id) {
+    const q = (window.coachReqs || []).find(x => x.id === id);
+    if (!q) return;
+    const m = window.members.find(x => String(x.id) === String(q.memberId));
+    window.showConfirmModal('Tolak permintaan ganti coach dari <b>' + h(m ? m.name : 'klien') + '</b>?', function () {
+      const prev = window.coachReqs;
+      window.coachReqs = prev.filter(x => x.id !== id);
+      window.updateUI();
+      optimistic({ q: { mode: 'admin', fn: 'rejectCoachChange', args: [id] }, label: 'Tolak ganti coach', ok: 'Permintaan ditolak.',
+        undo: function () { window.coachReqs = prev; window.updateUI(); } });
+    }, { title: 'Tolak permintaan?', confirmText: 'Tolak', variant: 'danger' });
+  };
+})();
+</script>

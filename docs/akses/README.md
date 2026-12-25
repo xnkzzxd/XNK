@@ -9,7 +9,8 @@ Status: **built, wave 1** (2026-11-27). The owner's request: "every coach sees o
   - only their own clients (MemberData K) and sessions (Schedules I);
   - Keuangan with only their own bills (Tagihan "Coach ID"), the payments of those bills, and their own expenses;
   - no Pengaturan, Konten, packages, coach editing, or other coaches' phone numbers or share settings.
-- Portal: the booking wizard always opens on **Pilih coach**. Each coach card shows how many hours are free in the next 7 days and the earliest one (from `openSlotsByCoach`, no extra call), then days and hours of that coach only.
+- **Fixed coach (2026-12-25, owner: "clients cannot change coach whenever they like")**: a client who already has an active coach books, repeats and renews only with that coach; the **Pilih coach** step is only for a client without one, and that first booking sets their coach. A change is a request (**Minta ganti**, sheet `CoachRequests`, `src/GantiCoach.gs`) that only the owner answers on the Dashboard: Setujui opens Pindah coach, Tolak closes it.
+- Portal, client without a coach: the booking wizard opens on **Pilih coach**. Each coach card shows how many hours are free in the next 7 days and the earliest one (from `openSlotsByCoach`, no extra call), then days and hours of that coach only.
 
 ## Security design (`src/Lingkup.gs`)
 - **Deny by default.** A coach token is accepted only by functions in `COACH_FNS`, and only through `doPost` or Library `XNK.run`. There, `_coachGate_` checks every ID argument against the coach before the function runs: `m` (client of this coach), `s` (session of this coach), `c` (own coach ID), `sl` (list of sessions; others are dropped), `so` (session object; `memberId` must be own, `coachId` is forced to the coach). `google.script.run` has no gate, so coach tokens are always refused there.

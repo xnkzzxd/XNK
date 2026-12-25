@@ -86,7 +86,9 @@
     // Klien dengan 2 coach aktif atau lebih wajib memilih coach di setiap booking.
     const coachField = $('sch-coach-field');
     const needCoach = window.isPublicView && !window.isSoloCoach() && window.coaches.length > 1;
-    coachField.classList.toggle('hide', !needCoach);
+    const own = needCoach ? window.gcOwn() : '';   // coach tetap: tidak dipilih lagi
+    if (own) ui.bookCoach = own;
+    coachField.classList.toggle('hide', !needCoach || !!own);
     if (needCoach) {
       $('sch-coach').innerHTML = '<option value="">Pilih coach…</option>' + window.coaches.map(c => '<option value="' + h(String(c.id)) + '">' + h(c.name) + '</option>').join('');
       $('sch-coach').value = window.coaches.some(c => String(c.id) === String(ui.bookCoach)) ? String(ui.bookCoach) : '';
@@ -490,6 +492,7 @@
 
   // Sesi milik klien dari jawaban server (jam yang sudah dibulatkan server, bukan jam ketikan).
   function addOwnBooking(res, data, member) {
+    window.gcKeep(res.coachId, res.coachName);
     const row = Object.assign({ memberId: member.id, title: member.name, notes: data.notes, status: 'unread', coachId: res.coachId || '', coachName: res.coachName || '' },
       res.schedule || { id: res.id, start: data.start, end: data.end });
     if (!row.id) return null;
@@ -664,6 +667,7 @@
         if (res.status === 'conflict') { showSeriesConflict(form, res, base, rule); window.updateUI(); return; }
         hideChecking(form);
         addSeriesItems(res, base);
+        window.gcKeep(base.coachId);
         window.closeModal();
         window.updateUI();
         window.showToast(seriesDoneText(res));
@@ -671,7 +675,7 @@
       },
       function (res) {
         if (res.status === 'conflict') window.showToast(seriesConflictText(res) + '. Pilih jam lain di Jadwal.', 'calendar-x');
-        else { addSeriesItems(res, base); window.showToast(seriesDoneText(res)); }
+        else { addSeriesItems(res, base); window.gcKeep(base.coachId); window.showToast(seriesDoneText(res)); }
         window.updateUI();
       });
   }
@@ -714,8 +718,9 @@
     if (!window.isPublicView && window.pkHeldStop && window.pkHeldStop(member.id)) return;
     data.memberId = member.id; data.memberName = member.name; data.phone = member.phone;
     const isClient = window.isPublicView;
-    if (isClient && !$('sch-coach-field').classList.contains('hide')) {
-      data.coachId = $('sch-coach').value;
+    const own = isClient ? window.gcOwn() : '';
+    if (own || (isClient && !$('sch-coach-field').classList.contains('hide'))) {
+      data.coachId = own || $('sch-coach').value;
       if (!data.coachId) { window.showToast('Pilih coach dulu.'); $('sch-coach').focus(); return; }
       ui.bookCoach = data.coachId;
     }
