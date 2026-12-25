@@ -3,7 +3,8 @@
 //   node android/tests/emulator.js <dir with release + debug APKs> <dir for screenshots>
 // 1. The apps already installed (XNK, XNK Coach, XNK Panel) update in place from the release app-latest.
 // 2. Every released app: launcher opens its address; in the WebView shell: the XNK bridges answer, a file saves to
-//    Download/XNK, the update check answers, a WhatsApp link leaves the app, the back button goes back.
+//    Download/XNK, the update check answers, a WhatsApp link leaves the app, the back button goes back; Home, the icon and back
+//    never load the open page again (T-3680).
 // 3. With a newer version out, every app asks on opening; "Nanti" opens it, "Perbarui" reaches Android's installer.
 // The pages are the live ones; nothing is logged in and nothing is written to them.
 const { execFileSync } = require('child_process');
@@ -131,22 +132,63 @@ function logcat(app) {
 const closedByPlayServices = (log, app) => log.split('\n').some(l =>
   l.includes(':' + app.id + '/') && /Killing .*depends on provider com\.google\.android\.gms\//.test(l));
 
+/** What a finger does: Home, then the icon (the launcher's own intent and flags). */
+async function homeAndIcon(app) {
+  sh('input keyevent KEYCODE_HOME');
+  await until(() => topPkg() !== app.id && topPkg() !== 'com.android.chrome', 15000);
+  await sleep(1500);
+  icon(app);
+  await sleep(4000);
+}
+const icon = app => sh('am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n ' + app.id + '/' + NS + '.MainActivity');
+
+/** T-3680: the open page is still the same one (a mark in the page is gone after any reload). */
+async function staysOpen(app) {
+  await onPage(app, 'window.__hidup = 1');
+  await homeAndIcon(app);
+  check(app.name, 'Home and icon: same page, not loaded again', topPkg() === app.id && await onPage(app, 'window.__hidup') === 1, top());
+  sh('input keyevent KEYCODE_BACK');
+  const hidden = await until(() => topPkg() !== app.id && topPkg(), 20000);
+  check(app.name, 'back on the first screen hides the app', !!hidden && !!sh('pidof ' + app.id + ' || true'), hidden || top());
+  icon(app);
+  await sleep(4000);
+  check(app.name, 'and it opens again without loading', topPkg() === app.id && await onPage(app, 'window.__hidup') === 1, top());
+}
+
+/** TWA apps: the site is a page of Chrome. */
+async function chromePage(app, expression) {
+  const hit = (await pages('chrome_devtools_remote')).find(p => p.url.startsWith(app.home));
+  if (!hit) return null;
+  const c = await cdp(hit.webSocketDebuggerUrl);
+  try { return await c.eval(expression); } finally { c.close(); }
+}
+
 async function launcher(app) {
-  sh('am force-stop com.android.chrome');
-  sh('am start -W -n ' + app.id + '/' + NS + '.MainActivity');
-  if (app.twa) {
-    const url = await until(async () => {
-      const list = await pages('chrome_devtools_remote');
-      const hit = list.find(p => p.url.startsWith(app.home));
-      return hit && hit.url;
-    }, 90000);
-    check(app.name, 'opens its address (in Chrome)', !!url, url || 'front: ' + top());
-    await sleep(4000);
-    shot(app.key + '-launch');
+  // Opened by the icon, and (TWA) opened another way first, like the installer's Open button or a notification.
+  const byName = () => sh('am start -W -n ' + app.id + '/' + NS + '.MainActivity');
+  if (!app.twa) { sh('am force-stop com.android.chrome'); byName(); return; }
+  for (const [how, start] of [['icon', () => icon(app)], ['another way', byName]]) {
     sh('am force-stop com.android.chrome');
     sh('am force-stop ' + app.id);
-    sh('am start -W -n ' + app.id + '/' + NS + '.WebActivity');
+    start();
+    const url = await until(() => chromePage(app, 'location.href'), 90000);
+    check(app.name, 'opens its address (in Chrome, by ' + how + ')', !!url, url || 'front: ' + top());
+    if (!url) continue;
+    await sleep(4000);
+    if (how === 'icon') shot(app.key + '-launch');
+    await chromePage(app, 'window.__hidup = 1');
+    await homeAndIcon(app);
+    const same = topPkg() === 'com.android.chrome' && await chromePage(app, 'window.__hidup') === 1;
+    check(app.name, 'Home and icon: same page, not loaded again (in Chrome, by ' + how + ')', same, top());
+    if (!same) {
+      console.log((await pages('chrome_devtools_remote')).map(p => '  page ' + p.url).join('\n'));
+      console.log(sh('dumpsys activity activities | grep -E "Task\\{|Hist|Intent \\{" | head -40 || true'));
+      logcat(app);
+    }
   }
+  sh('am force-stop com.android.chrome');
+  sh('am force-stop ' + app.id);
+  sh('am start -W -n ' + app.id + '/' + NS + '.WebActivity');
 }
 
 async function webview(app, code) {
@@ -155,6 +197,7 @@ async function webview(app, code) {
   if (!url) return;
   await sleep(5000);
   shot(app.key);
+  if (!app.twa) await staysOpen(app);
 
   check(app.name, 'XNK bridges answer', await onPage(app, 'window.XNKFiles && XNKFiles.ok()') === '1');
   const info = JSON.parse(await onPage(app, 'window.XNKApp ? XNKApp.info() : ""') || '{}');
@@ -175,11 +218,26 @@ async function webview(app, code) {
   const still = await here(app);
   check(app.name, 'page stays after WhatsApp', still.startsWith(app.home), still);
 
-  await onPage(app, 'setTimeout(function () { var u = new URL(location.href); u.searchParams.set("uji", "1"); location.href = u.href; }, 100), 1');
-  const moved = await until(async () => { const u = await here(app); return /[?&]uji=1/.test(u) && await onPage(app, 'document.readyState') === 'complete' && u; }, 60000);
+  // Marks in the page, not the address: XNK Konten tidies its address on every load. The page moves on a real tap:
+  // after a scripted move the WebView may treat the first page as skippable, and back then leaves the app.
+  await onPage(app, `(function () {
+    window.__lama = 1;
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#fff';
+    d.addEventListener('click', function () { var u = new URL(location.href); u.searchParams.set('uji', '1'); location.href = u.href; }, { once: true });
+    (document.querySelector('dialog[open]') || document.body).appendChild(d);
+    return 1;
+  })()`);
+  await sleep(1000);
+  sh('input tap 540 1200');
+  const moved = await until(() => onPage(app, 'document.readyState === "complete" && !window.__lama && (window.__baru = 1)'), 60000);
+  // After a real tap the PIN field opens the keyboard, and the first back only closes that (as on every phone).
+  const keyboard = () => /mInputShown=true/.test(sh('dumpsys input_method | grep -m1 mInputShown || true'));
+  await sleep(4000);
+  if (keyboard()) { sh('input keyevent KEYCODE_BACK'); await until(() => !keyboard(), 10000); await sleep(1000); }
   sh('input keyevent KEYCODE_BACK');
-  const back = await until(async () => { const u = await here(app); return !/[?&]uji=1/.test(u) && u; }, 30000);
-  check(app.name, 'back button goes back', !!moved && !!back && back.startsWith(app.home) && topPkg() === app.id, moved + ' → ' + back);
+  const back = await until(() => onPage(app, 'document.readyState === "complete" && !window.__baru && location.href'), 30000);
+  check(app.name, 'back button goes back', !!moved && !!back && back.startsWith(app.home) && !/[?&]uji=1/.test(back) && topPkg() === app.id, (moved ? 'moved' : 'did not move') + ' → ' + back);
   if (!back) { shot(app.key + '-back'); logcat(app); }
 
   if (app.key === 'hq') {

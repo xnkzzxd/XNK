@@ -222,7 +222,7 @@ per bagian, tiap bagian punya tombol Simpan sendiri) bisa mengubah:
   Kolom baru PriceList: "Tipe", "Kapasitas", "Jadwal Kelas", "Kelas Privat" (ditambah otomatis).
 - **Jam Operasional** per hari (`BUSINESS_HOURS_JSON`): jam buka dan tutup, istirahat (maksimal 2 per hari), atau tutup seharian.
 - **Keamanan**: ganti PIN, `LOGIN_MAX_FAILS`, `LOGIN_LOCK_SECONDS`, `MEMBER_LOGIN_MAX_FAILS`,
-  `ADMIN_SESSION_DAYS`. Kolom angka yang dikosongkan kembali ke nilai bawaan ("Bawaan …").
+  `ADMIN_SESSION_DAYS` (login panel bertahan sekian hari sejak kunjungan terakhir, bawaan 90; klien juga 90 hari). Kolom angka yang dikosongkan kembali ke nilai bawaan ("Bawaan …").
   Saat login panel terkunci karena PIN salah berkali-kali, coach menerima satu email (ke `NOTIF_EMAIL` atau
   email akun) berisi jam kunci berakhir; PIN yang dicoba tidak pernah ikut.
 

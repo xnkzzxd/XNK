@@ -224,7 +224,7 @@ function include(filename) {
 // dan "versi" (sidik PIN admin / sidik kunci sesi member) sehingga mengganti
 // PIN atau kunci sesi langsung membatalkan token lama.
 
-const ADMIN_SESSION_DAYS = 30;
+const ADMIN_SESSION_DAYS = 90;   // sejak kunjungan terakhir (_renewToken_), pemilik 2026-12-25
 const MEMBER_SESSION_DAYS = 90;
 const LOGIN_MAX_FAILS = 10;          // gagal berturut-turut sebelum dikunci
 const LOGIN_LOCK_SECONDS = 600;      // lama kunci (dan jendela hitung gagal)
@@ -341,6 +341,29 @@ function _issueToken_(payload) {
   return body + '.' + _sign_(body);
 }
 
+/** Sidik token untuk nomor pesanan simpanan (Idem.gs): tetap sama setelah token diperpanjang. */
+function _tokenDigest_(token) {
+  const p = _readToken_(token);
+  return p && p.i ? String(p.i) : _sha256Hex_('idem|' + (typeof token === 'string' ? token : '')).slice(0, 16);
+}
+
+/**
+ * Login tetap masuk selama aplikasi dipakai (pemilik 2026-12-25): token baru dengan masa berlaku penuh, atau '' bila
+ * belum perlu (paling sering sekali sehari). Panggil hanya SESUDAH requireAdmin_ / requireMember_ menerima token itu.
+ * v (versi PIN / kunci klien) ikut apa adanya, jadi ganti PIN tetap mengeluarkan semua perangkat.
+ * i = sidik token pertama untuk Idem.gs; g = sidik yang dipakai browser (tokenSig) untuk salinan data dan antrean di
+ * perangkat. Keduanya tidak berubah saat diperpanjang, jadi salinan dan antrean tetap milik login yang sama.
+ */
+function _renewToken_(token) {
+  const p = _readToken_(token);
+  if (!p) return '';
+  const full = (p.r === 'admin' ? _numProp_('ADMIN_SESSION_DAYS', ADMIN_SESSION_DAYS) : MEMBER_SESSION_DAYS) * 86400000;
+  if (p.exp - Date.now() > full - Math.min(86400000, full / 4)) return '';
+  let g = p.g;
+  if (!g) { let x = 5381; for (let i = 0; i < token.length; i++) x = ((x << 5) + x + token.charCodeAt(i)) | 0; g = String(x); }
+  return _issueToken_(Object.assign({}, p, { exp: Date.now() + full, i: _tokenDigest_(token), g: g }));
+}
+
 // Kembalikan payload kalau token sah & belum kedaluwarsa, selain itu null.
 function _readToken_(token) {
   if (!token || typeof token !== 'string' || token.length > 2000) return null;
@@ -399,7 +422,7 @@ function requireOwner_() {
 }
 
 /**
- * Login panel PT. Mengembalikan { token } yang disimpan browser (30 hari).
+ * Login panel PT. Mengembalikan { token } yang disimpan browser (90 hari sejak kunjungan terakhir).
  * 10x PIN salah dalam 10 menit = login dikunci 10 menit + notif Telegram.
  */
 function adminLogin(pin) {
@@ -2454,6 +2477,7 @@ function getPortalBootstrapImpl_(memberToken) {
   return {
     profile: found ? _memberPublicProfile_(found.row, lockOn) : null,
     authLost: authLost.indexOf(AUTH_ERROR_PREFIX) !== -1 ? authLost : '',
+    renew: found ? _renewToken_(memberToken) : '',   // login diperpanjang tiap kunjungan ('' = belum perlu)
     schedules: mine,
     feedbackEnabled: feedbackOn && !_planPartOff_('care') && !lkOff('info'),   // Fase AF: fitur di luar paket coach
     shareEnabled: _shareEnabled_() && !_planPartOff_('share') && !lkOff('progres'),
@@ -2640,6 +2664,7 @@ function getAdminBootstrap(token) {
     schedules: _scopeSchedules_(_getSchedulesAll_()),
     coaches: getCoachesAdmin(token),
     me: _adminMe_(),
+    renew: _renewToken_(token),   // login diperpanjang tiap kunjungan ('' = belum perlu)
     priceList: getPriceList(),
     businessHours: _businessHours_(),
     pause: _movePauseInfo_(),     // T-3133: pemberitahuan malam pindah

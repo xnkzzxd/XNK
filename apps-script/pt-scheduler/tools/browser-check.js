@@ -494,6 +494,99 @@ async function contrastReport(page) {
     await context.close(); await reload.context.close(); await revoked.context.close();
   })().catch(sectionCrash);
 
+  // ── Lanjut dari layar terakhir (T-3680) ──────────
+  console.log('Lanjut dari layar terakhir');
+  await (async () => {
+    const env = richEnv();
+    env.props.FIN_ENABLED = 'true';
+    const oldTok = env.call('_issueToken_', { r: 'admin', v: env.call('_adminPinVersion_'), exp: Date.now() + 5 * 86400000 });
+    const reload = async (page, ageMs) => {
+      await page.waitForTimeout(500);
+      if (ageMs) {   // the leaving save runs first, then its time is moved back
+        await page.evaluate(ms => { const back = () => { const s = JSON.parse(localStorage.getItem('xnk_lanjut')); if (Date.now() - s.at < 60000) { s.at -= ms; localStorage.setItem('xnk_lanjut', JSON.stringify(s)); } }; window.addEventListener('pagehide', back); document.addEventListener('visibilitychange', back); }, ageMs);
+      }
+      await page.reload();
+      await page.waitForTimeout(2200);
+    };
+    const away = (page, ms) => page.evaluate(async n => {
+      const set = v => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => v === 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); };
+      const real = Date.now;
+      set('hidden'); Date.now = () => real() + n; set('visible'); Date.now = real;
+      await new Promise(r => setTimeout(r, 900));
+    }, ms);
+    const view = page => page.evaluate(() => window.currentView);
+    const HOUR = 3600000;
+    for (const [name, vp] of [['phone', MOBILE], ['desktop', DESKTOP]]) {
+      const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: oldTok }, { viewport: vp, wait: 2500 });
+      const p = await page.evaluate(() => JSON.parse(atob(localStorage.getItem('xnk_admin_token').split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))));
+      check(p.exp - Date.now() > 85 * 86400000, name + ': opening the panel renews the login');
+      await page.evaluate(() => { window.navigate('clients'); window.openProfile('PT-A'); window.cpTab('progres'); window.cpPgSeg('ukuran'); });
+      await reload(page);
+      const st = await page.evaluate(() => ({ v: window.currentView, open: document.getElementById('detail-panel').classList.contains('open'), who: String(window.selectedMemberId),
+        tab: (document.querySelector('#detail-body [data-cptab].active') || { getAttribute() {} }).getAttribute('data-cptab'), seg: (document.querySelector('#detail-body [data-cpseg].active') || { getAttribute() {} }).getAttribute('data-cpseg') }));
+      check(st.v === 'clients' && st.open && st.who === 'PT-A' && st.tab === 'progres' && st.seg === 'ukuran', name + ': reopened within the hour = same client, tab and part ' + JSON.stringify(st));
+      await shot(page, 'lanjut-klien-' + name);
+      if (vp === MOBILE) {
+        check(await page.evaluate(() => window.xnkBack()) === 1, 'back button: closes the client page first');
+        await page.waitForTimeout(700);
+        check(!(await visible(page, '#detail-panel.open')) && await view(page) === 'clients', 'back button: the list stays');
+        await page.evaluate(() => window.xnkBack()); await page.waitForTimeout(700);
+        check(await view(page) === 'dashboard' && await page.evaluate(() => window.xnkBack()) === 2, 'back button: then the Dashboard, where the app hides');
+      }
+      await page.evaluate(() => { window.closeDetail(); window.navigate('settings'); }); await page.waitForTimeout(900);
+      await page.evaluate(() => window.settingsOpen('keamanan'));
+      await reload(page); await page.waitForTimeout(900);
+      check(await view(page) === 'settings' && (await page.textContent('#settings-pane-title')) === 'Keamanan', name + ': a Pengaturan section comes back');
+      await page.evaluate(() => window.navigate('finance')); await page.waitForTimeout(1200);
+      await page.evaluate(() => window.finTab('pays'));
+      const finSec = () => page.evaluate(() => JSON.parse(localStorage.getItem('xnk_lanjut')).fin);
+      await reload(page);
+      await page.evaluate(() => document.body.click()); await page.waitForTimeout(900);
+      check(await view(page) === 'finance' && await finSec() === 'pays', name + ': a Keuangan section comes back');
+      await page.evaluate(() => { window.navigate('calendar'); window.openScheduleDetail('SCH-T2'); });
+      await reload(page);
+      check(await view(page) === 'calendar' && await page.evaluate(() => window.selectedScheduleDetailId) === 'SCH-T2', name + ': an open session comes back');
+      await reload(page, HOUR + 1000);
+      check(await view(page) === 'dashboard' && !(await visible(page, '#detail-panel.open')), name + ': after more than an hour = Dashboard');
+      await page.evaluate(() => window.navigate('clients'));
+      await away(page, HOUR - 60000);
+      check(await view(page) === 'clients', name + ': app still alive, back within the hour: nothing moves');
+      await page.evaluate(() => window.openAddMemberModal()); await page.waitForTimeout(500);
+      await away(page, HOUR + 1000);
+      check(await view(page) === 'clients' && await visible(page, '#modal-add-member'), name + ': an open form stays after an hour');
+      await page.evaluate(() => window.closeModal()); await page.waitForTimeout(600);
+      await away(page, HOUR + 1000);
+      check(await view(page) === 'dashboard', name + ': any other screen goes to the Dashboard after an hour');
+      await page.evaluate(() => { window.navigate('clients'); window.wlStart({ mode: 'admin', memberId: 'PT-A', hari: '', fresh: true }); }); await page.waitForTimeout(1500);
+      await away(page, HOUR + 1000);
+      check(await visible(page, '#wl-screen'), name + ': a running workout stays after an hour');
+      await reload(page);
+      check(await visible(page, '#wl-screen'), name + ': a running workout reopens after the app was closed');
+      await page.evaluate(() => window.wlDiscard(true)); await page.waitForTimeout(500);
+      noErrors(errors);
+      await context.close();
+    }
+    const memberTok = env.memberToken(KEY_A);
+    const pub = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: memberTok }, { viewport: MOBILE, wait: 2500 });
+    await pub.page.evaluate(() => { window.navigate('public-progress'); window.setPgSeg('ukuran'); });
+    const seg = await pub.page.evaluate(() => (document.querySelector('#pg-seg .active') || { getAttribute() {} }).getAttribute('data-pgseg'));
+    await reload(pub.page);
+    check(await view(pub.page) === 'public-progress' && await pub.page.evaluate(() => (document.querySelector('#pg-seg .active') || { getAttribute() {} }).getAttribute('data-pgseg')) === seg, 'client: Progres comes back with its part (' + seg + ')');
+    await shot(pub.page, 'lanjut-portal');
+    check(await pub.page.evaluate(() => window.xnkBack()) === 1, 'client: back goes one step back'); await pub.page.waitForTimeout(700);
+    check(await view(pub.page) === 'public-more', 'client: Progres goes back to Saya');
+    await pub.page.evaluate(() => window.xnkBack()); await pub.page.waitForTimeout(700);
+    check(await view(pub.page) === 'public-dashboard' && await pub.page.evaluate(() => window.xnkBack()) === 2, 'client: Hari ini is the last step');
+    await pub.page.evaluate(() => window.navigate('public-pack'));
+    await reload(pub.page, HOUR + 1000);
+    check(await view(pub.page) === 'public-dashboard', 'client: after more than an hour = Hari ini');
+    noErrors(pub.errors);
+    await pub.context.close();
+    const none = await openPage(browser, env, '/Index', [], null, { viewport: MOBILE, wait: 1500 });
+    check(await none.page.evaluate(() => window.xnkBack()) === 0, 'not logged in: the back button keeps its usual meaning');
+    await none.context.close();
+  })().catch(sectionCrash);
+
   // ── Buka tanpa menunggu (2026-11-28): layar yang sering dibuka tidak memanggil server lagi ──────────
   console.log('Buka tanpa menunggu (panggilan server saat dibuka lagi)');
   await (async () => {

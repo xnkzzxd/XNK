@@ -142,9 +142,23 @@ public class WebActivity extends Activity {
         web.saveState(out);
     }
 
+    // Back (T-3680): the page decides first (window.xnkBack in the panel and the portal: 1 = it went one step back,
+    // 2 = it is on its home screen). Leaving hides the app like the Home button does, so the page stays alive and
+    // opens again without loading. Pages without xnkBack (HQ, Konten, start pages) use the WebView's own history.
+    private int backTurn;
+
     @Override
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        final int turn = ++backTurn;
+        web.evaluateJavascript("(window.xnkBack ? window.xnkBack() : 0)", r -> finishBack(turn, r));
+        web.postDelayed(() -> finishBack(turn, "0"), 1500);   // a page that hangs never answers
+    }
+
+    private void finishBack(int turn, String answer) {
+        if (turn != backTurn) return;
+        backTurn++;
+        if ("1".equals(answer)) return;
+        if (!"2".equals(answer) && web.canGoBack()) web.goBack();
+        else moveTaskToBack(true);
     }
 }
