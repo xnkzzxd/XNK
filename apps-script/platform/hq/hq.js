@@ -857,7 +857,7 @@
 
   // ── Chat with coaches (T-3670): the text is filled here, WhatsApp opens through a wa.me link, the owner sends it ─
   var OWN = 'Halo Coach {nama}, saya Zan dari XNK.\n';
-  var DATA = [['nama', 'Nama coach'], ['paket', 'Paket'], ['tanggal', 'Tanggal habis / jatuh tempo'], ['jumlah', 'Jumlah tagihan'], ['klien', 'Klien aktif'], ['batas', 'Batas klien'], ['alamat', 'Alamat panel'], ['kabar', 'Kabar (diisi saat kirim)']];
+  var DATA = [['nama', 'Nama coach'], ['paket', 'Paket'], ['tanggal', 'Tanggal habis / jatuh tempo'], ['jumlah', 'Jumlah tagihan'], ['klien', 'Klien latihan'], ['batas', 'Batas klien'], ['alamat', 'Alamat panel'], ['kabar', 'Kabar (diisi saat kirim)']];
   function tplOf(key) { return S.chat.filter(function (t) { return t.key === key; })[0] || null; }
   function tplOpts(sel) { return opts([['', 'Tulis sendiri']].concat(S.chat.map(function (t) { return [t.key, t.name]; })), sel); }
   function quietDays(c) { return c.quiet == null ? null : c.quiet; }
@@ -909,7 +909,7 @@
 
   // Private notes (never shown to the coach); a note with a day comes back in "Perlu tindakan" on that day.
   /** Pemakaian (T-3673): 8 weeks of one number, picked above; then the features. */
-  var ACT = [['ses', 'Sesi selesai'], ['lat', 'Latihan'], ['klien', 'Klien aktif']];
+  var ACT = [['ses', 'Sesi selesai'], ['lat', 'Latihan'], ['klien', 'Klien latihan']];
   function actCard(a) {
     var k = S.act || 'ses', max = Math.max.apply(null, a.weeks.map(function (w) { return w[k]; }).concat(1)), last = a.weeks[7];
     var bars = a.weeks.map(function (w, i) {
