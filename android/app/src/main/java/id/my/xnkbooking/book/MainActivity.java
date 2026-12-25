@@ -34,6 +34,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        // The icon, while the app is still open but was started another way (a notification, the installer's Open):
+        // Android puts a second front door on top. Step aside, so the open page shows as it was (T-3680).
+        Intent from = getIntent();
+        if (!isTaskRoot() && from != null && Intent.ACTION_MAIN.equals(from.getAction()) && from.hasCategory(Intent.CATEGORY_LAUNCHER)) {
+            finish();
+            return;
+        }
         String url = startUrl(getIntent());
         update = new XnkUpdatePrompt(this, () -> open(url));
         if (update.showIfDue()) return;   // "Versi baru tersedia": the page opens after the answer
