@@ -4,8 +4,10 @@
 // (requireOwner_) functions, trigger handlers, doGet/doPost/include and helpers are not in it.
 function _apiTable_() {
   return {
-    // public: no token (32)
+    // public: no token (34)
     adminLogin: adminLogin,
+    getPasskeyLogin: getPasskeyLogin,
+    passkeyLogin: passkeyLogin,
     memberLoginByPhone: memberLoginByPhone,
     memberLoginByKey: memberLoginByKey,
     registerNewClient: registerNewClient,
@@ -37,12 +39,15 @@ function _apiTable_() {
     hubPayDecide: hubPayDecide,
     hubNotify: hubNotify,
     getCoachReviews: getCoachReviews,
-    // admin: admin token (199)
+    // admin: admin token (202)
     setAdminLanguage: setAdminLanguage,
     setCoachCurrency: setCoachCurrency,
     setCoachTimeZone: setCoachTimeZone,
     setCoachCountry: setCoachCountry,
     setCoachOnline: setCoachOnline,
+    getPasskeys: getPasskeys,
+    addPasskey: addPasskey,
+    removePasskey: removePasskey,
     checkAdminSession: checkAdminSession,
     changeAdminPin: changeAdminPin,
     getAdminBootstrap: getAdminBootstrap,
@@ -331,6 +336,9 @@ function _apiAdmin_() {
     setCoachTimeZone: 1,
     setCoachCountry: 1,
     setCoachOnline: 1,
+    getPasskeys: 1,
+    addPasskey: 1,
+    removePasskey: 1,
     checkAdminSession: 1,
     changeAdminPin: 1,
     getAdminBootstrap: 1,

@@ -356,7 +356,7 @@ function assetLinks(file) {
   const fp = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/;
   if (!a.sha256.length || a.sha256.some(x => !fp.test(x))) throw new Error('build-app: sidik jari Android salah.');
   return JSON.stringify(a.packages.map(p => ({
-    relation: ['delegate_permission/common.handle_all_urls'],
+    relation: ['delegate_permission/common.handle_all_urls', 'delegate_permission/common.get_login_creds'],   // T-3700: passkeys in the apps' WebView
     target: { namespace: 'android_app', package_name: p, sha256_cert_fingerprints: a.sha256 },
   })), null, 2) + '\n';
 }

@@ -166,6 +166,7 @@
       <button type="submit" id="admin-login-btn" class="btn btn-primary btn-lg btn-block" style="margin-top:20px">
         Masuk <i data-lucide="arrow-right"></i>
       </button>
+      <button type="button" id="admin-passkey-btn" class="btn btn-outline btn-lg btn-block hide" style="margin-top:10px" onclick="window.pskLogin()"><i data-lucide="fingerprint"></i> Masuk dengan passkey</button>
       <p class="hint" style="margin-top:18px;text-align:center">Tetap masuk di perangkat ini selama 30 hari.</p>
     </form>
     <div class="auth-art" aria-hidden="true">
@@ -973,6 +974,13 @@
         <button type="submit" class="btn btn-primary btn-block" id="cpin-save">Simpan PIN</button>
         <button type="button" class="btn btn-ghost btn-block hide" id="cpin-del" onclick="window.coachPinDelete()">Hapus PIN (coach tidak bisa login)</button>
       </form>
+    </div>
+
+    <!-- T-3700: passkey login panel (isi di part 51) -->
+    <div class="sheet sm hide" id="sheet-psk" role="dialog" aria-modal="true" aria-labelledby="psk-title">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="psk-title">Passkey</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <div class="sheet-body stack" id="psk-body" style="gap:12px;padding-top:16px"></div>
     </div>
 
     <!-- Fase AF: fitur di luar paket coach -->

@@ -16,7 +16,7 @@ test('baca saja: setiap fungsi doPost diklasifikasi tepat sekali (WRITE atau REA
   assert.equal(new Set(both).size, both.length, 'a function is in WRITE and READ_OK, or listed twice');
   assert.deepEqual([...both].sort(), [...L.API_FUNCTIONS].sort(), 'WRITE + READ_OK must equal the doPost set');
   // Penjaga kasar: nama yang jelas menulis tidak boleh lolos ke READ_OK tanpa alasan di daftar ini.
-  const allowedWriteish = ['changeAdminPin', 'saveAdminPush', 'removeAdminPush', 'setAdminPushPrefs', 'saveMyPush', 'removeMyPush', 'setMyPushPrefs', 'sendAdminTestPush', 'sendMyTestPush' /* Fase AL: tes ke perangkat sendiri */,
+  const allowedWriteish = ['changeAdminPin', 'addPasskey', 'removePasskey' /* T-3700: login, like the PIN */, 'saveAdminPush', 'removeAdminPush', 'setAdminPushPrefs', 'saveMyPush', 'removeMyPush', 'setMyPushPrefs', 'sendAdminTestPush', 'sendMyTestPush' /* Fase AL: tes ke perangkat sendiri */,
     'markSchedulesAsRead', 'markBadgesSeen', 'markGuideSeen', 'markNotifSeen', 'markReviewsSeen', 'markNotifCenterSeen' /* Fase AL: lonceng dilihat */, 'installReminderTrigger', 'sendTelegramTest', 'sendReminderTest',
     'pushRelayAck', 'hubPushKey', 'hubSiteUrl', 'hubReadonly', 'hubPlan', 'setMovePause' /* T-3133: unfreezes, so it must pass the gate */,
     'hubNotify' /* XNK HQ Wave 3: tells the coach, also while read-only */, 'hubPayProof', 'hubPayDecide' /* T-3176: XNK HQ reads and confirms a plan payment, also for a read-only coach who is paying */];

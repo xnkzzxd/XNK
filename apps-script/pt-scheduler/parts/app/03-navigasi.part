@@ -392,6 +392,7 @@
     box.classList.remove('hide');
     if (message) { err.textContent = message; err.classList.remove('hide'); } else { err.classList.add('hide'); }
     paintIcons();
+    window.pskPrepare();   // T-3700: tombol passkey bila akun ini punya passkey
     setTimeout(function () { try { $('admin-pin').focus(); } catch (e) {} }, 100);
   };
 
@@ -402,6 +403,17 @@
     window.showAdminLogin(window.authMessage(err));
   };
 
+  /** Sesudah PIN atau passkey diterima. Tombol tetap "Memeriksa…" sampai data siap: satu loading saja. */
+  function adminEnter(res, done) {
+    _lsSet(ADMIN_TOKEN_KEY, res.token);
+    window.setAdminMe(res.me || { role: 'owner' });   // Fase AE
+    return window.loadAllData().then(function () {
+      done();
+      $('admin-pin').value = '';
+      $('admin-login-error').classList.add('hide');
+      if (_lsGet(ADMIN_TOKEN_KEY)) $('admin-login').classList.add('hide');
+    });
+  }
   window.handleAdminLogin = function (e) {
     if (e) e.preventDefault();
     const pin = $('admin-pin').value.trim();
@@ -409,17 +421,7 @@
     if (!pin) { $('admin-pin').focus(); return; }
     const done = busy($('admin-login-btn'), 'Memeriksa…');
     rpc('adminLogin', [pin])
-      .then(function (res) {
-        // Tombol tetap "Memeriksa…" sampai data siap: satu loading saja.
-        _lsSet(ADMIN_TOKEN_KEY, res.token);
-        window.setAdminMe(res.me || { role: 'owner' });   // Fase AE
-        window.loadAllData().then(function () {
-          done();
-          $('admin-pin').value = '';
-          err.classList.add('hide');
-          if (_lsGet(ADMIN_TOKEN_KEY)) $('admin-login').classList.add('hide');
-        });
-      }, function (e2) {
+      .then(function (res) { adminEnter(res, done).then(window.pskOffer); }, function (e2) {
         done();
         err.textContent = window.authMessage(e2);
         err.classList.remove('hide');
@@ -438,6 +440,7 @@
       _lsSet(ADMIN_TOKEN_KEY, res.token);
       $('pin-old').value = ''; $('pin-new').value = '';
       window.closeModal();
+      if (window.adminPasskey) window.adminPasskey.n = 0;   // T-3700: server menghapusnya
       window.showToast('PIN diganti. Perangkat lain perlu login ulang.');
     }).catch(function (err) { done(); window.showToast(waitErr(err, 'Gagal: ')); });
   };
@@ -469,7 +472,7 @@
     try {
       _lsSet(ADMIN_CACHE_KEY, JSON.stringify({
         members: window.members, schedules: window.schedules.filter(s => !window.isTmpId(s.id)), coaches: window.coaches,
-        priceList: window.priceListData, taskSummary: window.taskSummary, renewals: window.renewals || [], holds: (window.holds || []).filter(x => !window.isTmpId(x.id)), lockOn: window.lockOn === true, at: Date.now()
+        priceList: window.priceListData, taskSummary: window.taskSummary, renewals: window.renewals || [], holds: (window.holds || []).filter(x => !window.isTmpId(x.id)), lockOn: window.lockOn === true, passkey: window.adminPasskey || null, at: Date.now()
       }));
     } catch (e) {}
     window.offlineSnapSoon();
@@ -486,11 +489,12 @@
       window.renewals = c.renewals || [];
       window.holds = Array.isArray(c.holds) ? c.holds : [];   // Fase AD1 (tanpa catatan)
       window.lockOn = c.lockOn === true;   // Fase AH
+      window.adminPasskey = c.passkey || null;   // T-3700
       adminCopyAt = Number(c.at) || 0;
       return true;
     } catch (e) { return false; }
   }
-  function clearAdminCache() { _lsSet('xnk_admin_me', null); window.adminMe = null; _lsSet('xnk_admin_plan', null); window.adminPlan = null; window.offlineClear(); window.aqForget(); window.clientInsight = {}; _lsSet(ADMIN_CACHE_KEY, null); _lsSet('xnk_settings_cache', null); if (window.clearClientCache) window.clearClientCache(); if (window.clearFinCache) window.clearFinCache(); if (window.clearCareCache) window.clearCareCache(); if (window.clearNutCache) window.clearNutCache(); if (window.wlForget) window.wlForget('admin'); if (window.pbForget) window.pbForget(); if (window.obForget) window.obForget('admin'); if (window.liveStop) window.liveStop(); if (window.planBandDraw) window.planBandDraw(); if (window.posterForget) window.posterForget(); }
+  function clearAdminCache() { _lsSet('xnk_admin_me', null); window.adminMe = null; _lsSet('xnk_admin_plan', null); window.adminPlan = null; window.adminPasskey = null; window.offlineClear(); window.aqForget(); window.clientInsight = {}; _lsSet(ADMIN_CACHE_KEY, null); _lsSet('xnk_settings_cache', null); if (window.clearClientCache) window.clearClientCache(); if (window.clearFinCache) window.clearFinCache(); if (window.clearCareCache) window.clearCareCache(); if (window.clearNutCache) window.clearNutCache(); if (window.wlForget) window.wlForget('admin'); if (window.pbForget) window.pbForget(); if (window.obForget) window.obForget('admin'); if (window.liveStop) window.liveStop(); if (window.planBandDraw) window.planBandDraw(); if (window.posterForget) window.posterForget(); }
 
   // Bagian utama dimuat dulu; riwayat transaksi, PR, perpanjangan, pengaturan
   // dan omzet menyusul setelah layar tampil.
@@ -587,6 +591,7 @@
       if (r[4]) Object.assign(DAY_HOURS, r[4]);
       if (b) window.setReadonly(b.readonly, 'admin');   // T-2251
       if (b && window.setMovePause) window.setMovePause(b.pause, 'admin');   // T-3133
+      if (b) window.adminPasskey = b.passkey || null;   // T-3700: null = mati; {hosts, n}
       if (b && b.me) window.setAdminMe(b.me);           // Fase AE
       if (b && 'plan' in b && window.setAdminPlan) window.setAdminPlan(b.plan);   // Fase AF
       if (b && Array.isArray(b.holds) && !window.wqStale(snap)) window.holds = b.holds;   // Fase AD1

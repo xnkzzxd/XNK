@@ -19,7 +19,7 @@ const NO_MEMBER_DATA = [
   'setCoachEmail', 'setCoachPin',   // Fase AE: Script Property saja, tidak ada data klien
   'requestPlanPay', 'cancelPlanPay', 'hubPayProof', 'hubPayDecide', 'hubNotify',   // T-3176: Script Property + bukti di Drive, bukan data klien
   // login, sesi, pengaturan akun
-  'adminLogin', 'memberLoginByKey', 'memberLoginByPhone', 'registerNewClient', 'changeAdminPin', 'markGuideSeen', 'doPost' /* hanya meneruskan ke fungsi klien yang menaikkan versinya sendiri */,
+  'adminLogin', 'memberLoginByKey', 'memberLoginByPhone', 'registerNewClient', 'changeAdminPin', 'passkeyLogin', 'addPasskey', 'removePasskey', 'markGuideSeen', 'doPost' /* hanya meneruskan ke fungsi klien yang menaikkan versinya sendiri */,
   // T-2251: mode baca saja ada di getAdminBootstrap / getPortalBootstrap (selalu segar), bukan di getPortalMore
   'hubReadonly', 'setMovePause' /* T-3133: bootstrap only */, 'movePushBack' /* trigger + URL only */,
   // profil & foto profil ikut getPortalBootstrap (selalu segar)

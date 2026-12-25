@@ -57,6 +57,8 @@ jobs:
         run: node apps-script/pt-scheduler/tools/poster-check.js
       - name: Content from XNK check (T-3554; tips, exercises, templates in both apps, same calls as without)
         run: node apps-script/pt-scheduler/tools/lapisan-check.js
+      - name: Passkey check (T-3700; the real panel and engine with a virtual fingerprint reader)
+        run: node apps-script/platform/tools/passkey-check.js
       - name: Host check (the static page answers its own host messages, service worker, offline open)
         run: node apps-script/pt-scheduler/tools/host-check.js
       - name: Site check (/ is the static panel, /legacy/ the old wrapper, workers do not clash; rollback build)

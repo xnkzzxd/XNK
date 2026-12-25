@@ -12,13 +12,14 @@
 //   TRIGGER - time-driven trigger handlers
 
 const PUBLIC = [
-  'doGet', 'doPost', 'include', 'adminLogin', 'memberLoginByPhone', 'memberLoginByKey', 'registerNewClient', 'getPublicSchedules',
+  'doGet', 'doPost', 'include', 'adminLogin', 'getPasskeyLogin', 'passkeyLogin', 'memberLoginByPhone', 'memberLoginByKey', 'registerNewClient', 'getPublicSchedules',
   'getPriceList', 'getPriceListPublic', 'getCoaches', 'getLandingStats', 'getPublicTestimonials', 'getPublicAvailability', 'getBusinessHours', 'getOpenSlots', 'getCoachStatus', 'getPortalBootstrap', 'pushRelayPull', 'pushRelayAck', 'getServerInfo', 'hubStatus', 'hubExport', 'moveExport', 'moveFiles', 'setMovePause', 'movePushBack', 'hubPushKey', 'hubSiteUrl', 'hubReadonly', 'hubPlan', 'hubPayProof', 'hubPayDecide', 'hubNotify',
   'getCoachReviews',   // Fase AK: komentar berizin satu coach (publik, nama samar)
   'sanitizeValue', 'escapeHtmlTelegram',
 ];
 const ADMIN = [
   'setAdminLanguage', 'setCoachCurrency', 'setCoachTimeZone', 'setCoachCountry', 'setCoachOnline',
+  'getPasskeys', 'addPasskey', 'removePasskey',   // T-3700
   'checkAdminSession', 'changeAdminPin', 'getAdminBootstrap', 'getAdminExtras', 'getAdminMore', 'getClientBundle', 'getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'getClientFoodLog',
   'getMembers', 'getMemberTransactionLog', 'getSchedules', 'exportMyData',
   'addCoach', 'updateCoach', 'deleteCoach', 'uploadCoachPhoto',
@@ -106,6 +107,7 @@ const WRITE = [
 const READ_OK = [
   'exportMyData',   // T-2255: read-only export, allowed in read-only mode
   'exportMyOwnData',   // T-3187: client's own copy (read only)
+  'getPasskeyLogin', 'passkeyLogin', 'getPasskeys', 'addPasskey', 'removePasskey',   // T-3700: like the PIN, also in read-only mode
   'adminLogin', 'memberLoginByPhone', 'memberLoginByKey', 'getPublicSchedules', 'getPriceList', 'getPriceListPublic',
   'getCoaches', 'getLandingStats', 'getPublicTestimonials', 'getPublicAvailability', 'getBusinessHours', 'getOpenSlots',
   'getCoachStatus', 'getPortalBootstrap', 'pushRelayPull', 'pushRelayAck', 'getServerInfo', 'hubStatus', 'hubExport', 'moveExport', 'moveFiles', 'setMovePause' /* T-3133: must work while frozen */, 'movePushBack',

@@ -20,7 +20,7 @@ const path = require('path');
 const { gsSource } = require('./gs-source.js');
 
 const ROOT = path.join(__dirname, '..');
-const ADAPTERS = ['google.js', 'files.js', 'cron.js', 'push.js', 'live.js', 'layer.js', 'mail.js', 'move.js', 'usage.js', 'drill.js', 'night.js', 'cutover.js', 'countries.js', 'signup.js', 'engine.js', 'memory-store.js', 'pg-store.js'];
+const ADAPTERS = ['google.js', 'files.js', 'cron.js', 'push.js', 'live.js', 'passkey.js', 'layer.js', 'mail.js', 'move.js', 'usage.js', 'drill.js', 'night.js', 'cutover.js', 'countries.js', 'signup.js', 'engine.js', 'memory-store.js', 'pg-store.js'];
 
 // A tiny CommonJS loader: each adapter becomes a function, require('./x.js') resolves inside the bundle.
 function bundle() {

@@ -110,7 +110,7 @@ test('Fase AL Wave 4: assetlinks.json lets the Android apps open the sites as a 
   assert.deepStrictEqual(a.map(x => x.target.package_name), ['id.my.xnkbooking.book', 'id.my.xnk.panel', 'id.web.xnk.app', 'id.xnkcoach.coach',
     'id.xnkcoach.hq', 'id.xnkcoach.konten', 'id.my.coachvin.coach', 'id.my.coachvin.klien']);
   for (const x of a) {
-    assert.deepStrictEqual(x.relation, ['delegate_permission/common.handle_all_urls']);
+    assert.deepStrictEqual(x.relation, ['delegate_permission/common.handle_all_urls', 'delegate_permission/common.get_login_creds']);
     assert.strictEqual(x.target.namespace, 'android_app');
     assert.deepStrictEqual(x.target.sha256_cert_fingerprints, cfg.sha256);
   }

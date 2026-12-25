@@ -186,7 +186,7 @@
       '<div class="btn-row"><button type="button" class="btn btn-primary" data-wa="' + h(c.phone) + '" onclick="window.sendToParentWA(this.getAttribute(\'data-wa\'),\'\')">' + icon('message-circle') + 'Chat WA</button>' +
       (window.isCoachRole() ? '' : '<button type="button" class="btn btn-outline" onclick="window.openEditCoachModal(\'' + h(c.id) + '\')">' + icon('pencil') + 'Ubah</button>') + '</div>' +
       (window.isCoachRole() ? '' : '<button type="button" class="btn btn-outline btn-block" onclick="window.coachPinOpen(\'' + h(c.id) + '\')">' + icon('key-round') + (c.hasPin ? 'Ganti PIN login coach' : 'Buat PIN login coach') + '</button>') +
-      (window.isCoachRole() ? '</div>' : (c.id === window.coachSelfId ? '<button type="button" class="btn btn-secondary btn-block" onclick="window.openCoachPreview()">' + icon('eye') + 'Lihat seperti klien</button>' : '') +
+      (window.isCoachRole() ? (String(c.id) === String((window.adminMe || {}).coachId) ? window.pskRowHtml() : '') + '</div>' : (c.id === window.coachSelfId ? '<button type="button" class="btn btn-secondary btn-block" onclick="window.openCoachPreview()">' + icon('eye') + 'Lihat seperti klien</button>' : '') +
       (coachList().length > 1 ? (function () { const ix = coachList().findIndex(function (x) { return String(x.id) === String(c.id); }), n = coachList().length;
         return '<div class="btn-row">' + (ix > 0 ? '<button type="button" class="btn btn-outline" onclick="window.moveCoachUI(\'' + h(c.id) + '\',-1)">' + icon('arrow-up') + 'Naikkan urutan</button>' : '') +
           (ix < n - 1 ? '<button type="button" class="btn btn-outline" onclick="window.moveCoachUI(\'' + h(c.id) + '\',1)">' + icon('arrow-down') + 'Turunkan urutan</button>' : '') + '</div>'; })() : '') +
