@@ -257,14 +257,15 @@ else {
     await owner('kontenMediaAdd', p.id, { data: PNG, design: { tpl: 's-title', f: { title: 'Dari desain' } } });
     ai.calls.length = 0;
     await helper('kontenAiWrite', 'caption', { idea: 'x', id: p.id });
-    assert.match(ai.calls.at(-1).body, /Dari desain/);
+    const asks = re => ai.calls.filter(x => re.test(x.body)).at(-1).body;   // what the writer was asked; the editor comes after it
+    assert.match(asks(/menulis caption/), /Dari desain/);
     // So are its notes; the texts the owner approved show the AI the owner's own voice (never a draft).
     const facts = await owner('kontenSave', Object.assign({}, POST, { cid: 'c2', status: 'draf', caption: 'Ini masih draf', notes: 'Dipakai 3 coach' }));
     await helper('kontenAiWrite', 'threads', { idea: 'x', id: facts.id });
-    assert.match(ai.calls.at(-1).body, /Dipakai 3 coach/);
+    assert.match(asks(/menulis post Threads/), /Dipakai 3 coach/); assert.match(asks(/pemeriksa fakta/), /Dipakai 3 coach/, 'the notes prove an app line');
     await owner('kontenSave', Object.assign({}, POST, { cid: 'c3', status: 'siap', caption: 'Tulisanku sendiri, apa adanya.' }));
     await helper('kontenAiWrite', 'threads', { idea: 'x' });
-    assert.match(ai.calls.at(-1).body, /Contoh tulisan:.*Tulisanku sendiri/); assert.doesNotMatch(ai.calls.at(-1).body, /Ini masih draf/);
+    assert.match(asks(/menulis post Threads/), /Contoh tulisan:.*Tulisanku sendiri/); assert.doesNotMatch(asks(/menulis post Threads/), /Ini masih draf/);
     // An answer that cannot be read is asked once more, then said plainly.
     answers.caption = 'bukan json';
     ai.calls.length = 0;
