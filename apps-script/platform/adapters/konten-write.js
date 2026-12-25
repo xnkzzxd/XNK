@@ -3,8 +3,25 @@
 // From the owner's first XNK Konten (repo xnk-konten, prompts.js + gaya.js). The writing style itself (voice, words to avoid,
 // fixed hashtags) is the owner's text in hq_content_settings, never typed here.
 
-const LAYOUTS = ['phone', 'title', 'number', 'end'];
-const PRODUCT = 'XNK Coach: aplikasi untuk personal trainer (jadwal, booking klien tanpa chat, catatan latihan, keuangan, pengingat). Coach baru dapat 14 hari Pro gratis, lalu tetap gratis untuk 3 klien. Daftar di xnkcoach.id/daftar.';
+const Rs = require('./konten-riset.js');   // build-worker.js hands it in on the engine
+const LAYOUTS = ['photo', 'pic', 'phone', 'title', 'number', 'list', 'vs', 'end'];
+const PRODUCT = 'XNK Coach: aplikasi untuk personal trainer (jadwal, booking klien tanpa chat, sisa sesi, susun program latihan, catatan latihan, rencana makan, progres klien, poster jam kosong, keuangan, pengingat). Coach baru dapat 14 hari Pro gratis, lalu tetap gratis untuk 3 klien. Daftar di xnkcoach.id/daftar.';
+// docs/brand/README.md, content pillars and "Bukti, bukan janji": what each pillar is about, and what may be claimed.
+const PILLAR = { data: 'The Data: ilmu latihan dan gizi dengan angka dan sumbernya', process: 'The Process: perjalanan klien, naik turunnya apa adanya', start: 'Start Here: untuk pemula, langkah pertama yang sederhana',
+  roots: 'The Roots: cerita pribadi coach', built: 'Built by a Coach: di balik pembuatan aplikasi, kenapa sebuah fitur dibuat' };
+// Two kinds of post (Phase AQ): who writes to whom. The owner's own writing rules (Setelan) come on top.
+const KIND = {
+  xnk: 'Jenis: XNK Coach. Pembaca: personal trainer. Tulis seperti satu coach cerita ke coach lain.',
+  coach: 'Jenis: Coach. Yang menulis: seorang personal trainer ("aku"). Pembaca: siapa saja yang latihan ("kamu"), bukan coach. Jelaskan ilmunya dengan bahasa sehari-hari. Jangan jualan dan jangan sebut aplikasi, daftar, atau link.',
+};
+const COACH_STYLE = { suara: '"aku", santai, seperti teman di gym', pembaca: '"kamu"', cta: '', emoji: 'satu', panjang: 'pendek' };   // until the owner saves their own
+const FACTS = `Aturan fakta (paling penting):
+- Pakai hanya fakta dari Ide, Catatan, Jawaban coach, Riset, dan daftar fitur (kalau ada). Jangan mengarang pengalaman, percakapan, angka, hasil klien, atau testimoni.
+- Cerita pribadi ("aku pernah", "dulu aku", "klienku") hanya boleh dari Jawaban coach. Kalau tidak ada Jawaban coach, jangan tulis cerita pribadi sama sekali; tulis situasi umum ("Kalau klien tanya sisa sesi...").
+- Klaim kesehatan, gizi, atau hasil latihan hanya dari Riset. Jangan melebihkan: kalau riset bilang "tidak menambah lagi", jangan tulis "percuma" atau "bahaya". Tanpa Riset: jangan sebut manfaat atau bahaya; ubah jadi pertanyaan.
+- Angka dari Riset ditulis cara Indonesia (1.863 orang, 1,6 g). Jangan menulis daftar sumber: sumber ditambah otomatis.
+- Jangan menjanjikan hasil ("lebih cepat", "maksimal", "dijamin").
+- Kalimat pendek, satu ide. Bukan iklan: hindari "solusi", "kunci", "praktis", "Yuk", "sebagai personal trainer".`;
 const URL_END = 'xnkcoach.id/daftar';
 const JSON_ONLY = 'Format: JSON saja, tanpa penjelasan.';
 const EMOJI = { tanpa: 'Tanpa emoji.', satu: 'Maksimal 1 emoji.', bebas: 'Emoji boleh, secukupnya.' };
@@ -17,7 +34,7 @@ const block = (s, n) => String(s == null ? '' : s).replace(/\r\n?/g, '\n').trim(
 const listOf = t => (Array.isArray(t) ? t : String(t || '').split(/[,\n]/)).map(x => clip(x, 60)).filter(Boolean).slice(0, 40);
 function cleanStyle(g) {
   g = g && typeof g === 'object' ? g : {};
-  return { suara: clip(g.suara, 200), pembaca: clip(g.pembaca, 100), cta: clip(g.cta, 200), larangan: listOf(g.larangan), hindari: listOf(g.hindari), hashtag: clip(g.hashtag, 300),
+  return { nama: clip(g.nama, 40).replace(/^(?=[^@\s])/, '@').replace(/\s+/g, ''), suara: clip(g.suara, 200), pembaca: clip(g.pembaca, 100), cta: clip(g.cta, 200), larangan: listOf(g.larangan), hindari: listOf(g.hindari), hashtag: clip(g.hashtag, 300),
     emoji: EMOJI[g.emoji] ? g.emoji : 'satu', panjang: PANJANG[g.panjang] ? g.panjang : 'pendek', catatan: block(g.catatan, 1500), contoh: block(g.contoh, 3000) };
 }
 function styleText(g) {
@@ -37,44 +54,175 @@ function styleText(g) {
 }
 
 // ── Prompts ──
-const sys = (style, job) => ((style || '') + '\n\n' + job + '\n' + PRODUCT + '\n' + JSON_ONLY).trim();
-const slideList = slides => (slides || []).map((s, i) => (i + 1) + '. ' + s.headline + (s.hand ? ' (' + s.hand + ')' : '')).join('\n');
+const isCoach = p => p.kind === 'coach';
+const who = p => (isCoach(p) ? 'seorang personal trainer' : 'XNK Coach');
+const sys = (p, job) => ((p.style || '') + '\n\n' + job + '\n' + KIND[isCoach(p) ? 'coach' : 'xnk'] + '\n' + FACTS + (isCoach(p) ? '' : '\n' + PRODUCT) + '\n' + JSON_ONLY).trim();
+const picked = p => (p.sources || []).filter(x => x.pick);
+const research = p => { const l = picked(p); return l.length ? 'Riset (satu-satunya dasar klaim):\n' + l.map((x, i) => (i + 1) + '. ' + Rs.short(x) + '\n   Intinya: ' + x.answer + '\n   Kutipan: ' + x.quotes.map(q => '"' + q + '"').join(' ')).join('\n') + '\n' : ''; };
+const extra = p => (PILLAR[p.pillar] ? 'Pilar: ' + PILLAR[p.pillar] + '\n' : '') + (p.notes ? 'Catatan:\n' + p.notes + '\n' : '') + (p.answers ? 'Jawaban coach (cerita nyata):\n' + p.answers + '\n' : '') + research(p);
+/** Titles are drawn big, on two lines at most: more words than this look bad (docs/konten/README.md, design rules). */
+const TITLE_WORDS = 6;
+const wordsIn = s => clip(s, 300).split(' ').filter(Boolean).length;
+const half = s => /^([^:]{1,16}):\s*(.+)$/.exec(s) || [s, '', s];   // "Mitos: Whey itu wajib"
+const slideText = s => s.headline + (s.hand ? ' (' + s.hand + ')' : '') + (s.body ? ': ' + s.body : '') + ((s.points || []).length ? (s.headline ? ': ' : '') + s.points.join('; ') : '');
+const slideList = slides => (slides || []).map((s, i) => (i + 1) + '. ' + slideText(s)).join('\n');
+
+/** The idea → words to search papers with. Europe PMC is in English. tried = searches that found almost nothing. */
+function searchPrompt(p, tried) {
+  return { system: 'Kamu mencari riset untuk konten latihan dan gizi. ' + JSON_ONLY, json: true, maxTokens: 700, prompt: 'Judul: ' + (p.title || '-') + '\nIde: ' + (p.idea || p.title) + `
+
+Tulis istilah pencarian bahasa Inggris untuk mencari meta-analisis dan panduan tentang pertanyaan utamanya.
+Satu pencarian = 2 atau 3 kelompok. Kelompok = 2–4 istilah yang artinya sama (1–3 kata per istilah). Buat 2 pencarian: yang tepat dan yang lebih umum.
+Pakai istilah yang dipakai peneliti di judul riset, bukan terjemahan kata sehari-hari, termasuk sebutan untuk kebalikannya: sarapan sebelum latihan = "fasted training", "fasted exercise", "overnight fast", "pre-exercise meal"; pegal habis latihan = "muscle soreness", "DOMS".
+${tried ? 'Pencarian ini hampir tidak menemukan apa-apa, jadi ganti dengan istilah lain yang lebih umum: ' + JSON.stringify(tried) + '\n' : ''}Kalau idenya bukan tentang latihan, gizi, tidur, atau kesehatan, balas {"searches":[]}.
+Balas: {"searches":[[["protein intake","dietary protein"],["resistance training","strength training"],["muscle mass","hypertrophy"]],[["protein"],["resistance training"]]]}` };
+}
+const TOPIC_ASK = '- topic: satu dari otot (latihan beban), protein (protein dan gizi), suplemen, lemak (turun lemak), kardio, pulih (tidur dan pemulihan), cedera (nyeri dan cedera), sehat (penyakit dan kesehatan), lain.';
+/** One paper the owner added by its link: what did it find? */
+function readPrompt(x) {
+  return { system: 'Kamu membaca abstrak riset dengan teliti dan jujur. ' + JSON_ONLY, json: true, maxTokens: 1500, prompt: x.title + ' (' + x.year + ', ' + Rs.TYPES[x.type] + ')\n' + x.abs.slice(0, 5000) + `
+
+Ringkas hasil utamanya.
+- quotes: 1–3 kalimat hasil, disalin PERSIS dari abstrak (bahasa Inggris, jangan diubah satu kata pun).
+- studies: jumlah studi yang digabung (0 kalau tidak disebut), studiesQuote: kalimat tempat angka itu, disalin persis.
+- answer: satu kalimat bahasa Indonesia sederhana, maksimal 25 kata, isinya sama dengan quotes, tidak dilebihkan.
+${TOPIC_ASK}
+Balas: {"papers":[{"n":1,"topic":"protein","answer":"...","quotes":["..."],"studies":0,"studiesQuote":""}]}` };
+}
+function pickPrompt(p, found) {
+  return { system: 'Kamu membaca abstrak riset dengan teliti dan jujur. ' + JSON_ONLY, json: true, maxTokens: 2500, prompt: 'Pertanyaan: ' + [p.title, p.idea].filter(Boolean).join('. ') + '\n\n' + found.map((x, i) => '[' + (i + 1) + '] ' + x.title + ' (' + x.year + ', ' + Rs.TYPES[x.type] + ')\n' + (x.abs || x.quotes.join(' ')).slice(0, 2600)).join('\n\n') + `
+
+Pilih paling banyak 3 yang BENAR-BENAR menjawab pertanyaan itu untuk orang dewasa sehat, yang paling kuat dulu. Tidak ada yang cocok: papers kosong.
+- quotes: 1–3 kalimat hasil, disalin PERSIS dari abstrak (bahasa Inggris, jangan diubah satu kata pun).
+- studies: jumlah studi yang digabung (0 kalau tidak disebut), studiesQuote: kalimat tempat angka itu, disalin persis.
+- answer: satu kalimat bahasa Indonesia sederhana, maksimal 25 kata, isinya sama dengan quotes, tidak dilebihkan.
+${TOPIC_ASK}
+Balas: {"papers":[{"n":1,"topic":"protein","answer":"...","quotes":["..."],"studies":49,"studiesQuote":"..."}]}` };
+}
+/** One or two short questions, so a personal story is the owner's own (K10). */
+function askPrompt(p) {
+  return { system: 'Kamu editor konten seorang personal trainer. ' + JSON_ONLY, json: true, maxTokens: 400, prompt: KIND[isCoach(p) ? 'coach' : 'xnk'] + '\nJudul: ' + (p.title || '-') + '\nIde: ' + (p.idea || p.title) + `
+
+Tulis 2 pertanyaan pendek ke coach itu, supaya post ini punya cerita nyata darinya. Tanya kejadian yang pernah ia alami, bukan pendapat atau ilmu. Maksimal 12 kata, pakai "kamu".
+Balas: {"questions":["...","..."]}` };
+}
 
 function carouselPrompt(p) {
-  const n = Math.min(Math.max(Number(p.count) || 6, 3), 10), screens = p.screens || [];
-  return { system: sys(p.style, 'Kamu menulis carousel Instagram untuk XNK Coach.'), json: true, maxTokens: 3000, prompt: `Ide: ${p.idea}
-${p.pillar ? 'Pilar: ' + p.pillar + '\n' : ''}Jumlah slide: ${n} (slide terakhir = penutup).
-${screens.length ? 'Layar aplikasi yang ada (pakai nama persis, hanya untuk layout "phone"): ' + screens.map(s => '"' + s.name + '"').join(', ') + '.' : 'Belum ada layar aplikasi: pakai layout "title" atau "number".'}
-
+  const n = Math.min(Math.max(Number(p.count) || 6, 3), 10), screens = isCoach(p) ? [] : p.screens || [], pics = p.pics || [], foto = pics.filter(x => x.type === 'foto'), meme = pics.filter(x => x.type === 'meme');
+  const names = l => l.map(x => '"' + x.name + '"' + (x.words ? ' (' + x.words + ')' : '')).join(', ');
+  const lay = [foto.length ? '"photo" (foto penuh + judul; bagus untuk slide 1)' : '', pics.length ? '"pic" (judul di atas, gambar di tengah, hand = lucunya di bawah)' : '', screens.length ? '"phone" (judul + layar HP)' : '',
+    '"title" (judul + satu kalimat body)', '"number" (headline = satu angka dan satuannya dari Riset, Ide atau Catatan, misal "49 studi"; body menjelaskan angkanya; bukan nomor urut)',
+    '"list" (headline + points: 3–4 langkah atau contoh, tiap baris maksimal 4 kata)', '"vs" (dua sisi, tanpa headline; points tepat 2 baris: "Mitos: ..." dan "Fakta: ...", atau "Dulu: ..." dan "Sekarang: ..."; tiap baris maksimal 5 kata setelah titik dua)', '"end" (penutup)'].filter(Boolean).join(', ');
+  return { system: sys(p, 'Kamu menulis carousel Instagram untuk ' + who(p) + '.'), json: true, maxTokens: 3000, prompt: `Ide: ${p.idea}
+${extra(p)}Jumlah slide: ${n} (slide terakhir = penutup).
+${foto.length ? 'Foto yang ada (nama persis, untuk "photo" atau "pic"): ' + names(foto) + '.\n' : ''}${meme.length ? 'Meme yang ada (nama persis, untuk "pic"; pakai paling banyak 1, hanya kalau lucunya pas): ' + names(meme) + '.\n' : ''}${screens.length ? 'Layar aplikasi yang ada (nama persis, hanya untuk "phone"): ' + screens.map(s => '"' + s.name + '"').join(', ') + '.\n' : ''}
 Aturan slide:
-- Slide 1 = pembuka yang bikin orang berhenti scroll.
-- headline: satu kalimat pendek, maksimal 60 karakter. Boleh huruf besar semua hanya di penutup.
-- hand: tulisan tangan kecil di bawah judul, maksimal 5 kata, huruf kecil, boleh kosong.
-- layout: "phone" (judul + layar HP), "title" (judul saja), "number" (headline = angka atau kata pendek, misal "7 chat"), "end" (penutup).
-- Slide terakhir wajib layout "end": ajakan coba gratis. URL ditambah otomatis, jangan ditulis.
+- Urutan: pertanyaan yang bikin berhenti scroll, masalah yang dikenal pembaca, fakta, cara memakainya, penutup. Satu cerita dari awal sampai akhir, satu pesan per slide.
+- headline: 2–6 kata, tidak pernah lebih. Ditulis sangat besar, jadi pilih kata pendek; detailnya pindah ke body. Tulis seperti orang ngomong, bukan judul makalah, huruf besar hanya di awal: "Makin banyak, makin besar?", "Whey itu wajib?", "Hitung punyamu dulu". Jangan: "Tambahan Berlebih Tidak Berpengaruh", "Fokus Pada Angka Cukup".
+- Pakai layout yang berbeda-beda: jangan memakai layout yang sama dua kali berurutan, dan pakai "list" atau "vs" kalau isinya cocok.
+- body: satu atau dua kalimat, maksimal 20 kata, hanya di "title" dan "number". Boleh kosong.
+- hand: tulisan tangan kecil, maksimal 5 kata, huruf kecil, celetukan yang bikin senyum ("ternyata ada batasnya"). Isi di minimal 2 slide "photo", "pic", "phone", "title", atau "end" yang body-nya kosong.
+- layout: ${lay}.
+- paper: nomor Riset yang dipakai slide itu, 0 kalau tidak ada.
+- Sebelum menjawab, baca ulang tiap kalimat keras-keras: setiap kata harus masuk akal untuk topiknya (protein dihitung dalam gram, bukan gelas atau durasi) dan terdengar wajar.
+- Slide terakhir wajib "end": ${isCoach(p) ? 'pertanyaan ke pembaca atau ajakan simpan. Bukan jualan.' : 'ajakan coba gratis. URL ditambah otomatis, jangan tulis URL atau "link di bio".'}
 
-Balas: {"title":"judul post 2-5 kata","slides":[{"layout":"phone","headline":"...","hand":"...","screen":"nama layar atau kosong"}]}` };
+Balas: {"title":"judul post 2-5 kata","slides":[{"layout":"title","headline":"...","body":"...","hand":"","points":[],"paper":0,"screen":"","pic":""}]}` };
 }
-const about = p => 'Judul: ' + (p.title || '-') + '\nIde: ' + (p.idea || p.title || '-') + '\n';
+const about = p => 'Judul: ' + (p.title || '-') + '\nIde: ' + (p.idea || p.title || '-') + '\n' + extra(p);
 function captionPrompt(p) {
-  return { system: sys(p.style, 'Kamu menulis caption Instagram dan TikTok untuk XNK Coach.'), json: true, maxTokens: 1500,
-    prompt: about(p) + (p.slides && p.slides.length ? 'Isi slide:\n' + slideList(p.slides) + '\n' : '') + '\nTulis caption sesuai aturan gaya. Akhiri dengan CTA. Hashtag dipisah, maksimal 5.\nBalas: {"caption":"...","hashtags":"#satu #dua"}' };
+  return { system: sys(p, 'Kamu menulis caption Instagram dan TikTok untuk ' + who(p) + '.'), json: true, maxTokens: 1500,
+    prompt: about(p) + (p.slides && p.slides.length ? 'Isi slide:\n' + slideList(p.slides) + '\n' : '') + '\nTulis caption sesuai aturan gaya. ' + (isCoach(p) ? 'Akhiri dengan satu pertanyaan ke pembaca.' : 'Akhiri dengan CTA.') + ' Hashtag dipisah, maksimal 5.\nBalas: {"caption":"...","hashtags":"#satu #dua"}' };
 }
 function threadsPrompt(p) {
-  return { system: sys(p.style, 'Kamu menulis post Threads untuk XNK Coach.'), json: true, maxTokens: 900,
+  return { system: sys(p, 'Kamu menulis post Threads untuk ' + who(p) + '.'), json: true, maxTokens: 900,
     prompt: about(p) + (p.caption ? 'Caption Instagram:\n' + p.caption + '\n' : '') + (p.slides && p.slides.length ? 'Isi slide:\n' + slideList(p.slides) + '\n' : '') +
       '\nTulis satu post Threads: maksimal 450 karakter, satu ide, ditulis seperti ngobrol, tanpa hashtag, boleh berakhir dengan pertanyaan.\nBalas: {"threads":"..."}' };
 }
 function slidePrompt(p) {
-  const s = p.slides[p.index];
-  return { system: sys(p.style, 'Kamu menulis ulang SATU slide carousel XNK Coach.'), json: true, maxTokens: 400,
-    prompt: 'Judul post: ' + (p.title || '-') + '\nSlide:\n' + p.slides.map((x, i) => (i + 1) + '. [' + x.layout + '] ' + x.headline + (x.hand ? ' (' + x.hand + ')' : '') + (i === p.index ? '  ← tulis ulang ini' : '')).join('\n') +
-      (p.hint ? '\nArahan: ' + p.hint : '') + '\nLayout tetap "' + s.layout + '". headline maksimal 60 karakter, hand maksimal 5 kata. Beda dari versi sekarang, cocok dengan slide di sekitarnya.\nBalas: {"headline":"...","hand":"..."}' };
+  const s = p.slides[p.index], list = s.layout === 'list', vs = s.layout === 'vs';
+  return { system: sys(p, 'Kamu menulis ulang SATU slide carousel ' + who(p) + '.'), json: true, maxTokens: 400,
+    prompt: 'Judul post: ' + (p.title || '-') + '\n' + extra(p) + 'Slide:\n' + p.slides.map((x, i) => (i + 1) + '. [' + x.layout + '] ' + slideText(x) + (i === p.index ? '  ← tulis ulang ini' : '')).join('\n') +
+      (p.hint ? '\nArahan: ' + p.hint : '') + '\nLayout tetap "' + s.layout + '". ' + (vs ? 'headline kosong, points tepat 2 baris seperti sekarang ("Mitos: ...", "Fakta: ..."), maksimal 5 kata setelah titik dua' : 'headline 2–6 kata, ' + (list ? 'points 3–4 baris, maksimal 4 kata per baris' : 'body maksimal 20 kata, hand maksimal 5 kata; ' + (s.body ? 'hand kosong' : 'body kosong'))) + '. Beda dari versi sekarang, cocok dengan slide di sekitarnya.\nBalas: {"headline":"...","body":"...","hand":"...","points":[]}' };
+}
+/** The big texts that are too long: [{i: slide, k: point (-1 = headline), text}]. */
+function longTitles(slides) {
+  const out = [];
+  (slides || []).forEach((s, i) => {
+    if (s.layout !== 'vs' && wordsIn(s.headline) > TITLE_WORDS) out.push({ i, k: -1, text: s.headline });
+    if (s.layout === 'vs') s.points.forEach((x, k) => { const h = half(x); if (wordsIn(h[2]) > TITLE_WORDS) out.push({ i, k, text: h[2] }); });
+  });
+  return out;
+}
+function shortPrompt(p, long) {
+  return { system: sys(p, 'Kamu memendekkan judul slide carousel ' + who(p) + '.'), json: true, maxTokens: 500,
+    prompt: 'Pendekkan tiap judul ini jadi 2–6 kata, tidak pernah lebih. Artinya tetap, angkanya tetap, bahasanya tetap wajar.\n' + long.map((x, n) => (n + 1) + '. ' + x.text).join('\n') + '\nBalas: {"titles":["...","..."]}' };
+}
+/** Puts the shorter titles in place; one that is still too long keeps the old text. Changes slides. */
+function shorten(slides, long, titles) {
+  long.forEach((x, n) => {
+    const t = calm(clip(titles[n], 90)); if (!t || wordsIn(t) > TITLE_WORDS) return;
+    if (x.k < 0) slides[x.i].headline = t; else { const h = half(slides[x.i].points[x.k]); slides[x.i].points[x.k] = h[1] ? h[1] + ': ' + t : t; }
+  });
+  return slides;
+}
+/** The editor: every line judged on its own, with its proof copied from the paper. konten.js asks, judge() checks the proof. */
+function editPrompt(p, texts) {
+  const l = picked(p);
+  return { system: 'Kamu pemeriksa fakta dan editor bahasa Indonesia yang teliti. ' + JSON_ONLY, json: true, maxTokens: 3000, prompt: `Topik: ${p.title || p.idea}
+${l.length ? 'Kutipan riset:\n' + l.map(x => x.quotes.map(q => '- ' + q).join('\n')).join('\n') : 'Riset: tidak ada.'}
+${p.answers ? 'Cerita nyata dari coach:\n' + p.answers + '\n' : ''}
+Baris:
+${texts.map((t, i) => (i + 1) + '. ' + t).join('\n')}
+
+Nilai SEMUA baris, satu per satu:
+- klaim: true kalau baris itu menyatakan sesuatu soal tubuh, otot, latihan, makanan, atau kesehatan sebagai fakta (juga akibat dan alasan, misal "sisanya jadi lemak"). Pertanyaan, ajakan, langkah menghitung, cerita, dan baris "Mitos: …" (memang dibantah): false.
+- bukti: untuk klaim, salin persis 4–12 kata dari Kutipan riset yang mengatakan hal YANG SAMA. Tidak ada yang mengatakannya: "".
+- janggal: true kalau ada kata yang salah pasang atau kalimatnya tidak wajar.
+- ganti: hanya kalau klaim tanpa bukti atau janggal: tulis ulang barisnya, sama pendeknya, tanpa klaim baru. Selain itu "".
+Balas: {"baris":[{"n":1,"klaim":false,"bukti":"","janggal":false,"ganti":""}]}` };
+}
+function parseEdit(text) { const j = parseJson(text), l = Array.isArray(j) ? j : j && j.baris; return Array.isArray(l) && l.length ? l : null; }
+/** The editor's answers per line, checked: [{ bad: no paper says this, to: the better line or '' }]. A myth is there to be denied, so it needs no proof. */
+function judge(p, texts, answers) {
+  const quotes = picked(p).reduce((l, x) => l.concat(x.quotes), []);
+  return texts.map((t, i) => {
+    const a = (answers || []).filter(x => x && Math.round(Number(x.n)) === i + 1)[0] || {}, bad = a.klaim === true && !/^\s*mitos\b/i.test(t) && !quotes.some(q => Rs.holds(q, a.bukti)), to = clip(a.ganti, 300);
+    return { bad, to: (bad || a.janggal === true) && to && to !== t && to.length <= Math.max(60, t.length * 1.8) ? to : '' };
+  });
+}
+/** The texts of a carousel that can be judged and replaced one by one. */
+function slideLines(slides) {
+  const out = [];
+  slides.forEach((s, i) => {
+    if (s.headline && s.layout !== 'number') out.push({ i, f: 'headline', text: s.headline });
+    if (s.body) out.push({ i, f: 'body', text: s.body });
+    (s.points || []).forEach((x, k) => out.push({ i, f: k, text: x }));
+  });
+  return out;
+}
+/** Puts the better lines in place when they fit the drawing. → what the owner must look at. Changes slides. */
+function editSlides(slides, lines, found) {
+  const left = [];
+  lines.forEach((l, n) => {
+    const s = slides[l.i], r = found[n]; let to = r.to;
+    if (to && l.f === 'headline') to = calm(clip(to, 90)); else if (to && l.f !== 'body') { const side = half(l.text)[1]; to = clip(side && !half(to)[1] ? side + ': ' + to : to, 60); if (side && half(to)[1] !== side) to = ''; }
+    if (to && l.f !== 'body' && wordsIn(half(to)[2]) > TITLE_WORDS) to = '';
+    if (to) { if (typeof l.f === 'number') s.points[l.f] = to; else s[l.f] = to; } else if (r.bad) left.push('Slide ' + (l.i + 1) + ': "' + l.text + '" tidak ada di riset yang dipilih');
+  });
+  return left;
+}
+/** Sentences of a caption or a Threads post, and the same text with the better ones in place. */
+const sentences = t => (String(t || '').match(/[^\n.!?]+(?:[.!?](?=\S)[^\n.!?]*)*[.!?]*/g) || []).map(x => x.trim()).filter(x => x.length > 12).slice(0, 20);
+function editText(text, lines, found) {
+  const left = [];
+  lines.forEach((l, n) => { if (found[n].to) text = text.split(l).join(found[n].to); else if (found[n].bad) left.push('"' + clip(l, 90) + '" tidak ada di riset yang dipilih'); });
+  return { text, left };
 }
 function stylePrompt(p) {
   return { system: 'Kamu editor gaya tulisan XNK. Periksa teks terhadap aturan ini:\n' + (p.style || '(belum ada aturan)') + '\n' + JSON_ONLY, json: true, maxTokens: 500,
     prompt: 'Slide:\n' + (slideList(p.slides) || '-') + '\n\nCaption:\n' + (p.caption || '-') + '\n\nThreads:\n' + (p.threads || '-') +
-      '\n\nCari yang melanggar aturan atau terdengar kaku, hype, atau tidak seperti orang bercerita. Maksimal 3 catatan pendek.\nBalas: {"ok":true/false,"issues":["..."]}' };
+      '\n\nCari yang melanggar aturan, klaim kesehatan tanpa sumber, cerita atau angka yang terdengar dikarang, atau kalimat yang kaku, hype, dan seperti iklan. Maksimal 3 catatan pendek.\nBalas: {"ok":true/false,"issues":["..."]}' };
 }
 
 // ── Answers ──
@@ -87,27 +235,47 @@ function parseJson(text) {
   }
   return null;
 }
-/** → { title, slides: [{layout, headline, hand, screen}] } (screen = gallery id or '') or null when unusable. */
-function parseCarousel(text, screens) {
-  const j = parseJson(text), raw = Array.isArray(j) ? j : j && j.slides;
+/** → { title, slides: [{layout, headline, hand, body, screen, pic, source}] } (screen, pic = gallery ids or '') or null when unusable. o = {pics, sources}. */
+function parseCarousel(text, screens, o) {
+  const j = parseJson(text), raw = Array.isArray(j) ? j : j && j.slides, pics = (o && o.pics) || [], src = ((o && o.sources) || []).filter(x => x.pick);
   screens = screens || [];
-  const list = Array.isArray(raw) ? raw.slice(0, 10).filter(x => x && clip(x.headline, 90)) : [];
+  const list = Array.isArray(raw) ? raw.slice(0, 10).filter(x => x && (clip(x.headline, 90) || (x.layout === 'vs' && pointsOf(x, 2).length === 2))) : [];
   if (list.length < 2) return null;
-  const byName = new Map(screens.map(s => [String(s.name).toLowerCase(), s.id]));
+  const find = (all, name) => { const n = clip(name, 200).toLowerCase(); return (n && all.filter(s => String(s.name).toLowerCase() === n)[0]) || null; };
   const slides = list.map((x, i) => {
-    const last = i === list.length - 1;
+    const last = i === list.length - 1, screen = find(screens, x.screen), pic = find(pics, x.pic), paper = src[Math.round(Number(x.paper)) - 1];
     let layout = last ? 'end' : LAYOUTS.indexOf(x.layout) === -1 || x.layout === 'end' ? 'title' : x.layout;
-    const screen = byName.get(clip(x.screen, 200).toLowerCase()) || '';
     if (layout === 'phone' && !screens.length) layout = 'title';
-    if (layout === 'number' && !/\d/.test(clip(x.headline, 90))) layout = 'title'; // a number slide without a number
-    return { layout, headline: clip(x.headline, 90), hand: clip(x.hand, 40), screen: layout === 'phone' ? screen : '' };
+    if (layout === 'photo' && !(pic && pic.type === 'foto')) layout = pic ? 'pic' : 'title';   // a meme never fills the whole slide
+    if (layout === 'pic' && !pic) layout = 'title';
+    if (layout === 'number' && (!/\d/.test(clip(x.headline, 90)) || /^\s*\d+[.)]\s/.test(x.headline) || clip(x.headline, 90).length > 16)) layout = 'title'; // no number, a list number ("1. ...") or a whole sentence
+    const points = layout === 'list' ? pointsOf(x, 4) : layout === 'vs' ? pointsOf(x, 2) : [];
+    if ((layout === 'list' && points.length < 2) || (layout === 'vs' && points.length < 2)) { layout = 'title'; points.length = 0; }
+    const headline = layout === 'vs' ? '' : calm(clip(x.headline, 90)) || clip(pointsOf(x, 1)[0], 90), plainHand = layout === 'list' || layout === 'vs';
+    const body = layout === 'title' || layout === 'number' ? clip(x.body, 180) : '';
+    return { layout, headline, hand: body || plainHand ? '' : clip(x.hand, 40), body, points, screen: layout === 'phone' && screen ? screen.id : '', pic: (layout === 'photo' || layout === 'pic') ? pic.id : '', source: paper && layout !== 'end' && layout !== 'vs' ? Rs.short(paper) : '' };
   });
   return { title: clip(j && j.title, 60), slides };
 }
-function parseSlide(text) {
-  const j = parseJson(text), headline = j && typeof j.headline === 'string' ? clip(j.headline, 90) : '';
-  return headline ? { headline, hand: clip(j.hand, 40) } : null;
+/** "Fokus Pada Angka Cukup" → "Fokus pada angka cukup": some AIs write titles the English way. Names in capitals (XNK) stay. */
+function calm(s) {
+  const w = s.split(' ');
+  if (w.length < 3 || !w.every(x => /^[^a-z]/.test(x))) return s;
+  return w.map((x, i) => (i && /^\p{Lu}\p{Ll}/u.test(x) && !/[.?!:]$/.test(w[i - 1]) ? x[0].toLowerCase() + x.slice(1) : x)).join(' ').replace(/\bXNK coach\b/g, 'XNK Coach');
 }
+const pointsOf = (x, n) => (Array.isArray(x.points) ? x.points : []).map(t => clip(t, 60).replace(/^\d+[.)]\s+/, '')).filter(Boolean).slice(0, n);
+/** layout = the kind of the slide that is written again: a list needs its lines, "vs" its two sides, the others a headline. */
+function parseSlide(text, layout) {
+  const j = parseJson(text), headline = j && typeof j.headline === 'string' ? calm(clip(j.headline, 90)) : '', points = j ? pointsOf(j, layout === 'vs' ? 2 : 4) : [];
+  if (layout === 'vs') return points.length === 2 ? { headline: '', hand: '', body: '', points } : null;
+  if (!headline || (layout === 'list' && points.length < 2)) return null;
+  return layout === 'list' ? { headline, hand: '', body: '', points } : { headline, hand: clip(j.body, 180) ? '' : clip(j.hand, 40), body: clip(j.body, 180), points: [] };
+}
+function parseTitles(text) { const j = parseJson(text); return j && Array.isArray(j.titles) ? j.titles : null; }
+function parseSearch(text) { const j = parseJson(text); return j && Array.isArray(j.searches) ? j.searches.filter(Array.isArray).slice(0, 2) : null; }
+/** The list, also when the AI leaves "papers" out: a bare list, or one paper by itself. */
+function parsePick(text) { const j = parseJson(text), l = Array.isArray(j) ? j : j && (Array.isArray(j.papers) ? j.papers : j.quotes ? [j] : null); return l ? l.slice(0, 5) : null; }
+function parseAsk(text) { const j = parseJson(text), l = j && Array.isArray(j.questions) ? j.questions.map(x => clip(x, 120)).filter(Boolean).slice(0, 2) : []; return l.length ? { questions: l } : null; }
 /** Hashtags in their own field, 5 at most (Instagram); tags the AI left at the end of the caption move there too. */
 function parseCaption(text) {
   const j = parseJson(text);
@@ -129,21 +297,39 @@ function parseStyle(text) {
 // ── Style check without AI: what breaks the owner's rules, in words for the screen ([] = fine) ──
 const PROMO = /\bRp\.?\s?\d|\b\d+\s?(?:rb|ribu|k)\b|\bdiskon\b|\bpromo\b|\bharga spesial\b/i;
 const COUNTDOWN = /hitung mundur|tinggal \d+ (?:hari|jam)|hari terakhir|sisa \d+ (?:slot|kursi)|\bsegera\b/i;
+// A benefit or harm of food or training (docs/brand/README.md: "Klaim kesehatan selalu dengan sumber").
+const TOPIC = /\b(?:sarapan|makan|nutrisi|gizi|protein|kalori|karbo\w*|lemak|tidur|cardio|kardio|latihan|olahraga|gym|otot|suplemen|kreatin|puasa)\b/i;
+const CLAIM = /\b(?:penting|bikin|menyebabkan|mencegah|cegah|meningkatkan|menurunkan|mempercepat|membakar|bakar|terbukti|performa|lemes|lemas|cedera|sembuh|kunci)\b/i;
 const esc = w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const STORY = /\b(?:dulu aku|aku (?:dulu|pernah|sempat|sering|biasa)|klien ?ku|klien aku|muridku|pengalamanku|kemarin aku|waktu aku|pas aku)\b/i;
+/** What the facts rules forbid and a machine can see: a story nobody told, a number nobody gave. ([] = fine) p = {slides, caption, threads, answers, notes, idea, title, sources, kind}. */
+function factCheck(p) {
+  const text = (p.slides || []).map(s => [s.headline, s.hand, s.body].concat(s.points || []).filter(Boolean).join('. ')).concat(p.caption || '', p.threads || '').filter(Boolean).join('\n'), out = [];
+  longTitles(p.slides).forEach(x => out.push('Judul slide ' + (x.i + 1) + ' lebih dari ' + TITLE_WORDS + ' kata: "' + x.text + '"'));
+  const own = [p.answers, p.notes, p.idea, p.title].filter(Boolean).join('\n'), m = !String(p.answers || '').trim() && STORY.exec(text);
+  if (m && !STORY.test(own)) out.push('Cerita yang belum kamu tulis: "' + m[0] + '"');
+  const src = picked(p);
+  if (src.length || text.split(/[\n.?!]+/).some(x => TOPIC.test(x) && /\d/.test(x))) {
+    const n = Rs.unsupported(text, src, own + (isCoach(p) ? '' : '\n' + PRODUCT));
+    if (n.length) out.push('Angka tanpa sumber: ' + n.slice(0, 4).map(x => String(x).replace('.', ',')).join(', '));
+  }
+  return out;
+}
 function styleCheck(style, p) {
   style = style || {}; p = p || {};
-  const caption = String(p.caption || ''), all = (p.slides || []).map(s => s.headline + ' ' + (s.hand || '')).concat(caption, String(p.threads || '')).join('\n'), out = [];
+  const caption = String(p.caption || ''), all = (p.slides || []).map(s => [s.headline, s.hand, s.body, (s.points || []).join('. '), s.source ? '\nSumber: ' + s.source : ''].filter(Boolean).join(' ')).concat(caption, String(p.threads || '')).join('\n'), out = [];
   const hit = listOf(style.larangan).filter(w => new RegExp('(^|[^\\p{L}])' + esc(w) + '($|[^\\p{L}])', 'iu').test(all));
   if (hit.length) out.push('Kata terlarang: ' + hit.map(w => '"' + w + '"').join(', '));
   if (PROMO.test(all)) out.push('Ada harga atau promo'); else if (COUNTDOWN.test(all)) out.push('Ada hitung mundur');
   const hin = listOf(style.hindari).filter(w => !/harga promo|hitung mundur|nama pemilik/i.test(w)).filter(w => new RegExp(esc(w), 'i').test(all));
   if (hin.length) out.push('Dihindari: ' + hin.join(', '));
   if (caption && /\baku\b/i.test(style.suara || '') && !/\b(aku|ku|kita)\b|\w+ku\b/i.test(caption)) out.push('Belum pakai suara "aku"');
-  const m = style.cta ? /([a-z0-9-]+\.[a-z]{2,}(?:\/[\w-]+)*)/i.exec(style.cta) : null, cta = style.cta ? (m ? m[1] : style.cta) : URL_END;
+  const m = style.cta ? /([a-z0-9-]+\.[a-z]{2,}(?:\/[\w-]+)*)/i.exec(style.cta) : null, cta = style.cta ? (m ? m[1] : style.cta) : isCoach(p) ? '' : URL_END;
   if (caption && caption.toLowerCase().indexOf(cta.toLowerCase()) === -1) out.push('CTA ' + cta + ' belum ada di caption');
   const max = style.emoji === 'tanpa' ? 0 : style.emoji === 'bebas' ? Infinity : 1, n = (all.match(/\p{Extended_Pictographic}/gu) || []).length;
   if (n > max) out.push('Emoji terlalu banyak (' + n + ')');
-  return out;
+  if (!/\bsumber\s*:/i.test(all) && !picked(p).length && all.split(/[\n.?!]+/).some(x => TOPIC.test(x) && CLAIM.test(x))) out.push('Klaim kesehatan perlu sumber (cari riset dulu)');
+  return factCheck(p).concat(out);
 }
 
-module.exports = { LAYOUTS, EMOJI, PANJANG, cleanStyle, styleText, listOf, carouselPrompt, captionPrompt, threadsPrompt, slidePrompt, stylePrompt, parseJson, parseCarousel, parseSlide, parseCaption, parseThreads, parseStyle, styleCheck };
+module.exports = { TITLE_WORDS, longTitles, shortPrompt, shorten, parseTitles, editPrompt, parseEdit, judge, slideLines, editSlides, sentences, editText, PILLAR, LAYOUTS, KIND, COACH_STYLE, searchPrompt, pickPrompt, readPrompt, askPrompt, parseSearch, parsePick, parseAsk, factCheck, EMOJI, PANJANG, cleanStyle, styleText, listOf, carouselPrompt, captionPrompt, threadsPrompt, slidePrompt, stylePrompt, parseJson, parseCarousel, parseSlide, parseCaption, parseThreads, parseStyle, styleCheck };

@@ -1,0 +1,126 @@
+# Phase AQ: Content Manager v2 (T-3650…T-3656)
+
+Status: **built and tested 2026-12-24, waiting for Zan's yes on the screens** (not live). The app itself (T-3553): [apps/T-3553-content-social.md](../apps/T-3553-content-social.md).
+Example slides made with the rules below: project file `konten-v2/contoh-slide.pdf` (drawing code: `konten-v2/contoh/gambar.html`).
+
+## Decisions (Zan, 2026-12-24)
+
+| # | Decision |
+| --- | --- |
+| K1 | Two kinds of post on the **same accounts**: XNK Coach (for coaches) and Coach (Zan as a coach). Every post has one kind. |
+| K2 | Goal of Coach posts: be known as an expert. For anyone who trains; research explained simply, little selling. |
+| K3 | Research = strong sources only: guidelines, position stands, systematic reviews and meta-analyses. No such paper = the AI says so and makes no claim. |
+| K4 | Zan's coaching photos show clients who agreed. Each photo carries an "agreed" mark; without it the photo cannot go into a post. |
+| K5 | Famous internet memes, uploaded by Zan, in every kind of post (the copyright risk was on the card). No meme picture is ever put in this repo or shipped with the app. |
+| K6 | Coach posts say "aku" and "kamu". |
+| K7 | One look for both. Coach posts carry **@jiz.dan** where XNK posts have the logo. |
+| K8 | Carousels, single pictures, Threads text, and a Story picture for each post. No video scripts. |
+| K9 | Three posts a week: two Coach, one XNK Coach. |
+| K10 | Personal stories: the AI asks one or two short questions first. Skipped = no personal story. |
+| K11 | Free AI keys only. |
+
+## Design rules (T-3650)
+
+One constant (`RULES` in `konten/slides.js`), used by the drawing code and by its tests; the page has no setting for them.
+
+| Rule | Value |
+| --- | --- |
+| Sizes | Feed 1080 × 1350, Story 1080 × 1920 |
+| Margin | 96 px on every side. Only full-bleed photos and the phone may cross it. Instagram's profile grid is 3:4 and cuts about 34 px left and right, so nothing is lost there. |
+| Story | Text between 270 px from the top and 384 px from the bottom (where Instagram puts its own buttons) |
+| Spacing | Multiples of 8 px |
+| Sizes of type | At most three per slide, plus the 30 px foot line. Sentences never below 40 px, source line never below 28 px |
+| Fonts | Montserrat 900 titles · Anton numbers · Inter sentences · Kalam one handwritten line. A slide has a handwritten line **or** a sentence, not both |
+| Line height | Titles 1.06, sentences 1.38 |
+| Words | One message per slide. **Title ≤ 6 words and never more than 2 lines** (Zan, 25 Dec), sentence ≤ 20, handwriting ≤ 5, list line ≤ 4 |
+| Alignment | From the left edge, never centred (Zan, 25 Dec) |
+| Line breaks | A title breaks after its comma when it has one, else into two even lines; a number stays with its unit ("60 kg") |
+| Colour | Black, white, one grey. Text contrast ≥ 4.5 : 1 ([WCAG 1.4.3](https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum)) |
+| Text on a photo | At the bottom, on a dark fade ([NN/g](https://www.nngroup.com/articles/text-over-images/)); the crop is moved by hand so no face is covered |
+| Picture in a slide | Framed, full width or as a polaroid; title = set-up, handwriting = punchline |
+| Order | Hook → meme or problem → facts → how to use it → invitation. Two slides next to each other never have the same look; light and dark take turns |
+| Foot | @jiz.dan or the X logo left, "2/6" right |
+
+### Looks
+
+Each kind has two or three looks (`LOOKS` in `konten/slides.js`, stored as `design.look`). `SLIDES.plan` picks them for a whole carousel; in the editor Zan taps another one.
+
+| Kind | Looks |
+| --- | --- |
+| Judul | Two halves · big quiet sign (question mark, weight plate or X) with the last line on black · arrow |
+| Angka | One small square per counted thing (4 to 120) · giant figure on black · figure standing on a black floor |
+| Daftar (`s-list`) | Numbers · ticked boxes |
+| Dua sisi (`s-vs`) | "Mitos: …" crossed out, "Fakta: …" ticked; white or black first |
+| Foto | Text on the photo · text below · text on paper strips |
+| Meme | Frame · full width · polaroid |
+| Layar HP | Tilted phone · phone from above |
+| Penutup | Speech bubble · big sign |
+
+The AI is told the 6 words. A longer title goes back to it once to be shortened; if it is still too long, the post names it under "Cek gaya". Coach posts (slides, caption, Threads) then go past an editor: every line that states a fact needs words copied from a chosen paper, and the server checks that those words are really there. A line without proof is rewritten, or named under "Cek gaya". The Story shows the first slide as a card.
+
+New slide kinds: `s-photo`, `s-pic` (meme or photo inside a frame). `s-title`, `s-number` get a sentence and a source line. Old designs keep drawing as they were stored (`v: 1`); new ones are `v: 2`.
+
+## Research (T-3651)
+
+Source: [Europe PMC](https://europepmc.org/RestfulWebService) (free, no key; PubMed, Cochrane, ACSM, ISSN, WHO). Checked 2026-12-24: 45 reviews on protein and resistance training, 22 with free full text; for the others only the abstract.
+
+1. The AI turns the idea into two or three English searches.
+2. The **server** searches: `PUB_TYPE` meta-analysis, systematic review or practice guideline, **or** "position stand" in the title (ACSM and ISSN file those as "Review"), never a retracted publication.
+3. The AI picks at most three that answer the question and copies the exact sentences it relies on.
+4. The **server** checks that each sentence is really in the abstract; anything else is dropped.
+5. Zan sees the papers with a strength and picks (the best one is already picked).
+6. The AI writes with those sentences only. The server checks every number on the slides against them (or against Zan's own idea and notes) and marks the ones without a source.
+7. The source is drawn small on the slide, and the full reference with its link goes in the caption.
+
+Strength shown to Zan (our own simple scale, not an official grade):
+
+| Label | Means |
+| --- | --- |
+| Kuat | Guideline, position stand or Cochrane review; or a review of 10 or more studies |
+| Sedang | A review of 5 to 9 studies |
+| Lemah | Fewer than 5 studies, a high risk of bias or low certainty named in the abstract, or the number of studies is unknown. Shown, never picked by itself |
+
+Why: the 2025 review on training before breakfast has four studies, three of them with a high risk of bias. "Is a meta-analysis" alone is not enough.
+
+
+## Paper database (T-3656)
+
+Zan, 25 Dec 2026: "Lets make journal and article database too"; only for Zan's own content, not for coaches.
+
+- **Table** `hq_content_papers` (adapters/konten.sql): one row per paper with our Indonesian summary, the exact sentences behind it, number of studies, strength and topic (`TOPICS` in konten/rules.js). `gone` = removed by the owner; the starter set and the AI never bring it back, the owner's own link does.
+- **Starter set**: `tools/konten-papers-src.txt` → `node tools/konten-papers.js` → `adapters/konten-papers.js` (never edit by hand). The tool reads every abstract at Europe PMC and refuses a sentence or a study count that is not in it. A new version updates only rows with origin `awal`. Put in by the first call that reads the database, no network needed.
+- **The AI** looks in the database first (`match` in adapters/konten-riset.js), then at Europe PMC. Papers that come out `kuat` or `sedang` are saved (origin `ai`). When Europe PMC is busy, the database still answers.
+- **Adding** (`kontenPaperNew`): a DOI or PubMed link adds that paper, whatever its kind (a plain review or a single study is always `lemah`); anything else is a question for the search, and only strong papers are saved. Only the link or the search words go out.
+- **Page** `konten/riset.js`: tab Riset (phone: the book button in the header), search and topic, paper sheet with **Buat post**; in the AI writer **Pilih dari database**. A post holds at most 6 papers, the table 600.
+
+## Privacy
+
+- Photos are stored in the private folder like the posts. **Photos and memes never go to an AI**; it only sees the name and the words Zan gives them.
+- Zan's answers to the story questions go to a free AI. The question says: no client names.
+- Search words are the only thing sent to Europe PMC.
+
+## In the app
+
+- **Tulis dengan AI** has two steps: the idea, then the papers (switch on or off, tap to read) and the questions. A caption for slides that already exist skips the second step.
+- A slide remembers whose post it is and its number (`design.mark`). After moving, adding or changing the kind, the page draws the slides again (`remark` in `konten.js`). A slide whose library picture was deleted stays as it was.
+- The Story picture is made on the posting sheet from the first slide; it is not stored.
+- Setelan: **Foto dan meme** (library), **Gaya tulisan** with its own rules and name per kind.
+- Beranda: this week and next week show the posts still missing (`R.KINDS` in `rules.js` holds the rhythm); late posts have their own section.
+
+## Tasks
+
+| Task | What | Claude model | Effort |
+| --- | --- | --- | --- |
+| T-3650 | Slide drawing with the design rules, new slide kinds, Story for each post, tests that measure margins and sizes | Opus 5.6 | high |
+| T-3651 | Research: search, strength, quote check, number check, source on slide and in caption | Opus 5.6 | high |
+| T-3652 | Two kinds of post: reader, voice, name, link, own writing rules, two questions before writing | Opus 5.6 | high |
+| T-3653 | Picture library: photos (agreed mark) and memes (when it fits), used by the AI and by hand | Sonnet 5.6 | high |
+| T-3654 | Home screen: three slots a week, late posts and posts without a time stand out, reminder offered on the home screen | Sonnet 5.6 | medium |
+| T-3655 | Release: screenshots (phone and laptop, light and dark), Zan's yes, tables on production, live | Opus 5.6 | medium |
+| T-3656 | Paper database: Riset page, starter set of strong papers, own papers first when the AI writes, add by link or question | Opus 5.6 | high |
+
+- [x] T-3650 · [x] T-3651 · [x] T-3652 · [x] T-3653 · [x] T-3654 · [ ] T-3655 · [ ] T-3656 (built, waits for Zan's OK on the screens)
+
+New on the database (test project first, production only with Zan's yes): columns `kind`, `answers`, `sources` on `hq_content` and the table `hq_content_pictures` (`adapters/konten.sql`).
+Way back: the page and engine before this phase; the new columns and tables are only added to, so the old version keeps working with them.
+Everything ships from one branch and one pull request, after one set of screenshots.

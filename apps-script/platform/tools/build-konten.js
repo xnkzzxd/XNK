@@ -1,7 +1,7 @@
 'use strict';
 // XNK Konten (docs/apps/T-3553-content-social.md): the owner's Content Manager, built from apps-script/platform/konten/
 // into static files with relative addresses. The look is hq/hq.css (one source) plus konten.css; the script is rules.js
-// (shared with the server) + poster.js + konten.js. poster.js gets the canvas text helpers of the coach posters
+// (shared with the server) + slides.js (design rules) + poster.js + konten.js. poster.js gets the canvas text helpers of the coach posters
 // (pt-scheduler/parts/app/27-poster.part) and the prices of hub-harga.js, so neither exists twice.
 // Calls only <engine>konten. Deployed by xnkcoach.yml as its own Worker (xnkcoach-konten) on konten.xnkcoach.id
 // (Zan's yes 2026-12-24). The earlier app (repo xnk-konten) stays on its Cloudflare Pages project as the way back.
@@ -40,8 +40,8 @@ function kontenFiles(opts) {
   const css = fs.readFileSync(path.join(HERE, 'hq', 'hq.css'), 'utf8') + '\n' + read('konten.css');
   const card = path.join(HERE, 'app', 'app-card.js');   // T-3550: "Aplikasi Android" card, empty outside the app
   const newVersion = fs.readFileSync(path.join(ROOT, 'new-version.js'), 'utf8');   // T-3550: "Versi baru siap" on a page left open
-  const js = [read('rules.js'), read('poster.js').split('__PRICES__').join(JSON.stringify(prices())).split('/*__POSTER_HELPERS__*/').join(helpers()),
-    fs.existsSync(card) ? fs.readFileSync(card, 'utf8') : '', newVersion, read('konten.js').split('/*__ISI__*/').join(read('isi.js'))].filter(Boolean).join('\n');
+  const js = [read('rules.js'), read('slides.js'), read('poster.js').split('__PRICES__').join(JSON.stringify(prices())).split('/*__POSTER_HELPERS__*/').join(helpers()),
+    fs.existsSync(card) ? fs.readFileSync(card, 'utf8') : '', newVersion, read('konten.js').split('/*__ISI__*/').join(read('isi.js')).split('/*__RISET__*/').join(read('riset.js'))].filter(Boolean).join('\n');
   if (/__[A-Z]+__/.test(js.replace('window.__TAURI__', ''))) throw new Error('build-konten: penanda tersisa di konten.js.');
   const v = crypto.createHash('sha256').update(css + js).digest('hex').slice(0, 10);
   const origin = engine.replace(/^(https?:\/\/[^/]+).*$/, '$1');

@@ -234,7 +234,7 @@ async function kontenGet() {
     changed: kontenChanged });
   // The AI keys' own secret: a function secret, or Vault (production, made inside the database so nobody ever saw it).
   const encKey = Deno.env.get('KONTEN_ENC_KEY') || (await vaultMany(['xnk_konten_enc_key'])).xnk_konten_enc_key || '';
-  return konten = X.createKonten({ app, sql, files: filesStore, rules: X.kontenRules, write: X.kontenWrite, pushKey: pushCfg.hubPublic,
+  return konten = X.createKonten({ app, sql, files: filesStore, rules: X.kontenRules, write: X.kontenWrite, riset: X.kontenRiset, papers: X.kontenPapers, pushKey: pushCfg.hubPublic,
     ai: { makeEngine: X.kontenAi.makeEngine, names: X.kontenAi.aiName, fetch: (u: string, i: RequestInit) => fetch(u, i), encKey },
     send: (m: W) => W.push.send(m, { publicKey: pushCfg.hubPublic, privateKey: pushCfg.hubPrivate, subject: pushCfg.subject }, undefined, pushCfg.fcm) });
 }

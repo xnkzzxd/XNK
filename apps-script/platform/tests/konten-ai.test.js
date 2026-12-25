@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomBytes, randomUUID } = require('node:crypto');
-const { generate, makeEngine, assign, settleStatus, nextLabel, encrypt, decrypt, detectProvider, chatModels, candidates, classify, modelClass } = require('../adapters/konten-ai.js');
+const { generate, makeEngine, assign, settleStatus, nextLabel, encrypt, decrypt, detectProvider, chatModels, candidates, classify, modelClass, spareModel } = require('../adapters/konten-ai.js');
 const { fakeAi, GEM, GROQ } = require('./fake-ai.js');
 
 const ENC = randomBytes(32).toString('base64');
@@ -307,4 +307,20 @@ test('an overloaded AI gets one second try; a second refusal is passed on', asyn
   const busy = (times) => async () => (++n <= times ? new Response('{"error":{"message":"overloaded"}}', { status: 503 }) : new Response(JSON.stringify({ choices: [{ message: { content: 'Siap' } }] }), { status: 200 }));
   assert.equal((await generate(busy(1), { provider: 'groq', key: GROQ(1), model: 'llama-3.3-70b-versatile', prompt: 'x' })).text, 'Siap'); assert.equal(n, 2);
   n = 0; await assert.rejects(generate(busy(9), { provider: 'groq', key: GROQ(1), model: 'llama-3.3-70b-versatile', prompt: 'x' }), /gangguan/); assert.equal(n, 2);
+});
+
+test('run: a free Gemini key answers with its spare model when the first is down; nothing is retried on a refused key', async () => {
+  const world = { [GEM(1)]: { tier: 'free' } };
+  const { store, engine } = setup(world);
+  await engine.add(GEM(1));
+  const k = byLabel(store, 'G1'), spare = spareModel(k);
+  assert.ok(spare && spare !== k.model, spare);
+  assert.equal(spareModel(Object.assign({}, k, { tier: 'paid' })), '', 'a paid key keeps its model');
+  assert.equal(spareModel({ tier: 'free', provider: 'gemini', model: 'gemini-3.5-flash', models: ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'] }), 'gemini-3.5-flash-lite');
+  world[GEM(1)].fail = [k.model];
+  const r = await engine.run('carousel', { prompt: 'x' });
+  assert.deepEqual([r.key, r.model, r.backup], ['G1', spare, false]);
+  await assert.rejects(engine.run('carousel', { prompt: 'x', until: Date.now() + 1000 }), /terlalu lama/);
+  world[GEM(1)].invalid = true; const n = store.usage.length;
+  await assert.rejects(engine.run('carousel', { prompt: 'x' })); assert.equal(store.usage.length, n + 1);
 });
