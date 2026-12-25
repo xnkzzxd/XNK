@@ -198,14 +198,17 @@ function _planPayClean_(pay) {
   var out = { bank: s(pay.bank, 40), account: s(pay.account, 40).replace(/[^\d\s-]/g, ''), holder: s(pay.holder, 60) };
   var q = s(pay.qris, 400);
   if (/^https:\/\/[^\s"'<>]+$/.test(q)) out.qris = q;
-  // Fase AM (T-3406): untuk coach yang membayar dalam dolar: link PayPal (https) dan/atau email / tag Wise.
+  // Fase AM (T-3406): untuk coach yang membayar dalam dolar: link PayPal (https), email / tag Wise, atau kode SWIFT
+  // untuk transfer internasional ke rekening di atas (Zan 25 Des: BRI + SWIFT; SWIFT tanpa nomor rekening dibuang).
   var u = pay.usd && typeof pay.usd === 'object' ? pay.usd : null;
   if (u) {
     var pp = s(u.paypal, 200), wise = s(u.wise, 80);
     var usd = {};
     if (/^https:\/\/[^\s"'<>]+$/.test(pp)) usd.paypal = pp;
     if (wise && !/[<>"']/.test(wise)) usd.wise = wise;
-    if (usd.paypal || usd.wise) out.usd = usd;
+    var sw = s(u.swift, 11).toUpperCase();
+    if (out.account && /^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(sw)) usd.swift = sw;
+    if (usd.paypal || usd.wise || usd.swift) out.usd = usd;
   }
   return out.account || out.qris || out.usd ? out : null;
 }

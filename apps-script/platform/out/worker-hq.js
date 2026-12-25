@@ -870,8 +870,11 @@ function createHq(o) {
     if (!v || typeof v !== 'object') return null;
     const out = { bank: String(v.bank || ''), account: String(v.account || ''), holder: String(v.holder || '') };
     if (/^https:\/\/[^\s"'<>]+$/.test(String(v.qris || ''))) out.qris = String(v.qris);
-    const u = S.set.PAY_INFO_USD;   // Phase AM (T-3406): PayPal link and/or Wise email for coaches who pay in dollars
-    if (u && typeof u === 'object' && (u.paypal || u.wise)) out.usd = { paypal: String(u.paypal || ''), wise: String(u.wise || '') };
+    const u = S.set.PAY_INFO_USD;   // Phase AM (T-3406): how coaches who pay in dollars pay. Zan 25 Dec: BRI with SWIFT (no PayPal/Wise)
+    if (u && typeof u === 'object' && (u.paypal || u.wise || (u.swift && out.account))) {
+      out.usd = { paypal: String(u.paypal || ''), wise: String(u.wise || '') };
+      if (u.swift && out.account) out.usd.swift = String(u.swift);
+    }
     return out.account || out.qris || out.usd ? out : null;
   }
   async function pusatPayInfoSave(S, token, info) {
@@ -882,11 +885,12 @@ function createHq(o) {
     if (v.account && !/^[\d\s-]{4,40}$/.test(v.account)) throw new Error('Nomor rekening hanya angka.');
     if (v.qris && !/^https:\/\/[^\s"'<>]+$/.test(v.qris)) throw new Error('Link gambar QRIS harus diawali https://.');
     setSet(S, 'PAY_INFO', v.account || v.qris ? v : null);
-    if (info.paypal != null || info.wise != null) {
-      const u = { paypal: t(info.paypal, 200), wise: t(info.wise, 80) };
+    if (info.paypal != null || info.wise != null || info.swift != null) {
+      const u = { paypal: t(info.paypal, 200), wise: t(info.wise, 80), swift: t(info.swift, 11).toUpperCase() };
+      if (u.swift && !/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(u.swift)) throw new Error('Kode SWIFT harus 8 atau 11 huruf/angka, contoh BRINIDJA.');
       if (u.paypal && !/^https:\/\/[^\s"'<>]+$/.test(u.paypal)) throw new Error('Link PayPal harus diawali https://.');
       if (u.wise && /[<>"']/.test(u.wise)) throw new Error('Isian Wise tidak valid.');
-      setSet(S, 'PAY_INFO_USD', u.paypal || u.wise ? u : null);
+      setSet(S, 'PAY_INFO_USD', u.paypal || u.wise || u.swift ? u : null);
     }
     for (const slug of Object.keys(S.coaches).sort()) { if (!S.coaches[slug].out) await planSync(S, slug, false); }
     return overview(S);

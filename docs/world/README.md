@@ -15,7 +15,7 @@ The Indonesian build stays byte for byte the same (tested), and every new settin
 | --- | --- |
 | W1 | First target: foreign coaches running their own business on XNK. |
 | W2 | Languages: English + Indonesian. Each coach and each client picks their own. |
-| W3 | Foreign coaches pay XNK plans manually in USD (PayPal / Wise); Zan confirms by hand like today. |
+| W3 | Foreign coaches pay XNK plans manually in USD; Zan confirms by hand like today. 25 Dec: Zan has only BRI (Wise isn't open to Indonesian residents, Zan doesn't want PayPal), so coaches pay by international transfer to BRI with its SWIFT code (HQ field `swift` in `PAY_INFO_USD`; the PayPal / Wise fields stay in code but are hidden in HQ). |
 | W4 | Each coach sets currency and time zone once in Pengaturan; all money and times (quiet hours, reminders) follow. |
 | W5 | Client messaging: wa.me with any country code (country picker), plus SMS and email buttons. Still no gateway or API. |
 | W6 | GDPR-ready from day one: English Terms and Privacy written for GDPR, plus a data processing agreement (DPA) for coaches. |
