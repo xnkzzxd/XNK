@@ -84,3 +84,7 @@ Rollback: put the old `pusatUrl` back and clear `PUSAT_MOVED_TO` in the old HQ; 
 Open.md §6 (D66): coaches from the `tenants` table (sign-ups), actions (change plan, extend, mark paid with proof,
 block / unblock, hide from search, reset PIN, close account), money, growth, capacity, banner. These read the same
 `hq_*` tables plus `tenants`; screens are built first and shown to the owner (D114).
+
+**Moved hub coaches (2026-12-25):** HQ calls a coach whose `hub.json` entry has `moved.exec` on the engine and keeps that address in
+`hq_coaches.exec` (`execOf` in `adapters/hq.js`). Before this, plans, bills and checks for Claudia and Vinna still went to their old
+Apps Script copies, so they never reached the live apps.

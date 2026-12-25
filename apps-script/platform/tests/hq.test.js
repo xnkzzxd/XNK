@@ -499,6 +499,38 @@ else {
     await sql`delete from hq_coaches where slug = 'ann'`;
   });
 
+  test('hq: a moved coach is asked on the engine, never on the old Apps Script copy', async () => {
+    const N = network();
+    const ENG = 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/xnk-engine/claudia';
+    N.hub.coaches[0].moved = { app: 'https://app.xnkcoach.id/claudia/', exec: ENG };
+    let t = Date.UTC(2026, 11, 13, 5, 0);
+    const got = { plan: null, fns: [] };
+    N.coaches[ENG] = { fn: (q) => {
+      if (q.args[0] !== SECRET(1)) return { ok: false, error: 'Permintaan tidak valid.' };
+      got.fns.push(q.fn);
+      if (q.fn === 'hubPlan') { got.plan = q.args[1]; return { ok: true, data: { plan: { clients: 4, coaches: 1 } } }; }
+      if (q.fn === 'hubReadonly') return { ok: true, data: { on: !!q.args[1] } };
+      if (q.fn === 'hubPushKey') return { ok: true, data: { on: !!q.args[2], relay: 'r'.repeat(30) + '1', subs: 1 } };
+      if (q.fn === 'hubStatus') return { ok: true, data: { lib: { commit: 'engine' }, triggers: { runReminderTick: 1 }, clients: { total: 7, active30d: 6 } } };
+      return { ok: false, code: 'unknown_fn' };
+    } };
+    const props = seedProps();
+    props.SUB_claudia = JSON.stringify({ plan: 'bulanan', tier: 'pro30', cycle: 'bulanan', price: 99000, due: '2026-12-12', ro: 'auto', email: '', pay: [] });
+    const { hq } = await fresh(N, props, { now: () => t });
+    N.calls.length = 0;
+    t = Date.UTC(2026, 11, 13, 23, 5);    // 06:05 WIB, 14 Dec
+    assert.ok((await hq.tick()).daily);
+    assert.ok(got.fns.includes('hubStatus'));
+    assert.equal(got.plan.tier, 'pro30', 'within the grace period the plan stays');
+    assert.equal(got.plan.bill.due, '2026-12-12');
+    assert.ok(!N.calls.some(c => c.url === EXEC(1)), 'the old copy is not called');
+    assert.equal((await sql`select exec from hq_coaches where slug = 'claudia'`)[0].exec, ENG, 'the engine address is kept');
+    // hub.json gone: still the engine.
+    N.hub = {}; t += 86400000; N.calls.length = 0;
+    assert.ok((await hq.tick()).daily);
+    assert.ok(!N.calls.some(c => c.url === EXEC(1)));
+  });
+
   test('hq: Hapus coach for a sign-up coach (T-3173): blocked at once, undo until day 30, then data, files and HQ rows go', async () => {
     const N = network(), props = seedProps();
     let t = Date.UTC(2026, 11, 13, 3, 0);   // 10:00 WIB, 13 Dec
