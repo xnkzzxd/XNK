@@ -58,8 +58,8 @@ async function open(browser, eng, o) {
   return { page, context, errors, cdp, authenticatorId };
 }
 const shown = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); return !!e && !!e.getClientRects().length; }, sel);
-async function pinLogin(page) {
-  await page.fill('#admin-pin', PIN);
+async function pinLogin(page, pin) {
+  await page.fill('#admin-pin', pin || PIN);
   await page.click('#admin-login-btn');
   await page.waitForSelector('#admin-login', { state: 'hidden' });
 }
@@ -81,6 +81,7 @@ async function flow(browser, o, tag) {
   console.log('Passkey · ' + tag);
   const eng = makeEngine(true), t = await open(browser, eng, o), page = t.page;
   check(!(await shown(page, '#admin-passkey-btn')), 'no passkey button before the first passkey');
+  await shot(page, tag + '-0-sebelum');
   await pinLogin(page);
   await page.waitForSelector('#sheet-psk:not(.hide)', { timeout: 10000 });
   check((await page.textContent('#psk-title')) === 'Masuk tanpa PIN?', 'the offer comes once after a PIN login');
@@ -125,6 +126,27 @@ async function flow(browser, o, tag) {
   check(!t.errors.length, 'no page errors ' + t.errors.join(' | '));
   await t.context.close();
 }
+// A team coach has no Pengaturan: the row sits in their own profile, and only their own passkeys are in it.
+async function team(browser, o, tag) {
+  const eng = makeEngine(true), rpc = async (fn, args) => JSON.parse((await eng.handle('xnk', JSON.stringify({ fn, args }))).text);
+  const owner = (await rpc('adminLogin', [PIN])).data.token;
+  const made = await rpc('setCoachPin', [owner, 'C-1', '654321']);
+  const t = await open(browser, eng, o), page = t.page;
+  if (!made.ok) throw new Error('setCoachPin: ' + JSON.stringify(made));
+  await pinLogin(page, '654321');
+  await page.waitForSelector('#sheet-psk:not(.hide)', { timeout: 10000 });
+  await page.click('#psk-add');
+  await page.waitForSelector('#sheet-psk', { state: 'hidden' });
+  await page.evaluate(() => { window.navigate('coaches'); window.coachTab('coach'); window.openCoachProfile('C-1'); });
+  await page.waitForTimeout(1200);
+  const row = await page.$('#psk-row');
+  check(!!row && await row.isVisible(), 'team coach: the row is in their own profile');
+  if (row) { await row.scrollIntoViewIfNeeded(); check(/1 perangkat/.test(await row.textContent()), 'team coach: one passkey'); }
+  await shot(page, tag);
+  check((await rpc('getPasskeys', [owner])).data.list.length === 0, 'the owner does not see the team coach\'s passkey as their own');
+  check(!t.errors.length, 'no page errors ' + t.errors.join(' | '));
+  await t.context.close();
+}
 async function hidden(browser, what, o, on) {
   const eng = makeEngine(on !== false), t = await open(browser, eng, o), page = t.page;
   if (o.shell) await page.evaluate(() => { window.__TAURI__ = {}; });
@@ -140,6 +162,7 @@ async function hidden(browser, what, o, on) {
   const jobs = [flow(browser, {}, 'hp-terang'), flow(browser, { width: 1440, height: 900 }, 'pc-terang')];
   if (SHOTS) jobs.push(flow(browser, { scheme: 'dark' }, 'hp-gelap'), flow(browser, { width: 1440, height: 900, scheme: 'dark' }, 'pc-gelap'));
   const A = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36 XNKAndroid', M = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15';
+  jobs.push(team(browser, {}, 'hp-terang-5-coach-tim'));
   jobs.push(hidden(browser, 'feature off', {}, false), hidden(browser, 'old Android app', { ua: A }), hidden(browser, 'Mac app', { ua: M, shell: true, width: 1280 }));
   for (const r of await Promise.allSettled(jobs)) if (r.status === 'rejected') check(false, String(r.reason && r.reason.stack || r.reason).slice(0, 700));
   await browser.close();
