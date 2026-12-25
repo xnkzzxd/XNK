@@ -168,22 +168,32 @@ async function launcher(app) {
   const byName = () => sh('am start -W -n ' + app.id + '/' + NS + '.MainActivity');
   if (!app.twa) { sh('am force-stop com.android.chrome'); byName(); return; }
   for (const [how, start] of [['icon', () => icon(app)], ['another way', byName]]) {
-    sh('am force-stop com.android.chrome');
-    sh('am force-stop ' + app.id);
-    start();
-    const url = await until(() => chromePage(app, 'location.href'), 90000);
-    check(app.name, 'opens its address (in Chrome, by ' + how + ')', !!url, url || 'front: ' + top());
-    if (!url) continue;
-    await sleep(4000);
-    if (how === 'icon') shot(app.key + '-launch');
-    await chromePage(app, 'window.__hidup = 1');
-    await homeAndIcon(app);
-    const same = topPkg() === 'com.android.chrome' && await chromePage(app, 'window.__hidup') === 1;
-    check(app.name, 'Home and icon: same page, not loaded again (in Chrome, by ' + how + ')', same, top());
-    if (!same) {
-      console.log((await pages('chrome_devtools_remote')).map(p => '  page ' + p.url).join('\n'));
-      console.log(sh('dumpsys activity activities | grep -E "Task\\{|Hist|Intent \\{" | head -40 || true'));
-      logcat(app);
+    for (let tries = 1; ; tries++) {
+      sh('am force-stop com.android.chrome');
+      sh('am force-stop ' + app.id);
+      start();
+      const url = await until(() => chromePage(app, 'location.href'), 90000);
+      let same = false;
+      if (url) {
+        await sleep(4000);
+        if (how === 'icon') shot(app.key + '-launch');
+        await chromePage(app, 'window.__hidup = 1');
+        await homeAndIcon(app);
+        same = topPkg() === 'com.android.chrome' && await chromePage(app, 'window.__hidup') === 1;
+      }
+      if (!same) {
+        console.log((await pages('chrome_devtools_remote')).map(p => '  page ' + p.url).join('\n'));
+        console.log(sh('dumpsys activity activities | grep -E "Task\\{|Hist|Intent \\{" | head -40 || true'));
+        // The same restart as in closedByPlayServices, but it took Chrome, which holds the page (2026-12-25).
+        if (tries === 1 && closedByPlayServices(logcat(app), { id: 'com.android.chrome' })) {
+          adb('logcat', '-c');
+          console.log('  (Google Play services restarted and Android closed Chrome; testing ' + app.name + ' once more)');
+          continue;
+        }
+      }
+      check(app.name, 'opens its address (in Chrome, by ' + how + ')', !!url, url || 'front: ' + top());
+      if (url) check(app.name, 'Home and icon: same page, not loaded again (in Chrome, by ' + how + ')', same, top());
+      break;
     }
   }
   sh('am force-stop com.android.chrome');
