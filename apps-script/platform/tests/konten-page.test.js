@@ -16,7 +16,7 @@ test('build: no leftover markers, strict CSP, engine meta, own Worker without a 
   const html = files['index.html'];
   assert.match(html, /content="https:\/\/abc\.supabase\.co\/functions\/v1\/xnk-engine\/konten"/);
   assert.match(html, /connect-src 'self' https:\/\/abc\.supabase\.co https:\/\/xnk\.my\.id;/);
-  assert.match(html, /script-src 'self';/);
+  assert.match(html, /script-src 'self' 'wasm-unsafe-eval';/);
   assert.ok(!/<script>/.test(html), 'no inline script');
   for (const n of ['index.html', 'konten.js']) assert.ok(!/__(CSP|ENGINE|V|PRICES)__|__POSTER_HELPERS__|__ISI__/.test(files[n]), n);
   new vm.Script(files['konten.js']);
@@ -34,6 +34,21 @@ test('every icon and file the page and the worker name is in the build', () => {
   named.push(...files['konten.css'].match(/fonts\/[\w-]+\.woff2/g));
   assert.ok(named.length > 8);
   for (const n of named) assert.ok(files[n], n + ' is missing from the build');
+});
+
+test('konten.js and the files put into it share one scope: a function name is used once', () => {
+  const all = ['konten.js', 'isi.js', 'riset.js', 'seret.js', 'latar.js'].map(read).join('\n'), names = (all.match(/^  function (\w+)/gm) || []).map(x => x.trim().split(' ')[1]);
+  assert.ok(names.length > 100);
+  assert.deepStrictEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
+});
+
+test('background remover: files of this site only, loaded at first use, under the 25 MB limit of a Worker asset', () => {
+  const { files } = kontenFiles(), js = files['konten.js'], html = files['index.html'];
+  for (const n of ['ort.wasm.min.js', 'ort-wasm-simd-threaded.js', 'ort-wasm-simd-threaded.wasm', 'u2netp.onnx', 'LISENSI.txt']) assert.ok(files['latar-1/' + n], n);
+  for (const [n, b] of Object.entries(files)) assert.ok(b.length < 25 * 1024 * 1024, n);
+  assert.ok(js.includes("latar-1/u2netp.onnx") && !js.includes('__LATAR__') && !html.includes('latar-1'));
+  assert.ok(!/https?:/.test(read('latar.js').replace(/^\s*\/\/.*$/gm, '')), 'no other website');
+  assert.match(files._headers, /\/latar-1\/\*\n  Cache-Control: public, max-age=31536000, immutable/);
 });
 
 test('the page calls only functions of the konten route, never XNK HQ', () => {

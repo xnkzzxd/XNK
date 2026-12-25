@@ -105,7 +105,7 @@ async function start(port, o) {
   if (!(o && o.empty)) await ask(tok, 'kontenStyleSave', { nama: '@jiz.dan', suara: '"aku", santai, seperti teman di gym', pembaca: '"kamu"', emoji: 'satu', panjang: 'pendek' }, 'coach');
   if (!(o && o.empty)) await seedApp(ask, tok);
   const engine = 'http://localhost:' + port + '/functions/v1/xnk-engine/', st = { down: false, slow: Number(process.env.KONTEN_DEV_SLOW || 0) };
-  const TYPE = { '.css': 'text/css', '.js': 'text/javascript', '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+  const TYPE = { '.wasm': 'application/wasm', '.css': 'text/css', '.js': 'text/javascript', '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
   const server = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
     if (u.pathname === '/functions/v1/xnk-engine/konten' && req.method === 'POST') {
