@@ -13,7 +13,8 @@
 // Zan posts by hand (O9): no social account is connected, the page prepares text and pictures and the push reminds.
 const WIB = 7 * 3600e3;
 const LOCK = 7177;                      // same advisory lock as adapters/hq.js: wrong PINs are counted together
-const SESSION_MS = 30 * 864e5;
+const SESSION_MS = 90 * 864e5;          // 90 days after each visit (Zan, 2026-12-25), same as adapters/hq.js
+const RENEW_MS = 864e5;                 // renewed at most once a day
 const FOLDER = 'konten';                // private storage folder; the name is reserved, no coach can have it
 const MAX_BODY = 9000000, MAX_FILE = 4 * 1024 * 1024, MAX_TEXT = 40000;
 const LATE_MS = 3 * 3600e3;             // a reminder that could not be sent on time still goes out within 3 hours
@@ -79,18 +80,19 @@ function createKonten(o) {
         await tx`insert into hq_settings (key, value) values ('FAIL_pin', ${tx.json(v)}) on conflict (key) do update set value = excluded.value`;
         return { error: 'PIN salah.' };
       }
-      const exp = String(now() + SESSION_MS);
-      return { token: ['k1', role, exp, await sign(K, role, exp)].join('.'), role };
+      return { token: await newToken(K, role), role };
     });
     if (r.error) throw new Error(r.error);
     return r;
   }
-  async function roleOf(token) {
+  async function newToken(K, role) { const exp = String(now() + SESSION_MS); return ['k1', role, exp, await sign(K, role, exp)].join('.'); }
+  /** {role, token}: token = the renewed login when this one is older than a day, else ''. */
+  async function session(token) {
     const p = String(token || '').split('.'), bad = new Error('AUTH: Sesi berakhir. Masuk lagi.');
     if (p.length !== 4 || p[0] !== 'k1' || !(Number(p[2]) > now())) throw bad;
     const K = await keys(sql);
     if (!hashOf(K, p[1]) || !eq(p[3], await sign(K, p[1], p[2]))) throw bad;
-    return p[1];
+    return { role: p[1], token: Number(p[2]) < now() + SESSION_MS - RENEW_MS ? await newToken(K, p[1]) : '' };
   }
 
   // ── Posts ──
@@ -651,9 +653,10 @@ function createKonten(o) {
       if (BIG.concat(o.app ? o.app.big : []).indexOf(q.fn) === -1 && raw.length > MAX_TEXT) throw new Error('Teksnya terlalu panjang.');
       if (q.fn === 'kontenLogin') return { ok: true, data: await login(args[0]) };
       if (typeof q.fn !== 'string' || !Object.prototype.hasOwnProperty.call(API, q.fn)) throw new Error('Permintaan tidak valid.');
-      const role = await roleOf(args[0]);
+      const { role, token } = await session(args[0]);
       if (role !== 'owner' && OWNER_ONLY.concat(o.app ? o.app.owner : []).indexOf(q.fn) !== -1) throw new Error('Hanya pemilik yang bisa melakukan ini.');
-      return { ok: true, data: await API[q.fn](role, ...args.slice(1)) };
+      const data = await API[q.fn](role, ...args.slice(1));
+      return token ? { ok: true, data, token } : { ok: true, data };
     } catch (e) {
       let msg = String(e && e.message ? e.message : e);
       const auth = msg.indexOf('AUTH: ') === 0;

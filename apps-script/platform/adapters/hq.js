@@ -19,6 +19,8 @@ const ENGINE_EXEC_RE = /^https:\/\/[a-z0-9]{20}\.supabase\.co\/functions\/v1\/xn
 const OLD_INFO_MS = 10 * 60 * 1000;
 const HUBJSON_MS = 10 * 60 * 1000;
 const DAILY_HOUR = 6;   // 06:00 WIB, like runPusatDaily
+const SESSION_MS = 90 * 864e5;         // a login lasts 90 days from the last visit (Zan, 2026-12-25), same as adapters/konten.js
+const RENEW_MS = 864e5;                // renewed at most once a day
 const DELETE_OWNER_DAY = 28;   // same day as DATAREQ.ownerDay in HapusAkun.gs (tested)
 const SETTINGS_PLAIN = ['PUSAT_EMAIL', 'PUSAT_WA', 'HUB_URL', 'HUB_REPO', 'XNK_REPO', 'QUOTA_MAIL', 'QUOTA_FETCH', 'QUOTA_TRIGGER_MIN',
   'GITHUB_TOKEN', 'PUSAT_PUSH_SECRET', 'PUSAT_OLD_URL'];
@@ -28,7 +30,7 @@ function pure(src) {
   const names = ['PUSAT_TIERS', 'PUSAT_TIER_KEYS', 'PUSAT_CYCLES', 'PUSAT_SETUP', 'PUSAT_EXTRA_COACH', 'PUSAT_THANKS_MONTHS', 'PUSAT_CYCLE_X',
     'PUSAT_PAY_KINDS', 'PUSAT_PAY_KEEP', 'PUSAT_PLAN_FEATURES', 'PUSAT_PLAN_LABELS', 'PUSAT_PLAN_TIER', 'PUSAT_PLAN_WARN_DAYS', 'PUSAT_PLAN_OLD_LIB',
     'PUSAT_RESERVED', 'PUSAT_SLUG_RE', 'PUSAT_EXEC_RE', 'PUSAT_SUB_GRACE_DAYS', 'PUSAT_SUB_REMIND', 'PUSAT_OUT_DAYS', 'PUSAT_OUT_WARN', 'PUSAT_OUT_NOTE',
-    'PUSAT_HIST_DAYS', 'PUSAT_QUOTA_WARN', 'PUSAT_QUOTA_DEFAULTS', 'PUSAT_TICK_LATE_MS', 'PUSHKICK_EVERY_MIN', 'PUSHKICK_HOURS', 'PUSAT_SESSION_MS',
+    'PUSAT_HIST_DAYS', 'PUSAT_QUOTA_WARN', 'PUSAT_QUOTA_DEFAULTS', 'PUSAT_TICK_LATE_MS', 'PUSHKICK_EVERY_MIN', 'PUSHKICK_HOURS',
     'cleanPlace_', 'subStatus_', 'dayDiff_', 'addMonths_', 'addDays_', 'validDate_', 'planOf_', 'tierFromPrice_', 'subNote_', 'brandOk_'];
   // eslint-disable-next-line no-new-func
   return new Function(src + '\n;return {' + names.map(n => n + ': ' + n).join(', ') + '};')();
@@ -332,8 +334,16 @@ function createHq(o) {
     const fail = guard(S, 'pin');
     if (!S.set.PIN_HASH) throw new Error('PIN XNK HQ belum diatur.');
     if (!(await checkSecret(S.set.PIN_HASH, pin))) { fail(); throw new Error('PIN salah.'); }
-    const exp = String(now() + P.PUSAT_SESSION_MS);
+    return newToken(S);
+  }
+  async function newToken(S) {
+    const exp = String(now() + SESSION_MS);
     return { token: exp + '.' + (await sign(S, exp)), exp: Number(exp) };
+  }
+  /** Every visit makes the login last 90 days again: a new token for a valid one older than a day, else ''. */
+  async function renew(token) {
+    if (!(Number(String(token || '').split('.')[0]) < now() + SESSION_MS - RENEW_MS)) return '';
+    return withState(async (S) => { await requireOwner(S, token); return (await newToken(S)).token; });
   }
 
   // ── Coach registration (coach setup wizard) ────────────────────────────────────────────────────────────────
@@ -1615,7 +1625,7 @@ function createHq(o) {
       return { ro: ro ? ro.error || 'ok' : '', plan: pl ? pl.error || 'ok' : '' };
     });
   }
-  return { handle, tick, importProps, hashSecret, call, syncCoach, payReqs: () => withState(S => payReqs(S)), planWant: slug => withState(S => planWant(S, slug)) };
+  return { handle, tick, renew, importProps, hashSecret, call, syncCoach, payReqs: () => withState(S => payReqs(S)), planWant: slug => withState(S => planWant(S, slug)) };
 }
 
 module.exports = { createHq, pure };

@@ -88,6 +88,13 @@ async function run() {
       await page.click('[data-act="tpls"]'); await page.waitForSelector('[data-act="tpl"]'); await shot('18-template');
       await page.click('[data-act="tpl"][data-key="tempo"]'); await page.waitForSelector('#tp-text'); await shot('19-template-ubah');
       await page.click('.sheet-head [data-act="close"]');
+      // One login per device: a new tab opens without the PIN; "Keluar di semua perangkat" closes it there too.
+      const tab2 = await ctx.newPage(); await tab2.goto(BASE); await tab2.waitForSelector('.hero');
+      if (await tab2.isVisible('#login')) problems.push(tag + ': a new tab asks for the PIN');
+      await page.click('[data-act="tab"][data-tab="sys"] >> visible=true');
+      await page.click('.row[data-act="logout-all"]'); await shot('16-keluar-semua');
+      await page.click('[data-act="logout-all-go"]'); await page.waitForSelector('#login:not(.hide)');
+      await tab2.reload(); await tab2.waitForSelector('#login:not(.hide)'); await tab2.close();
       await ctx.close();
     }
   }
