@@ -334,7 +334,9 @@ async function updatePrompt(app) {
         await webview(app, code);
         await updatePrompt(app);
       } catch (e) {
-        again = tries === 1 && closedByPlayServices(logcat(app), app);
+        // TWA apps live in Chrome: when Chrome itself is the one closed, the page is gone in the middle of a step.
+        const log = tries === 1 ? logcat(app) : '';
+        again = closedByPlayServices(log, app) || (app.twa && closedByPlayServices(log, { id: 'com.android.chrome' }));
         if (again) {
           rows.length = done; failed = failures;
           console.log('  (Google Play services restarted and Android closed ' + app.name + '; testing it once more)');
