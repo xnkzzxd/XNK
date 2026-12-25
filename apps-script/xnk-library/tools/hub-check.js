@@ -293,7 +293,7 @@ async function makeLogos(browser) {
         check(wa.startsWith('https://wa.me/6281234567890?text=') && msg === ['Halo XNK Coach, saya tertarik memakai XNK Coach.', 'Nama: Rina & Co', 'Kota / tempat: Bandung', 'Klien aktif: 5–15', 'Paket: Pro Unlimited', 'Cara bayar: Tahunan', 'Mau demo 30 menit dulu: ya'].join('\n'),
           'form → wa.me dengan pesan terisi' + (msg ? '' : ' (' + wa + ')'));
         check(await page.getAttribute('a[href="https://xnk.my.id/demo/"]', 'target') === '_blank' && await page.locator('a[href="https://xnk.my.id/demo/?klien"]').count() === 1, 'coba demo: panel dan portal contoh (tab baru)');
-        check(await page.evaluate(() => Promise.all([...document.querySelectorAll('.dscr img')].map(i => fetch(i.getAttribute('src') || i.getAttribute('data-src')).then(r => r.ok, () => false))).then(a => a.length === 9 && a.every(Boolean))), 'fitur: 9 layar ada (coach dan klien)');
+        check(await page.evaluate(() => Promise.all([...document.querySelectorAll('.dscr img')].map(i => fetch(i.getAttribute('src') || i.getAttribute('data-src')).then(r => r.ok, () => false))).then(a => a.length === 11 && a.every(Boolean))), 'fitur: 11 layar ada (coach dan klien)');
         // Fitur bertab: tab diketuk = layar, keterangan dan lencana berganti; sisi Untuk klien punya tabnya sendiri.
         await page.evaluate(() => document.getElementById('fitur').scrollIntoView());
         await page.click('#t-uang');

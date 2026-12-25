@@ -34,7 +34,8 @@ test('paket: isi Free/Starter/Pro 30/Pro Unlimited/Studio sama dengan tabel di h
   check('Gizi: target kalori, menu, catat makan', 'nutrition');
   check('Laporan PDF progres klien', 'report');
   check('Program latihan otomatis', 'programAuto');
-  check('Template program & Jelajahi', 'templates');
+  check('Template program sendiri & Jelajahi', 'templates');
+  check('Program jadi PDF atau gambar', 'report');
   check('Kartu bagikan untuk Instagram', 'share');
   check('Info & tips untuk klien', 'content');
   check('Foto progres privat, rapor tubuh, badge', 'photos');
