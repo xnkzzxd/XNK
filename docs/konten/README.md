@@ -1,6 +1,6 @@
 # Phase AQ: Content Manager v2 (T-3650…T-3656)
 
-Status: **built and tested 2026-12-24, waiting for Zan's yes on the screens** (not live). The app itself (T-3553): [apps/T-3553-content-social.md](../apps/T-3553-content-social.md).
+Status: **live on konten.xnkcoach.id since 2026-12-25** (Zan's yes on the designs, the screens and the paper database). The app itself (T-3553): [apps/T-3553-content-social.md](../apps/T-3553-content-social.md).
 Example slides made with the rules below: project file `konten-v2/contoh-slide.pdf` (drawing code: `konten-v2/contoh/gambar.html`).
 
 ## Decisions (Zan, 2026-12-24)
@@ -102,7 +102,7 @@ Zan, 25 Dec 2026: "Lets make journal and article database too"; only for Zan's o
 ## In the app
 
 - **Tulis dengan AI** has two steps: the idea, then the papers (switch on or off, tap to read) and the questions. A caption for slides that already exist skips the second step.
-- A slide remembers whose post it is and its number (`design.mark`). After moving, adding or changing the kind, the page draws the slides again (`remark` in `konten.js`). A slide whose library picture was deleted stays as it was.
+- A slide remembers whose post it is and its number (`design.mark`). After moving, adding or changing the kind, the page draws the slides again (`remark` in `konten.js`). A slide whose library picture was deleted stays as it was. **A slide that is drawn again gets a new id**: code that keeps a picture id for later reads it through `nowId(id)` and stores pictures through `mediaPut`.
 - The Story picture is made on the posting sheet from the first slide; it is not stored.
 - Setelan: **Foto dan meme** (library), **Gaya tulisan** with its own rules and name per kind.
 - Beranda: this week and next week show the posts still missing (`R.KINDS` in `rules.js` holds the rhythm); late posts have their own section.
@@ -119,8 +119,8 @@ Zan, 25 Dec 2026: "Lets make journal and article database too"; only for Zan's o
 | T-3655 | Release: screenshots (phone and laptop, light and dark), Zan's yes, tables on production, live | Opus 5.6 | medium |
 | T-3656 | Paper database: Riset page, starter set of strong papers, own papers first when the AI writes, add by link or question | Opus 5.6 | high |
 
-- [x] T-3650 · [x] T-3651 · [x] T-3652 · [x] T-3653 · [x] T-3654 · [ ] T-3655 · [ ] T-3656 (built, waits for Zan's OK on the screens)
+- [x] T-3650 · [x] T-3651 · [x] T-3652 · [x] T-3653 · [x] T-3654 · [x] T-3655 · [x] T-3656
 
-New on the database (test project first, production only with Zan's yes): columns `kind`, `answers`, `sources` on `hq_content` and the table `hq_content_pictures` (`adapters/konten.sql`).
-Way back: the page and engine before this phase; the new columns and tables are only added to, so the old version keeps working with them.
+New on the database: columns `kind`, `answers`, `sources` on `hq_content` and the tables `hq_content_pictures` and `hq_content_papers` (`adapters/konten.sql`).
+Way back: revert the merge on `main` and pin the engine to `d0bd12c2341292d9dea6bbed08270d52186595a4` (v45); the new columns and tables are only added to, so the old version keeps working with them.
 Everything ships from one branch and one pull request, after one set of screenshots.
