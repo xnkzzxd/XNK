@@ -23,15 +23,16 @@
   const C = node ? require('./cron.js') : root.XNK_CRON;
   const P = node ? require('./push.js') : root.XNK_PUSH;
   const L = node ? require('./live.js') : root.XNK_LIVE;
+  const PK = node ? require('./passkey.js') : root.XNK_PASSKEY;
   const PUSH_ROUNDS = 5, PUSH_POOL = 6, PUSH_PULL_LIMIT = 60;
   const MAX_FILE_PASSES = 4;
   // Logins write to the cache, so they run one at a time too. They stay out of _apiWrites_(): read-only mode must
   // keep letting people in.
-  const LOGIN_FNS = ['adminLogin', 'memberLoginByPhone', 'memberLoginByKey'];
+  const LOGIN_FNS = ['adminLogin', 'passkeyLogin', 'memberLoginByPhone', 'memberLoginByKey'];
 
   // Date: local time = Jakarta (google.js makeLocalDate), as in Apps Script; the machine may be in UTC.
   const SERVICE_NAMES = ['Date', 'SpreadsheetApp', 'PropertiesService', 'CacheService', 'LockService', 'Utilities', 'Session', 'MailApp',
-    'UrlFetchApp', 'DriveApp', 'ScriptApp', 'HtmlService', 'ContentService', 'Logger', 'XnkLayer'];   // XnkLayer: not a Google service, see o.layer
+    'UrlFetchApp', 'DriveApp', 'ScriptApp', 'HtmlService', 'ContentService', 'Logger', 'XnkLayer', 'XnkVerify'];   // not Google services: XnkLayer see o.layer, XnkVerify see passkey.js
 
   /**
    * gsSource: all src/*.gs joined (build-worker.js makes it).
@@ -102,7 +103,7 @@
         Date: D, now: o.now, execUrl: o.execUrl, effectiveUser: userOf(snap), fetch: o.fetch, mail: o.mail, log: o.log,
         mailQuota: mailLeft(snap.mailSent),
       });
-      const lookup = factoryOf(snap.props).apply(null, SERVICE_NAMES.map(n => (n === 'Date' ? D : n === 'XnkLayer' ? snap.layer || undefined : g.services[n])));
+      const lookup = factoryOf(snap.props).apply(null, SERVICE_NAMES.map(n => (n === 'Date' ? D : n === 'XnkLayer' ? snap.layer || undefined : n === 'XnkVerify' ? snap.verify || undefined : g.services[n])));
       return { lookup, diff: g.diff };
     }
     // Email quota: Resend has no "remaining today" like MailApp, so the engine counts what it sent per coach and WIB day.
@@ -150,15 +151,16 @@
     }
     function fnOf(body) { try { const r = JSON.parse(body); return r && typeof r.fn === 'string' ? r.fn : ''; } catch (e) { return ''; } }
 
-    // Runs fn(inst) on the snapshot; while the code asked for files that are not loaded, loads them and runs again.
+    // Runs fn(inst) on the snapshot; while the code asked for files that are not loaded, or for a passkey signature that is
+    // not checked yet (passkey.js), gets them and runs again.
     async function pass(tenant, snap, fn) {
       await ready(snap.props);
-      const loaded = {};
+      const loaded = {}, pk = PK.session();
       for (let i = 1; ; i++) {
-        const inst = instance(Object.assign({ tenant }, snap, { files: loaded }));
+        const inst = instance(Object.assign({ tenant }, snap, { files: loaded, verify: pk.service }));
         const out = fn(inst);
         const d = inst.diff();
-        if (!d.need.length || i >= MAX_FILE_PASSES) return { out, diff: d, passes: i };
+        if ((!(await pk.settle()) && !d.need.length) || i >= MAX_FILE_PASSES) return { out, diff: d, passes: i };
         await Promise.all(d.need.map(async id => { loaded[id] = await files.get(tenant, id); }));
       }
     }

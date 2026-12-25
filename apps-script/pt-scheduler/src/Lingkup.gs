@@ -18,6 +18,7 @@ const COACH_PIN_PREFIX = 'COACH_PIN_';
 const COACH_EMAIL_PREFIX = 'COACH_EMAIL_';   // email pemberitahuan coach (privat, Script Property; tidak pernah ke jawaban publik)
 const COACH_FNS = {
   checkAdminSession: [],
+  getPasskeys: [], addPasskey: ['x'], removePasskey: ['x'],   // T-3700: hanya passkey login coach itu sendiri
   getAdminBootstrap: [],
   getAdminMore: ['x', 'x', 'x'],
   getClientBundle: ['m'],
@@ -335,13 +336,14 @@ function setCoachPin(token, coachId, pin) {
   const props = PropertiesService.getScriptProperties();
   const p = String(pin == null ? '' : pin).trim();
   return _locked_(function() {
-    if (!p) { props.deleteProperty(_coachPinKey_(coach.id)); return { status: 'success', hasPin: false }; }
+    if (!p) { props.deleteProperty(_coachPinKey_(coach.id)); _passkeysDrop_(String(coach.id)); return { status: 'success', hasPin: false }; }
     if (!/^\d{6}$/.test(p)) throw new Error('PIN coach harus 6 angka.');
     if (_safeEqual_(p, String(props.getProperty('ADMIN_PIN') || ''))) throw new Error('PIN ini sudah dipakai. Pilih PIN lain.');
     const taken = _coachPinsAll_().some(function(c) { return String(c.id) !== String(coach.id) && _coachPinMatch_(c.stored, p); });
     if (taken) throw new Error('PIN ini sudah dipakai. Pilih PIN lain.');
     const salt = Utilities.getUuid().replace(/-/g, '').slice(0, 16);
     props.setProperty(_coachPinKey_(coach.id), salt + ':' + _coachPinHash_(salt, p));
+    _passkeysDrop_(String(coach.id));   // T-3700
     return { status: 'success', hasPin: true };
   });
 }

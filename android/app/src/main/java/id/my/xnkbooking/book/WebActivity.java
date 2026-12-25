@@ -14,6 +14,9 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.graphics.Bitmap;
 
+import androidx.webkit.WebSettingsCompat;
+import androidx.webkit.WebViewFeature;
+
 // WebView fallback (Fase AL Wave 4): used only when the phone has no browser that can run a Trusted Web Activity
 // (MainActivity decides). Thin shell around BuildConfig.HOME or the link that opened the app.
 public class WebActivity extends Activity {
@@ -41,7 +44,7 @@ public class WebActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setUserAgentString(s.getUserAgentString() + " XNKAndroid"); // the portal hides its on-screen back arrows
+        s.setUserAgentString(s.getUserAgentString() + " XNKAndroid" + (passkeys(s) ? " XNKPasskey" : "")); // the portal hides its on-screen back arrows
         s.setSupportMultipleWindows(false); // target=_blank links come through shouldOverrideUrlLoading
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true); // the portal is a script.google.com iframe
 
@@ -86,6 +89,17 @@ public class WebActivity extends Activity {
 
         if (state != null) web.restoreState(state);
         else web.loadUrl(startUrl(getIntent()));
+    }
+
+    /** T-3700: passkeys for our own sites (/.well-known/assetlinks.json, get_login_creds). False = the phone's WebView is too old; the panel then offers only the PIN. */
+    private static boolean passkeys(WebSettings s) {
+        try {
+            if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) return false;
+            WebSettingsCompat.setWebAuthenticationSupport(s, WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_APP);
+            return WebSettingsCompat.getWebAuthenticationSupport(s) == WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_APP;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     @Override

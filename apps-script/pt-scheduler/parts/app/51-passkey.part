@@ -1,0 +1,156 @@
+  // ── Passkey: masuk ke panel tanpa mengetik PIN (T-3700, Zan 2026-12-25) ─────────────────────────────────────────────────
+  // Hanya panel coach. Server (Passkey.gs) yang memeriksa; di sini hanya meminta perangkat. Tombol di halaman login tampil bila
+  // akun ini punya passkey; tawaran sekali per perangkat sesudah masuk dengan PIN (xnk_psk_offer); baris di Pengaturan →
+  // Keamanan (pemilik) atau di profil sendiri (login coach). PIN tetap cadangan. Aplikasi Mac (Pake) tidak bisa: disembunyikan.
+  const PSK_FRESH = 4 * 60000;   // tantangan server berlaku 5 menit
+  const psk = { login: null, loginAt: 0, data: null, at: 0, offer: false, busy: false, err: '' };
+  const pskBuf = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const pskTxt = b => btoa(String.fromCharCode.apply(null, new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  /** Browser atau aplikasi ini bisa memakai passkey di alamat ini? */
+  function pskCan(hosts) {
+    const ua = navigator.userAgent || '';
+    if (!window.PublicKeyCredential || !navigator.credentials || (hosts || []).indexOf(location.hostname) === -1) return false;
+    if (/XNKAndroid/.test(ua)) return /XNKPasskey/.test(ua);   // aplikasi Android sebelum pembaruan passkey: PIN
+    return !(window.pxShell() && /Mac/i.test(ua));
+  }
+  function pskName() {
+    const ua = navigator.userAgent || '';
+    return /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(ua) ? 'Android'
+      : /Windows/.test(ua) ? 'Windows' : /Macintosh/.test(ua) ? 'Mac' : 'Perangkat';
+  }
+  /** Pesan untuk kegagalan di perangkat; '' = bukan dari perangkat (pakai pesan server). */
+  function pskWhy(e, add) {
+    const n = (e && e.name) || '';
+    if (n === 'InvalidStateError') return 'Perangkat ini sudah punya passkey.';
+    if (n === 'NotAllowedError' || n === 'AbortError') return add ? 'Passkey belum dibuat. Coba lagi.' : 'Passkey tidak dipakai. Coba lagi atau pakai PIN.';
+    if (n === 'NotSupportedError' || n === 'SecurityError' || n === 'ConstraintError' || n === 'UnknownError') return 'Perangkat ini belum bisa memakai passkey. Pakai PIN.';
+    return '';
+  }
+
+  // ── Halaman login ──
+  function pskLoad() {
+    return publicCall('getPasskeyLogin').then(function (r) { psk.login = r || null; psk.loginAt = Date.now(); return psk.login; });
+  }
+  window.pskPrepare = function () {
+    const btn = $('admin-passkey-btn');
+    btn.classList.add('hide');
+    if (!window.PublicKeyCredential) return;
+    pskLoad().then(function (r) { btn.classList.toggle('hide', !(r && r.on && pskCan(r.hosts))); }, function () {});
+  };
+  window.pskLogin = function () {
+    if (psk.busy) return;
+    const err = $('admin-login-error'), done = busy($('admin-passkey-btn'), 'Memeriksa…');
+    err.classList.add('hide');
+    psk.busy = true;
+    const fresh = psk.login && psk.login.challenge && Date.now() - psk.loginAt < PSK_FRESH;
+    (fresh ? Promise.resolve(psk.login) : pskLoad()).then(function (r) {
+      if (!r || !r.on) throw new Error('Passkey tidak dikenali. Masuk dengan PIN.');
+      return navigator.credentials.get({ publicKey: { challenge: new TextEncoder().encode(r.challenge), rpId: location.hostname, userVerification: 'required', timeout: 60000 } });
+    }).then(function (c) {
+      const a = c.response;
+      return publicCall('passkeyLogin', { id: pskTxt(c.rawId), client: pskTxt(a.clientDataJSON), auth: pskTxt(a.authenticatorData), sig: pskTxt(a.signature) });
+    }).then(function (res) {
+      psk.busy = false; psk.login = null;
+      return adminEnter(res, done);
+    }).catch(function (e) {
+      psk.busy = false; psk.login = null;
+      done();
+      err.textContent = pskWhy(e, false) || window.authMessage(e);
+      err.classList.remove('hide');
+      pskLoad().catch(function () {});
+    });
+  };
+
+  // ── Lembar passkey: tawaran sekali, dan daftar ──
+  window.pskRowHtml = function () {
+    const p = window.adminPasskey;
+    if (!p || (!p.n && !pskCan(p.hosts))) return '';
+    return '<div class="card-flat" id="psk-row" data-tidy-skip><div class="row-between"><div><p class="li-title">Passkey</p><p class="li-sub">' + (p.n ? p.n + ' perangkat' : 'Belum ada') + '</p></div>' +
+      '<button type="button" class="btn btn-outline btn-sm" onclick="window.pskOpen()">' + icon('fingerprint') + ' Atur</button></div></div>';
+  };
+  function pskRowDraw() { const el = $('psk-row'); if (el) { el.outerHTML = window.pskRowHtml(); paintIcons(); } }
+  function pskSet(list) {
+    if (psk.data) psk.data.list = list || [];
+    if (window.adminPasskey) window.adminPasskey.n = (list || []).length;
+    saveAdminCache();
+    pskRowDraw();
+  }
+  function pskGet() { return adminCall('getPasskeys').then(function (r) { psk.data = r; psk.at = Date.now(); return r; }); }
+  function pskDraw() {
+    const d = psk.data;
+    $('psk-title').textContent = psk.offer ? 'Masuk tanpa PIN?' : 'Passkey';
+    const err = '<p class="form-error' + (psk.err ? '' : ' hide') + '" role="alert">' + h(psk.err) + '</p>';
+    if (!d) { setHTML('psk-body', psk.err ? err + '<button type="button" class="btn btn-outline btn-block" onclick="window.pskOpen()">Coba lagi</button>' : skel(2)); return; }
+    const can = pskCan(d.hosts), rows = d.list.map(function (p) {
+      const other = p.host !== location.hostname ? ' · ' + p.host : '';
+      return '<div class="nb-row"><span class="nb-ic" aria-hidden="true">' + icon('key-round') + '</span><span class="nb-txt grow"><span class="li-title">' + h(p.name) + '</span><span class="li-sub">' +
+        h((p.last ? 'Dipakai ' + pskDate(p.last) : 'Dibuat ' + pskDate(p.at)) + other) + '</span></span>' +
+        '<button type="button" class="icon-btn plain" data-id="' + h(p.id) + '" onclick="window.pskRemove(this.dataset.id)" aria-label="Hapus passkey ' + h(p.name) + '">' + icon('trash-2') + '</button></div>';
+    }).join('');
+    const tip = '<div class="lbl-help"><p class="li-sub">Pakai sidik jari, wajah, atau kunci layar.</p>' + tipBtn('psk-tip', 'passkey') + '</div>' +
+      tipText('psk-tip', 'PIN tetap bisa dipakai kapan saja. HP hilang? Ganti PIN: semua perangkat keluar dan semua passkey dihapus.');
+    setHTML('psk-body', tip + (!psk.offer && rows ? '<div class="nb-group">' + rows + '</div>' : '') + err +
+      (can ? '<button type="button" class="btn btn-primary btn-block" id="psk-add" onclick="window.pskAdd()">' + icon('fingerprint') + ' ' + (psk.offer ? 'Tambah passkey' : 'Tambah di perangkat ini') + '</button>'
+        : '<p class="li-sub">Aplikasi ini belum bisa memakai passkey. Pakai PIN.</p>') +
+      (psk.offer ? '<button type="button" class="btn btn-ghost btn-block" onclick="window.closeModal()">Nanti</button>' : ''));
+    paintIcons();
+  }
+  const pskDate = t => new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  window.pskOpen = function () {
+    psk.offer = false; psk.err = ''; psk.data = null;
+    pskDraw();
+    if (!ui.sheetOn) openSheet('sheet-psk');
+    pskGet().then(function (r) { pskSet(r.list); pskDraw(); }, function (e) { psk.err = window.waitErr(e); pskDraw(); });
+  };
+  /** Sekali per perangkat, sesudah masuk dengan PIN. Menunggu sampai tidak ada lembar atau panduan yang terbuka (paling lama 2 menit). */
+  window.pskOffer = function () {
+    const p = window.adminPasskey;
+    if (!p || _lsGet('xnk_psk_offer') || !_lsGet(ADMIN_TOKEN_KEY) || !pskCan(p.hosts)) return;
+    // Di aplikasi Windows belum pasti jalan (WebView2): tidak ditawarkan sendiri, tetap ada di Pengaturan.
+    if (window.pxShell() || !PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) return;
+    PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (yes) { return yes ? pskGet() : null; }).then(function (r) {
+      if (!r || !r.on || r.list.length >= r.max) return;
+      let n = 0;
+      (function wait() {
+        if (!_lsGet(ADMIN_TOKEN_KEY) || ++n > 60) return;
+        if (ui.sheetOn || ui.detail || ui.wlOn || ui.tourOn || !$('admin-login').classList.contains('hide') || !$('modal-confirm').classList.contains('hide')) { setTimeout(wait, 2000); return; }
+        _lsSet('xnk_psk_offer', '1');
+        psk.offer = true; psk.err = '';
+        pskDraw();
+        openSheet('sheet-psk');
+      })();
+    }).catch(function () {});
+  };
+  const pskBrand = function () { return window.brandName ? window.brandName() : 'XNK'; };
+  window.pskAdd = function () {
+    if (psk.busy || !psk.data) return;
+    const done = busy($('psk-add'), 'Menunggu…');
+    psk.busy = true; psk.err = '';
+    const stop = function (msg) { psk.busy = false; done(); psk.err = msg; pskDraw(); };
+    // Tantangan masih segar: langsung minta perangkat (Safari menolak bila ketukannya sudah lama).
+    (Date.now() - psk.at < PSK_FRESH ? Promise.resolve(psk.data) : pskGet()).then(function (d) {
+      const name = pskBrand() + ' · ' + d.user.name;
+      return navigator.credentials.create({ publicKey: {
+        rp: { id: location.hostname, name: pskBrand() },
+        user: { id: new TextEncoder().encode(d.user.id), name: name, displayName: name },
+        challenge: new TextEncoder().encode(d.challenge), pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'required' }, attestation: 'none', timeout: 120000,
+        excludeCredentials: d.have.map(function (id) { return { type: 'public-key', id: pskBuf(id) }; })
+      } });
+    }).then(function (c) {
+      return adminCall('addPasskey', { client: pskTxt(c.response.clientDataJSON), att: pskTxt(c.response.attestationObject), name: pskName() });
+    }).then(function (r) {
+      psk.busy = false; done();
+      pskSet(r.list);
+      _lsSet('xnk_psk_offer', '1');
+      window.closeModal();
+      window.showToast('Passkey ditambahkan.');
+    }).catch(function (e) { stop(pskWhy(e, true) || window.waitErr(e)); });
+  };
+  window.pskRemove = function (id) {
+    window.showConfirmModal('Passkey ini tidak bisa dipakai masuk lagi. PIN tetap bisa.', function () {
+      adminCall('removePasskey', id).then(function (r) { pskSet(r.list); pskDraw(); window.showToast('Passkey dihapus.'); }, function (e) { window.showToast(window.waitErr(e, 'Gagal: ')); });
+    }, { title: 'Hapus passkey?', confirmText: 'Hapus', variant: 'danger' });
+  };
+})();
+</script>

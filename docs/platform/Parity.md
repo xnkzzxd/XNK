@@ -13,7 +13,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `fetch` | `UrlFetchApp` is not available on the engine: each function that reaches it has its own verdict below. |
 | `library` | Hub coaches run the **Library build**, where `xnk-library/tools/build-lib.js` rewrites 57 places in `src` (their brand instead of "XNK", their own site address, no owner WhatsApp number or Form reviews, `LOCK_DEFAULT_ON = true`, "Didukung XNK"). T-3188: the engine runs that same build for a coach with prop `XNK_BUILD=lib` (`out/worker-lib.js`, loaded on that coach's first call), so a moved hub coach keeps every Library answer; CI runs the whole suite on it (`check-compat.js` with `XNK_ENGINE=1`). The page-side swaps come with their static build (T-3171). |
 
-**334 functions: 305 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
+**339 functions: 310 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
 
 | Function | Kind | Reaches | Verdict | Note |
 | --- | --- | --- | --- | --- |
@@ -21,6 +21,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `addCoach` | admin | drive | ok | Files in Storage. |
 | `addCoachTimeOff` | admin |  | ok |  |
 | `addMember` | admin | telegram | ok | Alerts by email / push. |
+| `addPasskey` | admin |  | ok |  |
 | `addRecurringSchedule` | admin | telegram | ok | Alerts by email / push. |
 | `addSchedule` | admin | telegram | ok | Alerts by email / push. |
 | `addTask` | admin |  | ok |  |
@@ -151,6 +152,8 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `getNotifCenter` | admin |  | ok |  |
 | `getOpenSlots` | public |  | ok |  |
 | `getPackageTrendStats` | admin |  | ok |  |
+| `getPasskeyLogin` | public |  | ok |  |
+| `getPasskeys` | admin |  | ok |  |
 | `getPayClaimProof` | admin | drive | ok | Files in Storage. |
 | `getPayQris` | admin | drive | ok | Files in Storage. |
 | `getPeakHourData` | admin |  | ok |  |
@@ -219,6 +222,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `moveExport` | public | drive, openById, trigger | changed | Old Apps Script only: the engine's `_import` calls it on the coach's old project (T-3125). |
 | `moveFiles` | public | drive, openById | changed | Old Apps Script only: the engine's `_files` calls it (T-3125b). |
 | `movePushBack` | public | trigger | changed | Old Apps Script only: switches the nightly copy back on from Supabase (PR 286). |
+| `passkeyLogin` | public |  | ok |  |
 | `pertahankanWABaru` | owner |  | dropped | One-off editor fix of WhatsApp numbers. |
 | `pertahankanWABaruMemberData` | owner |  | dropped | One-off editor fix of WhatsApp numbers. |
 | `previewCoachProfile` | admin | openById | ok | Form reviews from the copied sheet. |
@@ -234,6 +238,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `rejectCoachChange` | admin |  | ok |  |
 | `removeAdminPush` | admin |  | ok |  |
 | `removeMyPush` | member |  | ok |  |
+| `removePasskey` | admin |  | ok |  |
 | `reorderPackages` | admin |  | ok |  |
 | `repairDateCells` | owner |  | changed | Editor only; the automatic repair inside `getAdminMore` still runs on the engine (harmless: the store keeps text as text). |
 | `requestMyCoachChange` | member | telegram | ok | As endMyHold: `_pushKick_` is a no-op on the engine. |

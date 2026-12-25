@@ -107,5 +107,3 @@
     if (bkLevels() > 0) { bkCloseTop(); return 1; }
     return ljIn() && ljScope() ? 2 : 0;
   };
-})();
-</script>

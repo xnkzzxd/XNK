@@ -11,4 +11,3 @@
 .gc-hint .btn { flex: none; }
 #gc-no:empty { display: none !important; }
 @media (min-width: 768px) { .page-head .gc-row { width: auto; min-width: 300px; } }
-</style>

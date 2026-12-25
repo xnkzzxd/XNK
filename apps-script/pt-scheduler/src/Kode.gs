@@ -503,6 +503,7 @@ function changeAdminPin(token, oldPin, newPin) {
   newPin = String(newPin == null ? '' : newPin).trim();
   if (newPin.length < 6) throw new Error('PIN baru minimal 6 karakter.');
   props.setProperty('ADMIN_PIN', newPin);
+  _passkeysDrop_('');   // T-3700: HP hilang cukup ganti PIN
   return {
     token: _issueToken_({ r: 'admin', v: _adminPinVersion_(), exp: Date.now() + _numProp_('ADMIN_SESSION_DAYS', ADMIN_SESSION_DAYS) * 86400000 })
   };
@@ -2664,6 +2665,7 @@ function getAdminBootstrap(token) {
     schedules: _scopeSchedules_(_getSchedulesAll_()),
     coaches: getCoachesAdmin(token),
     me: _adminMe_(),
+    passkey: _passkeyInfo_(),     // T-3700: null = mati; {hosts, n}
     renew: _renewToken_(token),   // login diperpanjang tiap kunjungan ('' = belum perlu)
     priceList: getPriceList(),
     businessHours: _businessHours_(),

@@ -1657,7 +1657,10 @@ async function contrastReport(page) {
     check(calls.filter(c => c === 'getAdminBootstrap').length === 1 && calls.includes('getAdminMore'), 'login: one call for the first screen, one for the secondary data');
     // Pengaturan diisi di latar setelah getAdminMore selesai (#149): tiga panggilan itu bukan bagian dari layar pertama.
     const PREFETCH = ['getSettingsBundle'];   // Fase AC: satu panggilan untuk Pengaturan (dulu tiga)
-    const gets = () => calls.filter(c => /^get/.test(c));
+    // T-3700: the login page itself asks once whether to show the passkey button, before the PIN is sent.
+    const asked = calls.filter(c => c === 'getPasskeyLogin').length;
+    check(asked <= 1 && calls.indexOf('getPasskeyLogin') < calls.indexOf('adminLogin'), 'login: the passkey question is asked at most once, on the login page');
+    const gets = () => calls.filter(c => /^get/.test(c) && c !== 'getPasskeyLogin');
     check(gets().slice(0, 2).join() === 'getAdminBootstrap,getAdminMore' && gets().slice(2).every(c => PREFETCH.includes(c)) && gets().length <= 3, 'fast: the panel opens with exactly two server calls, settings are fetched only after them in one call (' + calls.join(',') + ')');
     const getsBefore = gets().length;
     await page.evaluate(() => window.openProfile('PT-A'));

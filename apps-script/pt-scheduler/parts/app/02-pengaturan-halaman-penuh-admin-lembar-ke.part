@@ -12,7 +12,7 @@
   const SET_SECTIONS = [
     ['tampilan', 'sun-moon', 'Tampilan', 0, 'tema gelap terang fitur klien bahasa mata uang'],
     ['akun', 'user-round', 'Akun', 0, 'keluar unduh data langganan paket coach aplikasi pasang perbarui android versi bantuan chat tanya'],
-    ['keamanan', 'lock', 'Keamanan', 0, 'pin sandi login sesi kunci'],
+    ['keamanan', 'lock', 'Keamanan', 0, 'pin sandi login sesi kunci passkey sidik jari wajah'],
     ['paket', 'package', 'Paket & Harga', 1, 'harga kategori urutan'],
     ['jam', 'calendar-clock', 'Jam Operasional', 1, 'jam buka tutup hari istirahat libur'],
     ['keuangan', 'wallet', 'Keuangan', 1, 'tagihan pembayaran pengeluaran kategori bagi hasil'],
@@ -139,7 +139,7 @@
         '<p class="hint">Mengganti PIN membuat semua perangkat lain keluar dari panel.</p>' +
         '<div class="field set-inline"><label class="label" for="pin-old">PIN lama</label><input class="input" type="password" id="pin-old" inputmode="numeric" autocomplete="current-password" required></div>' +
         '<div class="field set-inline"><label class="label" for="pin-new">PIN baru</label><input class="input" type="password" id="pin-new" inputmode="numeric" autocomplete="new-password" minlength="6" placeholder="Min. 6" required></div>' +
-        '<button type="submit" class="btn btn-outline btn-block">' + icon('lock') + ' Ganti PIN</button></form>' +
+        '<button type="submit" class="btn btn-outline btn-block">' + icon('lock') + ' Ganti PIN</button></form>' + window.pskRowHtml() +
         '<div class="group-label"><span>Batas &amp; sesi</span></div><div class="card-flat stack set-rows">' +
         setNumField('loginMaxFails') + setNumField('loginLockSeconds') + setNumField('memberLoginMaxFails') + setNumField('adminSessionDays') + setNumField('rescheduleCutoffHours') + '</div>';
     },

@@ -119,7 +119,7 @@ async function noDialogs() {
 /** Why an app closed or misbehaved: keep the system log beside the screenshots, print the lines about the app. */
 function logcat(app) {
   try {
-    const log = adb('logcat', '-d', '-t', '4000');
+    const log = adb('logcat', '-d');
     fs.writeFileSync(path.join(shotDir, app.key + '-logcat.txt'), log);
     const about = new RegExp('FATAL|AndroidRuntime|lowmemorykiller|ANR in|(am_kill|am_proc_died|Killing|died).*' + app.id.replace(/\./g, '\\.'));
     console.log(log.split('\n').filter(l => about.test(l)).slice(-25).join('\n'));
@@ -168,22 +168,32 @@ async function launcher(app) {
   const byName = () => sh('am start -W -n ' + app.id + '/' + NS + '.MainActivity');
   if (!app.twa) { sh('am force-stop com.android.chrome'); byName(); return; }
   for (const [how, start] of [['icon', () => icon(app)], ['another way', byName]]) {
-    sh('am force-stop com.android.chrome');
-    sh('am force-stop ' + app.id);
-    start();
-    const url = await until(() => chromePage(app, 'location.href'), 90000);
-    check(app.name, 'opens its address (in Chrome, by ' + how + ')', !!url, url || 'front: ' + top());
-    if (!url) continue;
-    await sleep(4000);
-    if (how === 'icon') shot(app.key + '-launch');
-    await chromePage(app, 'window.__hidup = 1');
-    await homeAndIcon(app);
-    const same = topPkg() === 'com.android.chrome' && await chromePage(app, 'window.__hidup') === 1;
-    check(app.name, 'Home and icon: same page, not loaded again (in Chrome, by ' + how + ')', same, top());
-    if (!same) {
-      console.log((await pages('chrome_devtools_remote')).map(p => '  page ' + p.url).join('\n'));
-      console.log(sh('dumpsys activity activities | grep -E "Task\\{|Hist|Intent \\{" | head -40 || true'));
-      logcat(app);
+    for (let tries = 1; ; tries++) {
+      sh('am force-stop com.android.chrome');
+      sh('am force-stop ' + app.id);
+      start();
+      const url = await until(() => chromePage(app, 'location.href'), 90000);
+      let same = false;
+      if (url) {
+        await sleep(4000);
+        if (how === 'icon') shot(app.key + '-launch');
+        await chromePage(app, 'window.__hidup = 1');
+        await homeAndIcon(app);
+        same = topPkg() === 'com.android.chrome' && await chromePage(app, 'window.__hidup') === 1;
+      }
+      if (!same) {
+        console.log((await pages('chrome_devtools_remote')).map(p => '  page ' + p.url).join('\n'));
+        console.log(sh('dumpsys activity activities | grep -E "Task\\{|Hist|Intent \\{" | head -40 || true'));
+        // The same restart as in closedByPlayServices, but it took Chrome, which holds the page (2026-12-25).
+        if (tries === 1 && closedByPlayServices(logcat(app), { id: 'com.android.chrome' })) {
+          adb('logcat', '-c');
+          console.log('  (Google Play services restarted and Android closed Chrome; testing ' + app.name + ' once more)');
+          continue;
+        }
+      }
+      check(app.name, 'opens its address (in Chrome, by ' + how + ')', !!url, url || 'front: ' + top());
+      if (url) check(app.name, 'Home and icon: same page, not loaded again (in Chrome, by ' + how + ')', same, top());
+      break;
     }
   }
   sh('am force-stop com.android.chrome');
@@ -237,8 +247,11 @@ async function webview(app, code) {
   if (keyboard()) { sh('input keyevent KEYCODE_BACK'); await until(() => !keyboard(), 10000); await sleep(1000); }
   sh('input keyevent KEYCODE_BACK');
   const back = await until(() => onPage(app, 'document.readyState === "complete" && !window.__baru && location.href'), 30000);
+  if (!back) shot(app.key + '-back');
+  // Closed, not just on the wrong page: the run below finds out why (and repeats it only after a Play services restart).
+  if (!back && !sh('pidof ' + app.id + ' || true').trim()) throw new Error('the app closed while testing the back button');
+  if (!back) logcat(app);
   check(app.name, 'back button goes back', !!moved && !!back && back.startsWith(app.home) && !/[?&]uji=1/.test(back) && topPkg() === app.id, (moved ? 'moved' : 'did not move') + ' → ' + back);
-  if (!back) { shot(app.key + '-back'); logcat(app); }
 
   if (app.key === 'hq') {
     const gate = await onPage(app, 'var l = document.getElementById("login"); !!l && !l.classList.contains("hide") && !!document.getElementById("pin")');
@@ -307,6 +320,7 @@ async function updatePrompt(app) {
   // Chrome without its first-run screens, for the client apps that open in it.
   sh('echo "_ --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line');
   sh('am set-debug-app --persistent com.android.chrome');
+  sh('logcat -G 16M');   // Play services write a lot after a restart; the default buffer loses the reason within seconds
   await noDialogs();
   await updates();
   for (const app of released) {
@@ -324,7 +338,9 @@ async function updatePrompt(app) {
         await webview(app, code);
         await updatePrompt(app);
       } catch (e) {
-        again = tries === 1 && closedByPlayServices(logcat(app), app);
+        // TWA apps live in Chrome: when Chrome itself is the one closed, the page is gone in the middle of a step.
+        const log = logcat(app);
+        again = tries === 1 && (closedByPlayServices(log, app) || (app.twa && closedByPlayServices(log, { id: 'com.android.chrome' })));
         if (again) {
           rows.length = done; failed = failures;
           console.log('  (Google Play services restarted and Android closed ' + app.name + '; testing it once more)');
