@@ -190,6 +190,7 @@ test('getPosterSlots: a month far beyond the 62-day booking window, dates and ho
 
 test('getPosterSlots: a 45-minute coach gets the real start times', () => {
   const { env, admin } = setup();
+  env.sheet('Schedules').rows.length = 1; // the sample sessions are "in 2 / 3 days" and would take a Monday hour on some weekdays
   env.call('saveCoachAvailability', admin, 'C-1', { senin: [[8, 11]] }, { dur: 45, gap: 0 });
   const a = j(env.call('getPosterSlots', admin, { from: day(env, 1), to: day(env, 14) }));
   assert.deepEqual(a.sesi, { dur: 45, gap: 0 });
