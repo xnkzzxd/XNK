@@ -36,7 +36,7 @@
     send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z', copy: 'M9 9h12v12H9zM5 15H3V3h12v2', down: 'M12 3v12M7 10l5 5 5-5M4 21h16', trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14', check: 'M5 12.5l4.5 4.5L19 7',
     bell: 'M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0', logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9', bulb: 'M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-.7.6-1 1.2-1 2H9c0-.8-.3-1.4-1-2',
     spark: 'M11 3l1.9 5.6L18.5 10.5l-5.6 1.9L11 18l-1.9-5.6L3.5 10.5l5.6-1.9zM19 15.5v5M16.5 18h5', key: 'M15.5 3.5a5 5 0 1 1-4 8L4 19v2h4v-3h2.5l2-2.5M16 8h.01', phone: 'M7 2.5h10v19H7zM11 18.5h2',
-    up: 'M12 19V5M6 11l6-6 6 6',
+    up: 'M12 19V5M6 11l6-6 6 6', cut: 'M8.6 8.6 20 20M8.6 15.4 20 4M6 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5M6 15.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5',
     dn: 'M12 5v14M6 13l6 6 6-6',
     dumb: 'M6.5 6v12M3.5 9v6M17.5 6v12M20.5 9v6M6.5 12h11',
     edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z', cloud: 'M17.5 19H7a5 5 0 1 1 1.2-9.8A6 6 0 0 1 20 11a4 4 0 0 1-2.5 8M12 11v4M12 17.5h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', upload: 'M12 15V3M7 8l5-5 5 5M4 21h16', paste: 'M8 4H5v17h14V4h-3M9 2h6v4H9zM12 10v7M9 14l3 3 3-3', smile: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01',
@@ -723,29 +723,31 @@
   }
   function drawPicsLib(el) {
     var box = el.querySelector('#p-list'), l = PL && PL.filter(function (x) { return x.type === PT; }); if (!box) return;
-    box.innerHTML = (!l ? skel(1) : l.length ? '<div class="scrs sq">' + l.map(function (x) { return '<button type="button" data-act="p-one" data-k="' + esc(x.id) + '"' + (x.ok ? '' : ' class="wait"') + '><img alt="" src="' + esc(x.thumb) + '"><span>' + esc(x.name) + '</span>' + (x.ok ? '' : '<b>Belum setuju</b>') + '</button>'; }).join('') + '</div>' : '<div class="card"><div class="empty">' + ({ meme: 'Belum ada meme.', lepas: 'Belum ada potongan. Pakai gambar dengan latar polos.' }[PT] || 'Belum ada foto.') + '<span class="no-hp"> Seret ke sini, atau Ctrl+V.</span>' + '</div></div>') +
+    box.innerHTML = (!l ? skel(1) : l.length ? '<div class="scrs sq">' + l.map(function (x) { return '<button type="button" data-act="p-one" data-k="' + esc(x.id) + '"' + (x.ok ? '' : ' class="wait"') + '><img alt="" src="' + esc(x.thumb) + '"><span>' + esc(x.name) + '</span>' + (x.ok ? '' : '<b>Belum setuju</b>') + '</button>'; }).join('') + '</div>' : '<div class="card"><div class="empty">' + ({ meme: 'Belum ada meme.', lepas: 'Belum ada potongan. Latarnya dilepas otomatis.' }[PT] || 'Belum ada foto.') + '<span class="no-hp"> Seret ke sini, atau Ctrl+V.</span>' + '</div></div>') +
       '<div class="adds" style="padding:12px 0 0"><button type="button" class="add" data-act="p-add">' + icon('upload', 22) + 'Unggah</button>' + (navigator.clipboard && navigator.clipboard.read ? '<button type="button" class="add" data-act="p-paste">' + icon('paste', 22) + 'Tempel</button>' : '') + '</div>';
   }
   function gotPics(l) { PL = l; L.forEach(function (x) { if (x.o.pics) drawPicsLib(x.el); }); }
   /** A cut-out: the plain (or see-through) background around the picture becomes white, so it disappears on a white slide. null = no plain background. */
   function whiten(im) {
-    var w = im.naturalWidth, h = im.naturalHeight, k = Math.min(1, 1600 / Math.max(w, h)), c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+    var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, k = Math.min(1, 1600 / Math.max(w, h)), c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
     w = c.width = Math.max(1, Math.round(w * k)); h = c.height = Math.max(1, Math.round(h * k)); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, w, h);
     var px = x.getImageData(0, 0, w, h), d = px.data, seen = new Uint8Array(w * h), go = [], edge = [], i;
     for (i = 0; i < w; i++) edge.push(i); for (i = 0; i < h; i++) edge.push(i * w, i * w + w - 1);   // top and sides: the picture itself may stand on the bottom edge
     var mid = [0, 1, 2].map(function (n) { var l = edge.map(function (p) { return d[p * 4 + n]; }).sort(function (a, b) { return a - b; }); return l[l.length >> 1]; });
     var near = function (p) { p *= 4; return Math.abs(d[p] - mid[0]) + Math.abs(d[p + 1] - mid[1]) + Math.abs(d[p + 2] - mid[2]) < 60; };
     var add = function (p) { if (!seen[p] && near(p)) { seen[p] = 1; go.push(p); } }, plain = edge.filter(near).length;
-    if (plain < edge.length * .6) return null;
+    if (plain < edge.length * (Math.min.apply(null, mid) > 235 ? .6 : .9)) return null;   // white paper may be busy at the sides; any other colour must go all the way around
     edge.forEach(add);
     while (go.length) { var p = go.pop(), at = p % w; if (at) add(p - 1); if (at < w - 1) add(p + 1); if (p >= w) add(p - w); if (p < w * (h - 1)) add(p + w); }
     for (i = 0; i < seen.length; i++) if (seen[i]) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255;
     x.putImageData(px, 0, 0); return c;
   }
+/*__LATAR__*/
   /** One picture (a File, or one of seret.js) into the library. */
   function addPic(f, type) {
     return openAny(f).then(function (im) {
-      if (type === 'lepas') { im = whiten(im); if (!im) throw new Error('Latarnya ramai, jadi tidak bisa dilepas. Pakai gambar dengan latar polos.'); }
+      return type === 'lepas' ? toCut(im) : im;
+    }).then(function (im) {
       var a = shrink(im, 2160, .9); if (Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height) < 500) toast('Gambarnya kecil, bisa terlihat buram.');
       return call('kontenPicAdd', { type: type, name: f.tries ? f.name : niceName(f.name), words: '', ok: false, data: a.data, w: a.w, h: a.h, thumb: shrink(im, 240, .72).data });
     });
@@ -758,6 +760,7 @@
   function openPicItem(id) {
     var x = (PL || []).filter(function (y) { return y.id === id; })[0]; if (!x) return;
     openLayer({ title: { meme: 'Meme', lepas: 'Potongan' }[x.type] || 'Foto', item: x, body: '<div class="sheet-body"><img class="view-img" alt="" src="' + esc(x.thumb) + '">' + (owner() ? (x.type === 'foto' ? '<div class="card" style="margin-bottom:12px"><div class="row"><span class="grow t">Semua orang di foto ini setuju</span>' + sw(x.ok, 'p-ok', 'Semua orang di foto ini setuju') + '</div></div>' : '') +
+      (x.type === 'meme' || (x.type === 'foto' && x.ok) ? '<div class="card" style="margin-bottom:12px"><button type="button" class="row" data-act="p-cut">' + icon('cut', 20) + '<span class="grow t6">Lepas latar</span></button></div>' : '') +
       '<div class="form">' + h2('Untuk AI', 'pics') + fld('Nama', '<input class="in" id="p-name" maxlength="60" autocomplete="off" value="' + esc(x.name) + '" placeholder="' + (x.type !== 'foto' ? 'Kucing kaget' : 'Membetulkan posisi squat') + '">') + fld(x.type !== 'foto' ? 'Cocok untuk' : 'Isi foto', '<input class="in" id="p-words" maxlength="160" autocomplete="off" value="' + esc(x.words) + '" placeholder="' + (x.type !== 'foto' ? 'harga mahal, kaget, pura-pura' : 'squat, barbell, pemula') + '">') + '</div>' +
       '<div class="card" style="margin-top:12px"><button type="button" class="row red" data-act="p-del">' + icon('trash', 20) + '<span class="grow t6">Hapus</span></button></div>' : '') + '</div>',
       foot: owner() ? '<button type="button" class="btn primary" data-act="p-save">Simpan</button>' : '', after: function (el) { if (x.ok) picImg(x.id).then(function (im) { if (im) el.querySelector('.view-img').src = im.src; }, function () {}); } });
@@ -1042,6 +1045,11 @@
       case 'p-one': { var pp = t.o.pick, one = PL.filter(function (y) { return y.id === k; })[0]; if (pp && one.ok) back(function () { pp(k); }); else openPicItem(k); break; }
       case 'p-ok': el.setAttribute('aria-checked', String(el.getAttribute('aria-checked') !== 'true')); break;
       case 'p-save': { var sok = t.el.querySelector('[data-act="p-ok"]'); picChange(call('kontenPicSave', t.o.item.id, { name: $('p-name').value, words: $('p-words').value, ok: !!sok && sok.getAttribute('aria-checked') === 'true' }), 'Disimpan.'); break; }
+      case 'p-cut': cutPic(t.o.item, el); break;
+      case 'cut-way': press(el); t.o.cut.way(val); break;
+      case 'cut-size': press(el); t.o.cut.size(val); break;
+      case 'cut-undo': t.o.cut.undo(el); break;
+      case 'cut-save': t.o.cut.save(el); break;
       case 'p-del': if (!confirmed('pic' + t.o.item.id)) { toast('Ketuk lagi untuk menghapus gambar ini.'); break; } picChange(call('kontenPicRemove', t.o.item.id), 'Gambar dihapus.'); break;
       case 'kind': E.d.kind = val; press(el); break;
       case 'screens': openScreens(); break;

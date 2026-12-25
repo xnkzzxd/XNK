@@ -74,6 +74,13 @@
 .capt { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9375rem; line-height: 1.5; padding: 14px 16px; }
 .view-img { display: block; max-width: 100%; max-height: 52vh; margin: 0 auto 12px; border-radius: 10px; border: 1px solid var(--line); }
 
+/* Correcting a cut-out (latar.js) */
+.cut-body { display: flex; flex-direction: column; gap: 12px; }
+.cut-tools { display: grid; gap: 8px; }
+.cut-box { display: flex; justify-content: center; }
+.cut-view { display: block; max-width: 100%; max-height: 52vh; max-height: 52dvh; border-radius: 10px; border: 1px solid var(--line); background: #fff; touch-action: none; cursor: crosshair; }
+@media (min-width: 640px) { .cut-tools { grid-template-columns: 1fr 1fr; } }
+
 /* Poster maker */
 .looks { display: flex; gap: 12px; }
 .looks button { padding: 0; border: 2px solid var(--line); border-radius: 8px; background: none; line-height: 0; overflow: hidden; cursor: pointer; }

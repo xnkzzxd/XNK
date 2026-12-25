@@ -87,6 +87,19 @@ test('health rules: error jump, late daily job, stopped clock, what counts as a 
   assert.equal(exportDone(snap, null, null), false, 'only the list was asked');
 });
 
+test('chat: numbers, built-in templates (tone, known fields) and the counted names', () => {
+  const H = require('../adapters/hq2.js');
+  assert.deepEqual(['0812-3456-7890', '+62 812 3456 7890', '81234567890', '+44 7700 900123', '12', ''].map(H.waDigits), ['6281234567890', '6281234567890', '6281234567890', '447700900123', '', '']);
+  for (const t of H.CHAT_TPL) {
+    assert.match(t.text, /^Halo Coach \{nama\}, saya Zan dari XNK\./);
+    assert.ok(!/\b(nggak|udah|banget|Anda|kamu|jangan)\b/i.test(t.text), t.key);
+    for (const f of t.text.match(/\{[^}]*\}/g)) assert.ok(H.CHAT_FIELDS.includes(f.slice(1, -1)), f);
+  }
+  const admins = U.adminNames(require('fs').readFileSync(require('path').join(__dirname, '../../pt-scheduler/src/Api.gs'), 'utf8'));
+  assert.ok(admins.size > 150 && admins.has('getAdminBootstrap') && !admins.has('getPortalBootstrap'));
+  assert.deepEqual(['getAdminBootstrap', 'getNotifCenter', 'getPortalBootstrap', 'getPriceListPublic', ''].map(f => U.useName(f, admins)), ['getAdminBootstrap', '', '~klien', '', '']);
+});
+
 // ── Server on Postgres ────────────────────────────────────────────────────────────────────────────────────────────
 
 const PG = process.env.XNK_PG_URL;
@@ -101,7 +114,7 @@ else {
     opts = opts || {};
     await sql.unsafe('create schema if not exists ' + SCH);
     await applySql(sql, 'set search_path to ' + SCH + ';\n' + SCHEMA + '\n' + HQ_SQL);
-    for (const t of ['hq_log', 'hq_banners', 'hq_referrals', 'hq_code_uses', 'hq_codes', 'hq_perks', 'hq_history', 'hq_payments', 'hq_plans', 'hq_subs', 'hq_coaches', 'hq_settings', 'props', 'tenant_state', 'tenants', 'sheet_meta', 'sheet_rows', 'usage_daily', 'usage_errors', 'usage_state']) {
+    for (const t of ['hq_chat_templates', 'hq_notes', 'hq_use', 'hq_log', 'hq_banners', 'hq_referrals', 'hq_code_uses', 'hq_codes', 'hq_perks', 'hq_history', 'hq_payments', 'hq_plans', 'hq_subs', 'hq_coaches', 'hq_settings', 'props', 'tenant_state', 'tenants', 'sheet_meta', 'sheet_rows', 'usage_daily', 'usage_errors', 'usage_state']) {
       await sql.unsafe('delete from ' + SCH + '.' + t);
     }
     let t = opts.now || T0;
@@ -175,6 +188,44 @@ else {
     const out = await ask('hqLogoutAll', b); assert.deepEqual([out.ok, out.token], [true, undefined]);
     assert.equal((await ask('hqHome', b)).auth, true);
     assert.ok((await ask('hqHome', await login())).ok, 'the PIN still opens it');
+  });
+
+  test('chat: contact from the coach profile, templates change, reset, add and delete, log, last use', async () => {
+    const { call, clock } = await setup();
+    await sql`insert into sheet_rows (tenant_id, sheet, row_no, cells) values
+      ('budi', 'Coaches', 1, ${sql.json(['ID', 'Nama Coach', 'No WA', 'Status Aktif'])}), ('budi', 'Coaches', 2, ${sql.json(['a', 'Coach Lama', '0811111111', false])}),
+      ('budi', 'Coaches', 3, ${sql.json(['b', 'Coach Tono', '0822222222', true])}), ('budi', 'Coaches', 4, ${sql.json(['c', 'Budi Raharjo', '0812-3456-7890', true])})`;
+    await sql`insert into props (tenant_id, key, value) values ('budi', 'COACH_SELF_ID', 'c'), ('budi', 'SITE_URL', 'https://coachbudi.id')`;
+    await sql`update tenants set wa = '+44 7700 900123' where tenant_id = 'ani'`;
+    let d = await call('hqCoaches');
+    const by = s => d.coaches.find(c => c.slug === s);
+    assert.deepEqual(by('budi').chat, { name: 'Budi Raharjo', wa: '6281234567890', url: 'https://coachbudi.id' });
+    assert.deepEqual(by('ani').chat, { name: '', wa: '447700900123', url: 'https://coach.xnkcoach.id/ani/' });
+    assert.equal(by('cici').chat.wa, '');
+    assert.equal(by('budi').last, '', 'a background write is not use');
+    assert.equal(d.chat.length, 7);
+
+    await U.useSeen(sql, 'budi', 'getAdminBootstrap', new Date(clock.now()));
+    await U.useSeen(sql, 'budi', 'getAdminBootstrap', new Date(clock.now() + 1000));
+    await U.useSeen(sql, 'cici', '~klien', new Date(clock.now()));
+    await U.useSeen(sql, 'demo-x', 'getAdminBootstrap', new Date(clock.now()));   // not in HQ: ignored
+    assert.deepEqual((await sql`select slug, fn, n from hq_use order by slug`).map(r => [r.slug, r.fn, r.n]), [['budi', 'getAdminBootstrap', 2], ['cici', '~klien', 1]]);
+    d = await call('hqCoaches');
+    assert.equal(by('budi').last, new Date(clock.now() + 1000).toISOString());
+    assert.equal(by('cici').last, '', 'client use is not the coach');
+
+    let c = (await call('hqChatSave', { key: 'halo', name: 'Halo', text: 'Hai {nama}' })).chat;
+    assert.deepEqual([c[0].text, c[0].changed], ['Hai {nama}', true]);
+    c = (await call('hqChatDelete', 'halo')).chat;
+    assert.match(c[0].text, /bergabung/); assert.ok(!c[0].changed);
+    c = (await call('hqChatSave', { name: 'Lebaran', text: 'Halo {nama}\nLibur ya' })).chat;
+    assert.equal(c.length, 8); assert.ok(c[7].own); assert.equal(c[7].text, 'Halo {nama}\nLibur ya');
+    assert.equal((await call('hqChatDelete', c[7].key)).chat.length, 7);
+    await assert.rejects(call('hqChatSave', { name: 'X', text: 'Hai {nomor}' }), /tidak dikenal/);
+    await assert.rejects(call('hqChatSave', { key: 'xzz', name: 'X', text: 'Hai' }), /tidak ditemukan/);
+
+    await call('hqChatLog', 'budi', 'Jatuh tempo');
+    assert.equal((await call('hqCoach', 'budi')).log[0].what, 'Chat WhatsApp: Jatuh tempo');
   });
 
   test('hq2: list, detail, home, money and system read the tables; bad token and unknown functions are refused', async () => {

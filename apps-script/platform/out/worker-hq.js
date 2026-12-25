@@ -1661,6 +1661,32 @@ const METHODS = ['transfer', 'qris', 'tunai'];
 const CODE_RE = /^[A-Z0-9-]{3,20}$/;
 const INACTIVE_NOTE = 'Akun dinonaktifkan oleh XNK. Klien tetap bisa memakai aplikasi.';
 
+// Built-in WhatsApp templates (Zan, 25 Dec 2026: "Coach" + "saya", friendly and polite, opened with wa.me and sent by the
+// owner). The page fills {…} per coach; a line with a value the coach does not have is left out. {kabar} is typed by hand.
+const CHAT_TPL = [
+  { key: 'halo', name: 'Selamat datang', text: 'Halo Coach {nama}, saya Zan dari XNK.\nTerima kasih sudah bergabung.\nPanelnya ada di {alamat}\nKalau butuh bantuan memasukkan klien pertama, kabari saya ya.' },
+  { key: 'trial', name: 'Trial atau gratis habis', text: 'Halo Coach {nama}, saya Zan dari XNK.\nAkses {paket} gratisnya selesai {tanggal}.\nKalau ingin lanjut, paketnya bisa dipilih di panel: Pengaturan → Akun.\nKalau ada yang ingin ditanyakan, kabari saya ya.' },
+  { key: 'tempo', name: 'Jatuh tempo', text: 'Halo Coach {nama}, saya Zan dari XNK.\nPaket {paket} jatuh tempo {tanggal}, {jumlah}.\nBayarnya bisa lewat panel: Pengaturan → Akun.\nTerima kasih ya.' },
+  { key: 'telat', name: 'Telat bayar', text: 'Halo Coach {nama}, saya Zan dari XNK.\nPaket {paket} sudah lewat jatuh tempo {tanggal}, {jumlah}.\nKalau sudah transfer, buktinya bisa dikirim lewat panel: Pengaturan → Akun.\nKalau ada kendala, kabari saya ya.' },
+  { key: 'sepi', name: 'Lama tidak aktif', text: 'Halo Coach {nama}, saya Zan dari XNK.\nBagaimana pengalaman memakai XNK sejauh ini?\nKalau ada yang membingungkan atau kurang pas, ceritakan ke saya ya. Saya bantu.' },
+  { key: 'penuh', name: 'Klien penuh', text: 'Halo Coach {nama}, saya Zan dari XNK.\nKlien aktifnya sudah {klien} dari {batas} di paket {paket}.\nSupaya klien baru bisa masuk, paketnya bisa dinaikkan di panel: Pengaturan → Akun.' },
+  { key: 'kabar', name: 'Kabar aplikasi', text: 'Halo Coach {nama}, saya Zan dari XNK.\nAda yang baru di aplikasi: {kabar}\nSilakan dicoba, lalu kabari saya pendapatnya ya.' },
+];
+const CHAT_FIELDS = ['nama', 'paket', 'tanggal', 'jumlah', 'klien', 'batas', 'alamat', 'kabar'];
+
+/** WhatsApp digits for wa.me, or '' when it is not a number. */
+function waDigits(v) {
+  let d = String(v || '').replace(/\D/g, '');
+  if (d.startsWith('0')) d = '62' + d.slice(1); else if (d.startsWith('8') && !/^\s*\+/.test(String(v))) d = '62' + d;
+  return /^[1-9]\d{8,14}$/.test(d) ? d : '';
+}
+/** The person to greet: the active coach the account calls "me" (COACH_SELF_ID), else the first active one. */
+function pickPerson(rows, self) {
+  const head = (rows[0] && rows[0].cells) || [], at = n => head.indexOf(n);
+  const list = rows.slice(1).map(r => ({ id: r.cells[at('ID')], name: String(r.cells[at('Nama Coach')] || ''), wa: waDigits(r.cells[at('No WA')]), on: String(r.cells[at('Status Aktif')]).toLowerCase() !== 'false' })).filter(x => x.on && x.name);
+  return list.filter(x => x.id === self)[0] || list[0] || null;
+}
+
 // ── Pure rules: shared with adapters/hq.js (what the coach gets, what a bill costs) ─────────────────────────────────
 
 function rules(P) {
@@ -1800,7 +1826,7 @@ function createHq2(o) {
     const X = { coaches: {}, order: [] };
     for (const r of await tx`select * from hq_coaches order by registered_at, slug`) {
       X.coaches[r.slug] = { slug: r.slug, exec: r.exec, at: iso(r.registered_at), source: r.source || '', inactive: r.inactive === true, hidden: r.hidden === true,
-        out: r.out_state || null, status: r.status || null, sub: null, plan: {}, pays: [], perks: {}, uses: [], tenant: null, last: '', rows: null, refs: [], ref: null };
+        out: r.out_state || null, status: r.status || null, sub: null, plan: {}, pays: [], perks: {}, uses: [], tenant: null, last: '', chat: null, rows: null, refs: [], ref: null };
       X.order.push(r.slug);
     }
     const C = s => X.coaches[s];
@@ -1825,12 +1851,24 @@ function createHq2(o) {
       if (C(r.invited)) C(r.invited).ref = x;
     }
     if (await has(tx, 'tenants')) {
-      for (const r of await tx`select tenant_id, brand, email, created_at, blocked from tenants`) {
-        if (C(r.tenant_id)) C(r.tenant_id).tenant = { brand: r.brand, email: r.email, at: iso(r.created_at), blocked: r.blocked === true };
+      for (const r of await tx`select tenant_id, brand, email, wa, created_at, blocked from tenants`) {
+        if (C(r.tenant_id)) C(r.tenant_id).tenant = { brand: r.brand, email: r.email, wa: r.wa, at: iso(r.created_at), blocked: r.blocked === true };
       }
     }
-    if (await has(tx, 'tenant_state')) {
-      for (const r of await tx`select tenant_id, updated_at from tenant_state`) if (C(r.tenant_id)) C(r.tenant_id).last = iso(r.updated_at);
+    // Last real use of the panel. Not tenant_state.updated_at: background jobs write there too, so everybody looked active.
+    if (await has(tx, 'hq_use')) {
+      for (const r of await tx`select slug, max(last_at) as at from hq_use where fn <> '~klien' group by slug`) if (C(r.slug)) C(r.slug).last = iso(r.at);
+    }
+    // The coach's own contact for the chat button: name and WhatsApp from their coach profile, and the panel address.
+    if (await has(tx, 'sheet_rows')) {
+      const by = {}, prop = {};
+      for (const r of await tx`select tenant_id, row_no, cells from sheet_rows where sheet = 'Coaches' order by tenant_id, row_no`) (by[r.tenant_id] = by[r.tenant_id] || []).push(r);
+      if (await has(tx, 'props')) for (const r of await tx`select tenant_id, key, value from props where key in ('COACH_SELF_ID', 'PANEL_URL', 'SITE_URL')`) (prop[r.tenant_id] = prop[r.tenant_id] || {})[r.key] = String(r.value);
+      X.order.forEach((slug) => {
+        const c = C(slug), p = prop[slug] || {}, me = by[slug] ? pickPerson(by[slug], p.COACH_SELF_ID) : null;
+        const own = p.SITE_URL && !/^https:\/\/app\.xnkcoach\.id\//.test(p.SITE_URL) ? p.SITE_URL : '';
+        c.chat = { name: me ? me.name : '', wa: (me && me.wa) || waDigits(c.tenant && c.tenant.wa), url: p.PANEL_URL || own || 'https://coach.xnkcoach.id/' + slug + '/' };
+      });
     }
     if (await has(tx, 'sheet_meta')) {
       for (const r of await tx`select tenant_id, n_rows from sheet_meta where sheet = 'MemberData'`) if (C(r.tenant_id)) C(r.tenant_id).rows = Math.max(0, Number(r.n_rows) - 1);
@@ -1893,6 +1931,7 @@ function createHq2(o) {
       due: s.due, state: st.state, days: st.days, trial: tr ? s.trial : '', free: f ? { tier: f.tier, name: tierName(f.tier, c.plan.custom), until: f.until, after: f.after, afterTier: f.afterTier } : null,
       discount: d ? { kind: d.discKind, value: d.discValue, bills: d.bills, left: d.bills == null ? null : Math.max(0, d.bills - R.applied('perk:' + d.id, c.pays)) } : null,
       clients, last: c.last, since: (c.tenant && c.tenant.at) || c.at, inactive: c.inactive, hidden: c.hidden, out: !!c.out, tag, groups,
+      cur: s.cur || 'IDR', chat: c.chat,
     };
   }
   function coachView(X, slug, logRows) {
@@ -2075,7 +2114,46 @@ function createHq2(o) {
   async function hqCoaches(token) {
     await requireOwner(token);
     const X = await snapshot();
-    return { coaches: X.order.map(s => row(X.coaches[s])) };
+    return { coaches: X.order.map(s => row(X.coaches[s])), chat: await chatAll() };
+  }
+
+  // ── Chat with coaches (T-3670): templates only; the page opens wa.me and the owner sends ────────────────────────
+  async function chatAll() {
+    const mine = {};
+    for (const r of await sql`select key, name, text from hq_chat_templates order by updated_at`) mine[r.key] = { key: r.key, name: r.name, text: r.text };
+    const own = Object.keys(mine).filter(k => !CHAT_TPL.some(t => t.key === k)).map(k => Object.assign(mine[k], { own: true }));
+    return CHAT_TPL.map(t => (mine[t.key] ? Object.assign(mine[t.key], { changed: true }) : t)).concat(own);
+  }
+  async function hqChatSave(token, data) {
+    await requireOwner(token);
+    data = data && typeof data === 'object' ? data : {};
+    const name = txt(data.name, 40), text = String(data.text == null ? '' : data.text).replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim();
+    let key = String(data.key || '');
+    if (!name) throw bad('Isi nama template.');
+    if (!text) throw bad('Isi pesan.');
+    if (text.length > 1000) throw bad('Pesan paling banyak 1.000 huruf.');
+    const odd = (text.match(/\{[^{}]*\}/g) || []).filter(x => CHAT_FIELDS.indexOf(x.slice(1, -1)) === -1);
+    if (odd.length) throw bad('Isian ' + odd[0] + ' tidak dikenal.');
+    if (!key) {
+      if ((await sql`select count(*)::int as n from hq_chat_templates`)[0].n >= 40) throw bad('Template sudah terlalu banyak.');
+      const a = new Uint32Array(2); crypto.getRandomValues(a);
+      key = 'x' + a[0].toString(36) + a[1].toString(36);
+    } else if (!CHAT_TPL.some(t => t.key === key) && !(await sql`select 1 from hq_chat_templates where key = ${key}`).length) throw bad('Template tidak ditemukan.');
+    await sql`insert into hq_chat_templates (key, name, text) values (${key}, ${name}, ${text}) on conflict (key) do update set name = excluded.name, text = excluded.text`;
+    return { chat: await chatAll() };
+  }
+  /** An own template is deleted; a changed built-in one goes back to its first text. */
+  async function hqChatDelete(token, key) {
+    await requireOwner(token);
+    await sql`delete from hq_chat_templates where key = ${String(key || '')}`;
+    return { chat: await chatAll() };
+  }
+  /** WhatsApp was opened for this coach (nobody knows if it was sent). Kept in the coach's history. */
+  async function hqChatLog(token, slug, name) {
+    await requireOwner(token);
+    slug = await need(sql, slug, true);
+    await log(slug, 'Chat WhatsApp: ' + (txt(name, 40) || 'tulis sendiri'), 'owner', false);
+    return { ok: true };
   }
   async function hqCoach(token, slug) {
     await requireOwner(token);
@@ -2661,6 +2739,7 @@ function createHq2(o) {
     hqPaySave, hqPayDelete, hqProof, hqProofDecide,
     hqCodeSave, hqCodeDelete, hqCodeApply, hqBannerSave, hqBannerStop,
     hqHealth, hqHealthAlert, hqLogoutAll,
+    hqChatSave, hqChatDelete, hqChatLog,
   };
   const owns = fn => typeof fn === 'string' && Object.prototype.hasOwnProperty.call(API, fn);
 
@@ -2684,7 +2763,7 @@ function createHq2(o) {
   return { health, handle, owns, tick, quote, coachInfo, live: async () => String(await setGet('HQ2_LIVE') || '') === '1', useCode: (slug, code) => useCode(slug, String(code || '').toUpperCase().trim(), 'coach'), bannerFor, refRecord };
 }
 
-module.exports = { createHq2, rules, INACTIVE_NOTE };
+module.exports = { createHq2, rules, INACTIVE_NOTE, CHAT_TPL, CHAT_FIELDS, waDigits, pickPerson };
 
   })(m2, m2.exports);
   var m3 = { exports: {} };

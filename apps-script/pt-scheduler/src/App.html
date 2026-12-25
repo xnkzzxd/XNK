@@ -22298,7 +22298,7 @@ window.trDeep = function trDeep(v) {
   // ── Lembar menu (#sheet-prog): menu program, menu hari, terapkan ke semua, salin, template ────────────────────
   function pbSheet(title, html) {
     pfSync();
-    $('pbs-title').textContent = title;
+    $('pbs-title').textContent = title; $('sheet-prog').style.minHeight = '';
     setHTML('pbs-body', html);
     if ($('sheet-prog').classList.contains('hide')) { ui.sheetReturn = 'modal-program'; openSheet('sheet-prog'); }
   }
@@ -22410,7 +22410,7 @@ window.trDeep = function trDeep(v) {
   };
 
   // Template: milik sendiri dan bawaan (Template XNK), dimuat ke papan; tersimpan saat Simpan ditekan.
-  const pbt = { lv: '', eq: '', err: '' };
+  const pbt = { lv: '', eq: '', err: '', q: '' };
   function pbTplLoad() {
     if (progTplAt && Date.now() - progTplAt < 300000) return Promise.resolve();
     return adminCall('getProgramTemplates').then(function (l) { progTemplates = l || []; progTplAt = Date.now(); pbt.err = ''; }).catch(function (e) { pbt.err = waitErr(e); });
@@ -22418,24 +22418,34 @@ window.trDeep = function trDeep(v) {
   window.pbTemplates = function () {
     const g = pgAdminGen[progMember];
     pbt.lv = g && g.profile && g.profile.level ? (g.light ? 'pemula-banget' : g.profile.level) : '';
-    pbSheet('Template', '<div id="pbs-tpl"><p class="pb-hint">Memuat template…</p></div>');
+    pbt.q = '';
+    pbSheet('Template', '<input class="input pb-tq" id="pbs-tq" type="search" inputmode="search" enterkeyhint="search" placeholder="Cari template" aria-label="Cari template" autocomplete="off" oninput="window.pbTplFind(this.value)"><div id="pbs-tpl"><p class="pb-hint">Memuat template…</p></div>');
     Promise.all([pbTplLoad(), xtLoad().catch(() => null)]).then(function (a) { if (a[1] && !pbt.eq) pbt.eq = a[1].equip; pbTplDraw(); });
   };
   function pbTplDraw() {
     if (!$('pbs-tpl')) return;
-    const own = !window.isCoachRole(), d = xt.data;
-    let html = '<p class="cpm-h">Template saya</p>' + (progTemplates.length ? pbList(progTemplates.map((t, i) => '<div class="pb-tpl">' + pbRow('bookmark', t.name, t.days + ' hari, ' + t.items + ' gerakan', 'window.pbTplUse(' + i + ')') +
-      (own ? '<button type="button" class="icon-btn plain" aria-label="Hapus template ' + h(t.name) + '" onclick="window.programDeleteTemplate(' + i + ')">' + icon('trash-2') + '</button>' : '') + '</div>').join('')) : '<p class="pb-hint">' + h(pbt.err || 'Belum ada template sendiri.') + '</p>');
+    const own = !window.isCoachRole(), d = xt.data, words = pbt.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const hit = s => { const x = s.toLowerCase(); return words.every(w => x.indexOf(w) !== -1); };
+    const mine = progTemplates.map((t, i) => ({ t: t, i: i })).filter(x => hit(x.t.name + ' ' + x.t.days + ' hari'));
+    let html = words.length && !mine.length && d ? '' : '<p class="cpm-h">Template saya</p>' + (mine.length ? pbList(mine.map(({ t, i }) => '<div class="pb-tpl">' + pbRow('bookmark', t.name, t.days + ' hari, ' + t.items + ' gerakan', 'window.pbTplUse(' + i + ')') +
+      (own ? '<button type="button" class="icon-btn plain" aria-label="Hapus template ' + h(t.name) + '" onclick="window.programDeleteTemplate(' + i + ')">' + icon('trash-2') + '</button>' : '') + '</div>').join('')) : '<p class="pb-hint">' + h(pbt.err || (progTemplates.length ? 'Tidak ada template yang cocok.' : 'Belum ada template sendiri.')) + '</p>');
     if (d) {
       const opt = (o, sel) => Object.keys(o).map(k => '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + h(o[k]) + '</option>').join(''), eq = {};
       d.profiles.forEach(p => { eq[p] = XT_EQ[p] || p; });
-      const list = d.templates.filter(t => (!pbt.lv || t.level === pbt.lv) && t.equip.indexOf(pbt.eq) !== -1);
-      html += '<p class="cpm-h pb-gap">' + h(window.xtLabel()) + '</p><div class="pb-two"><select class="select" aria-label="Level" onchange="window.pbTplSet(\'lv\',this.value)"><option value="">Semua level</option>' + opt(XT_LV, pbt.lv) + '</select>' +
+      // Saat mencari, template untuk alat lain ikut tampil (alatnya tertulis) dan dimuat dengan alatnya sendiri.
+      const list = d.templates.filter(t => (!pbt.lv || t.level === pbt.lv) && (words.length ? hit(t.title + ' ' + xtMeta(t)) : t.equip.indexOf(pbt.eq) !== -1));
+      html += '<p class="cpm-h' + (html ? ' pb-gap' : '') + '">' + h(window.xtLabel()) + '</p><div class="pb-two"><select class="select" aria-label="Level" onchange="window.pbTplSet(\'lv\',this.value)"><option value="">Semua level</option>' + opt(XT_LV, pbt.lv) + '</select>' +
         '<select class="select" aria-label="Alat" onchange="window.pbTplSet(\'eq\',this.value)">' + opt(eq, pbt.eq) + '</select></div>' +
-        (list.length ? pbList(list.map(t => pbRow('layout-grid', t.title, xtMeta(t), 'window.pbXnkUse(\'' + h(t.id) + '\')')).join('')) : '<p class="pb-hint">Tidak ada template untuk pilihan ini.</p>');
+        (list.length ? pbList(list.map(t => pbRow('layout-grid', t.title, xtMeta(t) + (t.equip.indexOf(pbt.eq) === -1 ? ' · ' + (XT_EQ[t.equip[0]] || t.equip[0]) : ''), 'window.pbXnkUse(\'' + h(t.id) + '\')')).join('')) : '<p class="pb-hint">' + (words.length ? 'Tidak ada template yang cocok.' : 'Tidak ada template untuk pilihan ini.') + '</p>');
     }
     setHTML('pbs-tpl', html);
   }
+  // Mengetik = cari di semua level (pilihan level kembali ke "Semua level").
+  window.pbTplFind = function (q) {
+    const sh = $('sheet-prog');   // lembar tidak mengecil saat mengetik, jadi kotak cari tidak bergeser
+    if (!sh.style.minHeight) sh.style.minHeight = 'min(' + sh.offsetHeight + 'px, calc(100dvh - 24px - var(--sa-t) - var(--kb)))';
+    pbt.q = q.trim(); if (pbt.q) pbt.lv = ''; if (progTplAt || xt.data) pbTplDraw();
+  };
   window.pbTplSet = function (k, v) { pbt[k] = v; pbTplDraw(); };
   window.pbTplUse = function (i) {
     const t = progTemplates[i]; if (!t) return;
@@ -22443,9 +22453,9 @@ window.trDeep = function trDeep(v) {
     pbReplace('template ' + t.name, pfFrom(t.program), 'Template "' + t.name + '" dimuat.');
   };
   window.pbXnkUse = function (id) {
-    const me = progMember, t = xt.data.templates.find(x => x.id === id) || {};
+    const me = progMember, t = xt.data.templates.find(x => x.id === id) || {}, eq = !t.equip || t.equip.indexOf(pbt.eq) !== -1 ? pbt.eq : t.equip[0];
     setHTML('pbs-tpl', '<p class="pb-hint">Memuat ' + h(t.title) + '…</p>');
-    adminCall('getXnkTemplates', { id: id, equip: pbt.eq }).then(function (d) {
+    adminCall('getXnkTemplates', { id: id, equip: eq }).then(function (d) {
       if (progMember !== me || !$('pbs-tpl') || $('sheet-prog').classList.contains('hide')) return;
       const days = pfFrom(d.preview.days), warn = pbAvoidText(days, pbTags(me));
       if (!days.length) { pbTplDraw(); window.showToast('Tidak ada alat untuk template ini.'); return; }

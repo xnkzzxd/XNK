@@ -1600,6 +1600,7 @@ async function watch(sql, o) {
     }
     await setState(sql, 'usage', { day: w.day, month: w.month, sent, nums: m.nums, coaches: m.coaches.slice(0, 20) });
     await sql`delete from usage_daily where day < (${w.day}::date - 400)`;
+    if ((await sql`select to_regclass('hq_use') is not null as ok`)[0].ok) await sql`delete from hq_use where day < to_char(${w.day}::date - 400, 'YYYY-MM-DD')`;
     out.usage = { items: all, alerted };
   }
 
@@ -1740,7 +1741,28 @@ async function pushView(sql, now) {
   return out;
 }
 
-module.exports = { clockState, pushAdd, pushView, pushWeek, pushSeen, PUSH_KEEP_DAYS, getState, setState, HEALTH_HOUR, HEALTH_DAILY_DAYS, healthDue, healthMail, health, tickStart, tickEnd, exportSeen, backupSeen, LIMITS, LEVELS, WATCH_HOUR, ERROR_GAP_MS, wib, levels, toAlert, usageMail, errorMail, record, recordError, measure, watch };
+// ── What coaches really use (XNK HQ, T-3670) ─────────────────────────────────────────────────────────────────────────
+// Panel calls the app makes by itself while it is only left open (bell, version check, banner): not use.
+const USE_SKIP = ['getNotifCenter', 'getMemberDataVer', 'getMyDataVer', 'getAdminPushStatus', 'getHqInfo', 'checkAdminSession'];
+/** Admin function names from the generated list in src/Api.gs. */
+function adminNames(gs) {
+  const m = /function _apiAdmin_\(\) \{\s*return \{([^}]*)\}/.exec(String(gs || ''));
+  return new Set(m ? (m[1].match(/[A-Za-z0-9_]+(?=\s*:)/g) || []) : []);
+}
+/** The name counted for one answered call: the function (panel), '~klien' (any client call) or '' (not counted). */
+function useName(fn, admins) {
+  if (!fn || USE_SKIP.indexOf(fn) !== -1) return '';
+  if (admins.has(fn)) return fn;
+  return /^(getPortalBootstrap|getPortalMore|logMyWorkout|logMyFood|clientBookSchedule|clientBookRecurring|clientRescheduleSchedule|saveMyProgress|rateSession)$/.test(fn) ? '~klien' : '';
+}
+/** One more use today. Only for coaches in HQ; a name and a number, never arguments. */
+async function useSeen(sql, tenant, name, now) {
+  if (!name) return;
+  await sql`insert into hq_use (slug, day, fn, n, last_at) select slug, ${wib(now || new Date()).day}, ${String(name).slice(0, 40)}, 1, ${now || new Date()} from hq_coaches where slug = ${tenant}
+            on conflict (slug, day, fn) do update set n = hq_use.n + 1, last_at = excluded.last_at`;
+}
+
+module.exports = { adminNames, useName, useSeen, clockState, pushAdd, pushView, pushWeek, pushSeen, PUSH_KEEP_DAYS, getState, setState, HEALTH_HOUR, HEALTH_DAILY_DAYS, healthDue, healthMail, health, tickStart, tickEnd, exportSeen, backupSeen, LIMITS, LEVELS, WATCH_HOUR, ERROR_GAP_MS, wib, levels, toAlert, usageMail, errorMail, record, recordError, measure, watch };
 
   },
   "./drill.js": function (module, exports, require) {

@@ -26,7 +26,7 @@ const PROOF = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91Jp
 async function seed(sql, legacy, now) {
   await sql.unsafe('create schema if not exists ' + SCH);
   await applySql(sql, 'set search_path to ' + SCH + ';\n' + fs.readFileSync(path.join(HERE, 'adapters', 'schema.sql'), 'utf8') + '\n' + fs.readFileSync(path.join(HERE, 'adapters', 'hq.sql'), 'utf8'));
-  for (const t of ['hq_log', 'hq_banners', 'hq_referrals', 'hq_code_uses', 'hq_codes', 'hq_perks', 'hq_history', 'hq_payments', 'hq_plans', 'hq_subs', 'hq_coaches', 'hq_settings', 'props', 'tenant_state', 'tenants', 'sheet_meta', 'sheet_rows', 'usage_daily', 'usage_errors', 'usage_state']) {
+  for (const t of ['hq_chat_templates', 'hq_notes', 'hq_use', 'hq_log', 'hq_banners', 'hq_referrals', 'hq_code_uses', 'hq_codes', 'hq_perks', 'hq_history', 'hq_payments', 'hq_plans', 'hq_subs', 'hq_coaches', 'hq_settings', 'props', 'tenant_state', 'tenants', 'sheet_meta', 'sheet_rows', 'usage_daily', 'usage_errors', 'usage_state']) {
     await sql.unsafe('delete from ' + SCH + '.' + t);
   }
   const pin = await legacy.hashSecret(PIN);
@@ -49,6 +49,12 @@ async function seed(sql, legacy, now) {
     await sql`insert into tenant_state (tenant_id, version, updated_at) values (${c[0]}, 5, ${new Date(now - c[5] * DAY - 3600e3)})`;
     await sql`insert into sheet_meta (tenant_id, sheet, version, n_rows) values (${c[0]}, 'MemberData', 1, ${c[4] + 1})`;
     await sql`insert into props (tenant_id, key, value) values (${c[0]}, 'ADMIN_PIN', '111111')`;
+    // Coach profile (name, WhatsApp) for the chat button; made-up numbers. Dimas has none.
+    await sql`insert into sheet_rows (tenant_id, sheet, row_no, cells) values (${c[0]}, 'Coaches', 1, ${sql.json(['ID', 'Nama Coach', 'No WA', 'Status Aktif'])}),
+      (${c[0]}, 'Coaches', 2, ${sql.json(['c1', 'Coach ' + c[1].split(' ')[0], c[0] === 'dimas' ? '' : '08120000000' + i, true])})`;
+    // Panel use: Claudia went quiet 9 days ago.
+    const used = c[0] === 'claudia' ? 9 : c[5];
+    await sql`insert into hq_use (slug, day, fn, n, last_at) values (${c[0]}, ${wib(now, -used)}, 'getAdminBootstrap', 4, ${new Date(now - used * DAY - 3600e3)})`;
   }
   const sub = (slug, tier, price, due, email, trial) => sql`insert into hq_subs (slug, tier, cycle, price, due, email, trial) values (${slug}, ${tier}, 'bulanan', ${price}, ${due}, ${email}, ${trial || ''})`;
   await sub('xnk', 'gratis', 0, '', 'pemilik@xnkcoach.id');
