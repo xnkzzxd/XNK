@@ -811,12 +811,13 @@
     var pi = (S.sys && S.sys.payInfo) || {}, pu = (S.sys && S.sys.payUsd) || {};
     openSheet('payinfo', 'Rekening & QRIS', '<div class="form"><div class="grid2">' + fld('Bank', '<input class="in" id="pi-bank" maxlength="40" value="' + esc(pi.bank || '') + '" placeholder="BRI">') + fld('Nomor rekening', '<input class="in num" id="pi-acc" inputmode="numeric" maxlength="40" value="' + esc(pi.account || '') + '">') + '</div>' +
       fld('Atas nama', '<input class="in" id="pi-holder" maxlength="80" value="' + esc(pi.holder || '') + '">') + fld('Link gambar QRIS', '<input class="in" id="pi-qris" type="url" maxlength="400" value="' + esc(pi.qris || '') + '" placeholder="https://… (opsional)">') +
-      // Phase AM: coaches abroad pay in dollars to PayPal and/or Wise.
-      '<div class="grid2">' + fld('PayPal (coach luar negeri)', '<input class="in" id="pi-paypal" type="url" maxlength="200" value="' + esc(pu.paypal || '') + '" placeholder="https://paypal.me/…">') + fld('Wise', '<input class="in" id="pi-wise" maxlength="80" value="' + esc(pu.wise || '') + '" placeholder="Email atau @tag">') + '</div></div>' + acts(['payinfo-save', 'Simpan']));
+      // Phase AM: coaches abroad pay in dollars to the same account by international transfer (Zan 25 Dec: SWIFT, no PayPal/Wise).
+      fld('Kode SWIFT (coach luar negeri)', '<input class="in" id="pi-swift" maxlength="11" autocapitalize="characters" spellcheck="false" value="' + esc(pu.swift || '') + '" placeholder="BRINIDJA">') + '</div>' + acts(['payinfo-save', 'Simpan']));
   }
   function payInfoSave() {
-    var data = { bank: v('pi-bank'), account: v('pi-acc'), holder: v('pi-holder'), qris: v('pi-qris'), paypal: v('pi-paypal'), wise: v('pi-wise') };
-    save('pusatPayInfoSave', [data], { patch: function () { if (S.sys) S.sys = Object.assign({}, S.sys, { payInfo: data, payUsd: { paypal: data.paypal, wise: data.wise } }); }, then: function () { load('sys', true); }, ok: 'Rekening disimpan dan dikirim ke coach.' });
+    var pu = (S.sys && S.sys.payUsd) || {};
+    var data = { bank: v('pi-bank'), account: v('pi-acc'), holder: v('pi-holder'), qris: v('pi-qris'), paypal: pu.paypal || '', wise: pu.wise || '', swift: v('pi-swift').toUpperCase() };
+    save('pusatPayInfoSave', [data], { patch: function () { if (S.sys) S.sys = Object.assign({}, S.sys, { payInfo: data, payUsd: { paypal: data.paypal, wise: data.wise, swift: data.swift } }); }, then: function () { load('sys', true); }, ok: 'Rekening disimpan dan dikirim ke coach.' });
   }
 
   // ── Events ─────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -20105,11 +20105,15 @@
         (copy ? '<button type="button" class="icon-btn plain" aria-label="Salin ' + h(k) + '" onclick="window.ppCopy(\'' + h(String(v).replace(/[^\d]/g, '')) + '\')">' + icon('copy') + '</button>' : '') + '</div>';
     };
     let to;
-    const usd = ppUsd() && pay && pay.usd && (pay.usd.paypal || pay.usd.wise) ? pay.usd : null;
+    const usd = ppUsd() && pay && pay.usd && (pay.usd.paypal || pay.usd.wise || pay.usd.swift) ? pay.usd : null;
     if (usd) {
+      // Phase AM: an international transfer to the owner's bank (Zan 25 Dec: BRI with SWIFT). OUR = the sender pays every fee.
       to = '<p class="group-label">Bayar ke</p><div class="card-flat pp-acc">' +
+        (usd.swift && pay.account ? (pay.bank ? kv('Bank', pay.bank) : '') + kv('Rekening', pay.account, true) + (pay.holder ? kv('Atas nama', pay.holder) : '') +
+          '<div class="pp-kv"><span>SWIFT</span><b>' + h(usd.swift) + '</b><button type="button" class="icon-btn plain" aria-label="Salin SWIFT" onclick="window.ppCopy(\'' + h(usd.swift) + '\', true)">' + icon('copy') + '</button></div>' : '') +
         (usd.paypal ? '<div class="pp-kv"><span>PayPal</span><b><a href="' + h(usd.paypal) + '" target="_blank" rel="noopener">' + h(String(usd.paypal).replace(/^https:\/\//, '')) + '</a></b></div>' : '') +
-        (usd.wise ? kv('Wise', usd.wise) : '') + '</div>';
+        (usd.wise ? kv('Wise', usd.wise) : '') + '</div>' +
+        (usd.swift && pay.account ? '<p class="pp-hint">Transfer bank internasional. Pilih biaya \u201cOUR\u201d supaya jumlahnya sampai utuh.</p>' : '');
     } else if (pay && (pay.account || pay.qris) && !ppUsd()) {
       to = '<p class="group-label">Transfer ke</p><div class="card-flat pp-acc">' +
         (pay.account ? (pay.bank ? kv('Bank', pay.bank) : '') + kv('Rekening', pay.account, true) + (pay.holder ? kv('Atas nama', pay.holder) : '') : '') +
@@ -20139,8 +20143,8 @@
   }
 
   window.ppRedo = function () { const r = pp.data.req; pp.tier = r.tier; pp.cycle = r.cycle; pp.b64 = ''; window.ppGo('pilih'); };
-  window.ppCopy = function (v) {
-    try { navigator.clipboard.writeText(v).then(function () { window.showToast('Nomor rekening disalin'); }, function () { window.showToast(v); }); } catch (e) { window.showToast(v); }
+  window.ppCopy = function (v, swift) {
+    try { navigator.clipboard.writeText(v).then(function () { window.showToast(swift ? 'Kode SWIFT disalin' : 'Nomor rekening disalin'); }, function () { window.showToast(v); }); } catch (e) { window.showToast(v); }
   };
   window.ppPickFile = function () { const i = $('pp-file'); if (i) { i.value = ''; i.click(); } };
   window.ppFile = function (input) {
