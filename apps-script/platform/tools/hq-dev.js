@@ -104,18 +104,6 @@ async function seedHealth(sql, now, sick) {
   if (sick) for (let i = 0; i < 14; i++) await err(3 + i * 3, 'fn:getPortalMore', 'sari');
   for (let i = 0; i < 7; i++) await sql`insert into usage_daily (day, calls, bytes) values (${wib(now, -i)}, ${[1240, 2110, 1980, 2304, 1650, 890, 1020][i]}, 1000000)`;
   const sub = (t, n, kind, who) => sql`insert into sheet_rows (tenant_id, sheet, row_no, cells) values (${t}, 'PushSubs', ${n}, ${sql.json(['s' + n, kind, who, 'https://push.example/' + n])})`;
-  // Vinna's use: sessions and workouts over 8 weeks, and some features (made-up IDs, no names).
-  const rowIn = (sheet, n, cells) => sql`insert into sheet_rows (tenant_id, sheet, row_no, cells) values ('vinna', ${sheet}, ${n}, ${sql.json(cells)})`;
-  let rn = 2;
-  for (let w = 0; w < 8; w++) for (let i = 0; i < [18, 16, 19, 12, 14, 9, 11, 7][w]; i++) {
-    const at = now - (w * 7 + i % 7) * DAY - 3600e3;
-    await rowIn('Schedules', rn, ['s' + rn, 'm' + i % 9, '', '', new Date(at).toISOString(), '', '', 'completed']);
-    if (i % 3) await rowIn('WorkoutLog', rn, ['w' + rn, 'm' + i % 9, wib(at, 0)]);
-    rn++;
-  }
-  for (const [fn, d] of [['completeSession', 12], ['saveWorkoutLog', 9], ['saveMemberProgram', 4], ['saveMemberMeasurement', 2], ['savePayment', 3], ['getPosterSlots', 1]]) {
-    for (let i = 0; i < d; i++) await sql`insert into hq_use (slug, day, fn, n) values ('vinna', ${wib(now, -i * 2)}, ${fn}, 1) on conflict do nothing`;
-  }
   await sub('xnk', 2, 'admin', 'owner'); await sub('xnk', 3, 'member', 'm1'); await sub('xnk', 4, 'member', 'm2'); await sub('vinna', 2, 'admin', 'c'); await sub('sari', 2, 'member', 'm9');
   await U.setState(sql, 'push:xnk', { days: { [wib(now)]: [38, 1, 0], [wib(now, -2)]: [51, 0, 1] } });
   await U.setState(sql, 'push:vinna', { days: { [wib(now, -1)]: [12, 0, 0] } });

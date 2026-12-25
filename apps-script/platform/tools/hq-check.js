@@ -48,8 +48,6 @@ async function run() {
       await page.selectOption('#ch-tpl', 'kabar');
       if (await page.getAttribute('#ch-go', 'href')) problems.push(tag + ': a text with {kabar} left can be opened');
       await page.click('.sheet-head [data-act="close"]');
-      await page.waitForSelector('.feats'); await page.evaluate(() => document.querySelector('.pick').scrollIntoView({ block: 'center' })); await page.evaluate(() => window.scrollBy(0, innerWidth < 900 ? 170 : 0)); await shot('22-pemakaian');
-      await page.locator('[data-act="act"][data-k="klien"]').click(); if (!await page.locator('[data-k="klien"][aria-pressed="true"]').count()) problems.push(tag + ': use number not picked');
       await page.locator('[data-act="note"][data-id]').first().click(); await page.waitForSelector('#nt-follow'); await shot('20-catatan');
       await page.click('.sheet-head [data-act="close"]');
       await page.click('[data-act="plan"]'); await page.waitForSelector('#pl-cycle');

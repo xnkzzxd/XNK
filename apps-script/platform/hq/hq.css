@@ -175,22 +175,6 @@ a.row { text-decoration: none; }
 .months [aria-pressed="true"] { color: var(--fg); }
 .months [aria-pressed="true"] i { background: var(--fg); }
 
-/* ── Coach page: use per week, features ── */
-.pick button { padding: 12px 14px; border-right: 1px solid var(--line); border-bottom: 2px solid var(--line); text-align: left; min-width: 0; }
-.pick button:last-child { border-right: 0; }
-.pick .big { display: block; color: var(--muted); }
-.pick [aria-pressed="true"] { border-bottom-color: var(--fg); }
-.pick [aria-pressed="true"] .big, .pick [aria-pressed="true"] .sub { color: var(--fg); }
-.weeks { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; padding: 14px 16px; align-items: end; }
-.weeks > div { display: flex; flex-direction: column; gap: 5px; text-align: center; font-size: .75rem; color: var(--muted); }
-.weeks i { display: block; border-radius: 3px; background: var(--border-strong); }
-.weeks .now { color: var(--fg); }
-.weeks .now i { background: var(--fg); }
-.feats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.feats > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; padding: 11px 16px; border-top: 1px solid var(--line); font-size: .875rem; }
-.feats > div:nth-child(-n+2) { border-top: 0; }
-.feats > div:nth-child(odd) { border-right: 1px solid var(--line); }
-
 /* ── Segmented bar (Uang) ── */
 .seg { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 4px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .seg button { min-height: 40px; border-radius: 10px; text-align: center; font-weight: 700; font-size: .875rem; color: var(--muted); }
