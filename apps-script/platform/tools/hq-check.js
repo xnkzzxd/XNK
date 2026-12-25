@@ -48,6 +48,8 @@ async function run() {
       await page.selectOption('#ch-tpl', 'kabar');
       if (await page.getAttribute('#ch-go', 'href')) problems.push(tag + ': a text with {kabar} left can be opened');
       await page.click('.sheet-head [data-act="close"]');
+      await page.locator('[data-act="note"][data-id]').first().click(); await page.waitForSelector('#nt-follow'); await shot('20-catatan');
+      await page.click('.sheet-head [data-act="close"]');
       await page.click('[data-act="plan"]'); await page.waitForSelector('#pl-cycle');
       await shot('4-ubah-paket');
       await page.click('[data-act="pick-tier"][data-tier="custom"]'); await shot('4b-custom');

@@ -40,7 +40,7 @@ async function seed(sql, legacy, now) {
     ['sari', 'Sari Fit Studio', 'sari@contoh.id', 22, 27, 2, 'signup'],
     ['andi', 'Andi', 'andi@contoh.id', 5, 2, 2, 'signup'],
     ['rina', 'Rina', 'rina@contoh.id', 2, 3, 0, 'signup'],
-    ['dimas', 'Dimas', 'dimas@contoh.id', 1, 0, 0, 'signup'],
+    ['dimas', 'Dimas', 'dimas@contoh.id', 4, 0, 0, 'signup'],
   ];
   for (const [i, c] of C.entries()) {
     const at = new Date(now - c[3] * DAY);
@@ -81,6 +81,8 @@ async function seed(sql, legacy, now) {
   await log('claudia', 'Coach daftar lewat undangan', 'sistem', 34 * 24); await log('claudia', 'Bayar Rp 249.000 dicatat (kode FOUNDING20)', 'owner', 4 * 24, true);
   await log('claudia', 'Mengundang rina', 'sistem', 48); await log('vinna', 'Diskon 20% · 3 tagihan', 'owner', 60, true);
   await log('sari', 'Akses gratis: Studio sampai ' + wib(now, 79) + ', lalu ditagih Studio (Gym mitra)', 'owner', 30, true);
+  await sql`insert into hq_notes (slug, text, follow, created_at) values ('sari', 'Tanya jadwal pindah ke paket Studio berbayar.', ${wib(now)}, ${new Date(now - 6 * DAY)}),
+    ('vinna', 'Mau tambah coach kedua bulan depan.', ${wib(now, 12)}, ${new Date(now - 2 * DAY)}), ('vinna', 'Suka fitur Kirim program.', '', ${new Date(now - 9 * DAY)})`;
   // A proof waiting from Claudia's panel (Bayar / naik paket).
   await sql`insert into props (tenant_id, key, value) values ('claudia', 'PLAN_PAY_REQ', ${JSON.stringify({ id: 'r1', status: 'menunggu', tier: 'pro30', cycle: 'bulanan', amount: 249000, at: new Date(now - 5 * 3600e3).toISOString() })})`;
 }

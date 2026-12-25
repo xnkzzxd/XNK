@@ -209,6 +209,36 @@ else {
     assert.equal((await call('hqCoach', 'budi')).log[0].what, 'Chat WhatsApp: Jatuh tempo');
   });
 
+  test('follow-up: notes with a day, no client, quiet coaches, rest after a chat', async () => {
+    const { call, clock } = await setup();
+    const DAY = 864e5, kinds = async () => (await call('hqHome')).todo.filter(t => ['ikuti', 'sepi', 'kosong'].includes(t.kind)).map(t => t.kind + ':' + t.slug).sort();
+    assert.deepEqual(await kinds(), [], 'nothing counted yet: nobody is called quiet');
+    await U.useSeen(sql, 'budi', 'getAdminBootstrap', new Date(clock.now()));
+    await sql`update sheet_meta set n_rows = 1 where tenant_id = 'cici'`;
+    assert.deepEqual(await kinds(), ['kosong:cici']);
+
+    let c = (await call('hqNoteSave', 'budi', { text: 'Telepon lagi', follow: day(clock.now(), 1) })).coach;
+    assert.deepEqual([c.notes[0].text, c.notes[0].done], ['Telepon lagi', false]);
+    const id = c.notes[0].id;
+    assert.deepEqual(await kinds(), ['kosong:cici'], 'not yet');
+    await assert.rejects(call('hqNoteSave', 'budi', { text: ' ' }), /Isi catatan/);
+    await assert.rejects(call('hqNoteSave', 'budi', { text: 'x', follow: '2026-99-01' }), /tidak valid/);
+    await assert.rejects(call('hqNoteSave', 'ani', { id, text: 'x' }), /tidak ditemukan/);
+
+    clock.set(clock.now() + 2 * DAY);
+    assert.ok((await call('hqHome')).todo.some(t => t.kind === 'trial' && t.slug === 'ani'), 'trial: 3 days left');
+    clock.set(clock.now() + 6 * DAY);
+    assert.deepEqual(await kinds(), ['ikuti:budi', 'kosong:cici', 'sepi:ani'], 'an open follow-up stands for the quiet row');
+    await call('hqNoteDone', 'budi', id);
+    assert.deepEqual(await kinds(), ['kosong:cici', 'sepi:ani', 'sepi:budi']);
+    await sql`insert into hq_log (at, slug, what, by, notified) values (${new Date(clock.now())}, 'budi', 'Chat WhatsApp: Lama tidak aktif', 'owner', false)`;
+    assert.deepEqual(await kinds(), ['kosong:cici', 'sepi:ani'], 'just contacted: rests a week');
+    clock.set(clock.now() + 8 * DAY);
+    assert.ok((await kinds()).includes('sepi:budi'));
+    c = (await call('hqNoteDelete', 'budi', id)).coach;
+    assert.equal(c.notes.length, 0);
+  });
+
   test('hq2: list, detail, home, money and system read the tables; bad token and unknown functions are refused', async () => {
     const { hq2, call, tok } = await setup();
     const list = (await call('hqCoaches')).coaches;
@@ -217,7 +247,7 @@ else {
     assert.equal(list[0].name, 'Budi');
     const home = await call('hqHome');
     assert.deepEqual([home.counts.bayar, home.counts.trial, home.counts.all], [2, 1, 3]);
-    assert.deepEqual(home.todo.map(x => x.kind + ':' + x.slug).sort(), ['tempo:cici', 'trial:ani']);
+    assert.deepEqual(home.todo.map(x => x.kind + ':' + x.slug).sort(), ['tempo:cici'], 'a trial shows from 3 days before its end');
     assert.equal(home.money.next30, 399000 + 249000);
     assert.deepEqual(home.growth.weeks.reduce((a, b) => a + b, 0), 3);
     assert.equal(home.capacity[0].pct, 40);
