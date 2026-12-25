@@ -68,12 +68,14 @@ Made from 25 of Zan's own old carousels ("that's for sure my type of content", 2
 
 ### Background remover (T-3658)
 
-"Can we have background remover for the meme too?" (Zan, 25 Dec). **Lepas latar** on an open meme (or a photo marked as agreed) saves the subject on white as a new cut-out under Potongan; the original stays. A picture put straight into Potongan goes the same way.
+"Can we have background remover for the meme too?" (Zan, 25 Dec). **Lepas latar** on an open meme (or a photo marked as agreed) opens the subject on white in **Rapikan**; Simpan stores it as a new cut-out under Potongan and the original stays. A picture put straight into Potongan is cut without that step.
 
 - Free and on the device: `konten/latar.js` runs a small model (U²-Net small, 320 × 320, Apache 2.0) with onnxruntime-web (MIT) in the page. **No picture is sent anywhere for it**, so the rule "photos and memes never go to an AI" (= an outside service) holds. Files in `konten/latar-1/` (licences in `LISENSI.txt`), about 8 MB over the network, fetched at the first use and kept for a year: **new files = a new folder number**. The page's CSP has `'wasm-unsafe-eval'` for it.
-- Steps: cut off empty caption bars (`noBars`), try the plain-background way (`whiten`), else model → drop loose bits → pull the edge to the picture (guided filter) → crop.
-- Limits, tried on 16 pictures: one clear subject comes out clean; crowded drawings (Batman slapping Robin) lose pieces, and a very close face (surprised Pikachu) can come out inverted. Then: Hapus.
-- Check: `tools/konten-check.js` (shots 46 and 47; `SHOW_BUSY=<picture>` uses a real one).
+- Steps: cut off empty caption bars (`noBars`), try the plain-background way (`whiten`), else model → drop loose pieces under 1/12 of the largest → pull the edge to the picture (guided filter) → crop.
+- The model looks four times (also mirrored and with dark parts lifted) and the best guess per point counts. One look missed dark clothes.
+- **Rapikan** (Zan, 25 Dec: a cropped jacket, a loose hand): a brush, Hapus or Kembalikan, three sizes, Urungkan (12 steps). Near its rim the brush only takes what looks like its middle, so it can go over an edge. Crumbs and pinholes of a stroke are cleaned up.
+- Limits, tried on 16 pictures: a dark jacket in front of a dark wall and things that touch the subject still need the brush; crowded drawings (Batman slapping Robin) need a lot of it. A bigger model (44 MB) was not better on these.
+- Check: `tools/konten-check.js` (shots 46 to 50; `SHOW_BUSY=<picture>` uses a real one, `CUT_DO` brushes it).
 
 The AI is told the 6 words. A longer title goes back to it once to be shortened; if it is still too long, the post names it under "Cek gaya". Coach posts (slides, caption, Threads) then go past an editor: every line that states a fact needs words copied from a chosen paper, and the server checks that those words are really there. A line without proof is rewritten, or named under "Cek gaya". The Story shows the first slide as a card.
 

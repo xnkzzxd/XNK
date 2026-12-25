@@ -1045,6 +1045,10 @@
       case 'p-ok': el.setAttribute('aria-checked', String(el.getAttribute('aria-checked') !== 'true')); break;
       case 'p-save': { var sok = t.el.querySelector('[data-act="p-ok"]'); picChange(call('kontenPicSave', t.o.item.id, { name: $('p-name').value, words: $('p-words').value, ok: !!sok && sok.getAttribute('aria-checked') === 'true' }), 'Disimpan.'); break; }
       case 'p-cut': cutPic(t.o.item, el); break;
+      case 'cut-way': press(el); t.o.cut.way(val); break;
+      case 'cut-size': press(el); t.o.cut.size(val); break;
+      case 'cut-undo': t.o.cut.undo(el); break;
+      case 'cut-save': t.o.cut.save(el); break;
       case 'p-del': if (!confirmed('pic' + t.o.item.id)) { toast('Ketuk lagi untuk menghapus gambar ini.'); break; } picChange(call('kontenPicRemove', t.o.item.id), 'Gambar dihapus.'); break;
       case 'kind': E.d.kind = val; press(el); break;
       case 'screens': openScreens(); break;
