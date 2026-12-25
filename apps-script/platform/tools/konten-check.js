@@ -45,7 +45,7 @@ function audit() {
 async function run() {
   fs.mkdirSync(OUT, { recursive: true });
   const problems = [], browser = await chromium.launch(), own = (n, png) => (process.env[n] ? fs.readFileSync(process.env[n]) : png);   // real pictures for screenshots to show: SHOW_SCREEN, SHOW_PHOTO, SHOW_MEME
-  const screen = own('SHOW_SCREEN', PNG(390, 844, [40, 90, 120])), photo = own('SHOW_PHOTO', PNG(900, 1200, [150, 110, 90])), meme = own('SHOW_MEME', PNG(1000, 800, [90, 90, 60])), lepas = own('SHOW_CUT', PNG(800, 900, [240, 180, 240], true));
+  const screen = own('SHOW_SCREEN', PNG(390, 844, [40, 90, 120])), photo = own('SHOW_PHOTO', PNG(900, 1200, [150, 110, 90])), meme = own('SHOW_MEME', PNG(1000, 800, [90, 90, 60])), lepas = own('SHOW_CUT', PNG(800, 900, [240, 180, 240], true)), busy = own('SHOW_BUSY', null);   // null = drawn in the page (scene below)
   const SIZES = [{ n: 'hp', w: 390, h: 844 }, { n: 'setengah', w: 716, h: 767 }, { n: 'laptop', w: 1366, h: 768 }];
   if (process.env.ONLY) SIZES.splice(0, 3, ...SIZES.filter(x => x.n === process.env.ONLY));
   const one = async (dev, scheme, port) => {
@@ -254,6 +254,31 @@ async function run() {
       await page.mouse.move(at.x + at.width * .7, at.y + at.height * .6); await page.mouse.down(); await page.mouse.move(at.x + at.width * .5, at.y + at.height * .6, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(150); assert.notEqual(await sum(), h0, 'dragging moves the cut-out');
       await sheet('[data-act="k-pic"]').click(); await page.waitForSelector('[data-act="p-one"]'); await shot('45-galeri-potongan'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
       await sheet('[data-act="k-save"]').click(); await page.waitForFunction(() => document.querySelectorAll('.pics [data-act="pic"]').length === 1 && !document.querySelector('.pics .up')); await sheet('.foot [data-act="close"]').click(); await idle();
+
+      // Background remover (T-3658): a meme with a busy background → its subject on white, saved as a cut-out; the meme stays. Runs in the page.
+      const scene = busy || Buffer.from((await page.evaluate(() => {   // a round yellow figure in front of a wall of stripes
+        const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 900; c.height = 700;
+        for (let i = 0; i < 30; i++) { x.fillStyle = ['#2f5d7c', '#3d6f8f', '#27506c'][i % 3]; x.fillRect(i * 30, 0, 30, 700); } x.fillStyle = '#4b3a2a'; x.fillRect(0, 560, 900, 140);
+        const dot = (a, b, r, f) => { x.fillStyle = f; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); }; x.fillStyle = '#c0392b'; x.fillRect(340, 430, 220, 270); dot(450, 300, 190, '#ffd23f'); dot(385, 260, 34, '#fff'); dot(515, 260, 34, '#fff'); dot(390, 262, 15, '#111'); dot(510, 262, 15, '#111'); x.fillStyle = '#7a1f1f'; x.fillRect(380, 370, 140, 24);
+        return c.toDataURL('image/png').split(',')[1];
+      })), 'base64'), cuts = (await lib('lepas')).length, asked = [];
+      page.on('request', r => { if (/latar-1/.test(r.url())) asked.push(r.url().split('/').pop()); });
+      await tap('[data-tab="home"]'); await send('drop', file('Si kuning.png', scene)); await page.waitForSelector('[data-act="p-cut"]'); await shot('46-lepas-latar'); assert.deepEqual(asked, [], 'the model is fetched only when used');
+      await sheet('[data-act="p-cut"]').click(); await page.waitForSelector('.cut-view', { timeout: 60000 }); await page.waitForTimeout(300); await shot('47-rapikan');
+      // The brush: erase a spot, undo it, erase again; bring it back; the picture must follow each time.
+      const spot = (fx, fy) => page.evaluate(([a, b]) => { const c = document.querySelector('.cut-view'); return [...c.getContext('2d').getImageData(c.width * a | 0, c.height * b | 0, 1, 1).data].slice(0, 3).join(); }, [fx, fy]);
+      const swipe = async (a, b, c, d) => { const r = await page.locator('.cut-view').boundingBox(); await page.mouse.move(r.x + r.width * a, r.y + r.height * b); await page.mouse.down(); await page.mouse.move(r.x + r.width * c, r.y + r.height * d, { steps: 6 }); await page.mouse.up(); };
+      if (!busy) {
+      const kept = await spot(.5, .3); assert.notEqual(kept, '255,255,255'); await swipe(.42, .3, .58, .3); assert.equal(await spot(.5, .3), '255,255,255', 'erased');
+      await sheet('[data-act="cut-undo"]').click(); assert.equal(await spot(.5, .3), kept, 'undone'); assert.equal(await sheet('[data-act="cut-undo"]').isDisabled(), true);
+      await swipe(.42, .3, .58, .3); await sheet('[data-act="cut-way"][data-v="on"]').click(); assert.notEqual(await spot(.5, .3), '255,255,255', 'what is gone shows faintly'); await swipe(.42, .3, .58, .3); assert.equal(await spot(.5, .3), kept, 'brought back'); await shot('48-kembalikan');
+      }
+      if (process.env.CUT_DO) for (const [way, size, pts] of JSON.parse(process.env.CUT_DO)) { await sheet(`[data-act="cut-way"][data-v="${way}"]`).click(); await sheet(`[data-act="cut-size"][data-v="${size}"]`).click(); for (const p of pts) await swipe(...p); await shot('49-' + way); }
+      await sheet('[data-act="cut-save"]').click(); await page.waitForFunction(() => /^(?!Melepas|Beri nama).+/.test(document.getElementById('toast').textContent) && document.getElementById('toast').className.includes('show'), null, { timeout: 60000 }); assert.equal(await page.locator('#toast').textContent(), 'Tersimpan di Potongan.'); assert.equal(await sheet('#p-name').inputValue(), 'Si kuning'); assert.equal(await sheet('[data-act="p-cut"]').count(), 0); await page.waitForFunction(() => document.querySelector('.view-img').naturalWidth > 240); await shot('50-lepas-hasil');
+      assert.ok(asked.includes('u2netp.onnx')); assert.equal((await lib('lepas')).length, cuts + 1); assert.ok((await lib('meme')).some(x => x.name === 'Si kuning'), 'the meme itself stays');
+      const seen = await page.evaluate(() => { const im = document.querySelector('.view-img'), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = im.naturalWidth; c.height = im.naturalHeight; x.drawImage(im, 0, 0); const at = (a, b) => [...x.getImageData(c.width * a | 0, c.height * b | 0, 1, 1).data].slice(0, 3); return [at(.01, .01), at(.5, .25)]; });
+      if (!busy) { assert.ok(seen[0].every(v => v > 240), 'the corner is white: ' + seen[0]); assert.ok(seen[1][0] > 200 && seen[1][2] < 130, 'the figure is kept: ' + seen[1]); }
+      await esc(1); await esc(0);
 
       // Delete asks first; then log out clears the device.
       await tap('[data-tab="home"]'); await page.locator('#view [data-act="post"]', { hasText: 'Ide tanpa sinyal' }).click(); await sheet('[data-act="del"]').click(); await shot('13-hapus'); await sheet('[data-act="del-go"]').click();

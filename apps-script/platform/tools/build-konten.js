@@ -17,6 +17,7 @@ const ENGINE = 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine
 const ENGINE_RE = /^(https:\/\/[a-z0-9]+\.supabase\.co|http:\/\/(?:localhost|127\.0\.0\.1):\d+)\/functions\/v1\/xnk-engine\/$/;
 const ICONS = ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'badge-96.png'];
 const FONTS = ['montserrat-latin-800-normal.woff2', 'montserrat-latin-900-normal.woff2', 'kalam-latin-700-normal.woff2'];   // carousel slides (SIL Open Font License)
+const CUT = 'latar-1';   // background remover (konten/latar.js), loaded only at first use; licences in LISENSI.txt
 const FROM = '// ── warna:', TO = '// ── isi tiap jenis ──';
 
 /** The drawing helpers of the coach posters: the block between two headings, taken as it is. */
@@ -41,11 +42,11 @@ function kontenFiles(opts) {
   const card = path.join(HERE, 'app', 'app-card.js');   // T-3550: "Aplikasi Android" card, empty outside the app
   const newVersion = fs.readFileSync(path.join(ROOT, 'new-version.js'), 'utf8');   // T-3550: "Versi baru siap" on a page left open
   const js = [read('rules.js'), read('slides.js'), read('poster.js').split('__PRICES__').join(JSON.stringify(prices())).split('/*__POSTER_HELPERS__*/').join(helpers()),
-    fs.existsSync(card) ? fs.readFileSync(card, 'utf8') : '', newVersion, read('konten.js').split('/*__ISI__*/').join(read('isi.js')).split('/*__RISET__*/').join(read('riset.js')).split('/*__SERET__*/').join(read('seret.js'))].filter(Boolean).join('\n');
+    fs.existsSync(card) ? fs.readFileSync(card, 'utf8') : '', newVersion, read('konten.js').split('/*__ISI__*/').join(read('isi.js')).split('/*__RISET__*/').join(read('riset.js')).split('/*__SERET__*/').join(read('seret.js')).split('/*__LATAR__*/').join(read('latar.js'))].filter(Boolean).join('\n');
   if (/__[A-Z]+__/.test(js.replace('window.__TAURI__', ''))) throw new Error('build-konten: penanda tersisa di konten.js.');
   const v = crypto.createHash('sha256').update(css + js).digest('hex').slice(0, 10);
   const origin = engine.replace(/^(https?:\/\/[^/]+).*$/, '$1');
-  const csp = ["default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com",
+  const csp = ["default-src 'none'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: " + origin + ' https://xnk.my.id', "media-src 'self' blob: " + origin + ' https://xnk.my.id', "connect-src 'self' " + origin + ' https://xnk.my.id', "worker-src 'self'", "manifest-src 'self'", "base-uri 'none'", "form-action 'none'"].join('; ');
   let html = read('index.html');
   for (const [k, val] of Object.entries({ __CSP__: csp, __ENGINE__: engine + 'konten', __V__: v })) html = html.split(k).join(val);
@@ -59,9 +60,10 @@ function kontenFiles(opts) {
       assets: { directory: '.', not_found_handling: 'single-page-application' }}, null, 2) + '\n',
     '.assetsignore': 'wrangler.jsonc\n.assetsignore\n.git\n',
     'robots.txt': 'User-agent: *\nDisallow: /\n',
-    '_headers': '/*\n  X-Robots-Tag: noindex, nofollow\n  X-Frame-Options: DENY\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n/index.html\n  Cache-Control: no-cache\n/sw.js\n  Cache-Control: no-cache\n' };
+    '_headers': '/*\n  X-Robots-Tag: noindex, nofollow\n  X-Frame-Options: DENY\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n/index.html\n  Cache-Control: no-cache\n/sw.js\n  Cache-Control: no-cache\n/' + CUT + '/*\n  Cache-Control: public, max-age=31536000, immutable\n' };
   for (const n of ICONS) files[n] = fs.readFileSync(path.join(ROOT, n));
   for (const n of FONTS) files['fonts/' + n] = fs.readFileSync(path.join(SRC, 'fonts', n));
+  for (const n of fs.readdirSync(path.join(SRC, CUT))) files[CUT + '/' + n] = fs.readFileSync(path.join(SRC, CUT, n));
   return { files, version: v };
 }
 
