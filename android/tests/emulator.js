@@ -218,8 +218,18 @@ async function webview(app, code) {
   const still = await here(app);
   check(app.name, 'page stays after WhatsApp', still.startsWith(app.home), still);
 
-  // Marks in the page, not the address: XNK Konten tidies its address on every load.
-  await onPage(app, 'window.__lama = 1, setTimeout(function () { var u = new URL(location.href); u.searchParams.set("uji", "1"); location.href = u.href; }, 100), 1');
+  // Marks in the page, not the address: XNK Konten tidies its address on every load. The page moves on a real tap:
+  // after a scripted move the WebView may treat the first page as skippable, and back then leaves the app.
+  await onPage(app, `(function () {
+    window.__lama = 1;
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#fff';
+    d.addEventListener('click', function () { var u = new URL(location.href); u.searchParams.set('uji', '1'); location.href = u.href; }, { once: true });
+    (document.querySelector('dialog[open]') || document.body).appendChild(d);
+    return 1;
+  })()`);
+  await sleep(1000);
+  sh('input tap 540 1200');
   const moved = await until(() => onPage(app, 'document.readyState === "complete" && !window.__lama && (window.__baru = 1)'), 60000);
   sh('input keyevent KEYCODE_BACK');
   const back = await until(() => onPage(app, 'document.readyState === "complete" && !window.__baru && location.href'), 30000);
