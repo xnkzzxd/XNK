@@ -282,6 +282,7 @@ else {
 
   test('hq: daily check at 06:00 WIB emails the owner only on problems (reminder H-7/H-1 to the coach)', async () => {
     const N = network();
+    N.coach(1, { lib: { hash: 'h', commit: 'engine' } });   // not the newest Library tag: not a problem any more
     N.coach(2, { triggers: { runReminderTick: 0 } });
     let t = Date.UTC(2026, 11, 13, 22, 30);   // 05:30 WIB
     const props = seedProps();
@@ -294,6 +295,7 @@ else {
     const owner = mails.filter(m => m.to === 'pemilik@contoh.id' && /perlu dicek/.test(m.subject));
     assert.equal(owner.length, 1);
     assert.match(owner[0].text, /vinna: Trigger pengingat tidak terpasang/);
+    assert.doesNotMatch(owner[0].text, /Library|claudia:/);
     assert.ok(mails.some(m => /jatuh tempo besok/.test(m.subject)), 'H-1 reminder');
     assert.equal((await hq.tick()).daily, undefined, 'once a day');
     const h = await sql`select count(*)::int n from hq_history where day = '2026-12-14'`;
@@ -542,6 +544,14 @@ else {
     assert.equal(u.data.coaches.filter(c => c.slug === 'budi')[0].out, null);
     // Again, then the daily check warns 3 days before and deletes on day 30.
     assert.equal((await call('pusatLeave', tok, 'budi', 'budi')).ok, true);
+    // A closed coach's server refuses every call: no daily noise about it until 3 days before the deletion.
+    const open = N.coaches[ENG].fn;
+    N.coaches[ENG].fn = () => ({ ok: false, error: 'Akun coach ini sudah ditutup.' });
+    t = Date.UTC(2027, 0, 5, 0, 0);
+    const n0 = mails.length;
+    assert.ok((await hq.tick()).daily, 'the daily check ran');
+    assert.ok(!mails.slice(n0).some(m => /budi/.test(m.text)));
+    N.coaches[ENG].fn = open;
     t = Date.UTC(2027, 0, 9, 0, 0);   // 07:00 WIB, 9 Jan (3 days left)
     await hq.tick();
     assert.ok(mails.some(m => /perlu dicek/.test(m.subject) && /budi: .*Data coach dihapus permanen pada 2027-01-12/.test(m.text)));
