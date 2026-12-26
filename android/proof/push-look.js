@@ -53,7 +53,8 @@ const SHOW = kind => `(async () => {
   }
   console.log('worker', await until(() => page('navigator.serviceWorker.getRegistration().then(r => r && r.active && r.scope)'), 60000), 'permission', await page('Notification.permission'));
   if (await page('Notification.permission') !== 'granted') {
-    page('Notification.requestPermission()').catch(() => {}); await sleep(5000); shot('ask');
+    page('Notification.requestPermission()').catch(() => {}); await sleep(5000); shot('ask'); sh('rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml');
+    const q = sh('cat /sdcard/u.xml').match(/text="Allow"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/); if (q) sh('input tap ' + ((+q[1] + +q[3]) >> 1) + ' ' + ((+q[2] + +q[4]) >> 1)); await sleep(3000); shot('ask2');
     console.log('permission now', await page('Notification.permission'));
   }
   for (const kind of ['data', 'blob', 'https']) {
