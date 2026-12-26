@@ -2,6 +2,7 @@ package id.my.xnkbooking.book;
 
 import android.app.Notification;
 import android.app.NotificationManager;
+import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.util.Log;
 
@@ -18,7 +19,9 @@ public class XnkDelegation extends DelegationService {
             Log.i("XNK", "notif " + tag + " silent=" + silent);
             if (String.valueOf(tag).contains(XnkRest.TAG)) return XnkRest.fromBrowser(this, tag, id, n, silent);
             Notification.Builder b = Notification.Builder.recoverBuilder(this, n);
-            b.setSmallIcon(R.drawable.ic_notif).setSubText(null);   // our bell instead of the browser's logo, no web address
+            // Our bell instead of the browser's logo, no web address. The icon names this app's package: the recovered builder
+            // works in the browser's, where our number means nothing, and the phone removes a message without a valid icon.
+            b.setSmallIcon(Icon.createWithResource(this, R.drawable.ic_notif)).setSubText(null);
             if (Build.VERSION.SDK_INT >= 26) b.setChannelId(XnkChannels.pick(this, tag, silent));
             else XnkChannels.old(this, b, silent);
             if (!XnkPush.enabled(this)) return false;

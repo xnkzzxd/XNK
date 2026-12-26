@@ -326,6 +326,9 @@ async function notifInChrome(app) {
   await show('Info', { body: 'Tanpa suara', tag: 'info-uji', silent: true });
   b = await until(() => note(app, 'info-uji'), 15000);
   check(app.name, 'notifications: silent stays silent', channelOf(b) === 'xnk-senyap', head(b));
+  await sleep(3000);   // the phone draws them now, and removes the ones it can't draw
+  check(app.name, 'notifications: both are still there', !!note(app, 'sesi-uji') && !!note(app, 'info-uji'), notes(app).map(head).join(' | '));
+  await shadeShot(app.key + '-pesan');
   const rest = ms => show('Istirahat · 10.42', { body: 'Squat (Barbell) · set 3 · 80 kg × 8', tag: 'xnk-istirahat', silent: true, renotify: false, ms,
     actions: [{ action: 'tambah', title: '+15 detik' }, { action: 'lewati', title: 'Lewati' }] });
   await rest(60000);
