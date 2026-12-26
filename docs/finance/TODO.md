@@ -130,6 +130,47 @@ Complaints: the page is slow to open, the bill detail is slow, Lunasi is slow, a
 
 The upgrade plan (5 waves) is complete.
 
+## H12: Keuangan ringkas (plan 2026-12-26, tasks T-3800+)
+
+Why (Zan, 26 Dec): "it still feels like we just dump it all here and then expect the user to scroll down into the abyss".
+Measured on a phone (390 × 844, 6 sample clients): Ringkasan 2.4 screens, Analisis 4.7; unpaid bills are listed in three places.
+
+Zan's 20 interview answers:
+
+1. Used equally for: who owes me, how much I made, recording money. One short block each.
+2. First screen on a phone = **one screen, no scrolling**, however many clients.
+3. Dark card: Masuk big, Laba and Belum dibayar small.
+4. Under it one row per kind of job (max 4): Cek bukti bayar, Telat, Jatuh tempo minggu ini, Perpanjangan. Count + total; empty rows hide.
+5. A job row opens a sheet with only those clients.
+6. Three pages: **Tagihan, Transaksi, Laporan**. Transaksi = in and out in one list by date (Semua / Masuk / Keluar).
+7. Laporan = profit chart, then rows with one number each; a row opens its own page.
+8. Out of Laporan: Daftar tunggakan, Uang perpanjangan, Metode bayar, Sampai lunas (data stays).
+9. Tagihan: full-width switch Telat / Belum bayar / Lunas.
+10. Unpaid row: WA and Lunasi as two small icons.
+11. Card buttons: Uang masuk, Uang keluar.
+12. Uang masuk: pick an unpaid client (search) → amount filled in → method → done; Pemasukan lain at the bottom.
+13. Uang keluar: amount + category; the rest under Lainnya.
+14. Laptop: jobs left, names of the chosen job right, always open; no chart.
+15. Monthly target as a thin bar on the card, hidden until set.
+16. It is separate from the estimate target in Beranda Coach (counts money received).
+17. Eye button hides every amount in Keuangan, remembered on the device.
+18. Remember the last WA reminder per bill ("Ditagih 3 hari lalu"); not yet reminded first.
+19. Bill detail: Sisa big with a paid bar, buttons near the top, other numbers in one line, client history folded.
+20. Free / Starter: only what they have + one locked row "Laporan & pengeluaran · Pro".
+
+Defaults chosen by Claude (say so if Zan asks): a bill with a proof waiting is only in Cek bukti bayar, not in Telat; "minggu ini" = due within 7 days; the target shows only to the account owner.
+
+| | ID | Task | Done when |
+| --- | --- | --- | --- |
+| [~] | T-3800 | **First screen**: part `ringkasan-keuangan`, dark card (3 numbers, eye, target bar, Uang masuk / Uang keluar), job rows, three page tiles on phones; job sheet `#sheet-fin-job`; two panes from 768 px. `FIN_TARGET` (settings `finance.target`, `getFinancePage.target`, owner only). | Fits 390 × 844 with all 4 jobs; Zan approves the screenshots. |
+| [ ] | T-3801 | **Transaksi**: one list from payments + expenses, by day, switch Semua / Masuk / Keluar, Rutin behind one row, Arsip in the menu. | One page replaces Pembayaran and Pengeluaran. |
+| [ ] | T-3802 | **Tagihan**: switch Telat / Belum bayar / Lunas, low rows with two icons; search and Pilih stay; Arsip in the menu. | ≥ 8 bills on one phone screen. |
+| [ ] | T-3803 | **Laporan**: chart + rows, one page per report (sheet on phones), four reports removed. | Fits one phone screen. |
+| [ ] | T-3804 | **Uang masuk / Uang keluar** short forms. | A payment for an open bill = 3 taps after opening. |
+| [ ] | T-3805 | **Last reminder**: Tagihan column `Ditagih Pada` (appended), admin `markBillReminded` (write, coach scope), shown on rows, not yet reminded first. | Tests in `finance.test.js`, `coach-scope.test.js`. |
+| [ ] | T-3806 | **Bill detail** short. | Buttons visible without scrolling on a phone. |
+| [ ] | T-3807 | Eye button on every Keuangan amount, Free / Starter pass, both languages, browser-check, docs, "Yang baru". | All checks green, Zan approves all screenshots before the merge. |
+
 ## After H
 
 - Update [../Agent.md](../Agent.md) §7, `apps-script/README.md` (Indonesian) and the root `README.md`, and tick the boxes above.

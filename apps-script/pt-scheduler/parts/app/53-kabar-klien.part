@@ -117,5 +117,3 @@
   window.hadirHtml = function (s) {
     return window.hadirState(s) === 'ya' ? '<span class="kb-ya" role="img" aria-label="Klien datang" title="Klien datang">' + icon('check') + '</span>' : '';
   };
-})();
-</script>

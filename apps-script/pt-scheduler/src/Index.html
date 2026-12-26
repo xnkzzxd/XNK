@@ -547,6 +547,22 @@
       <div class="sheet-foot"><button type="submit" form="form-fin-bulk" class="btn btn-primary btn-lg btn-block" id="fin-bulk-go" disabled>Ya, lunasi</button></div>
     </div>
 
+    <div class="sheet hide" id="sheet-fin-job" role="dialog" aria-modal="true" aria-labelledby="sheet-fin-job-t">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="sheet-fin-job-t">Telat</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <div class="sheet-body" id="fr-job-body"></div>
+    </div>
+
+    <div class="sheet hide" id="sheet-fin-target" role="dialog" aria-modal="true" aria-labelledby="sheet-fin-target-t">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="sheet-fin-target-t">Target uang masuk</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <form class="sheet-body stack" id="form-fin-target" onsubmit="window.frTargetSave(event)">
+        <div class="field"><label class="label" for="fr-target-in">Per bulan</label><input class="input" type="text" inputmode="numeric" id="fr-target-in" autocomplete="off" oninput="window.finFmt(this)" placeholder="15.000.000"></div>
+        <p class="hint err-msg" id="fr-target-err" role="alert" style="display:block"></p>
+      </form>
+      <div class="sheet-foot"><button type="button" class="btn btn-outline btn-lg hide" id="fr-target-del" onclick="window.frTargetSave(null, true)">Hapus</button><button type="submit" form="form-fin-target" class="btn btn-primary btn-lg grow">Simpan</button></div>
+    </div>
+
     <div class="sheet hide" id="sheet-fin-wa" role="dialog" aria-modal="true" aria-labelledby="sheet-fin-wa-t">
       <div class="sheet-handle"></div>
       <div class="sheet-head"><h2 class="sheet-title" id="sheet-fin-wa-t">Tagih lewat WA</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>

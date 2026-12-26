@@ -461,7 +461,7 @@
   // pengeluaran 6 bulan, info bayar terisi; ?keuangandasar = sama, paket coach Free (Keuangan dasar saja).
   if (/[?&]keuangan(dasar)?\b/.test(location.search)) {
     if (/[?&]keuangandasar\b/.test(location.search)) { props.HUB_SECRET = 'd'.repeat(40); props.XNK_PLAN = JSON.stringify({ tier: 'free', upgradeWa: '6281200000000' }); }
-    seed('updateAppSettings', token, { finance: { enabled: true, payBank: 'BCA', payNumber: '1234567890', payName: 'Coach Demo' } });
+    seed('updateAppSettings', token, { finance: { enabled: true, payBank: 'BCA', payNumber: '1234567890', payName: 'Coach Demo', target: 15000000 * USDF } });
     var now = new Date().toISOString();
     var bill = function (id, c, pkg, price, day, due) {
       seed('_finAppend_', 'Tagihan', { 'ID Tagihan': id, 'Transaksi ID': 'TX-' + id, 'Member ID': c[0], 'Nama Klien': c[1], 'Paket ID': pkg, 'Nama Paket': pkgName[pkg], 'Coach ID': 'C-1',

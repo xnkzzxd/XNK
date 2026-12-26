@@ -3,13 +3,13 @@
 One line per phase: letter, topic, folder, task range, status. Status: **built** · **pending** (paused by the owner) · **redo** (plan being rewritten in another session) · **backlog** (not built, not scheduled).
 Task status in every `TODO.md`: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` deferred or dropped by the owner.
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, voice, content pillars, visual rules): [brand/](brand/README.md).
-Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AT**; the next free range is **T-3800**.
+Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AT**; the next free range is **T-3820**.
 
 | Phase | Topic | Folder | Tasks | Status |
 | --- | --- | --- | --- | --- |
 | A–D, F, G | Settings, price list, reminders, progress tracker, landing, classes | [Task.md](Task.md) (PRD, Design) | T-100…T-185, T-250… | built (T-140…T-144 backlog, T-310 in the BookingPT repo) |
 | E | Coach hub, profile, client care | [coach/](coach/) | T-200+ | built (T-260…T-285 backlog) |
-| H | Keuangan | [finance/](finance/) | T-400+ | built |
+| H | Keuangan | [finance/](finance/) | T-400+, T-3800…T-3819 | built; short version (H12) in progress |
 | I | Coach–client loop | [loop/](loop/) | T-600+ | built |
 | J | Client tabs | [portal/](portal/) | T-700+ | built |
 | L, M, O | Exercise library, live logger, Latihan ala Hevy | [workout/](workout/) | T-800+, T-840+, T-860+ | built, **redo** |
