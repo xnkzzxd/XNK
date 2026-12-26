@@ -114,7 +114,7 @@ clasp pull
 - `clasp pull` saves server files as `.js`. Rename them back to `.gs` (`Kode.js` → `Kode.gs`) before committing, or the repo ends up with both.
 - Windows PowerShell 5 doesn't accept `&&`. Run commands one per line.
 - clasp version must match the deploy robot: `@google/clasp@2.4.2`.
-- Apps Script keeps at most **200 versions**. When the deploy fails with "limit of 200 versions" (the workflow says "Batas 200 versi Apps Script"), the code was pushed but `/exec` did not change: open the project → Project history → delete old versions (never the one the deployment uses), then re-run the **PT Scheduler** workflow. The API cannot delete versions.
+- Apps Script keeps at most **200 versions**. When it is full, the **PT Scheduler** run stays green with the warning "Batas 200 versi Apps Script" (also in the run summary): the code was pushed but the old `/exec` did not change, and the pages still publish (the live pages use the Supabase engine; the Apps Script app is only a backup). To refresh the backup: open the project → Project history → delete old versions (never the one the deployment uses), then re-run the workflow. The API cannot delete versions. Any other deploy error still fails the run and stops the pages.
 
 ## 7. Current state (2026-10-28)
 
