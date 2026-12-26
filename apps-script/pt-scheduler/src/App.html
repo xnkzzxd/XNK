@@ -3521,7 +3521,7 @@
       '<div class="tl-card interactive" role="button" tabindex="0" onclick="window.openScheduleDetail(\'' + h(s.id) + '\')" onkeydown="if(event.key===\'Enter\')this.click()">' +
         '<div class="row-between"><span class="li-title truncate">' + h(isAvailable(s) ? 'Slot tersedia' : opts.inProfile ? (s.notes || 'Sesi latihan') : s.title) + '</span>' + window.hadirHtml(s) + info.pill + '</div>' +
         '<span class="li-sub">' + (window.isSoloCoach() ? '' : icon('dumbbell', 'style="width:13px;height:13px;vertical-align:-2px"') + ' ' + h(s.coachName || 'Belum ada coach')) +
-          (opts.showDate ? (window.isSoloCoach() ? '' : ' · ') + h(fmtShort(d)) : '') + (live ? ' · Berlangsung' : '') + '</span>' +
+          (opts.showDate ? (window.isSoloCoach() ? '' : ' · ') + h(fmtShort(d)) : '') + (live ? ' · Berlangsung' : '') + (window.hadirState(s) === 'tanya' ? (opts.showDate || !window.isSoloCoach() ? ' · ' : '') + '<span class="kb-tanya">Belum jawab</span>' : '') + '</span>' +
         actions +
       '</div></div>';
   }
@@ -8881,6 +8881,7 @@
     noteSched = s;
     ['sn-dilatih', 'sn-fokus', 'sn-rpe', 'sn-pribadi', 'sn-pesan'].forEach(k => { $(k).value = ''; });
     $('sn-pesan-field').classList.toggle('hide', !(afterDone && window.kabarOn));   // Fase AS: ikut notifikasi sesi selesai
+    $('sn-hint').textContent = afterDone && window.kabarOn ? 'Klien hanya melihat "Yang dilatih", "Fokus berikutnya", dan pesan ini.' : 'Klien hanya melihat "Yang dilatih" dan "Fokus berikutnya".';
     $('sn-err').textContent = '';
     $('sn-who').textContent = s.title + ' · ' + fmtShort(new Date(s.start)) + ' ' + fmtTime(new Date(s.start));
     $('sn-title').textContent = afterDone ? 'Sesi selesai: catat sesi' : 'Catatan sesi';
@@ -23648,7 +23649,7 @@ window.trDeep = function trDeep(v) {
   }
   function kbBtns(big) {
     const k = big ? ' btn-lg' : '';
-    return '<div class="btn-row"><button type="button" class="btn btn-outline' + k + '" onclick="window.kabarLater()">Nanti</button><button type="button" class="btn btn-primary' + k + '" onclick="window.kabarYes()">Ya, ingatkan saya</button></div>';
+    return '<div class="kb-btns"><button type="button" class="btn btn-outline' + k + '" onclick="window.kabarLater()">Nanti</button><button type="button" class="btn btn-primary' + k + '" onclick="window.kabarYes()">Ya, ingatkan saya</button></div>';
   }
   /** Sesudah klien booking: tawarkan pengingat. false = tidak perlu bertanya (pemanggil menawarkan kalender). */
   window.kabarAsk = function (ids) {
@@ -23731,7 +23732,7 @@ window.trDeep = function trDeep(v) {
     const t = kb.pic.t, q = h(kb.id);
     if (t === 'latihan' || t === 'tiket') {
       kbFootSet('<div class="btn-row"><button type="button" class="btn btn-outline btn-lg" onclick="window.kabarUbah()">' + icon('calendar-clock') + 'Ubah jadwal</button>' +
-        (kb.hadir === 'ya' ? '<button type="button" class="btn btn-secondary btn-lg" id="kb-datang" disabled>' + icon('check') + 'Sampai jumpa</button>'
+        (kb.hadir === 'ya' ? '<button type="button" class="btn btn-secondary btn-lg" id="kb-datang" disabled>Sampai jumpa</button>'
           : '<button type="button" class="btn btn-primary btn-lg" id="kb-datang" onclick="window.kabarDatang(\'' + q + '\')">Saya datang</button>') + '</div>');
     } else kbFootSet(t === 'paket' ? '<button type="button" class="btn btn-outline btn-lg btn-block" onclick="window.closeModal();setTimeout(window.openRenewSheet,460)">' + icon('repeat') + 'Perpanjang</button>' : '');
   }
@@ -23751,8 +23752,7 @@ window.trDeep = function trDeep(v) {
   };
   window.hadirLabel = function (s) { const x = window.hadirState(s); return x === 'ya' ? 'Klien datang' : x === 'tanya' ? 'Belum jawab' : ''; };
   window.hadirHtml = function (s) {
-    const x = window.hadirState(s);
-    return x === 'ya' ? '<span class="kb-ya" role="img" aria-label="Klien datang" title="Klien datang">' + icon('check') + '</span>' : x === 'tanya' ? '<span class="kb-tanya">belum jawab</span>' : '';
+    return window.hadirState(s) === 'ya' ? '<span class="kb-ya" role="img" aria-label="Klien datang" title="Klien datang">' + icon('check') + '</span>' : '';
   };
 })();
 </script>

@@ -7,6 +7,7 @@
     noteSched = s;
     ['sn-dilatih', 'sn-fokus', 'sn-rpe', 'sn-pribadi', 'sn-pesan'].forEach(k => { $(k).value = ''; });
     $('sn-pesan-field').classList.toggle('hide', !(afterDone && window.kabarOn));   // Fase AS: ikut notifikasi sesi selesai
+    $('sn-hint').textContent = afterDone && window.kabarOn ? 'Klien hanya melihat "Yang dilatih", "Fokus berikutnya", dan pesan ini.' : 'Klien hanya melihat "Yang dilatih" dan "Fokus berikutnya".';
     $('sn-err').textContent = '';
     $('sn-who').textContent = s.title + ' · ' + fmtShort(new Date(s.start)) + ' ' + fmtTime(new Date(s.start));
     $('sn-title').textContent = afterDone ? 'Sesi selesai: catat sesi' : 'Catatan sesi';

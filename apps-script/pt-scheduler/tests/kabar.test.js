@@ -142,7 +142,7 @@ function done(t, log) {
   const start = new Date(Date.now() - 2 * HOUR);
   t.env.sheet('Schedules').rows.push(['SCH-DONE', 'PT-A', 'Ani', '', start.toISOString(), new Date(start.getTime() + HOUR).toISOString(), '', 'read', 'C-1', 'Rizky', '', '']);
   const day = start.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
-  if (log) t.env.call('saveWorkoutLog', t.admin, 'PT-A', day, '', [{ gerakan: 'Bench Press (Barbell)', sets: [{ berat: 40, rep: 10, jenis: 'w' }, { berat: 60, rep: 8 }, { berat: 60, rep: 8 }] }]);
+  if (log) t.env.call('saveWorkoutLog', t.admin, 'PT-A', day, '', [{ gerakan: 'Bench Press (Barbell)', sets: [{ berat: 40, rep: 10, jenis: 'w' }, { berat: 60, rep: 8 }, { berat: 60, rep: 8 }] }], { mulai: new Date(Date.now() - 3600000).toISOString(), selesai: new Date(Date.now() - 600000).toISOString() });
   t.env.call('completeSession', t.admin, 'SCH-DONE');
 }
 
@@ -154,6 +154,7 @@ test('finished: receipt when the workout is logged, package blocks when not, and
   assert.equal(m.x.pic.t, 'struk');
   assert.deepEqual(m.x.pic.i, [['Bench Press (Barbell)', '2 × 60 kg']]);
   assert.equal(m.x.pic.v, 960);
+  assert.equal(m.x.pic.m, 50);   // the sheet keeps seconds, the receipt shows minutes
 
   t = setup();
   t.env.call('setMyPushPrefs', t.ani, sub(1).endpoint, ['struk']);
@@ -186,6 +187,12 @@ test('last session of the package: the receipt covers the whole package', () => 
   const m = t.plan().find(x => x.kind === 'selesai');
   assert.equal(m.body, 'Paket 10 sesi selesai, Kak Ani');
   assert.equal(m.x.pic.t, 'paket');
+  // Kunci menyala + paket habis = klien "terkunci", tetapi struk paketnya tetap ada; kunci dari coach tetap menang.
+  t.env.props.CLIENT_LOCK_ENABLED = 'true';
+  t.env.memberRow('PT-A')[48] = 'k1';
+  assert.equal(t.env.call('getMySessionPicture', t.ani, 'SCH-DONE').pic.t, 'paket');
+  t.env.memberRow('PT-A')[48] = 'k1,latihan';
+  assert.equal(t.env.call('getMySessionPicture', t.ani, 'SCH-DONE').pic.t, 'balok');
   assert.equal(m.x.pic.v, 960);
   assert.ok(m.x.pic.w >= 1);
   assert.match(m.url, /paketsaya/);

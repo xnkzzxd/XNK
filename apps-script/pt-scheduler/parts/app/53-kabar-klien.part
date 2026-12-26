@@ -12,7 +12,7 @@
   }
   function kbBtns(big) {
     const k = big ? ' btn-lg' : '';
-    return '<div class="btn-row"><button type="button" class="btn btn-outline' + k + '" onclick="window.kabarLater()">Nanti</button><button type="button" class="btn btn-primary' + k + '" onclick="window.kabarYes()">Ya, ingatkan saya</button></div>';
+    return '<div class="kb-btns"><button type="button" class="btn btn-outline' + k + '" onclick="window.kabarLater()">Nanti</button><button type="button" class="btn btn-primary' + k + '" onclick="window.kabarYes()">Ya, ingatkan saya</button></div>';
   }
   /** Sesudah klien booking: tawarkan pengingat. false = tidak perlu bertanya (pemanggil menawarkan kalender). */
   window.kabarAsk = function (ids) {
@@ -95,7 +95,7 @@
     const t = kb.pic.t, q = h(kb.id);
     if (t === 'latihan' || t === 'tiket') {
       kbFootSet('<div class="btn-row"><button type="button" class="btn btn-outline btn-lg" onclick="window.kabarUbah()">' + icon('calendar-clock') + 'Ubah jadwal</button>' +
-        (kb.hadir === 'ya' ? '<button type="button" class="btn btn-secondary btn-lg" id="kb-datang" disabled>' + icon('check') + 'Sampai jumpa</button>'
+        (kb.hadir === 'ya' ? '<button type="button" class="btn btn-secondary btn-lg" id="kb-datang" disabled>Sampai jumpa</button>'
           : '<button type="button" class="btn btn-primary btn-lg" id="kb-datang" onclick="window.kabarDatang(\'' + q + '\')">Saya datang</button>') + '</div>');
     } else kbFootSet(t === 'paket' ? '<button type="button" class="btn btn-outline btn-lg btn-block" onclick="window.closeModal();setTimeout(window.openRenewSheet,460)">' + icon('repeat') + 'Perpanjang</button>' : '');
   }
@@ -115,8 +115,7 @@
   };
   window.hadirLabel = function (s) { const x = window.hadirState(s); return x === 'ya' ? 'Klien datang' : x === 'tanya' ? 'Belum jawab' : ''; };
   window.hadirHtml = function (s) {
-    const x = window.hadirState(s);
-    return x === 'ya' ? '<span class="kb-ya" role="img" aria-label="Klien datang" title="Klien datang">' + icon('check') + '</span>' : x === 'tanya' ? '<span class="kb-tanya">belum jawab</span>' : '';
+    return window.hadirState(s) === 'ya' ? '<span class="kb-ya" role="img" aria-label="Klien datang" title="Klien datang">' + icon('check') + '</span>' : '';
   };
 })();
 </script>

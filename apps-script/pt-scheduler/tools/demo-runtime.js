@@ -310,7 +310,7 @@
   // Bawaan: Sari terbuka (portal tetap lengkap), Dewi tanpa Makan, Raka paket habis. ?kunci = Sari tanpa Makan dan Latihan;
   // ?habis = paket Sari sudah habis; ?semua = tanpa kunci sama sekali (demo lama).
   var SEMUA = /[?&]semua\b/.test(location.search), HABIS = !SEMUA && /[?&]habis\b/.test(location.search);
-  var KUNCI = !SEMUA, KUNCI_SARI = HABIS || /[?&]kunci\b/.test(location.search);
+  var KUNCI = !SEMUA, KUNCI_SARI = (HABIS && !/[?&]kabar\b/.test(location.search)) || /[?&]kunci\b/.test(location.search);
   if (KUNCI) props.CLIENT_LOCK_ENABLED = 'true';
   // T-3187: ?datareq = Hapus akun / perbaikan data menyala, dengan dua permintaan menunggu (Dewi minta perbaikan, Raka minta hapus).
   var DATAREQ = /[?&]datareq\b/.test(location.search);

@@ -250,12 +250,14 @@ function _kabarDonePic_(s, memberRow, all) {
   var rows = _workoutRowsOf_(id), ev = _workoutEvents_(rows).prs, days = _workoutGroup_(rows).days;
   var base = { d: _kabarDay_(new Date(s.start)), n: used };
   if (total > 0) base.of = total;
-  if (_kabarLocked_(memberRow, all)) return Object.assign(base, { t: 'balok' });
+  // Hanya kunci yang dipasang coach: paket yang baru saja habis juga "terkunci", padahal justru itu saat struk paketnya dikirim.
+  if (_lockEnabled_() && _lockList_(memberRow[MEMBER_LOCK_COL - 1]).indexOf('latihan') !== -1) return Object.assign(base, { t: 'balok' });
   var vol = function(list) { return Math.round(_workoutStats_(list, iso, {}).sessions.reduce(function(a, x) { return a + x.volume; }, 0)); };
-  if (total > 0 && used >= total) {
+  var beres = all.filter(function(x) { return String(x.memberId).trim() === id && String(x.status).toLowerCase() === 'completed'; });
+  var terakhir = !beres.some(function(x) { return new Date(x.start).getTime() > new Date(s.start).getTime(); });
+  if (total > 0 && used >= total && terakhir) {
     // Sesi paket ini = `total` sesi selesai terakhir milik klien.
-    var done = all.filter(function(x) { return String(x.memberId).trim() === id && String(x.status).toLowerCase() === 'completed'; })
-      .map(function(x) { return Utilities.formatDate(new Date(x.start), _tz_(), 'yyyy-MM-dd'); }).sort().slice(-total);
+    var done = beres.map(function(x) { return Utilities.formatDate(new Date(x.start), _tz_(), 'yyyy-MM-dd'); }).sort().slice(-total);
     var from = done[0] || iso, mine = days.filter(function(d) { return d.tanggal >= from && d.tanggal <= iso; }), weeks = {};
     done.concat(mine.map(function(d) { return d.tanggal; })).forEach(function(t) { weeks[_isoWeekStart_(t)] = true; });
     return Object.assign(base, { t: 'paket', v: vol(mine), pr: ev.filter(function(p) { return p.tanggal >= from && p.tanggal <= iso; }).length,
@@ -266,7 +268,7 @@ function _kabarDonePic_(s, memberRow, all) {
   if (!list.length) return Object.assign(base, { t: 'balok' });
   var ses = _workoutSessionsOf_(id).filter(function(x) { return x.tanggal === iso; })[0];
   return Object.assign(base, { t: 'struk', i: list.slice(0, KABAR_RECEIPT_ROWS), g: list.length, k: list.reduce(function(a, x) { return a + (parseInt(x[1], 10) || 0); }, 0), v: vol([day]),
-    pr: ev.filter(function(p) { return p.tanggal === iso; }).length, m: ses ? Number(ses.durasi) || 0 : 0 });
+    pr: ev.filter(function(p) { return p.tanggal === iso; }).length, m: ses ? Math.round((Number(ses.durasi) || 0) / 60) : 0 });   // durasi di sheet = detik
 }
 
 /** Hari dan bulan di gambar untuk perangkat berbahasa Inggris. */
