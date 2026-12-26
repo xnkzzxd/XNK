@@ -176,21 +176,12 @@
     }, function (err) { kp.busy = false; kpDraw(); window.showToast(waitErr(err, 'Gagal: ')); });
   };
 
-  // ── Panel: bukti bayar klien yang menunggu dicek (Keuangan, di bawah kartu gelap) ────────────────────────────────
+  // ── Panel: bukti bayar klien yang menunggu dicek (Keuangan, pekerjaan "Cek bukti bayar") ────────────────────────────────
   // Data dari getFinancePage.claims (fin.data.claims, sudah sesuai lingkup coach). Terima = pembayaran baru dengan foto
   // bukti klien (decidePayClaim, antrean simpan); Tolak = alasan singkat, klien mendapat push. Foto hanya di memori.
   const cek = { id: '', mode: 'ok', img: {} };
   function cekList() { return (fin.data && fin.data.claims) || []; }
   function cekById(id) { return cekList().filter(function (c) { return c.id === id; })[0] || null; }
-  window.finCekHtml = function () {
-    const list = cekList();
-    if (!list.length) return '';
-    return '<div class="fin-sec fin-cek" id="fin-cek"><p class="group-label fin-group"><span>Perlu dicek · ' + list.length + '</span></p><div class="list fin-rows">' + list.map(function (c) {
-      return '<div class="list-item fin-cek-row" role="button" tabindex="0" data-key="cek:' + h(c.id) + '" data-id="' + h(c.id) + '" onclick="window.finCekOpen(this.getAttribute(\'data-id\'))">' +
-        '<div style="min-width:0"><p class="li-title truncate">' + h(c.name || 'Klien') + '</p><p class="li-sub truncate">' + h(['Bukti bayar', c.packageName, finDay(String(c.at).slice(0, 10))].filter(Boolean).join(' · ')) + '</p></div>' +
-        '<span class="li-trail"><b class="num">' + h(finRp(c.amount)) + '</b><span class="btn btn-primary btn-sm fin-cek-btn">Cek</span></span></div>';
-    }).join('') + '</div></div>';
-  };
   // Panel tagihan: satu baris bila tagihan ini punya bukti yang menunggu.
   window.finCekBillHtml = function (billId) {
     const c = cekList().filter(function (x) { return x.billId === billId; })[0];

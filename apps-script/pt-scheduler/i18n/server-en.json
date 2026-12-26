@@ -1161,6 +1161,7 @@
  "Tanyakan apa yang paling klien harapkan dari sesi berikutnya.": "Ask what the client hopes for most from the next session.",
  "Tanyakan pengalaman sesi terakhir": "Ask about the last session",
  "Target {} harus bilangan bulat antara {} dan {}.": "Target {} must be a whole number between {} and {}.",
+ "Target bulanan tidak valid.": "The monthly target is not valid.",
  "Target hari ini tercapai": "Today's target reached",
  "Target sesi: 58 dari 80": "",
  "tarik bawah": "pulldown",

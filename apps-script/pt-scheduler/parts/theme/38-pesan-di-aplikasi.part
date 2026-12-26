@@ -27,4 +27,3 @@
 .kb-print { animation: kb-print 1200ms steps(14, end) backwards; }
 @keyframes kb-print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 @media (prefers-reduced-motion: reduce) { .rk, .kb-print { animation: none; } }
-</style>

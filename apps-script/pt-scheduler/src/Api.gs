@@ -40,7 +40,7 @@ function _apiTable_() {
     hubPayDecide: hubPayDecide,
     hubNotify: hubNotify,
     getCoachReviews: getCoachReviews,
-    // admin: admin token (202)
+    // admin: admin token (203)
     setAdminLanguage: setAdminLanguage,
     setCoachCurrency: setCoachCurrency,
     setCoachTimeZone: setCoachTimeZone,
@@ -218,6 +218,7 @@ function _apiTable_() {
     getBills: getBills,
     getBillDetail: getBillDetail,
     saveBillAdjust: saveBillAdjust,
+    markBillReminded: markBillReminded,
     savePayment: savePayment,
     saveExpense: saveExpense,
     getExpenses: getExpenses,
@@ -511,6 +512,7 @@ function _apiAdmin_() {
     getBills: 1,
     getBillDetail: 1,
     saveBillAdjust: 1,
+    markBillReminded: 1,
     savePayment: 1,
     saveExpense: 1,
     getExpenses: 1,
@@ -642,6 +644,7 @@ function _apiWrites_() {
     reorderPackages: 1,
     syncFinanceTransactions: 1,
     saveBillAdjust: 1,
+    markBillReminded: 1,
     savePayment: 1,
     decidePayClaim: 1,
     submitMyPayProof: 1,

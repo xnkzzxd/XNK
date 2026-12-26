@@ -209,5 +209,3 @@
     window.syncBack();
   }
   window.rekorClose = function () { rkClose(); };
-})();
-</script>
