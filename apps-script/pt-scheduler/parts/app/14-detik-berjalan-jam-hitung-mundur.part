@@ -225,6 +225,12 @@
     }
   };
 
+  /** Gambar hanya bila isinya berubah: render ulang di belakang tidak boleh mengganti tombol yang sedang ditekan (ketukannya hilang). */
+  function finPut(el, html) {
+    if (el._fin === html) return;
+    el._fin = html;
+    el.innerHTML = html;
+  }
   // open = halaman baru dibuka lewat menu (bukan render ulang karena data lain berubah).
   function renderFinance(keepData, open) {
     const el = $('view-finance');
@@ -233,13 +239,17 @@
     finBoot();
     if (open) { fin.pushed = false; fin.rep = ''; if (finPhone()) fin.tab = 'home'; }
     if (finSecLocked(fin.tab)) fin.tab = 'home';
-    el.innerHTML = '<div class="page-head"><div><h1 class="page-title">Keuangan</h1></div></div>' +
+    const mac = $('fin-mac'), title = finRepTitle() || FIN_SECTIONS.filter(function (s) { return s[0] === fin.tab; })[0][1];
+    if (mac && !open) {   // data lain berubah: kerangkanya tetap
+      mac.setAttribute('data-open', fin.tab === 'home' ? '0' : '1');
+      $('fin-pane-title').textContent = title;
+    } else el.innerHTML = '<div class="page-head"><div><h1 class="page-title">Keuangan</h1></div></div>' +
       '<div class="stack fin-mac" id="fin-mac" data-open="' + (fin.tab === 'home' ? '0' : '1') + '"><div id="fin-head"></div>' +
       '<div class="fin-layout">' +
       '<section class="fin-pane" aria-labelledby="fin-pane-title"><div class="pane-head fin-pane-head">' +
       '<button type="button" class="icon-btn plain fin-back" onclick="window.finBack()" aria-label="Kembali">' + icon('chevron-left') + '</button>' +
       '<div class="seg fin-tabs" id="fin-tabs" role="tablist" aria-label="Bagian keuangan"></div>' +   // PC: satu bar tab, tanpa sidebar kedua (Zan 2026-12-15)
-      '<h2 class="pane-title" id="fin-pane-title">' + h(finRepTitle() || FIN_SECTIONS.filter(function (s) { return s[0] === fin.tab; })[0][1]) + '</h2>' +
+      '<h2 class="pane-title" id="fin-pane-title">' + h(title) + '</h2>' +
       '<div class="fin-month"><button type="button" class="icon-btn plain" onclick="window.finMonth(-1)" aria-label="Bulan sebelumnya">' + icon('chevron-left') + '</button>' +
       '<b id="fin-month">' + h(finMonthLabel()) + '</b><button type="button" class="icon-btn plain" onclick="window.finMonth(1)" aria-label="Bulan berikutnya">' + icon('chevron-right') + '</button></div></div>' +
       '<div id="fin-tools"></div><div id="fin-list" class="stack"></div><div id="fin-bulk"></div></section></div></div>';
@@ -252,7 +262,7 @@
     finAutoOpen();
     if (!keepData) finLoad({ open: !!open });
   }
-  window.finSearch = function (v) { fin.q = v; finDerive(); finRenderList(); };
+  window.finSearch = function (v) { fin.q = v; $('fin-tools')._fin = null; finDerive(); finRenderList(); };
   // Desktop (>= 1024 px): daftar kiri, detail tagihan kanan. Tagihan pertama dibuka sendiri sekali per kunjungan halaman.
   // PC: hanya di Tagihan (daftar + panel). Ringkasan tetap selebar halaman, dua kolom (Zan 2026-12-15).
   function finAutoOpen() {
@@ -265,16 +275,16 @@
   function finRenderHead() {
     const el = $('fin-head');
     if (!el) return;
-    el.innerHTML = frHeadHtml();   // part 54
+    finPut(el, frHeadHtml());   // part 54
     paintIcons();
     finRenderNav();
   }
   function finRenderNav() {
     const tb = $('fin-tabs');
-    if (tb) tb.innerHTML = FIN_SECTIONS.map(function (s) {
+    if (tb) finPut(tb, FIN_SECTIONS.map(function (s) {
       const lock = finSecLocked(s[0]), on = fin.tab === s[0];
       return '<button type="button" role="tab" data-sec="' + s[0] + '" class="' + (on ? 'active' : '') + (lock ? ' fin-locked' : '') + '" aria-selected="' + on + '" onclick="window.finTab(\'' + s[0] + '\')">' + (lock ? icon('lock') : '') + h(s[1]) + '</button>';
-    }).join('');
+    }).join(''));
     paintIcons();
   }
   // Bulan hanya di halaman yang memakainya (HP; di PC bulan ada di kartu gelap).
@@ -294,10 +304,10 @@
   function finRenderList() {
     const el = $('fin-list'), fl = $('fin-tools');
     if (!el || !fl) return;
-    if (fin.tab === 'home') { fl.innerHTML = ''; el.innerHTML = frHomeHtml(); }   // part 54
+    if (fin.tab === 'home') { finPut(fl, ''); finPut(el, frHomeHtml()); }   // part 54
     else if (fin.tab === 'bills') fpBills(fl, el);                                // part 55
     else if (fin.tab === 'pays') fpTrx(fl, el);
-    else { fl.innerHTML = ''; el.innerHTML = fpReportHtml(); }
+    else { finPut(fl, ''); finPut(el, fpReportHtml()); }
     finPaintMonth();
     finRenderBulk();
     if (frSheetOn()) frSheetDraw();   // lembar pekerjaan (part 54) ikut data terbaru

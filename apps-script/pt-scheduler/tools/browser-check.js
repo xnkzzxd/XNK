@@ -2943,6 +2943,12 @@ async function contrastReport(page) {
     check(await page.evaluate(() => !!document.querySelector('#fin-head .fin-hero')), 'ui: the dark money card sits on top');
     const firstBill = await page.evaluate(() => { const r = document.querySelector('#fin-list .fin-bill'); return r ? r.getBoundingClientRect().top < window.innerHeight : false; });
     check(firstBill, 'ui: the first bill is visible without scrolling on a phone');
+    // Muat ulang di belakang dengan data yang sama tidak mengganti tombol: ketukan yang sedang berjalan tidak hilang.
+    check(await page.evaluate(async () => {
+      const b = document.querySelector('#fin-tools [data-k="unpaid"]'), r = document.querySelector('#fin-list .fin-bill');
+      await window.finRefresh(); await new Promise(x => setTimeout(x, 600));
+      return b.isConnected && r.isConnected;
+    }), 'ui: a background reload with the same data keeps the buttons in place');
     await page.click('#fin-tools [data-k="unpaid"]');
     await page.waitForTimeout(150);
     await page.fill('#fin-q', 'eka');
