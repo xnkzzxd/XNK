@@ -315,6 +315,9 @@
   // T-3187: ?datareq = Hapus akun / perbaikan data menyala, dengan dua permintaan menunggu (Dewi minta perbaikan, Raka minta hapus).
   var DATAREQ = /[?&]datareq\b/.test(location.search);
   if (DATAREQ) props.DATA_REQUESTS_ENABLED = 'true';
+  // Fase AS: ?kabar = pesan untuk klien menyala; Sari sudah menjawab "Saya datang" dan Dewi belum (sesi hari ini).
+  var KABAR = /[?&]kabar\b/.test(location.search);
+  if (KABAR) { props.KABAR_KLIEN = 'true'; props.PUSH_VAPID_PUBLIC = 'B' + 'A'.repeat(86); props.PUSH_RELAY_SECRET = 'd'.repeat(40); }
   // T-3507: ?istirahat = jam studio dengan istirahat 12–14 (Senin–Jumat) dan Minggu tutup.
   if (/[?&]istirahat\b/.test(location.search)) {
     var kerja = [6, 21, [[12, 14]]];
@@ -411,6 +414,10 @@
   addS(clients[5], 1, 18, 'unread');
   addS(clients[4], 3, 9, 'read');
   if (!HABIS) addS(clients[0], 5, 17, 'read');
+  if (KABAR) sched.forEach(function (r, i) {   // kolom N "Hadir"
+    while (r.length < 14) r.push('');
+    r[13] = i === 0 ? 'Hadir' : r[7] !== 'completed' && r[4].slice(0, 13) === at(0, r[1] === 'PT-1' ? 17 : 19).slice(0, 13) ? (r[1] === 'PT-1' ? 'ya|' : 'tanya|') + Date.parse(r[4]) : '';
+  });
   ss.seed('Schedules', sched);
   if (DATAREQ) ss.seed('DataRequests', [['ID', 'Member ID', 'Jenis', 'Status', 'Isi', 'Diminta Pada', 'Batas', 'Diputuskan Pada', 'Oleh', 'Ringkasan', 'Pengingat', 'File IDs'],
     ['DRQ-1', 'PT-3', 'perbaiki', 'minta', 'Tanggal lahir tertulis 1990, seharusnya 1992. Tinggi badan 158 cm, bukan 168.', new Date(Date.now() - 20 * 3600000).toISOString(), new Date(Date.now() + 52 * 3600000).toISOString(), '', 'klien', '', '', ''],

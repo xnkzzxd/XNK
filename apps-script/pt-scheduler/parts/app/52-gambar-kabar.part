@@ -8,7 +8,7 @@
     const T = en ? { s: 'Session', of: 'of ', g: ' exercises', k: ' sets', m: ' min', r: ' records', r1: ' record', t: 'Total', st: 'WORKOUT RECEIPT', sp: 'PACKAGE RECEIPT', w: 'Weeks trained', n: 'New records', ss: 'Sessions', done: 'sessions done', left: ' left' }
       : { s: 'Sesi', of: 'dari ', g: ' gerakan', k: ' set', m: ' menit', r: ' rekor', r1: ' rekor', t: 'Total', st: 'STRUK LATIHAN', sp: 'STRUK PAKET', w: 'Minggu latihan', n: 'Rekor baru', ss: 'Sesi', done: 'sesi selesai', left: ' tersisa' };
     const num = function (n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+$)/g, en ? ',' : '.'); };
-    const inter = function (px, w) { return (w || 500) + ' ' + px + 'px "XNK Inter", Inter, sans-serif'; }, anton = function (px) { return '400 ' + px + 'px "XNK Anton", Anton, Impact, sans-serif'; };
+    const inter = function (px, w) { return (w || 500) + ' ' + px + 'px "KabarInter", Inter, sans-serif'; }, anton = function (px) { return '400 ' + px + 'px "KabarAnton", Anton, Impact, sans-serif'; };
     // Tulis satu baris; terlalu lebar = huruf dikecilkan. align: left | right | center.
     const text = function (s, x, y, font, px, color, align, max) {
       s = String(s);

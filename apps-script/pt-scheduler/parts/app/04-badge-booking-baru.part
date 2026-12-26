@@ -66,7 +66,7 @@
       '<div class="tl-time">' + fmtTime(d) + '<small>' + mins + ' mnt</small></div>' +
       '<div class="tl-rail"><span class="tl-node"></span></div>' +
       '<div class="tl-card interactive" role="button" tabindex="0" onclick="window.openScheduleDetail(\'' + h(s.id) + '\')" onkeydown="if(event.key===\'Enter\')this.click()">' +
-        '<div class="row-between"><span class="li-title truncate">' + h(isAvailable(s) ? 'Slot tersedia' : opts.inProfile ? (s.notes || 'Sesi latihan') : s.title) + '</span>' + info.pill + '</div>' +
+        '<div class="row-between"><span class="li-title truncate">' + h(isAvailable(s) ? 'Slot tersedia' : opts.inProfile ? (s.notes || 'Sesi latihan') : s.title) + '</span>' + window.hadirHtml(s) + info.pill + '</div>' +
         '<span class="li-sub">' + (window.isSoloCoach() ? '' : icon('dumbbell', 'style="width:13px;height:13px;vertical-align:-2px"') + ' ' + h(s.coachName || 'Belum ada coach')) +
           (opts.showDate ? (window.isSoloCoach() ? '' : ' · ') + h(fmtShort(d)) : '') + (live ? ' · Berlangsung' : '') + '</span>' +
         actions +
@@ -654,7 +654,7 @@
       const info = statusInfo(s);
       return {
         id: s.id,
-        title: (isAvailable(s) ? 'Tersedia' : s.title) + (s.coachName ? ' · ' + s.coachName : ''),
+        title: (window.hadirState(s) === 'ya' ? '✓ ' : '') + (isAvailable(s) ? 'Tersedia' : s.title) + (s.coachName ? ' · ' + s.coachName : ''),
         start: s.start, end: s.end,
         classNames: ['ev-' + (info.cls === 'confirmed' ? 'confirmed' : info.cls)].concat(new Date(s.end) - new Date(s.start) < 3600000 ? ['ev-brief'] : []),
         extendedProps: { status: status(s), notes: s.notes, phone: s.phone, coachId: s.coachId }
@@ -691,7 +691,7 @@
       notes: s ? s.notes || '' : undefined
     };
     const old = s ? { start: s.start, end: s.end } : null;
-    if (s) { s.start = data.start; s.end = data.end; }
+    if (s) { s.start = data.start; s.end = data.end; s.hadir = ''; }
     optimistic({ q: { mode: 'admin', fn: 'updateScheduleData', args: [data] }, ok: 'Jadwal dipindah ke ' + fmtShort(event.start) + ' ' + fmtTime(event.start) + '.', label: 'Pindah jadwal',
       then: function () { refreshDetail(); },
       undo: function () { if (s && old) Object.assign(s, old); revert(); } });
@@ -718,7 +718,7 @@
       body += '<div class="kv">' +
         '<div' + (member ? ' role="button" tabindex="0" style="cursor:pointer" onclick="window.openProfile(\'' + h(member.id) + '\')"' : '') + '><p class="k">Klien</p><p class="v">' + h(s.title) + '</p></div>' +
         '<div><p class="k">Sisa sesi</p><p class="v">' + (member ? remainingOf(member) + ' sesi' : '—') + '</p></div>' +
-        '<div><p class="k">Status</p><p class="v">' + h(info.label) + '</p></div>' +
+        '<div><p class="k">Status</p><p class="v">' + h(window.hadirLabel(s) || info.label) + '</p></div>' +
         (window.clientPhone(s) ? '<div><p class="k">WhatsApp</p><p class="v">+' + h(sanitizePhone(window.clientPhone(s))) + '</p></div>' : '') +
         '<div class="wide"><p class="k">Catatan</p><p class="v">' + (s.notes ? h(s.notes) : '<span class="muted" style="font-weight:500">Tidak ada catatan</span>') + '</p></div></div>';
     } else {

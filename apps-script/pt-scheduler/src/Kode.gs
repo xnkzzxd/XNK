@@ -2483,6 +2483,7 @@ function getPortalBootstrapImpl_(memberToken) {
     feedbackEnabled: feedbackOn && !_planPartOff_('care') && !lkOff('info'),   // Fase AF: fitur di luar paket coach
     shareEnabled: _shareEnabled_() && !_planPartOff_('share') && !lkOff('progres'),
     pushKey: _pushPublicKey_(),   // Fase X: kosong = notifikasi mati (kartu tersembunyi)
+    kabar: _kabarOn_(),           // Fase AS: pesan dari coach menyala = portal boleh menawarkan pengingat
     pendingRating: found && feedbackOn ? _tp_(tr, 'pendingRating', function() { return _pendingRating_(memberId, all); }) : null,
     packageEval: { eligible: !!(found && feedbackOn && _tp_(tr, 'packageEval', function() { return _packageEvalEligible_(found.row, all); })) },
     info: { latestAt: found && !lkOff('info') ? _tp_(tr, 'content', _contentLatestAt_) : '' },
@@ -2673,6 +2674,7 @@ function getAdminBootstrap(token) {
     readonly: _readonlyInfo_(),   // T-2251: null = biasa; {on, note} = mode baca saja
     plan: (function() { const p = _planInfo_(true), k = p ? _pickInfo_() : null; if (k) p.pick = k; return p; })(),   // Fase AF: null = tanpa batas; {tier, on, clients, coaches, …}; pick = coach harus memilih (PilihKlien.gs)
     lockOn: _lockEnabled_(),      // Fase AH: saklar utama "Kunci fitur klien"
+    kabar: _kabarOn_(),           // Fase AS: isian "Pesan untuk klien"
     loc: _locInfo_(),             // Fase AM: mata uang akun (null = IDR)
     holds: _holdsForAdmin_(),     // Fase AD1: cuti/sakit/nonaktif yang aktif, direncanakan, atau diminta (tanpa catatan)
     coachReqs: _coachReqForAdmin_(_getMembersAll_()),   // permintaan ganti coach (pemilik saja)

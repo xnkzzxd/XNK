@@ -121,7 +121,7 @@ function kabarUrl(blob) {
 function kabarPic(p) {
   if (!p || typeof OffscreenCanvas !== 'function' || typeof kabarGambar !== 'function' || !('image' in Notification.prototype)) return Promise.resolve('');
   if (!kabarFonts) kabarFonts = typeof FontFace === 'function' && self.fonts
-    ? Promise.all([kabarFont('XNK Anton', 'anton.woff2', {}), kabarFont('XNK Inter', 'inter.woff2', { weight: '100 900' })]) : Promise.resolve();
+    ? Promise.all([kabarFont('KabarAnton', 'anton.woff2', {}), kabarFont('KabarInter', 'inter.woff2', { weight: '100 900' })]) : Promise.resolve();
   var fig = p.t === 'latihan' ? kabarLib('figure.min.json').then(function (r) { return r.json(); }).catch(function () { return null; }) : Promise.resolve(null);
   return Promise.all([fig, kabarFonts]).then(function (a) {
     var c = new OffscreenCanvas(1024, 512);
@@ -129,7 +129,7 @@ function kabarPic(p) {
     return c.convertToBlob({ type: 'image/png' });
   }).then(kabarUrl);
 }
-// Foto coach dibulatkan; gagal dimuat = ikon aplikasi.
+// Foto coach dibulatkan. Situs fotonya melarang dibaca (CORS) = alamatnya langsung dipakai HP; foto hilang = ikon aplikasi.
 function kabarFace(u) {
   if (!/^https:\/\//.test(String(u || '')) || typeof OffscreenCanvas !== 'function') return Promise.resolve('');
   return fetch(u).then(function (r) { if (!r.ok) throw new Error('foto'); return r.blob(); }).then(function (b) { return createImageBitmap(b); }).then(function (im) {
@@ -137,7 +137,7 @@ function kabarFace(u) {
     g.beginPath(); g.arc(96, 96, 96, 0, 7); g.clip();
     g.drawImage(im, (im.width - k) / 2, (im.height - k) / 2, k, k, 0, 0, 192, 192);
     return c.convertToBlob({ type: 'image/png' });
-  }).then(kabarUrl);
+  }).then(kabarUrl).catch(function (e) { return e instanceof TypeError ? u : ''; });
 }
 /** Gambar dan foto paling lama 5 detik; tidak jadi = notifikasinya tetap muncul tanpa itu. */
 function kabarDress(opts, x) {

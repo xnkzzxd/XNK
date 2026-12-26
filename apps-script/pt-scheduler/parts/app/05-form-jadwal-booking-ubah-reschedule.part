@@ -61,6 +61,7 @@
     $('form-edit-schedule').reset();
     resetSchSheet();
     resetRecurring(true);
+    $('sch-pesan-field').classList.toggle('hide', window.isPublicView || !window.kabarOn);   // Fase AS
     const memberField = $('sch-member-field');
     let who = '';
     if (window.isPublicView) {
@@ -251,6 +252,7 @@
 
   // Sheet booking dibuka (ulang): buang panel periksa/bentrok lama. schSeq menandai jawaban yang datang telat.
   function resetSchSheet() {
+    $('sch-pesan-field').classList.add('hide'); $('sch-pesan').value = '';
     ui.schSeq = (ui.schSeq || 0) + 1;
     ui.schPick = null;
     if (!window.isPublicView) return;
@@ -703,7 +705,7 @@
       const old = s ? { start: s.start, end: s.end, notes: s.notes } : null;
       optimistic({ q: { mode: 'admin', fn: 'updateScheduleData', args: [data] }, sheet: true, ok: 'Jadwal diperbarui.', label: 'Jadwal',
         undo: function () { if (s && old) { Object.assign(s, old); window.updateUI(); } window.isEditScheduleMode = true; } });
-      if (s) { s.start = data.start; s.end = data.end; s.notes = notes; }
+      if (s) { if (s.start !== data.start) s.hadir = ''; s.start = data.start; s.end = data.end; s.notes = notes; }
       window.updateUI();
       return;
     }
@@ -717,6 +719,8 @@
     if (!member) { window.showToast('Pilih klien dulu.'); if ($('sch-member')) $('sch-member').focus(); return; }
     if (!window.isPublicView && window.pkHeldStop && window.pkHeldStop(member.id)) return;
     data.memberId = member.id; data.memberName = member.name; data.phone = member.phone;
+    const pesan = window.isPublicView ? '' : $('sch-pesan').value.trim();   // Fase AS: ikut notifikasi klien
+    if (pesan) data.pesan = pesan;
     const isClient = window.isPublicView;
     const own = isClient ? window.gcOwn() : '';
     if (own || (isClient && !$('sch-coach-field').classList.contains('hide'))) {
@@ -731,6 +735,7 @@
       if (!weekdays.length) { window.showToast('Pilih minimal 1 hari untuk jadwal berulang.'); return; }
       if (!occ || occ < 2) { window.showToast('Jadwal berulang minimal 2 sesi.'); return; }
       const base = { memberId: member.id, memberName: member.name, phone: member.phone, notes: notes, startDate: dateVal, time: timeVal, duration: dur };
+      if (pesan) base.pesan = pesan;
       if (isClient && data.coachId) base.coachId = data.coachId;   // seri dicek pada coach yang dipilih
       if (isClient) { clientBookSeries(form, btn, base, { weekdays: weekdays, occurrences: occ }, false); return; }
       const done = busy(btn, 'Membuat jadwal…');

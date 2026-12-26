@@ -1,0 +1,11 @@
+/* Fase AS: kabar untuk klien (part 53) */
+.kb-ask { display: flex; gap: 14px; align-items: flex-start; font-size: var(--fs-md); line-height: 1.45; }
+.kb-ask .li-title { margin-bottom: 2px; }
+.kb-card { display: grid; gap: 14px; }
+.kb-pic { aspect-ratio: 2 / 1; border-radius: 14px; overflow: hidden; }
+.kb-pic canvas { display: block; width: 100%; height: 100%; }
+.kb-pic .skel { width: 100%; height: 100%; border-radius: 0; }
+.kb-ya { display: inline-flex; flex: none; margin-left: auto; margin-right: 6px; }
+.kb-ya svg { width: 18px; height: 18px; stroke-width: 3; }
+.kb-tanya { flex: none; margin-left: auto; margin-right: 8px; font-size: var(--fs-sm); font-weight: 700; color: var(--danger); }
+</style>

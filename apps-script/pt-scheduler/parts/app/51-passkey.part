@@ -152,5 +152,3 @@
       adminCall('removePasskey', id).then(function (r) { pskSet(r.list); pskDraw(); window.showToast('Passkey dihapus.'); }, function (e) { window.showToast(window.waitErr(e, 'Gagal: ')); });
     }, { title: 'Hapus passkey?', confirmText: 'Hapus', variant: 'danger' });
   };
-})();
-</script>
