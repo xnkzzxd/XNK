@@ -237,6 +237,7 @@ function applyXnkTemplate(token, memberId, id, equip, opts) {
   const pv = _tplPreview_(t, prof, light);
   if (!pv.days.length) throw new Error('Tidak ada alat untuk template ini.');
   _programWrite_(mid, null, pv.days, { sumber: 'tpl:' + t.id });
+  _kabarProgram_(mid, cur.days, pv.days);   // Fase AS
   return _bumpAfter_(mid, Object.assign(getMemberProgram(token, mid), { template: { id: t.id, title: t.title, equip: prof }, dropped: pv.dropped }));
 }
 

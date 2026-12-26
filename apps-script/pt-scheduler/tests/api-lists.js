@@ -12,6 +12,7 @@
 //   TRIGGER - time-driven trigger handlers
 
 const PUBLIC = [
+  'confirmSessionCode',   // Fase AS: per-session HMAC code instead of a login
   'doGet', 'doPost', 'include', 'adminLogin', 'getPasskeyLogin', 'passkeyLogin', 'memberLoginByPhone', 'memberLoginByKey', 'registerNewClient', 'getPublicSchedules',
   'getPriceList', 'getPriceListPublic', 'getCoaches', 'getLandingStats', 'getPublicTestimonials', 'getPublicAvailability', 'getBusinessHours', 'getOpenSlots', 'getCoachStatus', 'getPortalBootstrap', 'pushRelayPull', 'pushRelayAck', 'getServerInfo', 'hubStatus', 'hubExport', 'moveExport', 'moveFiles', 'setMovePause', 'movePushBack', 'hubPushKey', 'hubSiteUrl', 'hubReadonly', 'hubPlan', 'hubPayProof', 'hubPayDecide', 'hubNotify',
   'getCoachReviews',   // Fase AK: komentar berizin satu coach (publik, nama samar)
@@ -50,7 +51,7 @@ const ADMIN = [
 const MEMBER = [
   'setMyLanguage',
   'getMemberProfile', 'getMemberSessions', 'getMyPushStatus', 'saveMyPush', 'removeMyPush', 'setMyPushPrefs', 'sendMyTestPush', 'clientBookSchedule', 'clientBookRecurring',
-  'clientRescheduleSchedule', 'uploadMemberPhoto', 'updateMemberPhoto',
+  'clientRescheduleSchedule', 'uploadMemberPhoto', 'updateMemberPhoto', 'confirmMySession', 'getMySessionPicture',
   'getMyTasks', 'completeMyTask', 'getMyMealToday',
   'getMyCoach', 'getPortalMore', 'getMyNutrition', 'saveMyNutritionProfile', 'setMyMenuStyle', 'getMyShopping', 'swapMyMenuItem', 'swapMyMenuMeal', 'logMyFood', 'deleteMyFood', 'getMyFoodLog', 'copyMyFoodYesterday', 'getMyContent', 'getMyProgram', 'logMyProgramDay', 'getMyProgramProfile', 'saveMyProgramProfile', 'acceptAutoProgram', 'setMyProgramAuto', 'swapMyProgramExercise', 'getMySwapOptions', 'swapMyExercise', 'answerLevelSuggestion', 'saveMyLevelTest', 'saveMyRoutine', 'deleteMyRoutine', 'copyRoutineToMine', 'getMyWorkout', 'getMyDataVer', 'logMyWorkout', 'rateSession', 'getMyPackageEval', 'submitMyPackageEval', 'getMyHealthForm', 'submitMyHealthForm', 'getMyAssessment', 'getMyProgress', 'markBadgesSeen', 'requestRenewal', 'getMyRenewal', 'saveMyMeasurement', 'deleteMyMeasurement', 'uploadMyProgressPhoto', 'getMyProgressPhoto', 'deleteMyProgressPhoto', 'getMyShareData', 'createClassGroup', 'joinClassGroup', 'leaveClassGroup', 'getMyClassGroup', 'getMyBills', 'getMyPayInfo', 'submitMyPayProof', 'markGuideSeen', 'saveMyProfileCard', 'markNotifSeen',
   'requestMyHold', 'cancelMyHoldRequest', 'endMyHold', 'requestMyCoachChange', 'cancelMyCoachChange',
@@ -94,8 +95,9 @@ const WRITE = [
   'syncFinanceTransactions', 'saveBillAdjust', 'savePayment', 'decidePayClaim', 'submitMyPayProof', 'saveExpense', 'saveFinanceCategory', 'deleteFinanceCategory',
   'archiveFinanceItem', 'restoreFinanceItem', 'saveCoachShare', 'uploadFinanceProof', 'uploadPayQris', 'deletePayQris',
   'saveManualBill', 'deleteBill', 'bulkFinanceBills', 'saveRecurringExpense', 'deleteRecurringExpense',
+  'confirmSessionCode',   // Fase AS: button on the notification, guarded by a per-session code
   // member
-  'clientBookSchedule', 'clientBookRecurring', 'clientRescheduleSchedule', 'uploadMemberPhoto', 'updateMemberPhoto', 'completeMyTask',
+  'confirmMySession', 'clientBookSchedule', 'clientBookRecurring', 'clientRescheduleSchedule', 'uploadMemberPhoto', 'updateMemberPhoto', 'completeMyTask',
   'saveMyNutritionProfile', 'setMyMenuStyle', 'swapMyMenuItem', 'swapMyMenuMeal', 'logMyFood', 'deleteMyFood', 'copyMyFoodYesterday',
   'logMyProgramDay', 'saveMyProgramProfile', 'acceptAutoProgram', 'setMyProgramAuto', 'swapMyProgramExercise', 'swapMyExercise', 'answerLevelSuggestion', 'saveMyLevelTest', 'saveMyRoutine',
   'deleteMyRoutine', 'copyRoutineToMine', 'logMyWorkout', 'rateSession', 'submitMyPackageEval', 'submitMyHealthForm', 'requestRenewal',
@@ -105,6 +107,7 @@ const WRITE = [
   'requestPlanPay', 'cancelPlanPay',   // T-3176 (Langganan.gs lets them through in read-only mode: PLAN_PAY_FNS)
 ];
 const READ_OK = [
+  'getMySessionPicture',   // Fase AS
   'exportMyData',   // T-2255: read-only export, allowed in read-only mode
   'exportMyOwnData',   // T-3187: client's own copy (read only)
   'getPasskeyLogin', 'passkeyLogin', 'getPasskeys', 'addPasskey', 'removePasskey',   // T-3700: like the PIN, also in read-only mode

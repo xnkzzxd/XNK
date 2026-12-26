@@ -1,0 +1,116 @@
+  // ── Fase AS: gambar notifikasi klien (docs/kabar) ──────────────────────────────────────────────────────────────
+  // Satu sumber untuk dua tempat: aplikasi, dan service worker (tools/build-static.js menyalin blok di antara dua penanda ke
+  // sw-app.js). Karena itu blok ini tidak boleh memakai apa pun dari luar: hanya konteks kanvas, Path2D, dan datanya.
+  // Data: _kabarSesiPic_ / _kabarDonePic_ di src/KabarKlien.gs. Hitam-putih saja (docs/brand). Ukuran 1024 × 512.
+  // <gambar-kabar>
+  function kabarGambar(g, p, opt) {
+    const INK = '#0b0b0b', PAPER = '#fafaf9', DARK = '#161616', MUTE = '#cfcfcb', en = !!(opt && opt.en), fig = opt && opt.fig;
+    const T = en ? { s: 'Session', of: 'of ', g: ' exercises', k: ' sets', m: ' min', r: ' records', r1: ' record', t: 'Total', st: 'WORKOUT RECEIPT', sp: 'PACKAGE RECEIPT', w: 'Weeks trained', n: 'New records', ss: 'Sessions', done: 'sessions done', left: ' left' }
+      : { s: 'Sesi', of: 'dari ', g: ' gerakan', k: ' set', m: ' menit', r: ' rekor', r1: ' rekor', t: 'Total', st: 'STRUK LATIHAN', sp: 'STRUK PAKET', w: 'Minggu latihan', n: 'Rekor baru', ss: 'Sesi', done: 'sesi selesai', left: ' tersisa' };
+    const num = function (n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+$)/g, en ? ',' : '.'); };
+    const inter = function (px, w) { return (w || 500) + ' ' + px + 'px "XNK Inter", Inter, sans-serif'; }, anton = function (px) { return '400 ' + px + 'px "XNK Anton", Anton, Impact, sans-serif'; };
+    // Tulis satu baris; terlalu lebar = huruf dikecilkan. align: left | right | center.
+    const text = function (s, x, y, font, px, color, align, max) {
+      s = String(s);
+      let size = px;
+      g.font = font(size);
+      while (max && size > 18 && g.measureText(s).width > max) { size -= 2; g.font = font(size); }
+      g.fillStyle = color; g.textAlign = align || 'left'; g.textBaseline = 'alphabetic';
+      g.fillText(s, x, y);
+    };
+    const bold = function (px) { return inter(px, 700); }, plain = function (px) { return inter(px, 500); };
+    // Angka besar yang mengisi lebar kotaknya.
+    const big = function (s, x, y, maxH, maxW, color, align) { text(s, x, y, anton, maxH, color, align, maxW); };
+    // Jam: direntangkan sampai selebar kotaknya (paling banyak 1,5 kali), supaya tidak ada ruang kosong di kanan.
+    const jam = function (s, x, y, px, maxW, color) {
+      g.font = anton(px);
+      const k = Math.min(1.5, maxW / g.measureText(s).width);
+      g.save(); g.translate(x, y); g.scale(k, 1); text(s, 0, 0, anton, px, color); g.restore();
+    };
+    const rule = function (x1, x2, y, color, dash) { g.save(); g.strokeStyle = color; g.lineWidth = 3; g.setLineDash(dash || []); g.beginPath(); g.moveTo(x1, y); g.lineTo(x2, y); g.stroke(); g.restore(); };
+    const box = function (x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+    g.fillStyle = DARK; g.fillRect(0, 0, 1024, 512);
+
+    const body = function (v, x, y, w, h) {   // satu sisi badan, dipotong ke bagian yang dilatih
+      const vb = v.vb.split(' ').map(Number), all = (p.u || []).concat(p.b || []);
+      const low = ['quads', 'hamstrings', 'glutes', 'calves', 'adductors', 'abductors'], up = all.some(function (m) { return low.indexOf(m) === -1; }), leg = (p.u || []).some(function (m) { return low.indexOf(m) !== -1; });
+      const top = up && leg ? 60 : leg ? 600 : 110, span = up && leg ? 1330 : 800, k = h / span;
+      g.save(); g.beginPath(); if (leg && !up) g.rect(x + w / 2 - 165 * k, y, 330 * k, h); else g.rect(x, y, w, h); g.clip();
+      g.translate(x + w / 2 - (vb[0] + 362) * k, y - top * k); g.scale(k, k);
+      g.fillStyle = '#2b2b2a'; g.fill(new Path2D(v.outline));
+      g.fillStyle = '#3a3a38'; v.base.forEach(function (d) { g.fill(new Path2D(d)); });
+      Object.keys(v.parts).forEach(function (m) {
+        g.fillStyle = (p.u || []).indexOf(m) !== -1 ? '#ffffff' : (p.b || []).indexOf(m) !== -1 ? '#8b8b87' : '#4a4a47';
+        v.parts[m].forEach(function (d) { g.fill(new Path2D(d)); });
+      });
+      g.restore();
+    };
+    const views = fig && fig.views && (fig.views[p.s] || fig.views.m);
+    if (p.t === 'latihan' && views) {
+      body(views.front, 20, 12, 240, 500); body(views.back, 262, 12, 240, 500);
+      text(p.d, 540, 92, bold, 36, '#fff', 'left', 440);
+      jam(p.j, 536, 288, 200, 446, '#fff');
+      rule(540, 980, 326, '#5d5d5a');
+      text(p.h, 540, 390, bold, 42, '#fff', 'left', 440);
+      text(num(p.g) + T.g, 540, 444, plain, 34, MUTE, 'left', 440);
+      return;
+    }
+    if (p.t === 'tiket' || p.t === 'latihan') {
+      const cut = p.n ? 776 : 992;
+      box(32, 40, 960, 432, 24); g.fillStyle = PAPER; g.fill();
+      text(p.d, 76, 112, bold, 38, INK, 'left', cut - 152);
+      jam(p.j, 70, 350, 250, cut - 142, INK);
+      rule(76, cut - 76, 384, INK);
+      text(p.c || '', 76, 438, bold, 34, INK, 'left', p.p ? (cut - 176) / 2 : cut - 152);
+      if (p.p) text(p.p, cut - 76, 438, plain, 34, INK, 'right', (cut - 176) / 2);
+      if (p.n) {
+        g.fillStyle = DARK; [40, 472].forEach(function (y) { g.beginPath(); g.arc(776, y, 24, 0, 7); g.fill(); });
+        g.save(); g.strokeStyle = DARK; g.lineWidth = 5; g.lineCap = 'round'; g.setLineDash([4, 14]); g.beginPath(); g.moveTo(776, 74); g.lineTo(776, 440); g.stroke(); g.restore();
+        text(T.s, 884, 112, bold, 38, INK, 'center');
+        big(num(p.n), 884, 340, 230, 170, INK, 'center');
+        text(T.of + num(p.of), 884, 438, plain, 34, INK, 'center');
+      }
+      return;
+    }
+    if (p.t === 'struk' || p.t === 'paket') {
+      const L = 128, R = 896, paket = p.t === 'paket';
+      g.fillStyle = PAPER; g.beginPath(); g.moveTo(80, 0); g.lineTo(944, 0); g.lineTo(944, 478);
+      for (let i = 1; i <= 48; i++) g.lineTo(944 - 18 * i, i % 2 ? 498 : 478);
+      g.closePath(); g.fill();
+      text(paket ? T.sp : T.st, L, 76, anton, 54, INK, 'left', 440);
+      text(paket ? p.f + ' – ' + p.d : p.d + (p.g ? ', ' + p.g + T.g : ''), R, 72, plain, 30, INK, 'right', 330);
+      rule(L, R, 102, INK, [10, 8]);
+      const rows = paket ? [[T.ss, num(p.of)], [T.w, num(p.w)]].concat(p.pr ? [[T.n, num(p.pr)]] : []) : (p.i || []);
+      const step = rows.length > 3 ? 50 : 58;
+      rows.forEach(function (r, i) {
+        const y = 102 + step * (i + 1) - 8, right = en ? String(r[1]).replace('mnt', 'min').replace('dtk', 'sec').replace(' set', ' sets') : r[1];
+        text(right, R, y, bold, 36, INK, 'right', 260); text(r[0], L, y, plain, 36, INK, 'left', 490);
+      });
+      rule(L, R, 326, INK, [10, 8]);
+      const extra = paket ? '' : [p.pr ? p.pr + (p.pr > 1 ? T.r : T.r1) : '', p.m ? p.m + T.m : ''].filter(Boolean).join(', ');
+      text(T.t, L, extra ? 390 : 420, bold, 40, INK);
+      if (extra) text(extra, L, 440, plain, 32, INK, 'left', 250);
+      big(p.v > 0 ? num(p.v) + ' kg' : paket ? num(p.of) + ' ' + T.ss.toLowerCase() : num(p.k) + T.k, R, 448, 128, 500, INK, 'right');
+      return;
+    }
+    // balok: satu kotak per sesi paket
+    const of = Number(p.of) || 0, n = Number(p.n) || 0;
+    if (!(of > 0 && of <= 40)) {
+      g.font = anton(430);
+      const nw = Math.min(560, g.measureText(num(n)).width);
+      text(num(n), 40, 456, anton, 430, '#fff', 'left', 560);
+      text(T.done, 80 + nw, 392, bold, 58, '#fff', 'left', 904 - nw); text(p.d || '', 80 + nw, 454, plain, 42, MUTE, 'left', 904 - nw);
+      return;
+    }
+    text(num(n), 40, 196, anton, 180, '#fff');
+    const nx = 40 + g.measureText(num(n)).width + 28;
+    text(T.of + num(of), nx, 120, bold, 42, '#fff'); text(T.done, nx, 180, plain, 38, MUTE);
+    text(num(Math.max(0, of - n)) + T.left, 984, 180, plain, 38, MUTE, 'right');
+    const rowsN = of <= 6 ? 1 : of <= 16 ? 2 : of <= 30 ? 3 : 4, cols = Math.ceil(of / rowsN), gap = 14, w = (944 - gap * (cols - 1)) / cols, bh = (232 - gap * (rowsN - 1)) / rowsN;
+    for (let i = 0; i < of; i++) {
+      box(40 + (i % cols) * (w + gap), 240 + Math.floor(i / cols) * (bh + gap), w, bh, 10);
+      g.fillStyle = i < n ? '#ffffff' : '#3a3a38'; g.fill();
+    }
+  }
+  // </gambar-kabar>
+  window.kabarGambar = kabarGambar;

@@ -14,7 +14,8 @@ var CACHE = PREFIX + HASH;
 var ASSETS = __ASSETS__;   // alamat relatif terhadap berkas ini
 var PAGES = [];   // Fase AM: folder halaman lain yang juga dilayani worker ini (salinan bahasa 'en/'), diisi build-app.js
 var LIBS = ['https://xnk.my.id/exercises/exercises.min.json', 'https://xnk.my.id/foods/foods.min.json',
-  'https://xnk.my.id/figure/figure.min.json', 'https://xnk.my.id/figure/rig.min.json'];
+  'https://xnk.my.id/figure/figure.min.json', 'https://xnk.my.id/figure/rig.min.json',
+  'https://xnk.my.id/figure/anton.woff2', 'https://xnk.my.id/figure/inter.woff2'];
 var GIF_BASE = 'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/videos/', GIF_CACHE = 'xnk-gif-v1', GIF_MAX = 300;
 // Fase AI Rilis 2a: poster gerakan milik kita (.jpg) ikut cache GIF; video (.mp4) tidak disimpan (permintaan Range / Safari),
 // tanpa sinyal aplikasi menampilkan posternya. Langkah cara gerak dimuat saat dibutuhkan lalu disimpan (bukan saat pasang).
@@ -103,6 +104,71 @@ function notifCountBadge() {
     return list.length ? self.navigator.setAppBadge(list.length) : self.navigator.clearAppBadge();
   }).catch(function () {});
 }
+// ── Fase AS (docs/kabar): foto coach, gambar, dan tombol. Data di d.x (KabarKlien.gs); gambarnya digambar di HP ini. ──
+/*__GAMBAR_KABAR__*/
+function kabarLib(name) {   // salinan yang disimpan saat pemasangan; belum ada = ambil dari jaringan
+  var u = LIBS.filter(function (x) { return x.slice(-name.length) === name; })[0];
+  return caches.match(u).then(function (hit) { return hit || fetch(u); }).then(function (r) { if (!r.ok) throw new Error(name); return r; });
+}
+var kabarFonts = null;
+function kabarFont(name, file, desc) {
+  return kabarLib(file).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return new FontFace(name, b, desc).load(); })
+    .then(function (f) { self.fonts.add(f); }).catch(function () {});   // tanpa huruf ini: huruf bawaan HP
+}
+function kabarUrl(blob) {
+  return new Promise(function (ok, no) { var f = new FileReader(); f.onload = function () { ok(f.result); }; f.onerror = no; f.readAsDataURL(blob); });
+}
+function kabarPic(p) {
+  if (!p || typeof OffscreenCanvas !== 'function' || typeof kabarGambar !== 'function' || !('image' in Notification.prototype)) return Promise.resolve('');
+  if (!kabarFonts) kabarFonts = typeof FontFace === 'function' && self.fonts
+    ? Promise.all([kabarFont('XNK Anton', 'anton.woff2', {}), kabarFont('XNK Inter', 'inter.woff2', { weight: '100 900' })]) : Promise.resolve();
+  var fig = p.t === 'latihan' ? kabarLib('figure.min.json').then(function (r) { return r.json(); }).catch(function () { return null; }) : Promise.resolve(null);
+  return Promise.all([fig, kabarFonts]).then(function (a) {
+    var c = new OffscreenCanvas(1024, 512);
+    kabarGambar(c.getContext('2d'), p, { fig: a[0], en: p.en });
+    return c.convertToBlob({ type: 'image/png' });
+  }).then(kabarUrl);
+}
+// Foto coach dibulatkan; gagal dimuat = ikon aplikasi.
+function kabarFace(u) {
+  if (!/^https:\/\//.test(String(u || '')) || typeof OffscreenCanvas !== 'function') return Promise.resolve('');
+  return fetch(u).then(function (r) { if (!r.ok) throw new Error('foto'); return r.blob(); }).then(function (b) { return createImageBitmap(b); }).then(function (im) {
+    var c = new OffscreenCanvas(192, 192), g = c.getContext('2d'), k = Math.min(im.width, im.height);
+    g.beginPath(); g.arc(96, 96, 96, 0, 7); g.clip();
+    g.drawImage(im, (im.width - k) / 2, (im.height - k) / 2, k, k, 0, 0, 192, 192);
+    return c.convertToBlob({ type: 'image/png' });
+  }).then(kabarUrl);
+}
+/** Gambar dan foto paling lama 5 detik; tidak jadi = notifikasinya tetap muncul tanpa itu. */
+function kabarDress(opts, x) {
+  if (!x) return Promise.resolve(opts);
+  var soon = function (p) { return Promise.race([p.catch(function () { return ''; }), new Promise(function (ok) { setTimeout(function () { ok(''); }, 5000); })]); };
+  return Promise.all([soon(kabarPic(x.pic)), soon(kabarFace(x.ikon))]).then(function (a) {
+    if (a[0]) opts.image = a[0];
+    if (a[1]) opts.icon = a[1];
+    if (x.sesi && x.kode) {
+      opts.actions = [{ action: 'datang', title: x.en ? "I'll be there" : 'Saya datang' }, { action: 'ubah', title: x.en ? 'Reschedule' : 'Ubah jadwal' }];
+      opts.data.sesi = String(x.sesi); opts.data.kode = String(x.kode);
+    }
+    opts.data.en = !!x.en;
+    return opts;
+  });
+}
+/** "Saya datang": langsung ke server dengan kode sesi ini, tanpa membuka aplikasi. */
+function kabarDatang(n) {
+  var d = n.data, en = d.en, cfg = ASSET_URLS.filter(function (u) { return /\/config\.js$/.test(u); })[0];
+  return caches.match(cfg).then(function (hit) { return hit || fetch(cfg); }).then(function (r) { return r.text(); }).then(function (t) {
+    var m = /"exec":("[^"]+")/.exec(t);
+    if (!m) throw new Error('alamat');
+    return fetch(JSON.parse(m[1]), { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ fn: 'confirmSessionCode', args: [d.sesi, d.kode] }), credentials: 'omit' });
+  }).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j || !j.ok) return { bad: j && j.error ? String(j.error).slice(0, 160) : '' };
+    return {};
+  }, function () { return { bad: en ? 'No connection. Tap to open the app.' : 'Belum terkirim. Ketuk untuk membuka aplikasi.' }; }).then(function (r) {
+    return self.registration.showNotification(n.title, { body: r.bad == null ? (en ? 'Great, see you there.' : 'Siap, sampai jumpa.') : (r.bad || (en ? 'This session changed. Tap to see it.' : 'Sesi ini sudah berubah. Ketuk untuk melihatnya.')),
+      icon: n.icon || NOTIF_ICON, badge: NOTIF_BADGE, tag: n.tag, silent: true, data: { url: d.url, kind: d.kind, body: '' } });
+  });
+}
 self.addEventListener('push', function (e) {
   var d = notifRead(e);
   var title = String(d.title || 'XNK').slice(0, 80);
@@ -124,18 +190,20 @@ self.addEventListener('push', function (e) {
       opts.data.url = '/';
       opts.data.body = opts.body;
     }
-    return self.registration.showNotification(title, opts);
+    return kabarDress(opts, d.x).then(function (o) { return self.registration.showNotification(title, o); });
   }).then(notifCountBadge);
   e.waitUntil(show);
 });
 self.addEventListener('notificationclose', function (e) { e.waitUntil(notifCountBadge()); });
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
+  if (e.action === 'datang' && e.notification.data && e.notification.data.kode) { e.waitUntil(kabarDatang(e.notification).then(notifCountBadge)); return; }
   var url = SCOPE;
   try {
     // '/' = halaman cakupan ini (di hub xnk.web.id: /<slug>/ atau /<slug>/klien/, bukan halaman depan hub).
     // '/?buka=…' = layar tertentu di cakupan ini (Notif.gs _notifUrl_).
     var raw = (e.notification.data && e.notification.data.url) || '/';
+    if (e.action === 'ubah') raw = '/?buka=ubah&id=' + encodeURIComponent(e.notification.data.sesi || '');
     var u = new URL(raw.charAt(0) === '/' ? SCOPE + raw.slice(1) : raw, SCOPE);
     if (u.origin === self.location.origin) url = u.href;   // hanya alamat di situs ini
   } catch (x) {}

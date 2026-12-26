@@ -2899,7 +2899,7 @@ function _readSchedulesAll_() {
   const data = sheet.getDataRange().getValues();
   if (data.length <= 1) return [];
   return data.slice(1).map(function(row) {
-    return {
+    const o = {
       id: sanitizeValue(row[0]),
       memberId: sanitizeValue(row[1]),
       title: sanitizeValue(row[2]),
@@ -2914,13 +2914,18 @@ function _readSchedulesAll_() {
       recurringGroupId: sanitizeValue(row[11]) || '',
       classId: sanitizeValue(row[12]) || ''
     };
+    const hadir = row[HADIR_COL - 1] ? _hadirOf_(row[HADIR_COL - 1], row[4]) : '';   // Fase AS: "Saya datang"
+    if (hadir) o.hadir = hadir;
+    return o;
   });
 }
 
 function addSchedule(token, scheduleData) {
   requireAdmin_(token);
+  const pesan = _kabarLine_(scheduleData && scheduleData.pesan);   // Fase AS: kalimat coach di notifikasi klien
   return _locked_(function() {
     const res = _addScheduleInternal_(scheduleData, 'read', false);
+    _kabarBooked_(scheduleData.memberId, [res], pesan);
     try {
       const found = scheduleData && scheduleData.memberId ? _findMemberRow_(function(row) { return String(row[0]).trim() === String(scheduleData.memberId).trim(); }) : null;
       const left = found ? _memberQuotaLeft_(found.row) : null;
@@ -3037,7 +3042,12 @@ function _addScheduleInternal_(scheduleData, statusParam, silentNotif, deferBust
  */
 function addRecurringSchedule(token, baseScheduleData, recurrenceRule) {
   requireAdmin_(token);
-  return _locked_(function() { return _bumpAfter_(baseScheduleData && baseScheduleData.memberId, _addRecurringInternal_(baseScheduleData, recurrenceRule, 'read')); });   // satu lock dengan booking klien
+  const pesan = _kabarLine_(baseScheduleData && baseScheduleData.pesan);
+  return _locked_(function() {   // satu lock dengan booking klien
+    const res = _addRecurringInternal_(baseScheduleData, recurrenceRule, 'read');
+    _kabarBooked_(baseScheduleData.memberId, res.items, pesan);
+    return _bumpAfter_(baseScheduleData.memberId, res);
+  });
 }
 
 /**
@@ -3292,6 +3302,7 @@ function deleteRecurringGroup(token, groupId) {
     rowsToDelete.forEach(function(rowNum) { schSheet.deleteRow(rowNum); });
     _bustSlots_();   // sesudah menulis: buang cache jam kosong
     _bumpMember_('*');   // satu seri bisa milik siapa saja; jarang dipakai
+    rowsToDelete.forEach(function(n) { _kabarChanged_(schData[n - 1]); });   // Fase AS
 
     // Kembalikan kuota untuk tiap sesi completed yang ikut terhapus
     if (completedMemberIds.length > 0) {
@@ -3342,6 +3353,7 @@ function updateScheduleData(token, scheduleData) {
         sheet.getRange(i + 1, 7).setValue(scheduleData.notes == null ? currentNotes : scheduleData.notes);   // '' = catatan dihapus
         _bustSlots_();   // sesudah menulis: buang cache jam kosong
         _bumpMember_(data[i][1]);
+        if (new Date(scheduleData.start).getTime() !== new Date(data[i][4]).getTime()) _kabarChanged_(data[i]);   // Fase AS
 
         try {
           kirimNotifTelegram_("🔄 <b>JADWAL DIUBAH</b>\n\n" +
@@ -3777,7 +3789,9 @@ function completeSession(token, scheduleId, memberId) {
   // memberId dari browser diabaikan: klien yang dipotong selalu pemilik jadwal ini (kolom B).
   return _locked_(function() {
     const owner = _scheduleMemberId_(scheduleId);
-    return _bumpAfter_(owner, _completeSession_(scheduleId));
+    const res = _completeSession_(scheduleId);
+    if (!res.alreadyCompleted) _kabarNote_([{ memberId: owner, jenis: 'selesai', ref: scheduleId }]);   // Fase AS: struk latihan
+    return _bumpAfter_(owner, res);
   });
 }
 
@@ -3853,7 +3867,10 @@ function deleteSchedule(token, scheduleId) {
   requireAdmin_(token);
   return _locked_(function() {
     const owner = _scheduleMemberId_(scheduleId);
+    const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Schedules');
+    const old = sh && _kabarOn_() ? sh.getDataRange().getValues().filter(function(r) { return r[0] === scheduleId; })[0] : null;   // Fase AS
     const res = _deleteSchedule_(scheduleId);
+    if (old) _kabarChanged_(old);
     _bustSlots_();   // sesudah menulis, masih di dalam lock: buang cache jam kosong
     return _bumpAfter_(owner, res);
   });
@@ -5228,6 +5245,7 @@ function decideRenewal(token, id, approve) {
       packageId: req.packageId, usedSessions: 0, coachId: _renewalCoachId_(req, row)
     }, { silent: true });
     _bumpMember_(req.memberId);
+    _kabarRenewed_(req.memberId, res.totalSessions, row[1]);   // Fase AS
     // Fase AC: klien yang sudah diperbarui ikut dikirim, jadi panel langsung menampilkan paket barunya.
     const fresh = _findMemberRow_(function(r) { return String(r[0]).trim() === req.memberId; });
     return { status: 'disetujui', id: rid, packageName: res.packageName, totalSessions: res.totalSessions, member: fresh ? _memberPublicProfile_(fresh.row) : null };
@@ -5793,6 +5811,7 @@ function addTask(token, data) {
     const id = 'TSK-' + new Date().getTime() + '-' + Math.floor(Math.random() * 1000);
     const groupId = repeat === 'none' ? '' : _newTaskGroupId_();
     _appendRow_(sheet, [id, memberId, title, description, category, dueDate, 'todo', repeat, 'coach', new Date().toISOString(), '', '', groupId]);
+    _kabarNote_([{ memberId: memberId, jenis: 'pr', ref: id }]);   // Fase AS
     return _bumpAfter_(memberId, Object.assign({ status: 'success', id: id }, _taskFresh_(memberId)));
   });
 }
@@ -7787,8 +7806,9 @@ function _parseProgramInput_(program) {
 function saveMemberProgram(token, memberId, program) {
   requireAdmin_(token);
   const id = String(_memberRowOrThrow_(memberId).row[0]).trim();
-  const parsed = _parseProgramInput_(program);
+  const parsed = _parseProgramInput_(program), before = _programDays_(id).days;
   _programWrite_(id, null, parsed.days);
+  _kabarProgram_(id, before, parsed.days);   // Fase AS
   return _bumpAfter_(id, getMemberProgram(token, id));
 }
 
@@ -7860,7 +7880,9 @@ function applyProgramTemplate(token, memberId, name) {
   const nm = _templateName_(name);
   const p = _programDays_(null, nm);
   if (!p.days.length) throw new Error('Template tidak ditemukan.');
+  const before = _programDays_(id).days;
   _programWrite_(id, null, p.days);
+  _kabarProgram_(id, before, p.days);   // Fase AS
   return _bumpAfter_(id, getMemberProgram(token, id));
 }
 
@@ -8838,6 +8860,7 @@ function saveSessionNote(token, scheduleId, data) {
   data = data || {};
   const sched = _getSchedulesAll_().find(function(x) { return String(x.id) === String(scheduleId); });
   if (!sched || !sched.memberId) throw new Error('Jadwal tidak ditemukan.');
+  const pesan = _kabarLine_(data.pesan);   // Fase AS: ikut di struk latihan
   const dilatih = _careStr_(data.dilatih, 500, 'Yang dilatih'), fokus = _careStr_(data.fokus, 300, 'Fokus berikutnya'), pribadi = _careStr_(data.pribadi, 1000, 'Catatan pribadi');
   let rpe = '';
   if (data.rpe !== '' && data.rpe != null) {
@@ -8870,6 +8893,7 @@ function saveSessionNote(token, scheduleId, data) {
     dilatih: dilatih ? '\n🏋️ Hari ini: ' + dilatih.split('\n')[0] : '', fokus: fokus ? '\n🎯 Berikutnya: ' + fokus.split('\n')[0] : '', sisa: _sisaText_(m.row)
   });
   _bumpMember_(sched.memberId);
+  if (pesan && String(sched.status).toLowerCase() === 'completed') _kabarNote_([{ memberId: sched.memberId, jenis: 'selesai', ref: sched.id, pesan: pesan }]);
   return { status: 'success', text: text, waLink: _waLink_(m.row[2], text) };
 }
 

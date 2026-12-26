@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'tools', 'sw-app.template.js'), 'utf8').replace("'__HASH__'", '"t"').replace('__ASSETS__', '[]');
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'tools', 'sw-app.template.js'), 'utf8').replace("'__HASH__'", '"t"').replace('__ASSETS__', '["config.js"]');
 
 function load(scope) {
   const handlers = {}, shown = [], opened = [], focused = [];

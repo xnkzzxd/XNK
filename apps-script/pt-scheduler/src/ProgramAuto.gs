@@ -262,8 +262,9 @@ function getProgramGenPreview(token, memberId) {
 function regenerateProgram(token, memberId) {
   requireAdmin_(token);
   const id = String(_memberRowOrThrow_(memberId).row[0]).trim();
-  const r = _pgGenerate_(id, { force: true });
+  const before = _programDays_(id).days, r = _pgGenerate_(id, { force: true });
   if (r.skipped === 'katalog') throw new Error('Katalog alat gym belum punya gerakan aktif untuk klien ini.');
+  _kabarProgram_(id, before, _programDays_(id).days);   // Fase AS
   return _bumpAfter_(id, _pgWithProgram_(token, id, getProgramGenPreview(token, id)));
 }
 

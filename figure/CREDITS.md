@@ -28,3 +28,7 @@ knees and feet become the plain body. No images from other sources (Gym visual G
 ## rig.min.json
 
 Our own work (no third-party shapes): simple capsule segments and neutral equipment drawn in `apps-script/pt-scheduler/tools/build-rig.js`. Joint angles and their sources: `docs/program/Gerak.md`.
+
+## Fonts
+
+`anton.woff2` (Anton) and `inter.woff2` (Inter), SIL Open Font License 1.1, see `OFL-fonts.txt`. Used by the pictures in client notifications (`docs/kabar`).
