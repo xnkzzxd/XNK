@@ -53,6 +53,7 @@ const TEXT = {
       ]],
       ['pesan', 'Pesan & notifikasi', [
         ['pesan-otomatis', 'Apakah aplikasi mengirim WhatsApp ke klien?', 'Tidak otomatis. Aplikasi menyiapkan pesannya, Anda yang mengirim dari lonceng di atas. Nyalakan di **Pengaturan → Pengingat Klien** (mulai paket Starter).'],
+        ['notifikasi-klien', 'Pengingat apa yang diterima klien?', 'Malam sebelum sesi dan 2 jam sebelumnya, juga saat sesi dibuat, dipindah, dibatalkan, atau selesai. Klien menyalakannya sendiri di aplikasinya. Jawaban **Saya datang** tampil sebagai centang di **Jadwal**.'],
         ['notifikasi', 'Menyalakan notifikasi', '**Pengaturan → Notifikasi**, lalu nyalakan **Notifikasi di perangkat ini**. Ulangi di setiap HP atau laptop.'],
         ['notifikasi-iphone', 'Notifikasi di iPhone tidak muncul.', 'Buka panel di Safari, ketuk Bagikan → **Tambah ke Layar Utama**. Buka dari ikon itu, lalu nyalakan notifikasinya.'],
       ]],
@@ -107,6 +108,7 @@ const TEXT = {
       ]],
       ['pesan', 'Messages & notifications', [
         ['pesan-otomatis', 'Does the app send WhatsApp messages to clients?', 'Not by itself. The app prepares the message and you send it from the bell at the top. Turn it on in **Settings → Client Reminders** (from the Starter plan).'],
+        ['notifikasi-klien', 'Which reminders does a client get?', 'The evening before a session and 2 hours before it, and when a session is booked, moved, cancelled or finished. Clients turn this on in their own app. Their **I\'ll be there** shows as a tick in **Schedule**.'],
         ['notifikasi', 'Turning on notifications', '**Settings → Notifications**, then turn on **Notifications on this device**. Repeat on each phone or laptop.'],
         ['notifikasi-iphone', "Notifications don't show on iPhone.", 'Open the panel in Safari, tap Share → **Add to Home Screen**. Open it from that icon, then turn on notifications.'],
       ]],
