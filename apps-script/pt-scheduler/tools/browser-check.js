@@ -1424,7 +1424,7 @@ async function contrastReport(page) {
   console.log('Yang baru (sekali per perangkat)');
   await (async () => {
     const env = richEnv();
-    Object.assign(env.props, { KABAR_KLIEN: 'true', PUSH_VAPID_PUBLIC: 'B'.repeat(87), PUSH_RELAY_SECRET: 'r'.repeat(32) });
+    Object.assign(env.props, { FIN_ENABLED: 'true', KABAR_KLIEN: 'true', PUSH_VAPID_PUBLIC: 'B'.repeat(87), PUSH_RELAY_SECRET: 'r'.repeat(32) });
     const store = { xnk_admin_token: env.adminToken() };
     // One layer at a time, like a person: the back stack moves asynchronously.
     const home = async page => {
@@ -1439,18 +1439,18 @@ async function contrastReport(page) {
       const st = await page.evaluate(() => ({ rows: document.querySelectorAll('#baru-body .nb-row').length, seen: Number(localStorage.getItem('xnk_baru')),
         low: [...document.querySelectorAll('#baru-body .btn')].filter(b => b.getBoundingClientRect().height < 44).length,
         wide: document.getElementById('baru-body').scrollWidth > document.getElementById('baru-body').clientWidth }));
-      check(st.rows === 1 && st.seen > 0 && !st.low && !st.wide, label + ': "Yang baru" opens by itself with its item, 44 px buttons, no sideways scroll (' + JSON.stringify(st) + ')');
+      check(st.rows === 2 && st.seen > 0 && !st.low && !st.wide, label + ': "Yang baru" opens by itself with its items, 44 px buttons, no sideways scroll (' + JSON.stringify(st) + ')');
       await shot(page, 'yang-baru-' + label);
       const where = [];
-      for (let i = 0; i < 1; i++) {
+      for (let i = 0; i < 2; i++) {
         if (i) { await home(page); await page.evaluate(() => window.baruOpen()); }
         await page.waitForTimeout(500);
         await page.click('#baru-body .nb-row:nth-child(' + (i + 1) + ') .btn');
         await page.waitForTimeout(900);
-        where.push(await page.evaluate(() => [document.getElementById('sheet-layer').classList.contains('hide') ? '' : 'booking',
+        where.push(await page.evaluate(() => [document.getElementById('sheet-layer').classList.contains('hide') ? window.currentView : 'booking',
           !document.getElementById('sch-pesan-field').classList.contains('hide') && document.getElementById('sch-pesan').getBoundingClientRect().height > 0].join('|')));
       }
-      check(where[0] === 'booking|true',
+      check(where[0] === 'finance|false' && where[1] === 'booking|true',
         label + ': each Lihat opens its own screen (' + where.join('  ') + ')');
       await home(page);
       check(page.url().startsWith(ORIGIN), label + ': closing everything stays inside the app');

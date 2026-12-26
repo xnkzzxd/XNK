@@ -169,7 +169,7 @@ Defaults chosen by Claude (say so if Zan asks): a bill with a proof waiting is o
 | [x] | T-3804 | **Uang masuk / Uang keluar** short forms. | A payment for an open bill = 3 taps after opening. |
 | [x] | T-3805 | **Last reminder**: Tagihan column `Ditagih Pada` (appended), admin `markBillReminded` (write, coach scope), shown on rows, not yet reminded first. | Tests in `finance.test.js`, `coach-scope.test.js`. |
 | [x] | T-3806 | **Bill detail** short. | Buttons visible without scrolling on a phone. |
-| [~] | T-3807 | Eye button on every Keuangan amount, Free / Starter pass, both languages, browser-check, docs, "Yang baru". | All checks green, Zan approves all screenshots before the merge. |
+| [x] | T-3807 | Eye button on every Keuangan amount, Free / Starter pass, both languages, browser-check, docs, "Yang baru". | All checks green, Zan approves all screenshots before the merge. |
 
 ## After H
 

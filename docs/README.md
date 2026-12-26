@@ -9,7 +9,7 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | --- | --- | --- | --- | --- |
 | A–D, F, G | Settings, price list, reminders, progress tracker, landing, classes | [Task.md](Task.md) (PRD, Design) | T-100…T-185, T-250… | built (T-140…T-144 backlog, T-310 in the BookingPT repo) |
 | E | Coach hub, profile, client care | [coach/](coach/) | T-200+ | built (T-260…T-285 backlog) |
-| H | Keuangan | [finance/](finance/) | T-400+, T-3800…T-3819 | built; short version (H12) in progress |
+| H | Keuangan | [finance/](finance/) | T-400+, T-3800…T-3819 | built; short version (H12) live 2026-12-26 |
 | I | Coach–client loop | [loop/](loop/) | T-600+ | built |
 | J | Client tabs | [portal/](portal/) | T-700+ | built |
 | L, M, O | Exercise library, live logger, Latihan ala Hevy | [workout/](workout/) | T-800+, T-840+, T-860+ | built, **redo** |
