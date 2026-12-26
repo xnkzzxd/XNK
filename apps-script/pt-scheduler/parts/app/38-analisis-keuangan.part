@@ -1,7 +1,7 @@
   // ── Keuangan Gelombang 5: Analisis + uang perpanjangan (2026-12-15) ──────────────────────────────────────────────
   // Angka dari getFinancePage.analysis (server, KeuanganAnalisis.gs); di sini hanya kalimat dan tampilan. Tanpa panggilan baru.
-  // Kartu untuk halaman Laporan (part 55): Laba 12 bulan, Kas 30 hari, Nilai klien, Paket terlaris; tiap kartu satu kalimat.
-  // Uang perpanjangan = pekerjaan "Perpanjangan" di layar pertama (part 54). Hanya Keuangan lengkap (Pro 30+).
+  // Kartu untuk halaman Laporan (part 56): Laba 12 bulan, Kas 30 hari, Nilai klien, Paket terlaris; tiap kartu satu kalimat.
+  // Uang perpanjangan = pekerjaan "Perpanjangan" di layar pertama (part 55). Hanya Keuangan lengkap (Pro 30+).
   const FAN_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   function fanData() { const a = fin.data && fin.data.analysis; return a && !a.error ? a : null; }
   window.finAnalysis = fanData;

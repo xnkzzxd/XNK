@@ -508,15 +508,16 @@
   window.showToast = function (msg, iconName) {
     const el = $('toast'), txt = $('toast-msg');
     if (!el || !txt) return;
+    const raw = String(msg);   // Indonesia, sebelum diterjemahkan
     if (window.XNK_TR) msg = window.XNK_TR(String(msg));   // Fase AM: pesan server dalam bahasa Inggris (salinan en/)
     if (typeof unitText === 'function') msg = unitText(msg);
     txt.textContent = msg;
-    const ic = el.querySelector('svg, i');
-    if (ic) ic.outerHTML = icon(iconName || (/gagal|error|tidak|habis|salah/i.test(msg) ? 'alert-circle' : 'check-circle-2'));
+    const bad = !iconName && /gagal|error|tidak|habis|salah|belum/i.test(raw), ic = el.querySelector('svg, i');
+    if (ic) ic.outerHTML = icon(iconName || (bad ? 'alert-circle' : 'check'));
     paintIcons();
     el.classList.add('show');
     clearTimeout(window._toastTimer);
-    window._toastTimer = setTimeout(function () { el.classList.remove('show'); }, 3200);
+    window._toastTimer = setTimeout(function () { el.classList.remove('show'); }, bad ? 6500 : 3200);   // kabar buruk tinggal lebih lama
   };
 
   // ── Antrean simpan "buku catatan" (xnk_sync, 2026-11-20) ─────────────────────

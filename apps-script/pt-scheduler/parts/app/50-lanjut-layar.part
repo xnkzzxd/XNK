@@ -84,7 +84,7 @@
     const away = lj.away ? Date.now() - lj.away : 0;
     lj.away = 0;
     if (away < LJ_MAX || !ljIn() || window.currentView === 'public-login') return;
-    if (ui.sheetOn || ui.wlOn || ui.bkOn || ui.guideOn || ui.tourOn || setState.dirty || !$('modal-confirm').classList.contains('hide')) return;
+    if (ui.sheetOn || ui.wlOn || ui.bkOn || ui.guideOn || ui.tourOn || ui.rekOn || setState.dirty || !$('modal-confirm').classList.contains('hide')) return;
     window.closeDetail();
     ui.selectedDate = today0(); ui.calMonth = today0(); ui.calMonth.setDate(1);
     window.navigate(ui.mode === 'admin' ? 'dashboard' : 'public-dashboard');

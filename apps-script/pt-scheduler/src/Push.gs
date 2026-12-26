@@ -351,8 +351,7 @@ function _pushEnqueue_(msgs, subs) {
 function _pushPlan_(now) {
   if (!_pushOn_()) return 0;
   var subs = _pushSubsAll_();
-  if (!subs.length) return 0;
-  if (!_kabarOn_()) return _pushEnqueue_(_pushPlanMessages_(now), subs);
+  if (!_kabarOn_()) return subs.length ? _pushEnqueue_(_pushPlanMessages_(now), subs) : 0;
   var k = _kabarPlan_(now, subs), msgs = _pushPlanMessages_(now).concat(k.msgs), n = _pushEnqueue_(msgs, subs);
   k.done();
   // Klien sudah ditanya "Saya datang?": coach melihat "belum jawab" bila tidak dijawab.

@@ -169,6 +169,24 @@ function kabarDatang(n) {
       icon: n.icon || NOTIF_ICON, badge: NOTIF_BADGE, tag: n.tag, silent: true, data: { url: d.url, kind: d.kind, body: '' } });
   });
 }
+/**
+ * Fase AS Wave 2: aplikasi klien yang sedang terbuka menampilkan pesan sebagai spanduknya sendiri (part 54) dan menjawab 'ok'
+ * di port; notifikasi sistem lalu dilewati. Tanpa jawaban (panel coach, versi lama, halaman sibuk) notifikasi tampil seperti
+ * biasa. Safari mewajibkan notifikasi untuk setiap push, jadi di sana tidak bertanya.
+ */
+function appAsk(title, opts) {
+  var ua = (self.navigator && self.navigator.userAgent) || '';
+  if (typeof MessageChannel === 'undefined' || !ua || /iPhone|iPad|Macintosh(?!.*(Chrome|Firefox))/.test(ua)) return Promise.resolve(false);
+  return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    var c = list.filter(function (x) { return x.visibilityState === 'visible' && x.url.indexOf(SCOPE) === 0; })[0];
+    if (!c) return false;
+    return new Promise(function (done) {
+      var ch = new MessageChannel(), t = setTimeout(function () { ch.port1.close(); done(false); }, 1200);
+      ch.port1.onmessage = function (ev) { clearTimeout(t); done(ev.data === 'ok'); };
+      c.postMessage({ xnk: 'kabar', title: title, body: opts.body, url: opts.data.url }, [ch.port2]);
+    });
+  }).catch(function () { return false; });
+}
 self.addEventListener('push', function (e) {
   var d = notifRead(e);
   var title = String(d.title || 'XNK').slice(0, 80);
@@ -178,7 +196,7 @@ self.addEventListener('push', function (e) {
   if (d.ts) opts.timestamp = Number(d.ts) || Date.now();
   if (d.tag) { opts.tag = String(d.tag).slice(0, 60); opts.renotify = true; }
   var openNow = self.registration.getNotifications ? self.registration.getNotifications().catch(function () { return []; }) : Promise.resolve([]);
-  var show = openNow.then(function (open) {
+  var show = appAsk(title, opts).then(function (ok) { return ok ? null : openNow.then(function (open) {
     var same = NOTIF_GROUP[kind] ? open.filter(function (n) { return n.data && n.data.kind === kind; }) : [];
     if (same.length) {
       // Gabung: tutup yang lama, tampilkan satu ringkasan dengan isi terbaru di atas.
@@ -191,7 +209,7 @@ self.addEventListener('push', function (e) {
       opts.data.body = opts.body;
     }
     return kabarDress(opts, d.x).then(function (o) { return self.registration.showNotification(title, o); });
-  }).then(notifCountBadge);
+  }); }).then(notifCountBadge);
   e.waitUntil(show);
 });
 self.addEventListener('notificationclose', function (e) { e.waitUntil(notifCountBadge()); });

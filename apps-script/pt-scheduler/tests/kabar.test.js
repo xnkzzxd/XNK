@@ -77,15 +77,52 @@ test('booked then deleted at once: silence; an old session deleted: cancelled; m
   assert.match(m[0].body, /^Sesi .* 13\.00 saya batalkan$/);
 });
 
-test('several new sessions are one message; a client\'s own booking sends nothing; no device = nothing staged', () => {
+test('several new sessions are one message; a client\'s own booking sends nothing', () => {
   const t = setup();
   t.book(3, '10:00'); t.book(5, '10:00'); t.book(7, '10:00');
   const m = t.plan();
   assert.equal(m.length, 1);
   assert.match(m[0].body, /^3 sesi baru, mulai /);
   t.env.call('clientBookSchedule', t.ani, { start: iso(6, '08:00'), end: iso(6, '09:00'), coachId: 'C-1' });
-  t.env.call('addSchedule', t.admin, { memberId: 'PT-B', memberName: 'Budi', phone: '0812', notes: '', start: iso(3, '15:00'), end: iso(3, '16:00') });
   assert.equal(t.facts().length, 0);
+});
+
+test('the client bell holds the coach\'s messages, also for a client without a device, and only their own', () => {
+  const t = setup();
+  t.env.call('addSchedule', t.admin, { memberId: 'PT-B', memberName: 'Budi', phone: '0812', notes: '', start: iso(3, '15:00'), end: iso(3, '16:00'), pesan: 'Bawa handuk ya' });
+  t.book(4, '10:00');
+  assert.deepEqual(t.plan().map(m => m.kind), ['sesi-baru'], 'only Ani has a device');
+  const bell = tok => t.env.call('getPortalMore', tok).notif.items.filter(x => x.kind === 'kabar');
+  const b = bell(t.env.memberToken(KEY_B));
+  assert.equal(b.length, 1);
+  assert.match(b[0].title, /^Sesi baru: .* jam 15\.00$/);
+  assert.equal(b[0].sub, 'Bawa handuk ya');
+  assert.match(b[0].url, /buka=sesi/);
+  assert.equal(b[0].fresh, true);
+  assert.equal(bell(t.ani)[0].sub, 'Coach Rizky');
+  // No device at all: the notes still reach the bell and nothing waits forever.
+  t.env.sheet('PushSubs').rows.splice(1);
+  t.book(5, '10:00');
+  t.plan(new Date(Date.now() + 10 * MIN));
+  assert.equal(t.facts().length, 0);
+  assert.equal(bell(t.ani).length, 2);
+});
+
+test('own workout: the answer carries the receipt and the record; more reps only = no weight jump', () => {
+  const t = setup();
+  const day = n => new Date(Date.now() - n * DAY).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+  const log = (n, name, kg, rep) => t.env.call('logMyWorkout', t.ani, day(n), [{ gerakan: name, sets: [{ berat: kg, rep }] }], { cid: 'c' + n + name.length });
+  let r = log(3, 'Bench Press (Barbell)', 60, 8);
+  assert.equal(r.struk.t, 'struk'); assert.equal(r.rekor, null);
+  r = log(1, 'Bench Press (Barbell)', 65, 8);
+  assert.deepEqual([r.rekor.kg, r.rekor.dari, r.rekor.bar, r.rekor.n], [65, 60, true, 1]);
+  log(3, 'Leg Press (45°)', 100, 8);
+  r = log(1, 'Leg Press (45°)', 100, 10);
+  assert.ok(r.prs.length);
+  const rk = t.env.callRaw('_kabarRekor_', t.env.callRaw('_workoutRowsOf_', 'PT-A'), r.prs, day(1));
+  assert.deepEqual([rk.dari, rk.bar], [0, false]);
+  t.env.props.KABAR_KLIEN = '';
+  assert.equal(log(0, 'Push Up', 10, 8).struk, undefined);
 });
 
 test('quiet hours: news waits for 06:00, a change to a session within 12 hours does not', () => {

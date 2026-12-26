@@ -178,8 +178,8 @@
   };
   // ── Halaman Keuangan (Fase H; susunan ringkas H12, keputusan Zan 2026-12-26) ──────────────────────────────
   // Atas: kartu gelap khas. PC: bar tab di bawahnya; panel tagihan di kanan (inspector). HP: layar pertama muat satu layar
-  // (part 54), Tagihan / Transaksi / Laporan = halaman kedua, satu laporan = halaman ketiga (kembali = tombol atau gerakan
-  // kembali, entri riwayat lewat window.bkState). Isi halaman ada di part 55. Tanpa chip.
+  // (part 55), Tagihan / Transaksi / Laporan = halaman kedua, satu laporan = halaman ketiga (kembali = tombol atau gerakan
+  // kembali, entri riwayat lewat window.bkState). Isi halaman ada di part 56. Tanpa chip.
   // Free / Starter (financeBasic): Laporan dan pengeluaran tidak ada (data tidak dikirim server).
   const FIN_SECTIONS = [['home', 'Ringkasan'], ['bills', 'Tagihan'], ['pays', 'Transaksi'], ['report', 'Laporan']];
   function finFull() { return !(window.planLocked && window.planLocked('finance')) && !(fin.data && fin.data.full === false); }
@@ -275,7 +275,7 @@
   function finRenderHead() {
     const el = $('fin-head');
     if (!el) return;
-    finPut(el, frHeadHtml());   // part 54
+    finPut(el, frHeadHtml());   // part 55
     paintIcons();
     finRenderNav();
   }
@@ -304,13 +304,13 @@
   function finRenderList() {
     const el = $('fin-list'), fl = $('fin-tools');
     if (!el || !fl) return;
-    if (fin.tab === 'home') { finPut(fl, ''); finPut(el, frHomeHtml()); }   // part 54
-    else if (fin.tab === 'bills') fpBills(fl, el);                                // part 55
+    if (fin.tab === 'home') { finPut(fl, ''); finPut(el, frHomeHtml()); }   // part 55
+    else if (fin.tab === 'bills') fpBills(fl, el);                                // part 56
     else if (fin.tab === 'pays') fpTrx(fl, el);
     else { finPut(fl, ''); finPut(el, fpReportHtml()); }
     finPaintMonth();
     finRenderBulk();
-    if (frSheetOn()) frSheetDraw();   // lembar pekerjaan (part 54) ikut data terbaru
+    if (frSheetOn()) frSheetDraw();   // lembar pekerjaan (part 55) ikut data terbaru
     paintIcons();
     highlightSelection();
   }
