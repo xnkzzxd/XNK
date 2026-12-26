@@ -9,6 +9,7 @@
   const fpIconBtn = function (ic, label, fn) { return '<button type="button" class="icon-btn fr-act fp-tool" aria-label="' + label + '" onclick="' + fn + '">' + icon(ic) + '</button>'; };
   const fpMore = function (label, val, fn, ic) { return '<button type="button" class="fr-job fr-pro" onclick="' + fn + '"><span class="fr-t"><b>' + label + '</b></span><b class="num fr-sum">' + val + '</b>' + icon(ic || 'chevron-right', 'class="fr-chev"') + '</button>'; };
 
+  // 'Masuk&nbsp;' / 'Keluar&nbsp;': kunci sendiri di kamus Inggris (In / Out), karena 'Masuk' di sana berarti Log in.
   // ── Tagihan (T-3802): Telat | Belum bayar | Lunas, satu kelompok di layar ─────────────────────────────────────
   function fpBills(fl, el) {
     const tab = finBillsTab2(), typing = document.activeElement && document.activeElement.id === 'fin-q';
@@ -58,14 +59,14 @@
   function fpTrx(fl, el) {
     const full = finFull(), tab = full ? fin.trx : 'in', mk = finMk(fin.year, fin.month), o = fin.ov;
     const btn = function (label, fn) { return '<button type="button" class="btn btn-outline btn-sm grow" onclick="' + fn + '">' + icon('plus') + label + '</button>'; };
-    fl.innerHTML = (full ? fpSeg('Transaksi', [['all', 'Semua'], ['in', 'Uang masuk'], ['out', 'Uang keluar']], tab, 'window.fpTrxTab') : '') +
+    fl.innerHTML = (full ? fpSeg('Transaksi', [['all', 'Semua'], ['in', 'Masuk&nbsp;'], ['out', 'Keluar&nbsp;']], tab, 'window.fpTrxTab') : '') +
       '<div class="fin-tools fp-tools only-mobile">' + (tab !== 'out' ? btn('Uang masuk', 'window.frInOpen()') : '') + (tab !== 'in' ? btn('Uang keluar', 'window.finOpenExpense(null)') : '') + '</div>';
     if (!fin.data || mk < fin.data.from) { el.innerHTML = finListWait(); return; }
     const list = fpTrxList(function (x) { return String(x.date).slice(0, 7) === mk; }).filter(function (x) { return tab === 'all' || x.inn === (tab === 'in'); });
     let day = '', rows = '';
     list.forEach(function (x) { if (x.date !== day) { day = x.date; rows += '<div class="group-label fin-group"><span>' + h(fpDayHead(day)) + '</span></div>'; } rows += fpTrxRow(x); });
     const flow = function (label, v) { return '<p><span class="li-sub">' + label + '</span><b class="num">' + h((finPhone() && tab === 'all' ? frRpS : frRp)(v)) + '</b></p>'; };
-    const sums = o && full ? '<div class="fp-flow">' + (tab !== 'out' ? flow('Uang masuk', o.masuk) : '') + (tab !== 'in' ? flow('Uang keluar', o.keluar) : '') + '</div>' : '';
+    const sums = o && full ? '<div class="fp-flow">' + (tab !== 'out' ? flow('Masuk&nbsp;', o.masuk) : '') + (tab !== 'in' ? flow('Keluar&nbsp;', o.keluar) : '') + '</div>' : '';
     const main = '<div class="fr-col">' + (rows ? '<div class="list fin-rows">' + rows + '</div>' : '<div class="fin-done"><span>Belum ada transaksi bulan ini</span></div>') + '</div>';
     if (!full) { el.innerHTML = main; return; }
     const arsip = fpArsipOf().length, rt = finRtList(), month = rt.filter(function (r) { return r.active; }).reduce(function (s, r) { return s + r.amount; }, 0);
