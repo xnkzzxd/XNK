@@ -21,8 +21,10 @@ function setup(on = true) {
   // Notes as if made `ms` ago, then one planning run at `at`.
   const plan = (at) => { env.callRaw('_pushPlan_', at || new Date(Date.now() + 6 * MIN)); return out(); };
   const out = () => (env.sheet('PushOutbox') ? env.sheet('PushOutbox').rows.slice(1) : []).filter(r => r[1] !== 'admin').map(r => ({ kind: r[4], title: r[5], body: r[6], url: r[7], after: r[11], x: r[13] ? JSON.parse(r[13]) : null }));
+  // The same without the afternoon meal reminder, which is also due when the tests run between 16:00 and 19:00 WIB.
+  const planNews = at => plan(at).filter(m => m.kind !== 'makan-sore');
   const book = (d, hm, extra) => env.call('addSchedule', admin, Object.assign({ memberId: 'PT-A', memberName: 'Ani Anggraini', phone: '0812', notes: '', start: iso(d, hm), end: new Date(wib(d, hm).getTime() + HOUR).toISOString() }, extra));
-  return { env, admin, ani, facts, plan, out, book };
+  return { env, admin, ani, facts, plan, planNews, out, book };
 }
 
 test('switch off: nothing is staged, reminders and groups stay as before', () => {
@@ -59,20 +61,20 @@ test('booked then deleted at once: silence; an old session deleted: cancelled; m
   const t = setup();
   const a = t.book(3, '10:00');
   t.env.call('deleteSchedule', t.admin, a.id);
-  assert.equal(t.plan().length, 0);
+  assert.equal(t.planNews().length, 0);
 
   const b = t.book(4, '10:00');
-  t.plan(); t.env.sheet('PushOutbox').rows.splice(1);
+  t.planNews(); t.env.sheet('PushOutbox').rows.splice(1);
   const row = t.env.sheet('Schedules').rows.find(r => r[0] === b.id);
   const move = hm => t.env.call('updateScheduleData', t.admin, { id: b.id, memberId: 'PT-A', memberName: 'Ani', title: 'Ani', phone: '0812', notes: '', coachId: row[8], start: iso(4, hm), end: new Date(wib(4, hm).getTime() + HOUR).toISOString() });
   move('11:00'); move('13:00');
-  let m = t.plan();
+  let m = t.planNews();
   assert.deepEqual(m.map(x => x.kind), ['sesi-pindah']);
   assert.match(m[0].body, /jam 13\.00$/);
 
   t.env.sheet('PushOutbox').rows.splice(1);
   t.env.call('deleteSchedule', t.admin, b.id);
-  m = t.plan();
+  m = t.planNews();
   assert.deepEqual(m.map(x => x.kind), ['sesi-batal']);
   assert.match(m[0].body, /^Sesi .* 13\.00 saya batalkan$/);
 });
@@ -80,7 +82,7 @@ test('booked then deleted at once: silence; an old session deleted: cancelled; m
 test('several new sessions are one message; a client\'s own booking sends nothing', () => {
   const t = setup();
   t.book(3, '10:00'); t.book(5, '10:00'); t.book(7, '10:00');
-  const m = t.plan();
+  const m = t.planNews();
   assert.equal(m.length, 1);
   assert.match(m[0].body, /^3 sesi baru, mulai /);
   t.env.call('clientBookSchedule', t.ani, { start: iso(6, '08:00'), end: iso(6, '09:00'), coachId: 'C-1' });
@@ -91,7 +93,7 @@ test('the client bell holds the coach\'s messages, also for a client without a d
   const t = setup();
   t.env.call('addSchedule', t.admin, { memberId: 'PT-B', memberName: 'Budi', phone: '0812', notes: '', start: iso(3, '15:00'), end: iso(3, '16:00'), pesan: 'Bawa handuk ya' });
   t.book(4, '10:00');
-  assert.deepEqual(t.plan().map(m => m.kind), ['sesi-baru'], 'only Ani has a device');
+  assert.deepEqual(t.planNews().map(m => m.kind), ['sesi-baru'], 'only Ani has a device');
   const bell = tok => t.env.call('getPortalMore', tok).notif.items.filter(x => x.kind === 'kabar');
   const b = bell(t.env.memberToken(KEY_B));
   assert.equal(b.length, 1);
