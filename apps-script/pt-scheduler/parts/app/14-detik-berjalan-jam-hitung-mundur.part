@@ -265,9 +265,9 @@
     if (finSecLocked(t)) return 'Pro';
     if (t === 'bills') { const n = d ? finOpenList().length : null; return n == null ? '' : n ? n + ' belum lunas' : 'Semua lunas'; }
     if (!o) return '';
-    if (t === 'pays') return finRpShort(o.masuk);
-    if (t === 'exps') return finRpShort(o.keluar);
-    if (t === 'report') { const a = window.finAnalysis && window.finAnalysis(); return a && a.renew.total ? 'Perpanjangan ' + finRpShort(a.renew.total) : 'Laba ' + finRpShort(o.laba); }
+    if (t === 'pays') return frRpS(o.masuk);
+    if (t === 'exps') return frRpS(o.keluar);
+    if (t === 'report') { const a = window.finAnalysis && window.finAnalysis(); return a && a.renew.total ? 'Perpanjangan ' + frRpS(a.renew.total) : 'Laba ' + frRpS(o.laba); }
     return '';
   }
   function finRenderNav() {

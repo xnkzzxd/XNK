@@ -2639,7 +2639,20 @@ async function contrastReport(page) {
     await page.waitForTimeout(900);
     check(await visible(page, '#view-finance'), 'phone: the Keuangan page opens');
     check(((await page.textContent('#fin-head')) || '').includes('Belum dibayar'), 'phone: the dark money card is shown');
-    check(((await page.textContent('#fin-list')) || '').includes('Budi Keuangan'), 'phone: the open bill is listed under Belum lunas');
+    // T-3800: layar pertama = satu layar, satu baris per jenis pekerjaan; nama baru muncul di lembar.
+    check(await page.evaluate(() => !document.querySelector('#fin-list .fin-bill') && document.querySelectorAll('#fin-list .fr-job').length > 0), 'phone: the first screen shows one row per kind of job, no bill list');
+    check(await page.evaluate(() => { const a = document.getElementById('main-scroll-area'); return a.scrollHeight - a.clientHeight <= 8; }), 'phone: the first Keuangan screen needs no scrolling');
+    check((await small('.fr-job, .fr-tile, .fr-hero button')).length === 0, 'phone: job rows, tiles and the eye are at least 44 px');
+    await page.click('#fin-list .fr-job');
+    await page.waitForTimeout(500);
+    check(await visible(page, '#sheet-fin-job') && ((await page.textContent('#fr-job-body')) || '').includes('Budi Keuangan'), 'phone: a job row opens the sheet with its clients');
+    await page.evaluate(() => window.closeModal());
+    await page.waitForTimeout(400);
+    await page.evaluate(() => window.frEye());
+    check(await page.evaluate(() => /•••/.test(document.getElementById('fin-head').textContent) && !/Rp\s?\d/.test(document.getElementById('view-finance').textContent)), 'phone: the eye hides every amount on the first screen');
+    await page.evaluate(() => { window.frEye(); window.finTab('bills'); });
+    await page.waitForTimeout(400);
+    check(((await page.textContent('#fin-list')) || '').includes('Budi Keuangan'), 'phone: the open bill is listed on Tagihan');
     check((await overflow()) <= 0, 'phone: Keuangan has no sideways scroll');
     check((await small('#view-finance button.chip, #view-finance .list-item, #view-finance .btn')).length === 0, 'phone: Keuangan touch targets are at least 44 px (' + (await small('#view-finance button.chip, #view-finance .list-item, #view-finance .btn')).join(', ') + ')');
     await shot(page, 'finance-mobile-' + scheme);
@@ -2767,6 +2780,9 @@ async function contrastReport(page) {
     const skels = () => page.locator('#view-finance .skeleton').count();
     await page.evaluate(() => window.navigate('finance'));
     await page.waitForTimeout(3600);
+    check(await page.evaluate(() => document.querySelectorAll('#fin-list .fr-job').length > 0), 'fast finance: the job rows show after the first load');
+    await page.evaluate(() => window.finTab('bills'));
+    await page.waitForTimeout(300);
     check(((await page.textContent('#fin-list')) || '').includes('Cici Cepat'), 'fast finance: the open bill is listed after the first load');
     check(count('getFinancePage') === 1 && count('getBills') === 0 && count('getFinanceOverview') === 0, 'fast finance: the page opens with one call (getFinancePage ' + count('getFinancePage') + ', getBills ' + count('getBills') + ', getFinanceOverview ' + count('getFinanceOverview') + ')');
     await page.evaluate(() => { window.updateUI(); window.updateUI(); window.updateUI(); });
@@ -2810,7 +2826,7 @@ async function contrastReport(page) {
     check(await page.evaluate(() => !!localStorage.getItem('xnk_fin_cache') && !JSON.stringify(JSON.parse(localStorage.getItem('xnk_admin_cache') || '{}')).includes('remaining')), 'fast finance: the copy lives in xnk_fin_cache, never in xnk_admin_cache');
     await page.reload();
     await page.waitForTimeout(1600);
-    await page.evaluate(() => { window.navigate('finance'); window.finFilter('all'); });
+    await page.evaluate(() => { window.navigate('finance'); window.finTab('bills'); window.finFilter('all'); });
     await page.waitForTimeout(150);
     check(((await page.textContent('#fin-list')) || '').includes('Cici Cepat') && (await skels()) === 0, 'fast finance: reopening shows the device copy at once');
     // foto nota: lembar tertutup seketika, foto diunggah di belakang setelah ada id
@@ -2835,7 +2851,7 @@ async function contrastReport(page) {
     const second = await openPage(browser, env, '/Index', calls2, { xnk_admin_token: token, xnk_fin_on: '1' }, { touch: true, delay: { getFinancePage: 300 }, wait: 1400 });
     await second.page.waitForTimeout(4500);
     check(calls2.indexOf('getFinancePage') !== -1, 'fast finance: the page data is prepared in the background');
-    await second.page.evaluate(() => { window.navigate('finance'); window.finFilter('all'); });
+    await second.page.evaluate(() => { window.navigate('finance'); window.finTab('bills'); window.finFilter('all'); });
     await second.page.waitForTimeout(100);
     check(((await second.page.textContent('#fin-list')) || '').includes('Cici Cepat') && !(await second.page.locator('#view-finance .skeleton').count()), 'fast finance: the first tap on Keuangan is already filled');
     await second.page.context().close();
