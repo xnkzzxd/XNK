@@ -57,7 +57,7 @@ Client app only, and only while `KABAR_KLIEN` is on, except the small messages, 
 - **Channels** (`XnkChannels.java`): `xnk-sesi`, `xnk-kabar`, `xnk-tagihan`, `xnk-penting` play Pulse (`res/raw/pulse.ogg`); `xnk-senyap` and `xnk-istirahat` are silent; `xnk-set` is the end of a rest. A channel's sound is fixed once a phone has it: **a different sound needs a new channel id**.
 - **Client apps (Trusted Web Activity)**: Chrome hands the page's notifications to `XnkDelegation.java`, which picks the channel by tag.
 - **Coach apps (WebView)**: FCM. A phone whose app says `XNKPush.v()` = 2 is saved with `p256dh: 'v2'` and gets a data-only message that `XnkMessagingService.java` draws itself; older apps get the old form.
-- **Rest timer** (`parts/app/55-istirahat-di-layar-kunci.part`, `XnkRest.java`): while the page is hidden during a rest, the lock screen shows a countdown that the phone runs by itself, with +15 detik and Lewati. An exact alarm turns it into "Set berikutnya!". In a browser without the app it is a silent notification with the end time, and no alarm. iPhone: not possible, the timer stays in the app.
+- **Rest timer** (`parts/app/57-istirahat-di-layar-kunci.part`, `XnkRest.java`): while the page is hidden during a rest, the lock screen shows a countdown that the phone runs by itself, with +15 detik and Lewati. An exact alarm turns it into "Set berikutnya!". In a browser without the app it is a silent notification with the end time, and no alarm. iPhone: not possible, the timer stays in the app.
 - Left out: training pictures and buttons for client phones that get push through FCM (phones without a browser that supports these apps). They get text.
 
 ## Wave 4: coach alerts

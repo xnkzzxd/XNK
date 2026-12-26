@@ -1424,7 +1424,7 @@ async function contrastReport(page) {
   console.log('Yang baru (sekali per perangkat)');
   await (async () => {
     const env = richEnv();
-    Object.assign(env.props, { KABAR_KLIEN: 'true', PUSH_VAPID_PUBLIC: 'B'.repeat(87), PUSH_RELAY_SECRET: 'r'.repeat(32) });
+    Object.assign(env.props, { FIN_ENABLED: 'true', KABAR_KLIEN: 'true', PUSH_VAPID_PUBLIC: 'B'.repeat(87), PUSH_RELAY_SECRET: 'r'.repeat(32) });
     const store = { xnk_admin_token: env.adminToken() };
     // One layer at a time, like a person: the back stack moves asynchronously.
     const home = async page => {
@@ -1439,18 +1439,18 @@ async function contrastReport(page) {
       const st = await page.evaluate(() => ({ rows: document.querySelectorAll('#baru-body .nb-row').length, seen: Number(localStorage.getItem('xnk_baru')),
         low: [...document.querySelectorAll('#baru-body .btn')].filter(b => b.getBoundingClientRect().height < 44).length,
         wide: document.getElementById('baru-body').scrollWidth > document.getElementById('baru-body').clientWidth }));
-      check(st.rows === 1 && st.seen > 0 && !st.low && !st.wide, label + ': "Yang baru" opens by itself with its item, 44 px buttons, no sideways scroll (' + JSON.stringify(st) + ')');
+      check(st.rows === 2 && st.seen > 0 && !st.low && !st.wide, label + ': "Yang baru" opens by itself with its items, 44 px buttons, no sideways scroll (' + JSON.stringify(st) + ')');
       await shot(page, 'yang-baru-' + label);
       const where = [];
-      for (let i = 0; i < 1; i++) {
+      for (let i = 0; i < 2; i++) {
         if (i) { await home(page); await page.evaluate(() => window.baruOpen()); }
         await page.waitForTimeout(500);
         await page.click('#baru-body .nb-row:nth-child(' + (i + 1) + ') .btn');
         await page.waitForTimeout(900);
-        where.push(await page.evaluate(() => [document.getElementById('sheet-layer').classList.contains('hide') ? '' : 'booking',
+        where.push(await page.evaluate(() => [document.getElementById('sheet-layer').classList.contains('hide') ? window.currentView : 'booking',
           !document.getElementById('sch-pesan-field').classList.contains('hide') && document.getElementById('sch-pesan').getBoundingClientRect().height > 0].join('|')));
       }
-      check(where[0] === 'booking|true',
+      check(where[0] === 'finance|false' && where[1] === 'booking|true',
         label + ': each Lihat opens its own screen (' + where.join('  ') + ')');
       await home(page);
       check(page.url().startsWith(ORIGIN), label + ': closing everything stays inside the app');
@@ -2728,17 +2728,33 @@ async function contrastReport(page) {
     await page.waitForTimeout(900);
     check(await visible(page, '#view-finance'), 'phone: the Keuangan page opens');
     check(((await page.textContent('#fin-head')) || '').includes('Belum dibayar'), 'phone: the dark money card is shown');
-    check(((await page.textContent('#fin-list')) || '').includes('Budi Keuangan'), 'phone: the open bill is listed under Belum lunas');
+    // T-3800: layar pertama = satu layar, satu baris per jenis pekerjaan; nama baru muncul di lembar.
+    check(await page.evaluate(() => !document.querySelector('#fin-list .fin-bill') && document.querySelectorAll('#fin-list .fr-job').length > 0), 'phone: the first screen shows one row per kind of job, no bill list');
+    check(await page.evaluate(() => { const a = document.getElementById('main-scroll-area'); return a.scrollHeight - a.clientHeight <= 8; }), 'phone: the first Keuangan screen needs no scrolling');
+    check((await small('.fr-job, .fr-tile, .fr-hero button')).length === 0, 'phone: job rows, tiles and the eye are at least 44 px');
+    await page.click('#fin-list .fr-job');
+    await page.waitForTimeout(500);
+    check(await visible(page, '#sheet-fin-job') && ((await page.textContent('#fr-job-body')) || '').includes('Budi Keuangan'), 'phone: a job row opens the sheet with its clients');
+    await page.evaluate(() => window.closeModal());
+    await page.waitForTimeout(400);
+    await page.evaluate(() => window.frEye());
+    check(await page.evaluate(() => /•••/.test(document.getElementById('fin-head').textContent) && !/Rp\s?\d/.test(document.getElementById('view-finance').textContent)), 'phone: the eye hides every amount on the first screen');
+    await page.evaluate(() => { window.frEye(); window.finTab('bills'); });
+    await page.waitForTimeout(400);
+    check(((await page.textContent('#fin-list')) || '').includes('Budi Keuangan'), 'phone: the open bill is listed on Tagihan');
     check((await overflow()) <= 0, 'phone: Keuangan has no sideways scroll');
     check((await small('#view-finance button.chip, #view-finance .list-item, #view-finance .btn')).length === 0, 'phone: Keuangan touch targets are at least 44 px (' + (await small('#view-finance button.chip, #view-finance .list-item, #view-finance .btn')).join(', ') + ')');
     await shot(page, 'finance-mobile-' + scheme);
     // detail tagihan + bayar
     await page.click('#fin-list .list-item');
     await page.waitForTimeout(700);
-    check(((await page.textContent('#detail-body')) || '').includes('Belum bayar'), 'phone: the bill detail shows its status');
-    await page.click('#detail-body .btn-primary');
+    check(((await page.textContent('#detail-body')) || '').includes('Jatuh tempo'), 'phone: the bill detail shows when it is due');
+    check(await page.evaluate(() => /Sisa/.test(document.querySelector('.fp-owe').textContent) && !!document.querySelector('.fp-owe .fp-track') && document.querySelectorAll('.fp-acts .btn').length === 3), 'phone: the bill shows Sisa with its bar and three buttons');
+    check((await small('#detail-body .btn, #detail-body summary')).length === 0, 'phone: bill detail targets are at least 44 px');
+    await page.click('#detail-body .fp-acts .btn:has-text("Bayar")');
     await page.waitForTimeout(600);
     check(await visible(page, '#sheet-fin-payment'), 'phone: Bayar opens the payment sheet');
+    await page.selectOption('#fin-pay-method', 'Tunai');
     check((await page.getAttribute('#fin-pay-amount', 'inputmode')) === 'numeric', 'phone: the amount field uses the numeric keyboard');
     check((await small('#sheet-fin-payment .chip, #sheet-fin-payment .btn, #sheet-fin-payment input:not([type=file]), #sheet-fin-payment select')).length === 0, 'phone: payment sheet targets are at least 44 px (' + (await small('#sheet-fin-payment .chip, #sheet-fin-payment .btn, #sheet-fin-payment input:not([type=file]), #sheet-fin-payment select')).join(', ') + ')');
     await page.fill('#fin-pay-amount', '300000');
@@ -2747,7 +2763,7 @@ async function contrastReport(page) {
     await page.click('#fin-pay-save');
     await page.waitForTimeout(900);
     check(!(await visible(page, '#sheet-fin-payment')), 'phone: a saved payment closes the sheet');
-    check(((await page.textContent('#detail-body')) || '').includes('DP'), 'phone: the bill becomes DP after a part payment');
+    check(((await page.textContent('#detail-body')) || '').includes('dibayar Rp'), 'phone: the bill shows what is paid after a part payment');
     // Keuangan gelombang 4: invoice / kuitansi dari panel tagihan (digambar di perangkat).
     check(((await page.textContent('#fd-row')) || '').includes('INV-'), 'phone: the bill panel offers the invoice with its number');
     await page.click('#fd-row');
@@ -2763,18 +2779,72 @@ async function contrastReport(page) {
     // pengeluaran + laporan
     await page.evaluate(() => window.closeDetail());
     await page.waitForTimeout(500);
-    await page.evaluate(() => window.finTab('exps'));
+    await page.evaluate(() => window.finTab('pays'));
     await page.waitForTimeout(700);
-    check(((await page.textContent('#fin-list')) || '').includes('Sewa tempat'), 'phone: the expense list shows the recorded expense');
+    check(await page.evaluate(() => /Sewa gym/.test(document.getElementById('fin-list').textContent) && /Budi Keuangan/.test(document.getElementById('fin-list').textContent)), 'phone: Transaksi lists money in and out together');
+    await page.click('#fin-tools .fp-seg [data-k="in"]');
+    await page.waitForTimeout(200);
+    check(!((await page.textContent('#fin-list')) || '').includes('Sewa gym'), 'phone: Transaksi · Masuk leaves expenses out');
+    await page.click('#fin-tools .fp-seg [data-k="out"]');
+    await page.waitForTimeout(200);
+    check(((await page.textContent('#fin-list')) || '').includes('Sewa gym') && !((await page.textContent('#fin-list')) || '').includes('Budi Keuangan'), 'phone: Transaksi · Keluar shows expenses only');
+    check((await small('#view-finance .btn, #view-finance .list-item, #view-finance .fp-seg button, #view-finance .fr-job')).length === 0, 'phone: Transaksi targets are at least 44 px');
+    // Laporan: satu baris satu angka, tiap baris punya halamannya, kembali = satu langkah
+    await page.evaluate(() => window.finBack());
+    await page.waitForTimeout(500);
     await page.evaluate(() => window.finTab('report'));
     await page.waitForTimeout(700);
-    check(((await page.textContent('#fin-list')) || '').includes('Ekspor CSV'), 'phone: the report tab offers CSV export');
-    // Keuangan gelombang 5: Analisis = uang perpanjangan + laba 12 bulan + kas 30 hari + nilai klien (data dari getFinancePage).
-    check(await page.evaluate(() => ['.fan-renew', '.fan-bars', '.fan-kv'].every(s => !!document.querySelector('#fin-list ' + s))), 'phone: Analisis shows renewal money, the 12-month profit bars and the 30-day cash card');
-    check((await page.$$('#fin-list .fan-card .fan-say')).length >= 4, 'phone: every Analisis card has its one sentence');
-    check((await small('#fin-list .fan-row, #fin-list .fan-wa')).length === 0, 'phone: Analisis rows and WhatsApp buttons are at least 44 px');
+    check(await page.evaluate(() => { const s = document.getElementById('main-scroll-area'); return s.scrollHeight <= s.clientHeight + 1; }), 'phone: Laporan fits one screen');
+    check(await page.evaluate(() => !!document.querySelector('#fin-list .fan-bars') && document.querySelectorAll('#fin-list .fr-job[data-rep]').length === 7), 'phone: Laporan = the 12-month chart and seven rows');
+    check((await small('#fin-list .fr-job')).length === 0, 'phone: Laporan rows are at least 44 px');
     check((await overflow()) <= 0, 'phone: the report tab has no sideways scroll');
     await shot(page, 'finance-report-mobile-' + scheme);
+    for (const [rep, word] of [['compare', 'Laba'], ['cash', 'Kas'], ['client', 'Budi Keuangan'], ['pack', 'Paket'], ['cost', 'Sewa tempat'], ['share', 'Bagi hasil'], ['export', 'Tagihan']]) {
+      await page.click('#fin-list .fr-job[data-rep="' + rep + '"]');
+      await page.waitForTimeout(350);
+      check(await page.evaluate(w => !document.querySelector('.fp-reps') && document.getElementById('fin-list').textContent.includes(w), word) && (await overflow()) <= 0, 'phone: report "' + rep + '" opens its own page');
+      if (rep === 'export') check((await small('#fin-list .btn, #fin-list input')).length === 0, 'phone: export targets are at least 44 px');
+      await page.goBack();
+      await page.waitForTimeout(350);
+      check(await page.evaluate(() => !!document.querySelector('.fp-reps')), 'phone: back from "' + rep + '" returns to Laporan');
+    }
+    // Mata: semua halaman Keuangan tanpa angka uang
+    await page.evaluate(() => window.finBack());
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.frEye());
+    for (const sec of ['bills', 'pays', 'report']) {
+      await page.evaluate(k => window.finTab(k), sec);
+      await page.waitForTimeout(400);
+      check(await page.evaluate(() => /•••/.test(document.getElementById('fin-list').textContent) && !/Rp\s?\d/.test(document.getElementById('view-finance').textContent)), 'phone: the eye hides every amount on ' + sec);
+      await page.evaluate(() => window.finBack());
+      await page.waitForTimeout(400);
+    }
+    await page.evaluate(() => window.frEye());
+    // Uang masuk: pilih klien, jumlah terisi, metode, simpan (T-3804); Pemasukan lain tanpa klien
+    await page.click('#fin-head .btn:has-text("Uang masuk")');
+    await page.waitForTimeout(600);
+    check(((await page.textContent('#fr-in-list')) || '').includes('Budi Keuangan'), 'phone: Uang masuk lists the unpaid clients');
+    await page.fill('#fr-in-q', 'zzz');
+    await page.waitForTimeout(150);
+    check(((await page.textContent('#fr-in-list')) || '').includes('Tidak ada yang cocok') && await page.evaluate(() => document.activeElement.id === 'fr-in-q'), 'phone: Uang masuk searches by name and keeps the focus');
+    await page.fill('#fr-in-q', 'budi');
+    await page.waitForTimeout(150);
+    await page.click('#fr-in-list .fr-row');
+    await page.waitForTimeout(500);
+    check(await visible(page, '#sheet-fin-payment') && Number((await page.inputValue('#fin-pay-amount')).replace(/\D/g, '')) > 0 && ((await page.textContent('#fin-pay-for')) || '').includes('Budi Keuangan'), 'phone: picking a client fills the amount that is left');
+    const nPay = env.sheet('Pembayaran').rows.length;
+    await page.click('#fin-pay-save');
+    await page.waitForTimeout(300);
+    check(await visible(page, '#sheet-fin-payment') && env.sheet('Pembayaran').rows.length === nPay, 'phone: a payment without a method is not saved');
+    await page.evaluate(() => window.closeModal());
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.finOpenPayment(null));
+    await page.waitForTimeout(500);
+    await page.fill('#fin-pay-amount', '75000');
+    await page.selectOption('#fin-pay-method', 'Tunai');
+    await page.click('#fin-pay-save');
+    await page.waitForTimeout(900);
+    check(env.sheet('Pembayaran').rows.length === nPay + 1 && env.sheet('Pembayaran').rows[nPay][1] === '', 'phone: Pemasukan lain is saved without a bill');
     // Keuangan gelombang 2: tagihan manual, pilih banyak + lunasi sekaligus, pengeluaran rutin
     await page.evaluate(() => window.finTab('bills'));
     await page.waitForTimeout(500);
@@ -2787,7 +2857,7 @@ async function contrastReport(page) {
     await page.fill('#fin-nb-amount', '120000');
     await page.click('#fin-nb-save');
     await page.waitForTimeout(900);
-    check(((await page.textContent('#fin-list')) || '').includes('Kaos'), 'phone: the manual bill shows in Belum lunas at once');
+    check(((await page.textContent('#fin-list')) || '').includes('Kaos'), 'phone: the manual bill shows in Belum bayar at once');
     check(env.sheet('Tagihan').rows.some(r => r[5] === 'Kaos' && r[1] === ''), 'phone: the server saved the manual bill without a transaction');
     await page.evaluate(() => { window.finSelOn(); window.finSelAll(); });
     await page.waitForTimeout(300);
@@ -2803,20 +2873,25 @@ async function contrastReport(page) {
     await page.selectOption('#fin-bulk-method', { index: 1 });
     await page.click('#fin-bulk-go');
     await page.waitForTimeout(1200);
-    check(((await page.textContent('#fin-list')) || '').includes('Semua lunas'), 'phone: every selected bill is paid at once');
+    check(((await page.textContent('#fin-list')) || '').includes('Tidak ada yang menunggu'), 'phone: every selected bill is paid at once');
     check(env.sheet('Tagihan').rows.slice(1).every(r => r[10] === 'Lunas'), 'phone: the server marked every bill Lunas');
     await page.evaluate(() => window.finTab('exps'));
     await page.waitForTimeout(500);
-    await page.evaluate(() => window.finRtNew());
+    check(await page.evaluate(() => document.querySelector('#fin-tools .fp-seg .active').getAttribute('data-k') === 'out'), 'phone: the old Pengeluaran link opens Transaksi · Keluar');
+    await page.click('#fin-list .fr-pro:has-text("Rutin tiap bulan")');
+    await page.waitForTimeout(500);
+    await page.click('#fr-job-body .fin-more');
     await page.waitForTimeout(600);
     check(await page.evaluate(() => document.getElementById('fin-exp-rutin').checked), 'phone: Tambah pengeluaran rutin opens the expense sheet with Ulangi tiap bulan on');
     await page.fill('#fin-exp-amount', '450000');
     await page.fill('#fin-exp-note', 'Internet');
     await page.click('#fin-exp-save');
     await page.waitForTimeout(1200);
-    check(((await page.textContent('#fin-list')) || '').includes('Tiap tanggal'), 'phone: the recurring expense is listed under Rutin tiap bulan');
+    check(await visible(page, '#sheet-fin-job') && ((await page.textContent('#fr-job-body')) || '').includes('Tiap tanggal'), 'phone: the recurring expense is listed under Rutin tiap bulan');
     check(env.sheet('PengeluaranRutin') && env.sheet('PengeluaranRutin').rows.length === 2, 'phone: the server saved the recurring rule');
     // Pengaturan → Keuangan
+    await page.evaluate(() => window.closeModal());
+    await page.waitForTimeout(400);
     await page.evaluate(() => window.navigate('settings', { force: true }));
     await page.waitForTimeout(500);
     await page.click('.settings-nav-item[data-section="keuangan"]');
@@ -2856,6 +2931,9 @@ async function contrastReport(page) {
     const skels = () => page.locator('#view-finance .skeleton').count();
     await page.evaluate(() => window.navigate('finance'));
     await page.waitForTimeout(3600);
+    check(await page.evaluate(() => document.querySelectorAll('#fin-list .fr-job').length > 0), 'fast finance: the job rows show after the first load');
+    await page.evaluate(() => window.finTab('bills'));
+    await page.waitForTimeout(300);
     check(((await page.textContent('#fin-list')) || '').includes('Cici Cepat'), 'fast finance: the open bill is listed after the first load');
     check(count('getFinancePage') === 1 && count('getBills') === 0 && count('getFinanceOverview') === 0, 'fast finance: the page opens with one call (getFinancePage ' + count('getFinancePage') + ', getBills ' + count('getBills') + ', getFinanceOverview ' + count('getFinanceOverview') + ')');
     await page.evaluate(() => { window.updateUI(); window.updateUI(); window.updateUI(); });
@@ -2879,7 +2957,7 @@ async function contrastReport(page) {
     await page.click('#fin-lunas-go');
     await page.waitForTimeout(400);
     check(((await page.textContent('#detail-body')) || '').includes('Lunas'), 'fast finance: the bill shows Lunas before the server answers');
-    check(!((await page.textContent('#fin-list')) || '').includes('Cici Cepat'), 'fast finance: the paid bill leaves Belum lunas at once');
+    check(!((await page.textContent('#fin-list')) || '').includes('Cici Cepat'), 'fast finance: the paid bill leaves Belum bayar at once');
     check(await page.evaluate(() => { const r = window.finTotals; return typeof r === 'function'; }), 'fast finance: totals helper is exposed');
     const cici = env.sheet('Tagihan').rows.find(r => r[3] === 'Cici Cepat');
     const ciciPays = () => (env.sheet('Pembayaran') ? env.sheet('Pembayaran').rows.slice(1) : []).filter(r => r[1] === cici[0]).length;
@@ -2899,7 +2977,7 @@ async function contrastReport(page) {
     check(await page.evaluate(() => !!localStorage.getItem('xnk_fin_cache') && !JSON.stringify(JSON.parse(localStorage.getItem('xnk_admin_cache') || '{}')).includes('remaining')), 'fast finance: the copy lives in xnk_fin_cache, never in xnk_admin_cache');
     await page.reload();
     await page.waitForTimeout(1600);
-    await page.evaluate(() => { window.navigate('finance'); window.finFilter('all'); });
+    await page.evaluate(() => { window.navigate('finance'); window.finTab('bills'); window.finFilter('Lunas'); });
     await page.waitForTimeout(150);
     check(((await page.textContent('#fin-list')) || '').includes('Cici Cepat') && (await skels()) === 0, 'fast finance: reopening shows the device copy at once');
     // foto nota: lembar tertutup seketika, foto diunggah di belakang setelah ada id
@@ -2924,7 +3002,7 @@ async function contrastReport(page) {
     const second = await openPage(browser, env, '/Index', calls2, { xnk_admin_token: token, xnk_fin_on: '1' }, { touch: true, delay: { getFinancePage: 300 }, wait: 1400 });
     await second.page.waitForTimeout(4500);
     check(calls2.indexOf('getFinancePage') !== -1, 'fast finance: the page data is prepared in the background');
-    await second.page.evaluate(() => { window.navigate('finance'); window.finFilter('all'); });
+    await second.page.evaluate(() => { window.navigate('finance'); window.finTab('bills'); window.finFilter('Lunas'); });
     await second.page.waitForTimeout(100);
     check(((await second.page.textContent('#fin-list')) || '').includes('Cici Cepat') && !(await second.page.locator('#view-finance .skeleton').count()), 'fast finance: the first tap on Keuangan is already filled');
     await second.page.context().close();
@@ -2937,6 +3015,7 @@ async function contrastReport(page) {
     env.call('updateAppSettings', token, { finance: { enabled: true } });
     env.call('addMember', token, { name: 'Dodi Telat', phone: '081399990003', goal: 'Fit', packageId: 'P1' });
     env.call('addMember', token, { name: 'Eka Baru', phone: '081399990004', goal: 'Fit', packageId: 'P1' });
+    env.call('addMember', token, { name: 'Fani Baru', phone: '081399990005', goal: 'Fit', packageId: 'P1' });
     const late = env.sheet('Tagihan').rows.find(r => r[3] === 'Dodi Telat');
     late[7] = new Date(Date.now() - 9 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
     const dueCol = env.sheet('Tagihan').rows[0].indexOf('Jatuh Tempo');
@@ -2947,42 +3026,60 @@ async function contrastReport(page) {
     const list = () => page.textContent('#fin-list').then(t => t || '');
     await page.evaluate(() => window.finTab('bills'));
     await page.waitForTimeout(400);
-    check(/Telat/i.test(await list()) && (await list()).indexOf('Dodi Telat') < (await list()).indexOf('Eka Baru'), 'ui: open bills are grouped, late ones first');
+    check(/Telat 6 hari/.test(await list()) && (await list()).includes('Dodi Telat') && !(await list()).includes('Eka Baru'), 'ui: Tagihan opens on Telat when somebody is late, one group at a time');
+    check(/Telat\s*1/.test(await page.textContent('#fin-tools')) && /Belum bayar\s*2/.test(await page.textContent('#fin-tools')), 'ui: the switch shows how many bills wait in each group');
     check(await page.evaluate(() => !!document.querySelector('#fin-head .fin-hero')), 'ui: the dark money card sits on top');
     const firstBill = await page.evaluate(() => { const r = document.querySelector('#fin-list .fin-bill'); return r ? r.getBoundingClientRect().top < window.innerHeight : false; });
     check(firstBill, 'ui: the first bill is visible without scrolling on a phone');
+    // Muat ulang di belakang dengan data yang sama tidak mengganti tombol: ketukan yang sedang berjalan tidak hilang.
+    check(await page.evaluate(async () => {
+      const b = document.querySelector('#fin-tools [data-k="unpaid"]'), r = document.querySelector('#fin-list .fin-bill');
+      await window.finRefresh(); await new Promise(x => setTimeout(x, 600));
+      return b.isConnected && r.isConnected;
+    }), 'ui: a background reload with the same data keeps the buttons in place');
+    await page.click('#fin-tools [data-k="unpaid"]');
+    await page.waitForTimeout(150);
     await page.fill('#fin-q', 'eka');
     await page.waitForTimeout(150);
     check((await list()).includes('Eka Baru') && !(await list()).includes('Dodi Telat'), 'ui: search filters by name');
     check(await page.evaluate(() => document.activeElement && document.activeElement.id === 'fin-q'), 'ui: the search box keeps focus while typing');
     await page.fill('#fin-q', '');
     await page.waitForTimeout(150);
-    await page.click('#fin-list .fin-bill:has-text("Eka Baru") .fin-row-pay');
+    await page.click('#fin-list .fin-bill:has-text("Eka Baru") [data-act="lunas"]');
     await page.waitForTimeout(500);
     check(await visible(page, '#sheet-fin-lunas') && !(await visible(page, '#detail-panel.open')), 'ui: Lunasi on a row opens the confirmation, not the detail');
     await page.evaluate(() => window.closeModal());
     await page.waitForTimeout(500);
-    // geser kiri
-    const box = await page.locator('#fin-list .fin-swipe').first().boundingBox();
-    await page.evaluate(b => {
-      const el = document.elementFromPoint(b.x + b.width - 30, b.y + b.height / 2);
-      const t = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: b.y + b.height / 2 });
-      el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [t(b.x + b.width - 30)] }));
-      for (let i = 1; i <= 6; i++) el.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, touches: [t(b.x + b.width - 30 - i * 30)] }));
-      el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [] }));
-    }, box);
-    await page.waitForTimeout(400);
-    check(await page.evaluate(() => !!document.querySelector('#fin-list .fin-swipe.open')), 'ui: swiping a row left reveals WA tagih and Lunasi');
+    // WA tagih (T-3805): membuka wa.me, lalu baris ingat harinya dan server menyimpannya
+    await page.click('#fin-tools [data-k="late"]');
+    await page.waitForTimeout(150);
+    await page.evaluate(() => { window.__wa = ''; window.open = u => { window.__wa = u; return null; }; });
+    await page.click('#fin-list .fin-bill:has-text("Dodi Telat") [data-act="wa"]');
+    await page.waitForTimeout(900);
+    check(await page.evaluate(() => window.__wa.indexOf('https://wa.me/') === 0) && (await list()).includes('Ditagih hari ini') && !(await visible(page, '#detail-panel.open')), 'ui: WA opens the chat and the row says Ditagih hari ini');
+    const askedCol = env.sheet('Tagihan').rows[0].indexOf('Ditagih Pada');
+    check(!!env.sheet('Tagihan').rows.find(r => r[3] === 'Dodi Telat')[askedCol], 'ui: the reminder day is saved');
     // riwayat klien + laporan
-    await page.evaluate(() => { document.querySelectorAll('.fin-swipe.open').forEach(w => w.classList.remove('open')); window.finOpenBill(document.querySelector('#fin-list .fin-bill').getAttribute('data-key').slice(5)); });
+    await page.evaluate(() => { window.finOpenBill(document.querySelector('#fin-list .fin-bill').getAttribute('data-key').slice(5)); });
     await page.waitForTimeout(600);
-    check(((await page.textContent('#detail-body')) || '').includes('Riwayat klien'), 'ui: the bill detail shows the client history');
+    check(!((await page.textContent('#detail-body')) || '').includes('Tagihan lain'), 'ui: no history row for a client with one bill');
     await page.evaluate(() => window.closeDetail());
     await page.waitForTimeout(500);
-    await page.evaluate(() => window.finTab('report'));
+    // arsip tagihan dan Pulihkan (di tab Lunas)
+    await page.evaluate(() => { window.finOpenBill(document.querySelector('#fin-list .fin-bill').getAttribute('data-key').slice(5)); window.finBillArchive(); });
+    await page.waitForTimeout(400);
+    if (await visible(page, '#modal-confirm')) await page.click('#modal-confirm .btn-primary, #modal-confirm .btn-danger');
+    await page.waitForTimeout(900);
+    await page.click('#fin-tools [data-k="Lunas"]');
+    await page.waitForTimeout(200);
+    await page.click('#fin-list .fr-pro:has-text("Arsip")');
     await page.waitForTimeout(500);
-    const rep = await list();
-    check(rep.includes('Dibanding') && rep.includes('Metode bayar') && rep.includes('Sampai lunas'), 'ui: the report compares with last month, shows methods and days to paid');
+    check(((await page.textContent('#fr-job-body')) || '').includes('Dodi Telat'), 'ui: an archived bill is in Arsip');
+    await page.click('#fr-job-body .btn:has-text("Pulihkan")');
+    await page.waitForTimeout(900);
+    check(((await page.textContent('#fr-job-body')) || '').includes('Arsip kosong'), 'ui: Pulihkan brings the bill back');
+    await page.evaluate(() => window.closeModal());
+    await page.waitForTimeout(400);
     check((await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0, 'ui: no sideways scroll');
     check(errors.length === 0, 'ui: no page errors (' + errors.join(' | ') + ')');
     await page.context().close();
@@ -2990,8 +3087,8 @@ async function contrastReport(page) {
     const d = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { viewport: DESKTOP, wait: 1400 });
     await d.page.click('#side-nav .nav-item[data-view="finance"]');
     await d.page.waitForTimeout(1500);
-    check(await d.page.evaluate(() => !document.querySelector('#detail-panel.open') && !!document.querySelector('#fin-tabs .active') && getComputedStyle(document.querySelector('.fin-side')).display === 'none'), 'desktop: Ringkasan keeps the full width, one tab bar and no second sidebar');
-    await d.page.evaluate(() => window.finTab('bills'));
+    check(await d.page.evaluate(() => !document.querySelector('#detail-panel.open') && !!document.querySelector('#fin-tabs .active') && !!document.querySelector('.fr-split .fr-chart') && !!document.querySelector('.fr-split .fr-who')), 'desktop: Ringkasan shows jobs, chart, names and the latest transactions side by side');
+    await d.page.evaluate(() => { window.finTab('bills'); window.finFilter('unpaid'); });
     await d.page.waitForTimeout(1200);
     const k0 = await d.page.evaluate(() => document.querySelector('#detail-panel.open') && document.querySelector('#fin-list .fin-bill.selected') ? document.querySelector('#fin-list .fin-bill.selected').getAttribute('data-key') : '');
     check(!!k0, 'desktop: on Tagihan the first bill opens on the right by itself');
@@ -5379,7 +5476,7 @@ async function contrastReport(page) {
     }
     await page.evaluate(() => window.navigate('dashboard'));
     await page.evaluate(d => window.applyHostInfo(d), IPHONE);
-    await page.evaluate(() => window.openSheet('sheet-fin-expense'));
+    await page.evaluate(() => { document.getElementById('fin-exp-more').open = true; window.openSheet('sheet-fin-expense'); });
     await page.waitForTimeout(600);
     const bdf = await page.evaluate(() => { const s = getComputedStyle(document.querySelector('#sheet-layer .backdrop')); return (s.backdropFilter || 'none') + '|' + (s.webkitBackdropFilter || 'none'); });
     check(bdf === 'none|none', 'iPhone: an open sheet only dims the page, no full-screen blur for Safari to redo (' + bdf + ')');

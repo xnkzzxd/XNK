@@ -422,7 +422,7 @@
   if (DATAREQ) ss.seed('DataRequests', [['ID', 'Member ID', 'Jenis', 'Status', 'Isi', 'Diminta Pada', 'Batas', 'Diputuskan Pada', 'Oleh', 'Ringkasan', 'Pengingat', 'File IDs'],
     ['DRQ-1', 'PT-3', 'perbaiki', 'minta', 'Tanggal lahir tertulis 1990, seharusnya 1992. Tinggi badan 158 cm, bukan 168.', new Date(Date.now() - 20 * 3600000).toISOString(), new Date(Date.now() + 52 * 3600000).toISOString(), '', 'klien', '', '', ''],
     ['DRQ-2', 'PT-4', 'hapus', 'minta', '', new Date(Date.now() - 9 * DAY).toISOString(), new Date(Date.now() + 21 * DAY).toISOString(), '', 'klien', '', 'h7', '']]);
-  ss.seed('Members', [['ID Transaksi', 'ID Member', 'Tanggal', 'Jenis', 'Paket ID', 'Nama Paket', 'Jumlah Sesi', 'Coach ID', 'Nama Coach', 'Catatan', 'Harga']]
+  ss.seed('Members', [['Transaksi ID', 'Member ID', 'Tanggal', 'Jenis Transaksi', 'Paket ID', 'Nama Paket', 'Jumlah Sesi', 'Coach ID', 'Nama Coach', 'Catatan', 'Harga']]
     .concat(clients.map(function (c, i) { return ['T' + (i + 1), c[0], dmy(-Math.min(c[8], 25 - i * 3)), i % 2 ? 'Perpanjang' : 'Baru', c[4], pkgName[c[4]], c[5], 'C-1', 'Coach Demo', '', { P1: 1200000, P2: 1650000, P3: 650000 }[c[4]] * USDF]; })));
 
   var token = call('adminLogin', DEMO_PIN).token;
@@ -461,7 +461,7 @@
   // pengeluaran 6 bulan, info bayar terisi; ?keuangandasar = sama, paket coach Free (Keuangan dasar saja).
   if (/[?&]keuangan(dasar)?\b/.test(location.search)) {
     if (/[?&]keuangandasar\b/.test(location.search)) { props.HUB_SECRET = 'd'.repeat(40); props.XNK_PLAN = JSON.stringify({ tier: 'free', upgradeWa: '6281200000000' }); }
-    seed('updateAppSettings', token, { finance: { enabled: true, payBank: 'BCA', payNumber: '1234567890', payName: 'Coach Demo' } });
+    seed('updateAppSettings', token, { finance: { enabled: true, payBank: 'BCA', payNumber: '1234567890', payName: 'Coach Demo', target: 15000000 * USDF } });
     var now = new Date().toISOString();
     var bill = function (id, c, pkg, price, day, due) {
       seed('_finAppend_', 'Tagihan', { 'ID Tagihan': id, 'Transaksi ID': 'TX-' + id, 'Member ID': c[0], 'Nama Klien': c[1], 'Paket ID': pkg, 'Nama Paket': pkgName[pkg], 'Coach ID': 'C-1',

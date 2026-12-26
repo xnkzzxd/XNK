@@ -6,7 +6,7 @@
 // masuk ke respons publik, cache admin, atau Telegram selain nama depan + paket + sisa tagihan.
 
 const FIN_TABLES = {
-  Tagihan: ['ID Tagihan', 'Transaksi ID', 'Member ID', 'Nama Klien', 'Paket ID', 'Nama Paket', 'Coach ID', 'Tanggal', 'Total', 'Diskon', 'Status', 'Catatan', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh', 'Jatuh Tempo', 'No Invoice'],
+  Tagihan: ['ID Tagihan', 'Transaksi ID', 'Member ID', 'Nama Klien', 'Paket ID', 'Nama Paket', 'Coach ID', 'Tanggal', 'Total', 'Diskon', 'Status', 'Catatan', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh', 'Jatuh Tempo', 'No Invoice', 'Ditagih Pada'],
   Pembayaran: ['ID Bayar', 'ID Tagihan', 'Member ID', 'Tanggal', 'Jumlah', 'Metode', 'Kategori', 'Bukti File ID', 'Catatan', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh', 'Coach ID'],
   Pengeluaran: ['ID Keluar', 'Tanggal', 'Kategori', 'Jumlah', 'Metode', 'Bukti File ID', 'Catatan', 'Coach ID', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh', 'Rutin ID', 'Bulan Rutin'],
   KategoriKeuangan: ['ID', 'Tipe', 'Nama', 'Urutan', 'Aktif'],
@@ -15,13 +15,14 @@ const FIN_TABLES = {
   // Keuangan Gelombang 3: bukti bayar yang dikirim klien dari portal. Status menunggu → diterima (jadi baris Pembayaran) / ditolak.
   BuktiBayar: ['ID Bukti', 'ID Tagihan', 'Member ID', 'Jumlah', 'Metode', 'Bukti File ID', 'Status', 'Alasan', 'Coach ID', 'Dibuat Pada', 'Diputus Pada', 'ID Bayar']
 };
-const FIN_DATE_COLS = { Tagihan: ['H:H', 'Q:Q'], Pembayaran: 'D:D', Pengeluaran: ['B:B', 'N:N'], PengeluaranRutin: 'G:G' };   // N = Bulan Rutin, G = Mulai (yyyy-MM)   // Q = Jatuh Tempo (Keuangan Gelombang 1)
+const FIN_DATE_COLS = { Tagihan: ['H:H', 'Q:Q', 'S:S'], Pembayaran: 'D:D', Pengeluaran: ['B:B', 'N:N'], PengeluaranRutin: 'G:G' };   // N = Bulan Rutin, G = Mulai (yyyy-MM)   // Q = Jatuh Tempo (Keuangan Gelombang 1), S = Ditagih Pada (T-3805)
 const FIN_DEFAULT_METHODS = ['Tunai', 'Transfer bank', 'QRIS / e-wallet'];
 const FIN_DEFAULT_CATS = [['masuk', 'Paket'], ['masuk', 'Sesi satuan'], ['masuk', 'Lainnya'], ['keluar', 'Sewa tempat'], ['keluar', 'Alat'], ['keluar', 'Iklan'], ['keluar', 'Transport'], ['keluar', 'Lainnya']];
 const FIN_DEFAULT_SHARE_PERCENT = 65;
 const FIN_MAX_AMOUNT = 1000000000;
 const FIN_DUE_DAYS_DEFAULT = 3;   // jatuh tempo bawaan = tanggal tagihan + 3 hari (FIN_DUE_DAYS, Pengaturan → Keuangan)
 const FIN_DUE_DAYS_MAX = 60;
+const FIN_TARGET_MAX = 100000000000;   // target uang masuk per bulan (H12, FIN_TARGET); terpisah dari COACH_TARGET_PENDAPATAN
 
 // ── Pengaturan ──────────────────────────────────────────────────────────────
 
@@ -41,9 +42,17 @@ function _finSettingsRead_() {
     portalVisible: props.getProperty('FIN_PORTAL_VISIBLE') === 'true',
     methods: _finMethods_(),
     dueDays: _finDueDays_(),
+    target: _finTarget_(),
     pay: _finPayRead_(),
     defaults: { methods: FIN_DEFAULT_METHODS.slice(), dueDays: FIN_DUE_DAYS_DEFAULT }
   };
+}
+
+/** Target uang masuk per bulan (0 = belum diatur). Milik akun, jadi login coach tidak menerimanya. */
+function _finTarget_() {
+  if (_scopeCoach_()) return 0;
+  const v = Number(PropertiesService.getScriptProperties().getProperty('FIN_TARGET'));
+  return isFinite(v) && v > 0 && v <= FIN_TARGET_MAX ? v : 0;
 }
 
 function _finDueDays_() {
@@ -99,6 +108,11 @@ function _finValidate_(f) {
     if (raw !== '' && (!/^\d+$/.test(raw) || n > FIN_DUE_DAYS_MAX)) throw new Error('Jatuh tempo harus 0 sampai ' + FIN_DUE_DAYS_MAX + ' hari.');
     map.FIN_DUE_DAYS = raw === '' ? '' : String(n);
   }
+  if (Object.prototype.hasOwnProperty.call(f, 'target')) {
+    const t = f.target == null || f.target === '' ? 0 : Number(f.target);
+    if (!isFinite(t) || t < 0 || t > FIN_TARGET_MAX) throw new Error('Target bulanan tidak valid.');
+    map.FIN_TARGET = t ? String(t) : '';
+  }
   if (Object.prototype.hasOwnProperty.call(f, 'payBank')) map.FIN_PAY_BANK = _finText_(f.payBank, 40, 'Nama bank');
   if (Object.prototype.hasOwnProperty.call(f, 'payNumber')) {
     const no = String(f.payNumber == null ? '' : f.payNumber).trim();
@@ -138,7 +152,7 @@ function _finTextCols_(sheet, name) {
 
 // Cek skema penuh (4 tabel, header, format tanggal, kategori bawaan) paling sering 6 jam sekali, bukan di setiap simpan
 // (2026-11: ±12 panggilan Sheets di bawah kunci membuat "Lunasi" lambat). Naikkan angka kuncinya bila FIN_TABLES berubah.
-const FIN_ENSURE_KEY = 'fin:ensured:6';   // 2: Pembayaran + Coach ID (Fase AE); 3: Tagihan + Jatuh Tempo; 4: pengeluaran rutin; 5: bukti bayar klien; 6: No Invoice
+const FIN_ENSURE_KEY = 'fin:ensured:7';   // 2: Pembayaran + Coach ID (Fase AE); 3: Tagihan + Jatuh Tempo; 4: pengeluaran rutin; 5: bukti bayar klien; 6: No Invoice; 7: Ditagih Pada
 function _finEnsure_() {
   const cache = CacheService.getScriptCache();
   try { if (cache.get(FIN_ENSURE_KEY)) return; } catch (e) {}
@@ -202,6 +216,7 @@ function _finReadRaw_(name) {
     const o = { _row: i + 1 };
     header.forEach(function(h, c) { o[h] = values[i][c] === undefined ? '' : values[i][c]; });
     if (o.Tanggal !== undefined) o.Tanggal = _finDate_(o.Tanggal);
+    if (o['Ditagih Pada'] !== undefined) o['Ditagih Pada'] = _finDate_(o['Ditagih Pada']);
     if (o['Jatuh Tempo'] !== undefined) o['Jatuh Tempo'] = _finDate_(o['Jatuh Tempo']);
     out.push(o);
   }
@@ -436,7 +451,8 @@ function _finBillView_(b, payments, members) {
     date: b.Tanggal, total: Number(b.Total) || 0, discount: Number(b.Diskon) || 0, note: b.Catatan || '',
     net: t.net, paid: t.paid, remaining: t.remaining, status: t.status, lastPaid: t.lastPaid, ageDays: age,
     due: due, dueSet: !!b['Jatuh Tempo'], lateDays: late,
-    archived: !!b['Diarsipkan Pada'], manual: _finIsManual_(b), no: String(b['No Invoice'] || '')
+    archived: !!b['Diarsipkan Pada'], manual: _finIsManual_(b), no: String(b['No Invoice'] || ''),
+    asked: String(b['Ditagih Pada'] || '')   // tanggal terakhir coach membuka WA tagih (T-3805)
   };
 }
 
@@ -515,6 +531,26 @@ function saveBillAdjust(token, billId, data) {
     return getBillDetail(token, billId);
   });
   return _bumpAfter_(member, res);   // hanya klien pemilik tagihan (portal getMyBills)
+}
+
+/**
+ * Catat hari coach membuka WA tagih untuk satu tagihan (T-3805). Aplikasi hanya tahu WhatsApp dibuka, bukan terkirim.
+ * Tidak mengirim apa pun; hanya untuk "Ditagih 3 hari lalu" di layar coach (tidak ikut ke portal klien).
+ */
+function markBillReminded(token, billId) {
+  requireAdmin_(token);
+  _finRequire_();
+  let member = '';
+  const res = _finLocked_(function() {
+    _finEnsure_();   // kolom Ditagih Pada di sheet lama
+    const b = _finRead_('Tagihan').filter(function(x) { return x['ID Tagihan'] === String(billId); })[0];
+    if (!b) throw new Error('Tagihan tidak ditemukan.');
+    member = String(b['Member ID'] || '');
+    const day = _todayWib_();
+    if (b['Ditagih Pada'] !== day) _finUpdate_('Tagihan', b._row, { 'Ditagih Pada': day });
+    return { id: b['ID Tagihan'], asked: day };
+  });
+  return _bumpAfter_(member, res);
 }
 
 // ── Pembayaran ──────────────────────────────────────────────────────────────
@@ -1124,7 +1160,7 @@ function _financePage_(m, y) {
     overview: _finBasicSummary_(_financeSummary_(m, y)),
     bills: bills, payments: payments, expenses: full ? expenses : [], recurring: full ? _finRead_('PengeluaranRutin').map(_finRecurView_) : [], cats: full ? cats : cats.filter(function(c) { return c.type === 'masuk'; }),
     methods: _finMethods_(), portalVisible: PropertiesService.getScriptProperties().getProperty('FIN_PORTAL_VISIBLE') === 'true',
-    full: full, dueDays: _finDueDays_(), payReady: _finPayReady_(), pay: _finPayRead_(),   // Gelombang 4: rekening di invoice
+    full: full, target: _finTarget_(), dueDays: _finDueDays_(), payReady: _finPayReady_(), pay: _finPayRead_(),   // Gelombang 4: rekening di invoice
     claims: _finClaimsPending_(_finRead_('Tagihan'), members),   // Gelombang 3: bukti bayar klien yang menunggu dicek
     analysis: _finAnalysis_(m, y, allBills)   // Gelombang 5: tren laba, perkiraan kas, nilai klien, uang perpanjangan (null tanpa Keuangan lengkap)
   };

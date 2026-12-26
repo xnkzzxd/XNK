@@ -1,8 +1,9 @@
   // ── "Yang baru" (T-3506): lembar kecil sekali per perangkat sesudah pembaruan, hanya panel coach ─────────────────────
   // Rilis berikutnya: ganti v (tanggal rilis, angka) dan items saja. go = tombol Lihat; when = kapan barisnya tampil.
   const BARU = {
-    v: 20261226,
+    v: 20261227,
     items: [
+      { ic: 'wallet', t: 'Keuangan lebih ringkas', when: function () { return finOn(); }, go: function () { window.navigate('finance'); } },
       { ic: 'bell-ring', t: 'Klien dapat pengingat sesi dengan nama dan foto Anda',
         when: function () { return !!window.kabarOn && !!baruClient(); },
         go: function () { window.openBookingSheet({ memberId: baruClient() }); } }

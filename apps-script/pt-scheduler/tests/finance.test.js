@@ -600,3 +600,28 @@ test('push tagihan lewat perencana: hanya Keuangan lengkap, sekali per slot; FIN
   assert.equal(env.callRaw('_planPushOk_', 'tagihan-ingat'), false);
   assert.equal(env.callRaw('_planPushOk_', 'tagihan'), true, 'bukti diterima / ditolak tetap jalan');
 });
+
+test('T-3805: opening WA tagih is remembered per bill, coach side only', () => {
+  const env = seededEnv();
+  const t = on(env);
+  addClient(env, t);
+  const [bill] = env.call('getBills', t, {});
+  assert.equal(bill.asked, '');
+  assert.deepEqual(plain(env.call('markBillReminded', t, bill.id)), { id: bill.id, asked: today() });
+  assert.equal(env.call('getBills', t, {})[0].asked, today());
+  assert.equal(env.sheet('Tagihan').rows[0][18], 'Ditagih Pada', 'kolom ditambah di ujung');
+  assert.throws(() => env.call('markBillReminded', t, 'TG-tidak-ada'), /Tagihan tidak ditemukan/);
+  assert.throws(() => env.call('markBillReminded', 'salah', bill.id));
+});
+
+test('T-3800: the monthly target is saved in Settings and sent to the owner', () => {
+  const env = seededEnv();
+  const t = on(env);
+  const m = new Date().getMonth() + 1, y = new Date().getFullYear();
+  assert.equal(env.call('getFinancePage', t, m, y).target, 0);
+  env.call('updateAppSettings', t, { finance: { target: 15000000 } });
+  assert.equal(env.call('getFinancePage', t, m, y).target, 15000000);
+  assert.throws(() => env.call('updateAppSettings', t, { finance: { target: -5 } }), /Target/);
+  env.call('updateAppSettings', t, { finance: { target: 0 } });
+  assert.equal(env.call('getFinancePage', t, m, y).target, 0);
+});

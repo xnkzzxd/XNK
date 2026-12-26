@@ -45,7 +45,7 @@ const ADMIN = [
   'getMemberProgress', 'saveMemberMeasurement', 'deleteMemberMeasurement', 'getMemberProgressPhoto', 'getMemberShareData',
   'getPriceListAdmin', 'savePackage', 'setPackageActive', 'deletePackage', 'reorderPackages', 'getClassGroups',
   'setCoachPin', 'setCoachEmail', 'setMemberCoach', 'assignClientsToCoach', 'rejectCoachChange',
-  'syncFinanceTransactions', 'getBills', 'getBillDetail', 'saveBillAdjust', 'savePayment', 'saveExpense', 'getExpenses', 'getFinanceCategories', 'saveFinanceCategory', 'deleteFinanceCategory', 'archiveFinanceItem', 'restoreFinanceItem', 'saveCoachShare', 'getFinanceOverview', 'getFinancePage', 'uploadFinanceProof', 'getFinanceProof', 'exportFinanceCsv', 'uploadPayQris', 'deletePayQris', 'getPayQris', 'getPayClaimProof', 'decidePayClaim',
+  'syncFinanceTransactions', 'getBills', 'getBillDetail', 'saveBillAdjust', 'markBillReminded', 'savePayment', 'saveExpense', 'getExpenses', 'getFinanceCategories', 'saveFinanceCategory', 'deleteFinanceCategory', 'archiveFinanceItem', 'restoreFinanceItem', 'saveCoachShare', 'getFinanceOverview', 'getFinancePage', 'uploadFinanceProof', 'getFinanceProof', 'exportFinanceCsv', 'uploadPayQris', 'deletePayQris', 'getPayQris', 'getPayClaimProof', 'decidePayClaim',
   'saveManualBill', 'deleteBill', 'bulkFinanceBills', 'getRecurringExpenses', 'saveRecurringExpense', 'deleteRecurringExpense',
 ];
 const MEMBER = [
@@ -92,7 +92,7 @@ const WRITE = [
   'setClientHold', 'endClientHold', 'deleteClientHold', 'decideHoldRequest', 'savePlanPick', 'saveCoachTour',
   'saveExerciseNote', 'deleteWorkoutEntries', 'importHevyWorkouts', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback', 'setReviewHidden',
   'savePackage', 'setPackageActive', 'deletePackage', 'reorderPackages',
-  'syncFinanceTransactions', 'saveBillAdjust', 'savePayment', 'decidePayClaim', 'submitMyPayProof', 'saveExpense', 'saveFinanceCategory', 'deleteFinanceCategory',
+  'syncFinanceTransactions', 'saveBillAdjust', 'markBillReminded', 'savePayment', 'decidePayClaim', 'submitMyPayProof', 'saveExpense', 'saveFinanceCategory', 'deleteFinanceCategory',
   'archiveFinanceItem', 'restoreFinanceItem', 'saveCoachShare', 'uploadFinanceProof', 'uploadPayQris', 'deletePayQris',
   'saveManualBill', 'deleteBill', 'bulkFinanceBills', 'saveRecurringExpense', 'deleteRecurringExpense',
   'confirmSessionCode',   // Fase AS: button on the notification, guarded by a per-session code

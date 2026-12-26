@@ -270,6 +270,9 @@ test('coach keuangan gelombang 3: bukti bayar klien coach lain tidak terlihat da
   const now = new Date().toISOString();
   env.call('_finAppend_', 'BuktiBayar', { 'ID Bukti': 'BK-A', 'ID Tagihan': ba, 'Member ID': own.id, Jumlah: 5000, Status: 'menunggu', 'Coach ID': 'C-1', 'Dibuat Pada': now });
   env.call('_finAppend_', 'BuktiBayar', { 'ID Bukti': 'BK-B', 'ID Tagihan': bb, 'Member ID': other.id, Jumlah: 5000, Status: 'menunggu', 'Coach ID': 'C-2', 'Dibuat Pada': now });
+  // T-3805: "Ditagih" hanya untuk tagihan klien sendiri
+  assert.equal(post(env, 'markBillReminded', [tokA, bb]).ok, false);
+  assert.equal(post(env, 'markBillReminded', [tokA, ba]).data.asked, day);
   const page = post(env, 'getFinancePage', [tokA, mm, yy, true]);
   assert.equal(page.ok, true, page.error);
   assert.deepEqual(page.data.claims.map(c => c.id), ['BK-A']);
