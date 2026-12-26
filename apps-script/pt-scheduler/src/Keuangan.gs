@@ -6,7 +6,7 @@
 // masuk ke respons publik, cache admin, atau Telegram selain nama depan + paket + sisa tagihan.
 
 const FIN_TABLES = {
-  Tagihan: ['ID Tagihan', 'Transaksi ID', 'Member ID', 'Nama Klien', 'Paket ID', 'Nama Paket', 'Coach ID', 'Tanggal', 'Total', 'Diskon', 'Status', 'Catatan', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh', 'Jatuh Tempo', 'No Invoice'],
+  Tagihan: ['ID Tagihan', 'Transaksi ID', 'Member ID', 'Nama Klien', 'Paket ID', 'Nama Paket', 'Coach ID', 'Tanggal', 'Total', 'Diskon', 'Status', 'Catatan', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh', 'Jatuh Tempo', 'No Invoice', 'Ditagih Pada'],
   Pembayaran: ['ID Bayar', 'ID Tagihan', 'Member ID', 'Tanggal', 'Jumlah', 'Metode', 'Kategori', 'Bukti File ID', 'Catatan', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh', 'Coach ID'],
   Pengeluaran: ['ID Keluar', 'Tanggal', 'Kategori', 'Jumlah', 'Metode', 'Bukti File ID', 'Catatan', 'Coach ID', 'Dibuat Pada', 'Diubah Pada', 'Diarsipkan Pada', 'Diarsipkan Oleh', 'Rutin ID', 'Bulan Rutin'],
   KategoriKeuangan: ['ID', 'Tipe', 'Nama', 'Urutan', 'Aktif'],
@@ -15,7 +15,7 @@ const FIN_TABLES = {
   // Keuangan Gelombang 3: bukti bayar yang dikirim klien dari portal. Status menunggu → diterima (jadi baris Pembayaran) / ditolak.
   BuktiBayar: ['ID Bukti', 'ID Tagihan', 'Member ID', 'Jumlah', 'Metode', 'Bukti File ID', 'Status', 'Alasan', 'Coach ID', 'Dibuat Pada', 'Diputus Pada', 'ID Bayar']
 };
-const FIN_DATE_COLS = { Tagihan: ['H:H', 'Q:Q'], Pembayaran: 'D:D', Pengeluaran: ['B:B', 'N:N'], PengeluaranRutin: 'G:G' };   // N = Bulan Rutin, G = Mulai (yyyy-MM)   // Q = Jatuh Tempo (Keuangan Gelombang 1)
+const FIN_DATE_COLS = { Tagihan: ['H:H', 'Q:Q', 'S:S'], Pembayaran: 'D:D', Pengeluaran: ['B:B', 'N:N'], PengeluaranRutin: 'G:G' };   // N = Bulan Rutin, G = Mulai (yyyy-MM)   // Q = Jatuh Tempo (Keuangan Gelombang 1), S = Ditagih Pada (T-3805)
 const FIN_DEFAULT_METHODS = ['Tunai', 'Transfer bank', 'QRIS / e-wallet'];
 const FIN_DEFAULT_CATS = [['masuk', 'Paket'], ['masuk', 'Sesi satuan'], ['masuk', 'Lainnya'], ['keluar', 'Sewa tempat'], ['keluar', 'Alat'], ['keluar', 'Iklan'], ['keluar', 'Transport'], ['keluar', 'Lainnya']];
 const FIN_DEFAULT_SHARE_PERCENT = 65;
@@ -152,7 +152,7 @@ function _finTextCols_(sheet, name) {
 
 // Cek skema penuh (4 tabel, header, format tanggal, kategori bawaan) paling sering 6 jam sekali, bukan di setiap simpan
 // (2026-11: ±12 panggilan Sheets di bawah kunci membuat "Lunasi" lambat). Naikkan angka kuncinya bila FIN_TABLES berubah.
-const FIN_ENSURE_KEY = 'fin:ensured:6';   // 2: Pembayaran + Coach ID (Fase AE); 3: Tagihan + Jatuh Tempo; 4: pengeluaran rutin; 5: bukti bayar klien; 6: No Invoice
+const FIN_ENSURE_KEY = 'fin:ensured:7';   // 2: Pembayaran + Coach ID (Fase AE); 3: Tagihan + Jatuh Tempo; 4: pengeluaran rutin; 5: bukti bayar klien; 6: No Invoice; 7: Ditagih Pada
 function _finEnsure_() {
   const cache = CacheService.getScriptCache();
   try { if (cache.get(FIN_ENSURE_KEY)) return; } catch (e) {}
@@ -216,6 +216,7 @@ function _finReadRaw_(name) {
     const o = { _row: i + 1 };
     header.forEach(function(h, c) { o[h] = values[i][c] === undefined ? '' : values[i][c]; });
     if (o.Tanggal !== undefined) o.Tanggal = _finDate_(o.Tanggal);
+    if (o['Ditagih Pada'] !== undefined) o['Ditagih Pada'] = _finDate_(o['Ditagih Pada']);
     if (o['Jatuh Tempo'] !== undefined) o['Jatuh Tempo'] = _finDate_(o['Jatuh Tempo']);
     out.push(o);
   }
@@ -450,7 +451,8 @@ function _finBillView_(b, payments, members) {
     date: b.Tanggal, total: Number(b.Total) || 0, discount: Number(b.Diskon) || 0, note: b.Catatan || '',
     net: t.net, paid: t.paid, remaining: t.remaining, status: t.status, lastPaid: t.lastPaid, ageDays: age,
     due: due, dueSet: !!b['Jatuh Tempo'], lateDays: late,
-    archived: !!b['Diarsipkan Pada'], manual: _finIsManual_(b), no: String(b['No Invoice'] || '')
+    archived: !!b['Diarsipkan Pada'], manual: _finIsManual_(b), no: String(b['No Invoice'] || ''),
+    asked: String(b['Ditagih Pada'] || '')   // tanggal terakhir coach membuka WA tagih (T-3805)
   };
 }
 
@@ -529,6 +531,26 @@ function saveBillAdjust(token, billId, data) {
     return getBillDetail(token, billId);
   });
   return _bumpAfter_(member, res);   // hanya klien pemilik tagihan (portal getMyBills)
+}
+
+/**
+ * Catat hari coach membuka WA tagih untuk satu tagihan (T-3805). Aplikasi hanya tahu WhatsApp dibuka, bukan terkirim.
+ * Tidak mengirim apa pun; hanya untuk "Ditagih 3 hari lalu" di layar coach (tidak ikut ke portal klien).
+ */
+function markBillReminded(token, billId) {
+  requireAdmin_(token);
+  _finRequire_();
+  let member = '';
+  const res = _finLocked_(function() {
+    _finEnsure_();   // kolom Ditagih Pada di sheet lama
+    const b = _finRead_('Tagihan').filter(function(x) { return x['ID Tagihan'] === String(billId); })[0];
+    if (!b) throw new Error('Tagihan tidak ditemukan.');
+    member = String(b['Member ID'] || '');
+    const day = _todayWib_();
+    if (b['Ditagih Pada'] !== day) _finUpdate_('Tagihan', b._row, { 'Ditagih Pada': day });
+    return { id: b['ID Tagihan'], asked: day };
+  });
+  return _bumpAfter_(member, res);
 }
 
 // ── Pembayaran ──────────────────────────────────────────────────────────────

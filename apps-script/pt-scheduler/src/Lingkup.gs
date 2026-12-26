@@ -134,6 +134,7 @@ const COACH_FNS = {
   archiveFinanceItem: ['x', 'x'],
   restoreFinanceItem: ['x', 'x'],
   saveBillAdjust: ['x', 'x'],
+  markBillReminded: ['x'],
   // Keuangan Gelombang 2: klien tagihan manual dicek di saveManualBill (_finBillMember_ lewat _scopeMembers_).
   saveManualBill: ['x'],
   deleteBill: ['x'],

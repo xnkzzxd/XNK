@@ -32,7 +32,7 @@ var PLAN_FN = {
   finance: ['saveExpense', 'getExpenses', 'getFinanceCategories', 'saveFinanceCategory', 'deleteFinanceCategory',
     'getFinanceOverview', 'uploadFinanceProof', 'getFinanceProof', 'exportFinanceCsv', 'getRecurringExpenses', 'saveRecurringExpense',
     'deleteRecurringExpense'],
-  financeBasic: ['syncFinanceTransactions', 'getBills', 'getBillDetail', 'saveBillAdjust', 'savePayment', 'archiveFinanceItem',
+  financeBasic: ['syncFinanceTransactions', 'getBills', 'getBillDetail', 'saveBillAdjust', 'markBillReminded', 'savePayment', 'archiveFinanceItem',
     'restoreFinanceItem', 'getFinancePage', 'getMyBills', 'uploadPayQris', 'deletePayQris', 'getPayQris',
     'saveManualBill', 'deleteBill', 'bulkFinanceBills', 'getMyPayInfo', 'submitMyPayProof', 'getPayClaimProof', 'decidePayClaim'],
   nutrition: ['getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'getClientFoodLog', 'logClientFood', 'deleteClientFood',

@@ -450,17 +450,19 @@
     </div>
 
     <!-- Keuangan (Fase H) -->
-    <div class="sheet tall hide" id="sheet-fin-payment" role="dialog" aria-modal="true" aria-labelledby="sheet-fin-payment-t">
+    <div class="sheet hide" id="sheet-fin-payment" role="dialog" aria-modal="true" aria-labelledby="sheet-fin-payment-t">
       <div class="sheet-handle"></div>
       <div class="sheet-head"><h2 class="sheet-title" id="sheet-fin-payment-t"><span id="fin-pay-title">Keuangan</span></h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
       <form class="sheet-body form-grid" id="form-fin-pay" onsubmit="window.finPaySave(event)" novalidate>
-        <div class="field" id="fin-pay-bill-wrap"><label class="label" for="fin-pay-bill">Tagihan</label><select class="select" id="fin-pay-bill"></select></div>
+        <div class="fin-lunas-q" id="fin-pay-for"></div>
         <div class="field"><label class="label" for="fin-pay-amount">Jumlah</label><div class="input-affix"><span class="affix">Rp</span><input class="input num" type="text" inputmode="numeric" id="fin-pay-amount" autocomplete="off" placeholder="100.000" oninput="window.finFmt(this)"></div></div>
         <div class="field"><label class="label" for="fin-pay-method">Metode</label><select class="select" id="fin-pay-method"></select></div>
         <div class="field" id="fin-pay-cat-wrap"><label class="label" for="fin-pay-cat">Kategori</label><select class="select" id="fin-pay-cat"></select></div>
+        <details class="fold fin-more-d" id="fin-pay-more"><summary><span class="fold-t">Lainnya</span><span class="fold-chev" aria-hidden="true"><i data-lucide="chevron-down"></i></span></summary><div class="fold-body form-grid">
         <div class="field"><label class="label" for="fin-pay-date">Tanggal</label><input class="input" type="date" id="fin-pay-date"></div>
         <div class="field"><label class="label" for="fin-pay-note">Catatan</label><input class="input" type="text" id="fin-pay-note" maxlength="300" autocomplete="off"></div>
         <div class="field" id="fin-pay-proof-wrap"><span class="label">Bukti</span><label class="btn btn-outline btn-block" style="cursor:pointer"><span id="fin-pay-proof-lbl">Tambah foto bukti</span><input type="file" accept="image/*" id="fin-pay-proof" data-lbl="fin-pay-proof-lbl" onchange="window.finProofChange(this)" style="display:none"></label><button type="button" class="link-btn hide" id="fin-pay-view">Lihat bukti tersimpan</button><div id="fin-pay-proof-box"></div></div>
+        </div></details>
         <p class="hint err-msg" id="fin-pay-err" role="alert" style="display:block"></p>
         <button type="button" class="btn btn-danger btn-block hide" id="fin-pay-archive" onclick="window.finPayArchive()">Arsipkan pembayaran</button>
       </form>
@@ -486,17 +488,19 @@
       <div class="sheet-foot btn-row"><button type="button" class="btn btn-outline btn-lg" onclick="window.finLunasMore()">Ubah detail</button><button type="submit" form="form-fin-lunas" class="btn btn-primary btn-lg" id="fin-lunas-go" disabled>Ya, lunasi</button></div>
     </div>
 
-    <div class="sheet tall hide" id="sheet-fin-expense" role="dialog" aria-modal="true" aria-labelledby="sheet-fin-expense-t">
+    <div class="sheet hide" id="sheet-fin-expense" role="dialog" aria-modal="true" aria-labelledby="sheet-fin-expense-t">
       <div class="sheet-handle"></div>
       <div class="sheet-head"><h2 class="sheet-title" id="sheet-fin-expense-t"><span id="fin-exp-title">Keuangan</span></h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
       <form class="sheet-body form-grid" id="form-fin-exp" onsubmit="window.finExpSave(event)" novalidate>
         <div class="field"><label class="label" for="fin-exp-amount">Jumlah</label><div class="input-affix"><span class="affix">Rp</span><input class="input num" type="text" inputmode="numeric" id="fin-exp-amount" autocomplete="off" placeholder="100.000" oninput="window.finFmt(this)"></div></div>
         <div class="field"><label class="label" for="fin-exp-cat">Kategori</label><select class="select" id="fin-exp-cat"></select></div>
+        <details class="fold fin-more-d" id="fin-exp-more"><summary><span class="fold-t">Lainnya</span><span class="fold-chev" aria-hidden="true"><i data-lucide="chevron-down"></i></span></summary><div class="fold-body form-grid">
         <div class="field"><label class="label" for="fin-exp-method">Metode</label><select class="select" id="fin-exp-method"></select></div>
         <div class="field"><label class="label" for="fin-exp-date">Tanggal</label><input class="input" type="date" id="fin-exp-date"></div>
         <div class="field"><label class="label" for="fin-exp-note">Catatan</label><input class="input" type="text" id="fin-exp-note" maxlength="300" autocomplete="off"></div>
         <div class="row-between fin-rt-row" id="fin-exp-rutin-wrap"><span class="li-title">Ulangi tiap bulan</span><label class="toggle"><input type="checkbox" id="fin-exp-rutin" aria-label="Ulangi tiap bulan"><span></span></label></div>
         <div class="field"><span class="label">Bukti</span><label class="btn btn-outline btn-block" style="cursor:pointer"><span id="fin-exp-proof-lbl">Tambah foto nota</span><input type="file" accept="image/*" id="fin-exp-proof" data-lbl="fin-exp-proof-lbl" onchange="window.finProofChange(this)" style="display:none"></label><button type="button" class="link-btn hide" id="fin-exp-view">Lihat bukti tersimpan</button><div id="fin-exp-proof-box"></div></div>
+        </div></details>
         <p class="hint err-msg" id="fin-exp-err" role="alert" style="display:block"></p>
         <button type="button" class="btn btn-danger btn-block hide" id="fin-exp-archive" onclick="window.finExpArchive()">Arsipkan pengeluaran</button>
       </form>

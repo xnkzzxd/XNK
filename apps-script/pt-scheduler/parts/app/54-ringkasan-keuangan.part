@@ -3,7 +3,7 @@
   // tiga halaman. Ketuk pekerjaan: HP = lembar berisi hanya klien itu; PC = daftar di kanan, selalu terbuka.
   // Semua angka dari getFinancePage (fin.data); tidak ada panggilan baru.
   const FR_SOON = 7;   // "minggu ini" = jatuh tempo dalam 7 hari
-  const fr = { job: '' };
+  const fr = { job: '', sheet: 'job', q: '' };
   function frHidden() { try { return localStorage.getItem('xnk_fin_eye') === '1'; } catch (e) { return false; } }
   // Angka di layar Keuangan: tombol mata menggantinya dengan titik. Teks WA, formulir dan invoice tetap memakai finRp.
   function frRp(n) { return frHidden() ? (curIdr() ? 'Rp ' : '') + '•••' : finRp(n); }
@@ -17,11 +17,10 @@
     const wait = {}, today = finWibDay(), soon = ymd(new Date(new Date(today + 'T00:00:00').getTime() + FR_SOON * 86400000));
     (d.claims || []).forEach(function (c) { wait[c.billId] = 1; });
     const open = finOpenList().filter(function (b) { return !wait[b.id] && b.remaining > 0; });
-    const byDue = function (a, b) { return (b.lateDays || 0) - (a.lateDays || 0) || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0); };
     const a = finFull() && window.finAnalysis && window.finAnalysis();
     const sum = function (l, k) { return l.reduce(function (s, x) { return s + (x[k] || 0); }, 0); };
-    const late = open.filter(function (b) { return b.lateDays > 0; }).sort(byDue);
-    const due = open.filter(function (b) { return !(b.lateDays > 0) && b.due && b.due <= soon; }).sort(byDue);
+    const late = open.filter(function (b) { return b.lateDays > 0; }).sort(finChase);
+    const due = open.filter(function (b) { return !(b.lateDays > 0) && b.due && b.due <= soon; }).sort(finChase);
     const renew = a ? a.renew.list : [];
     return [
       { k: 'cek', ic: 'file-check', t: 'Cek bukti bayar', list: d.claims || [], sum: sum(d.claims || [], 'amount') },
@@ -46,7 +45,7 @@
       '<button type="button" class="icon-btn plain" id="fr-eye" onclick="window.frEye()" aria-pressed="' + frHidden() + '" aria-label="' + (frHidden() ? 'Tampilkan angka' : 'Sembunyikan angka') + '">' + icon(frHidden() ? 'eye-off' : 'eye') + '</button></div></div>' +
       '<div class="fr-nums"><p class="num fin-hero-val">' + money(o ? o.masuk : null, true) + '</p><div class="fr-side">' + (full ? kv('Laba', money(o ? o.laba : null)) : '') + kv('Belum dibayar', money(owed)) + '</div></div>' +
       (tg && o ? frBar(o.masuk, tg) : '') +
-      '<div class="fin-hero-btns' + (full ? '' : ' one') + '">' + btn('btn-on-ink', 'arrow-down-left', 'Uang masuk', 'window.finOpenPayment(null)') + (full ? btn('btn-on-ink-ghost', 'arrow-up-right', 'Uang keluar', 'window.finOpenExpense(null)') : '') + '</div></div>';
+      '<div class="fin-hero-btns' + (full ? '' : ' one') + '">' + btn('btn-on-ink', 'arrow-down-left', 'Uang masuk', 'window.frInOpen()') + (full ? btn('btn-on-ink-ghost', 'arrow-up-right', 'Uang keluar', 'window.finOpenExpense(null)') : '') + '</div></div>';
   }
   // ── Target bulanan (uang masuk; terpisah dari target perkiraan di Beranda Coach) ──────────────────────────────
   function frTarget() { return fin.data && fin.data.target > 0 ? fin.data.target : 0; }
@@ -84,13 +83,57 @@
     if (jobs.length && !jobs.some(function (j) { return j.k === fr.job; })) fr.job = jobs[0].k;
     const list = jobs.length ? '<div class="fr-jobs">' + jobs.map(function (j) { return frJobRow(j, pc && j.k === fr.job); }).join('') + '</div>'
       : '<div class="fin-done">' + icon('check') + '<span>Tidak ada yang perlu ditindak</span></div>';
-    if (pc) return '<div class="fr-split' + (jobs.length ? '' : ' none') + '">' + list + (jobs.length ? '<section class="fr-who" aria-live="polite">' + frWhoHtml(frJob(fr.job)) + '</section>' : '') + '</div>';
+    // PC (pilihan Zan 2026-12-26, tata letak A): kiri pekerjaan + grafik 6 bulan, kanan nama + transaksi terakhir; mengisi satu layar.
+    if (pc) {
+      const job = jobs.length ? frJob(fr.job) : null, left = (finFull() ? '' : frProRow()) + '<section class="fr-box fr-chart"><div class="fr-who-head"><h3 class="li-title">6 bulan terakhir</h3></div>' + finBarsHtml() + '</section>';
+      return '<div class="fr-split"><div class="fr-col">' + list + left + '</div><div class="fr-col">' + (job ? '<section class="fr-who" aria-live="polite">' + frWhoHtml(job) + '</section>' : '') +
+        '<section class="fr-box"><button type="button" class="fr-who-head fr-link" onclick="window.finTab(\'pays\')"><h3 class="li-title">Transaksi terakhir</h3>' + icon('chevron-right') + '</button>' + frLastHtml(job ? Math.max(2, 6 - job.list.length) : 7) + '</section></div></div>';
+    }
     const o = fin.ov, full = finFull(), n = finOpenList().length;
     const tile = function (sec, ic, t, sub) { return '<button type="button" class="fr-tile" data-sec="' + sec + '" onclick="window.finTab(\'' + sec + '\')">' + icon(ic) + '<b>' + t + '</b><span class="num">' + h(sub) + '</span></button>'; };
     return list + '<div class="fr-tiles' + (full ? '' : ' two') + '">' + tile('bills', 'receipt', 'Tagihan', n ? n + ' belum lunas' : 'Semua lunas') +
       tile('pays', 'arrow-left-right', 'Transaksi', full ? (o ? 'Keluar ' + frRpS(o.keluar) : '') : 'Bulan ini') + (full ? tile('report', 'chart-line', 'Laporan', '12 bulan') : '') + '</div>' +
-      (full ? '' : '<button type="button" class="fr-job fr-pro" onclick="window.planLockedOpen(\'finance\')"><span class="fr-ic">' + icon('lock') + '</span><span class="fr-t"><b>Laporan & pengeluaran</b></span><b class="fr-sum">Pro</b>' + icon('chevron-right', 'class="fr-chev"') + '</button>');
+      (full ? '' : frProRow());
   }
+  function frProRow() { return '<button type="button" class="fr-job fr-pro" onclick="window.planLockedOpen(\'finance\')"><span class="fr-ic">' + icon('lock') + '</span><span class="fr-t"><b>Laporan & pengeluaran</b></span><b class="fr-sum">Pro</b>' + icon('chevron-right', 'class="fr-chev"') + '</button>'; }
+  function frLastHtml(n) {
+    const l = fpTrxList(function () { return true; }).slice(0, n);
+    return l.length ? '<div class="list fin-rows">' + l.map(function (x) { return fpTrxRow(x, true); }).join('') + '</div>' : '<div class="fin-done"><span>Belum ada transaksi</span></div>';
+  }
+
+  // ── Baris tagihan (pekerjaan + halaman Tagihan): baris atas nama + jumlah, bawah keadaan; kanan WA + Lunasi (ikon) ──
+  function frAsked(b) {
+    if (!b.asked) return '';
+    const n = Math.max(0, Math.round((new Date(finWibDay() + 'T00:00:00Z') - new Date(b.asked + 'T00:00:00Z')) / 86400000));
+    return n ? 'Ditagih ' + n + ' hari lalu' : 'Ditagih hari ini';
+  }
+  function frBillState(b) {
+    if (!(b.remaining > 0)) return 'Lunas' + (b.lastPaid ? ' ' + h(finDayY(b.lastPaid)) : '');
+    if ((fin.data.claims || []).some(function (c) { return c.billId === b.id; })) return 'Bukti bayar masuk';
+    const ask = frAsked(b);
+    return (b.lateDays > 0 ? '<span class="fin-late">Telat ' + b.lateDays + ' hari</span>' : b.due ? 'Jatuh tempo ' + h(finDay(b.due)) : 'Belum bayar') + (b.status === 'DP' ? ' · DP' : '') + (ask ? ' · ' + ask : '');
+  }
+  function frBillRow(b) {
+    const id = h(b.id), first = String(b.name || '').split(' ')[0], pick = !!(fin.sel && !b.archived && !frSheetOn()), on = pick && !!fin.sel[b.id];
+    const act = function (ic, label, what) { return '<button type="button" class="icon-btn fr-act" data-act="' + what + '" aria-label="' + h(label) + '" onclick="event.stopPropagation();window.frAct(\'' + what + '\',\'' + id + '\')">' + icon(ic) + '</button>'; };
+    const acts = pick ? '' : b.archived ? '<button type="button" class="btn btn-outline btn-sm" onclick="event.stopPropagation();window.finRestore(\'bill\',\'' + id + '\')">Pulihkan</button>'
+      : b.remaining > 0 ? (b.phone ? act('message-circle', 'WA tagih ' + first, 'wa') : '') + act('check', 'Lunasi ' + first, 'lunas') : '';
+    return '<div class="list-item fr-row fin-bill' + (pick ? ' fin-pick' + (on ? ' is-on' : '') : '') + '" data-key="bill:' + id + '" tabindex="0" ' + (pick ? 'role="checkbox" aria-checked="' + on + '" onclick="window.finSelTap(\'' + id + '\')"' : 'role="button" onclick="window.frAct(\'bill\',\'' + id + '\')"') + '>' +
+      (pick ? '<span class="fin-check" aria-hidden="true">' + icon('check') + '</span>' : '') +
+      '<div class="fr-row-t"><div class="fr-l1"><p class="li-title truncate">' + h(b.name || '(Tanpa nama)') + '</p><b class="num fr-amt">' + h(frRp(b.remaining > 0 ? b.remaining : b.paid || 0)) + '</b></div>' +
+      '<p class="li-sub truncate">' + (b.archived ? h(finDayY(b.date)) : frBillState(b)) + (b.packageName ? ' · ' + h(b.packageName) : '') + '</p></div>' + (acts ? '<span class="fr-acts">' + acts + '</span>' : '') + '</div>';
+  }
+  // WhatsApp tagih: buka chat lalu ingat harinya (T-3805). Aplikasi tahu WhatsApp dibuka, bukan terkirim.
+  window.finAsk = function (id) {
+    const b = finBillById(id) || (fin.detail && fin.detail.bill && fin.detail.bill.id === id ? fin.detail.bill : null);
+    if (!b || !b.phone) return;
+    window.open(finWaUrl(b), '_blank');
+    const was = b.asked || '', day = finWibDay();
+    if (was === day || window.isTmpId(id)) return;
+    const set = function (v) { b.asked = v; finCacheSave(); if (window.currentView === 'finance') finPaint(); };
+    set(day);
+    optimistic({ q: { mode: 'admin', fn: 'markBillReminded', args: [id] }, ok: false, label: 'Catatan tagih', undo: function () { set(was); } });
+  };
 
   // ── Klien di satu pekerjaan (lembar di HP, kolom kanan di PC) ─────────────
   function frWhoRow(j, x) {
@@ -102,34 +145,62 @@
     if (j.k === 'cek') return row('window.frAct(\'cek\',\'' + id + '\')', x.name, h([x.packageName, finDay(String(x.at).slice(0, 10))].filter(Boolean).join(' · ')), x.amount, '<span class="btn btn-primary btn-sm">Cek</span>');
     if (j.k === 'renew') return row('window.frAct(\'renew\',\'' + id + '\')', x.name, h(x.packageName || 'Paket') + ' · ' + (x.left > 0 ? 'sisa ' + x.left + ' sesi' : '<span class="fin-late">habis</span>'), x.price,
       act('message-circle', 'WhatsApp ' + first, 'window.fanWa(\'' + id + '\')') + act('repeat', 'Perpanjang ' + first, 'window.frAct(\'renew\',\'' + id + '\')'));
-    return row('window.frAct(\'bill\',\'' + id + '\')', x.name, (j.k === 'late' ? '<span class="fin-late">Telat ' + x.lateDays + ' hari</span>' : h(finDay(x.due))) + (x.status === 'DP' ? ' · DP' : '') + (x.packageName ? ' · ' + h(x.packageName) : ''), x.remaining,
-      (x.phone ? act('message-circle', 'WA tagih ' + first, 'window.frAct(\'wa\',\'' + id + '\')') : '') + act('check', 'Lunasi ' + first, 'window.frAct(\'lunas\',\'' + id + '\')'));
+    return frBillRow(x);
   }
   function frWhoHtml(j) {
     if (!j) return '<div class="fin-done">' + icon('check') + '<span>Beres</span></div>';
     return '<div class="fr-who-head"><h3 class="li-title">' + j.t + '</h3><b class="num">' + h(frRp(j.sum)) + '</b></div><div class="list fin-rows">' + j.list.map(function (x) { return frWhoRow(j, x); }).join('') + '</div>';
   }
+  // Satu lembar untuk beberapa daftar: pekerjaan, Uang masuk (pilih klien), pengeluaran rutin, arsip.
   function frSheetOn() { const s = $('sheet-fin-job'); return !!(ui.sheetOn && s && !s.classList.contains('hide')); }
   function frSheetDraw() {
-    const j = frJob(fr.job), box = $('fr-job-body');
+    const box = $('fr-job-body');
     if (!box) return;
-    if (j) $('sheet-fin-job-t').textContent = j.t;
-    box.innerHTML = frWhoHtml(j);
+    const j = fr.sheet === 'job' ? frJob(fr.job) : null, title = { in: 'Uang masuk', rutin: 'Rutin tiap bulan', arsipbill: 'Arsip tagihan', arsipexp: 'Arsip pengeluaran' }[fr.sheet];
+    if (title || j) $('sheet-fin-job-t').textContent = title || j.t;
+    if (fr.sheet === 'in' && $('fr-in-list')) $('fr-in-list').innerHTML = frInHtml();   // kotak cari tidak digambar ulang
+    else box.innerHTML = fr.sheet === 'in' ? frInBody() : fr.sheet === 'rutin' ? fpRtHtml() : fr.sheet === 'arsipbill' ? fpArsipBills() : fr.sheet === 'arsipexp' ? fpArsipExps() : frWhoHtml(j);
     paintIcons();
   }
-  window.frJobOpen = function (k) {
-    fr.job = k;
-    if (!finPhone()) { finRenderList(); return; }
+  window.frSheetOpen = function (k) {
+    fr.sheet = k;
+    $('fr-job-body').innerHTML = '';
     frSheetDraw();
     openSheet('sheet-fin-job');
   };
-  // Dari lembar pekerjaan: Lunasi / Cek kembali ke lembar yang sama sesudah selesai; buka tagihan / perpanjang menutupnya.
+  window.frJobOpen = function (k) {
+    fr.job = k;
+    if (!finPhone()) { finRenderList(); return; }
+    window.frSheetOpen('job');
+  };
+  // ── Uang masuk (T-3804): pilih klien yang belum lunas, jumlah terisi, pilih metode. Pemasukan lain di bawah. ──────
+  window.frInOpen = function () {
+    finBoot();
+    fr.q = '';
+    if (fin.data && !finOpenList().length) { window.finOpenPayment(null); return; }
+    window.frSheetOpen('in');
+  };
+  window.frInFind = function (v) { fr.q = v; frSheetDraw(); };
+  window.frInPick = function (id) { const b = finBillById(id); if (b) window.finOpenPayment(null, id, b.remaining); };
+  function frInBody() {
+    return '<div class="fin-search fr-in-q"><span class="fin-search-ic">' + icon('search') + '</span><input class="input" type="search" id="fr-in-q" placeholder="Cari nama klien" autocomplete="off" enterkeyhint="search" aria-label="Cari nama klien" oninput="window.frInFind(this.value)"></div><div id="fr-in-list">' + frInHtml() + '</div>' +
+      '<button type="button" class="fr-job fr-pro fr-in-other" onclick="window.finOpenPayment(null)"><span class="fr-ic">' + icon('plus') + '</span><span class="fr-t"><b>Pemasukan lain</b></span>' + icon('chevron-right', 'class="fr-chev"') + '</button>';
+  }
+  function frInHtml() {
+    if (!fin.data) return finListWait();
+    const words = String(fr.q || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const list = finOpenList().filter(function (b) { const s = (b.name + ' ' + b.packageName).toLowerCase(); return b.remaining > 0 && !window.isTmpId(b.id) && words.every(function (w) { return s.indexOf(w) !== -1; }); })
+      .sort(function (a, b) { return (b.lateDays || 0) - (a.lateDays || 0) || (a.due < b.due ? -1 : 1); });
+    if (!list.length) return '<div class="fin-done"><span>' + (words.length ? 'Tidak ada yang cocok' : 'Semua lunas') + '</span></div>';
+    return '<div class="list fin-rows">' + list.map(function (b) {
+      return '<div class="list-item fr-row" role="button" tabindex="0" data-id="' + h(b.id) + '" onclick="window.frInPick(this.getAttribute(\'data-id\'))"><div class="fr-row-t"><div class="fr-l1"><p class="li-title truncate">' + h(b.name || '(Tanpa nama)') + '</p><b class="num fr-amt">' + h(frRp(b.remaining)) + '</b></div><p class="li-sub truncate">' + frBillState(b) + (b.packageName ? ' · ' + h(b.packageName) : '') + '</p></div></div>';
+    }).join('') + '</div>';
+  }
+  // Dari lembar: Lunasi / Cek kembali ke lembar yang sama sesudah selesai; buka tagihan / perpanjang menutupnya.
   window.frAct = function (what, id) {
     const from = frSheetOn();
-    if (what === 'wa') { const b = finBillById(id); if (b && b.phone) window.open(finWaUrl(b), '_blank'); return; }
+    if (what === 'wa') { window.finAsk(id); return; }
     if (what === 'lunas' || what === 'cek') { if (from) ui.sheetReturn = 'sheet-fin-job'; if (what === 'lunas') window.finLunas(id); else window.finCekOpen(id); return; }
     const go = function () { if (what === 'bill') window.finOpenBill(id); else window.fanRenew(id); };
     if (from) { window.closeModal(); setTimeout(go, 320); } else go();
   };
-})();
-</script>
