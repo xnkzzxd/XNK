@@ -10,8 +10,8 @@ Plan with every choice and client text: [Notifications plan](https://claude.ai/a
 | --- | --- | --- |
 | T-3750 | Wave 1: messages that arrive | live since 26 December 2026 |
 | T-3751 | Wave 2: the look inside the app (X mark then coach photo, record with plates, receipt after an own workout, small messages, client bell) | live since 26 December 2026 (PR 444, engine v63) |
-| T-3752 | Wave 3: Android app update (Pulse sound, rest timer on the lock screen) | built |
-| T-3753 | Wave 4: coach alerts (sound only when action is needed, morning message with hours and names) | built |
+| T-3752 | Wave 3: Android app update (Pulse sound, rest timer on the lock screen) | live since 26 December 2026 (PR 445, engine v65; phones get it with the app update) |
+| T-3753 | Wave 4: coach alerts (sound only when action is needed, morning message with hours and names) | live since 26 December 2026 (PR 445, engine v65) |
 
 ## Wave 1
 
