@@ -36,3 +36,10 @@ test('a column N the owner already uses is never overwritten', () => {
   assert.equal(rows.find(r => r[0] === res.id)[13] ?? '', '');   // empty (the new engine pads rows like Sheets)
   assert.ok(decodeURIComponent(res.waLink).includes('https://book.xnkbooking.my.id'));
 });
+
+test('clients created in the same millisecond get their own ID', () => {
+  const env = seededEnv(), token = env.adminToken();
+  for (let i = 0; i < 40; i++) env.call('addMember', token, { name: 'Klien ' + i, phone: '0813999' + (10000 + i), goal: 'Fit', packageId: 'P1' });
+  const ids = env.sheet('MemberData').rows.slice(1).map(r => String(r[0]));
+  assert.equal(new Set(ids).size, ids.length);
+});

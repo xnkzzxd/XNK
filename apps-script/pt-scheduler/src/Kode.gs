@@ -2013,7 +2013,10 @@ function _addMemberInternal_(memberData, options) {
       _tulisLogTransaksiMember_(id, 'Perpanjang', paketId, paketNama, totalSessions, coachId, coachNama, 'Perpanjang via form Tambah Klien', paketHarga);
     } else {
       // ── KLIEN BARU: baris baru di MemberData + log "Baru" di Members ──
-      id = 'PT-' + new Date().getTime();
+      // Dua klien yang dibuat pada milidetik yang sama tidak boleh berbagi ID.
+      let idMs = new Date().getTime();
+      while (data.some(function(r) { return String(r[0]) === 'PT-' + idMs; })) idMs++;
+      id = 'PT-' + idMs;
       const newRow = [
         id, memberData.name, _phoneStore_(memberData.phone), memberData.goal, dateStr,
         "", paketId, paketNama, totalSessions, usedSessions, coachId, coachNama, dateStr
