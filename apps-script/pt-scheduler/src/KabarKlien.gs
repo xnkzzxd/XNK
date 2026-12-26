@@ -4,7 +4,7 @@
 // Push klien yang datang dari coach: sesi dibuat / dipindah / dibatalkan, sesi selesai (struk latihan), paket aktif,
 // program baru, PR baru; pengingat sesi H-1 jam 19 dan 2 jam sebelum mulai (tidak pernah sebelum jam 6); ajakan catat
 // makan sekali sehari bila belum mencatat. Judul = nama coach, isi = kalimat coach ("saya"), gambar digambar di HP
-// (tools/push-gambar.js) dari angka di kolom Data PushOutbox.
+// (parts/app/52-gambar-kabar.part) dari angka di kolom Data PushOutbox.
 //
 // Script Property KABAR_KLIEN = 'true' menyalakan semuanya. Tanpa itu push klien persis seperti sebelumnya.
 //
