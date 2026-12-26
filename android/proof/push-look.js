@@ -44,7 +44,7 @@ const SHOW = kind => `(async () => {
   sh('settings put global hide_error_dialogs 1');
   console.log(sh('dumpsys package com.android.chrome | grep -m1 versionName'));
   adb('install', '-r', 'app.apk');
-  sh('pm grant ' + PKG + ' android.permission.POST_NOTIFICATIONS');
+  sh('pm grant ' + PKG + ' android.permission.POST_NOTIFICATIONS'); sh('pm grant com.android.chrome android.permission.POST_NOTIFICATIONS');
   sh('am start -W -n ' + PKG + '/id.my.xnkbooking.book.MainActivity');
   console.log('page', await until(() => page('location.href'), 120000));
   await sleep(8000);
