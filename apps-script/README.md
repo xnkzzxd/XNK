@@ -493,6 +493,11 @@ Pengaturan → **Keuangan** (mati sampai Anda menyalakannya):
 - Foto bukti transfer/nota disimpan di folder Drive privat **XNK Keuangan**.
 - Bagi hasil coach diatur per coach (persen atau rupiah per sesi); kosong = 65%.
 - **Klien bisa lihat tagihan** (mati): kartu Tagihan read-only di portal klien.
+- **Tampilan ringkas (2026-12-26)**, menggantikan bar dan tab lama di bawah:
+  - Layar pertama muat satu layar HP: kartu gelap (Masuk, Laba, Belum dibayar, target bulanan), lalu baris pekerjaan (Cek bukti bayar, Telat, Jatuh tempo minggu ini, Perpanjangan). Ketuk baris untuk melihat namanya. Ikon mata menyembunyikan semua angka di perangkat itu.
+  - **Uang masuk**: pilih klien yang belum lunas, jumlah terisi, pilih metode. **Uang keluar**: jumlah dan kategori; sisanya di Lainnya.
+  - Tiga halaman: **Tagihan** (Telat / Belum bayar / Lunas), **Transaksi** (uang masuk dan keluar jadi satu daftar), **Laporan** (satu baris per laporan, ketuk untuk membuka).
+  - Setelah tombol WA dibuka, baris menulis kapan klien terakhir ditagih (kolom baru `Ditagih Pada` di sheet Tagihan).
 - Pengingat **Tagihan** (Pengingat Klien, mati): tombol WA ke klien yang belum lunas lebih dari 3 hari.
 - Sheet baru: `Tagihan`, `Pembayaran`, `Pengeluaran`, `KategoriKeuangan`; `Coaches` mendapat 2 kolom bagi hasil.
 - **Lebih cepat (2026-11)**:

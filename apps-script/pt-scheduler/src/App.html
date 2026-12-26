@@ -23703,14 +23703,14 @@ window.trDeep = function trDeep(v) {
   function fpTrx(fl, el) {
     const full = finFull(), tab = full ? fin.trx : 'in', mk = finMk(fin.year, fin.month), o = fin.ov;
     const btn = function (label, fn) { return '<button type="button" class="btn btn-outline btn-sm grow" onclick="' + fn + '">' + icon('plus') + label + '</button>'; };
-    fl.innerHTML = (full ? fpSeg('Transaksi', [['all', 'Semua'], ['in', 'Masuk'], ['out', 'Keluar']], tab, 'window.fpTrxTab') : '') +
+    fl.innerHTML = (full ? fpSeg('Transaksi', [['all', 'Semua'], ['in', 'Uang masuk'], ['out', 'Uang keluar']], tab, 'window.fpTrxTab') : '') +
       '<div class="fin-tools fp-tools only-mobile">' + (tab !== 'out' ? btn('Uang masuk', 'window.frInOpen()') : '') + (tab !== 'in' ? btn('Uang keluar', 'window.finOpenExpense(null)') : '') + '</div>';
     if (!fin.data || mk < fin.data.from) { el.innerHTML = finListWait(); return; }
     const list = fpTrxList(function (x) { return String(x.date).slice(0, 7) === mk; }).filter(function (x) { return tab === 'all' || x.inn === (tab === 'in'); });
     let day = '', rows = '';
     list.forEach(function (x) { if (x.date !== day) { day = x.date; rows += '<div class="group-label fin-group"><span>' + h(fpDayHead(day)) + '</span></div>'; } rows += fpTrxRow(x); });
     const flow = function (label, v) { return '<p><span class="li-sub">' + label + '</span><b class="num">' + h((finPhone() && tab === 'all' ? frRpS : frRp)(v)) + '</b></p>'; };
-    const sums = o && full ? '<div class="fp-flow">' + (tab !== 'out' ? flow('Masuk', o.masuk) : '') + (tab !== 'in' ? flow('Keluar', o.keluar) : '') + '</div>' : '';
+    const sums = o && full ? '<div class="fp-flow">' + (tab !== 'out' ? flow('Uang masuk', o.masuk) : '') + (tab !== 'in' ? flow('Uang keluar', o.keluar) : '') + '</div>' : '';
     const main = '<div class="fr-col">' + (rows ? '<div class="list fin-rows">' + rows + '</div>' : '<div class="fin-done"><span>Belum ada transaksi bulan ini</span></div>') + '</div>';
     if (!full) { el.innerHTML = main; return; }
     const arsip = fpArsipOf().length, rt = finRtList(), month = rt.filter(function (r) { return r.active; }).reduce(function (s, r) { return s + r.amount; }, 0);
@@ -23789,7 +23789,7 @@ window.trDeep = function trDeep(v) {
     if (k === 'compare') {
       const c = fpCompare();
       if (!c) return wait;
-      return '<section class="card-flat fan-card"><p class="fan-k">Dibanding ' + h(c.label) + '</p><div class="fp-cmp">' + ['Masuk', 'Keluar', 'Laba'].map(function (t, i) {
+      return '<section class="card-flat fan-card"><p class="fan-k">Dibanding ' + h(c.label) + '</p><div class="fp-cmp">' + ['Uang masuk', 'Uang keluar', 'Laba'].map(function (t, i) {
         return '<div><p class="k">' + t + '</p><p class="num fp-cmp-v">' + h(frRpS(c.now[i])) + '</p><p class="fp-cmp-p num">' + h(finPct(c.now[i], c.was[i])) + '</p><p class="li-sub">dari ' + h(frRpS(c.was[i])) + '</p></div>';
       }).join('') + '</div></section>';
     }
