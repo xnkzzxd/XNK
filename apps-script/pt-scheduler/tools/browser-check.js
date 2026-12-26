@@ -1424,6 +1424,7 @@ async function contrastReport(page) {
   console.log('Yang baru (sekali per perangkat)');
   await (async () => {
     const env = richEnv();
+    Object.assign(env.props, { KABAR_KLIEN: 'true', PUSH_VAPID_PUBLIC: 'B'.repeat(87), PUSH_RELAY_SECRET: 'r'.repeat(32) });
     const store = { xnk_admin_token: env.adminToken() };
     // One layer at a time, like a person: the back stack moves asynchronously.
     const home = async page => {
@@ -1446,10 +1447,10 @@ async function contrastReport(page) {
         await page.waitForTimeout(500);
         await page.click('#baru-body .nb-row:nth-child(' + (i + 1) + ') .btn');
         await page.waitForTimeout(900);
-        where.push(await page.evaluate(() => [window.currentView, document.getElementById('detail-panel').classList.contains('open') ? document.getElementById('detail-panel').getAttribute('data-kind') : '',
-          (document.querySelector('#detail-body [data-cptab].active') || { getAttribute: () => '' }).getAttribute('data-cptab'), !document.getElementById('sheet-poster').classList.contains('hide') && !document.getElementById('sheet-layer').classList.contains('hide')].join('|')));
+        where.push(await page.evaluate(() => [document.getElementById('sheet-layer').classList.contains('hide') ? '' : 'booking',
+          !document.getElementById('sch-pesan-field').classList.contains('hide') && document.getElementById('sch-pesan').getBoundingClientRect().height > 0].join('|')));
       }
-      check(where[0].startsWith('clients|client|latihan'),
+      check(where[0] === 'booking|true',
         label + ': each Lihat opens its own screen (' + where.join('  ') + ')');
       await home(page);
       check(page.url().startsWith(ORIGIN), label + ': closing everything stays inside the app');

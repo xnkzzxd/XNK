@@ -53,9 +53,7 @@ Plan with every choice and client text: [Notifications plan](https://claude.ai/a
 ## Tests
 `tests/kabar.test.js`, `tests/push-sw.test.js`, `tests/push-ask.test.js`.
 
-## Release
-1. Merge after the owner's OK on the screenshots.
-2. New engine pin on xnk-prod ([apps/Release.md](../apps/Release.md)), only after the owner's yes.
-3. In the same release: `KABAR_KLIEN=true` for every coach and in `adapters/signup.js`, an answer on the Bantuan page and "Yang baru".
+## Release (26 December 2026)
+Live for every coach since 10:28 WIB: PR 440 (code), PR 441 (engine bundle, sign-ups), `xnk-engine` v62 on xnk-prod pinned to `6d3682b`, `KABAR_KLIEN=true` for all 11 accounts.
 
-Way back: remove `KABAR_KLIEN`. Nothing else has to be undone.
+Way back: remove `KABAR_KLIEN`. Nothing else has to be undone. Engine: pin `4e63e00` (v61).
