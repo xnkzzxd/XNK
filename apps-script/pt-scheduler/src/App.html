@@ -14051,6 +14051,7 @@
     const stamp = String(_lsGet('xnk_push_sync') || '').split(':');
     if (pxNative()) {   // token FCM bisa berganti (onNewToken): simpan lagi bila beda, atau tiap 3 hari
       const tok = pxNativeTok();
+      if (!tok && !window.kabarOn) return;   // Fase AS: perangkat yang belum terdaftar hanya didaftarkan sendiri bila pesan dari coach menyala
       if (!tok) { pxNativeAsk().then(function (t) { if (t) window.pushOnBootstrap(px.key); }).catch(function () {}); return; }
       if (stamp[0] === String(me.id) && _lsGet('xnk_push_fcm') === tok && Date.now() - Number(stamp[1]) < 3 * 86400000) return;
       px.sub = { native: true, endpoint: 'fcm:' + tok }; px.ep = px.sub.endpoint;
@@ -14060,6 +14061,7 @@
     pxReg().then(function (r) {
       return r.pushManager.getSubscription().then(function (sub) {
         if (sub && _lsGet('xnk_push_key') === px.key) return stamp[0] === String(me.id) && Date.now() - Number(stamp[1]) < 3 * 86400000 ? null : sub;
+        if (!sub && !window.kabarOn) return null;   // sama: tanpa saklar, tetap tidak terdaftar
         return (sub ? sub.unsubscribe() : Promise.resolve()).then(function () { return pxSubscribe(r); });
       });
     }).then(function (sub) {

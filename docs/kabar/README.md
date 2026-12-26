@@ -38,7 +38,7 @@ Plan with every choice and client text: [Notifications plan](https://claude.ai/a
 - Schedules column N `Hadir`: `ya|<start>` or `tanya|<start>`. A moved session loses the answer by itself.
 - The button in the push answers with a signed code (`confirmSessionCode`), so it works without opening the app.
 - Browser: `parts/app/53-kabar-klien.part`, `parts/theme/37-kabar-klien.part` (prefix `kb-`).
-- Fixed on the way: a client who had already allowed notifications was never subscribed (`pushOnBootstrap`, part 15).
+- Fixed on the way: a client who had already allowed notifications was never subscribed (`pushOnBootstrap`, part 15). Now it subscribes by itself, but only while the switch is on, so merging the pages alone signs nobody up.
 
 ## What each phone shows
 

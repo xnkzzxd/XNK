@@ -38,6 +38,16 @@ test('permission already given but never subscribed (Android app): switched on b
   assert.deepEqual([p.log.subs, p.log.saved], [2, 2]);
 });
 
+test('master switch off: a client who already allowed is not signed up by itself', async () => {
+  const p = phone({ perm: 'granted' });
+  p.window.kabarOn = false;
+  p.window.pushOnBootstrap('QUJD'); await tick();
+  assert.deepEqual([p.log.subs, p.log.saved], [0, 0]);
+  p.window.kabarOn = true;
+  p.window.pushOnBootstrap('QUJD'); await tick();
+  assert.deepEqual([p.log.subs, p.log.saved], [1, 1]);
+});
+
 test('switched off on purpose stays off, and is never asked again', async () => {
   const p = phone({ perm: 'granted' });
   p.window.pushOnBootstrap('QUJD'); await tick();
