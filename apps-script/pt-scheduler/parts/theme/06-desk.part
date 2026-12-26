@@ -109,14 +109,11 @@ html.desk .ch-acts .btn { white-space: nowrap; padding-left: 12px; padding-right
 .desk-pop { width: min(380px, calc(100vw - 16px)); max-height: min(560px, calc(100vh - 80px)); display: flex; flex-direction: column; overflow: hidden; }
 .desk-pop-head { padding: 12px 14px 6px; font-size: 0.9rem; }
 .desk-pop-body { overflow: auto; padding: 0 8px 10px; }
-.desk-pop .notif-row { border: 0; border-radius: 8px; padding: 8px 10px; min-height: 0; background: transparent; }
-.desk-pop .notif-row + .notif-row { border-top: 1px solid var(--border); border-radius: 0; }
-.desk-pop .nf-act { min-height: 28px; padding: 0 10px; font-size: 0.8rem; border-radius: 7px; }
 .desk-pop .px-eyebrow { margin: 6px 10px 2px; }
 
 /* Sorot saat kursor di atas baris (mouse) */
 @media (hover: hover) {
-  html.desk .todo-row:not(.done):hover, html.desk .list-item:hover, html.desk .meal-row:hover, html.desk .notif-row:hover, html.desk .pc-row:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }
+  html.desk .todo-row:not(.done):hover, html.desk .list-item:hover, html.desk .meal-row:hover, html.desk .pc-row:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }
   html.desk .rt-card { transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
   html.desk .rt-card:hover { border-color: color-mix(in srgb, var(--fg) 30%, transparent); box-shadow: 0 2px 8px rgba(0,0,0,.06); }
   html.desk .px-tile:hover { border-color: color-mix(in srgb, var(--fg) 30%, transparent); }

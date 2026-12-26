@@ -47,6 +47,7 @@ var HAPUS_PLAN = [
   { s: 'SessionNotes', del: 'Member ID' },
   { s: 'PushSubs', del: 'Member ID', subs: true },
   { s: 'KabarKlien', del: 'Member ID' },
+  { s: 'KabarLog', del: 'Member ID' },
   // Rating dan ulasan ikut dihapus seluruhnya (keputusan pemilik 2026-12-11): rata-rata bintang dan jumlah ulasan coach bisa turun.
   { s: 'SessionRatings', del: 'Member ID' },
   { s: 'PackageEvaluations', del: 'Member ID' },

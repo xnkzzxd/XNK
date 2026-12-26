@@ -1,0 +1,213 @@
+  // ── Fase AS Wave 2 (T-3751, docs/kabar): pesan di dalam aplikasi klien ──────────────────────────────────────────
+  // Spanduk: tanda aplikasi (.logo-mark, atau logo coach) menggambar dirinya, berganti foto coach, lalu melebar menjadi pesan
+  // dengan suara "Pulse". Rekor: pelat dipasang satu per satu (barbel) atau angkanya naik. Hanya saat window.kabarOn.
+  // Sumber spanduk: push yang datang selagi aplikasi terbuka (service worker bertanya dulu, {xnk:'kabar'}), atau pesan baru di
+  // lonceng untuk perangkat tanpa notifikasi. Semua gerak = transform / opacity / clip-path, sekali jalan.
+  const BN_OUT = 'cubic-bezier(.16,1,.3,1)', BN_AT = 'xnk_bn_at', BN_MUTE = 'xnk_suara_off', RK_SEEN = 'xnk_rekor_seen';
+  const bn = { list: [], el: null, t: 0, ac: null };
+  const bnY = n => 'translate(0,' + n + '%)', bnPoly = p => 'polygon(' + p + ')';
+  function bnSlow() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function bnIn() { return !!(window.isPublicView && window.publicLoggedMember && window.kabarOn); }
+
+  // ── Suara ──
+  function bnMuted() { return _lsGet(BN_MUTE) === '1'; }
+  // Safari hanya mengizinkan suara sesudah satu ketukan: disiapkan di ketukan pertama, lalu ditidurkan.
+  function bnAudio() {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return null;
+    if (!bn.ac) bn.ac = new C();
+    return bn.ac;
+  }
+  document.addEventListener('click', function prime() {
+    if (!bnIn() || bnMuted()) return;
+    document.removeEventListener('click', prime);
+    try { const c = bnAudio(); if (c) c.resume().then(function () { return c.suspend(); }).catch(function () {}); } catch (e) {}
+  });
+  /** notes = [[Hz, detik, keras]]; tiap nada dua sinus pendek yang lembut. */
+  function bnPlay(notes) {
+    if (bnMuted() || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;
+    try {
+      const c = bnAudio(); if (!c) return;
+      c.resume().then(function () {
+        const t0 = c.currentTime + 0.02;
+        let end = 0;
+        notes.forEach(function (n) {
+          [[0.5, 0.5, 0.34], [1, 0.22, 0.26]].forEach(function (p) {
+            const o = c.createOscillator(), g = c.createGain(), s = t0 + n[1];
+            o.frequency.value = n[0] * p[0];
+            g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(p[1] * (n[2] || 1), s + 0.022); g.gain.exponentialRampToValueAtTime(0.0005, s + 0.022 + p[2]);
+            o.connect(g); g.connect(c.destination); o.start(s); o.stop(s + 0.05 + p[2]);
+          });
+          end = Math.max(end, n[1] + 0.5);
+        });
+        clearTimeout(bn.sleep);
+        bn.sleep = setTimeout(function () { c.suspend().catch(function () {}); }, end * 1000 + 300);
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function bnBuzz(p) { try { if (!bnMuted() && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(p); } catch (e) {} }
+  window.suaraToggle = function (on) { _lsSet(BN_MUTE, on ? null : '1'); if (on) bnPlay([[659.25, 0, 1], [659.25, 0.15, 1]]); };
+  /** Baris di Pengaturan klien (HP) dan grup Tampilan (desktop). */
+  window.suaraDeskRow = function () { return bnIn() ? '<div class="ds-row ds-static"><b class="grow">Suara pesan</b>' + window.suaraHtml() + '</div>' : ''; };
+  window.suaraHtml = function () {
+    return '<label class="toggle"><input type="checkbox" aria-label="Suara pesan" onchange="window.suaraToggle(this.checked)"' + (bnMuted() ? '' : ' checked') + '><span></span></label>';
+  };
+
+  // ── Pembuka yang sama untuk spanduk dan rekor ──
+  function bnTile(face) { return '<span class="bn-ic"><span class="logo-mark"></span>' + (face || '') + '</span>'; }
+  /** bottom = bagian bawah yang masih tersembunyi (rekor membuka ke bawah sesudahnya). */
+  function bnOpen(el, bottom) {
+    if (bnSlow()) return;
+    const h = el.offsetWidth / 2 - 38, b = bottom || 0, ic = el.querySelector('.bn-ic'), shut = 'inset(0 ' + h + 'px ' + b + 'px round 16px)';
+    const run = function (x, k, o) { x.animate(k, Object.assign({ fill: 'backwards' }, o)); };
+    run(el, [{ clipPath: shut, transform: bnY(-150) }, { clipPath: shut, transform: 'none', offset: 0.3, easing: 'linear' }, { clipPath: shut, transform: 'none', offset: 0.55, easing: BN_OUT },
+      { clipPath: 'inset(0 0 ' + b + 'px round 16px)', transform: 'none' }], { duration: 1000, easing: BN_OUT });
+    run(ic, [{ transform: 'translateX(' + (h - 14 + 16) + 'px)' }, { transform: 'translateX(' + (h - 14 + 16) + 'px)', offset: 0.55, easing: BN_OUT }, { transform: 'none' }], { duration: 1000 });
+    el.querySelectorAll('.bn-tx, .bn-x').forEach(function (x) { run(x, [{ opacity: 0 }, { opacity: 0, offset: 0.72 }, { opacity: 1 }], { duration: 1000 }); });
+    run(ic.querySelector('.logo-mark'), [{ clipPath: bnPoly('0 100%,0 100%,0 100%,0 100%') }, { clipPath: bnPoly('0 100%,0 0,55% 0,55% 100%'), offset: 0.5 }, { clipPath: bnPoly('0 100%,0 0,100% 0,100% 100%') }],
+      { duration: 340, delay: 260, easing: 'ease-out' });
+    const face = ic.querySelector('.avatar');
+    if (face) run(face, [{ transform: bnY(100) }, { transform: 'none' }], { duration: 380, delay: 1050, easing: BN_OUT });
+  }
+
+  // ── Spanduk pesan ──
+  function bnNext() {
+    if (bn.el || !bn.list.length) return;
+    const m = bn.list.shift(), who = (window.coaches || []).find(c => window.coachLabel(c.name) === m.title), p = String(m.body || '').split('\n');
+    const el = document.createElement('button');
+    el.type = 'button'; el.className = 'bn'; el.id = 'bn';
+    setHTML(el, bnTile(who ? avatar(who.photo, who.name) : '') + '<span class="bn-tx" role="status"><b>' + h(m.title) + '</b>' + p.slice(0, 2).map(x => '<span>' + h(x) + '</span>').join('') + '</span>');
+    document.body.appendChild(el);
+    bn.el = el;
+    let y = null;
+    el.addEventListener('pointerdown', function (e) { y = e.clientY; });
+    el.addEventListener('pointermove', function (e) { if (y != null && y - e.clientY > 24) { y = null; el._swiped = true; bnClose(); } });
+    el.addEventListener('click', function () { if (el._swiped) return; bnClose(); if (m.url) window.notifBuka(m.url); });
+    bnOpen(el);
+    bnPlay([[659.25, 0.3], [659.25, 0.45]]); bnBuzz([0, 300, 40, 110, 40]);
+    bn.t = setTimeout(bnClose, bnSlow() ? 6000 : 5800);
+  }
+  function bnClose() {
+    const el = bn.el;
+    if (!el || el._out) return;
+    el._out = true; clearTimeout(bn.t);
+    const done = function () { el.remove(); bn.el = null; setTimeout(bnNext, 250); };
+    if (bnSlow()) { done(); return; }
+    el.animate([{ transform: 'none' }, { transform: bnY(-170) }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
+    setTimeout(done, 230);
+  }
+  /** m = {title (nama coach), body (baris kedua = kalimat coach), url} */
+  window.pesanShow = function (m) { if (!bnIn()) return false; bn.list.push(m); if (bn.list.length > 3) bn.list.shift(); bnNext(); return true; };
+  window.pesanClear = function () { bn.list = []; if (bn.el) { clearTimeout(bn.t); bn.el.remove(); bn.el = null; } rkClose(true); };
+
+  // Push selagi aplikasi terbuka: service worker menunggu jawaban di port; tanpa jawaban ia menampilkan notifikasi biasa.
+  if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
+    navigator.serviceWorker.addEventListener('message', function (ev) {
+      const d = ev.data;
+      if (!d || d.xnk !== 'kabar' || !ev.ports || !ev.ports[0] || document.visibilityState !== 'visible') return;
+      if (!window.pesanShow({ title: String(d.title || ''), body: String(d.body || ''), url: String(d.url || '') })) return;
+      ev.ports[0].postMessage('ok');
+      setTimeout(function () { if (window.portalVerCheck) window.portalVerCheck(true); }, 1500);   // jadwal dan lonceng ikut segar
+    });
+  }
+  /** Isi lonceng yang baru dari server: perangkat tanpa notifikasi melihat pesan terbaru sekali. */
+  window.pesanBell = function (notif) {
+    if (!bnIn() || !notif || !Array.isArray(notif.items)) return;
+    const x = notif.items.filter(i => i.kind === 'kabar').sort((a, b) => a.at < b.at ? 1 : -1)[0];
+    if (!x || x.at <= (_lsGet(BN_AT) || '')) return;
+    _lsSet(BN_AT, x.at);
+    if (!x.fresh || Date.now() - Date.parse(x.at) > 86400000) return;
+    window.pushHas().then(function (has) {
+      if (!has) setTimeout(function () { window.pesanShow({ title: x.dari, body: x.title + (x.sub && x.sub !== x.dari ? '\n' + x.sub : ''), url: x.url }); }, 1200);
+    });
+  };
+
+  // ── Rekor baru ──
+  const RK_PLATES = [[25, 88], [20, 88], [15, 76], [10, 64], [5, 50], [2.5, 40], [1.25, 32]], RK_MAX = 6;
+  /** Murni: pelat per sisi untuk bar 20 kg, terberat di dalam. null = tidak pas dengan pelat biasa (angkanya saja yang naik). */
+  window.rekorPlates = function (kg) {
+    let left = Math.round((kg - 20) * 50) / 100;
+    const out = [];
+    if (!(left > 0)) return null;
+    RK_PLATES.forEach(function (p) { while (left >= p[0]) { out.push(p[0]); left = Math.round((left - p[0]) * 100) / 100; } });
+    return left === 0 && out.length <= RK_MAX ? out : null;
+  };
+  const rk = { el: null, ts: [], close: null };
+  function rkBar(list) {
+    const one = (i, side) => { const hh = RK_PLATES.find(p => p[0] === list[i])[1]; return '<rect class="rk-pl" data-i="' + i + '" data-s="' + side + '" x="' + (side < 0 ? 104 - (i + 1) * 16 : 184 + (i + 1) * 16 - 4) + '" y="' + (50 - hh / 2) + '" width="13" height="' + hh + '" rx="3"/>'; };
+    return '<svg class="rk-bar" viewBox="0 0 300 100" aria-hidden="true"><rect class="rk-rod" x="3" y="46" width="294" height="8" rx="3"/>' + list.map((p, i) => one(i, -1) + one(i, 1)).join('') + '</svg>';
+  }
+  window.rekorNew = function (r) {
+    if (!r || !bnIn()) return false;
+    let seen = [];
+    try { seen = JSON.parse(_lsGet(RK_SEEN) || '[]'); } catch (e) {}
+    return !(Array.isArray(seen) && seen.indexOf(r.id) !== -1);
+  };
+  /** r = {id, g, kg, rep, dari, n, bar} dari server. o = {share, close}: apa yang dibuka sesudahnya. */
+  window.rekorShow = function (r, o) {
+    if (rk.el) rkClose(true);
+    let seen = [];
+    try { seen = JSON.parse(_lsGet(RK_SEEN) || '[]'); } catch (e) {}
+    _lsSet(RK_SEEN, JSON.stringify((Array.isArray(seen) ? seen : []).concat(r.id).slice(-20)));
+    const kgUnit = wU() === 'kg', plates = r.bar && kgUnit ? window.rekorPlates(r.kg) : null, me = window.publicLoggedMember || {};
+    const name = exNm({ exId: '', gerakan: r.g }), first = String(me.name || '').trim().split(/\s+/)[0];
+    const line = r.dari ? name + ', naik ' + wkKg(r.kg - r.dari) + ' ' + wU() : name + ', ' + r.rep + ' rep';
+    const el = document.createElement('div');
+    el.className = 'rk'; el.id = 'rk';
+    setHTML(el, '<div class="bn rk-card" role="dialog" aria-modal="true" aria-label="Rekor baru"><div class="rk-head">' + bnTile('') + '<span class="bn-tx"><b>Rekor baru' + (first ? ', Kak ' + h(first) : '') + '</b>' +
+      (r.n > 1 ? '<span>' + r.n + ' rekor hari ini</span>' : '') + '</span><button type="button" class="bn-x" aria-label="Tutup">' + icon('x') + '</button></div>' +
+      '<div class="rk-body">' + (plates ? rkBar(plates) : '') + '<p class="rk-num"><span></span> <small>' + h(wU()) + '</small></p><p class="rk-line">' + h(line) + '</p><button type="button" class="btn btn-lg btn-block rk-share">' + icon('share-2') + 'Bagikan</button></div></div>');
+    document.body.appendChild(el); paintIcons();
+    rk.el = el; rk.close = (o && o.close) || null; ui.rekOn = true; window.syncBack();
+    const card = el.firstChild, num = el.querySelector('.rk-num span'), set = function (v) { num.textContent = wkKg(v); }, at = function (f, t) { rk.ts.push(setTimeout(f, t)); };
+    const share = el.querySelector('.rk-share');
+    if (window.shareOn === false) share.remove();
+    else share.addEventListener('click', function () { rk.close = (o && o.share) || null; rkClose(); });
+    el.querySelector('.bn-x').addEventListener('click', function () { rkClose(); });
+    el.addEventListener('click', function (e) { if (e.target === el) rkClose(); });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.stopPropagation(); rkClose(); return; }
+      if (e.key !== 'Tab') return;
+      const b = el.querySelectorAll('button'), i = Array.prototype.indexOf.call(b, document.activeElement);
+      e.preventDefault(); b[(i + 1) % b.length].focus();
+    });
+    (share.isConnected ? share : el.querySelector('.bn-x')).focus({ preventScroll: true });
+    set(r.kg);
+    bnPlay([[523.25, 0.3], [659.25, 0.39]]); bnBuzz([0, 300, 30, 60, 30]);
+    if (bnSlow()) return;
+    const bottom = card.offsetHeight - el.querySelector('.rk-head').offsetHeight;
+    bnOpen(card, bottom);
+    card.animate([{ clipPath: 'inset(0 0 ' + bottom + 'px round 16px)' }, { clipPath: 'inset(0 0 0 round 16px)' }], { duration: 460, delay: 1050, easing: BN_OUT });
+    card.animate([{ clipPath: 'inset(0 0 ' + bottom + 'px round 16px)' }, { clipPath: 'inset(0 0 ' + bottom + 'px round 16px)' }], { duration: 50, delay: 1000 });
+    const fin = function () { set(r.kg); bnPlay([[1046.5, 0]]); bnBuzz(90); num.parentNode.animate([{ transform: 'scale(1.08)' }, { transform: 'none' }], { duration: 360, easing: BN_OUT }); };
+    if (plates) {
+      const step = Math.min(330, 1300 / plates.length);
+      let v = 20;
+      set(20);
+      el.querySelectorAll('.rk-pl').forEach(function (p) {
+        p.animate([{ transform: 'translateX(' + (Number(p.dataset.s) * 150) + 'px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: 1400 + Number(p.dataset.i) * step, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'backwards' });
+      });
+      plates.forEach(function (p, i) { at(function () { v += 2 * p; if (i === plates.length - 1) { fin(); return; } set(v); bnPlay([[261.63, 0, 0.9]]); bnBuzz(35); }, 1660 + i * step); });
+      return;
+    }
+    if (!r.dari) { at(fin, 1500); return; }
+    set(r.dari);
+    const t0 = Date.now() + 1400, inc = kgUnit ? 10 : 1, tick = function () {
+      const p = Math.min(1, Math.max(0, (Date.now() - t0) / 900));
+      if (p >= 1) { fin(); return; }
+      set(r.dari + Math.round((r.kg - r.dari) * (1 - Math.pow(1 - p, 3)) * inc) / inc); at(tick, 40);
+    };
+    at(tick, 1400);
+  };
+  /** next dijalankan sebelum syncBack: lembar berikutnya mewarisi entri riwayat yang sama (tidak ada mundur lalu maju). */
+  function rkClose(quiet) {
+    const el = rk.el; if (!el) return;
+    const next = rk.close;
+    rk.ts.forEach(clearTimeout); rk.ts = []; rk.el = null; rk.close = null; ui.rekOn = false;
+    el.remove();
+    if (next && !quiet) next();
+    window.syncBack();
+  }
+  window.rekorClose = function () { rkClose(); };
+})();
+</script>

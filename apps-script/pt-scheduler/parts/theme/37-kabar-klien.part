@@ -10,4 +10,3 @@
 .kb-ya { display: inline-flex; flex: none; margin-left: auto; margin-right: 6px; }
 .kb-ya svg { width: 18px; height: 18px; stroke-width: 3; }
 .kb-tanya { font-weight: 700; color: var(--danger); }
-</style>

@@ -66,6 +66,18 @@
     if (p.t === 'latihan' || p.t === 'tiket') return 'Sesi ' + p.d + ' jam ' + p.j + (p.h ? ', ' + p.h : '');
     return p.t === 'struk' ? 'Struk latihan ' + p.d + ', ' + p.g + ' gerakan' : p.t === 'paket' ? 'Struk paket, ' + p.of + ' sesi' : 'Sesi ' + p.d + ' selesai';
   }
+  /** Gambar yang sama dengan di notifikasi, digambar ke kotak `id`. Struk tercetak dari atas ke bawah. */
+  window.kabarDraw = function (id, pic) {
+    return Promise.all([kbFontsEnsure(), pic.t === 'latihan' ? figEnsure().catch(function () {}) : null]).then(function () {
+      const box = $(id);
+      if (!box) return;
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 512; c.setAttribute('role', 'img'); c.setAttribute('aria-label', kbAlt(pic));
+      if (pic.t === 'struk' || pic.t === 'paket') c.className = 'kb-print';
+      window.kabarGambar(c.getContext('2d'), pic, { fig: figSync(), en: (window.XNK_CONFIG || {}).lang === 'en' });
+      box.textContent = ''; box.appendChild(c);
+    });
+  };
   function kbOpen(id) {
     kb.id = String(id); kb.pic = null; kb.hadir = '';
     const s = schedById(kb.id);
@@ -75,13 +87,12 @@
       if (kb.id !== String(id) || !$('kb-pic')) return;
       kb.pic = r.pic; kb.hadir = r.hadir || '';
       kbFoot();
-      return Promise.all([kbFontsEnsure(), r.pic.t === 'latihan' ? figEnsure().catch(function () {}) : null]).then(function () {
-        const box = $('kb-pic');
-        if (!box || kb.pic !== r.pic) return;
-        const c = document.createElement('canvas');
-        c.width = 1024; c.height = 512; c.setAttribute('role', 'img'); c.setAttribute('aria-label', kbAlt(r.pic));
-        window.kabarGambar(c.getContext('2d'), r.pic, { fig: figSync(), en: (window.XNK_CONFIG || {}).lang === 'en' });
-        box.textContent = ''; box.appendChild(c);
+      return window.kabarDraw('kb-pic', r.pic).then(function () {
+        if (!r.rekor || kb.pic !== r.pic || !window.rekorNew(r.rekor)) return;
+        setTimeout(function () {
+          if (!ui.sheetOn || kb.pic !== r.pic || !$('kb-pic')) return;
+          window.rekorShow(r.rekor, { share: function () { window.closeModal(); setTimeout(function () { window.shareCard('record', '', { date: r.rekor.id.slice(0, 10) }); }, 460); } });
+        }, 900);
       });
     }).catch(function (e) {
       const box = $('kb-pic');
@@ -117,5 +128,3 @@
   window.hadirHtml = function (s) {
     return window.hadirState(s) === 'ya' ? '<span class="kb-ya" role="img" aria-label="Klien datang" title="Klien datang">' + icon('check') + '</span>' : '';
   };
-})();
-</script>
