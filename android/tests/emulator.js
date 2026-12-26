@@ -308,9 +308,16 @@ async function notifInChrome(app) {
   const url = await until(() => chromePage(app, 'location.href'), 90000);
   if (!url) return check(app.name, 'notifications: page open', false, top());
   await sleep(6000);
-  const perm = await until(async () => (await chromePage(app, 'Notification.permission')) === 'granted' && 'granted', 20000);
-  check(app.name, 'notifications: allowed through the app', perm === 'granted', String(await chromePage(app, 'Notification.permission')));
-  if (!perm) return;
+  const state = () => chromePage(app, 'Notification.permission');
+  const links = sh('pm get-app-links ' + app.id).replace(/\s+/g, ' ').slice(0, 300);
+  check(app.name, 'notifications: not asked on opening', await state() === 'default' && topPkg() === 'com.android.chrome', await state() + ' · ' + links);
+  await chromePage(app, 'Notification.requestPermission(), 1');
+  const asked = await until(() => { const x = screen(); return /send you notifications/.test(x) && x; }, 20000);
+  if (asked) shot(app.key + '-izin');
+  check(app.name, 'notifications: the phone asks in the name of the app', !!asked && asked.includes(app.name) && tap(asked, 'Allow'), top());
+  const perm = await until(async () => (await state()) === 'granted' && 'granted', 20000);
+  check(app.name, 'notifications: allowed through the app', perm === 'granted', String(await state()));
+  if (!perm) { console.log(sh('logcat -d | grep -iE "TWAConnectionPool|TWAClient|DomainVerif|XNK" | tail -30 || true')); return; }
   const show = (title, opt) => chromePage(app, 'navigator.serviceWorker.ready.then(function (r) { return r.showNotification(' + JSON.stringify(title) + ', Object.assign(' +
     JSON.stringify(opt) + ', ' + (opt.ms ? '{ timestamp: Date.now() + ' + opt.ms + ' }' : '{}') + ')); }).then(function () { return 1; })');
   await show('Coach Vinna', { body: 'Besok 10.00 ya, Kak Sari', tag: 'sesi-uji' });
@@ -351,7 +358,7 @@ async function openBehind(app) {
   const now = Number(sh('date +%s')) * 1000;
   execFileSync('adb', ['shell', 'run-as ' + app.id + ' sh -c "mkdir -p shared_prefs && cat > shared_prefs/xnk.xml"'], {
     input: '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n<int name="updLatest" value="999999" />\n' +
-      '<long name="updAt" value="' + now + '" />\n<boolean name="notifAsked" value="true" />\n</map>\n',
+      '<long name="updAt" value="' + now + '" />\n</map>\n',
   });
   sh('am start -W -n ' + app.id + '/' + NS + '.MainActivity');
   return until(() => { const x = screen(); return /Versi baru tersedia/.test(x) && x; }, 30000);
@@ -410,9 +417,12 @@ async function updatePrompt(app) {
         uninstall(app.id);
         install(file);
         adb('logcat', '-c');
-        sh('pm grant ' + app.id + ' android.permission.POST_NOTIFICATIONS');
+        // Android asks Google to check the app's address, which can take a while (or fail on a test phone): settle it here.
+        if (app.twa) sh('pm set-app-links --package ' + app.id + ' 1 all; pm set-app-links-user-selection --user 0 --package ' + app.id + ' true all');
+        if (app.key !== 'vinna') sh('pm grant ' + app.id + ' android.permission.POST_NOTIFICATIONS');
         const code = Number((sh('dumpsys package ' + app.id + ' | grep -m1 versionCode').match(/versionCode=(\d+)/) || [])[1]);
         if (app.twa) await notifInChrome(app);
+        sh('pm grant ' + app.id + ' android.permission.POST_NOTIFICATIONS');
         await launcher(app);
         await webview(app, code);
         await restInApp(app);

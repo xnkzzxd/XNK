@@ -28,6 +28,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Client apps own their address (T-3752). The browser looks for the app that opens the page's address before it
+             hands over notifications and the permission question; Android 12+ counts only addresses it has verified
+             through /.well-known/assetlinks.json. Links to the client's pages also open in the app. -->
+        <activity-alias
+            android:name=".Links"
+            android:targetActivity=".MainActivity"
+            android:enabled="${links}"
+            android:exported="true">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${linkHost}" android:pathPrefix="${linkPath}" />
+            </intent-filter>
+        </activity-alias>
         <activity
             android:name=".WebActivity"
             android:exported="false"

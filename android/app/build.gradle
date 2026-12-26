@@ -37,6 +37,9 @@ android {
         // the Chrome icon; in the WebView shell pushes come through FCM and show as the app itself.
         buildConfigField 'boolean', 'USE_TWA', app.twa ? 'true' : 'false'
         buildConfigField 'String', 'HOME', '"' + app.home + '"'
+        // The addresses a client app owns (activity-alias .Links): without them the browser never hands over notifications.
+        def home = new URI(app.home as String)
+        manifestPlaceholders += [linkHost: home.host, linkPath: home.path, links: app.twa ? 'true' : 'false']
     }
     buildFeatures { buildConfig true }
     sourceSets { main { res.srcDirs += ['src/' + app.icon + '/res'] } }
