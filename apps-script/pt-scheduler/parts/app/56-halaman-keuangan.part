@@ -203,5 +203,3 @@
       return '<div class="list-item fr-row fin-hist" role="button" tabindex="0" data-id="' + h(x.id) + '" onclick="window.finOpenBill(this.getAttribute(\'data-id\'))"><div class="fr-row-t"><p class="li-title truncate">' + h(x.packageName || 'Paket') + '</p><p class="li-sub truncate">' + h(finDayY(x.date)) + ' · ' + frBillState(x) + '</p></div><b class="num fr-amt">' + h(frRp(x.remaining > 0 ? x.remaining : x.paid || 0)) + '</b></div>';
     }).join('') + '</div>', false);
   }
-})();
-</script>

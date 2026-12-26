@@ -27,6 +27,16 @@ test('push text in English: client and coach messages, days and months', () => {
     'Ani · 1 sesi': 'Ani · 1 session',
     '5 kali PIN salah. Dikunci 10 menit.': 'Wrong PIN 5 times. Locked for 10 minutes.',
     'Booking baru': 'New booking',
+    'Sari booking sesi': 'Sari booked a session',
+    'Sari booking 4 sesi': 'Sari booked 4 sessions',
+    'Sari pindah jadwal': 'Sari moved a session',
+    'Sari: sesi dihapus': 'Sari: session deleted',
+    'Sari: 3 sesi dihapus': 'Sari: 3 sessions deleted',
+    'Sari minta cuti': 'Sari asks for a break',
+    'Sari mengirim bukti bayar': 'Sari sent a payment proof',
+    '5 sesi hari ini': '5 sessions today',
+    '1 sesi besok': '1 session tomorrow',
+    '4,5 dari 5 bintang.': '4,5 out of 5 stars.',
   };
   for (const [id, want] of Object.entries(cases)) assert.equal(en(id), want, id);
   assert.equal(en('Teks yang belum dikenal'), 'Teks yang belum dikenal', 'unknown text stays as it is, never empty');

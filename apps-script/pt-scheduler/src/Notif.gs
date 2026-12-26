@@ -18,6 +18,7 @@ var NOTIF_TYPES = {
   'reschedule':   { g: 'booking' },
   'batal':        { g: 'batal' },
   'klien-baru':   { g: 'klien' },
+  'daftar-lagi':  { g: 'perpanjangan' },   // klien lama mendaftar lagi lewat form (bukan lewat portal)
   'ganti-coach':  { g: 'klien' },   // GantiCoach.gs
   'kesehatan':    { g: 'kesehatan' },
   'data':         { g: 'data' },
@@ -29,6 +30,11 @@ var NOTIF_TYPES = {
   'bayar':        { g: 'bayar' },   // Keuangan Gelombang 3: klien mengirim bukti bayar
   'ringkasan':    { g: 'aktivitas', push: false }   // daftar harian / laporan: tetap lewat email, terlalu panjang untuk push
 };
+
+// Bunyi hanya untuk yang perlu ditindak (Zan, 26 Des 2026): sisanya tetap datang, tanpa suara dan tanpa getar.
+var NOTIF_LOUD = ['booking', 'batal', 'perpanjangan', 'bayar', 'keamanan', 'tes'];
+/** Murni: pemberitahuan coach ini datang tanpa suara? */
+function _notifSilent_(kind) { return NOTIF_LOUD.indexOf(_pushGroupOf_(kind)) === -1; }
 
 var NOTIF_QUIET_DEFAULT = '21-6';        // jam tenang WIB (Zan, 13 Des 2026). Script Property NOTIF_QUIET: "22-5", atau "off".
 var NOTIF_URGENT_SOON_MS = 12 * 3600000; // sesi yang mulai dalam 12 jam: tidak ditahan

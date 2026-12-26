@@ -17,6 +17,8 @@ import android.graphics.Bitmap;
 import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewFeature;
 
+import java.lang.ref.WeakReference;
+
 // WebView fallback (Fase AL Wave 4): used only when the phone has no browser that can run a Trusted Web Activity
 // (MainActivity decides). Thin shell around BuildConfig.HOME or the link that opened the app.
 public class WebActivity extends Activity {
@@ -25,6 +27,17 @@ public class WebActivity extends Activity {
     static final int ASK_NOTIF = 2;
     /** True while the top page is one of our app sites (isApp): only then do the window.XNK* bridges answer (Wave 4b). */
     static volatile boolean pageOurs;
+
+    /** The app is on screen (FCM: the page may show the message itself). */
+    static volatile boolean front;
+    private static WeakReference<WebActivity> open = new WeakReference<>(null);
+
+    /** Runs js in the open page of ours; without one nothing happens (and done is not called). */
+    static void js(String code, ValueCallback<String> done) {
+        WebActivity a = open.get();
+        if (a == null || !pageOurs) return;
+        a.runOnUiThread(() -> { if (!a.isDestroyed()) a.web.evaluateJavascript(code, done); });
+    }
 
     private XnkPush.Bridge push;
 
@@ -39,6 +52,7 @@ public class WebActivity extends Activity {
         // Debug builds only (CI's emulator pass, android/tests): lets the test drive the page.
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         web = new WebView(this);
+        open = new WeakReference<>(this);
         setContentView(web);
 
         WebSettings s = web.getSettings();
@@ -53,6 +67,7 @@ public class WebActivity extends Activity {
             web.addJavascriptInterface(push, "XNKPush");
         }
         web.addJavascriptInterface(new XnkFiles(this), "XNKFiles"); // share cards: share sheet + save (2026-12-18)
+        web.addJavascriptInterface(new XnkRest.Bridge(this), "XNKRest"); // rest timer on the lock screen (T-3752)
         web.addJavascriptInterface(new XnkUpdate(this, web), "XNKApp"); // Perbarui aplikasi (2026-12-18)
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -105,9 +120,16 @@ public class WebActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        front = true;
         if (update == null) update = new XnkUpdatePrompt(this, null);
         update.onResume();
         if (!update.showIfDue()) update.check(true);
+    }
+
+    @Override
+    protected void onPause() {
+        front = false;
+        super.onPause();
     }
 
     // A notification or link may open a page of ours; anything else starts at HOME. An FCM notification tap (Wave 4b)

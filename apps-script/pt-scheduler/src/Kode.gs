@@ -2064,7 +2064,7 @@ function _addMemberInternal_(memberData, options) {
     if (!options.silent) {
       try {
         kirimNotifTelegram_(pesanTelegram, { type: 'klien-baru', url: _notifUrl_('klien', id),
-          push: { title: isPerpanjang ? 'Paket diperpanjang' : 'Klien baru', body: _notifFirst_(memberData.name) + ' · ' + paketNama } });
+          push: { title: isPerpanjang ? _notifFirst_(memberData.name) + ': paket diperpanjang' : _notifFirst_(memberData.name) + ' jadi klien baru', body: paketNama } });
       } catch(e) {
         Logger.log("Notif Telegram gagal: " + e);
       }
@@ -2234,9 +2234,9 @@ function registerNewClient(data) {
       '📦 <b>Paket:</b> ' + _escHtml_(pkg.namaPaket) + ' (' + sessions + ' Sesi)\n' +
       '💰 <b>Tagihan:</b> ' + priceStr + '\n\n' +
       (isExisting ? '⚠️ Kuota belum diubah — proses perpanjangan manual setelah bayar.\n' : '') +
-      "👉 <a href='" + _escHtml_(waLink) + "'>Chat Klien Sekarang</a>", { email: false, memberId: result.id, type: 'klien-baru',
-      url: _notifUrl_('klien', result.id), push: { title: isExisting ? 'Klien lama minta perpanjang' : 'Klien baru daftar',
-        body: _notifFirst_(name) + ' · ' + pkg.namaPaket } });
+      "👉 <a href='" + _escHtml_(waLink) + "'>Chat Klien Sekarang</a>", { email: false, memberId: result.id, type: isExisting ? 'daftar-lagi' : 'klien-baru',
+      url: _notifUrl_('klien', result.id), push: { title: isExisting ? _notifFirst_(name) + ' minta perpanjang' : _notifFirst_(name) + ' daftar jadi klien',
+        body: pkg.namaPaket } });
   } catch (e) { Logger.log('Notif Telegram gagal: ' + e); }
 
   if (isExisting) return { status: 'exists' };
@@ -3010,7 +3010,7 @@ function _addScheduleInternal_(scheduleData, statusParam, silentNotif, deferBust
           "⏰ <b>Mulai:</b> " + escapeHtmlTelegram(scheduleData.start) + "\n" +
           (coachName ? "🧑‍🏫 <b>Coach:</b> " + escapeHtmlTelegram(coachName) + "\n" : "") +
           "📝 <b>Catatan:</b> " + escapeHtmlTelegram(scheduleData.notes || '-'), { type: 'aktivitas', url: _notifUrl_('sesi', id),
-          push: { title: 'Jadwal dibuat', body: _notifFirst_(scheduleData.memberName) + ' · ' + _notifWhen_(scheduleData.start) } });
+          push: { title: _notifFirst_(scheduleData.memberName) + ': jadwal dibuat', body: _notifWhen_(scheduleData.start) } });
       } catch(e) { Logger.log("Notif Telegram gagal: " + e); }
     }
 
@@ -3253,8 +3253,8 @@ function _addRecurringInternal_(baseScheduleData, recurrenceRule, status, opts) 
         "📦 <b>Total Sesi:</b> " + ids.length + "\n" +
         (skipped ? "⏭️ <b>Dilewati (sudah terisi):</b> " + skipped + " tanggal\n" : "") +
         "📅 <b>Tanggal:</b>\n" + dates.map(function(d) { return "• " + d; }).join("\n"), { type: status === 'unread' ? 'booking' : 'aktivitas',
-        url: _notifUrl_('klien', baseScheduleData.memberId), push: { title: status === 'unread' ? 'Booking berulang' : 'Jadwal berulang dibuat',
-          body: _notifFirst_(baseScheduleData.memberName) + ' · ' + ids.length + ' sesi' } });
+        url: _notifUrl_('klien', baseScheduleData.memberId), push: { title: status === 'unread' ? _notifFirst_(baseScheduleData.memberName) + ' booking ' + ids.length + ' sesi' : _notifFirst_(baseScheduleData.memberName) + ': ' + ids.length + ' jadwal dibuat',
+          body: 'Mulai ' + _notifWhen_(items[0].start) } });
     } catch (e) { Logger.log("Notif Telegram gagal: " + e); }
 
     const out = { status: 'success', groupId: groupId, count: ids.length, ids: ids, dates: dates, items: items };
@@ -3329,8 +3329,8 @@ function deleteRecurringGroup(token, groupId) {
     try {
       kirimNotifTelegram_("🗑️ <b>SERI JADWAL BERULANG DIHAPUS</b>\n\n" +
         "👤 <b>Klien:</b> " + escapeHtmlTelegram(memberName) + "\n" +
-        "📦 <b>Jumlah Sesi Dihapus:</b> " + rowsToDelete.length, { type: 'batal',
-        push: { title: 'Seri jadwal dihapus', body: _notifFirst_(memberName) + ' · ' + rowsToDelete.length + ' sesi' } });
+        "📦 <b>Jumlah Sesi Dihapus:</b> " + rowsToDelete.length, { type: 'batal', url: _notifUrl_('klien', schData[rowsToDelete[0] - 1][1]),
+        push: { title: _notifFirst_(memberName) + ': ' + rowsToDelete.length + ' sesi dihapus', body: 'Seri jadwal berulang.' } });
     } catch (e) { Logger.log("Notif Telegram gagal: " + e); }
 
     return { status: 'success', deletedCount: rowsToDelete.length };
@@ -3364,7 +3364,7 @@ function updateScheduleData(token, scheduleData) {
           kirimNotifTelegram_("🔄 <b>JADWAL DIUBAH</b>\n\n" +
             "👤 <b>Klien:</b> " + escapeHtmlTelegram(data[i][2]) + "\n" +
             "⏰ <b>Waktu Baru:</b> " + scheduleData.start + " - " + scheduleData.end, { memberId: data[i][1], type: 'aktivitas',
-            url: _notifUrl_('sesi', scheduleData.id), push: { title: 'Jadwal diubah', body: _notifFirst_(data[i][2]) + ' · ' + _notifWhen_(scheduleData.start) } });
+            url: _notifUrl_('sesi', scheduleData.id), push: { title: _notifFirst_(data[i][2]) + ': jadwal diubah', body: _notifWhen_(scheduleData.start) } });
         } catch(e) { Logger.log("Notif Telegram gagal: " + e); }
 
         return { status: 'success' };
@@ -3487,7 +3487,7 @@ function _clientReschedule_(memberId, scheduleId, newStart, newEnd, soft) {
         "⏰ <b>Dari:</b> " + oldFormatted + "\n" +
         "⏰ <b>Ke:</b> " + newFormatted, { memberId: memberId, type: 'reschedule', url: _notifUrl_('sesi', id),
         at: new Date(Math.min(new Date(oldStartStr).getTime() || Infinity, new Date(newStart).getTime())).getTime(),
-        push: { title: 'Klien pindah jadwal', body: _notifFirst_(memberName) + ' · ' + _notifWhen_(oldStartStr) + ' ke ' + _notifWhen_(newStart) } });
+        push: { title: _notifFirst_(memberName) + ' pindah jadwal', body: _notifWhen_(oldStartStr) + ' ke ' + _notifWhen_(newStart) } });
     } catch (e) { Logger.log("Notif Telegram gagal: " + e); }
 
     return Object.assign({ status: 'success', oldStart: oldStartStr, newStart: newStart, newEnd: newEnd }, payload);
@@ -3519,7 +3519,7 @@ function updateScheduleCoach(token, scheduleId, coachId) {
         kirimNotifTelegram_("🏋️ <b>COACH DITUGASKAN</b>\n\n" +
           "👤 <b>Klien:</b> " + escapeHtmlTelegram(data[i][2]) + "\n" +
           "🧑‍🏫 <b>Coach:</b> " + escapeHtmlTelegram(coachName || 'Tanpa coach'), { memberId: data[i][1], type: 'aktivitas',
-          push: { title: 'Coach ditugaskan', body: _notifFirst_(data[i][2]) + ' · ' + (coachName || 'Tanpa coach') } });
+          url: _notifUrl_('sesi', data[i][0]), push: { title: _notifFirst_(data[i][2]) + ': coach ditugaskan', body: coachName || 'Tanpa coach' } });
       } catch(e) { Logger.log("Notif Telegram gagal: " + e); }
 
       return { status: 'success' };
@@ -3746,7 +3746,7 @@ function clientBookSchedule(memberToken, scheduleData, opts) {
   try {
     kirimNotifTelegram_(pesanTelegram, { email: false, memberId: memberId, type: 'booking', url: _notifUrl_('sesi', addResult.id),
       at: startTime.getTime(), slot: addResult.id,
-      push: { title: 'Booking baru', body: _notifFirst_(memberName) + ' · ' + _notifWhen_(startTime) + (assignedCoachName ? ' · ' + assignedCoachName : '') } });
+      push: { title: _notifFirst_(memberName) + ' booking sesi', body: _notifWhen_(startTime) + (assignedCoachName ? ' · ' + assignedCoachName : '') } });
   } catch(e) {
     Logger.log("Notif Telegram gagal: " + e);
   }
@@ -3891,12 +3891,13 @@ function _deleteSchedule_(scheduleId) {
     let rowToDelete = -1;
     let memberId = null;
     let wasCompleted = false;
-    let memberName = '';
+    let memberName = '', start = '';
 
     for (let i = 1; i < schData.length; i++) {
       if (schData[i][0] === scheduleId) {
         rowToDelete = i + 1;
         memberId = schData[i][1];
+        start = schData[i][4];
         memberName = schData[i][2];
         wasCompleted = String(schData[i][7]).toLowerCase() === 'completed';
         break;
@@ -3922,7 +3923,7 @@ function _deleteSchedule_(scheduleId) {
 
     try {
       kirimNotifTelegram_("🗑️ <b>JADWAL DIHAPUS</b>\n\n👤 <b>Klien:</b> " + escapeHtmlTelegram(memberName), { memberId: memberId, type: 'batal',
-        url: _notifUrl_('klien', memberId), push: { title: 'Jadwal dihapus', body: _notifFirst_(memberName) } });
+        url: _notifUrl_('klien', memberId), push: { title: _notifFirst_(memberName) + ': sesi dihapus', body: _notifWhen_(start) } });
     } catch(e) { Logger.log("Notif Telegram gagal: " + e); }
 
     return { status: 'success' };
@@ -5150,11 +5151,11 @@ function requestRenewal(memberToken, packageId, coachId) {
   const name = String(row[1] || '').trim();
   try {
     kirimNotifTelegram_('🔁 <b>MINTA PERPANJANG PAKET</b>\n\n👤 <b>Klien:</b> ' + escapeHtmlTelegram(name) + '\n📦 <b>Paket:</b> ' + escapeHtmlTelegram(pkg.namaPaket) +
-      ' (' + _formatRupiah_(pkg.harga) + ')' + (swap ? '\n🏋️ ' + escapeHtmlTelegram(own.name + ' ke ' + swap.name) : '') + '\n\nSetelah pembayaran diterima, setujui di panel: Dashboard → Minta perpanjang.', { memberId: memberId, type: 'perpanjangan' });
+      ' (' + _formatRupiah_(pkg.harga) + ')' + (swap ? '\n🏋️ ' + escapeHtmlTelegram(own.name + ' ke ' + swap.name) : '') + '\n\nSetelah pembayaran diterima, setujui di panel: Dashboard → Minta perpanjang.', { memberId: memberId, type: 'perpanjangan', url: '/?buka=dashboard',
+      push: { title: _notifFirst_(name) + ' minta perpanjang', body: pkg.namaPaket } });
   } catch (e) { Logger.log('Notif perpanjang gagal: ' + e); }
-  _pushEvent_({ target: 'admin', kind: 'perpanjangan', slot: id, quiet: true, title: 'Minta perpanjang paket',
-    body: swap ? _pushClip_((_pushFirst_(name) || 'Klien') + ' minta perpanjang dengan ' + swap.name + ': ' + pkg.namaPaket + '.', 140)
-      : _pushClip_((_pushFirst_(name) || 'Klien') + ' minta perpanjang: ' + pkg.namaPaket + '.', 140) });   // Fase X
+  _pushEvent_({ target: 'admin', kind: 'perpanjangan', slot: id, quiet: true, title: (_pushFirst_(name) || 'Klien') + ' minta perpanjang',
+    body: _pushClip_(pkg.namaPaket + (swap ? ', dengan ' + swap.name : '') + '. Setujui di Dashboard.', 140), url: '/?buka=dashboard' });   // Fase X
   _bumpMember_(memberId);
   return {
     request: { id: id, status: 'menunggu', packageId: pkg.id, packageName: pkg.namaPaket, harga: pkg.harga },
@@ -8961,7 +8962,7 @@ function submitMyHealthForm(memberToken, answers) {
   }
   // Hanya nama klien; jawaban tidak pernah dikirim ke Telegram.
   try { kirimNotifTelegram_('🩺 <b>' + _escHtml_(String(row[1] || '').trim()) + '</b> mengisi form kesehatan. Perlu ditinjau di panel.', { memberId: row[0], type: 'kesehatan',
-    url: _notifUrl_('klien', row[0]), push: { title: 'Form kesehatan diisi', body: _notifFirst_(row[1]) + ' · perlu ditinjau' } }); } catch (e) { Logger.log('Notif Telegram gagal: ' + e); }
+    url: _notifUrl_('klien', row[0]), push: { title: _notifFirst_(row[1]) + ' mengisi form kesehatan', body: 'Perlu ditinjau.' } }); } catch (e) { Logger.log('Notif Telegram gagal: ' + e); }
   return _bumpAfter_(id, { status: 'success' });
 }
 

@@ -94,7 +94,7 @@ function notifRead(e) {
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
   if (d && d.web_push === 8030 && d.notification) {
     var n = d.notification;
-    return { title: n.title, body: n.body, url: n.navigate, tag: n.tag, kind: (n.data && n.data.kind) || '', ts: n.timestamp || 0, badge: n.app_badge };
+    return { title: n.title, body: n.body, url: n.navigate, tag: n.tag, kind: (n.data && n.data.kind) || '', s: n.silent ? 1 : 0, ts: n.timestamp || 0, badge: n.app_badge };
   }
   return d || {};
 }
@@ -183,7 +183,7 @@ function appAsk(title, opts) {
     return new Promise(function (done) {
       var ch = new MessageChannel(), t = setTimeout(function () { ch.port1.close(); done(false); }, 1200);
       ch.port1.onmessage = function (ev) { clearTimeout(t); done(ev.data === 'ok'); };
-      c.postMessage({ xnk: 'kabar', title: title, body: opts.body, url: opts.data.url }, [ch.port2]);
+      c.postMessage({ xnk: 'kabar', title: title, body: opts.body, url: opts.data.url, kind: opts.data.kind, senyap: !!opts.silent }, [ch.port2]);
     });
   }).catch(function () { return false; });
 }
@@ -192,7 +192,8 @@ self.addEventListener('push', function (e) {
   var title = String(d.title || 'XNK').slice(0, 80);
   var kind = String(d.kind || '').slice(0, 30);
   var opts = { body: String(d.body || '').slice(0, 200), icon: NOTIF_ICON, badge: NOTIF_BADGE,
-    data: { url: String(d.url || '/'), kind: kind, body: String(d.body || '').slice(0, 200) } };
+    data: { url: String(d.url || '/'), kind: kind, body: String(d.body || '').slice(0, 200), title: title } };
+  if (d.s) opts.silent = true;   // pemberitahuan coach yang tidak perlu ditindak (Notif.gs NOTIF_LOUD)
   if (d.ts) opts.timestamp = Number(d.ts) || Date.now();
   if (d.tag) { opts.tag = String(d.tag).slice(0, 60); opts.renotify = true; }
   var openNow = self.registration.getNotifications ? self.registration.getNotifications().catch(function () { return []; }) : Promise.resolve([]);
@@ -200,12 +201,15 @@ self.addEventListener('push', function (e) {
     var same = NOTIF_GROUP[kind] ? open.filter(function (n) { return n.data && n.data.kind === kind; }) : [];
     if (same.length) {
       // Gabung: tutup yang lama, tampilkan satu ringkasan dengan isi terbaru di atas.
-      var bodies = [opts.body].concat(same.map(function (n) { return n.data.body || n.body; }));
+      // Judulnya menyebut klien, jadi satu baris = judul + isi. Ringkasan lama membawa barisnya sendiri.
+      var line = kind === 'pengingat' ? opts.body : title + (opts.body ? ' · ' + opts.body : '');
+      var bodies = [line].concat.apply([line], same.map(function (n) { return n.data.lines || [n.data.title && kind !== 'pengingat' ? n.data.title + (n.data.body ? ' · ' + n.data.body : '') : n.data.body || n.body]; }));
       same.forEach(function (n) { n.close(); });
       title = bodies.length + ' ' + NOTIF_GROUP[kind];
       opts.body = bodies.slice(0, 4).join('\n');
       opts.tag = 'grup-' + kind; opts.renotify = true;
-      opts.data.url = '/';
+      opts.data.url = '/?buka=lonceng';   // daftarnya: tiap baris membuka klien atau sesinya
+      opts.data.lines = bodies.slice(0, 20);
       opts.data.body = opts.body;
     }
     return kabarDress(opts, d.x).then(function (o) { return self.registration.showNotification(title, o); });
@@ -213,7 +217,21 @@ self.addEventListener('push', function (e) {
   e.waitUntil(show);
 });
 self.addEventListener('notificationclose', function (e) { e.waitUntil(notifCountBadge()); });
+// Fase AS Wave 3: timer istirahat di layar kunci (part 55). Tombolnya dijawab di sini, karena halamannya bisa sedang tidur.
+function restTap(e) {
+  var n = e.notification, d = n.data, add = e.action === 'tambah';
+  return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    var c = list.filter(function (x) { return x.url.indexOf(SCOPE) === 0; });
+    if (e.action) c.forEach(function (x) { x.postMessage({ xnk: 'istirahat', op: e.action }); });
+    if (!add) { n.close(); return e.action ? null : c[0] ? c[0].focus() : self.clients.openWindow(SCOPE); }
+    var end = Number(d.akhir) + 15000;
+    return self.registration.showNotification(String(d.judul).replace('{}', restClock(end)), { body: n.body, icon: NOTIF_ICON, badge: NOTIF_BADGE, tag: n.tag, silent: true,
+      timestamp: end, actions: d.tombol, data: Object.assign({}, d, { akhir: end }) });
+  });
+}
+function restClock(t) { var x = new Date(t); return ('0' + x.getHours()).slice(-2) + '.' + ('0' + x.getMinutes()).slice(-2); }
 self.addEventListener('notificationclick', function (e) {
+  if (e.notification.data && e.notification.data.akhir) { e.waitUntil(restTap(e)); return; }
   e.notification.close();
   if (e.action === 'datang' && e.notification.data && e.notification.data.kode) { e.waitUntil(kabarDatang(e.notification).then(notifCountBadge)); return; }
   var url = SCOPE;

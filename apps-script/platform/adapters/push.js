@@ -122,10 +122,18 @@ async function fcmAccess(fcm, fetchImpl, now) {
 }
 
 /** The plain message parts from our payload (or Safari's declarative form). Text only, like the web push. */
-function fcmMessage(token, payload) {
+// v2 (Fase AS Wave 3): the app draws the notification itself (own sound, coach photo, hours-and-names picture), so the
+// whole payload travels as data. FCM allows 4 KB: too long = without the picture, still too long = the plain form.
+function fcmMessage(token, payload, v2) {
   const p = payload && payload.notification ? { title: payload.notification.title, body: payload.notification.body,
     tag: payload.notification.tag, url: '' } : (payload || {});
   const data = { url: String(p.url || '/'), kind: String(p.kind || '') };
+  if (v2 && !(payload && payload.notification)) {
+    const full = q => JSON.stringify(q);
+    let d = full(p);
+    if (d.length > 3500) d = full(Object.assign({}, p, { x: undefined }));
+    if (enc.encode(d).length <= 3800) return { message: { token, data: Object.assign({ v: '2', d }, data), android: { priority: 'high', ttl: TTL_SECONDS + 's' } } };
+  }
   const note = { channel_id: 'xnk', icon: 'ic_notif' };
   if (p.tag) note.tag = String(p.tag).slice(0, 64);
   return { message: { token, notification: { title: String(p.title || ''), body: String(p.body || '') }, data,
@@ -141,7 +149,7 @@ async function sendFcm(m, fcm, fetchImpl, now) {
     const access = await fcmAccess(fcm, fetchImpl, now);
     const r = await (fetchImpl || fetch)('https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(fcm.projectId) + '/messages:send', {
       method: 'POST', headers: { authorization: 'Bearer ' + access, 'content-type': 'application/json' },
-      body: JSON.stringify(fcmMessage(token, m.payload)) });
+      body: JSON.stringify(fcmMessage(token, m.payload, m.p256dh === 'v2')) });
     let err = '';
     if (!r.ok) { try { err = JSON.stringify(await r.json()); } catch (e) { /* no body */ } }
     if (r.ok) return 'ok';

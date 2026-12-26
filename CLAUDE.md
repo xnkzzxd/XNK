@@ -39,7 +39,7 @@ Phase AO (six apps: Coach, Client, Owner, Content Manager, Coach Vinna, Vinna Cl
 Phase AP (send a client their program as PDF or pictures; built 2026-12-24): docs/programfile/ (tasks T-3600+).
 Phase AQ (Content Manager v2: two kinds of post, research papers and a paper database, photos and memes, design rules; live 2026-12-25): docs/konten/ (tasks T-3650+).
 Phase AR (passkey login for coaches, PIN stays as backup; live 2026-12-26 for every coach; `PASSKEY_ENABLED` per account): docs/passkey/ (tasks T-3700+).
-Phase AS (messages from the coach to the client: pictures, Saya datang, receipts; wave 1 live 2026-12-26 for every coach; `KABAR_KLIEN` per account; wave 2 built, waves 3–4 planned): docs/kabar/ (tasks T-3750+).
+Phase AS (messages from the coach to the client: pictures, Saya datang, receipts; rest timer on the lock screen, coach alerts; live 2026-12-26 for every coach; `KABAR_KLIEN` per account): docs/kabar/ (tasks T-3750+).
 
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, audiences, Kamus XNK, voice, content pillars, colours, type, logo rules, social bios): docs/brand/README.md.
 

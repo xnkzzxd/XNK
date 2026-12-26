@@ -7,6 +7,7 @@ public class XnkApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        XnkChannels.init(this);
         XnkPush.init(this);
     }
 }

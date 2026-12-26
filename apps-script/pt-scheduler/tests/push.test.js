@@ -99,7 +99,9 @@ test('sesi besok: one short message per client (first name, times, coach) and on
   assert.equal(byTarget['m:PT-A'].body, 'Kak Ani, besok jam 06:00 bersama Coach Rizky.');
   assert.equal(byTarget['m:PT-B'].body, 'Kak Budi, besok jam 07:00 dan 17:00.');
   assert.equal(byTarget['m:PT-A'].title, 'Sesi besok');
-  assert.match(byTarget.admin.body, /^2 klien: Ani 06:00, Budi 07:00 \(\+1\)$/);
+  assert.equal(byTarget.admin.title, '3 sesi besok');
+  assert.equal(byTarget.admin.body, '06:00 Ani\n07:00 Budi\n17:00 Budi');
+  assert.deepEqual(JSON.parse(JSON.stringify(byTarget.admin.data.pic)), { t: 'hari', l: [['06:00', 'Ani'], ['07:00', 'Budi'], ['17:00', 'Budi']], m: 0 });
   assert.ok(msgs.every(m => !/Anggraini|Pratama|628|08\d{6}/.test(m.body)), 'no surname, no number');
   assert.equal(byTarget['m:PT-A'].slot, '2026-09-30T19');
 });
@@ -227,8 +229,8 @@ test('a renewal request notifies the coach devices at once, and asks GitHub to s
   env.call('requestRenewal', ani, 'P1');
   const row = outRows(env).find(r => r[4] === 'perpanjangan');
   assert.ok(row, 'queued');
-  assert.equal(row[5], 'Minta perpanjang paket');
-  assert.equal(row[6], 'Ani minta perpanjang: Regular 8.');
+  assert.equal(row[5], 'Ani minta perpanjang');
+  assert.equal(row[6], 'Regular 8. Setujui di Dashboard.');
   assert.ok(!env.fetches.some(f => /api\.github\.com/.test(f.url)), 'no token, no call');
   env.props.PUSH_GH_TOKEN = 'ghp_test';
   const b = env.call('requestRenewal', env.memberToken(KEY_B), 'P1');
@@ -358,6 +360,10 @@ test('Wave 4b: an Android app without a TWA browser subscribes with an FCM token
   assert.equal(env.call('getMyPushStatus', ani, 'fcm:' + tok).current.subscribed, true);
   ['short', 'x'.repeat(400), 'bad token with spaces ' + 'x'.repeat(100), '<script>' + 'x'.repeat(100)].forEach(t =>
     assert.throws(() => env.call('saveMyPush', ani, { fcm: t }), /tidak valid/));
+  // Fase AS Wave 3: the updated app draws its own notifications; the same row is saved again with v 2.
+  env.call('saveMyPush', ani, { fcm: tok, v: 2 }, 'Aplikasi Android');
+  assert.equal(env.sheet('PushSubs').rows.length, 2);
+  assert.equal(env.sheet('PushSubs').rows[1][4], 'v2');
   env.call('removeMyPush', ani, 'fcm:' + tok);
   assert.equal(env.call('getMyPushStatus', ani, 'fcm:' + tok).current.subscribed, false);
 });

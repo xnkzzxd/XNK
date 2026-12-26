@@ -8,6 +8,8 @@
   const bnY = n => 'translate(0,' + n + '%)', bnPoly = p => 'polygon(' + p + ')';
   function bnSlow() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
   function bnIn() { return !!(window.isPublicView && window.publicLoggedMember && window.kabarOn); }
+  // Wave 4: panel coach memakai spanduk yang sama, hanya untuk pemberitahuan yang bersuara (Notif.gs NOTIF_LOUD).
+  function bnAdm() { return ui.mode === 'admin' && !window.isPublicView && !!window.currentView; }
 
   // ── Suara ──
   function bnMuted() { return _lsGet(BN_MUTE) === '1'; }
@@ -19,7 +21,7 @@
     return bn.ac;
   }
   document.addEventListener('click', function prime() {
-    if (!bnIn() || bnMuted()) return;
+    if (!(bnIn() || bnAdm()) || bnMuted()) return;
     document.removeEventListener('click', prime);
     try { const c = bnAudio(); if (c) c.resume().then(function () { return c.suspend(); }).catch(function () {}); } catch (e) {}
   });
@@ -49,8 +51,8 @@
   window.suaraToggle = function (on) { _lsSet(BN_MUTE, on ? null : '1'); if (on) bnPlay([[659.25, 0, 1], [659.25, 0.15, 1]]); };
   /** Baris di Pengaturan klien (HP) dan grup Tampilan (desktop). */
   window.suaraDeskRow = function () { return bnIn() ? '<div class="ds-row ds-static"><b class="grow">Suara pesan</b>' + window.suaraHtml() + '</div>' : ''; };
-  window.suaraHtml = function () {
-    return '<label class="toggle"><input type="checkbox" aria-label="Suara pesan" onchange="window.suaraToggle(this.checked)"' + (bnMuted() ? '' : ' checked') + '><span></span></label>';
+  window.suaraHtml = function (label) {
+    return '<label class="toggle"><input type="checkbox" aria-label="' + h(label || 'Suara pesan') + '" onchange="window.suaraToggle(this.checked)"' + (bnMuted() ? '' : ' checked') + '><span></span></label>';
   };
 
   // ── Pembuka yang sama untuk spanduk dan rekor ──
@@ -76,7 +78,7 @@
     const m = bn.list.shift(), who = (window.coaches || []).find(c => window.coachLabel(c.name) === m.title), p = String(m.body || '').split('\n');
     const el = document.createElement('button');
     el.type = 'button'; el.className = 'bn'; el.id = 'bn';
-    setHTML(el, bnTile(who ? avatar(who.photo, who.name) : '') + '<span class="bn-tx" role="status"><b>' + h(m.title) + '</b>' + p.slice(0, 2).map(x => '<span>' + h(x) + '</span>').join('') + '</span>');
+    setHTML(el, bnTile(m.g ? '<span class="avatar bn-g">' + icon(NB_ICON[m.g] || 'bell') + '</span>' : who ? avatar(who.photo, who.name) : '') + '<span class="bn-tx" role="status"><b>' + h(m.title) + '</b>' + p.slice(0, 2).map(x => '<span>' + h(x) + '</span>').join('') + '</span>');
     document.body.appendChild(el);
     bn.el = el;
     let y = null;
@@ -97,17 +99,24 @@
     setTimeout(done, 230);
   }
   /** m = {title (nama coach), body (baris kedua = kalimat coach), url} */
-  window.pesanShow = function (m) { if (!bnIn()) return false; bn.list.push(m); if (bn.list.length > 3) bn.list.shift(); bnNext(); return true; };
+  window.pesanShow = function (m) { if (!(m.g ? bnAdm() : bnIn())) return false; bn.list.push(m); if (bn.list.length > 3) bn.list.shift(); bnNext(); return true; };
   window.pesanClear = function () { bn.list = []; if (bn.el) { clearTimeout(bn.t); bn.el.remove(); bn.el = null; } rkClose(true); };
 
   // Push selagi aplikasi terbuka: service worker menunggu jawaban di port; tanpa jawaban ia menampilkan notifikasi biasa.
+  /** d = {title, body, url, kind, senyap}. true = sudah tampil sebagai spanduk. Tes dari Pengaturan selalu jadi notifikasi HP. */
+  window.xnkPesan = function (d) {
+    if (!d || document.visibilityState !== 'visible' || d.kind === 'tes') return false;
+    const adm = ui.mode === 'admin';
+    if (adm && (d.senyap || !d.kind)) return false;
+    if (!window.pesanShow({ title: String(d.title || ''), body: String(d.body || ''), url: String(d.url || ''), g: adm ? String(d.kind) : '' })) return false;
+    setTimeout(function () { if (adm) window.nbLoad(true).catch(function () {}); else if (window.portalVerCheck) window.portalVerCheck(true); }, 1500);   // jadwal dan lonceng ikut segar
+    return true;
+  };
   if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
     navigator.serviceWorker.addEventListener('message', function (ev) {
       const d = ev.data;
-      if (!d || d.xnk !== 'kabar' || !ev.ports || !ev.ports[0] || document.visibilityState !== 'visible') return;
-      if (!window.pesanShow({ title: String(d.title || ''), body: String(d.body || ''), url: String(d.url || '') })) return;
-      ev.ports[0].postMessage('ok');
-      setTimeout(function () { if (window.portalVerCheck) window.portalVerCheck(true); }, 1500);   // jadwal dan lonceng ikut segar
+      if (!d || d.xnk !== 'kabar' || !ev.ports || !ev.ports[0]) return;
+      if (window.xnkPesan(d)) ev.ports[0].postMessage('ok');
     });
   }
   /** Isi lonceng yang baru dari server: perangkat tanpa notifikasi melihat pesan terbaru sekali. */

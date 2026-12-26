@@ -1501,6 +1501,58 @@ async function contrastReport(page) {
     }
   })().catch(sectionCrash);
 
+  console.log('Notifikasi coach dan istirahat di layar kunci');
+  await (async () => {
+    for (const [vp, label, scheme] of [[MOBILE, 'phone', 'light'], [MOBILE, 'phone dark', 'dark'], [DESKTOP, 'desktop', 'light']]) {
+      const env = richEnv();
+      Object.assign(env.props, { PUSH_VAPID_PUBLIC: 'B'.repeat(87), PUSH_RELAY_SECRET: 'r'.repeat(32) });
+      const o = await openPage(browser, env, '/Index', [], { xnk_admin_token: env.adminToken() }, { viewport: vp, colorScheme: scheme, wait: 3500 }), page = o.page;
+      const say = (kind, senyap) => page.evaluate(a => window.xnkPesan({ title: 'Ani booking sesi', body: 'Rab 30 Des 10:00', url: '/?buka=jadwal', kind: a[0], senyap: a[1] }), [kind, senyap]);
+      check(!(await say('ulasan', true)) && !(await say('tes', false)), label + ': silent alerts and the test stay normal notifications');
+      check(await say('booking', false), label + ': a new booking opens the banner in the panel');
+      await page.waitForTimeout(1900);
+      const b = await page.evaluate(() => { const r = document.getElementById('bn').getBoundingClientRect(), g = document.querySelector('#bn .bn-g svg'); return { in: r.left >= 0 && r.right <= innerWidth && r.top >= 0, icon: !!g, wide: document.documentElement.scrollWidth > innerWidth }; });
+      check(b.in && b.icon && !b.wide, label + ': it fits and shows the icon of its type');
+      await shot(page, 'coach-spanduk-' + label.replace(' ', '-'));
+      await page.click('#bn'); await page.waitForTimeout(900);
+      check((await page.evaluate(() => window.currentView)) === 'calendar', label + ': a tap opens the schedule');
+      noErrors(o.errors);
+      await o.context.close();
+    }
+    // Istirahat: aplikasi Android palsu mencatat apa yang diminta halaman.
+    const env = richEnv();
+    const o = await openPage(browser, env, '/Index', [], { xnk_admin_token: env.adminToken() }, { viewport: MOBILE, wait: 3000 }), page = o.page;
+    await page.evaluate(() => { window.__r = []; window.XNKRest = { start: j => { window.__r.push(JSON.parse(j)); return '1'; }, stop: () => { window.__r.push('stop'); } };
+      window.__vis = v => { Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }; });
+    await page.evaluate(() => window.wlStart({ mode: 'admin', memberId: 'PT-A', hari: '', fresh: true })); await page.waitForTimeout(1500);   // data klien ikut dimuat
+    await page.evaluate(() => {
+      window.programSetAdmin('PT-A', { days: [{ hari: 'Uji', items: [{ exId: '', gerakan: 'Bench Press (Barbell)', set: 3, repMin: 8, repMax: 12, kg: '60', rest: '', ss: '', jenis: 'beban', skema: [], catatan: '', video: '' }] }], text: '' });
+      window.wlStart({ mode: 'admin', memberId: 'PT-A', hari: 'Uji', fresh: true });
+    });
+    await page.waitForTimeout(2500);
+    const got = () => page.evaluate(() => window.__r.splice(0));
+    const ready = await page.evaluate(() => !!document.querySelector('#wl-screen .wl-ck'));
+    check(ready, 'the logger shows sets to tick');
+    if (ready) {
+      await page.evaluate(() => { window.wlTimerGo(60); });
+      check((await got()).length === 0, 'rest starts: nothing on the lock screen while the page is open');
+      await page.evaluate(() => window.__vis('hidden'));
+      let r = await got();
+      check(r.length === 1 && r[0].judul === 'Istirahat' && /^Bench Press \(Barbell\) · set 1/.test(r[0].berikut) && r[0].akhir > Date.now() + 50000 && r[0].akhir < Date.now() + 61000, 'page hidden: the phone gets the end time and the next set (' + JSON.stringify(r) + ')');
+      await page.evaluate(() => window.istirahatDari('tambah'));
+      const r2 = await got();
+      check(r2.length === 1 && Math.abs(r2[0].akhir - r[0].akhir - 15000) < 50, '+15 detik from the lock screen');
+      await page.evaluate(() => window.__vis('visible'));
+      check(JSON.stringify(await got()) === '["stop"]', 'page open again: the lock screen timer goes away');
+      await page.evaluate(() => { window.__vis('hidden'); window.istirahatDari('lewati'); });
+      r = await got();
+      check(r.length === 2 && r[1] === 'stop', 'Lewati from the lock screen ends the rest');
+      await page.evaluate(() => { window.__vis('visible'); });
+    }
+    noErrors(o.errors);
+    await o.context.close();
+  })().catch(sectionCrash);
+
   // ── T-3181: panduan langkah pertama coach baru (klien, jam kerja, bagikan halaman) ───────────────────────────
   console.log('Panduan coach baru');
   await (async () => {

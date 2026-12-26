@@ -1,0 +1,63 @@
+
+  // ── Istirahat di layar kunci (Fase AS Wave 3, T-3752, docs/kabar) ─────────────────────────────────────────────
+  // Istirahat masih jalan saat HP dikunci atau pindah aplikasi: hitungan mundurnya pindah ke notifikasi, dan saat habis ada
+  // satu pesan bersuara. Aplikasi Android menghitung sendiri: aplikasi klien lewat notifikasi browser (XnkDelegation),
+  // aplikasi coach lewat window.XNKRest. Chrome biasa menampilkan jam selesainya. iPhone tidak: halamannya berhenti di latar.
+  const RS = 'xnk-istirahat', RS_MUTE = RS + '-diam';   // -diam: "Suara" dimatikan di pengaturan latihan
+  let rsOn = '', rsDone = false;   // '' | 'app' (WebView) | 'web' (browser); rsDone = pesan "Set berikutnya!" sudah keluar
+  function rsApp() { return window.XNKRest && typeof window.XNKRest.start === 'function'; }
+  function rsWeb() { return /Android/.test(navigator.userAgent) && pxWeb() && Notification.permission === 'granted'; }
+  function rsTag() { return wlPrefs().sound ? RS : RS_MUTE; }
+  /** "Bench Press · set 3 · 60 kg × 8" */
+  function rsNext() {
+    const has = e => e && !e.skipped && e.sets.some(s => !s.done);
+    const e = has(wl.entries[wl.open]) ? wl.entries[wl.open] : wl.entries.find(has);
+    if (!e) return '';
+    const j = e.sets.findIndex(s => !s.done), t = wlPrevText(e, e.sets[j]);
+    return exNm(e) + ' · set ' + wlSetLabel(e, j) + (t === '–' ? '' : ' · ' + t);
+  }
+  function rsClock(t) { const x = new Date(t); return ('0' + x.getHours()).slice(-2) + '.' + ('0' + x.getMinutes()).slice(-2); }
+  function rsNotif(title, opts) { return navigator.serviceWorker.ready.then(function (r) { return r.showNotification(title, Object.assign({ icon: '/icon-192.png', badge: '/badge-96.png', tag: rsTag() }, opts)); }).catch(function () {}); }
+  function rsShow() {
+    rsDone = false;
+    const end = wl.restUntil, next = rsNext(), add = '+15 detik', skip = 'Lewati';
+    if (rsApp()) {
+      let ok = '';
+      try { ok = window.XNKRest.start(JSON.stringify({ akhir: end, judul: 'Istirahat', berikut: next, selesai: 'Set berikutnya!', tambah: add, lewati: skip, bunyi: !!wlPrefs().sound })); } catch (e) {}
+      rsOn = ok === '1' ? 'app' : '';
+      return;
+    }
+    if (!rsWeb()) return;
+    rsOn = 'web';
+    const btn = [{ action: 'tambah', title: add }, { action: 'lewati', title: skip }], title = 'Istirahat' + ' · {}';
+    rsNotif(title.replace('{}', rsClock(end)), { body: next, silent: true, timestamp: end, actions: btn, data: { akhir: end, judul: title, tombol: btn } });
+  }
+  function rsHide() {
+    if (!rsOn || (rsDone && document.visibilityState === 'hidden')) return;   // pesannya tetap ada sampai aplikasi dibuka
+    const was = rsOn; rsOn = ''; rsDone = false;
+    if (was === 'app') { try { window.XNKRest.stop(); } catch (e) {} return; }
+    navigator.serviceWorker.ready.then(function (r) { return Promise.all([RS, RS_MUTE].map(t => r.getNotifications({ tag: t }))); })
+      .then(function (l) { l.forEach(x => x.forEach(n => n.close())); }).catch(function () {});
+  }
+  /** Istirahat mulai, ditambah, atau berhenti; juga saat halaman disembunyikan dan dibuka lagi. */
+  window.istirahatSync = function () {
+    if (document.visibilityState === 'hidden' && ui.wlOn && wl && wl.live && wl.restUntil > Date.now() + 2000) rsShow(); else rsHide();
+  };
+  /** Waktunya habis. true = HP yang memberi tahu, jadi halaman tidak berbunyi lagi. */
+  window.istirahatHabis = function () {
+    if (!rsOn || document.visibilityState !== 'hidden') return false;
+    rsDone = true;
+    if (rsOn === 'web') rsNotif('Set berikutnya!', { body: rsNext(), renotify: true, silent: !wlPrefs().sound, data: { akhir: 1 } });
+    return true;
+  };
+  /** Tombol di notifikasi: 'tambah' | 'lewati'. */
+  window.istirahatDari = function (op) {
+    if (!wl || !wl.restUntil) return;
+    if (op === 'tambah') window.wlRestAdd(15); else if (op === 'lewati') window.wlRestSkip();
+  };
+  document.addEventListener('visibilitychange', window.istirahatSync);
+  if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
+    navigator.serviceWorker.addEventListener('message', function (ev) { if (ev.data && ev.data.xnk === 'istirahat') window.istirahatDari(ev.data.op); });
+  }
+})();
+</script>

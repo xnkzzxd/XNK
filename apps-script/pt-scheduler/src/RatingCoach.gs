@@ -312,6 +312,6 @@ function _rvHiddenFor_(coachId) {
 function _rvPush_(slot, memberName, stars) {
   try {
     const first = String(memberName || '').trim().split(/\s+/)[0] || 'Klien';
-    _pushEvent_({ target: 'admin', kind: 'ulasan', slot: slot, quiet: true, title: 'Ulasan baru', body: _pushClip_(first + ' memberi ' + String(stars).replace('.', ',') + ' dari 5 bintang.', 140) });
+    _pushEvent_({ target: 'admin', kind: 'ulasan', slot: slot, quiet: true, title: _pushClip_(first, 30) + ' memberi ulasan', body: String(stars).replace('.', ',') + ' dari 5 bintang.', url: '/?buka=ulasan' });
   } catch (e) { Logger.log('Push ulasan gagal: ' + e); }
 }
