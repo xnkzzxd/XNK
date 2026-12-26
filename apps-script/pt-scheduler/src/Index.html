@@ -748,6 +748,7 @@
           </div>
         </div>
         <div class="field"><label class="label" for="edit-sch-notes">Catatan</label><textarea class="textarea" id="edit-sch-notes" rows="2" placeholder="Opsional, mis. fokus latihan"></textarea></div>
+        <div class="field hide" id="sch-pesan-field"><label class="label" for="sch-pesan">Pesan untuk klien</label><input class="input" id="sch-pesan" type="text" maxlength="80" placeholder="Opsional, mis. bawa sepatu datar ya"></div>
         <button type="submit" class="btn btn-primary btn-lg btn-block" id="sch-submit-btn">Simpan</button>
       </form>
     </div>
@@ -1101,7 +1102,8 @@
         <div class="field"><label class="label" for="sn-fokus">Fokus berikutnya</label><input class="input" id="sn-fokus" type="text" maxlength="300" placeholder="Perdalam teknik squat"></div>
         <div class="field"><label class="label" for="sn-rpe">RPE (1–10, seberapa berat)</label><input class="input num" id="sn-rpe" type="text" inputmode="numeric" maxlength="2" placeholder="7"></div>
         <div class="field"><label class="label" for="sn-pribadi">Catatan pribadi (tidak tampil ke klien)</label><textarea class="textarea" id="sn-pribadi" rows="2" maxlength="1000"></textarea></div>
-        <p class="hint">Klien hanya melihat "Yang dilatih" dan "Fokus berikutnya".</p>
+        <div class="field hide" id="sn-pesan-field"><label class="label" for="sn-pesan">Pesan untuk klien</label><input class="input" id="sn-pesan" type="text" maxlength="80" placeholder="Opsional, mis. hebat, squat makin stabil"></div>
+        <p class="hint" id="sn-hint">Klien hanya melihat "Yang dilatih" dan "Fokus berikutnya".</p>
         <p class="hint err-msg" id="sn-err" role="alert" style="display:block"></p>
       </form>
       <div class="sheet-foot"><div class="btn-row"><button type="submit" form="form-session-note" class="btn btn-outline btn-lg" id="sn-save-btn">Simpan</button><button type="button" class="btn btn-primary btn-lg" id="sn-wa-btn" onclick="window.sessionNoteSave(null, true)"><i data-lucide="message-circle"></i> Simpan &amp; kirim WA</button></div></div>

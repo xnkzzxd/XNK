@@ -3,7 +3,7 @@
 One line per phase: letter, topic, folder, task range, status. Status: **built** · **pending** (paused by the owner) · **redo** (plan being rewritten in another session) · **backlog** (not built, not scheduled).
 Task status in every `TODO.md`: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` deferred or dropped by the owner.
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, voice, content pillars, visual rules): [brand/](brand/README.md).
-Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AR**; the next free range is **T-3700**.
+Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AT**; the next free range is **T-3800**.
 
 | Phase | Topic | Folder | Tasks | Status |
 | --- | --- | --- | --- | --- |
@@ -43,6 +43,7 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | AP | Send a client their program as PDF or pictures (coach sends, client can download) | [programfile/](programfile/README.md) | T-3600+ | built (2026-12-24) |
 | AQ | Content Manager v2: posts for XNK Coach and for Zan as a coach, research papers, photos and memes, design rules | [konten/](konten/README.md) | T-3650+ | built, live (2026-12-25) |
 | AR | Passkey login for coaches (fingerprint, face or screen lock; PIN stays) | [passkey/](passkey/README.md) | T-3700+ | live 2026-12-26 for every coach |
+| AS | Messages from the coach to the client, with pictures and buttons | [kabar/](kabar/README.md) | T-3750+ | wave 1 built, off (`KABAR_KLIEN`); waves 2–4 planned |
 | — | Reminder texts: tone rules and sources of the science tips | [reminder/Sumber.md](reminder/Sumber.md) | — | built (2026-11) |
 
 Notes

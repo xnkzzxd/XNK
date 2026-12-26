@@ -3075,6 +3075,7 @@
       if (b && Array.isArray(b.coachReqs) && !window.wqStale(snap)) window.coachReqs = b.coachReqs;   // GantiCoach.gs (alasan klien: tidak disimpan di perangkat)
       if (b && 'bell' in b && window.nbSetInfo) window.nbSetInfo(b.bell);   // Fase AL Wave 3: angka lonceng
       if (b && 'pageUrl' in b) window.pageUrl = b.pageUrl || '';   // 2026-12-18: halaman publik coach (Coach → Profil → Bagikan halaman saya)
+      if (b) window.kabarOn = b.kabar === true;   // Fase AS
       if (b) window.lockOn = b.lockOn === true;   // Fase AH: saklar utama (tanpa field = Library lama = mati)
       if (b && 'loc' in b) setCurFrom(b.loc);   // Fase AM: mata uang akun
       if (b && 'loc' in b && window.tzAuto) window.tzAuto(b.loc);   // Fase AM: zona otomatis dari perangkat (sekali)
@@ -3392,6 +3393,7 @@
     window.shareOn = b.shareEnabled !== false;
     if (window.lockSet) window.lockSet(b);   // Fase AH
     if (b && 'loc' in b) setCurFrom(b.loc);   // Fase AM: mata uang akun
+    window.kabarOn = b.kabar === true;   // Fase AS
     if (window.pushOnBootstrap) window.pushOnBootstrap(b.pushKey);   // Fase X
     window.myFeedback = { enabled: b.feedbackEnabled !== false, pending: b.pendingRating || null, pkgEval: !!(b.packageEval && b.packageEval.eligible), stars: 0, scheduleId: '' };
     if (b.profile) window.myHold = b.hold || null;   // Fase AD1
@@ -3517,9 +3519,9 @@
       '<div class="tl-time">' + fmtTime(d) + '<small>' + mins + ' mnt</small></div>' +
       '<div class="tl-rail"><span class="tl-node"></span></div>' +
       '<div class="tl-card interactive" role="button" tabindex="0" onclick="window.openScheduleDetail(\'' + h(s.id) + '\')" onkeydown="if(event.key===\'Enter\')this.click()">' +
-        '<div class="row-between"><span class="li-title truncate">' + h(isAvailable(s) ? 'Slot tersedia' : opts.inProfile ? (s.notes || 'Sesi latihan') : s.title) + '</span>' + info.pill + '</div>' +
+        '<div class="row-between"><span class="li-title truncate">' + h(isAvailable(s) ? 'Slot tersedia' : opts.inProfile ? (s.notes || 'Sesi latihan') : s.title) + '</span>' + window.hadirHtml(s) + info.pill + '</div>' +
         '<span class="li-sub">' + (window.isSoloCoach() ? '' : icon('dumbbell', 'style="width:13px;height:13px;vertical-align:-2px"') + ' ' + h(s.coachName || 'Belum ada coach')) +
-          (opts.showDate ? (window.isSoloCoach() ? '' : ' · ') + h(fmtShort(d)) : '') + (live ? ' · Berlangsung' : '') + '</span>' +
+          (opts.showDate ? (window.isSoloCoach() ? '' : ' · ') + h(fmtShort(d)) : '') + (live ? ' · Berlangsung' : '') + (window.hadirState(s) === 'tanya' ? (opts.showDate || !window.isSoloCoach() ? ' · ' : '') + '<span class="kb-tanya">Belum jawab</span>' : '') + '</span>' +
         actions +
       '</div></div>';
   }
@@ -4105,7 +4107,7 @@
       const info = statusInfo(s);
       return {
         id: s.id,
-        title: (isAvailable(s) ? 'Tersedia' : s.title) + (s.coachName ? ' · ' + s.coachName : ''),
+        title: (window.hadirState(s) === 'ya' ? '✓ ' : '') + (isAvailable(s) ? 'Tersedia' : s.title) + (s.coachName ? ' · ' + s.coachName : ''),
         start: s.start, end: s.end,
         classNames: ['ev-' + (info.cls === 'confirmed' ? 'confirmed' : info.cls)].concat(new Date(s.end) - new Date(s.start) < 3600000 ? ['ev-brief'] : []),
         extendedProps: { status: status(s), notes: s.notes, phone: s.phone, coachId: s.coachId }
@@ -4142,7 +4144,7 @@
       notes: s ? s.notes || '' : undefined
     };
     const old = s ? { start: s.start, end: s.end } : null;
-    if (s) { s.start = data.start; s.end = data.end; }
+    if (s) { s.start = data.start; s.end = data.end; s.hadir = ''; }
     optimistic({ q: { mode: 'admin', fn: 'updateScheduleData', args: [data] }, ok: 'Jadwal dipindah ke ' + fmtShort(event.start) + ' ' + fmtTime(event.start) + '.', label: 'Pindah jadwal',
       then: function () { refreshDetail(); },
       undo: function () { if (s && old) Object.assign(s, old); revert(); } });
@@ -4169,7 +4171,7 @@
       body += '<div class="kv">' +
         '<div' + (member ? ' role="button" tabindex="0" style="cursor:pointer" onclick="window.openProfile(\'' + h(member.id) + '\')"' : '') + '><p class="k">Klien</p><p class="v">' + h(s.title) + '</p></div>' +
         '<div><p class="k">Sisa sesi</p><p class="v">' + (member ? remainingOf(member) + ' sesi' : '—') + '</p></div>' +
-        '<div><p class="k">Status</p><p class="v">' + h(info.label) + '</p></div>' +
+        '<div><p class="k">Status</p><p class="v">' + h(window.hadirLabel(s) || info.label) + '</p></div>' +
         (window.clientPhone(s) ? '<div><p class="k">WhatsApp</p><p class="v">+' + h(sanitizePhone(window.clientPhone(s))) + '</p></div>' : '') +
         '<div class="wide"><p class="k">Catatan</p><p class="v">' + (s.notes ? h(s.notes) : '<span class="muted" style="font-weight:500">Tidak ada catatan</span>') + '</p></div></div>';
     } else {
@@ -4350,6 +4352,7 @@
     $('form-edit-schedule').reset();
     resetSchSheet();
     resetRecurring(true);
+    $('sch-pesan-field').classList.toggle('hide', window.isPublicView || !window.kabarOn);   // Fase AS
     const memberField = $('sch-member-field');
     let who = '';
     if (window.isPublicView) {
@@ -4540,6 +4543,7 @@
 
   // Sheet booking dibuka (ulang): buang panel periksa/bentrok lama. schSeq menandai jawaban yang datang telat.
   function resetSchSheet() {
+    $('sch-pesan-field').classList.add('hide'); $('sch-pesan').value = '';
     ui.schSeq = (ui.schSeq || 0) + 1;
     ui.schPick = null;
     if (!window.isPublicView) return;
@@ -4992,7 +4996,7 @@
       const old = s ? { start: s.start, end: s.end, notes: s.notes } : null;
       optimistic({ q: { mode: 'admin', fn: 'updateScheduleData', args: [data] }, sheet: true, ok: 'Jadwal diperbarui.', label: 'Jadwal',
         undo: function () { if (s && old) { Object.assign(s, old); window.updateUI(); } window.isEditScheduleMode = true; } });
-      if (s) { s.start = data.start; s.end = data.end; s.notes = notes; }
+      if (s) { if (s.start !== data.start) s.hadir = ''; s.start = data.start; s.end = data.end; s.notes = notes; }
       window.updateUI();
       return;
     }
@@ -5006,6 +5010,8 @@
     if (!member) { window.showToast('Pilih klien dulu.'); if ($('sch-member')) $('sch-member').focus(); return; }
     if (!window.isPublicView && window.pkHeldStop && window.pkHeldStop(member.id)) return;
     data.memberId = member.id; data.memberName = member.name; data.phone = member.phone;
+    const pesan = window.isPublicView ? '' : $('sch-pesan').value.trim();   // Fase AS: ikut notifikasi klien
+    if (pesan) data.pesan = pesan;
     const isClient = window.isPublicView;
     const own = isClient ? window.gcOwn() : '';
     if (own || (isClient && !$('sch-coach-field').classList.contains('hide'))) {
@@ -5020,6 +5026,7 @@
       if (!weekdays.length) { window.showToast('Pilih minimal 1 hari untuk jadwal berulang.'); return; }
       if (!occ || occ < 2) { window.showToast('Jadwal berulang minimal 2 sesi.'); return; }
       const base = { memberId: member.id, memberName: member.name, phone: member.phone, notes: notes, startDate: dateVal, time: timeVal, duration: dur };
+      if (pesan) base.pesan = pesan;
       if (isClient && data.coachId) base.coachId = data.coachId;   // seri dicek pada coach yang dipilih
       if (isClient) { clientBookSeries(form, btn, base, { weekdays: weekdays, occurrences: occ }, false); return; }
       const done = busy(btn, 'Membuat jadwal…');
@@ -8872,7 +8879,9 @@
     const s = schedById(scheduleId);
     if (!s) return;
     noteSched = s;
-    ['sn-dilatih', 'sn-fokus', 'sn-rpe', 'sn-pribadi'].forEach(k => { $(k).value = ''; });
+    ['sn-dilatih', 'sn-fokus', 'sn-rpe', 'sn-pribadi', 'sn-pesan'].forEach(k => { $(k).value = ''; });
+    $('sn-pesan-field').classList.toggle('hide', !(afterDone && window.kabarOn));   // Fase AS: ikut notifikasi sesi selesai
+    $('sn-hint').textContent = afterDone && window.kabarOn ? 'Klien hanya melihat "Yang dilatih", "Fokus berikutnya", dan pesan ini.' : 'Klien hanya melihat "Yang dilatih" dan "Fokus berikutnya".';
     $('sn-err').textContent = '';
     $('sn-who').textContent = s.title + ' · ' + fmtShort(new Date(s.start)) + ' ' + fmtTime(new Date(s.start));
     $('sn-title').textContent = afterDone ? 'Sesi selesai: catat sesi' : 'Catatan sesi';
@@ -8910,6 +8919,8 @@
     if (rpe && !/^(10|[1-9])$/.test(rpe)) { $('sn-err').textContent = 'RPE harus bilangan bulat 1 sampai 10.'; return; }
     $('sn-err').textContent = '';
     const note = { dilatih: $('sn-dilatih').value, fokus: $('sn-fokus').value, rpe: rpe, pribadi: $('sn-pribadi').value };
+    const pesan = $('sn-pesan').value.trim();
+    if (pesan) note.pesan = pesan;
     if (withWa) {   // teks WA dibuat server, jadi tombol WA tetap menunggu jawabannya
       const done = busy($('sn-wa-btn'), 'Menyimpan…');
       adminCall('saveSessionNote', s.id, note).then(function (r) {
@@ -9480,7 +9491,8 @@
     } catch (e) { window.showToast('File kalender gagal dibuat.'); }
   };
   // Setelah booking berhasil: tawarkan simpan ke kalender (tidak untuk jawaban "sudah ada").
-  function offerCalendar(ids, headline) { setTimeout(function () { window.openAddToCalendar(ids, headline); }, 450); }
+  // Fase AS: belum memakai notifikasi = coach menawarkan pengingat dulu (part 53); kalender tetap ada di kartu sesi berikutnya.
+  function offerCalendar(ids, headline) { setTimeout(function () { if (!window.kabarAsk(ids)) window.openAddToCalendar(ids, headline); }, 450); }
 
   // ── Penilaian cepat + evaluasi paket di portal (Fase I3) ─────────────────────
   // window.myFeedback = { enabled, pending: {scheduleId,start,end}|null, pkgEval: bool, stars, scheduleId }
@@ -13719,6 +13731,9 @@
   // Kartu muncul hanya bila server sudah dipasangi kunci (portal: getPortalBootstrap.pushKey, panel: getAdminPushStatus).
   const PUSH_KINDS = {
     sesi: ['Sesi', 'Sesi besok dan pagi hari sesi'],
+    selesai: ['Sesi selesai', 'Kabar setelah sesi selesai'],   // Fase AS (KabarKlien.gs)
+    struk: ['Isi struk latihan', 'Gerakan dan beban di layar kunci'],
+    program: ['Program baru', 'Coach mengirim program'],
     pr: ['PR', 'PR yang jatuh tempo atau terlambat'],
     makan: ['Makan', 'Waktu makan pagi dan sore'],
     perpanjangan: ['Perpanjangan', 'Klien minta perpanjang paket'],
@@ -13958,7 +13973,11 @@
   }
   window.pushWrapHtml = function () { pxInit(); return '<div class="push-wrap">' + pxInner() + '</div>'; };
 
+  // Fase AS: dimatikan dengan sengaja di perangkat ini = tidak pernah dinyalakan sendiri lagi (PX_OFF), sampai saklarnya dinyalakan.
+  const PX_OFF = 'xnk_push_off';
+  function pxSubscribe(reg) { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pxB64(px.key) }); }
   function pxEnable() {
+    _lsSet(PX_OFF, null);
     px.busy = true; pxPaint();
     const fail = function (e) { px.busy = false; pxPaint(); window.showToast(typeof e === 'string' ? e : pxMsg(e)); };
     if (pxNative()) {
@@ -13975,7 +13994,7 @@
         return reg.pushManager.getSubscription().then(function (old) {
           if (old && _lsGet('xnk_push_key') !== px.key) return old.unsubscribe().then(function () { return null; });   // kunci server berganti
           return old;
-        }).then(function (sub) { return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pxB64(px.key) }); });
+        }).then(function (sub) { return sub || pxSubscribe(reg); });
       }).then(function (sub) {
         px.sub = sub; px.ep = sub.endpoint; _lsSet('xnk_push_key', px.key);
         return pxApi('save', sub.toJSON(), pxLabel());
@@ -13984,6 +14003,7 @@
   }
   function pxDisable() {
     const ep = px.ep;
+    _lsSet(PX_OFF, '1');
     px.busy = true; pxPaint();
     (ep ? pxApi('remove', ep).catch(function () {}) : Promise.resolve())
       .then(function () {
@@ -14021,26 +14041,32 @@
   };
 
   // Portal: kunci datang dengan bootstrap. Perangkat yang sudah berlangganan disambungkan lagi ke akun yang sedang masuk
-  // (akun lain di perangkat yang sama, atau alamat langganan berganti) paling sering tiap 3 hari.
+  // (akun lain di perangkat yang sama, atau alamat langganan berganti) paling sering tiap 3 hari. Izin sudah diberikan tetapi
+  // belum berlangganan (izin diberikan lewat aplikasi Android, atau kunci server berganti) = langsung dinyalakan (Fase AS).
   window.pushOnBootstrap = function (key) {
     px.key = String(key || '');
     pxPaint();
     const me = window.publicLoggedMember;
-    if (!px.key || !me || !pxSupported() || pxPerm() !== 'granted') return;
+    if (!px.key || !me || !pxSupported() || pxPerm() !== 'granted' || _lsGet(PX_OFF) || (!pxNative() && pxShell())) return;
     const stamp = String(_lsGet('xnk_push_sync') || '').split(':');
     if (pxNative()) {   // token FCM bisa berganti (onNewToken): simpan lagi bila beda, atau tiap 3 hari
       const tok = pxNativeTok();
-      if (!tok) return;
+      if (!tok && !window.kabarOn) return;   // Fase AS: perangkat yang belum terdaftar hanya didaftarkan sendiri bila pesan dari coach menyala
+      if (!tok) { pxNativeAsk().then(function (t) { if (t) window.pushOnBootstrap(px.key); }).catch(function () {}); return; }
       if (stamp[0] === String(me.id) && _lsGet('xnk_push_fcm') === tok && Date.now() - Number(stamp[1]) < 3 * 86400000) return;
       px.sub = { native: true, endpoint: 'fcm:' + tok }; px.ep = px.sub.endpoint;
       pxApi('save', { fcm: tok }, pxLabel()).then(function (st) { px.st = st; _lsSet('xnk_push_fcm', tok); _lsSet('xnk_push_sync', me.id + ':' + Date.now()); pxPaint(); }).catch(function () {});
       return;
     }
-    if (stamp[0] === String(me.id) && Date.now() - Number(stamp[1]) < 3 * 86400000) return;
-    pxReg().then(function (r) { return r.pushManager.getSubscription(); }).then(function (sub) {
+    pxReg().then(function (r) {
+      return r.pushManager.getSubscription().then(function (sub) {
+        if (sub && _lsGet('xnk_push_key') === px.key) return stamp[0] === String(me.id) && Date.now() - Number(stamp[1]) < 3 * 86400000 ? null : sub;
+        if (!sub && !window.kabarOn) return null;   // sama: tanpa saklar, tetap tidak terdaftar
+        return (sub ? sub.unsubscribe() : Promise.resolve()).then(function () { return pxSubscribe(r); });
+      });
+    }).then(function (sub) {
       if (!sub) return null;
-      if (_lsGet('xnk_push_key') !== px.key) return sub.unsubscribe();   // kunci server berganti: pasang ulang dari kartu
-      px.sub = sub; px.ep = sub.endpoint;
+      px.sub = sub; px.ep = sub.endpoint; _lsSet('xnk_push_key', px.key);
       return pxApi('save', sub.toJSON(), pxLabel()).then(function (st) { px.st = st; _lsSet('xnk_push_sync', me.id + ':' + Date.now()); pxPaint(); });
     }).catch(function () {});
   };
@@ -14049,9 +14075,10 @@
   const buka = { want: null, tries: 0, timer: 0 };
   function bukaTry() {
     const w = buka.want;
-    if (w && ui.mode === 'public') {   // Keuangan Gelombang 4: push tagihan ke klien membuka lembar bayar
-      if (w.what !== 'tagihan' || !window.kpGo) { buka.want = null; return; }
-      if (window.publicLoggedMember && Array.isArray(window.myBills)) { buka.want = null; try { window.kpGo(); } catch (e) {} return; }
+    if (w && ui.mode === 'public') {   // Keuangan Gelombang 4: push tagihan membuka lembar bayar; Fase AS: layar lain (part 53)
+      if (w.what !== 'tagihan' && !window.kabarBuka(w.what, w.id, true)) { buka.want = null; return; }
+      if (window.publicLoggedMember && w.what !== 'tagihan' && window.currentView && window.currentView !== 'public-login') { buka.want = null; try { window.kabarBuka(w.what, w.id); } catch (e) {} return; }
+      if (window.publicLoggedMember && w.what === 'tagihan' && Array.isArray(window.myBills)) { buka.want = null; try { window.kpGo(); } catch (e) {} return; }
       if (++buka.tries < 60) buka.timer = setTimeout(bukaTry, 500);
       return;
     }
@@ -14097,6 +14124,14 @@
   function badgeClear() { try { if (document.visibilityState === 'visible' && navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {}); } catch (e) {} }
   document.addEventListener('visibilitychange', badgeClear);
   badgeClear();
+
+  /** Fase AS: boleh menawarkan pengingat? 'izin' = tinggal bertanya ke HP, 'rumah' = iPhone, pasang di Layar Utama dulu, '' = tidak. */
+  window.pushCanAsk = function () {
+    if (ui.mode !== 'public' || !px.key || _lsGet(PX_OFF) || pxShell()) return '';
+    if (pxNeedsHome()) return 'rumah';
+    return pxSupported() && !px.sub && pxPerm() !== 'granted' && pxPerm() !== 'denied' ? 'izin' : '';
+  };
+  window.pushTurnOn = pxEnable;
 
   // Keluar: lepas perangkat dari akun ini (panggilan server dikirim dulu, selagi token masih ada).
   window.pushForget = function () {
@@ -14203,6 +14238,7 @@
     }
     html += '</section>';
     html += window.myHoldCardHtml();   // Fase AD1: cuti / permintaan cuti
+    html += window.kabarCardHtml();   // Fase AS: tawaran pengingat (hilang sesudah dijawab)
     // Desktop (Fase Y): kartu nilai sesi pindah ke kolom kanan supaya dua kolom sama tinggi (tanpa ruang kosong besar).
     const fbSlot = '<div id="pub-feedback-slot">' + feedbackCardHtml() + '</div>', deskNow = window.deskIs && window.deskIs();
     if (!deskNow) html += fbSlot;
@@ -23484,6 +23520,241 @@ window.trDeep = function trDeep(v) {
     window.showConfirmModal('Passkey ini tidak bisa dipakai masuk lagi. PIN tetap bisa.', function () {
       adminCall('removePasskey', id).then(function (r) { pskSet(r.list); pskDraw(); window.showToast('Passkey dihapus.'); }, function (e) { window.showToast(window.waitErr(e, 'Gagal: ')); });
     }, { title: 'Hapus passkey?', confirmText: 'Hapus', variant: 'danger' });
+  };
+  // ── Fase AS: gambar notifikasi klien (docs/kabar) ──────────────────────────────────────────────────────────────
+  // Satu sumber untuk dua tempat: aplikasi, dan service worker (tools/build-static.js menyalin blok di antara dua penanda ke
+  // sw-app.js). Karena itu blok ini tidak boleh memakai apa pun dari luar: hanya konteks kanvas, Path2D, dan datanya.
+  // Data: _kabarSesiPic_ / _kabarDonePic_ di src/KabarKlien.gs. Hitam-putih saja (docs/brand). Ukuran 1024 × 512.
+  // <gambar-kabar>
+  function kabarGambar(g, p, opt) {
+    const INK = '#0b0b0b', PAPER = '#fafaf9', DARK = '#161616', MUTE = '#cfcfcb', en = !!(opt && opt.en), fig = opt && opt.fig;
+    const T = en ? { s: 'Session', of: 'of ', g: ' exercises', k: ' sets', m: ' min', r: ' records', r1: ' record', t: 'Total', st: 'WORKOUT RECEIPT', sp: 'PACKAGE RECEIPT', w: 'Weeks trained', n: 'New records', ss: 'Sessions', done: 'sessions done', left: ' left' }
+      : { s: 'Sesi', of: 'dari ', g: ' gerakan', k: ' set', m: ' menit', r: ' rekor', r1: ' rekor', t: 'Total', st: 'STRUK LATIHAN', sp: 'STRUK PAKET', w: 'Minggu latihan', n: 'Rekor baru', ss: 'Sesi', done: 'sesi selesai', left: ' tersisa' };
+    const num = function (n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+$)/g, en ? ',' : '.'); };
+    const inter = function (px, w) { return (w || 500) + ' ' + px + 'px "KabarInter", Inter, sans-serif'; }, anton = function (px) { return '400 ' + px + 'px "KabarAnton", Anton, Impact, sans-serif'; };
+    // Tulis satu baris; terlalu lebar = huruf dikecilkan. align: left | right | center.
+    const text = function (s, x, y, font, px, color, align, max) {
+      s = String(s);
+      let size = px;
+      g.font = font(size);
+      while (max && size > 18 && g.measureText(s).width > max) { size -= 2; g.font = font(size); }
+      g.fillStyle = color; g.textAlign = align || 'left'; g.textBaseline = 'alphabetic';
+      g.fillText(s, x, y);
+    };
+    const bold = function (px) { return inter(px, 700); }, plain = function (px) { return inter(px, 500); };
+    // Angka besar yang mengisi lebar kotaknya.
+    const big = function (s, x, y, maxH, maxW, color, align) { text(s, x, y, anton, maxH, color, align, maxW); };
+    // Jam: direntangkan sampai selebar kotaknya (paling banyak 1,5 kali), supaya tidak ada ruang kosong di kanan.
+    const jam = function (s, x, y, px, maxW, color) {
+      g.font = anton(px);
+      const k = Math.min(1.5, maxW / g.measureText(s).width);
+      g.save(); g.translate(x, y); g.scale(k, 1); text(s, 0, 0, anton, px, color); g.restore();
+    };
+    const rule = function (x1, x2, y, color, dash) { g.save(); g.strokeStyle = color; g.lineWidth = 3; g.setLineDash(dash || []); g.beginPath(); g.moveTo(x1, y); g.lineTo(x2, y); g.stroke(); g.restore(); };
+    const box = function (x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+    g.fillStyle = DARK; g.fillRect(0, 0, 1024, 512);
+
+    const body = function (v, x, y, w, h) {   // satu sisi badan, dipotong ke bagian yang dilatih
+      const vb = v.vb.split(' ').map(Number), all = (p.u || []).concat(p.b || []);
+      const low = ['quads', 'hamstrings', 'glutes', 'calves', 'adductors', 'abductors'], up = all.some(function (m) { return low.indexOf(m) === -1; }), leg = (p.u || []).some(function (m) { return low.indexOf(m) !== -1; });
+      const top = up && leg ? 60 : leg ? 600 : 110, span = up && leg ? 1330 : 800, k = h / span;
+      g.save(); g.beginPath(); if (leg && !up) g.rect(x + w / 2 - 165 * k, y, 330 * k, h); else g.rect(x, y, w, h); g.clip();
+      g.translate(x + w / 2 - (vb[0] + 362) * k, y - top * k); g.scale(k, k);
+      g.fillStyle = '#2b2b2a'; g.fill(new Path2D(v.outline));
+      g.fillStyle = '#3a3a38'; v.base.forEach(function (d) { g.fill(new Path2D(d)); });
+      Object.keys(v.parts).forEach(function (m) {
+        g.fillStyle = (p.u || []).indexOf(m) !== -1 ? '#ffffff' : (p.b || []).indexOf(m) !== -1 ? '#8b8b87' : '#4a4a47';
+        v.parts[m].forEach(function (d) { g.fill(new Path2D(d)); });
+      });
+      g.restore();
+    };
+    const views = fig && fig.views && (fig.views[p.s] || fig.views.m);
+    if (p.t === 'latihan' && views) {
+      body(views.front, 20, 12, 240, 500); body(views.back, 262, 12, 240, 500);
+      text(p.d, 540, 92, bold, 36, '#fff', 'left', 440);
+      jam(p.j, 536, 288, 200, 446, '#fff');
+      rule(540, 980, 326, '#5d5d5a');
+      text(p.h, 540, 390, bold, 42, '#fff', 'left', 440);
+      text(num(p.g) + T.g, 540, 444, plain, 34, MUTE, 'left', 440);
+      return;
+    }
+    if (p.t === 'tiket' || p.t === 'latihan') {
+      const cut = p.n ? 776 : 992;
+      box(32, 40, 960, 432, 24); g.fillStyle = PAPER; g.fill();
+      text(p.d, 76, 112, bold, 38, INK, 'left', cut - 152);
+      jam(p.j, 70, 350, 250, cut - 142, INK);
+      rule(76, cut - 76, 384, INK);
+      text(p.c || '', 76, 438, bold, 34, INK, 'left', p.p ? (cut - 176) / 2 : cut - 152);
+      if (p.p) text(p.p, cut - 76, 438, plain, 34, INK, 'right', (cut - 176) / 2);
+      if (p.n) {
+        g.fillStyle = DARK; [40, 472].forEach(function (y) { g.beginPath(); g.arc(776, y, 24, 0, 7); g.fill(); });
+        g.save(); g.strokeStyle = DARK; g.lineWidth = 5; g.lineCap = 'round'; g.setLineDash([4, 14]); g.beginPath(); g.moveTo(776, 74); g.lineTo(776, 440); g.stroke(); g.restore();
+        text(T.s, 884, 112, bold, 38, INK, 'center');
+        big(num(p.n), 884, 340, 230, 170, INK, 'center');
+        text(T.of + num(p.of), 884, 438, plain, 34, INK, 'center');
+      }
+      return;
+    }
+    if (p.t === 'struk' || p.t === 'paket') {
+      const L = 128, R = 896, paket = p.t === 'paket';
+      g.fillStyle = PAPER; g.beginPath(); g.moveTo(80, 0); g.lineTo(944, 0); g.lineTo(944, 478);
+      for (let i = 1; i <= 48; i++) g.lineTo(944 - 18 * i, i % 2 ? 498 : 478);
+      g.closePath(); g.fill();
+      text(paket ? T.sp : T.st, L, 76, anton, 54, INK, 'left', 440);
+      text(paket ? p.f + ' – ' + p.d : p.d + (p.g ? ', ' + p.g + T.g : ''), R, 72, plain, 30, INK, 'right', 330);
+      rule(L, R, 102, INK, [10, 8]);
+      const rows = paket ? [[T.ss, num(p.of)], [T.w, num(p.w)]].concat(p.pr ? [[T.n, num(p.pr)]] : []) : (p.i || []);
+      const step = rows.length > 3 ? 50 : 58;
+      rows.forEach(function (r, i) {
+        const y = 102 + step * (i + 1) - 8, right = en ? String(r[1]).replace('mnt', 'min').replace('dtk', 'sec').replace(' set', ' sets') : r[1];
+        text(right, R, y, bold, 36, INK, 'right', 260); text(r[0], L, y, plain, 36, INK, 'left', 490);
+      });
+      rule(L, R, 326, INK, [10, 8]);
+      const extra = paket ? '' : [p.pr ? p.pr + (p.pr > 1 ? T.r : T.r1) : '', p.m ? p.m + T.m : ''].filter(Boolean).join(', ');
+      text(T.t, L, extra ? 390 : 420, bold, 40, INK);
+      if (extra) text(extra, L, 440, plain, 32, INK, 'left', 250);
+      big(p.v > 0 ? num(p.v) + ' kg' : paket ? num(p.of) + ' ' + T.ss.toLowerCase() : num(p.k) + T.k, R, 448, 128, 500, INK, 'right');
+      return;
+    }
+    // balok: satu kotak per sesi paket
+    const of = Number(p.of) || 0, n = Number(p.n) || 0;
+    if (!(of > 0 && of <= 40)) {
+      g.font = anton(430);
+      const nw = Math.min(560, g.measureText(num(n)).width);
+      text(num(n), 40, 456, anton, 430, '#fff', 'left', 560);
+      text(T.done, 80 + nw, 392, bold, 58, '#fff', 'left', 904 - nw); text(p.d || '', 80 + nw, 454, plain, 42, MUTE, 'left', 904 - nw);
+      return;
+    }
+    text(num(n), 40, 196, anton, 180, '#fff');
+    const nx = 40 + g.measureText(num(n)).width + 28;
+    text(T.of + num(of), nx, 120, bold, 42, '#fff'); text(T.done, nx, 180, plain, 38, MUTE);
+    text(num(Math.max(0, of - n)) + T.left, 984, 180, plain, 38, MUTE, 'right');
+    const rowsN = of <= 6 ? 1 : of <= 16 ? 2 : of <= 30 ? 3 : 4, cols = Math.ceil(of / rowsN), gap = 14, w = (944 - gap * (cols - 1)) / cols, bh = (232 - gap * (rowsN - 1)) / rowsN;
+    for (let i = 0; i < of; i++) {
+      box(40 + (i % cols) * (w + gap), 240 + Math.floor(i / cols) * (bh + gap), w, bh, 10);
+      g.fillStyle = i < n ? '#ffffff' : '#3a3a38'; g.fill();
+    }
+  }
+  // </gambar-kabar>
+  window.kabarGambar = kabarGambar;
+  // ── Fase AS: kabar untuk klien, sisi layar (docs/kabar, server KabarKlien.gs) ─────────────────────────────────
+  // Klien: coach menawarkan pengingat (sesudah booking dan satu kartu di Hari ini), dan lembar yang dibuka dari notifikasi
+  // dengan gambar yang sama. Coach: tanda "Saya datang" / "belum jawab". Semua hanya bila server bilang kabar menyala.
+  const KB_LATER = 'xnk_kabar_nanti', KB_LATER_MS = 14 * 86400000;
+  function kbCoach(s) {
+    const me = window.publicLoggedMember || {}, id = (s && s.coachId) || me.preferredCoachId;
+    return window.coaches.find(c => String(c.id) === String(id)) || (window.isSoloCoach() ? window.coaches[0] : null) || null;
+  }
+  function kbMay() { return window.kabarOn && !(Date.now() - Number(_lsGet(KB_LATER) || 0) < KB_LATER_MS) ? window.pushCanAsk() : ''; }
+  function kbFace(c, text) {
+    return '<div class="kb-ask">' + avatar(c ? c.photo : '', c ? c.name : 'Coach', 'lg') + '<div class="grow"><p class="li-title">' + h(c ? window.coachLabel(c.name) : 'Coach') + '</p><p>' + h(text) + '</p></div></div>';
+  }
+  function kbBtns(big) {
+    const k = big ? ' btn-lg' : '';
+    return '<div class="kb-btns"><button type="button" class="btn btn-outline' + k + '" onclick="window.kabarLater()">Nanti</button><button type="button" class="btn btn-primary' + k + '" onclick="window.kabarYes()">Ya, ingatkan saya</button></div>';
+  }
+  /** Sesudah klien booking: tawarkan pengingat. false = tidak perlu bertanya (pemanggil menawarkan kalender). */
+  window.kabarAsk = function (ids) {
+    const list = (ids || []).map(id => schedById(id)).filter(Boolean).sort(byStart);
+    if (!list.length || !kbMay()) return false;
+    const d = new Date(list[0].start);
+    const text = list.length > 1 ? list.length + ' sesi sudah masuk. Mau saya ingatkan sehari sebelumnya?'
+      : 'Sesi ' + fmtDate(d, { weekday: 'long' }) + ' jam ' + fmtTime(d) + ' sudah masuk. Mau saya ingatkan sehari sebelumnya?';
+    wlSheet('Booking terkirim', kbFace(kbCoach(list[0]), text), kbBtns(true));
+    paintIcons();
+    return true;
+  };
+  window.kabarCardHtml = function () {
+    const me = window.publicLoggedMember;
+    if (!me || !kbMay() || !window.schedules.some(s => !isDone(s) && new Date(s.start) > new Date())) return '';
+    return '<section class="card kb-card" id="pub-kabar-card">' + kbFace(kbCoach(null), 'Mau saya ingatkan sebelum sesi?') + kbBtns(false) + '</section>';
+  };
+  function kbDone() { if (ui.sheetOn) window.closeModal(); if (window.currentView === 'public-dashboard') window.renderPublicDashboard(); }
+  window.kabarLater = function () { _lsSet(KB_LATER, String(Date.now())); kbDone(); };
+  window.kabarYes = function () {
+    const home = kbMay() === 'rumah';
+    _lsSet(KB_LATER, String(Date.now()));   // ditolak di dialog HP: tidak ditanya lagi 2 minggu
+    if (!home) window.pushTurnOn();   // langsung dari ketukan: Safari hanya mengizinkan itu
+    kbDone();
+    if (home) setTimeout(window.iosInstall, 460);
+  };
+
+  // ── Notifikasi diketuk: layar yang tepat ──
+  const KB_VIEWS = { jadwal: 'calendar', latihan: 'public-program', pr: 'public-program', makan: 'public-food', paketsaya: 'public-pack' };
+  /** cek = true: hanya bertanya apakah tujuan ini dikenal. */
+  window.kabarBuka = function (what, id, cek) {
+    const known = !!KB_VIEWS[what] || what === 'booking' || ((what === 'sesi' || what === 'struk' || what === 'ubah') && !!id);
+    if (cek || !known) return known;
+    if (KB_VIEWS[what]) window.navigate(KB_VIEWS[what]);
+    else if (what === 'booking') window.bkOpen({});
+    else if (what === 'ubah' && schedById(id)) window.openRescheduleModal(id);
+    else kbOpen(id);
+    return true;
+  };
+  const kb = { id: '', pic: null, hadir: '' };
+  let kbFonts = null;
+  function kbFontsEnsure() {
+    if (!kbFonts) {
+      kbFonts = Promise.all([['KabarAnton', 'anton.woff2', {}], ['KabarInter', 'inter.woff2', { weight: '100 900' }]].map(function (f) {
+        return new FontFace(f[0], 'url(' + FIG_URL.replace('figure.min.json', f[1]) + ')', f[2]).load().then(function (x) { document.fonts.add(x); }).catch(function () {});
+      }));
+    }
+    return Promise.race([kbFonts, new Promise(function (ok) { setTimeout(ok, 4000); })]);
+  }
+  function kbAlt(p) {
+    if (p.t === 'latihan' || p.t === 'tiket') return 'Sesi ' + p.d + ' jam ' + p.j + (p.h ? ', ' + p.h : '');
+    return p.t === 'struk' ? 'Struk latihan ' + p.d + ', ' + p.g + ' gerakan' : p.t === 'paket' ? 'Struk paket, ' + p.of + ' sesi' : 'Sesi ' + p.d + ' selesai';
+  }
+  function kbOpen(id) {
+    kb.id = String(id); kb.pic = null; kb.hadir = '';
+    const s = schedById(kb.id);
+    wlSheet(s ? (isDone(s) ? 'Sesi selesai' : 'Sesi ' + fmtDate(new Date(s.start), { weekday: 'long' }) + ' jam ' + fmtTime(new Date(s.start))) : 'Sesi',
+      '<div class="kb-pic" id="kb-pic"><div class="skel"></div></div>');
+    memberCall('getMySessionPicture', kb.id).then(function (r) {
+      if (kb.id !== String(id) || !$('kb-pic')) return;
+      kb.pic = r.pic; kb.hadir = r.hadir || '';
+      kbFoot();
+      return Promise.all([kbFontsEnsure(), r.pic.t === 'latihan' ? figEnsure().catch(function () {}) : null]).then(function () {
+        const box = $('kb-pic');
+        if (!box || kb.pic !== r.pic) return;
+        const c = document.createElement('canvas');
+        c.width = 1024; c.height = 512; c.setAttribute('role', 'img'); c.setAttribute('aria-label', kbAlt(r.pic));
+        window.kabarGambar(c.getContext('2d'), r.pic, { fig: figSync(), en: (window.XNK_CONFIG || {}).lang === 'en' });
+        box.textContent = ''; box.appendChild(c);
+      });
+    }).catch(function (e) {
+      const box = $('kb-pic');
+      if (kb.id !== String(id) || !box) return;
+      setHTML(box, '<p class="li-sub">' + h(waitErr(e)) + '</p>');
+      kbFootSet('<button type="button" class="btn btn-primary btn-lg btn-block" onclick="window.closeModal();window.navigate(\'calendar\')">Lihat jadwal</button>');
+    });
+  }
+  function kbFootSet(html) { const f = $('wls-foot'); f.classList.toggle('hide', !html); setHTML(f, html); paintIcons(); }
+  function kbFoot() {
+    const t = kb.pic.t, q = h(kb.id);
+    if (t === 'latihan' || t === 'tiket') {
+      kbFootSet('<div class="btn-row"><button type="button" class="btn btn-outline btn-lg" onclick="window.kabarUbah()">' + icon('calendar-clock') + 'Ubah jadwal</button>' +
+        (kb.hadir === 'ya' ? '<button type="button" class="btn btn-secondary btn-lg" id="kb-datang" disabled>Sampai jumpa</button>'
+          : '<button type="button" class="btn btn-primary btn-lg" id="kb-datang" onclick="window.kabarDatang(\'' + q + '\')">Saya datang</button>') + '</div>');
+    } else kbFootSet(t === 'paket' ? '<button type="button" class="btn btn-outline btn-lg btn-block" onclick="window.closeModal();setTimeout(window.openRenewSheet,460)">' + icon('repeat') + 'Perpanjang</button>' : '');
+  }
+  window.kabarUbah = function () { const id = kb.id; window.closeModal(); setTimeout(function () { if (schedById(id)) window.openRescheduleModal(id); else window.navigate('calendar'); }, 460); };
+  window.kabarDatang = function (id) {
+    const s = schedById(id), set = function (v) { if (s) s.hadir = v; if (kb.id === id && kb.pic) { kb.hadir = v; if (ui.sheetOn && $('kb-pic')) kbFoot(); } };
+    optimistic({ q: { mode: 'member', fn: 'confirmMySession', args: [id] }, label: 'Saya datang', undo: function () { set(''); } });
+    set('ya');
+  };
+
+  // ── Coach: jawaban klien di kartu sesi ──
+  /** 'ya' = klien menekan Saya datang; 'tanya' = sudah diingatkan, belum menjawab, dan sesinya kurang dari 2 jam lagi. */
+  window.hadirState = function (s) {
+    if (!s || !s.hadir || window.isPublicView || isDone(s)) return '';
+    const left = new Date(s.start) - Date.now();
+    return s.hadir === 'ya' ? 'ya' : s.hadir === 'tanya' && left > 0 && left <= 2 * 3600000 ? 'tanya' : '';
+  };
+  window.hadirLabel = function (s) { const x = window.hadirState(s); return x === 'ya' ? 'Klien datang' : x === 'tanya' ? 'Belum jawab' : ''; };
+  window.hadirHtml = function (s) {
+    return window.hadirState(s) === 'ya' ? '<span class="kb-ya" role="img" aria-label="Klien datang" title="Klien datang">' + icon('check') + '</span>' : '';
   };
 })();
 </script>

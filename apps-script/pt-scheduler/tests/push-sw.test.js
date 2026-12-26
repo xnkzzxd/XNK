@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'tools', 'sw-app.template.js'), 'utf8').replace("'__HASH__'", '"t"').replace('__ASSETS__', '[]');
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'tools', 'sw-app.template.js'), 'utf8').replace("'__HASH__'", '"t"').replace('__ASSETS__', '["config.js"]');
 
 function load(scope) {
   const handlers = {}, shown = [], opened = [], focused = [];
@@ -123,4 +123,53 @@ test('Fase AL: badge, time, deep link, declarative payload, grouping and the app
   handlers.notificationclick(c); await Promise.all(c.waits);
   assert.deepEqual(JSON.parse(JSON.stringify(posted[0])), { xnk: 'buka', url: 'https://app.xnkcoach.id/claudia/?buka=sesi&id=S1' });
   assert.equal(opened.length, 0);
+});
+
+// ── Fase AS: tombol di pengingat sesi dan "Saya datang" tanpa membuka aplikasi ──
+function loadKabar(answer) {
+  const handlers = {}, shown = [], posts = [], opened = [];
+  const self = {
+    registration: { scope: 'https://xnk.my.id/', showNotification: (title, opts) => { shown.push({ title, opts }); return Promise.resolve(); } },
+    location: { origin: 'https://xnk.my.id' }, addEventListener: (type, fn) => { handlers[type] = fn; }, skipWaiting: () => Promise.resolve(),
+    clients: { claim: () => Promise.resolve(), matchAll: () => Promise.resolve([]), openWindow: url => { opened.push(url); return Promise.resolve(); } },
+  };
+  const fetch = (u, o) => {
+    if (o && o.method === 'POST') { posts.push({ u, body: JSON.parse(o.body) }); return answer ? Promise.resolve({ json: () => Promise.resolve(answer) }) : Promise.reject(new Error('offline')); }
+    return Promise.resolve({ ok: true, text: () => Promise.resolve('window.XNK_CONFIG = {"exec":"https://mesin.test/xnk"};') });
+  };
+  vm.runInNewContext(SRC, { self, URL, Notification: function () {}, setTimeout, caches: { match: () => Promise.resolve(undefined) }, fetch });
+  return { handlers, shown, posts, opened };
+}
+const REMIND = { title: 'Coach Zan', body: 'Besok jam 10.00 ya, Kak Ani', tag: 'sesi-SCH-1', url: '/?buka=sesi&id=SCH-1', x: { sesi: 'SCH-1', kode: 'a'.repeat(32) } };
+const tap = (w, action) => {
+  const waits = [], n = { title: w.shown[0].title, icon: '', tag: w.shown[0].opts.tag, data: w.shown[0].opts.data, close() {} };
+  w.handlers.notificationclick({ action, notification: n, waitUntil: p => waits.push(p) });
+  return Promise.all(waits);
+};
+
+test('a session reminder has two buttons; Saya datang answers the server and confirms quietly', async () => {
+  const w = loadKabar({ ok: true, data: { status: 'success' } }), e = pushEvent(JSON.stringify(REMIND));
+  w.handlers.push(e); await Promise.all(e.waits);
+  assert.equal(w.shown[0].opts.actions.map(a => a.action).join(), 'datang,ubah');
+  await tap(w, 'datang');
+  assert.equal(w.posts.length, 1);
+  assert.equal(w.posts[0].u, 'https://mesin.test/xnk');
+  assert.equal(JSON.stringify(w.posts[0].body), JSON.stringify({ fn: 'confirmSessionCode', args: ['SCH-1', 'a'.repeat(32)] }));
+  assert.equal(w.shown[1].opts.body, 'Siap, sampai jumpa.');
+  assert.equal(w.shown[1].opts.silent, true);
+  assert.equal(w.shown[1].opts.tag, 'sesi-SCH-1');
+  assert.deepEqual(w.opened, []);
+});
+
+test('Saya datang never claims success when it failed; Ubah jadwal opens that session', async () => {
+  for (const [answer, text] of [[null, /Belum terkirim/], [{ ok: false, error: 'Sesi ini sudah berubah.' }, /sudah berubah/]]) {
+    const w = loadKabar(answer), e = pushEvent(JSON.stringify(REMIND));
+    w.handlers.push(e); await Promise.all(e.waits);
+    await tap(w, 'datang');
+    assert.match(w.shown[1].opts.body, text);
+  }
+  const w = loadKabar(null), e = pushEvent(JSON.stringify(REMIND));
+  w.handlers.push(e); await Promise.all(e.waits);
+  await tap(w, 'ubah');
+  assert.deepEqual(w.opened, ['https://xnk.my.id/?buka=ubah&id=SCH-1']);
 });

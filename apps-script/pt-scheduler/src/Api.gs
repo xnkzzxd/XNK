@@ -4,7 +4,8 @@
 // (requireOwner_) functions, trigger handlers, doGet/doPost/include and helpers are not in it.
 function _apiTable_() {
   return {
-    // public: no token (34)
+    // public: no token (35)
+    confirmSessionCode: confirmSessionCode,
     adminLogin: adminLogin,
     getPasskeyLogin: getPasskeyLogin,
     passkeyLogin: passkeyLogin,
@@ -242,7 +243,7 @@ function _apiTable_() {
     getRecurringExpenses: getRecurringExpenses,
     saveRecurringExpense: saveRecurringExpense,
     deleteRecurringExpense: deleteRecurringExpense,
-    // member: member token (82)
+    // member: member token (84)
     setMyLanguage: setMyLanguage,
     getMemberProfile: getMemberProfile,
     getMemberSessions: getMemberSessions,
@@ -256,6 +257,8 @@ function _apiTable_() {
     clientRescheduleSchedule: clientRescheduleSchedule,
     uploadMemberPhoto: uploadMemberPhoto,
     updateMemberPhoto: updateMemberPhoto,
+    confirmMySession: confirmMySession,
+    getMySessionPicture: getMySessionPicture,
     getMyTasks: getMyTasks,
     completeMyTask: completeMyTask,
     getMyMealToday: getMyMealToday,
@@ -656,6 +659,8 @@ function _apiWrites_() {
     bulkFinanceBills: 1,
     saveRecurringExpense: 1,
     deleteRecurringExpense: 1,
+    confirmSessionCode: 1,
+    confirmMySession: 1,
     clientBookSchedule: 1,
     clientBookRecurring: 1,
     clientRescheduleSchedule: 1,

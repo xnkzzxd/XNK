@@ -5,7 +5,9 @@
     const s = schedById(scheduleId);
     if (!s) return;
     noteSched = s;
-    ['sn-dilatih', 'sn-fokus', 'sn-rpe', 'sn-pribadi'].forEach(k => { $(k).value = ''; });
+    ['sn-dilatih', 'sn-fokus', 'sn-rpe', 'sn-pribadi', 'sn-pesan'].forEach(k => { $(k).value = ''; });
+    $('sn-pesan-field').classList.toggle('hide', !(afterDone && window.kabarOn));   // Fase AS: ikut notifikasi sesi selesai
+    $('sn-hint').textContent = afterDone && window.kabarOn ? 'Klien hanya melihat "Yang dilatih", "Fokus berikutnya", dan pesan ini.' : 'Klien hanya melihat "Yang dilatih" dan "Fokus berikutnya".';
     $('sn-err').textContent = '';
     $('sn-who').textContent = s.title + ' · ' + fmtShort(new Date(s.start)) + ' ' + fmtTime(new Date(s.start));
     $('sn-title').textContent = afterDone ? 'Sesi selesai: catat sesi' : 'Catatan sesi';
@@ -43,6 +45,8 @@
     if (rpe && !/^(10|[1-9])$/.test(rpe)) { $('sn-err').textContent = 'RPE harus bilangan bulat 1 sampai 10.'; return; }
     $('sn-err').textContent = '';
     const note = { dilatih: $('sn-dilatih').value, fokus: $('sn-fokus').value, rpe: rpe, pribadi: $('sn-pribadi').value };
+    const pesan = $('sn-pesan').value.trim();
+    if (pesan) note.pesan = pesan;
     if (withWa) {   // teks WA dibuat server, jadi tombol WA tetap menunggu jawabannya
       const done = busy($('sn-wa-btn'), 'Menyimpan…');
       adminCall('saveSessionNote', s.id, note).then(function (r) {
@@ -613,7 +617,8 @@
     } catch (e) { window.showToast('File kalender gagal dibuat.'); }
   };
   // Setelah booking berhasil: tawarkan simpan ke kalender (tidak untuk jawaban "sudah ada").
-  function offerCalendar(ids, headline) { setTimeout(function () { window.openAddToCalendar(ids, headline); }, 450); }
+  // Fase AS: belum memakai notifikasi = coach menawarkan pengingat dulu (part 53); kalender tetap ada di kartu sesi berikutnya.
+  function offerCalendar(ids, headline) { setTimeout(function () { if (!window.kabarAsk(ids)) window.openAddToCalendar(ids, headline); }, 450); }
 
   // ── Penilaian cepat + evaluasi paket di portal (Fase I3) ─────────────────────
   // window.myFeedback = { enabled, pending: {scheduleId,start,end}|null, pkgEval: bool, stars, scheduleId }

@@ -148,6 +148,9 @@ function build(opts) {
   }
   files['config.js'] = `window.XNK_CONFIG = ${JSON.stringify(config)};\n`;
   files['index.html'] = html;
+  // Fase AS: the pictures in client notifications are drawn by the service worker with the same code as the app (parts/app/52-….part).
+  const appJs = Object.keys(files).filter(n => /^app\..*\.js$/.test(n)).map(n => files[n]).join('\n');
+  const gambar = (/\/\/ <gambar-kabar>\n([\s\S]*?)\n\s*\/\/ <\/gambar-kabar>/.exec(appJs) || ['', ''])[1];
   if (opts.lang === 'en') {
     const tr = toEnglish(files, opts);
     for (const k of Object.keys(files)) delete files[k];
@@ -158,7 +161,7 @@ function build(opts) {
     const assets = Object.keys(files).filter(n => n !== 'index.html').sort();
     const version = hash(assets.map(n => n + files[n]).join('\n') + files['index.html']);
     files['sw-app.js'] = fs.readFileSync(path.join(__dirname, 'sw-app.template.js'), 'utf8')
-      .replace("'__HASH__'", JSON.stringify(version)).replace('__ASSETS__', JSON.stringify(assets));
+      .replace("'__HASH__'", JSON.stringify(version)).replace('__ASSETS__', JSON.stringify(assets)).replace('/*__GAMBAR_KABAR__*/', () => gambar);
   }
   return files;
 }

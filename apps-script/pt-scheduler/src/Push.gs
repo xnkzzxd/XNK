@@ -23,8 +23,9 @@
 var PUSH_SUBS_SHEET = 'PushSubs';
 var PUSH_OUT_SHEET = 'PushOutbox';
 var PUSH_SUBS_HEADERS = ['Sub ID', 'Peran', 'Member ID', 'Endpoint', 'p256dh', 'auth', 'Label', 'Dibuat', 'Terakhir Terlihat', 'Mati', 'Gagal', 'Bahasa'];   // Bahasa: Fase AM ('en' = push dalam English, TeksEn.gs)
-var PUSH_OUT_HEADERS = ['ID', 'Kunci', 'Dibuat', 'Sub ID', 'Jenis', 'Judul', 'Isi', 'URL', 'Status', 'Percobaan', 'Diambil', 'Kirim Setelah', 'Tag'];
-var PUSH_GROUPS_MEMBER = ['sesi', 'pr', 'makan', 'tagihan'];   // tagihan: Keuangan Gelombang 3 (bukti diterima / ditolak) + 4 (tagihan baru, jatuh tempo)
+var PUSH_OUT_HEADERS = ['ID', 'Kunci', 'Dibuat', 'Sub ID', 'Jenis', 'Judul', 'Isi', 'URL', 'Status', 'Percobaan', 'Diambil', 'Kirim Setelah', 'Tag', 'Data'];   // Data: Fase AS (KabarKlien.gs), JSON: foto coach, gambar, tombol
+var PUSH_GROUPS_MEMBER = ['sesi', 'pr', 'makan', 'tagihan'];   // tagihan: Keuangan Gelombang 3 (bukti diterima / ditolak)
+var PUSH_GROUPS_KABAR = ['sesi', 'selesai', 'struk', 'perpanjangan', 'program', 'pr', 'makan', 'tagihan'];   // Fase AS (KABAR_KLIEN); 'struk' = isi latihan di layar kunci
 // Grup coach: NOTIF_ADMIN_GROUPS di Notif.gs (sesi, booking, batal, klien, perpanjangan, cuti, ulasan, kesehatan, data, keamanan, aktivitas).
 var PUSH_MAX_DEVICES_MEMBER = 5;
 var PUSH_MAX_DEVICES_ADMIN = 10;
@@ -55,7 +56,7 @@ function _pushGroupOf_(kind) {
   return kind;   // pr, perpanjangan
 }
 
-function _pushGroupsFor_(role) { return role === 'admin' ? _notifAdminGroups_() : PUSH_GROUPS_MEMBER; }
+function _pushGroupsFor_(role) { return role === 'admin' ? _notifAdminGroups_() : _kabarOn_() ? PUSH_GROUPS_KABAR : PUSH_GROUPS_MEMBER; }
 
 function _pushFirst_(name) {
   var s = String(name || '').trim().split(/\s+/)[0] || '';
@@ -286,6 +287,8 @@ function _pushPlanMessages_(now) {
   var needSesi = _pushDue_(parts, hBesok) || _pushDue_(parts, hIni);
   var hPr = _pushHour_('pr', parts), hPg = _pushHour_('makan-pagi', parts), hSr = _pushHour_('makan-sore', parts);
   var needPools = _pushDue_(parts, hPr) || _pushDue_(parts, hPg) || _pushDue_(parts, hSr);
+  var kabar = _kabarOn_();   // Fase AS: sesi dan makan untuk klien dari _kabarPlan_ (KabarKlien.gs); ringkasan coach tetap di sini
+  if (kabar) needPools = _pushDue_(parts, hPr);
   if (typeof _finPushPlan_ === 'function') msgs = msgs.concat(_finPushPlan_(now, parts));   // Keuangan Gelombang 4
   if (!needSesi && !needPools) return msgs;
   var slotOf = function(h) { return parts.date + 'T' + ('0' + h).slice(-2); };
@@ -293,16 +296,17 @@ function _pushPlanMessages_(now) {
     var schedules = _getSchedulesAll_(), members = _rmdMemberIndex_();
     if (_pushDue_(parts, hBesok)) msgs = msgs.concat(_pushSesiMessages_(schedules, members, 'besok', parts, now, hBesok));
     if (_pushDue_(parts, hIni)) msgs = msgs.concat(_pushSesiMessages_(schedules, members, 'hari-ini', parts, now, hIni));
+    if (kabar) msgs = msgs.filter(function(m) { return m.target === 'admin' || m.kind.indexOf('sesi-') !== 0; });
   }
   if (needPools) {
     var pools = _loadClientPools_();
     if (_pushDue_(parts, hPr)) {
       var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       var rows = _tasksSheet_().getDataRange().getValues().slice(1);
-      msgs = msgs.concat(_pushPrMessages_(_buildPrDigest_(rows, pools.active.filter(function(c) { return !_rmdIsOff_(c, 'pr', true); }), today), slotOf(hPr)));
+      msgs = msgs.concat(_pushPrMessages_(_buildPrDigest_(rows, pools.active.filter(function(c) { return !_rmdIsOff_(c, 'pr', true); }), today), slotOf(hPr)).map(function(m) { return kabar ? _kabarPrText_(m) : m; }));
     }
-    if (_pushDue_(parts, hPg)) msgs = msgs.concat(_pushMakanMessages_('pagi', pools.all, slotOf(hPg)));
-    if (_pushDue_(parts, hSr)) msgs = msgs.concat(_pushMakanMessages_('sore', pools.all, slotOf(hSr)));
+    if (!kabar && _pushDue_(parts, hPg)) msgs = msgs.concat(_pushMakanMessages_('pagi', pools.all, slotOf(hPg)));
+    if (!kabar && _pushDue_(parts, hSr)) msgs = msgs.concat(_pushMakanMessages_('sore', pools.all, slotOf(hSr)));
   }
   return msgs;
 }
@@ -324,7 +328,7 @@ function _pushEnqueue_(msgs, subs) {
   var now = Date.now(), rows = [], n = data.length;
   msgs.forEach(function(m) {
     var group = _pushGroupOf_(m.kind);
-    var after = m.quiet ? _notifSendAfter_(now, m) : 0;   // jam tenang: hanya pemberitahuan coach seketika (Notif.gs)
+    var after = m.quiet ? _notifSendAfter_(now, m, m.quiet === 'klien' ? KABAR_QUIET : null) : 0;   // jam tenang: hanya pemberitahuan coach seketika (Notif.gs)
     subs.forEach(function(s) {
       if (m.target === 'admin' ? s.role !== 'admin' : (s.role !== 'member' || 'm:' + s.memberId !== m.target)) return;
       if (m.onlySub && s.id !== m.onlySub) return;
@@ -332,8 +336,9 @@ function _pushEnqueue_(msgs, subs) {
       var key = m.kind + '|' + m.slot + '|' + s.id;
       if (have[key]) return;
       have[key] = true;
+      m.queued = true;
       var en = s.lang === 'en';   // Fase AM: perangkat berbahasa Inggris
-      rows.push(['PO-' + now + '-' + (n + rows.length), key, now, s.id, m.kind, en ? _teksEn_(m.title) : m.title, en ? _teksEn_(m.body) : m.body, String(m.url || '/'), 'baru', 0, 0, after || '', String(m.tag || '')]);
+      rows.push(['PO-' + now + '-' + (n + rows.length), key, now, s.id, m.kind, en ? _teksEn_(m.title) : m.title, en ? _pushBodyEn_(m.body) : m.body, String(m.url || '/'), 'baru', 0, 0, after || '', String(m.tag || ''), _pushDataFor_(m, s)]);
     });
   });
   if (!rows.length) return 0;
@@ -347,7 +352,30 @@ function _pushPlan_(now) {
   if (!_pushOn_()) return 0;
   var subs = _pushSubsAll_();
   if (!subs.length) return 0;
-  return _pushEnqueue_(_pushPlanMessages_(now), subs);
+  if (!_kabarOn_()) return _pushEnqueue_(_pushPlanMessages_(now), subs);
+  var k = _kabarPlan_(now, subs), msgs = _pushPlanMessages_(now).concat(k.msgs), n = _pushEnqueue_(msgs, subs);
+  k.done();
+  // Klien sudah ditanya "Saya datang?": coach melihat "belum jawab" bila tidak dijawab.
+  msgs.forEach(function(m) { if (m.queued && m.tanya) m.tanya.forEach(function(id) { _hadirWrite_(id, 'tanya'); }); });
+  return n;
+}
+
+/** Isi → English; baris kedua = kalimat coach sendiri, tidak diterjemahkan. */
+function _pushBodyEn_(s) {
+  var p = String(s).split('\n'), kak = _kabarOn_() ? p[0].replace(/, Kak (\S+)$/, '') : p[0], who = kak !== p[0] ? (/(\S+)$/.exec(p[0]) || [])[1] : '';
+  return [_teksEn_(kak) + (who ? ', ' + who : '')].concat(p.slice(1)).join('\n');
+}
+
+/** Kolom Data satu perangkat. Fungsi dijalankan sekali, hanya bila pesannya benar-benar masuk antrean. */
+function _pushDataFor_(m, s) {
+  if (typeof m.data === 'function') { try { m.data = m.data(); } catch (e) { Logger.log('Data push gagal: ' + e); m.data = null; } }
+  var d = m.data;
+  if (!d) return '';
+  if (d.pic && d.pic.t === 'struk' && s.off.indexOf('struk') !== -1) {   // klien menyembunyikan isi latihan di layar kunci
+    d = Object.assign({}, d, { pic: { t: 'balok', d: d.pic.d, n: d.pic.n, of: d.pic.of } });
+  }
+  if (s.lang === 'en') d = Object.assign({}, d, { en: true }, d.pic ? { pic: Object.assign({}, d.pic, { en: true }, _kabarPicEn_(d.pic)) } : {});
+  return JSON.stringify(d);
 }
 
 /** Kejadian seketika (mis. permintaan perpanjang): satu pesan ke semua perangkat coach, lalu bangunkan workflow. */
@@ -515,6 +543,7 @@ function _pushRelayPullImpl_() {
       sheet.getRange(i + 1, 9, 1, 3).setValues([['diambil', tries + 1, now]]);
       var payload = { title: String(r[5]), body: String(r[6]), url: String(r[7] || '/'), tag: String(r[12] || r[4]), kind: String(r[4]),
         ts: _pushBornAt_(r) };
+      if (r[13]) { try { payload.x = JSON.parse(String(r[13])); } catch (e) { /* tanpa gambar */ } }
       out.push({ id: String(r[0]), endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth, payload: _pushDeclarative_(payload, s) });
     }
     try { if (_wibParts_(new Date(now)).hour === 3) _pushPrune_(now); } catch (e) { Logger.log('Prune push gagal: ' + e); }
@@ -590,7 +619,7 @@ function _pushDeclarative_(p, sub) {
 /** Waktu sebuah baris outbox "lahir": dibuat, atau akhir jam tenang bila ditahan. */
 function _pushBornAt_(r) { return Math.max(Number(r[2]) || 0, Number(r[11]) || 0); }
 
-/** Kolom L–M (Kirim Setelah, Tag) untuk sheet PushOutbox lama: tulis judulnya sekali. */
+/** Kolom L–N (Kirim Setelah, Tag, Data) untuk sheet PushOutbox lama: tulis judulnya sekali. */
 /** Kolom Bahasa (12) di PushSubs lama: tambah judulnya sekali (kolom ditambah di belakang, tidak pernah diurutkan ulang). */
 function _pushEnsureSubCols_(sheet) {
   if (sheet.getLastColumn() >= PUSH_SUBS_HEADERS.length) return;
@@ -600,8 +629,8 @@ function _pushEnsureSubCols_(sheet) {
 
 function _pushEnsureOutCols_(sheet) {
   if (sheet.getLastColumn() >= PUSH_OUT_HEADERS.length) return;
-  var head = sheet.getRange(1, 12, 1, 2);
-  if (head.getValues()[0].join('') === '') { head.setValues([PUSH_OUT_HEADERS.slice(11)]); head.setFontWeight('bold'); }
+  var head = sheet.getRange(1, 12, 1, 3);
+  if (String(head.getValues()[0][2]) === '') { head.setValues([PUSH_OUT_HEADERS.slice(11)]); head.setFontWeight('bold'); }
 }
 
 /** Buang baris outbox yang lebih tua dari 3 hari (dari bawah ke atas). */

@@ -5,6 +5,9 @@
   // Kartu muncul hanya bila server sudah dipasangi kunci (portal: getPortalBootstrap.pushKey, panel: getAdminPushStatus).
   const PUSH_KINDS = {
     sesi: ['Sesi', 'Sesi besok dan pagi hari sesi'],
+    selesai: ['Sesi selesai', 'Kabar setelah sesi selesai'],   // Fase AS (KabarKlien.gs)
+    struk: ['Isi struk latihan', 'Gerakan dan beban di layar kunci'],
+    program: ['Program baru', 'Coach mengirim program'],
     pr: ['PR', 'PR yang jatuh tempo atau terlambat'],
     makan: ['Makan', 'Waktu makan pagi dan sore'],
     perpanjangan: ['Perpanjangan', 'Klien minta perpanjang paket'],
@@ -244,7 +247,11 @@
   }
   window.pushWrapHtml = function () { pxInit(); return '<div class="push-wrap">' + pxInner() + '</div>'; };
 
+  // Fase AS: dimatikan dengan sengaja di perangkat ini = tidak pernah dinyalakan sendiri lagi (PX_OFF), sampai saklarnya dinyalakan.
+  const PX_OFF = 'xnk_push_off';
+  function pxSubscribe(reg) { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pxB64(px.key) }); }
   function pxEnable() {
+    _lsSet(PX_OFF, null);
     px.busy = true; pxPaint();
     const fail = function (e) { px.busy = false; pxPaint(); window.showToast(typeof e === 'string' ? e : pxMsg(e)); };
     if (pxNative()) {
@@ -261,7 +268,7 @@
         return reg.pushManager.getSubscription().then(function (old) {
           if (old && _lsGet('xnk_push_key') !== px.key) return old.unsubscribe().then(function () { return null; });   // kunci server berganti
           return old;
-        }).then(function (sub) { return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pxB64(px.key) }); });
+        }).then(function (sub) { return sub || pxSubscribe(reg); });
       }).then(function (sub) {
         px.sub = sub; px.ep = sub.endpoint; _lsSet('xnk_push_key', px.key);
         return pxApi('save', sub.toJSON(), pxLabel());
@@ -270,6 +277,7 @@
   }
   function pxDisable() {
     const ep = px.ep;
+    _lsSet(PX_OFF, '1');
     px.busy = true; pxPaint();
     (ep ? pxApi('remove', ep).catch(function () {}) : Promise.resolve())
       .then(function () {
@@ -307,26 +315,32 @@
   };
 
   // Portal: kunci datang dengan bootstrap. Perangkat yang sudah berlangganan disambungkan lagi ke akun yang sedang masuk
-  // (akun lain di perangkat yang sama, atau alamat langganan berganti) paling sering tiap 3 hari.
+  // (akun lain di perangkat yang sama, atau alamat langganan berganti) paling sering tiap 3 hari. Izin sudah diberikan tetapi
+  // belum berlangganan (izin diberikan lewat aplikasi Android, atau kunci server berganti) = langsung dinyalakan (Fase AS).
   window.pushOnBootstrap = function (key) {
     px.key = String(key || '');
     pxPaint();
     const me = window.publicLoggedMember;
-    if (!px.key || !me || !pxSupported() || pxPerm() !== 'granted') return;
+    if (!px.key || !me || !pxSupported() || pxPerm() !== 'granted' || _lsGet(PX_OFF) || (!pxNative() && pxShell())) return;
     const stamp = String(_lsGet('xnk_push_sync') || '').split(':');
     if (pxNative()) {   // token FCM bisa berganti (onNewToken): simpan lagi bila beda, atau tiap 3 hari
       const tok = pxNativeTok();
-      if (!tok) return;
+      if (!tok && !window.kabarOn) return;   // Fase AS: perangkat yang belum terdaftar hanya didaftarkan sendiri bila pesan dari coach menyala
+      if (!tok) { pxNativeAsk().then(function (t) { if (t) window.pushOnBootstrap(px.key); }).catch(function () {}); return; }
       if (stamp[0] === String(me.id) && _lsGet('xnk_push_fcm') === tok && Date.now() - Number(stamp[1]) < 3 * 86400000) return;
       px.sub = { native: true, endpoint: 'fcm:' + tok }; px.ep = px.sub.endpoint;
       pxApi('save', { fcm: tok }, pxLabel()).then(function (st) { px.st = st; _lsSet('xnk_push_fcm', tok); _lsSet('xnk_push_sync', me.id + ':' + Date.now()); pxPaint(); }).catch(function () {});
       return;
     }
-    if (stamp[0] === String(me.id) && Date.now() - Number(stamp[1]) < 3 * 86400000) return;
-    pxReg().then(function (r) { return r.pushManager.getSubscription(); }).then(function (sub) {
+    pxReg().then(function (r) {
+      return r.pushManager.getSubscription().then(function (sub) {
+        if (sub && _lsGet('xnk_push_key') === px.key) return stamp[0] === String(me.id) && Date.now() - Number(stamp[1]) < 3 * 86400000 ? null : sub;
+        if (!sub && !window.kabarOn) return null;   // sama: tanpa saklar, tetap tidak terdaftar
+        return (sub ? sub.unsubscribe() : Promise.resolve()).then(function () { return pxSubscribe(r); });
+      });
+    }).then(function (sub) {
       if (!sub) return null;
-      if (_lsGet('xnk_push_key') !== px.key) return sub.unsubscribe();   // kunci server berganti: pasang ulang dari kartu
-      px.sub = sub; px.ep = sub.endpoint;
+      px.sub = sub; px.ep = sub.endpoint; _lsSet('xnk_push_key', px.key);
       return pxApi('save', sub.toJSON(), pxLabel()).then(function (st) { px.st = st; _lsSet('xnk_push_sync', me.id + ':' + Date.now()); pxPaint(); });
     }).catch(function () {});
   };
@@ -335,9 +349,10 @@
   const buka = { want: null, tries: 0, timer: 0 };
   function bukaTry() {
     const w = buka.want;
-    if (w && ui.mode === 'public') {   // Keuangan Gelombang 4: push tagihan ke klien membuka lembar bayar
-      if (w.what !== 'tagihan' || !window.kpGo) { buka.want = null; return; }
-      if (window.publicLoggedMember && Array.isArray(window.myBills)) { buka.want = null; try { window.kpGo(); } catch (e) {} return; }
+    if (w && ui.mode === 'public') {   // Keuangan Gelombang 4: push tagihan membuka lembar bayar; Fase AS: layar lain (part 53)
+      if (w.what !== 'tagihan' && !window.kabarBuka(w.what, w.id, true)) { buka.want = null; return; }
+      if (window.publicLoggedMember && w.what !== 'tagihan' && window.currentView && window.currentView !== 'public-login') { buka.want = null; try { window.kabarBuka(w.what, w.id); } catch (e) {} return; }
+      if (window.publicLoggedMember && w.what === 'tagihan' && Array.isArray(window.myBills)) { buka.want = null; try { window.kpGo(); } catch (e) {} return; }
       if (++buka.tries < 60) buka.timer = setTimeout(bukaTry, 500);
       return;
     }
@@ -383,6 +398,14 @@
   function badgeClear() { try { if (document.visibilityState === 'visible' && navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {}); } catch (e) {} }
   document.addEventListener('visibilitychange', badgeClear);
   badgeClear();
+
+  /** Fase AS: boleh menawarkan pengingat? 'izin' = tinggal bertanya ke HP, 'rumah' = iPhone, pasang di Layar Utama dulu, '' = tidak. */
+  window.pushCanAsk = function () {
+    if (ui.mode !== 'public' || !px.key || _lsGet(PX_OFF) || pxShell()) return '';
+    if (pxNeedsHome()) return 'rumah';
+    return pxSupported() && !px.sub && pxPerm() !== 'granted' && pxPerm() !== 'denied' ? 'izin' : '';
+  };
+  window.pushTurnOn = pxEnable;
 
   // Keluar: lepas perangkat dari akun ini (panggilan server dikirim dulu, selagi token masih ada).
   window.pushForget = function () {

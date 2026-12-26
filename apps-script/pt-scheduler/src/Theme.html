@@ -4554,4 +4554,16 @@ div.nb-row { cursor: default; }
 @media (min-width: 768px) { .page-head .gc-row { width: auto; min-width: 300px; } }
 /* Passkey (part 51) */
 #admin-passkey-btn svg { width: 20px; height: 20px; }
+/* Fase AS: kabar untuk klien (part 53) */
+.kb-ask { display: flex; gap: 14px; align-items: flex-start; font-size: var(--fs-md); line-height: 1.45; }
+.kb-ask .li-title { margin-bottom: 2px; }
+.kb-btns { display: grid; width: 100%; grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
+#wls-body > .kb-ask:first-child, #wls-body > .kb-pic:first-child { margin-top: 16px; }
+.kb-card { display: grid; gap: 14px; }
+.kb-pic { aspect-ratio: 2 / 1; border-radius: 14px; overflow: hidden; }
+.kb-pic canvas { display: block; width: 100%; height: 100%; }
+.kb-pic .skel { width: 100%; height: 100%; border-radius: 0; }
+.kb-ya { display: inline-flex; flex: none; margin-left: auto; margin-right: 6px; }
+.kb-ya svg { width: 18px; height: 18px; stroke-width: 3; }
+.kb-tanya { font-weight: 700; color: var(--danger); }
 </style>

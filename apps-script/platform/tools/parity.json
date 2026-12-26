@@ -172,6 +172,10 @@
       "v": "ok",
       "note": "Engine: the test row is queued and the engine sends it right after the answer (T-3122); _pushKick_ (GitHub dispatch) is only for Apps Script coaches."
     },
+    "decideRenewal": {
+      "v": "ok",
+      "note": "As decidePayClaim: `_pushKick_` (client push after approval, Fase AS) is a no-op on the engine."
+    },
     "decidePayClaim": {
       "v": "ok",
       "note": "As endMyHold: `_pushKick_` (client push after Terima / Tolak) is a no-op on the engine."

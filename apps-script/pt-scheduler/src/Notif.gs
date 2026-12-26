@@ -40,7 +40,7 @@ function _notifAdminDefaultOff_() { return NOTIF_ADMIN_GROUPS.filter(function(x)
 function _pushEffOff_(role, raw) {
   raw = raw || [];
   var defOff = role === 'admin' ? _notifAdminDefaultOff_() : [];
-  var groups = role === 'admin' ? _notifAdminGroups_() : PUSH_GROUPS_MEMBER;
+  var groups = role === 'admin' ? _notifAdminGroups_() : PUSH_GROUPS_KABAR;
   var out = raw.filter(function(g) { return g.charAt(0) !== '+' && defOff.indexOf(g) === -1; });
   defOff.forEach(function(g) { if (raw.indexOf('+' + g) === -1 && out.indexOf(g) === -1) out.push(g); });
   return out.filter(function(g) { return groups.indexOf(g) !== -1 || g === 'info'; });
@@ -76,10 +76,10 @@ function _notifQuietUntil_(nowMs, quiet) {
   return until - W;
 }
 
-function _notifSendAfter_(nowMs, msg) {
+function _notifSendAfter_(nowMs, msg, quiet) {
   if (msg.urgent) return 0;
   if (msg.at && Number(msg.at) - nowMs < NOTIF_URGENT_SOON_MS) return 0;
-  return _notifQuietUntil_(nowMs, _notifQuietOf_(_pushProp_('NOTIF_QUIET')));
+  return _notifQuietUntil_(nowMs, quiet || _notifQuietOf_(_pushProp_('NOTIF_QUIET')));
 }
 
 /** Murni: "Sen 14 Des 10:00" (WIB). */
