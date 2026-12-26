@@ -14,11 +14,11 @@ public class XnkDelegation extends DelegationService {
     @Override
     public boolean onNotifyNotificationWithChannel(String tag, int id, Notification n, String channelName) {
         try {
-            // Chrome turns "silent" into a notification without defaults, sound and vibration.
             boolean silent = silent(n);
             Log.i("XNK", "notif " + tag + " silent=" + silent);
             if (String.valueOf(tag).contains(XnkRest.TAG)) return XnkRest.fromBrowser(this, tag, id, n, silent);
             Notification.Builder b = Notification.Builder.recoverBuilder(this, n);
+            b.setSmallIcon(R.drawable.ic_notif).setSubText(null);   // our bell instead of the browser's logo, no web address
             if (Build.VERSION.SDK_INT >= 26) b.setChannelId(XnkChannels.pick(this, tag, silent));
             else XnkChannels.old(this, b, silent);
             if (!XnkPush.enabled(this)) return false;
@@ -30,8 +30,13 @@ public class XnkDelegation extends DelegationService {
         }
     }
 
+    /**
+     * Did the page ask for "silent"? With channels (Android 8+) Chrome drops sound, vibration and defaults from every
+     * notification; a silent one is told apart by its group alert behaviour (androidx NotificationCompat.setSilent).
+     */
     @SuppressWarnings("deprecation")
     private static boolean silent(Notification n) {
+        if (Build.VERSION.SDK_INT >= 26) return n.getGroupAlertBehavior() != Notification.GROUP_ALERT_ALL;
         return n.defaults == 0 && n.sound == null && (n.vibrate == null || n.vibrate.length == 0);
     }
 
