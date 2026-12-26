@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bantuan untuk coach · XNK Coach</title>
+<meta name="description" content="Jawaban singkat untuk coach yang memakai XNK Coach: klien, jadwal, program, notifikasi, paket, dan data.">
+<link rel="canonical" href="https://xnkcoach.id/bantuan/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="XNK Coach">
+<meta property="og:locale" content="id_ID">
+<meta property="og:title" content="Bantuan untuk coach · XNK Coach">
+<meta property="og:description" content="Jawaban singkat untuk coach yang memakai XNK Coach: klien, jadwal, program, notifikasi, paket, dan data.">
+<meta property="og:url" content="https://xnkcoach.id/bantuan/">
+<meta property="og:image" content="https://xnkcoach.id/img/og/xnkcoach.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="XNK Coach">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://xnkcoach.id/img/og/xnkcoach.jpg">
+<meta name="twitter:title" content="Bantuan untuk coach · XNK Coach">
+<meta name="twitter:description" content="Jawaban singkat untuk coach yang memakai XNK Coach: klien, jadwal, program, notifikasi, paket, dan data.">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<style>
+/* T-3173: shared look of xnkcoach.id/daftar, /syarat, /privasi (inlined by build-xnkcoach.js). Same tokens, fonts and
+   buttons as the XNK Coach landing (xnk-library/hub-site/index.html). No pill-shaped buttons, no endless animation. */
+@font-face { font-family: "Inter Tight"; src: url("/fonts/inter-tight.woff2") format("woff2"); font-weight: 600 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 500 700; font-style: normal; font-display: swap; }
+:root {
+  color-scheme: light dark;
+  --bg:#fafaf9; --fg:#0b0b0b; --mut:#5f5f5b; --line:#e2e2de; --card:#fff; --soft:#f0f0ed;
+  --ink:#0b0b0b; --on-ink:#fff; --band:#0b0b0b; --on-band:#f5f5f3; --band-mut:#a3a39e; --band-line:#2e2e2c;
+  --red:#d91f26; --ok:#1d7a3a; --bad:#c5221f;
+  --display:"Inter Tight", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ease:cubic-bezier(.2,.75,.2,1);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#0b0b0b; --fg:#f5f5f3; --mut:#a3a39e; --line:#2a2a28; --card:#151514; --soft:#1d1d1c;
+    --ink:#f5f5f3; --on-ink:#0b0b0b; --band:#000; --band-line:#262624; --red:#ff4b52; --ok:#6fd08c; --bad:#ff8a80; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: hidden; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--display); letter-spacing: -.02em; }
+.wrap { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left)); }
+.mut { color: var(--mut); }
+.kicker { font-family: var(--mono); font-size: .76rem; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); margin: 0 0 .6rem; }
+svg.i { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* Top bar */
+.top { position: sticky; top: 0; z-index: 10; background: var(--band); color: var(--on-band); padding-top: env(safe-area-inset-top); }
+.top .wrap { display: flex; align-items: center; gap: 1rem; min-height: 3.75rem; }
+.brand { display: flex; align-items: center; gap: .6rem; font-family: var(--display); font-weight: 800; font-size: 1.15rem; text-decoration: none; }
+.brand img { width: 2.1rem; height: 2.1rem; border-radius: .6rem; }
+.top .links { margin-left: auto; display: flex; gap: .5rem; }
+
+/* Buttons (rounded rectangles, never pills) */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.9rem; padding: .6rem 1.25rem; border-radius: .85rem;
+  border: 1px solid var(--ink); background: var(--ink); color: var(--on-ink); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+  transition: transform .2s var(--ease), opacity .2s; }
+.btn.ghost { background: transparent; color: var(--fg); border-color: var(--line); }
+.top .btn.ghost { color: var(--on-band); border-color: var(--band-line); }
+.btn.big { min-height: 3.25rem; font-size: 1.02rem; }
+.btn.wide { width: 100%; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.link { background: none; border: 0; padding: .5rem 0; min-height: 2.75rem; font: inherit; font-weight: 650; color: var(--fg); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+@media (hover: hover) { .btn:not([disabled]):hover { transform: translateY(-1px); } }
+
+/* Footer */
+.foot { border-top: 1px solid var(--line); margin-top: 3rem; padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom)); font-size: .9rem; color: var(--mut); }
+.foot .wrap { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; }
+.foot a { color: var(--mut); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* Syarat / Privasi: readable text, contents list on the left from 900 px (sticky), above the text on phones. */
+.doc { display: grid; gap: 1.5rem; padding-top: 1.5rem; padding-bottom: 1rem; }
+@media (min-width: 900px) { .doc { grid-template-columns: 15rem minmax(0, 44rem); gap: 3.5rem; padding-top: 3rem; justify-content: center; } }
+.doc article { min-width: 0; }
+.doc h1 { font-size: clamp(2rem, 6vw, 3rem); font-weight: 800; line-height: 1.05; margin: 0 0 .5rem; }
+.doc h2 { font-size: 1.3rem; font-weight: 800; margin: 2.2rem 0 .6rem; scroll-margin-top: 4.5rem; }
+.doc .meta { color: var(--mut); font-size: .92rem; margin: 0 0 1rem; }
+.doc .lead { font-size: 1.08rem; }
+.doc p, .doc li { max-width: 44rem; }
+.doc ul { padding-left: 1.2rem; }
+.doc li { margin: .4rem 0; }
+.toc { font-size: .95rem; }
+.toc ol { margin: 0; padding-left: 1.3rem; display: grid; gap: .1rem; }
+.toc a { display: block; padding: .35rem 0; color: var(--mut); text-decoration: none; }
+.toc a:hover { color: var(--fg); text-decoration: underline; }
+@media (min-width: 900px) { .toc { position: sticky; top: 5rem; align-self: start; } }
+@media (max-width: 899px) { .toc { background: var(--card); border: 1px solid var(--line); border-radius: 1rem; padding: 1rem 1.1rem; }
+  .toc ol { grid-template-columns: 1fr; } .toc a { padding: .45rem 0; } }
+/* Questions: the front page's "Tanya jawab" cards (hub-site/index.html .faq). */
+.help h2 { margin-top: 1.8rem; }
+.help .meta { margin-bottom: 0; }
+.faq { display: grid; gap: .5rem; }
+.faq details { background: var(--card); border: 1px solid var(--line); border-radius: .9rem; padding: 0 1rem; scroll-margin-top: 4.75rem; }
+.faq summary { cursor: pointer; font-weight: 700; padding: .75rem 0; min-height: 2.75rem; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; font-weight: 400; font-size: 1.3rem; line-height: 1; color: var(--mut); transition: transform .3s var(--ease); }
+.faq details[open] summary::after { transform: rotate(45deg); }
+.faq p, .faq ol { margin: 0 0 .8rem; color: var(--mut); }
+.faq ol { padding-left: 1.2rem; }
+.faq li { margin: .25rem 0; }
+.faq b { color: var(--fg); font-weight: 650; }
+.faq a { color: var(--fg); }
+.chat { display: flex; gap: .8rem; align-items: flex-start; background: var(--soft); border-radius: .9rem; padding: 1rem; margin-top: 1.8rem; scroll-margin-top: 4.75rem; }
+.chat svg.i { margin-top: .2rem; }
+.chat p { margin: .15rem 0 0; color: var(--mut); }
+@media (max-width: 899px) { .help .toc ol { grid-template-columns: 1fr 1fr; column-gap: 1rem; padding: 0; list-style: none; } .help .toc a { min-height: 2.75rem; display: flex; align-items: center; } }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://xnkcoach.id/bantuan/","url":"https://xnkcoach.id/bantuan/","name":"Bantuan","inLanguage":"id","isPartOf":{"@id":"https://xnkcoach.id/#website"},"about":{"@id":"https://xnkcoach.id/#app"},"primaryImageOfPage":"https://xnkcoach.id/img/og/xnkcoach.jpg"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Beranda","item":"https://xnkcoach.id/"},{"@type":"ListItem","position":2,"name":"Bantuan","item":"https://xnkcoach.id/bantuan/"}]}</script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/logo-64.png" alt="" width="64" height="64">XNK Coach</a>
+  <div class="links"><a class="btn ghost" href="https://coach.xnkcoach.id/">Masuk</a></div>
+</div></header>
+
+<main class="wrap doc help">
+  <nav class="toc" aria-label="Isi">
+    <p class="kicker">Isi</p>
+    <ol><li><a href="#mulai">Mulai</a></li><li><a href="#klien">Klien</a></li><li><a href="#jadwal">Jadwal</a></li><li><a href="#latihan">Latihan</a></li><li><a href="#pesan">Pesan &amp; notifikasi</a></li><li><a href="#paket">Paket XNK</a></li><li><a href="#data">Data</a></li><li><a href="#chat">Belum terjawab?</a></li></ol>
+  </nav>
+  <article>
+    <h1>Bantuan</h1>
+    <p class="meta">Jawaban singkat untuk coach.</p>
+    <h2 id="mulai">Mulai</h2>
+    <div class="faq">
+      <details id="langkah-pertama"><summary>Akun sudah jadi. Mulai dari mana?</summary><ol><li>Tambah klien pertama: <b>Klien → Klien baru</b>.</li><li>Atur jam kerja: <b>Coach → Profil → Jam kerja &amp; cuti → Ubah</b>.</li><li>Bagikan halaman Anda: <b>Coach → Profil → Bagikan halaman saya</b>.</li></ol></details>
+      <details id="masuk"><summary>Di mana saya masuk?</summary><p>Coach: <a href="https://coach.xnkcoach.id/">coach.xnkcoach.id</a>, pilih nama usaha, lalu PIN. Klien: <a href="https://app.xnkcoach.id/">app.xnkcoach.id</a>.</p></details>
+      <details id="passkey"><summary>Bisa masuk dengan sidik jari atau wajah?</summary><p>Bisa, dengan passkey: <b>Pengaturan → Keamanan → Passkey → Atur</b>. PIN tetap berlaku. Ganti PIN menghapus semua passkey. Aplikasi Mac hanya memakai PIN.</p></details>
+      <details id="lupa-pin"><summary>Saya lupa PIN.</summary><p><a href="https://wa.me/6288221254305?text=Halo%20XNK%20Coach%2C%20saya%20lupa%20PIN%20panel.%20Nama%20coach%20saya%3A%20" rel="noopener">Hubungi XNK Coach</a> dengan nomor WhatsApp yang dipakai saat daftar. PIN baru dikirim ke email akun Anda.</p></details>
+      <details id="terkunci"><summary>Login terkunci.</summary><p>Terlalu banyak PIN salah. Tunggu 10 menit, lalu coba lagi.</p></details>
+      <details id="pasang"><summary>Bagaimana memasang aplikasinya?</summary><p>Buka <a href="/aplikasi/?untuk=coach">halaman unduhan</a> dari HP atau laptop Anda. Untuk Android, iPhone, Windows, dan Mac.</p></details>
+    </div>
+    <h2 id="klien">Klien</h2>
+    <div class="faq">
+      <details id="klien-masuk"><summary>Bagaimana klien masuk?</summary><p>Dengan nomor WhatsApp yang Anda daftarkan, tanpa kata sandi. Sesudah klien disimpan, kirim link-nya lewat tombol WhatsApp yang muncul.</p></details>
+      <details id="klien-daftar"><summary>Bisakah klien mendaftar sendiri?</summary><p>Bisa, dari halaman Anda. Isi dulu paketnya di <b>Pengaturan → Paket &amp; Harga</b> supaya klien bisa memilih.</p></details>
+      <details id="perpanjang"><summary>Paket klien habis. Bagaimana memperpanjang?</summary><p>Buka klien itu, lalu ketuk <b>Perpanjang</b>. Klien juga bisa memintanya dari aplikasinya.</p></details>
+      <details id="tahan"><summary>Klien sakit atau cuti.</summary><p>Buka klien itu, ketuk <b>⋯ → Tahan klien</b>. Datanya tetap ada, dan klien yang cuti tidak dihitung di batas paket Anda.</p></details>
+      <details id="klien-bayar"><summary>Bisakah klien mengirim bukti bayar?</summary><p>Bisa. Nyalakan <b>Pengaturan → Keuangan → Fitur keuangan</b>, lalu isi rekening atau QRIS Anda. Bukti dari klien Anda terima di <b>Keuangan</b>.</p></details>
+    </div>
+    <h2 id="jadwal">Jadwal</h2>
+    <div class="faq">
+      <details id="lama-sesi"><summary>Mengubah lama sesi dan jeda</summary><p><b>Coach → Profil → Jam kerja &amp; cuti → Ubah</b>. Lama sesi 30–120 menit, jeda sampai 30 menit.</p></details>
+      <details id="libur"><summary>Saya mau libur.</summary><p><b>Coach → Profil → Jam kerja &amp; cuti</b>, lalu ketuk <b>Tambah</b> di bagian Cuti. Jam itu tidak bisa dibooking klien.</p></details>
+      <details id="tidak-bisa-booking"><summary>Klien tidak bisa booking.</summary><p>Cek sisa sesinya, jam kerja Anda, dan apakah klien sedang ditahan. Klien bisa booking sampai 60 hari ke depan.</p></details>
+      <details id="pindah-jadwal"><summary>Sampai kapan klien bisa pindah jadwal?</summary><p>Sampai 2 jam sebelum sesi. Ubah di <b>Pengaturan → Keamanan → Batas ganti jadwal (jam)</b>.</p></details>
+    </div>
+    <h2 id="latihan">Latihan</h2>
+    <div class="faq">
+      <details id="program"><summary>Menyusun program klien</summary><p>Buka klien itu, tab <b>Latihan → Atur program</b>.</p></details>
+      <details id="kirim-program"><summary>Mengirim program ke klien</summary><p>Di <b>Atur program</b>, pilih <b>Kirim program</b>: PDF atau gambar, semua hari atau satu hari. Tersedia mulai paket Pro 30.</p></details>
+      <details id="catat-latihan"><summary>Mencatat latihan</summary><p>Buka klien itu, lalu <b>Mulai latihan</b>. Klien juga bisa mencatat sendiri, dan hasilnya tampil di kedua aplikasi.</p></details>
+      <details id="hevy"><summary>Memindahkan catatan dari Hevy</summary><p>Ekspor file CSV dari Hevy, lalu buka klien itu: <b>⋯ → Impor dari Hevy</b>.</p></details>
+      <details id="tanpa-sinyal"><summary>Tidak ada sinyal di gym.</summary><p>Tetap catat. Data tersimpan di HP dan terkirim saat sinyal kembali. Jangan keluar akun sebelum terkirim.</p></details>
+    </div>
+    <h2 id="pesan">Pesan &amp; notifikasi</h2>
+    <div class="faq">
+      <details id="pesan-otomatis"><summary>Apakah aplikasi mengirim WhatsApp ke klien?</summary><p>Tidak otomatis. Aplikasi menyiapkan pesannya, Anda yang mengirim dari lonceng di atas. Nyalakan di <b>Pengaturan → Pengingat Klien</b> (mulai paket Starter).</p></details>
+      <details id="notifikasi-klien"><summary>Pengingat apa yang diterima klien?</summary><p>Malam sebelum sesi dan 2 jam sebelumnya, juga saat sesi dibuat, dipindah, dibatalkan, atau selesai. Klien menyalakannya sendiri di aplikasinya. Jawaban <b>Saya datang</b> tampil sebagai centang di <b>Jadwal</b>.</p></details>
+      <details id="notifikasi"><summary>Menyalakan notifikasi</summary><p><b>Pengaturan → Notifikasi</b>, lalu nyalakan <b>Notifikasi di perangkat ini</b>. Ulangi di setiap HP atau laptop.</p></details>
+      <details id="notifikasi-iphone"><summary>Notifikasi di iPhone tidak muncul.</summary><p>Buka panel di Safari, ketuk Bagikan → <b>Tambah ke Layar Utama</b>. Buka dari ikon itu, lalu nyalakan notifikasinya.</p></details>
+    </div>
+    <h2 id="paket">Paket XNK</h2>
+    <div class="faq">
+      <details id="masa-coba"><summary>Apa yang terjadi sesudah masa coba 14 hari?</summary><p>Akun pindah ke Free: 3 klien aktif dan fitur inti. Data tidak dihapus. Lihat <a href="/#harga">semua paket</a>.</p></details>
+      <details id="bayar"><summary>Bagaimana membayar paket?</summary><p><b>Pengaturan → Akun → Bayar / naik paket</b>. Transfer atau QRIS, lalu unggah bukti. Biasanya dicek dalam 1×24 jam.</p></details>
+      <details id="klien-lebih"><summary>Klien saya lebih banyak dari batas paket.</summary><p>Anda punya 3 hari untuk memilih klien yang tetap aktif. Yang lain ditahan, datanya aman, dan aktif lagi saat paket dinaikkan.</p></details>
+    </div>
+    <h2 id="data">Data</h2>
+    <div class="faq">
+      <details id="unduh"><summary>Mengunduh semua data</summary><p><b>Pengaturan → Akun → Unduh data saya</b>. Hasilnya satu file Excel. Foto progres tidak ikut.</p></details>
+      <details id="siapa-lihat"><summary>Siapa yang bisa melihat data klien saya?</summary><p>Coach lain di luar usaha Anda tidak bisa. Selengkapnya di <a href="/privasi/">Kebijakan Privasi</a>.</p></details>
+    </div>
+    <div class="chat" id="chat"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg><div><b>Belum terjawab?</b><p>Selama masa coba dan di paket berbayar, chat kami dari panel: <b>Pengaturan → Akun → Chat XNK</b>.</p></div></div>
+  </article>
+</main>
+
+<footer class="foot"><div class="wrap"><span>© XNK Coach</span><a href="/bantuan/">Bantuan</a><a href="/syarat/">Syarat Layanan</a><a href="/privasi/">Kebijakan Privasi</a><a href="/daftar/">Daftar</a><a href="/">Beranda</a></div></footer>
+<script>
+// A link to one question (/bantuan/#lupa-pin) opens it.
+(function () {
+  function open() {
+    var id = decodeURIComponent(location.hash.slice(1)), el = id && document.getElementById(id);
+    if (el && el.tagName === 'DETAILS') { el.open = true; el.scrollIntoView(); }
+  }
+  addEventListener('hashchange', open);
+  open();
+})();
+</script>
+</body>
+</html>

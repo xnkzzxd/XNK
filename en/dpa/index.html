@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Data Processing Agreement · XNK Coach</title>
+<meta name="description" content="The agreement between a coach (controller) and XNK Coach (processor) for client data, under GDPR Article 28.">
+<link rel="canonical" href="https://xnkcoach.id/en/dpa/">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<style>
+/* T-3173: shared look of xnkcoach.id/daftar, /syarat, /privasi (inlined by build-xnkcoach.js). Same tokens, fonts and
+   buttons as the XNK Coach landing (xnk-library/hub-site/index.html). No pill-shaped buttons, no endless animation. */
+@font-face { font-family: "Inter Tight"; src: url("/fonts/inter-tight.woff2") format("woff2"); font-weight: 600 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 500 700; font-style: normal; font-display: swap; }
+:root {
+  color-scheme: light dark;
+  --bg:#fafaf9; --fg:#0b0b0b; --mut:#5f5f5b; --line:#e2e2de; --card:#fff; --soft:#f0f0ed;
+  --ink:#0b0b0b; --on-ink:#fff; --band:#0b0b0b; --on-band:#f5f5f3; --band-mut:#a3a39e; --band-line:#2e2e2c;
+  --red:#d91f26; --ok:#1d7a3a; --bad:#c5221f;
+  --display:"Inter Tight", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ease:cubic-bezier(.2,.75,.2,1);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#0b0b0b; --fg:#f5f5f3; --mut:#a3a39e; --line:#2a2a28; --card:#151514; --soft:#1d1d1c;
+    --ink:#f5f5f3; --on-ink:#0b0b0b; --band:#000; --band-line:#262624; --red:#ff4b52; --ok:#6fd08c; --bad:#ff8a80; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: hidden; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--display); letter-spacing: -.02em; }
+.wrap { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left)); }
+.mut { color: var(--mut); }
+.kicker { font-family: var(--mono); font-size: .76rem; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); margin: 0 0 .6rem; }
+svg.i { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* Top bar */
+.top { position: sticky; top: 0; z-index: 10; background: var(--band); color: var(--on-band); padding-top: env(safe-area-inset-top); }
+.top .wrap { display: flex; align-items: center; gap: 1rem; min-height: 3.75rem; }
+.brand { display: flex; align-items: center; gap: .6rem; font-family: var(--display); font-weight: 800; font-size: 1.15rem; text-decoration: none; }
+.brand img { width: 2.1rem; height: 2.1rem; border-radius: .6rem; }
+.top .links { margin-left: auto; display: flex; gap: .5rem; }
+
+/* Buttons (rounded rectangles, never pills) */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.9rem; padding: .6rem 1.25rem; border-radius: .85rem;
+  border: 1px solid var(--ink); background: var(--ink); color: var(--on-ink); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+  transition: transform .2s var(--ease), opacity .2s; }
+.btn.ghost { background: transparent; color: var(--fg); border-color: var(--line); }
+.top .btn.ghost { color: var(--on-band); border-color: var(--band-line); }
+.btn.big { min-height: 3.25rem; font-size: 1.02rem; }
+.btn.wide { width: 100%; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.link { background: none; border: 0; padding: .5rem 0; min-height: 2.75rem; font: inherit; font-weight: 650; color: var(--fg); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+@media (hover: hover) { .btn:not([disabled]):hover { transform: translateY(-1px); } }
+
+/* Footer */
+.foot { border-top: 1px solid var(--line); margin-top: 3rem; padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom)); font-size: .9rem; color: var(--mut); }
+.foot .wrap { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; }
+.foot a { color: var(--mut); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* Syarat / Privasi: readable text, contents list on the left from 900 px (sticky), above the text on phones. */
+.doc { display: grid; gap: 1.5rem; padding-top: 1.5rem; padding-bottom: 1rem; }
+@media (min-width: 900px) { .doc { grid-template-columns: 15rem minmax(0, 44rem); gap: 3.5rem; padding-top: 3rem; justify-content: center; } }
+.doc article { min-width: 0; }
+.doc h1 { font-size: clamp(2rem, 6vw, 3rem); font-weight: 800; line-height: 1.05; margin: 0 0 .5rem; }
+.doc h2 { font-size: 1.3rem; font-weight: 800; margin: 2.2rem 0 .6rem; scroll-margin-top: 4.5rem; }
+.doc .meta { color: var(--mut); font-size: .92rem; margin: 0 0 1rem; }
+.doc .lead { font-size: 1.08rem; }
+.doc p, .doc li { max-width: 44rem; }
+.doc ul { padding-left: 1.2rem; }
+.doc li { margin: .4rem 0; }
+.toc { font-size: .95rem; }
+.toc ol { margin: 0; padding-left: 1.3rem; display: grid; gap: .1rem; }
+.toc a { display: block; padding: .35rem 0; color: var(--mut); text-decoration: none; }
+.toc a:hover { color: var(--fg); text-decoration: underline; }
+@media (min-width: 900px) { .toc { position: sticky; top: 5rem; align-self: start; } }
+@media (max-width: 899px) { .toc { background: var(--card); border: 1px solid var(--line); border-radius: 1rem; padding: 1rem 1.1rem; }
+  .toc ol { grid-template-columns: 1fr; } .toc a { padding: .45rem 0; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/en/"><img src="/img/logo-64.png" alt="" width="64" height="64">XNK Coach</a>
+  <div class="links"><a class="btn ghost" href="/en/signup/">Sign up</a></div>
+</div></header>
+
+<main class="wrap doc">
+  <nav class="toc" aria-label="Contents">
+    <p class="kicker">Contents</p>
+    <ol>
+      <li><a href="#d1">Subject and duration</a></li>
+      <li><a href="#d2">Nature and purpose</a></li>
+      <li><a href="#d3">Types of data and people</a></li>
+      <li><a href="#d4">Instructions</a></li>
+      <li><a href="#d5">Confidentiality</a></li>
+      <li><a href="#d6">Security</a></li>
+      <li><a href="#d7">Sub-processors</a></li>
+      <li><a href="#d8">Transfers outside the EEA and UK</a></li>
+      <li><a href="#d9">Help with rights, breaches and deletion</a></li>
+      <li><a href="#d10">Audits</a></li>
+      <li><a href="#d11">Contact</a></li>
+    </ol>
+  </nav>
+  <article>
+    <p class="kicker">Data Processing Agreement</p>
+    <h1>XNK Coach Data Processing Agreement</h1>
+    <p class="meta">Version 24 December 2026 (draft for the owner to approve).</p>
+    <p class="lead">This Data Processing Agreement ("DPA") is part of the <a href="/en/terms/">Terms of Service</a> between you, the coach ("Controller"), and XNK Coach ("Processor"). It applies when you use XNK Coach to process personal data of your clients, and meets Article 28 of the GDPR and the UK GDPR. You accept it by creating an account; no signature is needed.</p>
+
+    <h2 id="d1">1. Subject and duration</h2>
+    <p>The Processor runs the XNK Coach software for the Controller. Processing lasts as long as the Controller's account exists, plus the deletion period in section 9.</p>
+
+    <h2 id="d2">2. Nature and purpose</h2>
+    <p>Storing, organising, showing and sending client data so the Controller can schedule sessions, take bookings, log workouts and progress, send reminders, keep payments and give clients their portal. The Processor does not use client data for any other purpose.</p>
+
+    <h2 id="d3">3. Types of data and people</h2>
+    <ul>
+      <li><b>People:</b> the Controller's clients, and the Controller's coaches and staff.</li>
+      <li><b>Data:</b> name, phone number, email, schedule and bookings, packages and payments, training programs and logs, body measurements and weight, progress photos, health forms and fitness tests, food logs, reviews and ratings.</li>
+      <li><b>Special categories:</b> health data, which the Controller collects only with the client's explicit consent.</li>
+    </ul>
+
+    <h2 id="d4">4. Instructions</h2>
+    <p>The Processor processes client data only on the Controller's documented instructions. The Terms, this DPA and the Controller's use of the app settings are those instructions. If the Processor believes an instruction breaks the law, it tells the Controller.</p>
+
+    <h2 id="d5">5. Confidentiality</h2>
+    <p>Everyone at the Processor who can access client data is bound to keep it confidential.</p>
+
+    <h2 id="d6">6. Security</h2>
+    <ul>
+      <li>HTTPS for all connections; encryption of the database and files at rest.</li>
+      <li>The database can only be reached by the app server; browsers never connect to it directly, and every request is checked.</li>
+      <li>Coach PIN with a lock after 10 wrong attempts; progress photos served only after a login check.</li>
+      <li>Regular backups and restore tests.</li>
+    </ul>
+    <p>The Controller understands that clients log in with their phone number only (see the <a href="/en/privacy/#p5">Privacy Policy</a>) and decides whether that is suitable for the data they record.</p>
+
+    <h2 id="d7">7. Sub-processors</h2>
+    <p>The Controller gives general authorisation for these sub-processors: Supabase (database, files, app server; Singapore), Cloudflare (websites and security check), Resend (email), browser push services and Firebase Cloud Messaging (notifications). The Processor holds written agreements with them that give the same protection as this DPA, tells the Controller at least 14 days before adding or replacing one, and the Controller may object and close the account in that time.</p>
+
+    <h2 id="d8">8. Transfers outside the EEA and UK</h2>
+    <p>Client data is stored in Singapore. Transfers rely on the European Commission's Standard Contractual Clauses (Module 3, processor to sub-processor) and the UK Addendum in the Processor's agreements with its sub-processors. Where the Controller is in the EEA or UK and the Processor is outside it, the Standard Contractual Clauses Module 2 (controller to processor) apply between the Controller and the Processor and are incorporated here by reference, with the Republic of Ireland's law and courts chosen for Clause 17 and 18.</p>
+
+    <h2 id="d9">9. Help with rights, breaches and deletion</h2>
+    <ul>
+      <li>The app lets the Controller and clients download, correct and delete data themselves; the Processor helps with requests the app cannot answer.</li>
+      <li>The Processor tells the Controller about a personal data breach without undue delay and within 48 hours, with the details needed to inform the authority.</li>
+      <li>The Processor helps with data protection impact assessments when asked, as far as it reasonably can.</li>
+      <li>When the account is closed, the Controller can download all data first; the Processor deletes it 30 days after closing, except where the law requires keeping it.</li>
+    </ul>
+
+    <h2 id="d10">10. Audits</h2>
+    <p>On request, the Processor gives the Controller the information needed to show it meets this DPA, and allows reasonable audits with at least 30 days' notice, at the Controller's cost, no more than once a year unless there has been a breach.</p>
+
+    <h2 id="d11">11. Contact</h2>
+    <p>Questions about this DPA: <a href="mailto:xnkzzxd@gmail.com">xnkzzxd@gmail.com</a>.</p>
+  </article>
+</main>
+
+<footer class="foot"><div class="wrap"><span>© XNK Coach</span><a href="/en/terms/">Terms of Service</a><a href="/en/privacy/">Privacy Policy</a><a href="/en/dpa/">Data Processing Agreement</a><a href="/en/">Home</a></div></footer>
+</body>
+</html>

@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Help for coaches · XNK Coach</title>
+<meta name="description" content="Short answers for coaches who use XNK Coach: clients, schedule, programs, notifications, plans and data.">
+<link rel="canonical" href="https://xnkcoach.id/en/help/">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<style>
+/* T-3173: shared look of xnkcoach.id/daftar, /syarat, /privasi (inlined by build-xnkcoach.js). Same tokens, fonts and
+   buttons as the XNK Coach landing (xnk-library/hub-site/index.html). No pill-shaped buttons, no endless animation. */
+@font-face { font-family: "Inter Tight"; src: url("/fonts/inter-tight.woff2") format("woff2"); font-weight: 600 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 500 700; font-style: normal; font-display: swap; }
+:root {
+  color-scheme: light dark;
+  --bg:#fafaf9; --fg:#0b0b0b; --mut:#5f5f5b; --line:#e2e2de; --card:#fff; --soft:#f0f0ed;
+  --ink:#0b0b0b; --on-ink:#fff; --band:#0b0b0b; --on-band:#f5f5f3; --band-mut:#a3a39e; --band-line:#2e2e2c;
+  --red:#d91f26; --ok:#1d7a3a; --bad:#c5221f;
+  --display:"Inter Tight", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ease:cubic-bezier(.2,.75,.2,1);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#0b0b0b; --fg:#f5f5f3; --mut:#a3a39e; --line:#2a2a28; --card:#151514; --soft:#1d1d1c;
+    --ink:#f5f5f3; --on-ink:#0b0b0b; --band:#000; --band-line:#262624; --red:#ff4b52; --ok:#6fd08c; --bad:#ff8a80; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: hidden; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--display); letter-spacing: -.02em; }
+.wrap { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left)); }
+.mut { color: var(--mut); }
+.kicker { font-family: var(--mono); font-size: .76rem; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); margin: 0 0 .6rem; }
+svg.i { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* Top bar */
+.top { position: sticky; top: 0; z-index: 10; background: var(--band); color: var(--on-band); padding-top: env(safe-area-inset-top); }
+.top .wrap { display: flex; align-items: center; gap: 1rem; min-height: 3.75rem; }
+.brand { display: flex; align-items: center; gap: .6rem; font-family: var(--display); font-weight: 800; font-size: 1.15rem; text-decoration: none; }
+.brand img { width: 2.1rem; height: 2.1rem; border-radius: .6rem; }
+.top .links { margin-left: auto; display: flex; gap: .5rem; }
+
+/* Buttons (rounded rectangles, never pills) */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.9rem; padding: .6rem 1.25rem; border-radius: .85rem;
+  border: 1px solid var(--ink); background: var(--ink); color: var(--on-ink); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+  transition: transform .2s var(--ease), opacity .2s; }
+.btn.ghost { background: transparent; color: var(--fg); border-color: var(--line); }
+.top .btn.ghost { color: var(--on-band); border-color: var(--band-line); }
+.btn.big { min-height: 3.25rem; font-size: 1.02rem; }
+.btn.wide { width: 100%; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.link { background: none; border: 0; padding: .5rem 0; min-height: 2.75rem; font: inherit; font-weight: 650; color: var(--fg); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+@media (hover: hover) { .btn:not([disabled]):hover { transform: translateY(-1px); } }
+
+/* Footer */
+.foot { border-top: 1px solid var(--line); margin-top: 3rem; padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom)); font-size: .9rem; color: var(--mut); }
+.foot .wrap { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; }
+.foot a { color: var(--mut); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* Syarat / Privasi: readable text, contents list on the left from 900 px (sticky), above the text on phones. */
+.doc { display: grid; gap: 1.5rem; padding-top: 1.5rem; padding-bottom: 1rem; }
+@media (min-width: 900px) { .doc { grid-template-columns: 15rem minmax(0, 44rem); gap: 3.5rem; padding-top: 3rem; justify-content: center; } }
+.doc article { min-width: 0; }
+.doc h1 { font-size: clamp(2rem, 6vw, 3rem); font-weight: 800; line-height: 1.05; margin: 0 0 .5rem; }
+.doc h2 { font-size: 1.3rem; font-weight: 800; margin: 2.2rem 0 .6rem; scroll-margin-top: 4.5rem; }
+.doc .meta { color: var(--mut); font-size: .92rem; margin: 0 0 1rem; }
+.doc .lead { font-size: 1.08rem; }
+.doc p, .doc li { max-width: 44rem; }
+.doc ul { padding-left: 1.2rem; }
+.doc li { margin: .4rem 0; }
+.toc { font-size: .95rem; }
+.toc ol { margin: 0; padding-left: 1.3rem; display: grid; gap: .1rem; }
+.toc a { display: block; padding: .35rem 0; color: var(--mut); text-decoration: none; }
+.toc a:hover { color: var(--fg); text-decoration: underline; }
+@media (min-width: 900px) { .toc { position: sticky; top: 5rem; align-self: start; } }
+@media (max-width: 899px) { .toc { background: var(--card); border: 1px solid var(--line); border-radius: 1rem; padding: 1rem 1.1rem; }
+  .toc ol { grid-template-columns: 1fr; } .toc a { padding: .45rem 0; } }
+/* Questions: the front page's "Tanya jawab" cards (hub-site/index.html .faq). */
+.help h2 { margin-top: 1.8rem; }
+.help .meta { margin-bottom: 0; }
+.faq { display: grid; gap: .5rem; }
+.faq details { background: var(--card); border: 1px solid var(--line); border-radius: .9rem; padding: 0 1rem; scroll-margin-top: 4.75rem; }
+.faq summary { cursor: pointer; font-weight: 700; padding: .75rem 0; min-height: 2.75rem; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; font-weight: 400; font-size: 1.3rem; line-height: 1; color: var(--mut); transition: transform .3s var(--ease); }
+.faq details[open] summary::after { transform: rotate(45deg); }
+.faq p, .faq ol { margin: 0 0 .8rem; color: var(--mut); }
+.faq ol { padding-left: 1.2rem; }
+.faq li { margin: .25rem 0; }
+.faq b { color: var(--fg); font-weight: 650; }
+.faq a { color: var(--fg); }
+.chat { display: flex; gap: .8rem; align-items: flex-start; background: var(--soft); border-radius: .9rem; padding: 1rem; margin-top: 1.8rem; scroll-margin-top: 4.75rem; }
+.chat svg.i { margin-top: .2rem; }
+.chat p { margin: .15rem 0 0; color: var(--mut); }
+@media (max-width: 899px) { .help .toc ol { grid-template-columns: 1fr 1fr; column-gap: 1rem; padding: 0; list-style: none; } .help .toc a { min-height: 2.75rem; display: flex; align-items: center; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/en/"><img src="/img/logo-64.png" alt="" width="64" height="64">XNK Coach</a>
+  <div class="links"><a class="btn ghost" href="https://coach.xnkcoach.id/">Log in</a></div>
+</div></header>
+
+<main class="wrap doc help">
+  <nav class="toc" aria-label="Contents">
+    <p class="kicker">Contents</p>
+    <ol><li><a href="#mulai">Getting started</a></li><li><a href="#klien">Clients</a></li><li><a href="#jadwal">Schedule</a></li><li><a href="#latihan">Training</a></li><li><a href="#pesan">Messages &amp; notifications</a></li><li><a href="#paket">XNK plans</a></li><li><a href="#data">Data</a></li><li><a href="#chat">Still stuck?</a></li></ol>
+  </nav>
+  <article>
+    <h1>Help</h1>
+    <p class="meta">Short answers for coaches.</p>
+    <h2 id="mulai">Getting started</h2>
+    <div class="faq">
+      <details id="langkah-pertama"><summary>My account is ready. Where do I start?</summary><ol><li>Add your first client: <b>Clients → New client</b>.</li><li>Set your hours: <b>Coach → Profile → Working hours &amp; breaks → Edit</b>.</li><li>Share your page: <b>Coach → Profile → Share my page</b>.</li></ol></details>
+      <details id="masuk"><summary>Where do I log in?</summary><p>Coaches: <a href="https://coach.xnkcoach.id/">coach.xnkcoach.id</a>, pick your business name, then your PIN. Clients: <a href="https://app.xnkcoach.id/">app.xnkcoach.id</a>.</p></details>
+      <details id="passkey"><summary>Can I log in with a fingerprint or my face?</summary><p>Yes, with a passkey: <b>Settings → Security → Passkey → Set</b>. Your PIN still works. Changing the PIN removes every passkey. The Mac app uses the PIN only.</p></details>
+      <details id="lupa-pin"><summary>I forgot my PIN.</summary><p><a href="mailto:xnkzzxd@gmail.com" rel="noopener">Contact XNK Coach</a> from the WhatsApp number you signed up with. A new PIN is sent to your account email.</p></details>
+      <details id="terkunci"><summary>My login is locked.</summary><p>Too many wrong PINs. Wait 10 minutes, then try again.</p></details>
+      <details id="pasang"><summary>How do I install the app?</summary><p>Open the <a href="/en/aplikasi/?untuk=coach">download page</a> on your phone or laptop. For Android, iPhone, Windows and Mac.</p></details>
+    </div>
+    <h2 id="klien">Clients</h2>
+    <div class="faq">
+      <details id="klien-masuk"><summary>How do clients log in?</summary><p>With the phone number you saved for them, no password. After you save a client, send them the link with the WhatsApp button that appears.</p></details>
+      <details id="klien-daftar"><summary>Can clients sign up themselves?</summary><p>Yes, from your page. Add your packages first in <b>Settings → Packages &amp; Prices</b> so clients can pick one.</p></details>
+      <details id="perpanjang"><summary>A client&#39;s package is used up. How do I renew it?</summary><p>Open that client and tap <b>Renew</b>. Clients can also ask for it from their app.</p></details>
+      <details id="tahan"><summary>A client is ill or away.</summary><p>Open that client, tap <b>⋯ → Hold client</b>. Their data stays, and a client on hold doesn&#39;t count toward your plan limit.</p></details>
+      <details id="klien-bayar"><summary>Can clients send proof of payment?</summary><p>Yes. Turn on <b>Settings → Finance → Finance features</b>, then fill in your payment details. Proofs from clients arrive in <b>Finance</b>.</p></details>
+    </div>
+    <h2 id="jadwal">Schedule</h2>
+    <div class="faq">
+      <details id="lama-sesi"><summary>Changing session length and break</summary><p><b>Coach → Profile → Working hours &amp; breaks → Edit</b>. Sessions 30–120 minutes, breaks up to 30 minutes.</p></details>
+      <details id="libur"><summary>I want time off.</summary><p><b>Coach → Profile → Working hours &amp; breaks</b>, then tap <b>Add</b> in the Break part. Clients can&#39;t book those hours.</p></details>
+      <details id="tidak-bisa-booking"><summary>A client can&#39;t book.</summary><p>Check their sessions left, your working hours, and whether the client is on hold. Clients can book up to 60 days ahead.</p></details>
+      <details id="pindah-jadwal"><summary>How late can a client reschedule?</summary><p>Up to 2 hours before the session. Change it in <b>Settings → Security → Reschedule limit (hours)</b>.</p></details>
+    </div>
+    <h2 id="latihan">Training</h2>
+    <div class="faq">
+      <details id="program"><summary>Building a client&#39;s program</summary><p>Open that client, tab <b>Training → Set up program</b>.</p></details>
+      <details id="kirim-program"><summary>Sending a program to a client</summary><p>In <b>Set up program</b>, choose <b>Send program</b>: PDF or pictures, all days or one day. Available from the Pro 30 plan.</p></details>
+      <details id="catat-latihan"><summary>Logging a workout</summary><p>Open that client, then <b>Start workout</b>. Clients can log too, and the result shows in both apps.</p></details>
+      <details id="hevy"><summary>Moving logs from Hevy</summary><p>Export the CSV file from Hevy, then open that client: <b>⋯ → Import from Hevy</b>.</p></details>
+      <details id="tanpa-sinyal"><summary>No signal at the gym.</summary><p>Keep logging. Data is kept on the phone and sent when the signal is back. Don&#39;t log out before it is sent.</p></details>
+    </div>
+    <h2 id="pesan">Messages &amp; notifications</h2>
+    <div class="faq">
+      <details id="pesan-otomatis"><summary>Does the app send WhatsApp messages to clients?</summary><p>Not by itself. The app prepares the message and you send it from the bell at the top. Turn it on in <b>Settings → Client Reminders</b> (from the Starter plan).</p></details>
+      <details id="notifikasi-klien"><summary>Which reminders does a client get?</summary><p>The evening before a session and 2 hours before it, and when a session is booked, moved, cancelled or finished. Clients turn this on in their own app. Their <b>I&#39;ll be there</b> shows as a tick in <b>Schedule</b>.</p></details>
+      <details id="notifikasi"><summary>Turning on notifications</summary><p><b>Settings → Notifications</b>, then turn on <b>Notifications on this device</b>. Repeat on each phone or laptop.</p></details>
+      <details id="notifikasi-iphone"><summary>Notifications don&#39;t show on iPhone.</summary><p>Open the panel in Safari, tap Share → <b>Add to Home Screen</b>. Open it from that icon, then turn on notifications.</p></details>
+    </div>
+    <h2 id="paket">XNK plans</h2>
+    <div class="faq">
+      <details id="masa-coba"><summary>What happens after the 14-day trial?</summary><p>Your account moves to Free: 3 active clients and the core features. No data is deleted. See <a href="/en/#harga">all plans</a>.</p></details>
+      <details id="bayar"><summary>How do I pay for a plan?</summary><p><b>Settings → Account → Pay / upgrade</b>. Pay by PayPal or Wise, then upload the proof. It is usually checked within 24 hours.</p></details>
+      <details id="klien-lebih"><summary>I have more clients than my plan allows.</summary><p>You have 3 days to pick the clients who stay active. The others are put on hold, their data is safe, and they come back when you upgrade.</p></details>
+    </div>
+    <h2 id="data">Data</h2>
+    <div class="faq">
+      <details id="unduh"><summary>Downloading all data</summary><p><b>Settings → Account → Download my data</b>. You get one Excel file. Progress photos are not included.</p></details>
+      <details id="siapa-lihat"><summary>Who can see my clients&#39; data?</summary><p>No coach outside your business can. More in the <a href="/en/privacy/">Privacy Policy</a>.</p></details>
+    </div>
+    <div class="chat" id="chat"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg><div><b>Still stuck?</b><p>During the trial and on paid plans, chat with us from the panel: <b>Settings → Account → Chat with XNK</b>.</p></div></div>
+  </article>
+</main>
+
+<footer class="foot"><div class="wrap"><span>© XNK Coach</span><a href="/en/help/">Help</a><a href="/en/terms/">Terms of Service</a><a href="/en/privacy/">Privacy Policy</a><a href="/en/signup/">Sign up</a><a href="/en/">Home</a></div></footer>
+<script>
+// A link to one question (/bantuan/#lupa-pin) opens it.
+(function () {
+  function open() {
+    var id = decodeURIComponent(location.hash.slice(1)), el = id && document.getElementById(id);
+    if (el && el.tagName === 'DETAILS') { el.open = true; el.scrollIntoView(); }
+  }
+  addEventListener('hashchange', open);
+  open();
+})();
+</script>
+</body>
+</html>

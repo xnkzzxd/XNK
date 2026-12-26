@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sign up as a coach · XNK Coach</title>
+<meta name="description" content="Create your XNK Coach account in minutes: your own page, schedule, booking and client progress. 14 days of Pro free, then the Free plan.">
+<link rel="canonical" href="https://xnkcoach.id/en/signup/">
+<link rel="alternate" hreflang="id" href="https://xnkcoach.id/daftar/">
+<link rel="alternate" hreflang="en" href="https://xnkcoach.id/en/signup/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="XNK Coach">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Sign up as a coach · XNK Coach">
+<meta property="og:description" content="Create your XNK Coach account in minutes: your own page, schedule, booking and client progress. 14 days of Pro free, then the Free plan.">
+<meta property="og:url" content="https://xnkcoach.id/en/signup/">
+<meta property="og:image" content="https://xnkcoach.id/img/og/daftar.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sign up for XNK Coach: 14 days of Pro free">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://xnkcoach.id/img/og/daftar.jpg">
+<meta name="twitter:title" content="Sign up as a coach · XNK Coach">
+<meta name="twitter:description" content="Create your XNK Coach account in minutes: your own page, schedule, booking and client progress. 14 days of Pro free, then the Free plan.">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="preload" href="/fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* T-3173: shared look of xnkcoach.id/daftar, /syarat, /privasi (inlined by build-xnkcoach.js). Same tokens, fonts and
+   buttons as the XNK Coach landing (xnk-library/hub-site/index.html). No pill-shaped buttons, no endless animation. */
+@font-face { font-family: "Inter Tight"; src: url("/fonts/inter-tight.woff2") format("woff2"); font-weight: 600 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 500 700; font-style: normal; font-display: swap; }
+:root {
+  color-scheme: light dark;
+  --bg:#fafaf9; --fg:#0b0b0b; --mut:#5f5f5b; --line:#e2e2de; --card:#fff; --soft:#f0f0ed;
+  --ink:#0b0b0b; --on-ink:#fff; --band:#0b0b0b; --on-band:#f5f5f3; --band-mut:#a3a39e; --band-line:#2e2e2c;
+  --red:#d91f26; --ok:#1d7a3a; --bad:#c5221f;
+  --display:"Inter Tight", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ease:cubic-bezier(.2,.75,.2,1);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#0b0b0b; --fg:#f5f5f3; --mut:#a3a39e; --line:#2a2a28; --card:#151514; --soft:#1d1d1c;
+    --ink:#f5f5f3; --on-ink:#0b0b0b; --band:#000; --band-line:#262624; --red:#ff4b52; --ok:#6fd08c; --bad:#ff8a80; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: hidden; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--display); letter-spacing: -.02em; }
+.wrap { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left)); }
+.mut { color: var(--mut); }
+.kicker { font-family: var(--mono); font-size: .76rem; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); margin: 0 0 .6rem; }
+svg.i { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* Top bar */
+.top { position: sticky; top: 0; z-index: 10; background: var(--band); color: var(--on-band); padding-top: env(safe-area-inset-top); }
+.top .wrap { display: flex; align-items: center; gap: 1rem; min-height: 3.75rem; }
+.brand { display: flex; align-items: center; gap: .6rem; font-family: var(--display); font-weight: 800; font-size: 1.15rem; text-decoration: none; }
+.brand img { width: 2.1rem; height: 2.1rem; border-radius: .6rem; }
+.top .links { margin-left: auto; display: flex; gap: .5rem; }
+
+/* Buttons (rounded rectangles, never pills) */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.9rem; padding: .6rem 1.25rem; border-radius: .85rem;
+  border: 1px solid var(--ink); background: var(--ink); color: var(--on-ink); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+  transition: transform .2s var(--ease), opacity .2s; }
+.btn.ghost { background: transparent; color: var(--fg); border-color: var(--line); }
+.top .btn.ghost { color: var(--on-band); border-color: var(--band-line); }
+.btn.big { min-height: 3.25rem; font-size: 1.02rem; }
+.btn.wide { width: 100%; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.link { background: none; border: 0; padding: .5rem 0; min-height: 2.75rem; font: inherit; font-weight: 650; color: var(--fg); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+@media (hover: hover) { .btn:not([disabled]):hover { transform: translateY(-1px); } }
+
+/* Footer */
+.foot { border-top: 1px solid var(--line); margin-top: 3rem; padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom)); font-size: .9rem; color: var(--mut); }
+.foot .wrap { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; }
+.foot a { color: var(--mut); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+body > main { flex: 1; width: 100%; }
+.foot { margin-top: 1.5rem; }
+/* Sign-up (T-3173). Phone: one column; from 900 px the short "what you get" column sits left of the form. */
+.page { display: grid; gap: 1.5rem; padding-top: 1.5rem; padding-bottom: 1rem; }
+@media (min-width: 900px) { .page { grid-template-columns: minmax(0, 1fr) minmax(0, 30rem); gap: 3rem; padding-top: 3rem; align-items: start; } }
+.intro h1 { font-size: clamp(2rem, 6vw, 3.2rem); font-weight: 800; line-height: 1.02; margin: 0 0 .8rem; }
+.intro p { margin: 0 0 1rem; max-width: 34rem; }
+.gets { list-style: none; padding: 0; margin: 1.2rem 0 0; display: grid; gap: .7rem; }
+.gets li { display: flex; gap: .7rem; align-items: flex-start; }
+.gets svg { margin-top: .2rem; }
+.gets svg { margin-top: .15rem; }
+@media (max-width: 899px) { .gets { display: none; } .intro h1 { font-size: 2rem; } .page { gap: 1rem; } }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 1.1rem; padding: 1.25rem; }
+@media (min-width: 900px) { .card { padding: 1.75rem; position: sticky; top: 5rem; } }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem; margin: 0 0 1rem; }
+.steps i { display: block; height: .3rem; border-radius: .2rem; background: var(--line); }
+.steps i.on { background: var(--fg); }
+.step h2 { font-size: 1.35rem; font-weight: 800; margin: 0 0 .1rem; line-height: 1.15; }
+.step > p.mut { margin: 0 0 .5rem; font-size: .95rem; }
+label { display: block; font-weight: 650; font-size: .92rem; margin: .8rem 0 .3rem; }
+label em { font-style: normal; font-weight: 400; color: var(--mut); }
+.row { display: flex; align-items: center; border: 1px solid var(--line); border-radius: .75rem; background: var(--bg); overflow: hidden; }
+.row:focus-within { border-color: var(--fg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--fg) 12%, transparent); }
+.row.bad { border-color: var(--bad); }
+.row span.pre { padding: 0 0 0 .8rem; color: var(--mut); white-space: nowrap; font-size: 1rem; }
+input { flex: 1; min-width: 0; width: 100%; border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 1rem; padding: .8rem; outline: 0; min-height: 2.9rem; }
+.row input:focus-visible { outline: 0; }   /* the .row ring shows focus; the global red outline was clipped to a bar */
+.row span.pre + input { padding-left: .05rem; }
+input.code { font-family: var(--mono); font-size: 1.6rem; letter-spacing: .4em; text-align: center; padding: .7rem .5rem; }
+.hint { font-size: .88rem; color: var(--mut); margin: .3rem 0 0; min-height: 1.3rem; display: flex; gap: .35rem; align-items: center; }
+.hint.ok { color: var(--ok); }
+.hint.bad { color: var(--bad); }
+.hint svg { width: 1rem; height: 1rem; }
+.two { display: grid; gap: 0 .8rem; }
+@media (min-width: 520px) { .two { grid-template-columns: 1fr 1fr; } }
+.agree { display: flex; gap: .7rem; align-items: flex-start; margin: 1.2rem 0 0; font-weight: 400; font-size: .95rem; cursor: pointer; }
+.agree input { flex: none; width: 1.35rem; height: 1.35rem; min-height: 0; margin: .1rem 0 0; padding: 0; accent-color: var(--fg); }
+.ts { margin: 1rem 0 0; min-height: 65px; }
+.err { margin: 1rem 0 0; padding: .7rem .9rem; border-radius: .75rem; background: color-mix(in srgb, var(--bad) 10%, transparent); color: var(--bad); font-size: .95rem; }
+.err:empty { display: none; }
+.acts { display: flex; gap: .6rem; margin-top: 1.3rem; align-items: center; }
+.acts .btn:last-child { flex: 1; }
+.note { font-size: .88rem; color: var(--mut); margin: .9rem 0 0; }
+.done-links { display: grid; gap: .6rem; margin: 1rem 0 0; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: .25rem .9rem; margin: 1rem 0 0; padding: .9rem 1rem; background: var(--soft); border-radius: .85rem; font-size: .95rem; }
+.kv dt { color: var(--mut); }
+.kv dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.copy { display: flex; gap: .5rem; align-items: stretch; }
+.copy .row { flex: 1; }
+.copy input { font-size: .95rem; }
+.copy .btn { flex: none; padding: .6rem .9rem; }
+[hidden] { display: none !important; }
+.closed { text-align: left; }
+.row select { flex: 1; min-width: 0; width: 100%; border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 1rem; padding: .8rem; outline: 0; min-height: 2.9rem; }
+.row select:focus-visible { outline: 0; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://xnkcoach.id/en/signup/","url":"https://xnkcoach.id/en/signup/","name":"Sign up as a coach","inLanguage":"en","isPartOf":{"@id":"https://xnkcoach.id/#website"},"about":{"@id":"https://xnkcoach.id/#app"},"primaryImageOfPage":"https://xnkcoach.id/img/og/daftar.jpg"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://xnkcoach.id/en/"},{"@type":"ListItem","position":2,"name":"Sign up as a coach","item":"https://xnkcoach.id/en/signup/"}]}</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+</svg>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/en/"><img src="/img/logo-64.png" alt="" width="64" height="64">XNK Coach</a>
+    <div class="links"><a class="btn ghost" href="/en/#masuk">Log in</a></div>
+  </div>
+</header>
+
+<main class="wrap page">
+  <section class="intro">
+    <p class="kicker">Coach sign-up</p>
+    <h1>Try Pro free for 14 days.</h1>
+    <p>No card. Then it moves to <b>Free</b> (3 clients) by itself; your data stays.</p>
+    <ul class="gets">
+      <li><svg class="i"><use href="#i-check"/></svg><b>Clients book themselves</b></li>
+      <li><svg class="i"><use href="#i-check"/></svg><b>Log workouts and progress</b></li>
+      <li><svg class="i"><use href="#i-check"/></svg><b>Automatic session reminders</b></li>
+      <li><svg class="i"><use href="#i-check"/></svg><b>On phone and laptop</b></li>
+    </ul>
+  </section>
+
+  <section class="card" aria-live="polite">
+    <div class="steps" id="bar" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+    <form class="step" id="s1" novalidate>
+      <h2>About you</h2>
+      <label for="f-name">Coach / business name</label>
+      <div class="row"><input id="f-name" autocomplete="name" maxlength="60" placeholder="For example: Coach Sam" required></div>
+      <label for="f-country">Country</label>
+      <div class="row"><select id="f-country" autocomplete="country" required><option value="">Choose your country</option><option value="AF" data-dial="93">Afghanistan</option><option value="AX" data-dial="358">Åland Islands</option><option value="AL" data-dial="355">Albania</option><option value="DZ" data-dial="213">Algeria</option><option value="AS" data-dial="1">American Samoa</option><option value="AD" data-dial="376">Andorra</option><option value="AO" data-dial="244">Angola</option><option value="AI" data-dial="1">Anguilla</option><option value="AG" data-dial="1">Antigua &amp; Barbuda</option><option value="AR" data-dial="54">Argentina</option><option value="AM" data-dial="374">Armenia</option><option value="AW" data-dial="297">Aruba</option><option value="AC" data-dial="247">Ascension Island</option><option value="AU" data-dial="61">Australia</option><option value="AT" data-dial="43">Austria</option><option value="AZ" data-dial="994">Azerbaijan</option><option value="BS" data-dial="1">Bahamas</option><option value="BH" data-dial="973">Bahrain</option><option value="BD" data-dial="880">Bangladesh</option><option value="BB" data-dial="1">Barbados</option><option value="BY" data-dial="375">Belarus</option><option value="BE" data-dial="32">Belgium</option><option value="BZ" data-dial="501">Belize</option><option value="BJ" data-dial="229">Benin</option><option value="BM" data-dial="1">Bermuda</option><option value="BT" data-dial="975">Bhutan</option><option value="BO" data-dial="591">Bolivia</option><option value="BA" data-dial="387">Bosnia &amp; Herzegovina</option><option value="BW" data-dial="267">Botswana</option><option value="BR" data-dial="55">Brazil</option><option value="IO" data-dial="246">British Indian Ocean Territory</option><option value="VG" data-dial="1">British Virgin Islands</option><option value="BN" data-dial="673">Brunei</option><option value="BG" data-dial="359">Bulgaria</option><option value="BF" data-dial="226">Burkina Faso</option><option value="BI" data-dial="257">Burundi</option><option value="KH" data-dial="855">Cambodia</option><option value="CM" data-dial="237">Cameroon</option><option value="CA" data-dial="1">Canada</option><option value="CV" data-dial="238">Cape Verde</option><option value="BQ" data-dial="599">Caribbean Netherlands</option><option value="KY" data-dial="1">Cayman Islands</option><option value="CF" data-dial="236">Central African Republic</option><option value="TD" data-dial="235">Chad</option><option value="CL" data-dial="56">Chile</option><option value="CN" data-dial="86">China</option><option value="CX" data-dial="61">Christmas Island</option><option value="CC" data-dial="61">Cocos (Keeling) Islands</option><option value="CO" data-dial="57">Colombia</option><option value="KM" data-dial="269">Comoros</option><option value="CG" data-dial="242">Congo - Brazzaville</option><option value="CD" data-dial="243">Congo - Kinshasa</option><option value="CK" data-dial="682">Cook Islands</option><option value="CR" data-dial="506">Costa Rica</option><option value="CI" data-dial="225">Côte d’Ivoire</option><option value="HR" data-dial="385">Croatia</option><option value="CU" data-dial="53">Cuba</option><option value="CW" data-dial="599">Curaçao</option><option value="CY" data-dial="357">Cyprus</option><option value="CZ" data-dial="420">Czechia</option><option value="DK" data-dial="45">Denmark</option><option value="DJ" data-dial="253">Djibouti</option><option value="DM" data-dial="1">Dominica</option><option value="DO" data-dial="1">Dominican Republic</option><option value="EC" data-dial="593">Ecuador</option><option value="EG" data-dial="20">Egypt</option><option value="SV" data-dial="503">El Salvador</option><option value="GQ" data-dial="240">Equatorial Guinea</option><option value="ER" data-dial="291">Eritrea</option><option value="EE" data-dial="372">Estonia</option><option value="SZ" data-dial="268">Eswatini</option><option value="ET" data-dial="251">Ethiopia</option><option value="FK" data-dial="500">Falkland Islands</option><option value="FO" data-dial="298">Faroe Islands</option><option value="FJ" data-dial="679">Fiji</option><option value="FI" data-dial="358">Finland</option><option value="FR" data-dial="33">France</option><option value="GF" data-dial="594">French Guiana</option><option value="PF" data-dial="689">French Polynesia</option><option value="GA" data-dial="241">Gabon</option><option value="GM" data-dial="220">Gambia</option><option value="GE" data-dial="995">Georgia</option><option value="DE" data-dial="49">Germany</option><option value="GH" data-dial="233">Ghana</option><option value="GI" data-dial="350">Gibraltar</option><option value="GR" data-dial="30">Greece</option><option value="GL" data-dial="299">Greenland</option><option value="GD" data-dial="1">Grenada</option><option value="GP" data-dial="590">Guadeloupe</option><option value="GU" data-dial="1">Guam</option><option value="GT" data-dial="502">Guatemala</option><option value="GG" data-dial="44">Guernsey</option><option value="GN" data-dial="224">Guinea</option><option value="GW" data-dial="245">Guinea-Bissau</option><option value="GY" data-dial="592">Guyana</option><option value="HT" data-dial="509">Haiti</option><option value="HN" data-dial="504">Honduras</option><option value="HK" data-dial="852">Hong Kong SAR China</option><option value="HU" data-dial="36">Hungary</option><option value="IS" data-dial="354">Iceland</option><option value="IN" data-dial="91">India</option><option value="IR" data-dial="98">Iran</option><option value="IQ" data-dial="964">Iraq</option><option value="IE" data-dial="353">Ireland</option><option value="IM" data-dial="44">Isle of Man</option><option value="IL" data-dial="972">Israel</option><option value="IT" data-dial="39">Italy</option><option value="JM" data-dial="1">Jamaica</option><option value="JP" data-dial="81">Japan</option><option value="JE" data-dial="44">Jersey</option><option value="JO" data-dial="962">Jordan</option><option value="KZ" data-dial="7">Kazakhstan</option><option value="KE" data-dial="254">Kenya</option><option value="KI" data-dial="686">Kiribati</option><option value="XK" data-dial="383">Kosovo</option><option value="KW" data-dial="965">Kuwait</option><option value="KG" data-dial="996">Kyrgyzstan</option><option value="LA" data-dial="856">Laos</option><option value="LV" data-dial="371">Latvia</option><option value="LB" data-dial="961">Lebanon</option><option value="LS" data-dial="266">Lesotho</option><option value="LR" data-dial="231">Liberia</option><option value="LY" data-dial="218">Libya</option><option value="LI" data-dial="423">Liechtenstein</option><option value="LT" data-dial="370">Lithuania</option><option value="LU" data-dial="352">Luxembourg</option><option value="MO" data-dial="853">Macao SAR China</option><option value="MG" data-dial="261">Madagascar</option><option value="MW" data-dial="265">Malawi</option><option value="MY" data-dial="60">Malaysia</option><option value="MV" data-dial="960">Maldives</option><option value="ML" data-dial="223">Mali</option><option value="MT" data-dial="356">Malta</option><option value="MH" data-dial="692">Marshall Islands</option><option value="MQ" data-dial="596">Martinique</option><option value="MR" data-dial="222">Mauritania</option><option value="MU" data-dial="230">Mauritius</option><option value="YT" data-dial="262">Mayotte</option><option value="MX" data-dial="52">Mexico</option><option value="FM" data-dial="691">Micronesia</option><option value="MD" data-dial="373">Moldova</option><option value="MC" data-dial="377">Monaco</option><option value="MN" data-dial="976">Mongolia</option><option value="ME" data-dial="382">Montenegro</option><option value="MS" data-dial="1">Montserrat</option><option value="MA" data-dial="212">Morocco</option><option value="MZ" data-dial="258">Mozambique</option><option value="MM" data-dial="95">Myanmar (Burma)</option><option value="NA" data-dial="264">Namibia</option><option value="NR" data-dial="674">Nauru</option><option value="NP" data-dial="977">Nepal</option><option value="NL" data-dial="31">Netherlands</option><option value="NC" data-dial="687">New Caledonia</option><option value="NZ" data-dial="64">New Zealand</option><option value="NI" data-dial="505">Nicaragua</option><option value="NE" data-dial="227">Niger</option><option value="NG" data-dial="234">Nigeria</option><option value="NU" data-dial="683">Niue</option><option value="NF" data-dial="672">Norfolk Island</option><option value="KP" data-dial="850">North Korea</option><option value="MK" data-dial="389">North Macedonia</option><option value="MP" data-dial="1">Northern Mariana Islands</option><option value="NO" data-dial="47">Norway</option><option value="OM" data-dial="968">Oman</option><option value="PK" data-dial="92">Pakistan</option><option value="PW" data-dial="680">Palau</option><option value="PS" data-dial="970">Palestinian Territories</option><option value="PA" data-dial="507">Panama</option><option value="PG" data-dial="675">Papua New Guinea</option><option value="PY" data-dial="595">Paraguay</option><option value="PE" data-dial="51">Peru</option><option value="PH" data-dial="63">Philippines</option><option value="PL" data-dial="48">Poland</option><option value="PT" data-dial="351">Portugal</option><option value="PR" data-dial="1">Puerto Rico</option><option value="QA" data-dial="974">Qatar</option><option value="RE" data-dial="262">Réunion</option><option value="RO" data-dial="40">Romania</option><option value="RU" data-dial="7">Russia</option><option value="RW" data-dial="250">Rwanda</option><option value="WS" data-dial="685">Samoa</option><option value="SM" data-dial="378">San Marino</option><option value="ST" data-dial="239">São Tomé &amp; Príncipe</option><option value="SA" data-dial="966">Saudi Arabia</option><option value="SN" data-dial="221">Senegal</option><option value="RS" data-dial="381">Serbia</option><option value="SC" data-dial="248">Seychelles</option><option value="SL" data-dial="232">Sierra Leone</option><option value="SG" data-dial="65">Singapore</option><option value="SX" data-dial="1">Sint Maarten</option><option value="SK" data-dial="421">Slovakia</option><option value="SI" data-dial="386">Slovenia</option><option value="SB" data-dial="677">Solomon Islands</option><option value="SO" data-dial="252">Somalia</option><option value="ZA" data-dial="27">South Africa</option><option value="KR" data-dial="82">South Korea</option><option value="SS" data-dial="211">South Sudan</option><option value="ES" data-dial="34">Spain</option><option value="LK" data-dial="94">Sri Lanka</option><option value="BL" data-dial="590">St. Barthélemy</option><option value="SH" data-dial="290">St. Helena</option><option value="KN" data-dial="1">St. Kitts &amp; Nevis</option><option value="LC" data-dial="1">St. Lucia</option><option value="MF" data-dial="590">St. Martin</option><option value="PM" data-dial="508">St. Pierre &amp; Miquelon</option><option value="VC" data-dial="1">St. Vincent &amp; Grenadines</option><option value="SD" data-dial="249">Sudan</option><option value="SR" data-dial="597">Suriname</option><option value="SJ" data-dial="47">Svalbard &amp; Jan Mayen</option><option value="SE" data-dial="46">Sweden</option><option value="CH" data-dial="41">Switzerland</option><option value="SY" data-dial="963">Syria</option><option value="TW" data-dial="886">Taiwan</option><option value="TJ" data-dial="992">Tajikistan</option><option value="TZ" data-dial="255">Tanzania</option><option value="TH" data-dial="66">Thailand</option><option value="TL" data-dial="670">Timor-Leste</option><option value="TG" data-dial="228">Togo</option><option value="TK" data-dial="690">Tokelau</option><option value="TO" data-dial="676">Tonga</option><option value="TT" data-dial="1">Trinidad &amp; Tobago</option><option value="TA" data-dial="290">Tristan da Cunha</option><option value="TN" data-dial="216">Tunisia</option><option value="TR" data-dial="90">Türkiye</option><option value="TM" data-dial="993">Turkmenistan</option><option value="TC" data-dial="1">Turks &amp; Caicos Islands</option><option value="TV" data-dial="688">Tuvalu</option><option value="VI" data-dial="1">U.S. Virgin Islands</option><option value="UG" data-dial="256">Uganda</option><option value="UA" data-dial="380">Ukraine</option><option value="AE" data-dial="971">United Arab Emirates</option><option value="GB" data-dial="44">United Kingdom</option><option value="US" data-dial="1">United States</option><option value="UY" data-dial="598">Uruguay</option><option value="UZ" data-dial="998">Uzbekistan</option><option value="VU" data-dial="678">Vanuatu</option><option value="VA" data-dial="39">Vatican City</option><option value="VE" data-dial="58">Venezuela</option><option value="VN" data-dial="84">Vietnam</option><option value="WF" data-dial="681">Wallis &amp; Futuna</option><option value="EH" data-dial="212">Western Sahara</option><option value="YE" data-dial="967">Yemen</option><option value="ZM" data-dial="260">Zambia</option><option value="ZW" data-dial="263">Zimbabwe</option><option value="ID" data-dial="62">Indonesia</option></select></div>
+      <label for="f-wa">WhatsApp</label>
+      <div class="row"><input id="f-wa" type="tel" inputmode="tel" autocomplete="tel" placeholder="Phone number" required></div>
+      <label for="f-email">Email</label>
+      <div class="row"><input id="f-email" type="email" inputmode="email" autocomplete="email" placeholder="name@email.com" required></div>
+      <p class="err" role="alert"></p>
+      <div class="acts"><button class="btn big" type="submit">Next <svg class="i"><use href="#i-arrow"/></svg></button></div>
+    </form>
+
+    <form class="step" id="s2" novalidate hidden>
+      <h2>Your page</h2>
+      <label for="f-slug">Address</label>
+      <div class="row" id="slug-row"><span class="pre">xnkcoach.id/</span><input id="f-slug" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="your-name" required></div>
+      <p class="hint" id="slug-hint"></p>
+      <div class="two">
+        <div><label for="f-place">Place <em>(optional)</em></label>
+          <div class="row"><input id="f-place" maxlength="60" placeholder="Gym name"></div></div>
+        <div><label for="f-city">City</label>
+          <div class="row"><input id="f-city" maxlength="40" autocomplete="address-level2" placeholder="London" required></div></div>
+      </div>
+      <label class="agree"><input id="f-online" type="checkbox"><span>I also coach online</span></label>
+      <p class="err" role="alert"></p>
+      <div class="acts"><button class="btn ghost big" type="button" data-back>Back</button><button class="btn big" type="submit">Next <svg class="i"><use href="#i-arrow"/></svg></button></div>
+    </form>
+
+    <form class="step" id="s3" novalidate hidden>
+      <h2>Panel PIN</h2>
+      <div class="two">
+        <div><label for="f-pin">6-digit PIN</label>
+          <div class="row"><input id="f-pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="\d{6}" required></div></div>
+        <div><label for="f-pin2">Repeat PIN</label>
+          <div class="row"><input id="f-pin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="\d{6}" required></div></div>
+      </div>
+      <label class="agree"><input id="f-agree" type="checkbox"><span>I agree to the <a href="/en/terms/" target="_blank" rel="noopener">Terms</a> and <a href="/en/privacy/" target="_blank" rel="noopener">Privacy</a>.</span></label>
+      <div class="ts" id="ts"></div>
+      <p class="err" role="alert"></p>
+      <div class="acts"><button class="btn ghost big" type="button" data-back>Back</button><button class="btn big" type="submit" id="send">Send code</button></div>
+    </form>
+
+    <form class="step" id="s4" novalidate hidden>
+      <h2>Check your email</h2>
+      <p class="mut" id="sent-to">Code sent.</p>
+      <label for="f-code" class="vh">Code from the email</label>
+      <div class="row"><input id="f-code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" required></div>
+      <p class="hint">Or open the link in the email. Valid for 30 minutes.</p>
+      <p class="err" role="alert"></p>
+      <div class="acts"><button class="btn big wide" type="submit" id="make">Create account</button></div>
+      <p class="note"><button class="link" type="button" id="resend">Send again</button> · <button class="link" type="button" id="edit-mail">Change email</button></p>
+    </form>
+
+    <div class="step" id="s5" hidden>
+      <h2>Account ready.</h2>
+      <dl class="kv">
+        <dt>Plan</dt><dd id="d-plan">Pro free for 14 days</dd>
+        <dt>Panel</dt><dd id="d-page">coach.xnkcoach.id/</dd>
+      </dl>
+      <div class="done-links">
+        <a class="btn big wide" id="d-panel" href="#">Open panel <svg class="i"><use href="#i-arrow"/></svg></a>
+        <label for="d-klien" style="margin-bottom:0">Client link</label>
+        <div class="copy"><div class="row"><input id="d-klien" readonly></div><button class="btn ghost" type="button" id="d-copy" aria-label="Copy client link"><svg class="i"><use href="#i-copy"/></svg>Copy</button></div>
+      </div>
+    </div>
+
+    <div class="step closed" id="s0" hidden>
+      <h2>Sign-up is not open yet.</h2>
+      <div class="acts"><a class="btn big" href="/#daftar">To the front page</a></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot"><div class="wrap"><span>© XNK Coach</span><a href="/en/help/">Help</a><a href="/en/terms/">Terms of Service</a><a href="/en/privacy/">Privacy Policy</a><a href="/en/">Home</a></div></footer>
+
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+<script>
+(function () {
+  'use strict';
+  var API = 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/_signup';          // POST {op, ...} to the engine (adapters/signup.js), text/plain: no preflight
+  var SITEKEY = '0x4AAAAAAGtD_q-Y4KSdXl2G';
+  var $ = function (id) { return document.getElementById(id); };
+  var ajak = (new URLSearchParams(location.search).get('ajak') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+  var form = {}, pend = null, tsId = null, tsToken = '', slugTimer = 0, slugSeq = 0, slugFree = false, slugEdited = false;
+
+  function call(body) {
+    return fetch(API, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(Object.assign({ lang: 'en' }, body)) })
+      .then(function (r) { return r.json(); })
+      .catch(function () { return { ok: false, error: 'Not connected. Check your internet and try again.' }; });
+  }
+  function show(n) {
+    for (var i = 0; i <= 5; i++) $('s' + i).hidden = i !== n;
+    var bars = $('bar').children;
+    for (var j = 0; j < bars.length; j++) bars[j].className = j < n || n === 5 ? 'on' : '';
+    $('bar').hidden = n === 0;
+    if (n === 3) renderTs();
+    var first = $('s' + n).querySelector('input:not([readonly]):not([type=checkbox])');
+    if (first && matchMedia('(min-width: 900px)').matches) first.focus();
+    if (n > 1 && $('s' + n).getBoundingClientRect().top < 0) $('s' + n).scrollIntoView({ block: 'start' });
+  }
+  function errOf(n, msg) { $('s' + n).querySelector('.err').textContent = msg || ''; }
+  function busy(btn, on, label) {
+    if (!btn) return;
+    if (on) { btn.dataset.label = btn.innerHTML; btn.textContent = label || 'One moment…'; btn.disabled = true; }
+    else { if (btn.dataset.label) btn.innerHTML = btn.dataset.label; btn.disabled = false; }
+  }
+  function slugFrom(name) {
+    return String(name || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
+      .replace(/\bcoach\b/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30).replace(/-+$/, '');
+  }
+  function waOk(v) { var raw = String(v).trim(), d = raw.replace(/\D/g, ''), o = $('f-country').selectedOptions[0];
+    if (/^\+/.test(raw)) { } else if (/^00/.test(d)) d = d.slice(2); else { if (!o || !o.value) return false; d = o.dataset.dial + d.replace(/^0+/, ''); }
+    return /^62/.test(d) ? /^62\d{8,13}$/.test(d) : /^[1-9]\d{7,14}$/.test(d); }
+  (function () { var r = ((navigator.languages && navigator.languages[0]) || navigator.language || '').split('-')[1], s = $('f-country');
+    if (r && s.querySelector('option[value="' + r.toUpperCase() + '"]')) s.value = r.toUpperCase(); })();
+
+  // Step 1
+  $('s1').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = $('f-name').value.trim(), wa = $('f-wa').value.trim(), email = $('f-email').value.trim();
+    if (name.length < 2) return errOf(1, 'Fill in a name (at least 2 characters).');
+    if (!$('f-country').value) return errOf(1, 'Choose your country.');
+    if (!waOk(wa)) return errOf(1, 'That WhatsApp number is not valid.');
+    if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[a-zA-Z]{2,}$/.test(email)) return errOf(1, 'That email address is not valid.');
+    errOf(1, '');
+    form.name = name; form.wa = wa; form.email = email; form.country = $('f-country').value;
+    if (!slugEdited) { $('f-slug').value = slugFrom(name); checkSlug(); }
+    show(2);
+  });
+
+  // Step 2: address checked while typing
+  function slugHint(cls, icon, text) {
+    var h = $('slug-hint');
+    h.className = 'hint' + (cls ? ' ' + cls : '');
+    h.innerHTML = (icon ? '<svg class="i" aria-hidden="true"><use href="#i-' + icon + '"/></svg>' : '') + '<span></span>';
+    h.lastChild.textContent = text;
+    $('slug-row').classList.toggle('bad', cls === 'bad');
+  }
+  function checkSlug() {
+    var s = $('f-slug').value;
+    slugFree = false;
+    clearTimeout(slugTimer);
+    if (!s) return slugHint('', '', '');
+    slugHint('', '', 'Checking…');
+    var seq = ++slugSeq;
+    slugTimer = setTimeout(function () {
+      call({ op: 'check', slug: s }).then(function (r) {
+        if (seq !== slugSeq) return;
+        if (!r.ok) return slugHint('bad', 'x', r.error || 'Can\'t check yet.');
+        slugFree = r.data.free;
+        slugHint(r.data.free ? 'ok' : 'bad', r.data.free ? 'check' : 'x', r.data.free ? 'Available' : r.data.why);
+      });
+    }, 350);
+  }
+  $('f-slug').addEventListener('input', function () {
+    var v = this.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-{2,}/g, '-').replace(/^-/, '').slice(0, 30);
+    if (v !== this.value) this.value = v;
+    slugEdited = true;
+    checkSlug();
+  });
+  $('s2').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var slug = $('f-slug').value.replace(/-+$/, ''), city = $('f-city').value.trim();
+    if (!slugFree) return errOf(2, 'Choose an available address first.');
+    if (!city) return errOf(2, 'Fill in the city where you coach.');
+    errOf(2, '');
+    form.slug = slug; form.place = $('f-place').value.trim(); form.city = city; form.online = $('f-online').checked;
+    show(3);
+  });
+
+  // Step 3: PIN, consent, Turnstile, then the code is emailed
+  function renderTs() {
+    if (tsId !== null || !window.turnstile) { if (!window.turnstile) setTimeout(function () { if ($('s3').hidden === false) renderTs(); }, 400); return; }
+    tsId = window.turnstile.render('#ts', {
+      sitekey: SITEKEY, language: 'en', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+      callback: function (t) { tsToken = t; }, 'expired-callback': function () { tsToken = ''; }, 'error-callback': function () { tsToken = ''; },
+    });
+  }
+  function tsReset() { tsToken = ''; if (window.turnstile && tsId !== null) window.turnstile.reset(tsId); }
+  function pinWhy(p) {
+    if (!/^\d{6}$/.test(p)) return 'The PIN must be 6 digits.';
+    if (/^(\d)\1{5}$/.test(p)) return 'This PIN is too easy to guess (all the same digit).';
+    if ('0123456789012'.indexOf(p) >= 0 || '9876543210987'.indexOf(p) >= 0) return 'This PIN is too easy to guess (digits in a row).';
+    return '';
+  }
+  ['f-pin', 'f-pin2'].forEach(function (id) { $(id).addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); }); });
+  $('s3').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var pin = $('f-pin').value, why = pinWhy(pin);
+    if (why) return errOf(3, why);
+    if (pin !== $('f-pin2').value) return errOf(3, 'The two PINs don\'t match.');
+    if (!$('f-agree').checked) return errOf(3, 'Tick the agreement first.');
+    if (!tsToken) return errOf(3, 'Wait for the security check to finish.');
+    errOf(3, '');
+    var btn = $('send');
+    busy(btn, true, 'Sending code…');
+    var body = Object.assign({}, form, { ajak: ajak, pin: pin, agree: true, turnstile: tsToken });
+    call({ op: 'start', form: body }).then(function (r) {
+      busy(btn, false);
+      tsReset();
+      if (!r.ok) return failTo(r, 3);
+      pend = r.data;
+      $('sent-to').textContent = 'Code sent to ' + r.data.email + '.';
+      $('f-pin').value = $('f-pin2').value = '';
+      startResendWait();
+      show(4);
+    });
+  });
+  function failTo(r, here) {
+    var go = { slug: 2, email: 1, pin: 3, expired: 1, bot: 3, closed: 0 }[r.code];
+    if (go === 0) return show(0);
+    if (go != null && go !== here) { show(go); errOf(go, r.error); if (go === 2) { slugFree = false; slugHint('bad', 'x', r.error); } }
+    else errOf(here, r.error || 'Failed. Try again.');
+  }
+
+  // Step 4: the code (or the email link, below)
+  $('f-code').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); if (this.value.length === 6) $('s4').requestSubmit(); });
+  $('s4').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var code = $('f-code').value;
+    if (!/^\d{6}$/.test(code)) return errOf(4, 'Fill in the 6 digits from the email.');
+    var btn = $('make');
+    busy(btn, true, 'Creating account…');
+    call({ op: 'verify', id: pend && pend.id, code: code }).then(function (r) {
+      busy(btn, false);
+      if (!r.ok) { $('f-code').value = ''; return failTo(r, 4); }
+      done(r.data);
+    });
+  });
+  var waitUntil = 0;
+  function startResendWait() {
+    waitUntil = Date.now() + 60000;
+    var b = $('resend');
+    (function tick() {
+      var s = Math.ceil((waitUntil - Date.now()) / 1000);
+      if ($('s4').hidden && s > 0) return setTimeout(tick, 1000);
+      b.disabled = s > 0;
+      b.textContent = s > 0 ? 'Send again (' + s + ')' : 'Send again';
+      if (s > 0) setTimeout(tick, 1000);
+    })();
+  }
+  $('resend').addEventListener('click', function () {
+    if (!pend) return;
+    call({ op: 'resend', id: pend.id }).then(function (r) {
+      if (!r.ok) return failTo(r, 4);
+      errOf(4, '');
+      $('sent-to').textContent = 'New code sent to ' + r.data.email + '.';
+      startResendWait();
+    });
+  });
+  $('edit-mail').addEventListener('click', function () { pend = null; show(1); $('f-email').focus(); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-back]'), function (b) {
+    b.addEventListener('click', function () { show(Number(b.closest('.step').id.slice(1)) - 1); });
+  });
+
+  function fmtDate(iso) {
+    var m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], p = String(iso).split('-');
+    return p.length === 3 ? Number(p[2]) + ' ' + m[Number(p[1]) - 1] + ' ' + p[0] : iso;
+  }
+  function done(d) {
+    $('d-plan').textContent = 'Pro free until ' + fmtDate(d.trialUntil) + ', then Free';
+    $('d-page').textContent = String(d.panel || '').replace(/^https:\/\//, '');
+    $('d-panel').href = d.panel + '?baru';
+    $('d-klien').value = d.klien;
+    try { history.replaceState(null, '', '/en/signup/'); } catch (e) { /* ignore */ }
+    show(5);
+  }
+  $('d-copy').addEventListener('click', function () {
+    var v = $('d-klien').value, b = this;
+    var ok = function () { b.lastChild.textContent = 'Copied'; setTimeout(function () { b.lastChild.textContent = 'Copy'; }, 1800); };
+    if (navigator.clipboard) navigator.clipboard.writeText(v).then(ok, function () { $('d-klien').select(); });
+    else { $('d-klien').select(); document.execCommand('copy'); ok(); }
+  });
+
+  // Opened from the email link: ?k=<id>.<key>
+  var k = (/[?&]k=([0-9a-f]{16}\.[0-9a-f]{32})/.exec(location.search) || [])[1];
+  if (k) {
+    show(4);
+    $('sent-to').textContent = 'Creating your account…';
+    $('s4').querySelector('.row').hidden = true;
+    call({ op: 'verify', k: k }).then(function (r) {
+      if (r.ok) return done(r.data);
+      $('s4').querySelector('.row').hidden = false;
+      $('sent-to').textContent = 'This link can\'t be used.';
+      failTo(r, 4);
+    });
+  } else {
+    show(1);
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pasang aplikasi · XNK Coach</title>
+<meta name="description" content="Unduh aplikasi untuk Android, Windows, dan Mac, atau pasang di iPhone dari Safari.">
+<link rel="canonical" href="https://xnkcoach.id/aplikasi/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="XNK Coach">
+<meta property="og:locale" content="id_ID">
+<meta property="og:title" content="Pasang aplikasi · XNK Coach">
+<meta property="og:description" content="Unduh aplikasi untuk Android, Windows, dan Mac, atau pasang di iPhone dari Safari.">
+<meta property="og:url" content="https://xnkcoach.id/aplikasi/">
+<meta property="og:image" content="https://xnkcoach.id/img/og/xnkcoach.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="XNK Coach">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://xnkcoach.id/img/og/xnkcoach.jpg">
+<meta name="twitter:title" content="Pasang aplikasi · XNK Coach">
+<meta name="twitter:description" content="Unduh aplikasi untuk Android, Windows, dan Mac, atau pasang di iPhone dari Safari.">
+<link rel="alternate" hreflang="en" href="https://xnkcoach.id/en/aplikasi/">
+<link rel="alternate" hreflang="id" href="https://xnkcoach.id/aplikasi/">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<!-- The coach panel's own theme, so this page is the panel login look (owner's signature). -->
+<link rel="stylesheet" href="/aplikasi/theme.e54ebef101.css">
+<style>
+  /* Only what the panel login has no part for. Everything else is the panel's own theme file. */
+  .auth-form .auth-sub { margin: 0; height: 24px; }
+  .dl-who { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  .dl-who button { display: grid; gap: 2px; justify-items: start; padding: 14px; min-height: 44px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+  .dl-who b { font-size: var(--fs-md); line-height: 1.25; }
+  .dl-who button > span:last-child { font-size: var(--fs-sm); color: var(--fg-muted); }
+  .dl-who .active { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .dl-who .active > span:last-child { color: var(--on-ink-muted); }
+  .dl-ic { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-bottom: 8px; border-radius: 12px; border: 1px solid var(--border-strong); background: #0b0b0b; color: #fff; }
+  .dl-ic.coach { background: #fff; color: #0b0b0b; }
+  .dl-ic .logo-mark { width: 20px; height: 19px; }
+  .dl-card { display: grid; gap: 12px; margin-bottom: 20px; }
+  .dl-card .meta, .dl-row .meta { font-size: var(--fs-sm); color: var(--fg-muted); }
+  .dl-card .btn { width: 100%; text-decoration: none; }
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .steps li { display: grid; gap: 6px; align-content: start; font-size: var(--fs-2xs); line-height: 1.3; text-align: center; }
+  .steps svg { width: 100%; height: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); }
+  .steps svg text { font: 700 11px Inter, system-ui, sans-serif; }
+  .dl-list { display: flex; flex-direction: column; gap: 8px; }
+  .dl-item { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+  .dl-row { display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 10px 10px 10px 14px; }
+  .dl-row > div { flex: 1; min-width: 0; }
+  .dl-row b { display: block; line-height: 1.25; }
+  .dl-row .meta { display: block; }
+  .dl-row .btn { text-decoration: none; }
+  .q { flex: none; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 10px; background: transparent; color: var(--fg); font: inherit; font-weight: 800; cursor: pointer; }
+  .q[aria-expanded="true"] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .help { padding: 0 14px 14px; display: grid; gap: 10px; }
+  .dl-foot { margin-top: 18px; text-align: center; }
+  .dl-foot a { color: var(--fg); font-weight: 700; display: inline-block; min-height: 44px; line-height: 44px; }
+  .auth-art img.art-logo { border-radius: 22px; }
+  [hidden] { display: none !important; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://xnkcoach.id/aplikasi/","url":"https://xnkcoach.id/aplikasi/","name":"Pasang aplikasi","inLanguage":"id","isPartOf":{"@id":"https://xnkcoach.id/#website"},"about":{"@id":"https://xnkcoach.id/#app"},"primaryImageOfPage":"https://xnkcoach.id/img/og/xnkcoach.jpg"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Beranda","item":"https://xnkcoach.id/"},{"@type":"ListItem","position":2,"name":"Pasang aplikasi","item":"https://xnkcoach.id/aplikasi/"}]}</script>
+</head>
+<body>
+<div class="auth" role="main">
+  <div class="auth-form">
+    <div class="auth-logo" id="logo"><span class="logo-mark"></span></div>
+    <p class="eyebrow">XNK Coach</p>
+    <h1 class="auth-title">Pasang aplikasi</h1>
+    <p class="auth-sub" aria-hidden="true"></p>
+    <div class="dl-who" role="group" aria-label="Pilih aplikasi"><button type="button" data-role="coach" aria-pressed="false"><span class="dl-ic coach"><span class="logo-mark"></span></span><b>Saya coach</b><span>XNK Coach</span></button><button type="button" data-role="klien" aria-pressed="false"><span class="dl-ic klien"><span class="logo-mark"></span></span><b>Saya klien</b><span>XNK</span></button></div>
+    <div class="dl-card" id="main" aria-live="polite"><noscript><a href="https://github.com/xnkzzxd/XNK/releases/download/app-latest/XNK-Coach-Android.apk">XNK Coach · android</a><br><a href="https://github.com/xnkzzxd/XNK/releases/download/app-latest/XNK-Coach-Windows.msi">XNK Coach · windows</a><br><a href="https://github.com/xnkzzxd/XNK/releases/download/app-latest/XNK-Coach-macOS.dmg">XNK Coach · mac</a><br><a href="https://github.com/xnkzzxd/XNK/releases/download/app-latest/XNK-Android.apk">XNK · android</a><br><a href="https://github.com/xnkzzxd/XNK/releases/download/app-latest/XNK-Windows.msi">XNK · windows</a><br><a href="https://github.com/xnkzzxd/XNK/releases/download/app-latest/XNK-macOS.dmg">XNK · mac</a></noscript></div>
+    <div class="field" id="others"></div>
+    <p class="hint dl-foot"><a href="/en/aplikasi/" hreflang="en">English</a></p>
+  </div>
+  <div class="auth-art" aria-hidden="true">
+    <div class="art-grid"></div>
+    <div class="art-orb o3"></div>
+    <div class="art-orb o2"></div>
+    <div class="art-orb o1"></div>
+    <span class="logo-mark art-logo"></span>
+    <div class="art-caption"><b>XNK Coach</b><span>Jadwal, latihan, dan progres di satu aplikasi.</span></div>
+  </div>
+</div>
+<script>
+var XNK_APPS = {"lang":"id","xnk":true,"steps":{"android":"\u003col class=\"steps\">\u003cli>\u003csvg viewBox=\"0 0 120 96\" aria-hidden=\"true\">\u003crect x=\"8\" y=\"8\" width=\"104\" height=\"80\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--border)\"/>\u003cpath d=\"M46 20h20l10 10v24H46z\" fill=\"none\" stroke=\"var(--fg)\" stroke-width=\"2.5\"/>\u003cpath d=\"M66 20v10h10\" fill=\"none\" stroke=\"var(--fg)\" stroke-width=\"2.5\"/>\u003crect x=\"14\" y=\"60\" width=\"92\" height=\"24\" rx=\"6\" fill=\"var(--ink)\"/>\u003ctext x=\"60\" y=\"76\" text-anchor=\"middle\" fill=\"var(--on-ink)\">Buka\u003c/text>\u003c/svg>\u003cspan>1. Buka berkasnya\u003c/span>\u003c/li>\u003cli>\u003csvg viewBox=\"0 0 120 96\" aria-hidden=\"true\">\u003crect x=\"8\" y=\"8\" width=\"104\" height=\"80\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--border)\"/>\u003crect x=\"14\" y=\"24\" width=\"92\" height=\"7\" rx=\"3\" fill=\"var(--border-strong)\"/>\u003crect x=\"74\" y=\"38\" width=\"30\" height=\"16\" rx=\"8\" fill=\"var(--ink)\"/>\u003ccircle cx=\"96\" cy=\"46\" r=\"6\" fill=\"var(--on-ink)\"/>\u003crect x=\"14\" y=\"42\" width=\"52\" height=\"7\" rx=\"3\" fill=\"var(--border-strong)\"/>\u003crect x=\"14\" y=\"62\" width=\"92\" height=\"24\" rx=\"6\" fill=\"var(--ink)\"/>\u003ctext x=\"60\" y=\"78\" text-anchor=\"middle\" fill=\"var(--on-ink)\">Izinkan\u003c/text>\u003c/svg>\u003cspan>2. Izinkan dari sumber ini\u003c/span>\u003c/li>\u003cli>\u003csvg viewBox=\"0 0 120 96\" aria-hidden=\"true\">\u003crect x=\"8\" y=\"8\" width=\"104\" height=\"80\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--border)\"/>\u003crect x=\"14\" y=\"20\" width=\"92\" height=\"7\" rx=\"3\" fill=\"var(--border-strong)\"/>\u003crect x=\"14\" y=\"34\" width=\"92\" height=\"7\" rx=\"3\" fill=\"var(--border-strong)\"/>\u003crect x=\"14\" y=\"58\" width=\"92\" height=\"24\" rx=\"6\" fill=\"var(--ink)\"/>\u003ctext x=\"60\" y=\"74\" text-anchor=\"middle\" fill=\"var(--on-ink)\">Pasang\u003c/text>\u003c/svg>\u003cspan>3. Pasang\u003c/span>\u003c/li>\u003c/ol>","windows":"\u003col class=\"steps\">\u003cli>\u003csvg viewBox=\"0 0 120 96\" aria-hidden=\"true\">\u003crect x=\"8\" y=\"8\" width=\"104\" height=\"80\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--border)\"/>\u003cpath d=\"M46 20h20l10 10v24H46z\" fill=\"none\" stroke=\"var(--fg)\" stroke-width=\"2.5\"/>\u003cpath d=\"M66 20v10h10\" fill=\"none\" stroke=\"var(--fg)\" stroke-width=\"2.5\"/>\u003crect x=\"14\" y=\"60\" width=\"92\" height=\"24\" rx=\"6\" fill=\"var(--ink)\"/>\u003ctext x=\"60\" y=\"76\" text-anchor=\"middle\" fill=\"var(--on-ink)\">Buka\u003c/text>\u003c/svg>\u003cspan>1. Buka berkas .msi\u003c/span>\u003c/li>\u003cli>\u003csvg viewBox=\"0 0 120 96\" aria-hidden=\"true\">\u003crect x=\"8\" y=\"8\" width=\"104\" height=\"80\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--border)\"/>\u003crect x=\"14\" y=\"20\" width=\"92\" height=\"7\" rx=\"3\" fill=\"var(--border-strong)\"/>\u003crect x=\"14\" y=\"34\" width=\"92\" height=\"7\" rx=\"3\" fill=\"var(--border-strong)\"/>\u003crect x=\"14\" y=\"58\" width=\"92\" height=\"24\" rx=\"6\" fill=\"var(--ink)\"/>\u003ctext x=\"60\" y=\"74\" text-anchor=\"middle\" fill=\"var(--on-ink)\">More info\u003c/text>\u003c/svg>\u003cspan>2. More info (Info selengkapnya)\u003c/span>\u003c/li>\u003cli>\u003csvg viewBox=\"0 0 120 96\" aria-hidden=\"true\">\u003crect x=\"8\" y=\"8\" width=\"104\" height=\"80\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--border)\"/>\u003crect x=\"14\" y=\"20\" width=\"92\" height=\"7\" rx=\"3\" fill=\"var(--border-strong)\"/>\u003crect x=\"14\" y=\"34\" width=\"92\" height=\"7\" rx=\"3\" fill=\"var(--border-strong)\"/>\u003crect x=\"14\" y=\"58\" width=\"92\" height=\"24\" rx=\"6\" fill=\"var(--ink)\"/>\u003ctext x=\"60\" y=\"74\" text-anchor=\"middle\" fill=\"var(--on-ink)\">Run anyway\u003c/text>\u003c/svg>\u003cspan>3. Run anyway (Tetap jalankan)\u003c/span>\u003c/li>\u003c/ol>","mac":"\u003col class=\"steps\">\u003cli>\u003csvg viewBox=\"0 0 120 96\" aria-hidden=\"true\">\u003crect x=\"8\" y=\"8\" width=\"104\" height=\"80\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--border)\"/>\u003crect x=\"14\" y=\"20\" width=\"92\" height=\"7\" rx=\"3\" fill=\"var(--border-strong)\"/>\u003crect x=\"14\" y=\"34\" width=\"92\" height=\"7\" rx=\"3\" fill=\"var(--border-strong)\"/>\u003crect x=\"14\" y=\"58\" width=\"92\" height=\"24\" rx=\"6\" fill=\"var(--ink)\"/>\u003ctext x=\"60\" y=\"74\" text-anchor=\"middle\" fill=\"var(--on-ink)\">Done\u003c/text>\u003c/svg>\u003cspan>1. Buka aplikasinya, tutup peringatan\u003c/span>\u003c/li>\u003cli>\u003csvg viewBox=\"0 0 120 96\" aria-hidden=\"true\">\u003crect x=\"8\" y=\"8\" width=\"104\" height=\"80\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--border)\"/>\u003crect x=\"14\" y=\"20\" width=\"92\" height=\"7\" rx=\"3\" fill=\"var(--border-strong)\"/>\u003crect x=\"14\" y=\"34\" width=\"92\" height=\"7\" rx=\"3\" fill=\"var(--border-strong)\"/>\u003crect x=\"14\" y=\"58\" width=\"92\" height=\"24\" rx=\"6\" fill=\"var(--ink)\"/>\u003ctext x=\"60\" y=\"74\" text-anchor=\"middle\" fill=\"var(--on-ink)\">Privacy\u003c/text>\u003c/svg>\u003cspan>2. System Settings → Privacy &amp; Security\u003c/span>\u003c/li>\u003cli>\u003csvg viewBox=\"0 0 120 96\" aria-hidden=\"true\">\u003crect x=\"8\" y=\"8\" width=\"104\" height=\"80\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--border)\"/>\u003crect x=\"14\" y=\"20\" width=\"92\" height=\"7\" rx=\"3\" fill=\"var(--border-strong)\"/>\u003crect x=\"14\" y=\"34\" width=\"92\" height=\"7\" rx=\"3\" fill=\"var(--border-strong)\"/>\u003crect x=\"14\" y=\"58\" width=\"92\" height=\"24\" rx=\"6\" fill=\"var(--ink)\"/>\u003ctext x=\"60\" y=\"74\" text-anchor=\"middle\" fill=\"var(--on-ink)\">Open Anyway\u003c/text>\u003c/svg>\u003cspan>3. Open Anyway\u003c/span>\u003c/li>\u003c/ol>","ios":"\u003col class=\"steps\">\u003cli>\u003csvg viewBox=\"0 0 120 96\" aria-hidden=\"true\">\u003crect x=\"8\" y=\"8\" width=\"104\" height=\"80\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--border)\"/>\u003cpath d=\"M60 18v30M50 28l10-10 10 10M46 40h-6v20h40V40h-6\" fill=\"none\" stroke=\"var(--fg)\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\u003crect x=\"14\" y=\"64\" width=\"92\" height=\"24\" rx=\"6\" fill=\"var(--ink)\"/>\u003ctext x=\"60\" y=\"80\" text-anchor=\"middle\" fill=\"var(--on-ink)\">Bagikan\u003c/text>\u003c/svg>\u003cspan>1. Di Safari, ketuk Bagikan\u003c/span>\u003c/li>\u003cli>\u003csvg viewBox=\"0 0 120 96\" aria-hidden=\"true\">\u003crect x=\"8\" y=\"8\" width=\"104\" height=\"80\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--border)\"/>\u003crect x=\"44\" y=\"20\" width=\"32\" height=\"32\" rx=\"7\" fill=\"none\" stroke=\"var(--fg)\" stroke-width=\"2.5\"/>\u003cpath d=\"M60 28v16M52 36h16\" stroke=\"var(--fg)\" stroke-width=\"3\" stroke-linecap=\"round\"/>\u003crect x=\"14\" y=\"62\" width=\"92\" height=\"24\" rx=\"6\" fill=\"var(--ink)\"/>\u003ctext x=\"60\" y=\"78\" text-anchor=\"middle\" fill=\"var(--on-ink)\">Layar Utama\u003c/text>\u003c/svg>\u003cspan>2. Tambah ke Layar Utama\u003c/span>\u003c/li>\u003cli>\u003csvg viewBox=\"0 0 120 96\" aria-hidden=\"true\">\u003crect x=\"8\" y=\"8\" width=\"104\" height=\"80\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--border)\"/>\u003crect x=\"14\" y=\"20\" width=\"92\" height=\"7\" rx=\"3\" fill=\"var(--border-strong)\"/>\u003crect x=\"14\" y=\"34\" width=\"92\" height=\"7\" rx=\"3\" fill=\"var(--border-strong)\"/>\u003crect x=\"14\" y=\"58\" width=\"92\" height=\"24\" rx=\"6\" fill=\"var(--ink)\"/>\u003ctext x=\"60\" y=\"74\" text-anchor=\"middle\" fill=\"var(--on-ink)\">Tambah\u003c/text>\u003c/svg>\u003cspan>3. Ketuk Tambah\u003c/span>\u003c/li>\u003c/ol>"},"t":{"title":"Pasang aplikasi","desc":"Unduh aplikasi untuk Android, Windows, dan Mac, atau pasang di iPhone dari Safari.","h1":"Pasang aplikasi","who":"Pilih aplikasi","me":{"coach":"Saya coach","klien":"Saya klien"},"caption":"Jadwal, latihan, dan progres di satu aplikasi.","get":"Unduh {app} untuk {os}","download":"Unduh","others":"Perangkat lain","version":"Versi","open":"Buka","browser":"Buka di browser","help":"Cara pasang","soon":"Belum tersedia.","android":["Buka berkasnya","Izinkan dari sumber ini","Pasang"],"windows":["Buka berkas .msi","More info (Info selengkapnya)","Run anyway (Tetap jalankan)"],"mac":["Buka aplikasinya, tutup peringatan","System Settings → Privacy & Security","Open Anyway"],"ios":["Di Safari, ketuk Bagikan","Tambah ke Layar Utama","Ketuk Tambah"],"pic":{"open":"Buka","allow":"Izinkan","install":"Pasang","more":"More info","run":"Run anyway","done":"Done","privacy":"Privacy","anyway":"Open Anyway","share":"Bagikan","addHome":"Layar Utama","add":"Tambah"},"notes":{"android":"Android 7 ke atas.","windows":"Windows 10 dan 11. Diblokir tanpa tombol? Pakai dari browser.","mac":"Mac dengan chip Apple (M1 ke atas).","ios":"Tidak ada tombol Bagikan? Ketuk ⋯ dulu."},"notif":"Notifikasi hanya jalan dari ikon di Layar Utama.","iosTitle":"iPhone & iPad","other":"Perangkat ini"},"version":75,"apps":[{"role":"coach","name":"XNK Coach","home":"https://coach.xnkcoach.id/","android":{"url":"https://github.com/xnkzzxd/XNK/releases/download/app-latest/XNK-Coach-Android.apk","size":2797241},"windows":{"url":"https://github.com/xnkzzxd/XNK/releases/download/app-latest/XNK-Coach-Windows.msi","size":3575808},"mac":{"url":"https://github.com/xnkzzxd/XNK/releases/download/app-latest/XNK-Coach-macOS.dmg","size":4179003}},{"role":"klien","name":"XNK","home":"https://app.xnkcoach.id/","android":{"url":"https://github.com/xnkzzxd/XNK/releases/download/app-latest/XNK-Android.apk","size":2797237},"windows":{"url":"https://github.com/xnkzzxd/XNK/releases/download/app-latest/XNK-Windows.msi","size":3514368},"mac":{"url":"https://github.com/xnkzzxd/XNK/releases/download/app-latest/XNK-macOS.dmg","size":4081983}}]};
+function detect(ua, touch) {
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch > 1)) return 'ios';
+  if (/Android/.test(ua)) return 'android';
+  if (/Windows/.test(ua)) return 'windows';
+  if (/Macintosh|Mac OS X/.test(ua)) return 'mac';
+  return 'other';
+}
+function mb(bytes, lang) {
+  if (!(bytes > 0)) return '';
+  const s = (bytes / 1048576).toFixed(1);
+  return (lang === 'id' ? s.replace('.', ',') : s) + ' MB';
+}
+function pageScript(D) {
+  var T = D.t, os = detect(navigator.userAgent, navigator.maxTouchPoints || 0);
+  var NAMES = { android: 'Android', windows: 'Windows', mac: 'Mac', ios: T.iosTitle };
+  var q = /[?&]untuk=([a-z]+)/.exec(location.search);
+  // No ?untuk= = nobody chosen yet: show only the choice, so a client never gets the coach app by default (Zan, 24 Dec).
+  var role = q && D.apps.some(function (a) { return a.role === q[1]; }) ? q[1] : '', openHelp = '';
+  var want = { '#iphone': 'ios', '#android': 'android', '#windows': 'windows', '#mac': 'mac' }[location.hash];   // the landing's tiles
+  if (want) os = want;
+  function $(id) { return document.getElementById(id); }
+  function e(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function app() { return D.apps.filter(function (a) { return a.role === role; })[0]; }
+  function meta(f) { return [mb(f.size, D.lang), D.version ? T.version + ' ' + D.version : ''].filter(Boolean).join(' · '); }
+  function hint(s) { return '<p class="hint">' + e(s) + '</p>'; }
+  function note(o) { return hint(T.notes[o]); }
+  function label(s) { return '<span class="label">' + e(s) + '</span>'; }
+  var BIG = 'btn btn-primary btn-lg';
+  function draw() {
+    var a = app(), main = '';
+    $('main').hidden = $('others').hidden = !a;
+    if (!a) return;
+    if (os === 'ios') {
+      main = label(T.iosTitle) + D.steps.ios +
+        '<a class="' + BIG + '" href="' + e(a.home) + '">' + e(T.open + ' ' + a.name) + '</a>' + hint(T.notif) + note('ios');
+    } else if (os === 'other') {
+      main = label(T.other) + '<a class="' + BIG + '" href="' + e(a.home) + '">' + e(T.browser) + '</a>';
+    } else {
+      var f = a[os];
+      main = f ? '<a class="' + BIG + '" href="' + e(f.url) + '">' + e(T.get.replace('{app}', a.name).replace('{os}', NAMES[os])) + '</a>' + (meta(f) ? '<span class="meta">' + e(meta(f)) + '</span>' : '') + D.steps[os] + note(os)
+        : hint(T.soon) + '<a class="' + BIG + '" href="' + e(a.home) + '">' + e(T.browser) + '</a>';
+    }
+    $('main').innerHTML = main;
+    var rows = '';
+    ['android', 'windows', 'mac', 'ios'].forEach(function (o) {
+      if (o === os) return;
+      var f = o === 'ios' ? null : a[o];
+      if (o !== 'ios' && !f) return;
+      var open = openHelp === o;
+      rows += '<div class="dl-item"><div class="dl-row"><div><b>' + e(NAMES[o]) + '</b>' + (f ? '<span class="meta">' + e(mb(f.size, D.lang)) + '</span>' : '') + '</div>' +
+        '<button type="button" class="q" data-help="' + o + '" aria-expanded="' + open + '" aria-label="' + e(T.help + ' ' + NAMES[o]) + '">?</button>' +
+        (f ? '<a class="btn btn-outline btn-sm" href="' + e(f.url) + '">' + e(T.download) + '</a>' : '') + '</div>' +
+        (open ? '<div class="help">' + D.steps[o] + note(o) + (o === 'ios' ? hint(T.notif) : '') + '</div>' : '') + '</div>';
+    });
+    if (os !== 'other') rows += '<div class="dl-item"><div class="dl-row"><div><b>' + e(T.browser) + '</b></div><a class="btn btn-outline btn-sm" href="' + e(a.home) + '">' + e(T.open) + '</a></div></div>';
+    $('others').innerHTML = '<span class="label">' + e(T.others) + '</span><div class="dl-list">' + rows + '</div>';
+    var bs = document.querySelectorAll('[data-role]');
+    for (var i = 0; i < bs.length; i++) {
+      var on = bs[i].getAttribute('data-role') === a.role;
+      bs[i].setAttribute('aria-pressed', String(on));
+      bs[i].className = on ? 'active' : '';
+    }
+    // The coach apps have the white icon, the client apps the black one (same as their login pages).
+    if (D.xnk) $('logo').style.cssText = a.role === 'coach' ? 'background:#eeeeee;color:#0b0b0b' : '';
+  }
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest && ev.target.closest('[data-role],[data-help]');
+    if (!t) return;
+    if (t.hasAttribute('data-role')) { role = t.getAttribute('data-role'); try { history.replaceState(null, '', '?untuk=' + role + location.hash); } catch (x) {} }
+    else openHelp = openHelp === t.getAttribute('data-help') ? '' : t.getAttribute('data-help');
+    draw();
+  });
+  draw();
+}
+pageScript(XNK_APPS);
+</script>
+</body>
+</html>
