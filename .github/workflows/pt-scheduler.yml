@@ -104,7 +104,13 @@ jobs:
           set -o pipefail
           if clasp deploy --deploymentId "$PT_DEPLOYMENT_ID" --description "GitHub $(git rev-parse --short HEAD)" 2>&1 | tee "$RUNNER_TEMP/clasp-deploy.log"; then exit 0; fi
           if grep -q "limit of 200 versions" "$RUNNER_TEMP/clasp-deploy.log"; then
-            echo "::error title=Batas 200 versi Apps Script::Kode sudah terkirim, tapi versi baru TIDAK dibuat, jadi /exec belum berubah. Buka script.google.com → proyek PT Scheduler → Project history (ikon jam) → hapus versi lama (bukan versi yang dipakai deployment), lalu jalankan ulang workflow ini."
+            # The old Apps Script app is only a read-only backup now (Phase V: the live pages use the Supabase engine),
+            # so a full version list warns and does not stop Pages and xnkcoach.id, which wait for this run.
+            # Every other deploy error still fails.
+            MSG="Kode sudah terkirim ke cadangan Apps Script, tapi versi baru TIDAK dibuat, jadi /exec lama belum berubah. Aplikasi tetap terbit. Untuk memperbarui cadangan: script.google.com → proyek PT Scheduler → Project history (ikon jam) → hapus versi lama (bukan versi yang dipakai deployment), lalu jalankan ulang workflow ini."
+            echo "::warning title=Batas 200 versi Apps Script::$MSG"
+            printf '### ⚠️ Cadangan Apps Script tidak diperbarui (batas 200 versi)\n\n%s\n' "$MSG" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           exit 1
 
