@@ -7806,9 +7806,9 @@
   }
 
   // ── Timer istirahat, jam latihan, layar tetap menyala ─────────────────────────
-  function wlRestStart(sec) { wl.restTotal = Math.max(5, sec); wl.restUntil = Date.now() + wl.restTotal * 1000; wlRt.restEnded = false; wlSave(); wlRenderRest(); wlTimerOn(); }
-  function wlRestStop() { if (!wl) return; wl.restUntil = 0; wlSave(); wlRenderRest(); }
-  window.wlRestAdd = function (d) { if (!wl || !wl.restUntil) return; wl.restUntil = Math.max(Date.now() + 1000, wl.restUntil + d * 1000); wl.restTotal = Math.max(5, wl.restTotal + d); wlSave(); wlRenderRest(); };
+  function wlRestStart(sec) { wl.restTotal = Math.max(5, sec); wl.restUntil = Date.now() + wl.restTotal * 1000; wlRt.restEnded = false; wlSave(); wlRenderRest(); wlTimerOn(); window.istirahatSync(); }
+  function wlRestStop() { if (!wl) return; wl.restUntil = 0; wlSave(); wlRenderRest(); window.istirahatSync(); }
+  window.wlRestAdd = function (d) { if (!wl || !wl.restUntil) return; wl.restUntil = Math.max(Date.now() + 1000, wl.restUntil + d * 1000); wl.restTotal = Math.max(5, wl.restTotal + d); wlSave(); wlRenderRest(); window.istirahatSync(); };
   window.wlRestSkip = function () { wlRestStop(); };
   function wlRenderRest() {
     const el = $('wl-rest'); if (!el) return;
@@ -7828,7 +7828,7 @@
     if (f) f.style.transform = 'scaleX(' + Math.max(0, Math.min(1, left / (wl.restTotal || 1))).toFixed(3) + ')';
     if (left <= 0 && !wlRt.restEnded) {
       wlRt.restEnded = true;
-      wlBuzz([220, 120, 220]); wlBeep();
+      if (!window.istirahatHabis()) { wlBuzz([220, 120, 220]); wlBeep(); }
       const lbl = $('wl-rest-lbl'); if (lbl) lbl.textContent = 'Set berikutnya!';
       setTimeout(function () { if (wl && wl.restUntil && Date.now() >= wl.restUntil) wlRestStop(); }, 2500);
     }
@@ -13781,6 +13781,11 @@
   function pxSupported() { return pxNative() || pxWeb(); }
   function pxPerm() { if (pxNative()) { try { return window.XNKPush.perm(); } catch (e) { return 'denied'; } } return Notification.permission; }
   function pxNativeTok() { try { return String(window.XNKPush.token() || ''); } catch (e) { return ''; } }
+  // v2 (Fase AS Wave 3): aplikasi menggambar notifikasinya sendiri (suara Pulse, foto, daftar sesi). Aplikasi lama tetap menerima teks biasa.
+  const PX_VER = 'xnk_push_v';
+  function pxVer() { return pxNative() && typeof window.XNKPush.v === 'function' ? '2' : '1'; }
+  function pxVerOk() { return !pxNative() || (_lsGet(PX_VER) || '1') === pxVer(); }
+  function pxSaveFcm(tok) { const v = pxVer(); return pxApi('save', { fcm: tok, v: Number(v) }, pxLabel()).then(function (st) { _lsSet(PX_VER, v); return st; }); }
   function pxNativeAsk() {
     return new Promise(function (ok, no) {
       const t = setTimeout(function () { window.xnkNativePush = null; no(new Error('Izin notifikasi tidak diberikan.')); }, 60000);
@@ -13953,7 +13958,7 @@
     let out = '<div class="card-flat stack px-card"><div class="row-between"><div><p class="li-title">Notifikasi di perangkat ini</p>' + (sub ? '<p class="li-sub">' + h(sub) + '</p>' : '') + '</div>' +
       '<label class="toggle"><input type="checkbox" aria-label="Notifikasi di perangkat ini" onchange="window.pushToggle(this)"' + (on ? ' checked' : '') + (dis || px.busy || !px.ready ? ' disabled' : '') + '><span></span></label></div>';
     if (on) {
-      out += '<div class="px-list">' + pxKindsHtml() + pxQuietHtml() + '</div>' +
+      out += '<div class="px-list">' + pxKindsHtml() + pxQuietHtml() + (ui.mode === 'admin' ? '<div class="row-between px-row"><p class="li-title">Suara di aplikasi</p>' + window.suaraHtml('Suara di aplikasi') + '</div>' : '') + '</div>' +
         '<button type="button" class="btn btn-secondary px-test" onclick="window.pushTest()"' + (px.testing ? ' disabled' : '') + '>' + icon('bell') + ' Kirim tes</button>';
     }
     return out + '</div>';
@@ -13977,7 +13982,7 @@
           // Bahasa halaman berganti (Indonesia ↔ English): perangkat yang berlangganan ikut, tanpa tombol.
           const l = pxLang(), cur = st && st.current;
           if (l != null && cur && cur.subscribed && String(cur.lang || '') !== l && px.sub) {
-            pxApi('save', px.sub.native ? { fcm: px.ep.slice(4) } : px.sub.toJSON(), pxLabel()).then(function (s2) { px.st = s2; pxPaint(); }).catch(function () {});
+            (px.sub.native ? pxSaveFcm(px.ep.slice(4)) : pxApi('save', px.sub.toJSON(), pxLabel())).then(function (s2) { px.st = s2; pxPaint(); }).catch(function () {});
           }
         }).catch(function () {});
       })
@@ -13996,7 +14001,7 @@
     if (pxNative()) {
       pxNativeAsk().then(function (tok) {
         px.sub = { native: true, endpoint: 'fcm:' + tok }; px.ep = px.sub.endpoint; _lsSet('xnk_push_fcm', tok);
-        return pxApi('save', { fcm: tok }, pxLabel());
+        return pxSaveFcm(tok);
       }).then(function (st) { px.st = st; px.busy = false; pxPaint(); window.showToast('Notifikasi aktif.', 'bell'); }).catch(fail);
       return;
     }
@@ -14067,9 +14072,9 @@
       const tok = pxNativeTok();
       if (!tok && !window.kabarOn) return;   // Fase AS: perangkat yang belum terdaftar hanya didaftarkan sendiri bila pesan dari coach menyala
       if (!tok) { pxNativeAsk().then(function (t) { if (t) window.pushOnBootstrap(px.key); }).catch(function () {}); return; }
-      if (stamp[0] === String(me.id) && _lsGet('xnk_push_fcm') === tok && Date.now() - Number(stamp[1]) < 3 * 86400000) return;
+      if (stamp[0] === String(me.id) && _lsGet('xnk_push_fcm') === tok && pxVerOk() && Date.now() - Number(stamp[1]) < 3 * 86400000) return;
       px.sub = { native: true, endpoint: 'fcm:' + tok }; px.ep = px.sub.endpoint;
-      pxApi('save', { fcm: tok }, pxLabel()).then(function (st) { px.st = st; _lsSet('xnk_push_fcm', tok); _lsSet('xnk_push_sync', me.id + ':' + Date.now()); pxPaint(); }).catch(function () {});
+      pxSaveFcm(tok).then(function (st) { px.st = st; _lsSet('xnk_push_fcm', tok); _lsSet('xnk_push_sync', me.id + ':' + Date.now()); pxPaint(); }).catch(function () {});
       return;
     }
     pxReg().then(function (r) {
@@ -14105,16 +14110,16 @@
         if (sub && !_lsGet(PX_ADM)) _lsSet(PX_ADM, '1');   // perangkat dari sebelum tanda ini ada
         if (!_lsGet(PX_ADM)) return null;
         const ep = sub ? sub.endpoint : '', last = String(_lsGet(PX_ADM_AT) || '').split('|');
-        if (ep && last[1] === ep && Date.now() - Number(last[0]) < 12 * 3600000) return null;
+        if (ep && last[1] === ep && pxVerOk() && Date.now() - Number(last[0]) < 12 * 3600000) return null;
         return pxApi('status', ep).then(function (st) {
           if (!st || !st.on) return null;
           px.key = st.key;
           const same = pxNative() || _lsGet('xnk_push_key') === px.key;
-          if (sub && same && st.current && st.current.subscribed) { _lsSet(PX_ADM_AT, Date.now() + '|' + ep); return null; }
+          if (sub && same && pxVerOk() && st.current && st.current.subscribed) { _lsSet(PX_ADM_AT, Date.now() + '|' + ep); return null; }
           const fresh = pxNative() ? (sub ? Promise.resolve(sub) : pxNativeAsk().then(function (t) { return { native: true, endpoint: 'fcm:' + t }; }))
             : (sub && same ? Promise.resolve(sub) : (sub ? sub.unsubscribe() : Promise.resolve()).then(function () { return pxSubscribe(reg); }));
           return fresh.then(function (s) {
-            return pxApi('save', s.native ? { fcm: s.endpoint.slice(4) } : s.toJSON(), pxLabel()).then(function (st2) {
+            return (s.native ? pxSaveFcm(s.endpoint.slice(4)) : pxApi('save', s.toJSON(), pxLabel())).then(function (st2) {
               px.sub = s; px.ep = s.endpoint; px.st = st2;
               if (s.native) _lsSet('xnk_push_fcm', s.endpoint.slice(4)); else _lsSet('xnk_push_key', px.key);
               _lsSet(PX_ADM_AT, Date.now() + '|' + s.endpoint); pxPaint();
@@ -14144,6 +14149,9 @@
         if (w.what === 'sesi' && w.id && window.schedById && window.schedById(w.id)) { window.navigate('calendar'); window.openScheduleDetail(w.id); }
         else if (w.what === 'pengingat' && window.nbOpenRmd) window.nbOpenRmd(w.id);
         else if (w.what === 'keuangan' && window.finGo) window.finGo();
+        else if (w.what === 'lonceng' && window.nbOpen) window.nbOpen();
+        else if (w.what === 'jadwal') window.navigate('calendar');
+        else if (w.what === 'ulasan' && window.coachTab) { window.navigate('coaches'); window.coachTab('ulasan'); }
         else if (w.what === 'paket' && window.ppOpen && window.adminPlan) window.ppOpen();   // pengingat bayar paket
         else if (w.what === 'pilih' && window.pkOpen) { window.navigate('dashboard'); window.pkOpen(); }   // pilih klien yang tetap aktif
         else if (w.what === 'klien' && w.id && window.members.some(function (m) { return String(m.id) === w.id; })) { window.navigate('clients'); window.openProfile(w.id); }
@@ -20753,7 +20761,7 @@
   // dibuka di #sheet-nbr (prefix nbr-): satu tombol utama "Kirim ke <nama>" membuka WhatsApp klien berikutnya dan
   // menandainya terkirim. Isi lonceng hanya di memori (tautan wa.me memuat nomor klien): tidak pernah di localStorage.
   const NB_ICON = { sesi: 'calendar-clock', booking: 'calendar-plus', batal: 'calendar-x', klien: 'user-plus', perpanjangan: 'repeat',
-    cuti: 'pause', ulasan: 'star', kesehatan: 'heart-pulse', data: 'file-lock', keamanan: 'shield-alert', aktivitas: 'activity', pengingat: 'send', xnk: 'megaphone' };
+    cuti: 'pause', ulasan: 'star', kesehatan: 'heart-pulse', data: 'file-lock', keamanan: 'shield-alert', aktivitas: 'activity', pengingat: 'send', bayar: 'wallet', paket: 'package', xnk: 'megaphone' };
   const nb = { info: null, data: null, at: 0, loading: null, rmdId: '' };
 
   window.nbSetInfo = function (info) {
@@ -23682,6 +23690,18 @@ window.trDeep = function trDeep(v) {
       big(p.v > 0 ? num(p.v) + ' kg' : paket ? num(p.of) + ' ' + T.ss.toLowerCase() : num(p.k) + T.k, R, 448, 128, 500, INK, 'right');
       return;
     }
+    if (p.t === 'hari') {   // coach: jam dan nama, dua kolom
+      const l = p.l || [], cells = p.m ? l.concat([['+' + p.m, '']]) : l, two = cells.length > 3, half = two ? Math.ceil(cells.length / 2) : cells.length;
+      const step = 456 / Math.max(half, two ? 1 : 2), size = Math.min(104, step * 0.66), wide = two ? 452 : 944;
+      cells.forEach(function (c, i) {
+        const x = 40 + (two ? Math.floor(i / half) * 492 : 0), y = 28 + step * (i % half) + step / 2 + size * 0.4;
+        text(c[0], x, y, anton, size, '#fff');
+        const w = g.measureText(c[0]).width + 26;
+        text(c[1], x + w, y - size * 0.07, bold, 46, '#fff', 'left', wide - w);
+      });
+      if (two) { g.strokeStyle = '#4a4a47'; g.lineWidth = 3; g.beginPath(); g.moveTo(512, 48); g.lineTo(512, 464); g.stroke(); }
+      return;
+    }
     // balok: satu kotak per sesi paket
     const of = Number(p.of) || 0, n = Number(p.n) || 0;
     if (!(of > 0 && of <= 40)) {
@@ -23843,6 +23863,8 @@ window.trDeep = function trDeep(v) {
   const bnY = n => 'translate(0,' + n + '%)', bnPoly = p => 'polygon(' + p + ')';
   function bnSlow() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
   function bnIn() { return !!(window.isPublicView && window.publicLoggedMember && window.kabarOn); }
+  // Wave 4: panel coach memakai spanduk yang sama, hanya untuk pemberitahuan yang bersuara (Notif.gs NOTIF_LOUD).
+  function bnAdm() { return ui.mode === 'admin' && !window.isPublicView && !!window.currentView; }
 
   // ── Suara ──
   function bnMuted() { return _lsGet(BN_MUTE) === '1'; }
@@ -23854,7 +23876,7 @@ window.trDeep = function trDeep(v) {
     return bn.ac;
   }
   document.addEventListener('click', function prime() {
-    if (!bnIn() || bnMuted()) return;
+    if (!(bnIn() || bnAdm()) || bnMuted()) return;
     document.removeEventListener('click', prime);
     try { const c = bnAudio(); if (c) c.resume().then(function () { return c.suspend(); }).catch(function () {}); } catch (e) {}
   });
@@ -23884,8 +23906,8 @@ window.trDeep = function trDeep(v) {
   window.suaraToggle = function (on) { _lsSet(BN_MUTE, on ? null : '1'); if (on) bnPlay([[659.25, 0, 1], [659.25, 0.15, 1]]); };
   /** Baris di Pengaturan klien (HP) dan grup Tampilan (desktop). */
   window.suaraDeskRow = function () { return bnIn() ? '<div class="ds-row ds-static"><b class="grow">Suara pesan</b>' + window.suaraHtml() + '</div>' : ''; };
-  window.suaraHtml = function () {
-    return '<label class="toggle"><input type="checkbox" aria-label="Suara pesan" onchange="window.suaraToggle(this.checked)"' + (bnMuted() ? '' : ' checked') + '><span></span></label>';
+  window.suaraHtml = function (label) {
+    return '<label class="toggle"><input type="checkbox" aria-label="' + h(label || 'Suara pesan') + '" onchange="window.suaraToggle(this.checked)"' + (bnMuted() ? '' : ' checked') + '><span></span></label>';
   };
 
   // ── Pembuka yang sama untuk spanduk dan rekor ──
@@ -23911,7 +23933,7 @@ window.trDeep = function trDeep(v) {
     const m = bn.list.shift(), who = (window.coaches || []).find(c => window.coachLabel(c.name) === m.title), p = String(m.body || '').split('\n');
     const el = document.createElement('button');
     el.type = 'button'; el.className = 'bn'; el.id = 'bn';
-    setHTML(el, bnTile(who ? avatar(who.photo, who.name) : '') + '<span class="bn-tx" role="status"><b>' + h(m.title) + '</b>' + p.slice(0, 2).map(x => '<span>' + h(x) + '</span>').join('') + '</span>');
+    setHTML(el, bnTile(m.g ? '<span class="avatar bn-g">' + icon(NB_ICON[m.g] || 'bell') + '</span>' : who ? avatar(who.photo, who.name) : '') + '<span class="bn-tx" role="status"><b>' + h(m.title) + '</b>' + p.slice(0, 2).map(x => '<span>' + h(x) + '</span>').join('') + '</span>');
     document.body.appendChild(el);
     bn.el = el;
     let y = null;
@@ -23932,17 +23954,24 @@ window.trDeep = function trDeep(v) {
     setTimeout(done, 230);
   }
   /** m = {title (nama coach), body (baris kedua = kalimat coach), url} */
-  window.pesanShow = function (m) { if (!bnIn()) return false; bn.list.push(m); if (bn.list.length > 3) bn.list.shift(); bnNext(); return true; };
+  window.pesanShow = function (m) { if (!(m.g ? bnAdm() : bnIn())) return false; bn.list.push(m); if (bn.list.length > 3) bn.list.shift(); bnNext(); return true; };
   window.pesanClear = function () { bn.list = []; if (bn.el) { clearTimeout(bn.t); bn.el.remove(); bn.el = null; } rkClose(true); };
 
   // Push selagi aplikasi terbuka: service worker menunggu jawaban di port; tanpa jawaban ia menampilkan notifikasi biasa.
+  /** d = {title, body, url, kind, senyap}. true = sudah tampil sebagai spanduk. Tes dari Pengaturan selalu jadi notifikasi HP. */
+  window.xnkPesan = function (d) {
+    if (!d || document.visibilityState !== 'visible' || d.kind === 'tes') return false;
+    const adm = ui.mode === 'admin';
+    if (adm && (d.senyap || !d.kind)) return false;
+    if (!window.pesanShow({ title: String(d.title || ''), body: String(d.body || ''), url: String(d.url || ''), g: adm ? String(d.kind) : '' })) return false;
+    setTimeout(function () { if (adm) window.nbLoad(true).catch(function () {}); else if (window.portalVerCheck) window.portalVerCheck(true); }, 1500);   // jadwal dan lonceng ikut segar
+    return true;
+  };
   if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
     navigator.serviceWorker.addEventListener('message', function (ev) {
       const d = ev.data;
-      if (!d || d.xnk !== 'kabar' || !ev.ports || !ev.ports[0] || document.visibilityState !== 'visible') return;
-      if (!window.pesanShow({ title: String(d.title || ''), body: String(d.body || ''), url: String(d.url || '') })) return;
-      ev.ports[0].postMessage('ok');
-      setTimeout(function () { if (window.portalVerCheck) window.portalVerCheck(true); }, 1500);   // jadwal dan lonceng ikut segar
+      if (!d || d.xnk !== 'kabar' || !ev.ports || !ev.ports[0]) return;
+      if (window.xnkPesan(d)) ev.ports[0].postMessage('ok');
     });
   }
   /** Isi lonceng yang baru dari server: perangkat tanpa notifikasi melihat pesan terbaru sekali. */
@@ -24044,5 +24073,66 @@ window.trDeep = function trDeep(v) {
     window.syncBack();
   }
   window.rekorClose = function () { rkClose(); };
+
+  // ── Istirahat di layar kunci (Fase AS Wave 3, T-3752, docs/kabar) ─────────────────────────────────────────────
+  // Istirahat masih jalan saat HP dikunci atau pindah aplikasi: hitungan mundurnya pindah ke notifikasi, dan saat habis ada
+  // satu pesan bersuara. Aplikasi Android menghitung sendiri: aplikasi klien lewat notifikasi browser (XnkDelegation),
+  // aplikasi coach lewat window.XNKRest. Chrome biasa menampilkan jam selesainya. iPhone tidak: halamannya berhenti di latar.
+  const RS = 'xnk-istirahat', RS_MUTE = RS + '-diam';   // -diam: "Suara" dimatikan di pengaturan latihan
+  let rsOn = '', rsDone = false;   // '' | 'app' (WebView) | 'web' (browser); rsDone = pesan "Set berikutnya!" sudah keluar
+  function rsApp() { return window.XNKRest && typeof window.XNKRest.start === 'function'; }
+  function rsWeb() { return /Android/.test(navigator.userAgent) && pxWeb() && Notification.permission === 'granted'; }
+  function rsTag() { return wlPrefs().sound ? RS : RS_MUTE; }
+  /** "Bench Press · set 3 · 60 kg × 8" */
+  function rsNext() {
+    const has = e => e && !e.skipped && e.sets.some(s => !s.done);
+    const e = has(wl.entries[wl.open]) ? wl.entries[wl.open] : wl.entries.find(has);
+    if (!e) return '';
+    const j = e.sets.findIndex(s => !s.done), t = wlPrevText(e, e.sets[j]);
+    return exNm(e) + ' · set ' + wlSetLabel(e, j) + (t === '–' ? '' : ' · ' + t);
+  }
+  function rsClock(t) { const x = new Date(t); return ('0' + x.getHours()).slice(-2) + '.' + ('0' + x.getMinutes()).slice(-2); }
+  function rsNotif(title, opts) { return navigator.serviceWorker.ready.then(function (r) { return r.showNotification(title, Object.assign({ icon: '/icon-192.png', badge: '/badge-96.png', tag: rsTag() }, opts)); }).catch(function () {}); }
+  function rsShow() {
+    rsDone = false;
+    const end = wl.restUntil, next = rsNext(), add = '+15 detik', skip = 'Lewati';
+    if (rsApp()) {
+      let ok = '';
+      try { ok = window.XNKRest.start(JSON.stringify({ akhir: end, judul: 'Istirahat', berikut: next, selesai: 'Set berikutnya!', tambah: add, lewati: skip, bunyi: !!wlPrefs().sound })); } catch (e) {}
+      rsOn = ok === '1' ? 'app' : '';
+      return;
+    }
+    if (!rsWeb()) return;
+    rsOn = 'web';
+    const btn = [{ action: 'tambah', title: add }, { action: 'lewati', title: skip }], title = 'Istirahat' + ' · {}';
+    rsNotif(title.replace('{}', rsClock(end)), { body: next, silent: true, timestamp: end, actions: btn, data: { akhir: end, judul: title, tombol: btn } });
+  }
+  function rsHide() {
+    if (!rsOn || (rsDone && document.visibilityState === 'hidden')) return;   // pesannya tetap ada sampai aplikasi dibuka
+    const was = rsOn; rsOn = ''; rsDone = false;
+    if (was === 'app') { try { window.XNKRest.stop(); } catch (e) {} return; }
+    navigator.serviceWorker.ready.then(function (r) { return Promise.all([RS, RS_MUTE].map(t => r.getNotifications({ tag: t }))); })
+      .then(function (l) { l.forEach(x => x.forEach(n => n.close())); }).catch(function () {});
+  }
+  /** Istirahat mulai, ditambah, atau berhenti; juga saat halaman disembunyikan dan dibuka lagi. */
+  window.istirahatSync = function () {
+    if (document.visibilityState === 'hidden' && ui.wlOn && wl && wl.live && wl.restUntil > Date.now() + 2000) rsShow(); else rsHide();
+  };
+  /** Waktunya habis. true = HP yang memberi tahu, jadi halaman tidak berbunyi lagi. */
+  window.istirahatHabis = function () {
+    if (!rsOn || document.visibilityState !== 'hidden') return false;
+    rsDone = true;
+    if (rsOn === 'web') rsNotif('Set berikutnya!', { body: rsNext(), renotify: true, silent: !wlPrefs().sound, data: { akhir: 1 } });
+    return true;
+  };
+  /** Tombol di notifikasi: 'tambah' | 'lewati'. */
+  window.istirahatDari = function (op) {
+    if (!wl || !wl.restUntil) return;
+    if (op === 'tambah') window.wlRestAdd(15); else if (op === 'lewati') window.wlRestSkip();
+  };
+  document.addEventListener('visibilitychange', window.istirahatSync);
+  if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
+    navigator.serviceWorker.addEventListener('message', function (ev) { if (ev.data && ev.data.xnk === 'istirahat') window.istirahatDari(ev.data.op); });
+  }
 })();
 </script>

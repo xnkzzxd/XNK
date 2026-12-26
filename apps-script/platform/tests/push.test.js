@@ -206,3 +206,15 @@ test('engine: a client with the Android app gets the reminder through FCM', asyn
   await eng.sendPush('c1');
   assert.equal(stats.length, 1, 'an empty run reports nothing');
 });
+
+test('Fase AS Wave 3: a phone with the updated app gets the whole payload as data; the picture goes first when it is too long', () => {
+  const p = { title: 'Sari booking sesi', body: 'Sen 28 Des 08.00', url: '/?buka=sesi&id=S1', tag: 'booking-S1', kind: 'booking', x: { pic: { t: 'hari', l: [['06:00', 'Sari']], m: 0 } } };
+  const m = P.fcmMessage('t', p, true).message;
+  assert.equal(m.notification, undefined, 'the app draws it, not Android');
+  assert.deepEqual(JSON.parse(m.data.d), p); assert.equal(m.data.v, '2'); assert.equal(m.android.priority, 'high');
+  const big = P.fcmMessage('t', Object.assign({}, p, { x: { pic: 'x'.repeat(4000) } }), true).message;
+  assert.equal(JSON.parse(big.data.d).x, undefined); assert.equal(JSON.parse(big.data.d).title, p.title);
+  assert.equal(P.fcmMessage('t', Object.assign({}, p, { body: 'x'.repeat(4000) }), true).message.notification.title, p.title, 'still too long: the older form');
+  assert.equal(P.fcmMessage('t', p).message.notification.title, p.title);
+  assert.equal(P.fcmMessage('t', p).message.data.d, undefined);
+});

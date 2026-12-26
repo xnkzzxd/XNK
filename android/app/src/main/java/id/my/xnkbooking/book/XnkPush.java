@@ -41,7 +41,7 @@ final class XnkPush {
                     .setGcmSenderId(BuildConfig.FCM_SENDER)
                     .build());
             }
-            if (Build.VERSION.SDK_INT >= 26) {
+            if (Build.VERSION.SDK_INT >= 26) {   // the older message form (XnkMessagingService)
                 NotificationChannel ch = new NotificationChannel(CHANNEL, "Notifikasi", NotificationManager.IMPORTANCE_HIGH);
                 ctx.getSystemService(NotificationManager.class).createNotificationChannel(ch);
             }
@@ -81,6 +81,9 @@ final class XnkPush {
         private boolean ours() { return WebActivity.pageOurs; }
 
         @JavascriptInterface public String ok() { return ours() && ready ? "1" : ""; }
+
+        /** Form 2: this app draws its own notifications; the page saves the phone again with v 2 (part 15). */
+        @JavascriptInterface public String v() { return ours() ? "2" : ""; }
 
         @JavascriptInterface public String perm() {
             if (!ours()) return "denied";

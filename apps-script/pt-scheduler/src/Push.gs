@@ -48,6 +48,8 @@ function _pushOn_() {
 /** Kunci publik untuk browser; kosong bila fitur mati (kartu notifikasi tersembunyi). */
 function _pushPublicKey_() { return _pushOn_() ? _pushProp_('PUSH_VAPID_PUBLIC') : ''; }
 
+var PUSH_DAY_MAX = 6;   // ringkasan sesi coach: paling banyak enam baris
+
 function _pushGroupOf_(kind) {
   kind = String(kind);
   if (kind.indexOf('sesi-') === 0) return 'sesi';
@@ -82,7 +84,7 @@ function _pushCleanSub_(sub) {
   if (sub.fcm != null) {
     var tok = String(sub.fcm).trim();
     if (!/^[A-Za-z0-9_:-]{100,300}$/.test(tok)) throw bad;
-    return { endpoint: 'fcm:' + tok, p256dh: '', auth: '' };
+    return { endpoint: 'fcm:' + tok, p256dh: Number(sub.v) >= 2 ? 'v2' : '', auth: '' };   // v2: aplikasi menggambar notifikasinya sendiri (XnkMessagingService)
   }
   var endpoint = String(sub.endpoint || '').trim();
   var keys = sub.keys || {};
@@ -239,17 +241,20 @@ function _pushSesiMessages_(schedules, members, mode, parts, now, slotHour) {
     g.times.sort(function(a, b) { return a.t - b.t; });
     var name = _pushFirst_((m && m.name) || g.title) || 'Klien';
     var labels = g.times.map(function(x) { return x.label; });
-    all.push({ name: name, t: g.times[0].t, label: labels[0], n: labels.length });
+    g.times.forEach(function(x) { all.push({ name: name, t: x.t, label: x.label }); });
     if (!m || _rmdIsOff_(m, 'sesi-besok', true)) return;    // klien mematikan pengingat sesi (atau ditahan, lihat HOLD_KEEP_TYPES)
     var when = (mode === 'besok' ? 'besok' : 'hari ini') + ' jam ' + _pushJoinTimes_(labels);
     out.push({ target: 'm:' + g.id, kind: kind, slot: slot, title: mode === 'besok' ? 'Sesi besok' : 'Sesi hari ini',
       body: _pushClip_('Kak ' + name + ', ' + when + (g.coach ? ' bersama Coach ' + _pushFirst_(String(g.coach).replace(/^\s*coach\b\s*/i, '')) : '') + '.', 140) });
   });
   if (all.length) {
+    // Coach: satu baris per sesi, "06:00 Sari". Lebih dari enam = lima pertama dan sisanya dihitung.
     all.sort(function(a, b) { return a.t - b.t; });
-    var list = all.map(function(x) { return x.name + ' ' + x.label + (x.n > 1 ? ' (+' + (x.n - 1) + ')' : ''); }).join(', ');
-    out.push({ target: 'admin', kind: kind, slot: slot, title: mode === 'besok' ? 'Sesi besok' : 'Sesi hari ini',
-      body: _pushClip_(all.length + ' klien: ' + list, 160) });
+    var top = all.length > PUSH_DAY_MAX ? all.slice(0, PUSH_DAY_MAX - 1) : all, more = all.length - top.length;
+    var tail = mode === 'besok' ? ' sesi besok' : ' sesi hari ini';
+    out.push({ target: 'admin', kind: kind, slot: slot, title: all.length + tail, url: '/?buka=jadwal',
+      body: top.map(function(x) { return x.label + ' ' + x.name; }).join('\n') + (more ? '\n+' + more : ''),
+      data: { pic: { t: 'hari', l: top.map(function(x) { return [x.label, x.name]; }), m: more } } });
   }
   return out;
 }
@@ -542,6 +547,7 @@ function _pushRelayPullImpl_() {
       sheet.getRange(i + 1, 9, 1, 3).setValues([['diambil', tries + 1, now]]);
       var payload = { title: String(r[5]), body: String(r[6]), url: String(r[7] || '/'), tag: String(r[12] || r[4]), kind: String(r[4]),
         ts: _pushBornAt_(r) };
+      if (s.role === 'admin' && _notifSilent_(r[4])) payload.s = 1;   // tanpa suara
       if (r[13]) { try { payload.x = JSON.parse(String(r[13])); } catch (e) { /* tanpa gambar */ } }
       out.push({ id: String(r[0]), endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth, payload: _pushDeclarative_(payload, s) });
     }
@@ -612,7 +618,7 @@ function _pushDeclarative_(p, sub) {
   var url = String(p.url || '/');
   var nav = url.charAt(0) === '/' ? base + url.slice(1) : base;
   return { web_push: 8030, notification: { title: p.title, body: p.body, navigate: nav, tag: p.tag, timestamp: p.ts, lang: 'id', dir: 'ltr',
-    silent: false, data: { kind: p.kind } } };
+    silent: !!p.s, data: { kind: p.kind } } };
 }
 
 /** Waktu sebuah baris outbox "lahir": dibuat, atau akhir jam tenang bila ditahan. */

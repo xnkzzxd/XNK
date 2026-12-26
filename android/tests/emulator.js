@@ -5,6 +5,7 @@
 // 2. Every released app: launcher opens its address; in the WebView shell: the XNK bridges answer, a file saves to
 //    Download/XNK, the update check answers, a WhatsApp link leaves the app, the back button goes back; Home, the icon and back
 //    never load the open page again (T-3680).
+// 2b. Notifications (T-3752): Pulse channels, silent ones and the rest countdown, in Chrome (Vinna) and in the WebView (XNK Coach).
 // 3. With a newer version out, every app asks on opening; "Nanti" opens it, "Perbarui" reaches Android's installer.
 // The pages are the live ones; nothing is logged in and nothing is written to them.
 const { execFileSync } = require('child_process');
@@ -259,6 +260,82 @@ async function webview(app, code) {
   }
 }
 
+// ── Notifications (T-3752): our channel with Pulse, silent ones, the rest countdown and its alarm ──
+/** Our notifications as the system keeps them: one block of text per notification. */
+const notes = app => sh('dumpsys notification --noredact').split(/\n(?=\s*NotificationRecord\()/).slice(1)
+  .map(b => b.split(/\n\s*(?:mArchive|Snoozed|mSoundNotificationKey|mListeners|Notification listeners)/)[0]).filter(b => b.split('\n')[0].includes('pkg=' + app.id + ' '));
+const note = (app, tag) => notes(app).find(b => b.split('\n')[0].includes(tag));
+const channelOf = b => ((b || '').match(/channel=([\w-]+)/) || [])[1] || '';
+const head = b => (b || 'no notification').split('\n')[0].trim().slice(0, 220);
+async function lockShot(name) {
+  sh('cmd statusbar collapse');
+  sh('input keyevent KEYCODE_SLEEP'); await sleep(1500);
+  sh('input keyevent KEYCODE_WAKEUP'); await sleep(2500);
+  shot(name);
+  sh('wm dismiss-keyguard'); await sleep(1500);
+}
+async function shadeShot(name) {
+  sh('cmd statusbar expand-notifications'); await sleep(2500);
+  shot(name);
+  sh('cmd statusbar collapse'); await sleep(1000);
+}
+
+/** The coach app and the update path of every WebView app: window.XNKRest. */
+async function restInApp(app) {
+  if (app.key !== 'coach') return;
+  const start = ms => onPage(app, 'XNKRest.start(JSON.stringify({ akhir: Date.now() + ' + ms + ', judul: "Istirahat", berikut: "Squat (Barbell) · set 3 · 80 kg × 8", selesai: "Set berikutnya!", tambah: "+15 detik", lewati: "Lewati", bunyi: true }))');
+  check(app.name, 'rest timer: the phone takes over', await start(60000) === '1');
+  await sleep(1500);
+  let b = note(app, 'xnk-istirahat');
+  check(app.name, 'rest timer: silent countdown', channelOf(b) === 'xnk-istirahat', head(b));
+  await shadeShot(app.key + '-istirahat');
+  await lockShot(app.key + '-istirahat-kunci');
+  await start(9000);
+  sh('input keyevent KEYCODE_HOME');
+  b = await until(() => { const x = note(app, 'xnk-istirahat'); return channelOf(x) === 'xnk-set' && x; }, 25000);
+  check(app.name, 'rest timer: "Set berikutnya!" with its own sound', !!b, head(b || note(app, 'xnk-istirahat')));
+  await shadeShot(app.key + '-set');
+  icon(app);
+  await sleep(3000);
+  await onPage(app, 'XNKRest.stop(), 1');
+  check(app.name, 'rest timer: gone when the page is open again', !note(app, 'xnk-istirahat'));
+}
+
+/** Client app in Chrome (TWA): the page's notifications are handed to the app (XnkDelegation). */
+async function notifInChrome(app) {
+  if (app.key !== 'vinna') return;   // its first page is the portal, so it has the service worker
+  icon(app);
+  const url = await until(() => chromePage(app, 'location.href'), 90000);
+  if (!url) return check(app.name, 'notifications: page open', false, top());
+  await sleep(6000);
+  const perm = await until(async () => (await chromePage(app, 'Notification.permission')) === 'granted' && 'granted', 20000);
+  check(app.name, 'notifications: allowed through the app', perm === 'granted', String(await chromePage(app, 'Notification.permission')));
+  if (!perm) return;
+  const show = (title, opt) => chromePage(app, 'navigator.serviceWorker.ready.then(function (r) { return r.showNotification(' + JSON.stringify(title) + ', Object.assign(' +
+    JSON.stringify(opt) + ', ' + (opt.ms ? '{ timestamp: Date.now() + ' + opt.ms + ' }' : '{}') + ')); }).then(function () { return 1; })');
+  await show('Coach Vinna', { body: 'Besok 10.00 ya, Kak Sari', tag: 'sesi-uji' });
+  let b = await until(() => note(app, 'sesi-uji'), 15000);
+  check(app.name, 'notifications: under the app, session channel', channelOf(b) === 'xnk-sesi', head(b));
+  await show('Info', { body: 'Tanpa suara', tag: 'info-uji', silent: true });
+  b = await until(() => note(app, 'info-uji'), 15000);
+  check(app.name, 'notifications: silent stays silent', channelOf(b) === 'xnk-senyap', head(b));
+  const rest = ms => show('Istirahat · 10.42', { body: 'Squat (Barbell) · set 3 · 80 kg × 8', tag: 'xnk-istirahat', silent: true, renotify: false, ms,
+    actions: [{ action: 'tambah', title: '+15 detik' }, { action: 'lewati', title: 'Lewati' }] });
+  await rest(60000);
+  b = await until(() => note(app, 'xnk-istirahat'), 15000);
+  check(app.name, 'rest timer: silent countdown', channelOf(b) === 'xnk-istirahat', head(b));
+  await shadeShot(app.key + '-istirahat');
+  await lockShot(app.key + '-istirahat-kunci');
+  await rest(9000);
+  sh('input keyevent KEYCODE_HOME');
+  b = await until(() => { const x = note(app, 'xnk-istirahat'); return channelOf(x) === 'xnk-set' && x; }, 25000);
+  check(app.name, 'rest timer: "Set berikutnya!" with its own sound', !!b, head(b || note(app, 'xnk-istirahat')));
+  await shadeShot(app.key + '-set');
+  console.log(sh('dumpsys notification --noredact | grep -E "NotificationChannel.*xnk-" | head -20 || true'));
+  console.log(sh('logcat -d -s XNK:* | tail -20 || true'));
+  sh('am force-stop com.android.chrome');
+}
+
 /** "Versi baru tersedia" on opening (XnkUpdatePrompt): make the app believe a newer build is out. "Nanti" opens the app
  *  and keeps quiet; for one app, "Perbarui" goes on to Android's permission and install screens. */
 // The old dump is removed first: a dump that fails (screen never idle) must not read the one before it.
@@ -318,9 +395,10 @@ async function updatePrompt(app) {
   adb('wait-for-device');
   await sleep(3000);
   // Chrome without its first-run screens, for the client apps that open in it.
-  sh('echo "_ --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line');
+  sh('echo "_ --disable-fre --no-default-browser-check --no-first-run --disable-digital-asset-link-verification-for-url=https://coachvin.my.id" > /data/local/tmp/chrome-command-line');
   sh('am set-debug-app --persistent com.android.chrome');
   sh('logcat -G 16M');   // Play services write a lot after a restart; the default buffer loses the reason within seconds
+  sh('locksettings set-disabled false');
   await noDialogs();
   await updates();
   for (const app of released) {
@@ -334,8 +412,10 @@ async function updatePrompt(app) {
         adb('logcat', '-c');
         sh('pm grant ' + app.id + ' android.permission.POST_NOTIFICATIONS');
         const code = Number((sh('dumpsys package ' + app.id + ' | grep -m1 versionCode').match(/versionCode=(\d+)/) || [])[1]);
+        if (app.twa) await notifInChrome(app);
         await launcher(app);
         await webview(app, code);
+        await restInApp(app);
         await updatePrompt(app);
       } catch (e) {
         // TWA apps live in Chrome: when Chrome itself is the one closed, the page is gone in the middle of a step.

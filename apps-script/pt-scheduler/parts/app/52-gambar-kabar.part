@@ -93,6 +93,18 @@
       big(p.v > 0 ? num(p.v) + ' kg' : paket ? num(p.of) + ' ' + T.ss.toLowerCase() : num(p.k) + T.k, R, 448, 128, 500, INK, 'right');
       return;
     }
+    if (p.t === 'hari') {   // coach: jam dan nama, dua kolom
+      const l = p.l || [], cells = p.m ? l.concat([['+' + p.m, '']]) : l, two = cells.length > 3, half = two ? Math.ceil(cells.length / 2) : cells.length;
+      const step = 456 / Math.max(half, two ? 1 : 2), size = Math.min(104, step * 0.66), wide = two ? 452 : 944;
+      cells.forEach(function (c, i) {
+        const x = 40 + (two ? Math.floor(i / half) * 492 : 0), y = 28 + step * (i % half) + step / 2 + size * 0.4;
+        text(c[0], x, y, anton, size, '#fff');
+        const w = g.measureText(c[0]).width + 26;
+        text(c[1], x + w, y - size * 0.07, bold, 46, '#fff', 'left', wide - w);
+      });
+      if (two) { g.strokeStyle = '#4a4a47'; g.lineWidth = 3; g.beginPath(); g.moveTo(512, 48); g.lineTo(512, 464); g.stroke(); }
+      return;
+    }
     // balok: satu kotak per sesi paket
     const of = Number(p.of) || 0, n = Number(p.n) || 0;
     if (!(of > 0 && of <= 40)) {

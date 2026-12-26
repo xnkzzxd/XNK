@@ -1342,7 +1342,7 @@ function submitMyPayProof(memberToken, billId, amount, base64Data, mimeType) {
   try {
     const rp = _money_(amt, 'Rp' + String(amt).replace(/\B(?=(\d{3})+(?!\d))/g, '.'));
     kirimNotifTelegram_('💳 <b>BUKTI BAYAR MASUK</b>\n' + first + ' · ' + rp + '\nCek di Keuangan.', {
-      type: 'bayar', push: { title: 'Bukti bayar masuk', body: first + ' · ' + rp + '. Cek lalu terima.' }, url: _notifUrl_('keuangan') });
+      type: 'bayar', push: { title: first + ' mengirim bukti bayar', body: rp + '. Cek lalu terima.' }, url: _notifUrl_('keuangan') });
   } catch (e) { Logger.log('Pemberitahuan bukti bayar gagal: ' + e); }
   res.bills = _billsFor_(m.row);
   return res;

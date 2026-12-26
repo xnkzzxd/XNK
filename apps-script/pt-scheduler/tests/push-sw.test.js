@@ -107,17 +107,18 @@ test('Fase AL: badge, time, deep link, declarative payload, grouping and the app
     clients: { claim: () => Promise.resolve(), matchAll: () => Promise.resolve([{ url: 'https://app.xnkcoach.id/claudia/', focus: () => Promise.resolve(), postMessage: m => posted.push(m) }]), openWindow: u => { opened.push(u); return Promise.resolve(); } },
   };
   vm.runInNewContext(SRC, { self: sw, URL, caches: {}, fetch: () => Promise.reject(new Error('no network')) });
-  let e = pushEvent(JSON.stringify({ title: 'Booking baru', body: 'Ani · Sen 14 Des 10:00', kind: 'booking', tag: 'booking-S1', url: '/?buka=sesi&id=S1', ts: 1765684800000 }));
+  let e = pushEvent(JSON.stringify({ title: 'Ani booking sesi', body: 'Sen 14 Des 10:00', kind: 'booking', tag: 'booking-S1', url: '/?buka=sesi&id=S1', ts: 1765684800000 }));
   handlers.push(e); await Promise.all(e.waits);
   assert.equal(shown[0].opts.badge, '/badge-96.png');
   assert.equal(shown[0].opts.timestamp, 1765684800000);
   assert.equal(shown[0].opts.renotify, true);
   assert.equal(badge, 1);
-  e = pushEvent(JSON.stringify({ web_push: 8030, notification: { title: 'Booking baru', body: 'Budi · Sel 15 Des 08:00', navigate: 'https://app.xnkcoach.id/claudia/?buka=sesi&id=S2', tag: 'booking-S2', data: { kind: 'booking' } } }));
+  e = pushEvent(JSON.stringify({ web_push: 8030, notification: { title: 'Budi booking sesi', body: 'Sel 15 Des 08:00', navigate: 'https://app.xnkcoach.id/claudia/?buka=sesi&id=S2', tag: 'booking-S2', data: { kind: 'booking' } } }));
   handlers.push(e); await Promise.all(e.waits);
   assert.equal(open.length, 1, 'two bookings become one summary');
   assert.equal(open[0].title, '2 booking baru');
-  assert.equal(open[0].body, 'Budi · Sel 15 Des 08:00\nAni · Sen 14 Des 10:00');
+  assert.equal(open[0].body, 'Budi booking sesi · Sel 15 Des 08:00\nAni booking sesi · Sen 14 Des 10:00');
+  assert.equal(open[0].data.url, '/?buka=lonceng', 'the summary opens the list');
   assert.equal(badge, 1);
   // a click on a deep link tells the open window which screen to show
   const c = clickEvent('/?buka=sesi&id=S1');
@@ -192,4 +193,31 @@ test('the open client app shows the message itself: no system notification; no a
   assert.deepEqual((await run(CHROME, false)).slice(0, 2), [1, 1], 'no answer');
   assert.deepEqual((await run(CHROME, true, 'hidden')).slice(0, 2), [0, 1], 'app in the background');
   assert.deepEqual((await run('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605 Version/18 Mobile Safari/604', true)).slice(0, 2), [0, 1], 'Safari must always show it');
+});
+
+test('Fase AS: a silent alert stays silent; the rest timer buttons work without the page', async () => {
+  const w = load('https://xnk.my.id/');
+  const p = pushEvent(JSON.stringify({ title: 'Sari memberi ulasan', body: '5 dari 5 bintang.', kind: 'ulasan', s: 1 }));
+  w.handlers.push(p); await Promise.all(p.waits);
+  assert.equal(w.shown[0].opts.silent, true);
+  const posted = [];
+  let focused = 0;
+  w.setClients([{ url: 'https://xnk.my.id/', postMessage: m => posted.push(JSON.parse(JSON.stringify(m))), focus: () => { focused++; return Promise.resolve(); } }]);
+  const end = new Date(2026, 11, 26, 10, 41, 50).getTime(), tombol = [{ action: 'tambah', title: '+15 detik' }, { action: 'lewati', title: 'Lewati' }];
+  const tap = async action => {
+    const waits = [], n = { closed: false, close() { this.closed = true; }, tag: 'xnk-istirahat', body: 'Bench Press · set 3', data: { akhir: end, judul: 'Istirahat · {}', tombol } };
+    w.handlers.notificationclick({ action, notification: n, waitUntil: x => waits.push(x) });
+    await Promise.all(waits);
+    return n;
+  };
+  await tap('tambah');
+  const again = w.shown[1];
+  assert.equal(again.title, 'Istirahat · 10.42');
+  assert.equal(again.opts.timestamp, end + 15000); assert.equal(again.opts.data.akhir, end + 15000);
+  assert.equal(again.opts.silent, true); assert.equal(again.opts.tag, 'xnk-istirahat'); assert.equal(again.opts.actions.length, 2);
+  assert.equal((await tap('lewati')).closed, true);
+  assert.deepEqual(posted, [{ xnk: 'istirahat', op: 'tambah' }, { xnk: 'istirahat', op: 'lewati' }]);
+  assert.equal(focused, 0);
+  await tap('');
+  assert.equal(focused, 1, 'a tap on the timer opens the app'); assert.equal(posted.length, 2, 'without moving to another screen');
 });

@@ -89,7 +89,7 @@ test('client booking alerts the coach with first name, time and a link to the se
   try { env.call('clientBookSchedule', ani, { start: start.toISOString(), end: end.toISOString(), notes: '' }); } catch (e) { return; }   // no free slot in the sample week: covered elsewhere
   const r = out(env).find(x => x[4] === 'booking');
   assert.ok(r, 'booking alert queued');
-  assert.equal(r[5], 'Booking baru');
+  assert.equal(r[5], 'Ani booking sesi');
   assert.ok(!/\d{9,}/.test(r[6]), 'no phone number');
   assert.match(r[7], /^\/\?buka=sesi&id=/);
 });
@@ -222,4 +222,27 @@ test('Kirim pengingat: long lists are cut to fit one cell; prune drops old rows 
   const rows = log(env);
   assert.deepEqual(rows.map(r => r[0]), ['P-x', 'N-new']);
   assert.equal(rows[0][7], '', 'links wiped after 3 days');
+});
+
+test('Fase AS Wave 4: only alerts that need action make a sound; the 06:00 summary carries hours and first names', () => {
+  const { env, admin } = setup();
+  env.call('saveAdminPush', admin, { endpoint: 'https://web.push.apple.com/abc', keys: { p256dh: 'B' + 'A'.repeat(86), auth: 'A'.repeat(22) } }, 'iPhone');
+  env.props.SITE_URL = 'https://app.xnkcoach.id/claudia/';
+  const loud = ['booking', 'batal', 'perpanjangan', 'bayar', 'keamanan', 'tes'], quiet = ['ulasan', 'cuti', 'sesi-hari-ini', 'kesehatan'];
+  env.callRaw('_pushEnqueue_', loud.concat(quiet).map(k => ({ target: 'admin', kind: k, slot: 'Z', title: k, body: 'x' })));
+  const msgs = env.callRaw('_pushRelayPullImpl_').messages;
+  const by = k => msgs.filter(m => (m.payload.title || m.payload.notification.title) === k);
+  loud.forEach(k => by(k).forEach(m => assert.ok(m.payload.notification ? m.payload.notification.silent === false : !m.payload.s, k)));
+  quiet.forEach(k => by(k).forEach(m => assert.ok(m.payload.notification ? m.payload.notification.silent === true : m.payload.s === 1, k)));
+  assert.ok(by('booking').length && by('ulasan').length, 'both kinds were queued');
+
+  const rows = [], now = new Date('2026-09-30T23:30:00Z');
+  const names = ['Ani', 'Budi', 'Citra', 'Dewi', 'Eka', 'Fajar', 'Gita', 'Hana'];
+  names.forEach((n, i) => rows.push({ id: 'S' + i, memberId: 'M' + i, memberName: n + ' Test', status: 'read', start: new Date(Date.UTC(2026, 9, 1, i)).toISOString(), end: new Date(Date.UTC(2026, 9, 1, i + 1)).toISOString() }));
+  const plan = n => env.callRaw('_pushSesiMessages_', rows.slice(0, n), Object.fromEntries(names.map((x, i) => ['M' + i, { name: x + ' Test', off: [] }])), 'hari-ini', env.callRaw('_wibParts_', now), now, 6).find(m => m.target === 'admin');
+  assert.equal(plan(6).data.pic.l.length, 6); assert.equal(plan(6).data.pic.m, 0);
+  const m8 = plan(8);
+  assert.equal(m8.title, '8 sesi hari ini');
+  assert.equal(m8.data.pic.l.length, 5); assert.equal(m8.data.pic.m, 3);
+  assert.equal(m8.body, '07:00 Ani\n08:00 Budi\n09:00 Citra\n10:00 Dewi\n11:00 Eka\n+3');
 });

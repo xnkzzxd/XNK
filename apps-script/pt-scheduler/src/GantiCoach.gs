@@ -118,7 +118,7 @@ function requestMyCoachChange(memberToken, coachId, reason) {
     // Tanpa memberId: hanya untuk pemilik, tidak masuk lonceng coach klien ini. Alasan tidak ikut.
     kirimNotifTelegram_('🔄 <b>MINTA GANTI COACH</b>\n\n👤 <b>Klien:</b> ' + escapeHtmlTelegram(first) + '\n🏋️ ' + escapeHtmlTelegram(own.name + ' ke ' + coach.name) +
       '\n\nSetujui atau tolak di panel: Dashboard → Minta ganti coach.', { type: 'ganti-coach', slot: rid,
-      push: { title: 'Minta ganti coach', body: first + ': ' + own.name + ' ke ' + coach.name + '.' } });
+      url: '/?buka=dashboard', push: { title: first + ' minta ganti coach', body: own.name + ' ke ' + coach.name + '.' } });
   } catch (e) { Logger.log('Notif ganti coach gagal: ' + e); }
   _bumpMember_(id);
   return { status: 'success', request: _coachReqForMember_(row) };

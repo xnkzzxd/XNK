@@ -30,7 +30,7 @@ test('updateScheduleData: the coach alert goes out, and emptied notes stay empty
   env.call('updateScheduleData', t, { id: 'SCH-A1', start: inDays(5), end: inDays(5.04) });
   assert.equal(row()[6], 'Lower body', 'no notes sent = kept');
   assert.equal(sent.length, 1, 'the alert is built without an error');
-  assert.equal(sent[0].push.title, 'Jadwal diubah');
+  assert.equal(sent[0].push.title, 'Ani: jadwal diubah');
   assert.match(sent[0].url, /buka=sesi&id=SCH-A1/);
   env.call('updateScheduleData', t, { id: 'SCH-A1', start: inDays(5), end: inDays(5.04), notes: '' });
   assert.equal(row()[6], '', 'cleared by the coach = cleared');

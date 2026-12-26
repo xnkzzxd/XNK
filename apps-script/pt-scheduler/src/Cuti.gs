@@ -363,10 +363,11 @@ function requestMyHold(memberToken, data) {
   try {
     // Catatan tidak pernah ikut (bisa berisi info kesehatan).
     kirimNotifTelegram_('🌴 <b>MINTA ' + (v.jenis === 'sakit' ? 'IZIN SAKIT' : 'CUTI') + '</b>\n\n👤 <b>Klien:</b> ' + escapeHtmlTelegram(first) +
-      '\n📅 ' + escapeHtmlTelegram(range) + '\n\nSetujui atau tolak di panel: Dashboard → Minta cuti.', { memberId: id, type: 'cuti' });
+      '\n📅 ' + escapeHtmlTelegram(range) + '\n\nSetujui atau tolak di panel: Dashboard → Minta cuti.', { memberId: id, type: 'cuti', url: '/?buka=dashboard',
+      push: { title: first + (v.jenis === 'sakit' ? ' minta izin sakit' : ' minta cuti'), body: range } });
   } catch (e) { Logger.log('Notif cuti gagal: ' + e); }
-  _pushEvent_({ target: 'admin', kind: 'cuti', quiet: true, slot: holdId, title: 'Minta ' + (v.jenis === 'sakit' ? 'izin sakit' : 'cuti'),
-    body: _pushClip_(first + ': ' + range + '.', 140) });
+  _pushEvent_({ target: 'admin', kind: 'cuti', quiet: true, slot: holdId, title: first + (v.jenis === 'sakit' ? ' minta izin sakit' : ' minta cuti'),
+    body: _pushClip_(range + '.', 140), url: '/?buka=dashboard' });
   _bumpMember_(id);
   return { status: 'success', hold: _holdForMember_(id) };
 }
@@ -404,7 +405,7 @@ function endMyHold(memberToken) {
   if (ended) {
     const first = String(row[1] || '').trim().split(/\s+/)[0] || 'Klien';
     try { kirimNotifTelegram_('💪 <b>' + escapeHtmlTelegram(first) + '</b> sudah kembali latihan (cuti diakhiri hari ini).', { memberId: id, type: 'cuti' }); } catch (e) { Logger.log('Notif kembali gagal: ' + e); }
-    _pushEvent_({ target: 'admin', kind: 'cuti', quiet: true, slot: 'kembali-' + id + '-' + today, title: 'Klien kembali', body: _pushClip_(first + ' sudah kembali latihan.', 140) });
+    _pushEvent_({ target: 'admin', kind: 'cuti', quiet: true, slot: 'kembali-' + id + '-' + today, title: first + ' kembali latihan', body: 'Cutinya sudah selesai.', url: _notifUrl_('klien', id) });
     _bumpMember_(id);
   }
   return { status: 'success', hold: _holdForMember_(id) };

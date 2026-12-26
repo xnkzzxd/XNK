@@ -43,6 +43,11 @@
   function pxSupported() { return pxNative() || pxWeb(); }
   function pxPerm() { if (pxNative()) { try { return window.XNKPush.perm(); } catch (e) { return 'denied'; } } return Notification.permission; }
   function pxNativeTok() { try { return String(window.XNKPush.token() || ''); } catch (e) { return ''; } }
+  // v2 (Fase AS Wave 3): aplikasi menggambar notifikasinya sendiri (suara Pulse, foto, daftar sesi). Aplikasi lama tetap menerima teks biasa.
+  const PX_VER = 'xnk_push_v';
+  function pxVer() { return pxNative() && typeof window.XNKPush.v === 'function' ? '2' : '1'; }
+  function pxVerOk() { return !pxNative() || (_lsGet(PX_VER) || '1') === pxVer(); }
+  function pxSaveFcm(tok) { const v = pxVer(); return pxApi('save', { fcm: tok, v: Number(v) }, pxLabel()).then(function (st) { _lsSet(PX_VER, v); return st; }); }
   function pxNativeAsk() {
     return new Promise(function (ok, no) {
       const t = setTimeout(function () { window.xnkNativePush = null; no(new Error('Izin notifikasi tidak diberikan.')); }, 60000);
@@ -215,7 +220,7 @@
     let out = '<div class="card-flat stack px-card"><div class="row-between"><div><p class="li-title">Notifikasi di perangkat ini</p>' + (sub ? '<p class="li-sub">' + h(sub) + '</p>' : '') + '</div>' +
       '<label class="toggle"><input type="checkbox" aria-label="Notifikasi di perangkat ini" onchange="window.pushToggle(this)"' + (on ? ' checked' : '') + (dis || px.busy || !px.ready ? ' disabled' : '') + '><span></span></label></div>';
     if (on) {
-      out += '<div class="px-list">' + pxKindsHtml() + pxQuietHtml() + '</div>' +
+      out += '<div class="px-list">' + pxKindsHtml() + pxQuietHtml() + (ui.mode === 'admin' ? '<div class="row-between px-row"><p class="li-title">Suara di aplikasi</p>' + window.suaraHtml('Suara di aplikasi') + '</div>' : '') + '</div>' +
         '<button type="button" class="btn btn-secondary px-test" onclick="window.pushTest()"' + (px.testing ? ' disabled' : '') + '>' + icon('bell') + ' Kirim tes</button>';
     }
     return out + '</div>';
@@ -239,7 +244,7 @@
           // Bahasa halaman berganti (Indonesia ↔ English): perangkat yang berlangganan ikut, tanpa tombol.
           const l = pxLang(), cur = st && st.current;
           if (l != null && cur && cur.subscribed && String(cur.lang || '') !== l && px.sub) {
-            pxApi('save', px.sub.native ? { fcm: px.ep.slice(4) } : px.sub.toJSON(), pxLabel()).then(function (s2) { px.st = s2; pxPaint(); }).catch(function () {});
+            (px.sub.native ? pxSaveFcm(px.ep.slice(4)) : pxApi('save', px.sub.toJSON(), pxLabel())).then(function (s2) { px.st = s2; pxPaint(); }).catch(function () {});
           }
         }).catch(function () {});
       })
@@ -258,7 +263,7 @@
     if (pxNative()) {
       pxNativeAsk().then(function (tok) {
         px.sub = { native: true, endpoint: 'fcm:' + tok }; px.ep = px.sub.endpoint; _lsSet('xnk_push_fcm', tok);
-        return pxApi('save', { fcm: tok }, pxLabel());
+        return pxSaveFcm(tok);
       }).then(function (st) { px.st = st; px.busy = false; pxPaint(); window.showToast('Notifikasi aktif.', 'bell'); }).catch(fail);
       return;
     }
@@ -329,9 +334,9 @@
       const tok = pxNativeTok();
       if (!tok && !window.kabarOn) return;   // Fase AS: perangkat yang belum terdaftar hanya didaftarkan sendiri bila pesan dari coach menyala
       if (!tok) { pxNativeAsk().then(function (t) { if (t) window.pushOnBootstrap(px.key); }).catch(function () {}); return; }
-      if (stamp[0] === String(me.id) && _lsGet('xnk_push_fcm') === tok && Date.now() - Number(stamp[1]) < 3 * 86400000) return;
+      if (stamp[0] === String(me.id) && _lsGet('xnk_push_fcm') === tok && pxVerOk() && Date.now() - Number(stamp[1]) < 3 * 86400000) return;
       px.sub = { native: true, endpoint: 'fcm:' + tok }; px.ep = px.sub.endpoint;
-      pxApi('save', { fcm: tok }, pxLabel()).then(function (st) { px.st = st; _lsSet('xnk_push_fcm', tok); _lsSet('xnk_push_sync', me.id + ':' + Date.now()); pxPaint(); }).catch(function () {});
+      pxSaveFcm(tok).then(function (st) { px.st = st; _lsSet('xnk_push_fcm', tok); _lsSet('xnk_push_sync', me.id + ':' + Date.now()); pxPaint(); }).catch(function () {});
       return;
     }
     pxReg().then(function (r) {
@@ -367,16 +372,16 @@
         if (sub && !_lsGet(PX_ADM)) _lsSet(PX_ADM, '1');   // perangkat dari sebelum tanda ini ada
         if (!_lsGet(PX_ADM)) return null;
         const ep = sub ? sub.endpoint : '', last = String(_lsGet(PX_ADM_AT) || '').split('|');
-        if (ep && last[1] === ep && Date.now() - Number(last[0]) < 12 * 3600000) return null;
+        if (ep && last[1] === ep && pxVerOk() && Date.now() - Number(last[0]) < 12 * 3600000) return null;
         return pxApi('status', ep).then(function (st) {
           if (!st || !st.on) return null;
           px.key = st.key;
           const same = pxNative() || _lsGet('xnk_push_key') === px.key;
-          if (sub && same && st.current && st.current.subscribed) { _lsSet(PX_ADM_AT, Date.now() + '|' + ep); return null; }
+          if (sub && same && pxVerOk() && st.current && st.current.subscribed) { _lsSet(PX_ADM_AT, Date.now() + '|' + ep); return null; }
           const fresh = pxNative() ? (sub ? Promise.resolve(sub) : pxNativeAsk().then(function (t) { return { native: true, endpoint: 'fcm:' + t }; }))
             : (sub && same ? Promise.resolve(sub) : (sub ? sub.unsubscribe() : Promise.resolve()).then(function () { return pxSubscribe(reg); }));
           return fresh.then(function (s) {
-            return pxApi('save', s.native ? { fcm: s.endpoint.slice(4) } : s.toJSON(), pxLabel()).then(function (st2) {
+            return (s.native ? pxSaveFcm(s.endpoint.slice(4)) : pxApi('save', s.toJSON(), pxLabel())).then(function (st2) {
               px.sub = s; px.ep = s.endpoint; px.st = st2;
               if (s.native) _lsSet('xnk_push_fcm', s.endpoint.slice(4)); else _lsSet('xnk_push_key', px.key);
               _lsSet(PX_ADM_AT, Date.now() + '|' + s.endpoint); pxPaint();
@@ -406,6 +411,9 @@
         if (w.what === 'sesi' && w.id && window.schedById && window.schedById(w.id)) { window.navigate('calendar'); window.openScheduleDetail(w.id); }
         else if (w.what === 'pengingat' && window.nbOpenRmd) window.nbOpenRmd(w.id);
         else if (w.what === 'keuangan' && window.finGo) window.finGo();
+        else if (w.what === 'lonceng' && window.nbOpen) window.nbOpen();
+        else if (w.what === 'jadwal') window.navigate('calendar');
+        else if (w.what === 'ulasan' && window.coachTab) { window.navigate('coaches'); window.coachTab('ulasan'); }
         else if (w.what === 'paket' && window.ppOpen && window.adminPlan) window.ppOpen();   // pengingat bayar paket
         else if (w.what === 'pilih' && window.pkOpen) { window.navigate('dashboard'); window.pkOpen(); }   // pilih klien yang tetap aktif
         else if (w.what === 'klien' && w.id && window.members.some(function (m) { return String(m.id) === w.id; })) { window.navigate('clients'); window.openProfile(w.id); }

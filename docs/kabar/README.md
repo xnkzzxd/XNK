@@ -9,9 +9,9 @@ Plan with every choice and client text: [Notifications plan](https://claude.ai/a
 | Task | What | State |
 | --- | --- | --- |
 | T-3750 | Wave 1: messages that arrive | live since 26 December 2026 |
-| T-3751 | Wave 2: the look inside the app (X mark then coach photo, record with plates, receipt after an own workout, small messages, client bell) | built, PR open, waits for the owner's OK on the screenshots |
-| T-3752 | Wave 3: Android app update (Pulse sound, rest timer on the lock screen) | planned |
-| T-3753 | Wave 4: coach alerts (sound only when action is needed, morning message with hours and names) | planned |
+| T-3751 | Wave 2: the look inside the app (X mark then coach photo, record with plates, receipt after an own workout, small messages, client bell) | live since 26 December 2026 (PR 444, engine v63) |
+| T-3752 | Wave 3: Android app update (Pulse sound, rest timer on the lock screen) | built |
+| T-3753 | Wave 4: coach alerts (sound only when action is needed, morning message with hours and names) | built |
 
 ## Wave 1
 
@@ -53,6 +53,19 @@ Client app only, and only while `KABAR_KLIEN` is on, except the small messages, 
 - **Small messages** (`showToast`): a rectangle with an icon tile, silent, everywhere. Bad news stays 6.5 s.
 - **Coach reconnect** (`window.pushKeepAdmin`, part 15): a device that once had coach alerts on signs itself up again after a lost token or a new login. A device where the coach switched alerts off is left alone.
 
+## Wave 3: the Android apps
+- **Channels** (`XnkChannels.java`): `xnk-sesi`, `xnk-kabar`, `xnk-tagihan`, `xnk-penting` play Pulse (`res/raw/pulse.ogg`); `xnk-senyap` and `xnk-istirahat` are silent; `xnk-set` is the end of a rest. A channel's sound is fixed once a phone has it: **a different sound needs a new channel id**.
+- **Client apps (Trusted Web Activity)**: Chrome hands the page's notifications to `XnkDelegation.java`, which picks the channel by tag.
+- **Coach apps (WebView)**: FCM. A phone whose app says `XNKPush.v()` = 2 is saved with `p256dh: 'v2'` and gets a data-only message that `XnkMessagingService.java` draws itself; older apps get the old form.
+- **Rest timer** (`parts/app/55-istirahat-di-layar-kunci.part`, `XnkRest.java`): while the page is hidden during a rest, the lock screen shows a countdown that the phone runs by itself, with +15 detik and Lewati. An exact alarm turns it into "Set berikutnya!". In a browser without the app it is a silent notification with the end time, and no alarm. iPhone: not possible, the timer stays in the app.
+- Left out: training pictures and buttons for client phones that get push through FCM (phones without a browser that supports these apps). They get text.
+
+## Wave 4: coach alerts
+- **Sound only when action is needed**: `NOTIF_LOUD` in `Notif.gs` (booking, move, cancel, payment proof, renewal, security). Everything else has `s: 1` and arrives silent.
+- **06:00 and 19:00 summary**: hours and first names, up to six sessions, or the first five and a count. Android draws the list as a picture (`pic.t = 'hari'`).
+- Titles start with the client's first name. A tap on a grouped alert opens the bell (`/?buka=lonceng`).
+- An alert that makes a sound opens the wave 2 banner when the panel is open; silent ones stay in the bell and the notification list. "Suara di aplikasi" switches the sound off on that device.
+
 ## What each phone shows
 
 | Phone | Result |
@@ -64,9 +77,11 @@ Client app only, and only while `KABAR_KLIEN` is on, except the small messages, 
 `/demo/?klien&kabar` (client), `/demo/?kabar` (coach), `/demo/?klien&kabar&habis` (whole-package receipt).
 
 ## Tests
-`tests/kabar.test.js`, `tests/push-sw.test.js`, `tests/push-ask.test.js`, browser-check section "Pesan di aplikasi klien".
+`tests/kabar.test.js`, `tests/push-sw.test.js`, `tests/push-ask.test.js`, browser-check sections "Pesan di aplikasi klien" and "Notifikasi coach dan istirahat di layar kunci", `android/tests/emulator.js` (channels, silent alerts, countdown, end of the rest).
 
 ## Release (26 December 2026)
 Live for every coach since 10:28 WIB: PR 440 (code), PR 441 (engine bundle, sign-ups), `xnk-engine` v62 on xnk-prod pinned to `6d3682b`, `KABAR_KLIEN=true` for all 11 accounts.
 
-Way back: remove `KABAR_KLIEN`. Nothing else has to be undone. Engine: pin `4e63e00` (v61).
+Wave 2: PR 444, `xnk-engine` v63 pinned to `2ba02fd`.
+
+Way back: remove `KABAR_KLIEN`. Engine: pin `6d3682b` (wave 1) or `4e63e00` (before).
