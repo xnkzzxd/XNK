@@ -248,10 +248,11 @@
   window.pushWrapHtml = function () { pxInit(); return '<div class="push-wrap">' + pxInner() + '</div>'; };
 
   // Fase AS: dimatikan dengan sengaja di perangkat ini = tidak pernah dinyalakan sendiri lagi (PX_OFF), sampai saklarnya dinyalakan.
-  const PX_OFF = 'xnk_push_off';
+  const PX_OFF = 'xnk_push_off', PX_ADM = 'xnk_push_adm', PX_ADM_AT = 'xnk_push_adm_at';
   function pxSubscribe(reg) { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pxB64(px.key) }); }
   function pxEnable() {
     _lsSet(PX_OFF, null);
+    if (ui.mode === 'admin') _lsSet(PX_ADM, '1');
     px.busy = true; pxPaint();
     const fail = function (e) { px.busy = false; pxPaint(); window.showToast(typeof e === 'string' ? e : pxMsg(e)); };
     if (pxNative()) {
@@ -278,6 +279,7 @@
   function pxDisable() {
     const ep = px.ep;
     _lsSet(PX_OFF, '1');
+    if (ui.mode === 'admin') _lsSet(PX_ADM, null);
     px.busy = true; pxPaint();
     (ep ? pxApi('remove', ep).catch(function () {}) : Promise.resolve())
       .then(function () {
@@ -343,6 +345,46 @@
       px.sub = sub; px.ep = sub.endpoint; _lsSet('xnk_push_key', px.key);
       return pxApi('save', sub.toJSON(), pxLabel()).then(function (st) { px.st = st; _lsSet('xnk_push_sync', me.id + ':' + Date.now()); pxPaint(); });
     }).catch(function () {});
+  };
+  /** Perangkat ini terdaftar untuk notifikasi? (dipakai spanduk: pesan yang sudah jadi notifikasi tidak muncul dua kali) */
+  window.pushHas = function () {
+    if (px.sub) return Promise.resolve(true);
+    if (!pxSupported() || pxPerm() !== 'granted' || _lsGet(PX_OFF)) return Promise.resolve(false);
+    if (pxNative()) return Promise.resolve(!!pxNativeTok());
+    return pxReg().then(function (r) { return r.pushManager.getSubscription(); }).then(function (s) { return !!s; }).catch(function () { return false; });
+  };
+  // Panel coach: perangkat yang pernah menyalakan notifikasi disambungkan lagi sendiri bila server sudah melepasnya (token mati,
+  // aplikasi dipasang ulang, keluar lalu masuk lagi). Diperiksa saat panel dibuka: langsung bila tokennya hilang atau berganti,
+  // selain itu paling sering tiap 12 jam. Yang dimatikan dengan sengaja (PX_OFF) tidak disentuh.
+  window.pushKeepAdmin = function () {
+    if (px.keep || ui.mode !== 'admin' || !pxSupported() || (!pxNative() && pxShell()) || pxPerm() !== 'granted' || _lsGet(PX_OFF)) return;
+    px.keep = true;
+    setTimeout(function () {
+      if (ui.mode !== 'admin' || px.busy) { px.keep = false; return; }
+      let reg = null;
+      (pxNative() ? Promise.resolve(pxNativeTok() ? { native: true, endpoint: 'fcm:' + pxNativeTok() } : null)
+        : pxReg().then(function (r) { reg = r; return r.pushManager.getSubscription(); })).then(function (sub) {
+        if (sub && !_lsGet(PX_ADM)) _lsSet(PX_ADM, '1');   // perangkat dari sebelum tanda ini ada
+        if (!_lsGet(PX_ADM)) return null;
+        const ep = sub ? sub.endpoint : '', last = String(_lsGet(PX_ADM_AT) || '').split('|');
+        if (ep && last[1] === ep && Date.now() - Number(last[0]) < 12 * 3600000) return null;
+        return pxApi('status', ep).then(function (st) {
+          if (!st || !st.on) return null;
+          px.key = st.key;
+          const same = pxNative() || _lsGet('xnk_push_key') === px.key;
+          if (sub && same && st.current && st.current.subscribed) { _lsSet(PX_ADM_AT, Date.now() + '|' + ep); return null; }
+          const fresh = pxNative() ? (sub ? Promise.resolve(sub) : pxNativeAsk().then(function (t) { return { native: true, endpoint: 'fcm:' + t }; }))
+            : (sub && same ? Promise.resolve(sub) : (sub ? sub.unsubscribe() : Promise.resolve()).then(function () { return pxSubscribe(reg); }));
+          return fresh.then(function (s) {
+            return pxApi('save', s.native ? { fcm: s.endpoint.slice(4) } : s.toJSON(), pxLabel()).then(function (st2) {
+              px.sub = s; px.ep = s.endpoint; px.st = st2;
+              if (s.native) _lsSet('xnk_push_fcm', s.endpoint.slice(4)); else _lsSet('xnk_push_key', px.key);
+              _lsSet(PX_ADM_AT, Date.now() + '|' + s.endpoint); pxPaint();
+            });
+          });
+        });
+      }).catch(function () {});
+    }, 4000);
   };
   // ── Fase AL: notifikasi yang diketuk membuka layar yang tepat (/?buka=sesi|klien|dashboard&id=…, Notif.gs _notifUrl_) ──
   // Dari alamat saat halaman dibuka, atau dari service worker (postMessage {xnk:'buka'}) bila jendela sudah terbuka.
@@ -413,5 +455,5 @@
     if (pxNative()) { try { window.XNKPush.forget(); } catch (e) {} _lsSet('xnk_push_fcm', null); }
     else { try { if (px.sub) px.sub.unsubscribe().catch(function () {}); } catch (e) {} }
     px.sub = null; px.ep = ''; px.key = ''; px.st = null; px.open = false; px.ready = false; px.initing = false;
-    _lsSet('xnk_push_sync', null);
+    _lsSet('xnk_push_sync', null); _lsSet(PX_ADM_AT, null); px.keep = false;   // PX_ADM tetap: login berikutnya di perangkat ini tersambung lagi
   };

@@ -8,7 +8,7 @@ const vm = require('vm');
 
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'tools', 'sw-app.template.js'), 'utf8').replace("'__HASH__'", '"t"').replace('__ASSETS__', '["config.js"]');
 
-function load(scope) {
+function load(scope, extra) {
   const handlers = {}, shown = [], opened = [], focused = [];
   let clientList = [];
   const self = {
@@ -22,7 +22,8 @@ function load(scope) {
       openWindow: url => { opened.push(url); return Promise.resolve(); },
     },
   };
-  vm.runInNewContext(SRC, { self, URL, caches: {}, fetch: () => Promise.reject(new Error('no network')) });
+  if (extra && extra.ua) self.navigator = { userAgent: extra.ua };
+  vm.runInNewContext(SRC, Object.assign({ self, URL, caches: {}, fetch: () => Promise.reject(new Error('no network')) }, extra && extra.g));
   return { handlers, shown, opened, focused, setClients: l => { clientList = l; } };
 }
 const pushEvent = data => { const waits = []; return { data: data === undefined ? null : { json: () => JSON.parse(data), text: () => data }, waitUntil: p => waits.push(p), waits }; };
@@ -172,4 +173,23 @@ test('Saya datang never claims success when it failed; Ubah jadwal opens that se
   w.handlers.push(e); await Promise.all(e.waits);
   await tap(w, 'ubah');
   assert.deepEqual(w.opened, ['https://xnk.my.id/?buka=ubah&id=SCH-1']);
+});
+
+test('the open client app shows the message itself: no system notification; no answer, a panel or Safari = notification as usual', async () => {
+  const CHROME = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+  const run = async (ua, answer, state) => {
+    const asked = [];
+    const fast = (fn, ms) => setTimeout(fn, Math.min(ms, 20));
+    const w = load('https://app.xnkcoach.id/xnk/klien/', { ua, g: { MessageChannel, setTimeout: fast, clearTimeout } });
+    w.setClients([{ url: 'https://app.xnkcoach.id/xnk/klien/', visibilityState: state || 'visible', postMessage: (m, ports) => { asked.push(m); if (answer) ports[0].postMessage('ok'); ports[0].close(); } }]);
+    const e = pushEvent(JSON.stringify({ title: 'Coach Zan', body: 'Sesi baru', url: '/?buka=sesi&id=1' }));
+    w.handlers.push(e); await Promise.all(e.waits);
+    return [asked.length, w.shown.length, asked[0]];
+  };
+  const [n, shown, m] = await run(CHROME, true);
+  assert.deepEqual([n, shown], [1, 0]);
+  assert.deepEqual([m.xnk, m.title, m.body, m.url], ['kabar', 'Coach Zan', 'Sesi baru', '/?buka=sesi&id=1']);
+  assert.deepEqual((await run(CHROME, false)).slice(0, 2), [1, 1], 'no answer');
+  assert.deepEqual((await run(CHROME, true, 'hidden')).slice(0, 2), [0, 1], 'app in the background');
+  assert.deepEqual((await run('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605 Version/18 Mobile Safari/604', true)).slice(0, 2), [0, 1], 'Safari must always show it');
 });

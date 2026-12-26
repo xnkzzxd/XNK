@@ -508,15 +508,16 @@
   window.showToast = function (msg, iconName) {
     const el = $('toast'), txt = $('toast-msg');
     if (!el || !txt) return;
+    const raw = String(msg);   // Indonesia, sebelum diterjemahkan
     if (window.XNK_TR) msg = window.XNK_TR(String(msg));   // Fase AM: pesan server dalam bahasa Inggris (salinan en/)
     if (typeof unitText === 'function') msg = unitText(msg);
     txt.textContent = msg;
-    const ic = el.querySelector('svg, i');
-    if (ic) ic.outerHTML = icon(iconName || (/gagal|error|tidak|habis|salah/i.test(msg) ? 'alert-circle' : 'check-circle-2'));
+    const bad = !iconName && /gagal|error|tidak|habis|salah|belum/i.test(raw), ic = el.querySelector('svg, i');
+    if (ic) ic.outerHTML = icon(iconName || (bad ? 'alert-circle' : 'check'));
     paintIcons();
     el.classList.add('show');
     clearTimeout(window._toastTimer);
-    window._toastTimer = setTimeout(function () { el.classList.remove('show'); }, 3200);
+    window._toastTimer = setTimeout(function () { el.classList.remove('show'); }, bad ? 6500 : 3200);   // kabar buruk tinggal lebih lama
   };
 
   // ── Antrean simpan "buku catatan" (xnk_sync, 2026-11-20) ─────────────────────
@@ -2711,7 +2712,8 @@
       + (ui.wlOn ? 1 : 0)
       + (ui.bkOn ? 1 : 0)
       + (ui.guideOn ? 1 : 0)
-      + (ui.tourOn ? 1 : 0);
+      + (ui.tourOn ? 1 : 0)
+      + (ui.rekOn ? 1 : 0);
   }
   function syncBack() {
     if (bk.hold || !isPhone() || !window.history || !history.pushState) return;
@@ -2733,7 +2735,8 @@
   window.syncBack = syncBack;
   function bkCloseTop() {
     const panel = $('detail-panel');
-    if (ui.tourOn) window.tourPause();
+    if (ui.rekOn) window.rekorClose();
+    else if (ui.tourOn) window.tourPause();
     else if (ui.guideOn) window.guideClose();
     else if (ui.sheetOn) window.closeModal();
     else if (ui.bkOn) window.bkBack();
@@ -3073,6 +3076,7 @@
       if (b && Array.isArray(b.holds) && !window.wqStale(snap)) window.holds = b.holds;   // Fase AD1
       if (b && 'dataRequests' in b && !window.wqStale(snap)) window.dataReqs = b.dataRequests;   // T-3187 (tidak disimpan di salinan admin)
       if (b && Array.isArray(b.coachReqs) && !window.wqStale(snap)) window.coachReqs = b.coachReqs;   // GantiCoach.gs (alasan klien: tidak disimpan di perangkat)
+      if (window.pushKeepAdmin) window.pushKeepAdmin();   // perangkat coach yang terlepas tersambung lagi
       if (b && 'bell' in b && window.nbSetInfo) window.nbSetInfo(b.bell);   // Fase AL Wave 3: angka lonceng
       if (b && 'pageUrl' in b) window.pageUrl = b.pageUrl || '';   // 2026-12-18: halaman publik coach (Coach → Profil → Bagikan halaman saya)
       if (b) window.kabarOn = b.kabar === true;   // Fase AS
@@ -3263,7 +3267,7 @@
     if (window.obForget) window.obForget('member');
     if (window.fqForget) window.fqForget();
     _lsSet(PORTAL_CACHE_KEY, null);
-    portalMoreRaw = null; portalMoreInflight = null; portalMoreAt = 0; window.myX = {};
+    portalMoreRaw = null; portalMoreInflight = null; portalMoreAt = 0; window.myX = {}; if (window.pesanClear) window.pesanClear(); _lsSet('xnk_bn_at', null);
     window.myTasks = undefined; window.myMeal = undefined; window.myRenewal = undefined; window.myGroup = undefined; window.myBills = undefined;
     window.myProgram = undefined; window.myInsight = undefined; window.myWeek = undefined; window.myNutrition = undefined; window.myProgramGen = undefined; window.myContent = undefined; window.myCoachStatus = undefined; pg.data = null; myCare.form = null; myCare.assess = null;
   };
@@ -3321,6 +3325,7 @@
     if (m.week) window.myWeek = m.week;
     // Fase X: kartu atlet, level, momen, cerita, lonceng, tugas hari ini.
     ['profile', 'level', 'moments', 'journey', 'notif', 'todo'].forEach(function (k) { if (m[k] && !moreBad(m[k])) window.myX[k] = m[k]; });
+    if (!fromCache && m.notif && !moreBad(m.notif)) window.pesanBell(m.notif);   // Fase AS Wave 2
     window.applyAccent();
     renderPortalParts();
     if (!fromCache && pg.data && !pg.data.error) pgCelebrate(pg.data);
@@ -8146,7 +8151,7 @@
     const prs = (r && r.prs) || [];
     if (it.mode === 'admin') { window.wkSetAdmin(it.memberId, r); window.wkLast = { memberId: it.memberId, date: it.date }; }
     else {
-      const w = Object.assign({}, r); delete w.program;
+      const w = Object.assign({}, r); delete w.program; delete w.struk; delete w.rekor;
       window.myWorkout = { state: 'ok', data: w };
       window.patchPortalMore('workout', w);
       // Rutinitas (centang hari ini) ikut di jawaban: tidak perlu getMyProgram lagi.
@@ -8169,14 +8174,21 @@
       ? '<div class="btn-row"><button type="button" class="btn btn-secondary btn-lg" onclick="window.closeModal()">Tutup</button><button type="button" class="btn btn-primary btn-lg" onclick="window.workoutSummaryWA(\'' + h(it.memberId) + '\',\'' + h(it.date) + '\')">' + icon('message-circle') + 'Kirim ringkasan WA</button></div>'
       : '<div class="btn-row"><button type="button" class="btn btn-secondary btn-lg" onclick="window.closeModal()">Tutup</button><button type="button" class="btn btn-primary btn-lg" onclick="window.wlShareCoach()">' + icon('message-circle') + 'Kirim ke coach</button></div>';
     wlRt.shared = it;
+    // Fase AS Wave 2: struk latihan menggantikan ringkasan, dan rekor dirayakan lebih dulu (rekorShow, part 54).
+    const struk = it.mode !== 'admin' && window.kabarOn && r && r.struk, rekor = struk && r.rekor && window.rekorNew(r.rekor) ? r.rekor : null;
     const showSummary = function () {
-      wlSheet(prs.length ? 'Rekor baru! 🎉' : 'Latihan tersimpan', body, foot);
-      if (prs.length) $('wls-confetti').classList.remove('hide');
+      wlSheet(prs.length && !struk ? 'Rekor baru! 🎉' : 'Latihan tersimpan', struk ? '<div class="kb-pic" id="wl-struk"><div class="skel"></div></div>' : body, foot);
+      if (struk) window.kabarDraw('wl-struk', struk);
+      if (prs.length && !struk) $('wls-confetti').classList.remove('hide');
     };
-    if (window.shareOn !== false && window.shareOpen && sets) {
-      try { window.shareOpen('latihan', shareSrcFor(it.mode === 'admin' ? it.memberId : '', { date: it.date }), { summary: showSummary }); return; } catch (e) {}
-    }
-    showSummary();
+    const openShare = function (kind) {
+      if (window.shareOn !== false && window.shareOpen && sets) {
+        try { window.shareOpen(kind, shareSrcFor(it.mode === 'admin' ? it.memberId : '', { date: it.date }), { summary: showSummary }); return; } catch (e) {}
+      }
+      showSummary();
+    };
+    if (rekor) { window.rekorShow(rekor, { share: function () { openShare('record'); }, close: showSummary }); return; }
+    openShare('latihan');
   }
   // Klien → coach lewat WhatsApp (tautan wa.me, tidak dikirim otomatis). Isinya hanya latihan klien sendiri.
   window.wlShareCoach = function () {
@@ -13974,10 +13986,11 @@
   window.pushWrapHtml = function () { pxInit(); return '<div class="push-wrap">' + pxInner() + '</div>'; };
 
   // Fase AS: dimatikan dengan sengaja di perangkat ini = tidak pernah dinyalakan sendiri lagi (PX_OFF), sampai saklarnya dinyalakan.
-  const PX_OFF = 'xnk_push_off';
+  const PX_OFF = 'xnk_push_off', PX_ADM = 'xnk_push_adm', PX_ADM_AT = 'xnk_push_adm_at';
   function pxSubscribe(reg) { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pxB64(px.key) }); }
   function pxEnable() {
     _lsSet(PX_OFF, null);
+    if (ui.mode === 'admin') _lsSet(PX_ADM, '1');
     px.busy = true; pxPaint();
     const fail = function (e) { px.busy = false; pxPaint(); window.showToast(typeof e === 'string' ? e : pxMsg(e)); };
     if (pxNative()) {
@@ -14004,6 +14017,7 @@
   function pxDisable() {
     const ep = px.ep;
     _lsSet(PX_OFF, '1');
+    if (ui.mode === 'admin') _lsSet(PX_ADM, null);
     px.busy = true; pxPaint();
     (ep ? pxApi('remove', ep).catch(function () {}) : Promise.resolve())
       .then(function () {
@@ -14069,6 +14083,46 @@
       px.sub = sub; px.ep = sub.endpoint; _lsSet('xnk_push_key', px.key);
       return pxApi('save', sub.toJSON(), pxLabel()).then(function (st) { px.st = st; _lsSet('xnk_push_sync', me.id + ':' + Date.now()); pxPaint(); });
     }).catch(function () {});
+  };
+  /** Perangkat ini terdaftar untuk notifikasi? (dipakai spanduk: pesan yang sudah jadi notifikasi tidak muncul dua kali) */
+  window.pushHas = function () {
+    if (px.sub) return Promise.resolve(true);
+    if (!pxSupported() || pxPerm() !== 'granted' || _lsGet(PX_OFF)) return Promise.resolve(false);
+    if (pxNative()) return Promise.resolve(!!pxNativeTok());
+    return pxReg().then(function (r) { return r.pushManager.getSubscription(); }).then(function (s) { return !!s; }).catch(function () { return false; });
+  };
+  // Panel coach: perangkat yang pernah menyalakan notifikasi disambungkan lagi sendiri bila server sudah melepasnya (token mati,
+  // aplikasi dipasang ulang, keluar lalu masuk lagi). Diperiksa saat panel dibuka: langsung bila tokennya hilang atau berganti,
+  // selain itu paling sering tiap 12 jam. Yang dimatikan dengan sengaja (PX_OFF) tidak disentuh.
+  window.pushKeepAdmin = function () {
+    if (px.keep || ui.mode !== 'admin' || !pxSupported() || (!pxNative() && pxShell()) || pxPerm() !== 'granted' || _lsGet(PX_OFF)) return;
+    px.keep = true;
+    setTimeout(function () {
+      if (ui.mode !== 'admin' || px.busy) { px.keep = false; return; }
+      let reg = null;
+      (pxNative() ? Promise.resolve(pxNativeTok() ? { native: true, endpoint: 'fcm:' + pxNativeTok() } : null)
+        : pxReg().then(function (r) { reg = r; return r.pushManager.getSubscription(); })).then(function (sub) {
+        if (sub && !_lsGet(PX_ADM)) _lsSet(PX_ADM, '1');   // perangkat dari sebelum tanda ini ada
+        if (!_lsGet(PX_ADM)) return null;
+        const ep = sub ? sub.endpoint : '', last = String(_lsGet(PX_ADM_AT) || '').split('|');
+        if (ep && last[1] === ep && Date.now() - Number(last[0]) < 12 * 3600000) return null;
+        return pxApi('status', ep).then(function (st) {
+          if (!st || !st.on) return null;
+          px.key = st.key;
+          const same = pxNative() || _lsGet('xnk_push_key') === px.key;
+          if (sub && same && st.current && st.current.subscribed) { _lsSet(PX_ADM_AT, Date.now() + '|' + ep); return null; }
+          const fresh = pxNative() ? (sub ? Promise.resolve(sub) : pxNativeAsk().then(function (t) { return { native: true, endpoint: 'fcm:' + t }; }))
+            : (sub && same ? Promise.resolve(sub) : (sub ? sub.unsubscribe() : Promise.resolve()).then(function () { return pxSubscribe(reg); }));
+          return fresh.then(function (s) {
+            return pxApi('save', s.native ? { fcm: s.endpoint.slice(4) } : s.toJSON(), pxLabel()).then(function (st2) {
+              px.sub = s; px.ep = s.endpoint; px.st = st2;
+              if (s.native) _lsSet('xnk_push_fcm', s.endpoint.slice(4)); else _lsSet('xnk_push_key', px.key);
+              _lsSet(PX_ADM_AT, Date.now() + '|' + s.endpoint); pxPaint();
+            });
+          });
+        });
+      }).catch(function () {});
+    }, 4000);
   };
   // ── Fase AL: notifikasi yang diketuk membuka layar yang tepat (/?buka=sesi|klien|dashboard&id=…, Notif.gs _notifUrl_) ──
   // Dari alamat saat halaman dibuka, atau dari service worker (postMessage {xnk:'buka'}) bila jendela sudah terbuka.
@@ -14139,7 +14193,7 @@
     if (pxNative()) { try { window.XNKPush.forget(); } catch (e) {} _lsSet('xnk_push_fcm', null); }
     else { try { if (px.sub) px.sub.unsubscribe().catch(function () {}); } catch (e) {} }
     px.sub = null; px.ep = ''; px.key = ''; px.st = null; px.open = false; px.ready = false; px.initing = false;
-    _lsSet('xnk_push_sync', null);
+    _lsSet('xnk_push_sync', null); _lsSet(PX_ADM_AT, null); px.keep = false;   // PX_ADM tetap: login berikutnya di perangkat ini tersambung lagi
   };
 
   // ── Fase X: portal klien baru (Hari ini, tab Saya, lonceng, tombol ＋) ───────
@@ -14310,20 +14364,28 @@
   }
 
   // ── Lonceng ──
-  const NOTIF_KIND = { info: 'Info dari coach', data: 'Ukur & isi data', paket: 'Paket & jadwal', capai: 'Pencapaian' };
+  // Tampilan sama dengan lonceng coach (part 36, kelas nb-*): ubin ikon, judul, jam, per hari.
+  const NOTIF_ICON = { info: 'megaphone', ukur: 'scale', 'gizi-data': 'utensils', kesehatan: 'heart-pulse', tagihan: 'receipt', paket: 'package', capai: 'trophy' };
+  const KABAR_ICON = { 'sesi-baru': 'calendar-plus', 'sesi-pindah': 'calendar-clock', 'sesi-batal': 'calendar-x', program: 'dumbbell', pr: 'list-checks', selesai: 'check' };
   window.notifCount = function () { return (X().notif && X().notif.count) || 0; };
   function notifHtml() {
     const n = X().notif;
     if (!n) return skel(3, true);
     if (!n.items.length) return emptyState('bell', 'Belum ada pemberitahuan', 'Info dari coach, pengingat, dan pencapaian muncul di sini.');
     const row = function (x) {
-      return '<button type="button" class="notif-row' + (x.fresh ? ' fresh' : '') + '" data-id="' + h(x.id) + '" onclick="window.notifGo(this.dataset.id)">' + (x.fresh ? '<span class="nf-dot" aria-label="Baru"></span>' : '') +
-        '<span class="nf-txt"><span class="nf-kind">' + h(NOTIF_KIND[x.kind] || '') + '</span><b>' + h(x.title) + '</b>' + (x.sub ? '<span class="nf-sub">' + h(x.sub) + '</span>' : '') + '</span>' +
-        (x.fresh && x.act ? '<span class="nf-act">' + h(x.act) + '</span>' : '') + '</button>';
+      const kind = String(x.id).split(':')[0], sub = kind === 'capai' ? '' : x.sub;
+      return '<button type="button" class="nb-row notif-row' + (x.fresh ? ' fresh' : '') + '" data-id="' + h(x.id) + '" onclick="window.notifGo(this.dataset.id)">' + nbTile((kind === 'kabar' ? KABAR_ICON[x.jenis] : NOTIF_ICON[kind]) || 'bell') +
+        '<span class="grow nb-txt"><span class="li-title">' + h(x.title) + '</span>' + (sub ? '<span class="li-sub">' + h(sub) + '</span>' : '') + '</span>' +
+        (x.at.length > 10 ? '<span class="nb-time">' + h(nbAgo(x.at)) + '</span>' : '') + (x.fresh ? '<span class="nb-dot" aria-label="Baru"></span>' : '') + '</button>';
     };
-    const fresh = n.items.filter(x => x.fresh), old = n.items.filter(x => !x.fresh);
-    return '<div class="notif-list">' + (fresh.length ? '<p class="px-eyebrow">Baru</p>' + fresh.map(row).join('') : '') +
-      (old.length ? '<p class="px-eyebrow"' + (fresh.length ? ' style="margin-top:8px"' : '') + '>Sebelumnya</p>' + old.map(row).join('') : '') + '</div>';
+    const todo = n.items.filter(x => !x.at), dated = n.items.filter(x => x.at).sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0);
+    let html = todo.length ? '<p class="nb-head">Perlu diisi</p><div class="nb-group">' + todo.map(row).join('') + '</div>' : '', day = '';
+    dated.forEach(function (x) {
+      const lab = nbDayLabel(x.at.length > 10 ? x.at : x.at + 'T12:00:00');
+      if (lab !== day) { html += (day ? '</div>' : '') + '<p class="nb-head">' + h(lab) + '</p><div class="nb-group">'; day = lab; }
+      html += row(x);
+    });
+    return '<div class="nb-body">' + html + (day ? '</div>' : '') + '</div>';
   }
   window.openNotif = function () {
     setHTML('notif-body', notifHtml());
@@ -14335,10 +14397,11 @@
     optimistic({ q: { mode: 'member', fn: 'markNotifSeen', args: [] }, ok: false, label: 'Pemberitahuan dilihat' });
   };
   window.notifGo = function (id) {
-    const kind = String(id).split(':')[0];
+    const kind = String(id).split(':')[0], it = ((X().notif && X().notif.items) || []).find(x => x.id === id);
     window.closeModal();
     setTimeout(function () {
-      if (kind === 'info') window.navigate('public-info');
+      if (kind === 'kabar') { if (it && it.url) window.notifBuka(it.url); }
+      else if (kind === 'info') window.navigate('public-info');
       else if (kind === 'ukur') window.pgOpenEntry('member');
       else if (kind === 'gizi-data') window.openNutOnb();
       else if (kind === 'kesehatan') window.openPortalHealth();
@@ -14431,6 +14494,8 @@
       '<button type="button" class="sw sw-' + a + (a === cur ? ' on' : '') + '" aria-pressed="' + (a === cur) + '" aria-label="' + ACCENT_L[a] + '" onclick="' + fn + '(\'' + a + '\')"></button>').join('') + '</div>';
   }
   function setAccentDraw() {
+    const snd = $('set-suara-wrap');
+    if (snd) { snd.classList.toggle('hide', !(window.kabarOn && window.publicLoggedMember && ui.mode === 'public')); setHTML('set-suara', window.suaraHtml()); }
     const wrap = $('set-accent-wrap'), p = X().profile, on = !!(p && window.publicLoggedMember && ui.mode === 'public');
     if (!wrap) return;
     wrap.classList.toggle('hide', !on);
@@ -15173,6 +15238,7 @@
     c2 += '<div class="ds-group"><p class="ds-gt">Tampilan</p><div class="ds-list"><div class="ds-row ds-static"><b class="grow">Tema</b><div class="seg" id="theme-seg-3" role="radiogroup" aria-label="Tema"></div></div>' +
       (window.langDeskRow ? window.langDeskRow() : '') +   // Fase AM
       (window.unitDeskRow ? window.unitDeskRow() : '') +   // Fase AM: satuan
+      window.suaraDeskRow() +   // Fase AS: suara pesan
       (p ? '<div class="ds-row ds-static"><b class="grow">Warna aksen</b>' + accentSwatches(window.effAccent(p), 'window.setAccent') + '</div>' : '') + '</div></div>';
     const badges = (pg.data && pg.data.badges) || [], got = badges.filter(b => b.earned).length;
     let c3 = '<section class="card ds-card"><div class="row-between"><b>Koleksi badge</b><span class="li-sub">' + got + ' dari ' + badges.length + '</span></div><div class="ds-badges">' +
@@ -23344,7 +23410,7 @@ window.trDeep = function trDeep(v) {
     const away = lj.away ? Date.now() - lj.away : 0;
     lj.away = 0;
     if (away < LJ_MAX || !ljIn() || window.currentView === 'public-login') return;
-    if (ui.sheetOn || ui.wlOn || ui.bkOn || ui.guideOn || ui.tourOn || setState.dirty || !$('modal-confirm').classList.contains('hide')) return;
+    if (ui.sheetOn || ui.wlOn || ui.bkOn || ui.guideOn || ui.tourOn || ui.rekOn || setState.dirty || !$('modal-confirm').classList.contains('hide')) return;
     window.closeDetail();
     ui.selectedDate = today0(); ui.calMonth = today0(); ui.calMonth.setDate(1);
     window.navigate(ui.mode === 'admin' ? 'dashboard' : 'public-dashboard');
@@ -23705,6 +23771,18 @@ window.trDeep = function trDeep(v) {
     if (p.t === 'latihan' || p.t === 'tiket') return 'Sesi ' + p.d + ' jam ' + p.j + (p.h ? ', ' + p.h : '');
     return p.t === 'struk' ? 'Struk latihan ' + p.d + ', ' + p.g + ' gerakan' : p.t === 'paket' ? 'Struk paket, ' + p.of + ' sesi' : 'Sesi ' + p.d + ' selesai';
   }
+  /** Gambar yang sama dengan di notifikasi, digambar ke kotak `id`. Struk tercetak dari atas ke bawah. */
+  window.kabarDraw = function (id, pic) {
+    return Promise.all([kbFontsEnsure(), pic.t === 'latihan' ? figEnsure().catch(function () {}) : null]).then(function () {
+      const box = $(id);
+      if (!box) return;
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 512; c.setAttribute('role', 'img'); c.setAttribute('aria-label', kbAlt(pic));
+      if (pic.t === 'struk' || pic.t === 'paket') c.className = 'kb-print';
+      window.kabarGambar(c.getContext('2d'), pic, { fig: figSync(), en: (window.XNK_CONFIG || {}).lang === 'en' });
+      box.textContent = ''; box.appendChild(c);
+    });
+  };
   function kbOpen(id) {
     kb.id = String(id); kb.pic = null; kb.hadir = '';
     const s = schedById(kb.id);
@@ -23714,13 +23792,12 @@ window.trDeep = function trDeep(v) {
       if (kb.id !== String(id) || !$('kb-pic')) return;
       kb.pic = r.pic; kb.hadir = r.hadir || '';
       kbFoot();
-      return Promise.all([kbFontsEnsure(), r.pic.t === 'latihan' ? figEnsure().catch(function () {}) : null]).then(function () {
-        const box = $('kb-pic');
-        if (!box || kb.pic !== r.pic) return;
-        const c = document.createElement('canvas');
-        c.width = 1024; c.height = 512; c.setAttribute('role', 'img'); c.setAttribute('aria-label', kbAlt(r.pic));
-        window.kabarGambar(c.getContext('2d'), r.pic, { fig: figSync(), en: (window.XNK_CONFIG || {}).lang === 'en' });
-        box.textContent = ''; box.appendChild(c);
+      return window.kabarDraw('kb-pic', r.pic).then(function () {
+        if (!r.rekor || kb.pic !== r.pic || !window.rekorNew(r.rekor)) return;
+        setTimeout(function () {
+          if (!ui.sheetOn || kb.pic !== r.pic || !$('kb-pic')) return;
+          window.rekorShow(r.rekor, { share: function () { window.closeModal(); setTimeout(function () { window.shareCard('record', '', { date: r.rekor.id.slice(0, 10) }); }, 460); } });
+        }, 900);
       });
     }).catch(function (e) {
       const box = $('kb-pic');
@@ -23756,5 +23833,216 @@ window.trDeep = function trDeep(v) {
   window.hadirHtml = function (s) {
     return window.hadirState(s) === 'ya' ? '<span class="kb-ya" role="img" aria-label="Klien datang" title="Klien datang">' + icon('check') + '</span>' : '';
   };
+  // ── Fase AS Wave 2 (T-3751, docs/kabar): pesan di dalam aplikasi klien ──────────────────────────────────────────
+  // Spanduk: tanda aplikasi (.logo-mark, atau logo coach) menggambar dirinya, berganti foto coach, lalu melebar menjadi pesan
+  // dengan suara "Pulse". Rekor: pelat dipasang satu per satu (barbel) atau angkanya naik. Hanya saat window.kabarOn.
+  // Sumber spanduk: push yang datang selagi aplikasi terbuka (service worker bertanya dulu, {xnk:'kabar'}), atau pesan baru di
+  // lonceng untuk perangkat tanpa notifikasi. Semua gerak = transform / opacity / clip-path, sekali jalan.
+  const BN_OUT = 'cubic-bezier(.16,1,.3,1)', BN_AT = 'xnk_bn_at', BN_MUTE = 'xnk_suara_off', RK_SEEN = 'xnk_rekor_seen';
+  const bn = { list: [], el: null, t: 0, ac: null };
+  const bnY = n => 'translate(0,' + n + '%)', bnPoly = p => 'polygon(' + p + ')';
+  function bnSlow() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function bnIn() { return !!(window.isPublicView && window.publicLoggedMember && window.kabarOn); }
+
+  // ── Suara ──
+  function bnMuted() { return _lsGet(BN_MUTE) === '1'; }
+  // Safari hanya mengizinkan suara sesudah satu ketukan: disiapkan di ketukan pertama, lalu ditidurkan.
+  function bnAudio() {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return null;
+    if (!bn.ac) bn.ac = new C();
+    return bn.ac;
+  }
+  document.addEventListener('click', function prime() {
+    if (!bnIn() || bnMuted()) return;
+    document.removeEventListener('click', prime);
+    try { const c = bnAudio(); if (c) c.resume().then(function () { return c.suspend(); }).catch(function () {}); } catch (e) {}
+  });
+  /** notes = [[Hz, detik, keras]]; tiap nada dua sinus pendek yang lembut. */
+  function bnPlay(notes) {
+    if (bnMuted() || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;
+    try {
+      const c = bnAudio(); if (!c) return;
+      c.resume().then(function () {
+        const t0 = c.currentTime + 0.02;
+        let end = 0;
+        notes.forEach(function (n) {
+          [[0.5, 0.5, 0.34], [1, 0.22, 0.26]].forEach(function (p) {
+            const o = c.createOscillator(), g = c.createGain(), s = t0 + n[1];
+            o.frequency.value = n[0] * p[0];
+            g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(p[1] * (n[2] || 1), s + 0.022); g.gain.exponentialRampToValueAtTime(0.0005, s + 0.022 + p[2]);
+            o.connect(g); g.connect(c.destination); o.start(s); o.stop(s + 0.05 + p[2]);
+          });
+          end = Math.max(end, n[1] + 0.5);
+        });
+        clearTimeout(bn.sleep);
+        bn.sleep = setTimeout(function () { c.suspend().catch(function () {}); }, end * 1000 + 300);
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function bnBuzz(p) { try { if (!bnMuted() && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(p); } catch (e) {} }
+  window.suaraToggle = function (on) { _lsSet(BN_MUTE, on ? null : '1'); if (on) bnPlay([[659.25, 0, 1], [659.25, 0.15, 1]]); };
+  /** Baris di Pengaturan klien (HP) dan grup Tampilan (desktop). */
+  window.suaraDeskRow = function () { return bnIn() ? '<div class="ds-row ds-static"><b class="grow">Suara pesan</b>' + window.suaraHtml() + '</div>' : ''; };
+  window.suaraHtml = function () {
+    return '<label class="toggle"><input type="checkbox" aria-label="Suara pesan" onchange="window.suaraToggle(this.checked)"' + (bnMuted() ? '' : ' checked') + '><span></span></label>';
+  };
+
+  // ── Pembuka yang sama untuk spanduk dan rekor ──
+  function bnTile(face) { return '<span class="bn-ic"><span class="logo-mark"></span>' + (face || '') + '</span>'; }
+  /** bottom = bagian bawah yang masih tersembunyi (rekor membuka ke bawah sesudahnya). */
+  function bnOpen(el, bottom) {
+    if (bnSlow()) return;
+    const h = el.offsetWidth / 2 - 38, b = bottom || 0, ic = el.querySelector('.bn-ic'), shut = 'inset(0 ' + h + 'px ' + b + 'px round 16px)';
+    const run = function (x, k, o) { x.animate(k, Object.assign({ fill: 'backwards' }, o)); };
+    run(el, [{ clipPath: shut, transform: bnY(-150) }, { clipPath: shut, transform: 'none', offset: 0.3, easing: 'linear' }, { clipPath: shut, transform: 'none', offset: 0.55, easing: BN_OUT },
+      { clipPath: 'inset(0 0 ' + b + 'px round 16px)', transform: 'none' }], { duration: 1000, easing: BN_OUT });
+    run(ic, [{ transform: 'translateX(' + (h - 14 + 16) + 'px)' }, { transform: 'translateX(' + (h - 14 + 16) + 'px)', offset: 0.55, easing: BN_OUT }, { transform: 'none' }], { duration: 1000 });
+    el.querySelectorAll('.bn-tx, .bn-x').forEach(function (x) { run(x, [{ opacity: 0 }, { opacity: 0, offset: 0.72 }, { opacity: 1 }], { duration: 1000 }); });
+    run(ic.querySelector('.logo-mark'), [{ clipPath: bnPoly('0 100%,0 100%,0 100%,0 100%') }, { clipPath: bnPoly('0 100%,0 0,55% 0,55% 100%'), offset: 0.5 }, { clipPath: bnPoly('0 100%,0 0,100% 0,100% 100%') }],
+      { duration: 340, delay: 260, easing: 'ease-out' });
+    const face = ic.querySelector('.avatar');
+    if (face) run(face, [{ transform: bnY(100) }, { transform: 'none' }], { duration: 380, delay: 1050, easing: BN_OUT });
+  }
+
+  // ── Spanduk pesan ──
+  function bnNext() {
+    if (bn.el || !bn.list.length) return;
+    const m = bn.list.shift(), who = (window.coaches || []).find(c => window.coachLabel(c.name) === m.title), p = String(m.body || '').split('\n');
+    const el = document.createElement('button');
+    el.type = 'button'; el.className = 'bn'; el.id = 'bn';
+    setHTML(el, bnTile(who ? avatar(who.photo, who.name) : '') + '<span class="bn-tx" role="status"><b>' + h(m.title) + '</b>' + p.slice(0, 2).map(x => '<span>' + h(x) + '</span>').join('') + '</span>');
+    document.body.appendChild(el);
+    bn.el = el;
+    let y = null;
+    el.addEventListener('pointerdown', function (e) { y = e.clientY; });
+    el.addEventListener('pointermove', function (e) { if (y != null && y - e.clientY > 24) { y = null; el._swiped = true; bnClose(); } });
+    el.addEventListener('click', function () { if (el._swiped) return; bnClose(); if (m.url) window.notifBuka(m.url); });
+    bnOpen(el);
+    bnPlay([[659.25, 0.3], [659.25, 0.45]]); bnBuzz([0, 300, 40, 110, 40]);
+    bn.t = setTimeout(bnClose, bnSlow() ? 6000 : 5800);
+  }
+  function bnClose() {
+    const el = bn.el;
+    if (!el || el._out) return;
+    el._out = true; clearTimeout(bn.t);
+    const done = function () { el.remove(); bn.el = null; setTimeout(bnNext, 250); };
+    if (bnSlow()) { done(); return; }
+    el.animate([{ transform: 'none' }, { transform: bnY(-170) }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
+    setTimeout(done, 230);
+  }
+  /** m = {title (nama coach), body (baris kedua = kalimat coach), url} */
+  window.pesanShow = function (m) { if (!bnIn()) return false; bn.list.push(m); if (bn.list.length > 3) bn.list.shift(); bnNext(); return true; };
+  window.pesanClear = function () { bn.list = []; if (bn.el) { clearTimeout(bn.t); bn.el.remove(); bn.el = null; } rkClose(true); };
+
+  // Push selagi aplikasi terbuka: service worker menunggu jawaban di port; tanpa jawaban ia menampilkan notifikasi biasa.
+  if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
+    navigator.serviceWorker.addEventListener('message', function (ev) {
+      const d = ev.data;
+      if (!d || d.xnk !== 'kabar' || !ev.ports || !ev.ports[0] || document.visibilityState !== 'visible') return;
+      if (!window.pesanShow({ title: String(d.title || ''), body: String(d.body || ''), url: String(d.url || '') })) return;
+      ev.ports[0].postMessage('ok');
+      setTimeout(function () { if (window.portalVerCheck) window.portalVerCheck(true); }, 1500);   // jadwal dan lonceng ikut segar
+    });
+  }
+  /** Isi lonceng yang baru dari server: perangkat tanpa notifikasi melihat pesan terbaru sekali. */
+  window.pesanBell = function (notif) {
+    if (!bnIn() || !notif || !Array.isArray(notif.items)) return;
+    const x = notif.items.filter(i => i.kind === 'kabar').sort((a, b) => a.at < b.at ? 1 : -1)[0];
+    if (!x || x.at <= (_lsGet(BN_AT) || '')) return;
+    _lsSet(BN_AT, x.at);
+    if (!x.fresh || Date.now() - Date.parse(x.at) > 86400000) return;
+    window.pushHas().then(function (has) {
+      if (!has) setTimeout(function () { window.pesanShow({ title: x.dari, body: x.title + (x.sub && x.sub !== x.dari ? '\n' + x.sub : ''), url: x.url }); }, 1200);
+    });
+  };
+
+  // ── Rekor baru ──
+  const RK_PLATES = [[25, 88], [20, 88], [15, 76], [10, 64], [5, 50], [2.5, 40], [1.25, 32]], RK_MAX = 6;
+  /** Murni: pelat per sisi untuk bar 20 kg, terberat di dalam. null = tidak pas dengan pelat biasa (angkanya saja yang naik). */
+  window.rekorPlates = function (kg) {
+    let left = Math.round((kg - 20) * 50) / 100;
+    const out = [];
+    if (!(left > 0)) return null;
+    RK_PLATES.forEach(function (p) { while (left >= p[0]) { out.push(p[0]); left = Math.round((left - p[0]) * 100) / 100; } });
+    return left === 0 && out.length <= RK_MAX ? out : null;
+  };
+  const rk = { el: null, ts: [], close: null };
+  function rkBar(list) {
+    const one = (i, side) => { const hh = RK_PLATES.find(p => p[0] === list[i])[1]; return '<rect class="rk-pl" data-i="' + i + '" data-s="' + side + '" x="' + (side < 0 ? 104 - (i + 1) * 16 : 184 + (i + 1) * 16 - 4) + '" y="' + (50 - hh / 2) + '" width="13" height="' + hh + '" rx="3"/>'; };
+    return '<svg class="rk-bar" viewBox="0 0 300 100" aria-hidden="true"><rect class="rk-rod" x="3" y="46" width="294" height="8" rx="3"/>' + list.map((p, i) => one(i, -1) + one(i, 1)).join('') + '</svg>';
+  }
+  window.rekorNew = function (r) {
+    if (!r || !bnIn()) return false;
+    let seen = [];
+    try { seen = JSON.parse(_lsGet(RK_SEEN) || '[]'); } catch (e) {}
+    return !(Array.isArray(seen) && seen.indexOf(r.id) !== -1);
+  };
+  /** r = {id, g, kg, rep, dari, n, bar} dari server. o = {share, close}: apa yang dibuka sesudahnya. */
+  window.rekorShow = function (r, o) {
+    if (rk.el) rkClose(true);
+    let seen = [];
+    try { seen = JSON.parse(_lsGet(RK_SEEN) || '[]'); } catch (e) {}
+    _lsSet(RK_SEEN, JSON.stringify((Array.isArray(seen) ? seen : []).concat(r.id).slice(-20)));
+    const kgUnit = wU() === 'kg', plates = r.bar && kgUnit ? window.rekorPlates(r.kg) : null, me = window.publicLoggedMember || {};
+    const name = exNm({ exId: '', gerakan: r.g }), first = String(me.name || '').trim().split(/\s+/)[0];
+    const line = r.dari ? name + ', naik ' + wkKg(r.kg - r.dari) + ' ' + wU() : name + ', ' + r.rep + ' rep';
+    const el = document.createElement('div');
+    el.className = 'rk'; el.id = 'rk';
+    setHTML(el, '<div class="bn rk-card" role="dialog" aria-modal="true" aria-label="Rekor baru"><div class="rk-head">' + bnTile('') + '<span class="bn-tx"><b>Rekor baru' + (first ? ', Kak ' + h(first) : '') + '</b>' +
+      (r.n > 1 ? '<span>' + r.n + ' rekor hari ini</span>' : '') + '</span><button type="button" class="bn-x" aria-label="Tutup">' + icon('x') + '</button></div>' +
+      '<div class="rk-body">' + (plates ? rkBar(plates) : '') + '<p class="rk-num"><span></span> <small>' + h(wU()) + '</small></p><p class="rk-line">' + h(line) + '</p><button type="button" class="btn btn-lg btn-block rk-share">' + icon('share-2') + 'Bagikan</button></div></div>');
+    document.body.appendChild(el); paintIcons();
+    rk.el = el; rk.close = (o && o.close) || null; ui.rekOn = true; window.syncBack();
+    const card = el.firstChild, num = el.querySelector('.rk-num span'), set = function (v) { num.textContent = wkKg(v); }, at = function (f, t) { rk.ts.push(setTimeout(f, t)); };
+    const share = el.querySelector('.rk-share');
+    if (window.shareOn === false) share.remove();
+    else share.addEventListener('click', function () { rk.close = (o && o.share) || null; rkClose(); });
+    el.querySelector('.bn-x').addEventListener('click', function () { rkClose(); });
+    el.addEventListener('click', function (e) { if (e.target === el) rkClose(); });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.stopPropagation(); rkClose(); return; }
+      if (e.key !== 'Tab') return;
+      const b = el.querySelectorAll('button'), i = Array.prototype.indexOf.call(b, document.activeElement);
+      e.preventDefault(); b[(i + 1) % b.length].focus();
+    });
+    (share.isConnected ? share : el.querySelector('.bn-x')).focus({ preventScroll: true });
+    set(r.kg);
+    bnPlay([[523.25, 0.3], [659.25, 0.39]]); bnBuzz([0, 300, 30, 60, 30]);
+    if (bnSlow()) return;
+    const bottom = card.offsetHeight - el.querySelector('.rk-head').offsetHeight;
+    bnOpen(card, bottom);
+    card.animate([{ clipPath: 'inset(0 0 ' + bottom + 'px round 16px)' }, { clipPath: 'inset(0 0 0 round 16px)' }], { duration: 460, delay: 1050, easing: BN_OUT });
+    card.animate([{ clipPath: 'inset(0 0 ' + bottom + 'px round 16px)' }, { clipPath: 'inset(0 0 ' + bottom + 'px round 16px)' }], { duration: 50, delay: 1000 });
+    const fin = function () { set(r.kg); bnPlay([[1046.5, 0]]); bnBuzz(90); num.parentNode.animate([{ transform: 'scale(1.08)' }, { transform: 'none' }], { duration: 360, easing: BN_OUT }); };
+    if (plates) {
+      const step = Math.min(330, 1300 / plates.length);
+      let v = 20;
+      set(20);
+      el.querySelectorAll('.rk-pl').forEach(function (p) {
+        p.animate([{ transform: 'translateX(' + (Number(p.dataset.s) * 150) + 'px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: 1400 + Number(p.dataset.i) * step, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'backwards' });
+      });
+      plates.forEach(function (p, i) { at(function () { v += 2 * p; if (i === plates.length - 1) { fin(); return; } set(v); bnPlay([[261.63, 0, 0.9]]); bnBuzz(35); }, 1660 + i * step); });
+      return;
+    }
+    if (!r.dari) { at(fin, 1500); return; }
+    set(r.dari);
+    const t0 = Date.now() + 1400, inc = kgUnit ? 10 : 1, tick = function () {
+      const p = Math.min(1, Math.max(0, (Date.now() - t0) / 900));
+      if (p >= 1) { fin(); return; }
+      set(r.dari + Math.round((r.kg - r.dari) * (1 - Math.pow(1 - p, 3)) * inc) / inc); at(tick, 40);
+    };
+    at(tick, 1400);
+  };
+  /** next dijalankan sebelum syncBack: lembar berikutnya mewarisi entri riwayat yang sama (tidak ada mundur lalu maju). */
+  function rkClose(quiet) {
+    const el = rk.el; if (!el) return;
+    const next = rk.close;
+    rk.ts.forEach(clearTimeout); rk.ts = []; rk.el = null; rk.close = null; ui.rekOn = false;
+    el.remove();
+    if (next && !quiet) next();
+    window.syncBack();
+  }
+  window.rekorClose = function () { rkClose(); };
 })();
 </script>

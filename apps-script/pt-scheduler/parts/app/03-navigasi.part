@@ -235,7 +235,8 @@
       + (ui.wlOn ? 1 : 0)
       + (ui.bkOn ? 1 : 0)
       + (ui.guideOn ? 1 : 0)
-      + (ui.tourOn ? 1 : 0);
+      + (ui.tourOn ? 1 : 0)
+      + (ui.rekOn ? 1 : 0);
   }
   function syncBack() {
     if (bk.hold || !isPhone() || !window.history || !history.pushState) return;
@@ -257,7 +258,8 @@
   window.syncBack = syncBack;
   function bkCloseTop() {
     const panel = $('detail-panel');
-    if (ui.tourOn) window.tourPause();
+    if (ui.rekOn) window.rekorClose();
+    else if (ui.tourOn) window.tourPause();
     else if (ui.guideOn) window.guideClose();
     else if (ui.sheetOn) window.closeModal();
     else if (ui.bkOn) window.bkBack();
@@ -597,6 +599,7 @@
       if (b && Array.isArray(b.holds) && !window.wqStale(snap)) window.holds = b.holds;   // Fase AD1
       if (b && 'dataRequests' in b && !window.wqStale(snap)) window.dataReqs = b.dataRequests;   // T-3187 (tidak disimpan di salinan admin)
       if (b && Array.isArray(b.coachReqs) && !window.wqStale(snap)) window.coachReqs = b.coachReqs;   // GantiCoach.gs (alasan klien: tidak disimpan di perangkat)
+      if (window.pushKeepAdmin) window.pushKeepAdmin();   // perangkat coach yang terlepas tersambung lagi
       if (b && 'bell' in b && window.nbSetInfo) window.nbSetInfo(b.bell);   // Fase AL Wave 3: angka lonceng
       if (b && 'pageUrl' in b) window.pageUrl = b.pageUrl || '';   // 2026-12-18: halaman publik coach (Coach → Profil → Bagikan halaman saya)
       if (b) window.kabarOn = b.kabar === true;   // Fase AS
@@ -787,7 +790,7 @@
     if (window.obForget) window.obForget('member');
     if (window.fqForget) window.fqForget();
     _lsSet(PORTAL_CACHE_KEY, null);
-    portalMoreRaw = null; portalMoreInflight = null; portalMoreAt = 0; window.myX = {};
+    portalMoreRaw = null; portalMoreInflight = null; portalMoreAt = 0; window.myX = {}; if (window.pesanClear) window.pesanClear(); _lsSet('xnk_bn_at', null);
     window.myTasks = undefined; window.myMeal = undefined; window.myRenewal = undefined; window.myGroup = undefined; window.myBills = undefined;
     window.myProgram = undefined; window.myInsight = undefined; window.myWeek = undefined; window.myNutrition = undefined; window.myProgramGen = undefined; window.myContent = undefined; window.myCoachStatus = undefined; pg.data = null; myCare.form = null; myCare.assess = null;
   };
@@ -845,6 +848,7 @@
     if (m.week) window.myWeek = m.week;
     // Fase X: kartu atlet, level, momen, cerita, lonceng, tugas hari ini.
     ['profile', 'level', 'moments', 'journey', 'notif', 'todo'].forEach(function (k) { if (m[k] && !moreBad(m[k])) window.myX[k] = m[k]; });
+    if (!fromCache && m.notif && !moreBad(m.notif)) window.pesanBell(m.notif);   // Fase AS Wave 2
     window.applyAccent();
     renderPortalParts();
     if (!fromCache && pg.data && !pg.data.error) pgCelebrate(pg.data);

@@ -176,7 +176,7 @@ function _portalXFor_(row, pre) {
     lastWeighDate: w ? w.last.tanggal : '',
     nutrition: nutOn ? { on: true, ok: !!(nutrition.target && nutrition.target.ok) } : null,
     healthDone: hf ? !!hf.done : null,
-    renewal: renewal, billsRemaining: billsRemaining, moments: moments
+    renewal: renewal, billsRemaining: billsRemaining, moments: moments, kabar: _kabarLogOf_(id)
   });
   return { profile: profile, level: level, moments: moments, journey: journey, notif: notif, todo: todo };
 }

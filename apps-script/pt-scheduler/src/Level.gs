@@ -143,8 +143,9 @@ function _todoCalc_(ctx) {
 /**
  * Murni: isi lonceng.
  * ctx: { today, seenAt (ISO terakhir dibuka, '' = belum pernah), content:[{id,judul,tipe,dibuat}], lastWeighDate, nutrition:{on, ok},
- *        healthDone, renewal:{status, decidedAt, createdAt, packageName}, billsRemaining, moments:[…], level:{level, gelar} }
- * Hasil: { items:[{ id, kind:'info'|'data'|'paket'|'capai', title, sub, act, at, fresh }], count } — fresh dulu.
+ *        healthDone, renewal:{status, decidedAt, createdAt, packageName}, billsRemaining, moments:[…], level:{level, gelar},
+ *        kabar:[{id, at, jenis, isi, url, dari}] (pesan coach, KabarKlien.gs) }
+ * Hasil: { items:[{ id, kind:'info'|'data'|'paket'|'capai'|'kabar', title, sub, act, at, fresh }], count } — fresh dulu.
  */
 function _notifCalc_(ctx) {
   ctx = ctx || {};
@@ -166,6 +167,10 @@ function _notifCalc_(ctx) {
   if (r && r.status === 'menunggu') dated({ id: 'paket:' + r.createdAt, kind: 'paket', title: 'Perpanjangan menunggu konfirmasi', sub: r.packageName || '', act: 'Lihat', at: String(r.createdAt || '') });
   else if (r && (r.status === 'disetujui' || r.status === 'ditolak') && r.decidedAt) dated({ id: 'paket:' + r.decidedAt, kind: 'paket', title: r.status === 'disetujui' ? 'Perpanjangan disetujui' : 'Perpanjangan ditolak', sub: r.packageName || '', act: 'Lihat', at: String(r.decidedAt) });
   if (Number(ctx.billsRemaining) > 0) todo({ id: 'tagihan', kind: 'tagihan', title: 'Tagihan belum lunas', sub: 'Sisa Rp ' + _lvThou_(ctx.billsRemaining), act: 'Bayar' });
+  (ctx.kabar || []).forEach(function(k) {   // baris kedua = kalimat coach sendiri
+    const p = String(k.isi).split('\n');
+    dated({ id: 'kabar:' + k.id, kind: 'kabar', jenis: k.jenis, title: p[0], sub: p[1] || k.dari, act: 'Buka', at: k.at, url: k.url, dari: k.dari });
+  });
   (ctx.moments || []).slice(0, NOTIF_MOMENTS_MAX).forEach(function(m) { dated({ id: 'capai:' + m.id, kind: 'capai', title: m.title, sub: 'Pencapaian', act: 'Bagikan', at: m.tanggal }); });
   items.sort(function(a, b) { return (a.fresh === b.fresh ? 0 : (a.fresh ? -1 : 1)) || (a.at < b.at ? 1 : (a.at > b.at ? -1 : 0)); });
   return { items: items.slice(0, 30), count: items.filter(function(x) { return x.fresh; }).length };

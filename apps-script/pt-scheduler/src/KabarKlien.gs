@@ -8,7 +8,7 @@
 //
 // Script Property KABAR_KLIEN = 'true' menyalakan semuanya. Tanpa itu push klien persis seperti sebelumnya.
 //
-// Kejadian tidak langsung dikirim: ia dicatat di sheet KabarKlien (hanya bila klien punya perangkat), lalu perencana
+// Kejadian tidak langsung dikirim: ia dicatat di sheet KabarKlien, lalu perencana
 // push membandingkannya dengan keadaan sekarang. Jadi beberapa perubahan dalam beberapa menit = satu pesan, dan
 // booking yang langsung dibatalkan = tidak ada pesan.
 // Tidak pernah ada nomor WA, berat badan, data kesehatan, atau uang di pesan ini. Beban latihan hanya di struk.
@@ -16,6 +16,9 @@
 
 var KABAR_SHEET = 'KabarKlien';
 var KABAR_HEADERS = ['ID', 'Waktu', 'Member ID', 'Jenis', 'Ref', 'Awal', 'Pesan', 'Coach ID'];
+var KABAR_LOG_SHEET = 'KabarLog';         // pesan yang sudah jadi, untuk lonceng klien (juga klien tanpa notifikasi)
+var KABAR_LOG_HEADERS = ['ID', 'Waktu', 'Member ID', 'Jenis', 'Isi', 'URL', 'Dari'];
+var KABAR_LOG_DAYS = 14;                  // sama dengan NOTIF_FRESH_DAYS (Level.gs)
 var KABAR_WAIT_MS = { sesi: 2 * 60000, pr: 2 * 60000, program: 5 * 60000, selesai: 5 * 60000 };   // tunggu coach selesai mengubah
 var KABAR_WAIT_MAX_MS = 15 * 60000;       // terus diubah: tetap dikirim sesudah ini
 var KABAR_STALE_MS = 24 * 3600000;        // catatan lebih tua dari ini dibuang
@@ -42,20 +45,14 @@ function _kabarLine_(s) {
   return t;
 }
 
-function _kabarHasDevice_(memberId) {
-  var id = String(memberId || '').trim();
-  return !!id && _pushSubsAll_().some(function(s) { return s.role === 'member' && s.memberId === id; });
-}
-
 /** Catat kejadian. Tidak pernah melempar: push tidak boleh menggagalkan simpanan coach. list = [{memberId, jenis, ref, awal, pesan, coachId}] */
 function _kabarNote_(list) {
   try {
     if (!_kabarOn_()) return 0;
-    var known = {}, now = Date.now(), n = 0;
+    var now = Date.now(), n = 0;
     (list || []).forEach(function(k, i) {
       var id = String(k.memberId || '').trim();
-      if (known[id] === undefined) known[id] = _kabarHasDevice_(id);
-      if (!known[id]) return;
+      if (!id) return;
       _appendRow_(getOrCreateSheet_(KABAR_SHEET, KABAR_HEADERS), ['KB-' + now + '-' + i + '-' + Math.floor(Math.random() * 1000), now, id, k.jenis,
         String(k.ref || ''), String(k.awal || ''), String(k.pesan || ''), String(k.coachId || '')]);
       n++;
@@ -184,7 +181,8 @@ function getMySessionPicture(memberToken, scheduleId) {
   var s = all.filter(function(x) { return String(x.id) === String(scheduleId) && String(x.memberId).trim() === id; })[0];
   if (!s) throw new Error('Sesi tidak ditemukan.');
   if (String(s.status).toLowerCase() !== 'completed') return { pic: _kabarSesiPic_(s, _kabarCoach_(s.coachId, id), all, row), hadir: s.hadir || '' };
-  return { pic: _kabarDonePic_(s, row, all), hadir: '' };
+  var pic = _kabarDonePic_(s, row, all), rows = pic.pr ? _workoutRowsOf_(id) : [];
+  return { pic: pic, hadir: '', rekor: pic.pr ? _kabarRekor_(rows, _workoutEvents_(rows).prs, Utilities.formatDate(new Date(s.start), _tz_(), 'yyyy-MM-dd')) : null };
 }
 
 /** Tombol "Saya datang" di notifikasi: tanpa login, dijaga kode sesi (_hadirCode_). Tidak mengembalikan data klien. */
@@ -263,12 +261,39 @@ function _kabarDonePic_(s, memberRow, all) {
     return Object.assign(base, { t: 'paket', v: vol(mine), pr: ev.filter(function(p) { return p.tanggal >= from && p.tanggal <= iso; }).length,
       w: Object.keys(weeks).length, f: _kabarDay_(new Date(from + 'T12:00:00Z')) });
   }
+  return Object.assign(base, _kabarStruk_(id, iso, days, ev) || { t: 'balok' });
+}
+
+/** Isi struk latihan satu hari, atau null bila tidak ada set yang dicatat. days / prs dari _workoutGroup_ / _workoutEvents_. */
+function _kabarStruk_(id, iso, days, prs) {
   var day = days.filter(function(d) { return d.tanggal === iso; })[0];
   var list = day ? day.items.map(_kabarReceiptRow_).filter(Boolean) : [];
-  if (!list.length) return Object.assign(base, { t: 'balok' });
+  if (!list.length) return null;
   var ses = _workoutSessionsOf_(id).filter(function(x) { return x.tanggal === iso; })[0];
-  return Object.assign(base, { t: 'struk', i: list.slice(0, KABAR_RECEIPT_ROWS), g: list.length, k: list.reduce(function(a, x) { return a + (parseInt(x[1], 10) || 0); }, 0), v: vol([day]),
-    pr: ev.filter(function(p) { return p.tanggal === iso; }).length, m: ses ? Math.round((Number(ses.durasi) || 0) / 60) : 0 });   // durasi di sheet = detik
+  return { t: 'struk', d: _kabarDay_(new Date(iso + 'T12:00:00Z')), i: list.slice(0, KABAR_RECEIPT_ROWS), g: list.length, k: list.reduce(function(a, x) { return a + (parseInt(x[1], 10) || 0); }, 0),
+    v: Math.round(_workoutStats_([day], iso, {}).sessions.reduce(function(a, x) { return a + x.volume; }, 0)),
+    pr: prs.filter(function(p) { return p.tanggal === iso; }).length, m: ses ? Math.round((Number(ses.durasi) || 0) / 60) : 0 };   // durasi di sheet = detik
+}
+
+/**
+ * Murni: rekor hari itu untuk perayaan di layar: kenaikan est. 1RM terbesar. dari = beban terberat sebelum hari itu
+ * (0 bila bebannya tidak naik, misalnya rekor karena repetisi lebih banyak). bar = angkatan barbel (layar memasang pelat).
+ */
+function _kabarRekor_(rows, prs, iso) {
+  var list = prs.filter(function(p) { return p.tanggal === iso && p.berat > 0; }).sort(function(a, b) { return b.e1rm / b.prev - a.e1rm / a.prev; }), p = list[0];
+  if (!p) return null;
+  var max = 0;
+  rows.forEach(function(r) { if (!_isWarmup_(r[19]) && _workoutKey_(r[6], r[7]) === p.key && _isoDateCell_(r[2]) < iso) max = Math.max(max, Number(r[11]) || 0); });
+  return { id: iso + '|' + p.key, g: p.gerakan, kg: p.berat, rep: p.rep, dari: max > 0 && max < p.berat ? max : 0, n: list.length, bar: /\(barbell\)/i.test(p.gerakan) };
+}
+
+/** Jawaban logMyWorkout: struk dan rekor hari itu untuk layar selesai latihan. Kosong bila Fase AS mati. */
+function _kabarOwnDone_(memberId, iso) {
+  if (!_kabarOn_()) return {};
+  try {
+    var rows = _workoutRowsOf_(memberId), prs = _workoutEvents_(rows).prs;
+    return { struk: _kabarStruk_(memberId, iso, _workoutGroup_(rows).days, prs), rekor: _kabarRekor_(rows, prs, iso) };
+  } catch (e) { Logger.log('Struk latihan gagal: ' + e); return {}; }
 }
 
 /** Hari dan bulan di gambar untuk perangkat berbahasa Inggris. */
@@ -433,16 +458,41 @@ function _kabarDrain_(ctxOf, now) {
     try { msgs = msgs.concat(g.jenis === 'sesi' ? _kabarSesiMsgs_(g, ctxOf(), now) : _kabarOther_(g, ctxOf(), now)); } catch (e) { Logger.log('Kabar klien dilewati: ' + e); }
   });
   msgs.forEach(function(m) { m.quiet = 'klien'; });
+  _kabarLog_(msgs, now);
   return { msgs: msgs, done: function() { drop.map(function(r) { return r.rowNum; }).sort(function(a, b) { return b - a; }).forEach(function(n) { sheet.deleteRow(n); }); } };
+}
+
+/** Simpan pesan yang sudah jadi untuk lonceng klien. Baris lebih tua dari KABAR_LOG_DAYS dibuang. Tidak pernah melempar. */
+function _kabarLog_(msgs, now) {
+  if (!msgs.length) return;
+  try {
+    var sheet = getOrCreateSheet_(KABAR_LOG_SHEET, KABAR_LOG_HEADERS), ids = {};
+    msgs.forEach(function(m, i) {
+      var id = m.target.slice(2);
+      ids[id] = true;
+      _appendRow_(sheet, ['KL-' + now + '-' + i, new Date(now).toISOString(), id, m.kind, m.body, m.url || '', m.title]);
+    });
+    var at = sheet.getRange(2, 2, sheet.getLastRow() - 1, 1).getValues(), old = 0;
+    while (old < at.length && Date.parse(String(at[old][0])) < now - KABAR_LOG_DAYS * 86400000) old++;
+    if (old) sheet.deleteRows(2, old);
+    _bumpMember_(Object.keys(ids));
+  } catch (e) { Logger.log('Lonceng klien tidak terisi: ' + e); }
+}
+
+/** Pesan coach untuk lonceng satu klien (_notifCalc_): [{id, at, jenis, isi, url, dari}]. */
+function _kabarLogOf_(memberId) {
+  if (!_kabarOn_()) return [];
+  return _sheetRowsMemo_(KABAR_LOG_SHEET).filter(function(r) { return String(r[2]).trim() === memberId; })
+    .map(function(r) { return { id: String(r[0]), at: String(r[1]), jenis: String(r[3]), isi: String(r[4]), url: String(r[5]), dari: String(r[6]) }; });
 }
 
 /** Dari _pushPlan_: semua pesan klien Fase AS. */
 function _kabarPlan_(now, subs) {
   var has = {}, ctx = null, parts = _wibParts_(now);
   subs.forEach(function(s) { if (s.role === 'member') has[s.memberId] = true; });
-  if (!Object.keys(has).length) return { msgs: [], done: function() {} };
   var ctxOf = function() { return ctx || (ctx = _kabarCtx_()); };
   var q = _kabarDrain_(ctxOf, now.getTime());
+  if (!Object.keys(has).length) return q;   // belum ada yang menyalakan notifikasi: hanya lonceng yang diisi
   var msgs = q.msgs.concat(_kabarSesiReminders_(ctxOf(), now, parts, _pushHour_('sesi-besok', parts), has));
   var hm = _pushHour_('makan-sore', parts);
   if (_pushDue_(parts, hm)) msgs = msgs.concat(_kabarMakan_(_loadClientPools_().all.filter(function(c) { return has[c.id]; }), _nutBulkLogged_(parts.date), parts.date + 'T' + ('0' + hm).slice(-2)));

@@ -139,7 +139,7 @@
     const prs = (r && r.prs) || [];
     if (it.mode === 'admin') { window.wkSetAdmin(it.memberId, r); window.wkLast = { memberId: it.memberId, date: it.date }; }
     else {
-      const w = Object.assign({}, r); delete w.program;
+      const w = Object.assign({}, r); delete w.program; delete w.struk; delete w.rekor;
       window.myWorkout = { state: 'ok', data: w };
       window.patchPortalMore('workout', w);
       // Rutinitas (centang hari ini) ikut di jawaban: tidak perlu getMyProgram lagi.
@@ -162,14 +162,21 @@
       ? '<div class="btn-row"><button type="button" class="btn btn-secondary btn-lg" onclick="window.closeModal()">Tutup</button><button type="button" class="btn btn-primary btn-lg" onclick="window.workoutSummaryWA(\'' + h(it.memberId) + '\',\'' + h(it.date) + '\')">' + icon('message-circle') + 'Kirim ringkasan WA</button></div>'
       : '<div class="btn-row"><button type="button" class="btn btn-secondary btn-lg" onclick="window.closeModal()">Tutup</button><button type="button" class="btn btn-primary btn-lg" onclick="window.wlShareCoach()">' + icon('message-circle') + 'Kirim ke coach</button></div>';
     wlRt.shared = it;
+    // Fase AS Wave 2: struk latihan menggantikan ringkasan, dan rekor dirayakan lebih dulu (rekorShow, part 54).
+    const struk = it.mode !== 'admin' && window.kabarOn && r && r.struk, rekor = struk && r.rekor && window.rekorNew(r.rekor) ? r.rekor : null;
     const showSummary = function () {
-      wlSheet(prs.length ? 'Rekor baru! 🎉' : 'Latihan tersimpan', body, foot);
-      if (prs.length) $('wls-confetti').classList.remove('hide');
+      wlSheet(prs.length && !struk ? 'Rekor baru! 🎉' : 'Latihan tersimpan', struk ? '<div class="kb-pic" id="wl-struk"><div class="skel"></div></div>' : body, foot);
+      if (struk) window.kabarDraw('wl-struk', struk);
+      if (prs.length && !struk) $('wls-confetti').classList.remove('hide');
     };
-    if (window.shareOn !== false && window.shareOpen && sets) {
-      try { window.shareOpen('latihan', shareSrcFor(it.mode === 'admin' ? it.memberId : '', { date: it.date }), { summary: showSummary }); return; } catch (e) {}
-    }
-    showSummary();
+    const openShare = function (kind) {
+      if (window.shareOn !== false && window.shareOpen && sets) {
+        try { window.shareOpen(kind, shareSrcFor(it.mode === 'admin' ? it.memberId : '', { date: it.date }), { summary: showSummary }); return; } catch (e) {}
+      }
+      showSummary();
+    };
+    if (rekor) { window.rekorShow(rekor, { share: function () { openShare('record'); }, close: showSummary }); return; }
+    openShare('latihan');
   }
   // Klien → coach lewat WhatsApp (tautan wa.me, tidak dikirim otomatis). Isinya hanya latihan klien sendiri.
   window.wlShareCoach = function () {

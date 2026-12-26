@@ -1465,6 +1465,42 @@ async function contrastReport(page) {
     await pub.context.close();
   })().catch(sectionCrash);
 
+  // ── Fase AS Wave 2 (T-3751): spanduk pesan, rekor dengan pelat, struk, lonceng klien, pesan kecil ─────────────
+  console.log('Pesan di aplikasi klien');
+  await (async () => {
+    for (const [vp, label, scheme] of [[MOBILE, 'phone', 'light'], [MOBILE, 'phone dark', 'dark'], [DESKTOP, 'desktop', 'light']]) {
+      const env = richEnv();
+      Object.assign(env.props, { KABAR_KLIEN: 'true', PUSH_VAPID_PUBLIC: 'B'.repeat(87), PUSH_RELAY_SECRET: 'r'.repeat(32) });
+      const o = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: env.memberToken(KEY_A) }, { viewport: vp, colorScheme: scheme, wait: 3500 }), page = o.page;
+      const box = sel => page.evaluate(q => { const e = document.querySelector(q), r = e && e.getBoundingClientRect(); return r && { l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, h: innerHeight }; }, sel);
+      const inside = b => !!b && b.l >= 0 && b.r <= b.w && b.t >= 0 && b.b <= b.h;
+      await page.evaluate(() => window.pesanShow({ title: window.coachLabel(window.coaches[0].name), body: 'Sesi baru: Rab 30 Des jam 10.00\nBawa sepatu datar ya', url: '' }));
+      await page.waitForTimeout(1900);
+      check(inside(await box('#bn')) && /Bawa sepatu datar ya/.test(await page.textContent('#bn')) && (await page.locator('#bn .avatar').count()) === 1, label + ': the message banner fits and ends on the coach photo');
+      await shot(page, 'pesan-spanduk-' + label.replace(' ', '-'));
+      await page.waitForFunction(() => !document.getElementById('bn'), null, { timeout: 7000 });
+      check(true, label + ': the banner leaves by itself');
+      const plates = await page.evaluate(() => [102.5, 60, 20, 61, 300].map(k => window.rekorPlates(k)));
+      check(JSON.stringify(plates) === JSON.stringify([[25, 15, 1.25], [20], null, null, [25, 25, 25, 25, 25, 15]]), label + ': plates add up to the weight, or the number climbs alone (' + JSON.stringify(plates) + ')');
+      const url = page.url();
+      await page.evaluate(() => { window.__next = 0; window.rekorShow({ id: 'uji|1', g: 'Bench Press (Barbell)', kg: 102.5, rep: 5, dari: 100, n: 1, bar: true }, { close: () => { window.__next++; } }); });
+      await page.waitForTimeout(3300);
+      check(inside(await box('.rk-card')) && (await page.textContent('.rk-num')).replace(/\s+/g, ' ').trim() === '102,5 kg' && (await page.locator('.rk-pl').count()) === 6, label + ': the record ends on its weight with every plate on the bar');
+      check(!(await page.evaluate(() => window.rekorNew({ id: 'uji|1' }))), label + ': one record is celebrated once');
+      check(await page.evaluate(() => [...document.querySelectorAll('.rk button')].every(b => b.getBoundingClientRect().height >= 44)), label + ': record buttons are 44 px');
+      await shot(page, 'pesan-rekor-' + label.replace(' ', '-'));
+      if (vp === MOBILE) await page.goBack(); else await page.keyboard.press('Escape');
+      await page.waitForTimeout(700);
+      check(!(await page.locator('#rk').count()) && (await page.evaluate(() => window.__next)) === 1 && page.url() === url, label + ': back / Esc closes only the record and opens what follows');
+      await page.evaluate(() => window.showToast('Gagal: jam itu sudah diambil klien lain.'));
+      await page.waitForTimeout(4200);
+      const toast = await page.evaluate(() => { const e = document.getElementById('toast'); return [e.classList.contains('show'), parseFloat(getComputedStyle(e).borderTopLeftRadius)]; });
+      check(toast[0] && toast[1] <= 14, label + ': a refusal stays longer, and the small message is not a pill (' + toast + ')');
+      noErrors(o.errors);
+      await o.context.close();
+    }
+  })().catch(sectionCrash);
+
   // ── T-3181: panduan langkah pertama coach baru (klien, jam kerja, bagikan halaman) ───────────────────────────
   console.log('Panduan coach baru');
   await (async () => {

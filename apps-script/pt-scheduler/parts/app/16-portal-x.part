@@ -167,20 +167,28 @@
   }
 
   // ── Lonceng ──
-  const NOTIF_KIND = { info: 'Info dari coach', data: 'Ukur & isi data', paket: 'Paket & jadwal', capai: 'Pencapaian' };
+  // Tampilan sama dengan lonceng coach (part 36, kelas nb-*): ubin ikon, judul, jam, per hari.
+  const NOTIF_ICON = { info: 'megaphone', ukur: 'scale', 'gizi-data': 'utensils', kesehatan: 'heart-pulse', tagihan: 'receipt', paket: 'package', capai: 'trophy' };
+  const KABAR_ICON = { 'sesi-baru': 'calendar-plus', 'sesi-pindah': 'calendar-clock', 'sesi-batal': 'calendar-x', program: 'dumbbell', pr: 'list-checks', selesai: 'check' };
   window.notifCount = function () { return (X().notif && X().notif.count) || 0; };
   function notifHtml() {
     const n = X().notif;
     if (!n) return skel(3, true);
     if (!n.items.length) return emptyState('bell', 'Belum ada pemberitahuan', 'Info dari coach, pengingat, dan pencapaian muncul di sini.');
     const row = function (x) {
-      return '<button type="button" class="notif-row' + (x.fresh ? ' fresh' : '') + '" data-id="' + h(x.id) + '" onclick="window.notifGo(this.dataset.id)">' + (x.fresh ? '<span class="nf-dot" aria-label="Baru"></span>' : '') +
-        '<span class="nf-txt"><span class="nf-kind">' + h(NOTIF_KIND[x.kind] || '') + '</span><b>' + h(x.title) + '</b>' + (x.sub ? '<span class="nf-sub">' + h(x.sub) + '</span>' : '') + '</span>' +
-        (x.fresh && x.act ? '<span class="nf-act">' + h(x.act) + '</span>' : '') + '</button>';
+      const kind = String(x.id).split(':')[0], sub = kind === 'capai' ? '' : x.sub;
+      return '<button type="button" class="nb-row notif-row' + (x.fresh ? ' fresh' : '') + '" data-id="' + h(x.id) + '" onclick="window.notifGo(this.dataset.id)">' + nbTile((kind === 'kabar' ? KABAR_ICON[x.jenis] : NOTIF_ICON[kind]) || 'bell') +
+        '<span class="grow nb-txt"><span class="li-title">' + h(x.title) + '</span>' + (sub ? '<span class="li-sub">' + h(sub) + '</span>' : '') + '</span>' +
+        (x.at.length > 10 ? '<span class="nb-time">' + h(nbAgo(x.at)) + '</span>' : '') + (x.fresh ? '<span class="nb-dot" aria-label="Baru"></span>' : '') + '</button>';
     };
-    const fresh = n.items.filter(x => x.fresh), old = n.items.filter(x => !x.fresh);
-    return '<div class="notif-list">' + (fresh.length ? '<p class="px-eyebrow">Baru</p>' + fresh.map(row).join('') : '') +
-      (old.length ? '<p class="px-eyebrow"' + (fresh.length ? ' style="margin-top:8px"' : '') + '>Sebelumnya</p>' + old.map(row).join('') : '') + '</div>';
+    const todo = n.items.filter(x => !x.at), dated = n.items.filter(x => x.at).sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0);
+    let html = todo.length ? '<p class="nb-head">Perlu diisi</p><div class="nb-group">' + todo.map(row).join('') + '</div>' : '', day = '';
+    dated.forEach(function (x) {
+      const lab = nbDayLabel(x.at.length > 10 ? x.at : x.at + 'T12:00:00');
+      if (lab !== day) { html += (day ? '</div>' : '') + '<p class="nb-head">' + h(lab) + '</p><div class="nb-group">'; day = lab; }
+      html += row(x);
+    });
+    return '<div class="nb-body">' + html + (day ? '</div>' : '') + '</div>';
   }
   window.openNotif = function () {
     setHTML('notif-body', notifHtml());
@@ -192,10 +200,11 @@
     optimistic({ q: { mode: 'member', fn: 'markNotifSeen', args: [] }, ok: false, label: 'Pemberitahuan dilihat' });
   };
   window.notifGo = function (id) {
-    const kind = String(id).split(':')[0];
+    const kind = String(id).split(':')[0], it = ((X().notif && X().notif.items) || []).find(x => x.id === id);
     window.closeModal();
     setTimeout(function () {
-      if (kind === 'info') window.navigate('public-info');
+      if (kind === 'kabar') { if (it && it.url) window.notifBuka(it.url); }
+      else if (kind === 'info') window.navigate('public-info');
       else if (kind === 'ukur') window.pgOpenEntry('member');
       else if (kind === 'gizi-data') window.openNutOnb();
       else if (kind === 'kesehatan') window.openPortalHealth();
@@ -288,6 +297,8 @@
       '<button type="button" class="sw sw-' + a + (a === cur ? ' on' : '') + '" aria-pressed="' + (a === cur) + '" aria-label="' + ACCENT_L[a] + '" onclick="' + fn + '(\'' + a + '\')"></button>').join('') + '</div>';
   }
   function setAccentDraw() {
+    const snd = $('set-suara-wrap');
+    if (snd) { snd.classList.toggle('hide', !(window.kabarOn && window.publicLoggedMember && ui.mode === 'public')); setHTML('set-suara', window.suaraHtml()); }
     const wrap = $('set-accent-wrap'), p = X().profile, on = !!(p && window.publicLoggedMember && ui.mode === 'public');
     if (!wrap) return;
     wrap.classList.toggle('hide', !on);

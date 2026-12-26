@@ -148,15 +148,6 @@ html[data-accent] .chip.active { background: var(--accent); border-color: var(--
 .athlete.st-aksen .shield.on text { fill: var(--accent); }
 
 /* Lonceng */
-.notif-list { display: flex; flex-direction: column; gap: 10px; }
-.notif-row { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border); width: 100%; text-align: left; color: var(--fg); }
-.notif-row.fresh { border: 1.5px solid var(--fg); }
-.notif-row .nf-dot { flex: none; width: 10px; min-height: 10px; border-radius: 50%; background: var(--accent); }
-.notif-row .nf-txt { flex: 1; min-width: 0; }
-.notif-row .nf-kind { display: block; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-muted); }
-.notif-row b { display: block; font-size: var(--fs-md); margin-top: 2px; }
-.notif-row .nf-sub { font-size: var(--fs-sm); color: var(--fg-muted); }
-.notif-row .nf-act { flex: none; min-height: 36px; padding: 6px 12px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: var(--fs-sm); font-weight: 800; display: inline-flex; align-items: center; }
 /* Sambutan klien baru: tiga kartu layar penuh (gaya C, angka besar di latar) */
 .welcome { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; background: var(--band); color: var(--on-band); --on-ink: var(--on-band); --on-ink-muted: var(--on-band-muted); --ink: var(--band);
   padding: calc(12px + var(--sa-t)) max(20px, var(--sa-r)) calc(24px + var(--sa-b)) max(20px, var(--sa-l)); }

@@ -8284,6 +8284,7 @@ function _workoutSave_(memberId, tanggal, scheduleId, entries, oleh, session) {
     if (out.length) { _ensureRoomRows_(sheet, out.length); sheet.getRange(sheet.getLastRow() + 1, 1, out.length, WORKOUT_HEADERS.length).setValues(out); }
     // Rekor baru = rekor tanggal ini yang belum ada sebelum simpan (rekor yang sudah ada tidak dihitung ulang).
     const after = _workoutEvents_(_workoutRowsOf_(memberId)).prs;
+    entries.forEach(function(e) { keys[_exKeyOf_(e.exId, e.gerakan)] = true; });   // nama ketikan yang dikenal pustaka
     const prs = after.filter(function(p) { return p.tanggal === tanggal && keys[p.key] && !beforeKeys[p.key + '|' + p.tanggal]; });
     return { count: out.length, prs: prs };
   });
@@ -8542,6 +8543,7 @@ function logMyWorkout(memberToken, date, entries, session) {
   _bumpMember_(id);
   const out = _tp_(tr, 'reply', function () { return _workoutFor_(row); });
   out.prs = saved.prs;
+  Object.assign(out, _kabarOwnDone_(id, tanggal));   // Fase AS: struk + rekor
   // Rutinitas ikut dikirim (centang hari ini berubah), supaya portal tidak perlu memanggil getMyProgram lagi.
   _tp_(tr, 'program', function () { try { out.program = _programFor_(row); } catch (e) {} });
   _workoutNotifyPrs_(row, saved.prs);
