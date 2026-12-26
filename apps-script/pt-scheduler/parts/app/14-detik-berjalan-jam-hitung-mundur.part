@@ -88,7 +88,9 @@
   // ── Data turunan untuk tab / filter yang sedang dipilih ───────────────────
   function finOpenList() { return fin.data.bills.filter(function (b) { return !b.archived && b.status !== 'Lunas'; }); }
   // 'open' = belum memilih: Telat bila ada, kalau tidak Belum bayar.
-  function finBillsTab() { return fin.filter !== 'open' ? fin.filter : finOpenList().some(function (b) { return b.lateDays > 0; }) ? 'late' : 'unpaid'; }
+  /** Telat: lewat jatuh tempo dan tidak ada bukti bayar yang menunggu dicek (sama di layar pertama dan di Tagihan). */
+  function finIsLate(b) { return b.lateDays > 0 && !((fin.data && fin.data.claims) || []).some(function (c) { return c.billId === b.id; }); }
+  function finBillsTab() { return fin.filter !== 'open' ? fin.filter : finOpenList().some(finIsLate) ? 'late' : 'unpaid'; }
   // Urutan menagih: yang belum pernah ditagih dulu, lalu yang paling lama lewat jatuh tempo (T-3805).
   function finChase(a, b) { return (a.asked ? 1 : 0) - (b.asked ? 1 : 0) || (b.lateDays || 0) - (a.lateDays || 0) || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0); }
   function finDerive() {
@@ -100,7 +102,7 @@
     const tab = finBillsTab(), words = String(fin.q || '').toLowerCase().split(/\s+/).filter(Boolean);
     if (tab === 'Lunas') fin.bills = mk < d.from && !words.length ? null : d.bills.filter(function (b) { return !b.archived && b.status === 'Lunas' && (words.length || String(b.lastPaid || b.date).slice(0, 7) === mk); })
       .sort(function (a, b) { return (a.lastPaid || a.date) < (b.lastPaid || b.date) ? 1 : -1; });
-    else fin.bills = finOpenList().filter(function (b) { return (tab === 'late') === (b.lateDays > 0); }).sort(finChase);
+    else fin.bills = finOpenList().filter(function (b) { return (tab === 'late') === finIsLate(b); }).sort(finChase);
     // Cari: setiap kata yang diketik harus ada di nama atau paket (urutan bebas).
     if (fin.bills && words.length) fin.bills = fin.bills.filter(function (b) { const s = (b.name + ' ' + b.packageName).toLowerCase(); return words.every(function (w) { return s.indexOf(w) !== -1; }); });
   }
