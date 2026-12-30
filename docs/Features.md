@@ -9,7 +9,7 @@ XNK Coach is live with booking, training, nutrition, progress, money and message
 | Feature | What it does | Who gets it | State |
 | --- | --- | --- | --- |
 | Dietitians, wave 1 | Dietitian login with PIN, assigning clients, client consent, full assessment form, food frequency form | Owner's account only | Live since 30 December 2026 ([PR 450](https://github.com/xnkzzxd/XNK/pull/450)) |
-| Dietitians, wave 2 | Nutrition diagnosis, calorie method and targets per client, full-screen slides for the video call | Owner's account only | Approved |
+| Dietitians, wave 2 | Nutrition diagnosis, calorie method and targets per client, full-screen slides for the video call | Owner's account only | Live since 30 December 2026 ([PR 453](https://github.com/xnkzzxd/XNK/pull/453)) |
 | Dietitians, wave 3 | Meal plan editor for 1 to 7 days, with fibre, sodium and sugar, templates, shopping list and PDF | Owner's account only | Approved |
 | Dietitians, wave 4 | Own foods and recipes, exchange units (penukar), menu rules, meal swaps with feedback, WhatsApp button for meal photos | Owner's account only | Approved |
 | Dietitians, wave 5 | Up to 3 daily goals, regular check-in form, progress against targets | Owner's account only | Approved |
