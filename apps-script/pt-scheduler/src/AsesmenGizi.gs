@@ -13,6 +13,9 @@ const AG_SHEET = 'AsesmenGizi';
 const AG_BASE = ['ID', 'Asesmen ID', 'Member ID', 'Tanggal', 'Status', 'Oleh', 'Persetujuan', 'Persetujuan Cara', 'Minta Frekuensi', 'Dibuat Pada'];
 const AG_FFQ_COL = 'Frekuensi Makan', AG_NOTE_COL = 'Catatan Privat';
 
+// Jawaban "Tidak ada" (ditanya dan tidak punya) berbeda dari kosong (belum ditanya). Tidak pernah masuk ke profil gizi.
+const AG_NONE = 'tidak-ada';
+
 const AG_SECTIONS = [
   { k: 'diri', label: 'Data diri' },
   { k: 'badan', label: 'Ukuran badan' },
@@ -36,12 +39,12 @@ const AG_FIELDS = [
   { k: 'otot', sec: 'badan', col: 'Otot (%)', label: 'Otot', t: 'num', min: 5, max: 90, unit: '%' },
   { k: 'air', sec: 'badan', col: 'Air (%)', label: 'Air tubuh', t: 'num', min: 20, max: 80, unit: '%' },
   { k: 'ptm', sec: 'sehat', col: 'Penyakit Tidak Menular', label: 'Penyakit yang pernah atau sedang dialami', t: 'multi',
-    opts: [['diabetes', 'Diabetes'], ['hipertensi', 'Tekanan darah tinggi'], ['kolesterol', 'Kolesterol tinggi'], ['asam-urat', 'Asam urat'], ['jantung', 'Penyakit jantung'], ['stroke', 'Stroke'], ['ginjal', 'Penyakit ginjal'], ['kanker', 'Kanker']] },
+    opts: [['diabetes', 'Diabetes'], ['hipertensi', 'Tekanan darah tinggi'], ['kolesterol', 'Kolesterol tinggi'], ['asam-urat', 'Asam urat'], ['jantung', 'Penyakit jantung'], ['stroke', 'Stroke'], ['ginjal', 'Penyakit ginjal'], ['kanker', 'Kanker'], [AG_NONE, 'Tidak ada']] },
   { k: 'menular', sec: 'sehat', col: 'Penyakit Menular', label: 'Penyakit menular (misalnya TBC, hepatitis)', t: 'text', max: 300 },
   { k: 'sakitLain', sec: 'sehat', col: 'Riwayat Lain', label: 'Riwayat penyakit lain atau operasi', t: 'area', max: 500 },
   { k: 'obat', sec: 'sehat', col: 'Obat Rutin', label: 'Obat yang rutin diminum', t: 'text', max: 300 },
   { k: 'alergi', sec: 'sehat', col: 'Alergi Makanan', label: 'Alergi makanan', t: 'multi',
-    opts: [['telur', 'Telur'], ['seafood', 'Seafood'], ['kacang', 'Kacang'], ['susu', 'Susu'], ['laktosa', 'Laktosa']] },
+    opts: [['telur', 'Telur'], ['seafood', 'Seafood'], ['kacang', 'Kacang'], ['susu', 'Susu'], ['laktosa', 'Laktosa'], [AG_NONE, 'Tidak ada']] },
   { k: 'alergiLain', sec: 'sehat', col: 'Alergi Lain', label: 'Alergi lain', t: 'text', max: 300 },
   { k: 'hindari', sec: 'sehat', col: 'Makanan Dihindari', label: 'Makanan yang dipantang atau dihindari', t: 'area', max: 500 },
   { k: 'labTgl', sec: 'lab', col: 'Tanggal Lab', label: 'Tanggal periksa', t: 'date' },
@@ -136,6 +139,7 @@ function _agParse_(input, client, today) {
     if (f.t === 'multi') {
       const ok = f.opts.map(function(o) { return o[0]; });
       v = (Array.isArray(v) ? v : []).map(String).filter(function(x, i, a) { return ok.indexOf(x) !== -1 && a.indexOf(x) === i; });
+      if (v.length > 1) v = v.filter(function(x) { return x !== AG_NONE; });
       if (v.length) out[f.k] = v;
     } else if (f.t === 'num') {
       v = _parseMeasure_(typeof v === 'string' ? v.trim() : v, f.min, f.max, f.label);
@@ -170,7 +174,7 @@ function _agPrefill_(row, last) {
   if (p.birthDate) d.lahir = p.birthDate;
   if (p.jk) d.jk = p.jk;
   if (p.tinggi) d.tinggi = p.tinggi;
-  if (p.pantangan.length) d.alergi = p.pantangan; else delete d.alergi;
+  if (p.pantangan.length) d.alergi = p.pantangan; else if (String(d.alergi) !== AG_NONE) delete d.alergi;
   const entries = _readProgress_(String(row[0]).trim());
   ['berat', 'pinggang'].forEach(function(k) { for (let i = entries.length - 1; i >= 0; i--) if (entries[i][k] !== '' && entries[i][k] != null) { seen[k] = entries[i][k]; return; } });
   return { data: d, last: seen };
@@ -219,7 +223,7 @@ function _agSpread_(memberId, prev, data, date, who) {
     if (data.tinggi !== undefined && data.tinggi !== prev.tinggi) put(NUT_COLS.tinggi, data.tinggi);
     if (data.jk !== undefined && data.jk !== prev.jk) put(NUT_COLS.jk, data.jk);
     if (data.lahir !== undefined && data.lahir !== prev.lahir) { _ensureCareColumns_(m.sheet); put(MEMBER_BIRTH_COL, data.lahir); }
-    const was = prev.alergi || [], now = data.alergi || [];
+    const tags = function(x) { return (x || []).filter(function(t) { return t !== AG_NONE; }); }, was = tags(prev.alergi), now = tags(data.alergi);
     const add = now.filter(function(t) { return was.indexOf(t) === -1; }), del = was.filter(function(t) { return now.indexOf(t) === -1; });
     if (add.length || del.length) {
       const cur = _nutSplit_(m.row[NUT_COLS.pantangan - 1]).filter(function(t) { return del.indexOf(t) === -1; });

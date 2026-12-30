@@ -29,6 +29,7 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 - [x] **T-3821** Gate: `GIZI_FNS` is the whole list of functions a dietitian may call (deny by default, on top of the rules in `src/Lingkup.gs`).
 - [x] **T-3822** `src/AsesmenGizi.gs`: sheet `AsesmenGizi`, form definition, consent, prefill, copies to Progress and the nutrition profile.
 - [x] **T-3823** Screens: part `59-dietisien.part`, theme `41-dietisien.part`, sheets `#sheet-gz`, `#sheet-gzpick`, `#sheet-agv`, `#sheet-ag`.
+  Look (Zan, 30 Dec 2026, after rejecting a plain form): **fill in with a guided full screen** (`#sheet-ag`, one topic per screen: body figure with a tape line, big numbers, picture tiles, tap bars for food frequency, timeline for 24 hours) and **read as a client record** (`#sheet-agv`, black summary on top, one card per part, Ubah opens only that part: `agEdit(id, false, '<section>')`). From 1024 px the form is a window with a black step rail. A new field needs an icon in `AG_ICON`. "Tidak ada" (`AG_NONE`) means asked and none; empty means not asked; it never reaches the nutrition profile.
 - [x] **T-3824** Client: a row "Isi asesmen gizi" in Tugas hari ini while an assessment waits for them.
 - [ ] **T-3825** Owner's OK on the screenshots, engine deploy, switch on for the owner's account (ask first).
 

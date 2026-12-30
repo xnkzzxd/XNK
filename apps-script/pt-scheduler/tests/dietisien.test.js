@@ -143,6 +143,17 @@ test('asesmen: alergi yang ditambah di profil lain waktu tidak hilang, tag kondi
   assert.deepEqual(n.pantangan.slice().sort(), ['susu', 'telur']); assert.deepEqual(n.kondisi, ['hamil']);
 });
 
+test('asesmen: "Tidak ada" tersimpan, sendirian, dan tidak masuk pantangan gizi', () => {
+  const { env, owner } = setup();
+  const save = data => ok(env, 'saveNutAssessment', [owner, 'PT-B', { data, consent: 'lisan' }]);
+  let r = save({ ptm: ['tidak-ada'], alergi: ['tidak-ada'] });
+  assert.deepEqual([r.asesmen.cur.data.ptm, r.asesmen.cur.data.alergi], [['tidak-ada'], ['tidak-ada']]);
+  assert.ok(!JSON.stringify(r.nutrition || {}).includes('tidak-ada') && !JSON.stringify(env.sheet('MemberData').rows).includes('tidak-ada'));
+  r = save({ alergi: ['tidak-ada', 'telur'] });
+  assert.deepEqual(r.asesmen.cur.data.alergi, ['telur']);
+  assert.ok(r.nutrition.profile.pantangan.includes('telur'));
+});
+
 test('asesmen: coach membaca semuanya tetapi tidak menulis; klien tidak pernah menerima catatan', () => {
   const { env, owner, c } = setup(), me = env.memberToken(KEY_A);
   ok(env, 'saveNutAssessment', [owner, 'PT-A', { data: FORM, note: 'Catatan rahasia', consent: 'lisan', done: true }]);

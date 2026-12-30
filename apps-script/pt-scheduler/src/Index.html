@@ -1028,18 +1028,17 @@
       </div>
     </div>
 
-    <div class="sheet hide" id="sheet-agv" role="dialog" aria-modal="true" aria-labelledby="agv-title">
-      <div class="sheet-handle"></div>
-      <div class="sheet-head"><h2 class="sheet-title" id="agv-title">Asesmen gizi</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+    <!-- Fase AT: asesmen gizi, layar penuh: halaman baca dan formulir terpandu (isi di part 59) -->
+    <div class="sheet ag-full ag-rec hide" id="sheet-agv" role="dialog" aria-modal="true" aria-labelledby="agv-title">
+      <header class="ag-top" id="agv-top"><h2 id="agv-title">Asesmen gizi</h2></header>
       <div class="sheet-body" id="agv-body"></div>
       <div class="sheet-foot" id="agv-foot"></div>
     </div>
 
-    <div class="sheet hide" id="sheet-ag" role="dialog" aria-modal="true" aria-labelledby="ag-title">
-      <div class="sheet-handle"></div>
-      <div class="sheet-head"><h2 class="sheet-title" id="ag-title">Asesmen gizi</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
-      <div class="sheet-body" id="ag-body"></div>
-      <div class="sheet-foot" id="ag-foot"></div>
+    <div class="sheet ag-full ag-form hide" id="sheet-ag" role="dialog" aria-modal="true" aria-labelledby="ag-title">
+      <header class="ag-top" id="ag-top"><h2 id="ag-title">Asesmen gizi</h2></header>
+      <div class="ag-main"><div class="sheet-body" id="ag-body"></div>
+      <div class="sheet-foot" id="ag-foot"></div></div>
     </div>
 
     <!-- T-3700: passkey login panel (isi di part 51) -->

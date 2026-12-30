@@ -966,7 +966,7 @@ async function contrastReport(page) {
         const o = await page.evaluate(() => { const b = document.querySelector('#sheet-layer .sheet:not(.hide) .sheet-body'); return [document.documentElement.scrollWidth - innerWidth, b ? b.scrollWidth - b.clientWidth : 0]; });
         check(o[0] <= 0 && o[1] <= 0, label + ': ' + what + ' has no sideways scroll');
       };
-      const step = async (page, i) => { if (vp === MOBILE) await page.selectOption('#ag-pick', String(i)); else await page.locator('.ag-side button').nth(i).click(); await wait(page, 200); };
+      const step = async (page, i) => { await page.locator('.ag-steps button').nth(i).click(); await wait(page, 200); };
       const admin = () => openPage(browser, env, '/Index', [], { xnk_admin_token: env.adminToken() }, { viewport: vp, wait: 1500 });
 
       // Mati (bawaan): tidak ada yang berubah di panel.
@@ -1019,7 +1019,7 @@ async function contrastReport(page) {
       check(await visible(page, '#ag-consent'), label + ': without the tick the client cannot go on');
       await page.check('#ag-consent');
       await page.click('#ag-next');
-      await page.fill('#ag-f-lahir', '1995-04-02'); await page.selectOption('#ag-f-jk', 'P');
+      await page.fill('#ag-f-lahir', '1995-04-02'); await page.click('[data-f="jk"][data-v="P"]');
       await page.click('#ag-next');
       await page.fill('#ag-f-tinggi', '160'); await page.fill('#ag-f-berat', '64,5');
       await fits(page, 'client form');
@@ -1029,12 +1029,19 @@ async function contrastReport(page) {
       await page.evaluate(() => window.closeModal());
       await wait(page);
       check(guide && (await visible(page, '#sheet-ag')) && (await page.inputValue('#ag-f-berat')) === '64,5', label + ': the measuring guide returns to the form, values kept');
+      await page.click('#ag-next');
+      await page.click('[data-f="alergi"][data-v="telur"]'); await page.click('[data-f="ptm"][data-v="diabetes"]'); await page.click('[data-f="ptm"][data-v="tidak-ada"]');
+      const tiles = await page.evaluate(() => Array.from(document.querySelectorAll('.ag-tiles [aria-pressed="true"]')).map(b => b.dataset.v));
+      check(tiles.length === 2 && tiles.includes('telur') && tiles.includes('tidak-ada'), label + ': "Tidak ada" clears the other illnesses only');
+      const small = await page.evaluate(() => Array.from(document.querySelectorAll('#sheet-ag button, #sheet-ag label')).filter(b => { const r = b.getBoundingClientRect(); return r.width && (r.height < 43.5 || r.width < 40); }).map(b => b.className + ' ' + b.textContent.slice(0, 20)));
+      check(!small.length, label + ': every control is at least 44 px high' + (small.length ? ' (' + small.slice(0, 4).join(', ') + ')' : ''));
       while (await page.locator('#ag-next').count()) await page.click('#ag-next');
       await page.click('#ag-save');
       await wait(page, 1500);
       check(!(await visible(page, '#sheet-ag')) && !(await page.locator('.todo-row[data-id="asesmen"]').count()), label + ': sent, the task is gone');
       const sent = env.sheet('AsesmenGizi').rows, H = sent[0], last = () => { const r = env.sheet('AsesmenGizi').rows; return r[r.length - 1]; };
       check(String(last()[H.indexOf('Berat (kg)')]) === '64.5' && last()[H.indexOf('Status')] === 'isi', label + ': the answers are saved');
+      check(!env.sheet('MemberData').rows.some(r => r.some(v => /tidak-ada/.test(String(v)))), label + ': "Tidak ada" never reaches the food profile');
       noErrors(o.errors); await o.context.close();
 
       // Dietisien: login sungguhan, hanya kliennya, melengkapi, tombol kembali. Login staf hanya lewat doPost (gerbang di Lingkup.gs).
@@ -1059,13 +1066,19 @@ async function contrastReport(page) {
       await step(page, 5);
       await page.fill('#ag-f-jamMakan', '07.00, 12.30, 19.00');
       await step(page, 7);
-      await page.fill('#ag-note', 'Catatan rahasia'); await page.check('#ag-done');
+      await page.fill('#ag-note', 'Catatan rahasia');
       await fits(page, 'dietitian form');
-      await page.click('#ag-save');
+      await page.click('#ag-finish');
       await wait(page, 1500);
       const view = await page.textContent('#agv-body');
       check(await visible(page, '#sheet-agv') && view.includes('07.00, 12.30, 19.00') && view.includes('Catatan rahasia') && last()[H.indexOf('Status')] === 'selesai' && String(last()[H.indexOf('Berat (kg)')]) === '64.5', label + ': the dietitian completes it, the client\'s answers stay');
       await fits(page, 'assessment view');
+      // "Ubah" satu bagian: hanya bagian itu, simpan kembali ke halaman baca dan status tetap selesai.
+      if (vp === MOBILE) { await page.click('.ag-card[data-s="badan"] .ag-tg'); await page.click('.ag-card[data-s="badan"] .ag-edb'); } else await page.click('.ag-card[data-s="badan"] .ag-go.ed');
+      await wait(page);
+      const one = await page.locator('.ag-steps').count() === 0 && await page.inputValue('#ag-f-berat') === '64,5';
+      await page.fill('#ag-f-lengan', '27'); await page.click('#ag-save'); await wait(page, 1500);
+      check(one && await visible(page, '#sheet-agv') && String(last()[H.indexOf('Berat (kg)')]) === '64.5' && last()[H.indexOf('Status')] === 'selesai' && (await page.textContent('#agv-body')).includes('27'), label + ': editing one part saves it and returns to the record');
       await shot(page, 'asesmen-' + label);
       if (vp === MOBILE) { await page.goBack(); await wait(page); await page.goBack(); await wait(page); }   // lapisan 'kembali' hanya di HP
       else await page.evaluate(() => window.closeModal());
