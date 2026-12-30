@@ -267,7 +267,8 @@
       '<div class="makan-macros">' + macroBar('protein', 'Protein', t.protein, 4, eaten.p, 'p') + macroBar('karbo', 'Karbo', t.karbo, 4, eaten.k, 'k') + macroBar('lemak', 'Lemak', t.lemak, 9, eaten.l, 'l') + '</div></section>';
     if (!isPlan) (t.warnings || []).forEach(function (w) { if (NUT_WARN[w]) html += '<div class="card nut-warn" role="note">' + icon('alert-triangle', 'class="ic-inline"') + ' ' + h(NUT_WARN[w]) + '</div>'; });
     if (!isPlan && n.inputs && n.inputs.stale) html += '<div class="card"><p class="li-sub">Berat terakhir sudah lebih dari 4 minggu. Timbang lagi di tab Progres supaya targetnya akurat.</p></div>';
-    if (n.menu) {
+    if (n.rencana && n.menu) { if (isPlan) html += window.mgMineHtml(n); }   // Fase AT: rencana dari dietisien
+    else if (n.menu) {
       const MEAL_IC = { sarapan: 'sunrise', pagi: 'sunrise', siang: 'sun', malam: 'moon', camilan: 'cookie', sahur: 'moon-star', buka: 'sunset' };
       html += '<div class="card stack"' + (isPlan ? ' id="plan-menu"' : '') + ' style="gap:10px"><div class="section-head"><h3 class="section-title">Menu hari ini</h3><span class="row" style="gap:6px"><button type="button" class="icon-btn" style="width:44px;height:44px" aria-label="Pengaturan menu" onclick="window.openNutGaya()">' + icon('settings') + '</button><button type="button" class="btn btn-secondary btn-sm" onclick="window.openNutShop()">' + icon('shopping-basket') + 'Belanja</button></span></div>' +
         '<p class="li-sub">Menu rekomendasi untuk target hari ini · ' + h(NUT_GAYA_L[(n.profile && n.profile.gaya) || 'campur']) + '</p>' +
@@ -285,7 +286,7 @@
       });
       html += '</div>';
     }
-    if (!isPlan) html += logCardHtml(n) + '<button type="button" class="btn btn-outline btn-block" id="makan-plan-link" onclick="window.navigate(\'public-plan\')">' + icon('clipboard-list') + 'Rencana makan: menu, belanja, aturan</button>' + (window.deskIs && window.deskIs() ? window.deskMenuCard(n) : '');
+    if (!isPlan) html += (n.rencana && !(window.deskIs && window.deskIs()) ? window.mgMineRow(n) : '') + logCardHtml(n) + (n.rencana ? '' : '<button type="button" class="btn btn-outline btn-block" id="makan-plan-link" onclick="window.navigate(\'public-plan\')">' + icon('clipboard-list') + 'Rencana makan: menu, belanja, aturan</button>') + (window.deskIs && window.deskIs() ? window.deskMenuCard(n) : '');
     if (isPlan) html += '<div class="card stack" style="gap:12px"><div class="section-head"><h3 class="section-title">Angka tubuh</h3><button type="button" class="btn btn-secondary btn-sm" onclick="window.openNutOnb()">' + icon('pencil') + 'Ubah data</button></div><div class="mtiles">' +
       mtileHtml('BMI', n.bmi ? NUT_N(n.bmi.value, 1) : '–', '') + mtileHtml('Pinggang / tinggi', n.whtr ? NUT_N(n.whtr.value, 2) : '–', '') +
       mtileHtml('BMR', NUT_N(t.bmr), 'kkal istirahat') + mtileHtml('TDEE', NUT_N(t.tdee), 'kkal dengan aktivitas') + '</div>' +
@@ -622,8 +623,8 @@
       .catch(function (err) { done(); window.showToast(waitErr(err)); });
   };
   // Lembar tambah: cari di daftar (GitHub Pages, dimuat malas), terakhir/favorit, atau buat sendiri.
-  const FOOD_URL = 'https://xnk.my.id/foods/foods.min.json', FOOD_KEY = 'xnk_foods_v3';
-  try { localStorage.removeItem('xnk_foods_v2'); } catch (e) {}   // daftar lama (sebelum resep dan paket menu)
+  const FOOD_URL = 'https://xnk.my.id/foods/foods.min.json', FOOD_KEY = 'xnk_foods_v4';
+  try { localStorage.removeItem('xnk_foods_v2'); localStorage.removeItem('xnk_foods_v3'); } catch (e) {}   // daftar lama (sebelum resep dan paket menu)
   let foodLib = null;
   const add = { waktu: 'sarapan', q: '', g: '', pick: null, own: false, sel: {} };
   // Fase AM Wave 5: akun di luar Indonesia (window.worldOn) juga memuat daftar dunia (USDA, ±1.500 makanan umum)
@@ -640,7 +641,7 @@
   function foodEnsure() {
     const world = !!(window.worldOn && window.worldOn());
     if (foodLib && (!world || foodWorld)) return Promise.resolve(foodLib);
-    return Promise.all([foodBase ? foodBase : libGet(FOOD_URL, FOOD_KEY, 3),
+    return Promise.all([foodBase ? foodBase : libGet(FOOD_URL, FOOD_KEY, 4),
       world ? (foodWorld ? foodWorld : libGet(WORLD_URL, WORLD_KEY, 1).catch(function () { return null; })) : null]).then(function (r) {
       foodBase = r[0]; foodWorld = r[1];
       foodLib = foodWorld && foodWorld.items ? Object.assign({}, foodBase, { items: foodBase.items.concat(foodWorld.items) }) : foodBase;

@@ -560,6 +560,16 @@
       seed('saveNutPlan', token, 'PT-2', 'temuan', ['Minuman manis lebih dari sekali sehari', 'Sayur dan buah belum setiap hari', 'Makan malam sering setelah jam 9', 'Ada riwayat hipertensi dan kolesterol tinggi']);
       seed('saveNutPlan', token, 'PT-2', 'diagnosis', { m: 'gula-lebih', sebab: ['sering minum manis'], tanda: ['Minuman manis lebih dari sekali sehari', 'Trigliserida 176'], teks: 'Asupan gula berlebih berkaitan dengan sering minum manis, ditandai dengan minuman manis lebih dari sekali sehari dan trigliserida 176.', awam: '' });
       seed('saveNutPlan', token, 'PT-2', 'diagnosis', { m: 'berat-lebih', sebab: ['porsi makan besar', 'makan larut malam'], tanda: ['IMT 24,5', 'Pinggang 86 cm'], teks: 'Berat badan lebih berkaitan dengan porsi makan besar dan makan larut malam, ditandai dengan IMT 24,5 dan pinggang 86 cm.', awam: '' });
+      // Rencana makan (gelombang 3): draf aplikasi yang diubah dietisien, dikirim ke klien, dan satu template.
+      ['PT-2', 'PT-1'].forEach(function (id) {
+        var w = [{ k: 'w1', n: 'Makan pagi', j: '07:00', kal: 440 }, { k: 'w2', n: 'Camilan pagi', j: '10:00', kal: 180 }, { k: 'w3', n: 'Makan siang', j: '12:30', kal: 630 }, { k: 'w4', n: 'Camilan sore', j: '16:00', kal: 180 }, { k: 'w5', n: 'Makan malam', j: '18:30', kal: 500 }];
+        var kal = Number(((call('getClientNutrition', token, id) || {}).target || {}).kal) || 1930; w.forEach(function (x) { x.kal = Math.round(x.kal * kal / 19300) * 10; });
+        var r = seed('previewNutMenu', token, id, { waktu: w, n: 7, acak: 1 }); if (!r || !r.hari) return;
+        r.hari.forEach(function (d, i) { var o = d.w1 && r.hari.filter(function (x) { return x.w1 && x.w1.it[0][0] !== d.w1.it[0][0]; }); o = o && (o[i % 2] || o[0]); if (o) d.w1.alt = [o.w1.it]; if (d.w5) d.w5.cat = 'Usahakan selesai makan sebelum jam 7 malam.'; });
+        var plan = { waktu: w, hari: JSON.parse(JSON.stringify(r.hari)), cat: 'Minum air 8 gelas sehari. Kopi boleh, tanpa gula.' };
+        seed('saveNutPlan', token, id, 'menu-kirim', { isi: plan, sadar: true });
+        if (id === 'PT-2') seed('saveNutMenuTemplate', token, '', '7 hari, 5x makan', plan);
+      });
       if (MODE === 'public') { seed('shareNutSlides', token, 'PT-1', 'rencana', true); seed('requestNutAssessment', token, 'PT-1', { ffq: true }); }
       seed('requestNutAssessment', token, 'PT-3', { ffq: false });
       if (GIZI === 'dietisienlogin') token = call('adminLogin', '654321').token;

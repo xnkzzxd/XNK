@@ -66,7 +66,7 @@ var HAPUS_PLAN = [
   { s: 'DataRequests', anon: { 'Member ID': '#', 'Isi': '' } }
 ];
 // Sheet yang memang tidak berisi data milik satu klien (atau dibersihkan sendiri), supaya tes tahu semuanya sudah ditimbang.
-var HAPUS_SKIP = ['MemberData', 'AhliGizi', 'Coaches', 'CoachAvailability', 'CoachTimeOff', 'Content', 'ExerciseAlias', 'GymExercises',
+var HAPUS_SKIP = ['MemberData', 'AhliGizi', 'TemplateMenu', 'Coaches', 'CoachAvailability', 'CoachTimeOff', 'Content', 'ExerciseAlias', 'GymExercises',
   'KategoriKeuangan', 'MealTips', 'PesanVariasi', 'PriceList', 'TaskTemplates', 'Pengeluaran', 'PengeluaranRutin', 'ReminderLog', 'Idem', 'Logs', 'PushOutbox', 'NotifLog'];
 
 function _dataReqSheet_() { return getOrCreateSheet_('DataRequests', DATAREQ_HEADERS); }

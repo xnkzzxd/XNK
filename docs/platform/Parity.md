@@ -13,7 +13,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `fetch` | `UrlFetchApp` is not available on the engine: each function that reaches it has its own verdict below. |
 | `library` | Hub coaches run the **Library build**, where `xnk-library/tools/build-lib.js` rewrites 57 places in `src` (their brand instead of "XNK", their own site address, no owner WhatsApp number or Form reviews, `LOCK_DEFAULT_ON = true`, "Didukung XNK"). T-3188: the engine runs that same build for a coach with prop `XNK_BUILD=lib` (`out/worker-lib.js`, loaded on that coach's first call), so a moved hub coach keeps every Library answer; CI runs the whole suite on it (`check-compat.js` with `XNK_ENGINE=1`). The page-side swaps come with their static build (T-3171). |
 
-**358 functions: 329 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
+**361 functions: 332 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
 
 | Function | Kind | Reaches | Verdict | Note |
 | --- | --- | --- | --- | --- |
@@ -157,6 +157,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `getMyTasks` | member |  | ok |  |
 | `getMyWorkout` | member |  | ok |  |
 | `getNotifCenter` | admin |  | ok |  |
+| `getNutMenuTemplates` | admin |  | ok |  |
 | `getOpenSlots` | public |  | ok |  |
 | `getPackageTrendStats` | admin |  | ok |  |
 | `getPasskeyLogin` | public |  | ok |  |
@@ -235,6 +236,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `pertahankanWABaruMemberData` | owner |  | dropped | One-off editor fix of WhatsApp numbers. |
 | `previewCoachProfile` | admin | openById | ok | Form reviews from the copied sheet. |
 | `previewMemberDeletion` | admin | drive | ok | Files in Storage. |
+| `previewNutMenu` | admin |  | ok |  |
 | `previewNutPlan` | admin |  | ok |  |
 | `previewReminderText` | admin |  | ok |  |
 | `pushRelayAck` | public |  | dropped | As pushRelayPull. |
@@ -295,6 +297,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `saveMyPush` | member |  | ok |  |
 | `saveMyRoutine` | member |  | ok |  |
 | `saveNutAssessment` | admin |  | ok |  |
+| `saveNutMenuTemplate` | admin |  | ok |  |
 | `saveNutPlan` | admin |  | ok |  |
 | `savePackage` | admin |  | ok |  |
 | `savePayment` | admin |  | ok |  |

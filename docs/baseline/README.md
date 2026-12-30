@@ -31,7 +31,7 @@ Status: **built** (2026-12-31), waiting for Zan's approval of the screens. Not y
 - Sheet `LaporanAwal` (`src/LaporanAwal.gs`): one row per client with the coach's choices only (start date, message, photos, shared). The report itself is computed from the data at each opening; the PDF is drawn on the device and never uploaded.
 - Both sheets are in `HAPUS_PLAN`, so they go when a client's account is deleted.
 - Functions: `getMemberBaseline`, `saveMemberBaseline` (staff), `getMyBaseline` (client, refused until shared), `deleteMemberComposition`, `deleteMyComposition`. Scale numbers are saved with a measurement (`komposisi` in `saveMemberMeasurement` / `saveMyMeasurement`).
-- Browser: part `61-komposisi-dan-laporan-awal.part` (closes the App IIFE), theme `43-komposisi-dan-laporan-awal.part` (closes `</style>`).
+- Browser: part `62-komposisi-dan-laporan-awal.part` (closes the App IIFE), theme `44-komposisi-dan-laporan-awal.part` (closes `</style>`).
 
 ## Rules for the numbers
 
@@ -57,6 +57,6 @@ Estimates are shown today but **not drawn in charts**: the muscle estimate rises
 - [x] T-3901 Report server: first values, meanings, targets, privacy
 - [x] T-3902 Screens: measuring sheet, Progres card, coach sheet, client tile
 - [x] T-3903 PDF pages and `tools/baseline-check.js`
-- [ ] T-3904 Approval by Zan, release, line in "Yang baru", answer in Bantuan
+- [x] T-3904 Approval by Zan (2026-12-31), release, line in "Yang baru", answer in Bantuan
 
 Checks: `tests/baseline.test.js`, `tools/baseline-check.js` (demo build). Demo: `?awal`, `?awal&dietisien` (Bima has every field), `?klien&awal`.

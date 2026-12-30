@@ -7,8 +7,8 @@ const { seededEnv } = require('./fixtures');
 const j = x => JSON.parse(JSON.stringify(x));
 const set = (berat, rep) => ({ berat, rep });
 
-// Tanggal relatif: latihan hanya boleh dicatat sampai 90 hari ke belakang.
-const wib = n => new Date(Date.now() + 7 * 3600e3 - n * 86400e3).toISOString().slice(0, 10), D1 = wib(30), D4 = wib(27);
+// Tanggal relatif: catatan latihan hanya boleh sampai 90 hari ke belakang.
+const hariLalu = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), HARI1 = hariLalu(30), HARI4 = hariLalu(27);
 
 test('norm: case, punctuation, equipment synonyms and word order do not matter', () => {
   const env = seededEnv();
@@ -57,8 +57,8 @@ test('resolve: exact library name merges to its Exercise ID; a guess only fills 
 test('workout reads: manual rows count under their muscle, merged rows share history with the library exercise', () => {
   const env = seededEnv();
   const t = env.adminToken();
-  env.call('saveWorkoutLog', t, 'PT-A', D1, '', [{ gerakan: 'Seated cable row', sets: [set(30, 12)] }, { gerakan: 'Lat pulldown', sets: [set(35, 10)] }]);
-  env.call('saveWorkoutLog', t, 'PT-A', D4, '', [{ exId: '0861', gerakan: 'Seated Cable Row', sets: [set(32.5, 12)] }]);
+  env.call('saveWorkoutLog', t, 'PT-A', HARI1, '', [{ gerakan: 'Seated cable row', sets: [set(30, 12)] }, { gerakan: 'Lat pulldown', sets: [set(35, 10)] }]);
+  env.call('saveWorkoutLog', t, 'PT-A', HARI4, '', [{ exId: '0861', gerakan: 'Seated Cable Row', sets: [set(32.5, 12)] }]);
   const r = j(env.call('getWorkoutLog', t, 'PT-A'));
   const items = r.days.flatMap(d => d.items);
   const row = items.filter(i => i.key === 'ex:0861');
@@ -73,8 +73,8 @@ test('workout reads: manual rows count under their muscle, merged rows share his
 test('saving a day again replaces merged manual rows instead of doubling them', () => {
   const env = seededEnv();
   const t = env.adminToken();
-  env.call('saveWorkoutLog', t, 'PT-A', D1, '', [{ gerakan: 'Seated cable row', sets: [set(30, 12), set(30, 12)] }]);
-  env.call('saveWorkoutLog', t, 'PT-A', D1, '', [{ exId: '0861', gerakan: 'Seated Cable Row', sets: [set(30, 12)] }]);
+  env.call('saveWorkoutLog', t, 'PT-A', HARI1, '', [{ gerakan: 'Seated cable row', sets: [set(30, 12), set(30, 12)] }]);
+  env.call('saveWorkoutLog', t, 'PT-A', HARI1, '', [{ exId: '0861', gerakan: 'Seated Cable Row', sets: [set(30, 12)] }]);
   assert.equal(env.sheet('WorkoutLog').rows.length, 2, 'header + one set');
 });
 
@@ -86,8 +86,8 @@ test('T-1638: a hidden duplicate ID shares history, records and day rewrites wit
   assert.equal(env.call('_exKeyOf_', '1463', 'x'), env.call('_exKeyOf_', '0739', 'x'));
   assert.equal(j(env.call('_exResolve_', '0739', 'Leg Press (45°)', '', '')).exId, '0739', 'a main ID is untouched');
   assert.equal(j(env.call('_exResolve_', '0861', 'Seated Cable Row', '', '')).exId, '0861');
-  env.call('saveWorkoutLog', t, 'PT-A', D1, '', [{ exId: '1463', gerakan: 'Leg Press 2 (45°)', bodyPart: 'upper legs', target: 'glutes', sets: [set(80, 10)] }]);
-  env.call('saveWorkoutLog', t, 'PT-A', D4, '', [{ exId: '0739', gerakan: 'Leg Press (45°)', sets: [set(90, 10)] }]);
+  env.call('saveWorkoutLog', t, 'PT-A', HARI1, '', [{ exId: '1463', gerakan: 'Leg Press 2 (45°)', bodyPart: 'upper legs', target: 'glutes', sets: [set(80, 10)] }]);
+  env.call('saveWorkoutLog', t, 'PT-A', HARI4, '', [{ exId: '0739', gerakan: 'Leg Press (45°)', sets: [set(90, 10)] }]);
   const r = j(env.call('getWorkoutLog', t, 'PT-A'));
   const items = r.days.flatMap(d => d.items);
   assert.equal(items.filter(i => i.key === 'ex:0739').length, 2, 'both days are one exercise');
@@ -96,14 +96,14 @@ test('T-1638: a hidden duplicate ID shares history, records and day rewrites wit
   assert.equal(String(env.sheet('WorkoutLog').rows[1][6]), '1463', 'the sheet keeps the original ID');
   // saving the first day again with the main ID replaces the duplicate-ID row
   const before = env.sheet('WorkoutLog').rows.length;
-  env.call('saveWorkoutLog', t, 'PT-A', D1, '', [{ exId: '0739', gerakan: 'Leg Press (45°)', sets: [set(82.5, 10)] }]);
+  env.call('saveWorkoutLog', t, 'PT-A', HARI1, '', [{ exId: '0739', gerakan: 'Leg Press (45°)', sets: [set(82.5, 10)] }]);
   assert.equal(env.sheet('WorkoutLog').rows.length, before, 'no doubled rows');
 });
 
 test('aliases: coach maps a manual name to a library exercise or a muscle; delete removes it; validation', () => {
   const env = seededEnv();
   const t = env.adminToken();
-  env.call('saveWorkoutLog', t, 'PT-A', D1, '', [{ gerakan: 'Lat pulldown', sets: [set(35, 10)] }, { gerakan: 'Zumba sesi', sets: [{ durasi: 1800 }] }]);
+  env.call('saveWorkoutLog', t, 'PT-A', HARI1, '', [{ gerakan: 'Lat pulldown', sets: [set(35, 10)] }, { gerakan: 'Zumba sesi', sets: [{ durasi: 1800 }] }]);
   let m = j(env.call('getManualExercises', t));
   assert.deepEqual(m.items.map(i => [i.nama, i.src]).sort(), [['Lat pulldown', 'mirip'], ['Zumba sesi', '']]);
   assert.ok(m.targets.includes('lats'));
@@ -158,8 +158,8 @@ test('resolve: sure match merges (history joins), unsure fills muscles without m
   assert.deepEqual([r1.exId, r1.src], ['0861', 'cocok']);
   const r2 = j(env.call('_exResolve_', '', 'Lat pulldown', '', ''));
   assert.deepEqual([r2.exId, r2.src, r2.target], ['', 'mirip', 'lats']);
-  env.call('saveWorkoutLog', t, 'PT-A', D1, '', [{ gerakan: 'Seated cabel row', sets: [set(30, 12)] }]);
-  env.call('saveWorkoutLog', t, 'PT-A', D4, '', [{ exId: '0861', gerakan: 'Seated Cable Row', sets: [set(32.5, 12)] }]);
+  env.call('saveWorkoutLog', t, 'PT-A', HARI1, '', [{ gerakan: 'Seated cabel row', sets: [set(30, 12)] }]);
+  env.call('saveWorkoutLog', t, 'PT-A', HARI4, '', [{ exId: '0861', gerakan: 'Seated Cable Row', sets: [set(32.5, 12)] }]);
   const r = j(env.call('getWorkoutLog', t, 'PT-A'));
   assert.equal(r.days.flatMap(d => d.items).filter(i => i.key === 'ex:0861').length, 2, 'the typo joins the library history');
   ['Squat', 'Hip thrust', 'jongkok', 'bicep curl', 'chest fly', 'Treadmill', 'Leg pres'].forEach(n => {
