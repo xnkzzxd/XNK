@@ -3897,7 +3897,8 @@ async function contrastReport(page) {
     await adm.page.waitForTimeout(800);
     check(env.props.NUTRITION_ENABLED === 'false' && !(await adm.page.isChecked('#set-nutrition')), 'gizi: switching it off is saved');
     // Fase U (T-1603): Pengaturan → Latihan & Alat lists manual exercise names with a guessed muscle; picking one saves an alias.
-    env.call('saveWorkoutLog', env.adminToken(), 'PT-A', '2026-10-01', '', [{ gerakan: 'Lat pulldown', sets: [{ berat: 35, rep: 10 }] }]);
+    // Relative date: the server refuses workouts older than 90 days.
+    env.call('saveWorkoutLog', env.adminToken(), 'PT-A', new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10), '', [{ gerakan: 'Lat pulldown', sets: [{ berat: 35, rep: 10 }] }]);
     await adm.page.evaluate(() => window.settingsOpen('latihan'));
     await adm.page.waitForTimeout(900);
     const alTxt = await adm.page.textContent('#exal-list');
