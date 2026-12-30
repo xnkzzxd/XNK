@@ -1207,6 +1207,61 @@ async function contrastReport(page) {
     }
   })().catch(sectionCrash);
 
+  console.log('Rencana makan: editor, kirim, klien');
+  await (async () => {
+    for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
+      const env = seededEnv(), wait = (page, ms) => page.waitForTimeout(ms || 600);
+      env.props.DIETISIEN_ENABLED = 'true';
+      const T = env.adminToken();
+      env.call('saveNutAssessment', T, 'PT-A', { consent: 'lisan', done: true, data: { lahir: '1991-04-12', jk: 'P', tinggi: 162, berat: 70, pinggang: 84 } });
+      env.call('saveClientNutrition', T, 'PT-A', { goal: 'turun', jk: 'P', tinggi: '162' });
+      env.call('setMemberDietitian', T, 'PT-A', env.call('saveDietitian', T, { name: 'Rani Kusuma' }).id);
+      const fits = async (page, what) => {
+        const o = await page.evaluate(() => { const b = document.querySelector('#sheet-layer .sheet:not(.hide) .sheet-body'), r = Array.from(document.querySelectorAll('#sheet-layer .sheet:not(.hide) button')).filter(x => { const c = x.getBoundingClientRect(); return c.width && !x.matches('.help-btn') && c.height < 43.5; }); return [document.documentElement.scrollWidth - innerWidth, b ? b.scrollWidth - b.clientWidth : 0, r.map(x => x.className + ' ' + x.textContent.trim().slice(0, 20))]; });
+        check(o[0] <= 0 && o[1] <= 0 && !o[2].length, label + ': ' + what + ' has no sideways scroll and 44 px controls' + (o[2].length ? ' (' + o[2].slice(0, 4).join(', ') + ')' : ''));
+      };
+      const foods = page => page.route('https://xnk.my.id/foods/foods.min.json', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(__dirname, '../../../foods/foods.min.json'), 'utf8') }));
+      let o = await openPage(browser, env, '/Index', [], { xnk_admin_token: T }, { viewport: vp, wait: 1500 }), page = o.page;
+      await foods(page);
+      await page.evaluate(() => { window.navigate('clients'); window.openProfile('PT-A'); });
+      await wait(page, 1000);
+      await page.evaluate(() => { window.rgOpen('PT-A'); });
+      await wait(page);
+      await page.evaluate(() => window.mgOpen('PT-A'));
+      await wait(page, 1000);
+      await page.evaluate(() => document.getElementById('mg-auto').click());
+      await wait(page, 1800);
+      check(await page.evaluate(() => { const p = window.mgState().plan; return p && p.hari.every(d => p.waktu.every(w => d[w.k] && d[w.k].it.length)); }), label + ': the app drafts every meal');
+      await fits(page, 'meal plan editor');
+      const kal = () => page.textContent('#mge-rail .rg-kal'), b0 = await kal();
+      await page.locator('.mg-m .mg-add').first().click();
+      await wait(page);
+      await fits(page, 'food picker');
+      await page.locator('#sheet-mgp .mg-p').first().click();
+      await wait(page, 300);
+      await page.evaluate(() => { if (!document.getElementById('sheet-mgp').classList.contains('hide')) window.closeModal(); });
+      await wait(page);
+      check((await kal()) !== b0 && await visible(page, '#sheet-mge'), label + ': an added food changes the day total, back returns to the editor');
+      await page.evaluate(() => window.mgSendOpen());
+      await wait(page);
+      await page.click('#mg-go-send');
+      await wait(page, 1500);
+      check(env.sheet('RencanaGizi').rows.some(r => r[3] === 'menu-kirim'), label + ': the plan is sent to the client');
+      noErrors(o.errors); await o.context.close();
+
+      o = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: env.memberToken(KEY_A) }, { viewport: vp, wait: 2000 }); page = o.page;
+      await foods(page);
+      await page.evaluate(() => window.navigate('public-plan'));
+      await wait(page, 1500);
+      check((await page.locator('.mg-mine .mg-m').count()) > 0 && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), label + ': the client sees the written plan, no sideways scroll');
+      const n = env.sheet('FoodLog') ? env.sheet('FoodLog').rows.length : 0;
+      await page.locator('.mg-mine .mg-m footer button, .mg-mine .mg-m button:has-text("Catat semua")').first().click();
+      await wait(page, 2000);
+      check(env.sheet('FoodLog') && env.sheet('FoodLog').rows.length > n, label + ': Catat semua logs the meal');
+      noErrors(o.errors); await o.context.close();
+    }
+  })().catch(sectionCrash);
+
   console.log('Tahan klien (panel + portal)');
   await (async () => {
     for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
@@ -3842,7 +3897,8 @@ async function contrastReport(page) {
     await adm.page.waitForTimeout(800);
     check(env.props.NUTRITION_ENABLED === 'false' && !(await adm.page.isChecked('#set-nutrition')), 'gizi: switching it off is saved');
     // Fase U (T-1603): Pengaturan → Latihan & Alat lists manual exercise names with a guessed muscle; picking one saves an alias.
-    env.call('saveWorkoutLog', env.adminToken(), 'PT-A', '2026-10-01', '', [{ gerakan: 'Lat pulldown', sets: [{ berat: 35, rep: 10 }] }]);
+    // Relative date: the server refuses workouts older than 90 days.
+    env.call('saveWorkoutLog', env.adminToken(), 'PT-A', new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10), '', [{ gerakan: 'Lat pulldown', sets: [{ berat: 35, rep: 10 }] }]);
     await adm.page.evaluate(() => window.settingsOpen('latihan'));
     await adm.page.waitForTimeout(900);
     const alTxt = await adm.page.textContent('#exal-list');

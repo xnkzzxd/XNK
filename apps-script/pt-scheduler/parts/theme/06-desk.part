@@ -234,7 +234,7 @@ html.desk .month-cal .mc-legend i.ring { background: transparent; box-shadow: in
 /* Makan: buku harian lebar di kiri, peringatan + saran menu + rencana di kanan */
 html.desk #pub-makan-pane > .stack { display: grid; column-count: auto; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-auto-flow: row dense; align-items: start; gap: 16px; }
 html.desk #pub-makan-pane > .stack > * { margin-bottom: 0; }
-html.desk #pub-makan-pane > .stack > .makan-hero { grid-column: 1 / -1; }
+html.desk #pub-makan-pane > .stack > .makan-hero { grid-column: 1 / -1; grid-row: 1; }
 html.desk #pub-makan-pane > .stack > #nut-log-card { grid-column: 1; grid-row: 2 / span 5; }
 html.desk #pub-makan-pane > .stack > :not(.makan-hero):not(#nut-log-card) { grid-column: 2; }
 @media (max-width: 1023px) { html.desk #pub-makan-pane > .stack { grid-template-columns: minmax(0, 1fr); } html.desk #pub-makan-pane > .stack > * { grid-column: 1 !important; grid-row: auto !important; } }

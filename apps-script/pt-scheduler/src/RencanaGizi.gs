@@ -2,7 +2,7 @@
 // Fase AT gelombang 2 (T-3840): cara hitung gizi per klien, sasaran tubuh, diagnosis gizi, temuan, dan slide untuk klien.
 //   - Hanya hidup bila DIETISIEN_ENABLED = 'true'. Klien tanpa pengaturan memakai hitungan bawaan (`_nutTarget_`), angka demi angka sama.
 //   - Sheet `RencanaGizi` HANYA DITAMBAH: satu baris per simpan, kolom Bagian menentukan isinya (JSON). Baris terbaru per bagian = berlaku.
-//     Bagian: hitung | sasaran | temuan | diagnosis | bagi-hasil | bagi-rencana. Isi kosong = kembali ke bawaan / tidak dibagikan.
+//     Bagian: hitung | sasaran | temuan | diagnosis | bagi-hasil | bagi-rencana | menu | menu-kirim (MenuGizi.gs). Isi kosong = kembali ke bawaan / tidak dibagikan.
 //   - Target buatan sendiri TETAP saat berat berubah; aplikasi hanya menyarankan angka baru (`saran`), orang yang memutuskan.
 //   - Klien hanya menerima salinan slide yang dibagikan (`_rgForClient_`): tanpa catatan privat dan tanpa kalimat diagnosis resmi.
 //   - Setiap rumus dan batas ada sumbernya di docs/nutrition/Rules.md baris 18–24; ubah keduanya bersama.
@@ -242,6 +242,7 @@ function _rgSlides_(ctx, names) {
     tgl: c.today,
     diag: ((p.diagnosis && p.diagnosis.isi) || []).filter(function(x) { return !x.selesai; }).map(function(x) { return { k: x.m, n: (DG_MASALAH.filter(function(m) { return m.k === x.m; })[0] || { n: '' }).n, t: x.awam }; }),
     hitung: { bmr: t.bmr, tdee: t.tdee, kal: t.kal, protein: t.protein, lemak: t.lemak, karbo: t.karbo },
+    menu: _mgSlide_(p),
     sasaran: sas ? Object.assign({ dari: { berat: kg, pinggang: c.inputs.waist, lemak: d.lemak || c.inputs.bodyFat || null } }, sas) : null
   });
   return { hasil: hasil, rencana: rencana };
@@ -271,7 +272,7 @@ function _rgForAdmin_(row) {
     diagnosis: (p.diagnosis && p.diagnosis.isi || []).map(function(x) { return Object.assign({}, x, { name: names[x.by] || '' }); }),
     temuan: p.temuan && p.temuan.isi || [], fakta: facts,
     bagi: { hasil: p['bagi-hasil'] && p['bagi-hasil'].isi ? meta(p['bagi-hasil']) : null, rencana: p['bagi-rencana'] && p['bagi-rencana'].isi ? meta(p['bagi-rencana']) : null },
-    slides: _rgSlides_(ctx, names),
+    slides: _rgSlides_(ctx, names), menu: _mgForAdmin_(ctx, names),
     def: { rumus: RG_RUMUS, masalah: DG_MASALAH, sebab: DG_SEBAB, aktivitas: RG.aktivitas, aktivitasBbi: RG.aktivitasBbi }
   };
 }
@@ -301,15 +302,15 @@ function previewNutPlan(token, memberId, cfg) {
 }
 
 /**
- * Panel: simpan satu bagian rencana. bagian = hitung | saran | sasaran | temuan | diagnosis.
- * Pemilik dan dietisien menulis semuanya; coach hanya hitung, saran dan sasaran (keputusan pemilik 2026-12-30).
+ * Panel: simpan satu bagian rencana. bagian = hitung | saran | sasaran | temuan | diagnosis | menu | menu-kirim.
+ * Pemilik dan dietisien menulis semuanya; coach hanya hitung, saran, sasaran, dan menu bila kliennya punya dietisien (keputusan pemilik 2026-12-30).
  */
 function saveNutPlan(token, memberId, bagian, data) {
   requireAdmin_(token);
   _rgOnOrThrow_();
   bagian = String(bagian || '');
   const who = _rgWho_(), today = _todayWib_();
-  if (who !== 'pemilik' && !_isGiziId_(who) && ['hitung', 'saran', 'sasaran'].indexOf(bagian) === -1) throw new Error('Bagian ini diisi oleh dietisien.');
+  if (who !== 'pemilik' && !_isGiziId_(who) && ['hitung', 'saran', 'sasaran', 'menu', 'menu-kirim'].indexOf(bagian) === -1) throw new Error('Bagian ini diisi oleh dietisien.');
   const m = _memberRowOrThrow_(memberId), id = String(m.row[0]).trim();
   _locked_(function() {
     const parts = _rgOf_(id);
@@ -345,7 +346,8 @@ function saveNutPlan(token, memberId, bagian, data) {
       _rgAppend_(id, 'temuan', list.length ? list : null);
     } else if (bagian === 'diagnosis') {
       _rgAppend_(id, 'diagnosis', _rgDiag_(data, (parts.diagnosis && parts.diagnosis.isi) || [], who, today));
-    } else throw new Error('Bagian tidak dikenal.');
+    } else if (bagian === 'menu' || bagian === 'menu-kirim') _mgSave_(id, m.row, bagian, data);
+    else throw new Error('Bagian tidak dikenal.');
   });
   _bumpMember_(id);
   return _rgFresh_(token, id);
