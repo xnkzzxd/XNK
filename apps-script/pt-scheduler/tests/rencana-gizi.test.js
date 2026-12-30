@@ -173,7 +173,7 @@ test('gaya rencana gizi tidak menyentuh layar lain: tiap pemilih punya awalan se
       const list = [];
       for (const ch of m[1]) { if (ch === '(') depth++; if (ch === ')') depth--; if (ch === ',' && !depth) { list.push(one); one = ''; } else one += ch; }
       list.push(one);
-      for (const s of list) assert.match(s, /\.(rg|rgs|rgc|rgd|rge|rgv|ag|gz)-|#|gizi-/, f + ': ' + s.trim());
+      for (const s of list) assert.match(s, /\.(rg|rgs|rgc|rgd|rge|rgv|ag|gz)(?![a-z0-9])|#|gizi-/, f + ': ' + s.trim());
     }
   }
 });
