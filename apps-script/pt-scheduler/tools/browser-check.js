@@ -1698,10 +1698,9 @@ async function contrastReport(page) {
         await page.waitForTimeout(500);
         await page.click('#baru-body .nb-row:nth-child(' + (i + 1) + ') .btn');
         await page.waitForTimeout(900);
-        where.push(await page.evaluate(() => [document.getElementById('sheet-layer').classList.contains('hide') ? window.currentView : 'booking',
-          !document.getElementById('sch-pesan-field').classList.contains('hide') && document.getElementById('sch-pesan').getBoundingClientRect().height > 0].join('|')));
+        where.push(await page.evaluate(() => [document.getElementById('sheet-awal').classList.contains('hide') ? '' : 'laporan', document.getElementById('km-lemak').getBoundingClientRect().height >= 43.5 ? 'timbangan' : ''].join('|')));
       }
-      check(where[0] === 'finance|false' && where[1] === 'booking|true',
+      check(where[0] === 'laporan|' && where[1] === '|timbangan',
         label + ': each Lihat opens its own screen (' + where.join('  ') + ')');
       await home(page);
       check(page.url().startsWith(ORIGIN), label + ': closing everything stays inside the app');

@@ -167,3 +167,14 @@ test('under 18 or with a caution tag there is no adult category or weight target
     assert.deepEqual(b, { bmi: null, whtr: null, rentang: null, target: null, targetPinggang: null });
   }
 });
+
+test('fat mass comes from the same entry as body fat %, so the two numbers always agree', () => {
+  const { env, admin } = setup();
+  nut(env, admin);
+  env.call('saveMemberMeasurement', admin, 'PT-A', { tanggal: ago(env, 60), komposisi: { alat: 'inbody', lemak: 30 } });
+  env.call('saveMemberMeasurement', admin, 'PT-A', { tanggal: ago(env, 40), berat: 80 });
+  env.call('saveMemberMeasurement', admin, 'PT-A', { tanggal: ago(env, 20), berat: 76, komposisi: { alat: 'inbody', lemak: 28 } });
+  const u = {};
+  j(env.call('getMemberBaseline', admin, 'PT-A')).ukuran.forEach(x => { u[x.key] = x; });
+  assert.deepEqual([u.lemak.v, u.lemakKg.v, u.lemakKg.d, u.lemakKg.alat], [30, 24, ago(env, 60), 'InBody']);
+});

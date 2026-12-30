@@ -5196,6 +5196,14 @@ button.km-t.on { box-shadow: inset 0 -3px 0 var(--fg); }
   .aw-grid.is-admin { grid-template-columns: 300px minmax(0, 1fr); gap: 24px; }
   .aw-date { flex-wrap: wrap; }
 }
-@container (min-width: 600px) { .km-g { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Lebar kartu yang menentukan, bukan layar: empat angka sebaris hanya bila tiap angka muat. */
+.km-card { container: kmcard / inline-size; }
+@container kmcard (min-width: 600px) { .km-g { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* PC: angka dan grafik kiri, riwayat kanan. */
+@media (min-width: 768px) { @container (min-width: 700px) {
+  #app.detail-wide [data-cppg="ukuran"] > #cp-komp { grid-column: 1 / -1; }
+  #app.detail-wide #cp-komp:has(.cp-list-card) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 24px; align-items: start; }
+  #app.detail-wide #cp-komp:has(.cp-list-card) > :not(.km-card):not(.cp-list-card) { grid-column: 1 / -1; }
+} }
 html.big-text .km-t b { font-size: 1.6rem; }
 </style>

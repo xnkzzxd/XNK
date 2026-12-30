@@ -3,9 +3,10 @@
   // menggambar. Grafik memakai angka yang diketik saja, satu garis per jenis timbangan (dua alat tidak pernah disambung).
   const KM_TILES = [['lemak', 'Lemak', '%'], ['otot', 'Otot', 'kg'], ['air', 'Air', '%'], ['visceral', 'Lemak visceral', '']];
   const KM_FIELDS = [['lemak', '%'], ['lemakKg', 'kg'], ['otot', 'kg'], ['air', '%'], ['visceral', '']];
-  const KM_BY = { coach: 'coach', dietisien: 'ahli gizi', klien: 'klien' };
+  const KM_BY = { coach: 'coach', dietisien: 'ahli gizi', get klien() { return krEn() ? 'client' : 'klien'; } };
   const kmv = { key: 'lemak', alat: {} };
   let kmPane = null;   // lembar Catat: { komp, kg }
+  const kmW = (a, b) => krEn() ? b : a;   // satu kata huruf kecil tidak lewat katalog i18n
   const kmData = id => { const d = id ? pg.admin[String(id)] : pg.data; return d && !d.error ? d.komposisi : null; };
   const kmAlat = (k, a) => { const x = ((k && k.alat) || []).find(y => y[0] === a); return x ? x[1] : 'Asesmen'; };
   function kmSrc(v) { return kmAlat(kmData(ui.cpTab && !window.publicLoggedMember ? ui.cpTab.id : ''), v.alat); }
@@ -23,7 +24,7 @@
     const tiles = KM_TILES.map(function (t) {
       const v = k.kini[t[0]], can = (k.seri[t[0]] || []).some(s => s.pts.length > 1), on = can && kmv.key === t[0], kg = t[0] === 'lemak' ? k.kini.lemakKg : null;
       const inner = '<small>' + t[1] + '</small>' + (v ? '<b class="num">' + (v.est ? '<em>±</em>' : '') + h(kmVal(v.v, t[2])) + (t[2] ? '<u>' + (t[2] === 'kg' ? mU('kg') : t[2]) + '</u>' : '') + '</b><i>' +
-        (kg ? h(kmVal(kg.v, 'kg') + ' ' + mU('kg')) + ' · ' : '') + (v.est ? 'perkiraan' : h(kmAlat(k, v.alat))) + '</i>' : '<b class="km-no">–</b><i>belum dicatat</i>');
+        (kg ? h(kmVal(kg.v, 'kg') + ' ' + mU('kg')) + ' · ' : '') + (v.est ? kmW('perkiraan', 'estimate') : h(kmAlat(k, v.alat))) + '</i>' : '<b class="km-no">–</b><i>belum dicatat</i>');
       return can ? '<button type="button" class="km-t' + (on ? ' on' : '') + '" aria-pressed="' + on + '" onclick="window.kmPick(\'' + id + '\',\'' + t[0] + '\')">' + inner + '</button>' : '<div class="km-t">' + inner + '</div>';
     }).join('');
     return head + '<div class="card km-card"><div class="km-g">' + tiles + '</div>' + kmChart(k, id) + '</div>' + kmRows(k, id) +
@@ -163,7 +164,7 @@
       // ── Balok. S = skala huruf dan jarak ──
       const blocks = function (S) {
         const px = v => Math.round(v * S), out = [], add = (hh, draw, o) => out.push(Object.assign({ h: hh, draw: draw }, o));
-        const secB = (t, sub, brk) => ({ h: px(66), head: true, brk: brk, more: () => secB(t, 'lanjutan'), draw: function (y) {
+        const secB = (t, sub, brk) => ({ h: px(66), head: true, brk: brk, more: () => secB(t, kmW('lanjutan', 'continued')), draw: function (y) {
           c.font = RPF(800, px(34)); track(-0.6); c.fillStyle = INK; put(t, M, y + px(36)); track(0);
           if (sub) { c.font = RPF(600, px(21)); c.fillStyle = MUT; c.textAlign = 'right'; c.fillText(sub, M + W, y + px(35)); c.textAlign = 'left'; }
           c.fillStyle = INK; c.fillRect(M, y + px(50), W, 4);
@@ -276,7 +277,7 @@
               if (T.rentang) { c.font = RPF(500, px(22)); c.fillStyle = '#33332f'; put('Untuk tinggi badan ini: ' + awN(T.rentang.min, 'kg') + '–' + awN(T.rentang.max, 'kg') + ' ' + mU('kg') + '.', at(18.5), by + bh + px(66)); }
             }, { gap: 18 });
           }
-          const cell = x => ({ k: x.key === 'lemakKg' ? 'Massa lemak' : x.label, v: awN(x.v, x.unit), u: awU(x.unit), est: x.est, src: [x.est ? 'perkiraan' : x.alat || '', x.est ? '' : own(x)].filter(Boolean).join(' · ') });
+          const cell = x => ({ k: x.key === 'lemakKg' ? 'Massa lemak' : x.label, v: awN(x.v, x.unit), u: awU(x.unit), est: x.est, src: [x.est ? kmW('perkiraan', 'estimate') : x.alat || '', x.est ? '' : own(x)].filter(Boolean).join(' · ') });
           if (T.whtr) komp.unshift({ key: 'whtr', whtr: true });
           if (komp.length) cells(komp.map(x => x.whtr ? { k: 'Pinggang / tinggi', v: String(T.whtr.v).replace('.', krEn() ? '.' : ','), src: 'anjuran di bawah ' + (krEn() ? '0.5' : '0,5') } : cell(x)));
           if (ring.length) cells(ring.map(cell));

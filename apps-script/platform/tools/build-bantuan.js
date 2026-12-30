@@ -47,6 +47,8 @@ const TEXT = {
       ['latihan', 'Latihan', [
         ['program', 'Menyusun program klien', 'Buka klien itu, tab **Latihan → Atur program**.'],
         ['kirim-program', 'Mengirim program ke klien', 'Di **Atur program**, pilih **Kirim program**: PDF atau gambar, semua hari atau satu hari. Tersedia mulai paket Pro 30.'],
+        ['laporan-awal', 'Memberi klien laporan data pertamanya', 'Buka klien itu: **⋯ → Laporan awal**. Kirim PDF-nya, atau nyalakan **Tampilkan di aplikasi klien**. Kesehatan, tes, dan kalori ikut mulai paket Pro 30.'],
+        ['timbangan', 'Mencatat lemak, otot, dan air dari timbangan', 'Buka klien itu, **Catat ukuran → Angka dari timbangan**. Tanpa timbangan, aplikasi menampilkan perkiraan bertanda ±. Mulai paket Pro 30.'],
         ['catat-latihan', 'Mencatat latihan', 'Buka klien itu, lalu **Mulai latihan**. Klien juga bisa mencatat sendiri, dan hasilnya tampil di kedua aplikasi.'],
         ['hevy', 'Memindahkan catatan dari Hevy', 'Ekspor file CSV dari Hevy, lalu buka klien itu: **⋯ → Impor dari Hevy**.'],
         ['tanpa-sinyal', 'Tidak ada sinyal di gym.', 'Tetap catat. Data tersimpan di HP dan terkirim saat sinyal kembali. Jangan keluar akun sebelum terkirim.'],
@@ -102,6 +104,8 @@ const TEXT = {
       ['latihan', 'Training', [
         ['program', "Building a client's program", 'Open that client, tab **Training → Set up program**.'],
         ['kirim-program', 'Sending a program to a client', 'In **Set up program**, choose **Send program**: PDF or pictures, all days or one day. Available from the Pro 30 plan.'],
+        ['laporan-awal', 'Giving a client a report of their first data', 'Open that client: **⋯ → Baseline report**. Send the PDF, or turn on **Show in the client\'s app**. Health, tests, and calories are included from the Pro 30 plan.'],
+        ['timbangan', 'Logging fat, muscle, and water from a body scale', 'Open that client, **Log measurements → Body scale numbers**. Without a scale, the app shows estimates marked ±. From the Pro 30 plan.'],
         ['catat-latihan', 'Logging a workout', 'Open that client, then **Start workout**. Clients can log too, and the result shows in both apps.'],
         ['hevy', 'Moving logs from Hevy', 'Export the CSV file from Hevy, then open that client: **⋯ → Import from Hevy**.'],
         ['tanpa-sinyal', 'No signal at the gym.', "Keep logging. Data is kept on the phone and sent when the signal is back. Don't log out before it is sent."],

@@ -4,7 +4,7 @@ One line per phase: letter, topic, folder, task range, status. Status: **built**
 Task status in every `TODO.md`: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` deferred or dropped by the owner.
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, voice, content pillars, visual rules): [brand/](brand/README.md).
 Every feature, live and coming, in plain words: [Features.md](Features.md).
-Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AU**; the next free range is **T-3900** (T-3830 is used by phase S).
+Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AV**; the next free range is **T-3950** (T-3830 is used by phase S).
 
 | Phase | Topic | Folder | Tasks | Status |
 | --- | --- | --- | --- | --- |
@@ -46,6 +46,7 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | AR | Passkey login for coaches (fingerprint, face or screen lock; PIN stays) | [passkey/](passkey/README.md) | T-3700+ | live 2026-12-26 for every coach |
 | AS | Messages from the coach to the client, with pictures and buttons | [kabar/](kabar/README.md) | T-3750+ | live 26 Dec 2026 (`KABAR_KLIEN`) |
 | AT | Dietitians: login, assessment form, targets, meal plans (owner's account only) | [dietisien/](dietisien/README.md) | T-3820…T-3829, T-3840+ | waves 1–2 live for the owner's account (`DIETISIEN_ENABLED`); waves 3–6 planned |
+| AU | Client baseline report, body scale numbers with estimates | [baseline/](baseline/README.md) | T-3900…T-3949 | built 2026-12-31 |
 | — | Reminder texts: tone rules and sources of the science tips | [reminder/Sumber.md](reminder/Sumber.md) | — | built (2026-11) |
 
 Notes
