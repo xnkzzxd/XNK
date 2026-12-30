@@ -46,22 +46,23 @@
       '<div class="cp-left client-pkg"><div class="cp-pkg-row"><div class="grow" style="min-width:0"><p class="cp-pkg-name truncate">' + icon('package') + '<span>' + h(m.packageName || 'Paket custom') + '</span></p>' +
         (total ? '<p class="cp-left-t"><b class="num" id="profile-remaining">' + rem + '</b><span> dari <span id="profile-total">' + total + '</span> sesi</span><span class="cp-left-n"> · ' + done + ' selesai</span></p>'
           : '<p class="cp-left-t"><b>Tanpa batas sesi</b><span class="cp-left-n"> · ' + done + ' selesai</span><span class="hide" id="profile-remaining">' + rem + '</span><span class="hide" id="profile-total">0</span></p>') + '</div>' +
-        '<button type="button" class="btn btn-sm cp-renew ' + (total && rem === 0 ? 'btn-inverse' : 'btn-ghost-ink') + '" id="profile-renew" onclick="window.openRenewMember(\'' + id + '\')">' + icon('repeat') + 'Perpanjang</button></div>' +
+        (window.isGizi() ? '' : '<button type="button" class="btn btn-sm cp-renew ' + (total && rem === 0 ? 'btn-inverse' : 'btn-ghost-ink') + '" id="profile-renew" onclick="window.openRenewMember(\'' + id + '\')">' + icon('repeat') + 'Perpanjang</button>') + '</div>' +
         '<div class="meter cp-meter' + (st === 'empty' ? ' m-empty' : '') + '" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
         (nx ? '<p class="cp-left-next">Berikutnya ' + h(fmtShort(new Date(nx.start))) + ' · ' + fmtTime(new Date(nx.start)) + '</p>' : '') +
         // Fase AE: coach klien + Pindah (pemilik saja, saat ada 2+ coach atau klien belum punya coach)
         (!window.isCoachRole() && (window.coaches || []).length > 1 ? '<p class="cp-left-next cp-coach-row">' + icon('dumbbell') + '<span>' + (m.preferredCoachName ? h(window.coachLabel(m.preferredCoachName)) : 'Belum punya coach') + '</span> · ' +
-          '<button type="button" class="cp-link-ink" id="profile-coach-move" onclick="window.mcoachOpen(\'' + id + '\')">' + (m.preferredCoachId ? 'Pindah' : 'Pilih coach') + '</button></p>' : '') + '</div>' +
+          '<button type="button" class="cp-link-ink" id="profile-coach-move" onclick="window.mcoachOpen(\'' + id + '\')">' + (m.preferredCoachId ? 'Pindah' : 'Pilih coach') + '</button></p>' : '') + window.gzRowHtml(m) + '</div>' +
       '<div class="client-hero-actions cp-acts">' +
         act('', 'message-circle', 'Chat WA', "window.sendToParentWA(this.getAttribute('data-wa'),'')", ' data-wa="' + h(m.phone) + '"') +
+        (window.isGizi() ? act('cp-act-main', 'salad', 'Asesmen', "window.agOpen('" + id + "')") :
         act('', 'calendar-plus', 'Booking', "window.openBookingSheet({memberId:'" + id + "'})") +
-        act('cp-act-main', 'play', 'Mulai latihan', "window.workoutOpenAdmin('" + id + "')") +
+        act('cp-act-main', 'play', 'Mulai latihan', "window.workoutOpenAdmin('" + id + "')")) +
         act('', 'scale', 'Catat ukuran', "window.pgOpenEntry('admin','" + id + "')") +
       '</div></section>';
   }
 
   // ── Ringkasan kiri: Sesi berikutnya + Tugas coach ──
-  function cpHighlightHtml(m) { return cpNextHtml(m) + cpTodoHtml(m); }
+  function cpHighlightHtml(m) { return window.isGizi() ? window.agCardHtml(m) + cpNextHtml(m) : cpNextHtml(m) + cpTodoHtml(m); }
   function cpNextHtml(m) {
     const id = String(m.id), up = cpUpcoming(id), nx = up[0];
     const head = '<div class="px-sec cp-sec"><h3>Sesi berikutnya</h3><span>' + (up.length > 1 ? up.length + ' terjadwal' : '') + '</span></div>';
@@ -71,7 +72,7 @@
     const notes = window.clientNotes[id] || [];
     const prev = notes.filter(n => n.scheduleId !== String(nx.id) && (n.fokus || n.dilatih))[0];
     const q = h(nx.id);
-    const btns = today ? sessActions(nx.id, { phone: m.phone }) :
+    const btns = window.isGizi() ? '' : today ? sessActions(nx.id, { phone: m.phone }) :
       '<div class="sess-actions" onclick="event.stopPropagation()"><button type="button" class="btn btn-outline" onclick="window.quickEdit(\'' + q + '\')">' + icon('calendar-clock') + 'Ubah</button>' +
       (m.phone ? '<button type="button" class="btn btn-outline" onclick="window.quickWa(\'' + q + '\')" aria-label="Chat WhatsApp klien">' + icon('message-circle') + 'WA</button>' : '') + '</div>';
     return head + '<div class="card cp-card-pad cp-next" role="button" tabindex="0" onclick="window.openScheduleDetail(\'' + q + '\')" onkeydown="if(event.key===\'Enter\')this.click()">' +

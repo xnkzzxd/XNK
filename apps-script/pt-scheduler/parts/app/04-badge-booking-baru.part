@@ -699,7 +699,7 @@
 
   // ── Detail sesi (admin) ─────────────────────────────────────────────────────
   window.openScheduleDetail = function (id) {
-    if (window.isPublicView) return;
+    if (window.isPublicView || window.isGizi()) return;
     const s = schedById(id);
     if (!s) return;
     window.selectedScheduleDetailId = s.id;

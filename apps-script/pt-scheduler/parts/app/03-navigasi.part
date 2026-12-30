@@ -5,6 +5,7 @@
     opts = opts || {};
     if (settingsLeaveGuard(viewId, opts)) return;
     if (viewId === 'profile') viewId = 'clients';
+    if (ui.mode === 'admin' && window.isGizi()) viewId = 'clients';   // Fase AT: dietisien hanya punya halaman Klien
     if (viewId === 'coach-profile') viewId = 'coaches';
     const isPub = viewId.indexOf('public-') === 0 || (viewId === 'calendar' && window.isPublicView);
     if (viewId !== 'calendar') window.isPublicView = isPub;
@@ -226,7 +227,7 @@
   const bk = { n: 0, silent: false, pend: 0, hold: false };
   function bkPos(st) { return st && st.xnkId === BK_ID && typeof st.xnkBk === 'number' ? st.xnkBk : 0; }
   window.bkState = function (extra) { return Object.assign({ xnkBk: bk.n, xnkId: BK_ID }, extra || {}); };
-  function bkIsHome(v) { return v === 'dashboard' || v === 'public-dashboard' || v === 'public-login' || !v; }
+  function bkIsHome(v) { return v === 'dashboard' || (v === 'clients' && ui.mode === 'admin' && window.isGizi()) || v === 'public-dashboard' || v === 'public-login' || !v; }
   function bkLevels() {
     const panel = $('detail-panel');
     return (bkIsHome(window.currentView) ? 0 : 1)
@@ -381,7 +382,7 @@
     if (loadAdminCache()) {
       ui.dataReady = true;
       window.hideGlobalLoader();
-      ljStart('dashboard');
+      ljStart(adminHome());
     }
     window.loadAllData().catch(function (err) {
       if (!window.isAuthError(err)) window.showAdminLogin('Gagal terhubung: ' + err.message);
@@ -596,6 +597,7 @@
       if (b && window.setMovePause) window.setMovePause(b.pause, 'admin');   // T-3133
       if (b) window.adminPasskey = b.passkey || null;   // T-3700: null = mati; {hosts, n}
       if (b && b.me) window.setAdminMe(b.me);           // Fase AE
+      if (b) window.dietitians = Array.isArray(b.dietitians) ? b.dietitians : null;   // Fase AT: null = fitur dietisien mati
       if (b && 'dash' in b && !window.wqStale(snap)) window.dashLayout = b.dash;   // T-3830: susunan Dashboard
       if (b && 'plan' in b && window.setAdminPlan) window.setAdminPlan(b.plan);   // Fase AF
       if (b && Array.isArray(b.holds) && !window.wqStale(snap)) window.holds = b.holds;   // Fase AD1
@@ -615,7 +617,7 @@
       if (r[0] && r[1]) saveAdminCache();   // dilewati bila basi (r dikosongkan di atas)
       window.offlineSync();
       loadAdminExtras();
-      if (!window.currentView || window.isPublicView) ljStart('dashboard'); else window.updateUI();
+      if (!window.currentView || window.isPublicView) ljStart(adminHome()); else window.updateUI();
       if (b && window.tourMaybe) window.tourMaybe(b.tour);   // T-3181: langkah pertama coach baru
       if (b && window.baruMaybe) window.baruMaybe();   // T-3506: "Yang baru", sekali per perangkat
     });
@@ -846,6 +848,7 @@
     if (m.programGen && !moreBad(m.programGen)) window.myProgramGen = m.programGen;
     if (m.coachStatus && !moreBad(m.coachStatus)) window.myCoachStatus = m.coachStatus;
     if (m.share && !moreBad(m.share)) window.myShare = m.share;
+    if (m.asesmen !== undefined && !moreBad(m.asesmen)) window.myAsesmen = m.asesmen || null;   // Fase AT
     if (m.insight) window.myInsight = m.insight;
     if (m.week) window.myWeek = m.week;
     // Fase X: kartu atlet, level, momen, cerita, lonceng, tugas hari ini.

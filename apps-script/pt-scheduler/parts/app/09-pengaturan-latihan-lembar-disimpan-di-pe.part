@@ -468,6 +468,8 @@
     const remOn = REMIND_TYPES.filter(t => (m.reminderOff || []).indexOf(t[0]) === -1).length + (m.mealReminder !== false ? 1 : 0);
     let tiles = tile('window.openEditProfileModal()', 'user-round', 'Profil', [m.joinDate ? 'Sejak ' + cpDate(m.joinDate) : '', d.birthDate ? 'lahir ' + cpDate(d.birthDate) : ''].filter(String).join(' · ') || 'Nama, nomor, tujuan');
     tiles += tile(hl ? "window.openCareHealth('" + id + "')" : "window.cpHealthRemind('" + id + "')", 'heart-pulse', 'Kesehatan', hl ? healthSub : 'Belum mengisi · ketuk untuk mengingatkan', !!hl && !hl.reviewedAt);
+    if (window.dietitians) tiles += tile("window.agOpen('" + id + "')", 'salad', 'Asesmen gizi', window.agSub(memberId), window.agWaits(memberId));   // Fase AT
+    if (window.isGizi()) return '<div class="px-sec cp-sec"><h3>Data klien</h3><span>' + (goal ? h(goal) : '') + '</span></div><div class="px-tiles cp-tiles">' + tiles.replace(/^[\s\S]*?<\/button>/, '') + '</div>';
     tiles += tile("window.openAssessment('" + id + "')", 'clipboard-list', 'Assessment', d.assessment ? 'Diisi ' + cpDate(d.assessment.tanggal) : 'Belum diisi');
     tiles += tile("window.openCareNotes('" + id + "')", 'notebook-pen', 'Catatan privat', d.flag ? d.flag : (d.notes ? 'Ada catatan' : 'Belum ada catatan'), !!d.flag);
     tiles += tile("window.cpFeedback('" + id + "')", 'star', 'Masukan klien', f.ratings.length ? '★ ' + String(Math.round(avg * 10) / 10).replace('.', ',') + ' · ' + f.ratings.length + ' rating' : (f.evals.length ? f.evals.length + ' evaluasi' : 'Belum ada'));
@@ -828,8 +830,8 @@
     const rows = d.questions.map((q, i) => '<div class="card-flat" style="padding:10px 12px"><p class="li-sub">' + h(q) + '</p><p style="font-weight:700">' + h(hl.answers[i] === 'ya' ? 'Ya' : 'Tidak') + '</p></div>').join('');
     const txt = (l, v) => v ? '<div class="card-flat" style="padding:10px 12px"><p class="eyebrow">' + h(l) + '</p><p>' + h(v) + '</p></div>' : '';
     $('care-health-body').innerHTML = rows + txt('Cedera / operasi', hl.injuries) + txt('Obat rutin', hl.medication) + txt('Kondisi lain', hl.other) +
-      '<div class="field"><label class="label" for="care-review-note">Catatan untuk dirimu</label><input class="input" id="care-review-note" type="text" maxlength="300" value="' + h(hl.reviewNote || '') + '"></div>' +
-      '<button type="button" class="btn btn-primary btn-lg btn-block" id="btn-review" onclick="window.markReviewed()">' + (hl.reviewedAt ? 'Perbarui catatan' : 'Sudah ditinjau') + '</button>';
+      (window.isGizi() ? '' : '<div class="field"><label class="label" for="care-review-note">Catatan untuk dirimu</label><input class="input" id="care-review-note" type="text" maxlength="300" value="' + h(hl.reviewNote || '') + '"></div>' +
+      '<button type="button" class="btn btn-primary btn-lg btn-block" id="btn-review" onclick="window.markReviewed()">' + (hl.reviewedAt ? 'Perbarui catatan' : 'Sudah ditinjau') + '</button>');
     openSheet('modal-care-health');
   };
   window.markReviewed = function () {

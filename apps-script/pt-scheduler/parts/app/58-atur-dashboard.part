@@ -174,5 +174,3 @@
     if (el) el.focus();
   };
   window.dashReset = function () { dashSave(null); };
-})();
-</script>

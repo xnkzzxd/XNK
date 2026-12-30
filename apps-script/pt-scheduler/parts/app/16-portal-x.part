@@ -40,6 +40,7 @@
     if (kind === 'latihan') window.workoutOpenClient(ref || undefined);
     else if (kind === 'makan') window.navigate('public-food');
     else if (kind === 'gizi-data') window.openNutOnb();
+    else if (kind === 'asesmen') window.agMineOpen();   // Fase AT
     else if (kind === 'pr') window.openTaskDone(ref);
     else if (kind === 'booking') window.handleFabClick();
     else if (kind === 'nilai') { const el = $('pub-feedback-slot'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }

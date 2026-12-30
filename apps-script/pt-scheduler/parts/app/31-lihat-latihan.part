@@ -170,6 +170,7 @@
       ? '<button type="button" class="btn btn-primary btn-lg" id="wd-more" onclick="window.wkDayEdit(\'' + md + '\',\'' + id + '\',\'' + dt + '\')">' + icon('plus') + 'Lanjutkan latihan</button>'
       : '<button type="button" class="btn btn-primary btn-lg" id="wd-edit" onclick="window.wkDayEdit(\'' + md + '\',\'' + id + '\',\'' + dt + '\')">' + icon('pencil') + 'Edit</button>';
     else if (day === null && o.mode === 'admin') main = '<button type="button" class="btn btn-primary btn-lg" onclick="window.wkDayLog(\'' + id + '\',\'' + h(o.sid || '') + '\',\'' + dt + '\')">' + icon('dumbbell') + 'Catat latihan</button>';
+    if (window.isGizi()) main = '';   // Fase AT: dietisien hanya membaca latihan
     setHTML('wd-foot', '<button type="button" class="btn btn-secondary btn-lg" onclick="window.closeModal()">Tutup</button>' + main);
     paintIcons();
   }

@@ -326,7 +326,7 @@ function _notifCenter_() {
 
 /** Ringkas untuk getAdminBootstrap: hanya angka (tanpa tautan wa.me). */
 function _notifBellInfo_() {
-  if (!_notifLogOn_() && !_xl_()) return null;
+  if ((!_notifLogOn_() && !_xl_()) || _scopeGizi_()) return null;
   try { var c = _notifCenter_(); return { unread: c.unread, todo: c.todo }; } catch (e) { return null; }
 }
 

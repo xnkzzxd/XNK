@@ -157,6 +157,7 @@ function _portalXFor_(row, pre) {
   const missing = nutOn && nutrition.menu ? nutrition.menu.meals.filter(function(m) { return !eatenBy[m.key]; }).map(function(m) { return m.label; }) : [];
   const todo = _todoCalc_({
     today: today,
+    asesmen: ok(pre.asesmen),   // Fase AT
     nextRoutine: workout ? workout.next : '',
     workedToday: !!(workout && (workout.days || []).some(function(d) { return d.tanggal === today; })),
     nutrition: nutOn ? { on: true, ok: !!(nutrition.target && nutrition.target.ok), eaten: log && log.totals ? log.totals.kal : 0, target: nutrition.target ? nutrition.target.kal : 0, missing: missing } : null,

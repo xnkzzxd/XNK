@@ -32,4 +32,3 @@
 .dash-lock svg { width: 18px; height: 18px; }
 .dash-sub { padding-left: 100px; }
 .dash-sub .dash-row { min-height: 44px; padding: 0 14px 0 4px; border-top: 1px solid var(--border); }
-</style>

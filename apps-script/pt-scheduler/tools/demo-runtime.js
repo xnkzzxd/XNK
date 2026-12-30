@@ -540,6 +540,24 @@
     });
     ['_bustSlots_', '_bustShared_'].forEach(function (f) { seed(f); });
   }
+  // Fase AT: ?dietisien = fitur dietisien menyala (pemilik; Sari menunggu di portal), ?dietisienlogin = panel dibuka sebagai dietisien.
+  var GIZI = (location.search.match(/[?&](dietisien|dietisienlogin)\b/) || [])[1];
+  if (GIZI) {
+    props.DIETISIEN_ENABLED = 'true';
+    var gz = seed('saveDietitian', token, { name: 'Rani Kusuma', title: 'S.Gz, RD', phone: '6281200006666' });
+    if (gz) {
+      seed('setCoachPin', token, gz.id, '654321');
+      ['PT-1', 'PT-2', 'PT-3'].forEach(function (id) { seed('setMemberDietitian', token, id, gz.id); });
+      seed('saveNutAssessment', token, 'PT-2', { consent: 'lisan', done: true, note: 'Suka makan malam lewat jam 9. Mulai dari mengganti minuman manis.', data: { lahir: '1991-04-12', jk: 'L', kerja: 'Karyawan kantor', aktivitas: 'Antar anak sekolah jalan kaki, bersepeda hari Minggu',
+        tinggi: 172, berat: 72.4, pinggang: 86, lengan: 31, lemak: 24.5, otot: 34.2, air: 53, ptm: ['hipertensi', 'kolesterol'], obat: 'Amlodipin 5 mg', alergi: ['seafood'], hindari: 'Jeroan, makanan pedas',
+        labTgl: '2026-01-15', sistolik: 138, diastolik: 88, gdp: 98, kolTotal: 224, ldl: 148, hdl: 41, tg: 176, jamMakan: '08.00, 13.00, 21.00', camilan: 'Gorengan sore, 3–4x seminggu', minumAir: '5 gelas', minumManis: 'Kopi susu 2x sehari',
+        tidur: '00.00–06.00', rPagi: 'Nasi uduk 1 porsi, telur balado', rSiang: 'Nasi padang ayam pop, es teh manis', rSelSore: 'Bakwan 2, kopi susu', rMalam: 'Mi goreng, telur ceplok' },
+        ffq: { nasi: '5', umbi: '1', ikan: '1', ayam: '4', daging: '2', telur: '4', tempe: '3', sayur: '2', buah: '1', susu: '2', goreng: '3', cepat: '2', olahan: '2', manis: '5', kue: '2' } });
+      if (MODE === 'public') seed('requestNutAssessment', token, 'PT-1', { ffq: true });
+      seed('requestNutAssessment', token, 'PT-3', { ffq: false });
+      if (GIZI === 'dietisienlogin') token = call('adminLogin', '654321').token;
+    }
+  }
   if (PILIH === 'ditahan') seed('savePlanPick', token, ['PT-2', 'PT-3', 'PT-5']);   // Sari dan Fajar ditahan
 
   // ── server calls for the app: rpc() (Scripts.html) uses this instead of google.script.run ──

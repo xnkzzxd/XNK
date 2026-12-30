@@ -568,6 +568,16 @@ Pengaturan → **Keuangan** (mati sampai Anda menyalakannya):
 - Katalog paket menampilkan **Tidak termasuk: …** bila paket mengunci sesuatu. Pengingat Makan dan PR tidak dikirim untuk fitur yang terkunci. Coach tetap melihat dan mengisi semua data klien.
 - Demo: kunci fitur klien menyala secara bawaan di `xnk.my.id/demo/` (panel: kartu "Fitur klien", Dewi tanpa Makan, Raka paket habis; portal Sari tetap lengkap). `?kunci` / `?habis` (portal: `?klien&kunci`, `?klien&habis`) menampilkan Sari terkunci / paket habis; `?semua` = demo tanpa kunci.
 
+## Dietisien (Fase AT, 2026-12)
+
+Hanya untuk akun pemilik, dan mati sampai Script Property `DIETISIEN_ENABLED` diisi `true`.
+
+- **Tambah**: Coach → Profil → **Dietisien → Tambah dietisien**, lalu buat PIN 6 angka. Dietisien masuk lewat halaman login panel yang sama.
+- **Tetapkan klien**: halaman klien → **Pilih dietisien** di kartu hitam. Coach klien tidak berubah.
+- **Asesmen gizi**: halaman klien → Data → **Asesmen gizi**. Minta klien mengisi dulu (muncul di Tugas hari ini miliknya), atau isi semuanya sendiri. Anda bisa melakukannya untuk semua klien, juga yang tidak punya dietisien.
+- Dietisien hanya melihat klien yang ditetapkan. Latihan hanya dibaca. Jadwal, paket, keuangan dan pengaturan tidak terbuka.
+- Klien harus setuju dulu. Setiap simpan ditambahkan sebagai baris baru di sheet `AsesmenGizi`, jadi data awal tidak hilang.
+
 ## Kirim program ke klien (Fase AP, 2026-12)
 
 - Panel: halaman klien → **Latihan → Atur program → Kirim program**. Pilih semua hari atau satu hari, PDF atau gambar, lalu **Kirim WhatsApp**. Di HP file terkirim lewat menu bagikan; di laptop file diunduh dan WhatsApp terbuka, lampirkan filenya sendiri.

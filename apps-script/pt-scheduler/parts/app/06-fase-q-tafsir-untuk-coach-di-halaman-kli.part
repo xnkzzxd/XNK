@@ -280,6 +280,7 @@
         const hw = $('profile-hold-wrap');
         if (hw && String(window.selectedMemberId) === key) setHTML(hw, window.holdHistHtml(key));
       }
+      window.agSet(key, bad(b.asesmen) ? null : b.asesmen);   // Fase AT
       // Fase AC: tugas coach dan catatan sesi terakhir (bagian baru; salinan lama tanpa keduanya tetap dipakai).
       window.clientTodo[key] = Array.isArray(b.todo) ? b.todo : null;
       window.clientNotes[key] = Array.isArray(b.notes) ? b.notes : null;
@@ -769,6 +770,7 @@
           '<div class="card-flat" style="padding:10px 12px"><p class="eyebrow">Klien</p><p class="num" style="font-weight:800;font-size:var(--fs-xl)">' + st.clients + '</p></div></div></div>';
       }).join('') + '</div>';
     }
+    html += window.gzSectionHtml();   // Fase AT: daftar dietisien (pemilik)
     html += '</div>';
     setHTML(el, html);
     loadHub();
