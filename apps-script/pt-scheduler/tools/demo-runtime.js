@@ -553,7 +553,14 @@
         labTgl: '2026-01-15', sistolik: 138, diastolik: 88, gdp: 98, kolTotal: 224, ldl: 148, hdl: 41, tg: 176, jamMakan: '08.00, 13.00, 21.00', camilan: 'Gorengan sore, 3–4x seminggu', minumAir: '5 gelas', minumManis: 'Kopi susu 2x sehari',
         tidur: '00.00–06.00', rPagi: 'Nasi uduk 1 porsi, telur balado', rSiang: 'Nasi padang ayam pop, es teh manis', rSelSore: 'Bakwan 2, kopi susu', rMalam: 'Mi goreng, telur ceplok' },
         ffq: { nasi: '5', umbi: '1', ikan: '1', ayam: '4', daging: '2', telur: '4', tempe: '3', sayur: '2', buah: '1', susu: '2', goreng: '3', cepat: '2', olahan: '2', manis: '5', kue: '2' } });
-      if (MODE === 'public') seed('requestNutAssessment', token, 'PT-1', { ffq: true });
+      // Rencana gizi Bima: target sendiri, sasaran, diagnosis dan temuan (gelombang 2).
+      seed('saveClientNutrition', token, 'PT-2', { goal: 'turun', jk: 'L', tinggi: '172' });
+      seed('saveNutPlan', token, 'PT-2', 'hitung', { sadar: true, cfg: { rumus: 'mifflin', akt: { lv: 1 }, arah: { m: 'persen', v: -10 }, p: { m: 'gkg', v: 1.6 } } });
+      seed('saveNutPlan', token, 'PT-2', 'sasaran', { berat: 68, pinggang: 81, lemak: 20, tgl: call('_addDaysIso_', call('_todayWib_'), 90) });
+      seed('saveNutPlan', token, 'PT-2', 'temuan', ['Minuman manis lebih dari sekali sehari', 'Sayur dan buah belum setiap hari', 'Makan malam sering setelah jam 9', 'Ada riwayat hipertensi dan kolesterol tinggi']);
+      seed('saveNutPlan', token, 'PT-2', 'diagnosis', { m: 'gula-lebih', sebab: ['sering minum manis'], tanda: ['Minuman manis lebih dari sekali sehari', 'Trigliserida 176'], teks: 'Asupan gula berlebih berkaitan dengan sering minum manis, ditandai dengan minuman manis lebih dari sekali sehari dan trigliserida 176.', awam: '' });
+      seed('saveNutPlan', token, 'PT-2', 'diagnosis', { m: 'berat-lebih', sebab: ['porsi makan besar', 'makan larut malam'], tanda: ['IMT 24,5', 'Pinggang 86 cm'], teks: 'Berat badan lebih berkaitan dengan porsi makan besar dan makan larut malam, ditandai dengan IMT 24,5 dan pinggang 86 cm.', awam: '' });
+      if (MODE === 'public') { seed('shareNutSlides', token, 'PT-1', 'rencana', true); seed('requestNutAssessment', token, 'PT-1', { ffq: true }); }
       seed('requestNutAssessment', token, 'PT-3', { ffq: false });
       if (GIZI === 'dietisienlogin') token = call('adminLogin', '654321').token;
     }

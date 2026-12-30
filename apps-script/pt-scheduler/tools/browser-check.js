@@ -1101,6 +1101,112 @@ async function contrastReport(page) {
     }
   })().catch(sectionCrash);
 
+  console.log('Rencana gizi: hitungan, diagnosis, sasaran, slide');
+  await (async () => {
+    for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
+      const env = seededEnv(), wait = (page, ms) => page.waitForTimeout(ms || 600);
+      const fits = async (page, what) => {
+        const o = await page.evaluate(() => { const b = document.querySelector('#sheet-layer .sheet:not(.hide) :is(.sheet-body, .rgs-stage)'); return [document.documentElement.scrollWidth - innerWidth, b ? b.scrollWidth - b.clientWidth : 0]; });
+        const small = await page.evaluate(() => Array.from(document.querySelectorAll('#sheet-layer .sheet:not(.hide) :is(button, select)')).filter(b => { const r = b.getBoundingClientRect(); return r.width && !b.matches('.help-btn, .rg-arx *') && (r.height < 43.5 || r.width < 40); }).map(b => b.className + ' ' + b.textContent.trim().slice(0, 20)));
+        check(o[0] <= 0 && o[1] <= 0 && !small.length, label + ': ' + what + ' has no sideways scroll and 44 px controls' + (small.length ? ' (' + small.slice(0, 4).join(', ') + ')' : ''));
+      };
+      const admin = () => openPage(browser, env, '/Index', [], { xnk_admin_token: env.adminToken() }, { viewport: vp, wait: 1500 });
+      const rows = () => (env.sheet('RencanaGizi') || { rows: [] }).rows;
+
+      let o = await admin(), page = o.page;
+      await page.evaluate(() => { window.navigate('clients'); window.openProfile('PT-A'); });
+      await wait(page, 1000);
+      await page.evaluate(() => window.cpTab('gizi'));
+      await wait(page, 300);
+      check(!(await visible(page, '#rg-entry')), label + ': switched off, the Gizi tab shows no Rencana gizi');
+      noErrors(o.errors); await o.context.close();
+
+      env.props.DIETISIEN_ENABLED = 'true';
+      const T = env.adminToken();
+      env.call('saveNutAssessment', T, 'PT-A', { consent: 'lisan', done: true, note: 'Catatan rahasia', data: { lahir: '1991-04-12', jk: 'P', tinggi: 162, berat: 70, pinggang: 84, ptm: ['hipertensi'] } });
+      env.call('saveClientNutrition', T, 'PT-A', { goal: 'turun', jk: 'P', tinggi: '162' });
+      o = await admin(); page = o.page;
+      await page.evaluate(() => { window.navigate('clients'); window.openProfile('PT-A'); });
+      await wait(page, 1000);
+      await page.evaluate(() => window.cpTab('gizi'));
+      await page.click('#rg-entry button');
+      await wait(page);
+      await fits(page, 'nutrition plan');
+
+      // Hitungan: rumus lain, pengurangan besar, peringatan harus dicentang.
+      await page.click('[aria-label="Ubah perhitungan"]');
+      await wait(page);
+      const before = await page.textContent('#rgc-rail');
+      await page.click('#rgc-f [data-k="harris"]');
+      await wait(page, 800);
+      check((await page.textContent('#rgc-rail')) !== before, label + ': another formula changes the result at once');
+      await page.fill('#rgc-ar', '-24');
+      await wait(page, 900);
+      check((await page.inputValue('#rgc-ar')) === '-24' && await visible(page, '#rgc-w .rg-warn'), label + ': a large cut shows a warning, the typed value stays');
+      await fits(page, 'calculation');
+      await page.click('#rgc-save');
+      await wait(page, 500);
+      check(!rows().some(r => r[3] === 'hitung'), label + ': without the tick nothing is saved');
+      await page.click('#rgc-ok');
+      await page.click('#rgc-save');
+      await wait(page, 1200);
+      check(rows().some(r => r[3] === 'hitung') && (await page.textContent('#rgv-body')).includes('Harris-Benedict'), label + ': the ticked plan is saved and shown');
+
+      // Diagnosis empat langkah.
+      await page.click('[aria-label="Tambah diagnosis"]');
+      await wait(page);
+      await page.click('.rg-o[data-v="serat-kurang"]');
+      await wait(page, 200);
+      await page.click('#rgd-next');
+      check((await page.textContent('#rgd-body')).includes('Penyebab') , label + ': a cause is required');
+      await page.locator('.rg-o').first().click(); await page.click('#rgd-next');
+      await wait(page, 200);
+      await fits(page, 'diagnosis');
+      await page.locator('.rg-o').first().click(); await page.fill('#rgd-add', 'cepat lelah'); await page.click('#rgd-next');
+      await wait(page, 200);
+      const txt = await page.inputValue('#rgd-teks');
+      check(/^Asupan serat kurang berkaitan dengan .+, ditandai dengan .+ dan cepat lelah\.$/.test(txt), label + ': the sentence is written from the choices');
+      await page.click('#rgd-save');
+      await wait(page, 1000);
+      check((await page.textContent('#rgv-body')).includes(txt), label + ': the diagnosis is on the plan');
+
+      // Slide: panah, geser ke akhir, bagikan.
+      await page.evaluate(() => window.rgPlay('rencana'));
+      await wait(page);
+      await fits(page, 'slides');
+      await page.keyboard.press('ArrowRight');
+      await wait(page, 200);
+      check((await page.textContent('.rgs-c')).startsWith('2 /'), label + ': the arrow key goes to the next slide');
+      for (const j of ['hasil', 'rencana']) {
+        await page.evaluate(k => window.rgPlay(k), j);
+        let bad = '';
+        for (let i = 0; i < 12; i++) {
+          bad += await page.evaluate(() => { const s = document.getElementById('rgs-stage'); return s.scrollWidth > s.clientWidth || (innerWidth > 900 && s.scrollHeight > s.clientHeight) ? s.querySelector('h2').textContent + ' ' : ''; });
+          const nx = page.locator('#rgs-bar [aria-label="Slide berikutnya"]');
+          if (await nx.isDisabled()) break;
+          await nx.click();
+        }
+        check(!bad, label + ': every ' + j + ' slide fits' + (bad ? ' (' + bad + ')' : ''));
+      }
+      await page.evaluate(() => window.rgsClose());
+      await wait(page);
+      await page.locator('.rg-talk').nth(1).locator('button:has-text("Bagikan")').click();
+      await wait(page, 1000);
+      check((await page.locator('.rg-talk').nth(1).textContent()).includes('Dibagikan'), label + ': shared with the client');
+      noErrors(o.errors); await o.context.close();
+
+      o = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: env.memberToken(KEY_A) }, { viewport: vp, wait: 1800 }); page = o.page;
+      await page.evaluate(() => { window.navigate('public-food'); });
+      await wait(page, 300);
+      const mine = await page.evaluate(() => document.querySelectorAll('#rg-mine button').length);
+      await page.evaluate(() => window.rgMine('rencana'));
+      await wait(page);
+      const seen = await page.textContent('#sheet-rgs');
+      check(mine === 1 && seen.includes('Rencana diet') && !seen.includes('Ubah angka') && !JSON.stringify(await page.evaluate(() => window.myPaparan)).includes('Catatan rahasia'), label + ': the client opens only what was shared, without edit buttons or private notes');
+      noErrors(o.errors); await o.context.close();
+    }
+  })().catch(sectionCrash);
+
   console.log('Tahan klien (panel + portal)');
   await (async () => {
     for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {

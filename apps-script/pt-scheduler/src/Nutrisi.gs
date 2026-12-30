@@ -131,20 +131,15 @@ function _nutTarget_(inp) {
   if (age > 65 && warnings.indexOf('usiaLanjut') === -1) warnings.push('usiaLanjut');
   if (bmi.value < 17.5 && warnings.indexOf('bmiRendah') === -1) warnings.push('bmiRendah');
 
-  let mult = NUT.goalKal[goal];
-  if (mult < 1) mult = Math.max(mult, warnings.length ? NUT.riskMin : NUT.turunMin);
-  const adj = Math.max(-NUT.adjustMax, Math.min(NUT.adjustMax, Math.round(Number(inp.adjust) || 0)));
-  let kal = Math.round(tdee * mult) + adj;
-  if (warnings.length && kal < tdee) kal = Math.max(kal, Math.round(tdee * NUT.riskMin));
-  const floor = Math.max(NUT.floorKal[inp.sex], bmr);
-  if (kal < floor && kal < tdee) { kal = Math.round(floor); warnings.push('batasBawah'); }
+  const k = _nutKal_(tdee, bmr, goal, inp.sex, warnings, inp.adjust);
+  if (k.lantai) warnings.push('batasBawah');
+  const kal = k.kal, adj = k.adjust;
 
-  // BMI >= 30: protein dihitung dari berat target (BMI 25), bukan berat aktual.
-  const refKg = bmi.value >= 30 ? 25 * Math.pow(cm / 100, 2) : kg;
+  const refKg = _nutRefKg_(kg, cm);
   const protein = Math.round(Math.max(NUT.proteinKg[goal] * refKg, NUT.proteinMinKg * kg));
   const lemak = Math.round(Math.max(NUT.lemakPct * kal / 9, NUT.lemakMinKg * kg));
   const karbo = Math.max(0, Math.round((kal - protein * 4 - lemak * 9) / 4));
-  return {
+  const out = {
     ok: true,
     bmi: bmi, bmr: bmr, faktor: factor, tdee: tdee, goal: goal,
     kal: kal, adjust: adj, protein: protein, lemak: lemak, karbo: karbo,
@@ -153,7 +148,29 @@ function _nutTarget_(inp) {
     air: Math.round(NUT.airMlKg * kg),
     warnings: warnings
   };
+  if (inp.custom) {   // Fase AT (T-3840): target yang ditetapkan coach atau dietisien, tetap sampai mereka mengubahnya
+    const h = inp.custom.hasil;
+    ['bmr', 'faktor', 'tdee', 'kal', 'protein', 'lemak', 'karbo'].forEach(function(x) { out[x] = h[x]; });
+    out.adjust = 0; out.custom = true;
+    out.serat = Math.max(NUT.seratMin, Math.round(NUT.seratPer1000 * out.kal / 1000));
+    out.warnings = warnings.filter(function(w) { return w !== 'batasBawah'; });
+  }
+  return out;
 }
+
+/** Kalori bawaan dari TDEE menurut goal, dengan batas defisit, penyesuaian yang disetujui dan batas bawah. */
+function _nutKal_(tdee, bmr, goal, sex, warnings, adjust) {
+  let mult = NUT.goalKal[goal];
+  if (mult < 1) mult = Math.max(mult, warnings.length ? NUT.riskMin : NUT.turunMin);
+  const adj = Math.max(-NUT.adjustMax, Math.min(NUT.adjustMax, Math.round(Number(adjust) || 0)));
+  let kal = Math.round(tdee * mult) + adj, lantai = false;
+  if (warnings.length && kal < tdee) kal = Math.max(kal, Math.round(tdee * NUT.riskMin));
+  const floor = Math.max(NUT.floorKal[sex], bmr);
+  if (kal < floor && kal < tdee) { kal = Math.round(floor); lantai = true; }
+  return { kal: kal, adjust: adj, lantai: lantai };
+}
+/** BMI >= 30: protein dihitung dari berat target (BMI 25), bukan berat aktual. */
+function _nutRefKg_(kg, cm) { return _nutBmi_(kg, cm).value >= 30 ? 25 * Math.pow(cm / 100, 2) : kg; }
 
 /** Tambah header kolom gizi di MemberData (hanya sel yang masih kosong). Idempotent. */
 function _ensureNutritionColumns_(sheet) {
@@ -245,7 +262,7 @@ function _nutComputeFor_(row) {
   const risks = _nutRisks_(hs ? [3, 4, 5, 6, 7, 8, 9].map(function(i) { return hs.row[i]; }) : [], hs ? hs.row[12] : '', profile.kondisi);
   const target = _nutTarget_({
     sex: profile.jk, kg: w ? w.v : 0, cm: profile.tinggi, age: _nutAgeOf_(profile, today), goal: profile.goal,
-    sessionsPerWeek: spw, bodyFat: bodyFat, risks: risks, today: today, adjust: profile.adjust
+    sessionsPerWeek: spw, bodyFat: bodyFat, risks: risks, today: today, adjust: profile.adjust, custom: _rgCustomOf_(_rgOf_(id))
   });
   if (!target.ok) target.missingLabels = target.missing.map(function(k) { return NUT_MISSING_LABELS[k] || k; });
   return {
@@ -424,7 +441,7 @@ function decideNutritionAdvice(token, memberId, adviceId, decision) {
       }
     }
     if (!rowNum) throw new Error('Saran tidak ditemukan.');
-    if (decision === 'setuju') {
+    if (decision === 'setuju' && !_rgShift_(memberId, delta)) {
       const m = _memberRowOrThrow_(memberId);
       _ensureNutritionColumns_(m.sheet);
       const cur = Number(m.row[NUT_COLS.adjust - 1]) || 0;
@@ -1239,7 +1256,7 @@ function _nutBulkCalories_() {
   });
   const latest = function(name) { const m = {}; rowsOf(name).forEach(function(r) { if (r[0]) m[String(r[1]).trim()] = r; }); return m; };
   const asm = latest('Assessments'), hs = latest('HealthScreening');
-  const schedules = _getSchedulesAll_();
+  const schedules = _getSchedulesAll_(), plans = _rgAll_();
   _getMemberDataSheet_().getDataRange().getValues().slice(1).forEach(function(row) {
     if (!row[0]) return;
     const id = String(row[0]).trim(), profile = _nutProfileFrom_(row);
@@ -1248,7 +1265,7 @@ function _nutBulkCalories_() {
     const t = _nutTarget_({
       sex: profile.jk, kg: weights[id].kg, cm: profile.tinggi, age: _nutAgeOf_(profile, today), goal: profile.goal,
       sessionsPerWeek: _nutSessionsPerWeek_(schedules, id, today), bodyFat: a && a[9] !== '' ? Number(a[9]) : null,
-      risks: _nutRisks_(h ? [3, 4, 5, 6, 7, 8, 9].map(function(i) { return h[i]; }) : [], h ? h[12] : '', profile.kondisi), today: today, adjust: profile.adjust
+      risks: _nutRisks_(h ? [3, 4, 5, 6, 7, 8, 9].map(function(i) { return h[i]; }) : [], h ? h[12] : '', profile.kondisi), today: today, adjust: profile.adjust, custom: _rgCustomOf_(plans[id])
     });
     if (t.ok) out[id] = t.kal;
   });

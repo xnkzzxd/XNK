@@ -390,5 +390,3 @@
       window.agOpen(a.id);
     }, function (err) { done(); window.showToast(waitErr(err)); });
   };
-})();
-</script>

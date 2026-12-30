@@ -35,7 +35,7 @@ var PLAN_FN = {
   financeBasic: ['syncFinanceTransactions', 'getBills', 'getBillDetail', 'saveBillAdjust', 'markBillReminded', 'savePayment', 'archiveFinanceItem',
     'restoreFinanceItem', 'getFinancePage', 'getMyBills', 'uploadPayQris', 'deletePayQris', 'getPayQris',
     'saveManualBill', 'deleteBill', 'bulkFinanceBills', 'getMyPayInfo', 'submitMyPayProof', 'getPayClaimProof', 'decidePayClaim'],
-  nutrition: ['getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'getClientFoodLog', 'logClientFood', 'deleteClientFood',
+  nutrition: ['getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'previewNutPlan', 'saveNutPlan', 'shareNutSlides', 'getClientFoodLog', 'logClientFood', 'deleteClientFood',
     'saveFoodFeedback', 'getMyNutrition', 'saveMyNutritionProfile', 'setMyMenuStyle', 'getMyShopping', 'swapMyMenuItem', 'swapMyMenuMeal',
     'logMyFood', 'deleteMyFood', 'getMyFoodLog', 'copyMyFoodYesterday'],
   care: ['getClientCare', 'saveClientNotes', 'snoozeCare', 'saveAssessment', 'saveFitnessTests', 'deleteFitnessTest', 'markHealthReviewed',

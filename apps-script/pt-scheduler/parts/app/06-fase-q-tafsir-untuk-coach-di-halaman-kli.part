@@ -281,6 +281,7 @@
         if (hw && String(window.selectedMemberId) === key) setHTML(hw, window.holdHistHtml(key));
       }
       window.agSet(key, bad(b.asesmen) ? null : b.asesmen);   // Fase AT
+      window.rgSet(key, bad(b.rencana) ? null : b.rencana);
       // Fase AC: tugas coach dan catatan sesi terakhir (bagian baru; salinan lama tanpa keduanya tetap dipakai).
       window.clientTodo[key] = Array.isArray(b.todo) ? b.todo : null;
       window.clientNotes[key] = Array.isArray(b.notes) ? b.notes : null;

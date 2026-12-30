@@ -2597,6 +2597,7 @@ function getPortalMoreImpl_(row, tr) {
       tasks: tasks,
       healthForm: healthForm,
       asesmen: asesmen,
+      paparan: part('paparan', function() { return _rgForClient_(row); }),   // Fase AT: slide yang dibagikan dietisien
       assessment: assessment,
       renewal: renewal,
       bills: bills,
@@ -2712,7 +2713,7 @@ function getAdminExtras(token) {
 // Sel "Tanggal" yang terlanjur diubah Sheets jadi tanggal sungguhan (lihat _appendRow_) dikembalikan jadi teks 'YYYY-MM-DD'.
 // Berjalan sendiri dari getAdminMore paling sering 6 jam sekali; pemilik juga bisa menjalankan repairDateCells dari editor.
 const DATE_TEXT_SHEETS_ = ['FoodLog', 'WorkoutLog', 'WorkoutSessions', 'Progress', 'ProgressPhotos', 'FitnessTests', 'SessionRatings', 'SessionNotes',
-  'NutritionAdvice', 'Assessments', 'HealthScreening', 'ProgramLog', 'Tagihan', 'Pembayaran', 'Pengeluaran', 'PackageEvaluations', 'FoodFeedback', 'AsesmenGizi'];
+  'NutritionAdvice', 'Assessments', 'HealthScreening', 'ProgramLog', 'Tagihan', 'Pembayaran', 'Pengeluaran', 'PackageEvaluations', 'FoodFeedback', 'AsesmenGizi', 'RencanaGizi'];
 function _repairDateCells_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let fixed = 0;
@@ -7114,6 +7115,7 @@ function getClientBundleImpl_(token, memberId, tr) {
       share: part('share', function () { const row = _memberRowOrThrow_(memberId).row; return _shareFor_(row, workout, progress); }),
       insight: insight,
       asesmen: part('asesmen', function () { return _agForAdmin_(memberRow()); }),   // Fase AT: null = fitur mati
+      rencana: part('rencana', function () { return _rgForAdmin_(memberRow()); }),
       ms: _traceEnd_(tr, 'getClientBundle')
     };
   }));

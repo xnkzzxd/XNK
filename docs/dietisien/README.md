@@ -6,8 +6,8 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 
 | Wave | What | Status |
 | --- | --- | --- |
-| 1 | Login, assigning clients, consent, assessment form with food frequency | built, waiting for the owner's OK on the screenshots |
-| 2 | Nutrition diagnosis, calculation method per client, targets, slides for a video call | planned |
+| 1 | Login, assigning clients, consent, assessment form with food frequency | live for the owner's account since 2026-12-30 (PR 450) |
+| 2 | Nutrition diagnosis, calculation method per client, targets, slides for a video call | built, waiting for the owner's OK on the screenshots |
 | 3 | Meal plan editor (1–7 days), fibre / sodium / sugar, shopping list, PDF | planned; the food source has no sugar values yet |
 | 4 | Own foods and recipes, exchange units, swaps with feedback, WhatsApp button for meal photos | planned |
 | 5 | Up to 3 goals, check-in form, progress against targets | planned |
@@ -31,7 +31,16 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 - [x] **T-3823** Screens: part `59-dietisien.part`, theme `41-dietisien.part`, sheets `#sheet-gz`, `#sheet-gzpick`, `#sheet-agv`, `#sheet-ag`.
   Look (Zan, 30 Dec 2026, after rejecting a plain form): **fill in with a guided full screen** (`#sheet-ag`, one topic per screen: body figure with a tape line, big numbers, picture tiles, tap bars for food frequency, timeline for 24 hours) and **read as a client record** (`#sheet-agv`, black summary on top, one card per part, Ubah opens only that part: `agEdit(id, false, '<section>')`). From 1024 px the form is a window with a black step rail. A new field needs an icon in `AG_ICON`. "Tidak ada" (`AG_NONE`) means asked and none; empty means not asked; it never reaches the nutrition profile.
 - [x] **T-3824** Client: a row "Isi asesmen gizi" in Tugas hari ini while an assessment waits for them.
-- [ ] **T-3825** Owner's OK on the screenshots, engine deploy, switch on for the owner's account (ask first).
+- [x] **T-3825** Owner's OK on the screenshots, engine deploy, switched on for the owner's account only.
+
+## Tasks (wave 2)
+
+- [x] **T-3840** `src/RencanaGizi.gs`: sheet `RencanaGizi`, append-only, one row per saved part (`hitung`, `sasaran`, `diagnosis`, `temuan`, `bagi-hasil`, `bagi-rencana`); the newest row of a part counts, an empty one clears it.
+- [x] **T-3841** Calculation per client: formula, activity, stress, calorie change, macros ([../nutrition/Rules.md](../nutrition/Rules.md) rows 18–24). A missing setting stays automatic, so a client without settings gets exactly today's target (tested). A new weight never moves an own target; it gives a suggestion that staff accept or dismiss.
+- [x] **T-3842** Diagnosis (problem, cause, signs, written sentence, plain sentence for the client), body targets with date, up to five key findings.
+- [x] **T-3843** Screens: part `60-rencana-gizi.part`, theme `42-rencana-gizi.part`, sheets `#sheet-rgv` (plan), `#sheet-rgc` (calculation), `#sheet-rgd` (diagnosis), `#sheet-rge` (targets, findings), `#sheet-rgs` (slides). Opened from the Gizi tab.
+- [x] **T-3844** Slides "Hasil asesmen" and "Rencana diet": full screen, arrow keys, swipe, "Ubah angka" during the call. Slides without data are left out. Sharing stores a snapshot; the client opens it from the Makan tab.
+- [ ] **T-3845** Owner's OK on the screenshots, merge, engine deploy.
 
 ## Rules for the code
 
@@ -41,8 +50,11 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 - `Catatan Privat` never goes to the client. Health answers never go to push, Telegram, the bell or `xnk_admin_cache`.
 - No save without consent: the client ticks it, or staff tick that the client agreed (`Persetujuan Cara` = `lisan`).
 - Height, sex, birth date and allergies also go to the nutrition profile; weight and waist to Progress. Arm size stays in the assessment.
+- The client's coach may change the calculation and the targets, not the diagnosis, findings or sharing (`saveNutPlan` checks). Everyone who opens the plan may present it.
+- Slide data (`_rgSlides_`) is written for the client: no private note, no formal diagnosis sentence. A new slide field must keep to that.
+- Nutrition targets go through `_nutTarget_` (with `inp.custom` from `_rgCustomOf_`): never compute a target elsewhere.
 - A new function for dietitians joins `GIZI_FNS` and gets a case in `tests/dietisien.test.js`.
 - `window.dietitians === null` means the feature is off: draw nothing.
 
-Tests: `tests/dietisien.test.js`, browser-check section "Dietisien dan asesmen gizi".
+Tests: `tests/dietisien.test.js`, `tests/rencana-gizi.test.js`, browser-check sections "Dietisien dan asesmen gizi" and "Rencana gizi".
 Demo: `?dietisien` (owner), `?dietisienlogin` (dietitian), `?klien&dietisien` (client with a waiting form).

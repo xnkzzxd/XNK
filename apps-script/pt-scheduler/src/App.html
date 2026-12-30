@@ -3330,6 +3330,7 @@
     if (m.coachStatus && !moreBad(m.coachStatus)) window.myCoachStatus = m.coachStatus;
     if (m.share && !moreBad(m.share)) window.myShare = m.share;
     if (m.asesmen !== undefined && !moreBad(m.asesmen)) window.myAsesmen = m.asesmen || null;   // Fase AT
+    if (m.paparan !== undefined && !moreBad(m.paparan)) window.myPaparan = m.paparan || null;
     if (m.insight) window.myInsight = m.insight;
     if (m.week) window.myWeek = m.week;
     // Fase X: kartu atlet, level, momen, cerita, lonceng, tugas hari ini.
@@ -5669,6 +5670,7 @@
         if (hw && String(window.selectedMemberId) === key) setHTML(hw, window.holdHistHtml(key));
       }
       window.agSet(key, bad(b.asesmen) ? null : b.asesmen);   // Fase AT
+      window.rgSet(key, bad(b.rencana) ? null : b.rencana);
       // Fase AC: tugas coach dan catatan sesi terakhir (bagian baru; salinan lama tanpa keduanya tetap dipakai).
       window.clientTodo[key] = Array.isArray(b.todo) ? b.todo : null;
       window.clientNotes[key] = Array.isArray(b.notes) ? b.notes : null;
@@ -8611,6 +8613,7 @@
     const wk = d.foodLog && d.foodLog.days ? nutWeek(d) : [], logged = wk.filter(x => x.kal);
     const avg = logged.length ? Math.round(logged.reduce((a, x) => a + x.kal, 0) / logged.length) : null;
     let main = '';
+    main += window.rgEntryHtml(memberId);   // Fase AT: rencana gizi
     if (av.pending) main += '<div class="px-sec cp-sec"><h3>Saran penyesuaian</h3><span>perlu keputusan</span></div><div class="card cp-card-pad cp-advice">' + nutAdviceRow(Object.assign({ memberId: memberId }, av.pending), false) + '</div>';
     if (t.ok) {
       const today = wk.length ? wk[wk.length - 1] : null, tot = today && today.x ? today.x.totals : { kal: 0, p: 0, k: 0, l: 0 }, left = t.kal - (tot.kal || 0);
@@ -10801,6 +10804,7 @@
       '<p class="num" style="font-size:var(--fs-4xl);font-weight:800;letter-spacing:-0.03em;line-height:1.1;margin-top:8px">' + h(NUT_N(t.kal)) + ' kkal</p>' +
       '<p class="makan-meta">' + h(NUT_GOALS_L[t.goal] || '') + ' · protein ' + h(NUT_N(t.protein)) + ' g · karbo ' + h(NUT_N(t.karbo)) + ' g · lemak ' + h(NUT_N(t.lemak)) + ' g</p></section>';
     // Kartu hitam: cincin kalori + sisa + makro hari ini.
+    if (!isPlan) html += window.rgMineHtml();   // Fase AT: slide dari dietisien
     if (!isPlan) html += '<section class="card-ink gfx-kontur makan-hero"><div class="makan-top"><div class="ring-wrap makan-ring"><svg viewBox="0 0 120 120"><circle class="ring-track" cx="60" cy="60" r="52" fill="none" stroke-width="10"/><circle class="ring-fill" cx="60" cy="60" r="52" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - Math.min(1, eaten.kal / (t.kal || 1)))).toFixed(1) + '"/></svg>' +
       '<div class="ring-center"><span class="num makan-num">' + h(NUT_N(eaten.kal)) + '</span><span class="eyebrow">dari ' + h(NUT_N(t.kal)) + '</span></div></div>' +
       '<div class="makan-sum"><span class="ih-eyebrow">Makan hari ini</span><p class="makan-left" id="nut-eaten-line">' + (left >= 0 ? 'Sisa ' + h(NUT_N(left)) + ' kkal' : 'Lebih ' + h(NUT_N(-left)) + ' kkal') + '</p>' +
@@ -10866,7 +10870,9 @@
     if (w || pl) paintIcons();
   }
   window.nutInfo = function (key) {
-    const d = NUT_INFO[key]; if (!d) return;
+    let d = NUT_INFO[key]; if (!d) return;
+    const t = (window.myNutrition || {}).target;
+    if (t && t.custom && ['bmr', 'tdee', 'kal', 'protein', 'karbo', 'lemak'].indexOf(key) !== -1) d = [d[0], 'Angka ini ditetapkan khusus untukmu oleh dietisien atau coach dari data tubuh dan aktivitasmu.', 'Dietisien atau coach'];
     $('nut-info-title').textContent = d[0]; $('nut-info-text').textContent = d[1]; $('nut-info-src').textContent = 'Sumber: ' + d[2];
     openSheet('modal-nut-info');
   };
@@ -24845,6 +24851,374 @@ window.trDeep = function trDeep(v) {
       window.showToast(end ? 'Asesmen selesai.' : 'Asesmen disimpan.');
       window.agOpen(a.id);
     }, function (err) { done(); window.showToast(waitErr(err)); });
+  };
+
+  // ── Fase AT gelombang 2 (T-3840+): rencana gizi satu klien (panel) dan slide untuk klien ─────────────────────────────────
+  // rgAdmin[id] = bagian `rencana` dari getClientBundle. Hitungan selalu dari server (previewNutPlan); layar hanya menggambar.
+  // Pemilik dan dietisien mengubah semuanya, coach hanya perhitungan dan sasaran. Tidak ada isinya di xnk_admin_cache.
+  window.myPaparan = window.myPaparan || null;   // klien: [{jenis, tgl, data}]
+  const rgAdmin = {}, rgv = { id: '' };
+  const RG_NM = { hasil: 'Hasil asesmen', rencana: 'Rencana diet' };
+  const RG_ACT = ['Banyak duduk', 'Ringan', 'Sedang', 'Berat', 'Sangat berat'];
+  const RG_WARN = { dibawahBmr: 'Target di bawah energi istirahat (BMR).', dibawahLantai: 'Target di bawah batas aman umum, 1.200 kkal (perempuan) atau 1.500 kkal (laki-laki).', defisitBesar: 'Pengurangan kalori lebih dari 25%.',
+    defisitRisiko: 'Klien punya catatan kesehatan, dan pengurangannya lebih dari 10%.', proteinRendah: 'Protein di bawah 0,8 g per kg berat badan.', makroBeda: 'Jumlah protein, lemak dan karbo tidak sama dengan target kalori.' };
+  const rgN = n => Math.round(Number(n) || 0).toLocaleString('id-ID');
+  const rgD = (n, dp) => nutNum(n, dp === undefined ? 1 : dp);
+  const rgSign = (n, u) => (n > 0 ? '+' : n < 0 ? '−' : '') + (u === '%' ? rgD(Math.abs(n)) + '%' : rgN(Math.abs(n)) + (u || ''));
+  const rgAnd = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' dan ' + a[a.length - 1];
+  const rgB = (cls, ic, t, js, id) => '<button type="button" class="btn ' + cls + '"' + (id ? ' id="' + id + '"' : '') + ' onclick="' + js + '">' + (ic ? icon(ic) : '') + t + '</button>';
+  const rgHead = (id, title, close, extra) => '<button type="button" class="icon-btn plain" onclick="' + close + '" aria-label="Kembali">' + icon('arrow-left') + '</button><h2 id="' + id + '" class="truncate">' + h(title) + '</h2>' + (extra || '');
+
+  window.rgSet = function (memberId, d) {
+    const key = String(memberId);
+    rgAdmin[key] = d || null;
+    const c = $('rg-entry'); if (c && String(window.selectedMemberId) === key) { setHTML(c, rgEntryInner(key)); c.classList.toggle('hide', !d); }
+    if (rgv.id === key && ui.sheetOn) { if (!$('sheet-rgv').classList.contains('hide')) rgvDraw(); if (!$('sheet-rgs').classList.contains('hide')) rgsReload(); }
+  };
+  function rgTake(id, r) {
+    if (!r) return;
+    if (r.rencana) { window.rgSet(id, r.rencana); window.ccPatch(id, { rencana: r.rencana }); }
+    if (r.nutrition) nutFromWrite(id, r);
+  }
+  const rgSend = (b, label, id, part, data, then) => { const done = busy(b, label); adminCall('saveNutPlan', id, part, data).then(function (r) { done(); rgTake(id, r); then(); }, function (err) { done(); window.showToast(waitErr(err)); }); };
+
+  // ── Pintu masuk di tab Gizi ──
+  function rgEntryInner(id) {
+    const d = rgAdmin[id]; if (!d) return '';
+    const c = d.calc, on = d.diagnosis.filter(x => !x.selesai).length;
+    const sub = d.saran ? 'Berat berubah, ada saran target baru' : [d.hitungOleh && d.cfg ? 'Target sendiri' : 'Hitungan bawaan', on ? on + ' diagnosis' : '', d.sasaran ? 'ada sasaran' : ''].filter(Boolean).join(' · ');
+    return '<button type="button" class="todo-row' + (d.saran ? ' danger' : '') + '" onclick="window.rgOpen(\'' + h(id) + '\')"><span class="cp-todo-ic" aria-hidden="true">' + icon('clipboard-list') + '</span><span class="todo-txt"><span class="todo-title">Rencana gizi</span><span class="todo-sub">' + h(sub) + '</span></span><span class="todo-act">' + (c && c.ok ? 'Buka' : 'Mulai') + '</span></button>';
+  }
+  window.rgEntryHtml = id => '<div class="card todo cp-todo' + (rgAdmin[String(id)] ? '' : ' hide') + '" id="rg-entry">' + rgEntryInner(String(id)) + '</div>';
+
+  // ── Halaman rencana ──
+  window.rgOpen = function (id) { rgv.id = String(id); rgvDraw(); openSheet('sheet-rgv'); };
+  function rgvDraw() {
+    const id = rgv.id, d = rgAdmin[id], can = agCanWrite(), m = agMember(id), nt = nut[id] || {}, t = nt.target || {}, c = d && d.calc;
+    setHTML('rgv-top', rgHead('rgv-title', 'Rencana gizi', 'window.closeModal()'));
+    if (!d) { setHTML('rgv-body', '<div class="ag-pg"><div class="card-flat">' + skel(3) + '</div></div>'); return; }
+    const by = o => o ? '<p class="li-sub rg-by">Diubah ' + h(cpDate(o.tgl)) + (o.name ? ' oleh ' + h(o.name) : '') + '</p>' : '';
+    const card = (cls, ic, title, act, body) => '<section class="ag-card open rg-c ' + cls + '"><div class="ag-ch"><span class="ag-tg">' + icon(ic) + '<span class="grow"><b>' + title + '</b></span></span>' + (act || '') + '</div><div class="ag-cb">' + body + '</div></section>';
+    const go = (t2, js, aria) => '<button type="button" class="ag-go rg-go" aria-label="' + aria + '" onclick="' + js + '">' + t2 + '</button>';
+    const row = (a, b, s) => '<div class="ag-row"><span>' + h(a) + '</span><b class="num">' + h(b) + (s ? '<small>' + h(s) + '</small>' : '') + '</b></div>';
+    const empty = x => '<p class="ag-note rg-empty">' + h(x) + '</p>';
+    let html;
+    if (!t.ok) {
+      html = '<section class="card-ink gfx-kontur ag-hero bare"><div><h3>' + h(m.name || '') + '</h3><p class="m">Lengkapi dulu: ' + h((t.missingLabels || []).join(', ').toLowerCase()) + '</p></div>' + rgB('btn-inverse', 'pencil', 'Isi data gizi', "window.openNutEdit('" + h(id) + "')") + '</section>';
+    } else {
+      html = '<section class="card-ink gfx-kontur ag-hero rg-hero"><div><p class="m">' + h(m.name || '') + '</p><p class="rg-kal num">' + rgN(t.kal) + '<small>kkal per hari</small></p></div>' +
+        '<div class="ag-n3">' + agNumHtml('Protein', t.protein, 'g') + agNumHtml('Lemak', t.lemak, 'g') + agNumHtml('Karbo', t.karbo, 'g') + '</div></section>';
+      if (d.saran) html += '<div class="ag-state rg-saran">' + icon('scale') + '<div class="grow"><p class="li-title">Saran baru: ' + rgN(d.saran.kal) + ' kkal</p><p class="li-sub">Berat dari ' + rgD(d.saran.dariKg) + ' jadi ' + rgD(d.saran.kg) + ' kg. Target tetap sampai diputuskan.</p></div><div class="rg-two">' +
+        rgB('btn-outline', '', 'Abaikan', 'window.rgSaran(this,false)') + rgB('btn-primary', '', 'Pakai', 'window.rgSaran(this,true)') + '</div></div>';
+    }
+    const talk = j => { const s = rgSlides(j, d.slides[j]), sh = d.bagi[j];
+      return '<div class="rg-talk"><button type="button" class="rg-play" ' + (s.length ? 'onclick="window.rgPlay(\'' + j + '\')"' : 'disabled') + '>' + icon('presentation') + '<span><b>' + RG_NM[j] + '</b><span>' + (s.length ? s.length + ' slide' : j === 'hasil' ? 'Isi asesmen dulu' : 'Lengkapi data gizi dulu') + '</span></span>' + (s.length ? icon('play') : '') + '</button>' +
+        (s.length ? '<div class="rg-share"><span>' + (sh ? 'Dibagikan ' + h(cpDate(sh.tgl)) : 'Belum dibagikan') + '</span>' + (can ? '<span class="rg-sa">' + (sh ? '<button type="button" class="ag-go" onclick="window.rgShare(this,\'' + j + '\',false)">Tarik</button>' : '') + '<button type="button" class="ag-go" onclick="window.rgShare(this,\'' + j + '\',true)">' + (sh ? 'Perbarui' : 'Bagikan') + '</button></span>' : '') + '</div>' : '') + '</div>'; };
+    html += '<div class="rg-talks">' + talk('hasil') + talk('rencana') + '</div><div class="rg-grid">';
+    if (c) html += card('', 'calculator', 'Perhitungan', go('Ubah', 'window.rgcOpen()', 'Ubah perhitungan'),
+      (c.ok ? row('Rumus', d.def.rumus.find(x => x.k === c.rumus).n) + row('Energi istirahat', rgN(t.bmr), 'kkal') + row('Kebutuhan harian', rgN(t.tdee), 'kkal') + row('Perubahan', rgSign(Math.round((t.kal - t.tdee) / t.tdee * 1000) / 10, '%')) : empty('Rumus yang dipilih memerlukan data tambahan. Ketuk Ubah.')) + (d.cfg ? by(d.hitungOleh) : '<p class="li-sub rg-by">Hitungan bawaan aplikasi</p>'));
+    const s = d.sasaran, now = { berat: d.input.kg, pinggang: d.input.pinggang, lemak: d.input.lemak }, tl = { berat: ['Berat', 'kg'], pinggang: ['Pinggang', 'cm'], lemak: ['Lemak tubuh', '%'] };
+    html += card('', 'target', 'Sasaran tubuh', go(s ? 'Ubah' : 'Isi', "window.rgeOpen('sasaran')", 'Ubah sasaran'), s ? Object.keys(tl).filter(k => s[k]).map(k => '<div class="ag-row"><span>' + tl[k][0] + '</span><b class="num rg-ft">' + (now[k] ? '<i>' + rgD(now[k]) + '</i>' + icon('arrow-right') : '') + rgD(s[k]) + '<small>' + tl[k][1] + '</small></b></div>').join('') + '<p class="li-sub rg-by">Sampai ' + h(cpDate(s.tgl)) + '</p>' : empty('Target berat, pinggang atau lemak dengan tanggalnya.'));
+    const dx = d.diagnosis;
+    html += card('rg-dx', 'stethoscope', 'Diagnosis gizi', can ? go('Tambah', 'window.rgdOpen()', 'Tambah diagnosis') : '', dx.length ? dx.map(function (x) {
+      const p = d.def.masalah.find(q => q.k === x.m) || { n: '' }, inn = '<b>' + h(p.n) + '</b><span>' + h(x.teks) + '</span><em>' + h(cpDate(x.tgl)) + (x.name ? ' · ' + h(x.name) : '') + (x.selesai ? ' · teratasi ' + h(cpDate(x.selesai)) : '') + '</em>';
+      return can ? '<button type="button" class="rg-dxr' + (x.selesai ? ' done' : '') + '" onclick="window.rgdOpen(\'' + h(x.id) + '\')">' + inn + '</button>' : '<div class="rg-dxr' + (x.selesai ? ' done' : '') + '">' + inn + '</div>';
+    }).join('') : empty('Belum ada diagnosis.'));
+    html += card('rg-te', 'list-checks', 'Temuan utama', can ? go(d.temuan.length ? 'Ubah' : 'Isi', "window.rgeOpen('temuan')", 'Ubah temuan') : '', d.temuan.length ? '<ol class="rg-ol">' + d.temuan.map(x => '<li>' + h(x) + '</li>').join('') + '</ol>' : empty('Ringkasan singkat untuk slide klien.'));
+    setHTML('rgv-body', '<div class="ag-pg">' + html + '</div></div>');
+  }
+  window.rgSaran = function (b, yes) {
+    const d = rgAdmin[rgv.id];
+    if (yes && d.saran.warnings.length) { window.rgcOpen(); return; }   // peringatan dibaca dulu di layar hitungan
+    rgSend(b, 'Menyimpan…', rgv.id, 'saran', { terima: yes }, () => window.showToast(yes ? 'Target diperbarui.' : 'Target lama dipertahankan.'));
+  };
+  window.rgShare = function (b, j, on) {
+    const id = rgv.id, done = busy(b, on ? 'Membagikan…' : 'Menarik…');
+    adminCall('shareNutSlides', id, j, on).then(function (r) { done(); rgTake(id, r); window.showToast(on ? RG_NM[j] + ' sekarang bisa dibuka klien di tab Makan.' : 'Klien tidak bisa membukanya lagi.'); }, function (err) { done(); window.showToast(waitErr(err)); });
+  };
+
+  // ── Layar perhitungan: ubah di kiri, hasil langsung di panel hitam (PC kanan, HP bawah) ──
+  let rgc = null;
+  window.rgcOpen = function (fromSlides) {
+    const d = rgAdmin[rgv.id]; if (!d || !d.calc) return;
+    const cfg = JSON.parse(JSON.stringify(d.cfg || {}));
+    rgc = { id: rgv.id, d: d, cfg: cfg, r: d.calc, seq: 0, back: !!fromSlides, sadar: false, free: !!(cfg.akt && cfg.akt.v) };
+    if (!cfg.rumus) cfg.rumus = d.calc.rumus;
+    if (!cfg.akt) cfg.akt = { lv: d.calc.lv };
+    rgcDraw(); openSheet('sheet-rgc');
+  };
+  window.rgcClose = function () { if (rgc.back) window.rgPlay('rencana', true); else window.rgOpen(rgc.id); };
+  const rgIn = (id, v, ph, js, max) => '<input id="' + id + '" class="num" type="text" inputmode="decimal" autocomplete="off" maxlength="' + (max || 6) + '" value="' + h(v === undefined || v === null ? '' : agDec(v)) + '" placeholder="' + h(ph || '–') + '" oninput="' + js + '">';
+  function rgcDraw() {
+    const d = rgc.d, c = rgc.cfg, sec = (n, t, tip, b) => '<section class="rg-s"><h3 class="ag-q"><span><i>' + n + '</i>' + t + '</span>' + (tip ? tipBtn('rgt-' + n, t) : '') + '</h3>' + (tip ? tipText('rgt-' + n, tip) : '') + b + '</section>';
+    setHTML('rgc-top', rgHead('rgc-title', 'Perhitungan', 'window.rgcClose()', '<span class="ag-date truncate">' + h(agMember(rgc.id).name || '') + '</span>'));
+    const unit = (k, list) => '<select class="select rg-u" aria-label="Satuan" onchange="window.rgcUnit(\'' + k + '\',this.value)">' + list.map(o => '<option value="' + o[0] + '"' + ((c[k] || {}).m === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
+    const mac = (k, t) => '<div class="rg-m"><label for="rgc-' + k + '">' + t + '</label><span class="rg-mi">' + rgIn('rgc-' + k, (c[k] || {}).v, 'auto', "window.rgcMac('" + k + "',this.value)") + unit(k, [['g', 'g'], ['gkg', 'g/kg'], ['persen', '%']]) + '</span><span class="rg-mr num" id="rgc-r-' + k + '"></span></div>';
+    const inp = d.input, ctx = [rgD(inp.sesi) + ' sesi latihan per minggu', inp.kerja, inp.aktivitas].filter(Boolean).join(' · ');
+    setHTML('rgc-body', '<div class="ag-pg">' +
+      sec(1, 'Energi istirahat', 'Mifflin-St Jeor paling sering tepat pada orang dewasa. Katch-McArdle dan Cunningham memakai lemak tubuh, jadi hasilnya bergantung pada ketepatan alatnya. Berat ideal mengikuti pedoman PERKENI: 25 kkal/kg (perempuan) atau 30 kkal/kg (laki-laki).',
+        '<div class="rg-f" id="rgc-f" role="group" aria-label="Rumus"></div><div class="rg-x" id="rgc-x"></div>') +
+      sec(2, 'Aktivitas', '', '<p class="li-sub">' + h(ctx) + '</p><div id="rgc-a"></div><div class="rg-rows"><label class="ag-row" for="rgc-v"><span>Faktor sendiri</span><b>' + rgIn('rgc-v', (c.akt || {}).v, '–', 'window.rgcAkt(null,this.value)', 5) + '</b></label>' +
+        '<label class="ag-row" for="rgc-st"><span>Tambahan stres metabolik</span><b>' + rgIn('rgc-st', c.stres, '0', "window.rgcSet('stres',this.value)", 2) + '<small>%</small></b></label></div>') +
+      sec(3, 'Perubahan kalori', '', '<div class="rg-ar"><button type="button" class="icon-btn" aria-label="Kurangi" onclick="window.rgcStep(-1)">' + icon('minus') + '</button><label class="rg-big" for="rgc-ar">' + '<input id="rgc-ar" class="num" type="text" inputmode="text" autocomplete="off" maxlength="6" oninput="window.rgcArah(this.value)" aria-label="Perubahan kalori"><select class="select rg-u" aria-label="Satuan" onchange="window.rgcArahU(this.value)"><option value="persen">%</option><option value="kkal"' + (c.arah && c.arah.m === 'kkal' ? ' selected' : '') + '>kkal</option></select></label><button type="button" class="icon-btn" aria-label="Tambah" onclick="window.rgcStep(1)">' + icon('plus') + '</button></div><p class="li-sub rg-arx" id="rgc-arx"></p>') +
+      sec(4, 'Protein, lemak, karbo', 'Kosongkan untuk memakai hitungan bawaan. Karbo yang kosong mengambil sisa kalori.', '<div class="rg-mx" id="rgc-bar" aria-hidden="true"></div>' + mac('p', 'Protein') + mac('l', 'Lemak') + mac('k', 'Karbo')) +
+      '<div id="rgc-w"></div></div>');
+    setHTML('rgc-foot', (d.cfg ? rgB('btn-outline', 'rotate-ccw', 'Pakai bawaan', 'window.rgcReset(this)') : '') + rgB('btn-primary', '', 'Simpan', 'window.rgcSave(this)', 'rgc-save'));
+    ['p', 'l', 'k'].forEach(k => { const e = document.querySelector('#sheet-rgc select[onchange*="\'' + k + '\'"]'); if (!c[k] && e) e.value = k === 'p' ? 'gkg' : k === 'l' ? 'persen' : 'g'; });
+    rgcPaint(true);
+    $('rgc-body').scrollTop = 0;
+  }
+  function rgcPaint(first) {
+    const r = rgc.r, d = rgc.d, c = rgc.cfg, ok = r.ok, fat = d.def.rumus.find(x => x.k === c.rumus).fat;
+    setHTML('rgc-f', d.def.rumus.map(function (f) {
+      const v = r.pilihan[f.k], on = c.rumus === f.k;
+      return '<button type="button" aria-pressed="' + on + '" data-k="' + f.k + '" onclick="window.rgcRumus(\'' + f.k + '\')"><b>' + h(f.n) + '</b><span>' + h(f.d) + '</span><strong class="num">' + (v ? rgN(v) : '–') + (v ? '<small>kkal</small>' : '') + '</strong></button>';
+    }).join(''));
+    const need = fat ? 'lemak' : c.rumus === 'ukur' ? 'ukur' : '';
+    if (first || $('rgc-x').dataset.n !== need) {
+      $('rgc-x').dataset.n = need;
+      setHTML('rgc-x', need ? '<label class="ag-row rg-need" for="rgc-n"><span>' + (need === 'lemak' ? 'Lemak tubuh' : 'BMR hasil alat ukur') + '</span><b>' + rgIn('rgc-n', c[need] !== undefined ? c[need] : need === 'lemak' ? d.input.lemak : undefined, '–', "window.rgcSet('" + need + "',this.value)") + '<small>' + (need === 'lemak' ? '%' : 'kkal') + '</small></b></label>' : '');
+    }
+    const bbi = c.rumus === 'bbi', fk = bbi ? d.def.aktivitasBbi.map(x => '+' + Math.round(x * 100) + '%') : d.def.aktivitas.map(x => '× ' + rgD(x, 3)), lv = c.akt && c.akt.v ? -1 : (c.akt || {}).lv;
+    setHTML('rgc-a', '<div class="rg-lv" role="group" aria-label="Tingkat aktivitas">' + RG_ACT.map((n, i) => '<button type="button" aria-label="' + n + '" aria-pressed="' + (lv === i) + '" class="' + (i <= lv ? 'on' : '') + '" onclick="window.rgcAkt(' + i + ')"></button>').join('') + '</div><p class="rg-lvt"><b>' + (lv >= 0 ? RG_ACT[lv] : 'Faktor sendiri') + '</b><span class="num">' + (lv >= 0 ? fk[lv] : '') + '</span></p>');
+    if (!ok) {
+      setHTML('rgc-rail', '<div class="rg-res"><p class="m">' + (r.butuh === 'ukur' ? 'Isi hasil alat ukur di bagian 1.' : 'Isi lemak tubuh di bagian 1.') + '</p></div>');
+      $('rgc-save').disabled = true; setHTML('rgc-w', ''); return;
+    }
+    const ar = $('rgc-ar'), kk = c.arah ? c.arah.m === 'kkal' : ar.nextElementSibling.value === 'kkal';
+    if (document.activeElement !== ar) ar.value = rgSign(kk ? r.selisih : r.pct, '').replace('.', kk ? '.' : ',');
+    if (document.activeElement !== ar && !kk) ar.value = (r.pct > 0 ? '+' : r.pct < 0 ? '−' : '') + agDec(Math.abs(r.pct));
+    setHTML('rgc-arx', h(kk ? rgSign(r.pct, '%') + ' dari kebutuhan' : rgSign(r.selisih, ' kkal') + ' per hari') + (c.arah ? ' · <button type="button" class="ag-go" onclick="window.rgcArah(null)">Ikuti goal</button>' : ' · mengikuti goal ' + h((NUT_GOAL_LABEL[(nut[rgc.id].profile || {}).goal] || '').toLowerCase())));
+    [['p', r.protein, r.pctP], ['l', r.lemak, r.pctL], ['k', r.karbo, r.pctK]].forEach(x => setHTML('rgc-r-' + x[0], '<b>' + rgN(x[1]) + ' g</b><span>' + x[2] + '%</span>'));
+    const bar = rgMix(r.protein, r.lemak, r.karbo);
+    setHTML('rgc-bar', bar);
+    setHTML('rgc-rail', '<div class="rg-res"><div class="rg-r0"><p class="m">Target harian</p><p class="rg-kal num">' + rgN(r.kal) + '<small>kkal</small></p></div>' +
+      '<div class="rg-flow">' + [['Istirahat', r.bmr, 1], ['Dengan aktivitas', r.tdee, 1], ['Target', r.kal, 1]].map(x => '<div><span>' + x[0] + '</span><b class="num">' + rgN(x[1]) + '</b><i style="--w:' + Math.min(100, Math.round(x[1] / Math.max(r.tdee, r.kal) * 100)) + '%"></i></div>').join('') + '</div>' +
+      '<div class="ag-n3">' + agNumHtml('Protein', r.protein, 'g') + agNumHtml('Lemak', r.lemak, 'g') + agNumHtml('Karbo', r.karbo, 'g') + '</div></div>');
+    const w = r.warnings;
+    setHTML('rgc-w', w.length ? '<div class="rg-warn" role="alert">' + w.map(x => '<p>' + icon('alert-triangle') + '<span>' + h(RG_WARN[x]) + '</span></p>').join('') + '<label class="ag-check"><input type="checkbox" id="rgc-ok"' + (rgc.sadar ? ' checked' : '') + ' onchange="window.rgcOk(this.checked)"><span>Sudah saya pertimbangkan untuk klien ini</span></label></div>' : '');
+    $('rgc-save').disabled = false;
+  }
+  const rgMix = (p, l, k) => { const a = [['Protein', p * 4], ['Lemak', l * 9], ['Karbo', k * 4]], s = a.reduce((x, y) => x + y[1], 0) || 1; return a.map((x, i) => '<i class="m' + i + '" style="flex:' + Math.max(1, Math.round(x[1] / s * 100)) + '"></i>').join(''); };
+  let rgcT = 0;
+  function rgcAsk() {
+    clearTimeout(rgcT);
+    rgcT = setTimeout(function () {
+      const me = rgc, n = ++me.seq;
+      adminCall('previewNutPlan', me.id, me.cfg).then(function (r) { if (rgc !== me || n !== me.seq) return; me.r = r; me.bad = ''; rgcPaint(); },
+        function (err) { if (rgc !== me || n !== me.seq) return; me.bad = waitErr(err); $('rgc-save').disabled = true; setHTML('rgc-w', '<div class="rg-warn" role="alert"><p>' + icon('alert-triangle') + '<span>' + h(me.bad) + '</span></p></div>'); });
+    }, 300);
+    rgc.sadar = false;
+  }
+  window.rgcOk = function (on) { rgc.sadar = on; };
+  window.rgcRumus = function (k) { rgc.cfg.rumus = k; if (!rgc.r.pilihan[k]) { rgc.r = { ok: false, pilihan: rgc.r.pilihan, butuh: k === 'ukur' ? 'ukur' : 'lemak' }; } rgcPaint(); const n = $('rgc-n'); if (n && !n.value) n.focus(); rgcAsk(); };
+  window.rgcSet = function (k, v) { if (String(v).trim()) rgc.cfg[k] = v; else delete rgc.cfg[k]; rgcAsk(); };
+  window.rgcAkt = function (lv, v) {
+    if (lv !== null) { rgc.cfg.akt = { lv: lv }; $('rgc-v').value = ''; rgcPaint(); }
+    else rgc.cfg.akt = String(v).trim() ? { v: v } : { lv: rgc.r.lv != null ? rgc.r.lv : rgc.d.calc.saranLv || 0 };
+    rgcAsk();
+  };
+  const rgcU = () => $('rgc-ar').nextElementSibling.value;
+  window.rgcArah = function (v) {
+    if (v === null) delete rgc.cfg.arah;
+    else { const x = String(v).replace('−', '-').replace('+', '').trim(); if (x === '-') return; if (x) rgc.cfg.arah = { m: rgcU(), v: x }; else delete rgc.cfg.arah; }
+    rgcAsk();
+  };
+  window.rgcArahU = function (u) { const r = rgc.r; if (r.ok) rgc.cfg.arah = { m: u, v: u === 'kkal' ? r.selisih : r.pct }; rgcPaint(); rgcAsk(); };
+  window.rgcStep = function (s) {
+    const r = rgc.r, u = rgcU(); if (!r.ok) return;
+    const now = rgc.cfg.arah ? Number(String(rgc.cfg.arah.v).replace(',', '.')) || 0 : u === 'kkal' ? r.selisih : r.pct;
+    const v = u === 'kkal' ? (s > 0 ? Math.floor(now / 50 + 1) : Math.ceil(now / 50 - 1)) * 50 : s > 0 ? Math.floor(now + 1) : Math.ceil(now - 1);
+    rgc.cfg.arah = { m: u, v: v };
+    $('rgc-ar').value = rgSign(v, ''); rgcAsk();
+  };
+  window.rgcMac = function (k, v) { const u = document.querySelector('#rgc-' + k + ' + select').value; if (String(v).trim()) rgc.cfg[k] = { m: u, v: v }; else delete rgc.cfg[k]; rgcAsk(); };
+  window.rgcUnit = function (k, u) {   // satuan berganti: angka yang sama ditulis ulang dalam satuan baru
+    const r = rgc.r, el = $('rgc-' + k); if (!rgc.cfg[k] || !r.ok) return;
+    const g = { p: r.protein, l: r.lemak, k: r.karbo }[k], v = u === 'g' ? g : u === 'gkg' ? Math.round(g / r.kg * 100) / 100 : { p: r.pctP, l: r.pctL, k: r.pctK }[k];
+    rgc.cfg[k] = { m: u, v: v }; el.value = agDec(v); rgcAsk();
+  };
+  window.rgcSave = function (b) {
+    if (rgc.r.warnings.length && !rgc.sadar) { const o = $('rgc-ok'); if (o) o.closest('.rg-warn').scrollIntoView({ block: 'center' }); window.showToast('Baca peringatannya, lalu centang.'); return; }
+    rgSend(b, 'Menyimpan…', rgc.id, 'hitung', { cfg: rgc.cfg, sadar: rgc.sadar }, function () { window.showToast('Target disimpan.'); window.rgcClose(); });
+  };
+  window.rgcReset = function (b) { rgSend(b, 'Mengembalikan…', rgc.id, 'hitung', null, function () { window.showToast('Kembali ke hitungan bawaan.'); window.rgcClose(); }); };
+
+  // ── Diagnosis gizi: masalah → penyebab → tanda → kalimat ──
+  let rgd = null;
+  const RGD = [['m', 'Masalah', 'search'], ['sebab', 'Penyebab', 'git-branch'], ['tanda', 'Tanda', 'activity'], ['teks', 'Kalimat', 'pencil']];
+  window.rgdOpen = function (dxId) {
+    const d = rgAdmin[rgv.id], x = d.diagnosis.find(q => q.id === dxId);
+    rgd = { id: rgv.id, d: d, sec: x ? 3 : 0, x: x ? JSON.parse(JSON.stringify(x)) : { m: '', sebab: [], tanda: [], teks: '', awam: '' }, own: !!x };
+    rgdDraw(); openSheet('sheet-rgd');
+  };
+  function rgdText() {
+    const p = rgd.d.def.masalah.find(q => q.k === rgd.x.m); if (!p) return '';
+    return p.n + ' berkaitan dengan ' + rgAnd(rgd.x.sebab) + ', ditandai dengan ' + rgAnd(rgd.x.tanda) + '.';
+  }
+  function rgdDraw() {
+    const x = rgd.x, s = RGD[rgd.sec], def = rgd.d.def, p = def.masalah.find(q => q.k === x.m);
+    const opt = (v, t, on) => '<button type="button" class="rg-o" data-v="' + h(v) + '" aria-pressed="' + on + '" onclick="window.rgdTap(this)">' + icon(on ? 'check' : 'plus') + '<span>' + h(t) + '</span></button>';
+    const multi = (k, list, ph) => '<div class="rg-os">' + list.concat(x[k].filter(v => list.indexOf(v) === -1)).map(v => opt(v, v, x[k].indexOf(v) !== -1)).join('') + '</div><form class="rg-add" onsubmit="window.rgdAdd(event)"><input id="rgd-add" type="text" maxlength="80" autocomplete="off" aria-label="Tambah sendiri" placeholder="' + h(ph) + '"><button type="submit" class="btn btn-outline">Tambah</button></form>';
+    let body;
+    if (s[0] === 'm') body = ['Asupan', 'Tubuh', 'Kebiasaan'].map(g => '<fieldset class="ag-set"><legend class="ag-q">' + g + '</legend><div class="rg-os">' + def.masalah.filter(q => q.g === g).map(q => opt(q.k, q.n, q.k === x.m)).join('') + '</div></fieldset>').join('');
+    else if (s[0] === 'sebab') body = multi('sebab', def.sebab.map(o => o[1]), 'Penyebab lain');
+    else if (s[0] === 'tanda') body = '<p class="li-sub">Dari asesmen dan ukuran klien</p>' + multi('tanda', rgd.d.fakta.tanda, 'Tanda lain, misalnya cepat lelah');
+    else body = '<label class="ag-notes"><span class="ag-q">Diagnosis</span><textarea id="rgd-teks" rows="4" maxlength="600">' + h(x.teks) + '</textarea></label><label class="ag-notes"><span class="ag-q">Untuk klien, di slide</span><textarea id="rgd-awam" rows="3" maxlength="240">' + h(x.awam) + '</textarea></label>' +
+      (rgd.own ? '<div class="rg-two">' + rgB('btn-outline', 'circle-check', x.selesai ? 'Buka lagi' : 'Tandai teratasi', 'window.rgdState(this)') + rgB('btn-outline', 'trash-2', 'Hapus', 'window.rgdDel(this)') + '</div>' : '');
+    setHTML('rgd-top', '<div class="ag-topr"><button type="button" class="icon-btn plain" onclick="window.rgOpen(\'' + h(rgd.id) + '\')" aria-label="Tutup">' + icon('x') + '</button><h2 class="truncate" id="rgd-title">Diagnosis gizi</h2><span class="ag-count">' + (rgd.sec + 1) + ' dari 4</span></div><nav class="ag-steps" aria-label="Langkah">' +
+      RGD.map((q, i) => '<button type="button" class="' + (i === rgd.sec ? 'on' : '') + (i <= rgd.sec ? ' past' : '') + '"' + (i === rgd.sec ? ' aria-current="step"' : '') + ' aria-label="' + q[1] + '" onclick="window.rgdGo(' + i + ')">' + icon(q[2]) + '<span>' + q[1] + '</span></button>').join('') + '</nav><p class="ag-h only-mobile" aria-hidden="true">' + s[1] + '</p>');
+    setHTML('rgd-body', '<div class="ag-pg"><h3 class="ag-h">' + s[1] + '</h3>' + (p && rgd.sec && rgd.sec < 3 ? '<p class="rg-ctx">' + h(p.n) + '</p>' : '') + body + '</div>');
+    setHTML('rgd-foot', (rgd.sec ? '<button type="button" class="btn btn-outline ag-bk" aria-label="Kembali" onclick="window.rgdGo(' + (rgd.sec - 1) + ')">' + icon('arrow-left') + '<span>Kembali</span></button>' : '') + (rgd.sec === 3 ? rgB('btn-primary', '', 'Simpan', 'window.rgdSave(this)', 'rgd-save') : rgB('btn-primary', '', 'Lanjut', 'window.rgdGo(' + (rgd.sec + 1) + ')', 'rgd-next')));
+    $('rgd-body').scrollTop = 0;
+  }
+  function rgdPull() { if ($('rgd-teks')) { rgd.x.teks = $('rgd-teks').value.trim(); rgd.x.awam = $('rgd-awam').value.trim(); } const a = $('rgd-add'); if (a && a.value.trim()) rgdPush(a.value); }
+  function rgdPush(v) { const l = rgd.x[RGD[rgd.sec][0]]; v = String(v).trim(); if (v && l.indexOf(v) === -1) l.push(v); rgd.dirty = true; }
+  window.rgdAdd = function (e) { e.preventDefault(); rgdPull(); rgdDraw(); };
+  window.rgdTap = function (b) {
+    const k = RGD[rgd.sec][0], v = b.dataset.v, on = b.getAttribute('aria-pressed') !== 'true';
+    rgd.dirty = true;
+    if (k === 'm') { rgd.x.m = v; rgd.x.awam = rgd.d.def.masalah.find(q => q.k === v).awam; window.rgdGo(1); return; }
+    if (on) rgd.x[k].push(v); else rgd.x[k] = rgd.x[k].filter(q => q !== v);
+    b.setAttribute('aria-pressed', on); b.firstElementChild.outerHTML = icon(on ? 'check' : 'plus'); paintIcons();
+  };
+  window.rgdGo = function (to) {
+    rgdPull();
+    const x = rgd.x, bad = to > 0 && !x.m ? [0, 'Pilih masalahnya dulu.'] : to > 1 && !x.sebab.length ? [1, 'Pilih minimal satu penyebab.'] : to > 2 && !x.tanda.length ? [2, 'Pilih minimal satu tanda.'] : null;
+    if (bad) { if (rgd.sec !== bad[0]) { rgd.sec = bad[0]; rgdDraw(); } window.showToast(bad[1]); return; }
+    if (to === 3 && (rgd.dirty || !x.teks)) { x.teks = rgdText(); rgd.dirty = false; }
+    rgd.sec = to; rgdDraw();
+  };
+  const rgdSend = (b, data, msg) => rgSend(b, 'Menyimpan…', rgd.id, 'diagnosis', data, function () { window.showToast(msg); window.rgOpen(rgd.id); });
+  window.rgdSave = function (b) { rgdPull(); const x = rgd.x; rgdSend(b, { id: x.id || '', m: x.m, sebab: x.sebab, tanda: x.tanda, teks: x.teks, awam: x.awam }, 'Diagnosis disimpan.'); };
+  window.rgdState = function (b) { rgdSend(b, { id: rgd.x.id, selesai: !rgd.x.selesai }, rgd.x.selesai ? 'Diagnosis dibuka lagi.' : 'Diagnosis teratasi.'); };
+  window.rgdDel = function (b) { if (!b.dataset.sure) { b.dataset.sure = '1'; b.innerHTML = icon('trash-2') + 'Ketuk lagi untuk hapus'; paintIcons(); return; } rgdSend(b, { id: rgd.x.id, hapus: true }, 'Diagnosis dihapus.'); };
+
+  // ── Sasaran tubuh dan temuan ──
+  let rge = '';
+  window.rgeOpen = function (k) {
+    rge = k;
+    const d = rgAdmin[rgv.id], s = d.sasaran || {}, inp = d.input;
+    setHTML('rge-top', '<div class="ag-topr">' + rgHead('rge-title', k === 'temuan' ? 'Temuan utama' : 'Sasaran tubuh', 'window.rgOpen(\'' + h(rgv.id) + '\')') + '</div>');
+    if (k === 'temuan') {
+      const l = d.temuan.concat(['', '', '', '', '']).slice(0, 5), sug = d.fakta.temuan.filter(x => d.temuan.indexOf(x) === -1);
+      setHTML('rge-body', '<div class="ag-pg"><div class="rg-ti">' + l.map((x, i) => '<label for="rge-t' + i + '"><i>' + (i + 1) + '</i><textarea id="rge-t' + i + '" rows="1" maxlength="140" oninput="window.rgeFit(this)" placeholder="' + (i ? '' : 'Tulis satu temuan') + '">' + h(x) + '</textarea></label>').join('') + '</div>' +
+        (sug.length ? '<fieldset class="ag-set"><legend class="ag-q">Saran dari data klien</legend><div class="rg-os">' + sug.map(x => '<button type="button" class="rg-o" onclick="window.rgeSug(this)">' + icon('plus') + '<span>' + h(x) + '</span></button>').join('') + '</div></fieldset>' : '') + '</div>');
+    } else {
+      const big = (f, l, u, now) => '<label class="ag-big" for="rge-' + f + '"><span class="k">' + l + '</span><span class="v">' + rgIn('rge-' + f, s[f], '–', 'window.rgeRate()') + '<small>' + u + '</small></span><span class="l">Sekarang ' + (now ? h(rgD(now)) : 'belum ada') + '</span></label>';
+      const iso = new Date(); iso.setDate(iso.getDate() + 84);
+      setHTML('rge-body', '<div class="ag-pg"><div class="ag-bigs rg-tg">' + big('berat', 'Berat', 'kg', inp.kg) + big('pinggang', 'Pinggang', 'cm', inp.pinggang) + big('lemak', 'Lemak tubuh', '%', inp.lemak) + '</div><label class="ag-big solo" for="rge-tgl"><span class="k">Sampai tanggal</span><span class="v"><input id="rge-tgl" type="date" value="' + h(s.tgl || ymd(iso)) + '" onchange="window.rgeRate()"></span></label><div id="rge-rate"></div></div>');
+    }
+    setHTML('rge-foot', rgB('btn-primary', '', 'Simpan', 'window.rgeSave(this)', 'rge-save'));
+    openSheet('sheet-rge');
+    if (k !== 'temuan') window.rgeRate(); else [0, 1, 2, 3, 4].forEach(i => window.rgeFit($('rge-t' + i)));
+  };
+  window.rgeFit = function (e) { e.value = e.value.replace(/\n/g, ' '); e.style.height = 'auto'; e.style.height = e.scrollHeight + 'px'; };
+  window.rgeRate = function () {
+    const kg = Number(rgAdmin[rgv.id].input.kg), to = parseFloat(agUn($('rge-berat').value)), wk = (new Date($('rge-tgl').value) - new Date(ymd(new Date()))) / 6048e5;
+    if (!(kg > 0 && to > 0 && wk > 0) || to === kg) { setHTML('rge-rate', ''); return; }
+    const r = Math.abs(to - kg) / wk, fast = r > kg * .01 + .005, t = (to < kg ? 'Turun ' : 'Naik ') + rgD(r, 2) + ' kg per minggu selama ' + Math.round(wk) + ' minggu.';
+    setHTML('rge-rate', fast ? '<div class="rg-warn" role="alert"><p>' + icon('alert-triangle') + '<span>' + h(t) + ' Lebih dari 1% berat badan per minggu.</span></p><label class="ag-check"><input type="checkbox" id="rge-ok"><span>Sudah saya pertimbangkan untuk klien ini</span></label></div>' : '<p class="ag-state">' + icon('trending-' + (to < kg ? 'down' : 'up')) + '<span>' + h(t) + '</span></p>');
+  };
+  window.rgeSug = function (b) {
+    const e = [0, 1, 2, 3, 4].map(i => $('rge-t' + i)).find(x => !x.value.trim());
+    if (!e) { window.showToast('Sudah 5 temuan. Kosongkan satu dulu.'); return; }
+    e.value = b.textContent.trim(); window.rgeFit(e); b.remove();
+  };
+  window.rgeSave = function (b) {
+    const v = k => $('rge-' + k).value.trim(), id = rgv.id;
+    const data = rge === 'temuan' ? [0, 1, 2, 3, 4].map(i => v('t' + i)).filter(Boolean) : { berat: v('berat'), pinggang: v('pinggang'), lemak: v('lemak'), tgl: v('tgl'), sadar: !!($('rge-ok') && $('rge-ok').checked) };
+    rgSend(b, 'Menyimpan…', id, rge, data, function () { window.showToast(rge === 'temuan' ? 'Temuan disimpan.' : 'Sasaran disimpan.'); window.rgOpen(id); });
+  };
+
+  // ── Slide (panel dan klien): satu daftar {t: judul, s: kalimat, b: isi} dari data yang sudah aman untuk klien ──
+  function rgSlides(jenis, d) {
+    if (!d) return [];
+    const out = [], add = (t, s, b, cls) => out.push({ t: t, s: s || '', b: b, c: cls || '' }), n1 = v => rgD(v);
+    const big = (k, v, u) => '<div class="sn"><span>' + h(k) + '</span><b class="num">' + h(v) + (u ? '<small>' + h(u) + '</small>' : '') + '</b></div>';
+    const ln = (ic, k, v) => '<div class="sl">' + icon(ic) + '<div><span>' + h(k) + '</span><b>' + h(v) + '</b></div></div>';
+    const goal = NUT_GOAL_LABEL[d.goal] || '';
+    if (jenis === 'hasil') {
+      add('Hasil asesmen gizi', d.nama, '<div class="sls">' + (goal ? ln('target', 'Tujuan', goal) : '') + (d.umur ? ln('user', 'Umur', d.umur + ' tahun') : '') + (d.kerja ? ln('briefcase', 'Pekerjaan', d.kerja) : '') + ln('calendar-days', 'Tanggal asesmen', cpDate(d.tgl)) + (d.oleh ? ln('salad', 'Dietisien', d.oleh) : '') + '</div>', 'cover');
+      const b = d.badan;
+      if (b.berat || b.tinggi) {
+        const pos = v => Math.max(1, Math.min(99, (v - 15) / 20 * 100)), z = [['Kurang', 15, 18.5], ['Normal', 18.5, 23], ['Lebih', 23, 25], ['Obesitas', 25, 35]];
+        add('Ukuran tubuh', b.bmi ? 'IMT ' + n1(b.bmi.value) + ': ' + (NUT_BMI_LABEL[b.bmi.kategori] || '').toLowerCase() + '.' : '', '<div class="sg">' + (b.berat ? big('Berat', n1(b.berat), 'kg') : '') + (b.tinggi ? big('Tinggi', n1(b.tinggi), 'cm') : '') + (b.pinggang ? big('Pinggang', n1(b.pinggang), 'cm') : '') + (b.lengan ? big('Lengan', n1(b.lengan), 'cm') : '') + '</div>' +
+          (b.bmi ? '<div class="sb"><p>Indeks massa tubuh</p><div class="sz">' + z.map((q, i) => '<i class="z' + i + '" style="flex:' + (q[2] - q[1]) + '"></i>').join('') + '<em style="left:' + pos(b.bmi.value) + '%"><b class="num">' + n1(b.bmi.value) + '</b></em></div><div class="szt">' + z.map(q => '<span style="flex:' + (q[2] - q[1]) + '">' + q[0] + '</span>').join('') + '</div></div>' : '') +
+          (b.whtr ? '<div class="sb"><p>Pinggang dibanding tinggi</p><div class="sz w"><i class="z1" style="flex:50"></i><i class="z3" style="flex:50"></i><em style="left:' + Math.max(2, Math.min(98, (b.whtr.value - .3) / .4 * 100)) + '%"><b class="num">' + rgD(b.whtr.value, 2) + '</b></em></div><div class="szt"><span style="flex:50">Baik, di bawah 0,5</span><span style="flex:50">Perlu diturunkan</span></div></div>' : '') +
+          (b.rentang && b.bmi && b.bmi.kategori !== 'normal' ? '<p class="sx">Rentang berat normal untuk tinggi ini: <b>' + n1(b.rentang[0]) + '–' + n1(b.rentang[1]) + ' kg</b></p>' : ''));
+      }
+      const k = d.komp;
+      if (k) add('Komposisi tubuh', 'Dari timbangan komposisi tubuh.', '<div class="sbars">' + [['Lemak', k.lemak], ['Otot', k.otot], ['Air', k.air]].filter(x => x[1]).map(x => '<div class="sbar"><p><span>' + x[0] + '</span><b class="num">' + n1(x[1]) + '<small>%</small></b></p><i><u style="width:' + Math.min(100, x[1]) + '%"></u></i>' + (k.kg ? '<em>Sekitar ' + n1(x[1] * k.kg / 100) + ' kg</em>' : '') + '</div>').join('') + '</div>');
+      const s = d.sehat, hs = [];
+      if (s.ptm.length || s.ptmNone) hs.push(ln('heart-pulse', 'Riwayat penyakit', s.ptm.concat(s.lain).join(', ') || 'Tidak ada'));
+      else if (s.lain.length) hs.push(ln('heart-pulse', 'Riwayat penyakit', s.lain.join(', ')));
+      if (s.alergi.length || s.alergiNone) hs.push(ln('circle-alert', 'Alergi makanan', s.alergi.join(', ') || 'Tidak ada'));
+      if (s.hindari) hs.push(ln('ban', 'Dihindari', s.hindari));
+      if (s.obat) hs.push(ln('pill', 'Obat dan suplemen', s.obat));
+      if (hs.length) add('Kesehatan', 'Ini ikut menentukan pilihan makanan.', '<div class="sls">' + hs.join('') + '</div>');
+      if (d.lab.length) {
+        const L = {}; d.lab.forEach(x => { L[x.k] = x; });
+        const cells = d.lab.filter(x => x.k !== 'diastolik').map(x => x.k === 'sistolik' ? big('Tensi', x.v + (L.diastolik ? '/' + L.diastolik.v : ''), 'mmHg') : big(x.l, n1(x.v), x.u)).join('');
+        add('Tensi dan hasil lab', d.labTgl ? 'Pemeriksaan ' + cpDate(d.labTgl) + '.' : '', '<div class="sg">' + cells + '</div>');
+      }
+      if (d.ffq.length) add('Seberapa sering dimakan', 'Makin panjang batangnya, makin sering.', '<div class="sf">' + d.ffq.slice().sort((a, c) => c.v - a.v).map(x => '<div><span>' + h(x.l) + '</span><i>' + [1, 2, 3, 4, 5].map(i => '<u' + (i <= x.v ? ' class="on"' : '') + '></u>').join('') + '</i><em>' + h(x.t) + '</em></div>').join('') + '</div>');
+      if (d.biasa.length) add('Kebiasaan sehari-hari', '', '<div class="sls two">' + d.biasa.map(x => ln(AG_ICON[x.k] || 'coffee', x.l, String(x.v))).join('') + '</div>');
+      if (d.recall.length) add('Makan dalam 24 jam', '', '<div class="sls two">' + d.recall.map(x => ln(AG_ICON[x.k] || 'clock', x.l, String(x.v))).join('') + '</div>');
+      if (d.temuan.length) add('Temuan utama', 'Ini yang akan kita perbaiki.', '<ol class="so">' + d.temuan.map(x => '<li>' + h(x) + '</li>').join('') + '</ol>');
+      return out;
+    }
+    const c = d.hitung, dif = c.kal - c.tdee, top = Math.max(c.tdee, c.kal);
+    add('Rencana diet', d.nama, '<div class="sls">' + (goal ? ln('target', 'Tujuan', goal) : '') + ln('flame', 'Target harian', rgN(c.kal) + ' kkal') + ln('calendar-days', 'Tanggal', cpDate(d.tgl)) + (d.oleh ? ln('salad', 'Dietisien', d.oleh) : '') + '</div>', 'cover');
+    if (d.diag.length) add('Yang perlu diperbaiki', 'Kesimpulan dari hasil asesmen.', '<ol class="so big">' + d.diag.map(x => '<li><b>' + h(x.n) + '</b><span>' + h(x.t) + '</span></li>').join('') + '</ol>');
+    const bar = (l, v, sub, on) => '<div class="sbar' + (on ? ' on' : '') + '"><p><span>' + l + '</span><b class="num">' + rgN(v) + '<small>kkal</small></b></p><i><u style="width:' + Math.round(v / top * 100) + '%"></u></i><em>' + sub + '</em></div>';
+    add('Kebutuhan energi', 'Kalori untuk menjaga berat yang sekarang.', '<div class="sbars">' + bar('Saat istirahat', c.bmr, 'Untuk bernapas, berpikir dan menjaga suhu tubuh') + bar('Dengan aktivitas', c.tdee, 'Ditambah kerja, latihan dan gerak harian', true) + '</div>');
+    add('Target kalori', dif < 0 ? 'Lebih sedikit dari kebutuhan, supaya berat turun bertahap.' : dif > 0 ? 'Lebih banyak dari kebutuhan, untuk membangun tubuh.' : 'Sama dengan kebutuhan, untuk menjaga berat.',
+      '<div class="shero"><b class="num">' + rgN(c.kal) + '</b><span>kkal per hari</span></div>' + (Math.abs(dif) >= 10 ? '<div class="sg">' + big('Perubahan', rgSign(Math.round(dif / c.tdee * 1000) / 10, '%')) + big('Per hari', rgSign(dif, ''), 'kkal') + '</div>' : '') + '<div class="sbars">' + bar('Kebutuhan', c.tdee, '') + bar('Target', c.kal, '', true) + '</div>');
+    const tot = c.protein * 4 + c.lemak * 9 + c.karbo * 4 || 1, mac = (i, l, g, per, u) => '<div class="sm m' + i + '"><span>' + l + '</span><b class="num">' + rgN(g) + '<small>g</small></b><em>' + Math.round(g * per / tot * 100) + '% kalori</em><p>' + u + '</p></div>';
+    add('Protein, lemak, karbo', 'Pembagian dari ' + rgN(c.kal) + ' kkal per hari.', '<div class="rg-mx">' + rgMix(c.protein, c.lemak, c.karbo) + '</div><div class="sms">' + mac(0, 'Protein', c.protein, 4, 'Telur, ikan, ayam, tahu, tempe') + mac(1, 'Lemak', c.lemak, 9, 'Ikan, kacang, alpukat, minyak') + mac(2, 'Karbo', c.karbo, 4, 'Nasi, kentang, ubi, buah') + '</div>');
+    const s = d.sasaran;
+    if (s) add('Sasaran', 'Sampai ' + cpDate(s.tgl) + '.', '<div class="sts">' + [['berat', 'Berat', 'kg'], ['pinggang', 'Pinggang', 'cm'], ['lemak', 'Lemak tubuh', '%']].filter(x => s[x[0]]).map(x => '<div class="st"><span>' + x[1] + '</span><p>' + (s.dari[x[0]] ? '<i class="num">' + n1(s.dari[x[0]]) + '</i>' + icon('arrow-right') : '') + '<b class="num">' + n1(s[x[0]]) + '<small>' + x[2] + '</small></b></p></div>').join('') + '</div>');
+    return out;
+  }
+  const rgs = { j: '', at: 0, l: [], mine: false };
+  window.rgPlay = function (j, keep) { rgs.j = j; rgs.mine = false; if (!keep) rgs.at = 0; rgsLoad(); openSheet('sheet-rgs'); };
+  window.rgMine = function (j) { rgs.j = j; rgs.mine = true; rgs.at = 0; rgsLoad(); openSheet('sheet-rgs'); };
+  function rgsLoad() {
+    const d = rgs.mine ? ((window.myPaparan || []).find(x => x.jenis === rgs.j) || {}).data : (rgAdmin[rgv.id] || { slides: {} }).slides[rgs.j];
+    rgs.l = rgSlides(rgs.j, d); rgs.at = Math.max(0, Math.min(rgs.at, rgs.l.length - 1)); rgsDraw();
+  }
+  function rgsReload() { if (!rgs.mine) rgsLoad(); }
+  function rgsDraw() {
+    const s = rgs.l[rgs.at], n = rgs.l.length; if (!s) return;
+    setHTML('rgs-stage', '<article class="rgs ' + s.c + '"><header class="gfx-kontur"><p class="rgs-n num">' + (rgs.at + 1) + '</p><div><h2>' + h(s.t) + '</h2>' + (s.s ? '<p>' + h(s.s) + '</p>' : '') + '</div></header><div class="rgs-b">' + s.b + '</div></article>');
+    const ib = (ic, t, js, off) => '<button type="button" class="icon-btn plain" aria-label="' + t + '"' + (off ? ' disabled' : '') + ' onclick="' + js + '">' + icon(ic) + '</button>';
+    setHTML('rgs-bar', ib('x', 'Tutup', 'window.rgsClose()') + '<span class="rgs-t truncate">' + RG_NM[rgs.j] + '</span>' + (!rgs.mine && rgs.j === 'rencana' ? '<button type="button" class="rgs-e" onclick="window.rgcOpen(true)">' + icon('pencil') + 'Ubah angka</button>' : '') +
+      (document.fullscreenEnabled ? '<span class="only-desktop">' + ib(document.fullscreenElement ? 'minimize' : 'maximize', 'Layar penuh', 'window.rgsFull()') + '</span>' : '') + ib('chevron-left', 'Slide sebelumnya', 'window.rgsGo(-1)', !rgs.at) + '<span class="rgs-c num">' + (rgs.at + 1) + ' / ' + n + '</span>' + ib('chevron-right', 'Slide berikutnya', 'window.rgsGo(1)', rgs.at === n - 1));
+    $('rgs-stage').scrollTop = 0;
+  }
+  window.rgsGo = function (s) { const to = rgs.at + s; if (to < 0 || to >= rgs.l.length) return; rgs.at = to; rgsDraw(); };
+  const rgsOn = () => ui.sheetOn && !$('sheet-rgs').classList.contains('hide');
+  window.rgsClose = function () { if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); if (rgs.mine) window.closeModal(); else window.rgOpen(rgv.id); };
+  window.rgsFull = function () { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () {}); };
+  document.addEventListener('fullscreenchange', function () { if (rgsOn()) rgsDraw(); });
+  document.addEventListener('keydown', function (e) {
+    if (!rgsOn() || e.altKey || e.ctrlKey || e.metaKey) return;
+    const s = { ArrowRight: 1, PageDown: 1, ' ': 1, ArrowLeft: -1, PageUp: -1 }[e.key];
+    if (!s || (e.key === ' ' && e.target.closest && e.target.closest('button'))) return;
+    e.preventDefault(); window.rgsGo(s);
+  });
+  (function () {
+    const st = $('rgs-stage'); if (!st) return;
+    let x = 0, y = 0;
+    st.addEventListener('touchstart', function (e) { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
+    st.addEventListener('touchend', function (e) { const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) window.rgsGo(dx < 0 ? 1 : -1); }, { passive: true });
+  })();
+
+  // Klien: kartu "Dari dietisien" di tab Makan.
+  window.rgMineHtml = function () {
+    const l = window.myPaparan || []; if (!l.length) return '';
+    return '<div class="card todo cp-todo" id="rg-mine">' + l.map(x => '<button type="button" class="todo-row" onclick="window.rgMine(\'' + h(x.jenis) + '\')"><span class="cp-todo-ic" aria-hidden="true">' + icon('presentation') + '</span><span class="todo-txt"><span class="todo-title">' + RG_NM[x.jenis] + '</span><span class="todo-sub">' + h([x.data.oleh, cpDate(x.tgl)].filter(Boolean).join(' · ')) + '</span></span><span class="todo-act">Lihat</span></button>').join('') + '</div>';
   };
 })();
 </script>

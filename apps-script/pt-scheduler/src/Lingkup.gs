@@ -82,6 +82,7 @@ const COACH_FNS = {
   getClientNutrition: ['m'],
   saveClientNutrition: ['m', 'x'],
   decideNutritionAdvice: ['m', 'x', 'x'],
+  previewNutPlan: ['m', 'x'], saveNutPlan: ['m', 'x', 'x'],   // Fase AT: bagian yang boleh ditulis coach dijaga di RencanaGizi.gs
   getClientFoodLog: ['m', 'x'],
   logClientFood: ['m', 'x'],
   deleteClientFood: ['m', 'x', 'x'],
