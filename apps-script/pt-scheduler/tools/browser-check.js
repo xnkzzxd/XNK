@@ -1798,6 +1798,14 @@ async function contrastReport(page) {
     check((await own.page.locator('#dash-open').count()) === 1, 'owner: Atur dashboard is in Pengaturan → Tampilan');
     noErrors(own.errors);
     await own.context.close();
+    // A coach PIN login works only through doPost (deny by default, src/Lingkup.gs), so the old google.script.run
+    // bridge must refuse it; the coach's own layout can only be checked in fetch mode.
+    if (RPC_MODE !== 'fetch') {
+      let refused = '';
+      try { env.call('getAdminBootstrap', coachTok); } catch (e) { refused = e.message; }
+      check(!!refused, 'coach login: refused outside doPost (' + refused + ')');
+      return;
+    }
     const co = await openPage(browser, env, '/Index', [], { xnk_admin_token: coachTok }, { wait: 1800 });
     await co.page.waitForFunction(() => (window.coaches || []).length && window.adminMe, null, { timeout: 8000 }).catch(() => {});
     await co.page.evaluate(() => { window.openCoachProfile('C-1'); });
