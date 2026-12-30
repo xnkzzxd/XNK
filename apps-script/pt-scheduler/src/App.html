@@ -1391,7 +1391,7 @@
 
   // [id, ikon, judul, kelompok, kata cari]. Kelompok = jarak di daftar (ala macOS), tanpa judul kelompok.
   const SET_SECTIONS = [
-    ['tampilan', 'sun-moon', 'Tampilan', 0, 'tema gelap terang fitur klien bahasa mata uang'],
+    ['tampilan', 'sun-moon', 'Tampilan', 0, 'tema gelap terang fitur klien bahasa mata uang dashboard kartu susunan urutan'],
     ['akun', 'user-round', 'Akun', 0, 'keluar unduh data langganan paket coach aplikasi pasang perbarui android versi bantuan chat tanya'],
     ['keamanan', 'lock', 'Keamanan', 0, 'pin sandi login sesi kunci passkey sidik jari wajah'],
     ['paket', 'package', 'Paket & Harga', 1, 'harga kategori urutan'],
@@ -1465,6 +1465,7 @@
     tampilan: function () {
       return '<div class="card-flat stack"><span class="label">Tema tampilan</span><div class="seg" id="theme-seg-2" role="radiogroup" aria-label="Tema"></div>' +
         '<p class="hint">Tersimpan di perangkat ini saja.</p></div>' +
+        window.dashRowHtml() +   // T-3830: Atur dashboard
         (window.langCardHtml ? window.langCardHtml() : '') +   // Fase AM
         (window.unitCardHtml ? window.unitCardHtml() : '') +   // Fase AM: satuan
         (window.curCardHtml ? window.curCardHtml() : '') +   // Fase AM: mata uang
@@ -2951,7 +2952,7 @@
     try {
       _lsSet(ADMIN_CACHE_KEY, JSON.stringify({
         members: window.members, schedules: window.schedules.filter(s => !window.isTmpId(s.id)), coaches: window.coaches,
-        priceList: window.priceListData, taskSummary: window.taskSummary, renewals: window.renewals || [], holds: (window.holds || []).filter(x => !window.isTmpId(x.id)), lockOn: window.lockOn === true, passkey: window.adminPasskey || null, at: Date.now()
+        priceList: window.priceListData, taskSummary: window.taskSummary, renewals: window.renewals || [], holds: (window.holds || []).filter(x => !window.isTmpId(x.id)), lockOn: window.lockOn === true, passkey: window.adminPasskey || null, dash: window.dashLayout || null, at: Date.now()
       }));
     } catch (e) {}
     window.offlineSnapSoon();
@@ -2969,11 +2970,12 @@
       window.holds = Array.isArray(c.holds) ? c.holds : [];   // Fase AD1 (tanpa catatan)
       window.lockOn = c.lockOn === true;   // Fase AH
       window.adminPasskey = c.passkey || null;   // T-3700
+      window.dashLayout = c.dash || null;   // T-3830
       adminCopyAt = Number(c.at) || 0;
       return true;
     } catch (e) { return false; }
   }
-  function clearAdminCache() { _lsSet('xnk_admin_me', null); window.adminMe = null; _lsSet('xnk_admin_plan', null); window.adminPlan = null; window.adminPasskey = null; window.offlineClear(); window.aqForget(); window.clientInsight = {}; _lsSet(ADMIN_CACHE_KEY, null); _lsSet('xnk_settings_cache', null); if (window.clearClientCache) window.clearClientCache(); if (window.clearFinCache) window.clearFinCache(); if (window.clearCareCache) window.clearCareCache(); if (window.clearNutCache) window.clearNutCache(); if (window.wlForget) window.wlForget('admin'); if (window.pbForget) window.pbForget(); if (window.obForget) window.obForget('admin'); if (window.liveStop) window.liveStop(); if (window.planBandDraw) window.planBandDraw(); if (window.posterForget) window.posterForget(); }
+  function clearAdminCache() { _lsSet('xnk_admin_me', null); window.adminMe = null; _lsSet('xnk_admin_plan', null); window.adminPlan = null; window.adminPasskey = null; window.dashLayout = null; window.offlineClear(); window.aqForget(); window.clientInsight = {}; _lsSet(ADMIN_CACHE_KEY, null); _lsSet('xnk_settings_cache', null); if (window.clearClientCache) window.clearClientCache(); if (window.clearFinCache) window.clearFinCache(); if (window.clearCareCache) window.clearCareCache(); if (window.clearNutCache) window.clearNutCache(); if (window.wlForget) window.wlForget('admin'); if (window.pbForget) window.pbForget(); if (window.obForget) window.obForget('admin'); if (window.liveStop) window.liveStop(); if (window.planBandDraw) window.planBandDraw(); if (window.posterForget) window.posterForget(); }
 
   // Bagian utama dimuat dulu; riwayat transaksi, PR, perpanjangan, pengaturan
   // dan omzet menyusul setelah layar tampil.
@@ -3072,6 +3074,7 @@
       if (b && window.setMovePause) window.setMovePause(b.pause, 'admin');   // T-3133
       if (b) window.adminPasskey = b.passkey || null;   // T-3700: null = mati; {hosts, n}
       if (b && b.me) window.setAdminMe(b.me);           // Fase AE
+      if (b && 'dash' in b && !window.wqStale(snap)) window.dashLayout = b.dash;   // T-3830: susunan Dashboard
       if (b && 'plan' in b && window.setAdminPlan) window.setAdminPlan(b.plan);   // Fase AF
       if (b && Array.isArray(b.holds) && !window.wqStale(snap)) window.holds = b.holds;   // Fase AD1
       if (b && 'dataRequests' in b && !window.wqStale(snap)) window.dataReqs = b.dataRequests;   // T-3187 (tidak disimpan di salinan admin)
@@ -3574,28 +3577,28 @@
     html += window.gcReqCardHtml();   // permintaan ganti coach (pemilik)
     html += window.dqCardHtml ? window.dqCardHtml() : '';   // T-3187: hapus akun / perbaikan data yang menunggu
 
-    // Sesi berikutnya (kartu hitam)
-    html += '<div class="span-5">' + nextSessionCard(next) + '</div>';
+    // Kartu yang bisa dimatikan dan dipindah (T-3830); susunannya di part 58 (dashGridHtml). Bawaan = seperti dulu.
+    const card = {};
+    card.next = nextSessionCard(next);
 
     // KPI
-    html += '<div class="span-7"><div class="kpi-grid five">' +
-      kpi('users', 'Klien aktif', 'kpi-clients', active, window.members.length + ' klien terdaftar') +
-      kpi('calendar-check', 'Sesi hari ini', 'kpi-today', todays.filter(isBooked).length, todays.filter(isDone).length + ' sudah selesai') +
-      kpi('calendar-range', 'Sesi minggu ini', 'kpi-week', weekCount, 'Senin – Minggu') +
-      kpi('circle-check', 'Tingkat selesai', 'kpi-rate', rate, 'dari ' + past.length + ' sesi yang sudah lewat', '%') +
-      '<div class="kpi ink wide" id="kpi-revenue-tile"></div>' +
-      '</div></div>';
+    card.tiles = dashTilesHtml([
+      ['t:clients', kpi('users', 'Klien aktif', 'kpi-clients', active, window.members.length + ' klien terdaftar')],
+      ['t:today', kpi('calendar-check', 'Sesi hari ini', 'kpi-today', todays.filter(isBooked).length, todays.filter(isDone).length + ' sudah selesai')],
+      ['t:week', kpi('calendar-range', 'Sesi minggu ini', 'kpi-week', weekCount, 'Senin – Minggu')],
+      ['t:rate', kpi('circle-check', 'Tingkat selesai', 'kpi-rate', rate, 'dari ' + past.length + ' sesi yang sudah lewat', '%')],
+      ['t:money', '<div class="kpi ink wide" id="kpi-revenue-tile"></div>']
+    ]);
 
     // Timeline hari ini
-    html += '<div class="span-7 card"><div class="section-head"><div><h3 class="section-title">Hari ini</h3><p class="li-sub">' + todays.length + ' sesi · ' + h(fmtDate(now, { day: 'numeric', month: 'long' })) + '</p></div>' +
+    card.today = '<div class="card"><div class="section-head"><div><h3 class="section-title">Hari ini</h3><p class="li-sub">' + todays.length + ' sesi · ' + h(fmtDate(now, { day: 'numeric', month: 'long' })) + '</p></div>' +
       '<button type="button" class="link-btn" onclick="window.navigate(\'calendar\')">Kalender ' + icon('arrow-right', 'style="width:14px;height:14px"') + '</button></div>' +
       (todays.length ? '<div class="timeline stagger">' + todays.map(s => sessionItem(s, { actions: true, highlight: next && s.id === next.id })).join('') + '</div>'
         : emptyState('coffee', 'Tidak ada sesi hari ini', 'Waktu yang pas untuk follow-up klien.', '<button type="button" class="btn btn-secondary btn-sm" onclick="window.quickAction(\'booking\')">' + icon('plus') + 'Buat booking</button>')) +
       '</div>';
 
     // Booking baru + perlu perhatian
-    html += '<div class="span-5 stack" style="gap:var(--gap)">';
-    html += '<div class="card"><div class="section-head"><div class="row"><h3 class="section-title">Booking baru</h3>' + (unread.length ? '<span class="pill solid num">' + unread.length + '</span>' : '') + '</div>' +
+    card.new = '<div class="card"><div class="section-head"><div class="row"><h3 class="section-title">Booking baru</h3>' + (unread.length ? '<span class="pill solid num">' + unread.length + '</span>' : '') + '</div>' +
       (unread.length ? '<button type="button" class="link-btn" onclick="window.markNotificationsRead()">Tandai dibaca</button>' : '') + '</div>' +
       (unread.length ? '<div class="list stagger">' + unread.slice(0, 4).map(function (s) {
         const d = new Date(s.start);
@@ -3603,7 +3606,7 @@
           '<span class="grow"><span class="li-title truncate" style="display:block">' + h(s.title) + '</span><span class="li-sub">' + h(fmtShort(d)) + ' · ' + fmtTime(d) + '</span></span><span class="dot pulse"></span></button>';
       }).join('') + '</div>' : emptyState('inbox', 'Semua sudah dibaca', 'Booking dari portal klien muncul di sini.')) + '</div>';
 
-    html += '<div class="card"><div class="section-head"><h3 class="section-title">Perlu perhatian</h3>' +
+    card.care = '<div class="card"><div class="section-head"><h3 class="section-title">Perlu perhatian</h3>' +
       '<button type="button" class="link-btn" onclick="window.navigate(\'coaches\')">Perawatan ' + icon('arrow-right', 'style="width:14px;height:14px"') + '</button>' +
       (attention.length > 4 ? '<button type="button" class="link-btn" onclick="window.setClientFilter(\'low\');window.navigate(\'clients\')">Lihat semua</button>' : '') + '</div>' +
       (attention.length ? '<div class="list stagger">' + attention.slice(0, 4).map(function (a) {
@@ -3611,11 +3614,10 @@
           '<span class="grow"><span class="li-title truncate" style="display:block">' + h(a.m.name) + '</span><span class="li-sub">' + h(a.reason) + '</span></span>' +
           '<button type="button" class="icon-btn" onclick="event.stopPropagation();window.attentionWa(\'' + h(a.m.id) + '\')" aria-label="Chat WhatsApp ' + h(a.m.name) + '">' + icon('message-circle') + '</button></div>';
       }).join('') + '</div>' : emptyState('shield-check', 'Semua klien aman', 'Tidak ada kuota yang hampir habis.')) + '</div>';
-    html += '</div>';
 
     // Statistik
     const statsOpen = window.innerWidth >= 1024 || ui.statsOpen;
-    html += '<div class="span-12 card collapse' + (statsOpen ? '' : ' closed') + '" id="stats-collapse">' +
+    card.stats = '<div class="span-12 card collapse' + (statsOpen ? '' : ' closed') + '" id="stats-collapse">' +
       '<button type="button" class="collapse-head" onclick="window.toggleStats()" aria-expanded="' + statsOpen + '"><div><h3 class="section-title">Statistik</h3><p class="li-sub">Tren booking, jam ramai, performa coach & paket</p></div>' + icon('chevron-down', 'class="chev"') + '</button>' +
       '<div class="collapse-body"><div><div class="grid" style="margin-top:16px">' +
         '<div class="dash-grid">' +
@@ -3628,13 +3630,14 @@
         '</div>' +
       '</div></div></div></div>';
 
+    html += dashGridHtml(card);
     html += '</div>';
     setHTML(el, html);
 
-    countUp($('kpi-clients'), active);
-    countUp($('kpi-today'), todays.filter(isBooked).length);
-    countUp($('kpi-week'), weekCount);
-    countUp($('kpi-rate'), rate, { format: v => v + '%' });
+    if ($('kpi-clients')) countUp($('kpi-clients'), active);
+    if ($('kpi-today')) countUp($('kpi-today'), todays.filter(isBooked).length);
+    if ($('kpi-week')) countUp($('kpi-week'), weekCount);
+    if ($('kpi-rate')) countUp($('kpi-rate'), rate, { format: v => v + '%' });
     renderRevenueKpi();
     renderWeeklyChart();
     renderLeaderboard();
@@ -3667,9 +3670,9 @@
     let body;
     if (!r) body = '<span class="skeleton" style="height:30px;width:60%;background:color-mix(in srgb,var(--on-ink) 14%,transparent)"></span><span class="kpi-note">Menghitung…</span>';
     else if (r.error) body = '<span class="kpi-value">–</span><span class="kpi-note">Belum bisa dimuat</span>';
-    else if (r.fin) body = '<span class="kpi-value" id="kpi-revenue">' + h(rupiahShort(r.o.masuk || 0)) + '</span><span class="kpi-note">Laba ' + h(rupiahShort(r.o.laba || 0)) + ' · tunggakan ' + h(rupiahShort(r.o.tunggakan || 0)) + '</span>';
-    else body = '<span class="kpi-value" id="kpi-revenue">' + h(rupiahShort(r.total || 0)) + '</span><span class="kpi-note">' + Math.round((r.share || 0.65) * 100) + '% dari harga paket · ' + (r.count || 0) + ' pembelian/perpanjangan</span>';
-    el.innerHTML = '<div class="row-between"><span class="kpi-label">' + (r && r.fin ? 'Keuangan bulan ini' : 'Pendapatan paket') + ' · ' + h(month) + '</span><span class="kpi-icon">' + icon('wallet') + '</span></div>' + body;
+    else if (r.fin) body = '<span class="kpi-value" id="kpi-revenue">' + h(dashRp(r.o.masuk || 0)) + '</span><span class="kpi-note">Laba ' + h(dashRp(r.o.laba || 0)) + ' · tunggakan ' + h(dashRp(r.o.tunggakan || 0)) + '</span>';
+    else body = '<span class="kpi-value" id="kpi-revenue">' + h(dashRp(r.total || 0)) + '</span><span class="kpi-note">' + Math.round((r.share || 0.65) * 100) + '% dari harga paket · ' + (r.count || 0) + ' pembelian/perpanjangan</span>';
+    el.innerHTML = '<div class="row-between"><span class="kpi-label">' + (r && r.fin ? 'Keuangan bulan ini' : 'Pendapatan paket') + ' · ' + h(month) + '</span>' + dashEyeHtml() + '</div>' + body;
     el.onclick = r && r.fin ? window.finGo : null;
     el.style.cursor = r && r.fin ? 'pointer' : '';
     paintIcons();
@@ -6342,6 +6345,25 @@
   // ── Beranda Coach (E3): hari ini, target, statistik ─────────────────────────
   window._hub = null;
   const rupiah = n => curIdr() ? 'Rp ' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : fmtCur(n);
+  // Dipakai Beranda Coach dan kartu tambahan di Dashboard (T-3830). Rupiah ikut tombol mata.
+  function hubTargetRows(hub) {
+    return hub.targets.map(function (t) {
+      const pct = Math.min(100, Math.round(t.actual / t.goal * 100));
+      const val = t.key === 'pendapatan' ? frRp(t.actual) + ' / ' + frRp(t.goal) : t.actual + ' / ' + t.goal;
+      return '<div class="stack" style="gap:4px"><div class="row-between"><span>' + h(t.label) + '</span><span class="num" style="font-weight:700">' + h(val) + '</span></div>' +
+        '<div style="height:8px;border-radius:99px;background:var(--border);overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--ink)"></div></div>' +
+        (t.key === 'klienAktif' ? '' : '<span class="li-sub">' + (t.onPace ? 'Di jalur' : 'Kurang dari jalur (' + (t.key === 'pendapatan' ? frRp(t.pace) : t.pace) + ' sejauh ini)') + '</span>') + '</div>';
+    }).join('');
+  }
+  function hubWorkoutRows(hub) {
+    return hub.workouts.map(function (x) {
+        const meta = [h(pgLabel(x.tanggal)), h(x.hari || 'Latihan bebas')];
+        if (x.durasi) meta.push(Math.round(x.durasi / 60) + ' mnt');
+        if (x.oleh === 'admin') meta.push('dicatat coach');
+        return '<button type="button" class="list-item interactive" style="min-height:52px;text-align:left;gap:8px" onclick="window.openProfile(\'' + h(x.memberId) + '\')"><span class="grow" style="min-width:0"><span class="truncate" style="display:block">' + h(x.name) + '</span><span class="li-sub truncate" style="display:block">' + meta.join(' · ') + '</span></span>' +
+          (x.rasa ? '<span aria-label="Rasa ' + x.rasa + ' dari 5" style="font-size:20px">' + WL_FACES[x.rasa - 1][0] + '</span>' : '') + '</button>';
+      }).join('');
+  }
   function hubHtml(hub) {
     let html = '<div class="stack" style="gap:16px;margin-bottom:16px">';
     html += '<div class="card-flat stack" style="gap:6px"><div class="row-between"><p class="eyebrow">Hari ini</p><span class="li-sub">' + hub.today.length + ' sesi</span></div>';
@@ -6359,26 +6381,14 @@
         hub.feedback.recent.map(r => '<div class="row-between" style="min-height:44px;gap:8px"><span style="min-width:0"><span class="truncate" style="display:block">' + h(r.name) + '</span>' + (r.komentar ? '<span class="li-sub truncate" style="display:block">' + h(r.komentar) + '</span>' : '') + '</span><span class="num" aria-label="' + r.bintang + ' bintang">' + starsText(r.bintang) + '</span></div>').join('') + '</div>';
     }
     if (hub.workouts && hub.workouts.length) {
-      html += '<div class="card-flat stack" style="gap:4px"><p class="eyebrow">Latihan klien (7 hari)</p>' + hub.workouts.map(function (x) {
-        const meta = [h(pgLabel(x.tanggal)), h(x.hari || 'Latihan bebas')];
-        if (x.durasi) meta.push(Math.round(x.durasi / 60) + ' mnt');
-        if (x.oleh === 'admin') meta.push('dicatat coach');
-        return '<button type="button" class="list-item interactive" style="min-height:52px;text-align:left;gap:8px" onclick="window.openProfile(\'' + h(x.memberId) + '\')"><span class="grow" style="min-width:0"><span class="truncate" style="display:block">' + h(x.name) + '</span><span class="li-sub truncate" style="display:block">' + meta.join(' · ') + '</span></span>' +
-          (x.rasa ? '<span aria-label="Rasa ' + x.rasa + ' dari 5" style="font-size:20px">' + WL_FACES[x.rasa - 1][0] + '</span>' : '') + '</button>';
-      }).join('') + '</div>';
+      html += '<div class="card-flat stack" style="gap:4px"><p class="eyebrow">Latihan klien (7 hari)</p>' + hubWorkoutRows(hub) + '</div>';
     }
     html += pgHubHtml(hub.programAuto);
     html += window.holdHubHtml(hub.holds);   // Fase AD1
     if (hub.nutrition && hub.nutrition.length) html += '<div class="card-flat stack" id="hub-nutrition" style="gap:8px"><div class="row-between"><p class="eyebrow">Saran target gizi</p><span class="li-sub">' + hub.nutrition.length + '</span></div>' + hub.nutrition.map(function (a) { return nutAdviceRow(a, true); }).join('') + '</div>';
     html += '<div class="card-flat stack" style="gap:8px"><div class="row-between"><p class="eyebrow">Target bulan ini</p><button type="button" class="btn btn-secondary btn-sm" onclick="window.openTargetsSheet()">' + (hub.targets.length ? 'Ubah' : 'Atur target') + '</button></div>';
     if (!hub.targets.length) html += '<p class="li-sub">Belum ada target. Atur target sesi, klien, atau pendapatan.</p>';
-    html += hub.targets.map(function (t) {
-      const pct = Math.min(100, Math.round(t.actual / t.goal * 100));
-      const val = t.key === 'pendapatan' ? rupiah(t.actual) + ' / ' + rupiah(t.goal) : t.actual + ' / ' + t.goal;
-      return '<div class="stack" style="gap:4px"><div class="row-between"><span>' + h(t.label) + '</span><span class="num" style="font-weight:700">' + h(val) + '</span></div>' +
-        '<div style="height:8px;border-radius:99px;background:var(--border);overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--ink)"></div></div>' +
-        (t.key === 'klienAktif' ? '' : '<span class="li-sub">' + (t.onPace ? 'Di jalur' : 'Kurang dari jalur (' + (t.key === 'pendapatan' ? rupiah(t.pace) : t.pace) + ' sejauh ini)') + '</span>') + '</div>';
-    }).join('') + '</div>';
+    html += hubTargetRows(hub) + '</div>';
     const st = hub.stats;
     html += '<div class="kv"><div><p class="k">Minggu ini</p><p class="v num">' + st.weekSessions + ' sesi · ' + st.weekHours + ' jam</p></div><div><p class="k">Bulan ini</p><p class="v num">' + st.monthSessions + ' sesi · ' + st.monthHours + ' jam</p></div>' +
       '<div><p class="k">Klien aktif</p><p class="v num">' + st.activeClients + '</p></div><div><p class="k">Streak</p><p class="v num">' + (st.streak ? '🔥 ' + st.streak + ' minggu' : '-') + '</p></div></div></div>';
@@ -6408,7 +6418,7 @@
     return html + '</div>';
   }
   function loadHub() {
-    const draw = function () { const w = $('hub-wrap'); if (w && window._hub) w.innerHTML = hubHtml(window._hub); if (window.rvHubDot) window.rvHubDot(window._hub); };
+    const draw = function () { const w = $('hub-wrap'); if (w && window._hub) w.innerHTML = hubHtml(window._hub); if (window.rvHubDot) window.rvHubDot(window._hub); dashHubDraw(); };
     draw();
     if (window._hub && Date.now() - (window._hubAt || 0) < 60000) return;
     adminCall('getCoachHub').then(function (hub) { window._hub = hub; window._hubAt = Date.now(); draw(); }).catch(function () {});
@@ -6423,7 +6433,7 @@
     e.preventDefault();
     const data = {};
     ['sesi', 'klienAktif', 'pendapatan', 'klienBaru'].forEach(function (k) { data[k] = $('tg-' + k).value.trim(); });
-    optimistic({ q: { mode: 'admin', fn: 'saveCoachTargets', args: [data] }, sheet: true, ok: 'Target disimpan.', label: 'Target', then: function () { loadHub(); } });
+    optimistic({ q: { mode: 'admin', fn: 'saveCoachTargets', args: [data] }, sheet: true, ok: 'Target disimpan.', label: 'Target', then: function () { window._hubAt = 0; loadHub(); } });
   };
 
 
@@ -9076,7 +9086,7 @@
       '<div class="btn-row"><button type="button" class="btn btn-primary" data-wa="' + h(c.phone) + '" onclick="window.sendToParentWA(this.getAttribute(\'data-wa\'),\'\')">' + icon('message-circle') + 'Chat WA</button>' +
       (window.isCoachRole() ? '' : '<button type="button" class="btn btn-outline" onclick="window.openEditCoachModal(\'' + h(c.id) + '\')">' + icon('pencil') + 'Ubah</button>') + '</div>' +
       (window.isCoachRole() ? '' : '<button type="button" class="btn btn-outline btn-block" onclick="window.coachPinOpen(\'' + h(c.id) + '\')">' + icon('key-round') + (c.hasPin ? 'Ganti PIN login coach' : 'Buat PIN login coach') + '</button>') +
-      (window.isCoachRole() ? (String(c.id) === String((window.adminMe || {}).coachId) ? window.pskRowHtml() : '') + '</div>' : (c.id === window.coachSelfId ? '<button type="button" class="btn btn-secondary btn-block" onclick="window.openCoachPreview()">' + icon('eye') + 'Lihat seperti klien</button>' : '') +
+      (window.isCoachRole() ? (String(c.id) === String((window.adminMe || {}).coachId) ? window.pskRowHtml() + window.dashRowHtml() : '') + '</div>' : (c.id === window.coachSelfId ? '<button type="button" class="btn btn-secondary btn-block" onclick="window.openCoachPreview()">' + icon('eye') + 'Lihat seperti klien</button>' : '') +
       (coachList().length > 1 ? (function () { const ix = coachList().findIndex(function (x) { return String(x.id) === String(c.id); }), n = coachList().length;
         return '<div class="btn-row">' + (ix > 0 ? '<button type="button" class="btn btn-outline" onclick="window.moveCoachUI(\'' + h(c.id) + '\',-1)">' + icon('arrow-up') + 'Naikkan urutan</button>' : '') +
           (ix < n - 1 ? '<button type="button" class="btn btn-outline" onclick="window.moveCoachUI(\'' + h(c.id) + '\',1)">' + icon('arrow-down') + 'Turunkan urutan</button>' : '') + '</div>'; })() : '') +
@@ -9714,7 +9724,7 @@
     return '<div class="span-12 card" id="renewals-card"><div class="section-head"><h3 class="section-title">Minta perpanjang</h3><span class="pill num">' + list.length + '</span></div><div class="list">' +
       list.map(function (r) {
         return '<div class="list-item" style="flex-wrap:wrap;gap:10px" data-renewal="' + h(r.id) + '"><div class="grow' + (window.gcRenewTo(r) ? ' gc-req' : '') + '" style="min-width:0"><p class="li-title truncate">' + h(r.name) + '</p>' +
-          '<p class="li-sub">' + h(r.packageName) + ' · ' + h(formatRp(r.harga)) + ' · ' + h(fmtShort(new Date(r.createdAt))) + '</p>' + window.gcRenewHtml(r) + '</div>' +
+          '<p class="li-sub">' + h(r.packageName) + ' · ' + h(frHidden() ? frRp(0) : formatRp(r.harga)) + ' · ' + h(fmtShort(new Date(r.createdAt))) + '</p>' + window.gcRenewHtml(r) + '</div>' +
           (window.gcRenewLocked(r) ? '<span class="li-sub">Menunggu pemilik</span></div>' : '<div class="row' + (window.gcRenewTo(r) ? ' gc-act' : '') + '" style="gap:8px"><button type="button" class="btn btn-outline" onclick="window.renewalDecide(\'' + h(r.id) + '\', false)">Tolak</button>' +
           '<button type="button" class="btn btn-primary" onclick="window.renewalDecide(\'' + h(r.id) + '\', true)">' + icon('check') + 'Setujui</button></div></div>');
       }).join('') + '</div><p class="hint" style="margin-top:8px">Setujui setelah pembayaran diterima: sesi klien direset sesuai paket dan transaksi dicatat.</p></div>';
@@ -19449,14 +19459,24 @@
   };
 
   // ── Beranda Coach: kartu ulasan di "Hari ini" dan tab "Ulasan" ──
-  window.rvHubCardHtml = function (rv) {
-    if (!rv || !rv.count) return '';
-    const head = '<div class="row-between"><p class="eyebrow">Ulasan klien' + (rv.unseen ? ' <span class="rv-dot" aria-label="' + rv.unseen + ' baru"></span>' : '') + '</p><span class="num" style="font-weight:800">' + (rv.avg != null ? '★ ' + rvFmt(rv.avg) + ' · ' : '') + rv.count + ' ulasan</span></div>';
+  function rvHubRows(rv) {
     let warn = '';
     if (rv.drop && rv.drop.down) warn += '<p class="rv-warn">' + icon('trending-down') + 'Rata-rata turun ' + rvFmt(rv.drop.before) + ' → ' + rvFmt(rv.drop.now) + ' (30 hari terakhir).</p>';
     const rows = (rv.recent || []).map(function (r) {
       return '<div class="row-between" style="min-height:44px;gap:8px"><span style="min-width:0"><span class="truncate" style="display:block">' + h(r.name || 'Klien') + '</span>' + (r.text ? '<span class="li-sub truncate" style="display:block">' + h(r.text) + '</span>' : '') + '</span><span class="num rv-stars" aria-label="' + rvFmt(r.stars) + ' bintang">' + rvStars(r.stars) + '</span></div>';
     }).join('');
+    return { warn: warn, rows: rows };
+  }
+  /** Kartu Ulasan di Dashboard (T-3830). */
+  window.rvDashHtml = function (rv) {
+    if (!rv || !rv.count) return '<p class="li-sub">Belum ada ulasan.</p>';
+    const x = rvHubRows(rv);
+    return '<p class="num" style="font-weight:800">' + (rv.avg != null ? '★ ' + rvFmt(rv.avg) + ' · ' : '') + rv.count + ' ulasan</p>' + x.warn + x.rows;
+  };
+  window.rvHubCardHtml = function (rv) {
+    if (!rv || !rv.count) return '';
+    const head = '<div class="row-between"><p class="eyebrow">Ulasan klien' + (rv.unseen ? ' <span class="rv-dot" aria-label="' + rv.unseen + ' baru"></span>' : '') + '</p><span class="num" style="font-weight:800">' + (rv.avg != null ? '★ ' + rvFmt(rv.avg) + ' · ' : '') + rv.count + ' ulasan</span></div>';
+    const x = rvHubRows(rv), warn = x.warn, rows = x.rows;
     return '<button type="button" class="card-flat stack rv-hub-card" id="hub-reviews" style="gap:4px;text-align:left;width:100%" onclick="window.coachTab(\'ulasan\')">' + head + warn + rows + '<span class="li-sub">Lihat laporan ulasan ' + icon('chevron-right', 'style="width:14px;height:14px;vertical-align:-2px"') + '</span></button>';
   };
   window.rvHubDot = function (hub) {
@@ -23777,7 +23797,7 @@ window.trDeep = function trDeep(v) {
   // Angka di layar Keuangan: tombol mata menggantinya dengan titik. Teks WA, formulir dan invoice tetap memakai finRp.
   function frRp(n) { return frHidden() ? (curIdr() ? 'Rp ' : '') + '•••' : finRp(n); }
   function frRpS(n) { return frHidden() ? (curIdr() ? 'Rp ' : '') + '•••' : finRpShort(n); }
-  window.frEye = function () { _lsSet('xnk_fin_eye', frHidden() ? null : '1'); finPaint(); };
+  window.frEye = function () { _lsSet('xnk_fin_eye', frHidden() ? null : '1'); finPaint(); if (window.dashEyeDraw) window.dashEyeDraw(); };
 
   // Pekerjaan. Tagihan yang buktinya sedang menunggu hanya muncul di "Cek bukti bayar" (jangan menagih yang sudah kirim bukti).
   function frJobs() {
@@ -24239,5 +24259,181 @@ window.trDeep = function trDeep(v) {
   if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
     navigator.serviceWorker.addEventListener('message', function (ev) { if (ev.data && ev.data.xnk === 'istirahat') window.istirahatDari(ev.data.op); });
   }
+
+  // ── Atur dashboard (T-3830, Zan 2026-12-30): matikan, tambah, dan urutkan kartu Dashboard; tombol mata untuk uang ──
+  // window.dashLayout = null (bawaan, sama seperti dulu) atau {o: urutan, h: dimatikan, a: ditambahkan}; disimpan per login
+  // di server (src/AturDashboard.gs, daftar yang sama). Kartu permintaan klien selalu di atas dan tidak ada di daftar ini.
+  const DASH_CARDS = ['next', 'tiles', 'today', 'new', 'care', 'stats', 'target', 'workouts', 'reviews'];
+  const DASH_EXTRA = ['target', 'workouts', 'reviews'];
+  const DASH_TILES = ['t:clients', 't:today', 't:week', 't:rate', 't:money'];
+  const DASH_NAME = {
+    next: 'Sesi berikutnya', tiles: 'Kotak angka', today: 'Hari ini', 'new': 'Booking baru', care: 'Perlu perhatian', stats: 'Statistik',
+    target: 'Target bulan ini', workouts: 'Latihan klien (7 hari)', reviews: 'Ulasan klien',
+    't:clients': 'Klien aktif', 't:today': 'Sesi hari ini', 't:week': 'Sesi minggu ini', 't:rate': 'Tingkat selesai', 't:money': 'Keuangan'
+  };
+  const DASH_WIDE = { tiles: 1, today: 1 }, DASH_FULL = { stats: 1 };   // PC: lebar 7 kolom / penuh; sisanya 5 kolom
+  const DASH_TALL = { next: 5, 'new': 4, care: 5, target: 3, workouts: 6, reviews: 4 };
+  const DASH_WK = 4;   // baris latihan di Dashboard; selengkapnya di Beranda Coach
+  window.dashLayout = window.dashLayout || null;
+
+  function dashOrder() {
+    const o = ((window.dashLayout || {}).o || []).filter(function (k) { return DASH_CARDS.indexOf(k) !== -1; });
+    return o.concat(DASH_CARDS.filter(function (k) { return o.indexOf(k) === -1; })).filter(dashHas);
+  }
+  /** Ada untuk login ini? Target bulanan milik pemilik; kotak uang coach hanya bila Keuangannya menyala. */
+  function dashHas(k) {
+    if (k === 'target') return !window.isCoachRole();
+    if (k === 't:money') return !window.isCoachRole() || !!(ui.revenue && ui.revenue.fin);
+    return true;
+  }
+  function dashOn(k) {
+    const d = window.dashLayout || {};
+    if (k === 'tiles') return DASH_TILES.some(function (t) { return dashHas(t) && dashOn(t); });
+    return DASH_EXTRA.indexOf(k) !== -1 ? (d.a || []).indexOf(k) !== -1 : (d.h || []).indexOf(k) === -1;
+  }
+
+  // ── Menggambar Dashboard ──────────────────────────────────────────────────
+  function dashTilesHtml(tiles) {
+    const on = tiles.filter(function (t) { return dashOn(t[0]); });
+    // Lengkap = kisi lama. Ada yang mati = kotak sisanya melebar, tidak pernah ada lubang.
+    return '<div class="kpi-grid five' + (on.length === tiles.length ? '' : ' dash-flex') + '">' + on.map(function (t) { return t[1]; }).join('') + '</div>';
+  }
+  /** Pure: baris PC. Kartu lebar + kartu kecil sebelahan; kartu kecil berurutan = 'cols' (dua kolom); sendirian = penuh. [[kelas, [kartu]]] */
+  function dashRows(keys) {
+    const out = [], small = function (k) { return k && !DASH_WIDE[k] && !DASH_FULL[k]; };
+    for (let i = 0; i < keys.length;) {
+      const k = keys[i], n = keys[i + 1];
+      if (small(k) && DASH_WIDE[n]) { out.push(['span-5', [k]], ['span-7', [n]]); i += 2; continue; }
+      if (DASH_WIDE[k] && small(n)) {
+        const two = k === 'today' && small(keys[i + 2]);
+        out.push(['span-7', [k]], ['span-5', two ? [n, keys[i + 2]] : [n]]);
+        i += two ? 3 : 2;
+        continue;
+      }
+      let e = i + 1;
+      if (small(k)) while (small(keys[e]) && !(DASH_WIDE[keys[e + 1]] && e - i > 1)) e++;
+      out.push([e - i > 1 ? 'cols' : 'span-12', keys.slice(i, e)]);
+      i = e;
+    }
+    return out;
+  }
+  /** Pure: bagi kartu kecil ke dua kolom, selalu ke kolom yang lebih pendek (DASH_TALL = kira-kira tingginya). */
+  function dashCols(keys) {
+    const c = [[], []], t = [0, 0];
+    keys.forEach(function (k) { const x = t[1] < t[0] ? 1 : 0; c[x].push(k); t[x] += DASH_TALL[k] || 4; });
+    return c;
+  }
+  function dashGridHtml(card) {
+    DASH_EXTRA.forEach(function (k) { card[k] = dashExtraHtml(k); });
+    const keys = dashOrder().filter(dashOn);
+    if (!keys.length) return '<div class="span-12 card">' + emptyState('layout-dashboard', 'Semua kartu dimatikan', '', '<button type="button" class="btn btn-secondary btn-sm" onclick="window.dashOpen()">Atur dashboard</button>') + '</div>';
+    return dashRows(keys).map(function (r) {
+      // HP: satu kolom menurut urutan pilihan (order); PC: dua kolom.
+      if (r[0] === 'cols') return '<div class="span-12 dash-cols">' + dashCols(r[1]).map(function (c) { return '<div class="dash-col">' + c.map(function (k) { return '<div class="dash-cell" style="order:' + r[1].indexOf(k) + '">' + card[k] + '</div>'; }).join('') + '</div>'; }).join('') + '</div>';
+      if (r[1].length > 1) return '<div class="' + r[0] + ' stack" style="gap:var(--gap)">' + r[1].map(function (k) { return card[k]; }).join('') + '</div>';
+      const k = r[1][0];
+      if (DASH_FULL[k]) return card[k];
+      if (k === 'next' || k === 'tiles') return '<div class="' + r[0] + '">' + card[k] + '</div>';
+      return card[k].replace('class="card', 'class="' + r[0] + ' card');
+    }).join('');
+  }
+  // Kartu dari Beranda Coach: isi dan baris yang sama, data hub yang sudah dimuat panel (tanpa panggilan baru).
+  function dashExtraHtml(k) {
+    const hub = window._hub, name = DASH_NAME[k];
+    const go = k === 'target' ? '<button type="button" class="link-btn" onclick="window.openTargetsSheet()">' + (hub && hub.targets.length ? 'Ubah' : 'Atur target') + '</button>'
+      : k === 'workouts' && hub && (hub.workouts || []).length > DASH_WK ? '<button type="button" class="link-btn" onclick="window.dashHub(\'klien\')">Lihat semua ' + icon('arrow-right', 'style="width:14px;height:14px"') + '</button>'
+      : k === 'reviews' ? '<button type="button" class="link-btn" onclick="window.dashHub(\'ulasan\')">Lihat semua ' + icon('arrow-right', 'style="width:14px;height:14px"') + '</button>' : '';
+    let body;
+    if (!hub) body = skel(3);
+    else if (k === 'target') body = hub.targets.length ? '<div class="stack" style="gap:12px">' + hubTargetRows(hub) + '</div>' : '<p class="li-sub">Belum ada target.</p>';
+    else if (k === 'workouts') body = (hub.workouts || []).length ? '<div class="list">' + hubWorkoutRows({ workouts: hub.workouts.slice(0, DASH_WK) }) + '</div>' : '<p class="li-sub">Belum ada latihan minggu ini.</p>';
+    else body = window.rvDashHtml(hub.reviews);
+    return '<div class="card" id="dash-' + k + '"><div class="section-head"><h3 class="section-title">' + name + '</h3>' + go + '</div>' + body + '</div>';
+  }
+  window.dashHub = function (tab) { window.navigate('coaches'); window.coachTab(tab); };
+  /** Data hub baru datang atau tombol mata ditekan: isi kartu tambahan saja yang digambar ulang. */
+  function dashHubDraw() {
+    DASH_EXTRA.forEach(function (k) {
+      const el = $('dash-' + k);
+      if (!el) return;
+      const t = document.createElement('div');
+      t.innerHTML = dashExtraHtml(k);
+      el.innerHTML = t.firstChild.innerHTML;
+    });
+    paintIcons();
+  }
+
+  // ── Tombol mata: sama dengan yang di Keuangan (xnk_fin_eye, per perangkat) ─────────────────────────────────────
+  function dashRp(n) { return frHidden() ? frRpS(0) : rupiahShort(n); }
+  function dashEyeHtml() {
+    const off = frHidden();
+    return '<button type="button" class="kpi-icon dash-eye" id="dash-eye" onclick="event.stopPropagation();window.frEye()" aria-pressed="' + off + '" aria-label="' + (off ? 'Tampilkan angka' : 'Sembunyikan angka') + '">' + icon(off ? 'eye-off' : 'eye') + '</button>';
+  }
+  window.dashEyeDraw = function () {
+    const had = document.activeElement && document.activeElement.id === 'dash-eye';
+    renderRevenueKpi();
+    if (had && $('dash-eye')) $('dash-eye').focus();
+    const rn = $('renewals-card');
+    if (rn) { const t = document.createElement('div'); t.innerHTML = renewalsCardHtml(); if (t.firstChild) rn.innerHTML = t.firstChild.innerHTML; }
+    const w = $('hub-wrap');
+    if (w && window._hub) w.innerHTML = hubHtml(window._hub);
+    dashHubDraw();
+  };
+
+  // ── Lembar Atur dashboard ─────────────────────────────────────────────────
+  // Pengaturan → Tampilan (pemilik) dan profil coach sendiri (login coach, yang tidak punya Pengaturan).
+  window.dashRowHtml = function () {
+    return '<div class="card-flat" data-tidy-skip><div class="row-between"><p class="li-title">Dashboard</p>' +
+      '<button type="button" class="btn btn-outline btn-sm" id="dash-open" onclick="window.dashOpen()">' + icon('layout-dashboard') + ' Atur</button></div></div>';
+  };
+  window.dashOpen = function () { dashDraw(); openSheet('sheet-dash'); };
+  function dashSwitch(k) {
+    return '<label class="toggle"><input type="checkbox" data-dash="' + k + '" onchange="window.dashSet(\'' + k + '\', this.checked)" aria-label="' + h(DASH_NAME[k]) + '"' + (dashOn(k) ? ' checked' : '') + '><span></span></label>';
+  }
+  function dashDraw() {
+    const keys = dashOrder(), arrow = function (k, i, d) {
+      const end = d < 0 ? i === 0 : i === keys.length - 1;
+      return '<button type="button" class="icon-btn plain" data-mv="' + k + '|' + d + '"' + (end ? ' disabled' : '') + ' onclick="window.dashMove(\'' + k + '\',' + d + ')" aria-label="' + (d < 0 ? 'Naikkan ' : 'Turunkan ') + h(DASH_NAME[k]) + '">' + icon(d < 0 ? 'arrow-up' : 'arrow-down') + '</button>';
+    };
+    $('dash-body').innerHTML = '<div class="dash-list"><div class="dash-row is-fixed"><span class="dash-lock">' + icon('lock') + '</span><span class="grow"><span class="li-title">Permintaan klien</span><span class="li-sub">Selalu di atas</span></span></div>' +
+      keys.map(function (k, i) {
+        return '<div class="dash-row">' + arrow(k, i, -1) + arrow(k, i, 1) + '<span class="grow li-title">' + h(DASH_NAME[k]) + '</span>' + (k === 'tiles' ? '' : dashSwitch(k)) + '</div>' +
+          (k === 'tiles' ? '<div class="dash-sub">' + DASH_TILES.filter(dashHas).map(function (t) { return '<div class="dash-row"><span class="grow">' + h(DASH_NAME[t]) + '</span>' + dashSwitch(t) + '</div>'; }).join('') + '</div>' : '');
+      }).join('') + '</div>' +
+      '<button type="button" class="btn btn-ghost btn-block" id="dash-reset"' + (window.dashLayout ? '' : ' disabled') + ' onclick="window.dashReset()">' + icon('rotate-ccw') + 'Kembalikan ke awal</button>';
+    paintIcons();
+  }
+  function dashSave(next) {
+    const was = window.dashLayout;
+    // Sama dengan bawaan = null, seperti di server.
+    if (next && !next.h.length && !next.a.length && next.o.join() === DASH_CARDS.join()) next = null;
+    window.dashLayout = next;
+    saveAdminCache();
+    const paint = function () { if ($('dash-reset')) dashDraw(); window.renderDashboard(); };
+    paint();
+    optimistic({ q: { mode: 'admin', fn: 'saveDashLayout', args: [next] }, ok: false, label: 'Dashboard', undo: function () { window.dashLayout = was; saveAdminCache(); paint(); } });
+  }
+  function dashCopy() {
+    const d = window.dashLayout || {}, o = (d.o || []).slice();
+    return { o: o.concat(DASH_CARDS.filter(function (k) { return o.indexOf(k) === -1; })), h: (d.h || []).slice(), a: (d.a || []).slice() };
+  }
+  window.dashSet = function (k, on) {
+    const d = dashCopy(), extra = DASH_EXTRA.indexOf(k) !== -1, list = extra ? 'a' : 'h';
+    d[list] = d[list].filter(function (x) { return x !== k; });
+    if (on === extra) d[list].push(k);
+    dashSave(d);
+    const el = document.querySelector('[data-dash="' + k + '"]'); if (el) el.focus();
+  };
+  window.dashMove = function (k, dir) {
+    const seen = dashOrder(), i = seen.indexOf(k), other = seen[i + dir];
+    if (i < 0 || !other) return;
+    const d = dashCopy(), a = d.o.indexOf(k), b = d.o.indexOf(other);
+    d.o[a] = other; d.o[b] = k;
+    dashSave(d);
+    const btn = function (x) { return document.querySelector('[data-mv="' + k + '|' + x + '"]'); };
+    const el = btn(dir) && !btn(dir).disabled ? btn(dir) : btn(-dir);
+    if (el) el.focus();
+  };
+  window.dashReset = function () { dashSave(null); };
 })();
 </script>

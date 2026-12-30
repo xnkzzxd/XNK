@@ -186,14 +186,24 @@
   };
 
   // ── Beranda Coach: kartu ulasan di "Hari ini" dan tab "Ulasan" ──
-  window.rvHubCardHtml = function (rv) {
-    if (!rv || !rv.count) return '';
-    const head = '<div class="row-between"><p class="eyebrow">Ulasan klien' + (rv.unseen ? ' <span class="rv-dot" aria-label="' + rv.unseen + ' baru"></span>' : '') + '</p><span class="num" style="font-weight:800">' + (rv.avg != null ? '★ ' + rvFmt(rv.avg) + ' · ' : '') + rv.count + ' ulasan</span></div>';
+  function rvHubRows(rv) {
     let warn = '';
     if (rv.drop && rv.drop.down) warn += '<p class="rv-warn">' + icon('trending-down') + 'Rata-rata turun ' + rvFmt(rv.drop.before) + ' → ' + rvFmt(rv.drop.now) + ' (30 hari terakhir).</p>';
     const rows = (rv.recent || []).map(function (r) {
       return '<div class="row-between" style="min-height:44px;gap:8px"><span style="min-width:0"><span class="truncate" style="display:block">' + h(r.name || 'Klien') + '</span>' + (r.text ? '<span class="li-sub truncate" style="display:block">' + h(r.text) + '</span>' : '') + '</span><span class="num rv-stars" aria-label="' + rvFmt(r.stars) + ' bintang">' + rvStars(r.stars) + '</span></div>';
     }).join('');
+    return { warn: warn, rows: rows };
+  }
+  /** Kartu Ulasan di Dashboard (T-3830). */
+  window.rvDashHtml = function (rv) {
+    if (!rv || !rv.count) return '<p class="li-sub">Belum ada ulasan.</p>';
+    const x = rvHubRows(rv);
+    return '<p class="num" style="font-weight:800">' + (rv.avg != null ? '★ ' + rvFmt(rv.avg) + ' · ' : '') + rv.count + ' ulasan</p>' + x.warn + x.rows;
+  };
+  window.rvHubCardHtml = function (rv) {
+    if (!rv || !rv.count) return '';
+    const head = '<div class="row-between"><p class="eyebrow">Ulasan klien' + (rv.unseen ? ' <span class="rv-dot" aria-label="' + rv.unseen + ' baru"></span>' : '') + '</p><span class="num" style="font-weight:800">' + (rv.avg != null ? '★ ' + rvFmt(rv.avg) + ' · ' : '') + rv.count + ' ulasan</span></div>';
+    const x = rvHubRows(rv), warn = x.warn, rows = x.rows;
     return '<button type="button" class="card-flat stack rv-hub-card" id="hub-reviews" style="gap:4px;text-align:left;width:100%" onclick="window.coachTab(\'ulasan\')">' + head + warn + rows + '<span class="li-sub">Lihat laporan ulasan ' + icon('chevron-right', 'style="width:14px;height:14px;vertical-align:-2px"') + '</span></button>';
   };
   window.rvHubDot = function (hub) {

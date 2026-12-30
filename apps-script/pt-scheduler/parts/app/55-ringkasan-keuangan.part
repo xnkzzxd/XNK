@@ -8,7 +8,7 @@
   // Angka di layar Keuangan: tombol mata menggantinya dengan titik. Teks WA, formulir dan invoice tetap memakai finRp.
   function frRp(n) { return frHidden() ? (curIdr() ? 'Rp ' : '') + '•••' : finRp(n); }
   function frRpS(n) { return frHidden() ? (curIdr() ? 'Rp ' : '') + '•••' : finRpShort(n); }
-  window.frEye = function () { _lsSet('xnk_fin_eye', frHidden() ? null : '1'); finPaint(); };
+  window.frEye = function () { _lsSet('xnk_fin_eye', frHidden() ? null : '1'); finPaint(); if (window.dashEyeDraw) window.dashEyeDraw(); };
 
   // Pekerjaan. Tagihan yang buktinya sedang menunggu hanya muncul di "Cek bukti bayar" (jangan menagih yang sudah kirim bukti).
   function frJobs() {
