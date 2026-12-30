@@ -162,3 +162,18 @@ test('slide: klien hanya melihat salinan yang dibagikan, tanpa catatan privat da
   ok(env, 'shareNutSlides', [g, 'PT-A', 'rencana', false]);
   assert.deepEqual(ok(env, 'getPortalMore', [m]).paparan.map(x => x.jenis), ['hasil']);
 });
+
+test('gaya rencana gizi tidak menyentuh layar lain: tiap pemilih punya awalan sendiri', () => {
+  // ".sm" tanpa awalan pernah merusak lingkaran profil di semua akun
+  for (const f of ['41-dietisien.part', '42-rencana-gizi.part']) {
+    const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../parts/theme', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of css.matchAll(/([^{}]+)\{/g)) {
+      if (m[1].includes('@')) continue;
+      let depth = 0, one = '';
+      const list = [];
+      for (const ch of m[1]) { if (ch === '(') depth++; if (ch === ')') depth--; if (ch === ',' && !depth) { list.push(one); one = ''; } else one += ch; }
+      list.push(one);
+      for (const s of list) assert.match(s, /\.(rg|rgs|rgc|rgd|rge|rgv|ag|gz)-|#|gizi-/, f + ': ' + s.trim());
+    }
+  }
+});

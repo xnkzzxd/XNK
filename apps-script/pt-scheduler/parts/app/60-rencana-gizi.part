@@ -70,7 +70,7 @@
       const p = d.def.masalah.find(q => q.k === x.m) || { n: '' }, inn = '<b>' + h(p.n) + '</b><span>' + h(x.teks) + '</span><em>' + h(cpDate(x.tgl)) + (x.name ? ' · ' + h(x.name) : '') + (x.selesai ? ' · teratasi ' + h(cpDate(x.selesai)) : '') + '</em>';
       return can ? '<button type="button" class="rg-dxr' + (x.selesai ? ' done' : '') + '" onclick="window.rgdOpen(\'' + h(x.id) + '\')">' + inn + '</button>' : '<div class="rg-dxr' + (x.selesai ? ' done' : '') + '">' + inn + '</div>';
     }).join('') : empty('Belum ada diagnosis.'));
-    html += card('', 'list-checks', 'Temuan utama', can ? go(d.temuan.length ? 'Ubah' : 'Isi', "window.rgeOpen('temuan')", 'Ubah temuan') : '', d.temuan.length ? '<ol class="rg-ol">' + d.temuan.map(x => '<li>' + h(x) + '</li>').join('') + '</ol>' : empty('Ringkasan singkat untuk slide klien.'));
+    html += card('rg-te', 'list-checks', 'Temuan utama', can ? go(d.temuan.length ? 'Ubah' : 'Isi', "window.rgeOpen('temuan')", 'Ubah temuan') : '', d.temuan.length ? '<ol class="rg-ol">' + d.temuan.map(x => '<li>' + h(x) + '</li>').join('') + '</ol>' : empty('Ringkasan singkat untuk slide klien.'));
     setHTML('rgv-body', '<div class="ag-pg">' + html + '</div></div>');
   }
   window.rgSaran = function (b, yes) {
