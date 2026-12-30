@@ -1,4 +1,4 @@
-/* Fase AT: dietisien dan asesmen gizi (part 58). */
+/* Fase AT: dietisien dan asesmen gizi (part 59). */
 .gz-sec { margin-top: 24px; }
 .gz-card { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; color: var(--fg); }
 .gz-card.off { opacity: .6; }

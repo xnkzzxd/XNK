@@ -20,6 +20,7 @@ const COACH_FNS = {
   checkAdminSession: [],
   getPasskeys: [], addPasskey: ['x'], removePasskey: ['x'],   // T-3700: hanya passkey login coach itu sendiri
   getAdminBootstrap: [],
+  saveDashLayout: ['x'],   // T-3830: susunan Dashboard login coach itu sendiri (kunci dari lingkup, bukan argumen)
   getAdminMore: ['x', 'x', 'x'],
   getClientBundle: ['m'],
   getSessionBriefing: ['s'],

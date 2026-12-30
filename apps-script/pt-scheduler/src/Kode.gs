@@ -1468,6 +1468,7 @@ function deleteCoach(token, coachId) {
     SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Coaches').deleteRow(coach._row);
     const props = PropertiesService.getScriptProperties();
     if (props.getProperty('COACH_SELF_ID') === coach.id) props.deleteProperty('COACH_SELF_ID');
+    props.deleteProperty('DASH_LAYOUT_' + coach.id);   // T-3830
     _bustSlots_();   // sesudah menulis: buang cache jam kosong
     return { status: 'success' };
   } finally {
@@ -2687,6 +2688,7 @@ function getAdminBootstrap(token) {
     coachReqs: _coachReqForAdmin_(_getMembersAll_()),   // permintaan ganti coach (pemilik saja)
     dataRequests: _dataReqForAdmin_(),  // T-3187: hapus akun / perbaikan data yang menunggu (null = fitur mati)
     bell: _notifBellInfo_(),      // Fase AL Wave 3: {unread, todo} untuk lonceng (angka saja)
+    dash: _dashInfo_(),           // T-3830: susunan Dashboard login ini (null = bawaan)
     tour: _tourInfo_(),           // T-3181: panduan coach baru (null = akun tanpa panduan)
     pageUrl: _publicPageUrl_()    // 2026-12-18: halaman publik coach (tombol Bagikan halaman saya)
   };

@@ -1858,6 +1858,102 @@ async function contrastReport(page) {
     await back.context.close();
   })().catch(sectionCrash);
 
+  // ── Atur dashboard (T-3830) ────────────────────────────────────────────────
+  console.log('Atur dashboard');
+  await (async () => {
+    const setup = () => {
+      const env = richEnv();
+      env.props.COACH_TARGET_PENDAPATAN = '12000000';
+      env.call('requestRenewal', env.memberToken(KEY_A), 'P1', 'C-1');
+      return env;
+    };
+    const text = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText : ''; }, sel);
+    const order = page => page.evaluate(() => Array.from(document.querySelectorAll('#view-dashboard .section-title')).filter(e => e.offsetParent).map(e => e.textContent.trim()));
+    // Four sizes side by side, each with its own server.
+    await Promise.all([[360, 800, 'light'], [430, 932, 'dark'], [1280, 800, 'light'], [1440, 900, 'dark']].map(async ([w, ht, scheme]) => {
+      const env = setup(), adminTok = env.adminToken();
+      const calls = [];
+      const { page, context, errors } = await openPage(browser, env, '/Index', calls, { xnk_admin_token: adminTok }, { viewport: { width: w, height: ht }, colorScheme: scheme, wait: 1800 });
+      const at = 'dashboard ' + w + ' ' + scheme + ': ';
+      const first = await order(page);
+      check(first.includes('Statistik') && !first.includes('Target bulan ini') && !first.includes('Ulasan klien'), at + 'standard cards, the extra ones are off');
+      check(/Rp\s?\d/.test(await text(page, '#kpi-revenue-tile')), at + 'the amount shows at first');
+      check(/Rp\s?\d/.test(await text(page, '#renewals-card')), at + 'the renewal request shows its price');
+      await page.click('#dash-eye');
+      check(!/Rp\s?\d/.test(await text(page, '#view-dashboard')) && (await text(page, '#kpi-revenue-tile')).includes('•••'), at + 'the eye hides every amount on the Dashboard');
+      const box = await page.evaluate(() => { const r = document.getElementById('dash-eye').getBoundingClientRect(); const a = getComputedStyle(document.getElementById('dash-eye'), '::after'); return [Math.max(r.width, parseFloat(a.width) || 0), Math.max(r.height, parseFloat(a.height) || 0)]; });
+      check(box[0] >= 44 && box[1] >= 44, at + 'the eye is at least 44 px to tap (' + box.map(Math.round) + ')');
+
+      await page.evaluate(() => window.dashOpen());
+      await page.waitForTimeout(500);
+      check(await page.evaluate(() => { const b = document.getElementById('dash-body'); return b.scrollWidth <= b.clientWidth + 1; }), at + 'the edit sheet has no sideways scroll');
+      check(await page.evaluate(() => Array.from(document.querySelectorAll('#dash-body .dash-row')).every(e => e.offsetHeight >= 40) && Array.from(document.querySelectorAll('#dash-body [data-mv]')).every(e => e.offsetHeight >= 44)), at + 'rows and arrows are big enough to tap');
+      check((await text(page, '#dash-body')).includes('Permintaan klien') && !(await page.locator('[data-dash="requests"]').count()), at + 'client requests have no switch');
+      const n = calls.length;
+      await page.evaluate(() => { window.dashSet('stats', false); window.dashSet('t:rate', false); window.dashSet('target', true); window.dashSet('workouts', true); window.dashSet('reviews', true); window.dashMove('today', -1); window.dashMove('today', -1); });
+      await page.waitForTimeout(1800);
+      check(calls.slice(n).every(c => c === 'saveDashLayout'), at + 'only the layout is saved, nothing is loaded again (' + calls.slice(n).join() + ')');
+      await page.evaluate(() => window.closeModal());
+      await page.waitForTimeout(500);
+      const now = await order(page);
+      check(!now.includes('Statistik') && ['Target bulan ini', 'Latihan klien (7 hari)', 'Ulasan klien'].every(x => now.includes(x)), at + 'cards switched off and on (' + now.join(' | ') + ')');
+      check(!(await text(page, '#view-dashboard')).toLowerCase().includes('tingkat selesai'), at + 'one number tile switched off');
+      check((await text(page, '#dash-target')).includes('•••') && !/Rp\s?\d/.test(await text(page, '#dash-target')), at + 'the target card hides its amounts too');
+      check(await page.evaluate(() => { const v = document.getElementById('view-dashboard').getBoundingClientRect(); return Array.from(document.querySelectorAll('#view-dashboard .card, #view-dashboard .kpi')).every(e => { const r = e.getBoundingClientRect(); return !r.width || (r.left >= v.left - 1 && r.right <= v.right + 1); }); }), at + 'every card stays inside the page');
+      await shot(page, 'dashboard-custom-' + w + '-' + scheme);
+      await page.evaluate(() => window.navigate('coaches'));
+      await page.waitForTimeout(600);
+      check(!/Rp\s?\d/.test(await text(page, '#hub-wrap')), at + 'the eye also hides the target on the Coach page');
+      noErrors(errors);
+      await context.close();
+
+      // Another device with the same login: same layout, amounts visible (the eye is per device).
+      const two = await openPage(browser, env, '/Index', [], { xnk_admin_token: adminTok }, { viewport: { width: w, height: ht }, wait: 1800 });
+      check(JSON.stringify(await order(two.page)) === JSON.stringify(now), at + 'a second device gets the same layout');
+      check(/Rp\s?\d/.test(await text(two.page, '#kpi-revenue-tile')), at + 'the eye is not shared between devices');
+      await two.page.evaluate(() => { window.dashOpen(); window.dashReset(); window.closeModal(); });
+      await two.page.waitForTimeout(1200);
+      check(JSON.stringify(await order(two.page)) === JSON.stringify(first) && !env.props.DASH_LAYOUT, at + '"Kembalikan ke awal" brings the standard Dashboard back');
+      noErrors(two.errors);
+      await two.context.close();
+    }));
+
+    const env = setup(), adminTok = env.adminToken();
+    env.call('setCoachPin', adminTok, 'C-1', '654321');
+    const coachTok = env.call('adminLogin', '654321').token;
+    // Doors: Pengaturan → Tampilan for the owner, the own profile for a coach PIN login with a layout of its own.
+    const own = await openPage(browser, env, '/Index', [], { xnk_admin_token: adminTok }, { wait: 1500 });
+    await own.page.evaluate(() => { window.navigate('settings'); });
+    await own.page.waitForTimeout(1200);
+    await own.page.evaluate(() => { window.settingsOpen('tampilan'); });
+    await own.page.waitForSelector('#dash-open', { timeout: 8000 }).catch(() => {});
+    check((await own.page.locator('#dash-open').count()) === 1, 'owner: Atur dashboard is in Pengaturan → Tampilan');
+    noErrors(own.errors);
+    await own.context.close();
+    // A coach PIN login works only through doPost (deny by default, src/Lingkup.gs), so the old google.script.run
+    // bridge must refuse it; the coach's own layout can only be checked in fetch mode.
+    if (RPC_MODE !== 'fetch') {
+      let refused = '';
+      try { env.call('getAdminBootstrap', coachTok); } catch (e) { refused = e.message; }
+      check(!!refused, 'coach login: refused outside doPost (' + refused + ')');
+      return;
+    }
+    const co = await openPage(browser, env, '/Index', [], { xnk_admin_token: coachTok }, { wait: 1800 });
+    await co.page.waitForFunction(() => (window.coaches || []).length && window.adminMe, null, { timeout: 8000 }).catch(() => {});
+    await co.page.evaluate(() => { window.openCoachProfile('C-1'); });
+    await co.page.waitForSelector('#dash-open', { timeout: 8000 }).catch(() => {});
+    check(await visible(co.page, '#dash-open'), 'coach login: Atur dashboard is on the own profile');
+    await co.page.click('#dash-open');
+    await co.page.waitForTimeout(400);
+    check(!(await co.page.locator('[data-dash="target"]').count()), 'coach login: the owner target is not offered');
+    await co.page.evaluate(() => window.dashSet('stats', false));
+    await co.page.waitForTimeout(1200);
+    check(!!env.props['DASH_LAYOUT_C-1'] && !env.props.DASH_LAYOUT, 'coach login: the layout is saved for that coach only');
+    await shot(co.page, 'dashboard-custom-coach');
+    noErrors(co.errors);
+    await co.context.close();
+  })().catch(sectionCrash);
+
   // ── Panel PT, HP: satu loading, tarik untuk muat ulang, tombol back ───────
   console.log('Panel PT · HP (login, tarik, back)');
   await (async () => {

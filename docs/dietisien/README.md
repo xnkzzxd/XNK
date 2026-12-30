@@ -28,7 +28,7 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 - [x] **T-3820** `src/AhliGizi.gs`: sheet `Dietisien` (own IDs `GIZI-…`, not in `Coaches`), PIN through `setCoachPin`, `me.role = 'gizi'`.
 - [x] **T-3821** Gate: `GIZI_FNS` is the whole list of functions a dietitian may call (deny by default, on top of the rules in `src/Lingkup.gs`).
 - [x] **T-3822** `src/AsesmenGizi.gs`: sheet `AsesmenGizi`, form definition, consent, prefill, copies to Progress and the nutrition profile.
-- [x] **T-3823** Screens: part `58-dietisien.part`, theme `40-dietisien.part`, sheets `#sheet-gz`, `#sheet-gzpick`, `#sheet-agv`, `#sheet-ag`.
+- [x] **T-3823** Screens: part `59-dietisien.part`, theme `41-dietisien.part`, sheets `#sheet-gz`, `#sheet-gzpick`, `#sheet-agv`, `#sheet-ag`.
 - [x] **T-3824** Client: a row "Isi asesmen gizi" in Tugas hari ini while an assessment waits for them.
 - [ ] **T-3825** Owner's OK on the screenshots, engine deploy, switch on for the owner's account (ask first).
 

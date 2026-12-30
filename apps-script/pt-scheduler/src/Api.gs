@@ -40,7 +40,7 @@ function _apiTable_() {
     hubPayDecide: hubPayDecide,
     hubNotify: hubNotify,
     getCoachReviews: getCoachReviews,
-    // admin: admin token (208)
+    // admin: admin token (209)
     saveDietitian: saveDietitian,
     setDietitianActive: setDietitianActive,
     setMemberDietitian: setMemberDietitian,
@@ -181,6 +181,7 @@ function _apiTable_() {
     decideHoldRequest: decideHoldRequest,
     savePlanPick: savePlanPick,
     saveCoachTour: saveCoachTour,
+    saveDashLayout: saveDashLayout,
     previewMemberDeletion: previewMemberDeletion,
     confirmMemberDeletion: confirmMemberDeletion,
     closeDataRequest: closeDataRequest,
@@ -481,6 +482,7 @@ function _apiAdmin_() {
     decideHoldRequest: 1,
     savePlanPick: 1,
     saveCoachTour: 1,
+    saveDashLayout: 1,
     previewMemberDeletion: 1,
     confirmMemberDeletion: 1,
     closeDataRequest: 1,
@@ -648,6 +650,7 @@ function _apiWrites_() {
     decideHoldRequest: 1,
     savePlanPick: 1,
     saveCoachTour: 1,
+    saveDashLayout: 1,
     saveExerciseNote: 1,
     deleteWorkoutEntries: 1,
     importHevyWorkouts: 1,

@@ -13,7 +13,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `fetch` | `UrlFetchApp` is not available on the engine: each function that reaches it has its own verdict below. |
 | `library` | Hub coaches run the **Library build**, where `xnk-library/tools/build-lib.js` rewrites 57 places in `src` (their brand instead of "XNK", their own site address, no owner WhatsApp number or Form reviews, `LOCK_DEFAULT_ON = true`, "Didukung XNK"). T-3188: the engine runs that same build for a coach with prop `XNK_BUILD=lib` (`out/worker-lib.js`, loaded on that coach's first call), so a moved hub coach keeps every Library answer; CI runs the whole suite on it (`check-compat.js` with `XNK_ENGINE=1`). The page-side swaps come with their static build (T-3171). |
 
-**349 functions: 320 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
+**350 functions: 321 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
 
 | Function | Kind | Reaches | Verdict | Note |
 | --- | --- | --- | --- | --- |
@@ -268,6 +268,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `saveCoachTargets` | admin |  | ok |  |
 | `saveCoachTour` | admin |  | ok |  |
 | `saveContent` | admin |  | ok |  |
+| `saveDashLayout` | admin |  | ok |  |
 | `saveDietitian` | admin |  | ok |  |
 | `saveExerciseAlias` | admin |  | ok |  |
 | `saveExerciseNote` | admin |  | ok |  |
