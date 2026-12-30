@@ -115,6 +115,9 @@ const COACH_FNS = {
   // Foto, ukuran, kartu, laporan.
   getMemberProgressPhoto: [['row', 'ProgressPhotos', 0, 1]],
   deleteMemberMeasurement: [['row', 'Progress', 0, 1]],
+  deleteMemberComposition: [['row', 'KomposisiTubuh', 0, 1]],
+  getMemberBaseline: ['m'],              // Fase AU
+  saveMemberBaseline: ['m', 'x'],
   getMemberShareData: ['m', 'x', 'x'],
   getMemberReport: ['m', 'x'],
   // Fase AG: poster. Coach selalu memakai profil dan kliennya sendiri (_posterCoach_ membaca lingkup), kisah klien hanya klien sendiri.

@@ -85,7 +85,7 @@ function _laBody_(v) {
 
 function _laSettings_(memberId) {
   const id = String(memberId).trim();
-  const r = _sheetRowsByName_(LA_SHEET).filter(function(x) { return String(x[1]).trim() === id; })[0];
+  const r = _sheetRowsMemo_(LA_SHEET).filter(function(x) { return String(x[1]).trim() === id; })[0];
   return { mulai: r ? _isoDateCell_(r[2]) : '', pesan: r ? String(r[3] || '') : '', foto: !!r && String(r[4]) === 'ya', siap: !!r && String(r[5]) === 'ya' };
 }
 
@@ -108,8 +108,8 @@ function _baselineFor_(row, st, admin) {
   // Asesmen dietisien: satu entri per asesmen (baris terbarunya = koreksi ikut), terlama dulu. Catatan privat tidak pernah disentuh.
   const ag = care && _giziOn_() ? _agAll_(id).filter(function(a) { return a.status !== 'minta'; }).reverse() : [];
   const agPts = function(k) { return ag.map(function(a) { return { d: a.date, v: a.data[k] }; }); };
-  const asm = care ? _sheetRowsByName_('Assessments').filter(function(r) { return String(r[1]).trim() === id; }) : [];
-  const hs = care ? _sheetRowsByName_('HealthScreening').filter(function(r) { return String(r[1]).trim() === id; }) : [];
+  const asm = care ? _sheetRowsMemo_('Assessments').filter(function(r) { return String(r[1]).trim() === id; }) : [];
+  const hs = care ? _sheetRowsMemo_('HealthScreening').filter(function(r) { return String(r[1]).trim() === id; }) : [];
   const asmPts = function(i) { return asm.map(function(r) { return { d: _isoDateCell_(r[2]), v: _careCell_(r[i]) }; }).filter(function(p) { return String(p.v).trim() !== ''; }); };
   const hsPts = function(i) { return hs.map(function(r) { return { d: _isoDateCell_(r[2]), v: String(_careCell_(r[i])).trim() }; }); };
 
@@ -121,17 +121,30 @@ function _baselineFor_(row, st, admin) {
     add(m.key, m.short, m.unit, _laFirst_(extra.concat(entries.map(function(e) { return { d: e.tanggal, v: e[m.key] }; })), mulai));
   });
   if (!by.lenganKanan && !by.lenganKiri) add('lengan', 'Lengan atas', 'cm', _laFirst_(agPts('lengan'), mulai));
-  add('lemak', 'Lemak tubuh', '%', _laFirst_(agPts('lemak').concat(asmPts(9)), mulai));
-  add('otot', 'Otot', '%', _laFirst_(agPts('otot'), mulai));
-  add('air', 'Air tubuh', '%', _laFirst_(agPts('air'), mulai));
 
   const prof = _nutProfileFrom_(row);
   const tgl = (by.berat || by.pinggang || ukuran[0] || {}).d || mulai || (ag[0] && ag[0].date) || (hs[0] && _isoDateCell_(hs[0][2])) || today;
   const tinggi = nut ? Number(prof.tinggi) || (_laFirstOrLast_(agPts('tinggi'), mulai) || {}).v || null : null;
   const umur = nut ? _nutAgeOf_(prof, today) : null;
+  // Komposisi tubuh: angka timbangan pertama; belum ada = perkiraan dari berat dan pinggang awal (visceral tidak pernah diperkirakan).
+  if (care) {
+    const kr = _kompRows_(id, entries);
+    const est = _kompEst_({ kg: by.berat && by.berat.v, waist: by.pinggang && by.pinggang.v, cm: tinggi, sex: prof.jk, age: umur, asia: _kompAsia_() });
+    KOMP_KEYS.forEach(function(k) {
+      const p = _laFirst_(kr.map(function(e) { return { d: e.d, v: e[k.key] == null ? null : { n: e[k.key], alat: e.alat } }; }), mulai);
+      if (p) { add(k.key, k.label, k.unit, { v: p.v.n, d: p.d }); if (p.v.alat) ukuran[ukuran.length - 1].alat = _kompAlatLabel_(p.v.alat); }
+      else if (est[k.key] != null) { add(k.key, k.label, k.unit, { v: est[k.key], d: tgl }); ukuran[ukuran.length - 1].est = true; by[k.key] = null; }
+    });
+  }
   const goal = nut && LA_GOAL_TEXT[prof.goal] ? prof.goal : '';
   const body = _laBody_({ berat: by.berat ? Number(by.berat.v) : null, pinggang: by.pinggang ? Number(by.pinggang.v) : null, tinggi: tinggi, umur: umur, goal: goal,
     risiko: prof.kondisi.length > 0 });
+  // Sasaran yang ditetapkan dietisien / coach di Rencana gizi menang atas target hitungan.
+  const rg = nut && _giziOn_() ? _rgOf_(id) : null, sas = rg && rg.sasaran && rg.sasaran.isi;
+  if (sas) {
+    body.target = sas.berat || sas.lemak || sas.pinggang ? { berat: sas.berat || null, lemak: sas.lemak || null, tgl: sas.tgl || '' } : body.target;
+    if (sas.pinggang) body.targetPinggang = sas.pinggang;
+  }
 
   // ── Tes kebugaran dan level ──
   let tes = [], level = '';
@@ -194,7 +207,7 @@ function _baselineFor_(row, st, admin) {
 
   // ── Langkah berikutnya: yang berlaku di aplikasi klien sekarang ──
   let gizi = null;
-  if (nut && prof.aktif && String(PropertiesService.getScriptProperties().getProperty('NUTRITION_ENABLED') || '') !== 'false') {
+  if (nut && prof.aktif && _nutEnabled_()) {
     const t = _nutComputeFor_(row).target;
     if (t.ok) gizi = { kal: t.kal, protein: t.protein, lemak: t.lemak, karbo: t.karbo, serat: t.serat };
   }
