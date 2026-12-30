@@ -27,8 +27,8 @@ const LA_BMI_TEXT = {
 };
 const LA_WHTR_TEXT = {
   baik: 'Di bawah setengah tinggi badan, sesuai anjuran.',
-  waspada: 'Sedikit di atas setengah tinggi badan.',
-  tinggi: 'Di atas setengah tinggi badan.'
+  waspada: 'Setengah tinggi badan atau lebih. Anjurannya di bawah itu.',
+  tinggi: 'Jauh di atas setengah tinggi badan. Anjurannya di bawah itu.'
 };
 const LA_GOAL_TEXT = { turun: 'Turun lemak', naik: 'Naik otot', jaga: 'Jaga berat badan', recomp: 'Turun lemak sambil menjaga otot' };
 const LA_LEVEL_TEXT = { 'pemula-banget': 'Baru mulai', pemula: 'Pemula', menengah: 'Menengah', lanjutan: 'Lanjutan' };
@@ -131,8 +131,16 @@ function _baselineFor_(row, st, admin) {
     const kr = _kompRows_(id, entries);
     const est = _kompEst_({ kg: by.berat && by.berat.v, waist: by.pinggang && by.pinggang.v, cm: tinggi, sex: prof.jk, age: umur, asia: _kompAsia_() });
     KOMP_KEYS.forEach(function(k) {
+      // Massa lemak selalu dari catatan yang sama dengan lemak %, supaya kedua angka cocok; tanpa berat di hari itu: berat awal (jarak ≤ 31 hari).
+      if (k.key === 'lemakKg' && by.lemak) {
+        const same = kr.filter(function(e) { return e.d === by.lemak.d && e.lemak === by.lemak.v && e.lemakKg != null; })[0];
+        const near = by.berat && Math.abs(_nutDaysBetween_(by.lemak.d, by.berat.d)) <= 31;
+        const kg = same ? same.lemakKg : near ? _nutRound_(by.berat.v * by.lemak.v / 100, 1) : null;
+        if (kg != null) { add(k.key, k.label, k.unit, { v: kg, d: by.lemak.d }); if (by.lemak.alat) ukuran[ukuran.length - 1].alat = by.lemak.alat; }
+        return;
+      }
       const p = _laFirst_(kr.map(function(e) { return { d: e.d, v: e[k.key] == null ? null : { n: e[k.key], alat: e.alat } }; }), mulai);
-      if (p) { add(k.key, k.label, k.unit, { v: p.v.n, d: p.d }); if (p.v.alat) ukuran[ukuran.length - 1].alat = _kompAlatLabel_(p.v.alat); }
+      if (p) { add(k.key, k.label, k.unit, { v: p.v.n, d: p.d }); if (p.v.alat) by[k.key].alat = ukuran[ukuran.length - 1].alat = _kompAlatLabel_(p.v.alat); }
       else if (est[k.key] != null) { add(k.key, k.label, k.unit, { v: est[k.key], d: tgl }); ukuran[ukuran.length - 1].est = true; by[k.key] = null; }
     });
   }
@@ -140,8 +148,10 @@ function _baselineFor_(row, st, admin) {
   const body = _laBody_({ berat: by.berat ? Number(by.berat.v) : null, pinggang: by.pinggang ? Number(by.pinggang.v) : null, tinggi: tinggi, umur: umur, goal: goal,
     risiko: prof.kondisi.length > 0 });
   // Sasaran yang ditetapkan dietisien / coach di Rencana gizi menang atas target hitungan.
+  body.otomatis = true;
   const rg = nut && _giziOn_() ? _rgOf_(id) : null, sas = rg && rg.sasaran && rg.sasaran.isi;
   if (sas) {
+    if (sas.berat || sas.lemak || sas.pinggang) body.otomatis = false;
     body.target = sas.berat || sas.lemak || sas.pinggang ? { berat: sas.berat || null, lemak: sas.lemak || null, tgl: sas.tgl || '' } : body.target;
     if (sas.pinggang) body.targetPinggang = sas.pinggang;
   }
@@ -236,7 +246,7 @@ function _baselineFor_(row, st, admin) {
     const miss = [], need = function(ok, k, label) { if (!ok) miss.push({ k: k, label: label }); };
     need(by.berat, 'ukur', 'Berat badan'); need(by.pinggang, 'ukur', 'Lingkar pinggang');
     if (nut) { need(tinggi && prof.jk && umur != null, 'gizi', 'Tinggi, umur, jenis kelamin'); need(goal, 'gizi', 'Tujuan gizi'); }
-    if (care) { need(by.lemak, 'data', 'Lemak tubuh'); need(tes.length, 'tes', 'Tes kebugaran'); need(soal.length, 'data', 'Form kesehatan'); }
+    if (care) { need(by.lemak, 'ukur', 'Lemak tubuh dari timbangan'); need(tes.length, 'tes', 'Tes kebugaran'); need(soal.length, 'data', 'Form kesehatan'); }
     need(prog.length, 'program', 'Program latihan');
     out.kurang = miss;
     out.atur = { mulai: st.mulai, pesan: st.pesan, foto: st.foto, siap: st.siap, adaFoto: foto.length > 0 };

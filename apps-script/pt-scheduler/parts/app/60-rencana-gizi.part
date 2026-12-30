@@ -366,5 +366,3 @@
     const l = window.myPaparan || []; if (!l.length) return '';
     return '<div class="card todo cp-todo" id="rg-mine">' + l.map(x => '<button type="button" class="todo-row" onclick="window.rgMine(\'' + h(x.jenis) + '\')"><span class="cp-todo-ic" aria-hidden="true">' + icon('presentation') + '</span><span class="todo-txt"><span class="todo-title">' + RG_NM[x.jenis] + '</span><span class="todo-sub">' + h([x.data.oleh, cpDate(x.tgl)].filter(Boolean).join(' · ')) + '</span></span><span class="todo-act">Lihat</span></button>').join('') + '</div>';
   };
-})();
-</script>

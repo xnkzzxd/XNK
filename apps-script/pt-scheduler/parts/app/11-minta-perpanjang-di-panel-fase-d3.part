@@ -107,6 +107,7 @@
   function pgRenderCard() {
     const wrap = $('pub-progress-wrap');
     if (wrap) { setHTML(wrap, pgCardInner()); }
+    kmDraw('');
     pgRenderBadges();
     renderTeasers();
   }
@@ -208,6 +209,7 @@
     $('pg-berat').dataset.uc = '1';   // contoh berat di bawah sudah dalam satuan pilihan
     $('pg-berat').placeholder = lw ? String(wOut(lw.nilai)).replace('.', ',') : (wU() === 'lb' ? '160' : '72,4');
     $('pg-last').textContent = lw ? 'Terakhir ' + String(wOut(lw.nilai)).replace('.', ',') + ' ' + wU() + ' · ' + pgLabel(lw.tanggal) : '';
+    kmEntry(mode, memberId);   // Fase AU
     pgUnitLabels();
     openSheet('sheet-progress');
   };
@@ -225,7 +227,10 @@
       any = true;
       if (!bad && (isNaN(Number(v)) || Number(v) < m[3] || Number(v) > m[4])) bad = m[1] + ' harus antara ' + pgNum(mOut(m[3], m[2])) + ' dan ' + pgNum(mOut(m[4], m[2])) + ' ' + mU(m[2]) + '.';
     });
-    if (!any) return fail('Isi minimal satu ukuran (berat atau lingkar badan).');
+    const km = kmRead();   // Fase AU: angka dari timbangan
+    if (km && km.err) { $('km-more').open = true; return fail(km.err); }
+    if (km) data.komposisi = km.data;
+    if (!any && !km) return fail('Isi minimal satu ukuran (berat atau lingkar badan).');
     if (wU() === 'lb') data.u = 'lb';   // Fase AM (W7): berat dari lb disimpan kg 2 desimal
     if (bad) { if (/Lengan|Perut|Paha|Dada|Pinggul/.test(bad)) $('pg-more').open = true; return fail(bad); }
     fail('');
@@ -445,12 +450,14 @@
     return insCard('Indikator tubuh', 'perkiraan, bukan diagnosis', '<div class="ins-list">' + rows.join('') + '</div>');
   }
   // Tile BMI, rasio pinggang–tinggi, lemak tubuh (+ tile tambahan).
-  function insTiles(extra) {
+  function insTiles(extra, komp) {
     const d = insD(); if (!d) return '';
     const b = d.body, t = [];
     if (b.bmi) t.push(mtileHtml('BMI', insNum(b.bmi.value), b.bmi.label));
     if (b.whtr) t.push(mtileHtml('Pinggang / tinggi', String(b.whtr.value).replace('.', ','), b.whtr.label));
-    if (b.bodyFat != null) t.push(mtileHtml('Lemak tubuh', insNum(b.bodyFat) + '%', 'asesmen terakhir'));
+    const kf = komp && komp.kini && komp.kini.lemak;   // Fase AU: angka terbaru dari kartu Komposisi tubuh
+    if (kf) t.push(mtileHtml('Lemak tubuh', insNum(kf.v) + '%', kf.est ? 'perkiraan' : kmSrc(kf)));
+    else if (b.bodyFat != null) t.push(mtileHtml('Lemak tubuh', insNum(b.bodyFat) + '%', 'asesmen terakhir'));
     (extra || []).forEach(x => t.push(x));
     return t.length ? '<div class="mtiles">' + t.join('') + '</div>' : '';
   }
@@ -505,7 +512,7 @@
   // Ringkasan progres: tile indikator + streak, lalu hubungan (kalau datanya cukup).
   function insProgressCards() {
     const d = pg.data && !pg.data.error ? pg.data : null;
-    const tiles = insTiles(d ? [mtileHtml('Minggu beruntun', String(d.streak || 0), 'terbaik ' + (d.bestStreak || 0)), mtileHtml('Sesi selesai', String(d.completed || 0), '')] : []);
+    const tiles = insTiles(d ? [mtileHtml('Minggu beruntun', String(d.streak || 0), 'terbaik ' + (d.bestStreak || 0)), mtileHtml('Sesi selesai', String(d.completed || 0), '')] : [], d && d.komposisi);
     const hint = insD() && !insD().body.bmi && window.myNutrition && window.myNutrition.enabled !== false ? '<p class="li-sub">Isi tinggi badan di Latihan → Makan supaya BMI dan rasio pinggang bisa dihitung.</p>' : '';
     return (tiles ? '<div class="card stack" style="gap:12px"><div class="section-head"><h3 class="section-title">Indikator</h3><span class="li-sub">perkiraan, bukan diagnosis</span></div>' + tiles + hint + '</div>' : '') + insLinksCard();
   }
@@ -632,7 +639,7 @@
       '<button type="button" class="btn btn-secondary btn-block" id="pub-report-btn" onclick="window.reportOpen(\'client\')">' + icon('file-text') + 'Laporan PDF</button>' +   // Fase AD4
       '<div class="seg pg-seg" id="pg-seg" role="tablist" aria-label="Bagian progres">' + segs.map(x => '<button type="button" role="tab" data-pgseg="' + x[0] + '" class="' + (pgSeg === x[0] ? 'active' : '') + '" aria-selected="' + (pgSeg === x[0]) + '" onclick="window.setPgSeg(\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '<span class="seg-thumb"></span></div>';
     html += pane('ringkasan', '<div id="pub-moments">' + momentsCardHtml() + '</div><div id="ph-progress">' + insProgressHero() + '</div><div class="stack" style="gap:var(--gap)" id="pub-ins-progress">' + insProgressCards() + '</div>', insightsCard(me, mine));
-    html += pane('ukuran', '<div class="card" id="pub-progress-wrap">' + pgCardInner() + '</div>', '<div id="pub-ins-measures">' + insMeasuresCard() + '</div>');
+    html += pane('ukuran', '<div class="card" id="pub-progress-wrap">' + pgCardInner() + '</div>', '<div id="pub-komp" class="km-wrap">' + kmCardHtml('') + '</div><div id="pub-ins-measures">' + insMeasuresCard() + '</div>');
     html += pane('tes', '<div id="pub-ins-fitness">' + (insFitnessCard() || '') + '</div><div id="pub-tests-wrap" class="stack" style="gap:16px">' + (myTestsInner() || emptyState('activity', 'Belum ada hasil tes', 'Hasil tes kebugaran dari coach muncul di sini.')) + '</div>', '');
     html += pane('riwayat', '<div class="card' + (pgBadgesInner() ? '' : ' hide') + '" id="pub-badges-wrap">' + pgBadgesInner() + '</div><div class="card stack" style="gap:10px" id="pub-workout-wrap"></div>',
       '<div class="card"><div class="section-head"><h3 class="section-title">Riwayat latihan</h3><span class="li-sub">' + history.length + ' sesi</span></div>' +

@@ -565,6 +565,15 @@
       if (GIZI === 'dietisienlogin') token = call('adminLogin', '654321').token;
     }
   }
+  // Fase AU: ?awal = angka timbangan (dua alat) dan laporan awal yang sudah dibagikan ke Sari.
+  if (/[?&]awal\b/.test(location.search)) {
+    var hari = function (n) { return call('_addDaysIso_', call('_todayWib_'), -n); };
+    seed('saveClientNutrition', token, 'PT-1', { goal: 'turun', jk: 'P', tinggi: '160', lahir: '1996-05-20' });
+    [[70, 'inbody', 33.4, 22.1, 48.2, 9], [42, 'inbody', 32.1, 22.3, 49, 8], [14, 'inbody', 30.8, 22.6, 49.9, 8], [3, 'tanita', 29.5, 23.4, 51, 6]].forEach(function (x) {
+      seed('saveMemberMeasurement', token, 'PT-1', { tanggal: hari(x[0]), komposisi: { alat: x[1], lemak: String(x[2]), otot: String(x[3]), air: String(x[4]), visceral: String(x[5]) } });
+    });
+    seed('saveMemberBaseline', token, 'PT-1', { pesan: 'Selamat datang, Kak Sari. Kita mulai pelan-pelan dan naik sedikit demi sedikit, ya.', siap: true });
+  }
   if (PILIH === 'ditahan') seed('savePlanPick', token, ['PT-2', 'PT-3', 'PT-5']);   // Sari dan Fajar ditahan
 
   // ── server calls for the app: rpc() (Scripts.html) uses this instead of google.script.run ──
