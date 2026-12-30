@@ -10,7 +10,7 @@
 
   // [id, ikon, judul, kelompok, kata cari]. Kelompok = jarak di daftar (ala macOS), tanpa judul kelompok.
   const SET_SECTIONS = [
-    ['tampilan', 'sun-moon', 'Tampilan', 0, 'tema gelap terang fitur klien bahasa mata uang'],
+    ['tampilan', 'sun-moon', 'Tampilan', 0, 'tema gelap terang fitur klien bahasa mata uang dashboard kartu susunan urutan'],
     ['akun', 'user-round', 'Akun', 0, 'keluar unduh data langganan paket coach aplikasi pasang perbarui android versi bantuan chat tanya'],
     ['keamanan', 'lock', 'Keamanan', 0, 'pin sandi login sesi kunci passkey sidik jari wajah'],
     ['paket', 'package', 'Paket & Harga', 1, 'harga kategori urutan'],
@@ -84,6 +84,7 @@
     tampilan: function () {
       return '<div class="card-flat stack"><span class="label">Tema tampilan</span><div class="seg" id="theme-seg-2" role="radiogroup" aria-label="Tema"></div>' +
         '<p class="hint">Tersimpan di perangkat ini saja.</p></div>' +
+        window.dashRowHtml() +   // T-3830: Atur dashboard
         (window.langCardHtml ? window.langCardHtml() : '') +   // Fase AM
         (window.unitCardHtml ? window.unitCardHtml() : '') +   // Fase AM: satuan
         (window.curCardHtml ? window.curCardHtml() : '') +   // Fase AM: mata uang

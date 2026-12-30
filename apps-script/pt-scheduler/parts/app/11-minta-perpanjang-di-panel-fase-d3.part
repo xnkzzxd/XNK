@@ -5,7 +5,7 @@
     return '<div class="span-12 card" id="renewals-card"><div class="section-head"><h3 class="section-title">Minta perpanjang</h3><span class="pill num">' + list.length + '</span></div><div class="list">' +
       list.map(function (r) {
         return '<div class="list-item" style="flex-wrap:wrap;gap:10px" data-renewal="' + h(r.id) + '"><div class="grow' + (window.gcRenewTo(r) ? ' gc-req' : '') + '" style="min-width:0"><p class="li-title truncate">' + h(r.name) + '</p>' +
-          '<p class="li-sub">' + h(r.packageName) + ' · ' + h(formatRp(r.harga)) + ' · ' + h(fmtShort(new Date(r.createdAt))) + '</p>' + window.gcRenewHtml(r) + '</div>' +
+          '<p class="li-sub">' + h(r.packageName) + ' · ' + h(frHidden() ? frRp(0) : formatRp(r.harga)) + ' · ' + h(fmtShort(new Date(r.createdAt))) + '</p>' + window.gcRenewHtml(r) + '</div>' +
           (window.gcRenewLocked(r) ? '<span class="li-sub">Menunggu pemilik</span></div>' : '<div class="row' + (window.gcRenewTo(r) ? ' gc-act' : '') + '" style="gap:8px"><button type="button" class="btn btn-outline" onclick="window.renewalDecide(\'' + h(r.id) + '\', false)">Tolak</button>' +
           '<button type="button" class="btn btn-primary" onclick="window.renewalDecide(\'' + h(r.id) + '\', true)">' + icon('check') + 'Setujui</button></div></div>');
       }).join('') + '</div><p class="hint" style="margin-top:8px">Setujui setelah pembayaran diterima: sesi klien direset sesuai paket dan transaksi dicatat.</p></div>';

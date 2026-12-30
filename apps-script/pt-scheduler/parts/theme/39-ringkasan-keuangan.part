@@ -134,4 +134,3 @@
 @container finpane (max-width: 720px) {
   .fp-two, .fp-rep { grid-template-columns: minmax(0, 1fr); }
 }
-</style>

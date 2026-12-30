@@ -1,0 +1,35 @@
+
+/* ── Atur dashboard (T-3830) ─────────────────────────────────────────────── */
+.kpi .kpi-icon.dash-eye { position: relative; padding: 0; cursor: pointer; }
+.kpi .kpi-icon.dash-eye::after { content: ''; position: absolute; inset: -6px; }   /* area sentuh 48 px */
+.kpi-grid.dash-flex { display: flex; flex-wrap: wrap; height: 100%; }
+.kpi-grid.dash-flex > .kpi { flex: 1 1 calc(50% - 6px); min-width: 0; }
+.kpi-grid.dash-flex > .kpi.wide { flex-basis: 100%; }
+@media (min-width: 1024px) {
+  .kpi-grid.dash-flex > .kpi { flex-basis: calc(33.33% - 8px); }
+  .kpi-grid.dash-flex > .kpi.wide { flex: 2 1 calc(50% - 6px); }
+  .span-12 > .kpi-grid.five { display: flex; flex-wrap: wrap; }
+  .span-12 > .kpi-grid.five > .kpi { flex: 1 1 0; }
+  .span-12 > .kpi-grid.five > .kpi.wide { flex: 2 1 0; }
+}
+.dash-cols { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); }
+.dash-col { display: contents; }
+@media (min-width: 1024px) {
+  .dash-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+  .dash-cell:last-child { flex: 1 1 auto; }
+  .dash-cell:last-child > * { height: 100%; }
+}
+.dash-list { flex: none; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; }
+.dash-row { display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 4px 14px 4px 4px; }
+.dash-list > .dash-row + .dash-row, .dash-list > .dash-sub + .dash-row { border-top: 1px solid var(--border); }
+.dash-row .grow { min-width: 0; }
+.dash-row .icon-btn { width: 44px; height: 44px; flex: none; }
+.dash-row .icon-btn:disabled { opacity: .25; }
+.dash-row .icon-btn + .grow { padding-left: 4px; }
+.dash-row.is-fixed .grow { padding-left: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dash-lock { width: 88px; display: flex; justify-content: center; color: var(--fg-muted); }
+.dash-lock svg { width: 18px; height: 18px; }
+.dash-sub { padding-left: 100px; }
+.dash-sub .dash-row { min-height: 44px; padding: 0 14px 0 4px; border-top: 1px solid var(--border); }
+</style>

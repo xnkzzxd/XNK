@@ -1,0 +1,178 @@
+
+  // ── Atur dashboard (T-3830, Zan 2026-12-30): matikan, tambah, dan urutkan kartu Dashboard; tombol mata untuk uang ──
+  // window.dashLayout = null (bawaan, sama seperti dulu) atau {o: urutan, h: dimatikan, a: ditambahkan}; disimpan per login
+  // di server (src/AturDashboard.gs, daftar yang sama). Kartu permintaan klien selalu di atas dan tidak ada di daftar ini.
+  const DASH_CARDS = ['next', 'tiles', 'today', 'new', 'care', 'stats', 'target', 'workouts', 'reviews'];
+  const DASH_EXTRA = ['target', 'workouts', 'reviews'];
+  const DASH_TILES = ['t:clients', 't:today', 't:week', 't:rate', 't:money'];
+  const DASH_NAME = {
+    next: 'Sesi berikutnya', tiles: 'Kotak angka', today: 'Hari ini', 'new': 'Booking baru', care: 'Perlu perhatian', stats: 'Statistik',
+    target: 'Target bulan ini', workouts: 'Latihan klien (7 hari)', reviews: 'Ulasan klien',
+    't:clients': 'Klien aktif', 't:today': 'Sesi hari ini', 't:week': 'Sesi minggu ini', 't:rate': 'Tingkat selesai', 't:money': 'Keuangan'
+  };
+  const DASH_WIDE = { tiles: 1, today: 1 }, DASH_FULL = { stats: 1 };   // PC: lebar 7 kolom / penuh; sisanya 5 kolom
+  const DASH_TALL = { next: 5, 'new': 4, care: 5, target: 3, workouts: 6, reviews: 4 };
+  const DASH_WK = 4;   // baris latihan di Dashboard; selengkapnya di Beranda Coach
+  window.dashLayout = window.dashLayout || null;
+
+  function dashOrder() {
+    const o = ((window.dashLayout || {}).o || []).filter(function (k) { return DASH_CARDS.indexOf(k) !== -1; });
+    return o.concat(DASH_CARDS.filter(function (k) { return o.indexOf(k) === -1; })).filter(dashHas);
+  }
+  /** Ada untuk login ini? Target bulanan milik pemilik; kotak uang coach hanya bila Keuangannya menyala. */
+  function dashHas(k) {
+    if (k === 'target') return !window.isCoachRole();
+    if (k === 't:money') return !window.isCoachRole() || !!(ui.revenue && ui.revenue.fin);
+    return true;
+  }
+  function dashOn(k) {
+    const d = window.dashLayout || {};
+    if (k === 'tiles') return DASH_TILES.some(function (t) { return dashHas(t) && dashOn(t); });
+    return DASH_EXTRA.indexOf(k) !== -1 ? (d.a || []).indexOf(k) !== -1 : (d.h || []).indexOf(k) === -1;
+  }
+
+  // ── Menggambar Dashboard ──────────────────────────────────────────────────
+  function dashTilesHtml(tiles) {
+    const on = tiles.filter(function (t) { return dashOn(t[0]); });
+    // Lengkap = kisi lama. Ada yang mati = kotak sisanya melebar, tidak pernah ada lubang.
+    return '<div class="kpi-grid five' + (on.length === tiles.length ? '' : ' dash-flex') + '">' + on.map(function (t) { return t[1]; }).join('') + '</div>';
+  }
+  /** Pure: baris PC. Kartu lebar + kartu kecil sebelahan; kartu kecil berurutan = 'cols' (dua kolom); sendirian = penuh. [[kelas, [kartu]]] */
+  function dashRows(keys) {
+    const out = [], small = function (k) { return k && !DASH_WIDE[k] && !DASH_FULL[k]; };
+    for (let i = 0; i < keys.length;) {
+      const k = keys[i], n = keys[i + 1];
+      if (small(k) && DASH_WIDE[n]) { out.push(['span-5', [k]], ['span-7', [n]]); i += 2; continue; }
+      if (DASH_WIDE[k] && small(n)) {
+        const two = k === 'today' && small(keys[i + 2]);
+        out.push(['span-7', [k]], ['span-5', two ? [n, keys[i + 2]] : [n]]);
+        i += two ? 3 : 2;
+        continue;
+      }
+      let e = i + 1;
+      if (small(k)) while (small(keys[e]) && !(DASH_WIDE[keys[e + 1]] && e - i > 1)) e++;
+      out.push([e - i > 1 ? 'cols' : 'span-12', keys.slice(i, e)]);
+      i = e;
+    }
+    return out;
+  }
+  /** Pure: bagi kartu kecil ke dua kolom, selalu ke kolom yang lebih pendek (DASH_TALL = kira-kira tingginya). */
+  function dashCols(keys) {
+    const c = [[], []], t = [0, 0];
+    keys.forEach(function (k) { const x = t[1] < t[0] ? 1 : 0; c[x].push(k); t[x] += DASH_TALL[k] || 4; });
+    return c;
+  }
+  function dashGridHtml(card) {
+    DASH_EXTRA.forEach(function (k) { card[k] = dashExtraHtml(k); });
+    const keys = dashOrder().filter(dashOn);
+    if (!keys.length) return '<div class="span-12 card">' + emptyState('layout-dashboard', 'Semua kartu dimatikan', '', '<button type="button" class="btn btn-secondary btn-sm" onclick="window.dashOpen()">Atur dashboard</button>') + '</div>';
+    return dashRows(keys).map(function (r) {
+      // HP: satu kolom menurut urutan pilihan (order); PC: dua kolom.
+      if (r[0] === 'cols') return '<div class="span-12 dash-cols">' + dashCols(r[1]).map(function (c) { return '<div class="dash-col">' + c.map(function (k) { return '<div class="dash-cell" style="order:' + r[1].indexOf(k) + '">' + card[k] + '</div>'; }).join('') + '</div>'; }).join('') + '</div>';
+      if (r[1].length > 1) return '<div class="' + r[0] + ' stack" style="gap:var(--gap)">' + r[1].map(function (k) { return card[k]; }).join('') + '</div>';
+      const k = r[1][0];
+      if (DASH_FULL[k]) return card[k];
+      if (k === 'next' || k === 'tiles') return '<div class="' + r[0] + '">' + card[k] + '</div>';
+      return card[k].replace('class="card', 'class="' + r[0] + ' card');
+    }).join('');
+  }
+  // Kartu dari Beranda Coach: isi dan baris yang sama, data hub yang sudah dimuat panel (tanpa panggilan baru).
+  function dashExtraHtml(k) {
+    const hub = window._hub, name = DASH_NAME[k];
+    const go = k === 'target' ? '<button type="button" class="link-btn" onclick="window.openTargetsSheet()">' + (hub && hub.targets.length ? 'Ubah' : 'Atur target') + '</button>'
+      : k === 'workouts' && hub && (hub.workouts || []).length > DASH_WK ? '<button type="button" class="link-btn" onclick="window.dashHub(\'klien\')">Lihat semua ' + icon('arrow-right', 'style="width:14px;height:14px"') + '</button>'
+      : k === 'reviews' ? '<button type="button" class="link-btn" onclick="window.dashHub(\'ulasan\')">Lihat semua ' + icon('arrow-right', 'style="width:14px;height:14px"') + '</button>' : '';
+    let body;
+    if (!hub) body = skel(3);
+    else if (k === 'target') body = hub.targets.length ? '<div class="stack" style="gap:12px">' + hubTargetRows(hub) + '</div>' : '<p class="li-sub">Belum ada target.</p>';
+    else if (k === 'workouts') body = (hub.workouts || []).length ? '<div class="list">' + hubWorkoutRows({ workouts: hub.workouts.slice(0, DASH_WK) }) + '</div>' : '<p class="li-sub">Belum ada latihan minggu ini.</p>';
+    else body = window.rvDashHtml(hub.reviews);
+    return '<div class="card" id="dash-' + k + '"><div class="section-head"><h3 class="section-title">' + name + '</h3>' + go + '</div>' + body + '</div>';
+  }
+  window.dashHub = function (tab) { window.navigate('coaches'); window.coachTab(tab); };
+  /** Data hub baru datang atau tombol mata ditekan: isi kartu tambahan saja yang digambar ulang. */
+  function dashHubDraw() {
+    DASH_EXTRA.forEach(function (k) {
+      const el = $('dash-' + k);
+      if (!el) return;
+      const t = document.createElement('div');
+      t.innerHTML = dashExtraHtml(k);
+      el.innerHTML = t.firstChild.innerHTML;
+    });
+    paintIcons();
+  }
+
+  // ── Tombol mata: sama dengan yang di Keuangan (xnk_fin_eye, per perangkat) ─────────────────────────────────────
+  function dashRp(n) { return frHidden() ? frRpS(0) : rupiahShort(n); }
+  function dashEyeHtml() {
+    const off = frHidden();
+    return '<button type="button" class="kpi-icon dash-eye" id="dash-eye" onclick="event.stopPropagation();window.frEye()" aria-pressed="' + off + '" aria-label="' + (off ? 'Tampilkan angka' : 'Sembunyikan angka') + '">' + icon(off ? 'eye-off' : 'eye') + '</button>';
+  }
+  window.dashEyeDraw = function () {
+    const had = document.activeElement && document.activeElement.id === 'dash-eye';
+    renderRevenueKpi();
+    if (had && $('dash-eye')) $('dash-eye').focus();
+    const rn = $('renewals-card');
+    if (rn) { const t = document.createElement('div'); t.innerHTML = renewalsCardHtml(); if (t.firstChild) rn.innerHTML = t.firstChild.innerHTML; }
+    const w = $('hub-wrap');
+    if (w && window._hub) w.innerHTML = hubHtml(window._hub);
+    dashHubDraw();
+  };
+
+  // ── Lembar Atur dashboard ─────────────────────────────────────────────────
+  // Pengaturan → Tampilan (pemilik) dan profil coach sendiri (login coach, yang tidak punya Pengaturan).
+  window.dashRowHtml = function () {
+    return '<div class="card-flat" data-tidy-skip><div class="row-between"><p class="li-title">Dashboard</p>' +
+      '<button type="button" class="btn btn-outline btn-sm" id="dash-open" onclick="window.dashOpen()">' + icon('layout-dashboard') + ' Atur</button></div></div>';
+  };
+  window.dashOpen = function () { dashDraw(); openSheet('sheet-dash'); };
+  function dashSwitch(k) {
+    return '<label class="toggle"><input type="checkbox" data-dash="' + k + '" onchange="window.dashSet(\'' + k + '\', this.checked)" aria-label="' + h(DASH_NAME[k]) + '"' + (dashOn(k) ? ' checked' : '') + '><span></span></label>';
+  }
+  function dashDraw() {
+    const keys = dashOrder(), arrow = function (k, i, d) {
+      const end = d < 0 ? i === 0 : i === keys.length - 1;
+      return '<button type="button" class="icon-btn plain" data-mv="' + k + '|' + d + '"' + (end ? ' disabled' : '') + ' onclick="window.dashMove(\'' + k + '\',' + d + ')" aria-label="' + (d < 0 ? 'Naikkan ' : 'Turunkan ') + h(DASH_NAME[k]) + '">' + icon(d < 0 ? 'arrow-up' : 'arrow-down') + '</button>';
+    };
+    $('dash-body').innerHTML = '<div class="dash-list"><div class="dash-row is-fixed"><span class="dash-lock">' + icon('lock') + '</span><span class="grow"><span class="li-title">Permintaan klien</span><span class="li-sub">Selalu di atas</span></span></div>' +
+      keys.map(function (k, i) {
+        return '<div class="dash-row">' + arrow(k, i, -1) + arrow(k, i, 1) + '<span class="grow li-title">' + h(DASH_NAME[k]) + '</span>' + (k === 'tiles' ? '' : dashSwitch(k)) + '</div>' +
+          (k === 'tiles' ? '<div class="dash-sub">' + DASH_TILES.filter(dashHas).map(function (t) { return '<div class="dash-row"><span class="grow">' + h(DASH_NAME[t]) + '</span>' + dashSwitch(t) + '</div>'; }).join('') + '</div>' : '');
+      }).join('') + '</div>' +
+      '<button type="button" class="btn btn-ghost btn-block" id="dash-reset"' + (window.dashLayout ? '' : ' disabled') + ' onclick="window.dashReset()">' + icon('rotate-ccw') + 'Kembalikan ke awal</button>';
+    paintIcons();
+  }
+  function dashSave(next) {
+    const was = window.dashLayout;
+    // Sama dengan bawaan = null, seperti di server.
+    if (next && !next.h.length && !next.a.length && next.o.join() === DASH_CARDS.join()) next = null;
+    window.dashLayout = next;
+    saveAdminCache();
+    const paint = function () { if ($('dash-reset')) dashDraw(); window.renderDashboard(); };
+    paint();
+    optimistic({ q: { mode: 'admin', fn: 'saveDashLayout', args: [next] }, ok: false, label: 'Dashboard', undo: function () { window.dashLayout = was; saveAdminCache(); paint(); } });
+  }
+  function dashCopy() {
+    const d = window.dashLayout || {}, o = (d.o || []).slice();
+    return { o: o.concat(DASH_CARDS.filter(function (k) { return o.indexOf(k) === -1; })), h: (d.h || []).slice(), a: (d.a || []).slice() };
+  }
+  window.dashSet = function (k, on) {
+    const d = dashCopy(), extra = DASH_EXTRA.indexOf(k) !== -1, list = extra ? 'a' : 'h';
+    d[list] = d[list].filter(function (x) { return x !== k; });
+    if (on === extra) d[list].push(k);
+    dashSave(d);
+    const el = document.querySelector('[data-dash="' + k + '"]'); if (el) el.focus();
+  };
+  window.dashMove = function (k, dir) {
+    const seen = dashOrder(), i = seen.indexOf(k), other = seen[i + dir];
+    if (i < 0 || !other) return;
+    const d = dashCopy(), a = d.o.indexOf(k), b = d.o.indexOf(other);
+    d.o[a] = other; d.o[b] = k;
+    dashSave(d);
+    const btn = function (x) { return document.querySelector('[data-mv="' + k + '|' + x + '"]'); };
+    const el = btn(dir) && !btn(dir).disabled ? btn(dir) : btn(-dir);
+    if (el) el.focus();
+  };
+  window.dashReset = function () { dashSave(null); };
+})();
+</script>

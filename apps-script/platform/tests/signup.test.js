@@ -15,7 +15,7 @@ function rig(opts) {
   const store = o.store || createMemoryStore();
   const engine = createEngine(gsSource(), { store, variants: { lib: async () => LIB.gs } });
   const mails = [];
-  const clock = { t: Date.parse('2026-12-12T03:00:00Z') };
+  const clock = { t: Date.now() };   // the coach app reads the real clock, so a fixed date made the trial end one day
   const db = o.db || S.memoryDb();
   const su = S.createSignup({
     db, store, engine, now: () => clock.t, open: o.open !== false, tour: o.tour, vapidPublic: 'BPUB',
@@ -27,6 +27,7 @@ function rig(opts) {
   return { su, db, store, engine, mails, clock, post };
 }
 const FORM = { name: 'Budi Santoso', wa: '0812-3456-7890', email: 'Budi@Example.com', slug: 'budi-fit', place: 'Gym Sehat', city: 'Purwokerto', pin: '482913', agree: true, turnstile: 'ok' };
+const TRIAL_END = new Date(Date.now() + 7 * 3600e3 + 14 * 86400e3).toISOString().slice(0, 10);   // WIB, 14 days
 const codeOf = m => /Kode daftar XNK Coach: (\d{6})/.exec(m.subject)[1];
 const keyOf = m => /daftar\/\?k=([0-9a-f.]+)/.exec(m.text)[1];
 
@@ -72,13 +73,13 @@ test('signup: code by email → coach on the Library build, 14-day Pro trial, co
   assert.ok(!JSON.stringify(mails[0]).includes('482913'), 'the PIN is never emailed');
   await assert.rejects(su.verify({ id: s.id, code: codeOf(mails[0]) === '000000' ? '111111' : '000000' }), /Kode salah. Sisa 4/);
   const r = await su.verify({ id: s.id, code: codeOf(mails[0]) });
-  assert.deepEqual(r, { slug: 'budi-fit', panel: 'https://coach.xnkcoach.id/budi-fit/', klien: 'https://app.xnkcoach.id/budi-fit/klien/', trialUntil: '2026-12-26', coach: true });
+  assert.deepEqual(r, { slug: 'budi-fit', panel: 'https://coach.xnkcoach.id/budi-fit/', klien: 'https://app.xnkcoach.id/budi-fit/klien/', trialUntil: TRIAL_END, coach: true });
 
   const t = await store.load('budi-fit');
   assert.equal(t.props.XNK_BUILD, 'lib');
   assert.equal(t.props.ADMIN_PIN, '482913');
   assert.ok(t.props.HUB_SECRET.length >= 32);
-  assert.deepEqual(JSON.parse(t.props.XNK_PLAN), { tier: 'pro', trialUntil: '2026-12-26', after: 'free' });
+  assert.deepEqual(JSON.parse(t.props.XNK_PLAN), { tier: 'pro', trialUntil: TRIAL_END, after: 'free' });
   assert.equal(t.props.BRAND_NAME, 'Budi Santoso');
   assert.equal(t.props.SITE_URL, 'https://app.xnkcoach.id/budi-fit');
   assert.equal(t.props.PANEL_URL, 'https://coach.xnkcoach.id/budi-fit/');
@@ -92,7 +93,7 @@ test('signup: code by email → coach on the Library build, 14-day Pro trial, co
   assert.equal(boot.ok, true);
   assert.equal(boot.data.lockOn, true, 'Library build');
   assert.equal(boot.data.plan.tier, 'pro');
-  assert.equal(boot.data.plan.trialUntil, '2026-12-26');
+  assert.equal(boot.data.plan.trialUntil, TRIAL_END);
   const coaches = (await post('budi-fit', 'getCoaches', [])).data;
   assert.equal(coaches.length, 1);
   assert.equal(coaches[0].name, 'Budi Santoso');
