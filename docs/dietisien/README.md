@@ -40,7 +40,7 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 - [x] **T-3842** Diagnosis (problem, cause, signs, written sentence, plain sentence for the client), body targets with date, up to five key findings.
 - [x] **T-3843** Screens: part `60-rencana-gizi.part`, theme `42-rencana-gizi.part`, sheets `#sheet-rgv` (plan), `#sheet-rgc` (calculation), `#sheet-rgd` (diagnosis), `#sheet-rge` (targets, findings), `#sheet-rgs` (slides). Opened from the Gizi tab.
 - [x] **T-3844** Slides "Hasil asesmen" and "Rencana diet": full screen, arrow keys, swipe, "Ubah angka" during the call. Slides without data are left out. Sharing stores a snapshot; the client opens it from the Makan tab.
-- [ ] **T-3845** Owner's OK on the screenshots, merge, engine deploy.
+- [x] **T-3845** Owner's OK on the screenshots, merge, engine deploy: live 2026-12-30 (PR 453, engine v68; way back 590e351).
 
 ## Rules for the code
 
