@@ -45,7 +45,7 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | AQ | Content Manager v2: posts for XNK Coach and for Zan as a coach, research papers, photos and memes, design rules | [konten/](konten/README.md) | T-3650+ | built, live (2026-12-25) |
 | AR | Passkey login for coaches (fingerprint, face or screen lock; PIN stays) | [passkey/](passkey/README.md) | T-3700+ | live 2026-12-26 for every coach |
 | AS | Messages from the coach to the client, with pictures and buttons | [kabar/](kabar/README.md) | T-3750+ | live 26 Dec 2026 (`KABAR_KLIEN`) |
-| AT | Dietitians: login, assessment form, targets, meal plans (owner's account only) | [dietisien/](dietisien/README.md) | T-3820…T-3829, T-3840+ | wave 1 built, off (`DIETISIEN_ENABLED`); waves 2–6 planned |
+| AT | Dietitians: login, assessment form, targets, meal plans (owner's account only) | [dietisien/](dietisien/README.md) | T-3820…T-3829, T-3840+ | wave 1 live and wave 2 built for the owner's account (`DIETISIEN_ENABLED`); waves 3–6 planned |
 | — | Reminder texts: tone rules and sources of the science tips | [reminder/Sumber.md](reminder/Sumber.md) | — | built (2026-11) |
 
 Notes
