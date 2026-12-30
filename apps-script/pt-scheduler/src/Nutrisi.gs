@@ -546,6 +546,7 @@ function _nutSolvePair_(cId, pId, kcal, prot) {
 }
 
 function _nutShares_(opts) {
+  if (opts.shares) return opts.shares;   // rencana makan tertulis (MenuGizi.gs)
   if (opts.ramadan) return NUT_MENU.shares.ramadan.map(function(s) { return s.slice(); });
   const sh = NUT_MENU.shares.biasa.map(function(s) { return s.slice(); });
   const h = opts.sessionHour;
@@ -865,8 +866,8 @@ function _nutShopping_(menus) {
   });
   const groups = {};
   Object.keys(sum).forEach(function(id) {
-    const f = NUT_FOODS[id], por = f.por[0], gram = Math.ceil(sum[id] / 5) * 5;
-    (groups[f.g] = groups[f.g] || []).push({ id: id, n: f.n, gram: gram, jumlah: Math.ceil(sum[id] / por[1]), satuan: por[0], e: f.e });
+    const f = NUT_FOODS[id], por = f.por[0], unit = _mgUnitG_(f), gram = Math.ceil(sum[id] / 5) * 5;
+    (groups[f.g] = groups[f.g] || []).push({ id: id, n: f.n, gram: gram, jumlah: Math.ceil(sum[id] / unit - 0.05), satuan: por[0].replace(/^\d+(\/\d+)? (?!g$)/, '1 '), e: f.e });
   });
   return Object.keys(groups).sort().map(function(g) {
     return { kelompok: g, items: groups[g].sort(function(a, b) { return a.n < b.n ? -1 : a.n > b.n ? 1 : 0; }) };
@@ -917,7 +918,9 @@ function _nutritionFor_(row) {
     bmi: c.bmi, whtr: c.whtr, target: _nutClientWarnings_(c.target), menu: null, log: _foodLogDay_(c.id, c.today),
     options: { goals: NUT_GOALS, budgets: NUT_BUDGETS, pantangan: NUT_TAGS_FOOD, gaya: NUT_GAYA }
   };
-  if (c.target.ok) out.menu = _nutPlanDays_(c.target, _nutMenuOptsFor_(c), c.today, 1)[0];
+  const sent = _mgSent_(c.id);   // Fase AT: rencana makan dari dietisien menggantikan menu otomatis
+  if (sent) { out.menu = _mgDay_(sent.plan, c.today); out.rencana = _mgForClient_(sent, c.today); }
+  else if (c.target.ok) out.menu = _nutPlanDays_(c.target, _nutMenuOptsFor_(c), c.today, 1)[0];
   try { out.feedback = _foodFeedbackFor_(c.id, COACHLOG.fbDaysClient); } catch (e) { out.feedback = {}; }   // Fase AD3: tanggapan coach (baca saja)
   return out;
 }
@@ -978,6 +981,8 @@ function getMyShopping(memberToken) {
   const row = requireMember_(memberToken).row;
   if (!_nutEnabled_()) return { enabled: false, groups: [] };
   const c = _nutComputeFor_(row);
+  const sent = c.profile.aktif ? _mgSent_(c.id) : null;
+  if (sent) return { enabled: true, groups: _nutShopping_([0, 1, 2, 3, 4, 5, 6].map(function(i) { return _mgDay_(sent.plan, _addDaysIso_(c.today, i)); })) };
   if (!c.profile.aktif || !c.target.ok) return { enabled: false, groups: [] };
   const menus = _nutPlanDays_(c.target, _nutMenuOptsFor_(c), c.today, 7);
   return { enabled: true, groups: _nutShopping_(menus) };

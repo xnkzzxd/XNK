@@ -10812,7 +10812,8 @@
       '<div class="makan-macros">' + macroBar('protein', 'Protein', t.protein, 4, eaten.p, 'p') + macroBar('karbo', 'Karbo', t.karbo, 4, eaten.k, 'k') + macroBar('lemak', 'Lemak', t.lemak, 9, eaten.l, 'l') + '</div></section>';
     if (!isPlan) (t.warnings || []).forEach(function (w) { if (NUT_WARN[w]) html += '<div class="card nut-warn" role="note">' + icon('alert-triangle', 'class="ic-inline"') + ' ' + h(NUT_WARN[w]) + '</div>'; });
     if (!isPlan && n.inputs && n.inputs.stale) html += '<div class="card"><p class="li-sub">Berat terakhir sudah lebih dari 4 minggu. Timbang lagi di tab Progres supaya targetnya akurat.</p></div>';
-    if (n.menu) {
+    if (n.rencana && n.menu) { if (isPlan) html += window.mgMineHtml(n); }   // Fase AT: rencana dari dietisien
+    else if (n.menu) {
       const MEAL_IC = { sarapan: 'sunrise', pagi: 'sunrise', siang: 'sun', malam: 'moon', camilan: 'cookie', sahur: 'moon-star', buka: 'sunset' };
       html += '<div class="card stack"' + (isPlan ? ' id="plan-menu"' : '') + ' style="gap:10px"><div class="section-head"><h3 class="section-title">Menu hari ini</h3><span class="row" style="gap:6px"><button type="button" class="icon-btn" style="width:44px;height:44px" aria-label="Pengaturan menu" onclick="window.openNutGaya()">' + icon('settings') + '</button><button type="button" class="btn btn-secondary btn-sm" onclick="window.openNutShop()">' + icon('shopping-basket') + 'Belanja</button></span></div>' +
         '<p class="li-sub">Menu rekomendasi untuk target hari ini · ' + h(NUT_GAYA_L[(n.profile && n.profile.gaya) || 'campur']) + '</p>' +
@@ -10830,7 +10831,7 @@
       });
       html += '</div>';
     }
-    if (!isPlan) html += logCardHtml(n) + '<button type="button" class="btn btn-outline btn-block" id="makan-plan-link" onclick="window.navigate(\'public-plan\')">' + icon('clipboard-list') + 'Rencana makan: menu, belanja, aturan</button>' + (window.deskIs && window.deskIs() ? window.deskMenuCard(n) : '');
+    if (!isPlan) html += (n.rencana && !(window.deskIs && window.deskIs()) ? window.mgMineRow(n) : '') + logCardHtml(n) + (n.rencana ? '' : '<button type="button" class="btn btn-outline btn-block" id="makan-plan-link" onclick="window.navigate(\'public-plan\')">' + icon('clipboard-list') + 'Rencana makan: menu, belanja, aturan</button>') + (window.deskIs && window.deskIs() ? window.deskMenuCard(n) : '');
     if (isPlan) html += '<div class="card stack" style="gap:12px"><div class="section-head"><h3 class="section-title">Angka tubuh</h3><button type="button" class="btn btn-secondary btn-sm" onclick="window.openNutOnb()">' + icon('pencil') + 'Ubah data</button></div><div class="mtiles">' +
       mtileHtml('BMI', n.bmi ? NUT_N(n.bmi.value, 1) : '–', '') + mtileHtml('Pinggang / tinggi', n.whtr ? NUT_N(n.whtr.value, 2) : '–', '') +
       mtileHtml('BMR', NUT_N(t.bmr), 'kkal istirahat') + mtileHtml('TDEE', NUT_N(t.tdee), 'kkal dengan aktivitas') + '</div>' +
@@ -11167,8 +11168,8 @@
       .catch(function (err) { done(); window.showToast(waitErr(err)); });
   };
   // Lembar tambah: cari di daftar (GitHub Pages, dimuat malas), terakhir/favorit, atau buat sendiri.
-  const FOOD_URL = 'https://xnk.my.id/foods/foods.min.json', FOOD_KEY = 'xnk_foods_v3';
-  try { localStorage.removeItem('xnk_foods_v2'); } catch (e) {}   // daftar lama (sebelum resep dan paket menu)
+  const FOOD_URL = 'https://xnk.my.id/foods/foods.min.json', FOOD_KEY = 'xnk_foods_v4';
+  try { localStorage.removeItem('xnk_foods_v2'); localStorage.removeItem('xnk_foods_v3'); } catch (e) {}   // daftar lama (sebelum resep dan paket menu)
   let foodLib = null;
   const add = { waktu: 'sarapan', q: '', g: '', pick: null, own: false, sel: {} };
   // Fase AM Wave 5: akun di luar Indonesia (window.worldOn) juga memuat daftar dunia (USDA, ±1.500 makanan umum)
@@ -11185,7 +11186,7 @@
   function foodEnsure() {
     const world = !!(window.worldOn && window.worldOn());
     if (foodLib && (!world || foodWorld)) return Promise.resolve(foodLib);
-    return Promise.all([foodBase ? foodBase : libGet(FOOD_URL, FOOD_KEY, 3),
+    return Promise.all([foodBase ? foodBase : libGet(FOOD_URL, FOOD_KEY, 4),
       world ? (foodWorld ? foodWorld : libGet(WORLD_URL, WORLD_KEY, 1).catch(function () { return null; })) : null]).then(function (r) {
       foodBase = r[0]; foodWorld = r[1];
       foodLib = foodWorld && foodWorld.items ? Object.assign({}, foodBase, { items: foodBase.items.concat(foodWorld.items) }) : foodBase;
@@ -14983,10 +14984,10 @@
   window.deskMenuCard = function (n) {
     const meals = (n && n.menu && n.menu.meals) || [];
     if (!meals.length) return '';
-    return '<section class="card dk-menu" id="dk-menu"><div class="row-between"><b>Saran menu hari ini</b><button type="button" class="link-btn" onclick="window.navigate(\'public-plan\')">Semua' + icon('chevron-right') + '</button></div>' +
+    return '<section class="card dk-menu" id="dk-menu"><div class="row-between"><b>' + (n.rencana ? 'Rencana makan hari ini' : 'Saran menu hari ini') + '</b><button type="button" class="link-btn" onclick="window.navigate(\'public-plan\')">Semua' + icon('chevron-right') + '</button></div>' +
       meals.map(function (m, mi) {
         const kal = Math.round(m.items.reduce((a, it) => a + (Number(it.kal) || 0), 0));
-        return '<div class="dk-meal"><span class="grow"><span class="li-sub">' + h(NUT_MEAL_L[nutMealWaktu(m.key)] || '') + (kal ? ' · ' + kal + ' kkal' : '') + '</span><b>' + h(m.paket ? m.paket.n : m.items.map(i => i.n).join(', ')) + '</b></span>' +
+        return '<div class="dk-meal"><span class="grow"><span class="li-sub">' + h(m.k ? m.label : NUT_MEAL_L[nutMealWaktu(m.key)] || '') + (kal ? ' · ' + kal + ' kkal' : '') + '</span><b>' + h(m.paket ? m.paket.n : m.items.map(i => i.n).join(', ')) + '</b></span>' +
           '<button type="button" class="btn btn-secondary btn-sm" onclick="window.nutLogMeal(' + mi + ')">' + icon('check') + 'Catat</button></div>';
       }).join('') + '</section>';
   };
@@ -24914,7 +24915,7 @@ window.trDeep = function trDeep(v) {
     const talk = j => { const s = rgSlides(j, d.slides[j]), sh = d.bagi[j];
       return '<div class="rg-talk"><button type="button" class="rg-play" ' + (s.length ? 'onclick="window.rgPlay(\'' + j + '\')"' : 'disabled') + '>' + icon('presentation') + '<span><b>' + RG_NM[j] + '</b><span>' + (s.length ? s.length + ' slide' : j === 'hasil' ? 'Isi asesmen dulu' : 'Lengkapi data gizi dulu') + '</span></span>' + (s.length ? icon('play') : '') + '</button>' +
         (s.length ? '<div class="rg-share"><span>' + (sh ? 'Dibagikan ' + h(cpDate(sh.tgl)) : 'Belum dibagikan') + '</span>' + (can ? '<span class="rg-sa">' + (sh ? '<button type="button" class="ag-go" onclick="window.rgShare(this,\'' + j + '\',false)">Tarik</button>' : '') + '<button type="button" class="ag-go" onclick="window.rgShare(this,\'' + j + '\',true)">' + (sh ? 'Perbarui' : 'Bagikan') + '</button></span>' : '') + '</div>' : '') + '</div>'; };
-    html += '<div class="rg-talks">' + talk('hasil') + talk('rencana') + '</div><div class="rg-grid">';
+    html += '<div class="rg-talks">' + talk('hasil') + talk('rencana') + '</div>' + window.mgCardHtml(id, d, t) + '<div class="rg-grid">';
     if (c) html += card('', 'calculator', 'Perhitungan', go('Ubah', 'window.rgcOpen()', 'Ubah perhitungan'),
       (c.ok ? row('Rumus', d.def.rumus.find(x => x.k === c.rumus).n) + row('Energi istirahat', rgN(t.bmr), 'kkal') + row('Kebutuhan harian', rgN(t.tdee), 'kkal') + row('Perubahan', rgSign(Math.round((t.kal - t.tdee) / t.tdee * 1000) / 10, '%')) : empty('Rumus yang dipilih memerlukan data tambahan. Ketuk Ubah.')) + (d.cfg ? by(d.hitungOleh) : '<p class="li-sub rg-by">Hitungan bawaan aplikasi</p>'));
     const s = d.sasaran, now = { berat: d.input.kg, pinggang: d.input.pinggang, lemak: d.input.lemak }, tl = { berat: ['Berat', 'kg'], pinggang: ['Pinggang', 'cm'], lemak: ['Lemak tubuh', '%'] };
@@ -25177,6 +25178,7 @@ window.trDeep = function trDeep(v) {
       '<div class="shero"><b class="num">' + rgN(c.kal) + '</b><span>kkal per hari</span></div>' + (Math.abs(dif) >= 10 ? '<div class="sg">' + big('Perubahan', rgSign(Math.round(dif / c.tdee * 1000) / 10, '%')) + big('Per hari', rgSign(dif, ''), 'kkal') + '</div>' : '') + '<div class="sbars">' + bar('Kebutuhan', c.tdee, '') + bar('Target', c.kal, '', true) + '</div>');
     const tot = c.protein * 4 + c.lemak * 9 + c.karbo * 4 || 1, mac = (i, l, g, per, u) => '<div class="sm m' + i + '"><span>' + l + '</span><b class="num">' + rgN(g) + '<small>g</small></b><em>' + Math.round(g * per / tot * 100) + '% kalori</em><p>' + u + '</p></div>';
     add('Protein, lemak, karbo', 'Pembagian dari ' + rgN(c.kal) + ' kkal per hari.', '<div class="rg-mx">' + rgMix(c.protein, c.lemak, c.karbo) + '</div><div class="sms">' + mac(0, 'Protein', c.protein, 4, 'Telur, ikan, ayam, tahu, tempe') + mac(1, 'Lemak', c.lemak, 9, 'Ikan, kacang, alpukat, minyak') + mac(2, 'Karbo', c.karbo, 4, 'Nasi, kentang, ubi, buah') + '</div>');
+    if (d.menu) add('Contoh menu', 'Satu hari, ' + rgN(d.menu.kal) + ' kkal.', '<div class="sls">' + d.menu.meals.map(m => '<div class="sl smn"><span class="num">' + h(m.j.replace(':', '.')) + '</span><div><span>' + h(m.n) + ' · ' + rgN(m.kal) + ' kkal</span><b>' + h(m.it.join(', ')) + '</b></div></div>').join('') + '</div>');
     const s = d.sasaran;
     if (s) add('Sasaran', 'Sampai ' + cpDate(s.tgl) + '.', '<div class="sts">' + [['berat', 'Berat', 'kg'], ['pinggang', 'Pinggang', 'cm'], ['lemak', 'Lemak tubuh', '%']].filter(x => s[x[0]]).map(x => '<div class="st"><span>' + x[1] + '</span><p>' + (s.dari[x[0]] ? '<i class="num">' + n1(s.dari[x[0]]) + '</i>' + icon('arrow-right') : '') + '<b class="num">' + n1(s[x[0]]) + '<small>' + x[2] + '</small></b></p></div>').join('') + '</div>');
     return out;
@@ -25220,5 +25222,441 @@ window.trDeep = function trDeep(v) {
     const l = window.myPaparan || []; if (!l.length) return '';
     return '<div class="card todo cp-todo" id="rg-mine">' + l.map(x => '<button type="button" class="todo-row" onclick="window.rgMine(\'' + h(x.jenis) + '\')"><span class="cp-todo-ic" aria-hidden="true">' + icon('presentation') + '</span><span class="todo-txt"><span class="todo-title">' + RG_NM[x.jenis] + '</span><span class="todo-sub">' + h([x.data.oleh, cpDate(x.tgl)].filter(Boolean).join(' · ')) + '</span></span><span class="todo-act">Lihat</span></button>').join('') + '</div>';
   };
+
+  // ── Fase AT gelombang 3 (T-3846+): rencana makan tertulis: editor (panel), tampilan klien, PDF ─────────────────────────
+  // Rencana = {waktu:[{k,n,j,kal}], hari:[{<k>:{it:[[id,gram]],alt:[[…]],cat}}], cat}; server: src/MenuGizi.gs.
+  // Kalori, serat, natrium dan gula dihitung di layar dari foods.min.json. Makanan tanpa data tidak dihitung nol: angkanya memakai "≥".
+  let mge = null;
+  const mgKeep = {}, MG_D7 = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], MG_D7L = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+  const mgCopy = x => JSON.parse(JSON.stringify(x)), mgFood = id => window.foodLibItem(id) || { id: id, n: 'Makanan', kal: 0, p: 0, l: 0, k: 0, por: [['1 porsi', 100]], a: [] };
+  const mgDayN = (n, i, long) => n === 7 ? (long ? MG_D7L : MG_D7)[i] : 'Hari ' + (i + 1);
+  /** "2 buah" seberat 100 g = satuan "buah" seberat 50 g; "1/2 buah" sama caranya. */
+  const mgUnit = function (p) { const m = /^(\d+)(?:\/(\d+))? (.+)$/.exec(p[0]), k = m ? Number(m[1]) / Number(m[2] || 1) : 1; return /^\d+ g$/.test(p[0]) ? { u: 'g', w: 1 } : { u: m ? m[3] : p[0], w: p[1] / k }; };
+  function mgPor(f, g) {   // takaran rumah tangga yang paling pas (kelipatan setengah), kalau tidak ada: yang pertama
+    const l = f.por.map(mgUnit), x = l.find(p => Math.abs(g / p.w * 2 - Math.round(g / p.w * 2)) < .06 && g / p.w >= .48) || l[0], n = g / x.w;
+    return { w: x.w, n: Math.abs(n * 2 - Math.round(n * 2)) < .06 ? Math.round(n * 2) / 2 : n, u: x.u };
+  }
+  /** Porsi yang wajar dimasak: setengah takaran untuk lauk, sayur, buah; nasi dan sejenisnya per 10 gram. */
+  const mgNeat = function (id, g) { const f = mgFood(id), w = mgUnit(f.por[0]).w; return f.g === 'Karbohidrat' || w < 8 ? Math.max(10, Math.round(g / 10) * 10) : Math.round(Math.max(.5, Math.round(g / w * 2) / 2) * w); };
+  const mgPorT = (f, g) => { const p = mgPor(f, g); return rgD(p.n) + ' ' + p.u; };
+  /** Jumlah satu daftar [[id, gram]]; belum = jumlah makanan tanpa data untuk s (serat), na (natrium), gt (gula tambahan). */
+  function mgSum(list) {
+    const t = { kal: 0, p: 0, l: 0, k: 0, s: 0, na: 0, gt: 0, belum: { s: 0, na: 0, gt: 0 }, n: list.length };
+    list.forEach(function (i) {
+      const f = mgFood(i[0]), x = i[1] / 100;
+      t.kal += Math.round(f.kal * x); ['p', 'l', 'k'].forEach(m => { t[m] += f[m] * x; });
+      ['s', 'na', 'gt'].forEach(m => { if (f[m] === null || f[m] === undefined) t.belum[m]++; else t[m] += f[m] * x; });
+    });
+    return t;
+  }
+  const mgItemsOf = (plan, d) => plan.waktu.reduce((a, w) => a.concat((d[w.k] || {}).it || []), []);
+  const mgNames = list => list.map(i => mgFood(i[0]).n).join(', ');
+  const mgMin = (t, m, dp) => (t.belum[m] ? '≥ ' : '') + (dp ? rgD(t[m], dp) : rgN(t[m]));
+  const MG_TIP = 'Angka dengan tanda ≥ belum lengkap: sebagian makanan di hari ini tidak punya data itu, jadi jumlah aslinya bisa lebih tinggi. Batas harian: natrium 2.000 mg dan gula 50 g (Permenkes 30/2013). Gula di sini hanya gula tambahan, bukan gula alami dari buah atau susu.';
+
+  // ── Kartu di halaman Rencana gizi ──
+  window.mgCardHtml = function (id, d, t) {
+    const m = d.menu; if (!m || !t.ok) return '';
+    const p = m.draf, s = m.kirim, n = p ? p.hari.length : 0, sum = p ? p.waktu.reduce((a, w) => a + w.kal, 0) : 0;
+    const st = !p ? (m.boleh ? 'Klien memakai menu otomatis' : 'Klien memakai menu otomatis. Rencana tertulis untuk klien yang punya dietisien.') : !s ? 'Draf, belum terlihat klien' : s.sama ? 'Dikirim ' + cpDate(s.tgl) + (s.name ? ' oleh ' + s.name : '') : 'Ada perubahan yang belum dikirim';
+    const cell = (k, v, u) => '<div><span class="k">' + k + '</span><b class="num">' + v + (u ? '<small>' + u + '</small>' : '') + '</b></div>';
+    return '<section class="ag-card open mg-card"><div class="mg-ct">' + icon('utensils') + '<div class="grow"><b>Rencana makan</b><span' + (p && (!s || !s.sama) ? ' class="new"' : '') + '>' + h(st) + '</span></div>' + (m.boleh ? rgB(p ? 'btn-outline' : 'btn-primary', p ? 'pencil' : 'plus', p ? 'Buka' : 'Buat', "window.mgOpen('" + h(id) + "')", 'mg-go') : '') + '</div>' +
+      (p ? '<div class="mg-cs">' + cell('Hari', n) + cell('Makan', p.waktu.length + '×') + cell('Kalori', rgN(sum), 'kkal') + '</div>' + (Math.abs(sum - t.kal) > t.kal * .05 ? '<p class="mg-cn">' + icon('alert-triangle') + 'Target sekarang ' + rgN(t.kal) + ' kkal, rencana ini ' + rgN(sum) + ' kkal.</p>' : '') : '') + '</section>';
+  };
+
+  // ── Editor ──
+  window.mgOpen = function (id) {
+    id = String(id);
+    const d = rgAdmin[id]; if (!d || !d.menu) return;
+    if (mgKeep[id]) mge = mgKeep[id];
+    else {
+      const kal = nut[id].target.kal, w0 = d.menu.waktu.map(w => ({ k: w[0], n: w[1], j: w[2], kal: Math.round(kal * w[3] / 10) * 10 }));
+      mge = { id: id, p: d.menu.draf ? mgCopy(d.menu.draf) : { waktu: w0, hari: [{}], cat: '' }, day: 0, set: !d.menu.draf, baru: !d.menu.draf, dirty: false, open: '', alt: '', n: 7, acak: 0 };
+    }
+    mge.d = d; mge.t = nut[id].target;
+    setHTML('mge-body', '<div class="ag-pg">' + skel(5) + '</div>'); setHTML('mge-rail', ''); setHTML('mge-foot', ''); mgTop();
+    openSheet('sheet-mge');
+    foodEnsure().then(mgDraw, function () { setHTML('mge-body', '<div class="ag-pg"><p class="ag-note">Daftar makanan gagal dimuat. Periksa koneksi, lalu buka lagi.</p></div>'); });
+  };
+  window.mgClose = function () {
+    if (mge.set && !mge.baru) { window.mgSetDone(); return; }
+    if (mge.dirty) window.showToast('Perubahan belum disimpan, masih ada saat dibuka lagi.');
+    window.rgOpen(mge.id);
+  };
+  const mgTouch = () => { mge.dirty = true; mgKeep[mge.id] = mge; };
+  const mgCur = () => mge.p.hari[mge.day], mgW = k => mge.p.waktu.find(w => w.k === k);
+  const mgMealOf = k => { const d = mgCur(); if (!d[k]) d[k] = { it: [], alt: [], cat: '' }; return d[k]; };
+  const mgList = (k, ai) => { const m = mgMealOf(k); return ai < 0 ? m.it : m.alt[ai]; };
+  const mgBad = f => { const b = mge.d.menu.pantangan || []; return (f.a || []).some(a => b.indexOf(a) !== -1) || (b.indexOf('laktosa') !== -1 && f.lak); };
+  function mgTop() {
+    const p = mge.p, n = p.hari.length, tool = !mge.set;
+    setHTML('mge-top', '<div class="ag-topr">' + rgHead('mge-title', mge.set ? (mge.baru ? 'Buat rencana makan' : 'Waktu makan') : 'Rencana makan', 'window.mgClose()', '<span class="ag-date truncate">' + h(agMember(mge.id).name || '') + '</span>') + '</div>' +
+      (tool ? '<div class="mg-dr"><div class="mg-ds" role="tablist" aria-label="Hari">' + p.hari.map(function (d, i) {
+        const k = mgSum(mgItemsOf(p, d)).kal;
+        return '<button type="button" role="tab" aria-selected="' + (i === mge.day) + '" onclick="window.mgDay(' + i + ')"><b>' + (n === 7 ? MG_D7[i] : '<span>Hari</span> ' + (i + 1)) + '</b><span class="num">' + (k ? rgN(k) : 'kosong') + '</span></button>';
+      }).join('') + (n < 7 ? '<button type="button" class="add" aria-label="Tambah hari" onclick="window.mgAddDay()">' + icon('plus') + '</button>' : '') + '</div></div>' : ''));
+    paintIcons();
+  }
+  function mgDraw(keep) {
+    const y = keep ? $('mge-body').scrollTop : 0;
+    mgTop();
+    $('sheet-mge').classList.toggle('mg-set', mge.set);
+    if (mge.set) mgSetDraw(); else {
+      const p = mge.p, hd = mge.d.menu.hindari, tb = (ic, t, js) => '<button type="button" onclick="' + js + '">' + icon(ic) + '<span>' + t + '</span></button>';
+      setHTML('mge-body', '<div class="ag-pg mg-pg"><div class="mg-tools">' + tb('copy', 'Salin hari', 'window.mgCopyOpen()') + tb('clock', 'Waktu makan', 'window.mgSet()') + tb('layout-template', 'Template', 'window.mgTplOpen()') + tb('ellipsis', 'Lainnya', 'window.mgMore()') + '</div>' +
+        (hd ? '<p class="mg-hd">' + icon('ban') + '<span><b>Dihindari klien</b> ' + h(hd) + '</span></p>' : '') +
+        '<div class="mg-meals">' + p.waktu.map(w => '<section class="mg-m" id="mg-m-' + w.k + '">' + mgMealHtml(w) + '</section>').join('') + '</div>' +
+        '<label class="ag-notes mg-all" for="mg-cat"><span class="ag-q">Pesan untuk klien</span><textarea id="mg-cat" rows="2" maxlength="600" placeholder="Misalnya: minum air 8 gelas, sambal tanpa gula" oninput="window.mgCatAll(this.value)">' + h(p.cat || '') + '</textarea></label></div>');
+      setHTML('mge-foot', rgB('btn-outline', '', 'Simpan draf', 'window.mgSave(this)', 'mg-save') + rgB('btn-primary', 'send', 'Kirim ke klien', 'window.mgSendOpen()', 'mg-send'));
+    }
+    mgRail(); paintIcons();
+    $('mge-body').scrollTop = y;
+  }
+  function mgRowsHtml(k, ai) {
+    return mgList(k, ai).map(function (it, i) {
+      const f = mgFood(it[0]), key = k + '|' + ai + '|' + i, on = mge.open === key, a = "'" + k + "'," + ai + ',' + i, p = mgPor(f, it[1]);
+      return '<div class="mg-f' + (on ? ' on' : '') + '"><button type="button" class="mg-fr" aria-expanded="' + on + '" onclick="window.mgRow(' + a + ')"><span class="grow"><b>' + (mgBad(f) ? icon('circle-alert', 'class="bad" aria-label="Pantangan klien"') : '') + h(f.n) + '</b><span>' + h(rgD(p.n) + ' ' + p.u) + ' · ' + rgD(it[1]) + ' g</span></span><strong class="num">' + rgN(f.kal * it[1] / 100) + '</strong></button>' +
+        (on ? '<div class="mg-fe"><div class="mg-st"><button type="button" class="icon-btn" aria-label="Kurangi" onclick="window.mgStep(' + a + ',-1)">' + icon('minus') + '</button><span class="num"><b>' + h(rgD(p.n)) + '</b>' + h(p.u) + '</span><button type="button" class="icon-btn" aria-label="Tambah" onclick="window.mgStep(' + a + ',1)">' + icon('plus') + '</button></div>' +
+          '<label class="mg-g">' + '<input class="num" type="text" inputmode="decimal" autocomplete="off" maxlength="6" aria-label="Gram" value="' + h(agDec(it[1])) + '" onchange="window.mgGram(' + a + ',this.value)"><small>g</small></label><button type="button" class="icon-btn" aria-label="Hapus ' + h(f.n) + '" onclick="window.mgDel(' + a + ')">' + icon('trash-2') + '</button></div>' : '') + '</div>';
+    }).join('');
+  }
+  function mgMealHtml(w) {
+    const m = mgCur()[w.k] || { it: [], alt: [], cat: '' }, t = mgSum(m.it), pct = w.kal ? Math.min(100, Math.round(t.kal / w.kal * 100)) : 0, add = (ai, tx) => '<button type="button" class="mg-add" onclick="window.mgPickOpen(\'' + w.k + '\',' + ai + ')">' + icon('plus') + tx + '</button>';
+    return '<header><time class="num">' + h(w.j.replace(':', '.')) + '</time><b class="grow">' + h(w.n) + '</b><span class="num"><strong>' + rgN(t.kal) + '</strong>' + (w.kal ? ' / ' + rgN(w.kal) : '') + ' kkal</span><i class="' + (w.kal && t.kal > w.kal * 1.1 ? 'over' : '') + '" style="--w:' + pct + '%"></i></header>' +
+      mgRowsHtml(w.k, -1) + add(-1, m.it.length ? 'Tambah makanan' : 'Pilih makanan') +
+      m.alt.map(function (a, ai) {
+        const on = mge.alt === w.k + '|' + ai;
+        return '<div class="mg-alt' + (on ? ' on' : '') + '"><button type="button" class="mg-ah" aria-expanded="' + on + '" onclick="window.mgAlt(\'' + w.k + '\',' + ai + ')"><span class="grow"><b>Pilihan lain' + (m.alt.length > 1 ? ' ' + (ai + 1) : '') + '</b><span>' + h(mgNames(a) || 'Belum diisi') + '</span></span><strong class="num">' + rgN(mgSum(a).kal) + '</strong>' + icon('chevron-down') + '</button>' + (on ? mgRowsHtml(w.k, ai) + '<div class="mg-ab">' + add(ai, 'Tambah makanan') + '<button type="button" class="mg-add" onclick="window.mgAltDel(\'' + w.k + '\',' + ai + ')">' + icon('trash-2') + 'Hapus pilihan</button></div>' : '') + '</div>';
+      }).join('') +
+      (m.it.length ? '<div class="mg-mf">' + (m.alt.length < 3 ? '<button type="button" onclick="window.mgAltAdd(\'' + w.k + '\')">' + icon('shuffle') + 'Pilihan lain</button>' : '') + (m.cat || mge.cat === w.k ? '' : '<button type="button" onclick="window.mgCatOn(\'' + w.k + '\')">' + icon('message-square') + 'Catatan</button>') + '</div>' : '') +
+      (m.cat || mge.cat === w.k ? '<textarea class="mg-cat" id="mg-cat-' + w.k + '" rows="2" maxlength="300" aria-label="Catatan ' + h(w.n) + '" placeholder="Catatan untuk ' + h(w.n.toLowerCase()) + '" oninput="window.mgCat(\'' + w.k + '\',this.value)">' + h(m.cat) + '</textarea>' : '');
+  }
+  function mgPaint(k) { const e = $('mg-m-' + k); if (e) setHTML(e, mgMealHtml(mgW(k))); mgTop(); mgRail(); paintIcons(); }
+  function mgRail() {
+    if (mge.set) {
+      const s = mge.p.waktu.reduce((a, w) => a + (Number(w.kal) || 0), 0), dif = s - mge.t.kal;
+      setHTML('mge-rail', '<div class="mg-res"><div><p class="m">Jumlah semua waktu makan</p><p class="rg-kal num">' + rgN(s) + '<small>/ ' + rgN(mge.t.kal) + ' kkal</small></p><i class="mg-bar" style="--w:' + Math.min(100, Math.round(s / mge.t.kal * 100)) + '%"></i></div>' + (Math.abs(dif) >= 10 ? '<button type="button" class="btn btn-inverse" onclick="window.mgFit()">' + icon('scale') + 'Samakan ke target</button>' : '') + '</div>');
+      return;
+    }
+    const t = mgSum(mgItemsOf(mge.p, mgCur())), g = mge.t, gm = mge.d.menu.gulaMax;
+    const mac = (k, v, u) => '<div><p class="k">' + k + '</p><p class="v num">' + rgN(v) + '<small>/ ' + rgN(u) + ' g</small></p></div>';
+    const mi = (k, m, max, u, floor) => { const v = t[m], bad = floor ? false : v > max; return '<div class="' + (bad ? 'over' : '') + '"><span>' + k + ' <small>' + u + '</small></span><b class="num">' + mgMin(t, m) + '<small>/ ' + rgN(max) + '</small></b><i class="mg-bar" style="--w:' + Math.min(100, Math.round(v / max * 100)) + '%"></i></div>'; };
+    setHTML('mge-rail', '<div class="mg-res"><div><p class="m">' + mgDayN(mge.p.hari.length, mge.day, true) + '</p><p class="rg-kal num">' + rgN(t.kal) + '<small>/ ' + rgN(g.kal) + ' kkal</small></p><i class="mg-bar" style="--w:' + Math.min(100, Math.round(t.kal / g.kal * 100)) + '%"></i></div>' +
+      '<div class="ag-n3">' + mac('Protein', t.p, g.protein) + mac('Lemak', t.l, g.lemak) + mac('Karbo', t.k, g.karbo) + '</div>' +
+      '<div class="mg-mi">' + mi('Serat', 's', g.serat, 'g', true) + mi('Natrium', 'na', g.natrium || 2000, 'mg') + mi('Gula tambahan', 'gt', gm, 'g') + '</div>' +
+      '<button type="button" class="icon-btn plain mg-why" aria-label="Penjelasan serat, natrium, dan gula" onclick="window.mgWhy()">' + icon('circle-help') + '</button></div>');
+  }
+  window.mgWhy = function () { mge.y = $('mge-body').scrollTop; mgxOpen('Serat, natrium, gula', '<p class="mg-tx">' + MG_TIP + '</p>', ''); };
+  window.mgDay = function (i) { mge.day = i; mge.open = mge.alt = mge.cat = ''; mgDraw(); };
+  window.mgAddDay = function () { mge.p.hari.push({}); mgTouch(); window.mgDay(mge.p.hari.length - 1); };
+  window.mgRow = function (k, ai, i) { const key = k + '|' + ai + '|' + i, was = mge.open; mge.open = was === key ? '' : key; if (was && was.split('|')[0] !== k) { const o = was.split('|')[0]; setHTML('mg-m-' + o, mgMealHtml(mgW(o))); } mgPaint(k); };
+  window.mgStep = function (k, ai, i, s) {
+    const it = mgList(k, ai)[i], p = mgPor(mgFood(it[0]), it[1]), n = s > 0 ? Math.floor(p.n * 2 + 1.01) / 2 : Math.ceil(p.n * 2 - 1.01) / 2;
+    if (n < .5) return; it[1] = Math.min(1500, Math.max(1, Math.round(n * p.w))); mgTouch(); mgPaint(k);
+  };
+  window.mgGram = function (k, ai, i, v) { const g = parseFloat(agUn(v)); if (g >= 1 && g <= 1500) { mgList(k, ai)[i][1] = Math.round(g * 10) / 10; mgTouch(); } else window.showToast('Isi 1 sampai 1.500 gram.'); mgPaint(k); };
+  window.mgDel = function (k, ai, i) { mgList(k, ai).splice(i, 1); mge.open = ''; mgTouch(); mgPaint(k); };
+  window.mgAlt = function (k, ai) { const x = k + '|' + ai; mge.alt = mge.alt === x ? '' : x; mge.open = ''; mgPaint(k); };
+  window.mgAltAdd = function (k) { const m = mgMealOf(k); m.alt.push([]); mge.alt = k + '|' + (m.alt.length - 1); window.mgPickOpen(k, m.alt.length - 1); };
+  window.mgAltDel = function (k, ai) { mgMealOf(k).alt.splice(ai, 1); mge.alt = mge.open = ''; mgTouch(); mgPaint(k); };
+  window.mgCatOn = function (k) { mge.cat = k; mgPaint(k); $('mg-cat-' + k).focus(); };
+  window.mgCat = function (k, v) { mgMealOf(k).cat = v; mgTouch(); };
+  window.mgCatAll = function (v) { mge.p.cat = v; mgTouch(); };
+
+  // ── Waktu makan (juga langkah pertama rencana baru) ──
+  function mgSetDraw() {
+    const p = mge.p;
+    setHTML('mge-body', '<div class="ag-pg mg-sp">' + (mge.baru ? '<section class="rg-s"><h3 class="ag-q"><span>Berapa hari?</span></h3><div class="mg-n" role="group" aria-label="Jumlah hari">' + [1, 2, 3, 4, 5, 6, 7].map(n => '<button type="button" aria-pressed="' + (mge.n === n) + '" onclick="window.mgN(' + n + ')">' + n + '</button>').join('') + '</div><p class="li-sub">' + (mge.n === 7 ? 'Senin sampai Minggu, berulang tiap minggu.' : 'Berputar terus sampai diganti.') + '</p></section>' : '') +
+      '<section class="rg-s"><h3 class="ag-q"><span>Waktu makan</span></h3><div class="mg-ws">' + p.waktu.map(function (w, i) {
+        return '<div class="mg-w"><input class="mg-wn" type="text" maxlength="30" aria-label="Nama waktu makan" value="' + h(w.n) + '" oninput="window.mgWt(' + i + ',\'n\',this.value)"><input class="mg-wj num" type="time" aria-label="Jam ' + h(w.n) + '" value="' + h(w.j) + '" onchange="window.mgWt(' + i + ',\'j\',this.value)"><label class="mg-wk"><input class="num" type="text" inputmode="numeric" maxlength="4" aria-label="Kalori ' + h(w.n) + '" value="' + h(w.kal) + '" oninput="window.mgWt(' + i + ',\'kal\',this.value)"><small>kkal</small></label>' +
+          (p.waktu.length > 1 ? '<button type="button" class="icon-btn plain" aria-label="Hapus ' + h(w.n) + '" onclick="window.mgWDel(' + i + ',this)">' + icon('trash-2') + '</button>' : '') + '</div>';
+      }).join('') + (p.waktu.length < 8 ? '<button type="button" class="mg-add" onclick="window.mgWAdd()">' + icon('plus') + 'Tambah waktu makan</button>' : '') + '</div></section>' +
+      (mge.baru ? '<section class="rg-s"><h3 class="ag-q"><span>Mulai dari</span></h3><div class="mg-from"><button type="button" class="main" id="mg-auto" onclick="window.mgAuto(this)">' + icon('sparkles') + '<b>Draf dari aplikasi</b><span>Menu diisi sesuai target dan pantangan, lalu diubah sesukanya</span></button><button type="button" onclick="window.mgTplOpen()">' + icon('layout-template') + '<b>Template</b><span>Rencana yang pernah disimpan</span></button><button type="button" id="mg-blank" onclick="window.mgBlank()">' + icon('square-pen') + '<b>Kosong</b><span>Pilih setiap makanan sendiri</span></button></div></section>' : '') + '</div>');
+    setHTML('mge-foot', mge.baru ? '' : rgB('btn-primary', '', 'Selesai', 'window.mgSetDone()', 'mg-setok'));
+    $('mge-foot').classList.toggle('hide', mge.baru);
+    if (!mge.set) $('mge-foot').classList.remove('hide');
+  }
+  window.mgSet = function () { mge.set = true; mgDraw(); };
+  window.mgN = function (n) { mge.n = n; mgDraw(true); };
+  window.mgWt = function (i, f, v) { const w = mge.p.waktu[i]; w[f] = f === 'kal' ? Math.max(0, Math.min(4000, parseInt(v, 10) || 0)) : v; mgTouch(); if (f === 'kal') { mgRail(); paintIcons(); } };
+  window.mgWAdd = function () {
+    let i = 1; while (mgW('w' + i)) i++;
+    mge.p.waktu.push({ k: 'w' + i, n: 'Camilan', j: '10:00', kal: 150 }); mgTouch(); mgDraw(true);
+  };
+  window.mgWDel = function (i, b) {
+    const k = mge.p.waktu[i].k, isi = mge.p.hari.some(d => d[k] && d[k].it.length);
+    if (isi && !b.dataset.sure) { b.dataset.sure = '1'; window.showToast('Isinya di semua hari ikut terhapus. Ketuk lagi untuk menghapus.'); return; }
+    mge.p.waktu.splice(i, 1); mge.p.hari.forEach(d => { delete d[k]; }); mgTouch(); mgDraw(true);
+  };
+  window.mgFit = function () {
+    const w = mge.p.waktu, s = w.reduce((a, x) => a + x.kal, 0);
+    w.forEach(x => { x.kal = Math.round((s ? x.kal / s : 1 / w.length) * mge.t.kal / 10) * 10; });
+    w[w.length - 1].kal += mge.t.kal - w.reduce((a, x) => a + x.kal, 0); mgTouch(); mgDraw(true);
+  };
+  const mgWOk = function () { const bad = mge.p.waktu.find(w => !w.n.trim() || !w.j); if (bad) window.showToast('Isi nama dan jam setiap waktu makan.'); mge.p.waktu.sort((a, b) => a.j < b.j ? -1 : a.j > b.j ? 1 : 0); return !bad; };
+  window.mgSetDone = function () { if (!mgWOk()) return; mge.set = false; mgDraw(); };
+  const mgStart = function (hari) { mge.p.hari = hari; mge.day = 0; mge.set = mge.baru = false; mge.open = mge.alt = mge.cat = ''; mgTouch(); mgDraw(); };
+  window.mgBlank = function () { if (mgWOk()) mgStart(Array.from({ length: mge.n }, () => ({}))); };
+  window.mgAuto = function (b) {
+    if (!mgWOk()) return;
+    const me = mge; b.disabled = true; b.classList.add('wait'); b.querySelector('b').textContent = 'Menyusun menu…';
+    adminCall('previewNutMenu', me.id, { waktu: me.p.waktu, n: me.n, acak: me.acak++ }).then(function (r) { if (mge === me) mgStart(r.hari); }, function (err) { if (mge !== me) return; window.showToast(waitErr(err)); mgDraw(true); });
+  };
+
+  // ── Pilih makanan ──
+  let mgp = null;
+  window.mgPickOpen = function (k, ai) {
+    mgp = { k: k, ai: ai, q: '', g: '', y: $('mge-body').scrollTop, add: 0 };
+    const gs = foodLib.items.reduce((a, f) => { if (!f.u && a.indexOf(f.g) === -1) a.push(f.g); return a; }, []);
+    setHTML('mgp-top', '<div class="ag-topr">' + rgHead('mgp-title', (ai < 0 ? '' : 'Pilihan lain · ') + mgW(k).n, 'window.mgPickClose()') + '</div><div class="mg-q"><input id="mgp-q" type="search" inputmode="search" autocomplete="off" placeholder="Cari makanan" aria-label="Cari makanan" oninput="window.mgQ(this.value)"><select class="select" aria-label="Kelompok" onchange="window.mgG(this.value)"><option value="">Semua kelompok</option>' + gs.map(g => '<option>' + h(g) + '</option>').join('') + '</select></div>');
+    mgPickDraw(); openSheet('sheet-mgp');
+    if (!window.matchMedia('(pointer: coarse)').matches) $('mgp-q').focus();
+  };
+  function mgPickDraw() {
+    const q = mgp.q.trim().toLowerCase(), have = mgList(mgp.k, mgp.ai).map(i => i[0]), l = foodLib.items.filter(f => !f.u && (!mgp.g || f.g === mgp.g) && (!q || q.split(/\s+/).every(w => f.n.toLowerCase().indexOf(w) !== -1)));
+    let g = '';
+    setHTML('mgp-body', '<div class="ag-pg mg-pl">' + (l.length ? l.map(function (f) {
+      const on = have.indexOf(f.id) !== -1, w = f.por[0][1], hd = f.g !== g ? '<h3>' + h(g = f.g) + '</h3>' : '';
+      return hd + '<button type="button" class="mg-p" aria-pressed="' + on + '" onclick="window.mgTake(\'' + h(f.id) + '\')"><span class="grow"><b>' + (mgBad(f) ? icon('circle-alert', 'class="bad" aria-label="Pantangan klien"') : '') + h(f.n) + '</b><span>' + h(f.por[0][0]) + ' · ' + w + ' g · P ' + rgD(f.p * w / 100) + ' g' + (f.e ? ' · perkiraan' : '') + '</span></span><strong class="num">' + rgN(f.kal * w / 100) + '</strong><i>' + icon(on ? 'check' : 'plus') + '</i></button>';
+    }).join('') : '<p class="ag-note">Tidak ada makanan dengan nama itu.</p>') + '</div>');
+    mgPickFoot(); paintIcons();
+  }
+  function mgPickFoot() { const l = mgList(mgp.k, mgp.ai); setHTML('mgp-foot', '<p class="mg-pf num"><b>' + rgN(mgSum(l).kal) + '</b> kkal' + (mgp.ai < 0 ? ' / ' + rgN(mgW(mgp.k).kal) : '') + '<span>' + l.length + ' makanan</span></p>' + rgB('btn-primary', '', 'Selesai', 'window.mgPickClose()', 'mgp-ok')); }
+  let mgQT = 0;
+  window.mgQ = function (v) { mgp.q = v; clearTimeout(mgQT); mgQT = setTimeout(function () { mgPickDraw(); $('mgp-body').scrollTop = 0; }, 120); };
+  window.mgG = function (v) { mgp.g = v; mgPickDraw(); $('mgp-body').scrollTop = 0; };
+  window.mgTake = function (id) {
+    const l = mgList(mgp.k, mgp.ai), at = l.findIndex(i => i[0] === id), y = $('mgp-body').scrollTop;
+    if (at !== -1) l.splice(at, 1);
+    else if (l.length >= 15) { window.showToast('Satu waktu makan paling banyak 15 makanan.'); return; }
+    else l.push([id, mgFood(id).por[0][1]]);
+    mgTouch(); mgPickDraw(); $('mgp-body').scrollTop = y;
+  };
+  window.mgPickClose = function () {
+    const m = mgMealOf(mgp.k), y = mgp.y;
+    if (mgp.ai >= 0 && !m.alt[mgp.ai].length) { m.alt.splice(mgp.ai, 1); mge.alt = ''; }
+    openSheet('sheet-mge'); mge.open = ''; mgDraw(); $('mge-body').scrollTop = y;
+  };
+
+  // ── Lembar kecil: salin hari, template, lainnya, kirim ──
+  function mgxOpen(title, body, foot) { $('mgx-title').textContent = title; setHTML('mgx-body', body); setHTML('mgx-foot', foot || ''); $('mgx-foot').classList.toggle('hide', !foot); openSheet('sheet-mgx'); paintIcons(); }
+  window.mgBack = function () { const y = mge.y || 0; openSheet('sheet-mge'); mgDraw(); $('mge-body').scrollTop = y; };
+  window.mgxClose = function () { if (mge && !mgf.on) window.mgBack(); else { mgf.on = false; if (mgf.mine) window.closeModal(); else window.mgBack(); } };
+  const mgLi = (ic, t, s, js, cls) => '<button type="button" class="list-item interactive mg-li ' + (cls || '') + '" onclick="' + js + '">' + icon(ic) + '<span class="grow"><b>' + t + '</b>' + (s ? '<span class="li-sub">' + s + '</span>' : '') + '</span></button>';
+  window.mgMore = function () {
+    mge.y = $('mge-body').scrollTop;
+    const n = mge.p.hari.length, s = mge.d.menu.kirim;
+    mgxOpen('Lainnya', '<div class="mg-ls">' + mgLi('sparkles', 'Susun ulang dari aplikasi', 'Mengganti isi semua hari', 'window.mgRedo(this)') + mgLi('file-text', 'PDF rencana dan belanja', 'Untuk disimpan atau dikirim', 'window.mgPdf()') + mgLi('eraser', 'Kosongkan ' + mgDayN(n, mge.day, true), '', 'window.mgClear()') + (n > 1 ? mgLi('calendar-x', 'Hapus ' + mgDayN(n, mge.day, true), '', 'window.mgDelDay()') : '') + (s ? mgLi('undo-2', 'Tarik dari klien', 'Klien kembali memakai menu otomatis', 'window.mgPull(this)') : '') + '</div>');
+  };
+  const mgSure = function (b, t) { if (b.dataset.sure) return true; b.dataset.sure = '1'; b.querySelector('b').textContent = t; return false; };
+  window.mgRedo = function (b) { if (!mgSure(b, 'Ketuk lagi untuk mengganti semua')) return; mge.n = mge.p.hari.length; mge.y = 0; openSheet('sheet-mge'); setHTML('mge-body', '<div class="ag-pg">' + skel(5) + '</div>');
+    const me = mge; adminCall('previewNutMenu', me.id, { waktu: me.p.waktu, n: me.n, acak: ++me.acak }).then(function (r) { if (mge === me) mgStart(r.hari); }, function (err) { if (mge !== me) return; window.showToast(waitErr(err)); mgDraw(); }); };
+  window.mgClear = function () { mge.p.hari[mge.day] = {}; mgTouch(); mge.y = 0; window.mgBack(); };
+  window.mgDelDay = function () { mge.p.hari.splice(mge.day, 1); mge.day = Math.max(0, mge.day - 1); mgTouch(); mge.y = 0; window.mgBack(); };
+  window.mgPull = function (b) { if (!mgSure(b, 'Ketuk lagi untuk menarik')) return; mgSend1(b, 'menu-kirim', null, 'Rencana ditarik. Klien memakai menu otomatis lagi.', true); };
+  window.mgCopyOpen = function () {
+    mge.y = $('mge-body').scrollTop;
+    const p = mge.p, n = p.hari.length, i0 = mge.day;
+    if (!mgItemsOf(p, mgCur()).length) { window.showToast('Hari ini masih kosong.'); return; }
+    if (n === 1) { p.hari.push(mgCopy(mgCur())); mgTouch(); window.mgDay(1); window.showToast('Hari 1 disalin.'); return; }
+    mgxOpen('Salin ' + mgDayN(n, i0, true) + ' ke', '<div class="rg-os">' + p.hari.map((d, i) => i === i0 ? '' : '<button type="button" class="rg-o mg-to" data-i="' + i + '" aria-pressed="false" onclick="window.mgTo(this)">' + icon('plus') + '<span>' + mgDayN(n, i, true) + (mgItemsOf(p, d).length ? ' · isinya diganti' : '') + '</span></button>').join('') + '</div>', rgB('btn-primary btn-lg', 'copy', 'Salin', 'window.mgCopyGo()', 'mg-copy'));
+  };
+  window.mgTo = function (b) { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); b.firstElementChild.outerHTML = icon(on ? 'check' : 'plus'); paintIcons(); };
+  window.mgCopyGo = function () {
+    const to = Array.from(document.querySelectorAll('#mgx-body [aria-pressed="true"]')).map(b => Number(b.dataset.i));
+    if (!to.length) { window.showToast('Pilih harinya dulu.'); return; }
+    to.forEach(i => { mge.p.hari[i] = mgCopy(mgCur()); }); mgTouch(); window.mgBack(); window.showToast('Disalin ke ' + to.length + ' hari.');
+  };
+  // Tombol kembali HP: dari pemilih makanan atau lembar kecil kembali ke editor, bukan menutup semuanya.
+  const mgCloseBase = window.closeModal;
+  window.closeModal = function () {
+    const up = id => ui.sheetOn && $(id) && !$(id).classList.contains('hide');
+    if (mge && up('sheet-mgp')) { window.mgPickClose(); return; }
+    if (mge && !(mgf.on && mgf.mine) && up('sheet-mgx')) { mgf.on = false; window.mgBack(); return; }
+    mgCloseBase.apply(this, arguments);
+  };
+  // Template: porsi disesuaikan ke target klien saat dipakai.
+  let mgT = null;
+  window.mgTplOpen = function () { mge.y = $('mge-body').scrollTop; mgTplDraw(); if (!mgT) adminCall('getNutMenuTemplates').then(function (r) { mgT = r; mgTplDraw(true); }, function (err) { window.mgBack(); window.showToast(waitErr(err)); }); };
+  function mgTplDraw(keep) {
+    if (keep && ($('sheet-mgx').classList.contains('hide') || $('mgx-title').textContent !== 'Template')) return;
+    const sum = x => x.isi.waktu.reduce((a, w) => a + w.kal, 0);
+    mgxOpen('Template', (!mgT ? skel(3) : mgT.length ? '<div class="mg-ls">' + mgT.map((x, i) => '<div class="row mg-tr">' + mgLi('layout-template', h(x.nama), x.isi.hari.length + ' hari · ' + x.isi.waktu.length + '× makan · ' + rgN(sum(x)) + ' kkal' + (x.oleh ? ' · ' + h(x.oleh) : ''), 'window.mgTplUse(' + i + ')', 'grow') + (x.milik ? '<button type="button" class="icon-btn plain" aria-label="Hapus template ' + h(x.nama) + '" onclick="window.mgTplDel(this,' + i + ')">' + icon('trash-2') + '</button>' : '') + '</div>').join('') + '</div><p class="li-sub">Porsi otomatis disesuaikan ke target ' + rgN(mge.t.kal) + ' kkal.</p>' : '<p class="li-sub">Belum ada template. Susun satu rencana, lalu simpan di sini supaya bisa dipakai untuk klien lain.</p>') +
+      (mge.baru ? '' : '<form class="mg-tn" onsubmit="window.mgTplSave(event)"><label class="label" for="mg-tn">Simpan rencana ini sebagai template</label><div class="rg-add"><input class="input" id="mg-tn" type="text" maxlength="60" autocomplete="off" placeholder="Misalnya 1.500 kkal, tinggi protein"><button type="submit" class="btn btn-primary">Simpan</button></div></form>'));
+  }
+  window.mgTplUse = function (i) {
+    const x = mgCopy(mgT[i].isi), s = x.waktu.reduce((a, w) => a + w.kal, 0), f = s ? mge.t.kal / s : 1;
+    if (Math.abs(f - 1) > .02) { x.waktu.forEach(w => { w.kal = Math.round(w.kal * f / 10) * 10; }); x.hari.forEach(d => Object.keys(d).forEach(k => [d[k].it].concat(d[k].alt).forEach(l => l.forEach(it => { it[1] = Math.min(1500, mgNeat(it[0], it[1] * f)); })))); }
+    mge.p = x; mge.y = 0; openSheet('sheet-mge'); mgStart(x.hari); window.showToast('Template dipakai' + (Math.abs(f - 1) > .02 ? ', porsi disesuaikan.' : '.'));
+  };
+  window.mgTplDel = function (b, i) { if (!b.dataset.sure) { b.dataset.sure = '1'; window.showToast('Ketuk lagi untuk menghapus template.'); return; } b.disabled = true; adminCall('saveNutMenuTemplate', mgT[i].id, '', null).then(function (r) { mgT = r; mgTplDraw(true); }, function (err) { b.disabled = false; window.showToast(waitErr(err)); }); };
+  window.mgTplSave = function (e) {
+    e.preventDefault(); const n = $('mg-tn').value.trim(); if (!n) { window.showToast('Beri nama template.'); return; }
+    const done = busy(e.target.querySelector('button'), 'Menyimpan…');
+    adminCall('saveNutMenuTemplate', '', n, mge.p).then(function (r) { done(); mgT = r; mgTplDraw(true); window.showToast('Template disimpan.'); }, function (err) { done(); window.showToast(waitErr(err)); });
+  };
+  // Simpan dan kirim
+  function mgSend1(b, part, data, msg, leave) {
+    const me = mge; if (b.querySelector('b')) b.disabled = true;
+    rgSend(b, 'Menyimpan…', me.id, part, data, function () {
+      delete mgKeep[me.id]; me.dirty = false; me.d = rgAdmin[me.id]; window.showToast(msg);
+      if (leave) window.rgOpen(me.id);
+    });
+  }
+  window.mgSave = function (b) { mgSend1(b, 'menu', mge.p, 'Draf disimpan. Klien belum melihatnya.'); };
+  window.mgSendOpen = function () {
+    mge.y = $('mge-body').scrollTop;
+    const p = mge.p, n = p.hari.length, kos = [], jauh = [], risk = [];
+    p.hari.forEach(function (d, i) {
+      const k = mgSum(mgItemsOf(p, d)).kal; if (!k) kos.push(mgDayN(n, i, true)); else if (Math.abs(k - mge.t.kal) > mge.t.kal * .1) jauh.push(mgDayN(n, i, true) + ' ' + rgN(k) + ' kkal');
+      Object.keys(d).forEach(w => [d[w].it].concat(d[w].alt).forEach(l => l.forEach(it => { const f = mgFood(it[0]); if (mgBad(f) && risk.indexOf(f.n) === -1) risk.push(f.n); })));
+    });
+    if (kos.length) { mge.day = p.hari.findIndex(d => !mgItemsOf(p, d).length); mgDraw(); window.showToast(rgAnd(kos) + ' masih kosong.'); return; }
+    const hd = mge.d.menu.hindari, w = (t, b) => '<p>' + icon('alert-triangle') + '<span><b>' + t + '</b> ' + b + '</span></p>';
+    mgxOpen('Kirim ke klien', '<div class="mg-ls mg-sc"><p>' + icon('smartphone') + '<span>' + h(agMember(mge.id).name || 'Klien') + ' melihat rencana ' + n + ' hari ini di tab Makan, menggantikan menu otomatis.</span></p>' + (hd ? '<p>' + icon('ban') + '<span><b>Dihindari klien:</b> ' + h(hd) + '. Periksa sekali lagi.</span></p>' : '') + '</div>' +
+      (jauh.length || risk.length ? '<div class="rg-warn" role="alert">' + (risk.length ? w('Pantangan klien:', h(risk.join(', '))) : '') + (jauh.length ? w('Jauh dari target ' + rgN(mge.t.kal) + ' kkal:', h(jauh.join(', '))) : '') + (risk.length ? '<label class="ag-check"><input type="checkbox" id="mg-ok"><span>Sudah saya pertimbangkan untuk klien ini</span></label>' : '') + '</div>' : ''),
+      rgB('btn-primary btn-lg', 'send', 'Kirim', 'window.mgSendGo(this)', 'mg-go-send'));
+  };
+  window.mgSendGo = function (b) {
+    const o = $('mg-ok'); if (o && !o.checked) { window.showToast('Baca peringatannya, lalu centang.'); return; }
+    mgSend1(b, 'menu-kirim', { isi: mge.p, sadar: !!(o && o.checked) }, 'Rencana makan dikirim ke klien.', true);
+  };
+
+  // ── Klien: rencana dari dietisien di Rencana makan, menggantikan kartu menu otomatis ──
+  const mgv = { day: -1, for: '' };
+  window.mgMineHtml = function (n) {
+    const r = n.rencana, N = r.hari.length, at = mgv.for === r.tgl + r.hariIni && mgv.day >= 0 ? mgv.day : r.hariIni, now = at === r.hariIni;
+    if (!foodLib && !now) foodEnsure().then(renderMakan, function () {});
+    const row = (nm, sub, kal, btn) => '<div class="mg-f"><div class="mg-fr"><span class="grow"><b>' + h(nm) + '</b><span>' + h(sub) + '</span></span><strong class="num">' + rgN(kal) + '</strong>' + btn + '</div></div>';
+    let meals;
+    if (now) meals = n.menu.meals.map(function (m, mi) {
+      const w = r.waktu.find(x => x.k === m.k) || {}, all = m._all || [m.items].concat((m.alt || []).map(a => a.items)), sel = m._at || 0;
+      return '<section class="mg-m"><header><time class="num">' + h(m.jam.replace(':', '.')) + '</time><b class="grow">' + h(m.label) + '</b><span class="num"><strong>' + rgN(m.items.reduce((a, i) => a + i.kal, 0)) + '</strong> kkal</span></header>' +
+        (all.length > 1 ? '<div class="mg-ops" role="radiogroup" aria-label="Pilihan ' + h(w.n || m.label) + '">' + all.map((l, i) => '<button type="button" role="radio" aria-checked="' + (i === sel) + '" onclick="window.mgPick(' + mi + ',' + i + ')"><i></i><span>' + h(l.map(x => x.n).join(', ')) + '</span></button>').join('') + '</div>' : '') +
+        m.items.map((i, ii) => row(i.n, mgPorT({ por: [[i.porsiNama, i.porsiGram]] }, i.gram) + ' · ' + rgD(i.gram) + ' g', i.kal, '<button type="button" class="icon-btn" aria-label="Catat ' + h(i.n) + '" onclick="window.nutLogMenu(' + mi + ',' + ii + ',this)">' + icon('check') + '</button>')).join('') +
+        (m.cat ? '<p class="mg-note">' + icon('message-square') + '<span>' + h(m.cat) + '</span></p>' : '') + '<button type="button" class="mg-add" onclick="window.nutLogMeal(' + mi + ')">' + icon('check-check') + 'Catat semua</button></section>';
+    }).join('');
+    else if (!foodLib) meals = skel(4);
+    else meals = r.waktu.map(function (w) {
+      const m = r.hari[at][w.k]; if (!m || !m.it.length) return '';
+      return '<section class="mg-m"><header><time class="num">' + h(w.j.replace(':', '.')) + '</time><b class="grow">' + h(w.n) + '</b><span class="num"><strong>' + rgN(mgSum(m.it).kal) + '</strong> kkal</span></header>' + m.it.map(i => { const f = mgFood(i[0]); return row(f.n, mgPorT(f, i[1]) + ' · ' + rgD(i[1]) + ' g', f.kal * i[1] / 100, ''); }).join('') +
+        m.alt.map(a => '<p class="mg-note">' + icon('shuffle') + '<span>Atau ' + h(mgNames(a)) + '</span></p>').join('') + (m.cat ? '<p class="mg-note">' + icon('message-square') + '<span>' + h(m.cat) + '</span></p>' : '') + '</section>';
+    }).join('');
+    return '<div class="card mg-mine" id="plan-menu"><div class="mg-mh"><div class="grow"><h3 class="section-title">Rencana makan</h3><p class="li-sub">' + (r.oleh ? 'Dari ' + h(r.oleh) + ' · ' : '') + h(cpDate(r.tgl)) + '</p></div><button type="button" class="icon-btn" aria-label="PDF rencana makan" onclick="window.mgPdf(true)">' + icon('download') + '</button><button type="button" class="btn btn-secondary btn-sm" onclick="window.openNutShop()">' + icon('shopping-basket') + 'Belanja</button></div>' +
+      (N > 1 ? '<div class="mg-ds" role="tablist" aria-label="Hari">' + r.hari.map((d, i) => '<button type="button" role="tab" aria-selected="' + (i === at) + '" onclick="window.mgSee(' + i + ')"><b>' + (N === 7 ? MG_D7[i] : i + 1) + '</b>' + (i === r.hariIni ? '<span>hari ini</span>' : '') + '</button>').join('') + '</div>' : '') +
+      (r.cat ? '<p class="mg-note top">' + icon('message-square') + '<span>' + h(r.cat) + '</span></p>' : '') + '<div class="mg-meals">' + meals + '</div></div>';
+  };
+  window.mgSee = function (i) { const r = window.myNutrition.rencana; mgv.day = i; mgv.for = r.tgl + r.hariIni; renderMakan(); };
+  window.mgPick = function (mi, i) {   // pilihan dari dietisien, berlaku untuk hari ini di HP ini
+    const n = window.myNutrition, m = n.menu.meals[mi];
+    if (!(m.alt || []).length) return;
+    if (!m._all) m._all = [m.items].concat((m.alt || []).map(a => a.items));
+    m.items = m._all[i]; m._at = i;
+    m.totals = Object.assign({}, m.totals, m.items.reduce((t, x) => ({ kal: t.kal + x.kal, p: Math.round((t.p + x.p) * 10) / 10 }), { kal: 0, p: 0 }));
+    renderMakan();
+  };
+  window.mgMineRow = function (n) {   // tab Makan: pintu ke rencana
+    const r = n.rencana, wk = n.menu.meals.reduce((a, m) => a + m.items.reduce((b, i) => b + i.kal, 0), 0);
+    return '<div class="card todo cp-todo" id="mg-mine-go"><button type="button" class="todo-row" onclick="window.navigate(\'public-plan\')"><span class="cp-todo-ic" aria-hidden="true">' + icon('utensils') + '</span><span class="todo-txt"><span class="todo-title">Rencana makan hari ini</span><span class="todo-sub">' + n.menu.meals.length + '× makan · ' + rgN(wk) + ' kkal' + (r.oleh ? ' · ' + h(r.oleh) : '') + '</span></span><span class="todo-act">Lihat</span></button></div>';
+  };
+
+  // ── PDF: rencana per hari + daftar belanja satu minggu, digambar di perangkat (mesin yang sama dengan part 48) ──
+  const mgf = { on: false, mine: false, pages: null, urls: [], run: 0 };
+  function mgPdfData() {
+    if (mgf.mine) { const n = window.myNutrition, r = n.rencana; return { p: r, kal: n.target.kal, t: n.target, name: krFirst((window.publicLoggedMember || {}).name), phone: '', oleh: r.oleh, mulai: r.hariIni }; }
+    const s = mge.d.menu.kirim || mge.d.menu.oleh, m = agMember(mge.id);
+    return { p: mge.p, kal: mge.t.kal, t: mge.t, name: krFirst(m.name), phone: m.phone || '', oleh: (s && s.by !== 'pemilik' && s.name) || '', mulai: 0 };
+  }
+  /** Belanja satu minggu: jumlah gram per makanan untuk 7 hari berturut-turut. */
+  function mgShop(p, from) {
+    const sum = {}, out = {};
+    for (let i = 0; i < 7; i++) mgItemsOf(p, p.hari[(from + i) % p.hari.length]).forEach(x => { sum[x[0]] = (sum[x[0]] || 0) + x[1]; });
+    Object.keys(sum).forEach(function (id) { const f = mgFood(id); const u = mgUnit(f.por[0]); (out[f.g] = out[f.g] || []).push([f.n, u.w === 1 ? '' : Math.ceil(sum[id] / u.w - .05) + ' ' + u.u + ' · ', Math.ceil(sum[id] / 5) * 5]); });
+    return Object.keys(out).sort().map(g => [g, out[g].sort((a, b) => a[0] < b[0] ? -1 : 1)]);
+  }
+  function mgRender(d) {
+    const lu = rpLogoUrl();
+    return Promise.all([rpFontsReady(), lu ? rpImg(lu) : null, foodEnsure()]).then(function (R) {
+      const p = d.p, N = p.hari.length, K = 1.5, M = 64, W = RP_W - 2 * M, bottom = RP_H - 96, INK = '#0b0b0b', MUT = '#5f5f5b', LINE = '#dcdbd8', PALE = '#b9b9b5';
+      const cv = document.createElement('canvas'); cv.width = RP_W * K; cv.height = RP_H * K; const c = cv.getContext('2d'); c.scale(K, K); c.textBaseline = 'alphabetic';
+      const boxes = [], out = [];
+      const txt = (t, x, y, font, col, al) => { c.font = font; c.fillStyle = col || INK; c.textAlign = al || 'left'; c.fillText(t, x, y); if (al !== 'right') boxes.push([x + c.measureText(t).width, y]); c.textAlign = 'left'; };
+      const wrap = function (t, font, w) { c.font = font; const o = []; let l = ''; String(t).split(/\s+/).forEach(function (x) { const n = l ? l + ' ' + x : x; if (l && c.measureText(n).width > w) { o.push(l); l = x; } else l = n; }); if (l) o.push(l); return o; };
+      // Semua blok punya tinggi dulu, lalu dibagi ke halaman; satu waktu makan tidak pernah terpotong.
+      const blocks = [], add = (hh, draw, o) => blocks.push(Object.assign({ h: hh, draw: draw }, o));
+      const TX = M + 250, TW = RP_W - M - TX;
+      if (p.cat) { const l = wrap(p.cat, RPF(600, 25), W - 28); add(l.length * 36 + 36, y => { c.fillStyle = INK; c.fillRect(M, y + 18, 6, l.length * 36); l.forEach((x, i) => txt(x, M + 28, y + 44 + i * 36, RPF(600, 25))); }); }
+      p.hari.forEach(function (day, di) {
+        const ms = p.waktu.filter(w => day[w.k] && day[w.k].it.length), t = mgSum(mgItemsOf(p, day));
+        if (!ms.length) return;
+        const mealB = ms.map(function (w) {
+          const m = day[w.k], ex = [];
+          m.alt.forEach(a => wrap('Atau: ' + a.map(i => mgFood(i[0]).n + ' ' + rgD(i[1]) + ' g').join(', '), RPF(500, 21), TW).forEach(x => ex.push([x, MUT, 500])));
+          if (m.cat) wrap(m.cat, RPF(700, 21), TW).forEach(x => ex.push([x, INK, 700]));
+          return { di: di, h: Math.max(88, 18 + m.it.length * 36 + (ex.length ? ex.length * 28 + 4 : 0) + 8), draw: function (y) {
+            c.fillStyle = LINE; c.fillRect(M, y, W, 2);
+            txt(w.j.replace(':', '.'), M, y + 40, RPF(800, 28)); txt(w.n, M, y + 70, RPF(600, 21), MUT);
+            m.it.forEach(function (i, ix) { const f = mgFood(i[0]), yy = y + 40 + ix * 36; let px = 26; c.font = RPF(700, px); while (px > 17 && c.measureText(f.n).width > TW - 420) c.font = RPF(700, --px); txt(f.n, TX, yy, RPF(700, px)); txt(mgPorT(f, i[1]), RP_W - M - 130, yy, RPF(600, 23), INK, 'right'); txt(rgD(i[1]) + ' g', RP_W - M, yy, RPF(600, 23), MUT, 'right'); });
+            ex.forEach((x, ix) => txt(x[0], TX, y + 40 + m.it.length * 36 + ix * 28, RPF(x[2], 21), x[1]));
+          } };
+        });
+        add(96, function (y) { txt(mgDayN(N, di, true), M, y + 72, RPF(800, 44)); txt(rgN(t.kal) + ' kkal · P ' + rgN(t.p) + ' · L ' + rgN(t.l) + ' · K ' + rgN(t.k) + ' g', RP_W - M, y + 70, RPF(700, 24), MUT, 'right'); }, { next: mealB[0].h + (mealB[1] ? mealB[1].h : 0) });
+        mealB.forEach(x => blocks.push(x));
+      });
+      const shop = mgShop(p, d.mulai), pages = [[]]; let y = 372;
+      const fresh = () => { pages.push([]); y = 104; };
+      blocks.forEach(function (b) { if (y + b.h + (b.next || 0) > bottom && pages[pages.length - 1].length) { fresh(); if (b.di !== undefined) { const t = mgDayN(N, b.di, true) + ', lanjutan'; pages[pages.length - 1].push([y, { draw: yy => txt(t, M, yy + 44, RPF(800, 30)) }]); y += 64; } } pages[pages.length - 1].push([y, b]); y += b.h; });
+      const nMenu = pages.length; fresh();
+      // Belanja: dua kolom, kelompok boleh pindah kolom tetapi judulnya ikut barang pertama
+      const CW = (W - 56) / 2; let col = 0; y = 214;
+      const nx = function () { if (!col) { col = 1; y = pages.length === nMenu + 1 ? 214 : 124; } else { pages.push([]); col = 0; y = 124; } };
+      shop.forEach(function (g) {
+        if (y + 104 > bottom) nx();
+        const cx = M + col * (CW + 56); pages[pages.length - 1].push([y, { draw: yy => { txt(g[0], cx, yy + 36, RPF(800, 26)); c.fillStyle = INK; c.fillRect(cx, yy + 50, CW, 3); } }]); y += 58;
+        g[1].forEach(function (i) {
+          if (y + 44 > bottom) nx();
+          const x = M + col * (CW + 56); pages[pages.length - 1].push([y, { draw: yy => { c.strokeStyle = INK; c.lineWidth = 2.5; rpRound(c, x + 1, yy + 11, 22, 22, 5); c.stroke(); const R = i[1] + (i[2] >= 1000 ? rgD(i[2] / 1000) + ' kg' : i[2] + ' g'); c.font = RPF(600, 21); const room = CW - 62 - c.measureText(R).width; let px = 23, nm = i[0]; c.font = RPF(600, px); while (px > 18 && c.measureText(nm).width > room) c.font = RPF(600, --px); while (nm.length > 6 && c.measureText(nm + (nm === i[0] ? '' : '…')).width > room) nm = nm.slice(0, -1); txt(nm === i[0] ? nm : nm.trim() + '…', x + 38, yy + 31, RPF(600, px)); txt(R, x + CW, yy + 31, RPF(600, 21), MUT, 'right'); } }]); y += 44;
+        });
+        y += 22;
+      });
+      const one = function (i) {
+        if (i === pages.length) { cv.width = cv.height = 0; mgf.check = { boxes: boxes, right: RP_W - M, bottom: RP_H }; return out; }
+        c.fillStyle = '#ffffff'; c.fillRect(0, 0, RP_W, RP_H);
+        const HD = i ? 84 : 340; c.fillStyle = INK; c.fillRect(0, 0, RP_W, HD);
+        const lg = (w, mid) => { if (!R[1]) return 0; const hh = w * R[1].height / R[1].width, o = document.createElement('canvas'); o.width = w * 3; o.height = hh * 3; const g = o.getContext('2d'); g.drawImage(R[1], 0, 0, o.width, o.height); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height); c.drawImage(o, M, mid - hh / 2, w, hh); return w * 1.3; };
+        if (!i) {
+          c.save(); c.beginPath(); c.rect(0, 0, RP_W, HD); c.clip(); c.strokeStyle = 'rgba(255,255,255,0.09)'; c.lineWidth = 2; for (let q = 0; q < 9; q++) { c.beginPath(); c.arc(RP_W - 90, HD + 60, 90 + q * 58, 0, Math.PI * 2); c.stroke(); } c.restore();
+          txt(fdBrand(), M + lg(56, 74), 84, RPF(800, 30), '#fff'); if (d.oleh) { txt('Disusun oleh', RP_W - M, 62, RPF(600, 21), PALE, 'right'); txt(d.oleh, RP_W - M, 98, RPF(800, 28), '#fff', 'right'); }
+          txt('Rencana makan', M, 176, RPF(700, 24), PALE); let px = 74; c.font = RPF(800, px); while (px > 30 && c.measureText(d.name).width > W) c.font = RPF(800, --px); txt(d.name, M - 2, 250, RPF(800, px), '#fff');
+          txt(rgN(d.kal) + ' kkal per hari · protein ' + rgN(d.t.protein) + ' g · lemak ' + rgN(d.t.lemak) + ' g · karbo ' + rgN(d.t.karbo) + ' g', M, 300, RPF(600, 24), PALE);
+        } else { txt(d.name, M + lg(38, 42), 51, RPF(800, 26), '#fff'); txt(i < nMenu ? 'Rencana makan' : 'Belanja', RP_W - M, 50, RPF(600, 22), PALE, 'right'); }
+        if (i === nMenu) { txt('Belanja satu minggu', M, 166, RPF(800, 46)); txt('Berat siap makan', RP_W - M, 164, RPF(600, 22), MUT, 'right'); }
+        pages[i].forEach(b => b[1].draw(b[0]));
+        c.fillStyle = LINE; c.fillRect(M, RP_H - 72, W, 2); txt((N === 7 ? 'Senin sampai Minggu, berulang' : N > 1 ? N + ' hari, berputar terus' : 'Sama setiap hari') + ' · ' + pgLabel(wkToday()) + ' ' + wkToday().slice(0, 4), M, RP_H - 32, RPF(600, 20), MUT); txt((i + 1) + ' / ' + pages.length, RP_W - M, RP_H - 32, RPF(800, 22), INK, 'right');
+        return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('kosong')), 'image/jpeg', .9)).then(b => b.arrayBuffer().then(ab => { out.push({ blob: b, bytes: new Uint8Array(ab), w: cv.width, h: cv.height }); return one(i + 1); }));
+      };
+      return one(0);
+    });
+  }
+  window.mgPdf = function (mine) {
+    mgf.on = true; mgf.mine = !!mine; mgf.pages = null; mgf.urls.forEach(u => URL.revokeObjectURL(u)); mgf.urls = [];
+    const run = ++mgf.run, d = mgPdfData(), foot = dis => '<button type="button" class="btn btn-secondary btn-lg" id="mgf-save"' + dis + ' onclick="window.mgFile(false)">' + icon('download') + 'Simpan</button><button type="button" class="btn btn-primary btn-lg" id="mgf-send"' + dis + ' onclick="window.mgFile(true)">' + icon(mine ? 'share-2' : 'message-circle') + (mine ? 'Bagikan' : 'Kirim WA') + '</button>';
+    mgxOpen('PDF rencana makan', '<div class="fd-page fd-skel skel" aria-hidden="true"></div>', foot(' disabled'));
+    return mgRender(d).then(function (pg) { if (run !== mgf.run || !mgf.on) return; mgf.pages = pg; mgf.urls = pg.map(x => URL.createObjectURL(x.blob)); setHTML('mgx-body', '<div class="rp-pages kr-pages">' + mgf.urls.map((u, i) => '<img src="' + u + '" alt="Halaman ' + (i + 1) + '">').join('') + '</div>'); setHTML('mgx-foot', foot('')); paintIcons(); })
+      .catch(function (e) { if (run !== mgf.run) return; console.warn('mgPdf', e); setHTML('mgx-body', '<p class="li-sub" role="alert">Berkas belum jadi. Tutup, lalu coba lagi.</p>'); });
+  };
+  window.mgFile = function (share) {
+    const d = mgPdfData(), f = { blob: pdfFromJpegs(mgf.pages), name: 'Rencana-makan-' + (d.name.replace(/[^\p{L}\p{N}]/gu, '') || 'Klien') + '.pdf' };
+    if (!share) { fdSave(f.blob, f.name); window.showToast('PDF disimpan.'); return; }
+    const msg = 'Halo Kak ' + d.name + ', ini rencana makan dari saya. Halaman terakhir berisi daftar belanja. Kalau ada yang kurang cocok, kabari saya, ya.', fl = new File([f.blob], f.name, { type: 'application/pdf' });
+    let app = false; try { app = !!(window.XNKFiles && window.XNKFiles.ok() === '1'); } catch (e) {}
+    if (app && window.shareKit) { window.shareKit.sendFiles([f], null); return; }
+    if (navigator.canShare && navigator.canShare({ files: [fl] }) && (mgf.mine || window.matchMedia('(pointer: coarse)').matches)) { navigator.share(mgf.mine ? { files: [fl] } : { files: [fl], text: msg }).catch(function (e) { if (!e || e.name !== 'AbortError') window.mgFile(false); }); return; }
+    fdSave(f.blob, f.name);
+    const ph = String(d.phone).replace(/\D/g, '');
+    if (mgf.mine || !ph) { window.showToast('PDF disimpan.' + (mgf.mine ? '' : ' Nomor WA klien kosong.')); return; }
+    window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(msg), '_blank'); window.showToast('PDF disimpan. Lampirkan di WhatsApp.');
+  };
+  window.mgState = () => ({ pages: mgf.pages ? mgf.pages.length : 0, check: mgf.check, plan: mge && mge.p, urls: mgf.urls });   // untuk browser-check
 })();
 </script>

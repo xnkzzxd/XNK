@@ -60,7 +60,7 @@
     const talk = j => { const s = rgSlides(j, d.slides[j]), sh = d.bagi[j];
       return '<div class="rg-talk"><button type="button" class="rg-play" ' + (s.length ? 'onclick="window.rgPlay(\'' + j + '\')"' : 'disabled') + '>' + icon('presentation') + '<span><b>' + RG_NM[j] + '</b><span>' + (s.length ? s.length + ' slide' : j === 'hasil' ? 'Isi asesmen dulu' : 'Lengkapi data gizi dulu') + '</span></span>' + (s.length ? icon('play') : '') + '</button>' +
         (s.length ? '<div class="rg-share"><span>' + (sh ? 'Dibagikan ' + h(cpDate(sh.tgl)) : 'Belum dibagikan') + '</span>' + (can ? '<span class="rg-sa">' + (sh ? '<button type="button" class="ag-go" onclick="window.rgShare(this,\'' + j + '\',false)">Tarik</button>' : '') + '<button type="button" class="ag-go" onclick="window.rgShare(this,\'' + j + '\',true)">' + (sh ? 'Perbarui' : 'Bagikan') + '</button></span>' : '') + '</div>' : '') + '</div>'; };
-    html += '<div class="rg-talks">' + talk('hasil') + talk('rencana') + '</div><div class="rg-grid">';
+    html += '<div class="rg-talks">' + talk('hasil') + talk('rencana') + '</div>' + window.mgCardHtml(id, d, t) + '<div class="rg-grid">';
     if (c) html += card('', 'calculator', 'Perhitungan', go('Ubah', 'window.rgcOpen()', 'Ubah perhitungan'),
       (c.ok ? row('Rumus', d.def.rumus.find(x => x.k === c.rumus).n) + row('Energi istirahat', rgN(t.bmr), 'kkal') + row('Kebutuhan harian', rgN(t.tdee), 'kkal') + row('Perubahan', rgSign(Math.round((t.kal - t.tdee) / t.tdee * 1000) / 10, '%')) : empty('Rumus yang dipilih memerlukan data tambahan. Ketuk Ubah.')) + (d.cfg ? by(d.hitungOleh) : '<p class="li-sub rg-by">Hitungan bawaan aplikasi</p>'));
     const s = d.sasaran, now = { berat: d.input.kg, pinggang: d.input.pinggang, lemak: d.input.lemak }, tl = { berat: ['Berat', 'kg'], pinggang: ['Pinggang', 'cm'], lemak: ['Lemak tubuh', '%'] };
@@ -323,6 +323,7 @@
       '<div class="shero"><b class="num">' + rgN(c.kal) + '</b><span>kkal per hari</span></div>' + (Math.abs(dif) >= 10 ? '<div class="sg">' + big('Perubahan', rgSign(Math.round(dif / c.tdee * 1000) / 10, '%')) + big('Per hari', rgSign(dif, ''), 'kkal') + '</div>' : '') + '<div class="sbars">' + bar('Kebutuhan', c.tdee, '') + bar('Target', c.kal, '', true) + '</div>');
     const tot = c.protein * 4 + c.lemak * 9 + c.karbo * 4 || 1, mac = (i, l, g, per, u) => '<div class="sm m' + i + '"><span>' + l + '</span><b class="num">' + rgN(g) + '<small>g</small></b><em>' + Math.round(g * per / tot * 100) + '% kalori</em><p>' + u + '</p></div>';
     add('Protein, lemak, karbo', 'Pembagian dari ' + rgN(c.kal) + ' kkal per hari.', '<div class="rg-mx">' + rgMix(c.protein, c.lemak, c.karbo) + '</div><div class="sms">' + mac(0, 'Protein', c.protein, 4, 'Telur, ikan, ayam, tahu, tempe') + mac(1, 'Lemak', c.lemak, 9, 'Ikan, kacang, alpukat, minyak') + mac(2, 'Karbo', c.karbo, 4, 'Nasi, kentang, ubi, buah') + '</div>');
+    if (d.menu) add('Contoh menu', 'Satu hari, ' + rgN(d.menu.kal) + ' kkal.', '<div class="sls">' + d.menu.meals.map(m => '<div class="sl smn"><span class="num">' + h(m.j.replace(':', '.')) + '</span><div><span>' + h(m.n) + ' · ' + rgN(m.kal) + ' kkal</span><b>' + h(m.it.join(', ')) + '</b></div></div>').join('') + '</div>');
     const s = d.sasaran;
     if (s) add('Sasaran', 'Sampai ' + cpDate(s.tgl) + '.', '<div class="sts">' + [['berat', 'Berat', 'kg'], ['pinggang', 'Pinggang', 'cm'], ['lemak', 'Lemak tubuh', '%']].filter(x => s[x[0]]).map(x => '<div class="st"><span>' + x[1] + '</span><p>' + (s.dari[x[0]] ? '<i class="num">' + n1(s.dari[x[0]]) + '</i>' + icon('arrow-right') : '') + '<b class="num">' + n1(s[x[0]]) + '<small>' + x[2] + '</small></b></p></div>').join('') + '</div>');
     return out;
@@ -366,5 +367,3 @@
     const l = window.myPaparan || []; if (!l.length) return '';
     return '<div class="card todo cp-todo" id="rg-mine">' + l.map(x => '<button type="button" class="todo-row" onclick="window.rgMine(\'' + h(x.jenis) + '\')"><span class="cp-todo-ic" aria-hidden="true">' + icon('presentation') + '</span><span class="todo-txt"><span class="todo-title">' + RG_NM[x.jenis] + '</span><span class="todo-sub">' + h([x.data.oleh, cpDate(x.tgl)].filter(Boolean).join(' · ')) + '</span></span><span class="todo-act">Lihat</span></button>').join('') + '</div>';
   };
-})();
-</script>

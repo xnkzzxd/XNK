@@ -83,8 +83,7 @@ test('recipes are the sum of their ingredients (TKPI 2020 or panganku), per 100 
 });
 
 test('shifted TKPI cells are corrected and tags are known', function () {
-  assert.strictEqual(byId.HP001.na, null);            // telur dadar: natrium kosong di TKPI 2020 (bukan 36 dari kolom retinol)
-  assert.strictEqual(byId.CP011.na, null);
+  ['HP001', 'CP011'].forEach(function (id) { assert.ok(byId[id].na === null || (byId[id].mi || []).includes('na'), id + ': natrium kosong di TKPI, hanya boleh dari sumber kedua'); });
   assert.ok(!byId.E50 && !byId.E37, 'estimates replaced by panganku rows');
   assert.strictEqual(byId.CP0211.kal, 101);           // tahu bacem panganku
   data.items.forEach(function (i) { (i.t || []).forEach(function (t) { assert.ok(['santan', 'goreng', 'manis', 'asin'].includes(t), i.id + ' ' + t); }); });

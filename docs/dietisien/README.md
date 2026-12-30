@@ -7,8 +7,8 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 | Wave | What | Status |
 | --- | --- | --- |
 | 1 | Login, assigning clients, consent, assessment form with food frequency | live for the owner's account since 2026-12-30 (PR 450) |
-| 2 | Nutrition diagnosis, calculation method per client, targets, slides for a video call | built, waiting for the owner's OK on the screenshots |
-| 3 | Meal plan editor (1–7 days), fibre / sodium / sugar, shopping list, PDF | planned; the food source has no sugar values yet |
+| 2 | Nutrition diagnosis, calculation method per client, targets, slides for a video call | live for the owner's account since 2026-12-30 (PR 453) |
+| 3 | Meal plan editor (1–7 days), fibre / sodium / sugar, shopping list, PDF | built, waiting for the owner's OK on the screenshots |
 | 4 | Own foods and recipes, exchange units, swaps with feedback, WhatsApp button for meal photos | planned |
 | 5 | Up to 3 goals, check-in form, progress against targets | planned |
 | 6 | Nutrition packages, bundles, booking a consultation, the dietitian's pay | planned |
@@ -42,7 +42,18 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 - [x] **T-3844** Slides "Hasil asesmen" and "Rencana diet": full screen, arrow keys, swipe, "Ubah angka" during the call. Slides without data are left out. Sharing stores a snapshot; the client opens it from the Makan tab.
 - [x] **T-3845** Owner's OK on the screenshots, merge, engine deploy: live 2026-12-30 (PR 453, engine v68; way back 590e351).
 
+## Tasks (wave 3)
+
+- [x] **T-3846** Food data: total sugar `gu`, added sugar `gt`, and fibre / sodium where TKPI has none, from USDA FoodData Central (SR Legacy, public domain). `tools/foods-gizi.json` → `tools/build-mikro.js` → `foods/foods.min.json` v4 (device key `xnk_foods_v4`). Unknown stays `null`, never 0; fields filled from USDA are listed in `mi`.
+- [x] **T-3847** `src/MenuGizi.gs`: written plan of 1–7 repeating days, 1–8 meals with own name, time and calories, alternatives, notes. Stored as parts `menu` (draft) and `menu-kirim` (what the client sees) in sheet `RencanaGizi`. `previewNutMenu` drafts from the targets; templates in their own sheet, without client data.
+- [x] **T-3848** Editor: part `61-rencana-makan.part`, theme `43-rencana-makan.part`, sheets `#sheet-mge` (editor), `#sheet-mgp` (food picker), `#sheet-mgx` (small steps). Prefix `mg`.
+- [x] **T-3849** Client: the sent plan replaces the automatic menu in Makan and Rencana makan (alternatives, log, shopping list), with the writer's name. Withdrawing it brings the automatic menu back. PDF with shopping list, drawn on the device.
+- [ ] **T-3850** Owner's OK on the screenshots, merge, engine deploy.
+
 ## Rules for the code
+
+- A plan can only be written for a client who has a dietitian (`_mgMay_`); the dietitian, the client's coach and the owner may write it. A food the client must not eat needs a tick before sending.
+- A day total with a missing value shows `≥`: never count an unknown food as 0.
 
 - `AsesmenGizi` is **append-only**: every save adds a row with the same `Asesmen ID`; the newest row counts, the first row is the baseline
   (the client baseline report reads it). Never overwrite or delete a row, except through account deletion.
@@ -56,5 +67,5 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 - A new function for dietitians joins `GIZI_FNS` and gets a case in `tests/dietisien.test.js`.
 - `window.dietitians === null` means the feature is off: draw nothing.
 
-Tests: `tests/dietisien.test.js`, `tests/rencana-gizi.test.js`, browser-check sections "Dietisien dan asesmen gizi" and "Rencana gizi".
+Tests: `tests/dietisien.test.js`, `tests/rencana-gizi.test.js`, `tests/menu-gizi.test.js`, browser-check sections "Dietisien dan asesmen gizi", "Rencana gizi" and "Rencana makan".
 Demo: `?dietisien` (owner), `?dietisienlogin` (dietitian), `?klien&dietisien` (client with a waiting form).

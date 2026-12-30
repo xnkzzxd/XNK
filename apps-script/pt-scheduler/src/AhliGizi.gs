@@ -19,7 +19,7 @@ const GIZI_FNS = ['checkAdminSession', 'getAdminBootstrap', 'getAdminMore', 'get
   'getWorkoutLog', 'getWorkoutExerciseHistory', 'getMemberProgram',
   'getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'getClientFoodLog', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback',
   'getClientCare', 'getMemberShareData', 'getMemberReport',
-  'requestNutAssessment', 'saveNutAssessment', 'previewNutPlan', 'saveNutPlan', 'shareNutSlides'];
+  'requestNutAssessment', 'saveNutAssessment', 'previewNutPlan', 'saveNutPlan', 'shareNutSlides', 'previewNutMenu', 'getNutMenuTemplates', 'saveNutMenuTemplate'];
 /** Aturan argumen untuk fungsi yang tidak ada di COACH_FNS (coach tidak boleh menulis asesmen). */
 const GIZI_RULES = { requestNutAssessment: ['m', 'x'], saveNutAssessment: ['m', 'x'], shareNutSlides: ['m', 'x', 'x'] };
 

@@ -29,5 +29,9 @@ Status: **draf untuk disetujui owner**. Baris bertanda ⚠ harus dicek ke sumber
 | 22 | **Peringatan yang harus dicentang**: target di bawah BMR, di bawah 1.200 / 1.500 kkal, pengurangan > 25 %, pengurangan > 10 % dengan catatan kesehatan, protein < 0,8 g/kg, jumlah makro beda > 5 % dari kalori. | baris 3, 4 dan 10 |
 | 23 | **Sasaran berat**: lebih dari 1 % berat badan per minggu perlu dicentang. | baris 7 |
 | 24 | Target sendiri **tidak ikut berubah** saat berat berubah; aplikasi hanya memberi saran baru. | keputusan Zan 30 Des 2026 |
+| 25 | **Rencana tertulis**: natrium maks 2.000 mg dan gula tambahan maks 50 g per hari, serat dari baris 5; hanya ditandai, tidak menghalangi kirim. Gula alami buah dan susu tidak dihitung ke batas. | Permenkes 30/2013 |
+| 26 | Draf rencana: lauk, sayur dan buah per setengah takaran, paling banyak 2 takaran (3 bila < 60 g, seperti telur); selisih kalori diambil makanan pokok per 10 g. Lauk ditimbang ulang supaya protein mendekati target. | Aturan XNK |
 
 Sumber data makanan: TKPI 2020 (Kemenkes, PDF); masakan dan bahan yang tidak ada di PDF dari panganku.org (TKPI daring Kemenkes, `pk`); 20 resep rumahan dihitung dari bahannya (`resep`, label "resep"); ~48 menu jadi (nasi padang, gorengan, kopi susu, …) **bukan** dari TKPI: ditandai `estimasi` dan dicek owner. Daftar paket dan resep: [Menu.md](Menu.md).
+
+Gula (total dan tambahan), dan serat / natrium yang kosong di TKPI: USDA FoodData Central, SR Legacy (April 2018, domain publik, https://fdc.nal.usda.gov/), dicocokkan per makanan di `tools/foods-gizi.json`; resep dihitung dari bahannya. Makanan tanpa data dibiarkan kosong dan jumlah hari itu ditandai ≥.

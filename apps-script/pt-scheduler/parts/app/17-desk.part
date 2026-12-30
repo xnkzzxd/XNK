@@ -223,10 +223,10 @@
   window.deskMenuCard = function (n) {
     const meals = (n && n.menu && n.menu.meals) || [];
     if (!meals.length) return '';
-    return '<section class="card dk-menu" id="dk-menu"><div class="row-between"><b>Saran menu hari ini</b><button type="button" class="link-btn" onclick="window.navigate(\'public-plan\')">Semua' + icon('chevron-right') + '</button></div>' +
+    return '<section class="card dk-menu" id="dk-menu"><div class="row-between"><b>' + (n.rencana ? 'Rencana makan hari ini' : 'Saran menu hari ini') + '</b><button type="button" class="link-btn" onclick="window.navigate(\'public-plan\')">Semua' + icon('chevron-right') + '</button></div>' +
       meals.map(function (m, mi) {
         const kal = Math.round(m.items.reduce((a, it) => a + (Number(it.kal) || 0), 0));
-        return '<div class="dk-meal"><span class="grow"><span class="li-sub">' + h(NUT_MEAL_L[nutMealWaktu(m.key)] || '') + (kal ? ' · ' + kal + ' kkal' : '') + '</span><b>' + h(m.paket ? m.paket.n : m.items.map(i => i.n).join(', ')) + '</b></span>' +
+        return '<div class="dk-meal"><span class="grow"><span class="li-sub">' + h(m.k ? m.label : NUT_MEAL_L[nutMealWaktu(m.key)] || '') + (kal ? ' · ' + kal + ' kkal' : '') + '</span><b>' + h(m.paket ? m.paket.n : m.items.map(i => i.n).join(', ')) + '</b></span>' +
           '<button type="button" class="btn btn-secondary btn-sm" onclick="window.nutLogMeal(' + mi + ')">' + icon('check') + 'Catat</button></div>';
       }).join('') + '</section>';
   };
