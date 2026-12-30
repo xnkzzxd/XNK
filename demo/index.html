@@ -17495,6 +17495,7 @@ html.big-text .km-t b { font-size: 1.6rem; }
   function pgAdminRender(memberId) {
     const wrap = $('profile-progress-wrap');
     if (wrap && wrap.getAttribute('data-member') === String(memberId)) setHTML(wrap, pgAdminInner(memberId));
+    if (window.kmLate) window.kmLate(memberId);
     if (window.cpPgRender) window.cpPgRender(memberId);   // Fase AC: riwayat catatan dan sub-tab Foto ikut data progres
   }
   window.pgSetAdmin = function (memberId, d) { pg.admin[memberId] = d; if (d && !d.error) window.ccPatch(memberId, { progress: d }); pgAdminRender(memberId); };
@@ -32860,6 +32861,7 @@ window.trDeep = function trDeep(v) {
   const KM_FIELDS = [['lemak', '%'], ['lemakKg', 'kg'], ['otot', 'kg'], ['air', '%'], ['visceral', '']];
   const KM_BY = { coach: 'coach', dietisien: 'ahli gizi', get klien() { return krEn() ? 'client' : 'klien'; } };
   const kmv = { key: 'lemak', alat: {} };
+  let kmWant = '';     // klien yang bagian timbangannya diminta terbuka
   let kmPane = null;   // lembar Catat: { komp, kg }
   const kmW = (a, b) => krEn() ? b : a;   // satu kata huruf kecil tidak lewat katalog i18n
   const kmData = id => { const d = id ? pg.admin[String(id)] : pg.data; return d && !d.error ? d.komposisi : null; };
@@ -32908,7 +32910,15 @@ window.trDeep = function trDeep(v) {
     if (!el || (memberId && el.getAttribute('data-member') !== String(memberId))) return;
     setHTML(el, kmCardHtml(memberId)); paintIcons();
   }
-  window.kmOpen = function (id) { window.pgOpenEntry(id ? 'admin' : 'member', id); $('km-more').open = true; };
+  window.kmOpen = function (id) {
+    window.pgOpenEntry(id ? 'admin' : 'member', id); $('km-more').open = true;
+    if (id && !kmPane) { kmWant = String(id); window.pgLoadAdmin(id); }   // dibuka dari luar halaman klien: datanya belum ada
+  };
+  /** Data klien baru datang saat lembar Catat sudah terbuka: bagian timbangan menyusul (dipanggil pgAdminRender). */
+  window.kmLate = function (id) {
+    if (kmPane || pg.mode !== 'admin' || String(pg.memberId) !== String(id) || $('sheet-progress').classList.contains('hide')) return;
+    kmEntry('admin', id); $('km-more').open = !!kmPane && kmWant === String(id); kmWant = '';
+  };
   window.kmAll = function (id) { kmv.all = true; kmDraw(id); };
   window.kmPick = function (id, k) { kmv.key = k; kmDraw(id); };
   window.kmPickAlat = function (id, a) { kmv.alat[kmv.key] = a; kmDraw(id); };

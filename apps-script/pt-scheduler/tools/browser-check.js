@@ -665,7 +665,7 @@ async function contrastReport(page) {
       const page = pub.page;
       await page.evaluate(() => window.pgOpenEntry('member'));
       await page.waitForTimeout(500);
-      const keys = await page.$$eval('#sheet-progress .help-btn', bs => bs.map(b => (b.getAttribute('onclick').match(/'([^']+)'/) || [])[1]));
+      const keys = await page.$$eval('#sheet-progress .help-btn[onclick*="ukurOpen"]', bs => bs.map(b => (b.getAttribute('onclick').match(/'([^']+)'/) || [])[1]));
       check(keys.length === 9 && ['berat', 'pinggang', 'pinggul', 'pahaKiri'].every(k => keys.includes(k)), 'portal ' + label + ': every measure (9, Pinggul included) has a ? button');
       check(await page.locator('#pg-more #pg-pinggul').count() === 1, 'portal ' + label + ': Pinggul input is in the entry sheet (under "Lingkar badan lainnya")');
       const box = await page.locator('#sheet-progress .help-btn').first().boundingBox();
@@ -3841,7 +3841,7 @@ async function contrastReport(page) {
     await adm.page.waitForTimeout(800);
     check(env.props.NUTRITION_ENABLED === 'false' && !(await adm.page.isChecked('#set-nutrition')), 'gizi: switching it off is saved');
     // Fase U (T-1603): Pengaturan → Latihan & Alat lists manual exercise names with a guessed muscle; picking one saves an alias.
-    env.call('saveWorkoutLog', env.adminToken(), 'PT-A', '2026-10-01', '', [{ gerakan: 'Lat pulldown', sets: [{ berat: 35, rep: 10 }] }]);
+    env.call('saveWorkoutLog', env.adminToken(), 'PT-A', new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), '', [{ gerakan: 'Lat pulldown', sets: [{ berat: 35, rep: 10 }] }]);
     await adm.page.evaluate(() => window.settingsOpen('latihan'));
     await adm.page.waitForTimeout(900);
     const alTxt = await adm.page.textContent('#exal-list');
