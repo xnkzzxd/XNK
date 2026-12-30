@@ -249,4 +249,3 @@ html.big-text .ag-tiles, html.big-text .ag-n3, html.big-text .ag-tri { grid-temp
 html.gizi-role { --tabbar-space: calc(14px + var(--sa-b)); }
 html.gizi-role #tabbar, html.gizi-role .cl-new, html.gizi-role .cp-lat-prog .btn { display: none; }
 html.gizi-role .cp-acts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-</style>

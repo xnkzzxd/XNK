@@ -75,7 +75,7 @@ test('dietisien: latihan, booking, uang dan pengaturan ditolak; daftar pintu len
     ['getFinancePage', []], ['getBills', [{}]], ['addMember', [{}]], ['updateAppSettings', [{}]], ['setMemberDietitian', ['PT-B', 'x']], ['saveDietitian', [{ name: 'Budi' }]], ['getNotifCenter', []],
     ['saveClientNotes', ['PT-A', {}]], ['getCoachHub', []], ['getPasskeys', []]]) no(env, fn, [g, ...args], /Hanya pemilik/);
   assert.throws(() => env.call('getAdminBootstrap', g), /Hanya pemilik/, 'google.script.run tanpa gerbang');
-  for (const n of L.ADMIN) { const r = env.call('_gateRules_', 'GIZI-1', n); if (r) assert.ok(/^(get|check)|Nutrition|Food|NutAssessment|Measurement/.test(n), n + ' tidak boleh untuk dietisien'); }
+  for (const n of L.ADMIN) { const r = env.call('_gateRules_', 'GIZI-1', n); if (r) assert.ok(/^(get|check)|Nutrition|Food|NutAssessment|NutPlan|NutSlides|Measurement/.test(n), n + ' tidak boleh untuk dietisien'); }
 });
 
 test('dietisien: nonaktif tidak bisa login, coach tidak bisa jadi dietisien dan sebaliknya', () => {

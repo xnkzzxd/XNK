@@ -581,6 +581,7 @@
     const wk = d.foodLog && d.foodLog.days ? nutWeek(d) : [], logged = wk.filter(x => x.kal);
     const avg = logged.length ? Math.round(logged.reduce((a, x) => a + x.kal, 0) / logged.length) : null;
     let main = '';
+    main += window.rgEntryHtml(memberId);   // Fase AT: rencana gizi
     if (av.pending) main += '<div class="px-sec cp-sec"><h3>Saran penyesuaian</h3><span>perlu keputusan</span></div><div class="card cp-card-pad cp-advice">' + nutAdviceRow(Object.assign({ memberId: memberId }, av.pending), false) + '</div>';
     if (t.ok) {
       const today = wk.length ? wk[wk.length - 1] : null, tot = today && today.x ? today.x.totals : { kal: 0, p: 0, k: 0, l: 0 }, left = t.kal - (tot.kal || 0);

@@ -259,6 +259,7 @@
       '<p class="num" style="font-size:var(--fs-4xl);font-weight:800;letter-spacing:-0.03em;line-height:1.1;margin-top:8px">' + h(NUT_N(t.kal)) + ' kkal</p>' +
       '<p class="makan-meta">' + h(NUT_GOALS_L[t.goal] || '') + ' · protein ' + h(NUT_N(t.protein)) + ' g · karbo ' + h(NUT_N(t.karbo)) + ' g · lemak ' + h(NUT_N(t.lemak)) + ' g</p></section>';
     // Kartu hitam: cincin kalori + sisa + makro hari ini.
+    if (!isPlan) html += window.rgMineHtml();   // Fase AT: slide dari dietisien
     if (!isPlan) html += '<section class="card-ink gfx-kontur makan-hero"><div class="makan-top"><div class="ring-wrap makan-ring"><svg viewBox="0 0 120 120"><circle class="ring-track" cx="60" cy="60" r="52" fill="none" stroke-width="10"/><circle class="ring-fill" cx="60" cy="60" r="52" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - Math.min(1, eaten.kal / (t.kal || 1)))).toFixed(1) + '"/></svg>' +
       '<div class="ring-center"><span class="num makan-num">' + h(NUT_N(eaten.kal)) + '</span><span class="eyebrow">dari ' + h(NUT_N(t.kal)) + '</span></div></div>' +
       '<div class="makan-sum"><span class="ih-eyebrow">Makan hari ini</span><p class="makan-left" id="nut-eaten-line">' + (left >= 0 ? 'Sisa ' + h(NUT_N(left)) + ' kkal' : 'Lebih ' + h(NUT_N(-left)) + ' kkal') + '</p>' +
@@ -324,7 +325,9 @@
     if (w || pl) paintIcons();
   }
   window.nutInfo = function (key) {
-    const d = NUT_INFO[key]; if (!d) return;
+    let d = NUT_INFO[key]; if (!d) return;
+    const t = (window.myNutrition || {}).target;
+    if (t && t.custom && ['bmr', 'tdee', 'kal', 'protein', 'karbo', 'lemak'].indexOf(key) !== -1) d = [d[0], 'Angka ini ditetapkan khusus untukmu oleh dietisien atau coach dari data tubuh dan aktivitasmu.', 'Dietisien atau coach'];
     $('nut-info-title').textContent = d[0]; $('nut-info-text').textContent = d[1]; $('nut-info-src').textContent = 'Sumber: ' + d[2];
     openSheet('modal-nut-info');
   };

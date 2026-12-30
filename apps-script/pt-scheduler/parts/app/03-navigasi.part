@@ -849,6 +849,7 @@
     if (m.coachStatus && !moreBad(m.coachStatus)) window.myCoachStatus = m.coachStatus;
     if (m.share && !moreBad(m.share)) window.myShare = m.share;
     if (m.asesmen !== undefined && !moreBad(m.asesmen)) window.myAsesmen = m.asesmen || null;   // Fase AT
+    if (m.paparan !== undefined && !moreBad(m.paparan)) window.myPaparan = m.paparan || null;
     if (m.insight) window.myInsight = m.insight;
     if (m.week) window.myWeek = m.week;
     // Fase X: kartu atlet, level, momen, cerita, lonceng, tugas hari ini.

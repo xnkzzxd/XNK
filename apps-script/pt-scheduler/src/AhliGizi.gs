@@ -19,9 +19,9 @@ const GIZI_FNS = ['checkAdminSession', 'getAdminBootstrap', 'getAdminMore', 'get
   'getWorkoutLog', 'getWorkoutExerciseHistory', 'getMemberProgram',
   'getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'getClientFoodLog', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback',
   'getClientCare', 'getMemberShareData', 'getMemberReport',
-  'requestNutAssessment', 'saveNutAssessment'];
+  'requestNutAssessment', 'saveNutAssessment', 'previewNutPlan', 'saveNutPlan', 'shareNutSlides'];
 /** Aturan argumen untuk fungsi yang tidak ada di COACH_FNS (coach tidak boleh menulis asesmen). */
-const GIZI_RULES = { requestNutAssessment: ['m', 'x'], saveNutAssessment: ['m', 'x'] };
+const GIZI_RULES = { requestNutAssessment: ['m', 'x'], saveNutAssessment: ['m', 'x'], shareNutSlides: ['m', 'x', 'x'] };
 
 function _giziOn_() { return String(PropertiesService.getScriptProperties().getProperty('DIETISIEN_ENABLED') || '') === 'true'; }
 function _isGiziId_(id) { return String(id || '').indexOf(GIZI_PREFIX) === 0; }
