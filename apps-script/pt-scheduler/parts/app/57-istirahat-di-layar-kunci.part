@@ -59,5 +59,3 @@
   if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
     navigator.serviceWorker.addEventListener('message', function (ev) { if (ev.data && ev.data.xnk === 'istirahat') window.istirahatDari(ev.data.op); });
   }
-})();
-</script>

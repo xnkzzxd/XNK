@@ -1,6 +1,6 @@
   // ── Pengaturan: halaman penuh (admin) + lembar kecil (klien) ────────────────
   window.openSettings = function () {
-    if (ui.mode === 'admin') { window.navigate('settings'); return; }
+    if (ui.mode === 'admin' && !window.isGizi()) { window.navigate('settings'); return; }
     renderThemeSeg();
     const lo = $('settings-logout');
     if (lo) lo.classList.toggle('hide', ui.mode === 'public' && !window.publicLoggedMember);

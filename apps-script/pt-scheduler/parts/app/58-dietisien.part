@@ -1,0 +1,290 @@
+
+  // ── Fase AT (T-3820+): dietisien dan asesmen gizi ───────────────────────────────────────────────────────────────────────
+  // window.dietitians dari getAdminBootstrap: null = fitur mati, semua tampilan di sini tersembunyi. Pemilik: kelola dietisien,
+  // tetapkan ke klien, isi asesmen siapa pun. Dietisien: klien yang ditetapkan. Coach: membaca saja. Server yang menjaga.
+  // Isi asesmen tidak pernah masuk xnk_admin_cache; draf hanya di memori.
+  window.dietitians = window.dietitians || null;
+  const agAdmin = {};   // memberId → bagian `asesmen` dari getClientBundle
+  const agCanWrite = () => !!window.dietitians && (!window.isCoachRole() || window.isGizi());
+  const gzName = g => g ? g.name + (g.title ? ', ' + g.title : '') : '';
+  const gzOf = m => (window.dietitians || []).find(g => String(g.id) === String(m.dietitianId || ''));
+  const agMember = id => (window.members || []).find(x => String(x.id) === String(id)) || {};
+
+  // ── Pemilik: daftar dietisien (Coach → Profil) ──
+  window.gzSectionHtml = function () {
+    if (!window.dietitians || window.isCoachRole()) return '';
+    return '<div class="px-sec gz-sec" id="gz-sec"><h3>Dietisien</h3><button type="button" class="cp-link" onclick="window.gzOpen()">Tambah dietisien</button></div>' +
+      (window.dietitians.length ? '<div class="cards-grid three">' + window.dietitians.map(function (g) {
+        return '<button type="button" class="card interactive gz-card' + (g.aktif === false ? ' off' : '') + '" onclick="window.gzOpen(\'' + h(g.id) + '\')">' + avatar('', g.name, 'lg') +
+          '<span class="grow"><b class="truncate">' + h(gzName(g)) + '</b><span class="li-sub">' + (g.aktif === false ? 'Nonaktif' : g.hasPin ? 'Bisa login' : 'Belum punya PIN') + '</span></span>' +
+          '<span class="gz-n"><b class="num">' + (g.clients || 0) + '</b><span class="li-sub">klien</span></span></button>';
+      }).join('') + '</div>' : '<p class="cp-empty">' + icon('salad') + ' Belum ada dietisien.</p>');
+  };
+  let gzId = '';
+  window.gzOpen = function (id) {
+    const g = (window.dietitians || []).find(x => x.id === id);
+    gzId = g ? g.id : '';
+    $('gz-title').textContent = g ? 'Ubah dietisien' : 'Dietisien baru';
+    $('gz-name').value = g ? g.name : ''; $('gz-gelar').value = g ? g.title || '' : ''; $('gz-phone').value = g ? g.phone || '' : '';
+    setHTML('gz-more', g ? '<button type="button" class="btn btn-outline btn-block" onclick="window.coachPinOpen(\'' + h(g.id) + '\')">' + icon('key-round') + (g.hasPin ? 'Ganti PIN login' : 'Buat PIN login') + '</button>' +
+      '<div class="row-between" style="min-height:44px;gap:12px"><span>Aktif</span><label class="toggle"><input type="checkbox" id="gz-on"' + (g.aktif === false ? '' : ' checked') + ' onchange="window.gzActive(this)" aria-label="Aktif"><span></span></label></div>' : '');
+    openSheet('sheet-gz');
+  };
+  function gzTake(r) { if (r && Array.isArray(r.dietitians)) window.dietitians = r.dietitians; if (window.currentView === 'coaches') renderCoaches(); }
+  window.gzSave = function (e) {
+    e.preventDefault();
+    const isNew = !gzId, done = busy($('gz-save'), 'Menyimpan…');
+    adminCall('saveDietitian', { id: gzId, name: $('gz-name').value, title: $('gz-gelar').value, phone: $('gz-phone').value }).then(function (r) {
+      done(); gzTake(r); window.closeModal();
+      window.showToast(isNew ? 'Dietisien ditambah. Buat PIN supaya bisa login.' : 'Dietisien disimpan.');
+      if (isNew && r && r.id) setTimeout(function () { window.coachPinOpen(r.id); }, 420);
+    }, function (err) { done(); window.showToast(waitErr(err)); });
+  };
+  window.gzActive = function (inp) {
+    const on = inp.checked;
+    inp.disabled = true;
+    adminCall('setDietitianActive', gzId, on).then(function (r) { inp.disabled = false; gzTake(r); window.showToast(on ? 'Dietisien aktif.' : 'Dietisien nonaktif dan tidak bisa login.'); },
+      function (err) { inp.disabled = false; inp.checked = !on; window.showToast(waitErr(err)); });
+  };
+
+  // ── Baris "Dietisien" di kartu klien + lembar pilih ──
+  window.gzRowHtml = function (m) {
+    if (!window.dietitians) return '';
+    const g = gzOf(m), row = (ic, t, act) => '<p class="cp-left-next cp-coach-row cp-gizi-row">' + icon(ic) + '<span>' + h(t) + '</span>' + (act || '') + '</p>';
+    if (window.isGizi()) return m.preferredCoachName ? row('dumbbell', window.coachLabel(m.preferredCoachName)) : '';
+    if (window.isCoachRole()) return g ? row('salad', 'Dietisien ' + g.name) : '';
+    if (!window.dietitians.length) return '';
+    return row('salad', g ? 'Dietisien ' + g.name : 'Belum punya dietisien', ' · <button type="button" class="cp-link-ink" id="profile-gizi-pick" onclick="window.gzPick(\'' + h(m.id) + '\')">' + (g ? 'Ganti' : 'Pilih dietisien') + '</button>');
+  };
+  const gzp = { id: '', pick: '' };
+  window.gzPick = function (memberId) {
+    const m = agMember(memberId);
+    gzp.id = String(memberId); gzp.pick = String(m.dietitianId || '');
+    $('gzp-sub').textContent = (m.name || '') + '. Coach klien tetap sama.';
+    gzpDraw();
+    openSheet('sheet-gzpick');
+  };
+  function gzpDraw() {
+    const opt = (id, name, sub, pic) => { const on = id === gzp.pick; return '<button type="button" class="bk-opt' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-id="' + h(id) + '" onclick="window.gzpSet(this.dataset.id)">' + pic +
+      '<span class="grow"><b>' + h(name) + '</b>' + (sub ? '<span class="li-sub" style="display:block">' + h(sub) + '</span>' : '') + '</span>' + (on ? icon('check') : '') + '</button>'; };
+    setHTML('gzp-list', window.dietitians.filter(g => g.aktif !== false || g.id === gzp.pick).map(g => opt(g.id, gzName(g), (g.clients || 0) + ' klien', avatar('', g.name, 'sm'))).join('') + opt('', 'Tanpa dietisien', '', ''));
+  }
+  window.gzpSet = function (id) { gzp.pick = String(id); gzpDraw(); };
+  window.gzPickSave = function () {
+    const id = gzp.id, to = gzp.pick, m = agMember(id), was = String(m.dietitianId || '');
+    if (to === was) { window.closeModal(); return; }
+    const bump = (g, n) => { const x = window.dietitians.find(d => d.id === g); if (x) x.clients = Math.max(0, (x.clients || 0) + n); };
+    const paint = function () { const el = $('cp-card-wrap'); if (el && String(window.selectedMemberId) === id) { setHTML(el, cpCardHtml(m)); paintIcons(); } };
+    const set = function (a, b) { m.dietitianId = b; bump(a, -1); bump(b, 1); paint(); };
+    set(was, to);
+    optimistic({ q: { mode: 'admin', fn: 'setMemberDietitian', args: [id, to] }, sheet: true, ok: to ? 'Dietisien ditetapkan.' : 'Dietisien dilepas.', label: 'Dietisien klien', undo: function () { set(to, was); } });
+  };
+
+  // ── Asesmen: data dan status ──
+  window.agSet = function (memberId, d) {
+    const key = String(memberId);
+    agAdmin[key] = d || null;
+    const c = $('ag-card'); if (c && String(window.selectedMemberId) === key) setHTML(c, agCardInner(key));
+    if (care[key]) careRender(key);   // ubin di tab Data
+    if (agv.id === key && ui.sheetOn && !$('sheet-agv').classList.contains('hide')) agvDraw();
+  };
+  const agCur = id => (agAdmin[String(id)] || {}).cur || null;
+  const agFilled = id => { const d = agAdmin[String(id)]; return d ? [d.cur].concat(d.history || []).filter(a => a && a.status !== 'minta') : []; };
+  window.agWaits = id => { const c = agCur(id); return !!c && c.status === 'isi' && agCanWrite(); };
+  window.agSub = function (id) {
+    const c = agCur(id);
+    return !c ? 'Belum diisi' : c.status === 'minta' ? 'Menunggu klien mengisi' : c.status === 'isi' ? (c.by === 'klien' ? 'Klien sudah mengisi · lengkapi' : 'Belum selesai') : 'Selesai ' + cpDate(c.date);
+  };
+  function agCardInner(id) {
+    const c = agCur(id), wait = window.agWaits(id);
+    return '<button type="button" class="todo-row' + (wait ? ' danger' : '') + '" onclick="window.agOpen(\'' + h(id) + '\')"><span class="cp-todo-ic" aria-hidden="true">' + icon('salad') + '</span><span class="todo-txt"><span class="todo-title">Asesmen gizi</span><span class="todo-sub">' + h(window.agSub(id)) + '</span></span>' +
+      '<span class="todo-act">' + (!c ? 'Mulai' : wait ? 'Lengkapi' : 'Buka') + '</span></button>';
+  }
+  window.agCardHtml = m => '<div class="card todo cp-todo" id="ag-card">' + agCardInner(String(m.id)) + '</div>';
+
+  // ── Lembar baca ──
+  const agv = { id: '', at: 0, ffq: false };
+  window.agOpen = function (memberId) {
+    agv.id = String(memberId); agv.at = 0; agv.ffq = false;
+    $('agv-title').textContent = 'Asesmen gizi · ' + String(agMember(memberId).name || '').split(' ')[0];
+    agvDraw();
+    openSheet('sheet-agv');
+  };
+  const agOptName = (f, v) => ((f.opts || []).find(o => o[0] === v) || [v, v])[1];
+  function agShow(f, v) {
+    if (f.t === 'date') return h(cpDate(v));
+    if (f.t === 'num') return '<span class="num">' + h(String(v).replace('.', ',')) + '</span> <small>' + h(f.unit || '') + '</small>';
+    if (f.t === 'multi') return h(v.map(x => agOptName(f, x)).join(', '));
+    return h(f.t === 'sel' ? agOptName(f, v) : v);
+  }
+  // Isian setengah lebar yang sendirian di barisnya memakai baris penuh (tanpa lubang kosong).
+  function agLone(wides) {
+    let run = [], lone = {};
+    const end = function () { if (run.length % 2) lone[run[run.length - 1]] = true; run = []; };
+    wides.forEach(function (w, i) { if (w) end(); else run.push(i); });
+    end(); return lone;
+  }
+  function agSecHtml(title, inner) { return '<section class="ag-sec"><h3>' + h(title) + '</h3>' + inner + '</section>'; }
+  function agvBody(d, a) {
+    let html = '';
+    d.def.sections.forEach(function (s) {
+      if (s.k === 'ffq') {
+        const g = d.def.ffq.groups.filter(x => a.ffq && a.ffq[x[0]] !== undefined);
+        if (g.length) html += agSecHtml(s.label, '<div class="ag-ffqv">' + g.map(x => '<p><span>' + h(x[1]) + '</span><b>' + h((d.def.ffq.freq.find(o => o[0] === a.ffq[x[0]]) || ['', ''])[1]) + '</b></p>').join('') + '</div>');
+        return;
+      }
+      const fs = d.def.fields.filter(f => f.sec === s.k && a.data[f.k] !== undefined && a.data[f.k] !== '');
+      const wide = f => f.t === 'area' || f.t === 'multi' || (f.t !== 'num' && String(a.data[f.k]).length > 24), lone = agLone(fs.map(wide));
+      if (fs.length) html += agSecHtml(s.label, '<div class="kv ag-kv">' + fs.map((f, i) => '<div class="' + (f.t === 'num' ? 'big' : wide(f) ? 'wide' : '') + (lone[i] ? ' lone' : '') + '"><p class="k">' + h(f.label) + '</p><p class="v">' + agShow(f, a.data[f.k]) + '</p></div>').join('') + '</div>');
+    });
+    if (a.note) html += agSecHtml('Catatan privat', '<p class="ag-note">' + h(a.note) + '</p>');
+    return html;
+  }
+  function agvDraw() {
+    const d = agAdmin[agv.id], can = agCanWrite(), id = h(agv.id);
+    if (!d) { setHTML('agv-body', '<div class="card-flat">' + skel(3) + '</div>'); setHTML('agv-foot', ''); $('agv-foot').classList.add('hide'); return; }
+    const cur = d.cur, list = agFilled(agv.id), a = list[agv.at] || null, btn = (cls, ic, t, js) => '<button type="button" class="btn ' + cls + '" onclick="' + js + '">' + icon(ic) + t + '</button>';
+    let html = '';
+    if (cur && cur.status === 'minta') html += '<div class="card-flat ag-state">' + icon('hourglass') + '<div class="grow"><p class="li-title">Menunggu klien mengisi</p><p class="li-sub">Diminta ' + h(cpDate(cur.date)) + '. Formulir ada di halaman Hari ini milik klien.</p></div></div>';
+    if (a) {
+      const names = x => cpDate(x.date) + (x.status === 'selesai' ? '' : ' · belum selesai');
+      html += list.length > 1 ? '<select class="select ag-pick" aria-label="Pilih asesmen" onchange="window.agvAt(this.value)">' + list.map((x, i) => '<option value="' + i + '"' + (i === agv.at ? ' selected' : '') + '>' + h(names(x)) + '</option>').join('') + '</select>' : '';
+      html += '<p class="li-sub ag-meta">' + (list.length > 1 ? '' : h(names(a)) + ' · ') + 'Persetujuan ' + h(cpDate(a.consent)) + (a.consentHow === 'lisan' ? ' (lisan)' : ' (di aplikasi)') + '</p>' + agvBody(d, a);
+    } else if (!cur) html += '<p class="cp-empty">' + icon('salad') + ' Belum ada asesmen.' + (can ? ' Minta klien mengisi bagian dasarnya, atau isi semuanya sendiri.' : '') + '</p>';
+    const ask = can && (!cur || cur.status === 'selesai') && agv.at === 0;
+    if (ask) html += '<label class="ag-check"><input type="checkbox" id="agv-ffq"' + (agv.ffq ? ' checked' : '') + ' onchange="window.agvFfq(this.checked)"><span>Sertakan frekuensi makan saat meminta klien</span></label>';
+    setHTML('agv-body', html);
+    let foot = '';
+    if (can && agv.at === 0) {
+      if (!cur) foot = btn('btn-outline', 'send', 'Minta klien isi', 'window.agAsk(this)') + btn('btn-primary', 'pencil', 'Isi sendiri', "window.agEdit('" + id + "')");
+      else if (cur.status === 'minta') foot = btn('btn-outline', 'message-circle', 'Ingatkan lewat WA', 'window.agRemind()') + btn('btn-primary', 'pencil', 'Isi sendiri', "window.agEdit('" + id + "')");
+      else if (cur.status === 'isi') foot = btn('btn-primary', 'pencil', 'Lengkapi', "window.agEdit('" + id + "')");
+      else foot = btn('btn-outline', 'pencil', 'Ubah', "window.agEdit('" + id + "')") + btn('btn-outline', 'send', 'Minta klien isi', 'window.agAsk(this)') + btn('btn-primary', 'plus', 'Asesmen baru', "window.agEdit('" + id + "',true)");
+    }
+    setHTML('agv-foot', foot); $('agv-foot').classList.toggle('hide', !foot);
+  }
+  window.agvAt = function (i) { agv.at = Number(i) || 0; agvDraw(); };
+  window.agvFfq = function (on) { agv.ffq = !!on; };
+  window.agAsk = function (b) {
+    const id = agv.id, done = busy(b, 'Mengirim…');
+    adminCall('requestNutAssessment', id, { ffq: agv.ffq }).then(function (r) { done(); agTake(id, r); window.showToast('Formulir muncul di aplikasi klien. Kabari lewat WA bila perlu.'); }, function (err) { done(); window.showToast(waitErr(err)); });
+  };
+  window.agRemind = function () {
+    const m = agMember(agv.id);
+    window.sendToParentWA(m.phone || '', 'Halo Kak ' + String(m.name || '').split(' ')[0] + ', sebelum konsultasi, boleh isi asesmen gizi dulu di aplikasi?\nFormulirnya ada di halaman Hari ini.\nTerima kasih 🙏');
+  };
+  // Jawaban penulis membawa bagian yang berubah: layar dan salinan perangkat diperbarui tanpa panggilan susulan.
+  function agTake(id, r) {
+    if (!r) return;
+    if (r.asesmen) { window.agSet(id, r.asesmen); window.ccPatch(id, { asesmen: r.asesmen }); }
+    if (r.progress && !r.progress.error) { window.pgSetAdmin(id, r.progress); window.ccPatch(id, { progress: r.progress }); }
+    if (r.nutrition) nutFromWrite(id, r);
+    if (r.care && !r.care.error) window.careSet(id, r.care); else careRender(id);
+  }
+
+  // ── Formulir bertahap (panel dan klien). Draf hanya di memori: menutup lembar tidak menghapus isian. ──
+  let ag = null;
+  const agDrafts = {};
+  const agSecs = () => (ag.client ? [{ k: 'izin', label: 'Persetujuan' }] : []).concat(ag.def.sections, ag.client ? [] : [{ k: 'akhir', label: 'Catatan dan selesai' }]);
+  window.agEdit = function (memberId, baru) {
+    const d = agAdmin[String(memberId)]; if (!d) return;
+    const cur = d.cur, key = memberId + ':' + (baru ? 'baru' : cur ? cur.id + ':' + cur.at : '');
+    if (!agDrafts[key]) {
+      const own = cur && cur.status !== 'minta' && !baru;
+      agDrafts[key] = { key: key, client: false, id: String(memberId), baru: !!baru, def: d.def, last: (d.prefill || {}).last || {}, sec: 0, data: Object.assign({}, own ? cur.data : (d.prefill || {}).data), ffq: Object.assign({}, own ? cur.ffq : {}),
+        note: own ? cur.note || '' : '', consent: !!(own && cur.consent), hasConsent: !!(own && cur.consent), done: !!(own && cur.status === 'selesai') };
+    }
+    ag = agDrafts[key];
+    $('ag-title').textContent = 'Asesmen gizi · ' + String(agMember(memberId).name || '').split(' ')[0];
+    agDraw(); openSheet('sheet-ag');
+  };
+  window.agMineOpen = function () {
+    const d = window.myAsesmen; if (!d) return;
+    if (!agDrafts[d.id]) agDrafts[d.id] = { key: d.id, client: true, id: '', def: d.def, last: (d.prefill || {}).last || {}, sec: 0, data: Object.assign({}, (d.prefill || {}).data), ffq: {}, note: '', consent: false };
+    ag = agDrafts[d.id];
+    $('ag-title').textContent = 'Asesmen gizi';
+    agDraw(); openSheet('sheet-ag');
+  };
+  const AG_TIP = { pinggang: 'pinggang', lengan: 'lenganKanan' };
+  const agWide = f => f.t === 'area' || f.t === 'multi' || (f.t === 'text' && f.max > 100);
+  function agFieldHtml(f, wide) {
+    const v = ag.data[f.k], id = 'ag-f-' + f.k, lab = h(f.label) + (f.unit ? ' (' + h(f.unit) + ')' : '') + (ag.client && f.req ? ' <span class="ag-req">wajib</span>' : '');
+    if (f.t === 'multi') return '<fieldset class="ag-multi wide" id="' + id + '"><legend class="label">' + lab + '</legend><div class="ag-opts">' + f.opts.map(o => '<label class="ag-check"><input type="checkbox" value="' + h(o[0]) + '"' + ((v || []).indexOf(o[0]) !== -1 ? ' checked' : '') + '><span>' + h(o[1]) + '</span></label>').join('') + '</div></fieldset>';
+    let head = '<label class="label" for="' + id + '">' + lab + '</label>';
+    if (AG_TIP[f.k]) head = '<div class="lbl-help">' + head + '<button type="button" class="help-btn" aria-label="Cara mengukur ' + h(f.label.toLowerCase()) + '" onclick="window.ukurOpen(\'' + AG_TIP[f.k] + '\')">' + icon('circle-help') + '</button></div>';
+    let inp;
+    if (f.t === 'area') inp = '<textarea class="textarea" id="' + id + '" rows="3" maxlength="' + f.max + '">' + h(v || '') + '</textarea>';
+    else if (f.t === 'sel') inp = '<select class="select" id="' + id + '"><option value="">Pilih</option>' + f.opts.map(o => '<option value="' + h(o[0]) + '"' + (v === o[0] ? ' selected' : '') + '>' + h(o[1]) + '</option>').join('') + '</select>';
+    else if (f.t === 'date') inp = '<input class="input" id="' + id + '" type="date" max="' + ymd(new Date()) + '" value="' + h(v || '') + '">';
+    else if (f.t === 'num') inp = '<input class="input" id="' + id + '" type="text" inputmode="decimal" autocomplete="off" value="' + h(v === undefined ? '' : String(v).replace('.', ',')) + '"' + (ag.last[f.k] ? ' placeholder="Terakhir ' + h(String(ag.last[f.k]).replace('.', ',')) + '"' : '') + '>';
+    else inp = '<input class="input" id="' + id + '" type="text" maxlength="' + f.max + '" autocomplete="off" value="' + h(v || '') + '">';
+    return '<div class="field' + (wide ? ' wide' : '') + '">' + head + inp + '</div>';
+  }
+  function agBodyHtml(s) {
+    if (s.k === 'izin') return '<p>Data ini dipakai untuk menyusun rencana gizi: identitas, ukuran badan, riwayat kesehatan dan kebiasaan makan.</p>' +
+      '<label class="ag-check"><input type="checkbox" id="ag-consent"' + (ag.consent ? ' checked' : '') + '><span>Saya setuju data ini disimpan dan dibaca oleh dietisien, coach saya dan pemilik.</span></label>';
+    if (s.k === 'akhir') return '<div class="field"><label class="label" for="ag-note">Catatan privat</label><textarea class="textarea" id="ag-note" rows="5" maxlength="2000">' + h(ag.note) + '</textarea><p class="hint">Tidak tampil ke klien.</p></div>' +
+      (ag.hasConsent ? '' : '<label class="ag-check"><input type="checkbox" id="ag-consent"' + (ag.consent ? ' checked' : '') + '><span>Klien setuju datanya disimpan dan dibaca oleh dietisien, coach dan pemilik.</span></label>') +
+      '<label class="ag-check"><input type="checkbox" id="ag-done"' + (ag.done ? ' checked' : '') + '><span>Asesmen selesai</span></label>';
+    if (s.k === 'ffq') return '<div class="ag-ffq">' + ag.def.ffq.groups.map(g => '<div class="ag-ffq-row"><label for="ag-q-' + g[0] + '">' + h(g[1]) + '</label><select class="select" id="ag-q-' + g[0] + '" data-g="' + g[0] + '"><option value="">Pilih</option>' + ag.def.ffq.freq.map(o => '<option value="' + o[0] + '"' + (ag.ffq[g[0]] === o[0] ? ' selected' : '') + '>' + h(o[1]) + '</option>').join('') + '</select></div>').join('') + '</div>';
+    const fs = ag.def.fields.filter(f => f.sec === s.k), lone = agLone(fs.map(agWide));
+    return '<div class="ag-grid">' + fs.map((f, i) => agFieldHtml(f, agWide(f) || lone[i])).join('') + '</div>';
+  }
+  function agDraw() {
+    const secs = agSecs(), s = secs[ag.sec], last = ag.sec === secs.length - 1, name = x => x.label + (x.opt ? ' (opsional)' : '');
+    setHTML('ag-body', '<div class="ag-wrap"><div class="ag-nav"><select class="select only-mobile" id="ag-pick" aria-label="Bagian formulir" onchange="window.agGo(Number(this.value))">' + secs.map((x, i) => '<option value="' + i + '"' + (i === ag.sec ? ' selected' : '') + '>' + (i + 1) + '/' + secs.length + ' · ' + h(name(x)) + '</option>').join('') + '</select>' +
+      '<div class="ag-side only-desktop" role="group" aria-label="Bagian formulir">' + secs.map((x, i) => '<button type="button"' + (i === ag.sec ? ' class="on" aria-current="step"' : '') + ' onclick="window.agGo(' + i + ')">' + h(name(x)) + '</button>').join('') + '</div></div>' +
+      '<div class="ag-main"><h3 class="only-desktop ag-h">' + h(name(s)) + '</h3>' + agBodyHtml(s) + '</div></div>');
+    setHTML('ag-foot', (ag.sec ? '<button type="button" class="btn btn-outline" onclick="window.agGo(' + (ag.sec - 1) + ')">Kembali</button>' : '') +
+      (last ? '' : '<button type="button" class="btn ' + (ag.client ? 'btn-primary' : 'btn-outline') + '" id="ag-next" onclick="window.agGo(' + (ag.sec + 1) + ')">Lanjut</button>') +
+      (!ag.client || last ? '<button type="button" class="btn btn-primary" id="ag-save" onclick="window.agSave()">' + (ag.client ? 'Kirim' : 'Simpan') + '</button>' : ''));
+    $('ag-body').scrollTop = 0;
+  }
+  // Baca isian bagian yang terbuka ke draf.
+  function agPull() {
+    const s = agSecs()[ag.sec];
+    if ($('ag-consent')) ag.consent = $('ag-consent').checked;
+    if ($('ag-note')) ag.note = $('ag-note').value;
+    if ($('ag-done')) ag.done = $('ag-done').checked;
+    if (s.k === 'ffq') document.querySelectorAll('#ag-body select[data-g]').forEach(function (x) { if (x.value) ag.ffq[x.dataset.g] = x.value; else delete ag.ffq[x.dataset.g]; });
+    ag.def.fields.filter(f => f.sec === s.k).forEach(function (f) {
+      const el = $('ag-f-' + f.k); if (!el) return;
+      const v = f.t === 'multi' ? Array.from(el.querySelectorAll('input:checked')).map(x => x.value) : el.value.trim();
+      if (v.length) ag.data[f.k] = v; else delete ag.data[f.k];
+    });
+  }
+  function agBad(i) {   // pesan bila bagian i belum boleh dilewati klien; server memeriksa semuanya lagi
+    const s = agSecs()[i];
+    if (s.k === 'izin') return ag.consent ? '' : 'Centang persetujuan dulu.';
+    const f = ag.def.fields.find(x => x.sec === s.k && x.req && (ag.data[x.k] === undefined || ag.data[x.k] === ''));
+    return f ? 'Isi ' + f.label.toLowerCase() + ' dulu.' : '';
+  }
+  window.agGo = function (to) {
+    agPull();
+    if (ag.client) for (let i = 0; i < to; i++) { const bad = agBad(i); if (bad) { ag.sec = i; agDraw(); window.showToast(bad); return; } }
+    ag.sec = to; agDraw();
+  };
+  window.agSave = function () {
+    agPull();
+    const a = ag;
+    if (a.client) {
+      for (let i = 0; i < agSecs().length; i++) { const bad = agBad(i); if (bad) { a.sec = i; agDraw(); window.showToast(bad); return; } }
+      const done = busy($('ag-save'), 'Mengirim…');
+      memberCall('submitMyNutAssessment', { data: a.data, ffq: a.ffq, consent: 'ya' }).then(function () {
+        done(); delete agDrafts[a.key]; window.myAsesmen = null;
+        window.patchPortalMore('asesmen', null, false, true);
+        window.closeModal(); window.showToast('Asesmen terkirim. Terima kasih.');
+        window.refreshPortalMore(true);
+      }, function (err) { done(); window.showToast(waitErr(err)); });
+      return;
+    }
+    if (!a.consent) { a.sec = agSecs().length - 1; agDraw(); window.showToast('Centang dulu bahwa klien sudah setuju.'); return; }
+    const done = busy($('ag-save'), 'Menyimpan…');
+    adminCall('saveNutAssessment', a.id, { data: a.data, ffq: a.ffq, note: a.note, consent: 'lisan', done: a.done, baru: a.baru }).then(function (r) {
+      done(); delete agDrafts[a.key]; agTake(a.id, r);
+      window.showToast(a.done ? 'Asesmen selesai.' : 'Asesmen disimpan.');
+      window.agOpen(a.id);
+    }, function (err) { done(); window.showToast(waitErr(err)); });
+  };
+})();
+</script>

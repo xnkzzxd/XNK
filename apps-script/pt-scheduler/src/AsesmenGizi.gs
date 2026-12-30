@@ -17,7 +17,7 @@ const AG_SECTIONS = [
   { k: 'diri', label: 'Data diri' },
   { k: 'badan', label: 'Ukuran badan' },
   { k: 'sehat', label: 'Kesehatan dan pantangan' },
-  { k: 'lab', label: 'Tekanan darah dan lab', opt: true },
+  { k: 'lab', label: 'Tensi dan lab', opt: true },
   { k: 'ffq', label: 'Frekuensi makan', opt: true },
   { k: 'biasa', label: 'Kebiasaan makan', staff: true },
   { k: 'recall', label: 'Makan 24 jam terakhir', staff: true }

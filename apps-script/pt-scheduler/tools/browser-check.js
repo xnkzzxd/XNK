@@ -956,6 +956,138 @@ async function contrastReport(page) {
     }
   })().catch(sectionCrash);
 
+  console.log('Dietisien dan asesmen gizi (pemilik, klien, dietisien)');
+  await (async () => {
+    for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
+      const env = seededEnv();
+      env.ss.seed('Coaches', [['ID', 'Nama Coach', 'No WA', 'Spesialisasi', 'Foto URL', 'Bio', 'Pengalaman'], ['C-1', 'Rizky', '6281112223334', 'Strength', '', 'Bio', '3 Tahun']]);
+      const wait = (page, ms) => page.waitForTimeout(ms || 700);
+      const fits = async (page, what) => {
+        const o = await page.evaluate(() => { const b = document.querySelector('#sheet-layer .sheet:not(.hide) .sheet-body'); return [document.documentElement.scrollWidth - innerWidth, b ? b.scrollWidth - b.clientWidth : 0]; });
+        check(o[0] <= 0 && o[1] <= 0, label + ': ' + what + ' has no sideways scroll');
+      };
+      const step = async (page, i) => { if (vp === MOBILE) await page.selectOption('#ag-pick', String(i)); else await page.locator('.ag-side button').nth(i).click(); await wait(page, 200); };
+      const admin = () => openPage(browser, env, '/Index', [], { xnk_admin_token: env.adminToken() }, { viewport: vp, wait: 1500 });
+
+      // Mati (bawaan): tidak ada yang berubah di panel.
+      let o = await admin(), page = o.page;
+      await page.evaluate(() => { window.navigate('coaches'); window.coachTab('coach'); });
+      await wait(page);
+      const offCoach = await page.locator('#gz-sec').count();
+      await page.evaluate(() => { window.navigate('clients'); window.openProfile('PT-A'); });
+      await wait(page, 1000);
+      check(offCoach === 0 && !(await page.textContent('#detail-body')).includes('ietisien') && !(await page.textContent('#detail-body')).includes('Asesmen gizi'), label + ': switched off, the panel shows nothing new');
+      noErrors(o.errors); await o.context.close();
+
+      // Pemilik: tambah dietisien, PIN, tetapkan klien, minta klien mengisi.
+      env.props.DIETISIEN_ENABLED = 'true';
+      o = await admin(); page = o.page;
+      await page.evaluate(() => { window.navigate('coaches'); window.coachTab('coach'); });
+      await wait(page);
+      await page.click('#gz-sec .cp-link');
+      await wait(page);
+      await page.fill('#gz-name', 'Sinta Ayu'); await page.fill('#gz-gelar', 'S.Gz'); await page.fill('#gz-phone', '6281234567890');
+      await page.click('#gz-save');
+      await page.waitForSelector('#sheet-cpin:not(.hide)');
+      await wait(page);
+      await page.fill('#cpin-pin', '555555');
+      await page.click('#cpin-save');
+      await wait(page, 1200);
+      check((await page.textContent('#gz-sec + .cards-grid')).includes('Bisa login'), label + ': owner adds a dietitian and the PIN sheet follows at once');
+      await page.evaluate(() => { window.navigate('clients'); window.openProfile('PT-A'); });
+      await wait(page, 1000);
+      await page.click('#profile-gizi-pick');
+      await wait(page);
+      await page.locator('#sheet-gzpick button:has-text("Sinta Ayu")').click();
+      await page.locator('#sheet-gzpick button:has-text("Simpan")').click();
+      await wait(page, 900);
+      check((await page.textContent('#cp-card-wrap')).includes('Dietisien Sinta Ayu') && env.sheet('MemberData').rows.find(r => r[0] === 'PT-A').some(v => /^GIZI-/.test(String(v))), label + ': the client card shows the dietitian, the server saved it');
+      await page.evaluate(() => window.agOpen('PT-A'));
+      await wait(page);
+      await page.locator('#agv-foot button:has-text("Minta klien isi")').click();
+      await wait(page, 1000);
+      check((await page.textContent('#agv-body')).includes('Menunggu klien mengisi'), label + ': asking the client shows the waiting state');
+      noErrors(o.errors); await o.context.close();
+
+      // Klien: persetujuan wajib, data dasar, kirim.
+      o = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: env.memberToken(KEY_A) }, { viewport: vp, wait: 1800 }); page = o.page;
+      check(await visible(page, '.todo-row[data-id="asesmen"]'), label + ': the client sees the form in Tugas hari ini');
+      await page.click('.todo-row[data-id="asesmen"]');
+      await wait(page);
+      await page.click('#ag-next');
+      await wait(page, 200);
+      check(await visible(page, '#ag-consent'), label + ': without the tick the client cannot go on');
+      await page.check('#ag-consent');
+      await page.click('#ag-next');
+      await page.fill('#ag-f-lahir', '1995-04-02'); await page.selectOption('#ag-f-jk', 'P');
+      await page.click('#ag-next');
+      await page.fill('#ag-f-tinggi', '160'); await page.fill('#ag-f-berat', '64,5');
+      await fits(page, 'client form');
+      await page.click('#sheet-ag .help-btn');
+      await wait(page);
+      const guide = await visible(page, '#sheet-ukur');
+      await page.evaluate(() => window.closeModal());
+      await wait(page);
+      check(guide && (await visible(page, '#sheet-ag')) && (await page.inputValue('#ag-f-berat')) === '64,5', label + ': the measuring guide returns to the form, values kept');
+      while (await page.locator('#ag-next').count()) await page.click('#ag-next');
+      await page.click('#ag-save');
+      await wait(page, 1500);
+      check(!(await visible(page, '#sheet-ag')) && !(await page.locator('.todo-row[data-id="asesmen"]').count()), label + ': sent, the task is gone');
+      const sent = env.sheet('AsesmenGizi').rows, H = sent[0], last = () => { const r = env.sheet('AsesmenGizi').rows; return r[r.length - 1]; };
+      check(String(last()[H.indexOf('Berat (kg)')]) === '64.5' && last()[H.indexOf('Status')] === 'isi', label + ': the answers are saved');
+      noErrors(o.errors); await o.context.close();
+
+      // Dietisien: login sungguhan, hanya kliennya, melengkapi, tombol kembali. Login staf hanya lewat doPost (gerbang di Lingkup.gs).
+      if (RPC_MODE === 'fetch') {
+      const calls = [];
+      o = await openPage(browser, env, '/Index', calls, {}, { viewport: vp, wait: 1200 }); page = o.page;
+      const tok = env.call('adminLogin', '555555').token;
+      await o.context.addInitScript(t => localStorage.setItem('xnk_admin_token', t), tok);
+      await page.reload(); await wait(page, 1800);
+      const list = await page.evaluate(() => ({ view: window.currentView, cards: document.querySelectorAll('#client-list .client-card').length, bar: document.getElementById('tabbar').getClientRects().length, nav: Array.from(document.querySelectorAll('#sidebar button, .sidebar button')).map(b => b.textContent.trim()) }));
+      check(list.view === 'clients' && list.cards === 1 && list.bar === 0, label + ': the dietitian lands on Klien with only the assigned client');
+      await page.locator('#client-list .client-card').first().click();
+      await wait(page, 1200);
+      const acts = await page.textContent('.cp-acts');
+      check(/Asesmen/.test(acts) && !/Booking|Mulai latihan/.test(acts) && !(await visible(page, '#profile-renew')), label + ': no booking, workout or renewal buttons');
+      for (const t of ['progres', 'latihan', 'gizi', 'data']) { await page.evaluate(k => window.cpTab(k), t); await wait(page, 300); }
+      check((await page.locator('#toast-wrap .toast, .toast.show').filter({ hasText: /tidak|gagal|pemilik/i }).count()) === 0, label + ': no refused call on any tab');
+      await page.locator('.cp-acts button:has-text("Asesmen")').click();
+      await wait(page);
+      await page.locator('#agv-foot button.btn-primary').click();
+      await wait(page);
+      await step(page, 5);
+      await page.fill('#ag-f-jamMakan', '07.00, 12.30, 19.00');
+      await step(page, 7);
+      await page.fill('#ag-note', 'Catatan rahasia'); await page.check('#ag-done');
+      await fits(page, 'dietitian form');
+      await page.click('#ag-save');
+      await wait(page, 1500);
+      const view = await page.textContent('#agv-body');
+      check(await visible(page, '#sheet-agv') && view.includes('07.00, 12.30, 19.00') && view.includes('Catatan rahasia') && last()[H.indexOf('Status')] === 'selesai' && String(last()[H.indexOf('Berat (kg)')]) === '64.5', label + ': the dietitian completes it, the client\'s answers stay');
+      await fits(page, 'assessment view');
+      await shot(page, 'asesmen-' + label);
+      if (vp === MOBILE) { await page.goBack(); await wait(page); await page.goBack(); await wait(page); }   // lapisan 'kembali' hanya di HP
+      else await page.evaluate(() => window.closeModal());
+      await wait(page);
+      check(!(await visible(page, '#sheet-agv')) && (await page.evaluate(() => window.currentView)) === 'clients', label + ': back closes the sheet, then the client, and stays on Klien');
+      noErrors(o.errors); await o.context.close();
+      }
+
+      // Pemilik juga bisa mengisi semuanya sendiri, tanpa dietisien.
+      o = await admin(); page = o.page;
+      await page.evaluate(() => { window.navigate('clients'); window.openProfile('PT-B'); });
+      await wait(page, 1000);
+      await page.evaluate(() => window.agOpen('PT-B')); await wait(page);
+      await page.locator('#agv-foot button:has-text("Isi sendiri")').click(); await wait(page);
+      await step(page, 1); await page.fill('#ag-f-berat', '80');
+      await step(page, 7); await page.check('#ag-consent');
+      await page.click('#ag-save'); await wait(page, 1500);
+      check((await page.textContent('#agv-body')).includes('80') && last()[H.indexOf('Member ID')] === 'PT-B', label + ': the owner fills in an assessment for a client without a dietitian');
+      noErrors(o.errors); await o.context.close();
+    }
+  })().catch(sectionCrash);
+
   console.log('Tahan klien (panel + portal)');
   await (async () => {
     for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {

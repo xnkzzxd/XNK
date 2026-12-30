@@ -95,7 +95,8 @@ test('asesmen: diminta, klien mengisi dengan persetujuan, dietisien melengkapi, 
   assert.equal(ok(env, 'getPortalMore', [me]).asesmen, null);
   no(env, 'submitMyNutAssessment', [me, { data: FORM, consent: 'ya' }], /sudah diisi/);
   ok(env, 'requestNutAssessment', [g, 'PT-A', { ffq: true }]);
-  const a = ok(env, 'getPortalMore', [me]).asesmen;
+  const more = ok(env, 'getPortalMore', [me]), a = more.asesmen;
+  assert.equal(more.todo[0].id, 'asesmen'); assert.match(more.todo[0].sub, /Sinta Ayu/);
   assert.equal(a.status, 'minta'); assert.equal(a.dietitian, 'Sinta Ayu'); assert.equal(a.def.ffq.groups.length, 15);
   assert.ok(!a.def.sections.some(s => s.staff) && !a.def.fields.some(f => f.k === 'rPagi'));
   no(env, 'submitMyNutAssessment', [me, { data: FORM }], /persetujuan/);

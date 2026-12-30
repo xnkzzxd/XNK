@@ -2582,8 +2582,9 @@ function getPortalMoreImpl_(row, tr) {
     const renewal = part('renewal', function() { return _renewalFor_(row); });
     const bills = part('bills', function() { return _billsFor_(row); });
     const content = part('content', function() { return _contentForClient_(); });
+    const asesmen = part('asesmen', function() { return _agForClient_(row); });   // Fase AT: hanya saat diminta mengisi
     // Fase X: kartu atlet, level, momen, cerita, lonceng, tugas hari ini — dari part di atas (satu galat = keenamnya {error}).
-    const px = part('portalX', function() { return _portalXFor_(row, { progress: progress, workout: workout, nutrition: nutrition, tasks: tasks, healthForm: healthForm, renewal: renewal, bills: bills, content: content }); });
+    const px = part('portalX', function() { return _portalXFor_(row, { progress: progress, workout: workout, nutrition: nutrition, tasks: tasks, healthForm: healthForm, renewal: renewal, bills: bills, content: content, asesmen: asesmen }); });
     const pxp = function(k) { return px.error ? px : px[k]; };
     return {
       at: new Date().toISOString(),
@@ -2594,7 +2595,7 @@ function getPortalMoreImpl_(row, tr) {
       progress: progress,
       tasks: tasks,
       healthForm: healthForm,
-      asesmen: part('asesmen', function() { return _agForClient_(row); }),   // Fase AT: hanya saat diminta mengisi
+      asesmen: asesmen,
       assessment: assessment,
       renewal: renewal,
       bills: bills,

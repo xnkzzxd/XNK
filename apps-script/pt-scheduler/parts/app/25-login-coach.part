@@ -6,15 +6,20 @@
     window.adminMe = me && me.role ? me : { role: 'owner' };
     _lsSet('xnk_admin_me', JSON.stringify(window.adminMe));
     document.documentElement.classList.toggle('coach-role', window.isCoachRole());
+    document.documentElement.classList.toggle('gizi-role', window.isGizi());
     if (prev !== window.isCoachRole() && ui.mode === 'admin') buildChrome();
   };
   document.documentElement.classList.toggle('coach-role', window.isCoachRole());
+  document.documentElement.classList.toggle('gizi-role', window.isGizi());
 
   let cpinId = '';
   window.coachPinOpen = function (id) {
-    const c = (window.coachesAll || []).filter(function (x) { return x.id === id; })[0] || { id: id, name: '' };
+    const gz = (window.dietitians || []).filter(function (x) { return x.id === id; })[0];   // Fase AT
+    const c = gz || (window.coachesAll || []).filter(function (x) { return x.id === id; })[0] || { id: id, name: '' };
     cpinId = id;
-    $('cpin-sub').textContent = (c.hasPin ? 'Ganti PIN login untuk ' : 'Buat PIN login untuk ') + (c.name || 'coach ini') + '. Coach masuk lewat halaman login panel yang sama.';
+    $('cpin-sub').textContent = (c.hasPin ? 'Ganti PIN login untuk ' : 'Buat PIN login untuk ') + (c.name || 'coach ini') + (gz ? '. Dietisien' : '. Coach') + ' masuk lewat halaman login panel yang sama.';
+    $('cpin-title').textContent = gz ? 'PIN login dietisien' : 'PIN login coach';
+    $('cpin-scope').textContent = gz ? 'Dietisien hanya melihat klien yang kamu tetapkan: asesmen, ukuran dan gizi. Latihan hanya dibaca.' : 'Coach ini hanya melihat kliennya sendiri, jadwalnya sendiri dan tagihannya sendiri. Pengaturan, paket, konten dan coach lain tetap milik pemilik.';
     $('cpin-pin').value = '';
     $('cpin-del').classList.toggle('hide', !c.hasPin);
     window.openSheet('sheet-cpin');
@@ -23,19 +28,20 @@
     const done = busy($('cpin-save'), 'Menyimpan…');
     adminCall('setCoachPin', cpinId, pin).then(function (r) {
       done();
-      (window.coachesAll || []).forEach(function (x) { if (x.id === cpinId) x.hasPin = !!(r && r.hasPin); });
+      (window.coachesAll || []).concat(window.dietitians || []).forEach(function (x) { if (x.id === cpinId) x.hasPin = !!(r && r.hasPin); });
       window.closeModal();
       window.showToast(okText);
-      if (window.currentCoachId === cpinId && window.openCoachProfile) window.openCoachProfile(cpinId);
+      if (/^GIZI-/.test(cpinId)) renderCoaches();
+      else if (window.currentCoachId === cpinId && window.openCoachProfile) window.openCoachProfile(cpinId);
     }, function (err) { done(); window.showToast(window.waitErr ? window.waitErr(err) : window.authMessage(err)); });
   }
   window.coachPinSave = function (e) {
     if (e) e.preventDefault();
     const pin = $('cpin-pin').value.trim();
-    if (!/^\d{6}$/.test(pin)) { window.showToast('PIN coach harus 6 angka.'); $('cpin-pin').focus(); return; }
-    cpinSend(pin, 'PIN coach disimpan.');
+    if (!/^\d{6}$/.test(pin)) { window.showToast('PIN harus 6 angka.'); $('cpin-pin').focus(); return; }
+    cpinSend(pin, 'PIN disimpan.');
   };
-  window.coachPinDelete = function () { cpinSend('', 'PIN coach dihapus.'); };
+  window.coachPinDelete = function () { cpinSend('', 'PIN dihapus.'); };
   window.coachEmailSave = function (id) {
     const inp = $('ce-' + id), btn = $('ce-btn-' + id);
     if (!inp) return;

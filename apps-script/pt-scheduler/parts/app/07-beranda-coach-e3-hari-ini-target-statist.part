@@ -190,7 +190,7 @@
     if (g && g.light) notes.push(icon('alert-triangle', 'class="ic-inline"') + ' Mode ringan: ' + h((g.reasons || []).map(function (r) { return PG_REASON_LBL[r] || r; }).join(', ')) + '.');
     if (g && (g.gaps || []).length) gap = 'Belum ada alat untuk pola: ' + h(g.gaps.map(function (x) { return PG_POLA_LBL[x] || x; }).join(', ')) + '.';
     let html = '<div class="px-sec cp-sec"><h3>Program</h3>' + (gap ? tipBtn('cp-tip-alat', 'program') : '') + '<span class="cp-sec-r"><span class="pill' + (g && g.isAuto ? ' solid' : ' soft') + '">' + h(status) + '</span>' +
-      '<button type="button" class="cp-link" onclick="window.cpProgSheet(\'' + id + '\')">Atur program</button></span></div>';
+      (window.isGizi() ? '' : '<button type="button" class="cp-link" onclick="window.cpProgSheet(\'' + id + '\')">Atur program</button>') + '</span></div>';
     if (gap) html += tipText('cp-tip-alat', gap);
     // Profil program: satu ubin per data (label kecil, nilai tebal), dua atau empat kolom; nilainya tidak pernah pecah baris.
     if (p) html += '<div class="mtiles cp-prof">' + [['Level', PG_LVL_LBL[p.level]], ['Tujuan', PG_GOAL_LBL[p.tujuan]], ['Hari', p.hari ? p.hari + '× / minggu' : ''], ['Durasi', p.durasi ? p.durasi + ' menit' : '']].filter(x => x[1]).map(x => mtileHtml(x[0], x[1])).join('') + '</div>';

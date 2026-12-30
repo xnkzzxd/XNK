@@ -4621,6 +4621,51 @@ div.nb-row { cursor: default; }
 @container finpane (max-width: 720px) {
   .fp-two, .fp-rep { grid-template-columns: minmax(0, 1fr); }
 }
+/* Fase AT: dietisien dan asesmen gizi (part 58). */
+.gz-sec { margin-top: 24px; }
+.gz-card { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; color: var(--fg); }
+.gz-card.off { opacity: .6; }
+.gz-card .grow > * { display: block; }
+.gz-n { text-align: right; }
+.gz-n b { display: block; font-size: var(--fs-xl); }
+@media (min-width: 768px) { #sheet-ag, #sheet-agv { width: min(860px, 100%); } }
+#ag-body, #agv-body, #sheet-gz .sheet-body, #sheet-gzpick .sheet-body { padding-top: 16px; }
+@media (max-width: 767px) { .cp-card .cp-coach-row.cp-gizi-row { margin-top: 6px; } .ag-kv .lone { grid-column: 1 / -1; } }
+.ag-state { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+.ag-meta { margin-top: 8px; }
+.ag-sec { margin-top: 18px; }
+.ag-sec > h3, .ag-h { font-size: var(--fs-md); font-weight: 800; margin-bottom: 10px; }
+.ag-kv .wide { grid-column: 1 / -1; }
+.ag-kv .big .v { font-size: var(--fs-2xl); font-weight: 800; }
+.ag-kv .v small { font-size: var(--fs-xs); font-weight: 600; color: var(--fg-muted); }
+.ag-kv .v, .ag-note { white-space: pre-line; }
+@media (min-width: 768px) { .ag-kv { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ag-kv .wide { grid-column: span 2; } }
+.ag-ffqv { display: grid; column-gap: 28px; }
+@media (min-width: 768px) { .ag-ffqv { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ag-ffqv p { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.ag-ffqv b { text-align: right; }
+.ag-check { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 0; cursor: pointer; }
+.ag-check input { width: 22px; height: 22px; flex: none; accent-color: var(--fg); }
+.ag-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+.ag-grid .wide { grid-column: 1 / -1; }
+.ag-multi .label { padding: 0; }
+.ag-multi { border: 0; padding: 0; margin: 0; min-width: 0; }
+.ag-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); column-gap: 14px; }
+.ag-opts .ag-check { border-bottom: 1px solid var(--border); }
+.ag-req { font-weight: 600; color: var(--fg-muted); font-size: var(--fs-2xs); }
+.ag-nav .select { margin-bottom: 16px; font-weight: 700; }
+.ag-ffq-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
+@media (min-width: 768px) {
+  .ag-wrap { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 28px; }
+  .ag-side { display: flex; flex-direction: column; gap: 2px; }
+  .ag-side button { min-height: 44px; padding: 8px 12px; text-align: left; border-radius: var(--r-md); color: var(--fg); background: none; border: 0; cursor: pointer; }
+  .ag-side button.on { background: var(--fg); color: var(--bg); font-weight: 700; }
+}
+html.big-text .ag-grid { grid-template-columns: minmax(0, 1fr); }
+/* Login dietisien: satu halaman (Klien), tanpa bar bawah; tombol yang bukan haknya tidak digambar (server tetap menolak). */
+html.gizi-role { --tabbar-space: calc(14px + var(--sa-b)); }
+html.gizi-role #tabbar, html.gizi-role .cl-new, html.gizi-role .cp-lat-prog .btn { display: none; }
+html.gizi-role .cp-acts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 </style>
 <style>html,body{height:100%;margin:0}.layer{position:fixed;inset:0}#share-toast{position:fixed;left:16px;right:16px;bottom:24px;background:#111;color:#fff;padding:12px;border-radius:10px;display:none;z-index:99;text-align:center}</style>
 </head><body>
