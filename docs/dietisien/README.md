@@ -48,7 +48,7 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 - [x] **T-3847** `src/MenuGizi.gs`: written plan of 1–7 repeating days, 1–8 meals with own name, time and calories, alternatives, notes. Stored as parts `menu` (draft) and `menu-kirim` (what the client sees) in sheet `RencanaGizi`. `previewNutMenu` drafts from the targets; templates in their own sheet, without client data.
 - [x] **T-3848** Editor: part `61-rencana-makan.part`, theme `43-rencana-makan.part`, sheets `#sheet-mge` (editor), `#sheet-mgp` (food picker), `#sheet-mgx` (small steps). Prefix `mg`.
 - [x] **T-3849** Client: the sent plan replaces the automatic menu in Makan and Rencana makan (alternatives, log, shopping list), with the writer's name. Withdrawing it brings the automatic menu back. PDF with shopping list, drawn on the device.
-- [ ] **T-3850** Owner's OK on the screenshots, merge, engine deploy.
+- [x] **T-3850** Owner's OK on the screenshots (31 Dec 2026), merge (PR 455), engine deploy (v69).
 
 ## Rules for the code
 
