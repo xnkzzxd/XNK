@@ -40,7 +40,12 @@ function _apiTable_() {
     hubPayDecide: hubPayDecide,
     hubNotify: hubNotify,
     getCoachReviews: getCoachReviews,
-    // admin: admin token (203)
+    // admin: admin token (208)
+    saveDietitian: saveDietitian,
+    setDietitianActive: setDietitianActive,
+    setMemberDietitian: setMemberDietitian,
+    requestNutAssessment: requestNutAssessment,
+    saveNutAssessment: saveNutAssessment,
     setAdminLanguage: setAdminLanguage,
     setCoachCurrency: setCoachCurrency,
     setCoachTimeZone: setCoachTimeZone,
@@ -244,7 +249,8 @@ function _apiTable_() {
     getRecurringExpenses: getRecurringExpenses,
     saveRecurringExpense: saveRecurringExpense,
     deleteRecurringExpense: deleteRecurringExpense,
-    // member: member token (84)
+    // member: member token (85)
+    submitMyNutAssessment: submitMyNutAssessment,
     setMyLanguage: setMyLanguage,
     getMemberProfile: getMemberProfile,
     getMemberSessions: getMemberSessions,
@@ -335,6 +341,11 @@ function _apiTable_() {
 // Fungsi panel (admin token). Saat coach dinonaktifkan XNK HQ (XNK_READONLY_SCOPE=panel) hanya ini yang ditolak.
 function _apiAdmin_() {
   return {
+    saveDietitian: 1,
+    setDietitianActive: 1,
+    setMemberDietitian: 1,
+    requestNutAssessment: 1,
+    saveNutAssessment: 1,
     setAdminLanguage: 1,
     setCoachCurrency: 1,
     setCoachTimeZone: 1,
@@ -544,6 +555,12 @@ function _apiAdmin_() {
 // T-2251: fungsi tulis (tests/api-lists.js WRITE). Ditolak _readonlyGate_ saat mode baca saja menyala.
 function _apiWrites_() {
   return {
+    saveDietitian: 1,
+    setDietitianActive: 1,
+    setMemberDietitian: 1,
+    requestNutAssessment: 1,
+    saveNutAssessment: 1,
+    submitMyNutAssessment: 1,
     setCoachCurrency: 1,
     setCoachTimeZone: 1,
     setCoachCountry: 1,

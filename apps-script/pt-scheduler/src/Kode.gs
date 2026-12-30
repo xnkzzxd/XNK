@@ -445,7 +445,7 @@ function adminLogin(pin) {
   if (coachHit) {   // Fase AE: PIN coach → token yang membawa ID coach.
     return {
       token: _issueToken_({ r: 'admin', c: String(coachHit.id), v: _coachPinVersion_(coachHit.id), exp: Date.now() + _numProp_('ADMIN_SESSION_DAYS', ADMIN_SESSION_DAYS) * 86400000 }),
-      me: { role: 'coach', coachId: String(coachHit.id), name: coachHit.name }
+      me: { role: _isGiziId_(coachHit.id) ? 'gizi' : 'coach', coachId: String(coachHit.id), name: coachHit.name }
     };
   }
   if (!_safeEqual_(String(pin == null ? '' : pin).trim(), stored)) {
@@ -1873,11 +1873,12 @@ function _getMembersAll_() {
   const data = _memberValues_().data;
   if (data.length <= 1) return [];
   // Kunci sesi (kolom N) TIDAK ikut dikirim.
-  const lockOn = _lockEnabled_();
+  const lockOn = _lockEnabled_(), giziOn = _giziOn_();
   const list = data.slice(1).filter(function(row) { return row[0]; }).map(function(row) {
     const p = _memberPublicProfile_(row, lockOn);
     const email = _memberEmailOf_(row);   // Fase AM: hanya untuk coach
     if (email) p.email = email;
+    if (giziOn) p.dietitianId = _memberGiziOf_(row);   // Fase AT: hanya panel
     return p;
   });
 
@@ -2593,6 +2594,7 @@ function getPortalMoreImpl_(row, tr) {
       progress: progress,
       tasks: tasks,
       healthForm: healthForm,
+      asesmen: part('asesmen', function() { return _agForClient_(row); }),   // Fase AT: hanya saat diminta mengisi
       assessment: assessment,
       renewal: renewal,
       bills: bills,
@@ -2669,6 +2671,7 @@ function getAdminBootstrap(token) {
     schedules: _scopeSchedules_(_getSchedulesAll_()),
     coaches: getCoachesAdmin(token),
     me: _adminMe_(),
+    dietitians: _giziForAdmin_(), // Fase AT: null = fitur mati
     passkey: _passkeyInfo_(),     // T-3700: null = mati; {hosts, n}
     renew: _renewToken_(token),   // login diperpanjang tiap kunjungan ('' = belum perlu)
     priceList: getPriceList(),
@@ -2706,7 +2709,7 @@ function getAdminExtras(token) {
 // Sel "Tanggal" yang terlanjur diubah Sheets jadi tanggal sungguhan (lihat _appendRow_) dikembalikan jadi teks 'YYYY-MM-DD'.
 // Berjalan sendiri dari getAdminMore paling sering 6 jam sekali; pemilik juga bisa menjalankan repairDateCells dari editor.
 const DATE_TEXT_SHEETS_ = ['FoodLog', 'WorkoutLog', 'WorkoutSessions', 'Progress', 'ProgressPhotos', 'FitnessTests', 'SessionRatings', 'SessionNotes',
-  'NutritionAdvice', 'Assessments', 'HealthScreening', 'ProgramLog', 'Tagihan', 'Pembayaran', 'Pengeluaran', 'PackageEvaluations', 'FoodFeedback'];
+  'NutritionAdvice', 'Assessments', 'HealthScreening', 'ProgramLog', 'Tagihan', 'Pembayaran', 'Pengeluaran', 'PackageEvaluations', 'FoodFeedback', 'AsesmenGizi'];
 function _repairDateCells_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let fixed = 0;
@@ -2797,6 +2800,7 @@ function repairDateCells() {
 function getAdminMore(token, month, year, fresh) {
   const tr = _traceStart_();
   _tp_(tr, 'auth', function() { requireAdmin_(token); });
+  if (_scopeGizi_()) return _adminMoreForGizi_();   // Fase AT
   if (_scopeCoach_()) return _adminMoreForCoach_(token);   // Fase AE
   _tp_(tr, 'repairDates', _repairDateCellsSoon_);
   _tp_(tr, 'hipCopy', _hipCopySoon_);
@@ -7106,6 +7110,7 @@ function getClientBundleImpl_(token, memberId, tr) {
       holds: part('holds', function () { return _holdMemberHistory_(memberId, _todayWib_(), true); }),   // Fase AD1 (catatan: admin saja)
       share: part('share', function () { const row = _memberRowOrThrow_(memberId).row; return _shareFor_(row, workout, progress); }),
       insight: insight,
+      asesmen: part('asesmen', function () { return _agForAdmin_(memberRow()); }),   // Fase AT: null = fitur mati
       ms: _traceEnd_(tr, 'getClientBundle')
     };
   }));

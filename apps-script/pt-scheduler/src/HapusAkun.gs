@@ -36,6 +36,7 @@ var HAPUS_PLAN = [
   { s: 'ExerciseNotes', del: 'Member ID' },
   { s: 'NutritionAdvice', del: 'Member ID' },
   { s: 'Assessments', del: 'Member ID' },
+  { s: 'AsesmenGizi', del: 'Member ID' },
   { s: 'FitnessTests', del: 'Member ID' },
   { s: 'HealthScreening', del: 'Member ID' },
   { s: 'ProgramItems', del: 'Member ID' },
@@ -62,7 +63,7 @@ var HAPUS_PLAN = [
   { s: 'DataRequests', anon: { 'Member ID': '#', 'Isi': '' } }
 ];
 // Sheet yang memang tidak berisi data milik satu klien (atau dibersihkan sendiri), supaya tes tahu semuanya sudah ditimbang.
-var HAPUS_SKIP = ['MemberData', 'Coaches', 'CoachAvailability', 'CoachTimeOff', 'Content', 'ExerciseAlias', 'GymExercises',
+var HAPUS_SKIP = ['MemberData', 'AhliGizi', 'Coaches', 'CoachAvailability', 'CoachTimeOff', 'Content', 'ExerciseAlias', 'GymExercises',
   'KategoriKeuangan', 'MealTips', 'PesanVariasi', 'PriceList', 'TaskTemplates', 'Pengeluaran', 'PengeluaranRutin', 'ReminderLog', 'Idem', 'Logs', 'PushOutbox', 'NotifLog'];
 
 function _dataReqSheet_() { return getOrCreateSheet_('DataRequests', DATAREQ_HEADERS); }
@@ -221,6 +222,7 @@ function requestMyDataFix(memberToken, text) {
 var SALINAN_OMIT = {
   MemberData: ['Kunci Link', 'Catatan Privat', 'Perhatian', 'Perhatian Ditunda'],
   SessionNotes: ['RPE', 'Catatan Pribadi'],
+  AsesmenGizi: ['Catatan Privat'],
   Pembayaran: ['Bukti File ID'],
   DataRequests: ['File IDs'],
   ProgressPhotos: ['File ID']

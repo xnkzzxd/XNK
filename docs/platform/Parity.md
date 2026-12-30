@@ -13,7 +13,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `fetch` | `UrlFetchApp` is not available on the engine: each function that reaches it has its own verdict below. |
 | `library` | Hub coaches run the **Library build**, where `xnk-library/tools/build-lib.js` rewrites 57 places in `src` (their brand instead of "XNK", their own site address, no owner WhatsApp number or Form reviews, `LOCK_DEFAULT_ON = true`, "Didukung XNK"). T-3188: the engine runs that same build for a coach with prop `XNK_BUILD=lib` (`out/worker-lib.js`, loaded on that coach's first call), so a moved hub coach keeps every Library answer; CI runs the whole suite on it (`check-compat.js` with `XNK_ENGINE=1`). The page-side swaps come with their static build (T-3171). |
 
-**343 functions: 314 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
+**349 functions: 320 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
 
 | Function | Kind | Reaches | Verdict | Note |
 | --- | --- | --- | --- | --- |
@@ -249,6 +249,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `requestMyDataFix` | member | telegram | ok | Alerts by email / push. |
 | `requestMyDeletion` | member | telegram | ok | Alerts by email / push. |
 | `requestMyHold` | member | fetch, telegram | ok | As endMyHold: `_pushKick_` is a no-op on the engine. |
+| `requestNutAssessment` | admin |  | ok |  |
 | `requestPlanPay` | admin | drive | ok | Files in Storage. |
 | `requestRenewal` | member | fetch, telegram | ok | As endMyHold: `_pushKick_` is a no-op on the engine. |
 | `restoreFinanceItem` | admin |  | ok |  |
@@ -267,6 +268,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `saveCoachTargets` | admin |  | ok |  |
 | `saveCoachTour` | admin |  | ok |  |
 | `saveContent` | admin |  | ok |  |
+| `saveDietitian` | admin |  | ok |  |
 | `saveExerciseAlias` | admin |  | ok |  |
 | `saveExerciseNote` | admin |  | ok |  |
 | `saveExpense` | admin |  | ok |  |
@@ -285,6 +287,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `saveMyProgramProfile` | member |  | ok |  |
 | `saveMyPush` | member |  | ok |  |
 | `saveMyRoutine` | member |  | ok |  |
+| `saveNutAssessment` | admin |  | ok |  |
 | `savePackage` | admin |  | ok |  |
 | `savePayment` | admin |  | ok |  |
 | `savePlanPick` | admin |  | ok |  |
@@ -312,10 +315,12 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `setCoachOrder` | admin |  | ok |  |
 | `setCoachPin` | admin |  | ok |  |
 | `setCoachTimeZone` | admin |  | ok |  |
+| `setDietitianActive` | admin |  | ok |  |
 | `setExerciseSwapLock` | admin |  | ok |  |
 | `setFormOk` | admin |  | ok |  |
 | `setGymExerciseActive` | admin |  | ok |  |
 | `setMemberCoach` | admin |  | ok |  |
+| `setMemberDietitian` | admin |  | ok |  |
 | `setMemberLocks` | admin |  | ok |  |
 | `setMemberMealReminder` | admin |  | ok |  |
 | `setMemberReminderPrefs` | admin |  | ok |  |
@@ -338,6 +343,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `setupWeeklyReportTrigger` | owner | trigger | changed | As setupDailyTrigger. |
 | `snoozeCare` | admin |  | ok |  |
 | `submitMyHealthForm` | member | telegram | ok | Alerts by email / push. |
+| `submitMyNutAssessment` | member | telegram | ok | Alerts by email / push. |
 | `submitMyPackageEval` | member | fetch, telegram | ok | As endMyHold: `_pushKick_` is a no-op on the engine. |
 | `submitMyPayProof` | member | drive, telegram | ok | Files in Storage. Alerts by email / push. |
 | `swapMyExercise` | member |  | ok |  |

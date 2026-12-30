@@ -172,7 +172,7 @@ function _coachPinsAll_() {
 function _coachByPin_(pin) {
   const hit = _coachPinsAll_().filter(function(c) { return _coachPinMatch_(c.stored, pin); })[0];
   if (!hit) return null;
-  const coach = _coachById_(hit.id);
+  const coach = _staffById_(hit.id);   // Fase AT: coach atau dietisien
   return coach && coach.aktif ? coach : null;
 }
 function _coachById_(id) {
@@ -182,8 +182,8 @@ function _coachById_(id) {
 /** Dipanggil requireAdmin_ untuk token ber-`c`. Mengembalikan payload atau melempar. */
 function _requireCoachToken_(payload) {
   if (payload.v !== _coachPinVersion_(payload.c)) throw _authError_('Sesi coach berakhir. Silakan login lagi.');
-  if (!_coachGateFn_ || !Object.prototype.hasOwnProperty.call(COACH_FNS, _coachGateFn_)) throw _ownerOnlyError_();
-  const coach = _coachById_(payload.c);
+  if (!_coachGateFn_ || !_gateRules_(payload.c, _coachGateFn_)) throw _ownerOnlyError_();
+  const coach = _staffById_(payload.c);
   if (!coach || !coach.aktif) throw _authError_('Akun coach tidak aktif. Hubungi pemilik.');
   _coachScope_ = { id: String(coach.id), name: coach.name || '' };
   return payload;
@@ -203,7 +203,7 @@ function _coachGate_(fn, args) {
   _coachGateFn_ = null;
   const payload = args && args.length ? _readToken_(args[0]) : null;
   if (!payload || payload.r !== 'admin' || !payload.c) return;
-  const rules = COACH_FNS[fn];
+  const rules = _gateRules_(payload.c, fn);
   if (!rules) throw _ownerOnlyError_();
   if (payload.v !== _coachPinVersion_(payload.c)) throw _authError_('Sesi coach berakhir. Silakan login lagi.');
   const cid = String(payload.c);
@@ -256,7 +256,7 @@ function _scopeCoach_() { return _coachScope_ ? _coachScope_.id : ''; }
 function _coachOwnsMember_(coachId, memberId) {
   if (!memberId) return false;
   const row = _memberValues_().data.slice(1).filter(function(r) { return String(r[0]).trim() === String(memberId).trim(); })[0];
-  return !!row && String(row[10] || '').trim() === String(coachId);
+  return !!row && (_isGiziId_(coachId) ? _memberGiziOf_(row) : String(row[10] || '').trim()) === String(coachId);
 }
 function _coachOwnsSchedule_(coachId, scheduleId) {
   if (!scheduleId) return false;
@@ -267,10 +267,12 @@ function _coachOwnsSchedule_(coachId, scheduleId) {
 /** Klien yang terlihat oleh pemanggil (pemilik: semua). */
 function _scopeMembers_(list) {
   const c = _scopeCoach_();
+  if (_isGiziId_(c)) return list.filter(function(m) { return String(m.dietitianId || '') === c; });   // Fase AT
   return c ? list.filter(function(m) { return String(m.preferredCoachId) === c; }) : list;
 }
 function _scopeSchedules_(list) {
   const c = _scopeCoach_();
+  if (_isGiziId_(c)) { const ids = _scopeMemberIds_(); return list.filter(function(s) { return ids[String(s.memberId)]; }); }   // Fase AT: jadwal kliennya, baca saja
   return c ? list.filter(function(s) { return String(s.coachId) === c; }) : list;
 }
 /** Peta {memberId: …} atau daftar [{memberId}] → hanya klien milik coach. */
@@ -325,14 +327,14 @@ function _adminMoreForCoach_(token) {
 
 /** Siapa yang login: {role:'owner'} atau {role:'coach', coachId, name}. Ikut di getAdminBootstrap. */
 function _adminMe_() {
-  return _coachScope_ ? { role: 'coach', coachId: _coachScope_.id, name: _coachScope_.name } : { role: 'owner' };
+  return _coachScope_ ? { role: _scopeGizi_() ? 'gizi' : 'coach', coachId: _coachScope_.id, name: _coachScope_.name } : { role: 'owner' };
 }
 
-/** Pemilik: atur (pin berisi 6 angka) atau hapus (pin kosong) PIN login seorang coach. */
+/** Pemilik: atur (pin berisi 6 angka) atau hapus (pin kosong) PIN login seorang coach atau dietisien. */
 function setCoachPin(token, coachId, pin) {
   requireAdmin_(token);
   if (_scopeCoach_()) throw _ownerOnlyError_();
-  const coach = _coachById_(coachId);
+  const coach = _staffById_(coachId);
   if (!coach) throw new Error('Coach tidak ditemukan.');
   const props = PropertiesService.getScriptProperties();
   const p = String(pin == null ? '' : pin).trim();

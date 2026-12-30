@@ -171,7 +171,7 @@ function _passkeyView_(p) { return { id: _passkeyKey_(p.id).slice(PASSKEY_PREFIX
 
 /** Untuk getAdminBootstrap: null = mati; n = jumlah passkey login ini. */
 function _passkeyInfo_() {
-  return _passkeyOn_() ? { hosts: _passkeyHosts_(), n: _passkeysOf_(_scopeCoach_()).length } : null;
+  return _passkeyOn_() && !_scopeGizi_() ? { hosts: _passkeyHosts_(), n: _passkeysOf_(_scopeCoach_()).length } : null;
 }
 
 // ── Fungsi yang dipanggil browser ──
