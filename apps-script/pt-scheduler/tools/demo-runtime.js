@@ -572,7 +572,20 @@
       });
       if (MODE === 'public') { seed('shareNutSlides', token, 'PT-1', 'rencana', true); seed('requestNutAssessment', token, 'PT-1', { ffq: true }); }
       seed('requestNutAssessment', token, 'PT-3', { ffq: false });
-      if (GIZI === 'dietisienlogin') token = call('adminLogin', '654321').token;
+      if (GIZI === 'dietisienlogin') {   // Dashboard dietisien: klien di tiap tahap dan catatan makan seminggu
+        ['PT-4', 'PT-5', 'PT-6'].forEach(function (id) { seed('setMemberDietitian', token, id, gz.id); });
+        seed('requestNutAssessment', token, 'PT-5', { ffq: false });
+        seed('submitMyNutAssessment', call('memberLoginByKey', '2'.repeat(32)).token, { consent: 'ya', data: { lahir: '1996-08-20', jk: 'P', tinggi: 161, berat: 57.5, pinggang: 74, kerja: 'Desainer', aktivitas: 'Jalan sore 20 menit', ptm: ['tidak'], alergi: ['tidak'] } });
+        seed('saveNutAssessment', token, 'PT-6', { consent: 'lisan', done: true, data: { lahir: '1988-02-03', jk: 'L', tinggi: 174, berat: 88, pinggang: 98 } });
+        seed('saveClientNutrition', token, 'PT-6', { goal: 'turun', jk: 'L', tinggi: '174' });
+        var pl = ((call('getClientBundle', token, 'PT-2') || {}).rencana || {}).menu;
+        if (pl && pl.kirim) { var mn = JSON.parse(JSON.stringify(pl.draf || (call('getNutMenuTemplates', token)[0] || {}).isi || null)); if (mn) { mn.cat = 'Minum air 8 gelas sehari.'; seed('saveNutPlan', token, 'PT-2', 'menu', mn); } }
+        [['PT-1', [1390, 1510, 1280, 1440, null, 1620]], ['PT-2', [1980, 2140, null, 1890, 2050, 1760, 1210]], ['PT-6', [null, null, 2300, 2110, 1950, null, 640]]].forEach(function (c) {
+          c[1].forEach(function (k, i) { if (k) seed('logClientFood', token, c[0], { waktu: 'siang', custom: { nama: 'Catatan sehari', kal: k }, jumlah: 1, tanggal: call('_addDaysIso_', call('_todayWib_'), i - 6) }); });
+        });
+        [6, 5, 4, 3].forEach(function (n) { seed('saveFoodFeedback', token, 'PT-1', call('_addDaysIso_', call('_todayWib_'), -n), { tanda: 'pas', catatan: '' }); });
+        token = call('adminLogin', '654321').token;
+      }
     }
   }
   if (PILIH === 'ditahan') seed('savePlanPick', token, ['PT-2', 'PT-3', 'PT-5']);   // Sari dan Fajar ditahan

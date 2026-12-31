@@ -121,13 +121,18 @@ function _mgMay_(row) {
   return who === 'pemilik' || _isGiziId_(who) || !!_memberGiziOf_(row);
 }
 
+/** Isi rencana sama dengan yang sudah dikirim (tanggal mulai tidak dihitung). */
+function _mgSame_(a, b) {
+  const strip = function(x) { const y = Object.assign({}, x); delete y.mulai; return JSON.stringify(y); };
+  return strip(a) === strip(b);
+}
 /** Bagian getClientBundle.rencana.menu. */
 function _mgForAdmin_(ctx, names) {
   const p = ctx.parts, d = p.menu && p.menu.isi ? p.menu : null, s = p['menu-kirim'] && p['menu-kirim'].isi ? p['menu-kirim'] : null;
-  const strip = function(x) { const y = Object.assign({}, x); delete y.mulai; return JSON.stringify(y); }, meta = function(x) { return { tgl: x.tgl, by: x.by, name: names[x.by] || '' }; };
+  const meta = function(x) { return { tgl: x.tgl, by: x.by, name: names[x.by] || '' }; };
   return {
     boleh: _mgMay_(ctx.row), draf: d ? d.isi : null, oleh: d ? meta(d) : null,
-    kirim: s ? Object.assign(meta(s), { mulai: s.isi.mulai, sama: !!d && strip(d.isi) === strip(s.isi) }) : null,
+    kirim: s ? Object.assign(meta(s), { mulai: s.isi.mulai, sama: !!d && _mgSame_(d.isi, s.isi) }) : null,
     pantangan: ctx.c.profile.pantangan, hindari: ctx.asm ? ctx.asm.data.hindari || '' : '', waktu: MG_WAKTU, gulaMax: MG.gulaMax
   };
 }

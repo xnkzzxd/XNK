@@ -58,7 +58,65 @@ function _giziForAdmin_() {
   return list.map(function(g) { return Object.assign({}, g, { hasPin: !!pins[g.id], clients: n[g.id] || 0 }); });
 }
 
-/** getAdminMore untuk dietisien: hanya yang dipakai daftar kliennya. */
+/**
+ * Dashboard dietisien (T-3851): satu bacaan per sheet, hanya klien yang ditetapkan kepadanya.
+ *   todo: [{id, t, tgl}], t = isi (periksa asesmen) | belum (belum ada asesmen) | rencana (asesmen selesai, belum ada rencana gizi)
+ *         | menu (rencana makan belum dikirim) | saran (saran kalori menunggu) | lewat (tanggal sasaran terlewati) | tunggu (klien sedang mengisi)
+ *   makan: [{id, target, hari: [kkal | null] 7 hari sampai hari ini, baru: hari tercatat tanpa masukan}]
+ */
+const GZ_TODO = ['isi', 'belum', 'rencana', 'menu', 'saran', 'lewat', 'tunggu'];
+function _giziHub_(ids) {
+  const today = _todayWib_(), from = _addDaysIso_(today, -6), me = _giziById_(_scopeGizi_()) || {}, list = Object.keys(ids);
+  const asm = {}, full = _sheetFullMemo_(AG_SHEET), todo = [], stat = { klien: list.length, asesmen: 0, kirim: 0 };
+  if (full) {
+    const at = {};
+    full[0].forEach(function(h, i) { at[String(h).trim()] = i; });
+    full.slice(1).forEach(function(r) {
+      const id = String(r[at['Member ID']]).trim(), a = String(r[at['Asesmen ID']]);
+      if (!ids[id] || !a) return;
+      const m = asm[id] || (asm[id] = { by: {}, last: '' });
+      if (!m.by[a]) m.last = a;
+      m.by[a] = { st: String(r[at.Status]), tgl: _isoDateCell_(r[at.Tanggal]) };
+    });
+  }
+  const plans = _rgAll_(), saran = {};
+  _nutAdviceRows_().forEach(function(r) { if (r.status === 'menunggu') saran[r.memberId] = r.tanggal; });
+  list.forEach(function(id) {
+    const m = asm[id], last = m && m.by[m.last], p = plans[id] || {}, has = function(k) { return !!(p[k] && p[k].isi); };
+    const done = !!m && Object.keys(m.by).some(function(a) { return m.by[a].st === 'selesai'; });
+    const put = function(t, tgl) { todo.push({ id: id, t: t, tgl: tgl || '' }); };
+    if (done) stat.asesmen++;
+    if (has('menu-kirim')) stat.kirim++;
+    if (!last) put('belum'); else if (last.st === 'isi') put('isi', last.tgl); else if (last.st === 'minta') put('tunggu', last.tgl);
+    if (done && !['hitung', 'sasaran', 'diagnosis', 'temuan', 'menu'].some(has)) put('rencana');
+    if (has('menu') && !(has('menu-kirim') && _mgSame_(p.menu.isi, p['menu-kirim'].isi))) put('menu', p.menu.tgl);
+    if (saran[id]) put('saran', saran[id]);
+    if (has('sasaran') && p.sasaran.isi.tgl && p.sasaran.isi.tgl < today) put('lewat', p.sasaran.isi.tgl);
+  });
+  todo.sort(function(a, b) { return GZ_TODO.indexOf(a.t) - GZ_TODO.indexOf(b.t) || (a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : 0); });
+  const kal = {}, fb = {}, target = _nutBulkCalories_();
+  if (_nutEnabled_()) {
+    _sheetRowsMemo_('FoodLog').forEach(function(r) {
+      const id = String(r[1]).trim(); if (!r[0] || !ids[id]) return;
+      const d = _isoDateCell_(r[2]); if (d < from || d > today) return;
+      (kal[id] || (kal[id] = {}))[d] = (kal[id][d] || 0) + (Number(r[8]) || 0);
+    });
+    _sheetRowsMemo_('FoodFeedback').forEach(function(r) { if (r[0]) fb[String(r[1]).trim() + '|' + _isoDateCell_(r[2])] = true; });
+  }
+  const makan = Object.keys(kal).map(function(id) {
+    const hari = [];
+    let baru = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = _addDaysIso_(from, i), v = kal[id][d];
+      hari.push(v === undefined ? null : Math.round(v));
+      if (v !== undefined && !fb[id + '|' + d]) baru++;
+    }
+    return { id: id, target: target[id] || 0, hari: hari, baru: baru };
+  }).sort(function(a, b) { return b.baru - a.baru; });
+  return { me: { name: me.name || '', title: me.title || '', phone: me.phone || '' }, stat: stat, todo: todo, makan: makan, dari: from };
+}
+
+/** getAdminMore untuk dietisien: hanya yang dipakai daftar klien dan Dashboard-nya. */
 function _adminMoreForGizi_() {
   const ids = _scopeMemberIds_();
   const part = function(fn) { try { return fn(); } catch (err) { return { error: String(err && err.message || err) }; } };
@@ -70,7 +128,8 @@ function _adminMoreForGizi_() {
         signals: _scopeByMember_(part(function() { return _clientSignals_(new Date()); }), ids),
         memberVers: _scopeByMember_(part(_memberVersAll_), ids),
         finVer: _finVer_(),
-        lapis: part(_xlForPanel_)
+        lapis: part(_xlForPanel_),
+        gizi: part(function() { return _giziHub_(ids); })
       };
     });
   });

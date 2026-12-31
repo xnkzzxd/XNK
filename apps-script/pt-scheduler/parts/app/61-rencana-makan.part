@@ -434,5 +434,3 @@
     window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(msg), '_blank'); window.showToast('PDF disimpan. Lampirkan di WhatsApp.');
   };
   window.mgState = () => ({ pages: mgf.pages ? mgf.pages.length : 0, check: mgf.check, plan: mge && mge.p, urls: mgf.urls });   // untuk browser-check
-})();
-</script>

@@ -171,3 +171,43 @@ test('asesmen: notifikasi hanya nama, tanpa jawaban', () => {
   assert.match(sent, /asesmen gizi/);
   assert.ok(!/Hepatitis|64[.,]5|diabetes/i.test(sent));
 });
+
+test('dashboard dietisien: tiap tahap jadi tugas, hanya kliennya, tanpa jawaban kesehatan', () => {
+  const { env, owner, g, c } = setup(), hub = () => ok(env, 'getAdminMore', [g]).gizi, steps = () => hub().todo.map(x => x.t);
+  assert.deepEqual(hub().todo.map(x => [x.id, x.t]), [['PT-A', 'belum']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(hub().stat)), { klien: 1, asesmen: 0, kirim: 0 });
+  assert.equal(hub().me.name, 'Sinta Ayu'); assert.equal(hub().me.title, 'S.Gz');
+  // Pemilik dan coach tidak menerima bagian ini.
+  assert.equal(ok(env, 'getAdminMore', [owner]).gizi, undefined); assert.equal(ok(env, 'getAdminMore', [c]).gizi, undefined);
+
+  ok(env, 'requestNutAssessment', [g, 'PT-A', {}]);
+  assert.deepEqual(steps(), ['tunggu']);
+  const m = env.memberToken(KEY_A);
+  ok(env, 'submitMyNutAssessment', [m, { consent: 'ya', data: FORM }]);
+  assert.deepEqual(steps(), ['isi']);
+  assert.doesNotMatch(JSON.stringify(hub()), /diabetes|Durian|telur|64/, 'jawaban formulir tidak ikut');
+  ok(env, 'saveNutAssessment', [g, 'PT-A', { consent: 'lisan', done: true, data: FORM }]);
+  assert.deepEqual(steps(), ['rencana']);
+  assert.equal(hub().stat.asesmen, 1);
+
+  const W = [{ k: 'w1', n: 'Sarapan', j: '07:00', kal: 400 }], plan = k => ({ waktu: W, hari: [{ w1: { it: [['AP001', k]], alt: [], cat: '' } }], cat: '' });
+  ok(env, 'saveNutPlan', [g, 'PT-A', 'menu', plan(150)]);
+  assert.deepEqual(steps(), ['menu']);
+  ok(env, 'saveNutPlan', [g, 'PT-A', 'menu-kirim', { isi: plan(150), sadar: true }]);
+  assert.deepEqual(steps(), []);
+  assert.equal(hub().stat.kirim, 1);
+  // Klien lain yang belum ditetapkan tidak pernah muncul.
+  ok(env, 'requestNutAssessment', [owner, 'PT-B', {}]);
+  assert.ok(!hub().todo.some(x => x.id !== 'PT-A'));
+});
+
+test('dashboard dietisien: catatan makan 7 hari, hari tanpa masukan, tanpa klien lain', () => {
+  const { env, owner, g } = setup(), today = env.call('_todayWib_'), ago = n => env.call('_addDaysIso_', today, -n);
+  const log = (id, n, kal) => ok(env, 'logClientFood', [owner, id, { waktu: 'siang', custom: { nama: 'Nasi', kal }, jumlah: 1, tanggal: ago(n) }]);
+  log('PT-A', 0, 500); log('PT-A', 0, 300); log('PT-A', 2, 1200); log('PT-B', 1, 900);
+  const mk = () => ok(env, 'getAdminMore', [g]).gizi.makan;
+  assert.equal(mk().length, 1);
+  assert.equal(mk()[0].id, 'PT-A'); assert.deepEqual(mk()[0].hari, [null, null, null, null, 1200, null, 800]); assert.equal(mk()[0].baru, 2);
+  ok(env, 'saveFoodFeedback', [g, 'PT-A', ago(2), { tanda: 'pas', catatan: '' }]);
+  assert.equal(mk()[0].baru, 1);
+});

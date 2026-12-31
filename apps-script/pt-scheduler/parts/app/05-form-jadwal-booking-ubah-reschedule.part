@@ -929,9 +929,10 @@
     entries.sort(order);
     done.sort(order);
     if (!entries.length && !done.length) {
-      const none = q ? ['search-x', 'Tidak ditemukan', 'Coba kata kunci lain.'] : window.members.length ? ['users', 'Tidak ada klien di sini', 'Pilih filter lain.'] : ['users', 'Belum ada klien', 'Tambahkan klien pertama kamu.'];
+      const gz = window.isGizi();
+      const none = q ? ['search-x', 'Tidak ditemukan', 'Coba kata kunci lain.'] : window.members.length ? ['users', 'Tidak ada klien di sini', 'Pilih filter lain.'] : ['users', 'Belum ada klien', gz ? 'Klien muncul di sini setelah ditetapkan oleh pemilik akun.' : 'Tambahkan klien pertama kamu.'];
       setHTML(el, emptyState(none[0], none[1], none[2],
-        q ? '' : '<button type="button" class="btn btn-secondary btn-sm" onclick="window.openAddMemberModal()">' + icon('user-plus') + 'Klien baru</button>'));
+        q || gz ? '' : '<button type="button" class="btn btn-secondary btn-sm" onclick="window.openAddMemberModal()">' + icon('user-plus') + 'Klien baru</button>'));
       return;
     }
     // S8: judul grup menyebut dasar pengelompokan dan mengikuti urutan terpilih; tanpa pembagi bila hanya satu grup, sedang mencari,

@@ -73,6 +73,8 @@
           <section class="view hide" id="view-finance" aria-label="Keuangan"></section>
           <section class="view hide" id="view-content" aria-label="Konten"></section>
           <section class="view hide" id="view-settings" aria-label="Pengaturan"></section>
+          <section class="view hide" id="view-gizi-menu" aria-label="Menu"></section>
+          <section class="view hide" id="view-gizi-me" aria-label="Profil"></section>
           <!-- PORTAL KLIEN -->
           <section class="view hide" id="view-public-login" aria-label="Masuk member"></section>
           <section class="view hide" id="view-public-dashboard" aria-label="Beranda"></section>
@@ -1082,6 +1084,14 @@
       <div class="sheet-head"><h2 class="sheet-title" id="mgx-title">Rencana makan</h2><button type="button" class="icon-btn plain" onclick="window.mgxClose()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
       <div class="sheet-body stack" id="mgx-body" style="gap:14px;padding-top:16px"></div>
       <div class="sheet-foot btn-row" id="mgx-foot"></div>
+    </div>
+
+    <!-- T-3851: isi template, pilih klien, detail makanan (login dietisien, part 62) -->
+    <div class="sheet hide" id="sheet-gzx" role="dialog" aria-modal="true" aria-labelledby="gzx-title">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><h2 class="sheet-title" id="gzx-title">Template</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
+      <div class="sheet-body stack" id="gzx-body" style="gap:14px;padding-top:16px"></div>
+      <div class="sheet-foot btn-row" id="gzx-foot"></div>
     </div>
 
     <!-- T-3700: passkey login panel (isi di part 51) -->
