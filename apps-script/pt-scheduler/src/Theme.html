@@ -3098,7 +3098,6 @@ html.desk .cn-wrap { max-width: none; }
 .cl-bar { margin-bottom: 4px; box-shadow: 0 -8px 0 var(--bg); }
 /* HP: Kirim aplikasi | Klien baru sama lebar di bawah judul. */
 @media (max-width: 767px) { .cl-head .cl-head-t { flex: 1 1 100%; } .cl-head .cl-app, .cl-head .cl-new { flex: 1 1 0; padding-left: 8px; padding-right: 8px; white-space: nowrap; } }
-@media (max-width: 374px) { .cp-act { font-size: 10.5px; } }
 /* Filter = pilihan, bukan chip (pemilik 14 Des: tanpa tombol pil). HP: cari satu baris, filter + urutkan di bawahnya. */
 @media (max-width: 767px) {
   .cl-bar { flex-wrap: wrap; }
@@ -3356,6 +3355,7 @@ html.desk .cn-wrap { max-width: none; }
 html.big-text .cp-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* HP: kartu tetap pendek — nomor ada di Data › Profil dan jadwal berikutnya tepat di bawah kartu. */
 @media (max-width: 767px) { .cp-card .cp-phone, .cp-card .cp-left-next { display: none; } .cp-card { padding: 14px 16px; gap: 10px; } .cp-act { min-height: 54px; padding: 6px 4px; } .cp-meter { margin-top: 6px; } }
+@media (max-width: 374px) { .cp-act { font-size: .65rem; padding-left: 2px; padding-right: 2px; } }
 /* ── Progres (Wave 2): sub-tab, satu grafik dengan pilihan ukuran, momen, baris riwayat ── */
 .detail[data-kind="client"] .cp-pgseg { margin: 0; width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .detail[data-kind="client"] .cp-pgseg button { padding: 0 6px; }
