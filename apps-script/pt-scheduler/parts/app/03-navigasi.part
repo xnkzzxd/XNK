@@ -1,11 +1,11 @@
   // ── Navigasi ────────────────────────────────────────────────────────────────
-  const VIEWS = ['dashboard', 'calendar', 'clients', 'coaches', 'finance', 'settings', 'content', 'public-login', 'public-dashboard', 'public-catalog', 'public-coaches', 'public-progress', 'public-program', 'public-info', 'public-more', 'public-share', 'public-food', 'public-plan', 'public-pack'];
+  const VIEWS = ['dashboard', 'calendar', 'clients', 'coaches', 'finance', 'settings', 'content', 'gizi-menu', 'gizi-me', 'public-login', 'public-dashboard', 'public-catalog', 'public-coaches', 'public-progress', 'public-program', 'public-info', 'public-more', 'public-share', 'public-food', 'public-plan', 'public-pack'];
 
   window.navigate = function (viewId, opts) {
     opts = opts || {};
     if (settingsLeaveGuard(viewId, opts)) return;
     if (viewId === 'profile') viewId = 'clients';
-    if (ui.mode === 'admin' && window.isGizi()) viewId = 'clients';   // Fase AT: dietisien hanya punya halaman Klien
+    if (ui.mode === 'admin' && (window.isGizi() ? !NAV.gizi.some(n => n[0] === viewId) : /^gizi-/.test(viewId))) viewId = 'dashboard';   // Fase AT: dietisien punya halaman sendiri (NAV.gizi)
     if (viewId === 'coach-profile') viewId = 'coaches';
     const isPub = viewId.indexOf('public-') === 0 || (viewId === 'calendar' && window.isPublicView);
     if (viewId !== 'calendar') window.isPublicView = isPub;
@@ -51,7 +51,9 @@
     el.classList.toggle('static', !(opts && opts.animate));
     try {
       switch (viewId) {
-        case 'dashboard': renderDashboard(); break;
+        case 'dashboard': if (window.isGizi()) gzHome(!!(opts && opts.animate)); else renderDashboard(); break;
+        case 'gizi-menu': gzMenu(!!(opts && opts.animate)); break;
+        case 'gizi-me': gzMe(); break;
         case 'calendar': renderSchedule(); break;
         case 'clients': renderClients(); break;
         case 'coaches': renderCoaches(); break;
@@ -227,7 +229,7 @@
   const bk = { n: 0, silent: false, pend: 0, hold: false };
   function bkPos(st) { return st && st.xnkId === BK_ID && typeof st.xnkBk === 'number' ? st.xnkBk : 0; }
   window.bkState = function (extra) { return Object.assign({ xnkBk: bk.n, xnkId: BK_ID }, extra || {}); };
-  function bkIsHome(v) { return v === 'dashboard' || (v === 'clients' && ui.mode === 'admin' && window.isGizi()) || v === 'public-dashboard' || v === 'public-login' || !v; }
+  function bkIsHome(v) { return v === 'dashboard' || v === 'public-dashboard' || v === 'public-login' || !v; }
   function bkLevels() {
     const panel = $('detail-panel');
     return (bkIsHome(window.currentView) ? 0 : 1)
@@ -382,7 +384,7 @@
     if (loadAdminCache()) {
       ui.dataReady = true;
       window.hideGlobalLoader();
-      ljStart(adminHome());
+      ljStart('dashboard');
     }
     window.loadAllData().catch(function (err) {
       if (!window.isAuthError(err)) window.showAdminLogin('Gagal terhubung: ' + err.message);
@@ -498,7 +500,7 @@
       return true;
     } catch (e) { return false; }
   }
-  function clearAdminCache() { _lsSet('xnk_admin_me', null); window.adminMe = null; _lsSet('xnk_admin_plan', null); window.adminPlan = null; window.adminPasskey = null; window.dashLayout = null; window.offlineClear(); window.aqForget(); window.clientInsight = {}; _lsSet(ADMIN_CACHE_KEY, null); _lsSet('xnk_settings_cache', null); if (window.clearClientCache) window.clearClientCache(); if (window.clearFinCache) window.clearFinCache(); if (window.clearCareCache) window.clearCareCache(); if (window.clearNutCache) window.clearNutCache(); if (window.wlForget) window.wlForget('admin'); if (window.pbForget) window.pbForget(); if (window.obForget) window.obForget('admin'); if (window.liveStop) window.liveStop(); if (window.planBandDraw) window.planBandDraw(); if (window.posterForget) window.posterForget(); }
+  function clearAdminCache() { gzHub = null; _lsSet('xnk_admin_me', null); window.adminMe = null; _lsSet('xnk_admin_plan', null); window.adminPlan = null; window.adminPasskey = null; window.dashLayout = null; window.offlineClear(); window.aqForget(); window.clientInsight = {}; _lsSet(ADMIN_CACHE_KEY, null); _lsSet('xnk_settings_cache', null); if (window.clearClientCache) window.clearClientCache(); if (window.clearFinCache) window.clearFinCache(); if (window.clearCareCache) window.clearCareCache(); if (window.clearNutCache) window.clearNutCache(); if (window.wlForget) window.wlForget('admin'); if (window.pbForget) window.pbForget(); if (window.obForget) window.obForget('admin'); if (window.liveStop) window.liveStop(); if (window.planBandDraw) window.planBandDraw(); if (window.posterForget) window.posterForget(); }
 
   // Bagian utama dimuat dulu; riwayat transaksi, PR, perpanjangan, pengaturan
   // dan omzet menyusul setelah layar tampil.
@@ -617,7 +619,7 @@
       if (r[0] && r[1]) saveAdminCache();   // dilewati bila basi (r dikosongkan di atas)
       window.offlineSync();
       loadAdminExtras();
-      if (!window.currentView || window.isPublicView) ljStart(adminHome()); else window.updateUI();
+      if (!window.currentView || window.isPublicView) ljStart('dashboard'); else window.updateUI();
       if (b && window.tourMaybe) window.tourMaybe(b.tour);   // T-3181: langkah pertama coach baru
       if (b && window.baruMaybe) window.baruMaybe();   // T-3506: "Yang baru", sekali per perangkat
     });
@@ -649,6 +651,7 @@
       xlApply(b.lapis);   // T-3554: isi dari Content Manager
       if (ok(b.transactionLog)) window.memberArchive = b.transactionLog;
       if (ok(b.taskSummary)) window.taskSummary = b.taskSummary;
+      if (b.gizi) gzHubSet(b.gizi);   // dietisien: hanya di memori
       if (ok(b.signals)) window.clientSignals = b.signals;   // data tubuh: hanya di memori, tidak masuk xnk_admin_cache
       if (ok(b.renewals)) window.renewals = b.renewals;
       if (ok(b.finance)) finApplySettings(b.finance);

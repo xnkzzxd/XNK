@@ -44,4 +44,3 @@ button.km-t.on { box-shadow: inset 0 -3px 0 var(--fg); }
   #app.detail-wide #cp-komp:has(.cp-list-card) > :not(.km-card):not(.cp-list-card) { grid-column: 1 / -1; }
 } }
 html.big-text .km-t b { font-size: 1.6rem; }
-</style>

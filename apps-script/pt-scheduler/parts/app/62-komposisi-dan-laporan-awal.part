@@ -473,5 +473,3 @@
   // Hanya untuk tools/baseline-check.js: keadaan lembar, dan menggambar data contoh di memori (tidak menyimpan apa pun).
   window.awState = () => ({ pages: aw.pages ? aw.pages.length : 0, err: aw.err, check: aw.check, data: aw.data, files: aw.pages ? awFile() : [], imgs: aw.pages ? aw.pages.map(p => p.blob) : [] });
   window.awTest = function (d) { const run = ++aw.run; return awBuild(d, run).catch(awFail(run)); };
-})();
-</script>

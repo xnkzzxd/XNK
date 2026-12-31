@@ -867,8 +867,8 @@
     const html = '<div class="page-head cl-head"><div class="cl-head-t"><h2 class="page-title">Klien</h2><p class="page-sub" id="cl-sub">' + h(clientHeadSub(counts)) + '</p></div>' + clientHeadStats() +
       '<button type="button" class="btn btn-primary cl-new" onclick="window.openAddMemberModal()" aria-label="Klien baru">' + icon('user-plus') + '<span class="cl-new-t">Klien baru</span></button></div>' +
       '<div class="cl-bar" id="cl-bar"><div class="input-search">' + icon('search') + '<input class="input" type="search" id="search-client" placeholder="Cari klien…" value="' + h(ui.clientQuery) + '" oninput="window.filterClients()" autocomplete="off" aria-label="Cari klien"><kbd class="only-desktop">/</kbd></div>' +
-        '<select class="select cl-filter" id="filter-client" aria-label="Filter klien" onchange="window.pickClientFilter(this.value)">' + CL_FILTERS.map(o => opt(o, ui.clientFilter, counts[o[0]])).join('') + '</select>' +
-        '<select class="select cl-sort" id="sort-client" aria-label="Urutkan klien" onchange="window.setClientSort(this.value)">' + CL_SORTS.map(o => opt(o, ui.clientSort)).join('') + '</select>' +
+        (window.isGizi() ? gzStepBar() : '<select class="select cl-filter" id="filter-client" aria-label="Filter klien" onchange="window.pickClientFilter(this.value)">' + CL_FILTERS.map(o => opt(o, ui.clientFilter, counts[o[0]])).join('') + '</select>' +
+        '<select class="select cl-sort" id="sort-client" aria-label="Urutkan klien" onchange="window.setClientSort(this.value)">' + CL_SORTS.map(o => opt(o, ui.clientSort)).join('') + '</select>') +
         '<div class="seg only-desktop cl-view" id="client-view-seg" role="group" aria-label="Tampilan"><button type="button" data-v="card" class="' + (ui.clientView === 'card' ? 'active' : '') + '" aria-pressed="' + (ui.clientView === 'card') + '" onclick="window.setClientView(\'card\')">Kartu</button><button type="button" data-v="list" class="' + (ui.clientView === 'list' ? 'active' : '') + '" aria-pressed="' + (ui.clientView === 'list') + '" onclick="window.setClientView(\'list\')">Daftar</button></div></div>' +
       '<div id="client-list"></div>';
     setHTML(el, html);
@@ -897,7 +897,7 @@
     const q = ui.clientQuery.trim().toLowerCase();
     const match = x => !q || String(x.name || '').toLowerCase().indexOf(q) !== -1 || String(x.phone || '').indexOf(q.replace(/\D/g, '') || '\u0000') !== -1;
     // Mencari selalu melihat semua klien (aktif dan selesai) serta riwayat paket, apa pun filternya.
-    const filter = q ? 'all' : ui.clientFilter;
+    const gzl = window.isGizi(), filter = q || gzl ? 'all' : ui.clientFilter;   // dietisien: semua kliennya, menurut langkah (part 63)
     const desk = !isPhone(), solo = (window.coaches || []).length < 2, nextBy = nextSessions(), renewBy = {};
     (window.renewals || []).forEach(function (r) { if (r.status === 'menunggu') renewBy[String(r.memberId)] = true; });
     const live = window.members.filter(match).map(function (m) {
@@ -907,9 +907,9 @@
       all: () => true, aktif: e => e.group === 'aktif', selesai: e => e.group === 'selesai',
       perhatian: e => e.group === 'aktif' && flagsOf(e.data).length > 0, nocoach: e => !e.data.preferredCoachId, archive: () => false,
     }[filter] || (e => clientState(e.data) === filter);
-    let entries = live.filter(pick);
+    let entries = gzl ? live.filter(e => q || gzStepOk(e.data.id)) : live.filter(pick);
     const done = filter === 'aktif' ? live.filter(e => e.group === 'selesai') : [];
-    if (filter === 'archive' || (filter === 'all' && q)) {
+    if (filter === 'archive' || (filter === 'all' && q && !gzl)) {
       (window.memberArchive || []).filter(match).forEach(a => entries.push({ type: 'archive', data: a, date: window.parseFlexibleDate(a.date) }));
     }
     const left = m => (Number(m.totalSessions) || 0) ? remainingOf(m) : Infinity;
@@ -926,12 +926,13 @@
       if (ui.clientSort === 'lama') { const x = sigOf(a.data), y = sigOf(b.data); return String((x && x.lastDone) || '0').localeCompare(String((y && y.lastDone) || '0')) || a.date - b.date; }
       return b.date - a.date;
     };
-    entries.sort(order);
+    entries.sort(gzl ? gzStepSort : order);
     done.sort(order);
     if (!entries.length && !done.length) {
-      const none = q ? ['search-x', 'Tidak ditemukan', 'Coba kata kunci lain.'] : window.members.length ? ['users', 'Tidak ada klien di sini', 'Pilih filter lain.'] : ['users', 'Belum ada klien', 'Tambahkan klien pertama kamu.'];
+      const gz = window.isGizi();
+      const none = q ? ['search-x', 'Tidak ditemukan', 'Coba kata kunci lain.'] : window.members.length ? ['users', 'Tidak ada klien di sini', 'Pilih filter lain.'] : ['users', 'Belum ada klien', gz ? 'Klien muncul di sini setelah ditetapkan oleh pemilik akun.' : 'Tambahkan klien pertama kamu.'];
       setHTML(el, emptyState(none[0], none[1], none[2],
-        q ? '' : '<button type="button" class="btn btn-secondary btn-sm" onclick="window.openAddMemberModal()">' + icon('user-plus') + 'Klien baru</button>'));
+        q || gz ? '' : '<button type="button" class="btn btn-secondary btn-sm" onclick="window.openAddMemberModal()">' + icon('user-plus') + 'Klien baru</button>'));
       return;
     }
     // S8: judul grup menyebut dasar pengelompokan dan mengikuti urutan terpilih; tanpa pembagi bila hanya satu grup, sedang mencari,
@@ -949,9 +950,9 @@
       }
       return (e.date.getTime() > 0 ? 'Terakhir aktif · ' + month() : 'Terakhir aktif · Belum ada');
     };
-    const row = e => e.type === 'live' ? clientRow(e.data, { desk: desk, date: e.date, next: e.next, renew: !!renewBy[String(e.data.id)], solo: solo }) : archiveRow(e.data);
+    const row = e => gzl ? gzClientRow(e.data) : e.type === 'live' ? clientRow(e.data, { desk: desk, date: e.date, next: e.next, renew: !!renewBy[String(e.data.id)], solo: solo }) : archiveRow(e.data);
     const listHtml = items => '<div class="list stagger' + (ui.clientView === 'list' ? ' cl-view-list' : '') + '">' + items + '</div>';
-    const labels = q ? [] : entries.map(groupOf), many = labels.some(l => l !== labels[0]);
+    const labels = q || gzl ? [] : entries.map(groupOf), many = labels.some(l => l !== labels[0]);
     let top = '', rows = '', group = '';
     // Fase AE: semua klien tanpa coach sekaligus diberi coach (pemilik).
     if (filter === 'nocoach' && !window.isCoachRole()) {
@@ -1034,19 +1035,19 @@
     const m = window.members.find(x => String(x.id) === String(id));
     if (!m) { window.showToast('Data klien tidak ditemukan.'); return; }
     window.selectedMemberId = m.id;
-    const tabs = CP_TABS.filter(t => t[0] !== 'gizi' || !(window.planLocked && window.planLocked('nutrition')));   // Fase AF
+    const tabs = cpTabList().filter(t => t[0] !== 'gizi' || !(window.planLocked && window.planLocked('nutrition')));   // Fase AF
     // Data diperbarui (klien yang sama masih terbuka): tetap di tab terakhir, tidak lompat ke Ringkasan.
-    const tab0 = (ui.detail === 'client:' + m.id && ui.cpTab && ui.cpTab.id === String(m.id) && tabs.some(t => t[0] === cpTabName(ui.cpTab.name))) ? cpTabName(ui.cpTab.name) : 'ringkasan';
+    const tab0 = (ui.detail === 'client:' + m.id && ui.cpTab && ui.cpTab.id === String(m.id) && tabs.some(t => t[0] === cpTabName(ui.cpTab.name))) ? cpTabName(ui.cpTab.name) : cpTabHome();
     const hid = n => n === tab0 ? '' : ' hide';
     ui.cpTab = { id: String(m.id), name: tab0 };   // ingat tab yang benar-benar tampil (bukan tab kunjungan lama)
     let body = '<div class="cp" data-member="' + h(m.id) + '">';
     body += '<div class="cp-top" id="cp-card-wrap">' + cpCardHtml(m) + '</div>';
     body += '<div id="hold-band-wrap">' + window.holdBandHtml(m.id) + '</div>';   // Fase AD1: cuti / sakit / nonaktif
     body += '<div id="cc-sync" data-member="' + h(m.id) + '">' + window.ccSyncHtml(m.id) + '</div>';
-    body += '<div class="cp-tabs" role="tablist" aria-label="Bagian profil klien" onkeydown="window.cpTabKey(event)">' + tabs.map(t => '<button type="button" role="tab" class="cp-tab' + (t[0] === tab0 ? ' active' : '') + '" data-cptab="' + t[0] + '" aria-selected="' + (t[0] === tab0) + '" tabindex="' + (t[0] === tab0 ? '0' : '-1') + '" onclick="window.cpTab(\'' + t[0] + '\')">' + t[1] + '</button>').join('') + '</div>';
+    body += '<div class="cp-tabs" role="tablist" aria-label="Bagian profil klien" onkeydown="window.cpTabKey(event)">' + tabs.map(t => '<button type="button" role="tab" class="cp-tab' + (t[0] === tab0 ? ' active' : '') + '" data-cptab="' + t[0] + '" aria-selected="' + (t[0] === tab0) + '" tabindex="' + (t[0] === tab0 ? '0' : '-1') + '" onclick="window.cpTab(\'' + t[0] + '\')">' + (t[2] ? icon(t[2]) : '') + t[1] + '</button>').join('') + '</div>';
     // Ringkasan (dua kolom bila panel cukup lebar; .cp-col = display:contents di HP)
-    body += '<div class="cp-pane' + hid('ringkasan') + '" data-cppane="ringkasan"><div class="cp-col cp-col-main"><div id="cp-highlight" class="cp-stack">' + cpHighlightHtml(m) + '</div></div>' +
-      '<div class="cp-col cp-col-side"><div id="cp-week">' + cpWeekHtml(m) + '</div>' + (window.isGizi() ? '' : '<div id="profile-tasks-wrap">' + taskSectionHtml(m.id) + '</div>') + '<div id="cp-sess">' + cpSessHtml(m) + '</div></div></div>';
+    if (!window.isGizi()) body += '<div class="cp-pane' + hid('ringkasan') + '" data-cppane="ringkasan"><div class="cp-col cp-col-main"><div id="cp-highlight" class="cp-stack">' + cpHighlightHtml(m) + '</div></div>' +
+      '<div class="cp-col cp-col-side"><div id="cp-week">' + cpWeekHtml(m) + '</div>' + '<div id="profile-tasks-wrap">' + taskSectionHtml(m.id) + '</div>' + '<div id="cp-sess">' + cpSessHtml(m) + '</div></div></div>';
     // Progres (Fase AC, Wave 2): sub-tab Ringkasan · Ukuran · Tes · Foto (seperti Progres milik klien); ganti sub-tab tanpa panggilan.
     const pgs = cpPgSegOf(m.id), pgHid = k => k === pgs ? '' : ' hide';
     body += '<div class="cp-pane cp-stack' + hid('progres') + '" data-cppane="progres">' + cpPgSegHtml(pgs) +

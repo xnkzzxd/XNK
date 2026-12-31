@@ -52,7 +52,9 @@
   // Fase AC: lima tab. Nama tab lama dipetakan ke yang baru.
   const CP_TABS = [['ringkasan', 'Ringkasan'], ['progres', 'Progres'], ['latihan', 'Latihan'], ['gizi', 'Gizi'], ['data', 'Data']];
   const CP_LEGACY = { program: 'latihan', perawatan: 'data', riwayat: 'ringkasan' };
-  function cpTabName(n) { return CP_LEGACY[n] || n; }
+  // Dietisien (Fase AT) punya urutan sendiri: kerja gizi dulu, tanpa Ringkasan milik coach.
+  const cpTabList = () => window.isGizi() ? GZ_TABS : CP_TABS, cpTabHome = () => cpTabList()[0][0];
+  function cpTabName(n) { n = CP_LEGACY[n] || n; return n === 'ringkasan' ? cpTabHome() : n; }
   window.cpTab = function (name, focus) {
     name = cpTabName(name);
     ui.cpTab = { id: String(window.selectedMemberId), name: name };
@@ -70,7 +72,7 @@
     const keys = { ArrowRight: 1, ArrowLeft: -1, Home: 'first', End: 'last' };
     if (!(e.key in keys)) return;
     e.preventDefault(); e.stopPropagation();
-    const names = CP_TABS.map(t => t[0]), cur = names.indexOf(cpTabName((ui.cpTab || {}).name || 'ringkasan'));
+    const names = cpTabList().map(t => t[0]), cur = names.indexOf(cpTabName((ui.cpTab || {}).name || 'ringkasan'));
     const k = keys[e.key], next = k === 'first' ? 0 : k === 'last' ? names.length - 1 : (cur + k + names.length) % names.length;
     window.cpTab(names[next], true);
   };

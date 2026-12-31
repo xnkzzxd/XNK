@@ -17,7 +17,8 @@ test('kunci: kata sandi ≥ 32 → kunci P-256 tetap; kunci web-push 43 karakter
   assert.match(a.publicKey, hp.VAPID_RE);
   assert.match(a.privateKey, /^[A-Za-z0-9_-]{43}$/);
   const e = crypto.createECDH('prime256v1'); e.generateKeys();
-  const raw = e.getPrivateKey().toString('base64url');
+  const k = e.getPrivateKey();   // Node drops leading zero bytes (about 1 key in 256); a web-push key always has 32
+  const raw = Buffer.concat([Buffer.alloc(32 - k.length), k]).toString('base64url');
   assert.equal(hp.deriveKeys(raw).publicKey, e.getPublicKey().toString('base64url'));
   assert.throws(() => hp.deriveKeys('pendek'), /minimal 32/);
   const w = hp.setVapid(JSON.stringify({ coaches: [] }), a.publicKey);
