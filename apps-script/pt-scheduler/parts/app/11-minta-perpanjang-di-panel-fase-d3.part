@@ -615,7 +615,7 @@
     return insightHeroHtml({ slim: true, eyebrow: 'Akunmu', stats: stats, text: (q.me.name || '') + ' · ' + (q.me.packageName || 'Member XNK'), actions: '<button type="button" class="btn btn-on-ink btn-sm" onclick="window.openMyProfile()">' + icon('user-round') + 'Profil</button>' });
   }
   function catalogHeroHtml() {
-    if (!window.publicLoggedMember) return '';
+    if (!window.publicLoggedMember || bpGiziOnly()) return '';
     const q = insQuota();
     return insightHeroHtml({ slim: true, eyebrow: 'Paketmu sekarang', stats: [{ v: String(q.rem), d: 'dari ' + q.total, l: 'Sisa sesi' }], text: q.me.packageName || 'Member XNK', actions: '<button type="button" class="btn btn-on-ink btn-sm" onclick="window.openRenewSheet()">' + icon('repeat') + 'Perpanjang / beli paket</button>' });
   }
