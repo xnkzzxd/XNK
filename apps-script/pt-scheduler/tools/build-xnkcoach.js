@@ -184,6 +184,9 @@ function buildXnkcoach(opts) {
     fs.mkdirSync(path.dirname(path.join(out, n)), { recursive: true });
     fs.writeFileSync(path.join(out, n), body);
   }
+  // Zan 2026-12-31: the install link in the coach's "Kirim aplikasi" message. The page itself is on app.xnkcoach.id, where it can
+  // tell the Android app (same browser storage) which coach to open.
+  redirects += '/:slug/pasang https://app.xnkcoach.id/:slug/pasang/ 302\n/:slug/pasang/ https://app.xnkcoach.id/:slug/pasang/ 302\n';
   redirects += '/aplikasi /aplikasi/ 301\n/en/aplikasi /en/aplikasi/ 301\n';
   // New XNK HQ (docs/platform/HQ2.md, wave 2): the owner's page at /adminxnk/, only with --hq (repo variable HQ2_PAGE)
   // until the switch (wave 4); without it the site is unchanged.

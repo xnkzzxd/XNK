@@ -609,6 +609,7 @@
       if (window.pushKeepAdmin) window.pushKeepAdmin();   // perangkat coach yang terlepas tersambung lagi
       if (b && 'bell' in b && window.nbSetInfo) window.nbSetInfo(b.bell);   // Fase AL Wave 3: angka lonceng
       if (b && 'pageUrl' in b) window.pageUrl = b.pageUrl || '';   // 2026-12-18: halaman publik coach (Coach → Profil → Bagikan halaman saya)
+      if (b && b.clientApp) window.clientApp = b.clientApp;   // 2026-12-31: {open, install, text} tombol Kirim aplikasi
       if (b) window.kabarOn = b.kabar === true;   // Fase AS
       if (b) window.lockOn = b.lockOn === true;   // Fase AH: saklar utama (tanpa field = Library lama = mati)
       if (b && 'loc' in b) setCurFrom(b.loc);   // Fase AM: mata uang akun

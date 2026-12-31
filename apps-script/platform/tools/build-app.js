@@ -121,6 +121,7 @@ function buildDomains(opts) {
       files['aplikasi/' + css.name] = css.body;
       files['aplikasi/index.html'] = APL.page({ lang: 'id', keys: [['coach', c.slug + '-coach'], ['klien', c.slug]],
         release: APL.readRelease(opts.release), url: 'https://' + c.domain + '/aplikasi/', brand: c.brand, logo: '/icon-192.png', theme: '/aplikasi/' + css.name });
+      files['pasang/index.html'] = installPage(c, { key: c.slug, release: opts.release, url: 'https://' + c.domain + '/pasang/', logo: '/icon-192.png', theme: '/aplikasi/' + css.name, home: '/klien/' });
     }
     for (const f of ROOT_FILES) files[f] = fs.readFileSync(path.join(ROOT, f));
     files['.well-known/assetlinks.json'] = assetLinks();   // Phase AO: the coach's Android apps open it full screen
@@ -190,6 +191,13 @@ function oldPanelWorker(slug) {
 /** Cloudflare _redirects: /<slug> and /<slug>/ → /<slug>/klien/ (302, so a browser never remembers it for good). */
 function clientShort(coaches) {
   return coaches.map(c => `/${c.slug} /${c.slug}/klien/ 302\n/${c.slug}/ /${c.slug}/klien/ 302\n`).join('');
+}
+
+/** The install page for one coach's clients (Zan 2026-12-31): coach's name, only this phone's steps, their own app. */
+function installPage(c, o) {
+  const APL = require('./build-aplikasi.js');
+  return APL.page({ lang: c.lang === 'en' ? 'en' : 'id', keys: [['klien', o.key || 'xnk']], release: APL.readRelease(o.release), url: o.url,
+    brand: o.brand || c.brand, logo: o.logo, theme: o.theme, client: { home: o.home, last: o.last } });
 }
 
 function shimFor(slug, kind) {
@@ -312,6 +320,7 @@ function build(opts) {
   const theme = Object.keys(panel).find(n => /^theme\.[0-9a-f]+\.css$/.test(n));
   if (!theme) throw new Error('build-app: theme.<hash>.css tidak ada di build panel.');
   files[theme] = coachFiles[theme] = panel[theme];
+  for (const c of coaches) files[c.slug + '/pasang/index.html'] = installPage(c, { release: opts.release, url: 'https://app.xnkcoach.id/' + c.slug + '/pasang/', theme: '/' + theme, home: '/' + c.slug + '/klien/', last: c.slug });
   files['index.html'] = startPage('klien', coaches, theme);
   coachFiles['index.html'] = startPage('coach', coaches, theme);
   // Unknown addresses go back to the start page (Cloudflare serves 404.html with status 404).
@@ -388,7 +397,7 @@ if (require.main === module) {
   const enArg = ni >= 0 ? args.splice(ni, 2)[1] : (process.env.XNK_EN || '');
   const en = enArg === 'all' ? true : enArg ? enArg.split(',').map(x => x.trim()).filter(Boolean) : undefined;
   const out = path.resolve(args[0] || path.join(ROOT, 'dist', 'xnkcoach-app'));
-  const r = build({ engine, signups, en });
+  const r = build({ engine, signups, en, release });
   // T-3552: the build stamp XNK HQ → Kesehatan reads (which commit each site is on).
   r.files['version.json'] = r.coachFiles['version.json'] = JSON.stringify({ commit: process.env.GITHUB_SHA || '', built: new Date().toISOString() }) + '\n';
   write(out, r.files);

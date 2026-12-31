@@ -32,7 +32,7 @@ const TEXT = {
         ['pasang', 'Bagaimana memasang aplikasinya?', 'Buka [halaman unduhan](/aplikasi/?untuk=coach) dari HP atau laptop Anda. Untuk Android, iPhone, Windows, dan Mac.'],
       ]],
       ['klien', 'Klien', [
-        ['klien-masuk', 'Bagaimana klien masuk?', 'Dengan nomor WhatsApp yang Anda daftarkan, tanpa kata sandi. Sesudah klien disimpan, kirim link-nya lewat tombol WhatsApp yang muncul.'],
+        ['klien-masuk', 'Bagaimana klien masuk?', 'Dengan nomor WhatsApp yang Anda daftarkan, tanpa kata sandi. Sesudah klien disimpan, kirim aplikasinya lewat tombol WhatsApp yang muncul. Kapan saja lagi: **Klien → Kirim aplikasi**.'],
         ['klien-daftar', 'Bisakah klien mendaftar sendiri?', 'Bisa, dari halaman Anda. Isi dulu paketnya di **Pengaturan → Paket & Harga** supaya klien bisa memilih.'],
         ['perpanjang', 'Paket klien habis. Bagaimana memperpanjang?', 'Buka klien itu, lalu ketuk **Perpanjang**. Klien juga bisa memintanya dari aplikasinya.'],
         ['tahan', 'Klien sakit atau cuti.', 'Buka klien itu, ketuk **⋯ → Tahan klien**. Datanya tetap ada, dan klien yang cuti tidak dihitung di batas paket Anda.'],
@@ -89,7 +89,7 @@ const TEXT = {
         ['pasang', 'How do I install the app?', 'Open the [download page](/en/aplikasi/?untuk=coach) on your phone or laptop. For Android, iPhone, Windows and Mac.'],
       ]],
       ['klien', 'Clients', [
-        ['klien-masuk', 'How do clients log in?', 'With the phone number you saved for them, no password. After you save a client, send them the link with the WhatsApp button that appears.'],
+        ['klien-masuk', 'How do clients log in?', 'With the phone number you saved for them, no password. After you save a client, send them the app with the WhatsApp button that appears. Any time later: **Clients → Send the app**.'],
         ['klien-daftar', 'Can clients sign up themselves?', 'Yes, from your page. Add your packages first in **Settings → Packages & Prices** so clients can pick one.'],
         ['perpanjang', "A client's package is used up. How do I renew it?", 'Open that client and tap **Renew**. Clients can also ask for it from their app.'],
         ['tahan', 'A client is ill or away.', "Open that client, tap **⋯ → Hold client**. Their data stays, and a client on hold doesn't count toward your plan limit."],

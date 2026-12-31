@@ -989,7 +989,8 @@
   const A2HS_KEY = 'xnk_a2hs';
   let a2hsTimer = 0;
   function a2hsMaybe() {
-    if (!host.ios || host.standalone || !isPhone() || ui.a2hsShown) return;
+    const apk = androidInstallUrl();
+    if (!(host.ios || apk) || host.standalone || !isPhone() || ui.a2hsShown) return;
     const loggedIn = window.isPublicView ? !!window.publicLoggedMember : !!_lsGet(ADMIN_TOKEN_KEY);
     if (!loggedIn) return;
     const v = _lsGet(A2HS_KEY);
@@ -999,9 +1000,25 @@
       if (ui.a2hsShown || ui.guideOn || ui.tourOn || ui.sheetOn || ui.wlOn) return;
       ui.a2hsShown = true;
       const el = $('a2hs');
+      if (el && apk) { el.querySelector('p').textContent = 'Pasang aplikasi di HP ini.'; $('a2hs-go').textContent = 'Pasang'; }
       if (el) { el.classList.remove('hide'); paintIcons(); }
     }, 2500);
   }
+  // Klien Android di browser biasa (2026-12-31, Zan: seperti di iPhone): halaman pasang coach ini (build-app.js, installPage).
+  // '' = bukan browser Android, sudah di dalam aplikasi, atau situs tanpa halaman pasang.
+  function androidInstallUrl() {
+    const ua = navigator.userAgent || '';
+    if (!window.isPublicView || !/Android/i.test(ua) || /XNKAndroid/.test(ua) || document.documentElement.classList.contains('app-shell')) return '';
+    try { if (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches) return ''; } catch (e) {}
+    const m = /^\/([a-z0-9-]+)\/klien\//.exec(location.pathname);
+    if (location.hostname === 'app.xnkcoach.id') return m ? '/' + m[1] + '/pasang/' : '';
+    return location.hostname === 'coachvin.my.id' ? '/pasang/' : '';
+  }
+  window.a2hsGo = function () {
+    const apk = androidInstallUrl();
+    window.a2hsClose(!apk);   // Android: halaman pasang bisa ditutup tanpa memasang, jadi tanya lagi 7 hari kemudian
+    if (apk) location.href = apk; else window.iosInstall();
+  };
   window.a2hsClose = function (forever) {
     _lsSet(A2HS_KEY, forever ? 'ok' : String(Date.now() + 7 * 864e5));
     const el = $('a2hs');

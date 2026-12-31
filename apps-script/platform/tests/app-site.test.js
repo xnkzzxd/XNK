@@ -260,3 +260,17 @@ test('Phase AM: English copies at <folder>en/ only when asked, one service worke
     assert.notStrictEqual(/^var HASH = "(\w+)"/m.exec(sw)[1], /^var HASH = "(\w+)"/m.exec(plain[kind === 'panel' ? 'coachFiles' : 'files'][dir + 'sw-app.js'])[1], dir + ' worker updates');
   }
 });
+
+test('T-3685: every coach has an install page for clients: own name, own app, no coach / client choice', () => {
+  const { files, coachFiles, coaches } = A.build({});
+  for (const c of coaches) {
+    const html = files[c.slug + '/pasang/index.html'];
+    assert.ok(html.includes('<p class="eyebrow">' + c.brand + '</p>'), c.slug);
+    assert.ok(html.includes('"home":"/' + c.slug + '/klien/"') && html.includes('"client":{"last":"' + c.slug + '"}'));
+    assert.ok(!/data-role="(coach|klien)" aria-pressed/.test(html) && !html.includes('XNK-Coach-Android.apk'));
+    assert.ok(!coachFiles[c.slug + '/pasang/index.html']);
+  }
+  assert.match(files['index.html'], /last\.p \|\| ls\.getItem/, 'the start page opens the coach of the install page');
+  const own = A.buildDomains({})['coachvin.my.id'].files['pasang/index.html'];
+  assert.ok(own.includes('Vinna-Android.apk') && own.includes('"home":"/klien/"'));
+});
