@@ -57,7 +57,8 @@ test('with the hub repo, the front page is the XNK Coach landing at xnkcoach.id;
   assert.match(city, /<link rel="canonical" href="https:\/\/xnkcoach\.id\/personal-trainer\/bandung\/">/);
   const redirects = fs.readFileSync(path.join(out, '_redirects'), 'utf8');
   assert.equal(/^\/ /m.test(redirects), false);
-  assert.match(redirects, /^\/xnk \/xnk\/ 301$/m);
+  assert.match(redirects, /^\/xnk https:\/\/xnkbooking\.my\.id\/ 302$/m);
+  assert.match(redirects, /^\/xnk\/ https:\/\/xnkbooking\.my\.id\/ 302$/m);
   const sitemap = fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8');
   assert.match(sitemap, /<loc>https:\/\/xnkcoach\.id\/<\/loc>/);
   assert.equal(sitemap.includes('xnk.web.id'), false);
@@ -69,7 +70,7 @@ test('with the hub repo, the front page is the XNK Coach landing at xnkcoach.id;
   const robots = fs.readFileSync(path.join(out, 'robots.txt'), 'utf8');
   assert.match(robots, /Disallow: \/xnk\//);
   assert.match(robots, /Sitemap: https:\/\/xnkcoach\.id\/sitemap\.xml/);
-  assert.match(fs.readFileSync(path.join(out, 'xnk', 'index.html'), 'utf8'), /coach\.xnkcoach\.id\/xnk\//);
+  assert.equal(fs.existsSync(path.join(out, 'xnk', 'index.html')), false, 'xnkcoach.id/xnk is the public page, never the panel');
 });
 
 test('T-3131: the client portal under /xnk/klien/ (target of book.xnkbooking.my.id after the move), own manifest and worker', () => {
@@ -247,12 +248,12 @@ test('coach share image shows the XNK logo, not a photo or letter (owner, 2026-1
   assert.equal(/background-image/.test(h), false);
 });
 
-test('owner 2026-12-16: with moved.json on coach / app, /xnk/ and /xnk/klien/ are redirect pages that carry the login and remove their workers', () => {
+test('owner 2026-12-16: with moved.json on coach / app, /xnk/klien/ is a redirect page that carries the login, and both old workers go; /xnk/ is the public page (2026-12-31)', () => {
   const out = buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), exec: 'https://x.supabase.co/functions/v1/xnk-engine/xnk' });
   const rd = f => fs.readFileSync(path.join(out, f), 'utf8');
-  assert.match(rd('xnk/index.html'), /"https:\/\/coach\.xnkcoach\.id\/xnk\/"/);
+  assert.match(rd('_redirects'), /^\/xnk\/ https:\/\/xnkbooking\.my\.id\/ 302$/m);
   assert.match(rd('xnk/klien/index.html'), /"https:\/\/app\.xnkcoach\.id\/xnk\/klien\/"/);
-  for (const f of ['xnk/index.html', 'xnk/klien/index.html']) assert.match(rd(f), /handoff/, f);
+  assert.match(rd('xnk/klien/index.html'), /handoff/);
   for (const f of ['xnk/sw-app.js', 'xnk/klien/sw-app.js']) assert.match(rd(f), /unregister/, f);
   assert.equal(fs.existsSync(path.join(out, 'xnk', 'config.js')), false, 'no app left at the old address');
 });

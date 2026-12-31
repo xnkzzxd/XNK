@@ -2,9 +2,10 @@
  * Phones that opened the old panel still have its service worker registered for the old scope. The browser checks that
  * worker's file (this address) when a page in the scope opens or a push arrives, and installs this file instead:
  *   - its old page caches are removed (prefix __PREFIX__), so the old panel is never served again;
- *   - opening a page: from the network (the redirect page); without signal straight to the new address;
- *   - push: the old subscription still receives pushes until the coach opens the old address once (the redirect page
- *     then removes it), so they are shown here and a tap opens the new address.
+ *   - opening a page: from the network, which sends it to the client portal (owner 2026-12-31: app.xnkcoach.id is for
+ *     clients only); without signal straight to the portal, whose own worker has an offline copy;
+ *   - push: the old subscription still receives pushes until it expires, so they are shown here and a tap opens the
+ *     coach panel at its new address.
  * __TO__ and __PREFIX__ are filled in by tools/build-app.js.
  */
 var TO = __TO__;
@@ -29,7 +30,7 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.mode !== 'navigate' || req.method !== 'GET' || req.url.indexOf(SCOPE) !== 0) return;
-  e.respondWith(fetch(req).catch(function () { return Response.redirect(dest(req.url), 302); }));
+  e.respondWith(fetch(req).catch(function () { return Response.redirect(SCOPE + 'klien/', 302); }));
 });
 
 self.addEventListener('push', function (e) {
