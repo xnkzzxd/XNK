@@ -91,7 +91,7 @@ Owner's answers (31 Dec 2026): a fixed rupiah amount per package; it counts in t
 
 - [x] **T-3888** Server `src/BagianDietisien.gs` (`getDietitianPay`, `payDietitian`, `setDietitianCut`, `getFinancePage.dietPay`). PriceList columns `Konsultasi` and `Bagian Dietisien`; the amount is copied to the purchase (`PaketGizi` columns `Bagian Dietisien`, `Pengeluaran ID`), so a later price change leaves old purchases alone. Status: `tunggu` (client has not paid in full) → `siap` → `dibayar` (as long as its expense exists). A package of kind `keduanya` holds training and nutrition: one price, one bill, a coach and a dietitian. The trainer's percentage counts from what is left after the dietitian's amount.
 - [x] **T-3889** Screens: part `68-bagian-dietisien.part`, theme `50-bagian-dietisien.part`, prefix `gzu`. Owner: job row and report **Bagian dietisien** in Keuangan, sheet with **Sudah dibayar**, amount per package in Paket & Harga. Dietitian: page Keuangan (`gizi-uang`; on phones opened from Profil). Third choice **Keduanya** in register, renew, package page and landing. Demo: `?dietisien`, `?dietisienlogin`.
-- [ ] **T-3890** Owner's approval on screenshots, merge, engine, live check.
+- [x] **T-3890** Approved by the owner on 2026-12-31 (screenshots 41–43), live with PR 468 for the owner's account only. Wave 6, and with it the whole dietitian plan, is complete.
 
 ## Rules for the code
 

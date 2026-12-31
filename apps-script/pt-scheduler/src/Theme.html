@@ -4491,6 +4491,8 @@ div.nb-row { cursor: default; }
 @keyframes kb-print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 @media (prefers-reduced-motion: reduce) { .rk, .kb-print { animation: none; } }
 /* Keuangan ringkas (H12, part 55): layar pertama = kartu, pekerjaan, tiga halaman; muat satu layar di HP. */
+/* HP: kartu gelap menumpang di tepi pita; pita dibuat lebih tinggi supaya judul tidak tertutup / terpotong (Zan 2027-01-01) */
+@media (max-width: 767.98px) { #view-finance:has(.fin-mac[data-open="0"]) > .page-head { padding-bottom: 36px; } }
 .fr-hero { gap: 10px; padding: 8px 20px 16px; }
 .fr-top { min-height: 44px; margin-right: -12px; }
 .fr-tools { display: flex; }
