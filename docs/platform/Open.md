@@ -29,7 +29,7 @@ One rule: **xnkcoach.id is public** (anyone, search engines), **app.xnkcoach.id 
 | `xnkcoach.id/<slug>` | Each coach's own public page (§5): photo, bio, prices, free hours, reviews, Maps, WhatsApp, "Masuk sebagai klien" | one template page + the coach's public data |
 | `xnkcoach.id/adminxnk` | XNK HQ (D52) | static, owner PIN |
 | `app.xnkcoach.id/` | App start: "Saya coach / Saya klien", remembers the last choice and opens it | static, Worker `xnkcoach-app` |
-| `app.xnkcoach.id/<slug>/` | That coach's panel (same screens as today) | same static app |
+| `app.xnkcoach.id/<slug>/` | That coach's client portal (redirect to `/klien/`, owner 2026-12-31; the panel is `coach.xnkcoach.id/<slug>/`) | `_redirects` |
 | `app.xnkcoach.id/<slug>/klien/` | That coach's client portal (same screens as today) | same static app |
 | `xnk.web.id/<slug>/…` | Hub coaches on Apps Script until their move; after it a redirect to app.xnkcoach.id forever (D45) | hub repo, unchanged |
 | `xnk.my.id`, `book.xnkbooking.my.id` | Owner's old addresses; redirects after the move night (T-3131) | unchanged until then |

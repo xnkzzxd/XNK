@@ -16,7 +16,7 @@
   .page-head .bp-kind button[aria-pressed="true"] { background: var(--on-band); border-color: var(--on-band); color: #0B0B0B; }
 }
 #sheet-renew .sheet-body, #sheet-reg.bp-wide .sheet-body { padding-top: 16px; }
-@media (min-width: 768px) { .page-head .bp-tabs { width: min(420px, 100%); } }
+@media (min-width: 768px) { .page-head .bp-tabs .bp-kind { width: min(420px, 100%); } }
 .bp-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
 .sheet.bp-wide .bp-cards .card { border: 1.5px solid var(--border-strong); }
 @media (min-width: 768px) { .sheet.bp-wide { width: min(940px, 100%); } .sheet.bp-wide .bp-tabs { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: center; } .sheet.bp-wide .bp-kind button { min-height: 52px; } }

@@ -42,7 +42,7 @@
     const kinds = bpKinds(), cats = bpCats(kind);
     return (kinds.length > 1 ? '<div class="bp-kind" role="group" aria-label="Jenis paket">' + kinds.map(k => '<button type="button" data-kind="' + k + '" aria-pressed="' + (k === kind) + '" onclick="window.' + fnKind + '(\'' + k + '\')">' +
       icon(BP_K[k].ic) + '<b>' + BP_K[k].t + '</b>' + (bp.on && bp.pk[k] ? icon('check', 'class="ok"') : '') + '</button>').join('') + '</div>' : '') +
-      (cats.length > 1 ? '<div class="seg ink" id="' + id + '"><span class="seg-thumb"></span>' + cats.map(c => '<button type="button" class="cat-btn' + (c === cat ? ' active' : '') + '" data-category="' + h(c) + '" onclick="window.' + fnCat + '(this.getAttribute(\'data-category\'))">' + h(bpCap(c)) + '</button>').join('') + '</div>' : '');
+      (cats.length > 1 ? '<div class="seg ink seg-scroll" id="' + id + '"><span class="seg-thumb"></span>' + cats.map(c => '<button type="button" class="cat-btn' + (c === cat ? ' active' : '') + '" data-category="' + h(c) + '" onclick="window.' + fnCat + '(this.getAttribute(\'data-category\'))">' + h(bpCap(c)) + '</button>').join('') + '</div>' : '');
   }
   function bpCats(kind) { return [...new Set(bpPkgs(kind).map(p => p.kategori).filter(Boolean))]; }
   function bpCat(kind) { const c = bpCats(kind); return c.indexOf(bp.cat[kind]) !== -1 ? bp.cat[kind] : c[0] || ''; }
@@ -63,7 +63,7 @@
   function bpPageDraw() {
     const k = bp.page, cat = bpCat(k), on = bp.on; bp.on = '';
     setHTML('catalog-tabs', bpTabs(k, cat, 'bpPageTab', 'setPriceCategory', 'category-button-container')); bp.on = on;
-    moveSegThumb($('category-button-container'));
+    moveSegThumb($('category-button-container')); segCenter($('category-button-container'));
     window.renderPriceList(); paintIcons();
   }
   window.renderPriceCategories = function () { if (window.currentView === 'public-catalog') renderCatalog(); };
@@ -138,7 +138,7 @@
     foot.classList.remove('hide');
     setHTML(foot, (bp.step === 'paket' && ks.length ? '<div class="bp-pick"><span class="truncate">' + h(o.name) + '</span><b class="num">' + h(formatRp(o.total)) + '</b></div>' : '') +
       '<p class="err" id="' + (reg ? 'reg-x-err' : 'renew-err') + '" role="alert"></p>' + (back ? '<button type="button" class="btn btn-outline btn-lg bp-back" aria-label="Kembali" onclick="' + back + '">' + icon('arrow-left') + '</button>' : '') + go);
-    moveSegThumb($('bp-cats')); paintIcons();
+    moveSegThumb($('bp-cats')); segCenter($('bp-cats')); paintIcons();
     body.scrollTop = y;
   }
   const bpRenewing = (k, id) => { const m = window.publicLoggedMember || {}, v = String(id == null ? bp.pk[k] || '' : id); return !!v && (k === 'gizi' ? !!m.gizi && String(m.gizi.packageId) === v : String(m.packageId || '') === v); };

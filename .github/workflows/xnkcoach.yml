@@ -111,9 +111,9 @@ jobs:
           npx --yes wrangler@4 deploy --assets=. --name=xnkcoach --compatibility-date=2026-12-01
       # T-3171: app.xnkcoach.id (Worker xnkcoach-app): the client start page plus /<slug>/klien/ for every moved coach
       # in apps-script/platform/app/coaches.json, calling the engine. Since 2026-12-16 the coach panels live on
-      # coach.xnkcoach.id (Worker xnkcoach-coach: coach start page + /<slug>/), and app.xnkcoach.id/<slug>/ only sends
-      # coaches on. Each wrangler.jsonc asks for its custom domain; if the API token may not add it, the owner adds it
-      # once in Cloudflare (Worker → Domains). The coach site deploys first, so the old panel address never points at nothing.
+      # coach.xnkcoach.id (Worker xnkcoach-coach: coach start page + /<slug>/), and app.xnkcoach.id/<slug>/ opens the
+      # client portal (_redirects). Each wrangler.jsonc asks for its custom domain; if the API token may not add it, the owner adds it
+      # once in Cloudflare (Worker → Domains). The coach site deploys first.
       - name: Build app.xnkcoach.id
         env:
           XNKCOACH_ENGINE: ${{ vars.XNKCOACH_ENGINE || 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/' }}

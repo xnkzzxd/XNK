@@ -5562,6 +5562,20 @@ async function contrastReport(page) {
     await page.waitForTimeout(400);
     check((await page.locator('#pricelist-container .btn').count()) > 0, 'package catalog lists packages');
     await shot(page, 'portal-mobile-catalog');
+    // Banyak jenis paket: bar digeser di dalam, tidak kepotong tepi layar (Zan 2026-12-31).
+    await page.evaluate(() => {
+      window.__pl = window.priceListData;
+      window.priceListData = ['student', 'college', 'regular', 'premium', 'couple', 'core'].map((k, i) => Object.assign({}, window.__pl[0], { id: 'Z' + i, kategori: k, namaPaket: k }));
+      window.renderPriceCategories();
+    });
+    await page.waitForTimeout(200);
+    const catBar = () => page.evaluate(() => { const e = document.getElementById('category-button-container'), r = e.getBoundingClientRect(), a = e.querySelector('.active').getBoundingClientRect(); return { fit: r.left >= 0 && r.right <= window.innerWidth, scroll: e.scrollWidth > e.clientWidth, seen: a.left >= r.left - 1 && a.right <= r.right + 1 }; });
+    const cb1 = await catBar();
+    await page.locator('#category-button-container .cat-btn').last().click();
+    await page.waitForTimeout(700);
+    const cb2 = await catBar();
+    check(cb1.fit && cb1.scroll && cb2.fit && cb2.seen, 'package types: the bar stays inside the screen, slides sideways and shows the picked type (' + JSON.stringify([cb1, cb2]) + ')');
+    await page.evaluate(() => { window.priceListData = window.__pl; window.renderPriceCategories(); });
     check(noScriptGoogle(await shownUrls(page, navigations)), 'no script.google link shown to the client');
 
     // Next visit on the same phone: straight in. Changed session key: asked to log in again.

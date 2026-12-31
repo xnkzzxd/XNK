@@ -32,7 +32,7 @@
 
 Rules for agents and developers: [docs/Agent.md](docs/Agent.md). Phase index: [docs/README.md](docs/README.md).
 
-The old panel site **xnk.my.id** (GitHub Pages, `CNAME`) now redirects to https://xnkcoach.id/xnk/. Workflow `xnkcoach.yml` builds xnkcoach.id with `tools/build-xnkcoach.js` and pushes it to branch `site-xnkcoach`, which Cloudflare Pages publishes.
+The old panel site **xnk.my.id** (GitHub Pages, `CNAME`) now redirects to https://coach.xnkcoach.id/xnk/. Workflow `xnkcoach.yml` builds xnkcoach.id with `tools/build-xnkcoach.js` and pushes it to branch `site-xnkcoach`, which Cloudflare Pages publishes.
 
 ## Files
 
