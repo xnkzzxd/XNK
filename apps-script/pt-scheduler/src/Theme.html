@@ -1214,6 +1214,8 @@ kbd { font-family: var(--font); font-size: .6875rem; font-weight: 700; color: va
 .seg button.active { color: var(--fg); }
 @media (max-width: 380px) { .seg button { padding: 0 6px; } }
 .seg .seg-thumb { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 4px; border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-1); transition: transform var(--t-base) var(--ease-out), width var(--t-base) var(--ease-out); }
+.seg.seg-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }   /* pilihan yang jumlahnya bebas: geser di dalam bar */
+.seg.seg-scroll::-webkit-scrollbar { display: none; }
 .seg.ink { background: var(--ink); }
 .seg.ink button { color: var(--on-ink-muted); }
 .seg.ink button.active { color: var(--ink); }
