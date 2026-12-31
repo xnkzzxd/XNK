@@ -26876,7 +26876,6 @@ window.trDeep = function trDeep(v) {
     paintIcons();
   };
   // ── Panel: permintaan beli dan paket gizi klien ──
-  function renewName(r) { return [r.packageName, r.giziName].filter(Boolean).join(' + '); }
   function renewSum(r) { return (Number(r.harga) || 0) + (Number(r.hargaGizi) || 0); }
   function renewWho(r) { return r.giziId && r.dietitianName ? '<p class="li-sub bp-rw">' + icon('salad') + h(r.dietitianName) + '</p>' : ''; }
   function renewDoes(r) { return (r.packageName ? 'Sesi latihan direset ke paket baru.' : '') + (r.giziId ? (r.packageName ? ' ' : '') + 'Paket gizi mulai hari ini, atau sesudah yang berjalan.' : ''); }

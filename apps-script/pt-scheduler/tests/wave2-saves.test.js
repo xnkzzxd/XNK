@@ -42,7 +42,7 @@ test('gelombang 3: tidak ada teks galat mentah (e.message / err.message) di toas
 });
 
 test('gelombang 3: simpanan portal klien yang dijadikan langsung tetap lewat antrean', () => {
-  const instant = { rateSession: '10', submitMyPackageEval: '10', requestRenewal: '10', completeMyTask: '11', deleteMyProgressPhoto: '11',
+  const instant = { rateSession: '10', submitMyPackageEval: '10', requestRenewal: '66', completeMyTask: '11', deleteMyProgressPhoto: '11',
     markBadgesSeen: '11', deleteMyRoutine: '11', leaveClassGroup: '13', markGuideSeen: '13', markNotifSeen: '16' };
   const left = [];
   for (const [fn, pre] of Object.entries(instant)) {

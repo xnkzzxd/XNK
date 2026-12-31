@@ -436,7 +436,7 @@
     var lat = regPkg('latihan'), giz = regPkg('gizi');
     function fail(msg) { if (errEl) { errEl.textContent = msg; errEl.classList.remove('hide'); } }
     if (!data) { fail('Data form tidak lengkap. Silakan ulangi.'); return; }
-    if (!lat && !giz) { fail('Silakan pilih paket terlebih dahulu.'); return; }
+    if (!lat && !giz) { fail('Pilih paket dulu.'); return; }
     var coachId = lat && multiCoach() ? reg.who.latihan : '';
     if (lat && multiCoach() && !coachId) { fail('Pilih coach dulu.'); return; }
     if (giz && !reg.who.gizi) { fail('Pilih dietisien dulu.'); return; }
