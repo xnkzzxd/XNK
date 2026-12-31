@@ -290,5 +290,3 @@
     gzxOpen('Konsultasi gizi', kgBig(x) + (x.gizi ? '<p class="gz-ic kg-way">' + icon('user-round') + h(x.gizi) + '</p>' : '') + '<p class="gz-ic kg-way">' + icon(KG_WAY[x.cara][0]) + h(x.tempat || KG_WAY[x.cara][1]) + '</p><div class="ag-tiles two kg-t">' + t.join('') + '</div>');
   };
   window.kgMap = function (id) { const x = kgMineList0().find(y => y.id === id); if (x) window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(x.tempat), '_blank', 'noopener'); };
-})();
-</script>

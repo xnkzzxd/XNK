@@ -1061,7 +1061,7 @@
     const layer = $('sheet-layer');
     if (!layer || layer.classList.contains('hide')) return;
     // Lembar cari gerakan dari editor program: tutup/back kembali ke lembar program (isi form tetap).
-    if (ui.sheetReturn && ui.sheetOn && ['ex-search', 'sheet-prog', 'sheet-ukur', 'sheet-reviews', 'sheet-rv-item', 'sheet-fin-lunas', 'sheet-fin-cek', 'sheet-fin-rt', 'sheet-fin-expense', 'sheet-kg', 'sheet-kga'].some(function (k) { const x = $(k); return x && !x.classList.contains('hide'); })) { const r = ui.sheetReturn; ui.sheetReturn = ''; openSheet(r); if (r === 'sheet-fin-job') frSheetDraw(); return; }
+    if (ui.sheetReturn && ui.sheetOn && ['ex-search', 'sheet-prog', 'sheet-ukur', 'sheet-reviews', 'sheet-rv-item', 'sheet-fin-lunas', 'sheet-fin-cek', 'sheet-fin-rt', 'sheet-fin-expense', 'sheet-kg', 'sheet-kga', 'sheet-gzx'].some(function (k) { const x = $(k); return x && !x.classList.contains('hide'); })) { const r = ui.sheetReturn; ui.sheetReturn = ''; openSheet(r); if (r === 'sheet-fin-job') frSheetDraw(); return; }
     ui.sheetReturn = '';
     layer.classList.remove('open');
     ui.sheetOn = false;
@@ -1278,12 +1278,13 @@
       ['clients', 'users', 'Klien'],
       ['coaches', 'dumbbell', 'Coach']
     ],
-    // Fase AT (T-3851): login dietisien. Jadwal = konsultasi (part 67); Keuangan menyusul.
+    // Fase AT (T-3851): login dietisien. Jadwal = konsultasi (part 67); Keuangan (part 68) di HP dibuka dari Profil.
     gizi: [
       ['dashboard', 'layout-dashboard', 'Dashboard'],
       ['gizi-jadwal', 'calendar-days', 'Jadwal'],
       ['clients', 'users', 'Klien'],
       ['gizi-menu', 'utensils', 'Menu'],
+      ['gizi-uang', 'wallet', 'Keuangan'],
       ['gizi-me', 'user-round', 'Profil']
     ],
     // Fase X. Sidebar desktop: semua halaman. Bar bawah HP (pubTabs): Hari ini, Latihan, [+], Makan (atau Progres bila Gizi mati), Saya.
@@ -1319,7 +1320,7 @@
   }
   window.pubParent = pubParent;
   const TITLES = {
-    'dashboard': 'Dashboard', 'calendar': 'Jadwal', 'clients': 'Klien', 'coaches': 'Coach', 'finance': 'Keuangan', 'settings': 'Pengaturan', 'content': 'Konten', 'gizi-menu': 'Menu', 'gizi-jadwal': 'Jadwal', 'gizi-me': 'Profil',
+    'dashboard': 'Dashboard', 'calendar': 'Jadwal', 'clients': 'Klien', 'coaches': 'Coach', 'finance': 'Keuangan', 'settings': 'Pengaturan', 'content': 'Konten', 'gizi-menu': 'Menu', 'gizi-jadwal': 'Jadwal', 'gizi-uang': 'Keuangan', 'gizi-me': 'Profil',
     'public-login': 'Masuk member', 'public-dashboard': 'Hari ini', 'public-catalog': 'Paket', 'public-coaches': 'Coach',
     'public-progress': 'Progres', 'public-program': 'Latihan', 'public-info': 'Info & Tips', 'public-more': 'Saya', 'public-share': 'Kartu saya',
     'public-food': 'Makan', 'public-plan': 'Rencana makan', 'public-pack': 'Paket saya'
@@ -1369,8 +1370,9 @@
         '<button type="button" class="nav-item" id="side-auth-btn" onclick="window.logoutCurrent()">' + icon('log-out') + '<span class="nav-label">Keluar</span></button>';
     setHTML('side-foot', foot);
 
-    const t = ui.mode === 'public' && !ui.chromeGuest ? pubTabs() : items;
-    const groupOf = v => ui.mode === 'public' && !ui.chromeGuest ? Object.keys(PUB_PARENT).filter(k => pubParent(k) === v) : [];
+    const gz = ui.mode === 'admin' && window.isGizi();   // dietisien: lima tab tanpa tombol + (tambah konsultasi ada di Jadwal); Keuangan dibuka dari Profil
+    const t = ui.mode === 'public' && !ui.chromeGuest ? pubTabs() : gz ? items.filter(n => n[0] !== 'gizi-uang') : items;
+    const groupOf = v => gz ? (v === 'gizi-me' ? ['gizi-uang'] : []) : ui.mode === 'public' && !ui.chromeGuest ? Object.keys(PUB_PARENT).filter(k => pubParent(k) === v) : [];
     const tab = function (n) {
       const grp = groupOf(n[0]);
       return '<button type="button" class="tab" data-view="' + n[0] + '"' + (grp.length ? ' data-group="' + grp.join(' ') + '"' : '') + ' onclick="window.navigate(\'' + n[0] + '\')" aria-label="' + n[2] + '">' +
@@ -1380,7 +1382,6 @@
     const fab = ui.mode === 'admin'
       ? '<button type="button" class="tab-fab" id="client-booking-fab" onclick="window.openSheet(\'sheet-quick\')" aria-label="Tambah cepat">' + icon('plus') + '</button>'
       : '<button type="button" class="tab-fab" id="client-booking-fab" onclick="window.clientPlus()" aria-label="Booking atau mulai latihan">' + icon('plus') + '</button>';
-    const gz = ui.mode === 'admin' && window.isGizi();   // dietisien: lima tab tanpa tombol + (tambah konsultasi ada di Jadwal)
     setHTML('tabbar', tab(t[0]) + tab(t[1]) + (gz ? '' : fab) + tab(t[2]) + tab(t[3]) + (gz ? tab(t[4]) : ''));
     renderTopbarActions();
     renderThemeSeg();
@@ -1841,7 +1842,7 @@
       return html;
     }
     html += '<div class="list" id="pkg-list">' + list.map(function (p, i) {
-      const meta = (p.tipe === 'kelas' ? 'Kelas ' + p.kapasitas + ' kursi · ' : '') + (p.jenis === 'gizi' ? 'Gizi' + (p.jumlahSesi ? ' · ' + p.jumlahSesi + ' konsultasi' : '') : p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Fleksibel') + (p.durasi ? ' · ' + p.durasi : '') + ' · ' + pkgUsageText(p);
+      const meta = (p.tipe === 'kelas' ? 'Kelas ' + p.kapasitas + ' kursi · ' : '') + (p.jenis === 'gizi' ? 'Gizi' + (p.jumlahSesi ? ' · ' + p.jumlahSesi + ' konsultasi' : '') : (p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Fleksibel') + (p.jenis ? ' + Gizi' + (p.konsultasi ? ' · ' + p.konsultasi + ' konsultasi' : '') : '')) + (p.durasi ? ' · ' + p.durasi : '') + ' · ' + pkgUsageText(p);
       const right = pkgState.reorder
         ? '<button type="button" class="icon-btn plain" aria-label="Naikkan ' + h(p.namaPaket) + '"' + (i === 0 ? ' disabled' : '') + ' onclick="window.pkgMove(\'' + h(p.id) + '\', -1)">' + icon('chevron-up') + '</button>' +
           '<button type="button" class="icon-btn plain" aria-label="Turunkan ' + h(p.namaPaket) + '"' + (i === list.length - 1 ? ' disabled' : '') + ' onclick="window.pkgMove(\'' + h(p.id) + '\', 1)">' + icon('chevron-down') + '</button>'
@@ -1951,12 +1952,15 @@
   };
   // Fase AT: paket Latihan atau Gizi (pilihannya hanya tampil bila fitur dietisien menyala)
   window.pkgKindChange = function () {
-    const g = $('pkg-kind').value === 'gizi';
-    $('pkg-sess-label').textContent = g ? 'Jumlah konsultasi (boleh kosong)' : 'Jumlah sesi';
+    const v = $('pkg-kind').value, g = v === 'gizi';
+    $('pkg-f-cut').classList.toggle('hide', !v);
+    $('pkg-f-kons').classList.toggle('hide', v !== 'keduanya');
+    $('pkg-sess-label').textContent = g ? 'Jumlah konsultasi (boleh kosong)' : v ? 'Jumlah sesi latihan' : 'Jumlah sesi';
     $('pkg-sessions').placeholder = g ? '4' : '8';
     $('pkg-flex-wrap').classList.toggle('hide', g);
-    $('pkg-class-row').classList.toggle('hide', g);
-    if (g) { $('pkg-flex').checked = false; $('pkg-class').checked = false; $('pkg-sessions').disabled = false; window.pkgClassChange(); }
+    $('pkg-class-row').classList.toggle('hide', !!v);
+    if (v) { $('pkg-class').checked = false; window.pkgClassChange(); }
+    if (g) { $('pkg-flex').checked = false; $('pkg-sessions').disabled = false; }
     $('pkg-lock-group').classList.toggle('pkg-no', g);
   };
   function pkgRenderBenefits() {
@@ -2002,7 +2006,9 @@
     $('pkg-schedule').value = src && src.jadwal ? src.jadwal : '';
     $('pkg-private').checked = !!src && !!src.privat;
     window.pkgClassChange();
-    $('pkg-kind').value = src && src.jenis === 'gizi' ? 'gizi' : '';
+    $('pkg-kind').value = src && src.jenis || '';
+    $('pkg-kons').value = src && src.konsultasi ? src.konsultasi : '';
+    $('pkg-cut').value = src && src.bagian ? (curIdr() ? pkgFmtPrice(src.bagian) : moneyEdit(src.bagian)) : '';
     $('pkg-f-kind').classList.toggle('hide', !Array.isArray(window.dietitians));
     window.pkgKindChange();
     pkgState.benefits = src ? src.benefit.slice() : [];
@@ -2025,18 +2031,21 @@
     const pending = $('pkg-benefit-input').value.trim();
     if (pending) window.pkgAddBenefit();
     const name = $('pkg-name').value.trim();
-    const priceDigits = curIdr() ? $('pkg-price').value.replace(/\D/g, '') : ($('pkg-price').value.trim() ? String(moneyIn($('pkg-price').value)) : '');
+    const money = id => curIdr() ? $(id).value.replace(/\D/g, '') : ($(id).value.trim() ? String(moneyIn($(id).value)) : '');
+    const priceDigits = money('pkg-price'), kind = $('pkg-kind').value, cut = kind ? Number(money('pkg-cut')) || 0 : 0, kons = kind === 'keduanya' ? $('pkg-kons').value.trim() : '';
     const flex = $('pkg-flex').checked;
-    const sess = $('pkg-sessions').value.trim(), gizi = $('pkg-kind').value === 'gizi';
+    const sess = $('pkg-sessions').value.trim(), gizi = kind === 'gizi';
     let bad = false;
     const fail = function (field, msg) { pkgFieldError(field, msg); bad = true; };
-    pkgFieldError('pkg-f-name', ''); pkgFieldError('pkg-f-price', ''); pkgFieldError('pkg-f-sessions', ''); pkgFieldError('pkg-f-cap', '');
+    pkgFieldError('pkg-f-name', ''); pkgFieldError('pkg-f-price', ''); pkgFieldError('pkg-f-sessions', ''); pkgFieldError('pkg-f-cap', ''); pkgFieldError('pkg-f-cut', ''); pkgFieldError('pkg-f-kons', '');
     const isClass = $('pkg-class').checked, cap = $('pkg-cap').value.trim();
     if (isClass && (!/^\d+$/.test(cap) || Number(cap) < 2 || Number(cap) > 50)) fail('pkg-f-cap', 'Isi kapasitas 2–50 kursi.');
     if (!name) fail('pkg-f-name', 'Nama paket wajib diisi.');
     if (!priceDigits) fail('pkg-f-price', curIdr() ? 'Isi harga dalam Rupiah.' : 'Isi harga.');
     else if (Number(priceDigits) > 100000000) fail('pkg-f-price', curIdr() ? 'Harga maksimal Rp 100.000.000.' : 'Harga maksimal ' + fmtCur(100000000) + '.');
     if (!flex && !(gizi && !sess) && (!/^\d+$/.test(sess) || Number(sess) < 1 || Number(sess) > 200)) fail('pkg-f-sessions', gizi ? 'Isi 1–200 atau kosongkan.' : 'Isi jumlah sesi 1–200, atau centang Fleksibel.');
+    if (cut > Number(priceDigits || 0)) fail('pkg-f-cut', 'Tidak boleh lebih dari harga paket.');
+    if (kons && (!/^\d+$/.test(kons) || Number(kons) > 200)) fail('pkg-f-kons', 'Isi 0–200.');
     if (bad) return;
     const payload = {
       id: pkgState.editing || undefined,
@@ -2044,7 +2053,9 @@
       kategori: $('pkg-cat').value,
       harga: Number(priceDigits),
       jumlahSesi: flex || !sess ? '' : Number(sess),
-      jenis: Array.isArray(window.dietitians) ? (gizi ? 'gizi' : '') : undefined,
+      jenis: Array.isArray(window.dietitians) ? kind : undefined,
+      konsultasi: kind ? Number(kons) || 0 : undefined,
+      bagian: kind ? cut : undefined,
       durasi: $('pkg-duration').value,
       deskripsi: $('pkg-desc').value,
       benefit: pkgState.benefits.slice(),
@@ -2527,7 +2538,7 @@
     }, 80);
   };
   // ── Navigasi ────────────────────────────────────────────────────────────────
-  const VIEWS = ['dashboard', 'calendar', 'clients', 'coaches', 'finance', 'settings', 'content', 'gizi-menu', 'gizi-jadwal', 'gizi-me', 'public-login', 'public-dashboard', 'public-catalog', 'public-coaches', 'public-progress', 'public-program', 'public-info', 'public-more', 'public-share', 'public-food', 'public-plan', 'public-pack'];
+  const VIEWS = ['dashboard', 'calendar', 'clients', 'coaches', 'finance', 'settings', 'content', 'gizi-menu', 'gizi-jadwal', 'gizi-uang', 'gizi-me', 'public-login', 'public-dashboard', 'public-catalog', 'public-coaches', 'public-progress', 'public-program', 'public-info', 'public-more', 'public-share', 'public-food', 'public-plan', 'public-pack'];
 
   window.navigate = function (viewId, opts) {
     opts = opts || {};
@@ -2549,7 +2560,7 @@
     if (changed && !opts.keepDetail) window.closeDetail();
     document.title = (TITLES[viewId] ? TITLES[viewId] + ' · ' : '') + 'XNK Personal Training';
     $('page-title').textContent = TITLES[viewId] || 'XNK';
-    const par = window.isPublicView ? window.pubParent(viewId) : '', tbBack = $('topbar-back');   // halaman kedua portal: tombol kembali ke tab asal
+    const par = window.isPublicView ? window.pubParent(viewId) : viewId === 'gizi-uang' && isPhone() ? 'gizi-me' : '', tbBack = $('topbar-back');   // halaman kedua portal: tombol kembali ke tab asal
     if (tbBack) { tbBack.classList.toggle('hide', !par); tbBack.setAttribute('data-to', par); $('topbar').classList.toggle('has-back', !!par); }
 
     document.querySelectorAll('.nav-item[data-view], .tab[data-view]').forEach(function (b) {
@@ -2582,6 +2593,7 @@
         case 'dashboard': if (window.isGizi()) gzHome(!!(opts && opts.animate)); else renderDashboard(); break;
         case 'gizi-menu': gzMenu(!!(opts && opts.animate)); break;
         case 'gizi-jadwal': kgPage(!!(opts && opts.animate)); break;
+        case 'gizi-uang': gzuPage(!!(opts && opts.animate)); break;
         case 'gizi-me': gzMe(); break;
         case 'calendar': renderSchedule(); break;
         case 'clients': renderClients(); break;
@@ -6050,9 +6062,17 @@
     }).join('') : '<p class="li-sub" style="padding:16px;text-align:center">Paket tidak ditemukan</p>';
     list.innerHTML = html;
   }
+  // Paket latihan + gizi: dietisien ikut dipilih (Fase AT).
+  function memberDietField(p) {
+    const on = !!p && p.jenis === 'keduanya', who = (window.dietitians || []).filter(d => d.aktif !== false), el = $('member-diet'), m = window.members.find(x => String(x.phone).replace(/\D/g, '').replace(/^62/, '') === String($('member-phone').value)) || {};
+    $('member-diet-f').classList.toggle('hide', !on);
+    el.required = on;
+    if (on) setHTML(el, (who.length === 1 ? '' : '<option value="">Pilih dietisien</option>') + who.map(d => '<option value="' + h(d.id) + '"' + (d.id === ((m.gizi && m.gizi.dietitianId) || m.dietitianId) ? ' selected' : '') + '>' + h(d.name + (d.title ? ', ' + d.title : '')) + '</option>').join(''));
+  }
   window.populateMemberPackageOptions = function (prefix, id) {
     $(prefix + '-package').value = id || '';
     const p = window.priceListData.find(x => String(x.id) === String(id));
+    if (prefix === 'member') memberDietField(p);
     const label = $(prefix + '-package-label');
     label.textContent = p ? p.namaPaket : 'Tanpa paket / custom';
     label.classList.toggle('muted', !p);
@@ -6139,6 +6159,7 @@
       packageId: $('member-package').value || '',
       coachId: $('member-coach').value || ''
     };
+    if (!$('member-diet-f').classList.contains('hide')) data.dietitianId = $('member-diet').value;
     if (!$('member-email-f').classList.contains('hide') && $('member-email').value.trim()) data.email = $('member-email').value.trim().toLowerCase();   // Fase AM
     const done = busy(e.target.querySelector('button[type=submit]'), 'Menyimpan…');
     adminCall('addMember', data).then(function (res) {
@@ -6148,6 +6169,7 @@
       data.packageName = res.packageName || '';
       data.preferredCoachId = res.coachId || '';
       data.preferredCoachName = res.coachName || '';
+      if (res.gizi) data.gizi = res.gizi;
       if (res.totalSessions) data.totalSessions = res.totalSessions;
       data.lastActivityDate = todayStr;
       const idx = window.members.findIndex(m => String(m.id) === String(res.id));
@@ -9712,7 +9734,7 @@
     const coach = (window.coaches || []).find(c => String(c.id) === String(me.preferredCoachId));
     return window.coachWa(coach && coach.phone);
   }
-  function renewName(r) { return [r.packageName, r.giziName].filter(Boolean).join(' + ') || 'paket'; }
+  function renewName(r) { return [r.packageName, r.giziName === r.packageName ? '' : r.giziName].filter(Boolean).join(' + ') || 'paket'; }
   function renewText(r) {
     const me = window.publicLoggedMember || {}, cost = (Number(r.harga) || 0) + (Number(r.hargaGizi) || 0);
     return 'Halo Coach, saya ' + (me.name || '') + '. Saya mau ' + (r.giziName && !r.packageName ? 'ambil' : 'perpanjang') + ' paket ' + renewName(r) + (cost ? ' (' + formatRp(cost) + ')' : '') + '.' +
@@ -12045,7 +12067,7 @@
       // Simpanan keuangan sedang berjalan: layar (optimistic) lebih baru dari jawaban ini. Ambil lagi setelah antrean kosong.
       if (window.wqStale(snap)) { window.wqOnIdle('fin-page', function () { finLoad({ force: true }); }); return; }
       fin.ovs[finMk(r.year, r.month)] = r.overview;
-      fin.data = { from: r.from, bills: r.bills, payments: r.payments || [], expenses: r.expenses || [], recurring: r.recurring || [], claims: r.claims || [], dueDays: r.dueDays == null ? 3 : r.dueDays, cats: r.cats || [], methods: r.methods || [], pay: r.pay || null, analysis: r.analysis || null, target: r.target || 0 };   // Gelombang 5: analysis (part 38)
+      fin.data = { from: r.from, bills: r.bills, payments: r.payments || [], expenses: r.expenses || [], recurring: r.recurring || [], claims: r.claims || [], dietPay: r.dietPay || [], dueDays: r.dueDays == null ? 3 : r.dueDays, cats: r.cats || [], methods: r.methods || [], pay: r.pay || null, analysis: r.analysis || null, target: r.target || 0 };   // Gelombang 5: analysis (part 38)
       fin.cats = fin.data.cats;
       if (fin.data.methods.length) fin.methods = fin.data.methods;
       fin.portal = !!r.portalVisible;
@@ -23784,7 +23806,8 @@ window.trDeep = function trDeep(v) {
       { k: 'cek', ic: 'file-check', t: 'Cek bukti bayar', list: d.claims || [], sum: sum(d.claims || [], 'amount') },
       { k: 'late', ic: 'alarm-clock', t: 'Telat', list: late, sum: sum(late, 'remaining') },
       { k: 'due', ic: 'calendar-clock', t: 'Jatuh tempo minggu ini', list: due, sum: sum(due, 'remaining') },
-      { k: 'renew', ic: 'repeat', t: 'Perpanjangan', list: renew, sum: a ? a.renew.total : 0 }
+      { k: 'renew', ic: 'repeat', t: 'Perpanjangan', list: renew, sum: a ? a.renew.total : 0 },
+      gzuJob()
     ].filter(function (j) { return j.list.length; });
   }
   function frJob(k) { return (frJobs() || []).filter(function (j) { return j.k === k; })[0] || null; }
@@ -23903,6 +23926,7 @@ window.trDeep = function trDeep(v) {
     if (j.k === 'cek') return row('window.frAct(\'cek\',\'' + id + '\')', x.name, h([x.packageName, finDay(String(x.at).slice(0, 10))].filter(Boolean).join(' · ')), x.amount, '<span class="btn btn-primary btn-sm">Cek</span>');
     if (j.k === 'renew') return row('window.frAct(\'renew\',\'' + id + '\')', x.name, h(x.packageName || 'Paket') + ' · ' + (x.left > 0 ? 'sisa ' + x.left + ' sesi' : '<span class="fin-late">habis</span>'), x.price,
       act('message-circle', 'WhatsApp ' + first, 'window.fanWa(\'' + id + '\')') + act('repeat', 'Perpanjang ' + first, 'window.frAct(\'renew\',\'' + id + '\')'));
+    if (j.k === 'diet') return row('window.gzuPay(\'' + h(x.id) + '\')', x.name, x.list.length + ' paket sudah lunas', x.amount, '<span class="btn btn-primary btn-sm">Bayar</span>');
     return frBillRow(x);
   }
   function frWhoHtml(j) {
@@ -24078,6 +24102,7 @@ window.trDeep = function trDeep(v) {
     if (c) out.push(['compare', 'scale', 'Dibanding bulan lalu', finPct(c.now[0], c.was[0])]);
     if (a) out.push(['cash', 'banknote', 'Kas ' + a.forecast.days + ' hari', frRpS(a.forecast.net)], ['client', 'users', 'Nilai klien', a.clients.total ? a.clients.topShare + '%' : '–'], ['pack', 'package', 'Paket terlaris', a.clients.packs.length ? a.clients.packs[0].count + '×' : '–']);
     if (o) out.push(['cost', 'wallet', 'Pengeluaran', frRpS(o.keluar)], ['share', 'handshake', 'Bagi hasil coach', frRpS(o.coachShare.reduce(function (s, x) { return s + (x.amount || 0); }, 0))]);
+    if (gzuRows().length) out.push(['diet', 'salad', 'Bagian dietisien', frRpS(gzuOwed())]);
     out.push(['export', 'download', 'Ekspor CSV', '']);
     return out;
   }
@@ -24120,6 +24145,7 @@ window.trDeep = function trDeep(v) {
         return '<div class="hbar"><span class="li-sub">' + h(x.name) + ' · ' + p + '%</span><b class="num">' + h(frRp(x.sum)) + '</b><div class="hbar-track"><div style="height:100%;width:' + p + '%;background:var(--fg)"></div></div></div>';
       }).join(''));
     }
+    if (k === 'diet') return gzuReport();
     if (k === 'share') {
       if (!o) return wait;
       const l = o.coachShare;
@@ -26339,7 +26365,7 @@ window.trDeep = function trDeep(v) {
   function gzMe() {
     const me = Object.assign({ name: (window.adminMe && window.adminMe.name) || '', title: '', phone: '' }, (gzHub && gzHub.me) || {}), ln = (ic, v) => v ? '<p class="gz-ic">' + icon(ic) + h(v) + '</p>' : '';
     setHTML('view-gizi-me', gzHead('Profil') + '<div class="gzp"><section class="card-ink gfx-kontur gzh-top"><div class="gzp-id">' + avatar('', me.name, 'lg') + '<div class="grow"><b>' + h(me.name) + '</b>' + ln('award', me.title) + ln('phone', me.phone && '+' + String(me.phone).replace(/\D/g, '')) + '</div>' + tipBtn('gzp-tip', 'akun') + '</div>' + tipText('gzp-tip', 'Nama, gelar, nomor WhatsApp dan PIN diubah oleh pemilik akun.') + gzStats() + '</section>' +
-      '<section class="gzp-b">' + window.pushWrapHtml() + '<div class="seg" id="theme-seg-gz" role="radiogroup" aria-label="Tema"></div>' + rgB('btn-outline btn-block', 'log-out', 'Keluar', 'window.logoutCurrent()', 'gzp-out') + '</section></div>');
+      '<section class="gzp-b"><button type="button" class="gzh-r gzu-go only-mobile" onclick="window.navigate(\'gizi-uang\')"><i>' + icon('wallet') + '</i><span class="grow"><b>Keuangan</b></span>' + icon('chevron-right') + '</button>' + window.pushWrapHtml() + '<div class="seg" id="theme-seg-gz" role="radiogroup" aria-label="Tema"></div>' + rgB('btn-outline btn-block', 'log-out', 'Keluar', 'window.logoutCurrent()', 'gzp-out') + '</section></div>');
     renderThemeSeg();
   }
 
@@ -26692,12 +26718,13 @@ window.trDeep = function trDeep(v) {
   // Latihan atau Gizi → kartu paket (tab kategori seperti halaman Paket) → coach / dietisien → ringkasan → WhatsApp.
   // Gizi hanya muncul bila server mengirim dietisien (window.pubDiet) dan ada paket berjenis gizi; akun lain hanya melihat Latihan.
   window.pubDiet = window.pubDiet || [];
-  const BP_K = { latihan: { t: 'Latihan', ic: 'dumbbell', who: 'Coach' }, gizi: { t: 'Gizi', ic: 'salad', who: 'Dietisien' } };
+  const BP_K = { latihan: { t: 'Latihan', ic: 'dumbbell', who: 'Coach' }, gizi: { t: 'Gizi', ic: 'salad', who: 'Dietisien' }, keduanya: { t: 'Keduanya', ic: 'layers', who: '' } };
+  const bpNeeds = k => k === 'keduanya' ? ['latihan', 'gizi'] : [k];   // paket gabungan: satu harga, coach dan dietisien
   const bp = { on: '', step: 'paket', kind: 'latihan', pk: {}, who: {}, cat: {}, page: 'latihan' };
   function bpGiziOnly() { const m = window.publicLoggedMember; return ui.mode === 'public' && !!(m && m.giziOnly); }
-  const bpKindOf = p => p && p.jenis === 'gizi' ? 'gizi' : 'latihan';
+  const bpKindOf = p => p && BP_K[p.jenis] ? p.jenis : 'latihan';
   function bpPkgs(kind) { return (window.priceListData || []).filter(p => p && p.aktif !== false && bpKindOf(p) === kind); }
-  function bpKinds() { return ['latihan', 'gizi'].filter(k => bpPkgs(k).length && (k === 'latihan' || (window.pubDiet || []).length)); }
+  function bpKinds() { return ['latihan', 'gizi', 'keduanya'].filter(k => bpPkgs(k).length && (k === 'latihan' || (window.pubDiet || []).length)); }
   const bpPkg = id => (window.priceListData || []).find(p => String(p.id) === String(id) && p.aktif !== false) || null;
   const bpMine = p => String(p.id) === String((window.publicLoggedMember || {}).packageId || '-');
   const bpFull = p => classFull(p) && !(bp.on === 'renew' && bpMine(p));
@@ -26708,7 +26735,7 @@ window.trDeep = function trDeep(v) {
   const bpCap = s => { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); };
   function pkgSub(p) {
     if (bpKindOf(p) === 'gizi') return [p.durasi || '1 Bulan', p.jumlahSesi ? p.jumlahSesi + ' konsultasi' : ''].filter(Boolean).join(' · ');
-    return (p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Sesi fleksibel') + (p.durasi ? ' · ' + p.durasi : '');
+    return (p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Sesi fleksibel') + (p.konsultasi ? ' · ' + p.konsultasi + ' konsultasi' : '') + (p.durasi ? ' · ' + p.durasi : '');
   }
 
   // Satu bentuk kartu paket untuk halaman Paket dan lembar pilih. o.pick = di dalam lembar (tombol jadi Pilih / Dipilih).
@@ -26730,7 +26757,7 @@ window.trDeep = function trDeep(v) {
   // Dua lapis pilihan: Latihan | Gizi (bila ada), lalu tab kategori. fn = nama fungsi window untuk ganti jenis / kategori.
   function bpTabs(kind, cat, fnKind, fnCat, id) {
     const kinds = bpKinds(), cats = bpCats(kind);
-    return (kinds.length > 1 ? '<div class="bp-kind" role="group" aria-label="Jenis paket">' + kinds.map(k => '<button type="button" data-kind="' + k + '" aria-pressed="' + (k === kind) + '" onclick="window.' + fnKind + '(\'' + k + '\')">' +
+    return (kinds.length > 1 ? '<div class="bp-kind' + (kinds.length > 2 ? ' tiga' : '') + '" role="group" aria-label="Jenis paket">' + kinds.map(k => '<button type="button" data-kind="' + k + '" aria-pressed="' + (k === kind) + '" onclick="window.' + fnKind + '(\'' + k + '\')">' +
       icon(BP_K[k].ic) + '<b>' + BP_K[k].t + '</b>' + (bp.on && bp.pk[k] ? icon('check', 'class="ok"') : '') + '</button>').join('') + '</div>' : '') +
       (cats.length > 1 ? '<div class="seg ink seg-scroll" id="' + id + '"><span class="seg-thumb"></span>' + cats.map(c => '<button type="button" class="cat-btn' + (c === cat ? ' active' : '') + '" data-category="' + h(c) + '" onclick="window.' + fnCat + '(this.getAttribute(\'data-category\'))">' + h(bpCap(c)) + '</button>').join('') + '</div>' : '');
   }
@@ -26776,14 +26803,15 @@ window.trDeep = function trDeep(v) {
     Object.assign(bp, { on: on, step: 'paket', kind: p ? bpKindOf(p) : bpKinds()[0] || 'latihan', pk: {}, who: {}, cat: {} });
     if (p && !bpFull(p)) { bp.pk[bp.kind] = String(p.id); bp.cat[bp.kind] = p.kategori; }
   }
-  const bpPicked = () => ['latihan', 'gizi'].filter(k => bp.pk[k] && bpPkg(bp.pk[k]));
+  const bpPicked = () => ['latihan', 'gizi', 'keduanya'].filter(k => bp.pk[k] && bpPkg(bp.pk[k]));
+  const bpRoles = () => [].concat.apply([], bpPicked().map(bpNeeds));
   function bpOrder() {
-    const ks = bpPicked(), row = k => bpPkg(bp.pk[k]), g = ks.indexOf('gizi') !== -1, l = ks.indexOf('latihan') !== -1;
+    const ks = bpPicked(), row = k => bpPkg(bp.pk[k]), rl = bpRoles(), g = rl.indexOf('gizi') !== -1, l = rl.indexOf('latihan') !== -1, both = ks[0] === 'keduanya' ? 'keduanya' : '';
     const cw = l && bpMany('latihan') ? bpWho('latihan') : null, gw = g ? bpWho('gizi') : null;
     return {
-      packageId: l ? row('latihan').id : '', coachId: cw ? String(cw.id) : '', gizi: g ? { packageId: row('gizi').id, dietitianId: gw ? gw.id : '' } : null,
+      packageId: l ? row(both || 'latihan').id : '', coachId: cw ? String(cw.id) : '', gizi: g ? { packageId: row(both || 'gizi').id, dietitianId: gw ? gw.id : '' } : null,
       dietitianName: gw ? gw.name : '', name: ks.map(k => row(k).namaPaket).join(' + '), total: ks.reduce((a, k) => a + (Number(row(k).harga) || 0), 0),
-      lines: ks.map(function (k) { const w = k === 'gizi' ? gw : cw; return BP_K[k].t + ': ' + row(k).namaPaket + ' (' + pkgSub(row(k)) + ')' + (w ? '\n' + BP_K[k].who + ': ' + w.name : ''); })
+      lines: ks.map(function (k) { return (both ? 'Paket' : BP_K[k].t) + ': ' + row(k).namaPaket + ' (' + pkgSub(row(k)) + ')' + bpNeeds(k).map(function (x) { const w = x === 'gizi' ? gw : cw; return w ? '\n' + BP_K[x].who + ': ' + w.name : ''; }).join(''); })
     };
   }
   function bpPersonHtml(kind, w) {
@@ -26793,20 +26821,20 @@ window.trDeep = function trDeep(v) {
       (rt && rt.avg ? '<span class="bp-star">' + icon('star') + h(String(Math.round(rt.avg * 10) / 10).replace('.', ',')) + '</span>' : '') + '</span><i class="bp-dot">' + (on ? icon('check') : '') + '</i></button>';
   }
   function bpSumHtml() {
-    const ks = bpPicked(), o = bpOrder(), more = bpKinds().find(k => ks.indexOf(k) === -1), g = (window.publicLoggedMember || {}).gizi;
+    const ks = bpPicked(), o = bpOrder(), more = ks[0] === 'keduanya' ? '' : bpKinds().find(k => k !== 'keduanya' && ks.indexOf(k) === -1), g = (window.publicLoggedMember || {}).gizi;
     const cur = more === 'gizi' ? g && g.status === 'aktif' && g.sisa > 7 : bp.on === 'renew' && !bpGiziOnly();   // yang masih berjalan tidak ditawarkan lagi
     return ks.map(function (k) {
-      const p = bpPkg(bp.pk[k]), w = bpWho(k);
+      const p = bpPkg(bp.pk[k]);
       return '<section class="card bp-sum" data-kind="' + k + '"><div class="bp-sum-h"><span class="avatar ink" style="border-radius:14px">' + icon(BP_K[k].ic) + '</span><div class="grow"><b>' + h(p.namaPaket) + '</b><span class="li-sub">' + h(pkgSub(p)) + '</span></div>' +
         (ks.length > 1 ? '<button type="button" class="icon-btn plain" aria-label="Hapus ' + h(p.namaPaket) + '" onclick="window.bpDrop(\'' + k + '\')">' + icon('x') + '</button>' : '') + '</div>' +
         '<div class="bp-sum-r"><b class="num bp-price">' + h(formatRp(p.harga)) + '</b><button type="button" class="link-btn" onclick="window.bpGo(\'paket\',\'' + k + '\')">Ganti paket</button></div>' +
-        (w ? '<div class="bp-sum-r">' + avatar(w.photo, w.name, 'sm') + '<span class="grow">' + h(bpWhoName(k, w)) + '</span>' + (bpMany(k) ? '<button type="button" class="link-btn" onclick="window.bpGo(\'orang\',\'' + k + '\')">Ganti</button>' : '') + '</div>' : '') + '</section>';
+        bpNeeds(k).map(function (x) { const w = bpWho(x); return w ? '<div class="bp-sum-r">' + avatar(w.photo, w.name, 'sm') + '<span class="grow">' + h(bpWhoName(x, w)) + '</span>' + (bpMany(x) ? '<button type="button" class="link-btn" onclick="window.bpGo(\'orang\')">Ganti</button>' : '') + '</div>' : ''; }).join('') + '</section>';
     }).join('') + (more && !cur ? '<button type="button" class="bp-add" onclick="window.bpGo(\'paket\',\'' + more + '\')">' + icon('plus') + 'Tambah paket ' + BP_K[more].t + '</button>' : '') +
       '<div class="bp-total"><span>Total</span><b class="num">' + h(formatRp(o.total)) + '</b></div>';
   }
   function bpDraw(keep) {
     const at = bpHost(), body = $(at + '-body'), foot = $(at + '-foot'), y = keep ? body.scrollTop : 0, ks = bpPicked(), o = bpOrder(), reg = bp.on === 'reg';
-    const many = ks.filter(bpMany), head = { paket: 'Pilih paket', orang: many.length === 2 ? 'Pilih coach & dietisien' : many[0] === 'gizi' ? 'Pilih dietisien' : 'Pilih coach', ringkas: 'Ringkasan' }[bp.step];
+    const many = bpRoles().filter(bpMany), head = { paket: 'Pilih paket', orang: many.length === 2 ? 'Pilih coach & dietisien' : many[0] === 'gizi' ? 'Pilih dietisien' : 'Pilih coach', ringkas: 'Ringkasan' }[bp.step];
     if (reg) $('reg-x-title').textContent = 'Langkah 2 dari 5 · ' + head;
     else $('renew-title').textContent = bp.step === 'ringkas' && ks.length === 1 && bpRenewing(ks[0]) ? 'Perpanjang paket' : head;
     const sh = $(reg ? 'sheet-reg' : 'sheet-renew');
@@ -26816,12 +26844,12 @@ window.trDeep = function trDeep(v) {
     if (bp.step === 'paket') {
       const cat = bpCat(bp.kind), list = bpPkgs(bp.kind).filter(p => p.kategori === cat || !cat);
       html = '<div class="bp-tabs">' + bpTabs(bp.kind, cat, 'bpTab', 'bpCatPick', 'bp-cats') + '</div><div class="bp-cards" id="bp-list">' +
-        (list.length ? list.map((p, i) => pkgCardHtml(p, i, list.length, { pick: true, on: String(p.id) === bp.pk[bp.kind], mine: bp.on === 'renew' && (bpMine(p) || bpRenewing('gizi', p.id)) })).join('') : emptyState('package', 'Belum ada paket', '')) + '</div>';
+        (list.length ? list.map((p, i) => pkgCardHtml(p, i, list.length, { pick: true, on: String(p.id) === bp.pk[bp.kind], mine: bp.on === 'renew' && (bpMine(p) || (bpKindOf(p) === 'gizi' && bpRenewing('gizi', p.id))) })).join('') : emptyState('package', 'Belum ada paket', '')) + '</div>';
     } else if (bp.step === 'orang') {
       html = many.map(k => '<div class="bp-grp" data-kind="' + k + '">' + (many.length > 1 ? '<p class="px-eyebrow">' + icon(BP_K[k].ic) + BP_K[k].who + '</p>' : '') + '<div class="bp-people">' + bpPeople(k).map(w => bpPersonHtml(k, w)).join('') + '</div></div>').join('');
     } else html = bpSumHtml();
     setHTML(body, html);
-    const back = bp.step === 'paket' ? (reg ? 'window.regGo(1)' : '') : "window.bpGo('" + (bp.step === 'ringkas' && ks.some(bpMany) ? 'orang' : 'paket') + "')";
+    const back = bp.step === 'paket' ? (reg ? 'window.regGo(1)' : '') : "window.bpGo('" + (bp.step === 'ringkas' && many.length ? 'orang' : 'paket') + "')";
     const go = bp.step !== 'ringkas' ? '<button type="button" class="btn btn-primary btn-lg" id="bp-next" onclick="window.bpNext()">Lanjut</button>'
       : reg ? '<button type="button" class="btn btn-primary btn-lg" id="reg-x-next" onclick="window.regNext()">Daftar</button>'
       : '<button type="button" class="btn btn-primary btn-lg" id="renew-go" onclick="window.renewGo()">' + icon('message-circle') + (ks.length === 1 && bpRenewing(ks[0]) ? 'Perpanjang' : 'Beli') + '</button>';
@@ -26835,12 +26863,12 @@ window.trDeep = function trDeep(v) {
   const bpErr = t => { const e = $(bp.on === 'reg' ? 'reg-x-err' : 'renew-err'); if (e) e.textContent = t; };
   window.bpTab = function (k) { bp.kind = k; bpDraw(); };
   window.bpCatPick = function (c) { bp.cat[bp.kind] = c; bpDraw(); };
-  window.bpPick = function (id) { const k = bp.kind; bp.pk[k] = bp.pk[k] === String(id) ? '' : String(id); bpDraw(true); };
+  window.bpPick = function (id) { const k = bp.kind; bp.pk[k] = bp.pk[k] === String(id) ? '' : String(id); (k === 'keduanya' ? ['latihan', 'gizi'] : ['keduanya']).forEach(x => { bp.pk[x] = ''; }); bpDraw(true); };
   window.bpWhoPick = function (k, id) { bp.who[k] = String(id); bpDraw(true); };
   window.bpDrop = function (k) { bp.pk[k] = ''; bpDraw(); };
   window.bpGo = function (step, kind) { bp.step = step; if (kind) bp.kind = kind; bpDraw(); };
   window.bpNext = function () {
-    const ks = bpPicked(), miss = ks.find(k => bpMany(k) && !bpWho(k));
+    const ks = bpPicked(), miss = bpRoles().find(k => bpMany(k) && !bpWho(k));
     if (!ks.length) { bpErr('Pilih paket dulu.'); return; }
     if (bp.step === 'orang' && miss) { bpErr(miss === 'gizi' ? 'Pilih dietisien dulu.' : 'Pilih coach dulu.'); return; }
     bp.step = miss ? 'orang' : 'ringkas'; bpDraw();
@@ -26849,18 +26877,17 @@ window.trDeep = function trDeep(v) {
   // ── Perpanjang / beli dari portal ──
   // Tanpa pilihan: langsung ringkasan paket sekarang (satu ketukan). preId = paket dari halaman Paket. kind 'gizi' = perpanjang paket gizi.
   window.openRenewSheet = function (preId, kind) {
-    const me = window.publicLoggedMember || {}, r = window.myRenewal && window.myRenewal.status === 'menunggu' ? window.myRenewal : null, g = me.gizi;
+    const me = window.publicLoggedMember || {}, wt = bpWaiting(), r = wt && !wt.packageId && !wt.hargaGizi ? null : wt, g = me.gizi;   // sisa gizi dari paket gabungan sudah ditagih: tidak diminta ulang
     bpStart('renew', typeof preId === 'object' ? '' : preId);
     if (me.preferredCoachId) bp.who.latihan = String(me.preferredCoachId);
     if (g || me.dietitianId) bp.who.gizi = String((g && g.dietitianId) || me.dietitianId);
-    const put = (k, id) => { const p = id && bpPkg(id); if (p && bpKindOf(p) === k && !bpFull(p) && !bp.pk[k]) { bp.pk[k] = String(p.id); bp.cat[k] = p.kategori; } };
+    const put = (k, id) => { const p = id && bpPkg(id), pk = bpKindOf(p); if (p && (pk === k || pk === 'keduanya') && !bpFull(p) && !bp.pk[pk] && !bp.pk.keduanya) { if (pk === 'keduanya') bp.pk = {}; bp.pk[pk] = String(p.id); bp.cat[pk] = p.kategori; if (pk !== k) bp.kind = pk; } };
     if (r) { put('latihan', r.packageId); put('gizi', r.giziId); if (r.dietitianId) bp.who.gizi = String(r.dietitianId); }   // permintaan yang menunggu diganti, jadi isinya ikut
     if (!preId) {
       const k = kind || (bpGiziOnly() ? 'gizi' : 'latihan');
       if (bpKinds().indexOf(k) !== -1) { bp.kind = k; put(k, k === 'gizi' ? g && g.packageId : me.packageId); }
     }
-    const ks = bpPicked();
-    bp.step = !bp.pk[bp.kind] ? 'paket' : ks.some(k => bpMany(k) && !bpWho(k)) ? 'orang' : 'ringkas';
+    bp.step = !bp.pk[bp.kind] ? 'paket' : bpRoles().some(k => bpMany(k) && !bpWho(k)) ? 'orang' : 'ringkas';
     bpDraw();
     openSheet('sheet-renew');
   };
@@ -26870,7 +26897,7 @@ window.trDeep = function trDeep(v) {
     // Optimis: langsung "Menunggu konfirmasi" dan tombol WhatsApp muncul; server menyusul.
     const prev = window.myRenewal, draw = function () { renderRenewSlot(); if (window.currentView === 'public-pack') window.renderPublicPack(); };
     const req = { id: '', status: 'menunggu', packageId: lp ? lp.id : '', packageName: lp ? lp.namaPaket : '', harga: lp ? lp.harga : 0, coachId: o.coachId };
-    if (gp) Object.assign(req, { giziId: gp.id, giziName: gp.namaPaket, hargaGizi: gp.harga, dietitianId: o.gizi.dietitianId, dietitianName: o.dietitianName });
+    if (gp) Object.assign(req, { giziId: gp.id, giziName: gp.namaPaket, hargaGizi: gp === lp ? 0 : gp.harga, dietitianId: o.gizi.dietitianId, dietitianName: o.dietitianName });
     window.myRenewal = req;
     window.closeModal(); draw();
     const coach = (window.coaches || []).find(c => String(c.id) === o.coachId);
@@ -27316,5 +27343,108 @@ window.trDeep = function trDeep(v) {
     gzxOpen('Konsultasi gizi', kgBig(x) + (x.gizi ? '<p class="gz-ic kg-way">' + icon('user-round') + h(x.gizi) + '</p>' : '') + '<p class="gz-ic kg-way">' + icon(KG_WAY[x.cara][0]) + h(x.tempat || KG_WAY[x.cara][1]) + '</p><div class="ag-tiles two kg-t">' + t.join('') + '</div>');
   };
   window.kgMap = function (id) { const x = kgMineList0().find(y => y.id === id); if (x) window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(x.tempat), '_blank', 'noopener'); };
+
+  // ── Fase AT gelombang 6 bagian 3 (T-3888): bagian dietisien. Server: src/BagianDietisien.gs ─────────────────────────────
+  // Pemilik: pekerjaan "Bagian dietisien" di Keuangan + laporannya + "Sudah dibayar". Dietisien: halaman Keuangan sendiri (hanya bagiannya).
+  const GZU = { siap: ['hand-coins', 'Belum dibayar'], tunggu: ['hourglass', 'Menunggu klien'], dibayar: ['check', 'Sudah dibayar'] };
+  const gzuSum = l => l.reduce((n, x) => n + (x.amount || 0), 0), gzuDay = d => d ? fmtDate(new Date(d + 'T00:00:00'), { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const gzuRows = () => (fin.data && Array.isArray(fin.data.dietPay) ? fin.data.dietPay : []);
+  const gzuFind = id => gzuRows().find(x => x.id === id);
+
+  // Satu baris per dietisien: yang tagihannya sudah lunas dan belum dibayar.
+  function gzuJob() {
+    const by = {};
+    gzuRows().forEach(x => { if (x.status === 'siap' && x.amount > 0) (by[x.dietitianId] = by[x.dietitianId] || { id: x.dietitianId, name: x.dietitianName, list: [] }).list.push(x); });
+    const list = Object.keys(by).map(k => Object.assign(by[k], { amount: gzuSum(by[k].list) })).sort((a, b) => b.amount - a.amount);
+    return { k: 'diet', ic: 'salad', t: 'Bagian dietisien', list: list, sum: gzuSum(list) };
+  }
+  const gzuOwed = () => gzuJob().sum;
+  function gzuIcon(st) { return '<i class="gzu-i ' + st + '">' + icon(GZU[st][0]) + '</i>'; }
+  // Laporan: satu kartu per dietisien, baris per paket.
+  function gzuReport() {
+    const by = {}, l = gzuRows();
+    if (!l.length) return '<section class="card-flat fan-card"><p class="fan-k">Bagian dietisien</p><p class="li-sub">Belum ada paket gizi yang terjual.</p></section>';
+    l.forEach(x => (by[x.dietitianId] = by[x.dietitianId] || []).push(x));
+    const ord = { siap: 0, tunggu: 1, dibayar: 2 };
+    return Object.keys(by).map(function (k, i) {
+      const r = by[k].slice().sort((a, b) => ord[a.status] - ord[b.status]), ready = r.filter(x => x.status === 'siap' && x.amount > 0), owe = gzuSum(ready);
+      const row = x => '<button type="button" class="gzu-r" ' + (x.status === 'dibayar' ? 'disabled' : 'onclick="window.gzuCut(\'' + h(x.id) + '\')"') + ' aria-label="' + h(x.client + ', ' + x.packageName + ', ' + GZU[x.status][1] + (x.status === 'dibayar' ? '' : ', ubah bagian')) + '">' + gzuIcon(x.status) +
+        '<span class="grow"><b class="truncate">' + h(x.client || '(Tanpa nama)') + '</b><span class="truncate">' + h(x.packageName) + '</span></span>' + (x.amount ? '<b class="num">' + h(frRp(x.amount)) + '</b>' : '<span class="gzu-isi">Isi</span>') + '</button>';
+      const paid = r.filter(x => x.status === 'dibayar'), open = r.filter(x => x.status !== 'dibayar');
+      return '<section class="card-flat gzu-c"><header>' + avatar('', by[k][0].dietitianName) + '<div class="grow"><b class="truncate">' + h(by[k][0].dietitianName) + '</b><span class="num">' + h(frRp(owe)) + '</span></div>' + (owe ? '<button type="button" class="btn btn-primary" onclick="window.gzuPay(\'' + h(k) + '\')">Bayar</button>' : icon('circle-check', 'aria-label="Tidak ada yang belum dibayar"')) + (i ? '' : tipBtn('gzu-tip', 'bagian dietisien')) + '</header>' +
+        (i ? '' : tipText('gzu-tip', 'Bagian dietisien siap dibayar setelah tagihan klien lunas. Jam pasir: klien belum lunas. Ketuk satu baris untuk mengubah jumlahnya.')) +
+        open.map(row).join('') + (paid.length ? '<details class="gzu-p"' + (open.length ? '' : ' open') + '><summary>' + icon('check') + '<span class="grow">Sudah dibayar</span><b class="num">' + h(frRp(gzuSum(paid))) + '</b>' + icon('chevron-down') + '</summary>' + paid.map(row).join('') + '</details>' : '') + '</section>';
+    }).join('');
+  }
+
+  // Lembar bayar: semua terpilih; ketuk satu baris untuk menunda.
+  let gzuP = null;
+  window.gzuPay = function (did) {
+    const j = gzuJob().list.find(x => x.id === did);
+    if (!j) return;
+    const from = frSheetOn();
+    gzuP = { id: did, name: j.name, list: j.list, off: {} };
+    if (from) ui.sheetReturn = 'sheet-fin-job';
+    gzxOpen('Bayar ' + j.name, '<p class="gzu-big num" id="gzu-sum" aria-live="polite"></p><div class="gzu-l">' + j.list.map(x => '<button type="button" class="gzu-r" aria-pressed="true" data-id="' + h(x.id) + '" onclick="window.gzuPick(this)"><i class="gzu-ck">' + icon('check') + '</i><span class="grow"><b class="truncate">' + h(x.client) + '</b><span class="truncate">' + h(x.packageName) + '</span></span><b class="num">' + h(finRp(x.amount)) + '</b></button>').join('') + '</div>' +
+      '<div class="two"><div class="field"><label class="label" for="gzu-date">Tanggal</label><input class="input" type="date" id="gzu-date" value="' + finToday() + '" max="' + finToday() + '"></div><div class="field"><label class="label" for="gzu-method">Metode</label><select class="select" id="gzu-method">' + fin.methods.map(m => '<option' + (m === 'Transfer bank' ? ' selected' : '') + '>' + h(m) + '</option>').join('') + '</select></div></div>',
+      '<button type="button" class="btn btn-primary btn-lg btn-block" id="gzu-go" onclick="window.gzuPaySend()">' + icon('check') + 'Sudah dibayar</button>');
+    gzuTotal();
+  };
+  const gzuPicked = () => gzuP.list.filter(x => !gzuP.off[x.id]);
+  function gzuTotal() { $('gzu-sum').textContent = finRp(gzuSum(gzuPicked())); $('gzu-go').disabled = !gzuPicked().length; }
+  window.gzuPick = function (b) { const id = b.dataset.id, off = gzuP.off[id] = !gzuP.off[id]; b.setAttribute('aria-pressed', String(!off)); gzuTotal(); };
+  window.gzuPaySend = function () {
+    const l = gzuPicked().map(x => gzuFind(x.id)).filter(Boolean), sum = gzuSum(l), date = $('gzu-date').value || finToday(), method = $('gzu-method').value;
+    if (!l.length) return;
+    const was = l.map(x => [x.status, x.tanggal]), tmp = window.tmpId();
+    l.forEach(x => { x.status = 'dibayar'; x.tanggal = date; });
+    const undoE = finExpLocal({ amount: sum, date: date, category: 'Dietisien', method: method, note: 'Bagian ' + gzuP.name }, tmp);
+    optimistic({ q: { mode: 'admin', fn: 'payDietitian', args: [{ ids: l.map(x => x.id), date: date, method: method }], tmp: tmp }, sheet: true, ok: finRp(sum) + ' tercatat sebagai pengeluaran.', label: 'Bayar dietisien',
+      then: function () { window.finRefresh(); }, undo: function () { l.forEach((x, i) => { x.status = was[i][0]; x.tanggal = was[i][1]; }); if (undoE) undoE(); finPaint(); } });
+    finCacheSave(); finPaint();
+  };
+  window.gzuCut = function (id) {
+    const x = gzuFind(id);
+    if (!x) return;
+    gzxOpen('Bagian dietisien', '<div><p class="li-title">' + h(x.client) + '</p><p class="li-sub">' + h(x.packageName) + ' · ' + h(x.dietitianName) + '</p></div><div class="field"><label class="label" for="gzu-cut">Bagian untuk paket ini</label><div class="input-affix"><span class="affix">' + 'Rp' + '</span><input class="input num" type="text" inputmode="numeric" id="gzu-cut" autocomplete="off" placeholder="0" value="' + (x.amount ? h(moneyEdit(x.amount)) : '') + '" oninput="window.finFmt(this)"></div><p class="hint err-msg" id="gzu-cut-err" role="alert" style="display:block"></p></div>',
+      '<button type="button" class="btn btn-primary btn-lg btn-block" onclick="window.gzuCutSave(\'' + h(id) + '\')">Simpan</button>');
+  };
+  window.gzuCutSave = function (id) {
+    const x = gzuFind(id), v = finNum($('gzu-cut').value) || 0, was = x ? x.amount : 0, b = x && finBillById(x.billId);
+    if (!x) return;
+    if (b && v > b.total) { $('gzu-cut-err').textContent = 'Tidak boleh lebih dari harga paket.'; return; }
+    x.amount = v;
+    optimistic({ q: { mode: 'admin', fn: 'setDietitianCut', args: [id, v] }, sheet: true, ok: 'Tersimpan.', label: 'Bagian dietisien', undo: function () { x.amount = was; finPaint(); } });
+    finCacheSave(); finPaint();
+  };
+
+  // ── Halaman Keuangan milik dietisien ──
+  let gzu = null, gzuAt = 0, gzuBusy = false;
+  function gzuLoad() {
+    if (gzuBusy) return;
+    gzuBusy = true; gzuAt = Date.now();
+    adminCall('getDietitianPay').then(r => { gzu = r; }, e => { if (!gzu) gzu = { error: waitErr(e) }; }).then(function () { gzuBusy = false; gzuAt = Date.now(); if (window.currentView === 'gizi-uang') gzuPage(); });
+  }
+  window.gzuRetry = function () { gzu = null; gzuLoad(); gzuPage(); };
+  window.gzuEye = function () { _lsSet('xnk_fin_eye', frHidden() ? null : '1'); gzuPage(); };
+  function gzuBars(l) {   // enam bulan terakhir, dihitung di bulan tagihan klien lunas
+    const now = tzDay(), m = [];
+    for (let i = 5; i >= 0; i--) { const d = new Date(Date.UTC(+now.slice(0, 4), +now.slice(5, 7) - 1 - i, 1)).toISOString().slice(0, 7); m.push([d, gzuSum(l.filter(x => String(x.lunas).slice(0, 7) === d))]); }
+    const top = Math.max.apply(null, m.map(x => x[1]).concat([1]));
+    return '<div class="gzu-b" role="img" aria-label="Bagian per bulan, enam bulan terakhir">' + m.map((x, i) => '<div' + (i === 5 ? ' class="now"' : '') + '><b class="num">' + (x[1] ? h(String(frRpS(x[1])).replace(/^Rp\s*/, '')) : '') + '</b><span><i style="height:' + (x[1] ? Math.max(6, Math.round(x[1] / top * 100)) : 3) + '%"></i></span><em>' + MONTHS[+x[0].slice(5) - 1].slice(0, 3) + '</em></div>').join('') + '</div>';
+  }
+  function gzuPage(enter) {
+    if (!gzu || (enter && Date.now() - gzuAt > 10000)) gzuLoad();
+    const head = gzHead('Keuangan');
+    if (!gzu) { setHTML('view-gizi-uang', head + '<div class="card">' + skel(4) + '</div>'); return; }
+    if (gzu.error) { setHTML('view-gizi-uang', head + errorState('', 'window.gzuRetry()')); paintIcons(); return; }
+    const l = gzu.rows, of = s => l.filter(x => x.status === s), kv = (s, t) => '<div>' + icon(GZU[s][0]) + '<b class="num">' + h(frRpS(gzuSum(of(s)))) + '</b><span>' + t + '</span></div>';
+    const row = x => '<div class="gzu-r">' + gzuIcon(x.status) + '<span class="grow"><b class="truncate">' + h(x.client) + '</b><span class="truncate">' + h(x.packageName) + '</span></span><span class="gzu-v"><b class="num">' + h(frRp(x.amount)) + '</b>' + (x.status === 'tunggu' ? '' : '<span>' + h(gzuDay(x.status === 'dibayar' ? x.tanggal : x.lunas)) + '</span>') + '</span></div>';
+    const sec = (s, tip) => of(s).length ? '<section class="gzh-c">' + gzSec(GZU[s][1], of(s).length, tip) + '<div class="gzu-l">' + of(s).map(row).join('') + '</div></section>' : '';
+    setHTML('view-gizi-uang', head + '<div class="gzh gzu"><section class="card-ink gfx-kontur gzh-top"><div class="gzu-top"><div class="grow"><span class="gz-ic">' + icon('hand-coins') + 'Belum dibayar</span><p class="gzu-big num">' + h(frRp(gzuSum(of('siap')))) + '</p></div><button type="button" class="icon-btn plain" aria-label="' + (frHidden() ? 'Tampilkan' : 'Sembunyikan') + ' angka" onclick="window.gzuEye()">' + icon(frHidden() ? 'eye-off' : 'eye') + '</button>' + tipBtn('gzu-tip', 'bagian saya') + '</div>' +
+      tipText('gzu-tip', 'Bagian Anda dihitung di bulan klien melunasi paketnya. Jam pasir: klien belum lunas. Centang: sudah ditransfer oleh pemilik akun.') + '<div class="gzu-n">' + kv('tunggu', 'Menunggu klien') + kv('dibayar', 'Sudah dibayar') + '</div>' + gzuBars(l) + '</section>' +
+      (l.length ? '<div class="gzu-col">' + sec('siap') + sec('tunggu') + '</div>' + sec('dibayar') : '<div class="gzh-0">' + icon('wallet') + '<b>Belum ada paket gizi</b></div>') + '</div>');
+    paintIcons();
+  }
 })();
 </script>

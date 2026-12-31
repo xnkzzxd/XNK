@@ -20,9 +20,9 @@ const GIZI_FNS = ['checkAdminSession', 'getAdminBootstrap', 'getAdminMore', 'get
   'getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'getClientFoodLog', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback',
   'getClientCare', 'getMemberShareData', 'getMemberReport',
   'requestNutAssessment', 'saveNutAssessment', 'previewNutPlan', 'saveNutPlan', 'shareNutSlides', 'previewNutMenu', 'getNutMenuTemplates', 'saveNutMenuTemplate', 'getNutFoods', 'saveNutFood', 'replyNutSwap', 'saveNutCheckin', 'replyNutCheckin',
-  'saveDietitianHours', 'getConsultSlots', 'saveConsult', 'setConsultStatus', 'getAdminPushStatus', 'saveAdminPush', 'removeAdminPush', 'setAdminPushPrefs', 'sendAdminTestPush'];
+  'saveDietitianHours', 'getConsultSlots', 'saveConsult', 'setConsultStatus', 'getDietitianPay', 'getAdminPushStatus', 'saveAdminPush', 'removeAdminPush', 'setAdminPushPrefs', 'sendAdminTestPush'];
 /** Aturan argumen untuk fungsi yang tidak ada di COACH_FNS (coach tidak boleh menulis asesmen). */
-const GIZI_RULES = { requestNutAssessment: ['m', 'x'], saveNutAssessment: ['m', 'x'], shareNutSlides: ['m', 'x', 'x'], saveNutFood: ['x', 'x'],
+const GIZI_RULES = { getDietitianPay: [], requestNutAssessment: ['m', 'x'], saveNutAssessment: ['m', 'x'], shareNutSlides: ['m', 'x', 'x'], saveNutFood: ['x', 'x'],
   saveDietitianHours: ['c', 'x'], getConsultSlots: ['m', 'x'], saveConsult: ['m', 'x'], setConsultStatus: ['m', 'x', 'x'],
   getAdminPushStatus: [], saveAdminPush: [], removeAdminPush: [], setAdminPushPrefs: [], sendAdminTestPush: [] };   // perangkatnya sendiri (_pushAdm_)
 

@@ -114,6 +114,7 @@
     if (c) out.push(['compare', 'scale', 'Dibanding bulan lalu', finPct(c.now[0], c.was[0])]);
     if (a) out.push(['cash', 'banknote', 'Kas ' + a.forecast.days + ' hari', frRpS(a.forecast.net)], ['client', 'users', 'Nilai klien', a.clients.total ? a.clients.topShare + '%' : '–'], ['pack', 'package', 'Paket terlaris', a.clients.packs.length ? a.clients.packs[0].count + '×' : '–']);
     if (o) out.push(['cost', 'wallet', 'Pengeluaran', frRpS(o.keluar)], ['share', 'handshake', 'Bagi hasil coach', frRpS(o.coachShare.reduce(function (s, x) { return s + (x.amount || 0); }, 0))]);
+    if (gzuRows().length) out.push(['diet', 'salad', 'Bagian dietisien', frRpS(gzuOwed())]);
     out.push(['export', 'download', 'Ekspor CSV', '']);
     return out;
   }
@@ -156,6 +157,7 @@
         return '<div class="hbar"><span class="li-sub">' + h(x.name) + ' · ' + p + '%</span><b class="num">' + h(frRp(x.sum)) + '</b><div class="hbar-track"><div style="height:100%;width:' + p + '%;background:var(--fg)"></div></div></div>';
       }).join(''));
     }
+    if (k === 'diet') return gzuReport();
     if (k === 'share') {
       if (!o) return wait;
       const l = o.coachShare;

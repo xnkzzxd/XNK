@@ -1,0 +1,105 @@
+
+  // ── Fase AT gelombang 6 bagian 3 (T-3888): bagian dietisien. Server: src/BagianDietisien.gs ─────────────────────────────
+  // Pemilik: pekerjaan "Bagian dietisien" di Keuangan + laporannya + "Sudah dibayar". Dietisien: halaman Keuangan sendiri (hanya bagiannya).
+  const GZU = { siap: ['hand-coins', 'Belum dibayar'], tunggu: ['hourglass', 'Menunggu klien'], dibayar: ['check', 'Sudah dibayar'] };
+  const gzuSum = l => l.reduce((n, x) => n + (x.amount || 0), 0), gzuDay = d => d ? fmtDate(new Date(d + 'T00:00:00'), { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const gzuRows = () => (fin.data && Array.isArray(fin.data.dietPay) ? fin.data.dietPay : []);
+  const gzuFind = id => gzuRows().find(x => x.id === id);
+
+  // Satu baris per dietisien: yang tagihannya sudah lunas dan belum dibayar.
+  function gzuJob() {
+    const by = {};
+    gzuRows().forEach(x => { if (x.status === 'siap' && x.amount > 0) (by[x.dietitianId] = by[x.dietitianId] || { id: x.dietitianId, name: x.dietitianName, list: [] }).list.push(x); });
+    const list = Object.keys(by).map(k => Object.assign(by[k], { amount: gzuSum(by[k].list) })).sort((a, b) => b.amount - a.amount);
+    return { k: 'diet', ic: 'salad', t: 'Bagian dietisien', list: list, sum: gzuSum(list) };
+  }
+  const gzuOwed = () => gzuJob().sum;
+  function gzuIcon(st) { return '<i class="gzu-i ' + st + '">' + icon(GZU[st][0]) + '</i>'; }
+  // Laporan: satu kartu per dietisien, baris per paket.
+  function gzuReport() {
+    const by = {}, l = gzuRows();
+    if (!l.length) return '<section class="card-flat fan-card"><p class="fan-k">Bagian dietisien</p><p class="li-sub">Belum ada paket gizi yang terjual.</p></section>';
+    l.forEach(x => (by[x.dietitianId] = by[x.dietitianId] || []).push(x));
+    const ord = { siap: 0, tunggu: 1, dibayar: 2 };
+    return Object.keys(by).map(function (k, i) {
+      const r = by[k].slice().sort((a, b) => ord[a.status] - ord[b.status]), ready = r.filter(x => x.status === 'siap' && x.amount > 0), owe = gzuSum(ready);
+      const row = x => '<button type="button" class="gzu-r" ' + (x.status === 'dibayar' ? 'disabled' : 'onclick="window.gzuCut(\'' + h(x.id) + '\')"') + ' aria-label="' + h(x.client + ', ' + x.packageName + ', ' + GZU[x.status][1] + (x.status === 'dibayar' ? '' : ', ubah bagian')) + '">' + gzuIcon(x.status) +
+        '<span class="grow"><b class="truncate">' + h(x.client || '(Tanpa nama)') + '</b><span class="truncate">' + h(x.packageName) + '</span></span>' + (x.amount ? '<b class="num">' + h(frRp(x.amount)) + '</b>' : '<span class="gzu-isi">Isi</span>') + '</button>';
+      const paid = r.filter(x => x.status === 'dibayar'), open = r.filter(x => x.status !== 'dibayar');
+      return '<section class="card-flat gzu-c"><header>' + avatar('', by[k][0].dietitianName) + '<div class="grow"><b class="truncate">' + h(by[k][0].dietitianName) + '</b><span class="num">' + h(frRp(owe)) + '</span></div>' + (owe ? '<button type="button" class="btn btn-primary" onclick="window.gzuPay(\'' + h(k) + '\')">Bayar</button>' : icon('circle-check', 'aria-label="Tidak ada yang belum dibayar"')) + (i ? '' : tipBtn('gzu-tip', 'bagian dietisien')) + '</header>' +
+        (i ? '' : tipText('gzu-tip', 'Bagian dietisien siap dibayar setelah tagihan klien lunas. Jam pasir: klien belum lunas. Ketuk satu baris untuk mengubah jumlahnya.')) +
+        open.map(row).join('') + (paid.length ? '<details class="gzu-p"' + (open.length ? '' : ' open') + '><summary>' + icon('check') + '<span class="grow">Sudah dibayar</span><b class="num">' + h(frRp(gzuSum(paid))) + '</b>' + icon('chevron-down') + '</summary>' + paid.map(row).join('') + '</details>' : '') + '</section>';
+    }).join('');
+  }
+
+  // Lembar bayar: semua terpilih; ketuk satu baris untuk menunda.
+  let gzuP = null;
+  window.gzuPay = function (did) {
+    const j = gzuJob().list.find(x => x.id === did);
+    if (!j) return;
+    const from = frSheetOn();
+    gzuP = { id: did, name: j.name, list: j.list, off: {} };
+    if (from) ui.sheetReturn = 'sheet-fin-job';
+    gzxOpen('Bayar ' + j.name, '<p class="gzu-big num" id="gzu-sum" aria-live="polite"></p><div class="gzu-l">' + j.list.map(x => '<button type="button" class="gzu-r" aria-pressed="true" data-id="' + h(x.id) + '" onclick="window.gzuPick(this)"><i class="gzu-ck">' + icon('check') + '</i><span class="grow"><b class="truncate">' + h(x.client) + '</b><span class="truncate">' + h(x.packageName) + '</span></span><b class="num">' + h(finRp(x.amount)) + '</b></button>').join('') + '</div>' +
+      '<div class="two"><div class="field"><label class="label" for="gzu-date">Tanggal</label><input class="input" type="date" id="gzu-date" value="' + finToday() + '" max="' + finToday() + '"></div><div class="field"><label class="label" for="gzu-method">Metode</label><select class="select" id="gzu-method">' + fin.methods.map(m => '<option' + (m === 'Transfer bank' ? ' selected' : '') + '>' + h(m) + '</option>').join('') + '</select></div></div>',
+      '<button type="button" class="btn btn-primary btn-lg btn-block" id="gzu-go" onclick="window.gzuPaySend()">' + icon('check') + 'Sudah dibayar</button>');
+    gzuTotal();
+  };
+  const gzuPicked = () => gzuP.list.filter(x => !gzuP.off[x.id]);
+  function gzuTotal() { $('gzu-sum').textContent = finRp(gzuSum(gzuPicked())); $('gzu-go').disabled = !gzuPicked().length; }
+  window.gzuPick = function (b) { const id = b.dataset.id, off = gzuP.off[id] = !gzuP.off[id]; b.setAttribute('aria-pressed', String(!off)); gzuTotal(); };
+  window.gzuPaySend = function () {
+    const l = gzuPicked().map(x => gzuFind(x.id)).filter(Boolean), sum = gzuSum(l), date = $('gzu-date').value || finToday(), method = $('gzu-method').value;
+    if (!l.length) return;
+    const was = l.map(x => [x.status, x.tanggal]), tmp = window.tmpId();
+    l.forEach(x => { x.status = 'dibayar'; x.tanggal = date; });
+    const undoE = finExpLocal({ amount: sum, date: date, category: 'Dietisien', method: method, note: 'Bagian ' + gzuP.name }, tmp);
+    optimistic({ q: { mode: 'admin', fn: 'payDietitian', args: [{ ids: l.map(x => x.id), date: date, method: method }], tmp: tmp }, sheet: true, ok: finRp(sum) + ' tercatat sebagai pengeluaran.', label: 'Bayar dietisien',
+      then: function () { window.finRefresh(); }, undo: function () { l.forEach((x, i) => { x.status = was[i][0]; x.tanggal = was[i][1]; }); if (undoE) undoE(); finPaint(); } });
+    finCacheSave(); finPaint();
+  };
+  window.gzuCut = function (id) {
+    const x = gzuFind(id);
+    if (!x) return;
+    gzxOpen('Bagian dietisien', '<div><p class="li-title">' + h(x.client) + '</p><p class="li-sub">' + h(x.packageName) + ' · ' + h(x.dietitianName) + '</p></div><div class="field"><label class="label" for="gzu-cut">Bagian untuk paket ini</label><div class="input-affix"><span class="affix">' + 'Rp' + '</span><input class="input num" type="text" inputmode="numeric" id="gzu-cut" autocomplete="off" placeholder="0" value="' + (x.amount ? h(moneyEdit(x.amount)) : '') + '" oninput="window.finFmt(this)"></div><p class="hint err-msg" id="gzu-cut-err" role="alert" style="display:block"></p></div>',
+      '<button type="button" class="btn btn-primary btn-lg btn-block" onclick="window.gzuCutSave(\'' + h(id) + '\')">Simpan</button>');
+  };
+  window.gzuCutSave = function (id) {
+    const x = gzuFind(id), v = finNum($('gzu-cut').value) || 0, was = x ? x.amount : 0, b = x && finBillById(x.billId);
+    if (!x) return;
+    if (b && v > b.total) { $('gzu-cut-err').textContent = 'Tidak boleh lebih dari harga paket.'; return; }
+    x.amount = v;
+    optimistic({ q: { mode: 'admin', fn: 'setDietitianCut', args: [id, v] }, sheet: true, ok: 'Tersimpan.', label: 'Bagian dietisien', undo: function () { x.amount = was; finPaint(); } });
+    finCacheSave(); finPaint();
+  };
+
+  // ── Halaman Keuangan milik dietisien ──
+  let gzu = null, gzuAt = 0, gzuBusy = false;
+  function gzuLoad() {
+    if (gzuBusy) return;
+    gzuBusy = true; gzuAt = Date.now();
+    adminCall('getDietitianPay').then(r => { gzu = r; }, e => { if (!gzu) gzu = { error: waitErr(e) }; }).then(function () { gzuBusy = false; gzuAt = Date.now(); if (window.currentView === 'gizi-uang') gzuPage(); });
+  }
+  window.gzuRetry = function () { gzu = null; gzuLoad(); gzuPage(); };
+  window.gzuEye = function () { _lsSet('xnk_fin_eye', frHidden() ? null : '1'); gzuPage(); };
+  function gzuBars(l) {   // enam bulan terakhir, dihitung di bulan tagihan klien lunas
+    const now = tzDay(), m = [];
+    for (let i = 5; i >= 0; i--) { const d = new Date(Date.UTC(+now.slice(0, 4), +now.slice(5, 7) - 1 - i, 1)).toISOString().slice(0, 7); m.push([d, gzuSum(l.filter(x => String(x.lunas).slice(0, 7) === d))]); }
+    const top = Math.max.apply(null, m.map(x => x[1]).concat([1]));
+    return '<div class="gzu-b" role="img" aria-label="Bagian per bulan, enam bulan terakhir">' + m.map((x, i) => '<div' + (i === 5 ? ' class="now"' : '') + '><b class="num">' + (x[1] ? h(String(frRpS(x[1])).replace(/^Rp\s*/, '')) : '') + '</b><span><i style="height:' + (x[1] ? Math.max(6, Math.round(x[1] / top * 100)) : 3) + '%"></i></span><em>' + MONTHS[+x[0].slice(5) - 1].slice(0, 3) + '</em></div>').join('') + '</div>';
+  }
+  function gzuPage(enter) {
+    if (!gzu || (enter && Date.now() - gzuAt > 10000)) gzuLoad();
+    const head = gzHead('Keuangan');
+    if (!gzu) { setHTML('view-gizi-uang', head + '<div class="card">' + skel(4) + '</div>'); return; }
+    if (gzu.error) { setHTML('view-gizi-uang', head + errorState('', 'window.gzuRetry()')); paintIcons(); return; }
+    const l = gzu.rows, of = s => l.filter(x => x.status === s), kv = (s, t) => '<div>' + icon(GZU[s][0]) + '<b class="num">' + h(frRpS(gzuSum(of(s)))) + '</b><span>' + t + '</span></div>';
+    const row = x => '<div class="gzu-r">' + gzuIcon(x.status) + '<span class="grow"><b class="truncate">' + h(x.client) + '</b><span class="truncate">' + h(x.packageName) + '</span></span><span class="gzu-v"><b class="num">' + h(frRp(x.amount)) + '</b>' + (x.status === 'tunggu' ? '' : '<span>' + h(gzuDay(x.status === 'dibayar' ? x.tanggal : x.lunas)) + '</span>') + '</span></div>';
+    const sec = (s, tip) => of(s).length ? '<section class="gzh-c">' + gzSec(GZU[s][1], of(s).length, tip) + '<div class="gzu-l">' + of(s).map(row).join('') + '</div></section>' : '';
+    setHTML('view-gizi-uang', head + '<div class="gzh gzu"><section class="card-ink gfx-kontur gzh-top"><div class="gzu-top"><div class="grow"><span class="gz-ic">' + icon('hand-coins') + 'Belum dibayar</span><p class="gzu-big num">' + h(frRp(gzuSum(of('siap')))) + '</p></div><button type="button" class="icon-btn plain" aria-label="' + (frHidden() ? 'Tampilkan' : 'Sembunyikan') + ' angka" onclick="window.gzuEye()">' + icon(frHidden() ? 'eye-off' : 'eye') + '</button>' + tipBtn('gzu-tip', 'bagian saya') + '</div>' +
+      tipText('gzu-tip', 'Bagian Anda dihitung di bulan klien melunasi paketnya. Jam pasir: klien belum lunas. Centang: sudah ditransfer oleh pemilik akun.') + '<div class="gzu-n">' + kv('tunggu', 'Menunggu klien') + kv('dibayar', 'Sudah dibayar') + '</div>' + gzuBars(l) + '</section>' +
+      (l.length ? '<div class="gzu-col">' + sec('siap') + sec('tunggu') + '</div>' + sec('dibayar') : '<div class="gzh-0">' + icon('wallet') + '<b>Belum ada paket gizi</b></div>') + '</div>');
+    paintIcons();
+  }
+})();
+</script>

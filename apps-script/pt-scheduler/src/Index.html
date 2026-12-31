@@ -75,6 +75,7 @@
           <section class="view hide" id="view-settings" aria-label="Pengaturan"></section>
           <section class="view hide" id="view-gizi-menu" aria-label="Menu"></section>
           <section class="view hide" id="view-gizi-jadwal" aria-label="Jadwal"></section>
+          <section class="view hide" id="view-gizi-uang" aria-label="Keuangan"></section>
           <section class="view hide" id="view-gizi-me" aria-label="Profil"></section>
           <!-- PORTAL KLIEN -->
           <section class="view hide" id="view-public-login" aria-label="Masuk member"></section>
@@ -659,6 +660,7 @@
         </div>
         <p class="hint hide" id="member-lock-note"></p>
         <div class="field"><label class="label" for="member-coach">Coach utama</label><select class="select" id="member-coach"></select></div>
+        <div class="field hide" id="member-diet-f"><label class="label" for="member-diet">Dietisien</label><select class="select" id="member-diet"></select></div>
         <div class="two">
           <div class="field"><label class="label" for="member-total-sessions">Total sesi</label><input class="input num" type="number" id="member-total-sessions" required value="10" min="1"></div>
           <div class="field"><label class="label" for="member-used-sessions">Sesi terpakai</label><input class="input num" type="number" id="member-used-sessions" required value="0" min="0"></div>
@@ -1309,15 +1311,20 @@
       <div class="sheet-head"><h2 class="sheet-title" id="pkg-title">Paket baru</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
       <form class="sheet-body form-grid" id="form-package" onsubmit="window.pkgSave(event)" novalidate>
         <div class="field" id="pkg-f-name"><label class="label" for="pkg-name">Nama paket</label><input class="input" type="text" id="pkg-name" maxlength="60" autocomplete="off" placeholder="Contoh: Regular 8 Sesi"><p class="hint err-msg" role="alert"></p></div>
-        <div class="field hide" id="pkg-f-kind"><label class="label" for="pkg-kind">Jenis</label><select class="select" id="pkg-kind" onchange="window.pkgKindChange()"><option value="">Latihan, dengan coach</option><option value="gizi">Gizi, dengan dietisien</option></select></div>
+        <div class="field hide" id="pkg-f-kind"><label class="label" for="pkg-kind">Jenis</label><select class="select" id="pkg-kind" onchange="window.pkgKindChange()"><option value="">Latihan, dengan coach</option><option value="gizi">Gizi, dengan dietisien</option><option value="keduanya">Latihan + Gizi</option></select></div>
         <div class="field"><label class="label" for="pkg-cat">Kategori</label><select class="select" id="pkg-cat"></select></div>
         <div class="field" id="pkg-f-price"><label class="label" for="pkg-price">Harga</label>
           <div class="input-affix"><span class="affix">Rp</span><input class="input num" type="text" inputmode="numeric" id="pkg-price" autocomplete="off" placeholder="800.000" oninput="window.pkgFormatPrice(this)"></div>
+          <p class="hint err-msg" role="alert"></p></div>
+        <div class="field hide" id="pkg-f-cut"><span class="lbl-help"><label class="label" for="pkg-cut">Bagian dietisien</label><button type="button" class="help-btn" aria-expanded="false" aria-controls="pkg-cut-tip" aria-label="Penjelasan bagian dietisien" onclick="window.tipToggle(this)"><i data-lucide="circle-help"></i></button></span>
+          <p class="tip-text" id="pkg-cut-tip" hidden>Rupiah untuk dietisien setiap paket ini lunas. Hanya Anda yang melihat angka ini di sini. Bagian coach dihitung dari sisanya.</p>
+          <div class="input-affix"><span class="affix">Rp</span><input class="input num" type="text" inputmode="numeric" id="pkg-cut" autocomplete="off" placeholder="0" oninput="window.pkgFormatPrice(this)"></div>
           <p class="hint err-msg" role="alert"></p></div>
         <div class="field" id="pkg-f-sessions"><label class="label" for="pkg-sessions" id="pkg-sess-label">Jumlah sesi</label>
           <div class="two"><input class="input num" type="number" inputmode="numeric" id="pkg-sessions" min="1" max="200" placeholder="8">
           <label class="pkg-flex" id="pkg-flex-wrap"><input type="checkbox" id="pkg-flex" onchange="window.pkgFlexChange()"><span>Fleksibel</span></label></div>
           <p class="hint err-msg" role="alert"></p></div>
+        <div class="field hide" id="pkg-f-kons"><label class="label" for="pkg-kons">Jumlah konsultasi</label><input class="input num" type="number" inputmode="numeric" id="pkg-kons" min="0" max="200" placeholder="4"><p class="hint err-msg" role="alert"></p></div>
         <div class="row-between" id="pkg-class-row"><div><p class="li-title">Ini kelas</p><p class="li-sub">Klien bergabung ke kelas dengan kursi terbatas</p></div>
           <label class="toggle"><input type="checkbox" id="pkg-class" onchange="window.pkgClassChange()" aria-label="Ini kelas"><span></span></label></div>
         <div id="pkg-class-fields" class="form-grid hide">

@@ -3998,6 +3998,74 @@ async function contrastReport(page) {
     }
   })().catch(sectionCrash);
 
+  // Fase AT gelombang 6 (T-3888): bagian dietisien di Keuangan pemilik dan di login dietisien; paket gabungan.
+  console.log('Bagian dietisien: pemilik membayar, dietisien melihat bagiannya');
+  await (async () => {
+    const env = richEnv(), admin = env.adminToken();
+    env.props.DIETISIEN_ENABLED = 'true'; env.props.FIN_ENABLED = 'true';
+    env.ss.seed('Coaches', [['ID', 'Nama Coach', 'No WA', 'Spesialisasi', 'Foto URL', 'Bio', 'Pengalaman'], ['C-1', 'Rizky', '6281112223334', 'Strength', '', 'Bio', '3 Tahun']]);
+    const sinta = env.call('saveDietitian', admin, { name: 'Sinta Ayu', title: 'S.Gz', phone: '081299990000' }).id;
+    env.call('setCoachPin', admin, sinta, '555555');
+    const today = env.call('_todayWib_'), [y, mo] = today.split('-').map(Number);
+    const base = { kategori: 'premium', harga: 400000, jumlahSesi: 4, durasi: '1 Bulan', deskripsi: '', benefit: [], aktif: true };
+    const meal = env.call('savePackage', admin, { ...base, namaPaket: 'Meal Plan', jenis: 'gizi', bagian: 250000 }).id;
+    env.call('addGiziPackage', admin, 'PT-A', { packageId: meal, dietitianId: sinta });
+    const row = () => env.call('getFinancePage', admin, mo, y, true).dietPay[0];
+    env.call('savePayment', admin, { billId: row().billId, amount: 400000, date: today, method: 'Transfer bank' });
+
+    const a = await openPage(browser, env, '/Index', [], { xnk_admin_token: admin }, { viewport: MOBILE, touch: true, wait: 1500 }), p = a.page;
+    // Pemilik membuat paket gabungan dari formulir paket.
+    await p.evaluate(() => window.navigate('settings')); await p.waitForTimeout(700);
+    await p.evaluate(() => window.settingsOpen('paket')); await p.waitForTimeout(1200);
+    await p.evaluate(() => window.pkgEdit(null)); await p.waitForTimeout(500);
+    await p.selectOption('#pkg-kind', 'keduanya');
+    check(await visible(p, '#pkg-cut') && await visible(p, '#pkg-kons'), 'pay: a combined package asks for the dietitian amount and the consultations');
+    await p.fill('#pkg-name', 'PT + Gizi'); await p.fill('#pkg-price', '2000000'); await p.fill('#pkg-cut', '500000'); await p.fill('#pkg-sessions', '12'); await p.fill('#pkg-kons', '2');
+    check((await overflowX(p)) <= 0, 'pay: the package form has no sideways scroll');
+    await p.evaluate(() => window.pkgSave(new Event('submit'))); await p.waitForTimeout(1200);
+    const duo = env.call('getPriceListAdmin', admin).packages.find(x => x.namaPaket === 'PT + Gizi');
+    check(!!duo && duo.jenis === 'keduanya' && duo.bagian === 500000 && duo.konsultasi === 2, 'pay: the combined package is saved with its amounts');
+    env.call('setPackageActive', admin, duo.id, true);
+    // Pemilik membayar bagian dietisien.
+    await p.evaluate(() => window.navigate('finance')); await p.waitForTimeout(1600);
+    check((await p.textContent('#view-finance')).includes('Bagian dietisien'), 'pay: Keuangan shows the amount that is open');
+    await p.evaluate(() => window.frJobOpen('diet')); await p.waitForTimeout(700);
+    await shot(p, 'bagian-dietisien-tugas');
+    await p.locator('#fr-job-body .fr-row').first().click(); await p.waitForTimeout(700);
+    check(/250\.000/.test(await p.textContent('#gzu-sum')) && (await overflowX(p)) <= 0, 'pay: the sheet adds up the paid packages');
+    await p.click('#gzu-go'); await p.waitForTimeout(1200);
+    check(row().status === 'dibayar', 'pay: Sudah dibayar is saved');
+    check(env.call('getFinancePage', admin, mo, y, true).expenses.some(x => x.category === 'Dietisien' && x.amount === 250000), 'pay: it is added to the expenses');
+    noErrors(a.errors); await a.context.close();
+
+    // Dietisien melihat bagiannya saja, tidak pernah harga paket.
+    const tok = env.call('adminLogin', '555555').token;
+    if (RPC_MODE === 'fetch') for (const [w, vp] of [['hp', MOBILE], ['desktop', DESKTOP]]) {
+      const d = await openPage(browser, env, '/Index', [], { xnk_admin_token: tok }, { viewport: vp, touch: w === 'hp', wait: 1500 });
+      await d.page.evaluate(() => window.navigate('gizi-uang')); await d.page.waitForTimeout(1300);
+      const t = await d.page.textContent('#view-gizi-uang');
+      check(/250\.000/.test(t) && !/400\.000/.test(t) && (await overflowX(d.page)) <= 0, 'pay ' + w + ': the dietitian sees only their own amount, no sideways scroll');
+      await shot(d.page, 'bagian-dietisien-' + w);
+      noErrors(d.errors); await d.context.close();
+    }
+
+    // Landing 360 px: tiga pilihan muat, paket gabungan perlu coach dan dietisien.
+    const l = await openPage(browser, env, '/Landing', [], null, { touch: true, viewport: { width: 360, height: 780 }, wait: 1200 }), q = l.page;
+    await q.evaluate(() => openRegistration()); await q.waitForTimeout(400);
+    await q.fill('#reg-name', 'Putri Duo'); await q.fill('#reg-wa', '81533333339'); await q.selectOption('#reg-goal', 'Weight Loss');
+    await q.evaluate(() => doRegisterStep1()); await q.waitForTimeout(400);
+    check((await q.locator('.reg-kind').count()) === 3 && (await q.evaluate(() => [...document.querySelectorAll('.reg-kind')].every(b => b.scrollWidth <= b.clientWidth + 1))), 'landing: Latihan, Gizi and Keduanya fit on 360 px');
+    await q.locator('.reg-kind').nth(2).click();
+    await q.locator('#reg-packages .reg-pkg-card').first().click(); await q.waitForTimeout(300);
+    check((await q.locator('.reg-w[data-id="C-1"]').count()) + (await q.locator('.reg-w[data-id="' + sinta + '"]').count()) >= 1, 'landing: the combined package asks who the client works with');
+    for (const id of ['C-1', sinta]) if (await q.locator('.reg-w[data-id="' + id + '"]').count()) await q.click('.reg-w[data-id="' + id + '"]');
+    await shot(q, 'paket-gabungan-landing');
+    await q.evaluate(() => doRegisterStep2()); await q.waitForTimeout(700);
+    const nr = env.sheet('MemberData').rows.find(x => x[1] === 'Putri Duo');
+    check(!!nr && env.call('getRenewalRequests', admin).some(x => x.memberId === nr[0] && x.dietitianName === 'Sinta Ayu'), 'landing: the request carries the dietitian');
+    noErrors(l.errors); await l.context.close();
+  })().catch(sectionCrash);
+
   // ── Daftar lima langkah (Fase X, T-1910): nomor baru → nama → paket (akun dibuat) → jadwal → tubuh → kesehatan ──
   console.log('Daftar klien baru · lima langkah');
   await (async () => {

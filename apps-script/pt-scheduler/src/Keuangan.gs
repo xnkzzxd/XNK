@@ -1044,6 +1044,7 @@ function _financeSummary_(month, year) {
   const shares = {};
   const coaches = _coachesAll_(), byId = {};
   coaches.forEach(function(c) { byId[c.id] = c; });
+  const cuts = _bgCuts_();   // Fase AT: bagian dietisien keluar dulu, baru persen coach
   const idx = _finPayIndex_(payments);   // sekali jalan (dulu: semua pembayaran disalin untuk setiap tagihan)
   bills.forEach(function(b) {
     const t = _finBillTotals_(b, idx);
@@ -1052,7 +1053,7 @@ function _financeSummary_(month, year) {
       const cid = String(b['Coach ID'] || ''), c = byId[cid], s = _finShareOf_(c);
       if (s.tipe === 'persen') {
         shares[cid] = shares[cid] || { coachId: cid, name: c ? c.name : '', tipe: 'persen', nilai: s.nilai, amount: 0 };
-        shares[cid].amount += Math.round(t.net * s.nilai / 100);
+        shares[cid].amount += Math.round(Math.max(0, t.net - (cuts[String(b['Transaksi ID'] || '')] || 0)) * s.nilai / 100);
       }
     }
   });
@@ -1162,6 +1163,7 @@ function _financePage_(m, y) {
     methods: _finMethods_(), portalVisible: PropertiesService.getScriptProperties().getProperty('FIN_PORTAL_VISIBLE') === 'true',
     full: full, target: _finTarget_(), dueDays: _finDueDays_(), payReady: _finPayReady_(), pay: _finPayRead_(),   // Gelombang 4: rekening di invoice
     claims: _finClaimsPending_(_finRead_('Tagihan'), members),   // Gelombang 3: bukti bayar klien yang menunggu dicek
+    dietPay: _bgOwner_(),   // Fase AT: bagian dietisien per paket (hanya pemilik)
     analysis: _finAnalysis_(m, y, allBills)   // Gelombang 5: tren laba, perkiraan kas, nilai klien, uang perpanjangan (null tanpa Keuangan lengkap)
   };
 }

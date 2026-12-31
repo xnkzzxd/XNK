@@ -711,7 +711,7 @@
     const coach = (window.coaches || []).find(c => String(c.id) === String(me.preferredCoachId));
     return window.coachWa(coach && coach.phone);
   }
-  function renewName(r) { return [r.packageName, r.giziName].filter(Boolean).join(' + ') || 'paket'; }
+  function renewName(r) { return [r.packageName, r.giziName === r.packageName ? '' : r.giziName].filter(Boolean).join(' + ') || 'paket'; }
   function renewText(r) {
     const me = window.publicLoggedMember || {}, cost = (Number(r.harga) || 0) + (Number(r.hargaGizi) || 0);
     return 'Halo Coach, saya ' + (me.name || '') + '. Saya mau ' + (r.giziName && !r.packageName ? 'ambil' : 'perpanjang') + ' paket ' + renewName(r) + (cost ? ' (' + formatRp(cost) + ')' : '') + '.' +

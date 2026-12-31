@@ -11,6 +11,7 @@ const boot = (env, key) => j(env.call('getPortalBootstrap', env.memberToken(key)
 // Fungsi baca (get*, preview*, export*, check*) tidak perlu didaftar. Fungsi baru yang menulis data klien harus memanggil
 // _bumpMember_ / _bumpAfter_; kalau tidak, daftarkan di sini dengan alasan.
 const NO_MEMBER_DATA = [
+  'payDietitian', 'setDietitianCut' /* Fase AT: hanya data keuangan (_finLocked_), klien tidak melihatnya */,
   'bookMyConsult', 'moveMyConsult' /* Fase AT: _kgMine_ bumps the client */,
   'saveNutMenuTemplate' /* Fase AT: template rencana makan, dibaca lewat getNutMenuTemplates saja */,
   'confirmSessionCode' /* Fase AS: _hadirWrite_ bumps the owner of the session */,
