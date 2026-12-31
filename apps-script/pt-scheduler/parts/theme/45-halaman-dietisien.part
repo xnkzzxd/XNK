@@ -200,4 +200,3 @@ html.big-text .gzk-s, html.big-text .gzk-n { grid-template-columns: minmax(0, 1f
   .gzm-f .gzh-ok { border: 0; }
 }
 @media (hover: hover) { .gzh-r:hover, .gzm-t:hover, .gzh-t:hover { background: var(--surface-2); } }
-</style>

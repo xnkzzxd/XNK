@@ -140,3 +140,11 @@ test('foto lewat WhatsApp: klien mendapat nama dan nomor dietisiennya saja, tida
   ok(env, 'setMemberDietitian', [owner, 'PT-A', '']);
   assert.equal(ok(env, 'getMyNutrition', [m]).gizi, undefined);
 });
+
+test('golongan penukar di browser (mfPnOf) sama dengan server (_pnOf_) untuk setiap makanan', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../parts/app/64-makanan-sendiri-dan-tukaran.part'), 'utf8');
+  const fn = src.match(/ {2}function mfPnOf\(f\) \{[\s\S]*?\n {2}\}/)[0], mfPnOf = new Function(fn + '; return mfPnOf;')();
+  const { env } = setup(), items = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../../../foods/foods.min.json'), 'utf8')).items;
+  assert.ok(items.length > 150);
+  items.forEach(f => assert.equal(mfPnOf(f), env.call('_pnOf_', f), f.id + ' ' + f.n));
+});

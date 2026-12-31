@@ -1,0 +1,209 @@
+
+  // ── Fase AT gelombang 4 (T-3860+): bahan dan resep sendiri, penukar, aturan menu, tukaran klien, foto lewat WhatsApp ──
+  // Server: src/MakananGizi.gs. mfMap = makanan sendiri + penukar satu akun; di portal hanya yang disebut rencana klien itu.
+  const mfMap = {}, mfDone = {};
+  const mfIsPn = id => /^PN-/.test(String(id)), mfG = it => mfIsPn(it[0]) ? '' : ' · ' + rgD(it[1]) + '\u00a0g', mfNum = v => parseFloat(String(v === undefined || v === null ? '' : v).replace(',', '.'));
+  function mfTake(list) { if (!Array.isArray(list)) return; [mfMap, mfDone].forEach(o => Object.keys(o).forEach(k => { delete o[k]; })); list.forEach(f => { mfMap[f.id] = f; }); }
+  const mfLibBase = window.foodLibItem;
+  window.foodLibItem = function (id) {
+    if (!/^(M[BR]|PN)-/.test(String(id))) return mfLibBase(id);
+    const mine = window.myNutrition && window.myNutrition.rencana, f = mfMap[id] || ((mine && mine.makanan) || []).find(x => x.id === id);
+    if (!f || !f.r || mfDone[id] === f || !foodLib) return f || null;
+    // Resep: serat, natrium, gula dari bahannya. Sebagian bahan tanpa data = jumlahnya "≥".
+    const tot = f.r.reduce((a, b) => a + b[1], 0) || 1; f.kurang = {};
+    ['s', 'na', 'gt'].forEach(function (m) {
+      let v = 0, ada = 0;
+      f.r.forEach(function (b) { const x = window.foodLibItem(b[0]); if (x && x[m] !== null && x[m] !== undefined) { v += x[m] * b[1]; ada++; } else f.kurang[m] = 1; });
+      f[m] = ada ? v / tot : null; if (!ada) delete f.kurang[m];
+    });
+    mfDone[id] = f; return f;
+  };
+  const mfOwn = () => Object.keys(mfMap).map(k => mfMap[k]).filter(f => f.own && !f.off).sort((a, b) => a.n < b.n ? -1 : 1);
+  function mfItems() {   // urutan di pemilih makanan
+    const pn = Object.keys(mfMap).map(k => mfMap[k]).filter(f => f.pn), tag = (l, g) => l.map(f => Object.assign(f, { pg: g }));
+    return tag(mfOwn(), 'Buatan sendiri').concat(tag(pn, 'Penukar'), foodLib.items);
+  }
+  /** [id, gram] → bahan belanja: resep diurai, selain itu apa adanya. */
+  function mfParts(x) { const f = window.foodLibItem(x[0]); if (!f || !f.r) return [x]; const t = f.r.reduce((a, b) => a + b[1], 0) || 1; return f.r.map(b => [b[0], b[1] / t * x[1]]); }
+  /** Golongan penukar; aturan yang sama dengan _pnOf_ di server (diuji berdampingan). */
+  function mfPnOf(f) {
+    if (!f || f.pn) return '';
+    if (/kental manis/i.test(f.n)) return '';
+    if (f.g === 'Telur & susu') return /susu|yog|keju/i.test(f.n) ? 'PN-S' : 'PN-H';
+    if (f.g === 'Sayuran') return f.kal > 40 ? 'PN-C' : 'PN-B';
+    if (f.g === 'Lemak & selai') return f.l * 9 > f.kal * 0.6 ? 'PN-M' : '';
+    return { 'Karbohidrat': 'PN-K', 'Lauk nabati': 'PN-N', 'Lauk hewani': 'PN-H', 'Ikan & seafood': 'PN-H', 'Buah': 'PN-F' }[f.g] || '';
+  }
+  const mfNewHtml = from => !agCanWrite() ? '' : '<div class="mf-new">' + [['bahan', 'package-plus', 'Bahan baru'], ['resep', 'chef-hat', 'Resep baru']].map(x => '<button type="button" onclick="window.mfEdit(\'\',\'' + from + '\',\'' + x[0] + '\')">' + icon(x[1]) + '<b>' + x[2] + '</b></button>').join('') + '</div>';
+  const mfRecipeHtml = f => '<div class="mf-ri">' + f.r.map(b => { const x = mgFood(b[0]); return '<p>' + icon(gzFi(x)) + '<span class="grow">' + h(x.n) + '</span><b class="num">' + rgD(b[1] / f.isi.porsi) + ' g</b></p>'; }).join('') + '</div>';
+
+  // ── Editor bahan dan resep ──
+  const MF_CAT = [['Karbo', 'wheat', 'Karbohidrat'], ['Daging', 'drumstick', 'Lauk hewani'], ['Ikan', 'fish', 'Ikan & seafood'], ['Telur, susu', 'egg', 'Telur & susu'], ['Nabati', 'bean', 'Lauk nabati'], ['Sayur', 'leafy-green', 'Sayuran'], ['Buah', 'apple', 'Buah'], ['Hidangan', 'utensils', 'Makanan jadi'], ['Camilan', 'cookie', 'Gorengan & jajanan'], ['Minuman', 'cup-soda', 'Minuman'], ['Lemak', 'droplet', 'Lemak & selai'], ['Bumbu', 'cooking-pot', 'Bumbu & sambal']];
+  const MF_AL = [['telur', 'egg', 'Telur'], ['seafood', 'fish', 'Seafood'], ['kacang', 'nut', 'Kacang'], ['susu', 'milk', 'Susu'], ['laktosa', 'milk-off', 'Laktosa']], MF_TG = [['goreng', 'flame', 'Digoreng'], ['santan', 'tree-palm', 'Santan'], ['asin', 'waves', 'Asin'], ['manis', 'candy', 'Manis']];
+  let mfe = null;
+  window.mfEdit = function (id, from, jenis) {
+    const f = id && mfMap[id], i = f && f.isi, r = f ? !!f.r : jenis === 'resep', w = f && !r ? f.por[0][1] : 0, per = m => f && f[m] !== null && f[m] !== undefined ? agDec(Math.round(f[m] * w / 10) / 10) : '';
+    mfe = { id: id || '', r: r, from: from, q: '', dirty: false, n: f ? f.n : from === 'pick' ? mgp.q : '', g: f ? f.g : r ? 'Makanan jadi' : '', t: i ? (i.t || []).slice() : [], a: f ? (f.a || []).concat(f.lak ? ['laktosa'] : []) : [], porsi: r && i ? i.porsi : 1, bahan: r && i ? i.bahan.map(b => b.slice()) : [],
+      takaran: f && !r ? f.por[0][0] : '1 porsi', gram: f && !r ? agDec(w) : '100', kal: per('kal'), p: per('p'), k: per('k'), l: per('l'), s: per('s'), na: per('na'), gt: per('gt') };
+    setHTML('mfe-top', rgHead('mfe-title', (id ? 'Ubah ' : '') + (id ? (r ? 'resep' : 'bahan') : r ? 'Resep baru' : 'Bahan baru'), 'window.closeModal()'));
+    mfeDraw(); openSheet('sheet-mfe'); $('mfe-body').scrollTop = 0;
+  };
+  const mfTile = (l, key, on, fn) => '<div class="mf-tl" role="group" aria-label="' + key + '">' + l.map(x => '<button type="button" aria-pressed="' + on(x) + '" onclick="' + fn(x) + '">' + icon(x[1]) + '<span>' + x[key === 'Kelompok' ? 0 : 2] + '</span></button>').join('') + '</div>';
+  function mfeDraw() {
+    const x = mfe, tag = (l, t, key) => mfTile(l, t, o => x[key].indexOf(o[0]) !== -1, o => 'window.mfTag(this,\'' + key + '\',\'' + o[0] + '\')');
+    const num = (k, ic, t, u, cls) => '<label class="ag-big ' + (cls || '') + '"><span class="k gz-ic">' + icon(ic) + t + '</span><span class="v"><input class="num" type="text" inputmode="decimal" autocomplete="off" maxlength="7" placeholder="' + (cls === 'opt' ? '–' : '0') + '" value="' + h(x[k]) + '" oninput="window.mfSet(\'' + k + '\',this.value)"><small>' + u + '</small></span></label>';
+    const sec = (t, b, tip) => '<section class="rg-s"><h3 class="ag-q"><span>' + t + '</span>' + (tip || '') + '</h3>' + b + '</section>';
+    setHTML('mfe-body', '<div class="ag-pg mf-pg"><label class="ag-big solo mf-nm"><span class="k">Nama</span><span class="v"><input type="text" id="mfe-n" maxlength="60" autocomplete="off" placeholder="' + (x.r ? 'Tumis buncis ayam' : 'Roti gandum') + '" value="' + h(x.n) + '" oninput="window.mfSet(\'n\',this.value)"></span></label>' +
+      (x.r ? sec('Bahan', '<div id="mfe-list"></div>', '<div class="mg-st mf-ps"><button type="button" class="icon-btn" aria-label="Kurangi porsi" onclick="window.mfPorsi(-1)">' + icon('minus') + '</button><span class="num" id="mfe-ps"></span><button type="button" class="icon-btn" aria-label="Tambah porsi" onclick="window.mfPorsi(1)">' + icon('plus') + '</button></div>') :
+        sec('Satu porsi', '<div class="mf-por"><label class="ag-big"><span class="k gz-ic">' + icon('soup') + 'Takaran</span><span class="v"><input type="text" maxlength="30" autocomplete="off" value="' + h(x.takaran) + '" oninput="window.mfSet(\'takaran\',this.value)"></span></label>' + num('gram', 'scale', 'Berat', 'g') + '</div>') +
+        sec('Gizi per porsi', '<div class="mf-nu">' + num('kal', 'flame', 'Kalori', 'kkal') + num('p', 'beef', 'Protein', 'g') + num('k', 'wheat', 'Karbo', 'g') + num('l', 'droplet', 'Lemak', 'g') + '</div><div class="ag-tri mf-op">' + num('s', 'leafy-green', 'Serat', 'g', 'opt') + num('gt', 'candy', 'Gula', 'g', 'opt') + num('na', 'waves', 'Natrium', 'mg', 'opt') + '</div>' + tipText('mfe-tip', 'Salin dari label kemasan. Serat, gula tambahan, dan natrium boleh kosong.'), tipBtn('mfe-tip', 'gizi per porsi'))) +
+      sec('Kelompok', mfTile(MF_CAT, 'Kelompok', o => o[2] === x.g, o => 'window.mfCat(this,\'' + o[2].replace('&', '&amp;') + '\')')) +
+      (x.r ? '' : sec('Mengandung', tag(MF_AL, 'Mengandung', 'a'))) + sec('Tanda', tag(MF_TG, 'Tanda', 't'), tipBtn('mfe-tip2', 'tanda')) + tipText('mfe-tip2', 'Dipakai saat aplikasi memilih pengganti dan memeriksa pantangan klien.' + (x.r ? ' Alergi dibaca dari bahannya.' : '')) + '</div>');
+    setHTML('mfe-foot', (x.id ? rgB('btn-outline', 'trash-2', 'Hapus', 'window.mfDel(this,\'' + h(x.id) + '\')') : '') + rgB('btn-primary', '', 'Simpan', 'window.mfSave(this)', 'mfe-save'));
+    if (x.r) mfeList(); mfeRail(); paintIcons();
+  }
+  function mfeList(keepQ) {
+    const x = mfe, q = x.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    $('mfe-ps').innerHTML = '<b>' + x.porsi + '</b>porsi';
+    const res = '<div id="mfe-res">' + mfeRes(q) + '</div>';
+    if (keepQ) { setHTML('mfe-res', mfeRes(q)); paintIcons(); return; }
+    setHTML('mfe-list', '<div class="mf-bl">' + x.bahan.map(function (b, i) { const f = mgFood(b[0]); return '<div class="mf-b"><i>' + icon(gzFi(f)) + '</i><span class="grow"><b>' + h(f.n) + '</b><span class="num" id="mfe-k' + i + '">' + rgN(f.kal * b[1] / 100) + ' kkal</span></span><label class="mg-g"><input class="num" type="text" inputmode="decimal" autocomplete="off" maxlength="6" aria-label="Gram ' + h(f.n) + '" value="' + h(agDec(b[1])) + '" oninput="window.mfGram(' + i + ',this.value)"><small>g</small></label><button type="button" class="icon-btn plain" aria-label="Hapus ' + h(f.n) + '" onclick="window.mfBDel(' + i + ')">' + icon('trash-2') + '</button></div>'; }).join('') +
+      '<label class="mf-q">' + icon('search') + '<input type="search" id="mfe-q" autocomplete="off" placeholder="Tambah bahan" aria-label="Cari bahan" value="' + h(x.q) + '" oninput="window.mfQ(this.value)"></label>' + res + '</div>');
+    paintIcons();
+  }
+  const mfeRes = q => { if (!q.length) return ''; const l = mfOwn().filter(f => !f.r).concat(foodLib.items).filter(f => !f.u && q.every(w => f.n.toLowerCase().indexOf(w) !== -1)).slice(0, 8);
+    return l.length ? l.map(f => '<button type="button" class="mf-r" onclick="window.mfAdd(\'' + h(f.id) + '\')"><i>' + icon(gzFi(f)) + '</i><span class="grow">' + h(f.n) + '</span>' + icon('plus') + '</button>').join('') : '<p class="mf-r">' + icon('search-x') + '<span>Tidak ditemukan</span></p>'; };
+  function mfeSum() {
+    const x = mfe; if (!x.r) return { g: mfNum(x.gram) || 0, kal: mfNum(x.kal) || 0, p: mfNum(x.p) || 0, k: mfNum(x.k) || 0, l: mfNum(x.l) || 0 };
+    const o = { g: 0, kal: 0, p: 0, k: 0, l: 0 }; x.bahan.forEach(b => { const f = mgFood(b[0]), g = b[1] || 0; o.g += g / x.porsi; ['kal', 'p', 'k', 'l'].forEach(m => { o[m] += f[m] * g / 100 / x.porsi; }); }); return o;
+  }
+  function mfeRail() {
+    const t = mfeSum(), calc = t.p * 4 + t.k * 4 + t.l * 9, odd = !mfe.r && t.kal && calc && Math.abs(calc - t.kal) > Math.max(15, t.kal * .2);
+    setHTML('mfe-rail', '<div class="mg-res mf-rr"><div><p class="m">1 porsi · ' + rgN(t.g) + ' g</p><p class="rg-kal num">' + rgN(t.kal) + '<small>kkal</small></p></div><div class="ag-n3">' + [['Protein', t.p], ['Karbo', t.k], ['Lemak', t.l]].map(v => '<div><p class="k">' + v[0] + '</p><p class="v num">' + rgD(Math.round(v[1] * 10) / 10) + '<small>g</small></p></div>').join('') + '</div>' + (odd ? '<p class="mf-odd" role="alert">' + icon('alert-triangle') + '<span>Dari gizinya ' + rgN(calc) + ' kkal. Cek lagi.</span></p>' : '') + '</div>'); paintIcons();
+  }
+  window.mfSet = function (k, v) { mfe[k] = v; mfe.dirty = true; if (k !== 'n' && k !== 'takaran') mfeRail(); };
+  window.mfTag = function (b, key, v) { const l = mfe[key], i = l.indexOf(v); if (i < 0) l.push(v); else l.splice(i, 1); b.setAttribute('aria-pressed', String(i < 0)); mfe.dirty = true; };
+  window.mfCat = function (b, g) { mfe.g = g; mfe.dirty = true; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); };
+  window.mfPorsi = function (d) { mfe.porsi = Math.min(50, Math.max(1, mfe.porsi + d)); mfe.dirty = true; $('mfe-ps').innerHTML = '<b>' + mfe.porsi + '</b>porsi'; mfeRail(); };
+  window.mfGram = function (i, v) { const g = mfNum(v); mfe.bahan[i][1] = g > 0 ? g : 0; mfe.dirty = true; $('mfe-k' + i).textContent = rgN(mgFood(mfe.bahan[i][0]).kal * (g || 0) / 100) + ' kkal'; mfeRail(); };
+  window.mfBDel = function (i) { mfe.bahan.splice(i, 1); mfe.dirty = true; mfeList(); mfeRail(); };
+  window.mfQ = function (v) { mfe.q = v; mfeList(true); };
+  window.mfAdd = function (id) {
+    if (mfe.bahan.some(b => b[0] === id)) { window.showToast('Bahan ini sudah ada.'); return; }
+    if (mfe.bahan.length >= 25) { window.showToast('Resep berisi paling banyak 25 bahan.'); return; }
+    mfe.bahan.push([id, mgFood(id).por[0][1]]); mfe.q = ''; mfe.dirty = true; mfeList(); mfeRail(); $('mfe-q').focus();
+  };
+  window.mfSave = function (b) {
+    const x = mfe; if (!x.n.trim()) { window.showToast('Isi namanya dulu.'); $('mfe-n').focus(); return; }
+    if (x.r ? !x.bahan.length : !(mfNum(x.kal) >= 0)) { window.showToast(x.r ? 'Tambah bahannya dulu.' : 'Isi kalorinya dulu.'); return; }
+    if (!x.g) { window.showToast('Pilih kelompoknya.'); return; }
+    const isi = x.r ? { n: x.n, g: x.g, t: x.t, porsi: x.porsi, bahan: x.bahan } : { n: x.n, g: x.g, t: x.t, takaran: x.takaran, gram: x.gram, kal: x.kal, p: x.p || 0, k: x.k || 0, l: x.l || 0, s: x.s, na: x.na, gt: x.gt, a: x.a.filter(v => v !== 'laktosa'), lak: x.a.indexOf('laktosa') !== -1 };
+    const done = busy(b, 'Menyimpan…');
+    adminCall('saveNutFood', x.id, isi).then(function (r) {
+      done(); mfTake(r.list); x.dirty = false;
+      if (x.from === 'pick' && !x.id) { const l = mgList(mgp.k, mgp.ai); if (l.length < 15) { l.push([r.id, mgFood(r.id).por[0][1]]); mgTouch(); } mgp.q = ''; $('mgp-q').value = ''; }
+      window.showToast(x.r ? 'Resep disimpan.' : 'Bahan disimpan.'); mfeBack();
+    }, function (err) { done(); window.showToast(waitErr(err)); });
+  };
+  window.mfDel = function (b, id) {
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.lastChild.textContent = 'Ketuk lagi'; return; }
+    const done = busy(b, 'Menghapus…'), up = mfe && !$('sheet-mfe').classList.contains('hide');
+    adminCall('saveNutFood', id, null).then(function (r) { done(); mfTake(r.list); window.showToast('Dihapus. Rencana yang sudah memakainya tetap berjalan.'); if (up) { mfe.dirty = false; mfeBack(); } else { mfCloseBase(); gzmFoods(); paintIcons(); } }, function (err) { done(); window.showToast(waitErr(err)); });
+  };
+  function mfeBack() {
+    const from = mfe.from; mfe = null;
+    if (from === 'pick') { mgPickDraw(); openSheet('sheet-mgp'); } else { mfCloseBase(); if ($('gzm-f')) { gzmFoods(); paintIcons(); } }
+  }
+  const mfCloseBase = window.closeModal;
+  window.closeModal = function () {
+    if (mfe && ui.sheetOn && !$('sheet-mfe').classList.contains('hide')) {
+      if (mfe.dirty) { mfe.dirty = false; window.showToast('Belum disimpan. Kembali sekali lagi untuk membuang.'); if (window.syncBack) window.syncBack(); return; }
+      mfeBack(); return;
+    }
+    mfCloseBase.apply(this, arguments);
+  };
+
+  // ── Aturan menu dan penukar (editor rencana) ──
+  const RM_L = { goreng: ['flame', 'Gorengan', '/minggu'], santan: ['tree-palm', 'Santan', '/minggu'], asin: ['waves', 'Makanan asin', '/hari'], lauk: ['drumstick', 'Lauk yang sama', '/minggu'], menu: ['repeat', 'Menu yang sama', '/minggu'] };
+  let mfr = null;
+  window.mfRules = function () { mge.y = $('mge-body').scrollTop; mfr = Object.assign({}, mge.d.menu.aturan); mfrDraw(); };
+  function mfrDraw() {
+    mgxOpen('Aturan menu', '<div class="mf-rl">' + mge.d.menu.aturanDef.map(function (d) {
+      const v = mfr[d[0]] === undefined ? d[3] : mfr[d[0]], L = RM_L[d[0]], b = (ic, s, t) => '<button type="button" class="icon-btn" aria-label="' + t + ' ' + L[1].toLowerCase() + '"' + (v + s < d[1] || v + s > d[2] ? ' disabled' : '') + ' onclick="window.mfRule(\'' + d[0] + '\',' + (v + s) + ')">' + icon(ic) + '</button>';
+      return '<div class="mf-ru"><i>' + icon(L[0]) + '</i><b class="grow">' + L[1] + '</b><div class="mg-st">' + b('minus', -1, 'Kurangi') + '<span class="num">' + (v ? '<b>' + v + '×</b>' + L[2] : '<b>Tidak</b>') + '</span>' + b('plus', 1, 'Tambah') + '</div></div>';
+    }).join('') + '</div><p class="li-sub">Berlaku untuk draf dari aplikasi dan saran tukaran klien ini.</p>', rgB('btn-primary btn-lg', '', 'Simpan', 'window.mfRuleSave(this)', 'mfr-ok'));
+  }
+  window.mfRule = function (k, v) { mfr[k] = v; const y = $('mgx-body').scrollTop; mfrDraw(); $('mgx-body').scrollTop = y; };
+  window.mfRuleSave = function (b) { const me = mge; rgSend(b, 'Menyimpan…', me.id, 'aturan', mfr, function () { me.d = rgAdmin[me.id]; window.showToast('Aturan menu disimpan.'); if (mge === me) window.mgBack(); }); };
+  window.mfToPn = function (b) {
+    if (!mgSure(b, 'Ketuk lagi untuk mengubah ' + mgDayN(mge.p.hari.length, mge.day, true))) return;
+    let n = 0; const d = mgCur();
+    Object.keys(d).forEach(function (k) {
+      const out = [];
+      d[k].it.forEach(function (it) {
+        const f = mgFood(it[0]), pn = mfPnOf(f); if (!pn) { out.push(it); return; }
+        const g = Math.max(.5, Math.round(f.kal * it[1] / 100 / mgFood(pn).kal * 2) / 2) * 100, was = out.find(x => x[0] === pn); n++;
+        if (was) was[1] = Math.min(1500, was[1] + g); else out.push([pn, Math.min(1500, g)]);
+      });
+      d[k].it = out;
+    });
+    if (n) mgTouch(); window.mgBack(); window.showToast(n ? n + ' makanan menjadi penukar.' : 'Tidak ada yang bisa diubah.');
+  };
+
+  // ── Tukaran klien: tanggapan dietisien ──
+  const mfN = l => h(l.map(x => x[0]).join(', '));
+  function mfSwapsHtml(id, only) {
+    const m = (rgAdmin[id] || {}).menu, l = (m && m.tukar) || [], wait = l.filter(x => x.jenis === 'aplikasi' && !x.jawab), done = only ? [] : l.filter(x => wait.indexOf(x) === -1);
+    if (!wait.length && !done.length) return '';
+    const row = function (x) {
+      const w = wait.indexOf(x) !== -1, a = '\'' + h(id) + '\',\'' + h(x.id) + '\',this';
+      return '<div class="mf-tk"><div class="mf-th"><i>' + icon('shuffle') + '</i><div class="grow"><span class="li-sub">' + h(x.n) + ' · ' + h(cpDate(x.tgl).replace(/ \d{4}$/, '')) + '</span><p><s>' + mfN(x.dari) + '</s>' + icon('arrow-right') + '<b>' + mfN(x.jadi) + '</b></p>' + (x.jawab ? '<p class="gz-ic mf-an">' + icon(x.jawab === 'ok' ? 'check' : 'message-square') + (x.pesan ? h(x.pesan) : 'Oke') + '</p>' : '') + '</div>' +
+        (w && m.boleh ? '<button type="button" class="icon-btn" aria-label="Tulis tanggapan" onclick="window.mfSay(this)">' + icon('message-square') + '</button><button type="button" class="icon-btn mf-ok" aria-label="Tukaran ini oke" onclick="window.mfReply(' + a + ')">' + icon('check') + '</button>' : '') + '</div>' +
+        (w ? '<form class="mf-sf hide" onsubmit="event.preventDefault();window.mfReply(\'' + h(id) + '\',\'' + h(x.id) + '\',this.lastElementChild,this.firstElementChild.value)"><input class="input" maxlength="160" autocomplete="off" placeholder="Lain kali lebih baik…" aria-label="Tanggapan"><button type="submit" class="btn btn-primary" aria-label="Kirim tanggapan">' + icon('send') + '</button></form>' : '') + '</div>';
+    };
+    return '<section class="ag-card open mf-card"><div class="mf-ch">' + icon('shuffle') + '<b class="grow">Tukaran klien</b>' + (wait.length ? '<b class="num">' + wait.length + '</b>' : '') + '</div>' + wait.map(row).join('') + (done.length ? '<details class="mf-old"><summary>' + icon('history') + '<span class="grow">Sebelumnya</span><b class="num">' + done.length + '</b>' + icon('chevron-down') + '</summary>' + done.map(row).join('') + '</details>' : '') + '</section>';
+  }
+  window.mfSay = function (b) { const f = b.closest('.mf-tk').querySelector('form'), off = f.classList.toggle('hide'); if (!off) f.firstElementChild.focus(); };
+  window.mfReply = function (id, swap, b, pesan) {
+    if (pesan !== undefined && !pesan.trim()) { window.showToast('Tulis tanggapannya dulu.'); return; }
+    const done = busy(b, '');
+    adminCall('replyNutSwap', id, swap, pesan === undefined ? { ok: true } : { pesan: pesan }).then(function (r) { done(); rgTake(id, r); window.showToast('Tanggapan terkirim ke klien.'); }, function (err) { done(); window.showToast(waitErr(err)); });
+  };
+  const mfRgSet = window.rgSet;
+  window.rgSet = function (id) { mfRgSet.apply(this, arguments); document.querySelectorAll('.mf-sw').forEach(function (e) { if (e.dataset.id === String(id)) setHTML(e, mfSwapsHtml(String(id), !!e.closest('.cp-col'))); }); paintIcons(); };
+
+  // ── Klien: tukar makanan hari ini ──
+  const mfSame = (a, b) => a.length === b.length && a.every((x, i) => x.id === b[i].id && x.gram === b[i].gram);
+  const mfNew = r => { window.myNutrition = r; window.patchPortalMore('nutrition', r); renderMakan(); };
+  function mfSwap(m, what, items) {   // langsung tampil; dikembalikan bila server menolak
+    const was = m.items; m.items = items; renderMakan();
+    memberCall('swapMyPlanFood', m.k, what).then(mfNew, function (err) { m.items = was; renderMakan(); window.showToast(waitErr(err)); });
+  }
+  let mfo = null;
+  window.mfOffer = function (mi, ii, b) {
+    const m = window.myNutrition.menu.meals[mi], it = m.items[ii], done = busy(b, '');
+    memberCall('getMyPlanSwaps', m.k, ii).then(function (l) { done(); mfo = { m: m, i: ii, it: it, l: l, q: '' }; mfoDraw(); }, function (err) { done(); window.showToast(waitErr(err)); });
+  };
+  function mfoDraw() {
+    const x = mfo, pn = mfIsPn(x.it.id);
+    gzxOpen(pn ? x.it.n.replace('Penukar', 'Pilih') : 'Tukar ' + x.it.n, '<p class="mf-cur gz-ic num">' + icon('flame') + rgN(x.it.kal) + ' kkal</p>' + (x.l.length > 10 ? '<div class="input-search">' + icon('search') + '<input class="input" type="search" autocomplete="off" placeholder="Cari makanan" aria-label="Cari makanan" oninput="window.mfoQ(this.value)"></div>' : '') + '<div class="gzh-ls" id="mfo-l"></div>');
+    window.mfoQ('');
+  }
+  window.mfoQ = function (q) {
+    const w = q.trim().toLowerCase().split(/\s+/).filter(Boolean), l = mfo.l.filter(f => w.every(z => f.n.toLowerCase().indexOf(z) !== -1));
+    setHTML('mfo-l', l.length ? l.map(f => '<button type="button" class="gzh-r" onclick="window.mfTakeIt(this,\'' + h(f.id) + '\')"><i>' + icon(gzFi(mgFood(f.id))) + '</i><span class="grow"><b>' + h(f.n) + '</b><span class="li-sub">' + h(mgPorT({ por: [[f.porsiNama, f.porsiGram]] }, f.gram)) + ' · ' + rgD(f.gram) + ' g</span></span><span class="gz-ic num">' + rgN(f.kal) + '</span></button>').join('') : '<p class="gzh-r">' + icon('search-x') + (mfo.l.length ? 'Tidak ditemukan' : 'Belum ada pengganti yang cocok') + '</p>'); paintIcons();
+  };
+  window.mfTakeIt = function (b, id) {
+    const x = mfo, all = $('mfo-l').querySelectorAll('button'); all.forEach(e => { e.disabled = true; }); b.classList.add('mf-wait');
+    memberCall('swapMyPlanFood', x.m.k, { i: x.i, id: id }).then(function (r) { window.closeModal(); mfNew(r); window.showToast(mfIsPn(x.it.id) ? 'Dipilih untuk hari ini.' : 'Ditukar untuk hari ini.'); }, function (err) { all.forEach(e => { e.disabled = false; }); b.classList.remove('mf-wait'); window.showToast(waitErr(err)); });
+  };
+  window.mfBackTo = function (mi) { const m = window.myNutrition.menu.meals[mi]; mfSwap(m, { asal: true }, m.asal); };
+  const mfSaidHtml = x => '<div class="mf-said"><i>' + icon(x.jawab === 'ok' ? 'check' : 'message-square') + '</i><div class="grow"><span class="li-sub">' + (x.name && x.name !== 'Pemilik' ? h(x.name) + ' · ' : '') + mfN(x.jadi) + '</span><b>' + (x.pesan ? h(x.pesan) : 'Tukaranmu oke') + '</b></div></div>';
+  const mfLogBase = window.nutLogMeal;
+  window.nutLogMeal = function (mi) { const m = window.myNutrition && window.myNutrition.menu && window.myNutrition.menu.meals[mi]; if (m && m.items.some(i => mfIsPn(i.id))) { window.showToast('Pilih dulu isi penukarnya.'); return; } mfLogBase(mi); };
+
+  // ── Foto makan: chat WhatsApp dietisien terbuka dengan kalimat siap kirim; fotonya dilampirkan klien, aplikasi tidak menyimpannya ──
+  function mfPhotoBtn(n, k) { return n.gizi && n.gizi.phone ? '<button type="button" class="icon-btn" aria-label="Kirim foto ' + h(NUT_MEAL_L[k].toLowerCase()) + ' lewat WhatsApp" onclick="window.mfPhoto(\'' + k + '\')">' + icon('camera') + '</button>' : ''; }
+  window.mfPhoto = function (k) { const g = window.myNutrition.gizi; window.sendToParentWA(g.phone, 'Halo Kak ' + g.name.split(' ')[0] + ', ini foto ' + NUT_MEAL_L[k].toLowerCase() + ' saya hari ini.'); };
+})();
+</script>
