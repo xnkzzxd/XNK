@@ -4,7 +4,7 @@ Problem (Zan): coaches struggled to send clients the app or its link. The link w
 
 Zan's choices:
 
-- **Kirim aplikasi** on the client card (opens WhatsApp to that client) and on the Klien list (share, copy message, copy link).
+- **Kirim aplikasi** in the client page's ⋯ menu (opens WhatsApp to that client; Zan 2026-12-31: no fifth button on the card) and on the Klien list (share, copy message, copy link).
 - One message with two links, also used for a new client. Renewals keep their own message.
 - The install link opens a page for that coach's clients: the coach's name, only this phone's steps, no coach / client choice.
 - Android clients in the browser get the same install bar as iPhone clients after login. "Nanti" hides it for 7 days.

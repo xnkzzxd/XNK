@@ -148,7 +148,7 @@
 .cp-meter { margin-top: 8px; height: 6px; }
 .cp-meter.m-empty { background: color-mix(in srgb, var(--danger) 35%, transparent); }
 .cp-left-next { margin-top: 8px; font-size: var(--fs-sm); color: var(--on-ink-muted); }
-.cp-acts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.cp-acts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .cp-act { flex-direction: column; justify-content: center; min-height: 60px; min-width: 0; padding: 8px 4px; gap: 4px; border-radius: var(--r-md);
   font-size: var(--fs-xs); font-weight: 700; line-height: 1.15; white-space: normal; text-align: center;
   background: color-mix(in srgb, var(--on-ink) 10%, transparent); color: var(--on-ink); border: 1px solid color-mix(in srgb, var(--on-ink) 16%, transparent); }
@@ -271,7 +271,6 @@
 html.big-text .cp-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* HP: kartu tetap pendek — nomor ada di Data › Profil dan jadwal berikutnya tepat di bawah kartu. */
 @media (max-width: 767px) { .cp-card .cp-phone, .cp-card .cp-left-next { display: none; } .cp-card { padding: 14px 16px; gap: 10px; } .cp-act { min-height: 54px; padding: 6px 4px; } .cp-meter { margin-top: 6px; } }
-@media (max-width: 374px) { .cp-act { font-size: .65rem; padding-left: 2px; padding-right: 2px; } }
 /* ── Progres (Wave 2): sub-tab, satu grafik dengan pilihan ukuran, momen, baris riwayat ── */
 .detail[data-kind="client"] .cp-pgseg { margin: 0; width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .detail[data-kind="client"] .cp-pgseg button { padding: 0 6px; }
