@@ -26,6 +26,7 @@ const TEXT = {
     notif: 'Notifikasi hanya jalan dari ikon di Layar Utama.',
     iosTitle: 'iPhone & iPad',
     other: 'Perangkat ini',
+    openApp: 'Buka aplikasi', first: 'Buka dulu', then: 'Lalu di aplikasi itu',
   },
   en: {
     title: 'Get the app', desc: 'Download the app for Android, Windows and Mac, or add it to your iPhone from Safari.', h1: 'Get the app',
@@ -40,6 +41,7 @@ const TEXT = {
     notif: 'Notifications only work from the Home Screen icon.',
     iosTitle: 'iPhone & iPad',
     other: 'This device',
+    openApp: 'Open the app', first: 'Open it first', then: 'Then, in that app',
   },
 };
 
@@ -113,7 +115,9 @@ function pageScript(D) {
   var NAMES = { android: 'Android', windows: 'Windows', mac: 'Mac', ios: T.iosTitle };
   var q = /[?&]untuk=([a-z]+)/.exec(location.search);
   // No ?untuk= = nobody chosen yet: show only the choice, so a client never gets the coach app by default (Zan, 24 Dec).
-  var role = q && D.apps.some(function (a) { return a.role === q[1]; }) ? q[1] : '', openHelp = '';
+  var C = D.client;   // one coach's install page (/<slug>/pasang/): no choice, only this device
+  if (C && C.last) { try { localStorage.setItem('xnk_app_last', JSON.stringify({ s: C.last, d: 'klien', p: 1 })); } catch (x) {} }
+  var role = C ? 'klien' : q && D.apps.some(function (a) { return a.role === q[1]; }) ? q[1] : '', openHelp = '';
   var want = { '#iphone': 'ios', '#android': 'android', '#windows': 'windows', '#mac': 'mac' }[location.hash];   // the landing's tiles
   if (want) os = want;
   function $(id) { return document.getElementById(id); }
@@ -128,7 +132,9 @@ function pageScript(D) {
     var a = app(), main = '';
     $('main').hidden = $('others').hidden = !a;
     if (!a) return;
-    if (os === 'ios') {
+    if (C && os === 'ios') {
+      main = label(T.first) + '<a class="' + BIG + '" href="' + e(a.home) + '">' + e(T.openApp) + '</a>' + label(T.then) + D.steps.ios + hint(T.notif) + note('ios');
+    } else if (os === 'ios') {
       main = label(T.iosTitle) + D.steps.ios +
         '<a class="' + BIG + '" href="' + e(a.home) + '">' + e(T.open + ' ' + a.name) + '</a>' + hint(T.notif) + note('ios');
     } else if (os === 'other') {
@@ -138,7 +144,9 @@ function pageScript(D) {
       main = f ? '<a class="' + BIG + '" href="' + e(f.url) + '">' + e(T.get.replace('{app}', a.name).replace('{os}', NAMES[os])) + '</a>' + (meta(f) ? '<span class="meta">' + e(meta(f)) + '</span>' : '') + D.steps[os] + note(os)
         : hint(T.soon) + '<a class="' + BIG + '" href="' + e(a.home) + '">' + e(T.browser) + '</a>';
     }
+    if (C && os !== 'ios' && os !== 'other') main += '<a class="btn btn-outline" href="' + e(a.home) + '">' + e(T.browser) + '</a>';
     $('main').innerHTML = main;
+    if (C) { $('others').hidden = true; return; }
     var rows = '';
     ['android', 'windows', 'mac', 'ios'].forEach(function (o) {
       if (o === os) return;
@@ -192,6 +200,7 @@ function themeFile() {
 
 /**
  * One page. o: lang ('id'|'en'), keys ([[role, app key]]), release (version.json or null), url (this page),
+ * client ({ home, last }: one coach's install page for clients; last = slug the start page opens next, '' = none),
  * alt ({ lang, url } for the other language, or null), brand, logo (empty = the XNK mark), theme (address of the panel theme file).
  */
 function page(o) {
@@ -199,7 +208,8 @@ function page(o) {
   const steps = {};
   for (const os of Object.keys(STEPS)) steps[os] = stepsHtml(os, lang);
   const xnk = !o.logo;
-  const payload = Object.assign({ lang, xnk, steps, t: Object.assign({}, t) }, data);
+  if (o.client) data.apps[0].home = o.client.home;
+  const payload = Object.assign({ lang, xnk, steps, t: Object.assign({}, t) }, data, o.client ? { client: { last: o.client.last || '' } } : {});
   const script = [detect, mb, pageScript].map(String).join('\n') + '\npageScript(XNK_APPS);';
   const alt = o.alt;
   return fill(fs.readFileSync(path.join(SITE, 'aplikasi.html'), 'utf8'), {
@@ -216,7 +226,8 @@ function page(o) {
     __SWITCH__: alt ? `<p class="hint dl-foot"><a href="${esc(new URL(alt.url).pathname)}" hreflang="${alt.lang}">${alt.lang === 'en' ? 'English' : 'Bahasa Indonesia'}</a></p>` : '',
     __H1__: esc(t.h1),
     __WHO__: esc(t.who),
-    __SEG__: data.apps.map(a => `<button type="button" data-role="${a.role}" aria-pressed="false">${xnk ? `<span class="dl-ic ${a.role}"><span class="logo-mark"></span></span>` : ''}<b>${esc(t.me[a.role])}</b><span>${esc(a.name)}</span></button>`).join(''),
+    __WHOX__: o.client ? ' hidden style="display:none"' : '',
+    __SEG__: o.client ? '' : data.apps.map(a => `<button type="button" data-role="${a.role}" aria-pressed="false">${xnk ? `<span class="dl-ic ${a.role}"><span class="logo-mark"></span></span>` : ''}<b>${esc(t.me[a.role])}</b><span>${esc(a.name)}</span></button>`).join(''),
     __NOSCRIPT__: data.apps.map(a => ['android', 'windows', 'mac'].filter(k => a[k]).map(k => `<a href="${a[k].url}">${esc(a.name)} · ${k}</a>`).join('<br>')).join('<br>'),
     __DATA__: JSON.stringify(payload).replace(/</g, '\\u003c'),
     __SCRIPT__: script,

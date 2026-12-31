@@ -58,6 +58,7 @@
         act('', 'calendar-plus', 'Booking', "window.openBookingSheet({memberId:'" + id + "'})") +
         act('cp-act-main', 'play', 'Mulai latihan', "window.workoutOpenAdmin('" + id + "')") +
         act('', 'scale', 'Catat ukuran', "window.pgOpenEntry('admin','" + id + "')") +
+        act('', 'smartphone', 'Kirim aplikasi', "window.appShareOpen('" + id + "')", ' id="profile-app"') +
       '</div></section>';
   }
 

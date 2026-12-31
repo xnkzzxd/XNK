@@ -10,6 +10,7 @@ const LIST = [
   ['XNK Coach adalah aplikasi untuk personal trainer, dibuat oleh seorang personal trainer.', '', ['docs/brand/README.md', 'personal trainer']],
   // Booking and schedule
   ['Klien booking sendiri di aplikasi tanpa chat: lihat jam kosong lalu pilih jam.', '', 'getOpenSlots clientBookSchedule'],
+  ['Coach mengirim aplikasi klien lewat WhatsApp dengan satu ketukan, lengkap dengan link pasang.', '', 'getAdminBootstrap'],
   ['Klien bisa pindah jadwal sendiri.', '', 'clientRescheduleSchedule'],
   ['Klien bisa booking jadwal rutin beberapa minggu sekaligus.', '', 'clientBookRecurring'],
   ['Jadwal sesi klien bisa masuk ke Google Calendar atau kalender HP.', '', [PT + 'parts/app/10-catatan-sesi-fase-i2.part', 'buildIcs']],

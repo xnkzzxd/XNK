@@ -246,5 +246,5 @@ html.big-text .ag-fig { display: none; }
 html.big-text .ag-tiles, html.big-text .ag-n3, html.big-text .ag-tri { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (prefers-reduced-motion: reduce) { .ag-full * { transition: none !important; } }
 /* Login dietisien: tombol yang bukan haknya tidak digambar (server tetap menolak). Halamannya di part 44. */
-html.gizi-role .cl-new, html.gizi-role .cp-lat-prog .btn { display: none; }
+html.gizi-role .cl-new, html.gizi-role .cl-app, html.gizi-role .cp-lat-prog .btn { display: none; }
 html.gizi-role .cp-acts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
