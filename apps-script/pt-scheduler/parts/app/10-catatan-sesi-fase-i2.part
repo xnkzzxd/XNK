@@ -291,7 +291,7 @@
     reader.readAsDataURL(file);
   };
   window.cancelCrop = function () {
-    if (window.cropContext === 'coach') openSheet('modal-add-coach'); else window.closeModal();
+    if (window.cropContext === 'coach') openSheet('modal-add-coach'); else if (window.cropContext === 'gizi') openSheet('sheet-gz'); else window.closeModal();
   };
   window.saveCroppedAvatar = function () {
     if (!cropper) return;
@@ -303,6 +303,7 @@
       setCoachPreview(url);
       return;
     }
+    if (window.cropContext === 'gizi') { gzPhotoSet(b64, url); openSheet('sheet-gz'); return; }
     const me = window.publicLoggedMember;
     if (!me) return;
     const done = busy($('btn-save-crop'), 'Mengunggah…');
@@ -710,16 +711,18 @@
     const coach = (window.coaches || []).find(c => String(c.id) === String(me.preferredCoachId));
     return window.coachWa(coach && coach.phone);
   }
-  function renewText(pkgName, harga) {
-    const me = window.publicLoggedMember || {};
-    return 'Halo Coach, saya ' + (me.name || '') + '. Saya mau perpanjang paket ' + pkgName + (harga ? ' (' + formatRp(harga) + ')' : '') + '.';
+  function renewName(r) { return [r.packageName, r.giziName].filter(Boolean).join(' + ') || 'paket'; }
+  function renewText(r) {
+    const me = window.publicLoggedMember || {}, cost = (Number(r.harga) || 0) + (Number(r.hargaGizi) || 0);
+    return 'Halo Coach, saya ' + (me.name || '') + '. Saya mau ' + (r.giziName && !r.packageName ? 'ambil' : 'perpanjang') + ' paket ' + renewName(r) + (cost ? ' (' + formatRp(cost) + ')' : '') + '.' +
+      (r.dietitianName ? '\nDietisien: ' + r.dietitianName : '');
   }
   function renewNoticeHtml(rem, total) {
     const r = window.myRenewal;
     const box = 'margin-top:16px;background:transparent;border-color:var(--on-ink)';
     if (r && r.status === 'menunggu') {
       return '<div class="notice" id="pub-renew-pending" style="' + box + '">' + icon('clock') + '<div class="grow"><p class="li-title">Menunggu konfirmasi</p>' +
-        '<p class="muted" style="font-size:var(--fs-xs)">Perpanjang ' + h(r.packageName || 'paket') + ' sudah diminta. Coach mengaktifkannya setelah pembayaran diterima.</p></div>' +
+        '<p class="muted" style="font-size:var(--fs-xs)">' + h(renewName(r)) + ' sudah diminta. Aktif setelah pembayaran diterima.</p></div>' +
         '<button type="button" class="btn btn-on-ink btn-sm" onclick="window.renewResend()">Kirim ulang WA</button></div>';
     }
     if (r && r.status === 'disetujui' && r.decidedAt && Date.now() - new Date(r.decidedAt).getTime() < 3 * 86400000) {
@@ -758,66 +761,10 @@
     return memberCall('getMyBills').then(function (list) { window.myBills = list || []; renderBillSlot(); })
       .catch(function (err) { if (!(window.isAuthError && window.isAuthError(err))) console.warn(err); });
   };
-  // Satu sheet untuk perpanjang dan beli paket lain: paket sekarang (atau yang diketuk di katalog)
-  // sudah terpilih, jadi biasanya cukup satu ketukan. Permintaan dikirim di latar belakang.
-  let renewSel = '';
-  function renewPkgs() { return (window.priceListData || []).filter(p => p && p.aktif !== false); }
-  function renewPaint() {
-    const p = renewPkgs().find(x => String(x.id) === renewSel);
-    const cur = String((window.publicLoggedMember || {}).packageId || '');
-    document.querySelectorAll('#renew-list [data-renew]').forEach(function (b) {
-      const on = b.getAttribute('data-renew') === renewSel;
-      b.classList.toggle('selected', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-    const go = $('renew-go');
-    go.disabled = !p;
-    go.textContent = !p ? 'Pilih paket dulu' : (String(p.id) === cur ? 'Perpanjang' : 'Beli') + ' · ' + formatRp(p.harga);
-  }
-  window.openRenewSheet = function (preId) {
-    const me = window.publicLoggedMember || {};
-    if (fillCoachSelect('renew-coach-field', 'renew-coach') && me.preferredCoachId) $('renew-coach').value = String(me.preferredCoachId);
-    const cur = String(me.packageId || '');
-    const list = renewPkgs().slice().sort((a, b) => (String(b.id) === cur) - (String(a.id) === cur));
-    const ok = id => list.some(p => String(p.id) === String(id) && !(classFull(p) && String(p.id) !== cur));
-    renewSel = preId != null && ok(preId) ? String(preId) : (ok(cur) ? cur : '');
-    $('renew-list').innerHTML = list.length ? list.map(function (p) {
-      const full = classFull(p) && String(p.id) !== cur;
-      return '<button type="button" class="list-item interactive" style="min-height:64px" data-renew="' + h(String(p.id)) + '"' + (full ? ' disabled' : '') + ' onclick="window.renewPick(this.getAttribute(\'data-renew\'))"><span class="grow" style="min-width:0;text-align:left"><span class="li-title truncate" style="display:block">' + h(p.namaPaket) + '</span>' +
-        '<span class="li-sub">' + h((String(p.id) === cur ? 'Paket sekarang · ' : '') + (p.tipe === 'kelas' ? 'Kelas · ' + classSeatsText(p) + ' · ' : '') + (p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Fleksibel') + (p.durasi ? ' · ' + p.durasi : '')) + '</span>' + (window.lockOmitHtml ? window.lockOmitHtml(p, false, true) : '') + '</span>' +
-        '<span class="li-trail num" style="font-weight:800">' + h(formatRp(p.harga)) + '</span></button>';
-    }).join('') : '<p class="li-sub">Belum ada paket yang bisa dipilih.</p>';
-    renewPaint();
-    openSheet('sheet-renew');
-  };
-  window.renewPick = function (id) { renewSel = String(id); renewPaint(); };
-  window.renewGo = function () {
-    const p = renewPkgs().find(x => String(x.id) === renewSel);
-    if (!p) return;
-    const needCoach = !$('renew-coach-field').classList.contains('hide');
-    const coachId = needCoach ? $('renew-coach').value : '';
-    if (needCoach && !coachId) { window.showToast('Pilih coach dulu.'); $('renew-coach').focus(); return; }
-    // Optimis: beranda langsung "Menunggu konfirmasi" dan tombol WhatsApp muncul; server menyusul.
-    const prev = window.myRenewal;
-    window.myRenewal = { id: '', status: 'menunggu', packageId: p.id, packageName: p.namaPaket, harga: p.harga, coachId: coachId };
-    window.closeModal();
-    renderRenewSlot();
-    const coach = (window.coaches || []).find(c => String(c.id) === String(coachId));
-    window.showWaPrompt(window.waUrl(coach && coach.phone ? window.coachWa(coach.phone) : renewCoachPhone(), renewText(p.namaPaket, p.harga)), 'Permintaan terkirim. Kirim pesan ke coach lewat WhatsApp.');
-    // Antrean simpan (nomor pesanan + catatan Idem: kiriman ulang tidak membuat permintaan kedua). Salinan di perangkat
-    // langsung ikut, jadi "Menunggu konfirmasi" tetap tampil saat aplikasi dibuka lagi.
-    if (window.patchPortalMore) window.patchPortalMore('renewal', window.myRenewal);
-    optimistic({ q: { mode: 'member', fn: 'requestRenewal', args: [p.id, coachId] }, ok: false, label: 'Perpanjang paket',
-      then: function (res) { if (res && res.request) { window.myRenewal = res.request; renderRenewSlot(); if (window.patchPortalMore) window.patchPortalMore('renewal', res.request); } },
-      undo: function () {
-        window.myRenewal = prev;
-        renderRenewSlot();
-        if (window.patchPortalMore) window.patchPortalMore('renewal', prev || null, false, true);
-        const w = document.getElementById('wa-prompt'); if (w) w.remove();
-      } });
-  };
+  // Lembar pilih paket (perpanjang dan daftar) ada di part 66.
   window.renewResend = function () {
     const r = window.myRenewal;
     if (!r) return;
-    window.showWaPrompt(window.waUrl(r.coachId ? window.coachPhoneById(r.coachId) : renewCoachPhone(), renewText(r.packageName || 'paket', r.harga)), 'Kirim pesan perpanjang ke coach lewat WhatsApp.');
+    window.showWaPrompt(window.waUrl(r.giziId ? window.coachWa('') : r.coachId ? window.coachPhoneById(r.coachId) : renewCoachPhone(), renewText(r)), 'Kirim pesan perpanjang ke coach lewat WhatsApp.');
   };
 

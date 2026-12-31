@@ -98,4 +98,3 @@ html.big-text .ptg-g, html.big-text .ptf-2, html.big-text .ptg-way { grid-templa
 html.big-text .ptg-t { min-height: 0; }
 html.big-text .ptg-w1 + .ptg-w1 { border-left: 0; border-top: 1px solid var(--border); }
 @media (min-width: 768px) { .mf-tl.ptt { grid-template-columns: repeat(5, minmax(0, 1fr)); } .mf-tl.pts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-</style>

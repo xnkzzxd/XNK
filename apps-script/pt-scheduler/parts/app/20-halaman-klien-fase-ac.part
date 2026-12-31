@@ -44,15 +44,15 @@
       '<div class="client-hero-id cp-id">' + avatar(m.photo, m.name, 'lg') + '<div class="grow"><div class="cp-tags">' + statePillHtml(m) + '</div>' +
         (goal ? '<p class="cp-goal">' + h(goal) + '</p>' : '') + '<p class="cp-phone" id="profile-phone">+' + h(m.phone) + '</p></div></div>' +
       // Paket + Perpanjang (keputusan pemilik 2026-11-25: perpanjang milik paket; lembar Klien baru terisi → addMember memperpanjang)
-      '<div class="cp-left client-pkg"><div class="cp-pkg-row"><div class="grow" style="min-width:0"><p class="cp-pkg-name truncate">' + icon('package') + '<span>' + h(m.packageName || 'Paket custom') + '</span></p>' +
+      '<div class="cp-left client-pkg"><div class="cp-pkg-row"><div class="grow" style="min-width:0"><p class="cp-pkg-name truncate">' + icon('package') + '<span>' + h(m.giziOnly ? 'Belum ada paket latihan' : m.packageName || 'Paket custom') + '</span></p>' +
         (total ? '<p class="cp-left-t"><b class="num" id="profile-remaining">' + rem + '</b><span> dari <span id="profile-total">' + total + '</span> sesi</span><span class="cp-left-n"> · ' + done + ' selesai</span></p>'
-          : '<p class="cp-left-t"><b>Tanpa batas sesi</b><span class="cp-left-n"> · ' + done + ' selesai</span><span class="hide" id="profile-remaining">' + rem + '</span><span class="hide" id="profile-total">0</span></p>') + '</div>' +
-        ('<button type="button" class="btn btn-sm cp-renew ' + (total && rem === 0 ? 'btn-inverse' : 'btn-ghost-ink') + '" id="profile-renew" onclick="window.openRenewMember(\'' + id + '\')">' + icon('repeat') + 'Perpanjang</button>') + '</div>' +
-        '<div class="meter cp-meter' + (st === 'empty' ? ' m-empty' : '') + '" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
+          : '<p class="cp-left-t' + (m.giziOnly ? ' hide' : '') + '"><b>Tanpa batas sesi</b><span class="cp-left-n"> · ' + done + ' selesai</span><span class="hide" id="profile-remaining">' + rem + '</span><span class="hide" id="profile-total">0</span></p>') + '</div>' +
+        ('<button type="button" class="btn btn-sm cp-renew ' + (total && rem === 0 ? 'btn-inverse' : 'btn-ghost-ink') + '" id="profile-renew" onclick="window.openRenewMember(\'' + id + '\')">' + icon(m.giziOnly ? 'plus' : 'repeat') + (m.giziOnly ? 'Tambah' : 'Perpanjang') + '</button>') + '</div>' +
+        '<div class="meter cp-meter' + (m.giziOnly ? ' hide' : '') + (st === 'empty' ? ' m-empty' : '') + '" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
         (nx ? '<p class="cp-left-next">Berikutnya ' + h(fmtShort(new Date(nx.start))) + ' · ' + fmtTime(new Date(nx.start)) + '</p>' : '') +
         // Fase AE: coach klien + Pindah (pemilik saja, saat ada 2+ coach atau klien belum punya coach)
         (!window.isCoachRole() && (window.coaches || []).length > 1 ? '<p class="cp-left-next cp-coach-row">' + icon('dumbbell') + '<span>' + (m.preferredCoachName ? h(window.coachLabel(m.preferredCoachName)) : 'Belum punya coach') + '</span> · ' +
-          '<button type="button" class="cp-link-ink" id="profile-coach-move" onclick="window.mcoachOpen(\'' + id + '\')">' + (m.preferredCoachId ? 'Pindah' : 'Pilih coach') + '</button></p>' : '') + window.gzRowHtml(m) + '</div>' +
+          '<button type="button" class="cp-link-ink" id="profile-coach-move" onclick="window.mcoachOpen(\'' + id + '\')">' + (m.preferredCoachId ? 'Pindah' : 'Pilih coach') + '</button></p>' : '') + window.gzRowHtml(m) + gzPkgHtml(m) + '</div>' +
       '<div class="client-hero-actions cp-acts">' +
         act('', 'message-circle', 'Chat WA', "window.sendToParentWA(this.getAttribute('data-wa'),'')", ' data-wa="' + h(m.phone) + '"') +
         act('', 'calendar-plus', 'Booking', "window.openBookingSheet({memberId:'" + id + "'})") +
@@ -113,8 +113,8 @@
     const r = (window.renewals || []).find(x => String(x.id) === String(ref)) || (window.renewals || []).find(x => String(x.memberId) === String(memberId) && x.status === 'menunggu');
     if (!r) { window.showToast('Permintaan ini sudah diputuskan.'); window.cpTodoDrop(memberId, 'perpanjang'); return; }
     $('cpm-title').textContent = 'Minta perpanjang';
-    setHTML('cpm-body', '<div class="stack" style="gap:14px"><div class="card-flat stack" style="gap:2px"><p class="li-title">' + h(r.packageName || 'Paket') + '</p><p class="li-sub">' + h(formatRp(r.harga)) + ' · diminta ' + h(fmtShort(new Date(r.createdAt))) + '</p>' + window.gcRenewHtml(r) + '</div>' +
-      '<p class="hint">Setujui setelah pembayaran diterima: sesi klien direset sesuai paket dan transaksi dicatat.</p>' +
+    setHTML('cpm-body', '<div class="stack" style="gap:14px"><div class="card-flat stack" style="gap:2px"><p class="li-title">' + h(renewName(r) || 'Paket') + '</p><p class="li-sub">' + h(formatRp(renewSum(r))) + ' · diminta ' + h(fmtShort(new Date(r.createdAt))) + '</p>' + renewWho(r) + window.gcRenewHtml(r) + '</div>' +
+      '<p class="hint">Setujui setelah pembayaran diterima. ' + renewDoes(r) + '</p>' +
       (window.gcRenewLocked(r) ? '<p class="li-sub">Menunggu pemilik</p></div>' : '<div class="btn-row"><button type="button" class="btn btn-outline" onclick="window.cpRenewGo(\'' + h(r.id) + '\', false)">Tolak</button><button type="button" class="btn btn-primary" onclick="window.cpRenewGo(\'' + h(r.id) + '\', true)">' + icon('check') + 'Setujui</button></div></div>'));
     openSheet('sheet-cp-more');
   }

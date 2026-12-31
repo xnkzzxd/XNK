@@ -259,6 +259,7 @@
       '<p class="num" style="font-size:var(--fs-4xl);font-weight:800;letter-spacing:-0.03em;line-height:1.1;margin-top:8px">' + h(NUT_N(t.kal)) + ' kkal</p>' +
       '<p class="makan-meta">' + h(NUT_GOALS_L[t.goal] || '') + ' · protein ' + h(NUT_N(t.protein)) + ' g · karbo ' + h(NUT_N(t.karbo)) + ' g · lemak ' + h(NUT_N(t.lemak)) + ' g</p></section>';
     // Kartu hitam: cincin kalori + sisa + makro hari ini.
+    html += bpGraceHtml();   // paket gizi baru berakhir: 7 hari terakhir rencana makan
     if (!isPlan) html += window.rgMineHtml() + ptgMineHtml();   // Fase AT: slide dari dietisien
     if (!isPlan) html += '<section class="card-ink gfx-kontur makan-hero"><div class="makan-top"><div class="ring-wrap makan-ring"><svg viewBox="0 0 120 120"><circle class="ring-track" cx="60" cy="60" r="52" fill="none" stroke-width="10"/><circle class="ring-fill" cx="60" cy="60" r="52" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - Math.min(1, eaten.kal / (t.kal || 1)))).toFixed(1) + '"/></svg>' +
       '<div class="ring-center"><span class="num makan-num">' + h(NUT_N(eaten.kal)) + '</span><span class="eyebrow">dari ' + h(NUT_N(t.kal)) + '</span></div></div>' +

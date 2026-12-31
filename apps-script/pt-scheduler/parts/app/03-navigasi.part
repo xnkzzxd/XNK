@@ -716,7 +716,7 @@
       if ((b.profile || b.openSlots) && window.setMovePause) window.setMovePause(b.pause, 'portal');   // T-3133
       if (token && haveMore && !b.authLost) { if (!moreUpToDate(b)) window.refreshPortalMore(true); else window.wlFlush(); }
       if (Array.isArray(b.coaches)) window.coaches = b.coaches;
-      if (Array.isArray(b.priceList)) window.priceListData = b.priceList;
+      if (Array.isArray(b.priceList)) { window.priceListData = b.priceList; window.pubDiet = b.dietitians || []; }
       if (b.businessHours) Object.assign(DAY_HOURS, b.businessHours);
       if (token && b.authLost) window.onMemberAuthLost(new Error(b.authLost));
       else if (token && b.profile) window.setPublicMember(b.profile);
@@ -778,14 +778,14 @@
     savePortalCache();
   }
   window.patchPortalMore = patchMore;
-  function portalSig() { return JSON.stringify([window.publicLoggedMember, window.schedules, window.coaches, window.priceListData]); }
+  function portalSig() { return JSON.stringify([window.publicLoggedMember, window.schedules, window.coaches, window.priceListData, window.pubDiet]); }
   function savePortalCache() {
     const token = _lsGet(MEMBER_TOKEN_KEY);
     if (!token || !window.publicLoggedMember) return;
     try {
       _lsSet(PORTAL_CACHE_KEY, JSON.stringify({
         v: 1, th: tokenSig(token), at: Date.now(), profile: window.publicLoggedMember, schedules: window.schedules.filter(s => !window.isTmpId(s.id)), coaches: window.coaches,
-        priceList: window.priceListData, hours: DAY_HOURS, horizon: window.bookingHorizonDays, cutoff: window.rescheduleCutoffHours,
+        priceList: window.priceListData, diet: window.pubDiet || [], hours: DAY_HOURS, horizon: window.bookingHorizonDays, cutoff: window.rescheduleCutoffHours,
         infoLatest: window.infoLatest || '', feedback: window.myFeedback ? { enabled: window.myFeedback.enabled, pending: window.myFeedback.pending, pkgEval: window.myFeedback.pkgEval } : null,
         more: portalMoreRaw, moreAt: portalMoreAt, hold: window.myHold || null, dataReq: window.myDataReq || null, coachReq: window.myCoachReq || null, lockOn: window.lockOn === true, locks: window.myLocks || null
       }));
@@ -813,7 +813,7 @@
       window.lockOn = c.lockOn === true; window.myLocks = c.lockOn === true ? (c.locks || null) : null;   // Fase AH
       window.schedules = normalizeSchedules(c.schedules);
       window.coaches = c.coaches || [];
-      window.priceListData = c.priceList || [];
+      window.priceListData = c.priceList || []; window.pubDiet = c.diet || [];
       if (c.hours) Object.assign(DAY_HOURS, c.hours);
       if (c.horizon) window.bookingHorizonDays = c.horizon;
       if (c.cutoff != null) window.rescheduleCutoffHours = c.cutoff;
@@ -949,7 +949,7 @@
     return window.refreshPortalSchedules().then(function (b) {
       if (!b || b.authLost) return;
       if (Array.isArray(b.coaches)) window.coaches = b.coaches;
-      if (Array.isArray(b.priceList)) window.priceListData = b.priceList;
+      if (Array.isArray(b.priceList)) { window.priceListData = b.priceList; window.pubDiet = b.dietitians || []; }
       if (b.businessHours) Object.assign(DAY_HOURS, b.businessHours);
       if (b.profile) window.setPublicMember(b.profile);
       window.updateUI(); savePortalCache();

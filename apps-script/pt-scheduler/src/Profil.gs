@@ -167,7 +167,7 @@ function _portalXFor_(row, pre) {
     renewalOpen: !!(renewal && renewal.status === 'menunggu'),
     pendingRating: fb ? _pendingRating_(id, all) : null,
     evalEligible: fb ? _packageEvalEligible_(row, all) : false,
-    billsRemaining: billsRemaining
+    gizi: _pkzOf_(id), billsRemaining: billsRemaining
   });
 
   const hf = ok(pre.healthForm);

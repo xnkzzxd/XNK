@@ -165,5 +165,3 @@
   window.ptsTap = function (n) { pts.on = !!n; if (n) { pts.tiap = n; ptsDate(); } ptsDraw(); };
   window.ptsD = function (v) { pts.mulai = v; pts.auto = false; };
   window.ptsSave = function (b) { const x = pts; rgSend(b, 'Menyimpan…', x.id, 'cek', x.on ? { tiap: x.tiap, mulai: x.mulai } : null, function () { window.showToast(x.on ? 'Cek rutin menyala.' : 'Cek rutin dimatikan.'); window.closeModal(); }); };
-})();
-</script>

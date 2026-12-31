@@ -592,7 +592,7 @@
     const list = $(prefix + '-package-list');
     if (!list) return;
     const q = (($(prefix + '-package-search') || {}).value || '').toLowerCase().trim();
-    const pk = window.priceListData.filter(p => !q || String(p.namaPaket || '').toLowerCase().indexOf(q) !== -1 || String(p.kategori || '').toLowerCase().indexOf(q) !== -1);
+    const pk = window.priceListData.filter(p => p.jenis !== 'gizi').filter(p => !q || String(p.namaPaket || '').toLowerCase().indexOf(q) !== -1 || String(p.kategori || '').toLowerCase().indexOf(q) !== -1);
     let html = '<button type="button" class="pkg-option" role="option" onclick="window.selectPackageOption(\'' + prefix + '\',\'\')"><span class="li-sub">Tanpa paket / custom</span></button>';
     html += pk.length ? pk.map(function (p) {
       return '<button type="button" class="pkg-option" role="option" data-pkg="' + h(String(p.id)) + '" onclick="window.selectPackageOption(\'' + prefix + '\',this.getAttribute(\'data-pkg\'))">' +
@@ -670,7 +670,7 @@
     $('member-name').value = m.name || '';
     $('member-phone').value = String(m.phone || '').replace(/\D/g, '').replace(/^62/, '');
     $('member-goal').value = m.goal || '';   // server menimpa kolom Tujuan, jadi bawa tujuan lama
-    const pkg = window.priceListData.some(p => String(p.id) === String(m.packageId)) ? m.packageId : '';
+    const pkg = window.priceListData.some(p => p.jenis !== 'gizi' && String(p.id) === String(m.packageId)) ? m.packageId : '';
     window.populateMemberPackageOptions('member', pkg);
     if (pkg) window.selectPackageOption('member', pkg);   // isi total sesi dari paket
     else if (Number(m.totalSessions) > 0) $('member-total-sessions').value = m.totalSessions;

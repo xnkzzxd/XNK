@@ -57,7 +57,7 @@
     const al = (p.pantangan || []).filter(x => GZ_AL[x]);
     const flags = sick.map(x => [AG_ICON[x] || 'heart-pulse', F ? agOptName(F, x) : x]).concat(al.map(x => [GZ_AL[x], 'Tanpa ' + (NUT_TAG_LABEL[x] || x).toLowerCase()]));
     return '<section class="card-ink client-hero cp-card gfx-kontur gzk" aria-label="' + h(m.name) + '"><div class="cp-id">' + avatar(m.photo, m.name, 'lg') + '<div class="grow">' + (goal ? '<p class="gz-ic gzk-g">' + icon('target') + h(goal) + '</p>' : '') +
-      (age ? '<p class="gz-ic">' + icon(AG_ICON[p.jk] || 'user') + h(age) + '</p>' : '') + '</div></div>' +
+      (age ? '<p class="gz-ic">' + icon(AG_ICON[p.jk] || 'user') + h(age) + '</p>' : '') + (m.gizi ? '<p class="gz-ic">' + icon('calendar-days') + h(gzPkgLeft(m.gizi)) + '</p>' : '') + '</div></div>' +
       '<div class="gzk-n">' + gzS('scale', i.kg != null ? nutNum(wOut(i.kg), 1) : '–', i.kg != null ? wU() : '', 'Berat') + gzS('gauge', n.bmi ? nutNum(n.bmi.value, 1) : '–', '', 'IMT') + gzS('flame', t.ok ? nutNum(t.kal) : '–', '', 'kkal') + '</div>' +
       (flags.length ? '<div class="gzk-f">' + flags.map(x => '<span class="gz-ic">' + icon(x[0]) + h(x[1]) + '</span>').join('') + '</div>' : '') +
       '<div class="cp-acts">' + act('message-circle', 'Chat', "window.sendToParentWA(this.getAttribute('data-wa'),'')", ' data-wa="' + h(m.phone) + '"') + act('scale', 'Ukur', "window.pgOpenEntry('admin','" + h(id) + "')") + act('presentation', 'Slide', "window.gzSlide('" + h(id) + "')") + '</div></section>';

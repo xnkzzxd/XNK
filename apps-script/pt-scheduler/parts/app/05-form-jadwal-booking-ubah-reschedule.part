@@ -779,6 +779,8 @@
   // T-3500: aktif = masih ada sisa sesi, ada booking di depan, paket tanpa batas, atau sedang ditahan; selain itu selesai.
   function clientGroup(m, hasUpcoming) {
     const total = Number(m.totalSessions) || 0;
+    if (m.gizi && m.gizi.status !== 'habis') return 'aktif';   // paket gizi masih berjalan
+    if (m.giziOnly) return 'selesai';
     if (!total || hasUpcoming || remainingOf(m) > 0) return 'aktif';
     return window.holdOn && window.holdOn(m.id) ? 'aktif' : 'selesai';
   }

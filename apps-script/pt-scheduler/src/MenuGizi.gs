@@ -112,6 +112,7 @@ function _mgDay_(plan, iso) {
 /** Rencana yang sedang dilihat klien, atau null. */
 function _mgSent_(memberId) {
   const s = _rgOf_(memberId)['menu-kirim'];
+  if (s && s.isi && _pkzOver_(memberId)) return null;   // paket gizi lewat masa tambahannya: kembali ke menu otomatis, rencananya tetap tersimpan
   return s && s.isi ? { plan: s.isi, tgl: s.tgl, by: s.by } : null;
 }
 

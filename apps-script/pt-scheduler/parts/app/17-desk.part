@@ -21,6 +21,7 @@
     const me = window.publicLoggedMember || {};
     const total = Number(me.totalSessions) || 0, rem = Math.max(0, total - (Number(me.usedSessions) || 0));
     if (v === 'public-dashboard' || v === 'public-food') return fmtDate(new Date());
+    if (v === 'public-pack' && me.giziOnly) return me.gizi ? me.gizi.packageName : '';
     if (v === 'public-pack') return total ? 'Sisa ' + rem + ' dari ' + total + ' sesi' : (me.packageName || '');
     if (v === 'public-more') { const l = window.myX && window.myX.level; return l ? 'Level ' + l.level + ' · ' + l.gelar : ''; }
     if (v === 'public-program') { const d = window.myProgram && window.myProgram.state === 'ok' ? window.myProgram.data : null; return d ? ((d.days || []).length + (d.own || []).length) + ' rutinitas' : ''; }

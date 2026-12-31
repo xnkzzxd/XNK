@@ -244,6 +244,7 @@ function _buildClientPools_(members, schedules, now, holdMap) {
       off: _rmdOffFrom_(row[15]),                      // T-123: jenis pengingat yang dimatikan untuk klien ini (kolom P)
       hold: !!(holdMap && holdMap[id])                 // Fase AD1: sedang ditahan (lihat _rmdIsOff_)
     };
+    if (_giziOnly_(row)) c.giziOnly = true;            // PaketGizi.gs: tanpa paket latihan
     if (lockOn) { var lkeys = _lockEffective_(row, (upcoming[id] || 0) > 0, !!c.hold).keys; if (lkeys.length) c.lock = lkeys; }   // Fase AH: hanya bila ada
     all.push(c);                                       // semua klien bernomor, termasuk paket habis
     if (remaining <= 0) return;
@@ -782,6 +783,7 @@ function _rmdIsOff_(client, jenis, push) {
   // Fase AD1: klien yang ditahan (cuti/sakit/nonaktif) tidak menerima pengingat, kecuali HOLD_KEEP_TYPES (Cuti.gs).
   if (push ? !_planPushOk_(jenis) : !_planReminderOk_(jenis)) return true;   // push = Web Push (Push.gs)   // Fase AF: Starter hanya pengingat dasar
   if (client && client.hold && HOLD_KEEP_TYPES.indexOf(jenis) === -1) return true;
+  if (client && client.giziOnly && (jenis === 'booking-minggu' || jenis === 'kembali-latihan')) return true;   // klien gizi saja tidak diajak booking
   if (client && client.lock && client.lock.length) { var lf = _lockKindFeature_(jenis); if (lf && client.lock.indexOf(lf) !== -1) return true; }   // Fase AH: jenis milik fitur yang dikunci coach
   return ((client && client.off) || []).indexOf(jenis) !== -1;
 }

@@ -424,7 +424,7 @@
       return html;
     }
     html += '<div class="list" id="pkg-list">' + list.map(function (p, i) {
-      const meta = (p.tipe === 'kelas' ? 'Kelas ' + p.kapasitas + ' kursi · ' : '') + (p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Fleksibel') + (p.durasi ? ' · ' + p.durasi : '') + ' · ' + pkgUsageText(p);
+      const meta = (p.tipe === 'kelas' ? 'Kelas ' + p.kapasitas + ' kursi · ' : '') + (p.jenis === 'gizi' ? 'Gizi' + (p.jumlahSesi ? ' · ' + p.jumlahSesi + ' konsultasi' : '') : p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Fleksibel') + (p.durasi ? ' · ' + p.durasi : '') + ' · ' + pkgUsageText(p);
       const right = pkgState.reorder
         ? '<button type="button" class="icon-btn plain" aria-label="Naikkan ' + h(p.namaPaket) + '"' + (i === 0 ? ' disabled' : '') + ' onclick="window.pkgMove(\'' + h(p.id) + '\', -1)">' + icon('chevron-up') + '</button>' +
           '<button type="button" class="icon-btn plain" aria-label="Turunkan ' + h(p.namaPaket) + '"' + (i === list.length - 1 ? ' disabled' : '') + ' onclick="window.pkgMove(\'' + h(p.id) + '\', 1)">' + icon('chevron-down') + '</button>'
@@ -532,6 +532,16 @@
   window.pkgClassChange = function () {
     $('pkg-class-fields').classList.toggle('hide', !$('pkg-class').checked);
   };
+  // Fase AT: paket Latihan atau Gizi (pilihannya hanya tampil bila fitur dietisien menyala)
+  window.pkgKindChange = function () {
+    const g = $('pkg-kind').value === 'gizi';
+    $('pkg-sess-label').textContent = g ? 'Jumlah konsultasi (boleh kosong)' : 'Jumlah sesi';
+    $('pkg-sessions').placeholder = g ? '4' : '8';
+    $('pkg-flex-wrap').classList.toggle('hide', g);
+    $('pkg-class-row').classList.toggle('hide', g);
+    if (g) { $('pkg-flex').checked = false; $('pkg-class').checked = false; $('pkg-sessions').disabled = false; window.pkgClassChange(); }
+    $('pkg-lock-group').classList.toggle('pkg-no', g);
+  };
   function pkgRenderBenefits() {
     $('pkg-benefits').innerHTML = pkgState.benefits.map(function (b, i) {
       return '<span class="chip">' + h(b) + '<button type="button" class="chip-x" aria-label="Hapus ' + h(b) + '" onclick="window.pkgRemoveBenefit(' + i + ')">' + icon('x') + '</button></span>';
@@ -575,6 +585,9 @@
     $('pkg-schedule').value = src && src.jadwal ? src.jadwal : '';
     $('pkg-private').checked = !!src && !!src.privat;
     window.pkgClassChange();
+    $('pkg-kind').value = src && src.jenis === 'gizi' ? 'gizi' : '';
+    $('pkg-f-kind').classList.toggle('hide', !Array.isArray(window.dietitians));
+    window.pkgKindChange();
     pkgState.benefits = src ? src.benefit.slice() : [];
     if (window.lockPkgFill) window.lockPkgFill(src);   // Fase AH
     $('pkg-benefit-input').value = '';
@@ -597,7 +610,7 @@
     const name = $('pkg-name').value.trim();
     const priceDigits = curIdr() ? $('pkg-price').value.replace(/\D/g, '') : ($('pkg-price').value.trim() ? String(moneyIn($('pkg-price').value)) : '');
     const flex = $('pkg-flex').checked;
-    const sess = $('pkg-sessions').value.trim();
+    const sess = $('pkg-sessions').value.trim(), gizi = $('pkg-kind').value === 'gizi';
     let bad = false;
     const fail = function (field, msg) { pkgFieldError(field, msg); bad = true; };
     pkgFieldError('pkg-f-name', ''); pkgFieldError('pkg-f-price', ''); pkgFieldError('pkg-f-sessions', ''); pkgFieldError('pkg-f-cap', '');
@@ -606,14 +619,15 @@
     if (!name) fail('pkg-f-name', 'Nama paket wajib diisi.');
     if (!priceDigits) fail('pkg-f-price', curIdr() ? 'Isi harga dalam Rupiah.' : 'Isi harga.');
     else if (Number(priceDigits) > 100000000) fail('pkg-f-price', curIdr() ? 'Harga maksimal Rp 100.000.000.' : 'Harga maksimal ' + fmtCur(100000000) + '.');
-    if (!flex && (!/^\d+$/.test(sess) || Number(sess) < 1 || Number(sess) > 200)) fail('pkg-f-sessions', 'Isi jumlah sesi 1–200, atau centang Fleksibel.');
+    if (!flex && !(gizi && !sess) && (!/^\d+$/.test(sess) || Number(sess) < 1 || Number(sess) > 200)) fail('pkg-f-sessions', gizi ? 'Isi 1–200 atau kosongkan.' : 'Isi jumlah sesi 1–200, atau centang Fleksibel.');
     if (bad) return;
     const payload = {
       id: pkgState.editing || undefined,
       namaPaket: name,
       kategori: $('pkg-cat').value,
       harga: Number(priceDigits),
-      jumlahSesi: flex ? '' : Number(sess),
+      jumlahSesi: flex || !sess ? '' : Number(sess),
+      jenis: Array.isArray(window.dietitians) ? (gizi ? 'gizi' : '') : undefined,
       durasi: $('pkg-duration').value,
       deskripsi: $('pkg-desc').value,
       benefit: pkgState.benefits.slice(),
