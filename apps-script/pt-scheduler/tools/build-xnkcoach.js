@@ -16,6 +16,7 @@ const BASE = '/xnk/';
 const HUB_ORIGIN = 'https://xnk.web.id';
 const ROOT_FILES = ['favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'logo.png'];
 
+const OWNER_PAGE = 'https://xnkbooking.my.id/';   // the owner's public page (hub.json infoUrl)
 const CLIENT = BASE + 'klien/';   // the client portal (T-3131: book.xnkbooking.my.id redirects here after the move)
 const ORIGIN = 'https://xnkcoach.id';   // this site's own address: canonical, share preview, llms.txt, sitemap
 const DEMO = '/demo/';
@@ -111,9 +112,11 @@ function buildXnkcoach(opts) {
   const away = ownerAway(opts);
   if (away) {
     // Owner 2026-12-16: the owner's panel lives on coach.xnkcoach.id/xnk/ and the portal on app.xnkcoach.id/xnk/klien/
-    // (moved.json). The old folders here carry the login across (#handoff) and remove their own workers and caches.
+    // (moved.json). /xnk/ itself opens the owner's public page (_redirects below). The old folders here carry the login across (#handoff) and remove their own workers and caches.
     const R = require('./build-redirect');
-    for (const [dir, to] of [[app, away.panel], [klien, away.client]]) {
+    fs.mkdirSync(app, { recursive: true });
+    fs.writeFileSync(path.join(app, 'sw-app.js'), R.killWorker());
+    for (const [dir, to] of [[klien, away.client]]) {
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, 'index.html'), R.redirectPage({ to, scope: '/xnk/', caches: 'xnk-page-xnk-', title: 'XNK pindah ke ' + to.replace(/^https:\/\//, '').replace(/\/$/, '') }));
       fs.writeFileSync(path.join(dir, 'sw-app.js'), R.killWorker());
@@ -125,7 +128,8 @@ function buildXnkcoach(opts) {
     fs.writeFileSync(path.join(klien, 'manifest.webmanifest'), JSON.stringify(manifest(CLIENT), null, 2) + '\n');
   }
   // The landing page at the front (hub repo checked out in opts.hub). Without it the front opens the panel, as before.
-  let redirects = '/xnk /xnk/ 301\n/xnk/klien /xnk/klien/ 301\n';
+  // Owner 2026-12-31: xnkcoach.id/<slug> is a coach's public page; the owner's is the landing xnkbooking.my.id.
+  let redirects = (away ? `/xnk ${OWNER_PAGE} 302\n/xnk/ ${OWNER_PAGE} 302\n` : '/xnk /xnk/ 301\n') + '/xnk/klien /xnk/klien/ 301\n';
   if (opts.hub) {
     const hubBuild = require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'build-hub.js'));
     const cfg = JSON.parse(fs.readFileSync(path.join(opts.hub, 'hub.json'), 'utf8'));

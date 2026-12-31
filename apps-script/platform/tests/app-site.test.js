@@ -139,17 +139,19 @@ test('owner 2026-12-16: the coach panel installs as "XNK Coach" with the inverte
   assert.match(files['xnk/klien/sw-app.js'], /^var NOTIF_ICON = '\/icon-192\.png'/m);
 });
 
-test('owner 2026-12-16: coaches on coach.xnkcoach.id, clients on app.xnkcoach.id; the old panel address moves on', () => {
+test('owner 2026-12-16: coaches on coach.xnkcoach.id, clients on app.xnkcoach.id; the short address opens the portal (2026-12-31)', () => {
   const { files: app, coachFiles: coach, coaches } = A.build({});
   for (const c of coaches) {
     assert.ok(coach[c.slug + '/config.js'] && !coach[c.slug + '/klien/index.html'], c.slug + ': panel only on the coach site');
     assert.ok(app[c.slug + '/klien/config.js'] && !app[c.slug + '/config.js'], c.slug + ': portal only on the client site');
-    const page = app[c.slug + '/index.html'], sw = app[c.slug + '/sw-app.js'];
-    assert.ok(page.includes('var TO = "https://coach.xnkcoach.id/' + c.slug + '/"'), c.slug + ': redirect page');
-    assert.ok(page.includes('PREFIX = "xnk-page-' + c.slug + '~panel~"') && /unregister\(\)/.test(page) && /unsubscribe\(\)/.test(page), 'cleans up the old panel');
+    const sw = app[c.slug + '/sw-app.js'];
+    assert.ok(!app[c.slug + '/index.html'], c.slug + ': no coach page on the client site');
+    for (const from of ['/' + c.slug, '/' + c.slug + '/']) assert.ok(app['_redirects'].split('\n').includes(from + ' /' + c.slug + '/klien/ 302'), from);
+    assert.ok(sw.includes("Response.redirect(SCOPE + 'klien/'"), c.slug + ': without signal the portal, not the panel');
     assert.ok(sw.includes('var TO = "https://coach.xnkcoach.id/' + c.slug + '/"') && sw.includes('"xnk-page-' + c.slug + '~panel~"'), c.slug + ': clean-up worker');
-    assert.ok(!/__[A-Z]+__/.test(page) && !/__[A-Z]+__/.test(sw.replace(/\/\*[\s\S]*?\*\//g, '')));
+    assert.ok(!/__[A-Z]+__/.test(sw.replace(/\/\*[\s\S]*?\*\//g, '')));
   }
+  assert.ok(!coach['_redirects'], 'the coach site keeps /<slug>/ as the panel');
   // Start pages: one role each, no Coach/Klien switch, a link to the other site.
   const k = app['index.html'], ch = coach['index.html'];
   assert.ok(!/role="radiogroup"|data-d="coach"/.test(k) && !/role="radiogroup"/.test(ch), 'no role switch');
@@ -226,29 +228,6 @@ test('refuses a bad own domain', () => {
     fs.writeFileSync(f, JSON.stringify({ coaches: [c] }));
     assert.throws(() => A.readCoaches(f), re);
   }
-});
-
-test('old panel address carries login, save queues and workout drafts to coach.xnkcoach.id', () => {
-  const vm = require('vm');
-  const page = A.build({}).files['vinna/index.html'];
-  const js = page.split('<script>')[1].split('</script>')[0];
-  const store = {
-    'vinna:xnk_admin_token': 'tok', 'vinna:xnk_wl_adm:PT-1': '{"v":1,"entries":[]}', 'vinna:xnk_wl_queue': '[1]',
-    'vinna:xnk_member_token': 'client', 'claudia:xnk_admin_token': 'other', 'vinna:xnk_portal_cache': 'x',
-  };
-  const keys = Object.keys(store);
-  const localStorage = { get length() { return keys.length; }, key: i => keys[i], getItem: k => store[k] };
-  let went = '';
-  const el = { hidden: true, href: '' };
-  vm.runInNewContext(js, {
-    localStorage, btoa: s => Buffer.from(s, 'binary').toString('base64'), unescape, encodeURIComponent,
-    location: { search: '', hash: '', pathname: '/vinna/', origin: 'https://app.xnkcoach.id', replace: u => { went = u; } },
-    document: { getElementById: () => el }, navigator: {}, matchMedia: () => ({ matches: false }), setTimeout: f => f(),
-    Promise, window: {},
-  });
-  assert.ok(went.startsWith('https://coach.xnkcoach.id/vinna/#handoff='), went);
-  const d = JSON.parse(Buffer.from(went.split('handoff=')[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
-  assert.deepStrictEqual(d, { xnk_admin_token: 'tok', 'xnk_wl_adm:PT-1': '{"v":1,"entries":[]}', xnk_wl_queue: '[1]' });
 });
 
 test('Phase AM: English copies at <folder>en/ only when asked, one service worker and one login for both', () => {

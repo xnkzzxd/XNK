@@ -3,7 +3,7 @@
 // Cloudflare). Owner 2026-12-16: coaches and clients get separate apps, so clients never land on a coach login.
 //   app.xnkcoach.id   (Worker xnkcoach-app, clients)   /  client start page (app/index.html, role klien): pick the coach
 //                                                       /<slug>/klien/  that coach's portal
-//                                                       /<slug>/        old panel address: redirect page + clean-up worker
+//                                                       /<slug>/        the same portal (redirect to klien/, owner 2026-12-31)
 //   coach.xnkcoach.id (Worker xnkcoach-coach, coaches) /  coach start page (same file, role coach)
 //                                                       /<slug>/        that coach's panel
 // The panel and portal are the same static app as xnk.my.id (own) or the Library build (lib, hub coaches, Wave 5),
@@ -177,19 +177,19 @@ function startPage(role, coaches, theme) {
 }
 
 /**
- * The old panel address app.xnkcoach.id/<slug>/: a page that removes the old panel's worker, caches and push
- * subscription on this device and then opens coach.xnkcoach.id/<slug>/ (same ?query and #hash), and a replacement
- * worker at the old worker address (app/moved-sw.js) for devices that never open the page again.
+ * app.xnkcoach.id/<slug>/ held the coach panel until 2026-12-16. Owner 2026-12-31: app = clients only, so the short
+ * address opens that coach's client portal (clientShort, a redirect by Cloudflare, ?query kept). Phones that opened the
+ * old panel still have its worker there: app/moved-sw.js replaces it and removes the old panel's caches.
  */
-function movedPanel(slug) {
-  const to = COACH_ORIGIN + '/' + slug + '/';
-  const page = fs.readFileSync(path.join(HERE, 'app', 'moved.html'), 'utf8');
-  const sw = fs.readFileSync(path.join(HERE, 'app', 'moved-sw.js'), 'utf8');
-  const fill = t => t.split('__TO__').join(JSON.stringify(to)).split('__PREFIX__').join(JSON.stringify('xnk-page-' + slug + '~panel~'))
-    .split('__SHOWN__').join(COACH_ORIGIN.replace('https://', '') + '/' + slug + '/').split('__SLUG__').join(JSON.stringify(slug));
-  const out = { [slug + '/index.html']: fill(page), [slug + '/sw-app.js']: fill(sw) };
-  for (const [n, t] of Object.entries(out)) if (/__[A-Z]+__/.test(t.replace(/\/\*[\s\S]*?\*\//g, ''))) throw new Error('build-app: penanda tersisa di ' + n);
-  return out;
+function oldPanelWorker(slug) {
+  const sw = fs.readFileSync(path.join(HERE, 'app', 'moved-sw.js'), 'utf8')
+    .split('__TO__').join(JSON.stringify(COACH_ORIGIN + '/' + slug + '/')).split('__PREFIX__').join(JSON.stringify('xnk-page-' + slug + '~panel~'));
+  if (/__[A-Z]+__/.test(sw)) throw new Error('build-app: penanda tersisa di ' + slug + '/sw-app.js');
+  return { [slug + '/sw-app.js']: sw };
+}
+/** Cloudflare _redirects: /<slug> and /<slug>/ → /<slug>/klien/ (302, so a browser never remembers it for good). */
+function clientShort(coaches) {
+  return coaches.map(c => `/${c.slug} /${c.slug}/klien/ 302\n/${c.slug}/ /${c.slug}/klien/ 302\n`).join('');
 }
 
 function shimFor(slug, kind) {
@@ -276,9 +276,8 @@ function build(opts) {
   for (const c of coaches) {
     const exec = engine + c.slug;
     // Owner 2026-12-16: the panel lives on coach.xnkcoach.id/<slug>/ (coachFiles), the client portal stays on
-    // app.xnkcoach.id/<slug>/klien/ (files). The old panel address on app.xnkcoach.id becomes a redirect page plus a
-    // clean-up worker at the old worker address (movedPanel).
-    Object.assign(files, movedPanel(c.slug));
+    // app.xnkcoach.id/<slug>/klien/ (files); app.xnkcoach.id/<slug>/ opens that portal too (clientShort).
+    Object.assign(files, oldPanelWorker(c.slug));
     if (c.build === 'lib') {   // T-3173: the hub coaches' Library build (brand, "Didukung XNK"), calling the engine
       const t = TENANT().build({ exec, brand: c.brand }, { engine: true }).files;
       for (const [dir, kind, out] of [['', 'panel', coachFiles], ['klien/', 'klien', files]]) {
@@ -330,6 +329,7 @@ function build(opts) {
     'document.getElementById("w").hidden=false;document.getElementById("a").hidden=true;var n=0;' +
     'function t(){if(++n>60){location.replace("/?pilih");return;}fetch(p,{cache:"no-store"}).then(function(r){if(r.ok)location.replace(p);else setTimeout(t,15000);},function(){setTimeout(t,15000);});}' +
     'setTimeout(t,15000);})();</script>\n';
+  files['_redirects'] = clientShort(coaches);
   files['manifest.webmanifest'] = manifest('/', CLIENT_NAME);
   coachFiles['manifest.webmanifest'] = manifest('/', PANEL_NAME, PANEL_ICONS);
   for (const [out, name, host] of [[files, 'xnkcoach-app', 'app.xnkcoach.id'], [coachFiles, 'xnkcoach-coach', 'coach.xnkcoach.id']]) {
