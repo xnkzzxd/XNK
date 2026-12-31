@@ -285,7 +285,7 @@ function setConsultStatus(token, memberId, id, status) {
 }
 /** Terpakai di baris paket + n. Dipanggil di dalam kunci. */
 function _kgUse_(paketId, n) {
-  const sheet = getOrCreateSheet_(PKZ_SHEET, PKZ_HEADERS), data = sheet.getDataRange().getValues();
+  const sheet = _pkzSheet_(), data = sheet.getDataRange().getValues();
   for (let i = 1; i < data.length; i++) if (String(data[i][0]) === paketId) { sheet.getRange(i + 1, 9).setValue(Math.max(0, (parseInt(data[i][8], 10) || 0) + n)); return; }
 }
 

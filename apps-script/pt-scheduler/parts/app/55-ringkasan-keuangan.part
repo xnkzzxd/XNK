@@ -26,7 +26,8 @@
       { k: 'cek', ic: 'file-check', t: 'Cek bukti bayar', list: d.claims || [], sum: sum(d.claims || [], 'amount') },
       { k: 'late', ic: 'alarm-clock', t: 'Telat', list: late, sum: sum(late, 'remaining') },
       { k: 'due', ic: 'calendar-clock', t: 'Jatuh tempo minggu ini', list: due, sum: sum(due, 'remaining') },
-      { k: 'renew', ic: 'repeat', t: 'Perpanjangan', list: renew, sum: a ? a.renew.total : 0 }
+      { k: 'renew', ic: 'repeat', t: 'Perpanjangan', list: renew, sum: a ? a.renew.total : 0 },
+      gzuJob()
     ].filter(function (j) { return j.list.length; });
   }
   function frJob(k) { return (frJobs() || []).filter(function (j) { return j.k === k; })[0] || null; }
@@ -145,6 +146,7 @@
     if (j.k === 'cek') return row('window.frAct(\'cek\',\'' + id + '\')', x.name, h([x.packageName, finDay(String(x.at).slice(0, 10))].filter(Boolean).join(' · ')), x.amount, '<span class="btn btn-primary btn-sm">Cek</span>');
     if (j.k === 'renew') return row('window.frAct(\'renew\',\'' + id + '\')', x.name, h(x.packageName || 'Paket') + ' · ' + (x.left > 0 ? 'sisa ' + x.left + ' sesi' : '<span class="fin-late">habis</span>'), x.price,
       act('message-circle', 'WhatsApp ' + first, 'window.fanWa(\'' + id + '\')') + act('repeat', 'Perpanjang ' + first, 'window.frAct(\'renew\',\'' + id + '\')'));
+    if (j.k === 'diet') return row('window.gzuPay(\'' + h(x.id) + '\')', x.name, x.list.length + ' paket sudah lunas', x.amount, '<span class="btn btn-primary btn-sm">Bayar</span>');
     return frBillRow(x);
   }
   function frWhoHtml(j) {

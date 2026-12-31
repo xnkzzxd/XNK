@@ -135,7 +135,7 @@
       // Simpanan keuangan sedang berjalan: layar (optimistic) lebih baru dari jawaban ini. Ambil lagi setelah antrean kosong.
       if (window.wqStale(snap)) { window.wqOnIdle('fin-page', function () { finLoad({ force: true }); }); return; }
       fin.ovs[finMk(r.year, r.month)] = r.overview;
-      fin.data = { from: r.from, bills: r.bills, payments: r.payments || [], expenses: r.expenses || [], recurring: r.recurring || [], claims: r.claims || [], dueDays: r.dueDays == null ? 3 : r.dueDays, cats: r.cats || [], methods: r.methods || [], pay: r.pay || null, analysis: r.analysis || null, target: r.target || 0 };   // Gelombang 5: analysis (part 38)
+      fin.data = { from: r.from, bills: r.bills, payments: r.payments || [], expenses: r.expenses || [], recurring: r.recurring || [], claims: r.claims || [], dietPay: r.dietPay || [], dueDays: r.dueDays == null ? 3 : r.dueDays, cats: r.cats || [], methods: r.methods || [], pay: r.pay || null, analysis: r.analysis || null, target: r.target || 0 };   // Gelombang 5: analysis (part 38)
       fin.cats = fin.data.cats;
       if (fin.data.methods.length) fin.methods = fin.data.methods;
       fin.portal = !!r.portalVisible;

@@ -1056,7 +1056,7 @@ async function contrastReport(page) {
       await page.reload(); await wait(page, 1800);
       const tabs = () => page.evaluate(() => Array.from(document.querySelectorAll(window.innerWidth < 768 ? '#tabbar button' : '#sidebar button')).filter(b => b.getClientRects().length).map(b => b.textContent.trim()).filter(t => t && t !== 'Keluar').join('|'));
       const home = await page.evaluate(() => ({ view: window.currentView, todo: Array.from(document.querySelectorAll('.gzh-t[data-t]')).map(b => b.dataset.t).join() }));
-      check(home.view === 'dashboard' && home.todo === 'isi' && /Dashboard\|Jadwal\|Klien\|Menu\|Profil/.test(await tabs()), label + ': the dietitian lands on a Dashboard with the form to check, and has five pages');
+      check(home.view === 'dashboard' && home.todo === 'isi' && (vp.width < 768 ? /Dashboard\|Jadwal\|Klien\|Menu\|Profil/ : /Dashboard\|Jadwal\|Klien\|Menu\|Keuangan\|Profil/).test(await tabs()), label + ': the dietitian lands on a Dashboard with the form to check, and has every page (Keuangan sits in Profil on a phone)');
       await fits(page, 'dietitian Dashboard'); await shot(page, 'dietisien-dashboard-' + label);
       await page.click('.gzh-t[data-t="isi"]'); await wait(page, 1500);
       check(await visible(page, '#sheet-ag') || await visible(page, '#sheet-agv'), label + ': the task opens the assessment');
@@ -3273,7 +3273,7 @@ async function contrastReport(page) {
     env.call('updateAppSettings', token, { finance: { enabled: true } });
     env.call('addMember', token, { name: 'Budi Keuangan', phone: '081399990001', goal: 'Fit', packageId: 'P1' });
     env.call('saveExpense', token, { amount: 250000, date: wib, category: 'Sewa tempat', method: 'Tunai', note: 'Sewa gym' });
-    const { page, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { touch: true, colorScheme: scheme, wait: 1400 });
+    const { page, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { timezoneId: 'Asia/Jakarta', touch: true, colorScheme: scheme, wait: 1400 });
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     const small = sel => page.evaluate(s => {
       const bad = [];
@@ -3467,7 +3467,7 @@ async function contrastReport(page) {
     const env = richEnv();
     const token = env.adminToken();
     env.call('updateAppSettings', token, { finance: { enabled: true } });
-    const { page, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { viewport: DESKTOP, wait: 1400 });
+    const { page, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { timezoneId: 'Asia/Jakarta', viewport: DESKTOP, wait: 1400 });
     check(await visible(page, '#side-nav .nav-item[data-view="finance"]'), 'desktop: the sidebar has Keuangan');
     await page.click('#side-nav .nav-item[data-view="finance"]');
     await page.waitForTimeout(800);
@@ -3487,7 +3487,7 @@ async function contrastReport(page) {
     env.call('addMember', token, { name: 'Cici Cepat', phone: '081399990002', goal: 'Fit', packageId: 'P1' });
     const calls = [];
     const slow = { getFinancePage: 2500, savePayment: 2500 };
-    const { page, errors } = await openPage(browser, env, '/Index', calls, { xnk_admin_token: token, xnk_fin_on: '1' }, { touch: true, delay: slow, wait: 1400 });
+    const { page, errors } = await openPage(browser, env, '/Index', calls, { xnk_admin_token: token, xnk_fin_on: '1' }, { timezoneId: 'Asia/Jakarta', touch: true, delay: slow, wait: 1400 });
     const count = fn => calls.filter(c => c === fn).length;
     const skels = () => page.locator('#view-finance .skeleton').count();
     await page.evaluate(() => window.navigate('finance'));
@@ -3560,7 +3560,7 @@ async function contrastReport(page) {
     await page.context().close();
     // siapkan di latar: tanpa membuka Keuangan, datanya sudah dimuat; menu Keuangan langsung berisi
     const calls2 = [];
-    const second = await openPage(browser, env, '/Index', calls2, { xnk_admin_token: token, xnk_fin_on: '1' }, { touch: true, delay: { getFinancePage: 300 }, wait: 1400 });
+    const second = await openPage(browser, env, '/Index', calls2, { xnk_admin_token: token, xnk_fin_on: '1' }, { timezoneId: 'Asia/Jakarta', touch: true, delay: { getFinancePage: 300 }, wait: 1400 });
     await second.page.waitForTimeout(4500);
     check(calls2.indexOf('getFinancePage') !== -1, 'fast finance: the page data is prepared in the background');
     await second.page.evaluate(() => { window.navigate('finance'); window.finTab('bills'); window.finFilter('Lunas'); });
@@ -3581,7 +3581,7 @@ async function contrastReport(page) {
     late[7] = new Date(Date.now() - 9 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
     const dueCol = env.sheet('Tagihan').rows[0].indexOf('Jatuh Tempo');
     if (dueCol >= 0) late[dueCol] = '';   // jatuh tempo ikut tanggal tagihan + 3 hari
-    const { page, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { touch: true, wait: 1400 });
+    const { page, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { timezoneId: 'Asia/Jakarta', touch: true, wait: 1400 });
     await page.evaluate(() => window.navigate('finance'));
     await page.waitForTimeout(1500);
     const list = () => page.textContent('#fin-list').then(t => t || '');
@@ -3645,7 +3645,7 @@ async function contrastReport(page) {
     check(errors.length === 0, 'ui: no page errors (' + errors.join(' | ') + ')');
     await page.context().close();
     // desktop: dua panel, ↑/↓
-    const d = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { viewport: DESKTOP, wait: 1400 });
+    const d = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { timezoneId: 'Asia/Jakarta', viewport: DESKTOP, wait: 1400 });
     await d.page.click('#side-nav .nav-item[data-view="finance"]');
     await d.page.waitForTimeout(1500);
     check(await d.page.evaluate(() => !document.querySelector('#detail-panel.open') && !!document.querySelector('#fin-tabs .active') && !!document.querySelector('.fr-split .fr-chart') && !!document.querySelector('.fr-split .fr-who')), 'desktop: Ringkasan shows jobs, chart, names and the latest transactions side by side');
@@ -3996,6 +3996,74 @@ async function contrastReport(page) {
       check(!!row && await visible(p, '#reg-gizi-note') && env.call('getRenewalRequests', admin).some(x => x.memberId === row[0] && x.dietitianName === 'Sinta Ayu'), 'landing ' + w + ': the account exists and the nutrition package waits for confirmation');
       noErrors(l.errors); await l.context.close();
     }
+  })().catch(sectionCrash);
+
+  // Fase AT gelombang 6 (T-3888): bagian dietisien di Keuangan pemilik dan di login dietisien; paket gabungan.
+  console.log('Bagian dietisien: pemilik membayar, dietisien melihat bagiannya');
+  await (async () => {
+    const env = richEnv(), admin = env.adminToken();
+    env.props.DIETISIEN_ENABLED = 'true'; env.props.FIN_ENABLED = 'true';
+    env.ss.seed('Coaches', [['ID', 'Nama Coach', 'No WA', 'Spesialisasi', 'Foto URL', 'Bio', 'Pengalaman'], ['C-1', 'Rizky', '6281112223334', 'Strength', '', 'Bio', '3 Tahun']]);
+    const sinta = env.call('saveDietitian', admin, { name: 'Sinta Ayu', title: 'S.Gz', phone: '081299990000' }).id;
+    env.call('setCoachPin', admin, sinta, '555555');
+    const today = env.call('_todayWib_'), [y, mo] = today.split('-').map(Number);
+    const base = { kategori: 'premium', harga: 400000, jumlahSesi: 4, durasi: '1 Bulan', deskripsi: '', benefit: [], aktif: true };
+    const meal = env.call('savePackage', admin, { ...base, namaPaket: 'Meal Plan', jenis: 'gizi', bagian: 250000 }).id;
+    env.call('addGiziPackage', admin, 'PT-A', { packageId: meal, dietitianId: sinta });
+    const row = () => env.call('getFinancePage', admin, mo, y, true).dietPay[0];
+    env.call('savePayment', admin, { billId: row().billId, amount: 400000, date: today, method: 'Transfer bank' });
+
+    const a = await openPage(browser, env, '/Index', [], { xnk_admin_token: admin }, { viewport: MOBILE, touch: true, wait: 1500 }), p = a.page;
+    // Pemilik membuat paket gabungan dari formulir paket.
+    await p.evaluate(() => window.navigate('settings')); await p.waitForTimeout(700);
+    await p.evaluate(() => window.settingsOpen('paket')); await p.waitForTimeout(1200);
+    await p.evaluate(() => window.pkgEdit(null)); await p.waitForTimeout(500);
+    await p.selectOption('#pkg-kind', 'keduanya');
+    check(await visible(p, '#pkg-cut') && await visible(p, '#pkg-kons'), 'pay: a combined package asks for the dietitian amount and the consultations');
+    await p.fill('#pkg-name', 'PT + Gizi'); await p.fill('#pkg-price', '2000000'); await p.fill('#pkg-cut', '500000'); await p.fill('#pkg-sessions', '12'); await p.fill('#pkg-kons', '2');
+    check((await overflowX(p)) <= 0, 'pay: the package form has no sideways scroll');
+    await p.evaluate(() => window.pkgSave(new Event('submit'))); await p.waitForTimeout(1200);
+    const duo = env.call('getPriceListAdmin', admin).packages.find(x => x.namaPaket === 'PT + Gizi');
+    check(!!duo && duo.jenis === 'keduanya' && duo.bagian === 500000 && duo.konsultasi === 2, 'pay: the combined package is saved with its amounts');
+    env.call('setPackageActive', admin, duo.id, true);
+    // Pemilik membayar bagian dietisien.
+    await p.evaluate(() => window.navigate('finance')); await p.waitForTimeout(1600);
+    check((await p.textContent('#view-finance')).includes('Bagian dietisien'), 'pay: Keuangan shows the amount that is open');
+    await p.evaluate(() => window.frJobOpen('diet')); await p.waitForTimeout(700);
+    await shot(p, 'bagian-dietisien-tugas');
+    await p.locator('#fr-job-body .fr-row').first().click(); await p.waitForTimeout(700);
+    check(/250\.000/.test(await p.textContent('#gzu-sum')) && (await overflowX(p)) <= 0, 'pay: the sheet adds up the paid packages');
+    await p.click('#gzu-go'); await p.waitForTimeout(1200);
+    check(row().status === 'dibayar', 'pay: Sudah dibayar is saved');
+    check(env.call('getFinancePage', admin, mo, y, true).expenses.some(x => x.category === 'Dietisien' && x.amount === 250000), 'pay: it is added to the expenses');
+    noErrors(a.errors); await a.context.close();
+
+    // Dietisien melihat bagiannya saja, tidak pernah harga paket.
+    const tok = env.call('adminLogin', '555555').token;
+    if (RPC_MODE === 'fetch') for (const [w, vp] of [['hp', MOBILE], ['desktop', DESKTOP]]) {
+      const d = await openPage(browser, env, '/Index', [], { xnk_admin_token: tok }, { viewport: vp, touch: w === 'hp', wait: 1500 });
+      await d.page.evaluate(() => window.navigate('gizi-uang')); await d.page.waitForTimeout(1300);
+      const t = await d.page.textContent('#view-gizi-uang');
+      check(/250\.000/.test(t) && !/400\.000/.test(t) && (await overflowX(d.page)) <= 0, 'pay ' + w + ': the dietitian sees only their own amount, no sideways scroll');
+      await shot(d.page, 'bagian-dietisien-' + w);
+      noErrors(d.errors); await d.context.close();
+    }
+
+    // Landing 360 px: tiga pilihan muat, paket gabungan perlu coach dan dietisien.
+    const l = await openPage(browser, env, '/Landing', [], null, { touch: true, viewport: { width: 360, height: 780 }, wait: 1200 }), q = l.page;
+    await q.evaluate(() => openRegistration()); await q.waitForTimeout(400);
+    await q.fill('#reg-name', 'Putri Duo'); await q.fill('#reg-wa', '81533333339'); await q.selectOption('#reg-goal', 'Weight Loss');
+    await q.evaluate(() => doRegisterStep1()); await q.waitForTimeout(400);
+    check((await q.locator('.reg-kind').count()) === 3 && (await q.evaluate(() => [...document.querySelectorAll('.reg-kind')].every(b => b.scrollWidth <= b.clientWidth + 1))), 'landing: Latihan, Gizi and Keduanya fit on 360 px');
+    await q.locator('.reg-kind').nth(2).click();
+    await q.locator('#reg-packages .reg-pkg-card').first().click(); await q.waitForTimeout(300);
+    check((await q.locator('.reg-w[data-id="C-1"]').count()) + (await q.locator('.reg-w[data-id="' + sinta + '"]').count()) >= 1, 'landing: the combined package asks who the client works with');
+    for (const id of ['C-1', sinta]) if (await q.locator('.reg-w[data-id="' + id + '"]').count()) await q.click('.reg-w[data-id="' + id + '"]');
+    await shot(q, 'paket-gabungan-landing');
+    await q.evaluate(() => doRegisterStep2()); await q.waitForTimeout(700);
+    const nr = env.sheet('MemberData').rows.find(x => x[1] === 'Putri Duo');
+    check(!!nr && env.call('getRenewalRequests', admin).some(x => x.memberId === nr[0] && x.dietitianName === 'Sinta Ayu'), 'landing: the request carries the dietitian');
+    noErrors(l.errors); await l.context.close();
   })().catch(sectionCrash);
 
   // ── Daftar lima langkah (Fase X, T-1910): nomor baru → nama → paket (akun dibuat) → jadwal → tubuh → kesehatan ──

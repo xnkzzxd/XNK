@@ -39,6 +39,7 @@
     clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
     star: '<svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>',
     dumbbell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7v10M4 9v6M17 7v10M20 9v6M7 12h10"/></svg>',
+    layers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7Z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/></svg>',
     salad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18a9 9 0 0 1-18 0zM8 21h8M7 12a4 4 0 0 1 5-6 4 4 0 0 1 5 6M12 6V3"/></svg>'
   };
 
@@ -334,14 +335,15 @@
 
   // Paket Latihan (dengan coach) dan Gizi (dengan dietisien): satu, atau keduanya sekaligus.
   var reg = { kind: '', cat: {}, pk: {}, who: {} };
-  var REG_KIND = { latihan: { t: 'Latihan', who: 'coach', ic: ICON.dumbbell }, gizi: { t: 'Gizi', who: 'dietisien', ic: ICON.salad } };
-  function kindOf(p) { return p && p.jenis === 'gizi' ? 'gizi' : 'latihan'; }
-  function pkgSub(p) { return kindOf(p) === 'gizi' ? (p.jumlahSesi ? p.jumlahSesi + ' konsultasi' : '') : p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Unlimited'; }
+  var REG_KIND = { latihan: { t: 'Latihan', who: 'coach', ic: ICON.dumbbell }, gizi: { t: 'Gizi', who: 'dietisien', ic: ICON.salad }, keduanya: { t: 'Keduanya', who: '', ic: ICON.layers } };
+  function regNeeds(k) { return k === 'keduanya' ? ['latihan', 'gizi'] : [k]; }   // paket gabungan: satu harga, coach dan dietisien
+  function kindOf(p) { return p && REG_KIND[p.jenis] ? p.jenis : 'latihan'; }
+  function pkgSub(p) { return kindOf(p) === 'gizi' ? (p.jumlahSesi ? p.jumlahSesi + ' konsultasi' : '') : (p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Unlimited') + (p.konsultasi ? ' · ' + p.konsultasi + ' konsultasi' : ''); }
   function pkgMeta(p) { return [pkgSub(p), p.durasi].filter(Boolean).map(esc).join(' · '); }
   function regPkg(kind) { return window._regPackages.filter(function (p) { return String(p.id) === String(reg.pk[kind] || '-'); })[0] || null; }
   function regPeople(kind) { return kind === 'gizi' ? landingDiet : multiCoach() ? landingCoaches : []; }
   function renderRegPackages(packages) {
-    window._regPackages = packages = (packages || []).filter(function (p) { return kindOf(p) !== 'gizi' || landingDiet.length; });
+    window._regPackages = packages = (packages || []).filter(function (p) { return kindOf(p) === 'latihan' || landingDiet.length; });
     var box = document.getElementById('reg-packages');
     if (!box) return;
     if (!packages.length) {
@@ -356,14 +358,14 @@
   function regDraw() {
     var tabs = document.getElementById('reg-tabs'), box = document.getElementById('reg-packages'), all = window._regPackages, k = reg.kind;
     if (!tabs || !box) return;
-    var kinds = ['latihan', 'gizi'].filter(function (x) { return all.some(function (p) { return kindOf(p) === x; }); });
+    var kinds = ['latihan', 'gizi', 'keduanya'].filter(function (x) { return all.some(function (p) { return kindOf(p) === x; }); });
     var mine = all.filter(function (p) { return kindOf(p) === k; }), ids = [];
     mine.forEach(function (p) { if (ids.indexOf(p.kategori) === -1) ids.push(p.kategori); });
     var known = CATEGORIES.map(function (c) { return c.id; });
     ids.sort(function (a, b) { var i = known.indexOf(a), j = known.indexOf(b); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
     var cat = ids.indexOf(reg.cat[k]) !== -1 ? reg.cat[k] : ids[0];
     var label = function (id) { var c = CATEGORIES.filter(function (x) { return x.id === id; })[0]; return c ? c.label : String(id || '').charAt(0).toUpperCase() + String(id || '').slice(1); };
-    tabs.innerHTML = (kinds.length > 1 ? '<div class="reg-kinds" role="tablist" aria-label="Jenis paket">' + kinds.map(function (x) {
+    tabs.innerHTML = (kinds.length > 1 ? '<div class="reg-kinds' + (kinds.length > 2 ? ' tiga' : '') + '" role="tablist" aria-label="Jenis paket">' + kinds.map(function (x) {
       return '<button type="button" role="tab" aria-selected="' + (x === k) + '" class="reg-kind' + (x === k ? ' on' : '') + '" onclick="regKind(\'' + x + '\')">' + REG_KIND[x].ic + '<span>' + REG_KIND[x].t + '</span>' + (regPkg(x) ? '<em>' + ICON.check + '</em>' : '') + '</button>';
     }).join('') + '</div>' : '') + (ids.length > 1 ? '<div class="reg-cats" role="tablist" aria-label="Kategori paket">' + ids.map(function (id) {
       return '<button type="button" role="tab" aria-selected="' + (id === cat) + '" class="reg-cat' + (id === cat ? ' on' : '') + '" data-cat="' + esc(id) + '" onclick="regCat(this.dataset.cat)">' + esc(label(id)) + '</button>';
@@ -375,8 +377,8 @@
         '<span class="reg-pkg-price">' + esc(formatRp(pkg.harga)) + '</span><span class="reg-pkg-meta">' + pkgMeta(pkg) + '</span>' +
         (list.length ? '<span class="reg-ben">' + list.map(function (b) { return '<span>' + ICON.check + esc(b) + '</span>'; }).join('') + '</span>' : pkg.deskripsi ? '<span class="reg-pkg-meta">' + esc(pkg.deskripsi) + '</span>' : '') + '</button>';
     }).join('');
-    var picked = ['latihan', 'gizi'].filter(regPkg);
-    document.getElementById('reg-who').innerHTML = picked.map(function (x) {
+    var picked = ['latihan', 'gizi', 'keduanya'].filter(regPkg), roles = [].concat.apply([], picked.map(regNeeds));
+    document.getElementById('reg-who').innerHTML = roles.map(function (x) {
       var ps = regPeople(x);
       if (!ps.length || (x === 'gizi' && ps.length === 1 && picked.length === 0)) return '';
       if (ps.length === 1) reg.who[x] = String(ps[0].id);
@@ -393,7 +395,11 @@
   }
   window.regKind = function (k) { reg.kind = k; regDraw(); };
   window.regCat = function (id) { reg.cat[reg.kind] = id; regDraw(); };
-  window.regPick = function (id) { reg.pk[reg.kind] = String(reg.pk[reg.kind] || '') === String(id) ? '' : id; regDraw(); };   // ketuk lagi = batal
+  window.regPick = function (id) {
+    reg.pk[reg.kind] = String(reg.pk[reg.kind] || '') === String(id) ? '' : id;
+    (reg.kind === 'keduanya' ? ['latihan', 'gizi'] : ['keduanya']).forEach(function (k) { reg.pk[k] = ''; });
+    regDraw();
+  };   // ketuk lagi = batal
   window.regWho = function (k, id) { reg.who[k] = id; regDraw(); };
 
   function doRegisterStep1() {
@@ -433,7 +439,7 @@
     var errEl = document.getElementById('reg-step2-error');
     var btn = document.getElementById('reg-step2-btn');
     var data = window._regFormData;
-    var lat = regPkg('latihan'), giz = regPkg('gizi');
+    var both = regPkg('keduanya'), lat = both || regPkg('latihan'), giz = both || regPkg('gizi');
     function fail(msg) { if (errEl) { errEl.textContent = msg; errEl.classList.remove('hide'); } }
     if (!data) { fail('Data form tidak lengkap. Silakan ulangi.'); return; }
     if (!lat && !giz) { fail('Pilih paket dulu.'); return; }
@@ -606,7 +612,7 @@
     if (data && !Array.isArray(data) && Array.isArray(data.categories) && data.categories.length) CATEGORIES = data.categories;
     landingDiet = data && Array.isArray(data.dietitians) ? data.dietitians : [];
     // Paket gizi punya tab sendiri; tanpa dietisien aktif tidak dijual.
-    pricing.all = packages.filter(function (p) { return kindOf(p) !== 'gizi' || landingDiet.length; }).map(function (p) { return kindOf(p) === 'gizi' ? Object.assign({}, p, { kategori: '__gizi' }) : p; });
+    pricing.all = packages.filter(function (p) { return kindOf(p) === 'latihan' || landingDiet.length; }).map(function (p) { return kindOf(p) === 'gizi' ? Object.assign({}, p, { kategori: '__gizi' }) : p; });
     var track = document.getElementById('pricing-track');
     var seg = document.getElementById('category-toggles');
     if (!pricing.all.length) {

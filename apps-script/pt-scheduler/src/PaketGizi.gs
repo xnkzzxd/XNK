@@ -9,8 +9,17 @@
 // =============================================================================
 
 const PKZ_SHEET = 'PaketGizi';
-const PKZ_HEADERS = ['ID', 'Member ID', 'Paket ID', 'Nama Paket', 'Dietisien ID', 'Mulai', 'Sampai', 'Konsultasi', 'Terpakai', 'Harga', 'Transaksi ID', 'Dibuat Pada', 'Dihapus'];
+const PKZ_HEADERS = ['ID', 'Member ID', 'Paket ID', 'Nama Paket', 'Dietisien ID', 'Mulai', 'Sampai', 'Konsultasi', 'Terpakai', 'Harga', 'Transaksi ID', 'Dibuat Pada', 'Dihapus', 'Bagian Dietisien', 'Pengeluaran ID'];
 const PKZ_TENGGANG = 7;
+
+/** Sheet PaketGizi; kolom baru ditambahkan di ujung kanan untuk sheet lama (idempoten). */
+function _pkzSheet_() {
+  const sheet = getOrCreateSheet_(PKZ_SHEET, PKZ_HEADERS), n = PKZ_HEADERS.length;
+  if (sheet.getLastColumn() < n) sheet.getRange(1, 14, 1, n - 13).setValues([PKZ_HEADERS.slice(13)]).setFontWeight('bold');
+  return sheet;
+}
+/** Murni: isi kolom Jenis di PriceList. '' = latihan, 'keduanya' = satu paket berisi latihan dan gizi. */
+function _pkzJenis_(v) { const t = String(v == null ? '' : v).trim().toLowerCase(); return t === 'gizi' || t === 'keduanya' ? t : ''; }
 
 /** Murni: hari terakhir paket yang mulai pada `mulai`. "1 Bulan", "4 minggu", "30 hari", "1 month"; tidak terbaca = 1 bulan. */
 function _pkzUntil_(mulai, durasi) {
@@ -76,17 +85,41 @@ function _giziPublic_() {
   return _giziAll_().filter(function(g) { return g.aktif; }).map(function(g) { return { id: g.id, name: g.name, title: g.title, photo: g.photo, bio: g.bio }; });
 }
 
-/** Pilihan gizi dari klien {packageId, dietitianId} → {pkg, g}; null = tidak memilih gizi. Satu dietisien aktif = tidak perlu memilih. */
+/** Pilihan gizi dari klien {packageId, dietitianId} → {pkg, g, both, nama, harga, n}; nama dan harga kosong untuk paket gabungan (sudah ada di paket latihannya). null = tidak memilih gizi. Satu dietisien aktif = tidak perlu memilih. */
 function _pkzPick_(gizi) {
   const pid = String((gizi || {}).packageId || '').trim();
   if (!pid) return null;
-  const pkg = getPriceList().filter(function(p) { return String(p.id) === pid && p.jenis === 'gizi'; })[0];
+  const pkg = getPriceList().filter(function(p) { return String(p.id) === pid && p.jenis; })[0];
   if (!pkg) throw new Error('Paket gizi tidak ditemukan atau sudah tidak aktif. Muat ulang halaman lalu pilih lagi.');
   const list = _giziAll_().filter(function(g) { return g.aktif; }), did = String(gizi.dietitianId || '').trim();
   if (!list.length) throw new Error('Belum ada dietisien yang aktif. Hubungi coach dulu, ya.');
   const g = did ? list.filter(function(x) { return x.id === did; })[0] : list.length === 1 ? list[0] : null;
   if (!g) throw new Error(did ? 'Dietisien ini sudah tidak aktif. Pilih yang lain.' : 'Pilih dietisien dulu.');
-  return { pkg: pkg, g: g };
+  const both = pkg.jenis === 'keduanya';
+  return { pkg: pkg, g: g, both: both, nama: both ? '' : pkg.namaPaket, harga: both ? 0 : pkg.harga, n: parseInt(both ? pkg.konsultasi : pkg.jumlahSesi, 10) || 0 };
+}
+/** Paket latihan + pilihan gizi dari klien. Paket gabungan selalu dibeli utuh: satu paket, satu harga, dengan dietisien. */
+function _pkzPair_(packageId, gizi) {
+  let pid = String(packageId == null ? '' : packageId).trim();
+  let pick = _pkzPick_(gizi);
+  if (pick && pick.both) return { pid: String(pick.pkg.id), pick: pick };
+  const both = _pkzBundlePick_(pid, (gizi || {}).dietitianId);
+  if (both) pick = both;
+  return { pid: pid, pick: pick };
+}
+/** Dietisien untuk paket gabungan `packageId`; null bila paketnya bukan gabungan. */
+function _pkzBundlePick_(packageId, dietitianId) {
+  const pid = String(packageId == null ? '' : packageId).trim();
+  if (!pid || !_giziOn_() || !getPriceList().some(function(p) { return String(p.id) === pid && p.jenis === 'keduanya'; })) return null;
+  return _pkzPick_({ packageId: pid, dietitianId: dietitianId });
+}
+/** Permintaan yang tinggal bagian gizi dari paket gabungan (paket latihannya sudah masuk dan ditagih). */
+function _pkzRest_(req) { return !req.packageId && !!req.giziId && !req.hargaGizi; }
+/** Transaksi terakhir klien untuk paket ini: tagihan paket gabungan dibuat bersama paket latihannya. */
+function _pkzTrxOf_(memberId, packageId) {
+  let id = '';
+  _getMembersLogSheet_().getDataRange().getValues().slice(1).forEach(function(r) { if (String(r[1]).trim() === memberId && String(r[4]) === String(packageId)) id = String(r[0]); });
+  return id;
 }
 
 /** Catat pembelian paket gizi yang sudah dibayar: baris PaketGizi, dietisien klien, log transaksi (+ tagihan sendiri). Paket latihan tidak disentuh. */
@@ -94,11 +127,12 @@ function _pkzBuy_(memberId, pick) {
   return _locked_(function() {
     const m = _memberRowOrThrow_(memberId), id = String(m.row[0]).trim(), today = _todayWib_();
     const old = _pkzState_(_pkzAll_()[id], today), mulai = old && old.sampai >= today ? _addDaysIso_(old.sampai, 1) : today;
-    const sampai = _pkzUntil_(mulai, pick.pkg.durasi), n = parseInt(pick.pkg.jumlahSesi, 10) || 0;
-    const sheet = getOrCreateSheet_(PKZ_SHEET, PKZ_HEADERS);
-    const trx = _tulisLogTransaksiMember_(id, 'Gizi', pick.pkg.id, pick.pkg.namaPaket, n, '', '', 'Paket gizi dengan ' + pick.g.name, pick.pkg.harga);
-    _appendRow_(sheet, ['PGZ-' + Date.now() + '-' + Math.floor(Math.random() * 1000), id, pick.pkg.id, pick.pkg.namaPaket, pick.g.id, mulai, sampai, n, 0, pick.pkg.harga, trx, new Date().toISOString(), '']);
+    const sampai = _pkzUntil_(mulai, pick.pkg.durasi), n = pick.n;
+    const sheet = _pkzSheet_();
+    const trx = pick.both ? _pkzTrxOf_(id, pick.pkg.id) : _tulisLogTransaksiMember_(id, 'Gizi', pick.pkg.id, pick.pkg.namaPaket, n, '', '', 'Paket gizi dengan ' + pick.g.name, pick.pkg.harga);
+    _appendRow_(sheet, ['PGZ-' + Date.now() + '-' + Math.floor(Math.random() * 1000), id, pick.pkg.id, pick.pkg.namaPaket, pick.g.id, mulai, sampai, n, 0, pick.harga, trx, new Date().toISOString(), '', _bgOfPackage_(pick.pkg.id), '']);
     _giziAssign_(m, pick.g.id);
+    _bustFin_();   // bagian dietisien tampil di Keuangan
     _bumpMember_(id);
     return { packageName: pick.pkg.namaPaket, mulai: mulai, sampai: sampai };
   });
@@ -110,6 +144,7 @@ function addGiziPackage(token, memberId, gizi) {
   _giziOwnerGuard_();
   const pick = _pkzPick_(gizi);
   if (!pick) throw new Error('Pilih paket gizi dulu.');
+  if (pick.both) throw new Error('Paket ini berisi latihan juga. Pakai Perpanjang paket.');
   const res = _pkzBuy_(memberId, pick);
   return _bumpAfter_(String(memberId).trim(), { status: 'success', memberId: String(memberId).trim(), sampai: res.sampai, gizi: _pkzOf_(memberId), dietitianId: pick.g.id });
 }
@@ -121,14 +156,14 @@ function updateGiziPackage(token, memberId, id, p) {
   p = p || {};
   const mid = String(memberId || '').trim(), pid = String(id || '').trim();
   return _bumpAfter_(mid, _locked_(function() {
-    const sheet = getOrCreateSheet_(PKZ_SHEET, PKZ_HEADERS), data = sheet.getDataRange().getValues();
+    const sheet = _pkzSheet_(), data = sheet.getDataRange().getValues();
     let at = -1, end = -1;
     for (let i = 1; i < data.length; i++) if (String(data[i][0]) === pid && String(data[i][1]).trim() === mid && !String(data[i][12] || '').trim()) at = end = i;
     if (at === -1) throw new Error('Paket gizi tidak ditemukan. Muat ulang halaman.');
     if (p.hapus === true || p.sampai !== undefined) for (let i = 1; i < data.length; i++) {   // rangkaian paket: tanggal akhir dan hapus selalu mengenai paket yang terakhir
       if (String(data[i][1]).trim() === mid && data[i][0] && !String(data[i][12] || '').trim() && _isoDateCell_(data[i][6]) > _isoDateCell_(data[end][6])) end = i;
     }
-    if (p.hapus === true) { sheet.getRange(end + 1, 13).setValue(new Date().toISOString()); return { status: 'success', memberId: mid, gizi: _pkzOf_(mid) }; }
+    if (p.hapus === true) { sheet.getRange(end + 1, 13).setValue(new Date().toISOString()); _bustFin_(); return { status: 'success', memberId: mid, gizi: _pkzOf_(mid) }; }
     const set = {};
     if (p.sampai !== undefined) {
       const d = String(p.sampai);

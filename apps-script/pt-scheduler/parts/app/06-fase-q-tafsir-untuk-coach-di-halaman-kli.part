@@ -601,9 +601,17 @@
     }).join('') : '<p class="li-sub" style="padding:16px;text-align:center">Paket tidak ditemukan</p>';
     list.innerHTML = html;
   }
+  // Paket latihan + gizi: dietisien ikut dipilih (Fase AT).
+  function memberDietField(p) {
+    const on = !!p && p.jenis === 'keduanya', who = (window.dietitians || []).filter(d => d.aktif !== false), el = $('member-diet'), m = window.members.find(x => String(x.phone).replace(/\D/g, '').replace(/^62/, '') === String($('member-phone').value)) || {};
+    $('member-diet-f').classList.toggle('hide', !on);
+    el.required = on;
+    if (on) setHTML(el, (who.length === 1 ? '' : '<option value="">Pilih dietisien</option>') + who.map(d => '<option value="' + h(d.id) + '"' + (d.id === ((m.gizi && m.gizi.dietitianId) || m.dietitianId) ? ' selected' : '') + '>' + h(d.name + (d.title ? ', ' + d.title : '')) + '</option>').join(''));
+  }
   window.populateMemberPackageOptions = function (prefix, id) {
     $(prefix + '-package').value = id || '';
     const p = window.priceListData.find(x => String(x.id) === String(id));
+    if (prefix === 'member') memberDietField(p);
     const label = $(prefix + '-package-label');
     label.textContent = p ? p.namaPaket : 'Tanpa paket / custom';
     label.classList.toggle('muted', !p);
@@ -690,6 +698,7 @@
       packageId: $('member-package').value || '',
       coachId: $('member-coach').value || ''
     };
+    if (!$('member-diet-f').classList.contains('hide')) data.dietitianId = $('member-diet').value;
     if (!$('member-email-f').classList.contains('hide') && $('member-email').value.trim()) data.email = $('member-email').value.trim().toLowerCase();   // Fase AM
     const done = busy(e.target.querySelector('button[type=submit]'), 'Menyimpan…');
     adminCall('addMember', data).then(function (res) {
@@ -699,6 +708,7 @@
       data.packageName = res.packageName || '';
       data.preferredCoachId = res.coachId || '';
       data.preferredCoachName = res.coachName || '';
+      if (res.gizi) data.gizi = res.gizi;
       if (res.totalSessions) data.totalSessions = res.totalSessions;
       data.lastActivityDate = todayStr;
       const idx = window.members.findIndex(m => String(m.id) === String(res.id));

@@ -2,12 +2,13 @@
   // Latihan atau Gizi → kartu paket (tab kategori seperti halaman Paket) → coach / dietisien → ringkasan → WhatsApp.
   // Gizi hanya muncul bila server mengirim dietisien (window.pubDiet) dan ada paket berjenis gizi; akun lain hanya melihat Latihan.
   window.pubDiet = window.pubDiet || [];
-  const BP_K = { latihan: { t: 'Latihan', ic: 'dumbbell', who: 'Coach' }, gizi: { t: 'Gizi', ic: 'salad', who: 'Dietisien' } };
+  const BP_K = { latihan: { t: 'Latihan', ic: 'dumbbell', who: 'Coach' }, gizi: { t: 'Gizi', ic: 'salad', who: 'Dietisien' }, keduanya: { t: 'Keduanya', ic: 'layers', who: '' } };
+  const bpNeeds = k => k === 'keduanya' ? ['latihan', 'gizi'] : [k];   // paket gabungan: satu harga, coach dan dietisien
   const bp = { on: '', step: 'paket', kind: 'latihan', pk: {}, who: {}, cat: {}, page: 'latihan' };
   function bpGiziOnly() { const m = window.publicLoggedMember; return ui.mode === 'public' && !!(m && m.giziOnly); }
-  const bpKindOf = p => p && p.jenis === 'gizi' ? 'gizi' : 'latihan';
+  const bpKindOf = p => p && BP_K[p.jenis] ? p.jenis : 'latihan';
   function bpPkgs(kind) { return (window.priceListData || []).filter(p => p && p.aktif !== false && bpKindOf(p) === kind); }
-  function bpKinds() { return ['latihan', 'gizi'].filter(k => bpPkgs(k).length && (k === 'latihan' || (window.pubDiet || []).length)); }
+  function bpKinds() { return ['latihan', 'gizi', 'keduanya'].filter(k => bpPkgs(k).length && (k === 'latihan' || (window.pubDiet || []).length)); }
   const bpPkg = id => (window.priceListData || []).find(p => String(p.id) === String(id) && p.aktif !== false) || null;
   const bpMine = p => String(p.id) === String((window.publicLoggedMember || {}).packageId || '-');
   const bpFull = p => classFull(p) && !(bp.on === 'renew' && bpMine(p));
@@ -18,7 +19,7 @@
   const bpCap = s => { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); };
   function pkgSub(p) {
     if (bpKindOf(p) === 'gizi') return [p.durasi || '1 Bulan', p.jumlahSesi ? p.jumlahSesi + ' konsultasi' : ''].filter(Boolean).join(' · ');
-    return (p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Sesi fleksibel') + (p.durasi ? ' · ' + p.durasi : '');
+    return (p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Sesi fleksibel') + (p.konsultasi ? ' · ' + p.konsultasi + ' konsultasi' : '') + (p.durasi ? ' · ' + p.durasi : '');
   }
 
   // Satu bentuk kartu paket untuk halaman Paket dan lembar pilih. o.pick = di dalam lembar (tombol jadi Pilih / Dipilih).
@@ -40,7 +41,7 @@
   // Dua lapis pilihan: Latihan | Gizi (bila ada), lalu tab kategori. fn = nama fungsi window untuk ganti jenis / kategori.
   function bpTabs(kind, cat, fnKind, fnCat, id) {
     const kinds = bpKinds(), cats = bpCats(kind);
-    return (kinds.length > 1 ? '<div class="bp-kind" role="group" aria-label="Jenis paket">' + kinds.map(k => '<button type="button" data-kind="' + k + '" aria-pressed="' + (k === kind) + '" onclick="window.' + fnKind + '(\'' + k + '\')">' +
+    return (kinds.length > 1 ? '<div class="bp-kind' + (kinds.length > 2 ? ' tiga' : '') + '" role="group" aria-label="Jenis paket">' + kinds.map(k => '<button type="button" data-kind="' + k + '" aria-pressed="' + (k === kind) + '" onclick="window.' + fnKind + '(\'' + k + '\')">' +
       icon(BP_K[k].ic) + '<b>' + BP_K[k].t + '</b>' + (bp.on && bp.pk[k] ? icon('check', 'class="ok"') : '') + '</button>').join('') + '</div>' : '') +
       (cats.length > 1 ? '<div class="seg ink seg-scroll" id="' + id + '"><span class="seg-thumb"></span>' + cats.map(c => '<button type="button" class="cat-btn' + (c === cat ? ' active' : '') + '" data-category="' + h(c) + '" onclick="window.' + fnCat + '(this.getAttribute(\'data-category\'))">' + h(bpCap(c)) + '</button>').join('') + '</div>' : '');
   }
@@ -86,14 +87,15 @@
     Object.assign(bp, { on: on, step: 'paket', kind: p ? bpKindOf(p) : bpKinds()[0] || 'latihan', pk: {}, who: {}, cat: {} });
     if (p && !bpFull(p)) { bp.pk[bp.kind] = String(p.id); bp.cat[bp.kind] = p.kategori; }
   }
-  const bpPicked = () => ['latihan', 'gizi'].filter(k => bp.pk[k] && bpPkg(bp.pk[k]));
+  const bpPicked = () => ['latihan', 'gizi', 'keduanya'].filter(k => bp.pk[k] && bpPkg(bp.pk[k]));
+  const bpRoles = () => [].concat.apply([], bpPicked().map(bpNeeds));
   function bpOrder() {
-    const ks = bpPicked(), row = k => bpPkg(bp.pk[k]), g = ks.indexOf('gizi') !== -1, l = ks.indexOf('latihan') !== -1;
+    const ks = bpPicked(), row = k => bpPkg(bp.pk[k]), rl = bpRoles(), g = rl.indexOf('gizi') !== -1, l = rl.indexOf('latihan') !== -1, both = ks[0] === 'keduanya' ? 'keduanya' : '';
     const cw = l && bpMany('latihan') ? bpWho('latihan') : null, gw = g ? bpWho('gizi') : null;
     return {
-      packageId: l ? row('latihan').id : '', coachId: cw ? String(cw.id) : '', gizi: g ? { packageId: row('gizi').id, dietitianId: gw ? gw.id : '' } : null,
+      packageId: l ? row(both || 'latihan').id : '', coachId: cw ? String(cw.id) : '', gizi: g ? { packageId: row(both || 'gizi').id, dietitianId: gw ? gw.id : '' } : null,
       dietitianName: gw ? gw.name : '', name: ks.map(k => row(k).namaPaket).join(' + '), total: ks.reduce((a, k) => a + (Number(row(k).harga) || 0), 0),
-      lines: ks.map(function (k) { const w = k === 'gizi' ? gw : cw; return BP_K[k].t + ': ' + row(k).namaPaket + ' (' + pkgSub(row(k)) + ')' + (w ? '\n' + BP_K[k].who + ': ' + w.name : ''); })
+      lines: ks.map(function (k) { return (both ? 'Paket' : BP_K[k].t) + ': ' + row(k).namaPaket + ' (' + pkgSub(row(k)) + ')' + bpNeeds(k).map(function (x) { const w = x === 'gizi' ? gw : cw; return w ? '\n' + BP_K[x].who + ': ' + w.name : ''; }).join(''); })
     };
   }
   function bpPersonHtml(kind, w) {
@@ -103,20 +105,20 @@
       (rt && rt.avg ? '<span class="bp-star">' + icon('star') + h(String(Math.round(rt.avg * 10) / 10).replace('.', ',')) + '</span>' : '') + '</span><i class="bp-dot">' + (on ? icon('check') : '') + '</i></button>';
   }
   function bpSumHtml() {
-    const ks = bpPicked(), o = bpOrder(), more = bpKinds().find(k => ks.indexOf(k) === -1), g = (window.publicLoggedMember || {}).gizi;
+    const ks = bpPicked(), o = bpOrder(), more = ks[0] === 'keduanya' ? '' : bpKinds().find(k => k !== 'keduanya' && ks.indexOf(k) === -1), g = (window.publicLoggedMember || {}).gizi;
     const cur = more === 'gizi' ? g && g.status === 'aktif' && g.sisa > 7 : bp.on === 'renew' && !bpGiziOnly();   // yang masih berjalan tidak ditawarkan lagi
     return ks.map(function (k) {
-      const p = bpPkg(bp.pk[k]), w = bpWho(k);
+      const p = bpPkg(bp.pk[k]);
       return '<section class="card bp-sum" data-kind="' + k + '"><div class="bp-sum-h"><span class="avatar ink" style="border-radius:14px">' + icon(BP_K[k].ic) + '</span><div class="grow"><b>' + h(p.namaPaket) + '</b><span class="li-sub">' + h(pkgSub(p)) + '</span></div>' +
         (ks.length > 1 ? '<button type="button" class="icon-btn plain" aria-label="Hapus ' + h(p.namaPaket) + '" onclick="window.bpDrop(\'' + k + '\')">' + icon('x') + '</button>' : '') + '</div>' +
         '<div class="bp-sum-r"><b class="num bp-price">' + h(formatRp(p.harga)) + '</b><button type="button" class="link-btn" onclick="window.bpGo(\'paket\',\'' + k + '\')">Ganti paket</button></div>' +
-        (w ? '<div class="bp-sum-r">' + avatar(w.photo, w.name, 'sm') + '<span class="grow">' + h(bpWhoName(k, w)) + '</span>' + (bpMany(k) ? '<button type="button" class="link-btn" onclick="window.bpGo(\'orang\',\'' + k + '\')">Ganti</button>' : '') + '</div>' : '') + '</section>';
+        bpNeeds(k).map(function (x) { const w = bpWho(x); return w ? '<div class="bp-sum-r">' + avatar(w.photo, w.name, 'sm') + '<span class="grow">' + h(bpWhoName(x, w)) + '</span>' + (bpMany(x) ? '<button type="button" class="link-btn" onclick="window.bpGo(\'orang\')">Ganti</button>' : '') + '</div>' : ''; }).join('') + '</section>';
     }).join('') + (more && !cur ? '<button type="button" class="bp-add" onclick="window.bpGo(\'paket\',\'' + more + '\')">' + icon('plus') + 'Tambah paket ' + BP_K[more].t + '</button>' : '') +
       '<div class="bp-total"><span>Total</span><b class="num">' + h(formatRp(o.total)) + '</b></div>';
   }
   function bpDraw(keep) {
     const at = bpHost(), body = $(at + '-body'), foot = $(at + '-foot'), y = keep ? body.scrollTop : 0, ks = bpPicked(), o = bpOrder(), reg = bp.on === 'reg';
-    const many = ks.filter(bpMany), head = { paket: 'Pilih paket', orang: many.length === 2 ? 'Pilih coach & dietisien' : many[0] === 'gizi' ? 'Pilih dietisien' : 'Pilih coach', ringkas: 'Ringkasan' }[bp.step];
+    const many = bpRoles().filter(bpMany), head = { paket: 'Pilih paket', orang: many.length === 2 ? 'Pilih coach & dietisien' : many[0] === 'gizi' ? 'Pilih dietisien' : 'Pilih coach', ringkas: 'Ringkasan' }[bp.step];
     if (reg) $('reg-x-title').textContent = 'Langkah 2 dari 5 · ' + head;
     else $('renew-title').textContent = bp.step === 'ringkas' && ks.length === 1 && bpRenewing(ks[0]) ? 'Perpanjang paket' : head;
     const sh = $(reg ? 'sheet-reg' : 'sheet-renew');
@@ -126,12 +128,12 @@
     if (bp.step === 'paket') {
       const cat = bpCat(bp.kind), list = bpPkgs(bp.kind).filter(p => p.kategori === cat || !cat);
       html = '<div class="bp-tabs">' + bpTabs(bp.kind, cat, 'bpTab', 'bpCatPick', 'bp-cats') + '</div><div class="bp-cards" id="bp-list">' +
-        (list.length ? list.map((p, i) => pkgCardHtml(p, i, list.length, { pick: true, on: String(p.id) === bp.pk[bp.kind], mine: bp.on === 'renew' && (bpMine(p) || bpRenewing('gizi', p.id)) })).join('') : emptyState('package', 'Belum ada paket', '')) + '</div>';
+        (list.length ? list.map((p, i) => pkgCardHtml(p, i, list.length, { pick: true, on: String(p.id) === bp.pk[bp.kind], mine: bp.on === 'renew' && (bpMine(p) || (bpKindOf(p) === 'gizi' && bpRenewing('gizi', p.id))) })).join('') : emptyState('package', 'Belum ada paket', '')) + '</div>';
     } else if (bp.step === 'orang') {
       html = many.map(k => '<div class="bp-grp" data-kind="' + k + '">' + (many.length > 1 ? '<p class="px-eyebrow">' + icon(BP_K[k].ic) + BP_K[k].who + '</p>' : '') + '<div class="bp-people">' + bpPeople(k).map(w => bpPersonHtml(k, w)).join('') + '</div></div>').join('');
     } else html = bpSumHtml();
     setHTML(body, html);
-    const back = bp.step === 'paket' ? (reg ? 'window.regGo(1)' : '') : "window.bpGo('" + (bp.step === 'ringkas' && ks.some(bpMany) ? 'orang' : 'paket') + "')";
+    const back = bp.step === 'paket' ? (reg ? 'window.regGo(1)' : '') : "window.bpGo('" + (bp.step === 'ringkas' && many.length ? 'orang' : 'paket') + "')";
     const go = bp.step !== 'ringkas' ? '<button type="button" class="btn btn-primary btn-lg" id="bp-next" onclick="window.bpNext()">Lanjut</button>'
       : reg ? '<button type="button" class="btn btn-primary btn-lg" id="reg-x-next" onclick="window.regNext()">Daftar</button>'
       : '<button type="button" class="btn btn-primary btn-lg" id="renew-go" onclick="window.renewGo()">' + icon('message-circle') + (ks.length === 1 && bpRenewing(ks[0]) ? 'Perpanjang' : 'Beli') + '</button>';
@@ -145,12 +147,12 @@
   const bpErr = t => { const e = $(bp.on === 'reg' ? 'reg-x-err' : 'renew-err'); if (e) e.textContent = t; };
   window.bpTab = function (k) { bp.kind = k; bpDraw(); };
   window.bpCatPick = function (c) { bp.cat[bp.kind] = c; bpDraw(); };
-  window.bpPick = function (id) { const k = bp.kind; bp.pk[k] = bp.pk[k] === String(id) ? '' : String(id); bpDraw(true); };
+  window.bpPick = function (id) { const k = bp.kind; bp.pk[k] = bp.pk[k] === String(id) ? '' : String(id); (k === 'keduanya' ? ['latihan', 'gizi'] : ['keduanya']).forEach(x => { bp.pk[x] = ''; }); bpDraw(true); };
   window.bpWhoPick = function (k, id) { bp.who[k] = String(id); bpDraw(true); };
   window.bpDrop = function (k) { bp.pk[k] = ''; bpDraw(); };
   window.bpGo = function (step, kind) { bp.step = step; if (kind) bp.kind = kind; bpDraw(); };
   window.bpNext = function () {
-    const ks = bpPicked(), miss = ks.find(k => bpMany(k) && !bpWho(k));
+    const ks = bpPicked(), miss = bpRoles().find(k => bpMany(k) && !bpWho(k));
     if (!ks.length) { bpErr('Pilih paket dulu.'); return; }
     if (bp.step === 'orang' && miss) { bpErr(miss === 'gizi' ? 'Pilih dietisien dulu.' : 'Pilih coach dulu.'); return; }
     bp.step = miss ? 'orang' : 'ringkas'; bpDraw();
@@ -159,18 +161,17 @@
   // ── Perpanjang / beli dari portal ──
   // Tanpa pilihan: langsung ringkasan paket sekarang (satu ketukan). preId = paket dari halaman Paket. kind 'gizi' = perpanjang paket gizi.
   window.openRenewSheet = function (preId, kind) {
-    const me = window.publicLoggedMember || {}, r = window.myRenewal && window.myRenewal.status === 'menunggu' ? window.myRenewal : null, g = me.gizi;
+    const me = window.publicLoggedMember || {}, wt = bpWaiting(), r = wt && !wt.packageId && !wt.hargaGizi ? null : wt, g = me.gizi;   // sisa gizi dari paket gabungan sudah ditagih: tidak diminta ulang
     bpStart('renew', typeof preId === 'object' ? '' : preId);
     if (me.preferredCoachId) bp.who.latihan = String(me.preferredCoachId);
     if (g || me.dietitianId) bp.who.gizi = String((g && g.dietitianId) || me.dietitianId);
-    const put = (k, id) => { const p = id && bpPkg(id); if (p && bpKindOf(p) === k && !bpFull(p) && !bp.pk[k]) { bp.pk[k] = String(p.id); bp.cat[k] = p.kategori; } };
+    const put = (k, id) => { const p = id && bpPkg(id), pk = bpKindOf(p); if (p && (pk === k || pk === 'keduanya') && !bpFull(p) && !bp.pk[pk] && !bp.pk.keduanya) { if (pk === 'keduanya') bp.pk = {}; bp.pk[pk] = String(p.id); bp.cat[pk] = p.kategori; if (pk !== k) bp.kind = pk; } };
     if (r) { put('latihan', r.packageId); put('gizi', r.giziId); if (r.dietitianId) bp.who.gizi = String(r.dietitianId); }   // permintaan yang menunggu diganti, jadi isinya ikut
     if (!preId) {
       const k = kind || (bpGiziOnly() ? 'gizi' : 'latihan');
       if (bpKinds().indexOf(k) !== -1) { bp.kind = k; put(k, k === 'gizi' ? g && g.packageId : me.packageId); }
     }
-    const ks = bpPicked();
-    bp.step = !bp.pk[bp.kind] ? 'paket' : ks.some(k => bpMany(k) && !bpWho(k)) ? 'orang' : 'ringkas';
+    bp.step = !bp.pk[bp.kind] ? 'paket' : bpRoles().some(k => bpMany(k) && !bpWho(k)) ? 'orang' : 'ringkas';
     bpDraw();
     openSheet('sheet-renew');
   };
@@ -180,7 +181,7 @@
     // Optimis: langsung "Menunggu konfirmasi" dan tombol WhatsApp muncul; server menyusul.
     const prev = window.myRenewal, draw = function () { renderRenewSlot(); if (window.currentView === 'public-pack') window.renderPublicPack(); };
     const req = { id: '', status: 'menunggu', packageId: lp ? lp.id : '', packageName: lp ? lp.namaPaket : '', harga: lp ? lp.harga : 0, coachId: o.coachId };
-    if (gp) Object.assign(req, { giziId: gp.id, giziName: gp.namaPaket, hargaGizi: gp.harga, dietitianId: o.gizi.dietitianId, dietitianName: o.dietitianName });
+    if (gp) Object.assign(req, { giziId: gp.id, giziName: gp.namaPaket, hargaGizi: gp === lp ? 0 : gp.harga, dietitianId: o.gizi.dietitianId, dietitianName: o.dietitianName });
     window.myRenewal = req;
     window.closeModal(); draw();
     const coach = (window.coaches || []).find(c => String(c.id) === o.coachId);

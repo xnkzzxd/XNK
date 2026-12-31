@@ -77,7 +77,7 @@ test('getFinancePage carries analysis with renewal money from active clients wit
   md.find(r => r[0] === 'PT-A')[9] = 9;        // Ani: 10 total, 9 used → 1 left, has an upcoming session (active)
   md.find(r => r[0] === 'PT-C')[9] = 10;       // Citra: 0 left, but no sessions at all → not active
   env.sheet('Schedules').rows.push(['SCH-B0', 'PT-B', 'Budi', '', ago(5), ago(4.96), '', 'completed', 'C-1', 'Rizky', ago(5), '']);
-  const m = new Date().getMonth() + 1, y = new Date().getFullYear();
+  const [y, m] = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }).split('-').map(Number);
   const p = plain(env.call('getFinancePage', t, m, y, true));
   assert.ok(p.analysis && !p.analysis.error, JSON.stringify(p.analysis));
   assert.deepEqual(p.analysis.renew.list.map(c => [c.memberId, c.left, c.price]), [['PT-A', 1, 800000]]);
@@ -91,6 +91,6 @@ test('analysis is Pro 30+ only: null on Free / Starter', () => {
   env.props.HUB_SECRET = 'h'.repeat(40);
   const t = on(env);
   env.call('hubPlan', 'h'.repeat(40), { tier: 'starter' });
-  const m = new Date().getMonth() + 1, y = new Date().getFullYear();
+  const [y, m] = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }).split('-').map(Number);
   assert.equal(plain(env.call('getFinancePage', t, m, y, true)).analysis, null);
 });

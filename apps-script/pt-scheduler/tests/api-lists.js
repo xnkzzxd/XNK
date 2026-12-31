@@ -19,7 +19,7 @@ const PUBLIC = [
   'sanitizeValue', 'escapeHtmlTelegram',
 ];
 const ADMIN = [
-  'saveDietitian', 'setDietitianActive', 'setMemberDietitian', 'addGiziPackage', 'updateGiziPackage', 'requestNutAssessment', 'saveNutAssessment', 'previewNutPlan', 'saveNutPlan', 'shareNutSlides', 'previewNutMenu', 'getNutMenuTemplates', 'saveNutMenuTemplate', 'getNutFoods', 'saveNutFood', 'replyNutSwap', 'saveNutCheckin', 'replyNutCheckin', 'saveDietitianHours', 'getConsultSlots', 'saveConsult', 'setConsultStatus',   // Fase AT
+  'saveDietitian', 'setDietitianActive', 'setMemberDietitian', 'addGiziPackage', 'updateGiziPackage', 'payDietitian', 'setDietitianCut', 'getDietitianPay', 'requestNutAssessment', 'saveNutAssessment', 'previewNutPlan', 'saveNutPlan', 'shareNutSlides', 'previewNutMenu', 'getNutMenuTemplates', 'saveNutMenuTemplate', 'getNutFoods', 'saveNutFood', 'replyNutSwap', 'saveNutCheckin', 'replyNutCheckin', 'saveDietitianHours', 'getConsultSlots', 'saveConsult', 'setConsultStatus',   // Fase AT
   'setAdminLanguage', 'setCoachCurrency', 'setCoachTimeZone', 'setCoachCountry', 'setCoachOnline',
   'getPasskeys', 'addPasskey', 'removePasskey',   // T-3700
   'checkAdminSession', 'changeAdminPin', 'getAdminBootstrap', 'getAdminExtras', 'getAdminMore', 'getClientBundle', 'getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'getClientFoodLog',
@@ -76,7 +76,7 @@ const API_FUNCTIONS = [...PUBLIC_API, ...ADMIN, ...MEMBER];
 // (tests/readonly.test.js). WRITE is refused while read-only is on (_readonlyGate_ via _apiWrites_ in Api.gs);
 // READ_OK keeps working: reads, login, PIN change, device push settings, "seen" markers, tests sends, Pusat/relay calls.
 const WRITE = [
-  'saveDietitian', 'setDietitianActive', 'setMemberDietitian', 'addGiziPackage', 'updateGiziPackage', 'requestNutAssessment', 'saveNutAssessment', 'submitMyNutAssessment', 'saveNutPlan', 'shareNutSlides', 'saveNutMenuTemplate', 'saveNutFood', 'replyNutSwap', 'saveNutCheckin', 'replyNutCheckin', 'saveDietitianHours', 'saveConsult', 'setConsultStatus', 'bookMyConsult', 'moveMyConsult',   // Fase AT
+  'saveDietitian', 'setDietitianActive', 'setMemberDietitian', 'addGiziPackage', 'updateGiziPackage', 'payDietitian', 'setDietitianCut', 'requestNutAssessment', 'saveNutAssessment', 'submitMyNutAssessment', 'saveNutPlan', 'shareNutSlides', 'saveNutMenuTemplate', 'saveNutFood', 'replyNutSwap', 'saveNutCheckin', 'replyNutCheckin', 'saveDietitianHours', 'saveConsult', 'setConsultStatus', 'bookMyConsult', 'moveMyConsult',   // Fase AT
   'setCoachCurrency', 'setCoachTimeZone', 'setCoachCountry', 'setCoachOnline', 'setAdminLanguage', 'setMyLanguage',
   'setCoachPin', 'setCoachEmail', 'setMemberCoach', 'assignClientsToCoach', 'rejectCoachChange',
   // public
@@ -110,6 +110,7 @@ const WRITE = [
   'requestPlanPay', 'cancelPlanPay',   // T-3176 (Langganan.gs lets them through in read-only mode: PLAN_PAY_FNS)
 ];
 const READ_OK = [
+  'getDietitianPay',
   'previewNutPlan', 'previewNutMenu', 'getNutMenuTemplates', 'getNutFoods', 'getMyPlanSwaps', 'getConsultSlots', 'getMyConsultSlots',   // Fase AT: menghitung tanpa menyimpan
   'getMySessionPicture',   // Fase AS
   'exportMyData',   // T-2255: read-only export, allowed in read-only mode

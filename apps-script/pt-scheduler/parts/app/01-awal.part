@@ -1061,7 +1061,7 @@
     const layer = $('sheet-layer');
     if (!layer || layer.classList.contains('hide')) return;
     // Lembar cari gerakan dari editor program: tutup/back kembali ke lembar program (isi form tetap).
-    if (ui.sheetReturn && ui.sheetOn && ['ex-search', 'sheet-prog', 'sheet-ukur', 'sheet-reviews', 'sheet-rv-item', 'sheet-fin-lunas', 'sheet-fin-cek', 'sheet-fin-rt', 'sheet-fin-expense', 'sheet-kg', 'sheet-kga'].some(function (k) { const x = $(k); return x && !x.classList.contains('hide'); })) { const r = ui.sheetReturn; ui.sheetReturn = ''; openSheet(r); if (r === 'sheet-fin-job') frSheetDraw(); return; }
+    if (ui.sheetReturn && ui.sheetOn && ['ex-search', 'sheet-prog', 'sheet-ukur', 'sheet-reviews', 'sheet-rv-item', 'sheet-fin-lunas', 'sheet-fin-cek', 'sheet-fin-rt', 'sheet-fin-expense', 'sheet-kg', 'sheet-kga', 'sheet-gzx'].some(function (k) { const x = $(k); return x && !x.classList.contains('hide'); })) { const r = ui.sheetReturn; ui.sheetReturn = ''; openSheet(r); if (r === 'sheet-fin-job') frSheetDraw(); return; }
     ui.sheetReturn = '';
     layer.classList.remove('open');
     ui.sheetOn = false;
@@ -1278,12 +1278,13 @@
       ['clients', 'users', 'Klien'],
       ['coaches', 'dumbbell', 'Coach']
     ],
-    // Fase AT (T-3851): login dietisien. Jadwal = konsultasi (part 67); Keuangan menyusul.
+    // Fase AT (T-3851): login dietisien. Jadwal = konsultasi (part 67); Keuangan (part 68) di HP dibuka dari Profil.
     gizi: [
       ['dashboard', 'layout-dashboard', 'Dashboard'],
       ['gizi-jadwal', 'calendar-days', 'Jadwal'],
       ['clients', 'users', 'Klien'],
       ['gizi-menu', 'utensils', 'Menu'],
+      ['gizi-uang', 'wallet', 'Keuangan'],
       ['gizi-me', 'user-round', 'Profil']
     ],
     // Fase X. Sidebar desktop: semua halaman. Bar bawah HP (pubTabs): Hari ini, Latihan, [+], Makan (atau Progres bila Gizi mati), Saya.
@@ -1319,7 +1320,7 @@
   }
   window.pubParent = pubParent;
   const TITLES = {
-    'dashboard': 'Dashboard', 'calendar': 'Jadwal', 'clients': 'Klien', 'coaches': 'Coach', 'finance': 'Keuangan', 'settings': 'Pengaturan', 'content': 'Konten', 'gizi-menu': 'Menu', 'gizi-jadwal': 'Jadwal', 'gizi-me': 'Profil',
+    'dashboard': 'Dashboard', 'calendar': 'Jadwal', 'clients': 'Klien', 'coaches': 'Coach', 'finance': 'Keuangan', 'settings': 'Pengaturan', 'content': 'Konten', 'gizi-menu': 'Menu', 'gizi-jadwal': 'Jadwal', 'gizi-uang': 'Keuangan', 'gizi-me': 'Profil',
     'public-login': 'Masuk member', 'public-dashboard': 'Hari ini', 'public-catalog': 'Paket', 'public-coaches': 'Coach',
     'public-progress': 'Progres', 'public-program': 'Latihan', 'public-info': 'Info & Tips', 'public-more': 'Saya', 'public-share': 'Kartu saya',
     'public-food': 'Makan', 'public-plan': 'Rencana makan', 'public-pack': 'Paket saya'
@@ -1369,8 +1370,9 @@
         '<button type="button" class="nav-item" id="side-auth-btn" onclick="window.logoutCurrent()">' + icon('log-out') + '<span class="nav-label">Keluar</span></button>';
     setHTML('side-foot', foot);
 
-    const t = ui.mode === 'public' && !ui.chromeGuest ? pubTabs() : items;
-    const groupOf = v => ui.mode === 'public' && !ui.chromeGuest ? Object.keys(PUB_PARENT).filter(k => pubParent(k) === v) : [];
+    const gz = ui.mode === 'admin' && window.isGizi();   // dietisien: lima tab tanpa tombol + (tambah konsultasi ada di Jadwal); Keuangan dibuka dari Profil
+    const t = ui.mode === 'public' && !ui.chromeGuest ? pubTabs() : gz ? items.filter(n => n[0] !== 'gizi-uang') : items;
+    const groupOf = v => gz ? (v === 'gizi-me' ? ['gizi-uang'] : []) : ui.mode === 'public' && !ui.chromeGuest ? Object.keys(PUB_PARENT).filter(k => pubParent(k) === v) : [];
     const tab = function (n) {
       const grp = groupOf(n[0]);
       return '<button type="button" class="tab" data-view="' + n[0] + '"' + (grp.length ? ' data-group="' + grp.join(' ') + '"' : '') + ' onclick="window.navigate(\'' + n[0] + '\')" aria-label="' + n[2] + '">' +
@@ -1380,7 +1382,6 @@
     const fab = ui.mode === 'admin'
       ? '<button type="button" class="tab-fab" id="client-booking-fab" onclick="window.openSheet(\'sheet-quick\')" aria-label="Tambah cepat">' + icon('plus') + '</button>'
       : '<button type="button" class="tab-fab" id="client-booking-fab" onclick="window.clientPlus()" aria-label="Booking atau mulai latihan">' + icon('plus') + '</button>';
-    const gz = ui.mode === 'admin' && window.isGizi();   // dietisien: lima tab tanpa tombol + (tambah konsultasi ada di Jadwal)
     setHTML('tabbar', tab(t[0]) + tab(t[1]) + (gz ? '' : fab) + tab(t[2]) + tab(t[3]) + (gz ? tab(t[4]) : ''));
     renderTopbarActions();
     renderThemeSeg();

@@ -83,9 +83,15 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 - [x] **T-3884** Approved by the owner, merged (PR 464) and live 2026-12-31 (engine v74). The picker is for every coach; Gizi shows only where `DIETISIEN_ENABLED` is on.
 - [x] **T-3885** `src/KonsulGizi.gs`: consultations in their own sheet `KonsulGizi`, never in Schedules. Hours, breaks, days off, length (30 / 45 / 60 / 90), break, online / face to face, Meet link and place per dietitian (`saveDietitianHours`). Clients book only free hours and only with a consultation left (`bookMyConsult`), can move but not cancel (`moveMyConsult`); the dietitian or the owner may also use any other time (`saveConsult`). `setConsultStatus('selesai')` counts it in the package. Push: the evening before and one hour before, to both.
 - [x] **T-3886** Screens: part `67-konsultasi.part`, theme `49-konsultasi.part`, prefix `kg` (`kga` = hours). Dietitian page Jadwal (week, on wide screens an hour grid), one booking sheet `#sheet-kg` for client, dietitian and owner, block on the client page (`kgWrap`), client: card on Hari ini, Jadwal, Paket saya and ＋.
-- [ ] **T-3887** Owner's approval on screenshots, merge, engine, live check.
-- [ ] **T-3888** Dietitian's pay (fixed rupiah per package, bundles) and Keuangan in the dietitian login. Interview first.
-- [ ] Next parts: booking a consultation, the dietitian's pay (fixed amount per package, bundles), Jadwal and Keuangan in the dietitian login.
+- [x] **T-3887** Owner's OK on the screenshots, merge (PR 467), engine v76 (31 Dec 2026, owner's account only).
+
+## Tasks (wave 6, part 3: the dietitian's pay)
+
+Owner's answers (31 Dec 2026): a fixed rupiah amount per package; it counts in the month the client has paid the bill in full; the owner marks it as paid and that adds an expense; the dietitian sees only their own amount, never the package price.
+
+- [x] **T-3888** Server `src/BagianDietisien.gs` (`getDietitianPay`, `payDietitian`, `setDietitianCut`, `getFinancePage.dietPay`). PriceList columns `Konsultasi` and `Bagian Dietisien`; the amount is copied to the purchase (`PaketGizi` columns `Bagian Dietisien`, `Pengeluaran ID`), so a later price change leaves old purchases alone. Status: `tunggu` (client has not paid in full) → `siap` → `dibayar` (as long as its expense exists). A package of kind `keduanya` holds training and nutrition: one price, one bill, a coach and a dietitian. The trainer's percentage counts from what is left after the dietitian's amount.
+- [x] **T-3889** Screens: part `68-bagian-dietisien.part`, theme `50-bagian-dietisien.part`, prefix `gzu`. Owner: job row and report **Bagian dietisien** in Keuangan, sheet with **Sudah dibayar**, amount per package in Paket & Harga. Dietitian: page Keuangan (`gizi-uang`; on phones opened from Profil). Third choice **Keduanya** in register, renew, package page and landing. Demo: `?dietisien`, `?dietisienlogin`.
+- [x] **T-3890** Approved by the owner on 2026-12-31 (screenshots 41–43), live with PR 468 for the owner's account only. Wave 6, and with it the whole dietitian plan, is complete.
 
 ## Rules for the code
 

@@ -548,11 +548,22 @@
     if (gz) {
       // Gelombang 6: dua dietisien, paket gizi di daftar harga, Sari memegang paket gizi di samping paket latihan.
       seed('saveDietitian', token, { id: gz.id, name: 'Rani Kusuma', title: 'S.Gz, RD', phone: '6281200006666', bio: 'Diabetes, kolesterol, dan turun berat badan.' });
-      seed('saveDietitian', token, { name: 'Bagas Wirawan', title: 'S.Gz', phone: '6281200005555', bio: 'Gizi olahraga dan naik massa otot.' });
-      var pz = seed('savePackage', token, { namaPaket: 'Meal Plan + Konsultasi', kategori: 'premium', harga: 1500000, jumlahSesi: 4, durasi: '1 Bulan', deskripsi: 'Rencana makan sendiri, dibahas lewat video call.', benefit: ['Rencana makan 7 hari', 'Cek rutin', 'Chat dietisien'], jenis: 'gizi', aktif: true });
-      seed('savePackage', token, { namaPaket: 'Meal Plan', kategori: 'premium', harga: 400000, jumlahSesi: '', durasi: '1 Bulan', deskripsi: 'Rencana makan yang ditulis dietisien.', benefit: ['Rencana makan 7 hari', 'Daftar belanja'], jenis: 'gizi', aktif: true });
+      var gz2 = seed('saveDietitian', token, { name: 'Bagas Wirawan', title: 'S.Gz', phone: '6281200005555', bio: 'Gizi olahraga dan naik massa otot.' });
+      var pz = seed('savePackage', token, { namaPaket: 'Meal Plan + Konsultasi', kategori: 'premium', harga: 1500000, jumlahSesi: 4, durasi: '1 Bulan', deskripsi: 'Rencana makan sendiri, dibahas lewat video call.', benefit: ['Rencana makan 7 hari', 'Cek rutin', 'Chat dietisien'], jenis: 'gizi', bagian: 900000, aktif: true });
+      seed('savePackage', token, { namaPaket: 'Meal Plan', kategori: 'premium', harga: 400000, jumlahSesi: '', durasi: '1 Bulan', deskripsi: 'Rencana makan yang ditulis dietisien.', benefit: ['Rencana makan 7 hari', 'Daftar belanja'], jenis: 'gizi', bagian: 250000, aktif: true });
+      seed('savePackage', token, { namaPaket: 'PT 12 Sesi + Gizi', kategori: 'premium', harga: 2600000, jumlahSesi: 12, durasi: '1 Bulan', deskripsi: 'Latihan dan rencana makan dalam satu paket.', benefit: ['12 sesi dengan coach', 'Rencana makan 7 hari', '2 konsultasi'], jenis: 'keduanya', konsultasi: 2, bagian: 600000, aktif: true });
+      if (props.FIN_ENABLED !== 'true') seed('updateAppSettings', token, { finance: { enabled: true, payBank: 'BCA', payNumber: '1234567890', payName: 'Coach Demo' } });
       var pzId = pz && (pz.id || pz.package && pz.package.id);
       if (pzId) ['PT-1', 'PT-2'].forEach(function (id) { seed('addGiziPackage', token, id, { packageId: pzId, dietitianId: gz.id }); });
+      // Bagian dietisien: lima bulan sudah dibayar, dua klien lunas dan belum dibayar, satu tagihan belum lunas, satu bagian belum diisi.
+      var pzSheet = ss.getSheetByName('PaketGizi'), fnow = new Date().toISOString();
+      [[-150, 2, 900000, 1], [-122, 1, 900000, 1], [-118, 4, 250000, 1], [-92, 2, 900000, 1], [-61, 3, 600000, 1], [-58, 1, 900000, 1], [-33, 4, 900000, 1], [-9, 2, 600000, 0], [-4, 3, 900000, 0], [-2, 5, 0, 0]].forEach(function (b, i) {
+        var c = clients[b[1]], tx = 'TX-GZ' + i, nm = b[2] === 250000 ? 'Meal Plan' : b[2] === 600000 ? 'PT 12 Sesi + Gizi' : 'Meal Plan + Konsultasi', hg = b[2] === 250000 ? 400000 : b[2] === 600000 ? 2600000 : 1500000, dy = wibDay(b[0]);
+        seed('_finAppend_', 'Tagihan', { 'ID Tagihan': 'TG-GZ' + i, 'Transaksi ID': tx, 'Member ID': c[0], 'Nama Klien': c[1], 'Paket ID': pzId, 'Nama Paket': nm, 'Coach ID': '', Tanggal: dy, Total: hg, Diskon: 0, Status: 'Lunas', Catatan: '', 'Dibuat Pada': fnow, 'Diubah Pada': fnow, 'Jatuh Tempo': dy });
+        seed('_finAppend_', 'Pembayaran', { 'ID Bayar': 'BY-GZ' + i, 'ID Tagihan': 'TG-GZ' + i, 'Member ID': c[0], Tanggal: dy, Jumlah: hg, Metode: 'Transfer bank', Kategori: 'Paket', Catatan: '', 'Dibuat Pada': fnow, 'Diubah Pada': fnow, 'Coach ID': '' });
+        if (b[3]) seed('_finAppend_', 'Pengeluaran', { 'ID Keluar': 'KL-GZ' + i, Tanggal: wibDay(b[0] + 3), Kategori: 'Dietisien', Jumlah: b[2], Metode: 'Transfer bank', Catatan: 'Bagian Rani Kusuma', 'Coach ID': '', 'Dibuat Pada': fnow, 'Diubah Pada': fnow });
+        pzSheet.appendRow(['GZ-DEMO' + i, c[0], pzId, nm, i === 8 ? gz2.id : gz.id, dy, wibDay(b[0] + 30), 4, 4, 'lama', tx, fnow, '', b[2], b[3] ? 'KL-GZ' + i : '']);
+      });
       seed('setCoachPin', token, gz.id, '654321');
       ['PT-1', 'PT-2', 'PT-3'].forEach(function (id) { seed('setMemberDietitian', token, id, gz.id); });
       seed('saveNutAssessment', token, 'PT-2', { consent: 'lisan', done: true, note: 'Suka makan malam lewat jam 9. Mulai dari mengganti minuman manis.', data: { lahir: '1991-04-12', jk: 'L', kerja: 'Karyawan kantor', aktivitas: 'Antar anak sekolah jalan kaki, bersepeda hari Minggu',

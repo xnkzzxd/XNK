@@ -158,4 +158,3 @@ html.big-text .kg-week, html.big-text .kg-g7 { gap: 3px; }
   .kg-ev.done { background: var(--surface-2); color: var(--fg); box-shadow: inset 0 0 0 1px var(--border-strong); }
 }
 @media (hover: hover) { .kg-r:hover, .kg-set:hover, .kg-ib:not(.ink):not(:disabled):hover { background: var(--surface-2); } }
-</style>

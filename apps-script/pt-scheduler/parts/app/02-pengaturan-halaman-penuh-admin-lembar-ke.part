@@ -424,7 +424,7 @@
       return html;
     }
     html += '<div class="list" id="pkg-list">' + list.map(function (p, i) {
-      const meta = (p.tipe === 'kelas' ? 'Kelas ' + p.kapasitas + ' kursi · ' : '') + (p.jenis === 'gizi' ? 'Gizi' + (p.jumlahSesi ? ' · ' + p.jumlahSesi + ' konsultasi' : '') : p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Fleksibel') + (p.durasi ? ' · ' + p.durasi : '') + ' · ' + pkgUsageText(p);
+      const meta = (p.tipe === 'kelas' ? 'Kelas ' + p.kapasitas + ' kursi · ' : '') + (p.jenis === 'gizi' ? 'Gizi' + (p.jumlahSesi ? ' · ' + p.jumlahSesi + ' konsultasi' : '') : (p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Fleksibel') + (p.jenis ? ' + Gizi' + (p.konsultasi ? ' · ' + p.konsultasi + ' konsultasi' : '') : '')) + (p.durasi ? ' · ' + p.durasi : '') + ' · ' + pkgUsageText(p);
       const right = pkgState.reorder
         ? '<button type="button" class="icon-btn plain" aria-label="Naikkan ' + h(p.namaPaket) + '"' + (i === 0 ? ' disabled' : '') + ' onclick="window.pkgMove(\'' + h(p.id) + '\', -1)">' + icon('chevron-up') + '</button>' +
           '<button type="button" class="icon-btn plain" aria-label="Turunkan ' + h(p.namaPaket) + '"' + (i === list.length - 1 ? ' disabled' : '') + ' onclick="window.pkgMove(\'' + h(p.id) + '\', 1)">' + icon('chevron-down') + '</button>'
@@ -534,12 +534,15 @@
   };
   // Fase AT: paket Latihan atau Gizi (pilihannya hanya tampil bila fitur dietisien menyala)
   window.pkgKindChange = function () {
-    const g = $('pkg-kind').value === 'gizi';
-    $('pkg-sess-label').textContent = g ? 'Jumlah konsultasi (boleh kosong)' : 'Jumlah sesi';
+    const v = $('pkg-kind').value, g = v === 'gizi';
+    $('pkg-f-cut').classList.toggle('hide', !v);
+    $('pkg-f-kons').classList.toggle('hide', v !== 'keduanya');
+    $('pkg-sess-label').textContent = g ? 'Jumlah konsultasi (boleh kosong)' : v ? 'Jumlah sesi latihan' : 'Jumlah sesi';
     $('pkg-sessions').placeholder = g ? '4' : '8';
     $('pkg-flex-wrap').classList.toggle('hide', g);
-    $('pkg-class-row').classList.toggle('hide', g);
-    if (g) { $('pkg-flex').checked = false; $('pkg-class').checked = false; $('pkg-sessions').disabled = false; window.pkgClassChange(); }
+    $('pkg-class-row').classList.toggle('hide', !!v);
+    if (v) { $('pkg-class').checked = false; window.pkgClassChange(); }
+    if (g) { $('pkg-flex').checked = false; $('pkg-sessions').disabled = false; }
     $('pkg-lock-group').classList.toggle('pkg-no', g);
   };
   function pkgRenderBenefits() {
@@ -585,7 +588,9 @@
     $('pkg-schedule').value = src && src.jadwal ? src.jadwal : '';
     $('pkg-private').checked = !!src && !!src.privat;
     window.pkgClassChange();
-    $('pkg-kind').value = src && src.jenis === 'gizi' ? 'gizi' : '';
+    $('pkg-kind').value = src && src.jenis || '';
+    $('pkg-kons').value = src && src.konsultasi ? src.konsultasi : '';
+    $('pkg-cut').value = src && src.bagian ? (curIdr() ? pkgFmtPrice(src.bagian) : moneyEdit(src.bagian)) : '';
     $('pkg-f-kind').classList.toggle('hide', !Array.isArray(window.dietitians));
     window.pkgKindChange();
     pkgState.benefits = src ? src.benefit.slice() : [];
@@ -608,18 +613,21 @@
     const pending = $('pkg-benefit-input').value.trim();
     if (pending) window.pkgAddBenefit();
     const name = $('pkg-name').value.trim();
-    const priceDigits = curIdr() ? $('pkg-price').value.replace(/\D/g, '') : ($('pkg-price').value.trim() ? String(moneyIn($('pkg-price').value)) : '');
+    const money = id => curIdr() ? $(id).value.replace(/\D/g, '') : ($(id).value.trim() ? String(moneyIn($(id).value)) : '');
+    const priceDigits = money('pkg-price'), kind = $('pkg-kind').value, cut = kind ? Number(money('pkg-cut')) || 0 : 0, kons = kind === 'keduanya' ? $('pkg-kons').value.trim() : '';
     const flex = $('pkg-flex').checked;
-    const sess = $('pkg-sessions').value.trim(), gizi = $('pkg-kind').value === 'gizi';
+    const sess = $('pkg-sessions').value.trim(), gizi = kind === 'gizi';
     let bad = false;
     const fail = function (field, msg) { pkgFieldError(field, msg); bad = true; };
-    pkgFieldError('pkg-f-name', ''); pkgFieldError('pkg-f-price', ''); pkgFieldError('pkg-f-sessions', ''); pkgFieldError('pkg-f-cap', '');
+    pkgFieldError('pkg-f-name', ''); pkgFieldError('pkg-f-price', ''); pkgFieldError('pkg-f-sessions', ''); pkgFieldError('pkg-f-cap', ''); pkgFieldError('pkg-f-cut', ''); pkgFieldError('pkg-f-kons', '');
     const isClass = $('pkg-class').checked, cap = $('pkg-cap').value.trim();
     if (isClass && (!/^\d+$/.test(cap) || Number(cap) < 2 || Number(cap) > 50)) fail('pkg-f-cap', 'Isi kapasitas 2–50 kursi.');
     if (!name) fail('pkg-f-name', 'Nama paket wajib diisi.');
     if (!priceDigits) fail('pkg-f-price', curIdr() ? 'Isi harga dalam Rupiah.' : 'Isi harga.');
     else if (Number(priceDigits) > 100000000) fail('pkg-f-price', curIdr() ? 'Harga maksimal Rp 100.000.000.' : 'Harga maksimal ' + fmtCur(100000000) + '.');
     if (!flex && !(gizi && !sess) && (!/^\d+$/.test(sess) || Number(sess) < 1 || Number(sess) > 200)) fail('pkg-f-sessions', gizi ? 'Isi 1–200 atau kosongkan.' : 'Isi jumlah sesi 1–200, atau centang Fleksibel.');
+    if (cut > Number(priceDigits || 0)) fail('pkg-f-cut', 'Tidak boleh lebih dari harga paket.');
+    if (kons && (!/^\d+$/.test(kons) || Number(kons) > 200)) fail('pkg-f-kons', 'Isi 0–200.');
     if (bad) return;
     const payload = {
       id: pkgState.editing || undefined,
@@ -627,7 +635,9 @@
       kategori: $('pkg-cat').value,
       harga: Number(priceDigits),
       jumlahSesi: flex || !sess ? '' : Number(sess),
-      jenis: Array.isArray(window.dietitians) ? (gizi ? 'gizi' : '') : undefined,
+      jenis: Array.isArray(window.dietitians) ? kind : undefined,
+      konsultasi: kind ? Number(kons) || 0 : undefined,
+      bagian: kind ? cut : undefined,
       durasi: $('pkg-duration').value,
       deskripsi: $('pkg-desc').value,
       benefit: pkgState.benefits.slice(),

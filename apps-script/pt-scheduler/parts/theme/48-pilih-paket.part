@@ -5,10 +5,13 @@
 .card-ink.pkg-card .benefits svg.lucide { color: var(--on-ink); }
 .bp-tabs { display: grid; gap: 10px; min-width: 0; }
 .bp-tabs .seg { display: grid; width: 100%; }
-.bp-kind { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.bp-kind { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
 .bp-kind button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 60px; padding: 8px 12px; border: 2px solid var(--border-strong); border-radius: var(--r-md); background: var(--surface); color: var(--fg); font-size: var(--fs-lg); }
 .bp-kind button svg.lucide { width: 22px; height: 22px; }
 .bp-kind button svg.ok { width: 18px; height: 18px; stroke-width: 3; }
+.bp-kind.tiga { gap: 8px; }
+.bp-kind.tiga button { position: relative; flex-direction: column; gap: 4px; min-height: 68px; padding: 8px 4px; font-size: var(--fs-md, 1rem); }
+.bp-kind.tiga button svg.ok { position: absolute; top: 7px; right: 7px; width: 15px; height: 15px; }
 .bp-kind button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
 .page-head .bp-tabs { width: 100%; }
 @media (max-width: 767px) {

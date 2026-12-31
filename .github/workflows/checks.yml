@@ -177,7 +177,7 @@ jobs:
   browser-engine:
     name: browser check (new engine)
     runs-on: ubuntu-latest
-    timeout-minutes: 45   # takes 27–30 minutes; a slow browser download alone used to push it over 30
+    timeout-minutes: 65   # takes 42–45 minutes since the dietitian pages; on 2026-12-31 the 45-minute limit cut off a run whose checks had all passed
     services:
       postgres:   # only for the XNK Konten step
         image: postgres:16

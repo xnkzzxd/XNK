@@ -29,7 +29,7 @@ var PLAN_TIERS = {
 // Keuangan (Gelombang 1, keputusan pemilik 13 Des): financeBasic = tagihan, status bayar, catat bayar, info bayar coach (semua
 // paket); finance = Keuangan lengkap: pengeluaran, kategori, laba, foto bukti coach, laporan, CSV (Pro 30 ke atas).
 var PLAN_FN = {
-  finance: ['saveExpense', 'getExpenses', 'getFinanceCategories', 'saveFinanceCategory', 'deleteFinanceCategory',
+  finance: ['payDietitian', 'setDietitianCut', 'getDietitianPay', 'saveExpense', 'getExpenses', 'getFinanceCategories', 'saveFinanceCategory', 'deleteFinanceCategory',
     'getFinanceOverview', 'uploadFinanceProof', 'getFinanceProof', 'exportFinanceCsv', 'getRecurringExpenses', 'saveRecurringExpense',
     'deleteRecurringExpense'],
   financeBasic: ['syncFinanceTransactions', 'getBills', 'getBillDetail', 'saveBillAdjust', 'markBillReminded', 'savePayment', 'archiveFinanceItem',
