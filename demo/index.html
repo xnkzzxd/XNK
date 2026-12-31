@@ -6348,7 +6348,7 @@ button.mf-r { cursor: pointer; }
 .mf-th .mf-an svg { margin: 0; }
 .mf-ok.icon-btn { background: var(--ink); color: var(--on-ink); }
 .mf-sf { display: flex; gap: 8px; margin-top: 10px; }
-.mf-sf .input { flex: 1; min-width: 0; min-height: 46px; padding: 0 14px; border: 1.5px solid var(--border-strong); border-radius: 12px; }
+form.mf-sf input.input.input { flex: 1; min-width: 0; min-height: 46px; padding: 0 14px; border: 1.5px solid var(--border-strong); border-radius: 12px; }
 .mf-old { border-top: 1px solid var(--border); }
 .mf-old summary { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; list-style: none; cursor: pointer; }
 .mf-old summary::-webkit-details-marker { display: none; }
@@ -6362,6 +6362,7 @@ button.mf-r { cursor: pointer; }
 .mf-said { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 16px; }
 .mf-said > i { background: var(--ink); color: var(--on-ink); }
 .mf-said b { display: block; line-height: 1.35; }
+form.mf-sf input::placeholder { color: var(--fg-muted); opacity: 1; }
 html.big-text .mf-tl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 767px) { #mfe-rail .mf-rr { grid-template-columns: auto minmax(0, 1fr); align-items: center; } #mfe-rail .mf-odd { grid-column: 1 / -1; } #mfe-rail .ag-n3 { justify-self: end; } }
 @media (min-width: 768px) { .mf-nu { grid-template-columns: repeat(4, minmax(0, 1fr)); } .mf-tl:not([aria-label="Mengandung"]) { grid-template-columns: repeat(6, minmax(0, 1fr)); } .mf-new { max-width: 440px; } }
