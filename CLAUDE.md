@@ -40,8 +40,8 @@ Phase AP (send a client their program as PDF or pictures; built 2026-12-24): doc
 Phase AQ (Content Manager v2: two kinds of post, research papers and a paper database, photos and memes, design rules; live 2026-12-25): docs/konten/ (tasks T-3650+).
 Phase AR (passkey login for coaches, PIN stays as backup; live 2026-12-26 for every coach; `PASSKEY_ENABLED` per account): docs/passkey/ (tasks T-3700+).
 Phase AS (messages from the coach to the client: pictures, Saya datang, receipts; rest timer on the lock screen, coach alerts; live 2026-12-26 for every coach; `KABAR_KLIEN` per account): docs/kabar/ (tasks T-3750+).
-Phase AT (dietitians: own login, assigned clients, assessment form; owner's account only, off until `DIETISIEN_ENABLED`; waves 1–3 built, waves 4–6 planned): docs/dietisien/ (tasks T-3820+, T-3840+).
-Phase AU (client baseline report as PDF, body scale numbers with estimates; built 2026-12-31): docs/baseline/ (tasks T-3900+).
+Phase AT (dietitians: own login, assigned clients, assessment form; owner's account only, off until `DIETISIEN_ENABLED`; waves 1–3 live, waves 4–6 planned): docs/dietisien/ (tasks T-3820+, T-3840+).
+Phase AU (client baseline report as PDF, body scale numbers with estimates; live 2026-12-31): docs/baseline/ (tasks T-3900+).
 
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, audiences, Kamus XNK, voice, content pillars, colours, type, logo rules, social bios): docs/brand/README.md.
 
