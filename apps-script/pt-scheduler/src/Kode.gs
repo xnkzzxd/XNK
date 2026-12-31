@@ -846,6 +846,7 @@ function _memberPublicProfile_(row, lockOn) {
     reminderOff: _rmdOffFrom_(row[15]),    // T-123: kolom P; jenis pengingat yang dimatikan
     guide: _guideFrom_(row[MEMBER_GUIDE_COL - 1])   // kolom W; null = tanpa panduan
   };
+  if (_giziOnly_(row)) { out.totalSessions = 0; out.giziOnly = true; }   // PaketGizi.gs: klien tanpa paket latihan
   if (lockOn === undefined ? _lockEnabled_() : lockOn) out.locks = _lockList_(row[MEMBER_LOCK_COL - 1]);   // Fase AH: kunci tersimpan (tanpa 'paket habis'); saklar mati = tanpa field
   return out;
 }
@@ -981,7 +982,7 @@ const BOOKING_MAX_DAYS_AHEAD = 60;   // bawaan; Script Property BOOKING_MAX_DAYS
  */
 function _memberQuotaLeft_(memberRow, schedules) {
   const total = parseInt(memberRow[8], 10);
-  if (!(total > 0)) return null;
+  if (!(total > 0)) return _giziOnly_(memberRow) ? 0 : null;
   const used = parseInt(memberRow[9], 10) || 0;
   const id = String(memberRow[0]).trim();
   const now = Date.now();
@@ -997,6 +998,7 @@ function _memberQuotaLeft_(memberRow, schedules) {
 function _assertQuota_(memberRow, count, all) {
   const left = _memberQuotaLeft_(memberRow, all);
   if (left === null) return;
+  if (left <= 0 && _giziOnly_(memberRow)) throw new Error('Paketmu khusus gizi. Ambil paket Latihan dulu untuk booking.');
   if (left <= 0) throw new Error('Sisa sesi paketmu habis. Perpanjang paket dulu.');
   if (count > left) throw new Error('Sisa sesi paketmu tinggal ' + left + '. Kurangi jumlah sesi berulangnya.');
 }
@@ -1704,7 +1706,7 @@ function getMemberTransactionLog(token) {
   for (let i = 1; i < logData.length; i++) {
     const row = logData[i];
     const memberId = String(row[1] || '').trim();
-    if (!memberId) continue;
+    if (!memberId || String(row[3]) === 'Gizi') continue;   // paket gizi berjalan sendiri, bukan arsip paket latihan
     const tglObj = parseTglFleksibel(row[2]);
     if (!tglObj) continue;
 
@@ -1874,12 +1876,14 @@ function _getMembersAll_() {
   const data = _memberValues_().data;
   if (data.length <= 1) return [];
   // Kunci sesi (kolom N) TIDAK ikut dikirim.
-  const lockOn = _lockEnabled_(), giziOn = _giziOn_();
+  const lockOn = _lockEnabled_(), giziOn = _giziOn_(), pkz = giziOn ? _pkzAll_() : null, gzNames = {};
+  if (giziOn) _giziAll_().forEach(function(g) { gzNames[g.id] = g.name; });
   const list = data.slice(1).filter(function(row) { return row[0]; }).map(function(row) {
     const p = _memberPublicProfile_(row, lockOn);
     const email = _memberEmailOf_(row);   // Fase AM: hanya untuk coach
     if (email) p.email = email;
     if (giziOn) p.dietitianId = _memberGiziOf_(row);   // Fase AT: hanya panel
+    if (giziOn && pkz[p.id]) p.gizi = _pkzOf_(p.id, pkz, gzNames);
     return p;
   });
 
@@ -1930,6 +1934,7 @@ function _findMemberRowIndexByPhone_(data, phone) {
  * @param {{newOnly?:boolean, silent?:boolean}} [options]
  *   newOnly: kalau No WA sudah terdaftar, JANGAN ubah apa pun → {status:'exists'}
  *            (dipakai pendaftaran publik supaya tidak bisa me-reset kuota orang lain).
+ *   giziOnly: klien baru tanpa paket latihan (PaketGizi.gs): total sesi 0, tanpa transaksi; transaksi dicatat saat paket gizinya disetujui.
  *   silent:  jangan kirim notif Telegram (pemanggil mengirim notifnya sendiri).
  */
 function _addMemberInternal_(memberData, options) {
@@ -1953,7 +1958,7 @@ function _addMemberInternal_(memberData, options) {
 
     // 1. Cari data paket yang dipilih admin dari PriceList (jika ada)
     let paketId = '', paketNama = '', paketHarga = '';
-    let totalSessions = memberData.totalSessions || 10;
+    let totalSessions = options.giziOnly ? 0 : memberData.totalSessions || 10;
     if (memberData.packageId) {
       const allPackages = getPriceList();
       const selectedPkg = allPackages.find(function(p) { return String(p.id) === String(memberData.packageId); });
@@ -1963,6 +1968,7 @@ function _addMemberInternal_(memberData, options) {
           (parseInt(data[existingRowIndex][9], 10) || 0) < (parseInt(data[existingRowIndex][8], 10) || 0);
         if (!holdsSeat && selectedPkg.terisi >= selectedPkg.kapasitas) throw new Error('Kelas sudah penuh.');
       }
+      if (selectedPkg && selectedPkg.jenis === 'gizi' && !(isPerpanjang && String(data[existingRowIndex][6] || '').trim() === String(selectedPkg.id))) throw new Error('Ini paket gizi. Tambahkan lewat bagian Paket gizi.');
       if (selectedPkg) {
         paketId = selectedPkg.id;
         paketNama = selectedPkg.namaPaket;
@@ -2035,7 +2041,7 @@ function _addMemberInternal_(memberData, options) {
       }
       _appendRow_(sheet, newRow);
 
-      _tulisLogTransaksiMember_(id, 'Baru', paketId, paketNama, totalSessions, coachId, coachNama, 'Klien baru', paketHarga);
+      if (!options.giziOnly) _tulisLogTransaksiMember_(id, 'Baru', paketId, paketNama, totalSessions, coachId, coachNama, 'Klien baru', paketHarga);
     }
 
     // 3. Format Nomor WA
@@ -2110,6 +2116,7 @@ function _updateMemberProfile_(memberData) {
       if (memberData.packageId) {
         const allPackages = getPriceList();
         const selectedPkg = allPackages.find(function(p) { return String(p.id) === String(memberData.packageId); });
+        if (selectedPkg && selectedPkg.jenis === 'gizi' && String(data[i][6] || '').trim() !== String(selectedPkg.id)) throw new Error('Ini paket gizi. Tambahkan lewat bagian Paket gizi.');
         sheet.getRange(i + 1, 7).setValue(memberData.packageId);
         sheet.getRange(i + 1, 8).setValue(selectedPkg ? selectedPkg.namaPaket : '');
       }
@@ -2163,11 +2170,15 @@ function registerNewClient(data) {
   if (!name) throw new Error('Nama wajib diisi.');
   if (!_phoneOk_(data.phone)) throw new Error('Nomor WhatsApp tidak valid.');
 
-  const pkg = getPriceList().find(function(p) { return String(p.id) === String(data.packageId); });
-  if (!pkg) throw new Error('Paket tidak ditemukan. Muat ulang halaman lalu pilih paket lagi.');
-  const pickedCoachId = _requireClientCoach_(data.coachId);   // dua coach aktif atau lebih: wajib pilih coach
-  const sessions = parseInt(pkg.jumlahSesi, 10) || 1;
-  const priceStr = _formatRupiah_(pkg.harga);
+  // data.gizi = {packageId, dietitianId}: paket gizi, sendiri atau bersama paket latihan. Baru aktif setelah pemilik menyetujui pembayarannya.
+  const pick = _pkzPick_(data.gizi), pid = String(data.packageId == null ? '' : data.packageId).trim();
+  const pkg = pid || !pick ? getPriceList().find(function(p) { return String(p.id) === pid && p.jenis !== 'gizi'; }) : null;
+  if (!pkg && (pid || !pick)) throw new Error('Paket tidak ditemukan. Muat ulang halaman lalu pilih paket lagi.');
+  const pickedCoachId = pkg ? _requireClientCoach_(data.coachId) : '';   // dua coach aktif atau lebih: wajib pilih coach
+  const sessions = pkg ? parseInt(pkg.jumlahSesi, 10) || 1 : 0;
+  const priceStr = _formatRupiah_((pkg ? pkg.harga : 0) + (pick ? pick.pkg.harga : 0));
+  const names = [pkg ? pkg.namaPaket : '', pick ? pick.pkg.namaPaket : ''].filter(String).join(' + ');
+  const what = [pkg ? pkg.namaPaket + ' (' + sessions + ' Sesi)' : '', pick ? pick.pkg.namaPaket + ' (dietisien ' + pick.g.name + ')' : ''].filter(String).join(' + ');
 
   // Anti-spam: satu nomor sekali per menit, dan maksimal REGISTER_MAX_PER_10MIN pendaftaran per 10 menit.
   if (!_throttle_('reg_' + phone, 60)) throw new Error('Pendaftaran baru saja dikirim. Tunggu sebentar.');
@@ -2183,12 +2194,12 @@ function registerNewClient(data) {
   result = _addMemberInternal_({
     name: name,
     phone: _phoneStore_(data.phone),
-    goal: goal + ' | [' + pkg.namaPaket + ' - ' + sessions + ' Sesi]',
-    packageId: pkg.id,
+    goal: goal + ' | [' + (pkg ? pkg.namaPaket + ' - ' + sessions + ' Sesi' : '') + (pkg && pick ? ' + ' : '') + (pick ? pick.pkg.namaPaket : '') + ']',
+    packageId: pkg ? pkg.id : '',
     totalSessions: sessions,
     usedSessions: 0,
     coachId: pickedCoachId
-  }, { newOnly: true, silent: true });
+  }, { newOnly: true, silent: true, giziOnly: !pkg });
   } catch (err) {
     // Fase AF: coach penuh menurut paketnya. Tanpa akun; coach diberi tahu.
     if (err && err.code === 'plan_clients') {
@@ -2201,12 +2212,13 @@ function registerNewClient(data) {
 
   const isExisting = result.status === 'exists';
   const waLink = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(
-    'Halo ' + name + ', terima kasih sudah mendaftar di XNK untuk paket ' + pkg.namaPaket +
+    'Halo ' + name + ', terima kasih sudah mendaftar di XNK untuk paket ' + names +
     '. Silakan kirim bukti transfer ke sini ya.');
   const title = isExisting ? 'Klien Lama Minta Perpanjang 🔁' : 'Klien Baru Mendaftar! 💸';
+  const waits = pick ? ' Paket gizi menunggu persetujuanmu di Dashboard.' : '';
   const note = isExisting
     ? 'Nomor ini sudah terdaftar. Kuota klien BELUM diubah. Setelah pembayaran diterima, perpanjang lewat form Tambah Klien di panel PT.'
-    : 'Klien sudah aktif dengan kuota paket ini. Konfirmasi pembayaran via WA.';
+    : pkg ? 'Klien sudah aktif dengan kuota paket ini. Konfirmasi pembayaran via WA.' + waits : 'Akun klien sudah dibuat.' + waits;
 
   const body = `
     <div style="font-family: Arial, sans-serif; padding: 20px; background-color: #f9fafb; color: #111827;">
@@ -2217,7 +2229,7 @@ function registerNewClient(data) {
           <p style="margin:0 0 8px 0;"><b>Nama:</b> ${_escHtml_(name)}</p>
           <p style="margin:0 0 8px 0;"><b>No WA:</b> +${phone}</p>
           <p style="margin:0 0 8px 0;"><b>Goal:</b> ${_escHtml_(goal || '-')}</p>
-          <p style="margin:0 0 8px 0;"><b>Paket Dipilih:</b> ${_escHtml_(pkg.namaPaket)} (${sessions} Sesi)</p>
+          <p style="margin:0 0 8px 0;"><b>Paket Dipilih:</b> ${_escHtml_(what)}</p>
           <p style="margin:0; color: #16a34a; font-weight:bold; font-size:18px;">Total Tagihan: ${priceStr}</p>
         </div>
         <a href="${_escHtml_(waLink)}" style="display: block; width: 100%; text-align: center; background-color: #000000; color: white; padding: 12px 0; text-decoration: none; border-radius: 8px; font-weight: bold; margin-top: 20px;">Tanya Bukti Transfer via WA</a>
@@ -2233,12 +2245,12 @@ function registerNewClient(data) {
     kirimNotifTelegram_((isExisting ? '🔁 <b>KLIEN LAMA MINTA PERPANJANG</b> 🔁\n\n' : '🚨 <b>MEMBER BARU MENDAFTAR!</b> 🚨\n\n') +
       '👤 <b>Nama:</b> ' + _escHtml_(name) + '\n' +
       '📞 <b>No WA:</b> +' + phone + '\n' +
-      '📦 <b>Paket:</b> ' + _escHtml_(pkg.namaPaket) + ' (' + sessions + ' Sesi)\n' +
+      '📦 <b>Paket:</b> ' + _escHtml_(what) + '\n' +
       '💰 <b>Tagihan:</b> ' + priceStr + '\n\n' +
-      (isExisting ? '⚠️ Kuota belum diubah — proses perpanjangan manual setelah bayar.\n' : '') +
+      (!isExisting && waits ? '⚠️' + waits + '\n' : '') + (isExisting ? '⚠️ Kuota belum diubah — proses perpanjangan manual setelah bayar.\n' : '') +
       "👉 <a href='" + _escHtml_(waLink) + "'>Chat Klien Sekarang</a>", { email: false, memberId: result.id, type: isExisting ? 'daftar-lagi' : 'klien-baru',
       url: _notifUrl_('klien', result.id), push: { title: isExisting ? _notifFirst_(name) + ' minta perpanjang' : _notifFirst_(name) + ' daftar jadi klien',
-        body: pkg.namaPaket } });
+        body: names } });
   } catch (e) { Logger.log('Notif Telegram gagal: ' + e); }
 
   if (isExisting) return { status: 'exists' };
@@ -2253,6 +2265,7 @@ function registerNewClient(data) {
     // Fase U: pengalaman latihan dari form daftar menjadi level awal program otomatis (dibulatkan ke bawah).
     const lvl = _pgLevelFromExperience_(data.experience);
     if (lvl) _pgWrite_(found, { level: lvl });
+    if (pick) _appendRow_(_renewalSheet_(), ['REN-' + Date.now() + '-' + Math.floor(Math.random() * 1000), result.id, '', 'menunggu', new Date().toISOString(), '', 0, '', pick.pkg.id, pick.g.id, pick.pkg.harga]);
   } finally {
     lock.releaseLock();
   }
@@ -2481,7 +2494,8 @@ function getPortalBootstrapImpl_(memberToken) {
   const lk = found && lockOn ? _lockState_(found.row, all) : null;
   const lkOff = function(k) { return !!lk && lk.keys.indexOf(k) !== -1; };
   return {
-    profile: found ? _memberPublicProfile_(found.row, lockOn) : null,
+    profile: found ? _giziProfile_(_memberPublicProfile_(found.row, lockOn)) : null,
+    dietitians: _giziOn_() ? _giziPublic_() : undefined,   // Fase AT: pilihan dietisien saat membeli paket gizi
     authLost: authLost.indexOf(AUTH_ERROR_PREFIX) !== -1 ? authLost : '',
     renew: found ? _renewToken_(memberToken) : '',   // login diperpanjang tiap kunjungan ('' = belum perlu)
     schedules: mine,
@@ -4255,11 +4269,11 @@ const PACKAGE_CATEGORIES = [
   { id: 'premium', label: 'Premium', onLanding: true },
   { id: 'core', label: 'Core', onLanding: true }
 ];
-const PRICELIST_HEADERS = ["ID", "Nama Paket", "Kategori", "Harga", "Jumlah Sesi", "Durasi", "Deskripsi", "Benefit", "Status Aktif", "Urutan", "Tipe", "Kapasitas", "Jadwal Kelas", "Kelas Privat", "Fitur Terkunci"];
-const PRICELIST_KEYS = ['id', 'nama', 'kategori', 'harga', 'sesi', 'durasi', 'deskripsi', 'benefit', 'aktif', 'urutan', 'tipe', 'kapasitas', 'jadwal', 'privat', 'kunci'];
+const PRICELIST_HEADERS = ["ID", "Nama Paket", "Kategori", "Harga", "Jumlah Sesi", "Durasi", "Deskripsi", "Benefit", "Status Aktif", "Urutan", "Tipe", "Kapasitas", "Jadwal Kelas", "Kelas Privat", "Fitur Terkunci", "Jenis"];
+const PRICELIST_KEYS = ['id', 'nama', 'kategori', 'harga', 'sesi', 'durasi', 'deskripsi', 'benefit', 'aktif', 'urutan', 'tipe', 'kapasitas', 'jadwal', 'privat', 'kunci', 'jenis'];
 const PACKAGE_MAX = { nama: 60, durasi: 40, deskripsi: 300, benefitItem: 60, benefitCount: 10, harga: 100000000, sesi: 200, kapasitas: 50, jadwal: 80 };
 // Kolom opsional kelas (diurutkan setelah "Urutan"); ditambahkan idempoten di _ensurePriceListSchema_.
-const PRICELIST_CLASS_COLS = [['tipe', 'Tipe'], ['kapasitas', 'Kapasitas'], ['jadwal', 'Jadwal Kelas'], ['privat', 'Kelas Privat'], ['kunci', 'Fitur Terkunci']];
+const PRICELIST_CLASS_COLS = [['tipe', 'Tipe'], ['kapasitas', 'Kapasitas'], ['jadwal', 'Jadwal Kelas'], ['privat', 'Kelas Privat'], ['kunci', 'Fitur Terkunci'], ['jenis', 'Jenis']];
 
 /**
  * Peta kolom PriceList berdasarkan NAMA header (bukan posisi), supaya menambah kolom tidak menggeser bacaan.
@@ -4371,7 +4385,8 @@ function _readPackages_(sheet, idx) {
       kapasitas: _kapasitasFrom_(_plCell_(row, idx, 'kapasitas')),
       jadwal: String(sanitizeValue(_plCell_(row, idx, 'jadwal'))).trim(),
       privat: _truthyCell_(_plCell_(row, idx, 'privat')),
-      kunci: _lockList_(_plCell_(row, idx, 'kunci'))   // Fase AH: kunci bawaan untuk klien baru
+      kunci: _lockList_(_plCell_(row, idx, 'kunci')),   // Fase AH: kunci bawaan untuk klien baru
+      jenis: String(sanitizeValue(_plCell_(row, idx, 'jenis'))).toLowerCase().trim() === 'gizi' ? 'gizi' : ''   // Fase AT: paket gizi (PaketGizi.gs)
     });
   }
   const catRank = {};
@@ -4407,7 +4422,7 @@ function _packageSeats_() {
 
 function getPriceList() {
   const ctx = _priceListSheetAndColumns_();
-  const list = _readPackages_(ctx.sheet, ctx.idx).filter(function(p) { return p.aktif; });
+  const list = _readPackages_(ctx.sheet, ctx.idx).filter(function(p) { return p.aktif && (p.jenis !== 'gizi' || _giziOn_()); });
   const seats = list.some(function(p) { return p.tipe === 'kelas'; }) ? _packageSeats_() : {};
   const lockOn = _lockEnabled_();
   return list.map(function(p) {
@@ -4416,6 +4431,7 @@ function getPriceList() {
       durasi: p.durasi, deskripsi: p.deskripsi, benefit: p.benefit.length ? p.benefit : [''], aktif: true
     };
     if (lockOn && p.kunci && p.kunci.length) out.locked = p.kunci.map(function(k) { return LOCK_LABEL[k]; });   // Fase AH: hanya label, tanpa data klien
+    if (p.jenis === 'gizi') out.jenis = 'gizi';
     if (p.tipe === 'kelas') {
       out.tipe = 'kelas';
       out.kapasitas = p.kapasitas;
@@ -4432,10 +4448,9 @@ function getPriceListPublicImpl_() {
   const cats = PACKAGE_CATEGORIES.filter(function(c) { return c.onLanding; }).map(function(c) { return { id: c.id, label: c.label }; });
   const ids = {};
   cats.forEach(function(c) { ids[c.id] = true; });
-  return {
-    categories: cats,
-    packages: getPriceList().filter(function(p) { return ids[p.kategori]; })
-  };
+  const out = { categories: cats, packages: getPriceList().filter(function(p) { return ids[p.kategori]; }) };
+  if (_giziOn_()) out.dietitians = _giziPublic_();   // Fase AT: pilihan dietisien untuk paket gizi
+  return out;
 }
 
 // ── Pricelist: kelola dari panel (admin) ─────────────────────────────────────
@@ -4457,7 +4472,7 @@ function _adminPackage_(p, usage) {
   return {
     id: p.id, namaPaket: p.namaPaket, kategori: p.kategori, harga: p.harga, jumlahSesi: p.jumlahSesi,
     durasi: p.durasi, deskripsi: p.deskripsi, benefit: p.benefit, aktif: p.aktif, urutan: p.urutan,
-    tipe: p.tipe, kapasitas: p.kapasitas, jadwal: p.jadwal, privat: p.privat, kunci: p.kunci || [],
+    tipe: p.tipe, kapasitas: p.kapasitas, jadwal: p.jadwal, privat: p.privat, kunci: p.kunci || [], jenis: p.jenis || '',
     usage: { activeMembers: usage.members[p.id] || 0, logEntries: usage.log[p.id] || 0 }
   };
 }
@@ -4515,7 +4530,12 @@ function _validatePackage_(data, existing) {
   }
   if (data.kunci != null && !Array.isArray(data.kunci)) throw new Error('Daftar kunci tidak valid.');
   const kunci = Object.prototype.hasOwnProperty.call(data, 'kunci') && data.kunci != null ? _lockList_(data.kunci) : (existing ? existing.kunci || [] : []);   // Fase AH: tanpa field = tidak berubah
-  return { namaPaket: nama, kategori: kategori, harga: harga, jumlahSesi: sesi, durasi: durasi, deskripsi: deskripsi, benefit: benefit, tipe: tipe, kapasitas: kapasitas, jadwal: jadwal, privat: privat, kunci: kunci };
+  const jenis = Object.prototype.hasOwnProperty.call(data, 'jenis') && data.jenis != null ? (String(data.jenis).trim().toLowerCase() === 'gizi' ? 'gizi' : '') : (existing ? existing.jenis || '' : '');   // Fase AT: tanpa field = tidak berubah
+  if (jenis === 'gizi') {
+    if (!_giziOn_()) throw new Error('Paket gizi belum aktif di akun ini.');
+    if (tipe === 'kelas') throw new Error('Paket gizi tidak bisa jadi kelas.');
+  }
+  return { namaPaket: nama, kategori: kategori, harga: harga, jumlahSesi: sesi, durasi: durasi, deskripsi: deskripsi, benefit: benefit, tipe: tipe, kapasitas: kapasitas, jadwal: jadwal, privat: privat, kunci: kunci, jenis: jenis };
 }
 
 function _newPackageId_(taken) {
@@ -4537,7 +4557,7 @@ function _writePackageRow_(sheet, idx, rowNum, v) {
   const set = function(key, val) { if (idx[key] !== undefined) sheet.getRange(rowNum, idx[key] + 1).setValue(val); };
   set('nama', v.namaPaket); set('kategori', v.kategori); set('harga', v.harga); set('sesi', v.jumlahSesi);
   set('durasi', v.durasi); set('deskripsi', v.deskripsi); set('benefit', v.benefit.join(', '));
-  set('tipe', v.tipe === 'kelas' ? 'kelas' : ''); set('kapasitas', v.kapasitas); set('jadwal', v.jadwal); set('privat', v.privat ? true : ''); set('kunci', (v.kunci || []).join(','));
+  set('tipe', v.tipe === 'kelas' ? 'kelas' : ''); set('kapasitas', v.kapasitas); set('jadwal', v.jadwal); set('privat', v.privat ? true : ''); set('kunci', (v.kunci || []).join(',')); set('jenis', v.jenis || '');
   if (v.aktif !== undefined) set('aktif', v.aktif);
   if (v.urutan !== undefined) set('urutan', v.urutan);
 }
@@ -5122,34 +5142,36 @@ function getMemberProgressPhoto(token, photoId) {
 // coach. Setelah pembayaran diterima, admin menyetujui dengan satu ketukan: persis jalur "Perpanjang" di
 // form Tambah Klien (kuota di-reset sesuai paket, transaksi dicatat dengan harga saat itu).
 
-const RENEWAL_HEADERS = ["ID", "Member ID", "Paket ID", "Status", "Dibuat Pada", "Diputuskan Pada", "Harga", "Coach ID"];
+const RENEWAL_HEADERS = ["ID", "Member ID", "Paket ID", "Status", "Dibuat Pada", "Diputuskan Pada", "Harga", "Coach ID", "Paket Gizi ID", "Dietisien ID", "Harga Gizi"];
 const RENEWAL_THROTTLE_SECONDS = 20;
 
 function _renewalSheet_() {
   const sheet = getOrCreateSheet_('RenewalRequests', RENEWAL_HEADERS);
-  // Kolom "Coach ID" ditambahkan di ujung kanan untuk sheet lama (idempoten).
+  // Kolom baru ditambahkan di ujung kanan untuk sheet lama (idempoten).
   if (sheet.getLastColumn() < RENEWAL_HEADERS.length || String(sheet.getRange(1, RENEWAL_HEADERS.length).getValue()).trim() === '') {
-    sheet.getRange(1, RENEWAL_HEADERS.length).setValue('Coach ID');
-    sheet.getRange(1, RENEWAL_HEADERS.length).setFontWeight('bold');
+    sheet.getRange(1, 8, 1, RENEWAL_HEADERS.length - 7).setValues([RENEWAL_HEADERS.slice(7)]).setFontWeight('bold');
   }
   return sheet;
 }
 
 function _renewalFromRow_(r) {
-  return { id: String(r[0]), memberId: String(r[1]).trim(), packageId: String(r[2]), status: String(r[3]), createdAt: String(r[4]), decidedAt: String(r[5] || ''), harga: Number(r[6]) || 0, coachId: String(r[7] || '').trim() };
+  const out = { id: String(r[0]), memberId: String(r[1]).trim(), packageId: String(r[2]), status: String(r[3]), createdAt: String(r[4]), decidedAt: String(r[5] || ''), harga: Number(r[6]) || 0, coachId: String(r[7] || '').trim() };
+  if (String(r[8] || '').trim()) { out.giziId = String(r[8]).trim(); out.dietitianId = String(r[9] || '').trim(); out.hargaGizi = Number(r[10]) || 0; }
+  return out;
 }
 
-/** Klien: minta perpanjang. Satu permintaan terbuka per klien (yang baru membatalkan yang lama). */
-function requestRenewal(memberToken, packageId, coachId) {
+/** Klien: minta perpanjang. Satu permintaan terbuka per klien (yang baru membatalkan yang lama).
+ *  gizi = {packageId, dietitianId}: paket gizi, sendiri (packageId kosong) atau bersama paket latihan. */
+function requestRenewal(memberToken, packageId, coachId, gizi) {
   const row = requireMember_(memberToken).row;
   // Perpanjang boleh dengan coach lain (pemilik, 25 Des 2026): coach baru berlaku saat permintaan disetujui. Kosong = coach sekarang.
-  const own = _ownCoach_(row);
-  const pickedCoachId = _requireClientCoach_(String(coachId == null ? '' : coachId).trim() || (own ? own.id : ''));
-  const swap = own && String(pickedCoachId) !== String(own.id) ? _coachById_(pickedCoachId) : null;
+  const own = _ownCoach_(row), pick = _pkzPick_(gizi), pid = String(packageId == null ? '' : packageId).trim();
+  const pickedCoachId = pick && !pid ? '' : _requireClientCoach_(String(coachId == null ? '' : coachId).trim() || (own ? own.id : ''));
+  const swap = own && pickedCoachId && String(pickedCoachId) !== String(own.id) ? _coachById_(pickedCoachId) : null;
   const memberId = String(row[0]).trim();
-  const pid = String(packageId == null ? '' : packageId).trim();
-  const pkg = getPriceList().find(function(p) { return String(p.id) === pid; });
-  if (!pkg) throw new Error('Paket tidak ditemukan atau sudah tidak aktif. Muat ulang halaman lalu pilih lagi.');
+  const pkg = pid ? getPriceList().find(function(p) { return String(p.id) === pid; }) : null;
+  if (pkg && pkg.jenis === 'gizi') throw new Error('Muat ulang halaman, lalu pilih paket gizi dan dietisiennya lagi.');
+  if (!pkg && (pid || !pick)) throw new Error('Paket tidak ditemukan atau sudah tidak aktif. Muat ulang halaman lalu pilih lagi.');
   if (!_throttle_('renewal_' + memberId, RENEWAL_THROTTLE_SECONDS)) throw new Error('Permintaan baru saja dikirim. Tunggu sebentar.');
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) throw new Error('Server sedang sibuk. Coba lagi sebentar.');
@@ -5165,22 +5187,23 @@ function requestRenewal(memberToken, packageId, coachId) {
       }
     }
     id = 'REN-' + new Date().getTime() + '-' + Math.floor(Math.random() * 1000);
-    _appendRow_(sheet, [id, memberId, pkg.id, 'menunggu', now, '', pkg.harga, pickedCoachId]);
+    _appendRow_(sheet, [id, memberId, pkg ? pkg.id : '', 'menunggu', now, '', pkg ? pkg.harga : 0, pickedCoachId].concat(pick ? [pick.pkg.id, pick.g.id, pick.pkg.harga] : ['', '', '']));
   } finally {
     lock.releaseLock();
   }
-  const name = String(row[1] || '').trim();
+  const name = String(row[1] || '').trim(), what = [pkg ? pkg.namaPaket : '', pick ? pick.pkg.namaPaket : ''].filter(String).join(' + '), cost = (pkg ? pkg.harga : 0) + (pick ? pick.pkg.harga : 0);
   try {
-    kirimNotifTelegram_('🔁 <b>MINTA PERPANJANG PAKET</b>\n\n👤 <b>Klien:</b> ' + escapeHtmlTelegram(name) + '\n📦 <b>Paket:</b> ' + escapeHtmlTelegram(pkg.namaPaket) +
-      ' (' + _formatRupiah_(pkg.harga) + ')' + (swap ? '\n🏋️ ' + escapeHtmlTelegram(own.name + ' ke ' + swap.name) : '') + '\n\nSetelah pembayaran diterima, setujui di panel: Dashboard → Minta perpanjang.', { memberId: memberId, type: 'perpanjangan', url: '/?buka=dashboard',
-      push: { title: _notifFirst_(name) + ' minta perpanjang', body: pkg.namaPaket } });
+    kirimNotifTelegram_('🔁 <b>MINTA PERPANJANG PAKET</b>\n\n👤 <b>Klien:</b> ' + escapeHtmlTelegram(name) + '\n📦 <b>Paket:</b> ' + escapeHtmlTelegram(what) +
+      ' (' + _formatRupiah_(cost) + ')' + (pick ? '\n🥗 ' + escapeHtmlTelegram(pick.g.name) : '') + (swap ? '\n🏋️ ' + escapeHtmlTelegram(own.name + ' ke ' + swap.name) : '') + '\n\nSetelah pembayaran diterima, setujui di panel: Dashboard → Minta perpanjang.', { memberId: memberId, type: 'perpanjangan', url: '/?buka=dashboard',
+      push: { title: _notifFirst_(name) + ' minta perpanjang', body: what } });
   } catch (e) { Logger.log('Notif perpanjang gagal: ' + e); }
   _pushEvent_({ target: 'admin', kind: 'perpanjangan', slot: id, quiet: true, title: (_pushFirst_(name) || 'Klien') + ' minta perpanjang',
-    body: _pushClip_(pkg.namaPaket + (swap ? ', dengan ' + swap.name : '') + '. Setujui di Dashboard.', 140), url: '/?buka=dashboard' });   // Fase X
+    body: _pushClip_(what + (swap ? ', dengan ' + swap.name : '') + '. Setujui di Dashboard.', 140), url: '/?buka=dashboard' });   // Fase X
   _bumpMember_(memberId);
   return {
-    request: { id: id, status: 'menunggu', packageId: pkg.id, packageName: pkg.namaPaket, harga: pkg.harga },
-    text: 'Halo Coach, saya ' + name + '. Saya mau perpanjang paket ' + pkg.namaPaket + ' (' + _formatRupiah_(pkg.harga) + ').'
+    request: Object.assign({ id: id, status: 'menunggu', packageId: pkg ? pkg.id : '', packageName: pkg ? pkg.namaPaket : '', harga: pkg ? pkg.harga : 0 },
+      pick ? { giziId: pick.pkg.id, giziName: pick.pkg.namaPaket, hargaGizi: pick.pkg.harga, dietitianId: pick.g.id, dietitianName: pick.g.name } : {}),
+    text: 'Halo Coach, saya ' + name + '. Saya mau ' + (pick && !pkg ? 'ambil' : 'perpanjang') + ' paket ' + what + ' (' + _formatRupiah_(cost) + ').'
   };
 }
 
@@ -5193,8 +5216,9 @@ function _renewalFor_(row) {
     last = _renewalFromRow_(r);
   });
   if (!last) return null;
-  const pkg = getPriceList().find(function(p) { return String(p.id) === last.packageId; });
-  last.packageName = pkg ? pkg.namaPaket : '';
+  const list = getPriceList(), nameOf = function(pid) { const p = list.find(function(x) { return String(x.id) === pid; }); return p ? p.namaPaket : ''; };
+  last.packageName = nameOf(last.packageId);
+  if (last.giziId) { last.giziName = nameOf(last.giziId); last.dietitianName = (_giziById_(last.dietitianId) || {}).name || ''; }
   return last;
 }
 function getMyRenewal(memberToken) { return _renewalFor_(requireMember_(memberToken).row); }
@@ -5220,7 +5244,8 @@ function getRenewalRequests(token, opts) {
     if (want ? q.status !== want : q.status === 'dibatalkan') return;
     if (scopeC && !(scopeIds[String(q.memberId)] || String(q.coachId || '') === scopeC)) return;   // Fase AE
     const m = members[q.memberId] || { name: 'Klien dihapus', phone: '' };
-    q.name = m.name; q.phone = m.phone; q.packageName = pkgNames[q.packageId] || '(paket dihapus)';
+    q.name = m.name; q.phone = m.phone; q.packageName = q.packageId || !q.giziId ? pkgNames[q.packageId] || '(paket dihapus)' : '';
+    if (q.giziId) { q.giziName = pkgNames[q.giziId] || '(paket dihapus)'; q.dietitianName = (_giziById_(q.dietitianId) || {}).name || ''; }
     q._n = list.length;
     list.push(q);
   });
@@ -5252,6 +5277,7 @@ function decideRenewal(token, id, approve) {
     }
     if (!req) throw new Error('Permintaan tidak ditemukan.');
     if (req.status !== 'menunggu') throw new Error('Permintaan ini sudah diputuskan (' + req.status + ').');
+    if (_scopeCoach_() && req.giziId) throw new Error('Permintaan ini berisi paket gizi. Hanya pemilik yang bisa menjawabnya.');
     if (_scopeCoach_() && _renewalSwaps_(req)) throw new Error('Perpanjangan ini sekaligus ganti coach. Hanya pemilik yang bisa menjawabnya.');
     sheet.getRange(rowNum, 4).setValue(approve ? 'disetujui' : 'ditolak');
     sheet.getRange(rowNum, 6).setValue(new Date().toISOString());
@@ -5260,22 +5286,27 @@ function decideRenewal(token, id, approve) {
   }
   if (!approve) return _bumpAfter_(req.memberId, { status: 'ditolak', id: rid });
   // Di luar lock: _addMemberInternal_ memakai lock yang sama.
+  let gymDone = false;
   try {
     const found = _findMemberRow_(function(r) { return String(r[0]).trim() === req.memberId; });
     if (!found) throw new Error('Klien sudah dihapus.');
-    if (!getPriceList().some(function(p) { return String(p.id) === req.packageId; })) {
+    const pick = req.giziId ? _pkzPick_({ packageId: req.giziId, dietitianId: req.dietitianId }) : null;   // diperiksa sebelum apa pun ditulis
+    if ((req.packageId || !pick) && !getPriceList().some(function(p) { return String(p.id) === req.packageId; })) {
       throw new Error('Paket sudah tidak aktif. Aktifkan paketnya dulu, atau tolak permintaan ini.');
     }
     const row = found.row;
-    const res = _addMemberInternal_({
+    const res = pick && !req.packageId ? { packageName: '', totalSessions: 0 } : _addMemberInternal_({
       name: String(row[1] || ''), phone: String(row[2] || ''), goal: String(row[3] || ''),
       packageId: req.packageId, usedSessions: 0, coachId: _renewalCoachId_(req, row)
     }, { silent: true });
+    gymDone = !!req.packageId;
+    const giz = pick ? _pkzBuy_(req.memberId, pick) : null;
     _bumpMember_(req.memberId);
-    _kabarRenewed_(req.memberId, res.totalSessions, row[1]);   // Fase AS
+    if (req.packageId) _kabarRenewed_(req.memberId, res.totalSessions, row[1]);   // Fase AS
+    if (giz) _pkzTell_(req.memberId, row[1], giz.sampai);
     // Fase AC: klien yang sudah diperbarui ikut dikirim, jadi panel langsung menampilkan paket barunya.
     const fresh = _findMemberRow_(function(r) { return String(r[0]).trim() === req.memberId; });
-    return { status: 'disetujui', id: rid, packageName: res.packageName, totalSessions: res.totalSessions, member: fresh ? _memberPublicProfile_(fresh.row) : null };
+    return { status: 'disetujui', id: rid, packageName: [res.packageName, giz ? giz.packageName : ''].filter(String).join(' + '), totalSessions: res.totalSessions, member: fresh ? _giziProfile_(_memberPublicProfile_(fresh.row), _memberGiziOf_(fresh.row)) : null };
   } catch (e) {
     const l2 = LockService.getScriptLock();
     if (l2.tryLock(10000)) {
@@ -5283,6 +5314,7 @@ function decideRenewal(token, id, approve) {
         const sheet = _renewalSheet_();
         sheet.getRange(rowNum, 4).setValue('menunggu');
         sheet.getRange(rowNum, 6).setValue('');
+        if (gymDone && req.giziId) sheet.getRange(rowNum, 3).setValue('');   // paket latihan sudah masuk: sisa permintaan hanya paket gizi, tidak bisa tercatat dua kali
       } finally { l2.releaseLock(); }
     }
     throw new Error(e.message.replace(/^Gagal menyimpan klien: /, ''));
@@ -7165,12 +7197,13 @@ function _coachTodoFor_(row, pre) {
   _sheetRowsMemo_('RenewalRequests').forEach(function(r) {
     if (!r[0]) return;
     const q = _renewalFromRow_(r);
-    if (q.memberId === id && q.status === 'menunggu') renewal = { id: q.id, packageId: q.packageId };
+    if (q.memberId === id && q.status === 'menunggu') renewal = { id: q.id, packageId: q.packageId, giziId: q.giziId || '' };
   });
   if (renewal) {
     const pc = _priceListSheetAndColumns_();
-    const pk = _readPackages_(pc.sheet, pc.idx).find(function(p) { return String(p.id) === renewal.packageId; });
-    renewal.packageName = pk ? pk.namaPaket : '';
+    const pks = _readPackages_(pc.sheet, pc.idx), nm = function(x) { const pk = pks.find(function(p) { return String(p.id) === x; }); return pk ? pk.namaPaket : ''; };
+    renewal.packageName = nm(renewal.packageId);
+    if (renewal.giziId) renewal.giziName = nm(renewal.giziId);
   }
   const care = ok(pre.care), nut = ok(pre.nutrition), prog = ok(pre.program), gen = ok(pre.programGen);
   const tasks = Array.isArray(pre.tasks) ? pre.tasks : [];
@@ -7179,7 +7212,7 @@ function _coachTodoFor_(row, pre) {
   let lastTest = '';
   ((care && care.tests) || []).forEach(function(t) { const d = t.latest ? String(t.latest.tanggal || '') : ''; if (d > lastTest) lastTest = d; });
   return _coachTodoCalc_({
-    today: today, total: total, remaining: Math.max(0, total - used),
+    today: today, total: total, giziOnly: _giziOnly_(row), gizi: _pkzOf_(id), remaining: Math.max(0, total - used),
     joinedDays: joined ? Math.floor((now - joined.getTime()) / 86400000) : 999,
     lastDone: lastDone, hasUpcoming: hasUpcoming, sessionToday: sessionToday, inactiveDays: _inactiveDays_(),
     renewal: renewal, overdueTasks: tasks.filter(function(t) { return t.status === 'todo' && t.overdue; }).length,

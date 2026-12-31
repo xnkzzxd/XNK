@@ -18,7 +18,7 @@ test('a client requests a renewal: it is recorded with the current price, the ow
   assert.deepEqual([row[1], row[2], row[3], row[6]], ['PT-A', 'P1', 'menunggu', 800000]);
   const notice = env.fetches.map(f => JSON.parse(f.options.payload).text).find(t => t.includes('MINTA PERPANJANG'));
   assert.ok(notice && notice.includes('Ani Anggraini') && notice.includes('Regular 8'));
-  assert.deepEqual(Array.from(sheetRows(env)[0]), ['ID', 'Member ID', 'Paket ID', 'Status', 'Dibuat Pada', 'Diputuskan Pada', 'Harga', 'Coach ID']);
+  assert.deepEqual(Array.from(sheetRows(env)[0]), ['ID', 'Member ID', 'Paket ID', 'Status', 'Dibuat Pada', 'Diputuskan Pada', 'Harga', 'Coach ID', 'Paket Gizi ID', 'Dietisien ID', 'Harga Gizi']);
 });
 
 test('only active packages can be requested', () => {

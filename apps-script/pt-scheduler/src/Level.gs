@@ -12,6 +12,9 @@ const LEVEL = {
 const NOTIF_FRESH_DAYS = 14;      // info dan momen lebih tua dari ini tidak masuk lonceng
 const NOTIF_WEIGH_DAYS = 7;       // "waktunya timbang" setelah sekian hari tanpa catatan berat
 const NOTIF_MOMENTS_MAX = 3;      // pencapaian terbaru yang masuk lonceng
+const TODO_RENEW_GIZI = 3;   // hari sebelum paket gizi berakhir
+/** Murni: nama paket sebuah permintaan perpanjang (latihan, gizi, atau keduanya). */
+function _pktName_(r) { return [r.packageName, r.giziName].filter(Boolean).join(' + '); }
 const TODO_RENEW_AT = 2;          // tawarkan perpanjang saat sisa sesi ≤ ini
 const TODO_TASKS_MAX = 3;         // PR coach yang tampil di daftar tugas
 
@@ -138,6 +141,8 @@ function _todoCalc_(ctx) {
   if (Number(ctx.total) > 0 && rem != null && rem <= TODO_RENEW_AT && !ctx.renewalOpen) {
     add({ id: 'perpanjang', kind: 'perpanjang', title: 'Perpanjang paket', sub: rem <= 0 ? 'Sesi habis' : 'Sisa ' + rem + ' sesi', danger: true });
   }
+  const gz = ctx.gizi;   // PaketGizi.gs
+  if (gz && gz.sisa <= TODO_RENEW_GIZI && gz.status !== 'habis' && !ctx.renewalOpen) add({ id: 'perpanjang-gizi', kind: 'perpanjang', title: 'Perpanjang paket gizi', sub: gz.sisa < 0 ? 'Paket sudah berakhir' : gz.sisa === 0 ? 'Berakhir hari ini' : 'Sisa ' + gz.sisa + ' hari', danger: true, ref: 'gizi' });
   if (Number(ctx.billsRemaining) > 0) add({ id: 'tagihan', kind: 'tagihan', title: 'Tagihan belum lunas', sub: 'Sisa Rp ' + _lvThou_(ctx.billsRemaining), danger: true });
   return out.filter(function(x) { return !x.done; }).concat(out.filter(function(x) { return x.done; }));
 }
@@ -166,8 +171,8 @@ function _notifCalc_(ctx) {
   if (ctx.nutrition && ctx.nutrition.on && !ctx.nutrition.ok) todo({ id: 'gizi-data', kind: 'data', title: 'Lengkapi data makan', sub: 'Supaya target kalori bisa dihitung', act: 'Isi' });
   if (ctx.healthDone === false) todo({ id: 'kesehatan', kind: 'data', title: 'Form kesehatan belum diisi', sub: 'Tujuh pertanyaan ya atau tidak', act: 'Isi' });
   const r = ctx.renewal;
-  if (r && r.status === 'menunggu') dated({ id: 'paket:' + r.createdAt, kind: 'paket', title: 'Perpanjangan menunggu konfirmasi', sub: r.packageName || '', act: 'Lihat', at: String(r.createdAt || '') });
-  else if (r && (r.status === 'disetujui' || r.status === 'ditolak') && r.decidedAt) dated({ id: 'paket:' + r.decidedAt, kind: 'paket', title: r.status === 'disetujui' ? 'Perpanjangan disetujui' : 'Perpanjangan ditolak', sub: r.packageName || '', act: 'Lihat', at: String(r.decidedAt) });
+  if (r && r.status === 'menunggu') dated({ id: 'paket:' + r.createdAt, kind: 'paket', title: 'Perpanjangan menunggu konfirmasi', sub: _pktName_(r), act: 'Lihat', at: String(r.createdAt || '') });
+  else if (r && (r.status === 'disetujui' || r.status === 'ditolak') && r.decidedAt) dated({ id: 'paket:' + r.decidedAt, kind: 'paket', title: r.status === 'disetujui' ? 'Perpanjangan disetujui' : 'Perpanjangan ditolak', sub: _pktName_(r), act: 'Lihat', at: String(r.decidedAt) });
   if (Number(ctx.billsRemaining) > 0) todo({ id: 'tagihan', kind: 'tagihan', title: 'Tagihan belum lunas', sub: 'Sisa Rp ' + _lvThou_(ctx.billsRemaining), act: 'Bayar' });
   (ctx.kabar || []).forEach(function(k) {   // baris kedua = kalimat coach sendiri
     const p = String(k.isi).split('\n');

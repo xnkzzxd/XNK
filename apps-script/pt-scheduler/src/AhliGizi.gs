@@ -9,7 +9,7 @@
 // =============================================================================
 
 const GIZI_PREFIX = 'GIZI-';
-const GIZI_HEADERS = ['ID', 'Nama', 'No WA', 'Gelar', 'Aktif', 'Dibuat Pada'];
+const GIZI_HEADERS = ['ID', 'Nama', 'No WA', 'Gelar', 'Aktif', 'Dibuat Pada', 'Foto URL', 'Foto File ID', 'Profil Singkat'];
 const MEMBER_GIZI_COL = 55;
 const MEMBER_GIZI_HEADER = 'Ahli Gizi ID';
 
@@ -39,7 +39,7 @@ function _giziAll_() {
   if (!_giziOn_()) return [];
   return _sheetRowsByName_('AhliGizi').filter(function(r) { return String(r[0]).trim(); }).map(function(r) {
     return { id: String(r[0]).trim(), name: String(r[1] || '').trim(), phone: String(r[2] || '').trim(), title: String(r[3] || '').trim(),
-      aktif: String(r[4]).trim().toUpperCase() !== 'FALSE' };
+      aktif: String(r[4]).trim().toUpperCase() !== 'FALSE', photo: String(r[6] || '').trim(), photoId: String(r[7] || '').trim(), bio: String(r[8] || '').trim() };
   });
 }
 function _giziById_(id) { return _giziAll_().filter(function(g) { return g.id === String(id || '').trim(); })[0] || null; }
@@ -146,7 +146,7 @@ function _giziOwnerGuard_() {
   if (!_giziOn_()) throw new Error('Fitur dietisien belum menyala.');
 }
 
-/** Pemilik: tambah (tanpa id) atau ubah dietisien. data = {id, name, phone, title}. */
+/** Pemilik: tambah (tanpa id) atau ubah dietisien. data = {id, name, phone, title, photo, photoId, bio}; foto dan profil tampil ke klien saat memilih paket gizi. Tanpa field foto / bio = tidak berubah. */
 function saveDietitian(token, data) {
   requireAdmin_(token);
   _giziOwnerGuard_();
@@ -156,21 +156,28 @@ function saveDietitian(token, data) {
   const raw = String(data.phone == null ? '' : data.phone).trim(), digits = raw ? _normalizePhone_(raw) : '';
   if (raw && !/^\d{10,15}$/.test(digits)) throw new Error('Nomor WhatsApp tidak valid.');
   const phone = raw ? _phoneStore_(raw) : '';
-  return _bumpAfter_('*', _locked_(function() {
+  const bio = data.bio == null ? null : _careStr_(data.bio, 160, 'Profil singkat'), foto = data.photo == null ? null : [String(data.photo).trim(), String(data.photoId || '').trim()];
+  if (foto && foto[0] && !/^https:\/\/[^\s"'<>]{1,480}$/.test(foto[0])) throw new Error('Foto tidak valid. Pilih fotonya lagi.');
+  return _bumpAfter_('*', _giziShared_(_locked_(function() {
     const sheet = getOrCreateSheet_('AhliGizi', GIZI_HEADERS);
+    GIZI_HEADERS.forEach(function(h, i) { if (i > 5 && String(sheet.getRange(1, i + 1).getValue()) !== h) sheet.getRange(1, i + 1).setValue(h).setFontWeight('bold'); });
     sheet.getRange('C:C').setNumberFormat('@');
     const id = String(data.id || '').trim();
     if (id) {
       const at = _giziRowNum_(sheet, id);
       sheet.getRange(at, 2, 1, 3).setValues([[name, phone, title]]);
+      if (foto) sheet.getRange(at, 7, 1, 2).setValues([foto]);
+      if (bio !== null) sheet.getRange(at, 9).setValue(bio);
       return { status: 'success', id: id, dietitians: _giziForAdmin_() };
     }
     if (_giziAll_().length >= 20) throw new Error('Dietisien maksimal 20 orang.');
     const nid = GIZI_PREFIX + Date.now() + '-' + Math.floor(Math.random() * 1000);
-    _appendRow_(sheet, [nid, name, phone, title, true, new Date().toISOString()]);
+    _appendRow_(sheet, [nid, name, phone, title, true, new Date().toISOString(), foto ? foto[0] : '', foto ? foto[1] : '', bio || '']);
     return { status: 'success', id: nid, dietitians: _giziForAdmin_() };
-  }));
+  })));
 }
+/** Data dietisien juga tampil di halaman paket (cache bersama), jadi keduanya disegarkan. */
+function _giziShared_(res) { _bustShared_(); return res; }
 function _giziRowNum_(sheet, id) {
   const data = sheet.getDataRange().getValues();
   for (let i = 1; i < data.length; i++) if (String(data[i][0]).trim() === String(id)) return i + 1;
@@ -181,11 +188,18 @@ function _giziRowNum_(sheet, id) {
 function setDietitianActive(token, id, on) {
   requireAdmin_(token);
   _giziOwnerGuard_();
-  return _bumpAfter_('*', _locked_(function() {
+  return _bumpAfter_('*', _giziShared_(_locked_(function() {
     const sheet = getOrCreateSheet_('AhliGizi', GIZI_HEADERS);
     sheet.getRange(_giziRowNum_(sheet, String(id || '').trim()), 5).setValue(on === true);
     return { status: 'success', dietitians: _giziForAdmin_() };
-  }));
+  })));
+}
+
+/** Tulis dietisien klien (kolom 55). Dipanggil di dalam kunci. */
+function _giziAssign_(m, gid) {
+  const head = m.sheet.getRange(1, MEMBER_GIZI_COL);
+  if (head.getValue() !== MEMBER_GIZI_HEADER) { head.setValue(MEMBER_GIZI_HEADER); head.setFontWeight('bold'); }
+  m.sheet.getRange(m.rowNum, MEMBER_GIZI_COL).setNumberFormat('@').setValue(gid);
 }
 
 /** Pemilik: tetapkan dietisien seorang klien ('' = lepas). Coach klien tidak berubah. */
@@ -196,9 +210,7 @@ function setMemberDietitian(token, memberId, giziId) {
   if (gid && (!g || !g.aktif)) throw new Error('Dietisien tidak ditemukan atau tidak aktif.');
   return _locked_(function() {
     const m = _memberRowOrThrow_(memberId);
-    const head = m.sheet.getRange(1, MEMBER_GIZI_COL);
-    if (head.getValue() !== MEMBER_GIZI_HEADER) { head.setValue(MEMBER_GIZI_HEADER); head.setFontWeight('bold'); }
-    m.sheet.getRange(m.rowNum, MEMBER_GIZI_COL).setNumberFormat('@').setValue(gid);
+    _giziAssign_(m, gid);
     return _bumpAfter_(String(m.row[0]).trim(), { status: 'success', memberId: String(m.row[0]).trim(), dietitianId: gid });
   });
 }

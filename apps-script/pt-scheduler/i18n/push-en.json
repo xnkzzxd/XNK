@@ -131,5 +131,7 @@
  "{} mengisi asesmen gizi": "{} filled in the nutrition assessment",
  "Perlu ditanggapi.": "Waiting for your answer.",
  "Waktunya cek rutin, sekitar 1 menit": "Time for your check-in, about 1 minute",
- "{} mengirim cek rutin": "{} sent a check-in"
+ "{} mengirim cek rutin": "{} sent a check-in",
+ "Paket gizi aktif": "Nutrition package active",
+ "Paket gizi sudah aktif sampai {} {}": "Your nutrition package is active until {} {}"
 }
