@@ -2,7 +2,7 @@
 
 State on 30 December 2026. Update this file when a feature goes live or a plan changes. Plan contents: [plan/](plan/README.md); phases: [README.md](README.md).
 
-XNK Coach is live with booking, training, nutrition, progress, money and messages. Two new things are on the way: dietitians and a client baseline report.
+XNK Coach is live with booking, training, nutrition, progress, money and messages. Dietitians are on the way.
 
 ## Coming next
 
@@ -15,7 +15,6 @@ XNK Coach is live with booking, training, nutrition, progress, money and message
 | Dietitians, wave 4 | Own foods and recipes, exchange units (penukar), menu rules, meal swaps with feedback, WhatsApp button for meal photos | Owner's account only | Approved |
 | Dietitians, wave 5 | Up to 3 daily goals, regular check-in form, progress against targets | Owner's account only | Approved |
 | Dietitians, wave 6 | Nutrition packages, bundles with training, booking consultations with a Google Meet link, dietitian’s pay | Owner's account only | Approved |
-| Client baseline report | A PDF of the client’s first data, with the meaning of each number, targets and next measuring date. Also in the client app once the coach marks it ready | Every coach. Free and Starter get only the data their plan has | Approved, starts after dietitian wave 1 is live |
 
 
 ## Live for clients
@@ -54,6 +53,8 @@ What a client sees depends on the coach’s plan and on the features the coach h
 - Fitness tests, assessment results and a health form
 - Level, streak, badges, monthly challenge and milestones
 - Progress report as a PDF
+- Baseline report (first data, targets, first steps) once the coach shares it
+- Body scale numbers: fat, muscle, water, visceral fat; estimates marked ± without a scale
 - Share cards for Instagram, as a picture or a short video
 
 ### Package and payment
@@ -105,6 +106,8 @@ What a client sees depends on the coach’s plan and on the features the coach h
 - Calorie target, menu and food diary per client; log food for a client; leave a note per day
 - Body measures, “Bentuk tubuh” chart, progress photos (view only)
 - Progress report as a PDF
+- Baseline report: a PDF of the client’s first data with meanings, targets and first steps (every plan; Free and Starter with the data they have)
+- Body scale numbers per scale type, with estimates for clients without a scale (Pro 30 and up)
 
 ### Money (Keuangan)
 

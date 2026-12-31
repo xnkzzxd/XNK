@@ -578,6 +578,16 @@ Hanya untuk akun pemilik, dan mati sampai Script Property `DIETISIEN_ENABLED` di
 - Dietisien hanya melihat klien yang ditetapkan. Latihan hanya dibaca. Jadwal, paket, keuangan dan pengaturan tidak terbuka.
 - Klien harus setuju dulu. Setiap simpan ditambahkan sebagai baris baru di sheet `AsesmenGizi`, jadi data awal tidak hilang.
 
+## Laporan awal dan angka timbangan (Fase AU, 2026-12)
+
+- **Laporan awal**: halaman klien → **⋯ → Laporan awal**. Isinya data pertama klien, artinya, target, dan langkah pertama. **Kirim WA** mengirim PDF (di laptop: file diunduh, lampirkan sendiri). **Tampilkan di aplikasi klien** membuatnya muncul di menu Saya milik klien.
+- **Mulai dari**: ubah tanggalnya bila klien kembali setelah lama berhenti. **Pesan untuk klien** tampil di halaman pertama. Foto pertama hanya ikut bila dinyalakan.
+- Data kesehatan yang diisi klien ikut di PDF. Nomor HP dan catatan privat tidak pernah ikut.
+- **Angka timbangan**: **Catat ukuran → Angka dari timbangan** (lemak, otot, air, lemak visceral). Klien juga bisa mengisi sendiri. Tanpa timbangan, aplikasi menampilkan perkiraan bertanda ±.
+- Hanya lemak yang diketik coach atau ahli gizi yang bisa mengubah target kalori.
+- Paket Free dan Starter: laporan berisi tujuan, berat, lingkar badan, dan program. Sisanya mulai Pro 30.
+- Sheet: `LaporanAwal` (pilihan coach), `KomposisiTubuh` (angka timbangan).
+
 ## Kirim program ke klien (Fase AP, 2026-12)
 
 - Panel: halaman klien → **Latihan → Atur program → Kirim program**. Pilih semua hari atau satu hari, PDF atau gambar, lalu **Kirim WhatsApp**. Di HP file terkirim lewat menu bagikan; di laptop file diunduh dan WhatsApp terbuka, lampirkan filenya sendiri.

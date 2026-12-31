@@ -13,7 +13,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `fetch` | `UrlFetchApp` is not available on the engine: each function that reaches it has its own verdict below. |
 | `library` | Hub coaches run the **Library build**, where `xnk-library/tools/build-lib.js` rewrites 57 places in `src` (their brand instead of "XNK", their own site address, no owner WhatsApp number or Form reviews, `LOCK_DEFAULT_ON = true`, "Didukung XNK"). T-3188: the engine runs that same build for a coach with prop `XNK_BUILD=lib` (`out/worker-lib.js`, loaded on that coach's first call), so a moved hub coach keeps every Library answer; CI runs the whole suite on it (`check-compat.js` with `XNK_ENGINE=1`). The page-side swaps come with their static build (T-3171). |
 
-**356 functions: 327 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
+**361 functions: 332 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
 
 | Function | Kind | Reaches | Verdict | Note |
 | --- | --- | --- | --- | --- |
@@ -67,7 +67,9 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `deleteFinanceCategory` | admin |  | ok |  |
 | `deleteFitnessTest` | admin |  | ok |  |
 | `deleteMember` | admin | telegram | ok | Alerts by email / push. |
+| `deleteMemberComposition` | admin |  | ok |  |
 | `deleteMemberMeasurement` | admin |  | ok |  |
+| `deleteMyComposition` | member |  | ok |  |
 | `deleteMyFood` | member |  | ok |  |
 | `deleteMyMeasurement` | member |  | ok |  |
 | `deleteMyProgressPhoto` | member | drive | ok | Files in Storage. |
@@ -117,6 +119,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `getHqInfo` | admin |  | ok |  |
 | `getLandingStats` | public | openById | ok | Form reviews from the copied sheet. |
 | `getManualExercises` | admin |  | ok |  |
+| `getMemberBaseline` | admin |  | ok |  |
 | `getMemberDataVer` | admin |  | ok |  |
 | `getMemberProfile` | member |  | ok |  |
 | `getMemberProgram` | admin |  | ok |  |
@@ -128,6 +131,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `getMemberTransactionLog` | admin |  | ok |  |
 | `getMembers` | admin |  | ok |  |
 | `getMyAssessment` | member |  | ok |  |
+| `getMyBaseline` | member |  | ok |  |
 | `getMyBills` | member |  | ok |  |
 | `getMyClassGroup` | member |  | ok |  |
 | `getMyCoach` | member | openById | ok | Form reviews from the copied sheet. |
@@ -282,6 +286,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `saveGymExercise` | admin |  | ok |  |
 | `saveLevelTest` | admin |  | ok |  |
 | `saveManualBill` | admin |  | ok |  |
+| `saveMemberBaseline` | admin |  | ok |  |
 | `saveMemberMeasurement` | admin |  | ok |  |
 | `saveMemberProgram` | admin |  | ok |  |
 | `saveMyLevelTest` | member |  | ok |  |

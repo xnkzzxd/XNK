@@ -43,7 +43,7 @@ const USE_FEATURES = [
   ['Catatan sesi', ['saveSessionNote']],
   ['Gizi', ['saveClientNutrition', 'logClientFood', 'saveFoodFeedback', 'decideNutritionAdvice']],
   ['Keuangan', ['savePayment', 'saveManualBill', 'bulkFinanceBills', 'saveExpense', 'saveBillAdjust', 'getBillDetail', 'exportFinanceCsv', 'decidePayClaim']],
-  ['Laporan klien', ['getMemberReport']],
+  ['Laporan klien', ['getMemberReport', 'getMemberBaseline']],
   ['Poster', ['getPosterData', 'getPosterSlots']],
   ['Info & tips', ['saveContent']],
 ];

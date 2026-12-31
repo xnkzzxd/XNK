@@ -256,7 +256,7 @@ function _nutComputeFor_(row) {
   };
   const w = lastOf('berat'), waist = lastOf('pinggang');
   const asm = _latestRowFor_('Assessments', id), hs = _latestRowFor_('HealthScreening', id);
-  const bodyFat = asm && asm.row[9] !== '' ? Number(asm.row[9]) : null;
+  const bodyFat = _kompFatStaff_(id, asm && asm.row);   // Fase AU: juga catatan coach / dietisien di lembar ukur
   const stale = w ? _nutDaysBetween_(w.date, today) : null;
   const spw = _nutSessionsPerWeek_(_getSchedulesAll_(), id, today);
   const risks = _nutRisks_(hs ? [3, 4, 5, 6, 7, 8, 9].map(function(i) { return hs.row[i]; }) : [], hs ? hs.row[12] : '', profile.kondisi);
@@ -1261,7 +1261,7 @@ function _nutBulkCalories_() {
   });
   const latest = function(name) { const m = {}; rowsOf(name).forEach(function(r) { if (r[0]) m[String(r[1]).trim()] = r; }); return m; };
   const asm = latest('Assessments'), hs = latest('HealthScreening');
-  const schedules = _getSchedulesAll_(), plans = _rgAll_();
+  const schedules = _getSchedulesAll_(), plans = _rgAll_(), komp = rowsOf(KOMP_SHEET);
   _getMemberDataSheet_().getDataRange().getValues().slice(1).forEach(function(row) {
     if (!row[0]) return;
     const id = String(row[0]).trim(), profile = _nutProfileFrom_(row);
@@ -1269,7 +1269,7 @@ function _nutBulkCalories_() {
     const h = hs[id], a = asm[id];
     const t = _nutTarget_({
       sex: profile.jk, kg: weights[id].kg, cm: profile.tinggi, age: _nutAgeOf_(profile, today), goal: profile.goal,
-      sessionsPerWeek: _nutSessionsPerWeek_(schedules, id, today), bodyFat: a && a[9] !== '' ? Number(a[9]) : null,
+      sessionsPerWeek: _nutSessionsPerWeek_(schedules, id, today), bodyFat: _kompFatStaff_(id, a, komp),
       risks: _nutRisks_(h ? [3, 4, 5, 6, 7, 8, 9].map(function(i) { return h[i]; }) : [], h ? h[12] : '', profile.kondisi), today: today, adjust: profile.adjust, custom: _rgCustomOf_(plans[id])
     });
     if (t.ok) out[id] = t.kal;

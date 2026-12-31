@@ -295,21 +295,25 @@
   // HP: lembar bagikan (WhatsApp ada di sana). Komputer: simpan berkas, buka wa.me berisi kalimatnya, coach melampirkan.
   window.krSend = function () {
     const f = krFiles(), d = krData(); if (!f.length) return;
+    krOut(f, { admin: kr.mode === 'admin', text: krMsg(d), phone: d.phone, save: krDownload });
+  };
+  /** Kirim berkas ke orangnya. o = { admin, text, phone, save }. Dipakai juga oleh laporan awal (part 61). */
+  function krOut(f, o) {
     let app = false; try { app = !!(window.XNKFiles && window.XNKFiles.ok() === '1'); } catch (e) {}
     const fl = f.map(x => new File([x.blob], x.name, { type: x.blob.type }));
     const touch = !window.matchMedia || window.matchMedia('(pointer: coarse)').matches;
     if (app && window.shareKit) { window.shareKit.sendFiles(f, null); return; }
-    if (navigator.canShare && navigator.canShare({ files: fl }) && (touch || kr.mode === 'client')) {
-      navigator.share(kr.mode === 'admin' ? { files: fl, text: krMsg(d) } : { files: fl }).catch(function (e) { if (!e || e.name !== 'AbortError') window.krSave(); });
+    if (navigator.canShare && navigator.canShare({ files: fl }) && (touch || !o.admin)) {
+      navigator.share(o.admin ? { files: fl, text: o.text } : { files: fl }).catch(function (e) { if (!e || e.name !== 'AbortError') { o.save(); window.showToast('Berkas disimpan.'); } });
       return;
     }
-    krDownload();
-    if (kr.mode !== 'admin') { window.showToast('Berkas disimpan.'); return; }
-    const phone = String(d.phone).replace(/\D/g, '');
+    o.save();
+    if (!o.admin) { window.showToast('Berkas disimpan.'); return; }
+    const phone = String(o.phone || '').replace(/\D/g, '');
     if (!phone) { window.showToast('Berkas disimpan. Nomor WA klien kosong.'); return; }
-    window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(krMsg(d)), '_blank');
+    window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(o.text), '_blank');
     window.showToast('Berkas disimpan. Lampirkan di WhatsApp.');
-  };
+  }
   window.krState = () => ({ pages: kr.pages ? kr.pages.length : 0, check: kr.check, err: kr.err, files: krFiles() });   // untuk tools/program-file-check.js
   // Hanya untuk tools/program-file-check.js: pasang program contoh di memori (tidak menyimpan apa pun).
   window.krTest = function (memberId, days) {
