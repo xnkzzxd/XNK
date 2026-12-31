@@ -3273,7 +3273,7 @@ async function contrastReport(page) {
     env.call('updateAppSettings', token, { finance: { enabled: true } });
     env.call('addMember', token, { name: 'Budi Keuangan', phone: '081399990001', goal: 'Fit', packageId: 'P1' });
     env.call('saveExpense', token, { amount: 250000, date: wib, category: 'Sewa tempat', method: 'Tunai', note: 'Sewa gym' });
-    const { page, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { touch: true, colorScheme: scheme, wait: 1400 });
+    const { page, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { timezoneId: 'Asia/Jakarta', touch: true, colorScheme: scheme, wait: 1400 });
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     const small = sel => page.evaluate(s => {
       const bad = [];
@@ -3467,7 +3467,7 @@ async function contrastReport(page) {
     const env = richEnv();
     const token = env.adminToken();
     env.call('updateAppSettings', token, { finance: { enabled: true } });
-    const { page, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { viewport: DESKTOP, wait: 1400 });
+    const { page, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { timezoneId: 'Asia/Jakarta', viewport: DESKTOP, wait: 1400 });
     check(await visible(page, '#side-nav .nav-item[data-view="finance"]'), 'desktop: the sidebar has Keuangan');
     await page.click('#side-nav .nav-item[data-view="finance"]');
     await page.waitForTimeout(800);
@@ -3487,7 +3487,7 @@ async function contrastReport(page) {
     env.call('addMember', token, { name: 'Cici Cepat', phone: '081399990002', goal: 'Fit', packageId: 'P1' });
     const calls = [];
     const slow = { getFinancePage: 2500, savePayment: 2500 };
-    const { page, errors } = await openPage(browser, env, '/Index', calls, { xnk_admin_token: token, xnk_fin_on: '1' }, { touch: true, delay: slow, wait: 1400 });
+    const { page, errors } = await openPage(browser, env, '/Index', calls, { xnk_admin_token: token, xnk_fin_on: '1' }, { timezoneId: 'Asia/Jakarta', touch: true, delay: slow, wait: 1400 });
     const count = fn => calls.filter(c => c === fn).length;
     const skels = () => page.locator('#view-finance .skeleton').count();
     await page.evaluate(() => window.navigate('finance'));
@@ -3560,7 +3560,7 @@ async function contrastReport(page) {
     await page.context().close();
     // siapkan di latar: tanpa membuka Keuangan, datanya sudah dimuat; menu Keuangan langsung berisi
     const calls2 = [];
-    const second = await openPage(browser, env, '/Index', calls2, { xnk_admin_token: token, xnk_fin_on: '1' }, { touch: true, delay: { getFinancePage: 300 }, wait: 1400 });
+    const second = await openPage(browser, env, '/Index', calls2, { xnk_admin_token: token, xnk_fin_on: '1' }, { timezoneId: 'Asia/Jakarta', touch: true, delay: { getFinancePage: 300 }, wait: 1400 });
     await second.page.waitForTimeout(4500);
     check(calls2.indexOf('getFinancePage') !== -1, 'fast finance: the page data is prepared in the background');
     await second.page.evaluate(() => { window.navigate('finance'); window.finTab('bills'); window.finFilter('Lunas'); });
@@ -3581,7 +3581,7 @@ async function contrastReport(page) {
     late[7] = new Date(Date.now() - 9 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
     const dueCol = env.sheet('Tagihan').rows[0].indexOf('Jatuh Tempo');
     if (dueCol >= 0) late[dueCol] = '';   // jatuh tempo ikut tanggal tagihan + 3 hari
-    const { page, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { touch: true, wait: 1400 });
+    const { page, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { timezoneId: 'Asia/Jakarta', touch: true, wait: 1400 });
     await page.evaluate(() => window.navigate('finance'));
     await page.waitForTimeout(1500);
     const list = () => page.textContent('#fin-list').then(t => t || '');
@@ -3645,7 +3645,7 @@ async function contrastReport(page) {
     check(errors.length === 0, 'ui: no page errors (' + errors.join(' | ') + ')');
     await page.context().close();
     // desktop: dua panel, ↑/↓
-    const d = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { viewport: DESKTOP, wait: 1400 });
+    const d = await openPage(browser, env, '/Index', [], { xnk_admin_token: token, xnk_fin_on: '1' }, { timezoneId: 'Asia/Jakarta', viewport: DESKTOP, wait: 1400 });
     await d.page.click('#side-nav .nav-item[data-view="finance"]');
     await d.page.waitForTimeout(1500);
     check(await d.page.evaluate(() => !document.querySelector('#detail-panel.open') && !!document.querySelector('#fin-tabs .active') && !!document.querySelector('.fr-split .fr-chart') && !!document.querySelector('.fr-split .fr-who')), 'desktop: Ringkasan shows jobs, chart, names and the latest transactions side by side');
