@@ -158,6 +158,7 @@
     if (window.shareOn !== false) tiles += tile(go('public-share'), 'layout-grid', 'Kartu saya', 'Bagikan latihan dan progres');
     tiles += tile(go('public-info'), 'megaphone', 'Info & Tips', 'Dari coach', '<span class="new-dot' + (infoHasNew() ? '' : ' hide') + '" id="more-info-dot" aria-label="Baru"></span>');
     tiles += tile('window.reportOpen(\'client\')', 'file-text', 'Laporan PDF', 'Rangkuman progres untuk dibaca');   // Fase AD4
+    if (window.myBaseline) tiles += tile('window.awalOpen()', 'flag', 'Laporan awal', 'Titik mulai dan target');   // Fase AU
     tiles += tile('window.cutiOpen()', 'plane', 'Cuti / izin', 'Ajukan cuti atau izin sakit');   // Fase AD1
     tiles += tile('window.openSettings()', 'sun-moon', 'Tampilan', 'Tema dan warna aksen');
     tiles += tile('window.openMyProfile()', 'user-round', 'Data akun', 'Nama, email, foto');

@@ -26,7 +26,7 @@ var LOCK_FN = {
   logMyWorkout: 'latihan', getMyWorkout: 'latihan', getMyProgram: 'latihan', logMyProgramDay: 'latihan', saveMyRoutine: 'latihan',
   deleteMyRoutine: 'latihan', copyRoutineToMine: 'latihan', getMyProgramProfile: 'latihan', saveMyProgramProfile: 'latihan', answerLevelSuggestion: 'latihan', saveMyLevelTest: 'latihan',
   acceptAutoProgram: 'latihan', setMyProgramAuto: 'latihan', swapMyProgramExercise: 'latihan', getMySwapOptions: 'latihan', swapMyExercise: 'latihan',
-  uploadMyProgressPhoto: 'progres', getMyProgressPhoto: 'progres', deleteMyProgressPhoto: 'progres', getMyShareData: 'progres', getMyReport: 'progres',
+  uploadMyProgressPhoto: 'progres', getMyProgressPhoto: 'progres', deleteMyProgressPhoto: 'progres', getMyShareData: 'progres', getMyReport: 'progres', getMyBaseline: 'progres',
   clientBookSchedule: 'booking', clientRescheduleSchedule: 'booking', clientBookRecurring: 'booking',
   getMyContent: 'info', rateSession: 'info', getMyPackageEval: 'info', submitMyPackageEval: 'info',
   getMyClassGroup: 'info', createClassGroup: 'info', joinClassGroup: 'info', leaveClassGroup: 'info'
@@ -34,7 +34,7 @@ var LOCK_FN = {
 
 // Bagian getPortalMore yang dikosongkan saat fiturnya terkunci. skip = tidak dihitung sama sekali (konsumen sudah menerima null,
 // seperti saat paket coach mematikannya); hide = tetap dihitung untuk bagian lain, hanya jawabannya yang dikosongkan.
-var LOCK_PARTS = { nutrition: 'makan', meal: 'makan', share: 'progres', content: 'info', classGroup: 'info', programGen: 'latihan',
+var LOCK_PARTS = { nutrition: 'makan', meal: 'makan', share: 'progres', baseline: 'progres', content: 'info', classGroup: 'info', programGen: 'latihan',
   workout: 'latihan', program: 'latihan' };
 var LOCK_PARTS_HIDE = { workout: 1, program: 1 };
 

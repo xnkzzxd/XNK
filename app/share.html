@@ -5355,6 +5355,52 @@ button.mg-fr { cursor: pointer; }
   .mg-mine .mg-ds { grid-auto-columns: minmax(0, 7rem); }
 }
 html.big-text .mg-mi, html.big-text .mg-from { grid-template-columns: minmax(0, 1fr); }
+/* ═══ Fase AU: komposisi tubuh (kartu di Progres › Ukuran) dan laporan awal (#sheet-awal) ═══ */
+.km-wrap { display: grid; gap: 12px; min-width: 0; }
+.km-wrap:empty { display: none; }
+.km-wrap > .px-sec { margin-bottom: 0; }
+.km-card { padding: 0; overflow: hidden; }
+.km-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.km-t { display: grid; gap: 2px; align-content: center; min-width: 0; padding: 14px 16px; border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); margin: 0 -1px -1px 0; background: none; color: var(--fg); font: inherit; text-align: left; }
+button.km-t { cursor: pointer; }
+button.km-t.on { box-shadow: inset 0 -3px 0 var(--fg); }
+.km-t small, .km-t i { font-size: var(--fs-sm); font-style: normal; color: var(--fg-2); }
+.km-t small { font-weight: 600; }
+.km-t b { font-size: 2rem; line-height: 1.15; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.km-t b em { margin-right: 3px; font-style: normal; font-weight: 600; font-size: .62em; vertical-align: .22em; color: var(--fg-2); }
+.km-t b u { margin-left: 4px; text-decoration: none; font-size: var(--fs-md); font-weight: 700; letter-spacing: 0; color: var(--fg-2); }
+.km-t .km-no { color: var(--fg-muted); }
+.km-ch { padding: 14px 16px; border-top: 1px solid var(--border); }
+.km-ch-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; min-height: 44px; }
+.km-ch-h p { min-width: 0; }
+.km-ch-h p b, .km-ch-h p span { display: block; }
+.km-ch-h p span, .km-src { font-size: var(--fs-sm); color: var(--fg-2); }
+.km-ch-h .select { width: auto; min-height: 44px; }
+.aw-grid, .aw-set { display: grid; gap: 14px; align-content: start; min-width: 0; }
+#aw-pages .rp-pages { margin-top: 0; }
+#aw-pages .rp-pages img { border-radius: 6px; }
+.aw-date { display: flex; gap: 8px; }
+.aw-date .input { flex: 1; min-width: 0; }
+.aw-date .btn { flex: none; }
+.aw-set .sh-toggle { min-height: 48px; font-size: var(--fs-md); }
+.aw-ml { display: grid; }
+.aw-mr { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0; border: 0; border-top: 1px solid var(--border); background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.aw-mr b { font-size: var(--fs-sm); text-decoration: underline; text-underline-offset: 3px; }
+@media (min-width: 768px) {
+  #sheet-awal { width: min(1080px, 100%); }
+  .aw-grid.is-admin { grid-template-columns: 300px minmax(0, 1fr); gap: 24px; }
+  .aw-date { flex-wrap: wrap; }
+}
+/* Lebar kartu yang menentukan, bukan layar: empat angka sebaris hanya bila tiap angka muat. */
+.km-card { container: kmcard / inline-size; }
+@container kmcard (min-width: 600px) { .km-g { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* PC: angka dan grafik kiri, riwayat kanan. */
+@media (min-width: 768px) { @container (min-width: 700px) {
+  #app.detail-wide [data-cppg="ukuran"] > #cp-komp { grid-column: 1 / -1; }
+  #app.detail-wide #cp-komp:has(.cp-list-card) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 24px; align-items: start; }
+  #app.detail-wide #cp-komp:has(.cp-list-card) > :not(.km-card):not(.cp-list-card) { grid-column: 1 / -1; }
+} }
+html.big-text .km-t b { font-size: 1.6rem; }
 </style>
 <style>html,body{height:100%;margin:0}.layer{position:fixed;inset:0}#share-toast{position:fixed;left:16px;right:16px;bottom:24px;background:#111;color:#fff;padding:12px;border-radius:10px;display:none;z-index:99;text-align:center}</style>
 </head><body>

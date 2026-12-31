@@ -15,7 +15,7 @@ const MEMBER_GIZI_HEADER = 'Ahli Gizi ID';
 
 /** Fungsi yang boleh dipanggil token dietisien. */
 const GIZI_FNS = ['checkAdminSession', 'getAdminBootstrap', 'getAdminMore', 'getClientBundle', 'getMemberDataVer',
-  'getMemberProgress', 'saveMemberMeasurement', 'deleteMemberMeasurement', 'getMemberProgressPhoto',
+  'getMemberProgress', 'saveMemberMeasurement', 'deleteMemberMeasurement', 'deleteMemberComposition', 'getMemberBaseline', 'saveMemberBaseline', 'getMemberProgressPhoto',
   'getWorkoutLog', 'getWorkoutExerciseHistory', 'getMemberProgram',
   'getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'getClientFoodLog', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback',
   'getClientCare', 'getMemberShareData', 'getMemberReport',

@@ -188,4 +188,3 @@ button.mg-fr { cursor: pointer; }
   .mg-mine .mg-ds { grid-auto-columns: minmax(0, 7rem); }
 }
 html.big-text .mg-mi, html.big-text .mg-from { grid-template-columns: minmax(0, 1fr); }
-</style>

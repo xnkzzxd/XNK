@@ -1682,7 +1682,7 @@ const USE_FEATURES = [
   ['Catatan sesi', ['saveSessionNote']],
   ['Gizi', ['saveClientNutrition', 'logClientFood', 'saveFoodFeedback', 'decideNutritionAdvice']],
   ['Keuangan', ['savePayment', 'saveManualBill', 'bulkFinanceBills', 'saveExpense', 'saveBillAdjust', 'getBillDetail', 'exportFinanceCsv', 'decidePayClaim']],
-  ['Laporan klien', ['getMemberReport']],
+  ['Laporan klien', ['getMemberReport', 'getMemberBaseline']],
   ['Poster', ['getPosterData', 'getPosterSlots']],
   ['Info & tips', ['saveContent']],
 ];
@@ -4620,6 +4620,8 @@ const LIST = [
   ['Foto progres klien tersimpan privat.', PRO, 'uploadMyProgressPhoto'],
   ['Asesmen dan tes kebugaran dengan grafik.', PRO, 'saveAssessment saveFitnessTests'],
   ['Laporan progres klien jadi PDF.', PRO, 'getMemberReport'],
+  ['Data pertama klien jadi laporan awal PDF: titik mulai, target, dan langkah pertama.', '', 'getMemberBaseline getMyBaseline'],
+  ['Lemak, otot, air, dan lemak visceral dari timbangan tercatat; tanpa timbangan, lemak, otot, dan air tampil sebagai perkiraan.', PRO, [PT + 'src/Komposisi.gs', "_planFeatOff_('care')"]],
   ['Rencana makan harian dengan target kalori dan protein, menu bisa ditukar, dan klien mencatat makannya.', PRO, 'getMyNutrition swapMyMenuItem logMyFood'],
   ['Kartu latihan dan progres untuk dibagikan ke Instagram.', PRO, 'getMyShareData'],
   // Money

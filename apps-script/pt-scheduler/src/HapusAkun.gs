@@ -38,6 +38,8 @@ var HAPUS_PLAN = [
   { s: 'Assessments', del: 'Member ID' },
   { s: 'AsesmenGizi', del: 'Member ID' },
   { s: 'RencanaGizi', del: 'Member ID' },
+  { s: 'KomposisiTubuh', del: 'Member ID' },
+  { s: 'LaporanAwal', del: 'Member ID' },
   { s: 'FitnessTests', del: 'Member ID' },
   { s: 'HealthScreening', del: 'Member ID' },
   { s: 'ProgramItems', del: 'Member ID' },

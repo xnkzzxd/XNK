@@ -2597,6 +2597,7 @@ function getPortalMoreImpl_(row, tr) {
       tasks: tasks,
       healthForm: healthForm,
       asesmen: asesmen,
+      baseline: part('baseline', function() { return _laForClient_(row); }),   // Fase AU: laporan awal yang sudah dibagikan coach
       paparan: part('paparan', function() { return _rgForClient_(row); }),   // Fase AT: slide yang dibagikan dietisien
       assessment: assessment,
       renewal: renewal,
@@ -2713,7 +2714,7 @@ function getAdminExtras(token) {
 // Sel "Tanggal" yang terlanjur diubah Sheets jadi tanggal sungguhan (lihat _appendRow_) dikembalikan jadi teks 'YYYY-MM-DD'.
 // Berjalan sendiri dari getAdminMore paling sering 6 jam sekali; pemilik juga bisa menjalankan repairDateCells dari editor.
 const DATE_TEXT_SHEETS_ = ['FoodLog', 'WorkoutLog', 'WorkoutSessions', 'Progress', 'ProgressPhotos', 'FitnessTests', 'SessionRatings', 'SessionNotes',
-  'NutritionAdvice', 'Assessments', 'HealthScreening', 'ProgramLog', 'Tagihan', 'Pembayaran', 'Pengeluaran', 'PackageEvaluations', 'FoodFeedback', 'AsesmenGizi', 'RencanaGizi'];
+  'NutritionAdvice', 'Assessments', 'HealthScreening', 'ProgramLog', 'Tagihan', 'Pembayaran', 'Pengeluaran', 'PackageEvaluations', 'FoodFeedback', 'AsesmenGizi', 'RencanaGizi', 'KomposisiTubuh', 'LaporanAwal'];
 function _repairDateCells_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let fixed = 0;
@@ -4748,14 +4749,16 @@ function _measureChange_(entries, key) {
            change: Math.round((last[key] - first[key]) * 10) / 10, count: pts.length };
 }
 
-function _progressPayload_(memberId) {
+function _progressPayload_(memberId, row) {
   const all = _readProgress_(memberId);
+  if (!row) { const f = _findMemberRow_(function(r) { return String(r[0]).trim() === String(memberId).trim(); }); row = f && f.row; }
   const info = _streakInfo_(memberId);
   return {
     entries: all.slice(-PROGRESS_LIMITS.entriesShown),
     photos: _readProgressPhotos_(memberId),
     summary: PROGRESS_MEASURES.reduce(function(o, m) { o[m.key] = _measureChange_(all, m.key); return o; }, {}),
     measures: PROGRESS_MEASURES.map(function(m) { return { key: m.key, label: m.label, short: m.short, unit: m.unit, min: m.min, max: m.max }; }),
+    komposisi: _kompFor_(row, all),   // Fase AU: lemak, otot, air, visceral; null = paket coach belum punya
     streak: info.streak, bestStreak: info.bestStreak, completed: info.completed, badges: info.badges
   };
 }
@@ -4787,6 +4790,14 @@ function _saveMeasurement_(memberId, tanggal, vals, oleh) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/** Ukuran biasa + komposisi tubuh (Fase AU) dari satu lembar. Semua diperiksa dulu, baru ditulis. */
+function _saveMeasures_(memberId, tanggal, data, oleh) {
+  const vals = _parseMeasures_(data), komp = _kompParseFor_(data.komposisi);
+  if (komp) _kompCheckKg_(komp, vals.berat || _kompKgAt_(_readProgress_(memberId), tanggal));
+  if (!komp || PROGRESS_MEASURES.some(function(m) { return vals[m.key] !== ''; })) _saveMeasurement_(memberId, tanggal, vals, oleh);
+  if (komp) _kompSave_(memberId, tanggal, komp, oleh === 'klien' ? 'klien' : _scopeGizi_() ? 'dietisien' : 'coach');
 }
 
 function _deleteMeasurement_(id, memberIdOrNull) {
@@ -4928,7 +4939,7 @@ function _monthlyChallenge_(memberId) {
 /** Payload klien + badge yang sudah diraih tapi belum pernah dirayakan (kolom Q). */
 function _myPayload_(row) {
   const memberId = String(row[0]).trim();
-  const p = _progressPayload_(memberId);
+  const p = _progressPayload_(memberId, row);
   const ch = _monthlyChallenge_(memberId);
   p.challenge = ch && ch.hidden ? null : ch;   // Fase AD1: bulan yang hampir seluruhnya cuti tidak punya tantangan
   const seen = _rmdOffFrom_(row[MEMBER_BADGE_SEEN_COL - 1]);
@@ -4980,7 +4991,7 @@ function saveMyMeasurement(memberToken, data) {
   const today = _todayWib_();
   const tanggal = _validProgressDate_(data.tanggal, today, data.cid ? OFFLINE_BACK_DAYS : PROGRESS_LIMITS.backDaysClient);
   const tr = _traceStart_();   // W6b: tulis vs menyusun jawaban
-  _tp_(tr, 'write', function () { _saveMeasurement_(memberId, tanggal, _parseMeasures_(data), 'klien'); });
+  _tp_(tr, 'write', function () { _saveMeasures_(memberId, tanggal, data, 'klien'); });
   const out = _tp_(tr, 'reply', function () { return _myPayloadFor_(memberId); });
   _traceEnd_(tr, 'saveMyMeasurement');
   return _bumpAfter_(memberId, out);
@@ -5077,7 +5088,7 @@ function saveMemberMeasurement(token, memberId, data) {
   const id = String(memberId == null ? '' : memberId).trim();
   if (!_findMemberRow_(function(row) { return String(row[0]).trim() === id; })) throw new Error('Klien tidak ditemukan.');
   const tanggal = _validProgressDate_(data.tanggal, _todayWib_(), null);
-  _saveMeasurement_(id, tanggal, _parseMeasures_(data), 'coach');
+  _saveMeasures_(id, tanggal, data, 'coach');
   return _bumpAfter_(id, _progressPayload_(id));
 }
 
@@ -7028,8 +7039,8 @@ function _careSheet_(name, headers) { return getOrCreateSheet_(name, headers); }
 function _latestRowFor_(sheetName, memberId) {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
   if (!sheet) return null;
-  const rows = sheet.getDataRange().getValues();
-  for (let i = rows.length - 1; i >= 1; i--) if (String(rows[i][1]).trim() === memberId) return { row: rows[i], rowNum: i + 1, sheet: sheet };
+  const rows = _sheetRowsMemo_(sheetName);   // sekali per bundle; di luar bundle selalu bacaan baru
+  for (let i = rows.length - 1; i >= 0; i--) if (String(rows[i][1]).trim() === memberId) return { row: rows[i], rowNum: i + 2, sheet: sheet };
   return null;
 }
 
