@@ -35,7 +35,7 @@ var PLAN_FN = {
   financeBasic: ['syncFinanceTransactions', 'getBills', 'getBillDetail', 'saveBillAdjust', 'markBillReminded', 'savePayment', 'archiveFinanceItem',
     'restoreFinanceItem', 'getFinancePage', 'getMyBills', 'uploadPayQris', 'deletePayQris', 'getPayQris',
     'saveManualBill', 'deleteBill', 'bulkFinanceBills', 'getMyPayInfo', 'submitMyPayProof', 'getPayClaimProof', 'decidePayClaim'],
-  nutrition: ['getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'previewNutPlan', 'saveNutPlan', 'shareNutSlides', 'previewNutMenu', 'getNutMenuTemplates', 'saveNutMenuTemplate', 'getNutFoods', 'saveNutFood', 'replyNutSwap', 'getMyPlanSwaps', 'swapMyPlanFood', 'getClientFoodLog', 'logClientFood', 'deleteClientFood',
+  nutrition: ['getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'previewNutPlan', 'saveNutPlan', 'shareNutSlides', 'previewNutMenu', 'getNutMenuTemplates', 'saveNutMenuTemplate', 'getNutFoods', 'saveNutFood', 'replyNutSwap', 'saveNutCheckin', 'replyNutCheckin', 'tickMyNutGoal', 'submitMyNutCheckin', 'getMyPlanSwaps', 'swapMyPlanFood', 'getClientFoodLog', 'logClientFood', 'deleteClientFood',
     'saveFoodFeedback', 'getMyNutrition', 'saveMyNutritionProfile', 'setMyMenuStyle', 'getMyShopping', 'swapMyMenuItem', 'swapMyMenuMeal',
     'logMyFood', 'deleteMyFood', 'getMyFoodLog', 'copyMyFoodYesterday'],
   care: ['getClientCare', 'saveClientNotes', 'snoozeCare', 'saveAssessment', 'saveFitnessTests', 'deleteFitnessTest', 'markHealthReviewed',
@@ -194,7 +194,7 @@ function _planMailOk_() {
 }
 
 // Bagian getPortalMore / getClientBundle milik fitur berbayar: null saat fiturnya mati.
-var PLAN_PARTS = { nutrition: 'nutrition', foodLog: 'nutrition', bills: 'financeBasic', content: 'content', programGen: 'programAuto',
+var PLAN_PARTS = { nutrition: 'nutrition', pantau: 'nutrition', foodLog: 'nutrition', bills: 'financeBasic', content: 'content', programGen: 'programAuto',
   share: 'share', assessment: 'care', healthForm: 'care', care: 'care', notes: 'care' };
 
 function _planPartOff_(name) {

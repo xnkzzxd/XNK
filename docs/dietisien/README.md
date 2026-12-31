@@ -9,7 +9,7 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 | 1 | Login, assigning clients, consent, assessment form with food frequency | live for the owner's account since 2026-12-30 (PR 450) |
 | 2 | Nutrition diagnosis, calculation method per client, targets, slides for a video call | live for the owner's account since 2026-12-30 (PR 453) |
 | 3 | Meal plan editor (1–7 days), fibre / sodium / sugar, shopping list, PDF | live for the owner's account since 2026-12-31 (PR 455) |
-| 4 | Own foods and recipes, swaps with feedback, menu rules, WhatsApp button for meal photos | built, waiting for the owner's OK on the screenshots |
+| 4 | Own foods and recipes, swaps with feedback, menu rules, WhatsApp button for meal photos | live for the owner's account since 2026-12-31 (PR 459) |
 | 5 | Up to 3 goals, check-in form, progress against targets | planned |
 | 6 | Nutrition packages, bundles, booking a consultation, the dietitian's pay | planned |
 
@@ -63,9 +63,20 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 - [x] **T-3863** Swaps: sheet `TukarMenu`, for one day only. The dietitian's alternatives need no answer; a swap suggested by the app counts at once and waits for the dietitian (OK or a short message, shown to the client).
 - [x] **T-3864** Meal photos go through WhatsApp: a camera button per meal in the food diary opens the dietitian's chat with a ready sentence. The app stores no photo.
 - [x] **T-3865** Screens: part `64-makanan-sendiri-dan-tukaran.part`, theme `46-makanan-sendiri-dan-tukaran.part`, sheet `#sheet-mfe` (food and recipe editor), prefix `mf`.
-- [ ] **T-3866** Owner's OK on the screenshots, merge, engine deploy.
+- [x] **T-3866** Owner's OK on the screenshots, merge (PR 459), engine v72 (31 Dec 2026, owner's account only).
+
+## Tasks (wave 5)
+
+- [x] **T-3870** `src/PantauGizi.gs`: up to three daily goals (`PTG_TUJUAN` with icon and number, or an own text) as part `tujuan` in `RencanaGizi`; the client's ticks in sheet `TujuanHarian`.
+- [x] **T-3871** Check-ins: off until staff turn them on for a client (every 1, 2 or 4 weeks, first date), part `cek` in `RencanaGizi`. The client sends weight, waist, how often the plan was followed, what was hard and a note (sheet `CekGizi`); the numbers also go to Progress. Staff can record one during a call.
+- [x] **T-3872** A due check-in stays in Tugas hari ini until it is sent, plus **one** push on the due day (`makan-cek-rutin`; not for held, locked or switched-off clients). The dietitian answers in the app (OK or a short message), the client gets a push (`makan-balas`) and reads it under Makan.
+- [x] **T-3873** Progress next to the targets (`maju`): the bar is the way from the first value to the target, the line on it is where the client should be today.
+- [x] **T-3874** Screens: part `65-tujuan-dan-cek-rutin.part`, theme `47-tujuan-dan-cek-rutin.part`, sheet `#sheet-ptf` (check-in form), prefixes `ptg` / `ptf` / `ptt` / `pts`. Client: Hari ini and Makan. Staff: card Pantau in the Gizi tab (dietitian) and in Rencana gizi (owner, coach).
+- [ ] **T-3875** Owner's OK on the screenshots, merge, engine deploy.
 
 ## Rules for the code
+
+- Check-in answers and goals are nutrition data: a push only says that a check-in is due, was sent or was answered, never a number or a message text.
 
 - The browser finds every food through `window.foodLibItem(id)` (own foods included), the server through `_nutF_(id)`; never read the library list directly for an ID from a plan.
 - Never bring back the word "penukar" or a pill-shaped tag on these screens (owner, 31 Dec 2026).

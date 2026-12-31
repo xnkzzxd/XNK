@@ -1,0 +1,169 @@
+  // ── Fase AT gelombang 5 (T-3870…): tujuan harian, cek rutin, jarak ke sasaran (server: PantauGizi.gs) ──────────────────
+  // Klien: kartu tujuan di Hari ini, lembar cek rutin, jawaban dietisien di Makan. Dietisien, pemilik, coach: bagian "Pantau".
+  const PTG_IC = { air: 'glass-water', sayur: 'leafy-green', buah: 'apple', protein: 'drumstick', tidur: 'moon', jalan: 'footprints', catat: 'notebook-pen', manis: 'cup-soda', goreng: 'cookie', sendiri: 'star',
+    lapar: 'utensils', ngemil: 'candy', luar: 'store', sibuk: 'briefcase', bosan: 'frown', masak: 'cooking-pot', biaya: 'wallet', sakit: 'thermometer' };
+  const PTG_LV = ['Jarang', 'Kadang', 'Separuh', 'Sering', 'Selalu'], PTG_WAY = { pas: ['circle-check', 'Sesuai jalur'], pelan: ['turtle', 'Lebih pelan'], sampai: ['trophy', 'Tercapai'] };
+  // Definisi tujuan hanya ada di jawaban panel; portal cukup nama dan satuan untuk angka besarnya.
+  const PTG_U = { air: ['Minum air', 'gelas'], sayur: ['Sayur', 'porsi'], buah: ['Buah', 'porsi'], protein: ['Lauk protein', 'kali'], tidur: ['Tidur', 'jam'], jalan: ['Jalan kaki', 'menit'], catat: ['Catat makan', 'kali'], manis: ['Minuman manis', 'gelas', 1], goreng: ['Gorengan', 'potong', 1] };
+  const ptgDay = s => cpDate(s).replace(/ \d{4}$/, '');
+  const ptgBack = n => { const d = new Date(n[0] + 'T12:00:00'); d.setDate(d.getDate() - n[1]); return ymd(d); };
+  // Isi satu ubin tujuan: ikon, angka besar, nama. Tujuan tulisan sendiri: bintang dan kalimatnya.
+  function ptgFace(g) {
+    const u = PTG_U[g.j];
+    return '<i>' + icon(PTG_IC[g.j] || 'star') + '</i>' + (u ? '<b class="num">' + (u[2] && g.v ? '≤' : '') + rgD(g.v) + '<small>' + u[1] + '</small></b><span>' + u[0] + '</span>' : '<span class="own">' + h(g.teks) + '</span>');
+  }
+  const ptgDots = (g, tik, day) => '<span class="ptg-d" aria-hidden="true">' + [6, 5, 4, 3, 2, 1, 0].map(function (n) { const d = ptgBack([day, n]); return '<u class="' + (d < g.tgl ? 'no' : (tik[d] || {})[g.id] ? 'on' : '') + '"></u>'; }).join('') + '</span>';
+  // Berat dan pinggang: angka sekarang, sasaran, dan garis; tanda kecil = seharusnya sampai mana hari ini.
+  function ptgWay(m) {
+    const one = function (k, ic, n, u) {
+      const x = m[k]; if (!x) return '';
+      const w = PTG_WAY[x.jalur];
+      return '<div class="ptg-w1"><div class="t">' + icon(ic) + '<span>' + n + '</span>' + (w ? '<em class="' + x.jalur + '">' + icon(w[0]) + w[1] + '</em>' : '') + '</div><div class="v"><b class="num">' + rgD(x.kini) + '<small>' + u + '</small></b><span class="num">' + icon('target') + rgD(x.target) + '</span></div>' +
+        '<div class="ptg-l" role="img" aria-label="' + x.pct + ' persen menuju sasaran"><i style="width:' + x.pct + '%"></i>' + (x.jalur !== 'sampai' && x.ideal > 0 && x.ideal < 100 ? '<u style="left:' + x.ideal + '%"></u>' : '') + '</div></div>';
+    };
+    return '<div class="ptg-way">' + one('berat', 'scale', 'Berat', 'kg') + one('pinggang', 'ruler', 'Pinggang', 'cm') + '</div>';
+  }
+
+  // ── Klien ──
+  function ptgGoalsHtml() {
+    const p = window.myPantau; if (!p || !p.tujuan.length) return '';
+    const now = p.tik[p.hari] || {}, n = p.tujuan.filter(g => now[g.id]).length;
+    return '<div class="px-sec"><h3>Tujuan harian</h3><span class="num">' + n + '/' + p.tujuan.length + '</span></div><div class="ptg-g n' + p.tujuan.length + '">' + p.tujuan.map(g => '<button type="button" class="ptg-t" aria-pressed="' + !!now[g.id] + '" aria-label="' + h(g.t) + '" onclick="window.ptgTick(\'' + h(g.id) + '\')">' + ptgFace(g) + ptgDots(g, p.tik, p.hari) + '<em>' + icon('check') + '</em></button>').join('') + '</div>';
+  }
+  function ptgPaint() { const e = $('pub-goals'); if (e) { setHTML(e, ptgGoalsHtml()); paintIcons(); } }
+  function ptgPut(p) { window.myPantau = p; window.patchPortalMore('pantau', p, false, !p); }
+  window.ptgTick = function (gid) {
+    const p = window.myPantau, day = p.hari, set = function (on) { const d = window.myPantau.tik[day] = Object.assign({}, window.myPantau.tik[day]); if (on) d[gid] = true; else delete d[gid]; ptgPut(window.myPantau); ptgPaint(); };
+    const on = !(p.tik[day] || {})[gid];
+    set(on);
+    optimistic({ q: { mode: 'member', fn: 'tickMyNutGoal', args: [gid, day, on] }, label: 'Tujuan harian', ok: false, undo: function () { set(!on); } });
+  };
+  // Di Makan: jarak ke sasaran dan jawaban terakhir.
+  function ptgMineHtml() {
+    const p = window.myPantau; if (!p) return '';
+    const b = p.balas;
+    return (b ? '<div class="mf-said" id="ptg-said"><i>' + icon(b.jawab === 'ok' ? 'check' : 'message-square') + '</i><div class="grow"><span class="li-sub">' + (b.name && b.name !== 'Pemilik' ? h(b.name) + ' · ' : '') + 'Cek ' + h(ptgDay(b.tgl)) + '</span><b>' + (b.pesan ? h(b.pesan) : 'Bagus, lanjutkan') + '</b></div></div>' : '') + (p.maju ? ptgWay(p.maju) : '');
+  }
+
+  // ── Lembar cek rutin: klien mengisi sendiri, atau dietisien mencatat saat panggilan ──
+  let ptf = null, ptgWant = false;
+  const ptfNew = (id, k) => ({ id: id, k: k, d: { berat: '', pinggang: '', patuh: 0, kendala: [], catatan: '' } });
+  window.ptgMineOpen = function () {
+    const p = window.myPantau;
+    if (p === undefined) { ptgWant = true; return; }   // dari notifikasi: tunggu datanya
+    ptgWant = false;
+    if (!p || !p.jatuh) { window.navigate('public-food'); return; }
+    if (!ptf || ptf.id) ptf = ptfNew('', p.kendala);
+    ptfDraw(p.maju); openSheet('sheet-ptf');
+  };
+  window.ptgArrived = function () { ptgPaint(); if (ptgWant) window.ptgMineOpen(); };
+  window.ptgRecord = function (id) { const p = rgAdmin[id].pantau; if (!ptf || ptf.id !== id) ptf = ptfNew(id, p.def.kendala); ptgFrom(id); ptfDraw(p.maju); openSheet('sheet-ptf'); };
+  function ptfDraw(maju) {
+    const d = ptf.d, last = k => maju && maju[k] ? '<span class="l">Terakhir ' + rgD(maju[k].kini) + '</span>' : '';
+    const big = (k, n, u, tip) => '<div class="ptf-b"><label class="ag-big" for="ptf-' + k + '"><span class="k">' + n + '</span><span class="v"><input id="ptf-' + k + '" class="num" type="text" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="–" value="' + h(d[k]) + '" oninput="window.ptfIn(\'' + k + '\',this)"><small>' + u + '</small></span>' + last(k) + '</label>' + (tip ? '<button type="button" class="help-btn" aria-label="Cara mengukur pinggang" onclick="window.ukurOpen(\'pinggang\')">' + icon('circle-help') + '</button>' : '') + '</div>';
+    setHTML('ptf-top', '<div class="ag-topr"><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup">' + icon('x') + '</button><h2 class="truncate" id="ptf-title">Cek rutin</h2>' + (ptf.id ? '<span class="ag-date truncate">' + h(agMember(ptf.id).name || '') + '</span>' : '') + '</div>');
+    setHTML('ptf-body', '<div class="ag-pg"><div class="ptf-2">' + big('berat', 'Berat', 'kg') + big('pinggang', 'Pinggang', 'cm', true) + '</div>' +
+      '<div><p class="ag-q">Rencana makan diikuti</p><div class="rg-lvt"><span id="ptf-lvt"></span></div><div class="rg-lv" role="group" aria-label="Seberapa sering rencana makan diikuti">' + PTG_LV.map((x, i) => '<button type="button" aria-label="' + x + '" onclick="window.ptfLv(' + (i + 1) + ')"></button>').join('') + '</div></div>' +
+      '<div><p class="ag-q">Yang sulit</p><div class="ag-tiles ptf-k">' + ptf.k.map(x => '<button type="button" data-k="' + x[0] + '" aria-pressed="' + (d.kendala.indexOf(x[0]) !== -1) + '" onclick="window.ptfK(this)">' + icon(PTG_IC[x[0]]) + '<span>' + h(x[1]) + '</span></button>').join('') + '</div></div>' +
+      '<div class="ag-line"><label class="ag-ir' + (d.catatan ? ' on' : '') + '" for="ptf-catatan"><span class="ic">' + icon('pencil') + '</span><span><b>Catatan</b><textarea id="ptf-catatan" rows="1" maxlength="300" placeholder="Boleh kosong" oninput="window.agType(this);window.ptfIn(\'catatan\',this)">' + h(d.catatan) + '</textarea></span></label></div></div>');
+    setHTML('ptf-foot', rgB('btn-primary btn-lg', '', ptf.id ? 'Simpan' : 'Kirim', 'window.ptfSend(this)', 'ptf-ok'));
+    document.querySelectorAll('#ptf-body .ag-big input').forEach(agWidth);
+    ptfLvPaint(); paintIcons();
+  }
+  function ptfLvPaint() { $('ptf-lvt').textContent = PTG_LV[ptf.d.patuh - 1] || 'Pilih'; document.querySelectorAll('#ptf-body .rg-lv button').forEach(function (b, i) { b.classList.toggle('on', i < ptf.d.patuh); b.setAttribute('aria-pressed', String(i + 1 === ptf.d.patuh)); }); }
+  window.ptfIn = function (k, el) { ptf.d[k] = el.value; if (k !== 'catatan') agWidth(el); };
+  window.ptfLv = function (n) { ptf.d.patuh = n; ptfLvPaint(); };
+  window.ptfK = function (b) { const l = ptf.d.kendala, i = l.indexOf(b.dataset.k); if (i === -1) l.push(b.dataset.k); else l.splice(i, 1); b.setAttribute('aria-pressed', String(i === -1)); };
+  window.ptfSend = function (b) {
+    const x = ptf, d = x.d;
+    if (!d.berat.trim() && !d.pinggang.trim()) { window.showToast('Isi berat atau lingkar pinggang.'); return; }
+    if (!d.patuh) { window.showToast('Pilih seberapa sering rencananya diikuti.'); return; }
+    const done = busy(b, x.id ? 'Menyimpan…' : 'Mengirim…'), bad = function (err) { done(); window.showToast(waitErr(err)); };
+    if (x.id) { adminCall('saveNutCheckin', x.id, d).then(function (r) { done(); ptf = null; rgTake(x.id, r); window.showToast('Cek rutin dicatat.'); window.closeModal(); }, bad); return; }
+    memberCall('submitMyNutCheckin', d).then(function (r) {
+      done(); ptf = null; ptgPut(r.pantau); window.closeModal(); window.showToast('Terkirim. Terima kasih.'); window.refreshPortalMore(true);
+    }, bad);
+  };
+
+  // ── Panel: bagian Pantau (tab Gizi dietisien dan halaman Rencana gizi) ──
+  const ptgHead = (t, act) => '<div class="ptg-h"><b class="grow">' + t + '</b>' + (act || '') + '</div>';
+  const ptgAct = (ic, aria, js) => '<button type="button" class="icon-btn plain" aria-label="' + aria + '" onclick="' + js + '">' + icon(ic) + '</button>';
+  function ptgCheck(id, x, prev, can) {   // satu cek: angka besar, perubahan, kepatuhan, kendala, tujuan
+    const wait = x.dari === 'klien' && !x.jawab, a = '\'' + h(id) + '\',\'' + h(x.id) + '\',this', K = rgAdmin[id].pantau.def.kendala;
+    const num = function (k, ic, u) { if (x[k] == null) return ''; const df = prev && prev[k] != null ? Math.round((x[k] - prev[k]) * 10) / 10 : null;
+      return '<div>' + icon(ic) + '<b class="num">' + rgD(x[k]) + '<small>' + u + '</small></b>' + (df ? '<span class="num">' + icon(df < 0 ? 'arrow-down' : 'arrow-up') + rgD(Math.abs(df)) + '</span>' : '') + '</div>'; };
+    return '<div class="ptg-c"><div class="ptg-ch"><span class="grow">' + h(ptgDay(x.tgl)) + '</span>' + (x.jawab === 'ok' && x.dari === 'klien' ? '<span class="gz-ic">' + icon('check') + 'Dijawab</span>' : '') +
+      (wait && can ? '<button type="button" class="icon-btn" aria-label="Tulis jawaban" onclick="window.ptgSay(this)">' + icon('message-square') + '</button><button type="button" class="icon-btn mf-ok" aria-label="Cek ini bagus" onclick="window.ptgReply(' + a + ')">' + icon('check') + '</button>' : '') + '</div>' +
+      '<form class="mf-sf hide" onsubmit="event.preventDefault();window.ptgReply(\'' + h(id) + '\',\'' + h(x.id) + '\',this.lastElementChild,this.firstElementChild.value)"><input class="input" maxlength="240" autocomplete="off" placeholder="Pesan untuk klien" aria-label="Jawaban"><button type="submit" class="btn btn-primary" aria-label="Kirim jawaban">' + icon('send') + '</button></form>' +
+      '<div class="ptg-n">' + num('berat', 'scale', 'kg') + num('pinggang', 'ruler', 'cm') + '</div>' +
+      '<div class="ptg-p"><span>' + icon('utensils') + PTG_LV[x.patuh - 1] + '</span><span class="ag-bar" aria-hidden="true">' + PTG_LV.map((y, i) => '<i' + (i < x.patuh ? ' class="on"' : '') + '></i>').join('') + '</span></div>' +
+      (x.tujuan.length ? '<div class="ptg-k">' + x.tujuan.map(g => '<span aria-label="' + h(g.t + ': ' + g.n + ' dari ' + g.d + ' hari') + '">' + icon(PTG_IC[g.j] || 'star') + '<b class="num">' + g.n + '<small>/' + g.d + '</small></b></span>').join('') + '</div>' : '') +
+      (x.kendala.length ? '<p class="ptg-x">' + x.kendala.map(k => '<span>' + icon(PTG_IC[k]) + h((K.find(y => y[0] === k) || ['', k])[1]) + '</span>').join('') + '</p>' : '') +
+      (x.catatan ? '<p class="ptg-q">' + h(x.catatan) + '</p>' : '') + (x.pesan ? '<p class="gz-ic ptg-a">' + icon('message-square') + h(x.pesan) + '</p>' : '') + '</div>';
+  }
+  function ptgHtml(id) {
+    const d = rgAdmin[id], p = d && d.pantau; if (!p || !p.boleh) return '';
+    const can = agCanWrite(), q = '\'' + h(id) + '\'', w = p.list.filter(x => x.dari === 'klien' && !x.jawab), last = p.list.slice(0, 1), top = w.length ? w : last, old = p.list.filter(x => top.indexOf(x) === -1);
+    const row = x => ptgCheck(id, x, p.list[p.list.indexOf(x) + 1], can);
+    const when = p.cek ? '<b class="num">' + p.cek.tiap + '<small>minggu</small></b><span class="gz-ic">' + icon(p.jatuh ? 'hourglass' : 'calendar') + (p.jatuh ? 'Menunggu klien' : h(ptgDay(p.next))) + '</span>' : '<b>Mati</b>';
+    return '<section class="ag-card open ptg"><div class="mf-ch">' + icon('activity') + '<b class="grow">Pantau</b>' + (w.length ? '<b class="num">' + w.length + '</b>' : '') + '</div><div class="ptg-2' + (top.length ? '' : ' solo') + '"><div>' +
+      (p.maju ? ptgWay(p.maju) : can ? '<button type="button" class="ptg-0" onclick="window.ptgTarget(' + q + ')">' + icon('target') + '<b>Isi sasaran</b>' + icon('plus') + '</button>' : '') +
+      '<div class="ptg-s">' + ptgHead('Tujuan harian', can && p.tujuan.length ? ptgAct('pencil', 'Ubah tujuan harian', 'window.ptgGoals(' + q + ')') : '') +
+      (p.tujuan.length ? '<div class="ptg-g n' + p.tujuan.length + '">' + p.tujuan.map(g => '<div class="ptg-t">' + ptgFace(g) + ptgDots(g, p.tik, p.hari) + '</div>').join('') + '</div>' : can ? '<button type="button" class="ptg-0 in" onclick="window.ptgGoals(' + q + ')">' + icon('list-checks') + '<b>Pilih tujuan</b>' + icon('plus') + '</button>' : '<p class="li-sub">Belum ada</p>') + '</div>' +
+      '<div class="ptg-s">' + ptgHead('Cek rutin', can ? ptgAct('plus', 'Catat cek rutin', 'window.ptgRecord(' + q + ')') : '') + (can ? '<button type="button" class="ptg-e" aria-label="Atur cek rutin" onclick="window.ptgSched(' + q + ')">' : '<div class="ptg-e">') + '<i>' + icon('calendar-sync') + '</i><span class="grow">' + when + '</span>' + (can ? icon('chevron-right') + '</button>' : '</div>') + '</div></div><div>' +
+      top.map(row).join('') + (old.length ? '<details class="mf-old"><summary>' + icon('history') + '<span class="grow">Sebelumnya</span><b class="num">' + old.length + '</b>' + icon('chevron-down') + '</summary>' + old.map(row).join('') + '</details>' : '') + '</div></div></section>';
+  }
+  const ptgWrap = id => '<div class="ptg-w" data-id="' + h(id) + '">' + ptgHtml(String(id)) + '</div>';
+  const ptgRgSet = window.rgSet;
+  window.rgSet = function (id) { ptgRgSet.apply(this, arguments); document.querySelectorAll('.ptg-w').forEach(function (e) { if (e.dataset.id === String(id)) setHTML(e, ptgHtml(String(id))); }); paintIcons(); };
+  window.ptgSay = function (b) { const f = b.closest('.ptg-c').querySelector('form'), off = f.classList.toggle('hide'); if (!off) f.firstElementChild.focus(); };
+  window.ptgReply = function (id, cek, b, pesan) {
+    if (pesan !== undefined && !pesan.trim()) { window.showToast('Tulis jawabannya dulu.'); return; }
+    const done = busy(b, '');
+    adminCall('replyNutCheckin', id, cek, pesan === undefined ? { ok: true } : { pesan: pesan }).then(function (r) { done(); rgTake(id, r); window.showToast('Jawaban terkirim ke klien.'); }, function (err) { done(); window.showToast(waitErr(err)); });
+  };
+  window.ptgTarget = function (id) { rgv.id = String(id); window.rgeOpen('sasaran'); };
+
+  // Lembar kecil ini kembali ke halaman Rencana gizi bila dibuka dari sana.
+  let ptgRet = '';
+  function ptgFrom(id) { ptgRet = ui.sheetOn && !$('sheet-rgv').classList.contains('hide') ? String(id) : ''; }
+  const ptgCloseBase = window.closeModal;
+  window.closeModal = function () {
+    if (ptgRet && ui.sheetOn && (!$('sheet-gzx').classList.contains('hide') || !$('sheet-ptf').classList.contains('hide'))) { const id = ptgRet; ptgRet = ''; window.rgOpen(id); return; }
+    ptgRet = '';
+    ptgCloseBase.apply(this, arguments);
+  };
+  // ── Pilih tujuan: ketuk ikon, atur angka, atau tulis sendiri ──
+  let ptt = null;
+  window.ptgGoals = function (id) { ptgFrom(id); ptt = { id: id, def: rgAdmin[id].pantau.def.tujuan, l: rgAdmin[id].pantau.tujuan.map(g => Object.assign({}, g)) }; pttDraw(); };
+  function pttDraw(keep) {
+    const full = ptt.l.length >= 3, on = k => ptt.l.some(g => g.j === k), y = keep ? $('gzx-body').scrollTop : 0;
+    const rows = ptt.l.map(function (g, i) {
+      const d = ptt.def.find(x => x.k === g.j), b = (ic, s, t) => '<button type="button" class="icon-btn" aria-label="' + t + ' ' + d.n.toLowerCase() + '"' + (g.v + s < d.min || g.v + s > d.max ? ' disabled' : '') + ' onclick="window.pttV(' + i + ',' + s + ')">' + icon(ic) + '</button>';
+      return '<div class="mf-ru"><i>' + icon(PTG_IC[g.j]) + '</i>' + (d ? '<b class="grow">' + d.n + '</b><div class="mg-st">' + b('minus', -d.st, 'Kurangi') + '<span class="num"><b>' + (d.maks && g.v ? '≤' : '') + rgD(g.v) + '</b> ' + d.u + '</span>' + b('plus', d.st, 'Tambah') + '</div>'
+        : '<input class="input grow" maxlength="40" autocomplete="off" placeholder="Tulis tujuan" aria-label="Tujuan sendiri" value="' + h(g.teks) + '" oninput="window.pttT(' + i + ',this.value)"><button type="button" class="icon-btn" aria-label="Hapus tujuan ini" onclick="window.pttX(' + i + ')">' + icon('x') + '</button>') + '</div>';
+    }).join('');
+    gzxOpen('Tujuan harian', '<div class="mf-tl ptt">' + ptt.def.map(d => '<button type="button" aria-pressed="' + on(d.k) + '"' + (full && !on(d.k) ? ' disabled' : '') + ' onclick="window.pttTap(\'' + d.k + '\')">' + icon(PTG_IC[d.k]) + '<span>' + d.n + '</span></button>').join('') +
+      '<button type="button" class="own"' + (full ? ' disabled' : '') + ' onclick="window.pttOwn()">' + icon('pencil') + '<span>Tulis sendiri</span></button></div>' + (rows ? '<div class="mf-rl">' + rows + '</div>' : ''), rgB('btn-primary btn-lg btn-block', '', 'Simpan · ' + ptt.l.length + '/3', 'window.pttSave(this)', 'ptt-ok'));
+    $('gzx-body').scrollTop = y;
+  }
+  window.pttTap = function (k) { const i = ptt.l.findIndex(g => g.j === k); if (i !== -1) ptt.l.splice(i, 1); else { const o = rgAdmin[ptt.id].pantau.tujuan.find(g => g.j === k); ptt.l.push(o ? Object.assign({}, o) : { j: k, v: ptt.def.find(d => d.k === k).v }); } pttDraw(true); };
+  window.pttOwn = function () { ptt.l.push({ j: 'sendiri', teks: '' }); pttDraw(true); const e = $('gzx-body').querySelectorAll('.mf-ru input'); if (e.length) e[e.length - 1].focus(); };
+  window.pttV = function (i, s) { ptt.l[i].v += s; pttDraw(true); };
+  window.pttT = function (i, v) { ptt.l[i].teks = v; };
+  window.pttX = function (i) { ptt.l.splice(i, 1); pttDraw(true); };
+  window.pttSave = function (b) { const id = ptt.id; if (ptt.l.some(g => g.j === 'sendiri' && !g.teks.trim())) { window.showToast('Tulis tujuannya dulu.'); return; } rgSend(b, 'Menyimpan…', id, 'tujuan', ptt.l, function () { window.showToast('Tujuan harian disimpan.'); window.closeModal(); }); };
+  // ── Seberapa sering cek rutin ──
+  let pts = null;
+  window.ptgSched = function (id) { ptgFrom(id); const p = rgAdmin[id].pantau, c = p.cek; pts = { id: id, tiap: c ? c.tiap : 2, on: true, mulai: c ? c.mulai : '', auto: !c, hari: p.hari }; ptsDate(); ptsDraw(); };
+  function ptsDate() { if (pts.auto) pts.mulai = ptgBack([pts.hari, -7 * pts.tiap]); }
+  function ptsDraw() {
+    const t = (n, x) => '<button type="button" aria-pressed="' + (n ? pts.on && pts.tiap === n : !pts.on) + '" onclick="window.ptsTap(' + n + ')">' + x + '</button>';
+    gzxOpen('Cek rutin', '<div class="mf-tl pts" role="group" aria-label="Setiap berapa minggu">' + t(0, icon('bell-off') + '<span>Mati</span>') + [1, 2, 4].map(n => t(n, '<b class="num">' + n + '</b><span>minggu</span>')).join('') + '</div>' +
+      (pts.on ? '<label class="ag-big solo pts-d" for="pts-d"><span class="k">Cek pertama</span><span class="v"><input id="pts-d" type="date" value="' + h(pts.mulai) + '" onchange="window.ptsD(this.value)"></span></label>' : ''), rgB('btn-primary btn-lg btn-block', '', 'Simpan', 'window.ptsSave(this)', 'pts-ok'));
+  }
+  window.ptsTap = function (n) { pts.on = !!n; if (n) { pts.tiap = n; ptsDate(); } ptsDraw(); };
+  window.ptsD = function (v) { pts.mulai = v; pts.auto = false; };
+  window.ptsSave = function (b) { const x = pts; rgSend(b, 'Menyimpan…', x.id, 'cek', x.on ? { tiap: x.tiap, mulai: x.mulai } : null, function () { window.showToast(x.on ? 'Cek rutin menyala.' : 'Cek rutin dimatikan.'); window.closeModal(); }); };
+})();
+</script>

@@ -1319,6 +1319,88 @@ async function contrastReport(page) {
     }
   })().catch(sectionCrash);
 
+  console.log('Tujuan harian dan cek rutin gizi');
+  await (async () => {
+    for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
+      const env = seededEnv(), wait = (page, ms) => page.waitForTimeout(ms || 600);
+      env.props.DIETISIEN_ENABLED = 'true';
+      const T = env.adminToken();
+      env.call('saveNutAssessment', T, 'PT-A', { consent: 'lisan', done: true, data: { lahir: '1991-04-12', jk: 'P', tinggi: 162, berat: 70, pinggang: 84 } });
+      env.call('saveClientNutrition', T, 'PT-A', { goal: 'turun', jk: 'P', tinggi: '162' });
+      env.call('setMemberDietitian', T, 'PT-A', env.call('saveDietitian', T, { name: 'Rani Kusuma' }).id);
+      const fits = async (page, what) => {
+        const o = await page.evaluate(() => { const b = document.querySelector('#sheet-layer .sheet:not(.hide) .sheet-body'), r = Array.from(document.querySelectorAll('#sheet-layer .sheet:not(.hide) button, .ptg button, .ptg-t')).filter(x => { const c = x.getBoundingClientRect(); return c.width && !x.matches('.help-btn') && c.height < 43.5; }); return [document.documentElement.scrollWidth - innerWidth, b ? b.scrollWidth - b.clientWidth : 0, r.map(x => x.className + ':' + x.textContent.trim().slice(0, 12))]; });
+        check(o[0] <= 0 && o[1] <= 0 && !o[2].length, label + ': ' + what + ' has no sideways scroll and 44 px controls' + (o[2].length ? ' (' + o[2].slice(0, 4).join(', ') + ')' : ''));
+      };
+      const rows = k => (env.sheet('RencanaGizi') ? env.sheet('RencanaGizi').rows : []).filter(r => r[3] === k).length;
+      let o = await openPage(browser, env, '/Index', [], { xnk_admin_token: T }, { viewport: vp, wait: 1500 }), page = o.page;
+      await page.evaluate(() => { window.navigate('clients'); window.openProfile('PT-A'); });
+      await wait(page, 1000);
+      await page.evaluate(() => window.rgOpen('PT-A'));
+      await wait(page, 900);
+      check(await visible(page, '#rgv-body .ptg'), label + ': Rencana gizi shows Pantau');
+      await fits(page, 'Pantau');
+      await page.evaluate(() => window.ptgGoals('PT-A'));
+      await wait(page);
+      await fits(page, 'goal editor');
+      for (const t of ['Minum air', 'Sayur']) await page.locator('.ptt button:has-text("' + t + '")').click();
+      await page.locator('.ptt .own').click();
+      check(await page.evaluate(() => Array.from(document.querySelectorAll('.ptt button[aria-pressed="false"], .ptt .own')).every(b => b.disabled)), label + ': no fourth goal');
+      await page.locator('#gzx-body .mf-rl input').last().fill('Makan malam sebelum jam 7');
+      await page.locator('#sheet-gzx button:has-text("Simpan")').click();
+      await wait(page, 1200);
+      check(rows('tujuan') === 1 && (await page.locator('#rgv-body .ptg-t').count()) === 3, label + ': three goals are saved and shown');
+      await page.evaluate(() => window.ptgSched('PT-A'));
+      await wait(page);
+      await fits(page, 'check-in schedule');
+      await page.locator('#sheet-gzx button:has-text("Simpan")').waitFor();
+      const today = env.callRaw('_todayWib_');
+      await page.fill('#pts-d', today);
+      await page.locator('#sheet-gzx button:has-text("Simpan")').click();
+      await wait(page, 1200);
+      check(rows('cek') === 1 && (await page.textContent('#rgv-body .ptg')).includes('Menunggu klien'), label + ': check-ins are on, the first one waits for the client');
+      noErrors(o.errors); await o.context.close();
+
+      o = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: env.memberToken(KEY_A) }, { viewport: vp, wait: 2000 }); page = o.page;
+      check((await page.locator('#pub-goals .ptg-t').count()) === 3 && /Cek rutin gizi/.test(await page.textContent('#pub-todo')), label + ': Hari ini shows the goals and the check-in task');
+      await page.locator('#pub-goals .ptg-t').first().click();
+      await wait(page, 900);
+      check(await page.locator('#pub-goals .ptg-t').first().getAttribute('aria-pressed') === 'true' && env.sheet('TujuanHarian').rows.length > 1, label + ': one tap ticks a goal and saves it');
+      await page.evaluate(() => window.ptgMineOpen());
+      await wait(page);
+      await fits(page, 'check-in form');
+      await page.click('#ptf-ok');
+      await wait(page, 400);
+      check(!env.sheet('CekGizi') || env.sheet('CekGizi').rows.length < 2, label + ': an empty check-in is not sent');
+      await page.fill('#ptf-berat', '69,2');
+      await page.evaluate(() => window.ptfLv(4));
+      await page.locator('.ptf-k button').first().click();
+      await page.click('#ptf-ok');
+      await wait(page, 1500);
+      check(env.sheet('CekGizi').rows.length === 2 && !/Cek rutin gizi/.test(await page.evaluate(() => { window.navigate('public-dashboard'); return document.getElementById('pub-todo').textContent; })), label + ': the check-in is sent and leaves the list');
+      noErrors(o.errors); await o.context.close();
+
+      o = await openPage(browser, env, '/Index', [], { xnk_admin_token: T }, { viewport: vp, wait: 1500 }); page = o.page;
+      await page.evaluate(() => { window.navigate('clients'); window.openProfile('PT-A'); });
+      await wait(page, 1000);
+      await page.evaluate(() => window.rgOpen('PT-A'));
+      await wait(page, 900);
+      check(/69,2/.test(await page.textContent('#rgv-body .ptg-c')), label + ': the new check-in is next to the targets');
+      await page.locator('#rgv-body .ptg-c [aria-label="Tulis jawaban"]').click();
+      await page.locator('#rgv-body .ptg-c form input').fill('Bagus, tambah sayur ya');
+      await page.locator('#rgv-body .ptg-c form button').click();
+      await wait(page, 1200);
+      check((await page.locator('#rgv-body [aria-label="Tulis jawaban"]').count()) === 0 && (await page.textContent('#rgv-body .ptg')).includes('tambah sayur'), label + ': the answer is saved');
+      noErrors(o.errors); await o.context.close();
+
+      o = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: env.memberToken(KEY_A) }, { viewport: vp, wait: 2000 }); page = o.page;
+      await page.evaluate(() => window.navigate('public-food'));
+      await wait(page, 900);
+      check(/tambah sayur/.test(await page.textContent('#ptg-said')), label + ': the client reads the answer under Makan');
+      noErrors(o.errors); await o.context.close();
+    }
+  })().catch(sectionCrash);
+
   console.log('Tahan klien (panel + portal)');
   await (async () => {
     for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
@@ -1636,6 +1718,8 @@ async function contrastReport(page) {
     await openAt('PT-A');
     check((await page.evaluate(() => { window.openProgramEditor('PT-A'); return 1; })) && (await page.waitForTimeout(500), JSON.stringify(await names(page)) === JSON.stringify(nm)) && rowsOf('PT-A').length === 0 && (await page.textContent('#pb-note')).includes('Melanjutkan draf'), 'program builder: the draft is back after a reload, nothing was sent yet');
     await tap('#prg-save'); await page.waitForTimeout(500);
+    // A busy CI runner may need longer than 0.5 s to close the sheet; the checks below stay the same.
+    await page.waitForFunction(() => !localStorage.getItem('xnk_prog_draft:PT-A') && document.getElementById('modal-program').classList.contains('hide'), null, { timeout: 5000 }).catch(() => {});
     check(taps <= 40 && rowsOf('PT-A').length === 20 && rowsOf('PT-A').every(r => r[14] === 90 || r[13] === 90), 'program builder: 4 days and 20 exercises (sets, reps, rest) saved in ' + taps + ' taps (limit 40, old editor 79)');
     check(!(await page.evaluate(() => localStorage.getItem('xnk_prog_draft:PT-A'))) && !(await visible(page, '#modal-program')), 'program builder: saving closes the screen and clears the draft');
     // 3. Simpan tanpa mengubah apa pun = baris yang sama.

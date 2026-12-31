@@ -13,7 +13,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `fetch` | `UrlFetchApp` is not available on the engine: each function that reaches it has its own verdict below. |
 | `library` | Hub coaches run the **Library build**, where `xnk-library/tools/build-lib.js` rewrites 57 places in `src` (their brand instead of "XNK", their own site address, no owner WhatsApp number or Form reviews, `LOCK_DEFAULT_ON = true`, "Didukung XNK"). T-3188: the engine runs that same build for a coach with prop `XNK_BUILD=lib` (`out/worker-lib.js`, loaded on that coach's first call), so a moved hub coach keeps every Library answer; CI runs the whole suite on it (`check-compat.js` with `XNK_ENGINE=1`). The page-side swaps come with their static build (T-3171). |
 
-**366 functions: 337 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
+**370 functions: 341 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
 
 | Function | Kind | Reaches | Verdict | Note |
 | --- | --- | --- | --- | --- |
@@ -254,6 +254,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `removePasskey` | admin |  | ok |  |
 | `reorderPackages` | admin |  | ok |  |
 | `repairDateCells` | owner |  | changed | Editor only; the automatic repair inside `getAdminMore` still runs on the engine (harmless: the store keeps text as text). |
+| `replyNutCheckin` | admin | fetch | ok | As decidePayClaim: `_pushKick_` (client push after the dietitian's answer, Fase AT) is a no-op on the engine. |
 | `replyNutSwap` | admin |  | ok |  |
 | `requestMyCoachChange` | member | telegram | ok | As endMyHold: `_pushKick_` is a no-op on the engine. |
 | `requestMyDataFix` | member | telegram | ok | Alerts by email / push. |
@@ -300,6 +301,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `saveMyPush` | member |  | ok |  |
 | `saveMyRoutine` | member |  | ok |  |
 | `saveNutAssessment` | admin |  | ok |  |
+| `saveNutCheckin` | admin |  | ok |  |
 | `saveNutFood` | admin |  | ok |  |
 | `saveNutMenuTemplate` | admin |  | ok |  |
 | `saveNutPlan` | admin |  | ok |  |
@@ -360,6 +362,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `snoozeCare` | admin |  | ok |  |
 | `submitMyHealthForm` | member | telegram | ok | Alerts by email / push. |
 | `submitMyNutAssessment` | member | telegram | ok | Alerts by email / push. |
+| `submitMyNutCheckin` | member | telegram | ok | Alerts by email / push. |
 | `submitMyPackageEval` | member | fetch, telegram | ok | As endMyHold: `_pushKick_` is a no-op on the engine. |
 | `submitMyPayProof` | member | drive, telegram | ok | Files in Storage. Alerts by email / push. |
 | `swapMyExercise` | member |  | ok |  |
@@ -370,6 +373,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `syncFinanceTransactions` | admin |  | ok |  |
 | `testDriveAccess` | owner | drive | dropped | Editor-only check of Drive access; files are in Storage. |
 | `testNotif` | owner | telegram | dropped | Editor Telegram test (D13). |
+| `tickMyNutGoal` | member |  | ok |  |
 | `undoClientSwap` | admin |  | ok |  |
 | `updateAppSettings` | admin | trigger | ok | Triggers run by pg_cron. |
 | `updateCoach` | admin | drive | ok | Files in Storage. |

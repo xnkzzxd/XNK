@@ -128,5 +128,8 @@
  "{} sesi besok": "{} sessions tomorrow",
  "1 sesi hari ini": "1 session today",
  "1 sesi besok": "1 session tomorrow",
- "{} mengisi asesmen gizi": "{} filled in the nutrition assessment"
+ "{} mengisi asesmen gizi": "{} filled in the nutrition assessment",
+ "Perlu ditanggapi.": "Waiting for your answer.",
+ "Waktunya cek rutin, sekitar 1 menit": "Time for your check-in, about 1 minute",
+ "{} mengirim cek rutin": "{} sent a check-in"
 }

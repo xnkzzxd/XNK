@@ -295,6 +295,7 @@ function _pushPlanMessages_(now) {
   var kabar = _kabarOn_();   // Fase AS: sesi dan makan untuk klien dari _kabarPlan_ (KabarKlien.gs); ringkasan coach tetap di sini
   if (kabar) needPools = _pushDue_(parts, hPr);
   if (typeof _finPushPlan_ === 'function') msgs = msgs.concat(_finPushPlan_(now, parts));   // Keuangan Gelombang 4
+  msgs = msgs.concat(_ptgPushPlan_(parts));   // Fase AT: cek rutin gizi
   if (!needSesi && !needPools) return msgs;
   var slotOf = function(h) { return parts.date + 'T' + ('0' + h).slice(-2); };
   if (needSesi) {

@@ -107,6 +107,7 @@ function _todoCalc_(ctx) {
   const out = [];
   const add = function(o) { out.push(Object.assign({ sub: '', act: '', done: false, danger: false, ref: '' }, o)); };
   if (ctx.asesmen) add({ id: 'asesmen', kind: 'asesmen', title: 'Isi asesmen gizi', sub: (ctx.asesmen.dietitian ? 'Untuk ' + ctx.asesmen.dietitian + ' · ' : '') + 'sekitar 5 menit', act: 'Isi' });   // Fase AT
+  if (ctx.pantau && ctx.pantau.jatuh) add({ id: 'cekgizi', kind: 'cekgizi', title: 'Cek rutin gizi', sub: (ctx.pantau.gizi ? 'Untuk ' + ctx.pantau.gizi + ' · ' : '') + 'sekitar 1 menit', act: 'Isi' });
   if (ctx.nextRoutine || ctx.workedToday) {
     add({ id: 'latihan', kind: 'latihan', title: ctx.nextRoutine ? 'Latihan: ' + ctx.nextRoutine : 'Latihan hari ini', sub: ctx.workedToday ? 'Sudah dicatat hari ini' : '', act: ctx.workedToday ? '' : 'Mulai', done: !!ctx.workedToday, ref: ctx.nextRoutine || '' });
   }

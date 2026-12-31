@@ -579,6 +579,25 @@
         var t = (((call('getClientBundle', token, c[1]) || {}).rencana || {}).menu || {}).tukar || [];
         if (t[0]) seed('replyNutSwap', token, c[1], t[0].id, ci ? { ok: true } : { pesan: 'Boleh. Lain kali coba ikan bakar, proteinnya lebih tinggi.' });
       });
+      // Gelombang 5: sasaran, tujuan harian, cek rutin. Sari belum mengisi cek hari ini; Bima sudah dan menunggu jawaban.
+      var kini = call('_todayWib_'), lalu = function (n) { return call('_addDaysIso_', kini, -n); };
+      seed('saveNutPlan', token, 'PT-1', 'sasaran', { berat: 71, pinggang: 80, tgl: lalu(-70) });
+      [['PT-1', [{ j: 'air', v: 8 }, { j: 'sayur', v: 3 }, { teks: 'Makan malam sebelum jam 7' }]], ['PT-2', [{ j: 'air', v: 8 }, { j: 'jalan', v: 30 }, { j: 'manis', v: 0 }]]].forEach(function (c, ci) {
+        var g = (((seed('saveNutPlan', token, c[0], 'tujuan', c[1]) || {}).rencana || {}).pantau || {}).tujuan || [];
+        seed('saveNutPlan', token, c[0], 'cek', { tiap: 2, mulai: kini });
+        // Riwayat contoh ditulis langsung ke sheet: tujuan dimulai dua minggu lalu, centang seminggu, satu cek lama.
+        var rg = ss.getSheetByName('RencanaGizi'), v = rg.getDataRange().getValues();
+        v.forEach(function (r, i) { r.forEach(function (x, j) { if (i && String(r[1]) === c[0] && typeof x === 'string' && (x.indexOf('"mulai":"' + kini) !== -1 && x.indexOf('"tiap"') === -1 || x.indexOf('"id":"T') !== -1)) rg.getRange(i + 1, j + 1).setValue(x.split(kini).join(lalu(14))); }); });
+        var tok = ci ? call('memberLoginByKey', 'e'.repeat(32)).token : sari;
+        g.forEach(function (x, gi) { [6, 5, 4, 3, 2, 1].concat(ci ? [0] : []).forEach(function (n) { if ((n * 3 + gi * 2 + ci) % 4) seed('tickMyNutGoal', tok, x.id, lalu(n), true); }); });
+        if (g[0] && !ci) seed('tickMyNutGoal', tok, g[0].id, kini, true);
+        if (ci) seed('saveMemberMeasurement', token, c[0], { tanggal: lalu(14), berat: 73.4, pinggang: 87 });
+        call('_ptgAppend_', c[0], ci ? { berat: 73.4, pinggang: 87, patuh: 3, kendala: ['ngemil'], catatan: '' } : { berat: 75.3, pinggang: 86, patuh: 3, kendala: ['luar'], catatan: '' }, [], '', 'klien');
+        var cs = ss.getSheetByName('CekGizi'), n = cs.getLastRow();
+        cs.getRange(n, 3).setNumberFormat('@').setValue(lalu(14));
+        cs.getRange(n, 11, 1, 4).setNumberFormat('@').setValues([['pesan', ci ? 'Bagus. Ganti camilan sore dengan buah, ya.' : 'Turun pelan itu baik. Tambah sayur saat makan siang, ya.', 'pemilik', new Date().toISOString()]]);
+        if (ci) seed('submitMyNutCheckin', tok, { berat: 71.6, pinggang: 85, patuh: 4, kendala: ['luar', 'sibuk'], catatan: 'Minggu lalu dinas tiga hari, makan malam di luar terus.' });
+      });
       if (MODE === 'public') { seed('shareNutSlides', token, 'PT-1', 'rencana', true); seed('requestNutAssessment', token, 'PT-1', { ffq: true }); }
       seed('requestNutAssessment', token, 'PT-3', { ffq: false });
       if (GIZI === 'dietisienlogin') {   // Dashboard dietisien: klien di tiap tahap dan catatan makan seminggu

@@ -3342,6 +3342,7 @@
     if (m.share && !moreBad(m.share)) window.myShare = m.share;
     if (m.asesmen !== undefined && !moreBad(m.asesmen)) window.myAsesmen = m.asesmen || null;   // Fase AT
     if (m.paparan !== undefined && !moreBad(m.paparan)) window.myPaparan = m.paparan || null;
+    if (m.pantau !== undefined && !moreBad(m.pantau)) { window.myPantau = m.pantau || null; if (window.ptgArrived) window.ptgArrived(); }
     if (m.baseline !== undefined && !moreBad(m.baseline)) window.myBaseline = m.baseline || null;   // Fase AU
     if (m.insight) window.myInsight = m.insight;
     if (m.week) window.myWeek = m.week;
@@ -10829,7 +10830,7 @@
       '<p class="num" style="font-size:var(--fs-4xl);font-weight:800;letter-spacing:-0.03em;line-height:1.1;margin-top:8px">' + h(NUT_N(t.kal)) + ' kkal</p>' +
       '<p class="makan-meta">' + h(NUT_GOALS_L[t.goal] || '') + ' · protein ' + h(NUT_N(t.protein)) + ' g · karbo ' + h(NUT_N(t.karbo)) + ' g · lemak ' + h(NUT_N(t.lemak)) + ' g</p></section>';
     // Kartu hitam: cincin kalori + sisa + makro hari ini.
-    if (!isPlan) html += window.rgMineHtml();   // Fase AT: slide dari dietisien
+    if (!isPlan) html += window.rgMineHtml() + ptgMineHtml();   // Fase AT: slide dari dietisien
     if (!isPlan) html += '<section class="card-ink gfx-kontur makan-hero"><div class="makan-top"><div class="ring-wrap makan-ring"><svg viewBox="0 0 120 120"><circle class="ring-track" cx="60" cy="60" r="52" fill="none" stroke-width="10"/><circle class="ring-fill" cx="60" cy="60" r="52" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - Math.min(1, eaten.kal / (t.kal || 1)))).toFixed(1) + '"/></svg>' +
       '<div class="ring-center"><span class="num makan-num">' + h(NUT_N(eaten.kal)) + '</span><span class="eyebrow">dari ' + h(NUT_N(t.kal)) + '</span></div></div>' +
       '<div class="makan-sum"><span class="ih-eyebrow">Makan hari ini</span><p class="makan-left" id="nut-eaten-line">' + (left >= 0 ? 'Sisa ' + h(NUT_N(left)) + ' kkal' : 'Lebih ' + h(NUT_N(-left)) + ' kkal') + '</p>' +
@@ -14032,6 +14033,7 @@
     else if (kind === 'makan') window.navigate('public-food');
     else if (kind === 'gizi-data') window.openNutOnb();
     else if (kind === 'asesmen') window.agMineOpen();   // Fase AT
+    else if (kind === 'cekgizi') window.ptgMineOpen();
     else if (kind === 'pr') window.openTaskDone(ref);
     else if (kind === 'booking') window.handleFabClick();
     else if (kind === 'nilai') { const el = $('pub-feedback-slot'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
@@ -14091,7 +14093,7 @@
     // Desktop (Fase Y): kartu nilai sesi pindah ke kolom kanan supaya dua kolom sama tinggi (tanpa ruang kosong besar).
     const fbSlot = '<div id="pub-feedback-slot">' + feedbackCardHtml() + '</div>', deskNow = window.deskIs && window.deskIs();
     if (!deskNow) html += fbSlot;
-    html += '<div class="px-stack" style="gap:10px" id="pub-todo">' + todoHtml() + '</div></div><div class="px-col">';
+    html += '<div class="px-stack" style="gap:10px" id="pub-todo">' + todoHtml() + '</div><div class="px-stack" style="gap:10px" id="pub-goals">' + ptgGoalsHtml() + '</div></div><div class="px-col">';
     html += '<div class="card" id="pub-weekx">' + weekStripHtml() + '</div>';
     if (deskNow) html += fbSlot;
     // Kartu paket: sisa sesi + status perpanjangan (peringatan sisa sedikit, menunggu konfirmasi, sudah diperpanjang) + tagihan.
@@ -14361,6 +14363,7 @@
     const jr = $('pub-journey'); if (jr) setHTML(jr, journeyHeroHtml());
     const mo = $('pub-moments'); if (mo) setHTML(mo, momentsCardHtml());
     const td = $('pub-todo'); if (td) setHTML(td, todoHtml());
+    ptgPaint();
     const wk = $('pub-weekx'); if (wk) setHTML(wk, weekStripHtml());
     if (window.currentView === 'public-more' && $('pub-athlete')) renderPublicMore();
     if (ui.mode === 'public') renderTopbarActions();
@@ -23540,10 +23543,11 @@ window.trDeep = function trDeep(v) {
   const KB_VIEWS = { jadwal: 'calendar', latihan: 'public-program', pr: 'public-program', makan: 'public-food', paketsaya: 'public-pack' };
   /** cek = true: hanya bertanya apakah tujuan ini dikenal. */
   window.kabarBuka = function (what, id, cek) {
-    const known = !!KB_VIEWS[what] || what === 'booking' || ((what === 'sesi' || what === 'struk' || what === 'ubah') && !!id);
+    const known = !!KB_VIEWS[what] || what === 'booking' || what === 'cekgizi' || ((what === 'sesi' || what === 'struk' || what === 'ubah') && !!id);
     if (cek || !known) return known;
     if (KB_VIEWS[what]) window.navigate(KB_VIEWS[what]);
     else if (what === 'booking') window.bkOpen({});
+    else if (what === 'cekgizi') window.ptgMineOpen();
     else if (what === 'ubah' && schedById(id)) window.openRescheduleModal(id);
     else kbOpen(id);
     return true;
@@ -24946,7 +24950,7 @@ window.trDeep = function trDeep(v) {
     const talk = j => { const s = rgSlides(j, d.slides[j]), sh = d.bagi[j];
       return '<div class="rg-talk"><button type="button" class="rg-play" ' + (s.length ? 'onclick="window.rgPlay(\'' + j + '\')"' : 'disabled') + '>' + icon('presentation') + '<span><b>' + RG_NM[j] + '</b><span>' + (s.length ? s.length + ' slide' : j === 'hasil' ? 'Isi asesmen dulu' : 'Lengkapi data gizi dulu') + '</span></span>' + (s.length ? icon('play') : '') + '</button>' +
         (s.length ? '<div class="rg-share"><span>' + (sh ? 'Dibagikan ' + h(cpDate(sh.tgl)) : 'Belum dibagikan') + '</span>' + (can ? '<span class="rg-sa">' + (sh ? '<button type="button" class="ag-go" onclick="window.rgShare(this,\'' + j + '\',false)">Tarik</button>' : '') + '<button type="button" class="ag-go" onclick="window.rgShare(this,\'' + j + '\',true)">' + (sh ? 'Perbarui' : 'Bagikan') + '</button></span>' : '') + '</div>' : '') + '</div>'; };
-    html += '<div class="rg-talks">' + talk('hasil') + talk('rencana') + '</div>' + window.mgCardHtml(id, d, t) + '<div class="mf-sw" data-id="' + h(id) + '">' + mfSwapsHtml(id) + '</div><div class="rg-grid">';
+    html += '<div class="rg-talks">' + talk('hasil') + talk('rencana') + '</div>' + window.mgCardHtml(id, d, t) + '<div class="mf-sw" data-id="' + h(id) + '">' + mfSwapsHtml(id) + '</div>' + ptgWrap(id) + '<div class="rg-grid">';
     if (c) html += card('', 'calculator', 'Perhitungan', go('Ubah', 'window.rgcOpen()', 'Ubah perhitungan'),
       (c.ok ? row('Rumus', d.def.rumus.find(x => x.k === c.rumus).n) + row('Energi istirahat', rgN(t.bmr), 'kkal') + row('Kebutuhan harian', rgN(t.tdee), 'kkal') + row('Perubahan', rgSign(Math.round((t.kal - t.tdee) / t.tdee * 1000) / 10, '%')) : empty('Rumus yang dipilih memerlukan data tambahan. Ketuk Ubah.')) + (d.cfg ? by(d.hitungOleh) : '<p class="li-sub rg-by">Hitungan bawaan aplikasi</p>'));
     const s = d.sasaran, now = { berat: d.input.kg, pinggang: d.input.pinggang, lemak: d.input.lemak }, tl = { berat: ['Berat', 'kg'], pinggang: ['Pinggang', 'cm'], lemak: ['Lemak tubuh', '%'] };
@@ -26170,7 +26174,7 @@ window.trDeep = function trDeep(v) {
   let gzHub = null, gzHubAt = 0, gzGone = false;
   // Ikon dan satu kata; arti panjangnya ada di label pembaca layar.
   const GZ_ACT = { isi: ['clipboard-check', 'Periksa', 'Periksa asesmen'], belum: ['clipboard-list', 'Asesmen', 'Mulai asesmen'], rencana: ['target', 'Target', 'Buat rencana gizi'],
-    menu: ['send', 'Kirim menu', 'Kirim rencana makan'], saran: ['scale', 'Kalori', 'Putuskan saran kalori'], lewat: ['calendar-clock', 'Perbarui', 'Perbarui sasaran'], tukar: ['shuffle', 'Tukaran', 'Tanggapi tukaran makanan'], tunggu: ['hourglass', 'Menunggu', 'Menunggu klien mengisi asesmen'] };
+    menu: ['send', 'Kirim menu', 'Kirim rencana makan'], saran: ['scale', 'Kalori', 'Putuskan saran kalori'], lewat: ['calendar-clock', 'Perbarui', 'Perbarui sasaran'], cek: ['activity', 'Cek rutin', 'Jawab cek rutin'], tukar: ['shuffle', 'Tukaran', 'Tanggapi tukaran makanan'], tunggu: ['hourglass', 'Menunggu', 'Menunggu klien mengisi asesmen'] };
   const GZ_STEP = [['clipboard-check', 'Asesmen'], ['target', 'Target'], ['utensils', 'Menu']], GZ_ST = ['belum', 'sedang dikerjakan', 'selesai'];
   const gzStepOf = id => (gzHub && gzHub.langkah && gzHub.langkah[String(id)]) || [0, 0, 0], gzNow = id => gzStepOf(id).findIndex(v => v < 2);   // langkah pertama yang belum selesai; -1 = beres
   const gzRing = (n, of, inner) => '<span class="gz-ring" style="--p:' + (of ? Math.min(100, Math.round(n / of * 100)) : 0) + '">' + inner + '</span>';
@@ -26191,7 +26195,7 @@ window.trDeep = function trDeep(v) {
     window.loadClientBundle(id).then(function () {
       done();
       if (t === 'isi' || t === 'belum') { if (agAdmin[id]) window.agOpen(id); else window.openProfile(id); return; }
-      if (t === 'makan' || t === 'saran' || t === 'tukar' || !rgAdmin[id]) { ui.cpTab = { id: id, name: 'gizi' }; window.openProfile(id); return; }
+      if (t === 'makan' || t === 'saran' || t === 'tukar' || t === 'cek' || !rgAdmin[id]) { ui.cpTab = { id: id, name: 'gizi' }; window.openProfile(id); return; }
       const nt = nut[id];
       if ((t === 'menu' || typeof t === 'number') && nt && nt.target && nt.target.ok) { window.mgOpen(id); if (typeof t === 'number') gzUse(id, t); return; }
       if (typeof t === 'number') window.showToast('Lengkapi target gizi klien ini dulu.');
@@ -26252,7 +26256,7 @@ window.trDeep = function trDeep(v) {
   }
   function gzNutHtml(id, d) {
     const t = d.target || {}, av = d.advice || {}, wk = d.foodLog && d.foodLog.days ? nutWeek(d) : [], logged = wk.filter(x => x.kal), today = wk[wk.length - 1], z = today && today.x ? today.x.totals : { kal: 0, p: 0, k: 0, l: 0 };
-    let a = '<div id="gzk-steps">' + gzStepTiles(id) + '</div><div class="mf-sw" data-id="' + h(id) + '">' + mfSwapsHtml(id, true) + '</div>', b = '';
+    let a = '<div id="gzk-steps">' + gzStepTiles(id) + '</div><div class="mf-sw" data-id="' + h(id) + '">' + mfSwapsHtml(id, true) + '</div>' + ptgWrap(id), b = '';
     if (av.pending) a += '<div class="card cp-card-pad cp-advice">' + nutAdviceRow(Object.assign({ memberId: id }, av.pending), false) + '</div>';
     if (t.ok) a += '<section>' + gzSec('Hari ini') + '<div class="card cp-card-pad cp-nut-today">' + nutRingHtml(z.kal || 0, t.kal) + '<div class="cp-mac">' + nutMacHtml('Protein', z.p || 0, t.protein) + nutMacHtml('Karbo', z.k || 0, t.karbo) + nutMacHtml('Lemak', z.l || 0, t.lemak) + '</div></div></section>';
     else a += '<button type="button" class="gzh-ok gzk-miss" onclick="window.openNutEdit(\'' + h(id) + '\')">' + icon('circle-dashed') + '<span class="grow">' + h((t.missingLabels || []).join(', ') || 'Data gizi') + '</span>' + icon('pencil') + '</button>';
@@ -26596,5 +26600,172 @@ window.trDeep = function trDeep(v) {
   // ── Foto makan: chat WhatsApp dietisien terbuka dengan kalimat siap kirim; fotonya dilampirkan klien, aplikasi tidak menyimpannya ──
   function mfPhotoBtn(n, k) { return n.gizi && n.gizi.phone ? '<button type="button" class="icon-btn" aria-label="Kirim foto ' + h(NUT_MEAL_L[k].toLowerCase()) + ' lewat WhatsApp" onclick="window.mfPhoto(\'' + k + '\')">' + icon('camera') + '</button>' : ''; }
   window.mfPhoto = function (k) { const g = window.myNutrition.gizi; window.sendToParentWA(g.phone, 'Halo Kak ' + g.name.split(' ')[0] + ', ini foto ' + NUT_MEAL_L[k].toLowerCase() + ' saya hari ini.'); };
+  // ── Fase AT gelombang 5 (T-3870…): tujuan harian, cek rutin, jarak ke sasaran (server: PantauGizi.gs) ──────────────────
+  // Klien: kartu tujuan di Hari ini, lembar cek rutin, jawaban dietisien di Makan. Dietisien, pemilik, coach: bagian "Pantau".
+  const PTG_IC = { air: 'glass-water', sayur: 'leafy-green', buah: 'apple', protein: 'drumstick', tidur: 'moon', jalan: 'footprints', catat: 'notebook-pen', manis: 'cup-soda', goreng: 'cookie', sendiri: 'star',
+    lapar: 'utensils', ngemil: 'candy', luar: 'store', sibuk: 'briefcase', bosan: 'frown', masak: 'cooking-pot', biaya: 'wallet', sakit: 'thermometer' };
+  const PTG_LV = ['Jarang', 'Kadang', 'Separuh', 'Sering', 'Selalu'], PTG_WAY = { pas: ['circle-check', 'Sesuai jalur'], pelan: ['turtle', 'Lebih pelan'], sampai: ['trophy', 'Tercapai'] };
+  // Definisi tujuan hanya ada di jawaban panel; portal cukup nama dan satuan untuk angka besarnya.
+  const PTG_U = { air: ['Minum air', 'gelas'], sayur: ['Sayur', 'porsi'], buah: ['Buah', 'porsi'], protein: ['Lauk protein', 'kali'], tidur: ['Tidur', 'jam'], jalan: ['Jalan kaki', 'menit'], catat: ['Catat makan', 'kali'], manis: ['Minuman manis', 'gelas', 1], goreng: ['Gorengan', 'potong', 1] };
+  const ptgDay = s => cpDate(s).replace(/ \d{4}$/, '');
+  const ptgBack = n => { const d = new Date(n[0] + 'T12:00:00'); d.setDate(d.getDate() - n[1]); return ymd(d); };
+  // Isi satu ubin tujuan: ikon, angka besar, nama. Tujuan tulisan sendiri: bintang dan kalimatnya.
+  function ptgFace(g) {
+    const u = PTG_U[g.j];
+    return '<i>' + icon(PTG_IC[g.j] || 'star') + '</i>' + (u ? '<b class="num">' + (u[2] && g.v ? '≤' : '') + rgD(g.v) + '<small>' + u[1] + '</small></b><span>' + u[0] + '</span>' : '<span class="own">' + h(g.teks) + '</span>');
+  }
+  const ptgDots = (g, tik, day) => '<span class="ptg-d" aria-hidden="true">' + [6, 5, 4, 3, 2, 1, 0].map(function (n) { const d = ptgBack([day, n]); return '<u class="' + (d < g.tgl ? 'no' : (tik[d] || {})[g.id] ? 'on' : '') + '"></u>'; }).join('') + '</span>';
+  // Berat dan pinggang: angka sekarang, sasaran, dan garis; tanda kecil = seharusnya sampai mana hari ini.
+  function ptgWay(m) {
+    const one = function (k, ic, n, u) {
+      const x = m[k]; if (!x) return '';
+      const w = PTG_WAY[x.jalur];
+      return '<div class="ptg-w1"><div class="t">' + icon(ic) + '<span>' + n + '</span>' + (w ? '<em class="' + x.jalur + '">' + icon(w[0]) + w[1] + '</em>' : '') + '</div><div class="v"><b class="num">' + rgD(x.kini) + '<small>' + u + '</small></b><span class="num">' + icon('target') + rgD(x.target) + '</span></div>' +
+        '<div class="ptg-l" role="img" aria-label="' + x.pct + ' persen menuju sasaran"><i style="width:' + x.pct + '%"></i>' + (x.jalur !== 'sampai' && x.ideal > 0 && x.ideal < 100 ? '<u style="left:' + x.ideal + '%"></u>' : '') + '</div></div>';
+    };
+    return '<div class="ptg-way">' + one('berat', 'scale', 'Berat', 'kg') + one('pinggang', 'ruler', 'Pinggang', 'cm') + '</div>';
+  }
+
+  // ── Klien ──
+  function ptgGoalsHtml() {
+    const p = window.myPantau; if (!p || !p.tujuan.length) return '';
+    const now = p.tik[p.hari] || {}, n = p.tujuan.filter(g => now[g.id]).length;
+    return '<div class="px-sec"><h3>Tujuan harian</h3><span class="num">' + n + '/' + p.tujuan.length + '</span></div><div class="ptg-g n' + p.tujuan.length + '">' + p.tujuan.map(g => '<button type="button" class="ptg-t" aria-pressed="' + !!now[g.id] + '" aria-label="' + h(g.t) + '" onclick="window.ptgTick(\'' + h(g.id) + '\')">' + ptgFace(g) + ptgDots(g, p.tik, p.hari) + '<em>' + icon('check') + '</em></button>').join('') + '</div>';
+  }
+  function ptgPaint() { const e = $('pub-goals'); if (e) { setHTML(e, ptgGoalsHtml()); paintIcons(); } }
+  function ptgPut(p) { window.myPantau = p; window.patchPortalMore('pantau', p, false, !p); }
+  window.ptgTick = function (gid) {
+    const p = window.myPantau, day = p.hari, set = function (on) { const d = window.myPantau.tik[day] = Object.assign({}, window.myPantau.tik[day]); if (on) d[gid] = true; else delete d[gid]; ptgPut(window.myPantau); ptgPaint(); };
+    const on = !(p.tik[day] || {})[gid];
+    set(on);
+    optimistic({ q: { mode: 'member', fn: 'tickMyNutGoal', args: [gid, day, on] }, label: 'Tujuan harian', ok: false, undo: function () { set(!on); } });
+  };
+  // Di Makan: jarak ke sasaran dan jawaban terakhir.
+  function ptgMineHtml() {
+    const p = window.myPantau; if (!p) return '';
+    const b = p.balas;
+    return (b ? '<div class="mf-said" id="ptg-said"><i>' + icon(b.jawab === 'ok' ? 'check' : 'message-square') + '</i><div class="grow"><span class="li-sub">' + (b.name && b.name !== 'Pemilik' ? h(b.name) + ' · ' : '') + 'Cek ' + h(ptgDay(b.tgl)) + '</span><b>' + (b.pesan ? h(b.pesan) : 'Bagus, lanjutkan') + '</b></div></div>' : '') + (p.maju ? ptgWay(p.maju) : '');
+  }
+
+  // ── Lembar cek rutin: klien mengisi sendiri, atau dietisien mencatat saat panggilan ──
+  let ptf = null, ptgWant = false;
+  const ptfNew = (id, k) => ({ id: id, k: k, d: { berat: '', pinggang: '', patuh: 0, kendala: [], catatan: '' } });
+  window.ptgMineOpen = function () {
+    const p = window.myPantau;
+    if (p === undefined) { ptgWant = true; return; }   // dari notifikasi: tunggu datanya
+    ptgWant = false;
+    if (!p || !p.jatuh) { window.navigate('public-food'); return; }
+    if (!ptf || ptf.id) ptf = ptfNew('', p.kendala);
+    ptfDraw(p.maju); openSheet('sheet-ptf');
+  };
+  window.ptgArrived = function () { ptgPaint(); if (ptgWant) window.ptgMineOpen(); };
+  window.ptgRecord = function (id) { const p = rgAdmin[id].pantau; if (!ptf || ptf.id !== id) ptf = ptfNew(id, p.def.kendala); ptgFrom(id); ptfDraw(p.maju); openSheet('sheet-ptf'); };
+  function ptfDraw(maju) {
+    const d = ptf.d, last = k => maju && maju[k] ? '<span class="l">Terakhir ' + rgD(maju[k].kini) + '</span>' : '';
+    const big = (k, n, u, tip) => '<div class="ptf-b"><label class="ag-big" for="ptf-' + k + '"><span class="k">' + n + '</span><span class="v"><input id="ptf-' + k + '" class="num" type="text" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="–" value="' + h(d[k]) + '" oninput="window.ptfIn(\'' + k + '\',this)"><small>' + u + '</small></span>' + last(k) + '</label>' + (tip ? '<button type="button" class="help-btn" aria-label="Cara mengukur pinggang" onclick="window.ukurOpen(\'pinggang\')">' + icon('circle-help') + '</button>' : '') + '</div>';
+    setHTML('ptf-top', '<div class="ag-topr"><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup">' + icon('x') + '</button><h2 class="truncate" id="ptf-title">Cek rutin</h2>' + (ptf.id ? '<span class="ag-date truncate">' + h(agMember(ptf.id).name || '') + '</span>' : '') + '</div>');
+    setHTML('ptf-body', '<div class="ag-pg"><div class="ptf-2">' + big('berat', 'Berat', 'kg') + big('pinggang', 'Pinggang', 'cm', true) + '</div>' +
+      '<div><p class="ag-q">Rencana makan diikuti</p><div class="rg-lvt"><span id="ptf-lvt"></span></div><div class="rg-lv" role="group" aria-label="Seberapa sering rencana makan diikuti">' + PTG_LV.map((x, i) => '<button type="button" aria-label="' + x + '" onclick="window.ptfLv(' + (i + 1) + ')"></button>').join('') + '</div></div>' +
+      '<div><p class="ag-q">Yang sulit</p><div class="ag-tiles ptf-k">' + ptf.k.map(x => '<button type="button" data-k="' + x[0] + '" aria-pressed="' + (d.kendala.indexOf(x[0]) !== -1) + '" onclick="window.ptfK(this)">' + icon(PTG_IC[x[0]]) + '<span>' + h(x[1]) + '</span></button>').join('') + '</div></div>' +
+      '<div class="ag-line"><label class="ag-ir' + (d.catatan ? ' on' : '') + '" for="ptf-catatan"><span class="ic">' + icon('pencil') + '</span><span><b>Catatan</b><textarea id="ptf-catatan" rows="1" maxlength="300" placeholder="Boleh kosong" oninput="window.agType(this);window.ptfIn(\'catatan\',this)">' + h(d.catatan) + '</textarea></span></label></div></div>');
+    setHTML('ptf-foot', rgB('btn-primary btn-lg', '', ptf.id ? 'Simpan' : 'Kirim', 'window.ptfSend(this)', 'ptf-ok'));
+    document.querySelectorAll('#ptf-body .ag-big input').forEach(agWidth);
+    ptfLvPaint(); paintIcons();
+  }
+  function ptfLvPaint() { $('ptf-lvt').textContent = PTG_LV[ptf.d.patuh - 1] || 'Pilih'; document.querySelectorAll('#ptf-body .rg-lv button').forEach(function (b, i) { b.classList.toggle('on', i < ptf.d.patuh); b.setAttribute('aria-pressed', String(i + 1 === ptf.d.patuh)); }); }
+  window.ptfIn = function (k, el) { ptf.d[k] = el.value; if (k !== 'catatan') agWidth(el); };
+  window.ptfLv = function (n) { ptf.d.patuh = n; ptfLvPaint(); };
+  window.ptfK = function (b) { const l = ptf.d.kendala, i = l.indexOf(b.dataset.k); if (i === -1) l.push(b.dataset.k); else l.splice(i, 1); b.setAttribute('aria-pressed', String(i === -1)); };
+  window.ptfSend = function (b) {
+    const x = ptf, d = x.d;
+    if (!d.berat.trim() && !d.pinggang.trim()) { window.showToast('Isi berat atau lingkar pinggang.'); return; }
+    if (!d.patuh) { window.showToast('Pilih seberapa sering rencananya diikuti.'); return; }
+    const done = busy(b, x.id ? 'Menyimpan…' : 'Mengirim…'), bad = function (err) { done(); window.showToast(waitErr(err)); };
+    if (x.id) { adminCall('saveNutCheckin', x.id, d).then(function (r) { done(); ptf = null; rgTake(x.id, r); window.showToast('Cek rutin dicatat.'); window.closeModal(); }, bad); return; }
+    memberCall('submitMyNutCheckin', d).then(function (r) {
+      done(); ptf = null; ptgPut(r.pantau); window.closeModal(); window.showToast('Terkirim. Terima kasih.'); window.refreshPortalMore(true);
+    }, bad);
+  };
+
+  // ── Panel: bagian Pantau (tab Gizi dietisien dan halaman Rencana gizi) ──
+  const ptgHead = (t, act) => '<div class="ptg-h"><b class="grow">' + t + '</b>' + (act || '') + '</div>';
+  const ptgAct = (ic, aria, js) => '<button type="button" class="icon-btn plain" aria-label="' + aria + '" onclick="' + js + '">' + icon(ic) + '</button>';
+  function ptgCheck(id, x, prev, can) {   // satu cek: angka besar, perubahan, kepatuhan, kendala, tujuan
+    const wait = x.dari === 'klien' && !x.jawab, a = '\'' + h(id) + '\',\'' + h(x.id) + '\',this', K = rgAdmin[id].pantau.def.kendala;
+    const num = function (k, ic, u) { if (x[k] == null) return ''; const df = prev && prev[k] != null ? Math.round((x[k] - prev[k]) * 10) / 10 : null;
+      return '<div>' + icon(ic) + '<b class="num">' + rgD(x[k]) + '<small>' + u + '</small></b>' + (df ? '<span class="num">' + icon(df < 0 ? 'arrow-down' : 'arrow-up') + rgD(Math.abs(df)) + '</span>' : '') + '</div>'; };
+    return '<div class="ptg-c"><div class="ptg-ch"><span class="grow">' + h(ptgDay(x.tgl)) + '</span>' + (x.jawab === 'ok' && x.dari === 'klien' ? '<span class="gz-ic">' + icon('check') + 'Dijawab</span>' : '') +
+      (wait && can ? '<button type="button" class="icon-btn" aria-label="Tulis jawaban" onclick="window.ptgSay(this)">' + icon('message-square') + '</button><button type="button" class="icon-btn mf-ok" aria-label="Cek ini bagus" onclick="window.ptgReply(' + a + ')">' + icon('check') + '</button>' : '') + '</div>' +
+      '<form class="mf-sf hide" onsubmit="event.preventDefault();window.ptgReply(\'' + h(id) + '\',\'' + h(x.id) + '\',this.lastElementChild,this.firstElementChild.value)"><input class="input" maxlength="240" autocomplete="off" placeholder="Pesan untuk klien" aria-label="Jawaban"><button type="submit" class="btn btn-primary" aria-label="Kirim jawaban">' + icon('send') + '</button></form>' +
+      '<div class="ptg-n">' + num('berat', 'scale', 'kg') + num('pinggang', 'ruler', 'cm') + '</div>' +
+      '<div class="ptg-p"><span>' + icon('utensils') + PTG_LV[x.patuh - 1] + '</span><span class="ag-bar" aria-hidden="true">' + PTG_LV.map((y, i) => '<i' + (i < x.patuh ? ' class="on"' : '') + '></i>').join('') + '</span></div>' +
+      (x.tujuan.length ? '<div class="ptg-k">' + x.tujuan.map(g => '<span aria-label="' + h(g.t + ': ' + g.n + ' dari ' + g.d + ' hari') + '">' + icon(PTG_IC[g.j] || 'star') + '<b class="num">' + g.n + '<small>/' + g.d + '</small></b></span>').join('') + '</div>' : '') +
+      (x.kendala.length ? '<p class="ptg-x">' + x.kendala.map(k => '<span>' + icon(PTG_IC[k]) + h((K.find(y => y[0] === k) || ['', k])[1]) + '</span>').join('') + '</p>' : '') +
+      (x.catatan ? '<p class="ptg-q">' + h(x.catatan) + '</p>' : '') + (x.pesan ? '<p class="gz-ic ptg-a">' + icon('message-square') + h(x.pesan) + '</p>' : '') + '</div>';
+  }
+  function ptgHtml(id) {
+    const d = rgAdmin[id], p = d && d.pantau; if (!p || !p.boleh) return '';
+    const can = agCanWrite(), q = '\'' + h(id) + '\'', w = p.list.filter(x => x.dari === 'klien' && !x.jawab), last = p.list.slice(0, 1), top = w.length ? w : last, old = p.list.filter(x => top.indexOf(x) === -1);
+    const row = x => ptgCheck(id, x, p.list[p.list.indexOf(x) + 1], can);
+    const when = p.cek ? '<b class="num">' + p.cek.tiap + '<small>minggu</small></b><span class="gz-ic">' + icon(p.jatuh ? 'hourglass' : 'calendar') + (p.jatuh ? 'Menunggu klien' : h(ptgDay(p.next))) + '</span>' : '<b>Mati</b>';
+    return '<section class="ag-card open ptg"><div class="mf-ch">' + icon('activity') + '<b class="grow">Pantau</b>' + (w.length ? '<b class="num">' + w.length + '</b>' : '') + '</div><div class="ptg-2' + (top.length ? '' : ' solo') + '"><div>' +
+      (p.maju ? ptgWay(p.maju) : can ? '<button type="button" class="ptg-0" onclick="window.ptgTarget(' + q + ')">' + icon('target') + '<b>Isi sasaran</b>' + icon('plus') + '</button>' : '') +
+      '<div class="ptg-s">' + ptgHead('Tujuan harian', can && p.tujuan.length ? ptgAct('pencil', 'Ubah tujuan harian', 'window.ptgGoals(' + q + ')') : '') +
+      (p.tujuan.length ? '<div class="ptg-g n' + p.tujuan.length + '">' + p.tujuan.map(g => '<div class="ptg-t">' + ptgFace(g) + ptgDots(g, p.tik, p.hari) + '</div>').join('') + '</div>' : can ? '<button type="button" class="ptg-0 in" onclick="window.ptgGoals(' + q + ')">' + icon('list-checks') + '<b>Pilih tujuan</b>' + icon('plus') + '</button>' : '<p class="li-sub">Belum ada</p>') + '</div>' +
+      '<div class="ptg-s">' + ptgHead('Cek rutin', can ? ptgAct('plus', 'Catat cek rutin', 'window.ptgRecord(' + q + ')') : '') + (can ? '<button type="button" class="ptg-e" aria-label="Atur cek rutin" onclick="window.ptgSched(' + q + ')">' : '<div class="ptg-e">') + '<i>' + icon('calendar-sync') + '</i><span class="grow">' + when + '</span>' + (can ? icon('chevron-right') + '</button>' : '</div>') + '</div></div><div>' +
+      top.map(row).join('') + (old.length ? '<details class="mf-old"><summary>' + icon('history') + '<span class="grow">Sebelumnya</span><b class="num">' + old.length + '</b>' + icon('chevron-down') + '</summary>' + old.map(row).join('') + '</details>' : '') + '</div></div></section>';
+  }
+  const ptgWrap = id => '<div class="ptg-w" data-id="' + h(id) + '">' + ptgHtml(String(id)) + '</div>';
+  const ptgRgSet = window.rgSet;
+  window.rgSet = function (id) { ptgRgSet.apply(this, arguments); document.querySelectorAll('.ptg-w').forEach(function (e) { if (e.dataset.id === String(id)) setHTML(e, ptgHtml(String(id))); }); paintIcons(); };
+  window.ptgSay = function (b) { const f = b.closest('.ptg-c').querySelector('form'), off = f.classList.toggle('hide'); if (!off) f.firstElementChild.focus(); };
+  window.ptgReply = function (id, cek, b, pesan) {
+    if (pesan !== undefined && !pesan.trim()) { window.showToast('Tulis jawabannya dulu.'); return; }
+    const done = busy(b, '');
+    adminCall('replyNutCheckin', id, cek, pesan === undefined ? { ok: true } : { pesan: pesan }).then(function (r) { done(); rgTake(id, r); window.showToast('Jawaban terkirim ke klien.'); }, function (err) { done(); window.showToast(waitErr(err)); });
+  };
+  window.ptgTarget = function (id) { rgv.id = String(id); window.rgeOpen('sasaran'); };
+
+  // Lembar kecil ini kembali ke halaman Rencana gizi bila dibuka dari sana.
+  let ptgRet = '';
+  function ptgFrom(id) { ptgRet = ui.sheetOn && !$('sheet-rgv').classList.contains('hide') ? String(id) : ''; }
+  const ptgCloseBase = window.closeModal;
+  window.closeModal = function () {
+    if (ptgRet && ui.sheetOn && (!$('sheet-gzx').classList.contains('hide') || !$('sheet-ptf').classList.contains('hide'))) { const id = ptgRet; ptgRet = ''; window.rgOpen(id); return; }
+    ptgRet = '';
+    ptgCloseBase.apply(this, arguments);
+  };
+  // ── Pilih tujuan: ketuk ikon, atur angka, atau tulis sendiri ──
+  let ptt = null;
+  window.ptgGoals = function (id) { ptgFrom(id); ptt = { id: id, def: rgAdmin[id].pantau.def.tujuan, l: rgAdmin[id].pantau.tujuan.map(g => Object.assign({}, g)) }; pttDraw(); };
+  function pttDraw(keep) {
+    const full = ptt.l.length >= 3, on = k => ptt.l.some(g => g.j === k), y = keep ? $('gzx-body').scrollTop : 0;
+    const rows = ptt.l.map(function (g, i) {
+      const d = ptt.def.find(x => x.k === g.j), b = (ic, s, t) => '<button type="button" class="icon-btn" aria-label="' + t + ' ' + d.n.toLowerCase() + '"' + (g.v + s < d.min || g.v + s > d.max ? ' disabled' : '') + ' onclick="window.pttV(' + i + ',' + s + ')">' + icon(ic) + '</button>';
+      return '<div class="mf-ru"><i>' + icon(PTG_IC[g.j]) + '</i>' + (d ? '<b class="grow">' + d.n + '</b><div class="mg-st">' + b('minus', -d.st, 'Kurangi') + '<span class="num"><b>' + (d.maks && g.v ? '≤' : '') + rgD(g.v) + '</b> ' + d.u + '</span>' + b('plus', d.st, 'Tambah') + '</div>'
+        : '<input class="input grow" maxlength="40" autocomplete="off" placeholder="Tulis tujuan" aria-label="Tujuan sendiri" value="' + h(g.teks) + '" oninput="window.pttT(' + i + ',this.value)"><button type="button" class="icon-btn" aria-label="Hapus tujuan ini" onclick="window.pttX(' + i + ')">' + icon('x') + '</button>') + '</div>';
+    }).join('');
+    gzxOpen('Tujuan harian', '<div class="mf-tl ptt">' + ptt.def.map(d => '<button type="button" aria-pressed="' + on(d.k) + '"' + (full && !on(d.k) ? ' disabled' : '') + ' onclick="window.pttTap(\'' + d.k + '\')">' + icon(PTG_IC[d.k]) + '<span>' + d.n + '</span></button>').join('') +
+      '<button type="button" class="own"' + (full ? ' disabled' : '') + ' onclick="window.pttOwn()">' + icon('pencil') + '<span>Tulis sendiri</span></button></div>' + (rows ? '<div class="mf-rl">' + rows + '</div>' : ''), rgB('btn-primary btn-lg btn-block', '', 'Simpan · ' + ptt.l.length + '/3', 'window.pttSave(this)', 'ptt-ok'));
+    $('gzx-body').scrollTop = y;
+  }
+  window.pttTap = function (k) { const i = ptt.l.findIndex(g => g.j === k); if (i !== -1) ptt.l.splice(i, 1); else { const o = rgAdmin[ptt.id].pantau.tujuan.find(g => g.j === k); ptt.l.push(o ? Object.assign({}, o) : { j: k, v: ptt.def.find(d => d.k === k).v }); } pttDraw(true); };
+  window.pttOwn = function () { ptt.l.push({ j: 'sendiri', teks: '' }); pttDraw(true); const e = $('gzx-body').querySelectorAll('.mf-ru input'); if (e.length) e[e.length - 1].focus(); };
+  window.pttV = function (i, s) { ptt.l[i].v += s; pttDraw(true); };
+  window.pttT = function (i, v) { ptt.l[i].teks = v; };
+  window.pttX = function (i) { ptt.l.splice(i, 1); pttDraw(true); };
+  window.pttSave = function (b) { const id = ptt.id; if (ptt.l.some(g => g.j === 'sendiri' && !g.teks.trim())) { window.showToast('Tulis tujuannya dulu.'); return; } rgSend(b, 'Menyimpan…', id, 'tujuan', ptt.l, function () { window.showToast('Tujuan harian disimpan.'); window.closeModal(); }); };
+  // ── Seberapa sering cek rutin ──
+  let pts = null;
+  window.ptgSched = function (id) { ptgFrom(id); const p = rgAdmin[id].pantau, c = p.cek; pts = { id: id, tiap: c ? c.tiap : 2, on: true, mulai: c ? c.mulai : '', auto: !c, hari: p.hari }; ptsDate(); ptsDraw(); };
+  function ptsDate() { if (pts.auto) pts.mulai = ptgBack([pts.hari, -7 * pts.tiap]); }
+  function ptsDraw() {
+    const t = (n, x) => '<button type="button" aria-pressed="' + (n ? pts.on && pts.tiap === n : !pts.on) + '" onclick="window.ptsTap(' + n + ')">' + x + '</button>';
+    gzxOpen('Cek rutin', '<div class="mf-tl pts" role="group" aria-label="Setiap berapa minggu">' + t(0, icon('bell-off') + '<span>Mati</span>') + [1, 2, 4].map(n => t(n, '<b class="num">' + n + '</b><span>minggu</span>')).join('') + '</div>' +
+      (pts.on ? '<label class="ag-big solo pts-d" for="pts-d"><span class="k">Cek pertama</span><span class="v"><input id="pts-d" type="date" value="' + h(pts.mulai) + '" onchange="window.ptsD(this.value)"></span></label>' : ''), rgB('btn-primary btn-lg btn-block', '', 'Simpan', 'window.ptsSave(this)', 'pts-ok'));
+  }
+  window.ptsTap = function (n) { pts.on = !!n; if (n) { pts.tiap = n; ptsDate(); } ptsDraw(); };
+  window.ptsD = function (v) { pts.mulai = v; pts.auto = false; };
+  window.ptsSave = function (b) { const x = pts; rgSend(b, 'Menyimpan…', x.id, 'cek', x.on ? { tiap: x.tiap, mulai: x.mulai } : null, function () { window.showToast(x.on ? 'Cek rutin menyala.' : 'Cek rutin dimatikan.'); window.closeModal(); }); };
 })();
 </script>

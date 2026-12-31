@@ -41,6 +41,7 @@
     else if (kind === 'makan') window.navigate('public-food');
     else if (kind === 'gizi-data') window.openNutOnb();
     else if (kind === 'asesmen') window.agMineOpen();   // Fase AT
+    else if (kind === 'cekgizi') window.ptgMineOpen();
     else if (kind === 'pr') window.openTaskDone(ref);
     else if (kind === 'booking') window.handleFabClick();
     else if (kind === 'nilai') { const el = $('pub-feedback-slot'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
@@ -100,7 +101,7 @@
     // Desktop (Fase Y): kartu nilai sesi pindah ke kolom kanan supaya dua kolom sama tinggi (tanpa ruang kosong besar).
     const fbSlot = '<div id="pub-feedback-slot">' + feedbackCardHtml() + '</div>', deskNow = window.deskIs && window.deskIs();
     if (!deskNow) html += fbSlot;
-    html += '<div class="px-stack" style="gap:10px" id="pub-todo">' + todoHtml() + '</div></div><div class="px-col">';
+    html += '<div class="px-stack" style="gap:10px" id="pub-todo">' + todoHtml() + '</div><div class="px-stack" style="gap:10px" id="pub-goals">' + ptgGoalsHtml() + '</div></div><div class="px-col">';
     html += '<div class="card" id="pub-weekx">' + weekStripHtml() + '</div>';
     if (deskNow) html += fbSlot;
     // Kartu paket: sisa sesi + status perpanjangan (peringatan sisa sedikit, menunggu konfirmasi, sudah diperpanjang) + tagihan.
@@ -370,6 +371,7 @@
     const jr = $('pub-journey'); if (jr) setHTML(jr, journeyHeroHtml());
     const mo = $('pub-moments'); if (mo) setHTML(mo, momentsCardHtml());
     const td = $('pub-todo'); if (td) setHTML(td, todoHtml());
+    ptgPaint();
     const wk = $('pub-weekx'); if (wk) setHTML(wk, weekStripHtml());
     if (window.currentView === 'public-more' && $('pub-athlete')) renderPublicMore();
     if (ui.mode === 'public') renderTopbarActions();
