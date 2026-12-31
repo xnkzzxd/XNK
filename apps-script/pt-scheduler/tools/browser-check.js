@@ -1056,7 +1056,7 @@ async function contrastReport(page) {
       await page.reload(); await wait(page, 1800);
       const tabs = () => page.evaluate(() => Array.from(document.querySelectorAll(window.innerWidth < 768 ? '#tabbar button' : '#sidebar button')).filter(b => b.getClientRects().length).map(b => b.textContent.trim()).filter(t => t && t !== 'Keluar').join('|'));
       const home = await page.evaluate(() => ({ view: window.currentView, todo: Array.from(document.querySelectorAll('.gzh-t[data-t]')).map(b => b.dataset.t).join() }));
-      check(home.view === 'dashboard' && home.todo === 'isi' && /Dashboard\|Jadwal\|Klien\|Menu\|Profil/.test(await tabs()), label + ': the dietitian lands on a Dashboard with the form to check, and has five pages');
+      check(home.view === 'dashboard' && home.todo === 'isi' && (vp.width < 768 ? /Dashboard\|Jadwal\|Klien\|Menu\|Profil/ : /Dashboard\|Jadwal\|Klien\|Menu\|Keuangan\|Profil/).test(await tabs()), label + ': the dietitian lands on a Dashboard with the form to check, and has every page (Keuangan sits in Profil on a phone)');
       await fits(page, 'dietitian Dashboard'); await shot(page, 'dietisien-dashboard-' + label);
       await page.click('.gzh-t[data-t="isi"]'); await wait(page, 1500);
       check(await visible(page, '#sheet-ag') || await visible(page, '#sheet-agv'), label + ': the task opens the assessment');
