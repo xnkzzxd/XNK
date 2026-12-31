@@ -341,7 +341,7 @@ function _clientSignalsCalc_(ctx, today) {
     if (ctx.lowRating && ctx.lowRating[m.id]) flags.push('rating-rendah');
     byId[m.id] = { lastDone: lastDone, weeks: weeks, weightDelta: weightDelta, flags: flags };
     if (held) byId[m.id].held = true;
-    if (!held && (total === 0 || rem > 0)) {
+    if (!held && !m.giziOnly && (total === 0 || rem > 0)) {
       aktif++;
       if (lastDone && _insDays_(lastDone, today) <= 14) konsisten++;
     }
@@ -374,7 +374,7 @@ function _clientSignals_(now) {
   const cutoff = _addDaysIso_(today, -14);
   _readSheetRows_('SessionRatings', _ratingFromRow_, null).forEach(function(r) { if (r.bintang > 0 && r.bintang <= 3 && String(r.tanggal) >= cutoff) lowRating[r.memberId] = true; });
   return _clientSignalsCalc_({
-    members: rows.map(function(r) { return { id: String(r[0]).trim(), total: parseInt(sanitizeValue(r[8])) || 10, used: parseInt(sanitizeValue(r[9])) || 0, joined: _insIsoFromDmy_(sanitizeValue(r[4])) }; }),
+    members: rows.map(function(r) { return { id: String(r[0]).trim(), total: _giziOnly_(r) ? 0 : parseInt(sanitizeValue(r[8])) || 10, giziOnly: _giziOnly_(r), used: parseInt(sanitizeValue(r[9])) || 0, joined: _insIsoFromDmy_(sanitizeValue(r[4])) }; }),
     sessions: _getSchedulesAll_().map(function(s) { return { memberId: String(s.memberId).trim(), date: _wibDate_(s.start), done: String(s.status || '').toLowerCase() === 'completed' }; }),
     weights: weights, overdue: overdue, renewal: renewal, lowRating: lowRating, inactiveDays: _inactiveDays_(),
     holds: _holdMapToday_()   // Fase AD1
@@ -405,11 +405,12 @@ function _coachTodoCalc_(ctx) {
   const out = [];
   const add = function(o) { out.push(Object.assign({ sub: '', act: '', danger: false, ref: '' }, o, { id: o.kind + (o.ref ? ':' + o.ref : '') })); };
   const total = Number(ctx.total) || 0, rem = Number(ctx.remaining) || 0;
-  const live = total === 0 || rem > 0;   // masih punya sisa sesi (atau paket tanpa batas)
+  const live = (total === 0 && !ctx.giziOnly) || rem > 0;   // masih punya sisa sesi (atau paket tanpa batas)
   const today = String(ctx.today || '');
-  if (ctx.renewal) add({ kind: 'perpanjang', title: 'Minta perpanjang paket', sub: ctx.renewal.packageName || '', act: 'Tinjau', ref: String(ctx.renewal.id || '') });
+  if (ctx.renewal) add({ kind: 'perpanjang', title: 'Minta perpanjang paket', sub: _pktName_(ctx.renewal), act: 'Tinjau', ref: String(ctx.renewal.id || '') });
   else if (total > 0 && rem <= 0) add({ kind: 'paket', title: 'Paket habis', sub: 'Tawarkan perpanjang', act: 'WA', danger: true });
   else if (total > 0 && rem <= COACH_TODO.renewAt && !ctx.hasUpcoming) add({ kind: 'paket', title: 'Sisa ' + rem + ' sesi', sub: 'Tawarkan perpanjang', act: 'WA' });
+  if (!ctx.renewal && ctx.gizi && ctx.gizi.sisa <= TODO_RENEW_GIZI && ctx.gizi.sisa >= -14) add({ kind: 'paket', title: ctx.gizi.sisa < 0 ? 'Paket gizi berakhir' : 'Paket gizi hampir berakhir', sub: 'Tawarkan perpanjang', act: 'WA', danger: ctx.gizi.sisa < 0, ref: 'gizi' });
   if (ctx.flag && ctx.sessionToday) add({ kind: 'catatan', title: String(ctx.flag), sub: 'Ada sesi hari ini', act: 'Lihat', danger: true });
   if (ctx.health === 'review') add({ kind: 'kesehatan', title: 'Tinjau form kesehatan', sub: 'Klien sudah mengisi', act: 'Tinjau' });
   if (ctx.overdueTasks > 0) add({ kind: 'pr', title: ctx.overdueTasks + ' PR lewat tenggat', act: 'Lihat', danger: true });

@@ -19,7 +19,7 @@ const PUBLIC = [
   'sanitizeValue', 'escapeHtmlTelegram',
 ];
 const ADMIN = [
-  'saveDietitian', 'setDietitianActive', 'setMemberDietitian', 'requestNutAssessment', 'saveNutAssessment', 'previewNutPlan', 'saveNutPlan', 'shareNutSlides', 'previewNutMenu', 'getNutMenuTemplates', 'saveNutMenuTemplate', 'getNutFoods', 'saveNutFood', 'replyNutSwap', 'saveNutCheckin', 'replyNutCheckin',   // Fase AT
+  'saveDietitian', 'setDietitianActive', 'setMemberDietitian', 'addGiziPackage', 'updateGiziPackage', 'requestNutAssessment', 'saveNutAssessment', 'previewNutPlan', 'saveNutPlan', 'shareNutSlides', 'previewNutMenu', 'getNutMenuTemplates', 'saveNutMenuTemplate', 'getNutFoods', 'saveNutFood', 'replyNutSwap', 'saveNutCheckin', 'replyNutCheckin',   // Fase AT
   'setAdminLanguage', 'setCoachCurrency', 'setCoachTimeZone', 'setCoachCountry', 'setCoachOnline',
   'getPasskeys', 'addPasskey', 'removePasskey',   // T-3700
   'checkAdminSession', 'changeAdminPin', 'getAdminBootstrap', 'getAdminExtras', 'getAdminMore', 'getClientBundle', 'getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'getClientFoodLog',
@@ -76,7 +76,7 @@ const API_FUNCTIONS = [...PUBLIC_API, ...ADMIN, ...MEMBER];
 // (tests/readonly.test.js). WRITE is refused while read-only is on (_readonlyGate_ via _apiWrites_ in Api.gs);
 // READ_OK keeps working: reads, login, PIN change, device push settings, "seen" markers, tests sends, Pusat/relay calls.
 const WRITE = [
-  'saveDietitian', 'setDietitianActive', 'setMemberDietitian', 'requestNutAssessment', 'saveNutAssessment', 'submitMyNutAssessment', 'saveNutPlan', 'shareNutSlides', 'saveNutMenuTemplate', 'saveNutFood', 'replyNutSwap', 'saveNutCheckin', 'replyNutCheckin',   // Fase AT
+  'saveDietitian', 'setDietitianActive', 'setMemberDietitian', 'addGiziPackage', 'updateGiziPackage', 'requestNutAssessment', 'saveNutAssessment', 'submitMyNutAssessment', 'saveNutPlan', 'shareNutSlides', 'saveNutMenuTemplate', 'saveNutFood', 'replyNutSwap', 'saveNutCheckin', 'replyNutCheckin',   // Fase AT
   'setCoachCurrency', 'setCoachTimeZone', 'setCoachCountry', 'setCoachOnline', 'setAdminLanguage', 'setMyLanguage',
   'setCoachPin', 'setCoachEmail', 'setMemberCoach', 'assignClientsToCoach', 'rejectCoachChange',
   // public

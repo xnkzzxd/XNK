@@ -159,7 +159,7 @@ function _ptgForAdmin_(row, parts, names) {
 /** Part `pantau` portal; null bila tidak ada apa-apa. */
 function _ptgForClient_(row) {
   if (!_giziOn_()) return null;
-  const id = String(row[0]).trim(), p = _rgOf_(id), today = _todayWib_(), goals = p.tujuan && p.tujuan.isi || [], cfg = p.cek && p.cek.isi || null, cek = _ptgChecks_(id);
+  const id = String(row[0]).trim(), p = _rgOf_(id), today = _todayWib_(), off = _pkzOver_(id), goals = !off && p.tujuan && p.tujuan.isi || [], cfg = !off && p.cek && p.cek.isi || null, cek = _ptgChecks_(id);
   const due = _ptgDue_(cfg, cek.length ? cek[0].tgl : '', today), said = cek.filter(function(x) { return x.jawab && x.dari === 'klien'; })[0];
   const maju = goals.length || cfg || cek.length ? _ptgProgress_(id, p.sasaran && p.sasaran.isi, today) : null;
   const balas = said && String(said.jawabAt).slice(0, 10) >= _addDaysIso_(today, -PTG.balasHari) ? { tgl: said.tgl, jawab: said.jawab, pesan: said.pesan, name: _rgNames_()[said.oleh] || '' } : null;
@@ -291,10 +291,10 @@ function _ptgPushPlan_(parts) {
     return c && _ptgDue_(c, '', today).jatuh === today;
   });
   if (!due.length) return [];
-  const idx = _rmdMemberIndex_(), off = _ptgOff_(due, 'makan-cek-rutin');
+  const idx = _rmdMemberIndex_(), off = _ptgOff_(due, 'makan-cek-rutin'), pkz = _pkzAll_();
   return due.filter(function(id) {
     const cek = _ptgChecks_(id);
-    return !off[id] && _ptgDue_(all[id].cek.isi, cek.length ? cek[0].tgl : '', today).jatuh === today;
+    return !off[id] && !_pkzOver_(id, pkz) && _ptgDue_(all[id].cek.isi, cek.length ? cek[0].tgl : '', today).jatuh === today;
   }).map(function(id) {
     return { target: 'm:' + id, kind: 'makan-cek-rutin', slot: today, title: 'Cek rutin gizi', body: _kabarNamed_('Waktunya cek rutin, sekitar 1 menit', idx[id].name), url: _notifUrl_('cekgizi'), tag: 'cek-gizi' };
   });

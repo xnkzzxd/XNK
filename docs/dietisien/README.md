@@ -74,7 +74,18 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 - [x] **T-3874** Screens: part `65-tujuan-dan-cek-rutin.part`, theme `47-tujuan-dan-cek-rutin.part`, sheet `#sheet-ptf` (check-in form), prefixes `ptg` / `ptf` / `ptt` / `pts`. Client: Hari ini and Makan. Staff: card Pantau in the Gizi tab (dietitian) and in Rencana gizi (owner, coach).
 - [x] **T-3875** Owner's OK on the screenshots, merge (PR 460), engine v73 (31 Dec 2026, owner's account only).
 
+## Tasks (wave 6, part 1: packages)
+
+- [x] **T-3880** `src/PaketGizi.gs`: a client can hold a training package and a nutrition package at once. PriceList column `Jenis` (`gizi`), sheet `PaketGizi` (one row per bought package, with dietitian, start, end, consultations). It ends on its end date; the written meal plan stays 7 more days (`tenggang`), then the automatic menu returns. Renewing early starts after the current one.
+- [x] **T-3881** Buying: `requestRenewal(…, gizi)` and `registerNewClient({gizi})` take `{packageId, dietitianId}`; the package starts only when the owner approves (`decideRenewal`), the training package is left alone. Nutrition-only clients cannot book training.
+- [x] **T-3882** One picker for register, renew and the package page: part `66-pilih-paket.part`, theme `48-pilih-paket.part`, prefix `bp`: Latihan / Gizi, category tabs and cards, coach or dietitian with photo, summary with one total. For every coach; the Gizi choice needs `DIETISIEN_ENABLED`, an active dietitian and an active nutrition package.
+- [x] **T-3883** Panel: package kind in Paket & Harga, nutrition block on the client page (`#gzpk`), request card with both packages, photo and short profile per dietitian. Landing (`LandingScript.html`): the same choice in step 2 (`reg…`), tab Gizi in the prices.
+- [ ] **T-3884** Owner's OK on the screenshots, merge, engine deploy.
+- [ ] Next parts: booking a consultation, the dietitian's pay (fixed amount per package, bundles), Jadwal and Keuangan in the dietitian login.
+
 ## Rules for the code
+
+- A nutrition package never goes into MemberData's package columns: code that lists packages for training skips `jenis === 'gizi'`, code that needs the client's nutrition package uses `_pkzOf_` / `member.gizi`.
 
 - Check-in answers and goals are nutrition data: a push only says that a check-in is due, was sent or was answered, never a number or a message text.
 
@@ -96,5 +107,5 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 - A new function for dietitians joins `GIZI_FNS` and gets a case in `tests/dietisien.test.js`.
 - `window.dietitians === null` means the feature is off: draw nothing.
 
-Tests: `tests/dietisien.test.js`, `tests/rencana-gizi.test.js`, `tests/menu-gizi.test.js`, `tests/makanan-gizi.test.js`, browser-check sections "Dietisien dan asesmen gizi", "Rencana gizi" and "Rencana makan".
+Tests: `tests/dietisien.test.js`, `tests/rencana-gizi.test.js`, `tests/menu-gizi.test.js`, `tests/makanan-gizi.test.js`, `tests/paket-gizi.test.js`, browser-check sections "Dietisien dan asesmen gizi", "Rencana gizi", "Rencana makan" and "Pilih paket".
 Demo: `?dietisien` (owner), `?dietisienlogin` (dietitian), `?klien&dietisien` (client with a waiting form).

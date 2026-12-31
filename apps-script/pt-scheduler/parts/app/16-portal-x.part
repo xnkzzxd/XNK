@@ -46,7 +46,7 @@
     else if (kind === 'booking') window.handleFabClick();
     else if (kind === 'nilai') { const el = $('pub-feedback-slot'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     else if (kind === 'evaluasi') window.openPackageEval();
-    else if (kind === 'perpanjang') window.openRenewSheet();
+    else if (kind === 'perpanjang') window.openRenewSheet('', ref === 'gizi' ? 'gizi' : '');
     else if (kind === 'tagihan') window.kpGo();
   };
 
@@ -80,6 +80,8 @@
     const mine = window.schedules.filter(s => String(s.memberId) === String(me.id));
     const next = mine.filter(s => !isDone(s) && new Date(s.end || s.start) > new Date()).sort(byStart)[0];
     let html = pxHead('Hari ini', fmtDate(new Date())) + '<div class="px-band gfx-kontur"><p class="px-date">' + h(fmtDate(new Date())) + '</p></div><div class="px-col">';
+    if (bpGiziOnly() && !next) html += bpGiziCard(me, true);
+    else {
     html += '<section class="card-ink gfx-geo next-x px-hang" id="pub-next-session-card"' + (next ? ' data-start="' + h(next.start) + '"' : '') + '>' +
       '<div class="ih-head"><span class="ih-eyebrow">Sesi berikutnya</span>' + (next ? statusInfo(next).pill : '') + '</div>';
     const calBtn = next ? '<button type="button" class="btn btn-on-ink-ghost nx-ico" id="pub-next-cal" onclick="window.openAddToCalendar([\'' + h(next.id) + '\'])" aria-label="Tambah ke kalender">' + icon('calendar-plus') + '</button>' : '';
@@ -96,6 +98,7 @@
         '<button type="button" class="btn btn-on-ink-ghost" onclick="window.navigate(\'calendar\')">' + icon('calendar-days') + 'Jadwal</button></div>';
     }
     html += '</section>';
+    }
     html += window.myHoldCardHtml();   // Fase AD1: cuti / permintaan cuti
     html += window.kabarCardHtml();   // Fase AS: tawaran pengingat (hilang sesudah dijawab)
     // Desktop (Fase Y): kartu nilai sesi pindah ke kolom kanan supaya dua kolom sama tinggi (tanpa ruang kosong besar).
@@ -105,10 +108,11 @@
     html += '<div class="card" id="pub-weekx">' + weekStripHtml() + '</div>';
     if (deskNow) html += fbSlot;
     // Kartu paket: sisa sesi + status perpanjangan (peringatan sisa sedikit, menunggu konfirmasi, sudah diperpanjang) + tagihan.
-    html += '<section class="card-ink gfx-kontur" id="pub-pack-card"><div class="ih-head"><span class="ih-eyebrow">' + h(me.packageName || 'Paket') + '</span>' +
+    if (!bpGiziOnly()) html += '<section class="card-ink gfx-kontur" id="pub-pack-card"><div class="ih-head"><span class="ih-eyebrow">' + h(me.packageName || 'Paket') + '</span>' +
       '<button type="button" class="link-btn" style="color:inherit" onclick="window.navigate(\'public-pack\')">Paket saya' + icon('chevron-right') + '</button></div>' +
       (total ? '<p style="font-size:var(--fs-2xl);font-weight:800;letter-spacing:-0.02em;margin-top:8px">Sisa <span id="pub-dash-remaining">' + rem + '</span> dari <span id="pub-dash-total">' + total + '</span> sesi</p>' : '') +
       '<div id="pub-renew-slot">' + renewNoticeHtml(rem, total) + '</div><div id="pub-bill-slot"></div></section>';
+    if (me.gizi && !bpGiziOnly()) html += bpGiziCard(me, true);
     html += '<div class="card hide" id="pub-today-wl"></div></div>';
     setHTML(el, '<div class="px-wrap px-stack px-2col">' + html + '</div>');
     renderTodayWorkout(); renderBillSlot();
@@ -225,7 +229,7 @@
     const n = window.myNutrition, t = n && n.target, eaten = n && n.log && n.log.totals ? n.log.totals.kal : 0;
     const tile = (kind, ic, title, sub, ink) => '<button type="button" class="px-tile' + (ink ? ' ink' : '') + '" onclick="window.clientQuick(\'' + kind + '\')">' + icon(ic) + '<b>' + h(title) + '</b><span>' + h(sub) + '</span></button>';
     setHTML('quick-client-body', '<div class="px-tiles">' +
-      tile('booking', 'calendar-plus', 'Booking sesi', total ? 'Sisa ' + rem + ' sesi' : 'Pilih hari dan jam', true) +
+      (bpGiziOnly() ? '' : tile('booking', 'calendar-plus', 'Booking sesi', total ? 'Sisa ' + rem + ' sesi' : 'Pilih hari dan jam', true)) +
       tile('workout', 'dumbbell', 'Mulai latihan', w && w.next ? 'Berikutnya: ' + w.next : 'Rutinitas atau kosong') +
       (nutTabOn() ? tile('food', 'utensils', 'Catat makan', t && t.ok ? 'Sisa ' + Math.max(0, Math.round(t.kal - eaten)) + ' kkal' : 'Buku harian makan') : '') +
       tile('measure', 'scale', 'Catat ukuran', 'Berat dan lingkar badan') + '</div>' +
@@ -254,41 +258,14 @@
     if (!el || !window.publicLoggedMember) return;
     setHTML(el, pxHead('Rencana makan', 'Target, menu, belanja, dan angka tubuh') + '<div id="pub-plan-pane">' + makanInner('plan') + '</div>');
   };
-  // ── Paket saya: paket aktif, sisa sesi, status perpanjangan, tagihan ──
-  window.renderPublicPack = function () {
-    const el = $('view-public-pack'), me = window.publicLoggedMember;
-    if (!el || !me) return;
-    const total = Number(me.totalSessions) || 0, used = Number(me.usedSessions) || 0, rem = Math.max(0, total - used);
-    const r = window.myRenewal, wait = r && r.status === 'menunggu';
-    const rp = n => curIdr() ? 'Rp ' + String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : fmtCur(n);
-    let html = pxHead('Paket saya', '') + '<div class="px-band gfx-kontur"></div><div class="px-col"><section class="card-ink gfx-geo px-hang" id="pack-hero"><span class="ih-eyebrow">Paket aktif</span>' +
-      '<p style="font-size:var(--fs-2xl);font-weight:800;letter-spacing:-0.02em;margin-top:6px;max-width:calc(100% - 72px)">' + h(me.packageName || 'Belum ada paket') + '</p>';
-    if (total) html += '<p style="margin-top:14px;font-weight:700"><span class="num" style="font-size:var(--fs-3xl);font-weight:800">' + rem + '</span> dari ' + total + ' sesi tersisa</p>' +
-      '<div class="px-bar" style="margin-top:10px"><i style="display:block;height:100%;width:' + Math.round(used / total * 100) + '%"></i></div>' +
-      '<p class="li-sub" style="margin-top:8px">' + used + ' sesi sudah dijalani' + (rem <= 2 ? (rem ? ' · sisa sedikit' : ' · kuota habis') : '') + '</p>';
-    else if (me.packageName) html += '<p class="li-sub" style="margin-top:10px">Paket tanpa batas jumlah sesi.</p>';
-    html += '<div class="nx-actions">' + (wait ? '<button type="button" class="btn btn-on-ink" onclick="window.renewResend()">' + icon('message-circle') + 'Kirim ulang WA</button>'
-      : '<button type="button" class="btn btn-on-ink" id="pack-renew" onclick="window.openRenewSheet()">' + icon('repeat') + 'Perpanjang</button>') +
-      '<button type="button" class="btn btn-on-ink-ghost" onclick="window.navigate(\'public-catalog\')">' + icon('package') + 'Paket lain</button></div></section>';
-    if (wait) html += '<div class="notice" id="pack-pending">' + icon('clock') + '<div class="grow"><p class="li-title">Menunggu konfirmasi</p><p class="li-sub">' + h(r.packageName || 'Paket') + ' sudah diminta. Coach mengaktifkannya setelah pembayaran diterima.</p></div></div>';
-    else if (r && r.status === 'disetujui' && r.decidedAt && Date.now() - new Date(r.decidedAt).getTime() < 3 * 86400000)
-      html += '<div class="notice" id="pack-done">' + icon('check-circle-2') + '<div class="grow"><p class="li-title">Paket sudah diperpanjang</p><p class="li-sub">' + h(r.packageName || '') + '</p></div></div>';
-    html += '</div><div class="px-col">';
-    const bills = Array.isArray(window.myBills) ? window.myBills : [];
-    if (bills.length) html += '<div class="px-sec"><p class="px-eyebrow">Tagihan</p></div>' + window.kpPackHtml(bills);
-    html += '<div class="px-tiles"><button type="button" class="px-tile" onclick="window.navigate(\'calendar\')">' + icon('calendar-days') + '<b>Jadwal</b><span>Sesi mendatang dan selesai</span></button>' +
-      '<button type="button" class="px-tile" onclick="window.navigate(\'public-coaches\')">' + icon('dumbbell') + '<b>Coach</b><span>Profil, jam, chat</span></button></div></div>';
-    html += packDeskHtml(me);
-    setHTML(el, '<div class="px-wrap px-stack px-2col">' + html + '</div>');
-    paintIcons();
-  };
+  // Paket saya ada di part 66.
   // Desktop saja (disembunyikan di HP lewat .desk-x): paket lain sebagai kisi kecil + sesi terakhir, supaya halaman tidak kosong.
   function packDeskHtml(me) {
-    const pk = (window.priceListData || []).filter(p => p.aktif !== false && String(p.namaPaket) !== String(me.packageName || '')).slice(0, 6);
+    const pk = (window.priceListData || []).filter(p => p.aktif !== false && String(p.namaPaket) !== String(me.packageName || '') && !(me.gizi && String(p.id) === String(me.gizi.packageId))).slice(0, 6);
     const mine = (window.schedules || []).filter(s => String(s.memberId) === String(me.id));
     const past = mine.filter(s => isDone(s) || new Date(s.end || s.start) <= new Date()).sort((a, b) => new Date(b.start) - new Date(a.start)).slice(0, 8);
     return '<div class="px-col desk-x"><div class="card" id="pack-others"><div class="px-sec" style="margin-bottom:10px"><h3>Paket lain</h3><button type="button" class="link-btn" onclick="window.navigate(\'public-catalog\')">Lihat semua</button></div>' +
-      (pk.length ? '<div class="pk-mini-grid">' + pk.map(p => '<div class="pk-mini"><b class="truncate">' + h(p.namaPaket) + '</b><span class="li-sub">' + h(p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Sesi fleksibel') + '</span>' +
+      (pk.length ? '<div class="pk-mini-grid">' + pk.map(p => '<div class="pk-mini"><b class="truncate">' + h(p.namaPaket) + '</b><span class="li-sub">' + h(pkgSub(p)) + '</span>' +
         '<span class="num pk-mini-price">' + h(formatRp(p.harga)) + '</span><button type="button" class="btn btn-secondary btn-sm" data-pkg="' + h(String(p.id)) + '" onclick="window.pickCatalogPkg(this.getAttribute(\'data-pkg\'))">Pilih</button></div>').join('') + '</div>'
         : '<p class="li-sub">Belum ada paket lain.</p>') + '</div></div>' +
       '<div class="px-col desk-x"><div class="card" id="pack-recent"><div class="px-sec" style="margin-bottom:8px"><h3>Sesi terakhir</h3><span>' + mine.filter(s => isDone(s)).length + ' selesai</span></div>' +
@@ -687,36 +664,33 @@
 
   // ── Daftar lima langkah (Fase X, T-1910): nama → paket & coach (akun dibuat di sini) → jadwal pertama → tubuh & tujuan → form kesehatan.
   // Langkah 3–5 memakai layar yang sudah ada dan boleh "Nanti saja" (yang dilewati muncul di lonceng dan Tugas hari ini).
-  const regx = { step: 0, phone: '', name: '', goal: '', pkg: '', coach: '', resume: 0 };
-  const REG_T = ['', 'Nama', 'Paket & coach', 'Jadwal pertama', 'Tubuh & tujuan', 'Form kesehatan'];
-  window.regOpen = function (phone) {
-    Object.assign(regx, { step: 1, phone: phoneIn(phone || window._pendingPhone || ''), name: '', goal: '', pkg: '', coach: '', resume: 0 });
-    if (!regx.phone) { window.navigate('public-login'); return; }
+  const regx = { step: 0, phone: '', name: '', goal: '', resume: 0 };
+  const REG_T = ['', 'Nama', 'Paket', 'Jadwal', 'Tubuh & tujuan', 'Form kesehatan'];
+  // Dari halaman Paket (preId): nomor diketik di langkah 1 dan paketnya sudah terpilih.
+  window.regOpen = function (phone, preId) {
+    Object.assign(regx, { step: 1, phone: phoneIn(phone || window._pendingPhone || ''), ask: false, name: '', goal: '', resume: 0 });
+    regx.ask = !regx.phone;
+    if (regx.ask && !preId) { window.navigate('public-login'); return; }
+    bpStart('reg', preId);
     regDraw();
     openSheet('sheet-reg');
   };
   window.regClose = function () { regx.resume = 0; window.closeModal(); };
-  function regPkgs() { return (window.priceListData || []).filter(p => p && p.aktif !== false && !classFull(p)); }
   function regDraw() {
-    const st = regx.step, multi = !window.isSoloCoach() && window.coaches.length > 1;
+    const st = regx.step;
+    $('reg-x-foot').classList.add('hide'); $('sheet-reg').classList.remove('bp-wide');
     $('reg-x-title').textContent = 'Langkah ' + st + ' dari 5 · ' + REG_T[st];
     setHTML('reg-x-bar', [1, 2, 3, 4, 5].map(i => '<i' + (i <= st ? ' class="on"' : '') + '></i>').join(''));
     const later = n => '<button type="button" class="btn btn-ghost btn-block" id="reg-later" onclick="window.regGo(' + n + ')">Nanti saja</button>';
     let html = '';
     if (st === 1) {
-      html = '<p class="li-sub">Nomor +' + h(regx.phone.replace(/^\+/, '')) + ' belum terdaftar. Butuh sekitar satu menit.</p>' +
+      html = (regx.ask ? '<div class="field"><label class="label" for="reg-x-phone">Nomor WhatsApp</label><div class="input-affix"><span class="affix">+62</span><input class="input num" id="reg-x-phone" type="tel" autocomplete="tel-national" placeholder="8123456789" value="' + h(String(regx.phone).replace(/^\+?62/, '')) + '"></div></div>'
+          : '<p class="li-sub">Nomor +' + h(regx.phone.replace(/^\+/, '')) + ' belum terdaftar. Butuh sekitar satu menit.</p>') +
         '<div class="field"><label class="label" for="reg-x-name">Nama lengkap</label><input class="input" id="reg-x-name" type="text" autocomplete="name" maxlength="100" value="' + h(regx.name) + '"></div>' +
-        '<div class="field"><label class="label" for="reg-x-goal">Tujuan latihan</label><input class="input" id="reg-x-goal" type="text" maxlength="200" placeholder="Contoh: lebih bugar dan kuat" value="' + h(regx.goal) + '"></div>' +
+        '<div class="field"><label class="label" for="reg-x-goal">Tujuan</label><input class="input" id="reg-x-goal" type="text" maxlength="200" placeholder="Contoh: lebih bugar dan kuat" value="' + h(regx.goal) + '"></div>' +
         '<p class="err" id="reg-x-err" role="alert"></p><button type="button" class="btn btn-primary btn-lg btn-block" id="reg-x-next" onclick="window.regNext()">Lanjut</button>';
     } else if (st === 2) {
-      const list = regPkgs();
-      html = '<div class="stack" style="gap:8px" id="reg-x-pkgs">' + (list.length ? list.map(p =>
-        '<button type="button" class="bk-opt' + (String(p.id) === regx.pkg ? ' on' : '') + '" aria-pressed="' + (String(p.id) === regx.pkg) + '" data-id="' + h(String(p.id)) + '" onclick="window.regPick(\'pkg\',this.dataset.id)"><span class="grow" style="min-width:0"><b class="truncate" style="display:block">' + h(p.namaPaket) + '</b>' +
-        '<span class="li-sub">' + h((p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Fleksibel') + (p.durasi ? ' · ' + p.durasi : '')) + '</span></span><b class="num">' + h(formatRp(p.harga)) + '</b></button>').join('') : '<p class="li-sub">Belum ada paket yang bisa dipilih.</p>') + '</div>';
-      if (multi) html += '<div class="px-sec"><p class="px-eyebrow">Coach</p></div><div class="stack" style="gap:8px" id="reg-x-coaches">' + window.coaches.map(c =>
-        '<button type="button" class="bk-opt' + (String(c.id) === regx.coach ? ' on' : '') + '" aria-pressed="' + (String(c.id) === regx.coach) + '" data-id="' + h(String(c.id)) + '" onclick="window.regPick(\'coach\',this.dataset.id)"><b class="grow">' + h(c.name) + '</b></button>').join('') + '</div>';
-      html += '<p class="hint">Pembayaran dikonfirmasi coach lewat WhatsApp. Akun dibuat di langkah ini.</p><p class="err" id="reg-x-err" role="alert"></p>' +
-        '<div class="btn-row"><button type="button" class="btn btn-ghost btn-lg" onclick="window.regGo(1)">Kembali</button><button type="button" class="btn btn-primary btn-lg" id="reg-x-next" onclick="window.regNext()">Daftar</button></div>';
+      bpDraw(); return;   // pilih paket, orang, ringkasan (part 66)
     } else {
       const card = (ic, title, text, btn, fn) => '<section class="card-ink gfx-geo"><span class="ih-eyebrow">' + h(REG_T[st]) + '</span><p class="px-hero-t">' + h(title) + '</p><p class="li-sub" style="margin-top:8px;max-width:calc(100% - 72px)">' + h(text) + '</p>' +
         '<div class="nx-actions"><button type="button" class="btn btn-on-ink" id="reg-x-do" onclick="window.regDo(\'' + fn + '\')">' + icon(ic) + h(btn) + '</button></div></section>';
@@ -729,21 +703,22 @@
     paintIcons();
   }
   window.regGo = function (n) { const a = $('reg-x-name'); if (a) { regx.name = a.value; regx.goal = $('reg-x-goal').value; } regx.step = n; regDraw(); };
-  window.regPick = function (k, v) { regx[k] = String(v); regDraw(); };
   window.regNext = function () {
     const err = t => { $('reg-x-err').textContent = t; };
     if (regx.step === 1) {
       regx.name = $('reg-x-name').value.replace(/\s+/g, ' ').trim(); regx.goal = $('reg-x-goal').value.trim();
       if (!regx.name) { err('Nama wajib diisi.'); $('reg-x-name').focus(); return; }
-      if (!regx.goal) { err('Tulis tujuan latihan, singkat saja.'); $('reg-x-goal').focus(); return; }
+      if (!regx.goal) { err('Tulis tujuanmu, singkat saja.'); $('reg-x-goal').focus(); return; }
+      if (regx.ask) {
+        regx.phone = phoneIn($('reg-x-phone'));
+        if (String(regx.phone).replace(/\D/g, '').length < 10) { err('Nomor WhatsApp belum lengkap.'); $('reg-x-phone').focus(); return; }
+      }
       regx.step = 2; regDraw(); return;
     }
-    const multi = !window.isSoloCoach() && window.coaches.length > 1;
-    const p = regPkgs().find(x => String(x.id) === regx.pkg);
-    if (!p) { err('Pilih paket dulu.'); return; }
-    if (multi && !regx.coach) { err('Pilih coach dulu.'); return; }
-    const data = { name: regx.name, phone: regx.phone, goal: regx.goal, packageId: regx.pkg };
-    if (multi) data.coachId = regx.coach;
+    const b = bpOrder(), data = { name: regx.name, phone: regx.phone, goal: regx.goal, packageId: b.packageId };
+    if (b.coachId) data.coachId = b.coachId;
+    if (b.gizi) data.gizi = b.gizi;
+    const to = b.gizi ? window.coachWa('') : window.coachPhoneById(data.coachId);
     const done = busy($('reg-x-next'), 'Memproses…');
     publicCall('registerNewClient', data).then(function (res) {
       done();
@@ -752,16 +727,16 @@
         window.showToast('Nomor ini sudah terdaftar. Masuk dengan nomor yang sama.', 'info');
         window.navigate('public-login'); return;
       }
-      regx.wa = window.waUrl(window.coachPhoneById(data.coachId), 'Halo Coach, saya ' + data.name + ' ingin mendaftar PT.\n\n*Detail pendaftaran:*\nPaket: ' + p.namaPaket + (p.jumlahSesi ? ' (' + p.jumlahSesi + ' sesi)' : '') + '\nGoal: ' + data.goal + '\n\n*Total tagihan: ' + formatRp(p.harga) + '*\n\nMohon info nomor rekening pembayarannya ya Coach. Terima kasih!');
+      regx.wa = window.waUrl(to, 'Halo Coach, saya ' + data.name + ' ingin mendaftar.\n\n*Detail pendaftaran:*\n' + b.lines.join('\n') + '\nTujuan: ' + data.goal + '\n\n*Total tagihan: ' + formatRp(b.total) + '*\n\nMohon info nomor rekening pembayarannya ya Coach. Terima kasih!');
       _lsSet(MEMBER_TOKEN_KEY, res.token);
       window.setPublicMember(res.member);
       window.loadPublicData();
-      regx.step = 3; regDraw();
+      regx.step = b.packageId ? 3 : 4; regDraw();   // gizi saja: belum ada sesi untuk dijadwalkan
     }).catch(function (e) {
       done();
       // Fase AF: coach sudah penuh menurut paketnya. Tanpa akun; ajak menghubungi coach lewat WhatsApp.
       if (/Coach sedang penuh/.test(String(e && e.message || ''))) {
-        const wa = window.waUrl(window.coachPhoneById(data.coachId), 'Halo Coach, saya ' + data.name + ' ingin mendaftar PT (paket ' + p.namaPaket + '). Apakah masih ada tempat?');
+        const wa = window.waUrl(to, 'Halo Coach, saya ' + data.name + ' ingin mendaftar (paket ' + b.name + '). Apakah masih ada tempat?');
         setHTML('reg-x-err', '<span>Coach sedang penuh, jadi pendaftaran belum bisa dibuat. Tanyakan tempat kosong langsung ke coach.</span>' +
           (wa ? ' <a class="btn btn-primary btn-block" style="margin-top:10px" href="' + h(wa) + '" target="_blank" rel="noopener">' + icon('message-circle') + ' Hubungi coach via WhatsApp</a>' : ''));
         return;

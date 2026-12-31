@@ -546,6 +546,13 @@
     props.DIETISIEN_ENABLED = 'true';
     var gz = seed('saveDietitian', token, { name: 'Rani Kusuma', title: 'S.Gz, RD', phone: '6281200006666' });
     if (gz) {
+      // Gelombang 6: dua dietisien, paket gizi di daftar harga, Sari memegang paket gizi di samping paket latihan.
+      seed('saveDietitian', token, { id: gz.id, name: 'Rani Kusuma', title: 'S.Gz, RD', phone: '6281200006666', bio: 'Diabetes, kolesterol, dan turun berat badan.' });
+      seed('saveDietitian', token, { name: 'Bagas Wirawan', title: 'S.Gz', phone: '6281200005555', bio: 'Gizi olahraga dan naik massa otot.' });
+      var pz = seed('savePackage', token, { namaPaket: 'Meal Plan + Konsultasi', kategori: 'premium', harga: 1500000, jumlahSesi: 4, durasi: '1 Bulan', deskripsi: 'Rencana makan sendiri, dibahas lewat video call.', benefit: ['Rencana makan 7 hari', 'Cek rutin', 'Chat dietisien'], jenis: 'gizi', aktif: true });
+      seed('savePackage', token, { namaPaket: 'Meal Plan', kategori: 'premium', harga: 400000, jumlahSesi: '', durasi: '1 Bulan', deskripsi: 'Rencana makan yang ditulis dietisien.', benefit: ['Rencana makan 7 hari', 'Daftar belanja'], jenis: 'gizi', aktif: true });
+      var pzId = pz && (pz.id || pz.package && pz.package.id);
+      if (pzId) ['PT-1', 'PT-2'].forEach(function (id) { seed('addGiziPackage', token, id, { packageId: pzId, dietitianId: gz.id }); });
       seed('setCoachPin', token, gz.id, '654321');
       ['PT-1', 'PT-2', 'PT-3'].forEach(function (id) { seed('setMemberDietitian', token, id, gz.id); });
       seed('saveNutAssessment', token, 'PT-2', { consent: 'lisan', done: true, note: 'Suka makan malam lewat jam 9. Mulai dari mengganti minuman manis.', data: { lahir: '1991-04-12', jk: 'L', kerja: 'Karyawan kantor', aktivitas: 'Antar anak sekolah jalan kaki, bersepeda hari Minggu',

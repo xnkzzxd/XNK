@@ -33,7 +33,7 @@
     return from && to && from !== to ? { from: from.name, to: to.name } : null;
   };
   window.gcRenewHtml = function (r) { const g = window.gcRenewTo(r); return g ? '<p class="li-sub gc-swap"><b>Ganti coach:</b> ' + h(g.from) + ' → ' + h(g.to) + '</p>' : ''; };
-  window.gcRenewLocked = r => window.isCoachRole() && (!!window.gcRenewTo(r) || !(window.members || []).some(x => String(x.id) === String(r.memberId)));   // klien coach lain atau ganti coach: hanya pemilik (server juga menolak)
+  window.gcRenewLocked = r => window.isCoachRole() && (!!r.giziId || !!window.gcRenewTo(r) || !(window.members || []).some(x => String(x.id) === String(r.memberId)));   // klien coach lain atau ganti coach: hanya pemilik (server juga menolak)
   /** Booking pertama klien tanpa coach: server menyimpan coach itu, layar ikut. */
   window.gcKeep = function (id, name) {
     const me = window.publicLoggedMember;

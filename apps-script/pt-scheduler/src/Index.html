@@ -239,6 +239,7 @@
       <div class="sheet-handle"></div>
       <div class="sheet-head" style="flex-wrap:wrap"><h2 class="sheet-title" id="reg-x-title">Daftar</h2><button type="button" class="icon-btn plain" onclick="window.regClose()" aria-label="Tutup"><i data-lucide="x"></i></button><div class="step-bar" id="reg-x-bar" style="flex-basis:100%;grid-template-columns:repeat(5,minmax(0,1fr));margin:0 0 4px" aria-hidden="true"></div></div>
       <div class="sheet-body stack" style="gap:16px;padding-top:16px" id="reg-x-body"></div>
+      <div class="sheet-foot bp-foot hide" id="reg-x-foot"></div>
     </div>
     <div class="sheet hide" id="sheet-profile-edit" role="dialog" aria-modal="true" aria-labelledby="pc-title">
       <div class="sheet-handle"></div>
@@ -790,25 +791,6 @@
     </div>
 
     <!-- Daftar paket (registrasi dari katalog) -->
-    <div class="sheet hide" id="modal-public-register" role="dialog" aria-modal="true" aria-labelledby="reg-title">
-      <div class="sheet-handle"></div>
-      <div class="sheet-head"><h2 class="sheet-title" id="reg-title">Daftar paket</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
-      <form class="sheet-body form-grid" onsubmit="window.submitRegistration(event)">
-        <div class="card-ink" style="padding:18px">
-          <p class="eyebrow" id="reg-status-label"></p>
-          <p class="section-title" style="margin-top:6px" id="reg-package-name"></p>
-          <p class="pkg-price num" style="margin-top:6px" id="reg-package-price"></p>
-        </div>
-        <input type="hidden" id="reg-data-package-id"><input type="hidden" id="reg-data-package"><input type="hidden" id="reg-data-sessions"><input type="hidden" id="reg-data-price"><input type="hidden" id="reg-data-type">
-        <div class="field"><label class="label" for="reg-name">Nama lengkap</label><input class="input" type="text" id="reg-name" required autocomplete="name"></div>
-        <div class="field"><label class="label" for="reg-phone">Nomor WhatsApp</label><div class="input-affix"><span class="affix">+62</span><input class="input" type="tel" inputmode="numeric" id="reg-phone" required placeholder="81234567890" autocomplete="tel"></div></div>
-        <div class="field hide" id="reg-coach-field"><label class="label" for="reg-coach">Coach</label><select class="select" id="reg-coach"></select></div>
-        <div class="field"><label class="label" for="reg-goal">Tujuan latihan</label><input class="input" type="text" id="reg-goal" required placeholder="Contoh: lebih bugar & kuat"></div>
-        <button type="submit" class="btn btn-primary btn-lg btn-block">Daftar &amp; lanjut ke WhatsApp</button>
-        <p class="hint" style="text-align:center">Pembayaran dikonfirmasi coach lewat WhatsApp.</p>
-      </form>
-    </div>
-
     <!-- Tambah / ubah coach -->
     <div class="sheet hide" id="modal-add-coach" role="dialog" aria-modal="true" aria-labelledby="coach-modal-title">
       <div class="sheet-handle"></div>
@@ -1018,9 +1000,13 @@
       <div class="sheet-handle"></div>
       <div class="sheet-head"><h2 class="sheet-title" id="gz-title">Dietisien baru</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
       <form class="sheet-body stack" style="gap:12px" onsubmit="window.gzSave(event)">
+        <div class="row" style="gap:16px"><span id="gz-pic"></span>
+          <label class="btn btn-secondary btn-sm" for="gz-file"><i data-lucide="image-plus"></i> Pilih foto</label>
+          <input type="file" id="gz-file" accept="image/*" class="sr-only" onchange="window.gzPhoto(event)"></div>
         <div class="field"><label class="label" for="gz-name">Nama</label><input class="input" id="gz-name" type="text" maxlength="60" required autocomplete="off"></div>
         <div class="field"><label class="label" for="gz-gelar">Gelar (boleh kosong)</label><input class="input" id="gz-gelar" type="text" maxlength="40" placeholder="S.Gz, RD" autocomplete="off"></div>
         <div class="field"><label class="label" for="gz-phone">Nomor WhatsApp</label><input class="input" id="gz-phone" type="tel" inputmode="numeric" placeholder="6281234567890" autocomplete="off"></div>
+        <div class="field"><label class="label" for="gz-bio">Profil singkat</label><textarea class="textarea" id="gz-bio" rows="2" maxlength="160" placeholder="Fokus turun berat badan dan diabetes"></textarea></div>
         <button type="submit" class="btn btn-primary btn-block" id="gz-save">Simpan</button>
         <div class="stack" id="gz-more" style="gap:12px"></div>
       </form>
@@ -1319,15 +1305,16 @@
       <div class="sheet-head"><h2 class="sheet-title" id="pkg-title">Paket baru</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
       <form class="sheet-body form-grid" id="form-package" onsubmit="window.pkgSave(event)" novalidate>
         <div class="field" id="pkg-f-name"><label class="label" for="pkg-name">Nama paket</label><input class="input" type="text" id="pkg-name" maxlength="60" autocomplete="off" placeholder="Contoh: Regular 8 Sesi"><p class="hint err-msg" role="alert"></p></div>
+        <div class="field hide" id="pkg-f-kind"><label class="label" for="pkg-kind">Jenis</label><select class="select" id="pkg-kind" onchange="window.pkgKindChange()"><option value="">Latihan, dengan coach</option><option value="gizi">Gizi, dengan dietisien</option></select></div>
         <div class="field"><label class="label" for="pkg-cat">Kategori</label><select class="select" id="pkg-cat"></select></div>
         <div class="field" id="pkg-f-price"><label class="label" for="pkg-price">Harga</label>
           <div class="input-affix"><span class="affix">Rp</span><input class="input num" type="text" inputmode="numeric" id="pkg-price" autocomplete="off" placeholder="800.000" oninput="window.pkgFormatPrice(this)"></div>
           <p class="hint err-msg" role="alert"></p></div>
-        <div class="field" id="pkg-f-sessions"><label class="label" for="pkg-sessions">Jumlah sesi</label>
+        <div class="field" id="pkg-f-sessions"><label class="label" for="pkg-sessions" id="pkg-sess-label">Jumlah sesi</label>
           <div class="two"><input class="input num" type="number" inputmode="numeric" id="pkg-sessions" min="1" max="200" placeholder="8">
-          <label class="pkg-flex"><input type="checkbox" id="pkg-flex" onchange="window.pkgFlexChange()"><span>Fleksibel</span></label></div>
+          <label class="pkg-flex" id="pkg-flex-wrap"><input type="checkbox" id="pkg-flex" onchange="window.pkgFlexChange()"><span>Fleksibel</span></label></div>
           <p class="hint err-msg" role="alert"></p></div>
-        <div class="row-between"><div><p class="li-title">Ini kelas</p><p class="li-sub">Klien bergabung ke kelas dengan kursi terbatas</p></div>
+        <div class="row-between" id="pkg-class-row"><div><p class="li-title">Ini kelas</p><p class="li-sub">Klien bergabung ke kelas dengan kursi terbatas</p></div>
           <label class="toggle"><input type="checkbox" id="pkg-class" onchange="window.pkgClassChange()" aria-label="Ini kelas"><span></span></label></div>
         <div id="pkg-class-fields" class="form-grid hide">
           <div class="field" id="pkg-f-cap"><label class="label" for="pkg-cap">Kapasitas (kursi)</label><input class="input num" type="number" inputmode="numeric" id="pkg-cap" min="2" max="50" placeholder="10"><p class="hint err-msg" role="alert"></p></div>
@@ -1421,11 +1408,11 @@
     </div>
 
     <!-- Perpanjang paket (portal klien) -->
-    <div class="sheet tall hide" id="sheet-renew" role="dialog" aria-modal="true" aria-labelledby="renew-title">
+    <div class="sheet hide" id="sheet-renew" role="dialog" aria-modal="true" aria-labelledby="renew-title">
       <div class="sheet-handle"></div>
       <div class="sheet-head"><h2 class="sheet-title" id="renew-title">Perpanjang paket</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
-      <div class="sheet-body stack"><p class="li-sub">Ketuk paket, lalu tekan tombol di bawah. WhatsApp ke coach terbuka untuk konfirmasi pembayaran.</p><div class="field hide" id="renew-coach-field"><label class="label" for="renew-coach">Coach</label><select class="select" id="renew-coach"></select></div><div class="list" id="renew-list"></div></div>
-      <div class="sheet-foot"><button type="button" class="btn btn-primary btn-lg btn-block" id="renew-go" onclick="window.renewGo()" disabled>Pilih paket dulu</button></div>
+      <div class="sheet-body stack" id="renew-body"></div>
+      <div class="sheet-foot bp-foot" id="renew-foot"></div>
     </div>
 
     <!-- Fase U: profil program otomatis (3 langkah, portal klien) -->

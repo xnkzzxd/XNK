@@ -37,8 +37,12 @@
     userPlus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="8" r="4"/><path d="M2 21c0-4 4-6 8-6 1.6 0 3.1.3 4.4.9M19 14v6M16 17h6"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
-    star: '<svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>'
+    star: '<svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>',
+    dumbbell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7v10M4 9v6M17 7v10M20 9v6M7 12h10"/></svg>',
+    salad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18a9 9 0 0 1-18 0zM8 21h8M7 12a4 4 0 0 1 5-6 4 4 0 0 1 5 6M12 6V3"/></svg>'
   };
+
+  var landingCoaches = [], landingDiet = [];   // orang yang bisa dipilih: coach dan (Fase AT) dietisien
 
   // google.script.run sebagai Promise. Di luar Apps Script (pratinjau lokal) pakai data contoh.
   var MOCK = {
@@ -304,8 +308,8 @@
         '<button type="button" class="back-link" onclick="goBackRegStep1()">' + ICON.back + 'Kembali</button>' +
         '<p class="eyebrow">Langkah 2 / 2</p>' +
         '<h2 class="m-title">Pilih Paket Kamu</h2>' +
-        '<div id="reg-packages" class="reg-pkgs"><div class="reg-pkg-card skeleton" style="height:96px"></div><div class="reg-pkg-card skeleton" style="height:96px"></div></div>' +
-        '<div id="reg-coach-wrap" class="field hide" style="margin-top:16px"><label class="label" for="reg-coach">Coach</label><select id="reg-coach" class="input"></select></div>' +
+        '<div id="reg-tabs" class="reg-tabs"></div><div id="reg-packages" class="reg-pkgs"><div class="reg-pkg-card skeleton" style="height:96px"></div><div class="reg-pkg-card skeleton" style="height:96px"></div></div>' +
+        '<div id="reg-who"></div><p id="reg-total" class="reg-total hide"></p>' +
         '<p id="reg-step2-error" class="err hide" role="alert" style="margin-top:14px"></p>' +
         '<button type="button" id="reg-step2-btn" onclick="doRegisterStep2()" class="btn btn-dark btn-block" style="margin-top:18px">Konfirmasi &amp; Daftar</button>' +
       '</div>' +
@@ -314,60 +318,83 @@
         '<h2 class="m-title">Registrasi Berhasil!</h2>' +
         '<p class="m-sub" style="margin-bottom:6px">Kamu sudah terdaftar sebagai member XNK.</p>' +
         '<p id="reg-new-id" class="m-sub"></p>' +
+        '<p id="reg-gizi-note" class="m-sub hide">Paket gizi aktif setelah pembayaran dikonfirmasi.</p>' +
         slotNote('Form booking langsung terbuka dengan jam ini.') +
         '<button type="button" id="reg-open-member" onclick="openNewMemberArea()" class="btn btn-dark btn-block">Lanjut Booking Sesi' + ICON.arrow + '</button>' +
       '</div>' +
     '</div>', '#reg-name');
 
     window._regFormData = null;
-    window._regSelectedPkg = null;
     window._regPackages = [];
-    call('getPriceList').then(renderRegPackages).catch(function () { renderRegPackages([]); });
-    fillRegCoach();
-  }
-  // Dua coach aktif atau lebih: pendaftar wajib memilih coach bersama paketnya.
-  function fillRegCoach() {
-    var wrap = document.getElementById('reg-coach-wrap'), sel = document.getElementById('reg-coach');
-    if (!wrap || !sel || !multiCoach()) return;
     var ps = pendingSlot();
-    var pre = ps && ps.coachId ? String(ps.coachId) : '';
-    sel.innerHTML = '<option value="">Pilih coach…</option>' + landingCoaches.map(function (c) {
-      return '<option value="' + esc(String(c.id)) + '"' + (String(c.id) === pre ? ' selected' : '') + '>' + esc(c.name) + '</option>';
-    }).join('');
-    wrap.classList.remove('hide');
+    reg = { kind: '', cat: {}, pk: {}, who: { latihan: ps && ps.coachId ? String(ps.coachId) : '', gizi: '' } };
+    call('getPriceList').then(renderRegPackages).catch(function () { renderRegPackages([]); });
   }
   window.openRegistration = openRegistration;
 
+  // Paket Latihan (dengan coach) dan Gizi (dengan dietisien): satu, atau keduanya sekaligus.
+  var reg = { kind: '', cat: {}, pk: {}, who: {} };
+  var REG_KIND = { latihan: { t: 'Latihan', who: 'coach', ic: ICON.dumbbell }, gizi: { t: 'Gizi', who: 'dietisien', ic: ICON.salad } };
+  function kindOf(p) { return p && p.jenis === 'gizi' ? 'gizi' : 'latihan'; }
+  function pkgSub(p) { return kindOf(p) === 'gizi' ? (p.jumlahSesi ? p.jumlahSesi + ' konsultasi' : '') : p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Unlimited'; }
+  function pkgMeta(p) { return [pkgSub(p), p.durasi].filter(Boolean).map(esc).join(' · '); }
+  function regPkg(kind) { return window._regPackages.filter(function (p) { return String(p.id) === String(reg.pk[kind] || '-'); })[0] || null; }
+  function regPeople(kind) { return kind === 'gizi' ? landingDiet : multiCoach() ? landingCoaches : []; }
   function renderRegPackages(packages) {
-    packages = packages || [];
-    window._regPackages = packages;
+    window._regPackages = packages = (packages || []).filter(function (p) { return kindOf(p) !== 'gizi' || landingDiet.length; });
     var box = document.getElementById('reg-packages');
     if (!box) return;
     if (!packages.length) {
       box.innerHTML = '<p class="empty-note">Paket belum tersedia. Hubungi coach via WhatsApp.</p>';
       return;
     }
-    var featuredIdx = Math.max(0, Math.floor((packages.length - 1) / 2));
-    var selectedIdx = featuredIdx;
-    if (window._preselectedPkgId) {
-      packages.forEach(function (p, i) { if (String(p.id) === String(window._preselectedPkgId)) selectedIdx = i; });
-    }
-    window._regSelectedPkg = selectedIdx;
-    box.innerHTML = packages.map(function (pkg, i) {
-      var sesi = pkg.jumlahSesi ? pkg.jumlahSesi + ' sesi' : 'Unlimited';
-      var benefits = Array.isArray(pkg.benefit) && pkg.benefit.length ? pkg.benefit.slice(0, 3).map(esc).join(' · ') : esc(pkg.deskripsi || '');
-      return '<label class="reg-pkg"><input type="radio" name="reg-pkg" value="' + i + '"' + (i === selectedIdx ? ' checked' : '') + ' onchange="window._regSelectedPkg=' + i + '">' +
-        '<div class="reg-pkg-card" data-pkg-index="' + i + '">' +
-          (i === featuredIdx ? '<span class="reg-badge">Rekomendasi</span>' : '') +
-          '<div class="reg-pkg-top"><span class="reg-pkg-name">' + esc(pkg.namaPaket) + '</span><span class="reg-pkg-price">' + esc(formatRp(pkg.harga)) + '</span></div>' +
-          '<p class="reg-pkg-meta">' + esc(sesi) + (pkg.durasi ? ' · ' + esc(pkg.durasi) : '') + (benefits ? '<br>' + benefits : '') + '</p>' +
-        '</div></label>';
-    }).join('');
-    if (selectedIdx > 0) {
-      var el = box.querySelector('[data-pkg-index="' + selectedIdx + '"]');
-      if (el && el.scrollIntoView) setTimeout(function () { el.scrollIntoView({ block: 'nearest' }); }, 120);
-    }
+    var pre = packages.filter(function (p) { return String(p.id) === String(window._preselectedPkgId || '-'); })[0];
+    reg.kind = kindOf(pre || packages[0]);
+    if (pre) { reg.pk[reg.kind] = pre.id; reg.cat[reg.kind] = pre.kategori; }
+    regDraw();
   }
+  function regDraw() {
+    var tabs = document.getElementById('reg-tabs'), box = document.getElementById('reg-packages'), all = window._regPackages, k = reg.kind;
+    if (!tabs || !box) return;
+    var kinds = ['latihan', 'gizi'].filter(function (x) { return all.some(function (p) { return kindOf(p) === x; }); });
+    var mine = all.filter(function (p) { return kindOf(p) === k; }), ids = [];
+    mine.forEach(function (p) { if (ids.indexOf(p.kategori) === -1) ids.push(p.kategori); });
+    var known = CATEGORIES.map(function (c) { return c.id; });
+    ids.sort(function (a, b) { var i = known.indexOf(a), j = known.indexOf(b); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
+    var cat = ids.indexOf(reg.cat[k]) !== -1 ? reg.cat[k] : ids[0];
+    var label = function (id) { var c = CATEGORIES.filter(function (x) { return x.id === id; })[0]; return c ? c.label : String(id || '').charAt(0).toUpperCase() + String(id || '').slice(1); };
+    tabs.innerHTML = (kinds.length > 1 ? '<div class="reg-kinds" role="tablist" aria-label="Jenis paket">' + kinds.map(function (x) {
+      return '<button type="button" role="tab" aria-selected="' + (x === k) + '" class="reg-kind' + (x === k ? ' on' : '') + '" onclick="regKind(\'' + x + '\')">' + REG_KIND[x].ic + '<span>' + REG_KIND[x].t + '</span>' + (regPkg(x) ? '<em>' + ICON.check + '</em>' : '') + '</button>';
+    }).join('') + '</div>' : '') + (ids.length > 1 ? '<div class="reg-cats" role="tablist" aria-label="Kategori paket">' + ids.map(function (id) {
+      return '<button type="button" role="tab" aria-selected="' + (id === cat) + '" class="reg-cat' + (id === cat ? ' on' : '') + '" data-cat="' + esc(id) + '" onclick="regCat(this.dataset.cat)">' + esc(label(id)) + '</button>';
+    }).join('') + '</div>' : '');
+    box.innerHTML = mine.filter(function (p) { return p.kategori === cat; }).map(function (pkg) {
+      var on = String(pkg.id) === String(reg.pk[k] || '-'), list = (Array.isArray(pkg.benefit) ? pkg.benefit : []).filter(Boolean).slice(0, 4);
+      return '<button type="button" class="reg-pkg-card' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-id="' + esc(pkg.id) + '" onclick="regPick(this.dataset.id)">' +
+        '<span class="reg-pkg-top"><span class="reg-pkg-name">' + esc(pkg.namaPaket) + '</span>' + (on ? '<i class="reg-on">' + ICON.check + '</i>' : '') + '</span>' +
+        '<span class="reg-pkg-price">' + esc(formatRp(pkg.harga)) + '</span><span class="reg-pkg-meta">' + pkgMeta(pkg) + '</span>' +
+        (list.length ? '<span class="reg-ben">' + list.map(function (b) { return '<span>' + ICON.check + esc(b) + '</span>'; }).join('') + '</span>' : pkg.deskripsi ? '<span class="reg-pkg-meta">' + esc(pkg.deskripsi) + '</span>' : '') + '</button>';
+    }).join('');
+    var picked = ['latihan', 'gizi'].filter(regPkg);
+    document.getElementById('reg-who').innerHTML = picked.map(function (x) {
+      var ps = regPeople(x);
+      if (!ps.length || (x === 'gizi' && ps.length === 1 && picked.length === 0)) return '';
+      if (ps.length === 1) reg.who[x] = String(ps[0].id);
+      return '<div class="reg-whos" role="radiogroup" aria-label="Pilih ' + REG_KIND[x].who + '"><p class="label">Pilih ' + REG_KIND[x].who + '</p>' + ps.map(function (w) {
+        var on = String(w.id) === String(reg.who[x] || '-'), sub = x === 'gizi' ? w.title : w.headline || w.specialty;
+        return '<button type="button" role="radio" aria-checked="' + on + '" class="reg-w' + (on ? ' on' : '') + '" data-id="' + esc(String(w.id)) + '" onclick="regWho(\'' + x + '\', this.dataset.id)">' +
+          '<span class="reg-av">' + (/^https:\/\//.test(String(w.photo || '')) ? '<img src="' + esc(w.photo) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + esc(initials(w.name)) + '</span>' +
+          '<span><b>' + esc(w.name) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + (x === 'gizi' && w.bio ? '<small>' + esc(w.bio) + '</small>' : '') + '</span>' + (on ? '<i class="reg-on">' + ICON.check + '</i>' : '') + '</button>';
+      }).join('') + '</div>';
+    }).join('');
+    var tot = document.getElementById('reg-total');
+    tot.classList.toggle('hide', !picked.length);
+    tot.innerHTML = '<span>' + picked.map(function (x) { return esc(regPkg(x).namaPaket); }).join(' + ') + '</span><b>' + esc(formatRp(picked.reduce(function (n, x) { return n + (Number(regPkg(x).harga) || 0); }, 0))) + '</b>';
+  }
+  window.regKind = function (k) { reg.kind = k; regDraw(); };
+  window.regCat = function (id) { reg.cat[reg.kind] = id; regDraw(); };
+  window.regPick = function (id) { reg.pk[reg.kind] = String(reg.pk[reg.kind] || '') === String(id) ? '' : id; regDraw(); };   // ketuk lagi = batal
+  window.regWho = function (k, id) { reg.who[k] = id; regDraw(); };
 
   function doRegisterStep1() {
     var name = (document.getElementById('reg-name') || {}).value || '';
@@ -406,16 +433,18 @@
     var errEl = document.getElementById('reg-step2-error');
     var btn = document.getElementById('reg-step2-btn');
     var data = window._regFormData;
-    var pkg = window._regPackages && window._regPackages[window._regSelectedPkg];
+    var lat = regPkg('latihan'), giz = regPkg('gizi');
     function fail(msg) { if (errEl) { errEl.textContent = msg; errEl.classList.remove('hide'); } }
     if (!data) { fail('Data form tidak lengkap. Silakan ulangi.'); return; }
-    if (!pkg) { fail('Silakan pilih paket terlebih dahulu.'); return; }
-    var coachSel = document.getElementById('reg-coach');
-    var coachId = multiCoach() && coachSel ? coachSel.value : '';
-    if (multiCoach() && !coachId) { fail('Pilih coach dulu.'); return; }
+    if (!lat && !giz) { fail('Pilih paket dulu.'); return; }
+    var coachId = lat && multiCoach() ? reg.who.latihan : '';
+    if (lat && multiCoach() && !coachId) { fail('Pilih coach dulu.'); return; }
+    if (giz && !reg.who.gizi) { fail('Pilih dietisien dulu.'); return; }
+    var send = { name: data.name, phone: data.phone, goal: data.goal, packageId: lat ? lat.id : '', coachId: coachId, experience: data.experience || '' };
+    if (giz) send.gizi = { packageId: giz.id, dietitianId: reg.who.gizi };
     if (errEl) errEl.classList.add('hide');
     if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan…'; }
-    call('registerNewClient', { name: data.name, phone: data.phone, goal: data.goal, packageId: pkg.id, coachId: coachId, experience: data.experience || '' }).then(function (res) {
+    call('registerNewClient', send).then(function (res) {
       if (btn) { btn.disabled = false; btn.textContent = 'Konfirmasi & Daftar'; }
       res = res || {};
       if (res.status === 'exists') {
@@ -428,6 +457,10 @@
       document.getElementById('reg-step-3').classList.remove('hide');
       var idEl = document.getElementById('reg-new-id');
       if (idEl && res.id) idEl.textContent = 'Member ID: ' + res.id;
+      if (giz) {   // paket gizi baru aktif setelah pembayarannya dikonfirmasi
+        var note = document.getElementById('reg-gizi-note'); if (note) note.classList.remove('hide');
+        if (!lat) document.getElementById('reg-open-member').innerHTML = 'Buka aplikasi' + ICON.arrow;
+      }
       var c = modalContent(); if (c) c.scrollTop = 0;
     }).catch(function (err) {
       if (btn) { btn.disabled = false; btn.textContent = 'Konfirmasi & Daftar'; }
@@ -571,7 +604,9 @@
   function initializePricingUI(data) {
     var packages = Array.isArray(data) ? data : ((data && data.packages) || []);
     if (data && !Array.isArray(data) && Array.isArray(data.categories) && data.categories.length) CATEGORIES = data.categories;
-    pricing.all = packages;
+    landingDiet = data && Array.isArray(data.dietitians) ? data.dietitians : [];
+    // Paket gizi punya tab sendiri; tanpa dietisien aktif tidak dijual.
+    pricing.all = packages.filter(function (p) { return kindOf(p) !== 'gizi' || landingDiet.length; }).map(function (p) { return kindOf(p) === 'gizi' ? Object.assign({}, p, { kategori: '__gizi' }) : p; });
     var track = document.getElementById('pricing-track');
     var seg = document.getElementById('category-toggles');
     if (!pricing.all.length) {
@@ -579,7 +614,7 @@
       refreshLayout();
       return;
     }
-    var cats = CATEGORIES.filter(function (c) { return pricing.all.some(function (p) { return p.kategori === c.id; }); });
+    var cats = CATEGORIES.concat([{ id: '__gizi', label: 'Gizi' }]).filter(function (c) { return pricing.all.some(function (p) { return p.kategori === c.id; }); });
     if (!cats.length) cats = [{ id: '__all', label: 'Semua' }];
     if (!cats.some(function (c) { return c.id === pricing.current; })) pricing.current = cats[0].id;
     seg.innerHTML = '<span class="seg-thumb" aria-hidden="true"></span>' + cats.map(function (c) {
@@ -621,16 +656,15 @@
     var featuredIdx = Math.max(0, Math.floor((packages.length - 1) / 2));
     track.innerHTML = packages.map(function (pkg, i) {
       var featured = i === featuredIdx && packages.length > 1;
-      var sesi = pkg.jumlahSesi ? pkg.jumlahSesi + ' sesi' : 'Unlimited';
       var list = Array.isArray(pkg.benefit) ? pkg.benefit.slice(0, 4) : [];
       var num = Number(pkg.harga) || 0;
       return '<article class="price' + (featured ? ' featured' : '') + '" data-pkg="' + esc(pkg.id) + '" data-cursor="Pilih" tabindex="0" role="button" aria-label="Pilih paket ' + esc(pkg.namaPaket) + '">' +
         (featured ? '<span class="price-badge">Rekomendasi</span>' : '') +
         '<h3 class="price-name">' + esc(pkg.namaPaket) + '</h3>' +
-        '<p class="price-meta">' + esc(sesi) + (pkg.durasi ? ' · ' + esc(pkg.durasi) : '') + '</p>' +
+        '<p class="price-meta">' + pkgMeta(pkg) + '</p>' +
         (pkg.tipe === 'kelas' && (pkg.jadwal || pkg.kapasitas) ? '<p class="price-meta">Kelas' + (pkg.jadwal ? ' · ' + esc(pkg.jadwal) : '') + (pkg.kapasitas ? ' · maks. ' + esc(pkg.kapasitas) + ' peserta' : '') + '</p>' : '') +
         '<p class="price-amt"><small style="font-size:.45em;vertical-align:.9em;margin-right:4px">Rp</small>' + esc(num.toLocaleString('id-ID')) + '</p>' +
-        (pkg.jumlahSesi && num ? '<p class="price-per">≈ Rp ' + esc(Math.round(num / pkg.jumlahSesi).toLocaleString('id-ID')) + ' / sesi</p>' : '') +
+        (pkg.jumlahSesi && num && kindOf(pkg) !== 'gizi' ? '<p class="price-per">≈ Rp ' + esc(Math.round(num / pkg.jumlahSesi).toLocaleString('id-ID')) + ' / sesi</p>' : '') +
         (pkg.deskripsi ? '<p class="price-desc">' + esc(pkg.deskripsi) + '</p>' : '') +
         (list.length ? '<ul class="price-list">' + list.map(function (b) { return '<li>' + ICON.check + '<span>' + esc(b) + '</span></li>'; }).join('') + '</ul>' : '<div style="height:24px"></div>') +
         '<span class="btn ' + (featured ? 'btn-light' : 'btn-dark') + '">Pilih Paket' + ICON.arrow + '</span>' +
@@ -903,7 +937,7 @@
   var SLOTS_MAX_AGE = 120000, slotsAutoRetried = false;   // data jam kosong dipakai ulang 2 menit (hemat kuota server)
   function slotsFresh() { return slotsAt && Date.now() - slotsAt < SLOTS_MAX_AGE && slots.days.length; }
   // Dua coach aktif atau lebih: pilih coach dulu, jam kosong dihitung per coach di server.
-  var landingCoaches = [], slotCoach = '';
+  var slotCoach = '';
   function multiCoach() { return landingCoaches.length > 1; }
   function renderSlotCoaches() {
     var box = document.getElementById('slot-coaches');

@@ -899,7 +899,9 @@ async function contrastReport(page) {
       await page.waitForTimeout(500);
       await page.evaluate(() => window.openRenewSheet());
       await page.waitForTimeout(500);
-      check(await visible(page, '#renew-coach') && (await page.inputValue('#renew-coach')) === 'C-1', 'portal ' + label + ': renewal offers every coach, the own one picked');
+      await page.evaluate(() => window.bpGo('orang'));
+      await page.waitForTimeout(200);
+      check((await page.locator('#renew-body .bp-who').count()) === 2 && (await page.getAttribute('#renew-body .bp-who[aria-pressed="true"]', 'data-id')) === 'C-1', 'portal ' + label + ': renewal offers every coach, the own one picked');
       await shot(page, 'ganti-coach-perpanjang-' + label);
       await page.evaluate(() => window.closeModal());
       await page.waitForTimeout(500);
@@ -3856,13 +3858,16 @@ async function contrastReport(page) {
     await shot(page, 'renew-mobile-notice');
     await page.click('#pub-renew-btn');
     await page.waitForTimeout(600);
-    check(await visible(page, '#sheet-renew') && (await page.locator('#renew-list .list-item').count()) === 2, 'renewal: the renew sheet lists the active packages');
-    const rowH = await page.evaluate(() => Array.from(document.querySelectorAll('#renew-list .list-item')).map(e => Math.round(e.getBoundingClientRect().height)));
-    check(rowH.every(x => x >= 56), 'renewal: package rows are big enough to tap (' + rowH.join(', ') + ' px)');
-    check((await page.textContent('#renew-list')).includes('Rp'), 'renewal: each package shows its price');
-    check((await overflowX(page)) <= 0, 'renewal: the sheet has no sideways scroll');
+    check(await visible(page, '#sheet-renew') && (await page.locator('#renew-body .bp-sum').count()) === 1 && (await page.textContent('#renew-go')).includes('Perpanjang'), 'renewal: the sheet opens on the summary with the current package already picked');
+    check((await page.textContent('#renew-body .bp-total')).includes('Rp'), 'renewal: the summary shows the total');
     await shot(page, 'renew-mobile-sheet');
-    check((await page.getAttribute('#renew-list .list-item', 'aria-pressed')) === 'true' && (await page.textContent('#renew-go')).includes('Perpanjang'), 'renewal: the current package is first and already picked');
+    await page.evaluate(() => window.bpGo('paket', 'latihan'));
+    await page.waitForTimeout(300);
+    check((await page.locator('#bp-list > *').count()) >= 1 && (await page.textContent('#bp-list')).includes('Rp'), 'renewal: "Ganti paket" shows the same cards as the package page');
+    check((await overflowX(page)) <= 0, 'renewal: the sheet has no sideways scroll');
+    await shot(page, 'renew-mobile-packages');
+    await page.click('#bp-next');
+    await page.waitForTimeout(300);
     await page.click('#renew-go');
     check(await visible(page, '#wa-prompt') && (await page.textContent('#pub-renew-slot')).includes('Menunggu konfirmasi'), 'renewal: one tap shows the pending status and WhatsApp button right away');
     await page.waitForTimeout(900);
@@ -3899,6 +3904,83 @@ async function contrastReport(page) {
     await adm.context.close();
   })().catch(sectionCrash);
 
+  // Fase AT gelombang 6: paket latihan dan gizi, klien memilih coach / dietisien (daftar, perpanjang, landing, panel).
+  console.log('Pilih paket: latihan dan gizi, coach dan dietisien');
+  await (async () => {
+    const env = richEnv(), admin = env.adminToken();
+    env.props.DIETISIEN_ENABLED = 'true';
+    env.ss.seed('Coaches', [
+      ['ID', 'Nama Coach', 'No WA', 'Spesialisasi', 'Foto URL', 'Bio', 'Pengalaman'],
+      ['C-1', 'Rizky', '6281112223334', 'Strength', '', 'Bio', '3 Tahun'],
+      ['C-2', 'Dina', '6281112223335', 'Cardio', '', 'Bio', '2 Tahun'],
+    ]);
+    const sinta = env.call('saveDietitian', admin, { name: 'Sinta Ayu', title: 'S.Gz', phone: '081299990000' }).id;
+    env.call('saveDietitian', admin, { name: 'Bagas', title: 'RD' });
+    const meal = env.call('savePackage', admin, { namaPaket: 'Meal Plan', kategori: 'premium', harga: 400000, jumlahSesi: 4, durasi: '1 Bulan', deskripsi: '', benefit: ['Rencana makan'], jenis: 'gizi', aktif: true }).id;
+    const small = page => page.evaluate(() => [...document.querySelectorAll('.sheet:not(.hide) button, #reg-step-2 button')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 40).map(b => b.className + ' ' + b.textContent.trim().slice(0, 20)));
+
+    // Klien lama membeli paket gizi: memilih dietisien, paket latihan tidak berubah.
+    const { page, context, errors } = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: env.memberToken(KEY_A) }, { wait: 1500 });
+    const gym = JSON.stringify(env.memberRow('PT-A').slice(6, 11));
+    await page.evaluate(id => window.openRenewSheet(id), meal);
+    await page.waitForTimeout(600);
+    check((await page.textContent('#renew-title')).includes('dietisien') && (await page.locator('#renew-body .bp-who').count()) === 2, 'gizi: buying a nutrition package asks for a dietitian');
+    await page.click('#renew-body .bp-who[data-id="' + sinta + '"]');
+    await page.click('#bp-next');
+    await page.waitForTimeout(300);
+    check(/400\.000/.test(await page.textContent('#renew-body .bp-total')) && (await page.textContent('#renew-body')).includes('Sinta Ayu'), 'gizi: the summary names the dietitian and the price');
+    check((await overflowX(page)) <= 0 && !(await small(page)).length, 'gizi: no sideways scroll, buttons are big enough ' + JSON.stringify(await small(page)));
+    await shot(page, 'paket-gizi-ringkasan');
+    await page.click('#renew-go');
+    await page.waitForTimeout(1000);
+    const req = env.call('getRenewalRequests', admin)[0];
+    check(!!req && req.dietitianName === 'Sinta Ayu' && req.giziName === 'Meal Plan', 'gizi: the request carries the package and the dietitian');
+    noErrors(errors); await context.close();
+
+    // Panel: menyetujui menambah paket gizi di samping paket latihan.
+    const adm = await openPage(browser, env, '/Index', [], { xnk_admin_token: admin }, { wait: 1500 });
+    check((await adm.page.textContent('#renewals-card')).includes('Meal Plan') && (await adm.page.textContent('#renewals-card')).includes('Sinta Ayu'), 'gizi: the request card shows the nutrition package and the dietitian');
+    await adm.page.click('#renewals-card .btn-primary');
+    await adm.page.waitForTimeout(400);
+    await adm.page.click('#btn-confirm-modal-yes');
+    await adm.page.waitForTimeout(1200);
+    check(JSON.stringify(env.memberRow('PT-A').slice(6, 11)) === gym, 'gizi: approving leaves the training package as it was');
+    await adm.page.evaluate(() => window.openProfile('PT-A'));
+    await adm.page.waitForTimeout(1000);
+    check((await adm.page.textContent('#gzpk')).includes('Meal Plan') && (await overflowX(adm.page)) <= 0, 'gizi: the client page shows both packages');
+    await shot(adm.page, 'paket-gizi-panel');
+    noErrors(adm.errors); await adm.context.close();
+
+    // Landing: daftar dengan latihan dan gizi sekaligus.
+    for (const [w, vp, touch] of [['hp', MOBILE, true], ['desktop', DESKTOP, false]]) {
+      const l = await openPage(browser, env, '/Landing', [], null, { touch, viewport: vp, wait: 1200 }), p = l.page;
+      await p.evaluate(() => openRegistration());
+      await p.waitForTimeout(400);
+      await p.fill('#reg-name', 'Putri ' + w);
+      await p.fill('#reg-wa', touch ? '81533333333' : '81544444444');
+      await p.selectOption('#reg-goal', 'Weight Loss');
+      await p.evaluate(() => doRegisterStep1());
+      await p.waitForTimeout(400);
+      check((await p.locator('.reg-kind').count()) === 2, 'landing ' + w + ': choose Latihan or Gizi');
+      await p.locator('#reg-packages .reg-pkg-card').first().click();
+      await p.evaluate(() => doRegisterStep2());
+      check((await p.textContent('#reg-step2-error')).includes('Pilih coach'), 'landing ' + w + ': a training package needs a coach');
+      await p.click('.reg-w[data-id="C-2"]');
+      await p.locator('.reg-kind').nth(1).click();
+      await p.locator('#reg-packages .reg-pkg-card').first().click();
+      await p.evaluate(() => doRegisterStep2());
+      check((await p.textContent('#reg-step2-error')).includes('Pilih dietisien'), 'landing ' + w + ': a nutrition package needs a dietitian');
+      await p.click('.reg-w[data-id="' + sinta + '"]');
+      check((await p.textContent('#reg-total')).includes('+ Meal Plan') && !(await small(p)).length && (await overflowX(p)) <= 0, 'landing ' + w + ': one total, no sideways scroll, big buttons ' + JSON.stringify(await small(p)));
+      await shot(p, 'paket-gizi-landing-' + w);
+      await p.evaluate(() => doRegisterStep2());
+      await p.waitForTimeout(700);
+      const row = env.sheet('MemberData').rows.find(x => x[1] === 'Putri ' + w);
+      check(!!row && await visible(p, '#reg-gizi-note') && env.call('getRenewalRequests', admin).some(x => x.memberId === row[0] && x.dietitianName === 'Sinta Ayu'), 'landing ' + w + ': the account exists and the nutrition package waits for confirmation');
+      noErrors(l.errors); await l.context.close();
+    }
+  })().catch(sectionCrash);
+
   // ── Daftar lima langkah (Fase X, T-1910): nomor baru → nama → paket (akun dibuat) → jadwal → tubuh → kesehatan ──
   console.log('Daftar klien baru · lima langkah');
   await (async () => {
@@ -3919,11 +4001,14 @@ async function contrastReport(page) {
     await page.fill('#reg-x-goal', 'Lebih bugar');
     await page.click('#reg-x-next');
     await page.waitForTimeout(300);
-    check((await page.textContent('#reg-x-title')).includes('Langkah 2 dari 5') && (await page.locator('#reg-x-pkgs .bk-opt').count()) > 0, 'daftar: step 2 lists the packages');
-    await page.click('#reg-x-next');
+    check((await page.textContent('#reg-x-title')).includes('Langkah 2 dari 5') && (await page.locator('#bp-list > *').count()) > 0, 'daftar: step 2 lists the packages');
+    await page.click('#bp-next');
     check((await page.textContent('#reg-x-err')).includes('Pilih paket'), 'daftar: a package must be picked');
-    await page.click('#reg-x-pkgs .bk-opt >> nth=0');
-    if (await page.locator('#reg-x-coaches .bk-opt').count()) await page.click('#reg-x-coaches .bk-opt >> nth=0');
+    await page.locator('#bp-list [onclick*="bpPick"]').first().click();
+    await page.click('#bp-next');
+    await page.waitForTimeout(300);
+    if (await page.locator('#reg-x-body .bp-who').count()) { await page.click('#reg-x-body .bp-who >> nth=0'); await page.click('#bp-next'); await page.waitForTimeout(300); }
+    check(await visible(page, '#reg-x-body .bp-sum'), 'daftar: the summary shows before the account is created');
     await page.click('#reg-x-next');
     await page.waitForTimeout(1500);
     const newRow = env.sheet('MemberData').rows.find(r => r.some(c => String(c) === 'Wulan Baru'));
@@ -6482,6 +6567,10 @@ async function contrastReport(page) {
     await shot(page, 'landing-mobile-register');
     await page.evaluate(() => doRegisterStep1());
     await page.evaluate(() => doRegisterStep2());
+    check((await page.textContent('#reg-step2-error')).includes('Pilih paket'), 'Landing: a package must be picked');
+    await page.locator('#reg-packages .reg-pkg-card').first().click();
+    check((await page.textContent('#reg-total')).includes('Rp'), 'Landing: the total shows once a package is picked');
+    await page.evaluate(() => doRegisterStep2());
     await page.waitForTimeout(500);
     const row = env.sheet('MemberData').rows.find(r => r[1] === 'Fajar');
     check(!!row && row[13] && /^[a-f0-9]{32}$/.test(row[13]), 'registration creates the client with a session key');
@@ -6598,7 +6687,7 @@ async function contrastReport(page) {
     await page.selectOption('#reg-goal', 'Weight Loss');
     await page.evaluate(() => doRegisterStep1());
     await page.waitForTimeout(300);
-    check((await page.locator('#reg-packages input:checked').inputValue()) === '0', 'the clicked package is preselected');
+    check((await page.locator('#reg-packages .reg-pkg-card[aria-pressed="true"]').count()) === 1, 'the clicked package is preselected');
     noErrors(errors);
     await context.close();
   })().catch(sectionCrash);

@@ -1283,9 +1283,10 @@
   window.PUB_SIDE = function () { return PUB_SIDE_MAIN.concat(PUB_SIDE_AKUN).map(n => n[0]); };
   const nutTabOn = () => !!(window.lockedOn && window.lockedOn('makan')) || !(window.myNutrition && window.myNutrition.enabled === false);   // Fase AH: Makan terkunci tetap di bar (abu + gembok)
   function pubTabs() {
+    const gz = bpGiziOnly() && nutTabOn();   // klien paket gizi saja: Progres menggantikan Latihan
     return [
       ['public-dashboard', 'house', 'Hari ini'],
-      ['public-program', 'dumbbell', 'Latihan'],
+      gz ? ['public-progress', 'trending-up', 'Progres'] : ['public-program', 'dumbbell', 'Latihan'],
       nutTabOn() ? ['public-food', 'utensils', 'Makan'] : ['public-progress', 'trending-up', 'Progres'],
       ['public-more', 'user-round', 'Saya']
     ];
@@ -1295,7 +1296,7 @@
     'public-catalog': 'public-more', 'public-coaches': 'public-more', 'public-info': 'public-more', 'public-share': 'public-more' };
   function pubParent(v) {
     if (!window.publicLoggedMember || !PUB_PARENT[v]) return '';
-    if (v === 'public-progress' && !nutTabOn()) return '';   // Progres jadi tab sendiri bila Gizi mati
+    if (v === 'public-progress' && (!nutTabOn() || bpGiziOnly())) return '';   // Progres jadi tab sendiri bila Gizi mati
     return PUB_PARENT[v];
   }
   window.pubParent = pubParent;

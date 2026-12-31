@@ -1,0 +1,72 @@
+/* ── Pilih paket: halaman Paket, daftar, perpanjang, Paket saya (part 66) ── */
+.pkg-flag { font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.02em; padding: 5px 9px; border-radius: 6px; background: var(--ink); color: var(--on-ink); }
+.card-ink .pkg-flag { background: var(--on-ink); color: var(--ink); }
+.card-ink.pkg-card .section-title::before { background: var(--on-ink); }
+.card-ink.pkg-card .benefits svg.lucide { color: var(--on-ink); }
+.bp-tabs { display: grid; gap: 10px; min-width: 0; }
+.bp-tabs .seg { display: grid; width: 100%; }
+.bp-kind { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.bp-kind button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 60px; padding: 8px 12px; border: 2px solid var(--border-strong); border-radius: var(--r-md); background: var(--surface); color: var(--fg); font-size: var(--fs-lg); }
+.bp-kind button svg.lucide { width: 22px; height: 22px; }
+.bp-kind button svg.ok { width: 18px; height: 18px; stroke-width: 3; }
+.bp-kind button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.page-head .bp-tabs { width: 100%; }
+@media (max-width: 767px) {
+  .page-head .bp-kind button { background: transparent; border-color: rgba(255, 255, 255, 0.28); color: var(--on-band); }
+  .page-head .bp-kind button[aria-pressed="true"] { background: var(--on-band); border-color: var(--on-band); color: #0B0B0B; }
+}
+#sheet-renew .sheet-body, #sheet-reg.bp-wide .sheet-body { padding-top: 16px; }
+@media (min-width: 768px) { .page-head .bp-tabs .bp-kind { width: min(420px, 100%); } }
+.bp-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.sheet.bp-wide .bp-cards .card { border: 1.5px solid var(--border-strong); }
+@media (min-width: 768px) { .sheet.bp-wide { width: min(940px, 100%); } .sheet.bp-wide .bp-tabs { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: center; } .sheet.bp-wide .bp-kind button { min-height: 52px; } }
+.bp-foot { flex-wrap: wrap; align-items: center; }
+.bp-foot .err { flex-basis: 100%; }
+.bp-foot .err:empty { display: none; }
+.sheet-foot.bp-foot .bp-back { flex: 0 0 56px; padding: 0; }
+.bp-pick { flex: 1 0 100%; display: flex; justify-content: space-between; gap: 12px; min-width: 0; font-size: var(--fs-md); }
+.bp-pick b { flex: none; font-size: var(--fs-lg); }
+.bp-grp { display: grid; gap: 10px; }
+.bp-grp + .bp-grp { margin-top: 8px; }
+.bp-grp .px-eyebrow { display: flex; align-items: center; gap: 8px; }
+.bp-grp .px-eyebrow svg.lucide { width: 18px; height: 18px; }
+.bp-people { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.bp-who { display: flex; align-items: center; gap: 14px; padding: 14px; text-align: left; border: 2px solid var(--border-strong); border-radius: var(--r-lg); background: var(--surface); color: var(--fg); }
+.bp-who[aria-pressed="true"] { border-color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); }
+.bp-who .grow { display: grid; gap: 3px; min-width: 0; }
+.bp-who b { font-size: var(--fs-lg); }
+.bp-who .avatar { flex: none; }
+.bp-bio { font-size: var(--fs-sm); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bp-star { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; font-size: var(--fs-sm); }
+.bp-star svg.lucide { width: 15px; height: 15px; fill: currentColor; }
+.bp-dot { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--border-strong); display: grid; place-items: center; }
+.bp-dot svg.lucide { width: 16px; height: 16px; stroke-width: 3; }
+.bp-who[aria-pressed="true"] .bp-dot { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.bp-sum { padding: 16px; display: grid; }
+.bp-sum-h { display: flex; align-items: center; gap: 12px; }
+.bp-sum-h .grow { min-width: 0; display: grid; gap: 2px; }
+.bp-sum-h b { font-size: var(--fs-lg); }
+.bp-sum-r { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+.bp-sum-r + .bp-sum-r { margin-top: 8px; }
+.bp-sum-r .grow { min-width: 0; font-weight: 700; }
+.bp-sum-r .link-btn { min-height: 44px; }
+.bp-price { font-size: var(--fs-2xl); font-weight: 800; letter-spacing: -0.02em; }
+.bp-add { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 56px; border: 2px dashed var(--border-strong); border-radius: var(--r-md); background: transparent; color: var(--fg); font-weight: 700; }
+.bp-total { display: flex; align-items: baseline; justify-content: space-between; padding: 4px 2px; }
+.bp-total b { font-size: var(--fs-3xl); font-weight: 800; letter-spacing: -0.03em; }
+.bp-gz-n { font-size: var(--fs-2xl); font-weight: 800; letter-spacing: -0.02em; margin-top: 6px; max-width: calc(100% - 72px); }
+.bp-gz-s { display: flex; gap: 28px; margin: 14px 0 12px; }
+.bp-gz-s div { display: grid; }
+.bp-gz-s b { font-size: var(--fs-3xl); font-weight: 800; line-height: 1.1; }
+.bp-gz-s span { font-size: var(--fs-sm); color: var(--on-ink-muted); }
+.bp-gz-w { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-weight: 700; }
+.bp-gz + .notice, .px-col > .bp-gz:not(:first-child) { margin-top: 0; }
+.bp-rw { display: flex; align-items: center; gap: 6px; } .bp-rw svg { width: 16px; height: 16px; }
+.cp-card .bp-gpk { border-top: 1px solid var(--on-ink-line, rgba(255,255,255,.22)); padding-top: 12px; margin-top: 8px; }
+.cp-card .bp-gk { display: inline-flex; align-items: center; gap: 5px; margin-left: 12px; } .cp-card .bp-gk svg { width: 16px; height: 16px; }
+.bp-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+.cp-card .bp-gadd { margin-top: 10px; justify-self: start; align-self: flex-start; min-height: 44px; }
+.cp-card .bp-gedit { color: var(--on-band); flex: none; }
+#pkg-lock-group.pkg-no { display: none; }
+.bp-err:empty { display: none; } .bp-err { display: block; }
+</style>
