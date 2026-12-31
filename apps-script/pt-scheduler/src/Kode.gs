@@ -2714,7 +2714,7 @@ function getAdminExtras(token) {
 // Sel "Tanggal" yang terlanjur diubah Sheets jadi tanggal sungguhan (lihat _appendRow_) dikembalikan jadi teks 'YYYY-MM-DD'.
 // Berjalan sendiri dari getAdminMore paling sering 6 jam sekali; pemilik juga bisa menjalankan repairDateCells dari editor.
 const DATE_TEXT_SHEETS_ = ['FoodLog', 'WorkoutLog', 'WorkoutSessions', 'Progress', 'ProgressPhotos', 'FitnessTests', 'SessionRatings', 'SessionNotes',
-  'NutritionAdvice', 'Assessments', 'HealthScreening', 'ProgramLog', 'Tagihan', 'Pembayaran', 'Pengeluaran', 'PackageEvaluations', 'FoodFeedback', 'AsesmenGizi', 'RencanaGizi', 'KomposisiTubuh', 'LaporanAwal'];
+  'NutritionAdvice', 'Assessments', 'HealthScreening', 'ProgramLog', 'Tagihan', 'Pembayaran', 'Pengeluaran', 'PackageEvaluations', 'FoodFeedback', 'AsesmenGizi', 'RencanaGizi', 'KomposisiTubuh', 'LaporanAwal', 'TukarMenu'];
 function _repairDateCells_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let fixed = 0;

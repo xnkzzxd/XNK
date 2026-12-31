@@ -302,7 +302,7 @@ function previewNutPlan(token, memberId, cfg) {
 }
 
 /**
- * Panel: simpan satu bagian rencana. bagian = hitung | saran | sasaran | temuan | diagnosis | menu | menu-kirim.
+ * Panel: simpan satu bagian rencana. bagian = hitung | saran | sasaran | temuan | diagnosis | aturan | menu | menu-kirim.
  * Pemilik dan dietisien menulis semuanya; coach hanya hitung, saran, sasaran, dan menu bila kliennya punya dietisien (keputusan pemilik 2026-12-30).
  */
 function saveNutPlan(token, memberId, bagian, data) {
@@ -310,7 +310,7 @@ function saveNutPlan(token, memberId, bagian, data) {
   _rgOnOrThrow_();
   bagian = String(bagian || '');
   const who = _rgWho_(), today = _todayWib_();
-  if (who !== 'pemilik' && !_isGiziId_(who) && ['hitung', 'saran', 'sasaran', 'menu', 'menu-kirim'].indexOf(bagian) === -1) throw new Error('Bagian ini diisi oleh dietisien.');
+  if (who !== 'pemilik' && !_isGiziId_(who) && ['hitung', 'saran', 'sasaran', 'aturan', 'menu', 'menu-kirim'].indexOf(bagian) === -1) throw new Error('Bagian ini diisi oleh dietisien.');
   const m = _memberRowOrThrow_(memberId), id = String(m.row[0]).trim();
   _locked_(function() {
     const parts = _rgOf_(id);
@@ -346,6 +346,9 @@ function saveNutPlan(token, memberId, bagian, data) {
       _rgAppend_(id, 'temuan', list.length ? list : null);
     } else if (bagian === 'diagnosis') {
       _rgAppend_(id, 'diagnosis', _rgDiag_(data, (parts.diagnosis && parts.diagnosis.isi) || [], who, today));
+    } else if (bagian === 'aturan') {
+      if (!_mgMay_(m.row)) throw new Error('Aturan menu hanya untuk klien yang punya dietisien.');
+      _rgAppend_(id, 'aturan', _rmClean_(data));
     } else if (bagian === 'menu' || bagian === 'menu-kirim') _mgSave_(id, m.row, bagian, data);
     else throw new Error('Bagian tidak dikenal.');
   });

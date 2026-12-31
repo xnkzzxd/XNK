@@ -19,7 +19,7 @@ const PUBLIC = [
   'sanitizeValue', 'escapeHtmlTelegram',
 ];
 const ADMIN = [
-  'saveDietitian', 'setDietitianActive', 'setMemberDietitian', 'requestNutAssessment', 'saveNutAssessment', 'previewNutPlan', 'saveNutPlan', 'shareNutSlides', 'previewNutMenu', 'getNutMenuTemplates', 'saveNutMenuTemplate',   // Fase AT
+  'saveDietitian', 'setDietitianActive', 'setMemberDietitian', 'requestNutAssessment', 'saveNutAssessment', 'previewNutPlan', 'saveNutPlan', 'shareNutSlides', 'previewNutMenu', 'getNutMenuTemplates', 'saveNutMenuTemplate', 'getNutFoods', 'saveNutFood', 'replyNutSwap',   // Fase AT
   'setAdminLanguage', 'setCoachCurrency', 'setCoachTimeZone', 'setCoachCountry', 'setCoachOnline',
   'getPasskeys', 'addPasskey', 'removePasskey',   // T-3700
   'checkAdminSession', 'changeAdminPin', 'getAdminBootstrap', 'getAdminExtras', 'getAdminMore', 'getClientBundle', 'getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'getClientFoodLog',
@@ -55,7 +55,7 @@ const MEMBER = [
   'getMemberProfile', 'getMemberSessions', 'getMyPushStatus', 'saveMyPush', 'removeMyPush', 'setMyPushPrefs', 'sendMyTestPush', 'clientBookSchedule', 'clientBookRecurring',
   'clientRescheduleSchedule', 'uploadMemberPhoto', 'updateMemberPhoto', 'confirmMySession', 'getMySessionPicture',
   'getMyTasks', 'completeMyTask', 'getMyMealToday',
-  'getMyCoach', 'getPortalMore', 'getMyNutrition', 'saveMyNutritionProfile', 'setMyMenuStyle', 'getMyShopping', 'swapMyMenuItem', 'swapMyMenuMeal', 'logMyFood', 'deleteMyFood', 'getMyFoodLog', 'copyMyFoodYesterday', 'getMyContent', 'getMyProgram', 'logMyProgramDay', 'getMyProgramProfile', 'saveMyProgramProfile', 'acceptAutoProgram', 'setMyProgramAuto', 'swapMyProgramExercise', 'getMySwapOptions', 'swapMyExercise', 'answerLevelSuggestion', 'saveMyLevelTest', 'saveMyRoutine', 'deleteMyRoutine', 'copyRoutineToMine', 'getMyWorkout', 'getMyDataVer', 'logMyWorkout', 'rateSession', 'getMyPackageEval', 'submitMyPackageEval', 'getMyHealthForm', 'submitMyHealthForm', 'getMyAssessment', 'getMyProgress', 'markBadgesSeen', 'requestRenewal', 'getMyRenewal', 'saveMyMeasurement', 'deleteMyMeasurement', 'deleteMyComposition', 'uploadMyProgressPhoto', 'getMyProgressPhoto', 'deleteMyProgressPhoto', 'getMyShareData', 'createClassGroup', 'joinClassGroup', 'leaveClassGroup', 'getMyClassGroup', 'getMyBills', 'getMyPayInfo', 'submitMyPayProof', 'markGuideSeen', 'saveMyProfileCard', 'markNotifSeen',
+  'getMyCoach', 'getPortalMore', 'getMyNutrition', 'saveMyNutritionProfile', 'setMyMenuStyle', 'getMyShopping', 'getMyPlanSwaps', 'swapMyPlanFood', 'swapMyMenuItem', 'swapMyMenuMeal', 'logMyFood', 'deleteMyFood', 'getMyFoodLog', 'copyMyFoodYesterday', 'getMyContent', 'getMyProgram', 'logMyProgramDay', 'getMyProgramProfile', 'saveMyProgramProfile', 'acceptAutoProgram', 'setMyProgramAuto', 'swapMyProgramExercise', 'getMySwapOptions', 'swapMyExercise', 'answerLevelSuggestion', 'saveMyLevelTest', 'saveMyRoutine', 'deleteMyRoutine', 'copyRoutineToMine', 'getMyWorkout', 'getMyDataVer', 'logMyWorkout', 'rateSession', 'getMyPackageEval', 'submitMyPackageEval', 'getMyHealthForm', 'submitMyHealthForm', 'getMyAssessment', 'getMyProgress', 'markBadgesSeen', 'requestRenewal', 'getMyRenewal', 'saveMyMeasurement', 'deleteMyMeasurement', 'deleteMyComposition', 'uploadMyProgressPhoto', 'getMyProgressPhoto', 'deleteMyProgressPhoto', 'getMyShareData', 'createClassGroup', 'joinClassGroup', 'leaveClassGroup', 'getMyClassGroup', 'getMyBills', 'getMyPayInfo', 'submitMyPayProof', 'markGuideSeen', 'saveMyProfileCard', 'markNotifSeen',
   'requestMyHold', 'cancelMyHoldRequest', 'endMyHold', 'requestMyCoachChange', 'cancelMyCoachChange',
   'getMyReport', 'getMyBaseline',   // + Fase AU
   'requestMyDeletion', 'cancelMyDeletion', 'requestMyDataFix', 'exportMyOwnData',   // T-3187
@@ -76,7 +76,7 @@ const API_FUNCTIONS = [...PUBLIC_API, ...ADMIN, ...MEMBER];
 // (tests/readonly.test.js). WRITE is refused while read-only is on (_readonlyGate_ via _apiWrites_ in Api.gs);
 // READ_OK keeps working: reads, login, PIN change, device push settings, "seen" markers, tests sends, Pusat/relay calls.
 const WRITE = [
-  'saveDietitian', 'setDietitianActive', 'setMemberDietitian', 'requestNutAssessment', 'saveNutAssessment', 'submitMyNutAssessment', 'saveNutPlan', 'shareNutSlides', 'saveNutMenuTemplate',   // Fase AT
+  'saveDietitian', 'setDietitianActive', 'setMemberDietitian', 'requestNutAssessment', 'saveNutAssessment', 'submitMyNutAssessment', 'saveNutPlan', 'shareNutSlides', 'saveNutMenuTemplate', 'saveNutFood', 'replyNutSwap',   // Fase AT
   'setCoachCurrency', 'setCoachTimeZone', 'setCoachCountry', 'setCoachOnline', 'setAdminLanguage', 'setMyLanguage',
   'setCoachPin', 'setCoachEmail', 'setMemberCoach', 'assignClientsToCoach', 'rejectCoachChange',
   // public
@@ -101,7 +101,7 @@ const WRITE = [
   'confirmSessionCode',   // Fase AS: button on the notification, guarded by a per-session code
   // member
   'confirmMySession', 'clientBookSchedule', 'clientBookRecurring', 'clientRescheduleSchedule', 'uploadMemberPhoto', 'updateMemberPhoto', 'completeMyTask',
-  'saveMyNutritionProfile', 'setMyMenuStyle', 'swapMyMenuItem', 'swapMyMenuMeal', 'logMyFood', 'deleteMyFood', 'copyMyFoodYesterday',
+  'saveMyNutritionProfile', 'setMyMenuStyle', 'swapMyPlanFood', 'swapMyMenuItem', 'swapMyMenuMeal', 'logMyFood', 'deleteMyFood', 'copyMyFoodYesterday',
   'logMyProgramDay', 'saveMyProgramProfile', 'acceptAutoProgram', 'setMyProgramAuto', 'swapMyProgramExercise', 'swapMyExercise', 'answerLevelSuggestion', 'saveMyLevelTest', 'saveMyRoutine',
   'deleteMyRoutine', 'copyRoutineToMine', 'logMyWorkout', 'rateSession', 'submitMyPackageEval', 'submitMyHealthForm', 'requestRenewal',
   'saveMyMeasurement', 'deleteMyMeasurement', 'deleteMyComposition', 'uploadMyProgressPhoto', 'deleteMyProgressPhoto', 'createClassGroup', 'joinClassGroup',
@@ -110,7 +110,7 @@ const WRITE = [
   'requestPlanPay', 'cancelPlanPay',   // T-3176 (Langganan.gs lets them through in read-only mode: PLAN_PAY_FNS)
 ];
 const READ_OK = [
-  'previewNutPlan', 'previewNutMenu', 'getNutMenuTemplates',   // Fase AT: menghitung tanpa menyimpan
+  'previewNutPlan', 'previewNutMenu', 'getNutMenuTemplates', 'getNutFoods', 'getMyPlanSwaps',   // Fase AT: menghitung tanpa menyimpan
   'getMySessionPicture',   // Fase AS
   'exportMyData',   // T-2255: read-only export, allowed in read-only mode
   'exportMyOwnData',   // T-3187: client's own copy (read only)

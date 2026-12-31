@@ -4,7 +4,7 @@
   let gzHub = null, gzHubAt = 0, gzGone = false;
   // Ikon dan satu kata; arti panjangnya ada di label pembaca layar.
   const GZ_ACT = { isi: ['clipboard-check', 'Periksa', 'Periksa asesmen'], belum: ['clipboard-list', 'Asesmen', 'Mulai asesmen'], rencana: ['target', 'Target', 'Buat rencana gizi'],
-    menu: ['send', 'Kirim menu', 'Kirim rencana makan'], saran: ['scale', 'Kalori', 'Putuskan saran kalori'], lewat: ['calendar-clock', 'Perbarui', 'Perbarui sasaran'], tunggu: ['hourglass', 'Menunggu', 'Menunggu klien mengisi asesmen'] };
+    menu: ['send', 'Kirim menu', 'Kirim rencana makan'], saran: ['scale', 'Kalori', 'Putuskan saran kalori'], lewat: ['calendar-clock', 'Perbarui', 'Perbarui sasaran'], tukar: ['shuffle', 'Tukaran', 'Tanggapi tukaran makanan'], tunggu: ['hourglass', 'Menunggu', 'Menunggu klien mengisi asesmen'] };
   const GZ_STEP = [['clipboard-check', 'Asesmen'], ['target', 'Target'], ['utensils', 'Menu']], GZ_ST = ['belum', 'sedang dikerjakan', 'selesai'];
   const gzStepOf = id => (gzHub && gzHub.langkah && gzHub.langkah[String(id)]) || [0, 0, 0], gzNow = id => gzStepOf(id).findIndex(v => v < 2);   // langkah pertama yang belum selesai; -1 = beres
   const gzRing = (n, of, inner) => '<span class="gz-ring" style="--p:' + (of ? Math.min(100, Math.round(n / of * 100)) : 0) + '">' + inner + '</span>';
@@ -25,7 +25,7 @@
     window.loadClientBundle(id).then(function () {
       done();
       if (t === 'isi' || t === 'belum') { if (agAdmin[id]) window.agOpen(id); else window.openProfile(id); return; }
-      if (t === 'makan' || t === 'saran' || !rgAdmin[id]) { ui.cpTab = { id: id, name: 'gizi' }; window.openProfile(id); return; }
+      if (t === 'makan' || t === 'saran' || t === 'tukar' || !rgAdmin[id]) { ui.cpTab = { id: id, name: 'gizi' }; window.openProfile(id); return; }
       const nt = nut[id];
       if ((t === 'menu' || typeof t === 'number') && nt && nt.target && nt.target.ok) { window.mgOpen(id); if (typeof t === 'number') gzUse(id, t); return; }
       if (typeof t === 'number') window.showToast('Lengkapi target gizi klien ini dulu.');
@@ -86,7 +86,7 @@
   }
   function gzNutHtml(id, d) {
     const t = d.target || {}, av = d.advice || {}, wk = d.foodLog && d.foodLog.days ? nutWeek(d) : [], logged = wk.filter(x => x.kal), today = wk[wk.length - 1], z = today && today.x ? today.x.totals : { kal: 0, p: 0, k: 0, l: 0 };
-    let a = '<div id="gzk-steps">' + gzStepTiles(id) + '</div>', b = '';
+    let a = '<div id="gzk-steps">' + gzStepTiles(id) + '</div><div class="mf-sw" data-id="' + h(id) + '">' + mfSwapsHtml(id, true) + '</div>', b = '';
     if (av.pending) a += '<div class="card cp-card-pad cp-advice">' + nutAdviceRow(Object.assign({ memberId: id }, av.pending), false) + '</div>';
     if (t.ok) a += '<section>' + gzSec('Hari ini') + '<div class="card cp-card-pad cp-nut-today">' + nutRingHtml(z.kal || 0, t.kal) + '<div class="cp-mac">' + nutMacHtml('Protein', z.p || 0, t.protein) + nutMacHtml('Karbo', z.k || 0, t.karbo) + nutMacHtml('Lemak', z.l || 0, t.lemak) + '</div></div></section>';
     else a += '<button type="button" class="gzh-ok gzk-miss" onclick="window.openNutEdit(\'' + h(id) + '\')">' + icon('circle-dashed') + '<span class="grow">' + h((t.missingLabels || []).join(', ') || 'Data gizi') + '</span>' + icon('pencil') + '</button>';
@@ -184,7 +184,7 @@
   function gzmLoad() {
     if (gzm.load) return;
     gzm.load = true; gzm.err = false;
-    Promise.all([adminCall('getNutMenuTemplates'), foodEnsure()]).then(function (r) { mgT = r[0]; gzm.load = false; gzmDraw(); }, function () { gzm.load = false; gzm.err = true; gzmDraw(); });
+    Promise.all([adminCall('getNutMenuTemplates'), foodEnsure(), adminCall('getNutFoods')]).then(function (r) { mgT = r[0]; mfTake(r[2]); gzm.load = false; gzmDraw(); }, function () { gzm.load = false; gzm.err = true; gzmDraw(); });
   }
   window.gzmTab = function (t) { gzm.tab = t; gzmDraw(); };
   window.gzmRetry = function () { gzmLoad(); gzmDraw(); };
@@ -199,23 +199,23 @@
         : '<div class="gzh-0">' + icon('layout-template') + '<b>Belum ada template</b>' + tipBtn('gzm-tip', 'template') + tipText('gzm-tip', 'Buka rencana makan seorang klien, ketuk Template, lalu simpan.') + '</div>');
       return;
     }
-    setHTML(b, '<div class="input-search gzm-q">' + icon('search') + '<input class="input" id="gzm-q" type="search" inputmode="search" autocomplete="off" placeholder="Cari makanan" aria-label="Cari makanan" value="' + h(gzm.q) + '" oninput="window.gzmFind(this.value)"></div><div class="gzm-c" role="group" aria-label="Kelompok">' + GZ_CAT.map((c, i) => '<button type="button" aria-pressed="' + (gzm.g === i) + '" onclick="window.gzmCat(' + i + ')">' + icon(c[1]) + '<span>' + c[0] + '</span></button>').join('') + '</div><div class="gzm-f" id="gzm-f"></div>');
+    setHTML(b, '<div class="input-search gzm-q">' + icon('search') + '<input class="input" id="gzm-q" type="search" inputmode="search" autocomplete="off" placeholder="Cari makanan" aria-label="Cari makanan" value="' + h(gzm.q) + '" oninput="window.gzmFind(this.value)"></div><div class="gzm-c" role="group" aria-label="Kelompok">' + GZ_CAT.map((c, i) => '<button type="button" aria-pressed="' + (gzm.g === i) + '" onclick="window.gzmCat(' + i + ')">' + icon(c[1]) + '<span>' + c[0] + '</span></button>').join('') + '</div>' + mfNewHtml('menu') + '<div class="gzm-f" id="gzm-f"></div>');
     gzmFoods();
   }
   window.gzmFind = function (q) { gzm.q = q; gzmFoods(); };
   window.gzmCat = function (i) { gzm.g = gzm.g === i ? -1 : i; document.querySelectorAll('.gzm-c button').forEach((b, j) => b.setAttribute('aria-pressed', String(gzm.g === j))); gzmFoods(); };   // ketuk lagi = semua
   const gzTplN = x => '<span class="gzm-n num"><span class="gz-ic" aria-label="Hari">' + icon('calendar-days') + x.isi.hari.length + '</span><span class="gz-ic" aria-label="Kali makan">' + icon('utensils') + x.isi.waktu.length + '</span><span class="gz-ic" aria-label="Kalori">' + icon('flame') + rgN(gzSumW(x)) + '</span></span>';
   function gzmFoods() {
-    const q = gzm.q.trim().toLowerCase().split(/\s+/).filter(Boolean), g = gzm.g < 0 ? null : GZ_CAT[gzm.g][2], l = foodLib.items.filter(f => !f.u && (!g || g.indexOf(f.g) !== -1) && q.every(w => f.n.toLowerCase().indexOf(w) !== -1));
-    setHTML('gzm-f', l.length ? l.map(f => '<button type="button" class="gzh-r" onclick="window.gzFood(\'' + h(f.id) + '\')"><i>' + icon(gzFi(f)) + '</i><span class="grow"><b class="truncate">' + h(f.n) + '</b></span><span class="gz-ic num">' + icon('flame') + rgN(f.kal * f.por[0][1] / 100) + '</span></button>').join('') : '<p class="gzh-ok">' + icon('search-x') + 'Tidak ditemukan</p>');
+    const q = gzm.q.trim().toLowerCase().split(/\s+/).filter(Boolean), g = gzm.g < 0 ? null : GZ_CAT[gzm.g][2], l = mfOwn().concat(foodLib.items).filter(f => !f.u && (!g || g.indexOf(f.g) !== -1) && q.every(w => f.n.toLowerCase().indexOf(w) !== -1));
+    setHTML('gzm-f', l.length ? l.map(f => '<button type="button" class="gzh-r" onclick="window.gzFood(\'' + h(f.id) + '\')"><i>' + icon(gzFi(f)) + '</i><span class="grow"><b class="truncate">' + h(f.n) + '</b></span>' + (f.own ? icon(f.r ? 'chef-hat' : 'user-pen', 'class="mf-me" aria-label="Buatan sendiri"') : '') + '<span class="gz-ic num">' + icon('flame') + rgN(f.kal * f.por[0][1] / 100) + '</span></button>').join('') : '<p class="gzh-ok">' + icon('search-x') + 'Tidak ditemukan</p>');
   }
   function gzxOpen(title, body, foot) { $('gzx-title').textContent = title; setHTML('gzx-body', body); setHTML('gzx-foot', foot || ''); $('gzx-foot').classList.toggle('hide', !foot); openSheet('sheet-gzx'); $('gzx-body').scrollTop = 0; paintIcons(); }
   window.gzFood = function (id) {
     const f = mgFood(id), w = f.por[0][1], has = m => f[m] !== null && f[m] !== undefined, x = m => f[m] * w / 100;
     const row = (ic, k, m, u, dp) => '<div>' + (ic === 'Na' ? '<em>Na</em>' : icon(ic)) + '<b class="num"' + (has(m) ? '' : ' aria-label="Belum ada data"') + '>' + (has(m) ? (dp ? rgD(x(m)) : rgN(x(m))) + '<small>' + u + '</small>' : '–') + '</b><span>' + k + '</span></div>';
     const en = [x('p') * 4, x('k') * 4, x('l') * 9], t = en[0] + en[1] + en[2] || 1, a = Math.round(en[0] / t * 100), b = Math.round((en[0] + en[1]) / t * 100);
-    gzxOpen(f.n, '<div class="gzm-fd"><span class="gzm-do" role="img" aria-label="Protein ' + a + '%, karbo ' + (b - a) + '%, lemak ' + (100 - b) + '%" style="--a:' + a + '%;--b:' + b + '%">' + icon(gzFi(f)) + '</span><div><p class="rg-kal num">' + rgN(x('kal')) + '<small>kkal</small></p><p class="gz-ic">' + icon('scale') + h(f.por[0][0]) + ' · ' + w + ' g</p></div></div>' +
-      '<div class="gzm-kv"><div class="p">' + row('beef', 'Protein', 'p', 'g', 1).slice(5) + '<div class="k">' + row('wheat', 'Karbo', 'k', 'g', 1).slice(5) + '<div class="l">' + row('droplet', 'Lemak', 'l', 'g', 1).slice(5) + row('leafy-green', 'Serat', 's', 'g', 1) + row('candy', 'Gula', 'gt', 'g', 1) + row('Na', 'Natrium', 'na', 'mg') + '</div>' + (f.e ? '<p class="gz-ic">' + icon('info') + 'Angka perkiraan</p>' : ''));
+    gzxOpen(f.n, '<div class="gzm-fd"><span class="gzm-do" role="img" aria-label="Protein ' + a + '%, karbo ' + (b - a) + '%, lemak ' + (100 - b) + '%" style="--a:' + a + '%;--b:' + b + '%">' + icon(gzFi(f)) + '</span><div><p class="rg-kal num">' + rgN(x('kal')) + '<small>kkal</small></p><p class="gz-ic">' + icon('scale') + h(f.por[0][0]) + ' · ' + rgD(w) + ' g</p></div></div>' +
+      '<div class="gzm-kv"><div class="p">' + row('beef', 'Protein', 'p', 'g', 1).slice(5) + '<div class="k">' + row('wheat', 'Karbo', 'k', 'g', 1).slice(5) + '<div class="l">' + row('droplet', 'Lemak', 'l', 'g', 1).slice(5) + row('leafy-green', 'Serat', 's', 'g', 1) + row('candy', 'Gula', 'gt', 'g', 1) + row('Na', 'Natrium', 'na', 'mg') + '</div>' + (f.e && !f.own ? '<p class="gz-ic">' + icon('info') + 'Angka perkiraan</p>' : '') + (f.r ? mfRecipeHtml(f) : ''), f.milik ? rgB('btn-outline', 'trash-2', 'Hapus', 'window.mfDel(this,\'' + h(id) + '\')') + rgB('btn-primary', 'pencil', 'Ubah', 'window.mfEdit(\'' + h(id) + '\',\'menu\')') : '');
   };
   // Satu template: pilih hari, lalu tiap waktu makan dengan ikon jamnya.
   const gzClock = j => { const x = parseInt(j, 10); return x < 9 ? 'sunrise' : x < 11 ? 'apple' : x < 15 ? 'sun' : x < 18 ? 'cookie' : 'moon'; };
@@ -224,7 +224,7 @@
     const body = gzTplN(x) + (n > 1 ? '<div class="gzm-days" role="tablist" aria-label="Hari" style="--n:' + n + '">' + p.hari.map((q, j) => '<button type="button" role="tab" aria-selected="' + (j === at) + '" aria-label="' + mgDayN(n, j, true) + '" onclick="window.gzTpl(' + i + ',' + j + ')">' + (n === 7 ? MG_D7[j] : j + 1) + '</button>').join('') + '</div>' : '') +
       p.waktu.map(function (w) {
         const it = (d[w.k] || {}).it || [];
-        return it.length ? '<section class="gzm-d"><header><i>' + icon(gzClock(w.j)) + '</i><h3>' + h(w.n) + '</h3><span class="gz-ic num">' + icon('flame') + rgN(mgSum(it).kal) + '</span></header>' + it.map(t => '<p>' + icon(gzFi(mgFood(t[0]))) + '<span>' + h(mgFood(t[0]).n) + '</span><small class="num">' + rgN(t[1]) + ' g</small></p>').join('') + '</section>' : '';
+        return it.length ? '<section class="gzm-d"><header><i>' + icon(gzClock(w.j)) + '</i><h3>' + h(w.n) + '</h3><span class="gz-ic num">' + icon('flame') + rgN(mgSum(it).kal) + '</span></header>' + it.map(t => '<p>' + icon(gzFi(mgFood(t[0]))) + '<span>' + h(mgFood(t[0]).n) + '</span><small class="num">' + rgN(t[1]) + ' g' + '</small></p>').join('') + '</section>' : '';
       }).join('');
     if (turn) { setHTML('gzx-body', body); paintIcons(); return; }
     gzxOpen(x.nama, body, (x.milik ? rgB('btn-outline', 'trash-2', 'Hapus', 'window.gzTplDel(this,' + i + ')', 'gzx-del') : '') + rgB('btn-primary', 'user-round-check', 'Pakai', 'window.gzTplWho(' + i + ')', 'gzx-use'));
@@ -251,5 +251,3 @@
       '<section class="gzp-b"><div class="seg" id="theme-seg-gz" role="radiogroup" aria-label="Tema"></div>' + rgB('btn-outline btn-block', 'log-out', 'Keluar', 'window.logoutCurrent()', 'gzp-out') + '</section></div>');
     renderThemeSeg();
   }
-})();
-</script>

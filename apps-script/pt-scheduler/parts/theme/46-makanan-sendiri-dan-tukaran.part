@@ -1,0 +1,98 @@
+/* Fase AT gelombang 4: bahan dan resep sendiri, aturan menu, tukaran klien (part 64). */
+.mf-new { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mg-pl .mf-new { margin-bottom: 4px; }
+.mf-new button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 60px; padding: 8px; border: 1.5px dashed var(--border-strong); border-radius: 14px; background: var(--surface); color: var(--fg); font-size: .9375rem; cursor: pointer; }
+.mf-new b { font-weight: 800; }
+.mf-new svg { width: 23px; height: 23px; }
+.mf-new + .gzm-f { margin-top: 14px; }
+.mf-new + h3 { padding-top: 18px !important; }
+.mf-pr { display: flex; align-items: center; border-bottom: 1px solid var(--border); }
+.mf-pr .mg-p { flex: 1; min-width: 0; border: 0; }
+.mf-me { flex: none; width: 19px !important; height: 19px !important; color: var(--fg-muted); }
+.mf-rb { border: 1.5px solid var(--border-strong); border-radius: 14px; background: var(--surface); }
+.mf-ri { border: 1px solid var(--border-strong); border-radius: 16px; padding: 6px 14px; }
+.mf-ri p { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.mf-ri p + p { border-top: 1px solid var(--border); }
+.mf-ri svg { flex: none; width: 19px; height: 19px; color: var(--fg-muted); }
+/* Editor */
+.mf-pg.ag-pg { gap: 24px; }
+.mf-nm.ag-big.solo { min-height: 5rem; }
+.mf-nm.ag-big.solo input { font-size: 1.375rem; }
+.mf-por { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mf-por .ag-big, .mf-nu .ag-big { min-height: 5.25rem; }
+.mf-por .ag-big input[maxlength="30"] { font-size: 1.25rem; }
+.mf-nu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mf-pg .ag-big input { width: 100%; }
+.mf-op .ag-big { min-height: 4.5rem; }
+.mf-op .ag-big input { font-size: 1.25rem; }
+.mf-op .gz-ic svg { width: 15px; height: 15px; }
+.mf-tl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.mf-tl button { display: grid; justify-items: center; align-content: center; gap: 5px; min-height: 68px; padding: 6px 2px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); color: var(--fg); font-size: .8125rem; font-weight: 600; cursor: pointer; }
+.mf-tl[aria-label="Mengandung"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.mf-tl svg { width: 23px; height: 23px; }
+.mf-tl [aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
+.mf-ps { flex: none; width: 11.5rem; font-weight: 500; }
+.mf-bl { border: 1.5px solid var(--border-strong); border-radius: 18px; background: var(--surface); overflow: hidden; }
+.mf-b, .mf-r, .mf-q { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 6px 6px 12px; }
+.mf-b, .mf-r + .mf-r { border-bottom: 1px solid var(--border); }
+.mf-b i, .mf-r i, .mf-ru > i, .mf-th > i, .mf-said > i { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--surface-2); color: var(--fg); }
+.mf-b svg, .mf-r svg, .mf-ru svg, .mf-th svg, .mf-said svg { width: 19px; height: 19px; }
+.mf-b .grow { min-width: 0; }
+.mf-b .grow b { display: block; font-size: .9375rem; line-height: 1.25; }
+.mf-b .grow span { font-size: .8125rem; color: var(--fg-muted); }
+.mf-b .mg-g input { width: 4.5ch; font-size: 16px; font-weight: 800; text-align: right; }
+.mf-q svg { flex: none; width: 21px; height: 21px; color: var(--fg-muted); }
+.mf-q input { flex: 1; min-height: 46px; font-size: 16px; }
+.mf-q:focus-within { box-shadow: inset 0 0 0 1.5px var(--fg); border-radius: 0 0 17px 17px; }
+.mf-r { width: 100%; padding-right: 16px; border: 0; background: var(--surface-3); color: var(--fg); font-size: .9375rem; font-weight: 600; text-align: left; }
+button.mf-r { cursor: pointer; }
+.mf-r > svg { flex: none; }
+.mf-odd { display: flex; gap: 8px; font-size: .875rem; font-weight: 600; }
+.mf-odd svg { flex: none; width: 18px; height: 18px; }
+/* Aturan menu */
+.mf-ru { display: flex; align-items: center; gap: 12px; min-height: 66px; }
+.mf-ru + .mf-ru { border-top: 1px solid var(--border); }
+.mf-ru > b { min-width: 0; line-height: 1.25; }
+.mf-ru .mg-st { flex: none; width: 11.25rem; }
+.mf-ru .mg-st b { margin: 0; }
+.mf-ru .icon-btn:disabled { opacity: .3; }
+/* Tukaran */
+.mf-sw:empty { display: none; }
+.mf-ch { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 6px 16px; font-size: 1.0625rem; }
+.mf-ch b { font-weight: 800; }
+.mf-ch svg { width: 21px; height: 21px; }
+.mf-tk { border-top: 1px solid var(--border); padding: 12px 10px 12px 14px; }
+.mf-th { display: flex; align-items: center; gap: 10px; }
+.mf-th .grow { min-width: 0; }
+.mf-th p { line-height: 1.35; }
+.mf-th s { color: var(--fg-muted); }
+.mf-th p > svg { width: 15px; height: 15px; margin: 0 6px; vertical-align: -2px; }
+.mf-th .mf-an { margin-top: 2px; font-size: .875rem; color: var(--fg-muted); }
+.mf-th .mf-an svg { margin: 0; }
+.mf-ok.icon-btn { background: var(--ink); color: var(--on-ink); }
+.mf-sf { display: flex; gap: 8px; margin-top: 10px; }
+form.mf-sf input.input.input { flex: 1; min-width: 0; min-height: 46px; padding: 0 14px; border: 1.5px solid var(--border-strong); border-radius: 12px; }
+.mf-old { border-top: 1px solid var(--border); }
+.mf-old summary { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; list-style: none; cursor: pointer; }
+.mf-old summary::-webkit-details-marker { display: none; }
+.mf-old summary svg { flex: none; width: 19px; height: 19px; color: var(--fg-muted); }
+/* Klien */
+.mf-two { flex: none; display: flex; gap: 4px; margin-left: -4px; }
+/* Bukan pil: keterangan makanan cukup teks redup, tombol tambah-kurang satu kotak dengan garis pemisah. */
+#pub-makan-pane .pill.soft, #pub-plan-pane .pill.soft { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--fg-muted); font-size: .8125rem; font-weight: 500; }
+#pub-makan-pane .truncate .pill.soft::before, #pub-plan-pane .truncate .pill.soft::before { content: '·'; margin-right: 4px; }
+.meal-row .mf-me { display: inline-block; width: 16px !important; height: 16px !important; margin-left: 4px; vertical-align: -2px; }
+.mg-st { overflow: hidden; }
+.mg-st .icon-btn { width: 100%; border: 0; border-radius: 0; background: none; }
+.mg-st .icon-btn:first-child { border-right: 1px solid var(--border-strong); }
+.mg-st .icon-btn:last-child { border-left: 1px solid var(--border-strong); }
+.mf-cur { font-size: 1.0625rem; font-weight: 800; }
+.mf-wait { background: var(--surface-2); }
+.mf-said { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 16px; }
+.mf-said > i { background: var(--ink); color: var(--on-ink); }
+.mf-said b { display: block; line-height: 1.35; }
+form.mf-sf input::placeholder { color: var(--fg-muted); opacity: 1; }
+html.big-text .mf-tl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 767px) { #mfe-rail .mf-rr { grid-template-columns: auto minmax(0, 1fr); align-items: center; } #mfe-rail .mf-odd { grid-column: 1 / -1; } #mfe-rail .ag-n3 { justify-self: end; } }
+@media (min-width: 768px) { .mf-nu { grid-template-columns: repeat(4, minmax(0, 1fr)); } .mf-tl:not([aria-label="Mengandung"]) { grid-template-columns: repeat(6, minmax(0, 1fr)); } .mf-new { max-width: 440px; } }
+</style>

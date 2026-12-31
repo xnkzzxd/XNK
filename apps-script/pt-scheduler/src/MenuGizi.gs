@@ -44,8 +44,8 @@ function _mgClean_(x, lengkap) {
     if (list.length > MG.itemMax) throw new Error('Satu waktu makan paling banyak ' + MG.itemMax + ' makanan.');
     return list.map(function(i) {
       const id = String((i || [])[0]), g = _nutR1_(Number((i || [])[1]));
-      if (!Object.prototype.hasOwnProperty.call(NUT_FOODS, id)) throw new Error('Makanan tidak dikenal.');
-      if (!(g >= 1 && g <= MG.gramMax)) throw new Error('Porsi ' + NUT_FOODS[id].n + ' harus antara 1 dan ' + MG.gramMax + ' gram.');
+      if (!_nutF_(id)) throw new Error('Makanan tidak dikenal.');
+      if (!(g >= 1 && g <= MG.gramMax)) throw new Error('Porsi ' + _nutF_(id).n + ' harus antara 1 dan ' + MG.gramMax + ' gram.');
       return [id, g];
     });
   };
@@ -73,7 +73,7 @@ function _mgRisk_(plan, pantangan) {
   plan.hari.forEach(function(d, hi) {
     Object.keys(d).forEach(function(k) {
       [d[k].it].concat(d[k].alt).forEach(function(list) { list.forEach(function(i) {
-        const f = NUT_FOODS[i[0]];
+        const f = _nutF_(i[0]);
         if ((f.a.some(function(a) { return ban.indexOf(a) !== -1; }) || (ban.indexOf('laktosa') !== -1 && f.lak)) && !out.some(function(o) { return o.hari === hi && o.k === k && o.id === i[0]; })) out.push({ hari: hi, k: k, id: i[0], n: f.n });
       }); });
     });
@@ -91,7 +91,7 @@ function _mgIndex_(plan, iso) {
 
 /** Bagian piring untuk satu makanan (dipakai layar dan saran tukar). */
 function _mgSlot_(id) {
-  const g = NUT_FOODS[id].g;
+  const g = _nutF_(id).g;
   return /^Karbo/.test(g) ? 'karbo' : /^Sayur/.test(g) ? 'sayur' : g === 'Buah' ? 'buah' : /^(Lauk|Ikan|Telur)/.test(g) ? 'protein' : 'pelengkap';
 }
 function _mgItems_(list) { return list.map(function(i) { return _nutItem_(i[0], _mgSlot_(i[0]), i[1]); }); }
@@ -133,14 +133,16 @@ function _mgForAdmin_(ctx, names) {
   return {
     boleh: _mgMay_(ctx.row), draf: d ? d.isi : null, oleh: d ? meta(d) : null,
     kirim: s ? Object.assign(meta(s), { mulai: s.isi.mulai, sama: !!d && _mgSame_(d.isi, s.isi) }) : null,
+    aturan: _rmOf_(p), aturanDef: RM_DEF, makanan: _mfList_(), tukar: s ? _tkRows_(ctx.id, _addDaysIso_(ctx.c.today, -TK_DAYS + 1)).map(function(x) { return _tkOut_(x, names); }) : [],
     pantangan: ctx.c.profile.pantangan, hindari: ctx.asm ? ctx.asm.data.hindari || '' : '', waktu: MG_WAKTU, gulaMax: MG.gulaMax
   };
 }
 
 /** Bagian getPortalMore.nutrition.rencana: seluruh rencana (ringkas, nama makanan dari daftar di HP) untuk tampilan seminggu dan PDF. */
-function _mgForClient_(sent, today) {
-  const n = _rgNames_()[sent.by];
-  return { waktu: sent.plan.waktu, hari: sent.plan.hari, cat: sent.plan.cat, tgl: sent.tgl, oleh: sent.by === 'pemilik' ? '' : n || '', hariIni: _mgIndex_(sent.plan, today) };
+function _mgForClient_(sent, today, tk) {
+  const all = _rgNames_(), n = all[sent.by];
+  return { waktu: sent.plan.waktu, hari: sent.plan.hari, cat: sent.plan.cat, tgl: sent.tgl, oleh: sent.by === 'pemilik' ? '' : n || '', hariIni: _mgIndex_(sent.plan, today),
+    makanan: _mfUsed_(sent.plan), tukar: (tk || []).filter(function(x) { return x.jawab; }).slice(0, 5).map(function(x) { return _tkOut_(x, all); }) };
 }
 
 /** Isi slide "Contoh menu": hari pertama rencana (yang dikirim, kalau belum: draf). */
@@ -182,18 +184,18 @@ function previewNutMenu(token, memberId, req) {
   const main = {}, extra = [];   // satu sarapan, siang dan malam dari menu otomatis; sisanya camilan
   waktu.forEach(function(w) { const l = _mgLog_(w); if (l === 'camilan' || main[l]) extra.push(w); else main[l] = w; });
   const mk = Object.keys(main), mainKal = mk.reduce(function(s, k) { return s + main[k].kal; }, 0);
-  const hari = [];
+  const hari = [], limits = _rmLimits_(_rmOf_(_rgOf_(c.id)));
   for (let i = 0; i < n; i++) hari.push({});
   if (mk.length) {
     const target = Object.assign({}, c.target, { kal: mainKal, protein: Math.round(c.target.protein * (1 + mainKal / total) / 2) });
     const shares = mk.map(function(k) { return [k, main[k].n, main[k].kal / mainKal]; });
-    _nutPlanDays_(target, function(iso) { return { pantangan: c.profile.pantangan, anggaran: c.profile.anggaran, gaya: c.profile.gaya, seed: c.id + '|rm' + acak + '|' + iso, shares: shares }; }, '2026-01-05', n)
+    _nutPlanDays_(target, function(iso) { return { pantangan: c.profile.pantangan, anggaran: c.profile.anggaran, gaya: c.profile.gaya, seed: c.id + '|rm' + acak + '|' + iso, shares: shares, limits: limits }; }, '2026-01-05', n)
       .forEach(function(menu, i) { menu.meals.forEach(function(m) { hari[i][main[m.key].k] = { it: m.items.map(function(x) { return [x.id, _mgRound_(x.gram)]; }), alt: [], cat: '' }; }); });
   }
   const pool = _nutAllowed_(NUT_SLOTS.buah.concat(Object.keys(NUT_FOODS).filter(function(id) { return /^(JP011|JP006|HR001|CP005|CP011)$/.test(id); })), { pantangan: c.profile.pantangan, anggaran: c.profile.anggaran });
   extra.forEach(function(w) {
     for (let i = 0; i < n && pool.length; i++) {
-      const pick = [], g = function(id, kal) { const b = NUT_FOODS[id].por[0][1]; return _mgRound_(Math.max(b / 2, Math.min(b * 3, kal / NUT_FOODS[id].kal * 100))); };
+      const pick = [], g = function(id, kal) { const b = _nutF_(id).por[0][1]; return _mgRound_(Math.max(b / 2, Math.min(b * 3, kal / _nutF_(id).kal * 100))); };
       const a = pool[_nutMix_(c.id + acak + w.k + i) % pool.length], two = w.kal > 180, b = pool[_nutMix_(c.id + acak + w.k + i + 'b') % pool.length];
       pick.push([a, g(a, two ? w.kal / 2 : w.kal)]);
       if (two && b !== a) pick.push([b, g(b, w.kal / 2)]);
@@ -215,12 +217,12 @@ function _mgNeat_(day, total) {
   const all = [], pokok = [];
   Object.keys(day).forEach(function(k) { day[k].it.forEach(function(x) { all.push(x); }); });
   all.forEach(function(x) {
-    const f = NUT_FOODS[x[0]], w = _mgUnitG_(f);
+    const f = _nutF_(x[0]), w = _mgUnitG_(f);
     if (f.g === 'Karbohidrat') { pokok.push(x); return; }
     if (w < 8) { x[1] = Math.max(5, Math.round(x[1] / 5) * 5); return; }
     x[1] = Math.round(Math.max(0.5, Math.min(w < 60 ? 3 : 2, Math.round(x[1] / w * 2) / 2)) * w);   // paling banyak 2 takaran (3 bila kecil, seperti telur)
   });
-  const kal = function(l) { return l.reduce(function(s, x) { return s + NUT_FOODS[x[0]].kal * x[1] / 100; }, 0); }, pk = kal(pokok);
+  const kal = function(l) { return l.reduce(function(s, x) { return s + _nutF_(x[0]).kal * x[1] / 100; }, 0); }, pk = kal(pokok);
   if (!pk) return;
   const r = Math.max(0.6, Math.min(2.5, (total - kal(all) + pk) / pk));
   pokok.forEach(function(x) { x[1] = Math.max(10, Math.round(x[1] * r / 10) * 10); });

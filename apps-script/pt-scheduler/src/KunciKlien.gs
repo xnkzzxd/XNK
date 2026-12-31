@@ -22,7 +22,7 @@ var LOCK_MSG_EXPIRED = 'Paket habis. Perpanjang untuk membuka lagi.';
 // Fungsi klien -> fitur. Yang tidak tercantum selalu terbuka (ukuran tubuh, perpanjang, cuti, profil, kontak coach, Jadwal).
 var LOCK_FN = {
   getMyNutrition: 'makan', saveMyNutritionProfile: 'makan', setMyMenuStyle: 'makan', getMyShopping: 'makan', swapMyMenuItem: 'makan',
-  swapMyMenuMeal: 'makan', logMyFood: 'makan', deleteMyFood: 'makan', getMyFoodLog: 'makan', copyMyFoodYesterday: 'makan', getMyMealToday: 'makan',
+  getMyPlanSwaps: 'makan', swapMyPlanFood: 'makan', swapMyMenuMeal: 'makan', logMyFood: 'makan', deleteMyFood: 'makan', getMyFoodLog: 'makan', copyMyFoodYesterday: 'makan', getMyMealToday: 'makan',
   logMyWorkout: 'latihan', getMyWorkout: 'latihan', getMyProgram: 'latihan', logMyProgramDay: 'latihan', saveMyRoutine: 'latihan',
   deleteMyRoutine: 'latihan', copyRoutineToMine: 'latihan', getMyProgramProfile: 'latihan', saveMyProgramProfile: 'latihan', answerLevelSuggestion: 'latihan', saveMyLevelTest: 'latihan',
   acceptAutoProgram: 'latihan', setMyProgramAuto: 'latihan', swapMyProgramExercise: 'latihan', getMySwapOptions: 'latihan', swapMyExercise: 'latihan',

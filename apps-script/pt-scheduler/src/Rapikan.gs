@@ -22,7 +22,7 @@ var TIDY_SCAN_MAX = 200000;                  // area cadangan lebih besar dari i
 var TIDY_KNOWN_SHEETS = ['AhliGizi', 'AsesmenGizi', 'Assessments', 'BuktiBayar', 'NotifLog', 'ClassGroups', 'ClientHolds', 'DataRequests', 'ExerciseNotes', 'FoodFeedback', 'CoachAvailability', 'CoachRequests', 'CoachTimeOff', 'Coaches', 'Content',
   'ExerciseAlias', 'FitnessTests', 'FoodLog', 'GymExercises', 'HealthScreening', 'Idem', 'KabarKlien', 'KabarLog', 'KategoriKeuangan', 'Logs', 'MealTips',
   'MemberData', 'Members', 'NutritionAdvice', 'PackageEvaluations', 'Pembayaran', 'Pengeluaran', 'PengeluaranRutin', 'PesanVariasi',
-  'PriceList', 'ProgramItems', 'ProgramLog', 'RencanaGizi', 'KomposisiTubuh', 'LaporanAwal', 'TemplateMenu', 'Progress', 'ProgressPhotos', 'PushOutbox', 'PushSubs', 'ReminderLog',
+  'PriceList', 'ProgramItems', 'ProgramLog', 'RencanaGizi', 'KomposisiTubuh', 'LaporanAwal', 'TemplateMenu', 'MakananGizi', 'TukarMenu', 'Progress', 'ProgressPhotos', 'PushOutbox', 'PushSubs', 'ReminderLog',
   'RenewalRequests', 'Schedules', 'SessionNotes', 'SessionRatings', 'Tagihan', 'TaskTemplates', 'Tasks', 'WorkoutLog',
   'WorkoutSessions'];
 

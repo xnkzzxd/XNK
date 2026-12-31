@@ -8,8 +8,8 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 | --- | --- | --- |
 | 1 | Login, assigning clients, consent, assessment form with food frequency | live for the owner's account since 2026-12-30 (PR 450) |
 | 2 | Nutrition diagnosis, calculation method per client, targets, slides for a video call | live for the owner's account since 2026-12-30 (PR 453) |
-| 3 | Meal plan editor (1–7 days), fibre / sodium / sugar, shopping list, PDF | built, waiting for the owner's OK on the screenshots |
-| 4 | Own foods and recipes, exchange units, swaps with feedback, WhatsApp button for meal photos | planned |
+| 3 | Meal plan editor (1–7 days), fibre / sodium / sugar, shopping list, PDF | live for the owner's account since 2026-12-31 (PR 455) |
+| 4 | Own foods and recipes, swaps with feedback, menu rules, WhatsApp button for meal photos | built, waiting for the owner's OK on the screenshots |
 | 5 | Up to 3 goals, check-in form, progress against targets | planned |
 | 6 | Nutrition packages, bundles, booking a consultation, the dietitian's pay | planned |
 
@@ -55,7 +55,20 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 - [x] **T-3851** Dashboard, Klien, Menu, Profil (Zan, 31 Dec 2026: the login had only Klien). Dashboard = who needs something (check the form, start an assessment, make the plan, send the draft, decide a calorie suggestion, targets past their date) and seven days of logged calories per client; each row opens the right screen. Menu = meal plan templates (view, use for a client, delete own) and the food list. Jadwal and Keuangan join in wave 6. Part `63-halaman-dietisien.part`, theme `45-halaman-dietisien.part`, server `_giziHub_` in `src/AhliGizi.gs`. Second look the same day after Zan's feedback ("more icon", "make it for dietisien, not for a coach"): icons and rings instead of text, client list with a three-step track, and a client page of its own (Gizi first; no package or session data).
 - [x] **T-3852** Owner's OK on the screenshots (31 Dec 2026, second look: icons, own UX), merged (PR 457), engine v71.
 
+## Tasks (wave 4)
+
+- [x] **T-3860** `src/MakananGizi.gs`: own foods (`MB-…`) and recipes (`MR-…`) in sheet `MakananGizi`, shared by the whole account. Owner and dietitians write, only the owner changes someone else's; deleting only hides a food, so plans that use it keep their numbers. Allergens of a recipe come from its ingredients.
+- [x] **T-3861** No exchange units: built first, then dropped by the owner on 31 Dec 2026 ("Pake nama makanannya aja"). A plan always names a real food; the client swaps it for any food of the same kind with the same calories (`_mfKind_`: carbohydrate, animal, plant, vegetable, fruit, milk, oil).
+- [x] **T-3862** Menu rules per client (`RM_DEF`: fried, coconut milk, salty, same main dish, same menu), part `aturan` in `RencanaGizi`; used by app drafts and swap suggestions.
+- [x] **T-3863** Swaps: sheet `TukarMenu`, for one day only. The dietitian's alternatives need no answer; a swap suggested by the app counts at once and waits for the dietitian (OK or a short message, shown to the client).
+- [x] **T-3864** Meal photos go through WhatsApp: a camera button per meal in the food diary opens the dietitian's chat with a ready sentence. The app stores no photo.
+- [x] **T-3865** Screens: part `64-makanan-sendiri-dan-tukaran.part`, theme `46-makanan-sendiri-dan-tukaran.part`, sheet `#sheet-mfe` (food and recipe editor), prefix `mf`.
+- [ ] **T-3866** Owner's OK on the screenshots, merge, engine deploy.
+
 ## Rules for the code
+
+- The browser finds every food through `window.foodLibItem(id)` (own foods included), the server through `_nutF_(id)`; never read the library list directly for an ID from a plan.
+- Never bring back the word "penukar" or a pill-shaped tag on these screens (owner, 31 Dec 2026).
 
 - A plan can only be written for a client who has a dietitian (`_mgMay_`); the dietitian, the client's coach and the owner may write it. A food the client must not eat needs a tick before sending.
 - A day total with a missing value shows `≥`: never count an unknown food as 0.
@@ -72,5 +85,5 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 - A new function for dietitians joins `GIZI_FNS` and gets a case in `tests/dietisien.test.js`.
 - `window.dietitians === null` means the feature is off: draw nothing.
 
-Tests: `tests/dietisien.test.js`, `tests/rencana-gizi.test.js`, `tests/menu-gizi.test.js`, browser-check sections "Dietisien dan asesmen gizi", "Rencana gizi" and "Rencana makan".
+Tests: `tests/dietisien.test.js`, `tests/rencana-gizi.test.js`, `tests/menu-gizi.test.js`, `tests/makanan-gizi.test.js`, browser-check sections "Dietisien dan asesmen gizi", "Rencana gizi" and "Rencana makan".
 Demo: `?dietisien` (owner), `?dietisienlogin` (dietitian), `?klien&dietisien` (client with a waiting form).
