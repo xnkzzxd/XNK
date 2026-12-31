@@ -63,7 +63,7 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 - [x] **T-3863** Swaps: sheet `TukarMenu`, for one day only. The dietitian's alternatives need no answer; a swap suggested by the app counts at once and waits for the dietitian (OK or a short message, shown to the client).
 - [x] **T-3864** Meal photos go through WhatsApp: a camera button per meal in the food diary opens the dietitian's chat with a ready sentence. The app stores no photo.
 - [x] **T-3865** Screens: part `64-makanan-sendiri-dan-tukaran.part`, theme `46-makanan-sendiri-dan-tukaran.part`, sheet `#sheet-mfe` (food and recipe editor), prefix `mf`.
-- [ ] **T-3866** Owner's OK on the screenshots, merge, engine deploy.
+- [x] **T-3866** Owner's OK on the screenshots, merge (PR 459), engine v72 (31 Dec 2026, owner's account only).
 
 ## Rules for the code
 
