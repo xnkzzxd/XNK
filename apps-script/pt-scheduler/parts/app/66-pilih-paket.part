@@ -250,5 +250,90 @@
     setHTML(el, '<div class="px-wrap px-stack px-2col">' + html + '</div>');
     paintIcons();
   };
+  // ── Panel: permintaan beli dan paket gizi klien ──
+  function renewName(r) { return [r.packageName, r.giziName].filter(Boolean).join(' + '); }
+  function renewSum(r) { return (Number(r.harga) || 0) + (Number(r.hargaGizi) || 0); }
+  function renewWho(r) { return r.giziId && r.dietitianName ? '<p class="li-sub bp-rw">' + icon('salad') + h(r.dietitianName) + '</p>' : ''; }
+  function renewDoes(r) { return (r.packageName ? 'Sesi latihan direset ke paket baru.' : '') + (r.giziId ? (r.packageName ? ' ' : '') + 'Paket gizi mulai hari ini, atau sesudah yang berjalan.' : ''); }
+  /** "Sisa 12 hari" / "Habis 2 hari lalu". */
+  function gzPkgLeft(g) { return g.sisa > 0 ? 'Sisa ' + g.sisa + ' hari' : g.sisa === 0 ? 'Hari terakhir' : 'Habis ' + (-g.sisa) + ' hari lalu'; }
+  /** Baris paket gizi di kartu hitam klien (pemilik dan coach; hanya pemilik yang mengubah). */
+  function gzPkgHtml(m) {
+    if (!Array.isArray(window.dietitians) || (window.isCoachRole() && !m.gizi)) return '';
+    const g = m.gizi, own = !window.isCoachRole(), id = h(m.id), can = window.dietitians.length && (window.priceListData || []).some(p => p.jenis === 'gizi');
+    if (!g) return own && can ? '<button type="button" class="btn btn-sm btn-ghost-ink bp-gadd" id="gzpk-add" onclick="window.gzPkgOpen(\'' + id + '\')">' + icon('salad') + 'Tambah paket gizi</button>' : '';
+    const tot = Math.max(1, Math.round((Date.parse(g.sampai) - Date.parse(g.mulai)) / 864e5) + 1), pct = Math.max(0, Math.min(100, Math.round((g.sisa + 1) / tot * 100)));
+    return '<div class="bp-gpk" id="gzpk"><div class="cp-pkg-row"><p class="cp-pkg-name truncate grow">' + icon('salad') + '<span>' + h(g.packageName) + '</span></p>' +
+      (own ? '<button type="button" class="icon-btn plain bp-gedit" aria-label="Ubah paket gizi" onclick="window.gzPkgEdit(\'' + id + '\')">' + icon('pencil') + '</button>' : '') + '</div>' +
+      '<div class="cp-pkg-row"><p class="cp-left-t grow"><b class="num">' + Math.max(0, g.sisa) + '</b><span> hari lagi</span>' + (g.konsultasi ? '<span class="cp-left-n bp-gk" role="img" aria-label="' + g.terpakai + ' dari ' + g.konsultasi + ' konsultasi terpakai">' + icon('video') + g.terpakai + '/' + g.konsultasi + '</span>' : '') + '</p>' +
+      (own ? '<button type="button" class="btn btn-sm ' + (g.status === 'aktif' ? 'btn-ghost-ink' : 'btn-inverse') + '" onclick="window.gzPkgOpen(\'' + id + '\')">' + icon('repeat') + 'Perpanjang</button>' : '') + '</div>' +
+      '<div class="meter cp-meter' + (g.sisa < 0 ? ' m-empty' : '') + '" aria-hidden="true"><i style="width:' + (g.sisa < 0 ? 0 : pct) + '%"></i></div></div>';
+  }
+  const gpk = { id: '', busy: false };
+  const gpkMember = id => (window.members || []).find(x => String(x.id) === String(id)) || {};
+  const gpkField = (id, label, inner) => '<div class="field"><label class="label" for="' + id + '">' + label + '</label>' + inner + '</div>';
+  window.gzPkgOpen = function (id) {
+    const m = gpkMember(id), g = m.gizi, list = (window.priceListData || []).filter(p => p.jenis === 'gizi'), who = window.dietitians.filter(d => d.aktif !== false);
+    if (window.pkHeldStop && window.pkHeldStop(m.id)) return;
+    gpk.id = String(id);
+    const pk = g ? g.packageId : '', wh = (g && g.dietitianId) || m.dietitianId || (who.length === 1 ? who[0].id : '');
+    const opt = (v, t, on) => '<option value="' + h(v) + '"' + (String(v) === String(on) ? ' selected' : '') + '>' + h(t) + '</option>';
+    $('cpm-title').textContent = g ? 'Perpanjang paket gizi' : 'Paket gizi';
+    setHTML('cpm-body', '<div class="stack" style="gap:14px">' +
+      gpkField('gpk-p', 'Paket', '<select class="select" id="gpk-p">' + list.map(p => opt(p.id, p.namaPaket + ' · ' + formatRp(p.harga), pk)).join('') + '</select>') +
+      gpkField('gpk-w', 'Dietisien', '<select class="select" id="gpk-w">' + opt('', 'Pilih dietisien', wh) + who.map(d => opt(d.id, d.name + (d.title ? ', ' + d.title : ''), wh)).join('') + '</select>') +
+      '<p class="hint">' + (g && g.sisa >= 0 ? 'Mulai sesudah ' + h(cpDate(g.sampai)) + '.' : 'Mulai hari ini.') + '</p><p class="err-msg bp-err" id="gpk-err" role="alert"></p>' +
+      '<button type="button" class="btn btn-primary btn-lg btn-block" id="gpk-go" onclick="window.gzPkgSave()">Simpan</button></div>');
+    openSheet('sheet-cp-more');
+  };
+  window.gzPkgSave = function () {
+    const p = $('gpk-p').value, w = $('gpk-w').value;
+    if (!w) { $('gpk-err').textContent = 'Pilih dietisien dulu.'; return; }
+    gpkSend('addGiziPackage', [gpk.id, { packageId: p, dietitianId: w }], 'gpk-go', 'Paket gizi tersimpan.');
+  };
+  window.gzPkgEdit = function (id) {
+    const g = gpkMember(id).gizi;
+    if (!g) return;
+    gpk.id = String(id); gpk.old = g;
+    const num = (i, v) => '<input class="input num" type="number" inputmode="numeric" min="0" max="200" id="' + i + '" value="' + v + '">';
+    $('cpm-title').textContent = 'Ubah paket gizi';
+    setHTML('cpm-body', '<div class="stack" style="gap:14px">' + gpkField('gpk-d', 'Berakhir', '<input class="input" type="date" id="gpk-d" value="' + h(g.sampai) + '" min="' + h(g.mulai) + '">') +
+      '<div class="bp-2">' + gpkField('gpk-u', 'Konsultasi terpakai', num('gpk-u', g.terpakai)) + gpkField('gpk-n', 'Jumlah konsultasi', num('gpk-n', g.konsultasi)) + '</div>' +
+      '<p class="err-msg bp-err" id="gpk-err" role="alert"></p><div class="btn-row"><button type="button" class="btn btn-outline" onclick="window.gzPkgDel()">' + icon('trash-2') + 'Hapus</button><button type="button" class="btn btn-primary" id="gpk-go" onclick="window.gzPkgPut()">Simpan</button></div></div>');
+    openSheet('sheet-cp-more');
+  };
+  window.gzPkgPut = function () {
+    const g = gpk.old, d = $('gpk-d').value, u = Number($('gpk-u').value) || 0, n = Number($('gpk-n').value) || 0, p = {};
+    if (!d) { $('gpk-err').textContent = 'Isi tanggal berakhir.'; return; }
+    if (u > n) { $('gpk-err').textContent = 'Terpakai tidak boleh lebih dari jumlahnya.'; return; }
+    if (d !== g.sampai) p.sampai = d;
+    if (u !== g.terpakai) p.terpakai = u;
+    if (n !== g.konsultasi) p.konsultasi = n;
+    if (!Object.keys(p).length) { window.closeModal(); return; }
+    gpkSend('updateGiziPackage', [gpk.id, g.id, p], 'gpk-go', 'Paket gizi diperbarui.');
+  };
+  window.gzPkgDel = function () {
+    const id = gpk.id, g = gpk.old;
+    window.closeModal();
+    setTimeout(function () {
+      window.showConfirmModal('Hapus <b>' + h(g.packageName) + '</b> yang berakhir ' + h(cpDate(g.sampai)) + '? Transaksi dan tagihannya tetap tercatat.', function () {
+        adminCall('updateGiziPackage', id, g.id, { hapus: true }).then(function (r) { gpkTake(id, r); window.showToast('Paket gizi dihapus.'); }, function (err) { window.showToast(waitErr(err)); });
+      }, { title: 'Hapus paket gizi?', confirmText: 'Hapus', variant: 'danger' });
+    }, 120);
+  };
+  function gpkTake(id, r) {
+    const m = gpkMember(id);
+    if (!m.id || !r) return;
+    if (r.gizi) m.gizi = r.gizi; else delete m.gizi;
+    if (r.dietitianId) m.dietitianId = r.dietitianId;
+    const el = $('cp-card-wrap');
+    if (el && String(window.selectedMemberId) === String(id)) { setHTML(el, cpCardHtml(m)); paintIcons(); }
+  }
+  // Menunggu jawaban server dengan sengaja: tanggal berakhir dihitung di server.
+  function gpkSend(fn, args, btn, ok) {
+    const id = gpk.id, done = busy($(btn), 'Menyimpan…');
+    adminCall.apply(null, [fn].concat(args)).then(function (r) { done(); gpkTake(id, r); window.closeModal(); window.showToast(ok); },
+      function (err) { done(); const e = $('gpk-err'); if (e) e.textContent = waitErr(err); });
+  }
 })();
 </script>

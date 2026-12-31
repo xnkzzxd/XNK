@@ -15,17 +15,28 @@
     if (!window.dietitians || window.isCoachRole()) return '';
     return '<div class="px-sec gz-sec" id="gz-sec"><h3>Dietisien</h3><button type="button" class="cp-link" onclick="window.gzOpen()">Tambah dietisien</button></div>' +
       (window.dietitians.length ? '<div class="cards-grid three">' + window.dietitians.map(function (g) {
-        return '<button type="button" class="card interactive gz-card' + (g.aktif === false ? ' off' : '') + '" onclick="window.gzOpen(\'' + h(g.id) + '\')">' + avatar('', g.name, 'lg') +
+        return '<button type="button" class="card interactive gz-card' + (g.aktif === false ? ' off' : '') + '" onclick="window.gzOpen(\'' + h(g.id) + '\')">' + avatar(g.photo || '', g.name, 'lg') +
           '<span class="grow"><b class="truncate">' + h(gzName(g)) + '</b><span class="li-sub">' + (g.aktif === false ? 'Nonaktif' : g.hasPin ? 'Bisa login' : 'Belum punya PIN') + '</span></span>' +
           '<span class="gz-n"><b class="num">' + (g.clients || 0) + '</b><span class="li-sub">klien</span></span></button>';
       }).join('') + '</div>' : '<p class="cp-empty">' + icon('salad') + ' Belum ada dietisien.</p>');
   };
-  let gzId = '';
+  let gzId = '', gzB64 = '';
+  // Foto dietisien: dilihat klien saat memilih; dipotong dan diunggah seperti foto coach.
+  window.gzPhoto = function (e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    e.target.value = '';
+    if (!/^image\//.test(file.type)) { window.showToast('Pilih file gambar (JPG/PNG).'); return; }
+    window.cropContext = 'gizi';
+    window.openCropModal(file);
+  };
+  function gzPhotoSet(b64, url) { gzB64 = b64; setHTML('gz-pic', avatar(url, $('gz-name').value, 'xl')); }
   window.gzOpen = function (id) {
     const g = (window.dietitians || []).find(x => x.id === id);
     gzId = g ? g.id : '';
     $('gz-title').textContent = g ? 'Ubah dietisien' : 'Dietisien baru';
-    $('gz-name').value = g ? g.name : ''; $('gz-gelar').value = g ? g.title || '' : ''; $('gz-phone').value = g ? g.phone || '' : '';
+    $('gz-name').value = g ? g.name : ''; $('gz-gelar').value = g ? g.title || '' : ''; $('gz-phone').value = g ? g.phone || '' : ''; $('gz-bio').value = g ? g.bio || '' : '';
+    gzPhotoSet('', g ? g.photo || '' : '');
     setHTML('gz-more', g ? '<button type="button" class="btn btn-outline btn-block" onclick="window.coachPinOpen(\'' + h(g.id) + '\')">' + icon('key-round') + (g.hasPin ? 'Ganti PIN login' : 'Buat PIN login') + '</button>' +
       '<div class="row-between" style="min-height:44px;gap:12px"><span>Aktif</span><label class="toggle"><input type="checkbox" id="gz-on"' + (g.aktif === false ? '' : ' checked') + ' onchange="window.gzActive(this)" aria-label="Aktif"><span></span></label></div>' : '');
     openSheet('sheet-gz');
@@ -34,7 +45,9 @@
   window.gzSave = function (e) {
     e.preventDefault();
     const isNew = !gzId, done = busy($('gz-save'), 'Menyimpan…');
-    adminCall('saveDietitian', { id: gzId, name: $('gz-name').value, title: $('gz-gelar').value, phone: $('gz-phone').value }).then(function (r) {
+    const data = { id: gzId, name: $('gz-name').value, title: $('gz-gelar').value, phone: $('gz-phone').value, bio: $('gz-bio').value };
+    (gzB64 ? adminCall('uploadCoachPhoto', gzB64, 'dietisien_' + Date.now() + '.jpg', 'image/jpeg').then(function (u) { data.photo = u.url; data.photoId = u.fileId || ''; }) : Promise.resolve()).then(function () { return adminCall('saveDietitian', data); }).then(function (r) {
+      gzB64 = '';
       done(); gzTake(r); window.closeModal();
       window.showToast(isNew ? 'Dietisien ditambah. Buat PIN supaya bisa login.' : 'Dietisien disimpan.');
       if (isNew && r && r.id) setTimeout(function () { window.coachPinOpen(r.id); }, 420);
@@ -67,7 +80,7 @@
   function gzpDraw() {
     const opt = (id, name, sub, pic) => { const on = id === gzp.pick; return '<button type="button" class="bk-opt' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-id="' + h(id) + '" onclick="window.gzpSet(this.dataset.id)">' + pic +
       '<span class="grow"><b>' + h(name) + '</b>' + (sub ? '<span class="li-sub" style="display:block">' + h(sub) + '</span>' : '') + '</span>' + (on ? icon('check') : '') + '</button>'; };
-    setHTML('gzp-list', window.dietitians.filter(g => g.aktif !== false || g.id === gzp.pick).map(g => opt(g.id, gzName(g), (g.clients || 0) + ' klien', avatar('', g.name, 'sm'))).join('') + opt('', 'Tanpa dietisien', '', ''));
+    setHTML('gzp-list', window.dietitians.filter(g => g.aktif !== false || g.id === gzp.pick).map(g => opt(g.id, gzName(g), (g.clients || 0) + ' klien', avatar(g.photo || '', g.name, 'sm'))).join('') + opt('', 'Tanpa dietisien', '', ''));
   }
   window.gzpSet = function (id) { gzp.pick = String(id); gzpDraw(); };
   window.gzPickSave = function () {

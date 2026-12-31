@@ -291,7 +291,7 @@
     reader.readAsDataURL(file);
   };
   window.cancelCrop = function () {
-    if (window.cropContext === 'coach') openSheet('modal-add-coach'); else window.closeModal();
+    if (window.cropContext === 'coach') openSheet('modal-add-coach'); else if (window.cropContext === 'gizi') openSheet('sheet-gz'); else window.closeModal();
   };
   window.saveCroppedAvatar = function () {
     if (!cropper) return;
@@ -303,6 +303,7 @@
       setCoachPreview(url);
       return;
     }
+    if (window.cropContext === 'gizi') { gzPhotoSet(b64, url); openSheet('sheet-gz'); return; }
     const me = window.publicLoggedMember;
     if (!me) return;
     const done = busy($('btn-save-crop'), 'Mengunggah…');

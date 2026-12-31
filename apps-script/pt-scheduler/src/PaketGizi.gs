@@ -122,15 +122,18 @@ function updateGiziPackage(token, memberId, id, p) {
   const mid = String(memberId || '').trim(), pid = String(id || '').trim();
   return _bumpAfter_(mid, _locked_(function() {
     const sheet = getOrCreateSheet_(PKZ_SHEET, PKZ_HEADERS), data = sheet.getDataRange().getValues();
-    let at = -1;
-    for (let i = 1; i < data.length; i++) if (String(data[i][0]) === pid && String(data[i][1]).trim() === mid && !String(data[i][12] || '').trim()) at = i;
+    let at = -1, end = -1;
+    for (let i = 1; i < data.length; i++) if (String(data[i][0]) === pid && String(data[i][1]).trim() === mid && !String(data[i][12] || '').trim()) at = end = i;
     if (at === -1) throw new Error('Paket gizi tidak ditemukan. Muat ulang halaman.');
-    if (p.hapus === true) { sheet.getRange(at + 1, 13).setValue(new Date().toISOString()); return { status: 'success', memberId: mid, gizi: _pkzOf_(mid) }; }
+    if (p.hapus === true || p.sampai !== undefined) for (let i = 1; i < data.length; i++) {   // rangkaian paket: tanggal akhir dan hapus selalu mengenai paket yang terakhir
+      if (String(data[i][1]).trim() === mid && data[i][0] && !String(data[i][12] || '').trim() && _isoDateCell_(data[i][6]) > _isoDateCell_(data[end][6])) end = i;
+    }
+    if (p.hapus === true) { sheet.getRange(end + 1, 13).setValue(new Date().toISOString()); return { status: 'success', memberId: mid, gizi: _pkzOf_(mid) }; }
     const set = {};
     if (p.sampai !== undefined) {
       const d = String(p.sampai);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d))) throw new Error('Tanggal berakhir tidak valid.');
-      if (d < _isoDateCell_(data[at][5])) throw new Error('Tanggal berakhir tidak boleh sebelum tanggal mulai.');
+      if (d < _isoDateCell_(data[end][5])) throw new Error('Tanggal berakhir tidak boleh sebelum tanggal mulai.');
       if (d > _addDaysIso_(_todayWib_(), 1100)) throw new Error('Tanggal berakhir terlalu jauh.');
       set[7] = d;
     }
@@ -139,7 +142,7 @@ function updateGiziPackage(token, memberId, id, p) {
     const used = p.terpakai === undefined ? parseInt(data[at][8], 10) || 0 : _wholeNumber_(p.terpakai, 0, 200, 'Konsultasi terpakai harus 0-200.');
     if (used > n) throw new Error('Konsultasi terpakai tidak boleh lebih dari jumlahnya.');
     if (p.terpakai !== undefined) set[9] = used;
-    Object.keys(set).forEach(function(c) { const cell = sheet.getRange(at + 1, Number(c)); if (c === '7') cell.setNumberFormat('@'); cell.setValue(set[c]); });
+    Object.keys(set).forEach(function(c) { const cell = sheet.getRange((c === '7' ? end : at) + 1, Number(c)); if (c === '7') cell.setNumberFormat('@'); cell.setValue(set[c]); });
     return { status: 'success', memberId: mid, gizi: _pkzOf_(mid) };
   }));
 }
