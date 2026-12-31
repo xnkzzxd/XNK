@@ -80,7 +80,7 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 - [x] **T-3881** Buying: `requestRenewal(…, gizi)` and `registerNewClient({gizi})` take `{packageId, dietitianId}`; the package starts only when the owner approves (`decideRenewal`), the training package is left alone. Nutrition-only clients cannot book training.
 - [x] **T-3882** One picker for register, renew and the package page: part `66-pilih-paket.part`, theme `48-pilih-paket.part`, prefix `bp`: Latihan / Gizi, category tabs and cards, coach or dietitian with photo, summary with one total. For every coach; the Gizi choice needs `DIETISIEN_ENABLED`, an active dietitian and an active nutrition package.
 - [x] **T-3883** Panel: package kind in Paket & Harga, nutrition block on the client page (`#gzpk`), request card with both packages, photo and short profile per dietitian. Landing (`LandingScript.html`): the same choice in step 2 (`reg…`), tab Gizi in the prices.
-- [ ] **T-3884** Owner's OK on the screenshots, merge, engine deploy.
+- [x] **T-3884** Approved by the owner, merged (PR 464) and live 2026-12-31 (engine v74). The picker is for every coach; Gizi shows only where `DIETISIEN_ENABLED` is on.
 - [ ] Next parts: booking a consultation, the dietitian's pay (fixed amount per package, bundles), Jadwal and Keuangan in the dietitian login.
 
 ## Rules for the code
