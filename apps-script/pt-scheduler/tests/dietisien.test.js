@@ -173,7 +173,7 @@ test('asesmen: notifikasi hanya nama, tanpa jawaban', () => {
 });
 
 test('dashboard dietisien: tiap tahap jadi tugas, hanya kliennya, tanpa jawaban kesehatan', () => {
-  const { env, owner, g, c } = setup(), hub = () => ok(env, 'getAdminMore', [g]).gizi, steps = () => hub().todo.map(x => x.t);
+  const { env, owner, g, c } = setup(), hub = () => ok(env, 'getAdminMore', [g]).gizi, steps = () => hub().todo.map(x => x.t), track = () => String(hub().langkah['PT-A']);
   assert.deepEqual(hub().todo.map(x => [x.id, x.t]), [['PT-A', 'belum']]);
   assert.deepEqual(JSON.parse(JSON.stringify(hub().stat)), { klien: 1, asesmen: 0, kirim: 0 });
   assert.equal(hub().me.name, 'Sinta Ayu'); assert.equal(hub().me.title, 'S.Gz');
@@ -181,7 +181,7 @@ test('dashboard dietisien: tiap tahap jadi tugas, hanya kliennya, tanpa jawaban 
   assert.equal(ok(env, 'getAdminMore', [owner]).gizi, undefined); assert.equal(ok(env, 'getAdminMore', [c]).gizi, undefined);
 
   ok(env, 'requestNutAssessment', [g, 'PT-A', {}]);
-  assert.deepEqual(steps(), ['tunggu']);
+  assert.deepEqual(steps(), ['tunggu']); assert.equal(track(), '1,0,0');
   const m = env.memberToken(KEY_A);
   ok(env, 'submitMyNutAssessment', [m, { consent: 'ya', data: FORM }]);
   assert.deepEqual(steps(), ['isi']);
@@ -192,9 +192,9 @@ test('dashboard dietisien: tiap tahap jadi tugas, hanya kliennya, tanpa jawaban 
 
   const W = [{ k: 'w1', n: 'Sarapan', j: '07:00', kal: 400 }], plan = k => ({ waktu: W, hari: [{ w1: { it: [['AP001', k]], alt: [], cat: '' } }], cat: '' });
   ok(env, 'saveNutPlan', [g, 'PT-A', 'menu', plan(150)]);
-  assert.deepEqual(steps(), ['menu']);
+  assert.deepEqual(steps(), ['menu']); assert.equal(track(), '2,0,1');
   ok(env, 'saveNutPlan', [g, 'PT-A', 'menu-kirim', { isi: plan(150), sadar: true }]);
-  assert.deepEqual(steps(), []);
+  assert.deepEqual(steps(), []); assert.equal(track(), '2,0,2');
   assert.equal(hub().stat.kirim, 1);
   // Klien lain yang belum ditetapkan tidak pernah muncul.
   ok(env, 'requestNutAssessment', [owner, 'PT-B', {}]);

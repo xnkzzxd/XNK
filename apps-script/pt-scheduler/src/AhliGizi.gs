@@ -67,7 +67,7 @@ function _giziForAdmin_() {
 const GZ_TODO = ['isi', 'belum', 'rencana', 'menu', 'saran', 'lewat', 'tunggu'];
 function _giziHub_(ids) {
   const today = _todayWib_(), from = _addDaysIso_(today, -6), me = _giziById_(_scopeGizi_()) || {}, list = Object.keys(ids);
-  const asm = {}, full = _sheetFullMemo_(AG_SHEET), todo = [], stat = { klien: list.length, asesmen: 0, kirim: 0 };
+  const langkah = {}, asm = {}, full = _sheetFullMemo_(AG_SHEET), todo = [], stat = { klien: list.length, asesmen: 0, kirim: 0 };
   if (full) {
     const at = {};
     full[0].forEach(function(h, i) { at[String(h).trim()] = i; });
@@ -90,6 +90,8 @@ function _giziHub_(ids) {
     if (!last) put('belum'); else if (last.st === 'isi') put('isi', last.tgl); else if (last.st === 'minta') put('tunggu', last.tgl);
     if (done && !['hitung', 'sasaran', 'diagnosis', 'temuan', 'menu'].some(has)) put('rencana');
     if (has('menu') && !(has('menu-kirim') && _mgSame_(p.menu.isi, p['menu-kirim'].isi))) put('menu', p.menu.tgl);
+    // Tiga langkah untuk ikon di daftar klien: asesmen, target, menu (0 belum, 1 sedang, 2 selesai).
+    langkah[id] = [done ? 2 : last ? 1 : 0, ['hitung', 'sasaran', 'diagnosis', 'temuan'].some(has) ? 2 : 0, has('menu-kirim') && (!has('menu') || _mgSame_(p.menu.isi, p['menu-kirim'].isi)) ? 2 : has('menu') || has('menu-kirim') ? 1 : 0];
     if (saran[id]) put('saran', saran[id]);
     if (has('sasaran') && p.sasaran.isi.tgl && p.sasaran.isi.tgl < today) put('lewat', p.sasaran.isi.tgl);
   });
@@ -113,7 +115,7 @@ function _giziHub_(ids) {
     }
     return { id: id, target: target[id] || 0, hari: hari, baru: baru };
   }).sort(function(a, b) { return b.baru - a.baru; });
-  return { me: { name: me.name || '', title: me.title || '', phone: me.phone || '' }, stat: stat, todo: todo, makan: makan, dari: from };
+  return { me: { name: me.name || '', title: me.title || '', phone: me.phone || '' }, stat: stat, langkah: langkah, todo: todo, makan: makan, dari: from };
 }
 
 /** getAdminMore untuk dietisien: hanya yang dipakai daftar klien dan Dashboard-nya. */

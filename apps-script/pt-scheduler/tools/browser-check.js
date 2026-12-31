@@ -1053,10 +1053,10 @@ async function contrastReport(page) {
       await o.context.addInitScript(t => localStorage.setItem('xnk_admin_token', t), tok);
       await page.reload(); await wait(page, 1800);
       const tabs = () => page.evaluate(() => Array.from(document.querySelectorAll(window.innerWidth < 768 ? '#tabbar button' : '#sidebar button')).filter(b => b.getClientRects().length).map(b => b.textContent.trim()).filter(t => t && t !== 'Keluar').join('|'));
-      const home = await page.evaluate(() => ({ view: window.currentView, todo: Array.from(document.querySelectorAll('.gzh-r[data-t]')).map(b => b.dataset.t).join() }));
+      const home = await page.evaluate(() => ({ view: window.currentView, todo: Array.from(document.querySelectorAll('.gzh-t[data-t]')).map(b => b.dataset.t).join() }));
       check(home.view === 'dashboard' && home.todo === 'isi' && /Dashboard\|Klien\|Menu\|Profil/.test(await tabs()), label + ': the dietitian lands on a Dashboard with the form to check, and has four pages');
       await fits(page, 'dietitian Dashboard'); await shot(page, 'dietisien-dashboard-' + label);
-      await page.click('.gzh-r[data-t="isi"]'); await wait(page, 1500);
+      await page.click('.gzh-t[data-t="isi"]'); await wait(page, 1500);
       check(await visible(page, '#sheet-ag') || await visible(page, '#sheet-agv'), label + ': the task opens the assessment');
       await page.evaluate(() => window.closeModal()); await wait(page, 900);
       await page.evaluate(() => window.navigate('gizi-menu')); await wait(page, 1500);
@@ -1075,13 +1075,17 @@ async function contrastReport(page) {
       await page.evaluate(() => window.navigate('clients')); await wait(page);
       const list = await page.evaluate(() => ({ cards: document.querySelectorAll('#client-list .client-card').length, add: Array.from(document.querySelectorAll('#view-clients button')).some(b => /Klien baru/.test(b.textContent) && b.getClientRects().length) }));
       check(list.cards === 1 && !list.add, label + ': Klien shows only the assigned client, without "Klien baru"');
+      check(await page.locator('.gzc-s button').count() === 4 && await page.locator('#client-list .gzc-t i').count() === 3, label + ': Klien filters by step and shows three step icons per client');
       await page.locator('#client-list .client-card').first().click();
       await wait(page, 1200);
       const acts = await page.textContent('.cp-acts');
-      check(/Asesmen/.test(acts) && !/Booking|Mulai latihan/.test(acts) && !(await visible(page, '#profile-renew')), label + ': no booking, workout or renewal buttons');
-      for (const t of ['progres', 'latihan', 'gizi', 'data']) { await page.evaluate(k => window.cpTab(k), t); await wait(page, 300); }
+      const cp = await page.evaluate(() => ({ tabs: Array.from(document.querySelectorAll('.cp-tab')).map(b => b.textContent.trim()).join('|'), on: document.querySelector('.cp-tab.active').dataset.cptab, steps: document.querySelectorAll('.gzk-s button').length, card: document.querySelector('.gzk').textContent, act: Math.min.apply(null, Array.from(document.querySelectorAll('.gzk .cp-act')).map(b => b.offsetWidth)), over: (() => { const r = q => document.querySelector(q).getBoundingClientRect(), a = r('.gzk .cp-id .grow'), b = r('.gzk-n'); return a.right > b.left + 1 && a.bottom > b.top + 1; })() }));
+      check(cp.act >= 72 && !cp.over, label + ': the client card keeps its numbers and buttons apart');
+      check(cp.tabs === 'Gizi|Progres|Data|Latihan' && cp.on === 'gizi' && cp.steps === 3 && !/sesi|Paket|Hampir habis/i.test(cp.card), label + ': the client page is a dietitian\'s: nutrition first, three steps, no package');
+      check(/Chat/.test(acts) && !/Booking|Mulai latihan/.test(acts) && !(await visible(page, '#profile-renew')), label + ': no booking, workout or renewal buttons');
+      for (const t of ['progres', 'latihan', 'data', 'gizi']) { await page.evaluate(k => window.cpTab(k), t); await wait(page, 300); await fits(page, 'dietitian client ' + t); }
       check((await page.locator('#toast-wrap .toast, .toast.show').filter({ hasText: /tidak|gagal|pemilik/i }).count()) === 0, label + ': no refused call on any tab');
-      await page.locator('.cp-acts button:has-text("Asesmen")').click();
+      await page.locator('.gzk-s button').first().click();
       await wait(page);
       await page.locator('#agv-foot button.btn-primary').click();
       await wait(page);

@@ -457,6 +457,7 @@
     const d = care[memberId];
     if (!d) return '<div class="px-tiles cp-tiles">' + '<div class="px-tile skel" style="min-height:6.5rem"></div>'.repeat(4) + '</div>';
     if (d.error) return '<div class="card cp-card-pad">' + errorState(d.error, "window.loadClientBundle('" + h(memberId) + "', { force: true })") + '</div>';
+    if (window.isGizi()) return gzDataHtml(String(memberId), d);
     const m = window.members.find(x => String(x.id) === String(memberId)) || {};
     const id = h(memberId);
     const goal = String(m.goal || '').split('|')[0].trim();
@@ -469,7 +470,6 @@
     let tiles = tile('window.openEditProfileModal()', 'user-round', 'Profil', [m.joinDate ? 'Sejak ' + cpDate(m.joinDate) : '', d.birthDate ? 'lahir ' + cpDate(d.birthDate) : ''].filter(String).join(' · ') || 'Nama, nomor, tujuan');
     tiles += tile(hl ? "window.openCareHealth('" + id + "')" : "window.cpHealthRemind('" + id + "')", 'heart-pulse', 'Kesehatan', hl ? healthSub : 'Belum mengisi · ketuk untuk mengingatkan', !!hl && !hl.reviewedAt);
     if (window.dietitians) tiles += tile("window.agOpen('" + id + "')", 'salad', 'Asesmen gizi', window.agSub(memberId), window.agWaits(memberId));   // Fase AT
-    if (window.isGizi()) return '<div class="px-sec cp-sec"><h3>Data klien</h3><span>' + (goal ? h(goal) : '') + '</span></div><div class="px-tiles cp-tiles">' + tiles.replace(/^[\s\S]*?<\/button>/, '') + '</div>';
     tiles += tile("window.openAssessment('" + id + "')", 'clipboard-list', 'Assessment', d.assessment ? 'Diisi ' + cpDate(d.assessment.tanggal) : 'Belum diisi');
     tiles += tile("window.openCareNotes('" + id + "')", 'notebook-pen', 'Catatan privat', d.flag ? d.flag : (d.notes ? 'Ada catatan' : 'Belum ada catatan'), !!d.flag);
     tiles += tile("window.cpFeedback('" + id + "')", 'star', 'Masukan klien', f.ratings.length ? '★ ' + String(Math.round(avg * 10) / 10).replace('.', ',') + ' · ' + f.ratings.length + ' rating' : (f.evals.length ? f.evals.length + ' evaluasi' : 'Belum ada'));
@@ -577,6 +577,7 @@
     const d = nut[memberId];
     if (!d) return '<div class="card cp-card-pad">' + skel(3, true) + '</div>';
     if (d.error) return '<div class="card cp-card-pad">' + errorState(d.error) + '</div>';
+    if (window.isGizi()) return gzNutHtml(String(memberId), d);
     const p = d.profile || {}, t = d.target || {}, i = d.inputs || {}, av = d.advice || {}, id = h(memberId);
     const wk = d.foodLog && d.foodLog.days ? nutWeek(d) : [], logged = wk.filter(x => x.kal);
     const avg = logged.length ? Math.round(logged.reduce((a, x) => a + x.kal, 0) / logged.length) : null;
