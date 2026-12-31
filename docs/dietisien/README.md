@@ -81,6 +81,10 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 - [x] **T-3882** One picker for register, renew and the package page: part `66-pilih-paket.part`, theme `48-pilih-paket.part`, prefix `bp`: Latihan / Gizi, category tabs and cards, coach or dietitian with photo, summary with one total. For every coach; the Gizi choice needs `DIETISIEN_ENABLED`, an active dietitian and an active nutrition package.
 - [x] **T-3883** Panel: package kind in Paket & Harga, nutrition block on the client page (`#gzpk`), request card with both packages, photo and short profile per dietitian. Landing (`LandingScript.html`): the same choice in step 2 (`reg…`), tab Gizi in the prices.
 - [x] **T-3884** Approved by the owner, merged (PR 464) and live 2026-12-31 (engine v74). The picker is for every coach; Gizi shows only where `DIETISIEN_ENABLED` is on.
+- [x] **T-3885** `src/KonsulGizi.gs`: consultations in their own sheet `KonsulGizi`, never in Schedules. Hours, breaks, days off, length (30 / 45 / 60 / 90), break, online / face to face, Meet link and place per dietitian (`saveDietitianHours`). Clients book only free hours and only with a consultation left (`bookMyConsult`), can move but not cancel (`moveMyConsult`); the dietitian or the owner may also use any other time (`saveConsult`). `setConsultStatus('selesai')` counts it in the package. Push: the evening before and one hour before, to both.
+- [x] **T-3886** Screens: part `67-konsultasi.part`, theme `49-konsultasi.part`, prefix `kg` (`kga` = hours). Dietitian page Jadwal (week, on wide screens an hour grid), one booking sheet `#sheet-kg` for client, dietitian and owner, block on the client page (`kgWrap`), client: card on Hari ini, Jadwal, Paket saya and ＋.
+- [ ] **T-3887** Owner's approval on screenshots, merge, engine, live check.
+- [ ] **T-3888** Dietitian's pay (fixed rupiah per package, bundles) and Keuangan in the dietitian login. Interview first.
 - [ ] Next parts: booking a consultation, the dietitian's pay (fixed amount per package, bundles), Jadwal and Keuangan in the dietitian login.
 
 ## Rules for the code

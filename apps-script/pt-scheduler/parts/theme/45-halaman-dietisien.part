@@ -1,5 +1,5 @@
 /* Fase AT (T-3851): halaman login dietisien: Dashboard, Menu, Profil (part 62). */
-html.gizi-role #tabbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html.gizi-role #tabbar { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .gzh, .gzp, .gzm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .gzh-top { display: grid; gap: 18px; padding: 18px 12px 16px; border-radius: var(--r-lg); }
 /* lingkaran kemajuan: --p persen */

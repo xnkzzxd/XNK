@@ -86,7 +86,7 @@
   }
   function gzNutHtml(id, d) {
     const t = d.target || {}, av = d.advice || {}, wk = d.foodLog && d.foodLog.days ? nutWeek(d) : [], logged = wk.filter(x => x.kal), today = wk[wk.length - 1], z = today && today.x ? today.x.totals : { kal: 0, p: 0, k: 0, l: 0 };
-    let a = '<div id="gzk-steps">' + gzStepTiles(id) + '</div><div class="mf-sw" data-id="' + h(id) + '">' + mfSwapsHtml(id, true) + '</div>' + ptgWrap(id), b = '';
+    let a = '<div id="gzk-steps">' + gzStepTiles(id) + '</div><div class="mf-sw" data-id="' + h(id) + '">' + mfSwapsHtml(id, true) + '</div>' + kgWrap(id) + ptgWrap(id), b = '';
     if (av.pending) a += '<div class="card cp-card-pad cp-advice">' + nutAdviceRow(Object.assign({ memberId: id }, av.pending), false) + '</div>';
     if (t.ok) a += '<section>' + gzSec('Hari ini') + '<div class="card cp-card-pad cp-nut-today">' + nutRingHtml(z.kal || 0, t.kal) + '<div class="cp-mac">' + nutMacHtml('Protein', z.p || 0, t.protein) + nutMacHtml('Karbo', z.k || 0, t.karbo) + nutMacHtml('Lemak', z.l || 0, t.lemak) + '</div></div></section>';
     else a += '<button type="button" class="gzh-ok gzk-miss" onclick="window.openNutEdit(\'' + h(id) + '\')">' + icon('circle-dashed') + '<span class="grow">' + h((t.missingLabels || []).join(', ') || 'Data gizi') + '</span>' + icon('pencil') + '</button>';
@@ -127,7 +127,7 @@
     if (!gzHub) { setHTML(el, html + (ui.revenue && ui.revenue.error ? errorState('', 'window.gzRetry()') : '<div class="card">' + skel(4) + '</div>')); return; }
     if (gzHub.error) { setHTML(el, html + errorState('', 'window.gzRetry()')); return; }
     const all = gzHub.todo.filter(x => agMember(x.id).id), todo = all.filter(x => x.t !== 'tunggu');
-    html += '<div class="gzh">' + '<section class="card-ink gfx-kontur gzh-top">' + gzStats() + '</section>';
+    html += '<div class="gzh">' + '<section class="card-ink gfx-kontur gzh-top">' + gzStats() + '</section>' + kgHomeHtml();
     if (!gzHub.stat.klien) { setHTML(el, html + '<div class="gzh-0">' + icon('user-plus') + '<b>Menunggu klien pertama</b>' + tipBtn('gzh-tip0', 'klien') + tipText('gzh-tip0', 'Klien muncul di sini setelah ditetapkan oleh pemilik akun.') + '</div></div>'); return; }
     html += '<section class="gzh-c">' + gzSec('Tugas', todo.length) + (all.length ? '<div class="gzh-g">' + todo.concat(all.filter(x => x.t === 'tunggu')).map(gzTodoTile).join('') + '</div>' : '<p class="gzh-ok">' + icon('circle-check') + 'Beres</p>') + '</section>';
     const mk = gzHub.makan.filter(x => agMember(x.id).id);
@@ -248,6 +248,6 @@
   function gzMe() {
     const me = Object.assign({ name: (window.adminMe && window.adminMe.name) || '', title: '', phone: '' }, (gzHub && gzHub.me) || {}), ln = (ic, v) => v ? '<p class="gz-ic">' + icon(ic) + h(v) + '</p>' : '';
     setHTML('view-gizi-me', gzHead('Profil') + '<div class="gzp"><section class="card-ink gfx-kontur gzh-top"><div class="gzp-id">' + avatar('', me.name, 'lg') + '<div class="grow"><b>' + h(me.name) + '</b>' + ln('award', me.title) + ln('phone', me.phone && '+' + String(me.phone).replace(/\D/g, '')) + '</div>' + tipBtn('gzp-tip', 'akun') + '</div>' + tipText('gzp-tip', 'Nama, gelar, nomor WhatsApp dan PIN diubah oleh pemilik akun.') + gzStats() + '</section>' +
-      '<section class="gzp-b"><div class="seg" id="theme-seg-gz" role="radiogroup" aria-label="Tema"></div>' + rgB('btn-outline btn-block', 'log-out', 'Keluar', 'window.logoutCurrent()', 'gzp-out') + '</section></div>');
+      '<section class="gzp-b">' + window.pushWrapHtml() + '<div class="seg" id="theme-seg-gz" role="radiogroup" aria-label="Tema"></div>' + rgB('btn-outline btn-block', 'log-out', 'Keluar', 'window.logoutCurrent()', 'gzp-out') + '</section></div>');
     renderThemeSeg();
   }

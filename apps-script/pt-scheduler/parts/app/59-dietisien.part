@@ -37,7 +37,7 @@
     $('gz-title').textContent = g ? 'Ubah dietisien' : 'Dietisien baru';
     $('gz-name').value = g ? g.name : ''; $('gz-gelar').value = g ? g.title || '' : ''; $('gz-phone').value = g ? g.phone || '' : ''; $('gz-bio').value = g ? g.bio || '' : '';
     gzPhotoSet('', g ? g.photo || '' : '');
-    setHTML('gz-more', g ? '<button type="button" class="btn btn-outline btn-block" onclick="window.coachPinOpen(\'' + h(g.id) + '\')">' + icon('key-round') + (g.hasPin ? 'Ganti PIN login' : 'Buat PIN login') + '</button>' +
+    setHTML('gz-more', g ? '<button type="button" class="btn btn-outline btn-block" onclick="window.kgaOpen(\'' + h(g.id) + '\')">' + icon('calendar-clock') + 'Jam konsultasi</button>' + '<button type="button" class="btn btn-outline btn-block" onclick="window.coachPinOpen(\'' + h(g.id) + '\')">' + icon('key-round') + (g.hasPin ? 'Ganti PIN login' : 'Buat PIN login') + '</button>' +
       '<div class="row-between" style="min-height:44px;gap:12px"><span>Aktif</span><label class="toggle"><input type="checkbox" id="gz-on"' + (g.aktif === false ? '' : ' checked') + ' onchange="window.gzActive(this)" aria-label="Aktif"><span></span></label></div>' : '');
     openSheet('sheet-gz');
   };

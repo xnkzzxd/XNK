@@ -9,7 +9,7 @@
 // =============================================================================
 
 const GIZI_PREFIX = 'GIZI-';
-const GIZI_HEADERS = ['ID', 'Nama', 'No WA', 'Gelar', 'Aktif', 'Dibuat Pada', 'Foto URL', 'Foto File ID', 'Profil Singkat'];
+const GIZI_HEADERS = ['ID', 'Nama', 'No WA', 'Gelar', 'Aktif', 'Dibuat Pada', 'Foto URL', 'Foto File ID', 'Profil Singkat', 'Jam Kerja', 'Libur', 'Durasi', 'Jeda', 'Cara', 'Link Meet', 'Tempat'];
 const MEMBER_GIZI_COL = 55;
 const MEMBER_GIZI_HEADER = 'Ahli Gizi ID';
 
@@ -19,9 +19,12 @@ const GIZI_FNS = ['checkAdminSession', 'getAdminBootstrap', 'getAdminMore', 'get
   'getWorkoutLog', 'getWorkoutExerciseHistory', 'getMemberProgram',
   'getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'getClientFoodLog', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback',
   'getClientCare', 'getMemberShareData', 'getMemberReport',
-  'requestNutAssessment', 'saveNutAssessment', 'previewNutPlan', 'saveNutPlan', 'shareNutSlides', 'previewNutMenu', 'getNutMenuTemplates', 'saveNutMenuTemplate', 'getNutFoods', 'saveNutFood', 'replyNutSwap', 'saveNutCheckin', 'replyNutCheckin'];
+  'requestNutAssessment', 'saveNutAssessment', 'previewNutPlan', 'saveNutPlan', 'shareNutSlides', 'previewNutMenu', 'getNutMenuTemplates', 'saveNutMenuTemplate', 'getNutFoods', 'saveNutFood', 'replyNutSwap', 'saveNutCheckin', 'replyNutCheckin',
+  'saveDietitianHours', 'getConsultSlots', 'saveConsult', 'setConsultStatus', 'getAdminPushStatus', 'saveAdminPush', 'removeAdminPush', 'setAdminPushPrefs', 'sendAdminTestPush'];
 /** Aturan argumen untuk fungsi yang tidak ada di COACH_FNS (coach tidak boleh menulis asesmen). */
-const GIZI_RULES = { requestNutAssessment: ['m', 'x'], saveNutAssessment: ['m', 'x'], shareNutSlides: ['m', 'x', 'x'], saveNutFood: ['x', 'x'] };
+const GIZI_RULES = { requestNutAssessment: ['m', 'x'], saveNutAssessment: ['m', 'x'], shareNutSlides: ['m', 'x', 'x'], saveNutFood: ['x', 'x'],
+  saveDietitianHours: ['c', 'x'], getConsultSlots: ['m', 'x'], saveConsult: ['m', 'x'], setConsultStatus: ['m', 'x', 'x'],
+  getAdminPushStatus: [], saveAdminPush: [], removeAdminPush: [], setAdminPushPrefs: [], sendAdminTestPush: [] };   // perangkatnya sendiri (_pushAdm_)
 
 function _giziOn_() { return String(PropertiesService.getScriptProperties().getProperty('DIETISIEN_ENABLED') || '') === 'true'; }
 function _isGiziId_(id) { return String(id || '').indexOf(GIZI_PREFIX) === 0; }
@@ -39,7 +42,7 @@ function _giziAll_() {
   if (!_giziOn_()) return [];
   return _sheetRowsByName_('AhliGizi').filter(function(r) { return String(r[0]).trim(); }).map(function(r) {
     return { id: String(r[0]).trim(), name: String(r[1] || '').trim(), phone: String(r[2] || '').trim(), title: String(r[3] || '').trim(),
-      aktif: String(r[4]).trim().toUpperCase() !== 'FALSE', photo: String(r[6] || '').trim(), photoId: String(r[7] || '').trim(), bio: String(r[8] || '').trim() };
+      aktif: String(r[4]).trim().toUpperCase() !== 'FALSE', photo: String(r[6] || '').trim(), photoId: String(r[7] || '').trim(), bio: String(r[8] || '').trim(), atur: _kgAtur_(r) };
   });
 }
 function _giziById_(id) { return _giziAll_().filter(function(g) { return g.id === String(id || '').trim(); })[0] || null; }
@@ -119,7 +122,7 @@ function _giziHub_(ids) {
     }
     return { id: id, target: target[id] || 0, hari: hari, baru: baru };
   }).sort(function(a, b) { return b.baru - a.baru; });
-  return { me: { name: me.name || '', title: me.title || '', phone: me.phone || '' }, stat: stat, langkah: langkah, todo: todo, makan: makan, dari: from };
+  return { me: { name: me.name || '', title: me.title || '', phone: me.phone || '' }, stat: stat, langkah: langkah, todo: todo, makan: makan, dari: from, konsul: _kgHub_(_scopeGizi_(), ids) };
 }
 
 /** getAdminMore untuk dietisien: hanya yang dipakai daftar klien dan Dashboard-nya. */
@@ -160,7 +163,7 @@ function saveDietitian(token, data) {
   if (foto && foto[0] && !/^https:\/\/[^\s"'<>]{1,480}$/.test(foto[0])) throw new Error('Foto tidak valid. Pilih fotonya lagi.');
   return _bumpAfter_('*', _giziShared_(_locked_(function() {
     const sheet = getOrCreateSheet_('AhliGizi', GIZI_HEADERS);
-    GIZI_HEADERS.forEach(function(h, i) { if (i > 5 && String(sheet.getRange(1, i + 1).getValue()) !== h) sheet.getRange(1, i + 1).setValue(h).setFontWeight('bold'); });
+    _giziHead_(sheet);
     sheet.getRange('C:C').setNumberFormat('@');
     const id = String(data.id || '').trim();
     if (id) {
@@ -176,6 +179,8 @@ function saveDietitian(token, data) {
     return { status: 'success', id: nid, dietitians: _giziForAdmin_() };
   })));
 }
+/** Kolom yang ditambah belakangan. */
+function _giziHead_(sheet) { GIZI_HEADERS.forEach(function(h, i) { if (i > 5 && String(sheet.getRange(1, i + 1).getValue()) !== h) sheet.getRange(1, i + 1).setValue(h).setFontWeight('bold'); }); }
 /** Data dietisien juga tampil di halaman paket (cache bersama), jadi keduanya disegarkan. */
 function _giziShared_(res) { _bustShared_(); return res; }
 function _giziRowNum_(sheet, id) {

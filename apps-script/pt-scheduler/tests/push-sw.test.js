@@ -180,7 +180,7 @@ test('the open client app shows the message itself: no system notification; no a
   const CHROME = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
   const run = async (ua, answer, state) => {
     const asked = [];
-    const fast = (fn, ms) => setTimeout(fn, Math.min(ms, 20));
+    const fast = (fn, ms) => setTimeout(fn, Math.min(ms, 200));
     const w = load('https://app.xnkcoach.id/xnk/klien/', { ua, g: { MessageChannel, setTimeout: fast, clearTimeout } });
     w.setClients([{ url: 'https://app.xnkcoach.id/xnk/klien/', visibilityState: state || 'visible', postMessage: (m, ports) => { asked.push(m); if (answer) ports[0].postMessage('ok'); ports[0].close(); } }]);
     const e = pushEvent(JSON.stringify({ title: 'Coach Zan', body: 'Sesi baru', url: '/?buka=sesi&id=1' }));

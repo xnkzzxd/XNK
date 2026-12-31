@@ -69,4 +69,3 @@
 .cp-card .bp-gedit { color: var(--on-band); flex: none; }
 #pkg-lock-group.pkg-no { display: none; }
 .bp-err:empty { display: none; } .bp-err { display: block; }
-</style>

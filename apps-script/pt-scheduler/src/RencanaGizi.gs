@@ -272,7 +272,7 @@ function _rgForAdmin_(row) {
     diagnosis: (p.diagnosis && p.diagnosis.isi || []).map(function(x) { return Object.assign({}, x, { name: names[x.by] || '' }); }),
     temuan: p.temuan && p.temuan.isi || [], fakta: facts,
     bagi: { hasil: p['bagi-hasil'] && p['bagi-hasil'].isi ? meta(p['bagi-hasil']) : null, rencana: p['bagi-rencana'] && p['bagi-rencana'].isi ? meta(p['bagi-rencana']) : null },
-    slides: _rgSlides_(ctx, names), menu: _mgForAdmin_(ctx, names), pantau: _ptgForAdmin_(row, p, names),
+    slides: _rgSlides_(ctx, names), menu: _mgForAdmin_(ctx, names), pantau: _ptgForAdmin_(row, p, names), konsul: _kgForAdmin_(row),
     def: { rumus: RG_RUMUS, masalah: DG_MASALAH, sebab: DG_SEBAB, aktivitas: RG.aktivitas, aktivitasBbi: RG.aktivitasBbi }
   };
 }

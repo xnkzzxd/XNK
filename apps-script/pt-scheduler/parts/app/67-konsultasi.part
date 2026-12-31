@@ -1,0 +1,294 @@
+  // ── Fase AT gelombang 6 bagian 2 (T-3886): konsultasi. Jadwal dietisien, jam kerja, booking (klien, dietisien, pemilik). ──
+  // Server: src/KonsulGizi.gs. Semua jam memakai zona studio, sama dengan jam yang dipilih.
+  const KG_DN = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'], KG_DL = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'], KG_WAY = { online: ['video', 'Online'], tatap: ['map-pin', 'Tatap muka'] };
+  const kgD = iso => tzDay(new Date(iso)), kgDot = t => String(t).replace(':', '.');
+  const kgT = iso => { const ms = new Date(iso).getTime(); return kgDot(new Date(ms + tzOffMs(ms)).toISOString().slice(11, 16)); };
+  const kgDow = d => new Date(d + 'T00:00:00Z').getUTCDay(), kgAdd = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10), kgMon = d => kgAdd(d, -((kgDow(d) + 6) % 7));
+  const kgDate = (d, o) => fmtDate(new Date(d + 'T00:00:00'), o), kgMin = x => Math.round((new Date(x.end) - new Date(x.start)) / 60000);
+  const kgWhen = d => d === tzDay() ? 'Hari ini' : d === kgAdd(tzDay(), 1) ? 'Besok' : kgDate(d, { weekday: 'long', day: 'numeric', month: 'short' });
+  const kgLink = x => x.link || (gzHub && gzHub.konsul && gzHub.konsul.atur.link) || ((((rgAdmin[x.memberId] || {}).konsul || {}).gizi || {}).atur || {}).link || '';
+  const kgHubList = () => (gzHub && gzHub.konsul && gzHub.konsul.list) || [];
+  const kgOf = id => (rgAdmin[String(id)] || {}).konsul || null;
+  const kgFind = (mid, id) => ((kgOf(mid) || {}).list || []).concat(kgHubList()).find(x => x.id === id);
+
+  // Jawaban server masuk ke halaman klien, halaman Jadwal, dan Dashboard.
+  function kgPaint(id) {
+    document.querySelectorAll('.kg-w').forEach(function (e) { if (!id || e.dataset.id === String(id)) setHTML(e, kgHtml(e.dataset.id)); });
+    if (window.isGizi() && window.currentView === 'gizi-jadwal') kgPage();
+    if (window.isGizi() && window.currentView === 'dashboard' && gzHub) gzHome();
+    paintIcons();
+  }
+  function kgTake(id, r) {
+    if (!r) return;
+    if (r.hub && gzHub) gzHub.konsul = r.hub;
+    if (r.konsul && rgAdmin[id]) { rgAdmin[id].konsul = r.konsul; window.ccPatch(id, { rencana: rgAdmin[id] }); }
+    if (r.gizi !== undefined) gpkTake(id, r);
+    kgPaint(id);
+  }
+  const kgRgSet = window.rgSet;
+  window.rgSet = function (id) { kgRgSet.apply(this, arguments); document.querySelectorAll('.kg-w').forEach(function (e) { if (e.dataset.id === String(id)) setHTML(e, kgHtml(String(id))); }); paintIcons(); };
+
+  // ── Kartu di halaman klien (dietisien) dan di Rencana gizi (pemilik; coach hanya membaca) ──
+  const kgWrap = id => '<div class="kg-w" data-id="' + h(id) + '">' + kgHtml(String(id)) + '</div>';
+  function kgHtml(id) {
+    const k = kgOf(id); if (!k || (!k.gizi && !k.list.length)) return '';
+    const up = k.list.filter(x => x.status === 'booking'), done = k.list.filter(x => x.status === 'selesai');
+    return '<section class="card kg-c"><div class="kg-ch">' + icon('calendar-days') + '<h3 class="grow">Konsultasi</h3>' + (k.sampai ? '<span class="kg-left"><b class="num">' + k.sisa + '</b> sisa</span>' : '') +
+      (k.boleh && k.gizi ? '<button type="button" class="kg-ib" aria-label="Booking konsultasi" onclick="window.kgOpen(\'' + h(id) + '\')">' + icon('plus') + '</button>' : '') + '</div>' +
+      (up.length ? up.map(x => kgRow(x, true)).join('') : '<p class="kg-no">' + icon('calendar-x') + 'Belum ada jadwal</p>') +
+      (done.length ? '<details class="kg-old"><summary>' + icon('check-check') + '<span class="grow">Selesai</span><b class="num">' + done.length + '</b>' + icon('chevron-down') + '</summary>' + done.map(x => kgRow(x, true)).join('') + '</details>' : '') + '</section>';
+  }
+  /** Satu konsultasi: jam besar, lalu klien (Jadwal) atau tanggal (halaman klien). */
+  function kgRow(x, byDate) {
+    const m = agMember(x.memberId), w = KG_WAY[x.cara], late = x.status === 'booking' && new Date(x.end) < new Date();
+    return '<button type="button" class="kg-r' + (x.status === 'selesai' ? ' done' : '') + '" onclick="window.kgItem(\'' + h(x.memberId) + '\',\'' + h(x.id) + '\')" aria-label="' + h((byDate ? kgWhen(kgD(x.start)) : m.name || 'Klien') + ', ' + kgT(x.start) + ', ' + w[1] + (x.status === 'selesai' ? ', selesai' : '')) + '"><b class="num">' + kgT(x.start) + '</b><span class="grow"><strong class="truncate">' + h(byDate ? kgWhen(kgD(x.start)) : m.name || 'Klien') + '</strong><small>' + icon(w[0]) + kgMin(x) + ' mnt</small></span>' +
+      (x.status === 'selesai' ? icon('check') : late ? '<i class="kg-late" aria-label="Belum ditandai selesai">' + icon('circle-help') + '</i>' : icon('chevron-right')) + '</button>';
+  }
+
+  /** Pilihan jam 24 jam (05.00–23.45); nilai lama di luar kelipatan tetap ada. */
+  function kgOpts(v, step) {
+    const l = []; for (let m = 300; m < 1440; m += step) l.push(pad(Math.floor(m / 60)) + ':' + pad(m % 60));
+    if (v && l.indexOf(v) === -1) { l.push(v); l.sort(); }
+    return l.map(t => '<option value="' + t + '"' + (t === v ? ' selected' : '') + '>' + kgDot(t) + '</option>').join('');
+  }
+
+  // ── Lembar satu konsultasi ──
+  const kgTile = (ic, t, js, cls) => '<button type="button" class="' + (cls || '') + '" onclick="' + js + '">' + icon(ic) + '<span>' + t + '</span></button>';
+  const kgBig = x => '<div class="kg-big"><p class="num">' + kgT(x.start) + '<small>–' + kgT(x.end) + '</small></p><p>' + h(kgDate(kgD(x.start))) + '</p></div>';
+  window.kgItem = function (mid, id) {
+    const x = kgFind(mid, id); if (!x) return;
+    const m = agMember(mid), k = kgOf(mid), can = window.isGizi() || !!(k && k.boleh), q = "'" + h(mid) + "','" + h(id) + "'", url = kgLink(x), t = [];
+    if (x.status === 'selesai') { if (can) t.push(kgTile('undo-2', 'Belum selesai', 'window.kgDone(' + q + ',false)')); }
+    else {
+      if (x.cara === 'online' && url) t.push(kgTile('video', 'Buka Meet', 'window.kgMeet(' + q + ')', 'ink'));
+      if (can && kgD(x.start) <= tzDay()) t.push(kgTile('check', 'Selesai', 'window.kgDone(' + q + ',true)'));
+      if (can) t.push(kgTile('calendar-clock', 'Pindah', 'window.kgOpen(' + q + ')'));
+      if (m.phone) t.push(kgTile('message-circle', 'Chat', 'window.kgChat(\'' + h(mid) + '\')'));
+      if (can) t.push(kgTile('calendar-x', 'Batalkan', 'window.kgCancel(this,' + q + ')', 'del'));
+    }
+    const place = (gzHub && gzHub.konsul && gzHub.konsul.atur.tempat) || (((k || {}).gizi || {}).atur || {}).tempat || '';
+    gzxOpen(m.name || 'Konsultasi', kgBig(x) + '<p class="gz-ic kg-way">' + icon(KG_WAY[x.cara][0]) + h(x.cara === 'tatap' && place ? place : KG_WAY[x.cara][1]) + '</p>' + (x.hitung ? '' : '<p class="gz-ic kg-way">' + icon('package-x') + 'Tidak dihitung dari paket</p>') + '<div class="ag-tiles kg-t' + (t.length === 3 ? '' : ' two') + (t.length % 2 && t.length > 3 ? ' odd' : '') + '">' + t.join('') + '</div>');
+  };
+  window.kgMeet = function (mid, id) { const x = mid ? kgFind(mid, id) : kgMineList0().find(y => y.id === id); if (x && /^https:\/\//.test(kgLink(x))) window.open(kgLink(x), '_blank', 'noopener'); };
+  window.kgChat = function (mid) { window.sendToParentWA(agMember(mid).phone, ''); };
+  window.kgDone = function (mid, id, on) {
+    const set = function (st) { [(kgOf(mid) || {}).list || [], kgHubList()].forEach(l => l.forEach(function (x) { if (x.id === id) x.status = st; })); kgPaint(mid); };
+    window.closeModal(); set(on ? 'selesai' : 'booking');
+    optimistic({ q: { mode: 'admin', fn: 'setConsultStatus', args: [mid, id, on ? 'selesai' : 'booking'] }, label: 'Konsultasi', ok: on ? 'Konsultasi selesai.' : 'Dibuka lagi.', undo: function () { set(on ? 'booking' : 'selesai'); }, then: function (r) { kgTake(mid, r); } });
+  };
+  window.kgCancel = function (b, mid, id) {
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.querySelector('span').textContent = 'Ketuk lagi'; return; }
+    const done = busy(b, '');
+    adminCall('setConsultStatus', mid, id, 'batal').then(function (r) { done(); window.closeModal(); kgTake(mid, r); window.showToast('Konsultasi dibatalkan. Klien diberi tahu bila notifikasinya menyala.'); }, function (err) { done(); window.showToast(waitErr(err), 'alert-circle'); });
+  };
+
+  // ── Halaman Jadwal dietisien: satu minggu. HP: pilih hari; layar lebar: tujuh kolom. ──
+  const kgp = { day: '', wk: '' };
+  function kgPage(enter) {
+    const el = $('view-gizi-jadwal'), k = gzHub && gzHub.konsul, today = tzDay();
+    if (enter) { gzLate(); if (!kgp.day || kgp.day < kgAdd(today, -7)) { kgp.day = today; kgp.wk = kgMon(today); } }
+    if (!kgp.day) { kgp.day = today; kgp.wk = kgMon(today); }
+    const head = '<div class="page-head"><div><h2 class="page-title">Jadwal</h2></div><div class="kg-ha"><button type="button" class="kg-ib" aria-label="Atur jam konsultasi" onclick="window.kgaOpen()">' + icon('settings-2') + '</button><button type="button" class="kg-ib ink" aria-label="Tambah konsultasi" onclick="window.kgWho()">' + icon('plus') + '</button></div></div>';
+    if (!k) { setHTML(el, head + (gzHub && gzHub.error ? errorState('', 'window.gzRetry()') : '<div class="card">' + skel(4) + '</div>')); return; }
+    const days = [0, 1, 2, 3, 4, 5, 6].map(i => kgAdd(kgp.wk, i)), by = {}, off = d => k.atur.libur.some(x => x.dari <= d && d <= x.sampai);
+    k.list.forEach(x => { const d = kgD(x.start); (by[d] = by[d] || []).push(x); });
+    const nav = (n, ic, t, dis) => '<button type="button" class="kg-ib" aria-label="' + t + '"' + (dis ? ' disabled' : '') + ' onclick="window.kgWeek(' + n + ')">' + icon(ic) + '</button>';
+    const range = kgDate(days[0], { day: 'numeric', month: 'short' }) + ' – ' + kgDate(days[6], { day: 'numeric', month: 'short', year: 'numeric' });
+    setHTML(el, head + (k.siap ? '' : kgSetup()) + '<div class="kg-nav">' + nav(-7, 'chevron-left', 'Minggu sebelumnya', days[0] <= kgAdd(today, -7)) + '<b>' + h(range) + '</b>' + nav(7, 'chevron-right', 'Minggu berikutnya') + '</div>' +
+      '<div class="kg-week">' + days.map(function (d) {
+        const l = by[d] || [], w = off(d) ? [] : k.atur.jam[kgDow(d)] || [];
+        return '<button type="button" class="kg-dy' + (d === today ? ' now' : '') + (d < today ? ' past' : '') + (w.length ? ' work' : '') + '" aria-pressed="' + (d === kgp.day) + '" aria-label="' + h(kgDate(d)) + ', ' + l.length + ' konsultasi" onclick="window.kgDay(\'' + d + '\')"><span>' + KG_DN[kgDow(d)] + '</span><b class="num">' + Number(d.slice(8)) + '</b><i>' + (l.length ? l.slice(0, 4).map(() => '<u></u>').join('') : '') + '</i></button>' +
+          '<div class="kg-dl' + (d === kgp.day ? ' on' : '') + '"><p class="kg-hrs">' + (w.length ? icon('clock') + '<span class="num">' + w.map(r => '<span>' + kgDot(r[0]) + '–' + kgDot(r[1]) + '</span>').join('') + '</span>' : icon('moon') + (off(d) ? 'Libur' : 'Tutup')) + '</p>' + (l.length ? '<div class="gzh-ls">' + l.map(x => kgRow(x)).join('') + '</div>' : w.length && d >= today ? '<p class="kg-no">' + icon('calendar') + 'Masih kosong</p>' : '') + '</div>';
+      }).join('') + '</div>' + kgGrid(days, by, k, off) + kgNext(k));
+    paintIcons();
+  }
+  /** Layar lebar: kalender seminggu dengan garis jam; jam kerja terang, tutup diarsir. */
+  function kgGrid(days, by, k, off) {
+    const mn = t => { const p = String(t).split(/[:.]/); return p[0] * 60 + Number(p[1]); }, open = d => off(d) ? [] : k.atur.jam[kgDow(d)] || [];
+    let a = 540, z = 1080;
+    days.forEach(function (d) { open(d).forEach(function (r) { a = Math.min(a, mn(r[0])); z = Math.max(z, mn(r[1])); }); (by[d] || []).forEach(function (x) { const s = mn(kgT(x.start)); a = Math.min(a, s); z = Math.max(z, Math.min(1440, s + kgMin(x))); }); });
+    a = Math.floor(a / 60) * 60; z = Math.ceil(z / 60) * 60;
+    const pos = (s, e) => 'top:' + ((s - a) / (z - a) * 100).toFixed(3) + '%;height:' + ((e - s) / (z - a) * 100).toFixed(3) + '%', hrs = [];
+    for (let m = a; m < z; m += 60) hrs.push(m);
+    const nowM = mn(kgT(new Date().toISOString())), today = tzDay();
+    return '<div class="kg-gr" style="--n:' + hrs.length + '"><div class="kg-gt">' + hrs.map(m => '<span class="num" style="top:' + ((m - a) / (z - a) * 100).toFixed(3) + '%">' + pad(m / 60) + '.00</span>').join('') + '</div>' + days.map(d =>
+      '<div class="kg-gc' + (d < today ? ' past' : '') + '">' + open(d).map(r => '<i style="' + pos(mn(r[0]), mn(r[1])) + '"></i>').join('') + (d === today && nowM > a && nowM < z ? '<hr style="top:' + ((nowM - a) / (z - a) * 100).toFixed(3) + '%">' : '') +
+      (by[d] || []).map(function (x) { const s = mn(kgT(x.start)), m = agMember(x.memberId), late = x.status === 'booking' && new Date(x.end) < new Date(); return '<button type="button" class="kg-ev' + (x.status === 'selesai' ? ' done' : '') + '" style="' + pos(s, s + kgMin(x)) + '" onclick="window.kgItem(\'' + h(x.memberId) + '\',\'' + h(x.id) + '\')" aria-label="' + h((m.name || 'Klien') + ', ' + kgT(x.start) + ', ' + KG_WAY[x.cara][1]) + '"><b class="truncate">' + h(m.name || 'Klien') + '</b><span class="num">' + icon(x.status === 'selesai' ? 'check' : late ? 'circle-help' : KG_WAY[x.cara][0]) + kgT(x.start) + '</span></button>'; }).join('') + '</div>').join('') + '</div>';
+  }
+  /** HP: konsultasi sesudah hari yang dipilih. */
+  function kgNext(k) {
+    const from = kgp.day < tzDay() ? tzDay() : kgp.day, l = k.list.filter(x => x.status === 'booking' && kgD(x.start) > from).slice(0, 6);
+    return l.length ? '<section class="kg-nx">' + gzSec('Berikutnya', l.length) + '<div class="gzh-ls">' + l.map(x => kgRow(x).replace('</strong><small>', '</strong><small><b>' + h(kgWhen(kgD(x.start))) + '</b>')).join('') + '</div></section>' : '';
+  }
+  const kgSetup = () => '<button type="button" class="kg-set" onclick="window.kgaOpen()">' + icon('calendar-clock') + '<span class="grow"><b>Atur jam konsultasi</b><small>Klien baru bisa booking sesudah ini</small></span>' + icon('chevron-right') + '</button>';
+  window.kgWeek = function (n) { kgp.wk = kgAdd(kgp.wk, n); const t = tzDay(); kgp.day = kgMon(t) === kgp.wk ? t : kgp.wk; kgPage(); };
+  window.kgDay = function (d) { kgp.day = d; kgPage(); };
+  function kgHomeHtml() {
+    const k = gzHub && gzHub.konsul; if (!k || !gzHub.stat.klien) return '';
+    if (!k.siap) return kgSetup();
+    const now = Date.now(), l = k.list.filter(x => x.status === 'booking' && (kgD(x.start) === tzDay() || new Date(x.end) < now)), nx = l.length ? null : k.list.find(x => x.status === 'booking' && new Date(x.start) > now);
+    if (!l.length && !nx) return '';
+    return '<section class="gzh-c kg-home">' + gzSec(l.length ? 'Konsultasi' : 'Konsultasi berikutnya', l.length || '') + '<div class="gzh-ls">' + (l.length ? l.map(x => kgRow(x, kgD(x.start) !== tzDay())).join('') : kgRow(nx).replace('</strong><small>', '</strong><small>' + h(kgWhen(kgD(nx.start))) + ' ')) + '</div></section>';
+  }
+  window.kgWho = function () {
+    const l = (window.members || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'id'));
+    gzxOpen('Konsultasi dengan siapa?', l.length ? '<div class="gzm-w">' + l.map(m => '<button type="button" class="gzh-r" onclick="window.kgOpen(\'' + h(m.id) + '\')">' + avatar(m.photo, m.name, 'sm') + '<span class="grow"><b class="truncate">' + h(m.name) + '</b></span>' + icon('chevron-right') + '</button>').join('') + '</div>' : emptyState('users', 'Belum ada klien', 'Klien muncul di sini setelah ditetapkan oleh pemilik akun.'));
+  };
+
+  // ── Booking atau pindah jam. mid = '' untuk klien sendiri. ──
+  let kgb = null;
+  window.kgOpen = function (mid, id) {
+    const from = $('sheet-rgv');
+    const old = id ? (mid ? kgFind(mid, id) : kgMineList0().find(x => x.id === id)) : null;
+    ui.sheetReturn = mid && from && ui.sheetOn && !from.classList.contains('hide') ? 'sheet-rgv' : '';
+    kgb = { mid: mid || '', id: old ? old.id : '', old: old, cara: old ? old.cara : '', day: '', t: '', own: false, wk: '', data: null, err: false };
+    kgbLoad(); kgbDraw(); openSheet('sheet-kg');
+  };
+  window.kgbLoad = function () { kgbLoad(); kgbDraw(); };
+  function kgbLoad() {
+    const me = kgb; me.err = false;
+    (me.mid ? adminCall('getConsultSlots', me.mid, me.id) : memberCall('getMyConsultSlots', me.id)).then(function (r) { if (kgb === me) { kgbTake(r); kgbDraw(); } }, function (e) { if (kgb === me) { me.err = waitErr(e); kgbDraw(); } });
+  }
+  function kgbTake(r) {
+    kgb.data = r;
+    if (r.cara !== 'keduanya' && !kgb.mid) kgb.cara = r.cara; else if (!kgb.cara) kgb.cara = r.cara === 'tatap' ? 'tatap' : 'online';
+    const free = r.hari.filter(d => d.jam.some(x => x.f)), keep = free.find(d => d.d === kgb.day);
+    if (!keep) { kgb.day = free.length ? free[0].d : ''; kgb.t = ''; } else if (!keep.jam.some(x => x.t === kgb.t && x.f)) kgb.t = '';
+    kgb.wk = kgMon(kgb.day || (r.hari[0] || {}).d || tzDay());
+  }
+  function kgbDraw() {
+    const b = kgb, r = b.data, by = {}, k = b.mid ? kgOf(b.mid) : window.myKonsul;
+    setHTML('kg-top', '<div class="ag-topr"><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup">' + icon('x') + '</button><h2 class="truncate" id="kg-title">' + (b.id ? 'Pindah jam' : 'Booking konsultasi') + '</h2>' + (b.mid ? '<span class="ag-date truncate">' + h(agMember(b.mid).name || '') + '</span>' : '') + '</div>');
+    if (b.err || !r) { setHTML('kg-body', '<div class="ag-pg">' + (b.err ? errorState(b.err, 'window.kgbLoad()') : skel(6)) + '</div>'); setHTML('kg-foot', ''); paintIcons(); return; }
+    r.hari.forEach(d => { by[d.d] = d; });
+    const first = kgMon((r.hari[0] || { d: tzDay() }).d), last = (r.hari[r.hari.length - 1] || {}).d || '', cells = [];
+    for (let i = 0; i < 14; i++) cells.push(kgAdd(b.wk, i));
+    const nav = (n, ic, t, dis) => '<button type="button" class="kg-ib" aria-label="' + t + '"' + (dis ? ' disabled' : '') + ' onclick="window.kgbWk(' + n + ')">' + icon(ic) + '</button>';
+    const day = by[b.day], ph = b.mid ? '' : (k && k.gizi && k.gizi.photo) || '';
+    let html = '<div class="ag-pg kg-b"><div class="kg-face">' + avatar(ph, r.gizi.name, 'md') + '<span class="grow"><b class="truncate">' + h(r.gizi.name) + '</b><small>' + icon('clock') + r.dur + ' menit</small></span>' + (k && k.sampai && !b.id ? '<span class="kg-left"><b class="num">' + k.sisa + '</b> sisa</span>' : '') + '</div>';
+    if (r.cara === 'keduanya' || b.mid) html += '<div class="ag-tiles two kg-way2">' + ['online', 'tatap'].map(c => '<button type="button" aria-pressed="' + (b.cara === c) + '" onclick="window.kgbWay(\'' + c + '\')">' + icon(KG_WAY[c][0]) + '<span>' + KG_WAY[c][1] + '</span></button>').join('') + '</div>';
+    if (b.cara === 'tatap' && r.tempat) html += '<p class="gz-ic kg-way">' + icon('map-pin') + h(r.tempat) + '</p>';
+    if (b.mid && k && !k.sisa && !b.id) html += '<p class="gz-ic kg-way">' + icon('package-x') + 'Tidak dihitung: tidak ada sisa di paket</p>';
+    const any = r.hari.some(d => d.jam.some(x => x.f));
+    if (any) {
+      html += '<div class="kg-cal"><div class="kg-nav">' + nav(-14, 'chevron-left', 'Dua minggu sebelumnya', b.wk <= first) + '<b>' + h(kgDate(kgAdd(b.wk, 6), { month: 'long', year: 'numeric' })) + '</b>' + nav(14, 'chevron-right', 'Dua minggu berikutnya', kgAdd(b.wk, 14) > last) + '</div><div class="kg-g7">' + [1, 2, 3, 4, 5, 6, 0].map(i => '<span>' + KG_DN[i] + '</span>').join('') + cells.map(function (d) {
+        const x = by[d], ok = !!x && x.jam.some(j => j.f), full = !!x && !x.off && !ok;
+        return '<button type="button" class="num' + (full ? ' full' : '') + '"' + (ok ? '' : ' disabled') + ' aria-pressed="' + (!b.own && d === b.day) + '" aria-label="' + h(kgDate(d)) + (full ? ', penuh' : ok ? '' : ', tutup') + '" onclick="window.kgbDay(\'' + d + '\')">' + Number(d.slice(8)) + '</button>';
+      }).join('') + '</div></div>';
+      if (day && !b.own) html += '<div><p class="ag-q">' + h(kgWhen(b.day)) + '</p><div class="kg-hr">' + day.jam.map(x => '<button type="button" class="num"' + (x.f ? '' : ' disabled') + ' aria-pressed="' + (b.t === x.t) + '" onclick="window.kgbT(\'' + x.t + '\')">' + kgDot(x.t) + '</button>').join('') + '</div></div>';
+    } else html += '<p class="kg-no">' + icon('calendar-x') + 'Belum ada jam kosong</p>';
+    if (b.mid) html += '<details class="kg-own"' + (b.own || !any ? ' open' : '') + '><summary>' + icon('clock') + '<span class="grow">Jam lain</span>' + icon('chevron-down') + '</summary><div class="kg-two"><label>Tanggal<input type="date" id="kg-od" min="' + tzDay() + '" value="' + h(b.od || '') + '" onchange="window.kgbOwn()"></label><label>Jam<select class="select num" id="kg-ot" onchange="window.kgbOwn()"><option value="">Pilih</option>' + kgOpts(b.ot || '', 15) + '</select></label></div></details>';
+    setHTML('kg-body', html + '</div>'); kgbFoot(); paintIcons();
+  }
+  const kgbAt = () => kgb.own ? (kgb.od && kgb.ot ? [kgb.od, kgb.ot] : null) : kgb.day && kgb.t ? [kgb.day, kgb.t] : kgb.old && kgb.cara !== kgb.old.cara ? [kgD(kgb.old.start), kgT(kgb.old.start).replace('.', ':')] : null;
+  function kgbFoot() {
+    const a = kgbAt();
+    setHTML('kg-foot', '<button type="button" class="btn btn-primary btn-lg" id="kg-ok"' + (a ? '' : ' disabled') + ' onclick="window.kgbSend(this)">' + (a ? (kgb.id ? 'Pindah ke ' : 'Booking ') + h(kgDate(a[0], { weekday: 'short', day: 'numeric', month: 'short' })) + ', ' + kgDot(a[1]) : 'Pilih jam') + '</button>');
+  }
+  const kgbKeep = f => { const e = $('kg-body'), y = e.scrollTop; f(); kgbDraw(); e.scrollTop = y; };
+  window.kgbWk = n => kgbKeep(function () { kgb.wk = kgAdd(kgb.wk, n); });
+  window.kgbWay = c => kgbKeep(function () { kgb.cara = c; });
+  window.kgbDay = d => kgbKeep(function () { kgb.day = d; kgb.t = ''; kgb.own = false; });
+  window.kgbT = t => kgbKeep(function () { kgb.t = t; kgb.own = false; });
+  window.kgbOwn = function () { kgb.od = $('kg-od').value; kgb.ot = $('kg-ot').value; kgb.own = !!(kgb.od && kgb.ot); kgbFoot(); };
+  window.kgbSend = function (btn) {
+    const b = kgb, a = kgbAt(); if (!a) return;
+    const start = wibAt(a[0], a[1]).toISOString(), done = busy(btn, 'Menyimpan…');
+    const said = b.id ? 'Jam konsultasi dipindah.' : 'Konsultasi dijadwalkan.';
+    (b.mid ? adminCall('saveConsult', b.mid, { id: b.id, start: start, cara: b.cara }) : b.id ? memberCall('moveMyConsult', b.id, start, b.cara) : memberCall('bookMyConsult', start, b.cara)).then(function (r) {
+      done();
+      if (r.status === 'conflict') { if (kgb === b) { kgbTake(r.slots); kgbDraw(); } window.showToast('Jam itu baru saja terisi. Pilih jam lain.', 'alert-circle'); return; }
+      window.closeModal();
+      if (b.mid) { if (window.currentView === 'gizi-jadwal') { kgp.day = a[0]; kgp.wk = kgMon(a[0]); } kgTake(b.mid, r); } else kgMinePut(r.konsul);
+      window.showToast(said);
+    }, function (err) { done(); window.showToast(waitErr(err), 'alert-circle'); });
+  };
+
+  // ── Jam kerja, lama, jeda, cara, link, tempat, libur ──
+  let kga = null;
+  window.kgaOpen = function (gid) {
+    const g = gid ? (window.dietitians || []).find(x => x.id === gid) : null, a = g ? g.atur : gzHub && gzHub.konsul && gzHub.konsul.atur;
+    if (!a) return;
+    ui.sheetReturn = gid ? 'sheet-gz' : '';
+    kga = { gid: gid || (window.adminMe && (window.adminMe.id || window.adminMe.coachId)) || '', a: JSON.parse(JSON.stringify(a)) };
+    kgaDraw(); openSheet('sheet-kga'); $('kga-body').scrollTop = 0;
+  };
+  function kgaDraw() {
+    const a = kga.a, pick = (k, v, t) => '<button type="button" class="num" aria-pressed="' + (a[k] === v) + '" onclick="window.kgaSet(\'' + k + '\',' + (typeof v === 'number' ? v : '\'' + v + '\'') + ')">' + t + '</button>';
+    setHTML('kga-top', '<div class="ag-topr"><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup">' + icon('x') + '</button><h2 class="truncate" id="kga-title">Jam konsultasi</h2></div>');
+    const tm = (d, i, j, v) => '<select class="select num" aria-label="' + KG_DL[d] + (j ? ' sampai' : ' dari') + '" onchange="window.kgaTime(' + d + ',' + i + ',' + j + ',this.value)">' + kgOpts(v, 30) + '</select>';
+    const src = [1, 2, 3, 4, 5, 6, 0].find(d => (a.jam[d] || []).length);
+    const days = [1, 2, 3, 4, 5, 6, 0].map(function (d) {
+      const l = a.jam[d] || [];
+      return '<div class="kga-d' + (l.length ? ' on' : '') + '"><button type="button" class="kga-dn" aria-pressed="' + !!l.length + '" aria-label="' + KG_DL[d] + '" onclick="window.kgaDay(' + d + ')">' + KG_DN[d] + '</button><div class="grow">' + (l.length ? l.map((r, i) => '<div class="kga-r">' + tm(d, i, 0, r[0]) + '<i>–</i>' + tm(d, i, 1, r[1]) + (i ? '<button type="button" class="icon-btn plain" aria-label="Hapus rentang" onclick="window.kgaDel(' + d + ',' + i + ')">' + icon('x') + '</button>'
+        : l.length < 3 ? '<button type="button" class="icon-btn plain" aria-label="Tambah rentang ' + KG_DL[d] + '" onclick="window.kgaAdd(' + d + ')">' + icon('plus') + '</button>' : '<span></span>') + '</div>').join('') : '<span class="kga-off">Tutup</span>') + '</div></div>';
+    }).join('');
+    setHTML('kga-body', '<div class="ag-pg kga"><section><div class="kga-h"><p class="ag-q">Hari dan jam</p>' + (src !== undefined ? '<button type="button" class="kga-copy" onclick="window.kgaCopy(' + src + ')">' + icon('copy') + 'Samakan dengan ' + KG_DL[src] + '</button>' : '') + '</div>' + days + '</section><section class="kga-2"><div><p class="ag-q">Lama (menit)</p><div class="kga-sq">' + [30, 45, 60, 90].map(n => pick('dur', n, n)).join('') + '</div></div><div><p class="ag-q">Jeda (menit)</p><div class="kga-sq">' + [0, 5, 10, 15, 30].map(n => pick('jeda', n, n)).join('') + '</div></div>' +
+      '<div><p class="ag-q">Cara</p><div class="ag-tiles">' + [['online', 'video', 'Online'], ['tatap', 'map-pin', 'Tatap muka'], ['keduanya', 'shuffle', 'Klien pilih']].map(x => '<button type="button" aria-pressed="' + (a.cara === x[0]) + '" onclick="window.kgaSet(\'cara\',\'' + x[0] + '\')">' + icon(x[1]) + '<span>' + x[2] + '</span></button>').join('') + '</div></div>' +
+      (a.cara !== 'tatap' ? '<label class="kga-f">' + icon('video') + '<input type="url" inputmode="url" autocomplete="off" maxlength="300" placeholder="Link Google Meet" aria-label="Link Google Meet" value="' + h(a.link) + '" oninput="window.kgaTxt(\'link\',this.value)"></label>' : '') + (a.cara !== 'online' ? '<label class="kga-f">' + icon('map-pin') + '<input type="text" autocomplete="off" maxlength="120" placeholder="Tempat bertemu" aria-label="Tempat bertemu" value="' + h(a.tempat) + '" oninput="window.kgaTxt(\'tempat\',this.value)"></label>' : '') +
+      '<div><p class="ag-q">Libur</p>' + a.libur.map((x, i) => '<div class="kga-l">' + icon('palmtree') + '<span class="grow">' + h(kgDate(x.dari, { day: 'numeric', month: 'short', year: 'numeric' }) + (x.sampai !== x.dari ? ' – ' + kgDate(x.sampai, { day: 'numeric', month: 'short', year: 'numeric' }) : '')) + '</span><button type="button" class="icon-btn plain" aria-label="Hapus libur" onclick="window.kgaOff(' + i + ')">' + icon('x') + '</button></div>').join('') +
+      '<div class="kg-two kga-add"><label>Dari<input type="date" id="kga-a" min="' + tzDay() + '"></label><label>Sampai<input type="date" id="kga-b" min="' + tzDay() + '"></label><button type="button" class="kg-ib" aria-label="Tambah libur" onclick="window.kgaOff(-1)">' + icon('plus') + '</button></div></div></section></div>');
+    setHTML('kga-foot', rgB('btn-primary btn-lg', '', 'Simpan', 'window.kgaSave(this)', 'kga-ok')); paintIcons();
+  }
+  const kgaKeep = f => { const e = $('kga-body'), y = e.scrollTop; f(kga.a); kgaDraw(); e.scrollTop = y; };
+  window.kgaSet = (k, v) => kgaKeep(function (a) { a[k] = v; });
+  window.kgaTxt = function (k, v) { kga.a[k] = v; };
+  window.kgaTime = function (d, i, j, v) { kga.a.jam[d][i][j] = v; };
+  window.kgaDay = d => kgaKeep(function (a) { if ((a.jam[d] || []).length) delete a.jam[d]; else { const s = Object.keys(a.jam).find(k => a.jam[k].length); a.jam[d] = s ? JSON.parse(JSON.stringify(a.jam[s])) : [['09:00', '12:00']]; } });
+  window.kgaAdd = d => kgaKeep(function (a) { const e = a.jam[d][a.jam[d].length - 1][1], m = Math.min(22, (parseInt(e, 10) || 12) + 1); a.jam[d].push([pad(m) + ':00', pad(Math.min(24, m + 3) === 24 ? 23 : m + 3) + ':00']); });
+  window.kgaDel = (d, i) => kgaKeep(function (a) { a.jam[d].splice(i, 1); });
+  window.kgaCopy = s => kgaKeep(function (a) { Object.keys(a.jam).forEach(function (d) { if (a.jam[d].length) a.jam[d] = JSON.parse(JSON.stringify(a.jam[s])); }); window.showToast('Semua hari buka memakai jam yang sama.'); });
+  window.kgaOff = function (i) {
+    if (i >= 0) { kgaKeep(function (a) { a.libur.splice(i, 1); }); return; }
+    const x = $('kga-a').value, y = $('kga-b').value || x;
+    if (!x || y < x) { window.showToast('Pilih tanggal liburnya dulu.', 'alert-circle'); return; }
+    kgaKeep(function (a) { a.libur.push({ dari: x, sampai: y }); a.libur.sort((p, q) => p.dari < q.dari ? -1 : 1); });
+  };
+  window.kgaSave = function (b) {
+    const me = kga, l = String(me.a.link || '').trim();
+    if (l && !/^https?:\/\//i.test(l)) me.a.link = 'https://' + l;   // orang biasa menempel "meet.google.com/…"
+    const done = busy(b, 'Menyimpan…');
+    adminCall('saveDietitianHours', me.gid, me.a).then(function (r) {
+      done();
+      (window.dietitians || []).forEach(function (g) { if (g.id === me.gid) g.atur = r.atur; });
+      if (gzHub && gzHub.konsul && window.isGizi()) { gzHub.konsul.atur = r.atur; gzHub.konsul.siap = r.siap; }
+      window.closeModal(); kgPaint();
+      window.showToast(r.diluar ? 'Tersimpan. ' + r.diluar + ' konsultasi ada di luar jam baru, cek di Jadwal.' : 'Jam konsultasi tersimpan.');
+    }, function (err) { done(); window.showToast(waitErr(err), 'alert-circle'); });
+  };
+
+  // ── Portal klien ──
+  let kgWant = false;
+  const kgMineList0 = () => ((window.myKonsul && window.myKonsul.list) || []).filter(x => new Date(x.end) > new Date());
+  const kgCanBook = () => ui.mode === 'public' && !!(window.myKonsul && window.myKonsul.gizi && window.myKonsul.siap && window.myKonsul.sisa > 0);
+  function kgMinePut(k) { window.myKonsul = k; window.patchPortalMore('konsul', k, false, !k); kgMinePaint(); }
+  function kgMinePaint() {
+    const e = $('pub-konsul'), v = window.currentView; if (e) { setHTML(e, kgMineCard()); paintIcons(); }
+    if (v === 'public-pack') window.renderPublicPack(); else if (v === 'calendar' && window.isPublicView && $('pub-sched-lists')) { setHTML('pub-sched-lists', window.mySessionListsHtml()); paintIcons(); }
+  }
+  function kgArrived() { kgMinePaint(); if (kgWant) window.kgMineOpen(); }
+  function kgMineCard() {
+    const x = kgMineList0()[0], k = window.myKonsul;
+    if (!x) return kgCanBook() ? '<button type="button" class="kg-set" onclick="window.kgOpen(\'\')">' + icon('calendar-plus') + '<span class="grow"><b>Booking konsultasi</b><small>' + h(k.gizi.name) + ' · sisa ' + k.sisa + '</small></span>' + icon('chevron-right') + '</button>' : '';
+    return '<section class="card kg-m"><button type="button" class="kg-mt" onclick="window.kgMineOpen(\'' + h(x.id) + '\')"><span class="kg-mi">' + icon(KG_WAY[x.cara][0]) + '</span><span class="grow"><small>Konsultasi' + (x.gizi ? ' · ' + h(x.gizi) : '') + '</small><b class="num">' + h(kgWhen(kgD(x.start))) + ', ' + kgT(x.start) + '</b></span>' + icon('chevron-right') + '</button>' + (x.link && x.cara === 'online' && kgD(x.start) === tzDay() ? rgB('btn-primary btn-block', 'video', 'Buka Google Meet', "window.kgMeet('','" + h(x.id) + "')") : '') + '</section>';
+  }
+  function kgMineList() {
+    const l = kgMineList0(); if (!l.length && !kgCanBook()) return '';
+    return '<div class="card kg-ml"><div class="px-sec"><h3>Konsultasi gizi</h3>' + (kgCanBook() ? '<button type="button" class="kg-ib" aria-label="Booking konsultasi" onclick="window.kgOpen(\'\')">' + icon('plus') + '</button>' : '') + '</div>' + (l.length ? l.map(x => '<button type="button" class="kg-r" onclick="window.kgMineOpen(\'' + h(x.id) + '\')"><b class="num">' + kgT(x.start) + '</b><span class="grow"><strong>' + h(kgWhen(kgD(x.start))) + '</strong><small>' + icon(KG_WAY[x.cara][0]) + KG_WAY[x.cara][1] + '</small></span>' + icon('chevron-right') + '</button>').join('') : '<p class="kg-no">' + icon('calendar-x') + 'Belum ada jadwal</p>') + '</div>';
+  }
+  const kgPlusTile = () => kgCanBook() ? '<button type="button" class="px-tile' + (bpGiziOnly() ? ' ink' : '') + '" onclick="window.kgOpen(\'\')">' + icon('calendar-plus') + '<b>Konsultasi gizi</b><span>Sisa ' + window.myKonsul.sisa + '</span></button>' : '';
+  /** Konsultasi sendiri; tanpa id = yang berikutnya (dari notifikasi, datanya mungkin belum datang). */
+  window.kgMineOpen = function (id) {
+    if (window.myKonsul === undefined) { kgWant = true; return; }
+    kgWant = false;
+    const l = kgMineList0(), x = id ? l.find(y => y.id === id) : l[0];
+    if (!x) { window.navigate('calendar'); return; }
+    const q = "'','" + h(x.id) + "'", t = [];
+    if (x.link) t.push(kgTile('video', 'Buka Meet', 'window.kgMeet(' + q + ')', 'ink'));
+    if (x.tempat) t.push(kgTile('map', 'Peta', 'window.kgMap(\'' + h(x.id) + '\')', 'ink'));
+    if (new Date(x.start) > new Date() && window.myKonsul.gizi) t.push(kgTile('calendar-clock', 'Pindah jam', 'window.kgOpen(' + q + ')'));
+    gzxOpen('Konsultasi gizi', kgBig(x) + (x.gizi ? '<p class="gz-ic kg-way">' + icon('user-round') + h(x.gizi) + '</p>' : '') + '<p class="gz-ic kg-way">' + icon(KG_WAY[x.cara][0]) + h(x.tempat || KG_WAY[x.cara][1]) + '</p><div class="ag-tiles two kg-t">' + t.join('') + '</div>');
+  };
+  window.kgMap = function (id) { const x = kgMineList0().find(y => y.id === id); if (x) window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(x.tempat), '_blank', 'noopener'); };
+})();
+</script>

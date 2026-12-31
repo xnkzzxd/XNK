@@ -144,7 +144,7 @@ var NOTIF_QUIET_CHOICES = ['21-6', '22-5', 'off'];
 
 /** Murni: satu pesan tes untuk satu perangkat. */
 function _notifTestMsg_(role, memberId, subId) {
-  return { target: role === 'admin' ? 'admin' : 'm:' + memberId, kind: 'tes', slot: String(Date.now()), onlySub: subId,
+  return { target: role === 'admin' ? 'admin' : (role === 'gizi' ? 'g:' : 'm:') + memberId, kind: 'tes', slot: String(Date.now()), onlySub: subId,
     title: 'Tes notifikasi', body: 'Notifikasi di perangkat ini sudah jalan.', url: '/', tag: 'tes' };
 }
 
@@ -160,7 +160,7 @@ function _notifSendTest_(role, memberId, endpoint) {
 }
 
 /** Admin: kirim satu notifikasi tes ke perangkat ini. */
-function sendAdminTestPush(token, endpoint) { requireAdmin_(token); return _notifSendTest_('admin', 'admin', endpoint); }
+function sendAdminTestPush(token, endpoint) { requireAdmin_(token); var o = _pushAdm_(); return _notifSendTest_(o.role, o.id, endpoint); }
 
 /** Klien: kirim satu notifikasi tes ke perangkat ini (member dari token). */
 function sendMyTestPush(memberToken, endpoint) { var m = requireMember_(memberToken); return _notifSendTest_('member', String(m.row[0]).trim(), endpoint); }

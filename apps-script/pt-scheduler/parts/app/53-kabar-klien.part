@@ -44,11 +44,12 @@
   const KB_VIEWS = { jadwal: 'calendar', latihan: 'public-program', pr: 'public-program', makan: 'public-food', paketsaya: 'public-pack' };
   /** cek = true: hanya bertanya apakah tujuan ini dikenal. */
   window.kabarBuka = function (what, id, cek) {
-    const known = !!KB_VIEWS[what] || what === 'booking' || what === 'cekgizi' || ((what === 'sesi' || what === 'struk' || what === 'ubah') && !!id);
+    const known = !!KB_VIEWS[what] || what === 'booking' || what === 'cekgizi' || what === 'konsul' || ((what === 'sesi' || what === 'struk' || what === 'ubah') && !!id);
     if (cek || !known) return known;
     if (KB_VIEWS[what]) window.navigate(KB_VIEWS[what]);
     else if (what === 'booking') window.bkOpen({});
     else if (what === 'cekgizi') window.ptgMineOpen();
+    else if (what === 'konsul') window.kgMineOpen();
     else if (what === 'ubah' && schedById(id)) window.openRescheduleModal(id);
     else kbOpen(id);
     return true;

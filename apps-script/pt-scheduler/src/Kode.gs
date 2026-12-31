@@ -2613,6 +2613,7 @@ function getPortalMoreImpl_(row, tr) {
       healthForm: healthForm,
       asesmen: asesmen,
       pantau: pantau,
+      konsul: part('konsul', function() { return _kgForClient_(row); }),   // Fase AT: konsultasi dengan dietisien
       baseline: part('baseline', function() { return _laForClient_(row); }),   // Fase AU: laporan awal yang sudah dibagikan coach
       paparan: part('paparan', function() { return _rgForClient_(row); }),   // Fase AT: slide yang dibagikan dietisien
       assessment: assessment,
@@ -2731,7 +2732,7 @@ function getAdminExtras(token) {
 // Sel "Tanggal" yang terlanjur diubah Sheets jadi tanggal sungguhan (lihat _appendRow_) dikembalikan jadi teks 'YYYY-MM-DD'.
 // Berjalan sendiri dari getAdminMore paling sering 6 jam sekali; pemilik juga bisa menjalankan repairDateCells dari editor.
 const DATE_TEXT_SHEETS_ = ['FoodLog', 'WorkoutLog', 'WorkoutSessions', 'Progress', 'ProgressPhotos', 'FitnessTests', 'SessionRatings', 'SessionNotes',
-  'NutritionAdvice', 'Assessments', 'HealthScreening', 'ProgramLog', 'Tagihan', 'Pembayaran', 'Pengeluaran', 'PackageEvaluations', 'FoodFeedback', 'AsesmenGizi', 'RencanaGizi', 'KomposisiTubuh', 'LaporanAwal', 'TukarMenu', 'TujuanHarian', 'CekGizi'];
+  'NutritionAdvice', 'Assessments', 'HealthScreening', 'ProgramLog', 'Tagihan', 'Pembayaran', 'Pengeluaran', 'PackageEvaluations', 'FoodFeedback', 'AsesmenGizi', 'RencanaGizi', 'KomposisiTubuh', 'LaporanAwal', 'TukarMenu', 'KonsulGizi', 'TujuanHarian', 'CekGizi'];
 function _repairDateCells_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let fixed = 0;

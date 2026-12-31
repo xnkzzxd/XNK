@@ -605,6 +605,15 @@
         cs.getRange(n, 11, 1, 4).setNumberFormat('@').setValues([['pesan', ci ? 'Bagus. Ganti camilan sore dengan buah, ya.' : 'Turun pelan itu baik. Tambah sayur saat makan siang, ya.', 'pemilik', new Date().toISOString()]]);
         if (ci) seed('submitMyNutCheckin', tok, { berat: 71.6, pinggang: 85, patuh: 4, kendala: ['luar', 'sibuk'], catatan: 'Minggu lalu dinas tiga hari, makan malam di luar terus.' });
       });
+      // Gelombang 6: jam kerja dan konsultasi (selesai, hari ini, akan datang).
+      seed('saveDietitianHours', token, gz.id, { jam: { 1: [['09:00', '12:00'], ['16:00', '20:00']], 2: [['09:00', '12:00'], ['16:00', '20:00']], 3: [['13:00', '18:00']], 4: [['09:00', '12:00'], ['16:00', '20:00']], 5: [['09:00', '12:00']], 6: [['09:00', '13:00']] },
+        libur: [], dur: 45, jeda: 15, cara: 'keduanya', link: 'https://meet.google.com/abc-defg-hij', tempat: 'Studio XNK, Yogyakarta' });
+      [['PT-1', -7, '10:00', 'online', 1], ['PT-2', -2, '17:00', 'online', 1], ['PT-3', 0, '08:30', 'tatap'], ['PT-2', 0, '19:30', 'online'], ['PT-1', 1, '17:00', 'online'], ['PT-3', 2, '10:00', 'tatap'], ['PT-2', 5, '09:00', 'online']].forEach(function (x) {
+        // Hari ini dan yang sudah lewat ditulis langsung ke sheet (lewat fungsi biasa ditolak: jamnya sudah lewat).
+        var a = call('_tzAt_', call('_addDaysIso_', kini, x[1]), x[2]), pk = ((call('_pkzAll_') || {})[x[0]] || [])[0], iso = new Date().toISOString();
+        server('_appendRow_')(server('getOrCreateSheet_')('KonsulGizi', ['ID', 'Member ID', 'Dietisien ID', 'Mulai', 'Selesai', 'Cara', 'Status', 'Paket Gizi ID', 'Dibuat Oleh', 'Dibuat Pada', 'Diubah Pada']), ['KG-' + x[0] + x[1], x[0], gz.id, new Date(a).toISOString(), new Date(a + 2700000).toISOString(), x[3], x[4] ? 'selesai' : 'booking', pk ? pk.id : '', 'klien', iso, '']);
+        if (x[4] && pk) call('_kgUse_', pk.id, 1);
+      });
       if (MODE === 'public') { seed('shareNutSlides', token, 'PT-1', 'rencana', true); seed('requestNutAssessment', token, 'PT-1', { ffq: true }); }
       seed('requestNutAssessment', token, 'PT-3', { ffq: false });
       if (GIZI === 'dietisienlogin') {   // Dashboard dietisien: klien di tiap tahap dan catatan makan seminggu

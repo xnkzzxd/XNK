@@ -74,6 +74,7 @@
           <section class="view hide" id="view-content" aria-label="Konten"></section>
           <section class="view hide" id="view-settings" aria-label="Pengaturan"></section>
           <section class="view hide" id="view-gizi-menu" aria-label="Menu"></section>
+          <section class="view hide" id="view-gizi-jadwal" aria-label="Jadwal"></section>
           <section class="view hide" id="view-gizi-me" aria-label="Profil"></section>
           <!-- PORTAL KLIEN -->
           <section class="view hide" id="view-public-login" aria-label="Masuk member"></section>
@@ -1088,6 +1089,14 @@
     </div>
 
     <!-- T-3851: isi template, pilih klien, detail makanan (login dietisien, part 62) -->
+    <div class="sheet ag-full ag-form one hide" id="sheet-kg" role="dialog" aria-modal="true" aria-labelledby="kg-title">
+      <header class="ag-top" id="kg-top"><h2 id="kg-title">Booking konsultasi</h2></header>
+      <div class="ag-main"><div class="sheet-body" id="kg-body"></div><div class="sheet-foot" id="kg-foot"></div></div>
+    </div>
+    <div class="sheet ag-full ag-form one hide" id="sheet-kga" role="dialog" aria-modal="true" aria-labelledby="kga-title">
+      <header class="ag-top" id="kga-top"><h2 id="kga-title">Jam konsultasi</h2></header>
+      <div class="ag-main"><div class="sheet-body" id="kga-body"></div><div class="sheet-foot" id="kga-foot"></div></div>
+    </div>
     <div class="sheet hide" id="sheet-gzx" role="dialog" aria-modal="true" aria-labelledby="gzx-title">
       <div class="sheet-handle"></div>
       <div class="sheet-head"><h2 class="sheet-title" id="gzx-title">Template</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
