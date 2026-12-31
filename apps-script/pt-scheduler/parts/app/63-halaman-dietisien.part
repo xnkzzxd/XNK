@@ -4,7 +4,7 @@
   let gzHub = null, gzHubAt = 0, gzGone = false;
   // Ikon dan satu kata; arti panjangnya ada di label pembaca layar.
   const GZ_ACT = { isi: ['clipboard-check', 'Periksa', 'Periksa asesmen'], belum: ['clipboard-list', 'Asesmen', 'Mulai asesmen'], rencana: ['target', 'Target', 'Buat rencana gizi'],
-    menu: ['send', 'Kirim menu', 'Kirim rencana makan'], saran: ['scale', 'Kalori', 'Putuskan saran kalori'], lewat: ['calendar-clock', 'Perbarui', 'Perbarui sasaran'], tukar: ['shuffle', 'Tukaran', 'Tanggapi tukaran makanan'], tunggu: ['hourglass', 'Menunggu', 'Menunggu klien mengisi asesmen'] };
+    menu: ['send', 'Kirim menu', 'Kirim rencana makan'], saran: ['scale', 'Kalori', 'Putuskan saran kalori'], lewat: ['calendar-clock', 'Perbarui', 'Perbarui sasaran'], cek: ['activity', 'Cek rutin', 'Jawab cek rutin'], tukar: ['shuffle', 'Tukaran', 'Tanggapi tukaran makanan'], tunggu: ['hourglass', 'Menunggu', 'Menunggu klien mengisi asesmen'] };
   const GZ_STEP = [['clipboard-check', 'Asesmen'], ['target', 'Target'], ['utensils', 'Menu']], GZ_ST = ['belum', 'sedang dikerjakan', 'selesai'];
   const gzStepOf = id => (gzHub && gzHub.langkah && gzHub.langkah[String(id)]) || [0, 0, 0], gzNow = id => gzStepOf(id).findIndex(v => v < 2);   // langkah pertama yang belum selesai; -1 = beres
   const gzRing = (n, of, inner) => '<span class="gz-ring" style="--p:' + (of ? Math.min(100, Math.round(n / of * 100)) : 0) + '">' + inner + '</span>';
@@ -25,7 +25,7 @@
     window.loadClientBundle(id).then(function () {
       done();
       if (t === 'isi' || t === 'belum') { if (agAdmin[id]) window.agOpen(id); else window.openProfile(id); return; }
-      if (t === 'makan' || t === 'saran' || t === 'tukar' || !rgAdmin[id]) { ui.cpTab = { id: id, name: 'gizi' }; window.openProfile(id); return; }
+      if (t === 'makan' || t === 'saran' || t === 'tukar' || t === 'cek' || !rgAdmin[id]) { ui.cpTab = { id: id, name: 'gizi' }; window.openProfile(id); return; }
       const nt = nut[id];
       if ((t === 'menu' || typeof t === 'number') && nt && nt.target && nt.target.ok) { window.mgOpen(id); if (typeof t === 'number') gzUse(id, t); return; }
       if (typeof t === 'number') window.showToast('Lengkapi target gizi klien ini dulu.');
@@ -86,7 +86,7 @@
   }
   function gzNutHtml(id, d) {
     const t = d.target || {}, av = d.advice || {}, wk = d.foodLog && d.foodLog.days ? nutWeek(d) : [], logged = wk.filter(x => x.kal), today = wk[wk.length - 1], z = today && today.x ? today.x.totals : { kal: 0, p: 0, k: 0, l: 0 };
-    let a = '<div id="gzk-steps">' + gzStepTiles(id) + '</div><div class="mf-sw" data-id="' + h(id) + '">' + mfSwapsHtml(id, true) + '</div>', b = '';
+    let a = '<div id="gzk-steps">' + gzStepTiles(id) + '</div><div class="mf-sw" data-id="' + h(id) + '">' + mfSwapsHtml(id, true) + '</div>' + ptgWrap(id), b = '';
     if (av.pending) a += '<div class="card cp-card-pad cp-advice">' + nutAdviceRow(Object.assign({ memberId: id }, av.pending), false) + '</div>';
     if (t.ok) a += '<section>' + gzSec('Hari ini') + '<div class="card cp-card-pad cp-nut-today">' + nutRingHtml(z.kal || 0, t.kal) + '<div class="cp-mac">' + nutMacHtml('Protein', z.p || 0, t.protein) + nutMacHtml('Karbo', z.k || 0, t.karbo) + nutMacHtml('Lemak', z.l || 0, t.lemak) + '</div></div></section>';
     else a += '<button type="button" class="gzh-ok gzk-miss" onclick="window.openNutEdit(\'' + h(id) + '\')">' + icon('circle-dashed') + '<span class="grow">' + h((t.missingLabels || []).join(', ') || 'Data gizi') + '</span>' + icon('pencil') + '</button>';

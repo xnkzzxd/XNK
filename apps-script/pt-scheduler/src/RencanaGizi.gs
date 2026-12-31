@@ -272,7 +272,7 @@ function _rgForAdmin_(row) {
     diagnosis: (p.diagnosis && p.diagnosis.isi || []).map(function(x) { return Object.assign({}, x, { name: names[x.by] || '' }); }),
     temuan: p.temuan && p.temuan.isi || [], fakta: facts,
     bagi: { hasil: p['bagi-hasil'] && p['bagi-hasil'].isi ? meta(p['bagi-hasil']) : null, rencana: p['bagi-rencana'] && p['bagi-rencana'].isi ? meta(p['bagi-rencana']) : null },
-    slides: _rgSlides_(ctx, names), menu: _mgForAdmin_(ctx, names),
+    slides: _rgSlides_(ctx, names), menu: _mgForAdmin_(ctx, names), pantau: _ptgForAdmin_(row, p, names),
     def: { rumus: RG_RUMUS, masalah: DG_MASALAH, sebab: DG_SEBAB, aktivitas: RG.aktivitas, aktivitasBbi: RG.aktivitasBbi }
   };
 }
@@ -310,7 +310,7 @@ function saveNutPlan(token, memberId, bagian, data) {
   _rgOnOrThrow_();
   bagian = String(bagian || '');
   const who = _rgWho_(), today = _todayWib_();
-  if (who !== 'pemilik' && !_isGiziId_(who) && ['hitung', 'saran', 'sasaran', 'aturan', 'menu', 'menu-kirim'].indexOf(bagian) === -1) throw new Error('Bagian ini diisi oleh dietisien.');
+  if (who !== 'pemilik' && !_isGiziId_(who) && ['hitung', 'saran', 'sasaran', 'aturan', 'menu', 'menu-kirim', 'tujuan', 'cek'].indexOf(bagian) === -1) throw new Error('Bagian ini diisi oleh dietisien.');
   const m = _memberRowOrThrow_(memberId), id = String(m.row[0]).trim();
   _locked_(function() {
     const parts = _rgOf_(id);
@@ -349,7 +349,8 @@ function saveNutPlan(token, memberId, bagian, data) {
     } else if (bagian === 'aturan') {
       if (!_mgMay_(m.row)) throw new Error('Aturan menu hanya untuk klien yang punya dietisien.');
       _rgAppend_(id, 'aturan', _rmClean_(data));
-    } else if (bagian === 'menu' || bagian === 'menu-kirim') _mgSave_(id, m.row, bagian, data);
+    } else if (bagian === 'tujuan' || bagian === 'cek') _ptgSave_(id, m.row, bagian, data, parts);
+    else if (bagian === 'menu' || bagian === 'menu-kirim') _mgSave_(id, m.row, bagian, data);
     else throw new Error('Bagian tidak dikenal.');
   });
   _bumpMember_(id);

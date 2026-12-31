@@ -2584,8 +2584,9 @@ function getPortalMoreImpl_(row, tr) {
     const bills = part('bills', function() { return _billsFor_(row); });
     const content = part('content', function() { return _contentForClient_(); });
     const asesmen = part('asesmen', function() { return _agForClient_(row); });   // Fase AT: hanya saat diminta mengisi
+    const pantau = part('pantau', function() { return _ptgForClient_(row); });   // Fase AT: tujuan harian dan cek rutin
     // Fase X: kartu atlet, level, momen, cerita, lonceng, tugas hari ini — dari part di atas (satu galat = keenamnya {error}).
-    const px = part('portalX', function() { return _portalXFor_(row, { progress: progress, workout: workout, nutrition: nutrition, tasks: tasks, healthForm: healthForm, renewal: renewal, bills: bills, content: content, asesmen: asesmen }); });
+    const px = part('portalX', function() { return _portalXFor_(row, { progress: progress, workout: workout, nutrition: nutrition, tasks: tasks, healthForm: healthForm, renewal: renewal, bills: bills, content: content, asesmen: asesmen, pantau: pantau }); });
     const pxp = function(k) { return px.error ? px : px[k]; };
     return {
       at: new Date().toISOString(),
@@ -2597,6 +2598,7 @@ function getPortalMoreImpl_(row, tr) {
       tasks: tasks,
       healthForm: healthForm,
       asesmen: asesmen,
+      pantau: pantau,
       baseline: part('baseline', function() { return _laForClient_(row); }),   // Fase AU: laporan awal yang sudah dibagikan coach
       paparan: part('paparan', function() { return _rgForClient_(row); }),   // Fase AT: slide yang dibagikan dietisien
       assessment: assessment,
@@ -2714,7 +2716,7 @@ function getAdminExtras(token) {
 // Sel "Tanggal" yang terlanjur diubah Sheets jadi tanggal sungguhan (lihat _appendRow_) dikembalikan jadi teks 'YYYY-MM-DD'.
 // Berjalan sendiri dari getAdminMore paling sering 6 jam sekali; pemilik juga bisa menjalankan repairDateCells dari editor.
 const DATE_TEXT_SHEETS_ = ['FoodLog', 'WorkoutLog', 'WorkoutSessions', 'Progress', 'ProgressPhotos', 'FitnessTests', 'SessionRatings', 'SessionNotes',
-  'NutritionAdvice', 'Assessments', 'HealthScreening', 'ProgramLog', 'Tagihan', 'Pembayaran', 'Pengeluaran', 'PackageEvaluations', 'FoodFeedback', 'AsesmenGizi', 'RencanaGizi', 'KomposisiTubuh', 'LaporanAwal', 'TukarMenu'];
+  'NutritionAdvice', 'Assessments', 'HealthScreening', 'ProgramLog', 'Tagihan', 'Pembayaran', 'Pengeluaran', 'PackageEvaluations', 'FoodFeedback', 'AsesmenGizi', 'RencanaGizi', 'KomposisiTubuh', 'LaporanAwal', 'TukarMenu', 'TujuanHarian', 'CekGizi'];
 function _repairDateCells_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let fixed = 0;

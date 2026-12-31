@@ -95,4 +95,3 @@ form.mf-sf input::placeholder { color: var(--fg-muted); opacity: 1; }
 html.big-text .mf-tl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 767px) { #mfe-rail .mf-rr { grid-template-columns: auto minmax(0, 1fr); align-items: center; } #mfe-rail .mf-odd { grid-column: 1 / -1; } #mfe-rail .ag-n3 { justify-self: end; } }
 @media (min-width: 768px) { .mf-nu { grid-template-columns: repeat(4, minmax(0, 1fr)); } .mf-tl:not([aria-label="Mengandung"]) { grid-template-columns: repeat(6, minmax(0, 1fr)); } .mf-new { max-width: 440px; } }
-</style>

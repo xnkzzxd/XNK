@@ -19,7 +19,7 @@ const GIZI_FNS = ['checkAdminSession', 'getAdminBootstrap', 'getAdminMore', 'get
   'getWorkoutLog', 'getWorkoutExerciseHistory', 'getMemberProgram',
   'getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'getClientFoodLog', 'logClientFood', 'deleteClientFood', 'saveFoodFeedback',
   'getClientCare', 'getMemberShareData', 'getMemberReport',
-  'requestNutAssessment', 'saveNutAssessment', 'previewNutPlan', 'saveNutPlan', 'shareNutSlides', 'previewNutMenu', 'getNutMenuTemplates', 'saveNutMenuTemplate', 'getNutFoods', 'saveNutFood', 'replyNutSwap'];
+  'requestNutAssessment', 'saveNutAssessment', 'previewNutPlan', 'saveNutPlan', 'shareNutSlides', 'previewNutMenu', 'getNutMenuTemplates', 'saveNutMenuTemplate', 'getNutFoods', 'saveNutFood', 'replyNutSwap', 'saveNutCheckin', 'replyNutCheckin'];
 /** Aturan argumen untuk fungsi yang tidak ada di COACH_FNS (coach tidak boleh menulis asesmen). */
 const GIZI_RULES = { requestNutAssessment: ['m', 'x'], saveNutAssessment: ['m', 'x'], shareNutSlides: ['m', 'x', 'x'], saveNutFood: ['x', 'x'] };
 
@@ -64,7 +64,7 @@ function _giziForAdmin_() {
  *         | tukar (klien menukar makanan, belum ditanggapi) | menu (rencana makan belum dikirim) | saran (saran kalori menunggu) | lewat (tanggal sasaran terlewati) | tunggu (klien sedang mengisi)
  *   makan: [{id, target, hari: [kkal | null] 7 hari sampai hari ini, baru: hari tercatat tanpa masukan}]
  */
-const GZ_TODO = ['isi', 'tukar', 'belum', 'rencana', 'menu', 'saran', 'lewat', 'tunggu'];
+const GZ_TODO = ['isi', 'cek', 'tukar', 'belum', 'rencana', 'menu', 'saran', 'lewat', 'tunggu'];
 function _giziHub_(ids) {
   const today = _todayWib_(), from = _addDaysIso_(today, -6), me = _giziById_(_scopeGizi_()) || {}, list = Object.keys(ids);
   const langkah = {}, asm = {}, full = _sheetFullMemo_(AG_SHEET), todo = [], stat = { klien: list.length, asesmen: 0, kirim: 0 };
@@ -79,8 +79,9 @@ function _giziHub_(ids) {
       m.by[a] = { st: String(r[at.Status]), tgl: _isoDateCell_(r[at.Tanggal]) };
     });
   }
-  const plans = _rgAll_(), saran = {}, tukar = {}, tkFrom = _addDaysIso_(today, -TK_DAYS + 1);
+  const plans = _rgAll_(), saran = {}, tukar = {}, cek = {}, tkFrom = _addDaysIso_(today, -TK_DAYS + 1);
   _sheetRowsMemo_(TK_SHEET).forEach(function(r) { const d = _isoDateCell_(r[2]); if (r[0] && r[5] === 'aplikasi' && !r[9] && d >= tkFrom) tukar[String(r[1]).trim()] = d; });
+  _sheetRowsMemo_(PTG_CEK_SHEET).forEach(function(r) { const id = String(r[1]).trim(); if (r[0] && r[9] === 'klien') cek[id] = r[10] ? '' : _isoDateCell_(r[2]); });   // hanya cek terakhir
   _nutAdviceRows_().forEach(function(r) { if (r.status === 'menunggu') saran[r.memberId] = r.tanggal; });
   list.forEach(function(id) {
     const m = asm[id], last = m && m.by[m.last], p = plans[id] || {}, has = function(k) { return !!(p[k] && p[k].isi); };
@@ -94,6 +95,7 @@ function _giziHub_(ids) {
     // Tiga langkah untuk ikon di daftar klien: asesmen, target, menu (0 belum, 1 sedang, 2 selesai).
     langkah[id] = [done ? 2 : last ? 1 : 0, ['hitung', 'sasaran', 'diagnosis', 'temuan'].some(has) ? 2 : 0, has('menu-kirim') && (!has('menu') || _mgSame_(p.menu.isi, p['menu-kirim'].isi)) ? 2 : has('menu') || has('menu-kirim') ? 1 : 0];
     if (tukar[id] && has('menu-kirim')) put('tukar', tukar[id]);
+    if (cek[id]) put('cek', cek[id]);
     if (saran[id]) put('saran', saran[id]);
     if (has('sasaran') && p.sasaran.isi.tgl && p.sasaran.isi.tgl < today) put('lewat', p.sasaran.isi.tgl);
   });
