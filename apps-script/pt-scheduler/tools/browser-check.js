@@ -4947,7 +4947,7 @@ async function contrastReport(page) {
       await page.fill('#nut-own-kal', '150');
       await page.click('#nut-own-save');
       await page.waitForTimeout(1200);
-      check((await page.textContent('#nut-log-card')).includes('buatan sendiri'), 'catat: own food is saved and marked');
+      check((await page.locator('#nut-log-card .meal-row[data-nama="Keripik singkong"] .mf-me[aria-label="Buatan sendiri"]').count()) === 1, 'catat: own food is saved and marked');
       const bad2 = await page.evaluate(() => Array.from(document.querySelectorAll('#nut-log-card button')).filter(b => { const r = b.getBoundingClientRect(); return r.width && r.height && r.height < 43.5 && !b.classList.contains('btn-sm'); }).length);
       check(bad2 === 0 && (await overflowX(page)) <= 0, 'catat: buttons are at least 44 px and nothing scrolls sideways ' + bad2);
       await page.click('#nut-log-card button[aria-label^="Hapus"] >> nth=0');
