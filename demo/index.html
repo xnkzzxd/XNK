@@ -25900,7 +25900,9 @@ html.big-text .kg-week, html.big-text .kg-g7 { gap: 3px; }
   function autoDate() {
     if (po.mode !== 'hari' || po.dates.length || !slotReady()) return;
     const hit = daysOf(slotRangeReq()).find(d => d.times.length);
-    if (hit) po.dates = [hit.date];
+    if (hit) { po.dates = [hit.date]; return; }
+    // malam terakhir bulan ini: tak ada jam tersisa, jadi buka bulan depan
+    if (po.cal === 0 && monthAt(1).first <= lastDay()) { po.cal = 1; if (slotReady()) autoDate(); else loadSlots(); }
   }
 
   // ── angka & teks ──
