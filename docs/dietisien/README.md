@@ -9,7 +9,7 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 | 1 | Login, assigning clients, consent, assessment form with food frequency | live for the owner's account since 2026-12-30 (PR 450) |
 | 2 | Nutrition diagnosis, calculation method per client, targets, slides for a video call | live for the owner's account since 2026-12-30 (PR 453) |
 | 3 | Meal plan editor (1–7 days), fibre / sodium / sugar, shopping list, PDF | live for the owner's account since 2026-12-31 (PR 455) |
-| 4 | Own foods and recipes, swaps with feedback, menu rules, WhatsApp button for meal photos | built, waiting for the owner's OK on the screenshots |
+| 4 | Own foods and recipes, swaps with feedback, menu rules, WhatsApp button for meal photos | live for the owner's account since 2026-12-31 (PR 459) |
 | 5 | Up to 3 goals, check-in form, progress against targets | planned |
 | 6 | Nutrition packages, bundles, booking a consultation, the dietitian's pay | planned |
 
