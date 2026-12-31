@@ -1911,6 +1911,8 @@ kbd { font-family: var(--font); font-size: .6875rem; font-weight: 700; color: va
 .seg button.active { color: var(--fg); }
 @media (max-width: 380px) { .seg button { padding: 0 6px; } }
 .seg .seg-thumb { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 4px; border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-1); transition: transform var(--t-base) var(--ease-out), width var(--t-base) var(--ease-out); }
+.seg.seg-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }   /* pilihan yang jumlahnya bebas: geser di dalam bar */
+.seg.seg-scroll::-webkit-scrollbar { display: none; }
 .seg.ink { background: var(--ink); }
 .seg.ink button { color: var(--on-ink-muted); }
 .seg.ink button.active { color: var(--ink); }
@@ -3620,6 +3622,12 @@ html.desk .seg button { color: var(--fg-muted); min-height: 30px; font-size: 0.8
 html.desk .seg button.active { color: var(--fg); }
 html.desk .seg .seg-thumb { background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.16), 0 0 0 0.5px rgba(0,0,0,.06); top: 3px; bottom: 3px; border-radius: 7px; }
 @media (pointer: coarse) { html.desk .seg button { min-height: 44px; } }
+/* Jenis paket: bar selebar halaman, pilihan aktif warna penuh (pilihan pemilik, 2026-12-31) */
+html.desk #category-button-container { display: grid; flex: 1 1 100%; width: 100%; padding: 4px; background: var(--surface-3); border: 1px solid var(--border); border-radius: 12px; }
+html.desk #category-button-container button { min-height: 40px; font-size: .95rem; color: var(--fg-2); }
+html.desk #category-button-container button.active { color: var(--on-ink); font-weight: 700; }
+html.desk #category-button-container .seg-thumb { background: var(--ink); top: 4px; bottom: 4px; border-radius: 9px; box-shadow: none; }
+@media (pointer: coarse) { html.desk #category-button-container button { min-height: 44px; } }
 /* Saya: perbaikan */
 .ds-static .seg { flex: 0 1 300px; width: auto; min-width: 0; grid-auto-columns: auto; justify-content: stretch; }
 .ds-static > b { min-width: max-content; }
@@ -9175,6 +9183,12 @@ html.big-text .ptg-w1 + .ptg-w1 { border-left: 0; border-top: 1px solid var(--bo
       thumb.style.width = active.offsetWidth + 'px';
       thumb.style.transform = 'translateX(' + (active.offsetLeft - 4) + 'px)';
     });
+  }
+
+  // Bar yang bisa digeser (.seg-scroll): bawa pilihan aktif ke tengah, jadi tetangganya ikut terlihat.
+  function segCenter(seg, smooth) {
+    const active = seg && seg.querySelector('button.active');
+    if (active) seg.scrollTo({ left: active.offsetLeft - (seg.clientWidth - active.offsetWidth) / 2, behavior: smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
   }
 
   // ── iPhone / Safari: jembatan ke halaman pembungkus (Fase N) ────────────────
@@ -20033,12 +20047,13 @@ html.big-text .ptg-w1 + .ptg-w1 { border-left: 0; border-top: 1px solid var(--bo
     let html = (catalogHeroHtml() ? '<div style="margin-bottom:var(--gap)">' + catalogHeroHtml() + '</div>' : '') + '<div class="page-head"><div><h2 class="page-title">Paket latihan</h2><p class="page-sub">Pilih paket, lalu konfirmasi pembayaran dengan coach lewat WhatsApp.</p>' +
       (window.publicLoggedMember ? '<button type="button" class="btn btn-primary" id="catalog-renew-btn" style="margin-top:12px" onclick="window.openRenewSheet()">' + icon('repeat') + 'Perpanjang paketku</button>'
         : '<button type="button" class="btn btn-outline btn-sm" style="margin-top:12px" onclick="window.navigate(\'public-login\')">' + icon('arrow-left') + 'Sudah member? Masuk</button>') + '</div>' +
-      (cats.length > 1 ? '<div class="seg ink" id="category-button-container">' + '<span class="seg-thumb"></span>' + cats.map(function (c, i) {
+      (cats.length > 1 ? '<div class="seg ink seg-scroll" id="category-button-container">' + '<span class="seg-thumb"></span>' + cats.map(function (c, i) {
         return '<button type="button" class="cat-btn' + (c === window.currentClientType ? ' active' : '') + '" data-category="' + h(c) + '" onclick="window.setPriceCategory(this.getAttribute(\'data-category\'),' + i + ')">' + h(cap(c)) + '</button>';
       }).join('') + '</div>' : '') + '</div>';
     html += '<div class="cards-grid three stagger" id="pricelist-container"></div>';
     setHTML(el, html);
     moveSegThumb($('category-button-container'));
+    segCenter($('category-button-container'));
     window.renderPriceList();
   }
   window.renderPriceCategories = function () { if (window.currentView === 'public-catalog') renderCatalog(); };
@@ -20046,6 +20061,7 @@ html.big-text .ptg-w1 + .ptg-w1 { border-left: 0; border-top: 1px solid var(--bo
     window.currentClientType = cat;
     document.querySelectorAll('#category-button-container .cat-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-category') === cat));
     moveSegThumb($('category-button-container'));
+    segCenter($('category-button-container'), true);
     window.renderPriceList();
   };
   window.renderPriceList = function () {
