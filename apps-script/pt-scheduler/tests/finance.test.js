@@ -82,7 +82,7 @@ test('expenses, categories, and income without a bill', () => {
   const free = env.call('getFinanceCategories', t).find(c => c.name === 'Iklan');
   assert.deepEqual(plain(env.call('deleteFinanceCategory', t, free.id)), { ok: true });
   env.call('savePayment', t, { amount: 50000, date: today(), method: 'Tunai', category: 'Sesi satuan' });
-  const m = new Date().getMonth() + 1, y = new Date().getFullYear();
+  const [y, m] = today().split('-').map(Number);
   const s = env.call('getFinanceOverview', t, m, y);
   assert.equal(s.masuk, 50000);
   assert.equal(s.keluar, 250000);
@@ -97,7 +97,7 @@ test('summary: tunggakan, 6-month series and coach share (persen default 65, per
   const t = on(env);
   addClient(env, t);
   const [bill] = env.call('getBills', t, {});
-  const m = new Date().getMonth() + 1, y = new Date().getFullYear();
+  const [y, m] = today().split('-').map(Number);
   assert.equal(env.call('getFinanceOverview', t, m, y).tunggakan, 800000);
   env.call('savePayment', t, { billId: bill.id, amount: 800000, date: today(), method: 'Transfer bank' });
   const s = env.call('getFinanceOverview', t, m, y);
@@ -189,7 +189,7 @@ test('getFinancePage: one call carries overview, bills, their payments, expenses
   const [bill] = env.call('getBills', t, {});
   env.call('savePayment', t, { billId: bill.id, amount: 300000, date: today(), method: 'Tunai' });
   env.call('saveExpense', t, { amount: 50000, date: today(), category: 'Alat', method: 'Tunai' });
-  const m = new Date().getMonth() + 1, y = new Date().getFullYear();
+  const [y, m] = today().split('-').map(Number);
   const p = plain(env.call('getFinancePage', t, m, y));
   assert.deepEqual(p.overview, plain(env.call('getFinanceOverview', t, m, y)));
   assert.deepEqual(p.bills, plain(env.call('getBills', t, {})));
@@ -208,7 +208,7 @@ test('getFinancePage reads each finance sheet once and Schedules at most once; a
   const t = on(env);
   addClient(env, t);
   env.call('saveCoachShare', t, 'C-1', 'sesi', 50000);   // per-session share: Schedules is needed
-  const m = new Date().getMonth() + 1, y = new Date().getFullYear();
+  const [y, m] = today().split('-').map(Number);
   env.resetReads();
   const a = plain(env.call('getFinancePage', t, m, y, true));
   const r = env.reads().bySheet;
@@ -235,7 +235,7 @@ test('getFinancePage keeps open and archived bills of any age, and paid bills of
   rows.slice(1).forEach(r => { r[7] = '2024-01-05'; });    // all three bills are old
   env.call('savePayment', t, { billId: ids[0], amount: 800000, date: '2024-01-06', method: 'Tunai' });   // old and paid
   env.call('archiveFinanceItem', t, 'bill', ids[1]);                                                    // old and archived
-  const m = new Date().getMonth() + 1, y = new Date().getFullYear();
+  const [y, m] = today().split('-').map(Number);
   const p = plain(env.call('getFinancePage', t, m, y, true));
   const got = p.bills.map(b => b.id).sort();
   assert.deepEqual(got, [ids[1], ids[2]].sort());
@@ -426,7 +426,7 @@ test('pengeluaran rutin: tercatat sekali per bulan pada tanggalnya, kejar paling
   const list = env.call('getRecurringExpenses', t);
   assert.equal(list.length, 1);
   assert.equal(list[0].category, 'Sewa tempat');
-  const m = new Date().getMonth() + 1, y = new Date().getFullYear();
+  const [y, m] = today().split('-').map(Number);
   assert.equal(env.call('getFinancePage', t, m, y, true).recurring.length, 1);
   env.call('deleteRecurringExpense', t, r.id);
   assert.equal(env.call('getRecurringExpenses', t).length, 0);
@@ -617,7 +617,7 @@ test('T-3805: opening WA tagih is remembered per bill, coach side only', () => {
 test('T-3800: the monthly target is saved in Settings and sent to the owner', () => {
   const env = seededEnv();
   const t = on(env);
-  const m = new Date().getMonth() + 1, y = new Date().getFullYear();
+  const [y, m] = today().split('-').map(Number);
   assert.equal(env.call('getFinancePage', t, m, y).target, 0);
   env.call('updateAppSettings', t, { finance: { target: 15000000 } });
   assert.equal(env.call('getFinancePage', t, m, y).target, 15000000);
