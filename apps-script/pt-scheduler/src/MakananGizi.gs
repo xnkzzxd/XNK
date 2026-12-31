@@ -17,28 +17,13 @@ const TK_HEADERS = ['ID', 'Member ID', 'Tanggal', 'Kunci', 'Waktu', 'Jenis', 'Da
 const TK_DAYS = 14;
 let _mfMemo_ = null;   // per eksekusi (Library: MEMOS + _resetLibMemos_)
 
-// ------------------------------------------------------------
-// Bahan makanan penukar (daftar lama Kemenkes, dipilih Zan 31 Des 2026; angka dan sumber di docs/dietisien/README.md)
-// Ditulis di rencana seperti makanan biasa: 1 penukar = 100 "gram" semu, jadi semua jumlah tetap benar. Klien memilih isinya sendiri.
-// ------------------------------------------------------------
-
-const PN_FOODS = (function() {
-  const out = {};
-  [['PN-K', 'Penukar karbo', 'Karbohidrat', 175, 4, 0, 40], ['PN-H', 'Penukar hewani', 'Lauk hewani', 95, 10, 6, 0], ['PN-N', 'Penukar nabati', 'Lauk nabati', 80, 6, 3, 8], ['PN-B', 'Penukar sayur B', 'Sayuran', 25, 1, 0, 5],
-    ['PN-C', 'Penukar sayur C', 'Sayuran', 50, 3, 0, 10], ['PN-F', 'Penukar buah', 'Buah', 40, 0, 0, 10], ['PN-S', 'Penukar susu', 'Telur & susu', 130, 7, 7, 9], ['PN-M', 'Penukar minyak', 'Lemak & selai', 45, 0, 5, 0]].forEach(function(x) {
-    out[x[0]] = { n: x[1], g: x[2], kal: x[3], p: x[4], l: x[5], k: x[6], por: [['1 penukar', 100]], h: 1, a: [], lak: false, e: true, t: [], pn: true };
-  });
-  return out;
-})();
-
-/** Murni: golongan penukar sebuah makanan ('' = tidak punya, misalnya hidangan jadi). Aturan yang sama ada di part 64 (mfPnOf). */
-function _pnOf_(f) {
-  if (!f || f.pn) return '';
-  if (/kental manis/i.test(f.n)) return '';
-  if (f.g === 'Telur & susu') return /susu|yog|keju/i.test(f.n) ? 'PN-S' : 'PN-H';
-  if (f.g === 'Sayuran') return f.kal > 40 ? 'PN-C' : 'PN-B';
-  if (f.g === 'Lemak & selai') return f.l * 9 > f.kal * 0.6 ? 'PN-M' : '';
-  return { 'Karbohidrat': 'PN-K', 'Lauk nabati': 'PN-N', 'Lauk hewani': 'PN-H', 'Ikan & seafood': 'PN-H', 'Buah': 'PN-F' }[f.g] || '';
+/** Murni: jenis makanan untuk saran tukar ('' = tidak punya, misalnya hidangan jadi). Sejenis = boleh saling menggantikan. */
+function _mfKind_(f) {
+  if (!f || /kental manis/i.test(f.n)) return '';
+  if (f.g === 'Telur & susu') return /susu|yog|keju/i.test(f.n) ? 'susu' : 'hewani';
+  if (f.g === 'Sayuran') return 'sayur';
+  if (f.g === 'Lemak & selai') return f.l * 9 > f.kal * 0.6 ? 'minyak' : '';
+  return { 'Karbohidrat': 'karbo', 'Lauk nabati': 'nabati', 'Lauk hewani': 'hewani', 'Ikan & seafood': 'hewani', 'Buah': 'buah' }[f.g] || '';
 }
 
 // ------------------------------------------------------------
@@ -48,7 +33,6 @@ function _pnOf_(f) {
 /** Satu makanan dari daftar aplikasi atau buatan sendiri; undefined = tidak dikenal. */
 function _nutF_(id) {
   if (Object.prototype.hasOwnProperty.call(NUT_FOODS, id)) return NUT_FOODS[id];
-  if (Object.prototype.hasOwnProperty.call(PN_FOODS, id)) return PN_FOODS[id];
   return /^M[BR]-/.test(String(id)) ? _mfAll_()[id] : undefined;
 }
 
@@ -97,18 +81,16 @@ function _mfResep_(x, own) {
 /** Bentuk untuk browser (daftar `foods.min.json` + own). edit = isian aslinya, untuk panel. */
 function _mfOut_(id, f, edit) {
   const o = { id: id, n: f.n, g: f.g, kal: f.kal, p: f.p, l: f.l, k: f.k, por: f.por, a: f.a, lak: f.lak, e: true, t: f.t, own: true };
-  if (f.pn) { delete o.own; o.pn = true; o.s = o.na = o.gt = null; return o; }
   if (f.r) { o.r = f.r; o.b = f.b; } else { o.s = f.s; o.na = f.na; o.gt = f.gt; }
   if (!f.aktif) o.off = true;
   if (edit) { const me = _rgWho_(); o.isi = f.isi; o.milik = me === 'pemilik' || f.by === me; }
   return o;
 }
-function _pnList_() { return Object.keys(PN_FOODS).map(function(id) { return _mfOut_(id, PN_FOODS[id]); }); }
-function _mfList_() { const all = _mfAll_(); return _pnList_().concat(Object.keys(all).map(function(id) { return _mfOut_(id, all[id], true); })); }
+function _mfList_() { const all = _mfAll_(); return Object.keys(all).map(function(id) { return _mfOut_(id, all[id], true); }); }
 
 /** Makanan sendiri yang disebut satu rencana (juga bahan resepnya), untuk layar klien. */
 function _mfUsed_(plan) {
-  const ids = {}, take = function(id) { if (!ids[id] && /^(M[BR]|PN)-/.test(id)) { const f = _nutF_(id); if (f) { ids[id] = _mfOut_(id, f); (f.r || []).forEach(function(b) { take(b[0]); }); } } };
+  const ids = {}, take = function(id) { if (!ids[id] && /^M[BR]-/.test(id)) { const f = _nutF_(id); if (f) { ids[id] = _mfOut_(id, f); (f.r || []).forEach(function(b) { take(b[0]); }); } } };
   plan.hari.forEach(function(d) { Object.keys(d).forEach(function(k) { [d[k].it].concat(d[k].alt).forEach(function(l) { l.forEach(function(i) { take(i[0]); }); }); }); });
   return Object.keys(ids).map(function(id) { return ids[id]; });
 }
@@ -272,17 +254,7 @@ function _tkCtx_(row, k) {
   return { id: id, row: row, today: today, w: w, m: m, old: old, cur: old ? old.jadi : m.it, parts: _rgOf_(id) };
 }
 
-/** Makanan ke-i sekarang dulunya penukar apa? '' = bukan dari penukar. */
-function _tkPn_(ctx, i) {
-  const own = _pnOf_(_nutF_(ctx.cur[i][0]));
-  return own && [ctx.m.it].concat(ctx.m.alt).some(function(l) { return l.length === ctx.cur.length && l[i][0] === own; }) ? own : '';
-}
-/** Murni: hasil tukar masih sesuai tulisan dietisien (pilihannya sendiri, atau penukar yang diisi segolongan)? */
-function _tkOwn_(m, jadi) {
-  return [m.it].concat(m.alt).some(function(l) { return l.length === jadi.length && l.every(function(x, i) { return (x[0] === jadi[i][0] && x[1] === jadi[i][1]) || x[0] === _pnOf_(_nutF_(jadi[i][0])); }); });
-}
-
-/** Paling banyak 3 pengganti untuk satu makanan (penukar: semua yang segolongan); pantangan, "dihindari" dan aturan menu yang nol tidak pernah ditawarkan. */
+/** Pengganti untuk satu makanan: 3 saran terdekat dulu, lalu semua makanan sejenis dengan kalori yang sama; pantangan, "dihindari" dan aturan menu yang nol tidak pernah ditawarkan. */
 function _tkOffer_(ctx, i) {
   const cur = ctx.cur[i];
   if (!cur) throw new Error('Makanan tidak ditemukan. Tarik layar ke bawah untuk memuat ulang.');
@@ -293,13 +265,6 @@ function _tkOffer_(ctx, i) {
     return used.indexOf(id) === -1 && !bad(NUT_FOODS[id].n) && !(L.gorengDay === 0 && _nutTagged_(id, 'goreng')) && !(L.santanDay === 0 && _nutTagged_(id, 'santan')) && !(L.asinDay <= 1 && _nutTagged_(id, 'asin'));
   };
   const opts = { pantangan: p.pantangan, anggaran: p.anggaran }, out = [], put = function(id, g) { if (out.length < 3 && ok(id) && !out.some(function(o) { return o[0] === id; })) out.push([id, _mgRound_(g)]); };
-  const pn = f.pn ? cur[0] : _tkPn_(ctx, i);
-  if (pn) {   // penukar: semua makanan segolongan, berat yang kalorinya sama
-    const same = f.pn ? cur : ctx.m.it.concat.apply(ctx.m.it, ctx.m.alt).filter(function(x) { return x[0] === pn; })[0], kal = PN_FOODS[pn].kal * same[1] / 100;
-    return _nutAllowed_(Object.keys(NUT_FOODS).filter(function(id) { return NUT_FOODS[id].kal > 0 && !/\((mentah|kering)\)/.test(NUT_FOODS[id].n) && _pnOf_(NUT_FOODS[id]) === pn && ok(id); }), { pantangan: p.pantangan })
-      .map(function(id) { return [id, _mgRound_(kal / NUT_FOODS[id].kal * 100)]; }).filter(function(x) { const w = NUT_FOODS[x[0]].por[0][1]; return x[1] >= Math.min(w * 0.4, 30) && x[1] <= Math.max(w * 4, 100); })
-      .sort(function(a, b) { return NUT_FOODS[a[0]].h - NUT_FOODS[b[0]].h || (NUT_FOODS[a[0]].n < NUT_FOODS[b[0]].n ? -1 : 1); });
-  }
   if (slot !== 'pelengkap') {
     for (let n = 0; n < 8 && out.length < 3; n++) _nutSwap_({ id: cur[0], slot: slot, gram: cur[1] }, _mgLog_(ctx.w), opts, n).forEach(function(x) { put(x.id, x.gram); });
   } else if (!/^(Bumbu|Gula|Lemak)/.test(f.g)) {   // hidangan, minuman, camilan: hanya yang sekelompok, dengan kalori yang sama
@@ -308,7 +273,13 @@ function _tkOffer_(ctx, i) {
       .map(function(id) { const x = NUT_FOODS[id], g = kal / x.kal * 100; return { id: id, g: g, ok: g >= x.por[0][1] * 0.5 && g <= x.por[0][1] * 2, d: Math.abs(x.p * g / 100 - prot) }; })
       .filter(function(x) { return x.ok; }).sort(function(a, b) { return a.d - b.d || (a.id < b.id ? -1 : 1); }).forEach(function(x) { put(x.id, x.g); });
   }
-  return out;
+  const kind = _mfKind_(f), kal = f.kal * cur[1] / 100;
+  if (!kind) return out;
+  return out.concat(_nutAllowed_(Object.keys(NUT_FOODS).filter(function(id) {
+    return NUT_FOODS[id].kal > 0 && !/\((mentah|kering)\)/.test(NUT_FOODS[id].n) && _mfKind_(NUT_FOODS[id]) === kind && ok(id) && !out.some(function(o) { return o[0] === id; });
+  }), { pantangan: p.pantangan }).map(function(id) { return [id, _mgRound_(kal / NUT_FOODS[id].kal * 100)]; })
+    .filter(function(x) { const w = NUT_FOODS[x[0]].por[0][1]; return x[1] >= Math.min(w * 0.4, 30) && x[1] <= Math.max(w * 4, 100); })
+    .sort(function(a, b) { return NUT_FOODS[a[0]].h - NUT_FOODS[b[0]].h || (NUT_FOODS[a[0]].n < NUT_FOODS[b[0]].n ? -1 : 1); }));
 }
 
 /** Klien: pengganti yang disarankan aplikasi untuk satu makanan di rencana hari ini. k = waktu makan, i = urutan makanan. */
@@ -334,7 +305,7 @@ function swapMyPlanFood(memberToken, k, what) {
     } else {
       const i = Math.floor(Number(what.i)), pick = _tkOffer_(ctx, i).filter(function(x) { return x[0] === String(what.id); })[0];
       if (!pick) throw new Error('Pengganti ini tidak tersedia lagi. Buka pilihannya sekali lagi.');
-      jadi = ctx.cur.slice(); jadi[i] = pick; jenis = _tkOwn_(ctx.m, jadi) ? 'pilihan' : 'aplikasi';
+      jadi = ctx.cur.slice(); jadi[i] = pick; jenis = ctx.m.alt.some(function(l) { return JSON.stringify(l) === JSON.stringify(jadi); }) ? 'pilihan' : 'aplikasi';
     }
     if (jadi && JSON.stringify(jadi) === JSON.stringify(ctx.m.it)) jadi = null;
     const fresh = !SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TK_SHEET), sheet = getOrCreateSheet_(TK_SHEET, TK_HEADERS);

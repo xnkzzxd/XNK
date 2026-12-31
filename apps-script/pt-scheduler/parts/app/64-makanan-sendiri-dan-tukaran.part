@@ -1,12 +1,12 @@
 
-  // ── Fase AT gelombang 4 (T-3860+): bahan dan resep sendiri, penukar, aturan menu, tukaran klien, foto lewat WhatsApp ──
-  // Server: src/MakananGizi.gs. mfMap = makanan sendiri + penukar satu akun; di portal hanya yang disebut rencana klien itu.
+  // ── Fase AT gelombang 4 (T-3860+): bahan dan resep sendiri, aturan menu, tukaran klien, foto lewat WhatsApp ──
+  // Server: src/MakananGizi.gs. mfMap = makanan sendiri satu akun; di portal hanya yang disebut rencana klien itu.
   const mfMap = {}, mfDone = {};
-  const mfIsPn = id => /^PN-/.test(String(id)), mfG = it => mfIsPn(it[0]) ? '' : ' · ' + rgD(it[1]) + '\u00a0g', mfNum = v => parseFloat(String(v === undefined || v === null ? '' : v).replace(',', '.'));
+  const mfG = it => ' · ' + rgD(it[1]) + '\u00a0g', mfNum = v => parseFloat(String(v === undefined || v === null ? '' : v).replace(',', '.'));
   function mfTake(list) { if (!Array.isArray(list)) return; [mfMap, mfDone].forEach(o => Object.keys(o).forEach(k => { delete o[k]; })); list.forEach(f => { mfMap[f.id] = f; }); }
   const mfLibBase = window.foodLibItem;
   window.foodLibItem = function (id) {
-    if (!/^(M[BR]|PN)-/.test(String(id))) return mfLibBase(id);
+    if (!/^M[BR]-/.test(String(id))) return mfLibBase(id);
     const mine = window.myNutrition && window.myNutrition.rencana, f = mfMap[id] || ((mine && mine.makanan) || []).find(x => x.id === id);
     if (!f || !f.r || mfDone[id] === f || !foodLib) return f || null;
     // Resep: serat, natrium, gula dari bahannya. Sebagian bahan tanpa data = jumlahnya "≥".
@@ -20,20 +20,10 @@
   };
   const mfOwn = () => Object.keys(mfMap).map(k => mfMap[k]).filter(f => f.own && !f.off).sort((a, b) => a.n < b.n ? -1 : 1);
   function mfItems() {   // urutan di pemilih makanan
-    const pn = Object.keys(mfMap).map(k => mfMap[k]).filter(f => f.pn), tag = (l, g) => l.map(f => Object.assign(f, { pg: g }));
-    return tag(mfOwn(), 'Buatan sendiri').concat(tag(pn, 'Penukar'), foodLib.items);
+    return mfOwn().map(f => Object.assign(f, { pg: 'Buatan sendiri' })).concat(foodLib.items);
   }
   /** [id, gram] → bahan belanja: resep diurai, selain itu apa adanya. */
   function mfParts(x) { const f = window.foodLibItem(x[0]); if (!f || !f.r) return [x]; const t = f.r.reduce((a, b) => a + b[1], 0) || 1; return f.r.map(b => [b[0], b[1] / t * x[1]]); }
-  /** Golongan penukar; aturan yang sama dengan _pnOf_ di server (diuji berdampingan). */
-  function mfPnOf(f) {
-    if (!f || f.pn) return '';
-    if (/kental manis/i.test(f.n)) return '';
-    if (f.g === 'Telur & susu') return /susu|yog|keju/i.test(f.n) ? 'PN-S' : 'PN-H';
-    if (f.g === 'Sayuran') return f.kal > 40 ? 'PN-C' : 'PN-B';
-    if (f.g === 'Lemak & selai') return f.l * 9 > f.kal * 0.6 ? 'PN-M' : '';
-    return { 'Karbohidrat': 'PN-K', 'Lauk nabati': 'PN-N', 'Lauk hewani': 'PN-H', 'Ikan & seafood': 'PN-H', 'Buah': 'PN-F' }[f.g] || '';
-  }
   const mfNewHtml = from => !agCanWrite() ? '' : '<div class="mf-new">' + [['bahan', 'package-plus', 'Bahan baru'], ['resep', 'chef-hat', 'Resep baru']].map(x => '<button type="button" onclick="window.mfEdit(\'\',\'' + from + '\',\'' + x[0] + '\')">' + icon(x[1]) + '<b>' + x[2] + '</b></button>').join('') + '</div>';
   const mfRecipeHtml = f => '<div class="mf-ri">' + f.r.map(b => { const x = mgFood(b[0]); return '<p>' + icon(gzFi(x)) + '<span class="grow">' + h(x.n) + '</span><b class="num">' + rgD(b[1] / f.isi.porsi) + ' g</b></p>'; }).join('') + '</div>';
 
@@ -123,7 +113,7 @@
     mfCloseBase.apply(this, arguments);
   };
 
-  // ── Aturan menu dan penukar (editor rencana) ──
+  // ── Aturan menu (editor rencana) ──
   const RM_L = { goreng: ['flame', 'Gorengan', '/minggu'], santan: ['tree-palm', 'Santan', '/minggu'], asin: ['waves', 'Makanan asin', '/hari'], lauk: ['drumstick', 'Lauk yang sama', '/minggu'], menu: ['repeat', 'Menu yang sama', '/minggu'] };
   let mfr = null;
   window.mfRules = function () { mge.y = $('mge-body').scrollTop; mfr = Object.assign({}, mge.d.menu.aturan); mfrDraw(); };
@@ -135,21 +125,6 @@
   }
   window.mfRule = function (k, v) { mfr[k] = v; const y = $('mgx-body').scrollTop; mfrDraw(); $('mgx-body').scrollTop = y; };
   window.mfRuleSave = function (b) { const me = mge; rgSend(b, 'Menyimpan…', me.id, 'aturan', mfr, function () { me.d = rgAdmin[me.id]; window.showToast('Aturan menu disimpan.'); if (mge === me) window.mgBack(); }); };
-  window.mfToPn = function (b) {
-    if (!mgSure(b, 'Ketuk lagi untuk mengubah ' + mgDayN(mge.p.hari.length, mge.day, true))) return;
-    let n = 0; const d = mgCur();
-    Object.keys(d).forEach(function (k) {
-      const out = [];
-      d[k].it.forEach(function (it) {
-        const f = mgFood(it[0]), pn = mfPnOf(f); if (!pn) { out.push(it); return; }
-        const g = Math.max(.5, Math.round(f.kal * it[1] / 100 / mgFood(pn).kal * 2) / 2) * 100, was = out.find(x => x[0] === pn); n++;
-        if (was) was[1] = Math.min(1500, was[1] + g); else out.push([pn, Math.min(1500, g)]);
-      });
-      d[k].it = out;
-    });
-    if (n) mgTouch(); window.mgBack(); window.showToast(n ? n + ' makanan menjadi penukar.' : 'Tidak ada yang bisa diubah.');
-  };
-
   // ── Tukaran klien: tanggapan dietisien ──
   const mfN = l => h(l.map(x => x[0]).join(', '));
   function mfSwapsHtml(id, only) {
@@ -185,8 +160,8 @@
     memberCall('getMyPlanSwaps', m.k, ii).then(function (l) { done(); mfo = { m: m, i: ii, it: it, l: l, q: '' }; mfoDraw(); }, function (err) { done(); window.showToast(waitErr(err)); });
   };
   function mfoDraw() {
-    const x = mfo, pn = mfIsPn(x.it.id);
-    gzxOpen(pn ? x.it.n.replace('Penukar', 'Pilih') : 'Tukar ' + x.it.n, '<p class="mf-cur gz-ic num">' + icon('flame') + rgN(x.it.kal) + ' kkal</p>' + (x.l.length > 10 ? '<div class="input-search">' + icon('search') + '<input class="input" type="search" autocomplete="off" placeholder="Cari makanan" aria-label="Cari makanan" oninput="window.mfoQ(this.value)"></div>' : '') + '<div class="gzh-ls" id="mfo-l"></div>');
+    const x = mfo;
+    gzxOpen('Tukar ' + x.it.n, '<p class="mf-cur gz-ic num">' + icon('flame') + rgN(x.it.kal) + ' kkal</p>' + (x.l.length > 10 ? '<div class="input-search">' + icon('search') + '<input class="input" type="search" autocomplete="off" placeholder="Cari makanan" aria-label="Cari makanan" oninput="window.mfoQ(this.value)"></div>' : '') + '<div class="gzh-ls" id="mfo-l"></div>');
     window.mfoQ('');
   }
   window.mfoQ = function (q) {
@@ -195,13 +170,10 @@
   };
   window.mfTakeIt = function (b, id) {
     const x = mfo, all = $('mfo-l').querySelectorAll('button'); all.forEach(e => { e.disabled = true; }); b.classList.add('mf-wait');
-    memberCall('swapMyPlanFood', x.m.k, { i: x.i, id: id }).then(function (r) { window.closeModal(); mfNew(r); window.showToast(mfIsPn(x.it.id) ? 'Dipilih untuk hari ini.' : 'Ditukar untuk hari ini.'); }, function (err) { all.forEach(e => { e.disabled = false; }); b.classList.remove('mf-wait'); window.showToast(waitErr(err)); });
+    memberCall('swapMyPlanFood', x.m.k, { i: x.i, id: id }).then(function (r) { window.closeModal(); mfNew(r); window.showToast('Ditukar untuk hari ini.'); }, function (err) { all.forEach(e => { e.disabled = false; }); b.classList.remove('mf-wait'); window.showToast(waitErr(err)); });
   };
   window.mfBackTo = function (mi) { const m = window.myNutrition.menu.meals[mi]; mfSwap(m, { asal: true }, m.asal); };
   const mfSaidHtml = x => '<div class="mf-said"><i>' + icon(x.jawab === 'ok' ? 'check' : 'message-square') + '</i><div class="grow"><span class="li-sub">' + (x.name && x.name !== 'Pemilik' ? h(x.name) + ' · ' : '') + mfN(x.jadi) + '</span><b>' + (x.pesan ? h(x.pesan) : 'Tukaranmu oke') + '</b></div></div>';
-  const mfLogBase = window.nutLogMeal;
-  window.nutLogMeal = function (mi) { const m = window.myNutrition && window.myNutrition.menu && window.myNutrition.menu.meals[mi]; if (m && m.items.some(i => mfIsPn(i.id))) { window.showToast('Pilih dulu isi penukarnya.'); return; } mfLogBase(mi); };
-
   // ── Foto makan: chat WhatsApp dietisien terbuka dengan kalimat siap kirim; fotonya dilampirkan klien, aplikasi tidak menyimpannya ──
   function mfPhotoBtn(n, k) { return n.gizi && n.gizi.phone ? '<button type="button" class="icon-btn" aria-label="Kirim foto ' + h(NUT_MEAL_L[k].toLowerCase()) + ' lewat WhatsApp" onclick="window.mfPhoto(\'' + k + '\')">' + icon('camera') + '</button>' : ''; }
   window.mfPhoto = function (k) { const g = window.myNutrition.gizi; window.sendToParentWA(g.phone, 'Halo Kak ' + g.name.split(' ')[0] + ', ini foto ' + NUT_MEAL_L[k].toLowerCase() + ' saya hari ini.'); };

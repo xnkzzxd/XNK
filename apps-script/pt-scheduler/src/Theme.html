@@ -5179,11 +5179,11 @@ html.big-text .rg-f, html.big-text .rg-res { grid-template-columns: minmax(0, 1f
 .mg-ed > .ag-top { display: block; padding-bottom: 12px; }
 .mg-ed .ag-pg { gap: 18px; }
 .mg-dr { overflow-x: auto; margin: 6px -16px 0; padding: 0 16px; scrollbar-width: none; }
-.mg-ds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(2.7rem, 1fr); gap: 5px; }
+.mg-ds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .mg-ds button { min-width: 0; min-height: 52px; padding: 6px 2px; border: 1px solid transparent; border-radius: 10px; background: var(--band-card); color: var(--on-band); cursor: pointer; }
-.mg-ds button b { display: block; font-size: .9375rem; font-weight: 800; }
-.mg-ds button b span { font-weight: 600; font-size: var(--fs-sm); }
-.mg-ds button > span { display: block; font-size: .8125rem; color: var(--on-band-muted); white-space: nowrap; }
+.mg-ds button b { display: block; font-size: min(.9375rem, 4vw); font-weight: 800; }
+.mg-ds button b span { font-weight: 600; font-size: min(var(--fs-sm), 3.6vw); }
+.mg-ds button > span { display: block; font-size: min(.8125rem, 3.3vw); color: var(--on-band-muted); white-space: nowrap; }
 .mg-ds button[aria-selected="true"] { background: var(--on-band); color: var(--band); }
 .mg-ds button[aria-selected="true"] > span { color: inherit; }
 .mg-ds .add { display: grid; place-items: center; background: none; border: 1px dashed color-mix(in srgb, var(--on-band) 40%, transparent); }
@@ -5298,9 +5298,8 @@ button.mg-fr { cursor: pointer; }
 .mg-mh { display: flex; align-items: center; gap: 8px; }
 .mg-mh .grow { min-width: 0; }
 .mg-mine .mg-ds button { background: var(--surface-3); color: var(--fg); }
-.mg-mine .mg-ds button > span { color: var(--fg-muted); font-size: .75rem; }
+.mg-mine .mg-ds button > i { display: block; width: 6px; height: 6px; margin: 4px auto 0; border-radius: 50%; background: currentColor; }
 .mg-mine .mg-ds button[aria-selected="true"] { background: var(--ink); color: var(--on-ink); }
-.mg-mine .mg-ds button[aria-selected="true"] > span { color: var(--on-ink-muted); }
 .mg-mine .mg-ds { grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .mg-note { display: flex; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--border); font-size: .9375rem; line-height: 1.45; }
 .mg-note.top { padding: 0; border: 0; }
@@ -5317,8 +5316,9 @@ button.mg-fr { cursor: pointer; }
   .mg-ed .rgc-rail { padding: 10px 16px; }
   .mg-ed .rgc-rail .rg-kal { font-size: 1.75rem; }
   .mg-mi { gap: 14px; }
-  .mg-mi b { font-size: 1rem; }
-  .mg-mi span { font-size: .8125rem; white-space: nowrap; }
+  .mg-mi b { font-size: min(1rem, 4.2vw); }
+  .mg-mi span, .mg-mi small { font-size: min(.8125rem, 3.4vw); white-space: nowrap; }
+  .ag-rec.mg-ed > .ag-top h2 { font-size: min(var(--fs-xl), 5.2vw); }
   .mg-ds button > span { letter-spacing: -.01em; }
   .mg-ed .rgc-rail .m, .mg-ed .rgc-rail .ag-n3 { display: none; }
   .mg-ed.mg-set .rgc-rail .m { display: block; }
@@ -5677,8 +5677,14 @@ form.mf-sf input.input.input { flex: 1; min-width: 0; min-height: 46px; padding:
 .mf-old summary svg { flex: none; width: 19px; height: 19px; color: var(--fg-muted); }
 /* Klien */
 .mf-two { flex: none; display: flex; gap: 4px; margin-left: -4px; }
-.mf-fill.btn { flex: none; min-height: 44px; }
-.mf-no { opacity: .45; }
+/* Bukan pil: keterangan makanan cukup teks redup, tombol tambah-kurang satu kotak dengan garis pemisah. */
+#pub-makan-pane .pill.soft, #pub-plan-pane .pill.soft { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--fg-muted); font-size: .8125rem; font-weight: 500; }
+#pub-makan-pane .truncate .pill.soft::before, #pub-plan-pane .truncate .pill.soft::before { content: '·'; margin-right: 4px; }
+.meal-row .mf-me { display: inline-block; width: 16px !important; height: 16px !important; margin-left: 4px; vertical-align: -2px; }
+.mg-st { overflow: hidden; }
+.mg-st .icon-btn { width: 100%; border: 0; border-radius: 0; background: none; }
+.mg-st .icon-btn:first-child { border-right: 1px solid var(--border-strong); }
+.mg-st .icon-btn:last-child { border-left: 1px solid var(--border-strong); }
 .mf-cur { font-size: 1.0625rem; font-weight: 800; }
 .mf-wait { background: var(--surface-2); }
 .mf-said { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 16px; }

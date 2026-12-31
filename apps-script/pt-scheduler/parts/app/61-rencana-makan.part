@@ -13,7 +13,7 @@
     return { w: x.w, n: Math.abs(n * 2 - Math.round(n * 2)) < .06 ? Math.round(n * 2) / 2 : n, u: x.u };
   }
   /** Porsi yang wajar dimasak: setengah takaran untuk lauk, sayur, buah; nasi dan sejenisnya per 10 gram. */
-  const mgNeat = function (id, g) { if (mfIsPn(id)) return Math.max(50, Math.round(g / 50) * 50); const f = mgFood(id), w = mgUnit(f.por[0]).w; return f.g === 'Karbohidrat' || w < 8 ? Math.max(10, Math.round(g / 10) * 10) : Math.round(Math.max(.5, Math.round(g / w * 2) / 2) * w); };
+  const mgNeat = function (id, g) { const f = mgFood(id), w = mgUnit(f.por[0]).w; return f.g === 'Karbohidrat' || w < 8 ? Math.max(10, Math.round(g / 10) * 10) : Math.round(Math.max(.5, Math.round(g / w * 2) / 2) * w); };
   const mgPorT = (f, g) => { const p = mgPor(f, g); return rgD(p.n) + ' ' + p.u; };
   /** Jumlah satu daftar [[id, gram]]; belum = jumlah makanan tanpa data untuk s (serat), na (natrium), gt (gula tambahan). */
   function mgSum(list) {
@@ -93,7 +93,7 @@
       const f = mgFood(it[0]), key = k + '|' + ai + '|' + i, on = mge.open === key, a = "'" + k + "'," + ai + ',' + i, p = mgPor(f, it[1]);
       return '<div class="mg-f' + (on ? ' on' : '') + '"><button type="button" class="mg-fr" aria-expanded="' + on + '" onclick="window.mgRow(' + a + ')"><span class="grow"><b>' + (mgBad(f) ? icon('circle-alert', 'class="bad" aria-label="Pantangan klien"') : '') + h(f.n) + '</b><span>' + h(rgD(p.n) + ' ' + p.u + mfG(it)) + '</span></span><strong class="num">' + rgN(f.kal * it[1] / 100) + '</strong></button>' +
         (on ? '<div class="mg-fe"><div class="mg-st"><button type="button" class="icon-btn" aria-label="Kurangi" onclick="window.mgStep(' + a + ',-1)">' + icon('minus') + '</button><span class="num"><b>' + h(rgD(p.n)) + '</b>' + h(p.u) + '</span><button type="button" class="icon-btn" aria-label="Tambah" onclick="window.mgStep(' + a + ',1)">' + icon('plus') + '</button></div>' +
-          (f.pn ? '' : '<label class="mg-g"><input class="num" type="text" inputmode="decimal" autocomplete="off" maxlength="6" aria-label="Gram" value="' + h(agDec(it[1])) + '" onchange="window.mgGram(' + a + ',this.value)"><small>g</small></label>') + '<button type="button" class="icon-btn" aria-label="Hapus ' + h(f.n) + '" onclick="window.mgDel(' + a + ')">' + icon('trash-2') + '</button></div>' : '') + '</div>';
+          ('<label class="mg-g"><input class="num" type="text" inputmode="decimal" autocomplete="off" maxlength="6" aria-label="Gram" value="' + h(agDec(it[1])) + '" onchange="window.mgGram(' + a + ',this.value)"><small>g</small></label>') + '<button type="button" class="icon-btn" aria-label="Hapus ' + h(f.n) + '" onclick="window.mgDel(' + a + ')">' + icon('trash-2') + '</button></div>' : '') + '</div>';
     }).join('');
   }
   function mgMealHtml(w) {
@@ -193,7 +193,7 @@
     let g = '';
     setHTML('mgp-body', '<div class="ag-pg mg-pl">' + (q ? '' : mfNewHtml('pick')) + (l.length ? l.map(function (f) {
       const on = have.indexOf(f.id) !== -1, w = f.por[0][1], hd = (f.pg || f.g) !== g ? '<h3>' + h(g = f.pg || f.g) + '</h3>' : '';
-      return hd + (f.milik ? '<div class="mf-pr">' : '') + '<button type="button" class="mg-p" aria-pressed="' + on + '" onclick="window.mgTake(\'' + h(f.id) + '\')"><span class="grow"><b>' + (mgBad(f) ? icon('circle-alert', 'class="bad" aria-label="Pantangan klien"') : '') + h(f.n) + '</b><span>' + h(f.por[0][0]) + (f.pn ? '' : ' · ' + rgD(w) + ' g') + ' · P ' + rgD(f.p * w / 100) + ' g' + (f.e && !f.own && !f.pn ? ' · perkiraan' : '') + '</span></span><strong class="num">' + rgN(f.kal * w / 100) + '</strong><i>' + icon(on ? 'check' : 'plus') + '</i></button>' + (f.milik ? '<button type="button" class="icon-btn plain" aria-label="Ubah ' + h(f.n) + '" onclick="window.mfEdit(\'' + h(f.id) + '\',\'pick\')">' + icon('pencil') + '</button></div>' : '');
+      return hd + (f.milik ? '<div class="mf-pr">' : '') + '<button type="button" class="mg-p" aria-pressed="' + on + '" onclick="window.mgTake(\'' + h(f.id) + '\')"><span class="grow"><b>' + (mgBad(f) ? icon('circle-alert', 'class="bad" aria-label="Pantangan klien"') : '') + h(f.n) + '</b><span>' + h(f.por[0][0]) + ' · ' + rgD(w) + ' g' + ' · P ' + rgD(f.p * w / 100) + ' g' + (f.e && !f.own ? ' · perkiraan' : '') + '</span></span><strong class="num">' + rgN(f.kal * w / 100) + '</strong><i>' + icon(on ? 'check' : 'plus') + '</i></button>' + (f.milik ? '<button type="button" class="icon-btn plain" aria-label="Ubah ' + h(f.n) + '" onclick="window.mfEdit(\'' + h(f.id) + '\',\'pick\')">' + icon('pencil') + '</button></div>' : '');
     }).join('') : '<p class="ag-note">Tidak ada makanan dengan nama itu.</p>') + '</div>');
     mgPickFoot(); paintIcons();
   }
@@ -222,7 +222,7 @@
   window.mgMore = function () {
     mge.y = $('mge-body').scrollTop;
     const n = mge.p.hari.length, s = mge.d.menu.kirim;
-    mgxOpen('Lainnya', '<div class="mg-ls">' + mgLi('sparkles', 'Susun ulang dari aplikasi', 'Mengganti isi semua hari', 'window.mgRedo(this)') + mgLi('sliders-horizontal', 'Aturan menu', 'Batas gorengan, santan, dan menu berulang', 'window.mfRules()') + mgLi('replace', 'Jadikan penukar', 'Klien memilih isinya sendiri', 'window.mfToPn(this)') + mgLi('file-text', 'PDF rencana dan belanja', 'Untuk disimpan atau dikirim', 'window.mgPdf()') + mgLi('eraser', 'Kosongkan ' + mgDayN(n, mge.day, true), '', 'window.mgClear()') + (n > 1 ? mgLi('calendar-x', 'Hapus ' + mgDayN(n, mge.day, true), '', 'window.mgDelDay()') : '') + (s ? mgLi('undo-2', 'Tarik dari klien', 'Klien kembali memakai menu otomatis', 'window.mgPull(this)') : '') + '</div>');
+    mgxOpen('Lainnya', '<div class="mg-ls">' + mgLi('sparkles', 'Susun ulang dari aplikasi', 'Mengganti isi semua hari', 'window.mgRedo(this)') + mgLi('sliders-horizontal', 'Aturan menu', 'Batas gorengan, santan, dan menu berulang', 'window.mfRules()') + mgLi('file-text', 'PDF rencana dan belanja', 'Untuk disimpan atau dikirim', 'window.mgPdf()') + mgLi('eraser', 'Kosongkan ' + mgDayN(n, mge.day, true), '', 'window.mgClear()') + (n > 1 ? mgLi('calendar-x', 'Hapus ' + mgDayN(n, mge.day, true), '', 'window.mgDelDay()') : '') + (s ? mgLi('undo-2', 'Tarik dari klien', 'Klien kembali memakai menu otomatis', 'window.mgPull(this)') : '') + '</div>');
   };
   const mgSure = function (b, t) { if (b.dataset.sure) return true; b.dataset.sure = '1'; b.querySelector('b').textContent = t; return false; };
   window.mgRedo = function (b) { if (!mgSure(b, 'Ketuk lagi untuk mengganti semua')) return; mge.n = mge.p.hari.length; mge.y = 0; openSheet('sheet-mge'); setHTML('mge-body', '<div class="ag-pg">' + skel(5) + '</div>');
@@ -307,15 +307,14 @@
     const row = (nm, sub, kal, btn) => '<div class="mg-f"><div class="mg-fr"><span class="grow"><b>' + h(nm) + '</b><span>' + h(sub) + '</span></span><strong class="num">' + rgN(kal) + '</strong>' + btn + '</div></div>';
     let meals;
     if (now) meals = n.menu.meals.map(function (m, mi) {
-      const w = r.waktu.find(x => x.k === m.k) || {}, all = [m.asal || m.items].concat((m.alt || []).map(a => a.items)), sel = all.findIndex(l => mfSame(l, m.items)), pend = m.items.some(i => mfIsPn(i.id));
+      const w = r.waktu.find(x => x.k === m.k) || {}, all = [m.asal || m.items].concat((m.alt || []).map(a => a.items)), sel = all.findIndex(l => mfSame(l, m.items));
       return '<section class="mg-m"><header><time class="num">' + h(m.jam.replace(':', '.')) + '</time><b class="grow">' + h(m.label) + '</b><span class="num"><strong>' + rgN(m.items.reduce((a, i) => a + i.kal, 0)) + '</strong> kkal</span></header>' +
         (all.length > 1 ? '<div class="mg-ops" role="radiogroup" aria-label="Pilihan ' + h(w.n || m.label) + '">' + all.map((l, i) => '<button type="button" role="radio" aria-checked="' + (i === sel) + '" onclick="window.mgPick(' + mi + ',' + i + ')"><i></i><span>' + h(l.map(x => x.n).join(', ')) + '</span></button>').join('') + '</div>' : '') +
         m.items.map(function (i, ii) {
-          const pn = mfIsPn(i.id), a = mi + ',' + ii + ',this';
-          return row(i.n, mgPorT({ por: [[i.porsiNama, i.porsiGram]] }, i.gram) + mfG([i.id, i.gram]), i.kal, pn ? '<button type="button" class="btn btn-primary btn-sm mf-fill" onclick="window.mfOffer(' + a + ')">' + icon('hand-platter') + 'Pilih</button>'
-            : '<span class="mf-two"><button type="button" class="icon-btn plain" aria-label="Tukar ' + h(i.n) + '" onclick="window.mfOffer(' + a + ')">' + icon('shuffle') + '</button><button type="button" class="icon-btn" aria-label="Catat ' + h(i.n) + '" onclick="window.nutLogMenu(' + a + ')">' + icon('check') + '</button></span>');
+          const a = mi + ',' + ii + ',this';
+          return row(i.n, mgPorT({ por: [[i.porsiNama, i.porsiGram]] }, i.gram) + mfG([i.id, i.gram]), i.kal, '<span class="mf-two"><button type="button" class="icon-btn plain" aria-label="Tukar ' + h(i.n) + '" onclick="window.mfOffer(' + a + ')">' + icon('shuffle') + '</button><button type="button" class="icon-btn" aria-label="Catat ' + h(i.n) + '" onclick="window.nutLogMenu(' + a + ')">' + icon('check') + '</button></span>');
         }).join('') +
-        (m.cat ? '<p class="mg-note">' + icon('message-square') + '<span>' + h(m.cat) + '</span></p>' : '') + '<div class="mg-ab">' + (m.tukar && sel === -1 ? '<button type="button" class="mg-add" onclick="window.mfBackTo(' + mi + ',this)">' + icon('undo-2') + 'Kembalikan</button>' : '') + '<button type="button" class="mg-add' + (pend ? ' mf-no' : '') + '" onclick="window.nutLogMeal(' + mi + ')">' + icon('check-check') + 'Catat semua</button></div></section>';
+        (m.cat ? '<p class="mg-note">' + icon('message-square') + '<span>' + h(m.cat) + '</span></p>' : '') + '<div class="mg-ab">' + (m.tukar && sel === -1 ? '<button type="button" class="mg-add" onclick="window.mfBackTo(' + mi + ',this)">' + icon('undo-2') + 'Kembalikan</button>' : '') + '<button type="button" class="mg-add" onclick="window.nutLogMeal(' + mi + ')">' + icon('check-check') + 'Catat semua</button></div></section>';
     }).join('');
     else if (!foodLib) meals = skel(4);
     else meals = r.waktu.map(function (w) {
@@ -324,7 +323,7 @@
         m.alt.map(a => '<p class="mg-note">' + icon('shuffle') + '<span>Atau ' + h(mgNames(a)) + '</span></p>').join('') + (m.cat ? '<p class="mg-note">' + icon('message-square') + '<span>' + h(m.cat) + '</span></p>' : '') + '</section>';
     }).join('');
     return '<div class="card mg-mine" id="plan-menu"><div class="mg-mh"><div class="grow"><h3 class="section-title">Rencana makan</h3><p class="li-sub">' + (r.oleh ? 'Dari ' + h(r.oleh) + ' · ' : '') + h(cpDate(r.tgl)) + '</p></div><button type="button" class="icon-btn" aria-label="PDF rencana makan" onclick="window.mgPdf(true)">' + icon('download') + '</button><button type="button" class="btn btn-secondary btn-sm" onclick="window.openNutShop()">' + icon('shopping-basket') + 'Belanja</button></div>' +
-      (N > 1 ? '<div class="mg-ds" role="tablist" aria-label="Hari">' + r.hari.map((d, i) => '<button type="button" role="tab" aria-selected="' + (i === at) + '" onclick="window.mgSee(' + i + ')"><b>' + (N === 7 ? MG_D7[i] : i + 1) + '</b>' + (i === r.hariIni ? '<span>hari ini</span>' : '') + '</button>').join('') + '</div>' : '') +
+      (N > 1 ? '<div class="mg-ds" role="tablist" aria-label="Hari">' + r.hari.map((d, i) => '<button type="button" role="tab" aria-selected="' + (i === at) + '"' + (i === r.hariIni ? ' aria-label="' + (N === 7 ? MG_D7[i] : i + 1) + ', ' + 'hari ini' + '"' : '') + ' onclick="window.mgSee(' + i + ')"><b>' + (N === 7 ? MG_D7[i] : i + 1) + '</b>' + (i === r.hariIni ? '<i></i>' : '') + '</button>').join('') + '</div>' : '') +
       (r.cat ? '<p class="mg-note top">' + icon('message-square') + '<span>' + h(r.cat) + '</span></p>' : '') + (now && tk ? mfSaidHtml(tk) : '') + '<div class="mg-meals">' + meals + '</div></div>';
   };
   window.mgSee = function (i) { const r = window.myNutrition.rencana; mgv.day = i; mgv.for = r.tgl + r.hariIni; renderMakan(); };
@@ -348,7 +347,7 @@
   function mgShop(p, from) {
     const sum = {}, out = {};
     for (let i = 0; i < 7; i++) mgItemsOf(p, p.hari[(from + i) % p.hari.length]).forEach(x => mfParts(x).forEach(b => { sum[b[0]] = (sum[b[0]] || 0) + b[1]; }));
-    Object.keys(sum).forEach(function (id) { const f = mgFood(id); const u = mgUnit(f.por[0]); (out[f.g] = out[f.g] || []).push([f.n, u.w === 1 ? '' : Math.ceil(sum[id] / u.w - .05) + ' ' + u.u + (f.pn ? '' : ' · '), f.pn ? null : Math.ceil(sum[id] / 5) * 5]); });
+    Object.keys(sum).forEach(function (id) { const f = mgFood(id); const u = mgUnit(f.por[0]); (out[f.g] = out[f.g] || []).push([f.n, u.w === 1 ? '' : Math.ceil(sum[id] / u.w - .05) + ' ' + u.u + ' · ', Math.ceil(sum[id] / 5) * 5]); });
     return Object.keys(out).sort().map(g => [g, out[g].sort((a, b) => a[0] < b[0] ? -1 : 1)]);
   }
   function mgRender(d) {
@@ -368,12 +367,12 @@
         if (!ms.length) return;
         const mealB = ms.map(function (w) {
           const m = day[w.k], ex = [];
-          m.alt.forEach(a => wrap('Atau: ' + a.map(i => mgFood(i[0]).n + ' ' + (mfIsPn(i[0]) ? mgPorT(mgFood(i[0]), i[1]) : rgD(i[1]) + ' g')).join(', '), RPF(500, 21), TW).forEach(x => ex.push([x, MUT, 500])));
+          m.alt.forEach(a => wrap('Atau: ' + a.map(i => mgFood(i[0]).n + ' ' + rgD(i[1]) + ' g').join(', '), RPF(500, 21), TW).forEach(x => ex.push([x, MUT, 500])));
           if (m.cat) wrap(m.cat, RPF(700, 21), TW).forEach(x => ex.push([x, INK, 700]));
           return { di: di, h: Math.max(88, 18 + m.it.length * 36 + (ex.length ? ex.length * 28 + 4 : 0) + 8), draw: function (y) {
             c.fillStyle = LINE; c.fillRect(M, y, W, 2);
             txt(w.j.replace(':', '.'), M, y + 40, RPF(800, 28)); txt(w.n, M, y + 70, RPF(600, 21), MUT);
-            m.it.forEach(function (i, ix) { const f = mgFood(i[0]), yy = y + 40 + ix * 36; let px = 26; c.font = RPF(700, px); while (px > 17 && c.measureText(f.n).width > TW - 420) c.font = RPF(700, --px); txt(f.n, TX, yy, RPF(700, px)); txt(mgPorT(f, i[1]), RP_W - M - 130, yy, RPF(600, 23), INK, 'right'); if (!f.pn) txt(rgD(i[1]) + ' g', RP_W - M, yy, RPF(600, 23), MUT, 'right'); });
+            m.it.forEach(function (i, ix) { const f = mgFood(i[0]), yy = y + 40 + ix * 36; let px = 26; c.font = RPF(700, px); while (px > 17 && c.measureText(f.n).width > TW - 420) c.font = RPF(700, --px); txt(f.n, TX, yy, RPF(700, px)); txt(mgPorT(f, i[1]), RP_W - M - 130, yy, RPF(600, 23), INK, 'right'); txt(rgD(i[1]) + ' g', RP_W - M, yy, RPF(600, 23), MUT, 'right'); });
             ex.forEach((x, ix) => txt(x[0], TX, y + 40 + m.it.length * 36 + ix * 28, RPF(x[2], 21), x[1]));
           } };
         });

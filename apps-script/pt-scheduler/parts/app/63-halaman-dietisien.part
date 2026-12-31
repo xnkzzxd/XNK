@@ -224,7 +224,7 @@
     const body = gzTplN(x) + (n > 1 ? '<div class="gzm-days" role="tablist" aria-label="Hari" style="--n:' + n + '">' + p.hari.map((q, j) => '<button type="button" role="tab" aria-selected="' + (j === at) + '" aria-label="' + mgDayN(n, j, true) + '" onclick="window.gzTpl(' + i + ',' + j + ')">' + (n === 7 ? MG_D7[j] : j + 1) + '</button>').join('') + '</div>' : '') +
       p.waktu.map(function (w) {
         const it = (d[w.k] || {}).it || [];
-        return it.length ? '<section class="gzm-d"><header><i>' + icon(gzClock(w.j)) + '</i><h3>' + h(w.n) + '</h3><span class="gz-ic num">' + icon('flame') + rgN(mgSum(it).kal) + '</span></header>' + it.map(t => '<p>' + icon(gzFi(mgFood(t[0]))) + '<span>' + h(mgFood(t[0]).n) + '</span><small class="num">' + (mfIsPn(t[0]) ? mgPorT(mgFood(t[0]), t[1]) : rgN(t[1]) + ' g') + '</small></p>').join('') + '</section>' : '';
+        return it.length ? '<section class="gzm-d"><header><i>' + icon(gzClock(w.j)) + '</i><h3>' + h(w.n) + '</h3><span class="gz-ic num">' + icon('flame') + rgN(mgSum(it).kal) + '</span></header>' + it.map(t => '<p>' + icon(gzFi(mgFood(t[0]))) + '<span>' + h(mgFood(t[0]).n) + '</span><small class="num">' + rgN(t[1]) + ' g' + '</small></p>').join('') + '</section>' : '';
       }).join('');
     if (turn) { setHTML('gzx-body', body); paintIcons(); return; }
     gzxOpen(x.nama, body, (x.milik ? rgB('btn-outline', 'trash-2', 'Hapus', 'window.gzTplDel(this,' + i + ')', 'gzx-del') : '') + rgB('btn-primary', 'user-round-check', 'Pakai', 'window.gzTplWho(' + i + ')', 'gzx-use'));

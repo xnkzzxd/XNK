@@ -85,7 +85,7 @@ test('tukar: pilihan dietisien tanpa tanggapan, saran aplikasi menunggu, hanya y
   n = ok(env, 'swapMyPlanFood', [m, 'w1', { asal: true }]);
   assert.equal(n.menu.meals[0].tukar, undefined);
   const off = ok(env, 'getMyPlanSwaps', [m, 'w1', 1]);
-  assert.ok(off.length && off.length <= 3 && !off.some(x => x.id === 'CP061'));
+  assert.ok(off.length > 3 && !off.some(x => x.id === 'CP061'));
   no(env, 'swapMyPlanFood', [m, 'w1', { i: 1, id: 'HR002' }], /tidak tersedia/);
   no(env, 'swapMyPlanFood', [m, 'w9', { alt: 0 }], /Waktu makan/);
   n = ok(env, 'swapMyPlanFood', [m, 'w1', { i: 1, id: off[0].id }]);
@@ -109,29 +109,23 @@ test('tukar: pilihan dietisien tanpa tanggapan, saran aplikasi menunggu, hanya y
 test('tukar: pantangan, makanan yang dihindari dan aturan nol tidak pernah ditawarkan', () => {
   const { env, g, m } = setup();
   ok(env, 'saveNutPlan', [g, 'PT-A', 'aturan', { goreng: 0 }]);
-  send(env, g, plan([['PN-H', 100], ['PN-K', 200], ['PN-B', 100]], []));
+  send(env, g, plan([['FR002', 100], ['AP001', 200]], []));
   const l = ok(env, 'getMyPlanSwaps', [m, 'w1', 0]);
   assert.ok(l.length > 5);
   l.forEach(x => { const f = env.call('_nutF_', x.id); assert.ok(!f.a.includes('telur') && !f.t.includes('goreng') && !/lele|hati|ampela|usus|babat/i.test(f.n), f.n); });
 });
 
-test('penukar: 1 penukar = kalori daftar Kemenkes, diisi makanan segolongan dengan kalori yang sama, tanpa menunggu tanggapan', () => {
+test('tukar: 3 saran terdekat dulu, lalu semua makanan sejenis dengan kalori yang sama, tanpa istilah penukar', () => {
   const { env, g, m } = setup();
-  const kal = id => { const f = env.call('_nutF_', id); return [f.kal, f.p, f.l, f.k]; };
-  assert.deepEqual(['PN-K', 'PN-H', 'PN-N', 'PN-B', 'PN-C', 'PN-F', 'PN-S', 'PN-M'].map(kal), [[175, 4, 0, 40], [95, 10, 6, 0], [80, 6, 3, 8], [25, 1, 0, 5], [50, 3, 0, 10], [40, 0, 0, 10], [130, 7, 7, 9], [45, 0, 5, 0]]);
-  send(env, g, plan([['PN-K', 200], ['PN-N', 100]], []));
-  let n = ok(env, 'getMyNutrition', [m]);
-  assert.equal(n.menu.meals[0].totals.kal, 430); assert.ok(n.rencana.makanan.some(x => x.pn && x.id === 'PN-K'));
-  const nasi = ok(env, 'getMyPlanSwaps', [m, 'w1', 0]).find(x => x.id === 'AP001');
-  assert.ok(Math.abs(nasi.kal - 350) <= 10, String(nasi.kal));
-  n = ok(env, 'swapMyPlanFood', [m, 'w1', { i: 0, id: 'AP001' }]);
-  assert.equal(n.menu.meals[0].tukar, 'pilihan');
-  // Diganti lagi: masih dari golongan yang sama, tetap bukan tukaran dari aplikasi.
-  const o = ok(env, 'getMyPlanSwaps', [m, 'w1', 0]);
-  assert.ok(o.length > 5);
-  n = ok(env, 'swapMyPlanFood', [m, 'w1', { i: 0, id: o[0].id }]);
-  assert.equal(n.menu.meals[0].tukar, 'pilihan');
-  assert.ok(!ok(env, 'getAdminMore', [g]).gizi.todo.some(x => x.t === 'tukar'));
+  const nasi = env.call('_nutF_', 'AP001');
+  send(env, g, plan([['AP001', 200]], []));
+  const l = ok(env, 'getMyPlanSwaps', [m, 'w1', 0]), kal = nasi.kal * 2;
+  assert.ok(l.length > 5, String(l.length));
+  assert.equal(new Set(l.map(x => x.id)).size, l.length);
+  l.slice(3).forEach(x => { assert.equal(env.call('_mfKind_', env.call('_nutF_', x.id)), 'karbo', x.n); assert.ok(Math.abs(x.kal - kal) <= kal * 0.08, x.n + ' ' + x.kal); });
+  assert.equal(ok(env, 'swapMyPlanFood', [m, 'w1', { i: 0, id: l[l.length - 1].id }]).menu.meals[0].tukar, 'aplikasi');
+  assert.ok(ok(env, 'getAdminMore', [g]).gizi.todo.some(x => x.t === 'tukar'), 'dietisien melihat tukarannya');
+  assert.ok(!ok(env, 'getNutFoods', [g]).some(x => /penukar/i.test(x.n)));
 });
 
 test('foto lewat WhatsApp: klien mendapat nama dan nomor dietisiennya saja, tidak saat dimatikan', () => {
@@ -139,12 +133,4 @@ test('foto lewat WhatsApp: klien mendapat nama dan nomor dietisiennya saja, tida
   assert.deepEqual(j(ok(env, 'getMyNutrition', [m]).gizi), { name: 'Sinta Ayu', phone: ok(env, 'getAdminBootstrap', [owner]).dietitians.find(x => x.id === gid).phone });
   ok(env, 'setMemberDietitian', [owner, 'PT-A', '']);
   assert.equal(ok(env, 'getMyNutrition', [m]).gizi, undefined);
-});
-
-test('golongan penukar di browser (mfPnOf) sama dengan server (_pnOf_) untuk setiap makanan', () => {
-  const src = require('fs').readFileSync(require('path').join(__dirname, '../parts/app/64-makanan-sendiri-dan-tukaran.part'), 'utf8');
-  const fn = src.match(/ {2}function mfPnOf\(f\) \{[\s\S]*?\n {2}\}/)[0], mfPnOf = new Function(fn + '; return mfPnOf;')();
-  const { env } = setup(), items = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../../../foods/foods.min.json'), 'utf8')).items;
-  assert.ok(items.length > 150);
-  items.forEach(f => assert.equal(mfPnOf(f), env.call('_pnOf_', f), f.id + ' ' + f.n));
 });

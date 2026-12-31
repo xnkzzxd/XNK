@@ -872,7 +872,7 @@ function _nutShopping_(menus) {
   const groups = {};
   Object.keys(sum).forEach(function(id) {
     const f = _nutF_(id), por = f.por[0], unit = _mgUnitG_(f), gram = Math.ceil(sum[id] / 5) * 5;
-    (groups[f.g] = groups[f.g] || []).push({ id: id, n: f.n, gram: gram, jumlah: Math.ceil(sum[id] / unit - 0.05), satuan: por[0].replace(/^\d+(\/\d+)? (?!g$)/, '1 '), e: f.e, pn: f.pn });
+    (groups[f.g] = groups[f.g] || []).push({ id: id, n: f.n, gram: gram, jumlah: Math.ceil(sum[id] / unit - 0.05), satuan: por[0].replace(/^\d+(\/\d+)? (?!g$)/, '1 '), e: f.e });
   });
   return Object.keys(groups).sort().map(function(g) {
     return { kelompok: g, items: groups[g].sort(function(a, b) { return a.n < b.n ? -1 : a.n > b.n ? 1 : 0; }) };

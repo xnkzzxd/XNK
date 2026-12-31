@@ -78,8 +78,14 @@ form.mf-sf input.input.input { flex: 1; min-width: 0; min-height: 46px; padding:
 .mf-old summary svg { flex: none; width: 19px; height: 19px; color: var(--fg-muted); }
 /* Klien */
 .mf-two { flex: none; display: flex; gap: 4px; margin-left: -4px; }
-.mf-fill.btn { flex: none; min-height: 44px; }
-.mf-no { opacity: .45; }
+/* Bukan pil: keterangan makanan cukup teks redup, tombol tambah-kurang satu kotak dengan garis pemisah. */
+#pub-makan-pane .pill.soft, #pub-plan-pane .pill.soft { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--fg-muted); font-size: .8125rem; font-weight: 500; }
+#pub-makan-pane .truncate .pill.soft::before, #pub-plan-pane .truncate .pill.soft::before { content: '·'; margin-right: 4px; }
+.meal-row .mf-me { display: inline-block; width: 16px !important; height: 16px !important; margin-left: 4px; vertical-align: -2px; }
+.mg-st { overflow: hidden; }
+.mg-st .icon-btn { width: 100%; border: 0; border-radius: 0; background: none; }
+.mg-st .icon-btn:first-child { border-right: 1px solid var(--border-strong); }
+.mg-st .icon-btn:last-child { border-left: 1px solid var(--border-strong); }
 .mf-cur { font-size: 1.0625rem; font-weight: 800; }
 .mf-wait { background: var(--surface-2); }
 .mf-said { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 16px; }

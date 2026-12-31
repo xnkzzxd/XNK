@@ -1292,9 +1292,6 @@ async function contrastReport(page) {
       await page.click('#mfr-ok');
       await wait(page, 1000);
       check(env.sheet('RencanaGizi').rows.some(r => r[3] === 'aturan') && await visible(page, '#sheet-mge'), label + ': menu rules are saved, back to the editor');
-      await page.evaluate(() => { for (let i = 0; i < 7; i++) { window.mgDay(i); window.mgMore(); const b = Array.from(document.querySelectorAll('#sheet-mgx button')).find(x => /penukar/.test(x.textContent)); b.click(); b.click(); } });
-      await wait(page);
-      check(await page.evaluate(() => window.mgState().plan.hari.every(d => Object.keys(d).some(k => d[k].it.some(i => /^PN-/.test(i[0]))))), label + ': a day turns into exchange units');
       await page.evaluate(() => window.mgSendOpen());
       await wait(page);
       await page.click('#mg-go-send');
@@ -1307,15 +1304,13 @@ async function contrastReport(page) {
       await page.evaluate(() => window.navigate('public-plan'));
       await wait(page, 1500);
       check((await page.locator('.mg-mine .mg-m').count()) > 0 && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), label + ': the client sees the written plan, no sideways scroll');
-      let left = 0;
-      while (await page.locator('.mg-mine .mf-fill').count() && left++ < 30) {
-        await page.locator('.mg-mine .mf-fill').first().click();
-        await wait(page, 700);
-        if (left === 1 && label === 'phone') await fits(page, 'exchange picker');
-        await page.locator('#mfo-l button').first().click();
-        await wait(page, 700);
-      }
-      check(left > 0 && !(await page.locator('.mg-mine .mf-fill').count()) && env.sheet('TukarMenu').rows.length > 1, label + ': the client fills every exchange unit');
+      check(!/penukar/i.test(await page.textContent('.mg-mine')) && await page.evaluate(() => !Array.from(document.querySelectorAll('.mg-mine button, .mg-mine span')).some(e => { const r = e.getBoundingClientRect(), b = parseFloat(getComputedStyle(e).borderTopLeftRadius); return r.width > r.height * 1.5 && r.height > 14 && b >= r.height / 2; })), label + ': real food names, no pill shapes');
+      await page.locator('.mg-mine [aria-label^="Tukar "]').first().click();
+      await wait(page, 700);
+      if (label === 'phone') await fits(page, 'swap picker');
+      await page.locator('#mfo-l button').first().click();
+      await wait(page, 700);
+      check(env.sheet('TukarMenu').rows.length > 1, label + ': the client swaps a food');
       const n = env.sheet('FoodLog') ? env.sheet('FoodLog').rows.length : 0;
       await page.locator('.mg-mine .mg-m footer button, .mg-mine .mg-m button:has-text("Catat semua")').first().click();
       await wait(page, 2000);

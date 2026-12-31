@@ -9,7 +9,7 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 | 1 | Login, assigning clients, consent, assessment form with food frequency | live for the owner's account since 2026-12-30 (PR 450) |
 | 2 | Nutrition diagnosis, calculation method per client, targets, slides for a video call | live for the owner's account since 2026-12-30 (PR 453) |
 | 3 | Meal plan editor (1–7 days), fibre / sodium / sugar, shopping list, PDF | live for the owner's account since 2026-12-31 (PR 455) |
-| 4 | Own foods and recipes, exchange units, swaps with feedback, menu rules, WhatsApp button for meal photos | built, waiting for the owner's OK on the screenshots |
+| 4 | Own foods and recipes, swaps with feedback, menu rules, WhatsApp button for meal photos | built, waiting for the owner's OK on the screenshots |
 | 5 | Up to 3 goals, check-in form, progress against targets | planned |
 | 6 | Nutrition packages, bundles, booking a consultation, the dietitian's pay | planned |
 
@@ -58,17 +58,17 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 ## Tasks (wave 4)
 
 - [x] **T-3860** `src/MakananGizi.gs`: own foods (`MB-…`) and recipes (`MR-…`) in sheet `MakananGizi`, shared by the whole account. Owner and dietitians write, only the owner changes someone else's; deleting only hides a food, so plans that use it keep their numbers. Allergens of a recipe come from its ingredients.
-- [x] **T-3861** Exchange units (*bahan makanan penukar*): eight foods `PN-…`, 1 unit = 100 pseudo-grams, numbers of the older ministry list (Zan, 31 Dec 2026). Values: [Pedoman Umum Gizi Seimbang](https://id.wikisource.org/wiki/Pedoman_Umum_Gizi_Seimbang), vegetables B / C from the [diabetes diet booklet of Poltekkes Malang](https://repository.poltekkes-malang.ac.id/500/23/BOOKLET%20DIET%20DM.pdf). The portions a client can pick are worked out from **equal calories in our own food table**, not copied from the printed gram list.
+- [x] **T-3861** No exchange units: built first, then dropped by the owner on 31 Dec 2026 ("Pake nama makanannya aja"). A plan always names a real food; the client swaps it for any food of the same kind with the same calories (`_mfKind_`: carbohydrate, animal, plant, vegetable, fruit, milk, oil).
 - [x] **T-3862** Menu rules per client (`RM_DEF`: fried, coconut milk, salty, same main dish, same menu), part `aturan` in `RencanaGizi`; used by app drafts and swap suggestions.
-- [x] **T-3863** Swaps: sheet `TukarMenu`, for one day only. The dietitian's alternatives and filled exchange units need no answer; a swap suggested by the app counts at once and waits for the dietitian (OK or a short message, shown to the client).
+- [x] **T-3863** Swaps: sheet `TukarMenu`, for one day only. The dietitian's alternatives need no answer; a swap suggested by the app counts at once and waits for the dietitian (OK or a short message, shown to the client).
 - [x] **T-3864** Meal photos go through WhatsApp: a camera button per meal in the food diary opens the dietitian's chat with a ready sentence. The app stores no photo.
 - [x] **T-3865** Screens: part `64-makanan-sendiri-dan-tukaran.part`, theme `46-makanan-sendiri-dan-tukaran.part`, sheet `#sheet-mfe` (food and recipe editor), prefix `mf`.
 - [ ] **T-3866** Owner's OK on the screenshots, merge, engine deploy.
 
 ## Rules for the code
 
-- The browser finds every food through `window.foodLibItem(id)` (own foods and exchange units included), the server through `_nutF_(id)`; never read the library list directly for an ID from a plan.
-- An exchange unit has no real grams: show it with `mfG(it)` / `mgPorT`, never `… g`. `mfPnOf` (browser) and `_pnOf_` (server) hold the same rule (tested).
+- The browser finds every food through `window.foodLibItem(id)` (own foods included), the server through `_nutF_(id)`; never read the library list directly for an ID from a plan.
+- Never bring back the word "penukar" or a pill-shaped tag on these screens (owner, 31 Dec 2026).
 
 - A plan can only be written for a client who has a dietitian (`_mgMay_`); the dietitian, the client's coach and the owner may write it. A food the client must not eat needs a tick before sending.
 - A day total with a missing value shows `≥`: never count an unknown food as 0.
