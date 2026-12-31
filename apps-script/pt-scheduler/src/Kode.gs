@@ -2048,9 +2048,9 @@ function _addMemberInternal_(memberData, options) {
     const noWa = _normalizePhone_(memberData.phone);
 
     // 4. Buat Template Chat WA + Link Booking (klien masuk pakai nomor WA ini)
-    const templateWA = (isPerpanjang
-        ? "Halo " + memberData.name + ", paket latihan kamu sudah diperpanjang! 🎉\n\n"
-        : "Halo " + memberData.name + ", terima kasih sudah bergabung! 🎉\n\n") +
+    //    Klien baru = pesan yang sama dengan tombol "Kirim aplikasi" (PosterData.gs, _clientApp_).
+    const templateWA = !isPerpanjang ? _clientAppFill_(_clientApp_().text, memberData.name) :
+      "Halo " + memberData.name + ", paket latihan kamu sudah diperpanjang! 🎉\n\n" +
       "Untuk mengatur jadwal latihan, silakan booking jadwal sesi kamu melalui link berikut " +
       "(masuk pakai nomor WhatsApp ini):\n" +
       "👉 https://book.xnkbooking.my.id\n\n" +
@@ -2708,7 +2708,8 @@ function getAdminBootstrap(token) {
     bell: _notifBellInfo_(),      // Fase AL Wave 3: {unread, todo} untuk lonceng (angka saja)
     dash: _dashInfo_(),           // T-3830: susunan Dashboard login ini (null = bawaan)
     tour: _tourInfo_(),           // T-3181: panduan coach baru (null = akun tanpa panduan)
-    pageUrl: _publicPageUrl_()    // 2026-12-18: halaman publik coach (tombol Bagikan halaman saya)
+    pageUrl: _publicPageUrl_(),   // 2026-12-18: halaman publik coach (tombol Bagikan halaman saya)
+    clientApp: _clientApp_()      // 2026-12-31: {open, install, text} untuk tombol Kirim aplikasi
   };
 }
 

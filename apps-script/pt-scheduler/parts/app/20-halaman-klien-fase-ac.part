@@ -405,7 +405,8 @@
     const c = window.careOf ? window.careOf(memberId) : null, wd = wkAdmin[cpmMember];
     const row = (k, ic, label, sub, danger) => '<button type="button" class="cpm-row' + (danger ? ' danger' : '') + '" onclick="window.cpMoreGo(\'' + k + '\')">' + icon(ic) + '<span class="grow"><b>' + h(label) + '</b>' + (sub ? '<span>' + h(sub) + '</span>' : '') + '</span>' + icon('chevron-right') + '</button>';
     const group = (title, rows) => rows ? '<div class="cpm-group"><p class="cpm-h">' + h(title) + '</p><div class="cpm-list">' + rows + '</div></div>' : '';
-    const send = (wd && wd.days && wd.days.length ? row('wa-latihan', 'message-circle', 'Ringkasan latihan', 'Latihan terakhir yang dicatat') : '') +
+    const send = (window.isGizi() ? '' : row('aplikasi', 'smartphone', 'Kirim aplikasi', 'Link aplikasi dan cara pasang')) +
+      (wd && wd.days && wd.days.length ? row('wa-latihan', 'message-circle', 'Ringkasan latihan', 'Latihan terakhir yang dicatat') : '') +
       (c && !c.error && (c.tests || []).length ? row('wa-tes', 'message-circle', 'Hasil tes', 'Hasil tes kebugaran terakhir') : '') +
       (c && !c.error && !c.health ? row('wa-form', 'message-circle', 'Pengingat form kesehatan', 'Minta klien mengisi form') : '');
     const mm = (window.members || []).find(x => String(x.id) === cpmMember) || {};
@@ -423,7 +424,7 @@
     const go = {
       pr: () => window.addTaskFor(id), tes: () => window.openCareTests(id), lewat: () => window.workoutOpenAdmin(id, '', '', true), hevy: () => window.hviOpen(id), catatan: () => window.openCareNotes(id),
       sms: () => window.contactClient(id, 'sms'), email: () => window.contactClient(id, 'email'),
-      'wa-latihan': () => window.workoutSummaryWA(id), 'wa-tes': () => window.sendTestResult(id), 'wa-form': () => window.cpHealthRemind(id),
+      aplikasi: () => window.appShareOpen(id), 'wa-latihan': () => window.workoutSummaryWA(id), 'wa-tes': () => window.sendTestResult(id), 'wa-form': () => window.cpHealthRemind(id),
       ubah: () => window.openEditProfileModal(), hapus: () => window.openDeleteConfirmModal(),
       awal: () => window.awalOpen(id), laporan: () => window.reportOpen('admin', id), poster: () => window.posterOpen('kisah', id), tahan: () => window.openHoldSheet(id), kunci: () => window.lockJump()   // Fase AD
     }[k];

@@ -225,3 +225,24 @@ test('getPosterSlots: a coach login only ever gets their own hours', () => {
   assert.deepEqual(mine.days.find(d => d.dow === 1).times, ['16:00', '17:00']);
   assert.deepEqual(j(env.call('getPosterSlots', owner, req)).days.find(d => d.dow === 1).times, ['08:00', '09:00']);
 });
+
+// ── T-3685: Kirim aplikasi klien ──
+test('client app links and message follow the coach address; the new-client message is the same text', () => {
+  const env = seededEnv();
+  const from = s => JSON.parse(JSON.stringify(env.call('_clientAppFrom_', s)));
+  assert.deepEqual(from('https://app.xnkcoach.id/claudia'), { open: 'https://app.xnkcoach.id/claudia', install: 'https://xnkcoach.id/claudia/pasang' });
+  assert.deepEqual(from('https://coach.xnkcoach.id/xnk/'), { open: 'https://app.xnkcoach.id/xnk', install: 'https://xnkcoach.id/xnk/pasang' });
+  assert.deepEqual(from('https://coachvin.my.id'), { open: 'https://coachvin.my.id/klien/', install: 'https://coachvin.my.id/pasang' });
+  assert.equal(env.call('_clientAppFrom_', ''), null);
+  env.props.PANEL_URL = 'https://coach.xnkcoach.id/xnk/';   // the owner has no SITE_URL
+  assert.equal(env.call('_clientApp_').open, 'https://app.xnkcoach.id/xnk');
+  env.props.SITE_URL = 'https://app.xnkcoach.id/claudia';
+  const a = env.call('getAdminBootstrap', env.adminToken()).clientApp;
+  const want = n => 'Halo Kak' + n + ', ini aplikasi untuk latihan bersama saya.\nBuka dan booking: https://app.xnkcoach.id/claudia\nPasang di HP: https://xnkcoach.id/claudia/pasang\nMasuk cukup dengan nomor WhatsApp ini, tanpa kata sandi.';
+  assert.equal(env.call('_clientAppFill_', a.text, 'Sari Dewi'), want(' Sari'));
+  assert.equal(env.call('_clientAppFill_', a.text, ''), want(''));
+  const add = { name: 'Rina Putri', phone: '081299998888', totalSessions: 4, usedSessions: 0 };
+  const text = r => decodeURIComponent(r.waLink.split('?text=')[1]);
+  assert.equal(text(env.call('addMember', env.adminToken(), add)), want(' Rina'));
+  assert.match(text(env.call('addMember', env.adminToken(), add)), /sudah diperpanjang/);
+});

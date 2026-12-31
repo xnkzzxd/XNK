@@ -989,7 +989,8 @@
   const A2HS_KEY = 'xnk_a2hs';
   let a2hsTimer = 0;
   function a2hsMaybe() {
-    if (!host.ios || host.standalone || !isPhone() || ui.a2hsShown) return;
+    const apk = androidInstallUrl();
+    if (!(host.ios || apk) || host.standalone || !isPhone() || ui.a2hsShown) return;
     const loggedIn = window.isPublicView ? !!window.publicLoggedMember : !!_lsGet(ADMIN_TOKEN_KEY);
     if (!loggedIn) return;
     const v = _lsGet(A2HS_KEY);
@@ -999,9 +1000,25 @@
       if (ui.a2hsShown || ui.guideOn || ui.tourOn || ui.sheetOn || ui.wlOn) return;
       ui.a2hsShown = true;
       const el = $('a2hs');
+      if (el && apk) { el.querySelector('p').textContent = 'Pasang aplikasi di HP ini.'; $('a2hs-go').textContent = 'Pasang'; }
       if (el) { el.classList.remove('hide'); paintIcons(); }
     }, 2500);
   }
+  // Klien Android di browser biasa (2026-12-31, Zan: seperti di iPhone): halaman pasang coach ini (build-app.js, installPage).
+  // '' = bukan browser Android, sudah di dalam aplikasi, atau situs tanpa halaman pasang.
+  function androidInstallUrl() {
+    const ua = navigator.userAgent || '';
+    if (!window.isPublicView || !/Android/i.test(ua) || /XNKAndroid/.test(ua) || document.documentElement.classList.contains('app-shell')) return '';
+    try { if (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches) return ''; } catch (e) {}
+    const m = /^\/([a-z0-9-]+)\/klien\//.exec(location.pathname);
+    if (location.hostname === 'app.xnkcoach.id') return m ? '/' + m[1] + '/pasang/' : '';
+    return location.hostname === 'coachvin.my.id' ? '/pasang/' : '';
+  }
+  window.a2hsGo = function () {
+    const apk = androidInstallUrl();
+    window.a2hsClose(!apk);   // Android: halaman pasang bisa ditutup tanpa memasang, jadi tanya lagi 7 hari kemudian
+    if (apk) location.href = apk; else window.iosInstall();
+  };
   window.a2hsClose = function (forever) {
     _lsSet(A2HS_KEY, forever ? 'ok' : String(Date.now() + 7 * 864e5));
     const el = $('a2hs');
@@ -3118,6 +3135,7 @@
       if (window.pushKeepAdmin) window.pushKeepAdmin();   // perangkat coach yang terlepas tersambung lagi
       if (b && 'bell' in b && window.nbSetInfo) window.nbSetInfo(b.bell);   // Fase AL Wave 3: angka lonceng
       if (b && 'pageUrl' in b) window.pageUrl = b.pageUrl || '';   // 2026-12-18: halaman publik coach (Coach → Profil → Bagikan halaman saya)
+      if (b && b.clientApp) window.clientApp = b.clientApp;   // 2026-12-31: {open, install, text} tombol Kirim aplikasi
       if (b) window.kabarOn = b.kabar === true;   // Fase AS
       if (b) window.lockOn = b.lockOn === true;   // Fase AH: saklar utama (tanpa field = Library lama = mati)
       if (b && 'loc' in b) setCurFrom(b.loc);   // Fase AM: mata uang akun
@@ -5207,6 +5225,7 @@
     if (ui.clientFilter === 'nocoach' && CL_FILTERS !== CL_FILTERS_ALL) ui.clientFilter = 'aktif';
     const opt = (o, cur, n) => '<option value="' + o[0] + '"' + (cur === o[0] ? ' selected' : '') + '>' + o[1] + (n != null ? ' (' + n + ')' : '') + '</option>';
     const html = '<div class="page-head cl-head"><div class="cl-head-t"><h2 class="page-title">Klien</h2><p class="page-sub" id="cl-sub">' + h(clientHeadSub(counts)) + '</p></div>' + clientHeadStats() +
+      '<button type="button" class="btn btn-secondary cl-app" onclick="window.appShareOpen()" aria-label="Kirim aplikasi">' + icon('smartphone') + '<span class="cl-new-t">Kirim aplikasi</span></button>' +
       '<button type="button" class="btn btn-primary cl-new" onclick="window.openAddMemberModal()" aria-label="Klien baru">' + icon('user-plus') + '<span class="cl-new-t">Klien baru</span></button></div>' +
       '<div class="cl-bar" id="cl-bar"><div class="input-search">' + icon('search') + '<input class="input" type="search" id="search-client" placeholder="Cari klien…" value="' + h(ui.clientQuery) + '" oninput="window.filterClients()" autocomplete="off" aria-label="Cari klien"><kbd class="only-desktop">/</kbd></div>' +
         (window.isGizi() ? gzStepBar() : '<select class="select cl-filter" id="filter-client" aria-label="Filter klien" onchange="window.pickClientFilter(this.value)">' + CL_FILTERS.map(o => opt(o, ui.clientFilter, counts[o[0]])).join('') + '</select>' +
@@ -6141,7 +6160,7 @@
       window.closeModal();
       window.updateUI();
       window.showToast(res.renewed ? 'Paket klien diperpanjang.' : (e.target.dataset.mode === 'renew' ? 'Nomor tidak cocok, tersimpan sebagai klien baru.' : 'Klien ditambahkan.'));
-      if (res.waLink) window.showWaPrompt(res.waLink, res.renewed ? 'Kabari klien soal perpanjangan paketnya.' : 'Kirim info booking ke klien baru.');
+      if (res.waLink) window.showWaPrompt(res.waLink, res.renewed ? 'Kabari klien soal perpanjangan paketnya.' : 'Kirim aplikasi ke klien baru.');
       if (window.currentView === 'clients') window.openProfile(res.id);
     }).catch(function (err) { done(); window.showToast(waitErr(err, 'Gagal: ')); });
   };
@@ -6237,6 +6256,35 @@
     const url = String(window.pageUrl || '');
     const done = function () { window.closeModal(); window.showToast('Link disalin.'); };
     try { navigator.clipboard.writeText(url).then(done, function () { window.showToast(url); }); } catch (e) { window.showToast(url); }
+  };
+  // Kirim aplikasi klien (2026-12-31, Zan): dari kartu klien langsung ke WhatsApp klien itu; dari daftar Klien lewat lembar
+  // kecil (bagikan / WhatsApp, salin). Alamat dan teks dari server (getAdminBootstrap.clientApp).
+  window.appShareText = function (name) {
+    const n = String(name || '').trim().split(/\s+/)[0];
+    return String((window.clientApp || {}).text || '').replace(/ ?\{nama\}/, function () { return n ? ' ' + n : ''; });
+  };
+  window.appShareOpen = function (memberId) {
+    const a = window.clientApp;
+    if (!a || !a.text) { window.showToast('Data belum siap. Coba lagi sebentar.'); return; }
+    if (memberId != null) {
+      const m = (window.members || []).find(function (x) { return String(x.id) === String(memberId); }) || {};
+      if (!sanitizePhone(m.phone || '')) { window.showToast('Nomor klien kosong.'); return; }
+      window.sendToParentWA(m.phone, window.appShareText(m.name)); return;
+    }
+    const text = window.appShareText('');
+    setHTML('cpm-body', '<div class="stack" style="gap:8px">' +
+      (navigator.share ? shareRow('share-2', 'Bagikan…', 'WhatsApp dan aplikasi lain', 'onclick="window.appShareGo()"')
+        : shareRow('message-circle', 'Kirim lewat WhatsApp', 'Pilih kontak atau grup', 'href="https://wa.me/?text=' + h(encodeURIComponent(text)) + '" target="_blank" rel="noopener"')) +
+      shareRow('copy', 'Salin pesan', 'Link aplikasi dan cara pasang', 'onclick="window.appShareCopy(true)"') +
+      shareRow('link', 'Salin link', h(a.open.replace(/^https:\/\//, '').replace(/\/$/, '')), 'onclick="window.appShareCopy()"') + '</div>');
+    $('cpm-title').textContent = 'Kirim aplikasi';
+    openSheet('sheet-cp-more');
+  };
+  window.appShareGo = function () { navigator.share({ text: window.appShareText('') }).catch(function () {}); };
+  window.appShareCopy = function (all) {
+    const t = all ? window.appShareText('') : String((window.clientApp || {}).open || '');
+    const fail = function () { window.showToast(String((window.clientApp || {}).open || '')); };
+    try { navigator.clipboard.writeText(t).then(function () { window.closeModal(); window.showToast(all ? 'Pesan disalin.' : 'Link disalin.'); }, fail); } catch (e) { fail(); }
   };
   window.coachTab = function (k) {
     window.ui = window.ui || {}; window.ui.coachTab = k;
@@ -15583,7 +15631,8 @@
     const c = window.careOf ? window.careOf(memberId) : null, wd = wkAdmin[cpmMember];
     const row = (k, ic, label, sub, danger) => '<button type="button" class="cpm-row' + (danger ? ' danger' : '') + '" onclick="window.cpMoreGo(\'' + k + '\')">' + icon(ic) + '<span class="grow"><b>' + h(label) + '</b>' + (sub ? '<span>' + h(sub) + '</span>' : '') + '</span>' + icon('chevron-right') + '</button>';
     const group = (title, rows) => rows ? '<div class="cpm-group"><p class="cpm-h">' + h(title) + '</p><div class="cpm-list">' + rows + '</div></div>' : '';
-    const send = (wd && wd.days && wd.days.length ? row('wa-latihan', 'message-circle', 'Ringkasan latihan', 'Latihan terakhir yang dicatat') : '') +
+    const send = (window.isGizi() ? '' : row('aplikasi', 'smartphone', 'Kirim aplikasi', 'Link aplikasi dan cara pasang')) +
+      (wd && wd.days && wd.days.length ? row('wa-latihan', 'message-circle', 'Ringkasan latihan', 'Latihan terakhir yang dicatat') : '') +
       (c && !c.error && (c.tests || []).length ? row('wa-tes', 'message-circle', 'Hasil tes', 'Hasil tes kebugaran terakhir') : '') +
       (c && !c.error && !c.health ? row('wa-form', 'message-circle', 'Pengingat form kesehatan', 'Minta klien mengisi form') : '');
     const mm = (window.members || []).find(x => String(x.id) === cpmMember) || {};
@@ -15601,7 +15650,7 @@
     const go = {
       pr: () => window.addTaskFor(id), tes: () => window.openCareTests(id), lewat: () => window.workoutOpenAdmin(id, '', '', true), hevy: () => window.hviOpen(id), catatan: () => window.openCareNotes(id),
       sms: () => window.contactClient(id, 'sms'), email: () => window.contactClient(id, 'email'),
-      'wa-latihan': () => window.workoutSummaryWA(id), 'wa-tes': () => window.sendTestResult(id), 'wa-form': () => window.cpHealthRemind(id),
+      aplikasi: () => window.appShareOpen(id), 'wa-latihan': () => window.workoutSummaryWA(id), 'wa-tes': () => window.sendTestResult(id), 'wa-form': () => window.cpHealthRemind(id),
       ubah: () => window.openEditProfileModal(), hapus: () => window.openDeleteConfirmModal(),
       awal: () => window.awalOpen(id), laporan: () => window.reportOpen('admin', id), poster: () => window.posterOpen('kisah', id), tahan: () => window.openHoldSheet(id), kunci: () => window.lockJump()   // Fase AD
     }[k];

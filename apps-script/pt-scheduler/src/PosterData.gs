@@ -48,6 +48,41 @@ function _publicPageFrom_(site) {
   return home;
 }
 
+/**
+ * Aplikasi klien untuk tombol "Kirim aplikasi" di panel dan pesan ke klien baru (2026-12-31, Zan): open = aplikasi klien
+ * coach ini, install = halaman pasang khusus kliennya (platform/tools/build-app.js, installPage), text = isi WhatsApp dengan {nama}.
+ */
+function _clientApp_() {
+  const props = PropertiesService.getScriptProperties();
+  const l = _clientAppFrom_(props.getProperty('SITE_URL') || props.getProperty('PANEL_URL')) || { open: String(RMD_PORTAL_URL || ''), install: '' };
+  l.text = _clientAppText_(l, _coachLang_());
+  return l;
+}
+
+/** Murni: {open, install} dari SITE_URL / PANEL_URL; null = tanpa alamat (pakai alamat portal bawaan). */
+function _clientAppFrom_(site) {
+  const s = String(site || '').trim().replace(/\/+$/, '');
+  const m = s.match(/^https:\/\/(?:(?:app|coach|www)\.)?xnkcoach\.id\/([a-z0-9-]+)$/);
+  if (m) return { open: 'https://app.xnkcoach.id/' + m[1], install: 'https://xnkcoach.id/' + m[1] + '/pasang' };
+  if (/^https:\/\/xnk\.web\.id\/[a-z0-9-]+$/.test(s)) return { open: s + '/klien/', install: '' };
+  if (/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}$/i.test(s)) return { open: s + '/klien/', install: s + '/pasang' };
+  return null;
+}
+
+/** Murni: isi pesan (disetujui Zan 2026-12-31). {nama} diisi _clientAppFill_ / window.appShareText. */
+function _clientAppText_(l, lang) {
+  return (lang === 'en'
+    ? ['Hi {nama}, this is the app for our training together.', 'Open and book: ' + l.open, l.install ? 'Install on your phone: ' + l.install : '', 'Log in with this phone number, no password needed.']
+    : ['Halo Kak {nama}, ini aplikasi untuk latihan bersama saya.', 'Buka dan booking: ' + l.open, l.install ? 'Pasang di HP: ' + l.install : '', 'Masuk cukup dengan nomor WhatsApp ini, tanpa kata sandi.']
+  ).filter(String).join('\n');
+}
+
+/** Murni: nama depan ke dalam pesan; tanpa nama = "Halo Kak,". */
+function _clientAppFill_(text, name) {
+  const n = String(name || '').trim().split(/\s+/)[0];
+  return String(text || '').replace(/ ?\{nama\}/, function() { return n ? ' ' + n : ''; });
+}
+
 /** Murni: hari terakhir poster slot = akhir bulan ketiga sesudah bulan ini. */
 function _posterLastDay_(today) {
   return new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) + POSTER_LIMITS.monthsAhead, 0)).toISOString().slice(0, 10);

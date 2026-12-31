@@ -34,7 +34,7 @@
       if (location.hash || /[?&](pilih|c|d)(=|&|$)/.test(location.search)) return;
       var ls = localStorage, last = JSON.parse(ls.getItem('xnk_app_last') || 'null');
       var key = ':xnk_' + (R === 'klien' ? 'member' : 'admin') + '_token';
-      if (last && last.d === R && C.indexOf(last.s) !== -1 && ls.getItem(last.s + key)) return go(last.s);
+      if (last && last.d === R && C.indexOf(last.s) !== -1 && (last.p || ls.getItem(last.s + key))) return go(last.s);   // p = came from that coach's install page (/<slug>/pasang/)
       var found = [];
       for (var i = 0; i < ls.length; i++) {
         var m = /^([a-z0-9-]+):xnk_(admin|member)_token$/.exec(ls.key(i) || '');

@@ -61,3 +61,5 @@ Way of working, screen rules and approval: the same as in [coachfix/README.md](.
 | GitHub, Supabase, Cloudflare, app signing key | everything else | in place |
 
 Later: [T-3680 reopen where you left, stay logged in](T-3680-reopen.md) (2026-12-25).
+
+[T-3685 send the client app](T-3685-send-client-app.md) (2026-12-31).
