@@ -526,7 +526,11 @@ test('nomor invoice: INV-<tahun>-0001 per akun, urut saat dibuat; tagihan lama d
   delete env.cache['fin:no:v1'];
   env.call('getFinancePage', t, 1, 2026, true);
   const nos = env.call('getBills', t, {}).filter(b => b.date >= '2026').sort((a, b) => a.date < b.date ? -1 : 1).map(b => b.no);
-  assert.deepEqual(nos, nos.map((_, i) => 'INV-2026-' + String(i + 1).padStart(4, '0')));
+  // Nomor mulai lagi dari 0001 tiap tahun, jadi hitung per tahun (tagihan baru bertanggal hari ini, bisa sudah tahun depan).
+  const urut = {};
+  assert.deepEqual(nos, nos.map(n => { const y = n.slice(4, 8); urut[y] = (urut[y] || 0) + 1; return 'INV-' + y + '-' + String(urut[y]).padStart(4, '0'); }));
+  assert.equal(nos[0], 'INV-2026-0001');
+  assert.equal(byTrx(fresh.trxId).no.slice(4, 8), fresh.date.slice(0, 4));
   assert.equal(byTrx('T1').no, 'INV-2025-0001');
   assert.equal(env.callRaw('_finNoFmt_', '2026', 12345), 'INV-2026-12345');
 });
