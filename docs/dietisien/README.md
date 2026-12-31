@@ -10,7 +10,7 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 | 2 | Nutrition diagnosis, calculation method per client, targets, slides for a video call | live for the owner's account since 2026-12-30 (PR 453) |
 | 3 | Meal plan editor (1–7 days), fibre / sodium / sugar, shopping list, PDF | live for the owner's account since 2026-12-31 (PR 455) |
 | 4 | Own foods and recipes, swaps with feedback, menu rules, WhatsApp button for meal photos | live for the owner's account since 2026-12-31 (PR 459) |
-| 5 | Up to 3 goals, check-in form, progress against targets | planned |
+| 5 | Up to 3 goals, check-in form, progress against targets | live for the owner's account since 2026-12-31 (PR 460) |
 | 6 | Nutrition packages, bundles, booking a consultation, the dietitian's pay | planned |
 
 ## Who may do what
@@ -72,7 +72,7 @@ nutritionists may be split off later, so dietitian code stays in its own files a
 - [x] **T-3872** A due check-in stays in Tugas hari ini until it is sent, plus **one** push on the due day (`makan-cek-rutin`; not for held, locked or switched-off clients). The dietitian answers in the app (OK or a short message), the client gets a push (`makan-balas`) and reads it under Makan.
 - [x] **T-3873** Progress next to the targets (`maju`): the bar is the way from the first value to the target, the line on it is where the client should be today.
 - [x] **T-3874** Screens: part `65-tujuan-dan-cek-rutin.part`, theme `47-tujuan-dan-cek-rutin.part`, sheet `#sheet-ptf` (check-in form), prefixes `ptg` / `ptf` / `ptt` / `pts`. Client: Hari ini and Makan. Staff: card Pantau in the Gizi tab (dietitian) and in Rencana gizi (owner, coach).
-- [ ] **T-3875** Owner's OK on the screenshots, merge, engine deploy.
+- [x] **T-3875** Owner's OK on the screenshots, merge (PR 460), engine v73 (31 Dec 2026, owner's account only).
 
 ## Rules for the code
 
