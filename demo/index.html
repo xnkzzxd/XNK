@@ -22870,7 +22870,7 @@ html.big-text .kg-week, html.big-text .kg-g7 { gap: 3px; }
       coach: multi ? String((old && old.coachId) || own || ui.bookCoach || '') : '', date: opts.date || '', time: opts.time || '' });
     if (bkx.date && bkx.time) bkx.i = bkx.steps.indexOf('cek');
     // Fase AE: langkah coach selalu tampil dulu (coach klien sudah terpilih), supaya jadwal semua coach terlihat.
-    bkx.month = (bkx.date || wibParts(new Date()).date).slice(0, 7);
+    bkx.month = (bkx.date || wibParts(new Date()).date).slice(0, 7); bkx.auto = !bkx.date;
     ui.bkOn = true;
     const el = $('bk-screen');
     el.classList.remove('hide');
@@ -22898,10 +22898,10 @@ html.big-text .kg-week, html.big-text .kg-g7 { gap: 3px; }
     bkx.walked = true; bkx.i++; bkDraw();
   };
   window.bkPick = function (kind, v) {
-    if (kind === 'coach') { bkx.coach = String(v); bkx.date = ''; bkx.time = ''; ui.bookCoach = bkx.coach; if (window.refreshOpenSlots) window.refreshOpenSlots(); }
+    if (kind === 'coach') { bkx.coach = String(v); bkx.auto = true; bkx.date = ''; bkx.time = ''; ui.bookCoach = bkx.coach; if (window.refreshOpenSlots) window.refreshOpenSlots(); }
     else if (kind === 'hari') { if (bkx.date !== v) bkx.time = ''; bkx.date = v; }
     else if (kind === 'jam') bkx.time = v;
-    else if (kind === 'bulan') bkx.month = v;
+    else if (kind === 'bulan') { bkx.month = v; bkx.auto = false; }
     else if (kind === 'ulang') bkx.repeat = !bkx.repeat;
     bkDraw();
   };
@@ -22910,6 +22910,8 @@ html.big-text .kg-week, html.big-text .kg-g7 { gap: 3px; }
     if (!dates.length) return '<div class="card">' + skel(3, true) + '</div>';
     const first = dates[0].slice(0, 7), last = dates[dates.length - 1].slice(0, 7);
     if (bkx.month < first) bkx.month = first; if (bkx.month > last) bkx.month = last;
+    // akhir bulan: bulan ini tak punya jam kosong lagi, jadi langsung buka bulan pertama yang punya
+    if (bkx.auto && !bkx.date) { const open = dates.find(k => k.slice(0, 7) >= bkx.month && bkFreeHours(k).length); if (open) bkx.month = open.slice(0, 7); }
     const y = Number(bkx.month.slice(0, 4)), m = Number(bkx.month.slice(5, 7));
     const step = d => { const x = new Date(y, m - 1 + d, 1); return x.getFullYear() + '-' + pad(x.getMonth() + 1); };
     const nav = (d, label, ic) => { const to = step(d), ok = to >= first && to <= last; return '<button type="button" class="icon-btn plain"' + (ok ? ' onclick="window.bkPick(\'bulan\',\'' + to + '\')"' : ' disabled') + ' aria-label="' + label + '">' + icon(ic) + '</button>'; };
