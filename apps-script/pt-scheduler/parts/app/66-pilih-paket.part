@@ -208,7 +208,7 @@
     } else if (g) html += '<p class="li-sub" style="margin-top:8px">Berakhir ' + h(day(g.sampai)) + '</p>';
     const dn = g ? g.dietitianName : wait ? r.dietitianName : '', dw = (window.pubDiet || []).find(x => x.id === (g ? g.dietitianId : wait ? r.dietitianId : ''));
     if (dn) html += '<div class="bp-gz-w">' + avatar(dw && dw.photo, dn, 'sm') + '<span>' + h(dn) + '</span></div>';
-    return html + '<div class="nx-actions">' + (wait ? '<button type="button" class="btn btn-on-ink" onclick="window.renewResend()">' + icon('message-circle') + 'Kirim ulang WA</button>'
+    return html + '<div class="nx-actions">' + (kgCanBook() ? '<button type="button" class="btn btn-on-ink-ghost" onclick="window.kgOpen(\'\')">' + icon('calendar-plus') + 'Konsultasi</button>' : '') + (wait ? '<button type="button" class="btn btn-on-ink" onclick="window.renewResend()">' + icon('message-circle') + 'Kirim ulang WA</button>'
       : '<button type="button" class="btn btn-on-ink" id="pack-gizi-renew" onclick="window.openRenewSheet(\'\',\'gizi\')">' + icon('repeat') + (g ? 'Perpanjang' : 'Pilih paket') + '</button>') + '</div></section>';
   }
   // 7 hari sesudah paket gizi berakhir: rencana makan dari dietisien masih tampil, dengan tombol perpanjang.
@@ -334,5 +334,3 @@
     adminCall.apply(null, [fn].concat(args)).then(function (r) { done(); gpkTake(id, r); window.closeModal(); window.showToast(ok); },
       function (err) { done(); const e = $('gpk-err'); if (e) e.textContent = waitErr(err); });
   }
-})();
-</script>

@@ -99,6 +99,7 @@
     }
     html += '</section>';
     }
+    html += '<div id="pub-konsul">' + kgMineCard() + '</div>';   // Fase AT: konsultasi berikutnya
     html += window.myHoldCardHtml();   // Fase AD1: cuti / permintaan cuti
     html += window.kabarCardHtml();   // Fase AS: tawaran pengingat (hilang sesudah dijawab)
     // Desktop (Fase Y): kartu nilai sesi pindah ke kolom kanan supaya dua kolom sama tinggi (tanpa ruang kosong besar).
@@ -230,7 +231,7 @@
     const tile = (kind, ic, title, sub, ink) => '<button type="button" class="px-tile' + (ink ? ' ink' : '') + '" onclick="window.clientQuick(\'' + kind + '\')">' + icon(ic) + '<b>' + h(title) + '</b><span>' + h(sub) + '</span></button>';
     setHTML('quick-client-body', '<div class="px-tiles">' +
       (bpGiziOnly() ? '' : tile('booking', 'calendar-plus', 'Booking sesi', total ? 'Sisa ' + rem + ' sesi' : 'Pilih hari dan jam', true)) +
-      tile('workout', 'dumbbell', 'Mulai latihan', w && w.next ? 'Berikutnya: ' + w.next : 'Rutinitas atau kosong') +
+      kgPlusTile() + tile('workout', 'dumbbell', 'Mulai latihan', w && w.next ? 'Berikutnya: ' + w.next : 'Rutinitas atau kosong') +
       (nutTabOn() ? tile('food', 'utensils', 'Catat makan', t && t.ok ? 'Sisa ' + Math.max(0, Math.round(t.kal - eaten)) + ' kkal' : 'Buku harian makan') : '') +
       tile('measure', 'scale', 'Catat ukuran', 'Berat dan lingkar badan') + '</div>' +
       '<button type="button" class="btn btn-ghost btn-block" style="margin-top:12px" onclick="window.clientQuick(\'past\')">' + icon('calendar-check') + 'Catat latihan yang lewat</button>');
@@ -360,7 +361,7 @@
     const mine = window.schedules.filter(s => String(s.memberId) === String(me.id));
     const up = mine.filter(s => !isDone(s) && new Date(s.end || s.start) > new Date()).sort(byStart);
     const past = mine.filter(s => up.indexOf(s) === -1).sort((a, b) => new Date(b.start) - new Date(a.start));
-    return '<div class="card"><div class="px-sec" style="margin-bottom:8px"><h3>Mendatang</h3><span>' + up.length + ' sesi</span></div>' +
+    return kgMineList() + '<div class="card"><div class="px-sec" style="margin-bottom:8px"><h3>Mendatang</h3><span>' + up.length + ' sesi</span></div>' +
       (up.length ? '<div class="list" id="pub-upcoming-list">' + up.map(memberSessionRow).join('') + '</div>' : '<p class="li-sub">Belum ada jadwal mendatang.</p>') + '</div>' +
       '<div class="card"><div class="px-sec" style="margin-bottom:8px"><h3>Selesai</h3><span>' + past.length + ' sesi</span></div>' +
       (past.length ? '<div class="list" id="pub-sched-history">' + past.slice(0, 8).map(memberSessionRow).join('') + '</div>' : '<p class="li-sub">Riwayat sesi muncul di sini.</p>') + '</div>';

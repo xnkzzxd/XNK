@@ -133,5 +133,8 @@
  "Waktunya cek rutin, sekitar 1 menit": "Time for your check-in, about 1 minute",
  "{} mengirim cek rutin": "{} sent a check-in",
  "Paket gizi aktif": "Nutrition package active",
- "Paket gizi sudah aktif sampai {} {}": "Your nutrition package is active until {} {}"
+ "Paket gizi sudah aktif sampai {} {}": "Your nutrition package is active until {} {}",
+ "Konsultasi jam {}": "Consultation at {}",
+ "Konsultasi besok jam {}": "Consultation tomorrow at {}",
+ "{} konsultasi besok": "{} consultations tomorrow"
 }

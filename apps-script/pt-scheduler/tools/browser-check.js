@@ -1056,7 +1056,7 @@ async function contrastReport(page) {
       await page.reload(); await wait(page, 1800);
       const tabs = () => page.evaluate(() => Array.from(document.querySelectorAll(window.innerWidth < 768 ? '#tabbar button' : '#sidebar button')).filter(b => b.getClientRects().length).map(b => b.textContent.trim()).filter(t => t && t !== 'Keluar').join('|'));
       const home = await page.evaluate(() => ({ view: window.currentView, todo: Array.from(document.querySelectorAll('.gzh-t[data-t]')).map(b => b.dataset.t).join() }));
-      check(home.view === 'dashboard' && home.todo === 'isi' && /Dashboard\|Klien\|Menu\|Profil/.test(await tabs()), label + ': the dietitian lands on a Dashboard with the form to check, and has four pages');
+      check(home.view === 'dashboard' && home.todo === 'isi' && /Dashboard\|Jadwal\|Klien\|Menu\|Profil/.test(await tabs()), label + ': the dietitian lands on a Dashboard with the form to check, and has five pages');
       await fits(page, 'dietitian Dashboard'); await shot(page, 'dietisien-dashboard-' + label);
       await page.click('.gzh-t[data-t="isi"]'); await wait(page, 1500);
       check(await visible(page, '#sheet-ag') || await visible(page, '#sheet-agv'), label + ': the task opens the assessment');
@@ -1072,6 +1072,23 @@ async function contrastReport(page) {
       await page.evaluate(() => window.navigate('gizi-me')); await wait(page);
       check(/Sinta|Dietisien/.test(await page.textContent('#view-gizi-me')) && await visible(page, '#gzp-out'), label + ': Profil shows the dietitian and Keluar');
       await fits(page, 'dietitian Profil');
+      // Jadwal (T-3886): atur jam, booking klien, selesai.
+      await page.evaluate(() => window.navigate('gizi-jadwal')); await wait(page);
+      await page.click('#view-gizi-jadwal .kg-set'); await wait(page);
+      for (const d of [0, 1, 2, 3, 4, 5, 6]) await page.evaluate(k => window.kgaDay(k), d);
+      const kgSmall = await page.evaluate(() => Array.from(document.querySelectorAll('#sheet-kga button, #sheet-kga select, #sheet-kga input')).filter(b => { const r = b.getBoundingClientRect(); return r.width && (r.height < 43.5 || r.width < 40); }).length);
+      check(!kgSmall, label + ': consultation hours: every control is at least 44 px');
+      await fits(page, 'consultation hours'); await page.click('#kga-ok'); await wait(page, 900);
+      check(/link Google Meet/.test(await page.textContent('#toast-msg')) && await visible(page, '#sheet-kga'), label + ': online hours need a Meet link, and the sheet stays open');
+      await page.fill('#kga-body input[type=url]', 'meet.google.com/abc-defg-hij'); await page.click('#kga-ok'); await wait(page, 1200);
+      check(!(await page.locator('#view-gizi-jadwal .kg-set').count()) && !(await visible(page, '#sheet-kga')), label + ': hours saved, Jadwal is open for booking');
+      await page.click('#view-gizi-jadwal .kg-ib.ink'); await wait(page);
+      await page.locator('#gzx-body .gzh-r').first().click(); await wait(page, 1200);
+      await page.locator('.kg-hr button:not([disabled])').first().click(); await fits(page, 'consultation booking');
+      await page.click('#kg-ok'); await wait(page, 1200);
+      check(env.sheet('KonsulGizi').rows.length === 2 && await page.locator(vp.width < 900 ? '.kg-dl.on .kg-r' : '.kg-ev').count() === 1, label + ': the dietitian books a consultation and sees it in Jadwal');
+      await fits(page, 'dietitian Jadwal'); await shot(page, 'dietisien-jadwal-' + label);
+      env.sheet('KonsulGizi').rows.splice(1);
       await page.evaluate(() => window.navigate('finance')); await wait(page);
       check((await page.evaluate(() => window.currentView)) === 'dashboard', label + ': a page of the owner sends the dietitian to the Dashboard');
       await page.evaluate(() => window.navigate('clients')); await wait(page);

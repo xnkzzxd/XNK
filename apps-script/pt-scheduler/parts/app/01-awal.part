@@ -1044,7 +1044,7 @@
     const layer = $('sheet-layer');
     if (!layer || layer.classList.contains('hide')) return;
     // Lembar cari gerakan dari editor program: tutup/back kembali ke lembar program (isi form tetap).
-    if (ui.sheetReturn && ui.sheetOn && ['ex-search', 'sheet-prog', 'sheet-ukur', 'sheet-reviews', 'sheet-rv-item', 'sheet-fin-lunas', 'sheet-fin-cek', 'sheet-fin-rt', 'sheet-fin-expense'].some(function (k) { const x = $(k); return x && !x.classList.contains('hide'); })) { const r = ui.sheetReturn; ui.sheetReturn = ''; openSheet(r); if (r === 'sheet-fin-job') frSheetDraw(); return; }
+    if (ui.sheetReturn && ui.sheetOn && ['ex-search', 'sheet-prog', 'sheet-ukur', 'sheet-reviews', 'sheet-rv-item', 'sheet-fin-lunas', 'sheet-fin-cek', 'sheet-fin-rt', 'sheet-fin-expense', 'sheet-kg', 'sheet-kga'].some(function (k) { const x = $(k); return x && !x.classList.contains('hide'); })) { const r = ui.sheetReturn; ui.sheetReturn = ''; openSheet(r); if (r === 'sheet-fin-job') frSheetDraw(); return; }
     ui.sheetReturn = '';
     layer.classList.remove('open');
     ui.sheetOn = false;
@@ -1261,9 +1261,10 @@
       ['clients', 'users', 'Klien'],
       ['coaches', 'dumbbell', 'Coach']
     ],
-    // Fase AT (T-3851): login dietisien. Jadwal dan Keuangan menyusul bersama booking konsultasi (gelombang 6).
+    // Fase AT (T-3851): login dietisien. Jadwal = konsultasi (part 67); Keuangan menyusul.
     gizi: [
       ['dashboard', 'layout-dashboard', 'Dashboard'],
+      ['gizi-jadwal', 'calendar-days', 'Jadwal'],
       ['clients', 'users', 'Klien'],
       ['gizi-menu', 'utensils', 'Menu'],
       ['gizi-me', 'user-round', 'Profil']
@@ -1301,7 +1302,7 @@
   }
   window.pubParent = pubParent;
   const TITLES = {
-    'dashboard': 'Dashboard', 'calendar': 'Jadwal', 'clients': 'Klien', 'coaches': 'Coach', 'finance': 'Keuangan', 'settings': 'Pengaturan', 'content': 'Konten', 'gizi-menu': 'Menu', 'gizi-me': 'Profil',
+    'dashboard': 'Dashboard', 'calendar': 'Jadwal', 'clients': 'Klien', 'coaches': 'Coach', 'finance': 'Keuangan', 'settings': 'Pengaturan', 'content': 'Konten', 'gizi-menu': 'Menu', 'gizi-jadwal': 'Jadwal', 'gizi-me': 'Profil',
     'public-login': 'Masuk member', 'public-dashboard': 'Hari ini', 'public-catalog': 'Paket', 'public-coaches': 'Coach',
     'public-progress': 'Progres', 'public-program': 'Latihan', 'public-info': 'Info & Tips', 'public-more': 'Saya', 'public-share': 'Kartu saya',
     'public-food': 'Makan', 'public-plan': 'Rencana makan', 'public-pack': 'Paket saya'
@@ -1362,8 +1363,8 @@
     const fab = ui.mode === 'admin'
       ? '<button type="button" class="tab-fab" id="client-booking-fab" onclick="window.openSheet(\'sheet-quick\')" aria-label="Tambah cepat">' + icon('plus') + '</button>'
       : '<button type="button" class="tab-fab" id="client-booking-fab" onclick="window.clientPlus()" aria-label="Booking atau mulai latihan">' + icon('plus') + '</button>';
-    const gz = ui.mode === 'admin' && window.isGizi();   // dietisien: empat tab tanpa tombol + (belum ada booking)
-    setHTML('tabbar', tab(t[0]) + tab(t[1]) + (gz ? '' : fab) + tab(t[2]) + tab(t[3]));
+    const gz = ui.mode === 'admin' && window.isGizi();   // dietisien: lima tab tanpa tombol + (tambah konsultasi ada di Jadwal)
+    setHTML('tabbar', tab(t[0]) + tab(t[1]) + (gz ? '' : fab) + tab(t[2]) + tab(t[3]) + (gz ? tab(t[4]) : ''));
     renderTopbarActions();
     renderThemeSeg();
     finTiles();

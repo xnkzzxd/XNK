@@ -52,13 +52,13 @@ var PUSH_DAY_MAX = 6;   // ringkasan sesi coach: paling banyak enam baris
 
 function _pushGroupOf_(kind) {
   kind = String(kind);
-  if (kind.indexOf('sesi-') === 0) return 'sesi';
+  if (kind.indexOf('sesi-') === 0 || kind.indexOf('konsul-') === 0) return 'sesi';
   if (kind.indexOf('makan-') === 0) return 'makan';
   if (kind.indexOf('tagihan-') === 0) return 'tagihan';   // Keuangan Gelombang 4: tagihan-baru, tagihan-ingat
   return kind;   // pr, perpanjangan
 }
 
-function _pushGroupsFor_(role) { return role === 'admin' ? _notifAdminGroups_() : _kabarOn_() ? PUSH_GROUPS_KABAR : PUSH_GROUPS_MEMBER; }
+function _pushGroupsFor_(role) { return role === 'admin' ? _notifAdminGroups_() : role === 'gizi' ? ['sesi'] : _kabarOn_() ? PUSH_GROUPS_KABAR : PUSH_GROUPS_MEMBER; }
 
 function _pushFirst_(name) {
   var s = String(name || '').trim().split(/\s+/)[0] || '';
@@ -187,10 +187,12 @@ function setMyPushPrefs(memberToken, endpoint, off) { var m = requireMember_(mem
 
 // ---- fungsi publik: coach (admin) --------------------------------------------
 
-function getAdminPushStatus(token, endpoint) { requireAdmin_(token); return _pushStatus_('admin', 'admin', endpoint); }
-function saveAdminPush(token, sub, label, lang) { requireAdmin_(token); return _pushSave_('admin', 'admin', sub, label, lang); }
-function removeAdminPush(token, endpoint) { requireAdmin_(token); return _pushRemove_('admin', 'admin', endpoint); }
-function setAdminPushPrefs(token, endpoint, off) { requireAdmin_(token); return _pushPrefs_('admin', 'admin', endpoint, off); }
+/** Perangkat panel: pemilik dan coach berbagi 'admin'; dietisien punya perangkatnya sendiri (Fase AT, target 'g:<ID>'). */
+function _pushAdm_() { var g = _scopeGizi_(); return g ? { role: 'gizi', id: g } : { role: 'admin', id: 'admin' }; }
+function getAdminPushStatus(token, endpoint) { requireAdmin_(token); var o = _pushAdm_(); return _pushStatus_(o.role, o.id, endpoint); }
+function saveAdminPush(token, sub, label, lang) { requireAdmin_(token); var o = _pushAdm_(); return _pushSave_(o.role, o.id, sub, label, lang); }
+function removeAdminPush(token, endpoint) { requireAdmin_(token); var o = _pushAdm_(); return _pushRemove_(o.role, o.id, endpoint); }
+function setAdminPushPrefs(token, endpoint, off) { requireAdmin_(token); var o = _pushAdm_(); return _pushPrefs_(o.role, o.id, endpoint, off); }
 
 // ---- perencana (murni di sebagian besar) ---------------------------------------
 
@@ -295,7 +297,7 @@ function _pushPlanMessages_(now) {
   var kabar = _kabarOn_();   // Fase AS: sesi dan makan untuk klien dari _kabarPlan_ (KabarKlien.gs); ringkasan coach tetap di sini
   if (kabar) needPools = _pushDue_(parts, hPr);
   if (typeof _finPushPlan_ === 'function') msgs = msgs.concat(_finPushPlan_(now, parts));   // Keuangan Gelombang 4
-  msgs = msgs.concat(_ptgPushPlan_(parts));   // Fase AT: cek rutin gizi
+  msgs = msgs.concat(_ptgPushPlan_(parts), _kgPushPlan_(now, parts));   // Fase AT: cek rutin gizi, konsultasi
   if (!needSesi && !needPools) return msgs;
   var slotOf = function(h) { return parts.date + 'T' + ('0' + h).slice(-2); };
   if (needSesi) {
@@ -336,7 +338,7 @@ function _pushEnqueue_(msgs, subs) {
     var group = _pushGroupOf_(m.kind);
     var after = m.quiet ? _notifSendAfter_(now, m, m.quiet === 'klien' ? KABAR_QUIET : null) : 0;   // jam tenang: hanya pemberitahuan coach seketika (Notif.gs)
     subs.forEach(function(s) {
-      if (m.target === 'admin' ? s.role !== 'admin' : (s.role !== 'member' || 'm:' + s.memberId !== m.target)) return;
+      if (m.target === 'admin' ? s.role !== 'admin' : ({ member: 'm:', gizi: 'g:' }[s.role] || '-') + s.memberId !== m.target) return;
       if (m.onlySub && s.id !== m.onlySub) return;
       if (s.off.indexOf(group) !== -1) return;
       var key = m.kind + '|' + m.slot + '|' + s.id;

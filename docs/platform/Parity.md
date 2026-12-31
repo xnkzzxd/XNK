@@ -13,7 +13,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `fetch` | `UrlFetchApp` is not available on the engine: each function that reaches it has its own verdict below. |
 | `library` | Hub coaches run the **Library build**, where `xnk-library/tools/build-lib.js` rewrites 57 places in `src` (their brand instead of "XNK", their own site address, no owner WhatsApp number or Form reviews, `LOCK_DEFAULT_ON = true`, "Didukung XNK"). T-3188: the engine runs that same build for a coach with prop `XNK_BUILD=lib` (`out/worker-lib.js`, loaded on that coach's first call), so a moved hub coach keeps every Library answer; CI runs the whole suite on it (`check-compat.js` with `XNK_ENGINE=1`). The page-side swaps come with their static build (T-3171). |
 
-**372 functions: 343 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
+**379 functions: 350 ok, 14 changed, 15 dropped.** "Reaches" lists the pieces a function can reach through any call (an upper bound).
 
 | Function | Kind | Reaches | Verdict | Note |
 | --- | --- | --- | --- | --- |
@@ -34,6 +34,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `archiveFinanceItem` | admin |  | ok |  |
 | `assignClientsToCoach` | admin |  | ok |  |
 | `assignUnassignedToSelf` | admin |  | ok |  |
+| `bookMyConsult` | member | fetch | ok | As replyNutCheckin: `_pushKick_` (push after a consultation is booked, moved or cancelled, Fase AT) is a no-op on the engine. |
 | `bulkFinanceBills` | admin |  | ok |  |
 | `cancelMyCoachChange` | member |  | ok |  |
 | `cancelMyDeletion` | member | telegram | ok | Alerts by email / push. |
@@ -110,6 +111,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `getCoachStatus` | public |  | ok |  |
 | `getCoaches` | public | openById | ok | Form reviews from the copied sheet. |
 | `getCoachesAdmin` | admin |  | ok |  |
+| `getConsultSlots` | admin |  | ok |  |
 | `getContentAdmin` | admin |  | ok |  |
 | `getExpenses` | admin |  | ok |  |
 | `getFinanceCategories` | admin |  | ok |  |
@@ -136,6 +138,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `getMyBills` | member |  | ok |  |
 | `getMyClassGroup` | member |  | ok |  |
 | `getMyCoach` | member | openById | ok | Form reviews from the copied sheet. |
+| `getMyConsultSlots` | member |  | ok |  |
 | `getMyContent` | member |  | ok |  |
 | `getMyDataVer` | member |  | ok |  |
 | `getMyFoodLog` | member |  | ok |  |
@@ -233,6 +236,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `migrateSplitMembersData` | owner |  | dropped | One-off editor migration from 2025; data arrives migrated. |
 | `moveExport` | public | drive, openById, trigger | changed | Old Apps Script only: the engine's `_import` calls it on the coach's old project (T-3125). |
 | `moveFiles` | public | drive, openById | changed | Old Apps Script only: the engine's `_files` calls it (T-3125b). |
+| `moveMyConsult` | member | fetch | ok | As replyNutCheckin: `_pushKick_` (push after a consultation is booked, moved or cancelled, Fase AT) is a no-op on the engine. |
 | `movePushBack` | public | trigger | changed | Old Apps Script only: switches the nightly copy back on from Supabase (PR 286). |
 | `passkeyLogin` | public |  | ok |  |
 | `pertahankanWABaru` | owner |  | dropped | One-off editor fix of WhatsApp numbers. |
@@ -279,9 +283,11 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `saveCoachShare` | admin |  | ok |  |
 | `saveCoachTargets` | admin |  | ok |  |
 | `saveCoachTour` | admin |  | ok |  |
+| `saveConsult` | admin | fetch | ok | As replyNutCheckin: `_pushKick_` (push after a consultation is booked, moved or cancelled, Fase AT) is a no-op on the engine. |
 | `saveContent` | admin |  | ok |  |
 | `saveDashLayout` | admin |  | ok |  |
 | `saveDietitian` | admin |  | ok |  |
+| `saveDietitianHours` | admin |  | ok |  |
 | `saveExerciseAlias` | admin |  | ok |  |
 | `saveExerciseNote` | admin |  | ok |  |
 | `saveExpense` | admin |  | ok |  |
@@ -333,6 +339,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `setCoachOrder` | admin |  | ok |  |
 | `setCoachPin` | admin |  | ok |  |
 | `setCoachTimeZone` | admin |  | ok |  |
+| `setConsultStatus` | admin | fetch | ok | As replyNutCheckin: `_pushKick_` (push after a consultation is booked, moved or cancelled, Fase AT) is a no-op on the engine. |
 | `setDietitianActive` | admin |  | ok |  |
 | `setExerciseSwapLock` | admin |  | ok |  |
 | `setFormOk` | admin |  | ok |  |
