@@ -509,25 +509,25 @@ function _nutAllowed_(ids, opts, noFried) {
   const ban = opts.pantangan || [];
   const maxH = opts.anggaran === 'hemat' ? 1 : opts.anggaran === 'bebas' ? 3 : 2;
   const base = ids.filter(function(id) {
-    const f = NUT_FOODS[id];
+    const f = _nutF_(id);
     if (!f) return false;
     if (f.a.some(function(a) { return ban.indexOf(a) !== -1; })) return false;
     if (ban.indexOf('laktosa') !== -1 && f.lak) return false;
     if (noFried && /goreng/i.test(f.n)) return false;
     return true;
   });
-  const cheap = base.filter(function(id) { return NUT_FOODS[id].h <= maxH; });
+  const cheap = base.filter(function(id) { return _nutF_(id).h <= maxH; });
   return cheap.length ? cheap : base;      // anggaran terlalu ketat: longgarkan dulu daripada tanpa pilihan
 }
 
 function _nutPortion_(id, gram) {
-  const f = NUT_FOODS[id], por = f.por[0];
+  const f = _nutF_(id), por = f.por[0];
   const n = Math.round(gram / por[1] * 2) / 2;
   return { porsi: n, porsiNama: por[0], porsiGram: por[1] };
 }
 
 function _nutItem_(id, slot, gram) {
-  const f = NUT_FOODS[id], x = gram / 100, r1 = function(v) { return Math.round(v * 10) / 10; };
+  const f = _nutF_(id), x = gram / 100, r1 = function(v) { return Math.round(v * 10) / 10; };
   const it = Object.assign({ id: id, n: f.n, slot: slot, gram: Math.round(gram), kal: Math.round(f.kal * x), p: r1(f.p * x), l: r1(f.l * x), k: r1(f.k * x), e: f.e }, _nutPortion_(id, gram));
   if (f.b) it.b = f.b;   // resep: daftar bahan per porsi (dihitung dari TKPI/panganku)
   return it;
@@ -535,12 +535,12 @@ function _nutItem_(id, slot, gram) {
 
 /** Murni: dua bahan (karbo c, protein p) agar total kalori dan protein sebuah makan tepat. Mengembalikan gram atau null. */
 function _nutSolvePair_(cId, pId, kcal, prot) {
-  const c = NUT_FOODS[cId], p = NUT_FOODS[pId];
+  const c = _nutF_(cId), p = _nutF_(pId);
   const a = c.kal / 100, b = p.kal / 100, d = c.p / 100, e = p.p / 100;
   const det = a * e - b * d;
   if (Math.abs(det) < 1e-6) return null;
   const gC = (kcal * e - b * prot) / det, gP = (a * prot - d * kcal) / det;
-  const inRange = function(id, g, max) { const base = NUT_FOODS[id].por[0][1]; return g >= base * NUT_MENU.portionMin && g <= base * max; };
+  const inRange = function(id, g, max) { const base = _nutF_(id).por[0][1]; return g >= base * NUT_MENU.portionMin && g <= base * max; };
   return { gC: gC, gP: gP, ok: inRange(cId, gC, NUT_MENU.portionMax) && inRange(pId, gP, NUT_MENU.portionMax),
            natural: inRange(cId, gC, NUT_MENU.portionNatural) && inRange(pId, gP, NUT_MENU.portionNatural) };
 }
@@ -570,7 +570,7 @@ function _nutMix_(str) {
 }
 
 function _nutTagged_(id, tag) {
-  const f = NUT_FOODS[id];
+  const f = _nutF_(id);
   return !!f && ((f.t || []).indexOf(tag) !== -1 || (tag === 'goreng' && /goreng/i.test(f.n)));
 }
 
@@ -597,24 +597,26 @@ function _nutWeekAdd_(week, menu) {
  */
 function _nutPackOk_(pk, day, week, opts, level) {
   const ban = opts.pantangan || [], maxH = opts.anggaran === 'hemat' ? 1 : opts.anggaran === 'bebas' ? 3 : 2;
-  const foods = pk.items.map(function(it) { return NUT_FOODS[it[0]]; });
+  const foods = pk.items.map(function(it) { return _nutF_(it[0]); });
   if (foods.some(function(f) { return !f || f.a.some(function(a) { return ban.indexOf(a) !== -1; }) || (ban.indexOf('laktosa') !== -1 && f.lak); })) return false;
   if (day.packs[pk.id]) return false;
   if (!_nutGayaOk_(pk, opts.gaya)) return false;
   const has = function(t) { return pk.t.indexOf(t) !== -1; };
-  if (has('santan') && day.santan >= NUT_LIMITS.santanDay) return false;
-  if (has('goreng') && day.goreng >= NUT_LIMITS.gorengDay) return false;
+  const L = opts.limits || NUT_LIMITS;   // Fase AT: aturan menu per klien (_rmLimits_)
+  if (has('santan') && day.santan >= L.santanDay) return false;
+  if (has('goreng') && day.goreng >= L.gorengDay) return false;
+  if (has('asin') && L.asinDay <= 1) return false;
   if (level >= 3) return true;
   if (day.bases[pk.base] && pk.w !== 'camilan') return false;
-  if (has('asin') && day.asin >= NUT_LIMITS.asinDay - 1) return false;
+  if (has('asin') && day.asin >= L.asinDay - 1) return false;
   if (level >= 2) return true;
-  const santanWeek = opts.santanWeek || NUT_LIMITS.santanWeek;
+  const santanWeek = opts.santanWeek == null ? L.santanWeek : opts.santanWeek;
   if (has('santan') && week.santan + day.santan >= santanWeek) return false;
-  if (has('goreng') && week.goreng + day.goreng >= NUT_LIMITS.gorengWeek) return false;
-  if ((week.pack[pk.id] || 0) >= (pk.w === 'utama' ? NUT_LIMITS.packWeekUtama : NUT_LIMITS.packWeekLain)) return false;
+  if (has('goreng') && week.goreng + day.goreng >= L.gorengWeek) return false;
+  if ((week.pack[pk.id] || 0) >= (pk.w === 'utama' ? L.packWeekUtama : L.packWeekLain)) return false;
   if (foods.some(function(f) { return f.h > maxH; })) return false;
   if (level >= 1) return true;
-  if (pk.w === 'utama' && (week.base[pk.base] || 0) + (day.bases[pk.base] || 0) >= NUT_LIMITS.baseWeek) return false;
+  if (pk.w === 'utama' && (week.base[pk.base] || 0) + (day.bases[pk.base] || 0) >= L.baseWeek) return false;
   return true;
 }
 
@@ -626,11 +628,11 @@ function _nutPackMeal_(pk, kcal, prot) {
     if (it[1] === 'karbo') cId = it[0]; else if (it[1] === 'protein') pId = it[0];
     else fixed.push(_nutItem_(it[0], it[1], it[2]));
   });
-  const fixK = fixed.reduce(function(s, i) { return s + NUT_FOODS[i.id].kal * i.gram / 100; }, 0);
-  const fixP = fixed.reduce(function(s, i) { return s + NUT_FOODS[i.id].p * i.gram / 100; }, 0);
+  const fixK = fixed.reduce(function(s, i) { return s + _nutF_(i.id).kal * i.gram / 100; }, 0);
+  const fixP = fixed.reduce(function(s, i) { return s + _nutF_(i.id).p * i.gram / 100; }, 0);
   const s = _nutSolvePair_(cId, pId, kcal - fixK, prot - fixP);
   if (!s) return null;
-  const bC = NUT_FOODS[cId].por[0][1], bP = NUT_FOODS[pId].por[0][1];
+  const bC = _nutF_(cId).por[0][1], bP = _nutF_(pId).por[0][1];
   const gC = Math.max(bC * NUT_MENU.portionMin, Math.min(bC * NUT_MENU.portionMax, s.gC)), gP = Math.max(bP * NUT_MENU.portionMin, Math.min(bP * NUT_MENU.portionMax, s.gP));
   const items = [_nutItem_(cId, 'karbo', gC), _nutItem_(pId, 'protein', gP)].concat(fixed);
   // Porsi wajar untuk paket: lauk ≤ 2 porsi, karbo ≤ 2,5 porsi (sup/bakso tidak jadi 3 mangkuk); masih boleh sampai 3,5 porsi.
@@ -683,7 +685,7 @@ function _nutPickPack_(key, kcal, prot, day, week, opts) {
 function _nutMenu_(target, opts) {
   opts = Object.assign({}, opts || {});
   const risk = (target.warnings || []).indexOf('penyakit') !== -1 || target.goal === 'turun';
-  if (!opts.santanWeek && risk) opts.santanWeek = NUT_LIMITS.santanWeekRisk;
+  if (opts.santanWeek == null && risk) opts.santanWeek = (opts.limits || NUT_LIMITS).santanWeekRisk;
   const week = opts.week || _nutWeekNew_();
   const kalDay = target.kal * (opts.dayFactor || 1), protDay = target.protein;
   const shares = _nutShares_(opts);
@@ -720,13 +722,13 @@ function _nutLooseMeal_(sh, kcal, prot, opts, day) {
   const pick = function(list, salt) { const a = _nutAllowed_(list, opts); return a.length ? a[_nutHash_(opts.seed + key + salt) % a.length] : null; };
   const vegId = withVeg ? pick(NUT_SLOTS.sayur, 'v') : null, fruitId = withFruit ? pick(NUT_SLOTS.buah, 'f') : null;
   const fixed = [];
-  if (vegId) fixed.push(_nutItem_(vegId, 'sayur', NUT_FOODS[vegId].por[0][1]));
-  if (fruitId) fixed.push(_nutItem_(fruitId, 'buah', NUT_FOODS[fruitId].por[0][1]));
-  const fixK = fixed.reduce(function(s, i) { return s + NUT_FOODS[i.id].kal * i.gram / 100; }, 0);
-  const fixP = fixed.reduce(function(s, i) { return s + NUT_FOODS[i.id].p * i.gram / 100; }, 0);
+  if (vegId) fixed.push(_nutItem_(vegId, 'sayur', _nutF_(vegId).por[0][1]));
+  if (fruitId) fixed.push(_nutItem_(fruitId, 'buah', _nutF_(fruitId).por[0][1]));
+  const fixK = fixed.reduce(function(s, i) { return s + _nutF_(i.id).kal * i.gram / 100; }, 0);
+  const fixP = fixed.reduce(function(s, i) { return s + _nutF_(i.id).p * i.gram / 100; }, 0);
   const cands = _nutAllowed_(NUT_SLOTS.karbo[first ? 'sarapan' : 'utama'], opts);
-  const pList = _nutAllowed_(NUT_SLOTS.protein[first ? 'sarapan' : 'utama'], opts, day.goreng >= NUT_LIMITS.gorengDay)
-    .filter(function(id) { return !(day.santan >= NUT_LIMITS.santanDay && _nutTagged_(id, 'santan')); });
+  const pList = _nutAllowed_(NUT_SLOTS.protein[first ? 'sarapan' : 'utama'], opts, day.goreng >= (opts.limits || NUT_LIMITS).gorengDay)
+    .filter(function(id) { return !(day.santan >= (opts.limits || NUT_LIMITS).santanDay && _nutTagged_(id, 'santan')); });
   const feasible = [], natural = [];
   let best = null;
   cands.forEach(function(cId) {
@@ -735,7 +737,7 @@ function _nutLooseMeal_(sh, kcal, prot, opts, day) {
       if (!s) return;
       if (s.ok) { const pair = { c: cId, p: pId, gC: s.gC, gP: s.gP }; feasible.push(pair); if (s.natural) natural.push(pair); }
       else {
-        const bC = NUT_FOODS[cId].por[0][1], bP = NUT_FOODS[pId].por[0][1];
+        const bC = _nutF_(cId).por[0][1], bP = _nutF_(pId).por[0][1];
         const gC = Math.max(bC * NUT_MENU.portionMin, Math.min(bC * NUT_MENU.portionMax, s.gC)), gP = Math.max(bP * NUT_MENU.portionMin, Math.min(bP * NUT_MENU.portionMax, s.gP));
         const err = Math.abs(gC - s.gC) / bC + Math.abs(gP - s.gP) / bP;
         if (!best || err < best.err) best = { c: cId, p: pId, gC: gC, gP: gP, err: err };
@@ -780,10 +782,10 @@ function _nutFitDay_(meals, kalDay, protDay) {
   const all = function() { return [].concat.apply([], meals.map(function(m) { return m.items; })); };
   const rescale = function(slot, delta, per) {          // delta dalam kkal (slot karbo) atau gram protein (slot protein)
     const its = all().filter(function(i) { return i.slot === slot; });
-    const base = its.reduce(function(a, i) { return a + (per === 'kal' ? NUT_FOODS[i.id].kal : NUT_FOODS[i.id].p) * i.gram / 100; }, 0);
+    const base = its.reduce(function(a, i) { return a + (per === 'kal' ? _nutF_(i.id).kal : _nutF_(i.id).p) * i.gram / 100; }, 0);
     if (base <= 0) return;
     its.forEach(function(i) {
-      const f = NUT_FOODS[i.id], unit = (per === 'kal' ? f.kal : f.p) / 100;
+      const f = _nutF_(i.id), unit = (per === 'kal' ? f.kal : f.p) / 100;
       if (unit <= 0) return;
       const part = unit * i.gram / base;
       const g = Math.max(f.por[0][1] * NUT_MENU.portionMin, Math.min(f.por[0][1] * NUT_MENU.portionFix, i.gram + delta * part / unit));
@@ -812,7 +814,7 @@ function _nutSum_(items) {
 function _nutSwap_(item, mealKey, opts, offset) {
   opts = opts || {};
   const first = mealKey === 'sarapan' || mealKey === 'camilan';
-  const old = NUT_FOODS[item.id];
+  const old = _nutF_(item.id);
   // Pelengkap (tahu bacem, tempe bakar, lalap, sambal) ditukar seperti kelompoknya; sambal tidak ditukar.
   let slot = item.slot;
   if (slot === 'pelengkap') {
@@ -825,9 +827,9 @@ function _nutSwap_(item, mealKey, opts, offset) {
   const target = old[key] * item.gram / 100;
   // Sayur rendah kalori (timun, selada): cocokkan kalori tidak masuk akal, jadi tawarkan sayur lain satu porsi biasa.
   const vegPlain = slot === 'sayur' && target < 25;
-  const out = _nutAllowed_(list, opts).filter(function(id) { return id !== item.id && NUT_FOODS[id][key] > 0; }).map(function(id) {
-    const base = NUT_FOODS[id].por[0][1], g = vegPlain ? base : target / NUT_FOODS[id][key] * 100;
-    return { id: id, gram: g, ok: g >= base * NUT_MENU.portionMin && g <= base * NUT_MENU.swapMax, drift: vegPlain ? NUT_FOODS[id].kal * g / 100 : Math.abs((NUT_FOODS[id][slot === 'protein' ? 'kal' : 'p'] * g / 100) - (old[slot === 'protein' ? 'kal' : 'p'] * item.gram / 100)) };
+  const out = _nutAllowed_(list, opts).filter(function(id) { return id !== item.id && _nutF_(id)[key] > 0; }).map(function(id) {
+    const base = _nutF_(id).por[0][1], g = vegPlain ? base : target / _nutF_(id)[key] * 100;
+    return { id: id, gram: g, ok: g >= base * NUT_MENU.portionMin && g <= base * NUT_MENU.swapMax, drift: vegPlain ? _nutF_(id).kal * g / 100 : Math.abs((_nutF_(id)[slot === 'protein' ? 'kal' : 'p'] * g / 100) - (old[slot === 'protein' ? 'kal' : 'p'] * item.gram / 100)) };
   }).filter(function(c) { return c.ok; });
   out.sort(function(a, b) { return a.drift - b.drift || (a.id < b.id ? -1 : 1); });
   const n = out.length, start = n ? ((offset || 0) * NUT_MENU.swapCount) % n : 0;
@@ -844,7 +846,7 @@ function _nutMealSwap_(mealKey, currentId, kcal, prot, opts, offset) {
   opts = opts || {};
   if (opts.gaya === 'tkpi') return [];
   const waktu = NUT_MEAL_WAKTU[mealKey] || 'utama', avoid = opts.avoid || [];
-  const day = { santan: avoid.indexOf('santan') !== -1 ? NUT_LIMITS.santanDay : 0, goreng: avoid.indexOf('goreng') !== -1 ? NUT_LIMITS.gorengDay : 0, asin: 0, bases: {}, packs: {} };
+  const day = { santan: avoid.indexOf('santan') !== -1 ? 99 : 0, goreng: avoid.indexOf('goreng') !== -1 ? 99 : 0, asin: 0, bases: {}, packs: {} };
   if (currentId) day.packs[currentId] = true;
   const pool = NUT_PAKET.filter(function(pk) { return pk.w === waktu && _nutPackOk_(pk, day, _nutWeekNew_(), opts, 3); })
     .map(function(pk) { return { pk: pk, meal: _nutPackMeal_(pk, kcal, prot) }; })
@@ -862,12 +864,15 @@ function _nutMealSwap_(mealKey, currentId, kcal, prot, opts, offset) {
 function _nutShopping_(menus) {
   const sum = {};
   (menus || []).forEach(function(menu) {
-    menu.meals.forEach(function(m) { m.items.forEach(function(i) { sum[i.id] = (sum[i.id] || 0) + i.gram; }); });
+    menu.meals.forEach(function(m) { m.items.forEach(function(i) {
+      const r = _nutF_(i.id).r, tot = r ? r.reduce(function(s, b) { return s + b[1]; }, 0) : 0;
+      (r || [[i.id, 1]]).forEach(function(b) { sum[b[0]] = (sum[b[0]] || 0) + (r ? b[1] / tot * i.gram : i.gram); });   // resep sendiri = belanja bahannya
+    }); });
   });
   const groups = {};
   Object.keys(sum).forEach(function(id) {
-    const f = NUT_FOODS[id], por = f.por[0], unit = _mgUnitG_(f), gram = Math.ceil(sum[id] / 5) * 5;
-    (groups[f.g] = groups[f.g] || []).push({ id: id, n: f.n, gram: gram, jumlah: Math.ceil(sum[id] / unit - 0.05), satuan: por[0].replace(/^\d+(\/\d+)? (?!g$)/, '1 '), e: f.e });
+    const f = _nutF_(id), por = f.por[0], unit = _mgUnitG_(f), gram = Math.ceil(sum[id] / 5) * 5;
+    (groups[f.g] = groups[f.g] || []).push({ id: id, n: f.n, gram: gram, jumlah: Math.ceil(sum[id] / unit - 0.05), satuan: por[0].replace(/^\d+(\/\d+)? (?!g$)/, '1 '), e: f.e, pn: f.pn });
   });
   return Object.keys(groups).sort().map(function(g) {
     return { kelompok: g, items: groups[g].sort(function(a, b) { return a.n < b.n ? -1 : a.n > b.n ? 1 : 0; }) };
@@ -897,9 +902,10 @@ function _nutSessionHour_(memberId, today) {
 /** Opsi menu per tanggal; jam latihan hanya untuk hari ini (hari lain tetap sama walau jadwal berubah). */
 function _nutMenuOptsFor_(c) {
   let hour;
+  const limits = _rmLimits_(_rmOf_(_rgOf_(c.id)));
   return function(iso) {
     if (iso === c.today && hour === undefined) hour = _nutSessionHour_(c.id, c.today);
-    return { pantangan: c.profile.pantangan, anggaran: c.profile.anggaran, gaya: c.profile.gaya, seed: c.id + '|' + iso, ramadan: _rmdIsRamadan_(iso),
+    return { pantangan: c.profile.pantangan, anggaran: c.profile.anggaran, gaya: c.profile.gaya, seed: c.id + '|' + iso, ramadan: _rmdIsRamadan_(iso), limits: limits,
       sessionHour: iso === c.today ? hour : null };
   };
 }
@@ -919,8 +925,14 @@ function _nutritionFor_(row) {
     options: { goals: NUT_GOALS, budgets: NUT_BUDGETS, pantangan: NUT_TAGS_FOOD, gaya: NUT_GAYA }
   };
   const sent = _mgSent_(c.id);   // Fase AT: rencana makan dari dietisien menggantikan menu otomatis
-  if (sent) { out.menu = _mgDay_(sent.plan, c.today); out.rencana = _mgForClient_(sent, c.today); }
+  if (sent) {
+    const tk = _tkRows_(c.id, _addDaysIso_(c.today, -TK_DAYS + 1));
+    out.menu = _tkApply_(_mgDay_(sent.plan, c.today), sent.plan, c.today, tk);
+    out.rencana = _mgForClient_(sent, c.today, tk);
+  }
   else if (c.target.ok) out.menu = _nutPlanDays_(c.target, _nutMenuOptsFor_(c), c.today, 1)[0];
+  const gz = _giziById_(_memberGiziOf_(row));   // tombol foto lewat WhatsApp
+  if (gz && gz.aktif && gz.phone) out.gizi = { name: gz.name, phone: gz.phone };
   try { out.feedback = _foodFeedbackFor_(c.id, COACHLOG.fbDaysClient); } catch (e) { out.feedback = {}; }   // Fase AD3: tanggapan coach (baca saja)
   return out;
 }
@@ -993,7 +1005,7 @@ function swapMyMenuItem(memberToken, item, mealKey, offset) {
   const row = requireMember_(memberToken).row;
   if (!_nutEnabled_()) throw new Error('Fitur gizi sedang dimatikan.');
   item = item || {};
-  if (!NUT_FOODS[item.id]) throw new Error('Makanan tidak dikenal.');
+  if (!_nutF_(item.id)) throw new Error('Makanan tidak dikenal.');
   if (['karbo', 'protein', 'sayur', 'buah', 'pelengkap'].indexOf(item.slot) === -1) throw new Error('Bagian menu tidak dikenal.');
   const gram = Number(item.gram);
   if (!(gram > 0 && gram < 2000)) throw new Error('Porsi tidak valid.');
@@ -1012,7 +1024,7 @@ function swapMyMenuMeal(memberToken, mealKey, paketId, kal, protein, avoid, offs
   if (!(k >= 50 && k <= 3000) || !(p >= 0 && p <= 300)) throw new Error('Porsi tidak valid.');
   const pr = _nutProfileFrom_(row);
   const av = (Array.isArray(avoid) ? avoid : []).filter(function(t) { return t === 'santan' || t === 'goreng'; });
-  return _nutMealSwap_(mealKey, String(paketId || ''), k, p, { pantangan: pr.pantangan, anggaran: pr.anggaran, gaya: pr.gaya, avoid: av }, Math.max(0, Math.min(50, Math.floor(Number(offset) || 0))));
+  return _nutMealSwap_(mealKey, String(paketId || ''), k, p, { pantangan: pr.pantangan, anggaran: pr.anggaran, gaya: pr.gaya, avoid: av, limits: _rmLimits_(_rmOf_(_rgOf_(row[0]))) }, Math.max(0, Math.min(50, Math.floor(Number(offset) || 0))));
 }
 
 // ------------------------------------------------------------
@@ -1046,7 +1058,7 @@ function _foodLogEntry_(e) {
   const waktu = String(e.waktu || '');
   if (NUT_MEALS.indexOf(waktu) === -1) throw new Error('Pilih waktu makan.');
   if (e.id && !e.custom) {
-    const f = NUT_FOODS[String(e.id)] || (typeof NUT_FOODS_WORLD !== 'undefined' ? NUT_FOODS_WORLD[String(e.id)] : null);   // Fase AM: daftar dunia (USDA)
+    const f = _nutF_(String(e.id)) || (typeof NUT_FOODS_WORLD !== 'undefined' ? NUT_FOODS_WORLD[String(e.id)] : null);   // Fase AM: daftar dunia (USDA)
     if (!f) throw new Error('Makanan tidak dikenal.');
     let gram = Number(e.gram);
     if (!(gram > 0) && Number(e.porsi) > 0) gram = Number(e.porsi) * f.por[0][1];

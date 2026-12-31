@@ -28,6 +28,7 @@ function _resetLibMemos_() {
   _lockDepth_ = 0;
   _quotaAcc_ = null;
   _planMemo_ = null;
+  _mfMemo_ = null;
   _quotaHold_ = 0;
   _rmdCurJob_ = null;
 }
