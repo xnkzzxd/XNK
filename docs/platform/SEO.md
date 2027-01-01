@@ -1,6 +1,6 @@
 # Search, AI answers and share images (xnkcoach.id)
 
-Zan's choices, 2027-01-01: for coaches **and** clients; coach share image = coach photo, XNK logo without one; five feature pages in Indonesian and English; xnk.web.id stays open but names xnkcoach.id as the real address; XNK icon on every coach page (an own logo wins); Google Search Console and Bing.
+Zan's choices, 2027-01-01: for coaches **and** clients; coach share image = coach photo (whole, in a frame with two slanted corners), XNK logo without one; five feature pages in Indonesian and English; xnk.web.id stays open but names xnkcoach.id as the real address; XNK icon on every coach page (an own logo wins); Google Search Console and Bing.
 
 | Part | Where |
 | --- | --- |

@@ -39,8 +39,11 @@ h1{font-weight:800;font-size:68px;line-height:1.02;letter-spacing:-.02em;margin-
 .r{position:absolute;top:0;right:0;bottom:0;width:var(--rw,430px);background:#FAFAF9;color:#0B0B0B;
   clip-path:polygon(var(--cut,264px) 0,100% 0,100% 100%,0 100%)}
 .shot{position:absolute;top:58px;right:64px;width:300px;border-radius:4px;box-shadow:0 0 0 1px #DADAD5}
-/* the whole photo, never cropped and never under the cut (owner, 2027-01-01: faces and bodies were cut off) */
-.ph{position:absolute;right:56px;top:80px;height:470px;max-width:500px;object-fit:contain;object-position:100% 50%;border-radius:4px}
+/* the whole photo, never cropped (owner, 2027-01-01: faces and bodies were cut off); only two corners are slanted */
+.ph{position:absolute;right:56px;top:80px;width:470px;height:470px;object-fit:contain;background:#1D1D1C;
+  clip-path:polygon(64px 0,100% 0,100% calc(100% - 50px),calc(100% - 42px) 100%,0 100%,0 76px)}
+.ghost{position:absolute;width:760px;left:330px;top:-60px;color:#191918}
+.lines{position:absolute;inset:0}
 .mono{color:#0B0B0B;position:absolute;right:56px;bottom:52px;left:var(--cut,264px);display:flex;flex-direction:column;align-items:flex-end;text-align:right}
 .mono .n{font-family:Anton,sans-serif;font-size:var(--nf,260px);line-height:.85;text-transform:uppercase}
 .mono .t{font-weight:700;font-size:22px;letter-spacing:.18em;text-transform:uppercase;color:#555551;margin-top:18px}
@@ -49,6 +52,10 @@ h1{font-weight:800;font-size:68px;line-height:1.02;letter-spacing:-.02em;margin-
 }
 
 const mark = '<svg viewBox="0 0 948 895" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="' + LOGO + '"/></svg>';
+
+// Lines around the coach photo (owner's pick "A", 2027-01-01): a thin corner line and the logo's slashes at the cut corners.
+const PHOTO_LINES = '<svg class="lines" width="1200" height="630" aria-hidden="true"><path d="M738 60H1164V478" fill="none" stroke="#0B0B0B" stroke-width="5"/>' +
+  '<path fill="#F4F4F2" d="M648 140L708 68H728L668 140Z"/><g fill="#0B0B0B"><path d="M1090 570L1144 506V530L1110 570Z"/><path d="M1122 570L1144 544V570Z"/></g></svg>';
 
 // Anton size so a name fits the left column on two lines at most.
 function fitName(name, max, width) {
@@ -112,7 +119,7 @@ function ogHtml(spec) {
         : '<div class="sub" style="color:#9A9A95;font-size:22px;margin-top:20px">Paket, harga, jam kosong, daftar online.</div>') +
       `<div class="url">${esc(s.url)}</div>`;
     // Right side: the coach's photo; without one the XNK logo (owner's choice 2027-01-01, before that always the logo).
-    right = s.photo ? `<div class="r"></div><img class="ph" src="${s.photo}" alt="">` : `<div class="r"></div><div class="mono"><svg class="xm" viewBox="0 0 948 895" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${LOGO}"/></svg>` +
+    right = s.photo ? `<svg class="ghost" viewBox="0 0 948 895" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${LOGO}"/></svg><div class="r"></div><img class="ph" src="${s.photo}" alt="">${PHOTO_LINES}` : `<div class="r"></div><div class="mono"><svg class="xm" viewBox="0 0 948 895" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${LOGO}"/></svg>` +
       `<div class="t">${esc(s.slogan || 'Made to move')}</div></div>`;
     vars = s.photo ? '--lw:540px;--rw:420px;--cut:190px' : '--lw:680px;--rw:420px;--cut:190px';
   }
