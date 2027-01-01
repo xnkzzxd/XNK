@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 
 const { fiturList } = require('./build-fitur.js');
+const { halamanList } = require('./build-halaman.js');
 const kota = require('./build-kota.js');
 
 const OG_SRC = path.join(__dirname, '..', 'site', 'og');
@@ -53,7 +54,7 @@ function citySlug(city) {
   return String(city).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'kota';
 }
 
-function llms(O, hub, harga, coaches, cities, en) {
+function llms(O, hub, harga, coaches, cities, en, data) {
   const t = k => harga.TIERS.find(x => x.key === k);
   const rp = n => 'Rp' + n.toLocaleString('id-ID');
   const L = ['# XNK Coach', '',
@@ -78,6 +79,7 @@ function llms(O, hub, harga, coaches, cities, en) {
     '## Halaman utama', '',
     `- [XNK Coach](${O}/): fitur, harga, tanya jawab, demo`,
     ...fiturList(false).map(f => `- [${f.h1}](${O}/${f.dir}/): ${f.desc}`),
+    ...halamanList({ hub, data }).filter(f => f.dir !== 'artikel').map(f => `- [${f.h1}](${O}/${f.dir}/): ${f.desc}`),
     `- [Daftar sebagai coach](${O}/daftar/): buat akun, Pro 14 hari gratis`,
     `- [Pasang aplikasi](${O}/aplikasi/): Android, Windows, Mac, iPhone ([English](${O}/en/aplikasi/))`,
     `- [Bantuan](${O}/bantuan/): jawaban singkat untuk coach (klien, jadwal, notifikasi, paket, data)`,
@@ -124,6 +126,7 @@ function shareTags(h, O, slug, name, img, alt) {
     isPartOf: { '@id': O + '/#website' }, about: { '@id': O + '/#app' }, primaryImageOfPage: O + img },
   { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
     { '@type': 'ListItem', position: 1, name: en ? 'Home' : 'Beranda', item: O + (en ? '/en/' : '/') }, { '@type': 'ListItem', position: 2, name, item: url }] }];
+  if (h.includes('"BreadcrumbList"')) data.pop();   // the page brings its own
   return h.replace('</head>', () => data.map(ld).join('\n') + '\n</head>');
 }
 
@@ -232,13 +235,8 @@ function seoXnkcoach(out, opts) {
   }
 
   // City pages.
-  const groups = new Map();
-  for (const c of coaches) if (c.place && c.place.city) {
-    const k = citySlug(c.place.city);
-    if (!groups.has(k)) groups.set(k, { key: k, city: c.place.city, coaches: [] });
-    groups.get(k).coaches.push(c);
-  }
-  const cities = [...groups.values()].sort((a, b) => a.key.localeCompare(b.key));
+  const groups = kota.townGroups({ coaches }, opts.data);
+  const cities = Object.keys(groups).sort().map(key => Object.assign({ key }, groups[key]));
   for (const g of cities) {
     const f = `personal-trainer/${g.key}/index.html`;
     if (!has(f)) continue;
@@ -258,23 +256,24 @@ function seoXnkcoach(out, opts) {
     wr(f, putAfter(rd(f), /<meta property="og:url" content="[^"]*">/, ogMeta(O, '/img/og/xnkcoach.jpg', 'XNK Coach')));
   }
 
+  const halaman = halamanList({ hub, data: opts.data });
   // Sign-up and legal pages: share tags + WebPage data.
   const pages = [['daftar', 'Daftar sebagai coach', '/img/og/daftar.jpg', 'Daftar XNK Coach: Pro 14 hari gratis'],
     ['aplikasi', 'Pasang aplikasi', '/img/og/xnkcoach.jpg', 'XNK Coach'], ['en/aplikasi', 'Get the app', '/img/og/xnkcoach.jpg', 'XNK Coach'],
     ['bantuan', 'Bantuan', '/img/og/xnkcoach.jpg', 'XNK Coach'], ['privasi', 'Kebijakan Privasi', '/img/og/xnkcoach.jpg', 'XNK Coach'], ['syarat', 'Syarat Layanan', '/img/og/xnkcoach.jpg', 'XNK Coach'],
-    ...fiturList(!!opts.en).map(f => [f.dir, f.nav, '/' + f.og, f.h1])];
+    ...fiturList(!!opts.en).map(f => [f.dir, f.nav, '/' + f.og, f.h1]), ...halaman.map(f => [f.dir, f.nav, '/img/og/xnkcoach.jpg', 'XNK Coach'])];
   for (const [slug, name, img, alt] of pages) if (has(slug + '/index.html')) wr(slug + '/index.html', shareTags(rd(slug + '/index.html'), O, slug, name, img, alt));
 
   // Sitemap: + sign-up and legal pages; robots: answer engines get the same rules by name.
   if (has('sitemap.xml')) {
-    const extra = ['daftar', kota.MAKER, 'aplikasi', 'en/aplikasi', 'bantuan', 'privasi', 'syarat', ...fiturList(!!opts.en).map(f => f.dir)].filter(s => has(s + '/index.html')).map(s => `  <url><loc>${O}/${s}/</loc></url>`);
+    const extra = ['daftar', kota.MAKER, 'aplikasi', 'en/aplikasi', 'bantuan', 'privasi', 'syarat', ...fiturList(!!opts.en).map(f => f.dir), ...halaman.map(f => f.dir), ...cities.filter(g => g.visit.size === g.coaches.length).map(g => 'personal-trainer/' + g.key)].filter(s => has(s + '/index.html')).map(s => `  <url><loc>${O}/${s}/</loc></url>`);
     wr('sitemap.xml', rd('sitemap.xml').replace(`  <url><loc>${O}/</loc></url>\n`, m => m + extra.join('\n') + (extra.length ? '\n' : '')));
   }
   const rules = PRIVATE.map(p => 'Disallow: ' + p);
   wr('robots.txt', ['User-agent: *', ...rules, '',
     '# Search and AI answer engines are welcome; same rules.', ...AI_BOTS.map(b => 'User-agent: ' + b), 'Allow: /', ...rules, '',
     `Sitemap: ${O}/sitemap.xml`, ''].join('\n'));
-  wr('llms.txt', llms(O, hub, harga, coaches, cities, !!opts.en));
+  wr('llms.txt', llms(O, hub, harga, coaches, cities, !!opts.en, opts.data));
 
   wr('og-jobs.json', JSON.stringify(jobs, null, 1) + '\n');
   return jobs;

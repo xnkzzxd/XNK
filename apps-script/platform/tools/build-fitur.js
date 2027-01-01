@@ -41,6 +41,7 @@ const ICON = {
   pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
   home: '<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22v-9h6v9"/>',
   star: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1z"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
   share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/>',
 };
 const svg = k => { if (!ICON[k]) throw new Error('build-fitur: ikon ' + k); return `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`; };
@@ -50,7 +51,7 @@ const TEXT = {
   id: {
     home: '/', homeName: 'Beranda', base: '/fitur/', login: ['https://coach.xnkcoach.id/', 'Masuk'], signup: ['/daftar/', 'Daftar'], demo: ['/demo/', 'Coba demo'],
     try: 'Pro 14 hari gratis, tanpa kartu.', how: 'Cara kerjanya', plan: 'Ada di paket', faq: 'Tanya jawab', more: 'Fitur lain', all: 'Semua paket', from: 'Mulai ', prices: ['/#harga', 'Lihat harga'],
-    foot: [['/', 'Beranda'], ['/personal-trainer/', 'Cari personal trainer'], ['/tentang/yandura-jizdan/', 'Pembuat'], ['/bantuan/', 'Bantuan'], ['/syarat/', 'Syarat Layanan'], ['/privasi/', 'Kebijakan Privasi']],
+    foot: [['/', 'Beranda'], ['/personal-trainer/', 'Cari personal trainer'], ['/aplikasi/gratis/', 'Aplikasi gratis'], ['/aplikasi/manajemen-gym/', 'Untuk studio'], ['/artikel/', 'Artikel'], ['/tentang/yandura-jizdan/', 'Pembuat'], ['/bantuan/', 'Bantuan'], ['/syarat/', 'Syarat Layanan'], ['/privasi/', 'Kebijakan Privasi']],
     pages: [
       { key: 'booking', icon: 'cal', nav: 'Booking & jadwal', title: 'Aplikasi booking dan jadwal gym untuk PT', h1: 'Aplikasi booking dan jadwal gym untuk personal trainer',
         desc: 'Aplikasi booking dan jadwal gym untuk personal trainer. Klien memilih jam kosong dari HP, tanpa bentrok, sisa sesi terhitung. Gratis untuk 3 klien.',

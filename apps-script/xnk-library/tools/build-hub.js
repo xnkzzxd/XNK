@@ -27,7 +27,7 @@ const SITE = path.join(HERE, 'hub-site');
 
 // Kata yang dipakai sistem atau mudah menipu; dan nama berkas di akar situs.
 const RESERVED = ['_hub', '_lib', '_app', 'adminxnk', 'konten', 'admin', 'api', 'app', 'klien', 'demo', 'l', 'login', 'daftar', 'masuk', 'assets', 'static', 'www', 'xnk', 'hub',
-  'index', '404', 'cname', 'img', 'fonts', 'coach', 'coaches', 'support', 'help', 'bantuan', 'legacy', 'next', 'personal-trainer', 'cari', 'kota', 'aplikasi', 'fitur', 'features', 'tentang'];
+  'index', '404', 'cname', 'img', 'fonts', 'coach', 'coaches', 'support', 'help', 'bantuan', 'legacy', 'next', 'personal-trainer', 'cari', 'kota', 'aplikasi', 'fitur', 'features', 'tentang', 'artikel'];
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/;
 // T-2243: nama secret clasp coach (CLASP_<SLUG>); disimpan di hub.json saat slug diganti supaya secret lama tetap dipakai.
 const SECRET_RE = /^CLASP_[A-Z0-9_]{3,40}$/;
@@ -885,7 +885,7 @@ function landingSignup(landing, signup, origin) {
     // Zan 2027-01-01 (docs/platform/SEO.md): the words people type, in the title and the line above the headline.
     ['XNK Coach | Aplikasi Personal Trainer &amp; Manajemen Klien', 'Aplikasi Personal Trainer &amp; Trainer Gym | XNK Coach'],
     ['<span class="eyebrow rise">Untuk personal trainer &amp; studio</span>', '<span class="eyebrow rise">Aplikasi personal trainer gym</span>'],
-    ['<a href="#tanya">Tanya jawab</a><a href="/bantuan/">Bantuan</a>', '<a href="#tanya">Tanya jawab</a><a href="/personal-trainer/">Cari personal trainer</a><a href="/bantuan/">Bantuan</a>'],
+    ['<a href="#tanya">Tanya jawab</a><a href="/bantuan/">Bantuan</a>', '<a href="#tanya">Tanya jawab</a><a href="/personal-trainer/">Cari personal trainer</a><a href="/aplikasi/gratis/">Aplikasi gratis</a><a href="/aplikasi/manajemen-gym/">Untuk studio</a><a href="/artikel/">Artikel</a><a href="/bantuan/">Bantuan</a>'],
     // Zan 2027-01-01: one page per main feature (platform/tools/build-fitur.js), linked from the matching captions.
     ...[['jadwal', 'booking'], ['program', 'program-latihan'], ['uang', 'keuangan'], ['poster', 'cari-klien'], ['makan', 'gizi']].map(([k, page]) =>
       [new RegExp('(<div class="cap2" data-k="' + k + '">[\\s\\S]*?</ul>)</div>'), (m, a) => a + '<a class="lanjut" href="/fitur/' + page + '/">Selengkapnya ' + arrow + '</a></div>']),

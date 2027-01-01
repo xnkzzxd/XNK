@@ -218,7 +218,8 @@
   }
   window.openAddCoachModal = function () {
     $('coach-modal-title').textContent = 'Coach baru';
-    ['coach-edit-id', 'coach-name', 'coach-phone', 'coach-specialty', 'coach-experience', 'coach-bio', 'coach-headline', 'coach-certs', 'coach-achievements', 'coach-location', 'coach-instagram'].forEach(id => { $(id).value = ''; });
+    ['coach-edit-id', 'coach-name', 'coach-phone', 'coach-specialty', 'coach-experience', 'coach-bio', 'coach-headline', 'coach-certs', 'coach-achievements', 'coach-location', 'coach-instagram', 'coach-towns', 'coach-home'].forEach(id => { $(id).value = ''; });
+    $('coach-woman').checked = false;
     window.pendingCoachBase64 = null;
     setCoachPreview('');
     openSheet('modal-add-coach');
@@ -239,6 +240,9 @@
     $('coach-achievements').value = (c.achievements || []).join(', ');
     $('coach-location').value = c.location || '';
     $('coach-instagram').value = c.instagram || '';
+    $('coach-towns').value = (c.towns || []).join(', ');
+    $('coach-home').value = c.homeVisit || '';
+    $('coach-woman').checked = !!c.woman;
     setCoachPreview(c.photo);
   };
   window.previewCoachPhoto = function (e) {
@@ -258,6 +262,7 @@
       bio: $('coach-bio').value, experience: $('coach-experience').value, headline: $('coach-headline').value,
       certifications: $('coach-certs').value, achievements: $('coach-achievements').value,
       location: $('coach-location').value, instagram: $('coach-instagram').value,
+      towns: $('coach-towns').value, homeVisit: $('coach-home').value, woman: $('coach-woman').checked,
       photo: old ? old.photo || '' : '', fotoFileId: old ? old.photoFileId || '' : ''
     };
     if (editId) data.id = editId;

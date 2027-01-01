@@ -2043,6 +2043,38 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── T-3181: panduan langkah pertama coach baru (klien, jam kerja, bagikan halaman) ───────────────────────────
+  // T-4002: satu baris "Halaman Anda 2 dari 6" di Coach → Profil, lembar enam isian, hilang bila semua terisi.
+  if (mine('Halaman Anda', 20)) await (async () => {
+    for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
+      const env = richEnv(); env.props.PUBLIC_URL = 'https://xnkcoach.id/uji/';
+      const o = await openPage(browser, env, '/Index', [], { xnk_admin_token: env.adminToken() }, { viewport: vp, wait: 1500 }), page = o.page;
+      const go = async () => { await page.evaluate(() => { window.navigate('coaches'); window.coachTab('coach'); }); await page.waitForTimeout(500); };
+      const left = () => page.evaluate(() => { const e = document.getElementById('coach-check'); return e ? e.textContent.trim() : ''; });
+      await go();
+      const first = await left();
+      check(/^Halaman Anda [0-5] dari 6$/.test(first), label + ': one line says how complete the page is (' + first + ')');
+      await page.click('#coach-check'); await page.waitForTimeout(500);
+      const rows = await page.evaluate(() => [...document.querySelectorAll('#page-check button')].map(b => ({ h: b.getBoundingClientRect().height, i: !!b.querySelector('svg'), w: document.documentElement.scrollWidth > innerWidth })));
+      check(rows.length === 6 && rows.every(r => r.h >= 44 && r.i && !r.w), label + ': six items with an icon (' + JSON.stringify(rows) + ')');
+      await shot(page, 'halaman-anda-1-' + label);
+      await page.click('#page-check [data-k="kota"]'); await page.waitForTimeout(900);
+      check(await page.evaluate(() => document.activeElement.id) === 'coach-towns', label + ': one tap opens the right field');
+      await shot(page, 'halaman-anda-2-' + label);
+      await page.fill('#coach-towns', 'Banjarnegara, Purbalingga'); await page.selectOption('#coach-home', 'ya');
+      await page.click('#modal-add-coach button[type=submit]'); await page.waitForTimeout(1500);
+      const c = env.call('getCoaches').find(x => x.towns);
+      check(c && c.towns.length === 2 && c.homeVisit === 'ya' && !c.woman, label + ': towns and home visits are stored, "Coach wanita" stays off');
+      await go();
+      check(Number((await left()).replace(/\D*(\d).*/, '$1')) === Number(first.replace(/\D*(\d).*/, '$1')) + 2, label + ': the count goes up by two');
+      await page.click('#coach-check'); await page.waitForTimeout(500); await page.click('#page-check [data-k="harga"]'); await page.waitForTimeout(1200);
+      check(await visible(page, '#pkg-root'), label + ': Harga paket opens Paket & Harga');
+      await page.evaluate(() => { const x = window.coachesAll.find(y => y.id === window.coachSelfId); Object.assign(x, { photo: 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=', bio: 'Bio', specialty: 'Kekuatan' }); if (!window.priceListData.some(p => p.harga > 0)) window.priceListData.push({ id: 'x', harga: 1000 }); });
+      await go();
+      check(await left() === '', label + ': the line is gone when all six are filled');
+      noErrors(o.errors); await o.context.close();
+    }
+  })().catch(sectionCrash);
+
   if (mine('Panduan coach baru', 42)) await (async () => {
     const shown = page => page.waitForSelector('#tour-layer:not(.hide)', { timeout: 12000 });
     const hidden = page => page.evaluate(() => document.getElementById('tour-layer').classList.contains('hide'));
