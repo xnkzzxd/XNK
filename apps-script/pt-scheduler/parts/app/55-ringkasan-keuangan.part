@@ -91,9 +91,10 @@
         '<section class="fr-box"><button type="button" class="fr-who-head fr-link" onclick="window.finTab(\'pays\')"><h3 class="li-title">Transaksi terakhir</h3>' + icon('chevron-right') + '</button>' + frLastHtml(job ? Math.max(2, 6 - job.list.length) : 7) + '</section></div></div>';
     }
     const o = fin.ov, full = finFull(), n = finOpenList().length;
-    const tile = function (sec, ic, t, sub) { return '<button type="button" class="fr-tile" data-sec="' + sec + '" onclick="window.finTab(\'' + sec + '\')">' + icon(ic) + '<b>' + t + '</b><span class="num">' + h(sub) + '</span></button>'; };
+    const tile = function (sec, ic, t, sub) { return '<button type="button" class="fr-tile" data-sec="' + sec + '" onclick="window.finTab(\'' + sec + '\')">' + icon(ic) + '<b>' + t + '</b><span class="num">' + sub + '</span></button>'; };
+    // 'Keluar&nbsp;' = kunci sendiri di kamus Inggris (Out): 'Keluar' saja di sana berarti Log out.
     return list + '<div class="fr-tiles' + (full ? '' : ' two') + '">' + tile('bills', 'receipt', 'Tagihan', n ? n + ' belum lunas' : 'Semua lunas') +
-      tile('pays', 'arrow-left-right', 'Transaksi', full ? (o ? 'Keluar ' + frRpS(o.keluar) : '') : 'Bulan ini') + (full ? tile('report', 'chart-line', 'Laporan', '12 bulan') : '') + '</div>' +
+      tile('pays', 'arrow-left-right', 'Transaksi', full ? (o ? 'Keluar&nbsp;' + h(frRpS(o.keluar)) : '') : 'Bulan ini') + (full ? tile('report', 'chart-line', 'Laporan', '12 bulan') : '') + '</div>' +
       (full ? '' : frProRow());
   }
   function frProRow() { return '<button type="button" class="fr-job fr-pro" onclick="window.planLockedOpen(\'finance\')"><span class="fr-ic">' + icon('lock') + '</span><span class="fr-t"><b>Laporan & pengeluaran</b></span><b class="fr-sum">Pro</b>' + icon('chevron-right', 'class="fr-chev"') + '</button>'; }
