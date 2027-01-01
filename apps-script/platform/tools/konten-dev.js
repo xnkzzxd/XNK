@@ -40,6 +40,13 @@ const PAPER2 = { doi: '10.1024/0300-9831/a000543', title: 'Effect of branched-Ch
   abstractText: 'The cumulative results of 37 effects gathered from 8 studies published between 2007 and 2017 indicated that BCAA supplementation reduced DOMS following exercise training. A large decrease in DOMS occurs following BCAA supplementation after exercise compared to a placebo supplement.' };
 const [B1, B2] = PAPER2.abstractText.split(/(?<=training\.) /);
 const [Q1, Q2] = PAPER.abstractText.split(/(?<=training\.) /);
+/** A carousel in the shape that was asked for (konten/formula.js): the slides of "Bentuk carousel", each with words of its kind. */
+function formulaReply(body) {
+  const pics = [...((body.split('Gambar potongan yang ada')[1] || '').split('\\n')[0]).matchAll(/\\"([^"\\]+)\\"/g)].map(m => m[1]), scr = [...((body.split('Layar aplikasi yang ada')[1] || '').split('\\n')[0]).matchAll(/\\"([^"\\]+)\\"/g)].map(m => m[1]);
+  const hook = (/Slide 1: headline persis \\"([^"\\]+)/.exec(body) || [])[1], T = ['Protein berapa, cukup?', 'Segini udah cukup', 'Lebih itu boros', 'Bagi ke tiap makan', 'Kamu sudah berapa gram?'];
+  const P = { step: ['0,8 g: belum latihan', '1,6 g: yang latihan beban*', '2 g: tambahannya kecil'], table: ['Makan | Gram | Total', '3 kali | 32 g | 96', '4 kali | 24 g | 96'], chart: ['Studi: 49', 'Gram: 1,62 g'], vs: ['Salah: Whey dulu', 'Benar: Makan dulu'], list: ['Telur di sarapan', 'Ayam di siang', 'Tempe di malam'], pick: ['Jarang masak → Telur rebus', 'Waktunya mepet → Whey'], study: ['49: studi', '1863: orang'], chat: ['Klien: Coach, besok jam berapa?', 'Aku: Jam 5 atau jam 7', 'Klien: Jam 6 nggak bisa?', 'Aku: Udah ada orang'] };
+  return JSON.stringify({ title: 'Protein secukupnya', slides: [...body.matchAll(/\d+\. layout \\"(\w+)\\"/g)].map((m, i) => ({ layout: m[1], headline: i ? T[i % 5] : hook || T[0], body: m[1] === 'chat' ? '' : ['Makin banyak belum tentu makin besar.', 'Itu untuk sehari, dari semua makanan.'][i % 2], joke: 'segini doang?', pic: pics[i % (pics.length || 1)] || '', screen: scr[i % (scr.length || 1)] || '', paper: P[m[1]] && m[1] !== 'chat' ? 1 : 0, points: P[m[1]] || [] })) });
+}
 /** What the fake AI writes, told apart by the prompt. */
 function reply(body) {
   if (/mencari riset/.test(body)) return /booking|jadwal/i.test(body.split('Ide:')[1] || '') ? '{"searches":[]}' : '{"searches":[[["protein intake"],["resistance training"]]]}';
@@ -49,6 +56,8 @@ function reply(body) {
     return JSON.stringify({ papers: [{ n, topic: 'protein', answer: 'Di atas 1,6 g per kg sehari, tambahan otot tidak makin besar.', quotes: [Q1, Q2], studies: 49, studiesQuote: Q1 }] });
   }
   if (/2 pertanyaan pendek/.test(body)) return '{"questions":["Pernah ada yang tanya kamu soal protein?","Dulu kamu sendiri makan protein berapa banyak?"]}';
+  if (/membagi satu topik|"bagian"/.test(body)) return JSON.stringify({ bagian: [['Takarannya dulu', 'Berapa gram protein sehari yang cukup'], ['Cara baginya', 'Membagi protein ke tiap makan'], ['Kalau kurang', 'Makanan murah yang proteinnya tinggi']].map(x => ({ judul: x[0], ide: x[1] })) });
+  if (/menulis carousel/.test(body) && /Bentuk carousel:/.test(body)) return formulaReply(body);
   if (/menulis carousel/.test(body) && /Jenis: Coach/.test(body)) {
     const pic = t => ((body.split(t + ' yang ada')[1] || '').match(/\): \\"([^"\\]+)\\"/) || [])[1] || '';
     return JSON.stringify({ title: 'Protein secukupnya', slides: [['photo', 'Makin banyak protein, makin besar?', 'ternyata ada batasnya', '', pic('Foto')], ['pic', 'Habis lihat harga whey', 'pura-pura nggak lihat', '', pic('Meme')], ['number', '49 studi', '', 'Digabung jadi satu hasil, isinya 1.863 orang yang latihan beban.'], ['number', '1,6 g', '', 'protein per kg berat badan sehari. Di atas itu, tambahan ototnya tidak makin besar.', '', 1], ['vs', '', '', '', '', 0, ['Mitos: Whey itu wajib', 'Fakta: Makanan biasa juga cukup']], ['end', 'Punyamu berapa gram?', 'tulis di komentar']]
@@ -76,6 +85,14 @@ function reply(body) {
   return null;
 }
 
+/** App screens: the real ones of tools/layar-shot.js from LAYAR_DIR, else one grey picture for all of them. */
+const GREY = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABQODxIPDRQSEBIXFRQYHjIhHhwcHj0sLiQySUBMS0dARkVQWnNiUFVtVkVGZIhlbXd7gYKBTmCNl4x9lnN+gXz/wAALCABUACcBAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9oACAEBAAA/AN2iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiv/Z', 'base64');
+function layar(n) {
+  const f = process.env.LAYAR_DIR && path.join(process.env.LAYAR_DIR, path.basename(n));
+  if (f && fs.existsSync(f)) return fs.readFileSync(f);
+  const { LIST } = require(path.join(HERE, 'konten', 'layar.js'));
+  return n === 'index.json' ? JSON.stringify({ v: 'dev', keys: LIST.map(x => x.key), spot: { 'c-program': [62, 20] } }) : LIST.some(x => n.replace(/(-s)?\.jpg$/, '') === x.key) ? GREY : null;
+}
 let ENG = null;
 const engine0 = () => ENG || (ENG = createEngine(gsSource(), { store: createMemoryStore() }));
 /** Content inside the apps: published tips, one draft, one changed exercise, one changed template. */
@@ -122,6 +139,7 @@ async function start(port, o) {
       res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(await K.handle(body))); return;
     }
     if (u.pathname.startsWith('/storage/')) { const x = store.get(u.pathname.split('/').pop()); res.writeHead(x ? 200 : 404, { 'content-type': x ? x.type : 'text/plain' }); res.end(x ? Buffer.from(x.bytes) : ''); return; }
+    if (u.pathname.startsWith('/layar/')) { const x = layar(u.pathname.slice(7)); res.writeHead(x ? 200 : 404, { 'content-type': /json$/.test(u.pathname) ? 'application/json' : 'image/jpeg' }); res.end(x || ''); return; }
     const f = kontenFiles({ engine }).files[u.pathname === '/' ? 'index.html' : u.pathname.slice(1)];   // built per request: edit and reload
     if (!f) { res.writeHead(404); res.end('404'); return; }
     res.writeHead(200, { 'content-type': TYPE[path.extname(u.pathname) || '.html'] || 'text/plain', 'cache-control': 'no-store' }); res.end(f);

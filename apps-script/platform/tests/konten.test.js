@@ -50,7 +50,7 @@ test('results: typed numbers, what counts per view, and a comparison only with e
   assert.deepEqual(w.groups.hook.map(g => [g.key, g.n, g.x && Number(g.x.toFixed(2))]), [['tanya', 5, 1], ['opini', 5, .33], ['cerita', 1, null]], 'one lucky post is no group');
   assert.deepEqual(w.groups.pillar, []); assert.equal(w.best[0].id, 20);
   const top = K.winner(w.groups.hook); assert.deepEqual([top.key, top.over, Math.round(top.x * 100)], ['tanya', 'opini', 300]); assert.deepEqual(K.winner(w.groups.kind), { wait: true }); assert.deepEqual(K.winner([{ key: 'a', x: 1.1 }, { key: 'b', x: 1 }]), { same: true });
-  assert.deepEqual(K.works([]), { n: 0, need: 5, groups: { hook: [], pillar: [], kind: [] }, best: [] });
+  assert.deepEqual(K.works([]), { n: 0, need: 5, groups: { hook: [], formula: [], hour: [], pillar: [], kind: [] }, best: [] });
 });
 
 test('the server reads only its own tables and the login keys', () => {

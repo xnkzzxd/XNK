@@ -15,17 +15,19 @@ var SLIDES = (function () {
   };
   // The looks of each kind: key, name on screen, tone (l = light, d = dark, m = both on one slide).
   var LOOKS = {
-    cut: [['a', 'Teks kiri', 'l'], ['b', 'Teks kanan', 'l'], ['c', 'Tengah', 'l']],
+    cut: [['a', 'Teks kiri', 'l'], ['b', 'Teks kanan', 'l'], ['c', 'Tengah', 'l'], ['d', 'Hitam, teks kiri', 'd'], ['e', 'Hitam, teks kanan', 'd'], ['f', 'Hitam, tengah', 'd']],
     title: [['a', 'Dua warna', 'm'], ['b', 'Tanda besar', 'l'], ['c', 'Panah', 'd']],
     number: [['a', 'Kotak kecil', 'l'], ['b', 'Raksasa', 'd'], ['c', 'Berdiri', 'm']],
-    list: [['a', 'Nomor', 'l'], ['b', 'Centang', 'd']],
-    vs: [['a', 'Putih dulu', 'm'], ['b', 'Hitam dulu', 'm']],
+    list: [['a', 'Nomor', 'l'], ['b', 'Centang', 'd'], ['c', 'Kotak centang', 'l']],
+    vs: [['a', 'Putih dulu', 'm'], ['b', 'Hitam dulu', 'm'], ['c', 'Dua kotak', 'l']],
     photo: [['a', 'Teks di foto', 'd'], ['b', 'Teks di bawah', 'm'], ['c', 'Pita', 'd'], ['d', 'Huruf besar', 'd']],
     pic: [['a', 'Bingkai', 'l'], ['b', 'Selebar layar', 'd'], ['c', 'Polaroid', 'm']],
-    phone: [['a', 'Miring', 'l'], ['b', 'Dari atas', 'd'], ['c', 'HP kanan', 'l'], ['d', 'HP kiri', 'l']],
+    phone: [['a', 'Miring', 'l'], ['b', 'Dari atas', 'd'], ['c', 'HP kanan', 'l'], ['d', 'HP kiri', 'l'], ['e', 'Dua HP', 'l'], ['f', 'Kaca pembesar', 'l']],
+    // The formulas of T-4050 (konten/formula.js): one look each, in the owner's own style
+    chat: [['a', 'Chat', 'l']], step: [['a', 'Tangga', 'l']], pick: [['a', 'Kalau → maka', 'l']], study: [['a', 'Kartu riset', 'm']], table: [['a', 'Tabel', 'l']], chart: [['a', 'Batang angka', 'l']],
     end: [['a', 'Balon kata', 'd'], ['b', 'Tanda besar', 'd']],
   };
-  var LOUD = { photo: 'd', phone: 'cd' };   // a written carousel uses the owner's own looks; the others stay for choosing by hand
+  var LOUD = { cut: 'abc', photo: 'd', phone: 'cd' }, BLACK = { a: 'd', b: 'e', c: 'f' };   // a written carousel uses the owner's own looks; the others stay for choosing by hand
   var W = RULES.width, H = RULES.feed, M = RULES.margin, MW = W - 2 * M, FLOOR = H - M - 94;   // text never goes below FLOOR
   var FONT = { title: ['900', '"Montserrat", "Inter", system-ui, sans-serif'], number: ['400', 'Anton, Impact, sans-serif'], hand: ['700', '"Kalam", "Comic Sans MS", cursive'], note: ['700', '"Kalam", "Comic Sans MS", cursive'], joke: ['700', '"Kalam", "Comic Sans MS", cursive'], body: ['500', '"Inter", system-ui, sans-serif'], point: ['700', '"Inter", system-ui, sans-serif'], small: ['700', '"Inter", system-ui, sans-serif'] };
   var LOGO = ['487,417 540,417 740,660 687,660', '592,417 645,417 666,442 725,369 778,369 666,507', '793,417 846,417 747,540 846,660 793,660 692,540', '487,660 540,660 607.6,577.5 581.1,545.2', '552,709 607,709 661.3,642.8 633.8,609.3'];
@@ -34,9 +36,9 @@ var SLIDES = (function () {
   function glue(s) { return String(s || '').trim().replace(/(\d) (?=(?:kg|g|mg|kkal|cm|mm|ml|menit|detik|jam|hari|minggu|bulan|tahun|kali|set|rep|sesi|klien|orang|studi|gram|persen|x)(?![a-z]))/gi, '$1\u00a0'); }
   function words(s) { return String(s || '').trim().split(/\s+/).filter(Boolean).length; }
 
-  /** Looks for a whole carousel. slides = [{layout, headline}]; seed = the post's number, so posts start differently. */
+  /** Looks for a whole carousel. slides = [{layout, headline, look?}]; seed = the post's number, so posts start differently. A look that a formula asks for stays. */
   function plan(slides, seed) {
-    var used = {}, last = '', before = '', out = [];
+    var used = {}, last = '', before = '', out = [], cuts = 0;
     slides.forEach(function (x, i) {   // a black closing slide with the big sign never follows a title with the same sign
       var k = LOOKS[x.layout] ? x.layout : 'title', l = LOOKS[k].filter(function (y) { return !LOUD[k] || (LOUD[k].indexOf(y[0]) !== -1) !== (k === 'photo' && before === 'photod'); }), best = null, most = 1e9, n = counted(x.headline);
       if (k === 'number' && (n < 4 || n > 120)) l = l.slice(1); else if (k === 'number' && !used.numbera) l = l.slice(0, 1);   // squares only for what can be counted, and then first
@@ -44,6 +46,8 @@ var SLIDES = (function () {
         var cost = (used[k + x[0]] || 0) * 4 + (x[2] === last && last !== 'm' ? 3 : 0) + (k + x[0] === 'endb' && before === 'titlea' ? 3 : 0) + ((j + (seed || 0) + i) % l.length) * .5;
         if (cost < most) { most = cost; best = x; }
       });
+      best = LOOKS[k].filter(function (y) { return y[0] === x.look; })[0] || best;
+      if (k === 'cut' && ++cuts % 3 === 0 && last !== 'd' && BLACK[best[0]]) best = LOOKS.cut.filter(function (y) { return y[0] === BLACK[best[0]]; })[0];   // every third cut-out stands on black
       used[k + best[0]] = (used[k + best[0]] || 0) + 1; last = best[2]; before = k + best[0]; out.push(best[0]);
     });
     return out;
@@ -111,9 +115,11 @@ var SLIDES = (function () {
     var at = function (i) { return y + i * b.lh + b.lh / 2 + b.px * .35; };
     if (halo) { g.strokeStyle = bg; g.lineWidth = 12; g.lineJoin = 'round'; b.ls.forEach(function (l, i) { g.strokeText(l, x, at(i)); }); }
     g.fillStyle = color; b.ls.forEach(function (l, i) { g.fillText(l, x, at(i)); });
-    box(o, b.kind, left, y, b.w, b.h, { px: b.px, color: color, bg: bg, lines: b.ls.length });
+    box(o, b.what || b.kind, left, y, b.w, b.h, { px: b.px, color: color, bg: bg, lines: b.ls.length });
     return y + b.h;
   }
+  /** A text in a box of its own (a cell, a bubble, a step), so the tests don't take it for the title. */
+  function cell(g, s, kind, r, w) { var b = block(g, s, kind, r, w); if (b) b.what = 'cell'; return b; }
 
   // ── Shapes ──
   function rect(g, x, y, w, h, color, r) { g.fillStyle = color; if (!r) { g.fillRect(x, y, w, h); return; } g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
@@ -323,17 +329,18 @@ var SLIDES = (function () {
     var name = d.kind === 'coach' ? d.nama : /xnkcoach\.id/.test(d.f.body || '') ? '' : 'XNK Coach', src = String(d.f.source || '').trim(), px = 28, y = H - 60, gap = 48;
     g.font = font('hand', px);
     var a = g.measureText(name).width, r = src ? block(g, src, 'hand', [px, 28, 2, 1.3], MW) : null, one = r && r.ls.length === 1 && a + gap + r.w <= MW * .75;
-    var text = function (s, w, at, yy) { g.font = font('hand', px); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.strokeStyle = bg; g.lineWidth = 12; g.lineJoin = 'round'; if (bg === P) g.strokeText(s, at, yy); g.fillStyle = color; g.fillText(s, at, yy); };
+    var text = function (s, w, at, yy) { g.font = font('hand', px); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.strokeStyle = bg; g.lineWidth = 12; g.lineJoin = 'round'; if (bg === P || d.tpl === 's-cut') g.strokeText(s, at, yy); g.fillStyle = color; g.fillText(s, at, yy); };
     var all = one ? a + gap + r.w : a, at = align === 'right' ? x - all : x;
     if (name) text(name, a, at, y);
     if (one) text(r.ls[0], r.w, at + a + gap, y); else if (r) r.ls.forEach(function (l, i) { var w = g.measureText(l).width; text(l, w, align === 'right' ? x - w : x, y - (r.ls.length - i) * 38); });
     box(o, 'sign', Math.min(at, r && !one && align === 'right' ? x - r.w : at), y - 28 - (r && !one ? r.ls.length * 38 : 0), Math.max(all, r && !one ? r.w : 0), 28 + (r && !one ? r.ls.length * 38 : 0), { px: px, color: color, bg: bg, lines: 1 });
   }
   /** The side joke, a little askew. x = left or right edge, y = its middle. */
-  function aside(g, b, align, x, y, tilt, o) {
+  function aside(g, b, align, x, y, tilt, o, ink, bg) {
+    ink = ink || K; bg = bg || P;
     if (!b) return;
-    g.save(); g.translate(align === 'right' ? x - b.w / 2 : x + b.w / 2, y); g.rotate(tilt); say(g, b, 'center', 0, -b.h / 2, K, P, { boxes: [] }, true); g.restore();
-    box(o, 'joke', align === 'right' ? x - b.w : x, y - b.h / 2, b.w, b.h, { px: b.px, color: K, bg: P, lines: b.ls.length });
+    g.save(); g.translate(align === 'right' ? x - b.w / 2 : x + b.w / 2, y); g.rotate(tilt); say(g, b, 'center', 0, -b.h / 2, ink, bg, { boxes: [] }, true); g.restore();
+    box(o, 'joke', align === 'right' ? x - b.w : x, y - b.h / 2, b.w, b.h, { px: b.px, color: ink, bg: bg, lines: b.ls.length });
   }
   function joke(g, s, w) { return block(g, String(s || '').trim(), 'joke', RULES.joke, w); }
   /** Capitals, and a figure as big as it can be: "5–10 set". Returns the bottom. */
@@ -345,43 +352,81 @@ var SLIDES = (function () {
   }
   /** "4 10* 18 29" → a line of ranges, the marked one black. Returns its height. */
   function ranges(f) { var l = String(f.bar || '').split(/[\s|;]+/).map(function (x) { return { on: /\*/.test(x), n: parseFloat(x.replace(/\*/g, '').replace(',', '.')), t: x.replace(/\*/g, '') }; }).filter(function (x) { return x.n > 0; }).slice(0, 6); return l.length > 1 && l.every(function (x, i) { return !i || x.n > l[i - 1].n; }) ? l : []; }
-  function bar(g, l, y, o) {
+  function bar(g, l, y, o, ink) {
     var max = l[l.length - 1].n, from = 0;
     l.forEach(function (x) {
-      var to = MW * x.n / max; rect(g, M + from + (from ? 10 : 0), y, to - from - (from ? 10 : 0), 20, x.on ? K : '#D9D9D5');
-      g.font = font('hand', 36); g.fillStyle = K; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; var w = g.measureText(x.t).width; g.fillText(x.t, Math.max(M + w / 2, Math.min(W - M - w / 2, M + to)), y + 62); from = to;
+      var to = MW * x.n / max; rect(g, M + from + (from ? 10 : 0), y, to - from - (from ? 10 : 0), 20, x.on ? ink : ink === K ? '#D9D9D5' : '#4A4A46');
+      g.font = font('hand', 36); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; var w = g.measureText(x.t).width; g.fillText(x.t, Math.max(M + w / 2, Math.min(W - M - w / 2, M + to)), y + 62); from = to;
     });
     box(o, 'bar', M, y, MW, 72);
   }
   /** "2 set × 2 hari = 4: otot mulai nambah" → big sum, small words below. */
-  function sums(g, d, align, x, y, o) {
+  function sums(g, d, align, x, y, o, ink, bg) {
     points(d.f).slice(0, 3).forEach(function (s) {
       var m = /^([^:]{1,28}):\s*(.+)$/.exec(s) || [0, s, ''];
-      y = say(g, block(g, m[1], 'title', RULES.sum, MW), align, x, y + 36, K, P, o); y = say(g, block(g, m[2], 'note', [46, 36, 1, 1.2], MW), align, x, y, K, P, o);
+      y = say(g, block(g, m[1], 'title', RULES.sum, MW), align, x, y + 36, ink, bg, o); y = say(g, block(g, m[2], 'note', [46, 36, 1, 1.2], MW), align, x, y, ink, bg, o);
     });
     return y;
   }
+  var STICK = typeof WeakMap === 'function' ? new WeakMap() : null;
+  /**
+   * A cut-out for a black page: the white around the figure goes (from the top and the sides inwards, so white inside it stays).
+   * → {pic, edge: the same shape in white} or null when there is nothing to cut (no canvas, or an almost white picture).
+   */
+  function sticker(im) {
+    if (typeof document === 'undefined' || !STICK) return null;
+    if (STICK.has(im)) return STICK.get(im);
+    var s = size(im), k = Math.min(1, 900 / Math.max(s[0], s[1])), w = Math.round(s[0] * k), h = Math.round(s[1] * k), a = document.createElement('canvas'), b = document.createElement('canvas'), out = null;
+    a.width = b.width = w; a.height = b.height = h;
+    var g = a.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h);
+    try {
+      var px = g.getImageData(0, 0, w, h), q = px.data, seen = new Uint8Array(w * h), todo = [], n = 0;
+      var add = function (i) { if (!seen[i] && Math.min(q[i * 4], q[i * 4 + 1], q[i * 4 + 2]) > 232) { seen[i] = 1; todo.push(i); } };
+      for (var x = 0; x < w; x++) add(x);
+      for (var y = 0; y < h; y++) { add(y * w); add(y * w + w - 1); }
+      while (todo.length) { var i = todo.pop(), cx = i % w; n++; q[i * 4 + 3] = 0; if (cx) add(i - 1); if (cx < w - 1) add(i + 1); if (i >= w) add(i - w); if (i < w * (h - 1)) add(i + w); }
+      for (var z = Math.floor(w * h * .99 / w) * w; z < w * h; z++) { q[z * 4 + 3] = 0; seen[z] = 1; }   // many pictures have a thin line along the bottom
+      var parts = [];   // specks that the picture's compression left behind are no part of the figure
+      for (var j = 0; j < w * h; j++) if (!seen[j]) { var c = [j]; seen[j] = 1; for (var t = 0; t < c.length; t++) { var v = c[t], vx = v % w; [vx ? v - 1 : -1, vx < w - 1 ? v + 1 : -1, v - w, v + w].forEach(function (u) { if (u >= 0 && u < w * h && !seen[u]) { seen[u] = 1; c.push(u); } }); } parts.push(c); }
+      var most = Math.max.apply(null, parts.map(function (c) { return c.length; }).concat(1)); parts.forEach(function (c) { if (c.length < most * .01) c.forEach(function (u) { q[u * 4 + 3] = 0; }); });
+      if (n < w * h * .97) {
+        g.putImageData(px, 0, 0); var e = b.getContext('2d'); e.drawImage(a, 0, 0); e.globalCompositeOperation = 'source-in'; e.fillStyle = P; e.fillRect(0, 0, w, h);
+        out = { pic: a, edge: b };
+      }
+    } catch (err) { out = null; }
+    STICK.set(im, out); return out;
+  }
+  /** The cut-out itself. On white it melts into the page; on black it gets a white edge, like a sticker. */
+  function figureOn(g, im, x, y, w, h, bg) {
+    g.save();
+    if (bg === P) { g.globalCompositeOperation = 'multiply'; g.drawImage(im, x, y, w, h); g.restore(); return; }
+    var s = sticker(im);
+    if (!s) { g.beginPath(); g.roundRect(x, y, w, h, 24); g.clip(); g.drawImage(im, x, y, w, h); g.restore(); return; }
+    for (var i = 0; i < 24; i++) g.drawImage(s.edge, x + Math.cos(i * Math.PI / 12) * 11, y + Math.sin(i * Math.PI / 12) * 11, w, h);
+    g.drawImage(s.pic, x, y, w, h); g.restore();
+  }
   /** Where the cut-out may stand, and how big: as large as fits, on the bottom edge; zoom, px and py move it from there. */
-  function cutout(g, im, d, side, top, floor, wide, o) {
+  function cutout(g, im, d, side, top, floor, wide, o, bg) {
     var s = im ? size(im) : [900, 1000], k = Math.min(wide / s[0], (floor - top) / s[1]), w = s[0] * k, h = s[1] * k, x = side === 'right' ? W - w : side === 'left' ? 0 : (W - w) / 2;
     var zw = w * d.zoom, zh = h * d.zoom, zx = (side === 'right' ? W - zw : side === 'left' ? 0 : x + (w - zw) / 2) + (d.px - 50) / 100 * W, zy = floor + (floor === H ? 6 : 0) - zh + (d.py - 50) / 100 * H;   // a little past the edge, so no line shows there
-    if (im) { g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(im, zx, zy, zw, zh); g.restore(); } else { rect(g, zx + 40, zy + 40, zw - 80, zh - 40, '#E4E4DF', 40); g.font = font('small', 40); g.fillStyle = '#6B6B66'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText('Gambar', zx + zw / 2, zy + zh / 2); }
+    if (im) figureOn(g, im, zx, zy, zw, zh, bg); else { rect(g, zx + 40, zy + 40, zw - 80, zh - 40, '#E4E4DF', 40); g.font = font('small', 40); g.fillStyle = '#6B6B66'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText('Gambar', zx + zw / 2, zy + zh / 2); }
     box(o, 'cut', x, floor - h, w, h); o.at = { x: 0, y: 0, w: W, h: H, free: true };
     return { x: x, y: floor - h, w: w, h: h };
   }
-  function cut(side) {   // side = where the text stands
-    var align = side === 'center' ? 'center' : side, x = side === 'left' ? M : side === 'right' ? W - M : W / 2, away = side === 'left' ? 'right' : side === 'right' ? 'left' : 'center';
+  function cut(side, dark) {   // side = where the text stands
+    var align = side === 'center' ? 'center' : side, x = side === 'left' ? M : side === 'right' ? W - M : W / 2, away = side === 'left' ? 'right' : side === 'right' ? 'left' : 'center', ink = dark ? P : K, bg = dark ? K : P;
     return function (g, d, im, o) {
-      var y = loud(g, d, align, x, M, K, P, o), l = ranges(d.f), two = String(d.f.joke || '').split('|');
-      y = say(g, block(g, d.f.body, 'note', RULES.note, MW), align, x, y + 20, K, P, o); y = sums(g, d, align, x, y, o);
+      if (dark) rect(g, 0, 0, W, H, K);
+      var y = loud(g, d, align, x, M, ink, bg, o), l = ranges(d.f), two = String(d.f.joke || '').split('|');
+      y = say(g, block(g, d.f.body, 'note', RULES.note, MW), align, x, y + 20, ink, bg, o); y = sums(g, d, align, x, y, o, ink, bg);
       var j = joke(g, two[0], two[1] ? 400 : RULES.jokeW), j2 = joke(g, two[1], 400), pair = j && j2, room = j && !pair ? (side === 'center' ? j.w + 40 : j.w + M + 30) : 0;
-      var p = cutout(g, im, d, away, y + 24 + (pair ? Math.max(j.h, j2.h) + 30 : 0), l.length ? H - 230 : H, W - room - (side === 'center' && room ? M : 0), o), mid = Math.max(p.y + p.h * .36, y + 40 + (j ? j.h / 2 : 0));
-      if (pair) { aside(g, j, 'left', M, y + 40 + j.h / 2, -.05, o); aside(g, j2, 'right', W - M, y + 40 + j2.h / 2, .05, o); } else if (side === 'left') aside(g, j, 'left', M, mid, -.07, o); else aside(g, j, 'right', W - M, mid, .07, o);
-      if (l.length) bar(g, l, H - 206, o);
-      var right = side === 'right' || pair; signature(g, d, right ? 'right' : 'left', right ? W - M : M, K, P, o);
+      var p = cutout(g, im, d, away, y + 24 + (pair ? Math.max(j.h, j2.h) + 30 : 0), l.length ? H - 230 : H, W - room - (side === 'center' && room ? M : 0), o, bg), mid = Math.max(p.y + p.h * .36, y + 40 + (j ? j.h / 2 : 0));
+      if (pair) { aside(g, j, 'left', M, y + 40 + j.h / 2, -.05, o, ink, bg); aside(g, j2, 'right', W - M, y + 40 + j2.h / 2, .05, o, ink, bg); } else if (side === 'left') aside(g, j, 'left', M, mid, -.07, o, ink, bg); else aside(g, j, 'right', W - M, mid, .07, o, ink, bg);
+      if (l.length) bar(g, l, H - 206, o, ink);
+      var right = side === 'right' || pair; signature(g, d, right ? 'right' : 'left', right ? W - M : M, ink, bg, o);
     };
   }
-  DR.cut = { a: cut('left'), b: cut('right'), c: cut('center') };
+  DR.cut = { a: cut('left'), b: cut('right'), c: cut('center'), d: cut('left', true), e: cut('right', true), f: cut('center', true) };
   DR.photo.d = function (g, d, im, o, t) {
     cover(g, im, d, 0, 0, W, H, o); fade(g, H * .34, H, .94);
     var a = block(g, String(d.f.title || '').toUpperCase(), 'title', RULES.loud, MW), h = t('hand', RULES.note, MW, 'note'), y = H - 130 - (h ? h.h + 20 : 0) - a.h;
@@ -410,6 +455,121 @@ var SLIDES = (function () {
     },
   };
   DR.phone.c = upright('left'); DR.phone.d = upright('right');
+  // ── The looks of the formulas (T-4050) ──
+  var SOFT = '#EDEDE9';
+  function top(g, d, o) { var y = loud(g, d, 'left', M, M, K, P, o); return say(g, block(g, d.f.body, 'note', RULES.note, MW), 'left', M, y + 20, K, P, o); }
+  function part(x) { var m = /^([^:]{1,24}):\s*(.+)$/.exec(x); return m ? [m[1].trim(), m[2].trim()] : ['', x]; }
+  /** "Klien: …" on the left, "Aku: …" on the right. */
+  DR.chat = { a: function (g, d, im, o) {
+    var y = top(g, d, o) + 56, l = points(d.f).slice(0, 5), room = H - 150 - y, px = 46, hs;
+    do {
+      hs = l.map(function (x) { var p = part(x); return { me: /^(aku|coach)$/i.test(p[0]), b: cell(g, p[1], 'body', [px, 28, 4, 1.3], 620) }; });
+      var all = hs.reduce(function (a, x) { return a + x.b.h + 84; }, 0); px -= 2;
+    } while (all > room && px > 28);
+    var gap = l.length ? Math.min(24, Math.max(0, (room - all) / l.length)) : 0;
+    hs.forEach(function (x) {
+      var w = x.b.w + 80, h = x.b.h + 60, bx = x.me ? W - M - w : M, bg = x.me ? K : SOFT;
+      rect(g, bx, y, w, h, bg, 34); rect(g, x.me ? bx + w - 34 : bx, y, 34, 34, bg, 6);
+      put(g, x.b, bx + 40, y + 30, x.me ? P : K, bg, { boxes: [] }); box(o, 'cell', bx + 40, y + 30, x.b.w, x.b.h, { px: x.b.px, color: x.me ? P : K, bg: bg, lines: x.b.ls.length }); y += h + 24 + gap;
+    });
+    signature(g, d, 'left', M, K, P, o);
+  } };
+  /** "4 set: mulai nambah", one step higher each time; * = the black one. */
+  DR.step = { a: function (g, d, im, o) {
+    var y = top(g, d, o) + 40, l = points(d.f).slice(0, 4).map(function (x) { var p = part(x.replace(/\*/g, '')); return { on: /\*/.test(x), t: p[0] || p[1], s: p[0] ? p[1] : '' }; });
+    var n = l.length, gap = 20, cw = (MW - gap * (n - 1)) / Math.max(n, 1), base = H - 150, full = base - y - 180;
+    l.forEach(function (x, i) {
+      var h = full * (.34 + .66 * (i + 1) / n), bx = M + i * (cw + gap), by = base - h, ink = x.on ? P : K, bg = x.on ? K : SOFT; rect(g, bx, by, cw, h, bg, 18);
+      var a = cell(g, x.t, 'title', [78, 34, 2, 1.02], cw - 8), b = cell(g, x.s, 'note', [44, 30, 5, 1.15], cw - 40); say(g, a, 'left', bx, by - a.h - 14, K, P, o);
+      if (b) say(g, b, 'left', bx + 20, base - b.h - 24, ink, bg, o);
+    });
+    signature(g, d, 'left', M, K, P, o);
+  } };
+  /** "Mau kuat → Beban berat": the reader looks for the own row. */
+  DR.pick = { a: function (g, d, im, o) {
+    var y = top(g, d, o) + 50, l = points(d.f).slice(0, 4), rh = (H - 130 - y) / Math.max(l.length, 1);
+    l.forEach(function (x, i) {
+      var m = x.split(/\s*(?:→|->|=>)\s*/), cy = y + rh * i, h = rh - 28, mid = cy + h / 2, a = cell(g, m[0], 'note', [46, 34, 3, 1.15], 324), b = cell(g, m[1], 'title', [54, 34, 2, 1.1], MW - 490);
+      rect(g, M, cy, 380, h, SOFT, 24); say(g, a, 'left', M + 28, mid - a.h / 2, K, SOFT, o);
+      line(g, [[M + 396, mid], [M + 452, mid]], 9, K); line(g, [[M + 434, mid - 20], [M + 456, mid], [M + 434, mid + 20]], 9, K);
+      if (b) say(g, b, 'left', M + 490, mid - b.h / 2, K, P, o);
+    });
+    signature(g, d, 'left', M, K, P, o);
+  } };
+  /** One paper as a card: where it was printed, what it found (marked), and its figures ("19: studi"). */
+  DR.study = { a: function (g, d, im, o) {
+    rect(g, 0, 0, W, H, K);
+    var y = loud(g, d, 'left', M, M, P, K, o) + 64, l = points(d.f).slice(0, 3).map(part).filter(function (x) { return x[0]; }), src = String(d.f.source || '').trim(), h = H - 130 - y, in_ = MW - 120;
+    var s = cell(g, src, 'body', [32, 28, 3, 1.35], in_), q = cell(g, d.f.body, 'note', [62, 34, 6, 1.22], in_ - 16);
+    g.save(); g.translate(W / 2, y + h / 2); g.rotate(-.018); g.translate(-W / 2, -(y + h / 2)); rect(g, M, y, MW, h - 20, P, 10);
+    var yy = y + 56; g.font = font('small', 28); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = RULES.mut; g.fillText(/meta/i.test(src) ? 'META-ANALISIS' : 'RISET', M + 60, yy + 20); yy += 56; rect(g, M + 60, yy, in_, 4, K); yy += 34;
+    if (s) { say(g, s, 'left', M + 60, yy, RULES.mut, P, o); yy += s.h + 40; }
+    if (q) { q.ls.forEach(function (t, i) { g.font = font('note', q.px); rect(g, M + 52, yy + i * q.lh + q.lh * .46, g.measureText(t).width + 16, q.lh * .42, '#DEDED8'); }); say(g, q, 'left', M + 60, yy, K, P, o); }
+    if (l.length) {
+      var bw = in_ / l.length, by = y + h - 210; rect(g, M + 60, by - 30, in_, 3, '#C9C9C3');
+      l.forEach(function (x, i) { var n = cell(g, x[0], 'number', [112, 48, 1, 1], bw - 24), u = cell(g, x[1], 'body', [32, 28, 1, 1.2], bw - 16); say(g, n, 'left', M + 60 + i * bw, by, K, P, o); say(g, u, 'left', M + 60 + i * bw, by + n.h + 10, RULES.mut, P, o); });
+    }
+    g.restore(); signature(g, Object.assign({}, d, { f: {} }), 'left', M, P, K, o);
+  } };
+  /** "Latihan beban: 12%": each line a bar from zero, the longest one black. A line without a number has no bar. */
+  function bars(f) { return points(f).slice(0, 5).map(function (x) { var p = part(x), t = p[0] ? p[1] : x, m = /\d+(?:\.\d{3})*(?:,\d+)?/.exec(t); return { name: p[0], t: t, n: m ? Number(m[0].replace(/\./g, '').replace(',', '.')) : 0 }; }); }
+  DR.chart = { a: function (g, d, im, o) {
+    var y = top(g, d, o) + 60, l = bars(d.f), rh = Math.min(260, (H - 140 - y) / Math.max(l.length, 1)), max = Math.max.apply(null, l.map(function (x) { return x.n; }).concat(0)), first = l.filter(function (x) { return x.n === max; })[0], room = MW - 300;
+    l.forEach(function (x, i) {
+      var cy = y + i * rh, a = cell(g, x.name, 'note', [44, 30, 1, 1.15], MW), h = Math.min(104, rh - 96), w = max ? Math.max(12, room * x.n / max) : 12, b = cell(g, x.t, 'title', [Math.min(84, h), 34, 1, 1], 270);
+      if (a) say(g, a, 'left', M, cy, K, P, o);
+      rect(g, M, cy + 62, w, h, x === first && max ? K : '#C9C9C3', 10); if (b) say(g, b, 'left', M + w + 26, cy + 62 + h / 2 - b.h / 2, K, P, o);
+    });
+    rect(g, M - 6, y + 52, 6, rh * l.length - 20, K); signature(g, d, 'left', M, K, P, o);
+  } };
+  /** "Hari | Set | Total", the first row is the head. */
+  DR.table = { a: function (g, d, im, o) {
+    var y = top(g, d, o) + 50, l = points(d.f).slice(0, 6).map(function (x) { return x.split('|').map(function (c) { return c.trim(); }).slice(0, 4); }), n = Math.max.apply(null, l.map(function (x) { return x.length; }).concat(2)), c0 = n > 3 ? 250 : 300, cw = (MW - c0) / (n - 1), rh = Math.min(230, (H - 140 - y) / Math.max(l.length, 1));
+    l.forEach(function (r, i) {
+      var cy = y + i * rh; if (!i) rect(g, M, cy, MW, rh - 10, K, 16); else rect(g, M, cy + rh - 5, MW, 3, '#C9C9C3');
+      r.forEach(function (c, j) { var b = cell(g, c, j && i ? 'title' : 'note', j && i ? [46, 28, 2, 1.1] : [44, 28, 2, 1.1], (j ? cw : c0) - 30); if (b) say(g, b, 'left', M + 24 + (j ? c0 + (j - 1) * cw : 0), cy + (rh - 10) / 2 - b.h / 2, i ? K : P, i ? P : K, o); });
+    });
+    signature(g, d, 'left', M, K, P, o);
+  } };
+  /** One slide to save: a box to tick for every line. */
+  DR.list.c = function (g, d, im, o) {
+    var y = top(g, d, o) + 44, l = points(d.f).slice(0, 5), rh = (H - 130 - y) / Math.max(l.length, 1);
+    l.forEach(function (x, i) {
+      var at = y + rh * i, mid = at + rh / 2, b = cell(g, x, 'title', [58, 34, 2, 1.1], MW - 130); rect(g, M, at, MW, 4, K);
+      g.strokeStyle = K; g.lineWidth = 7; g.beginPath(); g.roundRect(M + 4, mid - 38, 76, 76, 14); g.stroke(); line(g, [[M + 20, mid + 2], [M + 38, mid + 22], [M + 84, mid - 38]], 12, K); say(g, b, 'left', M + 124, mid - b.h / 2, K, P, o);
+    });
+    signature(g, d, 'left', M, K, P, o);
+  };
+  /** "Salah: …" and "Benar: …" in two boxes, with a title when there is one. */
+  DR.vs.c = function (g, d, im, o) {
+    var l = points(d.f).slice(0, 2).map(part), y = String(d.f.title || '').trim() ? top(g, d, o) + 50 : M, h = (H - 140 - y - 28) / 2;
+    l.forEach(function (m, i) {
+      var bg = i ? K : SOFT, ink = i ? P : K, cy = y + i * (h + 28), cx = W - M - 92, a = cell(g, m[0].toUpperCase(), 'small', [36, 30, 1, 1.2], 500), b = cell(g, m[1], 'title', [76, 40, 2, 1.08], MW - 110); rect(g, M, cy, MW, h, bg, 28);
+      if (a) say(g, a, 'left', M + 50, cy + 50, ink, bg, o); say(g, b, 'left', M + 50, cy + h - 50 - b.h, ink, bg, o);
+      if (i) line(g, [[cx - 40, cy + 84], [cx - 10, cy + 114], [cx + 44, cy + 44]], 18, ink); else { line(g, [[cx - 32, cy + 46], [cx + 36, cy + 114]], 18, ink); line(g, [[cx + 36, cy + 46], [cx - 32, cy + 114]], 18, ink); }
+    });
+    signature(g, d, 'left', M, K, P, o);
+  };
+  /** Two phones side by side: im = [left, right], the joke "kamu | klien" names them. */
+  DR.phone.e = function (g, d, im, o) {
+    var y = loud(g, d, 'left', M, M, K, P, o), l = [].concat(im || []), j = String(d.f.joke || '').split('|'), w = 500, floor = H - 112; y = say(g, block(g, d.f.hand, 'note', RULES.note, MW), 'left', M, y + 20, K, P, o) + 50;
+    g.save(); g.beginPath(); g.rect(0, 0, W, floor); g.clip();
+    [[30, 90], [W - 30 - w, 0]].forEach(function (p, i) { g.save(); g.translate(p[0], y + p[1]); phone(g, l[i] || null, w, 1300); g.restore(); box(o, 'phone', p[0], y + p[1], w, floor - y - p[1]); }); g.restore();
+    rect(g, 0, floor, W, 6, K);
+    [30, W - 30 - w].forEach(function (x, i) { var t = block(g, String(j[i] || '').trim(), 'joke', [46, 34, 1, 1.14], w - 90); if (!t) return; t.what = 'tag'; rect(g, x + w / 2 - t.w / 2 - 28, floor - 60 - t.h, t.w + 56, t.h + 32, K, 16); say(g, t, 'center', x + w / 2, floor - 44 - t.h, P, K, o); });
+    signature(g, Object.assign({}, d, { f: {} }), 'left', M, K, P, o);
+  };
+  /** A phone, and a magnifying glass on one place of its screen: d.px, d.py = that place, d.zoom = how close. */
+  DR.phone.f = function (g, d, im, o) {
+    var y = loud(g, d, 'left', M, M, K, P, o); y = say(g, block(g, d.f.hand, 'note', RULES.note, MW), 'left', M, y + 20, K, P, o) + 50; im = [].concat(im || [])[0];
+    g.save(); g.translate(M, y); phone(g, im, 560, 1300); g.restore(); box(o, 'phone', M, y, 560, H - y);
+    var t = joke(g, d.f.joke, 300), r = 262, cx = W - r - 50, cy = Math.min(y + (H - y) * .44, H - 164 - (t ? t.h + 10 : 0) - r);
+    g.save(); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 50; g.fillStyle = P; g.beginPath(); g.arc(cx, cy, r + 14, 0, Math.PI * 2); g.fill(); g.restore();
+    g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip(); g.fillStyle = '#F5F5F4'; g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+    if (im) { var s = size(im), k = 1200 / s[0] * d.zoom; g.drawImage(im, cx - s[0] * d.px / 100 * k, cy - s[1] * d.py / 100 * k, s[0] * k, s[1] * k); } g.restore();
+    g.strokeStyle = K; g.lineWidth = 14; g.beginPath(); g.arc(cx, cy, r + 7, 0, Math.PI * 2); g.stroke(); box(o, 'glass', cx - r - 14, cy - r - 14, 2 * r + 28, 2 * r + 28); o.at = { x: 0, y: 0, w: W, h: H, free: true, glass: true };
+    aside(g, t, 'right', W - M, cy + r + 40 + (t ? t.h / 2 : 0), -.05, o); signature(g, Object.assign({}, d, { f: {} }), 'right', W - M, K, P, o);
+  };
   DR.end = {
     a: function (g, d, im, o, t) {
       rect(g, 0, 0, W, H, K);
@@ -434,8 +594,8 @@ var SLIDES = (function () {
   /** One slide, 1080 × 1350, on a context that is already scaled. d = design with v: 2, plus kind, nama, no. */
   function draw(g, d, im, o) {
     o = o || {}; o.boxes = []; if ('letterSpacing' in g) g.letterSpacing = '0px';
-    var f = d.f; rect(g, 0, 0, W, H, P);
-    DR[d.tpl.slice(2)][look(d)](g, d, im, o, function (k, r, w, fo) { return block(g, f[k] || (k === 'title' ? ' .' : ''), fo, r, w); });
+    var f = d.f, l = look(d); rect(g, 0, 0, W, H, P); if (Array.isArray(im) && d.tpl + l !== 's-phonee') im = im[0] || null;
+    DR[d.tpl.slice(2)][l](g, d, im, o, function (k, r, w, fo) { return block(g, f[k] || (k === 'title' ? ' .' : ''), fo, r, w); });
     return o;
   }
 
@@ -451,8 +611,20 @@ var SLIDES = (function () {
     if (who.kind === 'coach') { if (who.nama) small(g, who.nama, M, bot - 10, 'left', ink, bg, 38, o); } else { logo(g, M, bot - 52, 52, ink); box(o, 'logo', M, bot - 52, 56, 52); }
     return o;
   }
+  /** A Story of its own words, for a set with the cover (T-4060): t = {small, title, body, source}; ask = a question with empty room for the sticker of Instagram. */
+  function storyText(g, t, who, o, ask) {
+    o = o || {}; o.boxes = []; if ('letterSpacing' in g) g.letterSpacing = '0px';
+    var h = RULES.story, bot = h - RULES.storyBottom, bg = ask ? P : K, ink = ask ? K : P, mine = { f: {}, kind: who.kind }, y = RULES.storyTop;
+    rect(g, 0, 0, W, h, bg); sign(g, mine, W + 120, h - 760, 900, ask ? RULES.ghost : RULES.ghostDark, bg);
+    var hand = block(g, t.small, 'hand', RULES.hand, MW - 80); scribble(g, hand, M, y + hand.w * .05, ink, bg, o); y += hand.w * .05 + hand.h + 70;
+    y = say(g, block(g, glue(t.title).toUpperCase(), 'title', [150, 64, 4, 1.04], MW), 'left', M, y, ink, bg, o) + 44;
+    if (!ask) { y = say(g, block(g, t.body, 'note', [64, 44, 6, 1.24], MW), 'left', M, y, ink, bg, o) + 40; if (t.source) say(g, block(g, t.source, 'body', [32, 28, 2, 1.35], MW), 'left', M, y, RULES.mutDark, bg, o); }
+    else box(o, 'room', M, y, MW, bot - 110 - y);   // nothing is drawn here: the sticker goes on it
+    if (who.kind === 'coach') { if (who.nama) small(g, who.nama, M, bot - 10, 'left', ink, bg, 38, o); } else { logo(g, M, bot - 52, 52, ink); box(o, 'logo', M, bot - 52, 56, 52); }
+    return o;
+  }
   /** Dark slides get a light Story and the other way round. */
   function dark(d) { var l = LOOKS[d.tpl.slice(2)], k = look(d); return l.filter(function (x) { return x[0] === k; })[0][2] !== 'l'; }
-  return { RULES: RULES, LOOKS: LOOKS, draw: draw, story: story, glue: glue, words: words, plan: plan, look: look, points: points, dark: dark };
+  return { RULES: RULES, LOOKS: LOOKS, draw: draw, story: story, storyText: storyText, bars: bars, glue: glue, words: words, plan: plan, look: look, points: points, dark: dark };
 })();
 if (typeof module !== 'undefined') module.exports = SLIDES;

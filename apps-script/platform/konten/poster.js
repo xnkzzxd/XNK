@@ -20,7 +20,7 @@ var POSTER = (function () {
     hitam: { bg: '#000000', ink: '#FFFFFF', muted: '#B5B5B0', line: '#3A3A38', box: '#161616', dim: '#8A8A85' },
     putih: { bg: '#FFFFFF', ink: '#161616', muted: '#555551', line: '#DADAD5', box: '#FAFAF9', dim: '#8A8A85' },
   };
-  // key, label, kind (text | area), first value, longest
+  // key, label, kind (text | area), first value (a sample, never text of a post: recast), longest, only on these looks
   var TPL = {
     teks: { name: 'Teks', size: 'feed', tone: 'hitam', fields: [['label', 'Label', 'text', 'XNK COACH', 40], ['nomor', 'Nomor slide', 'text', '1/6', 7], ['title', 'Judul', 'area', 'Satu slide, satu pesan.', 120], ['sub', 'Kalimat', 'area', 'Tulis satu kalimat pendek di sini.', 200], ['kanan', 'Kanan bawah', 'text', 'Geser →', 40]] },
     foto: { name: 'Foto', size: 'feed', tone: 'putih', photo: true, fields: [['label', 'Label', 'text', 'THE DATA', 40], ['title', 'Judul', 'area', 'Satu porsi nasi itu berapa kalori?', 120], ['sub', 'Kalimat', 'area', 'Kita hitung pakai makanan sehari-hari.', 200], ['kanan', 'Kanan bawah', 'text', 'Dibuat untuk bergerak.', 40]] },
@@ -34,21 +34,41 @@ var POSTER = (function () {
     's-pic': { name: 'Meme', size: 'feed', tone: 'putih', slide: true, pic: 'meme', fields: [['title', 'Judul', 'area', 'Habis lihat harga whey', 90], ['hand', 'Tulisan tangan', 'text', 'pura-pura nggak lihat', 40]] },
     's-title': { name: 'Judul', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Judul', 'area', 'Satu slide, satu pesan.', 90], ['body', 'Kalimat', 'area', '', 180], ['hand', 'Tulisan tangan (tanpa kalimat)', 'text', 'geser ya', 40], ['source', 'Sumber', 'text', '', 160]] },
     's-number': { name: 'Angka', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Angka', 'text', '7 chat', 90], ['body', 'Kalimat', 'area', '', 180], ['hand', 'Tulisan tangan (tanpa kalimat)', 'text', 'untuk satu jadwal', 40], ['source', 'Sumber', 'text', '', 160]] },
-    's-list': { name: 'Daftar', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Judul', 'area', 'Mulai dari sini', 90], ['points', 'Isi (satu per baris, maksimal 4)', 'area', 'Protein di tiap makan\nCatat selama tiga hari\nBaru pikirkan whey', 200], ['source', 'Sumber', 'text', '', 160]] },
-    's-vs': { name: 'Dua sisi', size: 'feed', tone: 'putih', slide: true, fields: [['points', 'Dua baris', 'area', 'Mitos: Whey itu wajib\nFakta: Makanan biasa juga cukup', 160]] },
+    's-list': { name: 'Daftar', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Judul', 'area', 'Mulai dari sini', 90], ['body', 'Kalimat', 'area', '', 110, 'c'], ['points', 'Isi (satu per baris, maksimal 4)', 'area', 'Protein di tiap makan\nCatat selama tiga hari\nBaru pikirkan whey', 240], ['source', 'Sumber', 'text', '', 160]] },
+    's-vs': { name: 'Dua sisi', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Judul (boleh kosong)', 'area', '', 90, 'c'], ['points', 'Dua baris', 'area', 'Mitos: Whey itu wajib\nFakta: Makanan biasa juga cukup', 160], ['source', 'Sumber', 'text', '', 160, 'c']] },
+    's-chat': { name: 'Chat', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Judul', 'area', 'Satu jadwal, lima chat', 90], ['body', 'Kalimat', 'area', '', 110], ['points', 'Chat (Klien: … atau Aku: …, maksimal 5)', 'area', 'Klien: Coach, besok bisa jam berapa?\nAku: Jam 5 atau jam 7\nKlien: Jam 6 nggak bisa?\nAku: Udah ada orang', 480]] },
+    's-step': { name: 'Tangga', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Judul', 'area', 'Naik pelan-pelan', 90], ['body', 'Kalimat', 'area', '', 110], ['points', 'Anak tangga (angka: arti, * = hitam, maksimal 4)', 'area', 'Minggu 1: belajar gerakan\nMinggu 4: beban mulai naik*\nMinggu 12: mulai kelihatan', 220], ['source', 'Sumber', 'text', '', 160]] },
+    's-pick': { name: 'Kalau → maka', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Judul', 'area', 'Cari barismu', 90], ['body', 'Kalimat', 'area', '', 110], ['points', 'Baris (kalau → maka, maksimal 4)', 'area', 'Mau kuat → Beban berat\nMau otot → Dua-duanya bisa\nWaktunya mepet → Drop set', 280], ['source', 'Sumber', 'text', '', 160]] },
+    's-study': { name: 'Kartu riset', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Judul', 'area', 'Ini risetnya', 90], ['body', 'Hasilnya', 'area', 'Satu kalimat hasil riset.', 200], ['points', 'Angka (19: studi, maksimal 3)', 'area', '49: studi\n1.863: orang', 90], ['source', 'Sumber', 'text', '', 160]] },
+    's-chart': { name: 'Batang angka', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Judul', 'area', 'Mana yang lebih banyak?', 90], ['body', 'Kalimat', 'area', '', 110], ['points', 'Batang (nama: angka, 2 sampai 5)', 'area', 'Pilihan satu: 12%\nPilihan dua: 7%', 220], ['source', 'Sumber', 'text', '', 160]] },
+    's-table': { name: 'Tabel', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Judul', 'area', 'Cara baginya', 90], ['body', 'Kalimat', 'area', '', 110], ['points', 'Baris (kolom dipisah |, baris 1 = kepala)', 'area', 'Hari | Set per hari | Total\n2 hari | 5 set | 10\n5 hari | 2 set | 10', 320], ['source', 'Sumber', 'text', '', 160]] },
     's-end': { name: 'Penutup', size: 'feed', tone: 'hitam', slide: true, fields: [['title', 'Judul', 'area', 'Coba gratis', 90], ['hand', 'Tulisan tangan', 'text', '14 hari', 40], ['link', 'Tautan', 'text', 'xnkcoach.id/daftar', 40]] },
   };
-  var ORDER = ['teks', 'foto', 'cerita', 'kamus', 'produk', 'harga'], KINDS = ['s-cut', 's-photo', 's-pic', 's-phone', 's-title', 's-number', 's-list', 's-vs', 's-end'];
+  var ORDER = ['teks', 'foto', 'cerita', 'kamus', 'produk', 'harga'], KINDS = ['s-cut', 's-photo', 's-pic', 's-phone', 's-title', 's-number', 's-list', 's-vs', 's-chat', 's-step', 's-pick', 's-study', 's-chart', 's-table', 's-end'];
 
   /** who = {kind, nama} for a slide: whose post it is. mark = kind, name and "2/6" as drawn, so a moved slide can be drawn again. */
   function fresh(tpl, who) {
     var t = TPL[tpl], f = {}, w = who || {};
     t.fields.forEach(function (x) { f[x[0]] = x[3]; });
     if (t.slide && w.kind === 'coach' && 'link' in f) f.link = '';
-    return { v: t.slide ? 2 : 1, tpl: tpl, size: t.size, tone: t.tone, f: f, zoom: 1, px: 50, py: 50, plan: '', per: 'bulanan', screen: '', pic: '', look: t.slide ? SLIDES.LOOKS[tpl.slice(2)][0][0] : '', mark: t.slide ? mark(w.kind, w.nama, '') : '' };
+    return { v: t.slide ? 2 : 1, tpl: tpl, size: t.size, tone: t.tone, f: f, zoom: 1, px: 50, py: 50, plan: '', per: 'bulanan', screen: '', screen2: '', pic: '', look: t.slide ? SLIDES.LOOKS[tpl.slice(2)][0][0] : '', mark: t.slide ? mark(w.kind, w.nama, '') : '' };
   }
   function mark(kind, nama, no) { return [kind === 'coach' ? 'coach' : 'xnk', kind === 'coach' ? String(nama || '').replace(/\|/g, '').slice(0, 40) : '', no || ''].join('|'); }
   function whose(d) { var a = String(d.mark || '').split('|'); return Object.assign({}, d, { kind: a[0] === 'coach' ? 'coach' : 'xnk', nama: a[1] || '', no: a[2] || '' }); }
+  /**
+   * Another kind of slide around the same words. memo = the words of every kind so far, so nothing written gets lost.
+   * The samples of a kind never travel: once a slide has words of its own, an empty field stays empty.
+   */
+  function recast(was, tpl, who, memo) {
+    memo = memo || {};
+    TPL[was.tpl].fields.forEach(function (x) { var t = was.f[x[0]]; if (typeof t === 'string' && t !== x[3]) memo[x[0]] = t; else if (!(x[0] in memo) || memo[x[0]] === undefined) delete memo[x[0]]; });
+    var d = fresh(tpl, who), own = Object.keys(memo).some(function (k) { return String(memo[k]).trim(); });
+    Object.keys(d.f).forEach(function (k) { d.f[k] = k in memo ? memo[k] : own ? '' : d.f[k]; });
+    d.screen = was.screen; d.screen2 = was.screen2 || ''; d.pic = was.pic; if (was.mark) d.mark = was.mark; if (was.cek) d.cek = was.cek;
+    return { d: d, memo: memo };
+  }
+  /** The fields a slide shows with the look it has now. */
+  function fieldsOf(d) { return TPL[d.tpl].fields.filter(function (x) { return x[0] in d.f && (!x[5] || x[5].indexOf(d.look) !== -1); }); }
   /** A stored design may be older than this page: unknown values fall back, texts stay. */
   function tidy(d) {
     if (!d || !TPL[d.tpl]) return null;
@@ -58,10 +78,10 @@ var POSTER = (function () {
     if (o.v === 2) o.look = SLIDES.look(d);
     o.pic = String(d.pic || '').slice(0, 40);
     if (o.v === 2 && Array.isArray(d.cek)) o.cek = d.cek.filter(function (x) { return x && x.f && x.text; });   // lines without proof: never drawn
-    Object.keys(o.f).forEach(function (k) { if (d.f && typeof d.f[k] === 'string') o.f[k] = d.f[k]; });
+    Object.keys(o.f).forEach(function (k) { o.f[k] = d.f && typeof d.f[k] === 'string' ? d.f[k] : ''; });   // a field it never had is empty, not the sample
     if (SIZES[d.size] && !TPL[d.tpl].slide) o.size = d.size;
     if (TONES[d.tone] && !TPL[d.tpl].slide) o.tone = d.tone;
-    o.screen = String(d.screen || '').slice(0, 40);
+    o.screen = String(d.screen || '').slice(0, 40); o.screen2 = String(d.screen2 || '').slice(0, 40);
     if (d.per === 'tahunan') o.per = 'tahunan';
     if (PRICES.some(function (p) { return p.key === d.plan; })) o.plan = d.plan;
     o.zoom = Math.max(TPL[d.tpl].cut ? .4 : 1, Math.min(3, Number(d.zoom) || 1));
@@ -274,7 +294,7 @@ var POSTER = (function () {
     ctx.setTransform(k, 0, 0, k, 0, 0); ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = c.bg; ctx.fillRect(0, 0, W, H);
     var oo = { edit: !!o.edit };
-    DRAW[d.tpl](ctx, H, d, im && (im.naturalWidth || im.width) ? im : null, c, oo);
+    DRAW[d.tpl](ctx, H, d, Array.isArray(im) ? im : im && (im.naturalWidth || im.width) ? im : null, c, oo);
     return { photo: oo.at || null };
   }
   /** The Story picture of a post: from its first slide (d), or around a finished picture (d = null). */
@@ -283,5 +303,7 @@ var POSTER = (function () {
     var s = d && d.v === 2 ? whose(d) : null;
     SLIDES.story(ctx, s && function (g) { SLIDES.draw(g, s, im); }, im, who, null, !!s && SLIDES.dark(s));
   }
-  return { TPL: TPL, ORDER: ORDER, SLIDES: KINDS, LOOKS: SLIDES.LOOKS, WORDS: SLIDES.RULES.words, words: SLIDES.words, points: SLIDES.points, plan: SLIDES.plan, story: story, mark: mark, SIZES: SIZES, TONES: TONES, PRICES: PRICES, fresh: fresh, tidy: tidy, fonts: fonts, draw: draw, W: W };
+  /** One Story picture with words only; ask = leaves room for a sticker. */
+  function storyText(canvas, t, who, ask) { canvas.width = W; canvas.height = 1920; SLIDES.storyText(canvas.getContext('2d'), t, who, null, ask); }
+  return { storyText: storyText, TPL: TPL, ORDER: ORDER, SLIDES: KINDS, LOOKS: SLIDES.LOOKS, WORDS: SLIDES.RULES.words, words: SLIDES.words, points: SLIDES.points, plan: SLIDES.plan, story: story, mark: mark, SIZES: SIZES, TONES: TONES, PRICES: PRICES, fresh: fresh, tidy: tidy, recast: recast, fieldsOf: fieldsOf, fonts: fonts, draw: draw, W: W };
 })();

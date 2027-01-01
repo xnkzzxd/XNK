@@ -37,7 +37,7 @@ test('every icon and file the page and the worker name is in the build', () => {
 });
 
 test('konten.js and the files put into it share one scope: a function name is used once', () => {
-  const all = ['konten.js', 'isi.js', 'riset.js', 'suara.js', 'alur.js', 'hasil.js', 'seret.js', 'latar.js'].map(read).join('\n'), names = (all.match(/^  function (\w+)/gm) || []).map(x => x.trim().split(' ')[1]);
+  const all = ['konten.js', 'isi.js', 'riset.js', 'suara.js', 'alur.js', 'hasil.js', 'ide.js', 'seret.js', 'latar.js'].map(read).join('\n'), names = (all.match(/^  function (\w+)/gm) || []).map(x => x.trim().split(' ')[1]);
   assert.ok(names.length > 100);
   assert.deepStrictEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
 });
@@ -52,7 +52,7 @@ test('background remover: files of this site only, loaded at first use, under th
 });
 
 test('the page calls only functions of the konten route, never XNK HQ', () => {
-  const js = read('konten.js'), api = fs.readFileSync(path.join(__dirname, '..', 'adapters', 'konten.js'), 'utf8');
+  const js = read('konten.js') + read('ide.js'), api = fs.readFileSync(path.join(__dirname, '..', 'adapters', 'konten.js'), 'utf8');
   const names = [...new Set((js.match(/'konten[A-Z][A-Za-z]*'/g) || []).map(s => s.slice(1, -1)))];
   assert.ok(names.length >= 10);
   for (const n of names) assert.ok(new RegExp('\\b' + n + '\\b').test(api), n + ' is not on the route');
