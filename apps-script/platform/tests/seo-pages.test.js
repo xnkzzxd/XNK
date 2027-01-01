@@ -90,3 +90,36 @@ test('feature pages: both languages match, short titles, existing pictures, plan
   assert.equal(fitur.planOf(harga, 'Poster jam kosong'), '');
   assert.throws(() => fitur.planOf(harga, 'Tidak ada'), /COMPARE/);
 });
+
+test('city pages and the maker page: real content from the coach, words only when they are true, old addresses lead on', () => {
+  const kota = require('../tools/build-kota.js');
+  const hub = fs.mkdtempSync(path.join(os.tmpdir(), 'xnkhub-'));
+  const exec = n => 'https://script.google.com/macros/s/AKfycb' + n + '123456789012/exec';
+  fs.writeFileSync(path.join(hub, 'hub.json'), JSON.stringify({ coaches: [{ slug: 'budi', brand: 'Coach Budi', exec: exec('Budi'), place: { name: 'Gym A', city: 'Yogyakarta' } },
+    { slug: 'sari', brand: 'Sari', exec: exec('Sari'), place: { name: 'Tuban', city: 'Tuban' } }] }));
+  const visit = { categories: PRICES.categories, packages: PRICES.packages.concat({ namaPaket: 'Home Visit', kategori: 'regular', harga: 200000, jumlahSesi: 1 }) };
+  const build = prices => buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), hub, enSite: true, support: 'x@example.com', coachData: { budi: { coaches: [COACH], prices, photo: '' } } });
+  const out = build(visit), rd = (f, d) => fs.readFileSync(path.join(d || out, f), 'utf8');
+  const jogja = rd('personal-trainer/yogyakarta/index.html'), tuban = rd('personal-trainer/tuban/index.html');
+  assert.match(jogja, /<title>Personal Trainer Jogja \(Yogyakarta\)/);
+  assert.match(jogja, /<h1>Personal Trainer di Jogja<\/h1>/);
+  for (const t of ['Coach Budi', 'Gym A', 'Rp 1.500.000', 'Home Visit', 'Ke rumah', 'datang ke rumah di Jogja']) assert.ok(jogja.includes(t), t);
+  assert.equal(jogja.includes('628123456789'), false);
+  assert.equal(jogja.includes('aggregateRating'), false);
+  // Nothing is promised that no coach on the page offers.
+  const plain = rd('personal-trainer/yogyakarta/index.html', build(PRICES));
+  for (const h of [plain, tuban]) assert.equal(/ke rumah|online\?|lansia|wanita/i.test(h.replace(/daftar online/g, '')), false);
+  assert.equal(/Berapa harga|Rp /.test(tuban), false);
+  assert.ok(tuban.includes('Yogyakarta (Jogja)'));
+  // The maker page: the full name once, both ways linked, founder of the organisation.
+  const me = rd(kota.MAKER + '/index.html');
+  assert.match(me, /<title>Coach Yandura Jizdan, pembuat XNK Coach<\/title>/);
+  assert.equal(me.split('Yandura Jizdan Hasya Husnayain').length, 2);
+  for (const u of ['https://xnkbooking.my.id/tentang/', 'https://www.instagram.com/jiz.dan/']) assert.ok(me.includes(`href="${u}"`), u);
+  assert.match(rd('_redirects'), /^\/tentang\/? \/tentang\/yandura-jizdan\/ 30[12]$/m);
+  assert.ok(rd('index.html').includes(`/${kota.MAKER}/`) && rd('sitemap.xml').includes(`/${kota.MAKER}/`));
+  for (const f of ['personal-trainer/index.html', 'personal-trainer/tuban/index.html', kota.MAKER + '/index.html']) {
+    assert.equal(/<script(?! type="application\/ld\+json")/.test(rd(f)), false, f);
+    assert.ok(rd(f).match(/name="description" content="([^"]*)/)[1].length <= 170, f);
+  }
+});

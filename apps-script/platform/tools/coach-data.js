@@ -60,6 +60,8 @@ if (require.main === module) {
   const hub = H.readHub(JSON.parse(fs.readFileSync(path.join(hubDir, 'hub.json'), 'utf8')), { baseDir: hubDir });
   const seen = new Set();
   const list = hub.coaches.concat(X.signupCoaches(signups, engine)).filter(c => !c.inactive && !c.infoUrl && c.moved && !seen.has(c.slug) && seen.add(c.slug)).map(c => ({ slug: c.slug, exec: c.moved.exec }));
+  // The owner's public page is xnkbooking.my.id, but the city page shows his prices too (his account is "xnk" on the engine).
+  for (const c of hub.coaches) if (!c.inactive && c.infoUrl && c.slug === 'jizdan' && !seen.has(c.slug)) list.push({ slug: c.slug, exec: String(engine || X.ENGINE).replace(/\/?$/, '/') + 'xnk' });
   coachData(list, fetch).then(out => {
     fs.writeFileSync(a[0], JSON.stringify(out));
     console.log(`coach-data: ${Object.keys(out).length} dari ${list.length} coach`);
