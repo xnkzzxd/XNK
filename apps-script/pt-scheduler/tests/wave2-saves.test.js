@@ -22,7 +22,7 @@ test('simpanan panel coach yang dijadikan langsung tidak kembali ke adminCall ya
     setMemberReminderPrefs: '06', setMemberMealReminder: '06', deleteMember: '06', deleteCoachTimeOff: '06', saveClientNotes: '09', markHealthReviewed: '09',
     saveClientNutrition: '09', decideNutritionAdvice: '09', saveAssessment: '09', deleteProgramTemplate: '43', setFormOk: '07', deleteContent: '07',
     snoozeCare: '10', setCoachActive: '10', setSelfCoach: '10', deleteMemberMeasurement: '11', decideRenewal: '11',
-    setPackageActive: '02', reorderPackages: '02', deletePackage: '02', savePackage: '02',
+    reorderPackages: '02', deletePackage: '02', savePackage: '02',
     restoreFinanceItem: '14', archiveFinanceItem: '14', saveBillAdjust: '14', saveCoachShare: '14', deleteFinanceCategory: '14' };
   const left = [];
   for (const [fn, pre] of Object.entries(instant)) {

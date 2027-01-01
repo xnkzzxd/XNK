@@ -1293,57 +1293,58 @@
       <div class="sheet-body stack" style="gap:12px" id="ri-body"></div>
     </div>
 
-    <!-- Paket & Harga: menu aksi paket -->
-    <div class="sheet sm hide" id="sheet-pkg-menu" role="dialog" aria-modal="true" aria-labelledby="pkg-menu-title">
-      <div class="sheet-handle"></div>
-      <div class="sheet-head"><h2 class="sheet-title truncate" id="pkg-menu-title">Paket</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
-      <div class="sheet-body stack">
-        <button type="button" class="list-item interactive" style="min-height:56px" onclick="window.pkgMenuAction('edit')"><i data-lucide="pencil"></i><span class="li-title">Ubah</span></button>
-        <button type="button" class="list-item interactive" style="min-height:56px" onclick="window.pkgMenuAction('dup')"><i data-lucide="repeat"></i><span class="li-title">Duplikat</span></button>
-        <button type="button" class="list-item interactive" id="pkg-menu-delete" style="min-height:56px" onclick="window.pkgMenuAction('delete')"><i data-lucide="trash-2"></i><span class="li-title">Hapus</span></button>
-        <p class="hint" id="pkg-menu-delete-note"></p>
-      </div>
-    </div>
-
-    <!-- Paket & Harga: tambah / ubah paket -->
+    <!-- Paket & Harga: tambah / ubah paket (kartu klien di atas ikut berubah saat mengetik) -->
     <div class="sheet tall hide" id="sheet-package" role="dialog" aria-modal="true" aria-labelledby="pkg-title">
       <div class="sheet-handle"></div>
       <div class="sheet-head"><h2 class="sheet-title" id="pkg-title">Paket baru</h2><button type="button" class="icon-btn plain" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>
-      <form class="sheet-body form-grid" id="form-package" onsubmit="window.pkgSave(event)" novalidate>
-        <div class="field" id="pkg-f-name"><label class="label" for="pkg-name">Nama paket</label><input class="input" type="text" id="pkg-name" maxlength="60" autocomplete="off" placeholder="Contoh: Regular 8 Sesi"><p class="hint err-msg" role="alert"></p></div>
-        <div class="field hide" id="pkg-f-kind"><label class="label" for="pkg-kind">Jenis</label><select class="select" id="pkg-kind" onchange="window.pkgKindChange()"><option value="">Latihan, dengan coach</option><option value="gizi">Gizi, dengan dietisien</option><option value="keduanya">Latihan + Gizi</option></select></div>
-        <div class="field"><label class="label" for="pkg-cat">Kategori</label><select class="select" id="pkg-cat"></select></div>
-        <div class="field" id="pkg-f-price"><label class="label" for="pkg-price">Harga</label>
-          <div class="input-affix"><span class="affix">Rp</span><input class="input num" type="text" inputmode="numeric" id="pkg-price" autocomplete="off" placeholder="800.000" oninput="window.pkgFormatPrice(this)"></div>
-          <p class="hint err-msg" role="alert"></p></div>
-        <div class="field hide" id="pkg-f-cut"><span class="lbl-help"><label class="label" for="pkg-cut">Bagian dietisien</label><button type="button" class="help-btn" aria-expanded="false" aria-controls="pkg-cut-tip" aria-label="Penjelasan bagian dietisien" onclick="window.tipToggle(this)"><i data-lucide="circle-help"></i></button></span>
-          <p class="tip-text" id="pkg-cut-tip" hidden>Rupiah untuk dietisien setiap paket ini lunas. Hanya Anda yang melihat angka ini di sini. Bagian coach dihitung dari sisanya.</p>
-          <div class="input-affix"><span class="affix">Rp</span><input class="input num" type="text" inputmode="numeric" id="pkg-cut" autocomplete="off" placeholder="0" oninput="window.pkgFormatPrice(this)"></div>
-          <p class="hint err-msg" role="alert"></p></div>
-        <div class="field" id="pkg-f-sessions"><label class="label" for="pkg-sessions" id="pkg-sess-label">Jumlah sesi</label>
-          <div class="two"><input class="input num" type="number" inputmode="numeric" id="pkg-sessions" min="1" max="200" placeholder="8">
-          <label class="pkg-flex" id="pkg-flex-wrap"><input type="checkbox" id="pkg-flex" onchange="window.pkgFlexChange()"><span>Fleksibel</span></label></div>
-          <p class="hint err-msg" role="alert"></p></div>
-        <div class="field hide" id="pkg-f-kons"><label class="label" for="pkg-kons">Jumlah konsultasi</label><input class="input num" type="number" inputmode="numeric" id="pkg-kons" min="0" max="200" placeholder="4"><p class="hint err-msg" role="alert"></p></div>
-        <div class="row-between" id="pkg-class-row"><div><p class="li-title">Ini kelas</p><p class="li-sub">Klien bergabung ke kelas dengan kursi terbatas</p></div>
-          <label class="toggle"><input type="checkbox" id="pkg-class" onchange="window.pkgClassChange()" aria-label="Ini kelas"><span></span></label></div>
-        <div id="pkg-class-fields" class="form-grid hide">
-          <div class="field" id="pkg-f-cap"><label class="label" for="pkg-cap">Kapasitas (kursi)</label><input class="input num" type="number" inputmode="numeric" id="pkg-cap" min="2" max="50" placeholder="10"><p class="hint err-msg" role="alert"></p></div>
-          <div class="field"><label class="label" for="pkg-schedule">Jadwal kelas</label><input class="input" type="text" id="pkg-schedule" maxlength="80" autocomplete="off" placeholder="Contoh: Sen &amp; Rab 18:00"></div>
-          <div class="row-between"><div><p class="li-title">Boleh buat grup privat</p><p class="li-sub">Klien membuat grup, teman gabung dengan kode (maks. sebesar kapasitas)</p></div>
-            <label class="toggle"><input type="checkbox" id="pkg-private" aria-label="Boleh buat grup privat"><span></span></label></div>
+      <form class="sheet-body pkg-form" id="form-package" onsubmit="window.pkgSave(event)" novalidate>
+        <div class="pkg-pv" id="pkg-preview" aria-live="off"></div>
+        <div class="bp-kind tiga hide" id="pkg-f-kind" role="group" aria-label="Jenis paket"><input type="hidden" id="pkg-kind">
+          <button type="button" data-kind="" aria-pressed="true" onclick="window.pkgKindPick('')"><i data-lucide="dumbbell"></i><b>Latihan</b></button>
+          <button type="button" data-kind="gizi" aria-pressed="false" onclick="window.pkgKindPick('gizi')"><i data-lucide="salad"></i><b>Gizi</b></button>
+          <button type="button" data-kind="keduanya" aria-pressed="false" onclick="window.pkgKindPick('keduanya')"><i data-lucide="layers"></i><b>Keduanya</b></button></div>
+        <div class="pkg-g">
+          <div class="field pkg-in" id="pkg-f-name"><label for="pkg-name">Nama</label><input class="input" type="text" id="pkg-name" maxlength="60" autocomplete="off" placeholder="Regular 8 Sesi"><p class="hint err-msg" role="alert"></p></div>
+          <div class="field pkg-in" id="pkg-f-price"><label for="pkg-price">Harga</label><div class="input-affix"><span class="affix">Rp</span><input class="input num" type="text" inputmode="numeric" id="pkg-price" autocomplete="off" placeholder="800.000" oninput="window.pkgFormatPrice(this)"></div><p class="hint err-msg" role="alert"></p></div>
+          <div class="field pkg-in"><label for="pkg-cat">Kategori</label><select class="select" id="pkg-cat"></select></div>
         </div>
-        <div class="field"><label class="label" for="pkg-duration">Durasi</label><input class="input" type="text" id="pkg-duration" maxlength="40" autocomplete="off" placeholder="Contoh: 1 Bulan"></div>
-        <div class="field"><label class="label" for="pkg-benefit-input">Benefit</label>
-          <div class="pkg-benefit-add"><input class="input" type="text" id="pkg-benefit-input" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Ketik lalu Enter"><button type="button" class="btn btn-outline" onclick="window.pkgAddBenefit()">Tambah</button></div>
-          <div class="pkg-benefits" id="pkg-benefits"></div><p class="hint err-msg" id="pkg-err-benefit" role="alert" style="display:block"></p></div>
-        <div class="field"><label class="label" for="pkg-desc">Deskripsi</label><textarea class="textarea" id="pkg-desc" rows="3" maxlength="300" placeholder="Satu-dua kalimat tentang paket ini"></textarea></div>
-        <div class="field hide" id="pkg-lock-group"><label class="label">Fitur untuk klien baru</label>
-          <p class="li-sub" style="margin-bottom:8px">Hidup = klien baru paket ini memakai fitur itu. Klien lama tidak berubah.</p>
-          <div class="list" id="pkg-lock-list"></div>
-          <button type="button" class="btn btn-outline btn-block hide" id="pkg-lock-apply" style="margin-top:8px" onclick="window.lockApplyOpen()">Terapkan ke klien lama…</button></div>
-        <div class="row-between"><div><p class="li-title">Tampil di halaman booking</p><p class="li-sub">Nonaktif = tersembunyi, klien lama tidak terpengaruh</p></div>
-          <label class="toggle"><input type="checkbox" id="pkg-active" aria-label="Tampil di halaman booking"><span></span></label></div>
+        <div class="pkg-two">
+          <div class="field pkg-box" id="pkg-f-sessions"><div class="pkg-box-h"><label for="pkg-sessions" id="pkg-sess-label">Sesi</label><label class="pkg-flex" id="pkg-flex-wrap"><input type="checkbox" id="pkg-flex" onchange="window.pkgFlexChange()"><span>Fleksibel</span></label></div>
+            <div class="pkg-st"><button type="button" aria-label="Kurangi sesi" onclick="window.pkgStep('pkg-sessions',-1)"><i data-lucide="minus"></i></button><input class="input num" type="number" inputmode="numeric" id="pkg-sessions" min="0" max="200" placeholder="0"><button type="button" aria-label="Tambah sesi" onclick="window.pkgStep('pkg-sessions',1)"><i data-lucide="plus"></i></button></div>
+            <p class="hint err-msg" role="alert"></p></div>
+          <div class="field pkg-box" id="pkg-dur"><div class="pkg-box-h"><label for="pkg-dur-n">Durasi</label><select class="select" id="pkg-dur-u" aria-label="Satuan durasi" onchange="window.pkgDurChange()"><option value="0">Hari</option><option value="1">Minggu</option><option value="2" selected>Bulan</option><option value="3">Tahun</option><option value="x">Lainnya</option></select></div>
+            <div class="pkg-st"><button type="button" aria-label="Kurangi durasi" onclick="window.pkgStep('pkg-dur-n',-1)"><i data-lucide="minus"></i></button><input class="input num" type="number" inputmode="numeric" id="pkg-dur-n" min="0" max="365" placeholder="0" oninput="window.pkgDurChange()"><button type="button" aria-label="Tambah durasi" onclick="window.pkgStep('pkg-dur-n',1)"><i data-lucide="plus"></i></button></div></div>
+          <div class="field pkg-box wide hide" id="pkg-f-dur"><input class="input" type="text" id="pkg-duration" maxlength="40" autocomplete="off" aria-label="Durasi" placeholder="Contoh: sampai sesi habis"></div>
+        </div>
+        <div class="pkg-g hide" id="pkg-kind-more">
+          <div class="field pkg-in hide" id="pkg-f-kons"><label for="pkg-kons">Konsultasi</label><input class="input num" type="number" inputmode="numeric" id="pkg-kons" min="0" max="200" placeholder="0"><p class="hint err-msg" role="alert"></p></div>
+          <div class="field pkg-in hide" id="pkg-f-cut"><span class="lbl-help"><label for="pkg-cut">Bagian dietisien</label><button type="button" class="help-btn" aria-expanded="false" aria-controls="pkg-cut-tip" aria-label="Penjelasan bagian dietisien" onclick="window.tipToggle(this)"><i data-lucide="circle-help"></i></button></span>
+            <div class="input-affix"><span class="affix">Rp</span><input class="input num" type="text" inputmode="numeric" id="pkg-cut" autocomplete="off" placeholder="0" oninput="window.pkgFormatPrice(this)"></div>
+            <p class="tip-text" id="pkg-cut-tip" hidden>Rupiah untuk dietisien setiap paket ini lunas. Hanya Anda yang melihat angka ini di sini. Bagian coach dihitung dari sisanya.</p><p class="hint err-msg" role="alert"></p></div>
+        </div>
+        <div class="pkg-g">
+          <button type="button" class="pkg-fold" id="pkg-fold-benefit" aria-expanded="false" aria-controls="pkg-benefit-body" onclick="window.pkgFold('benefit')"><i data-lucide="list-checks"></i>Benefit<b class="num" id="pkg-benefit-n"></b><i data-lucide="chevron-down"></i></button>
+          <div class="pkg-fb" id="pkg-benefit-body" hidden><div id="pkg-benefits"></div>
+            <div class="pkg-benefit-add"><input class="input" type="text" id="pkg-benefit-input" maxlength="60" autocomplete="off" enterkeyhint="done" aria-label="Benefit baru" placeholder="Benefit baru"><button type="button" class="btn btn-outline" onclick="window.pkgAddBenefit()">Tambah</button></div>
+            <p class="hint err-msg" id="pkg-err-benefit" role="alert" style="display:block"></p></div>
+          <button type="button" class="pkg-fold" id="pkg-fold-more" aria-expanded="false" aria-controls="pkg-more-body" onclick="window.pkgFold('more')"><i data-lucide="settings-2"></i>Lainnya<b></b><i data-lucide="chevron-down"></i></button>
+          <div class="pkg-fb" id="pkg-more-body" hidden>
+            <div class="field"><label class="label" for="pkg-desc">Deskripsi</label><textarea class="textarea" id="pkg-desc" rows="3" maxlength="300" placeholder="Satu-dua kalimat tentang paket ini"></textarea></div>
+            <div class="pkg-sw" id="pkg-class-row"><span><i data-lucide="armchair"></i>Kelas, kursi terbatas</span><label class="toggle"><input type="checkbox" id="pkg-class" onchange="window.pkgClassChange()" aria-label="Ini kelas"><span></span></label></div>
+            <div id="pkg-class-fields" class="form-grid hide">
+              <div class="two"><div class="field" id="pkg-f-cap"><label class="label" for="pkg-cap">Kursi</label><input class="input num" type="number" inputmode="numeric" id="pkg-cap" min="2" max="50" placeholder="10"><p class="hint err-msg" role="alert"></p></div>
+              <div class="field"><label class="label" for="pkg-schedule">Jadwal kelas</label><input class="input" type="text" id="pkg-schedule" maxlength="80" autocomplete="off" placeholder="Sen &amp; Rab 18:00"></div></div>
+              <div class="pkg-sw"><span class="lbl-help">Grup privat<button type="button" class="help-btn" aria-expanded="false" aria-controls="pkg-private-tip" aria-label="Penjelasan grup privat" onclick="window.tipToggle(this)"><i data-lucide="circle-help"></i></button></span><label class="toggle"><input type="checkbox" id="pkg-private" aria-label="Boleh buat grup privat"><span></span></label></div>
+              <p class="tip-text" id="pkg-private-tip" hidden>Klien membuat grup, teman gabung dengan kode (maks. sebesar kapasitas).</p>
+            </div>
+            <div class="field hide" id="pkg-lock-group"><span class="lbl-help"><span class="label">Fitur untuk klien baru</span><button type="button" class="help-btn" aria-expanded="false" aria-controls="pkg-lock-tip" aria-label="Penjelasan fitur untuk klien baru" onclick="window.tipToggle(this)"><i data-lucide="circle-help"></i></button></span>
+              <p class="tip-text" id="pkg-lock-tip" hidden>Hidup = klien baru paket ini memakai fitur itu. Klien lama tidak berubah.</p>
+              <div class="list" id="pkg-lock-list"></div>
+              <button type="button" class="btn btn-outline btn-block hide" id="pkg-lock-apply" style="margin-top:8px" onclick="window.lockApplyOpen()">Terapkan ke klien lama…</button></div>
+            <div id="pkg-acts" class="pkg-acts"><button type="button" class="btn btn-outline" id="pkg-dup" onclick="window.pkgAct('dup')"><i data-lucide="copy"></i>Duplikat</button><button type="button" class="btn btn-outline" id="pkg-delete" onclick="window.pkgAct('delete')"><i data-lucide="trash-2"></i>Hapus</button><p class="hint" id="pkg-delete-note"></p></div>
+          </div>
+        </div>
+        <div class="pkg-g"><div class="pkg-sw"><span><i data-lucide="eye"></i>Tampil untuk klien</span><label class="toggle"><input type="checkbox" id="pkg-active" aria-label="Tampil untuk klien"><span></span></label></div></div>
       </form>
       <div class="sheet-foot"><button type="submit" form="form-package" class="btn btn-primary btn-lg btn-block" id="pkg-save-btn">Simpan paket</button></div>
     </div>
