@@ -40,3 +40,17 @@ test('two captions and the search words: extras, an older answer is read as befo
   assert.equal(W.parseCaption(J({ caption: 'Pendek.', pendek: 'Ini malah lebih panjang dari caption-nya.' })).short, undefined);
   assert.match(W.captionPrompt({ kind: 'coach', idea: 'x' }).prompt, /kolom cari[\s\S]*Jangan menumpuk kata kunci[\s\S]*"pendek"/);
 });
+
+// The page part: only the functions without a screen.
+const P = new Function('HELP', require('fs').readFileSync(require('path').join(__dirname, '..', 'konten', 'pena.js'), 'utf8') + '\nreturn { alt: pnAlt, cek: pnCek, num: pnNum };')({});
+test('picture description: the words on the slide and the name of the picture, nothing else', () => {
+  assert.equal(P.alt({ tpl: 's-cut', f: { title: 'Makan cukup', body: 'Nggak perlu segunung', joke: 'kenyang', source: '' } }, ['Kucing tidur 3']), 'Makan cukup. Nggak perlu segunung. kenyang. Gambar: Kucing tidur.');
+  assert.equal(P.alt({ tpl: 's-chart', f: { title: 'Jarak ke gagal?', points: 'Gagal: 12 %\nSisa 2: 11 %', source: 'Sumber: Zhang 2025' } }, ['IMG_2031', 'foto 2']), 'Grafik batang. Jarak ke gagal? Gagal: 12 %; Sisa 2: 11 %. Sumber: Zhang 2025.');
+  assert.equal(P.alt({ tpl: 's-table', f: { title: 'Set', points: 'Hari | Set\n2 | 5*' } }), 'Tabel. Set. Hari, Set; 2, 5.');
+  assert.equal(P.alt({ tpl: 'teks', f: { label: 'XNK COACH', nomor: '1/6', title: 'Satu pesan.', kanan: 'Geser' } }), 'XNK COACH. Satu pesan.');
+  assert.equal(P.alt({ tpl: 's-pic', f: {} }, ['Kucing']), '', 'no words, nothing to say');
+});
+test('a mark follows its line to the simpler words', () => {
+  const was = { headline: 'RIR 2', body: 'Lama.', points: ['a: satu', 'b: dua'] }, to = { headline: 'Sisa 2', body: 'Baru.', points: ['a: satu', 'b: mudah'], cek: [{ f: 'body', text: 'Baru.', safe: 'x' }] };
+  assert.deepEqual(P.cek([{ f: 'points', text: 'b: dua', safe: 's' }, { f: 'title', text: 'RIR 2', safe: '' }, { f: 'body', text: 'Lama.', safe: 'aman' }], was, to), [{ f: 'points', text: 'b: mudah', safe: 's' }, { f: 'title', text: 'Sisa 2', safe: '' }, { f: 'body', text: 'Baru.', safe: 'aman' }]);
+});

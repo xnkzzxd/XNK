@@ -355,15 +355,15 @@
       (!lock && (S.ai.length || owner()) ? '<div class="card" style="margin-top:12px"><button type="button" class="row" data-act="ai">' + tile('spark') + '<span class="grow t">Tulis dengan AI</span>' + chev() + '</button></div>' : '') +
       h2('Gambar', 'gambar') + '<div class="card" id="e-pics"></div><input type="file" id="e-file" accept="image/*" multiple hidden><div id="e-tanda"></div>' +
       h2('Status') + '<div id="e-status"></div></div><div>' +
-      h2('Teks', 'teks') + '<div class="form">' + fld('Caption', '<textarea class="in" id="e-caption" rows="8" maxlength="6000">' + esc(d.caption) + '</textarea>') + fld('Hashtag', '<input class="in" id="e-hashtags" maxlength="600" autocapitalize="none" autocomplete="off" spellcheck="false" value="' + esc(d.hashtags) + '">') +
+      h2('Teks', 'teks') + '<div class="form">' + fld('Caption', '<textarea class="in" id="e-caption" rows="8" maxlength="6000">' + esc(d.caption) + '</textarea>') + '<div class="card" id="e-caps" style="margin-bottom:12px" hidden></div>' + fld('Hashtag', '<input class="in" id="e-hashtags" maxlength="600" autocapitalize="none" autocomplete="off" spellcheck="false" value="' + esc(d.hashtags) + '">') +
       '<div id="e-thw">' + fld('Teks Threads', '<textarea class="in" id="e-threads" rows="4" maxlength="2000" placeholder="Kosong = pakai caption">' + esc(d.threads) + '</textarea>') + '<div class="card" id="e-alts" style="margin-bottom:12px" hidden></div>' + fld('Balasan pertama', '<textarea class="in" id="e-reply" rows="2" maxlength="400" placeholder="Boleh kosong">' + esc(d.reply) + '</textarea>') + '</div></div>' +
-      '<div class="card" id="e-nets" style="margin-top:12px"></div>' + (lock ? '' : '<div class="card" id="e-cek" style="margin-top:12px"><button type="button" class="row" data-act="cek">' + icon('check', 20) + '<span class="grow t6">Cek gaya</span></button></div>') +
+      '<div class="card" id="e-nets" style="margin-top:12px"></div>' + (lock ? '' : '<div class="card" id="e-cek" style="margin-top:12px"><button type="button" class="row" data-act="cek">' + icon('check', 20) + '<span class="grow t6">Cek gaya</span></button></div>' + (S.ai.indexOf('carousel') === -1 ? '' : '<div class="card" style="margin-top:12px"><button type="button" class="row" data-act="pn-skeptis">' + icon('smile', 20) + '<span class="grow t6">Cek skeptis</span>' + chev() + '</button></div>')) +
       '<div class="form" style="margin-top:16px">' + fld('Pilar', '<select class="in" id="e-pillar">' + opts([['', 'Pilih pilar']].concat(Object.keys(R.PILLARS).map(function (k) { return [k, R.PILLARS[k][0]]; })), d.pillar) + '</select>') +
       fld('Catatan', '<textarea class="in" id="e-notes" rows="3" maxlength="4000">' + esc(d.notes) + '</textarea>') + '</div></div></div></div>';
     openLayer({ title: p.isNew ? 'Post baru' : 'Ubah post', cls: 'wide tall', key: p.key, body: lock ? body.replace(/<(input|textarea|select) /g, '<$1 disabled ') : body,
       head: owner() && !p.isNew ? '<button type="button" class="icon-btn dark" data-act="del" aria-label="Hapus post">' + icon('trash', 20) + '</button>' : '',
       foot: '<button type="button" class="btn ghost" data-act="go" data-k="' + esc(p.key) + '">Posting</button><button type="button" class="btn primary" data-act="close">Simpan</button>',
-      after: function () { drawPics(); drawNets(); drawStatus(); drawMarks(); drawAlts(); }, refresh: function () { if (E) { drawPics(); drawMarks(); if (!!$('e-status').querySelector('[data-act="id-again"]') !== agCan(E.p)) drawStatus(); } }, closed: closePost });
+      after: function () { drawPics(); drawNets(); drawStatus(); drawMarks(); drawAlts(); pnCapDraw(); }, refresh: function () { if (E) { drawPics(); drawMarks(); if (!!$('e-status').querySelector('[data-act="id-again"]') !== agCan(E.p)) drawStatus(); } }, closed: closePost });
   }
   function nowPost() { return Object.assign({}, E.d, { nMedia: E.p.media.length + E.p.up.length }); }
   function drawNets() {
@@ -403,6 +403,7 @@
   }
   function closePost() {
     var e = E; E = null; if (!e) return;
+    delete PNC[e.p.key];
     var p = e.p, d = e.d, had = p.isNew ? null : JSON.parse(e.was);
     if (JSON.stringify(d) === e.was && !(p.isNew && p.id)) { remark(p); return; }
     if (!String(d.title).trim()) d.title = String(d.caption).split('\n')[0].slice(0, 60).trim();
@@ -511,7 +512,7 @@
     var i = p.media.map(function (m) { return m.id; }).indexOf(nowId(id)), m = p.media[i]; if (!m) return;
     var r = function (act, ic, t, off) { return off ? '' : '<button type="button" class="row" data-act="' + act + '">' + icon(ic, 20) + '<span class="grow t6">' + t + '</span></button>'; };
     openLayer({ title: 'Gambar ' + (i + 1), pic: { p: p, m: m, i: i }, body: '<div class="sheet-body"><img class="view-img" alt="" ' + (m.thumb ? 'src="' + esc(m.thumb) + '"' : '') + '>' + ((m.cek || []).length ? h2('Tanpa riset', 'tanda') + '<div class="card" style="margin-bottom:12px">' + markRows(p, m) + '</div>' : '') + '<div class="card">' +
-      r('pic-edit', 'edit', /^s-/.test(m.tpl) ? 'Ubah slide' : 'Ubah poster', !m.poster) + r('pic-copy', 'copy', 'Duplikat', !m.poster) + (i === 0 && coCan(p) ? r('id-cov', 'again', 'Sampul lain') : '') + r('pic-left', 'left', 'Geser ke depan', i === 0) + r('pic-right', 'chev', 'Geser ke belakang', i === p.media.length - 1) + r('pic-save', 'down', 'Simpan ke perangkat') +
+      r('pic-edit', 'edit', /^s-/.test(m.tpl) ? 'Ubah slide' : 'Ubah poster', !m.poster) + r('pn-mudah', 'spark', 'Kata lebih mudah', !pnCanEasy(p, m)) + r('pic-copy', 'copy', 'Duplikat', !m.poster) + (i === 0 && coCan(p) ? r('id-cov', 'again', 'Sampul lain') : '') + r('pic-left', 'left', 'Geser ke depan', i === 0) + r('pic-right', 'chev', 'Geser ke belakang', i === p.media.length - 1) + r('pic-save', 'down', 'Simpan ke perangkat') +
       '<button type="button" class="row red" data-act="pic-del">' + icon('trash', 20) + '<span class="grow t6">Hapus gambar</span></button></div></div>',
       after: function (el) { image(id).then(function (u) { var x = el.querySelector('.view-img'); if (x) x.src = u; }, function (e) { toast(e.message, 'bad'); }); } });
   }
@@ -562,7 +563,7 @@
         (th ? h2('Threads') + '<div class="card"><div class="capt">' + esc(th) + '</div><button type="button" class="row" data-act="g-copy" data-v="threads">' + icon('copy', 20) + '<span class="grow t6">Salin teks Threads</span></button></div>' : '') +
         (p.reply && p.networks.indexOf('threads') !== -1 ? h2('Balasan pertama', 'balas') + '<div class="card"><div class="capt">' + esc(p.reply) + '</div><button type="button" class="row" data-act="g-reply">' + icon('copy', 20) + '<span class="grow t6">Salin balasan</span></button></div>' : '') +
         (p.notes ? h2('Catatan') + '<div class="card"><div class="capt">' + esc(p.notes) + '</div></div>' : '') +
-        '<div class="card" style="margin-top:12px">' + (txt ? '<button type="button" class="row" data-act="g-copy">' + icon('copy', 20) + '<span class="grow t6">Salin caption saja</span></button>' : '') + (wait ? '<button type="button" class="row" data-act="g-save">' + icon('down', 20) + '<span class="grow t6">Simpan gambar</span></button><button type="button" class="row" data-act="g-story" id="g-story" hidden><span class="story-l"></span><span class="grow t6">Bagikan ke Story</span></button>' : '') +
+        '<div class="card" style="margin-top:12px">' + (txt ? '<button type="button" class="row" data-act="g-copy">' + icon('copy', 20) + '<span class="grow t6">Salin caption saja</span></button>' : '') + (wait ? '<button type="button" class="row" data-act="pn-alts">' + icon('img', 20) + '<span class="grow t6">Deskripsi gambar</span>' + chev() + '</button><button type="button" class="row" data-act="g-save">' + icon('down', 20) + '<span class="grow t6">Simpan gambar</span></button><button type="button" class="row" data-act="g-story" id="g-story" hidden><span class="story-l"></span><span class="grow t6">Bagikan ke Story</span></button>' : '') +
         p.networks.map(function (k) { return '<a class="row" style="text-decoration:none" href="' + R.NETS[k].app + '" target="_blank" rel="noopener noreferrer">' + icon('open', 20) + '<span class="grow"><span class="t6">Buka ' + R.NETS[k].name + '</span>' + (k === 'threads' ? '<span class="sub">Balas komentar yang masuk</span>' : '') + '</span></a>'; }).join('') + '</div></div>',
       foot: (can ? '<button type="button" class="btn ghost" data-act="g-done">Tandai terbit</button>' : '') + '<button type="button" class="btn primary" data-act="g-share" id="g-share"' + (wait ? ' disabled' : '') + '>' + (wait ? 'Menyiapkan…' : 'Salin caption') + '</button>' });
     if (!wait) return;
@@ -878,7 +879,7 @@
     var now = function () { return live(p); }, ask = function (step, more) { var d = now(); return call('kontenAiWrite', step, Object.assign({ id: p.id, kind: kindOf(d), answers: d.answers, title: d.title, idea: idea, pillar: d.pillar, caption: d.caption, threads: d.threads, story: o.step === 3 ? d.story : '', hook: o.step === 3 ? d.hook : '', what: what }, more)).then(function (r) { if (r.marks && (step === 'caption' || step === 'threads')) { p.marks = (p.marks || []).filter(function (x) { return x.f !== step; }).concat(r.marks); } (r.issues || []).forEach(function (x) { if (issues.indexOf(x) === -1) issues.push(x); }); return r; }); };
     W = { p: p, say: '' }; E.d.idea = idea;
     var before = { caption: E.d.caption, hashtags: E.d.hashtags, threads: E.d.threads }, slides = null, wait;
-    var caption = function () { aiSay('Menulis caption…'); return ask('caption', slides ? { slides: slides } : null).then(function (r) { patch(p, { caption: r.caption, hashtags: r.hashtags || now().hashtags }); }); };
+    var caption = function () { aiSay('Menulis caption…'); return ask('caption', slides ? { slides: slides } : null).then(function (r) { patch(p, { caption: r.caption, hashtags: r.hashtags || now().hashtags }); pnCaps(p, r); }); };
     var threads = function () { aiSay('Menulis Threads…'); return ask('threads', slides ? { slides: slides } : null).then(function (r) { if (r.alts) ALT[p.key] = r.alts; patch(p, Object.assign({ threads: r.threads }, r.reply && !String(now().reply).trim() ? { reply: r.reply } : null)); drawAlts(); }); };
     if (what === 'caption') wait = caption(); else if (what === 'threads') wait = threads(); else {
       aiSay('Menulis slide…');
@@ -897,7 +898,7 @@
     }
     wait.then(function () {
       aiSay(''); W = null; if (what === 'carousel') remark(p); if (E && E.p === p) { showIssues(issues); drawMarks(); } var todo = issues.length + marksOf(p).length; remember(); render(); refreshLayers(p.key);
-      var undo = what === 'carousel' || !(what === 'threads' ? before.threads : before.caption) ? null : { label: 'Urungkan', fn: function () { patch(p, before); } }, say = function () { toast((what === 'carousel' ? 'Slide jadi. ' : 'Sudah ditulis. ') + (todo ? todo + ' hal perlu kamu cek.' : what === 'carousel' ? 'Cek dulu sebelum Siap.' : ''), '', undo); };
+      var undo = what === 'carousel' || !(what === 'threads' ? before.threads : before.caption) ? null : { label: 'Urungkan', fn: function () { patch(p, before); delete PNC[p.key]; pnCapDraw(); } }, say = function () { toast((what === 'carousel' ? 'Slide jadi. ' : 'Sudah ditulis. ') + (todo ? todo + ' hal perlu kamu cek.' : what === 'carousel' ? 'Cek dulu sebelum Siap.' : ''), '', undo); };
       if (top() && top().o.ai) back(what === 'carousel' && coCan(p) ? function () { coOpen(p, true).then(todo ? say : null, say); } : say); else say();
     }, function (e) { aiSay(''); W = null; refreshLayers(p.key); toast(e.message, 'bad'); });
   }
@@ -1028,6 +1029,7 @@
     if (a.indexOf('v-') === 0 && voClick(a, el, k, val)) return;
     if (a.indexOf('al-') === 0 && alClick(a, el, val)) return;
     if (a.indexOf('id-') === 0 && idClick(a, el, k, val)) return;
+    if (a.indexOf('pn-') === 0 && pnClick(a, el, k, val)) return;
     if (a.indexOf('hs-') === 0 && hsClick(a, el, k)) return;
     if (a.indexOf('cek-') === 0 && cekClick(a, el)) return;
     switch (a) {
@@ -1171,6 +1173,7 @@
 /*__ALUR__*/
 /*__HASIL__*/
 /*__IDE__*/
+/*__PENA__*/
 /*__SERET__*/
   // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────────
   readBuka(location.href);

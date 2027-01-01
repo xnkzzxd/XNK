@@ -81,7 +81,7 @@
     var b = S.ide; if (!b) return ''; if (!LYP) lyLoad().then(function () { if (LY.v && S.tab === 'home' && !L.length) render(); });   // pictures of the screens
     var fresh = b.facts.filter(function (x) { return x.fresh; }).slice(0, 1), rest = b.papers.slice(0, 2).map(function (x) { return idRow('papers', x); }).concat(fresh.length ? [] : b.facts.slice(0, 1).map(function (x) { return idRow('facts', x); }));
     return (fresh.length ? h2('Fitur baru, belum dipost') + '<div class="card">' + fresh.map(function (x) { return idRow('facts', x, true); }).join('') + '</div>' : '') +
-      h2('Bank ide', 'bank') + '<div class="card">' + rest.join('') + '<button type="button" class="row" data-act="id-all">' + tile('bulb') + '<span class="grow t">Semua ide</span>' + chev() + '</button>' + (S.ai.length ? '<button type="button" class="row" data-act="id-ask">' + tile('paste') + '<span class="grow t">Jawab pertanyaan klien</span>' + chev() + '</button>' : '') + '</div>';
+      h2('Bank ide', 'bank') + '<div class="card">' + rest.join('') + '<button type="button" class="row" data-act="id-all">' + tile('bulb') + '<span class="grow t">Semua ide</span>' + chev() + '</button>' + pnHome() + (S.ai.length ? '<button type="button" class="row" data-act="id-ask">' + tile('paste') + '<span class="grow t">Jawab pertanyaan klien</span>' + chev() + '</button>' : '') + '</div>';
   }
   function idAll() {
     openLayer({ title: 'Bank ide', cls: 'wide tall', body: '<div class="sheet-body">' + seg('id-tab', [['papers', 'Riset'], ['facts', 'Aplikasi']], IT, 'Asal ide') + '<div id="id-box" style="margin-top:12px">' + skel(4) + '</div></div>',
