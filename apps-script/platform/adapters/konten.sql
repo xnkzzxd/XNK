@@ -32,6 +32,12 @@ alter table hq_content add column if not exists answers text  not null default '
 alter table hq_content add column if not exists sources jsonb not null default '[]';    -- checked papers (adapters/konten-riset.js), pick = used
 -- Phase AV (docs/konten/README.md, "Kata-kataku")
 alter table hq_content add column if not exists ai_text jsonb;                          -- what the AI wrote {caption, threads, slides: [text]}; '' = nothing, a missing part = not known
+-- Wave 2 (T-3953…T-3955): the story the owner approved, the chosen hook, the first reply on Threads, and lines without proof
+alter table hq_content add column if not exists story      text  not null default '';
+alter table hq_content add column if not exists hook       text  not null default '';
+alter table hq_content add column if not exists hook_style text  not null default '';   -- opini | tanya | cerita | sendiri
+alter table hq_content add column if not exists reply      text  not null default '';
+alter table hq_content add column if not exists marks      jsonb not null default '[]';   -- caption and Threads: [{f, text, safe, app}]; a slide keeps its own in design.cek
 
 create table if not exists hq_content_media (
   id         text primary key,                     -- file id in private storage, folder "konten"

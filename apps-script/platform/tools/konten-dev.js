@@ -59,12 +59,19 @@ function reply(body) {
     const S = [['phone', 'Klien booking sendiri', 'tanpa chat', 'Jadwal klien'], ['number', '7 chat', 'untuk satu jadwal'], ['title', 'Jam kosong kelihatan sendiri, klien tinggal pilih', 'beres'], ['phone', 'Aku tinggal buka jadwal', 'semua ada di sini', 'Beranda coach'], ['title', 'Waktuku balik ke latihan', 'bukan ke chat'], ['title', 'Sesi pindah? Klien geser sendiri', ''], ['title', 'Satu aplikasi', ''], ['title', 'Semua coach bisa', ''], ['title', 'Coba dulu', '']];
     return JSON.stringify({ title: 'Booking tanpa chat', slides: S.slice(0, n - 1).concat([['end', 'COBA GRATIS 14 HARI', 'lalu gratis untuk 3 klien']]).map(x => ({ layout: x[0], headline: x[1], hand: x[2], screen: x[3] || '' })) });
   }
+  const coach = /Jenis: Coach/.test(body);
+  if (/mencari sudut pandang/.test(body)) return JSON.stringify({ sudut: [{ dugaan: 'Kardio harus tiap hari', sudut: 'Menurutku kardio tiap hari itu boros waktu buat kebanyakan orang', riset: 1 }, { dugaan: 'Pegal tandanya latihan berhasil', sudut: 'Menurutku pegal bukan nilai rapor latihanmu', riset: 2 }, { dugaan: 'Gym cuma buat yang sudah kuat', sudut: 'Menurutku malu di gym itu wajar, semua orang pernah', riset: 0 }] });
+  if (/menyusun alur/.test(body)) return JSON.stringify(coach ? { alur: ['Banyak yang kira makin banyak protein, makin cepat besar.', 'Padahal di atas takaran tertentu, tambahan ototnya tidak makin besar.', 'Jadi cukupkan dulu takaranmu, sisanya taruh di latihan.'], hook: [{ gaya: 'opini', teks: 'Protein segunung itu boros' }, { gaya: 'tanya', teks: 'Protein segini, cukup nggak?' }, { gaya: 'cerita', teks: 'Klienku minum whey tiga kali' }] }
+    : { alur: ['Coach kira atur jadwal memang harus lewat chat.', 'Padahal klien bisa pilih jam kosong sendiri.', 'Coba buka jadwalmu, biar klien yang pilih.'], hook: [{ gaya: 'opini', teks: 'Chat jadwal itu buang waktu' }, { gaya: 'tanya', teks: 'Masih atur jadwal lewat chat?' }] });
+  if (/SATU kalimat jadi pengalaman/.test(body)) return '{"kalimat":"Di klienku, whey cuma dipakai kalau tidak sempat makan."}';
   if (/memendekkan judul/.test(body)) return '{"titles":["Klien tinggal pilih jam"]}';
+  if (/pemeriksa fakta/.test(body) && /Fakta: Makanan biasa juga cukup/.test(body)) { const n = Number((/(\d+)\. (?:Slide \d+: )?\\?"?Fakta: Makanan biasa/.exec(body) || [0, 1])[1]); return JSON.stringify({ baris: [{ n, klaim: true, bukti: '', janggal: false, ganti: 'Fakta: Yang penting totalnya' }], lompat: 0, kenapa: '' }); }
+  if (/pemeriksa fakta/.test(body) && /Aku tinggal buka jadwal/.test(body)) return '{"baris":[{"n":1,"klaim":false,"bukti":"","janggal":false,"ganti":""}],"lompat":0}';
   if (/pemeriksa fakta/.test(body)) return '{"baris":[{"n":1,"klaim":false,"bukti":"","janggal":false,"ganti":""}]}';
   if (/menulis ulang SATU/.test(body)) return '{"headline":"Klien pilih jam sendiri","hand":"aku tinggal latih"}';
   if (/menulis caption/.test(body) && /Jenis: Coach/.test(body)) return JSON.stringify({ caption: 'Protein itu penting, tapi ada batasnya.\n\nSekitar 1,6 g per kg berat badan sehari sudah cukup buat kebanyakan orang yang latihan beban.\n\nPunyamu berapa gram?', hashtags: '#protein #latihanbeban #gym' });
   if (/menulis caption/.test(body)) return JSON.stringify({ caption: 'Dulu satu jadwal bisa tujuh chat.\n\nSekarang klienku pilih jam sendiri, aku tinggal datang.\n\nCoba gratis di xnkcoach.id/daftar', hashtags: '#personaltrainer #coachpt #ptindonesia' });
-  if (/post Threads/.test(body)) return '{"threads":"Kalian masih atur jadwal klien lewat chat? Aku dulu juga. Berapa chat biasanya untuk satu sesi?"}';
+  if (/post Threads/.test(body)) return '{"threads":"Kalian masih atur jadwal klien lewat chat? Aku dulu juga. Berapa chat biasanya untuk satu sesi?","pembuka":["Chat jadwal itu melelahkan, jujur aja.","Siapa yang ngatur jadwal sambil makan malam?"],"balasan":"Rekorku tujuh chat untuk satu sesi. Kamu berapa?"}';
   if (/editor gaya/.test(body)) return '{"ok":false,"issues":["Kalimat kedua agak kaku."]}';
   return null;
 }

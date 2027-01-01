@@ -227,7 +227,7 @@ else {
   // What the fake AI answers for each step, told apart by the prompt.
   const answers = { carousel: '{"title":"Booking","slides":[{"layout":"phone","headline":"Klien pilih jam","hand":"sendiri","screen":"Jadwal"},{"layout":"title","headline":"Tanpa chat"},{"layout":"end","headline":"COBA GRATIS"}]}',
     caption: '{"caption":"Chat bolak-balik itu capek.","hashtags":"#coachpt #ptindonesia"}', threads: '{"threads":"Siapa yang masih booking lewat chat?"}', slide: '{"headline":"Baru","hand":"nah"}', style: '{"ok":false,"issues":["Agak kaku"]}' };
-  const reply = (body) => /Tes singkat|Balas: \{/.test(body) ? (/menulis carousel/.test(body) ? answers.carousel : /menulis ulang SATU/.test(body) ? answers.slide : /menulis caption/.test(body) ? answers.caption : /post Threads/.test(body) ? answers.threads : /editor gaya/.test(body) ? answers.style : null) : null;
+  const reply = (body) => /Tes singkat|Balas: \{/.test(body) ? (/menulis carousel/.test(body) ? answers.carousel : /menulis ulang SATU/.test(body) ? answers.slide : /menulis caption/.test(body) ? answers.caption : /post Threads/.test(body) ? answers.threads : /pemeriksa fakta/.test(body) ? '{"baris":[{"n":1}]}' : /editor gaya/.test(body) ? answers.style : null) : null;
 
   test('AI writer: carousel, slide, caption, Threads, style; a helper may write but never sees keys', async () => {
     const ai = fakeAi({ [GEM(1)]: { tier: 'paid' } }, reply), { owner, helper, raw } = await setup({ ai });
@@ -246,8 +246,8 @@ else {
     assert.deepEqual(c.slides.map(x => [x.layout, x.screen]), [['phone', sid], ['title', ''], ['end', '']]);
     const asked = ai.calls.length;
     assert.ok(asked > 0);
-    assert.deepEqual(await helper('kontenAiWrite', 'caption', { idea: 'x' }), { caption: 'Chat bolak-balik itu capek.', hashtags: '#coachpt #ptindonesia', issues: [] });
-    assert.deepEqual(await helper('kontenAiWrite', 'threads', { idea: 'x' }), { threads: 'Siapa yang masih booking lewat chat?', issues: [] });
+    assert.deepEqual(await helper('kontenAiWrite', 'caption', { idea: 'x' }), { caption: 'Chat bolak-balik itu capek.', hashtags: '#coachpt #ptindonesia', marks: [], issues: [] });
+    assert.deepEqual(await helper('kontenAiWrite', 'threads', { idea: 'x' }), { threads: 'Siapa yang masih booking lewat chat?', marks: [], issues: [] });
     assert.deepEqual(await helper('kontenAiWrite', 'slide', { index: 0, slides: [{ layout: 'title', headline: 'Lama' }] }), { headline: 'Baru', hand: 'nah', body: '', joke: '', points: [] });
     assert.deepEqual(await helper('kontenAiWrite', 'style', { caption: 'Ini gila, aku coba di xnkcoach.id/daftar' }), { issues: ['Kata terlarang: "gila"', 'Agak kaku'] });
     await assert.rejects(helper('kontenAiWrite', 'carousel', {}), /idenya/);
@@ -274,7 +274,7 @@ else {
     assert.equal(ai.calls.length, 2);
     // The style check still answers from the owner's rules when the AI is gone.
     assert.deepEqual((await owner('kontenAiRemove', info.keys[0].id)).keys, []);
-    assert.deepEqual(await helper('kontenAiWrite', 'style', { caption: 'gila aku xnkcoach.id/daftar' }), { issues: ['Kata terlarang: "gila"'] });
+    assert.deepEqual(await helper('kontenAiWrite', 'style', { caption: 'gila aku xnkcoach.id/daftar' }), { issues: ['Kata terlarang: "gila"', 'Klaim belum sempat dicek ke riset. Coba lagi nanti, atau cek sendiri.'] });
     await sql`insert into hq_content_ai_usage (step_id, ok, at) select 'caption', true, ${new Date(at('2026-12-23', '09:50'))} from generate_series(1, 150)`;
     await assert.rejects(helper('kontenAiWrite', 'caption', { idea: 'x' }), /satu jam/);
     assert.equal((await raw('kontenAiWrite', 'x', 'caption', {})).auth, true);
@@ -354,6 +354,39 @@ else {
     found = [row({ doi: '10.5555/lain' }), row({ doi: '10.5555/lemah', abstractText: ABS + ' The quality of evidence was low.' })];
     pick = () => { const b = seen.at(-1); return JSON.stringify({ papers: [...b.matchAll(/(\d+)[.)\]] Creatine: a meta-analysis/g)].map(x => ({ n: Number(x[1]), topic: 'suplemen', answer: 'Kreatin menambah.', quotes: [Q], studies: 12, studiesQuote: 'We included 12 trials with adults who lifted weights' })) }); };
     r = await helper('kontenPaperNew', 'apakah kreatin aman?'); assert.ok(r.ids.indexOf('10.5555/lain') !== -1 && r.ids.indexOf('10.5555/lemah') === -1);
+  });
+
+  test('wave 2: story and hook first, one slide that jumps is written again, a line without proof is kept and marked until the owner decides', async () => {
+    const LIMIT = 'Protein supplementation beyond total protein intakes of 1.62 g/kg/day resulted in no further gains in lean mass.', abs = 'This review pooled 49 studies with 1863 healthy adults who trained with weights for at least six weeks. ' + LIMIT + ' Nothing else was found.';
+    const found = [{ doi: '10.1/a', title: 'Protein: a meta-analysis', authorString: 'Morton RW, A B, C D', pubYear: '2018', journalInfo: { journal: { medlineAbbreviation: 'BJSM' } }, pubTypeList: { pubType: ['Meta-Analysis'] }, abstractText: abs }];
+    const BAD = 'Protein lebih dari itu merusak ginjal.', V = { edit: b => { const l = [...b.matchAll(/(\d+)\. (?:(?!\\n).)*merusak ginjal/g)].map(m => ({ n: Number(m[1]), klaim: true, bukti: '', ganti: 'Lebih dari itu belum tentu perlu.' })); return JSON.stringify({ baris: l.length ? l.slice(0, 1) : [{ n: 1 }], lompat: /Resep ayam/.test(b) ? 2 : 0, kenapa: 'pindah ke resep' }); } };
+    const ai = fakeAi({ [GEM(1)]: { tier: 'paid' } }, b => (/menyusun alur/.test(b) ? '{"alur":["Banyak yang kira makin banyak makin besar.","Padahal ada batasnya.","Cukupkan takaranmu."],"hook":[{"gaya":"tanya","teks":"Protein segini cukup nggak?"},{"gaya":"opini","teks":"Protein segunung itu boros"}]}'
+      : /mencari sudut pandang/.test(b) ? '{"sudut":[{"dugaan":"Harus tiap hari","sudut":"Menurutku istirahat itu bagian latihan","riset":1}]}' : /mencari riset/.test(b) ? '{"searches":[[["protein"],["resistance training"]]]}' : /membaca abstrak/.test(b) ? JSON.stringify({ papers: [{ n: 1, topic: 'protein', answer: 'Cukup 1,6 g per kg.', quotes: [LIMIT], studies: 49, studiesQuote: 'This review pooled 49 studies with 1863 healthy adults' }] })
+      : /menulis carousel/.test(b) ? JSON.stringify({ title: 'Protein', slides: [{ layout: 'title', headline: 'Judul lain' }, { layout: 'title', headline: 'Resep ayam', body: 'Resep ayam enak buat malam.' }, { layout: 'title', headline: 'Ada batasnya', body: BAD }, { layout: 'end', headline: 'Punyamu berapa?' }] })
+      : /menulis ulang SATU/.test(b) ? '{"headline":"Banyak belum tentu besar","body":"Ototmu punya batas pakai."}' : /SATU kalimat jadi pengalaman/.test(b) ? '{"kalimat":"Di klienku, protein secukupnya saja."}' : /menulis caption/.test(b) ? JSON.stringify({ caption: 'Cek dulu porsimu hari ini. ' + BAD, hashtags: '#a' }) : /pemeriksa fakta/.test(b) ? V.edit(b) : null));
+    const net = async (u, i) => (/ebi\.ac\.uk/.test(u) ? new Response(JSON.stringify({ resultList: { result: found } })) : ai(u, i)); net.calls = ai.calls;
+    const { owner, helper } = await setup({ ai: net }); await owner('kontenAiAdd', GEM(1));
+    let p = await owner('kontenSave', { cid: 'w2', title: 'Protein', kind: 'coach', idea: 'protein', status: 'draf' });
+    const q = { id: p.id, kind: 'coach', idea: 'protein' }, c0 = await owner('kontenAiWrite', 'cerita', q); assert.deepEqual([c0.story.split('\n').length, c0.hooks.map(x => x.style)], [3, ['tanya']], 'no paper chosen: no opinion');
+    p = await owner('kontenSave', Object.assign({}, p, { story: c0.story, hook: c0.hooks[0].text, hookStyle: 'tanya', reply: 'Kamu?' })); assert.deepEqual([p.story, p.hook, p.hookStyle, p.reply], [c0.story, 'Protein segini cukup nggak?', 'tanya', 'Kamu?']);
+    const old = Object.assign({}, p); ['story', 'hook', 'hookStyle', 'reply'].forEach(k => delete old[k]); assert.equal((await owner('kontenSave', old)).hook, p.hook, 'an older page that does not know the hook never clears it');
+    ai.calls.length = 0;
+    const c = await owner('kontenAiWrite', 'carousel', Object.assign({ count: 4, story: p.story, hook: p.hook, what: 'carousel' }, q));
+    assert.equal(c.slides[0].headline, p.hook); assert.equal(c.slides[1].headline, 'Banyak belum tentu besar', 'the slide that jumped'); assert.equal(ai.calls.filter(x => /menulis ulang SATU/.test(x.body)).length, 1);
+    assert.equal(c.slides[2].body, BAD, 'not replaced in silence'); assert.deepEqual(c.slides[2].cek, [{ f: 'body', text: BAD, safe: 'Lebih dari itu belum tentu perlu.', app: false }]);
+    p = await owner('kontenMediaAdd', p.id, { data: PNG, design: { v: 2, tpl: 's-title', f: { title: 'Ada batasnya', body: BAD }, cek: c.slides[2].cek } }); assert.equal(p.media[0].cek[0].text, BAD); assert.equal((await owner('kontenBoot')).posts[0].media[0].cek.length, 1);
+    // The caption keeps its line too; its mark is stored next to the text.
+    const cap = await owner('kontenAiWrite', 'caption', q); assert.ok(cap.caption.includes(BAD)); assert.deepEqual(cap.marks.map(m => [m.f, m.text]), [['caption', BAD]]);
+    p = await owner('kontenSave', Object.assign({}, p, { caption: cap.caption })); assert.equal(p.marks.length, 1, 'a save leaves the marks alone');
+    // Nothing in the papers says it: still marked. Found: the paper joins the post and the mark goes.
+    assert.deepEqual(await owner('kontenAiWrite', 'bukti', { id: p.id, kind: 'coach', text: BAD }), { ok: false }); assert.equal((await owner('kontenBoot')).posts[0].marks.length, 1);
+    V.edit = () => JSON.stringify({ baris: [{ n: 1, klaim: true, bukti: 'resulted in no further gains' }] });
+    const ok = await owner('kontenAiWrite', 'bukti', { id: p.id, kind: 'coach', text: BAD }); assert.deepEqual([ok.ok, ok.post.marks, ok.post.sources.map(x => [x.id, x.pick])], [true, [], [['10.1/a', true]]]); assert.match(ok.refs, /^Sumber:\nMorton/);
+    assert.deepEqual(await owner('kontenAiWrite', 'alami', { id: p.id, kind: 'coach', text: BAD, said: 'klienku makan protein secukupnya', f: 'body' }), { text: 'Di klienku, protein secukupnya saja.' }); await assert.rejects(owner('kontenAiWrite', 'alami', { text: 'x' }), /kamu alami/);
+    await assert.rejects(helper('kontenUnmark', p.id, BAD), /Hanya pemilik/);
+    const a = (await owner('kontenAiWrite', 'sudut', { kind: 'coach' })).angles; assert.ok(a[0].paper && a[0].by, 'an angle names its paper, and needs no idea first');
+    // No answer from the fact check is said out loud.
+    V.edit = () => 'maaf'; assert.match((await owner('kontenAiWrite', 'caption', q)).issues.join(), /belum sempat dicek/);
   });
 
   test('photos and memes: private, only marked photos can be used; the AI sees names, never a picture', async () => {

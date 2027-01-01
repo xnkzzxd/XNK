@@ -57,6 +57,7 @@ var POSTER = (function () {
     if (o.v === 2 && /^(xnk|coach)\|[^|]*\|(\d+\/\d+)?$/.test(d.mark)) o.mark = d.mark;
     if (o.v === 2) o.look = SLIDES.look(d);
     o.pic = String(d.pic || '').slice(0, 40);
+    if (o.v === 2 && Array.isArray(d.cek)) o.cek = d.cek.filter(function (x) { return x && x.f && x.text; });   // lines without proof: never drawn
     Object.keys(o.f).forEach(function (k) { if (d.f && typeof d.f[k] === 'string') o.f[k] = d.f[k]; });
     if (SIZES[d.size] && !TPL[d.tpl].slide) o.size = d.size;
     if (TONES[d.tone] && !TPL[d.tpl].slide) o.tone = d.tone;
