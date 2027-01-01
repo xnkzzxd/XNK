@@ -4,7 +4,8 @@
 // database round trip on every call). Every screen is captured on phone, tablet and desktop, light and dark,
 // and compared pixel by pixel. Any differing pixel fails, and its picture is written to OUT_DIR.
 //   NODE_PATH=$(npm root -g) node apps-script/platform/tools/pixel-diff.js
-// Env: OUT_DIR (default /tmp/xnk-pixel-diff), ONLY=<screen id substring>.
+// Env: OUT_DIR (default /tmp/xnk-pixel-diff), ONLY=<screen id substring>, SIZE=phone|tablet|desktop (only that size;
+// CI runs the three sizes as three processes, each with its own two backends).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -44,6 +45,7 @@ async function call(b, fn, args) { return JSON.parse(await b.post(JSON.stringify
 
 // ── Screens ───────────────────────────────────────────────────────────────────────────────────────────────
 const SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 820, height: 1180 }, desktop: { width: 1440, height: 900 } };
+if (process.env.SIZE && !SIZES[process.env.SIZE]) { console.error('SIZE must be one of ' + Object.keys(SIZES).join(', ') + ', got ' + process.env.SIZE); process.exit(1); }
 const SCREENS = [
   { id: 'panel-dashboard', who: 'admin', view: 'dashboard' },
   { id: 'panel-calendar', who: 'admin', view: 'calendar' },
@@ -141,7 +143,7 @@ async function diff(page, a, b) {
   const cmp = await (await browser.newContext()).newPage();
   let fails = 0, count = 0;
   for (const s of SCREENS.filter(x => !process.env.ONLY || x.id.includes(process.env.ONLY))) {
-    for (const size of Object.keys(SIZES)) {
+    for (const size of Object.keys(SIZES).filter(x => !process.env.SIZE || x === process.env.SIZE)) {
       for (const scheme of ['light', 'dark']) {
         const name = `${s.id}-${size}-${scheme}`;
         // A few edge pixels (title-bar corners) can still differ between two runs even with the same engine (SELF=1

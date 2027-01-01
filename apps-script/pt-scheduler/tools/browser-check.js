@@ -34,6 +34,47 @@ const check = (ok, msg) => { console.log((ok ? '  ✓ ' : '  ✗ ') + msg); if (
 // One section throwing (a selector that never shows, a timeout) counts as a failure but does not hide the sections after it.
 const sectionCrash = e => { failures++; console.log('  ✗ section stopped: ' + String((e && e.stack) || e).split('\n').slice(0, 6).join('\n      ')); };
 
+// The sections are independent (own data, own browser context), so they can be split over processes and machines:
+//   SHARD=2/6   run only part 2 of 6;  WORKERS=4   run this (part of the) check in 4 processes at once.
+// Every section starts with `if (mine('Name', seconds))`. Each part walks the same list and gives a section to the part with
+// the least work so far, so a section always runs in exactly one part; the seconds only balance the parts (a guess is fine).
+const [SHARD_NO, SHARD_N] = (process.env.SHARD || '1/1').split('/').map(Number);
+const WORKERS = Number(process.env.WORKERS || 1);
+if (!(Number.isInteger(SHARD_NO) && Number.isInteger(SHARD_N) && SHARD_NO >= 1 && SHARD_NO <= SHARD_N)) { console.error('SHARD must look like 2/6, got ' + process.env.SHARD); process.exit(1); }
+if (!(Number.isInteger(WORKERS) && WORKERS >= 1)) { console.error('WORKERS must be a whole number from 1, got ' + process.env.WORKERS); process.exit(1); }
+const shardLoad = new Array(SHARD_N).fill(0), sectionNames = new Set();
+let sectionsRun = 0;
+function mine(name, seconds) {
+  if (sectionNames.has(name)) throw new Error('two sections are called "' + name + '"');
+  sectionNames.add(name);
+  const to = shardLoad.indexOf(Math.min(...shardLoad));
+  shardLoad[to] += seconds;
+  if (to !== SHARD_NO - 1) return false;
+  sectionsRun++;
+  console.log(name);
+  return true;
+}
+// WORKERS > 1: this process only starts the others and prints each one's output in one piece when it ends.
+async function runWorkers() {
+  const { spawn } = require('child_process');
+  const codes = await Promise.all(Array.from({ length: WORKERS }, (_, w) => new Promise(done => {
+    const shard = ((SHARD_NO - 1) * WORKERS + w + 1) + '/' + (SHARD_N * WORKERS), t0 = Date.now();
+    const p = spawn(process.execPath, [__filename], { env: Object.assign({}, process.env, { SHARD: shard, WORKERS: '1' }), stdio: ['ignore', 'pipe', 'pipe'] });
+    const out = [];
+    p.stdout.on('data', d => out.push(d)); p.stderr.on('data', d => out.push(d));
+    p.on('error', e => out.push(Buffer.from(String(e))));
+    p.on('close', code => {
+      const text = Buffer.concat(out).toString('utf8');
+      console.log('\n═══ part ' + shard + ' · ' + Math.round((Date.now() - t0) / 1000) + ' s · ' + (code === 0 ? 'passed' : 'FAILED') + ' ═══\n' + text);
+      done({ shard, code, bad: text.split('\n').filter(l => l.startsWith('  ✗ ')) });
+    });
+  })));
+  const failed = codes.filter(c => c.code !== 0);
+  failed.forEach(c => console.log('\npart ' + c.shard + ' FAILED' + (c.bad.length ? ':\n' + c.bad.join('\n') : ' (stopped early, see its output above)')));
+  if (!failed.length) console.log('\nAll ' + WORKERS + ' parts passed');
+  process.exitCode = failed.length ? 1 : 0;
+}
+
 function render(page) {
   const read = f => fs.readFileSync(path.join(SRC, f.endsWith('.html') ? f : f + '.html'), 'utf8');
   return read(page).replace(/<\?!=\s*include\('([^']+)'\)\s*\?>/g, (_, f) => read(f));
@@ -94,7 +135,7 @@ const EXEC = 'https://script.google.com/macros/s/TEST_DEPLOYMENT/exec';
 // because both sites have their own config.js.
 const PAGES = process.env.PAGES === 'static' ? 'static' : 'src';
 if (PAGES === 'static' && RPC_MODE !== 'fetch') { console.error('PAGES=static needs RPC_MODE=fetch'); process.exit(1); }
-const STATIC = PAGES === 'static' ? (() => {
+const STATIC = PAGES === 'static' && WORKERS === 1 ? (() => {
   const { build } = require('./build-static');
   const app = build({ site: 'app', exec: EXEC }), landing = build({ site: 'landing', exec: EXEC });
   const landingHtml = landing['index.html'].replace(/(src|href)="([a-z]+(?:\.[0-9a-f]{10})?\.(?:js|css))"/g, '$1="/landing-assets/$2"');
@@ -112,7 +153,7 @@ function staticResponse(pathname) {
   const f = pathname.slice(1);
   return f !== 'index.html' && STATIC.app[f] !== undefined ? { contentType: ASSET_TYPE[f.split('.').pop()], body: STATIC.app[f] } : null;
 }
-console.log('pages: ' + PAGES + ', rpc mode: ' + RPC_MODE);
+if (WORKERS === 1) console.log('pages: ' + PAGES + ', rpc mode: ' + RPC_MODE + (SHARD_N > 1 ? ', part ' + process.env.SHARD : ''));
 
 // Runs in the page before any app script (fetch mode): server address + window.open capture.
 function fetchShim(exec) {
@@ -359,11 +400,11 @@ async function contrastReport(page) {
 }
 
 (async () => {
+  if (WORKERS > 1) return runWorkers();
   const browser = await chromium.launch();
 
   // ── Panel PT, HP ──────────────────────────────────────────────────────────
-  console.log('Panel PT · HP');
-  await (async () => {
+  if (mine('Panel PT · HP', 16)) await (async () => {
     const env = richEnv();
     env.memberRow('PT-B')[1] = '<img src=x onerror="window.__xss=1">Budi';
     const calls = [];
@@ -495,8 +536,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Lanjut dari layar terakhir (T-3680) ──────────
-  console.log('Lanjut dari layar terakhir');
-  await (async () => {
+  if (mine('Lanjut dari layar terakhir', 75)) await (async () => {
     const env = richEnv();
     env.props.FIN_ENABLED = 'true';
     const oldTok = env.call('_issueToken_', { r: 'admin', v: env.call('_adminPinVersion_'), exp: Date.now() + 5 * 86400000 });
@@ -588,8 +628,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Buka tanpa menunggu (2026-11-28): layar yang sering dibuka tidak memanggil server lagi ──────────
-  console.log('Buka tanpa menunggu (panggilan server saat dibuka lagi)');
-  await (async () => {
+  if (mine('Buka tanpa menunggu (panggilan server saat dibuka lagi)', 20)) await (async () => {
     const env = richEnv();
     const adminTok = env.adminToken(), memberTok = env.memberToken(KEY_A);
     const calls = [];
@@ -656,8 +695,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Fase AD (T-2403): tombol ? di tiap ukuran tubuh → lembar cara mengukur, kembali ke form ───────
-  console.log('Cara ukur (portal + assessment coach)');
-  await (async () => {
+  if (mine('Cara ukur (portal + assessment coach)', 13)) await (async () => {
     const env = richEnv();
     const adminTok = env.adminToken(), memberTok = env.memberToken(KEY_A);
     for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
@@ -700,8 +738,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Fase AI Rilis 2a (T-2908): video gerakan milik kita — diputar hanya saat terlihat, berhenti saat ditutup ───────
-  console.log('Video gerakan (pustaka v5)');
-  await (async () => {
+  if (mine('Video gerakan (pustaka v5)', 37)) await (async () => {
     const env = richEnv();
     const ROOTX = path.join(__dirname, '..', '..', '..');
     const lib = { v: 5, base: 'data:image/gif;base64,', credit: 'test', pm: {}, pa: {}, items: [
@@ -752,8 +789,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Fase AH (T-2807): kunci fitur klien — portal (abu + gembok, lembar, tanpa scroll samping) dan panel (kartu, paket, saklar) ───────
-  console.log('Kunci klien (portal + panel)');
-  await (async () => {
+  if (mine('Kunci klien (portal + panel)', 52)) await (async () => {
     for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
       const env = richEnv();
       env.props.CLIENT_LOCK_ENABLED = 'true';
@@ -852,8 +888,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Fase AD1 (T-2408, T-2411): klien ditahan — panel (lembar, pil, filter, pita, akhiri) dan portal (ajukan, kartu) ───────
-  console.log('Ganti coach (portal + Dashboard pemilik)');
-  await (async () => {
+  if (mine('Ganti coach (portal + Dashboard pemilik)', 48)) await (async () => {
     for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
       const env = seededEnv();
       env.ss.seed('Coaches', [['ID', 'Nama Coach', 'No WA', 'Spesialisasi', 'Foto URL', 'Bio', 'Pengalaman'],
@@ -959,8 +994,7 @@ async function contrastReport(page) {
     }
   })().catch(sectionCrash);
 
-  console.log('Dietisien dan asesmen gizi (pemilik, klien, dietisien)');
-  await (async () => {
+  if (mine('Dietisien dan asesmen gizi (pemilik, klien, dietisien)', 112)) await (async () => {
     for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
       const env = seededEnv();
       env.ss.seed('Coaches', [['ID', 'Nama Coach', 'No WA', 'Spesialisasi', 'Foto URL', 'Bio', 'Pengalaman'], ['C-1', 'Rizky', '6281112223334', 'Strength', '', 'Bio', '3 Tahun']]);
@@ -1147,8 +1181,7 @@ async function contrastReport(page) {
     }
   })().catch(sectionCrash);
 
-  console.log('Rencana gizi: hitungan, diagnosis, sasaran, slide');
-  await (async () => {
+  if (mine('Rencana gizi: hitungan, diagnosis, sasaran, slide', 43)) await (async () => {
     for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
       const env = seededEnv(), wait = (page, ms) => page.waitForTimeout(ms || 600);
       const fits = async (page, what) => {
@@ -1253,8 +1286,7 @@ async function contrastReport(page) {
     }
   })().catch(sectionCrash);
 
-  console.log('Rencana makan: editor, kirim, klien');
-  await (async () => {
+  if (mine('Rencana makan: editor, kirim, klien', 55)) await (async () => {
     for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
       const env = seededEnv(), wait = (page, ms) => page.waitForTimeout(ms || 600);
       env.props.DIETISIEN_ENABLED = 'true';
@@ -1339,8 +1371,7 @@ async function contrastReport(page) {
     }
   })().catch(sectionCrash);
 
-  console.log('Tujuan harian dan cek rutin gizi');
-  await (async () => {
+  if (mine('Tujuan harian dan cek rutin gizi', 47)) await (async () => {
     for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
       const env = seededEnv(), wait = (page, ms) => page.waitForTimeout(ms || 600);
       env.props.DIETISIEN_ENABLED = 'true';
@@ -1421,8 +1452,7 @@ async function contrastReport(page) {
     }
   })().catch(sectionCrash);
 
-  console.log('Tahan klien (panel + portal)');
-  await (async () => {
+  if (mine('Tahan klien (panel + portal)', 29)) await (async () => {
     for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
       const env = richEnv();
       const adminTok = env.adminToken(), memberTok = env.memberToken(KEY_A);
@@ -1477,8 +1507,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Fase AD3 (T-2429): alat catat coach — setelan & cue, selesaikan sesi dari logger, catat makanan klien, tanggapan ───────
-  console.log('Catat coach (logger + Gizi)');
-  await (async () => {
+  if (mine('Catat coach (logger + Gizi)', 17)) await (async () => {
     const env = richEnv();
     const adminTok = env.adminToken();
     const rows = env.sheet('Schedules').rows;
@@ -1547,8 +1576,7 @@ async function contrastReport(page) {
 
   // ── Kolom SEBELUMNYA (2026-12-06, protes coach): latihan kosong + Tambah gerakan menemukan catatan lama walau barisnya
   //    memakai ID lain untuk gerakan bernama sama (wlLastOf) ───────
-  console.log('Logger · nilai sebelumnya');
-  await (async () => {
+  if (mine('Logger · nilai sebelumnya', 53)) await (async () => {
     const env = richEnv();
     const adminTok = env.adminToken();
     env.call('_workoutSheet_');
@@ -1618,8 +1646,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Sinkron latihan (T-3000…T-3004): lihat latihan, detail sesi tanpa catat ulang, kartu bagikan ikut angka baru ───────
-  console.log('Lihat latihan (sinkron coach ↔ klien)');
-  await (async () => {
+  if (mine('Lihat latihan (sinkron coach ↔ klien)', 25)) await (async () => {
     const env = richEnv();
     const adminTok = env.adminToken(), memberTok = env.memberToken(KEY_A);
     const wk = env.sheet('WorkoutLog');
@@ -1693,8 +1720,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Fase AN (T-3502): susun program satu layar — jumlah ketukan, salin, urungkan, draf, seret, papan ketik, kontras ───────
-  console.log('Susun program (satu layar)');
-  await (async () => {
+  if (mine('Susun program (satu layar)', 34)) await (async () => {
     const PARTS = [['chest', 'h-press'], ['back', 'v-pull'], ['upper legs', 'squat'], ['shoulders', 'v-press']];
     const LIB = { v: 5, base: 'data:image/gif;base64,', credit: 'test', pm: {}, pa: {}, items: PARTS.flatMap((x, a) => Array.from({ length: 6 }, (_, k) => ({ id: '9' + a + '0' + k, n: x[0] + ' lift ' + 'ABCDEF'[k], r: x[0] + ' ' + k, b: x[0], q: 'barbell', t: 'x', p: x[1], m: [['x'], []], g: 'R0lGODlhAQABAAAAACw=' }))) };
     const lib = page => page.route('https://xnk.my.id/exercises/exercises.min.json', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(LIB) }));
@@ -1888,8 +1914,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── T-3506: lembar "Yang baru", sekali per perangkat, hanya panel coach ───────────────────────
-  console.log('Yang baru (sekali per perangkat)');
-  await (async () => {
+  if (mine('Yang baru (sekali per perangkat)', 28)) await (async () => {
     const env = richEnv();
     Object.assign(env.props, { FIN_ENABLED: 'true', KABAR_KLIEN: 'true', PUSH_VAPID_PUBLIC: 'B'.repeat(87), PUSH_RELAY_SECRET: 'r'.repeat(32) });
     const store = { xnk_admin_token: env.adminToken() };
@@ -1932,8 +1957,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Fase AS Wave 2 (T-3751): spanduk pesan, rekor dengan pelat, struk, lonceng klien, pesan kecil ─────────────
-  console.log('Pesan di aplikasi klien');
-  await (async () => {
+  if (mine('Pesan di aplikasi klien', 57)) await (async () => {
     for (const [vp, label, scheme] of [[MOBILE, 'phone', 'light'], [MOBILE, 'phone dark', 'dark'], [DESKTOP, 'desktop', 'light']]) {
       const env = richEnv();
       Object.assign(env.props, { KABAR_KLIEN: 'true', PUSH_VAPID_PUBLIC: 'B'.repeat(87), PUSH_RELAY_SECRET: 'r'.repeat(32) });
@@ -1967,8 +1991,7 @@ async function contrastReport(page) {
     }
   })().catch(sectionCrash);
 
-  console.log('Notifikasi coach dan istirahat di layar kunci');
-  await (async () => {
+  if (mine('Notifikasi coach dan istirahat di layar kunci', 28)) await (async () => {
     for (const [vp, label, scheme] of [[MOBILE, 'phone', 'light'], [MOBILE, 'phone dark', 'dark'], [DESKTOP, 'desktop', 'light']]) {
       const env = richEnv();
       Object.assign(env.props, { PUSH_VAPID_PUBLIC: 'B'.repeat(87), PUSH_RELAY_SECRET: 'r'.repeat(32) });
@@ -2020,8 +2043,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── T-3181: panduan langkah pertama coach baru (klien, jam kerja, bagikan halaman) ───────────────────────────
-  console.log('Panduan coach baru');
-  await (async () => {
+  if (mine('Panduan coach baru', 42)) await (async () => {
     const shown = page => page.waitForSelector('#tour-layer:not(.hide)', { timeout: 12000 });
     const hidden = page => page.evaluate(() => document.getElementById('tour-layer').classList.contains('hide'));
     const state = page => page.evaluate(() => { const c = document.getElementById('tour-card').getBoundingClientRect(), s = document.getElementById('tour-spot').getBoundingClientRect();
@@ -2085,8 +2107,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Fase AK: rating klien di profil coach, lembar semua ulasan, sembunyikan, tab Ulasan ───────
-  console.log('Rating coach (profil, ulasan, tab Ulasan)');
-  await (async () => {
+  if (mine('Rating coach (profil, ulasan, tab Ulasan)', 50)) await (async () => {
     const env = richEnv();
     const adminTok = env.adminToken(), memberTok = env.memberToken(KEY_A);
     const day = n => new Date(Date.now() - n * 86400000).toISOString();
@@ -2163,8 +2184,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── T-2251: mode baca saja (langganan coach di hub) — pita tenang di panel dan portal ───────
-  console.log('Mode baca saja (pita panel + portal)');
-  await (async () => {
+  if (mine('Mode baca saja (pita panel + portal)', 13)) await (async () => {
     const env = richEnv();
     const adminTok = env.adminToken(), memberTok = env.memberToken(KEY_A);
     const off = await openPage(browser, env, '/Index', [], { xnk_admin_token: adminTok }, { wait: 1500 });
@@ -2193,8 +2213,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Atur dashboard (T-3830) ────────────────────────────────────────────────
-  console.log('Atur dashboard');
-  await (async () => {
+  if (mine('Atur dashboard', 17)) await (async () => {
     const setup = () => {
       const env = richEnv();
       env.props.COACH_TARGET_PENDAPATAN = '12000000';
@@ -2289,8 +2308,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Panel PT, HP: satu loading, tarik untuk muat ulang, tombol back ───────
-  console.log('Panel PT · HP (login, tarik, back)');
-  await (async () => {
+  if (mine('Panel PT · HP (login, tarik, back)', 14)) await (async () => {
     const env = richEnv();
     const calls = [];
     const { page, context, errors } = await openPage(browser, env, '/Index', calls, undefined, { touch: true });
@@ -2412,7 +2430,7 @@ async function contrastReport(page) {
 
   // ── Panel PT, desktop (terang & gelap) ────────────────────────────────────
   for (const scheme of ['light', 'dark']) {
-    console.log('Panel PT · desktop · ' + scheme);
+    if (!mine('Panel PT · desktop · ' + scheme, 96)) continue;
     const env = richEnv();
     const calls = [];
     const token = env.adminToken();
@@ -3280,7 +3298,7 @@ async function contrastReport(page) {
 
   // ── Keuangan · HP (touch, terang & gelap) + desktop ───────────────────────
   for (const scheme of ['light', 'dark']) {
-    console.log('Keuangan · HP · ' + scheme);
+    if (!mine('Keuangan · HP · ' + scheme, 30)) continue;
     const env = richEnv();
     const token = env.adminToken();
     const wib = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
@@ -3476,8 +3494,7 @@ async function contrastReport(page) {
     check(errors.length === 0, 'Keuangan: no page errors (' + errors.join(' | ') + ')');
     await page.context().close();
   }
-  console.log('Keuangan · desktop');
-  await (async () => {
+  if (mine('Keuangan · desktop', 3)) await (async () => {
     const env = richEnv();
     const token = env.adminToken();
     env.call('updateAppSettings', token, { finance: { enabled: true } });
@@ -3493,8 +3510,7 @@ async function contrastReport(page) {
   // ── Keuangan cepat (2026-11, keluhan coach: lama load, detail lama, lunasi lama, refresh malah reload semua) ──
   // Server lambat 2,5 s. Satu panggilan getFinancePage; render ulang tidak mengosongkan layar; detail dan Lunasi tanpa
   // menunggu server; tarik-untuk-segarkan di Keuangan hanya memuat Keuangan; buka lagi langsung dari salinan perangkat.
-  console.log('Keuangan cepat · server lambat');
-  await (async () => {
+  if (mine('Keuangan cepat · server lambat', 25)) await (async () => {
     const env = richEnv();
     const token = env.adminToken();
     env.call('updateAppSettings', token, { finance: { enabled: true } });
@@ -3583,8 +3599,7 @@ async function contrastReport(page) {
     await second.page.context().close();
   })().catch(sectionCrash);
   // ── Keuangan UI (gelombang 2): cari, kelompok status, Lunasi di baris, geser, riwayat klien, laporan ─────────
-  console.log('Keuangan · UI gelombang 2');
-  await (async () => {
+  if (mine('Keuangan · UI gelombang 2', 16)) await (async () => {
     const env = richEnv();
     const token = env.adminToken();
     env.call('updateAppSettings', token, { finance: { enabled: true } });
@@ -3675,8 +3690,7 @@ async function contrastReport(page) {
     check(d.errors.length === 0, 'desktop ui: no page errors (' + d.errors.join(' | ') + ')');
     await d.page.context().close();
   })().catch(sectionCrash);
-  console.log('Keuangan mati: menu tersembunyi');
-  await (async () => {
+  if (mine('Keuangan mati: menu tersembunyi', 2)) await (async () => {
     const env = richEnv();
     const { page } = await openPage(browser, env, '/Index', [], { xnk_admin_token: env.adminToken() }, { viewport: DESKTOP, wait: 1200 });
     check(!(await visible(page, '#side-nav .nav-item[data-view="finance"]')), 'off by default: no Keuangan in the sidebar');
@@ -3686,7 +3700,7 @@ async function contrastReport(page) {
 
   // ── Pengaturan · HP (touch, terang & gelap) ───────────────────────────────
   for (const scheme of ['light', 'dark']) {
-    console.log('Pengaturan · HP · ' + scheme);
+    if (!mine('Pengaturan · HP · ' + scheme, 25)) continue;
     const env = richEnv();
     const token = env.adminToken();
     const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token }, { touch: true, colorScheme: scheme, wait: 1400 });
@@ -3880,8 +3894,7 @@ async function contrastReport(page) {
   }
 
   // ── Perpanjang paket (Fase D3): klien minta di HP, admin menyetujui di desktop ───
-  console.log('Perpanjang paket · portal HP + panel desktop');
-  await (async () => {
+  if (mine('Perpanjang paket · portal HP + panel desktop', 11)) await (async () => {
     const env = richEnv();
     env.memberRow('PT-A')[9] = 9;                     // 1 session left
     const memberToken = env.memberToken(KEY_A);
@@ -3937,8 +3950,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // Fase AT gelombang 6: paket latihan dan gizi, klien memilih coach / dietisien (daftar, perpanjang, landing, panel).
-  console.log('Pilih paket: latihan dan gizi, coach dan dietisien');
-  await (async () => {
+  if (mine('Pilih paket: latihan dan gizi, coach dan dietisien', 15)) await (async () => {
     const env = richEnv(), admin = env.adminToken();
     env.props.DIETISIEN_ENABLED = 'true';
     env.ss.seed('Coaches', [
@@ -4014,8 +4026,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // Fase AT gelombang 6 (T-3888): bagian dietisien di Keuangan pemilik dan di login dietisien; paket gabungan.
-  console.log('Bagian dietisien: pemilik membayar, dietisien melihat bagiannya');
-  await (async () => {
+  if (mine('Bagian dietisien: pemilik membayar, dietisien melihat bagiannya', 19)) await (async () => {
     const env = richEnv(), admin = env.adminToken();
     env.props.DIETISIEN_ENABLED = 'true'; env.props.FIN_ENABLED = 'true';
     env.ss.seed('Coaches', [['ID', 'Nama Coach', 'No WA', 'Spesialisasi', 'Foto URL', 'Bio', 'Pengalaman'], ['C-1', 'Rizky', '6281112223334', 'Strength', '', 'Bio', '3 Tahun']]);
@@ -4082,8 +4093,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Daftar lima langkah (Fase X, T-1910): nomor baru → nama → paket (akun dibuat) → jadwal → tubuh → kesehatan ──
-  console.log('Daftar klien baru · lima langkah');
-  await (async () => {
+  if (mine('Daftar klien baru · lima langkah', 10)) await (async () => {
     const env = richEnv();
     const { page, context, errors } = await openPage(browser, env, '/Index?view=public', [], {}, { wait: 1500 });
     await page.evaluate(() => window.navigate('public-login'));
@@ -4128,8 +4138,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Panduan klien baru (portal): layar gelap, satu tombol disorot ─────────
-  console.log('Panduan klien baru · portal HP');
-  await (async () => {
+  if (mine('Panduan klien baru · portal HP', 42)) await (async () => {
     const env = richEnv();
     const reg = env.call('registerNewClient', { name: 'Nadia Baru', phone: '6289900000001', goal: 'Weight Loss', packageId: 'P1' });
     const guideCol = () => String(env.memberRow(reg.id)[22] || '');
@@ -4282,8 +4291,7 @@ async function contrastReport(page) {
   // ── Jalur tulis: booking lalu langsung Selesai + catatan sesi (keluhan coach 2026-11-20) ──
   // Server lambat (2,5 s untuk addSchedule). Sebelumnya "Selesai" mengirim id sementara (tmp-…) → "Jadwal tidak ditemukan"
   // dan semuanya dibatalkan. Sekarang aksi menunggu di jalur tulis dan memakai id asli.
-  console.log('Jalur tulis · booking lalu langsung Selesai');
-  await (async () => {
+  if (mine('Jalur tulis · booking lalu langsung Selesai', 7)) await (async () => {
     const env = seededEnv();
     const token = env.adminToken();
     const calls = [];
@@ -4324,8 +4332,7 @@ async function contrastReport(page) {
   // ── Antrean simpan "buku catatan" (2026-11-20): pengguna web tidak melihat galat untuk gangguan sementara ──
   // Nomor pesanan (cid) hanya lewat jalur fetch → doPost, jadi bagian ini hanya untuk RPC_MODE=fetch.
   if (RPC_MODE === 'fetch') {
-    console.log('Antrean simpan · Google ramai, jawaban hilang, ditolak, tanpa sinyal, muat ulang');
-    await (async () => {
+    if (mine('Antrean simpan · Google ramai, jawaban hilang, ditolak, tanpa sinyal, muat ulang', 30)) await (async () => {
       const env = seededEnv();
       const token = env.adminToken();
       const nSched = () => env.call('getSchedules', token).filter(s => s.memberId === 'PT-A').length;
@@ -4408,8 +4415,7 @@ async function contrastReport(page) {
     })().catch(sectionCrash);
 
     // Gelombang 2: simpanan panel coach yang dulu menunggu (spinner) sekarang langsung; server lambat 2 dtk membuktikannya.
-    console.log('Antrean simpan · panel coach langsung (hapus sesi, PR, pengingat, ditolak)');
-    await (async () => {
+    if (mine('Antrean simpan · panel coach langsung (hapus sesi, PR, pengingat, ditolak)', 17)) await (async () => {
       const env = seededEnv();
       const token = env.adminToken();
       const task = env.call('addTask', token, { memberId: 'PT-A', title: 'Jalan pagi', category: 'aktivitas' });
@@ -4463,8 +4469,7 @@ async function contrastReport(page) {
       await context.close();
     })().catch(sectionCrash);
 
-    console.log('Antrean simpan · panel coach langsung (perpanjangan, saklar Pengaturan, kalimat tenang)');
-    await (async () => {
+    if (mine('Antrean simpan · panel coach langsung (perpanjangan, saklar Pengaturan, kalimat tenang)', 9)) await (async () => {
       const env = seededEnv();
       const token = env.adminToken();
       const req = env.call('requestRenewal', env.memberToken(KEY_A), 'P1');
@@ -4494,8 +4499,7 @@ async function contrastReport(page) {
     })().catch(sectionCrash);
 
     // Gelombang 3: portal klien.
-    console.log('Antrean simpan · portal klien langsung (perpanjang, PR, latihan & makan di lencana)');
-    await (async () => {
+    if (mine('Antrean simpan · portal klien langsung (perpanjang, PR, latihan & makan di lencana)', 11)) await (async () => {
       const env = seededEnv();
       const admin = env.adminToken();
       const task = env.call('addTask', admin, { memberId: 'PT-A', title: 'Minum air 2 liter', category: 'lain' });
@@ -4548,8 +4552,7 @@ async function contrastReport(page) {
     })().catch(sectionCrash);
 
     // 6. Portal: memuat gagal (Google kehabisan kuota) dengan salinan di perangkat → jadwal tetap tampil, salinan tidak dikosongkan.
-    console.log('Antrean simpan · portal tidak mengosongkan salinan saat gagal memuat');
-    await (async () => {
+    if (mine('Antrean simpan · portal tidak mengosongkan salinan saat gagal memuat', 7)) await (async () => {
       const env = seededEnv();
       const first = await openPage(browser, env, '/Index?view=public&k=' + KEY_A, []);
       await first.page.waitForTimeout(1500);
@@ -4569,8 +4572,7 @@ async function contrastReport(page) {
   }
 
   // ── T-3180: paket coach turun — pita, pilih klien yang tetap aktif, klien ditahan ──────────
-  console.log('Pilih klien (paket turun)');
-  for (const vp of [MOBILE, DESKTOP]) await (async () => {
+  for (const vp of [MOBILE, DESKTOP]) if (mine('Pilih klien (paket turun) · ' + vp.width, 6)) await (async () => {
     const env = seededEnv(), adminTok = env.adminToken();
     env.props.HUB_SECRET = 'h'.repeat(40);
     for (const [id, name, n] of [['PT-D', 'Dodi', '4'], ['PT-E', 'Eka', '5']]) env.sheet('MemberData').rows.push([id, name, '628' + n.repeat(10), '', '1/1/2026', '', 'P1', 'Regular 8', 8, 1, '', '', '1/1/2026', n.repeat(32)]);
@@ -4610,8 +4612,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── T-3180 (D77): ajak coach — baris di Coach → Profil, lembar bagikan, tanpa janji bila tidak ada hadiah ──────────
-  console.log('Ajak coach');
-  await (async () => {
+  if (mine('Ajak coach', 2)) await (async () => {
     const env = seededEnv(), adminTok = env.adminToken();
     const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: adminTok }, { viewport: MOBILE, wait: 1500 });
     await page.evaluate(() => { window.navigate('coaches'); window.coachTab('coach'); });
@@ -4631,8 +4632,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── T-3501: halaman klien — lima tab × tujuh lebar × dua tema, semua grafik terlihat ──────────
-  console.log('Halaman klien (T-3501): lebar, tema, kontras');
-  await (async () => {
+  if (mine('Halaman klien (T-3501): lebar, tema, kontras', 65)) await (async () => {
     const audit = ()=>{
     const body=document.getElementById('detail-body'),pane=[...body.querySelectorAll('[data-cppane]')].find(x=>!x.classList.contains('hide'));
     const out=[];const seen=new Set();const add=m=>{if(!seen.has(m)){seen.add(m);out.push(m)}};
@@ -4705,8 +4705,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Tema manual ───────────────────────────────────────────────────────────
-  console.log('Tema manual');
-  await (async () => {
+  if (mine('Tema manual', 2)) await (async () => {
     const env = seededEnv();
     const token = env.adminToken();
     const { page, context } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token }, { viewport: DESKTOP, colorScheme: 'dark' });
@@ -4720,8 +4719,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Portal klien ──────────────────────────────────────────────────────────
-  console.log('Portal klien · HP');
-  await (async () => {
+  if (mine('Portal klien · HP', 152)) await (async () => {
     const env = richEnv();
     const calls = [];
     const { page, context, errors, navigations } = await openPage(browser, env, '/Index?view=public', calls);
@@ -5689,8 +5687,7 @@ async function contrastReport(page) {
     noErrors(errors.concat(again.errors, revoked.errors));
     await context.close(); await again.context.close(); await revoked.context.close();
   })().catch(sectionCrash);
-  console.log('Portal klien · cepat (Fase K): panggilan, salinan, kerangka');
-  await (async () => {
+  if (mine('Portal klien · cepat (Fase K): panggilan, salinan, kerangka', 28)) await (async () => {
     const env = richEnv();
     const tokA = env.memberToken(KEY_A), tokB = env.memberToken(KEY_B);
     const TK = 'xnk_member_token', CK = 'xnk_portal_cache';
@@ -5794,8 +5791,7 @@ async function contrastReport(page) {
     check(!(await skel.page.locator('#pub-progress-wrap .skel').count()), 'fast: the skeletons are replaced when the data arrives');
     await skel.context.close();
   })().catch(sectionCrash);
-  console.log('Portal klien · tablet sentuh (Fase Y)');
-  await (async () => {
+  if (mine('Portal klien · tablet sentuh (Fase Y)', 3)) await (async () => {
     const env = richEnv();
     const token = env.memberToken(KEY_A);
     const { page, context, errors } = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: token }, { viewport: { width: 834, height: 1194 }, touch: true, wait: 1300 });
@@ -5806,8 +5802,8 @@ async function contrastReport(page) {
     await context.close();
   })().catch(sectionCrash);
 
-  console.log('Portal klien · desktop');
   for (const scheme of ['light', 'dark']) {
+    if (!mine('Portal klien · desktop · ' + scheme, 15)) continue;
     const env = richEnv();
     const token = env.memberToken(KEY_A);
     const { page, context, errors } = await openPage(browser, env, '/Index?view=public', [], { xnk_member_token: token }, { viewport: DESKTOP, colorScheme: scheme, wait: 1300 });
@@ -5928,8 +5924,7 @@ async function contrastReport(page) {
     await context.close();
   }
   // ── Portal: jam yang baru saja terisi → saran jam di dalam sheet (HP) ─────
-  console.log('Portal klien · booking bentrok · HP');
-  await (async () => {
+  if (mine('Portal klien · booking bentrok · HP', 11)) await (async () => {
     const env = seededEnv();
     const calls = [];
     const token = env.memberToken(KEY_A);
@@ -6009,8 +6004,7 @@ async function contrastReport(page) {
     await context.close();
   })().catch(sectionCrash);
   // ── T-3504: coach dengan lama sesi 45 menit (panel + portal, HP) ──────────
-  console.log('Lama sesi 45 menit · panel dan portal · HP');
-  await (async () => {
+  if (mine('Lama sesi 45 menit · panel dan portal · HP', 30)) await (async () => {
     const env = seededEnv();
     const admin = env.adminToken();
     const coachId = env.call('getCoachAvailability', admin).coachId;
@@ -6095,7 +6089,7 @@ async function contrastReport(page) {
     noErrors(land.errors);
     await land.context.close();
   })().catch(sectionCrash);
-  await (async () => {
+  if (mine('Lama sesi 45 menit · panel dan portal · HP (2)', 5)) await (async () => {
     // Pindah jadwal ke jam yang terisi: tetap di sheet (tanpa "Lihat semua jam"), saran jam memindahkan sesi yang sama.
     const env = seededEnv();
     const token = env.memberToken(KEY_A);
@@ -6130,7 +6124,7 @@ async function contrastReport(page) {
     await context.close();
   })().catch(sectionCrash);
 
-  await (async () => {
+  if (mine('Lama sesi 45 menit · panel dan portal · HP (3)', 5)) await (async () => {
     const env = seededEnv();
     const old = await openPage(browser, env, '/Index?view=public&k=' + KEY_A, []);
     check((await old.page.evaluate(() => window.publicLoggedMember && window.publicLoggedMember.id)) === 'PT-A', 'an old ?k= link still logs in');
@@ -6158,8 +6152,7 @@ async function contrastReport(page) {
     return out.slice(0, 5);
   });
   const IPHONE = { insets: { t: 47, r: 0, b: 34, l: 0 }, ios: true, standalone: false, kb: 0, v: 1, xnk: 'host' };
-  console.log('iPhone / Safari · portal + panel');
-  await (async () => {
+  if (mine('iPhone / Safari · portal + panel', 18)) await (async () => {
     const env = seededEnv();
     const { page, context, errors } = await openPage(browser, env, '/Index?view=public&k=' + KEY_A, [], null, { touch: true });
     for (const v of ['public-dashboard', 'calendar', 'public-progress', 'public-program', 'public-info', 'public-more']) {
@@ -6207,7 +6200,7 @@ async function contrastReport(page) {
     check(await again.page.evaluate(() => document.documentElement.classList.contains('standalone')), 'Home Screen mode is marked (edge swipe back on)');
     await again.context.close();
   })().catch(sectionCrash);
-  await (async () => {
+  if (mine('iPhone / Safari · portal + panel (2)', 5)) await (async () => {
     const env = seededEnv();
     const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: env.adminToken(), xnk_a2hs: 'ok' }, { touch: true });
     for (const v of ['dashboard', 'calendar', 'clients', 'settings']) {
@@ -6241,8 +6234,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── S17: layar admin di 5 ukuran × terang/gelap: halaman tidak pernah bergeser ke samping ──
-  console.log('Panel admin · S17 ukuran layar');
-  await (async () => {
+  if (mine('Panel admin · S17 ukuran layar', 43)) await (async () => {
     const env = seededEnv(), token = env.adminToken();
     for (const scheme of ['light', 'dark']) for (const vp of [{ width: 360, height: 780 }, { width: 390, height: 844 }, { width: 430, height: 932 }, { width: 1280, height: 800 }, { width: 1440, height: 900 }]) {
       const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token }, { viewport: vp, colorScheme: scheme, wait: 1200 });
@@ -6267,8 +6259,7 @@ async function contrastReport(page) {
 
   // ── Notifikasi (Fase X): kartu di Lainnya (klien) dan Pengaturan → Notifikasi (coach) ──
   // Browser tanpa service worker di tes ini: tumpukan push dipalsukan di halaman (YANG diuji: kartu, saklar, panggilan ke server).
-  console.log('Klien · daftar klien (T-3500)');
-  await (async () => {
+  if (mine('Klien · daftar klien (T-3500)', 22)) await (async () => {
     const many = () => {
       const day = 86400000, M = [], S = [];
       for (let i = 0; i < 30; i++) {
@@ -6335,8 +6326,7 @@ async function contrastReport(page) {
     Notification.requestPermission = () => { state.perm = 'granted'; return Promise.resolve('granted'); };
   };
   const pushOn = env => { env.props.PUSH_VAPID_PUBLIC = 'P'.repeat(87); env.props.PUSH_RELAY_SECRET = 's'.repeat(32); return env; };
-  console.log('Notifikasi · klien (Lainnya) dan coach (Pengaturan)');
-  {
+  if (mine('Notifikasi · klien (Lainnya) dan coach (Pengaturan)', 13)) {
     const env = seededEnv();
     const { page, context, errors } = await openPage(browser, env, '/Index?view=public&k=' + KEY_A, [], null, { touch: true });
     await page.evaluate(pushStubs);
@@ -6345,7 +6335,7 @@ async function contrastReport(page) {
     check(await page.locator('.push-wrap .toggle').count() === 0, 'client: no key on the server, no notification card');
     await context.close();
   }
-  {
+  if (mine('Notifikasi · klien (Lainnya) dan coach (Pengaturan) (2)', 5)) {
     const env = pushOn(seededEnv());
     const { page, context, errors } = await openPage(browser, env, '/Index?view=public&k=' + KEY_A, [], null, { touch: true });
     await page.evaluate(pushStubs);
@@ -6379,7 +6369,7 @@ async function contrastReport(page) {
     noErrors(errors);
     await context.close();
   }
-  {
+  if (mine('Notifikasi · klien (Lainnya) dan coach (Pengaturan) (3)', 5)) {
     const env = pushOn(richEnv());
     const token = env.adminToken();
     const { page, context, errors } = await openPage(browser, env, '/Index', [], { xnk_admin_token: token }, { touch: true, wait: 1400 });
@@ -6403,8 +6393,7 @@ async function contrastReport(page) {
     await context.close();
   }
 
-  console.log('Lonceng coach · Kirim pengingat (Fase AL Wave 3)');
-  {
+  if (mine('Lonceng coach · Kirim pengingat (Fase AL Wave 3)', 6)) {
     const env = richEnv();
     const token = env.adminToken();
     const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
@@ -6436,8 +6425,7 @@ async function contrastReport(page) {
   }
 
   // ── Pembungkus xnk.my.id: jembatan host (zona aman, keyboard, warna tema) ──
-  console.log('Pembungkus xnk.my.id · host bridge');
-  await (async () => {
+  if (mine('Pembungkus xnk.my.id · host bridge', 2)) await (async () => {
     const wrapper = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'index.html'), 'utf8');
     const APP = 'https://n-test-0lu-script.googleusercontent.com';
     const context = await browser.newContext({ viewport: MOBILE, hasTouch: true, isMobile: true });
@@ -6483,8 +6471,7 @@ async function contrastReport(page) {
   const sectionY = (page, sel) => page.evaluate(s => document.querySelector(s).getBoundingClientRect().top + window.pageYOffset, sel);
   const LANDING_WAIT = ASSETS ? 3200 : 1200; // intro 00–100
 
-  console.log('Landing · HP');
-  await (async () => {
+  if (mine('Landing · HP', 29)) await (async () => {
     const env = seededEnv();
     const calls = [];
     const { page, context, errors, navigations } = await openPage(browser, env, '/Landing', calls, null, { touch: true, wait: LANDING_WAIT });
@@ -6574,7 +6561,7 @@ async function contrastReport(page) {
     noErrors(portal.errors);
     await portal.context.close();
   })().catch(sectionCrash);
-  await (async () => {
+  if (mine('Landing · HP (2)', 5)) await (async () => {
     // No polling: the free hours load once; time passing alone sends no new request.
     const env = seededEnv();
     const calls = [];
@@ -6587,7 +6574,7 @@ async function contrastReport(page) {
     noErrors(errors);
     await context.close();
   })().catch(sectionCrash);
-  await (async () => {
+  if (mine('Landing · HP (3)', 5)) await (async () => {
     // The first load fails: "Coba lagi" in the box loads the hours (no polling otherwise).
     const env = seededEnv();
     let failOnce = true;
@@ -6603,7 +6590,7 @@ async function contrastReport(page) {
     noErrors(errors);
     await context.close();
   })().catch(sectionCrash);
-  await (async () => {
+  if (mine('Landing · HP (4)', 5)) await (async () => {
     // Pick within 2 minutes: checked on screen, no call. After 2 minutes: one reload; a taken hour offers nearby free hours.
     const env = seededEnv();
     const calls = [];
@@ -6656,7 +6643,7 @@ async function contrastReport(page) {
     noErrors(errors);
     await context.close();
   })().catch(sectionCrash);
-  await (async () => {
+  if (mine('Landing · HP (5)', 5)) await (async () => {
     const env = seededEnv();
     const { page, context, errors, navigations } = await openPage(browser, env, '/Landing', [], null, { touch: true });
     await page.evaluate(() => openRegistration());
@@ -6692,7 +6679,7 @@ async function contrastReport(page) {
     noErrors(errors);
     await context.close();
   })().catch(sectionCrash);
-  await (async () => {
+  if (mine('Landing · HP (6)', 5)) await (async () => {
     // HTML in the Price List is shown as text, never run.
     const env = seededEnv();
     env.sheet('PriceList').rows.push(['P9', '<img src=x onerror="window.__xss=1">', 'regular', 1, 1, '<b>x</b>', '<img src=x onerror="window.__xss=2">', 'a', true]);
@@ -6703,8 +6690,7 @@ async function contrastReport(page) {
     await context.close();
   })().catch(sectionCrash);
 
-  console.log('Landing · desktop');
-  await (async () => {
+  if (mine('Landing · desktop', 9)) await (async () => {
     const env = seededEnv();
     const { page, context, errors } = await openPage(browser, env, '/Landing', [], null, { viewport: DESKTOP, wait: LANDING_WAIT });
     check(await visible(page, '#hero-desk'), 'desktop hero visible');
@@ -6792,8 +6778,7 @@ async function contrastReport(page) {
     await context.close();
   })().catch(sectionCrash);
 
-  console.log('Landing · slot kosong (kapasitas per coach, bukan sekadar hitung kepala)');
-  await (async () => {
+  if (mine('Landing · slot kosong (kapasitas per coach, bukan sekadar hitung kepala)', 3)) await (async () => {
     const env = seededEnv();
     env.ss.seed('Coaches', [
       ['ID', 'Nama Coach', 'No WA', 'Spesialisasi', 'Foto URL', 'Bio', 'Pengalaman'],
@@ -6832,8 +6817,7 @@ async function contrastReport(page) {
     await context.close();
   })().catch(sectionCrash);
 
-  console.log('Landing · slot kosong (jam kerja asli coach, CoachAvailability)');
-  await (async () => {
+  if (mine('Landing · slot kosong (jam kerja asli coach, CoachAvailability)', 5)) await (async () => {
     const env = seededEnv();
     const dow = new Date(new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }) + 'T12:00:00+07:00').getUTCDay();
     const dayNames = ['minggu', 'senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'];
@@ -6851,7 +6835,7 @@ async function contrastReport(page) {
     noErrors(errors);
     await context.close();
   })().catch(sectionCrash);
-  await (async () => {
+  if (mine('Landing · slot kosong (jam kerja asli coach, CoachAvailability) (2)', 5)) await (async () => {
     // Sheet CoachAvailability masih kosong (kondisi nyata saat ini, belum ada UI admin untuk isi) →
     // tidak boleh ada regresi: jendela jam tetap DAY_HOURS seperti sebelumnya.
     const env = seededEnv();
@@ -6865,8 +6849,7 @@ async function contrastReport(page) {
     noErrors(errors);
     await context.close();
   })().catch(sectionCrash);
-  console.log('Landing · jam operasional dari Pengaturan admin (BUSINESS_HOURS_JSON)');
-  await (async () => {
+  if (mine('Landing · jam operasional dari Pengaturan admin (BUSINESS_HOURS_JSON)', 9)) await (async () => {
     const env = seededEnv();
     const dow = new Date(new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }) + 'T12:00:00+07:00').getUTCDay();   // WIB, like the server
     const hoursMap = { 0: [6, 12], 1: [6, 21], 2: [6, 21], 3: [6, 21], 4: [6, 21], 5: [6, 21], 6: [6, 21] };
@@ -6883,6 +6866,7 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
   // Hero text never overlaps the giant JIZDAN, also on short laptop screens.
   for (const vp of [DESKTOP, { width: 1366, height: 657 }, { width: 1280, height: 720 }, { width: 1024, height: 640 }]) {
+    if (!mine('Landing · desktop · teks hero ' + vp.width + '×' + vp.height, 3)) continue;
     const env = seededEnv();
     const { page, context, errors } = await openPage(browser, env, '/Landing', [], null, { viewport: vp, wait: LANDING_WAIT });
     const hit = await page.evaluate(() => {
@@ -6898,7 +6882,7 @@ async function contrastReport(page) {
     noErrors(errors);
     await context.close();
   }
-  await (async () => {
+  if (mine('Landing · jam operasional dari Pengaturan admin (BUSINESS_HOURS_JSON) (2)', 5)) await (async () => {
     // Reduced motion: no intro, no scroll animations, static photo.
     const env = seededEnv();
     const { page, context, errors } = await openPage(browser, env, '/Landing', [], null, { viewport: DESKTOP, reducedMotion: 'reduce' });
@@ -6940,6 +6924,8 @@ async function contrastReport(page) {
   }
 
   await browser.close();
+  console.log('\n' + sectionsRun + ' of ' + sectionNames.size + ' sections in this part');
+  if (!sectionsRun) { console.log('  ✗ this part has no section: more parts than sections'); failures++; }
   console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll browser checks passed');
   process.exit(failures ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -52,9 +52,11 @@ on:
 permissions:
   contents: read
 
+# Deploys wait for each other. Pull requests only run `check`, so each has its own line and a new push replaces the old run
+# (they used to queue behind other pull requests and behind deploys).
 concurrency:
-  group: xnk-library
-  cancel-in-progress: false
+  group: xnk-library${{ github.event_name == 'pull_request' && format('-pr-{0}', github.event.pull_request.number) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:

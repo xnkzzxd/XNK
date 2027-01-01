@@ -1,11 +1,16 @@
 name: Checks
 
-# Every pull request, whatever it touches (docs too): every check from docs/Agent.md §5.
-# Four jobs run side by side (platform = the Phase V engine, Node only) (the two browser-check runs take ~10 minutes each and used to run one
-# after the other, which brought the single job close to its 40-minute limit):
-#   fast            syntax, node tests, site build, share/demo/offline checks
-#   browser-static  browser-check against the static build (fetch + the real doPost)
-#   browser-gas     browser-check against the Apps Script templates (google.script.run fallback)
+# Every pull request. Everything runs side by side, so a pull request takes about as long as its slowest job (6–8 minutes;
+# it was 42 while browser-check ran as one long list, three times over):
+#   changes         is this pull request docs only (docs/** and *.md)?
+#   tests           syntax and node tests (always: some tests read docs/)
+#   platform        the Phase V engine, Node only (always; docs only = just the engine tests)
+#   pages           site build, share / demo / report / poster / offline checks in the browser
+#   browser         browser-check in three modes: static (static build, fetch + the real doPost), gas (Apps Script
+#                   templates, google.script.run fallback), engine (static build answered by the new engine). Each mode
+#                   is split over two machines with four processes each (SHARD and WORKERS in tools/browser-check.js).
+#   screens         XNK Konten in the browser and the pixel comparison old vs new engine
+# A docs-only pull request skips pages, browser and screens: no page is built from docs/.
 # The job named `checks` only collects their results, so branch protection can keep requiring the
 # single name `checks` (see docs/platform/CI.md).
 # Deploying stays in pt-scheduler.yml (push to main, apps-script/** only) and pages.yml.
@@ -24,10 +29,32 @@ env:
   PLAYWRIGHT_VERSION: 1.63.0
 
 jobs:
-  fast:
-    name: fast checks
+  changes:
+    name: what changed
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.files.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # the pull request's merge commit and its first parent (the base)
+      - name: Docs only?
+        id: files
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          docs_only=false
+          if [ "$EVENT" = pull_request ]; then
+            git diff --name-only --no-renames HEAD^1 HEAD | tee changed.txt
+            if [ -s changed.txt ] && ! grep -qvE '^docs/|\.md$' changed.txt; then docs_only=true; fi
+          fi
+          echo "docs_only=$docs_only" | tee -a "$GITHUB_OUTPUT"
+
+  tests:
+    name: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,6 +66,17 @@ jobs:
       - name: Tests
         run: node --test apps-script/pt-scheduler/tests/*.test.js
 
+  pages:
+    name: page checks
+    needs: changes
+    if: ${{ needs.changes.outputs.docs_only != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - uses: ./.github/actions/setup-playwright
         with:
           version: ${{ env.PLAYWRIGHT_VERSION }}
@@ -100,10 +138,17 @@ jobs:
             node apps-script/pt-scheduler/tools/offline-check.js
           fi
 
-  browser-static:
-    name: browser check (static build)
+  browser:
+    name: browser check (${{ matrix.mode }} ${{ matrix.part }}/2)
+    needs: changes
+    if: ${{ needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45   # takes 23–24 minutes; a slow browser download (7 minutes on 2026-12-24) pushed it over 30
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false   # one failing part must not hide what the others found
+      matrix:
+        mode: [static, gas, engine]
+        part: [1, 2]   # changing the number of parts: also the "/2" in SHARD and in the name
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -112,27 +157,26 @@ jobs:
       - uses: ./.github/actions/setup-playwright
         with:
           version: ${{ env.PLAYWRIGHT_VERSION }}
-      - name: Browser check against the static build (phone pass included; fetch + the real doPost)
-        run: PAGES=static node apps-script/pt-scheduler/tools/browser-check.js
-
-  browser-gas:
-    name: browser check (Apps Script fallback)
-    runs-on: ubuntu-latest
-    timeout-minutes: 45   # same reason
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - uses: ./.github/actions/setup-playwright
-        with:
-          version: ${{ env.PLAYWRIGHT_VERSION }}
-      - name: "Browser check, Apps Script fallback (templates from src, google.script.run)"
-        run: RPC_MODE=gas node apps-script/pt-scheduler/tools/browser-check.js
+      - name: Browser check (phone pass included)
+        env:
+          MODE: ${{ matrix.mode }}
+          SHARD: ${{ matrix.part }}/2
+          WORKERS: '4'
+        # engine = Phase V (T-3114), Rule #1: every server answer comes from the new engine's sheet model, with a
+        # database round trip per call.
+        run: |
+          case "$MODE" in
+            static) export PAGES=static ;;
+            gas)    export RPC_MODE=gas ;;
+            engine) export PAGES=static XNK_ENGINE=1 TZ=Asia/Jakarta ;;
+            *) echo "unknown mode $MODE"; exit 1 ;;
+          esac
+          node apps-script/pt-scheduler/tools/browser-check.js
 
   # Phase V (docs/platform): the new engine (server code on Supabase Edge Functions). Node only, about a minute.
   platform:
     name: platform (new engine)
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -159,6 +203,7 @@ jobs:
       # every call. TZ = the script's zone, so the tests' own date helpers agree with the server code (the engine
       # itself brings Jakarta time on a UTC machine; tests/adapters.test.js checks that part).
       - name: Whole pt-scheduler suite on the new engine
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         env:
           XNK_ENGINE: '1'
           TZ: Asia/Jakarta
@@ -166,18 +211,20 @@ jobs:
       # T-3188: hub coaches run the Library build on the same engine (prop XNK_BUILD=lib); the whole suite against the
       # Library on the engine's sheet model must differ from production only where the Library means to (EXPECTED).
       - name: Library build on the new engine
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         env:
           XNK_ENGINE: '1'
           TZ: Asia/Jakarta
         run: node apps-script/xnk-library/tools/check-compat.js
 
-  # Phase V (T-3114): Rule #1 on the new engine. The full browser check with every server answer coming from the
-  # new engine's sheet model (database round trip per call), then the pixel comparison old vs new engine
+  # XNK Konten (T-3553), then Rule #1 on the new engine (T-3114): the pixel comparison old vs new engine
   # (7 screens × phone / tablet / desktop × light / dark; any differing pixel fails).
-  browser-engine:
-    name: browser check (new engine)
+  screens:
+    name: screens (Konten, pixel comparison)
+    needs: changes
+    if: ${{ needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 65   # takes 42–45 minutes since the dietitian pages; on 2026-12-31 the 45-minute limit cut off a run whose checks had all passed
+    timeout-minutes: 25
     services:
       postgres:   # only for the XNK Konten step
         image: postgres:16
@@ -203,15 +250,18 @@ jobs:
           npm ci --prefix apps-script/platform
           node apps-script/platform/tools/konten-check.js
           node apps-script/platform/tools/konten-isi-check.js
-      - name: Browser check against the static build, answered by the new engine
-        env:
-          XNK_ENGINE: '1'
-          TZ: Asia/Jakarta
-        run: PAGES=static node apps-script/pt-scheduler/tools/browser-check.js
       - name: Pixel comparison, old engine vs new engine
         env:
           OUT_DIR: ${{ runner.temp }}/pixel-diff
-        run: node apps-script/platform/tools/pixel-diff.js
+        # One process per screen size, at the same time; each one's output is printed in one piece.
+        run: |
+          pids=(); sizes=(phone tablet desktop); bad=0
+          for s in "${sizes[@]}"; do SIZE=$s node apps-script/platform/tools/pixel-diff.js > "$RUNNER_TEMP/pixel-$s.log" 2>&1 & pids+=($!); done
+          for i in "${!sizes[@]}"; do
+            wait "${pids[$i]}" || { bad=1; echo "::error::pixel comparison failed: ${sizes[$i]}"; }
+            echo "── ${sizes[$i]}"; cat "$RUNNER_TEMP/pixel-${sizes[$i]}.log"
+          done
+          exit $bad
       - name: Pictures of differing screens
         if: failure()
         uses: actions/upload-artifact@v4
@@ -220,20 +270,26 @@ jobs:
           path: ${{ runner.temp }}/pixel-diff
           if-no-files-found: ignore
 
-  # The one required check: green only when all five jobs above passed (a skipped, failed or
-  # cancelled job counts as red).
+  # The one required check: green only when every job above passed. Failed, cancelled and skipped count as red; only on a
+  # docs-only pull request may the browser jobs be skipped.
   checks:
     name: checks
-    needs: [fast, browser-static, browser-gas, platform, browser-engine]
+    needs: [changes, tests, platform, pages, browser, screens]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every job must have passed
+        env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          ALWAYS: changes=${{ needs.changes.result }} tests=${{ needs.tests.result }} platform=${{ needs.platform.result }}
+          BROWSER: pages=${{ needs.pages.result }} browser=${{ needs.browser.result }} screens=${{ needs.screens.result }}
         run: |
-          echo "fast: ${{ needs.fast.result }}"
-          echo "browser-static: ${{ needs.browser-static.result }}"
-          echo "browser-gas: ${{ needs.browser-gas.result }}"
-          echo "platform: ${{ needs.platform.result }}"
-          echo "browser-engine: ${{ needs.browser-engine.result }}"
-          test "${{ needs.fast.result }}" = "success" && test "${{ needs.browser-static.result }}" = "success" && test "${{ needs.browser-gas.result }}" = "success" && test "${{ needs.platform.result }}" = "success" && test "${{ needs.browser-engine.result }}" = "success"
+          echo "docs only: $DOCS_ONLY"; echo "$ALWAYS $BROWSER"; bad=0
+          for r in $ALWAYS; do [ "${r#*=}" = success ] || { echo "::error::$r"; bad=1; }; done
+          for r in $BROWSER; do
+            [ "${r#*=}" = success ] && continue
+            if [ "$DOCS_ONLY" = true ] && [ "${r#*=}" = skipped ]; then continue; fi
+            echo "::error::$r"; bad=1
+          done
+          exit $bad

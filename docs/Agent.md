@@ -92,13 +92,14 @@ Data lives in Google Sheets (MemberData, MembersLog, PriceList, schedules, Tasks
 node apps-script/pt-scheduler/tools/check-syntax.js
 node --test apps-script/pt-scheduler/tests/*.test.js
 # UI changes (needs Playwright); includes the phone pass at 390 × 844:
-NODE_PATH=$(npm root -g) node apps-script/pt-scheduler/tools/browser-check.js
+# (WORKERS=4 = four processes at once, about 9 minutes instead of 32)
+NODE_PATH=$(npm root -g) WORKERS=4 node apps-script/pt-scheduler/tools/browser-check.js
 # Wrapper / offline screen changes (offline*.js, sw.js, index.html); pass the BookingPT-Client clone:
 node apps-script/pt-scheduler/tools/sync-offline.js ../BookingPT-Client --check
 NODE_PATH=$(npm root -g) node apps-script/pt-scheduler/tools/offline-check.js ../BookingPT-Client
 ```
 
-CI runs all of these on every pull request (`.github/workflows/checks.yml`, job `checks`; see [platform/CI.md](platform/CI.md)), but run them locally first.
+CI runs all of these on every pull request (`.github/workflows/checks.yml`, job `checks`; see [platform/CI.md](platform/CI.md)), but run them locally first. A docs-only pull request skips the browser jobs. **A new section in `browser-check.js` starts with `if (mine('Name', seconds))` and never uses data or pages of another section**: the sections are split over processes and machines.
 
 The test harness (`tests/harness.js`) fakes Apps Script: `env.props` is Script Properties, `env.fetches` records `UrlFetchApp` calls, and `seededEnv()` gives sample data. Mock network calls; never hit Telegram or WhatsApp from tests.
 
