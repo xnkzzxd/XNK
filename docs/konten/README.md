@@ -151,7 +151,8 @@ Decisions (Zan, 2027-01-01):
 - **Learning:** `hq_content.ai_text` keeps every version the AI wrote. When the owner saves a post as Siap or Terbit, reworded lines become corrections (newest 60). `''` = the owner typed it; a missing part = not known (older posts, or a helper typed in it) and teaches nothing. **Code that lets a helper change a text goes through `save` or `touch`, which forget that part.**
 - **Cek gaya** also names AI phrases (`AI_WORDS`) and sentences much longer than usual, never a phrase that Zan really uses.
 
-**Before the new engine goes live, run `adapters/konten.sql` on xnk-prod** (only additions): every AI step reads the new table.
+**Live since 2027-01-01:** PR 470 (merge `c66ea73`), engine v78. The table and `hq_content.ai_text` were added on xnk-prod first (migration `konten_kata_kataku_t3950`, only additions), because every AI step reads the table.
+Way back: pin the engine to `ef8bedf51fd1fc1e8c6bf2c1ccfad4ca72ecb463` (v77) and revert the merge on `main`; the table and the column can stay, the old engine ignores them.
 
 ## Privacy
 
@@ -191,7 +192,7 @@ Everything ships from one branch and one pull request, after one set of screensh
 
 Phase AV (one pull request per wave):
 
-- [x] T-3950 Kata-kataku: library, WhatsApp, interview · [x] T-3951 the right samples per text · [x] T-3952 learning from edits (built, not live yet)
+- [x] T-3950 Kata-kataku: library, WhatsApp, interview · [x] T-3951 the right samples per text · [x] T-3952 learning from edits (live 2027-01-01)
 - [ ] T-3953 story before slides · [ ] T-3954 hooks · [ ] T-3955 marked claims
 - [ ] T-3956 results · [ ] T-3957 what works
 - [ ] Voice test: 5 ideas written the old and the new way, Zan picks blind; passes at 4 of 5
