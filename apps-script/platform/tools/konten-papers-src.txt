@@ -366,7 +366,7 @@
 # Six studies met the predefined inclusion criteria
 
 10.1007/s40279-019-01236-0 | otot | 6
-= Pada pria terlatih, satu set berat sampai hampir gagal, 2–3 kali seminggu, sudah menaikkan kekuatan squat dan bench press. Hasilnya belum maksimal.
+= Pada pria terlatih, satu set berat sampai hampir gagal, 2 sampai 3 kali seminggu, sudah menaikkan kekuatan squat dan bench press. Hasilnya belum maksimal.
 > All identified studies showed that a single set performed minimum 1 time and maximum 3 times per week was sufficient to induce significant 1RM strength gains.
 # 6 studies met our inclusion criteria
 
@@ -486,9 +486,9 @@
 # Twelve studies were included in the review and meta-analysis
 
 10.1016/j.ajcnut.2024.04.012 | melatih | 31
-= Pendampingan gizi oleh dietisien bisa menurunkan tekanan darah dan berat badan, sekitar 1,8 kg, pada orang dengan tekanan darah tinggi.
-> Dietitian interventions reduced BP and related cardiovascular outcomes for adults with prehypertension or hypertension.
-> and body weight (MD: -1.84 kg; 95% CI: -2.72, -0.96 kg; P < 0.001)
+= Pendampingan gizi oleh dietisien bisa menurunkan tekanan darah pada orang yang tekanan darahnya tinggi atau hampir tinggi, sekitar 3,6 mmHg untuk angka atas.
+> MNT provided by a dietitian may reduce systolic [mean difference (MD): -3.63 mmHg; 95% confidence interval (CI): -4.35, -2.91 mmHg]
+> Dietitians play a critical role in improving cardiometabolic risk factors for adults with elevated BP
 # Forty articles representing 31 RCTs were included
 
 10.1371/journal.pone.0353604 | melatih | 7

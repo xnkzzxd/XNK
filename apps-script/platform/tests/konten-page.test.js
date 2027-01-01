@@ -75,3 +75,16 @@ test('owner UI rules: no pill or chip classes, no endless animation', () => {
 test('rules: networks are the three the owner picked', () => {
   assert.deepStrictEqual(R.ORDER, ['instagram', 'tiktok', 'threads']);
 });
+
+test('another kind of slide keeps the written words and never takes the samples along', () => {   // a sample line once went out on a post (2026-12-31)
+  const P = new Function('SLIDES', read('poster.js').split('__PRICES__').join('[]') + ';return POSTER;')(require('../konten/slides.js'));
+  const d = P.fresh('s-title', { kind: 'coach', nama: '@a' }); d.f.title = 'Cukup segini'; d.f.hand = '';
+  const l = P.recast(d, 's-list', { kind: 'coach' }); assert.equal(l.d.f.title, 'Cukup segini'); assert.equal(l.d.f.points, '', 'no sample lines');
+  l.d.f.points = 'Telur\nTempe'; const t = P.recast(l.d, 's-title', { kind: 'coach' }, l.memo), b = P.recast(t.d, 's-vs', { kind: 'coach' }, t.memo); assert.equal(b.d.f.points, 'Telur\nTempe', 'nothing written gets lost');
+  const own = P.fresh('s-list', { kind: 'coach' }), sample = own.f.title; assert.equal(P.recast(own, 's-title', { kind: 'coach' }, Object.assign({}, own.f)).d.f.title, sample, 'on a saved slide the same words are the owner\'s');
+  const old = P.tidy({ v: 2, tpl: 's-list', look: 'a', f: { title: 'Cukup' } }); assert.equal(old.f.points, '', 'a field that was never stored is empty');
+});
+test('the Story set: every words-only picture is drawn on a full Story canvas', () => {
+  let n = null; const P = new Function('SLIDES', read('poster.js').split('__PRICES__').join('[]') + ';return POSTER;')(Object.assign({}, require('../konten/slides.js'), { storyText: (g, t, who, o, ask) => { n = [t.title, who.kind, ask]; } }));
+  const c = { getContext: () => ({}) }; P.storyText(c, { title: 'Kamu tim mana?' }, { kind: 'coach' }, true); assert.deepEqual([c.width, c.height, n], [1080, 1920, ['Kamu tim mana?', 'coach', true]]);
+});

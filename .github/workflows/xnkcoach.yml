@@ -175,6 +175,9 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           node apps-script/platform/tools/build-konten.js dist/xnkcoach-konten --engine "$XNKCOACH_ENGINE"
+          # T-4052: pictures of today's app for the slides, taken from the demo. A screen that fails keeps the live picture; the page works without any.
+          timeout 420 node apps-script/platform/tools/layar-shot.js dist/xnkcoach-konten/layar --demo dist/xnkcoach/demo/index.html --keep https://konten.xnkcoach.id/layar/ \
+            || echo "::warning title=layar::Some app screens were not taken (see the log)."
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "No Cloudflare secrets; XNK Konten not deployed."; exit 0
           fi
