@@ -312,5 +312,10 @@ var POSTER = (function () {
   }
   /** One Story picture with words only; ask = leaves room for a sticker. */
   function storyText(canvas, t, who, ask) { canvas.width = W; canvas.height = 1920; SLIDES.storyText(canvas.getContext('2d'), t, who, null, ask); }
-  return { storyText: storyText, TPL: TPL, ORDER: ORDER, SLIDES: KINDS, LOOKS: SLIDES.LOOKS, WORDS: SLIDES.RULES.words, words: SLIDES.words, points: SLIDES.points, lookOf: SLIDES.look, plan: SLIDES.plan, story: story, mark: mark, SIZES: SIZES, TONES: TONES, PRICES: PRICES, fresh: fresh, tidy: tidy, recast: recast, fieldsOf: fieldsOf, fonts: fonts, draw: draw, W: W };
+  /** Slide d in another shape (SLIDES.FORMATS); only the fields its look shows. */
+  function format(canvas, d, im, size) {
+    var s = whose(d), f = SLIDES.FORMATS[size]; s.f = {}; fieldsOf(d).forEach(function (x) { s.f[x[0]] = d.f[x[0]]; });
+    canvas.width = f[0]; canvas.height = f[1]; SLIDES.format(canvas.getContext('2d'), s, im, size);
+  }
+  return { format: format, storyText: storyText, TPL: TPL, ORDER: ORDER, SLIDES: KINDS, LOOKS: SLIDES.LOOKS, WORDS: SLIDES.RULES.words, words: SLIDES.words, points: SLIDES.points, lookOf: SLIDES.look, plan: SLIDES.plan, story: story, mark: mark, SIZES: SIZES, TONES: TONES, PRICES: PRICES, fresh: fresh, tidy: tidy, recast: recast, fieldsOf: fieldsOf, fonts: fonts, draw: draw, W: W };
 })();

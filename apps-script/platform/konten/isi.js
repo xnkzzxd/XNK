@@ -32,12 +32,13 @@
   function appLoad(force) {
     if (!force && AP.items && Date.now() - AP.at < 60e3) return;
     AP.at = Date.now();
-    call('kontenAppList').then(function (d) {
+    var got = call('kontenAppList').then(function (d) {
       AP.items = d.items; AP.coaches = d.coaches; AP.err = '';
       Object.keys(AQ).forEach(function (id) { var q = AQ[id], o = AP.items.filter(function (x) { return x.id === id; })[0]; apPut(Object.assign(o || { id: id, kind: q.kind, ref: q.ref, live: false }, { draft: q.data, changed: !!(o && o.live) })); });
       appRender(); appFlush();
     }, function (e) { AP.err = e.message; AP.at = 0; if (AP.items) toast(e.message, 'bad'); appRender(); });
     if (AP.kind !== 'tip') appSource();
+    return got;
   }
   function appRender() { if (S.tab === 'app') render(); }
   /** Library and built-in templates: once per visit. Built-in videos and steps come from the public library files. */
@@ -115,16 +116,17 @@
     openIsi('tip', '');
   }
   function cleanEx(d) { var o = {}; if (d.n) o.n = d.n; if (d.c && d.c.length) o.c = d.c; if (d.h) o.h = 1; if (d.v) { o.v = d.v; o.p = d.p; } return o; }
-  function openIsi(kind, ref, id) {
+  function openIsi(kind, ref, id, from) {   // from = a filled draft with its id (a post as a tip, T-4075)
     var it = (id ? AP.items.filter(function (x) { return x.id === id; })[0] : kind === 'tip' ? null : apItem(kind, ref)) || null, base = kind === 'template' ? baseTpl(ref) : null;
     var d = it ? clone(it.draft) : kind === 'tip' ? { tipe: 'tips', untuk: 'semua', judul: '', isi: '', url: '', kategori: '', sumber: '', sampai: '' } : kind === 'gerakan' ? {} : base ? clone(base) : { title: '', level: 'pemula', goal: 'otot', d: [['Day 1', []]] };
     A = { id: it ? it.id : 'isi-' + newKey(), kind: kind, ref: ref, it: it, d: d, base: base };
+    if (from) { A.id = from.id; d = A.d = Object.assign(d, from); delete d.id; }
     A.was = it || base ? JSON.stringify(d) : '';
     if (!it && kind === 'gerakan') A.was = JSON.stringify(d);
     var ex = kind === 'gerakan' ? exRow(ref) : null;
     openLayer({ title: kind === 'tip' ? (it ? 'Ubah tips' : 'Tips baru') : kind === 'gerakan' ? (ex ? ex[1] : ref) : base ? 'Ubah template' : it ? 'Ubah template' : 'Template baru', cls: 'wide tall', isi: true,
       head: owner() && it && !it.live ? '<button type="button" class="icon-btn dark" data-act="ap-del" aria-label="Hapus draf">' + icon('trash', 20) + '</button>' : '',
-      body: '<div class="sheet-body"><div class="two"><div id="ap-form">' + (kind === 'tip' ? tipForm(d) : kind === 'gerakan' ? exForm(d) : tplForm()) + '</div><div id="ap-side"></div></div></div>',
+      body: '<div class="sheet-body"><div class="two"><div id="rc-tipslot">' + rcTipSay(A) + '</div><div id="ap-form">' + (kind === 'tip' ? tipForm(d) : kind === 'gerakan' ? exForm(d) : tplForm()) + '</div><div id="ap-side"></div></div></div>',
       foot: '<button type="button" class="btn ghost" data-act="close">Simpan draf</button>' + (owner() ? '<button type="button" class="btn primary" data-act="ap-pub">Terbitkan</button>' : ''),
       after: function () { apSide(); if (kind === 'gerakan') appLib().then(function () { if (A && A.kind === 'gerakan') { apSide(); var s = $('a-c'); if (s) s.placeholder = baseSteps().join('\n'); } }); },
       closed: function () { appStore(); A = null; appRender(); } });
@@ -317,7 +319,7 @@
     var el = ev.target, f = el.getAttribute('data-af');
     if (el.id === 'a-find') { found(el.value); return; }
     if (!A) return;
-    if (f) { A.d[f] = el.value; if (A.kind === 'tip') apPrev(); else if (f === 'level' && el.tagName === 'SELECT') tplDraw(); else lookSoon(); }
+    if (f) { A.d[f] = el.value; if (A.kind === 'tip') { apPrev(); $('rc-tipslot').innerHTML = rcTipSay(A); } else if (f === 'level' && el.tagName === 'SELECT') tplDraw(); else lookSoon(); }
     else if (el.id === 'a-n') { if (el.value.trim()) A.d.n = el.value.trim(); else delete A.d.n; apPrev(); }
     else if (el.id === 'a-c') { var c = el.value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean); if (c.length) A.d.c = c; else delete A.d.c; apPrev(); }
     else if (el.hasAttribute('data-day-n')) { A.d.d[Number(el.getAttribute('data-day-n'))][0] = el.value; lookSoon(); }

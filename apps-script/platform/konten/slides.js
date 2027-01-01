@@ -722,6 +722,60 @@ var SLIDES = (function () {
   }
   /** Dark slides get a light Story and the other way round. */
   function dark(d) { var l = LOOKS[d.tpl.slice(2)], k = look(d); return l.filter(function (x) { return x[0] === k; })[0][2] !== 'l'; }
-  return { RULES: RULES, LOOKS: LOOKS, draw: draw, story: story, storyText: storyText, bars: bars, glue: glue, words: words, plan: plan, look: look, points: points, dark: dark, bare: bare };
+  // ── A slide as a poster of its own (T-4078): square, wide (link, ad) or WhatsApp status ──
+  var FORMATS = { kotak: [1080, 1080, 72, 72], lebar: [1200, 628, 56, 52], status: [1080, 1920, 96, 230] };   // width, height, side margin, top and bottom margin
+  /** The words of slide d as pieces that know their height, at scale s. Every text is there: what does not fit gets smaller, never cut. */
+  function pieces(g, d, s, w, c, o, part1) {
+    var f = d.f, out = [], up = /^s-(cut|phone)$/.test(d.tpl) || d.tpl + look(d) === 's-photod', r = function (px, lines, lh) { return [Math.round(px * s), 24, lines, lh]; };
+    var add = function (b, gap, color, center) { if (b) out.push({ h: b.h, gap: gap * s, at: function (x, y) { say(g, b, 'left', x, y, color || c.ink, c.bg, o); } }); };
+    if (part1 !== 'rows') {
+      if (d.tpl === 's-number') { var m = /^([^\d]*[\d.,]+(?:\s*[-–]\s*[\d.,]+)?\s*%?x?)\s*(.*)$/i.exec(String(f.title).trim()) || [0, f.title, '']; add(block(g, m[1], 'number', r(330, 1, 1.02), w), 0); add(block(g, m[2], 'title', r(84, 2, 1.06), w), 4); } else add(block(g, up ? glue(f.title).toUpperCase() : f.title, 'title', r(116, 2, 1.06), w), 0);
+      add(block(g, f.body, 'body', r(46, 4, 1.38), w), 30); if (!f.body) add(block(g, f.hand, 'hand', r(60, 2, 1.25), w), 26);
+      String(f.joke || '').split('|').forEach(function (x) { add(block(g, x, 'joke', r(44, 2, 1.14), w), 24, c.mut); });
+      add(block(g, f.link, 'small', r(44, 1, 1.25), w), 34);
+    }
+    if (part1 !== 'head') {
+      var scale = ranges(f), rows = points(f).slice(0, d.tpl === 's-cut' ? 3 : 6), nums = d.tpl === 's-chart' ? bars(f) : [], max = Math.max.apply(null, nums.map(function (x) { return x.n; }).concat(0));
+      if (scale.length) { var bh = Math.max(22 * s, 12), t = Math.max(36 * s, 24); out.push({ h: bh + t * 1.5, gap: 40 * s, at: function (x, y) { var from = 0, last = scale[scale.length - 1].n; scale.forEach(function (v) { var to = w * v.n / last; rect(g, x + from + (from ? 8 : 0), y, to - from - (from ? 8 : 0), bh, v.on ? c.ink : c.soft); g.font = font('hand', t); g.fillStyle = c.ink; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; var tw = g.measureText(v.t).width; g.fillText(v.t, Math.max(x + tw / 2, Math.min(x + w - tw / 2, x + to)), y + bh + t * 1.1); from = to; }); box(o, 'bar', x, y, w, bh + t * 1.5); } }); }
+      rows.forEach(function (line1, i) {
+        var on = /\*/.test(line1) || (d.tpl === 's-table' && !i) || (d.tpl === 's-vs' && i === 1), pad = Math.round(18 * s) + 4, k = d.tpl === 's-pick' ? line1.split(/\s*(?:→|->|=>)\s*/) : part(line1), lab = k.length > 1 ? k[0] : '', side = lab && lab.length < 20 ? Math.round(w * .32) : 0, text = k.length > 1 ? k.slice(1).join(' ') : k[0];
+        var cells = d.tpl === 's-table' ? line1.split('|').slice(0, 4) : [text], cw = (w - side - pad * (cells.length + 1)) / cells.length, bs = cells.map(function (x) { return cell(g, x.replace(/\*/g, '').trim(), 'point', r(40, 3, 1.24), cw); });
+        var a = d.tpl === 's-table' ? null : cell(g, lab.replace(/\*/g, ''), 'small', r(32, 3, 1.25), side ? side - pad : w - 2 * pad), ah = a && !side ? a.h + 6 * s : 0, bh1 = Math.max.apply(null, bs.map(function (b) { return b ? b.h : 0; }).concat(24 * s, side ? a.h : 0)), h = ah + bh1 + 2 * pad + (nums[i] ? 12 : 0), share1 = nums[i] && max ? nums[i].n / max : 0;
+        out.push({ h: h, gap: i ? 14 * s : 40 * s, at: function (x, y) {
+          var bg = on ? c.ink : c.cell, ink = on ? c.bg : c.ink; rect(g, x, y, w, h, bg, 14); if (share1) rect(g, x, y + h - 10, Math.max(20, w * share1), 10, c.ink, 5);
+          if (a) say(g, a, 'left', x + pad, y + pad + (side ? (bh1 - a.h) / 2 : 0), ink, bg, o); bs.forEach(function (b, j) { if (b) say(g, b, 'left', x + side + pad + j * (cw + pad), y + pad + ah + (bh1 - b.h) / 2, ink, bg, o); });
+        } });
+      });
+    }
+    if (part1 !== 'rows') add(block(g, f.source, 'body', r(30, 2, 1.35), w), 30, c.mut);
+    return out;
+  }
+  /** One slide drawn again in another shape. d = like draw(); size = a key of FORMATS. */
+  function format(g, d, im, size1, o) {
+    o = o || {}; o.boxes = []; if ('letterSpacing' in g) g.letterSpacing = '0px';
+    var F = FORMATS[size1], w = F[0], h = F[1], mx = F[2], my = F[3], wide = size1 === 'lebar', blk = dark(d), c = blk ? { bg: K, ink: P, mut: RULES.mutDark, cell: '#262624', soft: '#4A4A46' } : { bg: P, ink: K, mut: RULES.mut, cell: RULES.mist, soft: '#C9C9C3' };
+    if (Array.isArray(im)) im = im[0] || im[1] || null;
+    rect(g, 0, 0, w, h, c.bg);
+    var fh = wide ? 34 : 44, floor = h - my - fh - (wide ? 22 : 34), room = floor - my, rows = points(d.f).length, split = wide && (im || rows), gap = 48, tw = split ? Math.round((w - 2 * mx - gap) * .54) : w - 2 * mx, rx = mx + tw + gap;
+    var sum = function (l) { return l.reduce(function (n, x, i) { return n + x.h + (i ? x.gap : 0); }, 0); }, fit = function (which, cw, high, more) { for (var s = wide ? .72 : 1, l; ; s -= .04) { l = pieces(g, d, s, cw, c, o, which); if (more && s < .68) { high = more; more = 0; s = .84; } l.s = s; if (sum(l) <= high || s < .2) return l; } };   // more = the picture gives some room before the words get small
+    var put1 = function (l, x, y) { l.forEach(function (b, i) { y += i ? b.gap : 0; b.at(x, y); y += b.h; }); return y; };
+    var beside = wide && !im && rows, text = fit(beside ? 'head' : 'all', tw, im && !wide ? room * .5 : room, im && !wide ? room * .74 : 0), th = sum(text), y = im && !wide ? my : my + Math.max(0, (room - th) / (wide ? 2 : 2.4));
+    if (im && wide && rows && text.s < .5) return format(g, d, null, size1, o);   // no room for both: the words matter more than the picture
+    y = put1(text, mx, y);
+    if (beside) { var l2 = fit('rows', w - mx - rx, h - 2 * my); put1(l2, rx, my + (h - 2 * my - sum(l2)) / 2); }
+    if (im) {
+      var b = wide ? [rx, 0, w - rx, h] : [0, y + 40, w, floor - y - 40], s = size(im);
+      if (d.tpl === 's-photo') { if (!wide) b = [mx, b[1], w - 2 * mx, b[3]]; cover(g, im, d, b[0], b[1], b[2], b[3], o); } else {
+        if (wide || d.tpl !== 's-cut') b = [wide ? rx : mx, wide ? my : b[1], w - mx - (wide ? rx : mx), wide ? h - 2 * my : b[3]];
+        var k = Math.min(b[2] / s[0], b[3] / s[1]), iw = s[0] * k, ih = s[1] * k, x0 = b[0] + (b[2] - iw) / 2, y0 = b[1] + (b[3] - ih) / (wide ? 2 : 1);
+        if (d.tpl === 's-phone') { g.save(); g.translate(x0, y0); phone(g, im, iw, ih); g.restore(); } else if (d.tpl === 's-cut') figureOn(g, im, x0, y0, iw, ih, c.bg); else g.drawImage(im, x0, y0, iw, ih);
+        b = [x0, y0, iw, ih];
+      }
+      box(o, 'pic', b[0], b[1], b[2], b[3]);
+    }
+    if (d.kind === 'coach') { if (d.nama) small(g, d.nama, mx, h - my - fh * .25, 'left', c.ink, c.bg, wide ? 26 : 32, o); } else { logo(g, mx, h - my - fh, fh, c.ink); box(o, 'logo', mx, h - my - fh, fh * 1.1, fh); }
+    return o;
+  }
+  return { RULES: RULES, LOOKS: LOOKS, draw: draw, format: format, FORMATS: FORMATS, story: story, storyText: storyText, bars: bars, glue: glue, words: words, plan: plan, look: look, points: points, dark: dark, bare: bare };
 })();
 if (typeof module !== 'undefined') module.exports = SLIDES;

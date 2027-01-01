@@ -148,3 +148,20 @@ test('a design from before the looks gets the first one; a number keeps its unit
   assert.strictEqual(S.look({ tpl: 's-title' }), 'a'); assert.strictEqual(S.look({ tpl: 's-title', look: 'zz' }), 'a'); assert.strictEqual(S.look({ tpl: 's-title', look: 'c' }), 'c');
   assert.strictEqual(S.glue('Berat 60 kg, 3 set, 2 gerakan'), 'Berat 60\u00a0kg, 3\u00a0set, 2 gerakan');
 });
+
+test('another shape: square, wide and status keep every word inside the picture, apart and readable', () => {
+  const flat = s => String(s).replace(/[*|→\s\u00a0]|->|=>/g, '').toUpperCase();
+  const P = new Function('SLIDES', require('fs').readFileSync(require.resolve('../konten/poster'), 'utf8').replace('__PRICES__', '[]') + '; return POSTER;')(S);   // which fields a look shows
+  for (const size of Object.keys(S.FORMATS)) each((d, name, len) => {
+    const f = {}; P.fieldsOf(d).forEach(x => { f[x[0]] = d.f[x[0]]; }); d = Object.assign({}, d, { f });
+    for (const im of /cut|photo|pic$|phone/.test(d.tpl) ? [IM, null] : [null]) {
+      const g = canvas(), said = []; g.fillText = t => said.push(t);
+      const b = S.format(g, d, im, size).boxes, [w, h, mx, my] = S.FORMATS[size], n = size + ' ' + name + (im ? ' + gambar' : ''), all = flat(said.join(''));
+      for (const x of b.filter(y => y.what !== 'pic')) assert.ok(x.x >= mx - 1 && x.x + x.w <= w - mx + 1 && x.y >= my - 2 && x.y + x.h <= h - my + 2, n + ' ' + x.what + ' ' + [x.x, x.y, x.w, x.h].map(Math.round));
+      for (const x of b.filter(y => y.what === 'pic')) assert.ok(x.w > 90 && x.h > 90 && x.x >= 0 && x.y >= 0 && x.x + x.w <= w + 1 && x.y + x.h <= h + 1, n + ' picture ' + [x.x, x.y, x.w, x.h].map(Math.round));
+      noOverlap(b, n);
+      for (const x of b.filter(y => y.px)) { assert.ok(ratio(x.color, x.bg) >= 7, n + ' contrast ' + x.what); if (len !== 'long') assert.ok(x.px >= 18, n + ' ' + x.what + ' ' + x.px + ' px'); }
+      for (const k of ['title', 'body', 'source', 'link']) if (d.f[k]) assert.ok(d.tpl === 's-number' && k === 'title' ? flat(d.f[k]).split('').every(c => all.includes(c)) : all.includes(flat(d.f[k])), n + ' lost its ' + k);
+    }
+  });
+});

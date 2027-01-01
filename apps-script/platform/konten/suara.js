@@ -69,7 +69,7 @@
     var b = $('q-box'), q = a.left[0]; if (!b) return;
     if (!q) { back(function () { toast('Semua pertanyaan sudah lewat. Makasih!'); }); return; }
     b.innerHTML = '<div class="vo-q">' + esc(q) + '</div><div class="form"><textarea class="in" id="q-text" rows="7" maxlength="1500" aria-label="' + esc(q) + '" placeholder="Jawab seperti ngobrol. Boleh bicara lewat mikrofon keyboard."></textarea></div>';
-    $('q-text').focus({ preventScroll: true });
+    rcMics(b); $('q-text').focus({ preventScroll: true });
   }
   function voOne(x) {
     openLayer({ title: x.before ? 'Koreksi' : VFROM[x.origin], vo: x, body: '<div class="sheet-body">' + (x.before ? h2('AI menulis') + '<div class="card pad vo-full">' + esc(x.before) + '</div>' + h2('Kamu mengubah jadi') : x.ask ? '<div class="sub" style="margin-bottom:8px">' + esc(x.ask) + '</div>' : '') + '<div class="card pad vo-full">' + esc(x.text) + '</div>' +

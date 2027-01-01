@@ -213,6 +213,7 @@
     return el;
   }
   function popLayer() {
+    rcHush();
     var l = L.pop(); if (!l) return;
     if (l.o.closed) l.o.closed();
     l.el.remove();
@@ -260,7 +261,7 @@
     var done = all.filter(function (p) { return p.status === 'terbit'; }).reverse().slice(0, 4);
     var remind = owner() && px.known && !px.on ? '<div class="card" style="margin-top:12px"><div class="row">' + tile('bell') + '<span class="grow t">Ingatkan saat waktunya posting</span>' + sw(px.on, 'push', 'Pengingat waktunya posting', px.busy ? ' disabled' : '') + '</div></div>' : '';
     return '<div class="cols"><div class="col">' + hero + remind + (old.length ? h2('Terlambat') + list(old) : '') + (check.length ? h2('Perlu cek') + list(check) : '') + hsDue() + weekHtml('Minggu ini', all, mon, next, old) + weekHtml('Minggu depan', all, nextMon, next, old) + (later.length ? h2('Nanti') + list(later) : '') + '</div>' +
-      '<div class="col">' + h2('Ide') + '<div class="card">' + ideas.map(function (p) { return row(p); }).join('') + '<button type="button" class="row" data-act="new" data-day="">' + tile('plus') + '<span class="grow t">Tulis ide</span></button></div>' + idHome() + hsHome() + (done.length ? h2('Sudah terbit') + list(done) : '') + '</div></div>';
+      '<div class="col">' + h2('Ide') + '<div class="card">' + ideas.map(function (p) { return row(p); }).join('') + '<button type="button" class="row" data-act="new" data-day="">' + tile('plus') + '<span class="grow t">Tulis ide</span></button></div>' + rcHome() + idHome() + hsHome() + (done.length ? h2('Sudah terbit') + list(done) : '') + '</div></div>';
   }
   /** The owner's rhythm (rules.js KINDS): what a week still misses, and a good free day for it. */
   function weekGap(all, mon) { var end = dayAdd(mon, 7), out = []; Object.keys(R.KINDS).forEach(function (k) { var n = R.KINDS[k][1] - all.filter(function (p) { return p.day >= mon && p.day < end && kindOf(p) === k; }).length; while (n-- > 0) out.push(k); }); return out; }
@@ -299,14 +300,14 @@
     ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].forEach(function (x) { h += '<div class="dow">' + x + '</div>'; });
     for (var i = 0; i < lead; i++) h += '<div class="day off"></div>';
     for (i = 1; i <= days; i++) {
-      var d = ym + '-' + String(i).padStart(2, '0'), ps = inM.filter(function (p) { return p.day === d; });
-      h += '<div class="day' + (d === t ? ' today' : '') + (d === S.day ? ' on' : '') + '" role="button" tabindex="0" data-act="day" data-day="' + d + '" aria-label="' + esc(dFull(d) + (ps.length ? ', ' + ps.length + ' post' : '')) + '"><span class="n">' + i + '</span><span class="marks">' + ps.slice(0, 3).map(function (p) { return '<i class="' + p.status + '"></i>'; }).join('') + '</span>' +
+      var d = ym + '-' + String(i).padStart(2, '0'), ps = inM.filter(function (p) { return p.day === d; }), sea = rcDay(d);
+      h += '<div class="day' + (d === t ? ' today' : '') + (d === S.day ? ' on' : '') + sea.cls + '" role="button" tabindex="0" data-act="day" data-day="' + d + '" aria-label="' + esc(dFull(d) + sea.say + (ps.length ? ', ' + ps.length + ' post' : '')) + '"><span class="n">' + i + '</span><span class="marks">' + ps.slice(0, 3).map(function (p) { return '<i class="' + p.status + '"></i>'; }).join('') + '</span>' +
         ps.slice(0, 3).map(function (p) { return '<button type="button" class="ev ' + p.status + '" data-act="post" data-k="' + esc(p.key) + '">' + '<b>' + esc(p.title) + '</b></button>'; }).join('') + '</div>';
     }
     for (i = (lead + days) % 7; i && i < 7; i++) h += '<div class="day off"></div>';
     var sel = S.day.slice(0, 7) === ym ? S.day : '';
-    return '<div class="cols cal-cols"><div class="col">' + bar + '<div class="card" style="margin-top:12px">' + mon + '<div class="cal">' + h + '</div><div class="legend"><span><i></i>Ide, draf</span><span><i class="siap"></i>Siap</span><span><i class="terbit"></i>Terbit</span></div></div></div>' +
-      '<div class="col">' + (sel ? dayCard(sel, inM.filter(function (p) { return p.day === sel; })) : h2('Bulan ini') + list(inM, 'Belum ada post di bulan ini.')) + '</div></div>';
+    return '<div class="cols cal-cols"><div class="col">' + bar + '<div class="card" style="margin-top:12px">' + mon + '<div class="cal">' + h + '</div><div class="legend"><span><i></i>Ide, draf</span><span><i class="siap"></i>Siap</span><span><i class="terbit"></i>Terbit</span>' + (RENCANA.inMonth(ym).length ? '<span><i class="rc-sea"></i>Musim</span>' : '') + '</div></div></div>' +
+      '<div class="col">' + rcMonth(ym) + (sel ? dayCard(sel, inM.filter(function (p) { return p.day === sel; })) : h2('Bulan ini') + list(inM, 'Belum ada post di bulan ini.')) + '</div></div>';
   }
 
   // ── Poster ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -353,8 +354,8 @@
       seg('kind', Object.keys(R.KINDS).map(function (k) { return [k, R.KINDS[k][0]]; }), kindOf(d), 'Jenis post') + '<div class="form" style="margin-top:12px">' + fld('Judul', '<input class="in" id="e-title" maxlength="120" autocomplete="off" value="' + esc(d.title) + '" placeholder="Hanya terlihat di sini">') +
       '<div class="grid2">' + fld('Tanggal', '<input class="in" id="e-day" type="date" value="' + esc(d.day) + '">') + fld('Jam (WIB)', '<select class="in" id="e-time">' + opts(times(d.time), d.time) + '</select>') + '</div></div>' +
       (!lock && (S.ai.length || owner()) ? '<div class="card" style="margin-top:12px"><button type="button" class="row" data-act="ai">' + tile('spark') + '<span class="grow t">Tulis dengan AI</span>' + chev() + '</button></div>' : '') +
-      h2('Gambar', 'gambar') + '<div class="card" id="e-pics"></div><input type="file" id="e-file" accept="image/*" multiple hidden><div id="e-tanda"></div>' +
-      h2('Status') + '<div id="e-status"></div></div><div>' +
+      h2('Gambar', 'gambar') + '<div class="card" id="e-pics"></div><input type="file" id="e-file" accept="image/*" multiple hidden><div id="rc-pics"></div><div id="e-tanda"></div>' +
+      h2('Status') + '<div id="e-status"></div><div id="rc-status"></div></div><div>' +
       h2('Teks', 'teks') + '<div class="form">' + fld('Caption', '<textarea class="in" id="e-caption" rows="8" maxlength="6000">' + esc(d.caption) + '</textarea>') + '<div class="card" id="e-caps" style="margin-bottom:12px" hidden></div>' + fld('Hashtag', '<input class="in" id="e-hashtags" maxlength="600" autocapitalize="none" autocomplete="off" spellcheck="false" value="' + esc(d.hashtags) + '">') +
       '<div id="e-thw">' + fld('Teks Threads', '<textarea class="in" id="e-threads" rows="4" maxlength="2000" placeholder="Kosong = pakai caption">' + esc(d.threads) + '</textarea>') + '<div class="card" id="e-alts" style="margin-bottom:12px" hidden></div>' + fld('Balasan pertama', '<textarea class="in" id="e-reply" rows="2" maxlength="400" placeholder="Boleh kosong">' + esc(d.reply) + '</textarea>') + '</div></div>' +
       '<div class="card" id="e-nets" style="margin-top:12px"></div>' + (lock ? '' : '<div class="card" id="e-cek" style="margin-top:12px"><button type="button" class="row" data-act="cek">' + icon('check', 20) + '<span class="grow t6">Cek gaya</span></button></div>' + (S.ai.indexOf('carousel') === -1 ? '' : '<div class="card" style="margin-top:12px"><button type="button" class="row" data-act="pn-skeptis">' + icon('smile', 20) + '<span class="grow t6">Cek skeptis</span>' + chev() + '</button></div>')) +
@@ -380,10 +381,12 @@
       (owner() && E.p.id && E.p.status === 'siap' && E.d.status === 'siap' && !E.p.approved ? '<button type="button" class="btn primary wide" style="margin-top:12px" data-act="approve">Setujui</button>' : '') +
       (owner() && E.p.id && E.p.status === 'terbit' && E.d.status === 'terbit' ? '<div class="card" style="margin-top:12px"><button type="button" class="row" data-act="hs-open" data-k="' + esc(E.p.key) + '">' + icon('chart', 20) + '<span class="grow t6">Hasil post</span>' + chev() + '</button></div>' : '') +
       (agCan(E.p) ? '<div class="card" style="margin-top:12px"><button type="button" class="row" data-act="id-again" data-k="' + esc(E.p.key) + '">' + icon('again', 20) + '<span class="grow t6">Pakai lagi</span>' + chev() + '</button></div>' : '');
+    rcDraw(E.p);
   }
   function picBox(m, i) { return '<button type="button" data-act="pic" data-id="' + esc(m.id) + '" aria-label="Gambar ' + (i + 1) + '"><img alt="" data-img="' + esc(m.id) + '"' + (m.thumb ? ' src="' + esc(m.thumb) + '"' : '') + '><span class="no">' + (i + 1) + '</span>' + ((m.cek || []).length ? '<span class="cek">Tanpa riset</span>' : '') + '</button>'; }
   function drawPics() {
     var p = E.p, el = $('e-pics'); if (!el) return;
+    rcDraw(p);
     var box = el.querySelectorAll('[data-act="pic"]');
     if (box.length && box.length === p.media.length && el.querySelectorAll('.cek').length === p.media.filter(function (m) { return (m.cek || []).length; }).length && !p.up.length && !el.querySelector('.up')) {   // same number: the boxes stay, so a tap is never lost
       p.media.forEach(function (m, i) { var im = box[i].querySelector('img'); box[i].setAttribute('data-id', m.id); im.setAttribute('data-img', m.id); if (m.thumb) im.src = m.thumb; else im.removeAttribute('src'); var t = box[i].querySelector('.cek'); if (!!t !== !!(m.cek || []).length) { if (t) t.remove(); else box[i].insertAdjacentHTML('beforeend', '<span class="cek">Tanpa riset</span>'); } });
@@ -512,7 +515,7 @@
     var i = p.media.map(function (m) { return m.id; }).indexOf(nowId(id)), m = p.media[i]; if (!m) return;
     var r = function (act, ic, t, off) { return off ? '' : '<button type="button" class="row" data-act="' + act + '">' + icon(ic, 20) + '<span class="grow t6">' + t + '</span></button>'; };
     openLayer({ title: 'Gambar ' + (i + 1), pic: { p: p, m: m, i: i }, body: '<div class="sheet-body"><img class="view-img" alt="" ' + (m.thumb ? 'src="' + esc(m.thumb) + '"' : '') + '>' + ((m.cek || []).length ? h2('Tanpa riset', 'tanda') + '<div class="card" style="margin-bottom:12px">' + markRows(p, m) + '</div>' : '') + '<div class="card">' +
-      r('pic-edit', 'edit', /^s-/.test(m.tpl) ? 'Ubah slide' : 'Ubah poster', !m.poster) + r('pn-mudah', 'spark', 'Kata lebih mudah', !pnCanEasy(p, m)) + r('pic-copy', 'copy', 'Duplikat', !m.poster) + bnRow(p, m, i) + (i === 0 && coCan(p) ? r('id-cov', 'again', 'Sampul lain') : '') + r('pic-left', 'left', 'Geser ke depan', i === 0) + r('pic-right', 'chev', 'Geser ke belakang', i === p.media.length - 1) + r('pic-save', 'down', 'Simpan ke perangkat') +
+      r('pic-edit', 'edit', /^s-/.test(m.tpl) ? 'Ubah slide' : 'Ubah poster', !m.poster) + r('pn-mudah', 'spark', 'Kata lebih mudah', !pnCanEasy(p, m)) + r('pic-copy', 'copy', 'Duplikat', !m.poster) + bnRow(p, m, i) + r('rc-shape', 'img', 'Bentuk lain', !/^s-/.test(m.tpl)) + (i === 0 && coCan(p) ? r('id-cov', 'again', 'Sampul lain') : '') + r('pic-left', 'left', 'Geser ke depan', i === 0) + r('pic-right', 'chev', 'Geser ke belakang', i === p.media.length - 1) + r('pic-save', 'down', 'Simpan ke perangkat') +
       '<button type="button" class="row red" data-act="pic-del">' + icon('trash', 20) + '<span class="grow t6">Hapus gambar</span></button></div></div>',
       after: function (el) { image(id).then(function (u) { var x = el.querySelector('.view-img'); if (x) x.src = u; }, function (e) { toast(e.message, 'bad'); }); } });
   }
@@ -644,9 +647,12 @@
   }
   /** Says it when a title is longer than looks good; the picture still fits it on two lines. */
   function tooLong(d) {
-    var n = $('k-n-title'), m = $('k-n-points'), long = function (s) { return POSTER.words(s) > POSTER.WORDS; };
-    if (n) n.textContent = long(d.f.title) ? POSTER.words(d.f.title) + ' kata. Paling enak dibaca sampai ' + POSTER.WORDS + '.' : '';
-    if (m && ['s-cut', 's-chat', 's-table', 's-study', 's-chart', 's-result', 's-move'].indexOf(d.tpl) === -1) m.textContent = POSTER.points(d.f).some(function (s) { return s.replace(/^[^:→]{1,24}:/, '').replace(/\*\s*$/, '').split('→').some(long); }) ? 'Ada baris yang lebih dari ' + POSTER.WORDS + ' kata.' : '';
+    ['title', 'points'].forEach(function (k) { var n = $('k-n-' + k); if (n) n.textContent = longSay(d, k); });
+  }
+  function longSay(d, k) {
+    var long = function (s) { return POSTER.words(s) > POSTER.WORDS; };
+    if (k === 'title') return long(d.f.title) ? POSTER.words(d.f.title) + ' kata. Paling enak dibaca sampai ' + POSTER.WORDS + '.' : '';
+    return k !== 'points' || ['s-cut', 's-chat', 's-table', 's-study', 's-chart', 's-result', 's-move'].indexOf(d.tpl) !== -1 ? '' : POSTER.points(d.f).some(function (s) { return s.replace(/^[^:→]{1,24}:/, '').replace(/\*\s*$/, '').split('→').some(long); }) ? 'Ada baris yang lebih dari ' + POSTER.WORDS + ' kata.' : '';
   }
   function dragPhoto() {
     var c = $('k-cv'), from = null;
@@ -846,7 +852,7 @@
       }).join('') + (src.length ? '' : '<div class="empty">' + esc(o.fail || (o.topic === false ? (kindOf(E.d) === 'xnk' ? 'Fitur aplikasi tidak butuh riset.' : 'Ide ini tidak butuh riset.') : 'Tidak ada riset yang kuat. AI tidak akan membuat klaim' + (kindOf(E.d) === 'xnk' ? ' soal tubuh.' : '.'))) + '</div>') + '<button type="button" class="row" data-act="ai-riset">' + icon('again', 20) + '<span class="grow t6">Cari riset lagi</span></button><button type="button" class="row" data-act="ai-pick">' + icon('book', 20) + '<span class="grow t6">Pilih dari database</span>' + chev() + '</button></div></div>' +
         '<div>' + h2('Ceritamu', 'cerita') + '<div class="form">' + (qs && !E.d.answers ? qs.map(function (q) { return fld(esc(q), '<textarea class="in" rows="2" style="min-height:72px" maxlength="500" data-q="' + esc(q) + '"></textarea>'); }).join('') : fld('Cerita nyata untuk post ini', '<textarea class="in" id="a-story" rows="4" maxlength="1500">' + esc(E.d.answers) + '</textarea>')) + '</div></div></div>';
     }
-    aiSay(W ? W.say : '');
+    rcMics(box); aiSay(W ? W.say : '');
   }
   function aiSay(t) {
     if (W) W.say = t;
@@ -1027,6 +1033,7 @@
     var a = el.getAttribute('data-act'), val = el.getAttribute('data-v'), k = el.getAttribute('data-k'), t = top(), x = t && t.o.pic;
     if (a.indexOf('ap-') === 0 && appClick(a, el, k, val)) return;
     if (a.indexOf('rs-') === 0 && rsClick(a, el, k, val)) return;
+    if (a.indexOf('rc-') === 0 && rcClick(a, el, k, val)) return;
     if (a.indexOf('v-') === 0 && voClick(a, el, k, val)) return;
     if (a.indexOf('al-') === 0 && alClick(a, el, val)) return;
     if (a.indexOf('id-') === 0 && idClick(a, el, k, val)) return;
@@ -1124,7 +1131,8 @@
   function press(el) { [].forEach.call(el.parentNode.children, function (b) { b.setAttribute('aria-selected', String(b === el)); b.setAttribute('aria-pressed', String(b === el)); }); }
   document.addEventListener('input', function (ev) {
     var el = ev.target, id = el.id, kf = el.getAttribute('data-kf');
-    if (kf && K) { K.d.f[kf] = el.value; drawMaker(); }
+    if (el.hasAttribute('data-rc')) rcInput(el);
+    else if (kf && K) { K.d.f[kf] = el.value; drawMaker(); }
     else if (id === 'k-zoom' && K) { K.d.zoom = Number(el.value); drawMaker(); }
     else if (id.indexOf('e-') === 0 && E && id !== 'e-file') { E.d[id.slice(2)] = el.value; if (id === 'e-caption' || id === 'e-hashtags' || id === 'e-threads') drawNets(); if ((id === 'e-caption' || id === 'e-threads') && (E.p.marks || []).length) drawMarks(); }
   });
@@ -1177,6 +1185,7 @@
 /*__IDE__*/
 /*__PENA__*/
 /*__BENTUK__*/
+/*__RENCANA__*/
 /*__SERET__*/
   // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────────
   readBuka(location.href);

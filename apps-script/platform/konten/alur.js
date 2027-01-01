@@ -122,7 +122,7 @@
         if (!top() || top().o.cek !== o) return;
         if (r.ok) markDone(function () { setLine(p, c, null, { source: r.source }); toast('Ada risetnya: ' + r.source); }); else noProof(el);
       }, function (e) { toast(e.message, 'bad'); if (top() && top().o.cek === o) { noProof(el); el.disabled = false; el.querySelector('.t6').textContent = 'Cari riset'; } }); break;
-      case 'cek-aku': $('c-aku').innerHTML = '<div class="form" style="margin-top:12px">' + fld('Apa yang kamu lihat sendiri?', '<textarea class="in" id="c-said" rows="3" maxlength="500" placeholder="Tanpa nama klien"></textarea>') + '<button type="button" class="btn primary wide" data-act="cek-aku2">Tulis ulang</button></div>'; $('c-said').focus(); $('c-aku').scrollIntoView({ block: 'nearest' }); break;
+      case 'cek-aku': $('c-aku').innerHTML = '<div class="form" style="margin-top:12px">' + fld('Apa yang kamu lihat sendiri?', '<textarea class="in" id="c-said" rows="3" maxlength="500" placeholder="Tanpa nama klien"></textarea>') + '<button type="button" class="btn primary wide" data-act="cek-aku2">Tulis ulang</button></div>'; rcMics($('c-aku')); $('c-said').focus(); $('c-aku').scrollIntoView({ block: 'nearest' }); break;
       case 'cek-aku2': {
         var said = $('c-said').value.trim(); if (!said) { toast('Tulis dulu apa yang kamu alami.', 'bad'); break; }
         el.disabled = true; el.textContent = 'Menulis…';
