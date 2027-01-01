@@ -356,10 +356,11 @@ async function run() {
       // A picture that fails stays on screen with the reason (2027-01-01: it disappeared after a short message, and nothing reached the server).
       await esc(1); await esc(0); await tap(phone ? '#gear' : '[data-tab="set"]'); await tap('[data-act="pics"]'); await sheet('[data-act="p-type"][data-v="lepas"]').click(); const had = (await lib('lepas')).length;
       const flat = Buffer.from((await page.evaluate(() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 800; for (let i = 0; i < 6000; i++) { x.fillStyle = 'hsl(' + (i * 47 % 360) + ',60%,55%)'; x.fillRect(i * 131 % 800, i * 77 % 800, 26, 26); } return c.toDataURL('image/png'); })).split(',')[1], 'base64');
+      await page.evaluate(() => { window.ortWas = window.ort; window.ort = Object.assign({}, window.ort, { Tensor: function () { throw new Error('Penghapus latar berhenti.'); } }); });
       await page.setInputFiles('#p-file', [{ name: 'acak.png', mimeType: 'image/png', buffer: flat }, { name: 'rusak.heic', mimeType: 'image/heic', buffer: Buffer.from('bukan gambar') }]);
       await sheet('.up').first().waitFor(); await page.waitForFunction(() => document.querySelectorAll('.up:not(:disabled)').length === 2, null, { timeout: 90000 }); await shot('47-belum-tersimpan');
       await sheet('.up').nth(1).click(); await page.waitForSelector('[data-act="p-upgo"]'); assert.match(await sheet('.sheet-body').innerText(), /HEIC/); assert.equal(await sheet('[data-v="utuh"]').count(), 0); await sheet('[data-v="buang"]').click(); await page.waitForFunction(() => document.querySelectorAll('.up').length === 1);
-      await sheet('.up').first().click(); await page.waitForSelector('[data-v="utuh"]'); await shot('48-kenapa'); await sheet('[data-v="utuh"]').click(); await page.waitForSelector('#p-name'); assert.equal((await lib('lepas')).length, had + 1, 'saved with its background'); assert.equal(await page.locator('.up').count(), 0);
+      await sheet('.up').first().click(); await page.waitForSelector('[data-v="utuh"]'); await shot('48-kenapa'); await sheet('[data-v="utuh"]').click(); await page.waitForSelector('#p-name'); assert.equal((await lib('lepas')).length, had + 1, 'saved with its background'); assert.equal(await page.locator('.up').count(), 0); await page.evaluate(() => { window.ort = window.ortWas; });
       await esc(1); await esc(0);
 
       // Delete asks first; then log out clears the device.
