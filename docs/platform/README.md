@@ -21,6 +21,7 @@ Do not plan new work from this folder. New work has its own phase, see the [docs
 | [Restore.md](Restore.md) | Backups and restoring a coach |
 | [HapusAkun.md](HapusAkun.md), [Kebocoran.md](Kebocoran.md) | Deleting a client's data; what to do after a data breach |
 | [Parity.md](Parity.md) | Generated: how each function runs on the engine |
+| [SEO.md](SEO.md) | Search, AI answers and share images of xnkcoach.id |
 | [CI.md](CI.md) | The checks on every pull request |
 | [Brand.md](Brand.md), [IA.md](IA.md) | Brand check, screen map |
 
