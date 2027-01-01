@@ -126,7 +126,7 @@
     var ex = kind === 'gerakan' ? exRow(ref) : null;
     openLayer({ title: kind === 'tip' ? (it ? 'Ubah tips' : 'Tips baru') : kind === 'gerakan' ? (ex ? ex[1] : ref) : base ? 'Ubah template' : it ? 'Ubah template' : 'Template baru', cls: 'wide tall', isi: true,
       head: owner() && it && !it.live ? '<button type="button" class="icon-btn dark" data-act="ap-del" aria-label="Hapus draf">' + icon('trash', 20) + '</button>' : '',
-      body: '<div class="sheet-body"><div class="two"><div id="rc-tipslot">' + rcTipSay(A) + '</div><div id="ap-form">' + (kind === 'tip' ? tipForm(d) : kind === 'gerakan' ? exForm(d) : tplForm()) + '</div><div id="ap-side"></div></div></div>',
+      body: '<div class="sheet-body"><div id="rc-tipslot">' + rcTipSay(A) + '</div><div class="two"><div id="ap-form">' + (kind === 'tip' ? tipForm(d) : kind === 'gerakan' ? exForm(d) : tplForm()) + '</div><div id="ap-side"></div></div></div>',
       foot: '<button type="button" class="btn ghost" data-act="close">Simpan draf</button>' + (owner() ? '<button type="button" class="btn primary" data-act="ap-pub">Terbitkan</button>' : ''),
       after: function () { apSide(); if (kind === 'gerakan') appLib().then(function () { if (A && A.kind === 'gerakan') { apSide(); var s = $('a-c'); if (s) s.placeholder = baseSteps().join('\n'); } }); },
       closed: function () { appStore(); A = null; appRender(); } });

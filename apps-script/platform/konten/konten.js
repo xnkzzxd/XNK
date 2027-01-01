@@ -307,7 +307,7 @@
     for (i = (lead + days) % 7; i && i < 7; i++) h += '<div class="day off"></div>';
     var sel = S.day.slice(0, 7) === ym ? S.day : '';
     return '<div class="cols cal-cols"><div class="col">' + bar + '<div class="card" style="margin-top:12px">' + mon + '<div class="cal">' + h + '</div><div class="legend"><span><i></i>Ide, draf</span><span><i class="siap"></i>Siap</span><span><i class="terbit"></i>Terbit</span>' + (RENCANA.inMonth(ym).length ? '<span><i class="rc-sea"></i>Musim</span>' : '') + '</div></div></div>' +
-      '<div class="col">' + rcMonth(ym) + (sel ? dayCard(sel, inM.filter(function (p) { return p.day === sel; })) : h2('Bulan ini') + list(inM, 'Belum ada post di bulan ini.')) + '</div></div>';
+      '<div class="col">' + (sel ? dayCard(sel, inM.filter(function (p) { return p.day === sel; })) : h2('Bulan ini') + list(inM, 'Belum ada post di bulan ini.')) + rcMonth(ym) + '</div></div>';
   }
 
   // ── Poster ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1016,7 +1016,7 @@
   function logout() {
     var n = Object.keys(Q).length + Object.keys(AQ).length;
     if (n && !confirmed('logout')) { toast(n + ' perubahan belum tersimpan. Ketuk Keluar lagi untuk membuangnya.', 'bad'); return; }
-    (px.on ? pushOff().catch(function () {}) : Promise.resolve()).then(function () { px.on = false; Q = {}; qSave(); put(KEY, ''); put(KC, ''); IMG = {}; PIM = {}; PL = null; RS.list = null; RS.hits = null; RS.st = { q: '', topic: '' }; AP.items = null; AP.kind = 'tip'; AP.at = 0; AQ = {}; aqSave(); S.posts = null; S.role = ''; S.tab = 'home'; history.replaceState({ tab: 'home', d: 0 }, ''); show(); });
+    (px.on ? pushOff().catch(function () {}) : Promise.resolve()).then(function () { px.on = false; Q = {}; qSave(); put(KEY, ''); put(KC, ''); put(RCVK, ''); IMG = {}; PIM = {}; PL = null; RS.list = null; RS.hits = null; RS.st = { q: '', topic: '' }; AP.items = null; AP.kind = 'tip'; AP.at = 0; AQ = {}; aqSave(); S.posts = null; S.role = ''; S.tab = 'home'; history.replaceState({ tab: 'home', d: 0 }, ''); show(); });
   }
   var sure = { k: '', at: 0 };
   function confirmed(k) { var ok = sure.k === k && Date.now() - sure.at < 6000; sure = { k: k, at: Date.now() }; return ok; }
