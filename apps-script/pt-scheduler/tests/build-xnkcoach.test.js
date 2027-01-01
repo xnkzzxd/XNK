@@ -52,7 +52,7 @@ test('with the hub repo, the front page is the XNK Coach landing at xnkcoach.id;
   assert.match(html, /href="\/demo\/\?klien"/);
   assert.ok(fs.existsSync(path.join(out, 'demo', 'index.html')));
   const city = fs.readFileSync(path.join(out, 'personal-trainer', 'bandung', 'index.html'), 'utf8');
-  assert.match(city, /<a href="\/contoh\/"><b>/);
+  assert.match(city, /<a class="btn" href="\/contoh\/">/);
   assert.match(city, /"url":"https:\/\/xnkcoach\.id\/contoh\/","name":"Coach Contoh"/);
   assert.match(city, /<link rel="canonical" href="https:\/\/xnkcoach\.id\/personal-trainer\/bandung\/">/);
   const redirects = fs.readFileSync(path.join(out, '_redirects'), 'utf8');
@@ -150,8 +150,8 @@ test('T-3173 / 2026-12-18: coaches who signed up get a public page at xnkcoach.i
   assert.equal(/, Bandung|Bandung \(\)/.test(page), false);
   assert.match(rd('sari/index.html'), /Gym Sari · Depok/);
   assert.match(rd('sitemap.xml'), /<loc>https:\/\/xnkcoach\.id\/budi-fit\/<\/loc>/);
-  assert.match(rd('personal-trainer/bandung/index.html'), /href="\/budi-fit\/"><b>Budi &lt;Fit&gt;<\/b><span>Personal trainer · Bandung<\/span>/);
-  assert.match(rd('personal-trainer/depok/index.html'), /Personal trainer · Gym Sari, Depok/);
+  assert.match(rd('personal-trainer/bandung/index.html'), /<h2>Budi &lt;Fit&gt;<\/h2>[\s\S]*?<span>Bandung<\/span>[\s\S]*?href="\/budi-fit\/"/);
+  assert.match(rd('personal-trainer/depok/index.html'), /<h2>Sari<\/h2>[\s\S]*?<span>Gym Sari, Depok<\/span>/);
   assert.match(rd('llms.txt'), /\[Budi <Fit>\]\(https:\/\/xnkcoach\.id\/budi-fit\/\): personal trainer — Bandung;/);
   assert.equal(fs.existsSync(path.join(out, 'contoh', 'index.html')) && rd('contoh/index.html').includes('Tabrakan'), false);   // the hub coach wins
   // Without the file (or with an unreadable one) the build is as before.

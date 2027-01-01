@@ -1148,8 +1148,8 @@ function logToSheet_(pesan, status = "INFO") {
 
 // ── 📂 CRUD ──────────────────────────────────────────────────────────────────
 
-const COACH_HEADERS = ["ID", "Nama Coach", "No WA", "Spesialisasi", "Foto URL", "Bio", "Pengalaman", "Status Aktif", "Headline", "Sertifikasi", "Prestasi", "Lokasi", "Instagram", "Foto File ID", "Bagi Hasil Tipe", "Bagi Hasil Nilai", "Durasi Sesi", "Jeda"];
-const COACH_KEYS = ['id', 'name', 'phone', 'specialty', 'photo', 'bio', 'experience', 'aktif', 'headline', 'certifications', 'achievements', 'location', 'instagram', 'photoFileId', 'shareType', 'shareValue', 'dur', 'gap'];
+const COACH_HEADERS = ["ID", "Nama Coach", "No WA", "Spesialisasi", "Foto URL", "Bio", "Pengalaman", "Status Aktif", "Headline", "Sertifikasi", "Prestasi", "Lokasi", "Instagram", "Foto File ID", "Bagi Hasil Tipe", "Bagi Hasil Nilai", "Durasi Sesi", "Jeda", "Kota Melatih", "Ke Rumah", "Coach Wanita"];
+const COACH_KEYS = ['id', 'name', 'phone', 'specialty', 'photo', 'bio', 'experience', 'aktif', 'headline', 'certifications', 'achievements', 'location', 'instagram', 'photoFileId', 'shareType', 'shareValue', 'dur', 'gap', 'towns', 'homeVisit', 'woman'];
 const COACH_PUBLIC_KEYS = ['id', 'name', 'phone', 'specialty', 'photo', 'bio', 'experience', 'headline', 'certifications', 'achievements', 'location', 'instagram'];
 const COACH_LIST_KEYS = ['certifications', 'achievements'];
 const COACH_UNASSIGNED_TEXT = 'Belum Ditugaskan';   // teks lama; tidak pernah ditulis lagi (T-200)
@@ -1207,7 +1207,8 @@ function _coachesAll_() {
       headline: String(cell(row, 'headline')), certifications: _coachList_(cell(row, 'certifications')),
       achievements: _coachList_(cell(row, 'achievements')), location: String(cell(row, 'location')),
       instagram: String(cell(row, 'instagram')), photoFileId: String(cell(row, 'photoFileId')),
-      shareType: String(cell(row, 'shareType')), shareValue: cell(row, 'shareValue'), dur: sesi.dur, gap: sesi.gap, _row: i + 1
+      shareType: String(cell(row, 'shareType')), shareValue: cell(row, 'shareValue'), dur: sesi.dur, gap: sesi.gap,
+      towns: _coachList_(cell(row, 'towns')), homeVisit: _yaTidak_(cell(row, 'homeVisit')), woman: _yaTidak_(cell(row, 'woman')) === 'ya', _row: i + 1
     });
   }
   return _coachSort_(out, PropertiesService.getScriptProperties().getProperty('COACH_ORDER'));
@@ -1259,6 +1260,27 @@ function _selfCoach_() {
 function _publicCoach_(c) {
   const out = {};
   COACH_PUBLIC_KEYS.forEach(function(k) { out[k] = c[k]; });
+  // T-4002: hanya yang diisi coach, jadi jawaban coach lain tidak berubah.
+  if (c.towns && c.towns.length) out.towns = c.towns;
+  if (c.homeVisit) out.homeVisit = c.homeVisit;
+  if (c.woman) out.woman = true;
+  return out;
+}
+
+/** 'ya' | 'tidak' | '' (belum dijawab). */
+function _yaTidak_(v) { const t = String(v == null ? '' : v).trim().toLowerCase(); return t === 'ya' || t === 'tidak' ? t : ''; }
+
+/** Murni (T-4002): kota lain tempat coach melatih, maks 5, tanpa dobel. */
+function _coachTowns_(v) {
+  const seen = {}, out = [];
+  (Array.isArray(v) ? v : _coachList_(v)).forEach(function(x) {
+    const t = String(x == null ? '' : x).trim().replace(/\s+/g, ' ');
+    if (!t || seen[t.toLowerCase()]) return;
+    if (t.length > 40 || !/^[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F .'-]*$/.test(t)) throw new Error('Nama kota hanya huruf, maksimal 40 karakter.');
+    seen[t.toLowerCase()] = true;
+    out.push(t);
+  });
+  if (out.length > 5) throw new Error('Kota melatih maksimal 5.');
   return out;
 }
 
@@ -1300,6 +1322,10 @@ function _validateCoach_(d) {
   const ig = str(d.instagram).replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/[\/?].*$/, '');
   if (ig && !/^[A-Za-z0-9._]{1,30}$/.test(ig)) throw new Error('Instagram harus berupa username (huruf, angka, titik, garis bawah; maks 30).');
   out.instagram = ig;
+  // T-4002: hanya bila dikirim, jadi panel versi lama tidak mengosongkannya.
+  if (d.towns !== undefined) out.towns = _coachTowns_(d.towns).join(', ');
+  if (d.homeVisit !== undefined) out.homeVisit = _yaTidak_(d.homeVisit);
+  if (d.woman !== undefined) out.woman = d.woman === true || d.woman === 'ya' ? 'ya' : '';
   return out;
 }
 
@@ -1346,6 +1372,7 @@ function saveCoachImpl_(token, data) {
       headline: clean.headline, location: clean.location, instagram: clean.instagram,
       certifications: clean.certifications.join(', '), achievements: clean.achievements.join(', ')
     };
+    ['towns', 'homeVisit', 'woman'].forEach(function(k) { if (clean[k] !== undefined) values[k] = clean[k]; });
     if (photoGiven) { values.photo = photo; values.photoFileId = fileId; }
 
     if (!data.id) {

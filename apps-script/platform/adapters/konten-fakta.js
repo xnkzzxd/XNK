@@ -56,6 +56,7 @@ const LIST = [
   ['Pengeluaran, laba dan laporan keuangan coach.', PRO, 'saveExpense getFinanceOverview'],
   // Getting clients
   ['Jam kosong per hari, minggu atau bulan jadi poster siap bagikan.', '', 'getPosterSlots'],
+  ['Coach bisa menulis kota lain tempat ia melatih dan apakah ia datang ke rumah klien.', '', 'saveCoach'],
   ['Tiap coach punya halaman sendiri berisi paket, harga dan jam kosong untuk dibagikan.', '', 'getPriceListPublic getCoaches'],
   ['Pengingat sesi untuk klien sudah tertulis, coach tinggal kirim lewat WhatsApp.', 'Starter ke atas', [PT + 'src/Plan.gs', "PLAN_BASIC_REMINDERS = ['sesi-besok'"]],
   // Teams

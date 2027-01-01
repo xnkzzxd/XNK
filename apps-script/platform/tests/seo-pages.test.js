@@ -90,3 +90,86 @@ test('feature pages: both languages match, short titles, existing pictures, plan
   assert.equal(fitur.planOf(harga, 'Poster jam kosong'), '');
   assert.throws(() => fitur.planOf(harga, 'Tidak ada'), /COMPARE/);
 });
+
+test('city pages and the maker page: real content from the coach, words only when they are true, old addresses lead on', () => {
+  const kota = require('../tools/build-kota.js');
+  const hub = fs.mkdtempSync(path.join(os.tmpdir(), 'xnkhub-'));
+  const exec = n => 'https://script.google.com/macros/s/AKfycb' + n + '123456789012/exec';
+  fs.writeFileSync(path.join(hub, 'hub.json'), JSON.stringify({ coaches: [{ slug: 'budi', brand: 'Coach Budi', exec: exec('Budi'), place: { name: 'Gym A', city: 'Yogyakarta' } },
+    { slug: 'sari', brand: 'Sari', exec: exec('Sari'), place: { name: 'Tuban', city: 'Tuban' } }] }));
+  const visit = { categories: PRICES.categories, packages: PRICES.packages.concat({ namaPaket: 'Home Visit', kategori: 'regular', harga: 200000, jumlahSesi: 1 }) };
+  const build = prices => buildXnkcoach({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'xnkcoach-')), hub, enSite: true, support: 'x@example.com', coachData: { budi: { coaches: [COACH], prices, photo: '' } } });
+  const out = build(visit), rd = (f, d) => fs.readFileSync(path.join(d || out, f), 'utf8');
+  const jogja = rd('personal-trainer/yogyakarta/index.html'), tuban = rd('personal-trainer/tuban/index.html');
+  assert.match(jogja, /<title>Personal Trainer Jogja \(Yogyakarta\)/);
+  assert.match(jogja, /<h1>Personal Trainer di Jogja<\/h1>/);
+  for (const t of ['Coach Budi', 'Gym A', 'Rp 1.500.000', 'Home Visit', 'Ke rumah', 'datang ke rumah di Jogja']) assert.ok(jogja.includes(t), t);
+  assert.equal(jogja.includes('628123456789'), false);
+  assert.equal(jogja.includes('aggregateRating'), false);
+  // Nothing is promised that no coach on the page offers.
+  const plain = rd('personal-trainer/yogyakarta/index.html', build(PRICES));
+  for (const h of [plain, tuban]) assert.equal(/ke rumah|online\?|lansia|wanita/i.test(h.replace(/daftar online/g, '')), false);
+  assert.equal(/Berapa harga|Rp /.test(tuban), false);
+  assert.ok(tuban.includes('Yogyakarta (Jogja)'));
+  // The maker page: the full name once, both ways linked, founder of the organisation.
+  const me = rd(kota.MAKER + '/index.html');
+  assert.match(me, /<title>Coach Yandura Jizdan, pembuat XNK Coach<\/title>/);
+  assert.equal(me.split('Yandura Jizdan Hasya Husnayain').length, 2);
+  for (const u of ['https://xnkbooking.my.id/tentang/', 'https://www.instagram.com/jiz.dan/']) assert.ok(me.includes(`href="${u}"`), u);
+  assert.match(rd('_redirects'), /^\/tentang\/? \/tentang\/yandura-jizdan\/ 30[12]$/m);
+  assert.ok(rd('index.html').includes(`/${kota.MAKER}/`) && rd('sitemap.xml').includes(`/${kota.MAKER}/`));
+  for (const f of ['personal-trainer/index.html', 'personal-trainer/tuban/index.html', kota.MAKER + '/index.html']) {
+    assert.equal(/<script(?! type="application\/ld\+json")/.test(rd(f)), false, f);
+    assert.ok(rd(f).match(/name="description" content="([^"]*)/)[1].length <= 170, f);
+  }
+});
+
+test('free, studio and article pages: plan facts from hub-harga.js, prices from the coaches, every source used and listed', () => {
+  const H = require('../tools/build-halaman.js');
+  const hubBuild = require(path.join(R, 'xnk-library', 'tools', 'build-hub.js'));
+  const exec = n => 'https://script.google.com/macros/s/AKfycb' + n + '123456789012/exec';
+  const hub = hubBuild.readHub({ coaches: ['budi', 'sari', 'tono'].map(s => ({ slug: s, brand: 'Coach ' + s, exec: exec(s), place: { name: 'Gym', city: 'Tuban' } })) });
+  const one = { namaPaket: '1 Sesi', kategori: 'regular', harga: 200000, jumlahSesi: 1 }, pair = { namaPaket: '1 Sesi Couple', kategori: 'regular', harga: 90000, jumlahSesi: 1 };
+  const data = Object.fromEntries(['budi', 'sari', 'tono'].map((s, i) => [s, { coaches: [COACH], prices: { categories: PRICES.categories, packages: [Object.assign({}, PRICES.packages[0], { harga: 1000000 + i * 500000 }), one].concat(i ? [] : pair) }, photo: '' }]));
+  const files = H.halamanFiles({ origin: 'https://xnkcoach.id', hub, data, now: Date.parse('2027-01-02') });
+  assert.equal(Object.keys(files).length, 7);
+  for (const [n, h] of Object.entries(files)) {
+    assert.ok(h.match(/<title>([^<]*)/)[1].length <= 60, n);
+    assert.ok(h.match(/name="description" content="([^"]*)/)[1].length <= 165, n);
+    assert.equal(/<script(?! type="application\/ld\+json")/.test(h), false, n);
+    assert.equal(h.includes('628123456789'), false, n);
+    // Each source mark leads to a listed source, and each listed paper is used.
+    const used = new Set([...h.matchAll(/href="#s(\d+)"/g)].map(m => m[1])), listed = new Set([...h.matchAll(/<li id="s(\d+)">/g)].map(m => m[1]));
+    assert.deepEqual([...used].sort(), [...listed].sort(), n);
+  }
+  const free = files['aplikasi/gratis/index.html'], studio = files['aplikasi/manajemen-gym/index.html'], cost = files['artikel/biaya-personal-trainer/index.html'];
+  assert.ok(free.includes('3 klien aktif') && free.includes('Coba Pro 14 hari'));
+  assert.ok(studio.includes(harga.rp(harga.TIERS.find(t => t.key === 'studio').bulanan)) && /Akses pintu/.test(studio) && /Kasir/.test(studio));
+  assert.match(cost, /dari harga yang dipasang 3 coach di XNK Coach, Januari 2027/);
+  assert.ok(cost.includes('Rp\u00a090.000 / sesi') && cost.includes('1 sesi saja Rp\u00a0200.000'));
+  assert.ok((files['artikel/program-gym-pemula/index.html'].match(/<li id="s\d+">/g) || []).length >= 5);
+  // Too few prices: no range is claimed.
+  assert.equal(/Rp\s?\d+\.\d{3} \/ sesi/.test(H.halamanFiles({ origin: 'https://xnkcoach.id', hub, data: null })['artikel/biaya-personal-trainer/index.html']), false);
+});
+
+test('nearby towns (T-4002): a page only for a complete coach and a real city, home and woman only when chosen', () => {
+  const kota = require('../tools/build-kota.js');
+  const hubBuild = require(path.join(R, 'xnk-library', 'tools', 'build-hub.js'));
+  const exec = n => 'https://script.google.com/macros/s/AKfycb' + n + '123456789012/exec';
+  const hub = hubBuild.readHub({ coaches: [['budi', 'Purwokerto'], ['sari', 'Tuban']].map(([s, city]) => ({ slug: s, brand: 'Coach ' + s, exec: exec(s), place: { name: 'Gym ' + s, city } })) });
+  const coach = (slug, more) => ({ coaches: [Object.assign({}, COACH, { bio: 'Melatih.', photo: 'https://lh3.googleusercontent.com/a', towns: ['banjarnegara', 'Tuban', 'Purwokerto', 'Kota Murah Sekali', 'Cilacap', 'Kebumen'] }, more)], prices: PRICES, photo: '' });
+  const g = kota.townGroups(hub, { budi: coach('budi') });
+  assert.deepEqual(Object.keys(g).sort(), ['banjarnegara', 'cilacap', 'purwokerto', 'tuban'], 'max 5 towns, no invented name, own city once');
+  assert.equal(g.banjarnegara.city, 'Banjarnegara');
+  assert.deepEqual([g.tuban.coaches.length, [...g.tuban.visit]], [2, ['budi']]);
+  for (const more of [{ bio: '' }, { photo: '' }, { towns: undefined }]) assert.deepEqual(Object.keys(kota.townGroups(hub, { budi: coach('budi', more) })).sort(), ['purwokerto', 'tuban'], JSON.stringify(more));
+  assert.deepEqual(Object.keys(kota.townGroups(hub, { budi: Object.assign(coach('budi'), { prices: null }) })).sort(), ['purwokerto', 'tuban']);
+  // A team: a colleague without a photo adds nothing, the coach with a photo and a bio does.
+  const team = coach('budi', { towns: ['Cilacap'] }); team.coaches.push(Object.assign({}, team.coaches[0], { name: 'Rina', photo: '', towns: ['Kebumen'] }));
+  assert.deepEqual(Object.keys(kota.townGroups(hub, { budi: team })).sort(), ['cilacap', 'purwokerto', 'tuban']);
+  const page = (data, k) => kota.kotaFiles(hub, { origin: 'https://xnkcoach.id', data })['personal-trainer/' + k + '/index.html'];
+  const plain = page({ budi: coach('budi', { homeVisit: 'tidak' }) }, 'banjarnegara');
+  assert.ok(plain.includes('Melatih di Banjarnegara, dari ') && !/wanita|ke rumah/i.test(plain) && !plain.includes('Di mana latihannya?'));
+  const full = page({ budi: coach('budi', { homeVisit: 'ya', woman: true }) }, 'banjarnegara');
+  assert.ok(full.includes('Coach wanita') && full.includes('Apakah ada personal trainer wanita di Banjarnegara?') && full.includes('Ke rumah'));
+});

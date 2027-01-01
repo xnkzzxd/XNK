@@ -27,7 +27,7 @@ const SITE = path.join(HERE, 'hub-site');
 
 // Kata yang dipakai sistem atau mudah menipu; dan nama berkas di akar situs.
 const RESERVED = ['_hub', '_lib', '_app', 'adminxnk', 'konten', 'admin', 'api', 'app', 'klien', 'demo', 'l', 'login', 'daftar', 'masuk', 'assets', 'static', 'www', 'xnk', 'hub',
-  'index', '404', 'cname', 'img', 'fonts', 'coach', 'coaches', 'support', 'help', 'bantuan', 'legacy', 'next', 'personal-trainer', 'cari', 'kota', 'aplikasi', 'fitur', 'features'];
+  'index', '404', 'cname', 'img', 'fonts', 'coach', 'coaches', 'support', 'help', 'bantuan', 'legacy', 'next', 'personal-trainer', 'cari', 'kota', 'aplikasi', 'fitur', 'features', 'tentang', 'artikel'];
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/;
 // T-2243: nama secret clasp coach (CLASP_<SLUG>); disimpan di hub.json saat slug diganti supaya secret lama tetap dipakai.
 const SECRET_RE = /^CLASP_[A-Z0-9_]{3,40}$/;
@@ -831,15 +831,16 @@ function landingFiles(hub, opts) {
  * (build-xnkcoach.js) gets this; the hub (xnk.web.id) stays byte for byte the same. Every anchor must exist.
  */
 const LANDING_DESC_OLD = 'Aplikasi resmi XNK Coach untuk personal trainer di Indonesia. Kelola booking jadwal, program latihan, gizi, progres, dan pembayaran klien dalam satu aplikasi.';
-const LANDING_DESC_NEW = 'XNK Coach: aplikasi untuk personal trainer di Indonesia. Booking, program latihan, gizi, progres, dan pembayaran klien di satu tempat. Free untuk 3 klien.';
+const LANDING_DESC_NEW = 'XNK Coach: aplikasi untuk personal trainer, trainer gym, dan fitness coach. Booking, program latihan, gizi, progres, dan pembayaran klien. Free untuk 3 klien.';
 
 /** Two FAQ rows for xnkcoach.id: what it is and what it costs (numbers from hub-harga.js). */
 function faqPrepend() {
   const t = k => harga.TIERS.find(x => x.key === k);
   const rp = n => 'Rp' + n.toLocaleString('id-ID');
   const st = t('starter'), p30 = t('pro30');
-  return '        <details><summary>Apa itu XNK Coach?</summary><p>Aplikasi untuk personal trainer di Indonesia. Coach mengatur jadwal, program latihan, gizi, progres, dan pembayaran klien. Klien booking dan mencatat latihan dari HP.</p></details>\n' +
-    `        <details><summary>Berapa harga XNK Coach?</summary><p>Free untuk 3 klien aktif. Starter ${rp(st.bulanan)} per bulan untuk 10 klien. Pro 30 ${rp(p30.bulanan)} per bulan. Akun baru mencoba Pro 14 hari gratis.</p></details>\n`;
+  return '        <details><summary>Apa itu XNK Coach?</summary><p>Aplikasi untuk personal trainer, trainer gym, dan fitness coach di Indonesia. Coach mengatur jadwal, program latihan, gizi, progres, dan pembayaran klien. Klien booking dan mencatat latihan dari HP.</p></details>\n' +
+    `        <details><summary>Berapa harga XNK Coach?</summary><p>Free untuk 3 klien aktif. Starter ${rp(st.bulanan)} per bulan untuk 10 klien. Pro 30 ${rp(p30.bulanan)} per bulan. Akun baru mencoba Pro 14 hari gratis.</p></details>\n` +
+    '        <details><summary>Siapa yang membuat XNK Coach?</summary><p><a href="/tentang/yandura-jizdan/">Coach Yandura Jizdan</a>, personal trainer di Purwokerto.</p></details>\n';
 }
 
 function landingSignup(landing, signup, origin) {
@@ -881,7 +882,10 @@ function landingSignup(landing, signup, origin) {
     ['<a href="#masuk">Masuk</a><a href="#tanya">Tanya jawab</a><a href="#aplikasi">Aplikasi</a>',
       '<a href="#masuk">Masuk</a><a href="#tanya">Tanya jawab</a><a href="/bantuan/">Bantuan</a><a href="#aplikasi">Aplikasi</a>'],
     [LANDING_DESC_OLD, LANDING_DESC_NEW],
-    ['<a href="#tanya">Tanya jawab</a><a href="/bantuan/">Bantuan</a>', '<a href="#tanya">Tanya jawab</a><a href="/personal-trainer/">Cari personal trainer</a><a href="/bantuan/">Bantuan</a>'],
+    // Zan 2027-01-01 (docs/platform/SEO.md): the words people type, in the title and the line above the headline.
+    ['XNK Coach | Aplikasi Personal Trainer &amp; Manajemen Klien', 'Aplikasi Personal Trainer &amp; Trainer Gym | XNK Coach'],
+    ['<span class="eyebrow rise">Untuk personal trainer &amp; studio</span>', '<span class="eyebrow rise">Aplikasi personal trainer gym</span>'],
+    ['<a href="#tanya">Tanya jawab</a><a href="/bantuan/">Bantuan</a>', '<a href="#tanya">Tanya jawab</a><a href="/personal-trainer/">Cari personal trainer</a><a href="/aplikasi/gratis/">Aplikasi gratis</a><a href="/aplikasi/manajemen-gym/">Untuk studio</a><a href="/artikel/">Artikel</a><a href="/bantuan/">Bantuan</a>'],
     // Zan 2027-01-01: one page per main feature (platform/tools/build-fitur.js), linked from the matching captions.
     ...[['jadwal', 'booking'], ['program', 'program-latihan'], ['uang', 'keuangan'], ['poster', 'cari-klien'], ['makan', 'gizi']].map(([k, page]) =>
       [new RegExp('(<div class="cap2" data-k="' + k + '">[\\s\\S]*?</ul>)</div>'), (m, a) => a + '<a class="lanjut" href="/fitur/' + page + '/">Selengkapnya ' + arrow + '</a></div>']),
@@ -1117,7 +1121,7 @@ function write(outDir, files) {
   }
 }
 
-module.exports = { citySlug, plText, MOVED_EXEC_RE, build, write, readHub, movedTo, IG_RE, WA_RE, slugError, readLogo, cleanPlace, PLACE_MAX, imageKind, imageSize, RESERVED, SLUG_RE, SECRET_RE, CSP_APP, ACCENTS, ACCENT_NAMES, LOGO_MAX, VAPID_RE, pushPage, aliasFiles, inactiveFiles, landingFiles, coachPageFiles, infoPage, infoStatic };
+module.exports = { citySlug, cityGroups, plText, MOVED_EXEC_RE, build, write, readHub, movedTo, IG_RE, WA_RE, slugError, readLogo, cleanPlace, PLACE_MAX, imageKind, imageSize, RESERVED, SLUG_RE, SECRET_RE, CSP_APP, ACCENTS, ACCENT_NAMES, LOGO_MAX, VAPID_RE, pushPage, aliasFiles, inactiveFiles, landingFiles, coachPageFiles, infoPage, infoStatic };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
