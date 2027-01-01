@@ -158,7 +158,7 @@ const PERSON = { '@type': 'Person', '@id': 'https://xnkbooking.my.id/#coach', na
   url: 'https://xnkcoach.id/' + MAKER + '/', image: 'https://xnkcoach.id/img/yandura-jizdan.jpg', sameAs: ['https://xnkbooking.my.id/tentang/', 'https://www.instagram.com/jiz.dan/'] };
 function makerFiles(o) {
   const O = o.origin, trainer = 'https://xnkbooking.my.id/tentang/';
-  const years = [['2009', 'Mulai berlatih dan bertanding sebagai atlet'], ['2022', 'Pelatih pencak silat, mendirikan XNK sebagai studio video'], ['2025', 'Personal trainer di Purwokerto, membuat XNK Coach'], ['2026', 'XNK Coach dipakai coach lain']];
+  const years = [['2009', 'Mulai bertanding sebagai atlet pencak silat'], ['2022', 'Pelatih pencak silat, mendirikan XNK sebagai studio video'], ['2025', 'Personal trainer di Purwokerto, membuat XNK Coach'], ['2026', 'XNK Coach dipakai coach lain']];
   const shot = (s, alt) => `<span><img src="/img/${s}.jpg" alt="${esc(alt)}" width="390" height="844"></span>`;
   const more = [[trainer, 'gym', 'Latihan dengan Coach Jizdan'], ['https://www.instagram.com/jiz.dan/', 'image', 'Instagram @jiz.dan'], ['/#fitur', 'grid', 'Fitur XNK Coach'], ['/bantuan/', 'chat', 'Bantuan']];
   return { 'img/yandura-jizdan.jpg': fs.readFileSync(path.join(__dirname, '..', 'site', 'yandura-jizdan.jpg')), [MAKER + '/index.html']: page({ origin: O, dir: MAKER, title: 'Coach Yandura Jizdan, pembuat XNK Coach',
@@ -167,10 +167,11 @@ function makerFiles(o) {
     cta: `<a class="btn big" href="/demo/">Coba demo</a><a class="btn ghost big" href="${trainer}">Latihan dengan Coach Jizdan</a>`,
     shots: `<div class="shots">${shot('coach-dashboard', 'Panel XNK Coach untuk personal trainer')}${shot('klien-hari-ini', 'Aplikasi XNK Coach untuk klien')}</div>`,
     ld: [{ '@context': 'https://schema.org', '@type': 'ProfilePage', url: `${O}/${MAKER}/`, name: 'Coach Yandura Jizdan', inLanguage: 'id', isPartOf: { '@id': O + '/#website' },
-      mainEntity: Object.assign({}, PERSON, { jobTitle: 'Personal Trainer, pembuat XNK Coach', homeLocation: { '@type': 'City', name: 'Purwokerto' }, worksFor: { '@id': O + '/#org' } }) },
+      mainEntity: Object.assign({}, PERSON, { jobTitle: 'Personal Trainer, pembuat XNK Coach', award: ['Juara nasional pencak silat', 'Juara nasional senam aerobik'], homeLocation: { '@type': 'City', name: 'Purwokerto' }, worksFor: { '@id': O + '/#org' } }) },
     crumbsLd(O, [['/', 'Beranda'], ['/' + MAKER + '/', 'Yandura Jizdan']])],
     body: `<section class="f-sec"><h2>Dibuat oleh coach, untuk coach</h2>
-<p class="say">Yandura Jizdan Hasya Husnayain melatih klien personal di Purwokerto sejak 2025, lalu menulis sendiri aplikasi yang ia butuhkan.</p>
+<p class="say">Yandura Jizdan Hasya Husnayain menjadi atlet sejak 2009 sampai kuliah, dan bertanding dari tingkat daerah, nasional, sampai internasional. Ia juara nasional pencak silat dan senam aerobik, pernah melatih pencak silat di UNSOED, dan pernah menjadi head coach Lab Fitness.</p>
+<p class="say">Sejak 2025 ia melatih klien personal di Purwokerto, lalu menulis sendiri aplikasi yang ia butuhkan.</p>
 <p class="say">Sekarang XNK Coach juga dipakai coach di kota lain untuk jadwal, program latihan, gizi, dan pembayaran klien.</p></section>
 <section class="f-sec"><h2>Perjalanan</h2><ol class="years">${years.map(y => `<li><b>${y[0]}</b>${esc(y[1])}</li>`).join('')}</ol></section>
 <section class="f-sec"><h2>Lanjut ke</h2><nav class="more" aria-label="Lanjut ke">${more.map(m => `<a href="${m[0]}">${svg(m[1])}${esc(m[2])}</a>`).join('')}</nav></section>` }) };
