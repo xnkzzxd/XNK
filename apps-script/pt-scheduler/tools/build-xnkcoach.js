@@ -21,7 +21,7 @@ const CLIENT = BASE + 'klien/';   // the client portal (T-3131: book.xnkbooking.
 const ORIGIN = 'https://xnkcoach.id';   // this site's own address: canonical, share preview, llms.txt, sitemap
 const DEMO = '/demo/';
 // Folders of this site itself: never a coach page (the hub's RESERVED list already refuses them as slugs).
-const OWN_DIRS = ['xnk', 'demo', 'aplikasi', 'bantuan', 'en', 'img', 'fonts', 'personal-trainer', 'cari', 'kota'];
+const OWN_DIRS = ['xnk', 'demo', 'aplikasi', 'bantuan', 'fitur', 'en', 'img', 'fonts', 'personal-trainer', 'cari', 'kota'];
 
 // Coaches whose panel and portal no longer live on the hub: the owner's xnk (moved.json, live since 2026-12-09) and any
 // hub coach with its own panelUrl / klienUrl or "moved" (T-3140) in hub.json. Masuk and "Lanjutkan" on the landing open these directly.
@@ -82,9 +82,22 @@ function signupCoaches(file, engine) {
 }
 
 // The hub's coaches plus the sign-up coaches (a hub coach with the same slug wins).
+// A coach who typed the province as the city ("Tanjung Pinang" in "Kepulauan Riau"): people search by city, so the place
+// name becomes the city. The old city page address leads to the new one (provinceRedirects).
+const PROVINCES = /^(aceh|sumatera (utara|barat|selatan)|riau|kepulauan riau|kepri|jambi|bengkulu|lampung|kepulauan bangka belitung|banten|jawa (barat|tengah|timur)|bali|nusa tenggara (barat|timur)|kalimantan (barat|tengah|selatan|timur|utara)|sulawesi (utara|tengah|selatan|tenggara|barat)|gorontalo|maluku( utara)?|papua.*)$/i;
+function cityPlace(c) {
+  const p = c.place;
+  return p && p.name && PROVINCES.test(p.city) ? Object.assign({}, c, { place: { name: '', city: p.name } }) : c;
+}
+function provinceRedirects(hub, citySlug) {
+  const gone = new Map(), kept = new Set();
+  for (const c of hub.coaches) if (c.place) { const d = cityPlace(c); if (d !== c) gone.set(citySlug(c.place.city), citySlug(d.place.city)); else kept.add(citySlug(c.place.city)); }
+  return [...gone].filter(([a]) => !kept.has(a)).map(([a, b]) => `/personal-trainer/${a}/ /personal-trainer/${b}/ 301\n`).join('');
+}
+
 function withSignups(hub, signed) {
   const have = new Set(hub.coaches.map(c => c.slug));
-  return Object.assign({}, hub, { coaches: hub.coaches.concat(signed.filter(c => !have.has(c.slug))) });
+  return Object.assign({}, hub, { coaches: hub.coaches.concat(signed.filter(c => !have.has(c.slug))).map(cityPlace) });
 }
 
 // The owner's apps left xnkcoach.id/xnk/ when moved.json points elsewhere (opts.moved: a config, or null = stay here).
@@ -144,7 +157,8 @@ function buildXnkcoach(opts) {
     // for the rest.
     const klienOf = c => (dest[c.slug] && dest[c.slug].klien) || c.klienUrl || c.url || HUB_ORIGIN + '/' + c.slug + '/klien/';
     const files = Object.assign(hubBuild.landingFiles(hub, { base: HUB_ORIGIN, origin: ORIGIN, dest, demo: DEMO, pages: true, signup: '/daftar/' }),
-      hubBuild.coachPageFiles(hub, { origin: ORIGIN, klienOf }));
+      hubBuild.coachPageFiles(hub, { origin: ORIGIN, klienOf, data: opts.coachData }));
+    redirects += provinceRedirects(hubBuild.readHub(cfg, { baseDir: opts.hub }), hubBuild.citySlug);
     for (const n of Object.keys(files)) {
       const top = n.split('/')[0];
       if (n.includes('/') && OWN_DIRS.includes(top)) {
@@ -178,6 +192,15 @@ function buildXnkcoach(opts) {
     fs.writeFileSync(path.join(out, n), body);
   }
   redirects += '/bantuan /bantuan/ 301\n';
+  // Zan 2027-01-01: one page per main feature (Indonesian; English with the English site) and a real "not found" page.
+  const fitur = require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'build-fitur.js'));
+  if (opts.hub) {
+    for (const [n, body] of Object.entries(Object.assign({ '404.html': fitur.notFoundPage() }, fitur.fiturFiles({ origin: ORIGIN, en: !!opts.enSite, harga: require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'hub-harga.js')) })))) {
+      fs.mkdirSync(path.dirname(path.join(out, n)), { recursive: true });
+      fs.writeFileSync(path.join(out, n), body);
+    }
+    redirects += '/fitur /#fitur 301\n/fitur/ /#fitur 301\n' + (opts.enSite ? '/en/features /en/#fitur 301\n/en/features/ /en/#fitur 301\n' : '');
+  }
   // T-3551: the download page (and its English copy). Sizes and version come from the release's version.json (--release).
   const aplikasi = require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'build-aplikasi.js'));
   for (const [n, body] of Object.entries(aplikasi.aplikasiFiles({ origin: ORIGIN, release: aplikasi.readRelease(opts.release) }))) {
@@ -204,7 +227,7 @@ function buildXnkcoach(opts) {
     const hubBuild = require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'build-hub.js'));
     const hub = withSignups(hubBuild.readHub(hubCfg, { baseDir: opts.hub }), signupCoaches(opts.signups, opts.engine));
     require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'seo-xnkcoach.js')).seoXnkcoach(out, {
-      origin: ORIGIN, hub, harga: require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'hub-harga.js')) });
+      origin: ORIGIN, hub, data: opts.coachData, en: !!opts.enSite, harga: require(path.join(ROOT, 'apps-script', 'xnk-library', 'tools', 'hub-harga.js')) });
   }
   // Phase AM Wave 6 (T-3406): the English front page at /en/, made from the finished Indonesian one (prices in USD,
   // text from i18n/site-en.json). Only with --en-site (repo variable XNK_EN_SITE) until Zan opens it; without it
@@ -238,6 +261,7 @@ function buildXnkcoach(opts) {
       if (add) fs.writeFileSync(path.join(out, 'sitemap.xml'), sm.replace('</urlset>', add + '</urlset>'));
     }
     redirects += '/en /en/ 301\n/en/signup /en/signup/ 301\n/en/terms /en/terms/ 301\n/en/privacy /en/privacy/ 301\n/en/dpa /en/dpa/ 301\n/en/help /en/help/ 301\n';
+    require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'seo-xnkcoach.js')).seoEnglish(out, { origin: ORIGIN });
   }
   // The market's planned addresses (Open.md §2) lead to the existing search: the coach list in the landing's Masuk sheet (#masuk opens it) and the city pages.
   if (opts.hub) redirects += '/cari /#masuk 301\n/cari/ /#masuk 301\n/kota/:city /personal-trainer/:city/ 301\n/kota/:city/ /personal-trainer/:city/ 301\n';
@@ -247,7 +271,7 @@ function buildXnkcoach(opts) {
   // Cloudflare may publish the branch as a Worker with static assets (what its "Create" screen makes by default) or as
   // Pages. This config makes "npx wrangler deploy" serve the files as they are, with no build step; Pages ignores it.
   fs.writeFileSync(path.join(out, 'wrangler.jsonc'), JSON.stringify({
-    name: 'xnkcoach', compatibility_date: '2026-12-01', assets: { directory: '.' },
+    name: 'xnkcoach', compatibility_date: '2026-12-01', assets: { directory: '.', not_found_handling: '404-page' },
   }, null, 2) + '\n');
   fs.writeFileSync(path.join(out, '.assetsignore'), 'wrangler.jsonc\n.assetsignore\n.git\nog-jobs.json\n');
   return out;
@@ -271,6 +295,10 @@ if (require.main === module) {
   const eni = args.indexOf('--en-site');  // T-3406: English front page at /en/ (off until Zan opens it)
   const enSite = eni >= 0 ? !!args.splice(eni, 1) : process.env.XNK_EN_SITE === 'true';
   const support = process.env.XNK_SUPPORT_EMAIL || '';   // Zan 24 Dec: the support address on English pages
-  const out = buildXnkcoach({ outDir: args[0] ? path.resolve(args[0]) : undefined, exec, hub, engine, sitekey, signups: signups && path.resolve(signups), hq, enSite, support, release: release && path.resolve(release) });
+  // Public coach data for the HTML (platform/tools/coach-data.js); a missing or broken file = pages fill themselves in the browser.
+  const dataFile = flag('--coach-data');
+  let coachData = null;
+  try { if (dataFile) coachData = JSON.parse(fs.readFileSync(path.resolve(dataFile), 'utf8')); } catch (e) { console.log('coach-data: tidak terbaca, dilewati'); }
+  const out = buildXnkcoach({ coachData, outDir: args[0] ? path.resolve(args[0]) : undefined, exec, hub, engine, sitekey, signups: signups && path.resolve(signups), hq, enSite, support, release: release && path.resolve(release) });
   console.log('xnkcoach: ' + path.relative(process.cwd(), out));
 }

@@ -158,7 +158,7 @@ Halaman depan adalah proposal coach yang selalu terbaru (proposal PDF 29 Okt 202
 - **Instagram**: `hub.json` `instagramUrl` (opsional, `https://instagram.com/<nama>` atau `www.`; `IG_RE`) →
   `<!--IG-->` (tombol di bagian Daftar) dan `<!--IG-FOOT-->` (kaki halaman).
 - **Mesin pencari**: `robots.txt` (semua boleh kecuali `/adminxnk/`, `/_hub/`, `/_lib/` dan panel / portal tiap coach
-  aktif; `/<slug>/info/` boleh) dan `sitemap.xml` (halaman depan + `/<slug>/info/` coach aktif, tanpa `lastmod` supaya
+  aktif; `/<slug>/info/` boleh) dan `sitemap.xml` (hanya `/<slug>/info/` coach aktif; halaman depan dan kota menunjuk xnkcoach.id sejak 2027-01-01, tanpa `lastmod` supaya
   build tetap sama). Halaman depan membawa JSON-LD `SoftwareApplication` (harga bulanan per paket) dan `FAQPage` (dari
   `.faq`, bentuk `<details><summary>…</summary><p>…</p></details>` harus tetap). JSON-LD tidak dijalankan browser, jadi
   tidak perlu sidik CSP.

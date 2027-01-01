@@ -1,0 +1,6 @@
+{
+  "name": "xnkcoach-www",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "www.xnkcoach.id", "custom_domain": true }]
+}
