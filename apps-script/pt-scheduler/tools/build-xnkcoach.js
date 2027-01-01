@@ -21,7 +21,7 @@ const CLIENT = BASE + 'klien/';   // the client portal (T-3131: book.xnkbooking.
 const ORIGIN = 'https://xnkcoach.id';   // this site's own address: canonical, share preview, llms.txt, sitemap
 const DEMO = '/demo/';
 // Folders of this site itself: never a coach page (the hub's RESERVED list already refuses them as slugs).
-const OWN_DIRS = ['xnk', 'demo', 'aplikasi', 'bantuan', 'fitur', 'en', 'img', 'fonts', 'personal-trainer', 'tentang', 'cari', 'kota'];
+const OWN_DIRS = ['xnk', 'demo', 'aplikasi', 'bantuan', 'fitur', 'en', 'img', 'fonts', 'personal-trainer', 'tentang', 'artikel', 'cari', 'kota'];
 
 // Coaches whose panel and portal no longer live on the hub: the owner's xnk (moved.json, live since 2026-12-09) and any
 // hub coach with its own panelUrl / klienUrl or "moved" (T-3140) in hub.json. Masuk and "Lanjutkan" on the landing open these directly.
@@ -161,12 +161,15 @@ function buildXnkcoach(opts) {
     // Zan 2027-01-01: city pages with real content and the page of the app's maker (platform/tools/build-kota.js).
     const kota = require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'build-kota.js'));
     Object.assign(files, kota.kotaFiles(hub, { origin: ORIGIN, data: opts.coachData }), kota.makerFiles({ origin: ORIGIN }));
+    // Zan 2027-01-01: the free plan, studios, and the articles (platform/tools/build-halaman.js).
+    Object.assign(files, require(path.join(ROOT, 'apps-script', 'platform', 'tools', 'build-halaman.js')).halamanFiles({ origin: ORIGIN, hub, data: opts.coachData }));
+    redirects += '/artikel /artikel/ 301\n';
     redirects += `/tentang /${kota.MAKER}/ 301\n/tentang/ /${kota.MAKER}/ 301\n`;
     redirects += provinceRedirects(hubBuild.readHub(cfg, { baseDir: opts.hub }), hubBuild.citySlug);
     for (const n of Object.keys(files)) {
       const top = n.split('/')[0];
       if (n.includes('/') && OWN_DIRS.includes(top)) {
-        if (!/^(img|fonts|personal-trainer|tentang)$/.test(top)) throw new Error('build-xnkcoach: coach "' + top + '" bertabrakan dengan folder situs.');
+        if (!/^(img|fonts|personal-trainer|tentang|artikel|aplikasi)$/.test(top)) throw new Error('build-xnkcoach: coach "' + top + '" bertabrakan dengan folder situs.');
       }
     }
     for (const [n, body] of Object.entries(files)) {

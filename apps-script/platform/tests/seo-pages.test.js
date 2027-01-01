@@ -123,3 +123,31 @@ test('city pages and the maker page: real content from the coach, words only whe
     assert.ok(rd(f).match(/name="description" content="([^"]*)/)[1].length <= 170, f);
   }
 });
+
+test('free, studio and article pages: plan facts from hub-harga.js, prices from the coaches, every source used and listed', () => {
+  const H = require('../tools/build-halaman.js');
+  const hubBuild = require(path.join(R, 'xnk-library', 'tools', 'build-hub.js'));
+  const exec = n => 'https://script.google.com/macros/s/AKfycb' + n + '123456789012/exec';
+  const hub = hubBuild.readHub({ coaches: ['budi', 'sari', 'tono'].map(s => ({ slug: s, brand: 'Coach ' + s, exec: exec(s), place: { name: 'Gym', city: 'Tuban' } })) });
+  const one = { namaPaket: '1 Sesi', kategori: 'regular', harga: 200000, jumlahSesi: 1 }, pair = { namaPaket: '1 Sesi Couple', kategori: 'regular', harga: 90000, jumlahSesi: 1 };
+  const data = Object.fromEntries(['budi', 'sari', 'tono'].map((s, i) => [s, { coaches: [COACH], prices: { categories: PRICES.categories, packages: [Object.assign({}, PRICES.packages[0], { harga: 1000000 + i * 500000 }), one].concat(i ? [] : pair) }, photo: '' }]));
+  const files = H.halamanFiles({ origin: 'https://xnkcoach.id', hub, data, now: Date.parse('2027-01-02') });
+  assert.equal(Object.keys(files).length, 7);
+  for (const [n, h] of Object.entries(files)) {
+    assert.ok(h.match(/<title>([^<]*)/)[1].length <= 60, n);
+    assert.ok(h.match(/name="description" content="([^"]*)/)[1].length <= 165, n);
+    assert.equal(/<script(?! type="application\/ld\+json")/.test(h), false, n);
+    assert.equal(h.includes('628123456789'), false, n);
+    // Each source mark leads to a listed source, and each listed paper is used.
+    const used = new Set([...h.matchAll(/href="#s(\d+)"/g)].map(m => m[1])), listed = new Set([...h.matchAll(/<li id="s(\d+)">/g)].map(m => m[1]));
+    assert.deepEqual([...used].sort(), [...listed].sort(), n);
+  }
+  const free = files['aplikasi/gratis/index.html'], studio = files['aplikasi/manajemen-gym/index.html'], cost = files['artikel/biaya-personal-trainer/index.html'];
+  assert.ok(free.includes('3 klien aktif') && free.includes('Coba Pro 14 hari'));
+  assert.ok(studio.includes(harga.rp(harga.TIERS.find(t => t.key === 'studio').bulanan)) && /Akses pintu/.test(studio) && /Kasir/.test(studio));
+  assert.match(cost, /dari harga yang dipasang 3 coach di XNK Coach, Januari 2027/);
+  assert.ok(cost.includes('Rp\u00a090.000 / sesi') && cost.includes('1 sesi saja Rp\u00a0200.000'));
+  assert.ok((files['artikel/program-gym-pemula/index.html'].match(/<li id="s\d+">/g) || []).length >= 5);
+  // Too few prices: no range is claimed.
+  assert.equal(/Rp\s?\d+\.\d{3} \/ sesi/.test(H.halamanFiles({ origin: 'https://xnkcoach.id', hub, data: null })['artikel/biaya-personal-trainer/index.html']), false);
+});

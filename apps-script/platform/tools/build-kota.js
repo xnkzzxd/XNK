@@ -177,4 +177,4 @@ function makerFiles(o) {
 <section class="f-sec"><h2>Lanjut ke</h2><nav class="more" aria-label="Lanjut ke">${more.map(m => `<a href="${m[0]}">${svg(m[1])}${esc(m[2])}</a>`).join('')}</nav></section>` }) };
 }
 
-module.exports = { kotaFiles, makerFiles, facts, cityFaq, MAKER, PERSON, ALSO };
+module.exports = { page, faqHtml, crumbsLd, kotaFiles, makerFiles, facts, cityFaq, MAKER, PERSON, ALSO };

@@ -2150,7 +2150,7 @@ const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/;
 // Addresses the sites use themselves, on xnkcoach.id and app.xnkcoach.id (build-app.js RESERVED, build-hub.js RESERVED).
 const RESERVED = ['_hub', '_lib', '_app', 'adminxnk', 'konten', 'admin', 'api', 'app', 'klien', 'demo', 'login', 'daftar', 'masuk', 'assets',
   'constructor', 'static', 'www', 'xnk', 'hub', 'index', '404', 'cname', 'img', 'fonts', 'coach', 'coaches', 'support', 'help', 'bantuan', 'legacy',
-  'next', 'personal-trainer', 'cari', 'kota', 'sw', 'syarat', 'privasi', 'harga', 'info', 'blog', 'tentang', 'kontak', 'akun',
+  'next', 'personal-trainer', 'cari', 'kota', 'sw', 'syarat', 'privasi', 'harga', 'info', 'blog', 'artikel', 'tentang', 'kontak', 'akun',
   'paket', 'xnkcoach', 'aplikasi', 'fitur', 'features', 'hq', 'official', 'resmi', 'cs', 'mail', 'email', 'root', 'test', 'tes'];
 // Words a public address must not contain (Indonesian and English); matched inside the slug without dashes.
 const RUDE = ['anjing', 'bangsat', 'bajingan', 'kontol', 'memek', 'ngentot', 'entot', 'jembut', 'pepek', 'perek', 'lonte', 'pelacur',
