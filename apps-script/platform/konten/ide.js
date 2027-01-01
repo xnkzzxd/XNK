@@ -179,7 +179,7 @@
     var x = o.l[i], p = o.p; if (x.now) { back(); return; }
     var hk = ((CER[p.key] || {}).hooks || []).filter(function (h) { return h.text === x.d.f.title; })[0]; if (hk) patch(p, { hook: hk.text, hookStyle: hk.style });
     var n = 1; for (var j = L.length - 2; j >= 0 && L[j].o.pic; j--) n++;
-    back(function () { var m = asMedia({ d: x.d, im: x.im, mid: p.media[0].id }); p.busy = (p.busy || Promise.resolve()).then(function () { return mediaPut(p, m); }).then(function (r) { IMG[r.added] = Promise.resolve(m.data); merge(p, r); p.media.forEach(function (y) { if (y.id === r.added) y.thumb = m.thumb; }); remember(); render(); refreshLayers(p.key); toast('Sampul diganti.'); }, function (e) { p.busy = null; toast(e.message, 'bad'); }); }, n);
+    back(function () { var m = asMedia({ d: x.d, im: x.im, mid: p.media[0].id }); p.busy = (p.busy || Promise.resolve()).then(function () { return mediaPut(p, m); }).then(function (r) { IMG[r.added] = Promise.resolve(m.data); merge(p, r); p.media.forEach(function (y) { if (y.id === r.added) y.thumb = m.thumb; }); remember(); render(); refreshLayers(p.key); toast('Sampul diganti.'); bnMend(p); }, function (e) { p.busy = null; toast(e.message, 'bad'); }); }, n);
   }
 
   // ── Story set: the cover, one fact, and a question with room for the Poll sticker ──

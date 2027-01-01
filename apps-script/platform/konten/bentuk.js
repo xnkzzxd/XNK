@@ -16,7 +16,7 @@
   function bnStop(k, p) {
     var d = k.d, why = '';
     if (d.tpl === 's-move' && !d.move) why = 'Pilih gerakannya dulu.';
-    if (d.tpl === 's-result') why = !owner() ? 'Slide hasil klien hanya untuk pemilik.' : p && kindOf(live(p)) !== 'coach' ? 'Hasil klien hanya untuk post Coach.' : d.ok !== true ? 'Nyalakan dulu "Klien setuju".' : '';
+    if (d.tpl === 's-result') why = !owner() ? 'Slide hasil klien hanya untuk pemilik.' : p && kindOf(live(p)) !== 'coach' ? 'Hasil klien hanya untuk post Coach.' : d.f.points === POSTER.fresh('s-result').f.points ? 'Isi dulu angka klienmu.' : d.ok !== true ? 'Nyalakan dulu "Klien setuju".' : '';
     if (d.tpl === 's-quiz' && p && p.media.filter(function (m) { return m.tpl === 's-quiz' && m.id !== k.mid; }).length > 1) why = 'Satu kuis per carousel: satu soal dan satu jawaban.';
     if (why) toast(why, 'bad');
     return !!why;
@@ -74,7 +74,8 @@
   function bnFound(q) {
     if (!BL || !$('bn-found')) return;
     var w = q.toLowerCase().split(/\s+/).filter(Boolean), l = BL.filter(function (x) { return w.every(function (y) { return x.s.indexOf(y) !== -1; }); });
-    l.sort(function (a, b) { return w.length ? a.n.length - b.n.length : a.n < b.n ? -1 : 1; });
+    var far = function (x) { var n = x.n.toLowerCase(); return w.filter(function (y) { return n.indexOf(y) === -1; }).length * 100 + x.n.length; };   // found by its name first, then by muscle or search words
+    l.sort(function (a, b) { return w.length ? far(a) - far(b) : a.n < b.n ? -1 : 1; });
     $('bn-found').innerHTML = l.slice(0, 30).map(function (x) { return '<button type="button" class="row" data-act="bn-take" data-k="' + esc(x.id) + '"><img class="bn-th" alt="" loading="lazy" crossorigin="anonymous" src="' + esc(BNLIB + 'media/' + x.v + '.jpg') + '"><span class="grow"><span class="t">' + esc(x.n) + '</span><span class="sub">' + esc(x.m) + '</span></span></button>'; }).join('') || '<div class="empty">Tidak ada yang cocok.</div>';
   }
   function bnTake(id) {

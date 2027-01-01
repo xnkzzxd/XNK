@@ -691,7 +691,7 @@
   function editPoster(x, copy) {
     var id = nowId(x.m.id), get = function () { return call('kontenMediaGet', id, 'poster'); };
     get().catch(function (e) { return (x.p.busy || Promise.resolve()).then(function () { if (nowId(id) === id) throw e; id = nowId(id); return get(); }); }).then(function (r) {   // drawn again just now: asked once more
-      var d = POSTER.tidy(r.design); if (d && copy && d.span) bnPlain(d); if (!d) throw new Error('Desain poster ini tidak ditemukan.');
+      var d = POSTER.tidy(r.design); if (d && copy) { if (d.span) bnPlain(d); delete d.ok; } if (!d) throw new Error('Desain poster ini tidak ditemukan.');
       return (r.photo ? imgEl(r.photo) : designImg(d)).then(function (im) { back(function () { openMaker({ d: d, im: im, photo: r.photo || '', p: x.p, mid: copy ? '' : id }); }); });
     }).catch(function (e) { toast(e.message, 'bad'); });
   }

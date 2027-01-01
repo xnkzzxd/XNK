@@ -346,6 +346,9 @@ async function run() {
       await sheet('.foot [data-act="close"]').click(); await idle(); await page.goto(D.url + '?buka=' + q.id); await page.waitForSelector('#g-share:not([disabled])'); await sheet('[data-act="pn-alts"]').scrollIntoViewIfNeeded(); await shot('B10-posting'); await sheet('[data-act="pn-alts"]').click(); await page.waitForSelector('[data-act="pn-alt1"]'); await shot('B11-deskripsi'); assert.equal(await sheet('[data-act="pn-alt1"]').count(), 6);
       await sheet('[data-act="pn-alt1"]').nth(3).click(); await said('Tersalin'); assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^Angka besar\. 1,6 g\./); await page.keyboard.press('Escape'); await closed(1); await page.keyboard.press('Escape'); await closed(0);
 
+      // New kinds of slides (T-4066 to T-4074).
+      const pair = await bentuk({ page, D, sheet, tap, shot, idle }); if (phone && scheme === 'light') pair.forEach((u, i) => fs.writeFileSync(path.join(OUT, 'sambungan-' + (i + 1) + '.png'), Buffer.from(u.split(',')[1], 'base64')));
+
       // Background remover (T-3658): a meme with a busy background → its subject on white, saved as a cut-out; the meme stays. Runs in the page.
       const scene = busy || Buffer.from((await page.evaluate(() => {   // a round yellow figure in front of a wall of stripes
         const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 900; c.height = 700;
@@ -406,7 +409,40 @@ async function run() {
   await browser.close();
   if (problems.length) { console.error([...new Set(problems)].join('\n')); process.exitCode = 1; } else console.log('konten-check: ok, shots in ' + path.relative(process.cwd(), OUT));
 }
-module.exports = { audit };
+/** New kinds of slides (T-4066 to T-4074): an exercise, a client's result, a quiz, a marked word, one picture over two slides. */
+async function bentuk({ page, D, sheet, tap, shot, idle }) {
+  const lib = path.join(__dirname, '..', '..', '..', 'exercises'), seen = [], n = k => page.waitForFunction(x => document.querySelectorAll('.pics [data-act="pic"]').length === x && !document.querySelector('.pics .up'), k), said = re => page.waitForFunction(x => new RegExp(x).test(document.getElementById('toast').textContent), re.source);
+  const post = async () => (await D.ask(D.tok, 'kontenBoot')).posts.filter(x => x.title === 'Bentuk baru')[0], design = async m => (await D.ask(D.tok, 'kontenMediaGet', m.id, 'poster')).design, make = async tpl => { await sheet('[data-act="maker"]').click(); await sheet('[data-act="tpl"][data-v="' + tpl + '"]').click(); await page.waitForSelector('#k-lay'); };
+  const alone = async () => { for (let i = 0; i < 4 && await page.locator('#layers > .sheet').count() > 1; i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(500); } assert.equal(await page.locator('#layers > .sheet').count(), 1); };   // only the post is open
+  await page.route('https://xnk.my.id/exercises/**', r => { const f = r.request().url().split('/exercises/')[1]; seen.push(f); return r.fulfill({ path: path.join(lib, f), headers: { 'access-control-allow-origin': '*' } }); });
+  await tap('[data-act="new"][data-day=""]'); await sheet('#e-title').fill('Bentuk baru'); await sheet('[data-act="kind"][data-v="xnk"]').click();
+  await sheet('[data-act="maker"]').click(); assert.equal(await sheet('[data-act="tpl"][data-v="s-result"]').count(), 0, 'no client on an XNK post'); await page.keyboard.press('Escape'); await page.waitForFunction(() => document.querySelectorAll('#layers .sheet').length === 1);
+  await sheet('[data-act="kind"][data-v="coach"]').click();
+  // An exercise: our own picture, its muscle and three lines of the library; kept in the design.
+  await make('s-move'); await sheet('[data-act="k-save"]').click(); await said(/Pilih gerakannya/); await sheet('[data-act="bn-move"]').click(); await page.waitForSelector('[data-act="bn-take"]'); await sheet('#bn-find').fill('squat barbell'); await page.waitForTimeout(400); await shot('A1-pilih-gerakan');
+  const name = (await sheet('[data-act="bn-take"] .t').first().textContent()).trim(); await sheet('[data-act="bn-take"]').first().click(); await page.waitForFunction(t => (document.querySelector('[data-kf="title"]') || {}).value === t, name); await page.waitForTimeout(500);
+  assert.equal((await sheet('[data-kf="points"]').inputValue()).split('\n').length, 3); await sheet('#bn-word').selectOption('squat'); await page.waitForTimeout(300); await shot('A2-gerakan');
+  await sheet('[data-act="k-save"]').click(); await n(1); assert.ok(seen.every(f => /^(exercises\.min\.json|langkah\.min\.json|media\/[\w-]+\.jpg)$/.test(f)), 'nothing but our own pictures: ' + seen);
+  // A client's numbers: nothing is stored before the consent.
+  await make('s-result'); await sheet('[data-kf="title"]').fill('Empat bulan latihan'); await sheet('[data-act="k-save"]').click(); await said(/Isi dulu angka/); await sheet('[data-kf="points"]').fill('Squat: 20 kg → 45 kg\nPull-up: 0 → 6 kali\nPinggang: 92 cm → 84 cm'); await sheet('[data-act="k-save"]').click(); await said(/Klien setuju/); assert.equal(await sheet('[data-act="k-again"]').count(), 0, 'no AI here'); await sheet('[data-act="bn-ok"]').scrollIntoViewIfNeeded(); await sheet('[data-act="bn-ok"]').click(); await page.waitForFunction(() => !document.getElementById('toast').className.includes('show')); await shot('A3-hasil-klien');
+  await sheet('[data-act="k-save"]').click(); await n(2); await sheet('[data-act="kind"][data-v="xnk"]').click(); await said(/tetap post Coach/); assert.equal(await sheet('[data-act="kind"][data-v="coach"]').getAttribute('aria-checked') || await sheet('[data-act="kind"][data-v="coach"]').getAttribute('aria-pressed'), 'true');
+  // A quiz: a question, then its answer.
+  await make('s-quiz'); await sheet('#bn-word').selectOption({ index: 1 }); await sheet('#bn-how').selectOption('line'); await page.waitForTimeout(300); await shot('A4-kuis'); await sheet('[data-act="k-save"]').click(); await n(3);
+  await make('s-quiz'); await sheet('[data-act="k-look"][data-v="b"]').click(); await sheet('[data-act="k-save"]').click(); await n(4); await make('s-quiz'); await sheet('[data-act="k-save"]').click(); await said(/Satu kuis/); await alone();
+  // One picture from slide 5 into slide 6; moved apart, both are whole again.
+  await make('s-cut'); await sheet('[data-act="k-pic"]').click(); await page.waitForSelector('[data-act="p-one"]'); await sheet('[data-act="p-one"]').first().click(); await page.waitForTimeout(500); await sheet('[data-act="k-save"]').click(); await n(5);
+  await make('s-cut'); await sheet('[data-act="k-save"]').click(); await n(6);
+  await sheet('.pics [data-act="pic"]').nth(4).click(); await page.waitForTimeout(300); await shot('A5-sambung'); await sheet('[data-act="bn-span"]').click(); await said(/menyambung ke slide 6/); await page.waitForTimeout(400); await sheet('.pics').scrollIntoViewIfNeeded(); await shot('A6-tersambung');
+  let p = await post(); assert.deepEqual(p.media.map(m => m.tpl), ['s-move', 's-result', 's-quiz', 's-quiz', 's-cut', 's-cut']); assert.deepEqual(p.media.map(m => (m.span || {}).side || ''), ['', '', '', '', 'r', 'l']);
+  const a = await design(p.media[4]), b = await design(p.media[5]), pair = [(await D.ask(D.tok, 'kontenMediaGet', p.media[4].id)).data, (await D.ask(D.tok, 'kontenMediaGet', p.media[5].id)).data]; assert.deepEqual([a.pic, a.px, a.py, a.zoom], [b.pic, b.px, b.py, b.zoom]); assert.equal(a.span.key, b.span.key);
+  const mv = await design(p.media[0]), rs = await design(p.media[1]); assert.ok(mv.move.v && mv.word.w === 'squat'); assert.equal(rs.ok, true);
+  await sheet('.pics [data-act="pic"]').nth(4).click(); await sheet('[data-act="pic-edit"]').click(); await page.waitForSelector('#k-zoom'); await sheet('#k-zoom').fill('1.3'); await sheet('[data-act="k-save"]').click(); await page.waitForTimeout(600); await idle(); await page.waitForTimeout(1500);
+  p = await post(); const both = [await design(p.media[4]), await design(p.media[5])]; assert.ok(both[0].zoom > 1.2); assert.equal(both[0].zoom, both[1].zoom, 'the other half follows'); assert.ok(both[1].span);
+  await sheet('.pics [data-act="pic"]').nth(5).click(); await sheet('[data-act="pic-left"]').click(); await said(/sambungan dilepas/); await page.waitForTimeout(2500); await alone(); await idle(); p = await post(); assert.deepEqual(p.media.map(m => m.span), [null, null, null, null, null, null], 'let go after the move');
+  await sheet('.pics [data-act="pic"]').nth(0).click(); await sheet('[data-act="pic-edit"]').click(); await page.waitForSelector('#bn-word'); assert.equal(await sheet('#bn-word').inputValue(), 'squat'); await sheet('[data-kf="title"]').fill('Turun pelan'); assert.equal(await sheet('#bn-word').inputValue(), ''); await sheet('[data-act="k-save"]').click(); await page.waitForTimeout(1200); await idle(); p = await post(); assert.equal((await design(p.media[0])).word, undefined, 'the mark goes with its word');
+  await sheet('.foot [data-act="close"]').click(); await idle(); return pair;
+}
+module.exports = { audit, bentuk };
 if (require.main === module) {
   if (!process.env.XNK_PG_URL) { console.error('Set XNK_PG_URL (a local Postgres).'); process.exit(1); }
   run().catch((e) => { console.error(e); process.exit(1); });
