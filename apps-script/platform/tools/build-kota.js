@@ -16,7 +16,7 @@ const ld = o => '<script type="application/ld+json">' + JSON.stringify(o).replac
 // What people also type for the city.
 const ALSO = { yogyakarta: 'Jogja' };
 // The owner's own card: his page is xnkbooking.my.id, where he states that he visits homes.
-const OWN = { jizdan: { name: 'Coach Yandura Jizdan', home: true, photo: '/img/yandura-jizdan.jpg' } };
+const OWN = { jizdan: { name: 'Coach Yandura Jizdan', home: true, photo: '/img/yandura-jizdan.jpg', who: /jizdan/i } };
 const HOME_RE = /\b(home\s*(visit|service|private|training)|ke rumah|panggilan)\b/i, ONLINE_RE = /\bonline\b/i;
 const MAKER = 'tentang/yandura-jizdan';
 
@@ -62,7 +62,7 @@ function townGroups(hub, data) {
   for (const c of hub.coaches) {
     if (c.inactive || !c.place || !c.place.city) continue;
     const x = facts(c, data && data[c.slug]);
-    if (!x.photo || !x.bio || !x.price) continue;
+    if (!x.price) continue;   // facts() already leaves out the towns of a coach without a photo or a bio
     for (const t of x.towns) {
       const k = H.citySlug(t);
       if (k === H.citySlug(c.place.city) || !(KNOWN.has(k) || g[k])) continue;
@@ -78,11 +78,13 @@ function facts(c, d) {
   const S = H.infoStatic(), own = OWN[c.slug] || {};
   const groups = S.packageGroups(d && d.prices), packs = groups.flatMap(g => g.items).filter(p => p && p.namaPaket && Number(p.harga) > 0);
   const only = d && d.coaches && d.coaches.length === 1 ? d.coaches[0] : null;
+  // A team page: each coach's own answers count, the owner's card reads only the owner.
+  const people = ((d && d.coaches) || []).filter(p => !own.who || own.who.test(p.name || '')), homes = people.map(p => p.homeVisit).filter(Boolean);
+  const towns = [...new Set(people.filter(p => S.okPhoto(p.photo) && String(p.bio || '').trim() && Array.isArray(p.towns)).flatMap(p => p.towns.slice(0, TOWNS_MAX)))];
   const sells = re => packs.some(p => re.test(p.namaPaket + ' ' + (p.deskripsi || '')));
   return { c, name: own.name || c.brand, url: c.infoUrl || `/${c.slug}/`, packs, price: S.priceFact(groups),
     photo: only && S.okPhoto(only.photo) ? only.photo : own.photo || '', headline: only ? String(only.headline || '').trim() : '', rating: only && only.rating && only.rating.avg != null ? only.rating : null,
-    bio: only ? String(only.bio || '').trim() : '', towns: (only && Array.isArray(only.towns) ? only.towns : []).slice(0, TOWNS_MAX), woman: !!(only && only.woman),
-    home: only && only.homeVisit ? only.homeVisit === 'ya' : !!own.home || sells(HOME_RE), online: c.online === true || sells(ONLINE_RE) };
+    towns, woman: !!(only && only.woman), home: homes.length ? homes.includes('ya') : !!own.home || sells(HOME_RE), online: c.online === true || sells(ONLINE_RE) };
 }
 
 function card(x, town) {
@@ -158,7 +160,7 @@ function kotaFiles(hub, o) {
     const xs = coaches.map(c => Object.assign(facts(c, o.data && o.data[c.slug]), { visit: g[k].visit.has(c.slug) })), score = x => (x.photo ? 2 : 0) + (x.price ? 2 : 0) + (x.c.infoUrl ? 1 : 0) - (x.visit ? 8 : 0);
     xs.sort((a, b) => score(b) - score(a));
     const has = [xs.some(x => x.price) && 'harga', xs.some(x => x.packs.length) && 'paket', 'profil'].filter(Boolean);
-    const places = xs.some(x => x.home) ? 'di gym atau ke rumah' : '';
+    const places = xs.some(x => x.home) ? (xs.some(x => !x.visit) ? 'di gym atau ke rumah' : 'bisa ke rumah') : '';
     const title = also ? `Personal Trainer ${also} (${city}) · ${n} coach` : `Personal Trainer ${city} · ${n} coach`;
     const desc = `${n} personal trainer di ${city}${also ? ` (${also})` : ''}: ${join(xs.slice(0, 5).map(x => x.name))}. Lihat ${join(has)}, lalu daftar online.`;
     out[dir + '/index.html'] = page({ origin: O, dir, title, desc, h1: also ? `Personal Trainer di ${also}` : `Personal Trainer di ${city}`,

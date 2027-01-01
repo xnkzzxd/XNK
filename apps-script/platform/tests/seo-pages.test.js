@@ -164,6 +164,9 @@ test('nearby towns (T-4002): a page only for a complete coach and a real city, h
   assert.deepEqual([g.tuban.coaches.length, [...g.tuban.visit]], [2, ['budi']]);
   for (const more of [{ bio: '' }, { photo: '' }, { towns: undefined }]) assert.deepEqual(Object.keys(kota.townGroups(hub, { budi: coach('budi', more) })).sort(), ['purwokerto', 'tuban'], JSON.stringify(more));
   assert.deepEqual(Object.keys(kota.townGroups(hub, { budi: Object.assign(coach('budi'), { prices: null }) })).sort(), ['purwokerto', 'tuban']);
+  // A team: a colleague without a photo adds nothing, the coach with a photo and a bio does.
+  const team = coach('budi', { towns: ['Cilacap'] }); team.coaches.push(Object.assign({}, team.coaches[0], { name: 'Rina', photo: '', towns: ['Kebumen'] }));
+  assert.deepEqual(Object.keys(kota.townGroups(hub, { budi: team })).sort(), ['cilacap', 'purwokerto', 'tuban']);
   const page = (data, k) => kota.kotaFiles(hub, { origin: 'https://xnkcoach.id', data })['personal-trainer/' + k + '/index.html'];
   const plain = page({ budi: coach('budi', { homeVisit: 'tidak' }) }, 'banjarnegara');
   assert.ok(plain.includes('Melatih di Banjarnegara, dari ') && !/wanita|ke rumah/i.test(plain) && !plain.includes('Di mana latihannya?'));
