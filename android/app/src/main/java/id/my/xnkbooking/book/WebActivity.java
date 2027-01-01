@@ -1,6 +1,7 @@
 package id.my.xnkbooking.book;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.net.Uri;
@@ -18,6 +19,7 @@ import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewFeature;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 
 // WebView fallback (Fase AL Wave 4): used only when the phone has no browser that can run a Trusted Web Activity
 // (MainActivity decides). Thin shell around BuildConfig.HOME or the link that opened the app.
@@ -93,7 +95,9 @@ public class WebActivity extends Activity {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = cb;
                 try {
-                    startActivityForResult(params.createIntent(), PICK_FILE);
+                    Intent pick = params.createIntent();
+                    if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    startActivityForResult(pick, PICK_FILE);
                 } catch (Exception e) {
                     fileCallback = null;
                     return false;
@@ -164,10 +168,19 @@ public class WebActivity extends Activity {
             || site(host, "google.com") || site(host, "googleusercontent.com");
     }
 
+    /** Several files, and on some phones a single one, come back in the clip data, which parseResult does not read on every WebView. */
+    private static Uri[] picked(int result, Intent data) {
+        ClipData clip = result == RESULT_OK && data != null ? data.getClipData() : null;
+        if (clip == null || clip.getItemCount() == 0) return WebChromeClient.FileChooserParams.parseResult(result, data);
+        ArrayList<Uri> out = new ArrayList<>();
+        for (int i = 0; i < clip.getItemCount(); i++) if (clip.getItemAt(i).getUri() != null) out.add(clip.getItemAt(i).getUri());
+        return out.isEmpty() ? null : out.toArray(new Uri[0]);
+    }
+
     @Override
     protected void onActivityResult(int req, int result, Intent data) {
         if (req == PICK_FILE && fileCallback != null) {
-            fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+            fileCallback.onReceiveValue(picked(result, data));
             fileCallback = null;
         }
     }

@@ -473,7 +473,14 @@
     return { data: c.toDataURL('image/jpeg', q), w: c.width, h: c.height };
   }
   function small(u) { return imgEl(u).then(function (im) { return shrink(im, 260, .72).data; }); }
-  function fileImg(f) { var u = URL.createObjectURL(f); return imgEl(u).then(function (im) { setTimeout(function () { URL.revokeObjectURL(u); }, 2000); return im; }); }
+  /** A file of the device as a picture: three ways to open it, because a phone may hand over a file that is not really on it yet. */
+  function fileImg(f) {
+    var u = URL.createObjectURL(f), heic = /hei[cf]/i.test(f.type + ' ' + f.name);
+    return imgEl(u).catch(function () {
+      return new Promise(function (ok, no) { var rd = new FileReader(); rd.onload = function () { ok(rd.result); }; rd.onerror = function () { no(new Error('File tidak bisa dibaca. Simpan dulu ke perangkat, lalu pilih lagi.')); }; rd.readAsDataURL(f); })
+        .then(function (d) { return imgEl(d).catch(function (e) { return window.createImageBitmap ? createImageBitmap(f).catch(function () { throw e; }) : Promise.reject(e); }); });
+    }).then(function (im) { setTimeout(function () { URL.revokeObjectURL(u); }, 2000); return im; }, function (e) { throw heic ? new Error('Foto HEIC belum bisa dibuka di sini. Kirim sebagai JPG, atau pakai screenshot-nya.') : e; });
+  }
   /** The number of an open post, which may not have been saved yet. */
   function stored(p) {
     if (E && E.p === p && !p.id) TEXT.forEach(function (k) { p[k] = k === 'networks' ? E.d[k].slice() : E.d[k]; });
@@ -737,7 +744,8 @@
   }
   function drawPicsLib(el) {
     var box = el.querySelector('#p-list'), l = PL && PL.filter(function (x) { return x.type === PT; }); if (!box) return;
-    box.innerHTML = (!l ? skel(1) : l.length ? '<div class="scrs sq">' + l.map(function (x) { return '<button type="button" data-act="p-one" data-k="' + esc(x.id) + '"' + (x.ok ? '' : ' class="wait"') + '><img alt="" src="' + esc(x.thumb) + '"><span>' + esc(x.name) + '</span>' + (x.ok ? '' : '<b>Belum setuju</b>') + '</button>'; }).join('') + '</div>' : '<div class="card"><div class="empty">' + ({ meme: 'Belum ada meme.', lepas: 'Belum ada potongan. Latarnya dilepas otomatis.' }[PT] || 'Belum ada foto.') + '<span class="no-hp"> Seret ke sini, atau Ctrl+V.</span>' + '</div></div>') +
+    var ups = PUP.filter(function (u) { return u.type === PT; }).map(function (u) { return '<button type="button" data-act="p-up" data-k="' + u.n + '" class="up"' + (u.bad ? '' : ' disabled') + '>' + (u.src ? '<img alt="" src="' + u.src + '">' : '<i class="hole">' + icon('img', 28) + '</i>') + (u.bad ? '<b>Belum tersimpan</b>' : '<span role="status">' + u.said + '</span>') + '</button>'; }).join('');
+    box.innerHTML = (!l && !ups ? skel(1) : ups || l.length ? '<div class="scrs sq">' + ups + (l || []).map(function (x) { return '<button type="button" data-act="p-one" data-k="' + esc(x.id) + '"' + (x.ok ? '' : ' class="wait"') + '><img alt="" src="' + esc(x.thumb) + '"><span>' + esc(x.name) + '</span>' + (x.ok ? '' : '<b>Belum setuju</b>') + '</button>'; }).join('') + '</div>' : '<div class="card"><div class="empty">' + ({ meme: 'Belum ada meme.', lepas: 'Belum ada potongan. Latarnya dilepas otomatis.' }[PT] || 'Belum ada foto.') + '<span class="no-hp"> Seret ke sini, atau Ctrl+V.</span>' + '</div></div>') +
       '<div class="adds" style="padding:12px 0 0"><button type="button" class="add" data-act="p-add">' + icon('upload', 22) + 'Unggah</button>' + (navigator.clipboard && navigator.clipboard.read ? '<button type="button" class="add" data-act="p-paste">' + icon('paste', 22) + 'Tempel</button>' : '') + '</div>';
   }
   function gotPics(l) { PL = l; L.forEach(function (x) { if (x.o.pics) drawPicsLib(x.el); }); }
@@ -757,20 +765,41 @@
     x.putImageData(px, 0, 0); return c;
   }
 /*__LATAR__*/
-  /** One picture (a File, or one of seret.js) into the library. */
-  function addPic(f, type) {
+  var PUP = [], PUN = 0;   // pictures on their way into the library: shown at once, and a failed one stays until the owner decides
+  function drawUps() { L.forEach(function (x) { if (x.o.pics) drawPicsLib(x.el); }); }
+  /** One picture (a File, or one of seret.js) into the library → its id. step(text, small picture) tells how far it is; asIs = a cut-out keeps its background. */
+  function addPic(f, type, step, asIs) {
+    var at = 'buka', late = 0; step = step || function () {};
     return openAny(f).then(function (im) {
-      return type === 'lepas' ? toCut(im) : im;
+      step('Menyimpan…', shrink(im, 240, .72).data); if (type !== 'lepas' || asIs) return im;
+      at = 'lepas'; step('Melepas latar…');
+      return Promise.race([toCut(im), new Promise(function (ok, no) { late = setTimeout(function () { no(new Error('Melepas latar terlalu lama. Cek sinyal, lalu coba lagi.')); }, 90000); })]);
     }).then(function (im) {
-      var a = shrink(im, 2160, .9); if (Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height) < 500) toast('Gambarnya kecil, bisa terlihat buram.');
-      return call('kontenPicAdd', { type: type, name: f.tries ? f.name : niceName(f.name), words: '', ok: false, data: a.data, w: a.w, h: a.h, thumb: shrink(im, 240, .72).data });
+      var a = shrink(im, 2160, .9); at = 'kirim'; step('Menyimpan…'); if (Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height) < 500) toast('Gambarnya kecil, bisa terlihat buram.');
+      return call('kontenPicAdd', { type: type, name: f.tries ? f.name : niceName(f.name), words: '', ok: false, data: a.data, w: a.w, h: a.h, thumb: shrink(im, 240, .72).data, one: true });
+    }).then(function (r) { clearTimeout(late); gotPics(r.pics || [r.pic].concat(PL || [])); return r.id; }, function (e) {
+      clearTimeout(late); var x = f.tries ? f.tries[0] : f;
+      if (!e.net && !e.auth) call('kontenOops', { at: at, said: e.message, type: x.type || typeof x, size: x.size || 0 }).catch(function () {});   // no picture and no name: only why it failed
+      throw e;
     });
   }
+  function runUp(u) {
+    u.bad = ''; u.said = 'Membuka…'; drawUps();
+    return addPic(u.f, u.type, function (said, src) { u.said = said; if (src) u.src = src; drawUps(); }, u.asIs).then(function (id) { PUP = PUP.filter(function (x) { return x !== u; }); drawUps(); return id; },
+      function (e) { u.bad = e.message; drawUps(); toast(e.message, 'bad'); return ''; });
+  }
   function addPics(files, type) {
-    var last = ''; type = type || PT;
-    files.reduce(function (q, f) { return q.then(function () { return addPic(f, type); }).then(function (r) { last = r.id; gotPics(r.pics); }).catch(function (e) { toast(e.message, 'bad'); }); }, Promise.resolve())
+    var last = '', l = files.map(function (f) { return { n: ++PUN, f: f, type: type || PT, src: '', said: 'Menunggu…', bad: '' }; }); PUP = PUP.concat(l); drawUps();
+    l.reduce(function (q, u) { return q.then(function () { return runUp(u); }).then(function (id) { last = id || last; }); }, Promise.resolve())
       .then(function () { if (files.length === 1 && last && top() && top().o.pics) openPicItem(last); else if (last) toast('Beri nama, supaya AI bisa memilih.'); });
   }
+  /** A picture that did not get in: why, and what to do with it. */
+  function openUp(n) {
+    var u = PUP.filter(function (x) { return x.n === Number(n); })[0]; if (!u) return;
+    var row = function (v, ic, t, red) { return '<button type="button" class="row' + (red ? ' red' : '') + '" data-act="p-upgo" data-v="' + v + '">' + icon(ic, 20) + '<span class="grow t6">' + t + '</span></button>'; };
+    openLayer({ title: 'Belum tersimpan', up: u, body: '<div class="sheet-body">' + (u.src ? '<img class="view-img" alt="" src="' + u.src + '">' : '') + '<p class="t" style="margin:0 4px 12px">' + esc(u.bad) + '</p><div class="card">' + row('lagi', 'again', 'Coba lagi') + (u.type === 'lepas' && u.src ? row('utuh', 'img', 'Simpan dengan latarnya') : '') + row('buang', 'trash', 'Buang', true) + '</div></div>' });
+  }
+  function upGo(u, v) { back(function () { if (v === 'buang') { PUP = PUP.filter(function (x) { return x !== u; }); drawUps(); return; } u.asIs = v === 'utuh'; runUp(u).then(function (id) { if (id && top() && top().o.pics) openPicItem(id); }); }); }
   function openPicItem(id) {
     var x = (PL || []).filter(function (y) { return y.id === id; })[0]; if (!x) return;
     openLayer({ title: { meme: 'Meme', lepas: 'Potongan' }[x.type] || 'Foto', item: x, body: '<div class="sheet-body"><img class="view-img" alt="" src="' + esc(x.thumb) + '">' + (owner() ? (x.type === 'foto' ? '<div class="card" style="margin-bottom:12px"><div class="row"><span class="grow t">Semua orang di foto ini setuju</span>' + sw(x.ok, 'p-ok', 'Semua orang di foto ini setuju') + '</div></div>' : '') +
@@ -1065,6 +1094,8 @@
       case 'p-type': PT = val; press(el); drawPicsLib(t.el); break;
       case 'p-add': $('p-file').click(); break;
       case 'p-paste': pasteBtn(); break;
+      case 'p-up': openUp(k); break;
+      case 'p-upgo': upGo(t.o.up, val); break;
       case 'b-type': { var bl = t.o.bring; back(function () { bring(bl, val); }); break; }
       case 'p-one': { var pp = t.o.pick, one = PL.filter(function (y) { return y.id === k; })[0]; if (pp && one.ok) back(function () { pp(k); }); else openPicItem(k); break; }
       case 'p-ok': el.setAttribute('aria-checked', String(el.getAttribute('aria-checked') !== 'true')); break;

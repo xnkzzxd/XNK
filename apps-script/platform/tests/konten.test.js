@@ -422,6 +422,8 @@ else {
     assert.equal((await owner('kontenPicSave', a.id, { name: 'Squat', ok: true })).filter(x => x.id === a.id)[0].ok, true);
     assert.equal((await owner('kontenPicRemove', m.id)).length, 3); assert.equal(await files.get('konten', m.id), null);
     await assert.rejects(owner('kontenPicAdd', { type: 'foto', name: 'x', data: 'data:image/svg+xml;base64,PHN2Zz4=' }), /JPG/);
+    const only = await owner('kontenPicAdd', { type: 'meme', name: 'Satu', data: PNG, one: true }); assert.deepEqual([only.pics, only.pic.id, only.pic.name], [undefined, only.id, 'Satu'], 'the page asks for the new picture alone, not for the whole list');
+    assert.equal(await helper('kontenOops', { at: 'lepas', said: 'x' }), true);
   });
 
   test('a picture from another website: only public https addresses, redirects checked, only pictures', async () => {

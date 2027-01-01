@@ -22,7 +22,7 @@ const OWNER_ONLY = ['kontenApprove', 'kontenDelete', 'kontenPushSave', 'kontenPu
   'kontenAiInfo', 'kontenAiAdd', 'kontenAiCheck', 'kontenAiRemove', 'kontenAiModel', 'kontenAiStep', 'kontenAiAuto', 'kontenStyleSave', 'kontenPicRemove', 'kontenPicSave', 'kontenPaperRemove',
   'kontenVoice', 'kontenVoiceAdd', 'kontenVoiceSet', 'kontenVoiceRemove', 'kontenUnmark', 'kontenResult', 'kontenResultSave', 'kontenResultSkip', 'kontenFormulaSave', 'kontenFormulaRemove'];
 const BIG = ['kontenMediaAdd', 'kontenScreenAdd', 'kontenPicAdd'];   // calls that carry a picture
-const MAX_SCREENS = 120, MAX_PICS = 200, MAX_PAPERS = 600, MAX_SOURCES = 6, MAX_VOICE = 400, MAX_LESSONS = 60, AI_PER_HOUR = 150, MAX_WEB = 12 * 1024 * 1024;
+const MAX_SCREENS = 120, MAX_PICS = 600, MAX_PAPERS = 600, MAX_SOURCES = 6, MAX_VOICE = 400, MAX_LESSONS = 60, AI_PER_HOUR = 150, MAX_WEB = 12 * 1024 * 1024;
 const HOST_OK = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
 
 /** A web address the server may open: https, a normal host name (no IP address, no inner name), the usual port. '' = no. */
@@ -408,8 +408,11 @@ function createKonten(o) {
     try {
       await sql`insert into hq_content_pictures (id, type, name, words, ok, thumb, w, h, created_at) values (${id}, ${type}, ${picName(m.name) || PIC_TYPES[type]}, ${picWords(m.words)}, ${type !== 'foto' || (role === 'owner' && m.ok === true)}, ${thumb}, ${num(m.w)}, ${num(m.h)}, ${new Date(now())})`;
     } catch (e) { await trash([{ id }]); throw e; }
+    if (m.one === true) return { id, pic: (await sql`select id, type, name, words, ok, thumb, w, h from hq_content_pictures where id = ${id}`)[0] };   // the whole list is more than 1 MB
     return { id, pics: await pics() };
   }
+  /** Why a picture did not get in, for the server log. Never the picture or its name. */
+  async function oops(role, p) { p = p && typeof p === 'object' ? p : {}; console.warn('konten gambar: ' + JSON.stringify({ at: clip(p.at, 10), said: clip(p.said, 120), type: clip(p.type, 40), size: Number(p.size) || 0 })); return true; }
   async function picSave(role, id, m) {
     m = m && typeof m === 'object' ? m : {};
     if (!picName(m.name)) throw new Error('Isi nama gambarnya.');
@@ -848,7 +851,7 @@ function createKonten(o) {
     kontenMediaAdd: mediaAdd, kontenMediaGet: mediaGet, kontenMediaRemove: mediaRemove, kontenMediaOrder: mediaOrder,
     kontenIdeas: ideas, kontenRemix: remix, kontenFormulaSave: formulaSave, kontenFormulaRemove: formulaRemove,
     kontenScreens: screens, kontenScreenGet: screenGet, kontenScreenAdd: screenAdd, kontenScreenName: screenName, kontenScreenRemove: screenRemove,
-    kontenPics: pics, kontenPicGet: picGet, kontenPicAdd: picAdd, kontenPicUrl: picUrl, kontenPicSave: picSave, kontenPicRemove: picRemove, kontenRiset: riset, kontenSource: sourcePick,
+    kontenPics: pics, kontenPicGet: picGet, kontenPicAdd: picAdd, kontenOops: oops, kontenPicUrl: picUrl, kontenPicSave: picSave, kontenPicRemove: picRemove, kontenRiset: riset, kontenSource: sourcePick,
     kontenPapers: papers, kontenPaperNew: paperNew, kontenPaperRemove: paperRemove, kontenPaperUse: paperUse,
     kontenVoice: voice, kontenVoiceAdd: voiceAdd, kontenVoiceSet: voiceSet, kontenVoiceRemove: voiceRemove,
     kontenResult: resultGet, kontenResultSave: resultSave, kontenResultSkip: resultSkip,

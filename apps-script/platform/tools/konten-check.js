@@ -353,6 +353,13 @@ async function run() {
       assert.ok(asked.includes('u2netp.onnx')); assert.equal((await lib('lepas')).length, cuts + 1); assert.ok((await lib('meme')).some(x => x.name === 'Si kuning'), 'the meme itself stays');
       const seen = await page.evaluate(() => { const im = document.querySelector('.view-img'), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = im.naturalWidth; c.height = im.naturalHeight; x.drawImage(im, 0, 0); const at = (a, b) => [...x.getImageData(c.width * a | 0, c.height * b | 0, 1, 1).data].slice(0, 3); return [at(.01, .01), at(.5, .25)]; });
       if (!busy) { assert.ok(seen[0].every(v => v > 240), 'the corner is white: ' + seen[0]); assert.ok(seen[1][0] > 200 && seen[1][2] < 130, 'the figure is kept: ' + seen[1]); }
+      // A picture that fails stays on screen with the reason (2027-01-01: it disappeared after a short message, and nothing reached the server).
+      await esc(1); await esc(0); await tap(phone ? '#gear' : '[data-tab="set"]'); await tap('[data-act="pics"]'); await sheet('[data-act="p-type"][data-v="lepas"]').click(); const had = (await lib('lepas')).length;
+      const flat = Buffer.from((await page.evaluate(() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 800; for (let i = 0; i < 6000; i++) { x.fillStyle = 'hsl(' + (i * 47 % 360) + ',60%,55%)'; x.fillRect(i * 131 % 800, i * 77 % 800, 26, 26); } return c.toDataURL('image/png'); })).split(',')[1], 'base64');
+      await page.setInputFiles('#p-file', [{ name: 'acak.png', mimeType: 'image/png', buffer: flat }, { name: 'rusak.heic', mimeType: 'image/heic', buffer: Buffer.from('bukan gambar') }]);
+      await sheet('.up').first().waitFor(); await page.waitForFunction(() => document.querySelectorAll('.up:not(:disabled)').length === 2, null, { timeout: 90000 }); await shot('47-belum-tersimpan');
+      await sheet('.up').nth(1).click(); await page.waitForSelector('[data-act="p-upgo"]'); assert.match(await sheet('.sheet-body').innerText(), /HEIC/); assert.equal(await sheet('[data-v="utuh"]').count(), 0); await sheet('[data-v="buang"]').click(); await page.waitForFunction(() => document.querySelectorAll('.up').length === 1);
+      await sheet('.up').first().click(); await page.waitForSelector('[data-v="utuh"]'); await shot('48-kenapa'); await sheet('[data-v="utuh"]').click(); await page.waitForSelector('#p-name'); assert.equal((await lib('lepas')).length, had + 1, 'saved with its background'); assert.equal(await page.locator('.up').count(), 0);
       await esc(1); await esc(0);
 
       // Delete asks first; then log out clears the device.
