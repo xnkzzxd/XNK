@@ -74,7 +74,7 @@ test('a written carousel gets the loud looks: photo in capitals, upright phones'
 
 test('formulas: a look that is asked for stays, and every third cut-out stands on black', () => {
   const l = [{ layout: 'cut' }, { layout: 'phone', look: 'f' }, { layout: 'cut' }, { layout: 'vs', look: 'c' }, { layout: 'cut' }, { layout: 'cut' }];
-  for (let seed = 0; seed < 6; seed++) { const p = S.plan(l, seed); assert.deepStrictEqual([p[1], p[3]], ['f', 'c']); assert.match(p[0] + p[2] + p[5], /^[abc]{3}$/); assert.match(p[4], /[def]/); }
+  for (let seed = 0; seed < 6; seed++) { const p = S.plan(l, seed); assert.deepStrictEqual([p[1], p[3]], ['f', 'c']); assert.match(p[0] + p[2] + p[5], /^[abcghijk]{3}$/); assert.match(p[4], /[def]/); }
   assert.match(S.plan([{ layout: 'phone' }], 0)[0], /[cd]/, 'two phones and the glass only when asked for');
 });
 
@@ -104,6 +104,13 @@ test('one picture over two slides: both halves meet on the edge, whatever the te
     assert.notStrictEqual(l, r); assert.strictEqual(S.dark({ tpl: 's-cut', look: l }), S.dark({ tpl: 's-cut', look: r }), 'the same page colour');
     if (!more.zoom) for (const o of [a, b]) noOverlap(o.boxes.filter(x => x.what !== 'sign'), look + len);
   }
+});
+
+test('the layouts of T-4082 draw their own shape, and go back to a plain one for a slide they have no room for', () => {
+  const at = (look, f) => S.draw(canvas(), design('s-cut', look, Object.assign({ title: 'Nambah dua klien, bukan dua puluh', body: 'Minta satu nama.', joke: 'pelan, bos' }, f), 'xnk'), IM).boxes, one = (l, w) => l.find(x => x.what === w);
+  assert.ok(one(at('g'), 'title').y > one(at('g'), 'cut').y, 'the words under the picture'); assert.ok(one(at('h'), 'cut').h > one(at('a'), 'cut').h, 'a bigger picture'); assert.ok(one(at('j'), 'joke').px > one(at('a'), 'joke').px, 'a bigger joke');
+  for (const look of 'ghijk') for (const f of [{ points: '2 set: cukup' }, { bar: '4 10* 18' }]) assert.ok(at(look, f).some(x => x.what === 'bar' || x.what === 'title'), look);
+  assert.deepStrictEqual(at('g', { points: '2 set: cukup' }), at('a', { points: '2 set: cukup' })); assert.deepStrictEqual(at('j', { joke: '' }), at('b', { joke: '' }));
 });
 
 test('quiz: the question never shows the right answer, the answer comes next', () => {

@@ -36,7 +36,7 @@
   }
   function bnBottom(k) {
     var d = k.d, t = POSTER.TPL[d.tpl], h = '';
-    if (t.slide && d.v === 2 && d.tpl !== 's-number') h += '<div class="grid2">' + fld('Tandai kata', '<select class="in" id="bn-word">' + bnWordOpts(d) + '</select>') + fld('Dengan', '<select class="in" id="bn-how">' + opts([['circle', 'Lingkaran'], ['line', 'Garis bawah']], d.word ? d.word.k : 'circle') + '</select>') + '</div>';
+    if (t.slide && d.v === 2 && d.tpl !== 's-number') h += '<div class="grid2">' + fld('Tandai kata', '<select class="in" id="bn-word">' + bnWordOpts(d) + '</select>') + fld('Dengan', '<select class="in" id="bn-how">' + opts([['circle', 'Stabilo'], ['line', 'Garis bawah']], d.word ? d.word.k : 'circle') + '</select>') + '</div>';
     if (d.tpl === 's-result') h += '<div class="card"><div class="row"><span class="grow t">Klien setuju angkanya dipakai</span>' + helpBtn('setuju', 'klien setuju') + sw(d.ok === true, 'bn-ok', 'Klien setuju angkanya dipakai', owner() ? '' : ' disabled') + '</div><div class="tip" data-tip="setuju" style="margin:0 14px 14px" hidden>' + esc(HELP.setuju) + '</div></div>';
     return h;
   }
