@@ -207,7 +207,7 @@ function createKonten(o) {
     const [due, rows] = await Promise.all([
       sql`select id from hq_content c where status = 'terbit' and not no_result and networks <> '' and posted_at <= ${new Date(now() - DUE_AFTER)} and posted_at > ${new Date(now() - DUE_FROM)}
         and not exists (select 1 from hq_content_results r where r.post_id = c.id) order by posted_at desc, id desc`,
-      sql`select c.id, c.title, c.hook, c.hook_style, c.pillar, c.kind, c.formula, c.time, c.posted_at, (select m.design->>'title' from hq_content_media m where m.content_id = c.id order by m.pos, m.created_at limit 1) as cover, json_agg(r.*) as rows
+      sql`select c.id, c.title, c.hook, c.hook_style, c.pillar, c.kind, c.formula, c.time, c.posted_at, (select coalesce(m.design->'f'->>'title', m.design->>'title') from hq_content_media m where m.content_id = c.id order by m.pos, m.created_at limit 1) as cover, json_agg(r.*) as rows
         from hq_content_results r join hq_content c on c.id = r.post_id where c.status = 'terbit' group by c.id order by c.id desc limit 400`]);
     const w = R.works(rows.map(r => ({ id: Number(r.id), title: r.title, hook: clip(r.hook || r.cover, 120).replace(/\s+/g, ' '), hookStyle: r.hook_style, pillar: r.pillar, kind: r.kind, formula: r.formula, hour: R.band(r.time || wib(Date.parse(r.posted_at)).slice(11)), rows: r.rows })));
     return { due: due.map(r => Number(r.id)), works: Object.assign(w, { best: w.best.slice(0, 10) }) };
