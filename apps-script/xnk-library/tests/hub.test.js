@@ -488,7 +488,8 @@ test('landing: data terstruktur, robots.txt dan sitemap.xml', () => {
   for (const l of ['Disallow: /adminxnk/', 'Disallow: /claudia/', 'Allow: /claudia/info/', 'Allow: /andi-baru/info/', 'Sitemap: https://xnk.web.id/sitemap.xml']) assert.ok(robots.split('\n').includes(l), l);
   assert.ok(!robots.includes('/budi/') && !robots.includes('/andi/'), 'coach tidak aktif dan alamat lama tidak disebut (noindex sendiri)');
   const locs = [...files['sitemap.xml'].matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
-  assert.deepEqual(locs, ['https://xnk.web.id/', 'https://xnk.web.id/claudia/info/', 'https://xnk.web.id/claudia-2/info/', 'https://xnk.web.id/andi-baru/info/']);
+  // Tanpa halaman depan: canonical-nya xnkcoach.id (Zan 2027-01-01).
+  assert.deepEqual(locs, ['https://xnk.web.id/claudia/info/', 'https://xnk.web.id/claudia-2/info/', 'https://xnk.web.id/andi-baru/info/']);
 });
 
 test('landing (T-2265, tampilan baru): masuk di lembar, fitur bertab, huruf sendiri, gerak aman', () => {
@@ -534,7 +535,10 @@ test('halaman kota: /personal-trainer/<kota>/ untuk pencarian lokal, di sitemap 
   assert.ok(p && p.includes('<title>Personal Trainer Purwokerto · 2 coach</title>') && p.includes('/satu/info/') && p.includes('/dua/info/'));
   assert.ok(!files['personal-trainer/jakarta-selatan/index.html'], 'coach tidak aktif tidak dihitung');
   assert.ok(files['personal-trainer/index.html'].includes('/personal-trainer/purwokerto/'));
-  assert.ok(files['sitemap.xml'].includes('https://xnk.web.id/personal-trainer/purwokerto/'));
+  // Zan 2027-01-01: the old hub stays open, but names xnkcoach.id as the real address, so these pages are not in its sitemap.
+  assert.ok(p.includes('<link rel="canonical" href="https://xnkcoach.id/personal-trainer/purwokerto/">'));
+  assert.ok(files['index.html'].includes('<link rel="canonical" href="https://xnkcoach.id/">'));
+  assert.ok(!files['sitemap.xml'].includes('/personal-trainer/'));
   assert.ok(files['llms.txt'].includes('Personal Trainer Purwokerto'));
   assert.ok(files['satu/info/index.html'].includes('<title>Satu Fit · Personal Trainer Purwokerto</title>'));
   assert.match(hub.slugError('personal-trainer') || '', /./);

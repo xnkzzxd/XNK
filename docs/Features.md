@@ -142,7 +142,7 @@ What a client sees depends on the coach’s plan and on the features the coach h
 - **HQ follow-up:** WhatsApp chat templates, private notes per coach, inactive coaches, use per coach, money charts
 - **HQ system health:** errors, backups, automatic jobs, versions, usage, notification delivery
 - **Content Manager (konten.xnkcoach.id):** calendar, AI writer, carousel and poster designs, research paper database, photos and memes, background remover
-- **Public site (xnkcoach.id):** landing page in Indonesian and English, prices, sign-up with a 14-day Pro trial, coach search and city pages, help, terms and privacy
+- **Public site (xnkcoach.id):** landing page in Indonesian and English, prices, sign-up with a 14-day Pro trial, coach search and city pages, five feature pages, help, terms and privacy
 - **Download page and apps:** XNK Coach, XNK (client), XNK Panel, XNK HQ, XNK Konten, Coach Vinna and Vinna. Android, Windows and Mac; iPhone installs through Safari
 - **Demo page:** a sample panel and client app that reset on reload
 

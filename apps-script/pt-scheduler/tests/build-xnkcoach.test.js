@@ -23,7 +23,7 @@ test('builds the panel under /xnk/ with its own manifest, worker and the live ba
   assert.equal(fs.existsSync(path.join(out, 'CNAME')), false);
   // Also deployable as a Cloudflare Worker with static assets: no build step, the config itself is not served.
   const w = JSON.parse(fs.readFileSync(path.join(out, 'wrangler.jsonc'), 'utf8'));
-  assert.deepEqual(w.assets, { directory: '.' });
+  assert.deepEqual(w.assets, { directory: '.', not_found_handling: '404-page' });
   assert.equal(w.main, undefined);
   assert.match(fs.readFileSync(path.join(out, '.assetsignore'), 'utf8'), /^wrangler\.jsonc$/m);
 });
@@ -100,14 +100,17 @@ test('Wave 8: each coach page lives at xnkcoach.id/<slug>/ with the hub page loo
   const hubPage = require('../../xnk-library/tools/build-hub.js').build(JSON.parse(fs.readFileSync(path.join(hub, 'hub.json'), 'utf8')), { baseDir: hub }).files['contoh/info/index.html'];
   // Same page as the hub's /contoh/info/, only the address, the share preview origin and the CSP hash differ.
   // SEO (2026-12-14): share tags and structured data differ on purpose (own image, xnkcoach.id addresses).
-  const norm = s => s.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '')
+  // Icon links too (Zan 2027-01-01: the XNK icon on every coach page here, the hub keeps its letter).
+  const norm = s => s.replace(/<link rel="(icon|apple-touch-icon)"[^>]*>\n?/g, '').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '')
     .replace(/<meta (property|name)="(og:image[a-z:]*|twitter:(card|image))" content="[^"]*">\n?/g, '').replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>\n?/g, '').split('https://xnkcoach.id/contoh/').join('U').split('https://xnk.web.id/contoh/info/').join('U')
     .replace(/"klien":"[^"]*"/, '').replace(/href="https:\/\/xnk\.web\.id\/contoh\/klien\/"|href="\/contoh\/klien\/"/g, 'K');
   assert.equal(norm(page), norm(hubPage));
   assert.match(page, /<link rel="canonical" href="https:\/\/xnkcoach\.id\/contoh\/">/);
   assert.match(page, /"klien":"https:\/\/xnk\.web\.id\/contoh\/klien\/"/);   // still on Apps Script: portal on the hub
   assert.match(page, /connect-src 'self' https:\/\/script\.google\.com https:\/\/script\.googleusercontent\.com;/);
-  assert.ok(fs.existsSync(path.join(out, 'contoh', 'icon.svg')));
+  assert.match(page, /<link rel="icon" href="\/favicon\.ico" sizes="any">/);
+  assert.match(page, /<link rel="apple-touch-icon" href="\/apple-touch-icon\.png">/);
+  assert.equal(fs.existsSync(path.join(out, 'contoh', 'icon.svg')), false);
   // A coach whose apps moved: booking opens its new portal.
   const moved = fs.readFileSync(path.join(out, 'pindah', 'index.html'), 'utf8');
   assert.match(moved, /"klien":"https:\/\/app\.xnkcoach\.id\/pindah\/klien\/"/);
@@ -240,12 +243,16 @@ test('share image template: brand rules (black/white, Anton + Inter, corners ≤
   }
 });
 
-test('coach share image shows the XNK logo, not a photo or letter (owner, 2026-12-14)', () => {
+test('coach share image: the coach photo, the XNK logo without one, never a letter (owner, 2027-01-01)', () => {
   const { ogHtml } = require('../../xnk-library/tools/build-og.js');
   const h = ogHtml({ kind: 'coach', name: 'Coach', url: 'x', initial: 'Q' });
   assert.match(h, /<svg class="xm" viewBox="0 0 948 895"/);
   assert.equal(/class="n">Q</.test(h), false);
-  assert.equal(/background-image/.test(h), false);
+  assert.equal(/background-image:url/.test(h), false);
+  const p = ogHtml({ kind: 'coach', name: 'Coach', url: 'x', photo: 'data:image/jpeg;base64,AAAA', facts: [['50K', 'mulai per sesi']] });
+  assert.match(p, /background-image:url\(data:image\/jpeg;base64,AAAA\)/);
+  assert.equal(p.includes('<svg class="xm"'), false);
+  assert.match(p, /<b>50K<\/b><span>mulai per sesi<\/span>/);
 });
 
 test('owner 2026-12-16: with moved.json on coach / app, /xnk/klien/ is a redirect page that carries the login, and both old workers go; /xnk/ is the public page (2026-12-31)', () => {

@@ -39,6 +39,7 @@ h1{font-weight:800;font-size:68px;line-height:1.02;letter-spacing:-.02em;margin-
 .r{position:absolute;top:0;right:0;bottom:0;width:var(--rw,430px);background:#FAFAF9;color:#0B0B0B;
   clip-path:polygon(var(--cut,264px) 0,100% 0,100% 100%,0 100%)}
 .shot{position:absolute;top:58px;right:64px;width:300px;border-radius:4px;box-shadow:0 0 0 1px #DADAD5}
+.r.ph{background-size:cover;background-position:50% 20%;background-color:#1D1D1C}
 .mono{color:#0B0B0B;position:absolute;right:56px;bottom:52px;left:var(--cut,264px);display:flex;flex-direction:column;align-items:flex-end;text-align:right}
 .mono .n{font-family:Anton,sans-serif;font-size:var(--nf,260px);line-height:.85;text-transform:uppercase}
 .mono .t{font-weight:700;font-size:22px;letter-spacing:.18em;text-transform:uppercase;color:#555551;margin-top:18px}
@@ -54,12 +55,32 @@ function fitName(name, max, width) {
   return Math.max(64, Math.min(max, Math.floor(width / (n * 0.46))));
 }
 
-/** HTML for one image. spec.kind: home | signup | city | cities | coach. */
+// English words on the same images (Zan 2027-01-01: English pages had the Indonesian picture with the rupiah price).
+const usdStarter = () => require('./hub-harga.js').TIERS.find(t => t.key === 'starter').usd;
+
+/** HTML for one image. spec.kind: home | signup | feature | city | cities | coach; spec.en = English words. */
 function ogHtml(spec) {
   const s = spec || {};
   let left = '', right = '', vars = '';
   const brand = `<div class="brand">${mark}<span>XNK COACH</span></div>`;
-  if (s.kind === 'home') {
+  if (s.kind === 'feature') {
+    left = `<div class="kick">${s.en ? 'For personal trainers' : 'Untuk personal trainer'}</div><h1 style="font-size:${String(s.title).length > 34 ? 58 : 66}px">${esc(s.title)}</h1>` +
+      `<div class="sub">${esc(s.text)}</div><div class="url">${esc(s.url)}</div>`;
+    right = `<div class="r"></div><img class="shot" src="data:image/jpeg;base64,${b64(path.join(SHOT, s.shot + '.jpg'))}" alt="">`;
+    vars = '--lw:640px;--rw:520px;--cut:150px';
+  } else if (s.kind === 'home' && s.en) {
+    left = `<div class="kick">Personal trainer app</div><h1>You coach.<br>The rest is handled.</h1>` +
+      `<div class="facts"><div><b>FREE</b><span>3 clients</span></div><div><b>$${usdStarter()}</b><span>Starter / month</span></div><div><b>14</b><span>days of Pro free</span></div></div>` +
+      `<div class="url">${esc(s.host || 'xnkcoach.id')}/en</div>`;
+    right = `<div class="r"></div><img class="shot" src="data:image/jpeg;base64,${b64(path.join(SHOT, 'en', 'klien-latihan.jpg'))}" alt="">`;
+    vars = '--lw:640px;--rw:520px;--cut:150px';
+  } else if (s.kind === 'signup' && s.en) {
+    left = '<div class="kick">For personal trainers</div><h1>Sign up as a coach.</h1>' +
+      '<div class="sub">Two minutes, no card.<br>Then Free, 3 clients.</div>' +
+      `<div class="url">${esc(s.host || 'xnkcoach.id')}/en/signup</div>`;
+    right = '<div class="r"></div><div class="mono"><div class="n">14</div><div class="t">Days of Pro free</div></div>';
+    vars = '--lw:600px;--rw:520px;--cut:190px;--nf:300px';
+  } else if (s.kind === 'home') {
     left = `<div class="kick">Aplikasi personal trainer</div><h1>Anda melatih.<br>Sisanya beres.</h1>` +
       '<div class="facts"><div><b>FREE</b><span>3 klien</span></div><div><b>99K</b><span>Starter / bulan</span></div><div><b>14</b><span>hari Pro gratis</span></div></div>' +
       `<div class="url">${esc(s.host || 'xnkcoach.id')}</div>`;
@@ -85,10 +106,12 @@ function ogHtml(spec) {
     left = `<div class="kick">Personal trainer${s.city ? ' · ' + esc(s.city) : ''}</div>` +
       `<div class="big" style="font-size:${nf}px">${esc(s.name)}</div>` +
       (s.place ? `<div class="sub">${esc(s.place)}</div>` : '') +
-      '<div class="sub" style="color:#9A9A95;font-size:22px;margin-top:10px">Paket, harga, jam kosong, daftar online.</div>' +
+      ((s.facts || []).length
+        ? '<div class="facts">' + s.facts.map(f => `<div><b>${esc(f[0])}</b><span>${esc(f[1])}</span></div>`).join('') + '</div>'
+        : '<div class="sub" style="color:#9A9A95;font-size:22px;margin-top:10px">Paket, harga, jam kosong, daftar online.</div>') +
       `<div class="url">${esc(s.url)}</div>`;
-    // Right side: the XNK logo (owner's choice 2026-12-14: no photo, no letter).
-    right = `<div class="r"></div><div class="mono"><svg class="xm" viewBox="0 0 948 895" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${LOGO}"/></svg>` +
+    // Right side: the coach's photo; without one the XNK logo (owner's choice 2027-01-01, before that always the logo).
+    right = s.photo ? `<div class="r ph" style="background-image:url(${s.photo})"></div>` : `<div class="r"></div><div class="mono"><svg class="xm" viewBox="0 0 948 895" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${LOGO}"/></svg>` +
       `<div class="t">${esc(s.slogan || 'Made to move')}</div></div>`;
     vars = '--lw:680px;--rw:420px;--cut:190px';
   }
@@ -114,6 +137,11 @@ async function render(jobs) {
 const STATIC_JOBS = [
   { spec: { kind: 'home' }, out: path.join(STATIC_OUT, 'xnkcoach.jpg') },
   { spec: { kind: 'signup' }, out: path.join(STATIC_OUT, 'daftar.jpg') },
+  { spec: { kind: 'home', en: true }, out: path.join(STATIC_OUT, 'xnkcoach-en.jpg') },
+  { spec: { kind: 'signup', en: true }, out: path.join(STATIC_OUT, 'daftar-en.jpg') },
+  // Feature pages (platform/tools/build-fitur.js), Indonesian and English.
+  ...require(path.join(__dirname, '..', '..', 'platform', 'tools', 'build-fitur.js')).fiturList(true).map(f => ({
+    spec: { kind: 'feature', en: f.lang === 'en', title: f.h1, text: f.lead, url: 'xnkcoach.id/' + f.dir, shot: f.shot }, out: path.join(STATIC_OUT, f.og.replace('img/og/', '')) })),
 ];
 
 module.exports = { ogHtml, render, fitName, STATIC_JOBS, STATIC_OUT };

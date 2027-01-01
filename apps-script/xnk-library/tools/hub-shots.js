@@ -10,8 +10,22 @@ const path = require('path');
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('playwright-core'); }
 
 const ROOT = path.join(__dirname, '..', '..', '..');
-const OUT = path.join(__dirname, '..', 'hub-site', 'img');
-const DEMO = fs.readFileSync(path.join(ROOT, 'demo', 'index.html'));
+const EN = process.env.SHOT_LANG === 'en';
+const OUT = path.join(__dirname, '..', 'hub-site', 'img', EN ? 'en' : '');
+const DEMO = EN ? englishDemo() : fs.readFileSync(path.join(ROOT, 'demo', 'index.html'));
+
+// SHOT_LANG=en: layar yang sama dalam bahasa Inggris (halaman fitur /en/features/), ke hub-site/img/en/. Demo tetap berbahasa
+// Indonesia; halamannya diterjemahkan di memori dengan katalog yang sama seperti salinan en/ aplikasi.
+function englishDemo() {
+  const T = path.join(ROOT, 'apps-script', 'pt-scheduler', 'tools');
+  const src = fs.readFileSync(path.join(ROOT, 'demo', 'index.html'), 'utf8');
+  const cut = src.indexOf('</script>\n') + 10;   // kepala demo (server tiruan) tidak diterjemahkan
+  const page = require(path.join(T, 'build-static.js')).toEnglish({ 'index.html': src.slice(cut) })['index.html'];
+  const SRV = require(path.join(T, 'i18n-server.js'));
+  const table = SRV.runtime(SRV.table(JSON.parse(fs.readFileSync(path.join(T, '..', 'i18n', 'server-en.json'), 'utf8'))));
+  return src.slice(0, cut).replace('<html lang="id"', '<html lang="en"') +
+    '<script>window.XNK_CONFIG=Object.assign({lang:"en"},window.XNK_CONFIG||{});' + table + '</script>\n' + page;
+}
 
 // [file, url, view, lebar, tinggi, aksi]; view = id untuk navigate(), kosong = layar pertama; tanpa lebar = HP 390 × 844;
 // aksi (T-2265) = nama di ACTS, dijalankan setelah halaman siap.
@@ -28,6 +42,11 @@ const SHOTS = [
   ['coach-keuangan', '/demo/?keuangan', '', 0, 0, 'keuangan'],
   ['coach-program', '/demo/', '', 0, 0, 'program'],
   ['coach-poster', '/demo/', '', 0, 0, 'poster'],
+  // Halaman fitur (platform/tools/build-fitur.js).
+  ['coach-gizi', '/demo/', '', 0, 0, 'gizi'],
+  ['coach-ulasan', '/demo/', '', 0, 0, 'ulasan'],
+  ['klien-bayar', '/demo/?klien&keuangan', 'public-pack'],
+  ['klien-booking', '/demo/?klien', '', 0, 0, 'booking'],
   // Tampilan desktop (portal klien ala Mac app) untuk gambar laptop di bagian Aplikasi.
   ['klien-desktop', '/demo/?klien', '', 1280, 800],
 ];
@@ -35,6 +54,9 @@ const SHOTS = [
 // Klien contoh yang datanya paling lengkap di demo (sama dengan pt-scheduler/tools/report-check.js).
 const SAMPLE = () => (window.members.find(m => /Sari/.test(m.name)) || window.members[0]).id;
 const ACTS = {
+  gizi: async page => { await page.evaluate(`window.openProfile((${SAMPLE})())`); await page.waitForTimeout(2500); await page.evaluate(() => window.cpTab && window.cpTab('gizi')); await page.waitForTimeout(1500); },
+  booking: async page => { await page.evaluate(() => window.handleFabClick()); await page.waitForTimeout(2500); },
+  ulasan: async page => { await page.evaluate(() => window.navigate('coaches')); await page.waitForTimeout(1500); await page.evaluate(() => window.coachTab && window.coachTab('ulasan')); await page.waitForTimeout(2000); },
   klien: async page => { await page.evaluate(`window.openProfile((${SAMPLE})())`); await page.waitForTimeout(2500); },
   laporan: async page => {
     await page.evaluate(`window.reportOpen('admin', (${SAMPLE})())`);

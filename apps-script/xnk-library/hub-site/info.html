@@ -287,7 +287,7 @@
   var DOW = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
   var DOWL = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-  function $(id) { return document.getElementById(id); }
+  /*STATIS*/   // juga dijalankan saat build (build-hub.js infoStatic): tanpa DOM, tanpa CFG
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function list(v) { return (Array.isArray(v) ? v : String(v == null ? '' : v).split(/[,\n]/)).map(function (x) { return String(x).trim(); }).filter(Boolean); }
   function rpNum(n) { return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID'); }
@@ -295,12 +295,78 @@
   // Moved coaches (new engine) keep their photo in its public storage; the page CSP already allows that host.
   function okPhoto(u) { return /^https:\/\/(drive\.google\.com|[a-z0-9-]+\.googleusercontent\.com|[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public)\/[^\s"'<>]*$/.test(String(u || '')); }
   function svg(id) { return '<svg class="i" aria-hidden="true"><use href="#i-' + id + '"/></svg>'; }
+  // Fase AK: rating klien per coach dari getCoaches (angka + sebaran bintang + sampai 3 komentar berizin).
+  function num1(v) { return String(v).replace('.', ','); }
+  function stars(n) { var k = Math.max(0, Math.min(5, Math.round(Number(n) || 0))); return new Array(k + 1).join('\u2605') + new Array(6 - k).join('\u2606'); }
+  function ratingHtml(rt) {
+    if (!rt) return '';
+    var html = '';
+    if (rt.avg != null && rt.dist && rt.count) {
+      html += '<div class="rt"><div class="rt-big"><b>' + esc(num1(rt.avg)) + '</b><span class="rt-st" aria-label="' + esc(num1(rt.avg)) + ' dari 5 bintang">' + stars(rt.avg) + '</span><span class="mut">' + rt.count + ' ulasan klien</span></div>' +
+        '<div class="rt-bars">' + rt.dist.map(function (n, i) { return '<div class="rt-row"><span>' + (5 - i) + ' \u2605</span><span class="rt-bar"><i style="width:' + Math.round(n / rt.count * 100) + '%"></i></span><span class="mut">' + n + '</span></div>'; }).join('') + '</div></div>';
+    }
+    var q = Array.isArray(rt.recent) ? rt.recent.slice(0, 3) : [];
+    if (q.length) html += '<ul class="rt-q" aria-label="Kata klien">' + q.map(function (t) { return '<li><span class="rt-st" aria-label="' + (Number(t.stars) || 5) + ' dari 5">' + stars(t.stars) + '</span><p>\u201c' + esc(t.text) + '\u201d</p><span class="mut">' + esc(t.name) + '</span></li>'; }).join('') + '</ul>';
+    return html;
+  }
+
+  function coachesHtml(cs) {
+    return cs.map(function (c, n) {
+      var ini = esc((String(c.name || '?').match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase());
+      var ph = okPhoto(c.photo) ? '<img class="ph" src="' + esc(c.photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="ph" aria-hidden="true">' + ini + '</span>';
+      var spec = list(c.specialty), cert = list(c.certifications), ach = list(c.achievements);
+      var ig = String(c.instagram || '').trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/\/.*$/, '');
+      var kv = [];
+      if (c.experience) kv.push(['Pengalaman', esc(c.experience)]);
+      if (cert.length) kv.push(['Sertifikasi', cert.length > 1 ? '<ul>' + cert.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : esc(cert[0])]);
+      if (ach.length) kv.push(['Prestasi', ach.length > 1 ? '<ul>' + ach.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : esc(ach[0])]);
+      return '<article class="coach"><div class="coach-top">' + ph + '<div style="min-width:0"><h3>' + esc(c.name) + '</h3>' + (c.headline ? '<p class="sub">' + esc(c.headline) + '</p>' : '') + '</div></div>' + ratingHtml(c.rating) +
+        (c.bio ? '<p class="bio" id="bio-' + n + '">' + esc(c.bio) + '</p><button type="button" class="more" aria-controls="bio-' + n + '" aria-expanded="false" hidden>Baca selengkapnya</button>' : '') +
+        (spec.length ? '<ul class="chips" aria-label="Keahlian">' + spec.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' : '') +
+        (kv.length ? '<dl class="kv">' + kv.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl>' : '') +
+        (/^[A-Za-z0-9._]{1,30}$/.test(ig) ? '<div class="links"><a class="btn ghost" href="https://instagram.com/' + esc(ig) + '" rel="noopener">@' + esc(ig) + '</a></div>' : '') +
+        '</article>';
+    }).join('');
+  }
+  function perSession(p) { var n = Number(p.jumlahSesi) || 0, h = Number(p.harga) || 0; return n > 0 && h > 0 ? h / n : 0; }
+  function packageGroups(d) {
+    var cats = (d && d.categories) || [], pk = (d && d.packages) || [];
+    return cats.map(function (c) { return { label: c.label, items: pk.filter(function (p) { return p.kategori === c.id; }) }; }).filter(function (g) { return g.items.length; });
+  }
+  function priceFact(groups) {
+    var all = [].concat.apply([], groups.map(function (g) { return g.items; }));
+    var pers = all.map(perSession).filter(Boolean);
+    if (pers.length) return [rpNum(Math.min.apply(null, pers)), 'mulai per sesi'];
+    var prices = all.map(function (p) { return Number(p.harga) || 0; }).filter(function (x) { return x > 0; });
+    return prices.length ? [rpNum(Math.min.apply(null, prices)), 'paket mulai'] : null;
+  }
+  function packagesHtml(groups, klien) {
+    return groups.map(function (g) {
+      // "Paling hemat": harga per sesi terendah di kategori itu, bila ada ≥ 2 paket dengan jumlah sesi dan harganya berbeda.
+      var ps = g.items.map(perSession), valid = ps.filter(Boolean), best = -1;
+      if (valid.length >= 2 && Math.min.apply(null, valid) < Math.max.apply(null, valid)) best = ps.indexOf(Math.min.apply(null, valid));
+      return (groups.length > 1 ? '<p class="pk-cat">' + esc(g.label) + '</p>' : '') + '<div class="pks">' + g.items.map(function (p, i) {
+        var meta = [p.jumlahSesi ? p.jumlahSesi + ' sesi' : '', p.durasi || ''].filter(Boolean).join(' · ');
+        var ben = list(p.benefit), per = ps[i];
+        return '<div class="card pk' + (i === best ? ' best' : '') + '">' + (i === best ? '<span class="tag">Paling hemat</span>' : '') +
+          '<b>' + esc(p.namaPaket) + '</b><span class="price">' + esc(rp(p.harga)) + '</span>' +
+          (per && Number(p.jumlahSesi) > 1 ? '<span class="per">' + esc(rpNum(per)) + ' / sesi</span>' : '') +
+          (meta ? '<span class="meta">' + esc(meta) + '</span>' : '') +
+          (p.deskripsi ? '<p>' + esc(p.deskripsi) + '</p>' : '') +
+          (ben.length ? '<ul aria-label="Termasuk">' + ben.map(function (b) { return '<li>' + svg('check') + '<span>' + esc(b) + '</span></li>'; }).join('') + '</ul>' : '') +
+          '<div class="go"><a class="btn ghost" href="' + esc(klien) + '" aria-label="Pilih paket ' + esc(p.namaPaket) + '">Pilih paket</a></div></div>';
+      }).join('') + '</div>';
+    }).join('');
+  }
+  /*/STATIS*/
+  function $(id) { return document.getElementById(id); }
   function call(fn, args) {
     return fetch(CFG.exec, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ fn: fn, args: args || [] }), credentials: 'omit', redirect: 'follow' })
       .then(function (r) { return r.json(); })
       .then(function (j) { if (!j || !j.ok) throw new Error(j && j.code === 'unknown_fn' ? 'Server coach sedang diperbarui.' : (j && j.error) || 'Belum bisa memuat.'); return j.data; });
   }
   function fail(id, again) {
+    if ($(id).getAttribute('data-statis')) return;   // isi dari build tetap tampil
     $(id).innerHTML = '<div class="card err"><p style="margin:0">Belum bisa memuat. Periksa sinyal, lalu coba lagi.</p><button type="button" class="btn ghost">Coba lagi</button></div>';
     $(id).querySelector('button').addEventListener('click', again);
   }
@@ -334,21 +400,6 @@
     if (nav) nav.hidden = false;
   }
 
-  // Fase AK: rating klien per coach dari getCoaches (angka + sebaran bintang + sampai 3 komentar berizin).
-  function num1(v) { return String(v).replace('.', ','); }
-  function stars(n) { var k = Math.max(0, Math.min(5, Math.round(Number(n) || 0))); return new Array(k + 1).join('\u2605') + new Array(6 - k).join('\u2606'); }
-  function ratingHtml(rt) {
-    if (!rt) return '';
-    var html = '';
-    if (rt.avg != null && rt.dist && rt.count) {
-      html += '<div class="rt"><div class="rt-big"><b>' + esc(num1(rt.avg)) + '</b><span class="rt-st" aria-label="' + esc(num1(rt.avg)) + ' dari 5 bintang">' + stars(rt.avg) + '</span><span class="mut">' + rt.count + ' ulasan klien</span></div>' +
-        '<div class="rt-bars">' + rt.dist.map(function (n, i) { return '<div class="rt-row"><span>' + (5 - i) + ' \u2605</span><span class="rt-bar"><i style="width:' + Math.round(n / rt.count * 100) + '%"></i></span><span class="mut">' + n + '</span></div>'; }).join('') + '</div></div>';
-    }
-    var q = Array.isArray(rt.recent) ? rt.recent.slice(0, 3) : [];
-    if (q.length) html += '<ul class="rt-q" aria-label="Kata klien">' + q.map(function (t) { return '<li><span class="rt-st" aria-label="' + (Number(t.stars) || 5) + ' dari 5">' + stars(t.stars) + '</span><p>\u201c' + esc(t.text) + '\u201d</p><span class="mut">' + esc(t.name) + '</span></li>'; }).join('') + '</ul>';
-    return html;
-  }
-
   function coaches() {
     call('getCoaches').then(function (cs) {
       cs = Array.isArray(cs) ? cs : [];
@@ -368,22 +419,7 @@
         $('hero-ph').innerHTML = '<img src="' + esc(first.photo) + '" alt="' + esc(first.name || '') + '" referrerpolicy="no-referrer">';
         $('hero-ph').hidden = false;
       }
-      $('coaches').innerHTML = cs.map(function (c, n) {
-        var ini = esc((String(c.name || '?').match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase());
-        var ph = okPhoto(c.photo) ? '<img class="ph" src="' + esc(c.photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="ph" aria-hidden="true">' + ini + '</span>';
-        var spec = list(c.specialty), cert = list(c.certifications), ach = list(c.achievements);
-        var ig = String(c.instagram || '').trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/\/.*$/, '');
-        var kv = [];
-        if (c.experience) kv.push(['Pengalaman', esc(c.experience)]);
-        if (cert.length) kv.push(['Sertifikasi', cert.length > 1 ? '<ul>' + cert.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : esc(cert[0])]);
-        if (ach.length) kv.push(['Prestasi', ach.length > 1 ? '<ul>' + ach.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : esc(ach[0])]);
-        return '<article class="coach"><div class="coach-top">' + ph + '<div style="min-width:0"><h3>' + esc(c.name) + '</h3>' + (c.headline ? '<p class="sub">' + esc(c.headline) + '</p>' : '') + '</div></div>' + ratingHtml(c.rating) +
-          (c.bio ? '<p class="bio" id="bio-' + n + '">' + esc(c.bio) + '</p><button type="button" class="more" aria-controls="bio-' + n + '" aria-expanded="false" hidden>Baca selengkapnya</button>' : '') +
-          (spec.length ? '<ul class="chips" aria-label="Keahlian">' + spec.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' : '') +
-          (kv.length ? '<dl class="kv">' + kv.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl>' : '') +
-          (/^[A-Za-z0-9._]{1,30}$/.test(ig) ? '<div class="links"><a class="btn ghost" href="https://instagram.com/' + esc(ig) + '" rel="noopener">@' + esc(ig) + '</a></div>' : '') +
-          '</article>';
-      }).join('');
+      $('coaches').innerHTML = coachesHtml(cs);
       // "Baca selengkapnya" hanya bila bio terpotong.
       Array.prototype.forEach.call($('coaches').querySelectorAll('.more'), function (b) {
         var bio = $(b.getAttribute('aria-controls'));
@@ -397,32 +433,12 @@
     }).catch(function () { fail('coaches', coaches); });
   }
 
-  function perSession(p) { var n = Number(p.jumlahSesi) || 0, h = Number(p.harga) || 0; return n > 0 && h > 0 ? h / n : 0; }
   function packages() {
     call('getPriceListPublic').then(function (d) {
-      var cats = (d && d.categories) || [], pk = (d && d.packages) || [];
-      var groups = cats.map(function (c) { return { label: c.label, items: pk.filter(function (p) { return p.kategori === c.id; }) }; }).filter(function (g) { return g.items.length; });
+      var groups = packageGroups(d), pf = priceFact(groups);
       if (!groups.length) { $('packages').innerHTML = '<div class="card mut">Paket belum diisi. Tanyakan langsung ke coach.</div>'; return; }
-      var all = [].concat.apply([], groups.map(function (g) { return g.items; }));
-      var pers = all.map(perSession).filter(Boolean);
-      if (pers.length) fact('per', rpNum(Math.min.apply(null, pers)), 'mulai per sesi');
-      else { var prices = all.map(function (p) { return Number(p.harga) || 0; }).filter(function (x) { return x > 0; }); if (prices.length) fact('per', rpNum(Math.min.apply(null, prices)), 'paket mulai'); }
-      $('packages').innerHTML = groups.map(function (g) {
-        // "Paling hemat": harga per sesi terendah di kategori itu, bila ada ≥ 2 paket dengan jumlah sesi dan harganya berbeda.
-        var ps = g.items.map(perSession), valid = ps.filter(Boolean), best = -1;
-        if (valid.length >= 2 && Math.min.apply(null, valid) < Math.max.apply(null, valid)) best = ps.indexOf(Math.min.apply(null, valid));
-        return (groups.length > 1 ? '<p class="pk-cat">' + esc(g.label) + '</p>' : '') + '<div class="pks">' + g.items.map(function (p, i) {
-          var meta = [p.jumlahSesi ? p.jumlahSesi + ' sesi' : '', p.durasi || ''].filter(Boolean).join(' · ');
-          var ben = list(p.benefit), per = ps[i];
-          return '<div class="card pk' + (i === best ? ' best' : '') + '">' + (i === best ? '<span class="tag">Paling hemat</span>' : '') +
-            '<b>' + esc(p.namaPaket) + '</b><span class="price">' + esc(rp(p.harga)) + '</span>' +
-            (per && Number(p.jumlahSesi) > 1 ? '<span class="per">' + esc(rpNum(per)) + ' / sesi</span>' : '') +
-            (meta ? '<span class="meta">' + esc(meta) + '</span>' : '') +
-            (p.deskripsi ? '<p>' + esc(p.deskripsi) + '</p>' : '') +
-            (ben.length ? '<ul aria-label="Termasuk">' + ben.map(function (b) { return '<li>' + svg('check') + '<span>' + esc(b) + '</span></li>'; }).join('') + '</ul>' : '') +
-            '<div class="go"><a class="btn ghost" href="' + esc(CFG.klien) + '" aria-label="Pilih paket ' + esc(p.namaPaket) + '">Pilih paket</a></div></div>';
-        }).join('') + '</div>';
-      }).join('');
+      if (pf) fact('per', pf[0], pf[1]);
+      $('packages').innerHTML = packagesHtml(groups, CFG.klien);
     }).catch(function () { fail('packages', packages); });
   }
 
