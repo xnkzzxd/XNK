@@ -56,7 +56,7 @@ test('results: typed numbers, what counts per view, and a comparison only with e
 test('the server reads only its own tables and the login keys', () => {
   const js = read('adapters', 'konten.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   const tables = [...new Set((js.match(/\b(?:from|into|update|join)\s+([a-z_]+)/g) || []).map(s => s.split(/\s+/)[1]))].filter(t => t !== 'set').sort();
-  assert.deepEqual(tables, ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_papers', 'hq_content_pictures', 'hq_content_results', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs', 'hq_content_voice', 'hq_settings']);
+  assert.deepEqual(tables, ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_papers', 'hq_content_pictures', 'hq_content_results', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs', 'hq_content_versions', 'hq_content_voice', 'hq_settings']);
   assert.ok(!/select \* from hq_settings|select key, value from hq_settings`/.test(js), 'only named keys');
   const idx = read('worker', 'index.ts');
   assert.match(idx, /=== 'konten'\) return kontenRoute\(req\)/);
@@ -582,9 +582,37 @@ else {
     await owner('kontenDelete', c.id);
   });
 
+  test('versions: what was replaced can come back, one job makes one version, ten stay, gone with the post', async () => {
+    const { owner, helper, raw, clock, files } = await setup(); let t = at('2026-12-23', '10:00'); const later = m => clock.set(t += m * 60e3);
+    const slide = (title, mark) => ({ v: 2, tpl: 's-text', look: 'putih', mark: mark || '', f: { title, body: 'Kalimat' } }), list = p => owner('kontenVersions', p.id);
+    let p = await owner('kontenSave', Object.assign({}, POST, { cid: 'v1', threads: 'Utas' }));
+    p = await owner('kontenMediaAdd', p.id, { data: PNG, design: slide('Satu') }); p = await owner('kontenMediaAdd', p.id, { data: PNG, design: slide('Dua') }); p = await owner('kontenMediaAdd', p.id, { data: PNG });
+    const up = p.media[2].id; assert.deepEqual(await list(p), [], 'adding replaces nothing');
+    p = await owner('kontenSave', Object.assign({}, p, { notes: 'Catatan', day: '2026-12-25' })); assert.equal((await list(p)).length, 0, 'the plan is not a version');
+    p = await owner('kontenMediaAdd', p.id, { data: PNG, design: slide('Satu', '1/3'), replace: p.media[0].id }); assert.equal((await list(p)).length, 0, 'a new number on a slide is the same slide');
+    for (const i of [0, 1]) p = await owner('kontenMediaAdd', p.id, { data: PNG, design: slide('Baru ' + i), replace: p.media[i].id });
+    assert.deepEqual((await list(p)).map(v => [v.why, v.slides]), [['slide', ['Satu', 'Dua', '']]], 'a carousel written again is one version');
+    p = await owner('kontenSave', Object.assign({}, p, { caption: 'Caption kedua' })); assert.equal((await list(p)).length, 1, 'the old words are in the newest version already');
+    later(1); p = await owner('kontenSave', Object.assign({}, p, { caption: 'Caption ketiga' })); assert.deepEqual((await list(p)).map(v => v.caption), ['Caption kedua', 'Halo']);
+    const first = (await list(p))[1].id; await sql`update hq_content set ai_text = ${sql.json({ caption: 'Halo', threads: '', slides: [] })} where id = ${p.id}`;
+    const b = await owner('kontenVersionBack', p.id, first);
+    assert.deepEqual([b.lost, b.rest, b.post.caption, b.post.threads], [0, 0, 'Halo', 'Utas']); assert.equal(b.post.media[2].id, up, 'the uploaded picture stayed');
+    assert.deepEqual(b.post.media.map(m => m.type === ''), [true, true, false], 'slides come back as designs the page draws');
+    assert.equal((await owner('kontenMediaGet', b.post.media[0].id)).design.f.title, 'Satu'); assert.ok(!(await files.get('konten', p.media[0].id)), 'the replaced file is in the trash');
+    assert.deepEqual((await sql`select ai_text from hq_content where id = ${p.id}`)[0].ai_text, {}, 'words that came back teach nothing');
+    p = (await owner('kontenVersionBack', p.id, (await list(p))[0].id)).post; assert.equal(p.caption, 'Caption ketiga', 'bringing back can be undone');
+    p = await owner('kontenMediaRemove', up); later(20); p = await owner('kontenMediaRemove', p.media[1].id);
+    const c = await owner('kontenVersionBack', p.id, first); assert.deepEqual([c.lost, c.post.media.length], [1, 2], 'an upload that was deleted cannot come back, and the page is told');
+    for (let i = 0; i < 14; i++) { later(11); p = await owner('kontenSave', Object.assign({}, c.post, { caption: 'Ke-' + i })); }
+    assert.equal((await list(p)).length, 10); await assert.rejects(owner('kontenVersionBack', p.id, first), /sudah tidak ada/);
+    const q = await owner('kontenSave', Object.assign({}, POST, { cid: 'v2' })); await assert.rejects(owner('kontenVersionBack', q.id, (await list(p))[0].id), /sudah tidak ada/, 'only versions of this post');
+    await owner('kontenSave', Object.assign({}, p, { status: 'terbit' })); assert.match((await raw('kontenVersionBack', helper.tok, p.id, (await list(p))[0].id)).error, /sudah terbit/);
+    await owner('kontenDelete', p.id); assert.equal((await sql`select count(*)::int as n from hq_content_versions`)[0].n, 0);
+  });
+
   test('tables: row level security on, nothing granted to anon', async () => {
     await setup();
     const r = await sql`select relname, relrowsecurity from pg_class where relname like 'hq_content%' and relkind = 'r' and relnamespace = ${SCH}::regnamespace order by relname`;
-    assert.deepEqual(r.map(x => [x.relname, x.relrowsecurity]), ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_papers', 'hq_content_pictures', 'hq_content_results', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs', 'hq_content_voice'].map(t => [t, true]));
+    assert.deepEqual(r.map(x => [x.relname, x.relrowsecurity]), ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_papers', 'hq_content_pictures', 'hq_content_results', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs', 'hq_content_versions', 'hq_content_voice'].map(t => [t, true]));
   });
 }

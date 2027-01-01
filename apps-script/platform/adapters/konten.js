@@ -136,6 +136,53 @@ function createKonten(o) {
     if (!c.title) throw new Error('Isi dulu judulnya.');
     return c;
   }
+  // ── Earlier versions (T-4076): what a post held before something in it was replaced ──
+  const VTEXT = ['caption', 'hashtags', 'threads', 'reply'], VERSIONS = 10, SAME_WORK = 10 * 60e3;
+  /** What a slide says and looks like, without its number and its marks: drawn again is still the same slide. */
+  const slideKey = d => { if (!d) return ''; const c = Object.assign({}, d); delete c.mark; delete c.cek; return JSON.stringify(c, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((q, x) => { q[x] = v[x]; return q; }, {}) : v)); };
+  /** Before a change, in its transaction. r = the post as it is, gone = {texts: [names]} or {slide: design} that is about to go; null = always. One job of work (a whole carousel) makes one version. */
+  async function keepOld(tx, r, gone, why, role) {
+    const last = (await tx`select at, data from hq_content_versions where post_id = ${r.id} order by id desc limit 1`)[0];
+    if (gone && last && now() - Date.parse(last.at) < SAME_WORK && (gone.slide ? last.data.media.some(m => slideKey(m.design) === slideKey(gone.slide)) : gone.texts.every(k => last.data[k] === r[k]))) return;
+    const data = { marks: r.marks || [], media: await tx`select id, type, w, h, design, photo from hq_content_media where content_id = ${r.id} order by pos, created_at` };
+    for (const k of VTEXT) data[k] = r[k];
+    await tx`insert into hq_content_versions (post_id, at, by_role, why, data) values (${r.id}, ${new Date(now())}, ${role || r.by_role}, ${why}, ${tx.json(data)})`;
+    await tx`delete from hq_content_versions where post_id = ${r.id} and id not in (select id from hq_content_versions where post_id = ${r.id} order by id desc limit ${VERSIONS})`;
+  }
+  async function versions(role, id) {
+    const text = f => clip(f && (f.title || f.body || f.points || f.joke), 80).replace(/\s+/g, ' ');
+    return (await sql`select id, at, why, data from hq_content_versions where post_id = ${need(id)} order by id desc`).map(v => ({ id: Number(v.id), at: iso(v.at), why: v.why, caption: v.data.caption, threads: v.data.threads,
+      slides: v.data.media.map(m => text(m.design && m.design.f)) }));
+  }
+  /** An earlier version comes back; what is there now becomes a version first. Slides are drawn again by the page, uploaded pictures are never thrown away. */
+  async function versionBack(role, id, vid) {
+    let out = [], lost = 0, rest = 0;
+    const res = await sql.begin(async (tx) => {
+      const r = await lock(tx, role, id), v = (await tx`select data from hq_content_versions where id = ${need(vid)} and post_id = ${r.id}`)[0];
+      if (!v) throw new Error('Versi ini sudah tidak ada.');
+      const d = v.data, left = await tx`select id, design, photo from hq_content_media where content_id = ${r.id} order by pos, created_at`, order = [];
+      await keepOld(tx, r, null, 'kembali', role);
+      for (const m of d.media) {
+        let i = left.findIndex(x => x.id === m.id); if (i === -1 && m.design && !m.photo) i = left.findIndex(x => x.design && !x.photo && slideKey(x.design) === slideKey(m.design));
+        if (i > -1) { order.push(left.splice(i, 1)[0].id); continue; }
+        if (!m.design || m.photo) { lost++; continue; }   // its file is gone
+        const nid = newId();
+        await tx`insert into hq_content_media (id, content_id, pos, type, w, h, thumb, design, photo) values (${nid}, ${r.id}, 0, '', ${num(m.w)}, ${num(m.h)}, '', ${tx.json(m.design)}, '')`;
+        order.push(nid);
+      }
+      for (const x of left) { if (x.design && !x.photo) out.push(x); else { order.push(x.id); rest++; } }
+      if (order.length > R.MAX_MEDIA) throw new Error('Terlalu banyak gambar. Hapus dulu beberapa gambar yang kamu unggah.');
+      if (out.length) await tx`delete from hq_content_media where id = any(${out.map(x => x.id)})`;
+      for (let i = 0; i < order.length; i++) await tx`update hq_content_media set pos = ${i} where id = ${order[i]}`;
+      await touch(tx, role, r);
+      const row = { marks: tx.json(d.marks || []) }, same = {}; for (const k of VTEXT) { row[k] = d[k] || ''; same[k] = row[k]; }
+      if (r.status === 'siap' && R.notReady(Object.assign({}, r, same, { networks: r.networks ? r.networks.split(',') : [], nMedia: order.length }))) Object.assign(row, { status: 'draf', approved_at: null });
+      await tx`update hq_content set ${tx(row)}, ai_text = ai_text - 'caption' - 'threads' - 'slides' where id = ${r.id}`;   // whose words these were is no longer known: they never teach the AI
+      return one(tx, r.id);
+    });
+    await trash(out);
+    return { post: res, lost, rest };
+  }
   async function save(role, p) {
     const c = clean(p), cid = clip(p.cid, 40), own = role === 'owner';
     if (!own && c.status === 'terbit') throw new Error('Hanya pemilik yang bisa menandai Terbit.');
@@ -160,6 +207,8 @@ function createKonten(o) {
       for (const [k, col] of [['story', 'story'], ['hook', 'hook'], ['hookStyle', 'hook_style'], ['reply', 'reply'], ['formula', 'formula'], ['origin', 'origin']]) if (k in c) row[col] = c[k];
       if (!old) row.ai_text = tx.json(own ? { caption: '', threads: '' } : {});
       else if (!own && old.ai_text) row.ai_text = tx.json(Su.keepKnown(old.ai_text, old, c));   // what a helper typed never teaches the AI
+      const over = old ? VTEXT.filter(k => k in row && old[k] && row[k] !== old[k]) : [];
+      if (over.length) await keepOld(tx, old, { texts: over }, 'teks');
       const id = old ? (await tx`update hq_content set ${tx(row)} where id = ${old.id} returning id`)[0].id
         : (await tx`insert into hq_content ${tx(Object.assign({ cid }, row))} returning id`)[0].id;
       return one(tx, id);
@@ -290,9 +339,10 @@ function createKonten(o) {
       const out = await sql.begin(async (tx) => {
         const r = await lock(tx, role, id);
         if (hers && r.kind !== 'coach') throw new Error('Hasil klien hanya untuk post Coach.');
-        const have = await tx`select id, pos, photo from hq_content_media where content_id = ${r.id} order by pos, created_at`;
+        const have = await tx`select id, pos, photo, type, design from hq_content_media where content_id = ${r.id} order by pos, created_at`;
         const rep = m.replace ? have.filter(x => x.id === m.replace)[0] : null;
         if (!rep && have.length >= R.MAX_MEDIA) throw new Error('Maksimal ' + R.MAX_MEDIA + ' gambar.');
+        if (rep && rep.design && slideKey(rep.design) !== slideKey(design)) await keepOld(tx, r, { slide: rep.design }, 'slide');
         if (rep) { await tx`delete from hq_content_media where id = ${rep.id}`; old = [rep]; }
         const pos = rep ? rep.pos : have.length ? have[have.length - 1].pos + 1 : 0;
         await tx`insert into hq_content_media (id, content_id, pos, type, w, h, thumb, design, photo) values (${fid}, ${r.id}, ${pos}, ${f.type}, ${num(m.w)}, ${num(m.h)}, ${thumb}, ${design ? tx.json(design) : null}, ${pid})`;
@@ -328,6 +378,7 @@ function createKonten(o) {
     const m = await mediaRow(mid);
     const out = await sql.begin(async (tx) => {
       const r = await lock(tx, role, m.content_id);
+      if (m.design) await keepOld(tx, r, { slide: m.design }, 'slide');
       await tx`delete from hq_content_media where id = ${m.id}`;
       await touch(tx, role, r);
       return one(tx, r.id);
@@ -640,7 +691,7 @@ function createKonten(o) {
   /** Lines without proof in the caption or the Threads text, kept next to it. → the new ones */
   async function setMarks(id, f, marks) {
     const l = marks.map(x => ({ f, text: clip(x.text, 400), safe: clip(x.safe, 400), app: !!x.app })).slice(0, 20);
-    if (id) await sql.begin(async (tx) => { const r = (await tx`select marks from hq_content where id = ${need(id)} for update`)[0]; if (r) await tx`update hq_content set marks = ${tx.json((r.marks || []).filter(x => x.f !== f).concat(l))} where id = ${need(id)}`; });
+    if (id) await sql.begin(async (tx) => { const r = (await tx`select * from hq_content where id = ${need(id)} for update`)[0]; if (r && r[f]) await keepOld(tx, r, { texts: [f] }, 'teks'); if (r) await tx`update hq_content set marks = ${tx.json((r.marks || []).filter(x => x.f !== f).concat(l))} where id = ${need(id)}`; });
     return l;
   }
   /** The owner says a line may stay as it is (proof was found, or it is a true line about the app, now in the notes). */
@@ -880,6 +931,7 @@ function createKonten(o) {
   const API = {
     kontenBoot: boot, kontenMonth: month, kontenSave: save, kontenStatus: setStatus, kontenApprove: approve, kontenDelete: remove,
     kontenMediaAdd: mediaAdd, kontenMediaGet: mediaGet, kontenMediaRemove: mediaRemove, kontenMediaOrder: mediaOrder,
+    kontenVersions: versions, kontenVersionBack: versionBack,
     kontenIdeas: ideas, kontenRemix: remix, kontenFormulaSave: formulaSave, kontenFormulaRemove: formulaRemove,
     kontenScreens: screens, kontenScreenGet: screenGet, kontenScreenAdd: screenAdd, kontenScreenName: screenName, kontenScreenRemove: screenRemove,
     kontenPics: pics, kontenPicGet: picGet, kontenPicAdd: picAdd, kontenOops: oops, kontenPicUrl: picUrl, kontenPicSave: picSave, kontenPicRemove: picRemove, kontenRiset: riset, kontenSource: sourcePick,
