@@ -18,7 +18,9 @@ const PRICES = { categories: [{ id: 'regular', label: 'Regular' }], packages: [{
 
 test('coach-data: phone and ID stay out, the photo is a data URL, a failing coach is left out after one retry', async () => {
   const tries = {};
+  let now = 0, most = 0;
   const get = async (url, o) => {
+    most = Math.max(most, ++now); await new Promise(f => setTimeout(f, 2)); now--;
     if (!o.body) { assert.match(url, /sz=w1000/); return { ok: true, headers: new Map([['content-type', 'image/png']]), arrayBuffer: async () => PNG }; }
     tries[url] = (tries[url] || 0) + 1;
     if (url === 'bad') throw new Error('mati');
@@ -26,7 +28,8 @@ test('coach-data: phone and ID stay out, the photo is a data URL, a failing coac
   };
   const d = await coachData([{ slug: 'budi', exec: 'ok' }, { slug: 'rusak', exec: 'bad' }], get);
   assert.deepEqual(Object.keys(d), ['budi']);
-  assert.equal(tries.bad, 4);
+  assert.equal(tries.bad, 2);   // one call per try: the prices are not asked for when the profile fails
+  assert.equal(most, 1);        // never two calls at once, coaches use the same server
   assert.equal(JSON.stringify(d).includes('628123456789'), false);
   assert.equal(d.budi.coaches[0].id, undefined);
   assert.match(d.budi.photo, /^data:image\/png;base64,/);
