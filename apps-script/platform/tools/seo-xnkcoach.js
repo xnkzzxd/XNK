@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 
 const { fiturList } = require('./build-fitur.js');
+const kota = require('./build-kota.js');
 
 const OG_SRC = path.join(__dirname, '..', 'site', 'og');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -57,7 +58,7 @@ function llms(O, hub, harga, coaches, cities, en) {
   const rp = n => 'Rp' + n.toLocaleString('id-ID');
   const L = ['# XNK Coach', '',
     '> XNK Coach adalah aplikasi untuk personal trainer di Indonesia: jadwal dan booking, program latihan, gizi, progres, dan pembayaran klien di satu tempat. Free untuk 3 klien; akun baru mencoba Pro 14 hari gratis.', '',
-    'XNK Coach dibuat oleh Yandura Jizdan di Purwokerto, Jawa Tengah, Indonesia. Coach memakai panel di HP atau komputer; klien memakai portal di HP (masuk dengan nomor WhatsApp, tanpa kata sandi). Bahasa: Indonesia dan Inggris. Alamat resmi: xnkcoach.id (situs), coach.xnkcoach.id (aplikasi coach), dan app.xnkcoach.id (aplikasi klien). Alamat lama xnk.my.id dan xnk.web.id sudah tidak dipakai untuk pendaftaran baru.', '',
+    `XNK Coach dibuat oleh [Coach Yandura Jizdan](${O}/${kota.MAKER}/), personal trainer di Purwokerto, Jawa Tengah, Indonesia. ` + 'Coach memakai panel di HP atau komputer; klien memakai portal di HP (masuk dengan nomor WhatsApp, tanpa kata sandi). Bahasa: Indonesia dan Inggris. Alamat resmi: xnkcoach.id (situs), coach.xnkcoach.id (aplikasi coach), dan app.xnkcoach.id (aplikasi klien). Alamat lama xnk.my.id dan xnk.web.id sudah tidak dipakai untuk pendaftaran baru.', '',
     '## Fakta singkat', '',
     '- Untuk: personal trainer, coach online, studio kecil, dan gym di Indonesia.',
     '- Jadwal: klien melihat jam kosong, booking dan pindah jadwal sendiri; sesi 30–120 menit dengan jeda, seri mingguan, cuti coach, kelas grup (Studio), simpan ke kalender HP.',
@@ -197,6 +198,7 @@ function seoXnkcoach(out, opts) {
         Object.assign(o, { logo: { '@type': 'ImageObject', url: O + '/icon-512.png', width: 512, height: 512 }, slogan: 'Made to move',
           foundingLocation: { '@type': 'Place', name: 'Purwokerto, Jawa Tengah, Indonesia' } });
         if (same.length) o.sameAs = same;
+        o.founder = Object.assign({}, o.founder, kota.PERSON);
         if (hub.contact) o.contactPoint = { '@type': 'ContactPoint', contactType: 'customer support', url: hub.contact, availableLanguage: ['id', 'en'] };
       }
       return o;
@@ -250,6 +252,12 @@ function seoXnkcoach(out, opts) {
     job(img.slice(1), { kind: 'cities', count: cities.length, url: host + '/personal-trainer' });
   }
 
+  // The page of the app's maker (its share tags come with the page).
+  if (has(kota.MAKER + '/index.html')) {
+    const f = kota.MAKER + '/index.html';
+    wr(f, putAfter(rd(f), /<meta property="og:url" content="[^"]*">/, ogMeta(O, '/img/og/xnkcoach.jpg', 'XNK Coach')));
+  }
+
   // Sign-up and legal pages: share tags + WebPage data.
   const pages = [['daftar', 'Daftar sebagai coach', '/img/og/daftar.jpg', 'Daftar XNK Coach: Pro 14 hari gratis'],
     ['aplikasi', 'Pasang aplikasi', '/img/og/xnkcoach.jpg', 'XNK Coach'], ['en/aplikasi', 'Get the app', '/img/og/xnkcoach.jpg', 'XNK Coach'],
@@ -259,7 +267,7 @@ function seoXnkcoach(out, opts) {
 
   // Sitemap: + sign-up and legal pages; robots: answer engines get the same rules by name.
   if (has('sitemap.xml')) {
-    const extra = ['daftar', 'aplikasi', 'en/aplikasi', 'bantuan', 'privasi', 'syarat', ...fiturList(!!opts.en).map(f => f.dir)].filter(s => has(s + '/index.html')).map(s => `  <url><loc>${O}/${s}/</loc></url>`);
+    const extra = ['daftar', kota.MAKER, 'aplikasi', 'en/aplikasi', 'bantuan', 'privasi', 'syarat', ...fiturList(!!opts.en).map(f => f.dir)].filter(s => has(s + '/index.html')).map(s => `  <url><loc>${O}/${s}/</loc></url>`);
     wr('sitemap.xml', rd('sitemap.xml').replace(`  <url><loc>${O}/</loc></url>\n`, m => m + extra.join('\n') + (extra.length ? '\n' : '')));
   }
   const rules = PRIVATE.map(p => 'Disallow: ' + p);
