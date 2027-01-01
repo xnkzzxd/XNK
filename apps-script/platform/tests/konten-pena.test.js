@@ -44,7 +44,7 @@ test('two captions and the search words: extras, an older answer is read as befo
 // The page part: only the functions without a screen.
 const P = new Function('HELP', require('fs').readFileSync(require('path').join(__dirname, '..', 'konten', 'pena.js'), 'utf8') + '\nreturn { alt: pnAlt, cek: pnCek, num: pnNum };')({});
 test('picture description: the words on the slide and the name of the picture, nothing else', () => {
-  assert.equal(P.alt({ tpl: 's-cut', f: { title: 'Makan cukup', body: 'Nggak perlu segunung', joke: 'kenyang', source: '' } }, ['Kucing tidur 3']), 'Makan cukup. Nggak perlu segunung. kenyang. Gambar: Kucing tidur.');
+  assert.equal(P.alt({ tpl: 's-cut', f: { title: 'Makan cukup', body: 'Nggak perlu segunung', joke: 'kenyang', source: '' } }, ['Kucing tidur 3']), 'Makan cukup. Nggak perlu segunung. Kenyang. Gambar: Kucing tidur.');
   assert.equal(P.alt({ tpl: 's-chart', f: { title: 'Jarak ke gagal?', points: 'Gagal: 12 %\nSisa 2: 11 %', source: 'Sumber: Zhang 2025' } }, ['IMG_2031', 'foto 2']), 'Grafik batang. Jarak ke gagal? Gagal: 12 %; Sisa 2: 11 %. Sumber: Zhang 2025.');
   assert.equal(P.alt({ tpl: 's-table', f: { title: 'Set', points: 'Hari | Set\n2 | 5*' } }), 'Tabel. Set. Hari, Set; 2, 5.');
   assert.equal(P.alt({ tpl: 'teks', f: { label: 'XNK COACH', nomor: '1/6', title: 'Satu pesan.', kanan: 'Geser' } }), 'XNK COACH. Satu pesan.');

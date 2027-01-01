@@ -95,7 +95,7 @@
   var PNK = { number: 'Angka besar', list: 'Daftar', vs: 'Perbandingan', table: 'Tabel', chart: 'Grafik batang', step: 'Tangga', pick: 'Pilihan', study: 'Hasil riset', chat: 'Percakapan chat', phone: 'Layar HP' };
   /** pics = names of the library pictures and app screens in it. Only what is written on the slide, nothing about what a picture looks like. */
   function pnAlt(d, pics) {
-    var f = d.f || {}, lay = String(d.tpl).replace(/^s-/, ''), flat = function (t) { return String(t || '').replace(/\s+/g, ' ').trim(); }, end = function (t) { return !t ? '' : /[.?!…]$/.test(t) ? t : t + '.'; }, all = /^s-/.test(d.tpl);
+    var f = d.f || {}, lay = String(d.tpl).replace(/^s-/, ''), flat = function (t) { return String(t || '').replace(/\s+/g, ' ').trim(); }, end = function (t) { t = t.charAt(0).toUpperCase() + t.slice(1); return !t ? '' : /[.?!…]$/.test(t) ? t : t + '.'; }, all = /^s-/.test(d.tpl);
     var pts = String(f.points || '').split('\n').map(function (x) { return flat(x.replace(/\*/g, '').replace(/\s*\|\s*/g, ', ')); }).filter(Boolean).join('; ');
     var words = all ? [flat(f.title), flat(f.body), pts, flat(f.hand), flat(f.joke)] : Object.keys(f).filter(function (k) { return !/^(nomor|link|kanan)$/.test(k); }).map(function (k) { return flat(String(f[k] || '').split('\n').join(', ')); });
     words = words.filter(Boolean).map(end).join(' '); if (!words) return '';
