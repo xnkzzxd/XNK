@@ -709,7 +709,15 @@ function updateAppSettingsImpl_(token, payload) {
     if (!Object.prototype.hasOwnProperty.call(payload, name)) return;
     setOrDelete(SETTINGS_NUMERIC_BOUNDS[name].key, payload[name] === '' || payload[name] == null ? '' : Math.trunc(Number(payload[name])));
   });
+  const rmdOld = {};
+  Object.keys(rmdMap).forEach(function (k) { rmdOld[k] = String(props.getProperty(k) || ''); });
   _rmdWrite_(rmdMap);   // T-40
+  // T-3508: daftar "Kirim pengingat" hari ini ikut memakai pesan yang baru. Gagal di sini tidak membatalkan simpan.
+  const rmdNew = REMINDER_JOBS.map(function (j) { return j.jenis; }).filter(function (jenis) {
+    const moved = function (k) { return Object.prototype.hasOwnProperty.call(rmdMap, k) && rmdMap[k] !== rmdOld[k]; };
+    return moved('RMD_TPL_' + _rmdJobKey_(jenis)) || (jenis === 'sesi-besok' && moved('RMD_TPL_SLEEP'));
+  });
+  try { _notifRewriteDigests_(rmdNew); } catch (e) { Logger.log('Daftar pengingat tidak diperbarui: ' + e); }
   _finWrite_(finMap);   // Fase H
   _bustSlots_();   // sesudah menulis (jam operasional): buang cache jam kosong
 

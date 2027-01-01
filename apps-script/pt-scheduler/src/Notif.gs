@@ -260,6 +260,39 @@ function _notifLogDigest_(title, dateLabel, items, noPhone) {
   return true;
 }
 
+/**
+ * T-3508: pesan diubah di Pengaturan sesudah daftar "Kirim pengingat" hari ini dibuat → teks di tautan wa.me klien yang
+ * belum dikirimi diganti. Urutan, jumlah, dan tanda terkirim tidak berubah; tidak ada push, email, atau Telegram baru.
+ * Klien yang tidak ada lagi di hitungan ulang (mis. sesinya batal) tetap memakai tautan lama. @returns {number} tautan yang diganti.
+ */
+function _notifRewriteDigests_(jenisList) {
+  if (!jenisList || !jenisList.length || !_notifLogOn_()) return 0;
+  return _locked_(function() {
+    var today = _todayWib_(), now = new Date(), n = 0;
+    _notifLogRows_().forEach(function(r, i) {
+      if (String(r[3]) !== 'pengingat' || !String(r[7])) return;
+      var job = REMINDER_JOBS.filter(function(j) { return jenisList.indexOf(j.jenis) !== -1 && String(r[0]).indexOf('P-' + j.jenis + '-' + today + 'T') === 0; })[0];
+      if (!job) return;
+      var data = JSON.parse(String(r[7]));
+      var cur = _rmdCurJob_ = { jenis: job.jenis, slot: String(r[0]).slice(('P-' + job.jenis + '-').length), rewrite: true, items: null };
+      try { _rmdHandlerFn_(job.handler)({ slot: cur.slot, now: now }); } finally { _rmdCurJob_ = null; }
+      var fresh = {}, keyOf = function(name, url) { return name + '|' + String(url).split('?')[0]; };
+      _notifRmdData_(today, '', cur.items || [], []).i.forEach(function(x) { fresh[keyOf(x.n, x.u)] = x.u; });
+      var sent = String(r[8] || '').split(',').filter(String).map(Number), changed = 0;
+      (data.i || []).forEach(function(x, k) {
+        var u = fresh[keyOf(x.n, x.u)];
+        if (!u || u === x.u || sent.indexOf(k) !== -1) return;
+        x.u = u; changed++;
+      });
+      var text = JSON.stringify(data);
+      if (!changed || text.length > 50000) return;   // batas sel Sheets
+      _notifLogSheet_().getRange(i + 2, 8).setValue(text);
+      n += changed;
+    });
+    return n;
+  });
+}
+
 /** Hapus baris lebih tua dari 30 hari (dari tick pengingat jam 03). */
 function _notifLogPrune_(now) {
   var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(NOTIF_LOG_SHEET);

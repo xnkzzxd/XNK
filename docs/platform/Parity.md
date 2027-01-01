@@ -386,7 +386,7 @@ The engine runs the same `src/*.gs`, and the whole server test suite and 42 scre
 | `testNotif` | owner | telegram | dropped | Editor Telegram test (D13). |
 | `tickMyNutGoal` | member |  | ok |  |
 | `undoClientSwap` | admin |  | ok |  |
-| `updateAppSettings` | admin | trigger | ok | Triggers run by pg_cron. |
+| `updateAppSettings` | admin | fetch, mail, telegram, trigger | ok | T-3508: saving a reminder message recomputes the texts of today's saved lists; static analysis reaches Telegram and push through the digest, which stops before sending while `_rmdCurJob_.rewrite` is set. |
 | `updateCoach` | admin | drive | ok | Files in Storage. |
 | `updateGiziPackage` | admin |  | ok |  |
 | `updateMemberPhoto` | member | drive, telegram | ok | Files in Storage. Alerts by email / push. |

@@ -5,7 +5,7 @@
 // bahasa di portal. Bahasa pemilik akun: Script Property COACH_LANG, disimpan oleh setAdminLanguage dari panel.
 // Keduanya hanya ditulis bila pilihan bahasa ada (XNK_CONFIG.langs), jadi coach Indonesia tidak berubah sama sekali.
 //
-// Pesan WhatsApp klien berbahasa Inggris = satu set tetap yang sopan (W13, tidak bisa diubah coach): RMD_EN_ per jenis.
+// Pesan WhatsApp klien berbahasa Inggris = satu set tetap yang sopan (W13), dipakai selama coach tidak menyimpan pesan sendiri: RMD_EN_ per jenis.
 // _rmdSendDigest_ menukar teks butir yang nomornya milik klien 'en' (lihat _rmdEnItems_). Butir boleh membawa enV
 // (nilai untuk teks Inggris, mis. jam); tanpa itu hanya {nama}.
 // =============================================================================
@@ -67,13 +67,17 @@ function _rmdEnText_(jenis, item) {
   return String(tpl).replace(/\{(\w+)\}/g, function(_, k) { return v[k] == null ? '' : String(v[k]); });
 }
 
-/** Butir pengingat: klien 'en' mendapat teks Inggris. Tanpa klien 'en' = butir yang sama persis. */
+/**
+ * Butir pengingat: klien 'en' mendapat teks Inggris. Tanpa klien 'en' = butir yang sama persis.
+ * Pesan buatan coach dikirim apa adanya ke semua klien (T-3508), kecuali butir ajakan bawaan (enJ, paket habis).
+ */
 function _rmdEnItems_(jenis, items) {
   if (!jenis || !items || !items.length) return items;
-  var langs;
+  var langs, own = !!_rmdOwnTpl_(jenis);
   try { langs = _rmdLangByPhone_(); } catch (e) { return items; }
   if (!Object.keys(langs).length) return items;
   return items.map(function(it) {
+    if (own && !it.enJ) return it;
     if (langs[_rmdNormalizePhone_(it.phone)] !== 'en') return it;
     var t = _rmdEnText_(jenis, it);
     if (!t) return it;

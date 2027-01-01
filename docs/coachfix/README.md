@@ -55,7 +55,7 @@ problem twice.
    "after" set in `/mnt/project-files/coachfix/<task>/`. They are **not** sent to Zan one by one (N12); T-3506 sends one set.
 6. Tick the task here in the same commit.
 
-- [x] T-3500 · [x] T-3501 · [x] T-3502 · [x] T-3503 · [x] T-3504 · [x] T-3505 · [x] T-3506 · [x] T-3507
+- [x] T-3500 · [x] T-3501 · [x] T-3502 · [x] T-3503 · [x] T-3504 · [x] T-3505 · [x] T-3506 · [x] T-3507 · [x] [T-3508](T-3508-own-reminder-message.md)
 
 ## Rules for every screen here
 

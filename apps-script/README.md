@@ -91,7 +91,9 @@ per bagian, tiap bagian punya tombol Simpan sendiri) bisa mengubah:
   memakai banyak teks berbeda yang berganti tiap hari, dan tiap klien dapat teks yang berbeda.
   Teksnya ada di sheet **PesanVariasi** (dibuat otomatis saat pengingat pertama jalan): kolom
   `Jenis`, `Hari`, `Teks`, `Aktif` (`tidak` = tidak dipakai), `Tag`, `Sumber`. Boleh diubah atau
-  ditambah; baris yang salah dilewati. Isi pesan di Pengaturan tidak dipakai untuk jenis ini.
+  ditambah; baris yang salah dilewati. Kalau coach menyimpan pesan sendiri di Pengaturan, pesan itu
+  yang dikirim setiap hari (juga ke klien berbahasa Inggris); hanya ajakan paket habis yang tetap
+  bawaan. **Kembalikan pesan bawaan** menyalakan variasi lagi.
   - **Hari**: `senin`, `jumat`, `sabtu`, `minggu` (teks khusus hari itu), `weekday` (Selasa–Kamis,
     dan Senin/Jumat bila tidak ada teks khususnya), `weekend` (tanggal merah / cuti bersama, dan
     Sabtu/Minggu bila tidak ada teks khususnya), `semua`, atau nama hari libur.

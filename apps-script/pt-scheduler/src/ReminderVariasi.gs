@@ -2,8 +2,8 @@
 // ReminderVariasi.gs — variasi pesan pengingat klien supaya tidak terasa seperti bot.
 // Jenis: hidup-sehat, makan-pagi, makan-sore, sesi-besok, pr, booking-minggu.
 // Teks diambil dari sheet PesanVariasi (Jenis | Hari | Teks | Aktif); sheet itu diisi sekali
-// dari RMD_VARIANTS_DEFAULT (ReminderTeks.gs) saat tick pertama. Variasi SELALU dipakai untuk
-// jenis di atas (template di Pengaturan hanya untuk jenis lain).
+// dari RMD_VARIANTS_DEFAULT (ReminderTeks.gs) saat tick pertama. Variasi dipakai selama coach tidak menyimpan
+// pesan sendiri di Pengaturan; pesan sendiri selalu menang (T-3508), kecuali ajakan paket habis (booking-habis).
 //
 // Pilihan teks: urutan per hari (weekday / weekend terpisah) + geser per klien (hash nomor),
 // jadi teks berganti tiap hari, satu klien melewati seluruh daftar sebelum ada ulangan, dan
@@ -202,6 +202,8 @@ function _rmdVariantPool_() {
     if (sh && sh.getLastRow() > 1) pool = _rmdPoolFromRows_(sh.getDataRange().getValues());
   } catch (e) { Logger.log('PesanVariasi dilewati: ' + e); }
   Object.keys(RMD_VARIANTS_DEFAULT).forEach(function(k) { if (!pool[k]) pool[k] = RMD_VARIANTS_DEFAULT[k]; });
+  // Pesan buatan coach, dibaca sekali per daftar (bukan per klien).
+  RMD_VARIASI_JENIS.forEach(function(j) { var own = _rmdOwnTpl_(j); if (own) pool['tpl:' + j] = own; });
   return pool;
 }
 
@@ -234,9 +236,11 @@ function _rmdPickFrom_(r, key) { return _rmdT_(r.list[(r.seq + _rmdHash_(key)) %
  * Murni (selain fallback template): template untuk satu klien pada tanggal iso.
  * opts = { banyak, habis, profil, cek, baruHari (1…RMD_NEW_DAYS), sesi: 'latihan' | 'pulih' }.
  * Paket habis tanpa teks booking-habis → '' (klien dilewati).
+ * Pesan buatan coach (pool['tpl:<jenis>']) menang atas semua variasi, kecuali untuk klien yang paketnya habis.
  */
 function _rmdVariant_(pool, jenis, iso, clientKey, opts) {
   opts = opts || {};
+  if (!opts.habis && pool && pool['tpl:' + jenis]) return pool['tpl:' + jenis];
   var tries = [], hol = _rmdHoliday_(iso), ram = _rmdIsRamadan_(iso), makan = jenis === 'makan-pagi' || jenis === 'makan-sore';
   if (jenis === 'hidup-sehat') { if (hol) tries.push(['libur', hol]); if (ram) tries.push(['ramadan-hidup-sehat']); }
   if (makan && ram) tries.push(['ramadan-' + jenis]);
