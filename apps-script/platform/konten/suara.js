@@ -51,7 +51,7 @@
     if (!w.chat) { b.innerHTML = h2('Chat', 'walink') + '<div class="card"><button type="button" class="row" data-act="v-file">' + tile('upload') + '<span class="grow t">Buka file chat</span>' + chev() + '</button></div><input type="file" id="w-file" accept=".txt,.zip,text/plain,application/zip" hidden><div class="form" style="margin-top:12px">' + fld('Atau tempel chat', '<textarea class="in" id="w-text" rows="7" placeholder="12/12/26, 10.11 - Nama: pesan"></textarea>') + '</div>'; go.textContent = 'Baca'; go.disabled = false; return; }
     var n = w.list.filter(function (t, i) { return w.on[i]; }).length;
     b.innerHTML = '<div class="form">' + fld('Kamu yang mana?', '<select class="in" id="w-me">' + opts([['', 'Pilih namamu']].concat(KONTENWA.names(w.chat).map(function (x) { return [x, x]; })), w.me) + '</select>') + '</div>' +
-      (w.me ? h2('Pesanmu', '', '') + '<div class="sub" style="margin-bottom:8px">Nyalakan yang boleh dipelajari AI. Lewati yang menyebut klien atau hal pribadi.</div><div class="card">' + (w.list.length ? '<button type="button" class="row" data-act="v-every">' + icon('check', 20) + '<span class="grow t6">' + (n === w.list.length ? 'Lepas semua' : 'Pilih semua') + '</span></button>' + w.list.map(function (t, i) { return '<div class="row"><span class="grow t6 vo-t">' + esc(t) + '</span>' + sw(w.on[i], 'v-tick', 'Pakai pesan ' + (i + 1), ' data-v="' + i + '"') + '</div>'; }).join('') : '<div class="empty">Tidak ada pesan yang cukup panjang.</div>') + '</div>' : '');
+      (w.me ? h2('Pesanmu', '', '') + '<div class="sub" style="margin-bottom:8px">Nyalakan yang boleh dipelajari AI. Lewati yang menyebut klien atau hal pribadi.</div><div class="card">' + (w.list.length ? '<button type="button" class="row" data-act="v-every">' + icon('check', 20) + '<span class="grow t6" id="w-every">' + (n === w.list.length ? 'Lepas semua' : 'Pilih semua') + '</span></button>' + w.list.map(function (t, i) { return '<div class="row"><span class="grow t6 vo-t">' + esc(t) + '</span>' + sw(w.on[i], 'v-tick', 'Pakai pesan ' + (i + 1), ' data-v="' + i + '"') + '</div>'; }).join('') : '<div class="empty">Tidak ada pesan yang cukup panjang.</div>') + '</div>' : '');
     go.textContent = n ? 'Simpan ' + n + ' pesan' : 'Simpan'; go.disabled = !n;
   }
   function waRead(w, text) {
@@ -101,7 +101,7 @@
     }
     return true;
   }
-  function waTick(w, el, i) { el.setAttribute('aria-checked', String(!!w.on[i])); var n = w.list.filter(function (t, j) { return w.on[j]; }).length, go = $('w-go'); go.textContent = n ? 'Simpan ' + n + ' pesan' : 'Simpan'; go.disabled = !n; }
+  function waTick(w, el, i) { el.setAttribute('aria-checked', String(!!w.on[i])); var n = w.list.filter(function (t, j) { return w.on[j]; }).length, go = $('w-go'); go.textContent = n ? 'Simpan ' + n + ' pesan' : 'Simpan'; go.disabled = !n; $('w-every').textContent = n === w.list.length ? 'Lepas semua' : 'Pilih semua'; }
   document.addEventListener('change', function (ev) {
     var i = ev.target.id;
     if (i === 'v-show') { VO.show = ev.target.value; VO.all = false; voDraw(); }
