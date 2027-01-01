@@ -20,6 +20,9 @@ const TEXTS = {
 };
 /** The lines of the formula looks have a shape of their own; the longest ones are what the parser lets through. */
 const OWN = {
+  's-result': { short: 'Squat: 20 kg → 45 kg', good: 'Squat: 20 kg → 45 kg\nPush-up: 3 kali → 12 kali\nLingkar pinggang: 92 cm → 85 cm', long: 'Angkat beban dari lantai dengan dua tangan: 102,5 kg → 142,5 kg\nNaik\nx: → 3' },
+  's-move': { short: 'Turun pelan.', good: 'Punggung lurus, dada terbuka, pandangan ke depan.\nTurun pelan sampai paha sejajar lantai.\nDorong lantai dengan seluruh telapak kaki.', long: 'Berdiri tegak, kaki selebar bahu, lalu tarik bahu ke belakang dan kencangkan perutnya dulu.\n' + 'kata '.repeat(18) + '\n' + 'kata '.repeat(18) },
+  's-quiz': { short: 'Ya\nTidak*', good: 'Setiap hari\nDua kali seminggu*\nSebulan sekali', long: 'Latihan tiga kali seminggu selama satu jam*\nLatihan sekali saja tapi sampai tiga jam\nNggak usah latihan asal makannya dijaga' },
   's-chat': { short: 'Klien: Bisa?\nAku: Bisa', good: 'Klien: Coach, besok bisa jam berapa?\nAku: Jam 5 atau jam 7\nKlien: Jam 6 nggak bisa?\nAku: Udah ada orang\nKlien: Oke nanti aku kabari', long: 'Klien: ' + 'kata panjang '.repeat(7) + '\nAku: ' + 'kata panjang '.repeat(7) + '\nKlien: a\nAku: ' + 'kata panjang '.repeat(7) + '\nKlien: b' },
   's-step': { short: '1 set: naik', good: '4 set: mulai nambah\n5–10 set: paling worth it*\n11–18 set: masih nambah', long: '2 minggu: badan mulai hafal gerakannya\n1 bulan: beban mulai bisa naik*\n3 bulan: bentuknya mulai kelihatan\n1 tahun: orang mulai nanya' },
   's-pick': { short: 'Mau kuat → Berat', good: 'Mau kuat → Beban berat\nMau otot → Dua-duanya bisa\nWaktunya mepet → Drop set\nKurang tidur → Latihan pagi', long: 'Jarang tidur tujuh jam sehari → Kurangi setnya dulu minggu ini\nBaru mulai setelah lama berhenti → Setengah beban yang dulu\na → b\nc' },
@@ -78,6 +81,36 @@ test('formulas: a look that is asked for stays, and every third cut-out stands o
 test('formula looks: nothing breaks without lines or pictures, and two phones get two screens', () => {
   for (const [k, look] of [['chat', 'a'], ['step', 'a'], ['pick', 'a'], ['study', 'a'], ['table', 'a'], ['list', 'c'], ['vs', 'c'], ['phone', 'e'], ['phone', 'f']]) for (const points of ['', 'satu']) S.draw(canvas(), design('s-' + k, look, { title: 'Judul', points }, 'coach'), null).boxes.forEach(b => assert.ok([b.x, b.y, b.w, b.h].every(Number.isFinite), k + ' ' + b.what));
   const g = canvas(), seen = []; g.drawImage = im => seen.push(im.n); S.draw(g, design('s-phone', 'e', { title: 'A', joke: 'kamu | klien' }, 'xnk'), [{ n: 1, width: 9, height: 9 }, { n: 2, width: 9, height: 9 }]); assert.deepStrictEqual(seen, [1, 2]);
+});
+
+test('a marked word: drawn around its word only, gone when the title no longer has it, and no text moves', () => {
+  const draw = (tpl, look, title, w, k) => S.draw(canvas(), Object.assign(design(tpl, look, { title, body: 'Kalimat biasa.', points: 'a' }, 'coach'), w && { word: { w, k: k || 'circle' } }), IM);
+  for (const [tpl, look] of [['s-cut', 'a'], ['s-cut', 'b'], ['s-cut', 'f'], ['s-title', 'a'], ['s-title', 'b'], ['s-title', 'c'], ['s-photo', 'c'], ['s-photo', 'd'], ['s-list', 'c'], ['s-quiz', 'b']]) {
+    const a = draw(tpl, look, 'Ototmu nggak lihat kalender.', 'KALENDER'), plain = draw(tpl, look, 'Ototmu nggak lihat kalender.'), t = a.boxes.find(x => x.what === 'title');
+    assert.ok(a.word, tpl + look); assert.ok(a.word.x >= t.x - 1 && a.word.x + a.word.w <= t.x + t.w + 1 && a.word.y >= t.y - 1 && a.word.y + a.word.h <= t.y + t.h + 1, tpl + look + ': inside the title');
+    assert.deepStrictEqual(a.boxes, plain.boxes, tpl + look); assert.strictEqual(plain.word, undefined);
+    assert.ok(a.word.h * .96 / .72 <= t.px * R.loud[3], 'the loop stays within its own line');
+    assert.strictEqual(draw(tpl, look, 'Ototmu nggak lihat tanggal.', 'kalender').word, undefined, tpl + look + ': the word is gone');
+  }
+  assert.strictEqual(draw('s-cut', 'a', 'Otot, otot, otot', 'otot', 'line').word.k, 'line');
+  assert.strictEqual(draw('s-cut', 'a', 'Tidur', 'biasa').word, undefined, 'only words of the title');
+});
+
+test('one picture over two slides: both halves meet on the edge, whatever the texts are', () => {
+  for (const look of 'abcdef') for (const len of ['short', 'good']) for (const more of [{}, { zoom: 1.4, px: 60, py: 45 }]) {
+    const half = (side, f) => { const d = Object.assign(design('s-cut', look, Object.assign({}, f, { points: '', bar: '' }), 'coach'), { span: { side, key: 'k1' } }, more); return [S.look(d), S.draw(canvas(), d, IM)]; };
+    const [l, a] = half('r', TEXTS[len]), [r, b] = half('l', TEXTS.short);
+    assert.deepStrictEqual([a.span.x - 1080, a.span.y, a.span.w, a.span.h].map(Math.round), [b.span.x, b.span.y, b.span.w, b.span.h].map(Math.round), look);
+    assert.notStrictEqual(l, r); assert.strictEqual(S.dark({ tpl: 's-cut', look: l }), S.dark({ tpl: 's-cut', look: r }), 'the same page colour');
+    if (!more.zoom) for (const o of [a, b]) noOverlap(o.boxes.filter(x => x.what !== 'sign'), look + len);
+  }
+});
+
+test('quiz: the question never shows the right answer, the answer comes next', () => {
+  const g = canvas(), seen = []; g.fillText = t => seen.push(t);
+  S.draw(g, design('s-quiz', 'a', { title: 'Mana?', points: 'A. Satu\nB. Dua*\nTiga' }, 'coach'), null); assert.ok(seen.includes('Dua') && seen.includes('Satu') && !seen.join('').includes('*'));
+  assert.deepStrictEqual(S.plan([{ layout: 'cut' }, { layout: 'quiz' }, { layout: 'quiz' }], 5).slice(1), ['a', 'b']);
+  for (const k of ['result', 'move', 'quiz']) for (const look of 'ab') for (const points of ['', 'satu']) S.draw(canvas(), design('s-' + k, look, { title: 'Judul', points }, 'coach'), null).boxes.forEach(b => assert.ok([b.x, b.y, b.w, b.h].every(Number.isFinite), k));
 });
 
 test('a title breaks after its comma, and squares are only drawn for a number that can be counted', () => {

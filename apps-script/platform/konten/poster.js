@@ -43,8 +43,11 @@ var POSTER = (function () {
     's-chart': { name: 'Batang angka', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Judul', 'area', 'Mana yang lebih banyak?', 90], ['body', 'Kalimat', 'area', '', 110], ['points', 'Batang (nama: angka, 2 sampai 5)', 'area', 'Pilihan satu: 12%\nPilihan dua: 7%', 220], ['source', 'Sumber', 'text', '', 160]] },
     's-table': { name: 'Tabel', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Judul', 'area', 'Cara baginya', 90], ['body', 'Kalimat', 'area', '', 110], ['points', 'Baris (kolom dipisah |, baris 1 = kepala)', 'area', 'Hari | Set per hari | Total\n2 hari | 5 set | 10\n5 hari | 2 set | 10', 320], ['source', 'Sumber', 'text', '', 160]] },
     's-end': { name: 'Penutup', size: 'feed', tone: 'hitam', slide: true, fields: [['title', 'Judul', 'area', 'Coba gratis', 90], ['hand', 'Tulisan tangan', 'text', '14 hari', 40], ['link', 'Tautan', 'text', 'xnkcoach.id/daftar', 40]] },
+    's-result': { name: 'Hasil klien', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Judul', 'area', '12 minggu latihan', 90], ['body', 'Kalimat (tanpa nama)', 'area', '', 110], ['points', 'Angka (apa: dulu → sekarang, 1 sampai 3)', 'area', 'Squat: 20 kg → 45 kg\nPush-up: 3 kali → 12 kali', 180]] },
+    's-move': { name: 'Gerakan', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Nama gerakan', 'area', 'Pilih gerakan', 90], ['hand', 'Otot utama', 'text', '', 40], ['points', 'Cara (3 baris)', 'area', '', 300]] },
+    's-quiz': { name: 'Kuis', size: 'feed', tone: 'putih', slide: true, fields: [['title', 'Pertanyaan', 'area', 'Mana yang paling pas?', 90], ['body', 'Kalimat', 'area', '', 110], ['points', 'Pilihan A, B, C (* = yang benar)', 'area', 'Setiap hari\nDua kali seminggu*\nSebulan sekali', 160], ['source', 'Sumber', 'text', '', 160, 'b']] },
   };
-  var ORDER = ['teks', 'foto', 'cerita', 'kamus', 'produk', 'harga'], KINDS = ['s-cut', 's-photo', 's-pic', 's-phone', 's-title', 's-number', 's-list', 's-vs', 's-chat', 's-step', 's-pick', 's-study', 's-chart', 's-table', 's-end'];
+  var ORDER = ['teks', 'foto', 'cerita', 'kamus', 'produk', 'harga'], KINDS = ['s-cut', 's-photo', 's-pic', 's-phone', 's-title', 's-number', 's-list', 's-vs', 's-chat', 's-step', 's-pick', 's-quiz', 's-move', 's-result', 's-study', 's-chart', 's-table', 's-end'];
 
   /** who = {kind, nama} for a slide: whose post it is. mark = kind, name and "2/6" as drawn, so a moved slide can be drawn again. */
   function fresh(tpl, who) {
@@ -64,11 +67,11 @@ var POSTER = (function () {
     TPL[was.tpl].fields.forEach(function (x) { var t = was.f[x[0]]; if (typeof t === 'string' && t !== x[3]) memo[x[0]] = t; else if (!(x[0] in memo) || memo[x[0]] === undefined) delete memo[x[0]]; });
     var d = fresh(tpl, who), own = Object.keys(memo).some(function (k) { return String(memo[k]).trim(); });
     Object.keys(d.f).forEach(function (k) { d.f[k] = k in memo ? memo[k] : own ? '' : d.f[k]; });
-    d.screen = was.screen; d.screen2 = was.screen2 || ''; d.pic = was.pic; if (was.mark) d.mark = was.mark; if (was.cek) d.cek = was.cek;
+    d.screen = was.screen; d.screen2 = was.screen2 || ''; d.pic = was.pic; if (was.mark) d.mark = was.mark; if (was.cek) d.cek = was.cek; if (was.word) d.word = was.word;
     return { d: d, memo: memo };
   }
   /** The fields a slide shows with the look it has now. */
-  function fieldsOf(d) { return TPL[d.tpl].fields.filter(function (x) { return x[0] in d.f && (!x[5] || x[5].indexOf(d.look) !== -1); }); }
+  function fieldsOf(d) { return TPL[d.tpl].fields.filter(function (x) { return x[0] in d.f && !(d.span && /^(bar|points)$/.test(x[0])) && (!x[5] || x[5].indexOf(d.look) !== -1); }); }
   /** A stored design may be older than this page: unknown values fall back, texts stay. */
   function tidy(d) {
     if (!d || !TPL[d.tpl]) return null;
@@ -77,6 +80,10 @@ var POSTER = (function () {
     if (o.v === 2 && /^(xnk|coach)\|[^|]*\|(\d+\/\d+)?$/.test(d.mark)) o.mark = d.mark;
     if (o.v === 2) o.look = SLIDES.look(d);
     o.pic = String(d.pic || '').slice(0, 40);
+    if (o.v === 2 && d.word && SLIDES.bare(d.word.w)) o.word = { w: String(d.word.w).slice(0, 40), k: d.word.k === 'line' ? 'line' : 'circle' };
+    if (d.tpl === 's-cut' && o.v === 2 && d.span && /^[\w-]{1,20}$/.test(d.span.key)) { o.span = { side: d.span.side === 'l' ? 'l' : 'r', key: d.span.key }; o.look = SLIDES.look({ tpl: d.tpl, look: d.look, span: o.span }); }
+    if (d.tpl === 's-result') o.ok = d.ok === true;   // the client agreed
+    if (d.tpl === 's-move' && d.move && /^[\w-]{1,20}$/.test(d.move.v)) o.move = { id: String(d.move.id || '').slice(0, 20), v: d.move.v };
     if (o.v === 2 && Array.isArray(d.cek)) o.cek = d.cek.filter(function (x) { return x && x.f && x.text; });   // lines without proof: never drawn
     Object.keys(o.f).forEach(function (k) { o.f[k] = d.f && typeof d.f[k] === 'string' ? d.f[k] : ''; });   // a field it never had is empty, not the sample
     if (SIZES[d.size] && !TPL[d.tpl].slide) o.size = d.size;

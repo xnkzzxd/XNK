@@ -25,6 +25,8 @@ var SLIDES = (function () {
     phone: [['a', 'Miring', 'l'], ['b', 'Dari atas', 'd'], ['c', 'HP kanan', 'l'], ['d', 'HP kiri', 'l'], ['e', 'Dua HP', 'l'], ['f', 'Kaca pembesar', 'l']],
     // The formulas of T-4050 (konten/formula.js): one look each, in the owner's own style
     chat: [['a', 'Chat', 'l']], step: [['a', 'Tangga', 'l']], pick: [['a', 'Kalau → maka', 'l']], study: [['a', 'Kartu riset', 'm']], table: [['a', 'Tabel', 'l']], chart: [['a', 'Batang angka', 'l']],
+    // T-4066, T-4067, T-4074: a client's numbers, one exercise, a question and its answer
+    result: [['a', 'Putih', 'l'], ['b', 'Hitam', 'd']], move: [['a', 'Putih', 'l'], ['b', 'Hitam', 'd']], quiz: [['a', 'Pertanyaan', 'l'], ['b', 'Jawaban', 'd']],
     end: [['a', 'Balon kata', 'd'], ['b', 'Tanda besar', 'd']],
   };
   var LOUD = { cut: 'abc', photo: 'd', phone: 'cd' }, BLACK = { a: 'd', b: 'e', c: 'f' };   // a written carousel uses the owner's own looks; the others stay for choosing by hand
@@ -47,6 +49,7 @@ var SLIDES = (function () {
         if (cost < most) { most = cost; best = x; }
       });
       best = LOOKS[k].filter(function (y) { return y[0] === x.look; })[0] || best;
+      if (k === 'quiz') best = LOOKS.quiz[before === 'quiza' ? 1 : 0];   // the question, then its answer
       if (k === 'cut' && ++cuts % 3 === 0 && last !== 'd' && BLACK[best[0]]) best = LOOKS.cut.filter(function (y) { return y[0] === BLACK[best[0]]; })[0];   // every third cut-out stands on black
       used[k + best[0]] = (used[k + best[0]] || 0) + 1; last = best[2]; before = k + best[0]; out.push(best[0]);
     });
@@ -88,11 +91,36 @@ var SLIDES = (function () {
     return { ls: ls, px: px, lh: px * r[3], h: ls.length * px * r[3], kind: 'title', w: m * px };
   }
   function box(o, what, x, y, w, h, more) { o.boxes.push(Object.assign({ what: what, x: x, y: y, w: w, h: h }, more)); }
+  /**
+   * The marked word of a title (T-4073): a loop around it or a line under it, by hand, in the colour of the text and behind it.
+   * MARK lives for one draw(); the first line that has the word takes it, and a title without the word gets nothing.
+   */
+  var MARK = null;
+  function bare(x) { return String(x).toLowerCase().replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, ''); }
+  function marked(g, l, x, base, px, color, o) {
+    if (!MARK || MARK.done) return;
+    var re = /\S+/g, m; while ((m = re.exec(l)) && bare(m[0]) !== MARK.w); if (!m) return;
+    var lead = m[0].search(/[\p{L}\d]/u), t = m[0].slice(lead).replace(/[^\p{L}\d]+$/u, ''), at = x + g.measureText(l.slice(0, m.index + lead)).width, w = g.measureText(t).width, pts = [];
+    MARK.done = true; o.word = { k: MARK.k, x: at, y: base - px * .72, w: w, h: px * .72, px: px, color: color };
+    g.save();
+    if (MARK.k === 'line') {
+      for (var i = 0; i <= 24; i++) pts.push([at - px * .05 + (w + px * .1) * i / 24, base + px * (.17 - .05 * Math.sin(i / 24 * Math.PI) - .02 * i / 24)]);
+      line(g, pts, px * .075, color);
+    } else {
+      var a = w / 2 + px * .15, b = px * .48, fx = w / 2 / a, n = 2; while (n < 40 && Math.pow(fx, n) + Math.pow(.76, n) > 1) n += .5;   // round, but wide enough for the corners of the letters
+      for (var j = 0; j <= 130; j++) {
+        var v = -2.3 + j / 130 * (Math.PI * 2 + .35), c = Math.cos(v), q = Math.sin(v), out = 1 - .035 * (1 - j / 130);
+        pts.push([at + w / 2 + (c < 0 ? -1 : 1) * Math.pow(Math.abs(c), 2 / n) * a * (1 - (1 - out) * .2), base - px * .35 + (q < 0 ? -1 : 1) * Math.pow(Math.abs(q), 2 / n) * b * out]);
+      }
+      line(g, pts, px * .05, color);
+    }
+    g.restore();
+  }
   /** Lines from the left edge x; the top of the block is y. bg = the colour behind it (measured by the tests). */
   function put(g, b, x, y, color, bg, o) {
     if (!b) return y;
     g.font = font(b.kind, b.px); g.fillStyle = color; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-    b.ls.forEach(function (l, i) { g.fillText(l, x, y + i * b.lh + b.lh / 2 + b.px * .35); });
+    b.ls.forEach(function (l, i) { var at = y + i * b.lh + b.lh / 2 + b.px * .35; if (b.kind === 'title') { marked(g, l, x, at, b.px, color, o); g.fillStyle = color; } g.fillText(l, x, at); });
     box(o, b.kind, x, y, b.w, b.h, { px: b.px, color: color, bg: bg, lines: b.ls.length });
     return y + b.h;
   }
@@ -114,6 +142,7 @@ var SLIDES = (function () {
     g.font = font(b.kind, b.px); g.textAlign = align; g.textBaseline = 'alphabetic';
     var at = function (i) { return y + i * b.lh + b.lh / 2 + b.px * .35; };
     if (halo) { g.strokeStyle = bg; g.lineWidth = 12; g.lineJoin = 'round'; b.ls.forEach(function (l, i) { g.strokeText(l, x, at(i)); }); }
+    if (b.kind === 'title' && !b.what) b.ls.forEach(function (l, i) { var w = g.measureText(l).width; marked(g, l, align === 'right' ? x - w : align === 'center' ? x - w / 2 : x, at(i), b.px, color, o); });
     g.fillStyle = color; b.ls.forEach(function (l, i) { g.fillText(l, x, at(i)); });
     box(o, b.what || b.kind, left, y, b.w, b.h, { px: b.px, color: color, bg: bg, lines: b.ls.length });
     return y + b.h;
@@ -190,7 +219,7 @@ var SLIDES = (function () {
       var y = FLOOR - (s ? s.h + 36 : 0) - (low ? low.h + 52 : 0) - a.h - 20, n = a.ls.length - 1;
       rect(g, M - 24, y + n * a.lh + 2, (g.font = font('title', a.px), g.measureText(a.ls[n]).width) + 48, a.lh, K);   // the last line stands on black
       g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-      a.ls.forEach(function (l, i) { g.font = font('title', a.px); g.fillStyle = i === n ? P : K; g.fillText(l, M, y + i * a.lh + a.lh / 2 + a.px * .35); });
+      a.ls.forEach(function (l, i) { g.font = font('title', a.px); marked(g, l, M, y + i * a.lh + a.lh / 2 + a.px * .35, a.px, i === n ? P : K, o); g.fillStyle = i === n ? P : K; g.fillText(l, M, y + i * a.lh + a.lh / 2 + a.px * .35); });
       box(o, 'title', M, y, a.w, a.h, { px: a.px, color: K, bg: P, lines: a.ls.length }); y += a.h + 52;
       put(g, u.body, M, y, K, P, o); scribble(g, u.hand, M, y, K, P, o); put(g, s, M, FLOOR - (s ? s.h : 0), RULES.mut, P, o);
       foot(g, d, K, RULES.mut, P, o);
@@ -293,7 +322,8 @@ var SLIDES = (function () {
       cover(g, im, d, 0, 0, W, H, o); fade(g, H * .8, H, .9);
       var a = t('title', RULES.strip, MW - 48, 'title'), h = t('hand', RULES.hand, MW, 'hand'), sh = a.px * 1.36, y = FLOOR - 30 - (h ? h.h + 40 : 0) - a.ls.length * sh;
       g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-      a.ls.forEach(function (l, i) { g.font = font('title', a.px); var w = g.measureText(l).width; rect(g, M, y + i * sh, w + 48, sh + 1, P); g.fillStyle = K; g.fillText(l, M + 24, y + i * sh + sh / 2 + a.px * .35); });
+      g.font = font('title', a.px); a.ls.forEach(function (l, i) { rect(g, M, y + i * sh, g.measureText(l).width + 48, sh + 1, P); });
+      a.ls.forEach(function (l, i) { marked(g, l, M + 24, y + i * sh + sh / 2 + a.px * .35, a.px, K, o); g.fillStyle = K; g.fillText(l, M + 24, y + i * sh + sh / 2 + a.px * .35); });
       box(o, 'title', M, y, a.w + 48, a.ls.length * sh, { px: a.px, color: K, bg: P, lines: a.ls.length });
       if (h) { var yy = y + a.ls.length * sh; rect(g, M, yy, h.w + 48, h.h + 24, K); put(g, h, M + 24, yy + 12, P, K, o); }
       foot(g, d, P, RULES.mutDark, K, o);
@@ -413,12 +443,26 @@ var SLIDES = (function () {
     box(o, 'cut', x, floor - h, w, h); o.at = { x: 0, y: 0, w: W, h: H, free: true };
     return { x: x, y: floor - h, w: w, h: h };
   }
+  /**
+   * One cut-out over two slides (T-4072): d.span = {side: 'r' | 'l', key}. It stands on the edge between them, as big and as high
+   * on both, whatever their texts are; zoom, px and py are the same on both, so the halves meet.
+   */
+  function across(g, im, d, o, bg) {
+    var s = im ? size(im) : [900, 1000], k = Math.min(1160 / s[0], 690 / s[1]) * d.zoom, w = s[0] * k, h = s[1] * k, x = (d.span.side === 'r' ? W : 0) + (Math.max(25, Math.min(75, d.px)) - 50) / 100 * W - w / 2, y = H + 6 - h + (d.py - 50) / 100 * H;
+    if (im) figureOn(g, im, x, y, w, h, bg); else rect(g, x + 40, y + 40, w - 80, h - 40, '#E4E4DF', 40);
+    var from = Math.max(0, x), to = Math.min(W, x + w); box(o, 'cut', from, y, Math.max(0, to - from), H - y); o.at = { x: 0, y: 0, w: W, h: H, free: true }; o.span = { x: x, y: y, w: w, h: h };
+    return { x: x, y: y, w: w, h: h };
+  }
   function cut(side, dark) {   // side = where the text stands
     var align = side === 'center' ? 'center' : side, x = side === 'left' ? M : side === 'right' ? W - M : W / 2, away = side === 'left' ? 'right' : side === 'right' ? 'left' : 'center', ink = dark ? P : K, bg = dark ? K : P;
     return function (g, d, im, o) {
       if (dark) rect(g, 0, 0, W, H, K);
       var y = loud(g, d, align, x, M, ink, bg, o), l = ranges(d.f), two = String(d.f.joke || '').split('|');
       y = say(g, block(g, d.f.body, 'note', RULES.note, MW), align, x, y + 20, ink, bg, o); y = sums(g, d, align, x, y, o, ink, bg);
+      if (d.span) {
+        var q = across(g, im, d, o, bg), js = joke(g, two.join(' ').trim(), RULES.jokeW); aside(g, js, side, x, Math.max(H - 420, y + 30 + (js ? js.h / 2 : 0)), side === 'left' ? -.07 : .07, o, ink, bg);
+        signature(g, d, side, x, ink, bg, o); return q;
+      }
       var j = joke(g, two[0], two[1] ? 400 : RULES.jokeW), j2 = joke(g, two[1], 400), pair = j && j2, room = j && !pair ? (side === 'center' ? j.w + 40 : j.w + M + 30) : 0;
       var p = cutout(g, im, d, away, y + 24 + (pair ? Math.max(j.h, j2.h) + 30 : 0), l.length ? H - 230 : H, W - room - (side === 'center' && room ? M : 0), o, bg), mid = Math.max(p.y + p.h * .36, y + 40 + (j ? j.h / 2 : 0));
       if (pair) { aside(g, j, 'left', M, y + 40 + j.h / 2, -.05, o, ink, bg); aside(g, j2, 'right', W - M, y + 40 + j2.h / 2, .05, o, ink, bg); } else if (side === 'left') aside(g, j, 'left', M, mid, -.07, o, ink, bg); else aside(g, j, 'right', W - M, mid, .07, o, ink, bg);
@@ -457,7 +501,7 @@ var SLIDES = (function () {
   DR.phone.c = upright('left'); DR.phone.d = upright('right');
   // ── The looks of the formulas (T-4050) ──
   var SOFT = '#EDEDE9';
-  function top(g, d, o) { var y = loud(g, d, 'left', M, M, K, P, o); return say(g, block(g, d.f.body, 'note', RULES.note, MW), 'left', M, y + 20, K, P, o); }
+  function top(g, d, o, ink, bg) { var y = loud(g, d, 'left', M, M, ink || K, bg || P, o); return say(g, block(g, d.f.body, 'note', RULES.note, MW), 'left', M, y + 20, ink || K, bg || P, o); }
   function part(x) { var m = /^([^:]{1,24}):\s*(.+)$/.exec(x); return m ? [m[1].trim(), m[2].trim()] : ['', x]; }
   /** "Klien: …" on the left, "Aku: …" on the right. */
   DR.chat = { a: function (g, d, im, o) {
@@ -531,6 +575,55 @@ var SLIDES = (function () {
     });
     signature(g, d, 'left', M, K, P, o);
   } };
+  /** A client's numbers, without a name: "Squat: 20 kg → 45 kg". The number of before is small and grey, the one of now is big. */
+  function result(dark) {
+    return function (g, d, im, o) {
+      var ink = dark ? P : K, bg = dark ? K : P, mut = dark ? RULES.mutDark : RULES.mut; if (dark) rect(g, 0, 0, W, H, K);
+      var y = top(g, d, o, ink, bg) + 60, l = points(d.f).slice(0, 3).map(part), rh = Math.min(330, (H - 140 - y) / Math.max(l.length, 1));
+      l.forEach(function (x, i) {
+        var m = x[1].split(/\s*(?:→|->|=>)\s*/), cy = y + i * rh, a = cell(g, x[0], 'note', [46, 32, 1, 1.15], MW), h = rh - 30 - (a ? a.h + 20 : 20), b = m[1] ? cell(g, m[0], 'title', [64, 34, 1, 1.05], 290) : null, c = cell(g, m[1] || m[0], 'title', [Math.min(150, h), 40, 1, 1.05], b ? MW - 430 : MW);
+        rect(g, M, cy, MW, 4, ink); say(g, a, 'left', M, cy + 20, ink, bg, o);
+        var mid = cy + 20 + (a ? a.h : 0) + h / 2 + 6; say(g, b, 'left', M, mid - (b ? b.h / 2 : 0), mut, bg, o);
+        if (b) { line(g, [[M + 316, mid], [M + 384, mid]], 10, ink); line(g, [[M + 362, mid - 22], [M + 388, mid], [M + 362, mid + 22]], 10, ink); }
+        say(g, c, 'left', b ? M + 430 : M, mid - c.h / 2, ink, bg, o);
+      });
+      signature(g, d, 'left', M, ink, bg, o);
+    };
+  }
+  DR.result = { a: result(false), b: result(true) };
+  /** One exercise of the library: its picture, the muscle next to it, three cues below. */
+  function move(dark) {
+    return function (g, d, im, o) {
+      var ink = dark ? P : K, bg = dark ? K : P, mut = dark ? RULES.mutDark : RULES.mut; if (dark) rect(g, 0, 0, W, H, K);
+      var y = loud(g, d, 'left', M, M, ink, bg, o) + 44, s = 500, l = points(d.f).slice(0, 3), x = M + s + 44, wide = MW - s - 44, a = cell(g, d.f.hand, 'title', [64, 34, 3, 1.08], wide);
+      rect(g, M, y, s, s, dark ? P : SOFT, 28);
+      if (im) { g.save(); g.beginPath(); g.roundRect(M, y, s, s, 28); g.clip(); if (!dark) g.globalCompositeOperation = 'multiply'; g.drawImage(im, M, y, s, s); g.restore(); } else { g.font = font('small', 40); g.fillStyle = '#6B6B66'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText('Gerakan', M + s / 2, y + s / 2); }
+      box(o, 'pic', M, y, s, s);
+      if (a) { say(g, cell(g, 'Otot utama', 'note', [44, 34, 1, 1.2], wide), 'left', x, y + 6, mut, bg, o); say(g, a, 'left', x, y + 76, ink, bg, o); }
+      y += s + 30; var rh = (H - 130 - y) / 3;
+      l.forEach(function (t, i) {
+        var mid = y + rh * i + rh / 2, n = cell(g, String(i + 1), 'number', [72, 60, 1, 1], 60), b = cell(g, t, 'point', [42, 28, 2, 1.2], MW - 84);
+        say(g, n, 'left', M, mid - n.h / 2, ink, bg, o); say(g, b, 'left', M + 84, mid - b.h / 2, ink, bg, o);
+      });
+      signature(g, d, 'left', M, ink, bg, o);
+    };
+  }
+  DR.move = { a: move(false), b: move(true) };
+  /** A question with A, B and C, and on the next slide the same three with the right one (marked with *) lit. */
+  function quiz(answer) {
+    return function (g, d, im, o) {
+      var ink = answer ? P : K, bg = answer ? K : P; if (answer) rect(g, 0, 0, W, H, K);
+      var y = top(g, d, o, ink, bg) + 54, l = points(d.f).slice(0, 3), rh = Math.min(260, (H - 130 - y) / Math.max(l.length, 1)), h = rh - 26;
+      l.forEach(function (t, i) {
+        var on = answer && /\*/.test(t), cy = y + rh * i, mid = cy + h / 2, back = on ? P : answer ? '#262624' : SOFT, col = on ? K : answer ? RULES.mutDark : K, b = cell(g, option(t), 'title', [58, 32, 2, 1.1], MW - 220 - (on ? 90 : 0)), n = cell(g, 'ABC'.charAt(i), 'number', [Math.min(110, h - 20), 40, 1, 1], 90);
+        rect(g, M, cy, MW, h, back, 24); say(g, n, 'left', M + 44, mid - n.h / 2, col, back, o); say(g, b, 'left', M + 160, mid - b.h / 2, col, back, o);
+        if (on) line(g, [[W - M - 104, mid + 2], [W - M - 78, mid + 30], [W - M - 34, mid - 30]], 15, K);
+      });
+      signature(g, d, 'left', M, ink, bg, o);
+    };
+  }
+  function option(t) { return t.replace(/\*/g, '').replace(/^\s*[a-c][.):]\s+/i, '').trim(); }
+  DR.quiz = { a: quiz(false), b: quiz(true) };
   /** One slide to save: a box to tick for every line. */
   DR.list.c = function (g, d, im, o) {
     var y = top(g, d, o) + 44, l = points(d.f).slice(0, 5), rh = (H - 130 - y) / Math.max(l.length, 1);
@@ -590,12 +683,16 @@ var SLIDES = (function () {
     },
   };
 
-  function look(d) { var k = d.tpl.slice(2), l = LOOKS[k]; return l.some(function (x) { return x[0] === d.look; }) ? d.look : l[0][0]; }
+  function look(d) {
+    var k = d.tpl.slice(2), l = LOOKS[k]; if (k === 'cut' && d.span) return 'abde'.charAt(('abcdef'.indexOf(d.look) > 2 ? 2 : 0) + (d.span.side === 'l' ? 1 : 0));   // the text stands away from the picture
+    return l.some(function (x) { return x[0] === d.look; }) ? d.look : l[0][0]; }
   /** One slide, 1080 × 1350, on a context that is already scaled. d = design with v: 2, plus kind, nama, no. */
   function draw(g, d, im, o) {
     o = o || {}; o.boxes = []; if ('letterSpacing' in g) g.letterSpacing = '0px';
     var f = d.f, l = look(d); rect(g, 0, 0, W, H, P); if (Array.isArray(im) && d.tpl + l !== 's-phonee') im = im[0] || null;
+    MARK = d.word && bare(d.word.w) ? { w: bare(d.word.w), k: d.word.k, done: false } : null;
     DR[d.tpl.slice(2)][l](g, d, im, o, function (k, r, w, fo) { return block(g, f[k] || (k === 'title' ? ' .' : ''), fo, r, w); });
+    MARK = null;
     return o;
   }
 
@@ -625,6 +722,6 @@ var SLIDES = (function () {
   }
   /** Dark slides get a light Story and the other way round. */
   function dark(d) { var l = LOOKS[d.tpl.slice(2)], k = look(d); return l.filter(function (x) { return x[0] === k; })[0][2] !== 'l'; }
-  return { RULES: RULES, LOOKS: LOOKS, draw: draw, story: story, storyText: storyText, bars: bars, glue: glue, words: words, plan: plan, look: look, points: points, dark: dark };
+  return { RULES: RULES, LOOKS: LOOKS, draw: draw, story: story, storyText: storyText, bars: bars, glue: glue, words: words, plan: plan, look: look, points: points, dark: dark, bare: bare };
 })();
 if (typeof module !== 'undefined') module.exports = SLIDES;
