@@ -547,6 +547,27 @@ else {
     clock.set(at('2027-02-20', '10:00')); assert.deepEqual((await owner('kontenBoot')).hasil.due, [], 'old posts are not asked for');
   });
 
+  test('hook library, simpler words, the sceptic and two captions (T-4063…T-4071)', async () => {
+    const ai = fakeAi({ [GEM(1)]: { tier: 'paid' } }, b => /mengganti istilah sulit/.test(b) ? '{"headline":"Otot membesar pelan","body":"Cukup 10 set seminggu untuk semua orang.","points":[]}'
+      : /coach senior yang skeptis/.test(b) ? '{"kritik":[{"kalimat":"Cukup 10 set","debat":"Aku 20 set tetap maju.","jawab":"Lebih dari 99 set percuma.","ubah":"Mulai dari 10 set dulu","riset":0}]}'
+      : /menulis caption/.test(b) ? '{"caption":"Otot perlu waktu buat tumbuh.\\n\\nMulai pelan-pelan saja dulu. Kamu sudah berapa lama?","pendek":"Otot perlu waktu. Semua orang pasti berhasil dalam sebulan.","cari":["otot"],"hashtags":"#gym"}'
+      : /pemeriksa fakta/.test(b) ? (n => JSON.stringify({ baris: n ? [{ n: Number(n[1]), klaim: true, bukti: '', janggal: false, ganti: 'Hasil tiap orang beda.' }] : [{ n: 1, klaim: false, bukti: '', janggal: false, ganti: '' }] }))(/(\d+)\. (?:Cukup 10 set seminggu|Semua orang pasti)/.exec(b)) : null);
+    const { owner, helper, raw, clock } = await setup({ ai }); await owner('kontenAiAdd', GEM(1));
+    const mk = (cid, hook, status) => owner('kontenSave', Object.assign({}, POST, { cid, title: 'T ' + cid, status, kind: 'coach', hook }));
+    const a = await mk('k1', 'Protein segunung itu boros', 'terbit'), b = await mk('k2', 'Kardio tiap hari?', 'terbit'); await mk('k3', 'kardio tiap hari', 'draf'); const c = await mk('k4', '', 'draf');
+    await owner('kontenMediaAdd', c.id, { data: PNG, design: { tpl: 's-title', f: { title: 'Judul slide satu' } } });
+    clock.set(at('2026-12-31', '10:00')); await owner('kontenResultSave', a.id, { instagram: { views: '1000', saves: '10' }, tiktok: { views: '500' } });
+    const l = await owner('kontenHooks');
+    assert.deepEqual([l[0].hook, l[0].got], ['Protein segunung itu boros', { views: 1500, saves: 10 }], 'a post with results first'); assert.equal(l.filter(x => /kardio/i.test(x.hook)).length, 1, 'the same hook once'); assert.ok(l.some(x => x.hook === 'Judul slide satu' && !x.got), 'the first slide stands in');
+    assert.match((await raw('kontenHooks', helper.tok)).error, /Hanya pemilik/);
+    const s = [{ layout: 'cut', headline: 'Hipertrofi itu pelan', body: 'Cukup 10 set per minggu untuk semua orang.', points: [] }], base = { id: b.id, kind: 'coach', title: 'Otot', slides: s, index: 0 };
+    const e = await owner('kontenAiWrite', 'mudah', base); assert.equal(e.headline, 'Otot membesar pelan'); assert.deepEqual([e.body, e.cek[0].f, e.cek[0].text], ['Cukup 10 set seminggu untuk semua orang.', 'body', 'Cukup 10 set seminggu untuk semua orang.'], 'a claim without proof is marked, not changed');
+    const k = await owner('kontenAiWrite', 'kritik', base); assert.deepEqual([k.points.length, k.points[0].answer, k.points[0].fix], [1, '', 'Mulai dari 10 set dulu']);
+    await assert.rejects(owner('kontenAiWrite', 'kritik', { kind: 'coach', title: 'x', slides: [] }), /Isi dulu/);
+    const w = await owner('kontenAiWrite', 'caption', { id: b.id, kind: 'coach', idea: 'otot' }); assert.match(w.short, /^Otot perlu waktu\./); assert.deepEqual([w.marks.map(x => x.text), w.cari], [['Semua orang pasti berhasil dalam sebulan.'], ['otot']], 'the short one is checked too');
+    await owner('kontenDelete', c.id);
+  });
+
   test('tables: row level security on, nothing granted to anon', async () => {
     await setup();
     const r = await sql`select relname, relrowsecurity from pg_class where relname like 'hq_content%' and relkind = 'r' and relnamespace = ${SCH}::regnamespace order by relname`;

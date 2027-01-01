@@ -163,12 +163,12 @@ Tulis dulu alurnya dalam TEPAT 3 kalimat biasa, seperti menjelaskan ke teman:
 1. yang orang kira, 2. yang sebenarnya, 3. yang sebaiknya dilakukan.
 Kalimat 2 harus menjawab kalimat 1, kalimat 3 harus lahir dari kalimat 2. Satu topik saja. Maksimal 18 kata per kalimat.
 Lalu tulis 3 hook ${th ? '(kalimat pertama Threads, maksimal 12 kata)' : '(judul slide 1, 2–6 kata, tidak pernah lebih)'} untuk alur itu, dengan gaya: ${ok.map(k => '"' + k + '" = ' + HOOKS[k]).join('; ')}.
-${ok.length === 3 ? 'Satu hook per gaya.' : 'Pakai tiap gaya itu minimal sekali. Jangan pakai gaya lain.'} Hook tidak boleh menjanjikan lebih dari isi alurnya.
+${ok.length === 3 ? 'Satu hook per gaya.' : 'Pakai tiap gaya itu minimal sekali. Jangan pakai gaya lain.'} Hook tidak boleh menjanjikan lebih dari isi alurnya.${p.pattern ? '\nPola yang penulis pilih, dari post lamanya: "' + p.pattern + '". Tiap hook meniru POLANYA saja: cara membuka, susunan dan iramanya. Jangan ulangi topik, klaim, angka atau kata kuncinya.' : ''}
 Balas: {"alur":["...","...","..."],"hook":[{"gaya":"tanya","teks":"..."}]}` };
 }
 /** → {story, hooks: [{style, text}]}. A style that may not be used, a number nobody gave and a hook that is too long are left out. */
 function parseStory(text, p) {
-  const j = parseJson(text), story = (j && Array.isArray(j.alur) ? j.alur : []).map(x => clip(x, 200).replace(/^\d[.)]\s*/, '')).filter(Boolean).slice(0, 3), ok = hookStyles(p), max = p.what === 'threads' ? 14 : TITLE_WORDS, seen = Object.fromEntries((p.best || []).map(x => [Su.flat(x), 1])), own = [p.answers, p.notes, p.idea, p.title].filter(Boolean).join('\n') + (isCoach(p) ? '' : '\n' + PRODUCT);
+  const j = parseJson(text), story = (j && Array.isArray(j.alur) ? j.alur : []).map(x => clip(x, 200).replace(/^\d[.)]\s*/, '')).filter(Boolean).slice(0, 3), ok = hookStyles(p), max = p.what === 'threads' ? 14 : TITLE_WORDS, seen = Object.fromEntries((p.best || []).concat(p.pattern || []).map(x => [Su.flat(x), 1])), own = [p.answers, p.notes, p.idea, p.title].filter(Boolean).join('\n') + (isCoach(p) ? '' : '\n' + PRODUCT);
   const hooks = (j && Array.isArray(j.hook) ? j.hook : []).map(x => ({ style: x && x.gaya, text: calm(clip(x && x.teks, 90)).replace(/^["“]|["”]$/g, '') }))
     .filter(x => x.text && ok.indexOf(x.style) > -1 && wordsIn(x.text) <= max && !seen[Su.flat(x.text)] && (seen[Su.flat(x.text)] = 1) && !Rs.unsupported(x.text, picked(p), own).length).slice(0, 3);
   return story.length === 3 && hooks.length ? { story: story.join('\n'), hooks } : null;
@@ -241,8 +241,11 @@ Balas: {"title":"judul post 2-5 kata","slides":[{"layout":"title","headline":"..
 }
 const about = p => 'Judul: ' + (p.title || '-') + '\nIde: ' + (p.idea || p.title || '-') + '\n' + extra(p);
 function captionPrompt(p) {
-  return { system: sys(p, 'Kamu menulis caption Instagram dan TikTok untuk ' + who(p) + '.'), json: true, maxTokens: 1500,
-    prompt: about(p) + (p.slides && p.slides.length ? 'Isi slide:\n' + slideList(p.slides) + '\n' : '') + '\nTulis caption sesuai aturan gaya. ' + (p.hook && !(p.slides && p.slides.length) ? 'Baris pertama persis: "' + p.hook + '". ' : '') + (isCoach(p) ? 'Akhiri dengan satu pertanyaan ke pembaca.' : 'Akhiri dengan CTA.') + ' Hashtag dipisah, maksimal 5.\nBalas: {"caption":"...","hashtags":"#satu #dua"}' };
+  return { system: sys(p, 'Kamu menulis caption Instagram dan TikTok untuk ' + who(p) + '.'), json: true, maxTokens: 1900,
+    prompt: about(p) + (p.slides && p.slides.length ? 'Isi slide:\n' + slideList(p.slides) + '\n' : '') + '\nTulis caption sesuai aturan gaya. ' + (p.hook && !(p.slides && p.slides.length) ? 'Baris pertama persis: "' + p.hook + '". ' : '') + (isCoach(p) ? 'Akhiri dengan satu pertanyaan ke pembaca.' : 'Akhiri dengan CTA.') + ` Hashtag dipisah, maksimal 5.
+- cari: 2–3 frasa (1–4 kata) yang benar-benar diketik orang Indonesia di kolom cari untuk topik ini, misal "latihan perut pemula". Pakai tiap frasa SATU kali di dalam kalimat caption, yang paling penting di dua kalimat pertama, dan kalimatnya tetap wajar. Jangan menumpuk kata kunci.
+- pendek: versi pendek dari caption yang sama, 2 kalimat, maksimal 30 kata, tanpa klaim atau angka baru, tanpa hashtag.
+Balas: {"caption":"...","pendek":"...","cari":["...","..."],"hashtags":"#satu #dua"}` };
 }
 function threadsPrompt(p) {
   return { system: sys(p, 'Kamu menulis post Threads untuk ' + who(p) + '.'), json: true, maxTokens: 900,
@@ -489,7 +492,9 @@ function parseCaption(text) {
   if (!caption) return null;
   const seen = {};
   const list = (tags.match(/#?[\p{L}\p{N}_]+/gu) || []).map(t => '#' + t.replace(/^#/, '')).filter(t => { const k = t.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; });
-  return { caption, hashtags: list.slice(0, 5).join(' ') };
+  // The short version and the search words are extras: without them (an older answer) the caption is the same as before.
+  const short = block(j.pendek, 600).replace(/(?:\s*#[\p{L}\p{N}_]+)+$/u, '').trim(), flat = ' ' + Su.flat(caption) + ' ', cari = (Array.isArray(j.cari) ? j.cari : []).map(x => clip(x, 40).toLowerCase()).filter((x, i, l) => x && flat.indexOf(' ' + Su.flat(x) + ' ') > -1 && l.indexOf(x) === i).slice(0, 3);
+  return Object.assign({ caption, hashtags: list.slice(0, 5).join(' ') }, short && wordsIn(short) <= 45 && short.length < caption.length ? { short } : null, cari.length ? { cari } : null);
 }
 /** → {threads, alts?: other first sentences, reply?} */
 function parseThreads(text) {
@@ -553,4 +558,44 @@ function styleCheck(style, p) {
   return factCheck(p).concat(out, Su.voiceCheck(p.voices, { caption, threads: p.threads, slides: Su.slideTexts(p.slides) }));
 }
 
-module.exports = { Fo, La, Fk, POINTS, ALL, linesOf, seriesPrompt, parseSeries, HOOKS, minePrompt, parseMine, hookStyles, anglePrompt, parseAngles, paperHand, storyPrompt, parseStory, putHook, provenBy, putMarks, Su, unproven, appLine, bodyClaim, TITLE_WORDS, longTitles, shortPrompt, shorten, parseTitles, editPrompt, parseEdit, judge, slideLines, editSlides, sentences, editText, PILLAR, LAYOUTS, KIND, COACH_STYLE, searchPrompt, pickPrompt, readPrompt, askPrompt, parseSearch, parsePick, parseAsk, factCheck, EMOJI, PANJANG, cleanStyle, styleText, listOf, carouselPrompt, captionPrompt, threadsPrompt, slidePrompt, stylePrompt, parseJson, parseCarousel, parseSlide, parseCaption, parseThreads, parseStyle, styleCheck };
+
+// ── Simpler words (T-4064): one slide, the same meaning and numbers, for somebody who just started ──
+function easyPrompt(p) {
+  const s = p.slides[p.index];
+  return { system: sys(p, 'Kamu mengganti istilah sulit di satu slide supaya pemula langsung paham.'), json: true, maxTokens: 500, prompt: 'Judul post: ' + (p.title || '-') + `
+Slide ini:
+${JSON.stringify({ headline: s.headline, body: s.body, points: s.points })}
+
+Ganti hanya istilah gym atau ilmiah yang tidak dipakai orang di obrolan sehari-hari (misal RIR, hipertrofi, deload, defisit, volume latihan) dengan kata sehari-hari. Kata yang sudah mudah jangan disentuh.
+Artinya, angkanya, satuannya dan nama sumbernya tetap sama persis. Jangan tambah isi. headline maksimal 6 kata, body maksimal 20 kata, jumlah points, urutannya dan tanda ":" "|" "→" "*" di dalamnya tetap.
+Sudah mudah semua: kembalikan teksnya apa adanya.
+Balas: {"headline":"...","body":"...","points":[]}` };
+}
+const sums = t => Rs.numbers(String(t || ''), 'id').slice().sort().join(' '), signs = t => (String(t).match(/[:|→*]/g) || []).join('');
+/** → {headline, body, points}: a field that lost a number, its shape or its size keeps the words it had. */
+function parseEasy(text, s) {
+  const j = parseJson(text); if (!j || typeof j !== 'object' || Array.isArray(j)) return null;
+  const fit = (to, was, max) => (to && was && sums(to) === sums(was) && wordsIn(to) <= Math.max(max, wordsIn(was)) ? to : was);
+  const old = s.points || [], l = (Array.isArray(j.points) ? j.points : []).map(x => clip(x, 90)), fixed = s.layout === 'vs' || s.layout === 'chat';
+  const points = l.length !== old.length ? old : old.map((x, i) => (signs(l[i]) !== signs(x) || (fixed && half(l[i])[1] !== half(x)[1]) ? x : fit(l[i], x, s.layout === 'chat' ? 9 : TITLE_WORDS)));
+  return { headline: s.layout === 'number' ? s.headline : fit(calm(clip(j.headline, 90)), s.headline, TITLE_WORDS), body: fit(clip(j.body, 180), s.body, 20), points };
+}
+
+// ── The sceptic (T-4070): what people will argue with, answered from the post's own papers ──
+function doubtPrompt(p) {
+  return { system: sys(p, 'Kamu coach senior yang skeptis dan membaca post orang lain sebelum tayang.'), json: true, maxTokens: 1200, prompt: about(p) + (p.slides.length ? 'Isi slide:\n' + slideList(p.slides) + '\n' : '') + (p.caption ? 'Caption:\n' + p.caption + '\n' : '') + (p.threads ? 'Threads:\n' + p.threads + '\n' : '') + `
+Cari 2–3 hal di post ini yang paling mungkin didebat orang di komentar: klaim yang terlalu umum, pengecualian yang tidak disebut, atau angka yang bisa disalahpahami. Jangan cari-cari soal gaya bahasa.
+- kalimat: salin kalimat dari post yang dipersoalkan, maksimal 15 kata.
+- debat: bantahannya seperti orang menulis komentar, maksimal 20 kata.
+- jawab: jawaban penulis, maksimal 35 kata, HANYA dari ${isCoach(p) ? 'Riset' : 'Riset, Daftar fitur dan Catatan'} di atas. Tidak ada dasarnya di situ: "".
+- ubah: kalimat pengganti yang lebih aman, sama pendeknya, tanpa klaim atau angka baru.
+- riset: nomor Riset yang dipakai di jawab, 0 kalau tidak ada.
+Balas: {"kritik":[{"kalimat":"...","debat":"...","jawab":"...","ubah":"...","riset":0}]}` };
+}
+/** → [{line, doubt, answer, fix, by}]. An answer or a fix with a number that is in no paper is left out. */
+function parseDoubt(text, p) {
+  const j = parseJson(text), src = picked(p), own = [p.notes, p.answers].filter(Boolean).join('\n') + (isCoach(p) ? '' : '\n' + PRODUCT), mine = slideList(p.slides) + '\n' + (p.caption || '') + '\n' + (p.threads || ''), ok = (t, more) => (t && !Rs.unsupported(t, src, own + (more || '')).length ? t : '');
+  const l = (j && Array.isArray(j.kritik) ? j.kritik : []).map(x => { const n = src[Math.round(Number(x && x.riset)) - 1], answer = ok(clip(x && x.jawab, 300)); return { line: clip(x && x.kalimat, 160), doubt: clip(x && x.debat, 200), answer, fix: ok(clip(x && x.ubah, 200), '\n' + mine), by: answer && n ? Rs.short(n) : '' }; }).filter(x => x.doubt).slice(0, 3);
+  return l.length ? l : null;
+}
+module.exports = { easyPrompt, parseEasy, doubtPrompt, parseDoubt, sums, Fo, La, Fk, POINTS, ALL, linesOf, seriesPrompt, parseSeries, HOOKS, minePrompt, parseMine, hookStyles, anglePrompt, parseAngles, paperHand, storyPrompt, parseStory, putHook, provenBy, putMarks, Su, unproven, appLine, bodyClaim, TITLE_WORDS, longTitles, shortPrompt, shorten, parseTitles, editPrompt, parseEdit, judge, slideLines, editSlides, sentences, editText, PILLAR, LAYOUTS, KIND, COACH_STYLE, searchPrompt, pickPrompt, readPrompt, askPrompt, parseSearch, parsePick, parseAsk, factCheck, EMOJI, PANJANG, cleanStyle, styleText, listOf, carouselPrompt, captionPrompt, threadsPrompt, slidePrompt, stylePrompt, parseJson, parseCarousel, parseSlide, parseCaption, parseThreads, parseStyle, styleCheck };

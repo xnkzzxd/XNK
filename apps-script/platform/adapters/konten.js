@@ -20,7 +20,7 @@ const MAX_BODY = 9000000, MAX_FILE = 4 * 1024 * 1024, MAX_TEXT = 40000;
 const LATE_MS = 3 * 3600e3;             // a reminder that could not be sent on time still goes out within 3 hours
 const OWNER_ONLY = ['kontenApprove', 'kontenDelete', 'kontenPushSave', 'kontenPushRemove', 'kontenPushTest', 'kontenScreenRemove',
   'kontenAiInfo', 'kontenAiAdd', 'kontenAiCheck', 'kontenAiRemove', 'kontenAiModel', 'kontenAiStep', 'kontenAiAuto', 'kontenStyleSave', 'kontenPicRemove', 'kontenPicSave', 'kontenPaperRemove',
-  'kontenVoice', 'kontenVoiceAdd', 'kontenVoiceSet', 'kontenVoiceRemove', 'kontenUnmark', 'kontenResult', 'kontenResultSave', 'kontenResultSkip', 'kontenFormulaSave', 'kontenFormulaRemove'];
+  'kontenVoice', 'kontenVoiceAdd', 'kontenVoiceSet', 'kontenVoiceRemove', 'kontenUnmark', 'kontenResult', 'kontenResultSave', 'kontenResultSkip', 'kontenFormulaSave', 'kontenFormulaRemove', 'kontenHooks'];
 const BIG = ['kontenMediaAdd', 'kontenScreenAdd', 'kontenPicAdd'];   // calls that carry a picture
 const MAX_SCREENS = 120, MAX_PICS = 600, MAX_PAPERS = 600, MAX_SOURCES = 6, MAX_VOICE = 400, MAX_LESSONS = 60, AI_PER_HOUR = 150, MAX_WEB = 12 * 1024 * 1024;
 const HOST_OK = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
@@ -237,6 +237,14 @@ function createKonten(o) {
       await tx`insert into hq_content_results ${tx(rows, 'post_id', 'net', 'at', ...RESULT_COLS)}`;
     });
     return results();
+  }
+  /** Every hook of the owner's posts (T-4063), with the numbers that were typed in. Posts with results first, then the newest. */
+  async function hooks() {
+    const rows = await sql`select c.id, c.title, c.hook, c.hook_style, c.kind, c.status, c.posted_at, (select coalesce(m.design->'f'->>'title', m.design->>'title') from hq_content_media m where m.content_id = c.id order by m.pos, m.created_at limit 1) as cover,
+      (select json_agg(r.*) from hq_content_results r where r.post_id = c.id) as rows from hq_content c order by c.posted_at desc nulls last, c.id desc limit 600`, seen = {};
+    return rows.map(r => ({ id: Number(r.id), title: r.title, hook: clip(r.hook || r.cover, 120).replace(/\s+/g, ' '), style: r.hook_style, kind: r.kind, status: r.status,
+      got: r.rows && r.status === 'terbit' ? Object.fromEntries(RESULT_COLS.map(k => [k, r.rows.filter(x => x[k] != null).map(x => Number(x[k]))]).filter(x => x[1].length).map(x => [x[0], x[1].reduce((a, b) => a + b, 0)])) : null }))
+      .filter(x => x.hook).sort((a, b) => (b.got ? 1 : 0) - (a.got ? 1 : 0)).filter(x => { const k = x.kind + Wr.Su.flat(x.hook); return seen[k] ? false : (seen[k] = 1); }).slice(0, 200);
   }
   async function resultSkip(role, id) { await sql`update hq_content set no_result = true where id = ${need(id)}`; return results(); }
   /** Hooks that did better than usual, for the AI to look at. Only the same kind of post. */
@@ -490,7 +498,7 @@ function createKonten(o) {
     p = p && typeof p === 'object' ? p : {};
     const t0 = Date.now(), kind = R.KINDS[p.kind] ? p.kind : 'xnk';
     const style = Wr.cleanStyle(await setting(kind === 'coach' ? 'style_coach' : 'style') || (kind === 'coach' ? Wr.COACH_STYLE : null));
-    const q = { kind, title: clip(p.title, 120), idea: clip(p.idea, 600), pillar: clip(p.pillar, 20), notes: '', answers: clip(p.answers, 1500), story: clip(p.story, 700), hook: clip(p.hook, 120), what: clip(p.what, 10), sources: [], caption: clip(p.caption, 6000), threads: clip(p.threads, 2000), voices: [], hint: clip(p.hint, 200), count: p.count, index: Number(p.index) || 0, style: Wr.styleText(Object.assign({}, style, { contoh: '' })) };
+    const q = { kind, title: clip(p.title, 120), idea: clip(p.idea, 600), pillar: clip(p.pillar, 20), notes: '', answers: clip(p.answers, 1500), story: clip(p.story, 700), hook: clip(p.hook, 120), pattern: clip(p.pattern, 120), what: clip(p.what, 10), sources: [], caption: clip(p.caption, 6000), threads: clip(p.threads, 2000), voices: [], hint: clip(p.hint, 200), count: p.count, index: Number(p.index) || 0, style: Wr.styleText(Object.assign({}, style, { contoh: '' })) };
     q.slides = Array.isArray(p.slides) ? p.slides.slice(0, R.MAX_MEDIA).map(s => ({ layout: clip(s && s.layout, 10), look: clip(s && s.look, 2), headline: clip(s && s.headline, 120), hand: clip(s && s.hand, 60), body: clip(s && s.body, 200), joke: clip(s && s.joke, 60), source: clip(s && s.source, 160), points: (s && Array.isArray(s.points) ? s.points : []).map(x => clip(x, 90)).filter(Boolean).slice(0, 6) })) : p.id ? await slidesOf(p.id) : [];
     if (p.id) {   // facts the owner wrote down, and the checked papers: read here, the page's own copy is ignored
       const r = (await sql`select id, kind, title, notes, sources, origin from hq_content where id = ${need(p.id)}`)[0] || {};
@@ -513,6 +521,21 @@ function createKonten(o) {
       Wr.putMarks([s], marks); await wrote(p.id, { slides: Su.slideTexts([s]).concat(marks.map(x => x.safe).filter(Boolean)) });
       return found.failed ? Object.assign(s, { issues: [UNCHECKED] }) : s;
     }
+    if (step === 'mudah') {   // T-4064: nothing is saved here, the page shows before and after
+      const s = q.slides[q.index]; if (!s) throw new Error('Slide tidak ditemukan.');
+      const e = Object.assign({}, s, await ask('carousel', Wr.easyPrompt(q), x => Wr.parseEasy(x, s), t0)), old = Wr.slideLines([s]).map(x => x.text), l = Wr.slideLines([e]).filter(x => old.indexOf(x.text) < 0), same = e.headline === s.headline && e.body === s.body && e.points.join('\n') === s.points.join('\n');
+      if (same) return { same: true };
+      const found = await editor(q, l.map(x => x.text), t0);
+      found.forEach((x, i) => { if (Wr.sums(x.to) !== Wr.sums(l[i].text)) x.to = ''; });   // the editor may not lose a number either
+      Wr.putMarks([e], Wr.editSlides([e], l, found)); await wrote(p.id, { slides: Su.slideTexts([e]) });
+      return { headline: e.headline, body: e.body, points: e.points, cek: e.cek || [], issues: found.failed ? [UNCHECKED] : [] };
+    }
+    if (step === 'kritik') {   // T-4070: only read, never changed
+      if (!q.slides.length && !q.caption && !q.threads) throw new Error('Isi dulu slide atau caption-nya.');
+      const l = await ask('carousel', Wr.doubtPrompt(q), x => Wr.parseDoubt(x, q), t0), say = l.reduce((m, x) => m.concat([x.answer, x.fix].filter(Boolean)), []), found = await editor(q, say, t0);
+      const fine = t => (t && !found[say.indexOf(t)].bad ? t : '');
+      return { points: l.map(x => Object.assign(x, { answer: fine(x.answer), fix: fine(x.fix) }, fine(x.answer) ? null : { by: '' })), issues: found.failed ? [UNCHECKED] : [] };
+    }
     if (step === 'sudut' || step === 'cerita') q.best = await bestHooks(kind);
     if (step === 'sudut') {
       q.papers = Wr.paperHand(await library(false), q.idea || q.title, Date.now()); q.said = Su.said(q.voices, q);
@@ -530,9 +553,11 @@ function createKonten(o) {
     if (step === 'cerita') return ask('carousel', Wr.storyPrompt(q), x => Wr.parseStory(x, q), t0);
     if (step === 'ask') return ask('caption', Wr.askPrompt(q), Wr.parseAsk, t0);
     if (step === 'caption') {
-      const c = await ask('caption', Wr.captionPrompt(q), Wr.parseCaption, t0), l = Wr.sentences(withRefs(c.caption, [])), found = await editor(q, l, t0), e = Wr.editText(c.caption, l, found); c.caption = e.text;
-      await wrote(p.id, { caption: [c.caption].concat(e.marks.map(x => x.safe)).filter(Boolean).join('\n') });
-      return Object.assign(c, { caption: withRefs(c.caption, q.sources), marks: await setMarks(p.id, 'caption', e.marks), issues: left(found, Object.assign({}, q, { slides: [], threads: '', caption: c.caption })) });
+      const c = await ask('caption', Wr.captionPrompt(q), Wr.parseCaption, t0), l = Wr.sentences(withRefs(c.caption, [])), k = Wr.sentences(c.short), found = await editor(q, l.concat(k), t0);   // both versions in one reading
+      const e = Wr.editText(c.caption, l, found), e2 = Wr.editText(c.short || '', k, found.slice(l.length)), marks = e.marks.concat(e2.marks.filter(x => !e.marks.some(y => y.text === x.text)));
+      c.caption = e.text; if (c.short) c.short = e2.text;
+      await wrote(p.id, { caption: [c.caption, c.short].concat(marks.map(x => x.safe)).filter(Boolean).join('\n') });
+      return Object.assign(c, { caption: withRefs(c.caption, q.sources), marks: await setMarks(p.id, 'caption', marks), issues: left(found, Object.assign({}, q, { slides: [], threads: '', caption: c.caption })) }, c.short ? { short: withRefs(c.short, q.sources) } : null);
     }
     if (step === 'threads') {
       const c = await ask('threads', Wr.threadsPrompt(q), Wr.parseThreads, t0), l = Wr.sentences(c.threads), more = (c.alts || []).concat(c.reply || []), found = await editor(q, l.concat(more), t0), e = Wr.editText(c.threads, l, found); c.threads = e.text;
@@ -854,7 +879,7 @@ function createKonten(o) {
     kontenPics: pics, kontenPicGet: picGet, kontenPicAdd: picAdd, kontenOops: oops, kontenPicUrl: picUrl, kontenPicSave: picSave, kontenPicRemove: picRemove, kontenRiset: riset, kontenSource: sourcePick,
     kontenPapers: papers, kontenPaperNew: paperNew, kontenPaperRemove: paperRemove, kontenPaperUse: paperUse,
     kontenVoice: voice, kontenVoiceAdd: voiceAdd, kontenVoiceSet: voiceSet, kontenVoiceRemove: voiceRemove,
-    kontenResult: resultGet, kontenResultSave: resultSave, kontenResultSkip: resultSkip,
+    kontenResult: resultGet, kontenResultSave: resultSave, kontenResultSkip: resultSkip, kontenHooks: hooks,
     kontenAiWrite: aiWrite, kontenUnmark: unmark, kontenAiInfo: aiInfo, kontenAiAdd: thenInfo(k => engine().add(k)), kontenAiCheck: thenInfo(id => engine().recheck(keyId(id))), kontenAiRemove: thenInfo(id => engine().remove(keyId(id))),
     kontenAiModel: thenInfo((id, m) => engine().setModel(keyId(id), String(m || ''))), kontenAiStep: thenInfo(aiStep), kontenAiAuto: thenInfo(aiAuto), kontenStyleSave: styleSave,
     kontenPushSave: pushSave, kontenPushRemove: pushRemove, kontenPushTest: pushTest,
