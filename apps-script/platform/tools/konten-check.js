@@ -61,7 +61,9 @@ async function run() {
     page.on('request', (r) => { if (r.method() === 'POST') calls.push(JSON.parse(r.postData()).fn); });
     const vis = s => page.locator(s + ':visible').last(), tap = s => vis(s).click(), sheet = s => page.locator('#layers > .sheet').last().locator(s);
     const idle = () => page.waitForFunction(() => !localStorage.getItem('xnkkonten:queue') && !document.querySelector('.pics .up'));
-    const shot = async (name) => { await page.waitForTimeout(300); for (const x of await page.evaluate(audit)) problems.push(tag + ' ' + name + ': ' + x); await page.screenshot({ path: path.join(OUT, tag + '-' + name + '.png') }); };
+    // A sheet opens with a short scale, and on a slow machine that is still running after 300 ms: a 44 px button then measures 43.
+    const still = () => page.evaluate(() => Promise.race([Promise.all(document.getAnimations().filter(x => x.effect && isFinite(x.effect.getComputedTiming().endTime)).map(x => x.finished.catch(() => 0))), new Promise(r => setTimeout(r, 3000))]).then(() => 0));
+    const shot = async (name) => { await page.waitForTimeout(300); await still(); for (const x of await page.evaluate(audit)) problems.push(tag + ' ' + name + ': ' + x); await page.screenshot({ path: path.join(OUT, tag + '-' + name + '.png') }); };
     try {
       await page.goto(D.url); await shot('0-masuk');
       await page.fill('#pin', '1'); await tap('#login-go'); await page.waitForFunction(() => /PIN salah/.test(document.getElementById('login-err').textContent));
