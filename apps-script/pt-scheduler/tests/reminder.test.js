@@ -318,10 +318,13 @@ test('a saved template is used for the client text, and the default is stored as
   assert.equal(env.props.RMD_TPL_PR, '{nama}, PR-mu: {pr} 🙏');
   assert.equal(s.reminder.jobs.pr.tpl, '{nama}, PR-mu: {pr} 🙏');
   assert.ok(s.reminder.jobs.pr.tplDefault.startsWith('Halo Kak {nama}'));
-  env.callRaw('sendPrDigest_', ctx(env));   // pr uses the daily variations (owner's choice), not the saved template
-  assert.ok(!waText(buttons(env)[0]).includes('PR-mu') && waText(buttons(env)[0]).includes('• Latihan (telat, tenggat 28/9)'));
+  env.callRaw('sendPrDigest_', ctx(env));   // the coach's own message wins over the daily variations (T-3508)
+  assert.match(waText(buttons(env)[0]), /^Ani, PR-mu: • Latihan \(telat, tenggat 28\/9\) 🙏$/);
   save(s.reminder.jobs.pr.tplDefault);
   assert.equal(env.props.RMD_TPL_PR, undefined);
+  env.fetches.length = 0;
+  env.callRaw('sendPrDigest_', ctx(env));   // restored: the daily variations again
+  assert.ok(!waText(buttons(env)[0]).includes('PR-mu') && waText(buttons(env)[0]).includes('• Latihan (telat, tenggat 28/9)'));
   save('{nama} lagi');
   save('');
   assert.equal(env.props.RMD_TPL_PR, undefined);
@@ -490,4 +493,47 @@ test('getAppSettings carries a preview equal to previewReminderText for every te
   });
   assert.ok(n >= 10, 'expected the template jobs to have previews');
   assert.match(jobs['sesi-besok'].preview, /sampai jumpa jam 07:00 ya\.$/);   // template tersimpan, bukan bawaan
+});
+
+// T-3508: pesan buatan coach menang atas variasi harian.
+test('own message wins for all six varied types, in every condition except a used-up package', () => {
+  const env = seededEnv();
+  const types = [...runInContext('RMD_VARIASI_JENIS', env.context)];
+  types.forEach(j => { env.props['RMD_TPL_' + env.call('_rmdJobKey_', j)] = 'Pesan ' + j + ' {nama}'; });
+  const pool = env.callRaw('_rmdVariantPool_');
+  const v = (j, iso, opts) => env.callRaw('_rmdVariant_', pool, j, iso, '6281', opts || {});
+  ['2026-10-01', '2026-10-04', '2027-02-20'].forEach(iso => types.forEach(j => {   // weekday, Sunday, Ramadan
+    assert.equal(v(j, iso), 'Pesan ' + j + ' {nama}');
+    assert.equal(v(j, iso, { banyak: true, cek: true, baruHari: 2, sesi: 'latihan', profil: { pantang: ['telur'] } }), 'Pesan ' + j + ' {nama}');
+  }));
+  const habis = v('booking-minggu', '2026-10-01', { habis: true });
+  assert.ok(habis && !habis.startsWith('Pesan '), habis);
+});
+
+test('saving a new message rewrites today\'s unsent links only: no new push, no side effects, sent ones stay', () => {
+  const env = seededEnv();
+  const token = env.adminToken();
+  const today = env.call('_todayWib_');
+  const next = new Date(Date.parse(today + 'T00:00:00+07:00') + 86400000 + 7 * 3600000).toISOString();
+  env.ss.seed('Schedules', [SCHEDULE_HEADERS, sched('S1', 'PT-A', 'Ani Anggraini', '6281111111111', next), sched('S2', 'PT-B', 'Budi', '081222222222', next)]);
+  const slot = today + 'T19';
+  runInContext('_rmdCurJob_ = ' + JSON.stringify({ jenis: 'sesi-besok', slot }), env.context);
+  env.callRaw('sendSesiBesokDigest_', { slot, now: runInContext('new Date()', env.context) });
+  runInContext('_rmdCurJob_ = null', env.context);
+  const list = () => JSON.parse(JSON.stringify(env.call('getNotifCenter', token).pengingat));
+  const before = list();
+  assert.equal(before.length, 1);
+  assert.equal(before[0].items.length, 2);
+  env.call('markReminderSent', token, before[0].id, 0, true);
+  env.fetches.length = 0;
+  env.call('updateAppSettings', token, { reminder: { jobs: { 'sesi-besok': { tpl: 'Hi {nama}, tomorrow at {jam}' } } } });
+  const after = list();
+  assert.equal(after.length, 1);
+  assert.equal(after[0].items[0].u, before[0].items[0].u, 'already sent: unchanged');
+  assert.match(waText({ url: after[0].items[1].u }), /^Hi \S+, tomorrow at 07:00$/);
+  assert.deepEqual(after[0].items.map(x => x.sent), [true, false]);
+  assert.equal(env.fetches.length, 0, 'nothing is sent again');
+  assert.equal(runInContext('_rmdCurJob_', env.context), null);
+  env.call('updateAppSettings', token, { reminder: { jobs: { 'sesi-besok': { tpl: 'Hi {nama}, tomorrow at {jam}' } } } });
+  assert.deepEqual(list(), after, 'same message: nothing changes');
 });

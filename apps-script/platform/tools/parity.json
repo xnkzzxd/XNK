@@ -204,6 +204,10 @@
       "v": "ok",
       "note": "Fase AL Wave 3: the saved reminder list pushes the coach (`_notifLogDigest_` → `_pushEvent_`); `_pushKick_` is a no-op on the engine, which sends push itself."
     },
+    "updateAppSettings": {
+      "v": "ok",
+      "note": "T-3508: saving a reminder message recomputes the texts of today's saved lists; static analysis reaches Telegram and push through the digest, which stops before sending while `_rmdCurJob_.rewrite` is set."
+    },
     "sendReminderTest": {
       "v": "ok",
       "note": "Telegram-only test (skips on the engine); static analysis reaches `_pushEvent_` through the digest, which saves nothing without a running tick job."

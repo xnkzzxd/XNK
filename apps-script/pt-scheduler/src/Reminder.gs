@@ -732,10 +732,13 @@ var MEMBER_REMIND_OFF_COL = 16;                            // Kolom P (1-based)
 var MEMBER_REMIND_OFF_HEADER = 'Pengingat Nonaktif';
 var RMD_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
-/** Template aktif untuk satu jenis: properti RMD_TPL_<JENIS> bila diisi, kalau tidak bawaan. */
+/** Pesan buatan coach untuk satu jenis (properti RMD_TPL_<JENIS>), atau '' bila memakai bawaan. */
+function _rmdOwnTpl_(jenis) {
+  return String(PropertiesService.getScriptProperties().getProperty('RMD_TPL_' + _rmdJobKey_(jenis)) || '').trim();
+}
+/** Template aktif untuk satu jenis: pesan buatan coach bila ada, kalau tidak bawaan. */
 function _rmdTemplate_(jenis) {
-  var custom = String(PropertiesService.getScriptProperties().getProperty('RMD_TPL_' + _rmdJobKey_(jenis)) || '').trim();
-  return custom || RMD_TPL_DEFAULT[jenis] || '';
+  return _rmdOwnTpl_(jenis) || RMD_TPL_DEFAULT[jenis] || '';
 }
 
 /** Murni: isi placeholder {nama}… lalu rapikan spasi. Placeholder tak dikenal dibiarkan apa adanya. */
@@ -831,6 +834,7 @@ function _rmdDigestMessage_(title, dateLabel, items, noPhoneNames) {
 function _rmdSendDigest_(title, dateLabel, items, noPhoneNames) {
   if (!items.length) { Logger.log(title + ': tidak ada penerima, tidak ada yang dikirim.'); return true; }
   items = _rmdEnItems_(_rmdCurJob_ && _rmdCurJob_.jenis, items);   // Fase AM: klien 'en' mendapat teks Inggris (W13)
+  if (_rmdCurJob_ && _rmdCurJob_.rewrite) { _rmdCurJob_.items = items; return false; }   // T-3508: hanya menghitung ulang teks (_notifRewriteDigests_)
   var m = _rmdDigestMessage_(title, dateLabel, items, noPhoneNames);
   // Fase AL Wave 3: daftar ini juga disimpan untuk "Kirim pengingat" di panel (+ push ke coach).
   var saved = false;

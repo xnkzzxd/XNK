@@ -27,6 +27,7 @@
     return d ? d.pengingat.filter(function (p) { return p.date === t; }).reduce(function (s, p) { return s + p.items.filter(function (x) { return !x.sent; }).length; }, 0) : 0;
   }
 
+  window.nbStale = function () { nb.at = 0; };   // pesan pengingat baru disimpan: daftar hari ini dimuat ulang saat dibuka (T-3508)
   window.nbLoad = function (force) {
     if (!force && nb.data && Date.now() - nb.at < 60e3) return Promise.resolve(nb.data);
     if (nb.loading) return nb.loading;

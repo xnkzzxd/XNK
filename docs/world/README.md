@@ -25,7 +25,7 @@ The Indonesian build stays byte for byte the same (tested), and every new settin
 | W10 | Support abroad: English help pages + a support email, answered within a day. |
 | W11 | One Supabase region now; a second region later. |
 | W12 | Go-live: open publicly at once when built (no pilot). |
-| W13 | Client-facing texts: one built-in polite English set; coaches can't edit it (for now). |
+| W13 | Client-facing texts: one built-in polite English set; since T-3508 a coach's own message replaces it. |
 | W14 | Nutrition: an open global food database beside the Indonesian list. |
 | W15 | No tax handling on invoices. |
 | W16 | Clients pay foreign coaches through free-text pay info (bank / PayPal / Revolut …), same proof upload + Terima/Tolak. |
@@ -83,7 +83,7 @@ string into `t('key')` calls would touch thousands of lines and risk the Indones
   `setAdminLanguage` (Script Property `COACH_LANG`; coaches with their own PIN don't send it). Nothing is sent while
   the picker is hidden, so Indonesian coaches see no change.
 - WhatsApp texts (W13): `_rmdSendDigest_` swaps the text of each item whose phone belongs to an English client for the
-  fixed polite English set `RMD_EN_` (coaches can't edit it; same tone rules: first name, 2–3 short lines, at most one
+  fixed polite English set `RMD_EN_` (used unless the coach saved an own message for that type, which then goes to everyone as written, T-3508; same tone rules: first name, 2–3 short lines, at most one
   emoji). Items carry `enV` (values such as the session time) and `enJ` (another English key, e.g. `booking-habis`).
   Without English clients the items are untouched. **A new client reminder type needs an `RMD_EN_` line**
   (`tests/wa-en.test.js`).

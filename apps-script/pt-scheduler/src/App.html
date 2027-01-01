@@ -1603,7 +1603,8 @@
   function rmdTemplateHtml(j, job) {
     const ph = (job.placeholders || []).map(function (k) { return '{' + k + '}'; }).join(' ');
     return '<div class="group-label"><span>Pesan ke klien</span></div>' +
-      (job.variasi ? '<p class="li-sub">Teks berganti tiap hari (Senin, Jumat, Sabtu, Minggu, hari kerja lain, tanggal merah, Ramadan) dari sheet <b>PesanVariasi</b>; kolom <b>Tag</b> menyesuaikannya per klien. Pesan di bawah hanya dipakai bila sheet itu kosong.</p>' : '') +
+      (job.variasi ? '<p class="li-sub">Pesan bawaan berganti tiap hari. Kalau Anda mengubah pesan di bawah, pesan Anda yang dikirim setiap hari.' +
+        (j.id === 'booking-minggu' ? ' Klien yang paketnya habis tetap mendapat ajakan perpanjang.' : '') + '</p>' : '') +
       setField('Isi pesan', '<textarea class="textarea" id="set-job-' + j.id + '-tpl" data-k="job-' + j.id + '-tpl" data-default="' + h(job.tplDefault || '') + '" rows="5" maxlength="600" autocapitalize="sentences">' + h(job.tpl || job.tplDefault || '') + '</textarea>' +
         '<button type="button" class="link-btn" style="align-self:flex-start" onclick="window.settingsResetTpl(\'' + j.id + '\')">Kembalikan pesan bawaan</button>',
         'job-' + j.id + '-tpl', 'Bisa dipakai: ' + ph) +
@@ -2380,6 +2381,7 @@
     adminCall('updateAppSettings', payload).then(function (s) {
       setState.saving = false; done();
       setState.data = s;
+      if (payload.reminder && window.nbStale) window.nbStale();
       renderSettingsSection(id);
       window.showToast(s && s.hoursLeftOut ? 'Disimpan. ' + s.hoursLeftOut + ' sesi yang sudah dibooking tetap di jam lama.' : 'Pengaturan disimpan.');
     }).catch(function (err) {
@@ -20586,6 +20588,7 @@
     return d ? d.pengingat.filter(function (p) { return p.date === t; }).reduce(function (s, p) { return s + p.items.filter(function (x) { return !x.sent; }).length; }, 0) : 0;
   }
 
+  window.nbStale = function () { nb.at = 0; };   // pesan pengingat baru disimpan: daftar hari ini dimuat ulang saat dibuka (T-3508)
   window.nbLoad = function (force) {
     if (!force && nb.data && Date.now() - nb.at < 60e3) return Promise.resolve(nb.data);
     if (nb.loading) return nb.loading;

@@ -104,3 +104,18 @@ test('reminder email in English when the account owner chose English', () => {
   assert.match(en.html, /Change it in Settings/);
   assert.ok(!/Tekan|klien|Pengaturan/.test(en.html), en.html);
 });
+
+test('own message goes as written to English clients too; the used-up package invitation stays built-in English (T-3508)', () => {
+  const env = twoClients();
+  env.call('setMyLanguage', env.memberToken(KEY_A), 'en');
+  env.props.RMD_TPL_SESI_BESOK = 'Dear {nama}, see you at {jam}.';
+  env.props.RMD_TPL_BOOKING_MINGGU = 'Book now {nama}: {slot}';
+  env.fetches.length = 0;
+  job(env, 'sesi-besok');
+  env.callRaw('sendSesiBesokDigest_', ctx(env));
+  assert.equal(waText(buttons(env)[0]), 'Dear Ani, see you at 06:00.');
+  const it = [{ name: 'Ani', phone: '6281111111111', text: 'own' }, { name: 'Ani', phone: '6281111111111', text: 'habis', enJ: 'booking-habis' }];
+  const r = env.callRaw('_rmdEnItems_', 'booking-minggu', it);
+  assert.equal(r[0].text, 'own');
+  assert.match(r[1].text, /used up/);
+});
