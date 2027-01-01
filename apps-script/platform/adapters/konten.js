@@ -363,7 +363,7 @@ function createKonten(o) {
   /** One picture; want = 'poster' also gives the poster's settings and its photo. */
   async function mediaGet(role, mid, want) {
     const r = await mediaRow(mid);
-    if (!r.type) return { id: r.id, data: '', design: r.design, photo: '' };   // not drawn yet
+    if (!r.type || want === 'design') return { id: r.id, data: '', design: r.design, photo: '' };   // not drawn yet, or only its words are asked for (T-4065)
     const f = await files.get(FOLDER, r.id);
     if (!f) throw new Error('Gambar tidak ditemukan.');
     const out = { id: r.id, data: dataUrl(Object.assign({}, f, { type: r.type })) };

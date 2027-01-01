@@ -152,7 +152,7 @@
     if (!box || !rcHear()) return;
     [].forEach.call(box.querySelectorAll('#a-story, [data-q], #c-said, #q-text'), function (t) {
       var at = t.closest('.fld') || t; if (at.nextElementSibling && at.nextElementSibling.classList.contains('rc-mic')) return;
-      at.insertAdjacentHTML('afterend', '<div class="rc-mic"><button type="button" class="btn" data-act="rc-mic" aria-pressed="false">' + icon('mic', 20) + '<span>Bicara</span></button><button type="button" class="help" data-act="rc-why" aria-expanded="false" aria-label="Penjelasan bicara"><i aria-hidden="true">?</i></button></div><div class="tip" hidden>' + esc(HELP.suara) + '</div>');
+      at.insertAdjacentHTML('afterend', '<div class="rc-mic"><button type="button" class="btn ghost" data-act="rc-mic" aria-pressed="false">' + icon('mic', 20) + '<span>Bicara</span></button><button type="button" class="help" data-act="rc-why" aria-expanded="false" aria-label="Penjelasan bicara"><i aria-hidden="true">?</i></button></div><div class="tip" hidden>' + esc(HELP.suara) + '</div>');
     });
   }
   function rcHush() { var v = RCV; RCV = null; if (!v) return; try { v.r.stop(); } catch (e) { /* already stopped */ } if (v.b.isConnected) { v.b.setAttribute('aria-pressed', 'false'); v.b.querySelector('span').textContent = 'Bicara'; } }
