@@ -15,6 +15,7 @@ function setup(kons) {
   env.props.DIETISIEN_ENABLED = 'true';
   env.ss.seed('Coaches', [['ID', 'Nama Coach', 'No WA', 'Spesialisasi', 'Foto URL', 'Bio', 'Pengalaman', 'Status Aktif'], ['C-1', 'Rizky', '6281112223334', 'Strength', '', '', '', true]]);
   env.sheet('MemberData').rows.filter(r => /^PT-/.test(r[0])).forEach(r => { r[10] = 'C-1'; });
+  env.sheet('Schedules').rows.splice(1);   // the sample sessions sit at now + N days: between 08 and 15 WIB they would close the hours tested here
   const owner = env.adminToken(), gid = ok(env, 'saveDietitian', [owner, { name: 'Sinta Ayu', title: 'S.Gz', phone: '081299990000' }]).id;
   ok(env, 'setCoachPin', [owner, gid, '555555']); ok(env, 'setCoachPin', [owner, 'C-1', '111111']); ok(env, 'setMemberDietitian', [owner, 'PT-A', gid]);
   const today = env.call('_todayWib_'), add = n => env.call('_addDaysIso_', today, n);
