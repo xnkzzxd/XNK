@@ -177,6 +177,18 @@ else {
     assert.equal((await raw('constructor', owner.tok)).ok, false);
   });
 
+  test('a picture rests after it was used: the AI is not offered the photo of the last posts, and the post being written does not count itself', async () => {
+    const ai = fakeAi({ [GEM(1)]: { tier: 'paid' } }, () => '{}'), { owner } = await setup({ ai }), names = async (id) => { ai.calls.length = 0; await owner('kontenAiWrite', 'carousel', { id, idea: 'squat', kind: 'coach', count: 4 }).catch(() => null); return ai.calls.map(c => JSON.stringify(c)).join(' '); };
+    await owner('kontenAiAdd', GEM(1));
+    const foto = await owner('kontenPicAdd', { type: 'foto', name: 'Duduk dumbbell', data: PNG, ok: true }), rest = await owner('kontenPicAdd', { type: 'foto', name: 'Foto lain', data: PNG, ok: true });
+    const a = await owner('kontenSave', Object.assign({}, POST, { cid: 'f0', kind: 'coach' })), b = await owner('kontenSave', Object.assign({}, POST, { cid: 'f1', kind: 'coach' }));
+    await owner('kontenMediaAdd', a.id, { data: PNG, design: { v: 2, tpl: 's-photo', look: 'd', pic: foto.id, f: { title: 'Satu' } } });
+    const other = await names(b.id); assert.match(other, /Foto lain/); assert.doesNotMatch(other, /Duduk dumbbell/);
+    assert.match(await names(a.id), /Duduk dumbbell/, 'its own photo stays on offer');
+    for (let i = 0; i < 8; i++) { const x = await owner('kontenSave', Object.assign({}, POST, { cid: 'g' + i, kind: 'coach' })); await owner('kontenMediaAdd', x.id, { data: PNG, design: { v: 2, tpl: 's-title', look: 'a', f: { title: 'T' } } }); }
+    assert.match(await names(b.id), /Duduk dumbbell/, 'back after eight posts'); void rest;
+  });
+
   test('a client’s numbers (T-4066): the owner only, with consent, Coach posts only, and never in what an AI reads', async () => {
     const { owner, helper } = await setup(), P2 = Object.assign({}, POST, { title: 'Hasil', kind: 'coach' });
     const d = (tpl, points, more) => Object.assign({ v: 2, tpl, look: 'a', f: { title: 'Judul ' + tpl, points: points || '' } }, more), add = (who, id, design) => who('kontenMediaAdd', id, { data: PNG, thumb: '', design });

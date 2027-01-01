@@ -158,7 +158,7 @@
     var at = Promise.all([call('kontenMediaGet', nowId(p.media[0].id), 'poster'), p.media[1] && /^s-/.test(p.media[1].tpl) ? call('kontenMediaGet', nowId(p.media[1].id), 'poster') : null, PL ? PL : call('kontenPics').then(function (l) { return (PL = l); }), POSTER.fonts()]);
     return at.then(function (r) {
       var d0 = POSTER.tidy(r[0].design), d1 = r[1] && POSTER.tidy(r[1].design); if (!d0) throw new Error('Slide 1 tidak ditemukan.');
-      var near = d1 && d1.tpl === 's-cut' ? d1.look : '', used = p.media.map(function (m) { return m.pic; }), cuts = PL.filter(function (x) { return x.type === 'lepas' && x.ok && used.indexOf(x.id) === -1; });
+      var near = d1 && d1.tpl === 's-cut' ? d1.look : '', late = (S.posts || []).filter(function (x) { return x !== p && x.media.length; }).sort(function (a, b) { return (b.id || 9e9) - (a.id || 9e9); }).slice(0, 4), used = [p].concat(late).reduce(function (l, x) { return l.concat(x.media.map(function (m) { return m.pic; })); }, []), cuts = PL.filter(function (x) { return x.type === 'lepas' && x.ok && used.indexOf(x.id) === -1; });
       var texts = (COV[p.key] || []).filter(function (x) { return x.text !== d0.f.title; }), looks = (near === 'e' || near === 'd' || near === 'f' ? ['b', 'a', 'c'] : ['e', 'b', 'd', 'a']).filter(function (k) { return k !== near && !(d0.tpl === 's-cut' && k === d0.look); });
       var l = [{ d: d0, now: true }];
       [0, 1].forEach(function (i) {

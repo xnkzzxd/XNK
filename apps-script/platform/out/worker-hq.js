@@ -3324,6 +3324,18 @@ function createKonten(o) {
   const pics = () => sql`select id, type, name, words, ok, thumb, w, h from hq_content_pictures order by created_at desc, name`;
   // The AI may pick from the whole library: names and words only, about 4,000 tokens for 150 pictures.
   const usable = () => sql`select id, type, name, words from hq_content_pictures where ok order by created_at desc, name limit ${MAX_PICS}`;
+  /**
+   * What the AI may choose from: pictures of the last posts wait a while, so posts do not look alike (Zan, 2027-01-01: one photo opened three
+   * drafts). A photo rests for 8 posts, also when it is the only one (then slide 1 takes a cut-out); memes and cut-outs for 4, and at least 12 stay.
+   */
+  async function freshPics(id) {
+    const all = await usable(), rows = await sql`select m.design->>'pic' as pic, (select count(*)::int from hq_content y where y.id > c.id and y.id <> ${Number(id) || 0} and exists (select 1 from hq_content_media z where z.content_id = y.id)) as ago
+      from hq_content_media m join hq_content c on c.id = m.content_id where c.id <> ${Number(id) || 0} and coalesce(m.design->>'pic', '') <> ''`, ago = {};
+    for (const r of rows) ago[r.pic] = Math.min(r.ago, r.pic in ago ? ago[r.pic] : 1e9);
+    const since = x => (x.id in ago ? ago[x.id] : 1e9), left = {};
+    for (const t of ['meme', 'lepas']) left[t] = new Set(all.filter(x => x.type === t).map((x, i) => [since(x), i, x.id]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 12).map(x => x[2]));
+    return all.filter(x => (x.type === 'foto' ? since(x) >= 8 : since(x) >= 4 || (left[x.type] && left[x.type].has(x.id))));
+  }
   async function picGet(role, id) {
     const r = (await sql`select id, type, ok from hq_content_pictures where id = ${String(id || '')}`)[0];
     if (!r) throw new Error('Gambar tidak ditemukan.');
@@ -3525,7 +3537,7 @@ function createKonten(o) {
       return Object.assign(c, { marks: await setMarks(p.id, 'threads', e.marks), issues: left(found, Object.assign({}, q, { slides: [], caption: '', threads: c.threads })) });
     }
     if (step !== 'carousel') throw new Error('Permintaan tidak valid.');
-    const [mineS, pics1, own] = await Promise.all([sql`select id, name from hq_content_screens order by created_at desc, name`, usable(), setting('formulas')]);
+    const [mineS, pics1, own] = await Promise.all([sql`select id, name from hq_content_screens order by created_at desc, name`, freshPics(p.id), setting('formulas')]);
     q.screens = Wr.La.list(kind, mineS); q.pics = pics1; q.formula = Wr.Fo.get(clip(p.formula, 40), own);
     if (q.formula && q.formula.kind && q.formula.kind !== kind) q.formula = null;
     const other = (Array.isArray(p.hooks) ? p.hooks : []).map(x => clip(x, 90)).filter(x => x && x !== q.hook).slice(0, 2);   // covers to choose from (T-4058)
