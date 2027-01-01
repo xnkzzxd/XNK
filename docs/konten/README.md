@@ -154,6 +154,34 @@ Decisions (Zan, 2027-01-01):
 **Live since 2027-01-01:** PR 470 (merge `c66ea73`), engine v78. The table and `hq_content.ai_text` were added on xnk-prod first (migration `konten_kata_kataku_t3950`, only additions), because every AI step reads the table.
 Way back: pin the engine to `ef8bedf51fd1fc1e8c6bf2c1ccfad4ca72ecb463` (v77) and revert the merge on `main`; the table and the column can stay, the old engine ignores them.
 
+## Story, hooks and marked lines (Phase AV wave 2, T-3953…T-3955)
+
+Page: `konten/alur.js`. Prompts and rules: `adapters/konten-write.js`. Steps of `kontenAiWrite`:
+
+| Step | Gives |
+| --- | --- |
+| `sudut` | 3 angles from the paper database and Zan's interview answers. One about the body without a paper is left out |
+| `cerita` | A story of 3 sentences (what people think → what is true → what to do) and up to 3 hooks |
+| `bukti` | Papers for one marked line. Proven only when the editor can copy the proof from a strong paper, which then joins the post |
+| `alami` | One marked line rewritten as Zan's own experience, from what Zan typed only |
+
+- **Hook rules** (`hookStyles`): `tanya` always; `opini` needs a picked paper (Coach) or is about the app (XNK); `cerita` needs Zan's own answers. The chosen hook is slide 1 word for word and is never reworded, but it can be marked.
+- **Flow:** the fact check also reads the slides in order (`lompat`). The one slide that does not follow is written again once and checked again.
+- **Marks:** an unproven line stays as written. A slide keeps its marks in `design.cek`, caption and Threads in `hq_content.marks`. A mark counts only while its words are still there. It is never drawn in the picture. **Code that redraws a slide keeps `cek`** (`POSTER.tidy`, `asMedia`).
+- **Siap** with open marks asks once more and is not blocked. `kontenUnmark` is for the owner only.
+- Clumsy but harmless wording is still fixed automatically. A fact check without an answer is named in the list, not hidden.
+
+**Before this engine goes live, run `adapters/konten.sql` on xnk-prod** (only additions: `story`, `hook`, `hook_style`, `reply`, `marks`, `no_result` on `hq_content`, and the table `hq_content_results`).
+
+## Results and what works (Phase AV wave 3, T-3956, T-3957)
+
+Page: `konten/hasil.js`. Rules, shared with the server: `konten/rules.js` (`count`, `rate`, `works`, `winner`). Owner only.
+
+- **Isi hasil:** from 7 to 30 days after Terbit, Beranda asks for the numbers (at most 3 posts at a time). They are typed by hand (V6). An empty field = not known. Lewati stores `no_result`; the numbers can still be typed from the post itself (**Hasil post**).
+- **What counts:** saves + shares per view. Threads has no saves, so comments + shares.
+- **Comparison:** each post against Zan's own middle post on the same network, then per hook style, pillar and kind. A group says nothing below 5 posts (`ENOUGH`), and a lead under 15 % (`CLEAR`) is "Hampir sama". It is a hint, not proof of a cause.
+- **For the AI:** the 3 best hooks of the same kind of post go into `sudut` and `cerita` as examples of how to open. Offering the same hook again is filtered out. A post without a chosen hook uses the title of its first slide.
+
 ## Privacy
 
 - Photos are stored in the private folder like the posts. **Photos and memes never go to an AI**; it only sees the name and the words Zan gives them.
@@ -162,7 +190,7 @@ Way back: pin the engine to `ef8bedf51fd1fc1e8c6bf2c1ccfad4ca72ecb463` (v77) and
 
 ## In the app
 
-- **Tulis dengan AI** has two steps: the idea, then the papers (switch on or off, tap to read) and the questions. A caption for slides that already exist skips the second step.
+- **Tulis dengan AI** has three steps: the idea (or **Kasih 3 sudut**), then the papers (switch on or off, tap to read) and the questions, then the story and the hook. A caption for slides that already exist skips the last two.
 - A slide remembers whose post it is and its number (`design.mark`). After moving, adding or changing the kind, the page draws the slides again (`remark` in `konten.js`). A slide whose library picture was deleted stays as it was. **A slide that is drawn again gets a new id**: code that keeps a picture id for later reads it through `nowId(id)` and stores pictures through `mediaPut`.
 - The Story picture is made on the posting sheet from the first slide; it is not stored.
 - **Drop and paste** (`konten/seret.js`, 2026-12-25): a picture from a folder, another website or the clipboard can be dropped or pasted anywhere. The open sheet decides where it goes (`spot()`: library, slide, poster photo, app screens, post); elsewhere it asks Meme or Foto, so a photo of a client always waits for the "agreed" mark. Phones use **Tempel** in the library. A picture of another website is fetched by the server (`kontenPicUrl`): public https hosts only, every redirect checked again, only pictures up to 12 MB, nothing about the owner sent along. The Windows / Mac app needs no new build (Pake leaves drops to the page).
@@ -193,6 +221,6 @@ Everything ships from one branch and one pull request, after one set of screensh
 Phase AV (one pull request per wave):
 
 - [x] T-3950 Kata-kataku: library, WhatsApp, interview · [x] T-3951 the right samples per text · [x] T-3952 learning from edits (live 2027-01-01)
-- [ ] T-3953 story before slides · [ ] T-3954 hooks · [ ] T-3955 marked claims
-- [ ] T-3956 results · [ ] T-3957 what works
+- [x] T-3953 story before slides · [x] T-3954 hooks · [x] T-3955 marked claims (built, not live yet)
+- [x] T-3956 results · [x] T-3957 what works (built, not live yet)
 - [ ] Voice test: 5 ideas written the old and the new way, Zan picks blind; passes at 4 of 5

@@ -63,6 +63,11 @@ function pick(list, q) {
   }
   return out;
 }
+/** What the owner said in the interview, closest to the subject first: where an angle of their own can start. */
+function said(list, q) {
+  const idea = keyWords((q.title || '') + ' ' + (q.idea || ''));
+  return samples(list).filter(x => x.origin === 'wawancara').map((x, i) => [score(x, Object.assign({ use: 'slide' }, q), idea, i), x]).sort((a, b) => b[0] - a[0]).slice(0, 6).map(x => cut(x[1].text, 300).replace(/\s*\n\s*/g, ' '));
+}
 /** The corrections that fit this text best. */
 function pairsFor(list, q) {
   const idea = keyWords(q.idea);
@@ -137,4 +142,4 @@ function keepKnown(ai, old, now) {
   return o;
 }
 
-module.exports = { addVersion, keepKnown, USES, ORIGINS, AI_WORDS, MIN_SAMPLES, clean, habits, habitText, pick, pairsFor, voiceText, voiceCheck, changes, slideTexts, lessons, flat };
+module.exports = { said, addVersion, keepKnown, USES, ORIGINS, AI_WORDS, MIN_SAMPLES, clean, habits, habitText, pick, pairsFor, voiceText, voiceCheck, changes, slideTexts, lessons, flat };

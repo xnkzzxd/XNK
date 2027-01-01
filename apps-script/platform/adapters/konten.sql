@@ -32,6 +32,29 @@ alter table hq_content add column if not exists answers text  not null default '
 alter table hq_content add column if not exists sources jsonb not null default '[]';    -- checked papers (adapters/konten-riset.js), pick = used
 -- Phase AV (docs/konten/README.md, "Kata-kataku")
 alter table hq_content add column if not exists ai_text jsonb;                          -- what the AI wrote {caption, threads, slides: [text]}; '' = nothing, a missing part = not known
+-- Wave 2 (T-3953…T-3955): the story the owner approved, the chosen hook, the first reply on Threads, and lines without proof
+alter table hq_content add column if not exists story      text  not null default '';
+alter table hq_content add column if not exists hook       text  not null default '';
+alter table hq_content add column if not exists hook_style text  not null default '';   -- opini | tanya | cerita | sendiri
+alter table hq_content add column if not exists reply      text  not null default '';
+alter table hq_content add column if not exists marks      jsonb not null default '[]';   -- caption and Threads: [{f, text, safe, app}]; a slide keeps its own in design.cek
+
+-- Wave 3 (T-3956): the owner does not want to type the numbers of this post
+alter table hq_content add column if not exists no_result boolean not null default false;
+
+-- How a post did, typed by the owner after a week (T-3956). One row per post and network; null = not filled in.
+create table if not exists hq_content_results (
+  post_id  bigint not null references hq_content (id) on delete cascade,
+  net      text   not null check (net in ('instagram', 'tiktok', 'threads')),
+  views    int    not null check (views > 0),
+  likes    int    check (likes >= 0),
+  comments int    check (comments >= 0),
+  saves    int    check (saves >= 0),
+  shares   int    check (shares >= 0),
+  follows  int    check (follows >= 0),
+  at       timestamptz not null default now(),
+  primary key (post_id, net)
+);
 
 create table if not exists hq_content_media (
   id         text primary key,                     -- file id in private storage, folder "konten"
@@ -177,10 +200,11 @@ alter table hq_content_ai_usage enable row level security;
 alter table hq_content_papers enable row level security;
 alter table hq_content_settings enable row level security;
 alter table hq_content_voice enable row level security;
+alter table hq_content_results enable row level security;
 
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    revoke all on hq_content, hq_content_media, hq_content_subs, hq_content_screens, hq_content_pictures, hq_content_papers, hq_content_ai_keys, hq_content_ai_steps, hq_content_ai_usage, hq_content_settings, hq_content_voice from anon, authenticated;
+    revoke all on hq_content, hq_content_media, hq_content_subs, hq_content_screens, hq_content_pictures, hq_content_papers, hq_content_ai_keys, hq_content_ai_steps, hq_content_ai_usage, hq_content_settings, hq_content_voice, hq_content_results from anon, authenticated;
     revoke all on sequence hq_content_id_seq, hq_content_ai_usage_id_seq from anon, authenticated;
   end if;
 end $$;

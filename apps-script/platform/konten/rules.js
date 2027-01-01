@@ -57,6 +57,50 @@ var KONTEN = (function () {
     var over = counts(p).filter(function (c) { return c.over; })[0];
     return over ? 'Caption ' + over.name + ' kepanjangan: ' + over.n + ' dari ' + over.max + '.' : '';
   }
-  return { NETS: NETS, ORDER: ORDER, STATUS: STATUS, STEPS: STEPS, PILLARS: PILLARS, KINDS: KINDS, TOPICS: TOPICS, MAX_MEDIA: MAX_MEDIA, text: text, tags: tags, length: length, counts: counts, notReady: notReady };
+
+  // ── Results (T-3956, T-3957): numbers the owner types, and what they say ──
+  /** What each network shows, in the order of the form. */
+  var COUNTS = { views: 'Tayangan', likes: 'Suka', comments: 'Komentar', saves: 'Simpan', shares: 'Bagikan', follows: 'Pengikut baru' };
+  var RESULT = { instagram: ['views', 'likes', 'comments', 'saves', 'shares', 'follows'], tiktok: ['views', 'likes', 'comments', 'saves', 'shares', 'follows'], threads: ['views', 'likes', 'comments', 'shares'] };
+  var ENOUGH = 5;      // posts before a comparison says anything
+  var CLEAR = 1.15;    // a smaller lead is called the same
+  /** A typed number: '1.234', '12,3 rb', '4.5K', '1,2 jt'. '' → null, not a number → NaN. */
+  function count(s) {
+    s = String(s == null ? '' : s).trim().toLowerCase().replace(/\s+/g, '');
+    if (!s) return null;
+    var m = /^(\d+(?:[.,]\d+)?)(rb|k|jt|m)$/.exec(s), n = m ? Math.round(Number(m[1].replace(',', '.')) * (m[2] === 'rb' || m[2] === 'k' ? 1e3 : 1e6)) : /^\d+$|^\d{1,3}(?:[.,]\d{3})+$/.test(s) ? Number(s.replace(/[.,]/g, '')) : NaN;
+    return n <= 2e9 ? n : NaN;
+  }
+  /** What people did that counts most, per view: saves and shares; on Threads (no saves) replies and shares. null = not filled in. */
+  function rate(x) {
+    var a = x.net === 'threads' ? x.comments : x.saves, b = x.shares;
+    return !(x.views > 0) || (a == null && b == null) ? null : ((a || 0) + (b || 0)) / x.views;
+  }
+  function median(l) { l = l.slice().sort(function (a, b) { return a - b; }); var n = l.length, h = n >> 1; return !n ? 0 : n % 2 ? l[h] : (l[h - 1] + l[h]) / 2; }
+  /**
+   * Each post against the owner's own middle post on the same network, then per group. list = [{id, title, hook, hookStyle, pillar, kind, rows}].
+   * → {n: posts with numbers, need, groups: {hook, pillar, kind: [{key, n, x}]}, best: [{id, title, hook, kind, x}]}; x = times the usual, null below `need` posts.
+   */
+  function works(list) {
+    var mid = {}, by = { hook: 'hookStyle', pillar: 'pillar', kind: 'kind' }, groups = {};
+    ORDER.forEach(function (k) { var l = []; list.forEach(function (p) { p.rows.forEach(function (x) { if (x.net === k && rate(x) != null) l.push(rate(x)); }); }); if (l.length >= ENOUGH) mid[k] = median(l); });
+    var all = list.filter(function (p) { return p.rows.some(function (x) { return rate(x) != null; }); }).map(function (p) {
+      var l = p.rows.filter(function (x) { return mid[x.net] > 0 && rate(x) != null; }).map(function (x) { return rate(x) / mid[x.net]; });
+      return { p: p, x: l.length ? l.reduce(function (a, b) { return a + b; }, 0) / l.length : null };
+    });
+    Object.keys(by).forEach(function (g) {
+      var m = {}; all.forEach(function (q) { var k = q.p[by[g]]; if (k) (m[k] = m[k] || []).push(q); });
+      groups[g] = Object.keys(m).map(function (k) { var l = m[k].filter(function (q) { return q.x != null; }); return { key: k, n: m[k].length, x: l.length >= ENOUGH ? median(l.map(function (q) { return q.x; })) : null }; })
+        .sort(function (a, b) { return (b.x == null ? -1 : b.x) - (a.x == null ? -1 : a.x) || b.n - a.n; });
+    });
+    return { n: all.length, need: ENOUGH, groups: groups, best: all.filter(function (q) { return q.x >= CLEAR; }).sort(function (a, b) { return b.x - a.x; }).map(function (q) { return { id: q.p.id, title: q.p.title, hook: q.p.hook, kind: q.p.kind, x: q.x }; }) };
+  }
+  /** The winner of a group, or why there is none: {key, over, x: times the runner-up, 0 = not countable} | {same: true} | {wait: true}. */
+  function winner(l) {
+    var ok = l.filter(function (g) { return g.x != null; });
+    if (ok.length < 2) return { wait: true };
+    return ok[0].x < ok[1].x * CLEAR ? { same: true } : { key: ok[0].key, over: ok[1].key, x: ok[1].x ? ok[0].x / ok[1].x : 0 };
+  }
+  return { COUNTS: COUNTS, RESULT: RESULT, ENOUGH: ENOUGH, count: count, rate: rate, works: works, winner: winner, NETS: NETS, ORDER: ORDER, STATUS: STATUS, STEPS: STEPS, PILLARS: PILLARS, KINDS: KINDS, TOPICS: TOPICS, MAX_MEDIA: MAX_MEDIA, text: text, tags: tags, length: length, counts: counts, notReady: notReady };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = KONTEN;
