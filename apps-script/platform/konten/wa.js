@@ -41,23 +41,30 @@ var KONTENWA = (function () {
   function split(raw) {
     return String(raw || '').replace(/\r\n?/g, '\n').split(/\n[ \t]*-{3,}[ \t]*(?=\n|$)|\n[ \t]*\n[ \t]*\n+/).map(function (x) { return x.replace(/^\s*-{3,}\s*\n/, '').trim(); }).filter(function (x) { return count(x) > 2; });
   }
-  /** The iPhone exports a .zip: the text of the first .txt in it. */
-  function unzip(buf) {
-    var v = new DataView(buf), b = new Uint8Array(buf), end = b.length - 22, bad = function () { return Promise.reject(new Error('File ini tidak bisa dibaca. Ekspor chat tanpa media.')); };
-    while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
-    if (end < 0) return bad();
-    for (var n = v.getUint16(end + 10, true), p = v.getUint32(end + 16, true); n-- && p + 46 <= b.length && v.getUint32(p, true) === 0x02014b50;) {
-      var len = v.getUint16(p + 28, true), name = new TextDecoder().decode(b.subarray(p + 46, p + 46 + len)), way = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), at = v.getUint32(p + 42, true);
-      if (/\.txt$/i.test(name)) {
-        if (at + 30 > b.length) return bad();
-        var from = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true), part = b.subarray(from, from + size);
-        if (way === 0) return Promise.resolve(new TextDecoder().decode(part));
-        return way === 8 && typeof DecompressionStream === 'function' ? new Response(new Blob([part]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text() : bad();
+  /** An export as text: a .zip (known by its first bytes, whatever its name) or the .txt itself. A zip with photos can be huge, so only the chat is read. */
+  function open(f) { return f.slice(0, 4).arrayBuffer().then(function (b) { return b.byteLength === 4 && new DataView(b).getUint32(0, true) === 0x04034b50 ? unzip(f) : f.text(); }); }
+  function unzip(f) {
+    f = f instanceof ArrayBuffer ? new Blob([f]) : f;
+    var bad = function () { throw new Error('File ini tidak bisa dibaca. Ekspor chat tanpa media.'); }, cut = function (a, z) { return f.slice(a, z).arrayBuffer(); };
+    return cut(Math.max(0, f.size - 65557), f.size).then(function (t) {
+      var v = new DataView(t), end = t.byteLength - 22; while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+      if (end < 0) bad();
+      var n = v.getUint16(end + 10, true), at = v.getUint32(end + 16, true); return cut(at, v.getUint32(end + 12, true) ? at + v.getUint32(end + 12, true) : f.size).then(function (b) { return [b, n]; });
+    }).then(function (x) {
+      var v = new DataView(x[0]), l = [];
+      for (var n = x[1], p = 0; n-- && p + 46 <= v.byteLength && v.getUint32(p, true) === 0x02014b50;) {
+        var len = v.getUint16(p + 28, true), name = new TextDecoder().decode(new Uint8Array(x[0], p + 46, Math.min(len, v.byteLength - p - 46)));
+        if (/\.txt$/i.test(name) && !/^__MACOSX/.test(name)) l.push({ name: name, way: v.getUint16(p + 10, true), size: v.getUint32(p + 20, true), at: v.getUint32(p + 42, true) });
+        p += 46 + len + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
       }
-      p += 46 + len + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
-    }
-    return bad();
+      var e = l.filter(function (y) { return /chat|whatsapp/i.test(y.name); })[0] || l[0]; if (!e || e.at + 30 > f.size) bad();   // a .txt someone sent in the chat is not the chat
+      return cut(e.at, e.at + 30).then(function (h) {
+        var w = new DataView(h), from = e.at + 30 + w.getUint16(26, true) + w.getUint16(28, true), part = f.slice(from, from + e.size);
+        if (e.way === 0) return part.text();
+        return e.way === 8 && typeof DecompressionStream === 'function' ? new Response(part.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text() : bad();
+      });
+    });
   }
-  return { read: read, names: names, of: of, split: split, unzip: unzip };
+  return { read: read, names: names, of: of, split: split, unzip: unzip, open: open };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = KONTENWA;

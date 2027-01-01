@@ -31,6 +31,13 @@ test('whatsapp: the zip of an iPhone, stored or packed', async () => {
   }
   await assert.rejects(W.unzip(new ArrayBuffer(40)), /tidak bisa dibaca/);
 });
+test('whatsapp: a zip as phones write it: any name, photos and another .txt beside the chat, only the chat is read', async () => {
+  const text = '12/12/26 10.12 - Zan: halo semua apa kabar hari ini', py = "import zipfile,sys,io\nb=io.BytesIO()\nz=zipfile.ZipFile(b,'w',zipfile.ZIP_DEFLATED)\nz.writestr('IMG-1.jpg',b'x'*300000,zipfile.ZIP_STORED)\nz.writestr('catatan.txt','bukan chat')\nz.writestr('Chat WhatsApp dengan Budi.txt'," + JSON.stringify(text) + ")\nz.close()\nsys.stdout.buffer.write(b.getvalue())";
+  const z = require('node:child_process').execFileSync('python3', ['-c', py], { maxBuffer: 1e7 });
+  let most = 0; const f = new Blob([z]), cut = f.slice.bind(f); f.slice = (a, b) => { most = Math.max(most, (b === undefined ? f.size : b) - a); return cut(a, b); };
+  assert.equal(await W.open(f), text); assert.ok(most < 70000, 'the photos are not loaded: ' + most);
+  assert.equal(await W.open(new Blob([text])), text, 'a plain .txt still opens');
+});
 test('pasted texts: --- or two empty lines between them, one empty line belongs to the text', () => {
   assert.deepEqual(W.split('satu dua tiga\n\nempat lima\n---\nenam tujuh delapan\n\n\nsembilan sepuluh sebelas'), ['satu dua tiga\n\nempat lima', 'enam tujuh delapan', 'sembilan sepuluh sebelas']);
   assert.deepEqual(W.split('  '), []);

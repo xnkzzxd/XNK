@@ -10,7 +10,7 @@
     bentuk: 'Digambar ulang dari teks slide ini, jadi tidak ada yang terpotong. Post-nya tidak berubah.',
   });
   function rcRow(act, ic, t, more) { return '<button type="button" class="row" data-act="' + act + '"' + (more || '') + '>' + icon(ic, 20) + '<span class="grow t6">' + t + '</span>' + chev() + '</button>'; }
-  function rcSlides(p) { return p.media.filter(function (m) { return m.poster && /^s-/.test(m.tpl); }); }
+  function rcSlides(p) { return p.media.filter(function (m) { return m.poster && /^s-/.test(m.tpl) && (m.tpl !== 's-result' || owner()); }); }
   /** Both places for these rows in an open post; only written when they change, so a tap is never lost. */
   function rcDraw(p) {
     [['rc-pics', rcPics(p)], ['rc-status', rcStatus(p)]].forEach(function (x) { var b = $(x[0]); if (b && b.rcHtml !== x[1]) { b.rcHtml = x[1]; b.innerHTML = x[1]; } });

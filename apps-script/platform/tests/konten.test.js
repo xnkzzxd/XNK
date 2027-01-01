@@ -188,6 +188,9 @@ else {
     const r = await add(owner, p.id, d('s-cut', '', { span: { side: 'r', key: 'k1' } }));
     assert.deepEqual(r.media.map(m => m.span), [null, null, null, { side: 'r', key: 'k1' }], 'the page knows which slides share a picture');
     await assert.rejects(owner('kontenSave', Object.assign({ id: p.id }, P2, { kind: 'xnk' })), /tetap post Coach/);
+    const c = await owner('kontenSave', Object.assign({ id: p.id }, P2, { caption: 'Caption lain' })), vs = await owner('kontenVersions', p.id);
+    assert.equal(vs.length, 1); assert.doesNotMatch(JSON.stringify((await sql`select data from hq_content_versions where post_id = ${p.id}`)[0]), /41 kg|97 kg/, 'never in the history');
+    const back = (await helper('kontenVersionBack', p.id, vs[0].id)).post; assert.equal(back.media.filter(m => m.tpl === 's-result').length, 1, 'an older version leaves that slide where it is'); assert.equal(back.media.length, c.media.length);
     const f = await owner('kontenFormulaSave', p.id, 'Punyaku'); assert.deepEqual(f[0].slides.map(s => s[0]), ['title', 'cut']); assert.doesNotMatch(JSON.stringify(f), /41|97|Turun pelan/);
   });
 

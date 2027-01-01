@@ -140,11 +140,14 @@ function createKonten(o) {
   const VTEXT = ['caption', 'hashtags', 'threads', 'reply'], VERSIONS = 10, SAME_WORK = 10 * 60e3;
   /** What a slide says and looks like, without its number and its marks: drawn again is still the same slide. */
   const slideKey = d => { if (!d) return ''; const c = Object.assign({}, d); delete c.mark; delete c.cek; return JSON.stringify(c, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((q, x) => { q[x] = v[x]; return q; }, {}) : v)); };
+  /** A client's numbers (T-4066) never go into the history: deleted means gone. */
+  const hersIn = d => !!d && d.tpl === 's-result';
   /** Before a change, in its transaction. r = the post as it is, gone = {texts: [names]} or {slide: design} that is about to go; null = always. One job of work (a whole carousel) makes one version. */
   async function keepOld(tx, r, gone, why, role) {
+    if (gone && hersIn(gone.slide)) return;
     const last = (await tx`select at, data from hq_content_versions where post_id = ${r.id} order by id desc limit 1`)[0];
     if (gone && last && now() - Date.parse(last.at) < SAME_WORK && (gone.slide ? last.data.media.some(m => slideKey(m.design) === slideKey(gone.slide)) : gone.texts.every(k => last.data[k] === r[k]))) return;
-    const data = { marks: r.marks || [], media: await tx`select id, type, w, h, design, photo from hq_content_media where content_id = ${r.id} order by pos, created_at` };
+    const data = { marks: r.marks || [], media: (await tx`select id, type, w, h, design, photo from hq_content_media where content_id = ${r.id} order by pos, created_at`).filter(m => !hersIn(m.design)) };
     for (const k of VTEXT) data[k] = r[k];
     await tx`insert into hq_content_versions (post_id, at, by_role, why, data) values (${r.id}, ${new Date(now())}, ${role || r.by_role}, ${why}, ${tx.json(data)})`;
     await tx`delete from hq_content_versions where post_id = ${r.id} and id not in (select id from hq_content_versions where post_id = ${r.id} order by id desc limit ${VERSIONS})`;
@@ -170,7 +173,7 @@ function createKonten(o) {
         await tx`insert into hq_content_media (id, content_id, pos, type, w, h, thumb, design, photo) values (${nid}, ${r.id}, 0, '', ${num(m.w)}, ${num(m.h)}, '', ${tx.json(m.design)}, '')`;
         order.push(nid);
       }
-      for (const x of left) { if (x.design && !x.photo) out.push(x); else { order.push(x.id); rest++; } }
+      for (const x of left) { if (x.design && !x.photo && !hersIn(x.design)) out.push(x); else { order.push(x.id); rest++; } }
       if (order.length > R.MAX_MEDIA) throw new Error('Terlalu banyak gambar. Hapus dulu beberapa gambar yang kamu unggah.');
       if (out.length) await tx`delete from hq_content_media where id = any(${out.map(x => x.id)})`;
       for (let i = 0; i < order.length; i++) await tx`update hq_content_media set pos = ${i} where id = ${order[i]}`;
