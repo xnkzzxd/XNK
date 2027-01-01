@@ -39,6 +39,8 @@ const COACH_FNS = {
   saveClientNotes: ['m', 'x'],
   getCoachAvailability: ['c'],
   saveCoachAvailability: ['c', 'x', 'x'],
+  addCoachTimeOff: ['co'],   // T-3831: libur login coach itu sendiri
+  deleteCoachTimeOff: ['off'],
   getFinancePage: ['x', 'x', 'x'],
   getBills: ['x'],
   getBillDetail: ['x'],
@@ -217,6 +219,10 @@ function _coachGate_(fn, args) {
     if (rule === 'm') { if (!_coachOwnsMember_(cid, a)) throw new Error('Klien tidak ditemukan.'); }
     else if (rule === 's') { if (!_coachOwnsSchedule_(cid, a)) throw new Error('Jadwal tidak ditemukan.'); }
     else if (rule === 'c') { if (String(a) !== cid) throw _ownerOnlyError_(); }
+    else if (rule === 'co') { args[i + 1] = Object.assign({}, a && typeof a === 'object' ? a : {}, { coachId: cid }); }   // selalu untuk dirinya
+    else if (rule === 'off') {
+      if (!_sheetRowsByName_('CoachTimeOff').some(function(r) { return String(r[0]) === String(a) && String(r[1]) === cid; })) throw new Error('Cuti tidak ditemukan.');
+    }
     else if (rule === 'sl') { args[i + 1] = (Array.isArray(a) ? a : []).filter(function(id) { return _coachOwnsSchedule_(cid, id); }); }
     else if (Array.isArray(rule)) { _coachRowRule_(cid, rule, a); }
     else if (rule === 'mo' || rule === 'mi') {

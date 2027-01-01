@@ -4,7 +4,7 @@ One line per phase: letter, topic, folder, task range, status. Status: **built**
 Task status in every `TODO.md`: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` deferred or dropped by the owner.
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, voice, content pillars, visual rules): [brand/](brand/README.md).
 Every feature, live and coming, in plain words: [Features.md](Features.md).
-Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AX**; the next free range is **T-4050** (T-3830 is used by phase S).
+Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AX**; the next free range is **T-4050** (T-3830 and T-3831 are used by phase S, T-3832 by phase N).
 
 | Phase | Topic | Folder | Tasks | Status |
 | --- | --- | --- | --- | --- |
@@ -18,7 +18,7 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | P | Gizi (food, targets, menu, packages) | [nutrition/](nutrition/) | T-1000+ | built, **redo** |
 | Q | Klien view and data interpretation | [klien/](klien/) | T-1100+ | built |
 | R | Big text, black bands | [ui/](ui/) | T-1200+ | built |
-| S | Admin panel UI/UX audit | [panel/](panel/) | S1–S18, T-3830 | built |
+| S | Admin panel UI/UX audit | [panel/](panel/) | S1–S18, T-3830, T-3831 | built |
 | T | Share cards | [share/](share/) | T-1300+ | built |
 | V | Move every coach to Supabase + Cloudflare, same UI (rewritten 2026-12-05; first plan in `platform/archive-2026-10/`, T-1400+) | [platform/](platform/) | T-3100+ | built: every coach moved by 2026-12-13; leftovers in [platform/README.md](platform/README.md) |
 | U | Automatic program, gym catalogue | [program/](program/) | T-1600+ | built |

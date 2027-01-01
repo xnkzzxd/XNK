@@ -61,6 +61,22 @@ const TYPE = { js: 'application/javascript', css: 'text/css', html: 'text/html' 
   s = await page.evaluate(() => ['t', 'b'].map(k => document.documentElement.style.getPropertyValue('--sa-' + k)));
   check(s[0] === '47px' && s[1] === '34px', `a changed safe area reaches --sa-t / --sa-b (${s.join(' ')})`);
 
+  // iPhone from the Home Screen: documentElement.clientHeight stays one status bar short after iOS has grown the app, so
+  // the keyboard height must come from the real position:fixed area (T-3832).
+  s = await page.evaluate(async () => {
+    const root = document.documentElement, full = document.getElementById('fix-probe').offsetHeight;
+    Object.defineProperty(root, 'clientHeight', { configurable: true, get: () => full - 47 });
+    Object.defineProperty(window.visualViewport, 'height', { configurable: true, get: () => full - 336 });
+    window.dispatchEvent(new Event('resize'));
+    await new Promise(r => setTimeout(r, 300));
+    const kb = root.style.getPropertyValue('--kb');
+    delete root.clientHeight; delete window.visualViewport.height;
+    window.dispatchEvent(new Event('resize'));
+    await new Promise(r => setTimeout(r, 300));
+    return [kb, root.style.getPropertyValue('--kb')];
+  });
+  check(s[0] === '336px' && s[1] === '0px', `the whole keyboard is measured when the page reports itself too short (${s.join(' → ')})`);
+
   // Theme colour: the app asks, the page answers by setting the browser bar colour.
   await page.evaluate(() => window.postMessage({ xnk: 'theme', color: '#123456' }, location.origin));
   await page.waitForTimeout(200);

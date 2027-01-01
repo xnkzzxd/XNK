@@ -4062,6 +4062,56 @@ async function contrastReport(page) {
     }
   })().catch(sectionCrash);
 
+  // T-3831: menu + → Libur dan Klien cuti.
+  if (mine('Libur dan klien cuti dari menu +', 20)) await (async () => {
+    for (const [w, ht, theme] of [[390, 844, 'light'], [1440, 900, 'dark']]) {
+      const env = seededEnv(), admin = env.adminToken(), at = 'libur ' + w + ': ';
+      env.ss.seed('Coaches', [['ID', 'Nama Coach', 'No WA', 'Spesialisasi', 'Foto URL', 'Bio', 'Pengalaman'], ['C-1', 'Rizky', '6281112223334', 'Strength', '', '', ''], ['C-2', 'Dewi', '6281112229999', 'Yoga', '', '', '']]);
+      const a = await openPage(browser, env, '/Index', [], { xnk_admin_token: admin, xnk_theme: theme }, { viewport: { width: w, height: ht }, touch: w < 768, wait: 1500 }), p = a.page;
+      await p.evaluate(() => window.openSheet('sheet-quick')); await p.waitForTimeout(500);
+      await shot(p, 'libur-menu-' + w);
+      await p.click('#sheet-quick .action-tile:has-text("Libur")'); await p.waitForTimeout(700);
+      check(await p.locator('#off-who option').allTextContents().then(t => t.length === 3 && t[2] === 'Semua coach'), at + 'the owner picks a coach or everyone');
+      await shot(p, 'libur-lembar-' + w);
+      await p.selectOption('#off-who', 'C-2');
+      await p.click('#form-timeoff button[type=submit]'); await p.waitForTimeout(1200);
+      const rows = () => (env.sheet('CoachTimeOff') ? env.sheet('CoachTimeOff').rows.slice(1) : []);
+      check(rows().length === 1 && rows()[0][1] === 'C-2' && !(await visible(p, '#modal-coach-timeoff')) && !(await visible(p, '#hours-edit')), at + 'saved for the picked coach, and the screen stays where it was');
+      await p.evaluate(() => window.openHoursPage()); await p.waitForTimeout(900);
+      check((await p.textContent('#detail-panel')).includes('Belum ada cuti'), at + 'the own hours page does not show the other coach\'s day off');
+      await p.selectOption('#hours-who', 'C-2'); await p.waitForTimeout(900);
+      check((await p.locator('#detail-panel [aria-label="Hapus cuti"]').count()) === 1, at + 'the other coach\'s day off is one pick away');
+      await p.click('#detail-panel [aria-label="Hapus cuti"]'); await p.waitForTimeout(1200);
+      check(rows().length === 0 && (await p.inputValue('#hours-who')) === 'C-2', at + 'deleted there, and the page stays on that coach');
+      await p.evaluate(() => window.closeDetail()); await p.waitForTimeout(600);
+
+      await p.evaluate(() => window.openSheet('sheet-quick')); await p.waitForTimeout(500);
+      await p.click('#sheet-quick .action-tile:has-text("Klien cuti")'); await p.waitForTimeout(700);
+      await p.click('#sheet-hold button[type=submit]');
+      check((await p.textContent('#hd-err')).includes('Pilih klien dulu'), at + 'a client break needs a client');
+      await p.selectOption('#hd-who', 'PT-A'); await p.waitForTimeout(200);
+      check((await p.locator('#hd-sessions .hd-cancel').count()) === 1 && (await overflowX(p)) <= 0, at + 'picking the client lists the sessions in the break');
+      await shot(p, 'libur-klien-' + w);
+      await p.click('#sheet-hold button[type=submit]'); await p.waitForTimeout(1200);
+      check(env.sheet('ClientHolds').rows.some(r => r.includes('PT-A')), at + 'the client break is saved');
+      await p.evaluate(() => window.openHoldSheet('PT-B')); await p.waitForTimeout(600);
+      check(!(await visible(p, '#hd-who')) && (await p.textContent('#hd-name')).includes('Budi'), at + 'from a client page the sheet is as before');
+      noErrors(a.errors); await a.context.close();
+
+      if (RPC_MODE !== 'fetch') continue;   // login coach hanya lewat doPost
+      env.call('setCoachPin', admin, 'C-2', '654321');
+      const tok = env.call('adminLogin', '654321').token;
+      const c = await openPage(browser, env, '/Index', [], { xnk_admin_token: tok }, { viewport: { width: w, height: ht }, touch: w < 768, wait: 1800 }), q = c.page;
+      await q.evaluate(() => window.openTimeOffSheet({ quick: true })); await q.waitForTimeout(500);
+      check(!(await visible(q, '#off-who')), at + 'a coach login has no coach to pick');
+      await q.click('#form-timeoff button[type=submit]'); await q.waitForTimeout(1200);
+      check(rows().length === 1 && rows()[0][1] === 'C-2', at + 'a coach login saves its own day off');
+      await q.evaluate(() => window.openHoursPage()); await q.waitForTimeout(1000);
+      check((await q.locator('#detail-panel [aria-label="Hapus cuti"]').count()) === 1 && !(await visible(q, '#hours-who')), at + 'a coach login sees its own hours page');
+      noErrors(c.errors); await c.context.close();
+    }
+  })().catch(sectionCrash);
+
   // Fase AT gelombang 6 (T-3888): bagian dietisien di Keuangan pemilik dan di login dietisien; paket gabungan.
   if (mine('Bagian dietisien: pemilik membayar, dietisien melihat bagiannya', 19)) await (async () => {
     const env = richEnv(), admin = env.adminToken();

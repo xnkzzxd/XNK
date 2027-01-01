@@ -906,13 +906,25 @@
 
   // Jam kerja & cuti: salinan terakhir (memori) langsung tampil, server ditanya di latar bila salinannya > 1 menit.
   // Sesudah simpan / tambah / hapus cuti: opts.fresh = selalu tanya server.
+  // Login coach selalu halamannya sendiri; pemilik bisa memilih coach lain (opts.coachId, T-3831).
+  function offCoaches() { return window.isCoachRole() ? [] : (window.coaches || []).filter(c => c.aktif !== false); }
+  function offSelf() {
+    if (window.isCoachRole()) return String(window.adminMe.coachId || '');
+    const list = offCoaches(), me = list.find(c => String(c.id) === String(window.coachSelfId)) || list[0];
+    return me ? String(me.id) : '';
+  }
+  let hoursWant = '';
   window.openHoursPage = function (opts) {
     opts = opts || {};
-    const have = window._hoursAvail, at = window._hoursAvailAt || 0;
+    const who = String(opts.coachId || (opts.fresh && ui.detail === 'hours' && hoursCoachId) || offSelf());
+    hoursWant = who;
+    const same = window._hoursAvail && String(window._hoursAvail.coachId) === who;
+    const have = same ? window._hoursAvail : null, at = same ? window._hoursAvailAt || 0 : 0;
     if (have && !opts.fresh) hoursDraw(have, false);
     if (have && !opts.fresh && Date.now() - at < 60000) return;
     const shown = have ? JSON.stringify(have) : '';
-    adminCall('getCoachAvailability').then(function (a) {
+    (who ? adminCall('getCoachAvailability', who) : adminCall('getCoachAvailability')).then(function (a) {
+      if (hoursWant !== who) return;   // coach lain sudah dipilih
       window._hoursAvail = a; window._hoursAvailAt = Date.now();
       if (have && !opts.fresh) {
         // Pembaruan di latar: jangan ganggu editor jam yang sedang terbuka (hoursState = isian coach), dan jangan gambar ulang bila sama.
@@ -933,8 +945,10 @@
         return '<div class="row-between" style="min-height:48px;gap:8px"><div class="grow"><p class="li-title">' + h(when) + '</p><p class="li-sub">' + (o.hourFrom === null ? 'Seharian' : p2(o.hourFrom) + '–' + p2(o.hourTo)) + (o.note ? ' · ' + h(o.note) : '') + '</p></div>' +
           '<button type="button" class="icon-btn plain" aria-label="Hapus cuti" onclick="window.deleteTimeOff(\'' + h(o.id) + '\', this)">' + icon('trash-2') + '</button></div>';
       }).join('') : '<p class="li-sub">Belum ada cuti.</p>';
-      const body = '<div class="stack" style="gap:16px"><div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Jam kerja</p><button type="button" class="btn btn-secondary btn-sm" id="hours-edit" onclick="window.openHoursEditor()">Ubah</button></div>' + sesiLine + rows + '</div>' +
-        '<div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Cuti</p><button type="button" class="btn btn-secondary btn-sm" onclick="window.openTimeOffSheet()">' + icon('plus') + 'Tambah</button></div>' + off + '</div></div>';
+      const team = offCoaches();
+      const pick = team.length > 1 ? '<select class="select" id="hours-who" aria-label="Coach" onchange="window.openHoursPage({ coachId: this.value })">' + team.map(c => '<option value="' + h(c.id) + '"' + (String(c.id) === String(a.coachId) ? ' selected' : '') + '>' + h(window.coachLabel(c.name)) + '</option>').join('') + '</select>' : '';
+      const body = '<div class="stack" style="gap:16px">' + pick + '<div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Jam kerja</p><button type="button" class="btn btn-secondary btn-sm" id="hours-edit" onclick="window.openHoursEditor()">Ubah</button></div>' + sesiLine + rows + '</div>' +
+        '<div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Cuti</p><button type="button" class="btn btn-secondary btn-sm" id="hours-off-add" onclick="window.openTimeOffSheet()">' + icon('plus') + 'Tambah</button></div>' + off + '</div></div>';
       const was = ui.refreshing;
       if (calm) ui.refreshing = true;   // isi diperbarui di tempat, tanpa animasi panel lagi
       try { openDetail('hours', 'Jam kerja & cuti', '', body); } finally { ui.refreshing = was; }
@@ -1010,8 +1024,15 @@
   };
 
   window.toggleOffHours = function () { $('off-hours').classList.toggle('hide', $('off-allday').checked); };
-  window.openTimeOffSheet = function () {
+  // opts.quick = dari menu +: sesudah tersimpan tetap di layar yang sama. Tanpa itu: dari halaman Jam kerja (coach halaman itu).
+  const off = { id: '', quick: false };
+  window.openTimeOffSheet = function (opts) {
+    off.quick = !!(opts && opts.quick);
+    off.id = (!off.quick && hoursCoachId) || offSelf();
+    const team = offCoaches();
     $('form-timeoff').reset();
+    $('off-who-field').classList.toggle('hide', team.length < 2);
+    $('off-who').innerHTML = team.length < 2 ? '' : team.map(c => '<option value="' + h(c.id) + '"' + (String(c.id) === off.id ? ' selected' : '') + '>' + h(window.coachLabel(c.name)) + '</option>').join('') + '<option value="*">Semua coach</option>';
     $('off-clashes').innerHTML = '';
     $('off-hours').classList.add('hide');
     $('off-from').value = $('off-to').value = ymd(new Date());
@@ -1019,14 +1040,20 @@
   };
   window.submitTimeOff = function (e) {
     e.preventDefault();
-    const all = $('off-allday').checked;
-    const data = { coachId: hoursCoachId, from: $('off-from').value, to: $('off-to').value, note: $('off-note').value, hourFrom: all ? '' : $('off-hfrom').value, hourTo: all ? '' : $('off-hto').value };
+    const all = $('off-allday').checked, quick = off.quick;
+    const who = $('off-who').value || off.id;
+    const data = { coachId: who, from: $('off-from').value, to: $('off-to').value, note: $('off-note').value, hourFrom: all ? '' : $('off-hfrom').value, hourTo: all ? '' : $('off-hto').value };
     const done = busy(e.target.querySelector('button[type=submit]'), 'Menyimpan…');
     adminCall('addCoachTimeOff', data).then(function (r) {
       done();
-      window.showToast('Cuti disimpan.');
-      if (!r.clashes.length) { window.closeModal(); window.openHoursPage({ fresh: true }); return; }
-      $('off-clashes').innerHTML = '<p class="li-title">' + r.clashes.length + ' sesi bertepatan dengan cuti ini</p>' + r.clashes.map(function (c, i) {
+      window.showToast('Libur disimpan.');
+      window._hoursAvailAt = 0;   // halaman Jam kerja mengambil ulang saat dibuka
+      if (!r.clashes.length) {
+        window.closeModal();
+        if (!quick || ui.detail === 'hours') window.openHoursPage({ fresh: true, coachId: who === '*' ? hoursCoachId : who });
+        return;
+      }
+      $('off-clashes').innerHTML = '<p class="li-title">' + r.clashes.length + ' sesi bertepatan dengan libur ini</p>' + r.clashes.map(function (c, i) {
         const d = new Date(c.start);
         const text = 'Hai ' + c.memberName + ', mohon maaf sesi ' + fmtShort(d) + ' jam ' + fmtTime(d) + ' perlu dipindah karena coach berhalangan. Boleh kita atur ulang?';
         return '<div class="card-flat row-between" style="gap:8px"><div class="grow"><p class="li-title">' + h(c.memberName) + '</p><p class="li-sub">' + h(fmtShort(d)) + ' · ' + h(fmtTime(d)) + '</p></div>' +

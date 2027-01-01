@@ -65,6 +65,29 @@ test('coach: bootstrap hanya klien dan jadwal sendiri, tanpa nomor coach lain', 
   assert.ok(o.coaches.coaches.every(c => typeof c.hasPin === 'boolean'));
 });
 
+test('coach: libur sendiri bisa ditambah dan dihapus, milik coach lain tidak (T-3831)', () => {
+  const { env, owner, tokA, tokB } = twoCoaches();
+  // Sesi tanpa coach milik klien coach lain di hari yang sama: tidak boleh terkirim ke login coach.
+  env.sheet('Schedules').rows.push(['SCH-X', 'PT-B', 'Budi', '081222222222', inDays(2), inDays(2.04), '', 'read', '', '', '', '']);
+  const from = inDays(1).slice(0, 10), to = inDays(4).slice(0, 10);
+  for (const coachId of ['C-2', '*', undefined]) {
+    const r = post(env, 'addCoachTimeOff', [tokA, { coachId, from, to, note: 'pribadi' }]);
+    assert.equal(r.ok, true, r.error);
+    assert.deepEqual(r.data.clashes.map(c => c.scheduleId), ['SCH-A1']);
+  }
+  assert.ok(env.sheet('CoachTimeOff').rows.slice(1).every(r => r[1] === 'C-1'));
+  const id = env.sheet('CoachTimeOff').rows[1][0];
+  assert.match(post(env, 'deleteCoachTimeOff', [tokB, id]).error, /tidak ditemukan/);
+  assert.equal(post(env, 'deleteCoachTimeOff', [tokA, id]).ok, true);
+  assert.equal(post(env, 'getCoachAvailability', [tokA, 'C-1']).data.timeOff.length, 2);
+  // Pemilik: '*' = satu baris per coach, sesi tanpa coach hanya sekali di daftar bentrok.
+  const all = post(env, 'addCoachTimeOff', [owner, { coachId: '*', from, to }]).data;
+  assert.deepEqual(all.clashes.map(c => c.scheduleId).sort(), ['SCH-A1', 'SCH-B1', 'SCH-X']);
+  const rows = env.sheet('CoachTimeOff').rows.slice(-2);
+  assert.deepEqual(rows.map(r => r[1]), ['C-1', 'C-2']);
+  assert.notEqual(rows[0][0], rows[1][0]);
+});
+
 test('coach: data coach lain ditolak di setiap pintu', () => {
   const { env, tokA } = twoCoaches();
   const deny = (fn, args, re) => { const r = post(env, fn, [tokA, ...args]); assert.equal(r.ok, false, fn); assert.match(r.error, re, fn); };

@@ -45,6 +45,11 @@ Decided: the tab bar sits flat against the bottom edge on iPhone (iOS only; Andr
   - "Pembungkus xnk.my.id": the wrapper answers only the app frame, sends numbers only, takes the theme colour, never zooms out.
   - `Kode.gs` `doGet` viewport now matches the wrappers.
 
+## Home Screen gap (2027-01-01)
+
+- [x] **T-3832** An empty band, as high as the status bar, showed under the tab bar when the app was opened from the Home Screen (measured 47 px on a 390 pt iPhone). iOS opens such an app (`black-translucent`, `viewport-fit=cover`) one status bar too short, and `100dvh` follows that short height. `html, body { height: 100vh }` only in Home Screen mode makes iOS grow the app to the bottom edge. `host-local.js` measures the keyboard from a `position: fixed` probe (`#fix-probe`), because `documentElement.clientHeight` stays short after the app has grown. The fix is known from other web apps, not from Apple's documentation.
+- [ ] Owner check: close the app fully, open it from the Home Screen: the tab bar touches the bottom edge, and an open sheet sits right above the keyboard.
+
 ## Owner check on a real iPhone (no iOS WebKit in CI)
 
 Safari and Home Screen, on both sites:

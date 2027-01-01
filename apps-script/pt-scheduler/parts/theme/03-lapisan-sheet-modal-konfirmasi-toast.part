@@ -593,6 +593,11 @@ button svg, button i, button img, [role="button"] svg, [role="button"] i, a.btn 
    pembungkus (Android, desktop) semua bernilai 0 dan tampilan tetap seperti dulu. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { overflow-x: hidden; }
+/* iPhone dari Layar Utama: iOS membuka aplikasi lebih pendek setinggi status bar (100dvh ikut pendek) dan sisanya jadi pita
+   kosong di bawah bar tab. Halaman setinggi 100vh membuat iOS melebarkannya sampai tepi bawah (T-3832). */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; } }
+}
 .topbar { height: calc(var(--topbar-h) + var(--sa-t)); padding-top: var(--sa-t); padding-left: max(var(--page-pad), var(--sa-l)); padding-right: max(var(--page-pad), var(--sa-r)); }
 .detail-head { height: calc(var(--topbar-h) + var(--sa-t)); padding-top: var(--sa-t); }
 .auth { padding-top: var(--sa-t); }
