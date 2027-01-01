@@ -151,3 +151,22 @@ test('free, studio and article pages: plan facts from hub-harga.js, prices from 
   // Too few prices: no range is claimed.
   assert.equal(/Rp\s?\d+\.\d{3} \/ sesi/.test(H.halamanFiles({ origin: 'https://xnkcoach.id', hub, data: null })['artikel/biaya-personal-trainer/index.html']), false);
 });
+
+test('nearby towns (T-4002): a page only for a complete coach and a real city, home and woman only when chosen', () => {
+  const kota = require('../tools/build-kota.js');
+  const hubBuild = require(path.join(R, 'xnk-library', 'tools', 'build-hub.js'));
+  const exec = n => 'https://script.google.com/macros/s/AKfycb' + n + '123456789012/exec';
+  const hub = hubBuild.readHub({ coaches: [['budi', 'Purwokerto'], ['sari', 'Tuban']].map(([s, city]) => ({ slug: s, brand: 'Coach ' + s, exec: exec(s), place: { name: 'Gym ' + s, city } })) });
+  const coach = (slug, more) => ({ coaches: [Object.assign({}, COACH, { bio: 'Melatih.', photo: 'https://lh3.googleusercontent.com/a', towns: ['banjarnegara', 'Tuban', 'Purwokerto', 'Kota Murah Sekali', 'Cilacap', 'Kebumen'] }, more)], prices: PRICES, photo: '' });
+  const g = kota.townGroups(hub, { budi: coach('budi') });
+  assert.deepEqual(Object.keys(g).sort(), ['banjarnegara', 'cilacap', 'purwokerto', 'tuban'], 'max 5 towns, no invented name, own city once');
+  assert.equal(g.banjarnegara.city, 'Banjarnegara');
+  assert.deepEqual([g.tuban.coaches.length, [...g.tuban.visit]], [2, ['budi']]);
+  for (const more of [{ bio: '' }, { photo: '' }, { towns: undefined }]) assert.deepEqual(Object.keys(kota.townGroups(hub, { budi: coach('budi', more) })).sort(), ['purwokerto', 'tuban'], JSON.stringify(more));
+  assert.deepEqual(Object.keys(kota.townGroups(hub, { budi: Object.assign(coach('budi'), { prices: null }) })).sort(), ['purwokerto', 'tuban']);
+  const page = (data, k) => kota.kotaFiles(hub, { origin: 'https://xnkcoach.id', data })['personal-trainer/' + k + '/index.html'];
+  const plain = page({ budi: coach('budi', { homeVisit: 'tidak' }) }, 'banjarnegara');
+  assert.ok(plain.includes('Melatih di Banjarnegara, dari ') && !/wanita|ke rumah/i.test(plain) && !plain.includes('Di mana latihannya?'));
+  const full = page({ budi: coach('budi', { homeVisit: 'ya', woman: true }) }, 'banjarnegara');
+  assert.ok(full.includes('Coach wanita') && full.includes('Apakah ada personal trainer wanita di Banjarnegara?') && full.includes('Ke rumah'));
+});

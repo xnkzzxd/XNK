@@ -26,10 +26,10 @@ test('the first admin write appends the new headers once, keeps old values, and 
   const token = env.adminToken();
   env.call('saveCoach', token, Object.assign({ id: 'C-1' }, PROFILE, { name: 'Rizky' }));
   const header = coachRows(env)[0];
-  assert.equal(header.length, 18);
+  assert.equal(header.length, 21);
   assert.deepEqual(header.slice(0, 7), ['ID', 'Nama Coach', 'No WA', 'Spesialisasi', 'Foto URL', 'Bio', 'Pengalaman']);
   env.call('saveCoach', token, Object.assign({ id: 'C-1' }, PROFILE, { name: 'Rizky' }));
-  assert.equal(coachRows(env)[0].length, 18);
+  assert.equal(coachRows(env)[0].length, 21);
 });
 
 test('saveCoach creates a coach with normalised phone, instagram handle and joined lists', () => {
@@ -204,4 +204,22 @@ test('owner sets the coach order; the public list follows it and unknown ids are
   assert.throws(() => env.call('setCoachOrder', t, ['X-9']), /Coach tidak ditemukan\./);
   const { id: id3 } = env.call('saveCoach', t, Object.assign({}, PROFILE, { name: 'Coach Tiga', phone: '6281200000099' }));
   assert.deepEqual(publicIds(env), [id, 'C-1', id3]);
+});
+
+test('towns, home visits and woman (T-4002): cleaned, public only when filled, kept by a panel that does not send them', () => {
+  const env = seededEnv(), t = env.adminToken();
+  const save = more => env.call('saveCoach', t, Object.assign({ id: 'C-1' }, PROFILE, more));
+  const pub = () => env.call('getCoaches').find(c => c.id === 'C-1');
+  save({});
+  assert.deepEqual(['towns', 'homeVisit', 'woman'].filter(k => k in pub()), []);
+  save({ towns: ' Banjarnegara,  Purbalingga , banjarnegara,', homeVisit: 'ya', woman: true });
+  assert.deepEqual([pub().towns, pub().homeVisit, pub().woman], [['Banjarnegara', 'Purbalingga'], 'ya', true]);
+  save({});
+  assert.deepEqual([pub().towns.length, pub().homeVisit, pub().woman], [2, 'ya', true], 'an older panel does not empty them');
+  save({ towns: '', homeVisit: 'tidak', woman: false });
+  assert.deepEqual([pub().towns, pub().homeVisit, pub().woman], [undefined, 'tidak', undefined]);
+  assert.throws(() => save({ towns: 'A, B, C, D, E, F' }), /maksimal 5\./);
+  assert.throws(() => save({ towns: '<b>Tegal</b>' }), /hanya huruf/);
+  assert.equal(save({ homeVisit: 'mungkin' }).status, 'success');
+  assert.equal(pub().homeVisit, undefined);
 });

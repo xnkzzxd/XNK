@@ -50,6 +50,29 @@ img.c-ph { font-size: 0; }
 const join = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' dan ' + l[l.length - 1];
 const rp = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
 
+const TOWNS_MAX = 5, KNOWN = new Map(require('./kota-id.json').names.map(n => [H.citySlug(n), n]));
+/**
+ * Every city page (T-4002): cities where a coach is based, plus the towns coaches say they also train in. A town counts only
+ * for a coach whose page has a photo, a bio and a price, max 5 per coach, and a page is made only for a real Indonesian
+ * city or regency (kota-id.json), so a typed name can never become a page of its own. { key: { city, coaches, visit: Set } }.
+ */
+function townGroups(hub, data) {
+  const g = {};
+  for (const [k, x] of Object.entries(H.cityGroups(hub))) g[k] = { city: x.city, coaches: x.coaches.slice(), visit: new Set() };
+  for (const c of hub.coaches) {
+    if (c.inactive || !c.place || !c.place.city) continue;
+    const x = facts(c, data && data[c.slug]);
+    if (!x.photo || !x.bio || !x.price) continue;
+    for (const t of x.towns) {
+      const k = H.citySlug(t);
+      if (k === H.citySlug(c.place.city) || !(KNOWN.has(k) || g[k])) continue;
+      g[k] = g[k] || { city: KNOWN.get(k), coaches: [], visit: new Set() };
+      if (!g[k].coaches.includes(c)) { g[k].coaches.push(c); g[k].visit.add(c.slug); }
+    }
+  }
+  return g;
+}
+
 /** What one coach publishes, ready for a card. d = coach-data.json entry or null. */
 function facts(c, d) {
   const S = H.infoStatic(), own = OWN[c.slug] || {};
@@ -58,17 +81,18 @@ function facts(c, d) {
   const sells = re => packs.some(p => re.test(p.namaPaket + ' ' + (p.deskripsi || '')));
   return { c, name: own.name || c.brand, url: c.infoUrl || `/${c.slug}/`, packs, price: S.priceFact(groups),
     photo: only && S.okPhoto(only.photo) ? only.photo : own.photo || '', headline: only ? String(only.headline || '').trim() : '', rating: only && only.rating && only.rating.avg != null ? only.rating : null,
-    home: !!own.home || sells(HOME_RE), online: c.online === true || sells(ONLINE_RE) };
+    bio: only ? String(only.bio || '').trim() : '', towns: (only && Array.isArray(only.towns) ? only.towns : []).slice(0, TOWNS_MAX), woman: !!(only && only.woman),
+    home: only && only.homeVisit ? only.homeVisit === 'ya' : !!own.home || sells(HOME_RE), online: c.online === true || sells(ONLINE_RE) };
 }
 
-function card(x) {
+function card(x, town) {
   const S = H.infoStatic(), pl = x.c.place;
   const sum = [x.price ? (x.price[1] === 'mulai per sesi' ? `<span>Mulai <b>${esc(x.price[0])}</b> / sesi</span>` : `<span>Paket mulai <b>${esc(x.price[0])}</b></span>`) : '',
-    x.rating ? `<span>★ ${esc(S.num1(x.rating.avg))} (${x.rating.count} ulasan)</span>` : '', x.home ? `<span>${svg('home')}Ke rumah</span>` : '', x.online ? `<span>${svg('page')}Online</span>` : ''].filter(Boolean).join('');
+    x.rating ? `<span>★ ${esc(S.num1(x.rating.avg))} (${x.rating.count} ulasan)</span>` : '', x.home ? `<span>${svg('home')}Ke rumah</span>` : '', x.online ? `<span>${svg('page')}Online</span>` : '', x.woman ? `<span>${svg('check')}Coach wanita</span>` : ''].filter(Boolean).join('');
   const ph = x.photo ? `<img class="c-ph" src="${esc(x.photo)}" alt="${esc(x.name)}" width="72" height="72" loading="lazy" referrerpolicy="no-referrer">`
     : `<span class="c-ph" aria-hidden="true">${esc((x.c.brand.replace(/^coach\s+/i, '').match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase())}</span>`;
   const show = x.packs.slice(0, 3), more = x.packs.length - show.length;
-  return `<li><div class="c-top">${ph}<div><h2>${esc(x.name)}</h2><div class="c-pl">${svg('pin')}<span>${esc(H.plText(pl, ', '))}</span></div></div></div>` +
+  return `<li><div class="c-top">${ph}<div><h2>${esc(x.name)}</h2><div class="c-pl">${svg('pin')}<span>${esc((town && x.visit ? `Melatih di ${town}, dari ` : '') + H.plText(pl, ', '))}</span></div></div></div>` +
     (x.headline ? `<p class="mut" style="margin:0">${esc(x.headline)}</p>` : '') + (sum ? `<p class="c-sum">${sum}</p>` : '') +
     (show.length ? `<dl class="pk">${show.map(p => `<div><dt>${esc(p.namaPaket)}</dt><dd>${esc(rp(p.harga))}</dd></div>`).join('')}</dl>` : '') +
     `<a class="btn" href="${esc(x.url)}">${more > 0 ? `Profil dan ${more} paket lain` : 'Lihat profil'}</a></li>`;
@@ -76,9 +100,10 @@ function card(x) {
 
 /** Questions of one city: only the ones this page can answer. */
 function cityFaq(city, xs) {
-  const q = [], priced = xs.filter(x => x.price), home = xs.filter(x => x.home), net = xs.filter(x => x.online), gyms = xs.filter(x => x.c.place.name);
+  const q = [], priced = xs.filter(x => x.price), home = xs.filter(x => x.home), net = xs.filter(x => x.online), gyms = xs.filter(x => x.c.place.name && !x.visit), women = xs.filter(x => x.woman);
   if (priced.length) q.push([`Berapa harga personal trainer di ${city}?`, priced.slice(0, 6).map(x => `${x.name}: ${x.price[1] === 'mulai per sesi' ? `mulai ${x.price[0]} per sesi` : `paket mulai ${x.price[0]}`}.`).join(' ') + ' Harga ditentukan tiap coach.']);
   if (home.length) q.push([`Apakah ada personal trainer yang datang ke rumah di ${city}?`, `Ada: ${join(home.map(x => x.name))}. Sepakati alamat dan jamnya dengan coach.`]);
+  if (women.length) q.push([`Apakah ada personal trainer wanita di ${city}?`, `Ada: ${join(women.map(x => x.name))}.`]);
   if (net.length) q.push(['Apakah bisa latihan online?', `Bisa, dengan ${join(net.map(x => x.name))}.`]);
   if (gyms.length) q.push([`Di mana latihannya?`, gyms.map(x => `${x.name} di ${x.c.place.name}.`).join(' ')]);
   q.push(['Bagaimana cara mendaftar?', 'Buka profil coach, pilih paket, lalu isi nama dan nomor WhatsApp. Pembayaran langsung ke coach.']);
@@ -123,14 +148,14 @@ const crumbsLd = (O, l) => ({ '@context': 'https://schema.org', '@type': 'Breadc
 
 /** City pages. hub = readHub result with sign-ups; data = coach-data.json. */
 function kotaFiles(hub, o) {
-  const O = o.origin, g = H.cityGroups(hub), keys = Object.keys(g).sort(), out = {};
+  const O = o.origin, g = townGroups(hub, o.data), keys = Object.keys(g).sort(), out = {};
   if (!keys.length) return out;
   const label = k => g[k].city + (ALSO[k] ? ` (${ALSO[k]})` : '');
   const links = (l, head) => `<section class="f-sec"><h2>${head}</h2><nav class="more" aria-label="${head}">${l.map(k => `<a href="/personal-trainer/${k}/">${svg('pin')}<span>${esc(label(k))}<br><span class="mut" style="font-weight:400">${g[k].coaches.length} coach</span></span></a>`).join('')}</nav></section>`;
   for (const k of keys) {
     const { city, coaches } = g[k], also = ALSO[k], dir = 'personal-trainer/' + k, n = coaches.length;
     // Coaches with more on their page first; the order is stable otherwise.
-    const xs = coaches.map(c => facts(c, o.data && o.data[c.slug])), score = x => (x.photo ? 2 : 0) + (x.price ? 2 : 0) + (x.c.infoUrl ? 1 : 0);
+    const xs = coaches.map(c => Object.assign(facts(c, o.data && o.data[c.slug]), { visit: g[k].visit.has(c.slug) })), score = x => (x.photo ? 2 : 0) + (x.price ? 2 : 0) + (x.c.infoUrl ? 1 : 0) - (x.visit ? 8 : 0);
     xs.sort((a, b) => score(b) - score(a));
     const has = [xs.some(x => x.price) && 'harga', xs.some(x => x.packs.length) && 'paket', 'profil'].filter(Boolean);
     const places = xs.some(x => x.home) ? 'di gym atau ke rumah' : '';
@@ -142,7 +167,7 @@ function kotaFiles(hub, o) {
       ld: [{ '@context': 'https://schema.org', '@type': 'ItemList', name: 'Personal Trainer ' + city, url: `${O}/${dir}/`,
         itemListElement: xs.map((x, i) => ({ '@type': 'ListItem', position: i + 1, url: x.c.infoUrl || O + x.url, name: x.name })) },
       crumbsLd(O, [['/', 'Beranda'], ['/personal-trainer/', 'Personal trainer'], [`/${dir}/`, city]])],
-      body: `<section class="f-sec"><ul class="cs">${xs.map(card).join('\n')}</ul></section>\n` + faqHtml(cityFaq(also ? also : city, xs)) + (keys.length > 1 ? '\n' + links(keys.filter(x => x !== k), 'Kota lain') : '') });
+      body: `<section class="f-sec"><ul class="cs">${xs.map(x => card(x, city)).join('\n')}</ul></section>\n` + faqHtml(cityFaq(also ? also : city, xs)) + (keys.length > 1 ? '\n' + links(keys.filter(x => x !== k), 'Kota lain') : '') });
   }
   out['personal-trainer/index.html'] = page({ origin: O, dir: 'personal-trainer', title: 'Cari Personal Trainer per Kota · XNK Coach',
     desc: `Cari personal trainer di ${join(keys.slice(0, 8).map(label))}${keys.length > 8 ? ', dan kota lain' : ''}. Lihat profil dan harga, lalu daftar online.`,
@@ -177,4 +202,4 @@ function makerFiles(o) {
 <section class="f-sec"><h2>Lanjut ke</h2><nav class="more" aria-label="Lanjut ke">${more.map(m => `<a href="${m[0]}">${svg(m[1])}${esc(m[2])}</a>`).join('')}</nav></section>` }) };
 }
 
-module.exports = { page, faqHtml, crumbsLd, kotaFiles, makerFiles, facts, cityFaq, MAKER, PERSON, ALSO };
+module.exports = { townGroups, page, faqHtml, crumbsLd, kotaFiles, makerFiles, facts, cityFaq, MAKER, PERSON, ALSO };

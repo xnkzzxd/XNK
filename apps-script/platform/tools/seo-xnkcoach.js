@@ -235,13 +235,8 @@ function seoXnkcoach(out, opts) {
   }
 
   // City pages.
-  const groups = new Map();
-  for (const c of coaches) if (c.place && c.place.city) {
-    const k = citySlug(c.place.city);
-    if (!groups.has(k)) groups.set(k, { key: k, city: c.place.city, coaches: [] });
-    groups.get(k).coaches.push(c);
-  }
-  const cities = [...groups.values()].sort((a, b) => a.key.localeCompare(b.key));
+  const groups = kota.townGroups({ coaches }, opts.data);
+  const cities = Object.keys(groups).sort().map(key => Object.assign({ key }, groups[key]));
   for (const g of cities) {
     const f = `personal-trainer/${g.key}/index.html`;
     if (!has(f)) continue;
@@ -271,7 +266,7 @@ function seoXnkcoach(out, opts) {
 
   // Sitemap: + sign-up and legal pages; robots: answer engines get the same rules by name.
   if (has('sitemap.xml')) {
-    const extra = ['daftar', kota.MAKER, 'aplikasi', 'en/aplikasi', 'bantuan', 'privasi', 'syarat', ...fiturList(!!opts.en).map(f => f.dir), ...halaman.map(f => f.dir)].filter(s => has(s + '/index.html')).map(s => `  <url><loc>${O}/${s}/</loc></url>`);
+    const extra = ['daftar', kota.MAKER, 'aplikasi', 'en/aplikasi', 'bantuan', 'privasi', 'syarat', ...fiturList(!!opts.en).map(f => f.dir), ...halaman.map(f => f.dir), ...cities.filter(g => g.visit.size === g.coaches.length).map(g => 'personal-trainer/' + g.key)].filter(s => has(s + '/index.html')).map(s => `  <url><loc>${O}/${s}/</loc></url>`);
     wr('sitemap.xml', rd('sitemap.xml').replace(`  <url><loc>${O}/</loc></url>\n`, m => m + extra.join('\n') + (extra.length ? '\n' : '')));
   }
   const rules = PRIVATE.map(p => 'Disallow: ' + p);
