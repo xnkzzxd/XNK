@@ -2918,7 +2918,7 @@ const MAX_BODY = 9000000, MAX_FILE = 4 * 1024 * 1024, MAX_TEXT = 40000;
 const LATE_MS = 3 * 3600e3;             // a reminder that could not be sent on time still goes out within 3 hours
 const OWNER_ONLY = ['kontenApprove', 'kontenDelete', 'kontenPushSave', 'kontenPushRemove', 'kontenPushTest', 'kontenScreenRemove',
   'kontenAiInfo', 'kontenAiAdd', 'kontenAiCheck', 'kontenAiRemove', 'kontenAiModel', 'kontenAiStep', 'kontenAiAuto', 'kontenStyleSave', 'kontenPicRemove', 'kontenPicSave', 'kontenPaperRemove',
-  'kontenVoice', 'kontenVoiceAdd', 'kontenVoiceSet', 'kontenVoiceRemove', 'kontenUnmark', 'kontenResult', 'kontenResultSave', 'kontenResultSkip', 'kontenFormulaSave', 'kontenFormulaRemove'];
+  'kontenVoice', 'kontenVoiceAdd', 'kontenVoiceSet', 'kontenVoiceRemove', 'kontenUnmark', 'kontenResult', 'kontenResultSave', 'kontenResultSkip', 'kontenFormulaSave', 'kontenFormulaRemove', 'kontenHooks'];
 const BIG = ['kontenMediaAdd', 'kontenScreenAdd', 'kontenPicAdd'];   // calls that carry a picture
 const MAX_SCREENS = 120, MAX_PICS = 600, MAX_PAPERS = 600, MAX_SOURCES = 6, MAX_VOICE = 400, MAX_LESSONS = 60, AI_PER_HOUR = 150, MAX_WEB = 12 * 1024 * 1024;
 const HOST_OK = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
@@ -3001,9 +3001,9 @@ function createKonten(o) {
   const need = id => { const n = Number(id); if (!Number.isSafeInteger(n) || n < 1) throw new Error('Post tidak ditemukan.'); return n; };
   const post = r => ({ id: Number(r.id), title: r.title, day: r.day, time: r.time, networks: r.networks ? r.networks.split(',') : [], status: r.status, pillar: r.pillar,
     caption: r.caption, hashtags: r.hashtags, notes: r.notes, threads: r.threads, idea: r.idea, kind: r.kind, answers: r.answers, sources: r.sources || [], story: r.story, hook: r.hook, hookStyle: r.hook_style, reply: r.reply, formula: r.formula, origin: r.origin, marks: r.marks || [], approved: !!r.approved_at, postedAt: iso(r.posted_at), by: r.by_role, updatedAt: iso(r.updated_at),
-    nMedia: (r.media || []).length, media: (r.media || []).map(m => ({ id: m.id, type: m.type, w: m.w, h: m.h, thumb: m.thumb || '', poster: !!m.tpl, tpl: m.tpl || '', mark: m.mark || '', pic: m.pic || '', cek: m.cek || [] })) });
+    nMedia: (r.media || []).length, media: (r.media || []).map(m => ({ id: m.id, type: m.type, w: m.w, h: m.h, thumb: m.thumb || '', poster: !!m.tpl, tpl: m.tpl || '', mark: m.mark || '', pic: m.pic || '', cek: m.cek || [], span: m.span || null })) });
   // Lists carry the small picture of the first image only; the editor gets the others with the images themselves.
-  const cols = tx => tx`c.*, (select coalesce(json_agg(json_build_object('id', m.id, 'type', m.type, 'w', m.w, 'h', m.h, 'tpl', coalesce(m.design->>'tpl', ''), 'mark', coalesce(m.design->>'mark', ''), 'pic', coalesce(m.design->>'pic', ''), 'cek', coalesce(m.design->'cek', '[]'::jsonb),
+  const cols = tx => tx`c.*, (select coalesce(json_agg(json_build_object('id', m.id, 'type', m.type, 'w', m.w, 'h', m.h, 'tpl', coalesce(m.design->>'tpl', ''), 'mark', coalesce(m.design->>'mark', ''), 'pic', coalesce(m.design->>'pic', ''), 'cek', coalesce(m.design->'cek', '[]'::jsonb), 'span', m.design->'span',
     'thumb', case when m.rn = 1 then m.thumb else '' end) order by m.rn), '[]'::json)
     from (select *, row_number() over (order by pos, created_at) as rn from hq_content_media where content_id = c.id) m) as media`;
   async function one(tx, id) {
@@ -3034,6 +3034,56 @@ function createKonten(o) {
     if (!c.title) throw new Error('Isi dulu judulnya.');
     return c;
   }
+  // ── Earlier versions (T-4076): what a post held before something in it was replaced ──
+  const VTEXT = ['caption', 'hashtags', 'threads', 'reply'], VERSIONS = 10, SAME_WORK = 10 * 60e3;
+  /** What a slide says and looks like, without its number and its marks: drawn again is still the same slide. */
+  const slideKey = d => { if (!d) return ''; const c = Object.assign({}, d); delete c.mark; delete c.cek; return JSON.stringify(c, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((q, x) => { q[x] = v[x]; return q; }, {}) : v)); };
+  /** A client's numbers (T-4066) never go into the history: deleted means gone. */
+  const hersIn = d => !!d && d.tpl === 's-result';
+  /** Before a change, in its transaction. r = the post as it is, gone = {texts: [names]} or {slide: design} that is about to go; null = always. One job of work (a whole carousel) makes one version. */
+  async function keepOld(tx, r, gone, why, role) {
+    if (gone && hersIn(gone.slide)) return;
+    const last = (await tx`select at, data from hq_content_versions where post_id = ${r.id} order by id desc limit 1`)[0];
+    if (gone && last && now() - Date.parse(last.at) < SAME_WORK && (gone.slide ? last.data.media.some(m => slideKey(m.design) === slideKey(gone.slide)) : gone.texts.every(k => last.data[k] === r[k]))) return;
+    const data = { marks: r.marks || [], media: (await tx`select id, type, w, h, design, photo from hq_content_media where content_id = ${r.id} order by pos, created_at`).filter(m => !hersIn(m.design)) };
+    for (const k of VTEXT) data[k] = r[k];
+    await tx`insert into hq_content_versions (post_id, at, by_role, why, data) values (${r.id}, ${new Date(now())}, ${role || r.by_role}, ${why}, ${tx.json(data)})`;
+    await tx`delete from hq_content_versions where post_id = ${r.id} and id not in (select id from hq_content_versions where post_id = ${r.id} order by id desc limit ${VERSIONS})`;
+  }
+  async function versions(role, id) {
+    const text = f => clip(f && (f.title || f.body || f.points || f.joke), 80).replace(/\s+/g, ' ');
+    return (await sql`select id, at, why, data from hq_content_versions where post_id = ${need(id)} order by id desc`).map(v => ({ id: Number(v.id), at: iso(v.at), why: v.why, caption: v.data.caption, threads: v.data.threads,
+      slides: v.data.media.map(m => text(m.design && m.design.f)) }));
+  }
+  /** An earlier version comes back; what is there now becomes a version first. Slides are drawn again by the page, uploaded pictures are never thrown away. */
+  async function versionBack(role, id, vid) {
+    let out = [], lost = 0, rest = 0;
+    const res = await sql.begin(async (tx) => {
+      const r = await lock(tx, role, id), v = (await tx`select data from hq_content_versions where id = ${need(vid)} and post_id = ${r.id}`)[0];
+      if (!v) throw new Error('Versi ini sudah tidak ada.');
+      const d = v.data, left = await tx`select id, design, photo from hq_content_media where content_id = ${r.id} order by pos, created_at`, order = [];
+      await keepOld(tx, r, null, 'kembali', role);
+      for (const m of d.media) {
+        let i = left.findIndex(x => x.id === m.id); if (i === -1 && m.design && !m.photo) i = left.findIndex(x => x.design && !x.photo && slideKey(x.design) === slideKey(m.design));
+        if (i > -1) { order.push(left.splice(i, 1)[0].id); continue; }
+        if (!m.design || m.photo) { lost++; continue; }   // its file is gone
+        const nid = newId();
+        await tx`insert into hq_content_media (id, content_id, pos, type, w, h, thumb, design, photo) values (${nid}, ${r.id}, 0, '', ${num(m.w)}, ${num(m.h)}, '', ${tx.json(m.design)}, '')`;
+        order.push(nid);
+      }
+      for (const x of left) { if (x.design && !x.photo && !hersIn(x.design)) out.push(x); else { order.push(x.id); rest++; } }
+      if (order.length > R.MAX_MEDIA) throw new Error('Terlalu banyak gambar. Hapus dulu beberapa gambar yang kamu unggah.');
+      if (out.length) await tx`delete from hq_content_media where id = any(${out.map(x => x.id)})`;
+      for (let i = 0; i < order.length; i++) await tx`update hq_content_media set pos = ${i} where id = ${order[i]}`;
+      await touch(tx, role, r);
+      const row = { marks: tx.json(d.marks || []) }, same = {}; for (const k of VTEXT) { row[k] = d[k] || ''; same[k] = row[k]; }
+      if (r.status === 'siap' && R.notReady(Object.assign({}, r, same, { networks: r.networks ? r.networks.split(',') : [], nMedia: order.length }))) Object.assign(row, { status: 'draf', approved_at: null });
+      await tx`update hq_content set ${tx(row)}, ai_text = ai_text - 'caption' - 'threads' - 'slides' where id = ${r.id}`;   // whose words these were is no longer known: they never teach the AI
+      return one(tx, r.id);
+    });
+    await trash(out);
+    return { post: res, lost, rest };
+  }
   async function save(role, p) {
     const c = clean(p), cid = clip(p.cid, 40), own = role === 'owner';
     if (!own && c.status === 'terbit') throw new Error('Hanya pemilik yang bisa menandai Terbit.');
@@ -3043,6 +3093,7 @@ function createKonten(o) {
       else if (cid) old = (await tx`select * from hq_content where cid = ${cid} for update`)[0] || null;   // a repeated save
       if (old && !p.id && !own && old.status === 'terbit') throw new Error('Post yang sudah terbit hanya bisa diubah pemilik.');
       if (!old && !cid) throw new Error('Permintaan tidak valid.');
+      if (old && c.kind !== 'coach' && (await tx`select 1 from hq_content_media where content_id = ${old.id} and design->>'tpl' = 's-result' limit 1`).length) throw new Error('Post ini berisi hasil klien, jadi tetap post Coach.');
       const nMedia = old ? Number((await tx`select count(*)::int as n from hq_content_media where content_id = ${old.id}`)[0].n) : 0;
       if (c.status === 'siap' || c.status === 'terbit') {
         const why = R.notReady(Object.assign({}, c, { nMedia }));
@@ -3057,6 +3108,8 @@ function createKonten(o) {
       for (const [k, col] of [['story', 'story'], ['hook', 'hook'], ['hookStyle', 'hook_style'], ['reply', 'reply'], ['formula', 'formula'], ['origin', 'origin']]) if (k in c) row[col] = c[k];
       if (!old) row.ai_text = tx.json(own ? { caption: '', threads: '' } : {});
       else if (!own && old.ai_text) row.ai_text = tx.json(Su.keepKnown(old.ai_text, old, c));   // what a helper typed never teaches the AI
+      const over = old ? VTEXT.filter(k => k in row && old[k] && row[k] !== old[k]) : [];
+      if (over.length) await keepOld(tx, old, { texts: over }, 'teks');
       const id = old ? (await tx`update hq_content set ${tx(row)} where id = ${old.id} returning id`)[0].id
         : (await tx`insert into hq_content ${tx(Object.assign({ cid }, row))} returning id`)[0].id;
       return one(tx, id);
@@ -3105,7 +3158,7 @@ function createKonten(o) {
     const [due, rows] = await Promise.all([
       sql`select id from hq_content c where status = 'terbit' and not no_result and networks <> '' and posted_at <= ${new Date(now() - DUE_AFTER)} and posted_at > ${new Date(now() - DUE_FROM)}
         and not exists (select 1 from hq_content_results r where r.post_id = c.id) order by posted_at desc, id desc`,
-      sql`select c.id, c.title, c.hook, c.hook_style, c.pillar, c.kind, c.formula, c.time, c.posted_at, (select m.design->>'title' from hq_content_media m where m.content_id = c.id order by m.pos, m.created_at limit 1) as cover, json_agg(r.*) as rows
+      sql`select c.id, c.title, c.hook, c.hook_style, c.pillar, c.kind, c.formula, c.time, c.posted_at, (select coalesce(m.design->'f'->>'title', m.design->>'title') from hq_content_media m where m.content_id = c.id order by m.pos, m.created_at limit 1) as cover, json_agg(r.*) as rows
         from hq_content_results r join hq_content c on c.id = r.post_id where c.status = 'terbit' group by c.id order by c.id desc limit 400`]);
     const w = R.works(rows.map(r => ({ id: Number(r.id), title: r.title, hook: clip(r.hook || r.cover, 120).replace(/\s+/g, ' '), hookStyle: r.hook_style, pillar: r.pillar, kind: r.kind, formula: r.formula, hour: R.band(r.time || wib(Date.parse(r.posted_at)).slice(11)), rows: r.rows })));
     return { due: due.map(r => Number(r.id)), works: Object.assign(w, { best: w.best.slice(0, 10) }) };
@@ -3135,6 +3188,14 @@ function createKonten(o) {
       await tx`insert into hq_content_results ${tx(rows, 'post_id', 'net', 'at', ...RESULT_COLS)}`;
     });
     return results();
+  }
+  /** Every hook of the owner's posts (T-4063), with the numbers that were typed in. Posts with results first, then the newest. */
+  async function hooks() {
+    const rows = await sql`select c.id, c.title, c.hook, c.hook_style, c.kind, c.status, c.posted_at, (select coalesce(m.design->'f'->>'title', m.design->>'title') from hq_content_media m where m.content_id = c.id order by m.pos, m.created_at limit 1) as cover,
+      (select json_agg(r.*) from hq_content_results r where r.post_id = c.id) as rows from hq_content c order by c.posted_at desc nulls last, c.id desc limit 600`, seen = {};
+    return rows.map(r => ({ id: Number(r.id), title: r.title, hook: clip(r.hook || r.cover, 120).replace(/\s+/g, ' '), style: r.hook_style, kind: r.kind, status: r.status,
+      got: r.rows && r.status === 'terbit' ? Object.fromEntries(RESULT_COLS.map(k => [k, r.rows.filter(x => x[k] != null).map(x => Number(x[k]))]).filter(x => x[1].length).map(x => [x[0], x[1].reduce((a, b) => a + b, 0)])) : null }))
+      .filter(x => x.hook).sort((a, b) => (b.got ? 1 : 0) - (a.got ? 1 : 0)).filter(x => { const k = x.kind + Wr.Su.flat(x.hook); return seen[k] ? false : (seen[k] = 1); }).slice(0, 200);
   }
   async function resultSkip(role, id) { await sql`update hq_content set no_result = true where id = ${need(id)}`; return results(); }
   /** Hooks that did better than usual, for the AI to look at. Only the same kind of post. */
@@ -3169,15 +3230,20 @@ function createKonten(o) {
     const f = bytesOf(m.data), ph = m.photo ? bytesOf(m.photo) : null, fid = newId(), pid = ph ? newId() : '';
     const thumb = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(String(m.thumb || '')) && m.thumb.length < 40000 ? m.thumb : '';
     const design = m.design && typeof m.design === 'object' && JSON.stringify(m.design).length < 20000 ? m.design : null;
+    const hers = !!design && design.tpl === 's-result';   // a client's numbers (T-4066): the owner only, with the client's consent, and never on an XNK post
+    if (hers && role !== 'owner') throw new Error('Slide hasil klien hanya untuk pemilik.');
+    if (hers && design.ok !== true) throw new Error('Nyalakan dulu "Klien setuju".');
     await files.put(FOLDER, { id: fid, bytes: f.bytes, type: f.type, name: fid, public: false });
     if (ph) await files.put(FOLDER, { id: pid, bytes: ph.bytes, type: ph.type, name: pid, public: false });
     let old = [];
     try {
       const out = await sql.begin(async (tx) => {
         const r = await lock(tx, role, id);
-        const have = await tx`select id, pos, photo from hq_content_media where content_id = ${r.id} order by pos, created_at`;
+        if (hers && r.kind !== 'coach') throw new Error('Hasil klien hanya untuk post Coach.');
+        const have = await tx`select id, pos, photo, type, design from hq_content_media where content_id = ${r.id} order by pos, created_at`;
         const rep = m.replace ? have.filter(x => x.id === m.replace)[0] : null;
         if (!rep && have.length >= R.MAX_MEDIA) throw new Error('Maksimal ' + R.MAX_MEDIA + ' gambar.');
+        if (rep && rep.design && slideKey(rep.design) !== slideKey(design)) await keepOld(tx, r, { slide: rep.design }, 'slide');
         if (rep) { await tx`delete from hq_content_media where id = ${rep.id}`; old = [rep]; }
         const pos = rep ? rep.pos : have.length ? have[have.length - 1].pos + 1 : 0;
         await tx`insert into hq_content_media (id, content_id, pos, type, w, h, thumb, design, photo) values (${fid}, ${r.id}, ${pos}, ${f.type}, ${num(m.w)}, ${num(m.h)}, ${thumb}, ${design ? tx.json(design) : null}, ${pid})`;
@@ -3198,7 +3264,7 @@ function createKonten(o) {
   /** One picture; want = 'poster' also gives the poster's settings and its photo. */
   async function mediaGet(role, mid, want) {
     const r = await mediaRow(mid);
-    if (!r.type) return { id: r.id, data: '', design: r.design, photo: '' };   // not drawn yet
+    if (!r.type || want === 'design') return { id: r.id, data: '', design: r.design, photo: '' };   // not drawn yet, or only its words are asked for (T-4065)
     const f = await files.get(FOLDER, r.id);
     if (!f) throw new Error('Gambar tidak ditemukan.');
     const out = { id: r.id, data: dataUrl(Object.assign({}, f, { type: r.type })) };
@@ -3213,6 +3279,7 @@ function createKonten(o) {
     const m = await mediaRow(mid);
     const out = await sql.begin(async (tx) => {
       const r = await lock(tx, role, m.content_id);
+      if (m.design) await keepOld(tx, r, { slide: m.design }, 'slide');
       await tx`delete from hq_content_media where id = ${m.id}`;
       await touch(tx, role, r);
       return one(tx, r.id);
@@ -3368,7 +3435,8 @@ function createKonten(o) {
   async function styleSave(role, g, kind) { await moveSamples(); const style = Wr.cleanStyle(g); await setSetting(kind === 'coach' ? 'style_coach' : 'style', style); return { style }; }
 
   /** What the slides of a post say, from their designs. */
-  const slidesOf = async id => (await sql`select design from hq_content_media where content_id = ${need(id)} and design->>'tpl' like 's-%' order by pos, created_at`)
+  // A client's numbers never reach an AI; an exercise is not the AI's either (the page counts the same way: aiSlides)
+  const slidesOf = async id => (await sql`select design from hq_content_media where content_id = ${need(id)} and design->>'tpl' like 's-%' and design->>'tpl' not in ('s-result', 's-move') order by pos, created_at`)
     .map(r => ({ layout: r.design.tpl.slice(2), look: String(r.design.look || ''), headline: String((r.design.f || {}).title || ''), hand: String((r.design.f || {}).hand || ''), body: String((r.design.f || {}).body || ''), joke: String((r.design.f || {}).joke || ''), source: String((r.design.f || {}).source || ''), points: String((r.design.f || {}).points || '').split('\n').map(x => clip(x, 90)).filter(Boolean).slice(0, 6) }));
   /** One AI call through a step's keys, read by `parse`; asked once more when the answer can't be read. t0 = when the request began. */
   async function ask(id, prompt, parse, t0) {
@@ -3388,8 +3456,8 @@ function createKonten(o) {
     p = p && typeof p === 'object' ? p : {};
     const t0 = Date.now(), kind = R.KINDS[p.kind] ? p.kind : 'xnk';
     const style = Wr.cleanStyle(await setting(kind === 'coach' ? 'style_coach' : 'style') || (kind === 'coach' ? Wr.COACH_STYLE : null));
-    const q = { kind, title: clip(p.title, 120), idea: clip(p.idea, 600), pillar: clip(p.pillar, 20), notes: '', answers: clip(p.answers, 1500), story: clip(p.story, 700), hook: clip(p.hook, 120), what: clip(p.what, 10), sources: [], caption: clip(p.caption, 6000), threads: clip(p.threads, 2000), voices: [], hint: clip(p.hint, 200), count: p.count, index: Number(p.index) || 0, style: Wr.styleText(Object.assign({}, style, { contoh: '' })) };
-    q.slides = Array.isArray(p.slides) ? p.slides.slice(0, R.MAX_MEDIA).map(s => ({ layout: clip(s && s.layout, 10), look: clip(s && s.look, 2), headline: clip(s && s.headline, 120), hand: clip(s && s.hand, 60), body: clip(s && s.body, 200), joke: clip(s && s.joke, 60), source: clip(s && s.source, 160), points: (s && Array.isArray(s.points) ? s.points : []).map(x => clip(x, 90)).filter(Boolean).slice(0, 6) })) : p.id ? await slidesOf(p.id) : [];
+    const q = { kind, title: clip(p.title, 120), idea: clip(p.idea, 600), pillar: clip(p.pillar, 20), notes: '', answers: clip(p.answers, 1500), story: clip(p.story, 700), hook: clip(p.hook, 120), pattern: clip(p.pattern, 120), what: clip(p.what, 10), sources: [], caption: clip(p.caption, 6000), threads: clip(p.threads, 2000), voices: [], hint: clip(p.hint, 200), count: p.count, index: Number(p.index) || 0, style: Wr.styleText(Object.assign({}, style, { contoh: '' })) };
+    q.slides = Array.isArray(p.slides) ? p.slides.filter(s => s && !/^(result|move)$/.test(String(s.layout).trim())).slice(0, R.MAX_MEDIA).map(s => ({ layout: clip(s && s.layout, 10), look: clip(s && s.look, 2), headline: clip(s && s.headline, 120), hand: clip(s && s.hand, 60), body: clip(s && s.body, 200), joke: clip(s && s.joke, 60), source: clip(s && s.source, 160), points: (s && Array.isArray(s.points) ? s.points : []).map(x => clip(x, 90)).filter(Boolean).slice(0, 6) })) : p.id ? await slidesOf(p.id) : [];
     if (p.id) {   // facts the owner wrote down, and the checked papers: read here, the page's own copy is ignored
       const r = (await sql`select id, kind, title, notes, sources, origin from hq_content where id = ${need(p.id)}`)[0] || {};
       q.notes = clip(r.notes, 1500); q.sources = r.sources || [];
@@ -3411,6 +3479,21 @@ function createKonten(o) {
       Wr.putMarks([s], marks); await wrote(p.id, { slides: Su.slideTexts([s]).concat(marks.map(x => x.safe).filter(Boolean)) });
       return found.failed ? Object.assign(s, { issues: [UNCHECKED] }) : s;
     }
+    if (step === 'mudah') {   // T-4064: nothing is saved here, the page shows before and after
+      const s = q.slides[q.index]; if (!s) throw new Error('Slide tidak ditemukan.');
+      const e = Object.assign({}, s, await ask('carousel', Wr.easyPrompt(q), x => Wr.parseEasy(x, s), t0)), old = Wr.slideLines([s]).map(x => x.text), l = Wr.slideLines([e]).filter(x => old.indexOf(x.text) < 0), same = e.headline === s.headline && e.body === s.body && e.points.join('\n') === s.points.join('\n');
+      if (same) return { same: true };
+      const found = await editor(q, l.map(x => x.text), t0);
+      found.forEach((x, i) => { if (Wr.sums(x.to) !== Wr.sums(l[i].text)) x.to = ''; });   // the editor may not lose a number either
+      Wr.putMarks([e], Wr.editSlides([e], l, found)); await wrote(p.id, { slides: Su.slideTexts([e]) });
+      return { headline: e.headline, body: e.body, points: e.points, cek: e.cek || [], issues: found.failed ? [UNCHECKED] : [] };
+    }
+    if (step === 'kritik') {   // T-4070: only read, never changed
+      if (!q.slides.length && !q.caption && !q.threads) throw new Error('Isi dulu slide atau caption-nya.');
+      const l = await ask('carousel', Wr.doubtPrompt(q), x => Wr.parseDoubt(x, q), t0), say = l.reduce((m, x) => m.concat([x.answer, x.fix].filter(Boolean)), []), found = await editor(q, say, t0);
+      const fine = t => (t && !found[say.indexOf(t)].bad ? t : '');
+      return { points: l.map(x => Object.assign(x, { answer: fine(x.answer), fix: fine(x.fix) }, fine(x.answer) ? null : { by: '' })), issues: found.failed ? [UNCHECKED] : [] };
+    }
     if (step === 'sudut' || step === 'cerita') q.best = await bestHooks(kind);
     if (step === 'sudut') {
       q.papers = Wr.paperHand(await library(false), q.idea || q.title, Date.now()); q.said = Su.said(q.voices, q);
@@ -3428,9 +3511,11 @@ function createKonten(o) {
     if (step === 'cerita') return ask('carousel', Wr.storyPrompt(q), x => Wr.parseStory(x, q), t0);
     if (step === 'ask') return ask('caption', Wr.askPrompt(q), Wr.parseAsk, t0);
     if (step === 'caption') {
-      const c = await ask('caption', Wr.captionPrompt(q), Wr.parseCaption, t0), l = Wr.sentences(withRefs(c.caption, [])), found = await editor(q, l, t0), e = Wr.editText(c.caption, l, found); c.caption = e.text;
-      await wrote(p.id, { caption: [c.caption].concat(e.marks.map(x => x.safe)).filter(Boolean).join('\n') });
-      return Object.assign(c, { caption: withRefs(c.caption, q.sources), marks: await setMarks(p.id, 'caption', e.marks), issues: left(found, Object.assign({}, q, { slides: [], threads: '', caption: c.caption })) });
+      const c = await ask('caption', Wr.captionPrompt(q), Wr.parseCaption, t0), l = Wr.sentences(withRefs(c.caption, [])), k = Wr.sentences(c.short), found = await editor(q, l.concat(k), t0);   // both versions in one reading
+      const e = Wr.editText(c.caption, l, found), e2 = Wr.editText(c.short || '', k, found.slice(l.length)), marks = e.marks.concat(e2.marks.filter(x => !e.marks.some(y => y.text === x.text)));
+      c.caption = e.text; if (c.short) c.short = e2.text;
+      await wrote(p.id, { caption: [c.caption, c.short].concat(marks.map(x => x.safe)).filter(Boolean).join('\n') });
+      return Object.assign(c, { caption: withRefs(c.caption, q.sources), marks: await setMarks(p.id, 'caption', marks), issues: left(found, Object.assign({}, q, { slides: [], threads: '', caption: c.caption })) }, c.short ? { short: withRefs(c.short, q.sources) } : null);
     }
     if (step === 'threads') {
       const c = await ask('threads', Wr.threadsPrompt(q), Wr.parseThreads, t0), l = Wr.sentences(c.threads), more = (c.alts || []).concat(c.reply || []), found = await editor(q, l.concat(more), t0), e = Wr.editText(c.threads, l, found); c.threads = e.text;
@@ -3507,7 +3592,7 @@ function createKonten(o) {
   /** Lines without proof in the caption or the Threads text, kept next to it. → the new ones */
   async function setMarks(id, f, marks) {
     const l = marks.map(x => ({ f, text: clip(x.text, 400), safe: clip(x.safe, 400), app: !!x.app })).slice(0, 20);
-    if (id) await sql.begin(async (tx) => { const r = (await tx`select marks from hq_content where id = ${need(id)} for update`)[0]; if (r) await tx`update hq_content set marks = ${tx.json((r.marks || []).filter(x => x.f !== f).concat(l))} where id = ${need(id)}`; });
+    if (id) await sql.begin(async (tx) => { const r = (await tx`select * from hq_content where id = ${need(id)} for update`)[0]; if (r && r[f]) await keepOld(tx, r, { texts: [f] }, 'teks'); if (r) await tx`update hq_content set marks = ${tx.json((r.marks || []).filter(x => x.f !== f).concat(l))} where id = ${need(id)}`; });
     return l;
   }
   /** The owner says a line may stay as it is (proof was found, or it is a true line about the app, now in the notes). */
@@ -3747,12 +3832,13 @@ function createKonten(o) {
   const API = {
     kontenBoot: boot, kontenMonth: month, kontenSave: save, kontenStatus: setStatus, kontenApprove: approve, kontenDelete: remove,
     kontenMediaAdd: mediaAdd, kontenMediaGet: mediaGet, kontenMediaRemove: mediaRemove, kontenMediaOrder: mediaOrder,
+    kontenVersions: versions, kontenVersionBack: versionBack,
     kontenIdeas: ideas, kontenRemix: remix, kontenFormulaSave: formulaSave, kontenFormulaRemove: formulaRemove,
     kontenScreens: screens, kontenScreenGet: screenGet, kontenScreenAdd: screenAdd, kontenScreenName: screenName, kontenScreenRemove: screenRemove,
     kontenPics: pics, kontenPicGet: picGet, kontenPicAdd: picAdd, kontenOops: oops, kontenPicUrl: picUrl, kontenPicSave: picSave, kontenPicRemove: picRemove, kontenRiset: riset, kontenSource: sourcePick,
     kontenPapers: papers, kontenPaperNew: paperNew, kontenPaperRemove: paperRemove, kontenPaperUse: paperUse,
     kontenVoice: voice, kontenVoiceAdd: voiceAdd, kontenVoiceSet: voiceSet, kontenVoiceRemove: voiceRemove,
-    kontenResult: resultGet, kontenResultSave: resultSave, kontenResultSkip: resultSkip,
+    kontenResult: resultGet, kontenResultSave: resultSave, kontenResultSkip: resultSkip, kontenHooks: hooks,
     kontenAiWrite: aiWrite, kontenUnmark: unmark, kontenAiInfo: aiInfo, kontenAiAdd: thenInfo(k => engine().add(k)), kontenAiCheck: thenInfo(id => engine().recheck(keyId(id))), kontenAiRemove: thenInfo(id => engine().remove(keyId(id))),
     kontenAiModel: thenInfo((id, m) => engine().setModel(keyId(id), String(m || ''))), kontenAiStep: thenInfo(aiStep), kontenAiAuto: thenInfo(aiAuto), kontenStyleSave: styleSave,
     kontenPushSave: pushSave, kontenPushRemove: pushRemove, kontenPushTest: pushTest,
@@ -5136,6 +5222,8 @@ var FORMULA = (function () {
       ['cut', '', 'Pertanyaan yang dijawab riset itu.'], ['study', 'a', 'Hasil riset itu.'], ['vs', 'c', 'Dua hal yang dibandingkan riset itu, tiap baris "Nama: hasilnya". headline boleh kosong.'], ['cut', '', 'Batasnya: yang tidak dijawab atau sisi kurang enaknya, hanya dari Riset.'], ['cut', '', 'Kapan dipakai, lalu diserahkan ke pembaca.']] },
     { key: 'mitos', name: 'Mitos beruntun', group: 'Ilmu', kind: 'coach', sub: 'Tiga mitos satu topik, satu per slide.', need: { papers: 1 }, words: /mitos|katanya|padahal|salah kaprah|dikira/i, slides: [
       ['cut', '', 'Angka mitosnya dan topiknya, misal "3 mitos soal protein".'], ['vs', 'a', 'Mitos pertama dan faktanya.'], ['vs', 'b', 'Mitos kedua, beda dari yang pertama.'], ['vs', 'a', 'Mitos ketiga, yang paling sering didengar.'], ['cut', '', 'Tanya pembaca dulu percaya yang mana.']] },
+    { key: 'kuis', name: 'Kuis', group: 'Ilmu', kind: 'coach', sub: 'Satu soal, tiga pilihan, geser untuk jawabannya.', need: { papers: 1 }, words: /kuis|tebak|quiz|mana yang|benar atau/i, slides: [
+      ['cut', '', 'Ajakan menebak soal topiknya, belum menyebut jawabannya.'], ['quiz', 'a', 'Soalnya, tiga pilihan, satu yang benar menurut Riset.'], ['quiz', 'b', 'Jawabannya dan alasannya, dari Riset.'], ['cut', '', 'Cara memakai jawaban itu minggu ini.'], ['cut', '', ASK]] },
     { key: 'salah', name: 'Salah → benar', group: 'Praktik', kind: 'coach', sub: 'Kebiasaan keliru dan gantinya.', need: { papers: 1 }, words: /salah|keliru|jangan|hindari|kebiasaan|benerin/i, slides: [
       ['cut', '', 'Ada kebiasaan yang bikin hasilnya kurang.'], ['vs', 'c', 'headline = nama kebiasaannya (1–2 kata). points: "Salah: …" dan "Benar: …".'], ['vs', 'c', 'Kebiasaan kedua, bentuk yang sama.'], ['cut', '', 'Mulai dari satu dulu.']] },
     { key: 'simpan', name: 'Checklist simpan', group: 'Praktik', kind: 'coach', sub: 'Satu slide untuk dibuka lagi di gym.', need: {}, words: /checklist|cek|simpan|daftar|langkah|sebelum/i, slides: [
@@ -5304,7 +5392,7 @@ const Su = require('./konten-suara.js');   // the owner's own words: how every t
 const Fo = require('../konten/formula.js');   // the shapes a carousel can have (T-4050)
 const LAYOUTS = ['cut', 'photo', 'pic', 'phone', 'title', 'number', 'list', 'vs', 'end'];
 // How many lines a kind of slide has, and how long one may be: [fewest, most, letters].
-const POINTS = { list: [2, 5, 60], vs: [2, 2, 60], chat: [2, 5, 90], step: [2, 4, 50], pick: [2, 4, 70], study: [0, 3, 40], chart: [2, 5, 50], table: [3, 6, 70] };
+const POINTS = { list: [2, 5, 60], vs: [2, 2, 60], chat: [2, 5, 90], step: [2, 4, 50], pick: [2, 4, 70], study: [0, 3, 40], chart: [2, 5, 50], table: [3, 6, 70], quiz: [3, 3, 50] };
 const ALL = LAYOUTS.concat(Object.keys(POINTS).filter(k => LAYOUTS.indexOf(k) < 0));
 const PRODUCT = 'Daftar fitur XNK Coach (satu-satunya dasar klaim soal aplikasi, selain Catatan):\n' + Fk.TEXTS.map(x => '- ' + x).join('\n');
 // docs/brand/README.md, content pillars and "Bukti, bukan janji": what each pillar is about, and what may be claimed.
@@ -5457,12 +5545,12 @@ Tulis dulu alurnya dalam TEPAT 3 kalimat biasa, seperti menjelaskan ke teman:
 1. yang orang kira, 2. yang sebenarnya, 3. yang sebaiknya dilakukan.
 Kalimat 2 harus menjawab kalimat 1, kalimat 3 harus lahir dari kalimat 2. Satu topik saja. Maksimal 18 kata per kalimat.
 Lalu tulis 3 hook ${th ? '(kalimat pertama Threads, maksimal 12 kata)' : '(judul slide 1, 2–6 kata, tidak pernah lebih)'} untuk alur itu, dengan gaya: ${ok.map(k => '"' + k + '" = ' + HOOKS[k]).join('; ')}.
-${ok.length === 3 ? 'Satu hook per gaya.' : 'Pakai tiap gaya itu minimal sekali. Jangan pakai gaya lain.'} Hook tidak boleh menjanjikan lebih dari isi alurnya.
+${ok.length === 3 ? 'Satu hook per gaya.' : 'Pakai tiap gaya itu minimal sekali. Jangan pakai gaya lain.'} Hook tidak boleh menjanjikan lebih dari isi alurnya.${p.pattern ? '\nPola yang penulis pilih, dari post lamanya: "' + p.pattern + '". Tiap hook meniru POLANYA saja: cara membuka, susunan dan iramanya. Jangan ulangi topik, klaim, angka atau kata kuncinya.' : ''}
 Balas: {"alur":["...","...","..."],"hook":[{"gaya":"tanya","teks":"..."}]}` };
 }
 /** → {story, hooks: [{style, text}]}. A style that may not be used, a number nobody gave and a hook that is too long are left out. */
 function parseStory(text, p) {
-  const j = parseJson(text), story = (j && Array.isArray(j.alur) ? j.alur : []).map(x => clip(x, 200).replace(/^\d[.)]\s*/, '')).filter(Boolean).slice(0, 3), ok = hookStyles(p), max = p.what === 'threads' ? 14 : TITLE_WORDS, seen = Object.fromEntries((p.best || []).map(x => [Su.flat(x), 1])), own = [p.answers, p.notes, p.idea, p.title].filter(Boolean).join('\n') + (isCoach(p) ? '' : '\n' + PRODUCT);
+  const j = parseJson(text), story = (j && Array.isArray(j.alur) ? j.alur : []).map(x => clip(x, 200).replace(/^\d[.)]\s*/, '')).filter(Boolean).slice(0, 3), ok = hookStyles(p), max = p.what === 'threads' ? 14 : TITLE_WORDS, seen = Object.fromEntries((p.best || []).concat(p.pattern || []).map(x => [Su.flat(x), 1])), own = [p.answers, p.notes, p.idea, p.title].filter(Boolean).join('\n') + (isCoach(p) ? '' : '\n' + PRODUCT);
   const hooks = (j && Array.isArray(j.hook) ? j.hook : []).map(x => ({ style: x && x.gaya, text: calm(clip(x && x.teks, 90)).replace(/^["“]|["”]$/g, '') }))
     .filter(x => x.text && ok.indexOf(x.style) > -1 && wordsIn(x.text) <= max && !seen[Su.flat(x.text)] && (seen[Su.flat(x.text)] = 1) && !Rs.unsupported(x.text, picked(p), own).length).slice(0, 3);
   return story.length === 3 && hooks.length ? { story: story.join('\n'), hooks } : null;
@@ -5497,6 +5585,7 @@ const SHAPE = {
   study: 'headline, body = hasil riset itu dalam satu atau dua kalimat, maksimal 20 kata, paper = nomor Riset',
   chart: 'headline, points = 2–5 baris "nama: angka dan satuan", semua angka dari satu Riset dan satuannya sama, paper = nomor Riset',
   table: 'headline, points = 3–5 baris, sel dipisah " | ", baris pertama judul kolom, jumlah kolom selalu sama (2–4), tiap sel maksimal 3 kata; kolom hasil kali diberi judul "Total"',
+  quiz: 'dua slide berurutan. Yang pertama: headline = pertanyaannya, points = tepat 3 pilihan, maksimal 5 kata, tanpa huruf A B C, tanda * di akhir satu pilihan yang benar, body kosong. Yang kedua: headline = jawabannya, body = alasannya dalam satu kalimat maksimal 20 kata, points kosong, paper = nomor Riset',
   list: 'headline, points = 3–5 baris, maksimal 6 kata per baris',
   vs: 'points tepat 2 baris "Nama: isi", maksimal 5 kata setelah titik dua',
   title: 'headline, body = satu kalimat', number: 'headline = satu angka dan satuannya, body menjelaskan angkanya', photo: 'headline, pic = nama foto', pic: 'headline, pic = nama meme atau foto, hand = lucunya', end: 'headline, hand',
@@ -5514,7 +5603,7 @@ function carouselPrompt(p) {
   const names = l => l.map(x => '"' + x.name + '"' + (x.words ? ' (' + x.words + ')' : '')).join(', ');
   const lay = [cuts.length ? '"cut" (gaya utama coach: judul besar, body = satu kalimat pendek maksimal 12 kata, gambar potongan besar di sebelahnya, joke = celetukan; headline boleh angka saja, misal "4 set")' : '', foto.length ? '"photo" (foto penuh + judul; bagus untuk slide 1)' : '', foto.length + meme.length ? '"pic" (judul di atas, gambar di tengah, hand = lucunya di bawah)' : '', screens.length ? '"phone" (judul + layar HP, hand = satu kalimat kecil, joke = celetukan di samping HP)' : '',
     '"title" (judul + satu kalimat body)', '"number" (headline = satu angka dan satuannya dari Riset, Ide atau Catatan, misal "49 studi"; body menjelaskan angkanya; bukan nomor urut)',
-    '"list" (headline + points: 3–4 langkah atau contoh, tiap baris maksimal 4 kata)', '"vs" (dua sisi, tanpa headline; points tepat 2 baris: "Mitos: ..." dan "Fakta: ...", atau "Dulu: ..." dan "Sekarang: ..."; tiap baris maksimal 5 kata setelah titik dua)', '"end" (penutup)'].filter(Boolean).join(', ');
+    '"list" (headline + points: 3–4 langkah atau contoh, tiap baris maksimal 4 kata)', '"vs" (dua sisi, tanpa headline; points tepat 2 baris: "Mitos: ..." dan "Fakta: ...", atau "Dulu: ..." dan "Sekarang: ..."; tiap baris maksimal 5 kata setelah titik dua)', '"quiz" (paling banyak satu kuis, selalu ' + SHAPE.quiz + ')', '"end" (penutup)'].filter(Boolean).join(', ');
   return { system: sys(p, 'Kamu menulis carousel Instagram untuk ' + who(p) + '.'), json: true, maxTokens: 3000, prompt: `Ide: ${p.idea}
 ${extra(p)}${f ? formulaText(f, p) : 'Jumlah slide: ' + n + ' (slide terakhir = penutup).'}
 ${foto.length ? 'Foto yang ada (nama persis, untuk "photo" atau "pic"): ' + names(foto) + '.\n' : ''}${meme.length ? 'Meme yang ada (nama persis, untuk "pic"; pakai paling banyak 1, hanya kalau lucunya pas): ' + names(meme) + '.\n' : ''}${cuts.length ? 'Gambar potongan yang ada (nama persis, hanya untuk "cut"; pakai "cut" di hampir semua slide, tiap slide gambar yang berbeda, pilih yang ekspresinya pas): ' + names(cuts) + '.\n' : ''}${screens.length ? 'Layar aplikasi yang ada (nama persis, hanya untuk "phone"): ' + screens.map(s => '"' + s.name + '"').join(', ') + '.\n' : ''}
@@ -5522,7 +5611,7 @@ Aturan slide:
 - ${f ? (p.hook ? 'Slide 1: headline persis "' + p.hook + '". ' : '') + 'Ikuti tugas tiap slide di atas. Jangan menambah, menghapus, atau menukar slide.' : (p.hook ? 'Slide 1: headline persis "' + p.hook + '". Slide 2' : 'Urutan: slide 1 = pertanyaan yang memang ditanyakan pembaca sendiri ("Gym 2x seminggu, cukup nggak?"), slide 2') + ' = jawabannya membalik dugaan ("Ototmu nggak lihat kalender."), lalu fakta, cara memakainya, dan slide terakhir = kalimat yang diingat ("Hari itu alat. Set itu target.").'} Satu cerita dari awal sampai akhir, satu pesan per slide. Istilah gym tetap bahasa Inggris (set, rep, squat).
 - Tiap slide harus menjawab pertanyaan yang muncul dari slide sebelumnya. Dibaca berurutan tanpa gambar, semua slide harus terdengar seperti satu orang yang sedang menjelaskan satu hal. sambung: pertanyaan yang muncul setelah slide ini dan dijawab slide berikutnya (tidak digambar).
 - headline: 2–6 kata, tidak pernah lebih. Ditulis sangat besar, jadi pilih kata pendek; detailnya pindah ke body. Tulis seperti orang ngomong, bukan judul makalah, huruf besar hanya di awal: "Makin banyak, makin besar?", "Whey itu wajib?", "Hitung punyamu dulu". Jangan: "Tambahan Berlebih Tidak Berpengaruh", "Fokus Pada Angka Cukup".
-${f ? '' : `- Pakai layout yang berbeda-beda: jangan memakai layout yang sama dua kali berurutan (kecuali "cut"), dan pakai "list" atau "vs" kalau isinya cocok.
+${f ? '' : `- Pakai layout yang berbeda-beda: jangan memakai layout yang sama dua kali berurutan (kecuali "cut" dan pasangan "quiz"), dan pakai "list" atau "vs" kalau isinya cocok.
 - body: satu atau dua kalimat, maksimal 20 kata, hanya di "cut", "title", dan "number". Boleh kosong.
 `}- joke: hanya di "cut" dan "phone": 1–4 kata huruf kecil, isi pikiran si gambar atau pembaca ("segini doang?", "bodo amat", "tolong pulangin aku"). Bukan fakta, bukan penjelasan.
 ${f ? '' : `- hand: tulisan tangan kecil, maksimal 5 kata, huruf kecil, celetukan yang bikin senyum ("ternyata ada batasnya"). Isi di minimal 2 slide "photo", "pic", "phone", "title", atau "end" yang body-nya kosong.
@@ -5535,8 +5624,11 @@ Balas: {"title":"judul post 2-5 kata","slides":[{"layout":"title","headline":"..
 }
 const about = p => 'Judul: ' + (p.title || '-') + '\nIde: ' + (p.idea || p.title || '-') + '\n' + extra(p);
 function captionPrompt(p) {
-  return { system: sys(p, 'Kamu menulis caption Instagram dan TikTok untuk ' + who(p) + '.'), json: true, maxTokens: 1500,
-    prompt: about(p) + (p.slides && p.slides.length ? 'Isi slide:\n' + slideList(p.slides) + '\n' : '') + '\nTulis caption sesuai aturan gaya. ' + (p.hook && !(p.slides && p.slides.length) ? 'Baris pertama persis: "' + p.hook + '". ' : '') + (isCoach(p) ? 'Akhiri dengan satu pertanyaan ke pembaca.' : 'Akhiri dengan CTA.') + ' Hashtag dipisah, maksimal 5.\nBalas: {"caption":"...","hashtags":"#satu #dua"}' };
+  return { system: sys(p, 'Kamu menulis caption Instagram dan TikTok untuk ' + who(p) + '.'), json: true, maxTokens: 1900,
+    prompt: about(p) + (p.slides && p.slides.length ? 'Isi slide:\n' + slideList(p.slides) + '\n' : '') + '\nTulis caption sesuai aturan gaya. ' + (p.hook && !(p.slides && p.slides.length) ? 'Baris pertama persis: "' + p.hook + '". ' : '') + (isCoach(p) ? 'Akhiri dengan satu pertanyaan ke pembaca.' : 'Akhiri dengan CTA.') + ` Hashtag dipisah, maksimal 5.
+- cari: 2–3 frasa (1–4 kata) yang benar-benar diketik orang Indonesia di kolom cari untuk topik ini, misal "latihan perut pemula". Pakai tiap frasa SATU kali di dalam kalimat caption, yang paling penting di dua kalimat pertama, dan kalimatnya tetap wajar. Jangan menumpuk kata kunci.
+- pendek: versi pendek dari caption yang sama, 2 kalimat, maksimal 30 kata, tanpa klaim atau angka baru, tanpa hashtag.
+Balas: {"caption":"...","pendek":"...","cari":["...","..."],"hashtags":"#satu #dua"}` };
 }
 function threadsPrompt(p) {
   return { system: sys(p, 'Kamu menulis post Threads untuk ' + who(p) + '.'), json: true, maxTokens: 900,
@@ -5548,7 +5640,7 @@ function slidePrompt(p) {
   const s = p.slides[p.index], cut = s.layout === 'cut', side = cut || s.layout === 'phone', list = s.layout === 'list', vs = s.layout === 'vs', own = SHAPE[s.layout] && ALL.indexOf(s.layout) >= LAYOUTS.length;
   return { system: sys(p, 'Kamu menulis ulang SATU slide carousel ' + who(p) + '.'), json: true, maxTokens: 400,
     prompt: 'Judul post: ' + (p.title || '-') + '\n' + extra(p) + 'Slide:\n' + p.slides.map((x, i) => (i + 1) + '. [' + x.layout + '] ' + slideText(x) + (i === p.index ? '  ← tulis ulang ini' : '')).join('\n') +
-      (p.hint ? '\nArahan: ' + p.hint : '') + '\nLayout tetap "' + s.layout + '". ' + (own ? SHAPE[s.layout] + '. headline 2–6 kata' : vs ? (s.headline ? 'headline 1–3 kata' : 'headline kosong') + ', points tepat 2 baris seperti sekarang ("Mitos: ...", "Fakta: ..."), maksimal 5 kata setelah titik dua' : 'headline 2–6 kata, ' + (list ? 'points 3–4 baris, maksimal 4 kata per baris' : cut ? 'body maksimal 12 kata, hand kosong' : 'body maksimal 20 kata, hand maksimal 5 kata; ' + (s.body ? 'hand kosong' : 'body kosong')) + (side ? ', joke 1–4 kata huruf kecil' : '')) + '. Beda dari versi sekarang, cocok dengan slide di sekitarnya.\nBalas: {"headline":"...","body":"...","hand":"...","joke":"...","points":[]}' };
+      (p.hint ? '\nArahan: ' + p.hint : '') + '\nLayout tetap "' + s.layout + '". ' + (s.layout === 'quiz' ? (s.look === 'b' ? 'headline = jawabannya, 2–6 kata, body = alasannya maksimal 20 kata' : 'headline = pertanyaannya, 2–6 kata, body kosong') + ', points kosong karena pilihannya tetap' : own ? SHAPE[s.layout] + '. headline 2–6 kata' : vs ? (s.headline ? 'headline 1–3 kata' : 'headline kosong') + ', points tepat 2 baris seperti sekarang ("Mitos: ...", "Fakta: ..."), maksimal 5 kata setelah titik dua' : 'headline 2–6 kata, ' + (list ? 'points 3–4 baris, maksimal 4 kata per baris' : cut ? 'body maksimal 12 kata, hand kosong' : 'body maksimal 20 kata, hand maksimal 5 kata; ' + (s.body ? 'hand kosong' : 'body kosong')) + (side ? ', joke 1–4 kata huruf kecil' : '')) + '. Beda dari versi sekarang, cocok dengan slide di sekitarnya.\nBalas: {"headline":"...","body":"...","hand":"...","joke":"...","points":[]}' };
 }
 /** The big texts that are too long: [{i: slide, k: point (-1 = headline), text}]. */
 function longTitles(slides) {
@@ -5607,7 +5699,8 @@ function judge(p, texts, answers) {
   });
 }
 // A chat is a scene, and the figures of these slides were checked against the paper when the answer was read.
-const UNJUDGED = { chat: 1, study: 1, table: 1, chart: 1 };
+// The options of a quiz are guesses: what is true stands in the answer's title and sentence, and those are judged.
+const UNJUDGED = { chat: 1, study: 1, table: 1, chart: 1, quiz: 1 };
 /** The texts of a carousel that can be judged and replaced one by one. */
 function slideLines(slides) {
   const out = [];
@@ -5674,27 +5767,27 @@ function parseCarousel(text, screens, o) {
   const j = parseJson(text), raw = Array.isArray(j) ? j : j && j.slides, pics = (o && o.pics) || [], src = ((o && o.sources) || []).filter(x => x.pick);
   screens = screens || [];
   const f = o && o.formula && o.formula.slides ? o.formula : null;
-  if (f) { const l = Array.isArray(raw) ? raw.filter(x => x && typeof x === 'object').slice(0, f.slides.length) : []; return l.length < f.slides.length ? null : { title: clip(j && j.title, 60), slides: formed(l, f, screens, pics, src, o) }; }
+  if (f) { const l = Array.isArray(raw) ? raw.filter(x => x && typeof x === 'object').slice(0, f.slides.length) : []; return l.length < f.slides.length ? null : { title: clip(j && j.title, 60), slides: quizOnce(formed(l, f, screens, pics, src, o)) }; }
   const list = Array.isArray(raw) ? raw.slice(0, 10).filter(x => x && (clip(x.headline, 90) || (x.layout === 'vs' && pointsOf(x, 2).length === 2))) : [];
   if (list.length < 2) return null;
   const find = (all, name) => { const n = clip(name, 200).toLowerCase(); return (n && all.filter(s => String(s.name).toLowerCase() === n)[0]) || null; };
   const slides = list.map((x, i) => {
     const last = i === list.length - 1, screen = find(screens, x.screen), pic = find(pics, x.pic), paper = src[Math.round(Number(x.paper)) - 1];
-    let layout = last ? (x.layout === 'cut' ? 'cut' : 'end') : LAYOUTS.indexOf(x.layout) === -1 || x.layout === 'end' ? 'title' : x.layout;
+    let layout = last ? (x.layout === 'cut' ? 'cut' : 'end') : x.layout === 'quiz' ? 'quiz' : LAYOUTS.indexOf(x.layout) === -1 || x.layout === 'end' ? 'title' : x.layout;
     if (layout === 'phone' && !screens.length) layout = 'title';
     if (layout === 'cut' && !(pic && pic.type === 'lepas')) layout = last ? 'end' : pic ? 'pic' : 'title';   // no cut-out by that name
     else if (layout !== 'cut' && pic && pic.type === 'lepas') layout = last ? 'end' : layout === 'photo' || layout === 'pic' ? 'cut' : layout;
     if (layout === 'photo' && !(pic && pic.type === 'foto')) layout = pic ? 'pic' : 'title';   // a meme never fills the whole slide
     if (layout === 'pic' && !pic) layout = 'title';
     if (layout === 'number' && (!/\d/.test(clip(x.headline, 90)) || /^\s*\d+[.)]\s/.test(x.headline) || clip(x.headline, 90).length > 16)) layout = 'title'; // no number, a list number ("1. ...") or a whole sentence
-    const points = layout === 'list' ? pointsOf(x, 4) : layout === 'vs' ? pointsOf(x, 2) : [];
+    const points = layout === 'list' ? pointsOf(x, 4) : layout === 'vs' ? pointsOf(x, 2) : layout === 'quiz' ? linesOf('quiz', x, src) : [];
     if ((layout === 'list' && points.length < 2) || (layout === 'vs' && points.length < 2)) { layout = 'title'; points.length = 0; }
     const headline = layout === 'vs' ? '' : calm(clip(x.headline, 90)) || clip(pointsOf(x, 1)[0], 90), plainHand = layout === 'list' || layout === 'vs';
-    let body = layout === 'title' || layout === 'number' ? clip(x.body, 180) : layout === 'cut' ? clip(x.body, 110) || clip(x.hand, 40) : '';
+    let body = layout === 'title' || layout === 'number' || layout === 'quiz' ? clip(x.body, 180) : layout === 'cut' ? clip(x.body, 110) || clip(x.hand, 40) : '';
     if (last && layout === 'cut' && o && o.kind !== 'coach') body = clip(clip(body.replace(/\S*xnkcoach\.id\S*/gi, ''), 80) + ' ' + URL_END, 110);   // an XNK post always closes with the address
     return { layout, headline, hand: body || plainHand ? '' : clip(x.hand, 40), body, joke: layout === 'cut' || layout === 'phone' ? jokeOf(x) : '', points, screen: layout === 'phone' && screen ? screen.id : '', pic: (layout === 'photo' || layout === 'pic' || layout === 'cut') ? pic.id : '', source: paper && layout !== 'end' && layout !== 'vs' ? Rs.short(paper) : '' };
   });
-  return { title: clip(j && j.title, 60), slides };
+  return { title: clip(j && j.title, 60), slides: quizOnce(slides) };
 }
 /** The lines of one slide as its drawing needs them; [] = not usable. src = chosen papers. */
 function linesOf(layout, x, src) {
@@ -5702,6 +5795,7 @@ function linesOf(layout, x, src) {
   if (layout === 'chat') l = l.filter(t => /^(?:klien|aku|coach)\s*:\s*\S/i.test(t)).map(t => t.replace(/^coach\s*:/i, 'Aku:').replace(/^(klien|aku)\s*:\s*/i, (m, a) => (/^k/i.test(a) ? 'Klien: ' : 'Aku: ')));
   if (layout === 'pick') l = l.map(t => t.replace(/\s*(?:→|->|=>)\s*/, ' → ')).filter(t => /\S → \S/.test(t));
   if (layout === 'step') { let star = false; l = l.filter(t => /^[^:]{1,24}:\s*\S/.test(t)).map(t => { const on = /\*/.test(t) && !star; star = star || on; return t.replace(/\s*\*\s*/g, ' ').trim() + (on ? '*' : ''); }); }
+  if (layout === 'quiz') { let star = false; l = l.map(t => { const on = /\*/.test(t) && !star; star = star || on; return t.replace(/\s*\*\s*/g, ' ').replace(/^[A-Ca-c][.):]\s+/, '').trim() + (on ? '*' : ''); }).filter(t => t.replace('*', '')); if (!star) l = []; }   // no right answer: no quiz
   if (layout === 'chart') l = l.filter(t => /^[^:]{1,24}:.*\d/.test(t) && !Rs.unsupported(t, src, '').length);
   if (layout === 'study') l = l.filter(t => /^[\d.,%]+\s*:\s*\S/.test(t) && !Rs.unsupported(t, src, '').length);
   if (layout === 'table') {
@@ -5710,6 +5804,18 @@ function linesOf(layout, x, src) {
   }
   l = l.slice(0, max);
   return l.length >= min ? l : [];
+}
+/** One quiz in a carousel: a question and, right after it, its answer with the same options. Anything else becomes a plain title. */
+function quizOnce(slides) {
+  let done = false;
+  for (let i = 0; i < slides.length; i++) {
+    const a = slides[i], b = slides[i + 1]; if (a.layout !== 'quiz') continue;
+    if (!done && b && b.layout === 'quiz' && a.points.length === 3 && a.headline && b.headline) {
+      done = true; Object.assign(a, { look: 'a', body: '', hand: '', source: '' }); Object.assign(b, { look: 'b', hand: '', points: a.points.slice() }); i++; continue;
+    }
+    Object.assign(a, { layout: 'title', look: '', points: [] });
+  }
+  return slides;
 }
 /** The answer poured into the slides of a formula: kind and order are fixed, what is missing gets a plainer slide. */
 function formed(list, f, screens, pics, src, o) {
@@ -5726,14 +5832,15 @@ function formed(list, f, screens, pics, src, o) {
       if (look === 'e') { screen2 = name(screens, x.screen2); const t = screen && PAIR(screens, screen.id); if (!screen2 || screen2.id === (screen || {}).id) screen2 = t; if (!screen2) look = 'c'; }
       if (look === 'f' && !(screen && screen.spot)) look = 'c';
     }
-    if (POINTS[layout]) { points = linesOf(layout, x, layout === 'study' || layout === 'chart' ? (paper ? [paper] : src) : src); if (points.length < POINTS[layout][0]) { layout = 'title'; points = []; } }
+    if (POINTS[layout] && layout !== 'quiz') { points = linesOf(layout, x, layout === 'study' || layout === 'chart' ? (paper ? [paper] : src) : src); if (points.length < POINTS[layout][0]) { layout = 'title'; points = []; } }
+    if (layout === 'quiz') points = linesOf('quiz', x, src);
     if (layout === 'study') {   // how many studies were combined is known: never asked from the AI
       const p = paper || src[0]; if (!p) layout = 'title'; else { source = Rs.short(p); points = (p.studies ? [String(p.studies) + ': studi'] : []).concat(points.filter(t => !/:\s*stud/i.test(t))).slice(0, 3); }
     }
     if (layout === 'number' && !/\d/.test(clip(x.headline, 90))) layout = 'title';
     if (layout !== f.slides[i][0] || layout === 'title') look = '';
     const headline = calm(clip(x.headline, 90)) || (layout === 'vs' ? '' : clip(half(pointsOf(x, 1, 60)[0] || '')[2], 60) || clip(x.body, 60));
-    if (layout === 'cut' || layout === 'title' || layout === 'number' || layout === 'study') body = clip(x.body, layout === 'cut' ? 110 : 180) || (layout === 'cut' ? clip(x.hand, 40) : '');
+    if (layout === 'cut' || layout === 'title' || layout === 'number' || layout === 'study' || layout === 'quiz') body = clip(x.body, layout === 'cut' ? 110 : 180) || (layout === 'cut' ? clip(x.hand, 40) : '');
     if (layout === 'chat') body = xnk && !o.answers ? 'Contoh chat' : '';   // an invented talk is never shown as a real one
     if (layout === 'phone' || layout === 'pic' || layout === 'photo' || layout === 'end' || (layout === 'title' && !body)) hand = clip(x.hand, 40);
     if (layout === 'cut' || layout === 'phone') joke = look === 'e' ? 'kamu | klien' : jokeOf(x);
@@ -5759,6 +5866,7 @@ const pointsOf = (x, n, len) => (Array.isArray(x.points) ? x.points : []).map(t 
 /** layout = the kind of the slide that is written again: a list needs its lines, "vs" its two sides, the others a headline. */
 function parseSlide(text, layout, o) {
   const j = parseJson(text); o = o || {};
+  if (j && layout === 'quiz') { const head = calm(clip(j.headline, 90)); return head ? { headline: head, hand: '', body: o.look === 'b' ? clip(j.body, 180) : '' } : null; }   // the options stand on two slides: they stay
   if (j && ALL.indexOf(layout) >= LAYOUTS.length) {
     const src = (o.sources || []).filter(x => x.pick), l = linesOf(layout, j, src), head = calm(clip(j.headline, 90));
     return !head || (layout !== 'study' && !l.length) || (layout === 'study' && !clip(j.body, 180)) ? null : Object.assign({ headline: head, hand: '', body: layout === 'study' ? clip(j.body, 180) : layout === 'chat' && o.kind !== 'coach' && !o.answers ? 'Contoh chat' : '' }, layout === 'study' ? null : { points: l });   // the figures of a paper stay
@@ -5783,7 +5891,9 @@ function parseCaption(text) {
   if (!caption) return null;
   const seen = {};
   const list = (tags.match(/#?[\p{L}\p{N}_]+/gu) || []).map(t => '#' + t.replace(/^#/, '')).filter(t => { const k = t.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; });
-  return { caption, hashtags: list.slice(0, 5).join(' ') };
+  // The short version and the search words are extras: without them (an older answer) the caption is the same as before.
+  const short = block(j.pendek, 600).replace(/(?:\s*#[\p{L}\p{N}_]+)+$/u, '').trim(), flat = ' ' + Su.flat(caption) + ' ', cari = (Array.isArray(j.cari) ? j.cari : []).map(x => clip(x, 40).toLowerCase()).filter((x, i, l) => x && flat.indexOf(' ' + Su.flat(x) + ' ') > -1 && l.indexOf(x) === i).slice(0, 3);
+  return Object.assign({ caption, hashtags: list.slice(0, 5).join(' ') }, short && wordsIn(short) <= 45 && short.length < caption.length ? { short } : null, cari.length ? { cari } : null);
 }
 /** → {threads, alts?: other first sentences, reply?} */
 function parseThreads(text) {
@@ -5816,7 +5926,7 @@ const esc = w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const STORY = /\b(?:dulu aku|aku (?:dulu|pernah|sempat|sering|biasa)|klien ?ku|klien aku|muridku|pengalamanku|kemarin aku|waktu aku|pas aku)\b/i;
 /** What the facts rules forbid and a machine can see: a story nobody told, a number nobody gave. ([] = fine) p = {slides, caption, threads, answers, notes, idea, title, sources, kind}. */
 function factCheck(p) {
-  const text = (p.slides || []).map(s => [s.headline, s.hand, s.body].concat(UNJUDGED[s.layout] ? [] : s.points || []).filter(Boolean).join('. ')).concat(p.caption || '', p.threads || '').filter(Boolean).join('\n'), out = [];
+  const text = (p.slides || []).map(s => [s.headline, s.hand, s.body].concat(s.layout === 'quiz' ? (s.points || []).filter(x => /\*/.test(x)) : UNJUDGED[s.layout] ? [] : s.points || []).filter(Boolean).join('. ')).concat(p.caption || '', p.threads || '').filter(Boolean).join('\n'), out = [];
   longTitles(p.slides).forEach(x => out.push('Judul slide ' + (x.i + 1) + ' lebih dari ' + TITLE_WORDS + ' kata: "' + x.text + '"'));
   const own = [p.answers, p.notes, p.idea, p.title].filter(Boolean).join('\n'), m = !String(p.answers || '').trim() && STORY.exec(text);
   if (m && !STORY.test(own)) out.push('Cerita yang belum kamu tulis: "' + m[0] + '"');
@@ -5847,7 +5957,47 @@ function styleCheck(style, p) {
   return factCheck(p).concat(out, Su.voiceCheck(p.voices, { caption, threads: p.threads, slides: Su.slideTexts(p.slides) }));
 }
 
-module.exports = { Fo, La, Fk, POINTS, ALL, linesOf, seriesPrompt, parseSeries, HOOKS, minePrompt, parseMine, hookStyles, anglePrompt, parseAngles, paperHand, storyPrompt, parseStory, putHook, provenBy, putMarks, Su, unproven, appLine, bodyClaim, TITLE_WORDS, longTitles, shortPrompt, shorten, parseTitles, editPrompt, parseEdit, judge, slideLines, editSlides, sentences, editText, PILLAR, LAYOUTS, KIND, COACH_STYLE, searchPrompt, pickPrompt, readPrompt, askPrompt, parseSearch, parsePick, parseAsk, factCheck, EMOJI, PANJANG, cleanStyle, styleText, listOf, carouselPrompt, captionPrompt, threadsPrompt, slidePrompt, stylePrompt, parseJson, parseCarousel, parseSlide, parseCaption, parseThreads, parseStyle, styleCheck };
+
+// ── Simpler words (T-4064): one slide, the same meaning and numbers, for somebody who just started ──
+function easyPrompt(p) {
+  const s = p.slides[p.index];
+  return { system: sys(p, 'Kamu mengganti istilah sulit di satu slide supaya pemula langsung paham.'), json: true, maxTokens: 500, prompt: 'Judul post: ' + (p.title || '-') + `
+Slide ini:
+${JSON.stringify({ headline: s.headline, body: s.body, points: s.points })}
+
+Ganti hanya istilah gym atau ilmiah yang tidak dipakai orang di obrolan sehari-hari (misal RIR, hipertrofi, deload, defisit, volume latihan) dengan kata sehari-hari. Kata yang sudah mudah jangan disentuh.
+Artinya, angkanya, satuannya dan nama sumbernya tetap sama persis. Jangan tambah isi. headline maksimal 6 kata, body maksimal 20 kata, jumlah points, urutannya dan tanda ":" "|" "→" "*" di dalamnya tetap.
+Sudah mudah semua: kembalikan teksnya apa adanya.
+Balas: {"headline":"...","body":"...","points":[]}` };
+}
+const sums = t => Rs.numbers(String(t || ''), 'id').slice().sort().join(' '), signs = t => (String(t).match(/[:|→*]/g) || []).join('');
+/** → {headline, body, points}: a field that lost a number, its shape or its size keeps the words it had. */
+function parseEasy(text, s) {
+  const j = parseJson(text); if (!j || typeof j !== 'object' || Array.isArray(j)) return null;
+  const fit = (to, was, max) => (to && was && sums(to) === sums(was) && wordsIn(to) <= Math.max(max, wordsIn(was)) ? to : was);
+  const old = s.points || [], l = (Array.isArray(j.points) ? j.points : []).map(x => clip(x, 90)), fixed = s.layout === 'vs' || s.layout === 'chat';
+  const points = l.length !== old.length ? old : old.map((x, i) => (signs(l[i]) !== signs(x) || (fixed && half(l[i])[1] !== half(x)[1]) ? x : fit(l[i], x, s.layout === 'chat' ? 9 : TITLE_WORDS)));
+  return { headline: s.layout === 'number' ? s.headline : fit(calm(clip(j.headline, 90)), s.headline, TITLE_WORDS), body: fit(clip(j.body, 180), s.body, 20), points };
+}
+
+// ── The sceptic (T-4070): what people will argue with, answered from the post's own papers ──
+function doubtPrompt(p) {
+  return { system: sys(p, 'Kamu coach senior yang skeptis dan membaca post orang lain sebelum tayang.'), json: true, maxTokens: 1200, prompt: about(p) + (p.slides.length ? 'Isi slide:\n' + slideList(p.slides) + '\n' : '') + (p.caption ? 'Caption:\n' + p.caption + '\n' : '') + (p.threads ? 'Threads:\n' + p.threads + '\n' : '') + `
+Cari 2–3 hal di post ini yang paling mungkin didebat orang di komentar: klaim yang terlalu umum, pengecualian yang tidak disebut, atau angka yang bisa disalahpahami. Jangan cari-cari soal gaya bahasa.
+- kalimat: salin kalimat dari post yang dipersoalkan, maksimal 15 kata.
+- debat: bantahannya seperti orang menulis komentar, maksimal 20 kata.
+- jawab: jawaban penulis, maksimal 35 kata, HANYA dari ${isCoach(p) ? 'Riset' : 'Riset, Daftar fitur dan Catatan'} di atas. Tidak ada dasarnya di situ: "".
+- ubah: kalimat pengganti yang lebih aman, sama pendeknya, tanpa klaim atau angka baru.
+- riset: nomor Riset yang dipakai di jawab, 0 kalau tidak ada.
+Balas: {"kritik":[{"kalimat":"...","debat":"...","jawab":"...","ubah":"...","riset":0}]}` };
+}
+/** → [{line, doubt, answer, fix, by}]. An answer or a fix with a number that is in no paper is left out. */
+function parseDoubt(text, p) {
+  const j = parseJson(text), src = picked(p), own = [p.notes, p.answers].filter(Boolean).join('\n') + (isCoach(p) ? '' : '\n' + PRODUCT), mine = slideList(p.slides) + '\n' + (p.caption || '') + '\n' + (p.threads || ''), ok = (t, more) => (t && !Rs.unsupported(t, src, own + (more || '')).length ? t : '');
+  const l = (j && Array.isArray(j.kritik) ? j.kritik : []).map(x => { const n = src[Math.round(Number(x && x.riset)) - 1], answer = ok(clip(x && x.jawab, 300)); return { line: clip(x && x.kalimat, 160), doubt: clip(x && x.debat, 200), answer, fix: ok(clip(x && x.ubah, 200), '\n' + mine), by: answer && n ? Rs.short(n) : '' }; }).filter(x => x.doubt).slice(0, 3);
+  return l.length ? l : null;
+}
+module.exports = { easyPrompt, parseEasy, doubtPrompt, parseDoubt, sums, Fo, La, Fk, POINTS, ALL, linesOf, seriesPrompt, parseSeries, HOOKS, minePrompt, parseMine, hookStyles, anglePrompt, parseAngles, paperHand, storyPrompt, parseStory, putHook, provenBy, putMarks, Su, unproven, appLine, bodyClaim, TITLE_WORDS, longTitles, shortPrompt, shorten, parseTitles, editPrompt, parseEdit, judge, slideLines, editSlides, sentences, editText, PILLAR, LAYOUTS, KIND, COACH_STYLE, searchPrompt, pickPrompt, readPrompt, askPrompt, parseSearch, parsePick, parseAsk, factCheck, EMOJI, PANJANG, cleanStyle, styleText, listOf, carouselPrompt, captionPrompt, threadsPrompt, slidePrompt, stylePrompt, parseJson, parseCarousel, parseSlide, parseCaption, parseThreads, parseStyle, styleCheck };
 
   })(m6, m6.exports, function (f) { return /fakta/.test(f) ? m11.exports : /suara/.test(f) ? m12.exports : /formula/.test(f) ? m13.exports : /layar/.test(f) ? m14.exports : m9.exports; });
   var m7 = { exports: {} };

@@ -44,11 +44,20 @@ const [Q1, Q2] = PAPER.abstractText.split(/(?<=training\.) /);
 function formulaReply(body) {
   const pics = [...((body.split('Gambar potongan yang ada')[1] || '').split('\\n')[0]).matchAll(/\\"([^"\\]+)\\"/g)].map(m => m[1]), scr = [...((body.split('Layar aplikasi yang ada')[1] || '').split('\\n')[0]).matchAll(/\\"([^"\\]+)\\"/g)].map(m => m[1]);
   const hook = (/Slide 1: headline persis \\"([^"\\]+)/.exec(body) || [])[1], T = ['Protein berapa, cukup?', 'Segini udah cukup', 'Lebih itu boros', 'Bagi ke tiap makan', 'Kamu sudah berapa gram?'];
-  const P = { step: ['0,8 g: belum latihan', '1,6 g: yang latihan beban*', '2 g: tambahannya kecil'], table: ['Makan | Gram | Total', '3 kali | 32 g | 96', '4 kali | 24 g | 96'], chart: ['Studi: 49', 'Gram: 1,62 g'], vs: ['Salah: Whey dulu', 'Benar: Makan dulu'], list: ['Telur di sarapan', 'Ayam di siang', 'Tempe di malam'], pick: ['Jarang masak → Telur rebus', 'Waktunya mepet → Whey'], study: ['49: studi', '1863: orang'], chat: ['Klien: Coach, besok jam berapa?', 'Aku: Jam 5 atau jam 7', 'Klien: Jam 6 nggak bisa?', 'Aku: Udah ada orang'] };
+  const P = { quiz: ['1 g per kg', '1,6 g per kg*', '3 g per kg'], step: ['0,8 g: belum latihan', '1,6 g: yang latihan beban*', '2 g: tambahannya kecil'], table: ['Makan | Gram | Total', '3 kali | 32 g | 96', '4 kali | 24 g | 96'], chart: ['Studi: 49', 'Gram: 1,62 g'], vs: ['Salah: Whey dulu', 'Benar: Makan dulu'], list: ['Telur di sarapan', 'Ayam di siang', 'Tempe di malam'], pick: ['Jarang masak → Telur rebus', 'Waktunya mepet → Whey'], study: ['49: studi', '1863: orang'], chat: ['Klien: Coach, besok jam berapa?', 'Aku: Jam 5 atau jam 7', 'Klien: Jam 6 nggak bisa?', 'Aku: Udah ada orang'] };
   return JSON.stringify({ title: 'Protein secukupnya', slides: [...body.matchAll(/\d+\. layout \\"(\w+)\\"/g)].map((m, i) => ({ layout: m[1], headline: i ? T[i % 5] : hook || T[0], body: m[1] === 'chat' ? '' : ['Makin banyak belum tentu makin besar.', 'Itu untuk sehari, dari semua makanan.'][i % 2], joke: 'segini doang?', pic: pics[i % (pics.length || 1)] || '', screen: scr[i % (scr.length || 1)] || '', paper: P[m[1]] && m[1] !== 'chat' ? 1 : 0, points: P[m[1]] || [] })) });
 }
 /** What the fake AI writes, told apart by the prompt. */
 function reply(body) {
+  if (/mengganti istilah sulit/.test(body)) {   // T-4064
+    const m = /Slide ini:\\n(\{.*?\})\\n\\nGanti/.exec(body); if (!m) return null;
+    const easy = t => [['Digabung jadi satu hasil', 'Semuanya dihitung bareng'], ['tambahan ototnya tidak makin besar', 'ototnya nggak nambah lagi'], ['RIR', 'sisa tenaga'], ['hipertrofi', 'otot membesar']].reduce((a, x) => a.split(x[0]).join(x[1]), t), d = JSON.parse(JSON.parse('"' + m[1] + '"'));
+    return JSON.stringify({ headline: easy(d.headline), body: easy(d.body), points: d.points.map(easy) });
+  }
+  if (/coach senior yang skeptis/.test(body)) return JSON.stringify({ kritik: [   // T-4070
+    { kalimat: 'Sekitar 1,6 g per kg berat badan sehari sudah cukup', debat: 'Atlet kan butuh lebih dari itu, jangan disamaratakan.', jawab: 'Di gabungan 49 studi, tambahan otot berhenti di sekitar 1,6 g per kg sehari.', ubah: 'Buat kebanyakan orang yang latihan beban, segitu sudah cukup', riset: 1 },
+    { kalimat: 'Makanan biasa juga cukup', debat: 'Whey jauh lebih cepat diserap.', jawab: 'Whey diserap 90 persen lebih cepat.', ubah: 'Pakai whey kalau kamu tidak sempat makan', riset: 0 }] });
+  if (/menyusun alur/.test(body) && /Pola yang penulis pilih/.test(body)) return JSON.stringify({ alur: ['Banyak yang kira lari tiap hari paling cepat.', 'Padahal badan juga butuh hari santai.', 'Jadi selingi lari dengan jalan.'], hook: [{ gaya: 'opini', teks: 'Lari tiap hari itu boros' }, { gaya: 'tanya', teks: 'Lari segini, cukup nggak?' }, { gaya: 'opini', teks: 'Lari terus itu melelahkan' }] });
   if (/mencari riset/.test(body)) return /booking|jadwal/i.test(body.split('Ide:')[1] || '') ? '{"searches":[]}' : '{"searches":[[["protein intake"],["resistance training"]]]}';
   if (/membaca abstrak/.test(body)) {
     if (/branched-Chain/.test(body) && !/\[2\]/.test(body)) return JSON.stringify({ papers: [{ n: 1, topic: 'suplemen', answer: 'BCAA setelah latihan mengurangi pegal dibanding plasebo, dari gabungan 8 studi.', quotes: [B1, B2], studies: 8, studiesQuote: B1 }] });
@@ -78,8 +87,8 @@ function reply(body) {
   if (/pemeriksa fakta/.test(body) && /Aku tinggal buka jadwal/.test(body)) return '{"baris":[{"n":1,"klaim":false,"bukti":"","janggal":false,"ganti":""}],"lompat":0}';
   if (/pemeriksa fakta/.test(body)) return '{"baris":[{"n":1,"klaim":false,"bukti":"","janggal":false,"ganti":""}]}';
   if (/menulis ulang SATU/.test(body)) return '{"headline":"Klien pilih jam sendiri","hand":"aku tinggal latih"}';
-  if (/menulis caption/.test(body) && /Jenis: Coach/.test(body)) return JSON.stringify({ caption: 'Protein itu penting, tapi ada batasnya.\n\nSekitar 1,6 g per kg berat badan sehari sudah cukup buat kebanyakan orang yang latihan beban.\n\nPunyamu berapa gram?', hashtags: '#protein #latihanbeban #gym' });
-  if (/menulis caption/.test(body)) return JSON.stringify({ caption: 'Dulu satu jadwal bisa tujuh chat.\n\nSekarang klienku pilih jam sendiri, aku tinggal datang.\n\nCoba gratis di xnkcoach.id/daftar', hashtags: '#personaltrainer #coachpt #ptindonesia' });
+  if (/menulis caption/.test(body) && /Jenis: Coach/.test(body)) return JSON.stringify({ caption: 'Protein itu penting, tapi ada batasnya.\n\nSekitar 1,6 g per kg berat badan sehari sudah cukup buat kebanyakan orang yang latihan beban.\n\nPunyamu berapa gram?', pendek: 'Kebutuhan protein ada batasnya. Hitung dulu punyamu, berapa gram sehari?', cari: ['berat badan', 'latihan beban', 'diet kilat'], hashtags: '#protein #latihanbeban #gym' });
+  if (/menulis caption/.test(body)) return JSON.stringify({ caption: 'Dulu satu jadwal bisa tujuh chat.\n\nSekarang klienku pilih jam sendiri, aku tinggal datang.\n\nCoba gratis di xnkcoach.id/daftar', pendek: 'Klienku pilih jam sendiri, aku tinggal datang. Coba gratis di xnkcoach.id/daftar', cari: ['jadwal'], hashtags: '#personaltrainer #coachpt #ptindonesia' });
   if (/post Threads/.test(body)) return '{"threads":"Kalian masih atur jadwal klien lewat chat? Aku dulu juga. Berapa chat biasanya untuk satu sesi?","pembuka":["Chat jadwal itu melelahkan, jujur aja.","Siapa yang ngatur jadwal sambil makan malam?"],"balasan":"Rekorku tujuh chat untuk satu sesi. Kamu berapa?"}';
   if (/editor gaya/.test(body)) return '{"ok":false,"issues":["Kalimat kedua agak kaku."]}';
   return null;

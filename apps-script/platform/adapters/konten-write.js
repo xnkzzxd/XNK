@@ -10,7 +10,7 @@ const Su = require('./konten-suara.js');   // the owner's own words: how every t
 const Fo = require('../konten/formula.js');   // the shapes a carousel can have (T-4050)
 const LAYOUTS = ['cut', 'photo', 'pic', 'phone', 'title', 'number', 'list', 'vs', 'end'];
 // How many lines a kind of slide has, and how long one may be: [fewest, most, letters].
-const POINTS = { list: [2, 5, 60], vs: [2, 2, 60], chat: [2, 5, 90], step: [2, 4, 50], pick: [2, 4, 70], study: [0, 3, 40], chart: [2, 5, 50], table: [3, 6, 70] };
+const POINTS = { list: [2, 5, 60], vs: [2, 2, 60], chat: [2, 5, 90], step: [2, 4, 50], pick: [2, 4, 70], study: [0, 3, 40], chart: [2, 5, 50], table: [3, 6, 70], quiz: [3, 3, 50] };
 const ALL = LAYOUTS.concat(Object.keys(POINTS).filter(k => LAYOUTS.indexOf(k) < 0));
 const PRODUCT = 'Daftar fitur XNK Coach (satu-satunya dasar klaim soal aplikasi, selain Catatan):\n' + Fk.TEXTS.map(x => '- ' + x).join('\n');
 // docs/brand/README.md, content pillars and "Bukti, bukan janji": what each pillar is about, and what may be claimed.
@@ -163,12 +163,12 @@ Tulis dulu alurnya dalam TEPAT 3 kalimat biasa, seperti menjelaskan ke teman:
 1. yang orang kira, 2. yang sebenarnya, 3. yang sebaiknya dilakukan.
 Kalimat 2 harus menjawab kalimat 1, kalimat 3 harus lahir dari kalimat 2. Satu topik saja. Maksimal 18 kata per kalimat.
 Lalu tulis 3 hook ${th ? '(kalimat pertama Threads, maksimal 12 kata)' : '(judul slide 1, 2–6 kata, tidak pernah lebih)'} untuk alur itu, dengan gaya: ${ok.map(k => '"' + k + '" = ' + HOOKS[k]).join('; ')}.
-${ok.length === 3 ? 'Satu hook per gaya.' : 'Pakai tiap gaya itu minimal sekali. Jangan pakai gaya lain.'} Hook tidak boleh menjanjikan lebih dari isi alurnya.
+${ok.length === 3 ? 'Satu hook per gaya.' : 'Pakai tiap gaya itu minimal sekali. Jangan pakai gaya lain.'} Hook tidak boleh menjanjikan lebih dari isi alurnya.${p.pattern ? '\nPola yang penulis pilih, dari post lamanya: "' + p.pattern + '". Tiap hook meniru POLANYA saja: cara membuka, susunan dan iramanya. Jangan ulangi topik, klaim, angka atau kata kuncinya.' : ''}
 Balas: {"alur":["...","...","..."],"hook":[{"gaya":"tanya","teks":"..."}]}` };
 }
 /** → {story, hooks: [{style, text}]}. A style that may not be used, a number nobody gave and a hook that is too long are left out. */
 function parseStory(text, p) {
-  const j = parseJson(text), story = (j && Array.isArray(j.alur) ? j.alur : []).map(x => clip(x, 200).replace(/^\d[.)]\s*/, '')).filter(Boolean).slice(0, 3), ok = hookStyles(p), max = p.what === 'threads' ? 14 : TITLE_WORDS, seen = Object.fromEntries((p.best || []).map(x => [Su.flat(x), 1])), own = [p.answers, p.notes, p.idea, p.title].filter(Boolean).join('\n') + (isCoach(p) ? '' : '\n' + PRODUCT);
+  const j = parseJson(text), story = (j && Array.isArray(j.alur) ? j.alur : []).map(x => clip(x, 200).replace(/^\d[.)]\s*/, '')).filter(Boolean).slice(0, 3), ok = hookStyles(p), max = p.what === 'threads' ? 14 : TITLE_WORDS, seen = Object.fromEntries((p.best || []).concat(p.pattern || []).map(x => [Su.flat(x), 1])), own = [p.answers, p.notes, p.idea, p.title].filter(Boolean).join('\n') + (isCoach(p) ? '' : '\n' + PRODUCT);
   const hooks = (j && Array.isArray(j.hook) ? j.hook : []).map(x => ({ style: x && x.gaya, text: calm(clip(x && x.teks, 90)).replace(/^["“]|["”]$/g, '') }))
     .filter(x => x.text && ok.indexOf(x.style) > -1 && wordsIn(x.text) <= max && !seen[Su.flat(x.text)] && (seen[Su.flat(x.text)] = 1) && !Rs.unsupported(x.text, picked(p), own).length).slice(0, 3);
   return story.length === 3 && hooks.length ? { story: story.join('\n'), hooks } : null;
@@ -203,6 +203,7 @@ const SHAPE = {
   study: 'headline, body = hasil riset itu dalam satu atau dua kalimat, maksimal 20 kata, paper = nomor Riset',
   chart: 'headline, points = 2–5 baris "nama: angka dan satuan", semua angka dari satu Riset dan satuannya sama, paper = nomor Riset',
   table: 'headline, points = 3–5 baris, sel dipisah " | ", baris pertama judul kolom, jumlah kolom selalu sama (2–4), tiap sel maksimal 3 kata; kolom hasil kali diberi judul "Total"',
+  quiz: 'dua slide berurutan. Yang pertama: headline = pertanyaannya, points = tepat 3 pilihan, maksimal 5 kata, tanpa huruf A B C, tanda * di akhir satu pilihan yang benar, body kosong. Yang kedua: headline = jawabannya, body = alasannya dalam satu kalimat maksimal 20 kata, points kosong, paper = nomor Riset',
   list: 'headline, points = 3–5 baris, maksimal 6 kata per baris',
   vs: 'points tepat 2 baris "Nama: isi", maksimal 5 kata setelah titik dua',
   title: 'headline, body = satu kalimat', number: 'headline = satu angka dan satuannya, body menjelaskan angkanya', photo: 'headline, pic = nama foto', pic: 'headline, pic = nama meme atau foto, hand = lucunya', end: 'headline, hand',
@@ -220,7 +221,7 @@ function carouselPrompt(p) {
   const names = l => l.map(x => '"' + x.name + '"' + (x.words ? ' (' + x.words + ')' : '')).join(', ');
   const lay = [cuts.length ? '"cut" (gaya utama coach: judul besar, body = satu kalimat pendek maksimal 12 kata, gambar potongan besar di sebelahnya, joke = celetukan; headline boleh angka saja, misal "4 set")' : '', foto.length ? '"photo" (foto penuh + judul; bagus untuk slide 1)' : '', foto.length + meme.length ? '"pic" (judul di atas, gambar di tengah, hand = lucunya di bawah)' : '', screens.length ? '"phone" (judul + layar HP, hand = satu kalimat kecil, joke = celetukan di samping HP)' : '',
     '"title" (judul + satu kalimat body)', '"number" (headline = satu angka dan satuannya dari Riset, Ide atau Catatan, misal "49 studi"; body menjelaskan angkanya; bukan nomor urut)',
-    '"list" (headline + points: 3–4 langkah atau contoh, tiap baris maksimal 4 kata)', '"vs" (dua sisi, tanpa headline; points tepat 2 baris: "Mitos: ..." dan "Fakta: ...", atau "Dulu: ..." dan "Sekarang: ..."; tiap baris maksimal 5 kata setelah titik dua)', '"end" (penutup)'].filter(Boolean).join(', ');
+    '"list" (headline + points: 3–4 langkah atau contoh, tiap baris maksimal 4 kata)', '"vs" (dua sisi, tanpa headline; points tepat 2 baris: "Mitos: ..." dan "Fakta: ...", atau "Dulu: ..." dan "Sekarang: ..."; tiap baris maksimal 5 kata setelah titik dua)', '"quiz" (paling banyak satu kuis, selalu ' + SHAPE.quiz + ')', '"end" (penutup)'].filter(Boolean).join(', ');
   return { system: sys(p, 'Kamu menulis carousel Instagram untuk ' + who(p) + '.'), json: true, maxTokens: 3000, prompt: `Ide: ${p.idea}
 ${extra(p)}${f ? formulaText(f, p) : 'Jumlah slide: ' + n + ' (slide terakhir = penutup).'}
 ${foto.length ? 'Foto yang ada (nama persis, untuk "photo" atau "pic"): ' + names(foto) + '.\n' : ''}${meme.length ? 'Meme yang ada (nama persis, untuk "pic"; pakai paling banyak 1, hanya kalau lucunya pas): ' + names(meme) + '.\n' : ''}${cuts.length ? 'Gambar potongan yang ada (nama persis, hanya untuk "cut"; pakai "cut" di hampir semua slide, tiap slide gambar yang berbeda, pilih yang ekspresinya pas): ' + names(cuts) + '.\n' : ''}${screens.length ? 'Layar aplikasi yang ada (nama persis, hanya untuk "phone"): ' + screens.map(s => '"' + s.name + '"').join(', ') + '.\n' : ''}
@@ -228,7 +229,7 @@ Aturan slide:
 - ${f ? (p.hook ? 'Slide 1: headline persis "' + p.hook + '". ' : '') + 'Ikuti tugas tiap slide di atas. Jangan menambah, menghapus, atau menukar slide.' : (p.hook ? 'Slide 1: headline persis "' + p.hook + '". Slide 2' : 'Urutan: slide 1 = pertanyaan yang memang ditanyakan pembaca sendiri ("Gym 2x seminggu, cukup nggak?"), slide 2') + ' = jawabannya membalik dugaan ("Ototmu nggak lihat kalender."), lalu fakta, cara memakainya, dan slide terakhir = kalimat yang diingat ("Hari itu alat. Set itu target.").'} Satu cerita dari awal sampai akhir, satu pesan per slide. Istilah gym tetap bahasa Inggris (set, rep, squat).
 - Tiap slide harus menjawab pertanyaan yang muncul dari slide sebelumnya. Dibaca berurutan tanpa gambar, semua slide harus terdengar seperti satu orang yang sedang menjelaskan satu hal. sambung: pertanyaan yang muncul setelah slide ini dan dijawab slide berikutnya (tidak digambar).
 - headline: 2–6 kata, tidak pernah lebih. Ditulis sangat besar, jadi pilih kata pendek; detailnya pindah ke body. Tulis seperti orang ngomong, bukan judul makalah, huruf besar hanya di awal: "Makin banyak, makin besar?", "Whey itu wajib?", "Hitung punyamu dulu". Jangan: "Tambahan Berlebih Tidak Berpengaruh", "Fokus Pada Angka Cukup".
-${f ? '' : `- Pakai layout yang berbeda-beda: jangan memakai layout yang sama dua kali berurutan (kecuali "cut"), dan pakai "list" atau "vs" kalau isinya cocok.
+${f ? '' : `- Pakai layout yang berbeda-beda: jangan memakai layout yang sama dua kali berurutan (kecuali "cut" dan pasangan "quiz"), dan pakai "list" atau "vs" kalau isinya cocok.
 - body: satu atau dua kalimat, maksimal 20 kata, hanya di "cut", "title", dan "number". Boleh kosong.
 `}- joke: hanya di "cut" dan "phone": 1–4 kata huruf kecil, isi pikiran si gambar atau pembaca ("segini doang?", "bodo amat", "tolong pulangin aku"). Bukan fakta, bukan penjelasan.
 ${f ? '' : `- hand: tulisan tangan kecil, maksimal 5 kata, huruf kecil, celetukan yang bikin senyum ("ternyata ada batasnya"). Isi di minimal 2 slide "photo", "pic", "phone", "title", atau "end" yang body-nya kosong.
@@ -241,8 +242,11 @@ Balas: {"title":"judul post 2-5 kata","slides":[{"layout":"title","headline":"..
 }
 const about = p => 'Judul: ' + (p.title || '-') + '\nIde: ' + (p.idea || p.title || '-') + '\n' + extra(p);
 function captionPrompt(p) {
-  return { system: sys(p, 'Kamu menulis caption Instagram dan TikTok untuk ' + who(p) + '.'), json: true, maxTokens: 1500,
-    prompt: about(p) + (p.slides && p.slides.length ? 'Isi slide:\n' + slideList(p.slides) + '\n' : '') + '\nTulis caption sesuai aturan gaya. ' + (p.hook && !(p.slides && p.slides.length) ? 'Baris pertama persis: "' + p.hook + '". ' : '') + (isCoach(p) ? 'Akhiri dengan satu pertanyaan ke pembaca.' : 'Akhiri dengan CTA.') + ' Hashtag dipisah, maksimal 5.\nBalas: {"caption":"...","hashtags":"#satu #dua"}' };
+  return { system: sys(p, 'Kamu menulis caption Instagram dan TikTok untuk ' + who(p) + '.'), json: true, maxTokens: 1900,
+    prompt: about(p) + (p.slides && p.slides.length ? 'Isi slide:\n' + slideList(p.slides) + '\n' : '') + '\nTulis caption sesuai aturan gaya. ' + (p.hook && !(p.slides && p.slides.length) ? 'Baris pertama persis: "' + p.hook + '". ' : '') + (isCoach(p) ? 'Akhiri dengan satu pertanyaan ke pembaca.' : 'Akhiri dengan CTA.') + ` Hashtag dipisah, maksimal 5.
+- cari: 2–3 frasa (1–4 kata) yang benar-benar diketik orang Indonesia di kolom cari untuk topik ini, misal "latihan perut pemula". Pakai tiap frasa SATU kali di dalam kalimat caption, yang paling penting di dua kalimat pertama, dan kalimatnya tetap wajar. Jangan menumpuk kata kunci.
+- pendek: versi pendek dari caption yang sama, 2 kalimat, maksimal 30 kata, tanpa klaim atau angka baru, tanpa hashtag.
+Balas: {"caption":"...","pendek":"...","cari":["...","..."],"hashtags":"#satu #dua"}` };
 }
 function threadsPrompt(p) {
   return { system: sys(p, 'Kamu menulis post Threads untuk ' + who(p) + '.'), json: true, maxTokens: 900,
@@ -254,7 +258,7 @@ function slidePrompt(p) {
   const s = p.slides[p.index], cut = s.layout === 'cut', side = cut || s.layout === 'phone', list = s.layout === 'list', vs = s.layout === 'vs', own = SHAPE[s.layout] && ALL.indexOf(s.layout) >= LAYOUTS.length;
   return { system: sys(p, 'Kamu menulis ulang SATU slide carousel ' + who(p) + '.'), json: true, maxTokens: 400,
     prompt: 'Judul post: ' + (p.title || '-') + '\n' + extra(p) + 'Slide:\n' + p.slides.map((x, i) => (i + 1) + '. [' + x.layout + '] ' + slideText(x) + (i === p.index ? '  ← tulis ulang ini' : '')).join('\n') +
-      (p.hint ? '\nArahan: ' + p.hint : '') + '\nLayout tetap "' + s.layout + '". ' + (own ? SHAPE[s.layout] + '. headline 2–6 kata' : vs ? (s.headline ? 'headline 1–3 kata' : 'headline kosong') + ', points tepat 2 baris seperti sekarang ("Mitos: ...", "Fakta: ..."), maksimal 5 kata setelah titik dua' : 'headline 2–6 kata, ' + (list ? 'points 3–4 baris, maksimal 4 kata per baris' : cut ? 'body maksimal 12 kata, hand kosong' : 'body maksimal 20 kata, hand maksimal 5 kata; ' + (s.body ? 'hand kosong' : 'body kosong')) + (side ? ', joke 1–4 kata huruf kecil' : '')) + '. Beda dari versi sekarang, cocok dengan slide di sekitarnya.\nBalas: {"headline":"...","body":"...","hand":"...","joke":"...","points":[]}' };
+      (p.hint ? '\nArahan: ' + p.hint : '') + '\nLayout tetap "' + s.layout + '". ' + (s.layout === 'quiz' ? (s.look === 'b' ? 'headline = jawabannya, 2–6 kata, body = alasannya maksimal 20 kata' : 'headline = pertanyaannya, 2–6 kata, body kosong') + ', points kosong karena pilihannya tetap' : own ? SHAPE[s.layout] + '. headline 2–6 kata' : vs ? (s.headline ? 'headline 1–3 kata' : 'headline kosong') + ', points tepat 2 baris seperti sekarang ("Mitos: ...", "Fakta: ..."), maksimal 5 kata setelah titik dua' : 'headline 2–6 kata, ' + (list ? 'points 3–4 baris, maksimal 4 kata per baris' : cut ? 'body maksimal 12 kata, hand kosong' : 'body maksimal 20 kata, hand maksimal 5 kata; ' + (s.body ? 'hand kosong' : 'body kosong')) + (side ? ', joke 1–4 kata huruf kecil' : '')) + '. Beda dari versi sekarang, cocok dengan slide di sekitarnya.\nBalas: {"headline":"...","body":"...","hand":"...","joke":"...","points":[]}' };
 }
 /** The big texts that are too long: [{i: slide, k: point (-1 = headline), text}]. */
 function longTitles(slides) {
@@ -313,7 +317,8 @@ function judge(p, texts, answers) {
   });
 }
 // A chat is a scene, and the figures of these slides were checked against the paper when the answer was read.
-const UNJUDGED = { chat: 1, study: 1, table: 1, chart: 1 };
+// The options of a quiz are guesses: what is true stands in the answer's title and sentence, and those are judged.
+const UNJUDGED = { chat: 1, study: 1, table: 1, chart: 1, quiz: 1 };
 /** The texts of a carousel that can be judged and replaced one by one. */
 function slideLines(slides) {
   const out = [];
@@ -380,27 +385,27 @@ function parseCarousel(text, screens, o) {
   const j = parseJson(text), raw = Array.isArray(j) ? j : j && j.slides, pics = (o && o.pics) || [], src = ((o && o.sources) || []).filter(x => x.pick);
   screens = screens || [];
   const f = o && o.formula && o.formula.slides ? o.formula : null;
-  if (f) { const l = Array.isArray(raw) ? raw.filter(x => x && typeof x === 'object').slice(0, f.slides.length) : []; return l.length < f.slides.length ? null : { title: clip(j && j.title, 60), slides: formed(l, f, screens, pics, src, o) }; }
+  if (f) { const l = Array.isArray(raw) ? raw.filter(x => x && typeof x === 'object').slice(0, f.slides.length) : []; return l.length < f.slides.length ? null : { title: clip(j && j.title, 60), slides: quizOnce(formed(l, f, screens, pics, src, o)) }; }
   const list = Array.isArray(raw) ? raw.slice(0, 10).filter(x => x && (clip(x.headline, 90) || (x.layout === 'vs' && pointsOf(x, 2).length === 2))) : [];
   if (list.length < 2) return null;
   const find = (all, name) => { const n = clip(name, 200).toLowerCase(); return (n && all.filter(s => String(s.name).toLowerCase() === n)[0]) || null; };
   const slides = list.map((x, i) => {
     const last = i === list.length - 1, screen = find(screens, x.screen), pic = find(pics, x.pic), paper = src[Math.round(Number(x.paper)) - 1];
-    let layout = last ? (x.layout === 'cut' ? 'cut' : 'end') : LAYOUTS.indexOf(x.layout) === -1 || x.layout === 'end' ? 'title' : x.layout;
+    let layout = last ? (x.layout === 'cut' ? 'cut' : 'end') : x.layout === 'quiz' ? 'quiz' : LAYOUTS.indexOf(x.layout) === -1 || x.layout === 'end' ? 'title' : x.layout;
     if (layout === 'phone' && !screens.length) layout = 'title';
     if (layout === 'cut' && !(pic && pic.type === 'lepas')) layout = last ? 'end' : pic ? 'pic' : 'title';   // no cut-out by that name
     else if (layout !== 'cut' && pic && pic.type === 'lepas') layout = last ? 'end' : layout === 'photo' || layout === 'pic' ? 'cut' : layout;
     if (layout === 'photo' && !(pic && pic.type === 'foto')) layout = pic ? 'pic' : 'title';   // a meme never fills the whole slide
     if (layout === 'pic' && !pic) layout = 'title';
     if (layout === 'number' && (!/\d/.test(clip(x.headline, 90)) || /^\s*\d+[.)]\s/.test(x.headline) || clip(x.headline, 90).length > 16)) layout = 'title'; // no number, a list number ("1. ...") or a whole sentence
-    const points = layout === 'list' ? pointsOf(x, 4) : layout === 'vs' ? pointsOf(x, 2) : [];
+    const points = layout === 'list' ? pointsOf(x, 4) : layout === 'vs' ? pointsOf(x, 2) : layout === 'quiz' ? linesOf('quiz', x, src) : [];
     if ((layout === 'list' && points.length < 2) || (layout === 'vs' && points.length < 2)) { layout = 'title'; points.length = 0; }
     const headline = layout === 'vs' ? '' : calm(clip(x.headline, 90)) || clip(pointsOf(x, 1)[0], 90), plainHand = layout === 'list' || layout === 'vs';
-    let body = layout === 'title' || layout === 'number' ? clip(x.body, 180) : layout === 'cut' ? clip(x.body, 110) || clip(x.hand, 40) : '';
+    let body = layout === 'title' || layout === 'number' || layout === 'quiz' ? clip(x.body, 180) : layout === 'cut' ? clip(x.body, 110) || clip(x.hand, 40) : '';
     if (last && layout === 'cut' && o && o.kind !== 'coach') body = clip(clip(body.replace(/\S*xnkcoach\.id\S*/gi, ''), 80) + ' ' + URL_END, 110);   // an XNK post always closes with the address
     return { layout, headline, hand: body || plainHand ? '' : clip(x.hand, 40), body, joke: layout === 'cut' || layout === 'phone' ? jokeOf(x) : '', points, screen: layout === 'phone' && screen ? screen.id : '', pic: (layout === 'photo' || layout === 'pic' || layout === 'cut') ? pic.id : '', source: paper && layout !== 'end' && layout !== 'vs' ? Rs.short(paper) : '' };
   });
-  return { title: clip(j && j.title, 60), slides };
+  return { title: clip(j && j.title, 60), slides: quizOnce(slides) };
 }
 /** The lines of one slide as its drawing needs them; [] = not usable. src = chosen papers. */
 function linesOf(layout, x, src) {
@@ -408,6 +413,7 @@ function linesOf(layout, x, src) {
   if (layout === 'chat') l = l.filter(t => /^(?:klien|aku|coach)\s*:\s*\S/i.test(t)).map(t => t.replace(/^coach\s*:/i, 'Aku:').replace(/^(klien|aku)\s*:\s*/i, (m, a) => (/^k/i.test(a) ? 'Klien: ' : 'Aku: ')));
   if (layout === 'pick') l = l.map(t => t.replace(/\s*(?:→|->|=>)\s*/, ' → ')).filter(t => /\S → \S/.test(t));
   if (layout === 'step') { let star = false; l = l.filter(t => /^[^:]{1,24}:\s*\S/.test(t)).map(t => { const on = /\*/.test(t) && !star; star = star || on; return t.replace(/\s*\*\s*/g, ' ').trim() + (on ? '*' : ''); }); }
+  if (layout === 'quiz') { let star = false; l = l.map(t => { const on = /\*/.test(t) && !star; star = star || on; return t.replace(/\s*\*\s*/g, ' ').replace(/^[A-Ca-c][.):]\s+/, '').trim() + (on ? '*' : ''); }).filter(t => t.replace('*', '')); if (!star) l = []; }   // no right answer: no quiz
   if (layout === 'chart') l = l.filter(t => /^[^:]{1,24}:.*\d/.test(t) && !Rs.unsupported(t, src, '').length);
   if (layout === 'study') l = l.filter(t => /^[\d.,%]+\s*:\s*\S/.test(t) && !Rs.unsupported(t, src, '').length);
   if (layout === 'table') {
@@ -416,6 +422,18 @@ function linesOf(layout, x, src) {
   }
   l = l.slice(0, max);
   return l.length >= min ? l : [];
+}
+/** One quiz in a carousel: a question and, right after it, its answer with the same options. Anything else becomes a plain title. */
+function quizOnce(slides) {
+  let done = false;
+  for (let i = 0; i < slides.length; i++) {
+    const a = slides[i], b = slides[i + 1]; if (a.layout !== 'quiz') continue;
+    if (!done && b && b.layout === 'quiz' && a.points.length === 3 && a.headline && b.headline) {
+      done = true; Object.assign(a, { look: 'a', body: '', hand: '', source: '' }); Object.assign(b, { look: 'b', hand: '', points: a.points.slice() }); i++; continue;
+    }
+    Object.assign(a, { layout: 'title', look: '', points: [] });
+  }
+  return slides;
 }
 /** The answer poured into the slides of a formula: kind and order are fixed, what is missing gets a plainer slide. */
 function formed(list, f, screens, pics, src, o) {
@@ -432,14 +450,15 @@ function formed(list, f, screens, pics, src, o) {
       if (look === 'e') { screen2 = name(screens, x.screen2); const t = screen && PAIR(screens, screen.id); if (!screen2 || screen2.id === (screen || {}).id) screen2 = t; if (!screen2) look = 'c'; }
       if (look === 'f' && !(screen && screen.spot)) look = 'c';
     }
-    if (POINTS[layout]) { points = linesOf(layout, x, layout === 'study' || layout === 'chart' ? (paper ? [paper] : src) : src); if (points.length < POINTS[layout][0]) { layout = 'title'; points = []; } }
+    if (POINTS[layout] && layout !== 'quiz') { points = linesOf(layout, x, layout === 'study' || layout === 'chart' ? (paper ? [paper] : src) : src); if (points.length < POINTS[layout][0]) { layout = 'title'; points = []; } }
+    if (layout === 'quiz') points = linesOf('quiz', x, src);
     if (layout === 'study') {   // how many studies were combined is known: never asked from the AI
       const p = paper || src[0]; if (!p) layout = 'title'; else { source = Rs.short(p); points = (p.studies ? [String(p.studies) + ': studi'] : []).concat(points.filter(t => !/:\s*stud/i.test(t))).slice(0, 3); }
     }
     if (layout === 'number' && !/\d/.test(clip(x.headline, 90))) layout = 'title';
     if (layout !== f.slides[i][0] || layout === 'title') look = '';
     const headline = calm(clip(x.headline, 90)) || (layout === 'vs' ? '' : clip(half(pointsOf(x, 1, 60)[0] || '')[2], 60) || clip(x.body, 60));
-    if (layout === 'cut' || layout === 'title' || layout === 'number' || layout === 'study') body = clip(x.body, layout === 'cut' ? 110 : 180) || (layout === 'cut' ? clip(x.hand, 40) : '');
+    if (layout === 'cut' || layout === 'title' || layout === 'number' || layout === 'study' || layout === 'quiz') body = clip(x.body, layout === 'cut' ? 110 : 180) || (layout === 'cut' ? clip(x.hand, 40) : '');
     if (layout === 'chat') body = xnk && !o.answers ? 'Contoh chat' : '';   // an invented talk is never shown as a real one
     if (layout === 'phone' || layout === 'pic' || layout === 'photo' || layout === 'end' || (layout === 'title' && !body)) hand = clip(x.hand, 40);
     if (layout === 'cut' || layout === 'phone') joke = look === 'e' ? 'kamu | klien' : jokeOf(x);
@@ -465,6 +484,7 @@ const pointsOf = (x, n, len) => (Array.isArray(x.points) ? x.points : []).map(t 
 /** layout = the kind of the slide that is written again: a list needs its lines, "vs" its two sides, the others a headline. */
 function parseSlide(text, layout, o) {
   const j = parseJson(text); o = o || {};
+  if (j && layout === 'quiz') { const head = calm(clip(j.headline, 90)); return head ? { headline: head, hand: '', body: o.look === 'b' ? clip(j.body, 180) : '' } : null; }   // the options stand on two slides: they stay
   if (j && ALL.indexOf(layout) >= LAYOUTS.length) {
     const src = (o.sources || []).filter(x => x.pick), l = linesOf(layout, j, src), head = calm(clip(j.headline, 90));
     return !head || (layout !== 'study' && !l.length) || (layout === 'study' && !clip(j.body, 180)) ? null : Object.assign({ headline: head, hand: '', body: layout === 'study' ? clip(j.body, 180) : layout === 'chat' && o.kind !== 'coach' && !o.answers ? 'Contoh chat' : '' }, layout === 'study' ? null : { points: l });   // the figures of a paper stay
@@ -489,7 +509,9 @@ function parseCaption(text) {
   if (!caption) return null;
   const seen = {};
   const list = (tags.match(/#?[\p{L}\p{N}_]+/gu) || []).map(t => '#' + t.replace(/^#/, '')).filter(t => { const k = t.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; });
-  return { caption, hashtags: list.slice(0, 5).join(' ') };
+  // The short version and the search words are extras: without them (an older answer) the caption is the same as before.
+  const short = block(j.pendek, 600).replace(/(?:\s*#[\p{L}\p{N}_]+)+$/u, '').trim(), flat = ' ' + Su.flat(caption) + ' ', cari = (Array.isArray(j.cari) ? j.cari : []).map(x => clip(x, 40).toLowerCase()).filter((x, i, l) => x && flat.indexOf(' ' + Su.flat(x) + ' ') > -1 && l.indexOf(x) === i).slice(0, 3);
+  return Object.assign({ caption, hashtags: list.slice(0, 5).join(' ') }, short && wordsIn(short) <= 45 && short.length < caption.length ? { short } : null, cari.length ? { cari } : null);
 }
 /** → {threads, alts?: other first sentences, reply?} */
 function parseThreads(text) {
@@ -522,7 +544,7 @@ const esc = w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const STORY = /\b(?:dulu aku|aku (?:dulu|pernah|sempat|sering|biasa)|klien ?ku|klien aku|muridku|pengalamanku|kemarin aku|waktu aku|pas aku)\b/i;
 /** What the facts rules forbid and a machine can see: a story nobody told, a number nobody gave. ([] = fine) p = {slides, caption, threads, answers, notes, idea, title, sources, kind}. */
 function factCheck(p) {
-  const text = (p.slides || []).map(s => [s.headline, s.hand, s.body].concat(UNJUDGED[s.layout] ? [] : s.points || []).filter(Boolean).join('. ')).concat(p.caption || '', p.threads || '').filter(Boolean).join('\n'), out = [];
+  const text = (p.slides || []).map(s => [s.headline, s.hand, s.body].concat(s.layout === 'quiz' ? (s.points || []).filter(x => /\*/.test(x)) : UNJUDGED[s.layout] ? [] : s.points || []).filter(Boolean).join('. ')).concat(p.caption || '', p.threads || '').filter(Boolean).join('\n'), out = [];
   longTitles(p.slides).forEach(x => out.push('Judul slide ' + (x.i + 1) + ' lebih dari ' + TITLE_WORDS + ' kata: "' + x.text + '"'));
   const own = [p.answers, p.notes, p.idea, p.title].filter(Boolean).join('\n'), m = !String(p.answers || '').trim() && STORY.exec(text);
   if (m && !STORY.test(own)) out.push('Cerita yang belum kamu tulis: "' + m[0] + '"');
@@ -553,4 +575,44 @@ function styleCheck(style, p) {
   return factCheck(p).concat(out, Su.voiceCheck(p.voices, { caption, threads: p.threads, slides: Su.slideTexts(p.slides) }));
 }
 
-module.exports = { Fo, La, Fk, POINTS, ALL, linesOf, seriesPrompt, parseSeries, HOOKS, minePrompt, parseMine, hookStyles, anglePrompt, parseAngles, paperHand, storyPrompt, parseStory, putHook, provenBy, putMarks, Su, unproven, appLine, bodyClaim, TITLE_WORDS, longTitles, shortPrompt, shorten, parseTitles, editPrompt, parseEdit, judge, slideLines, editSlides, sentences, editText, PILLAR, LAYOUTS, KIND, COACH_STYLE, searchPrompt, pickPrompt, readPrompt, askPrompt, parseSearch, parsePick, parseAsk, factCheck, EMOJI, PANJANG, cleanStyle, styleText, listOf, carouselPrompt, captionPrompt, threadsPrompt, slidePrompt, stylePrompt, parseJson, parseCarousel, parseSlide, parseCaption, parseThreads, parseStyle, styleCheck };
+
+// ── Simpler words (T-4064): one slide, the same meaning and numbers, for somebody who just started ──
+function easyPrompt(p) {
+  const s = p.slides[p.index];
+  return { system: sys(p, 'Kamu mengganti istilah sulit di satu slide supaya pemula langsung paham.'), json: true, maxTokens: 500, prompt: 'Judul post: ' + (p.title || '-') + `
+Slide ini:
+${JSON.stringify({ headline: s.headline, body: s.body, points: s.points })}
+
+Ganti hanya istilah gym atau ilmiah yang tidak dipakai orang di obrolan sehari-hari (misal RIR, hipertrofi, deload, defisit, volume latihan) dengan kata sehari-hari. Kata yang sudah mudah jangan disentuh.
+Artinya, angkanya, satuannya dan nama sumbernya tetap sama persis. Jangan tambah isi. headline maksimal 6 kata, body maksimal 20 kata, jumlah points, urutannya dan tanda ":" "|" "→" "*" di dalamnya tetap.
+Sudah mudah semua: kembalikan teksnya apa adanya.
+Balas: {"headline":"...","body":"...","points":[]}` };
+}
+const sums = t => Rs.numbers(String(t || ''), 'id').slice().sort().join(' '), signs = t => (String(t).match(/[:|→*]/g) || []).join('');
+/** → {headline, body, points}: a field that lost a number, its shape or its size keeps the words it had. */
+function parseEasy(text, s) {
+  const j = parseJson(text); if (!j || typeof j !== 'object' || Array.isArray(j)) return null;
+  const fit = (to, was, max) => (to && was && sums(to) === sums(was) && wordsIn(to) <= Math.max(max, wordsIn(was)) ? to : was);
+  const old = s.points || [], l = (Array.isArray(j.points) ? j.points : []).map(x => clip(x, 90)), fixed = s.layout === 'vs' || s.layout === 'chat';
+  const points = l.length !== old.length ? old : old.map((x, i) => (signs(l[i]) !== signs(x) || (fixed && half(l[i])[1] !== half(x)[1]) ? x : fit(l[i], x, s.layout === 'chat' ? 9 : TITLE_WORDS)));
+  return { headline: s.layout === 'number' ? s.headline : fit(calm(clip(j.headline, 90)), s.headline, TITLE_WORDS), body: fit(clip(j.body, 180), s.body, 20), points };
+}
+
+// ── The sceptic (T-4070): what people will argue with, answered from the post's own papers ──
+function doubtPrompt(p) {
+  return { system: sys(p, 'Kamu coach senior yang skeptis dan membaca post orang lain sebelum tayang.'), json: true, maxTokens: 1200, prompt: about(p) + (p.slides.length ? 'Isi slide:\n' + slideList(p.slides) + '\n' : '') + (p.caption ? 'Caption:\n' + p.caption + '\n' : '') + (p.threads ? 'Threads:\n' + p.threads + '\n' : '') + `
+Cari 2–3 hal di post ini yang paling mungkin didebat orang di komentar: klaim yang terlalu umum, pengecualian yang tidak disebut, atau angka yang bisa disalahpahami. Jangan cari-cari soal gaya bahasa.
+- kalimat: salin kalimat dari post yang dipersoalkan, maksimal 15 kata.
+- debat: bantahannya seperti orang menulis komentar, maksimal 20 kata.
+- jawab: jawaban penulis, maksimal 35 kata, HANYA dari ${isCoach(p) ? 'Riset' : 'Riset, Daftar fitur dan Catatan'} di atas. Tidak ada dasarnya di situ: "".
+- ubah: kalimat pengganti yang lebih aman, sama pendeknya, tanpa klaim atau angka baru.
+- riset: nomor Riset yang dipakai di jawab, 0 kalau tidak ada.
+Balas: {"kritik":[{"kalimat":"...","debat":"...","jawab":"...","ubah":"...","riset":0}]}` };
+}
+/** → [{line, doubt, answer, fix, by}]. An answer or a fix with a number that is in no paper is left out. */
+function parseDoubt(text, p) {
+  const j = parseJson(text), src = picked(p), own = [p.notes, p.answers].filter(Boolean).join('\n') + (isCoach(p) ? '' : '\n' + PRODUCT), mine = slideList(p.slides) + '\n' + (p.caption || '') + '\n' + (p.threads || ''), ok = (t, more) => (t && !Rs.unsupported(t, src, own + (more || '')).length ? t : '');
+  const l = (j && Array.isArray(j.kritik) ? j.kritik : []).map(x => { const n = src[Math.round(Number(x && x.riset)) - 1], answer = ok(clip(x && x.jawab, 300)); return { line: clip(x && x.kalimat, 160), doubt: clip(x && x.debat, 200), answer, fix: ok(clip(x && x.ubah, 200), '\n' + mine), by: answer && n ? Rs.short(n) : '' }; }).filter(x => x.doubt).slice(0, 3);
+  return l.length ? l : null;
+}
+module.exports = { easyPrompt, parseEasy, doubtPrompt, parseDoubt, sums, Fo, La, Fk, POINTS, ALL, linesOf, seriesPrompt, parseSeries, HOOKS, minePrompt, parseMine, hookStyles, anglePrompt, parseAngles, paperHand, storyPrompt, parseStory, putHook, provenBy, putMarks, Su, unproven, appLine, bodyClaim, TITLE_WORDS, longTitles, shortPrompt, shorten, parseTitles, editPrompt, parseEdit, judge, slideLines, editSlides, sentences, editText, PILLAR, LAYOUTS, KIND, COACH_STYLE, searchPrompt, pickPrompt, readPrompt, askPrompt, parseSearch, parsePick, parseAsk, factCheck, EMOJI, PANJANG, cleanStyle, styleText, listOf, carouselPrompt, captionPrompt, threadsPrompt, slidePrompt, stylePrompt, parseJson, parseCarousel, parseSlide, parseCaption, parseThreads, parseStyle, styleCheck };

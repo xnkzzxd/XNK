@@ -56,7 +56,7 @@ test('results: typed numbers, what counts per view, and a comparison only with e
 test('the server reads only its own tables and the login keys', () => {
   const js = read('adapters', 'konten.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   const tables = [...new Set((js.match(/\b(?:from|into|update|join)\s+([a-z_]+)/g) || []).map(s => s.split(/\s+/)[1]))].filter(t => t !== 'set').sort();
-  assert.deepEqual(tables, ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_papers', 'hq_content_pictures', 'hq_content_results', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs', 'hq_content_voice', 'hq_settings']);
+  assert.deepEqual(tables, ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_papers', 'hq_content_pictures', 'hq_content_results', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs', 'hq_content_versions', 'hq_content_voice', 'hq_settings']);
   assert.ok(!/select \* from hq_settings|select key, value from hq_settings`/.test(js), 'only named keys');
   const idx = read('worker', 'index.ts');
   assert.match(idx, /=== 'konten'\) return kontenRoute\(req\)/);
@@ -175,6 +175,23 @@ else {
     await owner('kontenDelete', p.id);
     await assert.rejects(owner('kontenSave', Object.assign({ id: p.id }, POST)), /tidak ditemukan/);
     assert.equal((await raw('constructor', owner.tok)).ok, false);
+  });
+
+  test('a client’s numbers (T-4066): the owner only, with consent, Coach posts only, and never in what an AI reads', async () => {
+    const { owner, helper } = await setup(), P2 = Object.assign({}, POST, { title: 'Hasil', kind: 'coach' });
+    const d = (tpl, points, more) => Object.assign({ v: 2, tpl, look: 'a', f: { title: 'Judul ' + tpl, points: points || '' } }, more), add = (who, id, design) => who('kontenMediaAdd', id, { data: PNG, thumb: '', design });
+    const p = await owner('kontenSave', Object.assign({ cid: 'h1' }, P2)), x = await owner('kontenSave', Object.assign({}, P2, { cid: 'h2', kind: 'xnk' })), hers = d('s-result', 'Squat: 41 kg → 97 kg', { ok: true });
+    await assert.rejects(add(owner, p.id, d('s-result', 'Squat: 41 kg → 97 kg')), /Klien setuju/);
+    await assert.rejects(add(helper, p.id, hers), /hanya untuk pemilik/);
+    await assert.rejects(add(owner, x.id, hers), /hanya untuk post Coach/);
+    await add(owner, p.id, d('s-title')); await add(owner, p.id, hers); await add(owner, p.id, d('s-move', 'Turun pelan'));
+    const r = await add(owner, p.id, d('s-cut', '', { span: { side: 'r', key: 'k1' } }));
+    assert.deepEqual(r.media.map(m => m.span), [null, null, null, { side: 'r', key: 'k1' }], 'the page knows which slides share a picture');
+    await assert.rejects(owner('kontenSave', Object.assign({ id: p.id }, P2, { kind: 'xnk' })), /tetap post Coach/);
+    const c = await owner('kontenSave', Object.assign({ id: p.id }, P2, { caption: 'Caption lain' })), vs = await owner('kontenVersions', p.id);
+    assert.equal(vs.length, 1); assert.doesNotMatch(JSON.stringify((await sql`select data from hq_content_versions where post_id = ${p.id}`)[0]), /41 kg|97 kg/, 'never in the history');
+    const back = (await helper('kontenVersionBack', p.id, vs[0].id)).post; assert.equal(back.media.filter(m => m.tpl === 's-result').length, 1, 'an older version leaves that slide where it is'); assert.equal(back.media.length, c.media.length);
+    const f = await owner('kontenFormulaSave', p.id, 'Punyaku'); assert.deepEqual(f[0].slides.map(s => s[0]), ['title', 'cut']); assert.doesNotMatch(JSON.stringify(f), /41|97|Turun pelan/);
   });
 
   test('pictures: private storage, order, replace, delete; a helper’s picture needs approval again', async () => {
@@ -547,9 +564,58 @@ else {
     clock.set(at('2027-02-20', '10:00')); assert.deepEqual((await owner('kontenBoot')).hasil.due, [], 'old posts are not asked for');
   });
 
+  test('hook library, simpler words, the sceptic and two captions (T-4063…T-4071)', async () => {
+    const ai = fakeAi({ [GEM(1)]: { tier: 'paid' } }, b => /mengganti istilah sulit/.test(b) ? '{"headline":"Otot membesar pelan","body":"Cukup 10 set seminggu untuk semua orang.","points":[]}'
+      : /coach senior yang skeptis/.test(b) ? '{"kritik":[{"kalimat":"Cukup 10 set","debat":"Aku 20 set tetap maju.","jawab":"Lebih dari 99 set percuma.","ubah":"Mulai dari 10 set dulu","riset":0}]}'
+      : /menulis caption/.test(b) ? '{"caption":"Otot perlu waktu buat tumbuh.\\n\\nMulai pelan-pelan saja dulu. Kamu sudah berapa lama?","pendek":"Otot perlu waktu. Semua orang pasti berhasil dalam sebulan.","cari":["otot"],"hashtags":"#gym"}'
+      : /pemeriksa fakta/.test(b) ? (n => JSON.stringify({ baris: n ? [{ n: Number(n[1]), klaim: true, bukti: '', janggal: false, ganti: 'Hasil tiap orang beda.' }] : [{ n: 1, klaim: false, bukti: '', janggal: false, ganti: '' }] }))(/(\d+)\. (?:Cukup 10 set seminggu|Semua orang pasti)/.exec(b)) : null);
+    const { owner, helper, raw, clock } = await setup({ ai }); await owner('kontenAiAdd', GEM(1));
+    const mk = (cid, hook, status) => owner('kontenSave', Object.assign({}, POST, { cid, title: 'T ' + cid, status, kind: 'coach', hook }));
+    const a = await mk('k1', 'Protein segunung itu boros', 'terbit'), b = await mk('k2', 'Kardio tiap hari?', 'terbit'); await mk('k3', 'kardio tiap hari', 'draf'); const c = await mk('k4', '', 'draf');
+    await owner('kontenMediaAdd', c.id, { data: PNG, design: { tpl: 's-title', f: { title: 'Judul slide satu' } } });
+    clock.set(at('2026-12-31', '10:00')); await owner('kontenResultSave', a.id, { instagram: { views: '1000', saves: '10' }, tiktok: { views: '500' } });
+    const l = await owner('kontenHooks');
+    assert.deepEqual([l[0].hook, l[0].got], ['Protein segunung itu boros', { views: 1500, saves: 10 }], 'a post with results first'); assert.equal(l.filter(x => /kardio/i.test(x.hook)).length, 1, 'the same hook once'); assert.ok(l.some(x => x.hook === 'Judul slide satu' && !x.got), 'the first slide stands in');
+    assert.match((await raw('kontenHooks', helper.tok)).error, /Hanya pemilik/);
+    const s = [{ layout: 'cut', headline: 'Hipertrofi itu pelan', body: 'Cukup 10 set per minggu untuk semua orang.', points: [] }], base = { id: b.id, kind: 'coach', title: 'Otot', slides: s, index: 0 };
+    const e = await owner('kontenAiWrite', 'mudah', base); assert.equal(e.headline, 'Otot membesar pelan'); assert.deepEqual([e.body, e.cek[0].f, e.cek[0].text], ['Cukup 10 set seminggu untuk semua orang.', 'body', 'Cukup 10 set seminggu untuk semua orang.'], 'a claim without proof is marked, not changed');
+    const k = await owner('kontenAiWrite', 'kritik', base); assert.deepEqual([k.points.length, k.points[0].answer, k.points[0].fix], [1, '', 'Mulai dari 10 set dulu']);
+    await assert.rejects(owner('kontenAiWrite', 'kritik', { kind: 'coach', title: 'x', slides: [] }), /Isi dulu/);
+    const w = await owner('kontenAiWrite', 'caption', { id: b.id, kind: 'coach', idea: 'otot' }); assert.match(w.short, /^Otot perlu waktu\./); assert.deepEqual([w.marks.map(x => x.text), w.cari], [['Semua orang pasti berhasil dalam sebulan.'], ['otot']], 'the short one is checked too');
+    await owner('kontenDelete', c.id);
+  });
+
+  test('versions: what was replaced can come back, one job makes one version, ten stay, gone with the post', async () => {
+    const { owner, helper, raw, clock, files } = await setup(); let t = at('2026-12-23', '10:00'); const later = m => clock.set(t += m * 60e3);
+    const slide = (title, mark) => ({ v: 2, tpl: 's-text', look: 'putih', mark: mark || '', f: { title, body: 'Kalimat' } }), list = p => owner('kontenVersions', p.id);
+    let p = await owner('kontenSave', Object.assign({}, POST, { cid: 'v1', threads: 'Utas' }));
+    p = await owner('kontenMediaAdd', p.id, { data: PNG, design: slide('Satu') }); p = await owner('kontenMediaAdd', p.id, { data: PNG, design: slide('Dua') }); p = await owner('kontenMediaAdd', p.id, { data: PNG });
+    const up = p.media[2].id; assert.deepEqual(await list(p), [], 'adding replaces nothing');
+    p = await owner('kontenSave', Object.assign({}, p, { notes: 'Catatan', day: '2026-12-25' })); assert.equal((await list(p)).length, 0, 'the plan is not a version');
+    p = await owner('kontenMediaAdd', p.id, { data: PNG, design: slide('Satu', '1/3'), replace: p.media[0].id }); assert.equal((await list(p)).length, 0, 'a new number on a slide is the same slide');
+    for (const i of [0, 1]) p = await owner('kontenMediaAdd', p.id, { data: PNG, design: slide('Baru ' + i), replace: p.media[i].id });
+    assert.deepEqual((await list(p)).map(v => [v.why, v.slides]), [['slide', ['Satu', 'Dua', '']]], 'a carousel written again is one version');
+    p = await owner('kontenSave', Object.assign({}, p, { caption: 'Caption kedua' })); assert.equal((await list(p)).length, 1, 'the old words are in the newest version already');
+    later(1); p = await owner('kontenSave', Object.assign({}, p, { caption: 'Caption ketiga' })); assert.deepEqual((await list(p)).map(v => v.caption), ['Caption kedua', 'Halo']);
+    const first = (await list(p))[1].id; await sql`update hq_content set ai_text = ${sql.json({ caption: 'Halo', threads: '', slides: [] })} where id = ${p.id}`;
+    const b = await owner('kontenVersionBack', p.id, first);
+    assert.deepEqual([b.lost, b.rest, b.post.caption, b.post.threads], [0, 0, 'Halo', 'Utas']); assert.equal(b.post.media[2].id, up, 'the uploaded picture stayed');
+    assert.deepEqual(b.post.media.map(m => m.type === ''), [true, true, false], 'slides come back as designs the page draws');
+    assert.equal((await owner('kontenMediaGet', b.post.media[0].id)).design.f.title, 'Satu'); assert.ok(!(await files.get('konten', p.media[0].id)), 'the replaced file is in the trash');
+    assert.deepEqual((await sql`select ai_text from hq_content where id = ${p.id}`)[0].ai_text, {}, 'words that came back teach nothing');
+    p = (await owner('kontenVersionBack', p.id, (await list(p))[0].id)).post; assert.equal(p.caption, 'Caption ketiga', 'bringing back can be undone');
+    p = await owner('kontenMediaRemove', up); later(20); p = await owner('kontenMediaRemove', p.media[1].id);
+    const c = await owner('kontenVersionBack', p.id, first); assert.deepEqual([c.lost, c.post.media.length], [1, 2], 'an upload that was deleted cannot come back, and the page is told');
+    for (let i = 0; i < 14; i++) { later(11); p = await owner('kontenSave', Object.assign({}, c.post, { caption: 'Ke-' + i })); }
+    assert.equal((await list(p)).length, 10); await assert.rejects(owner('kontenVersionBack', p.id, first), /sudah tidak ada/);
+    const q = await owner('kontenSave', Object.assign({}, POST, { cid: 'v2' })); await assert.rejects(owner('kontenVersionBack', q.id, (await list(p))[0].id), /sudah tidak ada/, 'only versions of this post');
+    await owner('kontenSave', Object.assign({}, p, { status: 'terbit' })); assert.match((await raw('kontenVersionBack', helper.tok, p.id, (await list(p))[0].id)).error, /sudah terbit/);
+    await owner('kontenDelete', p.id); assert.equal((await sql`select count(*)::int as n from hq_content_versions`)[0].n, 0);
+  });
+
   test('tables: row level security on, nothing granted to anon', async () => {
     await setup();
     const r = await sql`select relname, relrowsecurity from pg_class where relname like 'hq_content%' and relkind = 'r' and relnamespace = ${SCH}::regnamespace order by relname`;
-    assert.deepEqual(r.map(x => [x.relname, x.relrowsecurity]), ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_papers', 'hq_content_pictures', 'hq_content_results', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs', 'hq_content_voice'].map(t => [t, true]));
+    assert.deepEqual(r.map(x => [x.relname, x.relrowsecurity]), ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_papers', 'hq_content_pictures', 'hq_content_results', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs', 'hq_content_versions', 'hq_content_voice'].map(t => [t, true]));
   });
 }

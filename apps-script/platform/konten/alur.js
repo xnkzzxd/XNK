@@ -28,13 +28,13 @@
   }
 
   // ── The story and three hooks, on one screen ──
-  function storyKey(o) { var d = E.d; return [o.what, o.idea.trim(), kindOf(d), d.answers, (E.p.sources || []).filter(function (x) { return x.pick; }).map(function (x) { return x.id; }).join()].join('|'); }
+  function storyKey(o) { var d = E.d; return [E.p.pnPola || '', o.what, o.idea.trim(), kindOf(d), d.answers, (E.p.sources || []).filter(function (x) { return x.pick; }).map(function (x) { return x.id; }).join()].join('|'); }
   /** again = ask for another story. Without it, one that still fits is shown as it was. */
   function aiStory(o, again) {
     var p = E.p, d = E.d, k = storyKey(o), c = CER[p.key];
     if (!again && d.story && d.hook && (c ? c.k === k : o.idea.trim() === o.was)) { o.step = 3; drawAi(); return; }
     W = { p: p, say: '' }; aiSay('Menyusun alur…');
-    stored(p).then(function (id) { return (p.busy || Promise.resolve()).then(function () { return call('kontenAiWrite', 'cerita', { id: id, kind: kindOf(d), title: d.title, idea: o.idea.trim(), pillar: d.pillar, answers: d.answers, what: o.what }); }); }).then(function (r) {
+    stored(p).then(function (id) { return (p.busy || Promise.resolve()).then(function () { return call('kontenAiWrite', 'cerita', { id: id, kind: kindOf(d), title: d.title, idea: o.idea.trim(), pillar: d.pillar, answers: d.answers, what: o.what, pattern: p.pnPola || '' }); }); }).then(function (r) {
       W = null; if (!E || E.p !== p) return;
       CER[p.key] = { k: k, hooks: r.hooks }; d.story = r.story; d.hook = r.hooks[0].text; d.hookStyle = r.hooks[0].style; o.step = 3; drawAi();
       var b = document.querySelector('#a-box'); if (b) b.scrollTop = 0;
@@ -44,7 +44,7 @@
     var d = E.d, l = ((CER[E.p.key] || {}).hooks || []).slice(), own = d.hookStyle === 'sendiri';
     if (d.hook && !own && !l.some(function (x) { return x.text === d.hook; })) l.unshift({ style: d.hookStyle || 'tanya', text: d.hook });
     return '<div class="two"><div>' + h2('Alur', 'alur') + '<textarea class="in" id="a-alur" rows="7" maxlength="700" aria-label="Alur">' + esc(d.story) + '</textarea><div class="card" style="margin-top:12px"><button type="button" class="row" data-act="al-lagi">' + icon('again', 20) + '<span class="grow t6">Alur dan hook lain</span></button></div></div>' +
-      '<div>' + h2('Hook', 'hook') + '<div class="card" role="radiogroup" aria-label="Hook">' + l.map(function (x, i) {
+      '<div>' + h2('Hook', 'hook') + (E.p.pnPola ? '<div class="sub" style="margin:-4px 4px 10px">Pola: ' + esc(E.p.pnPola) + '</div>' : '') + '<div class="card" role="radiogroup" aria-label="Hook">' + l.map(function (x, i) {
         return '<button type="button" class="row" role="radio" aria-checked="' + (!own && x.text === d.hook) + '" data-act="al-hook" data-v="' + esc(x.style) + '"><span class="radio"></span><span class="grow"><span class="t">' + esc(x.text) + '</span><span class="sub">' + HK[x.style] + '</span></span></button>';
       }).join('') + '</div><div class="form" style="margin-top:12px">' + fld('Atau tulis sendiri', '<input class="in" id="a-hook" maxlength="90" autocomplete="off" value="' + esc(own ? d.hook : '') + '">') + '</div>' + (o.what === 'carousel' ? fmCard(o) : '') + '</div></div>';
   }
@@ -122,7 +122,7 @@
         if (!top() || top().o.cek !== o) return;
         if (r.ok) markDone(function () { setLine(p, c, null, { source: r.source }); toast('Ada risetnya: ' + r.source); }); else noProof(el);
       }, function (e) { toast(e.message, 'bad'); if (top() && top().o.cek === o) { noProof(el); el.disabled = false; el.querySelector('.t6').textContent = 'Cari riset'; } }); break;
-      case 'cek-aku': $('c-aku').innerHTML = '<div class="form" style="margin-top:12px">' + fld('Apa yang kamu lihat sendiri?', '<textarea class="in" id="c-said" rows="3" maxlength="500" placeholder="Tanpa nama klien"></textarea>') + '<button type="button" class="btn primary wide" data-act="cek-aku2">Tulis ulang</button></div>'; $('c-said').focus(); $('c-aku').scrollIntoView({ block: 'nearest' }); break;
+      case 'cek-aku': $('c-aku').innerHTML = '<div class="form" style="margin-top:12px">' + fld('Apa yang kamu lihat sendiri?', '<textarea class="in" id="c-said" rows="3" maxlength="500" placeholder="Tanpa nama klien"></textarea>') + '<button type="button" class="btn primary wide" data-act="cek-aku2">Tulis ulang</button></div>'; rcMics($('c-aku')); $('c-said').focus(); $('c-aku').scrollIntoView({ block: 'nearest' }); break;
       case 'cek-aku2': {
         var said = $('c-said').value.trim(); if (!said) { toast('Tulis dulu apa yang kamu alami.', 'bad'); break; }
         el.disabled = true; el.textContent = 'Menulis…';

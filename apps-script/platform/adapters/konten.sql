@@ -61,6 +61,17 @@ create table if not exists hq_content_results (
   primary key (post_id, net)
 );
 
+-- Earlier versions of a post (T-4076): its texts and slide designs just before they were replaced, the newest 10. No pictures: a slide is drawn again from its design.
+create table if not exists hq_content_versions (
+  id      bigserial primary key,
+  post_id bigint not null references hq_content (id) on delete cascade,
+  at      timestamptz not null default now(),
+  by_role text  not null default '',
+  why     text  not null default '',                -- what was replaced: teks | slide | kembali (an earlier version was brought back)
+  data    jsonb not null                            -- {caption, hashtags, threads, reply, marks, media: [{id, type, w, h, design, photo}]}
+);
+create index if not exists hq_content_versions_post on hq_content_versions (post_id, id);
+
 create table if not exists hq_content_media (
   id         text primary key,                     -- file id in private storage, folder "konten"
   content_id bigint not null references hq_content (id) on delete cascade,
@@ -206,10 +217,11 @@ alter table hq_content_papers enable row level security;
 alter table hq_content_settings enable row level security;
 alter table hq_content_voice enable row level security;
 alter table hq_content_results enable row level security;
+alter table hq_content_versions enable row level security;
 
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    revoke all on hq_content, hq_content_media, hq_content_subs, hq_content_screens, hq_content_pictures, hq_content_papers, hq_content_ai_keys, hq_content_ai_steps, hq_content_ai_usage, hq_content_settings, hq_content_voice, hq_content_results from anon, authenticated;
-    revoke all on sequence hq_content_id_seq, hq_content_ai_usage_id_seq from anon, authenticated;
+    revoke all on hq_content, hq_content_media, hq_content_subs, hq_content_screens, hq_content_pictures, hq_content_papers, hq_content_ai_keys, hq_content_ai_steps, hq_content_ai_usage, hq_content_settings, hq_content_voice, hq_content_results, hq_content_versions from anon, authenticated;
+    revoke all on sequence hq_content_id_seq, hq_content_ai_usage_id_seq, hq_content_versions_id_seq from anon, authenticated;
   end if;
 end $$;

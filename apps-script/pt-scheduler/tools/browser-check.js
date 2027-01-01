@@ -809,6 +809,7 @@ async function contrastReport(page) {
       check(await pg.locator('#lk-body button:has-text("Hubungi coach")').count() === 1, 'portal ' + label + ': sheet has the WhatsApp button to the coach');
       check(await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'portal ' + label + ': no sideways scroll');
       await pg.evaluate(() => window.closeModal());
+      await pg.waitForFunction(() => document.getElementById('sheet-layer').classList.contains('hide'), null, { timeout: 10000 });   // really closed, also on a busy machine
       await pg.waitForTimeout(500);
       await pg.evaluate(() => window.lockNote({ code: 'locked', lockKey: 'latihan' }, 'logMyWorkout'));   // jawaban server "locked" membuka lembar yang sama
       await pg.waitForTimeout(500);
@@ -947,7 +948,7 @@ async function contrastReport(page) {
       await page.click('#coach-sheet-body .ch-acts button:has-text("Minta ganti")');
       await page.waitForTimeout(900);
       check(await visible(page, '#sheet-gcoach') && (await page.locator('#gc-list .bk-opt.on').count()) === 1, 'portal ' + label + ': "Minta ganti" opens the request with that coach picked');
-      check(await page.evaluate(() => [...document.querySelectorAll('#sheet-gcoach button')].filter(b => b.offsetParent).every(b => b.getBoundingClientRect().height >= (matchMedia('(pointer: fine)').matches ? 28 : 44))), 'portal ' + label + ': touch targets');
+      check(await page.evaluate(() => [...document.querySelectorAll('#sheet-gcoach button')].filter(b => b.offsetParent).every(b => b.offsetHeight >= (matchMedia('(pointer: fine)').matches ? 28 : 44))), 'portal ' + label + ': touch targets');
       await page.fill('#gc-why', 'Jam lebih cocok');
       await page.click('#gc-send');
       await page.waitForTimeout(1200);

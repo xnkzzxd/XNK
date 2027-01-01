@@ -4,7 +4,7 @@
   Object.assign(HELP, {
     kata: 'AI meniru cara ngomong dari tulisan ini. Tiap kali menulis, dipilih paling banyak 5 yang paling cocok. Isinya dikirim ke AI gratis, jadi jangan simpan nama klien. Fakta dan angka di sini tidak dipakai AI.',
     tempelkata: 'Tempel tulisan yang kamu tulis sendiri, bukan buatan AI. Boleh banyak sekaligus: beri garis --- di antara dua tulisan. Bisa juga bicara lewat tombol mikrofon di keyboard HP.',
-    walink: 'Di WhatsApp: buka chat, Info atau ⋮, Ekspor chat, Tanpa media. Chat dibaca di perangkat ini saja. Pesan orang lain tidak disimpan dan tidak dikirim.',
+    walink: 'Di WhatsApp: buka chat, Info atau ⋮, Ekspor chat, Tanpa media. File zip-nya langsung dipilih, tidak perlu dibuka dulu. Chat dibaca di perangkat ini saja. Pesan orang lain tidak disimpan dan tidak dikirim.',
   });
   var VUSE = { caption: 'Caption', threads: 'Threads', cerita: 'Cerita', chat: 'Chat', slide: 'Slide' }, VFROM = { tempel: 'Ditempel', wa: 'WhatsApp', wawancara: 'Wawancara', edit: 'Dari postmu' };
   var VASK = ['Saran gym apa yang paling bikin kamu kesal?', 'Kenapa kamu jadi coach?', 'Apa yang paling sering ditanya klien baru?', 'Kesalahan apa yang dulu kamu sendiri lakukan waktu latihan?', 'Ceritakan satu klien yang bikin kamu bangga. Tanpa nama.', 'Kalau teman mau mulai gym besok, kamu bilang apa?',
@@ -48,7 +48,7 @@
   }
   function waDraw(w) {
     var b = $('w-box'), go = $('w-go'); if (!b) return;
-    if (!w.chat) { b.innerHTML = h2('Chat', 'walink') + '<div class="card"><button type="button" class="row" data-act="v-file">' + tile('upload') + '<span class="grow t">Buka file chat</span>' + chev() + '</button></div><input type="file" id="w-file" accept=".txt,.zip,text/plain,application/zip" hidden><div class="form" style="margin-top:12px">' + fld('Atau tempel chat', '<textarea class="in" id="w-text" rows="7" placeholder="12/12/26, 10.11 - Nama: pesan"></textarea>') + '</div>'; go.textContent = 'Baca'; go.disabled = false; return; }
+    if (!w.chat) { b.innerHTML = h2('Chat', 'walink') + '<div class="card"><button type="button" class="row" data-act="v-file">' + tile('upload') + '<span class="grow t">Buka file chat</span>' + chev() + '</button></div><input type="file" id="w-file" hidden><div class="form" style="margin-top:12px">' + fld('Atau tempel chat', '<textarea class="in" id="w-text" rows="7" placeholder="12/12/26, 10.11 - Nama: pesan"></textarea>') + '</div>'; go.textContent = 'Baca'; go.disabled = false; return; }
     var n = w.list.filter(function (t, i) { return w.on[i]; }).length;
     b.innerHTML = '<div class="form">' + fld('Kamu yang mana?', '<select class="in" id="w-me">' + opts([['', 'Pilih namamu']].concat(KONTENWA.names(w.chat).map(function (x) { return [x, x]; })), w.me) + '</select>') + '</div>' +
       (w.me ? h2('Pesanmu', '', '') + '<div class="sub" style="margin-bottom:8px">Nyalakan yang boleh dipelajari AI. Lewati yang menyebut klien atau hal pribadi.</div><div class="card">' + (w.list.length ? '<button type="button" class="row" data-act="v-every">' + icon('check', 20) + '<span class="grow t6" id="w-every">' + (n === w.list.length ? 'Lepas semua' : 'Pilih semua') + '</span></button>' + w.list.map(function (t, i) { return '<div class="row"><span class="grow t6 vo-t">' + esc(t) + '</span>' + sw(w.on[i], 'v-tick', 'Pakai pesan ' + (i + 1), ' data-v="' + i + '"') + '</div>'; }).join('') : '<div class="empty">Tidak ada pesan yang cukup panjang.</div>') + '</div>' : '');
@@ -58,7 +58,7 @@
     var chat = KONTENWA.read(text); if (!chat.length) { toast('Ini tidak terbaca sebagai chat WhatsApp.', 'bad'); return; }
     w.chat = chat; waDraw(w);
   }
-  function waFile(f) { var w = top().o.wa; (/\.zip$/i.test(f.name) || /zip/.test(f.type) ? f.arrayBuffer().then(KONTENWA.unzip) : f.text()).then(function (t) { if (top() && top().o.wa === w) waRead(w, t); }, function (e) { toast(e.message, 'bad'); }); }
+  function waFile(f) { var w = top().o.wa; KONTENWA.open(f).then(function (t) { if (top() && top().o.wa === w) waRead(w, t); }, function (e) { toast(e.message, 'bad'); }); }
 
   /** One question at a time; the next one that has no answer yet. */
   function voAsk() {
@@ -69,7 +69,7 @@
     var b = $('q-box'), q = a.left[0]; if (!b) return;
     if (!q) { back(function () { toast('Semua pertanyaan sudah lewat. Makasih!'); }); return; }
     b.innerHTML = '<div class="vo-q">' + esc(q) + '</div><div class="form"><textarea class="in" id="q-text" rows="7" maxlength="1500" aria-label="' + esc(q) + '" placeholder="Jawab seperti ngobrol. Boleh bicara lewat mikrofon keyboard."></textarea></div>';
-    $('q-text').focus({ preventScroll: true });
+    rcMics(b); $('q-text').focus({ preventScroll: true });
   }
   function voOne(x) {
     openLayer({ title: x.before ? 'Koreksi' : VFROM[x.origin], vo: x, body: '<div class="sheet-body">' + (x.before ? h2('AI menulis') + '<div class="card pad vo-full">' + esc(x.before) + '</div>' + h2('Kamu mengubah jadi') : x.ask ? '<div class="sub" style="margin-bottom:8px">' + esc(x.ask) + '</div>' : '') + '<div class="card pad vo-full">' + esc(x.text) + '</div>' +

@@ -195,6 +195,16 @@ Page: `konten/ide.js`. Shared with the server: `konten/formula.js` (shapes of a 
 - **Siap** warns when a post on almost the same subject stands less than 21 days away. **Results** also compare formulas and the time of day (5 posts per group, as everywhere).
 - New columns `formula` and `origin` on `hq_content`.
 
+## Second release of Phase AX (T-4063…T-4078)
+
+- **New slides** (`konten/bentuk.js`, prefix `bn`): quiz with its answer (`s-quiz`, one per carousel), exercise from the XNK library (`s-move`), client result (`s-result`), a marked word, one cut-out over two slides (`span`).
+- **Client result is private:** owner only, Coach posts only, and only after "Klien setuju". Its numbers never go to an AI and never into the history, and the AI cannot write this slide. **A new step that reads slides leaves `s-result` out.**
+- **Writing** (`konten/pena.js`, prefix `pn`): own hooks as a pattern (`kontenHooks`), simpler words, the sceptic, a short and a long caption, search words, a description per picture (made from the words on the slide and the picture's name; no AI sees a picture).
+- **Planning** (`konten/rencana.js`, prefix `rc`; dates in `konten/rencana-data.js`, kept equal to `RMD_HOLIDAYS` by a test): words of all slides in one list, seasons from two weeks before, Coach post to a draft tip, ten earlier versions per post (table `hq_content_versions`, `kontenVersions`, `kontenVersionBack`), writing by voice (the browser sends the sound to Google or Microsoft, asked once; hidden in the apps), a slide as square, wide or WhatsApp status.
+- School holidays are not in the calendar: no source for them yet.
+- **Upload:** a picture on its way is a tile; one that fails stays with the reason, a retry and, for a cut-out, saving it with its background. `kontenOops` logs the reason only. Up to 600 pictures. Meme pictures are data in the gallery, never files in the repo.
+- **WhatsApp export:** the `.zip` is known by its first bytes, whatever its name; only the chat is read from it, so an export with photos opens too.
+
 ## Privacy
 
 - Photos are stored in the private folder like the posts. **Photos and memes never go to an AI**; it only sees the name and the words Zan gives them.
@@ -241,4 +251,4 @@ Phase AV (one pull request per wave):
 Phase AX:
 
 - [x] T-4050 formulas and slide kinds · [x] T-4052 app screens renewed at every publish · [x] T-4054 28 more papers, topic Kerja coach · [x] T-4055 idea bank and new features · [x] T-4056 features and dietitian facts · [x] T-4057 remix · [x] T-4058 covers · [x] T-4059 series · [x] T-4060 Story set · [x] T-4061 own formulas · [x] T-4062 results per formula and hour, too-similar warning
-- [ ] T-4063 hook library · [ ] T-4064 simpler words · [ ] T-4065 edit all slides at once · [ ] T-4066 client result slide (agreed mark) · [ ] T-4067 exercise slide · [ ] T-4068 season calendar · [ ] T-4069 search words and picture descriptions · [ ] T-4070 skeptic check · [ ] T-4071 short and long caption · [ ] T-4072 picture across two slides · [ ] T-4073 marked word · [ ] T-4074 quiz slide · [ ] T-4075 post to client tip · [ ] T-4076 undo history per post · [ ] T-4077 write by voice · [ ] T-4078 poster from a slide
+- [x] T-4063 hook library · [x] T-4064 simpler words · [x] T-4065 edit all slides at once · [x] T-4066 client result slide (agreed mark) · [x] T-4067 exercise slide · [x] T-4068 season calendar · [x] T-4069 search words and picture descriptions · [x] T-4070 skeptic check · [x] T-4071 short and long caption · [x] T-4072 picture across two slides · [x] T-4073 marked word · [x] T-4074 quiz slide · [x] T-4075 post to client tip · [x] T-4076 undo history per post · [x] T-4077 write by voice · [x] T-4078 poster from a slide

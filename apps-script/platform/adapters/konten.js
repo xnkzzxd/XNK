@@ -20,7 +20,7 @@ const MAX_BODY = 9000000, MAX_FILE = 4 * 1024 * 1024, MAX_TEXT = 40000;
 const LATE_MS = 3 * 3600e3;             // a reminder that could not be sent on time still goes out within 3 hours
 const OWNER_ONLY = ['kontenApprove', 'kontenDelete', 'kontenPushSave', 'kontenPushRemove', 'kontenPushTest', 'kontenScreenRemove',
   'kontenAiInfo', 'kontenAiAdd', 'kontenAiCheck', 'kontenAiRemove', 'kontenAiModel', 'kontenAiStep', 'kontenAiAuto', 'kontenStyleSave', 'kontenPicRemove', 'kontenPicSave', 'kontenPaperRemove',
-  'kontenVoice', 'kontenVoiceAdd', 'kontenVoiceSet', 'kontenVoiceRemove', 'kontenUnmark', 'kontenResult', 'kontenResultSave', 'kontenResultSkip', 'kontenFormulaSave', 'kontenFormulaRemove'];
+  'kontenVoice', 'kontenVoiceAdd', 'kontenVoiceSet', 'kontenVoiceRemove', 'kontenUnmark', 'kontenResult', 'kontenResultSave', 'kontenResultSkip', 'kontenFormulaSave', 'kontenFormulaRemove', 'kontenHooks'];
 const BIG = ['kontenMediaAdd', 'kontenScreenAdd', 'kontenPicAdd'];   // calls that carry a picture
 const MAX_SCREENS = 120, MAX_PICS = 600, MAX_PAPERS = 600, MAX_SOURCES = 6, MAX_VOICE = 400, MAX_LESSONS = 60, AI_PER_HOUR = 150, MAX_WEB = 12 * 1024 * 1024;
 const HOST_OK = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
@@ -103,9 +103,9 @@ function createKonten(o) {
   const need = id => { const n = Number(id); if (!Number.isSafeInteger(n) || n < 1) throw new Error('Post tidak ditemukan.'); return n; };
   const post = r => ({ id: Number(r.id), title: r.title, day: r.day, time: r.time, networks: r.networks ? r.networks.split(',') : [], status: r.status, pillar: r.pillar,
     caption: r.caption, hashtags: r.hashtags, notes: r.notes, threads: r.threads, idea: r.idea, kind: r.kind, answers: r.answers, sources: r.sources || [], story: r.story, hook: r.hook, hookStyle: r.hook_style, reply: r.reply, formula: r.formula, origin: r.origin, marks: r.marks || [], approved: !!r.approved_at, postedAt: iso(r.posted_at), by: r.by_role, updatedAt: iso(r.updated_at),
-    nMedia: (r.media || []).length, media: (r.media || []).map(m => ({ id: m.id, type: m.type, w: m.w, h: m.h, thumb: m.thumb || '', poster: !!m.tpl, tpl: m.tpl || '', mark: m.mark || '', pic: m.pic || '', cek: m.cek || [] })) });
+    nMedia: (r.media || []).length, media: (r.media || []).map(m => ({ id: m.id, type: m.type, w: m.w, h: m.h, thumb: m.thumb || '', poster: !!m.tpl, tpl: m.tpl || '', mark: m.mark || '', pic: m.pic || '', cek: m.cek || [], span: m.span || null })) });
   // Lists carry the small picture of the first image only; the editor gets the others with the images themselves.
-  const cols = tx => tx`c.*, (select coalesce(json_agg(json_build_object('id', m.id, 'type', m.type, 'w', m.w, 'h', m.h, 'tpl', coalesce(m.design->>'tpl', ''), 'mark', coalesce(m.design->>'mark', ''), 'pic', coalesce(m.design->>'pic', ''), 'cek', coalesce(m.design->'cek', '[]'::jsonb),
+  const cols = tx => tx`c.*, (select coalesce(json_agg(json_build_object('id', m.id, 'type', m.type, 'w', m.w, 'h', m.h, 'tpl', coalesce(m.design->>'tpl', ''), 'mark', coalesce(m.design->>'mark', ''), 'pic', coalesce(m.design->>'pic', ''), 'cek', coalesce(m.design->'cek', '[]'::jsonb), 'span', m.design->'span',
     'thumb', case when m.rn = 1 then m.thumb else '' end) order by m.rn), '[]'::json)
     from (select *, row_number() over (order by pos, created_at) as rn from hq_content_media where content_id = c.id) m) as media`;
   async function one(tx, id) {
@@ -136,6 +136,56 @@ function createKonten(o) {
     if (!c.title) throw new Error('Isi dulu judulnya.');
     return c;
   }
+  // ── Earlier versions (T-4076): what a post held before something in it was replaced ──
+  const VTEXT = ['caption', 'hashtags', 'threads', 'reply'], VERSIONS = 10, SAME_WORK = 10 * 60e3;
+  /** What a slide says and looks like, without its number and its marks: drawn again is still the same slide. */
+  const slideKey = d => { if (!d) return ''; const c = Object.assign({}, d); delete c.mark; delete c.cek; return JSON.stringify(c, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((q, x) => { q[x] = v[x]; return q; }, {}) : v)); };
+  /** A client's numbers (T-4066) never go into the history: deleted means gone. */
+  const hersIn = d => !!d && d.tpl === 's-result';
+  /** Before a change, in its transaction. r = the post as it is, gone = {texts: [names]} or {slide: design} that is about to go; null = always. One job of work (a whole carousel) makes one version. */
+  async function keepOld(tx, r, gone, why, role) {
+    if (gone && hersIn(gone.slide)) return;
+    const last = (await tx`select at, data from hq_content_versions where post_id = ${r.id} order by id desc limit 1`)[0];
+    if (gone && last && now() - Date.parse(last.at) < SAME_WORK && (gone.slide ? last.data.media.some(m => slideKey(m.design) === slideKey(gone.slide)) : gone.texts.every(k => last.data[k] === r[k]))) return;
+    const data = { marks: r.marks || [], media: (await tx`select id, type, w, h, design, photo from hq_content_media where content_id = ${r.id} order by pos, created_at`).filter(m => !hersIn(m.design)) };
+    for (const k of VTEXT) data[k] = r[k];
+    await tx`insert into hq_content_versions (post_id, at, by_role, why, data) values (${r.id}, ${new Date(now())}, ${role || r.by_role}, ${why}, ${tx.json(data)})`;
+    await tx`delete from hq_content_versions where post_id = ${r.id} and id not in (select id from hq_content_versions where post_id = ${r.id} order by id desc limit ${VERSIONS})`;
+  }
+  async function versions(role, id) {
+    const text = f => clip(f && (f.title || f.body || f.points || f.joke), 80).replace(/\s+/g, ' ');
+    return (await sql`select id, at, why, data from hq_content_versions where post_id = ${need(id)} order by id desc`).map(v => ({ id: Number(v.id), at: iso(v.at), why: v.why, caption: v.data.caption, threads: v.data.threads,
+      slides: v.data.media.map(m => text(m.design && m.design.f)) }));
+  }
+  /** An earlier version comes back; what is there now becomes a version first. Slides are drawn again by the page, uploaded pictures are never thrown away. */
+  async function versionBack(role, id, vid) {
+    let out = [], lost = 0, rest = 0;
+    const res = await sql.begin(async (tx) => {
+      const r = await lock(tx, role, id), v = (await tx`select data from hq_content_versions where id = ${need(vid)} and post_id = ${r.id}`)[0];
+      if (!v) throw new Error('Versi ini sudah tidak ada.');
+      const d = v.data, left = await tx`select id, design, photo from hq_content_media where content_id = ${r.id} order by pos, created_at`, order = [];
+      await keepOld(tx, r, null, 'kembali', role);
+      for (const m of d.media) {
+        let i = left.findIndex(x => x.id === m.id); if (i === -1 && m.design && !m.photo) i = left.findIndex(x => x.design && !x.photo && slideKey(x.design) === slideKey(m.design));
+        if (i > -1) { order.push(left.splice(i, 1)[0].id); continue; }
+        if (!m.design || m.photo) { lost++; continue; }   // its file is gone
+        const nid = newId();
+        await tx`insert into hq_content_media (id, content_id, pos, type, w, h, thumb, design, photo) values (${nid}, ${r.id}, 0, '', ${num(m.w)}, ${num(m.h)}, '', ${tx.json(m.design)}, '')`;
+        order.push(nid);
+      }
+      for (const x of left) { if (x.design && !x.photo && !hersIn(x.design)) out.push(x); else { order.push(x.id); rest++; } }
+      if (order.length > R.MAX_MEDIA) throw new Error('Terlalu banyak gambar. Hapus dulu beberapa gambar yang kamu unggah.');
+      if (out.length) await tx`delete from hq_content_media where id = any(${out.map(x => x.id)})`;
+      for (let i = 0; i < order.length; i++) await tx`update hq_content_media set pos = ${i} where id = ${order[i]}`;
+      await touch(tx, role, r);
+      const row = { marks: tx.json(d.marks || []) }, same = {}; for (const k of VTEXT) { row[k] = d[k] || ''; same[k] = row[k]; }
+      if (r.status === 'siap' && R.notReady(Object.assign({}, r, same, { networks: r.networks ? r.networks.split(',') : [], nMedia: order.length }))) Object.assign(row, { status: 'draf', approved_at: null });
+      await tx`update hq_content set ${tx(row)}, ai_text = ai_text - 'caption' - 'threads' - 'slides' where id = ${r.id}`;   // whose words these were is no longer known: they never teach the AI
+      return one(tx, r.id);
+    });
+    await trash(out);
+    return { post: res, lost, rest };
+  }
   async function save(role, p) {
     const c = clean(p), cid = clip(p.cid, 40), own = role === 'owner';
     if (!own && c.status === 'terbit') throw new Error('Hanya pemilik yang bisa menandai Terbit.');
@@ -145,6 +195,7 @@ function createKonten(o) {
       else if (cid) old = (await tx`select * from hq_content where cid = ${cid} for update`)[0] || null;   // a repeated save
       if (old && !p.id && !own && old.status === 'terbit') throw new Error('Post yang sudah terbit hanya bisa diubah pemilik.');
       if (!old && !cid) throw new Error('Permintaan tidak valid.');
+      if (old && c.kind !== 'coach' && (await tx`select 1 from hq_content_media where content_id = ${old.id} and design->>'tpl' = 's-result' limit 1`).length) throw new Error('Post ini berisi hasil klien, jadi tetap post Coach.');
       const nMedia = old ? Number((await tx`select count(*)::int as n from hq_content_media where content_id = ${old.id}`)[0].n) : 0;
       if (c.status === 'siap' || c.status === 'terbit') {
         const why = R.notReady(Object.assign({}, c, { nMedia }));
@@ -159,6 +210,8 @@ function createKonten(o) {
       for (const [k, col] of [['story', 'story'], ['hook', 'hook'], ['hookStyle', 'hook_style'], ['reply', 'reply'], ['formula', 'formula'], ['origin', 'origin']]) if (k in c) row[col] = c[k];
       if (!old) row.ai_text = tx.json(own ? { caption: '', threads: '' } : {});
       else if (!own && old.ai_text) row.ai_text = tx.json(Su.keepKnown(old.ai_text, old, c));   // what a helper typed never teaches the AI
+      const over = old ? VTEXT.filter(k => k in row && old[k] && row[k] !== old[k]) : [];
+      if (over.length) await keepOld(tx, old, { texts: over }, 'teks');
       const id = old ? (await tx`update hq_content set ${tx(row)} where id = ${old.id} returning id`)[0].id
         : (await tx`insert into hq_content ${tx(Object.assign({ cid }, row))} returning id`)[0].id;
       return one(tx, id);
@@ -207,7 +260,7 @@ function createKonten(o) {
     const [due, rows] = await Promise.all([
       sql`select id from hq_content c where status = 'terbit' and not no_result and networks <> '' and posted_at <= ${new Date(now() - DUE_AFTER)} and posted_at > ${new Date(now() - DUE_FROM)}
         and not exists (select 1 from hq_content_results r where r.post_id = c.id) order by posted_at desc, id desc`,
-      sql`select c.id, c.title, c.hook, c.hook_style, c.pillar, c.kind, c.formula, c.time, c.posted_at, (select m.design->>'title' from hq_content_media m where m.content_id = c.id order by m.pos, m.created_at limit 1) as cover, json_agg(r.*) as rows
+      sql`select c.id, c.title, c.hook, c.hook_style, c.pillar, c.kind, c.formula, c.time, c.posted_at, (select coalesce(m.design->'f'->>'title', m.design->>'title') from hq_content_media m where m.content_id = c.id order by m.pos, m.created_at limit 1) as cover, json_agg(r.*) as rows
         from hq_content_results r join hq_content c on c.id = r.post_id where c.status = 'terbit' group by c.id order by c.id desc limit 400`]);
     const w = R.works(rows.map(r => ({ id: Number(r.id), title: r.title, hook: clip(r.hook || r.cover, 120).replace(/\s+/g, ' '), hookStyle: r.hook_style, pillar: r.pillar, kind: r.kind, formula: r.formula, hour: R.band(r.time || wib(Date.parse(r.posted_at)).slice(11)), rows: r.rows })));
     return { due: due.map(r => Number(r.id)), works: Object.assign(w, { best: w.best.slice(0, 10) }) };
@@ -237,6 +290,14 @@ function createKonten(o) {
       await tx`insert into hq_content_results ${tx(rows, 'post_id', 'net', 'at', ...RESULT_COLS)}`;
     });
     return results();
+  }
+  /** Every hook of the owner's posts (T-4063), with the numbers that were typed in. Posts with results first, then the newest. */
+  async function hooks() {
+    const rows = await sql`select c.id, c.title, c.hook, c.hook_style, c.kind, c.status, c.posted_at, (select coalesce(m.design->'f'->>'title', m.design->>'title') from hq_content_media m where m.content_id = c.id order by m.pos, m.created_at limit 1) as cover,
+      (select json_agg(r.*) from hq_content_results r where r.post_id = c.id) as rows from hq_content c order by c.posted_at desc nulls last, c.id desc limit 600`, seen = {};
+    return rows.map(r => ({ id: Number(r.id), title: r.title, hook: clip(r.hook || r.cover, 120).replace(/\s+/g, ' '), style: r.hook_style, kind: r.kind, status: r.status,
+      got: r.rows && r.status === 'terbit' ? Object.fromEntries(RESULT_COLS.map(k => [k, r.rows.filter(x => x[k] != null).map(x => Number(x[k]))]).filter(x => x[1].length).map(x => [x[0], x[1].reduce((a, b) => a + b, 0)])) : null }))
+      .filter(x => x.hook).sort((a, b) => (b.got ? 1 : 0) - (a.got ? 1 : 0)).filter(x => { const k = x.kind + Wr.Su.flat(x.hook); return seen[k] ? false : (seen[k] = 1); }).slice(0, 200);
   }
   async function resultSkip(role, id) { await sql`update hq_content set no_result = true where id = ${need(id)}`; return results(); }
   /** Hooks that did better than usual, for the AI to look at. Only the same kind of post. */
@@ -271,15 +332,20 @@ function createKonten(o) {
     const f = bytesOf(m.data), ph = m.photo ? bytesOf(m.photo) : null, fid = newId(), pid = ph ? newId() : '';
     const thumb = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(String(m.thumb || '')) && m.thumb.length < 40000 ? m.thumb : '';
     const design = m.design && typeof m.design === 'object' && JSON.stringify(m.design).length < 20000 ? m.design : null;
+    const hers = !!design && design.tpl === 's-result';   // a client's numbers (T-4066): the owner only, with the client's consent, and never on an XNK post
+    if (hers && role !== 'owner') throw new Error('Slide hasil klien hanya untuk pemilik.');
+    if (hers && design.ok !== true) throw new Error('Nyalakan dulu "Klien setuju".');
     await files.put(FOLDER, { id: fid, bytes: f.bytes, type: f.type, name: fid, public: false });
     if (ph) await files.put(FOLDER, { id: pid, bytes: ph.bytes, type: ph.type, name: pid, public: false });
     let old = [];
     try {
       const out = await sql.begin(async (tx) => {
         const r = await lock(tx, role, id);
-        const have = await tx`select id, pos, photo from hq_content_media where content_id = ${r.id} order by pos, created_at`;
+        if (hers && r.kind !== 'coach') throw new Error('Hasil klien hanya untuk post Coach.');
+        const have = await tx`select id, pos, photo, type, design from hq_content_media where content_id = ${r.id} order by pos, created_at`;
         const rep = m.replace ? have.filter(x => x.id === m.replace)[0] : null;
         if (!rep && have.length >= R.MAX_MEDIA) throw new Error('Maksimal ' + R.MAX_MEDIA + ' gambar.');
+        if (rep && rep.design && slideKey(rep.design) !== slideKey(design)) await keepOld(tx, r, { slide: rep.design }, 'slide');
         if (rep) { await tx`delete from hq_content_media where id = ${rep.id}`; old = [rep]; }
         const pos = rep ? rep.pos : have.length ? have[have.length - 1].pos + 1 : 0;
         await tx`insert into hq_content_media (id, content_id, pos, type, w, h, thumb, design, photo) values (${fid}, ${r.id}, ${pos}, ${f.type}, ${num(m.w)}, ${num(m.h)}, ${thumb}, ${design ? tx.json(design) : null}, ${pid})`;
@@ -300,7 +366,7 @@ function createKonten(o) {
   /** One picture; want = 'poster' also gives the poster's settings and its photo. */
   async function mediaGet(role, mid, want) {
     const r = await mediaRow(mid);
-    if (!r.type) return { id: r.id, data: '', design: r.design, photo: '' };   // not drawn yet
+    if (!r.type || want === 'design') return { id: r.id, data: '', design: r.design, photo: '' };   // not drawn yet, or only its words are asked for (T-4065)
     const f = await files.get(FOLDER, r.id);
     if (!f) throw new Error('Gambar tidak ditemukan.');
     const out = { id: r.id, data: dataUrl(Object.assign({}, f, { type: r.type })) };
@@ -315,6 +381,7 @@ function createKonten(o) {
     const m = await mediaRow(mid);
     const out = await sql.begin(async (tx) => {
       const r = await lock(tx, role, m.content_id);
+      if (m.design) await keepOld(tx, r, { slide: m.design }, 'slide');
       await tx`delete from hq_content_media where id = ${m.id}`;
       await touch(tx, role, r);
       return one(tx, r.id);
@@ -470,7 +537,8 @@ function createKonten(o) {
   async function styleSave(role, g, kind) { await moveSamples(); const style = Wr.cleanStyle(g); await setSetting(kind === 'coach' ? 'style_coach' : 'style', style); return { style }; }
 
   /** What the slides of a post say, from their designs. */
-  const slidesOf = async id => (await sql`select design from hq_content_media where content_id = ${need(id)} and design->>'tpl' like 's-%' order by pos, created_at`)
+  // A client's numbers never reach an AI; an exercise is not the AI's either (the page counts the same way: aiSlides)
+  const slidesOf = async id => (await sql`select design from hq_content_media where content_id = ${need(id)} and design->>'tpl' like 's-%' and design->>'tpl' not in ('s-result', 's-move') order by pos, created_at`)
     .map(r => ({ layout: r.design.tpl.slice(2), look: String(r.design.look || ''), headline: String((r.design.f || {}).title || ''), hand: String((r.design.f || {}).hand || ''), body: String((r.design.f || {}).body || ''), joke: String((r.design.f || {}).joke || ''), source: String((r.design.f || {}).source || ''), points: String((r.design.f || {}).points || '').split('\n').map(x => clip(x, 90)).filter(Boolean).slice(0, 6) }));
   /** One AI call through a step's keys, read by `parse`; asked once more when the answer can't be read. t0 = when the request began. */
   async function ask(id, prompt, parse, t0) {
@@ -490,8 +558,8 @@ function createKonten(o) {
     p = p && typeof p === 'object' ? p : {};
     const t0 = Date.now(), kind = R.KINDS[p.kind] ? p.kind : 'xnk';
     const style = Wr.cleanStyle(await setting(kind === 'coach' ? 'style_coach' : 'style') || (kind === 'coach' ? Wr.COACH_STYLE : null));
-    const q = { kind, title: clip(p.title, 120), idea: clip(p.idea, 600), pillar: clip(p.pillar, 20), notes: '', answers: clip(p.answers, 1500), story: clip(p.story, 700), hook: clip(p.hook, 120), what: clip(p.what, 10), sources: [], caption: clip(p.caption, 6000), threads: clip(p.threads, 2000), voices: [], hint: clip(p.hint, 200), count: p.count, index: Number(p.index) || 0, style: Wr.styleText(Object.assign({}, style, { contoh: '' })) };
-    q.slides = Array.isArray(p.slides) ? p.slides.slice(0, R.MAX_MEDIA).map(s => ({ layout: clip(s && s.layout, 10), look: clip(s && s.look, 2), headline: clip(s && s.headline, 120), hand: clip(s && s.hand, 60), body: clip(s && s.body, 200), joke: clip(s && s.joke, 60), source: clip(s && s.source, 160), points: (s && Array.isArray(s.points) ? s.points : []).map(x => clip(x, 90)).filter(Boolean).slice(0, 6) })) : p.id ? await slidesOf(p.id) : [];
+    const q = { kind, title: clip(p.title, 120), idea: clip(p.idea, 600), pillar: clip(p.pillar, 20), notes: '', answers: clip(p.answers, 1500), story: clip(p.story, 700), hook: clip(p.hook, 120), pattern: clip(p.pattern, 120), what: clip(p.what, 10), sources: [], caption: clip(p.caption, 6000), threads: clip(p.threads, 2000), voices: [], hint: clip(p.hint, 200), count: p.count, index: Number(p.index) || 0, style: Wr.styleText(Object.assign({}, style, { contoh: '' })) };
+    q.slides = Array.isArray(p.slides) ? p.slides.filter(s => s && !/^(result|move)$/.test(String(s.layout).trim())).slice(0, R.MAX_MEDIA).map(s => ({ layout: clip(s && s.layout, 10), look: clip(s && s.look, 2), headline: clip(s && s.headline, 120), hand: clip(s && s.hand, 60), body: clip(s && s.body, 200), joke: clip(s && s.joke, 60), source: clip(s && s.source, 160), points: (s && Array.isArray(s.points) ? s.points : []).map(x => clip(x, 90)).filter(Boolean).slice(0, 6) })) : p.id ? await slidesOf(p.id) : [];
     if (p.id) {   // facts the owner wrote down, and the checked papers: read here, the page's own copy is ignored
       const r = (await sql`select id, kind, title, notes, sources, origin from hq_content where id = ${need(p.id)}`)[0] || {};
       q.notes = clip(r.notes, 1500); q.sources = r.sources || [];
@@ -513,6 +581,21 @@ function createKonten(o) {
       Wr.putMarks([s], marks); await wrote(p.id, { slides: Su.slideTexts([s]).concat(marks.map(x => x.safe).filter(Boolean)) });
       return found.failed ? Object.assign(s, { issues: [UNCHECKED] }) : s;
     }
+    if (step === 'mudah') {   // T-4064: nothing is saved here, the page shows before and after
+      const s = q.slides[q.index]; if (!s) throw new Error('Slide tidak ditemukan.');
+      const e = Object.assign({}, s, await ask('carousel', Wr.easyPrompt(q), x => Wr.parseEasy(x, s), t0)), old = Wr.slideLines([s]).map(x => x.text), l = Wr.slideLines([e]).filter(x => old.indexOf(x.text) < 0), same = e.headline === s.headline && e.body === s.body && e.points.join('\n') === s.points.join('\n');
+      if (same) return { same: true };
+      const found = await editor(q, l.map(x => x.text), t0);
+      found.forEach((x, i) => { if (Wr.sums(x.to) !== Wr.sums(l[i].text)) x.to = ''; });   // the editor may not lose a number either
+      Wr.putMarks([e], Wr.editSlides([e], l, found)); await wrote(p.id, { slides: Su.slideTexts([e]) });
+      return { headline: e.headline, body: e.body, points: e.points, cek: e.cek || [], issues: found.failed ? [UNCHECKED] : [] };
+    }
+    if (step === 'kritik') {   // T-4070: only read, never changed
+      if (!q.slides.length && !q.caption && !q.threads) throw new Error('Isi dulu slide atau caption-nya.');
+      const l = await ask('carousel', Wr.doubtPrompt(q), x => Wr.parseDoubt(x, q), t0), say = l.reduce((m, x) => m.concat([x.answer, x.fix].filter(Boolean)), []), found = await editor(q, say, t0);
+      const fine = t => (t && !found[say.indexOf(t)].bad ? t : '');
+      return { points: l.map(x => Object.assign(x, { answer: fine(x.answer), fix: fine(x.fix) }, fine(x.answer) ? null : { by: '' })), issues: found.failed ? [UNCHECKED] : [] };
+    }
     if (step === 'sudut' || step === 'cerita') q.best = await bestHooks(kind);
     if (step === 'sudut') {
       q.papers = Wr.paperHand(await library(false), q.idea || q.title, Date.now()); q.said = Su.said(q.voices, q);
@@ -530,9 +613,11 @@ function createKonten(o) {
     if (step === 'cerita') return ask('carousel', Wr.storyPrompt(q), x => Wr.parseStory(x, q), t0);
     if (step === 'ask') return ask('caption', Wr.askPrompt(q), Wr.parseAsk, t0);
     if (step === 'caption') {
-      const c = await ask('caption', Wr.captionPrompt(q), Wr.parseCaption, t0), l = Wr.sentences(withRefs(c.caption, [])), found = await editor(q, l, t0), e = Wr.editText(c.caption, l, found); c.caption = e.text;
-      await wrote(p.id, { caption: [c.caption].concat(e.marks.map(x => x.safe)).filter(Boolean).join('\n') });
-      return Object.assign(c, { caption: withRefs(c.caption, q.sources), marks: await setMarks(p.id, 'caption', e.marks), issues: left(found, Object.assign({}, q, { slides: [], threads: '', caption: c.caption })) });
+      const c = await ask('caption', Wr.captionPrompt(q), Wr.parseCaption, t0), l = Wr.sentences(withRefs(c.caption, [])), k = Wr.sentences(c.short), found = await editor(q, l.concat(k), t0);   // both versions in one reading
+      const e = Wr.editText(c.caption, l, found), e2 = Wr.editText(c.short || '', k, found.slice(l.length)), marks = e.marks.concat(e2.marks.filter(x => !e.marks.some(y => y.text === x.text)));
+      c.caption = e.text; if (c.short) c.short = e2.text;
+      await wrote(p.id, { caption: [c.caption, c.short].concat(marks.map(x => x.safe)).filter(Boolean).join('\n') });
+      return Object.assign(c, { caption: withRefs(c.caption, q.sources), marks: await setMarks(p.id, 'caption', marks), issues: left(found, Object.assign({}, q, { slides: [], threads: '', caption: c.caption })) }, c.short ? { short: withRefs(c.short, q.sources) } : null);
     }
     if (step === 'threads') {
       const c = await ask('threads', Wr.threadsPrompt(q), Wr.parseThreads, t0), l = Wr.sentences(c.threads), more = (c.alts || []).concat(c.reply || []), found = await editor(q, l.concat(more), t0), e = Wr.editText(c.threads, l, found); c.threads = e.text;
@@ -609,7 +694,7 @@ function createKonten(o) {
   /** Lines without proof in the caption or the Threads text, kept next to it. → the new ones */
   async function setMarks(id, f, marks) {
     const l = marks.map(x => ({ f, text: clip(x.text, 400), safe: clip(x.safe, 400), app: !!x.app })).slice(0, 20);
-    if (id) await sql.begin(async (tx) => { const r = (await tx`select marks from hq_content where id = ${need(id)} for update`)[0]; if (r) await tx`update hq_content set marks = ${tx.json((r.marks || []).filter(x => x.f !== f).concat(l))} where id = ${need(id)}`; });
+    if (id) await sql.begin(async (tx) => { const r = (await tx`select * from hq_content where id = ${need(id)} for update`)[0]; if (r && r[f]) await keepOld(tx, r, { texts: [f] }, 'teks'); if (r) await tx`update hq_content set marks = ${tx.json((r.marks || []).filter(x => x.f !== f).concat(l))} where id = ${need(id)}`; });
     return l;
   }
   /** The owner says a line may stay as it is (proof was found, or it is a true line about the app, now in the notes). */
@@ -849,12 +934,13 @@ function createKonten(o) {
   const API = {
     kontenBoot: boot, kontenMonth: month, kontenSave: save, kontenStatus: setStatus, kontenApprove: approve, kontenDelete: remove,
     kontenMediaAdd: mediaAdd, kontenMediaGet: mediaGet, kontenMediaRemove: mediaRemove, kontenMediaOrder: mediaOrder,
+    kontenVersions: versions, kontenVersionBack: versionBack,
     kontenIdeas: ideas, kontenRemix: remix, kontenFormulaSave: formulaSave, kontenFormulaRemove: formulaRemove,
     kontenScreens: screens, kontenScreenGet: screenGet, kontenScreenAdd: screenAdd, kontenScreenName: screenName, kontenScreenRemove: screenRemove,
     kontenPics: pics, kontenPicGet: picGet, kontenPicAdd: picAdd, kontenOops: oops, kontenPicUrl: picUrl, kontenPicSave: picSave, kontenPicRemove: picRemove, kontenRiset: riset, kontenSource: sourcePick,
     kontenPapers: papers, kontenPaperNew: paperNew, kontenPaperRemove: paperRemove, kontenPaperUse: paperUse,
     kontenVoice: voice, kontenVoiceAdd: voiceAdd, kontenVoiceSet: voiceSet, kontenVoiceRemove: voiceRemove,
-    kontenResult: resultGet, kontenResultSave: resultSave, kontenResultSkip: resultSkip,
+    kontenResult: resultGet, kontenResultSave: resultSave, kontenResultSkip: resultSkip, kontenHooks: hooks,
     kontenAiWrite: aiWrite, kontenUnmark: unmark, kontenAiInfo: aiInfo, kontenAiAdd: thenInfo(k => engine().add(k)), kontenAiCheck: thenInfo(id => engine().recheck(keyId(id))), kontenAiRemove: thenInfo(id => engine().remove(keyId(id))),
     kontenAiModel: thenInfo((id, m) => engine().setModel(keyId(id), String(m || ''))), kontenAiStep: thenInfo(aiStep), kontenAiAuto: thenInfo(aiAuto), kontenStyleSave: styleSave,
     kontenPushSave: pushSave, kontenPushRemove: pushRemove, kontenPushTest: pushTest,
