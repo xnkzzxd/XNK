@@ -30,6 +30,12 @@
   probe.setAttribute('aria-hidden', 'true');
   probe.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
   root.appendChild(probe);
+  // Tinggi area position:fixed yang sebenarnya: di iPhone dari Layar Utama clientHeight tetap lebih pendek (T-3832).
+  var area = document.createElement('div');
+  area.id = 'fix-probe';
+  area.setAttribute('aria-hidden', 'true');
+  area.style.cssText = 'position:fixed;top:0;bottom:0;left:0;width:0;visibility:hidden;pointer-events:none';
+  root.appendChild(area);
 
   function standalone() {
     return navigator.standalone === true || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
@@ -37,7 +43,7 @@
   function info() {
     var cs = getComputedStyle(probe), vv = window.visualViewport;
     // Keyboard = bagian halaman di bawah area yang terlihat (bukan saat dicubit-perbesar).
-    var kb = vv && Math.abs(vv.scale - 1) < 0.01 ? root.clientHeight - vv.height - vv.offsetTop : 0;
+    var kb = vv && Math.abs(vv.scale - 1) < 0.01 ? (area.offsetHeight || root.clientHeight) - vv.height - vv.offsetTop : 0;
     return {
       xnk: 'host', v: 1, ios: ios, standalone: standalone(),
       share: false,   // di level atas navigator.share dan clipboard dipanggil langsung oleh kartu bagikan

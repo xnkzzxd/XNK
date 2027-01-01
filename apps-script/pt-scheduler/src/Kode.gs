@@ -6825,7 +6825,8 @@ function saveCoachAvailabilityImpl_(token, coachId, week, sesi) {
 
 function _timeOffClashes_(coachId, o) {
   const out = [], step = _isStep_(_coachSesi_(coachId));
-  _getSchedulesAll_().forEach(function(s) {
+  // Login coach: hanya sesinya sendiri (sesi tanpa coach bisa milik klien coach lain, lengkap dengan nomornya).
+  _scopeSchedules_(_getSchedulesAll_()).forEach(function(s) {
     const st = String(s.status || '').toLowerCase();
     if (st === 'completed' || st === 'cancelled' || st === 'available') return;
     if (s.coachId && s.coachId !== coachId) return;
@@ -6842,12 +6843,14 @@ function _timeOffClashes_(coachId, o) {
   return out;
 }
 
-/** data = { coachId?, from, to, hourFrom?, hourTo?, note? }. Mengembalikan jadwal yang bentrok; tidak ada yang dibatalkan. */
+/** data = { coachId?, from, to, hourFrom?, hourTo?, note? }. coachId '*' = semua coach aktif (pemilik saja). Mengembalikan jadwal yang bentrok; tidak ada yang dibatalkan. */
 function addCoachTimeOff(token, data) {
   requireAdmin_(token);
   data = data || {};
+  const active = _activeCoaches_().map(function(c) { return String(c.id); });
   const coachId = String(data.coachId || (_selfCoach_() || {}).id || '');
-  if (!_activeCoaches_().some(function(c) { return c.id === coachId; })) throw new Error('Pilih coach yang aktif.');
+  const ids = coachId === '*' ? active : active.indexOf(coachId) === -1 ? [] : [coachId];
+  if (!ids.length) throw new Error('Pilih coach yang aktif.');
   const from = String(data.from || ''), to = String(data.to || data.from || '');
   if (!_validDate_(from) || !_validDate_(to)) throw new Error('Tanggal cuti tidak valid.');
   if (to < from) throw new Error('Tanggal selesai tidak boleh sebelum tanggal mulai.');
@@ -6866,10 +6869,20 @@ function addCoachTimeOff(token, data) {
   try {
     const sheet = getOrCreateSheet_('CoachTimeOff', COACH_TIMEOFF_HEADERS);
     sheet.getRange('C:F').setNumberFormat('@');
-    const id = 'OFF-' + new Date().getTime() + '-' + Math.floor(Math.random() * 1000);
-    _appendRow_(sheet, [id, coachId, from, to, hourFrom === null ? '' : ('0' + hourFrom).slice(-2) + ':00', hourTo === null ? '' : ('0' + hourTo).slice(-2) + ':00', note, new Date().toISOString()]);
+    const base = 'OFF-' + new Date().getTime() + '-' + Math.floor(Math.random() * 1000);
+    const rowIds = ids.map(function(cid, i) {
+      const id = i ? base + '-' + i : base;
+      _appendRow_(sheet, [id, cid, from, to, hourFrom === null ? '' : ('0' + hourFrom).slice(-2) + ':00', hourTo === null ? '' : ('0' + hourTo).slice(-2) + ':00', note, new Date().toISOString()]);
+      return id;
+    });
     _bustSlots_();   // sesudah menulis: buang cache jam kosong
-    return { status: 'success', id: id, clashes: _timeOffClashes_(coachId, { from: from, to: to, hourFrom: hourFrom, hourTo: hourTo }) };
+    const seen = {}, clashes = [];   // sesi tanpa coach bentrok dengan setiap coach: cukup sekali
+    ids.forEach(function(cid) {
+      _timeOffClashes_(cid, { from: from, to: to, hourFrom: hourFrom, hourTo: hourTo }).forEach(function(c) {
+        if (!seen[c.scheduleId]) { seen[c.scheduleId] = true; clashes.push(c); }
+      });
+    });
+    return { status: 'success', id: rowIds[0], clashes: clashes };
   } finally {
     lock.releaseLock();
   }

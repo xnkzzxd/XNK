@@ -97,12 +97,21 @@
   // ── Lembar Tahan klien ──
   const hd = { memberId: '', id: '', jenis: 'cuti', tmp: '' };
   window.openHoldSheet = function (memberId, holdId) {
+    const pick = !memberId;   // dari menu +: klien dipilih di lembar ini (T-3831)
+    if (pick) {
+      const list = (window.members || []).filter(m => !window.holdOn(m.id)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'id'));
+      const open = ui.detail && ui.detail.indexOf('client:') === 0 ? ui.detail.slice(7) : '';
+      memberId = list.some(m => String(m.id) === open) ? open : '';
+      $('hd-who').innerHTML = '<option value="">Pilih klien…</option>' + list.map(m => '<option value="' + h(m.id) + '"' + (String(m.id) === memberId ? ' selected' : '') + '>' + h(m.name) + '</option>').join('');
+    }
+    $('hd-who-field').classList.toggle('hide', !pick);
+    $('hd-name').classList.toggle('hide', pick);
     hd.memberId = String(memberId); hd.id = holdId || '';
     const x = holdId ? ((window.holdHist[hd.memberId] || []).find(y => y.id === holdId) || holdsOf(memberId).find(y => y.id === holdId)) : null;
     const t = wkToday();
     hd.jenis = x ? x.jenis : 'cuti';
-    $('hd-title').textContent = x ? 'Ubah cuti' : 'Tahan klien';
-    $('hd-name').textContent = memberName(memberId);
+    $('hd-title').textContent = x ? 'Ubah cuti' : pick ? 'Klien cuti' : 'Tahan klien';
+    $('hd-name').textContent = memberId ? memberName(memberId) : '';
     $('hd-mulai').value = x ? x.mulai : t;
     $('hd-mulai').min = wkAddDays(t, -30);
     $('hd-sampai').value = x ? x.sampai : wkAddDays(t, 6);
@@ -111,6 +120,7 @@
     hdDraw();
     openSheet('sheet-hold');
   };
+  window.hdPick = function (id) { hd.memberId = String(id); $('hd-err').textContent = ''; hdDraw(); };
   window.hdJenis = function (j) { hd.jenis = j; if (j === 'cuti' && !$('hd-sampai').value) $('hd-sampai').value = wkAddDays($('hd-mulai').value || wkToday(), 6); hdDraw(); };
   window.hdQuick = function (n) { $('hd-sampai').value = n ? wkAddDays($('hd-mulai').value || wkToday(), n - 1) : ''; hdDraw(); };
   window.hdDraw = hdDraw;
@@ -119,11 +129,11 @@
     const stop = hd.jenis === 'berhenti';
     $('hd-sampai-field').classList.toggle('hide', stop);
     const mulai = $('hd-mulai').value, sampai = stop ? '' : $('hd-sampai').value;
-    const ses = mulai ? holdSessionsIn(hd.memberId, mulai, sampai) : [];
+    const ses = mulai && hd.memberId ? holdSessionsIn(hd.memberId, mulai, sampai) : [];
     $('hd-hint').textContent = stop ? 'Klien keluar dari daftar aktif, tidak menerima pengingat, dan tidak bisa booking. Semua data tetap ada; aktifkan lagi kapan saja.'
       : sampai ? 'Aktif lagi otomatis ' + holdDay(wkAddDays(sampai, 1)) + '. Pengingat, push, dan booking berhenti sementara; streak tidak putus.'
       : 'Tanpa tanggal selesai: tetap ditahan sampai diakhiri dari halaman klien.';
-    setHTML('hd-sessions', ses.length
+    setHTML('hd-sessions', !hd.memberId ? '' : ses.length
       ? '<p class="label" style="margin-bottom:6px">Sesi di masa ini (' + ses.length + ')</p><div class="list">' + ses.map(function (s) {
         const d = new Date(s.start);
         return '<label class="list-item hd-sess" style="min-height:48px;gap:10px"><input type="checkbox" class="hd-cancel" value="' + h(s.id) + '" checked>' +
@@ -135,6 +145,7 @@
     if (e) e.preventDefault();
     const err = m => { $('hd-err').textContent = m; };
     const id = hd.memberId, mulai = $('hd-mulai').value, stop = hd.jenis === 'berhenti', sampai = stop ? '' : $('hd-sampai').value;
+    if (!id) return err('Pilih klien dulu.');
     if (!mulai) return err('Isi tanggal mulai.');
     if (mulai < wkAddDays(wkToday(), -30)) return err('Tanggal mulai paling jauh 30 hari ke belakang.');
     if (sampai && sampai < mulai) return err('Tanggal selesai tidak boleh sebelum tanggal mulai.');

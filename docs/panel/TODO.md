@@ -57,6 +57,8 @@ NODE_PATH=$(npm root -g) SHOTS_DIR=/tmp/s node apps-script/pt-scheduler/tools/br
 ## G — Dashboard yang bisa diatur (2026-12-30)
 - [x] **T-3830** Atur dashboard: tombol mata menyembunyikan uang (sama dengan Keuangan), tiap kartu dan kotak angka bisa dimatikan, urutan bisa diubah, tiga kartu Beranda Coach bisa ditambahkan (mati bawaan). Disimpan per login, berlaku di semua perangkat; tombol mata per perangkat. Permintaan klien selalu di atas. Tampilan bawaan tidak berubah (keputusan S10/S11 tetap).
 
+- [x] **T-3831** Menu **+** punya **Libur** (coach) dan **Klien cuti** (Zan, 2027-01-01). Pemilik memilih coach mana yang libur, atau semua coach; coach dengan PIN sendiri menambah dan menghapus liburnya sendiri saja (sebelumnya server menolak, dan halaman Jam kerja & cuti tidak terbuka untuk login coach). Halaman Jam kerja & cuti punya pilihan coach untuk pemilik dengan 2+ coach. Sesi yang bentrok tetap hanya didaftar dengan tombol WA, tidak dibatalkan.
+
 ## Urutan yang disarankan
 S1 → S2 → S3 → S4 → S5 → S6 → S7 → S8 → S10 → S11 → S9 → S12 → S13 → S14 → S15 → S16 → S17 → S18.
 S1…S4 saling lepas dan bisa paralel di session berbeda; jangan jalankan dua task yang menyentuh area yang sama bersamaan (S6/S10/S11 sama-sama Dashboard).
