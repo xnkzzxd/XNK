@@ -9,6 +9,11 @@ inputs:
 runs:
   using: composite
   steps:
+    # Chromium itself (the download once took 7 minutes, 2026-12-24); the install below skips what is already here.
+    - uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: ms-playwright-${{ runner.os }}-${{ inputs.version }}
     - shell: bash
       run: |
         mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
