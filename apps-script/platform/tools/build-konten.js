@@ -42,7 +42,7 @@ function kontenFiles(opts) {
   const card = path.join(HERE, 'app', 'app-card.js');   // T-3550: "Aplikasi Android" card, empty outside the app
   const newVersion = fs.readFileSync(path.join(ROOT, 'new-version.js'), 'utf8');   // T-3550: "Versi baru siap" on a page left open
   const js = [read('rules.js'), read('wa.js'), read('slides.js'), read('poster.js').split('__PRICES__').join(JSON.stringify(prices())).split('/*__POSTER_HELPERS__*/').join(helpers()),
-    fs.existsSync(card) ? fs.readFileSync(card, 'utf8') : '', newVersion, read('konten.js').split('/*__ISI__*/').join(read('isi.js')).split('/*__RISET__*/').join(read('riset.js')).split('/*__SUARA__*/').join(read('suara.js')).split('/*__ALUR__*/').join(read('alur.js')).split('/*__HASIL__*/').join(read('hasil.js')).split('/*__SERET__*/').join(read('seret.js')).split('/*__LATAR__*/').join(read('latar.js'))].filter(Boolean).join('\n');
+    fs.existsSync(card) ? fs.readFileSync(card, 'utf8') : '', newVersion, read('formula.js'), read('layar.js'), read('konten.js').split('/*__ISI__*/').join(read('isi.js')).split('/*__RISET__*/').join(read('riset.js')).split('/*__SUARA__*/').join(read('suara.js')).split('/*__ALUR__*/').join(read('alur.js')).split('/*__HASIL__*/').join(read('hasil.js')).split('/*__IDE__*/').join(read('ide.js')).split('/*__SERET__*/').join(read('seret.js')).split('/*__LATAR__*/').join(read('latar.js'))].filter(Boolean).join('\n');
   if (/__[A-Z]+__/.test(js.replace('window.__TAURI__', ''))) throw new Error('build-konten: penanda tersisa di konten.js.');
   const v = crypto.createHash('sha256').update(css + js).digest('hex').slice(0, 10);
   const origin = engine.replace(/^(https?:\/\/[^/]+).*$/, '$1');
@@ -60,7 +60,7 @@ function kontenFiles(opts) {
       assets: { directory: '.', not_found_handling: 'single-page-application' }}, null, 2) + '\n',
     '.assetsignore': 'wrangler.jsonc\n.assetsignore\n.git\n',
     'robots.txt': 'User-agent: *\nDisallow: /\n',
-    '_headers': '/*\n  X-Robots-Tag: noindex, nofollow\n  X-Frame-Options: DENY\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n/index.html\n  Cache-Control: no-cache\n/sw.js\n  Cache-Control: no-cache\n/' + CUT + '/*\n  Cache-Control: public, max-age=31536000, immutable\n' };
+    '_headers': '/*\n  X-Robots-Tag: noindex, nofollow\n  X-Frame-Options: DENY\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n/index.html\n  Cache-Control: no-cache\n/sw.js\n  Cache-Control: no-cache\n/' + CUT + '/*\n  Cache-Control: public, max-age=31536000, immutable\n/layar/index.json\n  Cache-Control: no-cache\n' };
   for (const n of ICONS) files[n] = fs.readFileSync(path.join(ROOT, n));
   for (const n of FONTS) files['fonts/' + n] = fs.readFileSync(path.join(SRC, 'fonts', n));
   for (const n of fs.readdirSync(path.join(SRC, CUT))) files[CUT + '/' + n] = fs.readFileSync(path.join(SRC, CUT, n));

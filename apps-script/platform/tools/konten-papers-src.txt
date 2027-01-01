@@ -352,3 +352,146 @@
 10.1136/bjsports-2018-100056 | sehat | 0
 = Panduan Kanada: aktivitas fisik saat hamil bermanfaat sedang dan tidak ditemukan bahayanya. Tetap minta izin dokter atau bidan dulu.
 > The benefits of prenatal physical activity are moderate and no harms were identified
+
+# ── Phase AX (T-4054): training, food, special groups, coaching work ──
+
+10.1007/s40279-025-02176-8 | otot | 19
+= Superset memberi repetisi, kekuatan dan ukuran otot yang mirip set biasa, dengan waktu latihan lebih singkat. Rasanya lebih berat.
+> Supersets provide a time-efficient alternative to traditional RT, reducing session duration
+# Nineteen studies involving 313 participants were included
+
+10.1186/s40798-023-00620-5 | otot | 6
+= Drop set dan set biasa menambah ukuran otot sama baiknya. Beberapa bentuk drop set hanya butuh setengah sampai sepertiga waktunya.
+> There was no significant difference in hypertrophy measurements between the drop set and traditional training groups, but some of the drop set modalities took half to one-third of the time compared with traditional training.
+# Six studies met the predefined inclusion criteria
+
+10.1007/s40279-019-01236-0 | otot | 6
+= Pada pria terlatih, satu set berat sampai hampir gagal, 2 sampai 3 kali seminggu, sudah menaikkan kekuatan squat dan bench press. Hasilnya belum maksimal.
+> All identified studies showed that a single set performed minimum 1 time and maximum 3 times per week was sufficient to induce significant 1RM strength gains.
+# 6 studies met our inclusion criteria
+
+10.1519/JSC.0000000000004774 | otot | 14
+= Latihan split dan full body memberi kekuatan dan ukuran otot yang sama, asal jumlah setnya sama.
+> the use of Sp or FB routines within a resistance training program does not significantly impact either strength gains or muscle hypertrophy when volume is equated.
+# 14 studies (392 subjects) that compared
+
+10.1186/s13102-026-01861-z | otot | 20
+= Berhenti sebelum gagal memberi hasil otot yang mirip latihan sampai gagal, dan sedikit lebih baik untuk kekuatan dinamis.
+> These findings suggest that reaching muscular failure is not necessary to maximize resistance training adaptations.
+# A total of 20 studies with 556 participants were included
+
+10.7717/peerj.19042 | otot | 29
+= Dihitung dari ukuran awalnya, otot wanita bertambah hampir sama besar dengan otot pria.
+> relative increases in muscle size were similar between sexes
+# 29 studies were included in the statistical analysis
+
+10.3389/fphys.2025.1542334 | otot | 12
+= Latihan beban membesarkan otot bokong. Hip thrust, squat yang dalam, leg press dan kombinasinya semua bisa dipakai.
+> back squats performed in parallel or full range of motion significantly enhance GMax hypertrophy
+# Twelve articles met the established inclusion criteria
+
+10.1139/apnm-2025-0152 | kardio | 13
+= Kardio santai yang terus-menerus belum terbukti konsisten membesarkan otot.
+> In conclusion, the current evidence does not consistently support a hypertrophic effect of MICT.
+# Thirteen studies met the inclusion criteria
+
+10.1016/j.jshs.2025.101024 | otot | 33
+= Otot yang lebih hangat menghasilkan tenaga lebih cepat, tapi kekuatan maksimalnya tidak naik.
+> Increasing muscle temperature significantly enhances rate-dependent contractile function (RFD and muscle power) but not maximum force in both evoked and voluntary contractions.
+# of which 33 met the inclusion criteria
+
+10.1136/bmj-2023-077310 | sehat | 0
+= Makin banyak makanan ultra-proses, makin tinggi risiko beberapa penyakit, termasuk diabetes tipe 2. Ini hubungan, belum tentu penyebab, dan mutu buktinya beragam.
+> Overall, direct associations were found between exposure to ultra-processed foods and 32 (71%) health parameters spanning mortality, cancer, and mental, respiratory, cardiovascular, gastrointestinal, and metabolic health outcomes.
+
+10.1161/CIRCULATIONAHA.120.050371 | sehat | 85
+= Makin sedikit garam, makin turun tekanan darah. Penurunannya lebih terasa pada orang yang tekanan darahnya sudah tinggi.
+> we identified an approximately linear relationship between sodium intake and reduction in both systolic and diastolic BP across the entire range of dietary sodium exposure.
+# We identified 85 eligible trials
+
+10.1093/advances/nmaa041 | sehat | 30
+= Pola makan DASH menurunkan tekanan darah, rata-rata 3,2 mmHg untuk angka atas.
+> Compared with a control diet, the DASH diet reduced both SBP and DBP (difference in means: -3.2 mm Hg
+# identified 30 RCTs (n = 5545 participants)
+
+10.1080/15502783.2026.2752317 | protein | 5
+= Pada pemula yang latihan beban, protein kedelai dan kacang polong memberi perubahan otot dan lemak yang mirip whey. Studinya baru 5.
+> soy- and pea-based protein supplements may support favorable body composition changes in adults initiating RT
+# identifying 5 studies that met the inclusion criteria
+
+10.1519/JSC.0000000000004862 | suplemen | 12
+= Kreatin ditambah latihan beban menaikkan massa bebas lemak sekitar 1,14 kg lebih banyak daripada latihan beban saja, pada orang di bawah 50 tahun.
+> Compared with resistance training (RT) alone, creatine supplementation increased LBM by 1.14 kg (95% CI 0.69 to 1.59)
+# Twelve studies were included in the meta-analysis
+
+10.1007/s40279-020-01257-0 | protein | 11
+= Puasa Ramadan tidak menurunkan kekuatan dan daya tahan aerobik, tapi tenaga ledak di tes sprint turun. Tidur dan makan tetap perlu dijaga.
+> Aerobic performance, strength, jump height, fatigue index, and total work were not affected by the intermittent fasting during the month of Ramadan.
+> Results revealed that Ramadan fasting had a deleterious effect on mean power and peak power during a Wingate and/or a repeated sprint test.
+# A total of 11 studies met the inclusion criteria
+
+10.3389/fnut.2020.625240 | lemak | 66
+= Puasa Ramadan menurunkan sedikit berat badan dan persen lemak, walau sebagian disertai kurang cairan.
+> despite being accompanied by dehydration, Ramadan IF is effective in decreasing body weight
+# Sixty-six articles met the eligibility criteria
+
+10.1186/s13018-025-05890-1 | sehat | 17
+= Latihan beban menaikkan kepadatan tulang punggung bawah dan pinggul pada wanita setelah menopause. Beban berat 3 kali seminggu tampak paling baik.
+> Resistance training can beneficially influence BMD in postmenopausal women, particularly at the LS, FN, and TH.
+# 17 randomized controlled trials involving 690 subjects were included
+
+10.3389/fendo.2023.1183765 | sehat | 0
+= Setelah menopause, latihan beban menambah otot dan kardio mengurangi lemak. Gabungan keduanya bisa jadi pilihan yang baik.
+> aerobic training is effective on fat loss, whereas resistance training is effective on muscle gain.
+
+10.1007/s40279-024-02123-z | sehat | 151
+= Pada lansia yang sehat, latihan beban dengan volume rendah sudah memperbaiki kemampuan gerak dan massa otot. Untuk kekuatan, volume lebih banyak membantu.
+> A low resistance training volume can substantially improve healthy older adults' physical function and benefits lean mass and muscle size independently of program duration, while a higher volume seems to be necessary for achieving greater improvements in muscle strength.
+# 161 articles describing 151 trials
+
+10.1007/s40279-026-02499-0 | sehat | 23
+= Anak dan remaja juga bisa menambah otot dengan latihan beban. Tambahannya kecil, dan paling besar setelah pubertas.
+> The hypertrophic adaptations occur across various maturational stages but postpubertal youth show the greatest increases when contrasted with active comparators.
+# Twenty-three studies with a total of 1443 participants were included
+
+10.1007/s40279-024-02115-z | sehat | 148
+= Olahraga memperbaiki kolesterol dan trigliserida, tapi perbaikannya sedang saja. Gabungan kardio dan latihan beban tampak paling baik.
+> all showed significant but modest 3.5-11.7%, improvements following ExTr.
+# We included 148 relevant randomized controlled trials
+
+10.1111/dom.16012 | lemak | 19
+= Obat GLP-1 menurunkan lemak, dan massa bebas lemak ikut turun sekitar 1 kg. Persentase massa bebas lemaknya mirip dengan yang tidak memakai.
+> Although greater reductions in lean body mass were also observed in GLP-1 receptor-based agonist users, the changes in lean mass percentage were comparable between the users and non-users.
+# 19 randomized controlled trials were included
+
+10.1136/bjsports-2022-105754 | cedera | 110
+= Untuk nyeri tendon, latihan dengan beban tambahan dan tidak setiap hari rata-rata memberi hasil lebih baik.
+> this large meta-analysis identified some consistent patterns indicating greater efficacy on average with therapies prescribing higher intensities (through inclusion of additional loads) and lower frequencies
+# A total of 110 studies were included in meta-analyses
+
+10.1016/j.jada.2010.10.008 | melatih | 22
+= Orang yang rutin mencatat makan, olahraga atau berat badannya lebih banyak turun berat. Mutu buktinya masih lemah.
+> A significant association between self-monitoring and weight loss was consistently found; however, the level of evidence was weak because of methodologic limitations.
+# Of the 22 studies identified
+
+10.3390/nu12071977 | melatih | 20
+= Program turun berat yang dicatat lewat HP menurunkan berat badan dan lebih rajin diikuti, terutama di bawah enam bulan.
+> Subgroup analyses showed that smartphones were the most effective mHealth approach to achieve weight management
+# Twenty studies were included in the systematic review and meta-analysis
+
+10.1111/obr.13306 | melatih | 12
+= Mencatat makan dan olahraga secara digital membantu orang dengan berat berlebih turun sekitar 2,9 kg lebih banyak. Saran yang disesuaikan ke orangnya lebih berhasil.
+> Tailored interventions were significantly more effective than nontailored interventions
+> Digital self-monitoring of both diet and physical activity had a statistically significant effect at supporting weight loss (mean difference [MD] = -2.87
+# Twelve studies were included in the review and meta-analysis
+
+10.1016/j.ajcnut.2024.04.012 | melatih | 31
+= Pendampingan gizi oleh dietisien bisa menurunkan tekanan darah pada orang yang tekanan darahnya tinggi atau hampir tinggi, sekitar 3,6 mmHg untuk angka atas.
+> MNT provided by a dietitian may reduce systolic [mean difference (MD): -3.63 mmHg; 95% confidence interval (CI): -4.35, -2.91 mmHg]
+> Dietitians play a critical role in improving cardiometabolic risk factors for adults with elevated BP
+# Forty articles representing 31 RCTs were included
+
+10.1371/journal.pone.0353604 | melatih | 7
+= Pada orang dengan diabetes tipe 2, timbangan listrik (BIA) rata-rata mirip DXA, tapi hasil per orang bisa jauh berbeda. Jangan dianggap sama.
+> individual estimates and classifications differed too much for interchangeable use.
+# Seven studies (646 participants, six countries) were included

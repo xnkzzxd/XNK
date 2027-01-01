@@ -5,7 +5,8 @@
     hasil: 'Buka Insight atau Statistik post di aplikasinya, lalu salin angkanya. Yang tidak ada, kosongkan. Di Threads, Bagikan = posting ulang, kutipan dan bagikan.',
     jalan: 'Dihitung dari simpan dan bagikan per tayangan (Threads: komentar dan bagikan), dibanding post tengahmu sendiri di jaringan yang sama. 1,5× = satu setengah kali biasanya. Butuh minimal 5 post per kelompok. Ini petunjuk, bukan bukti sebab.',
   });
-  var RG = { hook: ['Hook', function (k) { return HK[k]; }], pillar: ['Pilar', function (k) { return (R.PILLARS[k] || [k])[0]; }], kind: ['Jenis', function (k) { return (R.KINDS[k] || [k])[0]; }] };
+  var RG = { hook: ['Hook', function (k) { return HK[k]; }], pillar: ['Pilar', function (k) { return (R.PILLARS[k] || [k])[0]; }], kind: ['Jenis', function (k) { return (R.KINDS[k] || [k])[0]; }], formula: ['Formula', function (k) { var f = FORMULA.get(k, S.formulas); return f ? f.name : 'Formula lama'; }], hour: ['Jam posting', function (k) { return R.BANDS[k] || k; }] };
+  var RG1 = ['hook', 'formula', 'hour'], RG2 = ['hook', 'formula', 'hour', 'pillar', 'kind'];   // on the home screen; in the sheet
   function hsX(x) { return (Math.round(x * 10) / 10).toLocaleString('id-ID') + '×'; }
 
   function hsDue() {
@@ -14,19 +15,19 @@
   }
   function hsHome() {
     var w = S.hasil && S.hasil.works; if (!w || !w.n) return '';
-    return h2('Yang berhasil', 'jalan') + '<div class="card">' + Object.keys(RG).map(function (g) {
+    return h2('Yang berhasil', 'jalan') + '<div class="card">' + RG1.map(function (g) {
       var b = R.winner(w.groups[g]);
       return '<button type="button" class="row" data-act="hs-works"><span class="grow"><span class="sub">' + RG[g][0] + (b.x ? ' · ' + hsX(b.x) + ' dari ' + esc(RG[g][1](b.over)) : '') + '</span><span class="t">' + (b.key ? esc(RG[g][1](b.key)) : b.same ? 'Hampir sama' : 'Belum cukup data') + '</span></span>' + chev() + '</button>';
     }).join('') + '</div>';
   }
   function hsWorks() {
     var w = S.hasil.works;
-    openLayer({ title: 'Yang berhasil', body: '<div class="sheet-body">' + Object.keys(RG).map(function (g, i) {
+    openLayer({ title: 'Yang berhasil', body: '<div class="sheet-body">' + RG2.map(function (g, i) {
       var l = w.groups[g], max = Math.max.apply(null, l.map(function (x) { return x.x || 0; }).concat(1));
       return h2(RG[g][0], i ? '' : 'jalan') + '<div class="card pad">' + (l.length ? l.map(function (x) {
         return '<div class="meter"><div class="mh"><span>' + esc(RG[g][1](x.key)) + '</span><span class="num">' + (x.x == null ? x.n + ' dari ' + w.need + ' post' : hsX(x.x)) + '</span></div>' + (x.x == null ? '' : '<div class="bar"><i style="width:' + Math.round(x.x / max * 100) + '%"></i></div>') + '</div>';
       }).join('') : '<div class="sub">Belum ada.</div>') + '</div>';
-    }).join('') + (w.best.length ? h2('Post terbaikmu') + '<div class="card">' + w.best.slice(0, 3).map(function (x) { return '<div class="row"><span class="grow"><span class="t">' + esc(x.hook || x.title) + '</span>' + (x.hook && x.hook !== x.title ? '<span class="sub">' + esc(x.title) + '</span>' : '') + '</span><b class="num">' + hsX(x.x) + '</b></div>'; }).join('') + '</div>' : '') + '</div>' });
+    }).join('') + (w.best.length ? h2('Post terbaikmu') + '<div class="card">' + w.best.slice(0, 3).map(function (x) { return '<button type="button" class="row" data-act="id-best" data-k="' + x.id + '"><span class="grow"><span class="t">' + esc(x.hook || x.title) + '</span>' + (x.hook && x.hook !== x.title ? '<span class="sub">' + esc(x.title) + '</span>' : '') + '</span><b class="num">' + hsX(x.x) + '</b>' + icon('again', 20) + '</button>'; }).join('') + '</div>' : '') + '</div>' });
   }
   function hsOpen(p) {
     var due = (S.hasil && S.hasil.due || []).indexOf(p.id) !== -1;

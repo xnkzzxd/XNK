@@ -20,7 +20,7 @@ var KONTEN = (function () {
   var MAX_MEDIA = 20;   // Instagram carousel
   // Phase AQ (docs/konten/README.md): two kinds of post on the same accounts, with the owner's rhythm per week.
   /** The paper database (T-3656): subjects, in the order the page shows them. */
-  var TOPICS = { otot: 'Otot dan kekuatan', protein: 'Protein dan gizi', suplemen: 'Suplemen', lemak: 'Turun lemak', kardio: 'Kardio dan langkah', pulih: 'Tidur dan pemulihan', cedera: 'Nyeri dan cedera', sehat: 'Kesehatan', lain: 'Lainnya' };
+  var TOPICS = { otot: 'Otot dan kekuatan', protein: 'Protein dan gizi', suplemen: 'Suplemen', lemak: 'Turun lemak', kardio: 'Kardio dan langkah', pulih: 'Tidur dan pemulihan', cedera: 'Nyeri dan cedera', sehat: 'Kesehatan', melatih: 'Kerja coach', lain: 'Lainnya' };
   var KINDS = { coach: ['Coach', 2], xnk: ['XNK Coach', 1] };
 
   /** The text that is pasted: caption, an empty line, hashtags. Threads gets its own text when there is one. */
@@ -77,12 +77,15 @@ var KONTEN = (function () {
     return !(x.views > 0) || (a == null && b == null) ? null : ((a || 0) + (b || 0)) / x.views;
   }
   function median(l) { l = l.slice().sort(function (a, b) { return a - b; }); var n = l.length, h = n >> 1; return !n ? 0 : n % 2 ? l[h] : (l[h - 1] + l[h]) / 2; }
+  /** Part of the day a post went out in: few enough that five posts per part is within reach (T-4062). */
+  var BANDS = { pagi: 'Pagi (sebelum 11)', siang: 'Siang (11–15)', sore: 'Sore (15–19)', malam: 'Malam (setelah 19)' };
+  function band(t) { var h = parseInt(t, 10); return !(h >= 0) ? '' : h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 19 ? 'sore' : 'malam'; }
   /**
-   * Each post against the owner's own middle post on the same network, then per group. list = [{id, title, hook, hookStyle, pillar, kind, rows}].
-   * → {n: posts with numbers, need, groups: {hook, pillar, kind: [{key, n, x}]}, best: [{id, title, hook, kind, x}]}; x = times the usual, null below `need` posts.
+   * Each post against the owner's own middle post on the same network, then per group. list = [{id, title, hook, hookStyle, formula, hour, pillar, kind, rows}].
+   * → {n: posts with numbers, need, groups: {hook, formula, hour, pillar, kind: [{key, n, x}]}, best: [{id, title, hook, kind, x}]}; x = times the usual, null below `need` posts.
    */
   function works(list) {
-    var mid = {}, by = { hook: 'hookStyle', pillar: 'pillar', kind: 'kind' }, groups = {};
+    var mid = {}, by = { hook: 'hookStyle', formula: 'formula', hour: 'hour', pillar: 'pillar', kind: 'kind' }, groups = {};
     ORDER.forEach(function (k) { var l = []; list.forEach(function (p) { p.rows.forEach(function (x) { if (x.net === k && rate(x) != null) l.push(rate(x)); }); }); if (l.length >= ENOUGH) mid[k] = median(l); });
     var all = list.filter(function (p) { return p.rows.some(function (x) { return rate(x) != null; }); }).map(function (p) {
       var l = p.rows.filter(function (x) { return mid[x.net] > 0 && rate(x) != null; }).map(function (x) { return rate(x) / mid[x.net]; });
@@ -101,6 +104,6 @@ var KONTEN = (function () {
     if (ok.length < 2) return { wait: true };
     return ok[0].x < ok[1].x * CLEAR ? { same: true } : { key: ok[0].key, over: ok[1].key, x: ok[1].x ? ok[0].x / ok[1].x : 0 };
   }
-  return { COUNTS: COUNTS, RESULT: RESULT, ENOUGH: ENOUGH, count: count, rate: rate, works: works, winner: winner, NETS: NETS, ORDER: ORDER, STATUS: STATUS, STEPS: STEPS, PILLARS: PILLARS, KINDS: KINDS, TOPICS: TOPICS, MAX_MEDIA: MAX_MEDIA, text: text, tags: tags, length: length, counts: counts, notReady: notReady };
+  return { BANDS: BANDS, band: band, COUNTS: COUNTS, RESULT: RESULT, ENOUGH: ENOUGH, count: count, rate: rate, works: works, winner: winner, NETS: NETS, ORDER: ORDER, STATUS: STATUS, STEPS: STEPS, PILLARS: PILLARS, KINDS: KINDS, TOPICS: TOPICS, MAX_MEDIA: MAX_MEDIA, text: text, tags: tags, length: length, counts: counts, notReady: notReady };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = KONTEN;

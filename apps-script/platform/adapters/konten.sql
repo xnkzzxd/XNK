@@ -42,6 +42,11 @@ alter table hq_content add column if not exists marks      jsonb not null defaul
 -- Wave 3 (T-3956): the owner does not want to type the numbers of this post
 alter table hq_content add column if not exists no_result boolean not null default false;
 
+-- Phase AX (T-4050): which shape the carousel has (konten/formula.js), and where the post comes from:
+-- 'fakta:<key>' a feature · 'riset:<paper>' · 'remix:<post id>' · 'tanya' a client's question · 'seri:<id>:<n>' part n of a series
+alter table hq_content add column if not exists formula text not null default '';
+alter table hq_content add column if not exists origin  text not null default '';
+
 -- How a post did, typed by the owner after a week (T-3956). One row per post and network; null = not filled in.
 create table if not exists hq_content_results (
   post_id  bigint not null references hq_content (id) on delete cascade,

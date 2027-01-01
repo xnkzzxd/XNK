@@ -50,7 +50,7 @@ test('results: typed numbers, what counts per view, and a comparison only with e
   assert.deepEqual(w.groups.hook.map(g => [g.key, g.n, g.x && Number(g.x.toFixed(2))]), [['tanya', 5, 1], ['opini', 5, .33], ['cerita', 1, null]], 'one lucky post is no group');
   assert.deepEqual(w.groups.pillar, []); assert.equal(w.best[0].id, 20);
   const top = K.winner(w.groups.hook); assert.deepEqual([top.key, top.over, Math.round(top.x * 100)], ['tanya', 'opini', 300]); assert.deepEqual(K.winner(w.groups.kind), { wait: true }); assert.deepEqual(K.winner([{ key: 'a', x: 1.1 }, { key: 'b', x: 1 }]), { same: true });
-  assert.deepEqual(K.works([]), { n: 0, need: 5, groups: { hook: [], pillar: [], kind: [] }, best: [] });
+  assert.deepEqual(K.works([]), { n: 0, need: 5, groups: { hook: [], formula: [], hour: [], pillar: [], kind: [] }, best: [] });
 });
 
 test('the server reads only its own tables and the login keys', () => {
@@ -422,6 +422,8 @@ else {
     assert.equal((await owner('kontenPicSave', a.id, { name: 'Squat', ok: true })).filter(x => x.id === a.id)[0].ok, true);
     assert.equal((await owner('kontenPicRemove', m.id)).length, 3); assert.equal(await files.get('konten', m.id), null);
     await assert.rejects(owner('kontenPicAdd', { type: 'foto', name: 'x', data: 'data:image/svg+xml;base64,PHN2Zz4=' }), /JPG/);
+    const only = await owner('kontenPicAdd', { type: 'meme', name: 'Satu', data: PNG, one: true }); assert.deepEqual([only.pics, only.pic.id, only.pic.name], [undefined, only.id, 'Satu'], 'the page asks for the new picture alone, not for the whole list');
+    assert.equal(await helper('kontenOops', { at: 'lepas', said: 'x' }), true);
   });
 
   test('a picture from another website: only public https addresses, redirects checked, only pictures', async () => {

@@ -13,7 +13,7 @@
   function anglesHtml(o) {
     return '<div class="card" id="a-angles" style="margin-top:12px"><button type="button" class="row" data-act="al-sudut">' + icon(o.angles ? 'again' : 'bulb', 20) + '<span class="grow t6">' + (o.angles ? '3 sudut lain' : 'Kasih 3 sudut') + '</span></button>' + (o.angles || []).map(function (x, i) {
       return '<button type="button" class="row" data-act="al-sudut1" data-v="' + i + '"><span class="grow"><span class="t6">' + esc(x.idea) + '</span><span class="sub">' + esc([x.flips ? 'Orang kira: ' + x.flips : '', x.by].filter(Boolean).join(' · ')) + '</span></span></button>';
-    }).join('') + '</div>';
+    }).join('') + '<button type="button" class="row" data-act="id-seri" id="id-serow"' + (o.what === 'carousel' ? '' : ' hidden') + '>' + icon('copy', 20) + '<span class="grow t6">Jadikan seri 3 bagian</span></button></div>';
   }
   function angles(o) {
     if (W) return; readAi(o); var p = E.p, d = E.d; W = { p: p, say: '' }; aiSay('Mencari sudut…');
@@ -40,13 +40,13 @@
       var b = document.querySelector('#a-box'); if (b) b.scrollTop = 0;
     }, function (e) { W = null; aiSay(''); toast(e.message, 'bad'); });
   }
-  function storyHtml() {
+  function storyHtml(o) {
     var d = E.d, l = ((CER[E.p.key] || {}).hooks || []).slice(), own = d.hookStyle === 'sendiri';
     if (d.hook && !own && !l.some(function (x) { return x.text === d.hook; })) l.unshift({ style: d.hookStyle || 'tanya', text: d.hook });
     return '<div class="two"><div>' + h2('Alur', 'alur') + '<textarea class="in" id="a-alur" rows="7" maxlength="700" aria-label="Alur">' + esc(d.story) + '</textarea><div class="card" style="margin-top:12px"><button type="button" class="row" data-act="al-lagi">' + icon('again', 20) + '<span class="grow t6">Alur dan hook lain</span></button></div></div>' +
       '<div>' + h2('Hook', 'hook') + '<div class="card" role="radiogroup" aria-label="Hook">' + l.map(function (x, i) {
         return '<button type="button" class="row" role="radio" aria-checked="' + (!own && x.text === d.hook) + '" data-act="al-hook" data-v="' + esc(x.style) + '"><span class="radio"></span><span class="grow"><span class="t">' + esc(x.text) + '</span><span class="sub">' + HK[x.style] + '</span></span></button>';
-      }).join('') + '</div><div class="form" style="margin-top:12px">' + fld('Atau tulis sendiri', '<input class="in" id="a-hook" maxlength="90" autocomplete="off" value="' + esc(own ? d.hook : '') + '">') + '</div></div></div>';
+      }).join('') + '</div><div class="form" style="margin-top:12px">' + fld('Atau tulis sendiri', '<input class="in" id="a-hook" maxlength="90" autocomplete="off" value="' + esc(own ? d.hook : '') + '">') + '</div>' + (o.what === 'carousel' ? fmCard(o) : '') + '</div></div>';
   }
   function readStory() {
     if (!$('a-alur')) return;

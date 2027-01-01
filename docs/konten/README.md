@@ -182,6 +182,19 @@ Page: `konten/hasil.js`. Rules, shared with the server: `konten/rules.js` (`coun
 - **Comparison:** each post against Zan's own middle post on the same network, then per hook style, pillar and kind. A group says nothing below 5 posts (`ENOUGH`), and a lead under 15 % (`CLEAR`) is "Hampir sama". It is a hint, not proof of a cause.
 - **For the AI:** the 3 best hooks of the same kind of post go into `sudut` and `cerita` as examples of how to open. Offering the same hook again is filtered out. A post without a chosen hook uses the title of its first slide.
 
+## Formulas, ideas, series, app screens (Phase AX, T-4050…T-4062)
+
+Page: `konten/ide.js`. Shared with the server: `konten/formula.js` (shapes of a carousel, `choose`, `twin`, `anon`, `ideas`) and `konten/layar.js` (list of app screens).
+
+- **Formula** = the order of slides. 13 built in, in four groups, plus own ones (setting `formulas`, at most 12, owner only). A formula says what it needs (`need`: a paper, numbers, Zan's own story, app screens); until then it is faint and cannot be chosen. **Pilihkan** is decided on the page (`fmOf`), never on the server: the page sends the key, and `hq_content.formula` keeps it when the post is saved. An XNK formula never appears on a Coach post.
+- **New slide kinds:** `s-chat`, `s-step`, `s-pick`, `s-study`, `s-table`, `s-chart`, two phones (`s-phone` look e, `screen2`), the magnifying glass (look f; it stands on the button named in `layar.js`), black cut-outs (looks d, e, f).
+- **App screens renew themselves:** `tools/layar-shot.js` takes them from the demo in `xnkcoach.yml` at every publish (sample people only). A screen that fails keeps the live picture. Slides store `app:<key>`; old uploads that show the same screen are replaced by `LAYAR.now`. **A new screen = a line in `layar.js` and its steps in `JOBS`.** XNK Coach posts never get the dietitian's screens.
+- **Ideas:** papers and app features without a post (`origin` `riset:<id>`, `fakta:<key>`). A feature is "Baru" for 45 days: **a new feature adds a line to `IDEAS` in `adapters/konten-fakta.js`** with its date and screen. The first three come with `kontenBoot`; the whole list (`kontenIdeas`) only when it is opened.
+- **Pakai lagi** (`kontenRemix`, `origin` `remix:<id>`), **Seri** (`seri:<post key>:<n>`, the last slide leads to the next part) and **Jawab pertanyaan klien** (`tanya`; names, numbers and accounts are removed on the device, and the text is shown again before it goes on).
+- **3 covers:** other hooks, checked by the editor, with other cut-outs. A cover keeps its marks (`cek`).
+- **Siap** warns when a post on almost the same subject stands less than 21 days away. **Results** also compare formulas and the time of day (5 posts per group, as everywhere).
+- New columns `formula` and `origin` on `hq_content`.
+
 ## Privacy
 
 - Photos are stored in the private folder like the posts. **Photos and memes never go to an AI**; it only sees the name and the words Zan gives them.
@@ -224,3 +237,8 @@ Phase AV (one pull request per wave):
 - [x] T-3953 story before slides · [x] T-3954 hooks · [x] T-3955 marked claims (live 2027-01-01)
 - [x] T-3956 results · [x] T-3957 what works (live 2027-01-01)
 - [ ] Voice test: 5 ideas written the old and the new way, Zan picks blind; passes at 4 of 5
+
+Phase AX:
+
+- [x] T-4050 formulas and slide kinds · [x] T-4052 app screens renewed at every publish · [x] T-4054 28 more papers, topic Kerja coach · [x] T-4055 idea bank and new features · [x] T-4056 features and dietitian facts · [x] T-4057 remix · [x] T-4058 covers · [x] T-4059 series · [x] T-4060 Story set · [x] T-4061 own formulas · [x] T-4062 results per formula and hour, too-similar warning
+- [ ] T-4063 hook library · [ ] T-4064 simpler words · [ ] T-4065 edit all slides at once · [ ] T-4066 client result slide (agreed mark) · [ ] T-4067 exercise slide · [ ] T-4068 season calendar · [ ] T-4069 search words and picture descriptions · [ ] T-4070 skeptic check · [ ] T-4071 short and long caption · [ ] T-4072 picture across two slides · [ ] T-4073 marked word · [ ] T-4074 quiz slide · [ ] T-4075 post to client tip · [ ] T-4076 undo history per post · [ ] T-4077 write by voice · [ ] T-4078 poster from a slide

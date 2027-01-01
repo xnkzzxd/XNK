@@ -2,7 +2,7 @@
 
 State on 31 December 2026. Update this file when a feature goes live or a plan changes. Plan contents: [plan/](plan/README.md); phases: [README.md](README.md).
 
-XNK Coach is live with booking, training, nutrition, progress, money and messages. Dietitians are on the way.
+XNK Coach is live with booking, training, nutrition, progress, money and messages. Dietitians work on the owner's account.
 
 ## Coming next
 
@@ -12,9 +12,9 @@ XNK Coach is live with booking, training, nutrition, progress, money and message
 | Dietitians, wave 2 | Nutrition diagnosis, calorie method and targets per client, full-screen slides for the video call | Owner's account only | Live since 30 December 2026 ([PR 453](https://github.com/xnkzzxd/XNK/pull/453)) |
 | Dietitians, wave 3 | Meal plan editor for 1 to 7 days, with fibre, sodium and sugar, templates, shopping list and PDF | Owner's account only | Live since 31 December 2026 ([PR 455](https://github.com/xnkzzxd/XNK/pull/455)) |
 | Dietitians, own pages | Dashboard with what needs attention and what clients ate, Menu with templates and foods, Profil, and an own client page | Owner's account only | Live since 31 December 2026 ([PR 457](https://github.com/xnkzzxd/XNK/pull/457)) |
-| Dietitians, wave 4 | Own foods and recipes, exchange units (penukar), menu rules, meal swaps with feedback, WhatsApp button for meal photos | Owner's account only | Approved |
-| Dietitians, wave 5 | Up to 3 daily goals, regular check-in form, progress against targets | Owner's account only | Approved |
-| Dietitians, wave 6 | Nutrition packages, bundles with training, booking consultations with a Google Meet link, dietitian’s pay | Owner's account only | Approved |
+| Dietitians, wave 4 | Own foods and recipes, exchange units (penukar), menu rules, meal swaps with feedback, WhatsApp button for meal photos | Owner's account only | Live since 31 December 2026 |
+| Dietitians, wave 5 | Up to 3 daily goals, regular check-in form, progress against targets | Owner's account only | Live |
+| Dietitians, wave 6 | Nutrition packages, bundles with training, booking consultations with a Google Meet link, dietitian’s pay | Owner's account only | Live |
 
 
 ## Live for clients
