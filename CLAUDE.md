@@ -42,7 +42,7 @@ Phase AR (passkey login for coaches, PIN stays as backup; live 2026-12-26 for ev
 Phase AS (messages from the coach to the client: pictures, Saya datang, receipts; rest timer on the lock screen, coach alerts; live 2026-12-26 for every coach; `KABAR_KLIEN` per account): docs/kabar/ (tasks T-3750+).
 Phase AT (dietitians: own login, assigned clients, assessment form; owner's account only, off until `DIETISIEN_ENABLED`; waves 1–5, the dietitian's own pages and wave 6 (packages, consultation booking, pay) live; plan complete): docs/dietisien/ (tasks T-3820+, T-3840+, T-3880+).
 Phase AU (client baseline report as PDF, body scale numbers with estimates; live 2026-12-31): docs/baseline/ (tasks T-3900+).
-Phase AV (Content Manager in the owner's own words: library Kata-kataku, story, hooks, marked claims, results; in progress, wave 1 live 2027-01-01, waves 2–3 built, not live): docs/konten/ (tasks T-3950+).
+Phase AV (Content Manager in the owner's own words: library Kata-kataku, story, hooks, marked claims, results; waves 1–3 live 2027-01-01, voice test with the owner left): docs/konten/ (tasks T-3950+).
 Phase AW (found on Google in Indonesia: name pages, city pages, free and studio pages, coach checklist, articles; built 2027-01-01, measuring left): docs/platform/SEO.md (tasks T-4000+).
 
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, audiences, Kamus XNK, voice, content pillars, colours, type, logo rules, social bios): docs/brand/README.md.
