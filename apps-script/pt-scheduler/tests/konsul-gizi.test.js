@@ -12,6 +12,8 @@ const ATUR = { jam: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(k => [k, HARI])
 
 function setup(kons) {
   const env = seededEnv();
+  // Sesi contoh mulai tepat 48 jam dari sekarang: antara jam 8 dan 10 pagi ia menutup jam 09:00 yang dibooking di sini.
+  env.sheet('Schedules').rows.splice(1);
   env.props.DIETISIEN_ENABLED = 'true';
   env.ss.seed('Coaches', [['ID', 'Nama Coach', 'No WA', 'Spesialisasi', 'Foto URL', 'Bio', 'Pengalaman', 'Status Aktif'], ['C-1', 'Rizky', '6281112223334', 'Strength', '', '', '', true]]);
   env.sheet('MemberData').rows.filter(r => /^PT-/.test(r[0])).forEach(r => { r[10] = 'C-1'; });
@@ -83,7 +85,7 @@ test('selesai menghitung sekali, bisa diurungkan, batal mengembalikan sisa', () 
   ok(env, 'saveDietitianHours', [g, gid, ATUR]);
   const id = ok(env, 'bookMyConsult', [m, at(2, '09:00'), 'online']).id;
   no(env, 'setConsultStatus', [g, 'PT-A', id, 'selesai'], /belum berlangsung/); no(env, 'setConsultStatus', [m, 'PT-A', id, 'batal'], /./);
-  const row = env.sheet('KonsulGizi').rows[1]; row[3] = env.call('_tzAt_', today, '00:05'); row[3] = new Date(row[3]).toISOString(); row[4] = new Date(Date.parse(row[3]) + 36e5).toISOString();
+  const row = env.sheet('KonsulGizi').rows[1]; row[3] = env.call('_tzAt_', today, '00:00'); row[3] = new Date(row[3]).toISOString(); row[4] = new Date(Date.parse(row[3]) + 36e5).toISOString();
   const r = ok(env, 'setConsultStatus', [g, 'PT-A', id, 'selesai']); assert.equal(pakai(), 1); assert.equal(r.gizi.terpakai, 1); assert.equal(r.konsul.sisa, 1); assert.equal(r.hub.list[0].status, 'selesai');
   ok(env, 'setConsultStatus', [g, 'PT-A', id, 'selesai']); assert.equal(pakai(), 1, 'dua kali = sekali');
   no(env, 'setConsultStatus', [g, 'PT-A', id, 'batal'], /sudah selesai/);
