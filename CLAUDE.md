@@ -44,6 +44,7 @@ Phase AT (dietitians: own login, assigned clients, assessment form; owner's acco
 Phase AU (client baseline report as PDF, body scale numbers with estimates; live 2026-12-31): docs/baseline/ (tasks T-3900+).
 Phase AV (Content Manager in the owner's own words: library Kata-kataku, story, hooks, marked claims, results; waves 1–3 live 2027-01-01, voice test with the owner left): docs/konten/ (tasks T-3950+).
 Phase AW (found on Google in Indonesia: name pages, city pages, free and studio pages, coach checklist, articles; built 2027-01-01, measuring left): docs/platform/SEO.md (tasks T-4000+).
+Phase AX (Content Manager: carousel formulas, idea bank, covers, series, app screens that renew themselves; first release 2027-01-01, second planned): docs/konten/ (tasks T-4050+).
 
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, audiences, Kamus XNK, voice, content pillars, colours, type, logo rules, social bios): docs/brand/README.md.
 

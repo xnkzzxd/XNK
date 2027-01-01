@@ -49,6 +49,7 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | AU | Client baseline report, body scale numbers with estimates | [baseline/](baseline/README.md) | T-3900…T-3949 | live 2026-12-31 |
 | AV | Content Manager in the owner's own words: library, story, hooks, marked claims, results | [konten/](konten/README.md) | T-3950…T-3999 | waves 1–3 live 2027-01-01; voice test with the owner left |
 | AW | Found on Google in Indonesia: name pages, city pages, free and studio pages, coach checklist, articles | [platform/SEO.md](platform/SEO.md) | T-4000…T-4049 | live 2027-01-01, coach checklist included; measuring 29 January and 26 March |
+| AX | Content Manager: carousel formulas, idea bank, covers, series, app screens that renew themselves, more papers | [konten/](konten/README.md) | T-4050…T-4099 | first release built 2027-01-01; second release planned (T-4063+) |
 | — | Reminder texts: tone rules and sources of the science tips | [reminder/Sumber.md](reminder/Sumber.md) | — | built (2026-11) |
 
 Notes
