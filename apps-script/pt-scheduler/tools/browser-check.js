@@ -2071,6 +2071,10 @@ async function contrastReport(page) {
       await page.evaluate(() => { const x = window.coachesAll.find(y => y.id === window.coachSelfId); Object.assign(x, { photo: 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=', bio: 'Bio', specialty: 'Kekuatan' }); if (!window.priceListData.some(p => p.harga > 0)) window.priceListData.push({ id: 'x', harga: 1000 }); });
       await go();
       check(await left() === '', label + ': the line is gone when all six are filled');
+      const old = await page.evaluate(() => { const x = window.coachesAll; x.forEach(c => { delete c.towns; c.bio = ''; }); window.openEditCoachModal(x[0].id);
+        return [...document.querySelectorAll('#modal-add-coach [data-halaman]')].filter(e => e.offsetParent).length; });
+      await go();
+      check(old === 0 && await left() === '', label + ': a server that cannot store the new fields shows neither them nor the line');
       noErrors(o.errors); await o.context.close();
     }
   })().catch(sectionCrash);
