@@ -171,7 +171,16 @@ Page: `konten/alur.js`. Prompts and rules: `adapters/konten-write.js`. Steps of 
 - **Siap** with open marks asks once more and is not blocked. `kontenUnmark` is for the owner only.
 - Clumsy but harmless wording is still fixed automatically. A fact check without an answer is named in the list, not hidden.
 
-**Before this engine goes live, run `adapters/konten.sql` on xnk-prod** (only additions: `story`, `hook`, `hook_style`, `reply`, `marks` on `hq_content`).
+**Before this engine goes live, run `adapters/konten.sql` on xnk-prod** (only additions: `story`, `hook`, `hook_style`, `reply`, `marks`, `no_result` on `hq_content`, and the table `hq_content_results`).
+
+## Results and what works (Phase AV wave 3, T-3956, T-3957)
+
+Page: `konten/hasil.js`. Rules, shared with the server: `konten/rules.js` (`count`, `rate`, `works`, `winner`). Owner only.
+
+- **Isi hasil:** from 7 to 30 days after Terbit, Beranda asks for the numbers (at most 3 posts at a time). They are typed by hand (V6). An empty field = not known. Lewati stores `no_result`; the numbers can still be typed from the post itself (**Hasil post**).
+- **What counts:** saves + shares per view. Threads has no saves, so comments + shares.
+- **Comparison:** each post against Zan's own middle post on the same network, then per hook style, pillar and kind. A group says nothing below 5 posts (`ENOUGH`), and a lead under 15 % (`CLEAR`) is "Hampir sama". It is a hint, not proof of a cause.
+- **For the AI:** the 3 best hooks of the same kind of post go into `sudut` and `cerita` as examples of how to open. Offering the same hook again is filtered out. A post without a chosen hook uses the title of its first slide.
 
 ## Privacy
 
@@ -213,5 +222,5 @@ Phase AV (one pull request per wave):
 
 - [x] T-3950 Kata-kataku: library, WhatsApp, interview · [x] T-3951 the right samples per text · [x] T-3952 learning from edits (live 2027-01-01)
 - [x] T-3953 story before slides · [x] T-3954 hooks · [x] T-3955 marked claims (built, not live yet)
-- [ ] T-3956 results · [ ] T-3957 what works
+- [x] T-3956 results · [x] T-3957 what works (built, not live yet)
 - [ ] Voice test: 5 ideas written the old and the new way, Zan picks blind; passes at 4 of 5

@@ -2918,7 +2918,7 @@ const MAX_BODY = 9000000, MAX_FILE = 4 * 1024 * 1024, MAX_TEXT = 40000;
 const LATE_MS = 3 * 3600e3;             // a reminder that could not be sent on time still goes out within 3 hours
 const OWNER_ONLY = ['kontenApprove', 'kontenDelete', 'kontenPushSave', 'kontenPushRemove', 'kontenPushTest', 'kontenScreenRemove',
   'kontenAiInfo', 'kontenAiAdd', 'kontenAiCheck', 'kontenAiRemove', 'kontenAiModel', 'kontenAiStep', 'kontenAiAuto', 'kontenStyleSave', 'kontenPicRemove', 'kontenPicSave', 'kontenPaperRemove',
-  'kontenVoice', 'kontenVoiceAdd', 'kontenVoiceSet', 'kontenVoiceRemove', 'kontenUnmark'];
+  'kontenVoice', 'kontenVoiceAdd', 'kontenVoiceSet', 'kontenVoiceRemove', 'kontenUnmark', 'kontenResult', 'kontenResultSave', 'kontenResultSkip'];
 const BIG = ['kontenMediaAdd', 'kontenScreenAdd', 'kontenPicAdd'];   // calls that carry a picture
 const MAX_SCREENS = 120, MAX_PICS = 200, MAX_PAPERS = 600, MAX_SOURCES = 6, MAX_VOICE = 400, MAX_LESSONS = 60, AI_PER_HOUR = 150, MAX_WEB = 12 * 1024 * 1024;
 const HOST_OK = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
@@ -3095,9 +3095,51 @@ function createKonten(o) {
   async function boot(role) {
     const from = wib(now() - 62 * 864e5).slice(0, 8) + '01';
     const rows = await sql`select ${cols(sql)} from hq_content c where day = '' or day >= ${from} order by day, time, id`;
-    const [ai, coach] = await Promise.all([readySteps(), setting('style_coach')]);
-    return { role, now: wib(now()), from, posts: rows.map(post), pushKey: role === 'owner' ? pushKey : '', ai, nama: Wr.cleanStyle(coach).nama };
+    const [ai, coach, hasil] = await Promise.all([readySteps(), setting('style_coach'), role === 'owner' ? results() : null]);
+    return { role, now: wib(now()), from, posts: rows.map(post), pushKey: role === 'owner' ? pushKey : '', ai, nama: Wr.cleanStyle(coach).nama, hasil };
   }
+  // ── Results (T-3956, T-3957): typed by the owner, compared with the owner's own posts only ──
+  const RESULT_COLS = Object.keys(R.COUNTS), DUE_FROM = 30 * 864e5, DUE_AFTER = 7 * 864e5;
+  /** {due: posts that wait for their numbers, works: konten/rules.js works()}. A cover title stands in for the hook of an older post. */
+  async function results() {
+    const [due, rows] = await Promise.all([
+      sql`select id from hq_content c where status = 'terbit' and not no_result and networks <> '' and posted_at <= ${new Date(now() - DUE_AFTER)} and posted_at > ${new Date(now() - DUE_FROM)}
+        and not exists (select 1 from hq_content_results r where r.post_id = c.id) order by posted_at desc, id desc`,
+      sql`select c.id, c.title, c.hook, c.hook_style, c.pillar, c.kind, (select m.design->>'title' from hq_content_media m where m.content_id = c.id order by m.pos, m.created_at limit 1) as cover, json_agg(r.*) as rows
+        from hq_content_results r join hq_content c on c.id = r.post_id where c.status = 'terbit' group by c.id order by c.id desc limit 400`]);
+    const w = R.works(rows.map(r => ({ id: Number(r.id), title: r.title, hook: clip(r.hook || r.cover, 120).replace(/\s+/g, ' '), hookStyle: r.hook_style, pillar: r.pillar, kind: r.kind, rows: r.rows })));
+    return { due: due.map(r => Number(r.id)), works: Object.assign(w, { best: w.best.slice(0, 10) }) };
+  }
+  /** The numbers of one post: {instagram: {views, …}, …}. */
+  async function resultGet(role, id) {
+    const out = {};
+    for (const r of await sql`select * from hq_content_results where post_id = ${need(id)}`) { out[r.net] = {}; for (const k of R.RESULT[r.net]) out[r.net][k] = r[k]; }
+    return { rows: out };
+  }
+  /** q = {instagram: {views: '12,3 rb', likes: '', …}}. A network left empty is not stored. */
+  async function resultSave(role, id, q) {
+    q = q && typeof q === 'object' ? q : {};
+    await sql.begin(async (tx) => {
+      const p = await lock(tx, role, id), rows = [];
+      if (p.status !== 'terbit') throw new Error('Hasil diisi setelah post terbit.');
+      for (const net of R.ORDER) {
+        if (!q[net] || typeof q[net] !== 'object') continue;
+        const row = { post_id: p.id, net, at: new Date(now()) }; for (const k of RESULT_COLS) row[k] = R.RESULT[net].indexOf(k) > -1 ? R.count(q[net][k]) : null;
+        if (RESULT_COLS.some(k => Number.isNaN(row[k]))) throw new Error(R.NETS[net].name + ': isi dengan angka saja.');
+        if (RESULT_COLS.every(k => row[k] === null)) continue;
+        if (!row.views) throw new Error(R.NETS[net].name + ': isi juga tayangannya.');
+        rows.push(row);
+      }
+      if (!rows.length) throw new Error('Isi dulu minimal satu jaringan.');
+      await tx`delete from hq_content_results where post_id = ${p.id}`;
+      await tx`insert into hq_content_results ${tx(rows, 'post_id', 'net', 'at', ...RESULT_COLS)}`;
+    });
+    return results();
+  }
+  async function resultSkip(role, id) { await sql`update hq_content set no_result = true where id = ${need(id)}`; return results(); }
+  /** Hooks that did better than usual, for the AI to look at. Only the same kind of post. */
+  const bestHooks = async kind => (await results()).works.best.filter(x => x.kind === kind && x.hook).slice(0, 3).map(x => x.hook);
+
   /** Steps with a key that works: what the page may offer. */
   async function readySteps() {
     if (!o.ai || !o.ai.encKey) return [];
@@ -3365,6 +3407,7 @@ function createKonten(o) {
       Wr.putMarks([s], marks); await wrote(p.id, { slides: Su.slideTexts([s]).concat(marks.map(x => x.safe).filter(Boolean)) });
       return found.failed ? Object.assign(s, { issues: [UNCHECKED] }) : s;
     }
+    if (step === 'sudut' || step === 'cerita') q.best = await bestHooks(kind);
     if (step === 'sudut') {
       q.papers = Wr.paperHand(await library(false), q.idea || q.title, Date.now()); q.said = Su.said(q.voices, q);
       const r = await ask('carousel', Wr.anglePrompt(q), x => Wr.parseAngles(x, q), t0);
@@ -3665,6 +3708,7 @@ function createKonten(o) {
     kontenPics: pics, kontenPicGet: picGet, kontenPicAdd: picAdd, kontenPicUrl: picUrl, kontenPicSave: picSave, kontenPicRemove: picRemove, kontenRiset: riset, kontenSource: sourcePick,
     kontenPapers: papers, kontenPaperNew: paperNew, kontenPaperRemove: paperRemove, kontenPaperUse: paperUse,
     kontenVoice: voice, kontenVoiceAdd: voiceAdd, kontenVoiceSet: voiceSet, kontenVoiceRemove: voiceRemove,
+    kontenResult: resultGet, kontenResultSave: resultSave, kontenResultSkip: resultSkip,
     kontenAiWrite: aiWrite, kontenUnmark: unmark, kontenAiInfo: aiInfo, kontenAiAdd: thenInfo(k => engine().add(k)), kontenAiCheck: thenInfo(id => engine().recheck(keyId(id))), kontenAiRemove: thenInfo(id => engine().remove(keyId(id))),
     kontenAiModel: thenInfo((id, m) => engine().setModel(keyId(id), String(m || ''))), kontenAiStep: thenInfo(aiStep), kontenAiAuto: thenInfo(aiAuto), kontenStyleSave: styleSave,
     kontenPushSave: pushSave, kontenPushRemove: pushRemove, kontenPushTest: pushTest,
@@ -3756,7 +3800,51 @@ var KONTEN = (function () {
     var over = counts(p).filter(function (c) { return c.over; })[0];
     return over ? 'Caption ' + over.name + ' kepanjangan: ' + over.n + ' dari ' + over.max + '.' : '';
   }
-  return { NETS: NETS, ORDER: ORDER, STATUS: STATUS, STEPS: STEPS, PILLARS: PILLARS, KINDS: KINDS, TOPICS: TOPICS, MAX_MEDIA: MAX_MEDIA, text: text, tags: tags, length: length, counts: counts, notReady: notReady };
+
+  // ── Results (T-3956, T-3957): numbers the owner types, and what they say ──
+  /** What each network shows, in the order of the form. */
+  var COUNTS = { views: 'Tayangan', likes: 'Suka', comments: 'Komentar', saves: 'Simpan', shares: 'Bagikan', follows: 'Pengikut baru' };
+  var RESULT = { instagram: ['views', 'likes', 'comments', 'saves', 'shares', 'follows'], tiktok: ['views', 'likes', 'comments', 'saves', 'shares', 'follows'], threads: ['views', 'likes', 'comments', 'shares'] };
+  var ENOUGH = 5;      // posts before a comparison says anything
+  var CLEAR = 1.15;    // a smaller lead is called the same
+  /** A typed number: '1.234', '12,3 rb', '4.5K', '1,2 jt'. '' → null, not a number → NaN. */
+  function count(s) {
+    s = String(s == null ? '' : s).trim().toLowerCase().replace(/\s+/g, '');
+    if (!s) return null;
+    var m = /^(\d+(?:[.,]\d+)?)(rb|k|jt|m)$/.exec(s), n = m ? Math.round(Number(m[1].replace(',', '.')) * (m[2] === 'rb' || m[2] === 'k' ? 1e3 : 1e6)) : /^\d+$|^\d{1,3}(?:[.,]\d{3})+$/.test(s) ? Number(s.replace(/[.,]/g, '')) : NaN;
+    return n <= 2e9 ? n : NaN;
+  }
+  /** What people did that counts most, per view: saves and shares; on Threads (no saves) replies and shares. null = not filled in. */
+  function rate(x) {
+    var a = x.net === 'threads' ? x.comments : x.saves, b = x.shares;
+    return !(x.views > 0) || (a == null && b == null) ? null : ((a || 0) + (b || 0)) / x.views;
+  }
+  function median(l) { l = l.slice().sort(function (a, b) { return a - b; }); var n = l.length, h = n >> 1; return !n ? 0 : n % 2 ? l[h] : (l[h - 1] + l[h]) / 2; }
+  /**
+   * Each post against the owner's own middle post on the same network, then per group. list = [{id, title, hook, hookStyle, pillar, kind, rows}].
+   * → {n: posts with numbers, need, groups: {hook, pillar, kind: [{key, n, x}]}, best: [{id, title, hook, kind, x}]}; x = times the usual, null below `need` posts.
+   */
+  function works(list) {
+    var mid = {}, by = { hook: 'hookStyle', pillar: 'pillar', kind: 'kind' }, groups = {};
+    ORDER.forEach(function (k) { var l = []; list.forEach(function (p) { p.rows.forEach(function (x) { if (x.net === k && rate(x) != null) l.push(rate(x)); }); }); if (l.length >= ENOUGH) mid[k] = median(l); });
+    var all = list.filter(function (p) { return p.rows.some(function (x) { return rate(x) != null; }); }).map(function (p) {
+      var l = p.rows.filter(function (x) { return mid[x.net] > 0 && rate(x) != null; }).map(function (x) { return rate(x) / mid[x.net]; });
+      return { p: p, x: l.length ? l.reduce(function (a, b) { return a + b; }, 0) / l.length : null };
+    });
+    Object.keys(by).forEach(function (g) {
+      var m = {}; all.forEach(function (q) { var k = q.p[by[g]]; if (k) (m[k] = m[k] || []).push(q); });
+      groups[g] = Object.keys(m).map(function (k) { var l = m[k].filter(function (q) { return q.x != null; }); return { key: k, n: m[k].length, x: l.length >= ENOUGH ? median(l.map(function (q) { return q.x; })) : null }; })
+        .sort(function (a, b) { return (b.x == null ? -1 : b.x) - (a.x == null ? -1 : a.x) || b.n - a.n; });
+    });
+    return { n: all.length, need: ENOUGH, groups: groups, best: all.filter(function (q) { return q.x >= CLEAR; }).sort(function (a, b) { return b.x - a.x; }).map(function (q) { return { id: q.p.id, title: q.p.title, hook: q.p.hook, kind: q.p.kind, x: q.x }; }) };
+  }
+  /** The winner of a group, or why there is none: {key, over, x: times the runner-up, 0 = not countable} | {same: true} | {wait: true}. */
+  function winner(l) {
+    var ok = l.filter(function (g) { return g.x != null; });
+    if (ok.length < 2) return { wait: true };
+    return ok[0].x < ok[1].x * CLEAR ? { same: true } : { key: ok[0].key, over: ok[1].key, x: ok[1].x ? ok[0].x / ok[1].x : 0 };
+  }
+  return { COUNTS: COUNTS, RESULT: RESULT, ENOUGH: ENOUGH, count: count, rate: rate, works: works, winner: winner, NETS: NETS, ORDER: ORDER, STATUS: STATUS, STEPS: STEPS, PILLARS: PILLARS, KINDS: KINDS, TOPICS: TOPICS, MAX_MEDIA: MAX_MEDIA, text: text, tags: tags, length: length, counts: counts, notReady: notReady };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = KONTEN;
 
@@ -5041,10 +5129,12 @@ Balas: {"questions":["...","..."]}` };
 /** V5: how a cover may open. A blunt opinion needs something to stand on, a story only comes from the owner. */
 const HOOKS = { opini: 'opini jujur yang membalik dugaan orang ("Kardio tiap hari itu boros")', tanya: 'pertanyaan yang memang ditanyakan orang ("Gym 2x seminggu, cukup nggak?")', cerita: 'potongan kejadian nyata dari Jawaban coach ("Klienku nangis di squat rack")' };
 const hookStyles = p => ['opini', 'tanya', 'cerita'].filter(k => k === 'tanya' || (k === 'opini' ? picked(p).length > 0 || !isCoach(p) : !!String(p.answers || '').trim()));
+/** What already worked for the owner (T-3957): the way it opens may be copied, never the words or the facts. */
+const bestText = p => (p.best && p.best.length ? 'Hook penulis yang paling banyak disimpan dan dibagikan (lihat cara membukanya, jangan salin kalimat atau faktanya):\n' + p.best.map(x => '- ' + x).join('\n') + '\n' : '');
 /** p.papers = what may be used, p.said = the owner's own interview answers. */
 function anglePrompt(p) {
   return { system: sys(p, 'Kamu mencari sudut pandang untuk post ' + who(p) + '.'), json: true, maxTokens: 900, prompt: (p.idea || p.title ? 'Topik: ' + (p.idea || p.title) + '\n' : 'Topik bebas, pilih yang paling sering disalahpahami.\n') +
-    (p.papers.length ? 'Riset yang tersedia:\n' + p.papers.map((x, i) => (i + 1) + '. ' + x.answer).join('\n') + '\n' : '') + (p.said.length ? 'Yang pernah penulis katakan:\n' + p.said.map(x => '- ' + x).join('\n') + '\n' : '') + `
+    (p.papers.length ? 'Riset yang tersedia:\n' + p.papers.map((x, i) => (i + 1) + '. ' + x.answer).join('\n') + '\n' : '') + (p.said.length ? 'Yang pernah penulis katakan:\n' + p.said.map(x => '- ' + x).join('\n') + '\n' : '') + bestText(p) + `
 Tulis 3 sudut yang benar-benar berbeda. Setiap sudut membalik satu dugaan orang, bukan tips umum.
 - dugaan: yang orang kira, maksimal 10 kata.
 - sudut: pendapat penulis, satu kalimat, mulai dengan "Menurutku", maksimal 20 kata.
@@ -5064,7 +5154,7 @@ function paperHand(list, idea, seed) {
 }
 function storyPrompt(p) {
   const ok = hookStyles(p), th = p.what === 'threads';
-  return { system: sys(p, 'Kamu menyusun alur post ' + who(p) + ' sebelum ditulis.'), json: true, maxTokens: 900, prompt: about(p) + `
+  return { system: sys(p, 'Kamu menyusun alur post ' + who(p) + ' sebelum ditulis.'), json: true, maxTokens: 900, prompt: about(p) + '\n' + bestText(p) + `
 Tulis dulu alurnya dalam TEPAT 3 kalimat biasa, seperti menjelaskan ke teman:
 1. yang orang kira, 2. yang sebenarnya, 3. yang sebaiknya dilakukan.
 Kalimat 2 harus menjawab kalimat 1, kalimat 3 harus lahir dari kalimat 2. Satu topik saja. Maksimal 18 kata per kalimat.
@@ -5074,7 +5164,7 @@ Balas: {"alur":["...","...","..."],"hook":[{"gaya":"tanya","teks":"..."}]}` };
 }
 /** → {story, hooks: [{style, text}]}. A style that may not be used, a number nobody gave and a hook that is too long are left out. */
 function parseStory(text, p) {
-  const j = parseJson(text), story = (j && Array.isArray(j.alur) ? j.alur : []).map(x => clip(x, 200).replace(/^\d[.)]\s*/, '')).filter(Boolean).slice(0, 3), ok = hookStyles(p), max = p.what === 'threads' ? 14 : TITLE_WORDS, seen = {}, own = [p.answers, p.notes, p.idea, p.title].filter(Boolean).join('\n') + (isCoach(p) ? '' : '\n' + PRODUCT);
+  const j = parseJson(text), story = (j && Array.isArray(j.alur) ? j.alur : []).map(x => clip(x, 200).replace(/^\d[.)]\s*/, '')).filter(Boolean).slice(0, 3), ok = hookStyles(p), max = p.what === 'threads' ? 14 : TITLE_WORDS, seen = Object.fromEntries((p.best || []).map(x => [Su.flat(x), 1])), own = [p.answers, p.notes, p.idea, p.title].filter(Boolean).join('\n') + (isCoach(p) ? '' : '\n' + PRODUCT);
   const hooks = (j && Array.isArray(j.hook) ? j.hook : []).map(x => ({ style: x && x.gaya, text: calm(clip(x && x.teks, 90)).replace(/^["“]|["”]$/g, '') }))
     .filter(x => x.text && ok.indexOf(x.style) > -1 && wordsIn(x.text) <= max && !seen[Su.flat(x.text)] && (seen[Su.flat(x.text)] = 1) && !Rs.unsupported(x.text, picked(p), own).length).slice(0, 3);
   return story.length === 3 && hooks.length ? { story: story.join('\n'), hooks } : null;

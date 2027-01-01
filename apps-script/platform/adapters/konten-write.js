@@ -114,10 +114,12 @@ Balas: {"questions":["...","..."]}` };
 /** V5: how a cover may open. A blunt opinion needs something to stand on, a story only comes from the owner. */
 const HOOKS = { opini: 'opini jujur yang membalik dugaan orang ("Kardio tiap hari itu boros")', tanya: 'pertanyaan yang memang ditanyakan orang ("Gym 2x seminggu, cukup nggak?")', cerita: 'potongan kejadian nyata dari Jawaban coach ("Klienku nangis di squat rack")' };
 const hookStyles = p => ['opini', 'tanya', 'cerita'].filter(k => k === 'tanya' || (k === 'opini' ? picked(p).length > 0 || !isCoach(p) : !!String(p.answers || '').trim()));
+/** What already worked for the owner (T-3957): the way it opens may be copied, never the words or the facts. */
+const bestText = p => (p.best && p.best.length ? 'Hook penulis yang paling banyak disimpan dan dibagikan (lihat cara membukanya, jangan salin kalimat atau faktanya):\n' + p.best.map(x => '- ' + x).join('\n') + '\n' : '');
 /** p.papers = what may be used, p.said = the owner's own interview answers. */
 function anglePrompt(p) {
   return { system: sys(p, 'Kamu mencari sudut pandang untuk post ' + who(p) + '.'), json: true, maxTokens: 900, prompt: (p.idea || p.title ? 'Topik: ' + (p.idea || p.title) + '\n' : 'Topik bebas, pilih yang paling sering disalahpahami.\n') +
-    (p.papers.length ? 'Riset yang tersedia:\n' + p.papers.map((x, i) => (i + 1) + '. ' + x.answer).join('\n') + '\n' : '') + (p.said.length ? 'Yang pernah penulis katakan:\n' + p.said.map(x => '- ' + x).join('\n') + '\n' : '') + `
+    (p.papers.length ? 'Riset yang tersedia:\n' + p.papers.map((x, i) => (i + 1) + '. ' + x.answer).join('\n') + '\n' : '') + (p.said.length ? 'Yang pernah penulis katakan:\n' + p.said.map(x => '- ' + x).join('\n') + '\n' : '') + bestText(p) + `
 Tulis 3 sudut yang benar-benar berbeda. Setiap sudut membalik satu dugaan orang, bukan tips umum.
 - dugaan: yang orang kira, maksimal 10 kata.
 - sudut: pendapat penulis, satu kalimat, mulai dengan "Menurutku", maksimal 20 kata.
@@ -137,7 +139,7 @@ function paperHand(list, idea, seed) {
 }
 function storyPrompt(p) {
   const ok = hookStyles(p), th = p.what === 'threads';
-  return { system: sys(p, 'Kamu menyusun alur post ' + who(p) + ' sebelum ditulis.'), json: true, maxTokens: 900, prompt: about(p) + `
+  return { system: sys(p, 'Kamu menyusun alur post ' + who(p) + ' sebelum ditulis.'), json: true, maxTokens: 900, prompt: about(p) + '\n' + bestText(p) + `
 Tulis dulu alurnya dalam TEPAT 3 kalimat biasa, seperti menjelaskan ke teman:
 1. yang orang kira, 2. yang sebenarnya, 3. yang sebaiknya dilakukan.
 Kalimat 2 harus menjawab kalimat 1, kalimat 3 harus lahir dari kalimat 2. Satu topik saja. Maksimal 18 kata per kalimat.
@@ -147,7 +149,7 @@ Balas: {"alur":["...","...","..."],"hook":[{"gaya":"tanya","teks":"..."}]}` };
 }
 /** → {story, hooks: [{style, text}]}. A style that may not be used, a number nobody gave and a hook that is too long are left out. */
 function parseStory(text, p) {
-  const j = parseJson(text), story = (j && Array.isArray(j.alur) ? j.alur : []).map(x => clip(x, 200).replace(/^\d[.)]\s*/, '')).filter(Boolean).slice(0, 3), ok = hookStyles(p), max = p.what === 'threads' ? 14 : TITLE_WORDS, seen = {}, own = [p.answers, p.notes, p.idea, p.title].filter(Boolean).join('\n') + (isCoach(p) ? '' : '\n' + PRODUCT);
+  const j = parseJson(text), story = (j && Array.isArray(j.alur) ? j.alur : []).map(x => clip(x, 200).replace(/^\d[.)]\s*/, '')).filter(Boolean).slice(0, 3), ok = hookStyles(p), max = p.what === 'threads' ? 14 : TITLE_WORDS, seen = Object.fromEntries((p.best || []).map(x => [Su.flat(x), 1])), own = [p.answers, p.notes, p.idea, p.title].filter(Boolean).join('\n') + (isCoach(p) ? '' : '\n' + PRODUCT);
   const hooks = (j && Array.isArray(j.hook) ? j.hook : []).map(x => ({ style: x && x.gaya, text: calm(clip(x && x.teks, 90)).replace(/^["“]|["”]$/g, '') }))
     .filter(x => x.text && ok.indexOf(x.style) > -1 && wordsIn(x.text) <= max && !seen[Su.flat(x.text)] && (seen[Su.flat(x.text)] = 1) && !Rs.unsupported(x.text, picked(p), own).length).slice(0, 3);
   return story.length === 3 && hooks.length ? { story: story.join('\n'), hooks } : null;

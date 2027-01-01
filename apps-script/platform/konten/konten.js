@@ -37,7 +37,7 @@
     bell: 'M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0', logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9', bulb: 'M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-.7.6-1 1.2-1 2H9c0-.8-.3-1.4-1-2',
     spark: 'M11 3l1.9 5.6L18.5 10.5l-5.6 1.9L11 18l-1.9-5.6L3.5 10.5l5.6-1.9zM19 15.5v5M16.5 18h5', key: 'M15.5 3.5a5 5 0 1 1-4 8L4 19v2h4v-3h2.5l2-2.5M16 8h.01', phone: 'M7 2.5h10v19H7zM11 18.5h2',
     up: 'M12 19V5M6 11l6-6 6 6', cut: 'M8.6 8.6 20 20M8.6 15.4 20 4M6 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5M6 15.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5',
-    dn: 'M12 5v14M6 13l6 6 6-6',
+    dn: 'M12 5v14M6 13l6 6 6-6', chart: 'M4 20h16M7 20v-7M12 20V5M17 20v-10',
     dumb: 'M6.5 6v12M3.5 9v6M17.5 6v12M20.5 9v6M6.5 12h11',
     edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z', cloud: 'M17.5 19H7a5 5 0 1 1 1.2-9.8A6 6 0 0 1 20 11a4 4 0 0 1-2.5 8M12 11v4M12 17.5h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', upload: 'M12 15V3M7 8l5-5 5 5M4 21h16', paste: 'M8 4H5v17h14V4h-3M9 2h6v4H9zM12 10v7M9 14l3 3 3-3', smile: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01',
   };
@@ -97,7 +97,7 @@
     if (!p.up) p.up = [];
     return p;
   }
-  function remember() { if (S.posts && S.role) put(KC, JSON.stringify({ role: S.role, from: S.from, pushKey: S.pushKey, ai: S.ai, nama: S.nama, posts: S.posts.filter(function (p) { return p.id; }).map(function (p) { return Object.assign({}, p, { up: [], busy: undefined }); }) })) || put(KC, ''); }
+  function remember() { if (S.posts && S.role) put(KC, JSON.stringify({ role: S.role, from: S.from, pushKey: S.pushKey, ai: S.ai, nama: S.nama, hasil: S.hasil, posts: S.posts.filter(function (p) { return p.id; }).map(function (p) { return Object.assign({}, p, { up: [], busy: undefined }); }) })) || put(KC, ''); }
 
   // ── Server ─────────────────────────────────────────────────────────────────────────────────────────────────────
   function tok() { return get(KEY); }
@@ -119,7 +119,7 @@
   function load() {
     if (loading) return loading;
     loading = call('kontenBoot').then(function (d) {
-      S.role = d.role; S.from = d.from; S.pushKey = d.pushKey; S.ai = d.ai || []; S.nama = d.nama || ''; S.err = ''; S.months = {}; loadedAt = Date.now();
+      S.role = d.role; S.from = d.from; S.pushKey = d.pushKey; S.ai = d.ai || []; S.nama = d.nama || ''; S.hasil = d.hasil || null; S.err = ''; S.months = {}; loadedAt = Date.now();
       take(d.posts, true); remember();
     }, function (e) { S.err = e.message; if (S.posts) toast(e.message, 'bad'); }).then(function () { loading = null; render(); });
     return loading;
@@ -259,8 +259,8 @@
     var later = open.filter(function (p) { return p !== next && p.day && p.day >= end; }).slice(0, 6), ideas = open.filter(function (p) { return !p.day; });
     var done = all.filter(function (p) { return p.status === 'terbit'; }).reverse().slice(0, 4);
     var remind = owner() && px.known && !px.on ? '<div class="card" style="margin-top:12px"><div class="row">' + tile('bell') + '<span class="grow t">Ingatkan saat waktunya posting</span>' + sw(px.on, 'push', 'Pengingat waktunya posting', px.busy ? ' disabled' : '') + '</div></div>' : '';
-    return '<div class="cols"><div class="col">' + hero + remind + (old.length ? h2('Terlambat') + list(old) : '') + (check.length ? h2('Perlu cek') + list(check) : '') + weekHtml('Minggu ini', all, mon, next, old) + weekHtml('Minggu depan', all, nextMon, next, old) + (later.length ? h2('Nanti') + list(later) : '') + '</div>' +
-      '<div class="col">' + h2('Ide') + '<div class="card">' + ideas.map(function (p) { return row(p); }).join('') + '<button type="button" class="row" data-act="new" data-day="">' + tile('plus') + '<span class="grow t">Tulis ide</span></button></div>' + (done.length ? h2('Sudah terbit') + list(done) : '') + '</div></div>';
+    return '<div class="cols"><div class="col">' + hero + remind + (old.length ? h2('Terlambat') + list(old) : '') + (check.length ? h2('Perlu cek') + list(check) : '') + hsDue() + weekHtml('Minggu ini', all, mon, next, old) + weekHtml('Minggu depan', all, nextMon, next, old) + (later.length ? h2('Nanti') + list(later) : '') + '</div>' +
+      '<div class="col">' + h2('Ide') + '<div class="card">' + ideas.map(function (p) { return row(p); }).join('') + '<button type="button" class="row" data-act="new" data-day="">' + tile('plus') + '<span class="grow t">Tulis ide</span></button></div>' + hsHome() + (done.length ? h2('Sudah terbit') + list(done) : '') + '</div></div>';
   }
   /** The owner's rhythm (rules.js KINDS): what a week still misses, and a good free day for it. */
   function weekGap(all, mon) { var end = dayAdd(mon, 7), out = []; Object.keys(R.KINDS).forEach(function (k) { var n = R.KINDS[k][1] - all.filter(function (p) { return p.day >= mon && p.day < end && kindOf(p) === k; }).length; while (n-- > 0) out.push(k); }); return out; }
@@ -377,7 +377,8 @@
   function drawStatus() {
     var steps = R.STEPS.filter(function (s) { return owner() || s !== 'terbit' || E.d.status === 'terbit'; });
     $('e-status').innerHTML = seg('status', steps.map(function (s) { return [s, R.STATUS[s]]; }), E.d.status, 'Status') +
-      (owner() && E.p.id && E.p.status === 'siap' && E.d.status === 'siap' && !E.p.approved ? '<button type="button" class="btn primary wide" style="margin-top:12px" data-act="approve">Setujui</button>' : '');
+      (owner() && E.p.id && E.p.status === 'siap' && E.d.status === 'siap' && !E.p.approved ? '<button type="button" class="btn primary wide" style="margin-top:12px" data-act="approve">Setujui</button>' : '') +
+      (owner() && E.p.id && E.p.status === 'terbit' && E.d.status === 'terbit' ? '<div class="card" style="margin-top:12px"><button type="button" class="row" data-act="hs-open" data-k="' + esc(E.p.key) + '">' + icon('chart', 20) + '<span class="grow t6">Hasil post</span>' + chev() + '</button></div>' : '');
   }
   function picBox(m, i) { return '<button type="button" data-act="pic" data-id="' + esc(m.id) + '" aria-label="Gambar ' + (i + 1) + '"><img alt="" data-img="' + esc(m.id) + '"' + (m.thumb ? ' src="' + esc(m.thumb) + '"' : '') + '><span class="no">' + (i + 1) + '</span>' + ((m.cek || []).length ? '<span class="cek">Tanpa riset</span>' : '') + '</button>'; }
   function drawPics() {
@@ -554,7 +555,7 @@
         (p.reply && p.networks.indexOf('threads') !== -1 ? h2('Balasan pertama', 'balas') + '<div class="card"><div class="capt">' + esc(p.reply) + '</div><button type="button" class="row" data-act="g-reply">' + icon('copy', 20) + '<span class="grow t6">Salin balasan</span></button></div>' : '') +
         (p.notes ? h2('Catatan') + '<div class="card"><div class="capt">' + esc(p.notes) + '</div></div>' : '') +
         '<div class="card" style="margin-top:12px">' + (txt ? '<button type="button" class="row" data-act="g-copy">' + icon('copy', 20) + '<span class="grow t6">Salin caption saja</span></button>' : '') + (wait ? '<button type="button" class="row" data-act="g-save">' + icon('down', 20) + '<span class="grow t6">Simpan gambar</span></button><button type="button" class="row" data-act="g-story" id="g-story" hidden><img class="story-t" alt=""><span class="grow t6">Bagikan ke Story</span></button>' : '') +
-        p.networks.map(function (k) { return '<a class="row" style="text-decoration:none" href="' + R.NETS[k].app + '" target="_blank" rel="noopener noreferrer">' + icon('open', 20) + '<span class="grow t6">Buka ' + R.NETS[k].name + '</span></a>'; }).join('') + '</div></div>',
+        p.networks.map(function (k) { return '<a class="row" style="text-decoration:none" href="' + R.NETS[k].app + '" target="_blank" rel="noopener noreferrer">' + icon('open', 20) + '<span class="grow"><span class="t6">Buka ' + R.NETS[k].name + '</span>' + (k === 'threads' ? '<span class="sub">Balas komentar yang masuk</span>' : '') + '</span></a>'; }).join('') + '</div></div>',
       foot: (can ? '<button type="button" class="btn ghost" data-act="g-done">Tandai terbit</button>' : '') + '<button type="button" class="btn primary" data-act="g-share" id="g-share"' + (wait ? ' disabled' : '') + '>' + (wait ? 'Menyiapkan…' : 'Salin caption') + '</button>' });
     if (!wait) return;
     var name = fname(p), g = G;
@@ -986,6 +987,7 @@
     if (a.indexOf('rs-') === 0 && rsClick(a, el, k, val)) return;
     if (a.indexOf('v-') === 0 && voClick(a, el, k, val)) return;
     if (a.indexOf('al-') === 0 && alClick(a, el, val)) return;
+    if (a.indexOf('hs-') === 0 && hsClick(a, el, k)) return;
     if (a.indexOf('cek-') === 0 && cekClick(a, el)) return;
     switch (a) {
       case 'tab': go(el.getAttribute('data-tab')); break;
@@ -1124,13 +1126,14 @@
 /*__RISET__*/
 /*__SUARA__*/
 /*__ALUR__*/
+/*__HASIL__*/
 /*__SERET__*/
   // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────────
   readBuka(location.href);
   history.replaceState({ tab: 'home', d: 0 }, '', location.pathname);
   show();
   if (tok()) {
-    try { var c = JSON.parse(get(KC) || 'null'); if (c && c.role) { S.role = c.role; S.from = c.from; S.pushKey = c.pushKey; S.ai = c.ai || []; S.nama = c.nama || ''; S.posts = c.posts; } } catch (e) { S.posts = null; }
+    try { var c = JSON.parse(get(KC) || 'null'); if (c && c.role) { S.role = c.role; S.from = c.from; S.pushKey = c.pushKey; S.ai = c.ai || []; S.nama = c.nama || ''; S.hasil = c.hasil || null; S.posts = c.posts; } } catch (e) { S.posts = null; }
     Object.keys(Q).forEach(function (k) { var o = Q[k], p = byKey(k); if (!p) { p = Object.assign(blank(), { key: k }); S.posts = (S.posts || []).concat(p); } TEXT.forEach(function (x) { p[x] = o[x]; }); });
     render(); flush(); load().then(openWanted);
   }

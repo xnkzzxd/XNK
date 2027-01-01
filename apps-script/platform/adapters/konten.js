@@ -20,7 +20,7 @@ const MAX_BODY = 9000000, MAX_FILE = 4 * 1024 * 1024, MAX_TEXT = 40000;
 const LATE_MS = 3 * 3600e3;             // a reminder that could not be sent on time still goes out within 3 hours
 const OWNER_ONLY = ['kontenApprove', 'kontenDelete', 'kontenPushSave', 'kontenPushRemove', 'kontenPushTest', 'kontenScreenRemove',
   'kontenAiInfo', 'kontenAiAdd', 'kontenAiCheck', 'kontenAiRemove', 'kontenAiModel', 'kontenAiStep', 'kontenAiAuto', 'kontenStyleSave', 'kontenPicRemove', 'kontenPicSave', 'kontenPaperRemove',
-  'kontenVoice', 'kontenVoiceAdd', 'kontenVoiceSet', 'kontenVoiceRemove', 'kontenUnmark'];
+  'kontenVoice', 'kontenVoiceAdd', 'kontenVoiceSet', 'kontenVoiceRemove', 'kontenUnmark', 'kontenResult', 'kontenResultSave', 'kontenResultSkip'];
 const BIG = ['kontenMediaAdd', 'kontenScreenAdd', 'kontenPicAdd'];   // calls that carry a picture
 const MAX_SCREENS = 120, MAX_PICS = 200, MAX_PAPERS = 600, MAX_SOURCES = 6, MAX_VOICE = 400, MAX_LESSONS = 60, AI_PER_HOUR = 150, MAX_WEB = 12 * 1024 * 1024;
 const HOST_OK = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
@@ -197,9 +197,51 @@ function createKonten(o) {
   async function boot(role) {
     const from = wib(now() - 62 * 864e5).slice(0, 8) + '01';
     const rows = await sql`select ${cols(sql)} from hq_content c where day = '' or day >= ${from} order by day, time, id`;
-    const [ai, coach] = await Promise.all([readySteps(), setting('style_coach')]);
-    return { role, now: wib(now()), from, posts: rows.map(post), pushKey: role === 'owner' ? pushKey : '', ai, nama: Wr.cleanStyle(coach).nama };
+    const [ai, coach, hasil] = await Promise.all([readySteps(), setting('style_coach'), role === 'owner' ? results() : null]);
+    return { role, now: wib(now()), from, posts: rows.map(post), pushKey: role === 'owner' ? pushKey : '', ai, nama: Wr.cleanStyle(coach).nama, hasil };
   }
+  // ── Results (T-3956, T-3957): typed by the owner, compared with the owner's own posts only ──
+  const RESULT_COLS = Object.keys(R.COUNTS), DUE_FROM = 30 * 864e5, DUE_AFTER = 7 * 864e5;
+  /** {due: posts that wait for their numbers, works: konten/rules.js works()}. A cover title stands in for the hook of an older post. */
+  async function results() {
+    const [due, rows] = await Promise.all([
+      sql`select id from hq_content c where status = 'terbit' and not no_result and networks <> '' and posted_at <= ${new Date(now() - DUE_AFTER)} and posted_at > ${new Date(now() - DUE_FROM)}
+        and not exists (select 1 from hq_content_results r where r.post_id = c.id) order by posted_at desc, id desc`,
+      sql`select c.id, c.title, c.hook, c.hook_style, c.pillar, c.kind, (select m.design->>'title' from hq_content_media m where m.content_id = c.id order by m.pos, m.created_at limit 1) as cover, json_agg(r.*) as rows
+        from hq_content_results r join hq_content c on c.id = r.post_id where c.status = 'terbit' group by c.id order by c.id desc limit 400`]);
+    const w = R.works(rows.map(r => ({ id: Number(r.id), title: r.title, hook: clip(r.hook || r.cover, 120).replace(/\s+/g, ' '), hookStyle: r.hook_style, pillar: r.pillar, kind: r.kind, rows: r.rows })));
+    return { due: due.map(r => Number(r.id)), works: Object.assign(w, { best: w.best.slice(0, 10) }) };
+  }
+  /** The numbers of one post: {instagram: {views, …}, …}. */
+  async function resultGet(role, id) {
+    const out = {};
+    for (const r of await sql`select * from hq_content_results where post_id = ${need(id)}`) { out[r.net] = {}; for (const k of R.RESULT[r.net]) out[r.net][k] = r[k]; }
+    return { rows: out };
+  }
+  /** q = {instagram: {views: '12,3 rb', likes: '', …}}. A network left empty is not stored. */
+  async function resultSave(role, id, q) {
+    q = q && typeof q === 'object' ? q : {};
+    await sql.begin(async (tx) => {
+      const p = await lock(tx, role, id), rows = [];
+      if (p.status !== 'terbit') throw new Error('Hasil diisi setelah post terbit.');
+      for (const net of R.ORDER) {
+        if (!q[net] || typeof q[net] !== 'object') continue;
+        const row = { post_id: p.id, net, at: new Date(now()) }; for (const k of RESULT_COLS) row[k] = R.RESULT[net].indexOf(k) > -1 ? R.count(q[net][k]) : null;
+        if (RESULT_COLS.some(k => Number.isNaN(row[k]))) throw new Error(R.NETS[net].name + ': isi dengan angka saja.');
+        if (RESULT_COLS.every(k => row[k] === null)) continue;
+        if (!row.views) throw new Error(R.NETS[net].name + ': isi juga tayangannya.');
+        rows.push(row);
+      }
+      if (!rows.length) throw new Error('Isi dulu minimal satu jaringan.');
+      await tx`delete from hq_content_results where post_id = ${p.id}`;
+      await tx`insert into hq_content_results ${tx(rows, 'post_id', 'net', 'at', ...RESULT_COLS)}`;
+    });
+    return results();
+  }
+  async function resultSkip(role, id) { await sql`update hq_content set no_result = true where id = ${need(id)}`; return results(); }
+  /** Hooks that did better than usual, for the AI to look at. Only the same kind of post. */
+  const bestHooks = async kind => (await results()).works.best.filter(x => x.kind === kind && x.hook).slice(0, 3).map(x => x.hook);
+
   /** Steps with a key that works: what the page may offer. */
   async function readySteps() {
     if (!o.ai || !o.ai.encKey) return [];
@@ -467,6 +509,7 @@ function createKonten(o) {
       Wr.putMarks([s], marks); await wrote(p.id, { slides: Su.slideTexts([s]).concat(marks.map(x => x.safe).filter(Boolean)) });
       return found.failed ? Object.assign(s, { issues: [UNCHECKED] }) : s;
     }
+    if (step === 'sudut' || step === 'cerita') q.best = await bestHooks(kind);
     if (step === 'sudut') {
       q.papers = Wr.paperHand(await library(false), q.idea || q.title, Date.now()); q.said = Su.said(q.voices, q);
       const r = await ask('carousel', Wr.anglePrompt(q), x => Wr.parseAngles(x, q), t0);
@@ -767,6 +810,7 @@ function createKonten(o) {
     kontenPics: pics, kontenPicGet: picGet, kontenPicAdd: picAdd, kontenPicUrl: picUrl, kontenPicSave: picSave, kontenPicRemove: picRemove, kontenRiset: riset, kontenSource: sourcePick,
     kontenPapers: papers, kontenPaperNew: paperNew, kontenPaperRemove: paperRemove, kontenPaperUse: paperUse,
     kontenVoice: voice, kontenVoiceAdd: voiceAdd, kontenVoiceSet: voiceSet, kontenVoiceRemove: voiceRemove,
+    kontenResult: resultGet, kontenResultSave: resultSave, kontenResultSkip: resultSkip,
     kontenAiWrite: aiWrite, kontenUnmark: unmark, kontenAiInfo: aiInfo, kontenAiAdd: thenInfo(k => engine().add(k)), kontenAiCheck: thenInfo(id => engine().recheck(keyId(id))), kontenAiRemove: thenInfo(id => engine().remove(keyId(id))),
     kontenAiModel: thenInfo((id, m) => engine().setModel(keyId(id), String(m || ''))), kontenAiStep: thenInfo(aiStep), kontenAiAuto: thenInfo(aiAuto), kontenStyleSave: styleSave,
     kontenPushSave: pushSave, kontenPushRemove: pushRemove, kontenPushTest: pushTest,

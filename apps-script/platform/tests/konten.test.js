@@ -38,10 +38,25 @@ test('rules: what each network counts, and when a post can be Siap', () => {
   assert.equal(Object.values(K.PILLARS).reduce((n, x) => n + x[1], 0), 100);
 });
 
+test('results: typed numbers, what counts per view, and a comparison only with enough posts', () => {
+  assert.deepEqual(['', '0', '1.234', '1,234,567', '12,3 rb', '4.5K', '1,2jt', ' 980 '].map(K.count), [null, 0, 1234, 1234567, 12300, 4500, 1200000, 980]);
+  for (const x of ['abc', '12.5', '-3', '1.23.4', '9999jt']) assert.ok(Number.isNaN(K.count(x)), x);
+  assert.equal(K.rate({ net: 'instagram', views: 100, saves: 3, shares: null }), .03); assert.equal(K.rate({ net: 'instagram', views: 100, saves: null, shares: null }), null);
+  assert.equal(K.rate({ net: 'threads', views: 100, comments: 4, shares: 1 }), .05);
+  const P = (id, hookStyle, saves, kind) => ({ id, title: 'P' + id, hook: 'H' + id, hookStyle, pillar: '', kind: kind || 'coach', rows: [{ net: 'instagram', views: 1000, saves, shares: 0 }] });
+  const few = K.works([1, 2, 3, 4].map(i => P(i, 'tanya', 10 * i)));
+  assert.deepEqual([few.n, few.groups.hook, few.best], [4, [{ key: 'tanya', n: 4, x: null }], []], 'four posts say nothing yet');
+  const w = K.works([10, 10, 10, 10, 10].map((s, i) => P(i, 'opini', s)).concat([30, 30, 30, 30, 30].map((s, i) => P(10 + i, 'tanya', s)), [P(20, 'cerita', 900)]));
+  assert.deepEqual(w.groups.hook.map(g => [g.key, g.n, g.x && Number(g.x.toFixed(2))]), [['tanya', 5, 1], ['opini', 5, .33], ['cerita', 1, null]], 'one lucky post is no group');
+  assert.deepEqual(w.groups.pillar, []); assert.equal(w.best[0].id, 20);
+  const top = K.winner(w.groups.hook); assert.deepEqual([top.key, top.over, Math.round(top.x * 100)], ['tanya', 'opini', 300]); assert.deepEqual(K.winner(w.groups.kind), { wait: true }); assert.deepEqual(K.winner([{ key: 'a', x: 1.1 }, { key: 'b', x: 1 }]), { same: true });
+  assert.deepEqual(K.works([]), { n: 0, need: 5, groups: { hook: [], pillar: [], kind: [] }, best: [] });
+});
+
 test('the server reads only its own tables and the login keys', () => {
   const js = read('adapters', 'konten.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   const tables = [...new Set((js.match(/\b(?:from|into|update|join)\s+([a-z_]+)/g) || []).map(s => s.split(/\s+/)[1]))].filter(t => t !== 'set').sort();
-  assert.deepEqual(tables, ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_papers', 'hq_content_pictures', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs', 'hq_content_voice', 'hq_settings']);
+  assert.deepEqual(tables, ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_papers', 'hq_content_pictures', 'hq_content_results', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs', 'hq_content_voice', 'hq_settings']);
   assert.ok(!/select \* from hq_settings|select key, value from hq_settings`/.test(js), 'only named keys');
   const idx = read('worker', 'index.ts');
   assert.match(idx, /=== 'konten'\) return kontenRoute\(req\)/);
@@ -72,7 +87,7 @@ else {
     await sql.unsafe('create schema if not exists ' + SCH);
     await applySql(sql, 'set search_path to ' + SCH + ';\n' + [read('adapters', 'schema.sql'), read('adapters', 'hq.sql'), read('adapters', 'konten.sql'), read('adapters', 'konten.sql')].join('\n'));
     await sql.unsafe('update ' + SCH + '.hq_content_ai_steps set main_key = null, backup_key = null, manual = false');
-    for (const t of ['hq_content_ai_usage', 'hq_content_ai_keys', 'hq_content_screens', 'hq_content_pictures', 'hq_content_papers', 'hq_content_settings', 'hq_content_voice', 'hq_content_media', 'hq_content', 'hq_content_subs', 'hq_settings']) await sql.unsafe('delete from ' + SCH + '.' + t);
+    for (const t of ['hq_content_ai_usage', 'hq_content_ai_keys', 'hq_content_screens', 'hq_content_pictures', 'hq_content_papers', 'hq_content_settings', 'hq_content_voice', 'hq_content_results', 'hq_content_media', 'hq_content', 'hq_content_subs', 'hq_settings']) await sql.unsafe('delete from ' + SCH + '.' + t);
     let t = at('2026-12-23', '10:00'), answer = 'ok';
     const clock = { set: (x) => { t = x; } }, sent = [], files = createMemoryFiles({ now: () => t });
     const P = pure(fs.readFileSync(path.join(__dirname, '..', '..', 'xnk-pusat', 'src', 'Pusat.gs'), 'utf8'));
@@ -509,9 +524,30 @@ else {
     await owner('kontenDelete', s.id); assert.ok((await edits()).some(x => /ketik sendiri/.test(x[1])), 'the lesson outlives its post');
   });
 
+  test('results: asked after a week, typed by the owner, compared, and the best hooks go to the AI', async () => {
+    const asked = [], ai = fakeAi({ [GEM(1)]: { tier: 'paid' } }, b => { if (!/menyusun alur/.test(b)) return null; asked.push(b); return '{"alur":["Satu dua tiga.","Empat lima enam.","Tujuh delapan."],"hook":[{"gaya":"tanya","teks":"Hook nomor 9?"},{"gaya":"tanya","teks":"Cukup nggak segini?"}]}'; });
+    const { owner, helper, raw, clock } = await setup({ ai }); await owner('kontenAiAdd', GEM(1));
+    const made = []; for (let i = 0; i < 10; i++) made.push(await owner('kontenSave', Object.assign({}, POST, { cid: 'r' + i, title: 'Hasil ' + i, status: 'terbit', kind: 'coach', hook: 'Hook nomor ' + i + '?', hookStyle: i < 5 ? 'opini' : 'tanya' })));
+    const draft = await owner('kontenSave', Object.assign({}, POST, { cid: 'rd' }));
+    assert.deepEqual((await owner('kontenBoot')).hasil.due, [], 'not on the day itself');
+    clock.set(at('2026-12-30', '10:01')); assert.equal((await owner('kontenBoot')).hasil.due.length, 10); assert.equal((await helper('kontenBoot')).hasil, null);
+    for (const fn of ['kontenResult', 'kontenResultSave', 'kontenResultSkip']) assert.match((await raw(fn, helper.tok, made[0].id, {})).error, /Hanya pemilik/);
+    await assert.rejects(owner('kontenResultSave', draft.id, { instagram: { views: '10' } }), /setelah post terbit/);
+    await assert.rejects(owner('kontenResultSave', made[0].id, { instagram: { views: 'banyak' } }), /angka saja/); await assert.rejects(owner('kontenResultSave', made[0].id, { instagram: { saves: '3' } }), /tayangannya/); await assert.rejects(owner('kontenResultSave', made[0].id, {}), /minimal satu/);
+    assert.equal((await owner('kontenResultSkip', made[0].id)).due.length, 9, 'skipped: not asked again');
+    await owner('kontenResultSave', made[0].id, { instagram: { views: '1.000', saves: '10', likes: '' }, tiktok: { views: '' }, lain: { views: '5' } });
+    assert.deepEqual((await owner('kontenResult', made[0].id)).rows, { instagram: { views: 1000, likes: null, comments: null, saves: 10, shares: null, follows: null } });
+    let h; for (let i = 1; i < 10; i++) h = await owner('kontenResultSave', made[i].id, { instagram: { views: '1000', saves: String(i < 5 ? 10 : i === 9 ? 90 : 30) } });
+    assert.deepEqual([h.due, h.works.n], [[], 10]); assert.deepEqual(h.works.groups.hook.map(g => [g.key, g.x]), [['tanya', 1.5], ['opini', .5]]); assert.equal(h.works.best[0].hook, 'Hook nomor 9?');
+    const s = await owner('kontenAiWrite', 'cerita', { kind: 'coach', idea: 'latihan' }); assert.match(asked[0], /paling banyak disimpan dan dibagikan[\s\S]*Hook nomor 9\?/); assert.deepEqual(s.hooks.map(x => x.text), ['Cukup nggak segini?'], 'an old hook is not offered again');
+    await owner('kontenAiWrite', 'cerita', { kind: 'xnk', idea: 'jadwal' }); assert.ok(!/paling banyak disimpan/.test(asked[1]), 'only hooks of the same kind of post');
+    await owner('kontenStatus', made[9].id, 'draf'); assert.equal((await owner('kontenBoot')).hasil.works.n, 9); await owner('kontenDelete', made[9].id);
+    clock.set(at('2027-02-20', '10:00')); assert.deepEqual((await owner('kontenBoot')).hasil.due, [], 'old posts are not asked for');
+  });
+
   test('tables: row level security on, nothing granted to anon', async () => {
     await setup();
     const r = await sql`select relname, relrowsecurity from pg_class where relname like 'hq_content%' and relkind = 'r' and relnamespace = ${SCH}::regnamespace order by relname`;
-    assert.deepEqual(r.map(x => [x.relname, x.relrowsecurity]), ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_papers', 'hq_content_pictures', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs', 'hq_content_voice'].map(t => [t, true]));
+    assert.deepEqual(r.map(x => [x.relname, x.relrowsecurity]), ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_papers', 'hq_content_pictures', 'hq_content_results', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs', 'hq_content_voice'].map(t => [t, true]));
   });
 }
