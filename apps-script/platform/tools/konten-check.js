@@ -45,12 +45,13 @@ function audit() {
 
 async function run() {
   fs.mkdirSync(OUT, { recursive: true });
-  const problems = [], browser = await chromium.launch(), own = (n, png) => (process.env[n] ? fs.readFileSync(process.env[n]) : png);   // real pictures for screenshots to show: SHOW_SCREEN, SHOW_PHOTO, SHOW_MEME
+  const problems = [], own = (n, png) => (process.env[n] ? fs.readFileSync(process.env[n]) : png);   // real pictures for screenshots to show: SHOW_SCREEN, SHOW_PHOTO, SHOW_MEME
   const screen = own('SHOW_SCREEN', PNG(390, 844, [40, 90, 120])), photo = own('SHOW_PHOTO', PNG(900, 1200, [150, 110, 90])), meme = own('SHOW_MEME', PNG(1000, 800, [90, 90, 60])), lepas = own('SHOW_CUT', PNG(800, 900, [240, 180, 240], true)), busy = own('SHOW_BUSY', null);   // null = drawn in the page (scene below)
   const SIZES = [{ n: 'hp', w: 390, h: 844 }, { n: 'setengah', w: 716, h: 767 }, { n: 'laptop', w: 1366, h: 768 }];
   if (process.env.ONLY) SIZES.splice(0, 3, ...SIZES.filter(x => x.n === process.env.ONLY));
   const one = async (dev, scheme, port) => {
     const D = await start(port, { web: { 'https://gambar.example/kucing-besar.png': meme } }), phone = dev.n === 'hp', tag = dev.n + (scheme === 'dark' ? '-gelap' : '-terang');
+    const browser = await chromium.launch();   // one per run: runs side by side in one browser share the clipboard
     const ctx = await browser.newContext({ viewport: { width: dev.w, height: dev.h }, deviceScaleFactor: Number(process.env.DPR || 1), colorScheme: scheme, hasTouch: phone, isMobile: phone, locale: 'id-ID', permissions: ['clipboard-read', 'clipboard-write'], acceptDownloads: true });
     await ctx.addInitScript(() => { if (matchMedia('(pointer: coarse)').matches) { navigator.canShare = () => true; navigator.share = (o) => { window.__shared = o.files.map(f => f.name + ' ' + f.type + ' ' + f.size); return Promise.resolve(); }; } });
     const page = await ctx.newPage(), calls = [];
@@ -430,11 +431,10 @@ async function run() {
       fs.mkdirSync(path.join(OUT, 'poster'), { recursive: true });
       for (const [n, u] of sheets) fs.writeFileSync(path.join(OUT, 'poster', n + '.png'), Buffer.from(u.split(',')[1], 'base64'));
     }
-    await ctx.close(); await D.stop();
+    await browser.close(); await D.stop();
   };
   const jobs = SIZES.flatMap(d => ['light', 'dark'].map(c => [d, c])).map((j, i) => () => one(j[0], j[1], (Number(process.env.PORT) || 8792) + i));
   await Promise.all([0, 1, 2].map(async () => { while (jobs.length) await jobs.shift()(); }));   // three at a time
-  await browser.close();
   if (problems.length) { console.error([...new Set(problems)].join('\n')); process.exitCode = 1; } else console.log('konten-check: ok, shots in ' + path.relative(process.cwd(), OUT));
 }
 /** New kinds of slides (T-4066 to T-4074): an exercise, a client's result, a quiz, a marked word, one picture over two slides. */
