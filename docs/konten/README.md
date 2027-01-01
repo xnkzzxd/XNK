@@ -128,6 +128,31 @@ Zan, 25 Dec 2026: "Lets make journal and article database too"; only for Zan's o
 - **Adding** (`kontenPaperNew`): a DOI or PubMed link adds that paper, whatever its kind (a plain review or a single study is always `lemah`); anything else is a question for the search, and only strong papers are saved. Only the link or the search words go out.
 - **Page** `konten/riset.js`: tab Riset (phone: the book button in the header), search and topic, paper sheet with **Buat post**; in the AI writer **Pilih dari database**. A post holds at most 6 papers, the table 600.
 
+## Kata-kataku (Phase AV, T-3950…T-3952)
+
+The AI learns how Zan talks from Zan's own words. Before this, an empty example box meant it copied the last approved posts, which were mostly written by the AI itself.
+
+Decisions (Zan, 2027-01-01):
+
+| # | Decision |
+| --- | --- |
+| V1 | A stored library of own words is the core; free keys stay (K11) |
+| V2 | Sources: old captions and Threads, WhatsApp (own messages only), interview, dictation with the phone keyboard |
+| V3 | Start from a raw take or 3 angles, then a short story to approve, then slides (wave 2) |
+| V4 | A body claim without a paper is shown and marked; Zan decides (wave 2) |
+| V5 | Hooks: blunt opinion, question people ask, real story; no meme on slide 1 (wave 2) |
+| V6 | Zan types the results; no Meta connection (wave 3) |
+
+- **Page:** Setelan → **Kata-kataku** (`konten/suara.js`, owner only): paste many at once (`---` or two empty lines between them), WhatsApp, 12 fixed questions, switch off, delete. "Contoh tulisan" in Gaya tulisan is gone; its text moves in by itself (`moveSamples`).
+- **WhatsApp:** `konten/wa.js` reads the exported .txt / .zip or pasted chat **on the device**. Only the messages of the picked name that were switched on are sent to the server. Nothing is switched on by default.
+- **Table** `hq_content_voice`: a row with `before = ''` is a sample; with `before` it is a correction (what the AI wrote → what Zan made of it).
+- **Choice** (`adapters/konten-suara.js`, pure): at most 5 samples and 2,500 characters per text (right use, same subject, newest, mixed sources), measured habits from 5 samples on, and 6 corrections. They go to the free AI, so no client names.
+- **Style only:** a sample is never proof; `judge` and `factCheck` do not read them.
+- **Learning:** `hq_content.ai_text` keeps every version the AI wrote. When the owner saves a post as Siap or Terbit, reworded lines become corrections (newest 60). `''` = the owner typed it; a missing part = not known (older posts, or a helper typed in it) and teaches nothing. **Code that lets a helper change a text goes through `save` or `touch`, which forget that part.**
+- **Cek gaya** also names AI phrases (`AI_WORDS`) and sentences much longer than usual, never a phrase that Zan really uses.
+
+**Before the new engine goes live, run `adapters/konten.sql` on xnk-prod** (only additions): every AI step reads the new table.
+
 ## Privacy
 
 - Photos are stored in the private folder like the posts. **Photos and memes never go to an AI**; it only sees the name and the words Zan gives them.
@@ -163,3 +188,10 @@ Zan, 25 Dec 2026: "Lets make journal and article database too"; only for Zan's o
 New on the database: columns `kind`, `answers`, `sources` on `hq_content` and the tables `hq_content_pictures` and `hq_content_papers` (`adapters/konten.sql`).
 Way back: revert the merge on `main` and pin the engine to `d0bd12c2341292d9dea6bbed08270d52186595a4` (v45); the new columns and tables are only added to, so the old version keeps working with them.
 Everything ships from one branch and one pull request, after one set of screenshots.
+
+Phase AV (one pull request per wave):
+
+- [x] T-3950 Kata-kataku: library, WhatsApp, interview · [x] T-3951 the right samples per text · [x] T-3952 learning from edits (built, not live yet)
+- [ ] T-3953 story before slides · [ ] T-3954 hooks · [ ] T-3955 marked claims
+- [ ] T-3956 results · [ ] T-3957 what works
+- [ ] Voice test: 5 ideas written the old and the new way, Zan picks blind; passes at 4 of 5

@@ -2917,9 +2917,10 @@ const FOLDER = 'konten';                // private storage folder; the name is r
 const MAX_BODY = 9000000, MAX_FILE = 4 * 1024 * 1024, MAX_TEXT = 40000;
 const LATE_MS = 3 * 3600e3;             // a reminder that could not be sent on time still goes out within 3 hours
 const OWNER_ONLY = ['kontenApprove', 'kontenDelete', 'kontenPushSave', 'kontenPushRemove', 'kontenPushTest', 'kontenScreenRemove',
-  'kontenAiInfo', 'kontenAiAdd', 'kontenAiCheck', 'kontenAiRemove', 'kontenAiModel', 'kontenAiStep', 'kontenAiAuto', 'kontenStyleSave', 'kontenPicRemove', 'kontenPicSave', 'kontenPaperRemove'];
+  'kontenAiInfo', 'kontenAiAdd', 'kontenAiCheck', 'kontenAiRemove', 'kontenAiModel', 'kontenAiStep', 'kontenAiAuto', 'kontenStyleSave', 'kontenPicRemove', 'kontenPicSave', 'kontenPaperRemove',
+  'kontenVoice', 'kontenVoiceAdd', 'kontenVoiceSet', 'kontenVoiceRemove'];
 const BIG = ['kontenMediaAdd', 'kontenScreenAdd', 'kontenPicAdd'];   // calls that carry a picture
-const MAX_SCREENS = 120, MAX_PICS = 200, MAX_PAPERS = 600, MAX_SOURCES = 6, AI_PER_HOUR = 150, MAX_WEB = 12 * 1024 * 1024;
+const MAX_SCREENS = 120, MAX_PICS = 200, MAX_PAPERS = 600, MAX_SOURCES = 6, MAX_VOICE = 400, MAX_LESSONS = 60, AI_PER_HOUR = 150, MAX_WEB = 12 * 1024 * 1024;
 const HOST_OK = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
 
 /** A web address the server may open: https, a normal host name (no IP address, no inner name), the usual port. '' = no. */
@@ -3034,7 +3035,7 @@ function createKonten(o) {
   async function save(role, p) {
     const c = clean(p), cid = clip(p.cid, 40), own = role === 'owner';
     if (!own && c.status === 'terbit') throw new Error('Hanya pemilik yang bisa menandai Terbit.');
-    return sql.begin(async (tx) => {
+    const saved = await sql.begin(async (tx) => {
       let old = null;
       if (p.id) old = await lock(tx, role, p.id);
       else if (cid) old = (await tx`select * from hq_content where cid = ${cid} for update`)[0] || null;   // a repeated save
@@ -3051,10 +3052,14 @@ function createKonten(o) {
       const posted = c.status === 'terbit' ? (old && old.posted_at) || at : null;
       const row = { title: c.title, day: c.day, time: c.time, networks: c.networks.join(','), status: c.status, pillar: c.pillar, caption: c.caption, hashtags: c.hashtags, notes: c.notes, threads: c.threads, idea: c.idea, kind: c.kind, answers: c.answers,
         approved_at: approved, posted_at: posted, by_role: role, updated_at: at };
+      if (!old) row.ai_text = tx.json(own ? { caption: '', threads: '' } : {});
+      else if (!own && old.ai_text) row.ai_text = tx.json(Su.keepKnown(old.ai_text, old, c));   // what a helper typed never teaches the AI
       const id = old ? (await tx`update hq_content set ${tx(row)} where id = ${old.id} returning id`)[0].id
         : (await tx`insert into hq_content ${tx(Object.assign({ cid }, row))} returning id`)[0].id;
       return one(tx, id);
     });
+    if (own && (c.status === 'siap' || c.status === 'terbit')) await learn(saved).catch(e => console.error('xnk-konten', String(e && e.message)));   // never in the way of the save
+    return saved;
   }
   async function setStatus(role, id, status) {
     if (R.STEPS.indexOf(status) === -1) throw new Error('Status tidak valid.');
@@ -3138,7 +3143,7 @@ function createKonten(o) {
       return Object.assign(out, { added: fid });
     } catch (e) { await trash([{ id: fid, photo: pid }]); throw e; }
   }
-  const touch = (tx, role, r) => tx`update hq_content set updated_at = ${new Date(now())}, by_role = ${role}, approved_at = ${role === 'owner' ? r.approved_at : null} where id = ${r.id}`;
+  const touch = (tx, role, r) => tx`update hq_content set updated_at = ${new Date(now())}, by_role = ${role}, approved_at = ${role === 'owner' ? r.approved_at : null}, ai_text = ${role === 'owner' ? tx`ai_text` : tx`ai_text - 'slides'`} where id = ${r.id}`;
   async function mediaRow(mid) {
     const r = (await sql`select * from hq_content_media where id = ${String(mid || '')}`)[0];
     if (!r) throw new Error('Gambar tidak ditemukan.');
@@ -3312,7 +3317,7 @@ function createKonten(o) {
     if (!(await sql`update hq_content_ai_steps set main_key = ${m}, backup_key = ${b}, manual = true where id = ${String(id || '')} returning id`).length) throw new Error('Langkah tidak dikenal.');
   }
   async function aiAuto(on) { await setSetting('auto', on !== false); if (on !== false) await engine().resetSteps(); }
-  async function styleSave(role, g, kind) { const style = Wr.cleanStyle(g); await setSetting(kind === 'coach' ? 'style_coach' : 'style', style); return { style }; }
+  async function styleSave(role, g, kind) { await moveSamples(); const style = Wr.cleanStyle(g); await setSetting(kind === 'coach' ? 'style_coach' : 'style', style); return { style }; }
 
   /** What the slides of a post say, from their designs. */
   const slidesOf = async id => (await sql`select design from hq_content_media where content_id = ${need(id)} and design->>'tpl' like 's-%' order by pos, created_at`)
@@ -3335,16 +3340,15 @@ function createKonten(o) {
     p = p && typeof p === 'object' ? p : {};
     const t0 = Date.now(), kind = R.KINDS[p.kind] ? p.kind : 'xnk';
     const style = Wr.cleanStyle(await setting(kind === 'coach' ? 'style_coach' : 'style') || (kind === 'coach' ? Wr.COACH_STYLE : null));
-    const q = { kind, title: clip(p.title, 120), idea: clip(p.idea, 600), pillar: clip(p.pillar, 20), notes: '', answers: clip(p.answers, 1500), sources: [], caption: clip(p.caption, 6000), threads: clip(p.threads, 2000), hint: clip(p.hint, 200), count: p.count, index: Number(p.index) || 0, style: Wr.styleText(style) };
+    const q = { kind, title: clip(p.title, 120), idea: clip(p.idea, 600), pillar: clip(p.pillar, 20), notes: '', answers: clip(p.answers, 1500), sources: [], caption: clip(p.caption, 6000), threads: clip(p.threads, 2000), voices: [], hint: clip(p.hint, 200), count: p.count, index: Number(p.index) || 0, style: Wr.styleText(Object.assign({}, style, { contoh: '' })) };
     q.slides = Array.isArray(p.slides) ? p.slides.slice(0, R.MAX_MEDIA).map(s => ({ layout: clip(s && s.layout, 10), headline: clip(s && s.headline, 120), hand: clip(s && s.hand, 60), body: clip(s && s.body, 200), joke: clip(s && s.joke, 60), source: clip(s && s.source, 160), points: (s && Array.isArray(s.points) ? s.points : []).map(x => clip(x, 60)).filter(Boolean).slice(0, 4) })) : p.id ? await slidesOf(p.id) : [];
     if (p.id) {   // facts the owner wrote down, and the checked papers: read here, the page's own copy is ignored
       const r = (await sql`select notes, sources from hq_content where id = ${need(p.id)}`)[0] || {};
       q.notes = clip(r.notes, 1500); q.sources = r.sources || [];
     }
-    if (step !== 'style' && step !== 'ask' && !style.contoh) {   // the owner's own voice: the last posts of this kind they approved
-      const own = await sql`select caption, threads from hq_content where approved_at is not null and kind = ${kind} and id <> ${Number(p.id) || 0} and (caption <> '' or threads <> '') order by approved_at desc limit 3`;
-      q.style = Wr.styleText(Object.assign({}, style, { contoh: own.map(r => clip(r.caption || r.threads, 900)).join('\n---\n') }));
-    }
+    await moveSamples();
+    q.voices = await voices(); q.habit = Su.habitText(Su.habits(q.voices));
+    if (step !== 'ask') q.voice = Su.voiceText(q.voices, { kind, use: step === 'caption' || step === 'threads' ? step : 'slide', idea: q.title + ' ' + q.idea });
     if (step === 'style') {   // the owner's rules are checked without AI; the AI only adds what it noticed
       const own = Wr.styleCheck(style, q);
       const said = kind === 'xnk' ? Wr.slideLines(q.slides).map(l => l.text).concat(Wr.sentences(q.caption), Wr.sentences(q.threads)).filter((x, i, l) => !/\?$/.test(x) && l.indexOf(x) === i).slice(0, 40) : [];
@@ -3353,18 +3357,21 @@ function createKonten(o) {
     }
     if (step === 'slide') {
       if (!q.slides[q.index]) throw new Error('Slide tidak ditemukan.');
-      return ask('carousel', Wr.slidePrompt(q), t => Wr.parseSlide(t, q.slides[q.index].layout), t0);
+      const s = await ask('carousel', Wr.slidePrompt(q), t => Wr.parseSlide(t, q.slides[q.index].layout), t0);
+      await wrote(p.id, { slides: Su.slideTexts([s]) });
+      return s;
     }
     if (!q.idea && !q.title) throw new Error('Tulis dulu idenya.');
     if (step === 'ask') return ask('caption', Wr.askPrompt(q), Wr.parseAsk, t0);
-    if (step === 'caption') { const c = await ask('caption', Wr.captionPrompt(q), Wr.parseCaption, t0), l = Wr.sentences(withRefs(c.caption, [])), e = Wr.editText(c.caption, l, await editor(q, l, t0)); c.caption = e.text; return Object.assign(c, { caption: withRefs(c.caption, q.sources), issues: e.left.concat(Wr.factCheck(Object.assign({}, q, { slides: [], threads: '', caption: c.caption }))) }); }
-    if (step === 'threads') { const c = await ask('threads', Wr.threadsPrompt(q), Wr.parseThreads, t0), l = Wr.sentences(c.threads), e = Wr.editText(c.threads, l, await editor(q, l, t0)); c.threads = e.text; return Object.assign(c, { issues: e.left.concat(Wr.factCheck(Object.assign({}, q, { slides: [], caption: '', threads: c.threads }))) }); }
+    if (step === 'caption') { const c = await ask('caption', Wr.captionPrompt(q), Wr.parseCaption, t0), l = Wr.sentences(withRefs(c.caption, [])), e = Wr.editText(c.caption, l, await editor(q, l, t0)); c.caption = e.text; await wrote(p.id, { caption: c.caption }); return Object.assign(c, { caption: withRefs(c.caption, q.sources), issues: e.left.concat(Wr.factCheck(Object.assign({}, q, { slides: [], threads: '', caption: c.caption }))) }); }
+    if (step === 'threads') { const c = await ask('threads', Wr.threadsPrompt(q), Wr.parseThreads, t0), l = Wr.sentences(c.threads), e = Wr.editText(c.threads, l, await editor(q, l, t0)); c.threads = e.text; await wrote(p.id, { threads: c.threads }); return Object.assign(c, { issues: e.left.concat(Wr.factCheck(Object.assign({}, q, { slides: [], caption: '', threads: c.threads }))) }); }
     if (step !== 'carousel') throw new Error('Permintaan tidak valid.');
     [q.screens, q.pics] = await Promise.all([sql`select id, name from hq_content_screens order by created_at desc, name`, usable()]);
     const c = await ask('carousel', Wr.carouselPrompt(q), t => Wr.parseCarousel(t, q.screens, q), t0);
     const lines = Wr.slideLines(c.slides), claims = Wr.editSlides(c.slides, lines, await editor(q, lines.map(l => l.text), t0));
     const long = Wr.longTitles(c.slides);   // one more try for titles that are too long to be drawn big; what is left is named below
     if (long.length) { const t = await ask('carousel', Wr.shortPrompt(q, long), Wr.parseTitles, t0).catch(() => null); if (t) Wr.shorten(c.slides, long, t); }
+    await wrote(p.id, { slides: Su.slideTexts(c.slides) });
     return Object.assign(c, { issues: claims.concat(Wr.factCheck(Object.assign({}, q, { slides: c.slides, caption: '', threads: '' }))) });
   }
   /** Each line against its proof: the papers' own sentences, or the list of what the app does (XNK posts). Without an answer the text stays as it was written. */
@@ -3376,6 +3383,63 @@ function createKonten(o) {
   function withRefs(caption, sources) {
     const refs = Rs.refs((sources || []).filter(x => x.pick)), own = caption.replace(/\n*^\s*sumber\s*:[\s\S]*$/im, '').trim();
     return (own || caption) + (refs ? '\n\n' + refs : '');
+  }
+
+  // ── The owner's own words (T-3950, konten-suara.js) ──
+  const Su = Wr.Su, VOICE = ['id', 'kind', 'use', 'origin', 'text', 'before', 'ask', 'active'];
+  const voices = () => sql`select ${sql(VOICE)} from hq_content_voice where not gone order by created_at desc, id`;
+  async function voice() { await moveSamples(); const list = await voices(); return { list, habits: Su.habits(list), need: Su.MIN_SAMPLES }; }
+  /** list = [{kind, use, origin, text, ask}] → what came in (the same text again adds nothing). */
+  async function addVoices(list) {
+    const rows = [], seen = {};
+    for (const x of list) {
+      const origin = Su.ORIGINS.indexOf(x && x.origin) > -1 && x.origin !== 'edit' ? x.origin : 'tempel', text = Su.clean(x && x.text, origin); if (Su.flat(text).split(' ').length < 3) continue;
+      const id = await sha(Su.flat(text)); if (seen[id]) continue; seen[id] = 1;
+      rows.push({ id, kind: x.kind === 'both' || R.KINDS[x.kind] ? x.kind : 'both', use: Su.USES.indexOf(x.use) > -1 ? x.use : 'chat', origin, text, ask: clip(x.ask, 200), created_at: new Date(now() + rows.length) });
+    }
+    if (!rows.length) return 0;
+    if (Number((await sql`select count(*)::int as n from hq_content_voice where before = ''`)[0].n) + rows.length > MAX_VOICE) throw new Error('Kata-kataku sudah penuh (' + MAX_VOICE + '). Hapus dulu yang lama.');
+    return (await sql`insert into hq_content_voice ${sql(rows)} on conflict (id) do nothing returning id`).length;
+  }
+  async function voiceAdd(role, list) {
+    if (!Array.isArray(list) || !list.length) throw new Error('Tulis atau tempel dulu teksnya.');
+    const added = await addVoices(list.slice(0, 100));
+    return Object.assign(await voice(), { added });
+  }
+  async function voiceSet(role, id, p) {
+    p = p && typeof p === 'object' ? p : {};
+    const c = {}; if (typeof p.active === 'boolean') c.active = p.active; if (p.kind === 'both' || R.KINDS[p.kind]) c.kind = p.kind; if (Su.USES.indexOf(p.use) > -1) c.use = p.use;
+    if (!Object.keys(c).length || !(await sql`update hq_content_voice set ${sql(c)} where id = ${String(id || '')} and not gone returning id`).length) throw new Error('Tulisan tidak ditemukan.');
+    return voice();
+  }
+  async function voiceRemove(role, id) {   // a lesson stays as an empty mark, else its post would teach it again
+    await sql`delete from hq_content_voice where id = ${String(id || '')} and origin <> 'edit'`;
+    await sql`update hq_content_voice set gone = true, text = '', before = '' where id = ${String(id || '')}`;
+    return voice();
+  }
+  /** "Contoh tulisan" of the old style screen → samples. Runs again only when an old page filled it again. */
+  async function moveSamples() {
+    for (const [k, kind] of [['style', 'xnk'], ['style_coach', 'coach']]) {
+      const g = await setting(k); if (!g || !String(g.contoh || '').trim()) continue;
+      await addVoices(String(g.contoh).split(/\n\s*-{3,}\s*\n/).map(text => ({ kind, use: 'caption', origin: 'tempel', text })));
+      await setSetting(k, Object.assign({}, g, { contoh: '' }));
+    }
+  }
+  /** What the AI wrote for a post, to compare with what the owner makes of it. Every version stays: going back to an earlier one is not the owner's writing. */
+  async function wrote(id, part) {
+    if (!id) return;
+    await sql.begin(async (tx) => { const r = (await tx`select ai_text from hq_content where id = ${need(id)} for update`)[0]; if (r) await tx`update hq_content set ai_text = ${tx.json(Su.addVersion(r.ai_text, part))} where id = ${need(id)}`; });
+  }
+  /** A post the owner calls ready: keep what was changed in the AI's text. The same save twice changes nothing. */
+  async function learn(p) {
+    const ai = ((await sql`select ai_text from hq_content where id = ${p.id}`)[0] || {}).ai_text; if (!ai) return;
+    const rows = [];
+    for (const x of Su.lessons(ai, { caption: p.caption, threads: p.threads, slides: ai.slides ? await slidesOf(p.id) : [] })) { const id = await sha(x.before ? p.id + '|' + Su.flat(x.before) + '|' + Su.flat(x.text) : Su.flat(x.text)); if (!rows.some(y => y.id === id)) rows.push({ id, kind: p.kind, use: x.use, origin: 'edit', text: x.text, before: x.before, post_id: p.id, created_at: new Date(now()) }); }
+    await sql.begin(async (tx) => {
+      await tx`delete from hq_content_voice where post_id = ${p.id} and origin = 'edit' and not gone and not (id = any(${rows.map(x => x.id)}))`;
+      if (rows.length) await tx`insert into hq_content_voice ${tx(rows)} on conflict (id) do nothing`;
+      for (const pair of [true, false]) await tx`delete from hq_content_voice where id in (select id from hq_content_voice where origin = 'edit' and not gone and (before <> '') = ${pair} order by created_at desc, id offset ${MAX_LESSONS})`;
+    });
   }
 
   // ── Research (Phase AQ): the AI proposes, konten-riset.js checks. Saved on the post. ──
@@ -3538,6 +3602,7 @@ function createKonten(o) {
     kontenScreens: screens, kontenScreenGet: screenGet, kontenScreenAdd: screenAdd, kontenScreenName: screenName, kontenScreenRemove: screenRemove,
     kontenPics: pics, kontenPicGet: picGet, kontenPicAdd: picAdd, kontenPicUrl: picUrl, kontenPicSave: picSave, kontenPicRemove: picRemove, kontenRiset: riset, kontenSource: sourcePick,
     kontenPapers: papers, kontenPaperNew: paperNew, kontenPaperRemove: paperRemove, kontenPaperUse: paperUse,
+    kontenVoice: voice, kontenVoiceAdd: voiceAdd, kontenVoiceSet: voiceSet, kontenVoiceRemove: voiceRemove,
     kontenAiWrite: aiWrite, kontenAiInfo: aiInfo, kontenAiAdd: thenInfo(k => engine().add(k)), kontenAiCheck: thenInfo(id => engine().recheck(keyId(id))), kontenAiRemove: thenInfo(id => engine().remove(keyId(id))),
     kontenAiModel: thenInfo((id, m) => engine().setModel(keyId(id), String(m || ''))), kontenAiStep: thenInfo(aiStep), kontenAiAuto: thenInfo(aiAuto), kontenStyleSave: styleSave,
     kontenPushSave: pushSave, kontenPushRemove: pushRemove, kontenPushTest: pushTest,
@@ -4647,6 +4712,150 @@ const text = x => x[0].replace(/\.$/, '') + (x[1] ? ' (paket ' + x[1] + ').' : '
 module.exports = { LIST, PRO, STUDIO, TEXTS: LIST.map(text) };
 
   })(m11, m11.exports);
+  var m12 = { exports: {} };
+  (function (module, exports) {
+'use strict';
+// XNK Konten: the owner's own words (T-3950…T-3952, docs/konten/README.md "Kata-kataku"). Pure: no network, no database, no clock.
+// A row of hq_content_voice: { id, kind: coach|xnk|both, use, origin, text, before, ask, active }.
+//   before = ''  a sample: something the owner wrote or said
+//   before = …   a correction: what the AI wrote, and text = what the owner made of it
+// Samples teach HOW the owner talks, never WHAT is true: nothing here is proof for a claim (konten-write.js judge / factCheck).
+const USES = ['caption', 'threads', 'cerita', 'chat', 'slide'];
+const ORIGINS = ['tempel', 'wa', 'wawancara', 'edit'];
+const MAX_TEXT = 1500, MAX_SAMPLES = 5, MAX_CHARS = 2500, MAX_PAIRS = 6, MIN_SAMPLES = 5;
+
+/** Everyday words a stiff text lacks. The groups hold the spellings of one word: the owner's usual one is named. */
+const CASUAL = [['nggak', 'gak', 'ga', 'enggak', 'ngga', 'engga'], ['udah', 'sudah', 'dah'], ['aja', 'saja'], ['kayak', 'kaya', 'seperti'], ['gimana', 'bagaimana'], ['gitu', 'begitu'], ['gini', 'begini'], ['emang', 'memang'], ['cuma', 'cuman', 'hanya'], ['biar', 'supaya', 'agar'], ['banget', 'bgt', 'sangat'],
+  ['sih'], ['kok'], ['dong'], ['kan'], ['deh'], ['tuh'], ['nih'], ['ya'], ['doang'], ['soalnya'], ['makanya'], ['padahal'], ['justru'], ['malah'], ['bikin'], ['jujur'], ['santai'], ['coba']];
+const SELF = ['aku', 'gue', 'gua', 'gw', 'saya'], YOU = ['kamu', 'kalian', 'lo', 'lu', 'kak', 'anda'];
+/** Turns of phrase that give an AI away in Indonesian. Flagged only when the owner never uses them. */
+const AI_WORDS = [['bukan sekadar', /\bbukan sekadar\b/i], ['tidak hanya … tetapi juga', /\b(?:tidak|tak|nggak|bukan) (?:hanya|cuma)\b[^.?!\n]{1,80}\b(?:tetapi|tapi|melainkan) juga\b/i], ['di era', /\bdi era\b/i], ['mari kita', /\bmari kita\b/i], ['perlu diingat', /\b(?:perlu|penting untuk) diingat\b/i],
+  ['oleh karena itu', /\boleh karena itu\b/i], ['dengan demikian', /\bdengan demikian\b/i], ['merupakan', /\bmerupakan\b/i], ['perjalanan kebugaran', /\bperjalanan (?:kebugaran|fitness|fitnes)\b/i], ['garis panjang (—)', /\u2014/]];
+
+const words = s => (String(s || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []);
+const COMMON = new Set('yang dan di ke dari itu ini ada untuk dengan atau juga kalau kamu aku saya kita bisa lebih buat sama karena tapi jadi akan pada satu'.split(' '));
+const keyWords = s => new Set(words(s).filter(w => w.length > 2 && !COMMON.has(w)));
+const flat = s => words(s).join(' ');
+const sentences = s => String(s || '').split(/\n+|[.?!]+(?=\s|$)/).map(x => x.trim()).filter(x => words(x).length > 1);
+const round = n => Math.round(n * 10) / 10;
+
+/** A text before it is stored: no links, addresses or long numbers. A chat also loses the name after "Kak", "Mas" … */
+function clean(text, origin) {
+  let s = String(text == null ? '' : text).replace(/\r\n?/g, '\n').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
+  s = s.replace(/\bhttps?:\/\/\S+|\bwww\.\S+/gi, '').replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '').replace(/\+?\d(?:[\s.\-]?\d){7,}/g, '…');
+  if (origin === 'wa') s = s.replace(/@\S+/g, '').replace(/\b([Kk]ak|[Mm]as|[Mm]ba[k]?|[Pp]ak|[Bb]u|[Bb]ang|[Cc]oach)\s+\p{Lu}[\p{L}']+/gu, '$1');
+  return s.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_TEXT);
+}
+
+const live = list => (list || []).filter(x => x.active !== false && !x.gone);
+const samples = list => live(list).filter(x => !x.before);
+
+/** How the owner talks, measured. null = too little to say anything. */
+function habits(list) {
+  const l = samples(list), all = l.map(x => x.text).join('\n'), w = words(all); if (l.length < MIN_SAMPLES || w.length < 60) return null;
+  const count = {}; w.forEach(x => { count[x] = (count[x] || 0) + 1; });
+  const most = g => g.filter(x => count[x]).sort((a, b) => count[b] - count[a])[0] || '', s = sentences(all), at = Math.max(2, w.length / 400);
+  return { samples: l.length, length: round(s.reduce((n, x) => n + words(x).length, 0) / Math.max(1, s.length)), self: most(SELF), you: most(YOU),
+    casual: CASUAL.map(g => [most(g), g.reduce((n, x) => n + (count[x] || 0), 0)]).filter(x => x[0] && x[1] >= at).sort((a, b) => b[1] - a[1]).slice(0, 10).map(x => x[0]),
+    emoji: round((all.match(/\p{Extended_Pictographic}/gu) || []).length / l.length) };
+}
+
+// Which samples help which text, best first: a caption learns most from captions, a slide from short talk.
+const NEAR = { caption: ['caption', 'cerita', 'threads', 'chat'], threads: ['threads', 'chat', 'cerita', 'caption'], slide: ['threads', 'chat', 'cerita', 'caption'] };
+function cut(s, n) { if (s.length <= n) return s; const t = s.slice(0, n), i = Math.max(t.lastIndexOf('\n'), t.lastIndexOf('. '), t.lastIndexOf('? '), t.lastIndexOf('! ')); return t.slice(0, i > n / 2 ? i + 1 : t.lastIndexOf(' ')).trim(); }
+function score(x, q, idea, i) {
+  const near = NEAR[q.use] || NEAR.caption, r = near.indexOf(x.use), mine = keyWords(x.text + ' ' + (x.ask || ''));
+  let same = 0; idea.forEach(w => { if (mine.has(w)) same++; });
+  return (r === -1 ? 0 : 4 - r) + (x.kind === q.kind || x.kind === 'both' ? 1.5 : 0) + Math.min(3, same) - i / 1000;   // newest first when equal
+}
+/** At most 5 samples that fit this text, from more than one source when there is one. list = newest first. q = {kind, use, idea}. */
+function pick(list, q) {
+  const idea = keyWords(q.idea), l = samples(list).map((x, i) => [score(x, q, idea, i), x]).sort((a, b) => b[0] - a[0]).map(x => x[1]), out = [], n = {};
+  let room = MAX_CHARS;
+  for (const strict of [true, false]) for (const x of l) {
+    if (out.length >= MAX_SAMPLES || out.some(y => y.id === x.id) || (strict && (n[x.origin] || 0) >= 3)) continue;
+    const t = cut(x.text, 700); if (t.length > room) continue;
+    out.push(Object.assign({}, x, { text: t })); n[x.origin] = (n[x.origin] || 0) + 1; room -= t.length;
+  }
+  return out;
+}
+/** The corrections that fit this text best. */
+function pairsFor(list, q) {
+  const idea = keyWords(q.idea);
+  return live(list).filter(x => x.before).map((x, i) => [score(x, q, idea, i) + (x.use === q.use ? 2 : 0), x]).sort((a, b) => b[0] - a[0]).slice(0, MAX_PAIRS).map(x => x[1]);
+}
+
+const quote = s => '"' + s.replace(/\s*\n\s*/g, ' / ') + '"';
+function habitText(h) {
+  if (!h) return '';
+  return 'Kebiasaan penulis: kalimat rata-rata ' + Math.round(h.length) + ' kata' + (h.self ? ', menyebut diri "' + h.self + '"' : '') + (h.casual.length ? ', sering memakai ' + h.casual.map(x => '"' + x + '"').join(', ') : '') + '. Pakai secukupnya, jangan dijejalkan.';
+}
+const unused = list => { const own = samples(list).map(x => x.text).join('\n'); return AI_WORDS.filter(x => !x[1].test(own)); };
+/** What every writing step gets about the owner's voice. */
+function voiceText(list, q) {
+  const s = pick(list, q), p = pairsFor(list, q), h = habitText(habits(list)), out = [];
+  if (h) out.push(h);
+  if (s.length) out.push('Tulisan asli penulis. Tiru cara ngomongnya: pilihan kata, panjang kalimat, urutannya. JANGAN ambil fakta, angka, atau ceritanya, dan jangan salin kalimatnya:\n' + s.map((x, i) => '[' + (i + 1) + '] ' + x.text).join('\n'));
+  if (p.length) out.push('Penulis pernah membetulkan tulisan AI seperti ini. Belajar dari bedanya, bukan dari isinya:\n' + p.map(x => '- AI: ' + quote(x.before) + ' → penulis: ' + quote(x.text)).join('\n'));
+  out.push('Hindari bahasa AI: ' + unused(list).map(x => '"' + x[0] + '"').join(', ') + '.');
+  return out.join('\n');
+}
+/** Without AI: what in a text does not sound like the owner. parts = {caption, threads, slides: [text]} */
+function voiceCheck(list, parts) {
+  const own = t => String(t || '').replace(/\n*^\s*sumber\s*:[\s\S]*$/im, ''), all = [own(parts.caption), own(parts.threads)].concat(parts.slides || []).join('\n'), out = [], h = habits(list);
+  const hit = unused(list).filter(x => x[1].test(all)).map(x => x[0]); if (hit.length) out.push('Terdengar seperti AI: ' + hit.join(', '));
+  const s = sentences(own(parts.caption) + '\n' + own(parts.threads)), n = s.length ? s.reduce((a, x) => a + words(x).length, 0) / s.length : 0;
+  if (h && s.length > 1 && n > 12 && n > h.length * 1.6) out.push('Kalimatnya lebih panjang dari biasamu: rata-rata ' + Math.round(n) + ' kata, biasanya ' + Math.round(h.length));
+  return out;
+}
+
+// ── Learning from edits ──
+const pieces = t => sentences(String(t || '').replace(/\n*^\s*sumber\s*:[\s\S]*$/im, ''));
+function alike(a, b) { const x = new Set(words(a)), y = new Set(words(b)); let n = 0; x.forEach(w => { if (y.has(w)) n++; }); return n / Math.max(1, x.size, y.size); }
+/** What the AI wrote next to what the owner kept → [{before, text}]: only lines that were really reworded (not a comma or a capital). */
+function changes(ai, own) {
+  const had = new Set(ai.map(flat)), kept = new Set(own.map(flat)), gone = ai.filter(x => !kept.has(flat(x))), out = [];
+  own.filter(x => !had.has(flat(x))).forEach(x => {
+    const best = gone.map(y => [alike(x, y), y]).sort((a, b) => b[0] - a[0])[0];
+    if (best && best[0] >= .3) { gone.splice(gone.indexOf(best[1]), 1); out.push({ before: best[1].slice(0, 300), text: x.slice(0, 300) }); }
+  });
+  return out;
+}
+const slideTexts = l => (l || []).reduce((a, s) => a.concat(s.headline, s.hand, s.body, s.joke, s.points || []), []).map(x => String(x || '').trim()).filter(x => words(x).length > 1);
+/**
+ * A finished post → what it teaches: [{use, before, text}]. ai = what the AI wrote for it: caption / threads '' = nothing, the owner typed it all;
+ * a part that is missing = not known (an older post, or a helper typed in it), and teaches nothing.
+ * A whole text is a sample only when the owner wrote it, or changed at least 4 in 10 of its lines.
+ */
+function lessons(ai, post) {
+  if (!ai) return [];
+  const out = [];
+  ['caption', 'threads'].forEach(use => {
+    const own = pieces(post[use]); if (!own.length || typeof ai[use] !== 'string') return;
+    if (ai[use]) { changes(pieces(ai[use]), own).forEach(x => out.push(Object.assign({ use }, x))); const had = new Set(pieces(ai[use]).map(flat)); if (own.filter(x => !had.has(flat(x))).length / own.length < .4) return; }
+    const text = clean(String(post[use]).replace(/\n*^\s*sumber\s*:[\s\S]*$/im, '')); if (words(text).length >= 8) out.push({ use, before: '', text });
+  });
+  if (ai.slides) changes(ai.slides, slideTexts(post.slides)).forEach(x => out.push(Object.assign({ use: 'slide' }, x)));
+  return out.slice(0, 20);
+}
+
+/** ai_text with one more version of the AI's text. */
+function addVersion(ai, part) {
+  const o = Object.assign({}, ai);
+  ['caption', 'threads'].forEach(k => { if (typeof part[k] === 'string') o[k] = ((o[k] ? o[k] + '\n' : '') + part[k].replace(/\n*^\s*sumber\s*:[\s\S]*$/im, '')).slice(-12000); });
+  if (part.slides) o.slides = (o.slides || []).concat(part.slides).slice(-120);
+  return o;
+}
+/** ai_text after a helper's save: a text they typed in themselves is no longer known. */
+function keepKnown(ai, old, now) {
+  const o = Object.assign({}, ai);
+  ['caption', 'threads'].forEach(k => { if (now[k] === old[k] || typeof o[k] !== 'string') return; const had = new Set(pieces(o[k] + '\n' + old[k]).map(flat)); if (pieces(now[k]).some(x => !had.has(flat(x)))) delete o[k]; });
+  return o;
+}
+
+module.exports = { addVersion, keepKnown, USES, ORIGINS, AI_WORDS, MIN_SAMPLES, clean, habits, habitText, pick, pairsFor, voiceText, voiceCheck, changes, slideTexts, lessons, flat };
+
+  })(m12, m12.exports);
   var m6 = { exports: {} };
   (function (module, exports, require) {
 'use strict';
@@ -4656,6 +4865,7 @@ module.exports = { LIST, PRO, STUDIO, TEXTS: LIST.map(text) };
 
 const Rs = require('./konten-riset.js');   // build-worker.js hands it in on the engine
 const Fk = require('./konten-fakta.js');   // what the app really does: the proof for a line about the app (T-3659)
+const Su = require('./konten-suara.js');   // the owner's own words: how every text should sound (T-3950)
 const LAYOUTS = ['cut', 'photo', 'pic', 'phone', 'title', 'number', 'list', 'vs', 'end'];
 const PRODUCT = 'Daftar fitur XNK Coach (satu-satunya dasar klaim soal aplikasi, selain Catatan):\n' + Fk.TEXTS.map(x => '- ' + x).join('\n');
 // docs/brand/README.md, content pillars and "Bukti, bukan janji": what each pillar is about, and what may be claimed.
@@ -4709,7 +4919,7 @@ function styleText(g) {
 // ── Prompts ──
 const isCoach = p => p.kind === 'coach';
 const who = p => (isCoach(p) ? 'seorang personal trainer' : 'XNK Coach');
-const sys = (p, job) => ((p.style || '') + '\n\n' + job + '\n' + KIND[isCoach(p) ? 'coach' : 'xnk'] + '\n' + FACTS + (isCoach(p) ? '' : '\n' + PRODUCT) + '\n' + JSON_ONLY).trim();
+const sys = (p, job) => ((p.style || '') + (p.voice ? '\n' + p.voice : '') + '\n\n' + job + '\n' + KIND[isCoach(p) ? 'coach' : 'xnk'] + '\n' + FACTS + (isCoach(p) ? '' : '\n' + PRODUCT) + '\n' + JSON_ONLY).trim();
 const picked = p => (p.sources || []).filter(x => x.pick);
 const research = p => { const l = picked(p); return l.length ? 'Riset (satu-satunya dasar klaim):\n' + l.map((x, i) => (i + 1) + '. ' + Rs.short(x) + '\n   Intinya: ' + x.answer + '\n   Kutipan: ' + x.quotes.map(q => '"' + q + '"').join(' ')).join('\n') + '\n' : ''; };
 const extra = p => (PILLAR[p.pillar] ? 'Pilar: ' + PILLAR[p.pillar] + '\n' : '') + (p.notes ? 'Catatan:\n' + p.notes + '\n' : '') + (p.answers ? 'Jawaban coach (cerita nyata):\n' + p.answers + '\n' : '') + research(p);
@@ -4834,7 +5044,7 @@ Nilai SEMUA baris, satu per satu:
 - soal: "tubuh" untuk klaim di atas. "aplikasi" kalau baris itu menyatakan apa yang bisa dilakukan aplikasi XNK, angkanya, paketnya, atau harganya: klaim juga true. Selain itu "".`}
 - bukti: untuk klaim, salin persis 4–12 kata dari Kutipan riset yang mengatakan hal YANG SAMA. Tidak ada yang mengatakannya: "".${isCoach(p) ? '' : ' Untuk soal "aplikasi": salin 3–12 kata dari Daftar fitur atau Catatan, bukan dari riset.'}
 - janggal: true kalau ada kata yang salah pasang atau kalimatnya tidak wajar.
-- ganti: hanya kalau klaim tanpa bukti atau janggal: tulis ulang barisnya, sama pendeknya, tanpa klaim baru. Selain itu "".
+- ganti: hanya kalau klaim tanpa bukti atau janggal: tulis ulang barisnya, sama pendeknya, tanpa klaim baru, bahasa sehari-hari.${p.habit ? ' ' + p.habit : ''} Selain itu "".
 Balas: {"baris":[{"n":1,"klaim":false,${isCoach(p) ? '' : '"soal":"",'}"bukti":"","janggal":false,"ganti":""}]}` };
 }
 function parseEdit(text) { const j = parseJson(text), l = Array.isArray(j) ? j : j && j.baris; return Array.isArray(l) && l.length ? l : null; }
@@ -5006,12 +5216,12 @@ function styleCheck(style, p) {
   const max = style.emoji === 'tanpa' ? 0 : style.emoji === 'bebas' ? Infinity : 1, n = (all.match(/\p{Extended_Pictographic}/gu) || []).length;
   if (n > max) out.push('Emoji terlalu banyak (' + n + ')');
   if (!/\bsumber\s*:/i.test(all) && !picked(p).length && all.split(/[\n.?!]+/).some(x => TOPIC.test(x) && CLAIM.test(x) && !appLine(x))) out.push('Klaim kesehatan perlu sumber (cari riset dulu)');
-  return factCheck(p).concat(out);
+  return factCheck(p).concat(out, Su.voiceCheck(p.voices, { caption, threads: p.threads, slides: Su.slideTexts(p.slides) }));
 }
 
-module.exports = { unproven, appLine, bodyClaim, TITLE_WORDS, longTitles, shortPrompt, shorten, parseTitles, editPrompt, parseEdit, judge, slideLines, editSlides, sentences, editText, PILLAR, LAYOUTS, KIND, COACH_STYLE, searchPrompt, pickPrompt, readPrompt, askPrompt, parseSearch, parsePick, parseAsk, factCheck, EMOJI, PANJANG, cleanStyle, styleText, listOf, carouselPrompt, captionPrompt, threadsPrompt, slidePrompt, stylePrompt, parseJson, parseCarousel, parseSlide, parseCaption, parseThreads, parseStyle, styleCheck };
+module.exports = { Su, unproven, appLine, bodyClaim, TITLE_WORDS, longTitles, shortPrompt, shorten, parseTitles, editPrompt, parseEdit, judge, slideLines, editSlides, sentences, editText, PILLAR, LAYOUTS, KIND, COACH_STYLE, searchPrompt, pickPrompt, readPrompt, askPrompt, parseSearch, parsePick, parseAsk, factCheck, EMOJI, PANJANG, cleanStyle, styleText, listOf, carouselPrompt, captionPrompt, threadsPrompt, slidePrompt, stylePrompt, parseJson, parseCarousel, parseSlide, parseCaption, parseThreads, parseStyle, styleCheck };
 
-  })(m6, m6.exports, function (f) { return /fakta/.test(f) ? m11.exports : m9.exports; });
+  })(m6, m6.exports, function (f) { return /fakta/.test(f) ? m11.exports : /suara/.test(f) ? m12.exports : m9.exports; });
   var m7 = { exports: {} };
   (function (module, exports) {
 // T-3552 (docs/apps/T-3552-owner-health.md): the Kesehatan page of XNK HQ and its email alert.

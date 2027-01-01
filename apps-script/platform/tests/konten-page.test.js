@@ -37,7 +37,7 @@ test('every icon and file the page and the worker name is in the build', () => {
 });
 
 test('konten.js and the files put into it share one scope: a function name is used once', () => {
-  const all = ['konten.js', 'isi.js', 'riset.js', 'seret.js', 'latar.js'].map(read).join('\n'), names = (all.match(/^  function (\w+)/gm) || []).map(x => x.trim().split(' ')[1]);
+  const all = ['konten.js', 'isi.js', 'riset.js', 'suara.js', 'seret.js', 'latar.js'].map(read).join('\n'), names = (all.match(/^  function (\w+)/gm) || []).map(x => x.trim().split(' ')[1]);
   assert.ok(names.length > 100);
   assert.deepStrictEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
 });

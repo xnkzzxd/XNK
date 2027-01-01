@@ -30,6 +30,8 @@ create index if not exists hq_content_day on hq_content (day);
 alter table hq_content add column if not exists kind    text  not null default 'xnk';   -- xnk (for coaches) | coach (the owner as a coach)
 alter table hq_content add column if not exists answers text  not null default '';      -- the owner's answers to the story questions
 alter table hq_content add column if not exists sources jsonb not null default '[]';    -- checked papers (adapters/konten-riset.js), pick = used
+-- Phase AV (docs/konten/README.md, "Kata-kataku")
+alter table hq_content add column if not exists ai_text jsonb;                          -- what the AI wrote {caption, threads, slides: [text]}; '' = nothing, a missing part = not known
 
 create table if not exists hq_content_media (
   id         text primary key,                     -- file id in private storage, folder "konten"
@@ -142,6 +144,21 @@ create table if not exists hq_content_papers (
   created_at timestamptz not null default now()
 );
 
+-- The owner's own words (T-3950, adapters/konten-suara.js): samples, and what the owner changed in a text of the AI.
+create table if not exists hq_content_voice (
+  id         text primary key,                      -- hash of the text: the same text never comes in twice
+  kind       text not null default 'both' check (kind in ('coach', 'xnk', 'both')),
+  use        text not null check (use in ('caption', 'threads', 'cerita', 'chat', 'slide')),
+  origin     text not null check (origin in ('tempel', 'wa', 'wawancara', 'edit')),
+  text       text not null,
+  before     text not null default '',              -- what the AI wrote; '' = a sample
+  ask        text not null default '',              -- the interview question it answers
+  post_id    bigint references hq_content (id) on delete set null,
+  active     boolean not null default true,         -- false = kept, but not shown to the AI
+  gone       boolean not null default false,        -- a lesson the owner removed: saving its post again never brings it back
+  created_at timestamptz not null default now()
+);
+
 create table if not exists hq_content_settings (
   key   text primary key,                           -- 'papers' (version of the starter set) | 'style' (the owner's writing style) | 'auto' (steps assigned by themselves)
   value jsonb not null
@@ -159,10 +176,11 @@ alter table hq_content_ai_steps enable row level security;
 alter table hq_content_ai_usage enable row level security;
 alter table hq_content_papers enable row level security;
 alter table hq_content_settings enable row level security;
+alter table hq_content_voice enable row level security;
 
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    revoke all on hq_content, hq_content_media, hq_content_subs, hq_content_screens, hq_content_pictures, hq_content_papers, hq_content_ai_keys, hq_content_ai_steps, hq_content_ai_usage, hq_content_settings from anon, authenticated;
+    revoke all on hq_content, hq_content_media, hq_content_subs, hq_content_screens, hq_content_pictures, hq_content_papers, hq_content_ai_keys, hq_content_ai_steps, hq_content_ai_usage, hq_content_settings, hq_content_voice from anon, authenticated;
     revoke all on sequence hq_content_id_seq, hq_content_ai_usage_id_seq from anon, authenticated;
   end if;
 end $$;
