@@ -177,6 +177,20 @@ else {
     assert.equal((await raw('constructor', owner.tok)).ok, false);
   });
 
+  test('a client’s numbers (T-4066): the owner only, with consent, Coach posts only, and never in what an AI reads', async () => {
+    const { owner, helper } = await setup(), P2 = Object.assign({}, POST, { title: 'Hasil', kind: 'coach' });
+    const d = (tpl, points, more) => Object.assign({ v: 2, tpl, look: 'a', f: { title: 'Judul ' + tpl, points: points || '' } }, more), add = (who, id, design) => who('kontenMediaAdd', id, { data: PNG, thumb: '', design });
+    const p = await owner('kontenSave', Object.assign({ cid: 'h1' }, P2)), x = await owner('kontenSave', Object.assign({}, P2, { cid: 'h2', kind: 'xnk' })), hers = d('s-result', 'Squat: 41 kg → 97 kg', { ok: true });
+    await assert.rejects(add(owner, p.id, d('s-result', 'Squat: 41 kg → 97 kg')), /Klien setuju/);
+    await assert.rejects(add(helper, p.id, hers), /hanya untuk pemilik/);
+    await assert.rejects(add(owner, x.id, hers), /hanya untuk post Coach/);
+    await add(owner, p.id, d('s-title')); await add(owner, p.id, hers); await add(owner, p.id, d('s-move', 'Turun pelan'));
+    const r = await add(owner, p.id, d('s-cut', '', { span: { side: 'r', key: 'k1' } }));
+    assert.deepEqual(r.media.map(m => m.span), [null, null, null, { side: 'r', key: 'k1' }], 'the page knows which slides share a picture');
+    await assert.rejects(owner('kontenSave', Object.assign({ id: p.id }, P2, { kind: 'xnk' })), /tetap post Coach/);
+    const f = await owner('kontenFormulaSave', p.id, 'Punyaku'); assert.deepEqual(f[0].slides.map(s => s[0]), ['title', 'cut']); assert.doesNotMatch(JSON.stringify(f), /41|97|Turun pelan/);
+  });
+
   test('pictures: private storage, order, replace, delete; a helper’s picture needs approval again', async () => {
     const { owner, helper, files } = await setup();
     const p = await owner('kontenSave', Object.assign({ cid: 'c1', status: 'siap' }, POST));

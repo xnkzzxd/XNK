@@ -42,7 +42,7 @@
   function pnCapSwap() { var c = E && PNC[E.p.key]; if (!c || !c.short) return; c[c.on] = E.d.caption; c.on = c.on === 'full' ? 'short' : 'full'; patch(E.p, { caption: c[c.on] }); pnCapDraw(); drawMarks(); }
 
   // ── Simpler words on one slide ──
-  function pnCanEasy(p, m) { return /^s-/.test(m.tpl || '') && S.ai.indexOf('carousel') !== -1 && (owner() || p.status !== 'terbit'); }
+  function pnCanEasy(p, m) { return /^s-(?!result|move)/.test(m.tpl || '') && S.ai.indexOf('carousel') !== -1 && (owner() || p.status !== 'terbit'); }
   function pnMe(d) { return { layout: d.tpl.slice(2), look: d.look, headline: d.f.title || '', hand: d.f.hand || '', body: d.f.body || '', joke: d.f.joke || '', points: POSTER.points(d.f), source: d.f.source || '' }; }
   function pnWords(x) { return esc([x.headline, x.body, x.points.join('\n')].filter(Boolean).join('\n')); }
   function pnDesign(m) { return call('kontenMediaGet', nowId(m.id), 'poster').then(function (r) { var d = POSTER.tidy(r.design); if (!d) throw new Error('Slide ini tidak ditemukan.'); return d; }); }

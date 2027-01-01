@@ -63,10 +63,10 @@ var POSTER = (function () {
    * The samples of a kind never travel: once a slide has words of its own, an empty field stays empty.
    */
   function recast(was, tpl, who, memo) {
-    memo = memo || {};
+    memo = memo || {}; var hers = was.tpl === 's-result' && was.f.points; if (hers) { memo._r = hers; was = Object.assign({}, was, { f: Object.assign({}, was.f, { points: 0 }) }); delete memo.points; }   // a client's numbers never travel to another kind of slide
     TPL[was.tpl].fields.forEach(function (x) { var t = was.f[x[0]]; if (typeof t === 'string' && t !== x[3]) memo[x[0]] = t; else if (!(x[0] in memo) || memo[x[0]] === undefined) delete memo[x[0]]; });
     var d = fresh(tpl, who), own = Object.keys(memo).some(function (k) { return String(memo[k]).trim(); });
-    Object.keys(d.f).forEach(function (k) { d.f[k] = k in memo ? memo[k] : own ? '' : d.f[k]; });
+    Object.keys(d.f).forEach(function (k) { d.f[k] = k in memo ? memo[k] : own ? '' : d.f[k]; }); if (tpl === 's-result' && memo._r) d.f.points = memo._r;
     d.screen = was.screen; d.screen2 = was.screen2 || ''; d.pic = was.pic; if (was.mark) d.mark = was.mark; if (was.cek) d.cek = was.cek; if (was.word) d.word = was.word;
     return { d: d, memo: memo };
   }
@@ -312,5 +312,5 @@ var POSTER = (function () {
   }
   /** One Story picture with words only; ask = leaves room for a sticker. */
   function storyText(canvas, t, who, ask) { canvas.width = W; canvas.height = 1920; SLIDES.storyText(canvas.getContext('2d'), t, who, null, ask); }
-  return { storyText: storyText, TPL: TPL, ORDER: ORDER, SLIDES: KINDS, LOOKS: SLIDES.LOOKS, WORDS: SLIDES.RULES.words, words: SLIDES.words, points: SLIDES.points, plan: SLIDES.plan, story: story, mark: mark, SIZES: SIZES, TONES: TONES, PRICES: PRICES, fresh: fresh, tidy: tidy, recast: recast, fieldsOf: fieldsOf, fonts: fonts, draw: draw, W: W };
+  return { storyText: storyText, TPL: TPL, ORDER: ORDER, SLIDES: KINDS, LOOKS: SLIDES.LOOKS, WORDS: SLIDES.RULES.words, words: SLIDES.words, points: SLIDES.points, lookOf: SLIDES.look, plan: SLIDES.plan, story: story, mark: mark, SIZES: SIZES, TONES: TONES, PRICES: PRICES, fresh: fresh, tidy: tidy, recast: recast, fieldsOf: fieldsOf, fonts: fonts, draw: draw, W: W };
 })();

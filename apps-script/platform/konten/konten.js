@@ -310,7 +310,7 @@
   }
 
   // ── Poster ─────────────────────────────────────────────────────────────────────────────────────────────────────
-  function viewPoster() { return tplGrid(POSTER.ORDER) + h2('Slide carousel') + tplGrid(POSTER.SLIDES, ' s4'); }
+  function viewPoster(p) { return tplGrid(POSTER.ORDER) + h2('Slide carousel') + tplGrid(bnKinds(p), ' s4'); }
   function tplGrid(keys, cls) { return '<div class="tpls' + (cls || '') + '">' + keys.map(function (k) { return '<button type="button" class="card tpl" data-act="tpl" data-v="' + k + '"><canvas data-tpl="' + k + '" width="200" height="250" aria-hidden="true"></canvas><b>' + esc(POSTER.TPL[k].name) + '</b></button>'; }).join('') + '</div>'; }
   function drawTpls(root) { POSTER.fonts().then(function () { root.querySelectorAll('canvas[data-tpl]').forEach(function (c) { POSTER.draw(c, POSTER.fresh(c.getAttribute('data-tpl'), { kind: 'coach', nama: S.nama }), null, { scale: .45, edit: true }); }); }); }
 
@@ -451,14 +451,14 @@
   function remark(p) {
     var skip = {};
     var step = function () {
-      var i = -1; p.media.some(function (m, j) { if (m.mark && !skip[m.id] && m.mark !== wantMark(p, j)) { i = j; return true; } return false; });
+      var i = -1; p.media.some(function (m, j) { if (m.mark && !skip[m.id] && (m.mark !== wantMark(p, j) || bnBroken(p, j)) && (m.tpl !== 's-result' || owner())) { i = j; return true; } return false; });
       if (i === -1 || !p.id || p.status === 'terbit') return null;
-      var m = p.media[i], to = wantMark(p, i); skip[m.id] = 1;
+      var m = p.media[i], to = wantMark(p, i), off = bnBroken(p, i); skip[m.id] = 1;
       return call('kontenMediaGet', m.id, 'poster').then(function (r) {
         var d = POSTER.tidy(r.design); if (!d || d.v !== 2) return null;
         return Promise.all([designImg(d), POSTER.fonts()]).then(function (x) {
-          if ((d.pic || d.screen) && !x[0]) return null;   // its picture was deleted: the slide stays as it is
-          d.mark = to; var f = asMedia({ d: d, im: x[0], mid: m.id });
+          if ((d.pic || d.screen || d.move) && !x[0]) return null;   // its picture was deleted: the slide stays as it is
+          if (off) bnPlain(d); d.mark = to; var f = asMedia({ d: d, im: x[0], mid: m.id });
           return mediaPut(p, f).then(function (r2) { IMG[r2.added] = Promise.resolve(f.data); merge(p, r2); p.media.forEach(function (y) { if (y.id === r2.added) y.thumb = f.thumb; }); });
         });
       }).then(step);
@@ -512,7 +512,7 @@
     var i = p.media.map(function (m) { return m.id; }).indexOf(nowId(id)), m = p.media[i]; if (!m) return;
     var r = function (act, ic, t, off) { return off ? '' : '<button type="button" class="row" data-act="' + act + '">' + icon(ic, 20) + '<span class="grow t6">' + t + '</span></button>'; };
     openLayer({ title: 'Gambar ' + (i + 1), pic: { p: p, m: m, i: i }, body: '<div class="sheet-body"><img class="view-img" alt="" ' + (m.thumb ? 'src="' + esc(m.thumb) + '"' : '') + '>' + ((m.cek || []).length ? h2('Tanpa riset', 'tanda') + '<div class="card" style="margin-bottom:12px">' + markRows(p, m) + '</div>' : '') + '<div class="card">' +
-      r('pic-edit', 'edit', /^s-/.test(m.tpl) ? 'Ubah slide' : 'Ubah poster', !m.poster) + r('pn-mudah', 'spark', 'Kata lebih mudah', !pnCanEasy(p, m)) + r('pic-copy', 'copy', 'Duplikat', !m.poster) + (i === 0 && coCan(p) ? r('id-cov', 'again', 'Sampul lain') : '') + r('pic-left', 'left', 'Geser ke depan', i === 0) + r('pic-right', 'chev', 'Geser ke belakang', i === p.media.length - 1) + r('pic-save', 'down', 'Simpan ke perangkat') +
+      r('pic-edit', 'edit', /^s-/.test(m.tpl) ? 'Ubah slide' : 'Ubah poster', !m.poster) + r('pn-mudah', 'spark', 'Kata lebih mudah', !pnCanEasy(p, m)) + r('pic-copy', 'copy', 'Duplikat', !m.poster) + bnRow(p, m, i) + (i === 0 && coCan(p) ? r('id-cov', 'again', 'Sampul lain') : '') + r('pic-left', 'left', 'Geser ke depan', i === 0) + r('pic-right', 'chev', 'Geser ke belakang', i === p.media.length - 1) + r('pic-save', 'down', 'Simpan ke perangkat') +
       '<button type="button" class="row red" data-act="pic-del">' + icon('trash', 20) + '<span class="grow t6">Hapus gambar</span></button></div></div>',
       after: function (el) { image(id).then(function (u) { var x = el.querySelector('.view-img'); if (x) x.src = u; }, function (e) { toast(e.message, 'bad'); }); } });
   }
@@ -521,7 +521,7 @@
     var p = x.p, old = p.media.slice(), a = p.media.slice(), m = a.splice(x.i, 1)[0];
     if (n) a.splice(x.i + n, 0, m);
     p.media = a; p.nMedia = a.length;
-    p.busy = (p.busy || Promise.resolve()).then(function () { return n ? call('kontenMediaOrder', p.id, a.map(function (y) { return nowId(y.id); })) : call('kontenMediaRemove', nowId(m.id)); }).then(function (r) { merge(p, r); remember(); render(); refreshLayers(p.key); }, function (e) { p.media = old.map(function (y) { return Object.assign({}, y, { id: nowId(y.id) }); }); p.nMedia = old.length; toast(e.message, 'bad'); render(); refreshLayers(p.key); });
+    p.busy = (p.busy || Promise.resolve()).then(function () { return n ? call('kontenMediaOrder', p.id, a.map(function (y) { return nowId(y.id); })) : call('kontenMediaRemove', nowId(m.id)); }).then(function (r) { merge(p, r); remember(); render(); refreshLayers(p.key); setTimeout(function () { bnMend(p); }, 0); }, function (e) { p.media = old.map(function (y) { return Object.assign({}, y, { id: nowId(y.id) }); }); p.nMedia = old.length; toast(e.message, 'bad'); render(); refreshLayers(p.key); });
     back(function () { render(); refreshLayers(p.key); });
   }
 
@@ -599,7 +599,7 @@
 
   // ── Poster maker ───────────────────────────────────────────────────────────────────────────────────────────────
   var K = null;   // {d: design, im: photo element, photo: data URL, p: post or null, mid: picture being changed, at: photo box}
-  function pickTpl(p) { openLayer({ title: 'Buat poster', cls: 'wide', pickFor: p, body: '<div class="sheet-body">' + viewPoster() + '</div>', after: drawTpls }); }
+  function pickTpl(p) { openLayer({ title: 'Buat poster', cls: 'wide', pickFor: p, body: '<div class="sheet-body">' + viewPoster(p) + '</div>', after: drawTpls }); }
   /** Another slide layout: the same sheet drawn again around the same texts. */
   function who(p) { return { kind: p ? kindOf(live(p)) : 'xnk', nama: S.nama }; }
   /** On a saved slide every word is the owner's, also one that happens to equal a sample. */
@@ -623,13 +623,13 @@
   function makerBody(k) {
     var t = POSTER.TPL[k.d.tpl], d = k.d;
     return '<div class="form">' +
-        (t.slide ? fld('Bentuk', '<select class="in" id="k-lay">' + opts(POSTER.SLIDES.map(function (x) { return [x, POSTER.TPL[x].name]; }), d.tpl) + '</select>') + (d.v === 2 ? '<div class="looks" role="group" aria-label="Tata letak">' + POSTER.LOOKS[d.tpl.slice(2)].map(function (l) { return '<button type="button" data-act="k-look" data-v="' + l[0] + '" aria-pressed="' + (d.look === l[0]) + '" aria-label="' + l[1] + '"><canvas width="162" height="203"></canvas></button>'; }).join('') + '</div>' : '') + (t.pic ? '<div class="card"><button type="button" class="row" data-act="k-pic">' + tile('img') + '<span class="grow t" id="k-ph"></span>' + chev() + '</button></div>' : t.screen ? '<div class="card">' + (d.look === 'e' ? [['screen', 'Layar kiri'], ['screen2', 'Layar kanan']] : [['screen', d.screen ? 'Ganti layar' : 'Pilih layar']]).map(function (x) { return '<button type="button" class="row" data-act="k-screen" data-v="' + x[0] + '">' + tile('phone') + '<span class="grow t">' + x[1] + '</span>' + chev() + '</button>'; }).join('') + '</div>' : '') :
+        (t.slide ? fld('Bentuk', '<select class="in" id="k-lay">' + opts(bnKinds(k.p, d.tpl).map(function (x) { return [x, POSTER.TPL[x].name]; }), d.tpl) + '</select>') + (d.v === 2 ? '<div class="looks" role="group" aria-label="Tata letak">' + bnLooks(d).map(function (l) { return '<button type="button" data-act="k-look" data-v="' + l[0] + '" aria-pressed="' + (d.look === l[0]) + '" aria-label="' + l[1] + '"><canvas width="162" height="203"></canvas></button>'; }).join('') + '</div>' : '') + bnTop(k) + (t.pic ? '<div class="card"><button type="button" class="row" data-act="k-pic">' + tile('img') + '<span class="grow t" id="k-ph"></span>' + chev() + '</button></div>' : t.screen ? '<div class="card">' + (d.look === 'e' ? [['screen', 'Layar kiri'], ['screen2', 'Layar kanan']] : [['screen', d.screen ? 'Ganti layar' : 'Pilih layar']]).map(function (x) { return '<button type="button" class="row" data-act="k-screen" data-v="' + x[0] + '">' + tile('phone') + '<span class="grow t">' + x[1] + '</span>' + chev() + '</button>'; }).join('') + '</div>' : '') :
         seg('k-size', Object.keys(POSTER.SIZES).map(function (s) { return [s, POSTER.SIZES[s][0]]; }), d.size, 'Ukuran') + seg('k-tone', [['hitam', 'Hitam'], ['putih', 'Putih']], d.tone, 'Latar')) +
         (t.photo ? '<div class="card"><button type="button" class="row" data-act="k-photo">' + tile('img') + '<span class="grow t" id="k-ph"></span></button></div><input type="file" id="k-file" accept="image/*" hidden>' : '') +
         (t.photo || t.pic || glass(d) ? '<div id="k-zoomw">' + fld(glass(d) ? 'Isi kaca (geser di pratinjau)' : 'Perbesar (geser foto di pratinjau)', '<input type="range" id="k-zoom" min="' + (t.cut ? .4 : 1) + '" max="3" step="0.02" value="' + d.zoom + '">') + '</div>' : '') +
         (t.price ? '<div class="grid2">' + fld('Paket', '<select class="in" id="k-plan">' + opts([['', 'Semua']].concat(POSTER.PRICES.map(function (x) { return [x.key, x.name]; })), d.plan) + '</select>') + fld('Harga', '<select class="in" id="k-per">' + opts([['bulanan', 'Per bulan'], ['tahunan', 'Per tahun']], d.per) + '</select>') + '</div>' : '') +
-        POSTER.fieldsOf(d).map(function (f) { return fld(f[1], f[2] === 'area' ? '<textarea class="in" rows="' + (f[0] === 'points' ? 4 : 2) + '" style="min-height:72px" data-kf="' + f[0] + '" maxlength="' + f[4] + '">' + esc(d.f[f[0]]) + '</textarea>' + (t.slide && f[0] !== 'body' ? '<small class="hint" id="k-n-' + f[0] + '" role="status"></small>' : '') : '<input class="in" autocomplete="off" data-kf="' + f[0] + '" maxlength="' + f[4] + '" value="' + esc(d.f[f[0]]) + '">'); }).join('') +
-        (t.slide && S.ai.indexOf('carousel') !== -1 ? '<div class="fld"><span>Tulis ulang dengan AI</span><div class="keyadd"><input class="in" id="k-hint" maxlength="200" autocomplete="off" aria-label="Arahan" placeholder="Lebih santai"><button type="button" class="btn ghost" data-act="k-again">Tulis</button></div></div>' : '') + '</div>';
+        POSTER.fieldsOf(d).map(function (f) { return fld(f[1], f[2] === 'area' ? '<textarea class="in" rows="' + (f[0] === 'points' ? 4 : 2) + '" style="min-height:72px" data-kf="' + f[0] + '" maxlength="' + f[4] + '">' + esc(d.f[f[0]]) + '</textarea>' + (t.slide && f[0] !== 'body' ? '<small class="hint" id="k-n-' + f[0] + '" role="status"></small>' : '') : '<input class="in" autocomplete="off" data-kf="' + f[0] + '" maxlength="' + f[4] + '" value="' + esc(d.f[f[0]]) + '">'); }).join('') + bnBottom(k) +
+        (t.slide && !bnPrivate(d.tpl) && S.ai.indexOf('carousel') !== -1 ? '<div class="fld"><span>Tulis ulang dengan AI</span><div class="keyadd"><input class="in" id="k-hint" maxlength="200" autocomplete="off" aria-label="Arahan" placeholder="Lebih santai"><button type="button" class="btn ghost" data-act="k-again">Tulis</button></div></div>' : '') + '</div>';
   }
   var kRaf = 0;
   function drawMaker() {
@@ -646,7 +646,7 @@
   function tooLong(d) {
     var n = $('k-n-title'), m = $('k-n-points'), long = function (s) { return POSTER.words(s) > POSTER.WORDS; };
     if (n) n.textContent = long(d.f.title) ? POSTER.words(d.f.title) + ' kata. Paling enak dibaca sampai ' + POSTER.WORDS + '.' : '';
-    if (m && ['s-cut', 's-chat', 's-table', 's-study', 's-chart'].indexOf(d.tpl) === -1) m.textContent = POSTER.points(d.f).some(function (s) { return s.replace(/^[^:→]{1,24}:/, '').replace(/\*\s*$/, '').split('→').some(long); }) ? 'Ada baris yang lebih dari ' + POSTER.WORDS + ' kata.' : '';
+    if (m && ['s-cut', 's-chat', 's-table', 's-study', 's-chart', 's-result', 's-move'].indexOf(d.tpl) === -1) m.textContent = POSTER.points(d.f).some(function (s) { return s.replace(/^[^:→]{1,24}:/, '').replace(/\*\s*$/, '').split('→').some(long); }) ? 'Ada baris yang lebih dari ' + POSTER.WORDS + ' kata.' : '';
   }
   function dragPhoto() {
     var c = $('k-cv'), from = null;
@@ -671,26 +671,27 @@
     return { data: u, w: c.width, h: c.height, thumb: shrink(c, 260, .72).data }; }
   /** The marks whose words are still on the slide. */
   function keepCek(d) { var c = (d.cek || []).filter(function (x) { return x.f === 'points' ? POSTER.points(d.f).indexOf(x.text) !== -1 : d.f[x.f] === x.text; }); if (c.length) d.cek = c; else delete d.cek; }
-  function asMedia(k) { keepCek(k.d); return Object.assign(finished(k), { design: k.d, photo: POSTER.TPL[k.d.tpl].slide ? '' : k.im && k.photo || '', replace: k.mid || '' }); }
+  function asMedia(k) { keepCek(k.d); bnTidy(k.d); return Object.assign(finished(k), { design: k.d, photo: POSTER.TPL[k.d.tpl].slide ? '' : k.im && k.photo || '', replace: k.mid || '' }); }
   function makerSave() {
-    var k = K;
+    var k = K; if (bnStop(k, k.p)) return;
     if (k.p) {
       var m = asMedia(k), n = 1; k.saved = true;
       for (var i = L.length - 2; i >= 0 && L[i].o.key !== k.p.key; i--) n++;       // back to the post, past the template sheet
-      back(function () { if (k.mid) k.p.media = k.p.media.filter(function (x) { return x.id !== nowId(k.mid); }); addMedia(k.p, m); }, n);
+      back(function () { if (k.mid) k.p.media = k.p.media.filter(function (x) { return x.id !== nowId(k.mid); }); addMedia(k.p, m).then(function () { return bnSync(k.p, m.design); }); }, n);
       return;
     }
-    var list1 = sorted().filter(function (p) { return p.status !== 'terbit' && p.media.length + p.up.length < R.MAX_MEDIA; }).slice(0, 8);
+    var list1 = sorted().filter(function (p) { return p.status !== 'terbit' && (k.d.tpl !== 's-result' || kindOf(p) === 'coach') && p.media.length + p.up.length < R.MAX_MEDIA; }).slice(0, 8);
     openLayer({ title: 'Simpan ke post', body: '<div class="sheet-body"><div class="card"><button type="button" class="row" data-act="k-to" data-k="">' + tile('plus') + '<span class="grow t">Post baru</span></button>' + list1.map(function (p) { return row(p).replace('data-act="post"', 'data-act="k-to"'); }).join('') + '</div></div>' });
   }
   function makerTo(key) {
-    var k = K, m = asMedia(k), p = key ? byKey(key) : blank(); k.saved = true;
+    var k = K, p = key ? byKey(key) : blank(), m; if (!key && k.d.tpl === 's-result') p.kind = 'coach'; if (bnStop(k, p)) return;
+    delete k.d.span; m = asMedia(k); k.saved = true;
     back(function () { openPost(p); addMedia(p, m); }, 2);
   }
   function editPoster(x, copy) {
     var id = nowId(x.m.id), get = function () { return call('kontenMediaGet', id, 'poster'); };
     get().catch(function (e) { return (x.p.busy || Promise.resolve()).then(function () { if (nowId(id) === id) throw e; id = nowId(id); return get(); }); }).then(function (r) {   // drawn again just now: asked once more
-      var d = POSTER.tidy(r.design); if (!d) throw new Error('Desain poster ini tidak ditemukan.');
+      var d = POSTER.tidy(r.design); if (d && copy && d.span) bnPlain(d); if (!d) throw new Error('Desain poster ini tidak ditemukan.');
       return (r.photo ? imgEl(r.photo) : designImg(d)).then(function (im) { back(function () { openMaker({ d: d, im: im, photo: r.photo || '', p: x.p, mid: copy ? '' : id }); }); });
     }).catch(function (e) { toast(e.message, 'bad'); });
   }
@@ -737,7 +738,7 @@
     return PIM[id];
   }
   /** The picture a design needs: an app screen or one of the library. */
-  function designImg(d) { var t = POSTER.TPL[d.tpl]; if (t.screen && d.look === 'e' && (d.screen || d.screen2)) return Promise.all([screenImg(d.screen), screenImg(d.screen2)]).then(function (l) { return l[0] || l[1] ? l : null; }); return t.pic ? picImg(d.pic) : t.screen ? screenImg(d.screen) : Promise.resolve(null); }
+  function designImg(d) { var t = POSTER.TPL[d.tpl]; if (d.tpl === 's-move') return bnMoveImg(d.move); if (t.screen && d.look === 'e' && (d.screen || d.screen2)) return Promise.all([screenImg(d.screen), screenImg(d.screen2)]).then(function (l) { return l[0] || l[1] ? l : null; }); return t.pic ? picImg(d.pic) : t.screen ? screenImg(d.screen) : Promise.resolve(null); }
   function openPics(pick, type) {
     if (type) PT = type;
     openLayer({ title: pick ? 'Pilih gambar' : 'Foto dan meme', cls: 'wide', pick: pick, pics: true, body: '<div class="sheet-body">' + seg('p-type', PTYPES, PT, 'Jenis gambar') + '<div id="p-list" style="margin-top:12px"></div><input type="file" id="p-file" accept="image/*" multiple hidden></div>',
@@ -867,7 +868,7 @@
   function patch(p, o) {
     if (E && E.p === p) { Object.keys(o).forEach(function (k) { E.d[k] = o[k]; var i = $('e-' + k); if (i) i.value = o[k]; }); drawNets(); } else put1(p, Object.assign(textOf(p), o));
   }
-  function aiSlides(p) { return p.media.filter(function (m) { return /^s-/.test(m.tpl || ''); }); }
+  function aiSlides(p) { return p.media.filter(function (m) { return /^s-/.test(m.tpl || '') && !bnPrivate(m.tpl); }); }   // the same slides as slidesOf() on the server
   function aiGo() {
     var o = top().o.ai, p = E.p; if (W) return;
     readAi(o); var what = o.what, idea = o.idea.trim(), old = aiSlides(p), fm = fmOf(p).f, n = fm.slides ? fm.slides.length : o.n, issues = [];
@@ -919,7 +920,7 @@
     b.disabled = true; b.textContent = 'Menulis…';
     call('kontenAiWrite', 'slide', Object.assign({ kind: kindOf(post), answers: post.answers || '', title: post.title, hint: $('k-hint').value }, i === -1 ? { slides: [me], index: 0 } : { id: k.p.id, index: i })).then(function (r) {
       if (K !== k) return;
-      if (r.points && !r.points.length && POSTER.points(d.f).length) delete r.points; fillSlide(d, r); d.cek = r.cek || []; if (d.cek.length) toast('Ada kalimat tanpa riset. Lihat tandanya setelah disimpan.'); else if ((r.issues || []).length) toast(r.issues[0], 'bad'); top().el.querySelectorAll('[data-kf]').forEach(function (x) { x.value = d.f[x.getAttribute('data-kf')]; }); drawMaker();
+      if (r.points && !r.points.length && POSTER.points(d.f).length) delete r.points; fillSlide(d, r); d.cek = r.cek || []; if (d.cek.length) toast('Ada kalimat tanpa riset. Lihat tandanya setelah disimpan.'); else if ((r.issues || []).length) toast(r.issues[0], 'bad'); top().el.querySelectorAll('[data-kf]').forEach(function (x) { x.value = d.f[x.getAttribute('data-kf')]; }); bnWords(); drawMaker();
     }, function (e) { toast(e.message, 'bad'); }).then(function () { if (b.isConnected) { b.disabled = false; b.textContent = 'Tulis'; } });
   }
 
@@ -1030,6 +1031,7 @@
     if (a.indexOf('al-') === 0 && alClick(a, el, val)) return;
     if (a.indexOf('id-') === 0 && idClick(a, el, k, val)) return;
     if (a.indexOf('pn-') === 0 && pnClick(a, el, k, val)) return;
+    if (a.indexOf('bn-') === 0 && bnClick(a, el, k)) return;
     if (a.indexOf('hs-') === 0 && hsClick(a, el, k)) return;
     if (a.indexOf('cek-') === 0 && cekClick(a, el)) return;
     switch (a) {
@@ -1069,7 +1071,7 @@
       case 'k-size': K.d.size = val; press(el); drawMaker(); break;
       case 'k-tone': K.d.tone = val; press(el); drawMaker(); break;
       case 'k-photo': $('k-file').click(); break;
-      case 'k-share': { var fi = finished(K); shareFiles([{ data: fi.data, file: toFile(fi.data, 'xnk-poster-' + K.d.tpl) }]).then(function (r) { if (r === 'save') toast('Gambar disimpan.'); }); break; }
+      case 'k-share': { if (bnStop(K, K.p)) break; var fi = finished(K); shareFiles([{ data: fi.data, file: toFile(fi.data, 'xnk-poster-' + K.d.tpl) }]).then(function (r) { if (r === 'save') toast('Gambar disimpan.'); }); break; }
       case 'k-save': makerSave(); break;
       case 'k-to': makerTo(k); break;
       case 'k-screen': openScreens(function (id) { K.d[val || 'screen'] = id; if (glass(K.d)) spotTo(K.d); reImg(K); }); break;
@@ -1108,7 +1110,7 @@
       case 'cut-undo': t.o.cut.undo(el); break;
       case 'cut-save': t.o.cut.save(el); break;
       case 'p-del': if (!confirmed('pic' + t.o.item.id)) { toast('Ketuk lagi untuk menghapus gambar ini.'); break; } picChange(call('kontenPicRemove', t.o.item.id), 'Gambar dihapus.'); break;
-      case 'kind': E.d.kind = val; press(el); break;
+      case 'kind': if (val !== 'coach' && bnResults(E.p)) { toast('Post ini berisi hasil klien, jadi tetap post Coach.', 'bad'); break; } E.d.kind = val; press(el); break;
       case 'screens': openScreens(); break;
       case 's-add': $('s-file').click(); break;
       case 's-one': { var pk = t.o.pick; if (pk) back(function () { pk(k); }); else if (LAYAR.get(k) && k.indexOf(LAYAR.PRE) === 0) openLayer({ title: LAYAR.get(k).name, body: '<div class="sheet-body"><img class="view-img" alt="" src="' + esc(lyUrl(k.slice(LAYAR.PRE.length))) + '"></div>' }); else openScreen(SC.filter(function (y) { return y.id === k; })[0]); break; }
@@ -1174,6 +1176,7 @@
 /*__HASIL__*/
 /*__IDE__*/
 /*__PENA__*/
+/*__BENTUK__*/
 /*__SERET__*/
   // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────────
   readBuka(location.href);

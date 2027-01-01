@@ -10,7 +10,7 @@ const write = (key, slides, o) => W.parseCarousel(JSON.stringify({ title: 'Judul
 const blankOf = key => F.get(key).slides.map((x, i) => ({ headline: 'Judul ' + i, body: 'Satu kalimat.' }));
 
 test('every formula uses slides and looks that exist, never the same look twice in a row, and fits the ten slides of a carousel', () => {
-  assert.equal(new Set(F.LIST.map(x => x.key)).size, F.LIST.length); assert.equal(F.LIST.length, 13);
+  assert.equal(new Set(F.LIST.map(x => x.key)).size, F.LIST.length); assert.equal(F.LIST.length, 14);
   for (const f of F.LIST.filter(x => x.slides)) {
     assert.ok(F.GROUPS.includes(f.group) && f.slides.length >= 3 && f.slides.length <= 10, f.key);
     for (const [lay, look, say] of f.slides) { assert.ok(S.LOOKS[lay], f.key + ' ' + lay); assert.ok(!look || S.LOOKS[lay].some(x => x[0] === look), f.key + ' ' + lay + look); assert.ok(say); }
@@ -113,3 +113,20 @@ test('app screens: one picture job per screen, old uploads point to the new one,
 });
 
 test('which hour did best needs the parts of the day', () => { const R = require('../konten/rules.js'); assert.deepEqual(['05:00', '11:00', '15:30', '19:00', ''].map(R.band), ['pagi', 'siang', 'sore', 'malam', '']); });
+
+test('quiz (T-4074): one question, its answer with the same options, and never a second quiz', () => {
+  const o = { kind: 'coach', sources: [PAPER], pics: [] }, q = (h, pts, more) => Object.assign({ layout: 'quiz', headline: h, points: pts || [] }, more), three = ['A. Mirip saja*', 'B. Dua kali lipat', 'C. Malah turun'];
+  const f = F.get('kuis'), raw = f.slides.map((x, i) => ({ layout: x[0], headline: 'Judul ke ' + i, body: 'Isi.' })); Object.assign(raw[1], q('Superset bikin hasil beda?', three)); Object.assign(raw[2], q('Hasilnya mirip', [], { body: 'Superset menghemat waktu.', paper: 1 }));
+  const s = W.parseCarousel(JSON.stringify({ title: 't', slides: raw }), [], Object.assign({ formula: f }, o)).slides;
+  assert.deepEqual(s.slice(1, 3).map(x => [x.layout, x.look]), [['quiz', 'a'], ['quiz', 'b']]); assert.deepEqual(s[2].points, ['Mirip saja*', 'Dua kali lipat', 'Malah turun']); assert.deepEqual(s[1].points, s[2].points); assert.equal(s[1].body, ''); assert.match(s[2].source, /^Zhang/);
+  // Free order: two quizzes come back as one; without a right answer, or without the answer slide, it is no quiz.
+  const free = l => W.parseCarousel(JSON.stringify({ title: 't', slides: l.concat({ layout: 'end', headline: 'Selesai' }) }), [], o).slides.map(x => x.layout);
+  assert.deepEqual(free([q('Satu?', three), q('Ini'), q('Dua?', three), q('Itu')]), ['quiz', 'quiz', 'title', 'title', 'end']);
+  assert.deepEqual(free([q('Satu?', ['a', 'b', 'c']), q('Ini')]), ['title', 'title', 'end']); assert.deepEqual(free([q('Satu?', three)]), ['title', 'end']);
+  // The answer is judged, the guesses are not; its numbers are looked up, those of the wrong options are not.
+  assert.deepEqual(W.slideLines(s.slice(1, 3)).map(x => x.f), ['headline', 'headline', 'body']);
+  const nums = W.factCheck({ kind: 'coach', sources: [PAPER], slides: [q('Berapa?', ['77 kg*', '88 kg', '99 kg'])] }).join(' '); assert.match(nums, /77/); assert.doesNotMatch(nums, /88|99/);
+  // Written again: the options stand on two slides, so they stay.
+  assert.deepEqual(W.parseSlide(JSON.stringify({ headline: 'Sama saja', body: 'Waktunya yang beda.', points: ['x'] }), 'quiz', { look: 'b' }), { headline: 'Sama saja', hand: '', body: 'Waktunya yang beda.' });
+  assert.match(W.carouselPrompt(Object.assign({ idea: 'x', title: '' }, o)).prompt, /"quiz" \(paling banyak satu kuis/); assert.doesNotMatch(W.carouselPrompt(Object.assign({ idea: 'x', title: '' }, o)).prompt, /"result"|"move"/);
+});
