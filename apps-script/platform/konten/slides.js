@@ -15,7 +15,9 @@ var SLIDES = (function () {
   };
   // The looks of each kind: key, name on screen, tone (l = light, d = dark, m = both on one slide).
   var LOOKS = {
-    cut: [['a', 'Teks kiri', 'l'], ['b', 'Teks kanan', 'l'], ['c', 'Tengah', 'l'], ['d', 'Hitam, teks kiri', 'd'], ['e', 'Hitam, teks kanan', 'd'], ['f', 'Hitam, tengah', 'd']],
+    cut: [['a', 'Teks kiri', 'l'], ['b', 'Teks kanan', 'l'], ['c', 'Tengah', 'l'], ['d', 'Hitam, teks kiri', 'd'], ['e', 'Hitam, teks kanan', 'd'], ['f', 'Hitam, tengah', 'd'],
+      // T-4082: more ways to lay out the same slide
+      ['g', 'Teks di bawah', 'm'], ['h', 'Gambar raksasa', 'l'], ['i', 'Judul raksasa', 'l'], ['j', 'Balon kata', 'l'], ['k', 'Dua warna', 'm']],
     title: [['a', 'Dua warna', 'm'], ['b', 'Tanda besar', 'l'], ['c', 'Panah', 'd']],
     number: [['a', 'Kotak kecil', 'l'], ['b', 'Raksasa', 'd'], ['c', 'Berdiri', 'm']],
     list: [['a', 'Nomor', 'l'], ['b', 'Centang', 'd'], ['c', 'Kotak centang', 'l']],
@@ -29,7 +31,7 @@ var SLIDES = (function () {
     result: [['a', 'Putih', 'l'], ['b', 'Hitam', 'd']], move: [['a', 'Putih', 'l'], ['b', 'Hitam', 'd']], quiz: [['a', 'Pertanyaan', 'l'], ['b', 'Jawaban', 'd']],
     end: [['a', 'Balon kata', 'd'], ['b', 'Tanda besar', 'd']],
   };
-  var LOUD = { cut: 'abc', photo: 'd', phone: 'cd' }, BLACK = { a: 'd', b: 'e', c: 'f' };   // a written carousel uses the owner's own looks; the others stay for choosing by hand
+  var LOUD = { cut: 'abcghijk', photo: 'd', phone: 'cd' }, BLACK = { a: 'd', b: 'e', c: 'f', g: 'd', h: 'f', i: 'd', j: 'e', k: 'd' };   // a written carousel uses the owner's own looks; the others stay for choosing by hand
   var W = RULES.width, H = RULES.feed, M = RULES.margin, MW = W - 2 * M, FLOOR = H - M - 94;   // text never goes below FLOOR
   var FONT = { title: ['900', '"Montserrat", "Inter", system-ui, sans-serif'], number: ['400', 'Anton, Impact, sans-serif'], hand: ['700', '"Kalam", "Comic Sans MS", cursive'], note: ['700', '"Kalam", "Comic Sans MS", cursive'], joke: ['700', '"Kalam", "Comic Sans MS", cursive'], body: ['500', '"Inter", system-ui, sans-serif'], point: ['700', '"Inter", system-ui, sans-serif'], small: ['700', '"Inter", system-ui, sans-serif'] };
   var LOGO = ['487,417 540,417 740,660 687,660', '592,417 645,417 666,442 725,369 778,369 666,507', '793,417 846,417 747,540 846,660 793,660 692,540', '487,660 540,660 607.6,577.5 581.1,545.2', '552,709 607,709 661.3,642.8 633.8,609.3'];
@@ -92,7 +94,7 @@ var SLIDES = (function () {
   }
   function box(o, what, x, y, w, h, more) { o.boxes.push(Object.assign({ what: what, x: x, y: y, w: w, h: h }, more)); }
   /**
-   * The marked word of a title (T-4073): a loop around it or a line under it, by hand, in the colour of the text and behind it.
+   * The marked word of a title (T-4073): a marker behind it or a line under it, by hand.
    * MARK lives for one draw(); the first line that has the word takes it, and a title without the word gets nothing.
    */
   var MARK = null;
@@ -107,12 +109,9 @@ var SLIDES = (function () {
       for (var i = 0; i <= 24; i++) pts.push([at - px * .05 + (w + px * .1) * i / 24, base + px * (.17 - .05 * Math.sin(i / 24 * Math.PI) - .02 * i / 24)]);
       line(g, pts, px * .075, color);
     } else {
-      var a = w / 2 + px * .15, b = px * .48, fx = w / 2 / a, n = 2; while (n < 40 && Math.pow(fx, n) + Math.pow(.76, n) > 1) n += .5;   // round, but wide enough for the corners of the letters
-      for (var j = 0; j <= 130; j++) {
-        var v = -2.3 + j / 130 * (Math.PI * 2 + .35), c = Math.cos(v), q = Math.sin(v), out = 1 - .035 * (1 - j / 130);
-        pts.push([at + w / 2 + (c < 0 ? -1 : 1) * Math.pow(Math.abs(c), 2 / n) * a * (1 - (1 - out) * .2), base - px * .35 + (q < 0 ? -1 : 1) * Math.pow(Math.abs(q), 2 / n) * b * out]);
-      }
-      line(g, pts, px * .05, color);
+      // a marker behind the word, drawn in one sweep: a little uphill, with a rough end (T-4082; a loop around a word never looked good)
+      var l0 = at - px * .07, r0 = at + w + px * .09, t0 = base - px * .46, b0 = base + px * .1;
+      g.fillStyle = color === RULES.ink ? '#D9D9D3' : '#555551'; g.beginPath(); g.moveTo(l0 + px * .03, t0 + px * .05); g.lineTo(r0, t0 - px * .03); g.lineTo(r0 - px * .05, t0 + (b0 - t0) * .4); g.lineTo(r0 + px * .03, b0 - px * .06); g.lineTo(l0, b0 + px * .02); g.lineTo(l0 + px * .04, t0 + (b0 - t0) * .55); g.closePath(); g.fill();
     }
     g.restore();
   }
@@ -471,6 +470,69 @@ var SLIDES = (function () {
     };
   }
   DR.cut = { a: cut('left'), b: cut('right'), c: cut('center'), d: cut('left', true), e: cut('right', true), f: cut('center', true) };
+  // ── More layouts for a cut-out (T-4082). A slide with sums or a scale keeps the plain layout: these have no room for them ──
+  function plainCut(d) { return !!points(d.f).length || ranges(d.f).length > 0; }
+  function jokeOf(d) { return String(d.f.joke || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean).join(' '); }
+  /** A title in up to n lines that all run from edge to edge: short lines get bigger. */
+  function tower(g, s, w, n, most, high) {
+    var a = glue(s).toUpperCase().split(/[ \t\n]+/).filter(Boolean), best = null; if (!a.length) return { ls: [], h: 0 };
+    g.font = font('title', 100);
+    var wide = function (l) { return g.measureText(l).width / 100; }, size1 = function (l) { return Math.min(most, Math.floor(w / wide(l))); };
+    (function split(i, ls) {
+      if (i === a.length) { var px = ls.map(size1), h = px.reduce(function (x, y) { return x + y * .98; }, 0), low = Math.min.apply(null, px), k = Math.min(1, high / h), v = low * k + h * k * .05; if (!best || v > best.v) best = { v: v, ls: ls.map(function (l, j) { return { t: l, px: Math.floor(px[j] * k) }; }) }; return; }
+      if (ls.length === n) return;
+      for (var j = i + 1; j <= a.length; j++) split(j, ls.concat(a.slice(i, j).join(' ')));
+    })(0, []);
+    best.h = best.ls.reduce(function (x, l) { return x + l.px * .98; }, 0); best.w = Math.max.apply(null, best.ls.map(function (l) { g.font = font('title', l.px); return g.measureText(l.t).width; }));
+    return best;
+  }
+  function putTower(g, b, x, y, color, bg, o) {
+    var top = y; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    b.ls.forEach(function (l) { g.font = font('title', l.px); var at = y + l.px * .84; marked(g, l.t, x, at, l.px, color, o); g.fillStyle = color; g.fillText(l.t, x, at); y += l.px * .98; });
+    if (b.ls.length) box(o, 'title', x, top, b.w, b.h, { px: Math.min.apply(null, b.ls.map(function (l) { return l.px; })), color: color, bg: bg, lines: Math.min(2, b.ls.length) });
+    return y;
+  }
+  /** Black behind a word or a sentence, one strip per line. */
+  function strips(g, b, x, y, ink, bg, o) {
+    if (!b) return y; g.font = font(b.kind, b.px); var lh = Math.round(b.px * 1.3), pad = Math.round(b.px * .28), top = y;
+    b.ls.forEach(function (l, i) { g.font = font(b.kind, b.px); rect(g, x, y + i * lh, g.measureText(l).width + pad * 2, lh + 1, bg); });
+    b.ls.forEach(function (l, i) { g.font = font(b.kind, b.px); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; var at = y + i * lh + lh / 2 + b.px * .35; if (b.kind === 'title') marked(g, l, x + pad, at, b.px, ink, o); g.fillStyle = ink; g.fillText(l, x + pad, at); });
+    box(o, b.kind, x, top, b.w + pad * 2, b.ls.length * lh, { px: b.px, color: ink, bg: bg, lines: b.ls.length }); return y + b.ls.length * lh;
+  }
+  DR.cut.g = function (g, d, im, o) {   // the figure stands on a black floor that holds the words
+    if (plainCut(d)) return DR.cut.a(g, d, im, o);
+    var a = block(g, glue(d.f.title).toUpperCase() || ' ', 'title', RULES.loud, MW), b = block(g, d.f.body, 'note', RULES.note, MW), j = joke(g, jokeOf(d), RULES.jokeW), src = !!String(d.f.source || '').trim(), top = H - (src ? 150 : 124) - (b ? b.h + 20 : 0) - a.h - 56;
+    rect(g, 0, top, W, H - top, K); var p = cutout(g, im, d, j ? 'right' : 'center', 64, top, W - (j ? j.w + M + 30 : 2 * M), o, P);
+    aside(g, j, 'left', M, Math.max(64 + (j ? j.h : 0), p.y + p.h * .32), -.07, o);
+    var y = say(g, a, 'left', M, top + 56, P, K, o); say(g, b, 'left', M, y + 20, P, K, o); signature(g, d, 'left', M, P, K, o);
+  };
+  DR.cut.h = function (g, d, im, o) {   // the figure fills the page, the words stand on strips over it
+    if (plainCut(d)) return DR.cut.a(g, d, im, o);
+    var a = block(g, glue(d.f.title).toUpperCase() || ' ', 'title', [92, 50, 2, 1.12], MW - 56), b = block(g, d.f.body, 'note', RULES.note, MW - 40), j = joke(g, jokeOf(d), RULES.jokeW), th = a.ls.length * Math.round(a.px * 1.3), bh = b ? b.ls.length * Math.round(b.px * 1.3) : 0, y = H - 130 - bh - th - (b ? 12 : 0);
+    cutout(g, im, d, 'center', j ? 40 + j.h : 48, H, W, o, P);
+    aside(g, j, 'right', W - M, 72 + (j ? j.h / 2 : 0), .06, o);
+    y = strips(g, a, M, y, P, K, o) + 12; if (b) strips(g, b, M, y, K, P, o); signature(g, d, 'left', M, K, P, o);
+  };
+  DR.cut.i = function (g, d, im, o) {   // the title is the picture: every line from edge to edge
+    if (plainCut(d)) return DR.cut.a(g, d, im, o);
+    var b = block(g, d.f.body, 'note', RULES.note, MW), y = putTower(g, tower(g, d.f.title, MW, 4, 260, 560), M, M, K, P, o), j = joke(g, jokeOf(d), RULES.jokeW);
+    y = say(g, b, 'left', M, y + 24, K, P, o);
+    var p = cutout(g, im, d, 'right', y + 24, H, W - (j ? j.w + M + 30 : M), o, P); aside(g, j, 'left', M, Math.max(p.y + p.h * .36, y + 40 + (j ? j.h / 2 : 0)), -.07, o); signature(g, d, 'left', M, K, P, o);
+  };
+  DR.cut.j = function (g, d, im, o) {   // the joke is what the figure says, big, in a balloon
+    var s = jokeOf(d); if (plainCut(d) || !s) return DR.cut.b(g, d, im, o);
+    var y = loud(g, d, 'left', M, M, K, P, o); y = say(g, block(g, d.f.body, 'note', RULES.note, MW), 'left', M, y + 20, K, P, o) + 40;
+    var j = block(g, s, 'joke', [84, 44, 3, 1.14], 460); var bw = j.w + 96, bh = j.h + 72, bx = W - M - bw, by = y;
+    var p = cutout(g, im, d, 'left', y + Math.min(bh * .55, 150), H, W - Math.min(bw, 420), o, P), tx = Math.min(bx + bw * .3, Math.max(bx + 60, p.x + p.w * .7));
+    g.fillStyle = K; g.beginPath(); g.moveTo(tx - 10, by + bh - 30); g.lineTo(tx + 74, by + bh - 30); g.lineTo(tx - 46, by + bh + 84); g.closePath(); g.fill(); rect(g, bx, by, bw, bh, K, 44);
+    j.what = 'joke'; say(g, j, 'center', bx + bw / 2, by + 36, P, K, o); signature(g, d, 'right', W - M, K, P, o);
+  };
+  DR.cut.k = function (g, d, im, o) {   // words on black, the figure steps out of the black onto the white
+    if (plainCut(d)) return DR.cut.d(g, d, im, o);
+    var a = block(g, glue(d.f.title).toUpperCase() || ' ', 'title', RULES.loud, MW), b = block(g, d.f.body, 'note', RULES.note, MW), j = joke(g, jokeOf(d), RULES.jokeW), end = M + a.h + (b ? b.h + 20 : 0), edge = Math.max(end + 60, 500);
+    rect(g, 0, 0, W, edge, K); var y = say(g, a, 'left', M, M, P, K, o); say(g, b, 'left', M, y + 20, P, K, o);
+    var p = cutout(g, im, d, 'right', end + 30, H, W - (j ? j.w + M + 30 : M), o, K); aside(g, j, 'left', M, Math.max(edge + 60 + (j ? j.h / 2 : 0), p.y + p.h * .5), -.07, o); signature(g, d, 'left', M, K, P, o);
+  };
   DR.photo.d = function (g, d, im, o, t) {
     cover(g, im, d, 0, 0, W, H, o); fade(g, H * .34, H, .94);
     var a = block(g, String(d.f.title || '').toUpperCase(), 'title', RULES.loud, MW), h = t('hand', RULES.note, MW, 'note'), y = H - 130 - (h ? h.h + 20 : 0) - a.h;
@@ -684,7 +746,7 @@ var SLIDES = (function () {
   };
 
   function look(d) {
-    var k = d.tpl.slice(2), l = LOOKS[k]; if (k === 'cut' && d.span) return 'abde'.charAt(('abcdef'.indexOf(d.look) > 2 ? 2 : 0) + (d.span.side === 'l' ? 1 : 0));   // the text stands away from the picture
+    var k = d.tpl.slice(2), l = LOOKS[k]; if (k === 'cut' && d.span) return 'abde'.charAt((/^[def]$/.test(d.look) ? 2 : 0) + (d.span.side === 'l' ? 1 : 0));   // the text stands away from the picture
     return l.some(function (x) { return x[0] === d.look; }) ? d.look : l[0][0]; }
   /** One slide, 1080 × 1350, on a context that is already scaled. d = design with v: 2, plus kind, nama, no. */
   function draw(g, d, im, o) {
