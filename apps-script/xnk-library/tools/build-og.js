@@ -39,7 +39,8 @@ h1{font-weight:800;font-size:68px;line-height:1.02;letter-spacing:-.02em;margin-
 .r{position:absolute;top:0;right:0;bottom:0;width:var(--rw,430px);background:#FAFAF9;color:#0B0B0B;
   clip-path:polygon(var(--cut,264px) 0,100% 0,100% 100%,0 100%)}
 .shot{position:absolute;top:58px;right:64px;width:300px;border-radius:4px;box-shadow:0 0 0 1px #DADAD5}
-.r.ph{background-size:cover;background-position:50% 20%;background-color:#1D1D1C}
+/* the whole photo, never cropped and never under the cut (owner, 2027-01-01: faces and bodies were cut off) */
+.ph{position:absolute;right:56px;top:80px;height:470px;max-width:500px;object-fit:contain;object-position:100% 50%;border-radius:4px}
 .mono{color:#0B0B0B;position:absolute;right:56px;bottom:52px;left:var(--cut,264px);display:flex;flex-direction:column;align-items:flex-end;text-align:right}
 .mono .n{font-family:Anton,sans-serif;font-size:var(--nf,260px);line-height:.85;text-transform:uppercase}
 .mono .t{font-weight:700;font-size:22px;letter-spacing:.18em;text-transform:uppercase;color:#555551;margin-top:18px}
@@ -102,18 +103,18 @@ function ogHtml(spec) {
     vars = '--lw:680px;--rw:440px;--cut:200px;--nf:280px';
   } else {
     // coach page: the name is the hero (Anton, it is a name, not a sentence), the place under it.
-    const nf = fitName(s.name, 150, 640);
-    left = `<div class="kick">Personal trainer${s.city ? ' · ' + esc(s.city) : ''}</div>` +
+    const nf = s.photo ? fitName(s.name, 124, 530) : fitName(s.name, 150, 640);
+    left = `<div class="kick"${s.photo ? ' style="font-size:18px;letter-spacing:.1em"' : ''}>Personal trainer${s.city ? ' · ' + esc(s.city) : ''}</div>` +
       `<div class="big" style="font-size:${nf}px">${esc(s.name)}</div>` +
       (s.place ? `<div class="sub">${esc(s.place)}</div>` : '') +
       ((s.facts || []).length
         ? '<div class="facts">' + s.facts.map(f => `<div><b>${esc(f[0])}</b><span>${esc(f[1])}</span></div>`).join('') + '</div>'
-        : '<div class="sub" style="color:#9A9A95;font-size:22px;margin-top:10px">Paket, harga, jam kosong, daftar online.</div>') +
+        : '<div class="sub" style="color:#9A9A95;font-size:22px;margin-top:20px">Paket, harga, jam kosong, daftar online.</div>') +
       `<div class="url">${esc(s.url)}</div>`;
     // Right side: the coach's photo; without one the XNK logo (owner's choice 2027-01-01, before that always the logo).
-    right = s.photo ? `<div class="r ph" style="background-image:url(${s.photo})"></div>` : `<div class="r"></div><div class="mono"><svg class="xm" viewBox="0 0 948 895" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${LOGO}"/></svg>` +
+    right = s.photo ? `<div class="r"></div><img class="ph" src="${s.photo}" alt="">` : `<div class="r"></div><div class="mono"><svg class="xm" viewBox="0 0 948 895" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${LOGO}"/></svg>` +
       `<div class="t">${esc(s.slogan || 'Made to move')}</div></div>`;
-    vars = '--lw:680px;--rw:420px;--cut:190px';
+    vars = s.photo ? '--lw:540px;--rw:420px;--cut:190px' : '--lw:680px;--rw:420px;--cut:190px';
   }
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>${css()}</style></head><body><div class="og" style="${vars}">` +
     right + `<div class="l">${brand}${left}</div></div></body></html>`;

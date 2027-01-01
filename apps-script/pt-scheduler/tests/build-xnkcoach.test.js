@@ -248,9 +248,11 @@ test('coach share image: the coach photo, the XNK logo without one, never a lett
   const h = ogHtml({ kind: 'coach', name: 'Coach', url: 'x', initial: 'Q' });
   assert.match(h, /<svg class="xm" viewBox="0 0 948 895"/);
   assert.equal(/class="n">Q</.test(h), false);
-  assert.equal(/background-image:url/.test(h), false);
+  assert.equal(/<img class="ph"/.test(h), false);
   const p = ogHtml({ kind: 'coach', name: 'Coach', url: 'x', photo: 'data:image/jpeg;base64,AAAA', facts: [['50K', 'mulai per sesi']] });
-  assert.match(p, /background-image:url\(data:image\/jpeg;base64,AAAA\)/);
+  // The whole photo, never cropped (owner, 2027-01-01: faces and bodies were cut off).
+  assert.match(p, /<img class="ph" src="data:image\/jpeg;base64,AAAA"/);
+  assert.match(p, /\.ph\{[^}]*object-fit:contain/);
   assert.equal(p.includes('<svg class="xm"'), false);
   assert.match(p, /<b>50K<\/b><span>mulai per sesi<\/span>/);
 });
