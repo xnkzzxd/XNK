@@ -3,6 +3,7 @@
 // dark. Checks what a person does (write, plan, pictures, poster, posting, reminder link, no signal, helper) and the look
 // rules: no sideways scroll, small text ≥ 13 px and ≥ 7:1 (≥ 4.5:1 when secondary), touch targets ≥ 44 px, no errors.
 //   XNK_PG_URL=postgres://… node apps-script/platform/tools/konten-check.js [outDir]      (DPR=2 for screenshots to show)
+//   ONLY=hp, setengah or laptop runs one size; with a PORT of its own each, sizes can run at the same time.
 const path = require('path');
 const fs = require('fs');
 const assert = require('node:assert/strict');
@@ -141,6 +142,19 @@ async function run() {
       await sheet('[data-step="caption"][data-side="backup"]').selectOption(''); await page.waitForFunction(() => /Langkah diganti/.test(document.getElementById('toast').textContent)); await main.selectOption(keyOf); await page.waitForTimeout(400);
       assert.equal((await D.ask(D.tok, 'kontenAiInfo')).steps.filter(x => x.id === 'caption')[0].main, keyOf);
       await sheet('[data-act="i-one"]').first().click(); await page.waitForTimeout(200); await shot('16-satu-kunci'); await page.keyboard.press('Escape'); await page.waitForTimeout(200); await page.keyboard.press('Escape'); await page.waitForSelector('#layers .sheet', { state: 'detached' });
+      // Kata-kataku (T-3950): paste two texts, a WhatsApp chat (only the own messages leave the device), one interview answer, switch off, delete.
+      await D.sql`delete from hq_content_voice`; await tap('[data-act="v-open"]'); await page.waitForSelector('[data-act="v-paste"]'); await shot('50-kata-kosong');
+      await sheet('[data-act="v-paste"]').click(); await sheet('#v-text').fill('Nggak usah buru-buru nambah beban. Aku dulu juga gitu, ujungnya pinggang sakit dua minggu.\n\nPelan aja dulu.\n---\nProtein itu penting, tapi santai aja. Telur, tempe, ayam, udah cukup kok buat kebanyakan orang.'); assert.match(await sheet('#v-n').textContent(), /2 tulisan/); await shot('51-tempel');
+      await sheet('[data-act="v-save"]').click(); await page.waitForFunction(() => document.querySelectorAll('[data-act="v-one"]').length === 2);
+      const sentTo = []; page.on('request', r => { if (r.method() === 'POST' && /kontenVoice/.test(r.postData())) sentTo.push(r.postData()); });
+      await sheet('[data-act="v-wa"]').click(); await page.waitForSelector('#w-file', { state: 'attached' }); await shot('52-wa');
+      const chat = ['12/12/26, 10.11 - Pesan dan panggilan dienkripsi secara end-to-end.', '12/12/26, 10.12 - Zan: Santai aja, minggu ini kita turunin bebannya dulu ya', '12/12/26, 10.13 - Rahasia Klien: maag aku kambuh lagi coach, tolong jangan bilang siapa-siapa', '12/12/26, 10.14 - Zan: Oke kak, kita ganti latihannya sama yang duduk dulu aja', '12/12/26, 10.15 - Rahasia Klien: makasih', '12/12/26, 10.16 - Zan: Yang penting datang dulu, sisanya urusan aku kok hehe'].join('\n');
+      await page.setInputFiles('#w-file', { name: 'chat.txt', mimeType: 'text/plain', buffer: Buffer.from(chat) }); await sheet('#w-me').selectOption('Zan'); await page.waitForSelector('[data-act="v-tick"]'); assert.equal(await sheet('[data-act="v-tick"]').count(), 3); assert.equal(await sheet('#w-go').isDisabled(), true, 'nothing is chosen for you'); await sheet('[data-act="v-every"]').click(); assert.match(await sheet('#w-go').textContent(), /3 pesan/); await sheet('[data-act="v-tick"]').first().click(); assert.match(await sheet('#w-go').textContent(), /2 pesan/); await shot('53-wa-pilih');
+      await sheet('#w-go').click(); await page.waitForFunction(() => document.querySelectorAll('[data-act="v-one"]').length === 4); assert.ok(sentTo.length && !/Rahasia|maag|makasih/.test(sentTo.join()), 'other people never leave the device');
+      await sheet('[data-act="v-ask"]').click(); await page.waitForSelector('#q-text'); await shot('54-wawancara'); await sheet('#q-text').fill('Aku kesal sama saran kardio tiap hari biar cepat kurus, padahal latihan beban juga bantu.'); await sheet('[data-act="v-answer"]').click(); await page.waitForFunction(() => /jadi coach/.test(document.querySelector('.vo-q').textContent)); await sheet('[data-act="v-skip"]').click();
+      await page.keyboard.press('Escape'); await page.waitForFunction(() => document.querySelectorAll('[data-act="v-one"]').length === 5 && !document.querySelector('#q-box')); await page.waitForTimeout(300); await shot('55-kata');
+      await sheet('[data-act="v-one"]').first().click(); await sheet('[data-act="v-on"]').click(); await shot('56-satu'); await sheet('[data-act="v-del"]').click(); await sheet('[data-act="v-del"]').click(); await page.waitForFunction(() => document.querySelectorAll('[data-act="v-one"]').length === 4 && /dihapus/.test(document.getElementById('toast').textContent));
+      await page.keyboard.press('Escape'); await page.waitForSelector('#layers .sheet', { state: 'detached' });
       await tap('[data-act="ai-style"]'); await page.waitForSelector('#y-suara'); await sheet('#y-suara').fill('aku, santai, jujur'); await sheet('#y-larangan').fill('gila, wajib'); await sheet('#y-cta').fill('Coba gratis di xnkcoach.id/daftar'); await shot('17-gaya');
       await sheet('.foot [data-act="close"]').click(); await page.waitForFunction(() => /Gaya disimpan/.test(document.getElementById('toast').textContent));
       await tap('[data-act="screens"]'); await page.waitForSelector('[data-act="s-add"]'); await sheet('#s-file').setInputFiles([{ name: 'Jadwal klien.png', mimeType: 'image/png', buffer: screen }, { name: 'Beranda coach.png', mimeType: 'image/png', buffer: photo }]);
@@ -291,7 +305,7 @@ async function run() {
       await page.locator('#view [data-act="post"]', { hasText: 'Takut ribet' }).first().click();
       assert.equal(await sheet('[data-act="status"][data-v="terbit"], [data-act="del"], [data-act="approve"]').count(), 0);
       await sheet('[data-act="status"][data-v="siap"]').click(); await sheet('.foot [data-act="close"]').click(); await idle();
-      await tap('[data-tab="set"]'); assert.equal(await page.locator('[data-act="push"], [data-act="ai-keys"], [data-act="ai-style"]').count(), 0); await tap('[data-act="logout"]');
+      await tap('[data-tab="set"]'); assert.equal(await page.locator('[data-act="push"], [data-act="ai-keys"], [data-act="ai-style"], [data-act="v-open"]').count(), 0); await tap('[data-act="logout"]');
       await page.fill('#pin', '123456'); await tap('#login-go'); await page.waitForSelector('.next-t'); await page.waitForFunction(() => /Perlu cek/.test(document.getElementById('view').textContent));
       await page.locator('#view [data-act="post"]', { hasText: 'Takut ribet' }).first().click(); await sheet('[data-act="approve"]').click(); await page.waitForFunction(() => /Disetujui/.test(document.getElementById('toast').textContent));
     } catch (e) { problems.push(tag + ': ' + (e.stack || e).toString().split('\n').slice(0, 6).join(' | ')); await page.screenshot({ path: path.join(OUT, tag + '-GAGAL.png') }).catch(() => {}); }
@@ -302,7 +316,7 @@ async function run() {
     }
     await ctx.close(); await D.stop();
   };
-  const jobs = SIZES.flatMap(d => ['light', 'dark'].map(c => [d, c])).map((j, i) => () => one(j[0], j[1], 8792 + i));
+  const jobs = SIZES.flatMap(d => ['light', 'dark'].map(c => [d, c])).map((j, i) => () => one(j[0], j[1], (Number(process.env.PORT) || 8792) + i));
   await Promise.all([0, 1, 2].map(async () => { while (jobs.length) await jobs.shift()(); }));   // three at a time
   await browser.close();
   if (problems.length) { console.error([...new Set(problems)].join('\n')); process.exitCode = 1; } else console.log('konten-check: ok, shots in ' + path.relative(process.cwd(), OUT));

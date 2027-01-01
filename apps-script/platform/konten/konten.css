@@ -213,3 +213,10 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); margin: 
 #drop > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 2px dashed var(--border-strong); border-radius: var(--r-md); background: var(--surface); font-size: 1.25rem; }
 #drop > .on { background: var(--fg); color: var(--surface); border-style: solid; border-color: var(--fg); }
 @media (pointer: coarse), (max-width: 599px) { .no-hp { display: none; } }
+
+/* Kata-kataku (T-3950) */
+.row .grow .vo-t, .row .vo-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
+.vo-full { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.5; }
+.vo-n { font-size: 17px; margin-bottom: 4px; }
+.vo-n b { font-size: 28px; }
+.vo-q { font-size: 20px; font-weight: 700; line-height: 1.35; margin: 4px 0 16px; }

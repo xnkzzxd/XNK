@@ -322,7 +322,7 @@
         (px.on ? '<button type="button" class="row" data-act="pushtest"><span class="grow t6">Kirim tes</span>' + chev() + '</button>' : '') + '</div>';
     }
     var link = function (act, ic, t) { return '<button type="button" class="row" data-act="' + act + '">' + tile(ic) + '<span class="grow t">' + t + '</span>' + chev() + '</button>'; };
-    h += '<div class="card"' + (owner() ? ' style="margin-top:12px"' : '') + '>' + (owner() ? link('ai-keys', 'key', 'Kunci AI') + link('ai-style', 'edit', 'Gaya tulisan') : '') + link('pics', 'img', 'Foto dan meme') + link('screens', 'phone', 'Layar aplikasi') + '</div>';
+    h += '<div class="card"' + (owner() ? ' style="margin-top:12px"' : '') + '>' + (owner() ? link('ai-keys', 'key', 'Kunci AI') + link('v-open', 'smile', 'Kata-kataku') + link('ai-style', 'edit', 'Gaya tulisan') : '') + link('pics', 'img', 'Foto dan meme') + link('screens', 'phone', 'Layar aplikasi') + '</div>';
     var app = '';
     try { app = window.xnkAppCard ? window.xnkAppCard.html({ wrap: function (t, s, b) { return '<div class="card pad" style="margin-top:12px"><b>' + t + '</b><div class="sub" style="margin:4px 0 12px">' + s + '</div>' + b + '</div>'; }, primary: 'btn primary wide', plain: 'btn ghost wide' }) : ''; } catch (e) { app = ''; }
     return h + app + '<div class="card" style="margin-top:12px"><button type="button" class="row" data-act="logout">' + tile('logout') + '<span class="grow t">Keluar</span></button></div></div></div>';
@@ -916,10 +916,10 @@
     b.innerHTML = seg('y-kind', Object.keys(R.KINDS).map(function (k) { return [k, R.KINDS[k][0]]; }), SK, 'Jenis post') + (SK === 'coach' ? h2('Nama di slide', 'nama') + '<input class="in" id="y-nama" maxlength="31" autocapitalize="none" autocomplete="off" spellcheck="false" aria-label="Nama di slide" placeholder="@namakamu" value="' + esc(s.nama || '') + '">' : '') +
       h2('Aturan', 'gaya') + '<div class="two"><div class="form">' + inp('suara', 'Suara', s.suara) + inp('pembaca', 'Pembaca dipanggil', s.pembaca) + inp('cta', 'Ajakan di akhir', s.cta) + inp('hashtag', 'Hashtag tetap', s.hashtag) +
       '<div class="grid2">' + fld('Emoji', '<select class="in" id="y-emoji">' + opts([['tanpa', 'Tanpa'], ['satu', 'Maksimal 1'], ['bebas', 'Secukupnya']], s.emoji) + '</select>') + fld('Caption', '<select class="in" id="y-panjang">' + opts([['pendek', 'Pendek'], ['sedang', 'Sedang'], ['panjang', 'Panjang']], s.panjang) + '</select>') + '</div></div><div class="form">' +
-      area('larangan', 'Kata terlarang', s.larangan.join(', '), 2, 1500) + area('hindari', 'Hindari', s.hindari.join(', '), 2, 1500) + area('catatan', 'Aturan lain', s.catatan, 3, 1500) + area('contoh', 'Contoh tulisan', s.contoh, 5, 3000) + '</div></div>';
+      area('larangan', 'Kata terlarang', s.larangan.join(', '), 2, 1500) + area('hindari', 'Hindari', s.hindari.join(', '), 2, 1500) + area('catatan', 'Aturan lain', s.catatan, 3, 1500) + '</div></div>';
     L.forEach(function (l) { if (l.o.style) l.o.was = JSON.stringify(readStyle()); });
   }
-  function readStyle() { var o = {}; ['nama', 'suara', 'pembaca', 'cta', 'hashtag', 'emoji', 'panjang', 'larangan', 'hindari', 'catatan', 'contoh'].forEach(function (k) { if ($('y-' + k)) o[k] = $('y-' + k).value; }); return o; }
+  function readStyle() { var o = {}; ['nama', 'suara', 'pembaca', 'cta', 'hashtag', 'emoji', 'panjang', 'larangan', 'hindari', 'catatan'].forEach(function (k) { if ($('y-' + k)) o[k] = $('y-' + k).value; }); return o; }
 
   // ── Reminder on this device ────────────────────────────────────────────────────────────────────────────────────
   var px = { on: false, busy: false };
@@ -978,6 +978,7 @@
     var a = el.getAttribute('data-act'), val = el.getAttribute('data-v'), k = el.getAttribute('data-k'), t = top(), x = t && t.o.pic;
     if (a.indexOf('ap-') === 0 && appClick(a, el, k, val)) return;
     if (a.indexOf('rs-') === 0 && rsClick(a, el, k, val)) return;
+    if (a.indexOf('v-') === 0 && voClick(a, el, k, val)) return;
     switch (a) {
       case 'tab': go(el.getAttribute('data-tab')); break;
       case 'retry': S.err = ''; render(); load(); break;
@@ -1112,6 +1113,7 @@
 
 /*__ISI__*/
 /*__RISET__*/
+/*__SUARA__*/
 /*__SERET__*/
   // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────────
   readBuka(location.href);

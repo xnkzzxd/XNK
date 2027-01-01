@@ -41,7 +41,7 @@ test('rules: what each network counts, and when a post can be Siap', () => {
 test('the server reads only its own tables and the login keys', () => {
   const js = read('adapters', 'konten.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   const tables = [...new Set((js.match(/\b(?:from|into|update|join)\s+([a-z_]+)/g) || []).map(s => s.split(/\s+/)[1]))].filter(t => t !== 'set').sort();
-  assert.deepEqual(tables, ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_papers', 'hq_content_pictures', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs', 'hq_settings']);
+  assert.deepEqual(tables, ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_papers', 'hq_content_pictures', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs', 'hq_content_voice', 'hq_settings']);
   assert.ok(!/select \* from hq_settings|select key, value from hq_settings`/.test(js), 'only named keys');
   const idx = read('worker', 'index.ts');
   assert.match(idx, /=== 'konten'\) return kontenRoute\(req\)/);
@@ -72,7 +72,7 @@ else {
     await sql.unsafe('create schema if not exists ' + SCH);
     await applySql(sql, 'set search_path to ' + SCH + ';\n' + [read('adapters', 'schema.sql'), read('adapters', 'hq.sql'), read('adapters', 'konten.sql'), read('adapters', 'konten.sql')].join('\n'));
     await sql.unsafe('update ' + SCH + '.hq_content_ai_steps set main_key = null, backup_key = null, manual = false');
-    for (const t of ['hq_content_ai_usage', 'hq_content_ai_keys', 'hq_content_screens', 'hq_content_pictures', 'hq_content_papers', 'hq_content_settings', 'hq_content_media', 'hq_content', 'hq_content_subs', 'hq_settings']) await sql.unsafe('delete from ' + SCH + '.' + t);
+    for (const t of ['hq_content_ai_usage', 'hq_content_ai_keys', 'hq_content_screens', 'hq_content_pictures', 'hq_content_papers', 'hq_content_settings', 'hq_content_voice', 'hq_content_media', 'hq_content', 'hq_content_subs', 'hq_settings']) await sql.unsafe('delete from ' + SCH + '.' + t);
     let t = at('2026-12-23', '10:00'), answer = 'ok';
     const clock = { set: (x) => { t = x; } }, sent = [], files = createMemoryFiles({ now: () => t });
     const P = pure(fs.readFileSync(path.join(__dirname, '..', '..', 'xnk-pusat', 'src', 'Pusat.gs'), 'utf8'));
@@ -259,13 +259,14 @@ else {
     await helper('kontenAiWrite', 'caption', { idea: 'x', id: p.id });
     const asks = re => ai.calls.filter(x => re.test(x.body)).at(-1).body;   // what the writer was asked; the editor comes after it
     assert.match(asks(/menulis caption/), /Dari desain/);
-    // So are its notes; the texts the owner approved show the AI the owner's own voice (never a draft).
+    // So are its notes; the voice comes from the owner's own words only, never from a draft or from a post that was only approved.
     const facts = await owner('kontenSave', Object.assign({}, POST, { cid: 'c2', status: 'draf', caption: 'Ini masih draf', notes: 'Dipakai 3 coach' }));
     await helper('kontenAiWrite', 'threads', { idea: 'x', id: facts.id });
     assert.match(asks(/menulis post Threads/), /Dipakai 3 coach/); assert.match(asks(/pemeriksa fakta/), /Dipakai 3 coach/, 'the notes prove an app line');
-    await owner('kontenSave', Object.assign({}, POST, { cid: 'c3', status: 'siap', caption: 'Tulisanku sendiri, apa adanya.' }));
+    await helper('kontenSave', Object.assign({}, POST, { cid: 'c3', status: 'siap', caption: 'Ini tulisan helper, sudah disetujui pemilik juga.' })).then(x => owner('kontenApprove', x.id));
+    await owner('kontenVoiceAdd', [{ text: 'Tulisanku sendiri, apa adanya.', use: 'threads' }]);
     await helper('kontenAiWrite', 'threads', { idea: 'x' });
-    assert.match(asks(/menulis post Threads/), /Contoh tulisan:.*Tulisanku sendiri/); assert.doesNotMatch(asks(/menulis post Threads/), /Ini masih draf/);
+    assert.match(asks(/menulis post Threads/), /Tulisan asli penulis.*Tulisanku sendiri/); assert.doesNotMatch(asks(/menulis post Threads/), /Ini masih draf|tulisan helper/);
     // An answer that cannot be read is asked once more, then said plainly.
     answers.caption = 'bukan json';
     ai.calls.length = 0;
@@ -436,9 +437,48 @@ else {
     assert.equal(r.nMedia, 1); assert.equal((await files.list('konten')).length, 1);
   });
 
+  test('Kata-kataku: samples in, switched off, removed; the old example box moves in; only the owner', async () => {
+    const { owner, helper, raw } = await setup();
+    const a = await owner('kontenVoiceAdd', [{ text: 'Santai aja, pelan-pelan juga sampai kok', use: 'chat', origin: 'wa', kind: 'both' }, { text: 'santai aja pelan pelan juga sampai kok!', use: 'caption' }, { text: 'oke' }, { text: 'Hubungi 0812 3456 7890 ya kak', origin: 'edit', kind: 'x', use: 'y' }]);
+    assert.equal(a.added, 2, 'the same words once, too short not at all'); assert.ok(!JSON.stringify(a).includes('7890'));
+    assert.deepEqual(a.list.map(x => [x.origin, x.use, x.kind]).sort(), [['tempel', 'chat', 'both'], ['wa', 'chat', 'both']]);
+    assert.equal((await owner('kontenVoiceAdd', [{ text: 'Santai aja, pelan-pelan juga sampai kok' }])).added, 0);
+    const id = a.list[0].id;
+    assert.equal((await owner('kontenVoiceSet', id, { active: false })).list.find(x => x.id === id).active, false);
+    await assert.rejects(owner('kontenVoiceSet', 'tidak-ada', { active: false }), /tidak ditemukan/); await assert.rejects(owner('kontenVoiceSet', id, { text: 'x' }), /tidak ditemukan/);
+    assert.equal((await owner('kontenVoiceRemove', id)).list.length, 1);
+    await sql`insert into hq_content_settings (key, value) values ('style_coach', ${sql.json({ suara: 'aku', contoh: 'Contoh lama satu dua tiga\n---\nContoh lama empat lima enam' })})`;
+    const b = await owner('kontenVoice'); assert.equal(b.list.filter(x => /Contoh lama/.test(x.text) && x.kind === 'coach').length, 2);
+    assert.equal((await owner('kontenVoice')).list.length, 3); assert.equal((await owner('kontenAiInfo')).styleCoach.suara, 'aku');
+    for (const fn of ['kontenVoice', 'kontenVoiceAdd', 'kontenVoiceSet', 'kontenVoiceRemove']) assert.match((await raw(fn, helper.tok, [])).error, /Hanya pemilik/);
+  });
+
+  test('learning from edits: only the owner’s own rewording, once, and a removed lesson stays away', async () => {
+    const ai = fakeAi({ [GEM(1)]: { tier: 'paid' } }, b => /menulis caption/.test(b) ? '{"caption":"Protein itu sangat penting bagi tubuh Anda semua. Simpan post ini dulu.","hashtags":"#a"}' : null), { owner, helper } = await setup({ ai });
+    await owner('kontenAiAdd', GEM(1));
+    const edits = async () => (await owner('kontenVoice')).list.filter(x => x.origin === 'edit').map(x => [x.before, x.text]);
+    const p = await owner('kontenSave', Object.assign({}, POST, { cid: 'e1', caption: '' }));
+    const c = await owner('kontenAiWrite', 'caption', { id: p.id, idea: 'protein' });
+    await owner('kontenSave', Object.assign({}, p, { caption: c.caption, status: 'siap' })); assert.deepEqual(await edits(), [], 'untouched AI text teaches nothing');
+    const mine = Object.assign({}, p, { caption: 'Protein itu penting, tapi santai aja semua. Simpan post ini dulu.', status: 'draf' });
+    await owner('kontenSave', mine); assert.deepEqual(await edits(), [], 'a draft is not finished');
+    await owner('kontenStatus', p.id, 'siap'); await owner('kontenStatus', p.id, 'terbit');
+    const l = await owner('kontenVoice'), pair = l.list.filter(x => x.before); assert.deepEqual(pair.map(x => [x.before, x.text]), [['Protein itu sangat penting bagi tubuh Anda semua', 'Protein itu penting, tapi santai aja semua']]);
+    await owner('kontenVoiceRemove', pair[0].id); await owner('kontenStatus', p.id, 'terbit'); assert.ok((await edits()).every(x => !x[0]), 'removed stays removed');
+    // A helper's words are never the owner's, however often the owner saves after it.
+    const h = await helper('kontenSave', Object.assign({}, POST, { cid: 'e2', caption: 'Helper menulis kalimat ini sendiri dari awal sampai akhir.' }));
+    for (let i = 0; i < 2; i++) await owner('kontenSave', Object.assign({}, h, { status: 'siap' }));
+    const o = await owner('kontenSave', Object.assign({}, POST, { cid: 'e3', caption: 'Pemilik menulis kalimat ini sendiri dari awal sampai akhir.' }));
+    await helper('kontenSave', Object.assign({}, o, { caption: 'Helper mengganti semuanya jadi kalimat buatan helper sendiri.' }));
+    for (let i = 0; i < 2; i++) await owner('kontenStatus', o.id, 'siap');
+    assert.ok(!JSON.stringify(await edits()).includes('elper'));
+    const s = await owner('kontenSave', Object.assign({}, POST, { cid: 'e4', status: 'siap', caption: 'Ini aku ketik sendiri tanpa AI, dari awal sampai akhir.' })); assert.ok((await edits()).some(x => !x[0] && /ketik sendiri/.test(x[1])));
+    await owner('kontenDelete', s.id); assert.ok((await edits()).some(x => /ketik sendiri/.test(x[1])), 'the lesson outlives its post');
+  });
+
   test('tables: row level security on, nothing granted to anon', async () => {
     await setup();
     const r = await sql`select relname, relrowsecurity from pg_class where relname like 'hq_content%' and relkind = 'r' and relnamespace = ${SCH}::regnamespace order by relname`;
-    assert.deepEqual(r.map(x => [x.relname, x.relrowsecurity]), ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_papers', 'hq_content_pictures', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs'].map(t => [t, true]));
+    assert.deepEqual(r.map(x => [x.relname, x.relrowsecurity]), ['hq_content', 'hq_content_ai_keys', 'hq_content_ai_steps', 'hq_content_ai_usage', 'hq_content_media', 'hq_content_papers', 'hq_content_pictures', 'hq_content_screens', 'hq_content_settings', 'hq_content_subs', 'hq_content_voice'].map(t => [t, true]));
   });
 }
