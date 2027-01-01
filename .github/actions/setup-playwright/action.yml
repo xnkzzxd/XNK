@@ -14,11 +14,33 @@ runs:
       with:
         path: ~/.cache/ms-playwright
         key: ms-playwright-${{ runner.os }}-${{ inputs.version }}
+    # The fonts and libraries Chromium needs (about 27 MB from Ubuntu's mirror, which sometimes sends 100 kB/s: 5 minutes on
+    # 2027-01-01). They fit one runner image only, so the image version is part of the key.
+    - id: image
+      shell: bash
+      run: echo "key=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+    - id: debs
+      uses: actions/cache@v4
+      with:
+        path: ~/pw-debs
+        key: pw-debs-v1-${{ steps.image.outputs.key }}-${{ runner.arch }}-${{ inputs.version }}
     - shell: bash
       run: |
         mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
         npm init -y > /dev/null
         npm install --no-audit --no-fund "playwright@${{ inputs.version }}"
+        mkdir -p ~/pw-debs
+        # Packages from the cache: no apt at all. Anything wrong with them falls through to the normal install below.
+        if ls ~/pw-debs/*.deb > /dev/null 2>&1; then
+          if sudo dpkg -i ~/pw-debs/*.deb > "$RUNNER_TEMP/dpkg.log" 2>&1 && npx playwright install chromium; then
+            echo "Browser packages: from the cache"
+            echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "Cached packages did not install, using apt"; tail -20 "$RUNNER_TEMP/dpkg.log"
+          sudo apt-get install -y -f || true
+        fi
+        sudo apt-get clean   # so that only the packages fetched here end up in the cache
         # The runner's apt mirror sometimes serves an incomplete package index (2026-12-10: "Unable to locate
         # package fonts-unifont" on one run, fine on the next). Refresh the index and try again before failing.
         for i in 1 2 3; do
@@ -31,4 +53,5 @@ runs:
         # The app uses Inter (Google Fonts, blocked in the checks). Without it the layout checks measured a wider
         # fallback font, so a header could wrap here that never wraps on a phone or locally.
         sudo apt-get install -y --no-install-recommends fonts-inter
+        cp /var/cache/apt/archives/*.deb ~/pw-debs/ 2>/dev/null || echo "No packages to cache"
         echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
