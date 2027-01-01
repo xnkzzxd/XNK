@@ -203,6 +203,7 @@ Page: `konten/ide.js`. Shared with the server: `konten/formula.js` (shapes of a 
 - **Planning** (`konten/rencana.js`, prefix `rc`; dates in `konten/rencana-data.js`, kept equal to `RMD_HOLIDAYS` by a test): words of all slides in one list, seasons from two weeks before, Coach post to a draft tip, ten earlier versions per post (table `hq_content_versions`, `kontenVersions`, `kontenVersionBack`), writing by voice (the browser sends the sound to Google or Microsoft, asked once; hidden in the apps), a slide as square, wide or WhatsApp status.
 - School holidays are not in the calendar: no source for them yet.
 - **Upload:** a picture on its way is a tile; one that fails stays with the reason, a retry and, for a cut-out, saving it with its background. `kontenOops` logs the reason only. Up to 600 pictures. Meme pictures are data in the gallery, never files in the repo.
+- **Pictures rest after use** (`freshPics`): the AI is not offered a photo of the last 8 posts, or a meme or cut-out of the last 4 (at least 12 of each stay). Without a fresh photo, slide 1 takes a cut-out.
 - **WhatsApp export:** the `.zip` is known by its first bytes, whatever its name; only the chat is read from it, so an export with photos opens too.
 
 ## Privacy
