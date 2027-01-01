@@ -47,7 +47,7 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | AS | Messages from the coach to the client, with pictures and buttons | [kabar/](kabar/README.md) | T-3750+ | live 26 Dec 2026 (`KABAR_KLIEN`) |
 | AT | Dietitians: login, assessment form, targets, meal plans (owner's account only) | [dietisien/](dietisien/README.md) | T-3820…T-3829, T-3840+ | waves 1–5 and the dietitian's own pages live for the owner's account (`DIETISIEN_ENABLED`); wave 6 (packages, consultation booking, pay) live too; plan complete |
 | AU | Client baseline report, body scale numbers with estimates | [baseline/](baseline/README.md) | T-3900…T-3949 | live 2026-12-31 |
-| AV | Content Manager in the owner's own words: library, story, hooks, marked claims, results | [konten/](konten/README.md) | T-3950…T-3999 | in progress (wave 1 live 2027-01-01) |
+| AV | Content Manager in the owner's own words: library, story, hooks, marked claims, results | [konten/](konten/README.md) | T-3950…T-3999 | in progress (wave 1 live 2027-01-01, wave 2 built, not live) |
 | — | Reminder texts: tone rules and sources of the science tips | [reminder/Sumber.md](reminder/Sumber.md) | — | built (2026-11) |
 
 Notes
