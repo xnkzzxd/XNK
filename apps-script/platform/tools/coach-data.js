@@ -34,7 +34,7 @@ async function coachData(list, get) {
   const out = {}, todo = list.slice();
   const one = async (c, again) => {
     try {
-      const [coaches, prices] = await Promise.all([call(c.exec, 'getCoaches', get), call(c.exec, 'getPriceListPublic', get)]);
+      const coaches = await call(c.exec, 'getCoaches', get), prices = await call(c.exec, 'getPriceListPublic', get);
       const cs = (Array.isArray(coaches) ? coaches : []).map(x => { const y = Object.assign({}, x); delete y.phone; delete y.id; return y; });
       const d = { coaches: cs, prices: prices || {}, photo: '' };
       if (cs.length === 1) d.photo = await photo(cs[0].photo, get).catch(() => '');
@@ -44,8 +44,8 @@ async function coachData(list, get) {
       console.log(`coach-data: ${c.slug} dilewati (${e.message})`);
     }
   };
-  // Four coaches at a time, so the engine is not hit by every page at once.
-  await Promise.all([0, 1, 2, 3].map(async () => { while (todo.length) await one(todo.shift(), true); }));
+  // One call at a time: eight at once made every answer take 7 seconds, also for coaches using the app (2027-01-01).
+  while (todo.length) await one(todo.shift(), true);
   return out;
 }
 
