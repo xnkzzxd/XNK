@@ -86,7 +86,8 @@ html.big-text .jam-lbl, html.big-text .jam-line > .select:nth-child(2):last-chil
 #settings-body .set-jobs .row-between > div:first-child { min-width: 0; }
 #unduh-prog:empty { display: none; }
 .pkg-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-.pkg-top .btn { min-height: 44px; }
+.pkg-top .btn { min-height: 48px; }
+#pkg-filter { margin-top: 12px; }
 
 @media (min-width: 768px) {
   .settings-layout { grid-template-columns: 240px minmax(0, 680px); gap: 32px; }

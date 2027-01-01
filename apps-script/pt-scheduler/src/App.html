@@ -1801,15 +1801,8 @@
 
   // ── Paket & Harga (Pengaturan → bagian "paket") ─────────────────────────────
   // Berbeda dengan bagian lain, tiap aksi di sini langsung tersimpan (tidak ada bar simpan).
-  const pkgState = { data: null, cat: '__all', showInactive: false, reorder: false, editing: null, benefits: [], menuId: null };
+  const pkgState = { data: null, cat: '__all', showInactive: false, reorder: false, editing: null, benefits: [] };
 
-  function pkgList() {
-    if (!pkgState.data) return [];
-    return pkgState.data.packages.filter(function (p) {
-      if (pkgState.cat !== '__all' && p.kategori !== pkgState.cat) return false;
-      return pkgState.showInactive || pkgState.reorder || p.aktif;
-    });
-  }
   function pkgFind(id) {
     return pkgState.data ? pkgState.data.packages.filter(function (p) { return p.id === id; })[0] : null;
   }
@@ -1817,49 +1810,49 @@
     const c = pkgState.data && pkgState.data.categories.filter(function (x) { return x.id === id; })[0];
     return c ? c.label : id;
   }
-  function pkgUsageText(p) {
-    const u = p.usage || { activeMembers: 0, logEntries: 0 };
-    return u.activeMembers + ' klien';
-  }
 
+  // Daftar: satu baris per paket (jumlah sesi, nama, harga); ketuk = buka paketnya. Nyala / mati, salin, dan hapus ada di dalam.
+  // Akun dengan dietisien dikelompokkan per jenis (Latihan, Gizi, gabungan), akun lain per kategori.
+  const PKG_KINDS = [['', 'dumbbell', 'Latihan'], ['gizi', 'salad', 'Gizi'], ['keduanya', 'layers', 'Latihan + Gizi']];
+  const pkgHasKinds = () => Array.isArray(window.dietitians);
+  const pkgPrice = n => curIdr() ? pkgFmtPrice(n) || '0' : formatRp(n);
+  // Tetangga yang bisa ditukar: kelompok dan kategori yang sama.
+  const pkgPeers = p => pkgState.data.packages.filter(x => x.aktif && x.kategori === p.kategori && (!pkgHasKinds() || (x.jenis || '') === (p.jenis || '')));
+  function pkgRow(p, sub) {
+    const id = h(p.id), nm = h(p.namaPaket), g = p.jenis === 'gizi', n = (p.usage || {}).activeMembers || 0;
+    const tile = p.jumlahSesi ? '<b class="num">' + p.jumlahSesi + '</b><small>' + (g ? 'Konsul' : 'Sesi') + '</small>' : icon(g ? 'utensils' : 'infinity');
+    const bit = (ic, t) => '<i>' + icon(ic) + t + '</i>';
+    const meta = (sub ? '<i>' + h(pkgCatLabel(p.kategori)) + '</i>' : '') + (p.tipe === 'kelas' ? bit('armchair', p.kapasitas) : '') +
+      (p.jenis === 'keduanya' && p.konsultasi ? bit('salad', p.konsultasi + ' konsultasi') : '') + '<i aria-label="' + n + ' klien">' + icon('users') + '<span class="num">' + n + '</span></i>';
+    const body = '<span class="pkg-n">' + tile + '</span><span class="pkg-t"><b>' + nm + '</b><span class="pkg-m">' + meta + '</span></span>';
+    if (pkgState.reorder && p.aktif) {
+      const l = pkgPeers(p), i = l.indexOf(p), b = (d, t, ic, off) => '<button type="button" class="icon-btn plain" aria-label="' + t + ' ' + nm + '"' + (off ? ' disabled' : '') + ' onclick="window.pkgMove(\'' + id + '\', ' + d + ')">' + icon(ic) + '</button>';
+      return '<div class="pkg-row" data-pkg-row="' + id + '">' + body + b(-1, 'Naikkan', 'chevron-up', !i) + b(1, 'Turunkan', 'chevron-down', i === l.length - 1) + '</div>';
+    }
+    return '<button type="button" class="pkg-row' + (p.aktif ? '' : ' pkg-inactive') + '" data-pkg-row="' + id + '" onclick="window.pkgEdit(\'' + id + '\')">' + body + '<span class="pkg-p num">' + h(pkgPrice(p.harga)) + (p.durasi ? '<small>' + h(p.durasi) + '</small>' : '') + '</span>' + icon('chevron-right') + '</button>';
+  }
   function pkgHtml() {
     const d = pkgState.data;
     if (!d) return '<span class="li-sub">Memuat paket…</span>';
-    const opts = [['__all', 'Semua kategori']].concat(d.categories.map(function (c) { return [c.id, c.label]; })).map(function (c) {
-      const n = d.packages.filter(function (p) { return (c[0] === '__all' || p.kategori === c[0]) && p.aktif; }).length;
-      return '<option value="' + h(c[0]) + '"' + (pkgState.cat === c[0] ? ' selected' : '') + '>' + h(c[1]) + ' (' + n + ')</option>';
-    }).join('');
-    const canReorder = pkgState.cat !== '__all';
-    let html = '<div class="pkg-top"><select class="select" id="pkg-filter" aria-label="Kategori paket" onchange="window.pkgSetCat(this.value)">' + opts + '</select>' +
-      '<button type="button" class="btn btn-primary" id="pkg-add" aria-label="Paket baru" onclick="window.pkgEdit(null)">' + icon('plus') + ' Paket</button></div>' +
-      '<div class="card-flat"><div class="row-between"><div><p class="li-title">Tampilkan nonaktif</p><p class="li-sub">Paket yang disembunyikan dari halaman booking</p></div>' +
-      '<label class="toggle"><input type="checkbox" id="pkg-show-inactive" onchange="window.pkgToggleInactive(this)"' + (pkgState.showInactive ? ' checked' : '') + ' aria-label="Tampilkan nonaktif"><span></span></label></div></div>' +
-      (canReorder ? '<button type="button" class="btn btn-outline btn-block" id="pkg-reorder-btn" onclick="window.pkgToggleReorder()">' + (pkgState.reorder ? icon('check') + ' Selesai' : icon('repeat') + ' Urutkan') + '</button>' : '') +
-      '';
-    const list = pkgList();
-    if (!list.length) {
-      html += '<div class="empty"><span class="empty-icon">' + icon('package') + '</span><b>Belum ada paket</b><span>' + (d.packages.length ? 'Tidak ada paket aktif di kategori ini. Nyalakan "Tampilkan nonaktif" untuk melihat semuanya.' : 'Tambahkan paket pertama dengan tombol + Paket.') + '</span></div>';
-      return html;
-    }
-    html += '<div class="list" id="pkg-list">' + list.map(function (p, i) {
-      const meta = (p.tipe === 'kelas' ? 'Kelas ' + p.kapasitas + ' kursi · ' : '') + (p.jenis === 'gizi' ? 'Gizi' + (p.jumlahSesi ? ' · ' + p.jumlahSesi + ' konsultasi' : '') : (p.jumlahSesi ? p.jumlahSesi + ' sesi' : 'Fleksibel') + (p.jenis ? ' + Gizi' + (p.konsultasi ? ' · ' + p.konsultasi + ' konsultasi' : '') : '')) + (p.durasi ? ' · ' + p.durasi : '') + ' · ' + pkgUsageText(p);
-      const right = pkgState.reorder
-        ? '<button type="button" class="icon-btn plain" aria-label="Naikkan ' + h(p.namaPaket) + '"' + (i === 0 ? ' disabled' : '') + ' onclick="window.pkgMove(\'' + h(p.id) + '\', -1)">' + icon('chevron-up') + '</button>' +
-          '<button type="button" class="icon-btn plain" aria-label="Turunkan ' + h(p.namaPaket) + '"' + (i === list.length - 1 ? ' disabled' : '') + ' onclick="window.pkgMove(\'' + h(p.id) + '\', 1)">' + icon('chevron-down') + '</button>'
-        : '<label class="toggle"><input type="checkbox" data-pkg="' + h(p.id) + '" onchange="window.pkgToggle(\'' + h(p.id) + '\', this)"' + (p.aktif ? ' checked' : '') + ' aria-label="Aktif: ' + h(p.namaPaket) + '"><span></span></label>' +
-          '<button type="button" class="icon-btn plain" aria-label="Menu ' + h(p.namaPaket) + '" onclick="window.pkgMenu(\'' + h(p.id) + '\')">' + icon('ellipsis') + '</button>';
-      return '<div class="list-item pkg-row' + (p.aktif ? '' : ' pkg-inactive') + '" data-pkg-row="' + h(p.id) + '">' +
-        '<button type="button" class="pkg-main" onclick="window.pkgEdit(\'' + h(p.id) + '\')"' + (pkgState.reorder ? ' disabled' : '') + '>' +
-        '<span class="li-title truncate" style="display:block">' + h(p.namaPaket) + (p.aktif ? '' : ' <span class="pill dashed">Nonaktif</span>') + '</span>' +
-        '<span class="li-sub num" style="display:block;font-weight:700">' + h(formatRp(p.harga)) + '</span>' +
-        '<span class="li-sub" style="display:block">' + h(pkgCatLabel(p.kategori) + ' · ' + meta) + '</span></button>' +
-        '<span class="li-trail">' + right + '</span></div>';
-    }).join('') + '</div>';
-    return html;
+    const on = d.packages.filter(p => p.aktif), off = d.packages.filter(p => !p.aktif), kinds = pkgHasKinds();
+    const cats = d.categories.filter(c => on.some(p => p.kategori === c.id)).concat([...new Set(on.map(p => p.kategori))].filter(k => !d.categories.some(c => c.id === k)).map(k => ({ id: k, label: pkgCatLabel(k) })));
+    const bar = cats.length > 1 && on.length > 8;
+    if (!bar || !cats.some(c => c.id === pkgState.cat)) pkgState.cat = '__all';
+    const show = on.filter(p => pkgState.cat === '__all' || p.kategori === pkgState.cat);
+    const rows = (list, sub) => '<div class="pkg-g">' + list.map(p => pkgRow(p, sub)).join('') + '</div>';
+    const groups = (kinds ? PKG_KINDS.map(k => [k[1], k[2], show.filter(p => (p.jenis || '') === k[0])]) : cats.map(c => ['', c.label, show.filter(p => p.kategori === c.id)])).filter(g => g[2].length);
+    // Dalam satu jenis, kategori berurutan; namanya ikut di baris karena nama paket sering sama antar kategori.
+    const order = list => kinds ? cats.flatMap(c => list.filter(p => p.kategori === c.id)) : list;
+    return '<div class="pkg-top"><button type="button" class="btn btn-primary" id="pkg-add" onclick="window.pkgEdit(null)">' + icon('plus') + 'Paket baru</button>' +
+      (on.some(p => pkgPeers(p).length > 1) ? '<button type="button" class="btn btn-outline" id="pkg-reorder-btn" aria-pressed="' + pkgState.reorder + '" aria-label="' + (pkgState.reorder ? 'Selesai mengurutkan' : 'Urutkan paket') + '" onclick="window.pkgToggleReorder()">' + icon(pkgState.reorder ? 'check' : 'arrow-up-down') + '</button>' : '') + '</div>' +
+      (bar ? '<div class="seg ink seg-scroll" id="pkg-filter" role="group" aria-label="Kategori paket"><span class="seg-thumb"></span>' + [{ id: '__all', label: 'Semua' }].concat(cats).map(c => '<button type="button" data-cat="' + h(c.id) + '"' + (c.id === pkgState.cat ? ' class="active"' : '') + ' onclick="window.pkgSetCat(this.getAttribute(\'data-cat\'))">' + h(c.label) + '</button>').join('') + '</div>' : '') +
+      '<div id="pkg-list">' + (groups.length ? groups.map(g => '<h3 class="pkg-h">' + (g[0] ? icon(g[0]) : '') + h(g[1]) + '<small class="num">' + g[2].length + '</small></h3>' + rows(order(g[2]), kinds && cats.length > 1 && pkgState.cat === '__all')).join('')
+        : '<div class="empty"><span class="empty-icon">' + icon('package') + '</span><b>Belum ada paket aktif</b></div>') +
+      (off.length && !pkgState.reorder ? '<button type="button" class="pkg-off" id="pkg-show-inactive" aria-expanded="' + pkgState.showInactive + '" onclick="window.pkgToggleInactive()">' + icon('eye-off') + 'Nonaktif<b class="num">' + off.length + '</b>' + icon('chevron-down') + '</button>' + (pkgState.showInactive ? rows(off, cats.length > 1) : '') : '') + '</div>';
   }
   function pkgRefreshView() {
     const el = $('pkg-root');
-    if (el) { el.innerHTML = pkgHtml(); paintIcons(); }
+    if (el) { el.innerHTML = pkgHtml(); paintIcons(); const b = $('pkg-filter'); if (b) { moveSegThumb(b); segCenter(b); } }
     refreshSettingsNav();
   }
   function pkgLoad() {
@@ -1874,55 +1867,27 @@
     return Promise.all([pkgLoad(), pkgRefreshPublic()]);
   }
 
-  window.pkgSetCat = function (cat) { pkgState.cat = cat; if (cat === '__all') pkgState.reorder = false; pkgRefreshView(); };
-  window.pkgToggleInactive = function (el) { pkgState.showInactive = !!el.checked; pkgRefreshView(); };
+  window.pkgSetCat = function (cat) { pkgState.cat = cat; pkgRefreshView(); };
+  window.pkgToggleInactive = function () { pkgState.showInactive = !pkgState.showInactive; pkgRefreshView(); };
   window.pkgToggleReorder = function () { pkgState.reorder = !pkgState.reorder; pkgRefreshView(); };
 
-  window.pkgToggle = function (id, el) {
-    const want = !!el.checked;
-    // Antrean simpan: saklar langsung berubah; ditolak = kembali.
-    const p = pkgFind(id), was = p ? p.aktif : !want;
-    if (p) { p.aktif = want; pkgRefreshView(); }
-    optimistic({ q: { mode: 'admin', fn: 'setPackageActive', args: [id, want] }, ok: want ? 'Paket ditampilkan.' : 'Paket disembunyikan.', label: 'Paket aktif',
-      then: function () { pkgAfterChange(); },
-      undo: function () { if (p) { p.aktif = was; pkgRefreshView(); } else if (el.isConnected) el.checked = !want; } });
-  };
-
+  // Urutan disimpan per kategori; panah menukar dengan tetangga yang terlihat.
   window.pkgMove = function (id, dir) {
-    const list = pkgList();
-    const i = list.findIndex(function (p) { return p.id === id; });
-    const j = i + dir;
-    if (i < 0 || j < 0 || j >= list.length) return;
-    const all = pkgState.data.packages;
-    const a = all.indexOf(list[i]), b = all.indexOf(list[j]);
-    const tmp = all[a]; all[a] = all[b]; all[b] = tmp;
+    const p = pkgFind(id), l = p ? pkgPeers(p) : [], o = l[l.indexOf(p) + dir];
+    if (!p || !o) return;
+    const all = pkgState.data.packages, a = all.indexOf(p), b = all.indexOf(o);
+    all[a] = o; all[b] = p;
     pkgRefreshView();
-    const ids = pkgList().map(function (p) { return p.id; });
-    optimistic({ q: { mode: 'admin', fn: 'reorderPackages', args: [pkgState.cat, ids] }, ok: false, label: 'Urutan paket',
+    const ids = all.filter(x => x.kategori === p.kategori).map(x => x.id);
+    optimistic({ q: { mode: 'admin', fn: 'reorderPackages', args: [p.kategori, ids] }, ok: false, label: 'Urutan paket',
       then: function () { pkgRefreshPublic(); }, undo: function () { pkgLoad(); } });
   };
 
-  window.pkgMenu = function (id) {
-    const p = pkgFind(id);
-    if (!p) return;
-    pkgState.menuId = id;
-    const u = p.usage || { activeMembers: 0, logEntries: 0 };
-    const used = u.activeMembers > 0 || u.logEntries > 0;
-    $('pkg-menu-title').textContent = p.namaPaket;
-    const del = $('pkg-menu-delete');
-    del.disabled = used;
-    $('pkg-menu-delete-note').textContent = used ? 'Dipakai ' + u.activeMembers + ' klien / ' + u.logEntries + ' transaksi. Nonaktifkan saja.' : '';
-    openSheet('sheet-pkg-menu');
-  };
-  window.pkgMenuAction = function (action) {
-    const id = pkgState.menuId;
+  // Salin dan hapus: di dalam paket (Lainnya).
+  window.pkgAct = function (action) {
+    const id = pkgState.editing;
     window.closeModal();
-    if (!id) return;
-    setTimeout(function () {
-      if (action === 'edit') window.pkgEdit(id);
-      else if (action === 'dup') window.pkgEdit(null, id);
-      else if (action === 'delete') window.pkgDelete(id);
-    }, 480);
+    if (id) setTimeout(function () { if (action === 'dup') window.pkgEdit(null, id); else window.pkgDelete(id); }, 480);
   };
   window.pkgDelete = function (id) {
     const p = pkgFind(id);
@@ -1946,34 +1911,88 @@
     const flex = $('pkg-flex').checked, s = $('pkg-sessions');
     if (flex) s.value = '';
     s.disabled = flex;
+    s.placeholder = flex ? '∞' : '0';
+    document.querySelectorAll('#pkg-f-sessions .pkg-st button').forEach(b => { b.disabled = flex; });
+    pkgPreview();
   };
+  window.pkgStep = function (id, d) {
+    const el = $(id), max = Number(el.max) || 200;
+    el.value = Math.max(Number(el.min) || 0, Math.min(max, (parseInt(el.value, 10) || 0) + d)) || '';
+    if (id === 'pkg-dur-n') window.pkgDurChange(); else pkgPreview();
+  };
+  // Durasi tetap teks di data ("1 Bulan"); angka + satuan hanya cara mengisinya. Teks lama yang lain tampil di kolom bebas.
+  const PKG_UNIT = [/^(hari|days?)$/i, /^(minggu|weeks?)$/i, /^(bulan|bln|months?)$/i, /^(tahun|years?)$/i];
+  function pkgDurFill(txt) {
+    if (document.documentElement.lang === 'en') $('pkg-dur-u').options[1].text = 'Week';   // "Minggu" di kamus = hari Minggu
+    const t = String(txt || '').trim(), m = /^(\d{1,3})\s*([a-z]+)$/i.exec(t), u = m ? PKG_UNIT.findIndex(r => r.test(m[2])) : -1;
+    $('pkg-duration').value = t;
+    $('pkg-dur-u').value = !t ? '2' : u < 0 ? 'x' : String(u);
+    $('pkg-dur-n').value = u < 0 ? '' : Number(m[1]);
+    pkgDurView();
+  }
+  function pkgDurView() {
+    const x = $('pkg-dur-u').value === 'x';
+    $('pkg-f-dur').classList.toggle('hide', !x);
+    $('pkg-dur-n').disabled = x;
+    document.querySelectorAll('#pkg-dur .pkg-st button').forEach(b => { b.disabled = x; });
+  }
+  window.pkgDurChange = function () {
+    const s = $('pkg-dur-u'), n = parseInt($('pkg-dur-n').value, 10) || 0;
+    if (s.value !== 'x') {
+      const w = s.options[s.selectedIndex].text;
+      $('pkg-duration').value = n ? n + ' ' + w + (n > 1 && /^(Day|Week|Month|Year)$/.test(w) ? 's' : '') : '';
+    } else $('pkg-dur-n').value = '';
+    pkgDurView(); pkgPreview();
+  };
+  window.pkgFold = function (k, open) {
+    const b = $('pkg-fold-' + k), on = open == null ? b.getAttribute('aria-expanded') !== 'true' : open;
+    b.setAttribute('aria-expanded', String(on)); $('pkg-' + k + '-body').hidden = !on;
+  };
+  // Kartu hidup: isi formulir seperti yang dilihat klien di halaman Paket.
+  function pkgPreview() {
+    const el = $('pkg-preview'); if (!el) return;
+    const v = id => $(id).value.trim(), kind = v('pkg-kind'), n = v('pkg-sessions'), kelas = $('pkg-class').checked;
+    const harga = curIdr() ? Number(v('pkg-price').replace(/\D/g, '')) : v('pkg-price') ? moneyIn(v('pkg-price')) : 0;
+    const sub = pkgSub({ jenis: kind, jumlahSesi: $('pkg-flex').checked ? '' : n, konsultasi: kind === 'keduanya' ? v('pkg-kons') : '', durasi: v('pkg-duration') });
+    const line = (ic, t) => '<p>' + icon(ic) + '<span>' + t + '</span></p>', b = pkgState.benefits;
+    el.innerHTML = '<small>Yang dilihat klien</small><b class="nm">' + (h(v('pkg-name')) || 'Nama paket') + '</b><b class="pr num">' + h(formatRp(harga || 0)) + '</b>' +
+      line((PKG_KINDS.find(k => k[0] === kind) || PKG_KINDS[0])[1], h(n || kind === 'gizi' || $('pkg-flex').checked ? sub : v('pkg-duration') || '…')) + (kelas ? line('armchair', h((v('pkg-cap') || '…') + ' kursi' + (v('pkg-schedule') ? ' · ' + v('pkg-schedule') : ''))) : '') +
+      b.slice(0, 3).map(x => line('check', h(x))).join('') + (b.length > 3 ? '<p class="more">+' + (b.length - 3) + ' benefit lagi</p>' : '');
+    $('pkg-benefit-n').textContent = b.length || '';
+    paintIcons();
+  }
   window.pkgClassChange = function () {
     $('pkg-class-fields').classList.toggle('hide', !$('pkg-class').checked);
+    pkgPreview();
   };
+  window.pkgKindPick = function (v) { $('pkg-kind').value = v; window.pkgKindChange(); };
   // Fase AT: paket Latihan atau Gizi (pilihannya hanya tampil bila fitur dietisien menyala)
   window.pkgKindChange = function () {
     const v = $('pkg-kind').value, g = v === 'gizi';
+    document.querySelectorAll('#pkg-f-kind button').forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-kind') === v)));
+    $('pkg-kind-more').classList.toggle('hide', !v);
     $('pkg-f-cut').classList.toggle('hide', !v);
     $('pkg-f-kons').classList.toggle('hide', v !== 'keduanya');
-    $('pkg-sess-label').textContent = g ? 'Jumlah konsultasi (boleh kosong)' : v ? 'Jumlah sesi latihan' : 'Jumlah sesi';
-    $('pkg-sessions').placeholder = g ? '4' : '8';
+    $('pkg-sess-label').textContent = g ? 'Konsultasi' : 'Sesi';
     $('pkg-flex-wrap').classList.toggle('hide', g);
     $('pkg-class-row').classList.toggle('hide', !!v);
     if (v) { $('pkg-class').checked = false; window.pkgClassChange(); }
-    if (g) { $('pkg-flex').checked = false; $('pkg-sessions').disabled = false; }
+    if (g) $('pkg-flex').checked = false;
     $('pkg-lock-group').classList.toggle('pkg-no', g);
+    window.pkgFlexChange();
   };
   function pkgRenderBenefits() {
     $('pkg-benefits').innerHTML = pkgState.benefits.map(function (b, i) {
-      return '<span class="chip">' + h(b) + '<button type="button" class="chip-x" aria-label="Hapus ' + h(b) + '" onclick="window.pkgRemoveBenefit(' + i + ')">' + icon('x') + '</button></span>';
+      return '<div class="pkg-b">' + icon('check') + '<span>' + h(b) + '</span><button type="button" class="icon-btn plain" aria-label="Hapus ' + h(b) + '" onclick="window.pkgRemoveBenefit(' + i + ')">' + icon('x') + '</button></div>';
     }).join('');
+    pkgPreview();
     paintIcons();
   }
   window.pkgAddBenefit = function () {
     const inp = $('pkg-benefit-input');
     const v = inp.value.trim();
     if (!v) return;
-    if (v.indexOf(',') !== -1) { $('pkg-err-benefit').textContent = 'Benefit tidak boleh berisi koma.'; return; }
+    if (v.indexOf(',') !== -1) { window.pkgFold('benefit', true); $('pkg-err-benefit').textContent = 'Benefit tidak boleh berisi koma.'; return; }
     if (v.length > 60) { $('pkg-err-benefit').textContent = 'Setiap benefit maksimal 60 karakter.'; return; }
     if (pkgState.benefits.length >= 10) { $('pkg-err-benefit').textContent = 'Benefit maksimal 10 butir.'; return; }
     $('pkg-err-benefit').textContent = '';
@@ -1989,6 +2008,11 @@
     pkgState.editing = editing ? editing.id : null;
     $('pkg-title').textContent = editing ? 'Ubah paket' : (dupOf ? 'Duplikat paket' : 'Paket baru');
     $('pkg-cat').innerHTML = pkgState.data.categories.map(function (c) { return '<option value="' + h(c.id) + '">' + h(c.label) + '</option>'; }).join('');
+    const used = editing ? editing.usage || {} : {}, busy = used.activeMembers > 0 || used.logEntries > 0;
+    $('pkg-acts').classList.toggle('hide', !editing);
+    $('pkg-delete').disabled = busy;
+    $('pkg-delete-note').textContent = busy ? 'Dipakai ' + (used.activeMembers || 0) + ' klien / ' + (used.logEntries || 0) + ' transaksi. Nonaktifkan saja.' : '';
+    window.pkgFold('benefit', false); window.pkgFold('more', false);
     if (src && !pkgState.data.categories.some(function (c) { return c.id === src.kategori; })) {
       $('pkg-cat').innerHTML += '<option value="' + h(src.kategori) + '">' + h(src.kategori) + '</option>';
     }
@@ -1998,7 +2022,7 @@
     $('pkg-flex').checked = !!src && src.jumlahSesi === '';
     $('pkg-sessions').value = src && src.jumlahSesi !== '' ? src.jumlahSesi : '';
     window.pkgFlexChange();
-    $('pkg-duration').value = src ? src.durasi : '';
+    pkgDurFill(src ? src.durasi : '');
     $('pkg-desc').value = src ? src.deskripsi : '';
     $('pkg-active').checked = editing ? !!editing.aktif : false;
     $('pkg-class').checked = !!src && src.tipe === 'kelas';
@@ -2046,7 +2070,10 @@
     if (!flex && !(gizi && !sess) && (!/^\d+$/.test(sess) || Number(sess) < 1 || Number(sess) > 200)) fail('pkg-f-sessions', gizi ? 'Isi 1–200 atau kosongkan.' : 'Isi jumlah sesi 1–200, atau centang Fleksibel.');
     if (cut > Number(priceDigits || 0)) fail('pkg-f-cut', 'Tidak boleh lebih dari harga paket.');
     if (kons && (!/^\d+$/.test(kons) || Number(kons) > 200)) fail('pkg-f-kons', 'Isi 0–200.');
-    if (bad) return;
+    if ($('pkg-f-cap').classList.contains('has-error')) window.pkgFold('more', true);
+    if (bad) { const f = document.querySelector('#form-package .has-error'); if (f) f.scrollIntoView({ block: 'center' }); return; }
+    const tampil = $('pkg-active').checked;
+    if (!tampil) pkgState.showInactive = true;   // paket yang belum tampil tetap terlihat di daftar
     const payload = {
       id: pkgState.editing || undefined,
       namaPaket: name,
@@ -2068,12 +2095,13 @@
     };
     // Antrean simpan (paket baru dijaga nomor pesanan + catatan Idem): daftar dimuat ulang setelah server selesai.
     // Ditolak = lencana; "Ubah" membuka editor ini lagi dengan isian yang sama.
-    optimistic({ q: { mode: 'admin', fn: 'savePackage', args: [payload] }, sheet: true, ok: 'Paket disimpan.', label: 'Paket',
+    optimistic({ q: { mode: 'admin', fn: 'savePackage', args: [payload] }, sheet: true, ok: tampil ? 'Paket disimpan.' : 'Paket disimpan, belum tampil untuk klien.', label: 'Paket',
       then: function () { pkgAfterChange(); } });
   };
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && e.target && e.target.id === 'pkg-benefit-input') { e.preventDefault(); window.pkgAddBenefit(); }
   });
+  document.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('#form-package')) pkgPreview(); });
 
   window.renderSettings = function () {
     const el = $('view-settings');

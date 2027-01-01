@@ -155,9 +155,10 @@ All admin functions call `requireAdmin_(token)` first and write under `LockServi
 
 ### 2.3 UI (section "Paket & Harga")
 
-- Toolbar: category chips (Semua · Student · College · Regular · Premium · Core), a "Tampilkan nonaktif" toggle, and **+ Paket**.
-- A list row shows the name, a price formatted `Rp 1.200.000`, "12 sesi · 1 Bulan", a usage chip "8 klien", an active toggle and a ⋯ menu (Ubah, Duplikat, Hapus). Reordering uses ↑/↓ buttons on every screen size ("Urutkan" mode, one category at a time); drag-and-drop is not built.
-- The editor is a bottom sheet (full height on phone, a centered dialog on desktop), with the fields from §2.1. The price input formats thousands as you type and stores digits only. Benefits are a chip input (Enter adds a chip, × removes one). Sessions has a "Fleksibel" checkbox that clears the number.
+- Redesigned 2027-01-01 (owner picked "list from A, form from B"). Top: **Paket baru** and a sort button. Groups: Latihan / Gizi / Latihan + Gizi on an account with dietitians, otherwise one group per category. With more than 8 active packages a sliding category bar appears.
+- A row shows sessions in a tile, name, clients, price and length; tap opens the package. Inactive packages sit behind the **Nonaktif** row. Sorting uses arrows, within one group and category.
+- The form opens with a live card, "Yang dilihat klien" (`pkgPreview`), then kind tiles, name / price / category, steppers for sessions and length, and two folds: **Benefit** and **Lainnya** (description, class, features for new clients, Duplikat, Hapus). The on/off switch is at the bottom and is saved with the form.
+- Length stays text in the data ("1 Bulan"); number + unit only fill it, other text shows in a free field (`pkgDurFill`).
 - Delete is shown disabled with the reason when the package is in use.
 - After any change, refresh `window.priceListData` so member forms and the portal catalog see it without a reload.
 
@@ -297,33 +298,7 @@ The phone is the main device for both the owner and clients. Everything below is
 
 ### 8.3 Paket & Harga on a phone
 
-```
-┌──────────────────────────┐   ┌──────────────────────────┐
-│ ← Paket & Harga    [+ ]  │   │ ─────  Paket baru      ✕ │
-│ [Semua][Student][Regu›   │   │ Nama paket               │
-│ Tampilkan nonaktif  [ ]  │   │ [ Pro 8 Sesi           ] │
-│──────────────────────────│   │ Kategori                 │
-│ Pro 8 Sesi          [on] │   │ [ Regular            ▾ ] │
-│ Rp 800.000               │   │ Harga (Rp)               │
-│ 8 sesi · 1 Bulan · 5 klien ⋯│ │ [ 800.000              ] │
-│──────────────────────────│   │ Jumlah sesi  [ 8 ] □Fleks│
-│ Advanced 12        [on]  │   │ Durasi   [ 1 Bulan     ] │
-│ Rp 1.200.000             │   │ Benefit                  │
-│ 12 sesi · 1 Bulan · 2 kl ⋯│  │ (1-on-1 ×)(Program ×) [+]│
-│──────────────────────────│   │ Deskripsi                │
-│ Starter          (nonaktif)│ │ [                      ] │
-│ ...                      │   │──────────────────────────│
-│ ▢  ▢   (+)   ▢  ▢  tabbar│   │ [      Simpan paket    ] │
-└──────────────────────────┘   └──────────────────────────┘
-   list                           editor (full-height sheet)
-```
-
-- **Category chips:** one horizontal row that scrolls sideways inside itself (the only allowed sideways scroll), with snap to each chip.
-- **Package row:** two lines plus a meta line, with the active toggle top-right and the ⋯ menu bottom-right. Tapping the row opens the editor.
-- **⋯ menu:** opens a small action sheet (Ubah, Duplikat, Urutkan, Hapus). Hapus is disabled with its reason on one line when the package is in use.
-- **Reorder mode:** "Urutkan" switches the list to show ↑/↓ buttons (44 px) on every row and a "Selesai" button in the head. There is no drag on phones.
-- **Editor:** a full-height bottom sheet with the handle and ✕, fields one per row, and a sticky footer holding **Simpan paket**. Price uses the numeric keypad and shows thousands separators as you type. Benefit chips wrap onto new lines.
-- **Delete confirm:** the existing confirm modal.
+One column, see §2.3. The form is a full-height sheet with **Simpan paket** fixed at the bottom; the price and steppers open the numeric keypad; every button is at least 44 px. Delete asks for confirmation and is disabled, with the reason, while the package is in use.
 
 ### 8.4 Reminders on a phone
 
