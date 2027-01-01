@@ -30,4 +30,6 @@ Zan's plan, 2027-01-01: every search word gets one good page that answers it. Ea
 - [x] **T-4003 Articles:** cost of a trainer, choosing a trainer, becoming a trainer, a beginner gym program with a source for every health claim. Published with Zan's OK of 2027-01-01; Zan reads them afterwards.
 - [ ] **T-4004 Measure** in Search Console, 4 and 12 weeks after step 1 went live (2027-01-01): 29 January and 26 March 2027. Zan reads Search Console (the sitemap must be submitted there and in Bing).
 
+The checklist and its fields (T-4002) show only when the server sends `towns` (`pageFields` in part 06). They need the engine `xnk-engine` redeployed on xnk-prod with a commit from 2027-01-01 or later; no database change.
+
 Rules: "ke rumah", "online", "lansia" and "wanita" appear only when a coach on that page offers or chose it (`facts` in build-kota.js: the coach's answer "Melatih di rumah klien", or the package names when it is empty; "Coach wanita" is the coach's own switch); a question without an honest answer is left out; no block of keywords, no city without a coach, no ads, no Google Maps profile. The full name of Zan appears once per name page, and only facts already on Zan's own pages are used.

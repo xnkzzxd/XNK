@@ -220,6 +220,7 @@
     $('coach-modal-title').textContent = 'Coach baru';
     ['coach-edit-id', 'coach-name', 'coach-phone', 'coach-specialty', 'coach-experience', 'coach-bio', 'coach-headline', 'coach-certs', 'coach-achievements', 'coach-location', 'coach-instagram', 'coach-towns', 'coach-home'].forEach(id => { $(id).value = ''; });
     $('coach-woman').checked = false;
+    document.querySelectorAll('#modal-add-coach [data-halaman]').forEach(el => { el.classList.toggle('hide', !pageFields()); });
     window.pendingCoachBase64 = null;
     setCoachPreview('');
     openSheet('modal-add-coach');

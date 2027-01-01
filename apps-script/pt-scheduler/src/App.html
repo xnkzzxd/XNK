@@ -6293,9 +6293,11 @@
   // [kunci, ikon, judul, id isian di form coach].
   const PAGE_ITEMS = [['foto', 'camera', 'Foto', 'coach-photo-file'], ['bio', 'file-text', 'Bio', 'coach-bio'], ['harga', 'receipt', 'Harga paket', ''],
     ['spesialisasi', 'target', 'Spesialisasi', 'coach-specialty'], ['kota', 'map-pin', 'Kota lain tempat melatih', 'coach-towns'], ['rumah', 'house', 'Melatih di rumah klien', 'coach-home']];
+  // Server yang belum mengenal kota dan kunjungan rumah tidak akan menyimpannya: isiannya baru tampil bila server mengirimnya.
+  const pageFields = () => window.coachesAll.some(c => Array.isArray(c.towns));
   /** { c, done: {kunci: bool}, n } untuk profil sendiri; null bila tak ada halaman publik atau login coach/dietisien. */
   function pageCheck() {
-    if (!window.pageUrl || window.isCoachRole()) return null;
+    if (!pageFields() || !window.pageUrl || window.isCoachRole()) return null;
     const c = coachList().find(x => String(x.id) === String(window.coachSelfId));
     if (!c) return null;
     const done = { foto: !!c.photo, bio: !!String(c.bio || '').trim(), spesialisasi: !!String(c.specialty || '').trim(), kota: !!(c.towns && c.towns.length), rumah: !!c.homeVisit,
@@ -9308,6 +9310,7 @@
     $('coach-modal-title').textContent = 'Coach baru';
     ['coach-edit-id', 'coach-name', 'coach-phone', 'coach-specialty', 'coach-experience', 'coach-bio', 'coach-headline', 'coach-certs', 'coach-achievements', 'coach-location', 'coach-instagram', 'coach-towns', 'coach-home'].forEach(id => { $(id).value = ''; });
     $('coach-woman').checked = false;
+    document.querySelectorAll('#modal-add-coach [data-halaman]').forEach(el => { el.classList.toggle('hide', !pageFields()); });
     window.pendingCoachBase64 = null;
     setCoachPreview('');
     openSheet('modal-add-coach');
