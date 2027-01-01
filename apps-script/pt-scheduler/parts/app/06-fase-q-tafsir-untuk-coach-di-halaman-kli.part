@@ -948,10 +948,11 @@
       const team = offCoaches();
       const pick = team.length > 1 ? '<select class="select" id="hours-who" aria-label="Coach" onchange="window.openHoursPage({ coachId: this.value })">' + team.map(c => '<option value="' + h(c.id) + '"' + (String(c.id) === String(a.coachId) ? ' selected' : '') + '>' + h(window.coachLabel(c.name)) + '</option>').join('') + '</select>' : '';
       const body = '<div class="stack" style="gap:16px">' + pick + '<div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Jam kerja</p><button type="button" class="btn btn-secondary btn-sm" id="hours-edit" onclick="window.openHoursEditor()">Ubah</button></div>' + sesiLine + rows + '</div>' +
-        '<div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Cuti</p><button type="button" class="btn btn-secondary btn-sm" id="hours-off-add" onclick="window.openTimeOffSheet()">' + icon('plus') + 'Tambah</button></div>' + off + '</div></div>';
+        '<div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Cuti</p><button type="button" class="btn btn-secondary btn-sm" id="hours-off-add" onclick="window.openTimeOffSheet()">' + icon('plus') + 'Tambah</button></div>' + off + '</div>' + window.gkSlotHtml(a.coachId) + '</div>';
       const was = ui.refreshing;
       if (calm) ui.refreshing = true;   // isi diperbarui di tempat, tanpa animasi panel lagi
       try { openDetail('hours', 'Jam kerja & cuti', '', body); } finally { ui.refreshing = was; }
+      window.gkLoad();   // Fase AY: Google Calendar
   }
 
   // Satu baris per hari, dropdown yang sama dengan Jam Operasional (jamBoxHtml, T-3507).

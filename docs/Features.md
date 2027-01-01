@@ -15,6 +15,7 @@ XNK Coach is live with booking, training, nutrition, progress, money and message
 | Dietitians, wave 4 | Own foods and recipes, exchange units (penukar), menu rules, meal swaps with feedback, WhatsApp button for meal photos | Owner's account only | Live since 31 December 2026 |
 | Dietitians, wave 5 | Up to 3 daily goals, regular check-in form, progress against targets | Owner's account only | Live |
 | Dietitians, wave 6 | Nutrition packages, bundles with training, booking consultations with a Google Meet link, dietitian’s pay | Owner's account only | Live |
+| Google Calendar | Sessions appear in the coach’s Google Calendar; the coach’s own events close those hours for clients | Owner’s account first, then coaches on Pro 30 and up | Built, off; waits for the Google project |
 
 
 ## Live for clients

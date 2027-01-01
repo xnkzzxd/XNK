@@ -173,6 +173,7 @@
         text: L.decorate(fnOf(body), r.out, tenant, o.live), diff: r.diff, passes: r.passes, live: L.messages(o.live, tenant, r.diff, body),
       }));
     }
+    const touchesKal = d => !!(d.sheets.Schedules || d.sheets.MemberData);
     function stripCache(diff) { const c = diff.cache; diff.cache = { set: {}, del: [] }; return c; }
     async function saveCache(tenant, c) { if (Object.keys(c.set).length || c.del.length) await store.saveCache(tenant, c); }
     // New files first (rows that point at them are saved only after), so a saved row never points at a missing file.
@@ -196,6 +197,7 @@
         await saveFiles(tenant, r.diff);
         if (r.diff.dirty) { await tx.commit(tenant, r.diff, null); stats.saved = true; if (r.live.length) stats.live = r.live; }
         if (r.diff.sheets.PushOutbox) stats.push = true;   // a message waits: the function sends it after answering
+        if (touchesKal(r.diff)) stats.kal = true;   // Phase AY: sessions changed: Google Calendar follows after the answer
         await saveCache(tenant, cache);
         await afterFiles(tenant, r.diff);
         sent = r.diff;
@@ -236,6 +238,7 @@
         stats.saved = true;
         if (r.live.length) stats.live = r.live;
         if (r.diff.sheets.PushOutbox) stats.push = true;
+        if (touchesKal(r.diff)) stats.kal = true;
       }
       await saveCache(tenant, cache);
       await sendMail(tenant, r.diff, stats);
@@ -271,6 +274,17 @@
       });
       if (sent) await sendMail(tenant, sent, null);   // after the lock: the reminder digest emails never hold it
       return res;
+    }
+
+    /** Call a server function that only reads, without the lock; anything it would save is dropped. */
+    async function read(tenant, name, args) {
+      const [snap, layer] = await Promise.all([store.load(tenant), layerOf()]);
+      const r = await pass(tenant, Object.assign({ layer }, snap), inst => {
+        const f = inst.lookup(name);
+        if (typeof f !== 'function') throw new Error('Fungsi tidak dikenal: ' + name);
+        return f.apply(null, args || []);
+      });
+      return r.out;
     }
 
     /** Send the coach's waiting Web Push messages (T-3122): the same outbox rules as the GitHub relay
@@ -356,7 +370,7 @@
       return !!(p('PUSH_VAPID_PUBLIC') && p('PUSH_RELAY_SECRET').length >= 24 && p('PUSH_ENABLED') !== 'false');
     }
 
-    return { handle, trigger, tick, tickAll, sendPush, pushOn, call: (tenant, name, args) => callLocked(tenant, name, args), writeSet, instance, ready, files };
+    return { handle, trigger, tick, tickAll, sendPush, pushOn, call: (tenant, name, args) => callLocked(tenant, name, args), read, writeSet, instance, ready, files };
   }
 
   return { createEngine, SERVICE_NAMES };

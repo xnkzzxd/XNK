@@ -1319,7 +1319,7 @@ function createHq(o) {
     let files = 0;
     if (purgeFiles) files = await purgeFiles(slug);
     await sql.begin(async (tx) => {
-      for (const t of ['sheet_rows', 'sheet_meta', 'props', 'cache', 'move_stage', 'tenant_state', 'tenants']) {
+      for (const t of ['sheet_rows', 'sheet_meta', 'props', 'cache', 'move_stage', 'gcal_links', 'gcal_states', 'tenant_state', 'tenants']) {
         if ((await tx`select to_regclass(${t}) is not null as ok`)[0].ok) await tx`delete from ${tx(t)} where tenant_id = ${slug}`;
       }
       if ((await tx`select to_regclass('signups') is not null as ok`)[0].ok) await tx`delete from signups where slug = ${slug}`;

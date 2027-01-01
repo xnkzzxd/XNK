@@ -847,7 +847,7 @@ function runPusatPushKick() {
 // Pemeriksaan nama sama dengan tools/build-hub.js (RESERVED dicek sama oleh tests/pusat.test.js).
 
 var PUSAT_RESERVED = ['_hub', '_lib', '_app', 'adminxnk', 'konten', 'admin', 'api', 'app', 'klien', 'demo', 'l', 'login', 'daftar', 'masuk', 'assets', 'static', 'www', 'xnk', 'hub',
-  'index', '404', 'cname', 'img', 'fonts', 'coach', 'coaches', 'support', 'help', 'bantuan', 'legacy', 'next', 'personal-trainer', 'cari', 'kota', 'aplikasi', 'fitur', 'features', 'tentang', 'artikel'];
+  'index', '404', 'cname', 'img', 'fonts', 'coach', 'coaches', 'support', 'help', 'bantuan', 'legacy', 'next', 'personal-trainer', 'cari', 'kota', 'kalender', 'aplikasi', 'fitur', 'features', 'tentang', 'artikel'];
 var PUSAT_SLUG_KEYS = ['ST_', 'HIST_', 'BKST_', 'BKNOW_', 'PUSH_', 'SITEQ_', 'SUB_', 'OUT_'];
 
 /** Kirim SITEQ_<slug> (alamat situs baru) ke coach; berhasil = antrean dihapus. {ok} atau {error}. */
@@ -1667,16 +1667,16 @@ function outDaily_() {
 // tenggang = Free (state 'turun', D93) sampai bayar. Isi paket di sini SAMA dengan PLAN_TIERS di
 // pt-scheduler/src/Plan.gs (tests/pusat.test.js membandingkan).
 var PUSAT_PLAN_FEATURES = ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto',
-  'telegramFull', 'templates', 'classes', 'coachShare', 'multiCoach', 'financeBasic'];
+  'telegramFull', 'templates', 'classes', 'coachShare', 'multiCoach', 'financeBasic', 'calendarSync'];
 var PUSAT_PLAN_LABELS = { finance: 'Keuangan lengkap', financeBasic: 'Keuangan dasar', nutrition: 'Gizi', care: 'Asesmen & catatan sesi', photos: 'Foto progres', report: 'Laporan PDF',
   share: 'Kartu bagikan', content: 'Info & tips', programAuto: 'Program otomatis', telegramFull: 'Semua pengingat WA', templates: 'Template program',
-  classes: 'Kelas grup', coachShare: 'Bagi hasil coach', multiCoach: 'Banyak coach' };
+  classes: 'Kelas grup', coachShare: 'Bagi hasil coach', multiCoach: 'Banyak coach', calendarSync: 'Google Calendar' };
 var PUSAT_PLAN_TIER = {
   free: { clients: 3, coaches: 1, features: ['financeBasic'], mail: false },
   starter: { clients: 10, coaches: 1, features: ['financeBasic'] },
-  pro30: { clients: 30, coaches: 1, features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates', 'financeBasic'] },
-  pro: { clients: 0, coaches: 1, features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates', 'financeBasic'] },
-  studio: { clients: 0, coaches: 5, features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates', 'classes', 'coachShare', 'multiCoach', 'financeBasic'] },
+  pro30: { clients: 30, coaches: 1, features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates', 'financeBasic', 'calendarSync'] },
+  pro: { clients: 0, coaches: 1, features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates', 'financeBasic', 'calendarSync'] },
+  studio: { clients: 0, coaches: 5, features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates', 'classes', 'coachShare', 'multiCoach', 'financeBasic', 'calendarSync'] },
 };
 var PUSAT_PLAN_WARN_DAYS = 30;
 // Padanan untuk Library coach yang belum mengenal paket baru (Free tanpa email tetap mengirim email di Library lama).

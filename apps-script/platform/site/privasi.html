@@ -54,6 +54,7 @@ __DOC_CSS__
       <li><b>Coach</b>: nama, nomor WhatsApp, email, alamat halaman, tempat dan kota, PIN panel, foto dan bio bila diisi, paket dan pembayaran paket.</li>
       <li><b>Klien</b>: nama, nomor WhatsApp, jadwal dan booking, paket dan sisa sesi, pembayaran, program dan catatan latihan, ukuran tubuh dan berat badan, foto progres (bila paket coach memakainya), formulir kesehatan dan hasil tes kebugaran, catatan makan, ulasan dan rating untuk coach.</li>
       <li><b>Teknis</b>: alamat IP saat mendaftar (untuk mencegah pendaftaran palsu), waktu dan jumlah permintaan ke server, dan langganan notifikasi perangkat bila Anda menyalakannya.</li>
+      <li id="google"><b>Google Calendar</b> (hanya bila coach menyambungkannya sendiri): izin dari Google yang disimpan terenkripsi, dan jam mulai dan selesai saat kalender utama coach sibuk. Kami <b>tidak membaca judul, tamu, atau isi acara</b>. Ke kalender terpisah bernama "XNK" di akun Google coach, kami mengirim jam sesi, nama klien, dan nomor sesi; tanpa nomor WhatsApp, catatan, atau data kesehatan.</li>
     </ul>
 
     <h2 id="p3">3. Untuk apa data dipakai</h2>
@@ -61,6 +62,7 @@ __DOC_CSS__
       <li>Menjalankan aplikasi: login, jadwal, booking, catatan latihan, progres, laporan, dan pengingat.</li>
       <li>Mengirim pemberitahuan yang Anda pilih: notifikasi aplikasi, dan email ke coach pada paket yang memakainya.</li>
       <li>Menampilkan halaman coach di xnkcoach.id (hanya data yang coach pilih untuk ditampilkan).</li>
+      <li>Bila Google Calendar disambungkan: menampilkan sesi di kalender coach dan menutup jam booking saat coach sibuk. Pemakaian dan pemindahan data dari Google API oleh XNK Coach mengikuti <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, termasuk syarat Limited Use: tidak untuk iklan, tidak dijual, dan tidak untuk melatih AI.</li>
       <li>Menjaga keamanan: mencegah pendaftaran palsu, menebak PIN, dan penyalahgunaan.</li>
     </ul>
     <p>Kami <b>tidak menjual</b> data, tidak memakainya untuk iklan, dan tidak membagikannya kepada pihak lain di luar pihak pada bagian 7.</p>
@@ -85,6 +87,7 @@ __DOC_CSS__
       <li><b>Cloudflare</b>: menayangkan situs xnkcoach.id, coach.xnkcoach.id dan app.xnkcoach.id, dan pemeriksaan keamanan Turnstile di halaman daftar.</li>
       <li><b>Resend</b>: mengirim email (kode daftar, pemberitahuan ke coach).</li>
       <li><b>Layanan notifikasi browser</b> (Google, Apple, Mozilla, Microsoft): mengantar notifikasi yang Anda nyalakan. Isinya singkat dan hanya memuat nama depan.</li>
+      <li><b>Google Calendar</b>: menerima sesi coach yang menyambungkan kalendernya.</li>
     </ul>
     <p>Mereka memproses data hanya untuk menjalankan layanan itu untuk kami.</p>
 
@@ -93,6 +96,7 @@ __DOC_CSS__
       <li>Data disimpan selama akun coach aktif.</li>
       <li>Akun coach yang ditutup: datanya dihapus 30 hari sesudah penutupan.</li>
       <li>Klien yang meminta hapus akun: datanya dihapus sesudah coach mengonfirmasi, <b>paling lambat 30 hari</b> sejak permintaan. Bila coach tidak mengonfirmasi, data dihapus dengan sendirinya pada hari ke-30. Ulasan dan rating klien itu ikut dihapus. Angka total keuangan coach tetap ada tanpa nama klien.</li>
+      <li>Google Calendar: jam sibuk diganti setiap kali dibaca. Saat coach memutuskan sambungan (Jam kerja &amp; cuti → Putuskan), izin dan jam sibuknya langsung dihapus dari server kami; kalender "XNK" di Google ikut dihapus bila coach memilihnya. Izin juga bisa dicabut di <a href="https://myaccount.google.com/connections" rel="noopener">akun Google</a>.</li>
       <li>Formulir daftar yang tidak selesai: kode dan isiannya tidak berlaku lagi sesudah 30 menit, dan catatannya dihapus sesudah 2 hari.</li>
     </ul>
 

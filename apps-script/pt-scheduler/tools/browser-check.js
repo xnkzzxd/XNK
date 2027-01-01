@@ -215,7 +215,8 @@ async function openPage(browser, env, pagePath, calls, storage, opts) {
       if (opts.delay && opts.delay[name]) await new Promise(r => setTimeout(r, opts.delay[name]));
       try {
         if (env.__serverFault) env.__serverFault(name, JSON.parse(argsJson));   // a test can make one call fail (see openPage)
-        return JSON.stringify({ ok: true, value: env.call(name, ...JSON.parse(argsJson)) });
+        const value = env.call(name, ...JSON.parse(argsJson));
+        return JSON.stringify({ ok: true, value: env.__engine ? env.__engine(name, value) : value });
       } catch (e) {
         return JSON.stringify({ ok: false, error: e.message });
       }
@@ -241,6 +242,8 @@ async function openPage(browser, env, pagePath, calls, storage, opts) {
         const out = env.call('doPost', { postData: { contents: raw } });   // the real gateway, allow-list and all
         // A test can make the server save and then lose the answer (signal gone, 60 s timeout): the page sees a network error.
         if (env.__serverLate && env.__serverLate(fn)) return route.abort('failed');
+        // A test can stand in for what the Supabase worker fills in after the server code (adapters/kalender.js).
+        if (env.__engine) { const o = JSON.parse(out.content); if (o.ok) { o.data = env.__engine(fn, o.data); out.content = JSON.stringify(o); } }
         return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: out.content });
       })();
     }
@@ -889,6 +892,69 @@ async function contrastReport(page) {
   })().catch(sectionCrash);
 
   // ── Fase AD1 (T-2408, T-2411): klien ditahan — panel (lembar, pil, filter, pita, akhiri) dan portal (ajukan, kartu) ───────
+  if (mine('Google Kalender', 45)) await (async () => {
+    const LINKED = { ready: true, linked: true, lost: false, out: true, busy: true, canOut: true, canBusy: true, outAt: new Date().toISOString(), busyAt: new Date().toISOString() };
+    for (const [vp, label, scheme] of [[MOBILE, 'phone', 'light'], [MOBILE, 'phone-dark', 'dark'], [DESKTOP, 'desktop', 'light'], [DESKTOP, 'desktop-dark', 'dark']]) {
+      const env = seededEnv(), full = /^(phone|desktop)$/.test(label);
+      let st = { ready: true, linked: false };
+      env.__engine = (fn, d) => {   // the worker's answers (adapters/kalender.js), which the server code does not know
+        if (fn === 'startCalendarSync') return { url: 'https://accounts.google.com/o/oauth2/v2/auth?state=' + 'a'.repeat(64) };
+        if (fn === 'setCalendarSync') st = Object.assign({}, st, { out: d.out, busy: d.busy });
+        if (fn === 'stopCalendarSync') st = { ready: true, linked: false, wiped: true };
+        return /CalendarSync$/.test(fn) ? st : d;
+      };
+      const open = () => openPage(browser, env, '/Index', [], { xnk_admin_token: env.adminToken() }, { viewport: vp, colorScheme: scheme, wait: 1500 });
+      const hours = async page => { await page.evaluate(() => { window.navigate('coaches'); window.openHoursPage(); }); await page.waitForTimeout(900); };
+      let o = await open(), page = o.page;
+      if (full) {
+        await hours(page);
+        check(!(await visible(page, '#gk-card')) && !(await page.textContent('#detail-body')).includes('Google'), label + ': switched off, nothing new is shown');
+      }
+      noErrors(o.errors); await o.context.close();
+      env.props.GCAL_ENABLED = 'true';
+      o = await open(); page = o.page;
+      await hours(page);
+      check((await page.textContent('#gk-card')).includes('Belum tersambung'), label + ': not connected yet');
+      await page.locator('#gk-card').scrollIntoViewIfNeeded();
+      await shot(page, 'gkal-1-belum-' + label);
+      await page.click('#gk-go');
+      await page.waitForSelector('#gk-open', { timeout: 5000 });
+      await page.waitForTimeout(500);
+      const a = await page.locator('#gk-open').evaluate(el => [el.target, el.href]);
+      check(a[0] === '_blank' && a[1].startsWith('https://accounts.google.com/'), label + ': Google opens outside the app');
+      await shot(page, 'gkal-2-lembar-' + label);
+      // Back from the browser with permission given.
+      await page.evaluate(() => window.gkOpened());
+      st = LINKED;
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await page.waitForTimeout(1200);
+      check(!(await visible(page, '#sheet-gk')) && await page.isChecked('#gk-out') && await page.isChecked('#gk-busy'), label + ': the card notices the connection by itself');
+      await page.locator('#gk-card').scrollIntoViewIfNeeded();
+      await page.waitForTimeout(2500);
+      await shot(page, 'gkal-3-tersambung-' + label);
+      if (full) {
+        await page.click('#gk-card .help-btn'); await page.waitForTimeout(200);
+        check(await visible(page, '#gk-tip'), label + ': the explanation is behind the ?');
+        await shot(page, 'gkal-4-tanya-' + label);
+        await page.click('#gk-card label.toggle:has(#gk-busy)');
+        await page.waitForTimeout(900);
+        check(st.busy === false && st.out === true && !(await page.isChecked('#gk-busy')), label + ': one direction can be switched off');
+        st = Object.assign({}, LINKED, { lost: true, out: false, busy: false });
+        await page.evaluate(() => window.gkLoad(true)); await page.waitForTimeout(700);
+        check((await page.textContent('#gk-card')).includes('Sambungkan lagi'), label + ': withdrawn permission asks to connect again');
+        await shot(page, 'gkal-5-dicabut-' + label);
+        st = LINKED;
+        await page.evaluate(() => window.gkLoad(true)); await page.waitForTimeout(700);
+        await page.click('#gk-stop'); await page.waitForTimeout(600);
+        await shot(page, 'gkal-6-putuskan-' + label);
+        await page.click('#gk-wipe'); await page.waitForTimeout(900);
+        check((await page.textContent('#gk-card')).includes('Belum tersambung') && !(await visible(page, '#sheet-gk')), label + ': disconnect');
+        const w = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        check(w <= 0, label + ': no sideways scroll');
+      }
+      noErrors(o.errors); await o.context.close();
+    }
+  })().catch(sectionCrash);
   if (mine('Ganti coach (portal + Dashboard pemilik)', 48)) await (async () => {
     for (const [vp, label] of [[MOBILE, 'phone'], [DESKTOP, 'desktop']]) {
       const env = seededEnv();

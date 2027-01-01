@@ -285,6 +285,15 @@
     return out;
   }
   var BAYARHQ = /[?&]bayarhq\b/.test(location.search);
+  // Fase AY: ?gkal = Google Calendar yang sudah tersambung, ?gkalbaru = belum (jawaban mesin palsu; tidak ada yang dikirim).
+  var GKAL = (location.search.match(/[?&](gkal|gkalbaru)\b/) || [])[1], gkalNow = new Date().toISOString();
+  var gkalSt = GKAL === 'gkal' ? { ready: true, linked: true, lost: false, out: true, busy: true, canOut: true, canBusy: true, outAt: gkalNow, busyAt: gkalNow } : { ready: true, linked: false };
+  function fakeGkal(name, out) {
+    if (name === 'startCalendarSync') throw new Error('Di demo, Google Calendar tidak disambungkan.');
+    if (name === 'setCalendarSync') { gkalSt.out = out.out; gkalSt.busy = out.busy; }
+    if (name === 'stopCalendarSync') gkalSt = { ready: true, linked: false, wiped: true };
+    return JSON.parse(JSON.stringify(gkalSt));
+  }
   function call(name) {
     if (BAYARHQ && name === 'getHqInfo') return fakeHq([].slice.call(arguments, 1));
     var fn = server(name);
@@ -295,6 +304,7 @@
     try {
       if (typeof gate === 'function') gate(name, args);
       var out = fn.apply(null, args);
+      if (GKAL && /CalendarSync$/.test(name)) return fakeGkal(name, out);
       return out === undefined ? undefined : JSON.parse(JSON.stringify(out));
     } finally { if (typeof reset === 'function') reset(); }
   }
@@ -323,6 +333,7 @@
     var kerja = [6, 21, [[12, 14]]];
     props.BUSINESS_HOURS_JSON = JSON.stringify({ 0: [0, 0], 1: kerja, 2: kerja, 3: kerja, 4: kerja, 5: kerja, 6: [6, 21] });
   }
+  if (GKAL) props.GCAL_ENABLED = 'true';   // Fase AY
   // ?ganti = tiga coach aktif, Bima minta ganti coach (Dashboard); ?gantitunggu = Sari juga sudah meminta (GantiCoach.gs).
   var GANTI = /[?&]ganti(tunggu)?\b/.test(location.search);
   // T-3181: ?mulai = akun coach yang baru daftar (tanpa klien dan paket) dengan panduan langkah pertama.
