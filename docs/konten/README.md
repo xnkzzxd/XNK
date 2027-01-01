@@ -171,7 +171,7 @@ Page: `konten/alur.js`. Prompts and rules: `adapters/konten-write.js`. Steps of 
 - **Siap** with open marks asks once more and is not blocked. `kontenUnmark` is for the owner only.
 - Clumsy but harmless wording is still fixed automatically. A fact check without an answer is named in the list, not hidden.
 
-**Before this engine goes live, run `adapters/konten.sql` on xnk-prod** (only additions: `story`, `hook`, `hook_style`, `reply`, `marks`, `no_result` on `hq_content`, and the table `hq_content_results`).
+Live since 2027-01-01 (PR 476, engine v80; way back: engine commit `c66ea73fbd1ac31ffd9b30129f32f845c0f460e7`, the new columns and table can stay). Added on xnk-prod from `adapters/konten.sql` (only additions: `story`, `hook`, `hook_style`, `reply`, `marks`, `no_result` on `hq_content`, and the table `hq_content_results`).
 
 ## Results and what works (Phase AV wave 3, T-3956, T-3957)
 
@@ -221,6 +221,6 @@ Everything ships from one branch and one pull request, after one set of screensh
 Phase AV (one pull request per wave):
 
 - [x] T-3950 Kata-kataku: library, WhatsApp, interview · [x] T-3951 the right samples per text · [x] T-3952 learning from edits (live 2027-01-01)
-- [x] T-3953 story before slides · [x] T-3954 hooks · [x] T-3955 marked claims (built, not live yet)
-- [x] T-3956 results · [x] T-3957 what works (built, not live yet)
+- [x] T-3953 story before slides · [x] T-3954 hooks · [x] T-3955 marked claims (live 2027-01-01)
+- [x] T-3956 results · [x] T-3957 what works (live 2027-01-01)
 - [ ] Voice test: 5 ideas written the old and the new way, Zan picks blind; passes at 4 of 5
