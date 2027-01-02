@@ -592,6 +592,10 @@ function createHq2(o) {
     const todo = nexts(X, rows, waiting, false), week = weekReview(X, rows, todo), path = {};
     STEPS.forEach((k) => { path[k] = rows.filter(r => r.path.step === k).length; });
     const cap = await capacity();
+    if (pay) {
+      const un = await pay.unmatched().catch(() => []);
+      if (un.length) todo.unshift({ kind: 'uang', slug: '', name: 'Uang masuk', why: un.length === 1 ? rp(un[0]) + ' belum cocok. Dari coach siapa?' : un.length + ' pembayaran belum cocok', more: 0 });
+    }
     if (health) {
       const sick = await health.problems(cap);
       if (sick.length) todo.unshift({ kind: 'sehat', slug: '', name: 'Kesehatan', why: sick[0].text, n: sick.length, text: sick[0].text, more: sick.length - 1 });
@@ -1034,6 +1038,7 @@ function createHq2(o) {
     if (!c) return out;
     out.invite = inviteOf(c);
     if (req.quotes !== true) return out;
+    out.auto = c.sub.cur !== 'USD' && await payOn();   // T-4207: Bayar shows the QR with the amount
     const code = String(req.code || '').toUpperCase().trim();
     out.quotes = {}; out.code = null;
     let codeInfo = null, codeErr = '';
@@ -1216,8 +1221,10 @@ function createHq2(o) {
   async function hqHome(token) { await requireOwner(token); return home(); }
   async function hqMoney(token) {
     await requireOwner(token);
-    const X = await snapshot(), M = money(X);
-    return { stats: moneyStats(X), month: M.month, in: M.monthIn, lastMonth: M.lastMonth, next30: M.next30, usd: { in: M.usd.monthIn, lastMonth: M.usd.lastMonth, next30: M.usd.next30 }, payments: M.payments, due: M.due, proofs: await proofs(), codes: await codesAll() };
+    const X = await snapshot(), M = money(X), auto = pay ? await pay.money().catch(() => null) : null, list = await proofs();
+    // A proof of a coach whose QR payment already turned the plan on: accepting it again would add a second period.
+    if (auto) list.forEach((p) => { if (auto.done.some(d => d.slug === p.slug)) p.paid = true; });
+    return { auto, stats: moneyStats(X), month: M.month, in: M.monthIn, lastMonth: M.lastMonth, next30: M.next30, usd: { in: M.usd.monthIn, lastMonth: M.usd.lastMonth, next30: M.usd.next30 }, payments: M.payments, due: M.due, proofs: list, codes: await codesAll() };
   }
   async function hqSystem(token) {
     await requireOwner(token);
@@ -1225,7 +1232,7 @@ function createHq2(o) {
     for (const r of await sql`select key, value from hq_settings where key in ('PAY_INFO', 'PAY_INFO_USD', 'PUSAT_EMAIL', 'PUSAT_WA', 'HQ2_DAY', 'DAILY_DAY')`) set[r.key] = r.value;
     const cap = await capacity();
     return { capacity: cap, problems: health ? (await health.problems(cap)).length : null, banners: await bannersOn(), payInfo: set.PAY_INFO || null, payUsd: set.PAY_INFO_USD || null, email: set.PUSAT_EMAIL || '', wa: set.PUSAT_WA || '',
-      daily: { hq: set.DAILY_DAY || '', perks: set.HQ2_DAY || '' } };
+      daily: { hq: set.DAILY_DAY || '', perks: set.HQ2_DAY || '' }, pay: pay ? await pay.sys() : null };
   }
 
   // ── Kesehatan (T-3552, adapters/health.js) ──────────────────────────────────────────────────────────────────
@@ -1336,6 +1343,19 @@ function createHq2(o) {
     return out;
   }
 
+  // ── Payments that turn a plan on by themselves (T-4207, adapters/hq-pay.js) ───────────────────────────────────────
+
+  const pay = o.createPay ? o.createPay({ sql, legacy, pure: P, now, mail, ownerEmail: o.ownerEmail, lock: LOCK, random: o.random, requireOwner, log, tierName,
+    tell: async (slug, subject, text) => tell(await snapshot(), slug, subject, text),
+    quote: async (slug, tier, cycle, code) => {
+      const X = await snapshot(), c = X.coaches[slug];
+      if (!c || c.out) throw bad('Coach tidak terdaftar.');
+      if (PAID.indexOf(tier) === -1 && !(tier === 'custom' && c.sub.tier === 'lain' && c.plan.custom && c.sub.cycle === cycle)) throw bad('Pilih paket.');
+      cycleIn(cycle);
+      return Object.assign(await quote(slug, tier, cycle, code, X), { usd: c.sub.cur === 'USD', custom: c.plan.custom });
+    } }) : null;
+  const payOn = async () => !!pay && await pay.ready();
+
   // ── Door ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
   const API = {
@@ -1348,6 +1368,7 @@ function createHq2(o) {
     hqChatSave, hqChatDelete, hqChatLog,
     hqNoteSave, hqNoteDone, hqNoteDelete, hqLater,
   };
+  if (pay) Object.assign(API, pay.API);
   const owns = fn => typeof fn === 'string' && Object.prototype.hasOwnProperty.call(API, fn);
 
   /** body = '{"fn": "hq…", "args": […]}' → {ok, data, token?} | {ok:false, error, auth}. token = the renewed login. */
@@ -1367,7 +1388,7 @@ function createHq2(o) {
     }
   }
 
-  return { health, handle, owns, tick, quote, coachInfo, live: async () => String(await setGet('HQ2_LIVE') || '') === '1', useCode: (slug, code) => useCode(slug, String(code || '').toUpperCase().trim(), 'coach'), bannerFor, refRecord };
+  return { health, pay, handle, owns, tick, quote, coachInfo, live: async () => String(await setGet('HQ2_LIVE') || '') === '1', useCode: (slug, code) => useCode(slug, String(code || '').toUpperCase().trim(), 'coach'), bannerFor, refRecord };
 }
 
 module.exports = { USE_FEATURES, createHq2, rules, INACTIVE_NOTE, CHAT_TPL, CHAT_BITS, CHAT_FIELDS, NEXT, stepOf, coachSummary, waDigits, pickPerson };

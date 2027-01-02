@@ -46,7 +46,7 @@ Phase AV (Content Manager in the owner's own words: library Kata-kataku, story, 
 Phase AW (found on Google in Indonesia: name pages, city pages, free and studio pages, coach checklist, articles; built 2027-01-01, measuring left): docs/platform/SEO.md (tasks T-4000+).
 Phase AX (Content Manager: carousel formulas, idea bank, covers, series, app screens that renew themselves; first release 2027-01-01, second built): docs/konten/ (tasks T-4050+).
 Phase AY (Google Calendar for coaches, both ways; built 2027-01-01, off until `GCAL_ENABLED` and the owner's Google project): docs/kalender/ (tasks T-4100+).
-Phase AZ (XNK HQ: next step first, alerts, automatic tips, DANA QR payments, open a coach's panel; approved 2027-01-02; release 1 (first screen, coach page, summary, chat builder, no AI) live 2027-01-02): docs/hq/ (tasks T-4200+).
+Phase AZ (XNK HQ: next step first, alerts, automatic tips, DANA QR payments, open a coach's panel; approved 2027-01-02; release 1 (first screen, coach page, summary, chat builder, no AI) live 2027-01-02; DANA QR payments built, not live): docs/hq/ (tasks T-4200+).
 
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, audiences, Kamus XNK, voice, content pillars, colours, type, logo rules, social bios): docs/brand/README.md.
 

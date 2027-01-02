@@ -103,6 +103,28 @@ test('chat: numbers, built-in templates (tone, known fields) and the counted nam
 
 // ── Server on Postgres ────────────────────────────────────────────────────────────────────────────────────────────
 
+const { createPay, qrisRead, qrisAmount, pickAmount, crc16 } = require('../adapters/hq-pay.js');
+// A made-up static QRIS (nobody's real one): tag + length + value, then the checksum.
+const QT = (t, v) => t + String(v.length).padStart(2, '0') + v;
+const QRIS = (() => { const b = QT('00', '01') + QT('01', '11') + QT('26', QT('00', 'ID.CONTOH.WWW') + QT('01', '936000000000000001')) + QT('52', '7999') + QT('53', '360') + QT('58', 'ID') + QT('59', 'TOKO CONTOH') + QT('60', 'KOTA') + '6304'; return b + crc16(b); })();
+
+test('QRIS: the amount is written in and the checksum is right; anything else is refused (T-4207)', () => {
+  assert.equal(crc16('123456789'), '29B1', 'CRC16-CCITT check value');
+  const q = qrisAmount(QRIS, 248963), tags = {};
+  for (let i = 0; i < q.length;) { const n = Number(q.slice(i + 2, i + 4)); tags[q.slice(i, i + 2)] = q.slice(i + 4, i + 4 + n); i += 4 + n; }
+  assert.deepEqual([tags['01'], tags['54'], tags['59'], tags['63']], ['12', '248963', 'TOKO CONTOH', crc16(q.slice(0, -4))]);
+  assert.ok(q.indexOf('5303360' + '5406248963' + '5802ID') > 0, 'tags stay in order');
+  assert.equal(qrisRead(QRIS + '\n').merchant, 'TOKO CONTOH');
+  for (const x of ['', 'halo', QRIS.slice(0, -1) + 'X', QRIS.slice(5), q, null]) assert.throws(() => qrisRead(x));
+  assert.throws(() => qrisAmount(QRIS, 1.5));
+});
+test('amounts: 1 to 499 below the price, never one that is taken, none left = 0', () => {
+  const all = Array.from({ length: 499 }, (_, i) => 249000 - 1 - i);
+  assert.equal(pickAmount(249000, [], () => 0), 248999);
+  assert.equal(pickAmount(249000, [], () => 0.9999), 248501);
+  assert.equal(pickAmount(249000, all.filter(x => x !== 248700).map(String), () => 0.5), 248700);
+  assert.equal(pickAmount(249000, all, Math.random), 0);
+});
 const PG = process.env.XNK_PG_URL;
 if (!PG) test('hq2 on postgres: skipped without XNK_PG_URL', () => {});
 else {
@@ -115,7 +137,7 @@ else {
     opts = opts || {};
     await sql.unsafe('create schema if not exists ' + SCH);
     await applySql(sql, 'set search_path to ' + SCH + ';\n' + SCHEMA + '\n' + HQ_SQL);
-    for (const t of ['hq_chat_templates', 'hq_notes', 'hq_use', 'hq_log', 'hq_banners', 'hq_referrals', 'hq_code_uses', 'hq_codes', 'hq_perks', 'hq_history', 'hq_payments', 'hq_plans', 'hq_subs', 'hq_coaches', 'hq_settings', 'props', 'tenant_state', 'tenants', 'sheet_meta', 'sheet_rows', 'usage_daily', 'usage_errors', 'usage_state']) {
+    for (const t of ['hq_pay_in', 'hq_pay_orders', 'hq_chat_templates', 'hq_notes', 'hq_use', 'hq_log', 'hq_banners', 'hq_referrals', 'hq_code_uses', 'hq_codes', 'hq_perks', 'hq_history', 'hq_payments', 'hq_plans', 'hq_subs', 'hq_coaches', 'hq_settings', 'props', 'tenant_state', 'tenants', 'sheet_meta', 'sheet_rows', 'usage_daily', 'usage_errors', 'usage_state']) {
       await sql.unsafe('delete from ' + SCH + '.' + t);
     }
     let t = opts.now || T0;
@@ -158,7 +180,7 @@ else {
     const added = [];
     const healthOf = (x) => createHealth(Object.assign({ sql, usage: U, mail: { send }, ownerEmail: 'pemilik@contoh.id', now: clock.now }, x));
     const health = opts.health ? healthOf(opts.health) : null;
-    const hq2 = createHq2({ sql, pure: P, legacy, mail: { send }, now: clock.now, health,
+    const hq2 = createHq2({ sql, pure: P, legacy, mail: { send }, now: clock.now, health, createPay, ownerEmail: 'pemilik@contoh.id',
       addCoach: async (f) => { added.push(f); await sql`insert into hq_coaches (slug, exec, secret, source) values (${f.slug}, ${ENG(f.slug)}, ${SECRET(9)}, 'signup')`;
         await sql`insert into hq_subs (slug, tier, email, trial) values (${f.slug}, 'free', ${f.email}, ${day(t, 14)})`; C.push(coach(f.slug, 9)); return { slug: f.slug, pin: '482915' }; },
       measure: async () => ({ nums: { db: 200 * 1024 * 1024, storage: 10, calls: 1000, egress: 5 }, coaches: [] }), limits: { db: 500 * 1024 * 1024, storage: 1024, calls: 500000, egress: 100 } });
@@ -729,5 +751,133 @@ else {
     await U.exportSeen(sql, 'budi', new Date(T0), true);
     await U.exportSeen(sql, 'budi', new Date(T0 + H), false);
     assert.deepEqual(await U.getState(sql, 'export:budi'), { at: T0 + H, full: T0 });
+  });
+
+  // ── T-4207: pay with the QR, the phone reports the amount, the plan turns on ───────────────────────────────────
+  const fp = n => String(n).padStart(32, 'a');
+  async function paySetup() {
+    const x = await setup(), { call } = x;
+    assert.equal((await call('hqSystem')).pay.auto, false);
+    await assert.rejects(call('hqPaySet', { on: true }), /Isi QRIS dulu/);
+    await assert.rejects(call('hqPaySet', { qris: 'salah' }), /tidak terbaca/);
+    await call('hqPaySet', { qris: QRIS });
+    await assert.rejects(call('hqPaySet', { on: true }), /Sambungkan HP dulu/);
+    const key = (await call('hqPayReader', true)).key;
+    x.key = key;
+    x.send = async (items, more) => { const r = await x.hq2.handle(JSON.stringify({ fn: 'hqPayIn', args: [key, Object.assign({ ok: true, items }, more)] })); if (!r.ok) throw new Error(r.error); return r.data; };
+    await call('hqPaySet', { on: true });
+    x.sub = async slug => (await sql`select tier, cycle, price::int as price, due, trial from hq_subs where slug = ${slug}`)[0];
+    x.pays = async slug => (await sql`select amount::int as amount, method, code, next from hq_payments where slug = ${slug} order by id`).map(r => Object.assign({}, r));
+    return x;
+  }
+
+  test('pay: QR with its own amount → reported once → plan on, receipt, owner told, Batalkan brings everything back', async () => {
+    const x = await paySetup(), { hq2, call, send, sub, pays, mails, got, clock } = x;
+    assert.equal(await hq2.pay.order('ani', { tier: 'pro30', cycle: 'bulanan' }), null, 'phone never reported: proof photo first');
+    assert.equal((await hq2.coachInfo('ani', { quotes: true })).auto, false);
+    await send([]);
+    assert.equal((await hq2.coachInfo('ani', { quotes: true })).auto, true);
+    const o = await hq2.pay.order('ani', { tier: 'pro30', cycle: 'bulanan' }), b = await hq2.pay.order('budi', { tier: 'pro30', cycle: 'bulanan' });
+    assert.ok(o.amount < 249000 && o.amount >= 248501 && o.amount !== b.amount);
+    assert.ok(o.qr.indexOf('5406' + o.amount) > 0 && o.merchant === 'TOKO CONTOH');
+    assert.equal((await hq2.pay.order('ani', { tier: 'pro30', cycle: 'bulanan' })).id, o.id, 'opening again gives the same QR');
+    assert.equal(await hq2.pay.orderStatus('budi', o.id), null, 'only the own payment');
+    await assert.rejects(hq2.pay.order('ani', { tier: 'free', cycle: 'bulanan' }));
+    await assert.rejects(hq2.pay.order('ani', { tier: 'pro30', cycle: 'bulanan', code: 'SALAH' }), /tidak dikenal/);
+    const before = await sub('ani');
+    mails.length = 0;
+    const r = await send([{ fp: fp(1), amount: o.amount, at: clock.now() }]);
+    assert.deepEqual(r.done, [fp(1)]);
+    assert.match(r.say[0].title, /^Rp 248\.\d{3} dari Ani$/);
+    const due = P.addMonths_(day(T0), 1);
+    assert.deepEqual(Object.assign({}, await sub('ani')), { tier: 'pro30', cycle: 'bulanan', price: 249000, due, trial: '' });
+    assert.deepEqual(await pays('ani'), [{ amount: o.amount, method: 'qris', code: '', next: due }]);
+    assert.equal(got.ani.plan[got.ani.plan.length - 1].tier, 'pro30', 'the coach has the plan at once');
+    assert.deepEqual([(await hq2.pay.orderStatus('ani', o.id)).status, (await hq2.pay.orderStatus('ani', o.id)).due], ['paid', due]);
+    assert.deepEqual(mails.map(m => m.to).sort(), ['ani@contoh.id', 'pemilik@contoh.id'], 'a receipt and an alert');
+    // The same report again (bad signal), and a second payment with the same amount.
+    assert.deepEqual((await send([{ fp: fp(1), amount: o.amount, at: clock.now() }])).say, []);
+    assert.match((await send([{ fp: fp(2), amount: o.amount, at: clock.now() }])).say[0].title, /belum cocok/);
+    assert.equal((await pays('ani')).length, 1);
+    let m = await call('hqMoney');
+    assert.deepEqual([m.auto.in.length, m.auto.done[0].id, m.auto.open.map(q => q.slug)], [1, o.id, ['budi']]);
+    assert.equal((await call('hqHome')).todo[0].kind, 'uang');
+    await call('hqPayHide', m.auto.in[0].id);
+    assert.equal((await call('hqMoney')).auto.in.length, 0);
+    // Batalkan.
+    await call('hqPayUndo', o.id);
+    assert.deepEqual(await sub('ani'), before);
+    assert.deepEqual(await pays('ani'), []);
+    assert.equal(got.ani.plan[got.ani.plan.length - 1].tier, 'pro', 'trial again');
+    await assert.rejects(call('hqPayUndo', o.id), /sudah dibatalkan/);
+    // The money is back in the waiting list and goes to budi with one choice.
+    m = await call('hqMoney');
+    assert.equal(m.auto.in[0].guess[0].slug, 'budi');
+    await call('hqPayAssign', m.auto.in[0].id, { order: m.auto.in[0].guess[0].id });
+    assert.equal((await sub('budi')).tier, 'pro30');
+    assert.equal((await sub('budi')).due, P.addMonths_(day(T0, 25), 1), 'added after the paid period');
+  });
+
+  test('pay: wrong amount, expired, replaced, unknown key, garbage: nothing turns on', async () => {
+    const x = await paySetup(), { hq2, call, send, pays, clock } = x;
+    await send([]);
+    const o = await hq2.pay.order('ani', { tier: 'starter', cycle: 'bulanan' });
+    await send([{ fp: fp(1), amount: o.price, at: clock.now() }, { fp: 'x', amount: o.amount }, { fp: fp(3), amount: -5 }, null]);
+    const o2 = await hq2.pay.order('ani', { tier: 'pro', cycle: 'bulanan' });   // picked another plan: the first QR no longer counts by itself
+    await send([{ fp: fp(4), amount: o.amount, at: clock.now() }]);
+    clock.set(T0 + 25 * 36e5);
+    assert.equal((await hq2.pay.orderStatus('ani', o2.id)).status, 'habis');
+    await send([{ fp: fp(5), amount: o2.amount, at: clock.now() }]);
+    assert.deepEqual(await pays('ani'), []);
+    const list = (await call('hqMoney')).auto.in;
+    assert.equal(list.length, 3);
+    assert.ok(list.every(i => i.guess.some(g => g.slug === 'ani')), 'one tap each');
+    // Paid in time, but the phone had no signal until the next day.
+    clock.set(T0);
+    const late = await hq2.pay.order('budi', { tier: 'pro', cycle: 'tahunan' });
+    clock.set(T0 + 40 * 36e5);
+    await send([{ fp: fp(6), amount: late.amount, at: T0 + 36e5 }]);
+    assert.equal((await pays('budi')).length, 1);
+    for (const k of ['', 'x'.repeat(64), x.tok]) assert.equal((await hq2.handle(JSON.stringify({ fn: 'hqPayIn', args: [k, { ok: true, items: [{ fp: fp(9), amount: 1, at: T0 }] }] }))).ok, false);
+    for (const fn of ['hqPayUndo', 'hqPayAssign', 'hqPayHide', 'hqPaySet', 'hqPayReader', 'hqMoney']) assert.equal((await hq2.handle(JSON.stringify({ fn, args: [x.key, 1] }))).auth, true, fn + ': the phone key opens nothing else');
+    await call('hqPayReader', false);
+    await assert.rejects(send([]), /tidak dikenal/);
+  });
+
+  test('pay: promo codes are used once and come back with Batalkan; free months go on top', async () => {
+    const x = await paySetup(), { hq2, call, send, sub, pays, clock } = x;
+    await send([]);
+    await call('hqCodeSave', { code: 'HEMAT50', kind: 'pct', value: 50, bills: 1 });
+    await call('hqCodeSave', { code: 'BONUS2', kind: 'months', value: 2 });
+    const o = await hq2.pay.order('ani', { tier: 'pro', cycle: 'bulanan', code: 'hemat50' });
+    assert.ok(o.price === 199500 && o.amount < 199500);
+    await send([{ fp: fp(1), amount: o.amount, at: clock.now() }]);
+    assert.equal((await pays('ani'))[0].code, 'HEMAT50');
+    await assert.rejects(hq2.pay.order('ani', { tier: 'pro', cycle: 'bulanan', code: 'HEMAT50' }), /sudah pernah/);
+    assert.equal((await hq2.coachInfo('ani', { quotes: true })).quotes.pro.bulanan.price, 399000, 'one bill only');
+    await call('hqPayUndo', o.id);
+    assert.equal((await sql`select 1 from hq_code_uses where slug = 'ani'`).length, 0);
+    const b = await hq2.pay.order('ani', { tier: 'pro', cycle: 'bulanan', code: 'BONUS2' });
+    await send([{ fp: fp(2), amount: b.amount, at: clock.now() }]);
+    assert.equal((await sub('ani')).due, P.addMonths_(day(T0), 3));
+    await assert.rejects(hq2.pay.order('budi', { tier: 'pro', cycle: 'lifetime', code: 'BONUS2' }), /lifetime/);
+    await call('hqPlanSave', 'ani', { tier: 'starter', cycle: 'bulanan' });
+    await assert.rejects(call('hqPayUndo', b.id), /sudah berubah/);
+  });
+
+  test('pay: the phone silent for 24 hours: one warning, coaches send a proof again; back to normal when it reports', async () => {
+    const x = await paySetup(), { hq2, send, mails, clock } = x;
+    await send([]);
+    mails.length = 0;
+    assert.deepEqual(await hq2.pay.tick(), {});
+    clock.set(T0 + 25 * 36e5);
+    assert.deepEqual(await hq2.pay.tick(), { silent: true });
+    await hq2.pay.tick();
+    assert.equal(mails.length, 1);
+    assert.equal((await hq2.coachInfo('ani', { quotes: true })).auto, false);
+    await send([], { ok: false });
+    assert.equal(await hq2.pay.ready(), false, 'the app runs but may not read notifications');
+    await send([]);
+    assert.equal(await hq2.pay.ready(), true);
   });
 }

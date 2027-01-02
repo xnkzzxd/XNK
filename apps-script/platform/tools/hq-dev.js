@@ -8,6 +8,7 @@ const path = require('path');
 const http = require('http');
 const HERE = path.join(__dirname, '..');
 const { createHq, pure } = require(path.join(HERE, 'adapters', 'hq.js'));
+const { createPay, crc16 } = require(path.join(HERE, 'adapters', 'hq-pay.js'));
 const { createHq2, rules } = require(path.join(HERE, 'adapters', 'hq2.js'));
 const { applySql } = require(path.join(HERE, 'tests', 'pg-schema.js'));
 const { hqFiles } = require(path.join(__dirname, 'build-hq.js'));
@@ -26,7 +27,7 @@ const PROOF = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91Jp
 async function seed(sql, legacy, now) {
   await sql.unsafe('create schema if not exists ' + SCH);
   await applySql(sql, 'set search_path to ' + SCH + ';\n' + fs.readFileSync(path.join(HERE, 'adapters', 'schema.sql'), 'utf8') + '\n' + fs.readFileSync(path.join(HERE, 'adapters', 'hq.sql'), 'utf8'));
-  for (const t of ['hq_chat_templates', 'hq_notes', 'hq_use', 'hq_log', 'hq_banners', 'hq_referrals', 'hq_code_uses', 'hq_codes', 'hq_perks', 'hq_history', 'hq_payments', 'hq_plans', 'hq_subs', 'hq_coaches', 'hq_settings', 'props', 'tenant_state', 'tenants', 'sheet_meta', 'sheet_rows', 'usage_daily', 'usage_errors', 'usage_state']) {
+  for (const t of ['hq_pay_in', 'hq_pay_orders', 'hq_chat_templates', 'hq_notes', 'hq_use', 'hq_log', 'hq_banners', 'hq_referrals', 'hq_code_uses', 'hq_codes', 'hq_perks', 'hq_history', 'hq_payments', 'hq_plans', 'hq_subs', 'hq_coaches', 'hq_settings', 'props', 'tenant_state', 'tenants', 'sheet_meta', 'sheet_rows', 'usage_daily', 'usage_errors', 'usage_state']) {
     await sql.unsafe('delete from ' + SCH + '.' + t);
   }
   const pin = await legacy.hashSecret(PIN);
@@ -128,6 +129,21 @@ async function seedSteps(sql, now) {
     for (const [i, d] of days.entries()) await sql`insert into sheet_rows (tenant_id, sheet, row_no, cells) values (${slug}, 'Schedules', ${i + 2}, ${sql.json(['j' + i, 'k0', '', '', new Date(now - d * DAY - 3600e3).toISOString(), '', '', 'completed'])})`;
   }
 }
+// T-4207: a phone that reports, one QR on screen, one payment that turned on by itself and one without a match (made-up QRIS).
+async function seedPay(sql, hq2, now) {
+  const t = (k, v) => k + String(v.length).padStart(2, '0') + v;
+  const b = t('00', '01') + t('01', '11') + t('26', t('00', 'ID.CONTOH.WWW') + t('01', '936000000000000001')) + t('53', '360') + t('58', 'ID') + t('59', 'TOKO CONTOH') + t('60', 'KOTA') + '6304';
+  const h = async (fn, ...a) => { const r = await hq2.handle(JSON.stringify({ fn, args: a })); if (!r.ok) throw new Error(fn + ': ' + r.error); return r.data; };
+  const tok = (await h('__login')).token;
+  await h('hqPaySet', tok, { qris: b + crc16(b) });
+  const key = (await h('hqPayReader', tok, true)).key;
+  await h('hqPaySet', tok, { on: true });
+  await h('hqPayIn', key, { ok: true, items: [] });
+  const a = await hq2.pay.order('andi', { tier: 'pro30', cycle: 'bulanan' });
+  await h('hqPayIn', key, { ok: true, items: [{ fp: 'a'.repeat(32), amount: a.amount, at: now - 60000 }] });
+  await hq2.pay.order('rina', { tier: 'pro', cycle: 'bulanan' });
+  await h('hqPayIn', key, { ok: true, items: [{ fp: 'b'.repeat(32), amount: 399000, at: now - 30000 }] });
+}
 const HEAD = 'b7e41c9d0a2f4e6b8c1d3f5a7b9c0d2e4f6a8b1c';
 const fakeVersions = async (url) => {
   const j = String(url).includes('api.github.com') ? { ahead_by: 2, files: [{ filename: 'apps-script/platform/adapters/usage.js' }], commits: [{ sha: HEAD }] }
@@ -171,7 +187,7 @@ async function main() {
   await seedSteps(sql, Date.now());
   const health = createHealth({ sql, usage: U, mail, ownerEmail: 'pemilik@xnkcoach.id', fetch: fakeVersions, engineSha: '01bb33d783da845d39d65d0a0df35d7a7a8942d0', repo: 'xnkzzxd/XNK',
     sites: [{ key: 'klien', url: 'https://app.example/version.json' }, { key: 'coach', url: 'https://coach.example/version.json' }], androidUrl: 'https://example/app-latest/version.json' });
-  const hq2 = createHq2({ sql, pure: P, legacy, mail, health,
+  const hq2 = createHq2({ sql, pure: P, legacy, mail, health, createPay, ownerEmail: 'pemilik@xnkcoach.id',
     addCoach: async (f) => {
       await sql`insert into hq_coaches (slug, exec, secret, source) values (${f.slug}, ${ENG(f.slug)}, ${SECRET(9)}, 'signup')`;
       await sql`insert into tenants (tenant_id, brand, email) values (${f.slug}, ${f.name}, ${f.email})`;
@@ -180,6 +196,7 @@ async function main() {
     },
     measure: async () => ({ nums: { db: 38 * 1048576, storage: 210 * 1048576, calls: 41000, egress: 620 * 1048576 }, coaches: [] }),
     limits: { db: 500 * 1048576, storage: 1024 * 1048576, calls: 500000, egress: 5 * 1024 * 1048576 } });
+  await seedPay(sql, { pay: hq2.pay, handle: async (b) => { const q = JSON.parse(b); return q.fn === '__login' ? legacy.handle(JSON.stringify({ fn: 'pusatLogin', args: [PIN] })) : hq2.handle(b); } }, Date.now());
   const engine = 'http://localhost:' + port + '/functions/v1/xnk-engine/';
   const files = hqFiles({ engine }).files;
   const slow = Number(process.env.HQ_DEV_SLOW || 0);

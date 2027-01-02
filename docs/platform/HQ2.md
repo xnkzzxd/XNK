@@ -176,3 +176,5 @@ and active clients for eight 7-day blocks ending today, counted in SQL from the 
 and on how many of the last 30 days each feature was used (`USE_FEATURES`, from `hq_use`). **Numbers only: no client name
 or ID leaves the query** (Zan, 25 Dec 2026; tested). A feature counts only calls that need a tap; pages the panel loads
 ahead by itself, such as `getFinancePage`, are not in the list. Until 30 days have been counted the heading says "sejak".
+
+**QR payments (T-4207, 2027-01-02):** `adapters/hq-pay.js`, see [hq/README.md](../hq/README.md) §5. A code is recorded as used when the QR payment comes in.

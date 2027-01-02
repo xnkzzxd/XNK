@@ -29,10 +29,12 @@ test('every fn the page calls exists on the engine route', () => {
   assert.ok(names.length > 20);
   const hq2 = fs.readFileSync(path.join(ADAPTERS, 'hq2.js'), 'utf8');
   const api2 = hq2.slice(hq2.indexOf('const API = {'), hq2.indexOf('};', hq2.indexOf('const API = {')));
+  const pay = fs.readFileSync(path.join(ADAPTERS, 'hq-pay.js'), 'utf8');   // T-4207: joins the hq2 API
+  const apiPay = (pay.match(/return \{ API: \{([^}]*)\}/) || [])[1];
   const hq1 = fs.readFileSync(path.join(ADAPTERS, 'hq.js'), 'utf8');
   const api1 = hq1.slice(hq1.indexOf('const API = {'), hq1.indexOf('\n  };', hq1.indexOf('const API = {')));
   for (const n of names) {
-    const api = n.startsWith('hq') ? api2 : api1;
+    const api = n.startsWith('hq') ? api2 + apiPay : api1;
     assert.ok(new RegExp('\\b' + n + '\\b').test(api), n + ' is not on the engine route');
   }
 });

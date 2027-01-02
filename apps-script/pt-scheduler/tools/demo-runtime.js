@@ -267,6 +267,7 @@
   var server = new Function(Object.keys(services).join(','), '/*__GS__*/\nreturn function (n) { try { return eval(n); } catch (e) { return undefined; } };')
     .apply(null, Object.keys(services).map(function (k) { return services[k]; }));
   // Wave 3: ?bayarhq = fake answer of XNK HQ (discount, code HEMAT50, banner, invite link) for the pay sheet.
+  var fakePay = null;
   function fakeHq(args) {
     var req = args[1] || {}, tiers = { starter: 99000, pro30: 249000, pro: 399000, studio: 799000 }, q = {}, code = String(req.code || '').toUpperCase();
     var off = code === 'HEMAT50' ? 0.5 : 1;
@@ -278,13 +279,19 @@
     });
     var out = { on: true, banner: { id: 1, text: 'Diskon 20% untuk coach sampai akhir bulan.' }, 
       invite: { link: 'https://xnkcoach.id/daftar?ajak=demo', invited: 3, paid: 1, free: 1, reward: /[?&]ajakpro\b/.test(location.search) ? 'pro' : 'bill' } };
+    // T-4207: ?bayarqr = the QR with the amount (a made-up QRIS that no app can pay); "paid" after 12 seconds.
+    if (req.pay) fakePay = { at: Date.now(), o: { id: 'demo', status: 'open', tier: req.pay.tier, cycle: req.pay.cycle, name: { starter: 'Starter', pro30: 'Pro 30', pro: 'Pro Unlimited', studio: 'Studio' }[req.pay.tier], code: req.pay.code || '',
+      amount: (q[req.pay.tier][req.pay.cycle] || { price: 1990000 }).price - 37, until: Date.now() + 864e5, merchant: 'CONTOH DEMO', qr: 'CONTOH QRIS DEMO, TIDAK BISA DIBAYAR. '.repeat(5) } };
+    if (req.payId && fakePay && Date.now() - fakePay.at > 12000) { fakePay.o.status = 'paid'; fakePay.o.due = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10); }
+    if (req.pay || req.payId) return { on: true, order: fakePay && fakePay.o };
     if (req.quotes) {
+      out.auto = /[?&]bayarqr\b/.test(location.search);
       out.quotes = q; out.discount = { kind: 'pct', value: 20 };
       if (code) out.code = code === 'HEMAT50' ? { ok: true, code: code, kind: 'pct', value: 50, months: 0 } : { ok: false, msg: 'Kode tidak ditemukan.' };
     }
     return out;
   }
-  var BAYARHQ = /[?&]bayarhq\b/.test(location.search);
+  var BAYARHQ = /[?&]bayar(hq|qr)\b/.test(location.search);
   // Fase AY: ?gkal = Google Calendar yang sudah tersambung, ?gkalbaru = belum (jawaban mesin palsu; tidak ada yang dikirim).
   var GKAL = (location.search.match(/[?&](gkal|gkalbaru)\b/) || [])[1], gkalNow = new Date().toISOString();
   var gkalSt = GKAL === 'gkal' ? { ready: true, linked: true, lost: false, out: true, busy: true, canOut: true, canBusy: true, outAt: gkalNow, busyAt: gkalNow } : { ready: true, linked: false };

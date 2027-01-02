@@ -29,6 +29,7 @@ public class WebActivity extends Activity {
     static final int ASK_NOTIF = 2;
     /** True while the top page is one of our app sites (isApp): only then do the window.XNK* bridges answer (Wave 4b). */
     static volatile boolean pageOurs;
+    static volatile String pageUrl;
 
     /** The app is on screen (FCM: the page may show the message itself). */
     static volatile boolean front;
@@ -71,11 +72,13 @@ public class WebActivity extends Activity {
         web.addJavascriptInterface(new XnkFiles(this), "XNKFiles"); // share cards: share sheet + save (2026-12-18)
         web.addJavascriptInterface(new XnkRest.Bridge(this), "XNKRest"); // rest timer on the lock screen (T-3752)
         web.addJavascriptInterface(new XnkUpdate(this, web), "XNKApp"); // Perbarui aplikasi (2026-12-18)
+        XnkExtra.attach(this, web); // what only one app has (XNK HQ: the DANA reader, T-4208)
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap icon) {
                 Uri u = Uri.parse(url);
                 String host = u.getHost();
+                pageUrl = url;
                 pageOurs = "https".equals(u.getScheme()) && host != null && (site(host, "xnkcoach.id") || site(host, "coachvin.my.id"));
             }
 
@@ -128,6 +131,7 @@ public class WebActivity extends Activity {
         if (update == null) update = new XnkUpdatePrompt(this, null);
         update.onResume();
         if (!update.showIfDue()) update.check(true);
+        XnkExtra.resume(this);
     }
 
     @Override

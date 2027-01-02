@@ -226,3 +226,44 @@ do $$ begin
     revoke all on hq_chat_templates, hq_notes, hq_use from anon, authenticated;
   end if;
 end $$;
+
+-- ── Payments that turn a plan on by themselves (T-4207, docs/hq/README.md §5) ───────────────────────────────────────
+-- One row per QR a coach opened in Bayar. amount is unique for 8 days, so the amount alone tells whose payment it is.
+create table if not exists hq_pay_orders (
+  id          text primary key,
+  slug        text not null references hq_coaches (slug) on update cascade on delete cascade,
+  tier        text not null,                       -- starter | pro30 | pro | studio | custom
+  cycle       text not null,                       -- bulanan | tahunan | lifetime
+  code        text not null default '',
+  price       bigint not null,                     -- after discount and code
+  amount      bigint not null,                     -- what the QR asks for (a little lower than price)
+  status      text not null default 'open' check (status in ('open', 'paid', 'bukti', 'ganti', 'batal')),
+  created_at  timestamptz not null default now(),
+  until       timestamptz not null,
+  paid_at     timestamptz,
+  undo        jsonb                                -- what was there before, for Batalkan
+);
+create index if not exists hq_pay_orders_amount on hq_pay_orders (amount, created_at);
+create index if not exists hq_pay_orders_slug on hq_pay_orders (slug, created_at);
+
+-- Money the reader in the HQ Android app saw come in: amount, time and a fingerprint, never a name or the text.
+create table if not exists hq_pay_in (
+  id          bigserial primary key,
+  fp          text not null unique,
+  amount      bigint not null,
+  at          timestamptz not null,
+  got_at      timestamptz not null default now(),
+  status      text not null default 'belum' check (status in ('belum', 'cocok', 'bukti', 'lain')),
+  order_id    text references hq_pay_orders (id) on delete set null,
+  note        text not null default ''
+);
+create index if not exists hq_pay_in_status on hq_pay_in (status, at);
+
+alter table hq_pay_orders enable row level security;
+alter table hq_pay_in     enable row level security;
+
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on hq_pay_orders, hq_pay_in from anon, authenticated;
+  end if;
+end $$;
