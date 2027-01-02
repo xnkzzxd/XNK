@@ -257,7 +257,13 @@ async function webview(app, code) {
   if (app.key === 'hq') {
     const gate = await onPage(app, 'var l = document.getElementById("login"); !!l && !l.classList.contains("hide") && !!document.getElementById("pin")');
     check(app.name, 'asks for the PIN', gate === true);
-  }
+    // T-4208: the DANA reader is off until the person allows it, then Android connects it.
+    const dana = async () => JSON.parse(await onPage(app, 'window.XNKDana ? XNKDana.state() : "{}"') || '{}');
+    const off = await dana();
+    sh('cmd notification allow_listener ' + app.id + '/' + NS + '.DanaListener');
+    const on = await until(async () => { const d = await dana(); return d.allowed && d.connected && d; }, 30000);
+    check(app.name, 'DANA reader: off at first, on when allowed', off.allowed === false && off.mine === false && !!on, JSON.stringify([off, on]));
+  } else check(app.name, 'no DANA reader', await onPage(app, 'typeof window.XNKDana') === 'undefined');
 }
 
 // ── Notifications (T-3752): our channel with Pulse, silent ones, the rest countdown and its alarm ──

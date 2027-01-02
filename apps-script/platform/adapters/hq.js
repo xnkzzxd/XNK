@@ -173,7 +173,7 @@ function createHq(o) {
     const done = await sql.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(${LOCK})`;
       const S = await load(tx);
-      S.renamed = [];
+      S.renamed = []; S.tx = tx;
       let out, err = null;
       try { out = await fn(S); } catch (e) { err = e; }
       if (err) {   // nothing of a failed call is kept, except the count of wrong PINs / codes
@@ -948,6 +948,37 @@ function createHq(o) {
     if (!j || !j.ok) throw new Error(j && j.error ? j.error : 'Server coach tidak menjawab.');
     return j.data;
   }
+  /** Turn on the plan a coach paid for and record the payment. r = {tier, cycle, amount, cur, method?, code?, months?, note?}. */
+  async function applyPlanPay(S, slug, r) {
+    // Custom plan (Zan 2026-12-17): the coach renews their own custom plan; it stays custom ('lain') at its own price.
+    const custom = r.tier === 'custom' ? (plan(S, slug).custom || null) : null;
+    if (r.tier === 'custom' ? !custom : (!P.PUSAT_PLAN_TIER[r.tier] || r.tier === 'free')) throw new Error('Paket di permintaan tidak dikenal.');
+    if (['bulanan', 'tahunan', 'lifetime'].indexOf(r.cycle) === -1) throw new Error('Cara bayar di permintaan tidak dikenal.');
+    const s = sub(S, slug), key = custom ? 'lain' : r.tier, usd = r.cur === 'USD';
+    s.cur = usd ? 'USD' : 'IDR';
+    s.tier = key; s.cycle = r.cycle; s.plan = P.planOf_(key, r.cycle); s.trial = '';
+    // A dollar request carries the coach's own list price in cents (src/BayarPaket.gs PLAN_PRICES_USD); HQ's tier table is rupiah.
+    const price = custom ? Math.max(0, Math.floor(Number(custom.price) || 0)) || undefined : usd ? Math.max(1, Math.floor(Number(r.amount) || 0)) : tierPrice(S, slug, r.tier, r.cycle);
+    s.price = price != null ? price : Math.max(0, Math.floor(Number(r.amount) || 0));
+    if (s.plan === 'bulanan' && (!s.due || s.due < today())) s.due = today();   // trial / Free / lapsed: the paid period starts today
+    if (s.plan !== 'bulanan') s.due = '';
+    subPut(S, slug, s);
+    const pl = plan(S, slug); if (!custom) delete pl.features; planPut(S, slug, pl);
+    let notice = await subPay(S, slug, { kind: s.plan === 'bulanan' ? 'langganan' : 'lifetime', amount: String(Math.max(1, Number(r.amount) || 0)), note: r.note || 'Bukti dari panel', method: r.method, code: r.code });
+    if (r.months && s.plan === 'bulanan') {   // a code with free months: added after the paid period
+      const n = sub(S, slug); n.due = P.addMonths_(n.due, r.months); subPut(S, slug, n);
+      const e = await planSync(S, slug, false);
+      if (e && e.error && !notice) notice = 'Coach belum menerima paketnya: ' + e.error + ' (dicoba lagi besok pagi).';
+    }
+    return notice;
+  }
+  /** A proof photo of the same coach still waiting: the money is in, so it is accepted too. */
+  async function closeProof(S, slug) {
+    try {
+      const row = (await S.tx`select value from props where tenant_id = ${slug} and key = 'PLAN_PAY_REQ'`)[0], r = row ? JSON.parse(row.value) : null;
+      if (r && r.status === 'menunggu' && r.id) await ask(S, await execOf(S, slug), { fn: 'hubPayDecide', args: [S.coaches[slug].secret, r.id, true, ''] });
+    } catch (e) { /* it stays in Tunggu, marked as already paid */ }
+  }
   async function pusatPayDecide(S, token, slug, id, ok, note) {
     await requireOwner(S, token);
     slug = String(slug || ''); id = String(id || '');
@@ -962,21 +993,9 @@ function createHq(o) {
     if (ok !== true && !note) throw new Error('Tulis alasan penolakan untuk coach.');
     let notice = '';
     if (ok === true) {
-      // Custom plan (Zan 2026-12-17): the coach renews their own custom plan; it stays custom ('lain') at its own price.
-      const custom = r.tier === 'custom' ? (plan(S, slug).custom || null) : null;
-      if (r.tier === 'custom' ? !custom : (!P.PUSAT_PLAN_TIER[r.tier] || r.tier === 'free')) throw new Error('Paket di permintaan tidak dikenal.');
-      if (['bulanan', 'tahunan', 'lifetime'].indexOf(r.cycle) === -1) throw new Error('Cara bayar di permintaan tidak dikenal.');
-      const s = sub(S, slug), key = custom ? 'lain' : r.tier, usd = r.cur === 'USD';
-      s.cur = usd ? 'USD' : 'IDR';
-      s.tier = key; s.cycle = r.cycle; s.plan = P.planOf_(key, r.cycle); s.trial = '';
-      // A dollar request carries the coach's own list price in cents (src/BayarPaket.gs PLAN_PRICES_USD); HQ's tier table is rupiah.
-      const price = custom ? Math.max(0, Math.floor(Number(custom.price) || 0)) || undefined : usd ? Math.max(1, Math.floor(Number(r.amount) || 0)) : tierPrice(S, slug, r.tier, r.cycle);
-      s.price = price != null ? price : Math.max(0, Math.floor(Number(r.amount) || 0));
-      if (s.plan === 'bulanan' && (!s.due || s.due < today())) s.due = today();   // trial / Free / lapsed: the paid period starts today
-      if (s.plan !== 'bulanan') s.due = '';
-      subPut(S, slug, s);
-      const pl = plan(S, slug); if (!custom) delete pl.features; planPut(S, slug, pl);
-      notice = await subPay(S, slug, { kind: s.plan === 'bulanan' ? 'langganan' : 'lifetime', amount: String(Math.max(1, Number(r.amount) || 0)), note: 'Bukti dari panel' });
+      notice = await applyPlanPay(S, slug, r);
+      // A QR of the same coach that is still open was paid with this proof: its money must not count twice (T-4207).
+      await S.tx`update hq_pay_orders set status = 'bukti' where slug = ${slug} and status = 'open'`;
     }
     try {
       const d = await ask(S, exec, { fn: 'hubPayDecide', args: [c.secret, id, ok === true, note] });
@@ -1625,7 +1644,19 @@ function createHq(o) {
       return { ro: ro ? ro.error || 'ok' : '', plan: pl ? pl.error || 'ok' : '' };
     });
   }
-  return { handle, tick, renew, importProps, hashSecret, call, syncCoach, payReqs: () => withState(S => payReqs(S)), planWant: slug => withState(S => planWant(S, slug)) };
+  /** For adapters/hq-pay.js: one transaction over the loaded state, with the steps that turn a plan on or back. */
+  const payTools = {
+    applyPlanPay, closeProof,
+    addUse: (S, slug, r) => { (S.uses[slug] = S.uses[slug] || []).push(RU.useRow(r)); },
+    dropUse: (S, slug, id) => { S.uses[slug] = (S.uses[slug] || []).filter(u => Number(u.id) !== Number(id)); },
+    resync: async (S, slug) => {
+      touch(S, slug);
+      const errs = [await subSync(S, slug, false), await planSync(S, slug, false)].filter(x => x && x.error).map(x => x.error);
+      return errs.length ? 'Tersimpan, tetapi coach belum menerimanya: ' + errs.join(' · ') + ' (dicoba lagi besok pagi).' : '';
+    },
+  };
+  const tx = fn => withState(S => fn(S, S.tx, payTools));
+  return { handle, tick, tx, renew, importProps, hashSecret, call, syncCoach, payReqs: () => withState(S => payReqs(S)), planWant: slug => withState(S => planWant(S, slug)) };
 }
 
 module.exports = { createHq, pure };

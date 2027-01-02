@@ -4004,6 +4004,14 @@ button.quote-card > .li-sub { margin: 0; }
 .pp-upload > span > span { font-size: var(--fs-sm); color: var(--fg-muted); }
 .pp-proof { display: grid; gap: 8px; justify-items: start; }
 .pp-proof img { max-width: 100%; max-height: 220px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--fg) 10%, transparent); }
+.pp-qr { display: grid; justify-items: center; gap: 8px; }
+.pp-qr canvas { width: min(280px, 100%); height: auto; border-radius: 12px; border: 1px solid var(--border); background: #fff; image-rendering: pixelated; }
+.pp-live { display: flex; align-items: center; gap: 12px; }
+.pp-live > span:last-child { display: grid; gap: 2px; }
+.pp-live > span > span { font-size: var(--fs-sm); color: var(--fg-2); }
+.pp-spin { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--fg) 20%, transparent); border-top-color: var(--fg); animation: pp-turn 1s linear infinite; }
+@keyframes pp-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pp-spin { animation: none; } }
 .pp-foot2 { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; width: 100%; flex: 1; }
 .pp-wait { display: grid; justify-items: center; gap: 6px; padding: 16px 8px; text-align: center; }
 .pp-wait svg { width: 32px; height: 32px; }

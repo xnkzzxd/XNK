@@ -53,6 +53,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+      - name: Uji pembaca DANA (hanya XNK HQ)
+        if: matrix.key == 'hq'
+        working-directory: android
+        run: gradle testDebugUnitTest -PxnkApp=hq --no-daemon
       - name: Bangun APK
         working-directory: android
         env:

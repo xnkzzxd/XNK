@@ -1,6 +1,6 @@
 # Phase AZ: XNK HQ that says what to do next (T-4200+)
 
-**Status: plan approved by Zan 2027-01-02. Release 1 built (T-4200, T-4201, T-4202, T-4210), waiting for Zan's yes on the screenshots; not live.** How HQ works today: [platform/HQ2.md](../platform/HQ2.md).
+**Status: plan approved by Zan 2027-01-02. Release 1 (T-4200, T-4201, T-4202, T-4210) live since 2027-01-02:** `xnk-engine` v88, commit `aaaf4be`, no database change. Way back: pin the engine to `516f0457527944c714abb91980515556a6118048` (v87) and revert the merge of PR 491. How HQ works today: [platform/HQ2.md](../platform/HQ2.md).
 
 Most coaches are on Free today, so this phase is about coaches who start and then pay, not about more income charts.
 This repository is public: no real coach, client or income numbers in these files.
@@ -124,15 +124,28 @@ Safety:
 - The phone gets its own key, which can only report a payment and can be withdrawn in Sistem. Each report counts once. Without signal it waits on the phone.
 - Sistem shows when the phone last reported in; after 24 hours of silence Zan gets an alert and coaches see the proof photo first.
 
-**T-4206 comes first, on Zan's phone, with real small payments.** It answers what nobody can know from a desk:
-- DANA's notification shows the amount (Zan, 2027-01-02). Still open: is it before or after the fee?
-- Does it arrive with the screen off, after a restart, and after a night?
-- Apps installed outside a store need an extra step for this permission on Android 13 and newer ("Allow restricted settings"). Does it work on this phone?
-- Does a QR with the amount filled in work from DANA, BRImo, GoPay and BCA?
-- Do DANA's terms allow it, and what is the fee and monthly limit of this account? Zan asks DANA or reads it in the app.
+**T-4206, tested on Zan's phone with real payments (2027-01-02, Samsung SM-G990E, Android 16):** package `id.dana`, title "Pembayaran Masuk", text
+"Rp1 diterima di XNK Coach, Komputer.". The exact amount (Rp 1.037, Rp 1.038), no payer name, 0 seconds after posting, with the screen on and off; an empty
+group line comes along and is skipped. Installing outside a store did not block the permission. Still open: does it come back by itself after a restart and
+after a night (Sistem → Bayar otomatis shows the last report), and Zan asks DANA: may the amount be filled into my own QRIS? The test app is deleted; its way
+of reading is now in the HQ app.
 
-If one of the first four fails, the way back is ready: the same QR and exact amount, and Zan taps **Terima** once. T-4208 is then not built.
-Android's developer verification (Indonesia, since 30 September 2026) may also touch installs outside a store; T-4206 checks it for all XNK apps.
+**Built (T-4207, T-4208), off until Zan switches it on:**
+- `adapters/hq-pay.js`: QRIS text → same QRIS with an amount, orders, matching, Batalkan, the phone's key. Tables `hq_pay_orders`, `hq_pay_in`; settings
+  `PAY_AUTO` (switch + QRIS text, never in this repository) and `PAY_READER` (hash of the phone's key, last report).
+- **A coach sees the QR only when** the switch is on, a QRIS is saved and the phone reported within 24 hours (`getHqInfo.auto`). Otherwise Bayar is as before.
+  A dollar account and prices under Rp 10.000 always use the proof.
+- Panel (part 34): `getHqInfo({pay})` makes or returns the order, `getHqInfo({payId})` is asked every 5, later 15 seconds while the QR is on screen. Both are
+  answered by the worker (`hqBridge`), owner login only. "Transfer / kirim bukti" is always one tap away and asks for the same amount.
+- Another plan picked = a new QR; the old one no longer turns anything on by itself (`ganti`), but is offered in "Mungkin dari". A proof that Zan accepts closes
+  the open QR (`bukti`), so late money does not extend twice.
+- HQ: Uang → Tunggu (belum cocok, sedang membayar, lunas otomatis with Batalkan), Hari ini "Uang masuk", Sistem → Bayar otomatis. `/adminxnk/#uang` opens Tunggu.
+- Android: everything is in `android/app/src/hq/` (`DanaText` reads the amount, `DanaListener`, `DanaBox` = key + queue, `DanaJob` = retry and a sign of life every 6
+  hours); every other app gets the empty `src/lain/java/XnkExtra`. Tests: `gradle testDebugUnitTest -PxnkApp=hq`. **When DANA changes its text**, the count
+  "Notifikasi DANA tak terbaca" goes up and nothing turns on: fix `DanaText.PAID` and release the app.
+- Known gap, from before: a promo code sent together with a **proof photo** is not recorded as used when Zan accepts the proof. With the QR it is.
+- Going live, each with Zan's yes: the two tables on xnk-prod → engine and site → HQ app from release app-latest → in Sistem: QRIS, connect the phone, allow, one real payment
+  → switch on. Then change the answer "Bagaimana membayar paket?" in `platform/tools/build-bantuan.js`.
 
 ## 6. Open a coach's panel (T-4209)
 
@@ -174,7 +187,7 @@ No rule of Bank Indonesia or DANA was found that allows or forbids this; Zan ask
 | T-4209 | Open a coach's panel, legal texts | T-4202 | Opus 5.6 | high |
 | T-4210 | Summary and chat builder, fixed rules | T-4200 | Opus 5.6 | medium |
 
-- [x] T-4200 · [x] T-4201 · [x] T-4202 · [x] T-4210 · [ ] T-4203 · [ ] T-4204 · [ ] T-4205 · [ ] T-4206 · [ ] T-4207 · [ ] T-4208 · [ ] T-4209
+- [x] T-4200 · [x] T-4201 · [x] T-4202 · [x] T-4210 · [ ] T-4203 · [ ] T-4204 · [ ] T-4205 · [~] T-4206 (restart, DANA's terms) · [x] T-4207 · [x] T-4208 (built, not live) · [ ] T-4209
 
 Releases, each live before the next starts:
 1. **Know what to do:** T-4200, T-4201, T-4202, T-4210. Needs a new engine pin and the xnkcoach site; no database change.
@@ -194,8 +207,8 @@ Zan approves each change to the production database.
 
 ## What Zan does
 
-1. Look at the screenshots of release 1 and say yes, or change them.
-2. T-4206: about 15 minutes with the phone and four small payments (about Rp 1.000 each), plus one question to DANA: may the amount be filled into my own QRIS?
+1. ~~Look at the screenshots of release 1~~ (yes, 2027-01-02).
+2. ~~Four small payments with the test app~~ (done, 2027-01-02). One question to DANA: may the amount be filled into my own QRIS?
 3. Read the four tip texts and the legal texts before their switches go on.
 
 ## Start prompt (one new thread per task)

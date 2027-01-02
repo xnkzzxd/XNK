@@ -42,7 +42,21 @@ android {
         manifestPlaceholders += [linkHost: home.host, linkPath: home.path, links: app.twa ? 'true' : 'false']
     }
     buildFeatures { buildConfig true }
-    sourceSets { main { res.srcDirs += ['src/' + app.icon + '/res'] } }
+    // T-4208: only XNK HQ reads DANA notifications. Its code, services and permissions are in src/hq; no other app has them.
+    def dana = app.key == 'hq'
+    sourceSets {
+        main { res.srcDirs += ['src/' + app.icon + '/res']; java.srcDirs += [dana ? 'src/hq/java' : 'src/lain/java'] }
+        if (dana) {
+            debug { manifest.srcFile 'src/hq/AndroidManifest.xml' }
+            release { manifest.srcFile 'src/hq/AndroidManifest.xml' }
+            test { java.srcDirs += ['src/hq/test'] }
+        }
+    }
+    testOptions { unitTests {
+        includeAndroidResources = true
+        // ROBO_JARS = folder with the android-all jar, when Maven Central cannot be reached by the test itself.
+        all { if (System.getenv('ROBO_JARS')) { systemProperty 'robolectric.offline', 'true'; systemProperty 'robolectric.dependency.dir', System.getenv('ROBO_JARS') } }
+    } }
     if (ks) {
         signingConfigs {
             release {
@@ -66,4 +80,6 @@ dependencies {
     implementation 'androidx.webkit:webkit:1.14.0'
     implementation 'androidx.credentials:credentials:1.3.0'
     implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.13'
 }

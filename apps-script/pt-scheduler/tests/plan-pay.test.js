@@ -145,3 +145,9 @@ test('bayar paket (Fase AM): HQ mengirim info PayPal / Wise untuk coach dolar; l
   env.call('hubPlan', SECRET, { tier: 'free', pay: { account: '123456', usd: { swift: 'BRI<x>' } } });
   assert.equal(env.call('getPlanPay', tok).pay.usd, undefined);
 });
+
+test('T-4207: layar QR hanya bila HQ menyalakannya; tanpa itu langkah lama (bukti foto)', () => {
+  const p = require('fs').readFileSync(require('path').join(__dirname, '..', 'parts', 'app', '34-bayar-paket.part'), 'utf8');
+  assert.match(p, /if \(ppUsd\(\) \|\| !pp\.info \|\| !pp\.info\.auto\) \{ window\.ppGo\('bayar'\); return; \}/);
+  assert.match(p, /if \(!ppQrOn\(\) \|\| document\.hidden\) return;/);
+});

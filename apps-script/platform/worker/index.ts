@@ -182,7 +182,7 @@ async function hqGet() {
     rebuildApp: () => appRebuild(''), purgeFiles: (t: string) => filesStore.purgeAll(t),
     pushStats: () => W.usage.pushView(sql) });   // Fase AL Wave 5
   // New HQ, wave 1 (adapters/hq2.js, docs/platform/HQ2.md): hq* functions on the same route, same PIN and token.
-  const hq2 = X.createHq2({ sql, pure: P, legacy, mail, rebuildApp: () => appRebuild(''),
+  const hq2 = X.createHq2({ sql, pure: P, legacy, mail, createPay: X.createPay, ownerEmail: ownerMail, rebuildApp: () => appRebuild(''),
     // Wave 3 "Beri tahu coach": a push to the coach's panel devices, through the coach's own server code (hubNotify).
     notifyPush: async (slug: string, m: { title: string; body: string }) => {
       const sec = await sql`select value from props where tenant_id = ${slug} and key = 'HUB_SECRET'`;
@@ -214,12 +214,13 @@ async function hqGet() {
     tick: async () => {
       const t = await legacy.tick();
       try { const t2 = await hq2.tick(); if (t2 && Object.keys(t2).length && !t2.skipped) t.hq2 = t2; } catch (e) { console.error('xnk-hq2-tick', String((e as Error)?.message ?? e)); }
+      try { const w = await hq2.pay.tick(); if (w.silent) t.reader = 'diam'; } catch (e) { console.error('xnk-hq-pay-tick', String((e as Error)?.message ?? e)); }
       try { const a = await health.alertCheck(); if (a.sent && a.sent.length) t.alert = a.sent; } catch (e) { console.error('xnk-health-alert', String((e as Error)?.message ?? e)); }
       return t;
     },
     importProps: legacy.importProps,
     // Wave 3: what the coach's own panel and sign-up page ask of HQ (live only after the owner switches HQ2_LIVE on).
-    coach: { live: hq2.live, info: hq2.coachInfo, quote: hq2.quote, refer: hq2.refRecord },
+    coach: { live: hq2.live, info: hq2.coachInfo, quote: hq2.quote, refer: hq2.refRecord, pay: hq2.pay },
   };
   return hq;
 }
@@ -355,7 +356,15 @@ async function hqBridge(tenant: string, body: string): Promise<{ text: string; s
   const fail = (m: string) => ({ text: JSON.stringify({ ok: false, error: m }), stats: { fn: q.fn, write: false } });
   if (q.fn === 'getHqInfo') {
     if (!on) return gate;
-    const want = (args[1] && typeof args[1] === 'object' ? args[1] : {}) as { quotes?: boolean; code?: string };
+    const want = (args[1] && typeof args[1] === 'object' ? args[1] : {}) as { quotes?: boolean; code?: string; pay?: Record<string, unknown>; payId?: string };
+    // T-4207: the coach's own QR with the amount written in, and "is it paid yet?" (asked while the QR is on screen).
+    if (want.pay || want.payId) {
+      try {
+        const p = (await hqGet()).coach.pay;
+        const order = want.pay ? await p.order(tenant, want.pay) : await p.orderStatus(tenant, String(want.payId));
+        return { text: JSON.stringify(Object.assign({}, g, { data: { on: true, order } })), stats: gate.stats };
+      } catch (e) { return fail(String((e as Error)?.message ?? e)); }
+    }
     try {
       const h = await hqGet();
       let info;
@@ -371,12 +380,14 @@ async function hqBridge(tenant: string, body: string): Promise<{ text: string; s
   // requestPlanPay: the price comes from HQ, never from the browser.
   const req = (args[1] && typeof args[1] === 'object' ? { ...(args[1] as Record<string, unknown>) } : {}) as Record<string, unknown>;
   delete req.quoted;
-  const code = String(req.code || '').toUpperCase().trim();
+  const code = String(req.code || '').toUpperCase().trim(), orderId = String(req.order || '');
+  delete req.order;
   if (!on) { delete req.code; }
   else {
     try {
       const qt = await (await hqGet()).coach.quote(tenant, String(req.tier || ''), String(req.cycle || ''), code);
       req.quoted = qt.months ? qt.normal : qt.price;
+      if (orderId) req.quoted = (await (await hqGet()).coach.pay.orderAmount(tenant, orderId, String(req.tier), String(req.cycle))) || req.quoted;   // the proof shows the QR's amount
       if (!code) delete req.code;
     } catch (e) { if (code) return fail(String((e as Error)?.message ?? e)); delete req.code; }   // not registered in HQ: list price
   }

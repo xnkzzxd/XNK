@@ -91,6 +91,8 @@ async function run() {
       await page.click('[data-act="tab"][data-tab="money"] >> visible=true');
       await page.waitForSelector('.seg'); await page.waitForFunction(() => !document.querySelector('.skel'));
       await shot('7-uang');
+      await page.click('[data-act="money-in"] >> visible=true'); await page.waitForSelector('#mi-slug'); await shot('22-uang-belum-cocok'); await close();
+      await page.click('[data-act="auto-done"] >> visible=true'); await page.waitForSelector('[data-act="auto-undo"]'); await shot('23-lunas-otomatis'); await close();
       await page.click('[data-act="proof"] >> visible=true'); await page.waitForSelector('#pf-img img'); await shot('8-bukti');
       await page.click('.sheet-head [data-act="close"]');
       await page.click('[data-act="seg"][data-seg="due"]'); await shot('9-tempo');
@@ -102,6 +104,7 @@ async function run() {
       await page.click('.sheet-head [data-act="close"]');
       await page.click('[data-act="tab"][data-tab="sys"] >> visible=true');
       await page.waitForSelector('.meter'); await shot('12-sistem');
+      await page.click('[data-act="auto"]'); await page.waitForSelector('[data-act="qris"]'); await shot('24-bayar-otomatis'); await close();
       await page.click('[data-act="health"] >> visible=true'); await page.waitForSelector('.hero .stats');
       await page.waitForFunction(() => !document.querySelector('.skel'));
       await shot('15-kesehatan');
