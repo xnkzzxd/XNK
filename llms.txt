@@ -1,0 +1,109 @@
+# XNK Coach
+
+> XNK Coach adalah aplikasi untuk personal trainer di Indonesia: jadwal dan booking, program latihan, gizi, progres, dan pembayaran klien di satu tempat. Free untuk 3 klien; akun baru mencoba Pro 14 hari gratis.
+
+XNK Coach dibuat oleh [Coach Yandura Jizdan](https://xnkcoach.id/tentang/yandura-jizdan/), personal trainer di Purwokerto, Jawa Tengah, Indonesia. Coach memakai panel di HP atau komputer; klien memakai portal di HP (masuk dengan nomor WhatsApp, tanpa kata sandi). Bahasa: Indonesia dan Inggris. Alamat resmi: xnkcoach.id (situs), coach.xnkcoach.id (aplikasi coach), dan app.xnkcoach.id (aplikasi klien). Alamat lama xnk.my.id dan xnk.web.id sudah tidak dipakai untuk pendaftaran baru.
+
+## Fakta singkat
+
+- Untuk: personal trainer, coach online, studio kecil, dan gym di Indonesia.
+- Jadwal: klien melihat jam kosong, booking dan pindah jadwal sendiri; sesi 30–120 menit dengan jeda, seri mingguan, cuti coach, kelas grup (Studio), simpan ke kalender HP.
+- Latihan: program per klien, 30 template, lebih dari 1.400 gerakan (400+ dengan video), program otomatis, pencatat set dengan timer dan rekor (PR), jalan tanpa sinyal, impor dari Hevy, program jadi PDF atau gambar.
+- Gizi: target kalori dan makro, menu harian masakan Jawa dan Sunda, ganti menu, daftar belanja, catat makan (data TKPI dan USDA), catatan coach.
+- Progres: berat dan sembilan ukuran tubuh, foto pribadi, tes kebugaran, laporan awal dan laporan progres dalam PDF.
+- Keuangan: tagihan dengan jatuh tempo, rekening dan QRIS coach di aplikasi klien, bukti bayar, invoice dan kuitansi, pengeluaran, laba, bagi hasil coach. Klien membayar langsung ke coach.
+- Cari klien: halaman publik coach (paket, harga, jam kosong), poster jam kosong, ulasan klien, kartu bagikan.
+- Notifikasi push untuk coach dan klien, pesan WhatsApp siap kirim (dikirim coach sendiri), masuk dengan passkey atau PIN.
+- Perangkat: browser HP dan komputer, aplikasi Android, Windows, dan Mac, serta Layar Utama iPhone.
+- Daftar: sendiri di xnkcoach.id/daftar, sekitar dua menit, tanpa kartu kredit.
+- Bayar paket: dari panel coach (transfer bank atau QRIS, unggah bukti).
+- Data: tiap coach punya tempat data sendiri; klien bisa mengunduh data, minta perbaikan, atau minta hapus akun.
+
+## Harga (per bulan, Rupiah)
+
+- Free: gratis — 1 coach · sampai 3 klien aktif
+- Starter: Rp99.000 — 1 coach · sampai 10 klien aktif
+- Pro 30: Rp249.000 — 1 coach · sampai 30 klien aktif
+- Pro Unlimited: Rp399.000 — 1 coach · klien tanpa batas
+- Studio: Rp699.000 — 5 coach · klien tanpa batas
+- Tahunan = 10 × bulanan. Akun baru: Pro 14 hari gratis, lalu Free (3 klien) bila tidak membayar.
+
+## Halaman utama
+
+- [XNK Coach](https://xnkcoach.id/): fitur, harga, tanya jawab, demo
+- [Aplikasi booking dan jadwal gym untuk personal trainer](https://xnkcoach.id/fitur/booking/): Aplikasi booking dan jadwal gym untuk personal trainer. Klien memilih jam kosong dari HP, tanpa bentrok, sisa sesi terhitung. Gratis untuk 3 klien.
+- [Aplikasi program latihan gym untuk personal trainer](https://xnkcoach.id/fitur/program-latihan/): Aplikasi program latihan dan pencatat latihan gym: 30 template, lebih dari 1.400 gerakan, video. Klien mencatat tiap set dari HP.
+- [Aplikasi gizi untuk klien personal trainer](https://xnkcoach.id/fitur/gizi/): Target kalori dan makro per klien, menu harian masakan Jawa dan Sunda, daftar belanja, dan buku harian makan yang bisa dilihat coach.
+- [Aplikasi keuangan untuk personal trainer](https://xnkcoach.id/fitur/keuangan/): Tagihan klien, bukti bayar, invoice, pengeluaran, dan laba personal trainer di satu layar. Rekening dan QRIS Anda tampil di aplikasi klien.
+- [Cari klien baru sebagai personal trainer](https://xnkcoach.id/fitur/cari-klien/): Setiap coach punya halaman sendiri dengan paket, harga, dan jam kosong, ditambah poster siap bagikan dan ulasan klien. Gratis untuk mulai.
+- [Aplikasi personal trainer gym gratis](https://xnkcoach.id/aplikasi/gratis/): Aplikasi gratis untuk personal trainer gym: jadwal, booking, program latihan, dan tagihan untuk 3 klien aktif. Tanpa batas waktu, tanpa kartu.
+- [Aplikasi manajemen gym dan studio PT](https://xnkcoach.id/aplikasi/manajemen-gym/): Software gym untuk studio dengan personal trainer: jadwal tiap coach, aplikasi member, kelas grup, tagihan, dan bagi hasil coach. Tanpa akses pintu dan kasir.
+- [Berapa biaya personal trainer?](https://xnkcoach.id/artikel/biaya-personal-trainer/): Biaya personal trainer dari harga yang dipasang 9 coach: mulai Rp 50.000–Rp 360.000 per sesi. Lihat harga tiap kota dan yang membuatnya berbeda.
+- [Cara memilih personal trainer](https://xnkcoach.id/artikel/cara-memilih-personal-trainer/): Enam hal yang perlu dicek sebelum memilih personal trainer, pertanyaan untuk sesi pertama, dan tanda untuk mencari coach lain.
+- [Cara menjadi personal trainer](https://xnkcoach.id/artikel/cara-menjadi-personal-trainer/): Langkah menjadi personal trainer di Indonesia: belajar dasar, ikut sertifikasi, berlatih melatih, menentukan harga, dan mencari klien pertama.
+- [Contoh program gym untuk pemula](https://xnkcoach.id/artikel/program-gym-pemula/): Program gym pemula 3 hari seminggu: latihan seluruh tubuh, jumlah set, repetisi, istirahat, dan kapan beban dinaikkan. Dengan sumber penelitian.
+- [Daftar sebagai coach](https://xnkcoach.id/daftar/): buat akun, Pro 14 hari gratis
+- [Pasang aplikasi](https://xnkcoach.id/aplikasi/): Android, Windows, Mac, iPhone ([English](https://xnkcoach.id/en/aplikasi/))
+- [Bantuan](https://xnkcoach.id/bantuan/): jawaban singkat untuk coach (klien, jadwal, notifikasi, paket, data)
+- [Kebijakan Privasi](https://xnkcoach.id/privasi/): data apa yang disimpan dan hak pengguna
+- [Syarat Layanan](https://xnkcoach.id/syarat/)
+
+## English
+
+- [XNK Coach in English](https://xnkcoach.id/en/): personal trainer app, prices in US dollars
+- [Sign up](https://xnkcoach.id/en/signup/)
+- [Help](https://xnkcoach.id/en/help/)
+- [Booking app for personal trainers](https://xnkcoach.id/en/features/booking/): Clients pick a free hour and book from their phone. No double bookings, and sessions left are counted for you. Free for 3 clients.
+- [Workout program app for personal trainers](https://xnkcoach.id/en/features/workout-programs/): Build a client program on one screen: 30 templates, over 1,400 exercises, videos and set logging. Clients log workouts on their phone.
+- [Nutrition app for personal trainers](https://xnkcoach.id/en/features/nutrition/): Calorie and macro targets per client, a daily menu, a shopping list and a food diary the coach can read and comment on.
+- [Finance app for personal trainers](https://xnkcoach.id/en/features/finance/): Client bills, proof of payment, invoices, expenses and profit on one screen. Your payment details show in the client app.
+- [Get new clients as a personal trainer](https://xnkcoach.id/en/features/get-clients/): Every coach gets a public page with packages, prices and free hours, plus ready-to-share posters and client reviews. Free to start.
+
+## Coach di XNK Coach
+
+- [Claudia](https://xnkcoach.id/claudia/): personal trainer — Serpong, Tangerang Selatan; paket, harga, jam kosong, daftar online
+- [Jizdan](https://xnkbooking.my.id/): personal trainer — Wellness Gym, Purwokerto; paket, harga, jam kosong, daftar online
+- [Coach Vinna](https://xnkcoach.id/vinna/): personal trainer — Tanjung Pinang; paket, harga, jam kosong, daftar online
+- [Coach Afif](https://xnkcoach.id/afif/): personal trainer — Lembah Fitness, Yogyakarta; paket, harga, jam kosong, daftar online
+- [Relita](https://xnkcoach.id/relita/): personal trainer — Zest Gym & Pilates Studio, Cilacap; paket, harga, jam kosong, daftar online
+- [Dymi Marsa](https://xnkcoach.id/dymi-marsa/): personal trainer — Yogyakarta; paket, harga, jam kosong, daftar online
+- [Eka Fridayanthi](https://xnkcoach.id/eka-fridayanthi/): personal trainer — Fortune gym, Singaraja; paket, harga, jam kosong, daftar online
+- [Nanda](https://xnkcoach.id/nanda/): personal trainer — Depok; paket, harga, jam kosong, daftar online
+- [Coach Agung](https://xnkcoach.id/agung/): personal trainer — Kudus; paket, harga, jam kosong, daftar online
+- [Coach Brian](https://xnkcoach.id/brian/): personal trainer — Willfitness Yogyakarta, Yogyakarta; paket, harga, jam kosong, daftar online
+- [Matcharies](https://xnkcoach.id/matcharies/): personal trainer — Tuban; paket, harga, jam kosong, daftar online
+- [Yuda Birawa](https://xnkcoach.id/yuda/): personal trainer — Purwokerto; paket, harga, jam kosong, daftar online
+- [Bropiyan](https://xnkcoach.id/bropiyan/): personal trainer — Tenfit, Palembang; paket, harga, jam kosong, daftar online
+- [DeKar (Dewi Kartini)](https://xnkcoach.id/dekar-dewi-kartini/): personal trainer — G Squad Studio, Women Zone, Bekasi; paket, harga, jam kosong, daftar online
+- [Achmad Yani](https://xnkcoach.id/achmad-yani/): personal trainer — Body Gym, Malang; paket, harga, jam kosong, daftar online
+- [Yurike Wi](https://xnkcoach.id/yurike-wi/): personal trainer — Fascia, Bandung; paket, harga, jam kosong, daftar online
+
+## Personal trainer per kota
+
+- [Personal Trainer Bandung](https://xnkcoach.id/personal-trainer/bandung/): Yurike Wi
+- [Personal Trainer Banjarnegara](https://xnkcoach.id/personal-trainer/banjarnegara/): Jizdan
+- [Personal Trainer Banyumas](https://xnkcoach.id/personal-trainer/banyumas/): Jizdan
+- [Personal Trainer Bekasi](https://xnkcoach.id/personal-trainer/bekasi/): DeKar (Dewi Kartini)
+- [Personal Trainer Cilacap](https://xnkcoach.id/personal-trainer/cilacap/): Relita
+- [Personal Trainer Depok](https://xnkcoach.id/personal-trainer/depok/): Nanda
+- [Personal Trainer Kudus](https://xnkcoach.id/personal-trainer/kudus/): Coach Agung
+- [Personal Trainer Malang](https://xnkcoach.id/personal-trainer/malang/): Achmad Yani
+- [Personal Trainer Palembang](https://xnkcoach.id/personal-trainer/palembang/): Bropiyan
+- [Personal Trainer Purbalingga](https://xnkcoach.id/personal-trainer/purbalingga/): Jizdan
+- [Personal Trainer Purwokerto](https://xnkcoach.id/personal-trainer/purwokerto/): Jizdan, Yuda Birawa
+- [Personal Trainer Singaraja](https://xnkcoach.id/personal-trainer/singaraja/): Eka Fridayanthi
+- [Personal Trainer Tangerang Selatan](https://xnkcoach.id/personal-trainer/tangerang-selatan/): Claudia
+- [Personal Trainer Tanjung Pinang](https://xnkcoach.id/personal-trainer/tanjung-pinang/): Coach Vinna
+- [Personal Trainer Tuban](https://xnkcoach.id/personal-trainer/tuban/): Matcharies
+- [Personal Trainer Yogyakarta](https://xnkcoach.id/personal-trainer/yogyakarta/): Coach Afif, Dymi Marsa, Coach Brian
+
+## Tanya jawab
+
+- Apa itu XNK Coach? Aplikasi untuk personal trainer di Indonesia untuk mengatur jadwal, program latihan, gizi, progres, dan pembayaran klien.
+- Berapa harganya? Free untuk 3 klien aktif, Starter Rp99.000/bulan (10 klien), Pro 30 Rp249.000/bulan, Pro Unlimited Rp399.000/bulan, Studio Rp699.000/bulan (5 coach).
+- Apakah klien perlu mengunduh aplikasi? Tidak. Portal klien dibuka di browser HP dan bisa ditambahkan ke layar utama.
+- Bagaimana coach bergabung? Daftar di xnkcoach.id/daftar. Pro gratis 14 hari, lalu Free.
+
+## Opsional
+
+- [Sitemap](https://xnkcoach.id/sitemap.xml)

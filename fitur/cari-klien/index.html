@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Halaman dan poster untuk cari klien PT · XNK Coach</title>
+<meta name="description" content="Setiap coach punya halaman sendiri dengan paket, harga, dan jam kosong, ditambah poster siap bagikan dan ulasan klien. Gratis untuk mulai.">
+<link rel="canonical" href="https://xnkcoach.id/fitur/cari-klien/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="XNK Coach">
+<meta property="og:locale" content="id_ID">
+<meta property="og:title" content="Halaman dan poster untuk cari klien PT · XNK Coach">
+<meta property="og:description" content="Setiap coach punya halaman sendiri dengan paket, harga, dan jam kosong, ditambah poster siap bagikan dan ulasan klien. Gratis untuk mulai.">
+<meta property="og:url" content="https://xnkcoach.id/fitur/cari-klien/">
+<meta property="og:image" content="https://xnkcoach.id/img/og/fitur/cari-klien.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Cari klien baru sebagai personal trainer">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://xnkcoach.id/img/og/fitur/cari-klien.jpg">
+<meta name="twitter:title" content="Halaman dan poster untuk cari klien PT · XNK Coach">
+<meta name="twitter:description" content="Setiap coach punya halaman sendiri dengan paket, harga, dan jam kosong, ditambah poster siap bagikan dan ulasan klien. Gratis untuk mulai.">
+<link rel="alternate" hreflang="id" href="https://xnkcoach.id/fitur/cari-klien/">
+<link rel="alternate" hreflang="en" href="https://xnkcoach.id/en/features/get-clients/">
+<link rel="alternate" hreflang="x-default" href="https://xnkcoach.id/fitur/cari-klien/">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+/* T-3173: shared look of xnkcoach.id/daftar, /syarat, /privasi (inlined by build-xnkcoach.js). Same tokens, fonts and
+   buttons as the XNK Coach landing (xnk-library/hub-site/index.html). No pill-shaped buttons, no endless animation. */
+@font-face { font-family: "Inter Tight"; src: url("/fonts/inter-tight.woff2") format("woff2"); font-weight: 600 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 500 700; font-style: normal; font-display: swap; }
+:root {
+  color-scheme: light dark;
+  --bg:#fafaf9; --fg:#0b0b0b; --mut:#5f5f5b; --line:#e2e2de; --card:#fff; --soft:#f0f0ed;
+  --ink:#0b0b0b; --on-ink:#fff; --band:#0b0b0b; --on-band:#f5f5f3; --band-mut:#a3a39e; --band-line:#2e2e2c;
+  --red:#d91f26; --ok:#1d7a3a; --bad:#c5221f;
+  --display:"Inter Tight", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ease:cubic-bezier(.2,.75,.2,1);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#0b0b0b; --fg:#f5f5f3; --mut:#a3a39e; --line:#2a2a28; --card:#151514; --soft:#1d1d1c;
+    --ink:#f5f5f3; --on-ink:#0b0b0b; --band:#000; --band-line:#262624; --red:#ff4b52; --ok:#6fd08c; --bad:#ff8a80; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: hidden; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--display); letter-spacing: -.02em; }
+.wrap { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left)); }
+.mut { color: var(--mut); }
+.kicker { font-family: var(--mono); font-size: .76rem; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); margin: 0 0 .6rem; }
+svg.i { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* Top bar */
+.top { position: sticky; top: 0; z-index: 10; background: var(--band); color: var(--on-band); padding-top: env(safe-area-inset-top); }
+.top .wrap { display: flex; align-items: center; gap: 1rem; min-height: 3.75rem; }
+.brand { display: flex; align-items: center; gap: .6rem; font-family: var(--display); font-weight: 800; font-size: 1.15rem; text-decoration: none; }
+.brand img { width: 2.1rem; height: 2.1rem; border-radius: .6rem; }
+.top .links { margin-left: auto; display: flex; gap: .5rem; }
+
+/* Buttons (rounded rectangles, never pills) */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.9rem; padding: .6rem 1.25rem; border-radius: .85rem;
+  border: 1px solid var(--ink); background: var(--ink); color: var(--on-ink); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+  transition: transform .2s var(--ease), opacity .2s; }
+.btn.ghost { background: transparent; color: var(--fg); border-color: var(--line); }
+.top .btn.ghost { color: var(--on-band); border-color: var(--band-line); }
+.btn.big { min-height: 3.25rem; font-size: 1.02rem; }
+.btn.wide { width: 100%; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.link { background: none; border: 0; padding: .5rem 0; min-height: 2.75rem; font: inherit; font-weight: 650; color: var(--fg); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+@media (hover: hover) { .btn:not([disabled]):hover { transform: translateY(-1px); } }
+
+/* Footer */
+.foot { border-top: 1px solid var(--line); margin-top: 3rem; padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom)); font-size: .9rem; color: var(--mut); }
+.foot .wrap { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; }
+.foot a { color: var(--mut); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.top .brand { min-height: 2.75rem; }
+.f-sec .link { display: inline-flex; align-items: center; margin-top: .3rem; }
+.f-hero { background: var(--band); color: var(--on-band); padding: 1.5rem 0 0; overflow: hidden; }
+.f-hero .wrap { display: grid; gap: 1.5rem; }
+.f-hero h1 { font-size: clamp(2rem, 8vw, 3.4rem); font-weight: 800; line-height: 1.04; margin: .5rem 0 .7rem; text-wrap: balance; }
+.f-hero .lead { font-size: 1.1rem; color: var(--band-mut); margin: 0 0 1.1rem; max-width: 30rem; }
+.f-hero .crumb { font-size: .88rem; color: var(--band-mut); display: flex; align-items: center; gap: .5rem; }
+.f-hero .crumb a { color: inherit; min-height: 2.75rem; display: inline-flex; align-items: center; }
+.f-hero .cta { display: flex; flex-wrap: wrap; gap: .6rem; }
+.f-hero .cta .btn { flex: 1 1 9rem; background: #fff; color: #0b0b0b; border-color: #fff; }
+.f-hero .cta .ghost { background: transparent; color: var(--on-band); border-color: var(--band-line); }
+.f-hero .note { color: var(--band-mut); font-size: .9rem; margin: .7rem 0 0; }
+.shots { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; align-items: end; }
+.shots span { display: block; overflow: hidden; border-radius: 1.1rem 1.1rem 0 0; aspect-ratio: 39 / 50; background: #1d1d1c; box-shadow: 0 0 0 1px var(--band-line); }
+.shots span + span { aspect-ratio: 39 / 56; }
+.shots img { display: block; width: 100%; height: auto; }
+.f-sec { padding-top: 1.75rem; }
+.f-sec h2 { font-size: 1.45rem; font-weight: 800; margin: 0 0 .8rem; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; list-style: none; margin: 0; padding: 0; }
+.tiles li { background: var(--card); border: 1px solid var(--line); border-radius: .9rem; padding: .9rem; }
+.tiles .i, .more .i { width: 1.5rem; height: 1.5rem; }
+.tiles b { display: block; margin: .5rem 0 .15rem; line-height: 1.25; }
+.tiles span { color: var(--mut); font-size: .92rem; line-height: 1.4; display: block; overflow-wrap: anywhere; }
+.two { display: grid; gap: 1.75rem; }
+.steps { list-style: none; counter-reset: s; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.steps li { counter-increment: s; display: flex; align-items: center; gap: .8rem; background: var(--card); border: 1px solid var(--line); border-radius: .9rem; padding: .7rem .9rem; min-height: 3.4rem; }
+.steps li::before { content: counter(s); flex: none; width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: .5rem; background: var(--ink); color: var(--on-ink); font-weight: 800; }
+.plans { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: .9rem; padding: .2rem .9rem; }
+.plans div { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .7rem 0; border-top: 1px solid var(--line); }
+.plans div:first-child { border-top: 0; }
+.plans dd { margin: 0; font-weight: 700; text-align: right; white-space: nowrap; }
+.faq { display: grid; gap: .5rem; }
+.faq details { background: var(--card); border: 1px solid var(--line); border-radius: .9rem; padding: 0 .9rem; }
+.faq summary { cursor: pointer; font-weight: 700; padding: .75rem 0; min-height: 2.75rem; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; font-weight: 400; font-size: 1.3rem; line-height: 1; color: var(--mut); }
+.faq details[open] summary::after { transform: rotate(45deg); }
+.faq p { margin: 0 0 .8rem; color: var(--mut); }
+.more { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.more a { display: flex; align-items: center; gap: .7rem; min-height: 3.4rem; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: .9rem; background: var(--card); text-decoration: none; font-weight: 700; line-height: 1.25; }
+.foot a { min-height: 2.75rem; display: inline-flex; align-items: center; }
+.foot .wrap { align-items: center; }
+@media (min-width: 768px) { .tiles { grid-template-columns: repeat(3, 1fr); } .two { grid-template-columns: 1fr 1fr; gap: 1.25rem; } .more { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 900px) { .f-hero { padding-top: 2rem; } .f-hero .wrap { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 3rem; align-items: center; } .f-hero .cta .btn { flex: 0 1 auto; min-width: 10rem; } .shots { align-self: end; max-width: 31rem; margin-left: auto; width: 100%; } .f-sec { padding-top: 2.25rem; } }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://xnkcoach.id/fitur/cari-klien/","url":"https://xnkcoach.id/fitur/cari-klien/","name":"Cari klien","inLanguage":"id","isPartOf":{"@id":"https://xnkcoach.id/#website"},"about":{"@id":"https://xnkcoach.id/#app"},"primaryImageOfPage":"https://xnkcoach.id/img/og/fitur/cari-klien.jpg"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Beranda","item":"https://xnkcoach.id/"},{"@type":"ListItem","position":2,"name":"Cari klien","item":"https://xnkcoach.id/fitur/cari-klien/"}]}</script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/logo-64.png" alt="" width="64" height="64">XNK Coach</a>
+  <div class="links"><a class="btn ghost" href="https://coach.xnkcoach.id/">Masuk</a></div>
+</div></header>
+<main>
+<section class="f-hero"><div class="wrap">
+  <div>
+    <nav class="crumb" aria-label="Remah roti"><a href="/">Beranda</a> › <span>Cari klien</span></nav>
+    <h1>Cari klien baru sebagai personal trainer</h1>
+    <p class="lead">Halaman Anda sendiri, poster jam kosong, dan ulasan klien.</p>
+    <div class="cta"><a class="btn big" href="/daftar/">Daftar</a><a class="btn ghost big" href="/demo/">Coba demo</a></div>
+    <p class="note">Pro 14 hari gratis, tanpa kartu.</p>
+  </div>
+  <div class="shots"><span><img src="/img/coach-poster.jpg" alt="Poster jam kosong dari jadwal coach" width="390" height="844" fetchpriority="high"></span><span><img src="/img/coach-ulasan.jpg" alt="Ulasan klien di panel coach" width="390" height="844"></span></div>
+</div></section>
+<div class="wrap">
+  <section class="f-sec"><ul class="tiles"><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/></svg><b>Halaman Anda</b><span>xnkcoach.id/namaanda</span></li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><b>Halaman kota</b><span>Muncul di daftar coach di kota Anda.</span></li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3-3a2 2 0 0 0-3 0L6 21"/></svg><b>Poster</b><span>Jam kosong per hari, minggu, atau bulan.</span></li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1z"/></svg><b>Ulasan klien</b><span>Tampil dengan izin klien.</span></li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/></svg><b>Kartu bagikan</b><span>Hasil latihan klien untuk Instagram.</span></li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/></svg><b>WhatsApp</b><span>Calon klien langsung chat Anda.</span></li></ul></section>
+  <div class="two f-sec">
+    <section><h2>Cara kerjanya</h2><ol class="steps"><li><span>Isi foto, profil, dan paket.</span></li><li><span>Bagikan halaman atau poster.</span></li><li><span>Calon klien mendaftar dan memilih paket.</span></li></ol></section>
+    <section><h2>Ada di paket</h2><dl class="plans"><div><dt>Halaman publik</dt><dd>Semua paket</dd></div><div><dt>Poster jam kosong</dt><dd>Semua paket</dd></div><div><dt>Ulasan klien</dt><dd>Mulai Pro 30</dd></div><div><dt>Kartu bagikan</dt><dd>Mulai Pro 30</dd></div></dl><a class="link" href="/#harga">Lihat harga</a></section>
+  </div>
+  <section class="f-sec"><h2>Tanya jawab</h2><div class="faq"><details><summary>Apakah halaman saya bisa muncul di Google?</summary><p>Bisa. Halaman coach boleh dibaca Google dan asisten AI, dan masuk daftar per kota. Posisinya ditentukan oleh mereka.</p></details><details><summary>Apa yang membuat halaman lebih menarik?</summary><p>Foto, profil singkat, paket dengan harga, dan jam kosong. Semuanya diisi dari panel.</p></details><details><summary>Apakah ulasan bisa dipalsukan?</summary><p>Ulasan hanya datang dari klien yang sudah latihan, dan komentar tampil hanya dengan izinnya.</p></details></div></section>
+  <section class="f-sec"><h2>Fitur lain</h2><nav class="more" aria-label="Fitur lain"><a href="/fitur/booking/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18"/><rect x="3" y="4" width="18" height="18" rx="2"/></svg>Booking &amp; jadwal</a><a href="/fitur/program-latihan/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>Program latihan</a><a href="/fitur/gizi/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7a3 3 0 0 0 6 0V2M6 2v20M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2zm0 0v7"/></svg>Gizi</a><a href="/fitur/keuangan/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3v4a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V5"/></svg>Keuangan</a></nav></section>
+</div>
+</main>
+<footer class="foot"><div class="wrap"><span>© XNK Coach</span><a href="/">Beranda</a><a href="/personal-trainer/">Cari personal trainer</a><a href="/aplikasi/gratis/">Aplikasi gratis</a><a href="/aplikasi/manajemen-gym/">Untuk studio</a><a href="/artikel/">Artikel</a><a href="/tentang/yandura-jizdan/">Pembuat</a><a href="/bantuan/">Bantuan</a><a href="/syarat/">Syarat Layanan</a><a href="/privasi/">Kebijakan Privasi</a><a href="/en/features/get-clients/" hreflang="en">English</a></div></footer>
+</body>
+</html>
